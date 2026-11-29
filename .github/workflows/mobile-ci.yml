@@ -25,4 +25,7 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm run check
+      - run: npm run test:theme
       - run: npx expo install --check
+      - name: Verify iOS JavaScript export
+        run: npx expo export --platform ios --output-dir dist-ci

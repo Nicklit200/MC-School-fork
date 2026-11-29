@@ -3,7 +3,7 @@
     "name": "Mindcrafti",
     "slug": "mindcrafti-mobile",
     "owner": "mindcraftide",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "orientation": "default",
     "scheme": "mindcrafti",
     "userInterfaceStyle": "automatic",
@@ -30,6 +30,15 @@
       "eas": {
         "projectId": "86db5ac5-4823-4da9-a4e9-4646d2e7722a"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/86db5ac5-4823-4da9-a4e9-4646d2e7722a",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

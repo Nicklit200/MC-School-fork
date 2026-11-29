@@ -6,7 +6,7 @@ Minimal iOS / Android application powered by Expo SDK 58, isolated from the scho
 - Expo account: `mindcraftide`
 - Expo project: `mindcrafti-mobile`
 - GitHub repository: `Nicklit200/MC-School-fork`
-- Work branch: `feature/mindcrafti-mobile-app`
+- Release branch: `integration/railway-and-ux`
 - Expo GitHub Base directory: `/mobile`
 
 ## Implemented in the first commit
@@ -140,8 +140,7 @@ npm run submit:testflight
 ```
 
 This starts a new signed store-distributed iOS build for TestFlight; it does not
-change the live Railway website. A native dependency, Info.plist permission or
-WebView setting change requires a new build, not just an OTA update.
+change the live Railway website. A native dependency, Info.plist permission, app icon or native config change requires a new build. Compatible JavaScript/TypeScript and WebView prop changes may be released through OTA after installing an OTA-enabled build.
 
 ### Physical iPad acceptance checklist
 1. Install the new build from TestFlight and sign in with a TEACHER account.
@@ -163,3 +162,28 @@ WebView setting change requires a new build, not just an OTA update.
 
 A successful EAS build is not proof of camera, microphone, LiveKit or Pencil
 behavior. Those items must be checked on the actual iPad.
+
+## Safe Area theme and Expo Update (0.1.1)
+
+The signed-in React Native SafeAreaView, WebView background and loading state use the active school dashboard background. A read-only bridge reports an opaque RGB background from the trusted school origin. The native status bar chooses contrasting light or dark text. The login screen keeps its existing light design.
+
+Expo Update is enabled using the existing EAS project, with appVersion runtime policy, the production channel for the TestFlight profile, and startup checks. Version 0.1.1 is the first OTA-enabled release. An installed 0.1.0 build must be replaced once by a signed 0.1.1 build. Updates download on launch and apply on a subsequent cold start; do not force reload a live classroom.
+
+From the mobile directory, using the authenticated Expo CLI:
+
+```powershell
+npm.cmd install
+npm.cmd run check
+npm.cmd run test:theme
+npx.cmd expo install --check
+npx.cmd eas-cli@latest build --platform ios --profile testflight
+npx.cmd eas-cli@latest submit --platform ios --profile testflight --latest
+```
+
+Only after verifying the signed build on a real iPhone, publish compatible, reviewed JS-only changes from the release branch:
+
+```powershell
+npx.cmd eas-cli@latest update --channel production --platform ios --environment production --message "Describe reviewed update"
+```
+
+Increment expo.version before every change to native dependencies, SDK, plugins, Info.plist, entitlements, icons or native build configuration, then create and install a new signed build. Do not publish incompatible JavaScript into the previous runtime. TestFlight and production currently share the production EAS channel; do not automatically publish unreviewed changes. Real-device checks must include light/dark teacher theme switching, parent/student dark screens, status bar readability, login/logout, rotation, live lesson camera/microphone, notifications and a subsequent OTA-only update. The server-side website is deployed independently via Railway.
