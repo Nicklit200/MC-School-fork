@@ -19,49 +19,7 @@ import org.junit.jupiter.api.Test;
 
 class ParentNotificationDeliveryTest {
     @Test
-    void eveningSchedulerStillAttemptsEmailWhenParentHasNoRegisteredPhone() {
-        User teacher = User.activeTeacher("Teacher", "teacher@school.test", "teacher", "hash");
-        User parent = User.activeParent("Parent", "parent", "hash", teacher);
-        User student = User.managedStudent("Student", teacher);
-        student.linkParent(parent);
-
-        UserRepository users = mock(UserRepository.class);
-        HomeworkRepository homework = mock(HomeworkRepository.class);
-        CardRepository cards = mock(CardRepository.class);
-        NotificationService email = mock(NotificationService.class);
-        PushSubscriptionRepository devices = mock(PushSubscriptionRepository.class);
-        WebPushService push = mock(WebPushService.class);
-
-        when(users.findAllByRoleAndStatusAndArchivedFalseOrderByFullNameAsc(
-                Role.STUDENT, UserStatus.ACTIVE)).thenReturn(List.of(student));
-        when(homework.countOpenWorksheetsForDay(eq(student.getId()), any(LocalDate.class))).thenReturn(1L);
-        when(devices.findAllByUserId(parent.getId())).thenReturn(List.of());
-        when(push.isConfigured()).thenReturn(true);
-
-        ParentHomeworkNotificationScheduler scheduler = new ParentHomeworkNotificationScheduler(
-                users, homework, cards, email, devices, push,
-                mock(NativePushDevices.class), true, "Europe/Berlin");
-        scheduler.notifyParents();
-        verify(email).sendParentMissedHomework(parent, student, 1L);
-        verify(push, never()).send(any(PushSubscription.class), anyString(), anyString(), anyString());
-    }
-
-    @Test
-    void parentWithNativeDeviceDoesNotReceiveDuplicateBrowserPush() {
-        assertParentRouting(true, 1, false);
-    }
-
-    @Test
-    void parentWithoutNativeDeviceKeepsBrowserPush() {
-        assertParentRouting(true, 0, true);
-    }
-
-    @Test
-    void disabledNativeRemindersKeepBrowserPush() {
-        assertParentRouting(false, 1, true);
-    }
-
-    private void assertParentRouting(boolean nativeEnabled, int nativeCount, boolean expectWeb) {
+    void eveningDiagnosticsOnlyChecksNativeRegistration() {
         User teacher = User.activeTeacher("Teacher", "teacher@school.test", "teacher", "hash");
         User parent = User.activeParent("Parent", "parent", "hash", teacher);
         User student = User.managedStudent("Student", teacher);
@@ -69,25 +27,30 @@ class ParentNotificationDeliveryTest {
         UserRepository users = mock(UserRepository.class);
         HomeworkRepository homework = mock(HomeworkRepository.class);
         CardRepository cards = mock(CardRepository.class);
-        NotificationService email = mock(NotificationService.class);
-        PushSubscriptionRepository devices = mock(PushSubscriptionRepository.class);
-        WebPushService push = mock(WebPushService.class);
         NativePushDevices nativeDevices = mock(NativePushDevices.class);
-        PushSubscription browser = mock(PushSubscription.class);
         when(users.findAllByRoleAndStatusAndArchivedFalseOrderByFullNameAsc(
                 Role.STUDENT, UserStatus.ACTIVE)).thenReturn(List.of(student));
         when(homework.countOpenWorksheetsForDay(eq(student.getId()), any(LocalDate.class))).thenReturn(1L);
-        when(cards.countDueCards(eq(student.getId()), any(LocalDate.class))).thenReturn(3L);
-        when(nativeDevices.count(parent.getId())).thenReturn(nativeCount);
-        when(devices.findAllByUserId(parent.getId())).thenReturn(List.of(browser));
-        when(push.isConfigured()).thenReturn(true);
+        new ParentHomeworkNotificationScheduler(users, homework, cards,
+                nativeDevices, true, "Europe/Berlin").notifyParents();
+        verify(nativeDevices).count(parent.getId());
+    }
 
-        new ParentHomeworkNotificationScheduler(users, homework, cards, email,
-                devices, push, nativeDevices, nativeEnabled, "Europe/Berlin").notifyParents();
-
-        verify(email).sendParentMissedHomework(parent, student, 1L);
-        verify(push, times(expectWeb ? 1 : 0))
-                .send(eq(browser), anyString(), anyString(), eq("/parent"));
+    @Test
+    void parentCannotRegisterBrowserDeviceAndLegacyTestRoutesToNative() {
+        User teacher = User.activeTeacher("Teacher", "teacher@school.test", "teacher", "hash");
+        User parent = User.activeParent("Parent", "parent", "hash", teacher);
+        AuthenticatedUser principal = new AuthenticatedUser(parent.getId(), parent.getEmail(), Role.PARENT);
+        PushSubscriptionRepository subscriptions = mock(PushSubscriptionRepository.class);
+        WebPushService web = mock(WebPushService.class);
+        NativePushDevices nativeDevices = mock(NativePushDevices.class);
+        PushController controller = new PushController(subscriptions, mock(UserRepository.class), web, nativeDevices);
+        org.junit.jupiter.api.Assertions.assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> controller.subscribe(principal, null));
+        controller.test(principal);
+        verify(nativeDevices).sendTest(principal);
+        verifyNoInteractions(web, subscriptions);
     }
 
     @Test
@@ -100,7 +63,7 @@ class ParentNotificationDeliveryTest {
         when(users.findById(parent.getId())).thenReturn(Optional.of(parent));
         when(subscriptions.findAllByUserId(parent.getId())).thenReturn(List.of());
         when(webPush.isConfigured()).thenReturn(true);
-        PushController controller = new PushController(subscriptions, users, webPush);
+        PushController controller = new PushController(subscriptions, users, webPush, mock(NativePushDevices.class));
         Map<String, Object> status = controller.status(new AuthenticatedUser(
                 parent.getId(), parent.getEmail(), Role.PARENT));
         assertThat(status).containsEntry("registeredDevices", 0)
@@ -119,11 +82,13 @@ class ParentNotificationDeliveryTest {
         when(users.findAdminAccountsByRole(Role.PARENT)).thenReturn(List.of(parent));
         when(users.findAllByParentIdAndArchivedFalseOrderByFullNameAsc(parent.getId())).thenReturn(List.of());
         when(subscriptions.findAllByUserId(parent.getId())).thenReturn(List.of());
-        PushController controller = new PushController(subscriptions, users, mock(WebPushService.class));
+        NativePushDevices nativeDevices = mock(NativePushDevices.class);
+        when(nativeDevices.count(parent.getId())).thenReturn(2);
+        PushController controller = new PushController(subscriptions, users, mock(WebPushService.class), nativeDevices);
         List<Map<String, Object>> rows = controller.parentDeliveryReadiness();
         assertThat(rows).hasSize(1);
         assertThat(rows.get(0)).containsEntry("parentId", parent.getId().toString())
-                .containsEntry("registeredDevices", 0)
+                .containsEntry("registeredDevices", 2)
                 .containsEntry("linkedChildren", 0)
                 .containsEntry("emailAvailable", false);
         assertThat(rows.get(0)).doesNotContainKey("email");

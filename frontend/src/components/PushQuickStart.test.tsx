@@ -5,7 +5,7 @@ import { api } from '../api/client';
 import { PushQuickStart } from './PushQuickStart';
 
 vi.mock('../api/client', () => ({
-  api: { push: { config: vi.fn(), subscribe: vi.fn(), test: vi.fn() } },
+  api: { push: { config: vi.fn(), subscribe: vi.fn(), test: vi.fn() }, mobilePush: { status: vi.fn() } },
 }));
 vi.mock('../i18n/I18nContext', () => ({
   useI18n: () => ({ language: 'RU' }),
@@ -18,7 +18,7 @@ const register = vi.fn();
 const originalSw = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
 const originalAgent = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
 
-function mount(role: 'PARENT' | 'STUDENT' = 'PARENT') {
+function mount(role: 'PARENT' | 'STUDENT' = 'STUDENT') {
   return render(<MemoryRouter><PushQuickStart userId="parent-123" role={role} /></MemoryRouter>);
 }
 
@@ -32,6 +32,8 @@ function setPermission(permission: 'default' | 'granted' | 'denied') {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  sessionStorage.clear();
+  vi.mocked(api.mobilePush.status).mockResolvedValue({ready:false,registeredDevices:0});
   vi.stubGlobal('PushManager', function PushManager() {});
   Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Mozilla/5.0 Chrome' });
   Object.defineProperty(navigator, 'serviceWorker', {
@@ -58,8 +60,8 @@ afterEach(() => {
 });
 
 describe('one-click parent/student push onboarding', () => {
-  it('shows a single clear call to action on the parent page and does not ask permission on render', async () => {
-    mount('PARENT');
+  it('shows a single clear call to action on the student page and does not ask permission on render', async () => {
+    mount('STUDENT');
     expect(await screen.findByRole('button', { name: 'Включить уведомления' })).toBeInTheDocument();
     expect(Notification.requestPermission).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Включить уведомления' }));
@@ -86,7 +88,7 @@ describe('one-click parent/student push onboarding', () => {
     expect(screen.queryByRole('button', { name: 'Включить уведомления' })).not.toBeInTheDocument();
   });
 
-  it('quiet parent view rebinds approved notifications and announces the updated device without showing setup', async () => {
+  it('quiet student view rebinds approved notifications and announces the updated device without showing setup', async () => {
     setPermission('granted');
     getSubscription.mockResolvedValue({
       options: { applicationServerKey: Uint8Array.from([1, 0, 1]).buffer },
@@ -95,7 +97,7 @@ describe('one-click parent/student push onboarding', () => {
     const onPushChanged = vi.fn();
     window.addEventListener('mindcrafti-push-changed', onPushChanged);
     try {
-      const { container } = render(<MemoryRouter><PushQuickStart userId="parent-123" role="PARENT" quiet /></MemoryRouter>);
+      const { container } = render(<MemoryRouter><PushQuickStart userId="parent-123" role="STUDENT" quiet /></MemoryRouter>);
       await waitFor(() => expect(api.push.subscribe).toHaveBeenCalledWith({
         endpoint: 'https://push.example/sub/parent', p256dh: 'parent-key', auth: 'parent-auth',
       }));
@@ -111,15 +113,15 @@ describe('one-click parent/student push onboarding', () => {
 
   it('recreates a missing subscription silently when browser permission was already granted', async () => {
     setPermission('granted');
-    mount('PARENT');
+    mount('STUDENT');
     await waitFor(() => expect(api.push.subscribe).toHaveBeenCalledOnce());
     expect(Notification.requestPermission).not.toHaveBeenCalled();
     expect(subscribeBrowser).toHaveBeenCalledOnce();
   });
 
-  it('automatically opens four iPhone setup steps for parents right after sign-in', async () => {
+  it('automatically opens four iPhone setup steps for students right after sign-in', async () => {
     Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' });
-    mount('PARENT');
+    mount('STUDENT');
     const dialog = await screen.findByRole('dialog', { name: /Как включить уведомления Mindcrafti на iPhone/ });
     expect(within(dialog).getByRole('list').children).toHaveLength(4);
     expect(within(dialog).getByText('Нажмите «Поделиться»')).toBeInTheDocument();
@@ -130,14 +132,14 @@ describe('one-click parent/student push onboarding', () => {
     expect(Notification.requestPermission).not.toHaveBeenCalled();
   });
 
-  it('allows parents to dismiss the iPhone guide and prevents repeat interruptions', async () => {
+  it('allows students to dismiss the iPhone guide and prevents repeat interruptions', async () => {
     Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' });
-    const { unmount } = mount('PARENT');
+    const { unmount } = mount('STUDENT');
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Напомнить позже' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     unmount();
-    mount('PARENT');
+    mount('STUDENT');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(Notification.requestPermission).not.toHaveBeenCalled();
   });
@@ -150,7 +152,7 @@ describe('one-click parent/student push onboarding', () => {
       value: vi.fn(() => ({ matches: true, media: '(display-mode: standalone)' })),
     });
     try {
-      mount('PARENT');
+      mount('STUDENT');
       expect(await screen.findByRole('button', { name: 'Включить уведомления' })).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     } finally {
@@ -167,6 +169,26 @@ describe('one-click parent/student push onboarding', () => {
     await waitFor(() => expect(api.push.config).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole('button', { name: 'Включить уведомления' })).not.toBeInTheDocument();
     expect(Notification.requestPermission).not.toHaveBeenCalled();
+  });
+
+  it('parents use only native app setup even on iPhone Safari with permission granted', async () => {
+    Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' });
+    setPermission('granted');
+    mount('PARENT');
+    expect(await screen.findByText(/Установите приложение Mindcrafti/)).toBeInTheDocument();
+    expect(api.mobilePush.status).toHaveBeenCalled();
+    expect(api.push.config).not.toHaveBeenCalled();
+    expect(api.push.subscribe).not.toHaveBeenCalled();
+    expect(Notification.requestPermission).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('a parent with a registered app is not asked to set up browser push', async () => {
+    vi.mocked(api.mobilePush.status).mockResolvedValue({ready:true,registeredDevices:1});
+    mount('PARENT');
+    await waitFor(() => expect(api.mobilePush.status).toHaveBeenCalled());
+    expect(api.push.config).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', {name:'Включить уведомления'})).not.toBeInTheDocument();
   });
 
   it('never requests a browser permission that the user has denied', async () => {

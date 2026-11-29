@@ -33,6 +33,7 @@ export function SettingsPage() {
   useEffect(() => {
     let active = true;
     const refresh = async () => {
+      if (user?.role === 'PARENT') return;
       if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
       try {
         const registration = await navigator.serviceWorker.getRegistration('/');
@@ -47,7 +48,7 @@ export function SettingsPage() {
       active = false;
       window.removeEventListener('mindcrafti-push-changed', onPushChanged);
     };
-  }, []);
+  }, [user?.role]);
 
   useEffect(() => {
     if (user?.id !== NICK_AI_PILOT_TEACHER_ID) return;
@@ -69,6 +70,7 @@ export function SettingsPage() {
 
   useEffect(() => {
     async function loadPushState() {
+      if (user?.role === 'PARENT') return;
       if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
         setPushConfigured(false);
         return;
@@ -106,7 +108,7 @@ export function SettingsPage() {
       }
     }
     loadPushState();
-  }, []);
+  }, [user?.role]);
 
   async function saveAiPilotSettings() {
     if (aiSettingsBusy) return;
@@ -359,7 +361,7 @@ export function SettingsPage() {
         </div>
       )}
 
-      {!nativeApp && <div className="panel stack">
+      {!nativeApp && user?.role !== 'PARENT' && <div className="panel stack">
         <div>
           <h2 style={{ marginTop: 0 }}>{language === 'DE' ? 'Handy-Benachrichtigungen' : 'Уведомления на телефон'}</h2>
           <p className="muted" style={{ marginBottom: 0 }}>

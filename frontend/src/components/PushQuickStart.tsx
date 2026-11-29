@@ -89,7 +89,7 @@ export function PushQuickStart({ userId, role, quiet = false }: { userId: string
       // The installed TestFlight app uses native Expo/APNs, not Safari Web Push.
       // It already requests iOS permission on sign-in; never tell its users
       // to install a second PWA or request permission inside a WebView.
-      if (nativeShell()) {
+      if (role === 'PARENT' || nativeShell()) {
         try {
           const nativeStatus = await api.mobilePush.status();
           if(active) setPhase(nativeStatus.ready ? 'enabled' : 'native-setup');
@@ -154,7 +154,7 @@ export function PushQuickStart({ userId, role, quiet = false }: { userId: string
     };
     void check();
     return () => { active = false; };
-  }, [userId, snoozeKey]);
+  }, [userId, snoozeKey, role]);
 
   function later() {
     localStorage.setItem(snoozeKey, String(Date.now() + DISMISS_DAYS * 86400000));
@@ -163,7 +163,7 @@ export function PushQuickStart({ userId, role, quiet = false }: { userId: string
   }
 
   async function enable() {
-    if (busy || !config || !supported() || (isIPhoneOrIPad() && !homeScreenApp())) return;
+    if (role === 'PARENT' || busy || !config || !supported() || (isIPhoneOrIPad() && !homeScreenApp())) return;
     setBusy(true);
     setError(null);
     try {
@@ -229,9 +229,12 @@ export function PushQuickStart({ userId, role, quiet = false }: { userId: string
           : 'iPhone/iPad: в Safari нажмите «Поделиться» → «На экран Домой». Откройте Mindcrafti с нового значка, затем разрешите уведомления.'}
       </p>}
       {native && <p style={{ margin: '0 0 10px' }}>
-        {de
-          ? 'Die installierte TestFlight App fragt die iPhone-Erlaubnis bei der Anmeldung. Wenn sie bereits blockiert ist: iPhone Einstellungen → Mitteilungen → Mindcrafti aktivieren, dann App neu starten.'
-          : 'Приложение TestFlight запрашивает разрешение iPhone после входа. Если оно было отклонено: «Настройки iPhone → Уведомления → Mindcrafti» и включите уведомления, затем перезапустите приложение.'}
+        {role === 'PARENT' && !nativeShell()
+          ? (de ? 'Installieren Sie die Mindcrafti App (iPhone: TestFlight) und erlauben Sie Mitteilungen nach der Anmeldung.'
+            : 'Установите приложение Mindcrafti (на iPhone через TestFlight), войдите и разрешите уведомления.')
+          : (de
+            ? 'Die installierte TestFlight App fragt die iPhone-Erlaubnis bei der Anmeldung. Wenn sie bereits blockiert ist: iPhone Einstellungen → Mitteilungen → Mindcrafti aktivieren, dann App neu starten.'
+            : 'Приложение TestFlight запрашивает разрешение iPhone после входа. Если оно было отклонено: «Настройки iPhone → Уведомления → Mindcrafti» и включите уведомления, затем перезапустите приложение.')}
       </p>}
       {denied && <p style={{ margin: '0 0 10px' }}>
         {de ? 'Benachrichtigungen wurden im Browser blockiert. Erlauben Sie sie in den Browser- bzw. App-Einstellungen.'
