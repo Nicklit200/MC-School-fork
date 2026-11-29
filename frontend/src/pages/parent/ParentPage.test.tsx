@@ -184,6 +184,10 @@ describe('parent homework dashboard', () => {
     expect(summary.querySelector('[data-status="DONE"] strong')).toHaveTextContent(/^1$/);
     expect(summary.querySelector('[data-status="MISSED"] strong')).toHaveTextContent(/^1$/);
     expect(summary.querySelector('[data-status="LATE"] strong')).toHaveTextContent(/^1$/);
+    expect(summary.querySelectorAll('.homework-calendar__summary-item')).toHaveLength(3);
+    expect(summary.querySelector('.homework-calendar__symbol')).toBeNull();
+    expect([...summary.querySelectorAll('.homework-calendar__summary-label')].map(label => label.textContent))
+      .toEqual(['Сдано вовремя', 'Не сдано', 'Сдано с опозданием']);
     expect(screen.getByText('Дроби')).toBeInTheDocument();
     expect(screen.queryByText('Сложение дробей')).not.toBeInTheDocument();
 
