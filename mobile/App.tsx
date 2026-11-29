@@ -7,6 +7,7 @@ import { WebView } from 'react-native-webview';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
+import { initialShellColor, parseShellColorMessage, statusBarStyleForColor, schoolThemeBridge } from './shellTheme';
 
 const API = 'https://mindcrafti-school-production.up.railway.app/api/v1';
 const SCHOOL_ORIGIN = 'https://mc-school-production.up.railway.app';
@@ -33,6 +34,7 @@ export default function App() {
   const [loadingSession, setLoadingSession] = useState(true);
   const [working, setWorking] = useState(false);
   const [webError, setWebError] = useState(false);
+  const [webShellColor, setWebShellColor] = useState<string | null>(null);
   const [language, setLanguage] = useState<'RU' | 'DE'>('RU');
   const [showPassword, setShowPassword] = useState(false);
   const { width, height } = useWindowDimensions();
@@ -89,6 +91,7 @@ export default function App() {
       setUser(data.user);
       setPassword('');
       setWebError(false);
+      setWebShellColor(null);
     } catch (error) {
       Alert.alert('Не удалось войти', (error as Error).message);
     } finally {
@@ -144,6 +147,7 @@ export default function App() {
     await SecureStore.deleteItemAsync(SESSION_KEY);
     setAccessToken(null);
     setUser(null);
+    setWebShellColor(null);
     setLoginId('');
     setPassword('');
   }
@@ -164,6 +168,15 @@ export default function App() {
       }
     })(); true;`;
   }, [accessToken, user]);
+
+  const shellColor = webShellColor ?? initialShellColor(user?.role);
+  const shellBarStyle = statusBarStyleForColor(shellColor);
+  const webSource = useMemo(() => ({ uri: SCHOOL_ORIGIN + (
+    user?.role === 'PARENT' ? '/parent'
+      : user?.role === 'TEACHER' ? '/students'
+        : user?.role === 'STUDENT' ? '/today' : '/teachers'
+  ) + '?mobileRefresh=20261127-ipad-teacher' }), [user?.role]);
+  const themeScript = useMemo(() => schoolThemeBridge(SCHOOL_ORIGIN), []);
 
   if (loadingSession) {
     return <SafeAreaView style={styles.center}><ActivityIndicator color="#5b91ff" /></SafeAreaView>;
@@ -284,12 +297,12 @@ export default function App() {
     </SafeAreaView>;
   }
 
-  return <SafeAreaView style={styles.root}>
-    <StatusBar barStyle="light-content" />
-    <View style={styles.webContainer}>
+  return <SafeAreaView style={[styles.root, { backgroundColor: shellColor }]}>
+    <StatusBar barStyle={shellBarStyle} />
+    <View style={[styles.webContainer, { backgroundColor: shellColor }]}>
       {webError ? (
-        <View style={styles.center}>
-          <Text style={styles.errorText}>Не удалось открыть кабинет Mindcrafti.</Text>
+        <View style={[styles.center, { backgroundColor: shellColor }]}>
+          <Text style={[styles.errorText, shellBarStyle === 'light-content' && { color: '#f0f3f2' }]}>Не удалось открыть кабинет Mindcrafti.</Text>
           <Pressable style={styles.button} onPress={() => setWebError(false)}>
             <Text style={styles.buttonText}>Повторить</Text>
           </Pressable>
@@ -297,14 +310,19 @@ export default function App() {
       ) : (
         <WebView
           key={user.id ?? user.role ?? 'school'}
-          source={{ uri: SCHOOL_ORIGIN + (
-            user.role === 'PARENT' ? '/parent'
-              : user.role === 'TEACHER' ? '/students'
-                : user.role === 'STUDENT' ? '/today' : '/teachers'
-          ) + '?mobileRefresh=20261127-ipad-teacher' }}
+          source={webSource}
+          style={{ backgroundColor: shellColor }}
+          containerStyle={{ backgroundColor: shellColor }}
           cacheEnabled={false}
           originWhitelist={[SCHOOL_ORIGIN]}
           injectedJavaScriptBeforeContentLoaded={bootstrap}
+          injectedJavaScript={themeScript}
+          onMessage={event => {
+            const nextColor = parseShellColorMessage(
+              event.nativeEvent.url, event.nativeEvent.data, SCHOOL_ORIGIN,
+            );
+            if (nextColor) setWebShellColor(nextColor);
+          }}
           javaScriptEnabled
           domStorageEnabled
           sharedCookiesEnabled={false}
@@ -331,7 +349,7 @@ export default function App() {
           }}
           onError={() => setWebError(true)}
           startInLoadingState
-          renderLoading={() => <View style={styles.center}><ActivityIndicator color="#2563eb" /></View>}
+          renderLoading={() => <View style={[styles.center, { backgroundColor: shellColor }]}><ActivityIndicator color="#ff5b00" /></View>}
         />
       )}
     </View>
