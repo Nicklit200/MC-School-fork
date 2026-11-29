@@ -39,10 +39,55 @@ class ParentNotificationDeliveryTest {
         when(push.isConfigured()).thenReturn(true);
 
         ParentHomeworkNotificationScheduler scheduler = new ParentHomeworkNotificationScheduler(
-                users, homework, cards, email, devices, push, "Europe/Berlin");
+                users, homework, cards, email, devices, push,
+                mock(NativePushDevices.class), true, "Europe/Berlin");
         scheduler.notifyParents();
         verify(email).sendParentMissedHomework(parent, student, 1L);
         verify(push, never()).send(any(PushSubscription.class), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void parentWithNativeDeviceDoesNotReceiveDuplicateBrowserPush() {
+        assertParentRouting(true, 1, false);
+    }
+
+    @Test
+    void parentWithoutNativeDeviceKeepsBrowserPush() {
+        assertParentRouting(true, 0, true);
+    }
+
+    @Test
+    void disabledNativeRemindersKeepBrowserPush() {
+        assertParentRouting(false, 1, true);
+    }
+
+    private void assertParentRouting(boolean nativeEnabled, int nativeCount, boolean expectWeb) {
+        User teacher = User.activeTeacher("Teacher", "teacher@school.test", "teacher", "hash");
+        User parent = User.activeParent("Parent", "parent", "hash", teacher);
+        User student = User.managedStudent("Student", teacher);
+        student.linkParent(parent);
+        UserRepository users = mock(UserRepository.class);
+        HomeworkRepository homework = mock(HomeworkRepository.class);
+        CardRepository cards = mock(CardRepository.class);
+        NotificationService email = mock(NotificationService.class);
+        PushSubscriptionRepository devices = mock(PushSubscriptionRepository.class);
+        WebPushService push = mock(WebPushService.class);
+        NativePushDevices nativeDevices = mock(NativePushDevices.class);
+        PushSubscription browser = mock(PushSubscription.class);
+        when(users.findAllByRoleAndStatusAndArchivedFalseOrderByFullNameAsc(
+                Role.STUDENT, UserStatus.ACTIVE)).thenReturn(List.of(student));
+        when(homework.countOpenWorksheetsForDay(eq(student.getId()), any(LocalDate.class))).thenReturn(1L);
+        when(cards.countDueCards(eq(student.getId()), any(LocalDate.class))).thenReturn(3L);
+        when(nativeDevices.count(parent.getId())).thenReturn(nativeCount);
+        when(devices.findAllByUserId(parent.getId())).thenReturn(List.of(browser));
+        when(push.isConfigured()).thenReturn(true);
+
+        new ParentHomeworkNotificationScheduler(users, homework, cards, email,
+                devices, push, nativeDevices, nativeEnabled, "Europe/Berlin").notifyParents();
+
+        verify(email).sendParentMissedHomework(parent, student, 1L);
+        verify(push, times(expectWeb ? 1 : 0))
+                .send(eq(browser), anyString(), anyString(), eq("/parent"));
     }
 
     @Test

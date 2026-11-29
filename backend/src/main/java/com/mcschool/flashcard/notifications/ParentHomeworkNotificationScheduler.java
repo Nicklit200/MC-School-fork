@@ -36,6 +36,8 @@ public class ParentHomeworkNotificationScheduler {
     private final NotificationService notificationService;
     private final PushSubscriptionRepository subscriptionRepository;
     private final WebPushService webPushService;
+    private final NativePushDevices nativeDevices;
+    private final boolean nativeRemindersEnabled;
     private final ZoneId zone;
 
     public ParentHomeworkNotificationScheduler(
@@ -45,6 +47,8 @@ public class ParentHomeworkNotificationScheduler {
             NotificationService notificationService,
             PushSubscriptionRepository subscriptionRepository,
             WebPushService webPushService,
+            NativePushDevices nativeDevices,
+            @Value("${app.native-parent-reminders.enabled:true}") boolean nativeRemindersEnabled,
             @Value("${app.parent-homework-reminders.zone:Europe/Berlin}") String zone) {
         this.userRepository = userRepository;
         this.homeworkRepository = homeworkRepository;
@@ -52,6 +56,8 @@ public class ParentHomeworkNotificationScheduler {
         this.notificationService = notificationService;
         this.subscriptionRepository = subscriptionRepository;
         this.webPushService = webPushService;
+        this.nativeDevices = nativeDevices;
+        this.nativeRemindersEnabled = nativeRemindersEnabled;
         this.zone = ZoneId.of(zone);
     }
 
@@ -80,6 +86,16 @@ public class ParentHomeworkNotificationScheduler {
             boolean emailAvailable = parent.getEmail() != null && !parent.getEmail().isBlank();
             if (openHomeworks > 0) {
                 notificationService.sendParentMissedHomework(parent, student, openHomeworks);
+            }
+
+            // Native evening reminders include homework and cards. Do not send a
+            // duplicate Safari/PWA push to an account with a registered native device.
+            // Preserve the existing email fallback and all browser-only accounts.
+            if (nativeRemindersEnabled && parent.getRole() == Role.PARENT
+                    && nativeDevices.count(parent.getId()) > 0) {
+                log.info("Parent progress routed to native reminders: parentId={} studentId={}",
+                        parent.getId(), student.getId());
+                continue;
             }
 
             String body = buildPushBody(student.getFullName(), dueCards, openHomeworks);
