@@ -13,7 +13,8 @@
       "infoPlist": {
         "NSCameraUsageDescription": "Mindcrafti uses the camera for live lessons and teacher video.",
         "NSMicrophoneUsageDescription": "Mindcrafti uses the microphone so teachers and students can speak during live lessons."
-      }
+      },
+      "icon": "./assets/icon.png"
     },
     "android": {
       "package": "de.mindcrafti.school",
