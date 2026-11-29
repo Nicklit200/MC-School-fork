@@ -298,7 +298,7 @@ export default function App() {
   }
 
   return <SafeAreaView style={[styles.root, { backgroundColor: shellColor }]}>
-    <StatusBar barStyle={shellBarStyle} backgroundColor={shellColor} />
+    <StatusBar barStyle={shellBarStyle} />
     <View style={[styles.webContainer, { backgroundColor: shellColor }]}>
       {webError ? (
         <View style={[styles.center, { backgroundColor: shellColor }]}>
