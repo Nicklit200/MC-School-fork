@@ -159,8 +159,8 @@ export function HomeworkHistoryCalendar<T extends CalendarHomework>({ homeworks,
       <div className="homework-calendar__summary" aria-label={text.totals}>
         {summaryStatuses.map(status => (
           <div key={status} className="homework-calendar__summary-item" data-status={status}>
-            <span className="homework-calendar__symbol" aria-hidden="true">{symbols[status]}</span>
-            <span>{homeworkHistoryText(status, language)}</span>
+            {!compactDays && <span className="homework-calendar__symbol" aria-hidden="true">{symbols[status]}</span>}
+            <span className="homework-calendar__summary-label">{homeworkHistoryText(status, language)}</span>
             <strong>{monthCounts[status] ?? 0}</strong>
           </div>
         ))}
