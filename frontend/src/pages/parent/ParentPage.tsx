@@ -24,20 +24,13 @@ export function ParentPage() {
   }, []);
 
   const child = children.find((item) => item.studentId === selectedId) ?? children[0];
-  const today = getSchoolDateString();
   const homeworks = useMemo(() => [...(child?.homeworks ?? [])]
     .sort((a, b) => b.startDate.localeCompare(a.startDate))
     .map(homework => ({ ...homework, id: homework.homeworkId })), [child]);
 
   return (
-    <div className="stack parent-dashboard">
-      <header className="parent-dashboard__heading">
-        <div>
-          <h1>{de ? 'Hausaufgaben' : 'Домашние задания'}</h1>
-          <p className="muted">{de ? 'Aufgaben und Lernfortschritt Ihres Kindes im Blick.' : 'Задания ребёнка и результаты выполнения.'}</p>
-        </div>
-        <span className="parent-dashboard__date">{formatDate(today, language)}</span>
-      </header>
+    <div className="stack parent-dashboard parent-dashboard--calendar-first">
+      <h1 className="parent-dashboard__page-title">{de ? 'Hausaufgaben' : 'Домашние задания'}</h1>
 
       {error && <div className="banner banner--error" role="alert">{error}</div>}
       {loading ? <p className="muted" role="status">{de ? 'Laden…' : 'Загрузка…'}</p> : !error && !child ? (
@@ -52,12 +45,7 @@ export function ParentPage() {
           </label>
         )}
 
-        <section className="parent-dashboard__history" aria-labelledby="parent-homework-history">
-          <div className="parent-dashboard__section-heading">
-            <h2 id="parent-homework-history">{de ? 'Hausaufgaben-Verlauf' : 'История домашки'}</h2>
-            <span className="muted">{homeworks.length}</span>
-          </div>
-          {homeworks.length === 0 && <p className="muted">{de ? 'Noch keine Hausaufgaben.' : 'Домашних заданий пока нет.'}</p>}
+        <div className="parent-dashboard__history">
           <HomeworkHistoryCalendar compactDays key={child.studentId} homeworks={homeworks} language={language}
             getStatus={parentHomeworkStatus} renderHomework={(homework, now) => {
                 const status = parentHomeworkStatus(homework, now);
@@ -79,7 +67,7 @@ export function ParentPage() {
                   <span className="pill parent-dashboard__homework-status" data-status={status}>{homeworkHistoryText(status, language)}</span>
                 </div>;
               }} />
-        </section>
+        </div>
 
       </> : null}
     </div>

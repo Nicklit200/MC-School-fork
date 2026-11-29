@@ -172,7 +172,13 @@ describe('parent homework dashboard', () => {
     ] })]);
     mountPage();
     const calendar = await screen.findByRole('region', { name: 'Календарь домашки' });
-    expect(screen.getByRole('heading', { name: 'История домашки' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'История домашки' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Задания ребёнка и результаты выполнения.')).not.toBeInTheDocument();
+    const dashboard = calendar.closest('.parent-dashboard')!;
+    expect(dashboard.querySelector('.parent-dashboard__heading, .parent-dashboard__date, .parent-dashboard__section-heading')).toBeNull();
+    expect(dashboard.firstElementChild).toHaveClass('parent-dashboard__page-title');
+    expect(dashboard.children[1]).toHaveClass('parent-dashboard__history');
+    expect(dashboard.children[1].firstElementChild).toBe(calendar);
     expect(within(calendar).getByRole('button', { name: /^26\.11\.2026/ })).toHaveAttribute('aria-pressed', 'true');
     const summary = calendar.querySelector('.homework-calendar__summary')!;
     expect(summary.querySelector('[data-status="DONE"] strong')).toHaveTextContent(/^1$/);
@@ -263,7 +269,9 @@ describe('parent homework dashboard', () => {
     vi.mocked(parentApi.children).mockResolvedValue([child({ homeworks: [], homeworkAssignedToday: 0, homeworkOpenToday: 0 })]);
     mountPage();
     const calendar = await screen.findByRole('region', { name: 'Hausaufgaben-Kalender' });
-    expect(screen.getByRole('heading', { name: 'Hausaufgaben-Verlauf' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Hausaufgaben-Verlauf' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Hausaufgaben.')).not.toBeInTheDocument();
+    expect(calendar.parentElement?.firstElementChild).toBe(calendar);
     expect(within(calendar).getByRole('button', { name: /^26\.11\.2026/ })).toHaveAttribute('aria-pressed', 'true');
     expect(within(calendar).getByRole('button', { name: 'Heute' })).toBeInTheDocument();
     expect(within(calendar).getByRole('button', { name: 'Vorheriger Monat' })).toBeInTheDocument();
