@@ -42,6 +42,18 @@ class ParentHomeworkMobileReminderServiceTest {
                 .contains("versäumt"));
     }
 
+    @Test void eveningNativeMessagePreservesCardOnlyAndCombinedReminders() {
+        String cardOnly=ParentHomeworkMobileReminderService.eveningBody("Ученик",0,3,false);
+        assertTrue(cardOnly.contains("карточки"));
+        assertFalse(cardOnly.contains("домашняя"));
+        String combined=ParentHomeworkMobileReminderService.eveningBody("Ученик",1,3,false);
+        assertTrue(combined.contains("карточки"));
+        assertTrue(combined.contains("домашняя"));
+        String german=ParentHomeworkMobileReminderService.eveningBody("Kind",1,3,true);
+        assertTrue(german.contains("Lernkarten"));
+        assertTrue(german.contains("Hausaufgabe"));
+    }
+
     @Test void calendarDaysRespectBerlinDst() {
         LocalDate change=LocalDate.of(2026,10,24);
         assertTrue(ParentHomeworkMobileReminderService.withinWindow("MORNING_MISSED",

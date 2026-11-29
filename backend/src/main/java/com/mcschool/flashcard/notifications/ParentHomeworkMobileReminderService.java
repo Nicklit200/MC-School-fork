@@ -1,7 +1,8 @@
 package com.mcschool.flashcard.notifications;
 
 import com.mcschool.flashcard.homeworks.HomeworkRepository;
- import java.time.LocalDate;
+import com.mcschool.flashcard.cards.CardRepository;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -17,7 +18,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Berlin-time native app push reminders:
- *   19:00  -- assigned TODAY, still missing;
+ *   19:00  -- assigned TODAY, still missing and/or due flashcards;
  *   09:00  -- assigned YESTERDAY, still missing (already overdue at midnight).
  *
  * A persistent one-per-device/student/date/phase outbox prevents duplicates
@@ -32,6 +33,8 @@ public class ParentHomeworkMobileReminderService {
     private static final Logger LOG=LoggerFactory.getLogger(ParentHomeworkMobileReminderService.class);
     private static final int MAX_ATTEMPTS=5;
     private final HomeworkRepository homeworks;
+    private final CardRepository cards;
+    private final boolean parentProgressEnabled;
     private final NativePushDevices devices;
     private final ExpoPushService expo;
     private final JdbcTemplate jdbc;
@@ -42,10 +45,13 @@ public class ParentHomeworkMobileReminderService {
     public record Recipient(String childName, String language, String expoToken) {}
 
     public ParentHomeworkMobileReminderService(
-            HomeworkRepository homeworks, NativePushDevices devices,
+            HomeworkRepository homeworks, CardRepository cards, NativePushDevices devices,
             ExpoPushService expo, JdbcTemplate jdbc,
+            @Value("${app.parent-homework-reminders.enabled:true}") boolean parentProgressEnabled,
             @Value("${app.native-parent-reminders.zone:Europe/Berlin}") String zone) {
         this.homeworks=homeworks;
+        this.cards=cards;
+        this.parentProgressEnabled=parentProgressEnabled;
         this.devices=devices;
         this.expo=expo;
         this.jdbc=jdbc;
@@ -98,13 +104,23 @@ public class ParentHomeworkMobileReminderService {
             JOIN native_push_devices d ON d.user_id=p.id AND d.disabled_at IS NULL
             WHERE s.role='STUDENT' AND s.status='ACTIVE' AND s.archived=false
               AND p.role='PARENT' AND p.status='ACTIVE' AND p.archived=false
-              AND EXISTS (
-                SELECT 1 FROM homeworks h
-                WHERE h.student_id=s.id AND h.start_date=?
-                  AND h.worksheet_pdf IS NOT NULL AND h.submitted_at IS NULL
+              AND (
+                EXISTS (
+                  SELECT 1 FROM homeworks h
+                  WHERE h.student_id=s.id AND h.start_date=?
+                    AND h.worksheet_pdf IS NOT NULL AND h.submitted_at IS NULL
+                )
+                OR (? AND EXISTS (
+                  SELECT 1 FROM cards c
+                  JOIN homeworks h ON h.id=c.homework_id
+                  WHERE c.student_id=s.id AND c.archived=false
+                    AND c.status='ACTIVE' AND c.due_date<=?
+                    AND (c.repetition_number>0 OR h.start_date<=?)
+                ))
               )
             ON CONFLICT (device_id,student_id,homework_day,phase) DO NOTHING
-            """,homeworkDay,phase,homeworkDay);
+            """,homeworkDay,phase,homeworkDay,
+                parentProgressEnabled && "EVENING".equals(phase),homeworkDay,homeworkDay);
         if(queued>0)
             LOG.info("Queued parent homework native reminders phase={} day={} count={}",
                     phase,homeworkDay,queued);
@@ -168,17 +184,21 @@ public class ParentHomeworkMobileReminderService {
         }
         long missing=homeworks.countOpenWorksheetsForDay(
                 delivery.studentId(),delivery.homeworkDay());
-        if(missing==0) {
+        boolean morning="MORNING_MISSED".equals(delivery.phase());
+        long dueCards=parentProgressEnabled && !morning
+                ? cards.countDueCards(delivery.studentId(),delivery.homeworkDay()) : 0;
+        if(missing==0 && dueCards==0) {
             mark(delivery.id(),"SKIPPED");
             return;
         }
         Recipient recipient=recipients.get(0);
         boolean de="DE".equals(recipient.language());
-        boolean morning="MORNING_MISSED".equals(delivery.phase());
         String title=de?(morning?"Mindcrafti: Hausaufgabe versäumt":
                 "Mindcrafti: Hausaufgabe offen"):
                 (morning?"Mindcrafti: домашка пропущена":"Mindcrafti: домашка не сдана");
-        String body=body(recipient.childName(),missing,morning,de);
+        if(dueCards>0) title=de?"Mindcrafti: Aufgaben offen":"Mindcrafti: задания не выполнены";
+        String body=dueCards>0 ? eveningBody(recipient.childName(),missing,dueCards,de)
+                : body(recipient.childName(),missing,morning,de);
         try {
             expo.send(recipient.expoToken(),title,body,"/parent");
             mark(delivery.id(),"SENT");
@@ -213,6 +233,15 @@ public class ParentHomeworkMobileReminderService {
         return child+(missed
                 ? ": вчерашняя домашняя работа не сдана и отмечена как пропущенная."
                 : ": сегодняшняя домашняя работа ещё не сдана.");
+    }
+
+    static String eveningBody(String name,long missing,long dueCards,boolean german) {
+        String child=name==null?"":name.strip();
+        if(dueCards==0) return body(child,missing,false,german);
+        if(german) return child+": "+dueCards+" Lernkarten sind noch offen."
+                +(missing>0?" Die heutige Hausaufgabe wurde ebenfalls noch nicht abgegeben.":"");
+        return child+": не выполнены карточки на сегодня - "+dueCards+"."
+                +(missing>0?" Сегодняшняя домашняя работа также ещё не сдана.":"");
     }
 
     static boolean withinWindow(String phase, LocalDate homeworkDay, ZonedDateTime now) {

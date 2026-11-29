@@ -32,13 +32,15 @@ public class PushController {
     private final PushSubscriptionRepository subscriptionRepository;
     private final UserRepository userRepository;
     private final WebPushService webPushService;
+    private final NativePushDevices nativeDevices;
 
     public PushController(PushSubscriptionRepository subscriptionRepository,
                           UserRepository userRepository,
-                          WebPushService webPushService) {
+                          WebPushService webPushService, NativePushDevices nativeDevices) {
         this.subscriptionRepository = subscriptionRepository;
         this.userRepository = userRepository;
         this.webPushService = webPushService;
+        this.nativeDevices = nativeDevices;
     }
 
     @GetMapping("/config")
@@ -51,6 +53,10 @@ public class PushController {
     @Transactional(readOnly = true)
     public Map<String, Object> status(@AuthenticationPrincipal AuthenticatedUser principal) {
         User user = userRepository.findById(principal.id()).orElseThrow();
+        if (principal.role() == Role.PARENT) {
+            return Map.of("enabled", false, "registeredDevices", 0, "ready", false,
+                    "emailAvailable", user.getEmail() != null && !user.getEmail().isBlank());
+        }
         int devices = subscriptionRepository.findAllByUserId(principal.id()).size();
         return Map.of(
                 "enabled", webPushService.isConfigured(),
@@ -68,7 +74,7 @@ public class PushController {
                 .filter(parent -> parent.getStatus() == UserStatus.ACTIVE && !parent.isArchived())
                 .map(parent -> Map.<String, Object>of(
                         "parentId", parent.getId().toString(),
-                        "registeredDevices", subscriptionRepository.findAllByUserId(parent.getId()).size(),
+                        "registeredDevices", nativeDevices.count(parent.getId()),
                         "emailAvailable", parent.getEmail() != null && !parent.getEmail().isBlank(),
                         "linkedChildren", userRepository.findAllByParentIdAndArchivedFalseOrderByFullNameAsc(
                                 parent.getId()).size()
@@ -79,6 +85,9 @@ public class PushController {
     @Transactional
     public ResponseEntity<Void> subscribe(@AuthenticationPrincipal AuthenticatedUser principal,
                                           @Valid @RequestBody PushSubscriptionRequest request) {
+        if (principal.role() == Role.PARENT) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Parents use native app notifications only");
+        }
         User user = userRepository.findById(principal.id()).orElseThrow();
         PushSubscription subscription = subscriptionRepository.findByEndpoint(request.endpoint())
                 .orElseGet(() -> PushSubscription.create(user, request.endpoint(), request.p256dh(), request.auth()));
@@ -98,8 +107,12 @@ public class PushController {
     }
 
     @PostMapping("/test")
-    @Transactional(readOnly = true)
+    @Transactional
     public ResponseEntity<Void> test(@AuthenticationPrincipal AuthenticatedUser principal) {
+        if (principal.role() == Role.PARENT) {
+            nativeDevices.sendTest(principal);
+            return ResponseEntity.noContent().build();
+        }
         if (!webPushService.isConfigured()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Web Push is not configured");
         }

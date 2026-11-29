@@ -78,10 +78,12 @@ describe('parent evening reminder setup', () => {
     expect(screen.queryByRole('button', { name: 'Отправить тест на телефон' })).not.toBeInTheDocument();
   });
 
-  it('warns in full settings when nightly push has no connected device and no email fallback', async () => {
+  it('asks parents to install the app when no native device is registered', async () => {
     render(<ParentNotifications />);
     expect(await screen.findByText('На этом аккаунте пока нет подключённого телефона для уведомлений.')).toBeInTheDocument();
-    expect(screen.getByText('Для этого аккаунта не указан email для резервного сообщения.')).toBeInTheDocument();
+    expect(screen.getByText(/Для родителей браузерные уведомления отключены/)).toBeInTheDocument();
+    expect(screen.queryByText('Для этого аккаунта не указан email для резервного сообщения.')).not.toBeInTheDocument();
+    expect(api.push.status).not.toHaveBeenCalled();
   });
 
   it('routes an iPhone test to native push when the TestFlight device is connected', async () => {
@@ -92,14 +94,16 @@ describe('parent evening reminder setup', () => {
     expect(api.push.test).not.toHaveBeenCalled();
   });
 
-  it('allows a parent with a registered device to test notification delivery from settings', async () => {
+  it('does not use a registered browser subscription as a fallback', async () => {
     vi.mocked(api.push.status).mockResolvedValue({
       enabled: true, registeredDevices: 1, ready: true, emailAvailable: false,
     });
     render(<ParentNotifications />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Отправить тест на телефон' }));
-    await waitFor(() => expect(api.push.test).toHaveBeenCalledOnce());
-    expect(await screen.findByText('Тест принят службой уведомлений. Проверьте телефон.')).toBeInTheDocument();
+    expect(await screen.findByText('На этом аккаунте пока нет подключённого телефона для уведомлений.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Отправить тест на телефон' })).not.toBeInTheDocument();
+    expect(api.push.status).not.toHaveBeenCalled();
+    expect(api.push.test).not.toHaveBeenCalled();
+    expect(api.mobilePush.test).not.toHaveBeenCalled();
   });
 });
 
