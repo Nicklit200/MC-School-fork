@@ -187,7 +187,9 @@ describe('parent homework dashboard', () => {
     expect(summary.querySelectorAll('.homework-calendar__summary-item')).toHaveLength(3);
     expect(summary.querySelector('.homework-calendar__symbol')).toBeNull();
     expect([...summary.querySelectorAll('.homework-calendar__summary-label')].map(label => label.textContent))
-      .toEqual(['Сдано вовремя', 'Не сдано', 'Сдано с опозданием']);
+      .toEqual(['Вовремя', 'Не сдано', 'Поздно']);
+    expect(summary.querySelector('[data-status="LATE"] .homework-calendar__summary-label'))
+      .toHaveAttribute('title', 'Сдано с опозданием');
     expect(screen.getByText('Дроби')).toBeInTheDocument();
     expect(screen.queryByText('Сложение дробей')).not.toBeInTheDocument();
 
@@ -274,6 +276,8 @@ describe('parent homework dashboard', () => {
     mountPage();
     const calendar = await screen.findByRole('region', { name: 'Hausaufgaben-Kalender' });
     expect(screen.queryByRole('heading', { name: 'Hausaufgaben-Verlauf' })).not.toBeInTheDocument();
+    expect([...calendar.querySelectorAll('.homework-calendar__summary-label')].map(label => label.textContent))
+      .toEqual(['Pünktlich', 'Fehlt', 'Zu spät']);
     expect(screen.queryByText('Noch keine Hausaufgaben.')).not.toBeInTheDocument();
     expect(calendar.parentElement?.firstElementChild).toBe(calendar);
     expect(within(calendar).getByRole('button', { name: /^26\.11\.2026/ })).toHaveAttribute('aria-pressed', 'true');

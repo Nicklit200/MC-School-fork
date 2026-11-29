@@ -157,16 +157,17 @@
   margin-bottom:10px;
 }
 .student-shell--parent .homework-calendar[data-compact-days='true'] .homework-calendar__summary {
-  gap:7px;
-  margin-bottom:8px;
+  gap:5px;
+  margin-bottom:6px;
 }
 .student-shell--parent .homework-calendar[data-compact-days='true'] .homework-calendar__summary-item {
   display:grid;
   grid-template-columns:minmax(0,1fr) auto;
   align-items:center;
-  gap:5px;
-  padding:6px 9px;
-  border-radius:9px;
+  gap:4px;
+  padding:4px 7px;
+  border-radius:6px;
+  font-size:11px;
   line-height:1.2;
 }
 .student-shell--parent .homework-calendar[data-compact-days='true'] .homework-calendar__summary-label {
@@ -175,8 +176,8 @@
 }
 .student-shell--parent .homework-calendar[data-compact-days='true'] .homework-calendar__summary-item > strong {
   margin-left:0;
-  font-size:17px;
-  line-height:1;
+  font-size:14px;
+  line-height:1.15;
   font-variant-numeric:tabular-nums;
 }
 .student-shell--parent .homework-calendar[data-compact-days='true'] .homework-calendar__pending-legend {
@@ -210,8 +211,8 @@
     padding:11px;
   }
   .student-shell--parent .homework-calendar[data-compact-days='true'] .homework-calendar__summary-item {
-    gap:4px;
-    padding:6px 5px;
+    gap:3px;
+    padding:4px 5px;
     font-size:11px;
   }
   .student-shell--parent .homework-calendar[data-compact-days='true'] .homework-calendar__weekdays,

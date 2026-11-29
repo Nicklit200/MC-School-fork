@@ -34,7 +34,11 @@ type LessonStatus = ReturnType<typeof resolveCalendarLessonStatus>;
 const lessonStatusOrder: LessonStatus[] = ['COMPLETED', 'UPCOMING', 'LIVE', 'PAST', 'CANCELLED'];
 const lessonSymbols: Record<LessonStatus, string> = { COMPLETED: '✓', UPCOMING: '◷', LIVE: '●', PAST: '?', CANCELLED: '×' };
 const statusOrder: HomeworkHistoryStatus[] = ['MISSED', 'LATE', 'TODAY', 'CARDS_OPEN', 'UPCOMING', 'DONE', 'CARDS_DONE'];
-const summaryStatuses: HomeworkHistoryStatus[] = ['DONE', 'MISSED', 'LATE'];
+const summaryStatuses = ['DONE', 'MISSED', 'LATE'] as const;
+const compactSummaryLabels = {
+  RU: { DONE: 'Вовремя', MISSED: 'Не сдано', LATE: 'Поздно' },
+  DE: { DONE: 'Pünktlich', MISSED: 'Fehlt', LATE: 'Zu spät' },
+};
 const symbols: Record<HomeworkHistoryStatus, string> = {
   DONE: '✓', MISSED: '!', LATE: '◷', TODAY: '○', UPCOMING: '·',
   CARDS_DONE: '✓', CARDS_OPEN: '○',
@@ -160,7 +164,9 @@ export function HomeworkHistoryCalendar<T extends CalendarHomework>({ homeworks,
         {summaryStatuses.map(status => (
           <div key={status} className="homework-calendar__summary-item" data-status={status}>
             {!compactDays && <span className="homework-calendar__symbol" aria-hidden="true">{symbols[status]}</span>}
-            <span className="homework-calendar__summary-label">{homeworkHistoryText(status, language)}</span>
+            <span className="homework-calendar__summary-label" title={compactDays ? homeworkHistoryText(status, language) : undefined}>
+              {compactDays ? compactSummaryLabels[language][status] : homeworkHistoryText(status, language)}
+            </span>
             <strong>{monthCounts[status] ?? 0}</strong>
           </div>
         ))}
