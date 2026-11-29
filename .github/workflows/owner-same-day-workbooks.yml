@@ -10,6 +10,8 @@ on:
       - 'frontend/src/components/PushQuickStart*'
       - 'frontend/src/components/Layout.tsx'
       - 'frontend/src/pages/parent/ParentPage*'
+      - 'frontend/src/pages/parent/ParentSkillsPage*'
+      - 'frontend/src/pages/parent/parent-dashboard.css'
       - 'frontend/src/pages/admin/AdminAccountsPage*'
       - 'frontend/src/api/client.ts'
       - 'backend/src/main/java/com/mcschool/flashcard/lessons/OwnerWorkbookLessonCreated.java'
@@ -60,5 +62,5 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm test -- src/components/PushQuickStart.test.tsx src/pages/parent/ParentPage.test.tsx src/pages/admin/AdminAccountsPage.test.tsx src/components/Layout.test.tsx
+      - run: npm test -- src/components/PushQuickStart.test.tsx src/pages/parent/ParentPage.test.tsx src/pages/parent/ParentSkillsPage.test.tsx src/pages/admin/AdminAccountsPage.test.tsx src/components/Layout.test.tsx
       - run: npm run build

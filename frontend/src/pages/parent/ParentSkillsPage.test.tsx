@@ -1,13 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ParentSkillsPage } from './ParentSkillsPage';
+import { ParentSkillsEntryPage, ParentSkillsPage } from './ParentSkillsPage';
 import { parentApi, type ParentSkillsDashboard } from '../../api/parent';
 
 vi.mock('../../api/parent', () => ({
   parentApi: { children: vi.fn(), skills: vi.fn(), skillsTree: vi.fn() },
 }));
+const { languageState } = vi.hoisted(() => ({ languageState: { language: 'RU' as 'RU' | 'DE' } }));
 vi.mock('../../i18n/I18nContext', () => ({
-  useI18n: () => ({ language: 'RU' }),
+  useI18n: () => languageState,
 }));
 
 const classroom = '11111111-1111-4111-8111-111111111111';
@@ -48,6 +49,7 @@ function dashboard(changes: ParentSkillsDashboard['lessonProgress'][number]['cha
 
 beforeEach(() => {
   vi.clearAllMocks();
+  languageState.language = 'RU';
   vi.mocked(parentApi.children).mockResolvedValue([{
     studentId: '22222222-2222-4222-8222-222222222222',
     studentName: 'Тестовый ученик', homeworkAssignedToday: 0,
@@ -193,5 +195,23 @@ describe('parent curriculum changes per lesson', () => {
       .toHaveAttribute('aria-pressed','true');
     expect(screen.getByRole('button',{name:/Старый урок/}))
       .toHaveAttribute('aria-pressed','false');
+  });
+});
+
+
+describe('parent skills release gate', () => {
+  it.each([
+    ['RU', 'Карта навыков скоро будет доступна', 'Мы работаем над этим разделом'],
+    ['DE', 'Die Kompetenzkarte ist bald verfügbar', 'Wir arbeiten an diesem Bereich'],
+  ] as const)('shows a localized coming-soon page for %s without loading unfinished skills data', (language, heading, description) => {
+    languageState.language = language;
+    const { container } = render(<ParentSkillsEntryPage />);
+    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(description))).toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(parentApi.children).not.toHaveBeenCalled();
+    expect(parentApi.skills).not.toHaveBeenCalled();
+    expect(parentApi.skillsTree).not.toHaveBeenCalled();
   });
 });

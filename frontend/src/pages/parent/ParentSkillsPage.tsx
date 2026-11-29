@@ -451,3 +451,26 @@ export function ParentSkillsPage() {
       </>}
   </div>;
 }
+
+
+// Keep the existing skills dashboard available for development and regression
+// testing, but do not mount it for parents until it is ready for release.
+const PARENT_SKILLS_RELEASED = false;
+
+export function ParentSkillsEntryPage() {
+  const { language } = useI18n();
+  if (PARENT_SKILLS_RELEASED) return <ParentSkillsPage />;
+
+  return <section className="panel parent-skills-coming-soon">
+    <div className="parent-skills-coming-soon__icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 7l6 11 6-11M8 5h8" />
+        <circle cx="6" cy="5" r="2.5" /><circle cx="18" cy="5" r="2.5" /><circle cx="12" cy="19" r="2.5" />
+      </svg>
+    </div>
+    <h1>{say(language, 'Карта навыков скоро будет доступна', 'Die Kompetenzkarte ist bald verfügbar')}</h1>
+    <p>{say(language,
+      'Мы работаем над этим разделом, чтобы вы могли удобно отслеживать прогресс ребёнка.',
+      'Wir arbeiten an diesem Bereich, damit Sie den Lernfortschritt Ihres Kindes übersichtlich verfolgen können.')}</p>
+  </section>;
+}
