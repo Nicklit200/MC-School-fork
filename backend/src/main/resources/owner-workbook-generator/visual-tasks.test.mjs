@@ -40,6 +40,23 @@ test('bounded graph inequalities distinguish above, below and equality with veri
   assert.equal(linear.answer,'f(x) > 3: (1; 5]; f(x) < 3: [-5; 1); f(x) = 3: 1');
   assert.match(linear.blocks[0].text,/oberhalb, unterhalb/);
 });
+
+test('Extremwerte compute min, max and all matching points on the closed interval',()=>{
+  const task=compileVisual(graph('quadratic',[-1,2,0],'extrema',{
+    at:undefined,level:undefined,xRange:[0,4],yRange:[-10,2]
+  }));
+  assert.match(task.answer,/Minimum: -8 at \(4 \| -8\)/);
+  assert.match(task.answer,/Maximum: 1 at \(1 \| 1\)/);
+  assert.deepEqual(task.teacherDiagram.points.map(p=>[p.x,p.y]),[[4,-8],[1,1]]);
+  const endpoint=compileVisual(graph('linear',[2,1],'extrema',{
+    at:undefined,level:undefined,xRange:[-2,3],yRange:[-5,10]
+  }));
+  assert.match(endpoint.answer,/Minimum: -3 at \(-2 \| -3\)/);
+  assert.match(endpoint.answer,/Maximum: 7 at \(3 \| 7\)/);
+  assert.throws(()=>compileVisual(graph('sine',[1,1,0,0],'extrema',{
+    at:undefined,level:undefined,xRange:[-2,3]
+  })),/Extrema currently require/);
+});
 test('tangencies, no crossings, boundary roots and identical horizontal lines are classified safely',()=>{
   const tangent=compileVisual(graph('quadratic',[1,0,0],'aboveBelow',{level:0}));
   assert.equal(tangent.answer,'f(x) > 0: [-5; 0) ∪ (0; 5]; f(x) < 0: ∅; f(x) = 0: 0');

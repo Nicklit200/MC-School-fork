@@ -332,6 +332,17 @@ public class PostLessonHomeworkJobService {
 
     @SuppressWarnings("unchecked")
     private void processPupil(Job job,AuthenticatedUser teacher,UUID id,String name,String note)throws Exception{
+        // Only unpublished, pre-grounding checkpoints are invalidated. Never
+        // change assigned homework or a pupil submission. Serialize with publication.
+        Boolean alreadyPublished=tx.execute(st->{
+            if(publishedOrRequireOwnership(job.id()))return true;
+            db.update("DELETE FROM post_lesson_homework_drafts WHERE job_id=? AND student_id=? AND COALESCE(review_json::jsonb->>'groundingVersion','')<>'1'",job.id(),id);
+            db.update("DELETE FROM post_lesson_homework_task_plans WHERE job_id=? AND student_id=? AND COALESCE(plan_json::jsonb->>'groundingVersion','')<>'1'",job.id(),id);
+            int count=db.queryForObject("SELECT count(*) FROM post_lesson_homework_drafts WHERE job_id=?",Integer.class,job.id());
+            db.update("UPDATE post_lesson_homework_jobs SET generated_files=?,updated_at=now() WHERE id=?",count,job.id());
+            return false;
+        });
+        if(Boolean.TRUE.equals(alreadyPublished))return;
         List<Integer> missing=new ArrayList<>();
         for(int day=1;day<=job.days();day++)if(!draftExists(job.id(),id,day))missing.add(day);
         if(missing.isEmpty())return;
@@ -359,6 +370,7 @@ public class PostLessonHomeworkJobService {
                     tx.executeWithoutResult(st->{
                         if(publishedOrRequireOwnership(job.id()))throw new IllegalStateException("HOMEWORK_JOB_LEASE_LOST");
                         for(Map<String,Object> plan:generated){
+                            PostLessonHomeworkGrounding.requirePlanApproval(plan);
                             int day=((Number)plan.get("day")).intValue();
                             db.update("INSERT INTO post_lesson_homework_task_plans(job_id,student_id,day_number,plan_json) VALUES (?,?,?,?) ON CONFLICT(job_id,student_id,day_number) DO NOTHING",
                                     job.id(),id,day,json.writeValueAsString(plan));
@@ -368,7 +380,8 @@ public class PostLessonHomeworkJobService {
                     LOG.info("Homework pupil plan checkpoint saved job={} days={}",job.id(),generated.size());
                 });
             }catch(IllegalStateException failure){
-                if(!"HOMEWORK_DRAFT_VALIDATION_FAILED".equals(failure.getMessage()))throw failure;
+                if(!Set.of("HOMEWORK_DRAFT_VALIDATION_FAILED",PostLessonHomeworkGrounding.REJECTED,
+                        PostLessonHomeworkGrounding.INVALID).contains(Objects.toString(failure.getMessage(),"")))throw failure;
                 // Render all accepted days even when some missing days remain invalid.
                 planFailure=failure;
             }
@@ -386,7 +399,10 @@ public class PostLessonHomeworkJobService {
                     Map<String,Object> review=(Map<String,Object>)primary.get("review");
                     history.add(Map.of("day",entry.getKey(),"tasks",review.get("tasks")));
                 }
-                Map<String,Object> checked=generator.preflightPersistedPlan(plan,history,currentDay);
+                // An approved plan has already passed native visual preflight
+                // AND semantic review. Do not mutate it after that approval.
+                PostLessonHomeworkGrounding.requirePlanApproval(plan);
+                Map<String,Object> checked=plan;
                 if(!checked.equals(plan)){
                     tx.executeWithoutResult(st->{
                         if(publishedOrRequireOwnership(job.id()))throw new IllegalStateException("HOMEWORK_JOB_LEASE_LOST");
@@ -405,6 +421,7 @@ public class PostLessonHomeworkJobService {
                 if(planFailure==null)planFailure=failure;
                 continue;
             }
+            PostLessonHomeworkGrounding.requireApproval(generated.review());
             OwnerWorkbookPdfRenderService.StudioRender pair=generated.pdf();
             progress(job,PostLessonHomeworkStage.PDF_STORAGE,currentDay);
             UUID draft=UUID.randomUUID();
@@ -455,6 +472,7 @@ public class PostLessonHomeworkJobService {
             List<Map<String,Object>> replacement=generator.prepareTaskSeries(evidence,List.of(day),job.days(),name,
                     stage->progress(job,stage,day),1);
             Map<String,Object> updated=replacement.get(0);
+            PostLessonHomeworkGrounding.requirePlanApproval(updated);
             tx.executeWithoutResult(st->{
                 if(publishedOrRequireOwnership(job.id()))throw new IllegalStateException("HOMEWORK_JOB_LEASE_LOST");
                 int changed=db.update("UPDATE post_lesson_homework_task_plans SET plan_json=? WHERE job_id=? AND student_id=? AND day_number=? AND repair_count=1",
@@ -687,10 +705,18 @@ public class PostLessonHomeworkJobService {
             if(source.getStatus()!=OnlineClassStatus.ENDED)
                 throw new IllegalStateException("HOMEWORK_CLASS_CHANGED");
             List<Map<String,Object>> saved=db.queryForList(
-                    "SELECT student_id,day_number,assignment_date,student_pdf FROM post_lesson_homework_drafts WHERE job_id=? ORDER BY student_id,day_number",job.id());
+                    "SELECT d.student_id,d.day_number,d.assignment_date,d.student_pdf,d.review_json,p.plan_json FROM post_lesson_homework_drafts d JOIN post_lesson_homework_task_plans p ON p.job_id=d.job_id AND p.student_id=d.student_id AND p.day_number=d.day_number WHERE d.job_id=? ORDER BY d.student_id,d.day_number",job.id());
             if(saved.size()!=students.size()*job.days())
                 throw new IllegalStateException("HOMEWORK_DRAFT_COUNT_MISMATCH");
             for(Map<String,Object> row:saved){
+                Object review=row.get("review_json");
+                if(!(review instanceof String serialized))throw new IllegalStateException(PostLessonHomeworkGrounding.INVALID);
+                Map<String,Object> reviewed=json.readValue(serialized,Map.class);
+                PostLessonHomeworkGrounding.requireApproval(reviewed);
+                Map<String,Object> approvedPlan=json.readValue((String)row.get("plan_json"),Map.class);
+                PostLessonHomeworkGrounding.requirePlanApproval(approvedPlan);
+                if(!Objects.equals(reviewed.get("approvalFingerprint"),approvedPlan.get("approvalFingerprint")))
+                    throw new IllegalStateException(PostLessonHomeworkGrounding.APPROVAL_INVALID);
                 UUID id=(UUID)row.get("student_id");
                 LocalDate date=((java.sql.Date)row.get("assignment_date")).toLocalDate();
                 // Serialize publication for this pupil/day. Distinct lessons on
