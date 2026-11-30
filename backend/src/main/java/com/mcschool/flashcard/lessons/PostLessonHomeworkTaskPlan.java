@@ -60,55 +60,91 @@ final class PostLessonHomeworkTaskPlan {
         return items;
     }
 
-    /** Validate all pending days together, including against durable prior worksheets. */
-    static List<Map<String,Object>> compileSeries(ObjectMapper json,Map<String,Object> response,
+    record SeriesResult(List<Map<String,Object>> accepted, Map<Integer,String> rejected) {}
+
+    /** Validate each requested day independently. Keep the diversity rules across
+     * accepted and previously persisted days, including visual fingerprints. */
+    static SeriesResult compilePartial(ObjectMapper json,Map<String,Object> response,
             List<Integer> pending,int totalDays,String studentName,Map<String,Object> evidence)throws Exception {
-        if(pending.isEmpty())return List.of();
+        if(pending.isEmpty())return new SeriesResult(List.of(),Map.of());
         List<?> proposed=list(response.get("days"));
-        if(proposed.size()!=pending.size())throw invalid("DAY_COUNT");
         Map<Integer,Map<String,Object>> byDay=new HashMap<>();
+        Set<Integer> duplicateDays=new HashSet<>();
         for(Object raw:proposed){
             Map<String,Object> day=map(raw);
             if(!(day.get("day") instanceof Number n)||n.doubleValue()!=n.intValue()
-                    ||!pending.contains(n.intValue())||byDay.put(n.intValue(),day)!=null)
-                throw invalid("DAY_ID");
+                    ||!pending.contains(n.intValue()))continue;
+            if(byDay.putIfAbsent(n.intValue(),day)!=null)duplicateDays.add(n.intValue());
         }
         List<Object> history=new ArrayList<>();
         if(evidence.get("previousGeneratedHomework") instanceof List<?> prior)history.addAll(prior);
-        Set<Map<String,Object>> seenVisual=new HashSet<>();
-        List<Map<String,Object>> result=new ArrayList<>();
+        List<Map<String,Object>> accepted=new ArrayList<>();
+        Map<Integer,String> rejected=new LinkedHashMap<>();
         for(int day:pending.stream().sorted().toList()){
-            Map<String,Object> content=byDay.get(day);
-            List<?> tasks=list(content.get("tasks"));
-            if(tasks.isEmpty()||tasks.size()>2)throw invalid("TASK_COUNT");
-            for(Object raw:tasks){
-                Map<String,Object> task=map(raw);
-                if("visual".equals(task.get("kind"))){
-                    if(tasks.size()!=1)throw invalid("ONE_VISUAL_PER_PAGE");
-                    Map<String,Object> visual=map(task.get("visual"));
-                    Map<String,Object> fingerprint=new LinkedHashMap<>(visual);
-                    fingerprint.remove("xRange");fingerprint.remove("yRange");
-                    if(!seenVisual.add(fingerprint))throw invalid("REPEATED_VISUAL");
-                }
+            if(duplicateDays.contains(day)||!byDay.containsKey(day)){
+                rejected.put(day,"HOMEWORK_TASK_PLAN_DAY_ID");
+                continue;
             }
-            Map<String,Object> primary=compileDay(json,content,tasks,day,totalDays,studentName,evidence);
-            @SuppressWarnings("unchecked") Map<String,Object> summary=(Map<String,Object>)primary.get("review");
-            PostLessonHomeworkSeriesDiversity.validate(summary,history,day);
-            history.add(Map.of("day",day,"tasks",summary.get("tasks")));
-            Map<String,Object> entry=new LinkedHashMap<>();
-            entry.put("day",day);
-            entry.put("primary",primary);
-            // Two pre-approved independent exercises can be rendered individually
-            // if the measured A4 or math check rejects the combined worksheet.
-            // No new model request, new topic, or fabricated exercise is needed.
-            if(tasks.size()==2){
-                entry.put("alternatives",List.of(
-                        compileDay(json,content,List.of(tasks.get(0)),day,totalDays,studentName,evidence),
-                        compileDay(json,content,List.of(tasks.get(1)),day,totalDays,studentName,evidence)));
-            }else entry.put("alternatives",List.of());
-            result.add(entry);
+            try{
+                Map<String,Object> content=byDay.get(day);
+                List<?> tasks=list(content.get("tasks"));
+                if(tasks.isEmpty()||tasks.size()>2)throw invalid("TASK_COUNT");
+                for(Object raw:tasks){
+                    Map<String,Object> task=map(raw);
+                    if("visual".equals(task.get("kind"))&&tasks.size()!=1)throw invalid("ONE_VISUAL_PER_PAGE");
+                }
+                Map<String,Object> primary=compileDay(json,content,tasks,day,totalDays,studentName,evidence);
+                @SuppressWarnings("unchecked") Map<String,Object> summary=(Map<String,Object>)primary.get("review");
+                // The canonical adapter fingerprints visual mathematics without viewport
+                // or language. The same check works on new and persisted review rows.
+                PostLessonHomeworkSeriesDiversity.validate(summary,history,day);
+                Map<String,Object> entry=new LinkedHashMap<>();
+                entry.put("day",day);
+                entry.put("primary",primary);
+                if(tasks.size()==2){
+                    entry.put("alternatives",List.of(
+                            compileDay(json,content,List.of(tasks.get(0)),day,totalDays,studentName,evidence),
+                            compileDay(json,content,List.of(tasks.get(1)),day,totalDays,studentName,evidence)));
+                }else entry.put("alternatives",List.of());
+                // Repairing an earlier day must not introduce a prohibited
+                // three-day pattern ending on an already accepted later day.
+                List<Object> combined=new ArrayList<>(history);
+                combined.add(Map.of("day",day,"tasks",summary.get("tasks")));
+                for(Object old:history){
+                    if(!(old instanceof Map<?,?> prior)||!(prior.get("day") instanceof Number n)
+                            ||n.intValue()<=day||n.intValue()>day+2)continue;
+                    if(!(prior.get("tasks") instanceof List<?> priorTasks))continue;
+                    var earlier=combined.stream().filter(item->item instanceof Map<?,?> row
+                            &&row.get("day") instanceof Number d&&d.intValue()<n.intValue()).toList();
+                    PostLessonHomeworkSeriesDiversity.validate(Map.of("tasks",priorTasks),earlier,n.intValue());
+                }
+                history.add(Map.of("day",day,"tasks",summary.get("tasks")));
+                accepted.add(entry);
+            }catch(IllegalArgumentException failure){
+                String reason=Objects.toString(failure.getMessage(),"");
+                rejected.put(day,reason.matches("HOMEWORK_[A-Z_]{1,90}")?reason:"HOMEWORK_TASK_PLAN_SCHEMA");
+            }
         }
-        return result;
+        return new SeriesResult(List.copyOf(accepted),Collections.unmodifiableMap(rejected));
+    }
+
+    /** Strict wrapper used for callers that require an entire valid series. */
+    static List<Map<String,Object>> compileSeries(ObjectMapper json,Map<String,Object> response,
+            List<Integer> pending,int totalDays,String studentName,Map<String,Object> evidence)throws Exception {
+        var result=compilePartial(json,response,pending,totalDays,studentName,evidence);
+        if(!result.rejected().isEmpty())throw new IllegalArgumentException(result.rejected().values().iterator().next());
+        return result.accepted();
+    }
+
+    // Source attribution is staff-only, not pupil content. Normalize line breaks
+    // and shorten an overlong reference without inventing evidence or changing math.
+    private static String sourceReference(Map<String,Object> task){
+        if(!(task.get("sourceReference") instanceof String raw))throw invalid("TEXT_SOURCEREFERENCE");
+        String source=raw.replaceAll("[\\p{Cntrl}]+"," ").strip();
+        if(source.length()<=160)return source;
+        int end=159;
+        if(Character.isHighSurrogate(source.charAt(end-1)))end--;
+        return source.substring(0,end)+"…";
     }
 
     private static Map<String,Object> compileDay(ObjectMapper json,Map<String,Object> content,List<?> tasks,
@@ -125,7 +161,7 @@ final class PostLessonHomeworkTaskPlan {
             String kind=text(task,"kind",20,true),title=text(task,"title",100,true);
             String description=text(task,"description",160,false);
             String expression=text(task,"expression",200,false),variable=text(task,"variable",8,false);
-            String source=text(task,"sourceReference",160,false),status=text(task,"evidenceStatus",30,true);
+            String source=sourceReference(task),status=text(task,"evidenceStatus",30,true);
             if(!Set.of("SOLVED_INDEPENDENT","SOLVED_WITH_HELP","STARTED","UNCLEAR").contains(status))
                 throw invalid("EVIDENCE");
             if(!source.isBlank())sources.add(source+" ("+status+")");
