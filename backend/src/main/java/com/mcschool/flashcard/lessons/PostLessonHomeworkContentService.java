@@ -269,7 +269,7 @@ public class PostLessonHomeworkContentService {
             PostLessonHomeworkTaskPlan.SeriesResult result;
             try{
                 Map<String,Object> raw=json.readValue(response,Map.class);
-                result=PostLessonHomeworkTaskPlan.compilePartial(json,raw,pending,totalDays,studentName,context);
+                result=PostLessonHomeworkTaskPlan.compilePartial(json,raw,pending,totalDays,studentName,context,renderer::prepareHomeworkVisual);
             }catch(IllegalArgumentException invalid){
                 String reason=Objects.toString(invalid.getMessage(),"");
                 String code=reason.matches("HOMEWORK_[A-Z_]{1,90}")?reason:"HOMEWORK_TASK_PLAN_SCHEMA";
@@ -296,9 +296,13 @@ public class PostLessonHomeworkContentService {
     }
 
     static boolean repairableTaskContent(String code){
-        return Set.of("WORKBOOK_RENDER_MATH_QA","WORKBOOK_RENDER_MATH_ANSWER","WORKBOOK_RENDER_MATH_DOMAIN",
+        return OwnerWorkbookPdfRenderService.isVisualFailureCode(code) || Set.of("WORKBOOK_RENDER_MATH_QA","WORKBOOK_RENDER_MATH_ANSWER","WORKBOOK_RENDER_MATH_DOMAIN",
                 "WORKBOOK_RENDER_MATH_SYNTAX","WORKBOOK_RENDER_MATH_DISPLAY","WORKBOOK_RENDER_MATH_LINEAR",
                 "WORKBOOK_RENDER_VISUAL_SPEC").contains(code);
+    }
+
+    Map<String,Object> preflightPersistedPlan(Map<String,Object> plan,List<?> history,int day)throws Exception {
+        return PostLessonHomeworkTaskPlan.preflightPersistedPlan(json,plan,history,day,renderer::prepareHomeworkVisual);
     }
 
     /** Render already compiled content. All layout attempts stay on the server. */
