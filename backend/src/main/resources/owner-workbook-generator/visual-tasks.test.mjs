@@ -177,3 +177,58 @@ test('mixed worksheet QA stays ordered and each visible diagram requires its own
   assert.throws(()=>prepareVisualTasks({workbookPages:[],qa:{algebra:[{kind:'visualValue',number:2}]}}));
   assert.throws(()=>prepareVisualTasks({workbookPages:[{blocks:[{type:'visualTask',number:2,spec:geo('triangle','area',[],tri)}]}]}));
 });
+
+
+// Homework preflight runs the native graph compiler and diagram renderer, not
+// a second model. These cases reproduce errors that previously surfaced only
+// after a weekly plan was saved.
+test('homework preflight repairs hidden roots and invalid axes without changing skill', async()=>{
+  const {repairHomeworkVisual}=await import('./homework-visuals.mjs');
+  const spec={type:'graph',language:'de',objective:'zeros',
+    series:[{kind:'quadratic',parameters:[1,0,9],denominator:[]}],
+    xRange:[-100,100],yRange:[1,2]};
+  const repaired=repairHomeworkVisual(spec,[],1);
+  assert.equal(repaired.repaired,true);
+  assert.equal(repaired.reason,'WORKBOOK_RENDER_VISUAL_RANGE');
+  assert.equal(repaired.spec.objective,'zeros');
+  assert.equal(repaired.spec.series[0].kind,'quadratic');
+  assert.match(compileVisual(repaired.spec).answer,/x ≈/);
+});
+
+test('seven locally recovered graph exercises have distinct mathematics and validated diagrams', async()=>{
+  const {repairHomeworkVisual,visualKey}=await import('./homework-visuals.mjs');
+  const spec={type:'graph',language:'de',objective:'zeros',
+    series:[{kind:'quadratic',parameters:[1,0,-4],denominator:[]}],
+    xRange:[-5,5],yRange:[-10,10]};
+  const saved=[];
+  for(let day=1;day<=7;day++){
+    const result=repairHomeworkVisual({...spec,xRange:[-5,5+day]},saved,day);
+    assert.ok(result.spec,JSON.stringify(result));
+    assert.equal(result.spec.series[0].kind,'quadratic');
+    assert.equal(result.spec.objective,'zeros');
+    assert.match(compileVisual(result.spec).answer,/x ≈/);
+    saved.push(result.spec);
+  }
+  assert.equal(new Set(saved.map(visualKey)).size,7);
+});
+
+test('local recovery preserves a geometry objective and refuses unsupported skills',async()=>{
+  const {repairHomeworkVisual}=await import('./homework-visuals.mjs');
+  const triangle=repairHomeworkVisual({type:'geometry',language:'de',figure:'triangle',
+    objective:'area',vertices:[[0,0],[1,1],[2,2]],parameters:[],index:0},[],3);
+  assert.equal(triangle.repaired,true);
+  assert.equal(triangle.reason,'WORKBOOK_RENDER_VISUAL_GEOMETRY');
+  assert.equal(triangle.spec.figure,'triangle');
+  assert.equal(triangle.spec.objective,'area');
+  assert.match(compileVisual(triangle.spec).answer,/cm²/);
+  const unsupported=repairHomeworkVisual({type:'graph',language:'de',objective:'zeros',
+    series:[{kind:'sine',parameters:[1,1,0,0]}],xRange:[-5,5],yRange:[-5,5]},[],1);
+  assert.equal(unsupported.code,'WORKBOOK_RENDER_VISUAL_OBJECTIVE');
+  assert.equal(unsupported.spec,undefined);
+});
+
+test('diagnostic codes do not disclose the original expression or private source',async()=>{
+  const {visualReason}=await import('./homework-visuals.mjs');
+  assert.equal(visualReason(new Error('Invalid function parameters: private source')),'WORKBOOK_RENDER_VISUAL_PARAMETERS');
+  assert.equal(visualReason(new Error('private text')),'WORKBOOK_RENDER_VISUAL_SPEC');
+});

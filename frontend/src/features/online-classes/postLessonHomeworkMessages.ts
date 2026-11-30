@@ -55,6 +55,23 @@ export function postLessonHomeworkFailureMessage(code: string | null | undefined
       return de
         ? 'Die Aufgaben wiederholen sich innerhalb der Woche. Der Server hat die Veröffentlichung verhindert. Bitte erneut versuchen oder der Schulverwaltung melden.'
         : 'Задания слишком похожи на уже созданные дни. Сервер остановил выдачу, чтобы не назначить повторы. Повторите создание или сообщите администратору.';
+    case 'WORKBOOK_RENDER_VISUAL_RANGE':
+      return de ? 'Ungültiger Koordinatenbereich. Gespeicherte PDFs bleiben erhalten.' : 'Неверный диапазон координат графика. Готовые PDF сохранены.';
+    case 'WORKBOOK_RENDER_VISUAL_ROOTS':
+      return de ? 'Nullstellen oder Schnittpunkte sind nicht sichtbar. Gespeicherte PDFs bleiben erhalten.' : 'Не видны корни или точки пересечения графика. Готовые PDF сохранены.';
+    case 'WORKBOOK_RENDER_VISUAL_VALUE':
+      return de ? 'Der Funktionswert oder Vergleichspunkt ist nicht darstellbar. Gespeicherte PDFs bleiben erhalten.' : 'Точка функции или значение сравнения не отображается. Готовые PDF сохранены.';
+    case 'WORKBOOK_RENDER_VISUAL_PARAMETERS':
+      return de ? 'Ungültige Funktionsparameter. Gespeicherte PDFs bleiben erhalten.' : 'Некорректные параметры функции. Готовые PDF сохранены.';
+    case 'WORKBOOK_RENDER_VISUAL_GEOMETRY':
+      return de ? 'Ungültige geometrische Figur. Gespeicherte PDFs bleiben erhalten.' : 'Некорректная геометрическая фигура. Готовые PDF сохранены.';
+    case 'WORKBOOK_RENDER_VISUAL_FRACTION':
+      return de ? 'Ungültiges Bruchdiagramm. Gespeicherte PDFs bleiben erhalten.' : 'Некорректное изображение дроби. Готовые PDF сохранены.';
+    case 'WORKBOOK_RENDER_VISUAL_DUPLICATE':
+      return de ? 'Das grafische Aufgabenmuster wiederholt sich. Gespeicherte PDFs bleiben erhalten.' : 'Графическое упражнение повторяется. Готовые PDF сохранены.';
+    case 'WORKBOOK_RENDER_VISUAL_OBJECTIVE':
+    case 'WORKBOOK_RENDER_VISUAL_SPEC':
+      return de ? 'Die grafische Aufgabe ist nicht darstellbar. Gespeicherte PDFs bleiben erhalten.' : 'Графическое задание не прошло проверку. Готовые PDF сохранены.';
     case 'HOMEWORK_JSON_INVALID':
     case 'HOMEWORK_JSON_RENDER_INVALID':
     case 'HOMEWORK_MATH_QA_FAILED':

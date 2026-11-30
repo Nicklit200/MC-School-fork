@@ -376,7 +376,35 @@ public class PostLessonHomeworkJobService {
         for(int currentDay:missing){
             Map<String,Object> plan=plans.get(currentDay);
             if(plan==null)continue;
-            PostLessonHomeworkContentService.GeneratedHomework generated=renderWithContentRepair(job,teacher,id,name,note,currentDay,plan,plans);
+            PostLessonHomeworkContentService.GeneratedHomework generated;
+            try {
+                List<Map<String,Object>> history=new ArrayList<>(priorGeneratedHomework(job.id(),id));
+                Set<Integer> stored=new HashSet<>();
+                for(var row:history)stored.add(((Number)row.get("day")).intValue());
+                for(var entry:plans.entrySet())if(entry.getKey()!=currentDay&&!stored.contains(entry.getKey())){
+                    Map<String,Object> primary=(Map<String,Object>)entry.getValue().get("primary");
+                    Map<String,Object> review=(Map<String,Object>)primary.get("review");
+                    history.add(Map.of("day",entry.getKey(),"tasks",review.get("tasks")));
+                }
+                Map<String,Object> checked=generator.preflightPersistedPlan(plan,history,currentDay);
+                if(!checked.equals(plan)){
+                    tx.executeWithoutResult(st->{
+                        if(publishedOrRequireOwnership(job.id()))throw new IllegalStateException("HOMEWORK_JOB_LEASE_LOST");
+                        db.update("UPDATE post_lesson_homework_task_plans SET plan_json=? WHERE job_id=? AND student_id=? AND day_number=?",
+                                json.writeValueAsString(checked),job.id(),id,currentDay);
+                    });
+                    plans.put(currentDay,checked);
+                }
+                generated=renderWithContentRepair(job,teacher,id,name,note,currentDay,checked,plans);
+            } catch(IllegalArgumentException|IllegalStateException failure){
+                String code=PostLessonHomeworkContentService.canonicalRenderRejectionCode(failure);
+                if(!OwnerWorkbookPdfRenderService.isVisualFailureCode(code)
+                        &&!PostLessonHomeworkSeriesDiversity.REPEATED_EXPRESSION.equals(failure.getMessage()))throw failure;
+                LOG.warn("Homework day rejected job={} pupil={} day={} code={}",job.id(),id,currentDay,
+                        OwnerWorkbookPdfRenderService.isVisualFailureCode(code)?code:"REPEATED_EXERCISES");
+                if(planFailure==null)planFailure=failure;
+                continue;
+            }
             OwnerWorkbookPdfRenderService.StudioRender pair=generated.pdf();
             progress(job,PostLessonHomeworkStage.PDF_STORAGE,currentDay);
             UUID draft=UUID.randomUUID();
