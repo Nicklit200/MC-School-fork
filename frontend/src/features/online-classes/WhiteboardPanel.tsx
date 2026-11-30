@@ -52,6 +52,7 @@ import {
 
 import { WhiteboardPageSurface, type PageSurfaceHandle, type PageSurfaceStatus } from './WhiteboardPageSurface';
 import { PageAnalysisFeedback, useSavedPageAnalyses } from './SavedPageAnalysis';
+import { checkStudentPage } from './useAutomaticPageAnalysis';
 import { useBoardPageLayout } from './useBoardPageLayout';
 import { useAnnotationPageSync } from './useAnnotationPageSync';
 import type { NotebookCameraGeometry } from './notebookCameraGeometry';
@@ -170,6 +171,12 @@ export function WhiteboardPanel({
   const showPageAnalysis = isHost && Boolean(ownerId) && targetType === 'WHITEBOARD'
     && automaticPageAnalysisEnabled && !studentFollowRequested;
   const pageAnalyses = useSavedPageAnalyses(classId, ownerId ?? undefined, targetId, showPageAnalysis && active);
+  const checkScope = JSON.stringify([classId, actorId, targetId]);
+  const currentCheckScope = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    currentCheckScope.current = showPageAnalysis && active && !savingLessonDocuments ? checkScope : null;
+    return () => { currentCheckScope.current = null; };
+  }, [checkScope, showPageAnalysis, active, savingLessonDocuments]);
   const [tool, setTool] = useState<Tool>('pen');
   const [toolSettings, setToolSettings] = useState<Record<Tool, ToolSettings>>(
     () => boardToolPreferences.get(`${classId}:${actorId}`) ?? DEFAULT_TOOL_SETTINGS,
@@ -962,7 +969,7 @@ export function WhiteboardPanel({
           onPointerDownCapture={event => {
             // The review is read-only. Its internal text scroll/selection must
             // never start a drawing gesture on the worksheet.
-            if ((event.target as Element).closest('.kolin-saved-page__content')) return;
+            if ((event.target as Element).closest('.kolin-saved-page')) return;
             beginDocumentPointer(event);
             drawingPage.current = Number((event.target as Element).closest('[data-page-index]')?.getAttribute('data-page-index') ?? pages.current);
             pointerScrollStart.current = scrollRef.current?.scrollTop ?? 0;
@@ -998,7 +1005,9 @@ export function WhiteboardPanel({
               onCanvasGeometry={reportCanvasGeometry} onScrollGesture={scrollPages}
             />}
             {showPageAnalysis && <PageAnalysisFeedback current={pageAnalyses} pageNumber={index + 1}
-              de={language === 'DE'} inline />}
+              de={language === 'DE'} inline checkDisabled={!active || savingLessonDocuments}
+              onCheck={ownerId ? () => checkStudentPage(classId, ownerId, targetId, index + 1,
+                () => currentCheckScope.current === checkScope) : undefined} />}
           </article>)}
           </div>
         </div>

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { ManualPageCheckSummary } from './useAutomaticPageAnalysis';
 import { kolinApi, type KolinPageAnalysisResult } from '../../api/kolin';
 import { KolinRichText } from './KolinRichText';
 import './kolin-panel.css';
@@ -34,9 +35,27 @@ export function useSavedPageAnalyses(classId: string, studentId: string | undefi
   return enabled && stored?.scope === scope ? stored : undefined;
 }
 
-export function PageAnalysisFeedback({ current, pageNumber, de, inline = false }: {
+export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, onCheck, checkDisabled = false }: {
   current?: AnalysisState; pageNumber: number; de: boolean; inline?: boolean;
+  onCheck?: () => Promise<ManualPageCheckSummary>; checkDisabled?: boolean;
 }) {
+  const flight = useRef(false);
+  const [checking, setChecking] = useState(false);
+  const [message, setMessage] = useState('');
+  async function runCheck() {
+    if (!onCheck || checkDisabled || flight.current) return;
+    flight.current = true;
+    setChecking(true);
+    setMessage('');
+    try {
+      const result = await onCheck();
+      setMessage(result.failed ? (de ? 'Prüfung fehlgeschlagen' : 'Не удалось проверить лист')
+        : result.checked ? (de ? 'Seite geprüft' : 'Лист проверен')
+        : result.skipped ? (de ? 'Seite geändert oder bereits in Prüfung' : 'Лист изменился или уже проверяется')
+        : (de ? 'Keine neuen Schülereinträge' : 'Нет новых записей для проверки'));
+    } catch { setMessage(de ? 'Prüfung fehlgeschlagen' : 'Не удалось проверить лист'); }
+    finally { flight.current = false; setChecking(false); }
+  }
   const pageRows = (current?.results ?? []).filter(result => result.pageNumber === pageNumber)
     .sort((a, b) => Date.parse(b.capturedAt) - Date.parse(a.capturedAt));
   const latest = pageRows[0];
@@ -56,7 +75,7 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false }
               ? (de ? 'Wird geprüft…' : 'Проверяется…')
               : latest?.state === 'FAILED'
                 ? (de ? 'Prüfung fehlgeschlagen' : 'Не удалось проверить')
-                : de ? 'Warte auf 30 Sekunden Schreibpause' : 'Ожидание 30 секунд бездействия';
+                : de ? 'Noch nicht geprüft' : 'Ещё не проверено';
   const content = row?.text
       ? <div className="kolin-saved-page__content" tabIndex={inline ? 0 : undefined}>
           {row.isCurrent === false && <small>{de ? 'Historischer Stand - neue Schülerantworten sind noch nicht geprüft.' : 'Предыдущая версия - новые записи ученика ещё не проверены.'}</small>}
@@ -67,7 +86,16 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false }
         : 'Для этой страницы ещё нет завершённой проверки. Отсутствие результата не означает, что ошибок нет.'}</p>;
   if (inline) return <aside className="kolin-saved-page kolin-saved-page--inline" data-review-page={pageNumber}
     aria-label={de ? `Seitenprüfung · ${pageNumber}` : `Проверка листа · ${pageNumber}`}>
-    <header><strong>{de ? 'Seitenprüfung' : 'Проверка листа'} · {pageNumber}</strong><span>Kolyn</span></header>
+    <header><strong>{de ? 'Seite' : 'Лист'} {pageNumber}</strong>
+      {onCheck ? <button type="button" className="kolin-saved-page__check"
+        style={{ border: '1px solid #e8884d', borderRadius: 7, background: '#3a312b', color: '#ffe3d1', padding: '4px 8px', minHeight: 32, cursor: 'pointer' }}
+        aria-label={de ? 'Seite ' + pageNumber + ' prüfen' : 'Проверить лист ' + pageNumber}
+        aria-busy={checking} disabled={checking || checkDisabled || latest?.state === 'RUNNING'}
+        onClick={() => { void runCheck(); }}>
+        {checking ? (de ? 'Prüft…' : 'Проверяется…') : (de ? 'Prüfen' : 'Проверить')}
+      </button> : <span>Kolyn</span>}
+    </header>
+    {message && <div className="kolin-saved-page__status" role="status">{message}</div>}
     <div className="kolin-saved-page__status" role="status">{status}</div>
     {content}
   </aside>;
