@@ -6,43 +6,78 @@ import java.util.*;
 final class PostLessonHomeworkGrounding {
     private PostLessonHomeworkGrounding(){}
     static final String INVALID="HOMEWORK_TOPIC_UNCONFIRMED";
-    static final Set<String> SOURCES=Set.of("transcript","liveTranscript","personalTeacherNotes","teacherNotes","coveredMaterial");
+    static final String REJECTED="HOMEWORK_TOPIC_NOT_MATCHED";
+    static final Set<String> SOURCES=Set.of("transcript","liveTranscript","teacherNotes","coveredMaterial","savedBoardText");
     static final Set<String> FORMS=Set.of("expression","equation","graph","geometry","fractionCircle");
+    private static final Set<String> GRAPH_OBJECTIVES=Set.of("zeros","value","aboveBelow","draw","intersections","extrema");
+    private static final Set<String> FAMILIES=Set.of("constant","linear","quadratic","polynomial","sine","cosine",
+            "absolute","reciprocal","sqrt","exponential","logarithmic","rational");
+    private static final Set<String> FIGURES=Set.of("triangle","rectangle","quadrilateral","polygon","circle","cube","cuboid","cylinder","cone","sphere");
+    private static final Set<String> GEOMETRY_OBJECTIVES=Set.of("area","perimeter","side","angle","volume","surface");
     static Map<String,Object> schema(){
         Map<String,Object> str=Map.of("type","string");
         Map<String,Object> item=Map.of("type","object","additionalProperties",false,
                 "properties",Map.of("skill",str,"form",Map.of("type","string","enum",FORMS.stream().sorted().toList()),
-                        "source",Map.of("type","string","enum",SOURCES.stream().sorted().toList()),"quote",str),
-                "required",List.of("skill","form","source","quote"));
+                        "scope",str,"source",Map.of("type","string","enum",SOURCES.stream().sorted().toList()),"quote",str),
+                "required",List.of("skill","form","scope","source","quote"));
         return Map.of("type","object","additionalProperties",false,"properties",
                 Map.of("skills",Map.of("type","array","items",item,"maxItems",12)),"required",List.of("skills"));
     }
+    private static boolean validScope(String form,String scope){
+        if("expression".equals(form)||"equation".equals(form)||"fractionCircle".equals(form))return scope.isEmpty();
+        String[] parts=scope.split(":",-1);
+        if(parts.length!=2)return false;
+        if("geometry".equals(form))return FIGURES.contains(parts[0])&&GEOMETRY_OBJECTIVES.contains(parts[1]);
+        if(!"graph".equals(form)||!GRAPH_OBJECTIVES.contains(parts[0]))return false;
+        List<String> kinds=Arrays.asList(parts[1].split(",",-1));
+        return kinds.size()==("intersections".equals(parts[0])?2:1)
+                &&FAMILIES.containsAll(kinds)&&kinds.equals(kinds.stream().sorted().toList());
+    }
     static List<Map<String,Object>> verify(Map<String,Object> result,Map<String,Object> evidence){
         List<Map<String,Object>> accepted=new ArrayList<>();
+        Set<String> distinct=new HashSet<>();
         if(!(result.get("skills") instanceof List<?> skills)||skills.size()>12)throw new IllegalArgumentException(INVALID);
         for(Object raw:skills){
             if(!(raw instanceof Map<?,?> row))throw new IllegalArgumentException(INVALID);
             String skill=Objects.toString(row.get("skill"),"").strip(),form=Objects.toString(row.get("form"),""),
-                    source=Objects.toString(row.get("source"),""),quote=Objects.toString(row.get("quote"),"").strip();
-            if(skill.isEmpty()||skill.length()>180||!FORMS.contains(form)||!SOURCES.contains(source)
+                    scope=Objects.toString(row.get("scope"),""),source=Objects.toString(row.get("source"),""),
+                    quote=Objects.toString(row.get("quote"),"").strip();
+            if(skill.isEmpty()||skill.length()>160||!FORMS.contains(form)||!validScope(form,scope)||!SOURCES.contains(source)
                     ||quote.length()<12||quote.length()>800||!Objects.toString(evidence.get(source),"").contains(quote))
                 continue;
-            accepted.add(Map.of("skill",skill,"form",form,"source",source,"quote",quote));
+            if(!distinct.add(skill+"|"+form+"|"+scope))continue;
+            accepted.add(Map.of("id","S"+(accepted.size()+1),"skill",skill,"form",form,"scope",scope,"source",source,"quote",quote));
         }
         if(accepted.isEmpty())throw new IllegalStateException(INVALID);
         return List.copyOf(accepted);
     }
-    static boolean permitted(Map<?,?> task,List<Map<String,Object>> skills){
-        String form=Objects.toString(task.get("kind"),"");
+
+    /** The model cannot change task family or objective by naming an approved skill. */
+    static boolean permitted(Map<?,?> task,List<?> skills){
+        String form=Objects.toString(task.get("kind"),""),scope="";
         if("visual".equals(form)){
             if(!(task.get("visual") instanceof Map<?,?> visual))return false;
             form=Objects.toString(visual.get("type"),"");
+            if("graph".equals(form)){
+                if(!(visual.get("series") instanceof List<?> series))return false;
+                List<String> kinds=new ArrayList<>();
+                for(Object raw:series){
+                    if(!(raw instanceof Map<?,?> f))return false;
+                    kinds.add(Objects.toString(f.get("kind"),""));
+                }
+                Collections.sort(kinds);
+                scope=Objects.toString(visual.get("objective"),"")+":"+String.join(",",kinds);
+            }else if("geometry".equals(form)){
+                scope=Objects.toString(visual.get("figure"),"")+":"+Objects.toString(visual.get("objective"),"");
+            }
         }
         String ref=Objects.toString(task.get("sourceReference"),"").strip();
-        for(Map<String,Object> skill:skills)
-            if(form.equals(skill.get("form"))&&ref.equals(skill.get("skill")))return true;
+        for(Object raw:skills)
+            if(raw instanceof Map<?,?> skill&&form.equals(skill.get("form"))&&scope.equals(skill.get("scope"))
+                    &&ref.equals(skill.get("id")))return true;
         return false;
     }
+
     static Map<String,Object> reviewSchema(int count){
         return Map.of("type","object","additionalProperties",false,"required",List.of("days"),
                 "properties",Map.of("days",Map.of("type","array","minItems",count,"maxItems",count,
@@ -58,6 +93,6 @@ final class PostLessonHomeworkGrounding {
                 return Set.of();
             if(Boolean.TRUE.equals(row.get("approved")))good.add(n.intValue());
         }
-        return good;
+        return seen.equals(requested)?good:Set.of();
     }
 }
