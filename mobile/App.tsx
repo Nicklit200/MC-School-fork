@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, AppState, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView,
+  ActivityIndicator, Alert, AppState, Image, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView,
   ScrollView, StatusBar, StyleSheet, Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -370,7 +370,7 @@ export default function App() {
 
   if (loadingSession || sessionUnavailable) {
     return <SafeAreaView style={styles.center}>
-      <View style={styles.logo}><Text style={styles.logoText}>M</Text></View>
+      <Image source={require('./assets/icon.png')} style={styles.loadingLogo} resizeMode="contain" accessibilityLabel="Mindcrafti" />
       <Text style={[styles.brandNamePhone, { marginVertical: 16, color: '#172033', fontWeight: '700' }]}>Mindcrafti</Text>
       {loadingSession ? <>
         <ActivityIndicator color="#ff5b00" />
@@ -403,7 +403,7 @@ export default function App() {
           keyboardShouldPersistTaps="handled"
         >
           <View style={[styles.brand, isTablet ? styles.brandTablet : styles.brandPhone]}>
-            <View style={styles.logo}><Text style={styles.logoText}>M</Text></View>
+            <Image source={require('./assets/icon.png')} style={styles.brandLogo} resizeMode="contain" accessibilityLabel="Mindcrafti" />
             <Text style={[styles.brandName, !isTablet && styles.brandNamePhone]}>
               <Text style={styles.brandAccent}>MindCrafti</Text> School
             </Text>
@@ -579,7 +579,7 @@ export default function App() {
           onRenderProcessGone={() => recoverWeb('WEB_PROCESS_TERMINATED', webGeneration)}
         />
         {webLoading && <View pointerEvents="auto" style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: shellColor }]}>
-          <View style={styles.logo}><Text style={styles.logoText}>M</Text></View>
+          <Image source={require('./assets/icon.png')} style={styles.loadingLogo} resizeMode="contain" accessibilityLabel="Mindcrafti" />
           <ActivityIndicator color="#ff5b00" style={{ marginTop: 20 }} />
           <Text style={{ marginTop: 12, color: shellBarStyle === 'light-content' ? '#f0f3f2' : '#192538' }}>
             {de ? 'Mindcrafti wird geladen…' : 'Загружаем Mindcrafti…'}
@@ -626,12 +626,8 @@ const styles = StyleSheet.create({
   brand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
   brandTablet: { marginBottom: 26 },
   brandPhone: { marginBottom: 20 },
-  logo: {
-    backgroundColor: '#ff5b00', width: 48, height: 48, borderRadius: 24,
-    alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#ff5b00', shadowOpacity: 0.2, shadowRadius: 14, elevation: 4,
-  },
-  logoText: { color: '#fff', fontSize: 27, fontWeight: '800' },
+  brandLogo: { width: 64, height: 64, borderRadius: 16, backgroundColor: '#fff' },
+  loadingLogo: { width: 100, height: 100, borderRadius: 24, backgroundColor: '#fff' },
   brandName: { color: '#172033', fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
   brandNamePhone: { fontSize: 22 },
   brandAccent: { color: '#ff5b00' },
