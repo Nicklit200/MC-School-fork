@@ -71,6 +71,7 @@ final class PostLessonHomeworkTaskPlan {
         Map<Integer,Map<String,Object>> byDay=new HashMap<>();
         Set<Integer> duplicateDays=new HashSet<>();
         for(Object raw:proposed){
+            if(!(raw instanceof Map<?,?>))continue;
             Map<String,Object> day=map(raw);
             if(!(day.get("day") instanceof Number n)||n.doubleValue()!=n.intValue()
                     ||!pending.contains(n.intValue()))continue;
@@ -221,6 +222,20 @@ final class PostLessonHomeworkTaskPlan {
         var review=PostLessonHomeworkCanonicalAdapter.inspect(json,authored,evidence);
         Map<String,Object> metadata=new LinkedHashMap<>(review.review());
         metadata.put("generator","SERVER_TASK_PLAN_V1");
+        // Preserve the actual visual parameters for the next request. A hash is
+        // sufficient for server deduplication but cannot tell the model which
+        // graph or fraction diagram it must not repeat.
+        if(metadata.get("tasks") instanceof List<?> reviewed && reviewed.size()==tasks.size()){
+            for(int i=0;i<tasks.size();i++){
+                Map<String,Object> original=map(tasks.get(i));
+                if("visual".equals(original.get("kind")) && reviewed.get(i) instanceof Map<?,?> item){
+                    @SuppressWarnings("unchecked") Map<String,Object> info=(Map<String,Object>)item;
+                    Map<String,Object> visual=map(original.get("visual"));
+                    visual.values().removeIf(Objects::isNull);
+                    info.put("visual",visual);
+                }
+            }
+        }
         return Map.of("lessonJson",checked,"review",metadata);
     }
 }
