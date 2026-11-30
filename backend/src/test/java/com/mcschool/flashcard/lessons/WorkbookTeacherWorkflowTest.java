@@ -98,7 +98,7 @@ class WorkbookTeacherWorkflowTest {
         Instant start=Instant.parse("2026-11-19T14:00:00Z");
         var trial=new GroupLessonResponse("local-trial","local-trial",null,null,null,null,List.of(),
                 "Probeunterricht Anna",start,start.plusSeconds(3600),null,null);
-        when(calendar.listGroupLessons(principal(a))).thenReturn(List.of(trial));
+        when(calendar.listSavedGroupLessons(principal(a))).thenReturn(List.of(trial));
         when(prompts.readForMcp()).thenReturn(new SchoolPromptSettingsResponse(
                 "group-current","individual-current","diagnostic-current","","workbook-current","",Instant.now()));
 
@@ -123,7 +123,7 @@ class WorkbookTeacherWorkflowTest {
         Instant start=Instant.parse("2026-11-19T14:00:00Z");
         var trial=new GroupLessonResponse("local-trial","local-trial",null,null,null,null,List.of(),
                 "Probeunterricht Anna",start,start.plusSeconds(3600),null,null);
-        when(calendar.listGroupLessons(principal(a))).thenReturn(List.of(trial));
+        when(calendar.listSavedGroupLessons(principal(a))).thenReturn(List.of(trial));
         when(renderer.create(eq(principal(a)),eq("local-trial"),anyString(),eq(""),eq("")))
                 .thenReturn(new LinkedHashMap<>(Map.of("draftId","draft-trial","eventId","local-trial","published",false)));
 
