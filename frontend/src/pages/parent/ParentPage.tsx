@@ -46,7 +46,7 @@ export function ParentPage() {
     <div className="stack parent-dashboard parent-dashboard--calendar-first">
       <h1 className="parent-dashboard__page-title">{de ? 'Hausaufgaben' : 'Домашние задания'}</h1>
 
-      {error && <div className="banner banner--error" role="alert">{de ? 'Die Hausaufgaben konnten nicht geladen werden.' : 'Не удалось загрузить домашние задания.'} <button className="btn" type="button" onClick={() => setAttempt(value => value + 1)}>{de ? 'Erneut versuchen' : 'Повторить'}</button></div>}
+      {error && <div className="banner banner--error" role="alert">{de ? 'Die Aufgaben konnten nicht geladen werden.' : 'Не удалось загрузить домашние задания.'} <button className="btn" type="button" onClick={() => setAttempt(value => value + 1)}>{de ? 'Erneut versuchen' : 'Повторить'}</button></div>}
       {loading ? <p data-mindcrafti-state="loading" className="muted" role="status">{de ? 'Laden…' : 'Загрузка…'}</p> : !error && !child ? (
         <div className="panel parent-dashboard__empty">{de ? 'Diesem Konto ist noch kein Kind zugeordnet.' : 'Ребёнок пока не привязан к этому аккаунту.'}</div>
       ) : child ? <>
