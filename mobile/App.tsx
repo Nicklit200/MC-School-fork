@@ -40,7 +40,7 @@ export default function App() {
   const [sessionAttempt, setSessionAttempt] = useState(0);
   const [webLoading, setWebLoading] = useState(true);
   const [webGeneration, setWebGeneration] = useState(0);
-  const webRef = useRef<WebView>(null);
+  const webRef = useRef<WebView<Record<never, never>>>(null);
   const generationRef = useRef(0);
   const webAttempts = useRef(0);
   const webDeadline = useRef(0);
@@ -510,7 +510,7 @@ export default function App() {
           </Pressable>
         </View>
       ) : (<>
-        <WebView
+        <WebView<Record<never, never>>
           ref={webRef}
           key={(user.id ?? user.role ?? 'school') + ':' + webGeneration}
           source={webSource}
@@ -576,6 +576,7 @@ export default function App() {
             }
           }}
           onContentProcessDidTerminate={() => recoverWeb('WEB_PROCESS_TERMINATED', webGeneration)}
+          onRenderProcessGone={() => recoverWeb('WEB_PROCESS_TERMINATED', webGeneration)}
         />
         {webLoading && <View pointerEvents="auto" style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: shellColor }]}>
           <View style={styles.logo}><Text style={styles.logoText}>M</Text></View>
