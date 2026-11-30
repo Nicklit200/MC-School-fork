@@ -193,7 +193,17 @@ public class PostLessonHomeworkContentService {
     @SuppressWarnings("unchecked")
     List<Map<String,Object>> prepareTaskSeries(Map<String,Object> evidence,List<Integer> days,int totalDays,
             String studentName,Consumer<PostLessonHomeworkStage> progress,int maxAttempts)throws Exception {
-        if(days.isEmpty())return List.of();
+        List<Map<String,Object>> accepted=new ArrayList<>();
+        prepareTaskSeriesIncremental(evidence,days,totalDays,studentName,progress,maxAttempts,accepted::addAll);
+        return List.copyOf(accepted);
+    }
+
+    /** Persist accepted days via callback before requesting only missing days. */
+    @SuppressWarnings("unchecked")
+    void prepareTaskSeriesIncremental(Map<String,Object> evidence,List<Integer> days,int totalDays,
+            String studentName,Consumer<PostLessonHomeworkStage> progress,int maxAttempts,
+            Consumer<List<Map<String,Object>>> saveAccepted)throws Exception {
+        if(days.isEmpty())return;
         if(maxAttempts<1||maxAttempts>2)throw new IllegalArgumentException("Invalid task plan attempt limit");
         // A group transcript contains instructions for several different pupils.
         // Never impose a subject or a fixed graph schedule based on keyword counts.
@@ -247,24 +257,40 @@ public class PostLessonHomeworkContentService {
             For each task, cite genuine sourceReference and evidenceStatus; UNCLEAR if not known.
             Return only the requested schema. All exercises must be individually grounded and distinct.
             """;
+        List<Integer> pending=new ArrayList<>(days);
+        List<Object> history=new ArrayList<>();
+        if(evidence.get("previousGeneratedHomework") instanceof List<?> prior)history.addAll(prior);
         for(int attempt=1;attempt<=maxAttempts;attempt++){
+            context.put("requestedDays",List.copyOf(pending));
+            context.put("previousGeneratedHomework",List.copyOf(history));
             progress.accept(PostLessonHomeworkStage.AI_CONTENT);
-            String response=ask(instruction,context,"homework_task_series",PostLessonHomeworkTaskPlan.schema(days.size()));
+            String response=ask(instruction,context,"homework_task_series",PostLessonHomeworkTaskPlan.schema(pending.size()));
             progress.accept(PostLessonHomeworkStage.CONTENT_VALIDATION);
+            PostLessonHomeworkTaskPlan.SeriesResult result;
             try{
                 Map<String,Object> raw=json.readValue(response,Map.class);
-                List<Map<String,Object>> result=PostLessonHomeworkTaskPlan.compileSeries(
-                        json,raw,days,totalDays,studentName,evidence);
-                LOG.info("Homework task series prepared days={} attempt={}",days.size(),attempt);
-                return result;
+                result=PostLessonHomeworkTaskPlan.compilePartial(json,raw,pending,totalDays,studentName,context);
             }catch(IllegalArgumentException invalid){
                 String reason=Objects.toString(invalid.getMessage(),"");
                 String code=reason.matches("HOMEWORK_[A-Z_]{1,90}")?reason:"HOMEWORK_TASK_PLAN_SCHEMA";
-                LOG.warn("Homework task plan rejected attempt={} days={} code={} origin={}",attempt,days.size(),
-                        code,PostLessonHomeworkFailure.origin(invalid));
-                if(attempt==maxAttempts)throw new IllegalStateException("HOMEWORK_DRAFT_VALIDATION_FAILED",invalid);
-                context.put("repairReason",code+": Correct the task content and obey the exact requested days, unique expressions and supported task schema. Preserve the current student's actual topic and level. If a complex visual is invalid, simplify it to a valid native visual for the same skill; do not introduce a different topic.");
+                Map<Integer,String> rejected=new LinkedHashMap<>();
+                for(int day:pending)rejected.put(day,code);
+                result=new PostLessonHomeworkTaskPlan.SeriesResult(List.of(),rejected);
             }
+            // Never catch persistence errors as invalid model content.
+            if(!result.accepted().isEmpty()){
+                saveAccepted.accept(result.accepted());
+                for(var plan:result.accepted()){
+                    Map<String,Object> primary=(Map<String,Object>)plan.get("primary");
+                    Map<String,Object> review=(Map<String,Object>)primary.get("review");
+                    history.add(Map.of("day",plan.get("day"),"tasks",review.get("tasks")));
+                }
+            }
+            pending=new ArrayList<>(result.rejected().keySet());
+            LOG.info("Homework task plan validation attempt={} accepted={} remaining={} codes={}",
+                    attempt,result.accepted().size(),pending.size(),result.rejected());
+            if(pending.isEmpty())return;
+            context.put("repairReason",result.rejected()+": Repair only requested days. Keep the current pupil's topic; use distinct mathematics and concise source references. For simple fraction reduction use one numeric fraction, otherwise choose an accurate title. Do not repeat a visual by changing its viewport.");
         }
         throw new IllegalStateException("HOMEWORK_DRAFT_VALIDATION_FAILED");
     }
