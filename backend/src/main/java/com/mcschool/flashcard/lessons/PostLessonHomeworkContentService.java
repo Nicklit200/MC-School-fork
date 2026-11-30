@@ -195,11 +195,13 @@ public class PostLessonHomeworkContentService {
             String studentName,Consumer<PostLessonHomeworkStage> progress,int maxAttempts)throws Exception {
         if(days.isEmpty())return List.of();
         if(maxAttempts<1||maxAttempts>2)throw new IllegalArgumentException("Invalid task plan attempt limit");
-        boolean graphLesson=graphDominatesLesson(evidence);
+        // A group transcript contains instructions for several different pupils.
+        // Never impose a subject or a fixed graph schedule based on keyword counts.
+        // The model selects topics from the current pupil's own evidence.
         Map<String,Object> context=new LinkedHashMap<>(evidence);
         context.remove("dayNumber");context.remove("date");
+        context.remove("requiredGraphDays");
         context.put("requestedDays",days);context.put("totalDays",totalDays);
-        context.put("requiredGraphDays",days.stream().filter(d->graphLesson&&d%2==1).toList());
         String instruction="""
             Select individualized mathematics exercises for all requestedDays from the last actually
             completed Mindcrafti lesson, using the transcript, completed pupil work, original worksheet,
@@ -208,6 +210,17 @@ public class PostLessonHomeworkContentService {
             in it. The output is ONLY a task plan; the server controls all layout, PDF, math display,
             calculations, answers, graphs and QA. No solution, TeX, SVG, HTML, page blocks or answer keys.
             Use actual practiced skills and difficulty; never claim independent success without evidence.
+            Select topics ONLY for the current student. Prioritize personalTeacherNotes, explicitly
+            attributable exchanges with this student, and the student's own completed work.
+            The personal worksheet and monthly plan provide context, not proof of completion.
+            A shared transcript, group plan, shared board, or general teacher note can describe
+            other pupils: use only material that actually applies to this student. Never borrow
+            another pupil's topics, errors, exercises or progress. When attribution is uncertain,
+            use the current student's individual materials and mark evidenceStatus UNCLEAR.
+            Graphs and geometry remain supported and should be selected when they are relevant
+            to this student's practice or explicitly requested for this student by the teacher.
+            Mere mentions of graphs in a group conversation must not force graph exercises
+            or any fixed number of graph days. A fraction or integer lesson may have none.
             Never reuse exercises in previousGeneratedHomework or across requested days. Do not merely
             reword the same expression or move graph axes. One or two short independent tasks per day;
             one task only when a diagram is needed. At most ten minutes including writing.
@@ -227,8 +240,8 @@ public class PostLessonHomeworkContentService {
             [amplitude,frequency,phase,offset], absolute/reciprocal/sqrt [a,h,k], exponential/logarithmic
             [a,h,k,base]. denominator=[] except rational. Ranges ascending with span 1..20. For value
             set at; aboveBelow set level; otherwise both null. Intersections need two series, draw one,
-            zeros visible isolated roots, aboveBelow continuous polynomial. All requiredGraphDays
-            need a graph task. For geometry choose valid figure/objective, cyclic polygon vertices or
+            zeros visible isolated roots, aboveBelow continuous polynomial. For geometry choose
+            valid figure/objective, cyclic polygon vertices or
             solid parameters, index 0 except side/angle; circle/cube/sphere one positive dimension,
             cylinder/cone two, cuboid three. Fraction circle: 2..24 parts, selected 0..parts.
             For each task, cite genuine sourceReference and evidenceStatus; UNCLEAR if not known.
@@ -241,7 +254,7 @@ public class PostLessonHomeworkContentService {
             try{
                 Map<String,Object> raw=json.readValue(response,Map.class);
                 List<Map<String,Object>> result=PostLessonHomeworkTaskPlan.compileSeries(
-                        json,raw,days,totalDays,studentName,evidence,graphLesson);
+                        json,raw,days,totalDays,studentName,evidence);
                 LOG.info("Homework task series prepared days={} attempt={}",days.size(),attempt);
                 return result;
             }catch(IllegalArgumentException invalid){
@@ -250,7 +263,7 @@ public class PostLessonHomeworkContentService {
                 LOG.warn("Homework task plan rejected attempt={} days={} code={} origin={}",attempt,days.size(),
                         code,PostLessonHomeworkFailure.origin(invalid));
                 if(attempt==maxAttempts)throw new IllegalStateException("HOMEWORK_DRAFT_VALIDATION_FAILED",invalid);
-                context.put("repairReason",code+": Correct the task content and obey the exact requested days, unique expressions and supported task schema.");
+                context.put("repairReason",code+": Correct the task content and obey the exact requested days, unique expressions and supported task schema. Preserve the current student's actual topic and level. If a complex visual is invalid, simplify it to a valid native visual for the same skill; do not introduce a different topic.");
             }
         }
         throw new IllegalStateException("HOMEWORK_DRAFT_VALIDATION_FAILED");
