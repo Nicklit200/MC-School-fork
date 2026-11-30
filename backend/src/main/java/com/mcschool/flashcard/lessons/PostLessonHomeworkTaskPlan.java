@@ -182,6 +182,9 @@ final class PostLessonHomeworkTaskPlan {
                 if(tasks.isEmpty()||tasks.size()>2)throw invalid("TASK_COUNT");
                 for(Object raw:tasks){
                     Map<String,Object> task=map(raw);
+                    if(evidence.get("confirmedSkills") instanceof List<?> skills
+                            &&!PostLessonHomeworkGrounding.permitted(task,skills))
+                        throw new IllegalArgumentException(PostLessonHomeworkGrounding.REJECTED);
                     if("visual".equals(task.get("kind"))&&tasks.size()!=1)throw invalid("ONE_VISUAL_PER_PAGE");
                 }
                 Map<String,Object> primary=compileDay(json,content,tasks,day,totalDays,studentName,evidence);
@@ -256,7 +259,13 @@ final class PostLessonHomeworkTaskPlan {
             String source=sourceReference(task),status=text(task,"evidenceStatus",30,true);
             if(!Set.of("SOLVED_INDEPENDENT","SOLVED_WITH_HELP","STARTED","UNCLEAR").contains(status))
                 throw invalid("EVIDENCE");
-            if(!source.isBlank())sources.add(source+" ("+status+")");
+            if(evidence.get("confirmedSkills") instanceof List<?> skills){
+                Map<?,?> match=skills.stream().filter(item->item instanceof Map<?,?> skill
+                        &&Objects.equals(skill.get("id"),source)).map(item->(Map<?,?>)item).findFirst()
+                        .orElseThrow(()->new IllegalArgumentException(PostLessonHomeworkGrounding.REJECTED));
+                sources.add(Objects.toString(match.get("skill"),"")+" ["+match.get("source")+"]: "+
+                        Objects.toString(match.get("quote"),""));
+            }else if(!source.isBlank())sources.add(source+" ("+status+")");
             List<String> restrictions=new ArrayList<>();
             for(Object restriction:list(task.get("restrictions"))){
                 if(!(restriction instanceof String s)||s.isBlank()||s.length()>80||
@@ -324,6 +333,10 @@ final class PostLessonHomeworkTaskPlan {
                     Map<String,Object> visual=map(original.get("visual"));
                     visual.values().removeIf(Objects::isNull);
                     info.put("visual",visual);
+                }
+                if(evidence.get("confirmedSkills") instanceof List<?> && reviewed.get(i) instanceof Map<?,?> item){
+                    @SuppressWarnings("unchecked") Map<String,Object> info=(Map<String,Object>)item;
+                    info.put("confirmedSkillId",Objects.toString(original.get("sourceReference"),""));
                 }
             }
         }
