@@ -28,7 +28,7 @@ class PostLessonHomeworkTaskPlanTest {
     private List<Map<String,Object>> series(List<Map<String,Object>> days) throws Exception{
         return PostLessonHomeworkTaskPlan.compileSeries(json,Map.of("days",days),
                 days.stream().map(d->((Number)d.get("day")).intValue()).toList(),7,"",
-                Map.of("preferredLanguage","DE"),false);
+                Map.of("preferredLanguage","DE"));
     }
 
     @Test void producesSevenDistinctSinglePageHomeworkInputsAndOrdinaryLessonFixture() throws Exception {
@@ -100,7 +100,12 @@ class PostLessonHomeworkTaskPlanTest {
         org.mockito.Mockito.when(renderer.renderHomeworkStudio(org.mockito.ArgumentMatchers.anyString())).thenReturn(
                 new OwnerWorkbookPdfRenderService.StudioRender(new byte[200],new byte[0],1,0,Map.of("mathPassed",true,"layoutPassed",true)));
         var service=new PostLessonHomeworkContentService("fake-key","fake-model",json,renderer,fake);
-        var plans=service.prepareTaskSeries(Map.of("preferredLanguage","DE"),List.of(1,2,3,4,5,6,7),7,"",stage->{});
+        // A different pupil discussed graphs in the group. This pupil practised arithmetic.
+        var evidence=Map.<String,Object>of("preferredLanguage","DE",
+                "transcript","Teacher to pupil A: Graph Parabel Nullstellen Scheitelpunkt. Graph zeichnen.",
+                "personalTeacherNotes","Practise arithmetic with this pupil.",
+                "lessonWorksheetText","Addition und Subtraktion");
+        var plans=service.prepareTaskSeries(evidence,List.of(1,2,3,4,5,6,7),7,"",stage->{});
         assertEquals(7,plans.size());
         for(var plan:plans)assertEquals(0,service.renderPreparedDay(plan,stage->{}).pdf().teacherPages());
         org.mockito.Mockito.verify(fake,org.mockito.Mockito.times(1)).send(
