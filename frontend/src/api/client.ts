@@ -84,12 +84,24 @@ function authHeaders(): Record<string, string> { return accessToken ? { Authoriz
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = authHeaders();
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const response = await fetch(`${BASE_URL}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  if (response.status === 204) return undefined as T;
-  const text = await response.text();
-  const payload = text ? JSON.parse(text) : undefined;
-  if (!response.ok) throw new ApiRequestError(response.status, payload?.errorCode ?? 'UNKNOWN', payload?.message ?? response.statusText);
-  return payload as T;
+  // Only startup reads get this short deadline. Long teacher generation requests
+  // and writes are intentionally not retried or interrupted by this policy.
+  const bounded = method === 'GET' && (path === '/auth/me' || path === '/parent/children');
+  const controller = bounded ? new AbortController() : undefined;
+  const timer = controller ? setTimeout(() => controller.abort(), 15000) : undefined;
+  try {
+    const response = await fetch(`${BASE_URL}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      ...(controller ? { signal: controller.signal } : {}) });
+    if (response.status === 204) return undefined as T;
+    const text = await response.text();
+    let payload: any;
+    try { payload = text ? JSON.parse(text) : undefined; }
+    catch (error) { if (response.ok) throw error; }
+    if (!response.ok) throw new ApiRequestError(response.status, payload?.errorCode ?? 'UNKNOWN', payload?.message ?? response.statusText);
+    return payload as T;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 async function uploadFile(path: string, file: File): Promise<void> { const form = new FormData(); form.append('file', file); const response = await fetch(`${BASE_URL}${path}`, { method: 'POST', headers: authHeaders(), body: form }); if (!response.ok) { const text = await response.text(); let payload: any; try { payload = text ? JSON.parse(text) : undefined; } catch { payload = undefined; } throw new ApiRequestError(response.status, payload?.errorCode ?? 'UNKNOWN', payload?.message ?? response.statusText); } }

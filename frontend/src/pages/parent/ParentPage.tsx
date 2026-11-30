@@ -13,15 +13,29 @@ export function ParentPage() {
   const [selectedId, setSelectedId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setError(null);
     parentApi.children()
       .then((items) => { if (active) setChildren(items); })
       .catch((e) => { if (active) setError(e instanceof Error ? e.message : String(e)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [attempt]);
+
+  useEffect(() => {
+    if (!error) return;
+    const retry = () => { if (document.visibilityState !== 'hidden') setAttempt(value => value + 1); };
+    window.addEventListener('online', retry);
+    document.addEventListener('visibilitychange', retry);
+    return () => {
+      window.removeEventListener('online', retry);
+      document.removeEventListener('visibilitychange', retry);
+    };
+  }, [error]);
 
   const child = children.find((item) => item.studentId === selectedId) ?? children[0];
   const homeworks = useMemo(() => [...(child?.homeworks ?? [])]
@@ -32,8 +46,8 @@ export function ParentPage() {
     <div className="stack parent-dashboard parent-dashboard--calendar-first">
       <h1 className="parent-dashboard__page-title">{de ? 'Hausaufgaben' : 'Домашние задания'}</h1>
 
-      {error && <div className="banner banner--error" role="alert">{error}</div>}
-      {loading ? <p className="muted" role="status">{de ? 'Laden…' : 'Загрузка…'}</p> : !error && !child ? (
+      {error && <div className="banner banner--error" role="alert">{de ? 'Die Aufgaben konnten nicht geladen werden.' : 'Не удалось загрузить домашние задания.'} <button className="btn" type="button" onClick={() => setAttempt(value => value + 1)}>{de ? 'Erneut versuchen' : 'Повторить'}</button></div>}
+      {loading ? <p data-mindcrafti-state="loading" className="muted" role="status">{de ? 'Laden…' : 'Загрузка…'}</p> : !error && !child ? (
         <div className="panel parent-dashboard__empty">{de ? 'Diesem Konto ist noch kein Kind zugeordnet.' : 'Ребёнок пока не привязан к этому аккаунту.'}</div>
       ) : child ? <>
         {children.length > 1 && (

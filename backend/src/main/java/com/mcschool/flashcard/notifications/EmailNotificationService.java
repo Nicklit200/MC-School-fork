@@ -52,6 +52,10 @@ public class EmailNotificationService implements NotificationService {
 
     @Override
     public void sendDailyTaskReminder(User student, long dueCardCount, long dueHomeworkCount) {
+        if (student.getEmail() == null || student.getEmail().isBlank()) {
+            log.info("Daily task email skipped: reason=NO_EMAIL_ADDRESS");
+            return;
+        }
         NotificationMessages.Email email = NotificationMessages.dailyTaskReminder(
                 student.getPreferredLanguage(), student.getFullName(), dueCardCount, dueHomeworkCount,
                 appLinks.todayLink());
@@ -85,6 +89,10 @@ public class EmailNotificationService implements NotificationService {
     }
 
     private void send(String toEmail, String toName, NotificationMessages.Email email) {
+        if (toEmail == null || toEmail.isBlank()) {
+            log.info("Email skipped: reason=NO_EMAIL_ADDRESS");
+            return;
+        }
         try {
             String body = brevoRequestBody(toEmail, toName, email);
             HttpRequest request = HttpRequest.newBuilder(BREVO_SEND_EMAIL_URI)
@@ -109,13 +117,14 @@ public class EmailNotificationService implements NotificationService {
     private String brevoRequestBody(String toEmail, String toName, NotificationMessages.Email email) {
         return "{"
                 + "\"sender\":{\"email\":\"" + jsonEscape(from) + "\"},"
-                + "\"to\":[{\"email\":\"" + jsonEscape(toEmail) + "\",\"name\":\"" + jsonEscape(toName) + "\"}],"
+                + "\"to\":[{\"email\":\"" + jsonEscape(toEmail) + "\",\"name\":\"" + jsonEscape(toName == null || toName.isBlank() ? toEmail : toName) + "\"}],"
                 + "\"subject\":\"" + jsonEscape(email.subject()) + "\","
                 + "\"textContent\":\"" + jsonEscape(email.body()) + "\""
                 + "}";
     }
 
     private String jsonEscape(String value) {
+        if (value == null) return "";
         StringBuilder escaped = new StringBuilder();
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);

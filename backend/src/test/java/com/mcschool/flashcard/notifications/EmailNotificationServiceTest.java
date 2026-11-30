@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.mcschool.flashcard.users.User;
@@ -84,6 +85,19 @@ class EmailNotificationServiceTest {
         assertThatNoException().isThrownBy(() -> service.sendInvitation(student, "student-token"));
 
         verify(httpClient).send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class));
+    }
+
+    @Test
+    void dailyReminderWithoutEmailDoesNotThrowOrCallBrevo() {
+        HttpClient httpClient = mock(HttpClient.class);
+        User noEmail = mock(User.class);
+        EmailNotificationService service = new EmailNotificationService(
+                httpClient, new AppLinks("http://frontend.test"), "sender@test.local", "brevo-key");
+
+        assertThatNoException().isThrownBy(() -> service.sendDailyTaskReminder(noEmail, 3, 1));
+        when(noEmail.getEmail()).thenReturn("  ");
+        assertThatNoException().isThrownBy(() -> service.sendDailyTaskReminder(noEmail, 3, 1));
+        verifyNoInteractions(httpClient);
     }
 
     private String bodyAsString(HttpRequest request) {
