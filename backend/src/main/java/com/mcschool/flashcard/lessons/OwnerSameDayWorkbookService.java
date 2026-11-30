@@ -2,8 +2,7 @@ package com.mcschool.flashcard.lessons;
 
 import com.mcschool.flashcard.auth.AuthenticatedUser;
 import com.mcschool.flashcard.lessons.dto.GroupLessonResponse;
-import com.mcschool.flashcard.notifications.ExpoPushService;
-import com.mcschool.flashcard.notifications.NativePushDevices;
+import com.mcschool.flashcard.notifications.MorningWorkbookNativePushService;
 import com.mcschool.flashcard.users.Role;
 import com.mcschool.flashcard.users.User;
 import com.mcschool.flashcard.users.UserRepository;
@@ -51,8 +50,7 @@ public class OwnerSameDayWorkbookService {
     private final WorkbookContentService content;
     private final OwnerWorkbookPdfRenderService renderer;
     private final MorningPersonalWorkbookPublisher publisher;
-    private final NativePushDevices devices;
-    private final ExpoPushService push;
+    private final MorningWorkbookNativePushService notifications;
 
     private final ExecutorService worker = Executors.newFixedThreadPool(MAX_PARALLEL, r -> {
         Thread thread = new Thread(r, "morning-personal-workbooks");
@@ -72,7 +70,7 @@ public class OwnerSameDayWorkbookService {
             PersonalLessonWorkbookRepository workbooks, PersonalLessonAnswersRepository answers,
             AiLessonPilotService evidence, WorkbookContentService content,
             OwnerWorkbookPdfRenderService renderer, MorningPersonalWorkbookPublisher publisher,
-            NativePushDevices devices, ExpoPushService push) {
+            MorningWorkbookNativePushService notifications) {
         this.db = db;
         this.users = users;
         this.lessons = lessons;
@@ -83,8 +81,7 @@ public class OwnerSameDayWorkbookService {
         this.content = content;
         this.renderer = renderer;
         this.publisher = publisher;
-        this.devices = devices;
-        this.push = push;
+        this.notifications = notifications;
     }
 
     /** 09:00 Berlin and every minute afterwards, including newly scheduled lessons today. */
@@ -162,7 +159,9 @@ public class OwnerSameDayWorkbookService {
             if (!states.isEmpty() && "QUEUED".equals(states.get(0)))
                 dispatch(new JobKey(teacher.id(), lesson.eventId(), studentId));
         }
-        return summarize(teacher, lesson);
+        var summary = summarize(teacher, lesson);
+        if ("SUCCEEDED".equals(summary.get("state"))) notifyReady(teacher, lesson);
+        return summary;
     }
 
     private synchronized void dispatch(JobKey key) {
@@ -238,8 +237,7 @@ public class OwnerSameDayWorkbookService {
             }
             LOG.info("Morning personal workbook ready teacher={} event={} student={}", job.teacher(), job.event(), job.student());
             // Notify once after the last pupil's personal pair is ready, not once per page.
-            if (allReady(actor, lesson)) notifyTeacher(teacher, job.event(), "Тетради готовы",
-                    "Персональные тетради и ответы для всех участников урока подготовлены.");
+            if (allReady(actor, lesson)) notifyReady(actor, lesson);
         } catch (Exception ex) {
             if (Thread.currentThread().isInterrupted() || interrupted(ex)) {
                 db.update("""
@@ -260,8 +258,7 @@ public class OwnerSameDayWorkbookService {
                 SELECT attempts FROM morning_personal_workbook_jobs WHERE teacher_id=? AND event_id=? AND student_id=?
                 """, Integer.class, job.teacher(), job.event(), job.student());
             if (attempts != null && attempts >= 4 && !"PERSONAL_MATERIAL_ALREADY_ATTACHED".equals(code))
-                users.findById(job.teacher()).ifPresent(t -> notifyTeacher(t, job.event(), "Ошибка подготовки тетради",
-                        "Не удалось автоматически подготовить одну из персональных тетрадей. Откройте урок."));
+                enqueueNotification(job.teacher(), job.event(), LocalDate.now(BERLIN), false);
         }
     }
 
@@ -322,14 +319,21 @@ public class OwnerSameDayWorkbookService {
         return "SUCCEEDED".equals(summarize(actor, lesson).get("state"));
     }
 
-    private void notifyTeacher(User teacher, String event, String title, String message) {
-        try {
-            for (var device : devices.devicesFor(teacher.getId())) {
-                try { push.send(device.token(), title, message, "/teacher/lessons/" + event); }
-                catch (ExpoPushService.DeviceNotRegisteredException ex) { devices.disable(device.id()); }
-                catch (RuntimeException ex) { LOG.warn("Morning native push failed event={} type={}", event, ex.getClass().getSimpleName()); }
-            }
-        } catch (RuntimeException ex) { LOG.warn("Morning notification failed event={} type={}", event, ex.getClass().getSimpleName()); }
+    private void notifyReady(AuthenticatedUser teacher, GroupLessonResponse lesson) {
+        // Recover today's already generated lessons on a restart or late phone registration.
+        Integer generated = db.queryForObject("""
+            SELECT count(*) FROM morning_personal_workbook_jobs
+            WHERE teacher_id=? AND event_id=? AND lesson_date=? AND state='SUCCEEDED'
+            """, Integer.class, teacher.id(), lesson.eventId(), lesson.startsAt().atZone(BERLIN).toLocalDate());
+        if (generated != null && generated > 0)
+            enqueueNotification(teacher.id(), lesson.eventId(), lesson.startsAt().atZone(BERLIN).toLocalDate(), true);
+    }
+
+    private void enqueueNotification(UUID teacher, String event, LocalDate date, boolean ready) {
+        try { notifications.enqueue(teacher, event, date, ready); }
+        catch (RuntimeException failure) {
+            LOG.warn("Morning native push enqueue failed event={} type={}",event,failure.getClass().getSimpleName());
+        }
     }
 
     private java.util.Optional<GroupLessonResponse> findLesson(AuthenticatedUser teacher, String event) {

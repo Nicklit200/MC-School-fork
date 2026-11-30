@@ -82,7 +82,13 @@ public class NativePushDevices {
 
     /** A test push belongs to the signed-in user. Never accepts a target ID. */
     public int sendTest(AuthenticatedUser principal) {
-        activeAccount(principal);
+        User account = activeAccount(principal);
+        String route = switch (account.getRole()) {
+            case ADMIN -> "/teachers";
+            case TEACHER -> "/teacher/lessons";
+            case STUDENT -> "/today";
+            default -> "/parent";
+        };
         List<Device> devices=devicesFor(principal.id());
         if (devices.isEmpty())
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -91,7 +97,7 @@ public class NativePushDevices {
         for(Device device:devices) {
             try {
                 push.send(device.token(), "Mindcrafti School",
-                        "Тестовое уведомление работает!", "/parent");
+                        "Тестовое уведомление работает!", route);
                 accepted++;
             } catch(ExpoPushService.DeviceNotRegisteredException expired) {
                 disable(device.id());

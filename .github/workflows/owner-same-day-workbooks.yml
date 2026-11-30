@@ -49,7 +49,7 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: backend/pom.xml
-      - run: mvn -B -ntp '-Dtest=OwnerSameDayWorkbookServiceTest,MorningPlanDocumentTextTest,ManualLessonServiceTest,AiLessonPilotSchedulerTest,NotificationContentTest,EmailNotificationServiceTest,NotificationServiceContextTest,ParentNotificationDeliveryTest' test
+      - run: mvn -B -ntp '-Dtest=OwnerSameDayWorkbookServiceTest,MorningPlanDocumentTextTest,MorningWorkbookPreviewControllerTest,MorningWorkbookNativePushServiceTest,ManualLessonServiceTest,AiLessonPilotSchedulerTest,NotificationContentTest,EmailNotificationServiceTest,NotificationServiceContextTest,ParentNotificationDeliveryTest' test
 
   frontend:
     runs-on: ubuntu-24.04
