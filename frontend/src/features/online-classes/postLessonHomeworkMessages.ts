@@ -51,6 +51,16 @@ export function postLessonHomeworkFailureMessage(code: string | null | undefined
       return de
         ? 'Nicht alle erforderlichen PDFs wurden gespeichert. Die Hausaufgaben wurden nicht verteilt. Bitte erneut versuchen.'
         : 'Сохранены не все нужные PDF. Домашка не назначена. Повторите запуск.';
+    case 'HOMEWORK_TOPIC_UNCONFIRMED':
+      return de
+        ? 'Im Unterricht des Schülers wurde keine ausreichend belegte Fähigkeit gefunden. Es wurden keine Hausaufgaben verteilt.'
+        : 'Не удалось подтвердить изученные учеником навыки по материалам урока. Домашка не назначена.';
+    case 'HOMEWORK_TOPIC_NOT_MATCHED':
+    case 'HOMEWORK_PEDAGOGICAL_APPROVAL_MISSING':
+    case 'HOMEWORK_PEDAGOGICAL_APPROVAL_INVALID':
+      return de
+        ? 'Mindestens eine Aufgabe passt nicht sicher zum belegten Unterrichtsstoff. Die pädagogische Prüfung hat die Verteilung verhindert.'
+        : 'Одно или несколько заданий не подтверждены материалом урока. Педагогическая проверка остановила назначение.';
     case 'REPEATED_EXERCISES':
       return de
         ? 'Die Aufgaben wiederholen sich innerhalb der Woche. Der Server hat die Veröffentlichung verhindert. Bitte erneut versuchen oder der Schulverwaltung melden.'

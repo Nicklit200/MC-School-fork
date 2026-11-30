@@ -370,7 +370,7 @@ public class PostLessonHomeworkJobService {
                     tx.executeWithoutResult(st->{
                         if(publishedOrRequireOwnership(job.id()))throw new IllegalStateException("HOMEWORK_JOB_LEASE_LOST");
                         for(Map<String,Object> plan:generated){
-                            PostLessonHomeworkGrounding.requireApproval(plan);
+                            PostLessonHomeworkGrounding.requirePlanApproval(plan);
                             int day=((Number)plan.get("day")).intValue();
                             db.update("INSERT INTO post_lesson_homework_task_plans(job_id,student_id,day_number,plan_json) VALUES (?,?,?,?) ON CONFLICT(job_id,student_id,day_number) DO NOTHING",
                                     job.id(),id,day,json.writeValueAsString(plan));
@@ -401,7 +401,7 @@ public class PostLessonHomeworkJobService {
                 }
                 // An approved plan has already passed native visual preflight
                 // AND semantic review. Do not mutate it after that approval.
-                PostLessonHomeworkGrounding.requireApproval(plan);
+                PostLessonHomeworkGrounding.requirePlanApproval(plan);
                 Map<String,Object> checked=plan;
                 if(!checked.equals(plan)){
                     tx.executeWithoutResult(st->{
@@ -472,7 +472,7 @@ public class PostLessonHomeworkJobService {
             List<Map<String,Object>> replacement=generator.prepareTaskSeries(evidence,List.of(day),job.days(),name,
                     stage->progress(job,stage,day),1);
             Map<String,Object> updated=replacement.get(0);
-            PostLessonHomeworkGrounding.requireApproval(updated);
+            PostLessonHomeworkGrounding.requirePlanApproval(updated);
             tx.executeWithoutResult(st->{
                 if(publishedOrRequireOwnership(job.id()))throw new IllegalStateException("HOMEWORK_JOB_LEASE_LOST");
                 int changed=db.update("UPDATE post_lesson_homework_task_plans SET plan_json=? WHERE job_id=? AND student_id=? AND day_number=? AND repair_count=1",
@@ -705,13 +705,18 @@ public class PostLessonHomeworkJobService {
             if(source.getStatus()!=OnlineClassStatus.ENDED)
                 throw new IllegalStateException("HOMEWORK_CLASS_CHANGED");
             List<Map<String,Object>> saved=db.queryForList(
-                    "SELECT student_id,day_number,assignment_date,student_pdf,review_json FROM post_lesson_homework_drafts WHERE job_id=? ORDER BY student_id,day_number",job.id());
+                    "SELECT d.student_id,d.day_number,d.assignment_date,d.student_pdf,d.review_json,p.plan_json FROM post_lesson_homework_drafts d JOIN post_lesson_homework_task_plans p ON p.job_id=d.job_id AND p.student_id=d.student_id AND p.day_number=d.day_number WHERE d.job_id=? ORDER BY d.student_id,d.day_number",job.id());
             if(saved.size()!=students.size()*job.days())
                 throw new IllegalStateException("HOMEWORK_DRAFT_COUNT_MISMATCH");
             for(Map<String,Object> row:saved){
                 Object review=row.get("review_json");
                 if(!(review instanceof String serialized))throw new IllegalStateException(PostLessonHomeworkGrounding.INVALID);
-                PostLessonHomeworkGrounding.requireApproval(json.readValue(serialized,Map.class));
+                Map<String,Object> reviewed=json.readValue(serialized,Map.class);
+                PostLessonHomeworkGrounding.requireApproval(reviewed);
+                Map<String,Object> approvedPlan=json.readValue((String)row.get("plan_json"),Map.class);
+                PostLessonHomeworkGrounding.requirePlanApproval(approvedPlan);
+                if(!Objects.equals(reviewed.get("approvalFingerprint"),approvedPlan.get("approvalFingerprint")))
+                    throw new IllegalStateException(PostLessonHomeworkGrounding.APPROVAL_INVALID);
                 UUID id=(UUID)row.get("student_id");
                 LocalDate date=((java.sql.Date)row.get("assignment_date")).toLocalDate();
                 // Serialize publication for this pupil/day. Distinct lessons on

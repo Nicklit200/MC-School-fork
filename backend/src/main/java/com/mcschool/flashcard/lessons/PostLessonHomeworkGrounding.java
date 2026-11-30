@@ -1,12 +1,17 @@
 package com.mcschool.flashcard.lessons;
 
 import java.util.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 /** Closed evidence contract: a plan cannot authorize its own curriculum. */
 final class PostLessonHomeworkGrounding {
     private PostLessonHomeworkGrounding(){}
     static final String INVALID="HOMEWORK_TOPIC_UNCONFIRMED";
     static final String REJECTED="HOMEWORK_TOPIC_NOT_MATCHED";
+    static final String APPROVAL_MISSING="HOMEWORK_PEDAGOGICAL_APPROVAL_MISSING";
+    static final String APPROVAL_INVALID="HOMEWORK_PEDAGOGICAL_APPROVAL_INVALID";
+    static final int VERSION=1;
     static final Set<String> SOURCES=Set.of("transcript","liveTranscript","teacherNotes","coveredMaterial","savedBoardText");
     static final Set<String> FORMS=Set.of("expression","equation","graph","geometry","fractionCircle");
     private static final Set<String> GRAPH_OBJECTIVES=Set.of("zeros","value","aboveBelow","draw","intersections","extrema");
@@ -94,5 +99,41 @@ final class PostLessonHomeworkGrounding {
             if(Boolean.TRUE.equals(row.get("approved")))good.add(n.intValue());
         }
         return seen.equals(requested)?good:Set.of();
+    }
+
+    /** Fail closed at every persistence, rendering and publication boundary. */
+    static void requireApproval(Map<?,?> value){
+        if(value==null)throw new IllegalStateException(APPROVAL_MISSING);
+        Object version=value.get("groundingVersion");
+        Object approved=value.get("pedagogicalApproval");
+        if(!(version instanceof Number n)||n.intValue()!=VERSION||!Boolean.TRUE.equals(approved))
+            throw new IllegalStateException(APPROVAL_MISSING);
+        Object fingerprint=value.get("approvalFingerprint");
+        if(!(fingerprint instanceof String s)||!s.matches("[a-f0-9]{64}"))
+            throw new IllegalStateException(APPROVAL_INVALID);
+    }
+
+    static String fingerprint(Object value){
+        try{
+            byte[] bytes=MessageDigest.getInstance("SHA-256").digest(canonical(value).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(bytes);
+        }catch(Exception e){throw new IllegalStateException(APPROVAL_INVALID,e);}
+    }
+    private static String canonical(Object value){
+        if(value instanceof Map<?,?> map){
+            StringJoiner j=new StringJoiner(",","{","}");
+            map.keySet().stream().map(String::valueOf).sorted().forEach(k->j.add(canonical(k)+":"+canonical(map.get(k))));
+            return j.toString();
+        }
+        if(value instanceof Collection<?> values){StringJoiner j=new StringJoiner(",","[","]");values.forEach(v->j.add(canonical(v)));return j.toString();}
+        if(value==null)return "null";
+        if(value instanceof Number||value instanceof Boolean)return value.toString();
+        String s=String.valueOf(value);return "\""+s.replace("\\","\\\\").replace("\"","\\\"").replace("\n","\\n").replace("\r","\\r")+"\"";
+    }
+    static void requirePlanApproval(Map<?,?> plan){
+        requireApproval(plan);
+        Map<String,Object> copy=new LinkedHashMap<>();plan.forEach((k,v)->copy.put(String.valueOf(k),v));
+        Object expected=copy.remove("approvalFingerprint");
+        if(!Objects.equals(expected,fingerprint(copy)))throw new IllegalStateException(APPROVAL_INVALID);
     }
 }

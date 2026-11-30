@@ -367,6 +367,8 @@ public class PostLessonHomeworkContentService {
             if(!approved.contains(day)){rejected.put(day,PostLessonHomeworkGrounding.REJECTED);continue;}
             Map<String,Object> checked=new LinkedHashMap<>(plan);
             checked.put("groundingVersion",1);
+            checked.put("pedagogicalApproval",true);
+            checked.put("approvalFingerprint",PostLessonHomeworkGrounding.fingerprint(checked));
             accepted.add(checked);
         }
         LOG.info("Homework pedagogical review accepted={} rejected={}",accepted.size(),requested.size()-accepted.size());
@@ -400,6 +402,9 @@ public class PostLessonHomeworkContentService {
                 if(pdf.studentPages()!=1||pdf.teacherPages()!=0||pdf.studentPdf().length<100||pdf.teacherPdf().length!=0)
                     throw new IllegalArgumentException("HOMEWORK_PDF_INVALID");
                 Map<String,Object> review=new LinkedHashMap<>((Map<String,Object>)candidate.get("review"));
+                review.put("groundingVersion",plan.get("groundingVersion"));
+                review.put("pedagogicalApproval",plan.get("pedagogicalApproval"));
+                review.put("approvalFingerprint",plan.get("approvalFingerprint"));
                 if(i>0)review.put("serverLayoutRecovery",true);
                 LOG.info("Homework server render succeeded day={} candidate={} activePdf={}",plan.get("day"),i+1,
                         MAX_PARALLEL_HOMEWORK_PDF-pdfSlots.availablePermits());

@@ -118,9 +118,20 @@ class PostLessonHomeworkSafeTrialTest {
                 "day_number",1,
                 "assignment_date",java.sql.Date.valueOf(day),
                 "student_pdf",new byte[]{37,80,68,70,45,49,46,55});
-        when(jdbc.queryForList(
-                startsWith("SELECT student_id,day_number,assignment_date,student_pdf"),
-                any(UUID.class))).thenReturn(List.of(generated));
+        Map<String,Object> approvedPlan=new java.util.LinkedHashMap<>();
+        approvedPlan.put("day",1);
+        approvedPlan.put("groundingVersion",PostLessonHomeworkGrounding.VERSION);
+        approvedPlan.put("pedagogicalApproval",true);
+        approvedPlan.put("approvedMath","2+3=5");
+        approvedPlan.put("approvalFingerprint",PostLessonHomeworkGrounding.fingerprint(approvedPlan));
+        Map<String,Object> review=Map.of("groundingVersion",PostLessonHomeworkGrounding.VERSION,
+                "pedagogicalApproval",true,"approvalFingerprint",approvedPlan.get("approvalFingerprint"));
+        var mapper=new ObjectMapper();
+        Map<String,Object> savedDraft=new java.util.LinkedHashMap<>(generated);
+        savedDraft.put("review_json",mapper.writeValueAsString(review));
+        savedDraft.put("plan_json",mapper.writeValueAsString(approvedPlan));
+        when(jdbc.queryForList(contains("JOIN post_lesson_homework_task_plans"),any(UUID.class)))
+                .thenReturn(List.of(savedDraft));
         UUID worker=(UUID)org.springframework.test.util.ReflectionTestUtils.getField(jobs,"workerId");
         when(jdbc.queryForList(
                 eq("SELECT state,worker_id FROM post_lesson_homework_jobs WHERE id=? FOR UPDATE"),

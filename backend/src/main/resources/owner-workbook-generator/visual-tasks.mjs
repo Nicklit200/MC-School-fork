@@ -87,6 +87,26 @@ function graphTask(s,de) {
     if(y===null||!Number.isFinite(y)||y<yRange[0]||y>yRange[1])throw Error('Requested graph value is not visible');
     return result([text(de?`Bestimme f(${fmt(s.at)}).`:`Найди f(${fmt(s.at)}).`),graph],`f(${fmt(s.at)}) ≈ ${fmt(y)}`,{...graph,label:'MUSTERLÖSUNG – GRAPH',points:[{x:s.at,y,seriesIndex:0,label:`P(${fmt(s.at)} | ${fmt(y)})`}]});
   }
+  if(s.objective==='extrema') {
+    if(series.length!==1||!['constant','linear','quadratic'].includes(series[0].kind))
+      throw Error('Extrema currently require a constant, linear or quadratic function');
+    const fn=series[0], candidates=[xRange[0],xRange[1]];
+    if(fn.kind==='quadratic'&&Math.abs(fn.a)>1e-12){
+      const vertex=-fn.b/(2*fn.a);
+      if(vertex>xRange[0]&&vertex<xRange[1])candidates.push(vertex);
+    }
+    const points=candidates.map(x=>({x,y:functionAt(fn,x),seriesIndex:0}));
+    if(points.some(p=>p.y===null||!Number.isFinite(p.y)||p.y<yRange[0]||p.y>yRange[1]))
+      throw Error('Extrema and endpoint values must be visible');
+    const min=Math.min(...points.map(p=>p.y)),max=Math.max(...points.map(p=>p.y));
+    const at=v=>points.filter(p=>Math.abs(p.y-v)<1e-7).map(p=>`(${fmt(p.x)} | ${fmt(p.y)})`).join(', ');
+    const answer=`Minimum: ${fmt(min)} at ${at(min)}; Maximum: ${fmt(max)} at ${at(max)}`;
+    const prompt=de?`Bestimme im Intervall [${fmt(xRange[0])}; ${fmt(xRange[1])}] den kleinsten und größten Funktionswert und jeweils alle zugehörigen Punkte.`:
+      `На отрезке [${fmt(xRange[0])}; ${fmt(xRange[1])}] найди наименьшее и наибольшее значения функции и все соответствующие точки.`;
+    return result([text(prompt),graph],answer,{...graph,label:'MUSTERLÖSUNG – GRAPH',points:points
+      .filter(p=>Math.abs(p.y-min)<1e-7||Math.abs(p.y-max)<1e-7)
+      .map((p,i)=>({...p,label:`E${i+1}(${fmt(p.x)} | ${fmt(p.y)})`}))});
+  }
   if(!['zeros','intersections'].includes(s.objective))throw Error('Unknown graph objective');
   if(series.some(f=>!['constant','linear','quadratic','polynomial','rational'].includes(f.kind)))
     throw Error('Complete intersection tasks require polynomial or rational functions');

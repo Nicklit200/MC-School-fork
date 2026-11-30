@@ -21,7 +21,7 @@ final class PostLessonHomeworkTaskPlan {
     static Map<String,Object> schema(int days){
         var series=object(Map.of("kind",enumeration("constant","linear","quadratic","polynomial","sine","cosine","absolute","reciprocal","sqrt","exponential","logarithmic","rational"),
                 "parameters",array(number(),1,5),"denominator",array(number(),0,5)));
-        var graph=object(Map.of("type",enumeration("graph"),"objective",enumeration("zeros","value","aboveBelow","draw","intersections"),
+        var graph=object(Map.of("type",enumeration("graph"),"objective",enumeration("zeros","value","aboveBelow","draw","intersections","extrema"),
                 "series",array(series,1,2),"xRange",array(number(),2,2),"yRange",array(number(),2,2),
                 "at",Map.of("type",List.of("number","null")),"level",Map.of("type",List.of("number","null"))));
         var geometry=object(Map.of("type",enumeration("geometry"),
