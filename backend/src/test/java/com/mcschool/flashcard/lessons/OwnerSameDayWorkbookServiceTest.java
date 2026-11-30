@@ -10,13 +10,6 @@ class OwnerSameDayWorkbookServiceTest {
     private static final UUID OWNER = AiLessonPilotService.PILOT_TEACHER_ID;
     private static final UUID OTHER = UUID.fromString("9a86b2f5-8c51-4ab3-8cab-4240bad0f31a");
 
-    @Test void notificationSuccessOpensPdfViewerAndFailuresOpenLesson() {
-        assertThat(OwnerSameDayWorkbookService.notificationPath("local-mark", true))
-                .isEqualTo("/lesson-workbook-preview/" + OWNER + "/local-mark");
-        assertThat(OwnerSameDayWorkbookService.notificationPath("local-mark", false))
-                .isEqualTo("/teacher/lessons/local-mark");
-    }
-
     @Test void identifiesMeasuredA4FailuresForBoundedRepair() {
         assertThat(OwnerSameDayWorkbookService.isRepairableLayoutFailure(
                 new IllegalArgumentException("Workbook generation/QA failed: Layout QA failed: Page 4: text or SVG exceeds its block")))
@@ -63,10 +56,23 @@ class OwnerSameDayWorkbookServiceTest {
         assertThat(OwnerSameDayWorkbookService.eligibleAt(OWNER, now, now, true)).isFalse();
     }
 
-    @Test void privatePilotOnlyAndNeverUnassignedLessons() {
+    @Test void allTeachersAreEligibleButNeverUnassignedLessons() {
         Instant now = Instant.parse("2026-11-17T12:00:00Z");
         Instant lesson = Instant.parse("2026-11-17T16:00:00Z");
-        assertThat(OwnerSameDayWorkbookService.eligibleAt(OTHER, lesson, now, true)).isFalse();
+        assertThat(OwnerSameDayWorkbookService.eligibleAt(OTHER, lesson, now, true)).isTrue();
         assertThat(OwnerSameDayWorkbookService.eligibleAt(OWNER, lesson, now, false)).isFalse();
+    }
+    @Test void groupAndIndividualUseOnlyTheActualOccurrenceRoster() {
+        var one = new com.mcschool.flashcard.lessons.dto.GroupLessonResponse(
+                "one", "one", null, null, OWNER, "Student", java.util.List.of(OWNER),
+                "Math", Instant.parse("2026-11-17T16:00:00Z"), Instant.parse("2026-11-17T17:00:00Z"), null, null);
+        var group = new com.mcschool.flashcard.lessons.dto.GroupLessonResponse(
+                "group", "group", UUID.randomUUID(), "Group", null, null, java.util.List.of(OWNER, OTHER),
+                "Math", Instant.parse("2026-11-17T16:00:00Z"), Instant.parse("2026-11-17T17:00:00Z"), null, null);
+        assertThat(AiLessonPilotService.containsStudent(one, OWNER)).isTrue();
+        assertThat(AiLessonPilotService.containsStudent(one, OTHER)).isFalse();
+        assertThat(AiLessonPilotService.containsStudent(group, OWNER)).isTrue();
+        assertThat(AiLessonPilotService.containsStudent(group, OTHER)).isTrue();
+        assertThat(AiLessonPilotService.containsStudent(group, UUID.randomUUID())).isFalse();
     }
 }

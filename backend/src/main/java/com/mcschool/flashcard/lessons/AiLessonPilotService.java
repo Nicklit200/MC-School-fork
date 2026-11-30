@@ -258,6 +258,82 @@ public class AiLessonPilotService {
         return result;
     }
 
+    /** Morning generation uses one exact roster member, never another pupil's homework or plan.
+     * The original owner-only interactive pilot remains unchanged.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> personalWorkbookGenerationContext(AuthenticatedUser teacher, String eventId, UUID studentId) {
+        if (teacher == null || teacher.role() != Role.TEACHER
+                || !userRepository.existsByIdAndRoleAndStatusAndArchivedFalse(teacher.id(), Role.TEACHER,
+                    com.mcschool.flashcard.users.UserStatus.ACTIVE)
+                || !userRepository.existsByIdAndTeacherIdAndRoleAndStatusAndArchivedFalse(studentId, teacher.id(),
+                    Role.STUDENT, com.mcschool.flashcard.users.UserStatus.ACTIVE))
+            throw new IllegalArgumentException("A current teacher and owned active student are required");
+        List<GroupLessonResponse> history = lessonService.listSavedGroupLessons(teacher);
+        GroupLessonResponse lesson = history.stream().filter(item -> eventId.equals(item.eventId()))
+                .filter(item -> containsStudent(item, studentId))
+                .findFirst().orElseThrow(() -> new IllegalArgumentException("Student is not a current lesson participant"));
+        User student = userRepository.findById(studentId).orElseThrow();
+        String month = lesson.startsAt().atZone(SCHOOL_ZONE).format(DateTimeFormatter.ofPattern("yyyy-MM"));
+        MonthlyPlanResponse individual = monthlyPlanService.get(teacher, "STUDENT", studentId, month);
+        MonthlyPlanResponse group = lesson.groupId() == null ? null :
+                monthlyPlanService.get(teacher, "GROUP", lesson.groupId(), month);
+        GroupLessonResponse previous = history.stream()
+                .filter(item -> item.endsAt() != null && !item.endsAt().isAfter(lesson.startsAt()))
+                .filter(item -> !eventId.equals(item.eventId()) && containsStudent(item, studentId))
+                .max(Comparator.comparing(GroupLessonResponse::endsAt)).orElse(null);
+        HomeworkEvidence homework = completedHomeworkEvidence(lesson, previous, List.of(studentId));
+        SchoolPromptSettingsResponse settings = promptSettingsService.readForStaff(teacher);
+        String individualPlan = morningPlanText(teacher, individual);
+        String groupPlan = morningPlanText(teacher, group);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("eventId", eventId);
+        result.put("studentId", studentId.toString());
+        result.put("studentName", student.getFullName());
+        result.put("lesson", "Personal worksheet for " + student.getFullName() + "; " + lesson.title()
+                + "; " + lesson.startsAt().atZone(SCHOOL_ZONE));
+        result.put("calendarDurationMinutes", Math.max(1, Math.min(1440, Duration.between(lesson.startsAt(), lesson.endsAt()).toMinutes())));
+        result.put("teachingPrompt", emptyFallback(lesson.groupId() == null ? settings.individualLessonPrompt() : settings.groupLessonPrompt(), ""));
+        result.put("workbookPrompt", emptyFallback(settings.workbookPrompt(), ""));
+        result.put("monthlyPlan", !individualPlan.isBlank() ? individualPlan :
+                !groupPlan.isBlank() ? groupPlan : "No monthly plan saved for this month.");
+        result.put("individualMonthlyPlan", individualPlan);
+        result.put("groupMonthlyPlan", groupPlan);
+        result.put("monthlyPlanPriority", "Follow the student's individual plan first; group plan supplements it only when compatible. If neither exists, use this student's verified learning evidence.");
+        // A group transcript may mention several pupils. Do not present their errors as this pupil's.
+        result.put("previousLessonTranscript", emptyFallback(previousTranscript(teacher, previous), "No previous transcript available."));
+        result.put("completedHomeworkSummary", homework.summary());
+        List<Map<String, Object>> submitted = new java.util.ArrayList<>();
+        for (HomeworkFile file : homework.files()) {
+            submitted.add(Map.of("student", student.getFullName(), "date", file.assignedDate(),
+                    "submittedAt", file.submittedAt(), "extractedText", extractWorkbookSourceText(file.pdf())));
+        }
+        result.put("submittedHomeworkEvidence", submitted);
+        result.put("evidenceRules", "Generate only for this pupil. Never include other pupils' names, work, scores or private information. "
+                + "A shared transcript may provide lesson topics; attribute mistakes only when explicitly evidenced for this pupil. "
+                + "Do not invent errors, achievements or covered material. Missing or unreadable submissions mean not verified.");
+        return result;
+    }
+
+    static boolean containsStudent(GroupLessonResponse lesson, UUID studentId) {
+        // The persisted occurrence roster is authoritative, including an explicitly empty roster.
+        return lesson.participantStudentIds() != null && lesson.participantStudentIds().contains(studentId);
+    }
+
+    private String morningPlanText(AuthenticatedUser teacher, MonthlyPlanResponse plan) {
+        if (plan == null) return "";
+        String text = plan.planJson() == null ? "" : plan.planJson().trim();
+        if ("{}".equals(text)) text = "";
+        if (plan.hasDocument()) {
+            var document = monthlyPlanService.getPlanWithDocument(teacher, plan.targetType(), plan.targetId(), plan.month());
+            String extracted = MorningPlanDocumentText.read(document.getDocumentFilename(), document.getDocumentData());
+            if (extracted.isBlank() && text.isBlank())
+                throw new IllegalStateException("MONTHLY_PLAN_DOCUMENT_UNREADABLE");
+            if (!extracted.isBlank()) text += "\n" + extracted;
+        }
+        return truncate(text.trim(), 40000);
+    }
+
     private String extractWorkbookSourceText(byte[] pdf) {
         if (pdf == null || pdf.length == 0 || pdf.length > 10_000_000)
             return "PDF not available for text extraction.";
@@ -382,18 +458,15 @@ public class AiLessonPilotService {
     private HomeworkEvidence completedHomeworkEvidence(
             GroupLessonResponse current,
             GroupLessonResponse previous) {
-        // A new pupil may have homework even before their first tracked lesson.
-        // Use an explicitly bounded seven-school-day window instead of reporting
-        // no homework and leaving the morning card unpopulated.
-        boolean hasPrevious = previous != null && previous.endsAt() != null;
-
         List<UUID> studentIds = current.participantStudentIds() == null
-                ? List.of()
-                : current.participantStudentIds();
-        if (studentIds.isEmpty() && current.studentId() != null) {
-            studentIds = List.of(current.studentId());
-        }
+                ? List.of() : current.participantStudentIds();
+        if (studentIds.isEmpty() && current.studentId() != null) studentIds = List.of(current.studentId());
+        return completedHomeworkEvidence(current, previous, studentIds);
+    }
 
+    private HomeworkEvidence completedHomeworkEvidence(GroupLessonResponse current, GroupLessonResponse previous,
+            List<UUID> studentIds) {
+        boolean hasPrevious = previous != null && previous.endsAt() != null;
         List<HomeworkFile> files = new java.util.ArrayList<>();
         StringBuilder summary = new StringBuilder();
         Instant before = current.startsAt();
