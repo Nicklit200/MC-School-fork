@@ -1,4 +1,4 @@
-import { getAccessToken } from './client';
+import { getAccessToken, request } from './client';
 import type { ParentAccount, ParentChildStatus, ParentInvitation, Role } from './types';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1';
@@ -104,7 +104,7 @@ export interface ParentSkillTreeSnapshot {
 export const parentApi = {
   linkToStudent: (studentId: string, fullName: string, email: string) =>
     jsonRequest<ParentInvitation>('POST', `/students/${studentId}/parent`, { fullName, email }),
-  children: () => jsonRequest<ParentChildStatus[]>('GET', '/parent/children'),
+  children: () => request<ParentChildStatus[]>('GET', '/parent/children'),
   skills: (studentId: string) => jsonRequest<ParentSkillsDashboard>('GET', `/parent/children/${encodeURIComponent(studentId)}/skills`),
   skillsTree: (studentId: string) => jsonRequest<ParentSkillTreeSnapshot>('GET', `/parent/children/${encodeURIComponent(studentId)}/skills/tree`),
 };

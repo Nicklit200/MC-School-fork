@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView,
+  ActivityIndicator, Alert, AppState, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView,
   ScrollView, StatusBar, StyleSheet, Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -8,6 +8,10 @@ import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 import { initialShellColor, parseShellColorMessage, statusBarStyleForColor, schoolThemeBridge } from './shellTheme';
+
+import { isExplicitLogout, isInvalidSession, isTrustedOrigin, MAX_WEB_RETRIES,
+  parseHealthMessage, retryRead, webHealthProbe, WEB_READY_TIMEOUT_MS, withDeadline,
+  type DiagnosticCode } from './recovery';
 
 const API = 'https://mindcrafti-school-production.up.railway.app/api/v1';
 const SCHOOL_ORIGIN = 'https://mc-school-production.up.railway.app';
@@ -32,6 +36,24 @@ export default function App() {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loadingSession, setLoadingSession] = useState(true);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
+  const [sessionAttempt, setSessionAttempt] = useState(0);
+  const [webLoading, setWebLoading] = useState(true);
+  const [webGeneration, setWebGeneration] = useState(0);
+  const webRef = useRef<WebView>(null);
+  const generationRef = useRef(0);
+  const webAttempts = useRef(0);
+  const webDeadline = useRef(0);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingRecovery = useRef<DiagnosticCode | null>(null);
+  const diagnosticToken = useRef<string | null>(null);
+  const diagnosticQueue = useRef(new Set<DiagnosticCode>());
+  const lastDiagnostic = useRef(new Map<DiagnosticCode, number>());
+  const sendingDiagnostics = useRef(false);
+  const checkingRedirect = useRef(false);
+  const loggingOut = useRef(false);
+  const navigationUrl = useRef('');
+
   const [working, setWorking] = useState(false);
   const [webError, setWebError] = useState(false);
   const [webShellColor, setWebShellColor] = useState<string | null>(null);
@@ -42,33 +64,162 @@ export default function App() {
   const isShortScreen = height < 660;
   const de = language === 'DE';
 
+  async function readSession(token: string): Promise<User | null> {
+    return withDeadline(async signal => {
+      const response = await fetch(API + '/auth/me', {
+        signal, headers: { Authorization: 'Bearer ' + token },
+      });
+      if (isInvalidSession(response.status)) return null;
+      if (!response.ok) throw new Error('Session unavailable');
+      const person = await response.json() as User;
+      if (!person?.id || !person.role) throw new Error('Incomplete session');
+      return person;
+    });
+  }
+
+  async function flushDiagnostics() {
+    const token = diagnosticToken.current;
+    if (!token || sendingDiagnostics.current || !diagnosticQueue.current.size) return;
+    sendingDiagnostics.current = true;
+    try {
+      for (const code of [...diagnosticQueue.current]) {
+        if (token !== diagnosticToken.current) break;
+        const response = await withDeadline(signal => fetch(API + '/mobile-diagnostics', {
+          method: 'POST', signal,
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code, platform: Platform.OS === 'ios' ? 'IOS' : 'ANDROID',
+            version: Constants.expoConfig?.version ?? 'unknown',
+          }),
+        }), 5000);
+        if (!response.ok) break;
+        if (token === diagnosticToken.current) diagnosticQueue.current.delete(code);
+      }
+    } catch { /* Retry when the app returns to the foreground. */ }
+    finally { sendingDiagnostics.current = false; }
+  }
+
+  function report(code: DiagnosticCode) {
+    const now = Date.now();
+    if (now - (lastDiagnostic.current.get(code) ?? 0) < 30000) return;
+    lastDiagnostic.current.set(code, now);
+    diagnosticQueue.current.add(code);
+    void flushDiagnostics();
+  }
+
+  function restartWeb() {
+    if (retryTimer.current !== null) clearTimeout(retryTimer.current);
+    retryTimer.current = null;
+    pendingRecovery.current = null;
+    webAttempts.current = 0;
+    webDeadline.current = Date.now() + WEB_READY_TIMEOUT_MS;
+    setWebError(false);
+    setWebLoading(true);
+    generationRef.current += 1;
+    setWebGeneration(generationRef.current);
+  }
+
+  function recoverWeb(code: DiagnosticCode, generation: number) {
+    if (generation !== generationRef.current || loggingOut.current) return;
+    report(code);
+    if (AppState.currentState === 'background' || AppState.currentState === 'inactive') {
+      pendingRecovery.current = code;
+      webDeadline.current = 0;
+      return;
+    }
+    generationRef.current += 1; // Discard events from the broken renderer.
+    webDeadline.current = 0;
+    if (webAttempts.current >= MAX_WEB_RETRIES) {
+      setWebError(true);
+      setWebLoading(false);
+      return;
+    }
+    webAttempts.current += 1;
+    setWebLoading(true);
+    const nextGeneration = generationRef.current;
+    retryTimer.current = setTimeout(() => {
+      retryTimer.current = null;
+      if (nextGeneration !== generationRef.current || loggingOut.current) return;
+      webDeadline.current = Date.now() + WEB_READY_TIMEOUT_MS;
+      setWebGeneration(nextGeneration);
+    }, webAttempts.current * 800);
+  }
+
+  function probeWeb(generation: number) {
+    if (generation !== generationRef.current || !webDeadline.current) return;
+    if (AppState.currentState === 'background' || AppState.currentState === 'inactive') return;
+    if (Date.now() >= webDeadline.current) {
+      recoverWeb('WEB_READY_TIMEOUT', generation);
+      return;
+    }
+    webRef.current?.injectJavaScript(webHealthProbe(SCHOOL_ORIGIN, generation));
+  }
+
   useEffect(() => {
     let active = true;
+    setLoadingSession(true);
+    setSessionUnavailable(false);
     void (async () => {
       try {
-        const token = await SecureStore.getItemAsync(SESSION_KEY);
-        if (!token) return;
-        const res = await fetch(API + '/auth/me', {
-          headers: { Authorization: 'Bearer ' + token },
-        });
-        if (!res.ok) {
-          if (res.status === 401 || res.status === 403) {
-            await SecureStore.deleteItemAsync(SESSION_KEY);
-          }
+        const token = await withDeadline(() => SecureStore.getItemAsync(SESSION_KEY));
+        if (!active || !token) return;
+        diagnosticToken.current = token;
+        const person = await retryRead(() => readSession(token));
+        if (!active) return;
+        if (!person) {
+          diagnosticToken.current = null;
+          await SecureStore.deleteItemAsync(SESSION_KEY);
           return;
         }
-        const person = await res.json() as User;
-        if (active) {
-          setUser(person);
-          setAccessToken(token);
-        }
+        setUser(person);
+        setAccessToken(token);
+        if (person.preferredLanguage === 'DE' || person.preferredLanguage === 'RU') setLanguage(person.preferredLanguage);
+        void flushDiagnostics();
       } catch {
-        // Leave the stored token in place on temporary network failures.
+        if (active) {
+          // Temporary connection failures must never turn into a logout.
+          setSessionUnavailable(true);
+          report('SESSION_UNAVAILABLE');
+        }
       } finally {
         if (active) setLoadingSession(false);
       }
     })();
     return () => { active = false; };
+  }, [sessionAttempt]);
+
+  useEffect(() => {
+    if (!accessToken || !user || webError) return;
+    if (!webDeadline.current) webDeadline.current = Date.now() + WEB_READY_TIMEOUT_MS;
+    const timer = setInterval(() => probeWeb(webGeneration), 1000);
+    return () => clearInterval(timer);
+  }, [accessToken, user?.id, webGeneration, webError]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active') return;
+      void flushDiagnostics();
+      if (sessionUnavailable && !loadingSession) {
+        setSessionAttempt(value => value + 1);
+        return;
+      }
+      if (!accessToken || !user || loggingOut.current) return;
+      if (webError) { restartWeb(); return; }
+      if (retryTimer.current !== null) return;
+      if (pendingRecovery.current) {
+        const code = pendingRecovery.current;
+        pendingRecovery.current = null;
+        recoverWeb(code, generationRef.current);
+        return;
+      }
+      // Probe without blanking or reloading a healthy screen, including a live lesson.
+      webDeadline.current = Date.now() + WEB_READY_TIMEOUT_MS;
+    });
+    return () => subscription.remove();
+  }, [accessToken, user?.id, sessionUnavailable, loadingSession, webError]);
+
+  useEffect(() => () => {
+    if (retryTimer.current !== null) clearTimeout(retryTimer.current);
   }, []);
 
   async function login() {
@@ -78,22 +229,30 @@ export default function App() {
     }
     setWorking(true);
     try {
-      const response = await fetch(API + '/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: loginId.trim(), password }),
+      const data = await withDeadline(async signal => {
+        const response = await fetch(API + '/auth/login', {
+          method: 'POST', signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: loginId.trim(), password }),
+        });
+        if (isInvalidSession(response.status)) throw new Error(de ? 'Login oder Passwort ist falsch.' : 'Неверный логин или пароль.');
+        if (!response.ok) throw new Error(de ? 'Anmeldung derzeit nicht verfügbar.' : 'Вход временно недоступен.');
+        return await response.json() as LoginResult;
       });
-      if (!response.ok) throw new Error('Неверный логин или пароль.');
-      const data = await response.json() as LoginResult;
-      if (!data.accessToken || !data.user) throw new Error('Неполный ответ сервера.');
+      if (!data.accessToken || !data.user) throw new Error(de ? 'Unvollständige Serverantwort.' : 'Неполный ответ сервера.');
       await SecureStore.setItemAsync(SESSION_KEY, data.accessToken);
+      diagnosticToken.current = data.accessToken;
       setAccessToken(data.accessToken);
       setUser(data.user);
+      if (data.user.preferredLanguage === 'DE' || data.user.preferredLanguage === 'RU') setLanguage(data.user.preferredLanguage);
+      setSessionUnavailable(false);
+      restartWeb();
+      void flushDiagnostics();
       setPassword('');
       setWebError(false);
       setWebShellColor(null);
     } catch (error) {
-      Alert.alert('Не удалось войти', (error as Error).message);
+      Alert.alert(de ? 'Anmeldung fehlgeschlagen' : 'Не удалось войти', (error as Error).name === 'RequestTimeout' || (error as Error).name === 'TypeError' ? (de ? 'Bitte prüfe deine Internetverbindung und versuche es erneut.' : 'Проверьте интернет и попробуйте ещё раз.') : (error as Error).message);
     } finally {
       setWorking(false);
     }
@@ -144,12 +303,43 @@ export default function App() {
   }, [accessToken, user?.id]);
 
   async function handleWebLogout() {
-    await SecureStore.deleteItemAsync(SESSION_KEY);
-    setAccessToken(null);
-    setUser(null);
-    setWebShellColor(null);
-    setLoginId('');
-    setPassword('');
+    if (loggingOut.current) return;
+    loggingOut.current = true;
+    try {
+      await SecureStore.deleteItemAsync(SESSION_KEY);
+      diagnosticToken.current = null;
+      diagnosticQueue.current.clear();
+      lastDiagnostic.current.clear();
+      if (retryTimer.current !== null) clearTimeout(retryTimer.current);
+      retryTimer.current = null;
+      pendingRecovery.current = null;
+      webDeadline.current = 0;
+      webAttempts.current = 0;
+      generationRef.current += 1;
+      setWebGeneration(generationRef.current);
+      setAccessToken(null);
+      setUser(null);
+      setWebError(false);
+      setWebLoading(true);
+      setWebShellColor(null);
+      setLoginId('');
+      setPassword('');
+    } catch {
+      Alert.alert('Mindcrafti', de ? 'Abmeldung fehlgeschlagen. Bitte erneut versuchen.' : 'Не удалось выйти. Попробуйте ещё раз.');
+    } finally { loggingOut.current = false; }
+  }
+
+  async function checkLoginRedirect(generation: number) {
+    if (!accessToken || checkingRedirect.current || loggingOut.current || generation !== generationRef.current) return;
+    checkingRedirect.current = true;
+    try {
+      const verified = await readSession(accessToken);
+      if (generation !== generationRef.current || loggingOut.current) return;
+      if (!verified) { await handleWebLogout(); return; }
+      recoverWeb('AUTH_REDIRECT', generation);
+    } catch {
+      if (generation === generationRef.current) recoverWeb('AUTH_REDIRECT', generation);
+    } finally { checkingRedirect.current = false; }
   }
 
   // The existing web app reads accessToken and authUser from origin-scoped localStorage.
@@ -178,8 +368,20 @@ export default function App() {
   ) + '?mobileRefresh=20261127-ipad-teacher' }), [user?.role]);
   const themeScript = useMemo(() => schoolThemeBridge(SCHOOL_ORIGIN), []);
 
-  if (loadingSession) {
-    return <SafeAreaView style={styles.center}><ActivityIndicator color="#5b91ff" /></SafeAreaView>;
+  if (loadingSession || sessionUnavailable) {
+    return <SafeAreaView style={styles.center}>
+      <View style={styles.logo}><Text style={styles.logoText}>M</Text></View>
+      <Text style={[styles.brandNamePhone, { marginVertical: 16, color: '#172033', fontWeight: '700' }]}>Mindcrafti</Text>
+      {loadingSession ? <>
+        <ActivityIndicator color="#ff5b00" />
+        <Text style={{ marginTop: 12 }}>{de ? 'Konto wird geöffnet…' : 'Открываем личный кабинет…'}</Text>
+      </> : <>
+        <Text style={styles.errorText}>{de ? 'Keine Verbindung. Deine Anmeldung bleibt gespeichert.' : 'Нет связи с сервером. Ваш вход сохранён.'}</Text>
+        <Pressable style={styles.button} onPress={() => setSessionAttempt(value => value + 1)}>
+          <Text style={styles.buttonText}>{de ? 'Erneut versuchen' : 'Повторить'}</Text>
+        </Pressable>
+      </>}
+    </SafeAreaView>;
   }
 
   if (!accessToken || !user) {
@@ -302,14 +504,15 @@ export default function App() {
     <View style={[styles.webContainer, { backgroundColor: shellColor }]}>
       {webError ? (
         <View style={[styles.center, { backgroundColor: shellColor }]}>
-          <Text style={[styles.errorText, shellBarStyle === 'light-content' && { color: '#f0f3f2' }]}>Не удалось открыть кабинет Mindcrafti.</Text>
-          <Pressable style={styles.button} onPress={() => setWebError(false)}>
-            <Text style={styles.buttonText}>Повторить</Text>
+          <Text style={[styles.errorText, shellBarStyle === 'light-content' && { color: '#f0f3f2' }]}>{de ? 'Das Konto konnte nicht geladen werden. Deine Anmeldung bleibt erhalten.' : 'Не удалось открыть кабинет Mindcrafti. Ваш вход сохранён.'}</Text>
+          <Pressable style={styles.button} onPress={restartWeb}>
+            <Text style={styles.buttonText}>{de ? 'Erneut versuchen' : 'Повторить'}</Text>
           </Pressable>
         </View>
-      ) : (
+      ) : (<>
         <WebView
-          key={user.id ?? user.role ?? 'school'}
+          ref={webRef}
+          key={(user.id ?? user.role ?? 'school') + ':' + webGeneration}
           source={webSource}
           style={{ backgroundColor: shellColor }}
           containerStyle={{ backgroundColor: shellColor }}
@@ -318,9 +521,18 @@ export default function App() {
           injectedJavaScriptBeforeContentLoaded={bootstrap}
           injectedJavaScript={themeScript}
           onMessage={event => {
-            const nextColor = parseShellColorMessage(
-              event.nativeEvent.url, event.nativeEvent.data, SCHOOL_ORIGIN,
-            );
+            if (webGeneration !== generationRef.current) return;
+            const { url, data } = event.nativeEvent;
+            if (isExplicitLogout(url, data, SCHOOL_ORIGIN)) { void handleWebLogout(); return; }
+            const health = parseHealthMessage(url, data, SCHOOL_ORIGIN, webGeneration);
+            if (health === 'ready') {
+              webDeadline.current = 0;
+              webAttempts.current = 0;
+              setWebLoading(false);
+              return;
+            }
+            if (health === 'error') { recoverWeb('WEB_RENDER_ERROR', webGeneration); return; }
+            const nextColor = parseShellColorMessage(url, data, SCHOOL_ORIGIN);
             if (nextColor) setWebShellColor(nextColor);
           }}
           javaScriptEnabled
@@ -343,15 +555,37 @@ export default function App() {
             return false;
           }}
           onNavigationStateChange={nav => {
+            if (webGeneration !== generationRef.current) return;
+            navigationUrl.current = nav.url;
             if (nav.url === SCHOOL_ORIGIN + '/login' || nav.url.startsWith(SCHOOL_ORIGIN + '/login?')) {
-              void handleWebLogout();
+              void checkLoginRedirect(webGeneration);
             }
           }}
-          onError={() => setWebError(true)}
-          startInLoadingState
-          renderLoading={() => <View style={[styles.center, { backgroundColor: shellColor }]}><ActivityIndicator color="#ff5b00" /></View>}
+          onLoadStart={() => {
+            if (webGeneration !== generationRef.current) return;
+            webDeadline.current = Date.now() + WEB_READY_TIMEOUT_MS;
+            setWebLoading(true);
+          }}
+          onLoadEnd={() => probeWeb(webGeneration)}
+          onError={() => recoverWeb('WEB_NETWORK_ERROR', webGeneration)}
+          onHttpError={event => {
+            const { url, statusCode } = event.nativeEvent;
+            if (statusCode >= 400 && isTrustedOrigin(url, SCHOOL_ORIGIN)
+                && (url === webSource.uri || url === navigationUrl.current)) {
+              recoverWeb('WEB_HTTP_ERROR', webGeneration);
+            }
+          }}
+          onContentProcessDidTerminate={() => recoverWeb('WEB_PROCESS_TERMINATED', webGeneration)}
+          onRenderProcessGone={() => recoverWeb('WEB_PROCESS_TERMINATED', webGeneration)}
         />
-      )}
+        {webLoading && <View pointerEvents="auto" style={[StyleSheet.absoluteFillObject, styles.center, { backgroundColor: shellColor }]}>
+          <View style={styles.logo}><Text style={styles.logoText}>M</Text></View>
+          <ActivityIndicator color="#ff5b00" style={{ marginTop: 20 }} />
+          <Text style={{ marginTop: 12, color: shellBarStyle === 'light-content' ? '#f0f3f2' : '#192538' }}>
+            {de ? 'Mindcrafti wird geladen…' : 'Загружаем Mindcrafti…'}
+          </Text>
+        </View>}
+      </>)}
     </View>
 
 

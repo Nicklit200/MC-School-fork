@@ -9,6 +9,8 @@ import com.mcschool.flashcard.users.UserRepository;
 import com.mcschool.flashcard.users.UserStatus;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -18,6 +20,8 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnProperty(name = "app.notifications.review-reminders.enabled", havingValue = "true")
 public class ReviewReminderScheduler {
+
+    private static final Logger log = LoggerFactory.getLogger(ReviewReminderScheduler.class);
 
     private final UserRepository userRepository;
     private final CardRepository cardRepository;
@@ -55,7 +59,12 @@ public class ReviewReminderScheduler {
             if (dueCards > 0) {
                 historyService.recordDueSnapshot(student, today, dueCards);
             }
-            notificationService.sendDailyTaskReminder(student, dueCards, dueHomeworks);
+            try {
+                notificationService.sendDailyTaskReminder(student, dueCards, dueHomeworks);
+            } catch (RuntimeException error) {
+                // One invalid recipient must not prevent other students from receiving reminders.
+                log.warn("Daily task reminder failed: type={}", error.getClass().getSimpleName());
+            }
         }
     }
 }

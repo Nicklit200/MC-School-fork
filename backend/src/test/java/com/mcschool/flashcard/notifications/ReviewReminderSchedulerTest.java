@@ -1,6 +1,7 @@
 package com.mcschool.flashcard.notifications;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -100,5 +101,24 @@ class ReviewReminderSchedulerTest {
         verify(homeworkRepository).countOpenWorksheetsForDay(student.getId(), configuredToday);
         verify(historyService).recordDueSnapshot(student, configuredToday, 2L);
         verify(notificationService).sendDailyTaskReminder(student, 2L, 0L);
+    }
+    @Test
+    void failingRecipientDoesNotStopNextReminder() {
+        ReviewReminderScheduler scheduler = new ReviewReminderScheduler(
+                userRepository, cardRepository, homeworkRepository, notificationService, historyService, "Europe/Berlin");
+        User first = mock(User.class);
+        User second = mock(User.class);
+        java.util.UUID firstId = java.util.UUID.randomUUID();
+        java.util.UUID secondId = java.util.UUID.randomUUID();
+        when(first.getId()).thenReturn(firstId);
+        when(second.getId()).thenReturn(secondId);
+        LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
+        when(userRepository.findAllByRoleAndStatusAndArchivedFalseOrderByFullNameAsc(
+                Role.STUDENT, UserStatus.ACTIVE)).thenReturn(List.of(first, second));
+        when(homeworkRepository.countOpenWorksheetsForDay(firstId, today)).thenReturn(1L);
+        when(homeworkRepository.countOpenWorksheetsForDay(secondId, today)).thenReturn(1L);
+        doThrow(new NullPointerException("bad recipient")).when(notificationService).sendDailyTaskReminder(first, 0L, 1L);
+        scheduler.sendDueReminders();
+        verify(notificationService).sendDailyTaskReminder(second, 0L, 1L);
     }
 }

@@ -94,6 +94,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(CACHED_USER_KEY);
     sessionStorage.removeItem(SESSION_CACHED_USER_KEY);
     setUser(null);
+    // An explicit logout is different from a temporary redirect while the native session is restored.
+    try {
+      (window as Window & { ReactNativeWebView?: { postMessage: (data: string) => void } }).ReactNativeWebView?.postMessage(JSON.stringify({ type: 'mindcrafti:logout' }));
+    } catch { /* Browser logout does not depend on the native bridge. */ }
   }, []);
 
   const value = useMemo<AuthValue>(
