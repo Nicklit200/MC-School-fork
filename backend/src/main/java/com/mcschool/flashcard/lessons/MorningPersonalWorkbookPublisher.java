@@ -1,0 +1,75 @@
+package com.mcschool.flashcard.lessons;
+
+import com.mcschool.flashcard.auth.AuthenticatedUser;
+import com.mcschool.flashcard.users.Role;
+import com.mcschool.flashcard.users.UserRepository;
+import com.mcschool.flashcard.users.UserStatus;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Only automatic personal publication. Both insert-only slots and the job state are atomic. */
+@Service
+public class MorningPersonalWorkbookPublisher {
+    private final JdbcTemplate db;
+    private final LessonHistoryRepository history;
+    private final UserRepository users;
+    private final LessonPdfDraftService drafts;
+    private final LessonPreparationService preparations;
+
+    public MorningPersonalWorkbookPublisher(JdbcTemplate db, LessonHistoryRepository history, UserRepository users,
+            LessonPdfDraftService drafts, LessonPreparationService preparations) {
+        this.db = db;
+        this.history = history;
+        this.users = users;
+        this.drafts = drafts;
+        this.preparations = preparations;
+    }
+
+    @Transactional
+    public boolean publish(AuthenticatedUser teacher, String eventId, UUID studentId, UUID claim, UUID draftId) {
+        // A recovered/stale worker must never publish after losing its claim.
+        var job = db.queryForList("""
+            SELECT state FROM morning_personal_workbook_jobs
+            WHERE teacher_id=? AND event_id=? AND student_id=? AND claim_id=? AND state='RUNNING'
+            FOR UPDATE
+            """, String.class, teacher.id(), eventId, studentId, claim);
+        if (job.isEmpty()) return false;
+
+        var historyRow = history.findLockedByTeacherIdAndEventId(teacher.id(), eventId).orElse(null);
+        if (historyRow == null || historyRow.getDeletedAt() != null
+                || !OwnerSameDayWorkbookService.eligibleAt(teacher.id(), historyRow.toResponse().startsAt(),
+                    Instant.now(), AiLessonPilotService.containsStudent(historyRow.toResponse(), studentId))
+                || !users.existsByIdAndRoleAndStatusAndArchivedFalse(teacher.id(), Role.TEACHER, UserStatus.ACTIVE)
+                || !users.existsByIdAndTeacherIdAndRoleAndStatusAndArchivedFalse(studentId, teacher.id(),
+                    Role.STUDENT, UserStatus.ACTIVE)) return false;
+
+        var workbook = drafts.previewFile(teacher, draftId, "workbook");
+        var answers = drafts.previewFile(teacher, draftId, "answers");
+        if (!eventId.equals(workbook.eventId()) || !eventId.equals(answers.eventId()))
+            throw new IllegalArgumentException("Draft lesson mismatch");
+        LessonPdfUpload.validate(workbook.bytes());
+        LessonPdfUpload.validate(answers.bytes());
+        // Retain shared files and every manual personal file. Insertion never updates.
+        preparations.getOrCreate(teacher, eventId);
+        int pupil = db.update("""
+            INSERT INTO personal_lesson_workbooks(id,teacher_id,event_id,student_id,filename,workbook_pdf,version)
+            VALUES (?,?,?,?,?,?,0) ON CONFLICT (teacher_id,event_id,student_id) DO NOTHING
+            """, UUID.randomUUID(), teacher.id(), eventId, studentId, workbook.filename(), workbook.bytes());
+        if (pupil != 1) return false;
+        int key = db.update("""
+            INSERT INTO personal_lesson_answers(id,teacher_id,event_id,student_id,filename,answers_pdf,version)
+            VALUES (?,?,?,?,?,?,0) ON CONFLICT (teacher_id,event_id,student_id) DO NOTHING
+            """, UUID.randomUUID(), teacher.id(), eventId, studentId, answers.filename(), answers.bytes());
+        // Roll back the pupil insert if someone supplied answers during generation.
+        if (key != 1) throw new IllegalStateException("PERSONAL_MATERIAL_ALREADY_ATTACHED");
+        if (db.update("""
+            UPDATE morning_personal_workbook_jobs SET state='SUCCEEDED', draft_id=?, error_code=NULL, updated_at=now()
+            WHERE teacher_id=? AND event_id=? AND student_id=? AND claim_id=? AND state='RUNNING'
+            """, draftId, teacher.id(), eventId, studentId, claim) != 1)
+            throw new IllegalStateException("MORNING_JOB_CLAIM_LOST");
+        return true;
+    }
+}
