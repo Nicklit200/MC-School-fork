@@ -40,7 +40,7 @@ public class OwnerWorkbookPdfRenderService {
     static final int MAX_DOCUMENT_BYTES = 15 * 1024 * 1024;
     static final String VERSION = "2026-11-05-v4-fast-shared";
     private static final List<String> RENDER_FILES = List.of(
-            "generate.mjs", "pagination.mjs", "math.mjs", "math-typography.mjs", "schema.mjs", "diagrams.mjs", "visual-tasks.mjs", "styles.css", "render_pdf.py", "verify_pdf.py", "algebra_qa.py");
+            "generate.mjs", "pagination.mjs", "math.mjs", "math-typography.mjs", "schema.mjs", "diagrams.mjs", "visual-tasks.mjs", "homework-visuals.mjs", "styles.css", "render_pdf.py", "verify_pdf.py", "algebra_qa.py");
 
     @Value("${MINDCRAFTI_WORKBOOK_MODULES:/opt/mindcrafti-workbook/node_modules}")
     private String modulesDirectory;
@@ -201,6 +201,58 @@ public class OwnerWorkbookPdfRenderService {
         return renderStudioInternal(lessonJson,activeLayout(),true);
     }
 
+    private static final java.util.Set<String> VISUAL_CODES = java.util.Set.of(
+            "WORKBOOK_RENDER_VISUAL_RANGE","WORKBOOK_RENDER_VISUAL_ROOTS",
+            "WORKBOOK_RENDER_VISUAL_VALUE","WORKBOOK_RENDER_VISUAL_PARAMETERS",
+            "WORKBOOK_RENDER_VISUAL_GEOMETRY","WORKBOOK_RENDER_VISUAL_FRACTION",
+            "WORKBOOK_RENDER_VISUAL_OBJECTIVE","WORKBOOK_RENDER_VISUAL_DUPLICATE",
+            "WORKBOOK_RENDER_VISUAL_SPEC");
+
+    static boolean isVisualFailureCode(String code) {
+        return code != null && VISUAL_CODES.contains(code);
+    }
+
+    /** Same native compiler as PDF rendering, with bounded local recovery and
+     * only numeric/spec inputs. Never send raw renderer diagnostics to the model. */
+    @SuppressWarnings("unchecked")
+    Map<String,Object> prepareHomeworkVisual(Map<String,Object> spec,
+            List<Map<String,Object>> reserved,int day) throws Exception {
+        Path runtime=runtimeDirectory();
+        Path workspace=Files.createTempDirectory("mindcrafti-visual-preflight-");
+        try {
+            Path input=workspace.resolve("input.json"), output=workspace.resolve("result.json");
+            String data=mapper.writeValueAsString(Map.of("spec",spec,"reserved",reserved,"seed",day));
+            if(data.length()>MAX_INPUT_CHARS)throw new IllegalArgumentException("WORKBOOK_RENDER_VISUAL_SPEC");
+            Files.writeString(input,data,StandardCharsets.UTF_8);
+            Process process=new ProcessBuilder("node",runtime.resolve("homework-visuals.mjs").toString(),
+                    input.toString(),output.toString())
+                    .directory(runtime.toFile())
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            try {
+                if(!process.waitFor(20,TimeUnit.SECONDS)){
+                    process.destroyForcibly();
+                    throw new IllegalStateException("HOMEWORK_VISUAL_PREFLIGHT_TIMEOUT");
+                }
+            }catch(InterruptedException stopped){
+                process.destroyForcibly();Thread.currentThread().interrupt();throw stopped;
+            }
+            if(process.exitValue()!=0||!Files.isRegularFile(output)||Files.size(output)>MAX_INPUT_CHARS)
+                throw new IllegalStateException("WORKBOOK_RENDER_RUNTIME_UNAVAILABLE");
+            Map<String,Object> result=mapper.readValue(Files.readString(output),Map.class);
+            if(result.get("spec") instanceof Map<?,?>){
+                if(Boolean.TRUE.equals(result.get("repaired"))){
+                    String code=Objects.toString(result.get("reason"),"");
+                    LOG.info("Homework visual preflight repaired day={} code={}",day,
+                            isVisualFailureCode(code)?code:"WORKBOOK_RENDER_VISUAL_SPEC");
+                }
+                return result;
+            }
+            String code=Objects.toString(result.get("code"),"");
+            throw new IllegalArgumentException(isVisualFailureCode(code)?code:"WORKBOOK_RENDER_VISUAL_SPEC");
+        }finally{cleanupWorkspace(workspace);}
+    }
+
     private StudioRender renderStudioInternal(String lessonJson,String layoutJson,boolean waitForSlot) throws Exception {
         WorkbookGeneratorLayoutService.validate(layoutJson);
         if (!(waitForSlot ? renderSlots.tryAcquire(180,TimeUnit.SECONDS) : renderSlots.tryAcquire()))
@@ -329,6 +381,31 @@ public class OwnerWorkbookPdfRenderService {
             return "WORKBOOK_RENDER_LAYOUT_QA";
         if (log.contains("Fraction strip needs 0 <= numerator <= denominator"))
             return "WORKBOOK_RENDER_FRACTION_STRIP";
+        // Fixed categories only; no source expressions, values or private text.
+        if (log.contains("Invalid graph range") || log.contains("Unsupported gridStep")
+                || log.contains("invalid bounds")) return "WORKBOOK_RENDER_VISUAL_RANGE";
+        if (log.contains("isolated visible solutions") || log.contains("Coincident graphs")
+                || log.contains("Zeros need") || log.contains("Intersections need")
+                || log.contains("Too many intersections")) return "WORKBOOK_RENDER_VISUAL_ROOTS";
+        if (log.contains("Invalid graph evaluation point") || log.contains("Requested graph value is not visible")
+                || log.contains("Comparison level must be visible") || log.contains("Graph marker not on selected function")
+                || log.contains("Comparison has an undefined interval") || log.contains("Comparison interval cannot be classified"))
+            return "WORKBOOK_RENDER_VISUAL_VALUE";
+        if (log.contains("Invalid function parameters") || log.contains("Unexpected denominator")
+                || log.contains("Missing denominator") || log.contains("rational denominator must not be zero")
+                || log.contains("base must be positive") || log.contains("Frequency exceeds")
+                || log.contains("Unsupported plot function")) return "WORKBOOK_RENDER_VISUAL_PARAMETERS";
+        if (log.contains("Invalid fraction circle") || log.contains("Invalid equal circle sectors"))
+            return "WORKBOOK_RENDER_VISUAL_FRACTION";
+        if (log.contains("Invalid geometry") || log.contains("Degenerate polygon") || log.contains("Crossed polygon")
+                || log.contains("Polygon must be convex") || log.contains("Rectangle vertices are not perpendicular")
+                || log.contains("Incorrect vertex count") || log.contains("Unsupported polygon objective")
+                || log.contains("Unsupported solid objective") || log.contains("Unsupported circle objective"))
+            return "WORKBOOK_RENDER_VISUAL_GEOMETRY";
+        if (log.contains("Unknown graph objective") || log.contains("Draw requires one function")
+                || log.contains("Comparison level is only valid") || log.contains("require polynomial or rational functions")
+                || log.contains("Above/below tasks require one polynomial function"))
+            return "WORKBOOK_RENDER_VISUAL_OBJECTIVE";
         if (log.contains("Invalid graph range") || log.contains("Invalid function parameters")
                 || log.contains("Invalid visual") || log.contains("Unknown visual property")
                 || log.contains("isolated visible solutions") || log.contains("not visible")
