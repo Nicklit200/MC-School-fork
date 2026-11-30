@@ -341,6 +341,7 @@ public class PostLessonHomeworkJobService {
             plans.put(((Number)row.get("day_number")).intValue(),json.readValue((String)row.get("plan_json"),Map.class));
         }
         List<Integer> unplanned=missing.stream().filter(day->!plans.containsKey(day)).toList();
+        Exception planFailure=null;
         if(!unplanned.isEmpty()){
             progress(job,PostLessonHomeworkStage.LESSON_EVIDENCE,unplanned.get(0));
             Map<String,Object> evidence=tx.execute(st->studentEvidence(teacher,job,id,unplanned.get(0),note));
@@ -352,22 +353,29 @@ public class PostLessonHomeworkJobService {
                 history.add(Map.of("day",day,"tasks",review.get("tasks")));
             }
             evidence.put("previousGeneratedHomework",history);
-            List<Map<String,Object>> generated=generator.prepareTaskSeries(evidence,unplanned,job.days(),name,
-                    stage->progress(job,stage,unplanned.get(0)));
-            tx.executeWithoutResult(st->{
-                if(publishedOrRequireOwnership(job.id()))throw new IllegalStateException("HOMEWORK_JOB_LEASE_LOST");
-                for(Map<String,Object> plan:generated){
-                    int day=((Number)plan.get("day")).intValue();
-                    db.update("INSERT INTO post_lesson_homework_task_plans(job_id,student_id,day_number,plan_json) VALUES (?,?,?,?) ON CONFLICT(job_id,student_id,day_number) DO NOTHING",
-                            job.id(),id,day,json.writeValueAsString(plan));
-                    plans.put(day,plan);
-                }
-            });
-            LOG.info("Homework pupil plan saved job={} days={}",job.id(),generated.size());
+            try{
+                generator.prepareTaskSeriesIncremental(evidence,unplanned,job.days(),name,
+                        stage->progress(job,stage,unplanned.get(0)),2,generated->{
+                    tx.executeWithoutResult(st->{
+                        if(publishedOrRequireOwnership(job.id()))throw new IllegalStateException("HOMEWORK_JOB_LEASE_LOST");
+                        for(Map<String,Object> plan:generated){
+                            int day=((Number)plan.get("day")).intValue();
+                            db.update("INSERT INTO post_lesson_homework_task_plans(job_id,student_id,day_number,plan_json) VALUES (?,?,?,?) ON CONFLICT(job_id,student_id,day_number) DO NOTHING",
+                                    job.id(),id,day,json.writeValueAsString(plan));
+                        }
+                    });
+                    for(Map<String,Object> plan:generated)plans.put(((Number)plan.get("day")).intValue(),plan);
+                    LOG.info("Homework pupil plan checkpoint saved job={} days={}",job.id(),generated.size());
+                });
+            }catch(IllegalStateException failure){
+                if(!"HOMEWORK_DRAFT_VALIDATION_FAILED".equals(failure.getMessage()))throw failure;
+                // Render all accepted days even when some missing days remain invalid.
+                planFailure=failure;
+            }
         }
         for(int currentDay:missing){
             Map<String,Object> plan=plans.get(currentDay);
-            if(plan==null)throw new IllegalStateException("HOMEWORK_DRAFT_VALIDATION_FAILED");
+            if(plan==null)continue;
             PostLessonHomeworkContentService.GeneratedHomework generated=renderWithContentRepair(job,teacher,id,name,note,currentDay,plan,plans);
             OwnerWorkbookPdfRenderService.StudioRender pair=generated.pdf();
             progress(job,PostLessonHomeworkStage.PDF_STORAGE,currentDay);
@@ -381,6 +389,9 @@ public class PostLessonHomeworkJobService {
                 db.update("UPDATE post_lesson_homework_jobs SET generated_files=?,updated_at=now() WHERE id=?",count,job.id());
             });
         }
+        if(planFailure!=null)throw planFailure;
+        if(missing.stream().anyMatch(day->!plans.containsKey(day)))
+            throw new IllegalStateException("HOMEWORK_DRAFT_VALIDATION_FAILED");
     }
 
     /** A persisted mathematical rejection may request new content for this day only.
@@ -465,7 +476,10 @@ public class PostLessonHomeworkJobService {
                 if(!(raw instanceof Map<?,?> task)
                         || !(task.get("expression") instanceof String expression))
                     throw new IllegalStateException("HOMEWORK_DIVERSITY_HISTORY_INVALID");
-                expressions.add(Map.of("expression",expression));
+                Map<String,Object> historyTask=new LinkedHashMap<>();
+                historyTask.put("expression",expression);
+                if(task.get("visual") instanceof Map<?,?> visual)historyTask.put("visual",visual);
+                expressions.add(historyTask);
             }
             previous.add(Map.of("day",((Number)row.get("day_number")).intValue(),
                     "tasks",expressions));
