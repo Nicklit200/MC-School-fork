@@ -62,10 +62,100 @@ final class PostLessonHomeworkTaskPlan {
 
     record SeriesResult(List<Map<String,Object>> accepted, Map<Integer,String> rejected) {}
 
+    @FunctionalInterface
+    interface VisualPreflight {
+        Map<String,Object> prepare(Map<String,Object> spec,List<Map<String,Object>> reserved,int day) throws Exception;
+    }
+
+    /** Recheck a compiled visual before saving, including old plans after a retry.
+     * Only the trusted native compiler can accept or repair the mathematical spec.
+     * Preserve private evidence notes and recompute the review fingerprint from
+     * the actual repaired task, never from the model's original proposal. */
+    @SuppressWarnings("unchecked")
+    static Map<String,Object> preflightDay(ObjectMapper json,Map<String,Object> primary,
+            List<?> history,int day,VisualPreflight preflight)throws Exception {
+        if(preflight==null)return primary;
+        String source=(String)primary.get("lessonJson");
+        Map<String,Object> doc=json.readValue(source,Map.class);
+        List<?> pages=list(doc.get("workbookPages"));
+        Map<String,Object> page=(Map<String,Object>)pages.get(0);
+        List<?> blocks=list(page.get("blocks"));
+        List<Map<String,Object>> visualBlocks=new ArrayList<>();
+        for(Object raw:blocks)if(raw instanceof Map<?,?> b&&"visualTask".equals(b.get("type")))
+            visualBlocks.add((Map<String,Object>)b);
+        if(visualBlocks.isEmpty())return primary;
+        if(visualBlocks.size()!=1)throw invalid("ONE_VISUAL_PER_PAGE");
+        List<Map<String,Object>> reserved=new ArrayList<>();
+        for(Object raw:history)if(raw instanceof Map<?,?> row&&row.get("tasks") instanceof List<?> prior)
+            for(Object item:prior)if(item instanceof Map<?,?> t&&t.get("visual") instanceof Map<?,?> visual)
+                reserved.add(map(visual));
+        Map<String,Object> block=visualBlocks.get(0);
+        Map<String,Object> original=map(block.get("spec"));
+        Map<String,Object> result=preflight.prepare(original,reserved,day);
+        Map<String,Object> checked=map(result.get("spec"));
+        if(!Objects.equals(original.get("type"),checked.get("type"))
+                ||!Objects.equals(original.get("objective"),checked.get("objective"))
+                ||!Objects.equals(original.get("figure"),checked.get("figure")))
+            throw new IllegalStateException("WORKBOOK_RENDER_VISUAL_SPEC");
+        block.put("spec",checked);
+        boolean repaired=Boolean.TRUE.equals(result.get("repaired"));
+        // Specific numerical hints may no longer fit a locally replaced graph.
+        // Keep a useful non-answer hint in the same language on supported days.
+        if(repaired){
+            boolean de="de".equals(checked.get("language"));
+            String hint=switch(Objects.toString(checked.get("type"),"")){
+                case "graph" -> de?"Beachte die Achsen und ihre Skalierung.": "Обрати внимание на оси и их масштаб.";
+                case "geometry" -> de?"Beachte die gegebenen Maße und die passende Formel.": "Учитывай данные размеры и подходящую формулу.";
+                default -> de?"Zähle die gleich großen Teile.": "Посчитай равные части.";
+            };
+            for(Object raw:blocks)if(raw instanceof Map<?,?> b&&"callout".equals(b.get("type")))
+                ((Map<String,Object>)b).put("text",hint);
+        }
+        String updated=json.writeValueAsString(doc);
+        var actual=PostLessonHomeworkCanonicalAdapter.inspect(json,
+                new WorkbookContentService.Content(updated,"",""),Map.of());
+        Map<String,Object> review=new LinkedHashMap<>(map(primary.get("review")));
+        List<?> oldTasks=list(review.get("tasks"));
+        List<?> actualTasks=list(actual.review().get("tasks"));
+        if(oldTasks.size()!=actualTasks.size())throw invalid("TASK_COUNT");
+        List<Map<String,Object>> checkedTasks=new ArrayList<>();
+        for(int i=0;i<actualTasks.size();i++){
+            Map<String,Object> task=map(oldTasks.get(i));
+            task.put("expression",map(actualTasks.get(i)).get("expression"));
+            task.put("visual",checked);
+            checkedTasks.add(task);
+        }
+        review.put("tasks",checkedTasks);
+        if(repaired){
+            String reason=Objects.toString(result.get("reason"),"");
+            review.put("visualRepairCode",OwnerWorkbookPdfRenderService.isVisualFailureCode(reason)?reason:"WORKBOOK_RENDER_VISUAL_SPEC");
+        }
+        Map<String,Object> copy=new LinkedHashMap<>(primary);
+        copy.put("lessonJson",updated);copy.put("review",review);
+        return copy;
+    }
+
+    static Map<String,Object> preflightPersistedPlan(ObjectMapper json,Map<String,Object> plan,
+            List<?> history,int day,VisualPreflight preflight)throws Exception {
+        Map<String,Object> primary=map(plan.get("primary"));
+        Map<String,Object> checked=preflightDay(json,primary,history,day,preflight);
+        if(checked==primary)return plan;
+        PostLessonHomeworkSeriesDiversity.validate(map(checked.get("review")),history,day);
+        Map<String,Object> result=new LinkedHashMap<>(plan);
+        result.put("primary",checked);
+        return result;
+    }
+
     /** Validate each requested day independently. Keep the diversity rules across
      * accepted and previously persisted days, including visual fingerprints. */
     static SeriesResult compilePartial(ObjectMapper json,Map<String,Object> response,
             List<Integer> pending,int totalDays,String studentName,Map<String,Object> evidence)throws Exception {
+        return compilePartial(json,response,pending,totalDays,studentName,evidence,null);
+    }
+
+    static SeriesResult compilePartial(ObjectMapper json,Map<String,Object> response,
+            List<Integer> pending,int totalDays,String studentName,Map<String,Object> evidence,
+            VisualPreflight preflight)throws Exception {
         if(pending.isEmpty())return new SeriesResult(List.of(),Map.of());
         List<?> proposed=list(response.get("days"));
         Map<Integer,Map<String,Object>> byDay=new HashMap<>();
@@ -95,6 +185,7 @@ final class PostLessonHomeworkTaskPlan {
                     if("visual".equals(task.get("kind"))&&tasks.size()!=1)throw invalid("ONE_VISUAL_PER_PAGE");
                 }
                 Map<String,Object> primary=compileDay(json,content,tasks,day,totalDays,studentName,evidence);
+                primary=preflightDay(json,primary,history,day,preflight);
                 @SuppressWarnings("unchecked") Map<String,Object> summary=(Map<String,Object>)primary.get("review");
                 // The canonical adapter fingerprints visual mathematics without viewport
                 // or language. The same check works on new and persisted review rows.
@@ -123,7 +214,7 @@ final class PostLessonHomeworkTaskPlan {
                 accepted.add(entry);
             }catch(IllegalArgumentException failure){
                 String reason=Objects.toString(failure.getMessage(),"");
-                rejected.put(day,reason.matches("HOMEWORK_[A-Z_]{1,90}")?reason:"HOMEWORK_TASK_PLAN_SCHEMA");
+                rejected.put(day,(reason.matches("HOMEWORK_[A-Z_]{1,90}")||OwnerWorkbookPdfRenderService.isVisualFailureCode(reason))?reason:"HOMEWORK_TASK_PLAN_SCHEMA");
             }
         }
         return new SeriesResult(List.copyOf(accepted),Collections.unmodifiableMap(rejected));
