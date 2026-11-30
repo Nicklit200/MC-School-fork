@@ -476,7 +476,10 @@ public class PostLessonHomeworkJobService {
                 if(!(raw instanceof Map<?,?> task)
                         || !(task.get("expression") instanceof String expression))
                     throw new IllegalStateException("HOMEWORK_DIVERSITY_HISTORY_INVALID");
-                expressions.add(Map.of("expression",expression));
+                Map<String,Object> historyTask=new LinkedHashMap<>();
+                historyTask.put("expression",expression);
+                if(task.get("visual") instanceof Map<?,?> visual)historyTask.put("visual",visual);
+                expressions.add(historyTask);
             }
             previous.add(Map.of("day",((Number)row.get("day_number")).intValue(),
                     "tasks",expressions));
