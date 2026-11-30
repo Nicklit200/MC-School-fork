@@ -576,9 +576,8 @@ export default function App() {
             }
           }}
           onContentProcessDidTerminate={() => recoverWeb('WEB_PROCESS_TERMINATED', webGeneration)}
-          onRenderProcessGone={() => recoverWeb('WEB_PROCESS_TERMINATED', webGeneration)}
         />
-        {webLoading && <View pointerEvents="auto" style={[StyleSheet.absoluteFillObject, styles.center, { backgroundColor: shellColor }]}>
+        {webLoading && <View pointerEvents="auto" style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: shellColor }]}>
           <View style={styles.logo}><Text style={styles.logoText}>M</Text></View>
           <ActivityIndicator color="#ff5b00" style={{ marginTop: 20 }} />
           <Text style={{ marginTop: 12, color: shellBarStyle === 'light-content' ? '#f0f3f2' : '#192538' }}>
