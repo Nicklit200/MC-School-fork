@@ -62,8 +62,7 @@ final class PostLessonHomeworkTaskPlan {
 
     /** Validate all pending days together, including against durable prior worksheets. */
     static List<Map<String,Object>> compileSeries(ObjectMapper json,Map<String,Object> response,
-            List<Integer> pending,int totalDays,String studentName,Map<String,Object> evidence,
-            boolean graphLesson)throws Exception {
+            List<Integer> pending,int totalDays,String studentName,Map<String,Object> evidence)throws Exception {
         if(pending.isEmpty())return List.of();
         List<?> proposed=list(response.get("days"));
         if(proposed.size()!=pending.size())throw invalid("DAY_COUNT");
@@ -82,8 +81,6 @@ final class PostLessonHomeworkTaskPlan {
             Map<String,Object> content=byDay.get(day);
             List<?> tasks=list(content.get("tasks"));
             if(tasks.isEmpty()||tasks.size()>2)throw invalid("TASK_COUNT");
-            boolean needsGraph=graphLesson&&day%2==1;
-            boolean hasGraph=false;
             for(Object raw:tasks){
                 Map<String,Object> task=map(raw);
                 if("visual".equals(task.get("kind"))){
@@ -92,10 +89,8 @@ final class PostLessonHomeworkTaskPlan {
                     Map<String,Object> fingerprint=new LinkedHashMap<>(visual);
                     fingerprint.remove("xRange");fingerprint.remove("yRange");
                     if(!seenVisual.add(fingerprint))throw invalid("REPEATED_VISUAL");
-                    hasGraph|="graph".equals(visual.get("type"));
                 }
             }
-            if(needsGraph&&!hasGraph)throw invalid("GRAPH_REQUIRED");
             Map<String,Object> primary=compileDay(json,content,tasks,day,totalDays,studentName,evidence);
             @SuppressWarnings("unchecked") Map<String,Object> summary=(Map<String,Object>)primary.get("review");
             PostLessonHomeworkSeriesDiversity.validate(summary,history,day);
