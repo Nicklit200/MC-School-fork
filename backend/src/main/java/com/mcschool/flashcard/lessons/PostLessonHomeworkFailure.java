@@ -58,6 +58,8 @@ final class PostLessonHomeworkFailure {
         Throwable current = failure;
         for (int depth = 0; current != null && depth < 8; depth++, current = current.getCause()) {
             String reason = Objects.toString(current.getMessage(), "");
+            if(OwnerWorkbookPdfRenderService.isVisualFailureCode(reason))return reason;
+            if("HOMEWORK_VISUAL_PREFLIGHT_TIMEOUT".equals(reason))return "RENDERER_TIMEOUT";
             String known = KNOWN.get(reason);
             if (known != null) return known;
             if (current instanceof HttpTimeoutException) return "AI_TIMEOUT";
