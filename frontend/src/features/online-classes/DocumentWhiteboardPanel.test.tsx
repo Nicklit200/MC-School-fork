@@ -1,4 +1,5 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Suspense, useEffect } from 'react';
 import { I18nProvider } from '../../i18n/I18nContext';
@@ -145,4 +146,27 @@ describe('unified My board PDF source', () => {
     expect(kolinApi.savedPageAnalyses).not.toHaveBeenCalled();
   });
 
+});
+
+
+it('places the independent check in the top header of the selected sheet', async () => {
+  const user = userEvent.setup();
+  let finish!: (value: { checked: number; skipped: number; failed: number }) => void;
+  const first = vi.fn().mockResolvedValue({ checked: 1, skipped: 0, failed: 0 });
+  const second = vi.fn().mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  render(<>
+    <PageAnalysisFeedback pageNumber={1} de={false} inline onCheck={first} />
+    <PageAnalysisFeedback pageNumber={2} de={false} inline onCheck={second} />
+  </>);
+  const button = screen.getByRole('button', { name: 'Проверить лист 2' });
+  expect(button.parentElement?.tagName).toBe('HEADER');
+  await user.click(button);
+  expect(button).toBeDisabled();
+  expect(first).not.toHaveBeenCalled();
+  expect(second).toHaveBeenCalledTimes(1);
+  await user.click(button);
+  expect(second).toHaveBeenCalledTimes(1);
+  await act(async () => { finish({ checked: 1, skipped: 0, failed: 0 }); });
+  expect(await screen.findByText('Лист проверен')).toBeInTheDocument();
+  expect(button).toBeEnabled();
 });
