@@ -122,4 +122,95 @@ class PostLessonHomeworkTaskPlanTest {
         assertEquals(4,PostLessonHomeworkContentService.MAX_PARALLEL_AI);
         assertEquals(3,PostLessonHomeworkContentService.MAX_PARALLEL_HOMEWORK_PDF);
     }
+    @Test void invalidDayDoesNotDiscardOtherDays() throws Exception {
+        var invalid=task("expression","Kürze den Bruch","1/2+1/3","",null);
+        var result=PostLessonHomeworkTaskPlan.compilePartial(json,Map.of("days",List.of(
+                day(1,expression("2/3+5/6")),day(2,invalid),day(3,expression("3/4-1/8")))),
+                List.of(1,2,3),7,"",Map.of("preferredLanguage","DE"));
+        assertEquals(List.of(1,3),result.accepted().stream().map(p->p.get("day")).toList());
+        assertEquals(Map.of(2,"HOMEWORK_CONTENT_TITLE_MISMATCH_SIMPLE_FRACTION_REQUIRED"),result.rejected());
+    }
+
+    @Test void sourceReferencesDoNotInvalidateOtherwiseCorrectTasks() throws Exception {
+        var arithmetic=expression("2/3+5/6");
+        arithmetic.put("sourceReference","Worksheet page 1: "+"context ".repeat(80)+"\n");
+        assertEquals(1,series(List.of(day(1,arithmetic))).size());
+    }
+
+    @Test void visualDuplicateAcrossSeparateRequestsIsRejected() throws Exception {
+        var graph=Map.of("type","graph","objective","zeros",
+                "series",List.of(Map.of("kind","quadratic","parameters",List.of(1,0,-4),"denominator",List.of())),
+                "xRange",List.of(-4,4),"yRange",List.of(-5,8));
+        var first=series(List.of(day(1,task("visual","Nullstellen","","",graph)))).get(0);
+        Map<?,?> review=(Map<?,?>)((Map<?,?>)first.get("primary")).get("review");
+        var history=List.of(Map.of("day",1,"tasks",review.get("tasks")));
+        var modified=new LinkedHashMap<String,Object>(graph);
+        modified.put("xRange",List.of(-5,5));
+        var result=PostLessonHomeworkTaskPlan.compilePartial(json,
+                Map.of("days",List.of(day(2,task("visual","Nullstellen ablesen","","",modified)))),
+                List.of(2),7,"",Map.of("preferredLanguage","DE","previousGeneratedHomework",history));
+        assertTrue(result.accepted().isEmpty());
+        assertEquals(PostLessonHomeworkSeriesDiversity.REPEATED_EXPRESSION,result.rejected().get(2));
+    }
+
+    @SuppressWarnings("unchecked")
+    private java.net.http.HttpResponse<String> reply(List<Map<String,Object>> days) throws Exception {
+        var response=(java.net.http.HttpResponse<String>)org.mockito.Mockito.mock(java.net.http.HttpResponse.class);
+        org.mockito.Mockito.when(response.statusCode()).thenReturn(200);
+        org.mockito.Mockito.when(response.body()).thenReturn(json.writeValueAsString(Map.of("status","completed",
+                "output",List.of(Map.of("content",List.of(Map.of("type","output_text",
+                        "text",json.writeValueAsString(Map.of("days",days)))))))));
+        return response;
+    }
+
+    @Test void retriesOnlyRejectedDaysAndCheckpointsBeforeNextRequest() throws Exception {
+        var fake=org.mockito.Mockito.mock(java.net.http.HttpClient.class);
+        var renderer=org.mockito.Mockito.mock(OwnerWorkbookPdfRenderService.class);
+        var first=reply(List.of(day(1,expression("2+11")),day(2,expression("2+11")),day(3,expression("4+11"))));
+        var second=reply(List.of(day(2,expression("3+11"))));
+        List<Integer> saved=new ArrayList<>();
+        var requests=new java.util.concurrent.atomic.AtomicInteger();
+        org.mockito.Mockito.when(fake.send(org.mockito.ArgumentMatchers.any(java.net.http.HttpRequest.class),
+                org.mockito.ArgumentMatchers.<java.net.http.HttpResponse.BodyHandler<String>>any()))
+                .thenAnswer(call->{
+                    if(requests.incrementAndGet()==1)return first;
+                    assertEquals(List.of(1,3),saved,"Valid plans must be persisted before the repair request");
+                    java.net.http.HttpRequest request=call.getArgument(0);
+                    var bytes=new java.io.ByteArrayOutputStream();
+                    var complete=new java.util.concurrent.CompletableFuture<Void>();
+                    request.bodyPublisher().orElseThrow().subscribe(new java.util.concurrent.Flow.Subscriber<java.nio.ByteBuffer>(){
+                        public void onSubscribe(java.util.concurrent.Flow.Subscription subscription){subscription.request(Long.MAX_VALUE);}
+                        public void onNext(java.nio.ByteBuffer buffer){byte[] b=new byte[buffer.remaining()];buffer.get(b);bytes.writeBytes(b);}
+                        public void onError(Throwable error){complete.completeExceptionally(error);}
+                        public void onComplete(){complete.complete(null);}
+                    });
+                    complete.get(5,java.util.concurrent.TimeUnit.SECONDS);
+                    Map<?,?> payload=json.readValue(bytes.toString(java.nio.charset.StandardCharsets.UTF_8),Map.class);
+                    Map<?,?> context=json.readValue((String)payload.get("input"),Map.class);
+                    assertEquals(List.of(2),context.get("requestedDays"));
+                    assertEquals(2,((List<?>)context.get("previousGeneratedHomework")).size());
+                    return second;
+                });
+        var service=new PostLessonHomeworkContentService("fake-key","fake-model",json,renderer,fake);
+        service.prepareTaskSeriesIncremental(Map.of("preferredLanguage","DE"),List.of(1,2,3),7,"",
+                stage->{},2,accepted->accepted.forEach(plan->saved.add(((Number)plan.get("day")).intValue())));
+        assertEquals(List.of(1,3,2),saved);
+        assertEquals(2,requests.get());
+    }
+
+    @Test void repeatedFailureKeepsTheAlreadyAcceptedDays() throws Exception {
+        var fake=org.mockito.Mockito.mock(java.net.http.HttpClient.class);
+        var renderer=org.mockito.Mockito.mock(OwnerWorkbookPdfRenderService.class);
+        var first=reply(List.of(day(1,expression("2+11")),day(2,expression("2+11"))));
+        var second=reply(List.of(day(2,expression("2+11"))));
+        org.mockito.Mockito.when(fake.send(org.mockito.ArgumentMatchers.any(java.net.http.HttpRequest.class),
+                org.mockito.ArgumentMatchers.<java.net.http.HttpResponse.BodyHandler<String>>any())).thenReturn(first,second);
+        var service=new PostLessonHomeworkContentService("fake-key","fake-model",json,renderer,fake);
+        List<Integer> saved=new ArrayList<>();
+        assertThrows(IllegalStateException.class,()->service.prepareTaskSeriesIncremental(
+                Map.of("preferredLanguage","DE"),List.of(1,2),7,"",stage->{},2,
+                accepted->accepted.forEach(plan->saved.add(((Number)plan.get("day")).intValue()))));
+        assertEquals(List.of(1),saved);
+    }
+
 }
