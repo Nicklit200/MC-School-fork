@@ -64,7 +64,7 @@ class PostLessonHomeworkGroundingTest {
 
     @Test void savedApprovalIsVersionedAndAnyPostReviewChangeInvalidatesIt(){
         Map<String,Object> plan=new LinkedHashMap<>();
-        plan.put("groundingVersion",1);plan.put("pedagogicalApproval",true);
+        plan.put("groundingVersion",PostLessonHomeworkGrounding.VERSION);plan.put("pedagogicalApproval",true);
         plan.put("primary",new LinkedHashMap<>(Map.of("lessonJson","approved math: 2+3","review",Map.of("tasks",List.of("2+3")))));
         plan.put("alternatives",List.of());
         plan.put("approvalFingerprint",PostLessonHomeworkGrounding.fingerprint(plan));
