@@ -332,12 +332,12 @@ public class PostLessonHomeworkJobService {
 
     @SuppressWarnings("unchecked")
     private void processPupil(Job job,AuthenticatedUser teacher,UUID id,String name,String note)throws Exception{
-        // Only unpublished, pre-grounding checkpoints are invalidated. Never
+        // Only unpublished checkpoints from the earlier grounding contract are invalidated. Never
         // change assigned homework or a pupil submission. Serialize with publication.
         Boolean alreadyPublished=tx.execute(st->{
             if(publishedOrRequireOwnership(job.id()))return true;
-            db.update("DELETE FROM post_lesson_homework_drafts WHERE job_id=? AND student_id=? AND COALESCE(review_json::jsonb->>'groundingVersion','')<>'1'",job.id(),id);
-            db.update("DELETE FROM post_lesson_homework_task_plans WHERE job_id=? AND student_id=? AND COALESCE(plan_json::jsonb->>'groundingVersion','')<>'1'",job.id(),id);
+            db.update("DELETE FROM post_lesson_homework_drafts WHERE job_id=? AND student_id=? AND COALESCE(review_json::jsonb->>'groundingVersion','')<>?",job.id(),id,String.valueOf(PostLessonHomeworkGrounding.VERSION));
+            db.update("DELETE FROM post_lesson_homework_task_plans WHERE job_id=? AND student_id=? AND COALESCE(plan_json::jsonb->>'groundingVersion','')<>?",job.id(),id,String.valueOf(PostLessonHomeworkGrounding.VERSION));
             int count=db.queryForObject("SELECT count(*) FROM post_lesson_homework_drafts WHERE job_id=?",Integer.class,job.id());
             db.update("UPDATE post_lesson_homework_jobs SET generated_files=?,updated_at=now() WHERE id=?",count,job.id());
             return false;
