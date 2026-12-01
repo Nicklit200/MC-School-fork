@@ -50,11 +50,27 @@ class PostLessonHomeworkSeriesDiversityTest {
         assertEquals(PostLessonHomeworkSeriesDiversity.REPEATED_EXPRESSION,error.getMessage());
     }
 
-    @Test void threeConsecutiveDaysOfTrivialOneStepZerosAreNotAWeekPlan() {
-        var prior=List.of(day(1,"x-3=0","x+4=0"),day(2,"2*x-6=0","3*x+9=0"));
-        var error=assertThrows(IllegalArgumentException.class,()->
-                PostLessonHomeworkSeriesDiversity.validate(content("3*x-12=0","2*x+8=0"),prior,3));
-        assertEquals(PostLessonHomeworkSeriesDiversity.REPEATED_PATTERN,error.getMessage());
+    @Test void sevenDaysOfSameExerciseTypeWithDifferentNumbersAreAllowed(){
+        var history=new java.util.ArrayList<Map<String,Object>>();
+        for(int i=1;i<=7;i++){
+            String expression="x-"+i+"=0";
+            int number=i;
+            assertDoesNotThrow(()->PostLessonHomeworkSeriesDiversity.validate(content(expression),history,number));
+            history.add(day(i,expression));
+        }
+        assertThrows(IllegalArgumentException.class,()->PostLessonHomeworkSeriesDiversity.validate(
+                content("x-3=0"),history,8));
+    }
+
+    @Test void graphPracticeMayRepeatButIdenticalGraphCannot(){
+        Map<String,Object> first=Map.of("kind","graph","visualGraph",
+                Map.of("family","quadratic","objective","extrema","coefficients",List.of(1,-2,3)));
+        Map<String,Object> next=Map.of("kind","graph","visualGraph",
+                Map.of("family","quadratic","objective","extrema","coefficients",List.of(1,-4,2)));
+        var history=List.of(Map.of("day",1,"tasks",List.of(first)));
+        assertDoesNotThrow(()->PostLessonHomeworkSeriesDiversity.validate(Map.of("tasks",List.of(next)),history,2));
+        assertThrows(IllegalArgumentException.class,()->PostLessonHomeworkSeriesDiversity.validate(
+                Map.of("tasks",List.of(first)),history,2));
     }
 
     @Test void numericalVerificationBreaksMonotonousZeroPatternWithoutNewTopic() {
