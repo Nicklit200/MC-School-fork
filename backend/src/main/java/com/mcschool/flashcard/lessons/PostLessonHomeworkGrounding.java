@@ -12,7 +12,7 @@ final class PostLessonHomeworkGrounding {
     static final String APPROVAL_MISSING="HOMEWORK_PEDAGOGICAL_APPROVAL_MISSING";
     static final String APPROVAL_INVALID="HOMEWORK_PEDAGOGICAL_APPROVAL_INVALID";
     static final int VERSION=1;
-    static final Set<String> SOURCES=Set.of("transcript","liveTranscript","teacherNotes","coveredMaterial","savedBoardText");
+    static final Set<String> SOURCES=Set.of("transcript","liveTranscript","completedBoardPdf");
     static final Set<String> FORMS=Set.of("expression","equation","graph","geometry","fractionCircle");
     private static final Set<String> GRAPH_OBJECTIVES=Set.of("zeros","value","aboveBelow","draw","intersections","extrema");
     private static final Set<String> FAMILIES=Set.of("constant","linear","quadratic","polynomial","sine","cosine",
@@ -23,8 +23,8 @@ final class PostLessonHomeworkGrounding {
         Map<String,Object> str=Map.of("type","string");
         Map<String,Object> item=Map.of("type","object","additionalProperties",false,
                 "properties",Map.of("skill",str,"form",Map.of("type","string","enum",FORMS.stream().sorted().toList()),
-                        "scope",str,"source",Map.of("type","string","enum",SOURCES.stream().sorted().toList()),"quote",str),
-                "required",List.of("skill","form","scope","source","quote"));
+                        "scope",str,"source",Map.of("type","string","enum",SOURCES.stream().sorted().toList()),"example",str),
+                "required",List.of("skill","form","scope","source","example"));
         return Map.of("type","object","additionalProperties",false,"properties",
                 Map.of("skills",Map.of("type","array","items",item,"maxItems",12)),"required",List.of("skills"));
     }
@@ -38,6 +38,40 @@ final class PostLessonHomeworkGrounding {
         return kinds.size()==("intersections".equals(parts[0])?2:1)
                 &&FAMILIES.containsAll(kinds)&&kinds.equals(kinds.stream().sorted().toList());
     }
+    // Only the student's dialogue and individual completed board can show actual practice.
+    static Map<String,Object> actualWorkEvidence(Map<String,Object> evidence){
+        Map<String,Object> actual=new LinkedHashMap<>();
+        for(String key:List.of("studentId","studentName","transcript","liveTranscript","transcriptTruncated")){
+            if(evidence.get(key)!=null)actual.put(key,evidence.get(key));
+        }
+        List<Map<String,Object>> personal=new ArrayList<>();
+        List<String> sources=new ArrayList<>();
+        if(evidence.get("_completedBoardPdfFiles") instanceof List<?> files){
+            for(Object raw:files){
+                if(!(raw instanceof Map<?,?> file))continue;
+                String source=Objects.toString(file.get("source"),"");
+                if(!Set.of("personal","personal-workbook").contains(source))continue;
+                if(!(file.get("base64") instanceof String pdf)||pdf.isBlank())continue;
+                personal.add(Map.of("source",source,"base64",pdf));
+                sources.add("completed_board_"+personal.size()+".pdf: "+source);
+                if(personal.size()==3)break;
+            }
+        }
+        if(!personal.isEmpty()){
+            actual.put("_completedBoardPdfFiles",personal);
+            actual.put("completedBoardPdfSources",sources);
+        }
+        return actual;
+    }
+    private static boolean sourcePresent(String source,Map<String,Object> evidence){
+        if("completedBoardPdf".equals(source))
+            return actualWorkEvidence(evidence).containsKey("_completedBoardPdfFiles");
+        return Set.of("transcript","liveTranscript").contains(source)
+                &&!Objects.toString(evidence.get(source),"").isBlank();
+    }
+    static boolean hasActualWorkSource(Map<String,Object> evidence){
+        return SOURCES.stream().anyMatch(source->sourcePresent(source,evidence));
+    }
     static List<Map<String,Object>> verify(Map<String,Object> result,Map<String,Object> evidence){
         List<Map<String,Object>> accepted=new ArrayList<>();
         Set<String> distinct=new HashSet<>();
@@ -46,12 +80,12 @@ final class PostLessonHomeworkGrounding {
             if(!(raw instanceof Map<?,?> row))throw new IllegalArgumentException(INVALID);
             String skill=Objects.toString(row.get("skill"),"").strip(),form=Objects.toString(row.get("form"),""),
                     scope=Objects.toString(row.get("scope"),""),source=Objects.toString(row.get("source"),""),
-                    quote=Objects.toString(row.get("quote"),"").strip();
+                    example=Objects.toString(row.get("example"),"").strip();
             if(skill.isEmpty()||skill.length()>160||!FORMS.contains(form)||!validScope(form,scope)||!SOURCES.contains(source)
-                    ||quote.length()<12||quote.length()>800||!Objects.toString(evidence.get(source),"").contains(quote))
+                    ||example.isEmpty()||example.length()>800||!sourcePresent(source,evidence))
                 continue;
             if(!distinct.add(skill+"|"+form+"|"+scope))continue;
-            accepted.add(Map.of("id","S"+(accepted.size()+1),"skill",skill,"form",form,"scope",scope,"source",source,"quote",quote));
+            accepted.add(Map.of("id","S"+(accepted.size()+1),"skill",skill,"form",form,"scope",scope,"source",source,"example",example));
         }
         if(accepted.isEmpty())throw new IllegalStateException(INVALID);
         return List.copyOf(accepted);
