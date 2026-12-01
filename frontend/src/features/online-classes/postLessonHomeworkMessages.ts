@@ -5,8 +5,8 @@ export function postLessonHomeworkFailureMessage(code: string | null | undefined
   switch (code) {
     case 'LESSON_MATERIAL_MISSING':
       return de
-        ? 'Es fehlen verwertbare Unterrichtsmaterialien. Bitte ein Arbeitsblatt oder Unterrichtsnotizen speichern und erneut versuchen.'
-        : 'Недостаточно материалов урока. Сохраните рабочую тетрадь или заметки о пройденном и повторите запуск.';
+        ? 'Es fehlt eine Unterrichtsaufzeichnung oder die bearbeitete persönliche Tafel. Bitte speichern und erneut versuchen.'
+        : 'Нет записи разговора или сохранённой персональной доски с выполненными заданиями. Сохраните материалы и повторите запуск.';
     case 'AI_UNAVAILABLE':
     case 'AI_TIMEOUT':
     case 'AI_RATE_LIMITED':
@@ -53,8 +53,8 @@ export function postLessonHomeworkFailureMessage(code: string | null | undefined
         : 'Сохранены не все нужные PDF. Домашка не назначена. Повторите запуск.';
     case 'HOMEWORK_TOPIC_UNCONFIRMED':
       return de
-        ? 'Im Unterricht des Schülers wurde keine ausreichend belegte Fähigkeit gefunden. Es wurden keine Hausaufgaben verteilt.'
-        : 'Не удалось подтвердить изученные учеником навыки по материалам урока. Домашка не назначена.';
+        ? 'Es konnte keine tatsächlich bearbeitete Aufgabe erkannt werden. Es wurden keine Hausaufgaben verteilt.'
+        : 'Не удалось распознать задания, которые ученик выполнял на уроке. Домашка не назначена.';
     case 'HOMEWORK_TOPIC_NOT_MATCHED':
     case 'HOMEWORK_PEDAGOGICAL_APPROVAL_MISSING':
     case 'HOMEWORK_PEDAGOGICAL_APPROVAL_INVALID':

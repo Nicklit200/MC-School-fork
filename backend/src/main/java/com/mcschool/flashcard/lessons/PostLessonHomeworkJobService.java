@@ -332,12 +332,12 @@ public class PostLessonHomeworkJobService {
 
     @SuppressWarnings("unchecked")
     private void processPupil(Job job,AuthenticatedUser teacher,UUID id,String name,String note)throws Exception{
-        // Only unpublished, pre-grounding checkpoints are invalidated. Never
+        // Only unpublished checkpoints from the earlier grounding contract are invalidated. Never
         // change assigned homework or a pupil submission. Serialize with publication.
         Boolean alreadyPublished=tx.execute(st->{
             if(publishedOrRequireOwnership(job.id()))return true;
-            db.update("DELETE FROM post_lesson_homework_drafts WHERE job_id=? AND student_id=? AND COALESCE(review_json::jsonb->>'groundingVersion','')<>'1'",job.id(),id);
-            db.update("DELETE FROM post_lesson_homework_task_plans WHERE job_id=? AND student_id=? AND COALESCE(plan_json::jsonb->>'groundingVersion','')<>'1'",job.id(),id);
+            db.update("DELETE FROM post_lesson_homework_drafts WHERE job_id=? AND student_id=? AND COALESCE(review_json::jsonb->>'groundingVersion','')<>?",job.id(),id,String.valueOf(PostLessonHomeworkGrounding.VERSION));
+            db.update("DELETE FROM post_lesson_homework_task_plans WHERE job_id=? AND student_id=? AND COALESCE(plan_json::jsonb->>'groundingVersion','')<>?",job.id(),id,String.valueOf(PostLessonHomeworkGrounding.VERSION));
             int count=db.queryForObject("SELECT count(*) FROM post_lesson_homework_drafts WHERE job_id=?",Integer.class,job.id());
             db.update("UPDATE post_lesson_homework_jobs SET generated_files=?,updated_at=now() WHERE id=?",count,job.id());
             return false;
@@ -571,7 +571,7 @@ public class PostLessonHomeworkJobService {
             } else data.put("transcriptTruncated",false);
             data.put("transcript",transcript);
         });
-        // Only THIS pupil's saved board plus the shared board; other pupils' writing stays private.
+        // Only this pupil's completed personal boards can establish their actual work.
         List<String> boardText=new ArrayList<>();
         List<Map<String,Object>> completedBoardPdfs=new ArrayList<>();
         List<String> completedBoardSources=new ArrayList<>();
@@ -580,8 +580,7 @@ public class PostLessonHomeworkJobService {
             String board=rs.getString("board_id");
             // Explicit class + teacher + exact student board ownership is
             // essential: never attach a different pupil's private pages.
-            boolean permitted="board-1".equals(board)
-                    ||PersonalBoard.ownerOf(board).map(studentId::equals).orElse(false);
+            boolean permitted=PersonalBoard.ownerOf(board).map(studentId::equals).orElse(false);
             if(!permitted)return;
             byte[] bytes=rs.getBytes("pdf");
             if(bytes==null||bytes.length>5_000_000)return;
@@ -642,15 +641,9 @@ public class PostLessonHomeworkJobService {
             // The generative API receives this as a real PDF attachment, NOT base64 text.
             data.put("_lessonWorksheetPdfBase64",Base64.getEncoder().encodeToString(worksheet.pdf()));
         }
-        // Without transcription, the workbook and teacher's written/voice instructions
-        // are sufficient to ground new practice. Never invent student mistakes.
-        boolean hasLesson=(!Objects.toString(data.get("transcript"),"").isBlank()
-                ||!Objects.toString(data.get("liveTranscript"),"").isBlank()
-                ||!Objects.toString(data.get("coveredMaterial"),"").isBlank()
-                ||!Objects.toString(data.get("savedBoardText"),"").isBlank()
-                ||!completedBoardPdfs.isEmpty()
-                ||worksheet!=null);
-        if(!hasLesson)throw new IllegalStateException("HOMEWORK_LESSON_EVIDENCE_MISSING");
+        // An untouched workbook or plan is not evidence that an exercise was worked on.
+        if(!PostLessonHomeworkGrounding.hasActualWorkSource(data))
+            throw new IllegalStateException("HOMEWORK_LESSON_EVIDENCE_MISSING");
         return data;
     }
 

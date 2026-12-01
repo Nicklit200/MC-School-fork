@@ -1,13 +1,11 @@
 package com.mcschool.flashcard.lessons;
 
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * Server-side quality gate for a pupil's complete multi-day series.
@@ -20,52 +18,35 @@ import java.util.regex.Pattern;
 final class PostLessonHomeworkSeriesDiversity {
     static final String REPEATED_EXPRESSION = "HOMEWORK_CONTENT_REPEATED_EXPRESSION";
     static final String REPEATED_PATTERN = "HOMEWORK_CONTENT_REPEATED_PATTERN";
-    private static final Pattern SIMPLE_LINEAR_ZERO = Pattern.compile(
-        "^(?:[+-]?\\d+(?:\\.\\d+)?\\*)?[a-z][+-]\\d+(?:\\.\\d+)?=0$");
-
     private PostLessonHomeworkSeriesDiversity() {}
 
     static void validate(Map<String,Object> candidate, Object previousDays, int day) {
         List<?> tasks = candidate.get("tasks") instanceof List<?> list ? list : List.of();
         Set<String> used = new HashSet<>();
-        Map<Integer, Boolean> previousAllSimple = new HashMap<>();
         if (previousDays instanceof List<?> previous) {
             for (Object prior : previous) {
                 if (!(prior instanceof Map<?,?> entry)
                         || !(entry.get("tasks") instanceof List<?> earlier)) continue;
-                int priorDay = entry.get("day") instanceof Number number ? number.intValue() : -1;
-                boolean allSimple = !earlier.isEmpty();
                 for (Object raw : earlier) {
-                    if (!(raw instanceof Map<?,?> task)) { allSimple=false; continue; }
-                    String key = key(task.get("expression"));
-                    if (key.isBlank()) { allSimple=false; continue; }
+                    if (!(raw instanceof Map<?,?> task)) continue;
+                    String key=taskKey(task);
+                    if (key.isBlank()) continue;
                     used.add(key);
                     String fingerprint=PostLessonHomeworkMath.fingerprint(key);
                     if(!fingerprint.isBlank())used.add("math:"+fingerprint);
-                    allSimple &= isSimpleLinearZero(key);
                 }
-                if (priorDay > 0) previousAllSimple.put(priorDay, allSimple);
             }
         }
-
-        boolean currentAllSimple = !tasks.isEmpty();
+        // Repeat the same task type as often as necessary, but not the same mathematics.
         for (Object raw : tasks) {
             if (!(raw instanceof Map<?,?> task)) continue;
             String key = taskKey(task);
-            if (key.isEmpty()) continue; // Existing field validation will reject it.
+            if (key.isEmpty()) continue;
             if (!used.add(key)) throw new IllegalArgumentException(REPEATED_EXPRESSION);
             String fingerprint=PostLessonHomeworkMath.fingerprint(key);
             if(!fingerprint.isBlank()&&!used.add("math:"+fingerprint))
                 throw new IllegalArgumentException(REPEATED_EXPRESSION);
-            currentAllSimple &= isSimpleLinearZero(key);
         }
-        // Avoid three consecutive days of exclusively "ax+b=0" substitution.
-        // A numerical check of a proposed zero, or a differently structured
-        // linear exercise, is enough. Never demand unstudied advanced topics.
-        if (day >= 3 && currentAllSimple
-                && previousAllSimple.getOrDefault(day-1, false)
-                && previousAllSimple.getOrDefault(day-2, false))
-            throw new IllegalArgumentException(REPEATED_PATTERN);
     }
 
     /** Stable fingerprint for both ordinary math and checked graphical tasks. */
@@ -100,18 +81,11 @@ final class PostLessonHomeworkSeriesDiversity {
         return expression;
     }
 
-    private static boolean isSimpleLinearZero(String key) {
-        return SIMPLE_LINEAR_ZERO.matcher(key).matches();
-    }
-
     static String repairAdvice(String reason) {
         return REPEATED_EXPRESSION.equals(reason)
             ? "This exact mathematical exercise was already assigned earlier in this student's series, "
               +"or twice on the same day. Change the mathematics, not just the title, wording or layout. "
               +"Compare all expressions in previousGeneratedHomework; every expression must be unique."
-            : "The last two daily worksheets already contain only trivial one-step ax+b=0 equations. "
-              +"Use a different cognitive action still grounded in the lesson: for example, verify a proposed "
-              +"zero by evaluating the function (numeric equivalence), or solve a differently structured "
-              +"linear equation only if taught. Do not repeat the same pattern for a third consecutive day.";
+            : "Repeat the practiced exercise type with different mathematical inputs. Never introduce an unworked type merely for variety.";
     }
 }

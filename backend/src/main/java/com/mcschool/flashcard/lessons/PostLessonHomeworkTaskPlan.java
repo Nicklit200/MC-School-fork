@@ -201,18 +201,6 @@ final class PostLessonHomeworkTaskPlan {
                             compileDay(json,content,List.of(tasks.get(0)),day,totalDays,studentName,evidence),
                             compileDay(json,content,List.of(tasks.get(1)),day,totalDays,studentName,evidence)));
                 }else entry.put("alternatives",List.of());
-                // Repairing an earlier day must not introduce a prohibited
-                // three-day pattern ending on an already accepted later day.
-                List<Object> combined=new ArrayList<>(history);
-                combined.add(Map.of("day",day,"tasks",summary.get("tasks")));
-                for(Object old:history){
-                    if(!(old instanceof Map<?,?> prior)||!(prior.get("day") instanceof Number n)
-                            ||n.intValue()<=day||n.intValue()>day+2)continue;
-                    if(!(prior.get("tasks") instanceof List<?> priorTasks))continue;
-                    var earlier=combined.stream().filter(item->item instanceof Map<?,?> row
-                            &&row.get("day") instanceof Number d&&d.intValue()<n.intValue()).toList();
-                    PostLessonHomeworkSeriesDiversity.validate(Map.of("tasks",priorTasks),earlier,n.intValue());
-                }
                 history.add(Map.of("day",day,"tasks",summary.get("tasks")));
                 accepted.add(entry);
             }catch(IllegalArgumentException failure){
@@ -264,7 +252,7 @@ final class PostLessonHomeworkTaskPlan {
                         &&Objects.equals(skill.get("id"),source)).map(item->(Map<?,?>)item).findFirst()
                         .orElseThrow(()->new IllegalArgumentException(PostLessonHomeworkGrounding.REJECTED));
                 sources.add(Objects.toString(match.get("skill"),"")+" ["+match.get("source")+"]: "+
-                        Objects.toString(match.get("quote"),""));
+                        Objects.toString(match.get("example"),""));
             }else if(!source.isBlank())sources.add(source+" ("+status+")");
             List<String> restrictions=new ArrayList<>();
             for(Object restriction:list(task.get("restrictions"))){
