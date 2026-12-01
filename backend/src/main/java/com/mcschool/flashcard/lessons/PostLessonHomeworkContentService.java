@@ -374,7 +374,7 @@ public class PostLessonHomeworkContentService {
             int day=((Number)plan.get("day")).intValue();
             if(!approved.contains(day)){rejected.put(day,PostLessonHomeworkGrounding.REJECTED);continue;}
             Map<String,Object> checked=new LinkedHashMap<>(plan);
-            checked.put("groundingVersion",1);
+            checked.put("groundingVersion",PostLessonHomeworkGrounding.VERSION);
             checked.put("pedagogicalApproval",true);
             checked.put("approvalFingerprint",PostLessonHomeworkGrounding.fingerprint(checked));
             accepted.add(checked);
