@@ -11,7 +11,7 @@ final class PostLessonHomeworkGrounding {
     static final String REJECTED="HOMEWORK_TOPIC_NOT_MATCHED";
     static final String APPROVAL_MISSING="HOMEWORK_PEDAGOGICAL_APPROVAL_MISSING";
     static final String APPROVAL_INVALID="HOMEWORK_PEDAGOGICAL_APPROVAL_INVALID";
-    static final int VERSION=1;
+    static final int VERSION=2;
     static final Set<String> SOURCES=Set.of("transcript","liveTranscript","completedBoardPdf");
     static final Set<String> FORMS=Set.of("expression","equation","graph","geometry","fractionCircle");
     private static final Set<String> GRAPH_OBJECTIVES=Set.of("zeros","value","aboveBelow","draw","intersections","extrema");
