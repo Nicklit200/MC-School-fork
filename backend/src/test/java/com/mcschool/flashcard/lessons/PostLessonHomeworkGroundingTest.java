@@ -67,4 +67,14 @@ class PostLessonHomeworkGroundingTest {
         assertEquals(1,reasons.size());
         assertFalse(reasons.get(0).contains("Melissa"));
     }
+
+    @Test void aGraphTaskMayUseAnotherObjectiveForTheSameTaughtFunctions(){
+        var confirmed=List.of(skill("S1","graph","value:linear",""),skill("S2","expression","",""));
+        var zeros=Map.of("type","graph","objective","zeros","series",List.of(Map.of("kind","linear")));
+        var parabola=Map.of("type","graph","objective","zeros","series",List.of(Map.of("kind","quadratic")));
+        assertTrue(PostLessonHomeworkGrounding.permitted(task("visual","S1",zeros),confirmed));
+        assertTrue(PostLessonHomeworkGrounding.permitted(task("visual","S2",zeros),confirmed));
+        assertFalse(PostLessonHomeworkGrounding.permitted(task("visual","S1",parabola),confirmed));
+        assertFalse(PostLessonHomeworkGrounding.permitted(task("visual","S9",zeros),confirmed));
+    }
 }

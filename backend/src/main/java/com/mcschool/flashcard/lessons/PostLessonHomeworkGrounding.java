@@ -115,9 +115,20 @@ final class PostLessonHomeworkGrounding {
             }
         }
         String ref=Objects.toString(task.get("sourceReference"),"").strip();
-        for(Object raw:skills)
-            if(raw instanceof Map<?,?> skill&&form.equals(skill.get("form"))&&scope.equals(skill.get("scope"))
-                    &&ref.equals(skill.get("id")))return true;
+        String family=form.equals("graph")&&scope.contains(":")?scope.substring(scope.indexOf(':')+1):null;
+        boolean refValid=false;
+        for(Object raw:skills)if(raw instanceof Map<?,?> skill&&ref.equals(skill.get("id")))refValid=true;
+        if(!refValid)return false;
+        for(Object raw:skills){
+            if(!(raw instanceof Map<?,?> skill)||!form.equals(skill.get("form")))continue;
+            String skillScope=Objects.toString(skill.get("scope"),"");
+            // Same topic: exact scope, or for graphs the same function families with another objective.
+            boolean sameTopic=scope.equals(skillScope)||(family!=null&&skillScope.contains(":")
+                    &&family.equals(skillScope.substring(skillScope.indexOf(':')+1)));
+            // The reference must name a confirmed skill; citing the wrong confirmed number
+            // for the same topic is a slip, not a different topic.
+            if(sameTopic)return true;
+        }
         return false;
     }
 

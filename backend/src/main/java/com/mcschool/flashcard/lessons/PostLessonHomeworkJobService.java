@@ -366,7 +366,7 @@ public class PostLessonHomeworkJobService {
             evidence.put("previousGeneratedHomework",history);
             try{
                 generator.prepareTaskSeriesIncremental(evidence,unplanned,job.days(),name,
-                        stage->progress(job,stage,unplanned.get(0)),2,generated->{
+                        stage->progress(job,stage,unplanned.get(0)),3,generated->{
                     tx.executeWithoutResult(st->{
                         if(publishedOrRequireOwnership(job.id()))throw new IllegalStateException("HOMEWORK_JOB_LEASE_LOST");
                         for(Map<String,Object> plan:generated){

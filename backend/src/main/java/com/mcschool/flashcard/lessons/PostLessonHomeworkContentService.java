@@ -235,7 +235,7 @@ public class PostLessonHomeworkContentService {
             String studentName,Consumer<PostLessonHomeworkStage> progress,int maxAttempts,
             Consumer<List<Map<String,Object>>> saveAccepted)throws Exception {
         if(days.isEmpty())return;
-        if(maxAttempts<1||maxAttempts>2)throw new IllegalArgumentException("Invalid task plan attempt limit");
+        if(maxAttempts<1||maxAttempts>3)throw new IllegalArgumentException("Invalid task plan attempt limit");
         // A group transcript contains instructions for several different pupils.
         // Never impose a subject or a fixed graph schedule based on keyword counts.
         // The model selects topics from the current pupil's own evidence.
