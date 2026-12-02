@@ -39,4 +39,34 @@ class PostLessonHomeworkGroundingTest {
         assertThrows(IllegalStateException.class,()->PostLessonHomeworkGrounding.requirePlanApproval(plan));
         assertThrows(IllegalStateException.class,()->PostLessonHomeworkGrounding.requireApproval(Map.of()));
     }
+
+    @Test void typographyAndSpacingDifferencesStillMatchTheRealTranscript(){
+        String transcript="Lehrer: Sonja, jetzt  kürzen wir den Bruch 6/8. Sonja: Das ist „drei Viertel“.\nLehrer: Gut!";
+        assertTrue(PostLessonHomeworkGrounding.quoteFound("Lehrer: Sonja, jetzt kürzen wir den Bruch 6/8.",transcript));
+        assertTrue(PostLessonHomeworkGrounding.quoteFound("Sonja: Das ist \"drei Viertel\"",transcript));
+        assertTrue(PostLessonHomeworkGrounding.quoteFound("jetzt kürzen wir den Bruch ... Sonja: Das ist „drei Viertel“",transcript));
+        assertFalse(PostLessonHomeworkGrounding.quoteFound("Sonja löst quadratische Gleichungen",transcript));
+        assertFalse(PostLessonHomeworkGrounding.quoteFound("Sonja: Das ist ... jetzt kürzen wir den Bruch",transcript));
+    }
+
+    @Test void aFormattingOnlyScopeMistakeDoesNotDiscardAConfirmedSkill(){
+        Map<String,Object> evidence=Map.of("transcript","Lehrer: Sonja, jetzt kürzen wir den Bruch 6/8.");
+        Map<String,Object> answer=Map.of("skills",List.of(Map.of("skill","Brüche kürzen","form","expression",
+                "scope","fractions","source","transcript","quote","jetzt kürzen wir den Bruch 6/8")));
+        var accepted=PostLessonHomeworkGrounding.verify(answer,evidence);
+        assertEquals(1,accepted.size());
+        assertEquals("",accepted.get(0).get("scope"));
+        assertEquals("intersections:linear,quadratic",
+                PostLessonHomeworkGrounding.normalizeScope("graph","intersections: quadratic,Linear"));
+    }
+
+    @Test void rejectionReasonsAreReportedWithoutPrivateContent(){
+        Map<String,Object> evidence=Map.of("transcript","Melissa berechnet 2/3 + 1/3.");
+        Map<String,Object> answer=Map.of("skills",List.of(Map.of("skill","Brüche","form","algebra",
+                "scope","","source","transcript","quote","Melissa berechnet 2/3 + 1/3.")));
+        List<String> reasons=new ArrayList<>();
+        assertThrows(IllegalStateException.class,()->PostLessonHomeworkGrounding.verify(answer,evidence,reasons));
+        assertEquals(1,reasons.size());
+        assertFalse(reasons.get(0).contains("Melissa"));
+    }
 }

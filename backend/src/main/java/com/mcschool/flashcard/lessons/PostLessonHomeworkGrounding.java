@@ -38,21 +38,83 @@ final class PostLessonHomeworkGrounding {
         return kinds.size()==("intersections".equals(parts[0])?2:1)
                 &&FAMILIES.containsAll(kinds)&&kinds.equals(kinds.stream().sorted().toList());
     }
+    /** Canonical scope: a harmless formatting difference must not discard a real skill. */
+    static String normalizeScope(String form,String scope){
+        String value=Objects.toString(scope,"").strip().toLowerCase(Locale.ROOT).replace(" ","");
+        if("expression".equals(form)||"equation".equals(form)||"fractionCircle".equals(form))return "";
+        if(!"graph".equals(form))return value;
+        String[] parts=value.split(":",-1);
+        if(parts.length!=2)return value;
+        List<String> kinds=new ArrayList<>(Arrays.asList(parts[1].split(",",-1)));
+        Collections.sort(kinds);
+        return parts[0]+":"+String.join(",",kinds);
+    }
+
+    /** Typography-insensitive text: quotes, dashes, ellipses, spacing and case. */
+    static String normalizeText(String value){
+        String s=Objects.toString(value,"").toLowerCase(Locale.ROOT);
+        s=s.replaceAll("[\u00AB\u00BB\u201C\u201D\u201E\u201F\u2033\"]","\"");
+        s=s.replaceAll("[\u2018\u2019\u201A\u201B\u0060\u00B4]","'");
+        s=s.replaceAll("[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]","-");
+        s=s.replace("\u2026","...");
+        s=s.replaceAll("[\\s\u00A0\u2007\u202F]+"," ");
+        return s.strip();
+    }
+
+    /**
+     * The quote must still come from the evidence. Exact contiguous text matches after
+     * typography normalization; an elided quote ("A ... B") matches when every fragment of
+     * at least 12 characters appears in order. Invented wording is still rejected.
+     */
+    static boolean quoteFound(String quote,String evidence){
+        String text=normalizeText(evidence),q=normalizeText(quote);
+        q=q.replaceAll("^[\"'\\s.,:;-]+|[\"'\\s.,:;-]+$","");
+        if(q.length()<12||text.isEmpty())return false;
+        if(text.contains(q))return true;
+        String[] fragments=q.split("\\s*\\.\\.\\.\\s*");
+        if(fragments.length<2)return false;
+        int from=0,matched=0;
+        for(String raw:fragments){
+            String fragment=raw.strip();
+            if(fragment.isEmpty())continue;
+            if(fragment.length()<12)return false;
+            int at=text.indexOf(fragment,from);
+            if(at<0)return false;
+            from=at+fragment.length();matched++;
+        }
+        return matched>=2;
+    }
+
     static List<Map<String,Object>> verify(Map<String,Object> result,Map<String,Object> evidence){
+        return verify(result,evidence,new ArrayList<>());
+    }
+
+    /** Adds content-free rejection reasons so a single repair request can correct the format. */
+    static List<Map<String,Object>> verify(Map<String,Object> result,Map<String,Object> evidence,List<String> rejected){
         List<Map<String,Object>> accepted=new ArrayList<>();
         Set<String> distinct=new HashSet<>();
         if(!(result.get("skills") instanceof List<?> skills)||skills.size()>12)throw new IllegalArgumentException(INVALID);
+        int index=0;
         for(Object raw:skills){
-            if(!(raw instanceof Map<?,?> row))throw new IllegalArgumentException(INVALID);
-            String skill=Objects.toString(row.get("skill"),"").strip(),form=Objects.toString(row.get("form"),""),
-                    scope=Objects.toString(row.get("scope"),""),source=Objects.toString(row.get("source"),""),
+            index++;
+            if(!(raw instanceof Map<?,?> row)){rejected.add("item "+index+": not an object");continue;}
+            String skill=Objects.toString(row.get("skill"),"").strip(),form=Objects.toString(row.get("form"),"").strip(),
+                    source=Objects.toString(row.get("source"),"").strip(),
                     quote=Objects.toString(row.get("quote"),"").strip();
-            if(skill.isEmpty()||skill.length()>160||!FORMS.contains(form)||!validScope(form,scope)||!SOURCES.contains(source)
-                    ||quote.length()<12||quote.length()>800||!Objects.toString(evidence.get(source),"").contains(quote))
-                continue;
+            String scope=normalizeScope(form,Objects.toString(row.get("scope"),""));
+            String reason=null;
+            if(skill.isEmpty()||skill.length()>160)reason="skill name must be 1-160 characters";
+            else if(!FORMS.contains(form))reason="form must be one of "+FORMS.stream().sorted().toList();
+            else if(!validScope(form,scope))reason="scope '"+scope+"' is not valid for form "+form;
+            else if(!SOURCES.contains(source))reason="source must be one of "+SOURCES.stream().sorted().toList();
+            else if(quote.length()<12||quote.length()>800)reason="quote must be 12-800 characters";
+            else if(!quoteFound(quote,Objects.toString(evidence.get(source),"")))
+                reason="quote was not found in "+source+"; copy the words exactly from that source";
+            if(reason!=null){rejected.add("item "+index+": "+reason);continue;}
             if(!distinct.add(skill+"|"+form+"|"+scope))continue;
             accepted.add(Map.of("id","S"+(accepted.size()+1),"skill",skill,"form",form,"scope",scope,"source",source,"quote",quote));
         }
+        if(skills.isEmpty())rejected.add("no skills were returned");
         if(accepted.isEmpty())throw new IllegalStateException(INVALID);
         return List.copyOf(accepted);
     }

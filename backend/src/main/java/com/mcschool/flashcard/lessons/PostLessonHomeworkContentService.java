@@ -183,6 +183,40 @@ public class PostLessonHomeworkContentService {
         return PostLessonHomeworkRecipientGuard.verify(roster,notes,out);
     }
 
+    /**
+     * Skill confirmation is the gate for every homework day. A first answer that is rejected
+     * only for format (scope, paraphrased quote) gets one repair request with content-free
+     * reasons. Invented or unattributed evidence still fails after the repair.
+     */
+    @SuppressWarnings("unchecked")
+    private List<Map<String,Object>> confirmSkills(String extraction,Map<String,Object> evidence)throws Exception{
+        List<String> rejected=new ArrayList<>();
+        try{
+            return PostLessonHomeworkGrounding.verify(json.readValue(ask(extraction,evidence,
+                    "homework_confirmed_skills",PostLessonHomeworkGrounding.schema()),Map.class),evidence,rejected);
+        }catch(IllegalStateException|IllegalArgumentException first){
+            if(!PostLessonHomeworkGrounding.INVALID.equals(first.getMessage()))throw first;
+            LOG.warn("Homework skill confirmation rejected, repairing once reasons={}",rejected.size());
+            String reasons=rejected.isEmpty()?"- the answer did not match the required JSON shape"
+                    :String.join("\n",rejected.stream().limit(12).map(r->"- "+r).toList());
+            String repair=extraction+"""
+
+                Your previous answer confirmed no usable skill. Problems found:
+                """+reasons+"""
+
+                Copy each quote word for word from the named source field (one sentence or a short
+                passage is enough). Do not translate, summarize or merge quotes from different places.
+                Keep scope empty for expression, equation and fractionCircle. If the evidence truly
+                shows no practised skill for this pupil, return an empty skills list.
+                """;
+            List<String> second=new ArrayList<>();
+            List<Map<String,Object>> skills=PostLessonHomeworkGrounding.verify(json.readValue(ask(repair,evidence,
+                    "homework_confirmed_skills",PostLessonHomeworkGrounding.schema()),Map.class),evidence,second);
+            LOG.info("Homework skill confirmation repaired skills={} rejected={}",skills.size(),second.size());
+            return skills;
+        }
+    }
+
     /** One content request for all missing days of a pupil. No layout, LaTeX or model answers. */
     @SuppressWarnings("unchecked")
     List<Map<String,Object>> prepareTaskSeries(Map<String,Object> evidence,List<Integer> days,int totalDays,
@@ -219,7 +253,7 @@ public class PostLessonHomeworkContentService {
         List<Map<String,Object>> skills=List.of();
         if(grounded){
             progress.accept(PostLessonHomeworkStage.LESSON_EVIDENCE);
-            skills=PostLessonHomeworkGrounding.verify(json.readValue(ask("""
+            String extraction="""
                 Identify ONLY skills actually practised by the current pupil in the last lesson,
                 or explicitly assigned to this pupil by the teacher. Read the transcript in
                 context, including who is being addressed and whether work was skipped.
@@ -234,7 +268,8 @@ public class PostLessonHomeworkContentService {
                 comma-separated families. Geometry scope is figure:objective, e.g.
                 triangle:area. For expression, equation and fractionCircle scope is empty.
                 Omit uncertain skills. Never select a different subject to fill seven days.
-                """,evidence,"homework_confirmed_skills",PostLessonHomeworkGrounding.schema()),Map.class),evidence);
+                """;
+            skills=confirmSkills(extraction,evidence);
             // The author receives only the validated skills and operational settings,
             // not the unfiltered group transcript, plan, notes or worksheets.
             context.clear();
