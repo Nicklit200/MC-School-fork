@@ -19,12 +19,14 @@ final class PostLessonHomeworkGrounding {
             "absolute","reciprocal","sqrt","exponential","logarithmic","rational");
     private static final Set<String> FIGURES=Set.of("triangle","rectangle","quadrilateral","polygon","circle","cube","cuboid","cylinder","cone","sphere");
     private static final Set<String> GEOMETRY_OBJECTIVES=Set.of("area","perimeter","side","angle","volume","surface");
+    static final Set<String> CONFIDENCE=Set.of("high","medium","low");
     static Map<String,Object> schema(){
         Map<String,Object> str=Map.of("type","string");
         Map<String,Object> item=Map.of("type","object","additionalProperties",false,
                 "properties",Map.of("skill",str,"form",Map.of("type","string","enum",FORMS.stream().sorted().toList()),
-                        "scope",str,"source",Map.of("type","string","enum",SOURCES.stream().sorted().toList()),"quote",str),
-                "required",List.of("skill","form","scope","source","quote"));
+                        "scope",str,"source",Map.of("type","string","enum",SOURCES.stream().sorted().toList()),
+                        "basis",str,"confidence",Map.of("type","string","enum",CONFIDENCE.stream().sorted().toList())),
+                "required",List.of("skill","form","scope","source","basis","confidence"));
         return Map.of("type","object","additionalProperties",false,"properties",
                 Map.of("skills",Map.of("type","array","items",item,"maxItems",12)),"required",List.of("skills"));
     }
@@ -50,46 +52,16 @@ final class PostLessonHomeworkGrounding {
         return parts[0]+":"+String.join(",",kinds);
     }
 
-    /** Typography-insensitive text: quotes, dashes, ellipses, spacing and case. */
-    static String normalizeText(String value){
-        String s=Objects.toString(value,"").toLowerCase(Locale.ROOT);
-        s=s.replaceAll("[\u00AB\u00BB\u201C\u201D\u201E\u201F\u2033\"]","\"");
-        s=s.replaceAll("[\u2018\u2019\u201A\u201B\u0060\u00B4]","'");
-        s=s.replaceAll("[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]","-");
-        s=s.replace("\u2026","...");
-        s=s.replaceAll("[\\s\u00A0\u2007\u202F]+"," ");
-        return s.strip();
-    }
-
-    /**
-     * The quote must still come from the evidence. Exact contiguous text matches after
-     * typography normalization; an elided quote ("A ... B") matches when every fragment of
-     * at least 12 characters appears in order. Invented wording is still rejected.
-     */
-    static boolean quoteFound(String quote,String evidence){
-        String text=normalizeText(evidence),q=normalizeText(quote);
-        q=q.replaceAll("^[\"'\\s.,:;-]+|[\"'\\s.,:;-]+$","");
-        if(q.length()<12||text.isEmpty())return false;
-        if(text.contains(q))return true;
-        String[] fragments=q.split("\\s*\\.\\.\\.\\s*");
-        if(fragments.length<2)return false;
-        int from=0,matched=0;
-        for(String raw:fragments){
-            String fragment=raw.strip();
-            if(fragment.isEmpty())continue;
-            if(fragment.length()<12)return false;
-            int at=text.indexOf(fragment,from);
-            if(at<0)return false;
-            from=at+fragment.length();matched++;
-        }
-        return matched>=2;
-    }
-
     static List<Map<String,Object>> verify(Map<String,Object> result,Map<String,Object> evidence){
         return verify(result,evidence,new ArrayList<>());
     }
 
-    /** Adds content-free rejection reasons so a single repair request can correct the format. */
+    /**
+     * The AI reads the lesson (transcript, notes, worksheets, board) and names the topics that
+     * were worked on. No verbatim quote is required: the short basis is shown to the teacher,
+     * who reviews the homework. Low-confidence topics are kept and marked for the teacher.
+     * Only structurally unusable rows are dropped; their content-free reasons allow one repair.
+     */
     static List<Map<String,Object>> verify(Map<String,Object> result,Map<String,Object> evidence,List<String> rejected){
         List<Map<String,Object>> accepted=new ArrayList<>();
         Set<String> distinct=new HashSet<>();
@@ -100,19 +72,23 @@ final class PostLessonHomeworkGrounding {
             if(!(raw instanceof Map<?,?> row)){rejected.add("item "+index+": not an object");continue;}
             String skill=Objects.toString(row.get("skill"),"").strip(),form=Objects.toString(row.get("form"),"").strip(),
                     source=Objects.toString(row.get("source"),"").strip(),
-                    quote=Objects.toString(row.get("quote"),"").strip();
+                    basis=Objects.toString(row.get("basis"),"").strip(),
+                    confidence=Objects.toString(row.get("confidence"),"").strip().toLowerCase(Locale.ROOT);
             String scope=normalizeScope(form,Objects.toString(row.get("scope"),""));
+            if(!SOURCES.contains(source))source="transcript";
+            if(!CONFIDENCE.contains(confidence))confidence="low";
+            if(basis.length()>300)basis=basis.substring(0,300);
             String reason=null;
             if(skill.isEmpty()||skill.length()>160)reason="skill name must be 1-160 characters";
             else if(!FORMS.contains(form))reason="form must be one of "+FORMS.stream().sorted().toList();
             else if(!validScope(form,scope))reason="scope '"+scope+"' is not valid for form "+form;
-            else if(!SOURCES.contains(source))reason="source must be one of "+SOURCES.stream().sorted().toList();
-            else if(quote.length()<12||quote.length()>800)reason="quote must be 12-800 characters";
-            else if(!quoteFound(quote,Objects.toString(evidence.get(source),"")))
-                reason="quote was not found in "+source+"; copy the words exactly from that source";
             if(reason!=null){rejected.add("item "+index+": "+reason);continue;}
             if(!distinct.add(skill+"|"+form+"|"+scope))continue;
-            accepted.add(Map.of("id","S"+(accepted.size()+1),"skill",skill,"form",form,"scope",scope,"source",source,"quote",quote));
+            Map<String,Object> row2=new LinkedHashMap<>();
+            row2.put("id","S"+(accepted.size()+1));row2.put("skill",skill);row2.put("form",form);row2.put("scope",scope);
+            row2.put("source",source);row2.put("quote",basis);row2.put("confidence",confidence);
+            row2.put("teacherCheck",!"high".equals(confidence));
+            accepted.add(Collections.unmodifiableMap(row2));
         }
         if(skills.isEmpty())rejected.add("no skills were returned");
         if(accepted.isEmpty())throw new IllegalStateException(INVALID);
