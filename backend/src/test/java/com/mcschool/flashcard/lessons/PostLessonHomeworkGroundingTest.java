@@ -21,11 +21,12 @@ class PostLessonHomeworkGroundingTest {
         assertFalse(PostLessonHomeworkGrounding.permitted(task("expression","S2",null),confirmed));
     }
 
-    @Test void anUnquotedOrUnattributedSourceIsRejected(){
+    @Test void anEmptyOrUnusableTopicListStillFails(){
         Map<String,Object> evidence=Map.of("transcript","Melissa berechnet 2/3 + 1/3.");
-        Map<String,Object> invented=Map.of("skills",List.of(Map.of("skill","Brüche","form","expression",
-                "scope","","source","transcript","quote","Vitalina kürzt Brüche im Unterricht.")));
-        assertThrows(IllegalStateException.class,()->PostLessonHomeworkGrounding.verify(invented,evidence));
+        assertThrows(IllegalStateException.class,()->PostLessonHomeworkGrounding.verify(Map.of("skills",List.of()),evidence));
+        Map<String,Object> unusable=Map.of("skills",List.of(Map.of("skill","Brüche","form","algebra",
+                "scope","","source","transcript","basis","Brüche addiert","confidence","high")));
+        assertThrows(IllegalStateException.class,()->PostLessonHomeworkGrounding.verify(unusable,evidence));
     }
 
     @Test void savedApprovalIsVersionedAndAnyPostReviewChangeInvalidatesIt(){
@@ -38,5 +39,32 @@ class PostLessonHomeworkGroundingTest {
         ((Map<String,Object>)plan.get("primary")).put("lessonJson","changed math: triangle area");
         assertThrows(IllegalStateException.class,()->PostLessonHomeworkGrounding.requirePlanApproval(plan));
         assertThrows(IllegalStateException.class,()->PostLessonHomeworkGrounding.requireApproval(Map.of()));
+    }
+
+    @Test void topicsAreTakenFromTheLessonWithoutVerbatimQuotes(){
+        Map<String,Object> evidence=Map.of("transcript","Lehrer: Sonja, jetzt kürzen wir den Bruch 6/8.");
+        Map<String,Object> answer=Map.of("skills",List.of(
+                Map.of("skill","Brüche kürzen","form","expression","scope","fractions","source","transcript",
+                        "basis","Sonja hat Brüche auf Seite 2 gekürzt","confidence","high"),
+                Map.of("skill","Gleichungen","form","equation","scope","","source","coveredMaterial",
+                        "basis","Arbeitsblatt mit Gleichungen","confidence","low")));
+        var accepted=PostLessonHomeworkGrounding.verify(answer,evidence);
+        assertEquals(2,accepted.size());
+        assertEquals("",accepted.get(0).get("scope"));
+        assertEquals(false,accepted.get(0).get("teacherCheck"));
+        assertEquals(true,accepted.get(1).get("teacherCheck"));
+        assertEquals("Sonja hat Brüche auf Seite 2 gekürzt",accepted.get(0).get("quote"));
+        assertEquals("intersections:linear,quadratic",
+                PostLessonHomeworkGrounding.normalizeScope("graph","intersections: quadratic,Linear"));
+    }
+
+    @Test void rejectionReasonsAreReportedWithoutPrivateContent(){
+        Map<String,Object> evidence=Map.of("transcript","Melissa berechnet 2/3 + 1/3.");
+        Map<String,Object> answer=Map.of("skills",List.of(Map.of("skill","Brüche","form","algebra",
+                "scope","","source","transcript","basis","Melissa berechnet Brüche","confidence","high")));
+        List<String> reasons=new ArrayList<>();
+        assertThrows(IllegalStateException.class,()->PostLessonHomeworkGrounding.verify(answer,evidence,reasons));
+        assertEquals(1,reasons.size());
+        assertFalse(reasons.get(0).contains("Melissa"));
     }
 }

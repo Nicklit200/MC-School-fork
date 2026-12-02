@@ -263,7 +263,8 @@ final class PostLessonHomeworkTaskPlan {
                 Map<?,?> match=skills.stream().filter(item->item instanceof Map<?,?> skill
                         &&Objects.equals(skill.get("id"),source)).map(item->(Map<?,?>)item).findFirst()
                         .orElseThrow(()->new IllegalArgumentException(PostLessonHomeworkGrounding.REJECTED));
-                sources.add(Objects.toString(match.get("skill"),"")+" ["+match.get("source")+"]: "+
+                sources.add((Boolean.TRUE.equals(match.get("teacherCheck"))?"[bitte prüfen / проверить тему] ":"")
+                        +Objects.toString(match.get("skill"),"")+" ["+match.get("source")+"]: "+
                         Objects.toString(match.get("quote"),""));
             }else if(!source.isBlank())sources.add(source+" ("+status+")");
             List<String> restrictions=new ArrayList<>();

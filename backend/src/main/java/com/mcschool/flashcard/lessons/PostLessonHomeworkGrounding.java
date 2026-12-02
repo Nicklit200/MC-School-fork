@@ -19,12 +19,14 @@ final class PostLessonHomeworkGrounding {
             "absolute","reciprocal","sqrt","exponential","logarithmic","rational");
     private static final Set<String> FIGURES=Set.of("triangle","rectangle","quadrilateral","polygon","circle","cube","cuboid","cylinder","cone","sphere");
     private static final Set<String> GEOMETRY_OBJECTIVES=Set.of("area","perimeter","side","angle","volume","surface");
+    static final Set<String> CONFIDENCE=Set.of("high","medium","low");
     static Map<String,Object> schema(){
         Map<String,Object> str=Map.of("type","string");
         Map<String,Object> item=Map.of("type","object","additionalProperties",false,
                 "properties",Map.of("skill",str,"form",Map.of("type","string","enum",FORMS.stream().sorted().toList()),
-                        "scope",str,"source",Map.of("type","string","enum",SOURCES.stream().sorted().toList()),"quote",str),
-                "required",List.of("skill","form","scope","source","quote"));
+                        "scope",str,"source",Map.of("type","string","enum",SOURCES.stream().sorted().toList()),
+                        "basis",str,"confidence",Map.of("type","string","enum",CONFIDENCE.stream().sorted().toList())),
+                "required",List.of("skill","form","scope","source","basis","confidence"));
         return Map.of("type","object","additionalProperties",false,"properties",
                 Map.of("skills",Map.of("type","array","items",item,"maxItems",12)),"required",List.of("skills"));
     }
@@ -38,21 +40,57 @@ final class PostLessonHomeworkGrounding {
         return kinds.size()==("intersections".equals(parts[0])?2:1)
                 &&FAMILIES.containsAll(kinds)&&kinds.equals(kinds.stream().sorted().toList());
     }
+    /** Canonical scope: a harmless formatting difference must not discard a real skill. */
+    static String normalizeScope(String form,String scope){
+        String value=Objects.toString(scope,"").strip().toLowerCase(Locale.ROOT).replace(" ","");
+        if("expression".equals(form)||"equation".equals(form)||"fractionCircle".equals(form))return "";
+        if(!"graph".equals(form))return value;
+        String[] parts=value.split(":",-1);
+        if(parts.length!=2)return value;
+        List<String> kinds=new ArrayList<>(Arrays.asList(parts[1].split(",",-1)));
+        Collections.sort(kinds);
+        return parts[0]+":"+String.join(",",kinds);
+    }
+
     static List<Map<String,Object>> verify(Map<String,Object> result,Map<String,Object> evidence){
+        return verify(result,evidence,new ArrayList<>());
+    }
+
+    /**
+     * The AI reads the lesson (transcript, notes, worksheets, board) and names the topics that
+     * were worked on. No verbatim quote is required: the short basis is shown to the teacher,
+     * who reviews the homework. Low-confidence topics are kept and marked for the teacher.
+     * Only structurally unusable rows are dropped; their content-free reasons allow one repair.
+     */
+    static List<Map<String,Object>> verify(Map<String,Object> result,Map<String,Object> evidence,List<String> rejected){
         List<Map<String,Object>> accepted=new ArrayList<>();
         Set<String> distinct=new HashSet<>();
         if(!(result.get("skills") instanceof List<?> skills)||skills.size()>12)throw new IllegalArgumentException(INVALID);
+        int index=0;
         for(Object raw:skills){
-            if(!(raw instanceof Map<?,?> row))throw new IllegalArgumentException(INVALID);
-            String skill=Objects.toString(row.get("skill"),"").strip(),form=Objects.toString(row.get("form"),""),
-                    scope=Objects.toString(row.get("scope"),""),source=Objects.toString(row.get("source"),""),
-                    quote=Objects.toString(row.get("quote"),"").strip();
-            if(skill.isEmpty()||skill.length()>160||!FORMS.contains(form)||!validScope(form,scope)||!SOURCES.contains(source)
-                    ||quote.length()<12||quote.length()>800||!Objects.toString(evidence.get(source),"").contains(quote))
-                continue;
+            index++;
+            if(!(raw instanceof Map<?,?> row)){rejected.add("item "+index+": not an object");continue;}
+            String skill=Objects.toString(row.get("skill"),"").strip(),form=Objects.toString(row.get("form"),"").strip(),
+                    source=Objects.toString(row.get("source"),"").strip(),
+                    basis=Objects.toString(row.get("basis"),"").strip(),
+                    confidence=Objects.toString(row.get("confidence"),"").strip().toLowerCase(Locale.ROOT);
+            String scope=normalizeScope(form,Objects.toString(row.get("scope"),""));
+            if(!SOURCES.contains(source))source="transcript";
+            if(!CONFIDENCE.contains(confidence))confidence="low";
+            if(basis.length()>300)basis=basis.substring(0,300);
+            String reason=null;
+            if(skill.isEmpty()||skill.length()>160)reason="skill name must be 1-160 characters";
+            else if(!FORMS.contains(form))reason="form must be one of "+FORMS.stream().sorted().toList();
+            else if(!validScope(form,scope))reason="scope '"+scope+"' is not valid for form "+form;
+            if(reason!=null){rejected.add("item "+index+": "+reason);continue;}
             if(!distinct.add(skill+"|"+form+"|"+scope))continue;
-            accepted.add(Map.of("id","S"+(accepted.size()+1),"skill",skill,"form",form,"scope",scope,"source",source,"quote",quote));
+            Map<String,Object> row2=new LinkedHashMap<>();
+            row2.put("id","S"+(accepted.size()+1));row2.put("skill",skill);row2.put("form",form);row2.put("scope",scope);
+            row2.put("source",source);row2.put("quote",basis);row2.put("confidence",confidence);
+            row2.put("teacherCheck",!"high".equals(confidence));
+            accepted.add(Collections.unmodifiableMap(row2));
         }
+        if(skills.isEmpty())rejected.add("no skills were returned");
         if(accepted.isEmpty())throw new IllegalStateException(INVALID);
         return List.copyOf(accepted);
     }
