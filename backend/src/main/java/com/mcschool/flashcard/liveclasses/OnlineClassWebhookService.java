@@ -30,6 +30,8 @@ public class OnlineClassWebhookService {
     private final OnlineClassParticipantRepository participantRepository;
     private final java.time.Clock clock;
     private final LiveClassMediaProvider mediaProvider;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher connectionEvents;
 
     public OnlineClassWebhookService(OnlineClassProperties properties,
                                      OnlineClassRecordingService recordingService,
@@ -158,6 +160,8 @@ public class OnlineClassWebhookService {
         participantRepository
                 .findByOnlineClassIdAndUserId(room.getId(), userId.get())
                 .ifPresent(participant -> {
+                    publishConnectionEvent(room, participant, event, joined ? "CONNECTED"
+                            : ConnectionDiagnosticsService.disconnectCategory(event.getParticipant().getDisconnectReasonValue()));
                     if (joined && participant.isAdmitted()) {
                         java.time.Instant occurredAt = event.getCreatedAt() > 0
                                 ? java.time.Instant.ofEpochSecond(event.getCreatedAt()) : clock.instant();
@@ -172,6 +176,19 @@ public class OnlineClassWebhookService {
                 });
     }
 
+    private void publishConnectionEvent(OnlineClass room, OnlineClassParticipant participant,
+                                        LivekitWebhook.WebhookEvent event, String category) {
+        if (connectionEvents == null) return;
+        try {
+            java.time.Instant occurredAt = event.getCreatedAt() > 0
+                    ? java.time.Instant.ofEpochSecond(event.getCreatedAt()) : clock.instant();
+            connectionEvents.publishEvent(new ConnectionDiagnosticsService.ProviderEvent(
+                    room.getId(), participant.getUser().getId(), event.getId(), category, occurredAt));
+        } catch (RuntimeException failure) {
+            log.warn("Could not publish connection diagnostic: classId={}", room.getId());
+        }
+    }
+
     /** Closes any still-open attendance spans when the room goes away. */
     private void applyRoomFinished(LivekitWebhook.WebhookEvent event) {
         if (!event.hasRoom()) {
@@ -182,6 +199,7 @@ public class OnlineClassWebhookService {
                         .findAllByOnlineClassIdOrderByCreatedAtAsc(onlineClass.getId())
                         .forEach(participant -> {
                             if (participant.isConnected()) {
+                                publishConnectionEvent(onlineClass, participant, event, "ROOM_FINISHED");
                                 participant.markLeft(clock.instant());
                             }
                         }));
