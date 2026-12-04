@@ -324,7 +324,15 @@ public class PostLessonHomeworkJobService {
                 }
             }
         }
-        if(firstFailure!=null)throw firstFailure;
+        if(firstFailure!=null){
+            // Publish whatever was generated. One failed pupil or day must not block
+            // the rest: the teacher is notified and checks the result. Only a job with
+            // no finished file at all is still a failure.
+            Integer ready=db.queryForObject("SELECT count(*) FROM post_lesson_homework_drafts WHERE job_id=?",Integer.class,job.id());
+            if(ready==null||ready==0)throw firstFailure;
+            LOG.warn("Homework job {} publishes {} of {} files after failure: {}",job.id(),ready,
+                    eligible.size()*job.days(),Objects.toString(firstFailure.getMessage(),""));
+        }
         progress(job,PostLessonHomeworkStage.PUBLICATION,null);
         publish(job,teacher,eligible);
         safeNotify(job.id());
@@ -706,7 +714,7 @@ public class PostLessonHomeworkJobService {
                 throw new IllegalStateException("HOMEWORK_CLASS_CHANGED");
             List<Map<String,Object>> saved=db.queryForList(
                     "SELECT d.student_id,d.day_number,d.assignment_date,d.student_pdf,d.review_json,p.plan_json FROM post_lesson_homework_drafts d JOIN post_lesson_homework_task_plans p ON p.job_id=d.job_id AND p.student_id=d.student_id AND p.day_number=d.day_number WHERE d.job_id=? ORDER BY d.student_id,d.day_number",job.id());
-            if(saved.size()!=students.size()*job.days())
+            if(saved.isEmpty()||saved.size()>students.size()*job.days())
                 throw new IllegalStateException("HOMEWORK_DRAFT_COUNT_MISMATCH");
             for(Map<String,Object> row:saved){
                 Object review=row.get("review_json");

@@ -338,7 +338,7 @@ public class PostLessonHomeworkContentService {
             try{
                 Map<String,Object> raw=json.readValue(response,Map.class);
                 result=PostLessonHomeworkTaskPlan.compilePartial(json,raw,pending,totalDays,studentName,context,renderer::prepareHomeworkVisual);
-                if(grounded)result=reviewGroundedDays(result,skills,evidence,attempt==maxAttempts);
+                if(grounded)result=reviewGroundedDays(result,skills,evidence,true);
             }catch(IllegalArgumentException invalid){
                 String reason=Objects.toString(invalid.getMessage(),"");
                 String code=reason.matches("HOMEWORK_[A-Z_]{1,90}")?reason:"HOMEWORK_TASK_PLAN_SCHEMA";
@@ -398,7 +398,7 @@ public class PostLessonHomeworkContentService {
         for(var plan:result.accepted()){
             int day=((Number)plan.get("day")).intValue();
             boolean flagged=!approved.contains(day);
-            // On the last attempt a day the reviewer still dislikes is kept and marked
+            // A day the reviewer dislikes is kept (never blocks) and marked
             // teacherCheckRequired, so the teacher can check it. Losing a whole job
             // over one questionable day is worse than a flagged day.
             if(flagged&&!finalAttempt){rejected.put(day,PostLessonHomeworkGrounding.REJECTED);continue;}
