@@ -174,6 +174,22 @@ public class NotebookCameraService {
         cameras.findAllByClassIdAndRevokedAtIsNull(classId).forEach(this::revokeAndClose);
     }
 
+    /** Revoke authorization in the End transaction; do not make network calls here. */
+    @Transactional
+    public void revokeClassForEnd(UUID classId) {
+        cameras.findAllByClassIdAndRevokedAtIsNull(classId)
+                .forEach(camera -> camera.revoke(clock.instant()));
+    }
+
+    /** Physical teardown after the class decision is durable; the regular
+     * camera cleanup scheduler also retries any still-unclosed revoked room. */
+    @Transactional
+    public void closeRevokedForClass(UUID classId) {
+        cameras.findAllByRevokedAtNotNullAndRoomClosedAtIsNull().stream()
+                .filter(camera -> classId.equals(camera.getClassId()))
+                .forEach(this::closeRoom);
+    }
+
     /** Called when the teacher removes a pupil from the classroom. */
     @Transactional
     public void revokeClassOwner(UUID classId, UUID ownerId) {

@@ -33,6 +33,10 @@ export function OnlineClassPage() {
   const session = useClassSession(classId);
   const now = useLessonEntryClock(session.onlineClass?.serverNow);
   const [postLessonHomework, setPostLessonHomework] = useState<{ id: string; title: string } | null>(null);
+  const [closedLesson, setClosedLesson] = useState<{ id: string; title: string } | null>(null);
+  const [archiveStatus, setArchiveStatus] = useState<'saving' | 'saved' | 'failed'>('saving');
+  const currentClassId = useRef(classId);
+  currentClassId.current = classId;
   const [hasDisconnected, setHasDisconnected] = useState(false);
   const [disconnectReason, setDisconnectReason] = useState<string | null>(null);
   const [mediaApiStatus, setMediaApiStatus] = useState<MediaApiStatus>('idle');
@@ -54,10 +58,23 @@ export function OnlineClassPage() {
 
   if (postLessonHomework) {
     return <PostLessonHomeworkDialog classId={postLessonHomework.id} title={postLessonHomework.title}
-      language={language} onDone={() => {
+      archiveStatus={archiveStatus} language={language} onDone={() => {
         setPostLessonHomework(null);
         navigate(-1);
       }} />;
+  }
+
+  if (closedLesson && closedLesson.id === classId) {
+    return <section className="panel">
+      <h1>{closedLesson.title}</h1>
+      <p role="status">{language === 'DE' ? 'Unterricht beendet.' : 'Урок завершён.'}</p>
+      {archiveStatus !== 'saved' && <p role={archiveStatus === 'failed' ? 'alert' : 'status'}>
+        {archiveStatus === 'saving'
+          ? (language === 'DE' ? 'PDF-Export läuft noch. Bitte diese Seite geöffnet lassen.' : 'Сохранение досок ещё выполняется. Оставьте страницу открытой.')
+          : (language === 'DE' ? 'Der Export wurde nicht bestätigt. Bereits gespeicherte Daten bleiben erhalten; bitte die Unterrichtsdokumente prüfen.' : 'Экспорт не подтверждён. Уже сохранённые данные остались на сервере. Проверьте документы урока.')}
+      </p>}
+      <button type="button" className="btn" onClick={() => navigate(-1)}>{language === 'DE' ? 'Zurück' : 'Назад'}</button>
+    </section>;
   }
 
   if (session.phase === 'loading') {
@@ -127,15 +144,22 @@ export function OnlineClassPage() {
         }}
         onEndForAll={
           session.onlineClass?.viewerIsHost && classId
-            ? () => {
+            ? (archive: Promise<boolean>) => {
                 return onlineClassesApi.end(classId).then(() => {
+                  if (currentClassId.current !== classId) return;
+                  setArchiveStatus('saving');
+                  void archive.then(saved => {
+                    if (currentClassId.current === classId) setArchiveStatus(saved ? 'saved' : 'failed');
+                  }, () => {
+                    if (currentClassId.current === classId) setArchiveStatus('failed');
+                  });
                   // Trial/teacher-only classrooms have no registered pupil or group.
                   // Closing them must never open the automatic homework workflow.
                   const isRegularLesson = Boolean(session.onlineClass?.studentId || session.onlineClass?.groupId) && canCreateHomework;
                   const title = session.onlineClass?.title || (language === 'DE' ? 'Unterricht' : 'Урок');
                   session.release();
                   if (isRegularLesson) setPostLessonHomework({ id: classId, title });
-                  else navigate(-1);
+                  else setClosedLesson({ id: classId, title });
                 });
               }
             : undefined

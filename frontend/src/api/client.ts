@@ -81,14 +81,14 @@ export function getPersistentAccessToken(): string | null { return localStorage.
 export function hasSessionAccessToken(): boolean { return Boolean(sessionStorage.getItem(SESSION_ACCESS_TOKEN_KEY)); }
 function authHeaders(): Record<string, string> { return accessToken ? { Authorization: `Bearer ${accessToken}` } : {}; }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function request<T>(method: string, path: string, body?: unknown, timeoutMs?: number): Promise<T> {
   const headers: Record<string, string> = authHeaders();
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   // Only startup reads get this short deadline. Long teacher generation requests
   // and writes are intentionally not retried or interrupted by this policy.
-  const bounded = method === 'GET' && (path === '/auth/me' || path === '/parent/children');
-  const controller = bounded ? new AbortController() : undefined;
-  const timer = controller ? setTimeout(() => controller.abort(), 15000) : undefined;
+  const deadline = timeoutMs ?? (method === 'GET' && (path === '/auth/me' || path === '/parent/children') ? 15000 : undefined);
+  const controller = deadline === undefined ? undefined : new AbortController();
+  const timer = controller ? setTimeout(() => controller.abort(), deadline) : undefined;
   try {
     const response = await fetch(`${BASE_URL}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body),
       ...(controller ? { signal: controller.signal } : {}) });
