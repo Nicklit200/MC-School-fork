@@ -27,6 +27,7 @@ import com.mcschool.flashcard.students.StudentStatusController;
 import com.mcschool.flashcard.teachers.TeacherController;
 import com.mcschool.flashcard.trialleads.SiteVisitController;
 import com.mcschool.flashcard.trialleads.TrialLeadController;
+import com.mcschool.flashcard.trialleads.WhatsappLeadController;
 import com.mcschool.flashcard.users.AdminAccountController;
 import com.mcschool.flashcard.users.UserController;
 import java.lang.reflect.Method;
@@ -115,6 +116,7 @@ final class McpSiteFunctionRegistry {
                 "lessons preparation workbook answers transcript");
         add(functions, "trial_lessons", AdminTrialLessonController.class, Scope.ADMIN, "list");
         add(functions, "trial_leads", TrialLeadController.class, Scope.ADMIN, "list setStatus delete");
+        add(functions, "whatsapp_leads", WhatsappLeadController.class, Scope.ADMIN, "listAttempts confirm reject");
         add(functions, "site_visits", SiteVisitController.class, Scope.ADMIN, "analytics list deleteVisit");
         add(functions, "learning_time", LearningTimeController.class, Scope.ADMIN, "schoolSummary");
         add(functions, "learning_time", LearningTimeController.class, Scope.CALLER, "studentReport");
