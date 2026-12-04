@@ -338,6 +338,8 @@ public class PostLessonHomeworkJobService {
         safeNotify(job.id());
     }
 
+    private static final boolean TASK_PLAN_PATH=false;
+
     @SuppressWarnings("unchecked")
     private void processPupil(Job job,AuthenticatedUser teacher,UUID id,String name,String note)throws Exception{
         // Only unpublished, pre-grounding checkpoints are invalidated. Never
@@ -361,7 +363,9 @@ public class PostLessonHomeworkJobService {
         }
         List<Integer> unplanned=missing.stream().filter(day->!plans.containsKey(day)).toList();
         Exception planFailure=null;
-        if(!unplanned.isEmpty()){
+        // Every day is authored by the normal workbook generator below, one document
+        // per day. The one-request task-plan path stays in the code but is switched off.
+        if(TASK_PLAN_PATH&&!unplanned.isEmpty()){
             progress(job,PostLessonHomeworkStage.LESSON_EVIDENCE,unplanned.get(0));
             Map<String,Object> evidence=tx.execute(st->studentEvidence(teacher,job,id,unplanned.get(0),note));
             List<Map<String,Object>> history=new ArrayList<>(priorGeneratedHomework(job.id(),id));
@@ -450,7 +454,7 @@ public class PostLessonHomeworkJobService {
         for(int day:missing){
             if(draftExists(job.id(),id,day))continue;
             try{
-                LOG.warn("Homework day uses workbook generator job={} pupil={} day={}",job.id(),id,day);
+                LOG.info("Homework day uses workbook generator job={} pupil={} day={}",job.id(),id,day);
                 progress(job,PostLessonHomeworkStage.LESSON_EVIDENCE,day);
                 Map<String,Object> evidence=tx.execute(st->studentEvidence(teacher,job,id,day,note));
                 evidence.put("previousGeneratedHomework",new ArrayList<>(priorGeneratedHomework(job.id(),id)));
