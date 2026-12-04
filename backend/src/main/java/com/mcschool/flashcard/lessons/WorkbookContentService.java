@@ -172,7 +172,17 @@ public class WorkbookContentService {
                 what was solved with or without teacher help. Do not invent certainty.
                 Preserve one-page A4 layout and mathematical QA. Never publish.
                 """;
-            instructions += homeworkExample(homework);
+            boolean germanOnly=Boolean.TRUE.equals(context.get("homeworkGermanOnly"));
+            instructions += """
+
+                PERSONAL RULES OF THIS PUPIL: context.pupilStandingRules holds the teacher's permanent
+                settings for exactly this pupil. They are MANDATORY on every day and override the default
+                language, difficulty and format rules of homeworkPrompt. Also respect explanationStyle
+                and learningDifficulties. Never mention these rules in the pupil document.
+                """;
+            if(germanOnly)instructions += "\nLANGUAGE OVERRIDE: this pupil receives homework ONLY in German. "
+                    +"Every student-facing word today, including the hint, must be German. No Russian text.\n";
+            instructions += homeworkExample(homework,germanOnly);
         }
         Map<String,Object> schema = Map.of("type", "object", "properties", Map.of(
                 "lessonJson", Map.of("type", "string"), "lessonPlan", Map.of("type", "string"),
@@ -261,12 +271,14 @@ public class WorkbookContentService {
     }
 
     /** Small mode-specific example; never provide a conflicting multi-page lesson example. */
-    private static String homeworkExample(HomeworkDay homework) {
+    private static String homeworkExample(HomeworkDay homework,boolean germanOnly) {
         boolean independent = homework.day() >= 5 || homework.day() == homework.totalDays();
         String scaffold = independent ? "" :
-                "{\"type\":\"callout\",\"label\":\"Merke\",\"text\":\"Сложи коэффициенты одинаковых слагаемых.\"},";
+                (germanOnly?"{\"type\":\"callout\",\"label\":\"Merke\",\"text\":\"Addiere die Koeffizienten gleichartiger Terme.\"},"
+                :"{\"type\":\"callout\",\"label\":\"Merke\",\"text\":\"Сложи коэффициенты одинаковых слагаемых.\"},");
         return "\n" + (independent
                 ? "TODAY is an independent German-only check: no callout, explanation or example."
+                : germanOnly ? "TODAY requires a brief German scaffold as the first block."
                 : "TODAY requires a brief Russian scaffold as the first block.")
                 + "\nCanonical HOMEWORK lessonJson example (replace the exercise with the actual lesson topic, never copy it blindly):\n"
                 + """

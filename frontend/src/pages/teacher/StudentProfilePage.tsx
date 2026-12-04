@@ -182,6 +182,7 @@ function LearningProfileCard({ student, language, onSaved }: {
   const [schoolType, setSchoolType] = useState<SchoolType | ''>(student.schoolType ?? '');
   const [learningDifficulties, setLearningDifficulties] = useState(student.learningDifficulties ?? '');
   const [explanationStyle, setExplanationStyle] = useState(student.explanationStyle ?? '');
+  const [learningNotes, setLearningNotes] = useState(student.learningNotes ?? '');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -191,6 +192,7 @@ function LearningProfileCard({ student, language, onSaved }: {
     setSchoolType(student.schoolType ?? '');
     setLearningDifficulties(student.learningDifficulties ?? '');
     setExplanationStyle(student.explanationStyle ?? '');
+    setLearningNotes(student.learningNotes ?? '');
   }, [student]);
 
   async function saveProfile() {
@@ -205,7 +207,7 @@ function LearningProfileCard({ student, language, onSaved }: {
         learningStrengths: student.learningStrengths ?? '',
         learningDifficulties,
         explanationStyle,
-        learningNotes: student.learningNotes ?? '',
+        learningNotes,
       });
       onSaved(saved);
       setMessage(tr('Учебный профиль сохранён.', 'Lernprofil gespeichert.'));
@@ -274,6 +276,11 @@ function LearningProfileCard({ student, language, onSaved }: {
         <label className="field">
           <span className="field__label">{tr('Как лучше объяснять', 'Wie am besten erklären')}</span>
           <textarea className="input" rows={4} value={explanationStyle} onChange={(e) => setExplanationStyle(e.target.value)} placeholder={tr('Например: сначала один пример вместе, затем похожий самостоятельно; больше визуальных схем…', 'Zum Beispiel: erst ein Beispiel gemeinsam, dann selbstständig; mehr Visualisierung…')} />
+        </label>
+
+        <label className="field">
+          <span className="field__label">{tr('Постоянные правила для домашки', 'Feste Regeln für Hausaufgaben')}</span>
+          <textarea className="input" rows={4} value={learningNotes} onChange={(e) => setLearningNotes(e.target.value)} placeholder={tr('Например: все задания только на немецком; без графиков; задачи попроще…', 'Zum Beispiel: Aufgaben nur auf Deutsch; keine Graphen; einfachere Aufgaben…')} />
         </label>
 
       </div>
