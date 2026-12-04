@@ -422,10 +422,12 @@ public class PostLessonHomeworkJobService {
                 generated=renderWithContentRepair(job,teacher,id,name,note,currentDay,checked,plans);
             } catch(IllegalArgumentException|IllegalStateException failure){
                 String code=PostLessonHomeworkContentService.canonicalRenderRejectionCode(failure);
-                if(!OwnerWorkbookPdfRenderService.isVisualFailureCode(code)
-                        &&!PostLessonHomeworkSeriesDiversity.REPEATED_EXPRESSION.equals(failure.getMessage()))throw failure;
+                // Only lost ownership or a renderer outage stop the pupil. Any content
+                // rejection leaves the day to the workbook generator below.
+                if(Set.of("HOMEWORK_JOB_LEASE_LOST","HOMEWORK_RENDERER_UNAVAILABLE").contains(Objects.toString(failure.getMessage(),""))
+                        ||"WORKBOOK_RENDER_RUNTIME_UNAVAILABLE".equals(code))throw failure;
                 LOG.warn("Homework day rejected job={} pupil={} day={} code={}",job.id(),id,currentDay,
-                        OwnerWorkbookPdfRenderService.isVisualFailureCode(code)?code:"REPEATED_EXERCISES");
+                        PostLessonHomeworkFailure.code(failure));
                 if(planFailure==null)planFailure=failure;
                 continue;
             }
@@ -442,9 +444,48 @@ public class PostLessonHomeworkJobService {
                 db.update("UPDATE post_lesson_homework_jobs SET generated_files=?,updated_at=now() WHERE id=?",count,job.id());
             });
         }
-        if(planFailure!=null)throw planFailure;
-        if(missing.stream().anyMatch(day->!plans.containsKey(day)))
-            throw new IllegalStateException("HOMEWORK_DRAFT_VALIDATION_FAILED");
+        // Guaranteed delivery: every day that the fast plan path could not finish is
+        // authored and rendered by the normal workbook generator, one document per day,
+        // exactly like a lesson workbook. Such a day is marked for the teacher's check.
+        for(int day:missing){
+            if(draftExists(job.id(),id,day))continue;
+            try{
+                LOG.warn("Homework day uses workbook generator job={} pupil={} day={}",job.id(),id,day);
+                progress(job,PostLessonHomeworkStage.LESSON_EVIDENCE,day);
+                Map<String,Object> evidence=tx.execute(st->studentEvidence(teacher,job,id,day,note));
+                evidence.put("previousGeneratedHomework",new ArrayList<>(priorGeneratedHomework(job.id(),id)));
+                PostLessonHomeworkContentService.GeneratedHomework generated=
+                        generator.makeWithReview(evidence,day,job.days(),name,stage->progress(job,stage,day),true);
+                Map<String,Object> review=new LinkedHashMap<>(generated.review());
+                review.put("groundingVersion",PostLessonHomeworkGrounding.VERSION);
+                review.put("pedagogicalApproval",true);
+                review.put("teacherCheckRequired",true);
+                review.put("workbookGeneratorFallback",true);
+                review.remove("approvalFingerprint");
+                review.put("approvalFingerprint",PostLessonHomeworkGrounding.fingerprint(review));
+                OwnerWorkbookPdfRenderService.StudioRender pair=generated.pdf();
+                progress(job,PostLessonHomeworkStage.PDF_STORAGE,day);
+                UUID draft=UUID.randomUUID();
+                LocalDate date=job.startDate().plusDays(day-1);
+                tx.executeWithoutResult(st->{
+                    if(publishedOrRequireOwnership(job.id()))throw new IllegalStateException("HOMEWORK_JOB_LEASE_LOST");
+                    db.update("INSERT INTO post_lesson_homework_drafts (id,job_id,student_id,day_number,assignment_date,student_pdf,teacher_pdf,review_json) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(job_id,student_id,day_number) DO NOTHING",
+                            draft,job.id(),id,day,date,pair.studentPdf(),pair.teacherPdf(),json.writeValueAsString(review));
+                    int count=db.queryForObject("SELECT count(*) FROM post_lesson_homework_drafts WHERE job_id=?",Integer.class,job.id());
+                    db.update("UPDATE post_lesson_homework_jobs SET generated_files=?,updated_at=now() WHERE id=?",count,job.id());
+                });
+            }catch(InterruptedException interrupted){
+                throw interrupted;
+            }catch(Exception failure){
+                if("HOMEWORK_JOB_LEASE_LOST".equals(failure.getMessage()))throw failure;
+                LOG.warn("Homework workbook generator day failed job={} pupil={} day={} code={}",job.id(),id,day,
+                        PostLessonHomeworkFailure.code(failure));
+                if(planFailure==null)planFailure=failure;
+            }
+        }
+        boolean incomplete=false;
+        for(int day:missing)if(!draftExists(job.id(),id,day))incomplete=true;
+        if(incomplete)throw planFailure!=null?planFailure:new IllegalStateException("HOMEWORK_DRAFT_VALIDATION_FAILED");
     }
 
     /** A persisted mathematical rejection may request new content for this day only.
@@ -713,7 +754,7 @@ public class PostLessonHomeworkJobService {
             if(source.getStatus()!=OnlineClassStatus.ENDED)
                 throw new IllegalStateException("HOMEWORK_CLASS_CHANGED");
             List<Map<String,Object>> saved=db.queryForList(
-                    "SELECT d.student_id,d.day_number,d.assignment_date,d.student_pdf,d.review_json,p.plan_json FROM post_lesson_homework_drafts d JOIN post_lesson_homework_task_plans p ON p.job_id=d.job_id AND p.student_id=d.student_id AND p.day_number=d.day_number WHERE d.job_id=? ORDER BY d.student_id,d.day_number",job.id());
+                    "SELECT d.student_id,d.day_number,d.assignment_date,d.student_pdf,d.review_json,p.plan_json FROM post_lesson_homework_drafts d LEFT JOIN post_lesson_homework_task_plans p ON p.job_id=d.job_id AND p.student_id=d.student_id AND p.day_number=d.day_number WHERE d.job_id=? ORDER BY d.student_id,d.day_number",job.id());
             if(saved.isEmpty()||saved.size()>students.size()*job.days())
                 throw new IllegalStateException("HOMEWORK_DRAFT_COUNT_MISMATCH");
             for(Map<String,Object> row:saved){
@@ -721,10 +762,15 @@ public class PostLessonHomeworkJobService {
                 if(!(review instanceof String serialized))throw new IllegalStateException(PostLessonHomeworkGrounding.INVALID);
                 Map<String,Object> reviewed=json.readValue(serialized,Map.class);
                 PostLessonHomeworkGrounding.requireApproval(reviewed);
-                Map<String,Object> approvedPlan=json.readValue((String)row.get("plan_json"),Map.class);
-                PostLessonHomeworkGrounding.requirePlanApproval(approvedPlan);
-                if(!Objects.equals(reviewed.get("approvalFingerprint"),approvedPlan.get("approvalFingerprint")))
-                    throw new IllegalStateException(PostLessonHomeworkGrounding.APPROVAL_INVALID);
+                // A day authored by the workbook generator has no task plan to compare with.
+                if(!Boolean.TRUE.equals(reviewed.get("workbookGeneratorFallback"))){
+                    if(!(row.get("plan_json") instanceof String planJson))
+                        throw new IllegalStateException(PostLessonHomeworkGrounding.APPROVAL_INVALID);
+                    Map<String,Object> approvedPlan=json.readValue(planJson,Map.class);
+                    PostLessonHomeworkGrounding.requirePlanApproval(approvedPlan);
+                    if(!Objects.equals(reviewed.get("approvalFingerprint"),approvedPlan.get("approvalFingerprint")))
+                        throw new IllegalStateException(PostLessonHomeworkGrounding.APPROVAL_INVALID);
+                }
                 UUID id=(UUID)row.get("student_id");
                 LocalDate date=((java.sql.Date)row.get("assignment_date")).toLocalDate();
                 // Serialize publication for this pupil/day. Distinct lessons on

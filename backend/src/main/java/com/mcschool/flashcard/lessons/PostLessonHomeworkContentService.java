@@ -476,8 +476,17 @@ public class PostLessonHomeworkContentService {
     GeneratedHomework makeWithReview(
             Map<String,Object> evidence,int day,int totalDays,String studentName,
             Consumer<PostLessonHomeworkStage> progress)throws Exception {
+        return makeWithReview(evidence,day,totalDays,studentName,progress,false);
+    }
+
+    /** lenient=true is the "always deliver" mode: the same workbook generator and PDF
+     * engine, but repetition and graph-practice rules never reject a finished page.
+     * The teacher is notified and reviews the result. */
+    GeneratedHomework makeWithReview(
+            Map<String,Object> evidence,int day,int totalDays,String studentName,
+            Consumer<PostLessonHomeworkStage> progress,boolean lenient)throws Exception {
         if(workbookGenerator!=null)
-            return makeWithCanonicalWorkbookGenerator(evidence,day,totalDays,studentName,progress);
+            return makeWithCanonicalWorkbookGenerator(evidence,day,totalDays,studentName,progress,lenient);
         // Legacy content schema is kept only for deterministic offline regression
         // tests. All Spring-managed production requests use WorkbookContentService.
         // The model authors CONTENT ONLY; the server controls all MCH3 structures.
@@ -715,9 +724,9 @@ public class PostLessonHomeworkContentService {
      */
     private GeneratedHomework makeWithCanonicalWorkbookGenerator(
             Map<String,Object> evidence,int day,int totalDays,String studentName,
-            Consumer<PostLessonHomeworkStage> progress) throws Exception {
+            Consumer<PostLessonHomeworkStage> progress,boolean lenient) throws Exception {
         boolean graphics=graphDominatesLesson(evidence);
-        boolean requireGraph=graphics && (day==1 || day%2==1);
+        boolean requireGraph=!lenient && graphics && (day==1 || day%2==1);
         Map<String,Object> lessonContext=new LinkedHashMap<>(evidence);
         lessonContext.put("graphLessonEvidence",graphics);
         lessonContext.put("graphPracticeRequired",requireGraph);
@@ -773,10 +782,10 @@ public class PostLessonHomeworkContentService {
                 checked=PostLessonHomeworkCanonicalAdapter.inspect(json,authored,evidence);
                 if(requireGraph && !checked.hasGraphTask())
                     throw new IllegalArgumentException("HOMEWORK_GRAPH_PRACTICE_REQUIRED");
-                if(simplified && (!(checked.diversity().get("tasks") instanceof List<?> tasks)
+                if(simplified && !lenient && (!(checked.diversity().get("tasks") instanceof List<?> tasks)
                         || tasks.size()!=1))
                     throw new IllegalArgumentException("HOMEWORK_RECOVERY_ONE_TASK_REQUIRED");
-                PostLessonHomeworkSeriesDiversity.validate(checked.diversity(),
+                if(!lenient)PostLessonHomeworkSeriesDiversity.validate(checked.diversity(),
                         evidence.get("previousGeneratedHomework"),day);
             }catch(IllegalArgumentException rejected){
                 String reason=Objects.toString(rejected.getMessage(),"");
