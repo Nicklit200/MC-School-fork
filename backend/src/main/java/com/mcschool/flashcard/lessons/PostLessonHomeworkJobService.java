@@ -602,6 +602,13 @@ public class PostLessonHomeworkJobService {
         data.put("learningDifficulties",student.getLearningDifficulties());
         data.put("learningStrengths",student.getLearningStrengths());
         data.put("learningNotes",student.getLearningNotes());
+        data.put("explanationStyle",student.getExplanationStyle());
+        // The teacher's permanent personal rules for this pupil, e.g. "only German".
+        String standing=Objects.toString(student.getLearningNotes(),"").strip();
+        data.put("pupilStandingRules",standing);
+        String languageHints=(standing+" "+Objects.toString(job.instructions(),"")+" "+Objects.toString(note,"")).toLowerCase(Locale.ROOT);
+        data.put("homeworkGermanOnly",languageHints.matches(
+                "(?s).*(?:nur deutsch|nur auf deutsch|auf deutsch|german only|только на немецк|только немецк|на немецком|немецком языке).*"));
         data.put("teacherNotes",job.instructions());data.put("personalTeacherNotes",note);
         data.put("homeworkPrompt",prompts.readForMcp().homeworkPrompt());
         data.put("dayNumber",day);data.put("totalDays",job.days());
