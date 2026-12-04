@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { trialLeadsApi, type TrialLead, type TrialLeadStatus } from '../../api/trialLeads';
 import '../../trial-leads.css';
+import { WhatsappAttemptsPanel } from './WhatsappAttemptsPanel';
 
 const STATUS_LABELS: Record<TrialLeadStatus, string> = {
   NEW: 'Оставил телефон',
@@ -14,8 +15,8 @@ const STATUS_LABELS: Record<TrialLeadStatus, string> = {
   TEACHER_SELECTED: 'Выбран преподаватель',
   CALENDAR_OPENED: 'Открыл календарь',
   BOOKED: 'Забронирован',
-  CONTACTED: 'Связались',
-  QUALIFIED_LEAD: 'Квалифицированный лид',
+  CONTACTED: 'Лид (контакт состоялся)',
+  QUALIFIED_LEAD: 'Квалифицированный лид (запись на пробный)',
   CONTRACT: 'Контракт',
   NO_RESPONSE: 'Не ответили',
   DECLINED: 'Отказ',
@@ -114,7 +115,7 @@ export function TrialLeadsPage() {
         <div>
           <p className="trial-leads-eyebrow">Продажи</p>
           <h1>Заявки на пробный урок</h1>
-          <p>Здесь только люди, которые уже оставили номер. Анонимные заходы вынесены в отдельную вкладку «Попытки посетителей».</p>
+          <p>Заявки и переходы в WhatsApp. Неподтверждённые переходы не входят в число лидов.</p>
         </div>
         <div className="trial-lead-actions">
           <Link className="btn btn--secondary" to="/admin/site-visits">Попытки посетителей</Link>
@@ -131,6 +132,8 @@ export function TrialLeadsPage() {
         <div><span>Забронировано</span><strong>{summary.booked}</strong></div>
         <div><span>Контракты</span><strong>{summary.contracts}</strong></div>
       </div>
+
+      <WhatsappAttemptsPanel onSaved={() => void load({ silent: true })} />
 
       {error && <div className="trial-leads-error">{error}</div>}
       {loading && <div className="trial-leads-empty">Загружаем заявки…</div>}

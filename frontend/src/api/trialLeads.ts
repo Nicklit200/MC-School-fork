@@ -162,7 +162,37 @@ async function parse<T>(response: Response): Promise<T> {
   return payload as T;
 }
 
+export type WhatsappAttempt = {
+  id: string;
+  sessionId?: string | null;
+  evidence: 'CLICK' | 'LEGACY_INTERACTION';
+  decision: 'PENDING' | 'NO_MESSAGE' | 'CONFIRMED';
+  createdAt: string;
+  grade?: string | null;
+  schoolType?: string | null;
+  subject?: string | null;
+  goal?: string | null;
+  priority?: string | null;
+  source?: string | null;
+};
+export type WhatsappConfirm = {
+  attemptId?: string;
+  sessionId?: string;
+  phone: string;
+  grade?: string;
+  subject?: string;
+  goal?: string;
+  source?: string;
+  createdAt?: string;
+};
 export const trialLeadsApi = {
+  listWhatsappAttempts: async (): Promise<WhatsappAttempt[]> =>
+    parse<WhatsappAttempt[]>(await fetch(`${BASE_URL}/admin/trial-leads/whatsapp-attempts`, { headers: headers() })),
+  confirmWhatsapp: async (body: WhatsappConfirm): Promise<{id:string;created:boolean;status:TrialLeadStatus}> =>
+    parse(await fetch(`${BASE_URL}/admin/trial-leads/whatsapp-confirm`, { method: 'POST', headers: headers(), body: JSON.stringify(body) })),
+  rejectWhatsapp: async (id: string): Promise<void> => {
+    await parse(await fetch(`${BASE_URL}/admin/trial-leads/whatsapp-attempts/${id}/reject`, { method: 'POST', headers: headers() }));
+  },
   list: async (): Promise<TrialLead[]> => parse<TrialLead[]>(await fetch(`${BASE_URL}/admin/trial-leads`, { headers: headers() })),
   listVisits: async (): Promise<SiteVisit[]> => parse<SiteVisit[]>(await fetch(`${BASE_URL}/admin/site-visits`, { headers: headers() })),
   deleteVisit: async (id: string): Promise<void> => {

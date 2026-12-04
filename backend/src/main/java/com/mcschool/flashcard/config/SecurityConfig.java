@@ -53,7 +53,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/activate").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/public/trial-leads", "/api/v1/public/site-visits").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/public/trial-leads", "/api/v1/public/site-visits", "/api/v1/public/whatsapp-attempts").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/trial-invitations/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/public/trial-invitations/*/join").permitAll()
                         // Only these two phone routes bypass account login. Each
@@ -166,6 +166,7 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/api/v1/public/trial-leads", publicTrialLeadConfiguration);
         source.registerCorsConfiguration("/api/v1/public/trial-leads/**", publicTrialLeadConfiguration);
         source.registerCorsConfiguration("/api/v1/public/site-visits", publicTrialLeadConfiguration);
+        source.registerCorsConfiguration("/api/v1/public/whatsapp-attempts", publicTrialLeadConfiguration);
         source.registerCorsConfiguration("/api/v1/public/site-visits/**", publicTrialLeadConfiguration);
         source.registerCorsConfiguration("/api/**", configuration);
         source.registerCorsConfiguration("/.well-known/**", configuration);

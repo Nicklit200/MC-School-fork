@@ -161,6 +161,20 @@ public class FunnelAnalyticsService {
         totals.put("visits", visitsCount);
         totals.put("interactions", interactions);
         totals.put("leads", leads);
+        totals.put("whatsappClicks", jdbc.queryForObject("""
+                SELECT count(*) FROM whatsapp_lead_attempts WHERE evidence='CLICK' AND created_at>=? AND created_at<?
+                """, Long.class, fromTs, toTs));
+        totals.put("whatsappPending", jdbc.queryForObject("""
+                SELECT count(*) FROM whatsapp_lead_attempts a WHERE decision='PENDING' AND created_at>=? AND created_at<?
+                  AND NOT EXISTS (SELECT 1 FROM trial_leads l WHERE l.client_id=a.session_id)
+                """, Long.class, fromTs, toTs));
+        totals.put("whatsappConfirmedLeads", jdbc.queryForObject("""
+                SELECT count(*) FROM trial_leads WHERE contact_channel='WHATSAPP' AND created_at>=? AND created_at<?
+                """, Long.class, fromTs, toTs));
+        totals.put("whatsappUnattributedLeads", jdbc.queryForObject("""
+                SELECT count(*) FROM trial_leads l WHERE contact_channel='WHATSAPP' AND created_at>=? AND created_at<?
+                  AND NOT EXISTS (SELECT 1 FROM site_visits v WHERE v.session_id=l.client_id)
+                """, Long.class, fromTs, toTs));
         totals.put("bookings", bookings);
         totals.put("contracts", contracts);
         totals.put("interactionRatePct", pct(interactions, visitsCount));
