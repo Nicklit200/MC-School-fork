@@ -6,6 +6,7 @@ import { NotebookCameraPanel } from '../notebook-camera/NotebookCameraPanel';
 import type { NotebookCameraVideoSource } from '../notebook-camera/NotebookCameraViewer';
 import { useLessonNotebookCameras } from '../notebook-camera/useLessonNotebookCameras';
 import { onlineClassesApi } from '../../api/onlineClasses';
+import { getAccessToken } from '../../api/client';
 import { buildPdf, dataUrlToBytes } from './pdfWriter';
 import {
   ConnectionStateToast,
@@ -149,7 +150,7 @@ function RoomBody({
   recordingAvailable: boolean;
   transcriptionAvailable: boolean;
   onLeave: () => void | Promise<void>;
-  onEndForAll?: () => void | Promise<void>;
+  onEndForAll?: (archive: Promise<boolean>) => void | Promise<void>;
   onStateChanged?: () => void;
 }) {
   const { t, language } = useI18n();
@@ -485,15 +486,26 @@ function RoomBody({
   }, [archiveNotice, archiving, exitPending, archiveError]);
   const saveBoards = async (eventId: string, scope: string): Promise<boolean> => {
     const isCurrent = () => mounted.current && currentArchiveScope.current === scope;
+    // A confirmed End may unmount the video room while the PDF export is
+    // running. Do not send further archive requests under another account.
+    const archiveToken = getAccessToken();
+    const ensureArchiveAccount = () => {
+      if (getAccessToken() !== archiveToken || currentArchiveScope.current !== scope) {
+        throw new Error('Контекст урока изменился. Сохранение остановлено.');
+      }
+    };
     const notice = (message: string) => { if (isCurrent()) setArchiveNotice(message); };
     const fail = () => { if (isCurrent()) setArchiveError(true); };
     let sharedArchiveDocument: PdfDoc | null = null;
     try {
       if (!currentUserId) throw new Error('Не удалось подтвердить пользователя доски.');
       await flushClassAnnotations(classId, currentUserId, isCurrent);
+      ensureArchiveAccount();
       const documents = await onlineClassesApi.listAnnotationDocuments(classId);
+      ensureArchiveAccount();
       // Another tab or the connector may have assigned a sheet after entry.
       const latestWorkbooks = personalWorkbookData?.enabled ? await lessonPreparationApi.personalWorkbooks(eventId) : null;
+      ensureArchiveAccount();
       const sharedBytes = await onlineClassesApi.documentBytes(classId);
       if (sharedBytes?.byteLength) sharedArchiveDocument = await openPdf(sharedBytes);
       // A student can leave the call before the teacher saves the boards.
@@ -515,15 +527,18 @@ function RoomBody({
         const worksheet = isPersonalWorkbookBoard(item.id);
         let exportDocument: PdfDoc | null = worksheet ? null : sharedArchiveDocument;
         try {
+          ensureArchiveAccount();
           if (worksheet) {
             const bytes = await onlineClassesApi.documentBytes(classId, item.id);
             exportDocument = bytes?.byteLength ? await openPdf(bytes) : null;
           }
+          ensureArchiveAccount();
           const count = annotationPageCount(documents, 'WHITEBOARD', item.id, exportDocument?.pageCount ?? 1);
           const pdf = await exportBoardPdf({
             classId, targetType: 'WHITEBOARD', targetId: item.id, pageCount: count, pdfDocument: exportDocument,
           });
           if (pdf.size < 5 || pdf.size > 25 * 1024 * 1024) throw new Error('PDF пустой или больше 25 МБ');
+          ensureArchiveAccount();
           const result = await completedLessonApi.save(eventId, classId, item.id, pdf);
           if (!result?.id || result.classId !== classId || result.boardId !== item.id) {
             throw new Error('Сервер не подтвердил запись PDF');
@@ -536,6 +551,7 @@ function RoomBody({
         }
       }
       notice('Проверяем сохранённые PDF на сервере…');
+      ensureArchiveAccount();
       const verified = await completedLessonApi.list(eventId);
       const confirmed = saved.filter(item => verified.some(doc =>
         doc.id === item.id && doc.classId === item.classId && doc.boardId === item.boardId));
@@ -598,6 +614,43 @@ function RoomBody({
         setArchiveNotice(`Выход отложен: ${error instanceof Error ? error.message : 'ошибка сохранения'}. Повторите попытку, оставаясь в уроке.`);
       }
     } finally {
+      if (exitFlight.current === scope) exitFlight.current = null;
+      if (mounted.current && currentArchiveScope.current === scope) setExitPending(false);
+    }
+  };
+  // End is different from Leave: a failed/slow PDF export must never keep
+  // students in a classroom after the teacher explicitly confirmed closure.
+  const endRoom = async (action: (archive: Promise<boolean>) => void | Promise<void>): Promise<void> => {
+    if (exitFlight.current === archiveScope) return;
+    const scope = archiveScope;
+    const token = getAccessToken();
+    exitFlight.current = scope;
+    setExitPending(true);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const saving = (connection.host && eventId ? archiveBoards() : (async () => {
+        if (!currentUserId) return false;
+        await flushClassAnnotations(classId, currentUserId,
+          () => currentArchiveScope.current === scope && getAccessToken() === token);
+        return true;
+      })()).catch(() => false);
+      // Give the normal save a bounded head start. The export can continue in
+      // the same browser after End, and the next screen shows its real result.
+      await Promise.race([saving, new Promise<boolean>(resolve => {
+        timer = setTimeout(() => resolve(false), 8000);
+      })]);
+      if (currentArchiveScope.current !== scope || getAccessToken() !== token) return;
+      if (mounted.current) setArchiveNotice(language === 'DE' ? 'Unterricht wird beendet…' : 'Завершаем урок…');
+      await action(saving);
+    } catch (error) {
+      if (mounted.current && currentArchiveScope.current === scope) {
+        setArchiveError(true);
+        setArchiveNotice(language === 'DE'
+          ? 'Ende nicht bestätigt. Bitte erneut versuchen.'
+          : 'Сервер не подтвердил завершение. Повторите попытку.');
+      }
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
       if (exitFlight.current === scope) exitFlight.current = null;
       if (mounted.current && currentArchiveScope.current === scope) setExitPending(false);
     }
@@ -989,7 +1042,7 @@ function RoomBody({
             disabled={exitPending}
             onClick={() => {
               if (window.confirm(t('onlineClass.endConfirm'))) {
-                void exitRoom(onEndForAll);
+                void endRoom(onEndForAll);
               }
             }}
           >
@@ -1042,7 +1095,7 @@ export function OnlineClassRoom({
   /** An involuntary LiveKit disconnect is not the user's Leave action. */
   onConnectionLost: (reason?: string, everConnected?: boolean) => void;
   onMediaError?: (category: LiveKitErrorCategory) => void;
-  onEndForAll?: () => void | Promise<void>;
+  onEndForAll?: (archive: Promise<boolean>) => void | Promise<void>;
   onStateChanged?: () => void;
 }) {
   const connectedSinceMount = useRef(false);

@@ -4,10 +4,10 @@ import { ApiRequestError } from '../../api/client';
 import { postLessonHomeworkFailureMessage, postLessonHomeworkStageMessage } from './postLessonHomeworkMessages';
 import '../../styles/post-lesson-homework.css';
 
-type Props = { classId: string; title: string; language: string; onDone: () => void };
+type Props = { classId: string; title: string; language: string; onDone: () => void; archiveStatus?: 'saving' | 'saved' | 'failed' };
 
 /** Shown only after successful classroom end and board save. */
-export function PostLessonHomeworkDialog({ classId, title, language, onDone }: Props) {
+export function PostLessonHomeworkDialog({ classId, title, language, onDone, archiveStatus }: Props) {
   const de = language === 'DE';
   const [days, setDays] = useState(7);
   const [recipients, setRecipients] = useState<Array<{id: string; name: string}>>([]);
@@ -160,6 +160,12 @@ export function PostLessonHomeworkDialog({ classId, title, language, onDone }: P
             <p>{title} · {de ? 'Nach Unterrichtsende' : 'После завершения урока'}</p>
           </div>
         </header>
+        {archiveStatus && archiveStatus !== 'saved' && <div className="post-homework-main" role={archiveStatus === 'failed' ? 'alert' : 'status'}>
+          <p className="post-homework-hint">{archiveStatus === 'saving'
+            ? (de ? 'PDF-Export läuft noch. Bitte diese Seite geöffnet lassen.' : 'Урок завершён. Сохранение досок ещё выполняется. Оставьте страницу открытой.')
+            : (de ? 'PDF-Export nicht bestätigt. Bereits gespeicherte Daten bleiben erhalten; bitte die Unterrichtsdokumente prüfen.' : 'Урок завершён, но экспорт досок не подтверждён. Уже сохранённые данные остались на сервере. Проверьте документы урока.')}
+          </p>
+        </div>}
         <div className="post-homework-main" role="status" aria-live="polite">
           <h3>{de ? 'Lernfortschritt' : 'Карта навыков'}</h3>
           <p className="post-homework-hint">{!skillReview || skillReview.state === 'NONE'

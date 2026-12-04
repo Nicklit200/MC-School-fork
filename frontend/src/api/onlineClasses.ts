@@ -287,6 +287,40 @@ export interface OnlineClassHomework {
   hasDocument: boolean;
 }
 
+/** End is explicitly idempotent on the server. A lost HTTP acknowledgement
+ * is reconciled with class state before retrying; other writes are not retried. */
+async function endClassReliably(classId: string): Promise<OnlineClass> {
+  const token = getAccessToken();
+  const path = `/online-classes/${encodeURIComponent(classId)}`;
+  let failure: unknown;
+  const sameAccount = () => {
+    if (getAccessToken() !== token) throw new Error('Account changed while ending the lesson');
+  };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    sameAccount();
+    try {
+      const ended = await request<OnlineClass>('POST', `${path}/end`, undefined, 8000);
+      if (ended.status === 'ENDED') return ended;
+      failure = new Error('Server did not confirm the end of the lesson');
+    } catch (error) {
+      failure = error;
+      if (error instanceof ApiRequestError && error.status >= 400 && error.status < 500
+          && ![408, 409, 429].includes(error.status)) throw error;
+    }
+    sameAccount();
+    try {
+      const current = await request<OnlineClass>('GET', path, undefined, 4000);
+      if (current.status === 'ENDED') return current;
+      if (current.status === 'CANCELLED') throw new ApiRequestError(409, 'CLASS_CANCELLED', 'Class was cancelled');
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.errorCode === 'CLASS_CANCELLED') throw error;
+      // The next idempotent POST also works if this read was unavailable.
+    }
+    if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 300 * (attempt + 1)));
+  }
+  throw failure ?? new Error('Server did not confirm the end of the lesson');
+}
+
 export const onlineClassesApi = {
   materializeFromCalendar: (eventId: string) =>
     request<OnlineClass>('POST', `/online-classes/calendar/${encodeURIComponent(eventId)}`),
@@ -302,7 +336,7 @@ export const onlineClassesApi = {
 
   start: (classId: string) => request<OnlineClass>('POST', `/online-classes/${classId}/start`),
 
-  end: (classId: string) => request<OnlineClass>('POST', `/online-classes/${classId}/end`),
+  end: endClassReliably,
 
   postLessonSkillReviewStatus: (classId: string) =>
     request<PostLessonSkillReviewJob>('GET', `/online-classes/${classId}/skill-review`),

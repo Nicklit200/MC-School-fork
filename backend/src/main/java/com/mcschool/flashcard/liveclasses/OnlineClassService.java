@@ -58,6 +58,8 @@ public class OnlineClassService {
 
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     private PostLessonSkillReviewService postLessonSkillReview;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher applicationEvents;
     private final NotebookCameraService notebookCameras;
     private final TeacherPresenceService teacherPresence;
 
@@ -415,11 +417,26 @@ public class OnlineClassService {
         return toResponse(onlineClass, caller);
     }
 
+    public record EndRequested(UUID classId) {}
+
     @Transactional
     public OnlineClassResponse end(AuthenticatedUser caller, UUID classId) {
         OnlineClass onlineClass = requireHostForMutation(caller, classId);
-        finishSession(onlineClass, now());
-        // The browser has archived the personal PDFs before calling this endpoint.
+        // Retrying an acknowledged or lost response must not change attendance,
+        // queue another review or reopen the provider room.
+        if (onlineClass.getStatus() == OnlineClassStatus.ENDED) {
+            return toResponse(onlineClass, caller);
+        }
+        Instant endedAt = now();
+        onlineClass.end(endedAt);
+        // Commit the terminal decision before any provider I/O. This existing
+        // persisted flag is the durable retry record even if this process dies.
+        onlineClass.setMediaClosePending(true);
+        notebookCameras.revokeClassForEnd(classId);
+        closeConnectionsFor(onlineClass, endedAt);
+        metrics.classTransition(OnlineClassStatus.ENDED);
+        log.info("Online class end accepted: classId={}", classId);
+        if (applicationEvents != null) applicationEvents.publishEvent(new EndRequested(classId));
         // A slow or failing AI review must NEVER hold open the classroom's
         // transaction, delay ending the lesson, or prevent post-lesson homework.
         if (postLessonSkillReview != null && !onlineClass.isTeacherOnly()) {
@@ -687,14 +704,22 @@ public class OnlineClassService {
     /** Release empty media, retaining the lesson and its re-entry permissions. */
     @Transactional
     public void reconcileIdleSession(UUID classId) {
-        if (!properties.enabled()) return;
         OnlineClass room = classRepository.findForUpdate(classId).orElse(null);
         if (room == null) return;
         if (room.isTerminal()) {
-            if (room.isMediaClosePending() && mediaProvider.isConfigured()) closeProviderRoom(room);
+            if (room.isMediaClosePending() && mediaProvider.isConfigured()) {
+                // Even a failed transcription stop must not prevent room deletion.
+                try {
+                    stopTranscriptionDispatch(room);
+                } catch (RuntimeException failure) {
+                    log.warn("Terminal transcription stop failed: classId={}", room.getId());
+                }
+                closeProviderRoom(room);
+                if (!room.isMediaClosePending()) room.setTranscriptionDispatchId(null);
+            }
             return;
         }
-        if (!room.isConnectable() || !mediaProvider.isConfigured()) return;
+        if (!properties.enabled() || !room.isConnectable() || !mediaProvider.isConfigured()) return;
 
         try {
             List<String> present = mediaProvider.listParticipantIdentities(room.getRoomName());

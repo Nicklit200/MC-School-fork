@@ -484,23 +484,41 @@ describe('lesson PDF save notifications', () => {
     } finally { confirm.mockRestore(); }
   });
 
-  it.each(['ink', 'verification'] as const)('keeps the lesson open after failed %s and permits an explicit retry', async failure => {
+  it.each(['ink', 'verification'] as const)('ends the class despite failed %s, reporting the incomplete archive', async failure => {
     if (failure === 'ink') vi.mocked(flushClassAnnotations).mockRejectedValueOnce(new Error('Последние записи не сохранены'));
     else vi.mocked(completedLessonApi.list).mockResolvedValueOnce([]);
-    const onEndForAll = vi.fn();
+    const onEndForAll = vi.fn(async (archive: Promise<boolean>) => { expect(await archive).toBe(false); });
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     try {
       mount(true, { onEndForAll });
       await screen.findByRole('button', { name: /Анна/ });
       fireEvent.click(screen.getByRole('button', { name: 'Завершить урок для всех' }));
-      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Выход отложен'));
-      expect(onEndForAll).not.toHaveBeenCalled();
-      expect(screen.getByTestId('board-board-1')).toHaveAttribute('data-active', 'true');
-      expect(screen.getByRole('button', { name: 'Завершить урок для всех' })).toBeEnabled();
-      if (failure === 'ink') expect(exportBoardPdf).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: 'Завершить урок для всех' }));
       await waitFor(() => expect(onEndForAll).toHaveBeenCalledOnce());
-      expect(flushClassAnnotations).toHaveBeenCalledTimes(2);
+      expect(await onEndForAll.mock.calls[0][0]).toBe(false);
+      if (failure === 'ink') expect(exportBoardPdf).not.toHaveBeenCalled();
+    } finally { confirm.mockRestore(); }
+  });
+
+  it('sends End after a bounded wait even if PDF verification hangs', async () => {
+    let verify!: (docs: Awaited<ReturnType<typeof completedLessonApi.list>>) => void;
+    vi.mocked(completedLessonApi.list).mockImplementationOnce(() => new Promise(resolve => { verify = resolve; }));
+    const onEndForAll = vi.fn((_archive: Promise<boolean>) => undefined);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      mount(true, { onEndForAll });
+      await screen.findByRole('button', { name: /Анна/ });
+      vi.useFakeTimers();
+      fireEvent.click(screen.getByRole('button', { name: 'Завершить урок для всех' }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(7999); });
+      expect(onEndForAll).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(onEndForAll).toHaveBeenCalledOnce();
+      await act(async () => {
+        verify(['board-1', 'personal-alice'].map(boardId => ({
+          id: boardId, classId: 'c1', boardId, filename: 'board.pdf', savedAt: '',
+        })));
+        expect(await onEndForAll.mock.calls[0][0]).toBe(true);
+      });
     } finally { confirm.mockRestore(); }
   });
 

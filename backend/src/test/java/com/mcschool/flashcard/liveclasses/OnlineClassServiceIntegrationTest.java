@@ -1094,12 +1094,20 @@ class OnlineClassServiceIntegrationTest extends AbstractIntegrationTest {
     void endIsFinalEvenIfMediaTeardownNeedsARetry() {
         OnlineClass room = materialize(); service.start(teacherPrincipal, room.getId());
         doThrow(new MediaProviderException("unavailable")).when(mediaProvider).closeRoom(anyString());
-        service.end(teacherPrincipal, room.getId());
+        var ended = service.end(teacherPrincipal, room.getId());
+        assertThat(ended.status()).isEqualTo(OnlineClassStatus.ENDED);
         assertThat(classRepository.findById(room.getId()).orElseThrow().isMediaClosePending()).isTrue();
         assertThat(service.get(studentPrincipal, room.getId()).entryState()).isEqualTo("ENDED");
+        verify(mediaProvider, never()).closeRoom(room.getRoomName());
+        assertThat(service.end(teacherPrincipal, room.getId()).actualEndAt()).isEqualTo(ended.actualEndAt());
+        service.reconcileIdleSession(room.getId());
+        assertThat(classRepository.findById(room.getId()).orElseThrow().isMediaClosePending()).isTrue();
         org.mockito.Mockito.doNothing().when(mediaProvider).closeRoom(anyString());
         service.reconcileIdleSession(room.getId());
         assertThat(classRepository.findById(room.getId()).orElseThrow().isMediaClosePending()).isFalse();
+        service.end(teacherPrincipal, room.getId());
+        assertThat(classRepository.findById(room.getId()).orElseThrow().isMediaClosePending()).isFalse();
+        verify(mediaProvider, times(2)).closeRoom(room.getRoomName());
     }
 
 }
