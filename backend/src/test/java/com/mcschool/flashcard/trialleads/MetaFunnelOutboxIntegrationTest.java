@@ -76,6 +76,7 @@ class MetaFunnelOutboxIntegrationTest {
         jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V38__create_trial_leads_table.sql")));
         jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V40__add_trial_lead_client_id.sql")));
         jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V98__meta_funnel_outbox.sql")));
+        jdbc.execute("ALTER TABLE trial_leads ADD COLUMN contact_channel VARCHAR(40)");
         id = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO trial_leads(id,tracking_token,phone,status,meta_marketing_consent,meta_event_source_url)

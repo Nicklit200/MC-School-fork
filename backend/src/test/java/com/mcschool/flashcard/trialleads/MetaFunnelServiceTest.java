@@ -82,6 +82,18 @@ class MetaFunnelServiceTest {
         assertEquals("website", sent.path("action_source").asString());
     }
 
+    @Test void whatsappLeadUsesChatSourceAndHashesPhone() {
+        var whatsapp=new MetaFunnelService.LeadMatch(null,"+4915123456789",lead.fbp(),lead.fbc(),
+                lead.sourceUrl(),null,null,true,"WHATSAPP");
+        var initial=new MetaFunnelService.PendingEvent(id,"Lead",MetaFunnelService.eventId(id,"Lead"),
+                Instant.parse("2026-11-18T06:06:04Z"),null);
+        var sent=mapper.valueToTree(service(request -> new MetaFunnelService.MetaResponse(200,"{}"))
+                .payload(initial,whatsapp)).path("data").get(0);
+        assertEquals("chat",sent.path("action_source").asString());
+        assertEquals("Lead",sent.path("event_name").asString());
+        assertEquals(MetaFunnelService.sha256("4915123456789"),sent.path("user_data").path("ph").get(0).asString());
+        assertFalse(sent.path("user_data").has("client_user_agent"));
+    }
     @Test void sanitizesMetaResponseRatherThanLoggingApiMessages() {
         var response = mapper.readTree("""
                 {"error":{"code":190,"error_subcode":463,"message":"SECRET_TOKEN parent@example.com",
