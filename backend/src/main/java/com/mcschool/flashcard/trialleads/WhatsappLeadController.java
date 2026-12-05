@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -26,33 +27,117 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1")
 public class WhatsappLeadController {
     private final JdbcTemplate jdbc;
-    public WhatsappLeadController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final MetaFunnelService metaFunnelService;
+    public WhatsappLeadController(JdbcTemplate jdbc, MetaFunnelService metaFunnelService) {
+        this.jdbc = jdbc;
+        this.metaFunnelService = metaFunnelService;
+    }
 
     // Form-encoded POST supports sendBeacon on mobile without a CORS preflight.
-    // No phone, marketing identifiers, IP or Meta event is collected here.
+    // Only explicit opt-in permits attribution; never collect a phone or send Meta events here.
     @PostMapping("/public/whatsapp-attempts")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
     public void capture(@RequestParam UUID id, @RequestParam(required=false) String sessionId,
             @RequestParam(required=false) String grade, @RequestParam(required=false) String schoolType,
             @RequestParam(required=false) String subject, @RequestParam(required=false) String goal,
-            @RequestParam(required=false) String priority) {
+            @RequestParam(required=false) String priority,
+            @RequestParam(required=false) Boolean marketingConsent,
+            @RequestParam(required=false) String fbp,
+            @RequestParam(required=false) String fbc,
+            @RequestParam(required=false) String eventSourceUrl,
+            @RequestParam(required=false) Boolean revokeConsent) {
         String session = bounded(sessionId, 80);
+        if (Boolean.TRUE.equals(revokeConsent)) {
+            if (!validSession(session)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Missing consent session");
+            revoke(session);
+            return;
+        }
+        // Consent comes from the visitor at the click, not from an administrator.
+        String sourceUrl = Boolean.TRUE.equals(marketingConsent) && validSession(session)
+                ? whatsappSourceUrl(eventSourceUrl) : null;
+        boolean consented = sourceUrl != null;
         // No consented session ID: retain only the anonymous contact action.
         jdbc.update("""
-                INSERT INTO whatsapp_lead_attempts (id,session_id,grade,school_type,subject,goal,priority,evidence)
-                VALUES (COALESCE(md5('whatsapp:' || CAST(? AS VARCHAR))::uuid, ?), ?, ?, ?, ?, ?, ?, 'CLICK')
+                INSERT INTO whatsapp_lead_attempts (id,session_id,grade,school_type,subject,goal,priority,evidence,
+                    meta_marketing_consent,meta_fbp,meta_fbc,meta_event_source_url,meta_consent_at)
+                VALUES (COALESCE(md5('whatsapp:' || CAST(? AS VARCHAR))::uuid, ?), ?, ?, ?, ?, ?, ?, 'CLICK',
+                    ?,?,?,?,CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE NULL END)
                 ON CONFLICT (id) DO UPDATE SET
                     grade=COALESCE(EXCLUDED.grade,whatsapp_lead_attempts.grade),
                     school_type=COALESCE(EXCLUDED.school_type,whatsapp_lead_attempts.school_type),
                     subject=COALESCE(EXCLUDED.subject,whatsapp_lead_attempts.subject),
                     goal=COALESCE(EXCLUDED.goal,whatsapp_lead_attempts.goal),
                     priority=COALESCE(EXCLUDED.priority,whatsapp_lead_attempts.priority),
+                    meta_marketing_consent=CASE WHEN whatsapp_lead_attempts.meta_revoked_at IS NULL
+                        THEN whatsapp_lead_attempts.meta_marketing_consent OR EXCLUDED.meta_marketing_consent ELSE FALSE END,
+                    meta_fbp=CASE WHEN whatsapp_lead_attempts.meta_revoked_at IS NULL
+                        THEN COALESCE(whatsapp_lead_attempts.meta_fbp,EXCLUDED.meta_fbp) ELSE NULL END,
+                    meta_fbc=CASE WHEN whatsapp_lead_attempts.meta_revoked_at IS NULL
+                        THEN COALESCE(whatsapp_lead_attempts.meta_fbc,EXCLUDED.meta_fbc) ELSE NULL END,
+                    meta_event_source_url=CASE WHEN whatsapp_lead_attempts.meta_revoked_at IS NULL
+                        THEN COALESCE(whatsapp_lead_attempts.meta_event_source_url,EXCLUDED.meta_event_source_url) ELSE NULL END,
+                    meta_consent_at=CASE WHEN whatsapp_lead_attempts.meta_revoked_at IS NULL
+                        THEN COALESCE(EXCLUDED.meta_consent_at,whatsapp_lead_attempts.meta_consent_at) ELSE NULL END,
                     evidence='CLICK', updated_at=CURRENT_TIMESTAMP
                 WHERE whatsapp_lead_attempts.decision='PENDING'
                 """, session, id, session, session==null?null:bounded(grade,80),
                 session==null?null:bounded(schoolType,120), session==null?null:bounded(subject,120),
-                session==null?null:bounded(goal,500), session==null?null:bounded(priority,500));
+                session==null?null:bounded(goal,500), session==null?null:bounded(priority,500),
+                consented,consented?TrialLeadController.metaIdentifier(bounded(fbp,500),false):null,
+                consented?TrialLeadController.metaIdentifier(bounded(fbc,500),true):null,
+                sourceUrl,consented);
     }
+
+    private void revoke(String session) {
+        // A tombstone prevents a delayed/retried click from restoring revoked consent.
+        jdbc.update("""
+                INSERT INTO whatsapp_lead_attempts(id,session_id,evidence,meta_revoked_at)
+                VALUES (md5('whatsapp:' || CAST(? AS VARCHAR))::uuid,?,'CLICK',CURRENT_TIMESTAMP)
+                ON CONFLICT (id) DO UPDATE SET meta_marketing_consent=FALSE,meta_fbp=NULL,
+                    meta_fbc=NULL,meta_event_source_url=NULL,meta_consent_at=NULL,
+                    meta_revoked_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP
+                """,session,session);
+        jdbc.update("""
+                UPDATE trial_leads l SET meta_marketing_consent=FALSE,meta_fbp=NULL,meta_fbc=NULL,
+                    meta_event_source_url=NULL,updated_at=CURRENT_TIMESTAMP
+                FROM whatsapp_lead_attempts a
+                WHERE a.session_id=? AND a.lead_id=l.id AND l.client_id=a.session_id
+                    AND l.contact_channel='WHATSAPP'
+                """,session);
+    }
+
+    private static boolean validSession(String session) {
+        if (session==null) return false;
+        try { return UUID.fromString(session).toString().equalsIgnoreCase(session); }
+        catch (IllegalArgumentException ex) { return false; }
+    }
+
+    static String whatsappSourceUrl(String raw) {
+        String safe=TrialLeadController.eventSourceUrl(raw);
+        if (safe==null) return null;
+        URI uri=URI.create(safe);
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getPort()!=-1) return null;
+        return ("mindcrafti.de".equalsIgnoreCase(uri.getHost()) ||
+                "www.mindcrafti.de".equalsIgnoreCase(uri.getHost())) ? safe : null;
+    }
+
+    private MetaAttempt consentedAttribution(Attempt attempt) {
+        if (attempt==null || !"CLICK".equals(attempt.evidence()) || !validSession(attempt.sessionId())) return null;
+        // The confirmation transaction already holds the attempt row lock.
+        var matches=jdbc.query("""
+                SELECT meta_fbp,meta_fbc,meta_event_source_url
+                FROM whatsapp_lead_attempts
+                WHERE id=? AND meta_marketing_consent AND meta_revoked_at IS NULL
+                    AND meta_consent_at > CURRENT_TIMESTAMP - INTERVAL '7 days'
+                    AND meta_consent_at <= CURRENT_TIMESTAMP
+                """,(rs,n)->new MetaAttempt(rs.getString("meta_fbp"),rs.getString("meta_fbc"),
+                rs.getString("meta_event_source_url")),attempt.id());
+        if (matches.isEmpty() || whatsappSourceUrl(matches.get(0).sourceUrl())==null) return null;
+        return matches.get(0);
+    }
+
+    private record MetaAttempt(String fbp,String fbc,String sourceUrl) {}
 
     private static final String ATTEMPTS = """
             SELECT a.id,a.session_id,a.evidence,a.decision,a.lead_id,a.created_at,
@@ -87,7 +172,7 @@ public class WhatsappLeadController {
     }
 
     // Also accepts an inbound chat without a recorded click. Admin provides the real phone.
-    // Do not infer consent or enqueue advertising events from the admin's browser.
+    // Only stored visitor consent can authorize Meta; never use the admin's browser.
     @PostMapping("/admin/trial-leads/whatsapp-confirm")
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
@@ -140,21 +225,31 @@ public class WhatsappLeadController {
             Instant time=request.createdAt()!=null?request.createdAt():attempt!=null?attempt.createdAt():Instant.now();
             if(time.isAfter(Instant.now().plusSeconds(300))) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Date is in the future");
             UUID id=UUID.randomUUID();
+            UUID trackingToken=UUID.randomUUID();
+            MetaAttempt attribution=consentedAttribution(attempt);
+            boolean consented=attribution!=null;
             String source=first(attempt==null?null:attempt.source(),visit==null?null:visit.source(),
                     bounded(request.source(),500),"WhatsApp (вручную)");
             int changed=jdbc.update("""
                     INSERT INTO trial_leads(id,tracking_token,phone,grade,school_type,subject,goal,priority,
-                        source,status,client_id,created_at,contact_channel,meta_marketing_consent)
-                    VALUES (?,?,?,?,?,?,?,?,?,'CONTACTED',?,?,'WHATSAPP',FALSE)
+                        source,status,client_id,created_at,contact_channel,meta_marketing_consent,
+                        meta_fbp,meta_fbc,meta_event_source_url)
+                    VALUES (?,?,?,?,?,?,?,?,?,'CONTACTED',?,?,'WHATSAPP',?,?,?,?)
                     ON CONFLICT DO NOTHING
-                    """,id,UUID.randomUUID(),phone,
+                    """,id,trackingToken,phone,
                     first(bounded(request.grade(),80),attempt==null?null:attempt.grade(),visit==null?null:visit.grade()),
                     first(bounded(request.schoolType(),120),attempt==null?null:attempt.schoolType(),visit==null?null:visit.schoolType()),
                     first(bounded(request.subject(),120),attempt==null?null:attempt.subject(),visit==null?null:visit.subject()),
                     first(bounded(request.goal(),500),attempt==null?null:attempt.goal(),visit==null?null:visit.goal()),
                     first(bounded(request.priority(),500),attempt==null?null:attempt.priority(),visit==null?null:visit.priority()),
-                    source,session,Timestamp.from(time));
-            if(changed==1) { existing=new Existing(id,phone,"CONTACTED"); created=true; }
+                    source,session,Timestamp.from(time),consented,
+                    consented?attribution.fbp():null,consented?attribution.fbc():null,
+                    consented?attribution.sourceUrl():null);
+            if(changed==1) {
+                existing=new Existing(id,phone,"CONTACTED");
+                created=true;
+                if (consented) metaFunnelService.recordLead(id,trackingToken);
+            }
             else {
                 existing=findBySession(session);
                 if(existing==null || !phone.equals(existing.phone()))

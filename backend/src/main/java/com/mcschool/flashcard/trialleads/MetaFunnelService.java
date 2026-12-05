@@ -211,12 +211,12 @@ public class MetaFunnelService {
             if (claimed == 0) return;
             List<LeadMatch> matches = jdbc.query("""
                     SELECT email,phone,meta_fbp,meta_fbc,meta_event_source_url,meta_client_ip,
-                           meta_user_agent,meta_marketing_consent
+                           meta_user_agent,meta_marketing_consent,contact_channel
                     FROM trial_leads WHERE id=?
                     """, (rs, row) -> new LeadMatch(rs.getString("email"), rs.getString("phone"),
                     rs.getString("meta_fbp"), rs.getString("meta_fbc"), rs.getString("meta_event_source_url"),
                     rs.getString("meta_client_ip"), rs.getString("meta_user_agent"),
-                    rs.getBoolean("meta_marketing_consent")), event.leadId());
+                    rs.getBoolean("meta_marketing_consent"),rs.getString("contact_channel")), event.leadId());
             if (matches.isEmpty() || !matches.get(0).consent()) {
                 finishWithoutSending(event, "SUPPRESSED", "marketing_consent_missing");
                 return;
@@ -277,9 +277,12 @@ public class MetaFunnelService {
         putIfPresent(userData, "fbc", lead.fbc());
         putIfPresent(userData, "client_ip_address", lead.clientIp());
         putIfPresent(userData, "client_user_agent", lead.userAgent());
+        // A confirmed WhatsApp message is a chat conversion, not a browser form submission.
+        String actionSource = "WHATSAPP".equals(lead.contactChannel())
+                ? ("Lead".equals(event.eventName()) ? "chat" : "system_generated") : "website";
         Map<String, Object> serverEvent = Map.of(
                 "event_name", event.eventName(), "event_id", event.eventId(),
-                "event_time", event.occurredAt().getEpochSecond(), "action_source", "website",
+                "event_time", event.occurredAt().getEpochSecond(), "action_source", actionSource,
                 "event_source_url", lead.sourceUrl(), "user_data", userData);
         Map<String, Object> payload = new HashMap<>();
         payload.put("data", List.of(serverEvent));
@@ -375,7 +378,12 @@ public class MetaFunnelService {
 
     record PendingEvent(UUID leadId, String eventName, String eventId, Instant occurredAt, String testEventCode) {}
     record LeadMatch(String email, String phone, String fbp, String fbc, String sourceUrl,
-                     String clientIp, String userAgent, boolean consent) {}
+                     String clientIp, String userAgent, boolean consent, String contactChannel) {
+        LeadMatch(String email,String phone,String fbp,String fbc,String sourceUrl,
+                String clientIp,String userAgent,boolean consent) {
+            this(email,phone,fbp,fbc,sourceUrl,clientIp,userAgent,consent,null);
+        }
+    }
     record MetaResponse(int statusCode, String body) {}
     @FunctionalInterface interface Transport { MetaResponse send(HttpRequest request) throws Exception; }
 }

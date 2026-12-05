@@ -32,7 +32,7 @@ jobs:
           cache: maven
       - name: Validate normalization, outbox and PostgreSQL concurrency
         working-directory: backend
-        run: ./mvnw -B -ntp -Dtest=MetaFunnelServiceTest,MetaFunnelOutboxIntegrationTest,TrialLeadFunnelControllerTest test
+        run: ./mvnw -B -ntp -Dtest=MetaFunnelServiceTest,MetaFunnelOutboxIntegrationTest,TrialLeadFunnelControllerTest,WhatsappLeadControllerTest test
       - name: Require PostgreSQL integration tests to run
         shell: bash
         run: |
