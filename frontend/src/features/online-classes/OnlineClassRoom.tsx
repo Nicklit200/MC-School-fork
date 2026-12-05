@@ -25,6 +25,9 @@ import type { ClassFeatureState, OnlineClassConnection } from '../../api/onlineC
 import { ChatPanel } from './ChatPanel';
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { categorizeLiveKitError, type LiveKitErrorCategory } from './livekitDiagnostics';
+import { ConnectionDiagnostics } from './ConnectionDiagnostics';
+import { attachBrowserConnectionDiagnostics, disconnectCategory, recordConnectionDiagnostic } from './connectionDiagnostics';
+import { getAccessToken as getDiagnosticAccessToken } from '../../api/client';
 import { ALL_STUDENT_BOARDS_ID, BoardSwitcher } from './BoardSwitcher';
 import { SHARED_BOARD_ID, personalBoardId, personalBoardOwner, personalWorkbookBoardId, isPersonalWorkbookBoard } from './boards';
 import { useStudentRoster } from './useStudentRoster';
@@ -1046,6 +1049,9 @@ export function OnlineClassRoom({
   onStateChanged?: () => void;
 }) {
   const connectedSinceMount = useRef(false);
+  const diagnosticToken = getDiagnosticAccessToken();
+  useEffect(() => attachBrowserConnectionDiagnostics(classId, currentUserId, diagnosticToken),
+    [classId, currentUserId, diagnosticToken]);
   return (
     <LiveKitRoom
       serverUrl={connection.serverUrl}
@@ -1062,6 +1068,7 @@ export function OnlineClassRoom({
       options={{ adaptiveStream: true, dynacast: true }}
       onConnected={() => {
         connectedSinceMount.current = true;
+        recordConnectionDiagnostic(classId, currentUserId, diagnosticToken, 'CONNECTED');
       }}
       onError={(error) => {
         // Send a category only, never the provider's raw potentially sensitive
@@ -1080,11 +1087,13 @@ export function OnlineClassRoom({
       onDisconnected={(reason) => {
         // Code 0 means UNKNOWN, not a confirmed network or permission error.
         // Track whether LiveKit ever reached connected state for diagnosis.
+        recordConnectionDiagnostic(classId, currentUserId, diagnosticToken, disconnectCategory(reason));
         onConnectionLost(reason == null ? undefined : String(reason), connectedSinceMount.current);
       }}
       data-lk-theme="default"
       className="online-class-room online-class-room--original-v3"
     >
+      <ConnectionDiagnostics classId={classId} userId={currentUserId} token={diagnosticToken} />
       <RoomBody
         classId={classId}
         lessonTitle={lessonTitle}
