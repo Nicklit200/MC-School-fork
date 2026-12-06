@@ -185,11 +185,45 @@ test.describe('Android finger scrolling', () => {
   test.use({ isMobile: true, hasTouch: true,
     userAgent: 'Mozilla/5.0 (Linux; Android 13; Browser Fixture) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36' });
 
-  test('one finger scrolls over a worksheet without drawing on it', async ({ page }) => {
+  test('by default a touch stylus writes and two fingers scroll without drawing', async ({ page }) => {
+    // Many Android styluses arrive as touch, so until a real pen is seen one
+    // touch writes. Scrolling then uses two fingers and must leave no ink.
     await openHomework(page, { viewport: { width: 412, height: 800 } });
     const canvas = page.getByTestId('homework-ink-0');
     await canvas.scrollIntoViewIfNeeded();
     await expect(canvas).toHaveCSS('opacity', '1');
+    await toolbar(page).getByRole('button', { name: 'Stift', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Mit dem Finger zeichnen', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    const box = await canvas.boundingBox();
+    const startY = Math.min(box.y + box.height * 0.85, 700);
+    const endY = Math.max(box.y + box.height * 0.1, 140);
+    const x = box.x + box.width * 0.5;
+    const before = await page.evaluate(() => window.scrollY);
+    const input = await page.context().newCDPSession(page);
+    const fingers = y => [{ x: x - 50, y, id: 1 }, { x: x + 50, y, id: 2 }];
+    await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(startY) });
+    for (let step = 1; step <= 10; step++) {
+      await input.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(startY + (endY - startY) * step / 10) });
+      await page.waitForTimeout(20);
+    }
+    await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 80);
+    const hasInk = await page.getByRole('region', { name: 'Seite 1', exact: true }).locator('canvas').first()
+      .evaluate(node => node.getContext('2d').getImageData(0, 0, node.width, node.height).data
+        .some((value, index) => index % 4 === 3 && value > 0));
+    expect(hasInk).toBe(false);
+    await input.detach();
+  });
+
+  test('in stylus mode one finger scrolls over a worksheet without drawing on it', async ({ page }) => {
+    await openHomework(page, { viewport: { width: 412, height: 800 } });
+    const canvas = page.getByTestId('homework-ink-0');
+    await canvas.scrollIntoViewIfNeeded();
+    await expect(canvas).toHaveCSS('opacity', '1');
+    await toolbar(page).getByRole('button', { name: 'Stift', exact: true }).click();
+    await page.locator('.board-toolbar__input-mode').getByRole('button', { name: 'Stift', exact: true }).click();
+    await page.keyboard.press('Escape');
     await expect(toolbar(page)).toHaveCount(1);
     const box = await canvas.boundingBox();
     const startY = Math.min(box.y + box.height * 0.85, 700);
