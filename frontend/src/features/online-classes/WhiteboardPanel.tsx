@@ -547,7 +547,8 @@ export function WhiteboardPanel({
       scroll: previousScroll, origin,
       railWidth: documentRailWidth(baseRailWidth, viewport.width, zoom), nextRailWidth,
       anchor: { x: anchor.x - rect.left, y: anchor.y - rect.top }, pan,
-      maxScroll: documentScrollBounds({ width: nextRailWidth, height: nextRailHeight }, viewport) });
+      maxScroll: documentScrollBounds({ width: nextRailWidth, height: nextRailHeight }, viewport),
+      page: { width: baseRailWidth * nextZoom, viewportWidth: viewport.width } });
     if (nextZoom === zoom && scroll.left === previousScroll.left && scroll.top === previousScroll.top) return;
     if (nextZoom === zoom && !pendingDocumentScroll.current && documentFrameRequest.current === null) {
       root.scrollLeft = scroll.left;

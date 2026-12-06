@@ -44,8 +44,14 @@ export class TwoFingerNavigation {
     if (this.intent === 'pending' && (coherent || initial.every((point, index) => distance(point, points[index]) >= 2))) {
       const initialSpan = distance(...initial), spanChange = Math.abs(distance(...points) - initialSpan);
       const translation = distance(midpoint(...initial), midpoint(...points));
-      if (spanChange >= Math.max(12, initialSpan * .06) && spanChange > translation * 1.5) this.intent = 'pinch';
-      else if (translation >= 4) this.intent = 'pan';
+      // Fingers moving apart or together, along the line between them, are a
+      // pinch however wide they started. Pointer Events report one finger at a
+      // time, so the midpoint seems to move by half a step: never call that a pan.
+      const moved = initial.map((point, index) => ({ x: points[index].x - point.x, y: points[index].y - point.y }));
+      const opposite = moved[0].x * moved[1].x + moved[0].y * moved[1].y < 0;
+      if (spanChange >= 12 && (opposite
+        || (spanChange >= Math.max(12, initialSpan * .06) && spanChange > translation * 1.5))) this.intent = 'pinch';
+      else if (translation >= 4 && !opposite) this.intent = 'pan';
     }
     this.previous = points.map(point => ({ ...point })) as [Point, Point];
     if (this.intent === 'pending') return { scale: 1, anchor: midpoint(...initial), pan: { x: 0, y: 0 } };

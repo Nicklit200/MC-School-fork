@@ -47,4 +47,28 @@ describe('two-finger navigation intent', () => {
     navigation.begin([{ x: 100, y: 200 }, { x: 300, y: 200 }]);
     expect(navigation.update([{ x: 0, y: 200 }, { x: 400, y: 200 }], true).scale).toBe(2);
   });
+
+  it('recognizes a slow inward pinch of widely spread fingers reported one finger at a time', () => {
+    // iPad zoomed to 500%: fingers start 600 px apart and close 10 px per packet.
+    const navigation = new TwoFingerNavigation();
+    navigation.begin([{ x: 300, y: 450 }, { x: 900, y: 450 }]);
+    let left = 300, right = 900, scale = 1;
+    for (let step = 0; step < 6; step++) {
+      left += 10; scale *= navigation.update([{ x: left, y: 450 }, { x: right, y: 450 }]).scale;
+      right -= 10; scale *= navigation.update([{ x: left, y: 450 }, { x: right, y: 450 }]).scale;
+    }
+    expect(scale).toBeCloseTo(480 / 600, 5);
+  });
+
+  it('still treats a two-finger swipe reported one finger at a time as a pan', () => {
+    const navigation = new TwoFingerNavigation();
+    navigation.begin([{ x: 300, y: 450 }, { x: 900, y: 450 }]);
+    let top = 450, scale = 1;
+    for (let step = 0; step < 6; step++) {
+      scale *= navigation.update([{ x: 300, y: top + 10 }, { x: 901, y: top }]).scale;
+      top += 10;
+      scale *= navigation.update([{ x: 300, y: top }, { x: 899, y: top }]).scale;
+    }
+    expect(scale).toBe(1);
+  });
 });
