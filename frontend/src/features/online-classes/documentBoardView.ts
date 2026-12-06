@@ -82,8 +82,29 @@ export function documentScrollBounds(rail: { width: number; height: number }, vi
   return { left: Math.max(0, rail.width - viewport.width), top: Math.max(0, rail.height - viewport.height) };
 }
 
-/** A pinch is laid out for real once the fingers rest this long (or lift). */
-export const DOCUMENT_COMMIT_IDLE_MS = 120;
+/** A pinch is laid out for real when the fingers lift. Laying out under
+ * moving fingers stutters, so only a long, still hold sharpens it earlier. */
+export const DOCUMENT_COMMIT_IDLE_MS = 1500;
+
+/** How long a rubber-banded page takes to spring back to the zoom limit. */
+export const ZOOM_SPRING_MS = 260;
+
+/**
+ * Extra visual scale for a pinch past the zoom limits, like a notebook app's
+ * rubber band: the page yields less and less, then springs back on release.
+ * `ratio` is the unclamped zoom divided by the clamped zoom.
+ */
+export function zoomRubberBand(ratio: number): number {
+  if (!Number.isFinite(ratio) || ratio <= 0 || Math.abs(ratio - 1) < 1e-6) return 1;
+  return Math.min(1.2, Math.max(0.8, ratio ** 0.35));
+}
+
+/** Scales an already transformed rail about a client point, as one transform. */
+export function overshootRailTransform(base: { x: number; y: number; scale: number }, scale: number,
+  anchor: { x: number; y: number }, railLayout: { x: number; y: number }) {
+  return { x: scale * base.x + (1 - scale) * (anchor.x - railLayout.x),
+    y: scale * base.y + (1 - scale) * (anchor.y - railLayout.y), scale: scale * base.scale };
+}
 
 /**
  * The CSS transform (origin at the rail's top left) that makes the rail, laid

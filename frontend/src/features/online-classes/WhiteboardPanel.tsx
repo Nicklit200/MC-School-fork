@@ -29,7 +29,7 @@ import {
 } from './boardView';
 import { isPersonalBoard, personalBoardOwner, isPersonalWorkbookBoard } from './boards';
 import { VIEW_TOPIC, viewEvent, type DocumentViewport, type StudentViewSnapshot } from './events';
-import { compactPageReviewColumns, DOCUMENT_COMMIT_IDLE_MS, documentPageSize, documentPreviewTransform, documentRailWidth, documentScrollBounds, zoomDocumentScroll, type DocumentScroll } from './documentBoardView';
+import { compactPageReviewColumns, DOCUMENT_COMMIT_IDLE_MS, documentPageSize, documentPreviewTransform, documentRailWidth, documentScrollBounds, overshootRailTransform, ZOOM_SPRING_MS, zoomDocumentScroll, zoomRubberBand, type DocumentScroll } from './documentBoardView';
 import { wheelZoomScale } from './wheelGesture';
 import { TwoFingerNavigation, type DocumentGesture } from './documentGesture';
 import { isPalmContact } from './inputPolicy';
@@ -214,16 +214,67 @@ export function WhiteboardPanel({
   const appliedDocumentRevision = useRef(0);
   // While fingers pinch, the rail is only scaled on the GPU (like GoodNotes):
   // re-laying out every page and canvas per frame made zooming lag far behind
-  // the fingers. The real zoom is committed once the gesture rests or ends.
+  // the fingers. The real zoom is committed once the fingers lift.
   const livePreview = useRef<{ zoom: number; scroll: DocumentScroll; railWidth: number } | null>(null);
   const documentCommitTimer = useRef<number | null>(null);
   /** Touches on the screen anywhere; only a live finger gesture uses the preview. */
   const fingersDown = useRef(0);
+  /** The unclamped zoom of the fingers, and the rubber-band scale past the limits. */
+  const gestureRawZoom = useRef<number | null>(null);
+  const overshoot = useRef({ scale: 1, anchor: { x: 0, y: 0 } });
+  const springFrame = useRef<number | null>(null);
+  const railTransform = useRef({ x: 0, y: 0, scale: 1 });
+  const baseRailWidthRef = useRef(0);
+  /**
+   * Paints the rail as the live preview (if any) composed with the rubber band
+   * about the fingers. Recomputed from the current layout on every call, so a
+   * commit in the middle of a spring-back does not make the page jump.
+   */
+  const paintRail = useCallback(() => {
+    const rail = railRef.current, root = scrollRef.current;
+    if (!rail || !root) return;
+    let value = { x: 0, y: 0, scale: 1 };
+    const base = livePreview.current, target = pendingDocumentScroll.current;
+    if (base && target) {
+      const viewportWidth = readScrollViewport(root).width;
+      value = documentPreviewTransform(base, { zoom: documentZoomRef.current, scroll: target,
+        railWidth: documentRailWidth(baseRailWidthRef.current, viewportWidth, documentZoomRef.current) });
+    }
+    const band = overshoot.current;
+    if (band.scale !== 1) {
+      // Where the rail would sit without any transform, in client pixels.
+      const rect = rail.getBoundingClientRect(), applied = railTransform.current;
+      value = overshootRailTransform(value, band.scale, band.anchor, { x: rect.left - applied.x, y: rect.top - applied.y });
+    }
+    railTransform.current = value;
+    if (value.scale === 1 && value.x === 0 && value.y === 0) {
+      rail.style.transform = ''; rail.style.transformOrigin = ''; rail.style.willChange = '';
+    } else {
+      rail.style.transformOrigin = '0 0';
+      rail.style.transform = `translate(${value.x}px, ${value.y}px) scale(${value.scale})`;
+    }
+  }, []);
+  const stopSpring = useCallback(() => {
+    if (springFrame.current !== null) window.cancelAnimationFrame(springFrame.current);
+    springFrame.current = null;
+  }, []);
+  /** Springs a rubber-banded page back to the zoom limit, easing out. */
+  const springBack = useCallback(() => {
+    stopSpring();
+    const from = overshoot.current.scale, anchor = overshoot.current.anchor, started = performance.now();
+    if (from === 1) return;
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - started) / ZOOM_SPRING_MS), eased = 1 - (1 - progress) ** 3;
+      overshoot.current = { scale: progress >= 1 ? 1 : from + (1 - from) * eased, anchor };
+      paintRail();
+      springFrame.current = progress >= 1 ? null : window.requestAnimationFrame(step);
+    };
+    springFrame.current = window.requestAnimationFrame(step);
+  }, [paintRail, stopSpring]);
   const clearLivePreview = useCallback(() => {
     livePreview.current = null;
-    const rail = railRef.current;
-    if (rail) { rail.style.transform = ''; rail.style.transformOrigin = ''; rail.style.willChange = ''; }
-  }, []);
+    paintRail();
+  }, [paintRail]);
   const cancelDocumentFrame = useCallback(() => {
     if (documentFrameRequest.current !== null) window.cancelAnimationFrame(documentFrameRequest.current);
     documentFrameRequest.current = null;
@@ -472,6 +523,7 @@ export function WhiteboardPanel({
     pageAspects[index] ?? (sourceAspect && Number.isFinite(sourceAspect) && sourceAspect > 0 ? sourceAspect : A4_PORTRAIT_ASPECT))),
   [pages.count, paperLayoutWidth, fitHeight, pageAspects, sourceAspect]);
   const baseRailWidth = Math.max(...basePageSizes.map(size => size.width), compactColumns?.paperWidth ?? 0) + reviewExtra;
+  baseRailWidthRef.current = baseRailWidth;
   const baseRailHeight = useMemo(() => basePageSizes.reduce((sum, size) => sum + size.height, 0)
     + 24 * Math.max(0, basePageSizes.length - 1), [basePageSizes]);
   const displayedDocumentZoom = studentView?.layout === 'continuous'
@@ -510,33 +562,41 @@ export function WhiteboardPanel({
     documentFrameRequest.current = window.requestAnimationFrame(() => {
       documentFrameRequest.current = null;
       const root = scrollRef.current, rail = railRef.current, target = pendingDocumentScroll.current;
-      if (!root || !rail || !target) return;
+      if (!root || !rail) return;
       if (penPointers.current.size > 0 || nativePenPages.current.size > 0) { cancelDocumentFrame(); return; }
       // Mouse wheel, buttons and remote views have no fingers to keep up with: lay out right away.
-      if (fingersDown.current === 0) { commitDocumentFrame(); return; }
-      const viewportWidth = readScrollViewport(root).width;
-      const base = livePreview.current ??= { zoom: committedDocumentZoom.current,
+      if (fingersDown.current === 0) { if (target) commitDocumentFrame(); return; }
+      if (target) livePreview.current ??= { zoom: committedDocumentZoom.current,
         scroll: { left: root.scrollLeft, top: root.scrollTop },
-        railWidth: documentRailWidth(baseRailWidth, viewportWidth, committedDocumentZoom.current) };
-      const transform = documentPreviewTransform(base, { zoom: documentZoomRef.current, scroll: target,
-        railWidth: documentRailWidth(baseRailWidth, viewportWidth, documentZoomRef.current) });
-      rail.style.transformOrigin = '0 0';
-      rail.style.transform = `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`;
+        railWidth: documentRailWidth(baseRailWidth, readScrollViewport(root).width, committedDocumentZoom.current) };
+      paintRail();
     });
-  }, [baseRailWidth, cancelDocumentFrame, commitDocumentFrame]);
+  }, [baseRailWidth, cancelDocumentFrame, commitDocumentFrame, paintRail]);
   useEffect(() => {
     const track = (event: TouchEvent) => {
       fingersDown.current = event.touches.length;
+      if (fingersDown.current >= 2 || event.type === 'touchstart') return;
+      // The pinch is over: forget the fingers' unclamped zoom and spring back.
+      gestureRawZoom.current = null;
+      if (overshoot.current.scale !== 1 && springFrame.current === null) springBack();
       if (fingersDown.current === 0 && livePreview.current) commitDocumentFrame();
     };
     const options = { capture: true, passive: true };
     for (const type of ['touchstart', 'touchend', 'touchcancel'] as const) window.addEventListener(type, track, options);
     return () => { for (const type of ['touchstart', 'touchend', 'touchcancel'] as const) window.removeEventListener(type, track, options); };
-  }, [commitDocumentFrame]);
+  }, [commitDocumentFrame, springBack]);
   const applyDocumentGesture = useCallback(({ scale, anchor, pan }: DocumentGesture) => {
     const root = scrollRef.current;
     if (!continuous || locked || !active || !root || penPointers.current.size > 0 || nativePenPages.current.size > 0 || !Number.isFinite(scale) || scale <= 0) return;
-    const zoom = documentZoomRef.current, nextZoom = clampZoom(zoom * scale);
+    const zoom = documentZoomRef.current, fingers = fingersDown.current >= 2;
+    const raw = (fingers ? gestureRawZoom.current ?? zoom : zoom) * scale, nextZoom = clampZoom(raw);
+    gestureRawZoom.current = fingers ? raw : null;
+    if (fingers) {
+      stopSpring();
+      const band = zoomRubberBand(raw / nextZoom), bandChanged = band !== overshoot.current.scale;
+      overshoot.current = { scale: band, anchor: { x: anchor.x, y: anchor.y } };
+      if (bandChanged || band !== 1) scheduleDocumentPreview();
+    }
     const rect = root.getBoundingClientRect(), style = getComputedStyle(root);
     const origin = { x: parseFloat(style.paddingLeft) || 0, y: parseFloat(style.paddingTop) || 0 };
     const viewport = readScrollViewport(root);
@@ -564,7 +624,7 @@ export function WhiteboardPanel({
     if (documentCommitTimer.current !== null) window.clearTimeout(documentCommitTimer.current);
     documentCommitTimer.current = fingersDown.current > 0 ? window.setTimeout(commitDocumentFrame, DOCUMENT_COMMIT_IDLE_MS) : null;
     scheduleDocumentPreview();
-  }, [continuous, locked, active, baseRailWidth, baseRailHeight, commitDocumentFrame, scheduleDocumentPreview]);
+  }, [continuous, locked, active, baseRailWidth, baseRailHeight, commitDocumentFrame, scheduleDocumentPreview, stopSpring]);
   useEffect(() => {
     const root = scrollRef.current;
     if (targetType !== 'WHITEBOARD' || !root) return;
@@ -686,9 +746,10 @@ export function WhiteboardPanel({
         remoteDocumentView.current = null;
       }
     } else if (documentTransform.scroll && documentTransform.revision > appliedDocumentRevision.current) {
-      clearLivePreview();
+      // Scroll first: dropping the preview repaints any spring from this layout.
       root.scrollLeft = documentTransform.scroll.left;
       root.scrollTop = documentTransform.scroll.top;
+      clearLivePreview();
       appliedDocumentRevision.current = documentTransform.revision;
       if (documentGestureRevision.current === documentTransform.revision) pendingDocumentScroll.current = null;
       // Fingers kept moving while this layout committed: preview the rest from the new layout.
