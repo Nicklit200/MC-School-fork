@@ -160,8 +160,7 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
   };
   const hasColor = definition && !['none', 'eraser'].includes(definition.settings);
   const showQuickColors = Boolean(hasColor) && tool !== 'highlighter';
-  const quickColors = (placement: 'island' | 'settings') => showQuickColors && <div
-    className={`board-toolbar__quick-colors board-toolbar__quick-colors--${placement}`}
+  const quickColors = showQuickColors && <div className="board-toolbar__quick-colors"
     role="radiogroup" aria-label={language === 'DE' ? 'Schnellfarben' : 'Быстрые цвета'}>
     {QUICK_COLORS.map(color => {
       const label = language === 'DE' ? color.de : color.ru;
@@ -182,7 +181,7 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
         disabled={!canRedo} onClick={() => { closeMenus(); onRedo(); }}><BoardToolbarIcon name="redo" /></button>
       <span className="board-toolbar__divider" aria-hidden="true" />
       {mainTools.map(renderTool)}
-      {quickColors('island')}
+      {quickColors}
       {(fileAction || onAddPage) && <div className="board-toolbar__file-action"
         onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setFileOpen(false); }}>
         <button ref={fileRef} className={`board-toolbar__tool${fileOpen ? ' is-active' : ''}`} type="button"
@@ -228,7 +227,6 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
     {menuOpen && definition && hasSettings(tool) && <div id={settingsId} className="board-toolbar__settings board-toolbar__menu"
       data-tool={tool} role="group" aria-label={t('onlineClass.board.settings')}>
       <span className="board-toolbar__settings-name">{toolLabel(tool)}</span>
-      {quickColors('settings')}
       {hasColor && <div className="board-toolbar__color-picker">
         <button ref={colorTrigger} type="button" className="board-toolbar__color-trigger" aria-label="Выбрать цвет / Farbe wählen"
           aria-haspopup="dialog" aria-expanded={colorsOpen} aria-controls={paletteId} title="Удерживайте, чтобы выбрать цвет / Für Farbauswahl gedrückt halten"

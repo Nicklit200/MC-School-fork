@@ -52,11 +52,8 @@ export function MicrophoneRecoveryControl() {
   return <div className="online-class-room__mic-recovery">
     <button type="button" disabled={busy || connectionState !== ConnectionState.Connected}
       onClick={() => void restore()}>
-      <svg className="online-class-room__control-icon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-      </svg>
-      <span className="online-class-room__control-label">{busy ? (language === 'DE' ? 'Mikrofon wird geprüft…' : 'Проверяем микрофон…')
-        : (language === 'DE' ? 'Mikrofon neu verbinden' : 'Восстановить микрофон')}</span>
+      {busy ? (language === 'DE' ? 'Mikrofon wird geprüft…' : 'Проверяем микрофон…')
+        : (language === 'DE' ? 'Mikrofon neu verbinden' : 'Восстановить микрофон')}
     </button>
     {result === 'ready' && <span role="status">
       {language === 'DE' ? 'Mikrofonspur verbunden. Prüfen Sie den Ton mit der Lehrkraft.'
