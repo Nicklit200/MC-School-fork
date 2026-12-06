@@ -94,3 +94,23 @@
     width: 44px; min-width: 44px; height: 44px; min-height: 44px;
   }
 }
+
+/* ---------- iPad: notebook layout, like GoodNotes ---------- */
+@media (pointer: coarse) {
+  /* The tool bar is a full-width strip right under the lesson header,
+     instead of an island floating over the page. */
+  .online-class-room.online-class-room--original-v3.lk-room-container {
+    --classroom-toolbar-top: var(--classroom-header-height);
+    --classroom-page-top: calc(var(--classroom-header-height) + 62px);
+  }
+  .whiteboard--original-v3.school-islands-board.whiteboard .whiteboard__topline { left: 0; right: 0; }
+  .whiteboard--original-v3 .whiteboard__topline .board-toolbar.board-toolbar.board-toolbar--original { width: 100%; }
+  .whiteboard--original-v3 .whiteboard__topline .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__island {
+    width: 100%; max-width: none; justify-content: center; gap: 6px;
+    border-width: 1px 0; border-radius: 0; background: #23272b; box-shadow: 0 2px 10px #0003;
+  }
+  .whiteboard--original-v3 .whiteboard__topline .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__settings { top: 60px; }
+
+  /* The page fills the width; only a slim margin stays around it. */
+  .whiteboard--original-v3.whiteboard--fit-width .whiteboard__pages--continuous { padding-left: 10px; padding-right: 10px; }
+}

@@ -54,6 +54,7 @@ import { WhiteboardPageSurface, type PageSurfaceHandle, type PageSurfaceStatus }
 import { PageAnalysisFeedback, useSavedPageAnalyses } from './SavedPageAnalysis';
 import { checkStudentPage } from './useAutomaticPageAnalysis';
 import { useBoardPageLayout } from './useBoardPageLayout';
+import { useCoarsePointer } from './useCoarsePointer';
 import { useAnnotationPageSync } from './useAnnotationPageSync';
 import type { NotebookCameraGeometry } from './notebookCameraGeometry';
 
@@ -390,6 +391,7 @@ export function WhiteboardPanel({
 
   const [pageHeight, setPageHeight] = useState(500);
   const [pageWidth, setPageWidth] = useState(800);
+  const coarsePointer = useCoarsePointer();
   const [pageAspects, setPageAspects] = useState<Record<number, number>>({});
   const aspectCache = useRef<Record<number, number>>({});
   const geometryAnchor = useRef<{ index: number; ratio: number } | null>(null);
@@ -440,9 +442,15 @@ export function WhiteboardPanel({
   const paperLayoutWidth = compactColumns?.paperWidth ?? (showPageAnalysis
     ? Math.max(140, layoutWidth - reviewExtra)
     : layoutWidth);
-  const basePageSizes = useMemo(() => Array.from({ length: pages.count }, (_, index) => documentPageSize(paperLayoutWidth, layoutHeight,
+  // On iPad the scrolling document fits the page width, like a notebook app:
+  // the page fills the screen and the pupil scrolls down instead of writing
+  // on a small letterboxed sheet. Answer checks keep their column on the
+  // right, and the page takes the rest. Followed views keep their own fit.
+  const fitPageWidth = coarsePointer && continuous && !studentView && !compactPreview;
+  const fitHeight = fitPageWidth ? Number.POSITIVE_INFINITY : layoutHeight;
+  const basePageSizes = useMemo(() => Array.from({ length: pages.count }, (_, index) => documentPageSize(paperLayoutWidth, fitHeight,
     pageAspects[index] ?? (sourceAspect && Number.isFinite(sourceAspect) && sourceAspect > 0 ? sourceAspect : A4_PORTRAIT_ASPECT))),
-  [pages.count, paperLayoutWidth, layoutHeight, pageAspects, sourceAspect]);
+  [pages.count, paperLayoutWidth, fitHeight, pageAspects, sourceAspect]);
   const baseRailWidth = Math.max(...basePageSizes.map(size => size.width), compactColumns?.paperWidth ?? 0) + reviewExtra;
   const baseRailHeight = useMemo(() => basePageSizes.reduce((sum, size) => sum + size.height, 0)
     + 24 * Math.max(0, basePageSizes.length - 1), [basePageSizes]);
@@ -893,7 +901,7 @@ export function WhiteboardPanel({
   };
 
   return (
-    <section className={`whiteboard school-islands-board whiteboard--original-v3${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showPageAnalysis ? ' whiteboard--page-reviews' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}>
+    <section className={`whiteboard school-islands-board whiteboard--original-v3${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showPageAnalysis ? ' whiteboard--page-reviews' : ''}${fitPageWidth ? ' whiteboard--fit-width' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}>
       <div className="whiteboard__topline">
       {annotationAllowed && (
         <BoardToolbar
