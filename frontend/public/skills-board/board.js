@@ -280,7 +280,7 @@ function historyGroups(){
   for(const entry of entries){
     const at=Date.parse(entry.lessonAt||entry.updatedAt)||0,actor=entry.updatedBy||"",last=groups.at(-1);
     if(entry.lessonId){
-      const key=String(entry.lessonId),existing=byLesson.get(key);
+      const key=String(entry.lessonId).toLowerCase(),existing=byLesson.get(key);
       if(existing){existing.entries.push(entry);continue;}
       const group={id:`lesson|${key}`,lessonId:key,lessonTitle:entry.lessonTitle||"Урок",
         updatedAt:entry.lessonAt||entry.updatedAt,updatedBy:actor,newestAt:at,oldestAt:at,entries:[entry]};
@@ -290,7 +290,50 @@ function historyGroups(){
     }else groups.push({id:`${entry.updatedAt}|${entry.id}`,updatedAt:entry.updatedAt,
       updatedBy:actor,newestAt:at,oldestAt:at,entries:[entry]});
   }
+  // What the pupil did in each lesson, even when it did not change a percent.
+  let addedLesson=false;
+  for(const item of lessonObservations()){
+    let group=byLesson.get(item.lessonId);
+    if(!group){
+      const at=Date.parse(item.observedAt)||0;
+      group={id:`lesson|${item.lessonId}`,lessonId:item.lessonId,lessonTitle:"Урок",
+        updatedAt:item.observedAt,updatedBy:"",newestAt:at,oldestAt:at,entries:[]};
+      byLesson.set(item.lessonId,group);groups.push(group);addedLesson=true;
+    }
+    (group.observations||=[]).push(item);
+  }
+  if(addedLesson)groups.sort((a,b)=>b.newestAt-a.newestAt);
   return groups;
+}
+const lessonIdPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const autonomyLabels={FIRST_TRY:"с первой попытки",INDEPENDENT:"сам",HINTED:"с подсказкой",
+  AFTER_EXPLANATION:"после объяснения",NOT_YET:"пока не получается",UNKNOWN:"не ясно"};
+// Pupils whose lessons cannot update a skill map: no grade, or no map for it.
+function setupWarningNodes(){
+  if(config?.publicMode||!Array.isArray(students))return [];
+  const noGrade=students.filter(student=>student.grade==null);
+  const noBoard=students.filter(student=>student.grade!=null&&!boardIdByGrade.has(student.grade));
+  if(!noGrade.length&&!noBoard.length)return [];
+  const names=list=>list.slice(0,6).map(student=>student.fullName).join(", ")+(list.length>6?` и ещё ${list.length-6}`:"");
+  const box=element("div","setup-warning");
+  box.append(element("strong","","После урока навыки не обновятся у этих учеников"));
+  if(noGrade.length)box.append(element("p","",`Укажите класс в учебном профиле (${noGrade.length}): ${names(noGrade)}`));
+  if(noBoard.length){
+    const grades=[...new Set(noBoard.map(student=>student.grade))].sort((a,b)=>a-b);
+    box.append(element("p","",`Нет карты для ${grades.join(", ")} класса (${noBoard.length}): ${names(noBoard)}`));
+  }
+  return [box];
+}
+function lessonObservations(){
+  return selectedStudents().flatMap(student=>{
+    const evidence=skillEvidenceByStudent[student.id];
+    if(!Array.isArray(evidence))return [];
+    const replaced=new Set(evidence.map(item=>item.supersedesId).filter(Boolean));
+    return evidence.filter(item=>item.sourceType==="LESSON"&&!replaced.has(item.id)
+      &&lessonIdPattern.test(String(item.sourceRef||"").slice(0,36)))
+      .map(item=>({...item,lessonId:String(item.sourceRef).slice(0,36).toLowerCase(),
+        studentId:student.id,studentName:student.fullName}));
+  });
 }
 function selectedHistoryGroup(){
   if(!selectedHistoryUpdate)return null;
@@ -324,14 +367,16 @@ function renderHistoryPanel(){
   }
   for(const group of groups){
     const changes=collapsedHistoryEntries(group.entries),isSelected=group.id===selectedHistoryUpdate;
-    const skills=new Set(changes.map(entry=>entry.skillId)),names=[...new Set(changes.map(entry=>entry.studentName).filter(Boolean))];
+    const observations=group.observations||[];
+    const skills=new Set([...changes,...observations].map(entry=>entry.skillId)),names=[...new Set([...changes,...observations].map(entry=>entry.studentName).filter(Boolean))];
     const card=element("div","history-update"+(isSelected?" selected":""));card.tabIndex=0;card.setAttribute("role","button");
     card.setAttribute("aria-pressed",String(isSelected));
     const top=element("div","history-update-top");
     top.append(element("span","history-date",group.lessonId
       ? `${group.lessonTitle} · ${formatHistoryDate(group.updatedAt)}`
       : `Изменено ${formatHistoryDate(group.updatedAt)}`),
-      element("span","history-items-count",`${changes.length} изм.`));
+      element("span","history-items-count",[changes.length?`${changes.length} изм.`:"",
+        observations.length?`${observations.length} набл.`:""].filter(Boolean).join(" · ")));
     card.append(top,element("div","history-summary",`${skills.size} навыков${names.length?" · "+names.slice(0,2).join(", ")+(names.length>2?" +"+(names.length-2):""):""}`));
     if(isSelected){
       const list=element("div","history-changes");
@@ -345,6 +390,20 @@ function renderHistoryPanel(){
         );
         row.addEventListener("click",event=>{event.stopPropagation();if(focusNode(entry.skillId))selectNode(entry.skillId);});
         row.addEventListener("keydown",event=>{if(event.key==="Enter"){event.stopPropagation();if(focusNode(entry.skillId))selectNode(entry.skillId);}});
+        list.append(row);
+      }
+      if(observations.length)list.append(element("div","history-observations-title","Что видно на уроке"));
+      for(const item of observations){
+        const row=element("div","history-change-row history-observation"),skill=node(item.skillId);
+        row.tabIndex=0;row.setAttribute("role","button");row.title="Открыть навык на карте";
+        row.append(
+          element("span","history-skill",skill?.title||item.skillId),
+          element("span","history-person",item.studentName||"Ученик"),
+          element("span","history-autonomy",autonomyLabels[item.autonomy]||autonomyLabels.UNKNOWN),
+          ...(item.explanation?[element("span","history-note",item.explanation)]:[])
+        );
+        row.addEventListener("click",event=>{event.stopPropagation();if(focusNode(item.skillId))selectNode(item.skillId);});
+        row.addEventListener("keydown",event=>{if(event.key==="Enter"){event.stopPropagation();if(focusNode(item.skillId))selectNode(item.skillId);}});
         list.append(row);
       }
       card.append(list);
@@ -594,7 +653,7 @@ window.addEventListener("message",async event=>{
     boardId=boardIdForSelection();
     if(!chosen.length){
       $("board-grade").textContent="выберите группу или ученика";
-      $("source-note").replaceChildren(element("strong","","Класс выбирается автоматически"),document.createElement("br"),document.createTextNode("Выберите группу или ученика сверху."));
+      $("source-note").replaceChildren(element("strong","","Класс выбирается автоматически"),document.createElement("br"),document.createTextNode("Выберите группу или ученика сверху."),...setupWarningNodes());
       $("empty").hidden=false;
       $("empty").replaceChildren(element("strong","","Выберите группу или ученика"),element("p","","Откроется карта нужного класса с процентами выбранных учеников."));
       status();return;
@@ -615,7 +674,7 @@ window.addEventListener("message",async event=>{
     }
     if(!boardId){
       $("board-grade").textContent=`${grades[0]} класс`;
-      $("source-note").replaceChildren(element("strong","","Нет карты для выбранного класса"),document.createElement("br"),document.createTextNode(`Доступны карты: ${[...boardIdByGrade.keys()].sort((a,b)=>a-b).join(", ")} классов.`));
+      $("source-note").replaceChildren(element("strong","","Нет карты для выбранного класса"),document.createElement("br"),document.createTextNode(`Доступны карты: ${[...boardIdByGrade.keys()].sort((a,b)=>a-b).join(", ")} классов.`),...setupWarningNodes());
       $("empty").hidden=false;
       $("empty").replaceChildren(element("strong","",`Для ${grades[0]} класса карта пока не создана`));
       status();return;
@@ -631,22 +690,25 @@ window.addEventListener("message",async event=>{
       document.createTextNode(snapshot.data.source||"Источник не указан."),
       document.createElement("br"),document.createElement("br"),
       document.createTextNode(`Выбрано: ${selectedTargetLabel()} · ${grades[0]} класс${schools.length?" · "+schools.join(" + "):""}.`),
-      ...(unknownGrade.length?[document.createElement("br"),document.createTextNode(`Без указанного класса: ${unknownGrade.map(student=>student.fullName).join(", ")}. Карта взята по остальным ученикам группы.`)]:[])
+      ...(unknownGrade.length?[document.createElement("br"),document.createTextNode(`Без указанного класса: ${unknownGrade.map(student=>student.fullName).join(", ")}. Карта взята по остальным ученикам группы.`)]:[]),
+      ...setupWarningNodes()
     );
 
     masteryLoading=true;renderStudentFilter();
     try{
       const snapshots=await Promise.all(chosen.map(async student=>{
-        const [masterySnapshot,historyEntries]=await Promise.all([
+        const [masterySnapshot,historyEntries,evidence]=await Promise.all([
           request("GET",`${boardPath()}/students/${student.id}/mastery`),
-          request("GET",`${boardPath()}/students/${student.id}/mastery/history`)
+          request("GET",`${boardPath()}/students/${student.id}/mastery/history`),
+          request("GET",`${boardPath()}/students/${student.id}/evidence`).catch(()=>null)
         ]);
-        return{student,masterySnapshot,historyEntries};
+        return{student,masterySnapshot,historyEntries,evidence};
       }));
       masteryByStudent={};masteryHistoryByStudent={};individualMonthsByStudent={};skillEvidenceByStudent={};
       for(const item of snapshots){
         masteryByStudent[item.student.id]=item.masterySnapshot?.mastery&&typeof item.masterySnapshot.mastery==="object"?item.masterySnapshot.mastery:{};
         masteryHistoryByStudent[item.student.id]=Array.isArray(item.historyEntries)?item.historyEntries:[];
+        if(Array.isArray(item.evidence))skillEvidenceByStudent[item.student.id]=item.evidence;
       }
     }finally{masteryLoading=false;renderStudentFilter();}
     let pending=null;
