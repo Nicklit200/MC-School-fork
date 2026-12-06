@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compactPageReviewColumns, documentPageSize, documentRailWidth, documentScrollBounds, zoomDocumentScroll, documentPreviewTransform } from './documentBoardView';
+import { compactPageReviewColumns, zoomRubberBand, overshootRailTransform, documentPageSize, documentRailWidth, documentScrollBounds, zoomDocumentScroll, documentPreviewTransform } from './documentBoardView';
 
 describe('continuous document geometry', () => {
   it('anchors the pupil page on the left and allocates the remaining overview width to Kolyn', () => {
@@ -132,5 +132,23 @@ describe('documentPreviewTransform', () => {
   it('is the identity when nothing changed', () => {
     const view = { zoom: 2, scroll: { left: 10, top: 20 }, railWidth: 900 };
     expect(documentPreviewTransform(view, view)).toEqual({ x: 0, y: 0, scale: 1 });
+  });
+});
+
+describe('zoom rubber band', () => {
+  it('yields less and less past the limits and never more than a fifth', () => {
+    expect(zoomRubberBand(1)).toBe(1);
+    expect(zoomRubberBand(0.9)).toBeGreaterThan(0.9);
+    expect(zoomRubberBand(0.9)).toBeLessThan(1);
+    expect(zoomRubberBand(0.2)).toBe(0.8);
+    expect(zoomRubberBand(1.1)).toBeLessThan(1.1);
+    expect(zoomRubberBand(9)).toBe(1.2);
+  });
+  it('keeps the client point under the fingers fixed while overshooting', () => {
+    const base = { x: 30, y: -40, scale: 1.5 }, layout = { x: 100, y: 50 }, anchor = { x: 400, y: 300 };
+    const t = overshootRailTransform(base, 0.85, anchor, layout);
+    const point = { x: (anchor.x - layout.x - base.x) / base.scale, y: (anchor.y - layout.y - base.y) / base.scale };
+    expect(layout.x + t.x + t.scale * point.x).toBeCloseTo(anchor.x);
+    expect(layout.y + t.y + t.scale * point.y).toBeCloseTo(anchor.y);
   });
 });
