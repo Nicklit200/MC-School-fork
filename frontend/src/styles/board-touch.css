@@ -112,5 +112,5 @@
   .whiteboard--original-v3 .whiteboard__topline .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__settings { top: 60px; }
 
   /* The page fills the width; only a slim margin stays around it. */
-  .whiteboard--original-v3.whiteboard--fit-width .whiteboard__pages--continuous { padding-left: 10px; padding-right: 10px; }
+  .whiteboard--original-v3.whiteboard--fit-width .whiteboard__pages--continuous { padding-left: 16px; padding-right: 16px; }
 }
