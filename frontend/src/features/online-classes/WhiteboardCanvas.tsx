@@ -52,6 +52,11 @@ import {
 } from './notebookCameraGeometry';
 import { notebookStagePresentation } from './notebookStagePresentation';
 
+/** Backing width of the soft whole-page copy kept under the sharp window. */
+const PAGE_UNDERLAY_MAX_WIDTH = 1024;
+/** Refresh the copy once drawing settles, not on every stroke sample. */
+const PAGE_UNDERLAY_DELAY_MS = 180;
+
 export type Tool =
   | 'pen'
   | 'highlighter'
@@ -342,6 +347,46 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     width: stageViewport.width, height: stageViewport.height,
     visibility: documentWindow?.visible ? 'visible' : 'hidden', pointerEvents: 'none',
   } : undefined;
+  // Like a notebook app's low-resolution tiles: a copy of the whole page under
+  // the sharp window. A pinch preview scales only the window's pixels, so
+  // zooming out uncovers page outside it; and every resize redraws it. The
+  // copy keeps the page and its ink on screen, slightly soft, until then.
+  const underlayRef = useRef<HTMLCanvasElement | null>(null);
+  const documentWindowRef = useRef(documentWindow);
+  documentWindowRef.current = documentWindow;
+  useEffect(() => {
+    const target = underlayRef.current;
+    if (!documentCanvas || !active || !target) {
+      if (target && target.width > 0) { target.width = 0; target.height = 0; }
+      return;
+    }
+    let timer: number | undefined;
+    const paint = () => {
+      timer = undefined;
+      const stage = stageRef.current, size = live.current.viewport, area = documentWindowRef.current;
+      if (!stage || typeof stage.toCanvas !== 'function' || !area?.visible || !(size.width > 0 && size.height > 0)) return;
+      const width = Math.max(1, Math.round(Math.min(PAGE_UNDERLAY_MAX_WIDTH, size.width * Math.min(window.devicePixelRatio || 1, 2))));
+      try {
+        const copy = stage.toCanvas({ x: -area.x, y: -area.y, width: size.width, height: size.height, pixelRatio: width / size.width });
+        if (target.width !== copy.width || target.height !== copy.height) { target.width = copy.width; target.height = copy.height; }
+        const context = target.getContext('2d');
+        context?.clearRect(0, 0, target.width, target.height);
+        context?.drawImage(copy, 0, 0);
+        copy.width = 0; copy.height = 0;
+      } catch { /* A failed copy only leaves the plain paper underneath. */ }
+    };
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(paint, PAGE_UNDERLAY_DELAY_MS);
+    };
+    const layers = stageRef.current?.getLayers?.() ?? [];
+    for (const layer of layers) layer.on?.('draw.pageUnderlay', schedule);
+    schedule();
+    return () => {
+      window.clearTimeout(timer);
+      for (const layer of layers) layer.off?.('draw.pageUnderlay');
+    };
+  }, [documentCanvas, active]);
   const projectedCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const projectorRef = useRef<{ renderer: DocumentRenderer; renderFrame: () => void } | null>(null);
   const projectionPainted = useRef(false);
@@ -1203,6 +1248,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       {/* Export-only canvas: never cover the ordinary live ink layers. */}
       {projection && <canvas ref={projectedCanvasRef} aria-hidden="true" data-notebook-projection=""
         hidden style={{ display: 'none' }} />}
+      {documentCanvas && <canvas ref={underlayRef} aria-hidden="true" className="whiteboard__page-underlay"
+        style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />}
       <Stage
         ref={stageRef}
         width={stageViewport.width}

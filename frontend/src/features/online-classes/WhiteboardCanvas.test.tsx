@@ -138,6 +138,20 @@ describe('WhiteboardCanvas lost pointer capture', () => {
   });
 });
 
+describe('WhiteboardCanvas page underlay', () => {
+  it('keeps a soft whole-page copy only under a document page and follows its layer draws', () => {
+    const layer = { on: vi.fn(), off: vi.fn(), getCanvas: () => null, batchDraw: vi.fn() };
+    mock.stage.getLayers.mockReturnValue([layer]);
+    const { container, unmount } = render(<WhiteboardCanvas {...props} onDocumentGesture={vi.fn()} />);
+    expect(container.querySelector('.whiteboard__page-underlay')).not.toBeNull();
+    expect(layer.on).toHaveBeenCalledWith('draw.pageUnderlay', expect.any(Function));
+    unmount();
+    expect(layer.off).toHaveBeenCalledWith('draw.pageUnderlay');
+    const plain = render(<WhiteboardCanvas {...props} />);
+    expect(plain.container.querySelector('.whiteboard__page-underlay')).toBeNull();
+  });
+});
+
 describe('WhiteboardCanvas wheel navigation', () => {
   it.each([1, 2])('scrolls plain trackpad movement once without changing zoom at scale %s', zoom => {
     const frames = animationFrames(), onDocumentGesture = vi.fn(), onScrollGesture = vi.fn();
