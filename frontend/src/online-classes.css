@@ -2108,3 +2108,19 @@
 @media (max-width: 700px) {
   .online-class-room__mic-recovery { flex-wrap: wrap; }
 }
+
+/* In-room confirmation for "End for everyone" (works where window.confirm is blocked). */
+.online-class-room__control-island--exit { position: relative; }
+.online-class-room__end-confirm {
+  position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 60;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px;
+  width: max-content; max-width: min(360px, calc(100vw - 32px));
+  padding: 12px; border-radius: 12px; background: #fff; color: #070a20;
+  border: 1px solid #e5e7eb; box-shadow: 0 8px 24px #0000002e; font-size: 14px;
+}
+.online-class-room__end-confirm > span { flex: 1 1 100%; font-weight: 600; }
+.online-class-room__end-confirm > button {
+  min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #e5e7eb;
+  background: #fff; color: #070a20; font: inherit; font-weight: 600; cursor: pointer;
+}
+.online-class-room__end-confirm > button.online-class-room__end-confirm-yes { background: #dc2626; border-color: #dc2626; color: #fff; }

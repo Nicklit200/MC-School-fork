@@ -274,6 +274,7 @@ function RoomBody({
     window.addEventListener('mc-workbook-updated', refresh);
     return () => { cancelled = true; window.clearInterval(timer); window.removeEventListener('mc-workbook-updated', refresh); };
   }, [connection.host, eventId]);
+  const [endConfirmOpen, setEndConfirmOpen] = useState(false);
   const [materialBusy, setMaterialBusy] = useState(false);
   const [materialError, setMaterialError] = useState<string | null>(null);
   useEffect(() => {
@@ -576,8 +577,9 @@ function RoomBody({
     void promise.then(complete, complete);
     return promise;
   };
-  const exitRoom = async (action: () => void | Promise<void>): Promise<void> => {
-    if (exitFlight.current === archiveScope) return;
+  /** True only when the board was saved and `action` ran. */
+  const exitRoom = async (action: () => void | Promise<void>): Promise<boolean> => {
+    if (exitFlight.current === archiveScope) return false;
     exitFlight.current = archiveScope;
     setExitPending(true);
     const scope = archiveScope;
@@ -590,9 +592,9 @@ function RoomBody({
           () => mounted.current && currentArchiveScope.current === scope);
         saved = true;
       }
-      if (!mounted.current || currentArchiveScope.current !== scope) return;
-      if (saved) await action();
-      else setArchiveNotice(current => `${current ?? 'Документы не сохранены.'} Выход отложен. Повторите сохранение или нажмите кнопку выхода ещё раз.`);
+      if (!mounted.current || currentArchiveScope.current !== scope) return false;
+      if (saved) { await action(); return true; }
+      setArchiveNotice(current => `${current ?? 'Документы не сохранены.'} Выход отложен. Повторите сохранение или нажмите кнопку выхода ещё раз.`);
     } catch (error) {
       if (mounted.current && currentArchiveScope.current === scope) {
         setArchiveError(true);
@@ -601,6 +603,26 @@ function RoomBody({
     } finally {
       if (exitFlight.current === scope) exitFlight.current = null;
       if (mounted.current && currentArchiveScope.current === scope) setExitPending(false);
+    }
+    return false;
+  };
+  // A failed PDF export must never trap the teacher in a lesson they cannot end.
+  // The ink itself is stored on the server stroke by stroke; only the archive PDF is skipped.
+  const [endBlocked, setEndBlocked] = useState(false);
+  const endWithoutPdf = async () => {
+    if (!onEndForAll || exitFlight.current) return;
+    setEndBlocked(false);
+    setExitPending(true);
+    try {
+      if (currentUserId) await flushClassAnnotations(classId, currentUserId, () => mounted.current).catch(() => undefined);
+      await onEndForAll();
+    } catch (error) {
+      if (mounted.current) {
+        setArchiveError(true);
+        setArchiveNotice(`Урок не завершён: ${error instanceof Error ? error.message : 'ошибка сервера'}. Попробуйте ещё раз.`);
+      }
+    } finally {
+      if (mounted.current) setExitPending(false);
     }
   };
   useEffect(() => {
@@ -710,6 +732,8 @@ function RoomBody({
         </div>}
         {archiveNotice && <div className="online-class-room__archive-notice">
           <span role={archiveError ? 'alert' : 'status'} style={{color:archiveError?'#dc2626':undefined}}>{archiveNotice}</span>
+          {endBlocked && onEndForAll && !archiving && !exitPending && <button type="button" className="online-class-room__end-anyway"
+            onClick={() => void endWithoutPdf()}>{language === 'DE' ? 'Ohne PDF beenden' : 'Завершить без сохранения PDF'}</button>}
           {!archiving && !exitPending && <button type="button" onClick={() => setArchiveNotice(null)}
             aria-label={language === 'DE' ? 'Speicherhinweis schließen' : 'Закрыть уведомление о сохранении'}>×</button>}
         </div>}
@@ -988,14 +1012,24 @@ function RoomBody({
             type="button"
             className="online-class-room__end"
             disabled={exitPending}
-            onClick={() => {
-              if (window.confirm(t('onlineClass.endConfirm'))) {
-                void exitRoom(onEndForAll);
-              }
-            }}
+            aria-expanded={endConfirmOpen}
+            onClick={() => setEndConfirmOpen(open => !open)}
           >
             {t('onlineClass.end')}
           </button>
+        )}
+        {/* The room asks itself: the browser's confirm() silently answers "no" in
+            WhatsApp/Telegram in-app browsers and after "block dialogs", which left
+            the End button doing nothing at all. */}
+        {onEndForAll && endConfirmOpen && (
+          <div className="online-class-room__end-confirm" role="alertdialog" aria-labelledby="end-lesson-question">
+            <span id="end-lesson-question">{t('onlineClass.endConfirm')}</span>
+            <button type="button" className="online-class-room__end-confirm-yes" disabled={exitPending}
+              onClick={() => { setEndConfirmOpen(false); void exitRoom(onEndForAll).then(ended => { if (!ended && mounted.current) setEndBlocked(true); }); }}>
+              {t('onlineClass.endConfirmYes')}
+            </button>
+            <button type="button" onClick={() => setEndConfirmOpen(false)}>{t('onlineClass.endCancel')}</button>
+          </div>
         )}
         </div>
       </div>
