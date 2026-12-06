@@ -67,8 +67,9 @@ public class LessonPreparationController {
     @PostMapping(value = "/{eventId}/workbook/append", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public LessonPreparationResponse appendWorkbook(@AuthenticationPrincipal AuthenticatedUser teacher,
                                                     @PathVariable String eventId,
-                                                    @RequestParam("file") MultipartFile file) throws Exception {
-        return service.appendWorkbook(teacher, eventId, file.getOriginalFilename(), file.getBytes());
+                                                    @RequestParam("file") MultipartFile file,
+                                                    @RequestParam(value = "afterPages", defaultValue = "0") int afterPages) throws Exception {
+        return service.appendWorkbook(teacher, eventId, file.getOriginalFilename(), file.getBytes(), afterPages);
     }
 
     @GetMapping("/{eventId}/workbook")

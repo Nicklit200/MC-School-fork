@@ -29,7 +29,7 @@ import {
 } from './boardView';
 import { isPersonalBoard, personalBoardOwner, isPersonalWorkbookBoard } from './boards';
 import { VIEW_TOPIC, viewEvent, type DocumentViewport, type StudentViewSnapshot } from './events';
-import { compactPageReviewColumns, documentPageSize, documentRailWidth, documentScrollBounds, zoomDocumentScroll, type DocumentScroll } from './documentBoardView';
+import { compactPageReviewColumns, DOCUMENT_COMMIT_IDLE_MS, documentPageSize, documentPreviewTransform, documentRailWidth, documentScrollBounds, zoomDocumentScroll, type DocumentScroll } from './documentBoardView';
 import { wheelZoomScale } from './wheelGesture';
 import { TwoFingerNavigation, type DocumentGesture } from './documentGesture';
 import { isPalmContact } from './inputPolicy';
@@ -212,12 +212,27 @@ export function WhiteboardPanel({
   const gestureZoomed = useRef(false);
   const documentGestureRevision = useRef(0);
   const appliedDocumentRevision = useRef(0);
+  // While fingers pinch, the rail is only scaled on the GPU (like GoodNotes):
+  // re-laying out every page and canvas per frame made zooming lag far behind
+  // the fingers. The real zoom is committed once the gesture rests or ends.
+  const livePreview = useRef<{ zoom: number; scroll: DocumentScroll; railWidth: number } | null>(null);
+  const documentCommitTimer = useRef<number | null>(null);
+  /** Touches on the screen anywhere; only a live finger gesture uses the preview. */
+  const fingersDown = useRef(0);
+  const clearLivePreview = useCallback(() => {
+    livePreview.current = null;
+    const rail = railRef.current;
+    if (rail) { rail.style.transform = ''; rail.style.transformOrigin = ''; rail.style.willChange = ''; }
+  }, []);
   const cancelDocumentFrame = useCallback(() => {
     if (documentFrameRequest.current !== null) window.cancelAnimationFrame(documentFrameRequest.current);
     documentFrameRequest.current = null;
+    if (documentCommitTimer.current !== null) window.clearTimeout(documentCommitTimer.current);
+    documentCommitTimer.current = null;
     pendingDocumentScroll.current = null;
     documentZoomRef.current = committedDocumentZoom.current;
-  }, []);
+    clearLivePreview();
+  }, [clearLivePreview]);
   const stopMomentum = useCallback(() => {
     if (momentumFrame.current !== null) window.cancelAnimationFrame(momentumFrame.current);
     momentumFrame.current = null;
@@ -478,6 +493,46 @@ export function WhiteboardPanel({
     };
     setDocumentView(previous => Object.keys(value).every(key => Math.abs(value[key as keyof DocumentViewport] - previous[key as keyof DocumentViewport]) < .0001) ? previous : value);
   }, []);
+  /** Lays the document out once at the pending zoom; the preview transform is dropped in the same paint. */
+  const commitDocumentFrame = useCallback(() => {
+    if (documentCommitTimer.current !== null) window.clearTimeout(documentCommitTimer.current);
+    documentCommitTimer.current = null;
+    if (!pendingDocumentScroll.current) return;
+    if (penPointers.current.size > 0 || nativePenPages.current.size > 0) { cancelDocumentFrame(); return; }
+    // A commit carries its own zoom and scroll. A later input packet must not
+    // apply its newer scroll to an older React layout that is still committing.
+    setDocumentTransform({ zoom: documentZoomRef.current, revision: documentGestureRevision.current,
+      scroll: { ...pendingDocumentScroll.current } });
+  }, [cancelDocumentFrame]);
+  /** Shows the pending zoom and scroll as one transform of the already laid-out rail. */
+  const scheduleDocumentPreview = useCallback(() => {
+    if (documentFrameRequest.current !== null) return;
+    documentFrameRequest.current = window.requestAnimationFrame(() => {
+      documentFrameRequest.current = null;
+      const root = scrollRef.current, rail = railRef.current, target = pendingDocumentScroll.current;
+      if (!root || !rail || !target) return;
+      if (penPointers.current.size > 0 || nativePenPages.current.size > 0) { cancelDocumentFrame(); return; }
+      // Mouse wheel, buttons and remote views have no fingers to keep up with: lay out right away.
+      if (fingersDown.current === 0) { commitDocumentFrame(); return; }
+      const viewportWidth = readScrollViewport(root).width;
+      const base = livePreview.current ??= { zoom: committedDocumentZoom.current,
+        scroll: { left: root.scrollLeft, top: root.scrollTop },
+        railWidth: documentRailWidth(baseRailWidth, viewportWidth, committedDocumentZoom.current) };
+      const transform = documentPreviewTransform(base, { zoom: documentZoomRef.current, scroll: target,
+        railWidth: documentRailWidth(baseRailWidth, viewportWidth, documentZoomRef.current) });
+      rail.style.transformOrigin = '0 0';
+      rail.style.transform = `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`;
+    });
+  }, [baseRailWidth, cancelDocumentFrame, commitDocumentFrame]);
+  useEffect(() => {
+    const track = (event: TouchEvent) => {
+      fingersDown.current = event.touches.length;
+      if (fingersDown.current === 0 && livePreview.current) commitDocumentFrame();
+    };
+    const options = { capture: true, passive: true };
+    for (const type of ['touchstart', 'touchend', 'touchcancel'] as const) window.addEventListener(type, track, options);
+    return () => { for (const type of ['touchstart', 'touchend', 'touchcancel'] as const) window.removeEventListener(type, track, options); };
+  }, [commitDocumentFrame]);
   const applyDocumentGesture = useCallback(({ scale, anchor, pan }: DocumentGesture) => {
     const root = scrollRef.current;
     if (!continuous || locked || !active || !root || penPointers.current.size > 0 || nativePenPages.current.size > 0 || !Number.isFinite(scale) || scale <= 0) return;
@@ -505,17 +560,10 @@ export function WhiteboardPanel({
     pendingDocumentScroll.current = scroll;
     documentZoomRef.current = nextZoom;
     documentGestureRevision.current++;
-    if (documentFrameRequest.current !== null) return;
-    documentFrameRequest.current = window.requestAnimationFrame(() => {
-      documentFrameRequest.current = null;
-      if (!pendingDocumentScroll.current) return;
-      if (penPointers.current.size > 0 || nativePenPages.current.size > 0) { cancelDocumentFrame(); return; }
-      // A frame carries its own zoom and scroll. A later input packet must not
-      // apply its newer scroll to an older React layout that is still committing.
-      setDocumentTransform({ zoom: documentZoomRef.current, revision: documentGestureRevision.current,
-        scroll: { ...pendingDocumentScroll.current } });
-    });
-  }, [continuous, locked, active, baseRailWidth, baseRailHeight, cancelDocumentFrame]);
+    if (documentCommitTimer.current !== null) window.clearTimeout(documentCommitTimer.current);
+    documentCommitTimer.current = fingersDown.current > 0 ? window.setTimeout(commitDocumentFrame, DOCUMENT_COMMIT_IDLE_MS) : null;
+    scheduleDocumentPreview();
+  }, [continuous, locked, active, baseRailWidth, baseRailHeight, commitDocumentFrame, scheduleDocumentPreview]);
   useEffect(() => {
     const root = scrollRef.current;
     if (targetType !== 'WHITEBOARD' || !root) return;
@@ -637,15 +685,18 @@ export function WhiteboardPanel({
         remoteDocumentView.current = null;
       }
     } else if (documentTransform.scroll && documentTransform.revision > appliedDocumentRevision.current) {
+      clearLivePreview();
       root.scrollLeft = documentTransform.scroll.left;
       root.scrollTop = documentTransform.scroll.top;
       appliedDocumentRevision.current = documentTransform.revision;
       if (documentGestureRevision.current === documentTransform.revision) pendingDocumentScroll.current = null;
+      // Fingers kept moving while this layout committed: preview the rest from the new layout.
+      else scheduleDocumentPreview();
     }
     if (remote) pendingDocumentScroll.current = null;
     rememberDocumentView(documentZoom);
   }, [continuous, locked, follow.followLayout, documentZoom, remoteViewRevision, pages.current, pageAspects, pageHeight, pageWidth,
-    rememberDocumentView, studentView, displayedDocumentZoom, documentTransform]);
+    rememberDocumentView, studentView, displayedDocumentZoom, documentTransform, clearLivePreview, scheduleDocumentPreview]);
   const activatePage = useCallback((index: number) => {
     if (locked) return;
     scrollSelected.current = index;
@@ -831,6 +882,7 @@ export function WhiteboardPanel({
     if (navigated && gapContacts.current.size === 0 && event.type !== 'pointercancel') {
       if (gestureZoomed.current) {
         if (shouldSnapToFit(documentZoomRef.current)) zoomBy(1 / documentZoomRef.current);
+        commitDocumentFrame();
       } else startMomentum();
       gestureZoomed.current = false;
     }

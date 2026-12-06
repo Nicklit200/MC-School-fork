@@ -1,6 +1,6 @@
 import { lessonPreparationApi, completedLessonApi, type PersonalWorkbooks } from '../../api/lessonPreparation';
 import { exportBoardPdf } from './boardExport';
-import { annotationPageCount } from './annotationPages';
+import { annotationPageCount, usedAnnotationPages } from './annotationPages';
 import { flushClassAnnotations, hasPendingClassAnnotations } from './annotationSync';
 import { NotebookCameraPanel } from '../notebook-camera/NotebookCameraPanel';
 import type { NotebookCameraVideoSource } from '../notebook-camera/NotebookCameraViewer';
@@ -327,7 +327,13 @@ function RoomBody({
         throw new Error('Выбранный файл пустой. Откройте его в «Файлах» и сохраните PDF на iPad перед загрузкой.');
       }
       const personalSaved = studentId ? await lessonPreparationApi.uploadPersonalWorkbook(eventId, studentId, pdfFile) : null;
-      const saved = personalSaved ?? await lessonPreparationApi.appendWorkbook(eventId, pdfFile);
+      // Ink on blank pages below the PDF stays where it is: the file goes after the last written page.
+      let usedPages = 0;
+      if (!personalSaved) {
+        try { usedPages = usedAnnotationPages(await onlineClassesApi.listAnnotationDocuments(classId) ?? [], 'WHITEBOARD', targetId); }
+        catch { usedPages = 0; } // Without the list the file is still appended after the PDF, as before.
+      }
+      const saved = personalSaved ?? await lessonPreparationApi.appendWorkbook(eventId, pdfFile, Math.min(usedPages, 1000));
       if (!saved.hasWorkbook) {
         throw new Error('Сервер принял файл, но не сохранил его как рабочую тетрадь. Попробуйте ещё раз.');
       }

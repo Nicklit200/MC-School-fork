@@ -50,4 +50,38 @@ class NativeLessonPdfCompatibilityTest {
                 .isInstanceOf(ResponseStatusException.class);
         assertThat(preparation.getWorkbookPdf()).containsExactly(previous);
     }
+
+    @Test
+    void uploadGoesAfterTheBoardsLastUsedPageNotOnTop() throws Exception {
+        User teacher = User.activeTeacher("Teacher", "append-after@test.local", "append-after", "unused");
+        var caller = new AuthenticatedUser(teacher.getId(), null, teacher.getRole());
+        var repository = mock(LessonPreparationRepository.class);
+        var preparation = LessonPreparation.create(teacher, "blank-board");
+        when(repository.findByTeacherIdAndEventId(teacher.getId(), "blank-board")).thenReturn(Optional.of(preparation));
+        when(repository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        var service = new LessonPreparationService(repository, mock(UserRepository.class), mock(LessonDriveArchiveService.class));
+        byte[] photo;
+        try (var document = new PDDocument(); var bytes = new ByteArrayOutputStream()) {
+            document.addPage(new PDPage(new org.apache.pdfbox.pdmodel.common.PDRectangle(300, 200)));
+            document.save(bytes); photo = bytes.toByteArray();
+        }
+        // The teacher wrote on two blank pages before there was any PDF.
+        service.appendWorkbook(caller, "blank-board", "photo.pdf", photo, 2);
+        try (var combined = Loader.loadPDF(preparation.getWorkbookPdf())) {
+            assertThat(combined.getNumberOfPages()).isEqualTo(3);
+            assertThat(combined.getPage(2).getMediaBox().getWidth()).isEqualTo(300);
+        }
+        // Then a third page got ink; the next photo follows it.
+        service.appendWorkbook(caller, "blank-board", "photo.pdf", photo, 4);
+        try (var combined = Loader.loadPDF(preparation.getWorkbookPdf())) {
+            assertThat(combined.getNumberOfPages()).isEqualTo(5);
+        }
+        // A board shorter than the PDF changes nothing about the plain append.
+        service.appendWorkbook(caller, "blank-board", "photo.pdf", photo, 1);
+        try (var combined = Loader.loadPDF(preparation.getWorkbookPdf())) {
+            assertThat(combined.getNumberOfPages()).isEqualTo(6);
+        }
+        assertThatThrownBy(() -> service.appendWorkbook(caller, "blank-board", "photo.pdf", photo, 5000))
+                .isInstanceOf(ResponseStatusException.class);
+    }
 }

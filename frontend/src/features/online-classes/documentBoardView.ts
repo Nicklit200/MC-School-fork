@@ -65,3 +65,24 @@ export function zoomDocumentScroll({ zoom, nextZoom, scroll, origin, railWidth, 
 export function documentScrollBounds(rail: { width: number; height: number }, viewport: { width: number; height: number }): DocumentScroll {
   return { left: Math.max(0, rail.width - viewport.width), top: Math.max(0, rail.height - viewport.height) };
 }
+
+/** A pinch is laid out for real once the fingers rest this long (or lift). */
+export const DOCUMENT_COMMIT_IDLE_MS = 120;
+
+/**
+ * The CSS transform (origin at the rail's top left) that makes the rail, laid
+ * out at `base`, look exactly like it will at `next`. Pages are centred in the
+ * rail, so horizontal positions grow from the rail's centre; vertical ones
+ * from its top, gaps included.
+ */
+export function documentPreviewTransform(
+  base: { zoom: number; scroll: DocumentScroll; railWidth: number },
+  next: { zoom: number; scroll: DocumentScroll; railWidth: number },
+): { x: number; y: number; scale: number } {
+  const scale = next.zoom / base.zoom;
+  return {
+    x: base.scroll.left - next.scroll.left + next.railWidth / 2 - scale * base.railWidth / 2,
+    y: base.scroll.top - next.scroll.top,
+    scale,
+  };
+}

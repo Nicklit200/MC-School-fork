@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compactPageReviewColumns, documentPageSize, documentRailWidth, documentScrollBounds, zoomDocumentScroll } from './documentBoardView';
+import { compactPageReviewColumns, documentPageSize, documentRailWidth, documentScrollBounds, zoomDocumentScroll, documentPreviewTransform } from './documentBoardView';
 
 describe('continuous document geometry', () => {
   it('anchors the pupil page on the left and allocates the remaining overview width to Kolyn', () => {
@@ -84,5 +84,25 @@ describe('continuous document geometry', () => {
       railWidth: 1000, nextRailWidth: 500 * zoom });
     expect(scroll.left).toBeCloseTo(one.left);
     expect(scroll.top).toBeCloseTo(one.top);
+  });
+});
+
+describe('documentPreviewTransform', () => {
+  it('shows every document point where the committed zoom will put it', () => {
+    const base = { zoom: 1.2, scroll: { left: 40, top: 900 }, railWidth: 1000 };
+    const next = { zoom: 2.7, scroll: { left: 610, top: 2480 }, railWidth: 2300 };
+    const t = documentPreviewTransform(base, next);
+    for (const [x, y] of [[0, 0], [-300, 120], [250, 1800], [410, 37]]) {
+      // Document point (x from the page centre line, y from the top), on screen relative to the scroll origin.
+      const previewX = -base.scroll.left + t.x + t.scale * (base.railWidth / 2 + x * base.zoom);
+      const previewY = -base.scroll.top + t.y + t.scale * (y * base.zoom);
+      expect(previewX).toBeCloseTo(-next.scroll.left + next.railWidth / 2 + x * next.zoom, 6);
+      expect(previewY).toBeCloseTo(-next.scroll.top + y * next.zoom, 6);
+    }
+  });
+
+  it('is the identity when nothing changed', () => {
+    const view = { zoom: 2, scroll: { left: 10, top: 20 }, railWidth: 900 };
+    expect(documentPreviewTransform(view, view)).toEqual({ x: 0, y: 0, scale: 1 });
   });
 });
