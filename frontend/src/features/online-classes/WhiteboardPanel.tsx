@@ -32,7 +32,7 @@ import { VIEW_TOPIC, viewEvent, type DocumentViewport, type StudentViewSnapshot 
 import { compactPageReviewColumns, documentPageSize, documentRailWidth, documentScrollBounds, zoomDocumentScroll, type DocumentScroll } from './documentBoardView';
 import { wheelZoomScale } from './wheelGesture';
 import { TwoFingerNavigation, type DocumentGesture } from './documentGesture';
-import { isPalmContact, type InputMode } from './inputPolicy';
+import { isPalmContact } from './inputPolicy';
 import { navigationLocked } from './followTeacher';
 import { PageNavigator } from './PageNavigator';
 import { describeView } from './followTeacher';
@@ -54,10 +54,12 @@ import { WhiteboardPageSurface, type PageSurfaceHandle, type PageSurfaceStatus }
 import { PageAnalysisFeedback, useSavedPageAnalyses } from './SavedPageAnalysis';
 import { checkStudentPage } from './useAutomaticPageAnalysis';
 import { useBoardPageLayout } from './useBoardPageLayout';
+import { useCoarsePointer } from './useCoarsePointer';
+import { useAutoInputMode } from './useAutoInputMode';
+import { ScrollVelocityTracker, glide, isFlick, shouldSnapToFit } from './documentMomentum';
 import { useAnnotationPageSync } from './useAnnotationPageSync';
 import type { NotebookCameraGeometry } from './notebookCameraGeometry';
 
-const INPUT_MODE_KEY = 'mc.board.inputMode';
 // Keep the teacher's pen settings while individual student boards mount/unmount.
 const boardToolPreferences = new Map<string, Record<Tool, ToolSettings>>();
 const ZOOM_BUTTON_FACTOR = 1.25;
@@ -82,13 +84,6 @@ export interface LiveBoardBackground {
   notebookView?: NotebookCameraGeometry | null;
 }
 
-function loadInputMode(): InputMode {
-  try {
-    return localStorage.getItem(INPUT_MODE_KEY) === 'stylus' ? 'stylus' : 'finger';
-  } catch {
-    return 'finger';
-  }
-}
 
 /**
  * The lesson board: toolbar, canvas, page switcher, zoom, and (for the host)
@@ -182,7 +177,7 @@ export function WhiteboardPanel({
     () => boardToolPreferences.get(`${classId}:${actorId}`) ?? DEFAULT_TOOL_SETTINGS,
   );
   const [eraserMode, setEraserMode] = useState<EraserMode>('partial');
-  const [inputMode, setInputModeState] = useState<InputMode>(loadInputMode);
+  const [inputMode, changeInputMode] = useAutoInputMode();
   const [pages, setPages] = useState<BoardPages>(() => initialPages(1));
   useEffect(() => { if (active && isHost && onPageChange) onPageChange(pages.current); }, [active, isHost, onPageChange, pages.current]);
   const [previewViews, setPreviewViews] = useState<Record<number, PageView>>({});
@@ -210,6 +205,11 @@ export function WhiteboardPanel({
   documentViewRef.current = documentView;
   const pendingDocumentScroll = useRef<DocumentScroll | null>(null);
   const documentFrameRequest = useRef<number | null>(null);
+  // Finger scrolling and its inertia move the DOM scroll directly, without a
+  // React render per frame. Only zoom changes go through React.
+  const scrollVelocity = useRef(new ScrollVelocityTracker());
+  const momentumFrame = useRef<number | null>(null);
+  const gestureZoomed = useRef(false);
   const documentGestureRevision = useRef(0);
   const appliedDocumentRevision = useRef(0);
   const cancelDocumentFrame = useCallback(() => {
@@ -217,6 +217,10 @@ export function WhiteboardPanel({
     documentFrameRequest.current = null;
     pendingDocumentScroll.current = null;
     documentZoomRef.current = committedDocumentZoom.current;
+  }, []);
+  const stopMomentum = useCallback(() => {
+    if (momentumFrame.current !== null) window.cancelAnimationFrame(momentumFrame.current);
+    momentumFrame.current = null;
   }, []);
   const remoteDocumentView = useRef<{ value: DocumentViewport; page: number } | null>(null);
   const lastRemoteDocumentView = useRef<{ value: DocumentViewport; page: number } | null>(null);
@@ -390,6 +394,7 @@ export function WhiteboardPanel({
 
   const [pageHeight, setPageHeight] = useState(500);
   const [pageWidth, setPageWidth] = useState(800);
+  const coarsePointer = useCoarsePointer();
   const [pageAspects, setPageAspects] = useState<Record<number, number>>({});
   const aspectCache = useRef<Record<number, number>>({});
   const geometryAnchor = useRef<{ index: number; ratio: number } | null>(null);
@@ -410,6 +415,7 @@ export function WhiteboardPanel({
     lastPenContact.current = Date.now();
     if (!pressed) { nativePenPages.current.delete(index); return; }
     nativePenPages.current.add(index);
+    stopMomentum();
     cancelDocumentFrame();
     gapContacts.current.clear(); documentContacts.current.clear();
     twoFingerNavigation.current.reset();
@@ -418,6 +424,7 @@ export function WhiteboardPanel({
   };
   useLayoutEffect(() => {
     const release = () => {
+      stopMomentum();
       cancelDocumentFrame();
       gapContacts.current.clear(); documentContacts.current.clear(); surfacePointers.current.clear(); penPointers.current.clear(); nativePenPages.current.clear();
       twoFingerNavigation.current.reset();
@@ -440,9 +447,15 @@ export function WhiteboardPanel({
   const paperLayoutWidth = compactColumns?.paperWidth ?? (showPageAnalysis
     ? Math.max(140, layoutWidth - reviewExtra)
     : layoutWidth);
-  const basePageSizes = useMemo(() => Array.from({ length: pages.count }, (_, index) => documentPageSize(paperLayoutWidth, layoutHeight,
+  // On iPad the scrolling document fits the page width, like a notebook app:
+  // the page fills the screen and the pupil scrolls down instead of writing
+  // on a small letterboxed sheet. Answer checks keep their column on the
+  // right, and the page takes the rest. Followed views keep their own fit.
+  const fitPageWidth = coarsePointer && continuous && !studentView && !compactPreview;
+  const fitHeight = fitPageWidth ? Number.POSITIVE_INFINITY : layoutHeight;
+  const basePageSizes = useMemo(() => Array.from({ length: pages.count }, (_, index) => documentPageSize(paperLayoutWidth, fitHeight,
     pageAspects[index] ?? (sourceAspect && Number.isFinite(sourceAspect) && sourceAspect > 0 ? sourceAspect : A4_PORTRAIT_ASPECT))),
-  [pages.count, paperLayoutWidth, layoutHeight, pageAspects, sourceAspect]);
+  [pages.count, paperLayoutWidth, fitHeight, pageAspects, sourceAspect]);
   const baseRailWidth = Math.max(...basePageSizes.map(size => size.width), compactColumns?.paperWidth ?? 0) + reviewExtra;
   const baseRailHeight = useMemo(() => basePageSizes.reduce((sum, size) => sum + size.height, 0)
     + 24 * Math.max(0, basePageSizes.length - 1), [basePageSizes]);
@@ -481,6 +494,14 @@ export function WhiteboardPanel({
       anchor: { x: anchor.x - rect.left, y: anchor.y - rect.top }, pan,
       maxScroll: documentScrollBounds({ width: nextRailWidth, height: nextRailHeight }, viewport) });
     if (nextZoom === zoom && scroll.left === previousScroll.left && scroll.top === previousScroll.top) return;
+    if (nextZoom === zoom && !pendingDocumentScroll.current && documentFrameRequest.current === null) {
+      root.scrollLeft = scroll.left;
+      root.scrollTop = scroll.top;
+      scrollVelocity.current.add({ time: performance.now(), left: root.scrollLeft, top: root.scrollTop });
+      return;
+    }
+    gestureZoomed.current = true;
+    scrollVelocity.current.reset();
     pendingDocumentScroll.current = scroll;
     documentZoomRef.current = nextZoom;
     documentGestureRevision.current++;
@@ -708,8 +729,37 @@ export function WhiteboardPanel({
     drawingPage.current = null;
     if (Math.abs((scrollRef.current?.scrollTop ?? 0) - pointerScrollStart.current) > .5) handleScroll();
   };
+  /** Keep gliding after a flick, slowing down like a notebook app. */
+  const startMomentum = () => {
+    const root = scrollRef.current;
+    let velocity = scrollVelocity.current.velocity(performance.now());
+    scrollVelocity.current.reset();
+    if (!root || !continuous || locked || !isFlick(velocity)) return;
+    stopMomentum();
+    let last = performance.now();
+    const step = (now: number) => {
+      const element = scrollRef.current;
+      if (!element) { momentumFrame.current = null; return; }
+      const next = glide(velocity, now - last);
+      last = now; velocity = next.velocity;
+      const left = element.scrollLeft, top = element.scrollTop;
+      element.scrollLeft = left + next.dx;
+      element.scrollTop = top + next.dy;
+      const blocked = Math.abs(element.scrollLeft - left) < .01 && Math.abs(element.scrollTop - top) < .01;
+      if (next.done || blocked) {
+        momentumFrame.current = null;
+        handleScroll();
+        rememberDocumentView();
+        return;
+      }
+      momentumFrame.current = window.requestAnimationFrame(step);
+    };
+    momentumFrame.current = window.requestAnimationFrame(step);
+  };
   const beginDocumentPointer = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!continuous) return;
+    stopMomentum();
+    if (gapContacts.current.size === 0) { scrollVelocity.current.reset(); gestureZoomed.current = false; }
     if (event.pointerType === 'pen') {
       cancelDocumentFrame();
       penPointers.current.add(event.pointerId);
@@ -739,7 +789,13 @@ export function WhiteboardPanel({
         }
       }
     }
-    const owned = documentNavigationActive.current || gapContacts.current.size > 0 || (!fromPage && surfacePointers.current.size === 0);
+    // In stylus mode (and with the hand tool) one finger scrolls the notebook,
+    // like GoodNotes. The pen keeps writing; palms and touches right after
+    // the pen were rejected above.
+    const fingerScroll = event.pointerType === 'touch' && !ignoredTouch && !locked
+      && (inputMode === 'stylus' || tool === 'pan') && surfacePointers.current.size === 0;
+    const owned = documentNavigationActive.current || gapContacts.current.size > 0 || fingerScroll
+      || (!fromPage && surfacePointers.current.size === 0);
     if (!navigationPointer || !owned || locked || ignoredTouch) {
       surfacePointers.current.add(event.pointerId);
       return;
@@ -770,7 +826,14 @@ export function WhiteboardPanel({
     documentContacts.current.delete(event.pointerId);
     surfacePointers.current.delete(event.pointerId);
     const pairChanged = [...gapContacts.current.keys()].slice(0, 2).includes(event.pointerId);
-    if (gapContacts.current.delete(event.pointerId)) { event.preventDefault(); event.stopPropagation(); }
+    const navigated = gapContacts.current.delete(event.pointerId);
+    if (navigated) { event.preventDefault(); event.stopPropagation(); }
+    if (navigated && gapContacts.current.size === 0 && event.type !== 'pointercancel') {
+      if (gestureZoomed.current) {
+        if (shouldSnapToFit(documentZoomRef.current)) zoomBy(1 / documentZoomRef.current);
+      } else startMomentum();
+      gestureZoomed.current = false;
+    }
     if (pairChanged) {
       twoFingerNavigation.current.reset();
       if (gapContacts.current.size >= 2) twoFingerNavigation.current.begin([...gapContacts.current.values()].slice(0, 2) as [Point, Point]);
@@ -780,6 +843,7 @@ export function WhiteboardPanel({
       for (const handle of pageHandles.current.values()) handle.canvas()?.setDocumentNavigation?.(false);
     }
     finishPointerNavigation();
+    if (navigated && gapContacts.current.size === 0) rememberDocumentView();
   };
 
   const zoomBy = (factor: number) => {
@@ -794,14 +858,6 @@ export function WhiteboardPanel({
     changePageView(zoomAbout(view, view.zoom * factor, { x: size.width / 2, y: size.height / 2 }, size));
   };
 
-  const changeInputMode = (mode: InputMode) => {
-    setInputModeState(mode);
-    try {
-      localStorage.setItem(INPUT_MODE_KEY, mode);
-    } catch {
-      // Remembering the choice is a convenience only.
-    }
-  };
 
   const saveSnapshot = async () => {
     setSaved(false);
@@ -893,7 +949,7 @@ export function WhiteboardPanel({
   };
 
   return (
-    <section className={`whiteboard school-islands-board whiteboard--original-v3${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showPageAnalysis ? ' whiteboard--page-reviews' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}>
+    <section className={`whiteboard school-islands-board whiteboard--original-v3${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showPageAnalysis ? ' whiteboard--page-reviews' : ''}${fitPageWidth ? ' whiteboard--fit-width' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}>
       <div className="whiteboard__topline">
       {annotationAllowed && (
         <BoardToolbar

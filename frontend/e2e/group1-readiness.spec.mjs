@@ -236,6 +236,17 @@ test('three isolated pupils receive separate PDFs, solve concurrently and restor
   }
 });
 
+/** A flick keeps gliding briefly, like a notebook app; read the scroll once it rests. */
+async function settledScrollTop(root) {
+  let last = await root.evaluate(node => node.scrollTop);
+  for (let i = 0; i < 60; i++) {
+    const next = await root.evaluate(node => new Promise(resolve => setTimeout(() => resolve(node.scrollTop), 50)));
+    if (next === last) return next;
+    last = next;
+  }
+  return last;
+}
+
 async function parallelTouchSwipe(page, dy, jitter = 0, vertical = false) {
   const session = await page.context().newCDPSession(page);
   const points = (progress, spanJitter) => vertical ? [
@@ -284,10 +295,10 @@ for (const enlarged of [false, true]) test(`tablet parallel two-finger swipes sc
     const beforeZoom = await page.locator('.whiteboard__zoom-label:visible').innerText();
     const beforeWidth = await page.locator('.whiteboard__page:visible').first().evaluate(node => node.getBoundingClientRect().width);
     for (const { jitter, vertical } of [{ jitter: 0, vertical: false }, { jitter: 0, vertical: true }, { jitter: 1.5, vertical: false }]) {
-      const before = await root.evaluate(node => node.scrollTop);
+      const before = await settledScrollTop(root);
       const up = await parallelTouchSwipe(page, -100, jitter, vertical);
       await expect.poll(() => root.evaluate(node => node.scrollTop)).toBeGreaterThan(before + 30);
-      const afterUp = await root.evaluate(node => node.scrollTop);
+      const afterUp = await settledScrollTop(root);
       const down = await parallelTouchSwipe(page, 80, jitter, vertical);
       await expect.poll(() => root.evaluate(node => node.scrollTop)).toBeLessThan(afterUp - 20);
       expect([...up.zooms, ...down.zooms], `Parallel swipe: ${JSON.stringify({ jitter, vertical, beforeZoom })}`)

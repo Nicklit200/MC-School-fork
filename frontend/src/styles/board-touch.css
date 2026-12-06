@@ -1,0 +1,116 @@
+/* Touch-first board controls.
+   1. Board tools are 44 px targets on touch screens (finger and stylus).
+   2. The pen shows its colour, and four lesson colours are one tap away.
+   Selectors carry an extra class so they win over the classroom (v3) and
+   homework toolbar sheets regardless of stylesheet load order. */
+
+/* ---------- Pen colour dot and quick colours (all sizes) ---------- */
+.board-toolbar.board-toolbar--original .board-toolbar__tool { position: relative; }
+.board-toolbar.board-toolbar--original .board-toolbar__tool-color {
+  position: absolute; right: 4px; bottom: 4px;
+  width: 8px; height: 8px; border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #2a2f33, 0 0 0 2.5px #c5cdd2;
+  pointer-events: none;
+}
+.board-toolbar.board-toolbar--original .board-toolbar__quick-colors {
+  display: flex; align-items: center; gap: 2px;
+}
+.board-toolbar.board-toolbar--original .board-toolbar__quick-colors {
+  margin-left: 4px; padding-left: 6px; border-left: 1px solid #50585f;
+}
+.board-toolbar.board-toolbar--original .board-toolbar__quick-colors .board-toolbar__quick-color {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 28px; min-width: 28px; height: 32px; min-height: 32px; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; box-shadow: none; cursor: pointer;
+}
+.board-toolbar.board-toolbar--original .board-toolbar__quick-color > span {
+  display: block; width: 18px; height: 18px; border-radius: 50%;
+  border: 2px solid #f3f4ef; transition: transform .12s ease;
+}
+.board-toolbar.board-toolbar--original .board-toolbar__quick-colors .board-toolbar__quick-color[aria-checked='true'] {
+  background: transparent;
+}
+.board-toolbar.board-toolbar--original .board-toolbar__quick-color[aria-checked='true'] > span {
+  transform: scale(1.15); box-shadow: 0 0 0 2px #2a2f33, 0 0 0 4px #ffb47c;
+}
+.board-toolbar.board-toolbar--original .board-toolbar__quick-color:focus-visible {
+  outline: 2px solid #ffb47c; outline-offset: 1px;
+}
+/* The full palette trigger gets a rainbow ring, so it never reads as a fifth swatch. */
+.board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__color-picker button.board-toolbar__color-trigger {
+  border-radius: 50%;
+  background: conic-gradient(#d62828, #e9c46a, #2a9d8f, #0353a4, #8b5bb4, #d62828);
+}
+.board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__color-trigger .board-toolbar__color-preview {
+  box-shadow: 0 0 0 2px #2a2f33;
+}
+
+
+/* ---------- 1. 44 px touch targets ---------- */
+@media (pointer: coarse) {
+  .online-class-room.online-class-room--original-v3.lk-room-container {
+    --classroom-page-top: calc(var(--classroom-toolbar-top) + 64px);
+  }
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__island {
+    height: auto; min-height: 54px; gap: 2px; padding: 4px 6px;
+  }
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__island .board-toolbar__tool {
+    flex: 0 1 44px; width: 44px; min-width: 32px; height: 44px; min-height: 44px; padding: 6px;
+  }
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__island .board-toolbar__tool svg { width: 21px; height: 21px; }
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__tool-color { right: 5px; bottom: 5px; width: 9px; height: 9px; }
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__quick-colors .board-toolbar__quick-color {
+    flex: 0 1 40px; width: 40px; min-width: 30px; height: 44px; min-height: 44px;
+  }
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__quick-color > span { width: 22px; height: 22px; }
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__primary-actions button {
+    min-width: 44px; height: 44px; min-height: 44px;
+  }
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__more-actions button { min-height: 44px; }
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__add-menu button { min-height: 44px; }
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__settings { top: 62px; min-height: 52px; }
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__color-picker button.board-toolbar__color-trigger {
+    width: 44px; min-width: 44px; height: 44px; min-height: 44px;
+  }
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__color-preview { width: 26px; height: 26px; flex-basis: 26px; }
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__input-mode button,
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__eraser-modes button,
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__text-bold {
+    height: 40px; min-height: 40px; padding: 6px 12px; font-size: 13px;
+  }
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__size input { width: 110px; height: 32px; }
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__settings-name,
+  .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__size { font-size: 12px; }
+  body > .board-toolbar__color-popover[role='dialog'] .board-toolbar__swatches button {
+    width: 36px !important; min-width: 36px; height: 36px !important; min-height: 36px;
+  }
+  .online-class-room--original-v3.online-class-room--original-v3 .online-class-room__topbar button,
+  .online-class-room--original-v3.online-class-room--original-v3 .online-class-room__controls .online-class-room__control-island > button,
+  .online-class-room--original-v3.online-class-room--original-v3 .online-class-room__controls .lk-button {
+    height: 44px; min-height: 44px;
+  }
+  .whiteboard--original-v3.school-islands-board.whiteboard .whiteboard__zoom button,
+  .whiteboard--original-v3.school-islands-board.whiteboard .whiteboard__topline-pages button {
+    width: 44px; min-width: 44px; height: 44px; min-height: 44px;
+  }
+}
+
+/* ---------- iPad: notebook layout, like GoodNotes ---------- */
+@media (pointer: coarse) {
+  /* The tool bar is a full-width strip right under the lesson header,
+     instead of an island floating over the page. */
+  .online-class-room.online-class-room--original-v3.lk-room-container {
+    --classroom-toolbar-top: var(--classroom-header-height);
+    --classroom-page-top: calc(var(--classroom-header-height) + 62px);
+  }
+  .whiteboard--original-v3.school-islands-board.whiteboard .whiteboard__topline { left: 0; right: 0; }
+  .whiteboard--original-v3 .whiteboard__topline .board-toolbar.board-toolbar.board-toolbar--original { width: 100%; }
+  .whiteboard--original-v3 .whiteboard__topline .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__island {
+    width: 100%; max-width: none; justify-content: center; gap: 6px;
+    border-width: 1px 0; border-radius: 0; background: #23272b; box-shadow: 0 2px 10px #0003;
+  }
+  .whiteboard--original-v3 .whiteboard__topline .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__settings { top: 60px; }
+
+  /* The page fills the width; only a slim margin stays around it. */
+  .whiteboard--original-v3.whiteboard--fit-width .whiteboard__pages--continuous { padding-left: 16px; padding-right: 16px; }
+}

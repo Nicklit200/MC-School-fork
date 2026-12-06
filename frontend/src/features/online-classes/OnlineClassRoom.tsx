@@ -31,6 +31,7 @@ import { useStudentRoster } from './useStudentRoster';
 import { StudentWorkspaces } from './StudentWorkspaces';
 import { BoardToolbarIcon } from './BoardToolbar';
 import '../../styles/whiteboard-original-v3.css';
+import '../../styles/board-touch.css';
 import { AnswersButton } from './AnswersButton';
 import { AnswersPanel } from './AnswersPanel';
 import { AnswersPanelResizer } from './AnswersPanelResizer';
