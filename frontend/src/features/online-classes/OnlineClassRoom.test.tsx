@@ -491,36 +491,40 @@ describe('lesson PDF save notifications', () => {
     } finally { confirm.mockRestore(); }
   });
 
-  it.each(['ink', 'verification'] as const)('keeps the lesson open after failed %s and permits an explicit retry', async failure => {
-    if (failure === 'ink') vi.mocked(flushClassAnnotations).mockRejectedValueOnce(new Error('Последние записи не сохранены'));
-    else vi.mocked(completedLessonApi.list).mockResolvedValueOnce([]);
-    const onEndForAll = vi.fn();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    try {
-      mount(true, { onEndForAll });
-      await screen.findByRole('button', { name: /Анна/ });
-      endForAll();
-      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Выход отложен'));
-      expect(onEndForAll).not.toHaveBeenCalled();
-      expect(screen.getByTestId('board-board-1')).toHaveAttribute('data-active', 'true');
-      expect(screen.getByRole('button', { name: 'Завершить урок для всех' })).toBeEnabled();
-      if (failure === 'ink') expect(exportBoardPdf).not.toHaveBeenCalled();
-      endForAll();
-      await waitFor(() => expect(onEndForAll).toHaveBeenCalledOnce());
-      expect(flushClassAnnotations).toHaveBeenCalledTimes(2);
-    } finally { confirm.mockRestore(); }
-  });
-
-  it('lets the teacher end the lesson without the archive PDF when saving keeps failing', async () => {
-    vi.mocked(completedLessonApi.list).mockResolvedValue([]);
+  it('keeps the lesson open while board ink has not reached the server, then ends on retry', async () => {
+    vi.mocked(flushClassAnnotations).mockRejectedValueOnce(new Error('Последние записи не сохранены'));
     const onEndForAll = vi.fn();
     mount(true, { onEndForAll });
     await screen.findByRole('button', { name: /Анна/ });
     endForAll();
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Выход отложен'));
     expect(onEndForAll).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole('button', { name: 'Завершить без сохранения PDF' }));
+    expect(exportBoardPdf).not.toHaveBeenCalled();
+    expect(screen.getByTestId('board-board-1')).toHaveAttribute('data-active', 'true');
+    expect(screen.getByRole('button', { name: 'Завершить урок для всех' })).toBeEnabled();
+    endForAll();
     await waitFor(() => expect(onEndForAll).toHaveBeenCalledOnce());
+  });
+
+  it('retries a failed board PDF save automatically and ends the lesson', async () => {
+    vi.mocked(completedLessonApi.list).mockResolvedValueOnce([]);
+    const onEndForAll = vi.fn();
+    mount(true, { onEndForAll });
+    await screen.findByRole('button', { name: /Анна/ });
+    endForAll();
+    await waitFor(() => expect(onEndForAll).toHaveBeenCalledOnce());
+    expect(completedLessonApi.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('ends the lesson even when the board PDFs cannot be saved at all', async () => {
+    vi.mocked(completedLessonApi.list).mockResolvedValue([]);
+    const onEndForAll = vi.fn();
+    mount(true, { onEndForAll });
+    await screen.findByRole('button', { name: /Анна/ });
+    endForAll();
+    await waitFor(() => expect(onEndForAll).toHaveBeenCalledOnce());
+    expect(completedLessonApi.list).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: 'Завершить без сохранения PDF' })).not.toBeInTheDocument();
   });
 
   it('shares an in-flight manual save with exit and rejects duplicate exit clicks', async () => {
@@ -537,7 +541,8 @@ describe('lesson PDF save notifications', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Выйти' }));
     fireEvent.click(screen.getByRole('button', { name: 'Выйти' }));
     fireEvent.click(screen.getByRole('button', { name: 'Завершить урок для всех' }));
-    expect(flushClassAnnotations).toHaveBeenCalledOnce();
+    // The manual save flushed ink; the exit flushes again before it joins that same save.
+    await waitFor(() => expect(flushClassAnnotations).toHaveBeenCalledTimes(2));
     expect(completedLessonApi.save).toHaveBeenCalledTimes(2);
     expect(onLeave).not.toHaveBeenCalled();
     await act(async () => {

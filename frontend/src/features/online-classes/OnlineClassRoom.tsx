@@ -57,6 +57,9 @@ import { DOCUMENT_TOPIC, documentEvent, VIEW_TOPIC } from './events';
 import type { TranslationKey } from '../../i18n/translations';
 
 /** Report only a fixed diagnostic category, never raw LiveKit errors or signed media URLs. */
+/** One automatic attempt to save the board PDFs on exit; a second follows if it fails. */
+const ARCHIVE_ATTEMPT_MS = 45_000;
+
 function reportKolinDiagnostic(classId: string, category: Parameters<typeof onlineClassesApi.reportDiagnostic>[1]) {
   if (typeof onlineClassesApi.reportDiagnostic === 'function') {
     void onlineClassesApi.reportDiagnostic(classId, category).catch(() => {
@@ -577,24 +580,36 @@ function RoomBody({
     void promise.then(complete, complete);
     return promise;
   };
-  /** True only when the board was saved and `action` ran. */
-  const exitRoom = async (action: () => void | Promise<void>): Promise<boolean> => {
-    if (exitFlight.current === archiveScope) return false;
+  const archiveWithin = (ms: number): Promise<boolean> => new Promise(resolve => {
+    const timer = window.setTimeout(() => resolve(false), ms);
+    archiveBoards().then(ok => { window.clearTimeout(timer); resolve(ok); }, () => { window.clearTimeout(timer); resolve(false); });
+  });
+  const exitRoom = async (action: () => void | Promise<void>): Promise<void> => {
+    if (exitFlight.current === archiveScope) return;
     exitFlight.current = archiveScope;
     setExitPending(true);
     const scope = archiveScope;
     try {
       let saved: boolean;
-      if (connection.host && eventId) saved = await archiveBoards();
-      else {
+      if (connection.host && eventId) {
+        // Ink first: strokes that never reached the server would be lost, so only this may hold the teacher back.
+        if (!currentUserId) throw new Error('Не удалось подтвердить пользователя доски.');
+        await flushClassAnnotations(classId, currentUserId,
+          () => mounted.current && currentArchiveScope.current === scope);
+        // The board PDFs are saved automatically, with one automatic retry. A failed
+        // or slow export never keeps the lesson open: the ink stays on the server.
+        saved = await archiveWithin(ARCHIVE_ATTEMPT_MS) || await archiveWithin(ARCHIVE_ATTEMPT_MS);
+        if (!saved) reportKolinDiagnostic(classId, 'PDF_RENDER');
+        saved = true;
+      } else {
         if (!currentUserId) throw new Error('Не удалось подтвердить пользователя доски.');
         await flushClassAnnotations(classId, currentUserId,
           () => mounted.current && currentArchiveScope.current === scope);
         saved = true;
       }
-      if (!mounted.current || currentArchiveScope.current !== scope) return false;
-      if (saved) { await action(); return true; }
-      setArchiveNotice(current => `${current ?? 'Документы не сохранены.'} Выход отложен. Повторите сохранение или нажмите кнопку выхода ещё раз.`);
+      if (!mounted.current || currentArchiveScope.current !== scope) return;
+      if (saved) await action();
+      else setArchiveNotice(current => `${current ?? 'Документы не сохранены.'} Выход отложен. Повторите сохранение или нажмите кнопку выхода ещё раз.`);
     } catch (error) {
       if (mounted.current && currentArchiveScope.current === scope) {
         setArchiveError(true);
@@ -603,26 +618,6 @@ function RoomBody({
     } finally {
       if (exitFlight.current === scope) exitFlight.current = null;
       if (mounted.current && currentArchiveScope.current === scope) setExitPending(false);
-    }
-    return false;
-  };
-  // A failed PDF export must never trap the teacher in a lesson they cannot end.
-  // The ink itself is stored on the server stroke by stroke; only the archive PDF is skipped.
-  const [endBlocked, setEndBlocked] = useState(false);
-  const endWithoutPdf = async () => {
-    if (!onEndForAll || exitFlight.current) return;
-    setEndBlocked(false);
-    setExitPending(true);
-    try {
-      if (currentUserId) await flushClassAnnotations(classId, currentUserId, () => mounted.current).catch(() => undefined);
-      await onEndForAll();
-    } catch (error) {
-      if (mounted.current) {
-        setArchiveError(true);
-        setArchiveNotice(`Урок не завершён: ${error instanceof Error ? error.message : 'ошибка сервера'}. Попробуйте ещё раз.`);
-      }
-    } finally {
-      if (mounted.current) setExitPending(false);
     }
   };
   useEffect(() => {
@@ -732,9 +727,7 @@ function RoomBody({
         </div>}
         {archiveNotice && <div className="online-class-room__archive-notice">
           <span role={archiveError ? 'alert' : 'status'} style={{color:archiveError?'#dc2626':undefined}}>{archiveNotice}</span>
-          {endBlocked && onEndForAll && !archiving && !exitPending && <button type="button" className="online-class-room__end-anyway"
-            onClick={() => void endWithoutPdf()}>{language === 'DE' ? 'Ohne PDF beenden' : 'Завершить без сохранения PDF'}</button>}
-          {!archiving && !exitPending && <button type="button" onClick={() => setArchiveNotice(null)}
+{!archiving && !exitPending && <button type="button" onClick={() => setArchiveNotice(null)}
             aria-label={language === 'DE' ? 'Speicherhinweis schließen' : 'Закрыть уведомление о сохранении'}>×</button>}
         </div>}
         <RecordingControls
@@ -1025,7 +1018,7 @@ function RoomBody({
           <div className="online-class-room__end-confirm" role="alertdialog" aria-labelledby="end-lesson-question">
             <span id="end-lesson-question">{t('onlineClass.endConfirm')}</span>
             <button type="button" className="online-class-room__end-confirm-yes" disabled={exitPending}
-              onClick={() => { setEndConfirmOpen(false); void exitRoom(onEndForAll).then(ended => { if (!ended && mounted.current) setEndBlocked(true); }); }}>
+              onClick={() => { setEndConfirmOpen(false); void exitRoom(onEndForAll); }}>
               {t('onlineClass.endConfirmYes')}
             </button>
             <button type="button" onClick={() => setEndConfirmOpen(false)}>{t('onlineClass.endCancel')}</button>
