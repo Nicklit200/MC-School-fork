@@ -480,9 +480,12 @@ public class PostLessonSkillReviewService {
         AuthenticatedUser teacher=new AuthenticatedUser(job.teacherId(),null,Role.TEACHER);
         int updates=0;
         if(result.boardId()!=null && !result.proposals().isEmpty()){
-            Map<String,Integer> before=mastery.get(result.boardId(),pupil,teacher).mastery();
+            // Several observations of one skill in a lesson build on each other.
+            Map<String,Integer> before=new java.util.HashMap<>(mastery.get(result.boardId(),pupil,teacher).mastery());
             for(var candidate:result.proposals()){
-                Integer next=masteryAfter(before.get(candidate.skillId()),candidate);
+                Integer previous=before.get(candidate.skillId());
+                Integer next=masteryAfter(previous,candidate);
+                if(next!=null && next.equals(previous))next=null;
                 String key="post-lesson:"+job.classId()+":"+candidate.skillId();
                 String verifiedSource="STUDENT_SPEECH".equals(candidate.origin())
                         ? "student-speech"
@@ -491,7 +494,7 @@ public class PostLessonSkillReviewService {
                         job.classId()+":"+verifiedSource,candidate.autonomy(),candidate.explanation(),
                         candidate.excerpt(),Instant.now(),next,null,null,key);
                 evidence.record(result.boardId(),pupil,observation,teacher);
-                if(next!=null && !Objects.equals(next,before.get(candidate.skillId())))updates++;
+                if(next!=null){updates++;before.put(candidate.skillId(),next);}
             }
         }
         jdbc.update("""
@@ -510,12 +513,9 @@ public class PostLessonSkillReviewService {
             """,job.classId(),job.classId(),workerId);
     }
 
-    /** Never infer 100% mastery, lower a score on one mistake, or treat a topic as evidence. */
+    /** Never infer 100% mastery or lower a score on one mistake. See {@link com.mcschool.flashcard.skills.SkillProgressRule}. */
     static Integer masteryAfter(Integer previous,PostLessonSkillAnalysisService.Observation proposal) {
-        if(proposal.confidence()<93 || proposal.correctExamples()<2
-                || !"CORRECT".equals(proposal.correctness())
-                || !Set.of("FIRST_TRY","INDEPENDENT").contains(proposal.autonomy())) return null;
-        return previous==null?60:previous>=95?previous:Math.min(95,previous+5);
+        return com.mcschool.flashcard.skills.SkillProgressRule.next(previous,proposal.autonomy(),proposal.correctness());
     }
 
     /** Only a fixed error identifier may be persisted/logged; never transcript or API output. */

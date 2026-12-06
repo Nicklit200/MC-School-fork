@@ -52,26 +52,36 @@ class PostLessonSkillReviewTest {
     }
 
     @Test
-    void teacherCannotGetAutomaticMasteryFromAnUntouchedExerciseOrSingleAnswer() {
-        var verified=new PostLessonSkillAnalysisService.Observation(
+    void firstObservationSetsAStartingLevelAndLaterLessonsOnlyRaiseIt() {
+        var independent=new PostLessonSkillAnalysisService.Observation(
                 "skill-fractions","INDEPENDENT","CORRECT","WRITING",2,98,
                 "Two independently solved equations","Page 4: 1/4 + 1/6 = 5/12");
-        assertThat(PostLessonSkillReviewService.masteryAfter(null,verified)).isEqualTo(60);
-        assertThat(PostLessonSkillReviewService.masteryAfter(50,verified)).isEqualTo(55);
-        assertThat(PostLessonSkillReviewService.masteryAfter(98,verified)).isEqualTo(98);
-        assertThat(PostLessonSkillReviewService.masteryAfter(100,verified)).isEqualTo(100);
-        assertThat(PostLessonSkillReviewService.masteryAfter(50,
+        var hinted=new PostLessonSkillAnalysisService.Observation("skill-fractions",
+                "HINTED","CORRECT","WRITING",2,99,"Teacher hinted first","page 4: solution with help");
+        var explained=new PostLessonSkillAnalysisService.Observation("skill-fractions",
+                "AFTER_EXPLANATION","CORRECT","STUDENT_SPEECH",1,95,"After the explanation","[t=10s] 5/12");
+        var wrong=new PostLessonSkillAnalysisService.Observation("skill-fractions",
+                "INDEPENDENT","INCORRECT","WRITING",2,99,"Wrong answers","page 4: denominator error");
+        // Starting levels.
+        assertThat(PostLessonSkillReviewService.masteryAfter(null,hinted)).isEqualTo(30);
+        assertThat(PostLessonSkillReviewService.masteryAfter(null,explained)).isEqualTo(40);
+        assertThat(PostLessonSkillReviewService.masteryAfter(null,independent)).isEqualTo(60);
+        assertThat(PostLessonSkillReviewService.masteryAfter(null,wrong)).isEqualTo(15);
+        // Working more independently than before raises the level.
+        assertThat(PostLessonSkillReviewService.masteryAfter(30,explained)).isEqualTo(40);
+        assertThat(PostLessonSkillReviewService.masteryAfter(40,independent)).isEqualTo(60);
+        // Repeated independent success keeps growing, never to 100% automatically.
+        assertThat(PostLessonSkillReviewService.masteryAfter(60,independent)).isEqualTo(65);
+        assertThat(PostLessonSkillReviewService.masteryAfter(93,independent)).isEqualTo(95);
+        assertThat(PostLessonSkillReviewService.masteryAfter(95,independent)).isNull();
+        assertThat(PostLessonSkillReviewService.masteryAfter(100,independent)).isNull();
+        // A weaker lesson or a mistake never lowers the percentage.
+        assertThat(PostLessonSkillReviewService.masteryAfter(50,hinted)).isNull();
+        assertThat(PostLessonSkillReviewService.masteryAfter(50,wrong)).isNull();
+        // An observation that shows nothing does not touch the map.
+        assertThat(PostLessonSkillReviewService.masteryAfter(null,
                 new PostLessonSkillAnalysisService.Observation("skill-fractions",
-                    "HINTED","CORRECT","WRITING",2,99,"Teacher explained first",
-                    "page 4: first solution with help"))).isNull();
-        assertThat(PostLessonSkillReviewService.masteryAfter(50,
-                new PostLessonSkillAnalysisService.Observation("skill-fractions",
-                    "INDEPENDENT","CORRECT","WRITING",1,99,"One answer only",
-                    "page 4: one correct solution"))).isNull();
-        assertThat(PostLessonSkillReviewService.masteryAfter(50,
-                new PostLessonSkillAnalysisService.Observation("skill-fractions",
-                    "INDEPENDENT","INCORRECT","WRITING",2,99,"Wrong answers",
-                    "page 4: denominator error"))).isNull();
+                    "UNKNOWN","CORRECT","WRITING",1,99,"Unclear","page 4"))).isNull();
     }
 
     @Test
@@ -162,7 +172,8 @@ class PostLessonSkillReviewTest {
         assertThat(result.correctExamples()).isEqualTo(1);
         assertThat(result.explanation()).contains("Ранее:","Позже:");
         assertThat(merged.lessonSummary()).contains("Сначала","Позже");
-        assertThat(PostLessonSkillReviewService.masteryAfter(45,result)).isNull();
+        // Independent with one example: above a weaker earlier level, the map moves up.
+        assertThat(PostLessonSkillReviewService.masteryAfter(45,result)).isEqualTo(60);
     }
 
     @Test
@@ -178,6 +189,7 @@ class PostLessonSkillReviewTest {
                 new PostLessonSkillAnalysisService.AnalysisResult(List.of(first),""),
                 new PostLessonSkillAnalysisService.AnalysisResult(List.of(last),"")));
         assertThat(PostLessonSkillReviewService.masteryAfter(45,merged.observations().get(0))).isNull();
+        assertThat(PostLessonSkillReviewService.masteryAfter(null,merged.observations().get(0))).isEqualTo(15);
         assertThat(merged.observations().get(0).correctness()).isEqualTo("INCORRECT");
     }
 
