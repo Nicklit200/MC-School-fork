@@ -7,6 +7,7 @@ import { toErrorMessage } from '../../lib/errors';
 import { renderHomeworkInkStroke } from '../../lib/homeworkInk';
 import { attachTabletInkInput, type TabletInkPoint } from '../../lib/tabletInkInput';
 import { BoardToolbar } from '../../features/online-classes/BoardToolbar';
+import { useAutoInputMode } from '../../features/online-classes/useAutoInputMode';
 import { DEFAULT_TOOL_SETTINGS, type ToolSettings } from '../../features/online-classes/boardTools';
 import type { Tool as BoardTool } from '../../features/online-classes/WhiteboardCanvas';
 import '../../pdf-homework.css';
@@ -51,7 +52,10 @@ export function PdfHomeworkPage({ onSubmitted }: { onSubmitted?: () => void } = 
   const [tool, setTool] = useState<Tool>('pen');
   // Fingers scroll the document by default; a stylus still writes. Older
   // Android pens reported as fingers can opt into the existing drawing mode.
-  const [touchDrawingEnabled, setTouchDrawingEnabled] = useState(false);
+  // Android styluses often arrive as touch: write with them right away and
+  // switch to pen-only writing once a real pen is detected.
+  const [inputMode, setInputMode] = useAutoInputMode();
+  const touchDrawingEnabled = inputMode === 'finger';
   const [toolSettings, setToolSettings] = useState<Record<BoardTool, ToolSettings>>(() => ({
     ...DEFAULT_TOOL_SETTINGS,
     pen: { ...DEFAULT_TOOL_SETTINGS.pen, color: '#2563eb', width: 0.005 },
@@ -232,8 +236,8 @@ export function PdfHomeworkPage({ onSubmitted }: { onSubmitted?: () => void } = 
           settings={toolSettings}
           onSettingsChange={(selected, patch) => setToolSettings(previous => ({ ...previous, [selected]: { ...previous[selected], ...patch } }))}
           eraserMode="partial" onEraserModeChange={() => {}}
-          inputMode={touchDrawingEnabled ? 'finger' : 'stylus'}
-          onInputModeChange={(mode) => setTouchDrawingEnabled(mode === 'finger')}
+          inputMode={inputMode}
+          onInputModeChange={setInputMode}
           canUndo={activeHistory?.canUndo ?? false} canRedo={activeHistory?.canRedo ?? false}
           onUndo={() => pageControls.current[pageIndex]?.undo()}
           onRedo={() => pageControls.current[pageIndex]?.redo()}

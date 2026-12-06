@@ -84,6 +84,7 @@ function clearPage() {
 }
 
 beforeEach(() => {
+  localStorage.removeItem('mc.board.inputMode'); localStorage.removeItem('mc.board.penSeen');
   vi.clearAllMocks();
   mocks.callbacks.clear();
   mocks.inputConfig.clear();
@@ -160,6 +161,9 @@ describe('PDF homework as one vertical document', () => {
     const tools = screen.getByRole('toolbar', { name: 'Инструменты' });
     expect(screen.getAllByRole('toolbar')).toHaveLength(1);
     fireEvent.click(toolbar().getByRole('button', { name: 'Перо' }));
+    // Until a real pen is seen, a touch stylus (most Android styluses) writes at once.
+    expect(screen.getByRole('button', { name: 'Рисовать пальцем' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Стилус' }));
     expect(screen.getByRole('button', { name: 'Рисовать пальцем' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByTestId('homework-ink-0').style.touchAction).toContain('pan-y');
     expect(mocks.inputConfig.get(screen.getByTestId('homework-ink-0'))?.allowFinger?.()).toBe(false);
