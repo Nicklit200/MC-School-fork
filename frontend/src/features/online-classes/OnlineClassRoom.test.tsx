@@ -126,6 +126,12 @@ vi.mock('../../api/onlineClasses', async () => {
 
 import { OnlineClassRoom } from './OnlineClassRoom';
 
+/** End for everyone through the room's own confirmation. */
+function endForAll() {
+  fireEvent.click(screen.getByRole('button', { name: 'Завершить урок для всех' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Да, завершить' }));
+}
+
 beforeEach(() => {
   audioFixture.focus = null; audioFixture.busy = false; audioFixture.error = false; audioFixture.change.mockClear();
   vi.mocked(flushClassAnnotations).mockReset().mockResolvedValue(undefined);
@@ -481,6 +487,7 @@ describe('lesson PDF save notifications', () => {
       mount(true, { onLeave, onEndForAll });
       await screen.findByRole('button', { name: /Анна/ });
       fireEvent.click(screen.getByRole('button', { name: action === 'leave' ? 'Выйти' : 'Завершить урок для всех' }));
+      if (action !== 'leave') fireEvent.click(screen.getByRole('button', { name: 'Да, завершить' }));
       expect(flushClassAnnotations).toHaveBeenCalledExactlyOnceWith('c1', 'me', expect.any(Function));
       expect(exportBoardPdf).not.toHaveBeenCalled();
       expect(screen.getByRole('button', { name: 'Выйти' })).toBeDisabled();
@@ -500,24 +507,40 @@ describe('lesson PDF save notifications', () => {
     } finally { confirm.mockRestore(); }
   });
 
-  it.each(['ink', 'verification'] as const)('keeps the lesson open after failed %s and permits an explicit retry', async failure => {
-    if (failure === 'ink') vi.mocked(flushClassAnnotations).mockRejectedValueOnce(new Error('Последние записи не сохранены'));
-    else vi.mocked(completedLessonApi.list).mockResolvedValueOnce([]);
+  it('keeps the lesson open while board ink has not reached the server, then ends on retry', async () => {
+    vi.mocked(flushClassAnnotations).mockRejectedValueOnce(new Error('Последние записи не сохранены'));
     const onEndForAll = vi.fn();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    try {
-      mount(true, { onEndForAll });
-      await screen.findByRole('button', { name: /Анна/ });
-      fireEvent.click(screen.getByRole('button', { name: 'Завершить урок для всех' }));
-      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Выход отложен'));
-      expect(onEndForAll).not.toHaveBeenCalled();
-      expect(screen.getByTestId('board-board-1')).toHaveAttribute('data-active', 'true');
-      expect(screen.getByRole('button', { name: 'Завершить урок для всех' })).toBeEnabled();
-      if (failure === 'ink') expect(exportBoardPdf).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: 'Завершить урок для всех' }));
-      await waitFor(() => expect(onEndForAll).toHaveBeenCalledOnce());
-      expect(flushClassAnnotations).toHaveBeenCalledTimes(2);
-    } finally { confirm.mockRestore(); }
+    mount(true, { onEndForAll });
+    await screen.findByRole('button', { name: /Анна/ });
+    endForAll();
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Выход отложен'));
+    expect(onEndForAll).not.toHaveBeenCalled();
+    expect(exportBoardPdf).not.toHaveBeenCalled();
+    expect(screen.getByTestId('board-board-1')).toHaveAttribute('data-active', 'true');
+    expect(screen.getByRole('button', { name: 'Завершить урок для всех' })).toBeEnabled();
+    endForAll();
+    await waitFor(() => expect(onEndForAll).toHaveBeenCalledOnce());
+  });
+
+  it('retries a failed board PDF save automatically and ends the lesson', async () => {
+    vi.mocked(completedLessonApi.list).mockResolvedValueOnce([]);
+    const onEndForAll = vi.fn();
+    mount(true, { onEndForAll });
+    await screen.findByRole('button', { name: /Анна/ });
+    endForAll();
+    await waitFor(() => expect(onEndForAll).toHaveBeenCalledOnce());
+    expect(completedLessonApi.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('ends the lesson even when the board PDFs cannot be saved at all', async () => {
+    vi.mocked(completedLessonApi.list).mockResolvedValue([]);
+    const onEndForAll = vi.fn();
+    mount(true, { onEndForAll });
+    await screen.findByRole('button', { name: /Анна/ });
+    endForAll();
+    await waitFor(() => expect(onEndForAll).toHaveBeenCalledOnce());
+    expect(completedLessonApi.list).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: 'Завершить без сохранения PDF' })).not.toBeInTheDocument();
   });
 
   it('shares an in-flight manual save with exit and rejects duplicate exit clicks', async () => {
@@ -534,7 +557,8 @@ describe('lesson PDF save notifications', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Выйти' }));
     fireEvent.click(screen.getByRole('button', { name: 'Выйти' }));
     fireEvent.click(screen.getByRole('button', { name: 'Завершить урок для всех' }));
-    expect(flushClassAnnotations).toHaveBeenCalledOnce();
+    // The manual save flushed ink; the exit flushes again before it joins that same save.
+    await waitFor(() => expect(flushClassAnnotations).toHaveBeenCalledTimes(2));
     expect(completedLessonApi.save).toHaveBeenCalledTimes(2);
     expect(onLeave).not.toHaveBeenCalled();
     await act(async () => {
@@ -553,7 +577,7 @@ describe('lesson PDF save notifications', () => {
     try {
       mount(true, { onEndForAll });
       await screen.findByRole('button', { name: /Анна/ });
-      fireEvent.click(screen.getByRole('button', { name: 'Завершить урок для всех' }));
+      endForAll();
       await waitFor(() => expect(onEndForAll).toHaveBeenCalledOnce());
       expect(completedLessonApi.list).toHaveBeenCalledOnce();
       expect(screen.getByRole('button', { name: 'Выйти' })).toBeDisabled();
@@ -990,19 +1014,24 @@ describe('OnlineClassRoom', () => {
   it('keeps Leave separate from the explicitly confirmed End for everyone action', async () => {
     localStorage.setItem('language', 'RU');
     const onLeave = vi.fn(), onEndForAll = vi.fn();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const confirm = vi.spyOn(window, 'confirm');
     try {
       mount(true, { eventId: undefined, onLeave, onEndForAll });
       const end = await screen.findByRole('button', { name: 'Завершить урок для всех' });
       await userEvent.click(end);
+      expect(screen.getByRole('alertdialog')).toHaveTextContent('Завершить урок для всех участников?');
+      await userEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
       expect(onEndForAll).not.toHaveBeenCalled();
       await userEvent.click(screen.getByRole('button', { name: 'Выйти' }));
       expect(onLeave).toHaveBeenCalledOnce();
       expect(onEndForAll).not.toHaveBeenCalled();
       await userEvent.click(end);
+      await userEvent.click(screen.getByRole('button', { name: 'Да, завершить' }));
       expect(onEndForAll).toHaveBeenCalledOnce();
       expect(onLeave).toHaveBeenCalledOnce();
-      expect(confirm).toHaveBeenCalledTimes(2);
+      // The browser dialog is never used: in-app browsers silently answer "no".
+      expect(confirm).not.toHaveBeenCalled();
     } finally {
       confirm.mockRestore();
     }

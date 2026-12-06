@@ -57,6 +57,9 @@ import { DOCUMENT_TOPIC, documentEvent, VIEW_TOPIC } from './events';
 import type { TranslationKey } from '../../i18n/translations';
 
 /** Report only a fixed diagnostic category, never raw LiveKit errors or signed media URLs. */
+/** One automatic attempt to save the board PDFs on exit; a second follows if it fails. */
+const ARCHIVE_ATTEMPT_MS = 45_000;
+
 function reportKolinDiagnostic(classId: string, category: Parameters<typeof onlineClassesApi.reportDiagnostic>[1]) {
   if (typeof onlineClassesApi.reportDiagnostic === 'function') {
     void onlineClassesApi.reportDiagnostic(classId, category).catch(() => {
@@ -274,6 +277,7 @@ function RoomBody({
     window.addEventListener('mc-workbook-updated', refresh);
     return () => { cancelled = true; window.clearInterval(timer); window.removeEventListener('mc-workbook-updated', refresh); };
   }, [connection.host, eventId]);
+  const [endConfirmOpen, setEndConfirmOpen] = useState(false);
   const [materialBusy, setMaterialBusy] = useState(false);
   const [materialError, setMaterialError] = useState<string | null>(null);
   useEffect(() => {
@@ -582,6 +586,10 @@ function RoomBody({
     void promise.then(complete, complete);
     return promise;
   };
+  const archiveWithin = (ms: number): Promise<boolean> => new Promise(resolve => {
+    const timer = window.setTimeout(() => resolve(false), ms);
+    archiveBoards().then(ok => { window.clearTimeout(timer); resolve(ok); }, () => { window.clearTimeout(timer); resolve(false); });
+  });
   const exitRoom = async (action: () => void | Promise<void>): Promise<void> => {
     if (exitFlight.current === archiveScope) return;
     exitFlight.current = archiveScope;
@@ -589,8 +597,17 @@ function RoomBody({
     const scope = archiveScope;
     try {
       let saved: boolean;
-      if (connection.host && eventId) saved = await archiveBoards();
-      else {
+      if (connection.host && eventId) {
+        // Ink first: strokes that never reached the server would be lost, so only this may hold the teacher back.
+        if (!currentUserId) throw new Error('Не удалось подтвердить пользователя доски.');
+        await flushClassAnnotations(classId, currentUserId,
+          () => mounted.current && currentArchiveScope.current === scope);
+        // The board PDFs are saved automatically, with one automatic retry. A failed
+        // or slow export never keeps the lesson open: the ink stays on the server.
+        saved = await archiveWithin(ARCHIVE_ATTEMPT_MS) || await archiveWithin(ARCHIVE_ATTEMPT_MS);
+        if (!saved) reportKolinDiagnostic(classId, 'PDF_RENDER');
+        saved = true;
+      } else {
         if (!currentUserId) throw new Error('Не удалось подтвердить пользователя доски.');
         await flushClassAnnotations(classId, currentUserId,
           () => mounted.current && currentArchiveScope.current === scope);
@@ -716,7 +733,7 @@ function RoomBody({
         </div>}
         {archiveNotice && <div className="online-class-room__archive-notice">
           <span role={archiveError ? 'alert' : 'status'} style={{color:archiveError?'#dc2626':undefined}}>{archiveNotice}</span>
-          {!archiving && !exitPending && <button type="button" onClick={() => setArchiveNotice(null)}
+{!archiving && !exitPending && <button type="button" onClick={() => setArchiveNotice(null)}
             aria-label={language === 'DE' ? 'Speicherhinweis schließen' : 'Закрыть уведомление о сохранении'}>×</button>}
         </div>}
         <RecordingControls
@@ -994,14 +1011,24 @@ function RoomBody({
             type="button"
             className="online-class-room__end"
             disabled={exitPending}
-            onClick={() => {
-              if (window.confirm(t('onlineClass.endConfirm'))) {
-                void exitRoom(onEndForAll);
-              }
-            }}
+            aria-expanded={endConfirmOpen}
+            onClick={() => setEndConfirmOpen(open => !open)}
           >
             {t('onlineClass.end')}
           </button>
+        )}
+        {/* The room asks itself: the browser's confirm() silently answers "no" in
+            WhatsApp/Telegram in-app browsers and after "block dialogs", which left
+            the End button doing nothing at all. */}
+        {onEndForAll && endConfirmOpen && (
+          <div className="online-class-room__end-confirm" role="alertdialog" aria-labelledby="end-lesson-question">
+            <span id="end-lesson-question">{t('onlineClass.endConfirm')}</span>
+            <button type="button" className="online-class-room__end-confirm-yes" disabled={exitPending}
+              onClick={() => { setEndConfirmOpen(false); void exitRoom(onEndForAll); }}>
+              {t('onlineClass.endConfirmYes')}
+            </button>
+            <button type="button" onClick={() => setEndConfirmOpen(false)}>{t('onlineClass.endCancel')}</button>
+          </div>
         )}
         </div>
       </div>
