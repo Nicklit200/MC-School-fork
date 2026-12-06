@@ -17,3 +17,18 @@ export function annotationPageCount(
   }
   return count;
 }
+
+/** Pages up to the last one that holds ink: an upload goes after these. */
+export function usedAnnotationPages(
+  documents: ReadonlyArray<Pick<AnnotationDocument, 'targetType' | 'targetId' | 'pageIndex' | 'revision'>>,
+  targetType: AnnotationTargetType,
+  targetId: string,
+): number {
+  let count = 0;
+  for (const document of documents) {
+    if (document.targetType !== targetType || document.targetId !== targetId || !(document.revision > 0)
+      || !Number.isInteger(document.pageIndex) || document.pageIndex < 0 || document.pageIndex >= MAX_ANNOTATION_PAGES) continue;
+    count = Math.max(count, document.pageIndex + 1);
+  }
+  return count;
+}

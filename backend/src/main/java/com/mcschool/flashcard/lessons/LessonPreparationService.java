@@ -11,6 +11,9 @@ import java.time.Instant;
 import java.util.Locale;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.multipdf.PDFMergerUtility;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -109,6 +112,23 @@ public class LessonPreparationService {
     @Transactional
     public LessonPreparationResponse appendWorkbook(AuthenticatedUser teacher, String eventId,
                                                      String filename, byte[] pdf) {
+        return appendWorkbook(teacher, eventId, filename, pdf, 0);
+    }
+
+    /** Most pages a board may already use before an upload; matches the Kolyn append limit. */
+    static final int MAX_BOARD_PAGES = 1000;
+
+    /**
+     * Like {@link #appendWorkbook(AuthenticatedUser, String, String, byte[])}, but the new pages go
+     * after the board's last used page. Blank pages the teacher has drawn on, beyond the end of the
+     * current PDF, are padded with empty pages first, so the upload never lands under that ink.
+     */
+    @Transactional
+    public LessonPreparationResponse appendWorkbook(AuthenticatedUser teacher, String eventId,
+                                                     String filename, byte[] pdf, int afterPages) {
+        if (afterPages < 0 || afterPages > MAX_BOARD_PAGES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Board page count is out of range");
+        }
         if (!looksLikePdf(pdf)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please upload a valid PDF");
         }
@@ -122,7 +142,15 @@ public class LessonPreparationService {
                     throw new IOException("PDF contains no pages");
                 }
             }
-            if (!preparation.hasWorkbook()) {
+            int existingPages = 0;
+            if (preparation.hasWorkbook()) {
+                try (var existing = Loader.loadPDF(preparation.getWorkbookPdf())) {
+                    existingPages = existing.getNumberOfPages();
+                }
+            }
+            if (afterPages > existingPages) {
+                merged = padAndAppend(preparation.hasWorkbook() ? preparation.getWorkbookPdf() : null, afterPages, pdf);
+            } else if (!preparation.hasWorkbook()) {
                 merged = pdf;
             } else {
                 byte[] old = preparation.getWorkbookPdf();
@@ -150,7 +178,7 @@ public class LessonPreparationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "PDF could not be read or combined; previous workbook is unchanged", e);
         }
-        String storedFilename = preparation.hasWorkbook()
+        String storedFilename = preparation.hasWorkbook() || afterPages > 0
                 ? "lesson-workbook-combined.pdf"
                 : (filename == null || filename.isBlank() ? "lesson-workbook.pdf" : filename);
         preparation.attachWorkbook(storedFilename, merged);
@@ -327,5 +355,20 @@ public class LessonPreparationService {
                 preparation.getWorkbookVersion(),
                 preparation.hasAnswers() ? preparation.getAnswersPdf().length : 0,
                 preparation.getAnswersVersion());
+    }
+
+    /** Blank pages keep the size of the last existing page (A4 when there is none). */
+    private static byte[] padAndAppend(byte[] base, int pages, byte[] addition) throws IOException {
+        try (var merged = base == null ? new PDDocument() : Loader.loadPDF(base);
+             var appended = Loader.loadPDF(addition);
+             var output = new ByteArrayOutputStream()) {
+            if (base != null && merged.getNumberOfPages() == 0) throw new IOException("Existing PDF has no pages");
+            PDRectangle size = merged.getNumberOfPages() == 0 ? PDRectangle.A4
+                    : merged.getPage(merged.getNumberOfPages() - 1).getMediaBox();
+            while (merged.getNumberOfPages() < pages) merged.addPage(new PDPage(size));
+            new PDFMergerUtility().appendDocument(merged, appended);
+            merged.save(output);
+            return output.toByteArray();
+        }
     }
 }

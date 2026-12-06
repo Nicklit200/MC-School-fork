@@ -200,10 +200,26 @@ describe('PDF upload contract', () => {
     const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
     const file = new File(['%PDF-1.4 sample'], 'lesson.pdf', { type: 'application/pdf' });
     await userEvent.upload(input, file);
-    await waitFor(() => expect(lessonPreparationApi.appendWorkbook).toHaveBeenCalledWith('e1', file));
+    await waitFor(() => expect(lessonPreparationApi.appendWorkbook).toHaveBeenCalledWith('e1', file, 0));
     await waitFor(() => expect(onlineClassesApi.documentBytes).toHaveBeenCalledWith('c1'));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     window.removeEventListener('mc-workbook-updated', refresh);
+  });
+
+  it('puts an upload below the last written board page, never on top of its ink', async () => {
+    vi.mocked(lessonPreparationApi.appendWorkbook).mockResolvedValue({ hasWorkbook: true } as never);
+    vi.mocked(onlineClassesApi.documentBytes).mockResolvedValue(new ArrayBuffer(16));
+    vi.mocked(onlineClassesApi.listAnnotationDocuments).mockResolvedValue([
+      { targetType: 'WHITEBOARD', targetId: 'board-1', pageIndex: 0, revision: 4 },
+      { targetType: 'WHITEBOARD', targetId: 'board-1', pageIndex: 2, revision: 1 },
+      { targetType: 'WHITEBOARD', targetId: 'board-1', pageIndex: 3, revision: 0 },
+      { targetType: 'WHITEBOARD', targetId: 'personal-11111111-1111-4111-8111-111111111111', pageIndex: 7, revision: 9 },
+    ] as never);
+    const view = mount(true);
+    const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(['%PDF-1.4 photo'], 'photo.pdf', { type: 'application/pdf' });
+    await userEvent.upload(input, file);
+    await waitFor(() => expect(lessonPreparationApi.appendWorkbook).toHaveBeenCalledWith('e1', file, 3));
   });
 
   it('appends multiple PDFs in the selected order and keeps existing pages', async () => {
@@ -216,7 +232,7 @@ describe('PDF upload contract', () => {
     const b = new File(['%PDF-1.4 second'], 'second.pdf', { type: 'application/pdf' });
     await userEvent.upload(input, [a, b]);
     await waitFor(() => expect(lessonPreparationApi.appendWorkbook).toHaveBeenCalledTimes(2));
-    expect(vi.mocked(lessonPreparationApi.appendWorkbook).mock.calls).toEqual([['e1', a], ['e1', b]]);
+    expect(vi.mocked(lessonPreparationApi.appendWorkbook).mock.calls).toEqual([['e1', a, 0], ['e1', b, 0]]);
     expect(onlineClassesApi.documentVersion).toHaveBeenCalledTimes(2);
   });
 
@@ -299,7 +315,7 @@ describe('PDF upload contract', () => {
     await userEvent.click(within(board).getByRole('menuitem', { name: 'Добавить общий документ для всех' }));
     const file = new File(['%PDF-1.7'], 'all.pdf', { type: 'application/pdf' });
     await userEvent.upload(view.container.querySelector('input[type="file"][multiple]')!, file);
-    await waitFor(() => expect(lessonPreparationApi.appendWorkbook).toHaveBeenCalledWith('e1', file));
+    await waitFor(() => expect(lessonPreparationApi.appendWorkbook).toHaveBeenCalledWith('e1', file, 0));
     expect(lessonPreparationApi.uploadPersonalWorkbook).not.toHaveBeenCalled();
     expect(screen.getByTestId('board-personal-workbook-alice')).toHaveAttribute('data-active', 'true');
   });
