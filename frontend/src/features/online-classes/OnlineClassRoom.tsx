@@ -57,7 +57,7 @@ import { DOCUMENT_TOPIC, documentEvent, VIEW_TOPIC } from './events';
 import type { TranslationKey } from '../../i18n/translations';
 
 /** Report only a fixed diagnostic category, never raw LiveKit errors or signed media URLs. */
-/** One automatic attempt to save the board PDFs on exit; a second follows if it fails. */
+/** One background attempt to save the board PDFs after exit; a second follows if it fails. */
 const ARCHIVE_ATTEMPT_MS = 45_000;
 
 function reportKolinDiagnostic(classId: string, category: Parameters<typeof onlineClassesApi.reportDiagnostic>[1]) {
@@ -602,10 +602,13 @@ function RoomBody({
         if (!currentUserId) throw new Error('Не удалось подтвердить пользователя доски.');
         await flushClassAnnotations(classId, currentUserId,
           () => mounted.current && currentArchiveScope.current === scope);
-        // The board PDFs are saved automatically, with one automatic retry. A failed
-        // or slow export never keeps the lesson open: the ink stays on the server.
-        saved = await archiveWithin(ARCHIVE_ATTEMPT_MS) || await archiveWithin(ARCHIVE_ATTEMPT_MS);
-        if (!saved) reportKolinDiagnostic(classId, 'PDF_RENDER');
+        // The lesson closes at once. The board PDFs are then saved in the background
+        // (with one automatic retry) while the teacher fills in the homework: the
+        // server keeps reading boards and accepting archive PDFs after the end.
+        void (async () => {
+          const archived = await archiveWithin(ARCHIVE_ATTEMPT_MS) || await archiveWithin(ARCHIVE_ATTEMPT_MS);
+          if (!archived) reportKolinDiagnostic(classId, 'PDF_RENDER');
+        })();
         saved = true;
       } else {
         if (!currentUserId) throw new Error('Не удалось подтвердить пользователя доски.');

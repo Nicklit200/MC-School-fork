@@ -1,0 +1,76 @@
+import { act, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { useSyncExternalStore } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { I18nProvider } from '../../i18n/I18nContext';
+import { OnlineClassPage } from './OnlineClassPage';
+
+type RoomProps = { onConnectionLost: (reason?: string, everConnected?: boolean) => void };
+const room: { props: RoomProps | null } = { props: null };
+
+const store = (() => {
+  let state: { status: string; viewerIsHost: boolean; connected: boolean } = { status: 'LIVE', viewerIsHost: false, connected: true };
+  const listeners = new Set<() => void>();
+  return {
+    get: () => state,
+    set: (patch: Partial<typeof state>) => { state = { ...state, ...patch }; listeners.forEach(listener => listener()); },
+    subscribe: (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); },
+  };
+})();
+const reload = vi.fn(async () => store.set({ status: 'ENDED' }));
+
+vi.mock('../../features/online-classes/useClassSession', () => ({
+  useClassSession: () => {
+    const state = useSyncExternalStore(store.subscribe, store.get);
+    return {
+      phase: 'ready',
+      onlineClass: {
+        id: 'c1', eventId: 'e1', title: 'Математика', status: state.status, viewerIsHost: state.viewerIsHost,
+        scheduledStartAt: '2026-12-06T10:00:00Z', scheduledEndAt: '2026-12-06T11:00:00Z', serverNow: '2026-12-06T10:30:00Z',
+        studentId: 's1', groupId: null, recordingState: 'INACTIVE', transcriptionState: 'INACTIVE',
+      },
+      connection: state.connected ? { host: state.viewerIsHost } : null,
+      reload,
+      release: vi.fn(),
+      transportDisconnected: vi.fn(() => store.set({ connected: false })),
+      requestConnection: vi.fn(),
+    };
+  },
+}));
+vi.mock('../../features/online-classes/OnlineClassRoom', () => ({
+  OnlineClassRoom: (props: RoomProps) => { room.props = props; return <div>classroom</div>; },
+}));
+vi.mock('../../features/online-classes/LessonEntryAction', () => ({ LessonEntryAction: () => null }));
+vi.mock('../../features/online-classes/useLessonEntryClock', () => ({ useLessonEntryClock: () => new Date('2026-12-06T10:30:00Z') }));
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ user: { id: 's1', role: 'STUDENT' } }) }));
+
+function mount() {
+  return render(<I18nProvider><MemoryRouter initialEntries={['/online-classes/c1']}>
+    <Routes>
+      <Route path="/online-classes/:classId" element={<OnlineClassPage />} />
+      <Route path="/" element={<p>home</p>} />
+    </Routes>
+  </MemoryRouter></I18nProvider>);
+}
+
+describe('OnlineClassPage when the teacher ends the lesson', () => {
+  beforeEach(() => {
+    localStorage.setItem('language', 'RU');
+    store.set({ status: 'LIVE', viewerIsHost: false, connected: true });
+    reload.mockClear();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('shows a pupil "lesson ended" instead of "connection lost", then returns home', async () => {
+    mount();
+    expect(screen.getByText('classroom')).toBeInTheDocument();
+    // LiveKit reports ROOM_DELETED when the server closes the room for everyone.
+    await act(async () => room.props!.onConnectionLost('5', true));
+    expect(reload).toHaveBeenCalledOnce();
+    expect(screen.getByRole('status')).toHaveTextContent('Урок завершён.');
+    expect(screen.queryByText('home')).not.toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(4000); });
+    expect(screen.getByText('home')).toBeInTheDocument();
+  });
+});

@@ -20,6 +20,9 @@ import type { LiveKitErrorCategory } from '../../features/online-classes/livekit
 /** A server-side API probe is not a browser WebSocket/ICE connection test. */
 type MediaApiStatus = 'idle' | 'checking' | 'reachable' | 'authRejected' | 'unreachable' | 'requestFailed';
 
+/** Pupils read "lesson ended" briefly before returning to their home page. */
+const PUPIL_HOME_AFTER_END_MS = 4000;
+
 export function OnlineClassPage() {
   const { classId } = useParams<{ classId: string }>();
   const { t, language } = useI18n();
@@ -52,6 +55,15 @@ export function OnlineClassPage() {
     void session.requestConnection();
   }, [guestEntry?.canJoin, session.phase, session.requestConnection]);
 
+  // When the teacher ends the lesson the server closes the room for everyone.
+  // A pupil then sees "lesson ended" (not "connection lost") and is taken home.
+  const endedForPupil = Boolean(hasDisconnected && session.onlineClass?.status === 'ENDED' && !session.onlineClass.viewerIsHost);
+  useEffect(() => {
+    if (!endedForPupil || !user) return;
+    const timer = window.setTimeout(() => navigate('/', { replace: true }), PUPIL_HOME_AFTER_END_MS);
+    return () => window.clearTimeout(timer);
+  }, [endedForPupil, user, navigate]);
+
   if (postLessonHomework) {
     return <PostLessonHomeworkDialog classId={postLessonHomework.id} title={postLessonHomework.title}
       language={language} onDone={() => {
@@ -78,6 +90,9 @@ export function OnlineClassPage() {
       || (!session.connection && entry && !entry.canJoin && session.onlineClass.viewerIsHost))) {
     return <section className="panel">
       <h1>{session.onlineClass.title}</h1>
+      {endedForPupil && <p role="status">{language === 'DE'
+        ? 'Der Unterricht ist beendet.' + (user ? ' Du kommst gleich zur Startseite.' : '')
+        : 'Урок завершён.' + (user ? ' Сейчас вернём на главную.' : '')}</p>}
       <LessonEntryAction room={session.onlineClass} startsAt={session.onlineClass.scheduledStartAt} language={language} now={now} />
       {session.onlineClass.viewerIsHost && <Link className="btn" to={`/teacher/lessons/${encodeURIComponent(session.onlineClass.eventId)}`}>
         {language === 'DE' ? 'Zum Unterricht' : 'Открыть карточку урока'}
@@ -108,6 +123,8 @@ export function OnlineClassPage() {
           setConnectedBeforeDrop(everConnected ?? null);
           setHasDisconnected(true);
           session.transportDisconnected();
+          // The room may have closed because the lesson ended: read its status again.
+          void session.reload();
           if (session.onlineClass?.viewerIsHost && classId) {
             setMediaApiStatus('checking');
             // Only the teacher may run the server-side probe. No credentials,

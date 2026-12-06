@@ -476,7 +476,7 @@ describe('lesson PDF save notifications', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it.each(['leave', 'end'] as const)('waits for pending ink, saved PDFs and server verification before teacher %s', async action => {
+  it.each(['leave', 'end'] as const)('waits only for pending ink before teacher %s, then saves the PDFs in the background', async action => {
     let flush!: () => void;
     vi.mocked(flushClassAnnotations).mockImplementationOnce(() => new Promise(resolve => { flush = resolve; }));
     let verify!: (docs: Awaited<ReturnType<typeof completedLessonApi.list>>) => void;
@@ -495,15 +495,17 @@ describe('lesson PDF save notifications', () => {
       expect(screen.getByRole('button', { name: 'Сохранить документы урока' })).toBeDisabled();
       expect(screen.getByTestId('board-board-1').closest('.online-class-room__main')).toHaveProperty('inert', true);
       expect(boardProps.filter(props => props.targetId === 'board-1').at(-1)?.canAnnotate).toBe(false);
-      await act(async () => flush());
-      await waitFor(() => expect(completedLessonApi.list).toHaveBeenCalledWith('e1'));
       expect(onLeave).not.toHaveBeenCalled();
       expect(onEndForAll).not.toHaveBeenCalled();
+      await act(async () => flush());
+      // The lesson closes as soon as the ink is on the server, before any PDF is verified.
+      await waitFor(() => expect(action === 'leave' ? onLeave : onEndForAll).toHaveBeenCalledOnce());
+      expect(action === 'leave' ? onEndForAll : onLeave).not.toHaveBeenCalled();
+      await waitFor(() => expect(completedLessonApi.list).toHaveBeenCalledWith('e1'));
+      expect(completedLessonApi.save).toHaveBeenCalledTimes(2);
       await act(async () => verify(['board-1', 'personal-alice'].map(boardId => ({
         id: boardId, classId: 'c1', boardId, filename: 'board.pdf', savedAt: '',
       }))));
-      await waitFor(() => expect(action === 'leave' ? onLeave : onEndForAll).toHaveBeenCalledOnce());
-      expect(action === 'leave' ? onEndForAll : onLeave).not.toHaveBeenCalled();
     } finally { confirm.mockRestore(); }
   });
 
@@ -557,15 +559,15 @@ describe('lesson PDF save notifications', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Выйти' }));
     fireEvent.click(screen.getByRole('button', { name: 'Выйти' }));
     fireEvent.click(screen.getByRole('button', { name: 'Завершить урок для всех' }));
-    // The manual save flushed ink; the exit flushes again before it joins that same save.
+    // The manual save flushed ink; the exit flushes again, leaves at once and
+    // lets its background archive join that same save instead of starting another.
     await waitFor(() => expect(flushClassAnnotations).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(onLeave).toHaveBeenCalledOnce());
     expect(completedLessonApi.save).toHaveBeenCalledTimes(2);
-    expect(onLeave).not.toHaveBeenCalled();
     await act(async () => {
       verify(['board-1', 'personal-alice'].map(boardId => ({ id: boardId, classId: 'c1', boardId, filename: 'board.pdf', savedAt: '' })));
       expect(await saving).toBe(true);
     });
-    await waitFor(() => expect(onLeave).toHaveBeenCalledOnce());
     expect(onEndForAll).not.toHaveBeenCalled();
     expect(completedLessonApi.list).toHaveBeenCalledOnce();
   });
@@ -603,18 +605,16 @@ describe('lesson PDF save notifications', () => {
     await act(async () => finish());
   });
 
-  it('does not navigate a new classroom when an old exit save completes', async () => {
-    let verify!: (docs: Awaited<ReturnType<typeof completedLessonApi.list>>) => void;
-    vi.mocked(completedLessonApi.list).mockImplementationOnce(() => new Promise(resolve => { verify = resolve; }));
+  it('does not navigate a new classroom when an old exit completes', async () => {
+    let flush!: () => void;
+    vi.mocked(flushClassAnnotations).mockImplementationOnce(() => new Promise(resolve => { flush = resolve; }));
     const onLeave = vi.fn();
     const view = mount(true, { onLeave });
     await screen.findByRole('button', { name: /Анна/ });
     fireEvent.click(screen.getByRole('button', { name: 'Выйти' }));
-    await waitFor(() => expect(completedLessonApi.list).toHaveBeenCalledOnce());
+    await waitFor(() => expect(flushClassAnnotations).toHaveBeenCalledOnce());
     view.rerender(classroom(true, { classId: 'c2', eventId: 'e2', onLeave }));
-    await act(async () => verify(['board-1', 'personal-alice'].map(boardId => ({
-      id: boardId, classId: 'c1', boardId, filename: 'board.pdf', savedAt: '',
-    }))));
+    await act(async () => flush());
     expect(onLeave).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Выйти' })).toBeEnabled();
     expect(screen.queryByText(/PDF сохранены в разделе/)).not.toBeInTheDocument();
