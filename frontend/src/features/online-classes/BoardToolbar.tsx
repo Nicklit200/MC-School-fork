@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../i18n/I18nContext';
-import { MAX_WIDTH_PERMILLE, MIN_WIDTH_PERMILLE, TOOL_DEFINITIONS, hasSettings, type ToolSettings } from './boardTools';
+import { COLORS, MAX_WIDTH_PERMILLE, MIN_WIDTH_PERMILLE, TOOL_DEFINITIONS, hasSettings, type ToolSettings } from './boardTools';
 import type { InputMode } from './inputPolicy';
 import type { EraserMode, Tool } from './WhiteboardCanvas';
 import { TEXT_FONT_PRESETS, clampTextSize, type TextFont } from './textStyles';
 import { BoardToolbarIcon } from './BoardToolbarIcon';
+import '../../styles/board-touch.css';
 export { BoardToolbarIcon } from './BoardToolbarIcon';
 
 interface Props {
@@ -43,6 +44,14 @@ const MAIN_TOOLS: Tool[] = ['pan', 'pen', 'erase', 'highlighter'];
 const MORE_TOOLS: Tool[] = ['select', 'text', 'line', 'arrow', 'rect', 'ellipse', 'laser'];
 const PALETTE = ['#202b37', '#df6835', '#287764', '#2459a6', '#a74556', '#8b5bb4', '#e7bb45', '#ffffff'];
 const HOLD_MS = 400;
+/** The four colours used most in lessons, one tap away while writing. */
+const QUICK_COLORS = [
+  { value: COLORS[0], ru: 'Чёрный', de: 'Schwarz' },
+  { value: COLORS[2], ru: 'Синий', de: 'Blau' },
+  { value: COLORS[1], ru: 'Красный', de: 'Rot' },
+  { value: COLORS[3], ru: 'Зелёный', de: 'Grün' },
+] as const;
+const COLOR_DOT_TOOLS: Tool[] = ['pen', 'highlighter'];
 
 /** One compact island with contextual tool settings below it. */
 export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, eraserMode, onEraserModeChange,
@@ -132,6 +141,8 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
     aria-label={toolLabel(value)} title={toolLabel(value)} aria-controls={hasSettings(value) ? settingsId : undefined}
     aria-expanded={hasSettings(value) ? value === tool && menuOpen : undefined} onClick={() => chooseTool(value)}>
     <BoardToolbarIcon name={value} />
+    {COLOR_DOT_TOOLS.includes(value) && <span className="board-toolbar__tool-color" aria-hidden="true"
+      style={{ backgroundColor: settings[value].color }} />}
   </button>;
   const openPalette = (keyboard = false) => {
     const rect = colorTrigger.current?.getBoundingClientRect();
@@ -148,6 +159,19 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
       : (index + (event.key === 'ArrowUp' ? -1 : 1) + buttons.length) % buttons.length]?.focus();
   };
   const hasColor = definition && !['none', 'eraser'].includes(definition.settings);
+  const showQuickColors = Boolean(hasColor) && tool !== 'highlighter';
+  const quickColors = (placement: 'island' | 'settings') => showQuickColors && <div
+    className={`board-toolbar__quick-colors board-toolbar__quick-colors--${placement}`}
+    role="radiogroup" aria-label={language === 'DE' ? 'Schnellfarben' : 'Быстрые цвета'}>
+    {QUICK_COLORS.map(color => {
+      const label = language === 'DE' ? color.de : color.ru;
+      return <button key={color.value} type="button" role="radio" className="board-toolbar__quick-color"
+        aria-checked={activeSettings.color.toLowerCase() === color.value} aria-label={label} title={label}
+        onClick={() => { onSettingsChange(tool, { color: color.value }); setColorsOpen(false); }}>
+        <span style={{ backgroundColor: color.value }} aria-hidden="true" />
+      </button>;
+    })}
+  </div>;
   const hasWidth = definition?.settings === 'ink' || tool === 'erase';
 
   return <div ref={rootRef} className="board-toolbar board-toolbar--original" role="toolbar" aria-label={ariaLabel ?? t('onlineClass.whiteboard')}>
@@ -158,6 +182,7 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
         disabled={!canRedo} onClick={() => { closeMenus(); onRedo(); }}><BoardToolbarIcon name="redo" /></button>
       <span className="board-toolbar__divider" aria-hidden="true" />
       {mainTools.map(renderTool)}
+      {quickColors('island')}
       {(fileAction || onAddPage) && <div className="board-toolbar__file-action"
         onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setFileOpen(false); }}>
         <button ref={fileRef} className={`board-toolbar__tool${fileOpen ? ' is-active' : ''}`} type="button"
@@ -203,6 +228,7 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
     {menuOpen && definition && hasSettings(tool) && <div id={settingsId} className="board-toolbar__settings board-toolbar__menu"
       data-tool={tool} role="group" aria-label={t('onlineClass.board.settings')}>
       <span className="board-toolbar__settings-name">{toolLabel(tool)}</span>
+      {quickColors('settings')}
       {hasColor && <div className="board-toolbar__color-picker">
         <button ref={colorTrigger} type="button" className="board-toolbar__color-trigger" aria-label="Выбрать цвет / Farbe wählen"
           aria-haspopup="dialog" aria-expanded={colorsOpen} aria-controls={paletteId} title="Удерживайте, чтобы выбрать цвет / Für Farbauswahl gedrückt halten"

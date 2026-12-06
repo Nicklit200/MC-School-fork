@@ -371,4 +371,26 @@ describe('BoardToolbar', () => {
     expect(screen.getByRole('button', { name: 'Verschieben' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Weitere Werkzeuge' })).toBeInTheDocument();
   });
+
+  it('sets the pen colour in one tap from the quick colours, without opening any menu', async () => {
+    const onSettings = vi.fn();
+    render(<Harness onSettings={onSettings} />);
+    const quick = screen.getAllByRole('radiogroup', { name: 'Быстрые цвета' })[0];
+    expect(within(quick).getByRole('radio', { name: 'Чёрный' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(within(quick).getByRole('radio', { name: 'Синий' }));
+    expect(onSettings).toHaveBeenCalledWith('pen', { color: '#0353a4' });
+    expect(within(quick).getByRole('radio', { name: 'Синий' })).toHaveAttribute('aria-checked', 'true');
+    expect(within(quick).getByRole('radio', { name: 'Чёрный' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByRole('group', { name: 'Настройки инструмента' })).not.toBeInTheDocument();
+  });
+
+  it('shows the current colour on the pen button and hides quick colours for the highlighter', async () => {
+    render(<Harness />);
+    const pen = screen.getByRole('button', { name: 'Перо' });
+    expect(pen.querySelector('.board-toolbar__tool-color')).toHaveStyle({ backgroundColor: '#111111' });
+    await userEvent.click(screen.getAllByRole('radio', { name: 'Красный' })[0]);
+    expect(pen.querySelector('.board-toolbar__tool-color')).toHaveStyle({ backgroundColor: '#d62828' });
+    await userEvent.click(screen.getByRole('button', { name: 'Маркер' }));
+    expect(screen.queryByRole('radiogroup', { name: 'Быстрые цвета' })).not.toBeInTheDocument();
+  });
 });

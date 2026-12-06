@@ -31,6 +31,7 @@ import { useStudentRoster } from './useStudentRoster';
 import { StudentWorkspaces } from './StudentWorkspaces';
 import { BoardToolbarIcon } from './BoardToolbar';
 import '../../styles/whiteboard-original-v3.css';
+import '../../styles/board-touch.css';
 import { AnswersButton } from './AnswersButton';
 import { AnswersPanel } from './AnswersPanel';
 import { AnswersPanelResizer } from './AnswersPanelResizer';
@@ -956,7 +957,10 @@ function RoomBody({
           aria-controls="online-class-drawer"
           onClick={() => { setPanelsOpen((open) => !open); setNotebookSettingsOpen(false); }}
         >
-          {t('onlineClass.room.panels')}
+          <svg className="online-class-room__control-icon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" />
+          </svg>
+          <span className="online-class-room__control-label">{t('onlineClass.room.panels')}</span>
           {waiting > 0 && <span className="online-class-room__badge"> ({waiting})</span>}
         </button>
         {eventId && !connection.host && <button ref={notebookTrigger} type="button"
@@ -967,10 +971,10 @@ function RoomBody({
             setNotebookSettingsOpen(true); setPanelsOpen(false);
             if (window.matchMedia?.('(max-width: 900px)').matches) setVideosOpen(false);
           }}>
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <svg className="online-class-room__control-icon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
             <path d="m9 3 1-1h4l1 3 3 1 3-1 2 4-2 2v3l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-3L1 9l2-4 3 1 3-1z" /><circle cx="12" cy="12" r="3" />
           </svg>
-          {language === 'DE' ? 'Hefteinstellungen' : 'Настройки тетради'}
+          <span className="online-class-room__control-label">{language === 'DE' ? 'Hefteinstellungen' : 'Настройки тетради'}</span>
         </button>}
         {sharing && (
           <button type="button" onClick={() => setMainView(showScreen ? 'board' : 'screen')}>
