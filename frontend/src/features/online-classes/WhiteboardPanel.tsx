@@ -77,6 +77,37 @@ function readScrollViewport(element: HTMLElement) {
   };
 }
 
+/** iPhone and iPad, including iPadOS that reports itself as a Mac. */
+const appleTouchDevice = typeof navigator !== 'undefined'
+  && (/iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+/**
+ * Sets the scroll that belongs to a layout committed in the same frame.
+ * iOS Safari scrolls an overflow element on its own thread, so a scroll set
+ * from script reached the screen a few frames after the new, larger layout:
+ * every pinch ended by flashing the wrong part of the page. With overflow
+ * hidden the position changes together with the layout; native scrolling
+ * returns two frames later, at the same position.
+ */
+function setScrollWithLayout(root: HTMLElement, scroll: DocumentScroll) {
+  if (!appleTouchDevice) {
+    root.scrollLeft = scroll.left;
+    root.scrollTop = scroll.top;
+    return;
+  }
+  const overflow = root.style.overflow;
+  root.style.overflow = 'hidden';
+  root.scrollLeft = scroll.left;
+  root.scrollTop = scroll.top;
+  window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+    if (root.style.overflow !== 'hidden') return;
+    const left = root.scrollLeft, top = root.scrollTop;
+    root.style.overflow = overflow;
+    root.scrollLeft = left;
+    root.scrollTop = top;
+  }));
+}
+
 export interface LiveBoardBackground {
   source: CanvasImageSource;
   width: number;
@@ -558,8 +589,7 @@ export function WhiteboardPanel({
   }, [cancelDocumentFrame]);
   /** Shows the pending zoom and scroll as one transform of the already laid-out rail. */
   const scheduleDocumentPreview = useCallback(() => {
-    if (documentFrameRequest.current !== null) return;
-    documentFrameRequest.current = window.requestAnimationFrame(() => {
+    const frame = () => {
       documentFrameRequest.current = null;
       const root = scrollRef.current, rail = railRef.current, target = pendingDocumentScroll.current;
       if (!root || !rail) return;
@@ -570,7 +600,16 @@ export function WhiteboardPanel({
         scroll: { left: root.scrollLeft, top: root.scrollTop },
         railWidth: documentRailWidth(baseRailWidth, readScrollViewport(root).width, committedDocumentZoom.current) };
       paintRail();
-    });
+    };
+    // Fingers: paint with this touch, not on the next frame. Touches arrive
+    // once per frame, so waiting for a frame skipped one, then moved twice.
+    if (fingersDown.current > 0) {
+      if (documentFrameRequest.current !== null) window.cancelAnimationFrame(documentFrameRequest.current);
+      frame();
+      return;
+    }
+    if (documentFrameRequest.current !== null) return;
+    documentFrameRequest.current = window.requestAnimationFrame(frame);
   }, [baseRailWidth, cancelDocumentFrame, commitDocumentFrame, paintRail]);
   useEffect(() => {
     const track = (event: TouchEvent) => {
@@ -747,8 +786,7 @@ export function WhiteboardPanel({
       }
     } else if (documentTransform.scroll && documentTransform.revision > appliedDocumentRevision.current) {
       // Scroll first: dropping the preview repaints any spring from this layout.
-      root.scrollLeft = documentTransform.scroll.left;
-      root.scrollTop = documentTransform.scroll.top;
+      setScrollWithLayout(root, documentTransform.scroll);
       clearLivePreview();
       appliedDocumentRevision.current = documentTransform.revision;
       if (documentGestureRevision.current === documentTransform.revision) pendingDocumentScroll.current = null;
