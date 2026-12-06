@@ -45,17 +45,27 @@ export function documentRailWidth(baseWidth: number, viewportWidth: number, zoom
 }
 
 /** Keep the same document point under the cursor while the entire rail grows. */
-export function zoomDocumentScroll({ zoom, nextZoom, scroll, origin, railWidth, nextRailWidth, anchor, pan = { x: 0, y: 0 }, maxScroll }: {
+export function zoomDocumentScroll({ zoom, nextZoom, scroll, origin, railWidth, nextRailWidth, anchor, pan = { x: 0, y: 0 }, maxScroll, page }: {
   zoom: number; nextZoom: number; scroll: DocumentScroll; origin: DocumentPoint;
   railWidth: number; nextRailWidth: number; anchor: DocumentPoint; pan?: DocumentPoint;
   /** Bounds of the next layout, including the clear viewport and scaled gaps. */
   maxScroll?: DocumentScroll;
+  /** The page column at the next zoom. Like a notebook app, a page wider than
+   * the screen keeps its edges at the screen's edges, and a narrower one stays
+   * wholly on screen, so zooming never uncovers the empty rail beside the page. */
+  page?: { width: number; viewportWidth: number };
 }): DocumentScroll {
   const next = clampZoom(nextZoom);
   const x = (scroll.left + anchor.x - origin.x - railWidth / 2) / zoom;
   const y = (scroll.top + anchor.y - origin.y) / zoom;
+  let left = origin.x + nextRailWidth / 2 + x * next - anchor.x - pan.x;
+  if (page && page.width > 0 && page.viewportWidth > 0) {
+    const pageLeft = (nextRailWidth - page.width) / 2;
+    const pageRightAtEdge = pageLeft + page.width - page.viewportWidth;
+    left = Math.min(Math.max(pageLeft, pageRightAtEdge), Math.max(Math.min(pageLeft, pageRightAtEdge), left));
+  }
   return {
-    left: Math.min(Math.max(0, maxScroll?.left ?? Infinity), Math.max(0, origin.x + nextRailWidth / 2 + x * next - anchor.x - pan.x)),
+    left: Math.min(Math.max(0, maxScroll?.left ?? Infinity), Math.max(0, left)),
     top: Math.min(Math.max(0, maxScroll?.top ?? Infinity), Math.max(0, origin.y + y * next - anchor.y - pan.y)),
   };
 }

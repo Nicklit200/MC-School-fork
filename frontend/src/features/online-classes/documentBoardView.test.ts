@@ -87,6 +87,26 @@ describe('continuous document geometry', () => {
   });
 });
 
+describe('zoomDocumentScroll page edges', () => {
+  const base = { zoom: 2, scroll: { left: 0, top: 0 }, origin: { x: 0, y: 0 }, anchor: { x: 1100, y: 300 } };
+  it('keeps a page wider than the screen against both screen edges while zooming out', () => {
+    const viewportWidth = 1194, railWidth = 3000, nextRailWidth = 2600, pageWidth = 1500;
+    const scroll = zoomDocumentScroll({ ...base, nextZoom: 1.5, scroll: { left: 1400, top: 0 },
+      railWidth, nextRailWidth, page: { width: pageWidth, viewportWidth } });
+    const pageLeft = (nextRailWidth - pageWidth) / 2;
+    expect(scroll.left).toBeGreaterThanOrEqual(pageLeft);
+    expect(scroll.left + viewportWidth).toBeLessThanOrEqual(pageLeft + pageWidth);
+  });
+  it('keeps a page narrower than the screen wholly on screen', () => {
+    const viewportWidth = 1194, nextRailWidth = 2000, pageWidth = 1000;
+    const scroll = zoomDocumentScroll({ ...base, nextZoom: 1.2, scroll: { left: 1500, top: 0 }, railWidth: 2400,
+      nextRailWidth, page: { width: pageWidth, viewportWidth } });
+    const pageLeft = (nextRailWidth - pageWidth) / 2;
+    expect(scroll.left).toBeLessThanOrEqual(pageLeft);
+    expect(scroll.left + viewportWidth).toBeGreaterThanOrEqual(pageLeft + pageWidth);
+  });
+});
+
 describe('documentPreviewTransform', () => {
   it('shows every document point where the committed zoom will put it', () => {
     const base = { zoom: 1.2, scroll: { left: 40, top: 900 }, railWidth: 1000 };
