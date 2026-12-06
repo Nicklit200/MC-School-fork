@@ -109,6 +109,7 @@ public class LessonPreparationService {
      * the ink on already-used pages stays exactly where it was.
      * Each upload is atomic: corrupt PDFs cannot overwrite the previous file.
      */
+    @Transactional
     public LessonPreparationResponse appendWorkbook(AuthenticatedUser teacher, String eventId,
                                                      String filename, byte[] pdf) {
         return appendWorkbook(teacher, eventId, filename, pdf, 0);
