@@ -187,3 +187,14 @@ npx.cmd eas-cli@latest update --channel production --platform ios --environment 
 ```
 
 Increment expo.version before every change to native dependencies, SDK, plugins, Info.plist, entitlements, icons or native build configuration, then create and install a new signed build. Do not publish incompatible JavaScript into the previous runtime. TestFlight and production currently share the production EAS channel; do not automatically publish unreviewed changes. Real-device checks must include light/dark teacher theme switching, parent/student dark screens, status bar readability, login/logout, rotation, live lesson camera/microphone, notifications and a subsequent OTA-only update. The server-side website is deployed independently via Railway.
+
+## App-like WebView behaviour (OTA-compatible)
+
+The WebView HTTP cache is enabled. nginx revalidates `index.html` on every
+navigation and serves content-hashed `/assets/` for a year, so a new website
+deploy still appears on the next launch while later launches load the bundle
+from disk. On the trusted school origin only, `nativeFeel.ts` locks the page
+viewport (no page pinch or double-tap zoom, no input auto-zoom), removes the
+grey tap flash, long-press link/image menus, text selection on buttons and
+navigation, and page overscroll bounce. These are JavaScript and WebView prop
+changes only, so they can ship to the installed 0.1.1 build via EAS Update.

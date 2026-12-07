@@ -8,6 +8,7 @@ import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 import { initialShellColor, parseShellColorMessage, statusBarStyleForColor, schoolThemeBridge } from './shellTheme';
+import { nativeFeelScript } from './nativeFeel';
 
 import { isExplicitLogout, isInvalidSession, isTrustedOrigin, MAX_WEB_RETRIES,
   parseHealthMessage, retryRead, webHealthProbe, WEB_READY_TIMEOUT_MS, withDeadline,
@@ -356,7 +357,7 @@ export default function App() {
           window.localStorage.setItem('authUser', ${userJson});
         } catch (e) {}
       }
-    })(); true;`;
+    })(); true;` + nativeFeelScript(SCHOOL_ORIGIN);
   }, [accessToken, user]);
 
   const shellColor = webShellColor ?? initialShellColor(user?.role);
@@ -516,7 +517,11 @@ export default function App() {
           source={webSource}
           style={{ backgroundColor: shellColor }}
           containerStyle={{ backgroundColor: shellColor }}
-          cacheEnabled={false}
+          // index.html is always revalidated by nginx and /assets are content-hashed,
+          // so the HTTP cache is safe and makes later launches open almost instantly.
+          cacheEnabled
+          bounces={false}
+          overScrollMode="never"
           originWhitelist={[SCHOOL_ORIGIN]}
           injectedJavaScriptBeforeContentLoaded={bootstrap}
           injectedJavaScript={themeScript}
