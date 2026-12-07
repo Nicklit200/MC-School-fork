@@ -25,6 +25,8 @@ public class SchoolCalendarService {
     private static final Set<String> STATUSES =
         Set.of("DRAFT", "EXAMPLE_NOT_SCHOOL_CONFIRMED", "SCHOOL_CONFIRMED");
     private static final Pattern PROFILE = Pattern.compile("[a-z0-9-]{2,24}");
+    /** Calendars list the linked skills of every topic, so they are longer than a card text. */
+    public static final int MAX_CALENDAR_LENGTH = 12000;
 
     private final SkillBoardService boards;
     private final ObjectMapper mapper;
@@ -190,15 +192,17 @@ public class SchoolCalendarService {
         schoolType = normalizeSchool(schoolType);
         profile = normalizeProfile(profile, schoolType);
         if (expectedRevision < 1) throw bad("expectedRevision must be positive");
-        if (calendarJson == null || calendarJson.length() > 4000)
-            throw bad("Calendar must fit the 4000-character metadata limit");
+        if (calendarJson == null || calendarJson.length() > MAX_CALENDAR_LENGTH)
+            throw bad("Calendar must fit the " + MAX_CALENDAR_LENGTH + "-character metadata limit");
         Snapshot before = boards.get(boardId);
         if (before.revision() != expectedRevision)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Calendar changed since last read");
         Map<String, Object> calendar = parse(calendarJson);
         validate(calendar, before, schoolType, profile);
+        collectMonthSkills(calendar);
+        requireLinkedTopics(calendar, before.data());
         String serialized = mapper.writeValueAsString(calendar);
-        if (serialized.length() > 4000) throw bad("Calendar is too long");
+        if (serialized.length() > MAX_CALENDAR_LENGTH) throw bad("Calendar is too long");
         String id = noteId(schoolType, before.data().grade(), profile);
         List<Node> nodes = new ArrayList<>(before.data().nodes());
         Node previous = nodes.stream().filter(n -> n.id().equals(id)).findFirst().orElse(null);
@@ -226,6 +230,108 @@ public class SchoolCalendarService {
         response.put("calendar", calendar);
         response.put("pagePath", "/skills");
         return response;
+    }
+
+    /**
+     * Sets each month's skillIds to the skills of its topics, in topic order, and drops
+     * the old free-text list of unlinked topics. The month's readiness is computed live
+     * from these skills, so a lesson that moves a skill also moves every month that has it.
+     */
+    @SuppressWarnings("unchecked")
+    static void collectMonthSkills(Map<String, Object> calendar) {
+        if (!(calendar.get("months") instanceof List<?> months)) return;
+        for (Object rawMonth : months) {
+            if (!(rawMonth instanceof Map<?, ?> month)) continue;
+            Set<String> skills = new LinkedHashSet<>();
+            if (month.get("topics") instanceof List<?> topics) for (Object rawTopic : topics) {
+                if (rawTopic instanceof Map<?, ?> topic && topic.get("skillIds") instanceof List<?> ids)
+                    for (Object id : ids) if (id instanceof String text) skills.add(text);
+            }
+            ((Map<String, Object>) month).put("skillIds", new ArrayList<>(skills));
+            ((Map<String, Object>) month).remove("unmappedTopics");
+        }
+    }
+
+    /**
+     * Every topic of every month must point to a section of the board and name the skills
+     * of that section it covers; the month's skillIds must be exactly those skills. Without
+     * this a topic silently never moves its month's percentage.
+     */
+    static void requireLinkedTopics(Map<String, Object> calendar, Board board) {
+        String schoolType = calendar.get("schoolType") instanceof String s ? s : "";
+        Map<String, Node> nodes = new HashMap<>();
+        Map<String, List<String>> children = new HashMap<>();
+        for (Node node : board.nodes()) nodes.put(node.id(), node);
+        for (Edge edge : board.edges())
+            if ("contains".equals(edge.kind()))
+                children.computeIfAbsent(edge.source(), key -> new ArrayList<>()).add(edge.target());
+        if (!(calendar.get("months") instanceof List<?> months)) throw bad("Provide an array of months");
+        for (Object rawMonth : months) {
+            if (!(rawMonth instanceof Map<?, ?> month)) throw bad("Invalid month");
+            String where = "Месяц " + month.get("month");
+            if (!(month.get("topics") instanceof List<?> topics) || topics.isEmpty())
+                throw bad(where + ": добавьте хотя бы одну тему или удалите месяц");
+            Set<String> expected = new LinkedHashSet<>();
+            for (Object rawTopic : topics) {
+                if (!(rawTopic instanceof Map<?, ?> topic)) throw bad("Invalid topic");
+                String label = where + ", тема «" + topic.get("name") + "»";
+                Node section = topic.get("boardTopicId") instanceof String id ? nodes.get(id) : null;
+                if (section == null || !"topic".equals(section.kind()) || section.archived())
+                    throw bad(label + ": выберите раздел карты навыков");
+                Set<String> inSection = sectionSkills(section.id(), nodes, children, schoolType);
+                if (!(topic.get("skillIds") instanceof List<?> ids) || ids.isEmpty())
+                    throw bad(label + ": отметьте навыки, которые проходят в этой теме");
+                for (Object id : ids) {
+                    if (!(id instanceof String skill) || !inSection.contains(skill))
+                        throw bad(label + ": навык " + id + " не входит в раздел «" + section.title() + "»");
+                    expected.add(skill);
+                }
+            }
+            if (!(month.get("skillIds") instanceof List<?> listed) || !new ArrayList<>(expected).equals(listed))
+                throw bad(where + ": список навыков месяца должен совпадать с навыками его тем");
+            if (month.get("unmappedTopics") instanceof List<?> unmapped && !unmapped.isEmpty())
+                throw bad(where + ": все темы должны быть привязаны к навыкам");
+        }
+    }
+
+    /** Active skills of a section, nested sections included, that this school type learns. */
+    private static Set<String> sectionSkills(String sectionId, Map<String, Node> nodes,
+                                             Map<String, List<String>> children, String schoolType) {
+        Set<String> found = new LinkedHashSet<>();
+        Set<String> seen = new HashSet<>(Set.of(sectionId));
+        Deque<String> queue = new ArrayDeque<>(List.of(sectionId));
+        while (!queue.isEmpty()) {
+            for (String childId : children.getOrDefault(queue.poll(), List.of())) {
+                Node child = nodes.get(childId);
+                if (child == null || child.archived() || !seen.add(childId)) continue;
+                if ("skill".equals(child.kind()) && (child.schoolTypes() == null || child.schoolTypes().isEmpty()
+                        || child.schoolTypes().contains(schoolType))) found.add(childId);
+                queue.add(childId);
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Board saves check only calendars whose text changed, so an old calendar that is not
+     * linked yet does not block unrelated edits to the board.
+     */
+    @SuppressWarnings("unchecked")
+    static void requireLinkedChangedCalendars(Board before, Board after, ObjectMapper mapper) {
+        Map<String, String> previous = new HashMap<>();
+        if (before != null) for (Node node : before.nodes())
+            if (isCalendarNode(node)) previous.put(node.id(), node.description());
+        for (Node node : after.nodes()) {
+            if (!isCalendarNode(node) || node.archived()) continue;
+            if (Objects.equals(previous.get(node.id()), node.description())) continue;
+            Map<String, Object> calendar;
+            try {
+                calendar = mapper.readValue(node.description(), Map.class);
+            } catch (RuntimeException ex) {
+                throw bad("Календарь тем повреждён: " + node.title());
+            }
+            requireLinkedTopics(calendar, after);
+        }
     }
 
     /** Optional planning hint for the already authorized pupil context, not a claim of school progress. */

@@ -56,6 +56,7 @@ public class SkillBoardService {
     public Snapshot create(String id, Board data, UUID callerId) {
         requireId(id);
         validate(data);
+        SchoolCalendarService.requireLinkedChangedCalendars(null, data, mapper);
         String serialized = mapper.writeValueAsString(data);
         if (serialized.length() > 2_000_000) throw bad("Карта слишком большая");
         int inserted = jdbc.update("""
@@ -79,6 +80,7 @@ public class SkillBoardService {
         validate(request.data());
         Snapshot before = get(id);
         if (before.revision() != request.expectedRevision()) throw conflict();
+        SchoolCalendarService.requireLinkedChangedCalendars(before.data(), request.data(), mapper);
         Set<String> ids = new HashSet<>();
         request.data().nodes().forEach(n -> ids.add(n.id()));
         for (Node old : before.data().nodes()) {
@@ -110,7 +112,8 @@ public class SkillBoardService {
             if (!ids.add(n.id())) throw bad("Повторяется идентификатор карточки");
             if (n.kind() == null || !Set.of("root","topic","skill","note").contains(n.kind())) throw bad("Неизвестный тип карточки");
             text(n.title(), 200, true); text(n.de(), 300, false);
-            text(n.description(), 4000, false); text(n.example(), 4000, false); text(n.source(), 4000, false);
+            text(n.description(), SchoolCalendarService.isCalendarNode(n)
+                    ? SchoolCalendarService.MAX_CALENDAR_LENGTH : 4000, false); text(n.example(), 4000, false); text(n.source(), 4000, false);
             if (n.schoolTypes() != null) {
                 Set<String> allowedSchoolTypes = Set.of(
                         "GYMNASIUM","REALSCHULE","MITTELSCHULE","WIRTSCHAFTSSCHULE",

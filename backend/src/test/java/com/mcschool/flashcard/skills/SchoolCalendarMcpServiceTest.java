@@ -59,7 +59,7 @@ class SchoolCalendarMcpServiceTest {
            "sourceUrl":"https://example.org/plan.pdf","officialSourceUrl":"https://www.lehrplanplus.bayern.de/",
            "disclaimer":"Illustrative only, not this pupil's actual school pace or exam dates",
            "months":[{"month":11,"weeks":"KW45-48","note":"Negative numbers",
-           "topics":[{"name":"Ganze Zahlen","boardTopicId":"topic-4"}]}]}
+           "topics":[{"name":"Ganze Zahlen","boardTopicId":"topic-4","skillIds":["skill-4-1"]}]}]}
           """;
     }
 
@@ -122,6 +122,29 @@ class SchoolCalendarMcpServiceTest {
         var r=mcp.call("upsert_school_calendar",args(4,invalid),admin);
         assertEquals(true,r.get("isError"));
         assertEquals("INVALID_SCHOOL_CALENDAR",value(r).get("errorCode"));
+        verify(boardService,never()).save(anyString(),any(),any());
+    }
+
+    @Test
+    void monthSkillsComeFromItsTopics() {
+        var r=mcp.call("upsert_school_calendar",args(4,validCalendar()),admin);
+        assertEquals(false,r.get("isError"));
+        @SuppressWarnings("unchecked")
+        var months=(List<Map<String,Object>>)((Map<String,Object>)value(r).get("calendar")).get("months");
+        assertEquals(List.of("skill-4-1"),months.get(0).get("skillIds"));
+    }
+
+    @Test
+    void aTopicWithoutSkillsIsRejected() {
+        for (String invalid : List.of(
+                validCalendar().replace(",\"skillIds\":[\"skill-4-1\"]",""),
+                validCalendar().replace("[\"skill-4-1\"]","[]"),
+                validCalendar().replace("[\"skill-4-1\"]","[\"skill-from-elsewhere\"]"),
+                validCalendar().replace("\"boardTopicId\":\"topic-4\"","\"boardTopicId\":null"))) {
+            var r=mcp.call("upsert_school_calendar",args(4,invalid),admin);
+            assertEquals(true,r.get("isError"),invalid);
+            assertEquals("INVALID_SCHOOL_CALENDAR",value(r).get("errorCode"));
+        }
         verify(boardService,never()).save(anyString(),any(),any());
     }
 

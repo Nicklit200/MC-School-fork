@@ -63,6 +63,37 @@ const selectField = (choices,selected,onChange) => {
   select.addEventListener("change",()=>onChange(select.value));
   return select;
 };
+/** Calendars carry the skills of every topic, so they may be longer than a card text. */
+export const MAX_CALENDAR_LENGTH = 12000;
+/** Active skills of a board section (nested sections too) that this school type learns. */
+export function calendarSectionSkills(board,sectionId,school) {
+  const nodes=new Map((board?.nodes||[]).map(n=>[n.id,n]));
+  const children=new Map();
+  for(const edge of board?.edges||[]) {
+    if(edge.kind!=="contains")continue;
+    if(!children.has(edge.source))children.set(edge.source,[]);
+    children.get(edge.source).push(edge.target);
+  }
+  const found=[],seen=new Set([sectionId]),queue=[sectionId];
+  while(queue.length) {
+    for(const childId of children.get(queue.shift())||[]) {
+      const child=nodes.get(childId);
+      if(!child||child.archived||seen.has(childId))continue;
+      seen.add(childId);
+      if(child.kind==="skill"&&(!Array.isArray(child.schoolTypes)||!child.schoolTypes.length
+        ||child.schoolTypes.includes(school)))found.push(child);
+      queue.push(childId);
+    }
+  }
+  return found;
+}
+/** The month's skills are exactly the skills of its topics, in topic order. */
+export function collectMonthSkills(record) {
+  record.skillIds=[...new Set((record.topics||[]).flatMap(topic=>
+    Array.isArray(topic.skillIds)?topic.skillIds:[]))];
+  delete record.unmappedTopics;
+  return record;
+}
 export const schoolCalendarNodeId = (school,grade,profile) =>
   "school_calendar_"+school.toLowerCase()+"_"+grade+"_"+profile.replace(/-/g,"_");
 export const defaultSchoolProfile = school =>
@@ -109,13 +140,24 @@ export function validateSchoolCalendar(value,board) {
     if((row.weeks||"").length>100||(row.note||"").length>900
       ||!Array.isArray(row.topics)||row.topics.length>12)
       throw Error("Сократите информацию за месяц.");
+    const where=(calendarMonths.find(x=>x[0]===row.month)?.[1]||"Месяц")+": ";
+    if(!row.topics.length)throw Error(where+"добавьте хотя бы одну тему или удалите месяц.");
+    const expected=[];
     for(const topic of row.topics) {
       if(!topic.name?.trim()||topic.name.length>160)throw Error("У каждой темы должно быть название.");
-      if(topic.boardTopicId!=null&&!board.nodes.some(n=>n.id===topic.boardTopicId&&n.kind==="topic"))
-        throw Error("Привязка указывает на отсутствующий раздел навыков.");
+      const section=board.nodes.find(n=>n.id===topic.boardTopicId&&n.kind==="topic"&&!n.archived);
+      if(!section)throw Error(where+"тема «"+topic.name+"» не привязана к разделу навыков.");
+      const allowed=new Set(calendarSectionSkills(board,section.id,value.schoolType).map(n=>n.id));
+      if(!Array.isArray(topic.skillIds)||!topic.skillIds.length)
+        throw Error(where+"отметьте навыки темы «"+topic.name+"».");
+      if(topic.skillIds.some(id=>!allowed.has(id)))
+        throw Error(where+"у темы «"+topic.name+"» отмечен навык не из её раздела.");
+      for(const id of topic.skillIds)if(!expected.includes(id))expected.push(id);
     }
+    if(JSON.stringify(row.skillIds||[])!==JSON.stringify(expected)||row.unmappedTopics?.length)
+      throw Error(where+"список навыков месяца не совпадает с навыками тем.");
   }
-  if(JSON.stringify(value).length>4000)throw Error("Календарь слишком подробный, сократите описания.");
+  if(JSON.stringify(value).length>MAX_CALENDAR_LENGTH)throw Error("Календарь слишком подробный, сократите описания.");
   return true;
 }
 export function createSchoolCalendarPanel({getBoard,getStudentSchool,getStudents,getMastery,getEvidence,getIndividualMonths,refreshMastery,canEdit,onCommit,notify}) {
@@ -133,6 +175,7 @@ export function createSchoolCalendarPanel({getBoard,getStudentSchool,getStudents
   }
   const isEditable=()=>canEdit()&&!saving;
   function change() {
+    for(const record of working?.months||[])collectMonthSkills(record);
     dirty=JSON.stringify(working)!==original;
     save.disabled=!isEditable()||!dirty;
     saveStatus.textContent=dirty?"Есть изменения":"Без изменений";
@@ -239,7 +282,7 @@ export function createSchoolCalendarPanel({getBoard,getStudentSchool,getStudents
     if(!record){
       sheet.append(el("p","calendar-empty","Для этого месяца пока нет данных. Не следует предполагать темы и контрольные."));
       if(isEditable())sheet.append(button("＋ Добавить месяц",()=>{
-        working.months.push({month,weeks:"",topics:[],note:""});
+        working.months.push({month,weeks:"",topics:[],note:"",skillIds:[]});
         const order=calendarMonths.map(x=>x[0]);
         working.months.sort((a,b)=>order.indexOf(a.month)-order.indexOf(b.month));
         change();render();
@@ -253,12 +296,17 @@ export function createSchoolCalendarPanel({getBoard,getStudentSchool,getStudents
       if(!record.topics.length)sheet.append(el("p","calendar-empty","Темы не заполнены."));
       for(const [index,topic] of record.topics.entries()){
         const row=el("div","calendar-topic");
+        const sectionSkills=topic.boardTopicId
+          ?calendarSectionSkills(getBoard(),topic.boardTopicId,school):[];
         if(isEditable()){
           row.append(inputField(topic.name,val=>{topic.name=val;change();},"Тема"));
-          const choices=[["","Без привязки"],...getBoard().nodes.filter(n=>n.kind==="topic"&&!n.archived)
+          const choices=[["","Выберите раздел карты"],...getBoard().nodes.filter(n=>n.kind==="topic"&&!n.archived)
             .map(n=>[n.id,n.title])];
           row.append(selectField(choices,topic.boardTopicId||"",val=>{
-            topic.boardTopicId=val||null;change();
+            topic.boardTopicId=val||null;
+            // A new section starts with all of its skills; untick the ones this month skips.
+            topic.skillIds=val?calendarSectionSkills(getBoard(),val,school).map(n=>n.id):[];
+            change();render();
           }));
           row.append(button("×",()=>{record.topics.splice(index,1);change();render();},"calendar-remove"));
         }else{
@@ -267,11 +315,39 @@ export function createSchoolCalendarPanel({getBoard,getStudentSchool,getStudents
           if(linked)row.append(el("small","",linked.title));
         }
         sheet.append(row);
+        const chosen=new Set(Array.isArray(topic.skillIds)?topic.skillIds:[]);
+        const skills=el("div","calendar-topic-skills");
+        if(!topic.boardTopicId)skills.append(el("p","calendar-topic-warning",
+          "Тема не привязана к навыкам, поэтому её процент не будет меняться."));
+        else if(isEditable()){
+          if(!sectionSkills.length)skills.append(el("p","calendar-topic-warning",
+            "В этом разделе нет навыков для этого типа школы."));
+          for(const skill of sectionSkills){
+            const label=el("label","calendar-topic-skill");
+            const box=el("input");box.type="checkbox";box.checked=chosen.has(skill.id);
+            box.addEventListener("change",()=>{
+              const next=new Set(chosen);
+              if(box.checked)next.add(skill.id);else next.delete(skill.id);
+              // Keep the board's order so the month list does not depend on click order.
+              topic.skillIds=sectionSkills.map(n=>n.id).filter(id=>next.has(id));
+              change();render();
+            });
+            label.append(box,el("span","",skill.title));
+            skills.append(label);
+          }
+          if(sectionSkills.length&&!chosen.size)skills.append(el("p","calendar-topic-warning",
+            "Отметьте хотя бы один навык, иначе календарь не сохранится."));
+        }else{
+          const titles=sectionSkills.filter(n=>chosen.has(n.id)).map(n=>n.title);
+          skills.append(el("small","",titles.length?"Навыки: "+titles.join(" · ")
+            :"Навыки не отмечены, процент темы не меняется."));
+        }
+        sheet.append(skills);
       }
       if(isEditable()){
         sheet.append(button("＋ Добавить тему",()=>{
           if(record.topics.length>=12){notify?.("Максимум 12 тем за месяц.",true);return;}
-          record.topics.push({name:"Новая тема",boardTopicId:null});change();render();
+          record.topics.push({name:"Новая тема",boardTopicId:null,skillIds:[]});change();render();
         },"calendar-add"));
         sheet.append(labeled("Описание",areaField(record.note,val=>{record.note=val;change();})));
         sheet.append(button("Удалить месяц",()=>{
