@@ -42,22 +42,46 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             """)
     boolean existsActiveStudentWithActiveTeacher(@Param("studentId") UUID studentId);
 
-    List<User> findAllByRoleOrderByFullNameAsc(Role role);
+    // Trial guests are short-lived visitors stored as STUDENT rows. They are never school pupils,
+    // so every account listing below leaves them out. Trial flows load a guest by id instead.
+    @Query("""
+            select u from User u
+            where u.role = :role and u.trialGuest = false
+            order by u.fullName asc
+            """)
+    List<User> findAllByRoleOrderByFullNameAsc(@Param("role") Role role);
 
     // Admin rows are mapped after this repository's session closes (open-in-view is off).
     // Fetch the optional teacher with the account so reading its name stays safe.
     @Query("""
             select u from User u left join fetch u.teacher
-            where u.role = :role and u.archived = false
+            where u.role = :role and u.archived = false and u.trialGuest = false
             order by u.fullName asc
             """)
     List<User> findAdminAccountsByRole(@Param("role") Role role);
 
-    List<User> findAllByRoleAndStatusAndArchivedFalseOrderByFullNameAsc(Role role, UserStatus status);
+    @Query("""
+            select u from User u
+            where u.role = :role and u.status = :status and u.archived = false and u.trialGuest = false
+            order by u.fullName asc
+            """)
+    List<User> findAllByRoleAndStatusAndArchivedFalseOrderByFullNameAsc(
+            @Param("role") Role role, @Param("status") UserStatus status);
 
-    List<User> findAllByTeacherIdAndArchivedFalseOrderByFullNameAsc(UUID teacherId);
+    @Query("""
+            select u from User u
+            where u.teacher.id = :teacherId and u.archived = false and u.trialGuest = false
+            order by u.fullName asc
+            """)
+    List<User> findAllByTeacherIdAndArchivedFalseOrderByFullNameAsc(@Param("teacherId") UUID teacherId);
 
-    List<User> findAllByTeacherIdAndRoleAndArchivedFalseOrderByFullNameAsc(UUID teacherId, Role role);
+    @Query("""
+            select u from User u
+            where u.teacher.id = :teacherId and u.role = :role and u.archived = false and u.trialGuest = false
+            order by u.fullName asc
+            """)
+    List<User> findAllByTeacherIdAndRoleAndArchivedFalseOrderByFullNameAsc(
+            @Param("teacherId") UUID teacherId, @Param("role") Role role);
 
     List<User> findAllByParentIdAndArchivedFalseOrderByFullNameAsc(UUID parentId);
 }

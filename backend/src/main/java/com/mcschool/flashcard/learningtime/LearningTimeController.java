@@ -131,7 +131,7 @@ public class LearningTimeController {
                 FROM users u
                 LEFT JOIN learning_activity_events e
                   ON e.student_id = u.id AND e.recorded_at >= ?
-                WHERE u.role='STUDENT' AND u.archived=FALSE
+                WHERE u.role='STUDENT' AND u.archived=FALSE AND u.is_trial_guest=FALSE
                 """ + (studentId == null ? "" : " AND u.id = ?")
                 + " GROUP BY u.id,u.full_name ORDER BY u.full_name";
         var mapper = (org.springframework.jdbc.core.RowMapper<StudentTimeSummary>) (rs, n) ->

@@ -1,5 +1,6 @@
 package com.mcschool.flashcard.users;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -7,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.mcschool.flashcard.AbstractIntegrationTest;
 import com.mcschool.flashcard.auth.JwtService;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,10 +34,11 @@ class AdminAccountLoadingIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void listsStudentsWithDetachedTeacherNamesAndExcludesArchivedAccounts() throws Exception {
+    void listsStudentsWithDetachedTeacherNamesAndExcludesArchivedAccountsAndTrialGuests() throws Exception {
         User archived = User.managedStudent("Archived Student", teacher);
         archived.archive();
         users.save(archived);
+        users.save(User.trialGuest("Trial Visitor", teacher));
 
         mvc.perform(get("/api/v1/admin/accounts").param("role", "STUDENT")
                         .header("Authorization", "Bearer " + adminToken))
@@ -44,6 +47,25 @@ class AdminAccountLoadingIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$[0].id").value(student.getId().toString()))
                 .andExpect(jsonPath("$[0].teacherId").value(teacher.getId().toString()))
                 .andExpect(jsonPath("$[0].teacherFullName").value("Old Teacher"));
+    }
+
+    @Test
+    void trialGuestsAreLeftOutOfEveryStudentListing() {
+        User guest = users.save(User.trialGuest("Trial Visitor", teacher));
+        var only = List.of(student.getId());
+
+        assertThat(users.findAllByRoleOrderByFullNameAsc(Role.STUDENT))
+                .extracting(User::getId).isEqualTo(only);
+        assertThat(
+                users.findAllByRoleAndStatusAndArchivedFalseOrderByFullNameAsc(Role.STUDENT, UserStatus.ACTIVE))
+                .extracting(User::getId).isEqualTo(only);
+        assertThat(users.findAllByTeacherIdAndArchivedFalseOrderByFullNameAsc(teacher.getId()))
+                .extracting(User::getId).isEqualTo(only);
+        assertThat(
+                users.findAllByTeacherIdAndRoleAndArchivedFalseOrderByFullNameAsc(teacher.getId(), Role.STUDENT))
+                .extracting(User::getId).isEqualTo(only);
+        // The trial room still loads the guest directly.
+        assertThat(users.findById(guest.getId())).isPresent();
     }
 
     @Test
