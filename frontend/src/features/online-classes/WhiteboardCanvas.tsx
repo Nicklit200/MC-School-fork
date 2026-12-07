@@ -51,11 +51,12 @@ import {
   type NotebookCameraGeometry,
 } from './notebookCameraGeometry';
 import { notebookStagePresentation } from './notebookStagePresentation';
+import { afterLayerDraws } from './pageUnderlay';
 
 /** Backing width of the soft whole-page copy kept under the sharp window. */
 const PAGE_UNDERLAY_MAX_WIDTH = 1024;
 /** Refresh the copy once drawing settles, not on every stroke sample. */
-const PAGE_UNDERLAY_DELAY_MS = 180;
+const PAGE_UNDERLAY_DELAY_MS = 400;
 
 export type Tool =
   | 'pen'
@@ -360,9 +361,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       if (target && target.width > 0) { target.width = 0; target.height = 0; }
       return;
     }
-    let timer: number | undefined;
     const paint = () => {
-      timer = undefined;
       const stage = stageRef.current, size = live.current.viewport, area = documentWindowRef.current;
       if (!stage || typeof stage.toCanvas !== 'function' || !area?.visible || !(size.width > 0 && size.height > 0)) return;
       const width = Math.max(1, Math.round(Math.min(PAGE_UNDERLAY_MAX_WIDTH, size.width * Math.min(window.devicePixelRatio || 1, 2))));
@@ -375,17 +374,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
         copy.width = 0; copy.height = 0;
       } catch { /* A failed copy only leaves the plain paper underneath. */ }
     };
-    const schedule = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(paint, PAGE_UNDERLAY_DELAY_MS);
-    };
-    const layers = stageRef.current?.getLayers?.() ?? [];
-    for (const layer of layers) layer.on?.('draw.pageUnderlay', schedule);
-    schedule();
-    return () => {
-      window.clearTimeout(timer);
-      for (const layer of layers) layer.off?.('draw.pageUnderlay');
-    };
+    return afterLayerDraws(stageRef.current?.getLayers?.() ?? [], paint, PAGE_UNDERLAY_DELAY_MS);
   }, [documentCanvas, active]);
   const projectedCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const projectorRef = useRef<{ renderer: DocumentRenderer; renderFrame: () => void } | null>(null);
