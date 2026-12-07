@@ -11,7 +11,7 @@
     "dev:phone": "expo start --dev-client --tunnel",
     "build:testflight": "eas build --platform ios --profile production",
     "submit:testflight": "eas submit --platform ios --profile production",
-    "test:theme": "node --experimental-strip-types --test shellTheme.test.mjs recovery.test.mjs"
+    "test:theme": "node --experimental-strip-types --test shellTheme.test.mjs recovery.test.mjs nativeFeel.test.mjs"
   },
   "dependencies": {
     "expo": "~58.1.0",
