@@ -209,7 +209,7 @@ function renderSchoolFilters(){
 }
 function renderStudentFilter(){
   const select=$("student-filter");if(!select)return;
-  select.replaceChildren();const none=element("option","","Выберите группу или ученика");none.value="";select.append(none);
+  select.replaceChildren();const none=element("option","","Выберите ученика");none.value="";select.append(none);
   if(groups.length){
     const groupOptions=element("optgroup");groupOptions.label="Группы";
     for(const group of groups){
@@ -360,7 +360,7 @@ function renderHistoryPanel(){
   const body=$("history-body"),count=$("history-count");if(!body||!count)return;
   const groups=historyGroups();count.textContent=String(groups.length);const toolbarCount=$("history-toolbar-count");if(toolbarCount)toolbarCount.textContent=String(groups.length);body.replaceChildren();
   if(!selectedStudents().length){
-    body.append(element("p","history-empty","Выберите группу или ученика — здесь появится история изменения процентов."));return;
+    body.append(element("p","history-empty","Выберите ученика, и здесь появится история изменения процентов."));return;
   }
   if(!groups.length){
     body.append(element("p","history-empty","История пока пустая. Новые изменения процентов будут сохраняться здесь автоматически."));return;
@@ -627,12 +627,12 @@ window.addEventListener("message",async event=>{
   if(typeof incoming.apiBase!=="string"||!incoming.token){notice("Для открытия карты нужно войти в Mindcrafti.",true);return;}
   config=incoming;
   try{
-    const [availableBoards, loadedStudents, loadedGroups]=await Promise.all([
+    // Every pupil now has an individual map: the picker lists pupils only, no groups.
+    const [availableBoards, loadedStudents]=await Promise.all([
       request("GET","/skill-boards/catalog").catch(()=>null),
-      request("GET","/skill-boards/students"),
-      request("GET","/skill-boards/groups")
+      request("GET","/skill-boards/students")
     ]);
-    students=loadedStudents;groups=loadedGroups;
+    students=loadedStudents;groups=[];
     if(Array.isArray(availableBoards)&&availableBoards.length){
       boardIdByGrade.clear();
       for(const board of availableBoards){if(Number.isInteger(board.grade)&&!boardIdByGrade.has(board.grade))boardIdByGrade.set(board.grade,board.id);}
@@ -652,10 +652,10 @@ window.addEventListener("message",async event=>{
     const chosen=selectedStudents(),grades=selectedGrades();
     boardId=boardIdForSelection();
     if(!chosen.length){
-      $("board-grade").textContent="выберите группу или ученика";
-      $("source-note").replaceChildren(element("strong","","Класс выбирается автоматически"),document.createElement("br"),document.createTextNode("Выберите группу или ученика сверху."),...setupWarningNodes());
+      $("board-grade").textContent="выберите ученика";
+      $("source-note").replaceChildren(element("strong","","Класс выбирается автоматически"),document.createElement("br"),document.createTextNode("Выберите ученика сверху."),...setupWarningNodes());
       $("empty").hidden=false;
-      $("empty").replaceChildren(element("strong","","Выберите группу или ученика"),element("p","","Откроется карта нужного класса с процентами выбранных учеников."));
+      $("empty").replaceChildren(element("strong","","Выберите ученика"),element("p","","Откроется карта его класса с процентами."));
       status();return;
     }
     if(grades.length!==1){
@@ -1001,7 +1001,7 @@ function showNode(id){
   const chosen=selectedStudents(),masteryBox=element("div","mastery-box"),masteryTitle=element("div","mastery-title",`ОСВОЕНИЕ · ${selectedTargetLabel()}`);
   masteryBox.append(masteryTitle);
   if(!chosen.length){
-    masteryBox.append(element("div","mastery-note","Выберите группу или ученика сверху."));
+    masteryBox.append(element("div","mastery-note","Выберите ученика сверху."));
   }else{
     for(const student of chosen){
       const row=element("div","mastery-editor-row"),name=element("span","mastery-editor-name",student.fullName);
