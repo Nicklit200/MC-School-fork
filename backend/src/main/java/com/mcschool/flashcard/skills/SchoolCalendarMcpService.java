@@ -65,7 +65,11 @@ public class SchoolCalendarMcpService {
         change.put("calendarJson",Map.of("type","string",
             "description","Complete calendar metadata JSON with version=1, schoolType, grade, profile, "
                 + "status, sourceLabel, sourceUrl, officialSourceUrl, disclaimer and months[] containing "
-                + "{month, weeks, note, topics:[{name,boardTopicId?}]}. Limit 4000 characters. "
+                + "{month, weeks, note, topics:[{name, boardTopicId, skillIds}]}. Every topic MUST name an "
+                + "existing board topic (section) and the non-empty list of that section's active skill IDs "
+                + "it covers; a topic without them is rejected. The month's skillIds are filled from its "
+                + "topics automatically, and its readiness is computed live from these skills' mastery. "
+                + "Limit " + SchoolCalendarService.MAX_CALENDAR_LENGTH + " characters. "
                 + "EXAMPLE_NOT_SCHOOL_CONFIRMED must be used unless the actual school confirms it."));
         var edit = definition("upsert_school_calendar",
             "ADMIN ONLY: create or replace the monthly curriculum REFERENCE for one school type/grade/track. "

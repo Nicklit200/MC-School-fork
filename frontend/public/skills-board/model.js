@@ -17,7 +17,7 @@ export function validateBoard(data){
     ids.add(n.id);
     if(!Object.hasOwn(kindLabels,n.kind)||!Object.hasOwn(colors,n.color))throw Error("Неверный тип или цвет карточки");
     if(typeof n.title!=="string"||!n.title.trim()||n.title.length>200)throw Error("Введите название до 200 символов");
-    for(const key of ["de","description","example","source"])if(n[key]!=null&&(typeof n[key]!=="string"||n[key].length>(key==="de"?300:4000)))throw Error("Слишком длинный текст");
+    for(const key of ["de","description","example","source"])if(n[key]!=null&&(typeof n[key]!=="string"||n[key].length>(key==="de"?300:key==="description"&&n.kind==="note"&&n.id.startsWith("school_calendar_")?12000:4000)))throw Error("Слишком длинный текст");
     if(n.core!=null&&typeof n.core!=="boolean")throw Error("Неверная метка CORE");
     const allowedSchoolTypes=new Set(["GYMNASIUM","REALSCHULE","MITTELSCHULE","WIRTSCHAFTSSCHULE","FACHOBERSCHULE","GESAMTSCHULE","WERKREALSCHULE","OTHER"]);
     if(n.schoolTypes!=null&&(!Array.isArray(n.schoolTypes)||n.schoolTypes.some(type=>!allowedSchoolTypes.has(type))))throw Error("Неверная школьная программа");
