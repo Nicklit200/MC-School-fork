@@ -43,7 +43,7 @@ describe('student role shell', () => {
     mount('/parent/skills', { name: 'Родитель', variant: 'parent', onlineClassesAvailable: true });
     const navigation = screen.getByRole('navigation', { name: 'Основная навигация' });
     expect(within(navigation).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual([
-      '/parent', '/parent/settings', '/parent/skills',
+      '/parent', '/parent/skills', '/parent/settings',
     ]);
     expect(within(navigation).getByRole('link', { name: 'Карта навыков' })).toHaveAttribute('aria-current', 'page');
     expect(within(navigation).getByRole('link', { name: 'Домашние задания' })).not.toHaveAttribute('aria-current');
