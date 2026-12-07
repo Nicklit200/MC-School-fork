@@ -125,8 +125,20 @@ class PostLessonSkillReviewTimelineIntegrationTest extends AbstractIntegrationTe
         return new AuthenticatedUser(teacher.getId(), null, Role.TEACHER);
     }
 
-    @Test
-    void reviewsTheLessonAgainWithWritingTimesAndSupersedesTheUnclearObservation() throws Exception {
+    /** Live segments stored as they end, on a clock that began 48 hours before the room. */
+    private void liveTranscriptOnAnOffsetClock() {
+        long origin = 172_800;
+        for (int second : new int[] {500, 1200})
+            jdbc.update("""
+                INSERT INTO online_class_transcript_segments
+                    (id,class_id,provider_segment_id,user_id,start_ms,end_ms,text,created_at)
+                VALUES (?,?,?,?,?,?,'Алина, проверь знак',?)
+                """, UUID.randomUUID(), room.getId(), "seg-" + second, teacher.getId(),
+                    (origin + second - 2) * 1000, (origin + second) * 1000,
+                    Timestamp.from(start.plusSeconds(second)));
+    }
+
+    private PostLessonSkillAnalysisService.LessonTimeline reviewAgain() throws Exception {
         when(analyzer.analyzeWithSummary(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(new PostLessonSkillAnalysisService.AnalysisResult(List.of(
                         new PostLessonSkillAnalysisService.Observation(SKILL, "INDEPENDENT", "CORRECT",
@@ -155,11 +167,18 @@ class PostLessonSkillReviewTimelineIntegrationTest extends AbstractIntegrationTe
                 ArgumentCaptor.forClass(PostLessonSkillAnalysisService.LessonTimeline.class);
         verify(analyzer).analyzeWithSummary(any(), any(), any(), any(), any(), any(), any(), any(), any(),
                 timeline.capture());
-        assertThat(timeline.getValue().writing()).isEqualTo(
-                "t=600s-620s PUPIL wrote " + workbook + "#3 (2 strokes)\n"
-                + "t=900s-900s PUPIL wrote " + workbook + "#3 (1 strokes)\n"
-                + "t=1000s-1000s TEACHER wrote on this pupil's board " + workbook + "#3 (1 strokes)\n");
-        assertThat(timeline.getValue().classmates()).containsExactly("Алина");
+        return timeline.getValue();
+    }
+
+    @Test
+    void reviewsTheLessonAgainOnTheTranscriptClockAndSupersedesTheUnclearObservation() throws Exception {
+        liveTranscriptOnAnOffsetClock();
+        var timeline = reviewAgain();
+        assertThat(timeline.writing()).isEqualTo(
+                "t=173400s-173420s PUPIL wrote " + workbook + "#3 (2 strokes)\n"
+                + "t=173700s-173700s PUPIL wrote " + workbook + "#3 (1 strokes)\n"
+                + "t=173800s-173800s TEACHER wrote on this pupil's board " + workbook + "#3 (1 strokes)\n");
+        assertThat(timeline.classmates()).containsExactly("Алина");
 
         var row = jdbc.queryForMap("""
             SELECT state,analysis_version,mastery_updates,lesson_summary
@@ -179,5 +198,11 @@ class PostLessonSkillReviewTimelineIntegrationTest extends AbstractIntegrationTe
                 .containsEntry("correction_reason", "Урок пересчитан с учётом времени записи");
         assertThat(mastery.get("grade-13-test", pupil.getId(), teacherPrincipal()).mastery())
                 .containsEntry(SKILL, 60);
+    }
+
+    @Test
+    void withoutALiveTranscriptWritingCountsFromTheRoomStart() throws Exception {
+        assertThat(reviewAgain().writing()).startsWith(
+                "t=600s-620s PUPIL wrote " + workbook + "#3 (2 strokes)\n");
     }
 }

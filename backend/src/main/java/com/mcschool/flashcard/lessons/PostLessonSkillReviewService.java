@@ -463,12 +463,25 @@ public class PostLessonSkillReviewService {
 
     private PostLessonSkillAnalysisService.LessonTimeline lessonTimeline(
             Job job,UUID pupil,String personal,String workbook) {
-        // Transcript start_ms counts from the room's actual start (see the
-        // transcription dispatch), so ink is put on that same clock.
+        // Put ink on the transcript's own clock. Live segments are stored a few
+        // seconds after they end, so created_at minus end_ms gives that clock's
+        // origin; older or resumed lessons do not always count from the room's
+        // start. A transcript attached afterwards arrives all at once, so its
+        // origin is unknown and the room's actual start is used instead.
         List<InkSecond> ink=jdbc.query("""
+            WITH clock AS (
+                SELECT CASE WHEN count(*)>=2 AND max(end_ms)>min(end_ms)
+                         AND EXTRACT(EPOCH FROM max(created_at)-min(created_at))
+                             >= 0.5*(max(end_ms)-min(end_ms))/1000.0
+                       THEN percentile_cont(0.5) WITHIN GROUP
+                            (ORDER BY EXTRACT(EPOCH FROM created_at)-end_ms/1000.0)
+                       END AS origin
+                FROM online_class_transcript_segments WHERE class_id=?
+            )
             SELECT ev.actor_id=? AS by_teacher,doc.target_id,doc.page_index,
-                   GREATEST(0,FLOOR(EXTRACT(EPOCH FROM
-                       (ev.created_at-COALESCE(c.actual_start_at,c.created_at)))))::bigint AS second,
+                   GREATEST(0,FLOOR(EXTRACT(EPOCH FROM ev.created_at)-COALESCE(
+                       (SELECT origin FROM clock),
+                       EXTRACT(EPOCH FROM COALESCE(c.actual_start_at,c.created_at)))))::bigint AS second,
                    count(*) FILTER (WHERE ev.operation_type='ADD')::int AS strokes
             FROM online_class_annotation_events ev
             JOIN online_class_annotation_documents doc ON doc.id=ev.document_id
@@ -481,7 +494,7 @@ public class PostLessonSkillReviewService {
             ORDER BY 4,2,3,1
             """,(rs,i)->new InkSecond(rs.getBoolean("by_teacher"),rs.getString("target_id"),
                     rs.getInt("page_index")+1,rs.getLong("second"),rs.getInt("strokes")),
-            job.teacherId(),job.classId(),personal,workbook,pupil,job.teacherId());
+            job.classId(),job.teacherId(),job.classId(),personal,workbook,pupil,job.teacherId());
         List<String> classmates=jdbc.query("""
             SELECT DISTINCT u.full_name
             FROM online_class_participants p JOIN users u ON u.id=p.user_id
