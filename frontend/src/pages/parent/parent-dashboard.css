@@ -466,3 +466,8 @@
   }
   .student-shell .parent-skills-coming-soon h1 { font-size:20px; }
 }
+.parent-progress__observations { padding:20px 24px; display:grid; gap:4px; }
+.parent-progress__observation { padding:14px 0; border-top:1px solid var(--border); }
+.parent-progress__observation:first-of-type { border-top:0; }
+.parent-progress__observation p { margin:8px 0 0; line-height:1.6; color:var(--muted); }
+@media(max-width:600px) { .parent-progress__observations { padding:16px; } }

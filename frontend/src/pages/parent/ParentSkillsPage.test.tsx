@@ -199,6 +199,39 @@ describe('parent curriculum changes per lesson', () => {
 });
 
 
+describe('parent lesson observations', () => {
+  it('shows what the skill map recorded for the selected lesson with parent-friendly tags', async () => {
+    const data = dashboard([]);
+    data.lessons[0].evidence = [
+      { skillId: 'g5-1-7', skillTitle: 'Общий знаменатель', previous: null, current: 60,
+        autonomy: 'INDEPENDENT', explanation: 'Верно привёл дроби к знаменателю 12.',
+        excerpt: null, origin: 'WRITING', changed: false },
+      { skillId: 'g5-1-1', skillTitle: 'Смешанные действия', previous: null, current: null,
+        autonomy: 'AFTER_EXPLANATION', explanation: 'После объяснения решил следующий пример.',
+        excerpt: null, origin: 'WRITING', changed: false },
+      { skillId: 'g5-1-2', skillTitle: 'Неясный навык', previous: null, current: null,
+        autonomy: 'UNKNOWN', explanation: 'Работали над темой.',
+        excerpt: null, origin: 'WRITING', changed: false },
+    ];
+    vi.mocked(parentApi.skills).mockResolvedValue(data);
+    render(<ParentSkillsPage />);
+    const section = await screen.findByRole('region', { name: 'Что видно на уроке' });
+    expect(section).toHaveTextContent('Общий знаменатель');
+    expect(section).toHaveTextContent('сам');
+    expect(section).toHaveTextContent('Верно привёл дроби к знаменателю 12.');
+    expect(section).toHaveTextContent('после объяснения');
+    expect(section).toHaveTextContent('работали над темой');
+    expect(section).not.toHaveTextContent('не ясно');
+  });
+
+  it('hides the block when the lesson has no recorded observations', async () => {
+    vi.mocked(parentApi.skills).mockResolvedValue(dashboard([]));
+    render(<ParentSkillsPage />);
+    await screen.findByRole('button', { name: /Индивидуальный урок/ });
+    expect(screen.queryByRole('region', { name: 'Что видно на уроке' })).not.toBeInTheDocument();
+  });
+});
+
 describe('parent skills release gate', () => {
   it.each([
     ['RU', 'Карта навыков скоро будет доступна', 'Мы работаем над этим разделом'],

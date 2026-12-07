@@ -295,6 +295,42 @@ function SelectedLessonSkills({ data, language, lessonId, onOpenSkill }: {
   </div>;
 }
 
+const observationTags: Record<string, { ru: string; de: string; tone: string }> = {
+  FIRST_TRY: { ru: 'с первой попытки', de: 'auf Anhieb', tone: 'independent' },
+  INDEPENDENT: { ru: 'сам', de: 'selbstständig', tone: 'independent' },
+  HINTED: { ru: 'с подсказкой', de: 'mit Hinweis', tone: 'with_help' },
+  AFTER_EXPLANATION: { ru: 'после объяснения', de: 'nach Erklärung', tone: 'with_help' },
+  NOT_YET: { ru: 'ещё закрепляем', de: 'wird noch gefestigt', tone: 'difficulty' },
+};
+const practicedTag = { ru: 'работали над темой', de: 'geübt', tone: 'practiced' };
+
+/** What the teacher's skill map recorded for this child in the chosen lesson. */
+function SelectedLessonObservations({ data, language, lessonId }: {
+  data: ParentSkillsDashboard; language: Language; lessonId: string | null;
+}) {
+  const lesson = data.lessons.find(x => x.id === lessonId);
+  const items = (lesson?.evidence ?? []).filter(item => item.explanation?.trim());
+  if (!lesson || !items.length) return null;
+  return <section className="panel parent-progress__observations" aria-label={say(language,'Что видно на уроке','Beobachtungen aus der Stunde')}>
+    <div className="parent-progress__section-title">
+      <h2>{say(language,'Что видно на уроке','Beobachtungen aus der Stunde')}</h2>
+      <span className="parent-progress__muted">{day(lesson.endedAt, language)}</span>
+    </div>
+    {items.map(item => {
+      const tag = observationTags[item.autonomy] ?? practicedTag;
+      return <article className="parent-progress__observation" key={item.skillId}>
+        <div className="parent-progress__dated-change-title">
+          <strong>{item.skillTitle}</strong>
+          <span className={`parent-progress__observation-tag parent-progress__observation-tag--${tag.tone}`}>
+            {say(language, tag.ru, tag.de)}
+          </span>
+        </div>
+        <p>{item.explanation}</p>
+      </article>;
+    })}
+  </section>;
+}
+
 function SelectedLessonRecap({ data, language, lessonId }: {
   data: ParentSkillsDashboard; language: Language; lessonId: string | null;
 }) {
@@ -441,6 +477,7 @@ export function ParentSkillsPage() {
             onOpenSkill={openSkillInTree} />
         </section>}
         <SelectedLessonRecap data={data} language={language} lessonId={selectedLessonId} />
+        <SelectedLessonObservations data={data} language={language} lessonId={selectedLessonId} />
         </div> : <div role="tabpanel">
           <ParentSkillsTree key={data.studentId} data={data} language={language}
             focusedSkillId={focusedSkillId} onSelectSkill={selectTreeSkill} />
