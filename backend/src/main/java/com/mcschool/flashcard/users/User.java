@@ -267,6 +267,13 @@ public class User {
         this.learningNotes = normalizeOptionalValue(learningNotes);
     }
 
+    /** A trial visitor's grade picks the skill map their trial lesson is reviewed against. */
+    public void changeTrialGrade(int grade) {
+        if (!trialGuest) throw new IllegalStateException("Only a trial guest can set a trial grade");
+        if (grade < 1 || grade > 13) throw new IllegalArgumentException("Grade must be between 1 and 13");
+        this.grade = grade;
+    }
+
     public void beginGoogleCalendarOauth(String state, Instant expiresAt) {
         if (role != Role.TEACHER) throw new IllegalStateException("Only teachers can connect Google Calendar");
         this.googleCalendarOauthState = state;

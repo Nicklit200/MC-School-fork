@@ -11,6 +11,7 @@ export function TrialGuestJoinPage() {
   const { setUser } = useAuth();
   const [info, setInfo] = useState<TrialGuestInvitation | null>(null);
   const [name, setName] = useState('');
+  const [grade, setGrade] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -39,8 +40,12 @@ export function TrialGuestJoinPage() {
     return () => window.clearInterval(timer);
   }, [waitingRequested, token]);
 
+  // A returning guest already gave the grade on the first visit.
+  const needsGrade = !info?.claimed;
+  const ready = name.trim().length >= 2 && (!needsGrade || grade !== '');
+
   useEffect(() => {
-    if (waitingRequested && info?.canJoin && name.trim().length >= 2 && !busy && mediaChoice) {
+    if (waitingRequested && info?.canJoin && ready && !busy && mediaChoice) {
       setWaitingRequested(false);
       void enterClass(mediaChoice);
     }
@@ -50,7 +55,7 @@ export function TrialGuestJoinPage() {
     if (busy) return;
     setBusy(true); setError('');
     try {
-      const joined = await trialInvitationsApi.join(token, name.trim());
+      const joined = await trialInvitationsApi.join(token, name.trim(), grade ? Number(grade) : undefined);
       // Scope to this tab: never replace the teacher/parent login in localStorage.
       setSessionAccessToken(joined.auth.accessToken);
       setUser(joined.auth.user);
@@ -67,7 +72,7 @@ export function TrialGuestJoinPage() {
   }
 
   async function submit(choice: PrejoinChoice) {
-    if (busy || name.trim().length < 2) return;
+    if (busy || !ready) return;
     setMediaChoice(choice);
     if (!info?.canJoin) {
       setWaitingRequested(true);
@@ -89,7 +94,16 @@ export function TrialGuestJoinPage() {
           <input id="trial-student-name" className="input" autoComplete="given-name"
             placeholder="Твоё имя" maxLength={80} minLength={2} required value={name}
             onChange={event => setName(event.target.value)} />
-          {!waitingRequested && <PrejoinPanel key={previewVersion} joinDisabled={busy || name.trim().length < 2}
+          {needsGrade && <>
+            <label htmlFor="trial-student-grade" style={{ fontWeight: 700 }}>В каком ты классе?</label>
+            <select id="trial-student-grade" className="input" required value={grade}
+              onChange={event => setGrade(event.target.value)}>
+              <option value="">Выбери класс</option>
+              {Array.from({ length: 13 }, (_, index) => index + 1).map(value =>
+                <option key={value} value={value}>{value} класс</option>)}
+            </select>
+          </>}
+          {!waitingRequested && <PrejoinPanel key={previewVersion} joinDisabled={busy || !ready}
             onJoin={choice => void submit(choice)} />}
           {busy && <p role="status">Подключаем...</p>}
           <p className="muted" style={{ fontSize: 13 }}>Регистрация, почта и пароль не нужны. Видеокамеру и микрофон можно включить перед входом.</p>

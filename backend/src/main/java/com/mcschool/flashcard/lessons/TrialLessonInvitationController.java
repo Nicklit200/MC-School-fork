@@ -18,7 +18,9 @@ public class TrialLessonInvitationController {
     public TrialLessonInvitationController(TrialLessonInvitationService invitations) {
         this.invitations = invitations;
     }
-    public record NameRequest(@NotBlank @Size(min=2,max=80) String name) {}
+    /** grade is optional so a join page opened before this release still works. */
+    public record NameRequest(@NotBlank @Size(min=2,max=80) String name,
+                              @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(13) Integer grade) {}
 
     @GetMapping("/api/v1/trial-invitations")
     @PreAuthorize("hasRole('TEACHER')")
@@ -51,6 +53,6 @@ public class TrialLessonInvitationController {
     @PostMapping("/api/v1/public/trial-invitations/{token}/join")
     public ResponseEntity<TrialLessonInvitationService.Joined> join(
             @PathVariable String token, @Valid @RequestBody NameRequest request) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(invitations.claim(token, request.name()));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(invitations.claim(token, request.name(), request.grade()));
     }
 }

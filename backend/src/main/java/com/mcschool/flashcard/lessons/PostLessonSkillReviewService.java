@@ -161,6 +161,23 @@ public class PostLessonSkillReviewService {
     }
 
     /**
+     * Review one pupil of an ended lesson again, e.g. after a trial guest's grade
+     * was set. Creates the job when the lesson was never queued.
+     */
+    @Transactional
+    public void requeuePupil(UUID classId,UUID studentId) {
+        jdbc.update("DELETE FROM post_lesson_skill_review_students WHERE class_id=? AND student_id=?",
+                classId,studentId);
+        int requeued=jdbc.update("""
+            UPDATE post_lesson_skill_review_jobs
+            SET state='QUEUED',attempts=0,failure_code=NULL,worker_id=NULL,lease_until=NULL,
+                finished_at=NULL,updated_at=now()
+            WHERE class_id=? AND state IN ('DONE','PARTIAL','FAILED')
+            """,classId);
+        if(requeued==0)enqueueEndedClass(classId);
+    }
+
+    /**
      * Confirm participation from server-owned attendance or authenticated pupil
      * activity, never from a scheduled group membership or an admission flag.
      * An admitted pupil who never entered and never worked must not get a review.

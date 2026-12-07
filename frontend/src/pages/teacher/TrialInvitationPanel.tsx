@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { trialInvitationsApi } from '../../api/trialInvitations';
+import { TrialParentReport } from './TrialParentReport';
 
 export function TrialInvitationPanel({ eventId, de }: { eventId: string; de: boolean }) {
   const [url, setUrl] = useState('');
@@ -63,5 +64,6 @@ export function TrialInvitationPanel({ eventId, de }: { eventId: string; de: boo
       {de ? 'Der Einladungslink bleibt fuer diesen Unterricht gleich. Bei Verbindungsproblemen kann der Schueler ihn erneut benutzen.'
         : 'Ссылка для этого урока постоянная. Ученик может открыть её повторно после обрыва соединения. Доступ можно отозвать.'}
     </p>
+    <TrialParentReport eventId={eventId} de={de} />
   </section>;
 }

@@ -202,8 +202,12 @@ public class TrialLessonInvitationService {
                 invite.guestId() != null);
     }
 
-    @Transactional
     public Joined claim(String token, String name) {
+        return claim(token, name, null);
+    }
+
+    @Transactional
+    public Joined claim(String token, String name, Integer grade) {
         if (name == null || name.trim().length() < 2 || name.trim().length() > 80
                 || name.chars().anyMatch(Character::isISOControl))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a name (2–80 characters)");
@@ -221,6 +225,7 @@ public class TrialLessonInvitationService {
             if (!returning.getFullName().equalsIgnoreCase(name.trim()))
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Please enter the same name you used for the first visit");
+            if (grade != null && returning.getGrade() == null) returning.changeTrialGrade(grade);
             return new Joined(guestAuth(returning, invite), invite.classId());
         }
         if (lesson.getStudentId() != null)
@@ -230,7 +235,10 @@ public class TrialLessonInvitationService {
                         && u.getStatus() == UserStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("Teacher unavailable"));
         // A guest has no username, email or password and is not a normal student account.
-        User guest = users.saveAndFlush(User.trialGuest(name.trim(), teacher));
+        User newGuest = User.trialGuest(name.trim(), teacher);
+        // The grade selects the skill map the trial is reviewed against afterwards.
+        if (grade != null) newGuest.changeTrialGrade(grade);
+        User guest = users.saveAndFlush(newGuest);
         AuthenticatedUser teacherPrincipal = new AuthenticatedUser(teacher.getId(), teacher.getEmail(), Role.TEACHER);
         if (lesson.getEventId().startsWith(ManualLessonService.EVENT_PREFIX)) {
             manualLessons.bindStudent(teacherPrincipal, lesson.getEventId(), guest.getId());
