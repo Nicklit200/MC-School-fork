@@ -56,9 +56,12 @@ describe('trial guest entry', () => {
     const input = await screen.findByLabelText('Как тебя зовут?');
     fireEvent.change(input, { target: { value: 'Anna' } });
     await screen.findByRole('option', { name: 'Microphone' });
+    // The grade picks the skill map the trial is reviewed against.
+    expect((screen.getByRole('button', { name: /Присоединиться|Войти на урок/ }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('В каком ты классе?'), { target: { value: '6' } });
     expect(trialInvitationsApi.join).not.toHaveBeenCalled();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Присоединиться|Войти на урок/ })); });
-    await waitFor(() => expect(trialInvitationsApi.join).toHaveBeenCalledWith('guest-token', 'Anna'));
+    await waitFor(() => expect(trialInvitationsApi.join).toHaveBeenCalledWith('guest-token', 'Anna', 6));
     expect(setSessionAccessToken).toHaveBeenCalledWith('scoped-jwt');
     expect(setUser).toHaveBeenCalled();
     expect(screen.getByText('Класс открыт')).toBeTruthy();
@@ -76,6 +79,7 @@ describe('trial guest entry', () => {
     expect(await screen.findByText(/можешь оставить эту страницу открытой/)).toBeTruthy();
     await screen.findByRole('option', { name: 'Microphone' });
     fireEvent.change(screen.getByLabelText('Как тебя зовут?'), { target: { value: 'Anna' } });
+    fireEvent.change(screen.getByLabelText('В каком ты классе?'), { target: { value: '7' } });
     fireEvent.click(screen.getByRole('button', { name: /Присоединиться|Ждать преподавателя/ }));
     expect(screen.getByText(/Ты в комнате ожидания/)).toBeTruthy();
     expect(trialInvitationsApi.join).not.toHaveBeenCalled();
@@ -98,6 +102,8 @@ describe('trial guest entry', () => {
     fireEvent.change(screen.getByLabelText('Как тебя зовут?'), { target: { value: 'Anna' } });
     await screen.findByRole('option', { name: 'Microphone' });
     fireEvent.click(screen.getByRole('button', { name: /Присоединиться|Войти на урок/ }));
-    await waitFor(() => expect(trialInvitationsApi.join).toHaveBeenCalledWith('guest-token', 'Anna'));
+    // A returning guest already chose the grade on the first visit.
+    expect(screen.queryByLabelText('В каком ты классе?')).toBeNull();
+    await waitFor(() => expect(trialInvitationsApi.join).toHaveBeenCalledWith('guest-token', 'Anna', undefined));
   });
 });

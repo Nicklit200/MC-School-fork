@@ -28,6 +28,24 @@ export const trialInvitationsApi = {
     request<void>('DELETE', '/trial-invitations/' + encodeURIComponent(eventId)),
   info: (token: string) =>
     request<TrialGuestInvitation>('GET', '/public/trial-invitations/' + encodeURIComponent(token)),
-  join: (token: string, name: string) =>
-    request<TrialGuestJoined>('POST', '/public/trial-invitations/' + encodeURIComponent(token) + '/join', { name }),
+  join: (token: string, name: string, grade?: number) =>
+    request<TrialGuestJoined>('POST', '/public/trial-invitations/' + encodeURIComponent(token) + '/join',
+      grade ? { name, grade } : { name }),
+  report: (eventId: string) =>
+    request<TrialLessonReport>('GET', '/trial-invitations/' + encodeURIComponent(eventId) + '/report'),
+  setGrade: (eventId: string, grade: number) =>
+    request<TrialLessonReport>('PUT', '/trial-invitations/' + encodeURIComponent(eventId) + '/report/grade', { grade }),
+  parentShare: (eventId: string) =>
+    request<{ token: string }>('POST', '/trial-invitations/' + encodeURIComponent(eventId) + '/report/parent-share'),
 };
+
+export type TrialReviewState = 'NOT_ENDED' | 'QUEUED' | 'RECORDED' | 'NO_EVIDENCE' | 'NO_BOARD' | 'ERROR';
+
+export interface TrialLessonReport {
+  guestJoined: boolean;
+  guestName: string | null;
+  grade: number | null;
+  boardId: string | null;
+  review: TrialReviewState;
+  observations: number;
+}
