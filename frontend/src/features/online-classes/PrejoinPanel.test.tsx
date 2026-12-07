@@ -48,6 +48,7 @@ describe('PrejoinPanel', () => {
 
   afterEach(() => {
     setMediaDevices(undefined);
+    vi.unstubAllGlobals();
   });
 
   it('lists devices once permission is granted', async () => {
@@ -139,6 +140,13 @@ describe('PrejoinPanel', () => {
     setMediaDevices({
       getUserMedia,
       enumerateDevices: vi.fn().mockResolvedValue(devices),
+    });
+    // jsdom has no MediaStream; the panel combines the tracks that did start.
+    vi.stubGlobal('MediaStream', class {
+      constructor(private readonly tracks: MediaStreamTrack[]) {}
+      getTracks() { return this.tracks; }
+      getVideoTracks() { return this.tracks.filter(track => track.kind === 'video'); }
+      getAudioTracks() { return this.tracks.filter(track => track.kind === 'audio'); }
     });
     const onJoin = renderPanel();
     // The independent audio fallback now runs automatically.
