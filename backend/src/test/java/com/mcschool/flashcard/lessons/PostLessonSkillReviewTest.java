@@ -211,4 +211,54 @@ class PostLessonSkillReviewTest {
                 new IllegalStateException("Secret transcript data")))
                 .isEqualTo("ANALYSIS_OR_STORAGE_FAILED");
     }
+
+    @Test
+    void writingIsMergedIntoBurstsPerWriterAndPageOnTheLessonClock() {
+        var pupil=new java.util.ArrayList<>(List.of(
+                new PostLessonSkillReviewService.InkSecond(false,"wb",3,600,2),
+                new PostLessonSkillReviewService.InkSecond(true,"wb",3,610,1),
+                new PostLessonSkillReviewService.InkSecond(false,"wb",4,640,1),
+                new PostLessonSkillReviewService.InkSecond(false,"wb",3,690,3),
+                new PostLessonSkillReviewService.InkSecond(false,"wb",3,781,1)));
+        java.util.Collections.shuffle(pupil,new java.util.Random(7));
+        assertThat(PostLessonSkillReviewService.writingTimeline(pupil)).isEqualTo("""
+                t=600s-690s PUPIL wrote wb#3 (5 strokes)
+                t=610s-610s TEACHER wrote on this pupil's board wb#3 (1 strokes)
+                t=640s-640s PUPIL wrote wb#4 (1 strokes)
+                t=781s-781s PUPIL wrote wb#3 (1 strokes)
+                """);
+        assertThat(PostLessonSkillReviewService.writingTimeline(List.of())).isEmpty();
+    }
+
+    @Test
+    void writingTimelineIsBoundedAndSaysSo() {
+        var many=new java.util.ArrayList<PostLessonSkillReviewService.InkSecond>();
+        for(int i=0;i<PostLessonSkillReviewService.MAX_WRITING_LINES+5;i++)
+            many.add(new PostLessonSkillReviewService.InkSecond(false,"wb",1,i*1000L,1));
+        String text=PostLessonSkillReviewService.writingTimeline(many);
+        assertThat(text.lines()).hasSize(PostLessonSkillReviewService.MAX_WRITING_LINES+1);
+        assertThat(text).endsWith("(later writing omitted)\n");
+    }
+
+    @Test
+    void firstVersionEvidenceKeysKeepTheirOriginalFormat() {
+        var classId=java.util.UUID.fromString("00000000-0000-0000-0000-000000000001");
+        assertThat(PostLessonSkillReviewService.evidenceKey(classId,"s1",1))
+                .isEqualTo("post-lesson:00000000-0000-0000-0000-000000000001:s1");
+        assertThat(PostLessonSkillReviewService.evidenceKey(classId,"s1",2))
+                .isEqualTo("post-lesson-v2:00000000-0000-0000-0000-000000000001:s1");
+        assertThat(PostLessonSkillReviewService.firstName("  Алина Петрова ")).isEqualTo("Алина");
+    }
+
+    @Test
+    void timingReachesTheModelOnlyWhenRecorded() {
+        assertThat(PostLessonSkillAnalysisService.timingContext(
+                PostLessonSkillAnalysisService.LessonTimeline.NONE)).isEmpty();
+        String text=PostLessonSkillAnalysisService.timingContext(
+                new PostLessonSkillAnalysisService.LessonTimeline("t=600s-690s PUPIL wrote wb#3 (5 strokes)\n",
+                        List.of("Алина"," ","Алина","Мелисса")));
+        assertThat(text).contains("WRITING TIMELINE").contains("SAME clock as the transcript")
+                .contains("t=600s-690s PUPIL wrote wb#3")
+                .contains("teacher lines addressed to them").contains("Алина, Мелисса");
+    }
 }
