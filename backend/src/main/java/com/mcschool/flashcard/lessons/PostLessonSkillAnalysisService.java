@@ -26,6 +26,18 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class PostLessonSkillAnalysisService {
     public record SourcePdf(String boardId, byte[] bytes) {}
+    /**
+     * When this pupil (and the teacher, on this pupil's board) wrote, on the same
+     * seconds-since-lesson-start clock as the transcript, plus the first names of the
+     * other pupils present so teacher lines addressed to them are not read as help.
+     */
+    public record LessonTimeline(String writing, List<String> classmates) {
+        public static final LessonTimeline NONE = new LessonTimeline("", List.of());
+        public LessonTimeline {
+            writing = Objects.toString(writing, "");
+            classmates = classmates == null ? List.of() : List.copyOf(classmates);
+        }
+    }
     public record AnalysisResult(List<Observation> observations, String lessonSummary) {}
     public record Observation(String skillId, String autonomy, String correctness, String origin,
                               int correctExamples, int confidence, String explanation, String excerpt,
@@ -86,6 +98,15 @@ public class PostLessonSkillAnalysisService {
             List<SkillBoardService.Node> allowedSkills, String teacherContext,
             String attributedTranscript, List<SourcePdf> personalAnnotatedPdfs,
             Set<String> pupilWrittenPages, String teacherFocus) throws Exception {
+        return analyzeWithSummary(pupil, grade, schoolType, allowedSkills, teacherContext,
+                attributedTranscript, personalAnnotatedPdfs, pupilWrittenPages, teacherFocus, LessonTimeline.NONE);
+    }
+
+    public AnalysisResult analyzeWithSummary(String pupil, Integer grade, String schoolType,
+            List<SkillBoardService.Node> allowedSkills, String teacherContext,
+            String attributedTranscript, List<SourcePdf> personalAnnotatedPdfs,
+            Set<String> pupilWrittenPages, String teacherFocus, LessonTimeline timeline) throws Exception {
+        if (timeline == null) timeline = LessonTimeline.NONE;
         if (teacherFocus!=null && teacherFocus.length()>3000)
             throw new IllegalArgumentException("Teacher focus is too long");
         if (!configured()) throw new IllegalStateException("SKILL_REVIEW_AI_UNAVAILABLE");
@@ -97,7 +118,7 @@ public class PostLessonSkillAnalysisService {
             // Do not send large annotated PDFs repeatedly for speech-only windows.
             stages.add(analyzeWindow(pupil,grade,schoolType,allowedSkills,teacherContext,
                     windows.get(i),i==0?personalAnnotatedPdfs:List.of(),
-                    i==0?pupilWrittenPages:Set.of(),teacherFocus,i+1,windows.size()));
+                    i==0?pupilWrittenPages:Set.of(),teacherFocus,timeline,i+1,windows.size()));
         }
         return consolidateStages(stages);
     }
@@ -154,7 +175,7 @@ public class PostLessonSkillAnalysisService {
     private AnalysisResult analyzeWindow(String pupil, Integer grade, String schoolType,
             List<SkillBoardService.Node> allowedSkills, String teacherContext,
             String attributedTranscript, List<SourcePdf> personalAnnotatedPdfs,
-            Set<String> pupilWrittenPages, String teacherFocus,
+            Set<String> pupilWrittenPages, String teacherFocus, LessonTimeline timeline,
             int windowNumber,int totalWindows) throws Exception {
         StringBuilder catalog = new StringBuilder();
         for (var node : allowedSkills.stream().limit(160).toList()) {
@@ -177,7 +198,8 @@ public class PostLessonSkillAnalysisService {
                 + "Do not attribute teacher's handwriting to the pupil.\n"
                 + "Pupil-authored ink verified by the server for these exact boardId#page markers ONLY:\n"
                 + String.join(", ",pupilWrittenPages) + "\n"
-                + "Available source board IDs: " + personalAnnotatedPdfs.stream().map(SourcePdf::boardId).toList();
+                + "Available source board IDs: " + personalAnnotatedPdfs.stream().map(SourcePdf::boardId).toList()
+                + timingContext(timeline);
 
         List<Map<String, Object>> parts = new ArrayList<>();
         parts.add(Map.of("type", "input_text", "text", context));
@@ -229,7 +251,8 @@ public class PostLessonSkillAnalysisService {
             "correctExamples" counts distinct demonstrably correct independent solutions,
             not exercises printed on the sheet. Do not count an unanswered worksheet.
             If you cannot verify a mathematical answer, set correctness=UNCERTAIN,
-            confidence low, and omit this skill entirely. Score deliberately conservatively.
+            confidence low, and omit this skill entirely. Be accurate rather than
+            maximally cautious: verified correct written work is real evidence.
             Return source=WRITING only when an actual worked-out student answer is visible;
             source=STUDENT_SPEECH only for authenticated STUDENT transcript lines.
             Never change skill percentages yourself: the server applies its conservative
@@ -238,6 +261,25 @@ public class PostLessonSkillAnalysisService {
             Real development after a hint deserves an evidence observation even when
             it is insufficient to update the independently mastered percentage.
             Accuracy and no fabricated progress are more important than filling the map.
+            HOW TO CHOOSE autonomy FOR VERIFIED WRITTEN WORK. Line up the WRITING
+            TIMELINE with the transcript; both use seconds since lesson start.
+            - The pupil's correct work on a verified page, written while the teacher
+              neither addressed THIS pupil (by name, or in a direct exchange with this
+              pupil's STUDENT lines) nor wrote on this pupil's board nor solved that same
+              exercise aloud: INDEPENDENT. This is the normal case in a group lesson where
+              pupils solve silently. Teacher lines addressed to another pupil, or general
+              classroom management, are NOT help to this pupil.
+            - Correct immediately, no earlier wrong attempt and no help at all: FIRST_TRY
+              is allowed but INDEPENDENT is the safer default.
+            - The teacher hinted THIS pupil on that exercise, or wrote on this pupil's
+              board, shortly before or while the pupil wrote: HINTED.
+            - The teacher explained or solved the same type of exercise for everyone just
+              before, and the pupil then solved a NEW example: AFTER_EXPLANATION.
+            - Mostly wrong or not finished: NOT_YET with correctness INCORRECT or PARTIAL.
+            Use UNKNOWN only when there is neither a transcript nor a writing time for that
+            work, or the transcript has a gap around it. When timing evidence exists,
+            choose one of the values above instead of UNKNOWN; an unclear case between
+            two values takes the less independent one.
             Also return a short Russian lessonSummary (maximum 450 characters) describing
             verified math TOPICS and specific changes in the pupil's observed
             performance when both earlier and later answers support that comparison.
@@ -310,6 +352,26 @@ public class PostLessonSkillAnalysisService {
                         attachedBoardIds,
                         attributedTranscript.lines().anyMatch(line->line.startsWith("STUDENT [t="))),
                 summary);
+    }
+
+    static final int MAX_TIMELINE_CHARS = 12_000;
+
+    /** Server-measured timing. Empty when nothing was recorded, so older callers see no change. */
+    static String timingContext(LessonTimeline timeline) {
+        if (timeline == null) return "";
+        StringBuilder text = new StringBuilder();
+        if (!timeline.writing().isBlank())
+            text.append("\nWRITING TIMELINE (server-recorded strokes; t = seconds since lesson start,")
+                .append(" the SAME clock as the transcript [t=...s] labels):\n")
+                .append(trim(timeline.writing(), MAX_TIMELINE_CHARS)).append('\n');
+        List<String> names = timeline.classmates().stream()
+                .map(name -> Objects.toString(name, "").strip()).filter(name -> !name.isEmpty())
+                .distinct().limit(12).toList();
+        if (!names.isEmpty())
+            text.append("\nOther pupils present in this group lesson (first names ONLY to recognise")
+                .append(" teacher lines addressed to them; never mention them in the output): ")
+                .append(String.join(", ", names)).append('\n');
+        return text.toString();
     }
 
     /** All model output is advisory until checked against this server's catalog. */

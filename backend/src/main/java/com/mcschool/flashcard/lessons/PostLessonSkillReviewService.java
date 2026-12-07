@@ -48,6 +48,14 @@ public class PostLessonSkillReviewService {
     private static final Logger LOG = LoggerFactory.getLogger(PostLessonSkillReviewService.class);
     private static final int MAX_ATTEMPTS = 3;
     private static final int MAX_PUPILS = 25;
+    /**
+     * 2: the analysis sees when the pupil wrote and who the teacher was talking to.
+     * Pupils reviewed by an older version are reviewed again once; the new
+     * observation supersedes the old one instead of editing it.
+     */
+    static final int ANALYSIS_VERSION = 2;
+    static final int WRITING_BURST_GAP_SECONDS = 90;
+    static final int MAX_WRITING_LINES = 200;
     private static final int MAX_PDFS = 2;
     // Keep the entire authenticated pupil/teacher dialogue. The analysis service
     // windows long lessons explicitly; never silently drop their final answers.
@@ -342,8 +350,9 @@ public class PostLessonSkillReviewService {
         for (String entry : roster) {
             UUID studentId=UUID.fromString(entry);
             boolean already=Boolean.TRUE.equals(tx.execute(st->jdbc.query("""
-                SELECT 1 FROM post_lesson_skill_review_students WHERE class_id=? AND student_id=?
-                """,(rs,i)->1,job.classId(),studentId).stream().findFirst().isPresent()));
+                SELECT 1 FROM post_lesson_skill_review_students
+                WHERE class_id=? AND student_id=? AND analysis_version>=?
+                """,(rs,i)->1,job.classId(),studentId,ANALYSIS_VERSION).stream().findFirst().isPresent()));
             if(already)continue;
             // The model runs OUTSIDE transactions. This service never locks the
             // classroom or the pupil's board while waiting on an AI provider.
@@ -426,7 +435,8 @@ public class PostLessonSkillReviewService {
         });
         var result=analyzer.analyzeWithSummary(
                 student.getFullName(),student.getGrade(),student.getSchoolType(),
-                allowed,notes.toString(),transcript,files,pupilInk,focus);
+                allowed,notes.toString(),transcript,files,pupilInk,focus,
+                lessonTimeline(job,studentId,personal,workbook));
         var proposals=result.observations();
         return new StudentResult(proposals.isEmpty()?"NO_EVIDENCE":"RECORDED",
                 board.id(),proposals.isEmpty()?"NO_CONFIRMED_SKILL_EVIDENCE":"",proposals,
@@ -446,6 +456,83 @@ public class PostLessonSkillReviewService {
             """,(rs,i)->rs.getString("target_id")+"#"+(rs.getInt("page_index")+1),
             classId,personal,workbook,pupil);
         return Set.copyOf(locations);
+    }
+
+    /** One second of marks by one writer on one page, measured from the lesson start. */
+    record InkSecond(boolean teacher,String board,int page,long second,int strokes) {}
+
+    private PostLessonSkillAnalysisService.LessonTimeline lessonTimeline(
+            Job job,UUID pupil,String personal,String workbook) {
+        // Transcript start_ms counts from the room's actual start (see the
+        // transcription dispatch), so ink is put on that same clock.
+        List<InkSecond> ink=jdbc.query("""
+            SELECT ev.actor_id=? AS by_teacher,doc.target_id,doc.page_index,
+                   GREATEST(0,FLOOR(EXTRACT(EPOCH FROM
+                       (ev.created_at-COALESCE(c.actual_start_at,c.created_at)))))::bigint AS second,
+                   count(*) FILTER (WHERE ev.operation_type='ADD')::int AS strokes
+            FROM online_class_annotation_events ev
+            JOIN online_class_annotation_documents doc ON doc.id=ev.document_id
+            JOIN online_classes c ON c.id=doc.class_id
+            WHERE doc.class_id=? AND doc.target_type='WHITEBOARD'
+              AND doc.target_id IN (?,?) AND ev.actor_id IN (?,?)
+              AND ev.operation_type IN ('ADD','UPDATE')
+              AND doc.page_index >= 0 AND doc.page_index < 40
+            GROUP BY 1,2,3,4
+            ORDER BY 4,2,3,1
+            """,(rs,i)->new InkSecond(rs.getBoolean("by_teacher"),rs.getString("target_id"),
+                    rs.getInt("page_index")+1,rs.getLong("second"),rs.getInt("strokes")),
+            job.teacherId(),job.classId(),personal,workbook,pupil,job.teacherId());
+        List<String> classmates=jdbc.query("""
+            SELECT DISTINCT u.full_name
+            FROM online_class_participants p JOIN users u ON u.id=p.user_id
+            WHERE p.class_id=? AND p.class_role='STUDENT' AND p.user_id<>?
+              AND p.first_joined_at IS NOT NULL
+            """,(rs,i)->firstName(rs.getString("full_name")),job.classId(),pupil);
+        return new PostLessonSkillAnalysisService.LessonTimeline(writingTimeline(ink),classmates);
+    }
+
+    static String firstName(String fullName) {
+        String name=Objects.toString(fullName,"").strip();
+        int space=name.indexOf(' ');
+        return space<0?name:name.substring(0,space);
+    }
+
+    /**
+     * Merge seconds into writing bursts per writer and page. A burst ends after
+     * a pause longer than {@link #WRITING_BURST_GAP_SECONDS}.
+     */
+    static String writingTimeline(List<InkSecond> seconds) {
+        final class Burst {
+            final String label; final long from; long to; int strokes;
+            Burst(String label,InkSecond first){this.label=label;from=first.second();to=from;strokes=first.strokes();}
+        }
+        Map<String,Burst> latest=new LinkedHashMap<>();
+        List<Burst> bursts=new ArrayList<>();
+        for(InkSecond ink:seconds.stream()
+                .sorted(java.util.Comparator.comparingLong(InkSecond::second)).toList()) {
+            String label=(ink.teacher()?"TEACHER wrote on this pupil's board ":"PUPIL wrote ")
+                    +ink.board()+"#"+ink.page();
+            Burst burst=latest.get(label);
+            if(burst!=null && ink.second()-burst.to<=WRITING_BURST_GAP_SECONDS) {
+                burst.to=ink.second();
+                burst.strokes+=ink.strokes();
+            } else {
+                burst=new Burst(label,ink);
+                latest.put(label,burst);
+                bursts.add(burst);
+            }
+        }
+        StringBuilder text=new StringBuilder();
+        for(int i=0;i<bursts.size();i++) {
+            if(i==MAX_WRITING_LINES) {
+                text.append("(later writing omitted)\n");
+                break;
+            }
+            Burst burst=bursts.get(i);
+            text.append("t=").append(burst.from).append("s-").append(burst.to).append("s ")
+                .append(burst.label).append(" (").append(burst.strokes).append(" strokes)\n");
+        }
+        return text.toString();
     }
 
     private String attributedTranscript(Job job,UUID pupil) {
@@ -486,31 +573,60 @@ public class PostLessonSkillReviewService {
                 Integer previous=before.get(candidate.skillId());
                 Integer next=masteryAfter(previous,candidate);
                 if(next!=null && next.equals(previous))next=null;
-                String key="post-lesson:"+job.classId()+":"+candidate.skillId();
+                String key=evidenceKey(job.classId(),candidate.skillId(),ANALYSIS_VERSION);
+                UUID replaced=replacedEvidence(result.boardId(),pupil,job.classId(),candidate.skillId());
                 String verifiedSource="STUDENT_SPEECH".equals(candidate.origin())
                         ? "student-speech"
                         : candidate.sourceBoardId()+"#"+candidate.pageNumber();
                 var observation=new SkillEvidenceService.Observation(candidate.skillId(),"LESSON",
                         job.classId()+":"+verifiedSource,candidate.autonomy(),candidate.explanation(),
-                        candidate.excerpt(),Instant.now(),next,null,null,key);
+                        candidate.excerpt(),Instant.now(),next,replaced,
+                        replaced==null?null:"Урок пересчитан с учётом времени записи",key);
                 evidence.record(result.boardId(),pupil,observation,teacher);
                 if(next!=null){updates++;before.put(candidate.skillId(),next);}
             }
         }
         jdbc.update("""
             INSERT INTO post_lesson_skill_review_students
-                (class_id,student_id,board_id,state,observations,mastery_updates,detail,lesson_summary)
-            VALUES (?,?,?,?,?,?,?,?)
-            ON CONFLICT(class_id,student_id) DO NOTHING
+                (class_id,student_id,board_id,state,observations,mastery_updates,detail,
+                 lesson_summary,analysis_version)
+            VALUES (?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(class_id,student_id) DO UPDATE SET
+                board_id=EXCLUDED.board_id,state=EXCLUDED.state,
+                observations=EXCLUDED.observations,mastery_updates=EXCLUDED.mastery_updates,
+                detail=EXCLUDED.detail,analysis_version=EXCLUDED.analysis_version,
+                lesson_summary=COALESCE(EXCLUDED.lesson_summary,post_lesson_skill_review_students.lesson_summary),
+                updated_at=now()
+            WHERE post_lesson_skill_review_students.analysis_version<EXCLUDED.analysis_version
             """,job.classId(),pupil,result.boardId(),result.state(),
                 result.proposals().size(),updates,result.detail(),
-                result.lessonSummary().isBlank()?null:result.lessonSummary());
+                result.lessonSummary().isBlank()?null:result.lessonSummary(),ANALYSIS_VERSION);
         jdbc.update("""
             UPDATE post_lesson_skill_review_jobs
-            SET processed_students=(SELECT count(*) FROM post_lesson_skill_review_students WHERE class_id=?),
+            SET processed_students=(SELECT count(*) FROM post_lesson_skill_review_students
+                                    WHERE class_id=? AND analysis_version>=?),
                 lease_until=now()+INTERVAL '15 minutes',updated_at=now()
             WHERE class_id=? AND worker_id=? AND state='RUNNING'
-            """,job.classId(),job.classId(),workerId);
+            """,job.classId(),ANALYSIS_VERSION,job.classId(),workerId);
+    }
+
+    /** Version 1 keys stay as they were so old rows are still found and replaced. */
+    static String evidenceKey(UUID classId,String skillId,int version) {
+        return (version<=1?"post-lesson:":"post-lesson-v"+version+":")+classId+":"+skillId;
+    }
+
+    /** The earlier automatic observation of this lesson and skill, if still current. */
+    private UUID replacedEvidence(String boardId,UUID pupil,UUID classId,String skillId) {
+        List<String> olderKeys=new ArrayList<>();
+        for(int version=1;version<ANALYSIS_VERSION;version++)olderKeys.add(evidenceKey(classId,skillId,version));
+        return jdbc.query("""
+            SELECT ev.id FROM student_skill_evidence ev
+            WHERE ev.student_id=? AND ev.board_id=? AND ev.skill_id=?
+              AND ev.idempotency_key = ANY(?)
+              AND NOT EXISTS (SELECT 1 FROM student_skill_evidence newer WHERE newer.supersedes_id=ev.id)
+            ORDER BY ev.recorded_at DESC LIMIT 1
+            """,(rs,i)->rs.getObject("id",UUID.class),pupil,boardId,skillId,
+                olderKeys.toArray(String[]::new)).stream().findFirst().orElse(null);
     }
 
     /** Never infer 100% mastery or lower a score on one mistake. See {@link com.mcschool.flashcard.skills.SkillProgressRule}. */
