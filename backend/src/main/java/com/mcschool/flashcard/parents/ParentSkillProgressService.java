@@ -199,8 +199,11 @@ public class ParentSkillProgressService {
         List<Proof> proofRows = jdbc.query("""
             SELECT skill_id, source_type, source_ref, autonomy, explanation, source_excerpt,
                    mastery_after, recorded_at
-            FROM student_skill_evidence
+            FROM student_skill_evidence ev
             WHERE student_id=? AND board_id=?
+              -- A corrected observation is replaced by its newer version.
+              AND NOT EXISTS (SELECT 1 FROM student_skill_evidence newer
+                              WHERE newer.supersedes_id=ev.id)
             ORDER BY recorded_at DESC LIMIT 500
             """, (rs, i) -> new Proof(rs.getString("skill_id"), rs.getString("source_type"),
                     rs.getString("source_ref"), rs.getString("autonomy"), rs.getString("explanation"),
