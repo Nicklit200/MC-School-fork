@@ -310,10 +310,7 @@ function ImprovedSkillsPanel({ data, language, improved, evidence, onOpenSkill }
   </section>;
 }
 
-export function ParentSkillsPage({ onlyStudentIds }: {
-  /** When given, only these children are shown (staged release). */
-  onlyStudentIds?: readonly string[];
-} = {}) {
+export function ParentSkillsPage() {
   const { language } = useI18n();
   const [children, setChildren] = useState<{ studentId:string; studentName:string }[]>([]);
   const [selected, setSelected] = useState('');
@@ -340,9 +337,8 @@ export function ParentSkillsPage({ onlyStudentIds }: {
 
   useEffect(() => {
     let live = true;
-    parentApi.children().then(all => {
+    parentApi.children().then(items => {
       if (!live) return;
-      const items = onlyStudentIds ? all.filter(item => onlyStudentIds.includes(item.studentId)) : all;
       setChildren(items.map(item => ({ studentId: item.studentId, studentName: item.studentName })));
       if (items.length) setSelected(items[0].studentId);
       else setLoading(false);
@@ -443,40 +439,4 @@ export function ParentSkillsPage({ onlyStudentIds }: {
           'Werte stammen aus gespeicherten Prüfungen von Mindcrafti. Ohne Bewertung bedeutet nicht ohne Kenntnisse.')}</p>
       </>}
   </div>;
-}
-
-
-// Staged release: the skills dashboard with the per-lesson progress curve is
-// shown only for these pupils. Every other parent keeps the coming-soon page.
-export const PARENT_SKILLS_PREVIEW_STUDENT_IDS: readonly string[] = [
-  'bd63718f-82a9-414d-b395-c4feb655cbca', // Anna
-];
-
-export function ParentSkillsEntryPage() {
-  const { language } = useI18n();
-  const [preview, setPreview] = useState<boolean | null>(null);
-  useEffect(() => {
-    let live = true;
-    parentApi.children()
-      .then(items => { if (live) setPreview(items.some(item =>
-        PARENT_SKILLS_PREVIEW_STUDENT_IDS.includes(item.studentId))); })
-      .catch(() => { if (live) setPreview(false); });
-    return () => { live = false; };
-  }, []);
-  if (preview === null) return <p className="muted" role="status">
-    {say(language, 'Загружаем карту навыков…', 'Kompetenzkarte wird geladen…')}</p>;
-  if (preview) return <ParentSkillsPage onlyStudentIds={PARENT_SKILLS_PREVIEW_STUDENT_IDS} />;
-
-  return <section className="panel parent-skills-coming-soon">
-    <div className="parent-skills-coming-soon__icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M6 7l6 11 6-11M8 5h8" />
-        <circle cx="6" cy="5" r="2.5" /><circle cx="18" cy="5" r="2.5" /><circle cx="12" cy="19" r="2.5" />
-      </svg>
-    </div>
-    <h1>{say(language, 'Карта навыков скоро будет доступна', 'Die Kompetenzkarte ist bald verfügbar')}</h1>
-    <p>{say(language,
-      'Мы работаем над этим разделом, чтобы вы могли удобно отслеживать прогресс ребёнка.',
-      'Wir arbeiten an diesem Bereich, damit Sie den Lernfortschritt Ihres Kindes übersichtlich verfolgen können.')}</p>
-  </section>;
 }

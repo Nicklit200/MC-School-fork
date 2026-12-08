@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ParentSkillsEntryPage, ParentSkillsPage } from './ParentSkillsPage';
+import { ParentSkillsPage } from './ParentSkillsPage';
 import { parentApi, type ParentSkillsDashboard } from '../../api/parent';
 
 vi.mock('../../api/parent', () => ({
@@ -265,35 +265,12 @@ describe('parent lesson details from the skill map', () => {
   });
 });
 
-describe('parent skills release gate', () => {
-  const anna = 'bd63718f-82a9-414d-b395-c4feb655cbca';
-  const child = (studentId: string, studentName: string) =>
-    ({ studentId, studentName }) as Awaited<ReturnType<typeof parentApi.children>>[number];
-
-  it.each([
-    ['RU', 'Карта навыков скоро будет доступна', 'Мы работаем над этим разделом'],
-    ['DE', 'Die Kompetenzkarte ist bald verfügbar', 'Wir arbeiten an diesem Bereich'],
-  ] as const)('shows a localized coming-soon page for %s to parents outside the preview', async (language, heading, description) => {
-    languageState.language = language;
-    vi.mocked(parentApi.children).mockResolvedValue([child('33333333-3333-4333-8333-333333333333', 'Другой')]);
-    const { container } = render(<ParentSkillsEntryPage />);
-    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
-    expect(screen.getByText(new RegExp(description))).toBeInTheDocument();
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-    expect(container.querySelector('iframe')).toBeNull();
-    expect(parentApi.skills).not.toHaveBeenCalled();
-    expect(parentApi.skillsTree).not.toHaveBeenCalled();
-  });
-
-  it('shows the per-lesson progress curve only for the preview pupil', async () => {
-    languageState.language = 'RU';
-    vi.mocked(parentApi.children).mockResolvedValue([
-      child('33333333-3333-4333-8333-333333333333', 'Другой'), child(anna, 'Anna')]);
+describe('parent skills release', () => {
+  it('shows the progress curve to every parent instead of a coming-soon page', async () => {
     vi.mocked(parentApi.skills).mockResolvedValue(dashboard([]));
-    render(<ParentSkillsEntryPage />);
+    render(<ParentSkillsPage />);
     expect(await screen.findByRole('img', { name: 'История прогресса по урокам' })).toBeInTheDocument();
-    expect(parentApi.skills).toHaveBeenCalledTimes(1);
-    expect(parentApi.skills).toHaveBeenCalledWith(anna);
-    expect(screen.queryByText('Выберите ребёнка')).not.toBeInTheDocument();
+    expect(parentApi.skills).toHaveBeenCalledWith('22222222-2222-4222-8222-222222222222');
+    expect(screen.queryByText(/скоро будет доступна/)).not.toBeInTheDocument();
   });
 });
