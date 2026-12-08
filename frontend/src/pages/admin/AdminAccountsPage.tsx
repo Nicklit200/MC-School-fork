@@ -27,7 +27,7 @@ export function AdminAccountsPage() {
   const activeRole: ManagedRole = searchParams.get('role') === 'PARENT' ? 'PARENT' : 'STUDENT';
   const [students, setStudents] = useState<AdminAccount[]>([]);
   const [parents, setParents] = useState<AdminAccount[]>([]);
-  const [parentDelivery, setParentDelivery] = useState<Record<string, {registeredDevices:number; emailAvailable:boolean; linkedChildren:number}>>({});
+  const [parentDelivery, setParentDelivery] = useState<Record<string, {registeredDevices:number; emailAvailable:boolean; linkedChildren:number; childrenNames?:string[]}>>({});
   const [teachers, setTeachers] = useState<User[]>([]);
   const [teacherOptions, setTeacherOptions] = useState<TeacherAssignmentOption[]>([]);
   const [teacherSelections, setTeacherSelections] = useState<Record<string, string>>({});
@@ -267,6 +267,10 @@ export function AdminAccountsPage() {
               <div className="muted">{account.username ? `Логин: ${account.username}` : account.email || 'Логин ещё не задан'}</div>
               {account.role === 'STUDENT' && <button type="button" className="btn btn--ghost" disabled={Boolean(editingUsername)} onClick={() => void renameUsername(account)}>{language === 'DE' ? 'Login ändern' : 'Изменить логин'}</button>}
               {account.username && account.email && <div className="muted">{account.email}</div>}
+              {activeRole === 'PARENT' && parentDelivery[account.id] && (parentDelivery[account.id].childrenNames?.length ?? 0) > 0 && <div style={{marginTop:6}}>
+                {(parentDelivery[account.id].childrenNames!.length > 1 ? 'Дети: ' : 'Ребёнок: ')}
+                <strong>{parentDelivery[account.id].childrenNames!.join(', ')}</strong>
+              </div>}
               {activeRole === 'PARENT' && parentDelivery[account.id] && <div className="muted" style={{marginTop:6}}>
                 {parentDelivery[account.id].linkedChildren === 0
                   ? 'Напоминания: нет привязанного ученика.'
