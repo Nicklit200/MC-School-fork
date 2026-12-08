@@ -6,7 +6,9 @@
  * the answers panel render pages the same way.
  */
 
-import PdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?worker';
+// Use the matching legacy library and worker: trial guests may enter on older
+// Chromium/Android browsers without Promise.withResolvers.
+import PdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker';
 
 export interface RenderedPage {
   canvas: HTMLCanvasElement;
@@ -33,7 +35,7 @@ export function widthBucket(width: number): number {
 }
 
 export async function openPdf(data: ArrayBuffer): Promise<PdfDoc> {
-  const pdfjs = await import('pdfjs-dist');
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   // Bundle the PDF worker as a real Vite worker, rather than relying on
   // pdf.js to dynamically import a worker URL (which fails on iPad Safari).
   if (!pdfjs.GlobalWorkerOptions.workerPort) {
