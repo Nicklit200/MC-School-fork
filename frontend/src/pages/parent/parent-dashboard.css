@@ -352,6 +352,14 @@
 .student-shell .parent-progress__dated-skills h2 { margin:0; font-size:18px; }
 /* Improved skills are collapsed rows; opening one shows the skill-map reasons. */
 .parent-progress__skill-row { padding:0; }
+.parent-progress__section-toggle { width:100%; display:flex; align-items:center; gap:12px; padding:0;
+  background:none; border:0; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.student-shell .parent-progress__section-toggle h2 { margin:0; font-size:18px; }
+.parent-progress__section-count { min-width:24px; padding:3px 8px; border-radius:999px; background:#253e34; color:#93d6bd; font-size:13px; font-weight:750; text-align:center; }
+.parent-progress__section-toggle:focus-visible { outline:2px solid var(--student-orange); outline-offset:4px; border-radius:8px; }
+.parent-progress__dated-skills.is-open > .parent-progress__section-toggle .parent-progress__skill-chevron { transform:rotate(90deg); }
+.student-shell .parent-progress__covered .parent-progress__selected-heading h2 { margin:4px 0 0; font-size:18px; }
+.parent-progress__covered .parent-progress__selected-heading { margin-bottom:12px; }
 .parent-progress__skill-toggle { width:100%; display:flex; align-items:center; gap:12px; padding:15px 0;
   background:none; border:0; color:inherit; font:inherit; text-align:left; cursor:pointer; }
 .parent-progress__skill-toggle > strong { flex:1 1 auto; font-size:15px; overflow-wrap:anywhere; }
