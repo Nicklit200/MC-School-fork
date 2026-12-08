@@ -35,6 +35,7 @@ export function useBoardDocumentState(classId: string, boardId?: string, active 
     let updateGeneration = 0;
     let version = -1;
     let doc: PdfDoc | null = null;
+    let reportedFailure = false;
 
     const refresh = async () => {
       if (!activeRef.current || cancelled) return;
@@ -44,11 +45,14 @@ export function useBoardDocumentState(classId: string, boardId?: string, active 
       }
       loading = true;
       const generation = updateGeneration;
+      let phase: 'version' | 'download' | 'open' = 'version';
       try {
         const revision = boardId ? await onlineClassesApi.documentVersion(classId, boardId) : await onlineClassesApi.documentVersion(classId);
-        if (cancelled || generation !== updateGeneration || revision.version === version) return;
+        if (cancelled || generation !== updateGeneration) return;
+        if (revision.version === version) { reportedFailure = false; return; }
         if (revision.version === 0) {
           version = 0;
+          reportedFailure = false;
           const previous = doc;
           doc = null;
           setLoaded({ key, value: { status: 'empty', document: null, version: 0 } });
@@ -57,9 +61,12 @@ export function useBoardDocumentState(classId: string, boardId?: string, active 
         }
         // Once a private file is known to exist, withdraw the shared fallback
         // before downloading it. A failed download must never reveal another PDF.
-        if (!doc) setLoaded({ key, value: { status: 'loading', document: null, version: revision.version } });
+        if (!doc) setLoaded(current => current?.key === key && current.value.status === 'error'
+          ? current : { key, value: { status: 'loading', document: null, version: revision.version } });
+        phase = 'download';
         const bytes = boardId ? await onlineClassesApi.documentBytes(classId, boardId) : await onlineClassesApi.documentBytes(classId);
         if (!bytes || !bytes.byteLength) throw new Error('The classroom document is not available yet');
+        phase = 'open';
         const next = await openPdf(bytes);
         if (cancelled || generation !== updateGeneration) {
           next.destroy();
@@ -68,17 +75,28 @@ export function useBoardDocumentState(classId: string, boardId?: string, active 
         const previous = doc;
         doc = next;
         version = revision.version;
+        reportedFailure = false;
         setLoaded({ key, value: { status: 'ready', document: next, version } });
         // The old PDF was kept for display while the new file loaded.
         if (previous && previous !== next) previous.destroy();
       } catch (error) {
-        if (!cancelled) setLoaded(current => current?.key === key && current.value.status === 'empty'
-          ? current : { key, value: { status: doc ? 'ready' : 'error', document: doc, version: version > 0 ? version : null } });
-        if (!cancelled && version > 0) {
-          // Old pages stay usable during a temporary download failure.
-          window.dispatchEvent(new CustomEvent('mc-workbook-render-error', {
-            detail: `Не удалось обновить PDF на доске: ${error instanceof Error ? error.message : String(error)}`,
-          }));
+        if (!cancelled && generation === updateGeneration) {
+          setLoaded(current => phase === 'version' && current?.key === key && current.value.status === 'empty'
+            ? current : { key, value: { status: doc ? 'ready' : 'error', document: doc, version: version > 0 ? version : null } });
+          // One incident per failure episode, not one every four-second poll.
+          // Raw error details stay in the local browser; the server gets only
+          // an existing fixed diagnostic category, never document data.
+          if (!reportedFailure) {
+            reportedFailure = true;
+            console.warn('[classroom-pdf]', { phase, scope: boardId ? 'personal' : 'shared', error });
+            if (doc) {
+              window.dispatchEvent(new CustomEvent('mc-workbook-render-error', {
+                detail: 'Не удалось обновить PDF на доске. Повторяем попытку…',
+              }));
+            } else if (typeof onlineClassesApi.reportDiagnostic === 'function') {
+              void onlineClassesApi.reportDiagnostic(classId, 'PDF_RENDER').catch(() => undefined);
+            }
+          }
         }
       } finally {
         loading = false;
