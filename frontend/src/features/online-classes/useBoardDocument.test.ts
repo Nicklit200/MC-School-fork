@@ -6,7 +6,7 @@ import { openPdf } from './pdfDocument';
 
 vi.mock('../../api/onlineClasses', async () => {
   const actual = await vi.importActual<typeof import('../../api/onlineClasses')>('../../api/onlineClasses');
-  return { ...actual, onlineClassesApi: { documentBytes: vi.fn(), documentVersion: vi.fn() } };
+  return { ...actual, onlineClassesApi: { documentBytes: vi.fn(), documentVersion: vi.fn(), reportDiagnostic: vi.fn().mockResolvedValue(undefined) } };
 });
 
 const doc = { pageCount: 3, renderPage: vi.fn(), destroy: vi.fn() };
@@ -57,6 +57,22 @@ describe('useBoardDocument', () => {
     const { result } = renderHook(() => useBoardDocument('class-1'));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(result.current).toBeNull();
+  });
+
+  it('reports the first PDF open failure once and recovers after a retry', async () => {
+    api.documentBytes.mockResolvedValue(new ArrayBuffer(8));
+    vi.mocked(openPdf).mockRejectedValueOnce(new Error('Promise.withResolvers is not a function'))
+      .mockRejectedValueOnce(new Error('Still unavailable'));
+    const { result } = renderHook(() => useBoardDocumentState('class-1'));
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    expect(api.reportDiagnostic).toHaveBeenCalledExactlyOnceWith('class-1', 'PDF_RENDER');
+    act(() => window.dispatchEvent(new Event('mc-workbook-updated')));
+    await waitFor(() => expect(openPdf).toHaveBeenCalledTimes(2));
+    expect(result.current.status).toBe('error');
+    expect(api.reportDiagnostic).toHaveBeenCalledTimes(1);
+    act(() => window.dispatchEvent(new Event('mc-workbook-updated')));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.document).toBe(doc);
   });
 
   it('uses independent revisions and PDF bytes for shared and personal boards', async () => {
