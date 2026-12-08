@@ -24,7 +24,7 @@ function MyWhiteboardPanel({ sharedDocument, personalWorkbooksEnabled, observedP
   const targetId = inherited ? personalBoardId(owner!) : candidate;
   if (!inherited && !own.document) return <div className="whiteboard__document-loading" role="status" aria-busy={own.status === 'loading'}>
     {own.status === 'error'
-      ? (language === 'DE' ? 'Die Tafel konnte nicht geladen werden. Erneuter Versuch folgt…' : 'Не удалось загрузить доску. Повторяем попытку…')
+      ? (language === 'DE' ? 'Das Arbeitsheft konnte nicht geöffnet werden. Wir versuchen es erneut. Bitte aktualisieren Sie den Browser oder öffnen Sie den Unterricht in Chrome.' : 'Не удалось открыть тетрадь. Повторяем попытку. Обновите браузер или откройте урок в Chrome.')
       : (language === 'DE' ? 'Tafel wird geladen…' : 'Загружаем доску…')}
   </div>;
   return <WhiteboardPanel {...props} key={`${props.classId}:${props.targetType ?? 'WHITEBOARD'}:${targetId}`}
