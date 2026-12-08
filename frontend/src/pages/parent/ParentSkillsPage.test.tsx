@@ -59,6 +59,11 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
+/** The improved-skills section is collapsed until the parent opens it. */
+async function openImprovedSkills() {
+  fireEvent.click(await screen.findByRole('button', { name: /Какие навыки улучшились/ }));
+}
+
 describe('parent curriculum changes per lesson', () => {
   it('hides all grade-wide assessed counters and lists only changed skills', async () => {
     vi.mocked(parentApi.skills).mockResolvedValue(dashboard([{
@@ -73,7 +78,7 @@ describe('parent curriculum changes per lesson', () => {
     expect(screen.queryByText('Разряды и большие числа')).not.toBeInTheDocument();
     // The newest lesson is selected automatically on opening the skills tab.
     expect(point).toHaveAttribute('aria-pressed', 'true');
-    expect(await screen.findByText('Какие навыки улучшились')).toBeInTheDocument();
+    await openImprovedSkills();
     expect(screen.getAllByText('Степени и степени десяти').length).toBeGreaterThan(0);
     expect(screen.getByText('40% → 45%')).toBeInTheDocument();
     expect(screen.queryByText(/userId|транскрипц|Авторство|Основание:/i)).not.toBeInTheDocument();
@@ -86,6 +91,7 @@ describe('parent curriculum changes per lesson', () => {
     render(<ParentSkillsPage />);
     expect((await screen.findByRole('button', { name: /Индивидуальный урок/ })))
       .toHaveAttribute('aria-pressed','true');
+    await openImprovedSkills();
     expect(screen.queryByText('Степени и степени десяти')).not.toBeInTheDocument();
     expect(screen.getByText(/проценты в карте навыков не выросли/)).toBeInTheDocument();
   });
@@ -110,7 +116,7 @@ describe('parent curriculum changes per lesson', () => {
       },
     });
     render(<ParentSkillsPage />);
-    expect(await screen.findByText('Какие навыки улучшились')).toBeInTheDocument();
+    await openImprovedSkills();
     fireEvent.click(screen.getByRole('button',{name:/Степени и степени десяти/}));
     fireEvent.click(screen.getByRole('button',{name:/Найти навык в дереве/}));
     expect(screen.getByRole('tab',{name:'Дерево навыков'})).toHaveAttribute('aria-selected','true');
@@ -130,7 +136,7 @@ describe('parent curriculum changes per lesson', () => {
       window.location.origin,
     ));
     fireEvent.click(screen.getByRole('tab',{name:'График роста'}));
-    expect(screen.getByText('Какие навыки улучшились')).toBeInTheDocument();
+    expect(screen.getByRole('button',{name:/Какие навыки улучшились/})).toBeInTheDocument();
   });
 
   it('refreshes one current snapshot for the open tree and the graph', async () => {
@@ -211,13 +217,17 @@ describe('parent lesson details from the skill map', () => {
     ]));
     render(<ParentSkillsPage />);
     const improved = await screen.findByRole('region', { name: 'Какие навыки улучшились' });
+    expect(improved).not.toHaveTextContent('Степени и степени десяти');
+    await openImprovedSkills();
     expect(improved).toHaveTextContent('Степени и степени десяти');
     expect(improved).toHaveTextContent('40% → 45%');
     expect(improved).toHaveTextContent('Округление');
     expect(improved).toHaveTextContent('Первая оценка');
     expect(improved).not.toHaveTextContent('Разряды и большие числа');
-    expect(screen.getByRole('heading', { name: 'Коротко об уроке' })).toBeInTheDocument();
+    const recap = screen.getByRole('heading', { name: 'Коротко об уроке' });
     expect(screen.getByText('Разобрали степени и возведение в степень.')).toBeInTheDocument();
+    // The short lesson record comes first, the improved skills below it.
+    expect(recap.compareDocumentPosition(improved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('groups improved skills by map topic and explains a skill only when it is opened', async () => {
@@ -233,6 +243,7 @@ describe('parent lesson details from the skill map', () => {
     vi.mocked(parentApi.skills).mockResolvedValue(data);
     render(<ParentSkillsPage />);
     const improved = await screen.findByRole('region', { name: 'Какие навыки улучшились' });
+    await openImprovedSkills();
     expect(improved).toHaveTextContent('Числа и вычисления');
     const toggle = screen.getByRole('button', { name: /Степени и степени десяти/ });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');

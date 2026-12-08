@@ -259,41 +259,55 @@ function SelectedLessonDetails({ data, language, lessonId, onOpenSkill }: {
   const previous = index > 0 ? points[index - 1] : null;
   const improved = improvedSkills(point);
   return <>
-    <section className="panel parent-progress__dated-skills" aria-label={say(language, 'Какие навыки улучшились', 'Verbesserte Kompetenzen')}>
+    <section className="panel parent-progress__covered">
       <div className="parent-progress__selected-heading">
         <div><small className="parent-progress__muted">{day(point.endedAt, language)}</small>
-          <h3>{point.lessonTitle}</h3></div>
+          <h2>{say(language, 'Коротко об уроке', 'Kurz zur Stunde')}</h2></div>
         {point.confirmedPercent != null && <span className="parent-progress__total-score">
           {say(language, 'Освоение класса:', 'Lernplan:')} {previous?.confirmedPercent == null
             ? percent(point.confirmedPercent)
             : `${percent(previous.confirmedPercent)} → ${percent(point.confirmedPercent)}`}
         </span>}
       </div>
-      <h2>{say(language, 'Какие навыки улучшились', 'Welche Kompetenzen sich verbessert haben')}</h2>
-      {improved.length ? <div className="parent-progress__dated-topic-list">
-        {groupByTopic(data, improved).map(group => <section className="parent-progress__dated-topic"
-          key={group.id}>
-          {group.title && <h3>{group.title}</h3>}
-          {group.changes.map(change => <ImprovedSkill key={change.skillId} change={change}
-            evidence={(lesson?.evidence ?? []).filter(item => item.skillId === change.skillId
-              && item.explanation?.trim())}
-            language={language} onOpenSkill={onOpenSkill} />)}
-        </section>)}
-      </div> : <p className="parent-progress__muted">
-        {say(language, 'На этом уроке проценты в карте навыков не выросли.',
-          'In dieser Stunde sind keine Prozentwerte in der Kompetenzkarte gestiegen.')}
-      </p>}
-    </section>
-    <section className="panel parent-progress__covered">
-      <div className="parent-progress__section-title">
-        <h2>{say(language, 'Коротко об уроке', 'Kurz zur Stunde')}</h2>
-        <span className="parent-progress__muted">{day(point.endedAt, language)}</span>
-      </div>
       <p>{lesson?.summary || say(language,
         'Разбор этого урока ещё не готов. Он появится после проверки урока.',
         'Die Auswertung dieser Stunde ist noch nicht fertig.')}</p>
     </section>
+    <ImprovedSkillsPanel key={point.lessonId} data={data} language={language}
+      improved={improved} evidence={lesson?.evidence ?? []} onOpenSkill={onOpenSkill} />
   </>;
+}
+
+/** Collapsed by default; opening it lists the improved skills grouped by map topic. */
+function ImprovedSkillsPanel({ data, language, improved, evidence, onOpenSkill }: {
+  data: ParentSkillsDashboard; language: Language; improved: SkillChange[];
+  evidence: ParentSkillsDashboard['lessons'][number]['evidence'];
+  onOpenSkill: (skillId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const title = say(language, 'Какие навыки улучшились', 'Welche Kompetenzen sich verbessert haben');
+  return <section className={`panel parent-progress__dated-skills${open ? ' is-open' : ''}`} aria-label={title}>
+    <button type="button" className="parent-progress__section-toggle" aria-expanded={open}
+      onClick={() => setOpen(value => !value)}>
+      <svg className="parent-progress__skill-chevron" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.8"
+          strokeLinecap="round" strokeLinejoin="round" /></svg>
+      <h2>{title}</h2>
+      <span className="parent-progress__section-count">{improved.length}</span>
+    </button>
+    {open && (improved.length ? <div className="parent-progress__dated-topic-list">
+      {groupByTopic(data, improved).map(group => <section className="parent-progress__dated-topic"
+        key={group.id}>
+        {group.title && <h3>{group.title}</h3>}
+        {group.changes.map(change => <ImprovedSkill key={change.skillId} change={change}
+          evidence={evidence.filter(item => item.skillId === change.skillId && item.explanation?.trim())}
+          language={language} onOpenSkill={onOpenSkill} />)}
+      </section>)}
+    </div> : <p className="parent-progress__muted">
+      {say(language, 'На этом уроке проценты в карте навыков не выросли.',
+        'In dieser Stunde sind keine Prozentwerte in der Kompetenzkarte gestiegen.')}
+    </p>)}
+  </section>;
 }
 
 export function ParentSkillsPage({ onlyStudentIds }: {
