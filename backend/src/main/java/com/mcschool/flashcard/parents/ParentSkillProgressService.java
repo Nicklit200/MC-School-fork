@@ -20,7 +20,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -50,15 +49,8 @@ public class ParentSkillProgressService {
     public record LessonEvidence(String skillId, String skillTitle, Integer previous,
                                  Integer current, String autonomy, String explanation,
                                  String excerpt, String origin, boolean changed) {}
-    public record LessonObservation(String topic, String outcome, String explanation, String excerpt) {}
-    public record LessonImprovement(String topic, String comparison, String before,
-                                    String after, String explanation, String beforeQuote,
-                                    String afterQuote, String skillId,
-                                    Integer masteryBefore, Integer masteryAfter,
-                                    String scoreStatus) {}
     public record Lesson(UUID id, String title, Instant endedAt, String reviewState,
-                         String summary, String summarySource, List<LessonEvidence> evidence,
-                         List<LessonObservation> observations, List<LessonImprovement> improvements) {}
+                         String summary, String summarySource, List<LessonEvidence> evidence) {}
     public record PracticeEvidence(String skillId, String skillTitle, String sourceType,
                                    String sourceRef, Instant at, UUID cycleLessonId,
                                    Integer previous, Integer current, boolean changed, String autonomy,
@@ -93,22 +85,17 @@ public class ParentSkillProgressService {
     private record Change(String skillId, Integer previous, int current, Instant at) {}
     private record Proof(String skillId, String sourceType, String sourceRef, String autonomy,
                          String explanation, String excerpt, Integer after, Instant at) {}
-    private record LessonRow(UUID id, String title, Instant at, String state,
-                             String summary, String coveredMaterial,
-                             String transcript, String recapSummary,
-                             String recapObservations, String recapImprovements) {}
+    private record LessonRow(UUID id, String title, Instant at, String state, String summary) {}
 
     private final UserRepository users;
     private final SkillBoardService boards;
     private final JdbcTemplate jdbc;
-    private final ObjectMapper json;
 
     public ParentSkillProgressService(UserRepository users, SkillBoardService boards,
-                                      JdbcTemplate jdbc, ObjectMapper json) {
+                                      JdbcTemplate jdbc) {
         this.users = users;
         this.boards = boards;
         this.jdbc = jdbc;
-        this.json = json;
     }
 
     @Transactional(readOnly = true)
@@ -219,15 +206,8 @@ public class ParentSkillProgressService {
         List<LessonRow> sessions = jdbc.query("""
             SELECT c.id,c.title,coalesce(c.actual_end_at,c.scheduled_end_at) AS ended_at,
                    coalesce(r.state,j.state,'NONE') AS review_state,
-                   r.lesson_summary, p.covered_material,
-                   coalesce(p.transcript_text,p.soniox_transcript_text) AS lesson_transcript,
-                   CASE WHEN pr.state='DONE' THEN pr.summary END AS recap_summary,
-                   CASE WHEN pr.state='DONE' THEN pr.observations::text END AS recap_observations,
-                   CASE WHEN pr.state='DONE' THEN pr.improvements::text END AS recap_improvements
+                   r.lesson_summary
             FROM online_classes c
-            LEFT JOIN parent_lesson_recaps pr
-                ON pr.class_id=c.id AND pr.student_id=?
-            LEFT JOIN lesson_preparations p ON p.teacher_id=c.teacher_id AND p.event_id=c.event_id
             LEFT JOIN post_lesson_skill_review_jobs j ON j.class_id=c.id
             LEFT JOIN post_lesson_skill_review_students r
                 ON r.class_id=c.id AND r.student_id=?
@@ -242,11 +222,8 @@ public class ParentSkillProgressService {
             ORDER BY ended_at DESC, c.id DESC LIMIT 35
             """, (rs, i) -> new LessonRow(rs.getObject("id",UUID.class),
                     rs.getString("title"), rs.getTimestamp("ended_at").toInstant(),
-                    rs.getString("review_state"), rs.getString("lesson_summary"),
-                    rs.getString("covered_material"), rs.getString("lesson_transcript"),
-                    rs.getString("recap_summary"), rs.getString("recap_observations"),
-                    rs.getString("recap_improvements")),
-                    studentId, studentId, studentId, studentId, studentId.toString());
+                    rs.getString("review_state"), rs.getString("lesson_summary")),
+                    studentId, studentId, studentId, studentId.toString());
 
         List<Lesson> lessons = new ArrayList<>();
         for (var session : sessions) {
@@ -273,30 +250,18 @@ public class ParentSkillProgressService {
                         proof.after(), proof.autonomy(), parentFacingText(proof.explanation()),
                         null, origin, changed));
             }
-            String summary = normalizedSummary(session.recapSummary());
-            String origin = summary == null ? "NONE" : "AI_TRANSCRIPT_RECAP";
-            if (summary == null) {
-                summary = normalizedSummary(session.summary());
-                if (summary != null) origin = "AI";
-            }
-            if (summary == null) {
-                summary = normalizedSummary(session.coveredMaterial());
-                if (summary != null) origin = "TEACHER_NOTES";
-            }
-            if (summary == null) {
-                summary = transcriptTopicSummary(session.transcript());
-                if (summary != null) origin = "TRANSCRIPT_TOPICS";
-            }
+            // The parent recap is the child's own record from the post-lesson
+            // skill-map review, never a group-wide or parent-only AI retelling.
+            String summary = normalizedSummary(session.summary());
+            String origin = summary == null ? "NONE" : "SKILL_MAP_REVIEW";
             if (summary == null && !items.isEmpty()) {
                 String joined = items.stream().map(LessonEvidence::skillTitle).distinct()
                         .limit(5).reduce((a,b) -> a + ", " + b).orElse("");
-                summary = joined.isBlank() ? null : joined;
+                summary = joined.isBlank() ? null : "Работали над темами: " + joined + ".";
                 origin = "OBSERVED_SKILLS";
             }
             lessons.add(new Lesson(session.id(), session.title(), session.at(),
-                    session.state(), summary, origin, List.copyOf(items),
-                    readRecapObservations(session.recapObservations()),
-                    readRecapImprovements(session.recapImprovements())));
+                    session.state(), summary, origin, List.copyOf(items)));
         }
         // Homework/test observations use the same mastery history as lessons.
         // The source is a verified database observation, NOT a guessed match
@@ -482,62 +447,6 @@ public class ParentSkillProgressService {
         return List.copyOf(result);
     }
 
-    private List<LessonObservation> readRecapObservations(String encoded) {
-        if (encoded == null || encoded.isBlank()) return List.of();
-        try {
-            @SuppressWarnings("unchecked")
-            List<Map<String,Object>> entries = json.readValue(encoded, List.class);
-            List<LessonObservation> results = new ArrayList<>();
-            for (Map<String,Object> entry : entries) {
-                if (results.size() >= 7) break;
-                String topic = Objects.toString(entry.get("topic"), "").strip();
-                String kind = Objects.toString(entry.get("outcome"), "");
-                if (topic.isEmpty() || !Set.of("PRACTICED","INDEPENDENT","WITH_HELP","DIFFICULTY").contains(kind))
-                    continue;
-                results.add(new LessonObservation(topic,kind,
-                        parentFacingText(Objects.toString(entry.get("explanation"), "")), ""));
-            }
-            return List.copyOf(results);
-        } catch (Exception badRecap) {
-            // An invalid or outdated AI record must never break the parent's page.
-            return List.of();
-        }
-    }
-
-    private static Integer scoreValue(Object value) {
-        if (!(value instanceof Number n)) return null;
-        int v=n.intValue();
-        return v>=0 && v<=100?v:null;
-    }
-
-    private List<LessonImprovement> readRecapImprovements(String encoded) {
-        if (encoded == null || encoded.isBlank()) return List.of();
-        try {
-            @SuppressWarnings("unchecked")
-            List<Map<String,Object>> entries=json.readValue(encoded,List.class);
-            List<LessonImprovement> result=new ArrayList<>();
-            for(Map<String,Object> row:entries) {
-                if(result.size()>=5)break;
-                String topic=Objects.toString(row.get("topic"),"").strip();
-                String mode=Objects.toString(row.get("comparison"),"");
-                String before=Objects.toString(row.get("before"),"").strip();
-                String after=Objects.toString(row.get("after"),"").strip();
-                if(topic.isBlank()||before.isBlank()||after.isBlank()
-                        ||!Set.of("BETWEEN_LESSONS","WITHIN_LESSON").contains(mode))continue;
-                result.add(new LessonImprovement(topic,mode,before,after,
-                        parentFacingText(Objects.toString(row.get("explanation"),"")),
-                        "", "",
-                        Objects.toString(row.get("skillId"),""),
-                        scoreValue(row.get("masteryBefore")),
-                        scoreValue(row.get("masteryAfter")),
-                        Objects.toString(row.get("scoreStatus"),"")));
-            }
-            return List.copyOf(result);
-        } catch(Exception invalid) {
-            return List.of();
-        }
-    }
-
     private User requireOwnChild(AuthenticatedUser parent, UUID studentId) {
         if (parent == null || parent.id() == null || parent.role() != Role.PARENT)
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Parent account required");
@@ -597,43 +506,6 @@ public class ParentSkillProgressService {
             previous = end;
         }
         return previous;
-    }
-
-    /**
-     * Historical lesson fallback: transcript is already persisted, but it may
-     * include several speakers. Never expose raw dialogue or infer individual
-     * competence. Only report unmistakable curriculum keywords that occurred.
-     */
-    static String transcriptTopicSummary(String transcript) {
-        if (transcript == null || transcript.isBlank()) return null;
-        String lower = transcript.toLowerCase(java.util.Locale.ROOT);
-        List<String> topics = new ArrayList<>();
-        if (hasTopic(lower,"\\bdivision\\b|\\bdividier|\\bgeteilt\\b|делени|разделить"))
-            topics.add("деление");
-        if (hasTopic(lower,"\\bkopfrechnen\\b|устн.{0,8}сч[её]т|вычислен|\\bmental arithmetic\\b"))
-            topics.add("устный счёт");
-        if (hasTopic(lower,"\\brundung\\b|\\brunden\\b|округл|\\bnachbarhunderte\\b"))
-            topics.add("округление чисел");
-        if (hasTopic(lower,"\\bmilliarden\\b|\\bmillionen\\b|миллиард|миллион|\\bstellenwert\\b|разряд"))
-            topics.add("большие числа и разряды");
-        if (hasTopic(lower,"дроб[ьи]|\\bbr[üu]che\\b|\\bbruchrechnung\\b"))
-            topics.add("дроби");
-        if (hasTopic(lower,"уравнен|\\bgleichung\\b|\\bgleichungen\\b"))
-            topics.add("уравнения");
-        if (hasTopic(lower,"\\bprozent|процент"))
-            topics.add("проценты");
-        if (hasTopic(lower,"\\bgeometrie\\b|геометри|\\bfl[äa]che\\b|площад"))
-            topics.add("геометрия");
-        if (hasTopic(lower,"текстов.{0,8}задач|\\btextaufgabe|\\bsachaufgabe"))
-            topics.add("текстовые задачи");
-        if (topics.isEmpty()) return null;
-        return "По сохранённой транскрипции занятия обсуждались: "
-                + String.join(", ",topics) + ". Это перечень тем, не оценка освоения.";
-    }
-
-    private static boolean hasTopic(String transcript,String regex) {
-        return java.util.regex.Pattern.compile(regex,java.util.regex.Pattern.UNICODE_CASE)
-                .matcher(transcript).find();
     }
 
     /**

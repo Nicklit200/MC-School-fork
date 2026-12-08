@@ -118,7 +118,7 @@ function ProgressGraph({ data, language, selectedId, onSelect }: {
         className="parent-progress__snapshot-connection"/>}
       {items.map((point) => {
         const chosen = selectedId === point.lessonId;
-        const improvementCount = data.lessons.find(l=>l.id===point.lessonId)?.improvements?.length ?? 0;
+        const improvementCount = improvedSkills(point).length;
         const description = `${point.lessonTitle}, ${day(point.endedAt, language)}, ${point.confirmedPercent == null
           ? say(language, 'нет оценки', 'keine Bewertung') : percent(point.confirmedPercent)}`;
         return <g key={point.lessonId} role="button" tabIndex={0} aria-label={description}
@@ -169,183 +169,76 @@ function ProgressGraph({ data, language, selectedId, onSelect }: {
   </div>;
 }
 
-/** Shows the curriculum topics that genuinely changed at the chosen lesson. */
-function SelectedLessonSkills({ data, language, lessonId, onOpenSkill }: {
+type LessonPoint = ParentSkillsDashboard['lessonProgress'][number];
+type SkillChange = LessonPoint['changes'][number];
+
+/** Skills whose percentage the skill map raised (or rated for the first time) at this lesson. */
+function improvedSkills(point: LessonPoint | undefined): SkillChange[] {
+  return (point?.changes ?? []).filter(change =>
+    change.previous == null || change.current > change.previous);
+}
+
+/**
+ * Details for the chosen lesson, taken only from the skill map: the skills that
+ * improved and the child's own short lesson record from the post-lesson review.
+ */
+function SelectedLessonDetails({ data, language, lessonId, onOpenSkill }: {
   data: ParentSkillsDashboard; language: Language; lessonId: string | null;
   onOpenSkill: (skillId: string) => void;
 }) {
-  const point = data.lessonProgress?.find(x => x.lessonId === lessonId);
+  const points = data.lessonProgress ?? [];
+  const index = points.findIndex(x => x.lessonId === lessonId);
+  const point = index >= 0 ? points[index] : undefined;
   const lesson = data.lessons.find(x => x.id === lessonId);
-  if (!point || !lesson) return <p className="parent-progress__muted">
-    {say(language, 'Выберите точку на графике, чтобы посмотреть изменения конкретного урока.',
-      'Wählen Sie einen Punkt aus, um Änderungen dieser Stunde zu sehen.')}
+  if (!point) return <p className="parent-progress__muted">
+    {say(language, 'Выберите точку на графике, чтобы посмотреть, что изменилось на уроке.',
+      'Wählen Sie einen Punkt aus, um zu sehen, was sich in dieser Stunde verändert hat.')}
   </p>;
-  const gradedSkills = new Set((lesson.improvements ?? [])
-    .filter(item => item.scoreStatus === 'SCORED' && item.masteryAfter != null)
-    .map(item => item.skillId));
-  const recordedChanges = (point.changes ?? []).filter(x => x.previous !== x.current);
-  const updates = recordedChanges.filter(change => !gradedSkills.has(change.skillId));
-  const currentIndex = (data.lessonProgress ?? []).findIndex(x => x.lessonId === lessonId);
-  const lastPoint = currentIndex > 0 ? data.lessonProgress[currentIndex-1] : null;
-  const grouped = data.topics.map(topic => ({
-    topic, updates: updates.filter(x => data.skills.some(s => s.id === x.skillId && s.topicId === topic.id)),
-  })).filter(group => group.updates.length);
-  const ungrouped = updates.filter(x => !data.skills.some(s => s.id === x.skillId && s.topicId));
-  const renderChange = (change: (typeof updates)[number]) => {
-    const direction = change.previous == null ? 'initial' : change.current > change.previous ? 'up' : 'down';
-    const text = direction === 'initial' ? say(language,'Первая оценка','Erste Bewertung')
-      : direction === 'up' ? say(language,'Рост','Anstieg') : say(language,'Снижение','Rückgang');
-    return <div className="parent-progress__dated-change" key={change.skillId}>
-      <div className="parent-progress__dated-change-title">
-        <strong>{change.skillTitle}</strong>
-        <span className={`parent-progress__dated-change-value parent-progress__dated-change-value--${direction}`}>
-          {change.previous == null ? '—' : percent(change.previous)} → {percent(change.current)}
-          <small>{text}</small>
-        </span>
-      </div>
-      <p className="parent-progress__dated-change-explanation">{change.explanation}</p>
-      <button type="button" className="parent-progress__open-in-tree"
-        onClick={() => onOpenSkill(change.skillId)}>
-        {say(language, 'Найти навык в дереве', 'Kompetenz im Baum ansehen')} ↗
-      </button>
-    </div>;
-  };
-  return <div className="parent-progress__dated-skills">
-    <div className="parent-progress__selected-heading">
-      <div><small className="parent-progress__muted">{day(point.endedAt,language)}</small>
-        <h3>{point.lessonTitle}</h3></div>
-      <div className="parent-progress__lesson-totals">
-        <span className="parent-progress__muted">
-          {recordedChanges.length > 0
-            ? recordedChanges.map(c => c.skillTitle).join(' · ')
-            : say(language, 'Изменений процентов нет', 'Keine Prozentänderungen')}
-        </span>
+  const previous = index > 0 ? points[index - 1] : null;
+  const improved = improvedSkills(point);
+  return <>
+    <section className="panel parent-progress__dated-skills" aria-label={say(language, 'Какие навыки улучшились', 'Verbesserte Kompetenzen')}>
+      <div className="parent-progress__selected-heading">
+        <div><small className="parent-progress__muted">{day(point.endedAt, language)}</small>
+          <h3>{point.lessonTitle}</h3></div>
         {point.confirmedPercent != null && <span className="parent-progress__total-score">
-          {say(language,'Освоение класса:','Lernplan:')} {lastPoint?.confirmedPercent == null
+          {say(language, 'Освоение класса:', 'Lernplan:')} {previous?.confirmedPercent == null
             ? percent(point.confirmedPercent)
-            : `${percent(lastPoint.confirmedPercent)} → ${percent(point.confirmedPercent)}`}
+            : `${percent(previous.confirmedPercent)} → ${percent(point.confirmedPercent)}`}
         </span>}
       </div>
-    </div>
-    {(lesson.improvements ?? []).some(item => item.scoreStatus === 'SCORED'
-      && item.skillId && recordedChanges.some(c => c.skillId === item.skillId)) &&
-      <section className="parent-progress__improvements">
-      <h3>{say(language, 'Что действительно улучшилось', 'Was sich nachweislich verbessert hat')}</h3>
-      {lesson.improvements.filter(item => item.scoreStatus === 'SCORED'
-        && item.skillId && recordedChanges.some(c => c.skillId === item.skillId)).map((item,index) => {
-        const scoredChange = recordedChanges.find(c => c.skillId === item.skillId &&
-          c.sourceType === 'LESSON');
-        const earlier = scoredChange?.previous ?? item.masteryBefore;
-        const later = scoredChange?.current ?? item.masteryAfter;
-        const hasScore = later != null && (item.scoreStatus === 'SCORED' || scoredChange != null);
-        return <article key={`${item.topic}-${index}`} className="parent-progress__improvement">
+      <h2>{say(language, 'Какие навыки улучшились', 'Welche Kompetenzen sich verbessert haben')}</h2>
+      {improved.length ? <div className="parent-progress__dated-topic-list">
+        {improved.map(change => <div className="parent-progress__dated-change" key={change.skillId}>
           <div className="parent-progress__dated-change-title">
-            <strong>{data.skills.find(skill => skill.id === item.skillId)?.title ?? item.topic}</strong>
-            <span className="parent-progress__observation-tag parent-progress__observation-tag--independent">
-              {item.comparison === 'BETWEEN_LESSONS'
-                ? say(language,'С прошлого урока','Seit der letzten Stunde')
-                : say(language,'В ходе урока','Während der Stunde')}
+            <strong>{change.skillTitle}</strong>
+            <span className={`parent-progress__dated-change-value parent-progress__dated-change-value--${change.previous == null ? 'initial' : 'up'}`}>
+              {change.previous == null ? '—' : percent(change.previous)} → {percent(change.current)}
+              <small>{change.previous == null
+                ? say(language, 'Первая оценка', 'Erste Bewertung')
+                : say(language, 'Рост', 'Anstieg')}</small>
             </span>
           </div>
-          <div className="parent-progress__improvement-compare">
-            <div>
-              <small>{say(language,'Было','Vorher')}</small>
-              <strong>{hasScore
-                ? earlier == null ? say(language,'Не оценено','Nicht bewertet') : percent(earlier)
-                : '—'}</strong>
-            </div>
-            <div>
-              <small>{say(language,'Стало','Nachher')}</small>
-              <strong>{hasScore ? percent(later) : '—'}</strong>
-            </div>
-          </div>
-          <p className="parent-progress__improvement-description">
-            <strong>{say(language,'Что изменилось:','Was sich geändert hat:')}</strong>
-            {' '}{item.before} → {item.after}
-          </p>
-          <p>{item.explanation}</p>
-          {item.skillId && <button type="button" className="parent-progress__open-in-tree"
-            onClick={() => onOpenSkill(item.skillId)}>
+          <button type="button" className="parent-progress__open-in-tree"
+            onClick={() => onOpenSkill(change.skillId)}>
             {say(language, 'Найти навык в дереве', 'Kompetenz im Baum ansehen')} ↗
-          </button>}
-          {!hasScore && <small className="parent-progress__muted">
-            {say(language, 'Навык ещё развивается - продолжим закреплять его на следующих занятиях.',
-              'Die Kompetenz entwickelt sich noch - wir festigen sie in den nächsten Stunden weiter.')}
-          </small>}
-        </article>;
-      })}
-    </section>}
-    {grouped.length || ungrouped.length
-      ? <div className="parent-progress__dated-topic-list">
-        {grouped.map(group => <section className="parent-progress__dated-topic" key={group.topic.id}>
-          <h3>{group.topic.title}</h3>
-          {group.updates.map(renderChange)}
-        </section>)}
-        {ungrouped.length>0 && <section className="parent-progress__dated-topic">
-          {ungrouped.map(renderChange)}
-        </section>}
-      </div>
-      : <p className="parent-progress__muted">
-        {recordedChanges.length > 0
-          ? say(language, 'Остальных изменений процентов за этот урок нет.',
-              'Es gibt keine weiteren Prozentänderungen für diese Stunde.')
-          : say(language,'За этот урок в карте навыков не записано изменений процентов.',
-              'Für diese Stunde sind keine Prozentänderungen in der Kompetenzkarte gespeichert.')}
+          </button>
+        </div>)}
+      </div> : <p className="parent-progress__muted">
+        {say(language, 'На этом уроке проценты в карте навыков не выросли.',
+          'In dieser Stunde sind keine Prozentwerte in der Kompetenzkarte gestiegen.')}
       </p>}
-  </div>;
-}
-
-const observationTags: Record<string, { ru: string; de: string; tone: string }> = {
-  FIRST_TRY: { ru: 'с первой попытки', de: 'auf Anhieb', tone: 'independent' },
-  INDEPENDENT: { ru: 'сам', de: 'selbstständig', tone: 'independent' },
-  HINTED: { ru: 'с подсказкой', de: 'mit Hinweis', tone: 'with_help' },
-  AFTER_EXPLANATION: { ru: 'после объяснения', de: 'nach Erklärung', tone: 'with_help' },
-  NOT_YET: { ru: 'ещё закрепляем', de: 'wird noch gefestigt', tone: 'difficulty' },
-};
-const practicedTag = { ru: 'работали над темой', de: 'geübt', tone: 'practiced' };
-
-/** What the teacher's skill map recorded for this child in the chosen lesson. */
-function SelectedLessonObservations({ data, language, lessonId }: {
-  data: ParentSkillsDashboard; language: Language; lessonId: string | null;
-}) {
-  const lesson = data.lessons.find(x => x.id === lessonId);
-  const items = (lesson?.evidence ?? []).filter(item => item.explanation?.trim());
-  if (!lesson || !items.length) return null;
-  return <section className="panel parent-progress__observations" aria-label={say(language,'Что видно на уроке','Beobachtungen aus der Stunde')}>
-    <div className="parent-progress__section-title">
-      <h2>{say(language,'Что видно на уроке','Beobachtungen aus der Stunde')}</h2>
-      <span className="parent-progress__muted">{day(lesson.endedAt, language)}</span>
-    </div>
-    {items.map(item => {
-      const tag = observationTags[item.autonomy] ?? practicedTag;
-      return <article className="parent-progress__observation" key={item.skillId}>
-        <div className="parent-progress__dated-change-title">
-          <strong>{item.skillTitle}</strong>
-          <span className={`parent-progress__observation-tag parent-progress__observation-tag--${tag.tone}`}>
-            {say(language, tag.ru, tag.de)}
-          </span>
-        </div>
-        <p>{item.explanation}</p>
-      </article>;
-    })}
-  </section>;
-}
-
-function SelectedLessonRecap({ data, language, lessonId }: {
-  data: ParentSkillsDashboard; language: Language; lessonId: string | null;
-}) {
-  if (!lessonId) return null;
-  const lesson = data.lessons.find(x => x.id === lessonId);
-  if (!lesson) return null;
-  return <section className="panel parent-progress__covered">
-    <div className="parent-progress__section-title">
-      <h2>{say(language,'Что проходили','Unterrichtsinhalte')}</h2>
-      <span className="parent-progress__muted">{day(lesson.endedAt, language)}</span>
-    </div>
-    <p>{lesson.summary || say(language,
-      'Содержание этого урока ещё не обработано. Проценты без подтверждённой записи не изменяются.',
-      'Der Inhalt wurde noch nicht ausgewertet. Es werden keine unbelegten Bewertungen vergeben.')}</p>
-  </section>;
+    </section>
+    <section className="panel parent-progress__covered">
+      <div className="parent-progress__section-title">
+        <h2>{say(language, 'Коротко об уроке', 'Kurz zur Stunde')}</h2>
+        <span className="parent-progress__muted">{day(point.endedAt, language)}</span>
+      </div>
+      <p>{lesson?.summary || say(language,
+        'Разбор этого урока ещё не готов. Он появится после проверки урока.',
+        'Die Auswertung dieser Stunde ist noch nicht fertig.')}</p>
+    </section>
+  </>;
 }
 
 export function ParentSkillsPage({ onlyStudentIds }: {
@@ -470,18 +363,8 @@ export function ParentSkillsPage({ onlyStudentIds }: {
             onSelect={id => setSelectedLessonId(current => current === id ? null : id)} />
 
         </section>
-        {selectedLessonId && <section className="parent-progress__topics">
-          <div className="parent-progress__section-title">
-            <h2>{say(language,'Изменившиеся навыки','Veränderte Kompetenzen')}</h2>
-            <span className="parent-progress__muted">
-              {say(language,'Только реальные изменения из карты навыков','Nur nachgewiesene Änderungen der Kompetenzkarte')}
-            </span>
-          </div>
-          <SelectedLessonSkills data={data} language={language} lessonId={selectedLessonId}
-            onOpenSkill={openSkillInTree} />
-        </section>}
-        <SelectedLessonRecap data={data} language={language} lessonId={selectedLessonId} />
-        <SelectedLessonObservations data={data} language={language} lessonId={selectedLessonId} />
+        <SelectedLessonDetails data={data} language={language} lessonId={selectedLessonId}
+          onOpenSkill={openSkillInTree} />
         </div> : <div role="tabpanel">
           <ParentSkillsTree key={data.studentId} data={data} language={language}
             focusedSkillId={focusedSkillId} onSelectSkill={selectTreeSkill} />
