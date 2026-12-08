@@ -49,7 +49,7 @@ import { useKolinBoardReview } from './useKolinBoardReview';
 import { KolinPanel } from './KolinPanel';
 import { DocumentWhiteboardPanel } from './DocumentWhiteboardPanel';
 import { openPdf, type PdfDoc } from './pdfDocument';
-import { useBoardDocument } from './useBoardDocument';
+import { useBoardDocumentState } from './useBoardDocument';
 import { useHostUserId } from './useHostUserId';
 import { useClassAudioFocus } from './useClassAudioFocus';
 import { useClassEvents } from './useClassEvents';
@@ -430,7 +430,8 @@ function RoomBody({
   const prepareKolinReview = useKolinBoardReview(classId, currentUserId, connection.host, automaticPageAnalysisEnabled);
   const kolin = useKolinChat(classId, currentUserId, connection.host, prepareKolinReview);
   const toggleAnswers = () => { kolin.close(); answers.toggle(); };
-  const boardDocument = useBoardDocument(classId);
+  const boardDocumentState = useBoardDocumentState(classId);
+  const boardDocument = boardDocumentState.document;
   const admittedStudents = useStudentRoster(classId, connection.host);
   const students = [...new Map([
     ...(personalWorkbookData?.enabled ? personalWorkbookData.students.map(student => ({ userId: student.studentId, displayName: student.studentName })) : []),
@@ -726,6 +727,11 @@ function RoomBody({
             </button>}
           </span>}
         </div>
+        {boardDocumentState.status === 'error' && <span role="alert" style={{ color: '#dc2626' }}>
+          {language === 'DE'
+            ? 'Das Arbeitsheft konnte nicht geöffnet werden. Wir versuchen es erneut. Bitte aktualisieren Sie den Browser oder öffnen Sie den Unterricht in Chrome.'
+            : 'Не удалось открыть общую тетрадь. Повторяем попытку. Обновите браузер или откройте урок в Chrome.'}
+        </span>}
         {materialError && <span role="alert" style={{ color: '#dc2626' }}>{materialError}</span>}
         {inkRecoveryError && <div role="alert" className="online-class-room__archive-notice online-class-room__archive-notice--error">
           <span>{language === 'DE' ? 'Notizen konnten noch nicht gespeichert werden. Bitte erneut versuchen.'
