@@ -178,6 +178,68 @@ function improvedSkills(point: LessonPoint | undefined): SkillChange[] {
     change.previous == null || change.current > change.previous);
 }
 
+const autonomyTags: Record<string, { ru: string; de: string; tone: string }> = {
+  FIRST_TRY: { ru: 'с первой попытки', de: 'auf Anhieb', tone: 'independent' },
+  INDEPENDENT: { ru: 'сам', de: 'selbstständig', tone: 'independent' },
+  HINTED: { ru: 'с подсказкой', de: 'mit Hinweis', tone: 'with_help' },
+  AFTER_EXPLANATION: { ru: 'после объяснения', de: 'nach Erklärung', tone: 'with_help' },
+  NOT_YET: { ru: 'ещё закрепляем', de: 'wird noch gefestigt', tone: 'difficulty' },
+};
+
+/** Improved skills grouped under the skill-map topics, in the map's topic order. */
+function groupByTopic(data: ParentSkillsDashboard, changes: SkillChange[]) {
+  const topicOf = (skillId: string) => data.skills.find(skill => skill.id === skillId)?.topicId ?? null;
+  const groups = data.topics.map(topic => ({
+    id: topic.id, title: topic.title as string | null,
+    changes: changes.filter(change => topicOf(change.skillId) === topic.id),
+  }));
+  const known = new Set(data.topics.map(topic => topic.id));
+  groups.push({ id: 'other', title: null,
+    changes: changes.filter(change => !known.has(topicOf(change.skillId) ?? '')) });
+  return groups.filter(group => group.changes.length);
+}
+
+/** One collapsed skill row; opening it shows why the skill map changed the percentage. */
+function ImprovedSkill({ change, evidence, language, onOpenSkill }: {
+  change: SkillChange; evidence: ParentSkillsDashboard['lessons'][number]['evidence'];
+  language: Language; onOpenSkill: (skillId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const first = change.previous == null;
+  const reasons = evidence.length ? evidence : change.explanation?.trim()
+    ? [{ autonomy: '', explanation: change.explanation }] : [];
+  return <div className={`parent-progress__dated-change parent-progress__skill-row${open ? ' is-open' : ''}`}>
+    <button type="button" className="parent-progress__skill-toggle" aria-expanded={open}
+      onClick={() => setOpen(value => !value)}>
+      <svg className="parent-progress__skill-chevron" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.8"
+          strokeLinecap="round" strokeLinejoin="round" /></svg>
+      <strong>{change.skillTitle}</strong>
+      <span className={`parent-progress__dated-change-value parent-progress__dated-change-value--${first ? 'initial' : 'up'}`}>
+        {first ? '—' : percent(change.previous)} → {percent(change.current)}
+        <small>{first ? say(language, 'Первая оценка', 'Erste Bewertung') : say(language, 'Рост', 'Anstieg')}</small>
+      </span>
+    </button>
+    {open && <div className="parent-progress__skill-reasons">
+      <h4>{say(language, 'Почему изменили процент', 'Warum der Wert geändert wurde')}</h4>
+      {reasons.length ? reasons.map((reason, index) => {
+        const tag = autonomyTags[reason.autonomy];
+        return <article className="parent-progress__observation" key={index}>
+          {tag && <span className={`parent-progress__observation-tag parent-progress__observation-tag--${tag.tone}`}>
+            {say(language, tag.ru, tag.de)}</span>}
+          <p>{reason.explanation}</p>
+        </article>;
+      }) : <p className="parent-progress__muted">
+        {say(language, 'Подробное объяснение для этого изменения не сохранено.',
+          'Für diese Änderung ist keine ausführliche Begründung gespeichert.')}</p>}
+      <button type="button" className="parent-progress__open-in-tree"
+        onClick={() => onOpenSkill(change.skillId)}>
+        {say(language, 'Найти навык в дереве', 'Kompetenz im Baum ansehen')} ↗
+      </button>
+    </div>}
+  </div>;
+}
+
 /**
  * Details for the chosen lesson, taken only from the skill map: the skills that
  * improved and the child's own short lesson record from the post-lesson review.
@@ -209,21 +271,14 @@ function SelectedLessonDetails({ data, language, lessonId, onOpenSkill }: {
       </div>
       <h2>{say(language, 'Какие навыки улучшились', 'Welche Kompetenzen sich verbessert haben')}</h2>
       {improved.length ? <div className="parent-progress__dated-topic-list">
-        {improved.map(change => <div className="parent-progress__dated-change" key={change.skillId}>
-          <div className="parent-progress__dated-change-title">
-            <strong>{change.skillTitle}</strong>
-            <span className={`parent-progress__dated-change-value parent-progress__dated-change-value--${change.previous == null ? 'initial' : 'up'}`}>
-              {change.previous == null ? '—' : percent(change.previous)} → {percent(change.current)}
-              <small>{change.previous == null
-                ? say(language, 'Первая оценка', 'Erste Bewertung')
-                : say(language, 'Рост', 'Anstieg')}</small>
-            </span>
-          </div>
-          <button type="button" className="parent-progress__open-in-tree"
-            onClick={() => onOpenSkill(change.skillId)}>
-            {say(language, 'Найти навык в дереве', 'Kompetenz im Baum ansehen')} ↗
-          </button>
-        </div>)}
+        {groupByTopic(data, improved).map(group => <section className="parent-progress__dated-topic"
+          key={group.id}>
+          {group.title && <h3>{group.title}</h3>}
+          {group.changes.map(change => <ImprovedSkill key={change.skillId} change={change}
+            evidence={(lesson?.evidence ?? []).filter(item => item.skillId === change.skillId
+              && item.explanation?.trim())}
+            language={language} onOpenSkill={onOpenSkill} />)}
+        </section>)}
       </div> : <p className="parent-progress__muted">
         {say(language, 'На этом уроке проценты в карте навыков не выросли.',
           'In dieser Stunde sind keine Prozentwerte in der Kompetenzkarte gestiegen.')}

@@ -111,6 +111,7 @@ describe('parent curriculum changes per lesson', () => {
     });
     render(<ParentSkillsPage />);
     expect(await screen.findByText('Какие навыки улучшились')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:/Степени и степени десяти/}));
     fireEvent.click(screen.getByRole('button',{name:/Найти навык в дереве/}));
     expect(screen.getByRole('tab',{name:'Дерево навыков'})).toHaveAttribute('aria-selected','true');
     const iframe = await screen.findByTitle('Дерево навыков ребёнка') as HTMLIFrameElement;
@@ -217,6 +218,31 @@ describe('parent lesson details from the skill map', () => {
     expect(improved).not.toHaveTextContent('Разряды и большие числа');
     expect(screen.getByRole('heading', { name: 'Коротко об уроке' })).toBeInTheDocument();
     expect(screen.getByText('Разобрали степени и возведение в степень.')).toBeInTheDocument();
+  });
+
+  it('groups improved skills by map topic and explains a skill only when it is opened', async () => {
+    const data = dashboard([
+      { skillId: 'g5-1-7', skillTitle: 'Степени и степени десяти', previous: 40, current: 45,
+        changedAt: '2026-11-20T19:01:00Z', sourceType: 'LESSON', explanation: 'Запасное объяснение.', excerpt: null },
+    ]);
+    data.lessons[0].evidence = [
+      { skillId: 'g5-1-7', skillTitle: 'Степени и степени десяти', previous: 40, current: 45,
+        autonomy: 'HINTED', explanation: 'Верно вычислила степени после подсказки учителя.',
+        excerpt: null, origin: 'STUDENT_SPEECH', changed: true },
+    ];
+    vi.mocked(parentApi.skills).mockResolvedValue(data);
+    render(<ParentSkillsPage />);
+    const improved = await screen.findByRole('region', { name: 'Какие навыки улучшились' });
+    expect(improved).toHaveTextContent('Числа и вычисления');
+    const toggle = screen.getByRole('button', { name: /Степени и степени десяти/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Верно вычислила степени после подсказки учителя.')).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Почему изменили процент')).toBeInTheDocument();
+    expect(screen.getByText('Верно вычислила степени после подсказки учителя.')).toBeInTheDocument();
+    expect(screen.getByText('с подсказкой')).toBeInTheDocument();
+    expect(screen.queryByText('Запасное объяснение.')).not.toBeInTheDocument();
   });
 
   it('says the review is not ready instead of inventing a summary', async () => {
