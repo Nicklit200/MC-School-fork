@@ -15,7 +15,7 @@ import { isExplicitLogout, isInvalidSession, isTrustedOrigin, MAX_WEB_RETRIES,
   type DiagnosticCode } from './recovery';
 
 const API = 'https://mindcrafti-school-production.up.railway.app/api/v1';
-const SCHOOL_ORIGIN = 'https://mc-school-production.up.railway.app';
+const SCHOOL_ORIGIN = 'https://plattform.mindcrafti.de';
 const SESSION_KEY = 'mindcrafti.mobile.accessToken';
 const PUSH_TOKEN_KEY = 'mindcrafti.mobile.pushToken';
 
