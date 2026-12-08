@@ -131,7 +131,7 @@ export const api = {
     test: () => request<{accepted:number}>('POST','/mobile-push/test'),
   },
   push: { config: () => request<{ enabled: boolean; publicKey: string }>('GET', '/push/config'), status: () => request<{enabled:boolean; registeredDevices:number; ready:boolean; emailAvailable:boolean}>('GET','/push/status'),
-    parentReadiness: () => request<{parentId:string; registeredDevices:number; emailAvailable:boolean; linkedChildren:number}[]>('GET','/push/admin/parents'), subscribe: (subscription: { endpoint: string; p256dh: string; auth: string }) => request<void>('POST', '/push/subscriptions', subscription), unsubscribe: (subscription: { endpoint: string; p256dh: string; auth: string }) => request<void>('DELETE', '/push/subscriptions', subscription), test: () => request<void>('POST', '/push/test') },
+    parentReadiness: () => request<{parentId:string; registeredDevices:number; emailAvailable:boolean; linkedChildren:number; childrenNames?:string[]}[]>('GET','/push/admin/parents'), subscribe: (subscription: { endpoint: string; p256dh: string; auth: string }) => request<void>('POST', '/push/subscriptions', subscription), unsubscribe: (subscription: { endpoint: string; p256dh: string; auth: string }) => request<void>('DELETE', '/push/subscriptions', subscription), test: () => request<void>('POST', '/push/test') },
   teachers: {
     list: () => request<User[]>('GET', '/teachers'),
     create: (fullName: string, email: string, username: string, password: string) =>

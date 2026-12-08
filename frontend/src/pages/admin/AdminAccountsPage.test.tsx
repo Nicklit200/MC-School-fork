@@ -43,6 +43,16 @@ describe('admin account loading and teacher transfer', () => {
     ]);
   });
 
+  it('shows which children are linked to each parent', async () => {
+    vi.mocked(api.push.parentReadiness).mockResolvedValue([
+      { parentId: 'parent', registeredDevices: 0, emailAvailable: false, linkedChildren: 1, childrenNames: ['Анна'] },
+    ]);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', {name:'Родители (1)'}));
+    expect(await screen.findByText('Ребёнок:', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('Анна', { selector: 'strong' })).toBeInTheDocument();
+  });
+
   it('explains why a linked parent cannot receive evening push', async () => {
     renderPage();
     await userEvent.click(await screen.findByRole('button', {name:'Родители (1)'}));

@@ -72,13 +72,18 @@ public class PushController {
     public List<Map<String, Object>> parentDeliveryReadiness() {
         return userRepository.findAdminAccountsByRole(Role.PARENT).stream()
                 .filter(parent -> parent.getStatus() == UserStatus.ACTIVE && !parent.isArchived())
-                .map(parent -> Map.<String, Object>of(
-                        "parentId", parent.getId().toString(),
-                        "registeredDevices", nativeDevices.count(parent.getId()),
-                        "emailAvailable", parent.getEmail() != null && !parent.getEmail().isBlank(),
-                        "linkedChildren", userRepository.findAllByParentIdAndArchivedFalseOrderByFullNameAsc(
-                                parent.getId()).size()
-                )).toList();
+                .map(parent -> {
+                    List<String> children = userRepository
+                            .findAllByParentIdAndArchivedFalseOrderByFullNameAsc(parent.getId()).stream()
+                            .map(User::getFullName).toList();
+                    return Map.<String, Object>of(
+                            "parentId", parent.getId().toString(),
+                            "registeredDevices", nativeDevices.count(parent.getId()),
+                            "emailAvailable", parent.getEmail() != null && !parent.getEmail().isBlank(),
+                            "linkedChildren", children.size(),
+                            // Shown next to each parent in the admin list.
+                            "childrenNames", children);
+                }).toList();
     }
 
     @PostMapping("/subscriptions")
