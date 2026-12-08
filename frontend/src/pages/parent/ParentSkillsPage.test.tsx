@@ -40,8 +40,8 @@ function dashboard(changes: ParentSkillsDashboard['lessonProgress'][number]['cha
     lessons: [{
       id: classroom, title: 'Индивидуальный урок', endedAt: '2026-11-20T18:00:00Z',
       reviewState: 'DONE', summary: 'Разобрали степени и возведение в степень.',
-      summarySource: 'AI_TRANSCRIPT_RECAP',
-      evidence: [], observations: [], improvements: [],
+      summarySource: 'SKILL_MAP_REVIEW',
+      evidence: [],
     }],
     practice: [],
   };
@@ -73,10 +73,9 @@ describe('parent curriculum changes per lesson', () => {
     expect(screen.queryByText('Разряды и большие числа')).not.toBeInTheDocument();
     // The newest lesson is selected automatically on opening the skills tab.
     expect(point).toHaveAttribute('aria-pressed', 'true');
-    expect(await screen.findByText('Изменившиеся навыки')).toBeInTheDocument();
+    expect(await screen.findByText('Какие навыки улучшились')).toBeInTheDocument();
     expect(screen.getAllByText('Степени и степени десяти').length).toBeGreaterThan(0);
     expect(screen.getByText('40% → 45%')).toBeInTheDocument();
-    expect(screen.getByText('Самостоятельно вычислены степени.')).toBeInTheDocument();
     expect(screen.queryByText(/userId|транскрипц|Авторство|Основание:/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Разряды и большие числа')).not.toBeInTheDocument();
     expect(screen.queryByText(/6\s*\/\s*9/)).not.toBeInTheDocument();
@@ -88,7 +87,7 @@ describe('parent curriculum changes per lesson', () => {
     expect((await screen.findByRole('button', { name: /Индивидуальный урок/ })))
       .toHaveAttribute('aria-pressed','true');
     expect(screen.queryByText('Степени и степени десяти')).not.toBeInTheDocument();
-    expect(screen.getByText(/не записано изменений процентов/)).toBeInTheDocument();
+    expect(screen.getByText(/проценты в карте навыков не выросли/)).toBeInTheDocument();
   });
 
   it('switches from graph to the original tree for the same student', async () => {
@@ -111,7 +110,7 @@ describe('parent curriculum changes per lesson', () => {
       },
     });
     render(<ParentSkillsPage />);
-    expect(await screen.findByText('Изменившиеся навыки')).toBeInTheDocument();
+    expect(await screen.findByText('Какие навыки улучшились')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:/Найти навык в дереве/}));
     expect(screen.getByRole('tab',{name:'Дерево навыков'})).toHaveAttribute('aria-selected','true');
     const iframe = await screen.findByTitle('Дерево навыков ребёнка') as HTMLIFrameElement;
@@ -130,7 +129,7 @@ describe('parent curriculum changes per lesson', () => {
       window.location.origin,
     ));
     fireEvent.click(screen.getByRole('tab',{name:'График роста'}));
-    expect(screen.getByText('Изменившиеся навыки')).toBeInTheDocument();
+    expect(screen.getByText('Какие навыки улучшились')).toBeInTheDocument();
   });
 
   it('refreshes one current snapshot for the open tree and the graph', async () => {
@@ -199,52 +198,65 @@ describe('parent curriculum changes per lesson', () => {
 });
 
 
-describe('parent lesson observations', () => {
-  it('shows what the skill map recorded for the selected lesson with parent-friendly tags', async () => {
-    const data = dashboard([]);
-    data.lessons[0].evidence = [
-      { skillId: 'g5-1-7', skillTitle: 'Общий знаменатель', previous: null, current: 60,
-        autonomy: 'INDEPENDENT', explanation: 'Верно привёл дроби к знаменателю 12.',
-        excerpt: null, origin: 'WRITING', changed: false },
-      { skillId: 'g5-1-1', skillTitle: 'Смешанные действия', previous: null, current: null,
-        autonomy: 'AFTER_EXPLANATION', explanation: 'После объяснения решил следующий пример.',
-        excerpt: null, origin: 'WRITING', changed: false },
-      { skillId: 'g5-1-2', skillTitle: 'Неясный навык', previous: null, current: null,
-        autonomy: 'UNKNOWN', explanation: 'Работали над темой.',
-        excerpt: null, origin: 'WRITING', changed: false },
-    ];
-    vi.mocked(parentApi.skills).mockResolvedValue(data);
+describe('parent lesson details from the skill map', () => {
+  it('lists only improved skills and the child\'s own short lesson record', async () => {
+    vi.mocked(parentApi.skills).mockResolvedValue(dashboard([
+      { skillId: 'g5-1-7', skillTitle: 'Степени и степени десяти', previous: 40, current: 45,
+        changedAt: '2026-11-20T19:01:00Z', sourceType: 'LESSON', explanation: '', excerpt: null },
+      { skillId: 'g5-1-1', skillTitle: 'Разряды и большие числа', previous: 70, current: 60,
+        changedAt: '2026-11-20T19:02:00Z', sourceType: 'LESSON', explanation: '', excerpt: null },
+      { skillId: 'g5-1-2', skillTitle: 'Округление', previous: null, current: 50,
+        changedAt: '2026-11-20T19:03:00Z', sourceType: 'LESSON', explanation: '', excerpt: null },
+    ]));
     render(<ParentSkillsPage />);
-    const section = await screen.findByRole('region', { name: 'Что видно на уроке' });
-    expect(section).toHaveTextContent('Общий знаменатель');
-    expect(section).toHaveTextContent('сам');
-    expect(section).toHaveTextContent('Верно привёл дроби к знаменателю 12.');
-    expect(section).toHaveTextContent('после объяснения');
-    expect(section).toHaveTextContent('работали над темой');
-    expect(section).not.toHaveTextContent('не ясно');
+    const improved = await screen.findByRole('region', { name: 'Какие навыки улучшились' });
+    expect(improved).toHaveTextContent('Степени и степени десяти');
+    expect(improved).toHaveTextContent('40% → 45%');
+    expect(improved).toHaveTextContent('Округление');
+    expect(improved).toHaveTextContent('Первая оценка');
+    expect(improved).not.toHaveTextContent('Разряды и большие числа');
+    expect(screen.getByRole('heading', { name: 'Коротко об уроке' })).toBeInTheDocument();
+    expect(screen.getByText('Разобрали степени и возведение в степень.')).toBeInTheDocument();
   });
 
-  it('hides the block when the lesson has no recorded observations', async () => {
-    vi.mocked(parentApi.skills).mockResolvedValue(dashboard([]));
+  it('says the review is not ready instead of inventing a summary', async () => {
+    const data = dashboard([]);
+    data.lessons[0].summary = null;
+    vi.mocked(parentApi.skills).mockResolvedValue(data);
     render(<ParentSkillsPage />);
-    await screen.findByRole('button', { name: /Индивидуальный урок/ });
-    expect(screen.queryByRole('region', { name: 'Что видно на уроке' })).not.toBeInTheDocument();
+    expect(await screen.findByText(/Разбор этого урока ещё не готов/)).toBeInTheDocument();
   });
 });
 
 describe('parent skills release gate', () => {
+  const anna = 'bd63718f-82a9-414d-b395-c4feb655cbca';
+  const child = (studentId: string, studentName: string) =>
+    ({ studentId, studentName }) as Awaited<ReturnType<typeof parentApi.children>>[number];
+
   it.each([
     ['RU', 'Карта навыков скоро будет доступна', 'Мы работаем над этим разделом'],
     ['DE', 'Die Kompetenzkarte ist bald verfügbar', 'Wir arbeiten an diesem Bereich'],
-  ] as const)('shows a localized coming-soon page for %s without loading unfinished skills data', (language, heading, description) => {
+  ] as const)('shows a localized coming-soon page for %s to parents outside the preview', async (language, heading, description) => {
     languageState.language = language;
+    vi.mocked(parentApi.children).mockResolvedValue([child('33333333-3333-4333-8333-333333333333', 'Другой')]);
     const { container } = render(<ParentSkillsEntryPage />);
-    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
     expect(screen.getByText(new RegExp(description))).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
     expect(container.querySelector('iframe')).toBeNull();
-    expect(parentApi.children).not.toHaveBeenCalled();
     expect(parentApi.skills).not.toHaveBeenCalled();
     expect(parentApi.skillsTree).not.toHaveBeenCalled();
+  });
+
+  it('shows the per-lesson progress curve only for the preview pupil', async () => {
+    languageState.language = 'RU';
+    vi.mocked(parentApi.children).mockResolvedValue([
+      child('33333333-3333-4333-8333-333333333333', 'Другой'), child(anna, 'Anna')]);
+    vi.mocked(parentApi.skills).mockResolvedValue(dashboard([]));
+    render(<ParentSkillsEntryPage />);
+    expect(await screen.findByRole('img', { name: 'История прогресса по урокам' })).toBeInTheDocument();
+    expect(parentApi.skills).toHaveBeenCalledTimes(1);
+    expect(parentApi.skills).toHaveBeenCalledWith(anna);
+    expect(screen.queryByText('Выберите ребёнка')).not.toBeInTheDocument();
   });
 });
