@@ -233,18 +233,34 @@ describe('parent lesson observations', () => {
 });
 
 describe('parent skills release gate', () => {
+  const anna = 'bd63718f-82a9-414d-b395-c4feb655cbca';
+  const child = (studentId: string, studentName: string) =>
+    ({ studentId, studentName }) as Awaited<ReturnType<typeof parentApi.children>>[number];
+
   it.each([
     ['RU', 'Карта навыков скоро будет доступна', 'Мы работаем над этим разделом'],
     ['DE', 'Die Kompetenzkarte ist bald verfügbar', 'Wir arbeiten an diesem Bereich'],
-  ] as const)('shows a localized coming-soon page for %s without loading unfinished skills data', (language, heading, description) => {
+  ] as const)('shows a localized coming-soon page for %s to parents outside the preview', async (language, heading, description) => {
     languageState.language = language;
+    vi.mocked(parentApi.children).mockResolvedValue([child('33333333-3333-4333-8333-333333333333', 'Другой')]);
     const { container } = render(<ParentSkillsEntryPage />);
-    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
     expect(screen.getByText(new RegExp(description))).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
     expect(container.querySelector('iframe')).toBeNull();
-    expect(parentApi.children).not.toHaveBeenCalled();
     expect(parentApi.skills).not.toHaveBeenCalled();
     expect(parentApi.skillsTree).not.toHaveBeenCalled();
+  });
+
+  it('shows the per-lesson progress curve only for the preview pupil', async () => {
+    languageState.language = 'RU';
+    vi.mocked(parentApi.children).mockResolvedValue([
+      child('33333333-3333-4333-8333-333333333333', 'Другой'), child(anna, 'Anna')]);
+    vi.mocked(parentApi.skills).mockResolvedValue(dashboard([]));
+    render(<ParentSkillsEntryPage />);
+    expect(await screen.findByRole('img', { name: 'История прогресса по урокам' })).toBeInTheDocument();
+    expect(parentApi.skills).toHaveBeenCalledTimes(1);
+    expect(parentApi.skills).toHaveBeenCalledWith(anna);
+    expect(screen.queryByText('Выберите ребёнка')).not.toBeInTheDocument();
   });
 });

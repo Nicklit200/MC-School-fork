@@ -348,7 +348,10 @@ function SelectedLessonRecap({ data, language, lessonId }: {
   </section>;
 }
 
-export function ParentSkillsPage() {
+export function ParentSkillsPage({ onlyStudentIds }: {
+  /** When given, only these children are shown (staged release). */
+  onlyStudentIds?: readonly string[];
+} = {}) {
   const { language } = useI18n();
   const [children, setChildren] = useState<{ studentId:string; studentName:string }[]>([]);
   const [selected, setSelected] = useState('');
@@ -375,8 +378,9 @@ export function ParentSkillsPage() {
 
   useEffect(() => {
     let live = true;
-    parentApi.children().then(items => {
+    parentApi.children().then(all => {
       if (!live) return;
+      const items = onlyStudentIds ? all.filter(item => onlyStudentIds.includes(item.studentId)) : all;
       setChildren(items.map(item => ({ studentId: item.studentId, studentName: item.studentName })));
       if (items.length) setSelected(items[0].studentId);
       else setLoading(false);
@@ -490,13 +494,26 @@ export function ParentSkillsPage() {
 }
 
 
-// Keep the existing skills dashboard available for development and regression
-// testing, but do not mount it for parents until it is ready for release.
-const PARENT_SKILLS_RELEASED = false;
+// Staged release: the skills dashboard with the per-lesson progress curve is
+// shown only for these pupils. Every other parent keeps the coming-soon page.
+export const PARENT_SKILLS_PREVIEW_STUDENT_IDS: readonly string[] = [
+  'bd63718f-82a9-414d-b395-c4feb655cbca', // Anna
+];
 
 export function ParentSkillsEntryPage() {
   const { language } = useI18n();
-  if (PARENT_SKILLS_RELEASED) return <ParentSkillsPage />;
+  const [preview, setPreview] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    parentApi.children()
+      .then(items => { if (live) setPreview(items.some(item =>
+        PARENT_SKILLS_PREVIEW_STUDENT_IDS.includes(item.studentId))); })
+      .catch(() => { if (live) setPreview(false); });
+    return () => { live = false; };
+  }, []);
+  if (preview === null) return <p className="muted" role="status">
+    {say(language, 'Загружаем карту навыков…', 'Kompetenzkarte wird geladen…')}</p>;
+  if (preview) return <ParentSkillsPage onlyStudentIds={PARENT_SKILLS_PREVIEW_STUDENT_IDS} />;
 
   return <section className="panel parent-skills-coming-soon">
     <div className="parent-skills-coming-soon__icon" aria-hidden="true">
