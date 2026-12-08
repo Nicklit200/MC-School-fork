@@ -178,6 +178,19 @@ function emitPupilCamera(cameraId: string, source: NotebookCameraVideoSource | n
   act(() => notebookFixture.panelProps.at(-1)!.onBoardVideoChange(cameraId, source));
 }
 
+describe('classroom PDF failures', () => {
+  it('shows a useful warning on the pupil screen when the shared PDF cannot open', async () => {
+    vi.mocked(useBoardDocumentState).mockImplementation((_classId, boardId) => boardId
+      ? { status: 'empty', document: null, version: 0 }
+      : { status: 'error', document: null, version: null });
+    const room = mount(false);
+    expect(await screen.findByText(/Не удалось открыть общую тетрадь/)).toBeInTheDocument();
+    vi.mocked(useBoardDocumentState).mockReturnValue({ status: 'empty', document: null, version: 0 });
+    room.rerender(classroom(false));
+    expect(screen.queryByText(/Не удалось открыть общую тетрадь/)).not.toBeInTheDocument();
+  });
+});
+
 describe('PDF upload contract', () => {
   beforeEach(() => {
     vi.clearAllMocks();
