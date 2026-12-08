@@ -82,9 +82,63 @@ test('measured repack never separates graph from its first task',()=>{
   assert.equal(repair.pages[1].blocks[0].number,'05');
 });
 
-test('oversized visual-task pair fails instead of silently detaching exercise',()=>{
+test('oversized visual pair moves only the full workspace to a labeled continuation',()=>{
   const graph={type:'graph'};
-  assert.throws(()=>autoPaginatePages([{blocks:[graph,task(12,'04')]}]),/diagram and its next task exceed one A4 page/);
+  const original=task(12,'04');
+  const pages=autoPaginatePages([{title:'Funktionen',blocks:[graph,original]}]);
+  assert.equal(pages.length,2);
+  assert.deepEqual(pages[0].blocks[0],graph);
+  assert.equal(pages[0].blocks[1].number,'04');
+  assert.equal(pages[0].blocks[1].subtitle,original.subtitle);
+  assert.equal(pages[0].blocks[1].writeLines,0);
+  assert.match(pages[0].blocks[2].text,/nächsten Seite/);
+  assert.equal(pages[1].blocks[0].number,'04');
+  assert.equal(pages[1].blocks[0].writeLines,12);
+  assert.match(pages[1].blocks[0].title,/Fortsetzung/);
+  assert.equal(original.writeLines,12,'source task must not be mutated');
+  assert.doesNotThrow(()=>preflightPages(pages));
+});
+
+test('Ilja regression: ten-line graph tasks fit as two safe pages without shrinking',()=>{
+  const samples=[
+    ['03','Eine Gerade untersuchen','Bestimme Steigung m, y-Achsenabschnitt b und Nullstelle anhand des Graphen.'],
+    ['14','Eine Hyperbel untersuchen','Lies f(−2) und f(3) ab. Beschreibe, wie sich der Graph in der Nähe der y-Achse und für sehr große positive x-Werte verhält.']
+  ];
+  for(const [number,title,subtitle] of samples) {
+    const exercise={type:'exercise',number,title,subtitle,writeLines:10};
+    const graph={type:'graph'};
+    const pages=autoPaginatePages([{blocks:[graph,exercise]}]);
+    assert.equal(pages.length,2);
+    assert.deepEqual(pages[0].blocks[1],{...exercise,writeLines:0});
+    assert.equal(pages[1].blocks[0].writeLines,10);
+    assert.doesNotThrow(()=>preflightPages(pages));
+  }
+});
+
+test('oversized exercise before a graph also keeps the prompt on its graph page',()=>{
+  const exercise=task(12,'06'),graph={type:'coordinateGrid'};
+  const pages=autoPaginatePages([{blocks:[exercise,graph]}]);
+  assert.equal(pages.length,2);
+  assert.equal(pages[0].blocks[0].number,'06');
+  assert.equal(pages[0].blocks[1],graph);
+  assert.equal(pages[1].blocks[0].writeLines,12);
+  assert.doesNotThrow(()=>preflightPages(pages));
+});
+
+test('measured overflow on a single graph pair uses the same continuation recovery',()=>{
+  const p={blocks:[{type:'graph'},task(4,'04')]};
+  const repair=repackOverflowPages([p],{issues:['Page 1: content overlaps footer'],pageCount:1});
+  assert.equal(repair.changed,true);
+  assert.equal(repair.pages.length,2);
+  assert.equal(repair.pages[0].blocks[1].number,'04');
+  assert.equal(repair.pages[1].blocks[0].writeLines,4);
+  assert.doesNotThrow(()=>preflightPages(repair.pages));
+});
+
+test('oversized visual unit that cannot fit even without writing still fails explicitly',()=>{
+  const graph={type:'graph'};
+  const exercise=task(30,'04');
+  assert.throws(()=>autoPaginatePages([{blocks:[graph,exercise]}]),/WORKBOOK_LAYOUT_A4 page=1 heightMm=\d+ limitMm=194/);
 });
 
 

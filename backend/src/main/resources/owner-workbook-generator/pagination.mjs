@@ -118,6 +118,36 @@ function pageUnits(blocks) {
   return units;
 }
 
+// An oversized graph + exercise must keep the original prompt beside the
+// graph. Move only its explicitly requested blank writing area to a labeled
+// continuation page. Never shrink the graph or the original handwriting area.
+function splitVisualWritingUnit(unit, maximum) {
+  const visual = unit.filter(b => majorVisualTypes.has(b?.type));
+  const tasks = unit.filter(b => b?.type === 'exercise');
+  if (visual.length !== 1 || tasks.length !== 1 ||
+      unit.some(b => b !== visual[0] && b !== tasks[0] && !instructionTypes.has(b?.type))) return null;
+  const task = tasks[0], lines = task.writeLines;
+  if (!Number.isInteger(lines) || lines <= 0) return null;
+  const number = typeof task.number === 'string' || typeof task.number === 'number' ? task.number : '';
+  const label = number === '' ? 'Aufgabe' : 'Aufgabe ' + number;
+  const first = [
+    ...unit.map(b => b === task ? {...b,writeLines:0} : b),
+    {type:'text',text:'Lösungsbereich zu dieser Aufgabe auf der nächsten Seite.'}
+  ];
+  const continuation = [{
+    type:'exercise',number,
+    title:'Lösungsbereich (Fortsetzung)',
+    subtitle:label + ': Nutze das Diagramm und die Aufgabenstellung auf der vorherigen Seite.',
+    writeLines:lines
+  }];
+  if (contentHeightMm(first,false)>maximum || contentHeightMm(continuation,false)>maximum) return null;
+  return [first,continuation];
+}
+function visualOverflowError(index, height, maximum) {
+  return new Error('WORKBOOK_LAYOUT_A4 page='+(index+1)+' heightMm='+Math.ceil(height)+' limitMm='+maximum+
+    ': diagram and its next task exceed one A4 page. Use a shorter task or a smaller graph.');
+}
+
 /**
  * Adjacent workbook sections may arrive as one exercise per logical page.
  * Recombine only physically compatible pages: never cross chapter/month,
@@ -202,8 +232,18 @@ export function autoPaginatePages(pages,teacher=false) {
     for(const unit of pageUnits(teacher ? p.blocks : separateGraphTasks(p.blocks))) {
       const visual=unit.some(b=>hasMajorVisual(b));
       const anchored=unit.length>1 && majorVisualTypes.has(unit[0]?.type);
-      if(anchored && contentHeightMm(unit,teacher)>maximum)
-        throw new Error('Page '+(index+1)+': diagram and its next task exceed one A4 page. Use a shorter task or a smaller graph.');
+      const height=contentHeightMm(unit,teacher);
+      if(!teacher && visual && unit.length>1 && height>maximum) {
+        const split=splitVisualWritingUnit(unit,maximum);
+        if(split) {
+          flush();
+          for(const blocks of split)output.push({...p,blocks});
+          continue;
+        }
+        throw visualOverflowError(index,height,maximum);
+      }
+      if(anchored && height>maximum)
+        throw visualOverflowError(index,height,maximum);
       if(!teacher && visual) {
         // Graphs and constructions cannot share with another independent task.
         flush();
@@ -247,8 +287,18 @@ export function repackOverflowPages(pages,report,teacher=false) {
     const units=pageUnits(blocks);
     // Measured reflow is only allowed between visual-task units, never between
     // a graph and its immediately following exercise.
-    if(units.length<2 || (!structural && !suspects.has(index))) {
+    if(!structural && !suspects.has(index)) {
       output.push(p); continue;
+    }
+    if(units.length<2) {
+      // A graph+exercise that fit the estimate can still overflow in the real
+      // renderer. Recover without detaching the question or shrinking work.
+      const split=!teacher && units.length===1 ? splitVisualWritingUnit(units[0],194) : null;
+      if(split) {
+        for(const blocks of split)output.push({...p,blocks});
+        changed=true;
+      } else output.push(p);
+      continue;
     }
     const total=contentHeightMm(blocks,teacher);
     let accum=0,cut=1;

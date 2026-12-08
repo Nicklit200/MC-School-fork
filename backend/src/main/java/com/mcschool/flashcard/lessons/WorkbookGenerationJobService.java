@@ -187,7 +187,17 @@ public class WorkbookGenerationJobService {
     private void fail(Job job,String code,Exception ex,long duration) {
         jdbc.update("UPDATE workbook_generation_jobs SET state='FAILED',failure_code=?,completed_at=CURRENT_TIMESTAMP,request_json=NULL WHERE id=? AND state='RUNNING' AND worker_id=?",code,job.id(),workerId);
         // Exception text can contain task content, model responses or a signed URL. Never log it.
-        LOG.warn("MCH3 workbook job={} state=FAILED code={} errorType={} durationMs={}",job.id(),code,ex.getClass().getSimpleName(),duration);
+        // Only a fixed numeric layout diagnostic may be logged; never raw exception content.
+        String layout=layoutDiagnostic(ex);
+        LOG.warn("MCH3 workbook job={} state=FAILED code={} errorType={} durationMs={} layout={}",job.id(),code,ex.getClass().getSimpleName(),duration,layout);
+    }
+    static String layoutDiagnostic(Throwable error) {
+        var pattern=java.util.regex.Pattern.compile("WORKBOOK_LAYOUT_A4 page=(\\d{1,3}) heightMm=(\\d{1,5}) limitMm=(\\d{1,4})");
+        for(Throwable ex=error;ex!=null;ex=ex.getCause()) {
+            var match=pattern.matcher(Objects.toString(ex.getMessage(),""));
+            if(match.find())return "page="+match.group(1)+" heightMm="+match.group(2)+" limitMm="+match.group(3);
+        }
+        return "none";
     }
     static String failureCode(Throwable error) {
         for(Throwable ex=error;ex!=null;ex=ex.getCause()) {
@@ -198,7 +208,8 @@ public class WorkbookGenerationJobService {
             if(message.contains("exceeded 115 seconds")||message.contains("timed out"))return "TIMEOUT";
             if(message.startsWith("Server content generation is not configured"))return "AI_NOT_CONFIGURED";
             if(message.contains("Algebra QA")||message.contains("Algebra validation")||message.contains("Incorrect math in "))return "MATH_QA_FAILED";
-            if(message.contains("Layout QA")||message.contains("layout check")||message.contains("overflow A4"))return "LAYOUT_QA_FAILED";
+            if(message.contains("Layout QA")||message.contains("layout check")||message.contains("overflow A4")
+                    ||message.contains("WORKBOOK_LAYOUT_A4")||message.contains("exceed one A4 page"))return "LAYOUT_QA_FAILED";
             if(ex instanceof IllegalArgumentException)return "VALIDATION_FAILED";
         }
         return "GENERATION_FAILED";

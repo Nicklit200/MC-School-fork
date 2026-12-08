@@ -145,6 +145,16 @@ class WorkbookGenerationJobServiceTest {
     }
 
     @Test
+    void classifiesVisualOverflowAndLogsOnlyNumericLayoutDiagnostic() {
+        var ex=new IllegalArgumentException("Workbook generation/QA failed: WORKBOOK_LAYOUT_A4 page=2 heightMm=207 limitMm=194: private task text");
+        assertThat(WorkbookGenerationJobService.failureCode(ex)).isEqualTo("LAYOUT_QA_FAILED");
+        assertThat(WorkbookGenerationJobService.layoutDiagnostic(ex)).isEqualTo("page=2 heightMm=207 limitMm=194");
+        assertThat(WorkbookGenerationJobService.failureCode(new IllegalArgumentException("diagram and its next task exceed one A4 page"))).isEqualTo("LAYOUT_QA_FAILED");
+        assertThat(WorkbookGenerationJobService.layoutDiagnostic(new IllegalArgumentException("private task text"))).isEqualTo("none");
+        assertThat(WorkbookGenerationJobService.failureCode(new IllegalArgumentException("invalid JSON"))).isEqualTo("VALIDATION_FAILED");
+    }
+
+    @Test
     void rejectsUnsafeWorkerAndQueueConfigurations() {
         JdbcTemplate jdbc=mock(JdbcTemplate.class);
         McpAccessService access=mock(McpAccessService.class);
