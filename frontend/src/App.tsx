@@ -70,6 +70,7 @@ const OnlineClassPage = lazy(() =>
   loadRouteModule(() => import('./pages/online-classes/OnlineClassPage')).then((m) => ({ default: m.OnlineClassPage })),
 );
 const LessonBoardPage = lazy(() => loadRouteModule(() => import('./pages/lesson-board/LessonBoardPage')).then((m) => ({ default: m.LessonBoardPage })));
+const BoardLabPage = lazy(() => loadRouteModule(() => import('./pages/board-lab/BoardLabPage')).then((m) => ({ default: m.BoardLabPage })));
 const PhoneCameraPage = lazy(() => loadRouteModule(() => import('./features/notebook-camera/PhoneCameraPage')).then(m => ({ default: m.PhoneCameraPage })));
 const NotebookCameraPage = lazy(() => loadRouteModule(() => import('./features/notebook-camera/NotebookCameraPage')).then(m => ({ default: m.NotebookCameraPage })));
 
@@ -149,6 +150,7 @@ export function App() {
       {/* Online classes: teachers and students share these routes; the
           backend decides who may see or join each class. */}
       <Route path="/online-classes" element={<ProtectedRoute role={['TEACHER', 'STUDENT']}><Layout><Suspense fallback={<PageLoading />}><UpcomingOnlineClassesPage /></Suspense></Layout></ProtectedRoute>} />
+      <Route path="/board-lab" element={<ProtectedRoute role={['ADMIN', 'TEACHER']}><Suspense fallback={<p>Загружаем доску…</p>}><BoardLabPage /></Suspense></ProtectedRoute>} />
       <Route path="/online-classes/:classId" element={<ProtectedRoute role={['TEACHER', 'STUDENT']}><Suspense fallback={<p>Подключаем онлайн-урок…</p>}><OnlineClassPage /></Suspense></ProtectedRoute>} />
 
       <Route path="/parent" element={<ProtectedRoute role="PARENT"><Layout><ParentPage /></Layout></ProtectedRoute>} />

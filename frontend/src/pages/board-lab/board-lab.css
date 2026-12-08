@@ -1,0 +1,13 @@
+.board-lab { height:100dvh; display:flex; flex-direction:column; background:var(--bg, #f4f6f8); }
+.board-lab__bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:8px 14px;
+  border-bottom:1px solid var(--border, #dde3ea); background:var(--surface, #fff); }
+.board-lab__back { text-decoration:none; font-weight:650; }
+.board-lab__title { font-size:16px; }
+.board-lab__note { color:var(--muted, #66737f); font-size:13px; }
+.board-lab__actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-left:auto; }
+.board-lab__file { position:relative; overflow:hidden; cursor:pointer; }
+.board-lab__file input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+.board-lab__switch { display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; }
+.board-lab__error { color:#b42318; font-size:13px; width:100%; }
+.board-lab__board { flex:1 1 auto; min-height:0; }
+.board-lab__denied { padding:40px; text-align:center; }

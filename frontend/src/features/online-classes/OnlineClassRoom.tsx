@@ -1,4 +1,5 @@
 import { lessonPreparationApi, completedLessonApi, type PersonalWorkbooks } from '../../api/lessonPreparation';
+import { BoardPreviewContext, lessonBoardPreview } from './boardPreview';
 import { exportBoardPdf } from './boardExport';
 import { annotationPageCount, usedAnnotationPages } from './annotationPages';
 import { flushClassAnnotations, hasPendingClassAnnotations } from './annotationSync';
@@ -1083,7 +1084,10 @@ export function OnlineClassRoom({
   onStateChanged?: () => void;
 }) {
   const connectedSinceMount = useRef(false);
+  // Unreleased board behaviour only for the owner, and only if enabled in /board-lab.
+  const [boardPreview] = useState(() => lessonBoardPreview(currentUserId));
   return (
+    <BoardPreviewContext.Provider value={boardPreview}>
     <LiveKitRoom
       serverUrl={connection.serverUrl}
       token={connection.token}
@@ -1137,5 +1141,6 @@ export function OnlineClassRoom({
         onStateChanged={onStateChanged}
       />
     </LiveKitRoom>
+    </BoardPreviewContext.Provider>
   );
 }
