@@ -66,7 +66,7 @@ public class TrialLessonReportService {
     public record ManualSkill(String skillId, String title, String de, Integer mastery) {}
     public record ManualSkills(String boardId, List<ManualSkill> skills) {}
 
-    private record Trial(UUID classId, User guest, boolean guestAssigned) {}
+    private record Trial(UUID classId, User guest, boolean guestAssigned, boolean manualDiagnostic) {}
 
     private Trial trial(AuthenticatedUser teacher, String eventId) {
         return trial(teacher, eventId, false);
@@ -76,20 +76,23 @@ public class TrialLessonReportService {
         if (teacher == null || teacher.role() != Role.TEACHER || eventId == null || eventId.isBlank())
             throw new ResourceNotFoundException("Trial lesson not found");
         var rows = jdbc.query("""
-                SELECT class_id, guest_user_id FROM trial_lesson_invitations
+                SELECT class_id, guest_user_id, manual_guest_user_id FROM trial_lesson_invitations
                 WHERE teacher_id = ? AND event_id = ?
                 """ + (lock ? " FOR UPDATE" : ""), (rs, i) -> new Object[] {
-                        rs.getObject("class_id", UUID.class), rs.getObject("guest_user_id", UUID.class)},
+                        rs.getObject("class_id", UUID.class), rs.getObject("guest_user_id", UUID.class),
+                        rs.getObject("manual_guest_user_id", UUID.class)},
                 teacher.id(), eventId);
         if (rows.isEmpty()) throw new ResourceNotFoundException("Trial lesson not found");
         UUID classId = (UUID) rows.get(0)[0];
-        UUID guestId = (UUID) rows.get(0)[1];
+        UUID joinedGuestId = (UUID) rows.get(0)[1];
+        UUID manualGuestId = (UUID) rows.get(0)[2];
+        UUID guestId = joinedGuestId != null ? joinedGuestId : manualGuestId;
         User guest = guestId == null ? null : users.findById(guestId)
                 .filter(User::isTrialGuest)
                 .filter(user -> user.getTeacher() != null && teacher.id().equals(user.getTeacher().getId()))
                 .filter(user -> !user.isArchived() && user.getStatus() == UserStatus.ACTIVE)
                 .orElse(null);
-        return new Trial(classId, guest, guestId != null);
+        return new Trial(classId, guest, guestId != null, manualGuestId != null);
     }
 
     private OnlineClass room(AuthenticatedUser teacher, String eventId, Trial trial) {
@@ -117,14 +120,14 @@ public class TrialLessonReportService {
 
     private Trial requireManual(AuthenticatedUser teacher, String eventId, boolean lock) {
         Trial trial = trial(teacher, eventId, lock);
-        if (trial.guest() == null || !manualRoom(room(teacher, eventId, trial)))
+        if (trial.guest() == null || !trial.manualDiagnostic() || !manualRoom(room(teacher, eventId, trial)))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "No manual diagnostic for this trial");
         return trial;
     }
 
     /**
      * Create an isolated guest profile for an ended trial after a technical failure.
-     * The invitation claim pair records the staff association, NOT attendance.
+     * A separate diagnostic association keeps the real invitation claim untouched.
      * Do not promote/reopen the room, bind the timetable, create a participant,
      * issue a classroom JWT, or queue the automatic pupil-evidence analyzer.
      */
@@ -137,7 +140,7 @@ public class TrialLessonReportService {
         if (!manualRoom(room(teacher, eventId, trial)))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Manual diagnostics require an ended trial without a classroom pupil");
         if (trial.guestAssigned()) {
-            if (trial.guest() != null && trial.guest().getFullName().equals(name.trim())
+            if (trial.manualDiagnostic() && trial.guest() != null && trial.guest().getFullName().equals(name.trim())
                     && Objects.equals(trial.guest().getGrade(), grade))
                 return report(teacher, eventId);
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A guest is already assigned to this trial");
@@ -153,8 +156,9 @@ public class TrialLessonReportService {
         guest = users.saveAndFlush(guest);
         int updated = jdbc.update("""
                 UPDATE trial_lesson_invitations
-                SET guest_user_id=?, claimed_at=CURRENT_TIMESTAMP
+                SET manual_guest_user_id=?
                 WHERE teacher_id=? AND event_id=? AND class_id=? AND guest_user_id IS NULL
+                  AND manual_guest_user_id IS NULL
                 """, guest.getId(), teacher.id(), eventId, trial.classId());
         if (updated != 1)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Trial changed; reload the report");
@@ -201,8 +205,8 @@ public class TrialLessonReportService {
     public Report report(AuthenticatedUser teacher, String eventId) {
         Trial trial = trial(teacher, eventId);
         OnlineClass room = room(teacher, eventId, trial);
-        boolean manual = manualRoom(room);
-        if (trial.guest() == null) return Report.noGuest(manual && !trial.guestAssigned());
+        boolean manual = trial.manualDiagnostic();
+        if (trial.guest() == null) return Report.noGuest(manualRoom(room) && !trial.guestAssigned());
         User guest = trial.guest();
         String boardId = boardFor(guest.getGrade());
         if (manual) {
@@ -245,7 +249,7 @@ public class TrialLessonReportService {
         User guest = trial.guest();
         boolean changed = guest.getGrade() == null || guest.getGrade() != grade;
         OnlineClass room = room(teacher, eventId, trial);
-        boolean manual = manualRoom(room);
+        boolean manual = trial.manualDiagnostic();
         if (manual && changed) {
             String previousBoard = boardFor(guest.getGrade());
             if (manualObservations(trial, previousBoard) > 0)
@@ -272,10 +276,11 @@ public class TrialLessonReportService {
     private String shareBoard(AuthenticatedUser teacher, String eventId, Trial trial) {
         if (trial.guest() == null)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The guest has not joined this trial yet");
+        room(teacher, eventId, trial);
         String boardId = boardFor(trial.guest().getGrade());
         if (boardId == null)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Set the guest's grade first");
-        if (manualRoom(room(teacher, eventId, trial)) && manualObservations(trial, boardId) == 0)
+        if (trial.manualDiagnostic() && manualObservations(trial, boardId) == 0)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Save at least one manual assessment first");
         return boardId;
     }
