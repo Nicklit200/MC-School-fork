@@ -1,6 +1,7 @@
 import {colors,kindLabels,clone,descendants,validateBoard} from "./model.js?v=20261207-linked-topics";
 import {createSchoolCalendarPanel} from "./school-calendar.js?v=20261207-linked-topics";
 import {schoolYearStartForDate,indexStudentMonthlyCurricula} from "./school-calendar-month-index.js";
+import {assessedSkills} from "./assessed-skills.js?v=20261209";
 const $=id=>document.getElementById(id);
 const svgNS="http://www.w3.org/2000/svg";
 let config=null,snapshot=null,data=null,history=[],dirty=false,saving=false,scope="overview",selection=null,connectMode=false,linkSource=null,op=null,space=false,students=[],groups=[],selectedStudentId="",selectedGroupId="",masteryByStudent={},masteryHistoryByStudent={},individualMonthsByStudent={},skillEvidenceByStudent={},masteryLoading=false,trackFilterState=null,selectedHistoryUpdate=null,publicOverallPercent=null;
@@ -13,6 +14,8 @@ try{
   catalogCollapsed=localStorage.getItem("mindcrafti.skills.catalogCollapsed")==="true";
 }catch{/* View preferences are optional. */}
 const canvas=$("canvas"),world=$("world"),layer=$("node-layer"),edgeLayer=$("edge-layer");
+const isPublicShare=()=>Boolean(config?.publicMode&&!config.parentEmbedded);
+const assessedView=()=>isPublicShare()&&viewMode==="assessed"&&!selectedHistoryGroup();
 const canEdit=()=>Boolean(config?.canEdit)&&!saving;
 const node=id=>data?.nodes.find(n=>n.id===id);
 const uid=prefix=>prefix+"_"+crypto.randomUUID();
@@ -501,6 +504,9 @@ async function loadPublicProgress(incoming){
     const publicStudent={id:"public",fullName:result.student?.fullName||"Ученик",grade:result.student?.grade??snapshot.data.grade,schoolType:result.student?.schoolType||null};
     students=[publicStudent];groups=[];selectedStudentId="public";selectedGroupId="";trackFilterState=null;
     masteryByStudent={public:result.mastery&&typeof result.mastery==="object"?result.mastery:{}};
+    viewMode="assessed";scope="overview";
+    $("view-assessed").hidden=false;
+    setCatalogCollapsed(true);
     masteryHistoryByStudent={public:Array.isArray(result.history)?result.history.map((entry,index)=>({...entry,id:index+1,studentId:"public",studentName:publicStudent.fullName,updatedBy:"public"})):[]};
     publicOverallPercent=Number(result.overallPercent)||0;
     $("board-grade").textContent=`${publicStudent.grade||snapshot.data.grade} класс`;
@@ -511,7 +517,7 @@ async function loadPublicProgress(incoming){
       document.createElement("br"),
       document.createTextNode(`Общий прогресс: ${publicOverallPercent}% · оценено навыков: ${Number(result.assessedSkills)||0} из ${Number(result.totalSkills)||0}.`),
       document.createElement("br"),document.createElement("br"),
-      document.createTextNode("Нажмите на навык, чтобы увидеть его описание и текущий процент. В разделе «История» показано, как менялся прогресс.")
+      document.createTextNode("Оценённые навыки открываются сразу. Нажмите на карточку, чтобы узнать подробности. В режимах «Карта» и «Дерево» доступна вся программа, в разделе «История» — изменения.")
     );
     renderStudentFilter();$("student-filter").disabled=true;
     $("empty").hidden=true;render();showHelp();fit();status();
@@ -811,12 +817,47 @@ function visibleNodes(){
   const ids=descendants(data,scope);ids.add(scope);
   return active.filter(n=>ids.has(n.id));
 }
+function renderAssessedCards(){
+  const panel=$("assessed-panel");
+  if(!panel||!assessedView())return;
+  const mastery=masteryByStudent[selectedStudentId]||{};
+  const all=assessedSkills(data,mastery);
+  const items=assessedSkills(data,mastery,$("search").value);
+  const scroll=panel.scrollTop;
+  panel.replaceChildren();
+  const heading=element("h2","assessed-heading","Проверенные навыки");
+  panel.append(heading,element("p","assessed-caption",`${selectedTargetLabel()} · оценено навыков: ${all.length} из ${data.nodes.filter(n=>n.kind==="skill"&&!n.archived).length}`));
+  const grid=element("div","assessed-grid");
+  for(const n of items){
+    const percent=masteryPercent(n,selectedStudentId);
+    const card=button("",()=>{selection={type:"node",id:n.id};showNode(n.id);},"assessed-card");
+    card.style.setProperty("--accent",colors[n.color]);
+    const parent=data.edges.find(e=>e.kind==="contains"&&e.target===n.id);
+    card.append(element("span","assessed-topic",node(parent?.source)?.title||"Математика"),
+      element("strong","assessed-title",n.title),element("span","assessed-de",n.de||""));
+    const value=element("span","assessed-value "+masteryClass(percent),`${percent}%`);
+    const bar=element("span","assessed-progress"),fill=element("span","assessed-fill "+masteryClass(percent));
+    fill.style.width=`${percent}%`;bar.append(fill);card.append(value,bar);
+    card.setAttribute("aria-label",`${n.title}: ${percent}%`);
+    grid.append(card);
+  }
+  if(!items.length)panel.append(element("p","assessed-empty",all.length?"Нет навыков по этому запросу.":"Проверенные навыки появятся после диагностики."));
+  else panel.append(grid);
+  panel.scrollTop=scroll;
+}
 function render(){
   if(!data)return;
+  const assessed=assessedView();
+  canvas.classList.toggle("assessed-view",assessed);
+  $("assessed-panel").hidden=!assessed;
+  $("view-assessed").classList.toggle("active",assessed);
+  for(const id of ["zoom-in","zoom-out","fit"])$(id).disabled=assessed;
   const items=visibleNodes();hierarchyPositions=viewMode==="hierarchy"?buildHierarchyLayout(items):new Map();
   canvas.classList.toggle("hierarchy-view",viewMode==="hierarchy");
   $("view-free").classList.toggle("active",viewMode==="free");$("view-hierarchy").classList.toggle("active",viewMode==="hierarchy");
-  status();updateParentShareControls();renderCatalog();renderNodes();renderEdges();renderHistoryPanel();transform();
+  status();updateParentShareControls();renderCatalog();
+  if(!assessed){renderNodes();renderEdges();transform();}
+  renderHistoryPanel();
   $("count").textContent=data.nodes.filter(n=>n.kind==="skill"&&!n.archived).length;
   $("archive-count").textContent=data.nodes.filter(n=>n.archived).length;
   const activeHistory=selectedHistoryGroup(),label=boardTitle(),base=scope==="overview"?`${label} / Обзор программы`:`${label} / ${node(scope)?.title||"Раздел"}`;
@@ -836,6 +877,7 @@ function renderCatalog(){
 function renderSearch(){
   if(!data)return;
   const q=$("search").value.trim().toLocaleLowerCase();
+  if(assessedView())renderAssessedCards();
   const matches=data.nodes.filter(n=>!(n.kind==="note"&&n.id.startsWith("school_calendar_"))&&(showArchived?n.archived:!n.archived&&q&&[n.title,n.de,n.description].join(" ").toLocaleLowerCase().includes(q)));
   $("results").hidden=!q&&!showArchived;$("sections").hidden=Boolean(q)||showArchived;$("overview").hidden=Boolean(q)||showArchived;
   $("results").replaceChildren();
@@ -950,6 +992,7 @@ function transform(){
   canvas.style.backgroundPosition=`${view.x}px ${view.y}px`;$("zoom").textContent=Math.round(view.z*100)+"%";
 }
 function fit(){
+  if(assessedView())return;
   const items=visibleNodes();if(!items.length)return;
   const boxes=items.map(n=>({p:displayPosition(n),m:cardMetrics(n)})),fallback=fallbackCardMetrics();
   const minX=Math.min(...boxes.map(({p})=>p.x)),maxX=Math.max(...boxes.map(({p,m})=>p.x+m.w)),minY=Math.min(...boxes.map(({p})=>p.y)),maxY=Math.max(...boxes.map(({p,m})=>p.y+m.h));
@@ -963,12 +1006,14 @@ function zoomAt(factor,x=canvas.clientWidth/2,y=canvas.clientHeight/2){
 }
 function openSection(id){
   if(!flushForm())return;
+  if(isPublicShare()&&viewMode==="assessed")viewMode="free";
   scope=id;selection=null;connectMode=false;linkSource=null;showArchived=false;$("search").value="";
   render();showHelp();fit();
 }
 function focusNode(id){
   if(!flushForm())return false;
   const n=node(id);if(!n)return;
+  if(assessedView()){viewMode="free";render();}
   if(!n.archived&&!visibleNodes().some(x=>x.id===id)){
     let parent=id,seen=new Set();
     while(!seen.has(parent)){seen.add(parent);const edge=data.edges.find(e=>e.kind==="contains"&&e.target===parent);if(!edge)break;parent=edge.source;if(node(parent)?.kind==="topic")break;}
@@ -1120,7 +1165,7 @@ function addEdge(source,target){
   if(mutate(next)){connectMode=false;linkSource=null;render();return true;}return false;
 }
 canvas.addEventListener("pointerdown",event=>{
-  if(!data||![0,1].includes(event.button)||op)return;
+  if(assessedView()||!data||![0,1].includes(event.button)||op)return;
   if(event.target.closest("button")&&!event.target.closest(".port"))return;
   const edge=event.target.closest("[data-edge]");
   if(edge){showEdge(edge.dataset.edge);event.preventDefault();return;}
@@ -1167,14 +1212,14 @@ function finishPointer(event,cancel=false){
   canvas.classList.remove("dragging");
 }
 canvas.addEventListener("pointerup",e=>finishPointer(e));canvas.addEventListener("pointercancel",e=>finishPointer(e,true));
-canvas.addEventListener("wheel",e=>{e.preventDefault();const r=canvas.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top);},{passive:false});
+canvas.addEventListener("wheel",e=>{if(assessedView())return;e.preventDefault();const r=canvas.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top);},{passive:false});
 canvas.addEventListener("dblclick",e=>{if(data&&!e.target.closest(".node")&&!e.target.closest("button")&&!e.target.closest("[data-edge]"))addNode("skill",lastPoint);});
 window.addEventListener("keydown",e=>{
   const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   if(e.key==="Escape"){connectMode=false;linkSource=null;render();return;}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();if($("node-form")?.dataset.changed==="true")applyForm($("node-form"));void save();}
   if(typing)return;
-  if(e.code==="Space"){space=true;e.preventDefault();}
+  if(e.code==="Space"&&!assessedView()){space=true;e.preventDefault();}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();undo();}
 });
 window.addEventListener("keyup",e=>{if(e.code==="Space")space=false;});
@@ -1185,9 +1230,10 @@ $("save").onclick=()=>{if($("node-form")?.dataset.changed==="true"&&!applyForm($
 $("add").onclick=()=>addNode();$("add-topic").onclick=()=>addNode("topic");
 $("connect").onclick=()=>{if(!flushForm())return;connectMode=!connectMode;linkSource=null;notice(connectMode?"Выберите начало и конец стрелки.":"");render();};
 function setViewMode(mode){
-  if(!["free","hierarchy"].includes(mode)||!flushForm())return;
+  if(!["free","hierarchy",...(isPublicShare()?["assessed"]:[])].includes(mode)||!flushForm())return;
   viewMode=mode;selection=null;connectMode=false;linkSource=null;
-  try{localStorage.setItem("mindcrafti.skills.viewMode",mode);}catch{/* Preference is optional. */}
+  if(isPublicShare()){scope="overview";selectedHistoryUpdate=null;$("search").value="";}
+  else try{localStorage.setItem("mindcrafti.skills.viewMode",mode);}catch{/* Preference is optional. */}
   render();showHelp();fit();
 }
 $("undo").onclick=undo;$("overview").onclick=()=>openSection("overview");
@@ -1199,11 +1245,11 @@ function setCatalogCollapsed(collapsed){
   toggle.title=catalogCollapsed?"Развернуть разделы":"Свернуть разделы";
   toggle.setAttribute("aria-label",toggle.title);
   toggle.setAttribute("aria-expanded",String(!catalogCollapsed));
-  try{localStorage.setItem("mindcrafti.skills.catalogCollapsed",String(catalogCollapsed));}catch{/* Preference is optional. */}
+  if(!isPublicShare())try{localStorage.setItem("mindcrafti.skills.catalogCollapsed",String(catalogCollapsed));}catch{/* Preference is optional. */}
 }
 $("catalog-toggle").onclick=()=>setCatalogCollapsed(!catalogCollapsed);
 setCatalogCollapsed(catalogCollapsed);
-$("view-free").onclick=()=>setViewMode("free");$("view-hierarchy").onclick=()=>setViewMode("hierarchy");
+$("view-free").onclick=()=>setViewMode("free");$("view-hierarchy").onclick=()=>setViewMode("hierarchy");$("view-assessed").onclick=()=>setViewMode("assessed");
 $("student-filter").onchange=e=>void chooseStudent(e.target.value);$("search").oninput=()=>{showArchived=false;renderSearch();};
 $("archives").onclick=()=>{showArchived=!showArchived;$("search").value="";renderSearch();};
 $("prerequisites").onchange=renderEdges;$("zoom-in").onclick=()=>zoomAt(1.2);$("zoom-out").onclick=()=>zoomAt(1/1.2);$("fit").onclick=fit;
