@@ -924,13 +924,15 @@ describe('WhiteboardCanvas constant pen width behind the board preview switch', 
   /** `preview` undefined renders without a provider, exactly like every released lesson. */
   function mount(preview: boolean | undefined, extra: Partial<ComponentProps<typeof WhiteboardCanvas>> = {}) {
     const onCommit = vi.fn().mockResolvedValue(true), onDraftChange = vi.fn();
-    const tree = (value: boolean | undefined) => {
-      const canvas = <WhiteboardCanvas {...props} onCommit={onCommit} onDraftChange={onDraftChange} {...extra} />;
+    const tree = (value: boolean | undefined, more: Partial<ComponentProps<typeof WhiteboardCanvas>> = {}) => {
+      const canvas = <WhiteboardCanvas {...props} onCommit={onCommit} onDraftChange={onDraftChange} {...extra} {...more} />;
       return value === undefined ? canvas : <BoardPreviewContext.Provider value={value}>{canvas}</BoardPreviewContext.Provider>;
     };
     const view = render(tree(preview));
     return { onCommit, onDraftChange, surface: view.container.querySelector('.whiteboard__surface')!,
       setPreview: (value: boolean) => view.rerender(tree(value)),
+      /** The same mounted board with another tool, as after a tap on the toolbar. */
+      setTool: (tool: Tool) => view.rerender(tree(preview, { tool })),
       drafts: () => onDraftChange.mock.calls.map(([shape]) => shape).filter(Boolean) };
   }
   const pointer = (surface: Element, pointerType: string, type: 'down' | 'move' | 'up', { x, y, pressure }: Sample) => {
@@ -1029,6 +1031,58 @@ describe('WhiteboardCanvas constant pen width behind the board preview switch', 
       points: pathPoints, pressures: [.2, .64, 0] });
     expect(committed[1]).toStrictEqual(committed[0]);
     expect(committed[2]).toStrictEqual(committed[0]);
+  });
+
+  it.each(['pointer', 'ios-touch'])('gives the %s Pencil its own pressure again right after a flat line on the same board', async backend => {
+    mock.backend = backend;
+    const pencil: Sample[] = [{ ...path[0], pressure: .204 }, { ...path[1], pressure: .637 }, { ...path[2], pressure: 0 }];
+    const { onCommit, drafts, surface } = mount(true);
+    // The owner draws with a finger or the mouse, then picks up the Pencil: what
+    // was decided for the flat line must not reach the next one.
+    if (backend === 'pointer') await stroke(surface, 'mouse', path); else await nativeStroke('finger', path);
+    const flatDrafts = drafts().length;
+    if (backend === 'pointer') await stroke(surface, 'pen', pencil); else await nativeStroke('pen', pencil);
+    expect(onCommit).toHaveBeenCalledTimes(2);
+    expect(onCommit.mock.calls[0][0].pressures).toEqual([.5, .5, .5]);
+    expect(onCommit.mock.calls[1][0]).toStrictEqual({ kind: 'pen', color: '#111111', width: .004,
+      points: pathPoints, pressures: [.2, .64, 0] });
+    const pencilDrafts = drafts().slice(flatDrafts);
+    expect(pencilDrafts.length).toBeGreaterThanOrEqual(3);
+    for (const draft of pencilDrafts) expect(draft.pressures).toEqual([.2, .64, 0].slice(0, draft.points.length));
+    // And the other way round: a flat line after the Pencil is flat again.
+    if (backend === 'pointer') await stroke(surface, 'mouse', path); else await nativeStroke('finger', path);
+    expect(onCommit.mock.calls[2][0].pressures).toEqual([.5, .5, .5]);
+  });
+
+  it('leaves a highlighter line without pressures right after a flat pen line on the same board', async () => {
+    const { onCommit, drafts, surface, setTool } = mount(true);
+    await stroke(surface, 'mouse', path);
+    expect(onCommit.mock.calls[0][0].pressures).toEqual([.5, .5, .5]);
+    const flatDrafts = drafts().length;
+    setTool('highlighter');
+    await stroke(surface, 'mouse', path);
+    await stroke(surface, 'touch', path);
+    expect(onCommit).toHaveBeenCalledTimes(3);
+    const marker = [onCommit.mock.calls[1][0], onCommit.mock.calls[2][0], ...drafts().slice(flatDrafts)];
+    expect(marker.length).toBeGreaterThanOrEqual(8);
+    for (const shape of marker) {
+      expect(shape.kind).toBe('highlighter');
+      expect(shape).not.toHaveProperty('pressures');
+    }
+  });
+
+  it.each(['pointer', 'ios-touch'])('takes a first %s Pencil sample of 0 as real pressure, never as a missing one', async backend => {
+    mock.backend = backend;
+    // The Pencil often reports 0 as it touches down.
+    const pencil: Sample[] = [{ ...path[0], pressure: 0 }, { ...path[1], pressure: .637 }, { ...path[2], pressure: 0 }];
+    for (const preview of [undefined, false, true]) {
+      const { onCommit, drafts, surface } = mount(preview);
+      if (backend === 'pointer') await stroke(surface, 'pen', pencil); else await nativeStroke('pen', pencil);
+      expect(onCommit.mock.calls[0][0]).toStrictEqual({ kind: 'pen', color: '#111111', width: .004,
+        points: pathPoints, pressures: [0, .64, 0] });
+      expect(drafts().length).toBeGreaterThanOrEqual(3);
+      for (const draft of drafts()) expect(draft.pressures).toEqual([0, .64, 0].slice(0, draft.points.length));
+    }
   });
 
   it.each(['highlighter', 'erase', 'line', 'arrow', 'rect', 'ellipse'] as Tool[])(

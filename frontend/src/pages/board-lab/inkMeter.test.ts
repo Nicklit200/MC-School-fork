@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { inkProbe } from '../../features/online-classes/ink/inkProbe';
-import { type Capabilities, type DrawLayer, HISTORY_LIMIT, InkMeter, inputTime, median, percentile } from './inkMeter';
+import { inkProbe } from '../../features/online-classes/boardPreview';
+import {
+  type Capabilities, type DrawLayer, type DrawStage, FRAME_GAP_LIMIT_MS, HISTORY_LIMIT, InkMeter, type InkMeterEnv, type PageConditions,
+  inputTime, median, percentile,
+} from './inkMeter';
 
 const CAPABILITIES: Capabilities = {
   coalesced: true, predicted: true, rawUpdate: true, dpr: 2, screen: [820, 1180], userAgent: 'test', maxTouchPoints: 5,
@@ -26,17 +29,23 @@ function fire(target: Element, type: string, props: Record<string, unknown> = {}
   target.dispatchEvent(event);
 }
 
-function setup(options: { capabilities?: Partial<Capabilities>; layers?: FakeLayer[] } = {}) {
+const CONDITIONS: PageConditions = { seeded: 0, panel: false, preview: true, inputMode: 'stylus', window: [820, 1180] };
+
+function setup(options: { capabilities?: Partial<Capabilities>; layers?: FakeLayer[]; stage?: Partial<DrawStage> } & Pick<InkMeterEnv, 'conditions' | 'rasters'> = {}) {
   const clock = { time: 0 };
   const frames: Array<(time: number) => void> = [];
   const root = document.createElement('main');
   const surface = root.appendChild(document.createElement('div'));
+  surface.className = 'whiteboard__surface';
   document.body.appendChild(root);
   const layers = options.layers ?? [new FakeLayer()];
   const meter = new InkMeter({
-    root: () => root, stages: () => [{ getLayers: () => layers }], now: () => clock.time,
+    root: () => root, stages: () => [{ getLayers: () => layers, ...options.stage }], now: () => clock.time,
     requestFrame: callback => { frames.push(callback); return frames.length; }, cancelFrame: () => { frames.length = 0; },
     capabilities: { ...CAPABILITIES, ...options.capabilities },
+    // Every event a test dispatches is script-made; only those marked so stand for a replay.
+    trusted: event => !(event as Event & { replayed?: boolean }).replayed,
+    conditions: options.conditions, rasters: options.rasters,
   });
   meter.start();
   const at = (time: number) => { clock.time = time; };
@@ -123,8 +132,8 @@ describe('ink meter', () => {
 
     const without = setup({ capabilities: { coalesced: false, rawUpdate: false } });
     without.pointer('pointerdown', 0); without.meter.strokeStart('pen');
-    without.pointer('pointermove', 100, { getCoalescedEvents: () => { throw new Error('must not be called'); } });
-    without.pointer('pointerup', 200); without.meter.strokeEnd(2);
+    for (const time of [100, 300]) without.pointer('pointermove', time, { getCoalescedEvents: () => { throw new Error('must not be called'); } });
+    without.pointer('pointerup', 400); without.meter.strokeEnd(2);
     expect(without.meter.results()[0]).toMatchObject({ coalesced: null, rawUpdate: null });
     expect(without.meter.results()[0].raw).toBeCloseTo(5, 5);
   });
@@ -264,14 +273,43 @@ describe('ink meter', () => {
       expect(meter.results()[0]).toMatchObject({ latencyCount: 1, latencyMedian: 3 });
     });
 
-    it('gives up on samples no draw followed', () => {
+    it('gives up on samples no draw followed, and counts them with the time they waited', () => {
       const { meter, pointer, frame } = setup();
       frame(0);
       pointer('pointerdown', 1); meter.strokeStart('erase');
       pointer('pointermove', 10); meter.sample(true);
       pointer('pointerup', 20); meter.strokeEnd(2);
       for (let time = 100; time <= 1200; time += 100) frame(time);
-      expect(meter.results()[0]).toMatchObject({ latencyMedian: null, latencyCount: 0, latencyLost: 1 });
+      // Given up when the line was closed, 600 ms after the pen left: 690 ms after the sample.
+      expect(meter.results()[0]).toMatchObject({ latencyMedian: 690, latencyP95: 690, latencyCount: 1, latencyLost: 1 });
+    });
+
+    it('lets a stall raise the 95 % instead of leaving the worst samples out', () => {
+      const { meter, layer, pointer, frame, at } = setup();
+      frame(0);
+      pointer('pointerdown', 1); meter.strokeStart('pen');
+      // Sixteen samples drawn 20 ms after the pen, then the page freezes with four more waiting.
+      for (let index = 1; index <= 16; index += 1) {
+        pointer('pointermove', index * 30); meter.sample(true);
+        layer.batchDraw(); at(index * 30 + 20); layer.draw();
+      }
+      for (let index = 17; index <= 20; index += 1) { pointer('pointermove', index * 30); meter.sample(true); }
+      layer.batchDraw();
+      // The first frame after the freeze gives up on them, then the late draw comes.
+      frame(2200); layer.draw();
+      pointer('pointerup', 2210); meter.strokeEnd(21);
+      const [line] = meter.results();
+      expect(line).toMatchObject({ latencyCount: 20, latencyLost: 4, latencyMedian: 20 });
+      expect(line.latencyP95).toBe(2200 - 18 * 30);
+    });
+
+    it('counts a draw that came more than a second late with its real time', () => {
+      const { meter, layer, pointer, at } = setup();
+      pointer('pointerdown', 1); meter.strokeStart('pen');
+      pointer('pointermove', 100); meter.sample(true);
+      layer.batchDraw(); at(1712); layer.draw();
+      pointer('pointerup', 1720); meter.strokeEnd(2);
+      expect(meter.results()[0]).toMatchObject({ latencyCount: 1, latencyLost: 1, latencyMedian: 1612, latencyP95: 1612 });
     });
 
     it('picks up layers of pages mounted later and lets go of removed ones', () => {
@@ -364,7 +402,9 @@ describe('ink meter', () => {
     expect(snapshot.strokes).toBe(HISTORY_LIMIT + 20);
     expect(snapshot.session).toMatchObject({ strokes: HISTORY_LIMIT * 0.9, dropped: 0.25, points: 11 });
     expect(snapshot.session?.raw).toBeCloseTo(100, 5);
-    expect(snapshot.session?.acceptedRate).toBeCloseTo(75, 5);
+    // Fifteen kept samples from the first move to the nineteenth: 14 intervals in 180 ms.
+    expect(snapshot.session?.acceptedRate).toBeCloseTo(14 / 0.18, 5);
+    expect(snapshot.session).toMatchObject({ total: HISTORY_LIMIT * 0.9, latencyLines: HISTORY_LIMIT * 0.9, device: 'pen', tool: 'pen', replay: false });
     expect(results.filter(result => result.cancelled)).toHaveLength(HISTORY_LIMIT / 10);
     meter.reset();
     expect(meter.snapshot()).toMatchObject({ strokes: 0, last: null, session: null });
@@ -403,6 +443,318 @@ describe('ink meter', () => {
     expect(meter.results().map(result => result.canvasMegapixels)).toEqual([2, 1]);
     expect(meter.snapshot().session?.canvasMegapixels).toBe(1.5);
     expect(meter.snapshot().canvases.megapixels).toBe(1);
+  });
+
+  it('measures the rates between the first and the last move, so a pen held still does not halve them', () => {
+    const { meter, pointer } = setup();
+    // Half a second of resting on the paper, then eleven moves at 30 a second, then a slow lift.
+    pointer('pointerdown', 0); meter.strokeStart('pen');
+    for (let index = 0; index <= 10; index += 1) { pointer('pointermove', 500 + index * (1000 / 30)); meter.sample(true); }
+    pointer('pointerup', 1400); meter.strokeEnd(12);
+    const [line] = meter.results();
+    expect(line.ms).toBe(1400);
+    expect(line.raw).toBeCloseTo(30, 5);
+    expect(line.acceptedRate).toBeCloseTo(30, 5);
+    expect(line.coalesced).toBeCloseTo(30, 5);
+  });
+
+  it('does not count the repeat of the last position at pen lift as a dropped sample', () => {
+    for (const family of ['pointer', 'touch'] as const) {
+      const { meter, pointer, touch } = setup();
+      const event = (type: 'start' | 'move' | 'end', time: number) => family === 'pointer'
+        ? pointer(type === 'start' ? 'pointerdown' : type === 'move' ? 'pointermove' : 'pointerup', time)
+        : touch(type === 'start' ? 'touchstart' : type === 'move' ? 'touchmove' : 'touchend', time);
+      event('start', 0); meter.strokeStart('pen');
+      for (let index = 1; index <= 11; index += 1) { event('move', index * 20); meter.sample(true); }
+      // The board samples the lift position again and rejects it: it is where the last move was.
+      event('end', 230); meter.sample(false); meter.strokeEnd(12);
+      expect(meter.results()[0]).toMatchObject({ family, offered: 11, accepted: 11, dropped: 0 });
+
+      // A tap: the dot is on the board, nothing was dropped.
+      event('start', 1000); meter.strokeStart('pen');
+      event('end', 1040); meter.sample(false); meter.strokeEnd(1);
+      expect(meter.results()[1]).toMatchObject({ offered: 0, accepted: 0, dropped: null, points: 1 });
+
+      // A lift that moved on from the last kept point is a real sample, and a dropped move stays one.
+      event('start', 2000); meter.strokeStart('pen');
+      event('move', 2020); meter.sample(true);
+      event('move', 2025); meter.sample(false);
+      event('end', 2040); meter.sample(true); meter.strokeEnd(3);
+      expect(meter.results()[2]).toMatchObject({ offered: 3, accepted: 2 });
+    }
+  });
+
+  describe('replayed lines', () => {
+    const line = (board: ReturnType<typeof setup>, start: number, delay: number, replayed: boolean) => {
+      const props = { replayed };
+      board.pointer('pointerdown', start, props); board.meter.strokeStart('pen');
+      for (let index = 1; index <= 10; index += 1) {
+        board.pointer('pointermove', start + index * 20, props); board.meter.sample(true);
+        board.layer.batchDraw(); board.at(start + index * 20 + delay); board.layer.draw();
+      }
+      board.pointer('pointerup', start + 220, props); board.meter.strokeEnd(11);
+    };
+
+    it('are marked, since their events carry no time in the input queue', () => {
+      const board = setup();
+      line(board, 0, 27, false);
+      line(board, 1000, 17, true);
+      expect(board.meter.results().map(result => [result.replay, result.latencyMedian])).toEqual([[false, 27], [true, 17]]);
+    });
+
+    it('never share a session median with hand-written lines', () => {
+      const board = setup();
+      for (let index = 0; index < 3; index += 1) line(board, index * 1000, 27, false);
+      expect(board.meter.snapshot().session).toMatchObject({ strokes: 3, total: 3, replay: false, latencyMedian: 27 });
+      for (let index = 3; index < 6; index += 1) line(board, index * 1000, 17, true);
+      // Neither 22 ms, which no line had, nor the hand-written 27.
+      expect(board.meter.snapshot().session).toMatchObject({ strokes: 3, total: 6, replay: true, latencyMedian: 17 });
+      line(board, 7000, 27, false);
+      expect(board.meter.snapshot().session).toMatchObject({ strokes: 4, total: 7, replay: false, latencyMedian: 27 });
+    });
+  });
+
+  describe('clock of a line', () => {
+    it('says for each line whether its latency started at the event or only at the listener', () => {
+      const { meter, layer, surface, at } = setup();
+      const pen = { pointerType: 'pen', pointerId: 7, getCoalescedEvents: () => [] };
+      /** `late`: how long the event waited before its listener ran. `stale`: its stamp is on another clock. */
+      const line = (start: number, stale: boolean) => {
+        const stamp = (time: number) => stale ? 1_700_000_000_000 + time : time;
+        at(start + 40); fire(surface, 'pointerdown', pen, stamp(start)); meter.strokeStart('pen');
+        for (let index = 1; index <= 5; index += 1) {
+          const time = start + index * 20;
+          at(time + 40); fire(surface, 'pointermove', pen, stamp(time)); meter.sample(true);
+          layer.batchDraw(); at(time + 50); layer.draw();
+        }
+        at(start + 160); fire(surface, 'pointerup', pen, stamp(start + 120)); meter.strokeEnd(6);
+      };
+      for (let index = 0; index < 5; index += 1) line(index * 1000, false);
+      expect(meter.snapshot()).toMatchObject({ clock: 'event', session: { latencyMedian: 50, latencyLines: 5 } });
+      // Identical drawing, but the stamps went bad: the 40 ms in the input queue are lost.
+      line(6000, true);
+      const results = meter.results();
+      expect(results.map(result => result.clock)).toEqual(['event', 'event', 'event', 'event', 'event', 'listener']);
+      expect(results[5].latencyMedian).toBe(10);
+      // Five good lines do not outvote it, and it stays out of the session latency.
+      expect(meter.snapshot()).toMatchObject({ clock: 'mixed', session: { strokes: 6, latencyMedian: 50, latencyLines: 5 } });
+    });
+
+    it('goes by the family that drives the board when only that one has unusable stamps', () => {
+      const { meter, surface, at } = setup();
+      const pen = { pointerType: 'pen', pointerId: 7, getCoalescedEvents: () => [] };
+      const stylus = { changedTouches: [{ identifier: 3, touchType: 'stylus' }] };
+      // iPad: every contact arrives as a pointer event and as a touch event; the board takes the touch one.
+      at(100); fire(surface, 'pointerdown', pen, 100); fire(surface, 'touchstart', stylus, 1_700_000_000_100); meter.strokeStart('pen');
+      for (let index = 1; index <= 5; index += 1) {
+        at(100 + index * 20);
+        fire(surface, 'pointermove', pen, 100 + index * 20); fire(surface, 'touchmove', stylus, 1_700_000_000_100 + index * 20);
+        meter.sample(true);
+      }
+      at(220); fire(surface, 'pointerup', pen, 220); fire(surface, 'touchend', stylus, 1_700_000_000_220); meter.strokeEnd(6);
+      expect(meter.results()[0]).toMatchObject({ family: 'touch', clock: 'listener' });
+      expect(meter.snapshot().clock).toBe('listener');
+    });
+
+    it('calls a line mixed when only some of its samples had a usable stamp', () => {
+      const { meter, surface, at, pointer } = setup();
+      pointer('pointerdown', 0); meter.strokeStart('pen');
+      pointer('pointermove', 20); meter.sample(true);
+      at(40); fire(surface, 'pointermove', { pointerType: 'pen', getCoalescedEvents: () => [] }, 0); meter.sample(true);
+      pointer('pointerup', 60); meter.strokeEnd(3);
+      expect(meter.results()[0].clock).toBe('mixed');
+    });
+  });
+
+  describe('conditions of a line', () => {
+    const board = (page: PageConditions) => {
+      const state = { page, scale: 1 };
+      const parts = setup({ conditions: () => state.page, stage: { container: () => parts.surface, scaleX: () => state.scale } });
+      parts.surface.getBoundingClientRect = () => ({ width: 760 * state.scale }) as DOMRect;
+      const line = (start: number, delay: number) => {
+        parts.pointer('pointerdown', start); parts.meter.strokeStart('pen');
+        for (let index = 1; index <= 6; index += 1) {
+          parts.pointer('pointermove', start + index * 20); parts.meter.sample(true);
+          parts.layer.batchDraw(); parts.at(start + index * 20 + delay); parts.layer.draw();
+        }
+        parts.pointer('pointerup', start + 140); parts.meter.strokeEnd(7);
+      };
+      return { ...parts, state, line };
+    };
+
+    it('are kept with the line: the page, the board and what the sandbox page says', () => {
+      const { meter, line } = board({ ...CONDITIONS, seeded: 300, panel: true });
+      line(0, 12); line(1000, 12);
+      expect(meter.results().map(result => result.conditions)).toEqual([
+        { seeded: 300, panel: true, preview: true, inputMode: 'stylus', window: [820, 1180], board: 1, written: 0, pageWidth: 760, stageScale: 1 },
+        { seeded: 300, panel: true, preview: true, inputMode: 'stylus', window: [820, 1180], board: 1, written: 1, pageWidth: 760, stageScale: 1 },
+      ]);
+    });
+
+    it('take the session medians over the lines written like the last one only', () => {
+      const { meter, state, line } = board(CONDITIONS);
+      for (let index = 0; index < 6; index += 1) line(index * 1000, 12);
+      expect(meter.snapshot().session).toMatchObject({ strokes: 6, total: 6, latencyMedian: 12, conditions: { seeded: 0, written: 5 } });
+      // "Исписать страницу: 1000": a new board, and the same handwriting is now slow.
+      meter.boardChanged();
+      state.page = { ...CONDITIONS, seeded: 1000 };
+      for (let index = 6; index < 11; index += 1) line(index * 1000, 90);
+      expect(meter.snapshot().session).toMatchObject({ strokes: 5, total: 11, latencyMedian: 90, conditions: { seeded: 1000, board: 2, written: 4 } });
+      // Opening the panel, zooming in or flipping the switch each start a set of their own.
+      state.page = { ...state.page, panel: true };
+      line(12000, 60);
+      expect(meter.snapshot().session).toMatchObject({ strokes: 1, total: 12, latencyMedian: 60 });
+      state.scale = 2;
+      line(13000, 70);
+      expect(meter.snapshot().session).toMatchObject({ strokes: 1, latencyMedian: 70, conditions: { pageWidth: 1520, stageScale: 2 } });
+      state.page = { ...state.page, preview: false };
+      line(14000, 80);
+      expect(meter.snapshot().session).toMatchObject({ strokes: 1, total: 14, latencyMedian: 80 });
+      // Back to how the last lines of the filled page were written, on the same board.
+      state.page = { ...CONDITIONS, seeded: 1000 }; state.scale = 1;
+      line(15000, 90);
+      expect(meter.snapshot().session).toMatchObject({ strokes: 6, total: 15, latencyMedian: 90 });
+    });
+
+    it('drops the line that was being drawn when the page replaces the board', () => {
+      const { meter, pointer, line } = board(CONDITIONS);
+      line(0, 12);
+      pointer('pointerdown', 1000); meter.strokeStart('pen');
+      pointer('pointermove', 1020); meter.sample(true);
+      expect(meter.snapshot().drawing).toBe(true);
+      meter.boardChanged();
+      // Not a line the user cancelled: it is simply gone with its board.
+      expect(meter.snapshot()).toMatchObject({ drawing: false, strokes: 2 });
+      expect(meter.results().map(result => result.cancelled)).toEqual([false]);
+      line(2000, 12);
+      expect(meter.results().map(result => [result.cancelled, result.conditions?.board, result.conditions?.written])).toEqual([[false, 1, 0], [false, 2, 0]]);
+    });
+
+    it('measures without them when the page gives none or its reader fails', () => {
+      const failing = setup({ conditions: () => { throw new Error('no toolbar'); } });
+      failing.pointer('pointerdown', 0); failing.meter.strokeStart('pen');
+      failing.pointer('pointerup', 50); failing.meter.strokeEnd(1);
+      expect(failing.meter.results()[0]).toMatchObject({ conditions: null, points: 1 });
+    });
+  });
+
+  it('shows a stall the pen was lifted in as the pause after the lift', () => {
+    const { meter, surface, at, pointer, frame } = setup();
+    frame(990);
+    pointer('pointerdown', 1000); meter.strokeStart('pen');
+    for (let time = 1006; time <= 1090; time += 16) frame(time);
+    // The page freezes at 1090. The pen leaves 40 ms later, but the event is handled only after the freeze.
+    at(1390); fire(surface, 'pointerup', { pointerType: 'pen', getCoalescedEvents: () => [] }, 1130); meter.strokeEnd(5);
+    frame(1392);
+    for (let time = 1408; time <= 2100; time += 16) frame(time);
+    const [line] = meter.results();
+    expect(line.ms).toBe(130);
+    expect(line.maxFrameGap).toBe(16);
+    expect(line.penUp).toBe(1392 - 1130);
+  });
+
+  describe('a page that stops getting frames', () => {
+    const lineThenAway = (hide: boolean) => {
+      const parts = setup();
+      parts.frame(990);
+      parts.pointer('pointerdown', 1000); parts.meter.strokeStart('pen');
+      parts.frame(1095);
+      parts.pointer('pointerup', 1100); parts.meter.strokeEnd(4);
+      parts.frame(1112);
+      // The owner switches to the messenger within the pen-up window and returns half a minute later.
+      if (hide) {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }
+      parts.frame(31_112);
+      for (let time = 31_128; time <= 32_000; time += 16) parts.frame(time);
+      return parts.meter;
+    };
+    afterEach(() => { Reflect.deleteProperty(document, 'visibilityState'); });
+
+    it.each([['the page said it was hidden', true], ['it only shows as one very long gap', false]])('does not take the absence for a pause when %s', (_name, hide) => {
+      const meter = lineThenAway(hide);
+      expect(30_000).toBeGreaterThan(FRAME_GAP_LIMIT_MS);
+      expect(meter.results()[0].penUp).toBe(12);
+      expect(meter.snapshot()).toMatchObject({ penUpLast: 12, penUpWorst: 12, session: { penUp: 12, penUpWorst: 12 } });
+    });
+
+    it('still reports a real freeze of a few seconds', () => {
+      const { meter, pointer, frame } = setup();
+      frame(990);
+      pointer('pointerdown', 1000); meter.strokeStart('pen');
+      frame(1095);
+      pointer('pointerup', 1100); meter.strokeEnd(4);
+      frame(1112);
+      frame(4112);
+      expect(meter.results()[0].penUp).toBe(3000);
+    });
+  });
+
+  it.each([
+    [60, [16, 17, 17]],
+    [120, [8, 8, 9]],
+    [30, [33, 33, 34]],
+  ])('reads %i idle frames a second off a clock that only has whole milliseconds', (rate, gaps) => {
+    const { meter, frame } = setup();
+    let time = 0;
+    // Sixty whole gaps: the median of 16, 17, 17 alone would read 59, that of 8, 8, 9 would read 125.
+    for (let index = 0; index <= 60; index += 1) { frame(time); time += gaps[index % gaps.length]; }
+    expect(meter.snapshot().refreshHz).toBeCloseTo(rate, 3);
+  });
+
+  it('keeps one long idle frame out of the idle rate', () => {
+    const { meter, frame } = setup();
+    let time = 0;
+    for (let index = 0; index < 40; index += 1) { frame(time); time += index === 20 ? 180 : 1000 / 60; }
+    expect(meter.snapshot().refreshHz).toBeCloseTo(60, 3);
+  });
+
+  it('adds the page rasters and the hidden canvases to the canvas memory', () => {
+    const layer = new FakeLayer();
+    (layer as DrawLayer).getHitCanvas = () => ({ _canvas: { width: 500, height: 400 } });
+    const rasters = [{ width: 1600, height: 2263 }, { width: 1200, height: 1697 }, { width: 0, height: 0 }];
+    const { meter, root, pointer } = setup({ layers: [layer], rasters: () => rasters });
+    const canvas = root.appendChild(document.createElement('canvas'));
+    canvas.width = 2000; canvas.height = 1000;
+    const stats = meter.snapshot().canvases;
+    expect(stats).toMatchObject({ count: 1, megapixels: 2, hidden: 1, hiddenMegapixels: 0.2, rasters: 2 });
+    expect(stats.rasterMegapixels).toBeCloseTo(5.6572, 4);
+    expect(stats.totalMegapixels).toBeCloseTo(7.8572, 4);
+    expect(stats.megabytes).toBeCloseTo(31.4288, 4);
+    // The size kept with a line is the whole of it too.
+    pointer('pointerdown', 0); meter.strokeStart('pen'); pointer('pointerup', 50); meter.strokeEnd(2);
+    expect(meter.results()[0].canvasMegapixels).toBeCloseTo(7.8572, 4);
+    // A tracker that breaks costs the raster figure only.
+    const broken = setup({ rasters: () => { throw new Error('gone'); } });
+    expect(broken.meter.snapshot().canvases).toMatchObject({ rasters: 0, rasterMegapixels: 0 });
+  });
+
+  it('keeps every failure of its own inside, whatever the board calls and whenever', () => {
+    // The board calls the sink inline from its input handlers: an exception here would cost the line.
+    let broken = false;
+    const clock = () => { if (broken) throw new Error('no clock'); return 0; };
+    const root = document.body.appendChild(document.createElement('main'));
+    const meter = new InkMeter({
+      root: () => root, stages: () => { if (broken) throw new Error('no stages'); return []; }, now: clock,
+      requestFrame: () => 1, cancelFrame: () => {}, capabilities: CAPABILITIES,
+      conditions: () => { throw new Error('no conditions'); }, rasters: () => { throw new Error('no rasters'); },
+      trusted: () => { throw new Error('no trust'); },
+    });
+    meter.start();
+    const calls = () => {
+      meter.strokeStart('pen'); meter.sample(true); meter.sample(false); meter.strokeEnd(3); meter.strokeEnd(0);
+      meter.sample(true); meter.strokeStart('erase'); meter.strokeStart('pen'); meter.boardChanged();
+    };
+    expect(calls).not.toThrow();
+    broken = true;
+    expect(calls).not.toThrow();
+    expect(() => fire(root, 'pointerdown', { pointerType: 'pen' }, 5)).not.toThrow();
+    expect(() => fire(root, 'touchmove', {}, 5)).not.toThrow();
+    broken = false;
+    meter.stop();
   });
 
   it('never throws into the board and stops listening when stopped', () => {

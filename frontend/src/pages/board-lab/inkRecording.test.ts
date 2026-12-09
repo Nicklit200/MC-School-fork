@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  DEVICE, InkRecorder, type InkRecording, MAX_DURATION_MS, MAX_FILE_BYTES, MAX_SAMPLES, PHASE, RECORDING_FORMAT,
-  REPLAY_MAX_IDLE_MS, REPLAY_POINTER_ID, RecordingError, SAMPLE_STRIDE,
-  parseRecording, readRecordingFile, recordingFileName, replayRecording, replaySteps, saveRecording, serializeRecording,
+  DEVICE, FAMILY, InkRecorder, type InkRecording, MAX_DURATION_MS, MAX_FILE_BYTES, MAX_SAMPLES, PHASE, RECORDING_FORMAT,
+  REPLAY_MAX_IDLE_MS, REPLAY_POINTER_ID, REPLAY_REVEAL_FRAMES, REPLAY_SETTLE_FRAMES, RecordingError, type RecorderEnv, SAMPLE_STRIDE, SAVE_BLOCKED,
+  canSaveRecording, parseRecording, readRecordingFile, recordingFileName, replayPlan, replayRecording, replaySteps, saveRecording, serializeRecording,
 } from './inkRecording';
 
 function place(element: Element, left: number, top: number, width: number, height: number) {
@@ -36,13 +36,24 @@ const pen = (x: number, y: number, pressure: number, extra: Record<string, unkno
 const stylus = (x: number, y: number, force: number) =>
   ({ changedTouches: [{ identifier: 2, touchType: 'stylus', clientX: x, clientY: y, force }] });
 
-function record() {
+function record(env: Partial<RecorderEnv> = {}) {
   const { root, canvas, outside } = board();
   const clock = { time: 1000 };
-  const recorder = new InkRecorder({ root: () => root, now: () => clock.time, userAgent: 'test agent', devicePixelRatio: () => 2 });
+  const recorder = new InkRecorder({ root: () => root, now: () => clock.time, userAgent: 'test agent', devicePixelRatio: () => 2, ...env });
   const at = (time: number, run: () => void) => { clock.time = time; run(); };
   return { root, canvas, outside, clock, recorder, at };
 }
+
+/** One short line: down, one move, up. */
+function line(time: number, id: number, device: number, x: number) {
+  return [
+    time, PHASE.down, id, device, x, 100, 0.4, 0,
+    time + 10, PHASE.move, id, device, x + 10, 110, 0.5, 0,
+    time + 20, PHASE.up, id, device, x + 10, 110, 0, 0,
+  ];
+}
+/** The page frame the recorder stores for a contact that went down on the page. */
+const frame = (time: number, id: number) => [time, id, 0, 200, 50, 400, 500];
 
 function recording(overrides: Partial<InkRecording> = {}): InkRecording {
   return {
@@ -97,7 +108,11 @@ describe('handwriting recorder', () => {
     ]);
     // The page under each contact start: time, contact, page index and its frame in the board area.
     expect(saved?.pages).toEqual([10, 5, 0, 200, 50, 400, 500, 11, 2, 0, 200, 50, 400, 500]);
-    expect(recorder).toMatchObject({ recording: false, current: saved, stopReason: 'manual', elapsedMs: 500 });
+    // Every contact start with its event family; these events carried no contact size.
+    expect(saved?.contacts).toEqual([10, 5, FAMILY.pointer, 0, 0, 11, 2, FAMILY.touch, 0, 0]);
+    // All seven events were timed by their own stamps.
+    expect(saved?.stamps).toEqual([7, 0]);
+    expect(recorder).toMatchObject({ recording: false, current: saved, stopReason: 'manual', elapsedMs: 500, saved: false, empty: false });
     expect(parseRecording(serializeRecording(saved!))).toEqual(saved);
     expect(recordingFileName({ ...saved!, createdAt: '2026-12-09T10:11:12.345Z' })).toBe('mc-board-recording-20261209101112.json');
 
@@ -114,6 +129,7 @@ describe('handwriting recorder', () => {
   it('stops by itself at the sample limit', () => {
     const { recorder, canvas, at } = record();
     recorder.start();
+    at(1001, () => fire(canvas, 'pointerdown', pen(10, 200, 0.5), 1001));
     const burst = Array.from({ length: 1000 }, (_, index) => ({ timeStamp: 1001, clientX: index, clientY: 200, pressure: 0.5 }));
     for (let index = 0; index < 200 && recorder.recording; index += 1) {
       at(1001 + index, () => fire(canvas, 'pointermove', pen(10, 200, 0.5, { getCoalescedEvents: () => burst }), 1001 + index));
@@ -136,12 +152,106 @@ describe('handwriting recorder', () => {
     expect(recorder.current).toMatchObject({ durationMs: MAX_DURATION_MS });
   });
 
+  it('never keeps a sample from after the five minutes, even when its own timer is late', () => {
+    // A busy page can run the timer a second or more late; the file must still open.
+    const { recorder, canvas, at } = record({ setTimeout: () => 0, clearTimeout: () => {} });
+    recorder.start();
+    at(1010, () => fire(canvas, 'pointerdown', pen(250, 300, 0.4), 1010));
+    const late = 1000 + MAX_DURATION_MS + 1500;
+    at(late, () => fire(canvas, 'pointermove', pen(260, 300, 0.4), late));
+    expect(recorder).toMatchObject({ recording: false, stopReason: 'time', samples: 1 });
+    expect(recorder.current).toMatchObject({ durationMs: MAX_DURATION_MS, pointer: [10, PHASE.down, 5, DEVICE.pen, 250, 200, 0.4, 0] });
+    expect(() => parseRecording(serializeRecording(recorder.current!))).not.toThrow();
+  });
+
   it('loads an opened recording in place of the recorded one', () => {
     const { recorder } = record();
     recorder.start(); recorder.stop('time');
     const opened = recording();
     recorder.load(opened);
-    expect(recorder).toMatchObject({ current: opened, stopReason: null });
+    expect(recorder).toMatchObject({ current: opened, stopReason: null, saved: true, empty: false });
+  });
+
+  it('leaves a mouse or a hovering pen that is not drawing out of the recording', () => {
+    const { recorder, canvas, at } = record();
+    recorder.start();
+    for (let index = 0; index < 50; index += 1) at(1001 + index, () => fire(canvas, 'pointermove', pen(100 + index, 200, 0), 1001 + index));
+    expect(recorder.samples).toBe(0);
+    at(1100, () => fire(canvas, 'pointerdown', pen(250, 300, 0.4), 1100));
+    at(1110, () => fire(canvas, 'pointermove', pen(260, 300, 0.4), 1110));
+    // Another pointer hovering meanwhile is still nobody's line.
+    at(1112, () => fire(canvas, 'pointermove', { ...pen(400, 300, 0), pointerId: 6, pointerType: 'mouse' }, 1112));
+    at(1120, () => fire(canvas, 'pointerup', pen(260, 300, 0), 1120));
+    at(1130, () => fire(canvas, 'pointermove', pen(270, 300, 0), 1130));
+    expect(recorder.samples).toBe(3);
+    expect(recorder.stop()?.pointer.filter((_, index) => index % SAMPLE_STRIDE === 1)).toEqual([PHASE.down, PHASE.move, PHASE.up]);
+  });
+
+  it('keeps the recording it had when a new one ends without any input', () => {
+    const { recorder, canvas, at } = record();
+    recorder.start();
+    at(1010, () => fire(canvas, 'pointerdown', pen(250, 300, 0.4), 1010));
+    const first = recorder.stop();
+    expect(first).not.toBeNull();
+    // A stray press on the record button and then on stop.
+    recorder.start();
+    expect(recorder.stop()).toBeNull();
+    expect(recorder).toMatchObject({ current: first, empty: true, saved: false, stopReason: 'manual' });
+    recorder.markSaved();
+    expect(recorder.saved).toBe(true);
+    recorder.start();
+    expect(recorder.empty).toBe(false);
+    at(1020, () => fire(canvas, 'pointerdown', pen(250, 300, 0.4), 1020));
+    const second = recorder.stop();
+    expect(recorder).toMatchObject({ current: second, empty: false, saved: false });
+    expect(second).not.toBe(first);
+  });
+
+  it('tells its listeners at once when a recording starts, stops by itself, is opened or saved', () => {
+    vi.useFakeTimers();
+    const { recorder, canvas } = record();
+    const seen: string[] = [];
+    const unsubscribe = recorder.subscribe(() => seen.push(recorder.recording ? 'recording' : recorder.stopReason ?? 'idle'));
+    recorder.subscribe(() => { throw new Error('a broken panel'); });
+    recorder.start();
+    fire(canvas, 'pointerdown', pen(250, 300, 0.4), 1000);
+    vi.advanceTimersByTime(MAX_DURATION_MS);
+    expect(seen).toEqual(['recording', 'time']);
+    recorder.markSaved();
+    recorder.load(recording());
+    expect(seen).toEqual(['recording', 'time', 'time', 'idle']);
+    unsubscribe();
+    recorder.start();
+    expect(seen).toHaveLength(4);
+  });
+
+  it('writes down how the recording was made: the board, the lines and their tools, the size of each contact', () => {
+    const context = vi.fn(() => ({ backend: 'ios-touch', preview: true, inputMode: 'stylus', windowWidth: 820 }));
+    const { recorder, canvas, at } = record({ context });
+    recorder.noteLine('pen');
+    recorder.start();
+    at(1010, () => fire(canvas, 'pointerdown', pen(250, 300, 0.4, { width: 0.5, height: 0.5 }), 1010));
+    at(1011, () => fire(canvas, 'touchstart', { changedTouches: [{ identifier: 2, touchType: 'direct', clientX: 250, clientY: 300, force: 0, radiusX: 24.123, radiusY: 30 }] }, 1011));
+    at(1012, () => recorder.noteLine('erase'));
+    // A stamp from another clock: the listener's own clock stands in, and the file says so.
+    at(1020, () => fire(canvas, 'pointerup', pen(250, 300, 0), 1_700_000_000_000));
+    const saved = recorder.stop()!;
+    expect(context).toHaveBeenCalledTimes(1);
+    expect(saved.context).toEqual({ backend: 'ios-touch', preview: true, inputMode: 'stylus', windowWidth: 820 });
+    expect(saved.lines).toEqual([[12, 'erase']]);
+    expect(saved.contacts).toEqual([10, 5, FAMILY.pointer, 0.5, 0.5, 11, 2, FAMILY.touch, 48.25, 60]);
+    expect(saved.stamps).toEqual([2, 1]);
+    expect(parseRecording(serializeRecording(saved))).toEqual(saved);
+    recorder.noteLine('pen');
+    expect(recorder.current!.lines).toEqual([[12, 'erase']]);
+  });
+
+  it('records all the same when the page cannot say how', () => {
+    const { recorder, canvas, at } = record({ context: () => { throw new Error('no toolbar yet'); } });
+    expect(recorder.start()).toBe(true);
+    at(1010, () => fire(canvas, 'pointerdown', pen(250, 300, 0.4), 1010));
+    expect(recorder.stop()).toMatchObject({ pointer: [10, PHASE.down, 5, DEVICE.pen, 250, 200, 0.4, 0] });
+    expect(recorder.current).not.toHaveProperty('context');
   });
 });
 
@@ -174,6 +284,22 @@ describe('recording files', () => {
     ['a position far off', broken(file => { (file.pointer as number[])[5] = 1e9; }), 'недопустимое значение'],
     ['no samples at all', broken(file => { file.pointer = []; }), 'нет ни одной точки'],
     ['bad page frames', broken(file => { file.pages = [1, 2, 3]; }), 'поток страниц'],
+    ['a page frame without a width', broken(file => { file.pages = [100, 5, 0, 200, 50, 0, 500]; }), 'поток страниц'],
+    ['a page frame turned inside out', broken(file => { file.pages = [100, 5, 0, 200, 50, 400, -500]; }), 'поток страниц'],
+    ['half a page index', broken(file => { file.pages = [100, 5, 0.5, 200, 50, 400, 500]; }), 'поток страниц'],
+    ['a negative page index', broken(file => { file.pages = [100, 5, -1, 200, 50, 400, 500]; }), 'поток страниц'],
+    ['more page frames than lines', broken(file => { file.pages = [...frame(100, 5), ...frame(100, 5)]; }), 'поток страниц'],
+    ['torn contact sizes', broken(file => { file.contacts = [100, 5, 0, 1]; }), 'поток касаний'],
+    ['a contact of an unknown family', broken(file => { file.contacts = [100, 5, 2, 1, 1]; }), 'поток касаний'],
+    ['a negative contact size', broken(file => { file.contacts = [100, 5, 0, -1, 1]; }), 'поток касаний'],
+    ['more contact sizes than lines', broken(file => { file.contacts = [100, 5, 0, 1, 1, 100, 5, 0, 1, 1]; }), 'поток касаний'],
+    ['lines that are no list', broken(file => { file.lines = 'pen'; }), 'список линий'],
+    ['a line without a tool', broken(file => { file.lines = [[100]]; }), 'список линий'],
+    ['a line with an endless tool name', broken(file => { file.lines = [[100, 'x'.repeat(25)]]; }), 'список линий'],
+    ['conditions that are a list', broken(file => { file.context = [1]; }), 'условия записи'],
+    ['a nested condition', broken(file => { file.context = { backend: { name: 'pointer' } }; }), 'условия записи'],
+    ['an endless condition', broken(file => { file.context = { backend: 'x'.repeat(121) }; }), 'условия записи'],
+    ['bad stamp counts', broken(file => { file.stamps = [1, -1]; }), 'неверный заголовок'],
   ])('rejects %s', (_name, text, message) => {
     expect(() => parseRecording(text)).toThrow(RecordingError);
     expect(() => parseRecording(text)).toThrow(message);
@@ -187,6 +313,38 @@ describe('recording files', () => {
 
   it('accepts a recording without page frames', () => {
     expect(parseRecording(broken(file => { delete file.pages; })).pages).toEqual([]);
+  });
+
+  it('accepts a recording made before the extra facts were written, and one that has them', () => {
+    const old = parseRecording(serializeRecording(recording()));
+    for (const key of ['contacts', 'lines', 'stamps', 'context']) expect(old).not.toHaveProperty(key);
+    const facts = { contacts: [100, 5, FAMILY.pointer, 2, 3], lines: [[100, 'pen']] as Array<[number, string]>, stamps: [5, 0] as [number, number],
+      context: { backend: 'pointer', preview: false, seeded: 300, inputMode: null } };
+    expect(parseRecording(serializeRecording(recording(facts)))).toEqual(recording(facts));
+  });
+
+  it('keeps a hostile key in the conditions a plain key', () => {
+    const parsed = parseRecording(`${serializeRecording(recording()).slice(0, -1)},"context":{"__proto__":"x","constructor":"y"}}`);
+    expect(Object.getPrototypeOf(parsed.context)).toBeNull();
+    expect(Object.keys(parsed.context!).sort()).toEqual(['__proto__', 'constructor']);
+    expect(({} as Record<string, unknown>).x).toBeUndefined();
+  });
+
+  it('plans a long recording in one pass over its page frames', () => {
+    // 20 000 lines, each with its page frame: the plan must not look through all frames for every line.
+    const pointer: number[] = [], pages: number[] = [];
+    for (let index = 0; index < 20_000; index += 1) {
+      pointer.push(index * 10, PHASE.down, 5, DEVICE.pen, 300, 100, 0.4, 0, index * 10 + 5, PHASE.up, 5, DEVICE.pen, 300, 100, 0, 0);
+      pages.push(...frame(index * 10, 5));
+    }
+    const parsed = parseRecording(serializeRecording(recording({ pointer, pages })));
+    const started = performance.now();
+    const plan = replayPlan(parsed);
+    expect(plan.steps).toHaveLength(40_000);
+    expect(plan.steps.every(step => step.page !== null)).toBe(true);
+    expect(plan.controls).toBe(0);
+    // The old plan took seconds for this; the bound is loose so that a slow machine does not trip it.
+    expect(performance.now() - started).toBeLessThan(1500);
   });
 
   it('reads a file and refuses one that is too large before reading it', async () => {
@@ -220,6 +378,58 @@ describe('recording files', () => {
       await expect(saveRecording(recording(), { canShare: () => true, share } as unknown as Navigator)).resolves.toBe('cancelled');
     });
 
+    const WEBVIEW = 'Mozilla/5.0 (iPad; CPU OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+    const SAFARI = 'Mozilla/5.0 (iPad; CPU OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
+    const DESKTOP_SITE = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+
+    it.each([
+      ['has no share sheet', {}],
+      ['cannot share files', { canShare: () => false, share: vi.fn() }],
+      ['refuses the share', { canShare: () => true, share: async () => { throw Object.assign(new Error('no'), { name: 'NotAllowedError' }); } }],
+    ])('says plainly that nothing was saved in the iPad app when it %s, and does not pretend to download', async (_name, share) => {
+      const { create } = urls();
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      for (const nav of [{ userAgent: WEBVIEW }, { userAgent: DESKTOP_SITE, maxTouchPoints: 5 }]) {
+        const failure = saveRecording(recording(), { ...nav, ...share } as unknown as Navigator);
+        await expect(failure).rejects.toThrow(RecordingError);
+        await expect(failure).rejects.toThrow(SAVE_BLOCKED);
+      }
+      // The app opens only links to the school's own site: a download link would go nowhere.
+      expect(click).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+      click.mockRestore();
+    });
+
+    it('still downloads in Safari on the iPad and in other browsers there', async () => {
+      urls();
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      for (const userAgent of [SAFARI, `${DESKTOP_SITE} Version/17.4 Safari/605.1.15`, WEBVIEW.replace('Mobile/', 'CriOS/126.0 Mobile/')]) {
+        await expect(saveRecording(recording(), { userAgent, maxTouchPoints: 5 } as unknown as Navigator)).resolves.toBe('downloaded');
+      }
+      expect(click).toHaveBeenCalledTimes(3);
+      click.mockRestore();
+    });
+
+    it('knows before a recording is made whether it could be saved here', () => {
+      expect(canSaveRecording({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126' } as Navigator)).toBe(true);
+      expect(canSaveRecording({ userAgent: SAFARI } as Navigator)).toBe(true);
+      expect(canSaveRecording({ userAgent: WEBVIEW } as Navigator)).toBe(false);
+      expect(canSaveRecording({ userAgent: WEBVIEW, canShare: () => true, share: vi.fn() } as unknown as Navigator)).toBe(true);
+      expect(canSaveRecording({ userAgent: WEBVIEW, canShare: () => { throw new Error('no'); }, share: vi.fn() } as unknown as Navigator)).toBe(false);
+    });
+
+    it('keeps the download link alive long enough for Safari to ask its question', async () => {
+      vi.useFakeTimers();
+      const { revoke } = urls();
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      await saveRecording(recording(), {} as Navigator);
+      vi.advanceTimersByTime(5 * 60_000);
+      expect(revoke).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(5 * 60_000);
+      expect(revoke).toHaveBeenCalledWith('blob:recording');
+      click.mockRestore();
+    });
+
     it('downloads the file when sharing is not offered or fails', async () => {
       const { create } = urls();
       const clicked: string[] = [];
@@ -247,13 +457,79 @@ describe('replay plan', () => {
       9000, PHASE.down, 5, DEVICE.pen, 400, 200, 0.4, 0,
       9010, PHASE.up, 5, DEVICE.pen, 400, 200, 0, 0,
     ];
-    const steps = replaySteps(recording({ pointer: [...recording().pointer, ...second] }));
+    const steps = replaySteps(recording({ pointer: [...recording().pointer, ...second], pages: [...recording().pages, 9000, 5, 1, 210, 600, 400, 500] }));
     expect(steps.map(step => [step.t, step.phase])).toEqual([
       [0, PHASE.down], [10, PHASE.move], [20, PHASE.move], [30, PHASE.move], [40, PHASE.up],
       [40 + REPLAY_MAX_IDLE_MS, PHASE.down], [50 + REPLAY_MAX_IDLE_MS, PHASE.up],
     ]);
-    expect(steps[0]).toMatchObject({ x: 300, y: 100, pressure: 0.4, device: DEVICE.pen, page: [0, 200, 50, 400, 500] });
-    expect(steps[5].page).toBeNull();
+    expect(steps[0]).toMatchObject({ x: 300, y: 100, pressure: 0.4, device: DEVICE.pen, page: [0, 200, 50, 400, 500], size: null });
+    expect(steps[5].page).toEqual([1, 210, 600, 400, 500]);
+  });
+
+  it('leaves out the taps beside the pages and counts them, with the tools the lines were drawn with', () => {
+    // Two lines on the page and, between them, a tap on the eraser button: that tap has no page frame.
+    const tap = [200, PHASE.down, 5, DEVICE.pen, 40, 20, 0.3, 0, 230, PHASE.up, 5, DEVICE.pen, 40, 20, 0, 0];
+    const plan = replayPlan(recording({
+      pointer: [...line(100, 5, DEVICE.pen, 300), ...tap, ...line(400, 5, DEVICE.pen, 340)],
+      pages: [...frame(100, 5), ...frame(400, 5)],
+      lines: [[100, 'pen'], [400, 'erase']],
+    }));
+    expect(plan.steps.filter(step => step.phase === PHASE.down).map(step => step.x)).toEqual([300, 340]);
+    expect(plan.steps).toHaveLength(6);
+    expect(plan.controls).toBe(1);
+    expect({ ...plan.tools }).toEqual({ pen: 1, erase: 1 });
+    expect(plan).toMatchObject({ stream: 'pointer', starts: { pointer: 2, touch: 0 } });
+  });
+
+  it('takes every contact of a file that does not say where its pages were', () => {
+    const plan = replayPlan(recording({ pointer: [...line(100, 5, DEVICE.pen, 300), ...line(400, 5, DEVICE.pen, 340)], pages: [] }));
+    expect(plan.steps.filter(step => step.phase === PHASE.down)).toHaveLength(2);
+    expect(plan.controls).toBe(0);
+    expect({ ...plan.tools }).toEqual({});
+  });
+
+  describe('choosing between the two streams of an iPad', () => {
+    const touch = [...line(100, 0, DEVICE.pen, 300), ...line(400, 0, DEVICE.pen, 340), ...line(700, 0, DEVICE.pen, 380)];
+    const touchFrames = [...frame(100, 0), ...frame(400, 0), ...frame(700, 0)];
+    const downs = (file: InkRecording) => replayPlan(file).steps.filter(step => step.phase === PHASE.down).map(step => step.x);
+
+    it('takes the touch stream when the pointer stream lost the start of a line', () => {
+      // The middle line has its moves and its end among the pointer events, but no start.
+      const pointer = [...line(101, 5, DEVICE.pen, 300), ...line(401, 5, DEVICE.pen, 340).slice(SAMPLE_STRIDE), ...line(701, 5, DEVICE.pen, 380)];
+      const file = recording({ pointer, touch, pages: [...frame(101, 5), ...frame(701, 5), ...touchFrames] });
+      expect(replayPlan(file)).toMatchObject({ stream: 'touch', starts: { pointer: 2, touch: 3 } });
+      expect(downs(file)).toEqual([300, 340, 380]);
+    });
+
+    it('takes the touch stream when the pointer stream has no line at all', () => {
+      const file = recording({ pointer: [50, PHASE.move, 5, DEVICE.pen, 10, 10, 0, 0], touch, pages: touchFrames });
+      expect(replayPlan(file)).toMatchObject({ stream: 'touch', starts: { pointer: 0, touch: 3 } });
+      expect(downs(file)).toEqual([300, 340, 380]);
+    });
+
+    it('follows the pen even when the only pointer contact is a finger', () => {
+      const file = recording({ pointer: line(50, 7, DEVICE.touch, 600), touch, pages: [...frame(50, 7), ...touchFrames] });
+      const plan = replayPlan(file);
+      expect(plan.stream).toBe('touch');
+      expect(plan.steps.every(step => step.device === DEVICE.pen)).toBe(true);
+      expect(downs(file)).toEqual([300, 340, 380]);
+    });
+
+    it('takes the stream that drove the board when both are complete', () => {
+      const pointer = [...line(101, 5, DEVICE.pen, 300), ...line(401, 5, DEVICE.pen, 340), ...line(701, 5, DEVICE.pen, 380)];
+      const pages = [...frame(101, 5), ...frame(401, 5), ...frame(701, 5), ...touchFrames];
+      expect(replayPlan(recording({ pointer, touch, pages })).stream).toBe('pointer');
+      expect(replayPlan(recording({ pointer, touch, pages, context: { backend: 'ios-touch' } })).stream).toBe('touch');
+      expect(replayPlan(recording({ pointer, touch, pages, context: { backend: 'pointer' } })).stream).toBe('pointer');
+      // And the other one when that stream is the one with a line missing.
+      const torn = recording({ pointer, touch: touch.slice(0, 2 * 3 * SAMPLE_STRIDE), pages: pages.slice(0, 5 * 7), context: { backend: 'ios-touch' } });
+      expect(replayPlan(torn)).toMatchObject({ stream: 'pointer', starts: { pointer: 3, touch: 2 } });
+    });
+  });
+
+  it('gives a contact the size it was recorded with', () => {
+    const plan = replayPlan(recording({ contacts: [100, 5, FAMILY.pointer, 22, 30, 100, 5, FAMILY.touch, 9, 9] }));
+    expect(plan.steps.map(step => step.size)).toEqual(Array(5).fill([22, 30]));
   });
 
   it('follows the pen and leaves a resting palm out', () => {
@@ -295,8 +571,15 @@ describe('replay plan', () => {
 
 describe('replay', () => {
   /** A hand-driven clock and frame queue, so slow frames can be played out. */
-  function stage(file = recording(), options: { hit?: (x: number, y: number) => Element | null } = {}) {
-    const parts = board();
+  type Parts = ReturnType<typeof board> & { scroller: HTMLElement };
+  function stage(file = recording(), options: { hit?: (x: number, y: number, parts: Parts) => Element | null; prepare?: (parts: Parts) => void } = {}) {
+    const built = board();
+    // The pages sit in a scroller, as on the real board.
+    const scroller = built.root.appendChild(document.createElement('div'));
+    scroller.appendChild(built.page);
+    place(scroller, 0, 100, 800, 600);
+    const parts: Parts = { ...built, scroller };
+    options.prepare?.(parts);
     const clock = { time: 0 };
     const frames: Array<() => void> = [];
     const seen: Array<Record<string, unknown>> = [];
@@ -313,11 +596,11 @@ describe('replay', () => {
     const handle = replayRecording(file, {
       root: parts.root, now: () => clock.time,
       requestFrame: run => { frames.push(run); return frames.length; }, cancelFrame: () => { frames.length = 0; },
-      elementFromPoint: options.hit ?? (() => parts.canvas),
+      elementFromPoint: options.hit ? (x, y) => options.hit!(x, y, parts) : () => parts.canvas,
       createEvent: (type, init) => {
         inits.push({ type, init });
         const event = new MouseEvent(type, { ...init, view: null });
-        for (const key of ['pointerId', 'pointerType', 'isPrimary', 'pressure'] as const) Object.defineProperty(event, key, { value: init[key] });
+        for (const key of ['pointerId', 'pointerType', 'isPrimary', 'pressure', 'width', 'height'] as const) Object.defineProperty(event, key, { value: init[key] });
         return event;
       },
     });
@@ -339,7 +622,7 @@ describe('replay', () => {
     for (const event of seen) {
       expect(event).toMatchObject({ id: REPLAY_POINTER_ID, kind: 'pen', primary: true, bubbles: true, composed: true, target: canvas });
     }
-    await expect(handle.done).resolves.toEqual({ completed: true, lines: 1, skipped: 0 });
+    await expect(handle.done).resolves.toEqual({ completed: true, stopped: false, lines: 1, skipped: 0 });
     expect(handle.progress()).toEqual({ ms: 40, total: 40 });
   });
 
@@ -373,7 +656,7 @@ describe('replay', () => {
       ['pointerdown', 0, 300], ['pointermove', 32, 310], ['pointermove', 48, 320], ['pointermove', 64, 330], ['pointerup', 80, 330],
     ]);
     expect(inits.filter(entry => entry.init.coalescedEvents)).toEqual([]);
-    await expect(handle.done).resolves.toEqual({ completed: true, lines: 1, skipped: 0 });
+    await expect(handle.done).resolves.toEqual({ completed: true, stopped: false, lines: 1, skipped: 0 });
   });
 
   it('delivers the moves that are a frame behind as one event with coalesced samples', () => {
@@ -421,16 +704,65 @@ describe('replay', () => {
     expect(frames).toHaveLength(0);
     run(1000);
     expect(seen).toHaveLength(3);
-    await expect(handle.done).resolves.toEqual({ completed: false, lines: 1, skipped: 0 });
+    await expect(handle.done).resolves.toEqual({ completed: false, stopped: true, lines: 1, skipped: 0 });
   });
 
   it('skips a contact whose start does not land on the board', async () => {
-    const parts: { outside?: Element } = {};
-    const { handle, seen, run, outside } = stage(recording(), { hit: () => parts.outside ?? null });
-    parts.outside = outside;
+    const { handle, seen, run } = stage(recording(), { hit: (_x, _y, parts) => parts.outside });
     run(1000);
     expect(seen).toEqual([]);
-    await expect(handle.done).resolves.toEqual({ completed: true, lines: 0, skipped: 1 });
+    await expect(handle.done).resolves.toEqual({ completed: true, stopped: false, lines: 0, skipped: 1 });
+  });
+
+  it('scrolls to a line recorded further down the page, and holds the clock until the page is there', async () => {
+    // The page is 1000 px below where it was recorded and moves with the scroll position.
+    const { handle, seen, run, scroller } = stage(recording(), {
+      hit: (_x, y, parts) => y >= 100 && y <= 700 ? parts.canvas : null,
+      prepare: parts => {
+        parts.scroller.style.overflowY = 'auto';
+        Object.defineProperty(parts.scroller, 'scrollHeight', { value: 3000 });
+        const rect = (top: number) => ({ left: 200, top, width: 400, height: 500, right: 600, bottom: top + 500, x: 200, y: top, toJSON: () => ({}) });
+        parts.surface.getBoundingClientRect = () => rect(1150 - parts.scroller.scrollTop);
+      },
+    });
+    run(1000);
+    // The start of the line, 1200 px down, is brought to the middle of the 600 px tall board at 100.
+    expect(scroller.scrollTop).toBe(800);
+    const start = (REPLAY_SETTLE_FRAMES + 1) * 5;
+    // Not before the page had a few frames to draw itself, and then with the recorded rhythm.
+    expect(seen.map(event => [event.type, event.at, event.x, event.y])).toEqual([
+      ['pointerdown', start, 300, 400], ['pointermove', start + 10, 310, 410], ['pointermove', start + 20, 320, 420],
+      ['pointermove', start + 30, 330, 430], ['pointerup', start + 40, 330, 430],
+    ]);
+    await expect(handle.done).resolves.toEqual({ completed: true, stopped: false, lines: 1, skipped: 0 });
+  });
+
+  it('gives a page that never comes into view up after a while and says the line missed it', async () => {
+    const { handle, seen, frame, scroller } = stage(recording(), {
+      hit: () => null,
+      prepare: parts => { parts.scroller.style.overflowY = 'auto'; Object.defineProperty(parts.scroller, 'scrollHeight', { value: 3000 }); },
+    });
+    for (let index = 0; index < REPLAY_REVEAL_FRAMES; index += 1) frame(index * 16);
+    expect(handle.progress().ms).toBe(0);
+    for (let index = REPLAY_REVEAL_FRAMES; index < REPLAY_REVEAL_FRAMES + 10; index += 1) frame(index * 16);
+    expect(seen).toEqual([]);
+    expect(scroller.scrollTop).not.toBe(0);
+    await expect(handle.done).resolves.toEqual({ completed: true, stopped: false, lines: 0, skipped: 1 });
+  });
+
+  it('gives a failed replay away as failed, not as stopped', async () => {
+    const { handle, run } = stage(recording(), { hit: () => { throw new Error('the board is gone'); } });
+    run(100);
+    await expect(handle.done).resolves.toEqual({ completed: false, stopped: false, lines: 0, skipped: 0 });
+  });
+
+  it('presents a contact to the board with its recorded size', () => {
+    const { inits, run } = stage(recording({ contacts: [100, 5, FAMILY.pointer, 22, 30] }));
+    run(1000);
+    expect(inits.map(entry => [entry.init.width, entry.init.height])).toEqual(Array(5).fill([22, 30]));
+    const plain = stage();
+    plain.run(1000);
+    expect(plain.inits.map(entry => [entry.init.width, entry.init.height])).toEqual(Array(5).fill([1, 1]));
   });
 
   it('keeps the contact going when a render replaces the element under the pen', () => {
@@ -454,6 +786,6 @@ describe('replay', () => {
     expect(seen).not.toContain('pointerup');
     await vi.advanceTimersByTimeAsync(200);
     expect(seen[seen.length - 1]).toBe('pointerup');
-    await expect(handle.done).resolves.toEqual({ completed: true, lines: 1, skipped: 0 });
+    await expect(handle.done).resolves.toEqual({ completed: true, stopped: false, lines: 1, skipped: 0 });
   });
 });

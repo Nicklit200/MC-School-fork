@@ -4,7 +4,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { createElement, type ComponentProps, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WhiteboardCanvas } from '../WhiteboardCanvas';
-import { inkProbe, type InkProbeSink } from './inkProbe';
+import { inkProbe } from '../boardPreview';
+import type { InkProbeSink } from './inkProbe';
 
 vi.mock('konva', () => ({ default: { Animation: class { start() {} stop() {} } } }));
 vi.mock('react-konva', async () => {
@@ -149,7 +150,7 @@ describe('ink probe call sites on the board', () => {
   });
 });
 
-describe('ink probe stays out of the lesson bundle', () => {
+describe('ink probe adds nothing to the lesson bundle', () => {
   const source = resolve(process.cwd(), 'src');
   const lessonBoard = join(source, 'features', 'online-classes');
   const sandbox = join(source, 'pages', 'board-lab');
@@ -162,13 +163,27 @@ describe('ink probe stays out of the lesson bundle', () => {
     entry.isDirectory() ? filesUnder(join(folder, entry.name))
       : /\.(ts|tsx|mts|cts|js|jsx|mjs)$/.test(entry.name) ? [join(folder, entry.name)] : []);
 
-  it('has no imports and starts with no sink', async () => {
+  it('keeps the contract file free of imports and of anything that exists at run time', async () => {
+    // A value exported from ink/inkProbe.ts is bundled as a chunk of its own
+    // (the board and the sandbox are its only two users), and every lesson
+    // would then have to fetch that file before the board opens.
     const text = readFileSync(join(lessonBoard, 'ink', 'inkProbe.ts'), 'utf8');
     expect(specifiers(text)).toEqual([]);
     expect(text).not.toMatch(/^\s*import\b/m);
+    expect(text).not.toMatch(/^\s*export\s+(?!interface\b|type\b)/m);
     const module = await vi.importActual<Record<string, unknown>>('./inkProbe');
-    expect(Object.keys(module)).toEqual(['inkProbe']);
+    expect(Object.keys(module)).toEqual([]);
+  });
+
+  it('keeps the hook in a module the lesson room loads anyway, and starts with no sink', async () => {
+    const module = await vi.importActual<Record<string, unknown>>('../boardPreview');
     expect(module.inkProbe).toEqual({ sink: null });
+    const preview = readFileSync(join(lessonBoard, 'boardPreview.ts'), 'utf8');
+    // Only the type comes from the contract file, so nothing of it is left after compiling.
+    expect(preview).toMatch(/^import type \{ InkProbeSink \} from '\.\/ink\/inkProbe';$/m);
+    expect(specifiers(preview).sort()).toEqual(['./ink/inkProbe', 'react']);
+    // The lesson room needed this module before the hook existed.
+    expect(specifiers(readFileSync(join(lessonBoard, 'OnlineClassRoom.tsx'), 'utf8'))).toContain('./boardPreview');
   });
 
   it('keeps the lesson board free of imports from the sandbox page', () => {
@@ -177,7 +192,8 @@ describe('ink probe stays out of the lesson bundle', () => {
     // The scan must really see the board and really read its imports.
     const canvas = join(lessonBoard, 'WhiteboardCanvas.tsx');
     expect(files).toContain(canvas);
-    expect(specifiers(readFileSync(canvas, 'utf8'))).toContain('./ink/inkProbe');
+    expect(specifiers(readFileSync(canvas, 'utf8'))).toContain('./boardPreview');
+    expect(specifiers(readFileSync(canvas, 'utf8'))).not.toContain('./ink/inkProbe');
     const offenders = files.flatMap(file => specifiers(readFileSync(file, 'utf8'))
       .filter(specifier => /(^|\/)pages\/board-lab(\/|$)/.test(specifier)
         || (specifier.startsWith('.') && within(sandbox, resolve(dirname(file), specifier))))

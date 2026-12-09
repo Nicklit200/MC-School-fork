@@ -1,9 +1,13 @@
 /**
- * Measurement hooks for the board sandbox (/board-lab).
+ * Measurement hooks for the board sandbox (/board-lab): the contract only.
  *
- * In lessons nothing installs a sink, so every call site is one null check:
- * `inkProbe.sink?.sample(true)`. Keep this file free of imports and of any
- * work done at module load, so it can never affect the lesson bundle.
+ * The hook object itself is `inkProbe` in ../boardPreview.ts, a module the
+ * lesson board loads anyway. Keep this file free of imports and of anything
+ * that exists at run time: a value exported from here would become a separate
+ * file that every lesson has to fetch before the board opens.
+ *
+ * A sink is called inline from the board's input handlers, so it must never
+ * throw and must return at once.
  */
 export interface InkProbeSink {
   /** A contact started a pen, highlighter or eraser line. */
@@ -16,5 +20,3 @@ export interface InkProbeSink {
   /** The line ended; `points` is how many points were kept (0 if cancelled). */
   strokeEnd(points: number): void;
 }
-
-export const inkProbe: { sink: InkProbeSink | null } = { sink: null };
