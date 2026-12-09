@@ -42,6 +42,7 @@ export function TrialParentReport({ eventId, de }: { eventId: string; de: boolea
   const [selectedSkill, setSelectedSkill] = useState('');
   const [score, setScore] = useState('');
   const [explanation, setExplanation] = useState('');
+  const [pendingObservation, setPendingObservation] = useState<{ fingerprint: string; key: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState('');
   const [message, setMessage] = useState('');
@@ -102,10 +103,16 @@ export function TrialParentReport({ eventId, de }: { eventId: string; de: boolea
     if (!Number.isInteger(value) || value < 0 || value > 100) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      setReport(await trialInvitationsApi.saveManualSkill(eventId, {
+      const body = {
         boardId: manualSkills.boardId, skillId: selectedSkill, mastery: value,
-        explanation: explanation.trim(), observationKey: crypto.randomUUID(),
-      }));
+        explanation: explanation.trim(),
+      };
+      const fingerprint = JSON.stringify([eventId, body]);
+      const observationKey = pendingObservation?.fingerprint === fingerprint
+        ? pendingObservation.key : crypto.randomUUID();
+      setPendingObservation({ fingerprint, key: observationKey });
+      setReport(await trialInvitationsApi.saveManualSkill(eventId, { ...body, observationKey }));
+      setPendingObservation(null);
       await loadManualSkills();
       setSelectedSkill(''); setScore(''); setExplanation('');
       setMessage(de ? 'Kompetenz gespeichert.' : 'Навык сохранён.');
