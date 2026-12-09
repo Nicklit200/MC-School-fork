@@ -115,6 +115,9 @@ final class McpSiteFunctionRegistry {
         add(functions, "admin_lessons", AdminLessonManagementController.class, Scope.ADMIN,
                 "lessons preparation workbook answers transcript");
         add(functions, "trial_lessons", AdminTrialLessonController.class, Scope.ADMIN, "list");
+        // The authorized parent share is retrieved separately; its bearer value never enters a write receipt.
+        add(functions, "trial_reports", TrialLessonReportController.class, Scope.TEACHER,
+                "report createManual grade manualSkills saveManualSkill enableParentLink parentLink revokeParentLink");
         add(functions, "trial_leads", TrialLeadController.class, Scope.ADMIN, "list setStatus delete");
         add(functions, "whatsapp_leads", WhatsappLeadController.class, Scope.ADMIN, "listAttempts confirm reject");
         add(functions, "site_visits", SiteVisitController.class, Scope.ADMIN, "analytics list deleteVisit");
