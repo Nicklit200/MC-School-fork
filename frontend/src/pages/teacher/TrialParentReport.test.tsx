@@ -4,7 +4,7 @@ import { trialInvitationsApi, type TrialLessonReport } from '../../api/trialInvi
 import { TrialParentReport } from './TrialParentReport';
 
 vi.mock('../../api/trialInvitations', () => ({
-  trialInvitationsApi: { report: vi.fn(), setGrade: vi.fn(), parentShare: vi.fn() },
+  trialInvitationsApi: { report: vi.fn(), setGrade: vi.fn(), parentShare: vi.fn(), createManual: vi.fn(), manualSkills: vi.fn(), saveManualSkill: vi.fn(), revokeParentLink: vi.fn() },
 }));
 
 const done: TrialLessonReport = {
@@ -43,6 +43,49 @@ describe('trial parent report', () => {
     expect(trialInvitationsApi.setGrade).toHaveBeenCalledWith('trial-1', 6);
     await waitFor(() => expect(screen.getByText(/Урок анализируется/)).toBeTruthy());
     expect((screen.getByRole('button', { name: 'Скопировать ссылку для родителя' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('creates a manual diagnosis for a missed classroom connection and saves a skill before sharing', async () => {
+    const manual: TrialLessonReport = {
+      guestJoined: false, manualAvailable: false, manualDiagnostic: true, guestName: 'Sofia',
+      grade: 6, boardId: 'grade-6', review: 'NO_EVIDENCE', observations: 0,
+    };
+    vi.mocked(trialInvitationsApi.report).mockResolvedValue({
+      guestJoined: false, manualAvailable: true, guestName: null, grade: null, boardId: null,
+      review: 'NOT_ENDED', observations: 0,
+    });
+    vi.mocked(trialInvitationsApi.createManual).mockResolvedValue(manual);
+    vi.mocked(trialInvitationsApi.manualSkills).mockResolvedValue({
+      boardId: 'grade-6', skills: [{ skillId: 'fractions', title: 'Дроби', de: 'Brüche', mastery: null }],
+    });
+    vi.mocked(trialInvitationsApi.saveManualSkill).mockResolvedValue({
+      ...manual, review: 'RECORDED', observations: 1,
+    });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    vi.mocked(trialInvitationsApi.parentShare).mockResolvedValue({ token: 'manual-share' });
+    render(<TrialParentReport eventId="trial-manual" de={false} />);
+    const create = await screen.findByRole('button', { name: 'Создать диагностику вручную' });
+    expect((create as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Имя ученика'), { target: { value: 'Sofia' } });
+    fireEvent.change(screen.getByLabelText('Класс'), { target: { value: '6' } });
+    await act(async () => { fireEvent.click(create); });
+    expect(trialInvitationsApi.createManual).toHaveBeenCalledWith('trial-manual', 'Sofia', 6);
+    const skill = await screen.findByLabelText('Навык');
+    const share = screen.getByRole('button', { name: 'Скопировать ссылку для родителя' });
+    expect((share as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(skill, { target: { value: 'fractions' } });
+    fireEvent.change(screen.getByLabelText('Оценка (0–100%)'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('Наблюдение / обоснование'), { target: { value: 'Не решила самостоятельно' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Сохранить навык' })); });
+    expect(trialInvitationsApi.saveManualSkill).toHaveBeenCalledWith('trial-manual', expect.objectContaining({
+      boardId: 'grade-6', skillId: 'fractions', mastery: 0, explanation: 'Не решила самостоятельно',
+      observationKey: expect.any(String),
+    }));
+    expect(await screen.findByText('Ручная диагностика: оценено навыков: 1.')).toBeTruthy();
+    expect((share as HTMLButtonElement).disabled).toBe(false);
+    await act(async () => { fireEvent.click(share); });
+    expect(writeText).toHaveBeenCalledWith(window.location.origin + '/#skillProgress=manual-share');
   });
 
   it('waits for the guest before offering anything', async () => {
