@@ -33,7 +33,7 @@ Do not modify Railway production deployment branches or enable automatic publish
 
 The mobile shell now embeds the existing school UI using the Expo SDK 58 compatible
 `react-native-webview@14.0.1`. The app signs in via the existing school API,
-then opens `https://mc-school-production.up.railway.app/parent` with the same
+then opens `https://plattform.mindcrafti.de/parent` with the same
 account session. Native notification controls remain in the app header.
 
 This feature requires a NEW iOS EAS build because WebView is a native dependency.
