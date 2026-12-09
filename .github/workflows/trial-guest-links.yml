@@ -5,6 +5,12 @@ on:
     branches: [integration/railway-and-ux]
     paths:
       - 'backend/src/main/java/com/mcschool/flashcard/lessons/TrialLessonInvitation*'
+      - 'backend/src/main/java/com/mcschool/flashcard/lessons/TrialLessonReport*'
+      - 'backend/src/main/java/com/mcschool/flashcard/skills/SkillProgressShareService.java'
+      - 'backend/src/main/java/com/mcschool/flashcard/skills/SkillMasteryService.java'
+      - 'backend/src/main/resources/db/migration/*__manual_trial_diagnostics.sql'
+      - 'backend/src/test/java/com/mcschool/flashcard/lessons/TrialLessonReportIntegrationTest.java'
+      - 'frontend/src/pages/teacher/TrialParentReport*'
       - 'backend/src/main/java/com/mcschool/flashcard/auth/Jwt*'
       - 'backend/src/main/java/com/mcschool/flashcard/users/User.java'
       - 'backend/src/main/java/com/mcschool/flashcard/students/StudentService.java'
@@ -45,6 +51,9 @@ jobs:
       - name: Guest access and invitations unit tests
         working-directory: backend
         run: mvn -B -ntp -Dtest=TrialLessonInvitationServiceTest,TrialGuestJwtFilterScopeTest,JwtServiceTest,OnlineClassTeacherOnlyTest,ManualLessonServiceTest test
+      - name: Manual trial diagnostic and parent share integration tests
+        working-directory: backend
+        run: mvn -B -ntp -Dtest=TrialLessonReportIntegrationTest test
       - name: Backend compile
         working-directory: backend
         run: mvn -B -ntp -DskipTests package
@@ -53,7 +62,7 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Guest join UI tests
         working-directory: frontend
-        run: npm run test -- src/pages/TrialGuestJoinPage.test.tsx src/pages/teacher/TrialAgendaCopyButton.test.tsx src/pages/teacher/GroupLessonsPage.test.tsx
+        run: npm run test -- src/pages/TrialGuestJoinPage.test.tsx src/pages/teacher/TrialAgendaCopyButton.test.tsx src/pages/teacher/GroupLessonsPage.test.tsx src/pages/teacher/TrialParentReport.test.tsx
       - name: Frontend build
         working-directory: frontend
         run: npm run build

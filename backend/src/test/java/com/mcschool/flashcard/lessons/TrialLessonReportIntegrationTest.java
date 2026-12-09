@@ -125,6 +125,71 @@ class TrialLessonReportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void manualDiagnosticUsesAnIsolatedGuestAndNeverCreatesAttendanceOrClaimsInvitation() {
+        String event = "trial-report-manual-event";
+        Instant start = Instant.now().minus(2, ChronoUnit.HOURS);
+        OnlineClass ended = OnlineClass.forTeacherOnly(teacher, event, event, "Пробный урок",
+                start, start.plusSeconds(3600));
+        ended.start(start);
+        ended.end(start.plusSeconds(3600));
+        ended = classes.saveAndFlush(ended);
+        UUID roomId = ended.getId();
+        jdbc.update("""
+            INSERT INTO trial_lesson_invitations
+                (event_id,teacher_id,class_id,token_hash,expires_at)
+            VALUES (?,?,?,?,?)
+            """, event, teacher.getId(), roomId, "b".repeat(64),
+                Timestamp.from(Instant.parse("2099-01-01T00:00:00Z")));
+
+        var before = reports.report(asTeacher(), event);
+        assertThat(before.manualAvailable()).isTrue();
+        assertThat(before.guestJoined()).isFalse();
+        var manual = reports.createManual(asTeacher(), event, "Sofia", 13);
+        assertThat(manual.manualDiagnostic()).isTrue();
+        assertThat(manual.guestJoined()).isFalse();
+        assertThat(manual.guestId()).isNotNull();
+        assertThat(reports.createManual(asTeacher(), event, "Sofia", 13).guestId()).isEqualTo(manual.guestId());
+        assertThatThrownBy(() -> reports.createManual(asTeacher(), event, "Another child", 13))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThat(reports.manualSkills(asTeacher(), event).skills()).singleElement()
+                .satisfies(skill -> assertThat(skill.mastery()).isNull());
+        assertThatThrownBy(() -> reports.parentShare(asTeacher(), event))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> reports.saveManualSkill(asTeacher(), event, "other-board", "skill-fractions",
+                50, "Observed", "manual-observation-bad")).isInstanceOf(ResponseStatusException.class);
+        var scored = reports.saveManualSkill(asTeacher(), event, "grade-13-test", "skill-fractions",
+                0, "Not solved independently", "manual-observation-001");
+        assertThat(scored.observations()).isEqualTo(1);
+        assertThat(scored.review()).isEqualTo("RECORDED");
+        String token = reports.parentShare(asTeacher(), event).token();
+        assertThat(reports.parentLink(asTeacher(), event)).isEqualTo("/#skillProgress=" + token);
+        var progress = shares.read(token);
+        assertThat(progress.student().fullName()).isEqualTo("Sofia");
+        assertThat(progress.mastery()).containsEntry("skill-fractions", 0);
+        assertThat(progress.assessedSkills()).isEqualTo(1);
+
+        User other = users.save(User.activeTeacher("Other manual", "other-manual@trial-report.test", "trial-other-manual", "hash"));
+        var stranger = new AuthenticatedUser(other.getId(), null, Role.TEACHER);
+        assertThatThrownBy(() -> reports.manualSkills(stranger, event)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> reports.parentLink(stranger, event)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> reports.createManual(stranger, event, "Other", 13)).isInstanceOf(ResourceNotFoundException.class);
+
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM trial_lesson_invitations
+            WHERE teacher_id=? AND event_id=? AND guest_user_id IS NULL AND claimed_at IS NULL
+              AND manual_guest_user_id=?
+            """, Integer.class, teacher.getId(), event, manual.guestId())).isEqualTo(1);
+        assertThat(classes.findById(roomId).orElseThrow().isTeacherOnly()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM online_class_participants WHERE class_id=? AND user_id=?",
+                Integer.class, roomId, manual.guestId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM post_lesson_skill_review_jobs WHERE class_id=?",
+                Integer.class, roomId)).isZero();
+        reports.revokeParentLink(asTeacher(), event);
+        assertThatThrownBy(() -> shares.read(token)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> reports.parentLink(asTeacher(), event)).isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
     void anotherTeacherCannotReadOrShareThisTrial() {
         User other = users.save(User.activeTeacher("Other", "other@trial-report.test", "trial-other", "hash"));
         var stranger = new AuthenticatedUser(other.getId(), null, Role.TEACHER);
