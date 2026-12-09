@@ -34,6 +34,8 @@ import { shapeAt } from './hitTest';
 import { type InputMode, isPalmContact, normalizePointerKind } from './inputPolicy';
 import { shapeBounds, translateShape } from './shapeTransform';
 import { penOutline, strokeWidthPixels, tracePenOutline } from './freehand';
+import { useBoardPreview } from './boardPreview';
+import { inkProbe } from './ink/inkProbe';
 import { attachTabletInkInput, detectTabletInkBackend, getTabletInkPlatform } from '../../lib/tabletInkInput';
 import { normalizedTextSize, shapeTextSizePx, textStyleFor } from './textStyles';
 import { TabletBoardNavigation } from './tabletBoardNavigation';
@@ -79,6 +81,9 @@ const SAMPLE_INTERVAL_MS = 16;
 
 /** Hit tolerance for the eraser and selection, in normalized units. */
 const HIT_TOLERANCE = 0.015;
+
+/** Pressure at which the pen outline is exactly the chosen width. */
+const FLAT_PRESSURE = 0.5;
 
 const sameView = (a: PageView, b: PageView) => a.zoom === b.zoom && a.panX === b.panX && a.panY === b.panY;
 
@@ -392,6 +397,12 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   const [textEdit, setTextEdit] = useState<{ px: Point; nx: number; ny: number } | null>(null);
   const draftRef = useRef<Shape | null>(null);
   const inkStrokeIdRef = useRef<string | null>(null);
+  // Native iOS listeners are attached once, so the switch is read through a ref.
+  const boardPreviewRef = useRef(false);
+  boardPreviewRef.current = useBoardPreview();
+  // Decided when a stroke starts: a mouse reports 0 on release and a finger
+  // reports its own force, neither of which may thin a constant-width line.
+  const flatPressureStroke = useRef(false);
   const [ownLaser, setOwnLaser] = useState<{ x: number; y: number } | null>(null);
   const ownLaserTimer = useRef<number | undefined>(undefined);
   const lastSample = useRef(0);
@@ -622,11 +633,15 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       return;
     }
 
+    // New board: without real pressure the renderer derives thickness from
+    // point spacing, which changes with zoom. A flat value keeps the chosen width.
+    flatPressureStroke.current = boardPreviewRef.current && active === 'pen' && !Number.isFinite(pressure);
     const next: Shape =
       active === 'pen' || active === 'highlighter' || active === 'erase'
         ? { kind: active, color: ink, width, points: [[point.x, point.y]],
             ...(active === 'pen' && pressure !== undefined && Number.isFinite(pressure)
-              ? { pressures: [Math.round(Math.max(0, Math.min(1, pressure)) * 100) / 100] } : {}) }
+              ? { pressures: [Math.round(Math.max(0, Math.min(1, pressure)) * 100) / 100] }
+              : flatPressureStroke.current ? { pressures: [FLAT_PRESSURE] } : {}) }
         : active === 'line' || active === 'arrow'
           ? { kind: active, color: ink, width, x1: point.x, y1: point.y, x2: point.x, y2: point.y }
           : { kind: active, color: ink, width, x: point.x, y: point.y, w: 0, h: 0 };
@@ -634,6 +649,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     inkStrokeIdRef.current = crypto.randomUUID();
     setDraft(next);
     onDraftChange?.(next, inkStrokeIdRef.current);
+    if (next.points) inkProbe.sink?.strokeStart(active);
   };
 
   const submitInk = (shape: Shape, id: string) => {
@@ -690,7 +706,10 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   const moveStroke = (local: Point, pressure?: number, force = false) => {
     const { tool: active, eraserMode: eraser } = live.current;
     const now = performance.now();
-    if (!force && now - lastSample.current < SAMPLE_INTERVAL_MS) return;
+    if (!force && now - lastSample.current < SAMPLE_INTERVAL_MS) {
+      if (inkProbe.sink && draftRef.current?.points) inkProbe.sink.sample(false);
+      return;
+    }
     lastSample.current = now;
     const point = toPage(local);
 
@@ -713,7 +732,10 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     if (!current) return;
     if (current.points) {
       const end = current.points[current.points.length - 1];
-      if (end && Math.hypot(point.x - end[0], point.y - end[1]) < 0.0001) return;
+      if (end && Math.hypot(point.x - end[0], point.y - end[1]) < 0.0001) {
+        inkProbe.sink?.sample(false);
+        return;
+      }
     }
     let next: Shape;
     if (current.points) {
@@ -725,12 +747,15 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
         : [...current.points, [point.x, point.y] as [number, number]];
       const pressures = current.pressures
         ? (atLimit ? current.pressures.slice(0, -1) : current.pressures).concat(
-          pressure !== undefined && Number.isFinite(pressure)
-            ? Math.round(Math.max(0, Math.min(1, pressure)) * 100) / 100
-            : current.pressures[current.pressures.length - 1],
+          // Callers pass a mouse's or finger's raw pressure on release.
+          flatPressureStroke.current ? FLAT_PRESSURE
+            : pressure !== undefined && Number.isFinite(pressure)
+              ? Math.round(Math.max(0, Math.min(1, pressure)) * 100) / 100
+              : current.pressures[current.pressures.length - 1],
         )
         : undefined;
       next = { ...current, points, ...(pressures ? { pressures } : {}) };
+      inkProbe.sink?.sample(true);
     } else if (current.x1 !== undefined) {
       next = { ...current, x2: point.x, y2: point.y };
     } else {
@@ -763,12 +788,14 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     // appears. Merely sending "null" causes a visible gap on slow networks.
     onDraftChange?.(finished, strokeId, true);
     if (!finished) return;
+    if (finished.points) inkProbe.sink?.strokeEnd(finished.points.length);
     // Keep precisely the geometry already displayed under the Pencil.
     // Previously thinning at pen-up made the written glyph morph visibly.
     commitInk(finished, strokeId);
   };
 
   const cancelStroke = () => {
+    if (inkProbe.sink && draftRef.current?.points) inkProbe.sink.strokeEnd(0);
     onDraftChange?.(null, inkStrokeIdRef.current ?? undefined);
     inkStrokeIdRef.current = null;
     draftRef.current = null;
