@@ -115,6 +115,23 @@ public class SkillProgressShareService {
         return new ShareToken(token(shareId, version));
     }
 
+    /** Read an already enabled read-only share; never creates or re-enables it. */
+    @Transactional(readOnly = true)
+    public ShareToken existing(String boardId, UUID studentId, AuthenticatedUser caller) {
+        requireSigning();
+        requireVisibleStudent(caller, studentId);
+        boards.get(boardId);
+        ShareRow row = jdbc.query("""
+            SELECT id, version, enabled
+            FROM skill_progress_shares
+            WHERE student_id = ? AND board_id = ?
+            """, rs -> rs.next()
+                ? new ShareRow(rs.getObject("id", UUID.class), rs.getLong("version"), rs.getBoolean("enabled"))
+                : null, studentId, boardId);
+        if (row == null || !row.enabled()) throw notFound();
+        return new ShareToken(token(row.id(), row.version()));
+    }
+
     @Transactional
     public void revoke(String boardId, UUID studentId, AuthenticatedUser caller) {
         requireVisibleStudent(caller, studentId);
