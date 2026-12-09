@@ -147,11 +147,12 @@ public class SkillMasteryService {
         boolean exists = board.data().nodes().stream()
                 .anyMatch(n -> n.id().equals(skillId) && n.kind().equals("skill") && !n.archived());
         if (!exists) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Навык не найден или находится в архиве");
-        int previous = jdbc.query("""
+        Integer previous = jdbc.query("""
             SELECT mastery FROM student_skill_mastery
             WHERE student_id = ? AND board_id = ? AND skill_id = ?
-            """, rs -> rs.next() ? rs.getInt(1) : 0, studentId, boardId, skillId);
-        if (previous == mastery) return get(boardId, studentId, caller);
+            """, rs -> rs.next() ? rs.getInt(1) : null, studentId, boardId, skillId);
+        // An explicitly assessed zero is different from an unassessed skill.
+        if (previous != null && previous == mastery) return get(boardId, studentId, caller);
         jdbc.update("""
             INSERT INTO student_skill_mastery(student_id, board_id, skill_id, mastery, updated_at, updated_by)
             VALUES (?, ?, ?, ?, now(), ?)
@@ -162,7 +163,7 @@ public class SkillMasteryService {
             INSERT INTO student_skill_mastery_history(
                 student_id, board_id, skill_id, previous_mastery, mastery, updated_at, updated_by
             ) VALUES (?, ?, ?, ?, ?, now(), ?)
-            """, studentId, boardId, skillId, previous, mastery, caller.id());
+            """, studentId, boardId, skillId, previous == null ? 0 : previous, mastery, caller.id());
         return get(boardId, studentId, caller);
     }
 
