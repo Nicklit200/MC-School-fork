@@ -358,7 +358,7 @@ export function PrejoinPanel({
           <div className="prejoin__join-actions">
             <button type="button" className="prejoin__join"
               onClick={join}
-              disabled={joinDisabled || state === 'checking'}>
+              disabled={joinDisabled}>
               {hasMedia ? t('onlineClass.prejoin.join') : t('onlineClass.prejoin.joinWithoutDevices')}
             </button>
             <p className="prejoin__note">{t('onlineClass.prejoin.joinNote')}</p>
