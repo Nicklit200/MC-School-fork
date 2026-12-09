@@ -11,3 +11,30 @@
 .board-lab__error { color:#b42318; font-size:13px; width:100%; }
 .board-lab__board { flex:1 1 auto; min-height:0; }
 .board-lab__denied { padding:40px; text-align:center; }
+.board-lab__toggle--on { background:var(--bg, #f4f6f8); color:var(--text, #1f2933); }
+
+/* Instruments: a strip in normal flow between the header and the board. Its
+   height must not change while measuring, or the board would resize under the pen. */
+.board-lab__hud { flex:0 0 auto; padding:6px 14px 8px; border-bottom:1px solid var(--border, #dde3ea);
+  background:var(--surface, #fff); font-size:12px; line-height:1.25; }
+.board-lab__tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(168px, 1fr)); gap:6px; margin:0; }
+.board-lab__tile { min-width:0; padding:5px 8px; border:1px solid var(--border, #dde3ea); border-radius:8px; background:var(--bg, #f4f6f8); }
+.board-lab__tile--wide { grid-column:span 2; }
+.board-lab__tile dt { color:var(--muted, #66737f); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.board-lab__tile dd { margin:0; font-variant-numeric:tabular-nums; }
+.board-lab__tile-value { font-size:15px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.board-lab__tile-note { height:2.5em; overflow:hidden; color:var(--muted, #66737f); font-size:11px; }
+.board-lab__hud-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin-top:6px; }
+.board-lab__hud-actions .btn { padding:6px 10px; font-size:13px; }
+.board-lab__hud-divider { width:1px; height:20px; background:var(--border, #dde3ea); }
+.board-lab__hud-fill { display:inline-flex; align-items:center; gap:2px; color:var(--muted, #66737f); font-size:13px; font-weight:600; }
+.board-lab__hud-live { color:#b42318; }
+.board-lab__hud-off { opacity:.5; pointer-events:none; }
+.board-lab__hud-status { display:flex; flex-wrap:wrap; gap:2px 12px; min-height:1.25em; margin:4px 0 0;
+  color:var(--muted, #66737f); font-variant-numeric:tabular-nums; }
+.board-lab__hud-notice { color:var(--text, #1f2933); font-weight:600; }
+.board-lab__hud-hint { margin-left:auto; }
+.board-lab__hud-error { color:#b42318; font-weight:600; }
+.board-lab__hud-copy { margin-top:6px; }
+.board-lab__hud-copy p { margin:0 0 4px; }
+.board-lab__hud-copy textarea { display:block; width:100%; box-sizing:border-box; font:12px/1.3 ui-monospace, Menlo, monospace; }

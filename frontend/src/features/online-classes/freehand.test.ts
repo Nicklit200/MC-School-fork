@@ -181,3 +181,45 @@ describe('Perfect Freehand pen', () => {
     expect(context.closePath).toHaveBeenCalledOnce();
   });
 });
+
+describe('pen width without stylus pressure', () => {
+  // One 400px horizontal line on the 1000px page, sampled at the same hand
+  // speed at zoom 1 (6 page pixels apart) and at zoom 4 (1.5 page pixels apart).
+  const line = (spacing: number): [number, number][] =>
+    Array.from({ length: Math.round(400 / spacing) + 1 }, (_, index) => [(100 + index * spacing) / viewport.width, 0.2]);
+  const sparse = line(6);
+  const dense = line(1.5);
+  /** Thickness across the middle of the line, away from both caps. */
+  const thickness = (outline: number[][]) => {
+    const ys = outline.filter(([x]) => x >= 250 && x <= 350).map(([, y]) => y);
+    return Math.max(...ys) - Math.min(...ys);
+  };
+
+  it.each([0.002, 0.004, 0.008])('draws exactly the chosen width %s at any point spacing when every pressure is 0.5', (width) => {
+    const chosen = strokeWidthPixels(width, viewport, null);
+    for (const points of [sparse, dense]) {
+      const outline = penOutline({ points, width, pressures: Array(points.length).fill(0.5) }, viewport, null);
+      expect(thickness(outline)).toBeCloseTo(chosen, 6);
+      // The round caps are no wider than the line itself.
+      expect(bounds(outline).height).toBeCloseTo(chosen, 6);
+    }
+  });
+
+  it('keeps that width in proportion to the page when the page is enlarged', () => {
+    const enlarged = { width: 4000, height: 2400 };
+    const outline = penOutline({ points: dense, width: 0.004, pressures: Array(dense.length).fill(0.5) }, enlarged, null);
+    expect(bounds(outline).height).toBeCloseTo(strokeWidthPixels(0.004, enlarged, null), 6);
+    expect(strokeWidthPixels(0.004, enlarged, null)).toBeCloseTo(4 * strokeWidthPixels(0.004, viewport, null));
+  });
+
+  it('derives the width from point spacing when a stroke has no pressures', () => {
+    // Why a finger or mouse line changes with zoom: the simulated pressure
+    // depends on how far apart the points are relative to the stroke size.
+    const chosen = strokeWidthPixels(0.004, viewport, null);
+    const thin = thickness(penOutline({ points: sparse, width: 0.004 }, viewport, null));
+    const thick = thickness(penOutline({ points: dense, width: 0.004 }, viewport, null));
+    expect(thin / chosen).toBeCloseTo(0.45, 1);
+    expect(thick / chosen).toBeCloseTo(1.14, 1);
+    expect(thick / thin).toBeGreaterThan(2);
+  });
+});
