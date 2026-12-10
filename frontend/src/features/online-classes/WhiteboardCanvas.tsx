@@ -42,6 +42,7 @@ import { canvasBackingRatio } from './canvasBacking';
 import { wheelDeltaPixels, wheelZoomScale } from './wheelGesture';
 import { useDocumentCanvasViewport } from './useDocumentCanvasViewport';
 import type { DocumentRenderer } from '../notebook-camera/cameraModules';
+import { scheduleLiveBackgroundRedraw } from './liveBackgroundRedraw';
 import {
   createNotebookProjection,
   notebookCanvasSource,
@@ -437,9 +438,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     // A camera is just the normal board's animated background. Never redraw
     // the marks layer from a video tick, even when the paper is rectified.
     if (!active || !backgroundLive || !background || !layer) return;
-    const animation = new Konva.Animation(() => {}, layer);
-    animation.start();
-    return () => { animation.stop(); };
+    // Repaint once per new camera frame, not on every display refresh.
+    return scheduleLiveBackgroundRedraw(background, () => layer.batchDraw());
   }, [active, backgroundLive, background, Boolean(projection)]);
 
   useLayoutEffect(() => {

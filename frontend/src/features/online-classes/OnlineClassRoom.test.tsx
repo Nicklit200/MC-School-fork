@@ -1419,11 +1419,15 @@ describe('OnlineClassRoom', () => {
     expect(props.observedPage).toBeUndefined();
     expect(props.onSaveLessonDocuments).toBeUndefined();
     expect(notebookFixture.viewerProps.get('camera-u1').presentation).toBe('board');
-    expect(paper).toHaveAttribute('data-active', 'false');
+    // The teacher keeps the pupil's worksheet open next to the live camera.
+    expect(paper).toHaveAttribute('data-active', 'true');
+    expect(screen.getByRole('group', { name: 'Рабочая тетрадь: Alice' })).toContainElement(paper);
+    expect(screen.getByRole('group', { name: 'Камера тетради: Alice' })).toContainElement(camera);
     expect(await within(camera).findByRole('button', { name: 'Ответы' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Все ученики (2×2)' }));
     expect(screen.getByTestId('board-personal-u1-camera')).toBe(camera);
     expect(boardProps.filter(p => p.targetType === 'NOTEBOOK_CAMERA').at(-1)).toMatchObject({ canAnnotate: false, active: true, compactPreview: true });
+    expect(screen.getByTestId('board-personal-u1')).toHaveAttribute('data-active', 'false');
   });
 
   it('automatically opens the pupil’s private ordinary drawing surface on its first live camera frame', async () => {
@@ -1437,7 +1441,10 @@ describe('OnlineClassRoom', () => {
     const camera = await screen.findByTestId('board-personal-me-camera');
     expect(camera).toBeVisible(); expect(camera).toHaveAttribute('data-active', 'true');
     expect(screen.getByTestId('board-board-1')).toBe(shared); expect(shared).toHaveAttribute('data-active', 'false');
-    expect(screen.getByTestId('board-personal-me')).toHaveAttribute('data-active', 'false');
+    // The pupil's own worksheet stays on screen beside the camera.
+    expect(screen.getByTestId('board-personal-me')).toHaveAttribute('data-active', 'true');
+    expect(screen.getByTestId('board-personal-me')).toBeVisible();
+    expect(camera.closest('.online-class-room__main')).toHaveClass('online-class-room__main--notebook-split');
     expect(screen.getByRole('button', { name: 'Моя доска' })).toHaveAttribute('aria-pressed', 'true');
     const props = boardProps.filter(item => item.targetType === 'NOTEBOOK_CAMERA').at(-1)!;
     expect(props).toMatchObject({ targetId: 'personal-me', actorId: 'me', isHost: false, canAnnotate: true, active: true,
@@ -1482,11 +1489,13 @@ describe('OnlineClassRoom', () => {
     expect(camera).toBeVisible(); expect(camera).toHaveAttribute('data-active', 'true');
     emitPupilCamera('camera-me', null);
     expect(paper).toBeVisible(); expect(paper).toHaveAttribute('data-active', 'true');
+    expect(paper.closest('.online-class-room__main')).not.toHaveClass('online-class-room__main--notebook-split');
     expect(camera).not.toBeVisible(); expect(camera).toHaveAttribute('data-active', 'false');
     expect(boardProps.filter(item => item.targetType === 'NOTEBOOK_CAMERA').at(-1)!.liveBackground).toBeNull();
     emitPupilCamera('camera-me', source);
     expect(screen.getByTestId('board-personal-me-camera')).toBe(camera); expect(camera).toBeVisible();
-    expect(screen.getByTestId('board-personal-me')).toBe(paper); expect(paper).not.toBeVisible();
+    expect(screen.getByTestId('board-personal-me')).toBe(paper); expect(paper).toBeVisible();
+    expect(paper).toHaveAttribute('data-active', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Закрыть настройки' }));
     expect(camera).toBeVisible(); expect(camera).toHaveAttribute('data-active', 'true');
     expect(processor).not.toBeVisible(); expect(toggle).toHaveFocus();

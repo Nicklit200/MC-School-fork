@@ -8,7 +8,7 @@ import { DEFAULT_VIEW, screenToBoard, zoomAbout } from './boardView';
 
 const mock = vi.hoisted(() => ({
   stageProps: {} as Record<string, any>, imageProps: {} as Record<string, any>, rectProps: {} as Record<string, any>,
-  backgroundLayer: {}, stage: { toDataURL: vi.fn((_options: Record<string, any> = {}) => 'data:image/jpeg;base64,/9j/2Q=='),
+  backgroundLayer: { batchDraw: vi.fn() }, stage: { toDataURL: vi.fn((_options: Record<string, any> = {}) => 'data:image/jpeg;base64,/9j/2Q=='),
     width: () => mock.stageProps.width ?? 0, height: () => mock.stageProps.height ?? 0,
     draw: vi.fn(), getLayers: vi.fn(() => [] as any[]) },
   animations: [] as { layer: unknown; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }[],
@@ -473,20 +473,48 @@ describe('WhiteboardCanvas live background', () => {
     expect(mock.rectProps).toMatchObject({ x: 350, y: 150, width: 100, height: 50 });
     expect(getByTestId('camera-image').parentElement).toBe(getByTestId('background-layer'));
     expect(getByTestId('rectangle').parentElement).not.toBe(getByTestId('background-layer'));
-    expect(mock.animations[0].layer).toBe(mock.backgroundLayer); expect(mock.animations[0].start).toHaveBeenCalledOnce();
+    // The live camera repaints only its own background layer, never the ink layer.
+    expect(mock.backgroundLayer.batchDraw).toHaveBeenCalled(); expect(mock.animations).toHaveLength(0);
   });
 
-  it('stops live redraw while hidden, restarts on show/source change and releases animation on unmount', () => {
-    const video = document.createElement('video'), canvas = document.createElement('canvas');
+  it('repaints the camera once per new video frame, not on every display refresh, and stops when hidden or unmounted', () => {
+    const frames: (() => void)[] = [];
+    const cancelVideoFrameCallback = vi.fn();
+    const video = Object.assign(document.createElement('video'), {
+      requestVideoFrameCallback: vi.fn((callback: () => void) => { frames.push(callback); return frames.length; }),
+      cancelVideoFrameCallback,
+    });
+    const display = animationFrames();
+    const draws = () => mock.backgroundLayer.batchDraw.mock.calls.length;
     const { rerender, unmount } = render(<WhiteboardCanvas {...props} background={video} backgroundLive />);
-    const first = mock.animations[0];
+    const shown = draws();
+    expect(shown).toBeGreaterThan(0);
+    act(() => { frames.at(-1)!(); });
+    expect(draws()).toBe(shown + 1);
+    // Display refreshes without a new camera frame do not repaint the video.
+    display.flush(); display.flush();
+    expect(draws()).toBe(shown + 1);
+
     rerender(<WhiteboardCanvas {...props} background={video} backgroundLive active={false} />);
-    expect(first.stop).toHaveBeenCalledOnce(); expect(mock.animations).toHaveLength(1);
-    rerender(<WhiteboardCanvas {...props} background={video} backgroundLive />);
-    const second = mock.animations[1]; expect(second.start).toHaveBeenCalledOnce();
+    expect(cancelVideoFrameCallback).toHaveBeenCalled();
+    const hidden = draws();
+    act(() => { frames.at(-1)!(); });
+    expect(draws()).toBe(hidden);
+
+    // A canvas has no frame callback: it is repainted by a timer capped at 30 fps.
+    const canvas = document.createElement('canvas');
     rerender(<WhiteboardCanvas {...props} background={canvas} backgroundLive />);
-    expect(second.stop).toHaveBeenCalledOnce(); expect(mock.animations[2].start).toHaveBeenCalledOnce();
-    unmount(); expect(mock.animations[2].stop).toHaveBeenCalledOnce();
+    const canvasShown = draws();
+    display.flush();
+    expect(draws()).toBe(canvasShown + 1);
+    display.flush();
+    expect(draws()).toBe(canvasShown + 1);
+
+    unmount();
+    const released = draws();
+    display.flush();
+    expect(draws()).toBe(released);
+    expect(mock.animations).toHaveLength(0);
   });
 
   it('keeps static PDF backgrounds still and exports the whole stage in the requested format', () => {

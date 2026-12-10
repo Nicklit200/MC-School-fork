@@ -2124,3 +2124,42 @@
   background: #fff; color: #070a20; font: inherit; font-weight: 600; cursor: pointer;
 }
 .online-class-room__end-confirm > button.online-class-room__end-confirm-yes { background: #dc2626; border-color: #dc2626; color: #fff; }
+
+/* Notebook camera next to the worksheet: the worksheet stays on the left and the
+   live camera of the pupil's notebook is on the right. On a tall screen (an iPad
+   held upright) the two are stacked, worksheet on top. */
+.online-class-room__main--notebook-split {
+  flex-direction: row;
+  gap: 8px;
+}
+.online-class-room__main--notebook-split > .online-class-room__board:not([hidden]) {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+.student-workspace__content--split .student-workspace__board { right: calc(50% + 4px); }
+.student-workspace__content--split .student-workspace__camera-board { left: calc(50% + 4px); }
+@media (max-aspect-ratio: 1/1) {
+  .online-class-room__main--notebook-split { flex-direction: column; }
+  .online-class-room__main--notebook-split > .online-class-room__board:not([hidden]) { min-height: 0; }
+  .student-workspace__content--split .student-workspace__board { right: 0; bottom: calc(50% + 4px); }
+  .student-workspace__content--split .student-workspace__camera-board { left: 0; top: calc(50% + 4px); }
+}
+/* Side by side each board has only half the width. The teacher's worksheet
+   toolbar (with page and save buttons) would not fit with the large touch
+   buttons and its first tools would slide off the left edge. The toolbar's
+   own size rules are spread over several theme files, so the compact size
+   for this one layout is forced here. */
+@media (min-aspect-ratio: 1/1) {
+  :is(.online-class-room__main--notebook-split, .student-workspace__content--split) .whiteboard--original-v3.school-islands-board .whiteboard__topline { left: 6px; right: 6px; }
+  :is(.online-class-room__main--notebook-split, .student-workspace__content--split) .whiteboard--original-v3 .board-toolbar__island,
+  :is(.online-class-room__main--notebook-split, .student-workspace__content--split) .whiteboard--original-v3 .board-toolbar__island > *,
+  :is(.online-class-room__main--notebook-split, .student-workspace__content--split) .whiteboard--original-v3 .board-toolbar__quick-colors,
+  :is(.online-class-room__main--notebook-split, .student-workspace__content--split) .whiteboard--original-v3 .board-toolbar__primary-actions { gap: 0 !important; }
+  :is(.online-class-room__main--notebook-split, .student-workspace__content--split) .whiteboard--original-v3 .board-toolbar__island { padding: 4px !important; }
+  :is(.online-class-room__main--notebook-split, .student-workspace__content--split) .whiteboard--original-v3 .board-toolbar__island button:not(.board-toolbar__more-menu button) {
+    min-width: 32px !important; width: 32px !important; min-height: 36px !important; height: 36px !important;
+    margin: 0 !important; padding: 4px !important;
+  }
+  :is(.online-class-room__main--notebook-split, .student-workspace__content--split) .whiteboard--original-v3 .board-toolbar__divider { margin: 0 2px !important; }
+  :is(.online-class-room__main--notebook-split, .student-workspace__content--split) .whiteboard--original-v3 .board-toolbar__file-action { padding-left: 2px !important; margin-left: 0 !important; }
+}

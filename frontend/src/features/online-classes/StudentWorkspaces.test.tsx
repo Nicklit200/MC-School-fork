@@ -247,11 +247,47 @@ describe('pupil board and camera surfaces', () => {
     available('camera-p1', true);
     view.rerender(surface({ overview: false, activeBoard: personalBoardId('p1') }));
     expect(screen.getByTestId('camera-camera-p1')).toBe(processor);
-    expect(screen.queryByTestId('board-p1')).not.toBeInTheDocument();
+    // An open pupil shows the worksheet and the live notebook side by side.
+    expect(screen.getByTestId('board-p1').parentElement).not.toHaveAttribute('hidden');
+    expect(screen.getByTestId('camera-board-p1').parentElement).not.toHaveAttribute('hidden');
     view.rerender(surface({ visible: false, overview: false, activeBoard: 'board-1' }));
     expect(screen.getByTestId('camera-camera-p1')).toBe(processor);
     view.rerender(surface({ overview: false, activeBoard: personalBoardId('p1') }));
-    expect(within(screen.getByRole('region', { name: 'Работа ученика: Анна' })).queryByText('Доска')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Работа ученика: Анна' })).getByText('Доска p1')).toBeInTheDocument();
+  });
+
+  it('splits an open pupil into worksheet on the left and live camera on the right, but keeps overview tiles camera only', () => {
+    const view = render(surface({ overview: false, activeBoard: personalBoardId('p1') }));
+    const board = screen.getByTestId('board-p1');
+    expect(board.parentElement).not.toHaveAttribute('hidden');
+    expect(board).toHaveAttribute('data-active', 'true');
+    expect(board.parentElement!.parentElement).not.toHaveClass('student-workspace__content--split');
+
+    available('camera-p1', true);
+    const cameraBoard = screen.getByTestId('camera-board-p1');
+    const content = board.parentElement!.parentElement!;
+    expect(content).toHaveClass('student-workspace__content--split');
+    expect(board.parentElement).not.toHaveAttribute('hidden');
+    expect(board).toHaveAttribute('data-active', 'true');
+    expect(board.parentElement).toHaveAccessibleName('Рабочая тетрадь: Анна');
+    expect(cameraBoard.parentElement).not.toHaveAttribute('hidden');
+    expect(cameraBoard).toHaveAttribute('data-active', 'true');
+    expect(cameraBoard).toHaveAttribute('data-source', 'true');
+    expect(cameraBoard.parentElement).toHaveAccessibleName('Камера тетради: Анна');
+    // The worksheet is first in the document, so it is the left (or upper) half.
+    expect(board.parentElement!.compareDocumentPosition(cameraBoard.parentElement!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    view.rerender(surface());
+    expect(content).not.toHaveClass('student-workspace__content--split');
+    expect(board.parentElement).toHaveAttribute('hidden');
+    expect(board).toHaveAttribute('data-active', 'false');
+    expect(cameraBoard.parentElement).not.toHaveAttribute('hidden');
+
+    view.rerender(surface({ overview: false, activeBoard: personalBoardId('p1') }));
+    available('camera-p1', false);
+    expect(content).not.toHaveClass('student-workspace__content--split');
+    expect(board.parentElement).not.toHaveAttribute('hidden');
+    expect(cameraBoard.parentElement).toHaveAttribute('hidden');
   });
 
   it('can open a pupil beyond the four-person overview and never mixes their cameras', () => {

@@ -54,9 +54,13 @@ function StudentSurface({ student, camera, visible, compact, onOpen, onOverview,
   }
   const source = camera && video?.cameraId === camera.cameraId ? video.source : null;
   const hasVideo = Boolean(source && camera && media?.cameraId === camera.cameraId && media.available);
+  // With one pupil open, the worksheet stays on the left and the live notebook
+  // camera appears on the right. The small overview tiles keep showing only the
+  // camera, because two boards would not fit into a quarter of the screen.
+  const split = hasVideo && !compact;
   // A hidden viewer continues listening for the phone to start again. Switching
   // between the overview and one pupil only changes this same surface's layout.
-  const boardNeeded = visible && !hasVideo;
+  const boardNeeded = visible && (!hasVideo || split);
   if (boardNeeded && !boardVisited) setBoardVisited(true);
   if (visible && hasVideo && !cameraBoardVisited) setCameraBoardVisited(true);
 
@@ -80,11 +84,13 @@ function StudentSurface({ student, camera, visible, compact, onOpen, onOverview,
         : showOverview && <button type="button" onClick={onOverview}>Все ученики</button>}
       {checkStatus && <span role="status" className="student-workspace__check-status">{checkStatus}</span>}
     </div>
-    <div className="student-workspace__content">
-      {boardVisited && <div className="student-workspace__board" hidden={hasVideo}>
+    <div className={`student-workspace__content${split ? ' student-workspace__content--split' : ''}`}>
+      {boardVisited && <div className="student-workspace__board" hidden={hasVideo && !split}
+        role={split ? 'group' : undefined} aria-label={split ? `Рабочая тетрадь: ${student.displayName}` : undefined}>
         {renderBoard(student.userId, boardNeeded, compact, following)}
       </div>}
-      {cameraBoardVisited && <div className="student-workspace__camera-board" hidden={!hasVideo}>
+      {cameraBoardVisited && <div className="student-workspace__camera-board" hidden={!hasVideo}
+        role={split ? 'group' : undefined} aria-label={split ? `Камера тетради: ${student.displayName}` : undefined}>
         {renderCameraBoard(student.userId, visible && hasVideo, compact, hasVideo ? source : null, following)}
       </div>}
       {camera && <div className={`student-workspace__camera${hasVideo ? '' : ' student-workspace__camera--waiting'}`}>

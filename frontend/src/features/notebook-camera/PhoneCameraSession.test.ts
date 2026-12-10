@@ -257,11 +257,11 @@ function create(token: string | null = 'single-use-secret') {
   return { session, onStream, onStatus, onClaimed };
 }
 describe('phone camera lifecycle', () => {
-  it('requests only the rear camera and publishes a detail video track', async () => {
+  it('requests only the rear camera and publishes a smooth balanced video track by default', async () => {
     const { track, stream } = trackFixture(); mocks.getUserMedia.mockResolvedValue(stream);
     const { session, onClaimed } = create(); await session.start();
-    expect(mocks.getUserMedia).toHaveBeenCalledWith({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
-    expect(mocks.rooms[0].localParticipant.publishTrack).toHaveBeenCalledWith(track, expect.objectContaining({ simulcast: false, videoEncoding: { maxBitrate: 8000000, maxFramerate: 24 } }));
+    expect(mocks.getUserMedia).toHaveBeenCalledWith({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1080 } } });
+    expect(mocks.rooms[0].localParticipant.publishTrack).toHaveBeenCalledWith(track, expect.objectContaining({ simulcast: false, videoEncoding: { maxBitrate: 3000000, maxFramerate: 20 } }));
     expect(onClaimed).toHaveBeenCalledOnce();
     session.stop(); expect(track.stop).toHaveBeenCalled(); expect(mocks.rooms[0].disconnect).toHaveBeenCalled();
   });
@@ -295,12 +295,12 @@ describe('phone camera lifecycle', () => {
     const { session } = create(); await session.start(); session.stop(); await session.start();
     expect(mocks.claim).toHaveBeenCalledOnce(); expect(mocks.phoneConnection).toHaveBeenCalledWith('camera-1', 'phone-session');
   });
-  it('updates capture and sender bitrate/fps for economical quality', async () => {
+  it('updates capture and sender bitrate/fps when the teacher asks for full detail', async () => {
     const { track, stream } = trackFixture(); mocks.getUserMedia.mockResolvedValue(stream);
     const { session } = create(); await session.start(); const room = mocks.rooms[0];
-    room.handlers[RoomEvent.DataReceived](new TextEncoder().encode(JSON.stringify({ type: 'camera-control', requestId: 'request-1', action: 'quality', value: 'balanced' })), { identity: 'teacher-viewer' }, undefined, 'mindcrafti-notebook-camera');
-    await vi.waitFor(() => expect(room.sender.setParameters).toHaveBeenCalledWith({ encodings: [{ maxBitrate: 3000000, maxFramerate: 20 }], degradationPreference: 'maintain-resolution' }));
-    expect(track.applyConstraints).toHaveBeenCalledWith(expect.objectContaining({ width: { ideal: 1280 } }));
+    room.handlers[RoomEvent.DataReceived](new TextEncoder().encode(JSON.stringify({ type: 'camera-control', requestId: 'request-1', action: 'quality', value: 'detail' })), { identity: 'teacher-viewer' }, undefined, 'mindcrafti-notebook-camera');
+    await vi.waitFor(() => expect(room.sender.setParameters).toHaveBeenCalledWith({ encodings: [{ maxBitrate: 8000000, maxFramerate: 24 }], degradationPreference: 'maintain-resolution' }));
+    expect(track.applyConstraints).toHaveBeenCalledWith(expect.objectContaining({ width: { ideal: 1920 } }));
   });
   it('turns the camera off after the server revokes its session', async () => {
     vi.useFakeTimers(); const { track, stream } = trackFixture(); mocks.getUserMedia.mockResolvedValue(stream);

@@ -17,7 +17,11 @@ export class PhoneCameraSession {
   private validation: ReturnType<typeof setInterval> | undefined;
   private publishedTrack: LocalVideoTrack | null = null;
   private wakeLock: WakeLockSentinel | null = null;
-  private quality: CameraQuality = 'detail';
+  // 720p at 3 Mbit/s keeps handwriting readable and stays smooth on a home
+  // connection. Full HD at 8 Mbit/s goes up from the phone and back down to the
+  // pupil's own tablet on the same Wi-Fi, which made the picture stutter.
+  // Full detail can still be chosen in the notebook settings.
+  private quality: CameraQuality = 'balanced';
   private controlBusy = false;
   private devices: MediaDeviceInfo[] = [];
   private documentView: NotebookDocumentView | null = null;

@@ -668,6 +668,9 @@ function RoomBody({
   }, [sharing]);
 
   const showScreen = sharing && mainView === 'screen';
+  // Pupil view: worksheet on the left, live notebook camera on the right.
+  const ownNotebookSplit = Boolean(ownNotebook) && cameraBoardScope === notebookScope
+    && activeBoard === personalBoardId(currentUserId) && !showScreen;
   const showStudentWorkspaces = connection.host && activeBoard !== SHARED_BOARD_ID && !showScreen;
   const selectBoard = (boardId: string) => {
     audioRestore.current = true;
@@ -808,12 +811,13 @@ function RoomBody({
             <AnswersPanelResizer storageKey={`kolin:${currentUserId}`} videosOpen={videosOpen} side="right" panelId="kolin-panel"
               defaultWidth={360} label={language === 'DE' ? 'Breite von Kolyn ändern' : 'Изменить ширину Kolyn'} />
           </>)}
-        <div className="online-class-room__main" aria-busy={boardsFrozen}
+        <div className={`online-class-room__main${ownNotebookSplit ? ' online-class-room__main--notebook-split' : ''}`} aria-busy={boardsFrozen}
           ref={element => { if (element) element.inert = boardsFrozen; }}>
           {/* The board stays mounted while a screen is shown, so switching back
               returns to the same page, zoom, tool and marks. */}
           {boardsToShow.map((boardId) => {
-            const visible = boardId === activeBoard && !showScreen && !(ownNotebook && boardId === personalBoardId(currentUserId));
+            // The pupil's worksheet stays visible next to their notebook camera.
+            const visible = boardId === activeBoard && !showScreen;
             return (
               <div key={boardId} className="online-class-room__board" hidden={!visible}>
                 <Suspense fallback={null}>
