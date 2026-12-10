@@ -64,6 +64,8 @@ public class OwnerSameDayWorkbookService {
     @Value("${app.owner-morning-workbook.enabled:false}")
     private boolean enabled;
 
+    static final String NO_PUPIL_CONTEXT = "NO_PUPIL_CONTEXT";
+
     private record JobKey(UUID teacher, String event, UUID student) {}
     private record Candidate(AuthenticatedUser teacher, GroupLessonResponse lesson) {}
 
@@ -204,6 +206,15 @@ public class OwnerSameDayWorkbookService {
                 """, UUID.class, job.teacher(), job.event(), job.student(), claim);
             if (draftId == null) {
                 Map<String, Object> context = evidence.personalWorkbookGenerationContext(actor, job.event(), job.student());
+                // No plan, no previous lesson, no homework: nothing to build on, so no AI call and no retries.
+                if (!AiLessonPilotService.hasPupilLearningContext(context)) {
+                    LOG.info("Morning personal workbook skipped without pupil context teacher={} event={} student={}",
+                            job.teacher(), job.event(), job.student());
+                    finish(job, claim, "SKIPPED", NO_PUPIL_CONTEXT);
+                    if (allSettled(actor, lesson)) notifyTeacher(teacher, job.event(), "Тетради готовы",
+                            "Персональные тетради подготовлены. Для учеников без плана и прошлых уроков тетрадь не создавалась.");
+                    return;
+                }
                 String instruction = """
                     Create ONE personal mathematics workbook in German for exactly the pupil specified in context.
                     Use this pupil's current individual monthly plan first, group monthly plan as compatible context,
@@ -240,6 +251,8 @@ public class OwnerSameDayWorkbookService {
             // Notify once after the last pupil's personal pair is ready, not once per page.
             if (allReady(actor, lesson)) notifyTeacher(teacher, job.event(), "Тетради готовы",
                     "Персональные тетради и ответы для всех участников урока подготовлены.");
+            else if (allSettled(actor, lesson)) notifyTeacher(teacher, job.event(), "Тетради готовы",
+                    "Персональные тетради подготовлены. Для учеников без плана и прошлых уроков тетрадь не создавалась.");
         } catch (Exception ex) {
             if (Thread.currentThread().isInterrupted() || interrupted(ex)) {
                 db.update("""
@@ -290,7 +303,7 @@ public class OwnerSameDayWorkbookService {
         for (var row : db.queryForList("""
             SELECT student_id,state,error_code FROM morning_personal_workbook_jobs WHERE teacher_id=? AND event_id=?
             """, actor.id(), event)) jobs.put((UUID) row.get("student_id"), row);
-        int ready = 0, partial = 0, running = 0, queued = 0, failed = 0;
+        int ready = 0, partial = 0, running = 0, queued = 0, failed = 0, noContext = 0;
         String error = null;
         for (UUID pupil : roster) {
             if (withWorkbook.contains(pupil) && withAnswers.contains(pupil)) { ready++; continue; }
@@ -301,12 +314,11 @@ public class OwnerSameDayWorkbookService {
                 case "RUNNING" -> running++;
                 case "QUEUED" -> queued++;
                 case "FAILED" -> { failed++; if (row.get("error_code") != null) error = String.valueOf(row.get("error_code")); }
+                case "SKIPPED" -> { if (NO_PUPIL_CONTEXT.equals(row.get("error_code"))) noContext++; }
                 default -> { }
             }
         }
-        String state = roster.isEmpty() ? "NOT_ELIGIBLE"
-                : ready == roster.size() ? "SUCCEEDED" : running > 0 ? "RUNNING" : queued > 0 ? "QUEUED"
-                : failed > 0 ? "FAILED" : partial + ready == roster.size() ? "ALREADY_ATTACHED" : "NOT_STARTED";
+        String state = summaryState(roster.size(), ready, partial, running, queued, failed, noContext);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("enabled", enabled);
         result.put("eventId", event);
@@ -314,8 +326,27 @@ public class OwnerSameDayWorkbookService {
         result.put("participants", roster.size());
         result.put("ready", ready);
         result.put("protectedPartial", partial);
+        result.put("skippedNoContext", noContext);
         if (error != null) result.put("errorCode", error);
         return result;
+    }
+
+    static String summaryState(int participants, int ready, int partial, int running, int queued, int failed, int noContext) {
+        if (participants == 0) return "NOT_ELIGIBLE";
+        if (ready == participants) return "SUCCEEDED";
+        if (running > 0) return "RUNNING";
+        if (queued > 0) return "QUEUED";
+        if (failed > 0) return "FAILED";
+        if (partial + ready == participants) return "ALREADY_ATTACHED";
+        // Everyone else was skipped only because there was nothing to build a personal workbook on.
+        if (noContext > 0 && ready + partial + noContext == participants)
+            return ready + partial > 0 ? "PARTIAL_NO_CONTEXT" : "NO_CONTEXT";
+        return "NOT_STARTED";
+    }
+
+    /** Last job finished and at least one pupil got a workbook, the rest had no context. */
+    private boolean allSettled(AuthenticatedUser actor, GroupLessonResponse lesson) {
+        return "PARTIAL_NO_CONTEXT".equals(summarize(actor, lesson).get("state"));
     }
 
     private boolean allReady(AuthenticatedUser actor, GroupLessonResponse lesson) {

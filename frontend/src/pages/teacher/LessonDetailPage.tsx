@@ -39,6 +39,7 @@ type NoteGroup = {
 };
 
 const NICK_AI_PILOT_TEACHER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
+const NO_CONTEXT_HINT = 'У ученика пока нет плана на месяц, прошлого урока и сданной домашки, поэтому тетрадь не создавалась автоматически и токены не тратились. Загрузите тетрадь вручную или добавьте план на месяц.';
 
 function manualTranscript(preparation: LessonPreparation): string {
   // An explicit null means there is no manual transcript. Only older API
@@ -261,6 +262,8 @@ export function LessonDetailPage() {
         ? 'Сервер Mindcrafti готовит тетрадь и ответы для этого урока. Файлы появятся здесь автоматически.'
         : result.state === 'ALREADY_ATTACHED'
           ? 'Материалы уже прикреплены, повторная генерация не нужна.'
+          : result.state === 'NO_CONTEXT' || result.state === 'PARTIAL_NO_CONTEXT'
+            ? NO_CONTEXT_HINT
           : 'Генерация доступна только для предстоящих уроков на сегодня после 09:00.');
     } catch (e) {
       setError(toErrorMessage(e, t));
@@ -608,11 +611,16 @@ export function LessonDetailPage() {
                 : ownerWorkbook?.state === 'FAILED' ? 'Ошибка генерации. Можно повторить.'
                 : ownerWorkbook?.state === 'QUEUED' ? 'В очереди'
                 : ownerWorkbook?.state === 'RUNNING' ? 'Генерируется PDF'
+                : ownerWorkbook?.state === 'NO_CONTEXT' ? 'Не создавалась: нет контекста'
+                : ownerWorkbook?.state === 'PARTIAL_NO_CONTEXT' ? 'Готово, кроме учеников без контекста'
                 : preparation?.hasWorkbook || preparation?.hasAnswers ? 'Материалы уже прикреплены'
                 : ownerWorkbook?.enabled ? 'Ожидает генерации'
                 : 'Пилот пока выключен'}
             </span>
           </div>
+          {(ownerWorkbook?.state === 'NO_CONTEXT' || ownerWorkbook?.state === 'PARTIAL_NO_CONTEXT') && (
+            <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>{NO_CONTEXT_HINT}</p>
+          )}
           {ownerWorkbook?.state === 'FAILED' && (
             <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
               Нажмите «Создать сейчас», чтобы повторить попытку без дубликатов.

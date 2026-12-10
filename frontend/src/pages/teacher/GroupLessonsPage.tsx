@@ -559,6 +559,12 @@ export function GroupLessonsPage() {
                 <span className="muted">
                   {language === 'DE' ? 'Manuelle Erstellung ist nur vor dem heutigen Unterricht verfügbar.' : 'Создание доступно только до начала сегодняшнего урока.'}
                 </span>
+              ) : workbookJob?.state === 'NO_CONTEXT' || workbookJob?.state === 'PARTIAL_NO_CONTEXT' ? (
+                <span className="muted" role="status">
+                  {language === 'DE'
+                    ? 'Ohne Monatsplan, vorherige Stunde oder abgegebene Hausaufgabe wird kein persönliches Arbeitsheft automatisch erstellt.'
+                    : 'Без плана на месяц, прошлого урока и сданной домашки персональная тетрадь автоматически не создаётся.'}
+                </span>
               ) : workbookJob?.state === 'FAILED' ? (
                 <span className="muted" role="status">
                   {language === 'DE' ? 'Die Erstellung ist fehlgeschlagen. Sie können sie erneut starten.' : 'Генерация завершилась ошибкой. Нажмите «Повторить создание».'}

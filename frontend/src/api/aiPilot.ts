@@ -32,7 +32,10 @@ export type AiPilotSettings = {
 export type OwnerWorkbookStatus = {
   enabled: boolean;
   eventId: string;
-  state: 'NOT_STARTED' | 'NOT_ELIGIBLE' | 'ALREADY_ATTACHED' | 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'SKIPPED';
+  state: 'NOT_STARTED' | 'NOT_ELIGIBLE' | 'ALREADY_ATTACHED' | 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'SKIPPED'
+    | 'NO_CONTEXT' | 'PARTIAL_NO_CONTEXT';
+  /** Pupils skipped because they have no plan, previous lesson or homework yet. */
+  skippedNoContext?: number;
   updatedAt?: string;
 };
 
