@@ -6848,6 +6848,2253 @@
             "date": "2026-10-12",
             "note": "В диалоге разобраны слайды: Bereiche der grafischen Datenverarbeitung, Bildsynthese, Geschichte (Sketchpad), OpenGL/ES/OpenCL, Vulkan vs. OpenGL, Aufbau einer OpenGL-Anwendung, Grafikpipeline, Vertex/Fragment Shader, Fixed Function vs. Programmable Pipeline и GLSL. Последняя разобранная тема — Halt! Hat er eben Shader gesagt? Следующий шаг: GLSL-Beispiel / следующий слайд после Shader; проверить точный номер слайда по PDF. Навыки оценены как знакомство (20%), тест карточек ещё не пройден."
           }
+        },
+        {
+          "id": "exam-it-projektmanagement",
+          "title": "IT-Projektmanagement",
+          "weight": 1,
+          "sourceDocuments": [
+            {
+              "title": "PTMA_WiSe2026.pdf",
+              "type": "Vorlesungsskript / Folien",
+              "coverage": "397 PDF-Seiten; gedruckte Foliennummern 1–398 (Nr. 380 fehlt). Grundlagen, Vorgehensmodelle/Scrum, PMBOK, Tailoring, Stakeholder-, Integrations-, Inhalts- und Umfangs-, Termin-, Kosten-, Qualitäts-, Personal-, Kommunikations- und Risikomanagement.",
+              "note": "Prof. Dr. Peter Klutke, Hochschule Kempten, WiSe 2026/27. Klausur 90 Min., nur Taschenrechner; keine Prüfungsvorleistungen (PDF S. 4). Beschaffungsmanagement nur Überblick. Keine Altklausur vorliegend. Seitenangaben beziehen sich auf die tatsächlichen PDF-Seiten."
+            }
+          ],
+          "topics": [
+            {
+              "id": "ptma-intro",
+              "title": "Grundlagen des Projektmanagements"
+            },
+            {
+              "id": "ptma-models",
+              "title": "Vorgehensmodelle und Scrum"
+            },
+            {
+              "id": "ptma-pmbok",
+              "title": "PMBOK: Prozessmodell und Standards"
+            },
+            {
+              "id": "ptma-tailoring",
+              "title": "Tailoring im Projektmanagement"
+            },
+            {
+              "id": "ptma-stakeholders",
+              "title": "Stakeholdermanagement (PMBOK 13)"
+            },
+            {
+              "id": "ptma-business",
+              "title": "Integrationsmanagement: Problemfeldanalyse (PMBOK 4.1)"
+            },
+            {
+              "id": "ptma-integration",
+              "title": "Integrationsmanagement: Projektsteuerung (PMBOK 4)"
+            },
+            {
+              "id": "ptma-scope",
+              "title": "Inhalts- und Umfangsmanagement (PMBOK 5)"
+            },
+            {
+              "id": "ptma-schedule-network",
+              "title": "Terminmanagement: Vorgänge und Netzplan (PMBOK 6)"
+            },
+            {
+              "id": "ptma-schedule-estimation",
+              "title": "Terminmanagement: Ressourcen- und Aufwandsschätzung"
+            },
+            {
+              "id": "ptma-schedule-control",
+              "title": "Terminmanagement: Terminrechnung und Controlling"
+            },
+            {
+              "id": "ptma-cost",
+              "title": "Kostenmanagement und Earned Value (PMBOK 7)"
+            },
+            {
+              "id": "ptma-quality",
+              "title": "Qualitätsmanagement (PMBOK 8)"
+            },
+            {
+              "id": "ptma-people",
+              "title": "Personalmanagement (PMBOK 9)"
+            },
+            {
+              "id": "ptma-communication",
+              "title": "Kommunikationsmanagement (PMBOK 10)"
+            },
+            {
+              "id": "ptma-risk",
+              "title": "Risikomanagement (PMBOK 11)"
+            }
+          ],
+          "skills": [
+            {
+              "id": "ptma-intro-project",
+              "topicId": "ptma-intro",
+              "title": "Projekt und Betrieb unterscheiden",
+              "subtitle": "PDF S. 9–14",
+              "description": "Различать временный уникальный проект и непрерывную повторяющуюся эксплуатацию.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 0,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-intro-project-card-01",
+                  "question": "Was unterscheidet ein Projekt vom Betrieb?",
+                  "answer": "Ein Projekt ist zeitlich begrenzt und einmalig; der Betrieb ist fortlaufend und wiederholend.",
+                  "wrongAnswer1": "Ein Projekt ist immer eine Routinetätigkeit.",
+                  "wrongAnswer2": "Der Betrieb endet nach jedem einzelnen Ziel.",
+                  "wrongAnswer3": "Beide sind notwendigerweise zeitlich begrenzt.",
+                  "explanation": "Проект заканчивается после достижения цели, эксплуатация продолжается.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 9–14"
+                }
+              ]
+            },
+            {
+              "id": "ptma-intro-triangle",
+              "topicId": "ptma-intro",
+              "title": "Magisches Dreieck und Sechseck erklären",
+              "subtitle": "PDF S. 10",
+              "description": "Объяснять взаимосвязь качества, стоимости и времени, а также расширение до шести параметров.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 0,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-intro-triangle-card-01",
+                  "question": "Welche drei Parameter zeigt das magische Dreieck in der Vorlesung?",
+                  "answer": "Kosten, Zeit und Qualität.",
+                  "wrongAnswer1": "Personal, Kommunikation und Risiko.",
+                  "wrongAnswer2": "Umsatz, Gewinn und Steuern.",
+                  "wrongAnswer3": "Planung, Ausführung und Abschluss.",
+                  "explanation": "Изменение одного параметра может влиять на два других. Слайд 10.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 10"
+                }
+              ]
+            },
+            {
+              "id": "ptma-intro-success",
+              "topicId": "ptma-intro",
+              "title": "Erfolgsfaktoren und Ursachen von Projektproblemen",
+              "subtitle": "PDF S. 11–13",
+              "description": "Объяснять причины проблем IT-проектов и пользу управления сложностью, рисками и коммуникацией.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 0,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-intro-roles",
+              "topicId": "ptma-intro",
+              "title": "Projektrollen und Verantwortlichkeiten zuordnen",
+              "subtitle": "PDF S. 15",
+              "description": "Различать Auftraggeber, Projektleiter, Lenkungsausschuss, Projektteam и Programmmanager; распределять ответственность.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 255,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-intro-roles-card-01",
+                  "question": "Wer trägt die Verantwortung für das Erreichen der Projektziele?",
+                  "answer": "Der Projektleiter.",
+                  "wrongAnswer1": "Der Kunde allein.",
+                  "wrongAnswer2": "Jeder Lieferant einzeln.",
+                  "wrongAnswer3": "Der Programmmanager in jedem Fall.",
+                  "explanation": "Projektleiter отвечает за достижение целей; Auftraggeber формулирует требования и принимает результаты.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 15"
+                }
+              ]
+            },
+            {
+              "id": "ptma-models-methods",
+              "topicId": "ptma-models",
+              "title": "PM-Methoden von Vorgehensmodellen abgrenzen",
+              "subtitle": "PDF S. 16",
+              "description": "Различать методы управления проектом и модели создания продукта.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 610,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-models-methods-card-01",
+                  "question": "Was beschreibt ein Vorgehensmodell in der Softwareentwicklung?",
+                  "answer": "Die Abfolge der Tätigkeiten zur Produktherstellung.",
+                  "wrongAnswer1": "Nur die Ermittlung des Projektbudgets.",
+                  "wrongAnswer2": "Ausschließlich die Risikoklassifizierung.",
+                  "wrongAnswer3": "Nur die Zuständigkeit des Auftraggebers.",
+                  "explanation": "Vorgehensmodell относится к созданию продукта; PM-Methoden к управлению проектом.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 16"
+                }
+              ]
+            },
+            {
+              "id": "ptma-models-classic",
+              "topicId": "ptma-models",
+              "title": "Wasserfall- und V-Modell erklären",
+              "subtitle": "PDF S. 17",
+              "description": "Объяснять классический подход с целями SMART, фазами и контрольными точками.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 610,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-models-agile",
+              "topicId": "ptma-models",
+              "title": "Agile Grundidee und Sprints erklären",
+              "subtitle": "PDF S. 18–22",
+              "description": "Понимать итеративную разработку, сотрудничество Product Owner и команды, изменения между спринтами.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 610,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-models-manifest",
+              "topicId": "ptma-models",
+              "title": "Vier Werte des agilen Manifests erklären",
+              "subtitle": "PDF S. 19",
+              "description": "Понимать четыре приоритета Agile Manifest и применять их к проектной ситуации.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 865,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-models-manifest-card-01",
+                  "question": "Was hat nach dem agilen Manifest Vorrang vor umfassender Dokumentation?",
+                  "answer": "Funktionierende Software.",
+                  "wrongAnswer1": "Detaillierte Vertragsverhandlungen.",
+                  "wrongAnswer2": "Ein unveränderlicher Zeitplan.",
+                  "wrongAnswer3": "Vollständige Prozessbeschreibungen.",
+                  "explanation": "Работающий продукт важнее исчерпывающей документации. Документация при этом не исключается.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 19"
+                }
+              ]
+            },
+            {
+              "id": "ptma-models-selection",
+              "topicId": "ptma-models",
+              "title": "Klassisches oder agiles Vorgehen auswählen",
+              "subtitle": "PDF S. 23–24",
+              "description": "Выбирать подход по типу проекта, стабильности целей, составу команды, заказчику и требованиям к документации.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 865,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-pmbok-standards",
+              "topicId": "ptma-pmbok",
+              "title": "PMBOK, ICB, PRINCE2 und DIN einordnen",
+              "subtitle": "PDF S. 25–26",
+              "description": "Различать стандарты, знать, что курс ориентирован на PMBOK.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 1220,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-pmbok-process",
+              "topicId": "ptma-pmbok",
+              "title": "Eingangswerte, Werkzeuge und Ausgangswerte unterscheiden",
+              "subtitle": "PDF S. 27–28, 33",
+              "description": "Определять входные данные, методы и результаты процесса на конкретном примере.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 1220,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-pmbok-process-card-01",
+                  "question": "Aus welchen drei Bestandteilen wird ein PMBOK-Prozess beschrieben?",
+                  "answer": "Eingangswerte, Werkzeuge/Methoden und Ausgangswerte.",
+                  "wrongAnswer1": "Kosten, Qualität und Zeit.",
+                  "wrongAnswer2": "Projektleiter, Team und Kunde.",
+                  "wrongAnswer3": "Ziele, Risiken und Meilensteine.",
+                  "explanation": "Входы преобразуются методами в результаты. Слайды 27 и 33.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 27–28, 33"
+                }
+              ]
+            },
+            {
+              "id": "ptma-pmbok-pg",
+              "topicId": "ptma-pmbok",
+              "title": "Fünf Prozessgruppen zuordnen",
+              "subtitle": "PDF S. 29, 38–39",
+              "description": "Различать и объяснять Initiierung, Planung, Ausführung, Überwachung und Steuerung, Abschluss; понимать их взаимодействие.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 1220,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-pmbok-pg-card-01",
+                  "question": "Welche fünf Prozessgruppen werden in der Vorlesung behandelt?",
+                  "answer": "Initiierung, Planung, Ausführung, Überwachung und Steuerung, Abschluss.",
+                  "wrongAnswer1": "Analyse, Programmierung, Test, Wartung, Vertrieb.",
+                  "wrongAnswer2": "Kosten, Risiken, Personal, Zeit, Qualität.",
+                  "wrongAnswer3": "Initiierung, Beschaffung, Programmierung, Abnahme, Betrieb.",
+                  "explanation": "Это группы управленческих процессов, а не области знаний или фазы разработки.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 29, 38–39"
+                }
+              ]
+            },
+            {
+              "id": "ptma-pmbok-knowledge",
+              "topicId": "ptma-pmbok",
+              "title": "Wissensgebiete und PMBOK-Matrix lesen",
+              "subtitle": "PDF S. 30–32, 37",
+              "description": "Соотносить процессы с группами и областями знаний. Beschaffungsmanagement знать обзорно, поскольку подробно не рассматривается.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 1475,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-pmbok-knowledge-card-01",
+                  "question": "Welches PMBOK-Wissensgebiet wird laut Folie 30 nicht genauer behandelt?",
+                  "answer": "Beschaffungsmanagement.",
+                  "wrongAnswer1": "Terminmanagement.",
+                  "wrongAnswer2": "Risikomanagement.",
+                  "wrongAnswer3": "Integrationsmanagement.",
+                  "explanation": "По слайду 30 Beschaffungsmanagement исключено из подробного рассмотрения.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 30–32, 37"
+                }
+              ]
+            },
+            {
+              "id": "ptma-pmbok-flow",
+              "topicId": "ptma-pmbok",
+              "title": "Datenflussdiagramme interpretieren",
+              "subtitle": "PDF S. 34–36",
+              "description": "Читать связи процессов внутри и вне областей знаний, определять происхождение и использование документов.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 1475,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-tailoring-adapt",
+              "topicId": "ptma-tailoring",
+              "title": "Tailoring erklären und anwenden",
+              "subtitle": "PDF S. 40",
+              "description": "Объяснять адаптацию стандарта к проекту: добавление, усиление, сокращение или пропуск деятельности.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 1830,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-tailoring-adapt-card-01",
+                  "question": "Was bedeutet Tailoring im Projektmanagement?",
+                  "answer": "Anpassung der Projektmanagementmethoden an das aktuelle Projekt.",
+                  "wrongAnswer1": "Jeden Standard unverändert anwenden.",
+                  "wrongAnswer2": "Ausschließlich die Projektkosten senken.",
+                  "wrongAnswer3": "Alle Projektphasen durch Scrum ersetzen.",
+                  "explanation": "Управленческие действия подбираются под конкретный проект.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 40"
+                }
+              ]
+            },
+            {
+              "id": "ptma-tailoring-successfactors",
+              "topicId": "ptma-tailoring",
+              "title": "Tailoring anhand von Erfolgsfaktoren beurteilen",
+              "subtitle": "PDF S. 41–43",
+              "description": "Обосновывать осторожную адаптацию управления рисками, персоналом и межличностными аспектами; контролировать результаты.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 1830,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-stakeholders-identify",
+              "topicId": "ptma-stakeholders",
+              "title": "Stakeholder identifizieren",
+              "subtitle": "PDF S. 44–50",
+              "description": "Определять заинтересованные стороны, различать активных и пассивных, внутренних и внешних.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 2185,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-stakeholders-identify-card-01",
+                  "question": "Was kennzeichnet einen passiven Projektstakeholder?",
+                  "answer": "Seine Interessen können durch das Projekt beeinflusst werden, ohne dass er aktiv mitarbeitet.",
+                  "wrongAnswer1": "Er muss Mitglied des Entwicklerteams sein.",
+                  "wrongAnswer2": "Er ist immer der Auftraggeber.",
+                  "wrongAnswer3": "Er hat grundsätzlich keinerlei Bezug zum Projekt.",
+                  "explanation": "Пассивная сторона может испытывать влияние проекта, не участвуя непосредственно.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 44–50"
+                }
+              ]
+            },
+            {
+              "id": "ptma-stakeholders-strategy",
+              "topicId": "ptma-stakeholders",
+              "title": "Stakeholdermanagement-Strategie erklären",
+              "subtitle": "PDF S. 51",
+              "description": "Различать идентификацию, классификацию, план действий и мониторинг.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 2185,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-stakeholders-matrix",
+              "topicId": "ptma-stakeholders",
+              "title": "Stakeholder nach Macht und Interesse klassifizieren",
+              "subtitle": "PDF S. 52",
+              "description": "Строить матрицу влияния и заинтересованности с позитивным, негативным или нейтральным отношением.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 2185,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-stakeholders-matrix-card-01",
+                  "question": "Welche beiden Achsen verwendet die Stakeholdermatrix auf Folie 52?",
+                  "answer": "Macht und Betroffenheit/Interesse.",
+                  "wrongAnswer1": "Kosten und Zeit.",
+                  "wrongAnswer2": "Aufwand und Dauer.",
+                  "wrongAnswer3": "Qualität und Budget.",
+                  "explanation": "Матрица показывает власть/влияние и заинтересованность. Цветом обозначается отношение.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 52"
+                }
+              ]
+            },
+            {
+              "id": "ptma-stakeholders-register",
+              "topicId": "ptma-stakeholders",
+              "title": "Stakeholderregister und Aktionsplan erstellen",
+              "subtitle": "PDF S. 46, 53",
+              "description": "Составлять реестр с интересами, влиянием, ответственным за информирование, способом и частотой коммуникации.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 2440,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-business-decision",
+              "topicId": "ptma-business",
+              "title": "Problemfeldanalyse und Business Case erklären",
+              "subtitle": "PDF S. 54–59",
+              "description": "Определять, стоит ли запускать проект, исходя из задачи, рынка, стратегии и экономической целесообразности.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 2795,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-business-abc",
+              "topicId": "ptma-business",
+              "title": "ABC-Analyse durchführen",
+              "subtitle": "PDF S. 60–62",
+              "description": "Сортировать объекты, рассчитывать накопленные доли и классифицировать по значимости (границы примера лекции: 75 % и 90 %).",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 2795,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-business-abc-card-01",
+                  "question": "Welches Ziel verfolgt die ABC-Analyse?",
+                  "answer": "Objekte nach absteigender Bedeutung in A, B und C einteilen.",
+                  "wrongAnswer1": "Einen internen Zinssatz berechnen.",
+                  "wrongAnswer2": "Projektrollen verteilen.",
+                  "wrongAnswer3": "Terminpuffer eines Netzplans berechnen.",
+                  "explanation": "Метод помогает выделить наиболее значимые объекты среди многих.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 60–62"
+                }
+              ]
+            },
+            {
+              "id": "ptma-business-utility",
+              "topicId": "ptma-business",
+              "title": "Nutzwertanalyse: Kriterien paarweise gewichten",
+              "subtitle": "PDF S. 64–68",
+              "description": "Заполнять матрицу сравнения критериев 0/1/2, считать суммы строк и нормированные веса.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 2795,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-business-utility-card-01",
+                  "question": "Ein Kriterium hat Zeilensumme 6, die Gesamtsumme beträgt 30. Wie groß ist sein Gewichtungsfaktor?",
+                  "answer": "0,2 bzw. 20 %.",
+                  "wrongAnswer1": "5 bzw. 500 %.",
+                  "wrongAnswer2": "0,6 bzw. 60 %.",
+                  "wrongAnswer3": "0,3 bzw. 30 %.",
+                  "explanation": "Вес = сумма строки / общая сумма = 6 / 30 = 0,2. Слайд 68.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 64–68"
+                }
+              ]
+            },
+            {
+              "id": "ptma-business-utilitycalc",
+              "topicId": "ptma-business",
+              "title": "Nutzwertanalyse: Alternativen bewerten",
+              "subtitle": "PDF S. 69–71",
+              "description": "Определять Zielerreichungsfaktoren, вычислять частичные и суммарные Nutzwerte, строить рейтинг вариантов.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 3050,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-business-bsc",
+              "topicId": "ptma-business",
+              "title": "Balanced Scorecard verstehen",
+              "subtitle": "PDF S. 73–80",
+              "description": "Объяснять стратегические цели, перспективы, показатели и каскадирование целей в организации.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 3050,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-business-payback",
+              "topicId": "ptma-business",
+              "title": "Amortisationszeit und Break-Even berechnen",
+              "subtitle": "PDF S. 82–87",
+              "description": "Строить накопленный денежный поток и вычислять срок окупаемости линейной интерполяцией.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 3050,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-business-payback-card-01",
+                  "question": "Wann ist die Amortisationszeit erreicht?",
+                  "answer": "Wenn die kumulierten Einnahmen die kumulierten Kosten ausgleichen.",
+                  "wrongAnswer1": "Sobald das Projekt formal genehmigt ist.",
+                  "wrongAnswer2": "Wenn die erste Einnahme erfolgt.",
+                  "wrongAnswer3": "Wenn der interne Zinssatz maximal ist.",
+                  "explanation": "В точке окупаемости накопленный чистый поток равен нулю.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 82–87"
+                }
+              ]
+            },
+            {
+              "id": "ptma-business-present",
+              "topicId": "ptma-business",
+              "title": "Barwert und Auf-/Abzinsung berechnen",
+              "subtitle": "PDF S. 89–92",
+              "description": "Приводить денежные потоки прошлого и будущего к одной дате с использованием ставки.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 3305,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-business-present-card-01",
+                  "question": "Ein Betrag von 110 € wird in einem Jahr fällig. Wie hoch ist sein Barwert bei 10 % Zins?",
+                  "answer": "100 €.",
+                  "wrongAnswer1": "121 €.",
+                  "wrongAnswer2": "110 €.",
+                  "wrongAnswer3": "99 €.",
+                  "explanation": "Пример: 110 / 1,1 = 100. Будущий поток дисконтируется.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 89–92"
+                }
+              ]
+            },
+            {
+              "id": "ptma-business-npv",
+              "topicId": "ptma-business",
+              "title": "Kapitalwert eines Projekts berechnen",
+              "subtitle": "PDF S. 93–95",
+              "description": "Суммировать приведённые потоки и оценивать влияние процентной ставки.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 3305,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-business-npv-card-01",
+                  "question": "Wie wird der Kapitalwert eines Projekts bestimmt?",
+                  "answer": "Durch Addition aller auf einen Bezugszeitpunkt umgerechneten Nettozahlungen.",
+                  "wrongAnswer1": "Durch Addition aller Umsätze ohne Kosten.",
+                  "wrongAnswer2": "Durch Multiplikation der Investition mit der Projektdauer.",
+                  "wrongAnswer3": "Durch Division der Gesamtkosten durch die Mitarbeiterzahl.",
+                  "explanation": "Суммируются Barwerte денежных потоков; слайд 93.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 93–95"
+                }
+              ]
+            },
+            {
+              "id": "ptma-business-irr",
+              "topicId": "ptma-business",
+              "title": "Marginalrendite / internen Zinssatz bestimmen",
+              "subtitle": "PDF S. 97–106",
+              "description": "Находить ставку, при которой Kapitalwert равен нулю; интерпретировать и сравнивать результаты.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 3305,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-business-irr-card-01",
+                  "question": "Was ist die Marginalrendite eines Projekts?",
+                  "answer": "Der interne Zinssatz, bei dem der Kapitalwert null wird.",
+                  "wrongAnswer1": "Der Zinssatz, bei dem der Umsatz maximal wird.",
+                  "wrongAnswer2": "Der Anteil der Personalkosten am Umsatz.",
+                  "wrongAnswer3": "Die Differenz zwischen Plan- und Ist-Kosten.",
+                  "explanation": "Marginalrendite соответствует нулевому Kapitalwert.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 97–106"
+                }
+              ]
+            },
+            {
+              "id": "ptma-integration-charter",
+              "topicId": "ptma-integration",
+              "title": "IT-Projektantrag und IT-Projektauftrag unterscheiden",
+              "subtitle": "PDF S. 108–110",
+              "description": "Различать заявку и формальное поручение, задающее права и обязанности.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 3660,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-integration-plan",
+              "topicId": "ptma-integration",
+              "title": "Integrationsprozesse und Projektmanagementplan zuordnen",
+              "subtitle": "PDF S. 55–57, 111–112",
+              "description": "Разбирать связи проектного поручения, планирования, исполнения, контроля и завершения.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 3660,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-integration-change",
+              "topicId": "ptma-integration",
+              "title": "Integrierte Änderungssteuerung durchführen",
+              "subtitle": "PDF S. 112–114",
+              "description": "Описывать порядок регистрации, оценки, решения, приоритизации и документирования изменений.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 3660,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-integration-change-card-01",
+                  "question": "Wozu dient die integrierte Änderungssteuerung?",
+                  "answer": "Änderungswünsche bewerten, entscheiden, dokumentieren und genehmigte Änderungen koordinieren.",
+                  "wrongAnswer1": "Jede Änderung automatisch genehmigen.",
+                  "wrongAnswer2": "Alle Änderungen grundsätzlich verbieten.",
+                  "wrongAnswer3": "Ausschließlich den Quellcode speichern.",
+                  "explanation": "Изменения должны оцениваться и отслеживаться, а не приниматься автоматически.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 112–114"
+                }
+              ]
+            },
+            {
+              "id": "ptma-integration-config",
+              "topicId": "ptma-integration",
+              "title": "Konfigurationsmanagement erklären",
+              "subtitle": "PDF S. 115",
+              "description": "Объяснять управление версиями компонентов и документов, отслеживание состава и изменений.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 3915,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-integration-close",
+              "topicId": "ptma-integration",
+              "title": "Projekt- oder Phasenabschlussanalyse durchführen",
+              "subtitle": "PDF S. 116–122",
+              "description": "Различать приёмку, анализ результатов, извлечение Lessons Learned и завершение проекта.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 3915,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-scope-requirements",
+              "topicId": "ptma-scope",
+              "title": "Anforderungen sammeln und analysieren",
+              "subtitle": "PDF S. 123–134",
+              "description": "Выявлять, описывать и проверять требования с учётом интересов заказчика и пользователей.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 4270,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-scope-tools",
+              "topicId": "ptma-scope",
+              "title": "Werkzeuge der Anforderungsanalyse auswählen",
+              "subtitle": "PDF S. 135–136",
+              "description": "Выбирать подходящий метод выявления требований для проектной ситуации.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 4270,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-scope-lasten",
+              "topicId": "ptma-scope",
+              "title": "Lastenheft erstellen und priorisieren",
+              "subtitle": "PDF S. 137",
+              "description": "Формулировать цели заказчика и требования с приоритетами.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 4270,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-scope-lasten-card-01",
+                  "question": "Was dokumentiert ein Lastenheft?",
+                  "answer": "Ziele und Anforderungen des Auftraggebers.",
+                  "wrongAnswer1": "Nur die konkrete technische Realisierung.",
+                  "wrongAnswer2": "Nur die Ist-Kosten des Projekts.",
+                  "wrongAnswer3": "Nur die Namen der Projektmitarbeiter.",
+                  "explanation": "Lastenheft описывает, что требуется заказчику.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 137"
+                }
+              ]
+            },
+            {
+              "id": "ptma-scope-scope",
+              "topicId": "ptma-scope",
+              "title": "Richtigen Funktionsumfang bestimmen",
+              "subtitle": "PDF S. 138–140",
+              "description": "Определять границы функциональности и сопоставлять пользу, стоимость и потребности.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 4525,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-scope-pflichten",
+              "topicId": "ptma-scope",
+              "title": "Lastenheft und Pflichtenheft unterscheiden",
+              "subtitle": "PDF S. 141–143",
+              "description": "Различать требования Auftraggeber и описание реализации Auftragnehmer; понимать роль согласования.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 4525,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-scope-pflichten-card-01",
+                  "question": "Wer erarbeitet das Pflichtenheft auf Grundlage des Lastenheftes?",
+                  "answer": "Der Auftragnehmer.",
+                  "wrongAnswer1": "Ausschließlich der Auftraggeber.",
+                  "wrongAnswer2": "Nur der Betriebsrat.",
+                  "wrongAnswer3": "Der Lieferant ohne Bezug zum Projekt.",
+                  "explanation": "Pflichtenheft описывает план реализации требований заказчика.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 141–143"
+                }
+              ]
+            },
+            {
+              "id": "ptma-scope-wbs",
+              "topicId": "ptma-scope",
+              "title": "Projektstrukturplan (PSP / WBS) erstellen",
+              "subtitle": "PDF S. 144–154",
+              "description": "Декомпозировать проект в иерархические задачи и Arbeitspakete, назначать уникальные ID и ответственность.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 4525,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-scope-wbs-card-01",
+                  "question": "Wie heißen die Blätter im Projektstrukturplan?",
+                  "answer": "Arbeitspakete.",
+                  "wrongAnswer1": "Meilensteine.",
+                  "wrongAnswer2": "Prozessgruppen.",
+                  "wrongAnswer3": "Stakeholder.",
+                  "explanation": "Конечные элементы PSP — пакеты работ; внутренние узлы — Teilaufgaben.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 144–154"
+                }
+              ]
+            },
+            {
+              "id": "ptma-scope-baseline",
+              "topicId": "ptma-scope",
+              "title": "Inhalts- und Umfangsbasisplan erklären",
+              "subtitle": "PDF S. 155–156",
+              "description": "Назвать Pflichtenheft, PSP и PSP-Verzeichnis, объяснить назначение базового плана.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 4780,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-scope-baseline-card-01",
+                  "question": "Welche Dokumente gehören laut Vorlesung zum Inhalts- und Umfangsbasisplan?",
+                  "answer": "Pflichtenheft, PSP und PSP-Verzeichnis.",
+                  "wrongAnswer1": "Risikoregister, Terminplan und Kostenschätzung.",
+                  "wrongAnswer2": "Lastenheft, Ampelbericht und Rechnung.",
+                  "wrongAnswer3": "Stakeholderregister, Notfallplan und Backlog.",
+                  "explanation": "Слайд 155 задаёт три компонента базового плана содержания и объёма.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 155–156"
+                }
+              ]
+            },
+            {
+              "id": "ptma-schedule-network-activities",
+              "topicId": "ptma-schedule-network",
+              "title": "Vorgänge und Meilensteine definieren",
+              "subtitle": "PDF S. 157–163",
+              "description": "Различать работы и контрольные точки с нулевой длительностью.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 5135,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-schedule-network-activities-card-01",
+                  "question": "Welche Dauer hat ein Meilenstein?",
+                  "answer": "Null.",
+                  "wrongAnswer1": "Immer einen Arbeitstag.",
+                  "wrongAnswer2": "Die Dauer des längsten Vorgangs.",
+                  "wrongAnswer3": "Die Hälfte der Projektdauer.",
+                  "explanation": "Meilenstein — момент решения или контроля, а не сама работа.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 157–163"
+                }
+              ]
+            },
+            {
+              "id": "ptma-schedule-network-network",
+              "topicId": "ptma-schedule-network",
+              "title": "Netzplantechnik und Balkendiagramm unterscheiden",
+              "subtitle": "PDF S. 164–168",
+              "description": "Представлять план работ сетью зависимостей или диаграммой Ганта.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 5135,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-network-dependencies",
+              "topicId": "ptma-schedule-network",
+              "title": "Zwingende und präferenzielle Abhängigkeiten modellieren",
+              "subtitle": "PDF S. 169–177",
+              "description": "Различать обязательные и предпочтительные зависимости, моделировать последовательности работ.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 5135,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-network-cpm",
+              "topicId": "ptma-schedule-network",
+              "title": "CPM-Netzplan aufstellen",
+              "subtitle": "PDF S. 178–180, 230–240",
+              "description": "Строить Vorgangspfeilnetz, рассчитывать сроки, резервы и критический путь по примерам курса.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 5390,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-network-mpm",
+              "topicId": "ptma-schedule-network",
+              "title": "MPM-Netzplan aufstellen",
+              "subtitle": "PDF S. 181–185, 241–258",
+              "description": "Строить Vorgangsknotennetz и рассчитывать ранние и поздние даты, резервы и критические работы.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 5390,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-network-complexity",
+              "topicId": "ptma-schedule-network",
+              "title": "Netzplanstruktur und Verflechtungszahl beurteilen",
+              "subtitle": "PDF S. 186–190",
+              "description": "Оценивать связанность, стандартные сети и структурирование большого сетевого плана.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 5390,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-estimation-resources",
+              "topicId": "ptma-schedule-estimation",
+              "title": "Ressourcen für Vorgänge schätzen",
+              "subtitle": "PDF S. 191–193",
+              "description": "Определять ресурсы, необходимые для выполнения работ.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 5745,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-estimation-effort",
+              "topicId": "ptma-schedule-estimation",
+              "title": "Aufwand und Dauer unterscheiden",
+              "subtitle": "PDF S. 194–201",
+              "description": "Различать трудоёмкость и календарную длительность; понимать факторы и ограничения оценки.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 5745,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-estimation-multiplier",
+              "topicId": "ptma-schedule-estimation",
+              "title": "Multiplikatormethode anwenden",
+              "subtitle": "PDF S. 202–203",
+              "description": "Использовать множители для оценки трудоёмкости по примерам лекции.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 5745,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-estimation-percentage",
+              "topicId": "ptma-schedule-estimation",
+              "title": "Prozentsatzmethode anwenden",
+              "subtitle": "PDF S. 204–207",
+              "description": "Вычислять оценки по процентным соотношениям частей проекта.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 6000,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-estimation-expert",
+              "topicId": "ptma-schedule-estimation",
+              "title": "Expertenschätzung: Einzel- und Mehrfachbefragung",
+              "subtitle": "PDF S. 208–211",
+              "description": "Сравнивать оценку одним экспертом и опрос нескольких экспертов.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 6000,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-estimation-meeting",
+              "topicId": "ptma-schedule-estimation",
+              "title": "Schätzklausur durchführen",
+              "subtitle": "PDF S. 212–221",
+              "description": "Понимать процедуру совместной экспертной оценки и согласования результатов.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 6000,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-estimation-delphi",
+              "topicId": "ptma-schedule-estimation",
+              "title": "Delphi-Methode erklären",
+              "subtitle": "PDF S. 222–223",
+              "description": "Объяснять итеративное получение и сближение независимых экспертных оценок.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 6255,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-estimation-pert",
+              "topicId": "ptma-schedule-estimation",
+              "title": "Drei-Punkt-Schätzung (PERT) anwenden",
+              "subtitle": "PDF S. 224–225",
+              "description": "Вычислять оценку на основе оптимистического, наиболее вероятного и пессимистического вариантов по формуле лекции.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 6255,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-control-duration",
+              "topicId": "ptma-schedule-control",
+              "title": "Projekt- und Entwicklungsdauer bestimmen",
+              "subtitle": "PDF S. 226–229",
+              "description": "Определять длительность с учётом зависимостей и ресурсов.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 6610,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-control-forwardback",
+              "topicId": "ptma-schedule-control",
+              "title": "Vorwärts- und Rückwärtsrechnung durchführen",
+              "subtitle": "PDF S. 230–258",
+              "description": "Практически выполнять прямой и обратный расчёт сети CPM/MPM, проверять даты и критический путь.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 6610,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-control-errors",
+              "topicId": "ptma-schedule-control",
+              "title": "Einheiten und Fehler in der Terminrechnung erkennen",
+              "subtitle": "PDF S. 259–262",
+              "description": "Выбирать единицы времени, находить типичные ошибки сетевых вычислений.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 6610,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-control-resourceplan",
+              "topicId": "ptma-schedule-control",
+              "title": "Terminplanung der Ressourcen durchführen",
+              "subtitle": "PDF S. 263–276",
+              "description": "Анализировать график нагрузки, согласовывать доступность ресурсов и сроки работ.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 6865,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-control-accelerate",
+              "topicId": "ptma-schedule-control",
+              "title": "Terminbeschleunigung beurteilen",
+              "subtitle": "PDF S. 277",
+              "description": "Обосновывать меры ускорения проекта с учётом ограничений.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 6865,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-control-monitor",
+              "topicId": "ptma-schedule-control",
+              "title": "Termincontrolling organisieren",
+              "subtitle": "PDF S. 278–280",
+              "description": "Собирать фактические данные по пакетам работ и использовать их для управления сроками.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 6865,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-schedule-control-mta",
+              "topicId": "ptma-schedule-control",
+              "title": "Meilensteintrendanalyse (MTA) auswerten",
+              "subtitle": "PDF S. 281–282",
+              "description": "Читать тренды прогнозируемых дат контрольных точек и выявлять задержки.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 7120,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-cost-estimate",
+              "topicId": "ptma-cost",
+              "title": "Kosten schätzen und Budget zuordnen",
+              "subtitle": "PDF S. 283–287",
+              "description": "Различать оценки стоимости, бюджет и управление отклонениями.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 7475,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-cost-eva",
+              "topicId": "ptma-cost",
+              "title": "Earned Value Methode: Voraussetzungen erklären",
+              "subtitle": "PDF S. 288–290",
+              "description": "Объяснять зачем нужны PSP, оценки ресурсов и регулярные отчёты о выполнении.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 7475,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-cost-eva-card-01",
+                  "question": "Was ermöglicht die Earned Value Methode?",
+                  "answer": "Frühzeitige Prognosen zu Projektkosten und Terminen.",
+                  "wrongAnswer1": "Die automatische Identifikation aller Stakeholder.",
+                  "wrongAnswer2": "Die Erstellung eines Pflichtenhefts ohne Anforderungen.",
+                  "wrongAnswer3": "Die Berechnung einer ABC-Klassifizierung.",
+                  "explanation": "Метод связывает достигнутый объём работы, затраты и план для прогнозов.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 288–290"
+                }
+              ]
+            },
+            {
+              "id": "ptma-cost-values",
+              "topicId": "ptma-cost",
+              "title": "Planwert, Fertigstellungswert und Ist-Kosten bestimmen",
+              "subtitle": "PDF S. 289–296",
+              "description": "Рассчитывать и интерпретировать исходные показатели Earned Value по условиям задачи.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 7475,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-cost-variance",
+              "topicId": "ptma-cost",
+              "title": "Kosten- und Terminabweichungen berechnen",
+              "subtitle": "PDF S. 289–303",
+              "description": "Вычислять отклонения и показатели эффективности, интерпретировать их по обозначениям лекции.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 7730,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-cost-forecast",
+              "topicId": "ptma-cost",
+              "title": "Projektkosten und Termine mit Earned Value prognostizieren",
+              "subtitle": "PDF S. 297–304",
+              "description": "Использовать Earned Value для прогнозирования затрат и сроков завершения по примерам лекции.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 7730,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-quality-quality",
+              "topicId": "ptma-quality",
+              "title": "Qualität und Qualitätsmanagement erklären",
+              "subtitle": "PDF S. 305–308",
+              "description": "Связывать качество с требованиями, целями, проектом и продуктом.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 8085,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-quality-quality-card-01",
+                  "question": "Was bedeutet Qualität nach der Vorlesung?",
+                  "answer": "Der Grad, zu dem ein Objekt Anforderungen erfüllt.",
+                  "wrongAnswer1": "Die reine Anzahl seiner Funktionen.",
+                  "wrongAnswer2": "Der höchste Preis eines Produkts.",
+                  "wrongAnswer3": "Die maximale Projektdauer.",
+                  "explanation": "Качество определяется степенью соответствия требованиям.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 305–308"
+                }
+              ]
+            },
+            {
+              "id": "ptma-quality-pdca",
+              "topicId": "ptma-quality",
+              "title": "PDCA-Zyklus anwenden",
+              "subtitle": "PDF S. 309",
+              "description": "Различать Plan, Do, Check, Act и применять цикл улучшений.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 8085,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-quality-pdca-card-01",
+                  "question": "Wofür steht PDCA?",
+                  "answer": "Plan, Do, Check, Act.",
+                  "wrongAnswer1": "Project, Design, Cost, Approval.",
+                  "wrongAnswer2": "Plan, Develop, Control, Archive.",
+                  "wrongAnswer3": "People, Data, Code, Analysis.",
+                  "explanation": "Цикл: спланировать, выполнить, проверить, улучшить.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 309"
+                }
+              ]
+            },
+            {
+              "id": "ptma-quality-costs",
+              "topicId": "ptma-quality",
+              "title": "Qualitätskosten unterscheiden",
+              "subtitle": "PDF S. 310",
+              "description": "Различать виды затрат на качество и последствия дефектов.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 8085,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-quality-tasks",
+              "topicId": "ptma-quality",
+              "title": "Qualitätsplanung, -sicherung und -lenkung abgrenzen",
+              "subtitle": "PDF S. 311",
+              "description": "Распределять задачи управления качеством по процессам.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 8340,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-quality-chart",
+              "topicId": "ptma-quality",
+              "title": "Qualitätsregelkarte interpretieren",
+              "subtitle": "PDF S. 312",
+              "description": "Читать контрольную карту и выявлять отклонения.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 8340,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-quality-ishikawa",
+              "topicId": "ptma-quality",
+              "title": "Ishikawa-Diagramm erstellen",
+              "subtitle": "PDF S. 313",
+              "description": "Структурировать возможные причины проблемы качества в причинно-следственной диаграмме.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 8340,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-people-organization",
+              "topicId": "ptma-people",
+              "title": "Projektorganisationsformen vergleichen",
+              "subtitle": "PDF S. 314–324",
+              "description": "Сравнивать Linien-, Stabs-, Matrix-, Auftrags-, reine Projektorganisation и Chef-Programmiererteam.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 8695,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-people-staff",
+              "topicId": "ptma-people",
+              "title": "Personalbedarf und Bedarfsdeckung planen",
+              "subtitle": "PDF S. 325–332",
+              "description": "Оценивать потребность в персонале, доступность и динамику производительности.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 8695,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-people-responsibility",
+              "topicId": "ptma-people",
+              "title": "Personal im Projekt organisieren",
+              "subtitle": "PDF S. 333–334",
+              "description": "Распределять роли, задачи и ответственность.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 8695,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-people-team",
+              "topicId": "ptma-people",
+              "title": "Projektteam zusammenstellen",
+              "subtitle": "PDF S. 335–336",
+              "description": "Выбирать состав команды с учётом требований и взаимодействия участников.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 8950,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-people-johari",
+              "topicId": "ptma-people",
+              "title": "Johari-Fenster erklären",
+              "subtitle": "PDF S. 337",
+              "description": "Объяснять области открытого, скрытого, слепого и неизвестного знания о себе.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 8950,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-people-tuckman",
+              "topicId": "ptma-people",
+              "title": "Teamentwicklung nach Tuckman erklären",
+              "subtitle": "PDF S. 338",
+              "description": "Объяснять стадии развития команды и соответствующее поведение руководителя.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 8950,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-people-culture",
+              "topicId": "ptma-people",
+              "title": "Teamentwicklung: Maßnahmen, Regeln und Fehlerkultur",
+              "subtitle": "PDF S. 339–341",
+              "description": "Предлагать правила команды и конструктивную работу с ошибками.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 9205,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-people-teamroles",
+              "topicId": "ptma-people",
+              "title": "Teamrollen und Kommunikation im Projekt",
+              "subtitle": "PDF S. 342–344",
+              "description": "Распознавать командные роли и способы организации взаимодействия.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 9205,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-people-manager",
+              "topicId": "ptma-people",
+              "title": "Rolle des Projektmanagers bei der Teamentwicklung",
+              "subtitle": "PDF S. 345–346",
+              "description": "Объяснять влияние руководителя проекта на команду, взаимодействие и заинтересованные стороны.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 9205,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-communication-plan",
+              "topicId": "ptma-communication",
+              "title": "Projektkommunikation und Besprechungsarten planen",
+              "subtitle": "PDF S. 347–352",
+              "description": "Выбирать формат встречи, участников и цели в зависимости от задачи.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 9560,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-communication-meeting",
+              "topicId": "ptma-communication",
+              "title": "Besprechungen vorbereiten und durchführen",
+              "subtitle": "PDF S. 353–355",
+              "description": "Планировать повестку, проведение и завершение встреч.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 9560,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-communication-minutes",
+              "topicId": "ptma-communication",
+              "title": "Besprechungen mit Aufgabenlisten protokollieren",
+              "subtitle": "PDF S. 356",
+              "description": "Фиксировать решения, ответственных и сроки выполнения.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 9560,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-communication-report",
+              "topicId": "ptma-communication",
+              "title": "Projektleistungsbericht und Ampelbericht erstellen",
+              "subtitle": "PDF S. 357–360",
+              "description": "Структурировать отчёт о статусе, мерах и необходимых решениях для руководства.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 9815,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-risk-process",
+              "topicId": "ptma-risk",
+              "title": "Risikomanagementprozess erklären",
+              "subtitle": "PDF S. 361–370",
+              "description": "Описывать планирование, выявление, анализ, меры и контроль рисков.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 10170,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-risk-identify",
+              "topicId": "ptma-risk",
+              "title": "Risiken identifizieren und kategorisieren",
+              "subtitle": "PDF S. 371–373",
+              "description": "Выявлять источники рисков и классифицировать их.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 10170,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-risk-qualitative",
+              "topicId": "ptma-risk",
+              "title": "Qualitative Risikoanalyse und Risikoportfolio erstellen",
+              "subtitle": "PDF S. 374–384",
+              "description": "Оценивать вероятность и последствия по категориям, строить портфель рисков.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 10170,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-risk-expected",
+              "topicId": "ptma-risk",
+              "title": "Quantitative Risikoanalyse: Risikowert berechnen",
+              "subtitle": "PDF S. 375–378",
+              "description": "Вычислять ожидаемый ущерб как вероятность, умноженную на размер ущерба.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 10425,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-risk-expected-card-01",
+                  "question": "Ein Risiko hat eine Eintrittswahrscheinlichkeit von 20 % und einen Schaden von 85.000 €. Wie hoch ist der Risikowert?",
+                  "answer": "17.000 €.",
+                  "wrongAnswer1": "85.000 €.",
+                  "wrongAnswer2": "4.250 €.",
+                  "wrongAnswer3": "68.000 €.",
+                  "explanation": "Ожидаемый ущерб = 0,2 × 85.000 € = 17.000 €. Слайды 377–378.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 375–378"
+                }
+              ]
+            },
+            {
+              "id": "ptma-risk-tree",
+              "topicId": "ptma-risk",
+              "title": "Risiko-Erwartungswert im Wahrscheinlichkeitsbaum berechnen",
+              "subtitle": "PDF S. 378–379",
+              "description": "Рассчитывать ожидаемый ущерб по ветвям дерева вероятностей, в том числе условным.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 10425,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-risk-tree-card-01",
+                  "question": "Ein Risiko tritt mit 5 % ein. Bei Eintritt entstehen mit 25 % Wahrscheinlichkeit 20.000 €, sonst 4.000 € Schaden. Wie hoch ist der Erwartungswert insgesamt?",
+                  "answer": "400 €.",
+                  "wrongAnswer1": "8.000 €.",
+                  "wrongAnswer2": "1.000 €.",
+                  "wrongAnswer3": "5.000 €.",
+                  "explanation": "При наступлении средний ущерб = 0,25 × 20.000 + 0,75 × 4.000 = 8.000 €. Общий Erwartungswert = 0,05 × 8.000 = 400 €.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 378–379"
+                }
+              ]
+            },
+            {
+              "id": "ptma-risk-strategies",
+              "topicId": "ptma-risk",
+              "title": "Risikobewältigungsmaßnahmen auswählen",
+              "subtitle": "PDF S. 385–387",
+              "description": "Различать избегание, принятие, передачу, страхование и ограничение риска; разделять профилактику и уменьшение ущерба.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 10425,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              },
+              "flashcards": [
+                {
+                  "id": "ptma-risk-strategies-card-01",
+                  "question": "Worin besteht der Unterschied zwischen Risikoverhütung und Risikominderung?",
+                  "answer": "Risikoverhütung senkt die Eintrittswahrscheinlichkeit; Risikominderung senkt negative Auswirkungen.",
+                  "wrongAnswer1": "Beide senken ausschließlich den Kaufpreis.",
+                  "wrongAnswer2": "Risikoverhütung vergrößert die Auswirkungen.",
+                  "wrongAnswer3": "Risikominderung bedeutet immer vollständige Vermeidung.",
+                  "explanation": "Профилактика снижает вероятность, меры уменьшения ущерба снижают последствия.",
+                  "source": "PTMA_WiSe2026.pdf, PDF S. 385–387"
+                }
+              ]
+            },
+            {
+              "id": "ptma-risk-evaluation",
+              "topicId": "ptma-risk",
+              "title": "Wirtschaftlichkeit von Maßnahmen und Restrisiko bewerten",
+              "subtitle": "PDF S. 388–392",
+              "description": "Оценивать стоимость мер, остаточный риск и экономический эффект, читать матрицу SHA.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 0,
+              "y": 10680,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-risk-emergency",
+              "topicId": "ptma-risk",
+              "title": "Notfallmanagement und Notfallhandbuch planen",
+              "subtitle": "PDF S. 393",
+              "description": "Определять структуру аварийной организации, мер профилактики и планов реагирования.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 310,
+              "y": 10680,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            },
+            {
+              "id": "ptma-risk-controlling",
+              "topicId": "ptma-risk",
+              "title": "Risiko-Controlling und Risk Review Board erklären",
+              "subtitle": "PDF S. 394–397",
+              "description": "Контролировать актуальность рисков, эффективность мер, резервы и отчётность.",
+              "mastery": 0,
+              "weight": 1,
+              "lastUpdated": null,
+              "x": 620,
+              "y": 10680,
+              "evidence": [],
+              "review": {
+                "repetition": 0,
+                "dueDate": null,
+                "lastResult": null
+              }
+            }
+          ],
+          "relations": [
+            {
+              "from": "ptma-intro-project",
+              "to": "ptma-intro-roles"
+            },
+            {
+              "from": "ptma-pmbok-process",
+              "to": "ptma-pmbok-flow"
+            },
+            {
+              "from": "ptma-stakeholders-identify",
+              "to": "ptma-stakeholders-matrix"
+            },
+            {
+              "from": "ptma-stakeholders-matrix",
+              "to": "ptma-stakeholders-register"
+            },
+            {
+              "from": "ptma-business-utility",
+              "to": "ptma-business-utilitycalc"
+            },
+            {
+              "from": "ptma-business-present",
+              "to": "ptma-business-npv"
+            },
+            {
+              "from": "ptma-business-npv",
+              "to": "ptma-business-irr"
+            },
+            {
+              "from": "ptma-scope-requirements",
+              "to": "ptma-scope-lasten"
+            },
+            {
+              "from": "ptma-scope-lasten",
+              "to": "ptma-scope-pflichten"
+            },
+            {
+              "from": "ptma-scope-pflichten",
+              "to": "ptma-scope-wbs"
+            },
+            {
+              "from": "ptma-scope-wbs",
+              "to": "ptma-scope-baseline"
+            },
+            {
+              "from": "ptma-schedule-network-dependencies",
+              "to": "ptma-schedule-network-cpm"
+            },
+            {
+              "from": "ptma-schedule-network-dependencies",
+              "to": "ptma-schedule-network-mpm"
+            },
+            {
+              "from": "ptma-schedule-network-cpm",
+              "to": "ptma-schedule-control-forwardback"
+            },
+            {
+              "from": "ptma-schedule-network-mpm",
+              "to": "ptma-schedule-control-forwardback"
+            },
+            {
+              "from": "ptma-cost-eva",
+              "to": "ptma-cost-values"
+            },
+            {
+              "from": "ptma-cost-values",
+              "to": "ptma-cost-variance"
+            },
+            {
+              "from": "ptma-cost-variance",
+              "to": "ptma-cost-forecast"
+            },
+            {
+              "from": "ptma-risk-identify",
+              "to": "ptma-risk-qualitative"
+            },
+            {
+              "from": "ptma-risk-expected",
+              "to": "ptma-risk-tree"
+            },
+            {
+              "from": "ptma-risk-qualitative",
+              "to": "ptma-risk-strategies"
+            },
+            {
+              "from": "ptma-risk-tree",
+              "to": "ptma-risk-evaluation"
+            },
+            {
+              "from": "ptma-risk-strategies",
+              "to": "ptma-risk-evaluation"
+            },
+            {
+              "from": "ptma-risk-evaluation",
+              "to": "ptma-risk-controlling"
+            }
+          ],
+          "learningCheckpoint": {
+            "document": "PTMA_WiSe2026.pdf",
+            "page": 1,
+            "totalPages": 397,
+            "lastExplainedPage": 0,
+            "pagesToRevisit": [],
+            "topic": "Einführung",
+            "date": "2026-12-10",
+            "note": "Материалы импортированы. Обучение ещё не началось; освоение и повторения не засчитаны."
+          }
         }
       ]
     }
