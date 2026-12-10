@@ -20,6 +20,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -312,13 +313,34 @@ public class McpHomeworkSeriesService {
                 }
 
                 if (existingDates.get(student.getId()).contains(date)) {
+                    boolean createAdditional = false;
                     if ("student".equals(target.type())) {
-                        Homework existingHomework = homeworkRepository
+                        List<Homework> sameDay = homeworkRepository
                                 .findAllByStudentIdOrderByStartDateDescCreatedAtDesc(student.getId()).stream()
                                 .filter(homework -> homework.hasWorksheet() && homework.getStartDate().equals(date))
-                                .findFirst()
-                                .orElse(null);
-                        if (existingHomework != null && !existingHomework.isSubmitted()) {
+                                .toList();
+
+                        if (days == 1) {
+                            // A retry of the identical PDF is not a new assignment, regardless of its filename.
+                            Homework identical = sameDay.stream()
+                                    .filter(homework -> Arrays.equals(homework.getWorksheetPdf(), pdf.bytes()))
+                                    .findFirst()
+                                    .orElse(null);
+                            if (identical != null) {
+                                row.put("status", "skipped_existing");
+                                row.put("homeworkId", identical.getId().toString());
+                                skipped++;
+                                assignments.add(row);
+                                continue;
+                            }
+
+                            // One-day, individual uploads can be supplementary practice after a submission.
+                            // Preserve every existing worksheet and submission; never replace the submitted PDF.
+                            createAdditional = sameDay.stream().anyMatch(Homework::isSubmitted);
+                        }
+
+                        Homework existingHomework = sameDay.isEmpty() ? null : sameDay.get(0);
+                        if (!createAdditional && existingHomework != null && !existingHomework.isSubmitted()) {
                             homeworkPdfService.uploadWorksheet(
                                     teacher,
                                     existingHomework.getId(),
@@ -330,10 +352,13 @@ public class McpHomeworkSeriesService {
                             continue;
                         }
                     }
-                    row.put("status", "skipped_existing");
-                    skipped++;
-                    assignments.add(row);
-                    continue;
+                    // Regular multi-day series and group uploads retain their existing deduplication rules.
+                    if (!createAdditional) {
+                        row.put("status", "skipped_existing");
+                        skipped++;
+                        assignments.add(row);
+                        continue;
+                    }
                 }
 
                 HomeworkResponse homework = homeworkPdfService.createWorksheetHomework(
