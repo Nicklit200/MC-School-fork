@@ -56,7 +56,7 @@ export function OnlineClassPage() {
     automaticRetries.current = 0;
   }, [classId]);
   useEffect(() => {
-    if (!hasDisconnected || session.phase !== 'disconnected' || !connectedBeforeDrop
+    if (!hasDisconnected || !(session.phase === 'disconnected' || (session.phase === 'failed' && automaticRetries.current > 0)) || !connectedBeforeDrop
         || session.onlineClass?.status !== 'LIVE' || automaticRetries.current >= 2
         || ![null, '0', '3', '9', '14', '15'].includes(disconnectReason)) return;
     const timer = window.setTimeout(() => {

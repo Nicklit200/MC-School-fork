@@ -98,6 +98,16 @@ class KolinClassDiagnosticsServiceTest {
         verify(events).deleteByRecordedAtBefore(clock.instant().minus(java.time.Duration.ofDays(7)));
     }
 
+    @Test void acceptsSanitizedMediaLossAndReconnectEvents() {
+        when(access.requireAdmitted(pupil,room.getId())).thenReturn(room);
+        service.report(pupil,room.getId(),"MEDIA_AUDIO_PACKET_LOSS",null,5,45);
+        service.report(pupil,room.getId(),"CONNECTION_LOST",14,null,null);
+        var captor = org.mockito.ArgumentCaptor.forClass(KolinDiagnosticEvent.class);
+        verify(events,times(2)).save(captor.capture());
+        assertThat(captor.getAllValues()).extracting(KolinDiagnosticEvent::getCategory)
+            .containsExactly("MEDIA_AUDIO_PACKET_LOSS","CONNECTION_LOST");
+    }
+
     @Test void deniesDiagnosticsForOtherTeachersOrOutsidersWithoutReadingMedia() {
         var outsider = new AuthenticatedUser(other.getId(),other.getEmail(),Role.STUDENT);
         when(access.requireHost(host,room.getId())).thenThrow(

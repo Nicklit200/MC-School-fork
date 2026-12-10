@@ -83,7 +83,7 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
       const track = publication?.track;
       // Only restart a previously published, still-unmuted, ended track.
       // Never publish missing tracks or unmute a user/teacher-muted microphone automatically.
-      if (!track || publication.isMuted || track.mediaStreamTrack.readyState !== 'ended') return;
+      if (!publication || !track || publication.isMuted || track.mediaStreamTrack.readyState !== 'ended') return;
       const now = Date.now();
       if (now - (lastRecovery.get(source) ?? -Infinity) < 30000) return;
       lastRecovery.set(source, now);
@@ -117,10 +117,10 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
     const connected = () => { void initialize(); check(); };
     const reconnecting = () => report('MEDIA_RECONNECTING');
     const reconnected = () => { report('MEDIA_RECONNECTED'); void initialize(); snapshot(); check(); };
-    const deviceError = () => {
+    const deviceError = (_error: Error, kind?: MediaDeviceKind) => {
       report('MEDIA_DEVICES');
-      if (participant.lastMicrophoneError) report('MEDIA_MIC_CAPTURE_FAILED');
-      if (participant.lastCameraError) report('MEDIA_CAMERA_CAPTURE_FAILED');
+      if (kind === 'audioinput') report('MEDIA_MIC_CAPTURE_FAILED');
+      if (kind === 'videoinput') report('MEDIA_CAMERA_CAPTURE_FAILED');
       check();
     };
     const subscriptionFailed = (sid: string, remote: Participant) => {
@@ -161,6 +161,7 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
     };
     room.on(RoomEvent.Connected, connected);
     room.on(RoomEvent.Reconnecting, reconnecting);
+    room.on(RoomEvent.SignalReconnecting, reconnecting);
     room.on(RoomEvent.Reconnected, reconnected);
     room.on(RoomEvent.LocalTrackPublished, published);
     room.on(RoomEvent.LocalTrackUnpublished, unpublished);
@@ -179,6 +180,7 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
       window.clearInterval(statsTimer);
       room.off(RoomEvent.Connected, connected);
       room.off(RoomEvent.Reconnecting, reconnecting);
+      room.off(RoomEvent.SignalReconnecting, reconnecting);
       room.off(RoomEvent.Reconnected, reconnected);
       room.off(RoomEvent.LocalTrackPublished, published);
       room.off(RoomEvent.LocalTrackUnpublished, unpublished);
