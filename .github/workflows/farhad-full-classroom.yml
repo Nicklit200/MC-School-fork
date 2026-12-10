@@ -54,6 +54,9 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - name: Download the Maven wrapper distribution (retried; a failed download is not a test result)
+        working-directory: backend
+        run: for attempt in 1 2 3 4; do ./mvnw -B -q -v && exit 0; sleep $((attempt * 15)); done; exit 1
       - name: Compile full backend
         working-directory: backend
         run: ./mvnw -B -ntp -DskipTests package

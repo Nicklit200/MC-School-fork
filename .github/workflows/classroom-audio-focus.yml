@@ -19,6 +19,9 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - name: Download the Maven wrapper distribution (retried; a failed download is not a test result)
+        working-directory: backend
+        run: for attempt in 1 2 3 4; do ./mvnw -B -q -v && exit 0; sleep $((attempt * 15)); done; exit 1
       - working-directory: backend
         run: ./mvnw -B -ntp '-Dtest=OnlineClassAudioFocusServiceTest,OnlineClassAudioFocusAuthorizationTest,LiveKitMediaProviderTest,KolinClassDiagnosticsServiceTest' test
   live-audio:
@@ -35,13 +38,16 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm test -- src/features/online-classes/audioFocus.test.ts src/features/online-classes/useClassAudioFocus.test.tsx src/features/online-classes/OnlineClassRoom.test.tsx src/features/online-classes/ClassroomMediaGuard.test.ts src/pages/online-classes/OnlineClassPage.test.tsx src/features/online-classes/MicrophoneRecoveryControl.test.tsx
+      - run: npm test -- src/features/online-classes/audioFocus.test.ts src/features/online-classes/useClassAudioFocus.test.tsx src/features/online-classes/OnlineClassRoom.test.tsx src/features/online-classes/ClassroomMediaGuard.test.ts src/pages/online-classes/OnlineClassPage.test.tsx src/features/online-classes/MicrophoneRecoveryControl.test.tsx src/features/online-classes/liveKitRoomLifecycle.test.tsx src/features/online-classes/useClassSession.test.ts src/features/online-classes/PrejoinPanel.test.tsx
       - run: npm run build
       - run: npm install --no-save @playwright/test
       - run: npx playwright install --with-deps chromium
       - name: Start isolated local SFU
         run: docker run -d --rm --name audio-focus-sfu --network host -v "$PWD/e2e/livekit-audio.yaml:/etc/livekit-audio.yaml:ro" livekit/livekit-server:v1.13.11 --dev --config /etc/livekit-audio.yaml --node-ip 127.0.0.1
       - run: npx playwright test --config=playwright.audio-focus.config.mjs
+      # Real-SFU evidence: two-way audio across resume/full reconnect. The control
+      # runs must pass; the runs that repeat room.connect() document the old defect.
+      - run: npx playwright test --config=playwright.reconnect-race.config.mjs
       - if: failure()
         run: docker logs audio-focus-sfu
       - if: failure()
