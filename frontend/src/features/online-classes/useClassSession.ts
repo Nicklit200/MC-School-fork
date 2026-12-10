@@ -81,6 +81,10 @@ export function useClassSession(classId: string | undefined): ClassSession {
   const loadSequence = useRef(0);
   const mounted = useRef(true);
   const waitTimer = useRef<number | undefined>(undefined);
+  // The media session is independent of the 2 s status poll: while a token is
+  // held, only a confirmed ENDED/CANCELLED status may drop it.
+  const connectionHeld = useRef(false);
+  connectionHeld.current = connection !== null;
 
   const stopWaiting = useCallback(() => {
     window.clearTimeout(waitTimer.current);
@@ -116,6 +120,9 @@ export function useClassSession(classId: string | undefined): ClassSession {
       }
     } catch (error) {
       if (!mounted.current || sequence !== loadSequence.current || terminal.current) return;
+      // A transient 403/404/409/5xx (deploy, proxy, auth refresh) must not switch
+      // the page to an error screen and unmount the live LiveKit room.
+      if (connectionHeld.current) return;
       const mapped = phaseForError(error);
       setPhase(mapped.phase);
       setErrorMessage(mapped.message);

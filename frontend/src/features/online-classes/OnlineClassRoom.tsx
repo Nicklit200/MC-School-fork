@@ -20,7 +20,7 @@ import {
   useTracks,
 } from '@livekit/components-react';
 import '@livekit/components-styles';
-import { ConnectionState, Track } from 'livekit-client';
+import { ConnectionState, Track, type DisconnectReason } from 'livekit-client';
 import { useI18n } from '../../i18n/I18nContext';
 import type { ClassFeatureState, OnlineClassConnection } from '../../api/onlineClasses';
 import { ChatPanel } from './ChatPanel';
@@ -39,6 +39,9 @@ import { AnswersPanelResizer } from './AnswersPanelResizer';
 import { CameraColumn } from './CameraColumn';
 import { MicrophoneRecoveryControl } from './MicrophoneRecoveryControl';
 import { ClassroomMediaGuard } from './ClassroomMediaGuard';
+import { useStableHandler } from './useStableHandler';
+
+const ROOM_OPTIONS = { adaptiveStream: true, dynacast: true } as const;
 import { CaptionsPanel } from './CaptionsPanel';
 import { RecordingControls } from './RecordingControls';
 import { TranscriptionControls } from './TranscriptionControls';
@@ -1088,6 +1091,35 @@ export function OnlineClassRoom({
 }) {
   const connectedSinceMount = useRef(false);
   const initialChoice = useRef(initialMedia);
+  const handleConnected = useStableHandler(() => {
+    connectedSinceMount.current = true;
+  });
+  const handleError = useStableHandler((error: Error) => {
+    // Send a category only, never the provider's raw potentially sensitive
+    // error message, token or room URL to the page.
+    const category = categorizeLiveKitError(error);
+    onMediaError?.(category);
+    const incident = ({
+      authorization: 'MEDIA_AUTHORIZATION',
+      signaling: 'MEDIA_SIGNALING',
+      network: 'MEDIA_NETWORK',
+      devices: 'MEDIA_DEVICES',
+      unknown: 'MEDIA_UNKNOWN',
+    } as const)[category];
+    reportKolinDiagnostic(classId, incident);
+  });
+  const handleDisconnected = useStableHandler((reason?: DisconnectReason) => {
+    // Code 0 means UNKNOWN, not a confirmed network or permission error.
+    // Track whether LiveKit ever reached connected state for diagnosis.
+    const reasonCode = typeof reason === 'number' && reason >= 0 && reason <= 255 ? reason : undefined;
+    if (typeof onlineClassesApi.reportDiagnostic === 'function') {
+      void onlineClassesApi.reportDiagnostic(classId, 'CONNECTION_LOST', { reasonCode }).catch(() => undefined);
+    }
+    onConnectionLost(reason == null ? undefined : String(reason), connectedSinceMount.current);
+  });
+  const handleMediaStateChanged = useStableHandler((choice: import('./PrejoinPanel').PrejoinChoice) => {
+    onMediaStateChanged?.(choice);
+  });
   // Unreleased board behaviour only for the owner, and only if enabled in /board-lab.
   const [boardPreview] = useState(() => lessonBoardPreview(currentUserId));
   return (
@@ -1102,38 +1134,18 @@ export function OnlineClassRoom({
       audio={false}
       // Adaptive streaming and dynacast keep classroom video stable on weak
       // school networks instead of chasing maximum resolution.
-      options={{ adaptiveStream: true, dynacast: true }}
-      onConnected={() => {
-        connectedSinceMount.current = true;
-      }}
-      onError={(error) => {
-        // Send a category only, never the provider's raw potentially sensitive
-        // error message, token or room URL to the page.
-        const category = categorizeLiveKitError(error);
-        onMediaError?.(category);
-        const incident = ({
-          authorization: 'MEDIA_AUTHORIZATION',
-          signaling: 'MEDIA_SIGNALING',
-          network: 'MEDIA_NETWORK',
-          devices: 'MEDIA_DEVICES',
-          unknown: 'MEDIA_UNKNOWN',
-        } as const)[category];
-        reportKolinDiagnostic(classId, incident);
-      }}
-      onDisconnected={(reason) => {
-        // Code 0 means UNKNOWN, not a confirmed network or permission error.
-        // Track whether LiveKit ever reached connected state for diagnosis.
-        const reasonCode = typeof reason === 'number' && reason >= 0 && reason <= 255 ? reason : undefined;
-        if (typeof onlineClassesApi.reportDiagnostic === 'function') {
-          void onlineClassesApi.reportDiagnostic(classId, 'CONNECTION_LOST', { reasonCode }).catch(() => undefined);
-        }
-        onConnectionLost(reason == null ? undefined : String(reason), connectedSinceMount.current);
-      }}
+      options={ROOM_OPTIONS}
+      // Every callback must keep its identity: LiveKitRoom re-runs room.connect()
+      // when onError changes, and Room.connect() does not short-circuit while
+      // Reconnecting. The page re-renders every 2 s (lesson status polling).
+      onConnected={handleConnected}
+      onError={handleError}
+      onDisconnected={handleDisconnected}
       data-lk-theme="default"
       className="online-class-room online-class-room--original-v3"
     >
       <ClassroomMediaGuard classId={classId} initialMedia={initialChoice.current}
-        onMediaStateChanged={onMediaStateChanged} />
+        onMediaStateChanged={handleMediaStateChanged} />
       <RoomBody
         classId={classId}
         lessonTitle={lessonTitle}
