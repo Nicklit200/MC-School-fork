@@ -55,6 +55,13 @@ export function OnlineClassPage() {
   useEffect(() => {
     automaticRetries.current = 0;
   }, [classId]);
+  // The retry budget protects against a loop, not against a long lesson: after
+  // a minute of stable connection the next outage gets fresh attempts again.
+  useEffect(() => {
+    if (session.phase !== 'connected') return;
+    const timer = window.setTimeout(() => { automaticRetries.current = 0; }, 60000);
+    return () => window.clearTimeout(timer);
+  }, [session.phase]);
   useEffect(() => {
     if (!hasDisconnected || !(session.phase === 'disconnected' || (session.phase === 'failed' && automaticRetries.current > 0)) || !connectedBeforeDrop
         || session.onlineClass?.status !== 'LIVE' || automaticRetries.current >= 2
