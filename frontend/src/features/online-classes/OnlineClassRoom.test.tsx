@@ -20,13 +20,14 @@ const livekitFixture = vi.hoisted(() => ({ connectionState: 'connected' }));
 const audioFixture = vi.hoisted(() => ({ focus: null as any, busy: false, error: false, change: vi.fn() }));
 vi.mock('./useClassAudioFocus', () => ({ useClassAudioFocus: () => audioFixture }));
 
+const roomPropsLog = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 vi.mock('@livekit/components-react', () => ({
-  LiveKitRoom: ({ children, onDisconnected, onConnected, onError }: {
+  LiveKitRoom: (props: {
     children: React.ReactNode;
     onDisconnected?: (reason?: number) => void;
     onConnected?: () => void;
     onError?: (error: Error) => void;
-  }) => (
+  }) => { roomPropsLog.push(props); const { children, onDisconnected, onConnected, onError } = props; return (
     <div>
       <button type="button" onClick={() => onDisconnected?.(1)}>
         Simulate LiveKit disconnect
@@ -42,7 +43,7 @@ vi.mock('@livekit/components-react', () => ({
       </button>
       {children}
     </div>
-  ),
+  ); },
   ControlBar: () => null,
   RoomAudioRenderer: () => null,
   StartAudio: ({ label }: { label: string }) => <button type="button">{label}</button>,
@@ -53,6 +54,7 @@ vi.mock('@livekit/components-react', () => ({
   useTracks: () => screenShares,
 }));
 vi.mock('./CameraColumn', () => ({ CameraColumn: () => <ul aria-label="cameras" /> }));
+vi.mock('./ClassroomMediaGuard', () => ({ ClassroomMediaGuard: () => null }));
 vi.mock('./MicrophoneRecoveryControl', () => ({ MicrophoneRecoveryControl: () => <button type="button">Восстановить микрофон</button> }));
 vi.mock('../notebook-camera/useLessonNotebookCameras', () => ({
   useLessonNotebookCameras: () => ({ cameras: [...notebookFixture.camerasByOwner.values()], camerasByOwner: notebookFixture.camerasByOwner, error: null }),
@@ -177,6 +179,31 @@ function pupilCameraSource(overrides: Partial<NotebookCameraVideoSource> = {}): 
 function emitPupilCamera(cameraId: string, source: NotebookCameraVideoSource | null) {
   act(() => notebookFixture.panelProps.at(-1)!.onBoardVideoChange(cameraId, source));
 }
+
+describe('LiveKit room lifecycle', () => {
+  it('keeps every LiveKitRoom callback and option stable across parent re-renders', () => {
+    roomPropsLog.length = 0;
+    const view = mount(false, { onConnectionLost: () => undefined, onMediaStateChanged: () => undefined });
+    // The page re-renders every 2 s while polling lesson status, always with new inline callbacks.
+    view.rerender(classroom(false, { onConnectionLost: () => undefined, onMediaStateChanged: () => undefined, recordingState: 'ACTIVE' }));
+    view.rerender(classroom(false, { onConnectionLost: () => undefined, onMediaStateChanged: () => undefined }));
+    expect(roomPropsLog.length).toBeGreaterThanOrEqual(3);
+    const first = roomPropsLog[0];
+    for (const props of roomPropsLog) {
+      for (const key of ['onError', 'onDisconnected', 'onConnected', 'options', 'audio', 'video', 'token', 'serverUrl']) {
+        expect(props[key], key).toBe(first[key]);
+      }
+    }
+  });
+
+  it('forwards a transport loss to the newest page callback', () => {
+    const lost = vi.fn();
+    const view = mount(false, { onConnectionLost: vi.fn() });
+    view.rerender(classroom(false, { onConnectionLost: lost }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simulate unknown disconnect' }));
+    expect(lost).toHaveBeenCalledWith('0', false);
+  });
+});
 
 describe('PDF upload contract', () => {
   beforeEach(() => {

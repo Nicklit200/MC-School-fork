@@ -125,6 +125,23 @@ describe('PrejoinPanel', () => {
     });
   });
 
+  it('keeps camera and microphone on when the user joins before the device check finishes', async () => {
+    let grant!: (stream: MediaStream) => void;
+    const { stream, stop } = fakeStream();
+    setMediaDevices({
+      getUserMedia: vi.fn(() => new Promise<MediaStream>(resolve => { grant = resolve; })),
+      enumerateDevices: vi.fn().mockResolvedValue(devices),
+    });
+    const onJoin = renderPanel();
+    await userEvent.click(screen.getByRole('button', { name: /^(Присоединиться|Beitreten)$/ }));
+    expect(onJoin).toHaveBeenCalledWith({
+      videoDeviceId: null, audioDeviceId: null, cameraEnabled: true, microphoneEnabled: true,
+    });
+    // The late preview capture must be released, never kept competing with the room.
+    grant(stream);
+    await waitFor(() => expect(stop).toHaveBeenCalled());
+  });
+
   it('can request microphone only after camera access fails', async () => {
     const { stream } = fakeStream();
     const audioTrack = stream.getAudioTracks()[0];

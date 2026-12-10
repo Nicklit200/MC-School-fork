@@ -81,6 +81,20 @@ class OnlineClassParticipantTest {
     }
 
     @Test
+    void repeatedTokenRequestsWhileConnectedKeepTheOpenSpan() {
+        // Matvei group 1, 10 Dec 2026: many token re-issues left a pupil with 133 s.
+        OnlineClassParticipant participant = OnlineClassParticipant.student(onlineClass, student);
+
+        participant.markJoined(START);
+        participant.markJoined(START.plusSeconds(1200));   // token refresh after 20 min
+        participant.markJoined(START.plusSeconds(2400));   // another tab/device
+        participant.markLeft(START.plusSeconds(3000));
+
+        assertThat(participant.getTotalConnectedSeconds()).isEqualTo(3000);
+        assertThat(participant.getLastJoinedAt()).isEqualTo(START);
+    }
+
+    @Test
     void duplicateLeaveEventsDoNotInflateAttendance() {
         OnlineClassParticipant participant = OnlineClassParticipant.student(onlineClass, student);
 
