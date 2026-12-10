@@ -48,6 +48,24 @@ export function OnlineClassPage() {
     microphoneEnabled: false,
   });
 
+  const lastMediaChoice = useRef(initialMedia);
+  // Limit fresh-token recovery. LiveKit handles short interruptions itself;
+  // only try a fresh token after an already connected room has exhausted retries.
+  const automaticRetries = useRef(0);
+  useEffect(() => {
+    automaticRetries.current = 0;
+  }, [classId]);
+  useEffect(() => {
+    if (!hasDisconnected || session.phase !== 'disconnected' || !connectedBeforeDrop
+        || session.onlineClass?.status !== 'LIVE' || automaticRetries.current >= 2
+        || ![null, '0', '3', '9', '14', '15'].includes(disconnectReason)) return;
+    const timer = window.setTimeout(() => {
+      automaticRetries.current++;
+      void session.requestConnection();
+    }, 2500 * (automaticRetries.current + 1));
+    return () => window.clearTimeout(timer);
+  }, [hasDisconnected, session.phase, session.onlineClass?.status, connectedBeforeDrop, disconnectReason, session.requestConnection]);
+
   const guestEntry = session.onlineClass ? lessonEntry(session.onlineClass, session.onlineClass.scheduledStartAt, now) : null;
   useEffect(() => {
     if (!guestAutoJoin.current || !guestEntry?.canJoin || session.phase !== 'ready') return;
@@ -115,10 +133,12 @@ export function OnlineClassPage() {
         recordingAvailable={session.onlineClass?.recordingAvailable ?? false}
         transcriptionAvailable={session.onlineClass?.transcriptionAvailable ?? false}
         onStateChanged={() => void session.reload()}
+        onMediaStateChanged={(choice) => { lastMediaChoice.current = choice; }}
         onMediaError={(category) => {
           setLiveKitErrorCategory(category);
         }}
         onConnectionLost={(reason, everConnected) => {
+          setInitialMedia(lastMediaChoice.current);
           setDisconnectReason(reason ?? null);
           setConnectedBeforeDrop(everConnected ?? null);
           setHasDisconnected(true);
@@ -167,12 +187,9 @@ export function OnlineClassPage() {
   if (hasDisconnected || session.phase === 'disconnected') {
     const retry = (withoutDevices: boolean) => {
       if (withoutDevices) {
-        setInitialMedia({
-          videoDeviceId: null,
-          audioDeviceId: null,
-          cameraEnabled: false,
-          microphoneEnabled: false,
-        });
+        const disabled = { videoDeviceId: null, audioDeviceId: null, cameraEnabled: false, microphoneEnabled: false };
+        lastMediaChoice.current = disabled;
+        setInitialMedia(disabled);
       }
       void session.requestConnection();
     };
@@ -267,6 +284,7 @@ export function OnlineClassPage() {
         joinDisabled={Boolean(entry && !entry.canJoin)}
         onJoin={(choice) => {
           guestAutoJoin.current = false;
+          lastMediaChoice.current = choice;
           setInitialMedia(choice);
           void session.requestConnection();
         }}

@@ -38,6 +38,7 @@ import { AnswersPanel } from './AnswersPanel';
 import { AnswersPanelResizer } from './AnswersPanelResizer';
 import { CameraColumn } from './CameraColumn';
 import { MicrophoneRecoveryControl } from './MicrophoneRecoveryControl';
+import { ClassroomMediaGuard } from './ClassroomMediaGuard';
 import { CaptionsPanel } from './CaptionsPanel';
 import { RecordingControls } from './RecordingControls';
 import { TranscriptionControls } from './TranscriptionControls';
@@ -1059,6 +1060,7 @@ export function OnlineClassRoom({
   onLeave,
   onConnectionLost,
   onMediaError,
+  onMediaStateChanged,
   onEndForAll,
   onStateChanged,
 }: {
@@ -1080,10 +1082,12 @@ export function OnlineClassRoom({
   /** An involuntary LiveKit disconnect is not the user's Leave action. */
   onConnectionLost: (reason?: string, everConnected?: boolean) => void;
   onMediaError?: (category: LiveKitErrorCategory) => void;
+  onMediaStateChanged?: (choice: import('./PrejoinPanel').PrejoinChoice) => void;
   onEndForAll?: () => void | Promise<void>;
   onStateChanged?: () => void;
 }) {
   const connectedSinceMount = useRef(false);
+  const initialChoice = useRef(initialMedia);
   // Unreleased board behaviour only for the owner, and only if enabled in /board-lab.
   const [boardPreview] = useState(() => lessonBoardPreview(currentUserId));
   return (
@@ -1092,12 +1096,10 @@ export function OnlineClassRoom({
       serverUrl={connection.serverUrl}
       token={connection.token}
       connect
-      video={initialMedia?.cameraEnabled
-        ? { deviceId: initialMedia.videoDeviceId ?? undefined }
-        : false}
-      audio={initialMedia?.microphoneEnabled
-        ? { deviceId: initialMedia.audioDeviceId ?? undefined }
-        : false}
+      // Acquire microphone and camera independently in ClassroomMediaGuard.
+      // A rejected camera permission must never abort microphone publication.
+      video={false}
+      audio={false}
       // Adaptive streaming and dynacast keep classroom video stable on weak
       // school networks instead of chasing maximum resolution.
       options={{ adaptiveStream: true, dynacast: true }}
@@ -1121,11 +1123,17 @@ export function OnlineClassRoom({
       onDisconnected={(reason) => {
         // Code 0 means UNKNOWN, not a confirmed network or permission error.
         // Track whether LiveKit ever reached connected state for diagnosis.
+        const reasonCode = typeof reason === 'number' && reason >= 0 && reason <= 255 ? reason : undefined;
+        if (typeof onlineClassesApi.reportDiagnostic === 'function') {
+          void onlineClassesApi.reportDiagnostic(classId, 'CONNECTION_LOST', { reasonCode }).catch(() => undefined);
+        }
         onConnectionLost(reason == null ? undefined : String(reason), connectedSinceMount.current);
       }}
       data-lk-theme="default"
       className="online-class-room online-class-room--original-v3"
     >
+      <ClassroomMediaGuard classId={classId} initialMedia={initialChoice.current}
+        onMediaStateChanged={onMediaStateChanged} />
       <RoomBody
         classId={classId}
         lessonTitle={lessonTitle}

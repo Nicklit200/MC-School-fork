@@ -53,6 +53,7 @@ vi.mock('@livekit/components-react', () => ({
   useTracks: () => screenShares,
 }));
 vi.mock('./CameraColumn', () => ({ CameraColumn: () => <ul aria-label="cameras" /> }));
+vi.mock('./ClassroomMediaGuard', () => ({ ClassroomMediaGuard: () => null }));
 vi.mock('./MicrophoneRecoveryControl', () => ({ MicrophoneRecoveryControl: () => <button type="button">Восстановить микрофон</button> }));
 vi.mock('../notebook-camera/useLessonNotebookCameras', () => ({
   useLessonNotebookCameras: () => ({ cameras: [...notebookFixture.camerasByOwner.values()], camerasByOwner: notebookFixture.camerasByOwner, error: null }),

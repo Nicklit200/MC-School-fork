@@ -59,6 +59,18 @@ describe('live class audio subscriptions', () => {
     act(() => { fixture.room.remoteParticipants.delete('teacher'); fixture.room.emit(RoomEvent.ParticipantDisconnected); });
     expect(mic('b').isSubscribed).toBe(true);
   });
+  it('reverses an in-flight unsubscribe when the teacher changes focus before SFU acknowledgement', () => {
+    fixture.room = room('b');
+    const teacherMic = mic('teacher');
+    teacherMic.isDesired = true;
+    teacherMic.setSubscribed.mockImplementation((enabled: boolean) => { teacherMic.isDesired = enabled; });
+    renderHook(() => useClassAudioFocus('class', 'teacher', false));
+    expect(teacherMic.isDesired).toBe(false);
+    expect(teacherMic.isSubscribed).toBe(true);
+    act(() => { fixture.room.metadata = JSON.stringify({ mcAudioFocus: { ...focus, studentId: 'b' } }); fixture.room.emit(RoomEvent.RoomMetadataChanged); });
+    expect(teacherMic.setSubscribed).toHaveBeenLastCalledWith(true);
+  });
+
   it('makes an announcement audible without opening the selected pupil microphone to peers', () => {
     fixture.room = room('b');
     renderHook(() => useClassAudioFocus('class', 'teacher', false));

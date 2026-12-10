@@ -20,7 +20,7 @@ jobs:
           java-version: '17'
           cache: maven
       - working-directory: backend
-        run: ./mvnw -B -ntp '-Dtest=OnlineClassAudioFocusServiceTest,OnlineClassAudioFocusAuthorizationTest,LiveKitMediaProviderTest' test
+        run: ./mvnw -B -ntp '-Dtest=OnlineClassAudioFocusServiceTest,OnlineClassAudioFocusAuthorizationTest,LiveKitMediaProviderTest,KolinClassDiagnosticsServiceTest' test
   live-audio:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -35,7 +35,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm test -- src/features/online-classes/audioFocus.test.ts src/features/online-classes/useClassAudioFocus.test.tsx src/features/online-classes/OnlineClassRoom.test.tsx
+      - run: npm test -- src/features/online-classes/audioFocus.test.ts src/features/online-classes/useClassAudioFocus.test.tsx src/features/online-classes/OnlineClassRoom.test.tsx src/features/online-classes/ClassroomMediaGuard.test.ts src/pages/online-classes/OnlineClassPage.test.tsx src/features/online-classes/MicrophoneRecoveryControl.test.tsx
       - run: npm run build
       - run: npm install --no-save @playwright/test
       - run: npx playwright install --with-deps chromium

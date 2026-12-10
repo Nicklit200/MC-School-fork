@@ -30,8 +30,30 @@ public class KolinClassDiagnosticsService {
     static final Set<String> CATEGORIES = Set.of(
         "MEDIA_AUTHORIZATION", "MEDIA_SIGNALING", "MEDIA_NETWORK",
         "MEDIA_DEVICES", "MEDIA_UNKNOWN", "CONNECTION_LOST",
-        "PDF_RENDER", "TRANSCRIPTION_START", "AUDIO_FOCUS"
+        "PDF_RENDER", "TRANSCRIPTION_START", "AUDIO_FOCUS",
+        "MEDIA_RECONNECTING",
+        "MEDIA_RECONNECTED",
+        "MEDIA_MIC_ENDED",
+        "MEDIA_CAMERA_ENDED",
+        "MEDIA_MIC_RECOVERED",
+        "MEDIA_CAMERA_RECOVERED",
+        "MEDIA_MIC_CAPTURE_FAILED",
+        "MEDIA_CAMERA_CAPTURE_FAILED",
+        "MEDIA_MIC_UNPUBLISHED",
+        "MEDIA_CAMERA_UNPUBLISHED",
+        "MEDIA_MIC_PUBLISHED",
+        "MEDIA_CAMERA_PUBLISHED",
+        "MEDIA_MIC_MUTED",
+        "MEDIA_CAMERA_MUTED",
+        "MEDIA_MIC_UNMUTED",
+        "MEDIA_CAMERA_UNMUTED",
+        "MEDIA_AUDIO_SUB_FAILED",
+        "MEDIA_AUDIO_PACKET_LOSS",
+        "MEDIA_VIDEO_PACKET_LOSS",
+        "MEDIA_AUDIO_PLAYBACK_BLOCKED",
+        "MEDIA_QUALITY_POOR"
     );
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(KolinClassDiagnosticsService.class);
     private static final int MAX_PUPILS = 16;
     private static final int MAX_INCIDENTS = 18;
     private static final Duration INCIDENT_WINDOW = Duration.ofMinutes(45);
@@ -59,12 +81,21 @@ public class KolinClassDiagnosticsService {
     /** Authenticated participant reports only one fixed category, never a raw error. */
     @Transactional
     public void report(AuthenticatedUser actor, UUID classId, String category) {
+        report(actor, classId, category, null, null, null);
+    }
+
+    @Transactional
+    public void report(AuthenticatedUser actor, UUID classId, String category,
+                       Integer reasonCode, Integer packetsLost, Integer packetsReceived) {
         OnlineClass room = access.requireAdmitted(actor, classId);
         if (!CATEGORIES.contains(category)) throw new IllegalArgumentException("Unsupported diagnostic category");
         Instant now = clock.instant();
         if (!incidents.existsByOnlineClassIdAndUserIdAndCategoryAndRecordedAtAfter(
                 classId, actor.id(), category, now.minus(DEDUPE_WINDOW))) {
             incidents.save(KolinDiagnosticEvent.of(room, actor.id(), category, now));
+            // Fixed categories and bounded numeric counters only; never tokens, device IDs or raw SDK messages.
+            log.info("Classroom media diagnostic class={} participant={} category={} reasonCode={} packetsLost={} packetsReceived={}",
+                classId, actor.id(), category, reasonCode, packetsLost, packetsReceived);
         }
         // Retain privacy-safe incident categories for 7 days at most.
         incidents.deleteByRecordedAtBefore(now.minus(RETENTION));
@@ -163,7 +194,7 @@ public class KolinClassDiagnosticsService {
         out.put("note", "A published/muted track is an observed LiveKit status. Mic permission is a server policy, " +
             "NOT the student's device switch. Neither proves who switched a microphone off. " +
             "A client error category is a report, NOT proof of a system-wide outage. " +
-            "No raw provider logs, audio signal levels or device permissions are available. " +
+            "Browser track and packet-loss categories are reports, not verified causes. No raw provider logs, audio or device permissions are available. " +
             "If liveKitObservation is unavailable, never assume anyone is online or muted.");
         return out;
     }

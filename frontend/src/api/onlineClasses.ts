@@ -366,8 +366,30 @@ export const onlineClassesApi = {
   reportDiagnostic: (classId: string, category:
     'MEDIA_AUTHORIZATION' | 'MEDIA_SIGNALING' | 'MEDIA_NETWORK' |
     'MEDIA_DEVICES' | 'MEDIA_UNKNOWN' | 'CONNECTION_LOST' |
-    'PDF_RENDER' | 'TRANSCRIPTION_START' | 'AUDIO_FOCUS') =>
-    request<void>('POST', `/online-classes/${classId}/kolyn/diagnostics`, { category }),
+    'PDF_RENDER' | 'TRANSCRIPTION_START' | 'AUDIO_FOCUS' |
+    'MEDIA_RECONNECTING' |
+    'MEDIA_RECONNECTED' |
+    'MEDIA_MIC_ENDED' |
+    'MEDIA_CAMERA_ENDED' |
+    'MEDIA_MIC_RECOVERED' |
+    'MEDIA_CAMERA_RECOVERED' |
+    'MEDIA_MIC_CAPTURE_FAILED' |
+    'MEDIA_CAMERA_CAPTURE_FAILED' |
+    'MEDIA_MIC_UNPUBLISHED' |
+    'MEDIA_CAMERA_UNPUBLISHED' |
+    'MEDIA_MIC_PUBLISHED' |
+    'MEDIA_CAMERA_PUBLISHED' |
+    'MEDIA_MIC_MUTED' |
+    'MEDIA_CAMERA_MUTED' |
+    'MEDIA_MIC_UNMUTED' |
+    'MEDIA_CAMERA_UNMUTED' |
+    'MEDIA_AUDIO_SUB_FAILED' |
+    'MEDIA_AUDIO_PACKET_LOSS' |
+    'MEDIA_VIDEO_PACKET_LOSS' |
+    'MEDIA_AUDIO_PLAYBACK_BLOCKED' |
+    'MEDIA_QUALITY_POOR',
+    details?: { reasonCode?: number; packetsLost?: number; packetsReceived?: number }) =>
+    request<void>('POST', `/online-classes/${classId}/kolyn/diagnostics`, { category, ...details }),
 
   /** Host-only probe. It checks LiveKit's server API, not the user's WebRTC path. */
   mediaDiagnostics: (classId: string) =>
