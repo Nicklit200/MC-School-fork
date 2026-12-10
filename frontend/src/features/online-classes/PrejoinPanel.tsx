@@ -204,7 +204,6 @@ export function PrejoinPanel({
     };
   }, [state, microphoneEnabled, audioDeviceId]);
 
-  const hasMedia = state === 'ready';
   // Joining while the check is still running keeps the user's intent (both
   // devices on by default). The room then acquires them itself, after the
   // unfinished preview has been cancelled and released below. Only a

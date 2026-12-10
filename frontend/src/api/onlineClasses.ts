@@ -387,7 +387,11 @@ export const onlineClassesApi = {
     'MEDIA_AUDIO_PACKET_LOSS' |
     'MEDIA_VIDEO_PACKET_LOSS' |
     'MEDIA_AUDIO_PLAYBACK_BLOCKED' |
-    'MEDIA_QUALITY_POOR',
+    'MEDIA_QUALITY_POOR' |
+    'MEDIA_MIC_SILENCED' |
+    'MEDIA_CAMERA_SILENCED' |
+    'MEDIA_MIC_NOT_SENDING' |
+    'MEDIA_AUDIO_NOT_RECEIVING',
     details?: { reasonCode?: number; packetsLost?: number; packetsReceived?: number }) =>
     request<void>('POST', `/online-classes/${classId}/kolyn/diagnostics`, { category, ...details }),
 

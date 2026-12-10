@@ -45,7 +45,11 @@ public class KolinClassDiagnosticsController {
         "MEDIA_AUDIO_PACKET_LOSS|" +
         "MEDIA_VIDEO_PACKET_LOSS|" +
         "MEDIA_AUDIO_PLAYBACK_BLOCKED|" +
-        "MEDIA_QUALITY_POOR") String category,
+        "MEDIA_QUALITY_POOR|" +
+        "MEDIA_MIC_SILENCED|" +
+        "MEDIA_CAMERA_SILENCED|" +
+        "MEDIA_MIC_NOT_SENDING|" +
+        "MEDIA_AUDIO_NOT_RECEIVING") String category,
         @Min(0) @Max(255) Integer reasonCode,
         @Min(0) @Max(1000000) Integer packetsLost,
         @Min(0) @Max(1000000) Integer packetsReceived) {}
