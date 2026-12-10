@@ -306,8 +306,11 @@
           if (!bridgeReady || key !== contextKey) throw problem('bridge');
           const args = {};
           for (const field of contextFields) if (!field.endsWith('FileId') && field !== 'pdfFileIds' && c[field] !== undefined) args[field] = c[field];
-          if (homework(c)) args.pdfFiles = references;
-          else files.forEach((file, index) => { args[file.field] = references[index]; });
+          if (homework(c)) {
+            // The operation is a UI discriminator; the dedicated completion tool does not need it.
+            delete args.operation;
+            args.pdfFiles = references;
+          } else files.forEach((file, index) => { args[file.field] = references[index]; });
           phase = 'uploading'; setStatus(homework(c) ? 'Назначаем PDF домашнего задания.' : 'Сохраняем PDF в уроке.');
           let completionResult;
           try { completionResult = await call(homework(c) ? 'complete_homework_series_file_transfer' : 'complete_lesson_file_transfer', args); }

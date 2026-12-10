@@ -140,6 +140,7 @@ test('homework series resolves seven file IDs once and completes with verified d
     assert.equal(name, 'complete_homework_series_file_transfer');
     assert.equal(args.pdfFiles.length, 7);
     assert.ok(!Object.keys(args).includes('pdfFileIds'));
+    assert.ok(!Object.keys(args).includes('operation'), 'Homework completion must not send UI-only fields');
     for (let index = 0; index < 7; index++) {
       assert.equal(args.pdfFiles[index].file_id, homework.pdfFileIds[index]);
       assert.equal(args.pdfFiles[index].file_name, homework.filenames[index]);

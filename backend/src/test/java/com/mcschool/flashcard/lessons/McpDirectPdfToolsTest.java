@@ -396,6 +396,45 @@ class McpDirectPdfToolsTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void homeworkTransferResponseMatchesItsOutputSchemaAndCompletionAcceptsOnlyItsDiscriminator() {
+        List<Map<String, Object>> catalog = (List<Map<String, Object>>) rpc("admin", "tools/list", Map.of()).get("tools");
+        Map<String, Object> start = catalog.stream().filter(item -> "assign_homework_series_file_transfer".equals(item.get("name")))
+                .findFirst().orElseThrow();
+        Map<String, Object> finish = catalog.stream().filter(item -> "complete_homework_series_file_transfer".equals(item.get("name")))
+                .findFirst().orElseThrow();
+        Map<String, Object> inputSchema = (Map<String, Object>) start.get("inputSchema");
+        Map<String, Object> outputSchema = (Map<String, Object>) start.get("outputSchema");
+        Map<String, Object> finishSchema = (Map<String, Object>) finish.get("inputSchema");
+        Map<String, Object> inputProperties = (Map<String, Object>) inputSchema.get("properties");
+        Map<String, Object> outputProperties = (Map<String, Object>) outputSchema.get("properties");
+        Map<String, Object> finishProperties = (Map<String, Object>) finishSchema.get("properties");
+        assertThat(inputProperties).doesNotContainKey("operation");
+        assertThat(outputProperties).containsKey("operation");
+        assertThat((List<String>) outputSchema.get("required")).contains("operation", "filenames");
+        assertThat((Map<String, Object>) finishProperties.get("operation")).containsEntry("enum", List.of("assign_homework_series"));
+        assertThat((List<String>) finishSchema.get("required")).doesNotContain("operation");
+
+        Map<String, Object> args = new HashMap<>(Map.of("teacherId", teacher.id().toString(),
+                "targetType", "student", "targetId", UUID.randomUUID().toString(),
+                "startDate", "2026-12-10", "days", 1, "pdfFileIds", List.of("file_homework"),
+                "idempotencyKey", "homework-transfer-key", "confirm", true));
+        Map<String, Object> result = call("admin", "assign_homework_series_file_transfer", args);
+        assertThat(result.get("isError")).isEqualTo(false);
+        Map<String, Object> content = (Map<String, Object>) result.get("structuredContent");
+        assertThat(content).containsEntry("operation", "assign_homework_series").containsEntry("filenames", List.of());
+        assertThat(outputProperties.keySet()).containsAll(content.keySet());
+        assertThat(content.keySet()).containsAll((List<String>) outputSchema.get("required"));
+
+        args.remove("pdfFileIds");
+        args.put("pdfFiles", List.of(file("workbook", "homework-secret")));
+        args.put("operation", "prepare_lesson");
+        rejected(call("admin", "complete_homework_series_file_transfer", args), 400);
+        verify(files, never()).resolve(any());
+        verifyNoInteractions(preparations, receipts, drive);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void fileTransferResourceIsStaticAuthenticatedAndCannotReadArbitraryPaths() {
         List<Map<String, Object>> resources = (List<Map<String, Object>>) rpc("admin", "resources/list", Map.of()).get("resources");
         assertThat(resources).hasSize(3);

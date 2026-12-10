@@ -534,6 +534,8 @@ public class MindcraftiMcpController {
         properties.put("confirm", Map.of("type", "boolean", "enum", List.of(true),
                 "description", "True only after the teacher explicitly approved assigning these PDFs."));
         if (completion) {
+            // Accept the discriminator sent by already-mounted older versions of the transfer panel.
+            properties.put("operation", Map.of("type", "string", "enum", List.of("assign_homework_series")));
             properties.put("pdfFiles", Map.of("type", "array", "minItems", 1, "maxItems", 31,
                     "items", ChatGptPdfResolver.fileSchema(),
                     "description", "Complete runtime ChatGPT PDF file objects obtained by the file-transfer panel."));
@@ -552,7 +554,13 @@ public class MindcraftiMcpController {
         Map<String, Object> start = tool("assign_homework_series_file_transfer",
                 "Preferred direct transfer for homework PDFs that already have real ChatGPT file IDs. Uses the same secure host-file bridge and PDF resolver as lesson workbooks, without Google Drive or base64. Supply one PDF for all days or exactly one PDF per day. Requires explicit confirm=true and performs a database read-back before reporting success.",
                 startSchema, writeAnnotations());
-        start.put("outputSchema", startSchema);
+        // The authorized response includes its operation discriminator; it is not a model input.
+        Map<String, Object> outputProperties = new LinkedHashMap<>(homeworkFileTransferProperties(false));
+        outputProperties.put("operation", Map.of("type", "string", "enum", List.of("assign_homework_series")));
+        List<String> outputRequired = new ArrayList<>(startRequired);
+        outputRequired.add("operation");
+        outputRequired.add("filenames");
+        start.put("outputSchema", schema(outputProperties, outputRequired));
         start.put("_meta", Map.of("ui", Map.of("resourceUri", FILE_TRANSFER_RESOURCE, "visibility", List.of("model", "app")),
                 "openai/outputTemplate", FILE_TRANSFER_RESOURCE, "openai/widgetAccessible", true,
                 "openai/toolInvocation/invoking", "Подготовка домашнего задания", "openai/toolInvocation/invoked", "Открыта загрузка домашнего задания"));
@@ -632,7 +640,11 @@ public class MindcraftiMcpController {
         }
         Set<String> allowed = new java.util.HashSet<>(Set.of("teacherId", "targetType", "targetId", "startDate",
                 "days", "filenames", "idempotencyKey", "confirm", completion ? "pdfFiles" : "pdfFileIds"));
+        if (completion) allowed.add("operation");
         if (!allowed.containsAll(arguments.keySet())) throw new IllegalArgumentException("Unsupported homework file-transfer arguments");
+        if (arguments.containsKey("operation") && !"assign_homework_series".equals(arguments.get("operation"))) {
+            throw new IllegalArgumentException("Invalid homework file-transfer operation");
+        }
 
         String targetType = normalize(required(arguments, "targetType"));
         if (!Set.of("student", "group").contains(targetType)) {

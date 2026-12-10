@@ -276,6 +276,8 @@ class McpSiteFunctionsServiceTest {
         Map<?, ?> metadata = (Map<?, ?>) service.call("get_site_function",
                 Map.of("functionId", "lesson_preparation.uploadWorkbook"), oauth, false);
         assertThat(metadata.toString()).contains("directFileInput", "arguments.file", "base64");
+        assertThat(service.call("get_site_function", Map.of("functionId", "homework.createPdfHomework"), oauth, false).toString())
+                .contains("directFileInput", "arguments.file");
         assertThat(service.call("get_site_function", Map.of("functionId", "homework.uploadWorksheet"), oauth, false).toString())
                 .doesNotContain("directFileInput");
         assertThat(McpSiteFunctionRegistry.functions().stream().filter(item -> item.id().equals("lesson_preparation.uploadAnswers"))
@@ -304,6 +306,32 @@ class McpSiteFunctionsServiceTest {
         order.verify(receipts).execute(any(), any(), any(), any(), any(), any(), any());
         order.verify(pdfResolver).resolve(reference);
         order.verify(preparation).uploadWorkbook(any(), any(), any());
+    }
+
+    @Test
+    void directHomeworkAttachmentCreatesNewWorksheetThroughExistingTeacherEndpoint() throws Exception {
+        var controller = mock(com.mcschool.flashcard.homeworks.HomeworkController.class);
+        when(context.getBean(com.mcschool.flashcard.homeworks.HomeworkController.class)).thenReturn(controller);
+        UUID studentId = UUID.randomUUID();
+        java.time.LocalDate date = java.time.LocalDate.of(2026, 12, 10);
+        Map<String, Object> raw = directFile("file-homework");
+        ChatGptFileReference reference = reference("file-homework");
+        byte[] pdf = "%PDF-1.4\nvalidated-homework".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        when(pdfResolver.reference(raw, "file", null, "homework.pdf")).thenReturn(reference);
+        when(pdfResolver.resolve(reference)).thenReturn(new PdfInput("paper.pdf", pdf, "file-homework"));
+        Map<String, Object> arguments = Map.of("studentId", studentId.toString(), "startDate", date.toString());
+
+        assertThat(directWrite("homework.createPdfHomework", arguments, raw, true)).isEqualTo(Map.of("success", true));
+        var upload = org.mockito.ArgumentCaptor.forClass(MultipartFile.class);
+        verify(controller).createPdfHomework(eq(teacher), eq(studentId), eq(date), upload.capture());
+        assertThat(upload.getValue().getOriginalFilename()).isEqualTo("paper.pdf");
+        assertThat(upload.getValue().getBytes()).isEqualTo(pdf);
+        var order = inOrder(targets, receipts, pdfResolver, controller);
+        order.verify(targets).check(any(), eq(teacher), eq(arguments));
+        order.verify(receipts).executeExternal(eq(teacher), eq(teacher.id()), anyString(),
+                eq("direct-file-once"), anyMap(), any(), any());
+        order.verify(pdfResolver).resolve(reference);
+        order.verify(controller).createPdfHomework(any(), any(), any(), any());
     }
 
     @Test

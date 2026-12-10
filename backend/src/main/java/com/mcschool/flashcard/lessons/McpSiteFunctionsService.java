@@ -78,7 +78,8 @@ public class McpSiteFunctionsService {
     static final int MAX_TEXT = 200_000;
     static final int MAX_JSON_TEXT = 40 * 1024 * 1024;
     private static final Set<String> TOOLS = Set.of("list_site_functions", "get_site_function", "read_site_function", "execute_site_function");
-    private static final Set<String> DIRECT_PDF_FUNCTIONS = Set.of("lesson_preparation.uploadWorkbook", "lesson_preparation.uploadAnswers");
+    private static final Set<String> DIRECT_PDF_FUNCTIONS = Set.of("lesson_preparation.uploadWorkbook", "lesson_preparation.uploadAnswers",
+            "homework.createPdfHomework");
     private static final Set<String> SECRET_FIELDS = Set.of("password", "passwordhash", "invitationtoken", "invitationexpiresat",
             "activationtoken", "activationurl", "accesstoken", "refreshtoken", "authorizationurl", "authorizationcode",
             "pairingtoken", "sessiontoken", "token", "clientsecret", "apikey", "downloadurl");
@@ -123,7 +124,7 @@ public class McpSiteFunctionsService {
         execute.put("confirm", Map.of("type", "boolean", "const", true, "description", "True only for the concrete action explicitly requested by the user."));
         execute.put("idempotencyKey", Map.of("type", "string", "minLength", 8, "maxLength", 128, "description", "Unique stable key for this action; reuse only for identical retries."));
         execute.put("file", ChatGptPdfResolver.fileSchema());
-        Map<String, Object> executeTool = new LinkedHashMap<>(tool("execute_site_function", "Perform an explicitly requested allowlisted website change. Inspect get_site_function first. Requires confirm=true and stable idempotencyKey; stores a durable receipt and rechecks access before replay. Only lesson_preparation.uploadWorkbook and lesson_preparation.uploadAnswers accept a top-level ChatGPT file instead of arguments.file base64. The file always binds to that operation's fixed file parameter; do not pass both sources. External actions with uncertain completion remain blocked: inspect website state and never change the key merely to retry. May delete/archive/end a lesson or send a message: use only for the user's concrete requested action.",
+        Map<String, Object> executeTool = new LinkedHashMap<>(tool("execute_site_function", "Perform an explicitly requested allowlisted website change. Inspect get_site_function first. Requires confirm=true and stable idempotencyKey; stores a durable receipt and rechecks access before replay. Only lesson_preparation.uploadWorkbook, lesson_preparation.uploadAnswers and homework.createPdfHomework accept a top-level ChatGPT file instead of arguments.file base64. The file always binds to that operation's fixed file parameter; do not pass both sources. External actions with uncertain completion remain blocked: inspect website state and never change the key merely to retry. May delete/archive/end a lesson or send a message: use only for the user's concrete requested action.",
                 schema(execute, List.of("functionId", "arguments", "confirm", "idempotencyKey")), false, true));
         executeTool.put("description", executeTool.get("description") + " For PDFs generated or attached in ChatGPT, prefer direct file input. Do not upload to Google Drive as an intermediate step. Use Google Drive only when the source document already exists there.");
         executeTool.put("_meta", Map.of("openai/fileParams", List.of("file")));
@@ -169,7 +170,8 @@ public class McpSiteFunctionsService {
             if (directPdfFunction && (args.containsKey("file") == input.containsKey("file"))) bad("exactly_one_source_required");
             ChatGptFileReference directFile = args.containsKey("file")
                     ? requirePdfResolver().reference(args.get("file"), "file", null,
-                        function.id().endsWith("uploadAnswers") ? "lesson-answers.pdf" : "lesson-workbook.pdf") : null;
+                        function.id().equals("homework.createPdfHomework") ? "homework.pdf"
+                                : function.id().endsWith("uploadAnswers") ? "lesson-answers.pdf" : "lesson-workbook.pdf") : null;
             Map<String, Object> receiptInput = new LinkedHashMap<>(input);
             if (directFile != null) receiptInput.put("file", directFile.identity());
             // File URLs are short-lived capabilities. Resolve only for a new authorized receipt,
