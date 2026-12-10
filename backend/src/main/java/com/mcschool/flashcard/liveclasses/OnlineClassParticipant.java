@@ -147,12 +147,18 @@ public class OnlineClassParticipant {
         this.admissionState = AdmissionState.REMOVED;
     }
 
-    /** Records a (re)connection. The first join is remembered separately. */
+    /**
+     * Opens an attendance span. A repeated token request or join event while a
+     * span is already open (reconnect, second device, duplicate webhook) must not
+     * move its start forward, or the time already attended is silently lost.
+     */
     public void markJoined(Instant now) {
         if (this.firstJoinedAt == null) {
             this.firstJoinedAt = now;
         }
-        this.lastJoinedAt = now;
+        if (!isConnected()) {
+            this.lastJoinedAt = now;
+        }
     }
 
     /**

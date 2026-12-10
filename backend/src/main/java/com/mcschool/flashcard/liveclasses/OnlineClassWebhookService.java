@@ -158,16 +158,17 @@ public class OnlineClassWebhookService {
         participantRepository
                 .findByOnlineClassIdAndUserId(room.getId(), userId.get())
                 .ifPresent(participant -> {
+                    java.time.Instant occurredAt = event.getCreatedAt() > 0
+                            ? java.time.Instant.ofEpochSecond(event.getCreatedAt()) : clock.instant();
+                    if (occurredAt.isAfter(clock.instant())) occurredAt = clock.instant();
                     if (joined && participant.isAdmitted()) {
-                        java.time.Instant occurredAt = event.getCreatedAt() > 0
-                                ? java.time.Instant.ofEpochSecond(event.getCreatedAt()) : clock.instant();
-                        if (occurredAt.isAfter(clock.instant())) occurredAt = clock.instant();
                         if (room.getEmptySince() == null || !occurredAt.isBefore(room.getEmptySince())) room.observeOccupied();
                         if (!participant.isConnected()) participant.markJoined(occurredAt);
                     } else if (!joined) {
                         // markLeft ignores an unmatched leave, so a duplicate or
-                        // out-of-order event cannot inflate attendance.
-                        participant.markLeft(clock.instant());
+                        // out-of-order event cannot inflate attendance. Use the
+                        // provider's event time: a delayed webhook is not extra presence.
+                        participant.markLeft(occurredAt);
                     }
                 });
     }

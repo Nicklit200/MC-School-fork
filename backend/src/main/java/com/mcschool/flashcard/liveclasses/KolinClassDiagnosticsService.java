@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -51,7 +52,11 @@ public class KolinClassDiagnosticsService {
         "MEDIA_AUDIO_PACKET_LOSS",
         "MEDIA_VIDEO_PACKET_LOSS",
         "MEDIA_AUDIO_PLAYBACK_BLOCKED",
-        "MEDIA_QUALITY_POOR"
+        "MEDIA_QUALITY_POOR",
+        "MEDIA_MIC_SILENCED",
+        "MEDIA_CAMERA_SILENCED",
+        "MEDIA_MIC_NOT_SENDING",
+        "MEDIA_AUDIO_NOT_RECEIVING"
     );
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(KolinClassDiagnosticsService.class);
     private static final int MAX_PUPILS = 16;
@@ -97,8 +102,13 @@ public class KolinClassDiagnosticsService {
             log.info("Classroom media diagnostic class={} participant={} category={} reasonCode={} packetsLost={} packetsReceived={}",
                 classId, actor.id(), category, reasonCode, packetsLost, packetsReceived);
         }
-        // Retain privacy-safe incident categories for 7 days at most.
-        incidents.deleteByRecordedAtBefore(now.minus(RETENTION));
+    }
+
+    /** Retain privacy-safe incident categories for 7 days at most, off the request path. */
+    @Scheduled(fixedDelayString = "PT1H", initialDelayString = "PT5M")
+    @Transactional
+    public void purgeExpired() {
+        incidents.purgeRecordedBefore(clock.instant().minus(RETENTION));
     }
 
     /** Independently reauthorize even when called from the private Kolyn chat. */

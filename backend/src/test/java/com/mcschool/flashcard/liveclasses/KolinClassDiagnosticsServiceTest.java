@@ -95,7 +95,10 @@ class KolinClassDiagnosticsServiceTest {
         assertThat(captor.getValue().getRecordedAt()).isEqualTo(clock.instant());
         assertThatThrownBy(() -> service.report(pupil,room.getId(),"raw-error-token=abc"))
             .isInstanceOf(IllegalArgumentException.class);
-        verify(events).deleteByRecordedAtBefore(clock.instant().minus(java.time.Duration.ofDays(7)));
+        // Retention runs on a schedule, never inside a burst of concurrent reports.
+        verify(events, org.mockito.Mockito.never()).purgeRecordedBefore(org.mockito.ArgumentMatchers.any());
+        service.purgeExpired();
+        verify(events).purgeRecordedBefore(clock.instant().minus(java.time.Duration.ofDays(7)));
     }
 
     @Test void acceptsSanitizedMediaLossAndReconnectEvents() {
