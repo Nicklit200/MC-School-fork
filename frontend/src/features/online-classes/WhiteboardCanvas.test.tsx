@@ -848,6 +848,22 @@ describe('WhiteboardCanvas continuous scrolling', () => {
     expect(onViewChange.mock.calls[0][0].zoom).toBeCloseTo(Math.exp(.08));
   });
 
+  it('lets the browser scroll native trackpad packets in the owner pilot without a second scripted pan', () => {
+    const onScrollGesture = vi.fn(), onDocumentGesture = vi.fn(), outerWheel = vi.fn();
+    const { container } = render(<div onWheel={outerWheel}><WhiteboardCanvas {...props}
+      nativeDocumentWheel onScrollGesture={onScrollGesture} onDocumentGesture={onDocumentGesture} /></div>);
+    const surface = container.querySelector('.whiteboard__surface')!;
+    const wheel = new WheelEvent('wheel', { deltaY: 60, bubbles: true, cancelable: true });
+    act(() => { surface.dispatchEvent(wheel); });
+    expect(wheel.defaultPrevented).toBe(false);
+    expect(onScrollGesture).not.toHaveBeenCalled();
+    expect(outerWheel).toHaveBeenCalledOnce();
+    const zoom = new WheelEvent('wheel', { ctrlKey: true, deltaY: -20, bubbles: true, cancelable: true });
+    act(() => { surface.dispatchEvent(zoom); });
+    expect(zoom.defaultPrevented).toBe(true);
+    expect(onDocumentGesture).toHaveBeenCalledOnce();
+  });
+
   it.each(['hand', 'middle', 'space'])('scrolls with %s mouse dragging at fit size without drawing', (mode) => {
     const onScrollGesture = vi.fn(), onCommit = vi.fn();
     const { container } = render(<WhiteboardCanvas {...props} tool={mode === 'hand' ? 'pan' : 'pen'} onCommit={onCommit} onScrollGesture={onScrollGesture} />);

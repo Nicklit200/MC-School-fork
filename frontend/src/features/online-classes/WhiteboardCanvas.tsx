@@ -137,6 +137,8 @@ interface Props {
   onDocumentPenContact?: (active: boolean) => void;
   /** Lesson boards opt in; worksheets keep their ordinary wheel scrolling. */
   wheelAction?: 'pan' | 'zoom';
+  /** Owner pilot: let WebKit own ordinary continuous trackpad scrolling. */
+  nativeDocumentWheel?: boolean;
   /** Student under follow mode: the canvas may not be moved by the viewer. */
   navigationLocked?: boolean;
   /** Rendered page content (PDF page) under the marks. */
@@ -202,6 +204,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     onDocumentGesture,
     onDocumentPenContact,
     wheelAction = 'pan',
+    nativeDocumentWheel = false,
     navigationLocked = false,
     background = null,
     backgroundTiles,
@@ -291,6 +294,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   activeRef.current = active;
   const wheelActionRef = useRef(wheelAction);
   wheelActionRef.current = wheelAction;
+  const nativeDocumentWheelRef = useRef(nativeDocumentWheel);
+  nativeDocumentWheelRef.current = nativeDocumentWheel;
   const documentPenCallback = useRef(onDocumentPenContact);
   documentPenCallback.current = onDocumentPenContact;
   const nativePenContact = useRef(false);
@@ -1225,6 +1230,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       event.stopPropagation();
       zoomAtClient(wheelZoomScale(event, live.current.viewport.height), { x: event.clientX, y: event.clientY });
     } else if (onScrollGesture) {
+      // Do not mix a script scrollTop write with WebKit's momentum scroll.
+      if (nativeDocumentWheel) return;
       event.stopPropagation();
       const delta = wheelDeltaPixels(event, live.current.viewport.height);
       onScrollGesture(delta.x, delta.y);
@@ -1241,7 +1248,12 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     // separately, so one wheel event cannot move the document twice.
     const preventNativeWheel = (event: WheelEvent) => {
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
-      if (onScrollGestureRef.current || ((event.ctrlKey || event.metaKey || (wheelActionRef.current === 'zoom' && event.deltaY !== 0)) && (onViewChangeRef.current || onDocumentGestureRef.current))
+      const zoom = event.ctrlKey || event.metaKey || (wheelActionRef.current === 'zoom' && event.deltaY !== 0);
+      if (nativeDocumentWheelRef.current && onScrollGestureRef.current && !zoom) {
+        if (!activeRef.current || lockedRef.current || controller.isDrawing) event.preventDefault();
+        return;
+      }
+      if (onScrollGestureRef.current || (zoom && (onViewChangeRef.current || onDocumentGestureRef.current))
           || (wheelView.current.zoom > 1 && onViewChangeRef.current)) event.preventDefault();
     };
     surface.addEventListener('wheel', preventNativeWheel, { passive: false });

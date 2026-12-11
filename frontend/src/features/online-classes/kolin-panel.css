@@ -255,3 +255,22 @@
 .whiteboard--owner-scroll .kolin-rich__formula::-webkit-scrollbar,
 .online-class-room--owner-scroll .kolin-panel__messages::-webkit-scrollbar,
 .online-class-room--owner-scroll .kolin-rich__formula::-webkit-scrollbar { display:none; width:0; height:0; }
+
+/* Owner: keep the sticky shell separate from the actual native scrollport.
+   A sticky overflow element nested inside the notebook can have its position
+   re-composited with the outer scroller in WebKit. Only the body scrolls. */
+.whiteboard--owner-scroll.whiteboard--page-reviews .whiteboard__page > .kolin-saved-page--inline {
+  overflow:hidden; -webkit-overflow-scrolling:auto; gap:0;
+}
+.whiteboard--owner-scroll .kolin-saved-page--inline > header {
+  position:relative; top:auto; flex:none;
+}
+.whiteboard--owner-scroll .kolin-saved-page--inline > .kolin-saved-page__scroll-body {
+  flex:1 1 0%; min-height:0; min-width:0; display:block;
+  overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;
+  overflow-anchor:none; scroll-behavior:auto; scrollbar-width:none;
+  touch-action:pan-y; -webkit-overflow-scrolling:auto;
+  padding-top:10px;
+}
+.whiteboard--owner-scroll .kolin-saved-page__scroll-body::-webkit-scrollbar { display:none; width:0; height:0; }
+.whiteboard--owner-scroll .kolin-saved-page__scroll-body:focus-visible { outline:2px solid #e8884d; outline-offset:-2px; }

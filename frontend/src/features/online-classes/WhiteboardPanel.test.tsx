@@ -879,6 +879,7 @@ describe('WhiteboardPanel', () => {
     const list = await screen.findByRole('region', { name: 'Страницы доски' });
     await waitFor(() => expect(list.querySelectorAll('article')).toHaveLength(3));
     expect(list.closest('.whiteboard--owner-scroll')).not.toBeNull();
+    expect(pageCanvasProps.get('WHITEBOARD:board-1:0')?.nativeDocumentWheel).toBe(true);
     const nested = document.createElement('div');
     nested.className = 'kolin-saved-page';
     list.querySelector('article')!.append(nested);
@@ -887,6 +888,26 @@ describe('WhiteboardPanel', () => {
     fireEvent.scroll(nested, { bubbles: true });
     expect(list.scrollTop).toBe(137);
     expect(nested.scrollTop).toBe(250);
+  });
+
+  it('does not restore an older page position over owner trackpad scrolling when the viewport resizes', async () => {
+    const actorId = BOARD_PREVIEW_OWNER_IDS[0];
+    chooseLayout(actorId, 'continuous');
+    const observers = documentObservers();
+    try {
+      mount('host', { actorId, document: { pageCount: 3 } as never });
+      const list = await screen.findByRole('region', { name: 'Страницы доски' });
+      await waitFor(() => expect(list.querySelectorAll('article')).toHaveLength(3));
+      documentGeometry(list);
+      act(() => observers.resize());
+      list.scrollTop = 137;
+      fireEvent.wheel(list, { deltaY: 75 });
+      fireEvent.scroll(list);
+      const top = list.scrollTop;
+      Object.defineProperty(list, 'clientHeight', { configurable: true, value: 700 });
+      act(() => observers.resize());
+      expect(list.scrollTop).toBe(top);
+    } finally { vi.unstubAllGlobals(); vi.stubGlobal('ResizeObserver', FakeResizeObserver); }
   });
 
   it('selects and follows pages inside the area left uncovered by floating toolbar and footer', async () => {

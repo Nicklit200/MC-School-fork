@@ -75,6 +75,16 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, 
   ownerScrollPilot?: boolean;
 }) {
   const flight = useRef(false);
+  const reviewScroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = reviewScroll.current;
+    if (!ownerScrollPilot || !inline || !element) return;
+    // Leave wheel default behavior native, but do not deliver this gesture
+    // to the document rail's non-passive wheel listener.
+    const isolate = (event: WheelEvent) => event.stopPropagation();
+    element.addEventListener('wheel', isolate, { passive: true });
+    return () => element.removeEventListener('wheel', isolate);
+  }, [ownerScrollPilot, inline]);
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState('');
   async function runCheck() {
@@ -131,7 +141,7 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, 
         <div className="kolin-saved-page__content"><KolinRichText text={solution} /></div>
       </details>
     : null;
-  if (inline) return <aside className="kolin-saved-page kolin-saved-page--inline" data-review-page={pageNumber} tabIndex={0}
+  if (inline) return <aside className="kolin-saved-page kolin-saved-page--inline" data-review-page={pageNumber} tabIndex={ownerScrollPilot ? -1 : 0}
     aria-label={de ? `Seitenprüfung · ${pageNumber}` : `Проверка листа · ${pageNumber}`}>
     <header><strong>{de ? 'Seite' : 'Лист'} {pageNumber}</strong>
       {onCheck ? <button type="button" className="kolin-saved-page__check"
@@ -142,9 +152,16 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, 
         {checking ? (de ? 'Prüft…' : 'Проверяется…') : (de ? 'Prüfen' : 'Проверить')}
       </button> : <span>Kolyn</span>}
     </header>
-    {message && <div className="kolin-saved-page__status" role="status">{message}</div>}
-    <div className="kolin-saved-page__status" role="status">{status}</div>
-    {ownerScrollPilot || row?.text ? <>{content}{solutionBlock}</> : <>{solutionBlock}{content}</>}
+    {ownerScrollPilot ? <div ref={reviewScroll} className="kolin-saved-page__scroll-body"
+        tabIndex={0} role="region" aria-label={de ? `Lösungen · Seite ${pageNumber}` : `Решения · Лист ${pageNumber}`}>
+      {message && <div className="kolin-saved-page__status" role="status">{message}</div>}
+      <div className="kolin-saved-page__status" role="status">{status}</div>
+      {content}{solutionBlock}
+    </div> : <>
+      {message && <div className="kolin-saved-page__status" role="status">{message}</div>}
+      <div className="kolin-saved-page__status" role="status">{status}</div>
+      {row?.text ? <>{content}{solutionBlock}</> : <>{solutionBlock}{content}</>}
+    </>}
   </aside>;
   return <details className="kolin-saved-page">
     <summary>{de ? 'Seite' : 'Лист'} {pageNumber} · <span role="status">{status}</span></summary>

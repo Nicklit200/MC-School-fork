@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PageAnalysisFeedback } from './SavedPageAnalysis';
 
 const solution = '## Задание 1\n1. Сократим $\\frac{6}{8} = \\frac{3}{4}$\n2. Корень: $\\sqrt{16} = 4$\n✅ Ответ: $\\frac{3}{4}$';
@@ -43,6 +43,24 @@ describe('PageAnalysisFeedback prepared solution', () => {
     }] }} />);
     expect(container.querySelector('details.kolin-saved-page__solution')).toBe(details);
     expect(details.open).toBe(true);
+  });
+
+  it('isolates the owner review scrollport and retains its offset on a background refresh', () => {
+    const ancestorWheel = vi.fn();
+    const longSolution = Array.from({ length: 20 }, (_, i) => `## Block ${i + 1}\n${solution}`).join('\n\n');
+    const renderReview = () => <div onWheel={ancestorWheel}><PageAnalysisFeedback ownerScrollPilot inline
+      current={{ results: [] }} pageNumber={1} de={false} solution={longSolution} /></div>;
+    const { rerender } = render(renderReview());
+    const body = screen.getByRole('region', { name: 'Решения · Лист 1' });
+    body.scrollTop = 650;
+    const wheel = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 50 });
+    fireEvent(body, wheel);
+    expect(wheel.defaultPrevented).toBe(false);
+    expect(ancestorWheel).not.toHaveBeenCalled();
+    rerender(renderReview());
+    expect(screen.getByRole('region', { name: 'Решения · Лист 1' })).toBe(body);
+    expect(body.scrollTop).toBe(650);
+    expect(screen.getByText('Block 20')).toBeInTheDocument();
   });
 
   it('keeps the old empty-state text when there is no prepared solution', () => {

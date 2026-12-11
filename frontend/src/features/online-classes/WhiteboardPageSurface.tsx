@@ -75,6 +75,7 @@ export interface WhiteboardPageSurfaceProps {
   onDocumentGesture?: (gesture: DocumentGesture) => void;
   onDocumentPenContact?: (active: boolean) => void;
   wheelAction?: 'pan' | 'zoom';
+  nativeDocumentWheel?: boolean;
   onActivate?: (pageIndex: number) => void;
   onStatusChange?: (pageIndex: number, status: PageSurfaceStatus) => void;
   onAspectChange?: (pageIndex: number, aspect: number | null) => void;
@@ -118,6 +119,7 @@ export const WhiteboardPageSurface = forwardRef<PageSurfaceHandle, WhiteboardPag
   onDocumentGesture,
   onDocumentPenContact,
   wheelAction = 'pan',
+  nativeDocumentWheel = false,
   onActivate,
   onStatusChange,
   onAspectChange,
@@ -312,6 +314,7 @@ export const WhiteboardPageSurface = forwardRef<PageSurfaceHandle, WhiteboardPag
         onViewChange={onViewChange}
         navigationLocked={navigationLocked}
         wheelAction={wheelAction}
+        nativeDocumentWheel={continuous && nativeDocumentWheel}
         onScrollGesture={continuous ? onScrollGesture : undefined}
         onDocumentGesture={continuous && targetType === 'WHITEBOARD' ? onDocumentGesture : undefined}
         onDocumentPenContact={continuous && targetType === 'WHITEBOARD' ? onDocumentPenContact : undefined}
