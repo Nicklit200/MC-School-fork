@@ -92,6 +92,9 @@ export function useKolinChat(classId: string, teacherId: string, enabled: boolea
   }, [enabled, change, checkAvailability]);
   const close = useCallback(() => change(current => ({ ...current, open: false })), [change]);
   const setDraft = useCallback((draft: string) => change(current => ({ ...current, draft })), [change]);
+  const appendVoiceDraft = useCallback((text: string) => change(current => ({ ...current,
+    draft: [current.draft.trimEnd(), text.trim()].filter(Boolean).join('\n').slice(0, 2000),
+  })), [change]);
 
   const run = useCallback(async (submission: Submission, append: boolean) => {
     if (!enabled || responseFlight.current === token || state.current.availability !== 'ready') return;
@@ -190,5 +193,5 @@ export function useKolinChat(classId: string, teacherId: string, enabled: boolea
     }
   }, [classId, enabled, token, change]);
 
-  return { ...session, classId, toggle, close, setDraft, send, retry, appendWorksheet };
+  return { ...session, classId, toggle, close, setDraft, appendVoiceDraft, send, retry, appendWorksheet };
 }
