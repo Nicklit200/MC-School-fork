@@ -1,3 +1,4 @@
+import { planInk } from './eraserCarry';
 import type { RenderableShape, Shape } from './annotations';
 
 /**
@@ -97,9 +98,15 @@ export function shapeAt(
   tolerance = 0.015,
   aspect = 1,
 ): RenderableShape | null {
-  for (let index = shapes.length - 1; index >= 0; index -= 1) {
-    const entry = shapes[index];
-    if (entry.shape.kind === 'erase') continue;
+  const plan = planInk(shapes, aspect);
+  const erased = (mark: Shape) => distanceToShape(point, mark, aspect) <= 1.5 * (mark.width ?? 0.004) * aspect;
+  for (let index = plan.length - 1; index >= 0; index -= 1) {
+    const entry = plan[index];
+    if (entry.shape.kind === 'erase') {
+      if (erased(entry.shape)) return null;
+      continue;
+    }
+    if (entry.masks?.some(erased)) continue;
     const reach = tolerance + (entry.shape.width ?? 0) / 2;
     if (distanceToShape(point, entry.shape, aspect) <= reach) return entry;
   }

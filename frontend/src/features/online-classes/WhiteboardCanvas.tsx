@@ -13,8 +13,9 @@ import {
   useState,
   type CSSProperties,
 } from 'react';
-import { Arrow, Circle, Ellipse, Image as KonvaImage, Layer, Line, Rect, Shape as KonvaShape, Stage, Text } from 'react-konva';
+import { Group, Arrow, Circle, Ellipse, Image as KonvaImage, Layer, Line, Rect, Shape as KonvaShape, Stage, Text } from 'react-konva';
 import {
+  reposition,
   type RenderableShape,
   type Shape,
   letterbox,
@@ -34,7 +35,7 @@ import { GestureController, type Intent } from './gestureController';
 import { shapeAt } from './hitTest';
 import { type InputMode, isPalmContact, normalizePointerKind } from './inputPolicy';
 import { shapeBounds, translateShape } from './shapeTransform';
-import { type CarriedEraser, erasersToCarry } from './eraserCarry';
+import { inkCache, planInk } from './eraserCarry';
 import { penOutline, strokeWidthPixels, tracePenOutline } from './freehand';
 import { attachTabletInkInput, detectTabletInkBackend, getTabletInkPlatform } from '../../lib/tabletInkInput';
 import { normalizedTextSize, shapeTextSizePx, textStyleFor } from './textStyles';
@@ -478,9 +479,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   const [ownLaser, setOwnLaser] = useState<{ x: number; y: number } | null>(null);
   const ownLaserTimer = useRef<number | undefined>(undefined);
   const lastSample = useRef(0);
-  const dragStart = useRef<{ point: { x: number; y: number }; ids: string[]; erasers: CarriedEraser[] } | null>(null);
-  // Eraser marks that cut the dragged strokes: they travel along, so erased parts stay erased.
-  const [carriedErasers, setCarriedErasers] = useState<CarriedEraser[]>([]);
+  const dragStart = useRef<{ point: { x: number; y: number }; ids: string[] } | null>(null);
   const dragDeltaRef = useRef<{ dx: number; dy: number } | null>(null);
 
   // Latest values for the long-lived gesture controller and its callbacks.
@@ -726,7 +725,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       return;
     }
     if (active === 'select') {
-      const hit = shapeAt(live.current.shapes.filter(entry => live.current.canMoveOthers || !live.current.actorId || entry.layerOwnerId === live.current.actorId), point, HIT_TOLERANCE, aspectOfBoard());
+      const hit = shapeAt(live.current.shapes.filter(entry => entry.shape.kind === 'erase' || live.current.canMoveOthers || !live.current.actorId || entry.layerOwnerId === live.current.actorId), point, HIT_TOLERANCE, aspectOfBoard());
       const now = performance.now(), last = lastSelectTap.current;
       lastSelectTap.current = hit ? { id: hit.operationId, at: now } : null;
       // Second press on the same label: rewrite it in place.
@@ -745,9 +744,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
         // Pressing one of several selected marks moves them all together.
         const ids = selectedIdsRef.current.includes(hit.operationId) ? selectedIdsRef.current : [hit.operationId];
         setSelectedIds(ids);
-        const erasers = erasersToCarry(live.current.shapes, ids, live.current.canMoveOthers ? undefined : live.current.actorId, aspectOfBoard());
-        dragStart.current = { point, ids, erasers };
-        setCarriedErasers(erasers);
+        dragStart.current = { point, ids };
         dragDeltaRef.current = { dx: 0, dy: 0 };
         setDragDelta({ dx: 0, dy: 0 });
       } else {
@@ -905,22 +902,15 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
 
   const endStroke = () => {
     if (dragStart.current) {
-      const { ids, erasers } = dragStart.current;
+      const { ids } = dragStart.current;
       const delta = dragDeltaRef.current;
       dragStart.current = null;
       dragDeltaRef.current = null;
       setDragDelta(null);
-      setCarriedErasers([]);
       if (delta && Math.hypot(delta.dx, delta.dy) > 0.002) {
         for (const id of ids) {
           const original = live.current.shapes.find((entry) => entry.operationId === id);
           if (original) onMoveShape?.(id, translateShape(original.shape, delta.dx, delta.dy));
-        }
-        // What the eraser removed from these strokes stays removed at the new place.
-        for (const eraser of erasers) {
-          const moved = translateShape(eraser.shape, delta.dx, delta.dy);
-          if (eraser.mode === 'move') onMoveShape?.(eraser.operationId, moved);
-          else commitInk(moved);
         }
       }
       return;
@@ -962,7 +952,6 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     dragStart.current = null;
     dragDeltaRef.current = null;
     setDragDelta(null);
-    setCarriedErasers([]);
     setMarquee(null);
   };
 
@@ -1458,7 +1447,6 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     }
   };
 
-  const pendingIds = useMemo(() => new Set(pendingOnPage.map((entry) => entry.id)), [pendingOnPage]);
   const savedStrokeIds = useMemo(() => new Set(shapes.map((saved) => saved.operationId)), [shapes]);
   const visibleRemoteDrafts = remoteDrafts.filter((entry) => {
     // Avoid double-thick ink while the old preview and saved line overlap.
@@ -1476,12 +1464,6 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     }
     return picked;
   }, [shapes, selectedKey, dragDelta]);
-  // While dragging, the eraser marks of the dragged strokes are shown moving with them.
-  const shownErasers = useMemo(() => {
-    const moving = new Map<string, Shape>();
-    if (dragDelta) for (const eraser of carriedErasers) moving.set(eraser.operationId, translateShape(eraser.shape, dragDelta.dx, dragDelta.dy));
-    return moving;
-  }, [carriedErasers, dragDelta]);
   const selectionBounds = useMemo(() => {
     let all: ReturnType<typeof shapeBounds> = null;
     for (const shape of shownSelected.values()) {
@@ -1497,16 +1479,23 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   // The saved sheet does not need a complete Perfect Freehand repaint for
   // every 16-ms local Pencil sample or incoming live preview. Reuse the
   // stable Konva nodes until the durable operations or page geometry change.
-  const pendingKey = pendingOnPage.map((entry) => entry.id).join(',');
-  const savedInkNodes = useMemo(() => shapes
-    // The label being rewritten is shown by its text box, not twice.
-    .filter((entry) => !pendingIds.has(entry.operationId) && entry.operationId !== editedTextId).map((entry) =>
-      dragDelta && shownSelected.has(entry.operationId)
-        ? renderShape(entry.operationId, shownSelected.get(entry.operationId)!, true)
-        : shownErasers.has(entry.operationId)
-          ? renderShape(entry.operationId, shownErasers.get(entry.operationId)!)
-          : renderShape(entry.operationId, entry.shape),
-    ), [shapes, pendingKey, shownSelected, shownErasers, dragDelta, editedTextId, sceneViewport.width, sceneViewport.height, sceneAspect]);
+  const savedInkNodes = useMemo(() => {
+    const preview = dragDelta ? shapes.map(entry => {
+      const moved = shownSelected.get(entry.operationId);
+      return moved ? reposition(entry, moved, -Number.MAX_SAFE_INTEGER) : entry;
+    }) : shapes;
+    return planInk(preview, boardAspect).map(({ operationId, shape, masks }) => {
+      if (operationId === editedTextId) return null;
+      const ink = renderShape(operationId, shape, !!dragDelta && shownSelected.has(operationId));
+      if (!masks) return ink;
+      return <Group key={operationId} listening={false} ref={node => {
+        if (node) node.clearCache().cache(inkCache(shape, sceneViewport, sceneAspect));
+      }}>
+        {ink}
+        {masks.map((mask, i) => renderShape('cut-' + i, mask))}
+      </Group>;
+    });
+  }, [shapes, boardAspect, shownSelected, dragDelta, editedTextId, sceneViewport.width, sceneViewport.height, sceneAspect]);
   // A stroke that is still being saved is drawn from this local copy. Once the
   // board has listed it and then no longer does, it was undone or erased: it
   // must disappear now, not when the server answers.
@@ -1516,9 +1505,9 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     .map((entry) => entry.id).join(',');
   const pendingInkNodes = useMemo(() => {
     const withdrawn = new Set(withdrawnKey ? withdrawnKey.split(',') : []);
-    return pendingOnPage.filter((entry) => !withdrawn.has(entry.id)).map((entry) =>
+    return pendingOnPage.filter((entry) => !savedStrokeIds.has(entry.id) && !withdrawn.has(entry.id)).map((entry) =>
       renderShape(`pending-${entry.id}`, entry.shape));
-  }, [pendingOnPage, withdrawnKey, sceneViewport.width, sceneViewport.height, sceneAspect]);
+  }, [pendingOnPage, savedStrokeIds, withdrawnKey, sceneViewport.width, sceneViewport.height, sceneAspect]);
   // Only the ordinary shared/document board uses a separate transient layer.
   // Camera projection keeps its original three-layer compositing pipeline.
   const separateInkPreviews = !backgroundLive && !projection;

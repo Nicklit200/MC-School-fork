@@ -1,33 +1,45 @@
 import { describe, expect, it } from 'vitest';
-import type { RenderableShape, Shape } from './annotations';
-import { erasersToCarry } from './eraserCarry';
+import { foldOperations, reposition, type Operation } from './annotations';
+import { planInk } from './eraserCarry';
+import { shapeAt } from './hitTest';
 
-const entry = (operationId: string, shape: Shape, layerOwnerId = 'me'): RenderableShape =>
-  ({ operationId, layerOwnerId, sequence: 0, shape });
-const pen = (y: number): Shape => ({ kind: 'pen', width: 0.004, points: [[0.1, y], [0.5, y]] });
-const erase = (x: number, y1: number, y2: number): Shape => ({ kind: 'erase', width: 0.006, points: [[x, y1], [x, y2]] });
+function op(sequence: number, operationType: Operation['operationType'], payload: object, actorId = 'student'): Operation {
+  return { sequence, operationId: 'op-' + sequence, actorId, layerOwnerId: actorId, operationType, payload: JSON.stringify(payload) };
+}
+const pen = (y: number) => ({ kind: 'pen', width: 0.004, points: [[0.1, y], [0.5, y]] });
+const erase = { kind: 'erase', width: 0.01, points: [[0.3, 0.1], [0.3, 0.3]] };
+const start = [op(1, 'ADD', pen(0.6)), op(2, 'ADD', pen(0.2)), op(3, 'ERASE', erase)];
+const move = op(4, 'UPDATE', { ...pen(0.2), targetOperationId: 'op-1' });
+const point = { x: 0.3, y: 0.2 };
 
-describe('erasersToCarry', () => {
-  it('moves the mark that cut the moved stroke', () => {
-    const shapes = [entry('a', pen(0.2)), entry('e', erase(0.3, 0.18, 0.22))];
-    expect(erasersToCarry(shapes, ['a'], 'me')).toEqual([{ operationId: 'e', shape: shapes[1].shape, mode: 'move' }]);
+describe('partial eraser after moving ink', () => {
+  it('keeps the replacement visible during preview, optimistic save and replay', () => {
+    const original = foldOperations(start);
+    expect(shapeAt(original, point)).toBeNull();
+    const preview = [reposition(original[0], { ...original[0].shape, points: [[0.1, 0.2], [0.5, 0.2]] }, -2), ...original.slice(1)];
+    for (const shapes of [preview, foldOperations([...start, { ...move, sequence: -1 }]), foldOperations([move, ...start])]) {
+      expect(planInk(shapes, 1).map(e => e.masks?.length)).toEqual([undefined, 1]);
+      expect(shapeAt(shapes, point)?.operationId).toBe('op-1');
+    }
   });
 
-  it('leaves alone a mark that does not touch the moved stroke, or was made before it', () => {
-    expect(erasersToCarry([entry('a', pen(0.2)), entry('e', erase(0.3, 0.6, 0.7))], ['a'], 'me')).toEqual([]);
-    // Drawn over an older eraser trail: that trail never hid this stroke.
-    expect(erasersToCarry([entry('e', erase(0.3, 0.18, 0.22)), entry('a', pen(0.2))], ['a'], 'me')).toEqual([]);
+  it('respects undo, redo and a subsequent erasure', () => {
+    const undo = [...start, move, op(5, 'UNDO', { targetOperationId: 'op-4' })];
+    const redo = [...undo, op(6, 'REDO', { targetOperationId: 'op-4' })];
+    expect(shapeAt(foldOperations(undo), point)).toBeNull();
+    expect(shapeAt(foldOperations(redo), point)?.operationId).toBe('op-1');
+    expect(shapeAt(foldOperations([...redo, op(7, 'ADD', erase)]), point)).toBeNull();
   });
 
-  it('copies a mark that also cut a stroke staying behind, so neither reappears', () => {
-    const shapes = [entry('a', pen(0.2)), entry('b', pen(0.24)), entry('e', erase(0.3, 0.18, 0.26))];
-    expect(erasersToCarry(shapes, ['a'], 'me').map((item) => item.mode)).toEqual(['copy']);
-    // Both moved together: the mark simply goes with them.
-    expect(erasersToCarry(shapes, ['a', 'b'], 'me').map((item) => item.mode)).toEqual(['move']);
+  it('keeps a shared cut on both strokes without erasing the ink underneath at the destination', () => {
+    const shapes = foldOperations([start[0], start[1], op(2.5, 'ADD', pen(0.25)), start[2],
+      op(4, 'UPDATE', { targetOperationId: 'op-2', teacherTranslation: { dx: 0, dy: 0.4 } }, 'teacher')]);
+    expect(shapeAt(shapes, { x: 0.3, y: 0.6 })?.operationId).toBe('op-1');
+    expect(shapeAt(shapes, { x: 0.2, y: 0.6 })?.operationId).toBe('op-2');
+    expect(shapeAt(shapes, { x: 0.3, y: 0.25 })).toBeNull();
   });
 
-  it("never carries someone else's mark", () => {
-    const shapes = [entry('a', pen(0.2)), entry('e', erase(0.3, 0.18, 0.22), 'pupil')];
-    expect(erasersToCarry(shapes, ['a'], 'me')).toEqual([]);
+  it('does not mask ink added after the eraser', () => {
+    expect(shapeAt(foldOperations([...start, op(4, 'ADD', pen(0.2))]), point)?.operationId).toBe('op-4');
   });
 });

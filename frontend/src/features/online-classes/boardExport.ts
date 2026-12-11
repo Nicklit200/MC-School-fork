@@ -1,3 +1,4 @@
+import { inkCache, planInk } from './eraserCarry';
 import type KonvaType from 'konva';
 import { drawInteractive } from './interactiveTemplates';
 import type { Shape as KonvaShape } from 'konva/lib/Shape';
@@ -92,9 +93,18 @@ function renderPage(
   stage.add(base);
   stage.add(marks);
 
-  for (const entry of shapes) {
+  for (const entry of planInk(shapes, aspect)) {
     const node = shapeNode(entry.shape, viewport, aspect);
-    if (node) marks.add(node);
+    if (!node) continue;
+    if (!entry.masks) { marks.add(node); continue; }
+    const group = new Konva.Group({ listening: false });
+    group.add(node);
+    for (const mask of entry.masks) {
+      const cut = shapeNode(mask, viewport, aspect);
+      if (cut) group.add(cut);
+    }
+    group.cache(inkCache(entry.shape, viewport, aspect));
+    marks.add(group);
   }
 
   const dataUrl = stage.toDataURL({ mimeType: 'image/jpeg', quality: JPEG_QUALITY, pixelRatio: 1 });

@@ -74,6 +74,14 @@ export interface RenderableShape {
   sequence: number;
   shape: Shape;
   interactionRevision?: string;
+  // Derived during replay only. Never sent as part of a shape.
+  motion?: { sequence: number; dx: number; dy: number }[];
+}
+
+export function reposition(entry: RenderableShape, shape: Shape, sequence: number): RenderableShape {
+  const delta = shapeTranslationDelta(entry.shape, shape);
+  if (!delta || (!delta.dx && !delta.dy)) return { ...entry, shape };
+  return { ...entry, shape, motion: [...(entry.motion ?? []), { sequence, ...delta }] };
 }
 
 export interface Viewport {
@@ -265,7 +273,7 @@ function foldDetailed(operations: Operation[]): { shapes: RenderableShape[]; app
           moves.set(operation.operationId, { target, layerOwnerId: operation.layerOwnerId,
             previous: entry.shape, next, translation: effective });
           appliedMoves.add(operation.operationId);
-          shapes.set(target, { ...entry, shape: next });
+          shapes.set(target, reposition(entry, next, operation.sequence));
           break;
         }
         const shape = parseShape(operation.payload);
@@ -297,7 +305,7 @@ function foldDetailed(operations: Operation[]): { shapes: RenderableShape[]; app
             next: shape,
           });
           appliedMoves.add(operation.operationId);
-          shapes.set(target, { ...existing, shape });
+          shapes.set(target, reposition(existing, shape, operation.sequence));
         }
         break;
       }
@@ -341,7 +349,7 @@ function foldDetailed(operations: Operation[]): { shapes: RenderableShape[]; app
           if (entry && appliedMoves.has(target) && move.layerOwnerId === operation.layerOwnerId) {
             const shape = move.translation
               ? translateShape(entry.shape, -move.translation.dx, -move.translation.dy) : move.previous;
-            store.set(move.target, { ...entry, shape });
+            store.set(move.target, reposition(entry, shape, operation.sequence));
             appliedMoves.delete(target);
           }
           break;
@@ -365,7 +373,7 @@ function foldDetailed(operations: Operation[]): { shapes: RenderableShape[]; app
             const shape = move.translation
               ? translateShape(entry.shape, move.translation.dx, move.translation.dy) : move.next;
             if (move.translation) move.translation = shapeTranslationDelta(entry.shape, shape) ?? move.translation;
-            store.set(move.target, { ...entry, shape });
+            store.set(move.target, reposition(entry, shape, operation.sequence));
             appliedMoves.add(target);
           }
           break;
