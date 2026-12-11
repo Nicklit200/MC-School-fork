@@ -59,8 +59,9 @@ public class WorkbookPageSolutionService {
     }
 
     /**
-     * Replace all page notes for one workbook. With studentId: that pupil's personal workbook.
+     * Save page notes for one workbook. With studentId: that pupil's personal workbook.
      * Without: the common lesson workbook. Page numbers are the PDF page numbers of that file.
+     * Given pages are replaced, other pages of the same workbook upload stay as they are.
      */
     @Transactional
     public SolutionsResponse save(AuthenticatedUser teacher, String eventId, SaveRequest request) {
@@ -81,13 +82,49 @@ public class WorkbookPageSolutionService {
             source = common(teacher.id(), eventId).orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
                     "The lesson has no common workbook yet. Attach it first."));
         }
-        db.update("DELETE FROM workbook_page_solutions WHERE teacher_id=? AND event_id=? AND scope_key=?",
-                teacher.id(), eventId, source.scopeKey());
+        write(teacher.id(), eventId, source, pages);
+        return get(teacher, eventId, studentId);
+    }
+
+    /**
+     * Personal publish of a reviewed draft: called inside its transaction right after the new
+     * personal PDF is stored. Writes the given pages for the pupil's new workbook version.
+     */
+    public void writePersonalCurrent(UUID teacherId, String eventId, UUID studentId, List<PageSolution> pages) {
+        if (!enabledFor(teacherId) || pages == null || pages.isEmpty()) return;
+        long version = personal.workbookVersion(teacherId, eventId, studentId)
+                .orElseThrow(() -> new IllegalStateException("Personal workbook missing after publication"));
+        write(teacherId, eventId, new Source(studentId.toString(), "PERSONAL", version), validate(pages));
+    }
+
+    private void write(UUID teacherId, String eventId, Source source, List<PageSolution> pages) {
+        // Rows of an older upload can never show again; drop them. Same-upload pages are upserted.
+        db.update("""
+            DELETE FROM workbook_page_solutions WHERE teacher_id=? AND event_id=? AND scope_key=?
+              AND (source<>? OR source_version<>?)
+            """, teacherId, eventId, source.scopeKey(), source.source(), source.version());
         for (PageSolution page : pages) db.update("""
             INSERT INTO workbook_page_solutions(teacher_id,event_id,scope_key,source,source_version,page_number,solution)
             VALUES (?,?,?,?,?,?,?)
-            """, teacher.id(), eventId, source.scopeKey(), source.source(), source.version(), page.pageNumber(), page.text());
-        return get(teacher, eventId, studentId);
+            ON CONFLICT (teacher_id,event_id,scope_key,page_number) DO UPDATE
+            SET source=EXCLUDED.source,source_version=EXCLUDED.source_version,solution=EXCLUDED.solution,updated_at=now()
+            """, teacherId, eventId, source.scopeKey(), source.source(), source.version(), page.pageNumber(), page.text());
+    }
+
+    /**
+     * Page solutions after appending a draft of {@code draftPages} pages behind {@code offset}
+     * existing pages: earlier pages keep their solutions, draft pages are shifted by the offset.
+     */
+    static List<PageSolution> afterAppend(List<PageSolution> before, int offset, int draftPages,
+                                          List<PageSolution> draft) {
+        List<PageSolution> combined = new ArrayList<>();
+        for (PageSolution page : before) if (page.pageNumber() <= offset) combined.add(page);
+        if (draft != null) for (PageSolution page : draft) {
+            if (page == null || page.pageNumber() < 1 || page.pageNumber() > draftPages)
+                throw bad("pageSolutions pageNumber must be 1.." + draftPages + " (pages of the reviewed draft PDF)");
+            combined.add(new PageSolution(page.pageNumber() + offset, page.text()));
+        }
+        return combined.isEmpty() ? combined : validate(combined);
     }
 
     /** Lesson room: caller already proved it is the host of this class for this pupil. */

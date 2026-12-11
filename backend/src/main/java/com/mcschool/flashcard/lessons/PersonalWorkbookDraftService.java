@@ -42,12 +42,28 @@ public class PersonalWorkbookDraftService {
         this.preparations = preparations;
     }
 
+    private WorkbookPageSolutionService pageSolutions;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setPageSolutions(WorkbookPageSolutionService pageSolutions) { this.pageSolutions = pageSolutions; }
+
     public Object publish(AuthenticatedUser actor, UUID teacherId, String eventId, UUID studentId,
             UUID draftId, String key, boolean confirm) {
+        return publish(actor, teacherId, eventId, studentId, draftId, key, confirm, null);
+    }
+
+    /**
+     * {@code draftSolutions}: optional per page solutions of the reviewed draft PDF (pages 1..N of
+     * the draft). Owner pilot: stored beside the new pages; earlier pages keep their solutions.
+     */
+    public Object publish(AuthenticatedUser actor, UUID teacherId, String eventId, UUID studentId,
+            UUID draftId, String key, boolean confirm, List<WorkbookPageSolutionService.PageSolution> draftSolutions) {
         if (!confirm) throw new IllegalArgumentException("Review both PDFs and supply confirm=true only after the user's explicit upload instruction");
         AuthenticatedUser teacher = access.requireTeacher(actor, teacherId);
-        Map<String, Object> normalized = Map.of("teacherId", teacher.id().toString(),
-                "eventId", eventId, "studentId", studentId.toString(), "draftId", draftId.toString());
+        Map<String, Object> normalized = new java.util.LinkedHashMap<>(Map.of("teacherId", teacher.id().toString(),
+                "eventId", eventId, "studentId", studentId.toString(), "draftId", draftId.toString()));
+        if (draftSolutions != null && !draftSolutions.isEmpty())
+            normalized.put("pageSolutionsSha256", solutionsDigest(draftSolutions));
         // The durable operation receipt, both private PDFs and metadata updates
         // share one DB transaction. A failure cannot publish only the answers.
         return receipts.execute(actor, teacher.id(), "publish_personal_lesson_draft", key, normalized,
@@ -70,6 +86,15 @@ public class PersonalWorkbookDraftService {
                     MergePdf mergedWorkbook = addPages(personalWorkbook, sharedWorkbook, workbook.bytes(), draftId);
                     MergePdf mergedAnswers = addPages(personalAnswers, sharedAnswers, solutions.bytes(), draftId);
 
+                    // Page solutions (owner pilot): keep those of the pages that stay in front,
+                    // shift the draft's own pages behind them. Validated before anything is stored.
+                    boolean workbookAdded = !Arrays.equals(personalWorkbook, mergedWorkbook.bytes());
+                    final List<WorkbookPageSolutionService.PageSolution> pageNotes = pageSolutions != null
+                            && WorkbookPageSolutionService.enabledFor(teacher.id()) && workbookAdded
+                            ? notesAfterAppend(teacher.id(), eventId, studentId, personalWorkbook, workbook.bytes(),
+                                    mergedWorkbook.pages(), draftSolutions)
+                            : List.of();
+
                     if (!Arrays.equals(personalWorkbook, mergedWorkbook.bytes()))
                         workbooks.upload(teacher, eventId, studentId,
                                 mergedWorkbook.combined() ? "Mindcrafti_Arbeitsheft_gesammelt.pdf" : workbook.filename(),
@@ -78,6 +103,8 @@ public class PersonalWorkbookDraftService {
                         answers.upload(teacher, eventId, studentId,
                                 mergedAnswers.combined() ? "Mindcrafti_Lehrerloesungen_gesammelt.pdf" : solutions.filename(),
                                 mergedAnswers.bytes());
+
+                    if (!pageNotes.isEmpty()) pageSolutions.writePersonalCurrent(teacher.id(), eventId, studentId, pageNotes);
 
                     var saved = workbooks.list(teacher, eventId).students().stream()
                             .filter(s -> s.studentId().equals(studentId)).findFirst().orElseThrow();
@@ -99,8 +126,36 @@ public class PersonalWorkbookDraftService {
                             Map.entry("answersPages", mergedAnswers.pages()),
                             Map.entry("workbookAdded", !Arrays.equals(personalWorkbook, mergedWorkbook.bytes())),
                             Map.entry("sourceRetained", true),
-                            Map.entry("sharedMaterialPreserved", true));
+                            Map.entry("sharedMaterialPreserved", true),
+                            Map.entry("pageSolutionsSaved", pageNotes.size()));
                 }));
+    }
+
+    private List<WorkbookPageSolutionService.PageSolution> notesAfterAppend(UUID teacherId, String eventId,
+            UUID studentId, byte[] personalWorkbook, byte[] draft, int mergedPages,
+            List<WorkbookPageSolutionService.PageSolution> draftSolutions) {
+        int draftPages = pageCount(draft);
+        int offset = mergedPages - draftPages;
+        // Legacy repair case: the stored private PDF was this very draft, so its notes
+        // belong to draft pages, not to the shared pages now put in front of it.
+        boolean frontUnchanged = personalWorkbook == null || !Arrays.equals(personalWorkbook, draft);
+        return WorkbookPageSolutionService.afterAppend(
+                frontUnchanged ? pageSolutions.forLesson(teacherId, eventId, studentId) : List.of(),
+                offset, draftPages, draftSolutions);
+    }
+
+    static String solutionsDigest(List<WorkbookPageSolutionService.PageSolution> pages) {
+        try {
+            var digest = java.security.MessageDigest.getInstance("SHA-256");
+            for (var page : pages) {
+                if (page == null) continue;
+                digest.update((page.pageNumber() + "\u0000" + (page.text() == null ? "" : page.text()) + "\u0001")
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            return java.util.HexFormat.of().formatHex(digest.digest());
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 
     private void validate(AuthenticatedUser actor, UUID teacherId, String eventId,
