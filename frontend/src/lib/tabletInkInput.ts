@@ -33,6 +33,11 @@ export type TabletInkCallbacks = {
   onEnd: (point: TabletInkPoint, meta: TabletInkStrokeMeta, cancelled: boolean) => void;
   /** Finger contacts: one finger pans, two fingers pinch/drag. */
   onGesture?: (contacts: TabletInkContact[]) => void;
+  /**
+   * A short single-finger touch that did not move, while fingers do not draw.
+   * Reported from the touch's end, where Safari allows opening the keyboard.
+   */
+  onTap?: (point: TabletInkPoint) => void;
 };
 export type TabletInkConfig = {
   mode?: TabletInputMode;
@@ -140,6 +145,8 @@ export function attachTabletInkInput(
   // as a real second stroke. Touch cancelation normally prevents synthesis.
   let lastNativeTouchTime = -Infinity;
   const ownedTouches = new Set<number>();
+  // A lone finger that may turn out to be a tap (see onTap).
+  let tap: { id: number; clientX: number; clientY: number; at: number } | null = null;
 
   function listen<K extends keyof HTMLElementEventMap>(
     target: HTMLElement | Document | Window,
@@ -317,6 +324,8 @@ export function attachTabletInkInput(
         if (contacts.size > 1 && active?.meta.device === 'finger') {
           finish(touchPoint(touch, event.timeStamp), 'touch', active.meta.inputId, true);
         }
+        tap = contacts.size === 1 && !active && !fingerDrawingEnabled()
+          ? { id: touch.identifier, clientX: touch.clientX, clientY: touch.clientY, at: performance.now() } : null;
         if (contacts.size > 1 || !fingerDrawingEnabled()) continue;
       }
       // The stylus takes precedence over a finger gesture/palm contact.
@@ -341,6 +350,8 @@ export function attachTabletInkInput(
     for (let i = 0; i < event.changedTouches.length; i += 1) {
       const touch = event.changedTouches[i];
       if (!ownedTouches.has(touch.identifier)) continue;
+      if (tap?.id === touch.identifier
+        && Math.hypot(touch.clientX - tap.clientX, touch.clientY - tap.clientY) > 10) tap = null;
       if (contacts.has(touch.identifier)) {
         contacts.set(touch.identifier, {
           id: touch.identifier, clientX: touch.clientX, clientY: touch.clientY,
@@ -360,6 +371,11 @@ export function attachTabletInkInput(
       if (!ownedTouches.delete(touch.identifier)) continue;
       contacts.delete(touch.identifier);
       finish(touchPoint(touch, event.timeStamp), 'touch', touch.identifier, cancelled);
+      if (tap?.id === touch.identifier) {
+        const quick = !cancelled && performance.now() - tap.at < 450;
+        tap = null;
+        if (quick) callbacks.onTap?.(touchPoint(touch, event.timeStamp));
+      }
     }
     emitGesture();
   }
