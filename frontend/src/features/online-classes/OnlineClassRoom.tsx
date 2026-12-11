@@ -979,7 +979,7 @@ function RoomBody({
       </div>
 
       <CaptionsPanel enabled={transcriptionState === 'ACTIVE'} />
-      <StartAudio label={language === 'DE'
+      <StartAudio className="classroom-start-audio" label={language === 'DE'
         ? 'Tippen, um den Ton einzuschalten'
         : 'Нажмите, чтобы включить звук'} />
       <RoomAudioRenderer />

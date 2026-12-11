@@ -464,3 +464,20 @@ body > .board-toolbar__color-popover[role='dialog'] input { width:32px; height:2
   scrollbar-width:none; scrollbar-gutter:auto;
 }
 .whiteboard--original-v3.whiteboard--owner-scroll .whiteboard__pages--continuous::-webkit-scrollbar { display:none; width:0; height:0; }
+
+/* Keep the browser's audio permission action above the board on small screens. */
+.online-class-room--original-v3 .classroom-start-audio {
+  position: absolute;
+  z-index: 120;
+  top: calc(env(safe-area-inset-top, 0px) + 56px);
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  color: #281a10;
+  background: #ffb47c;
+  white-space: normal;
+}

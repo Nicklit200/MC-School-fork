@@ -57,6 +57,26 @@ describe('MicrophoneRecoveryControl', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/Микрофон подключён/);
   });
 
+  it('does not undo a mute made during the restart', async () => {
+    const mic = publication();
+    sdk.publication = mic;
+    sdk.restart.mockImplementationOnce(async () => { mic.isMuted = true; });
+    mount();
+    await userEvent.click(screen.getByRole('button', { name: 'Восстановить микрофон' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(sdk.unmute).not.toHaveBeenCalled();
+    expect(sdk.enable).not.toHaveBeenCalled();
+  });
+
+  it('does not fall back to another capture after a permission refusal', async () => {
+    sdk.restart.mockRejectedValueOnce(new DOMException('denied', 'NotAllowedError'));
+    mount();
+    await userEvent.click(screen.getByRole('button', { name: 'Восстановить микрофон' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(sdk.unpublish).not.toHaveBeenCalled();
+    expect(sdk.enable).not.toHaveBeenCalled();
+  });
+
   it('publishes a mic after joining without one', async () => {
     sdk.publication = null;
     sdk.enable.mockImplementation(async () => { sdk.publication = publication(); });

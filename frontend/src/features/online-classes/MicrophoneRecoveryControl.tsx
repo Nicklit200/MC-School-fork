@@ -1,6 +1,7 @@
 import { useConnectionState, useRoomContext } from '@livekit/components-react';
 import { ConnectionState, Track } from 'livekit-client';
 import { useState } from 'react';
+import { isPermissionRefusal } from './ClassroomMediaGuard';
 import { useI18n } from '../../i18n/I18nContext';
 
 /**
@@ -22,12 +23,17 @@ export function MicrophoneRecoveryControl() {
       const participant = room.localParticipant;
       const previous = participant.getTrackPublication(Track.Source.Microphone);
       if (previous?.track) {
+        const mutedAtClick = previous.isMuted;
         try {
           // A stale capture can remain "unmuted" even when Safari/Android
           // no longer supplies samples. Reacquire the underlying device.
           await previous.track.restartTrack();
-          if (previous.isMuted) await previous.unmute();
-        } catch {
+          if (mutedAtClick && previous.isMuted && participant.getTrackPublication(Track.Source.Microphone) === previous) {
+            await previous.unmute();
+          }
+        } catch (error) {
+          if (isPermissionRefusal(error) || (!mutedAtClick && previous.isMuted)
+              || participant.getTrackPublication(Track.Source.Microphone) !== previous) throw error;
           // Recover with the browser's default microphone when the previous
           // device has disappeared or become unavailable.
           await participant.unpublishTrack(previous.track);
@@ -38,7 +44,9 @@ export function MicrophoneRecoveryControl() {
       }
 
       const current = participant.getTrackPublication(Track.Source.Microphone);
-      if (!current?.track || current.isMuted || current.track.mediaStreamTrack.readyState !== 'live') {
+      if (!current?.track || current.isMuted || current.track.isUpstreamPaused
+          || current.track.mediaStreamTrack.readyState !== 'live' || current.track.mediaStreamTrack.muted
+          || current.track.mediaStreamTrack.enabled === false) {
         throw new Error('Microphone track could not be republished');
       }
       setResult('ready');

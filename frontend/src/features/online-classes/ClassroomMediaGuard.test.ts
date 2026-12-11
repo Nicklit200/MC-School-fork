@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render } from '@testing-library/react';
+import { acquirePrivateDictation } from './privateDictationGate';
+import { act, fireEvent, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { ConnectionState, RoomEvent, Track, TrackEvent } from 'livekit-client';
 import {
@@ -96,6 +97,93 @@ describe('classroom media controller', () => {
     setVisibility('visible');
   });
   afterEach(() => { vi.useRealTimers(); setVisibility('visible'); });
+
+  it('resumes blocked incoming media on a lesson gesture, without toggling local devices', async () => {
+    const room = fixture.room;
+    room.canPlaybackAudio = false;
+    room.canPlaybackVideo = false;
+    room.startAudio = vi.fn().mockRejectedValueOnce(new Error('blocked')).mockResolvedValue(undefined);
+    room.startVideo = vi.fn().mockResolvedValue(undefined);
+    const { view, participant } = mount({ ...both, microphoneEnabled: false, cameraEnabled: false });
+    await flush();
+    expect(room.startAudio).not.toHaveBeenCalled();
+    fireEvent.click(document.body);
+    await flush();
+    expect(room.startAudio).toHaveBeenCalledOnce();
+    expect(room.startVideo).toHaveBeenCalledOnce();
+    room.canPlaybackVideo = true;
+    fireEvent.click(document.body);
+    await flush();
+    expect(room.startAudio).toHaveBeenCalledTimes(2);
+    expect(room.startVideo).toHaveBeenCalledOnce();
+    expect(participant.setMicrophoneEnabled).not.toHaveBeenCalled();
+    expect(participant.setCameraEnabled).not.toHaveBeenCalled();
+    view.unmount();
+    fireEvent.click(document.body);
+    expect(room.startAudio).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries a transient capture failure without requiring a reconnect or page reload', async () => {
+    const { participant } = mount();
+    participant.setMicrophoneEnabled.mockRejectedValueOnce(new DOMException('busy', 'NotReadableError'));
+    participant.setCameraEnabled.mockRejectedValueOnce(new DOMException('interrupted', 'AbortError'));
+    await advance(10000);
+    expect(participant.setMicrophoneEnabled).toHaveBeenCalledTimes(2);
+    expect(participant.setCameraEnabled).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not keep reopening a busy camera or a denied microphone', async () => {
+    const { participant } = mount();
+    participant.setMicrophoneEnabled.mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
+    participant.setCameraEnabled.mockRejectedValue(new DOMException('busy', 'NotReadableError'));
+    await advance(120000);
+    expect(participant.setMicrophoneEnabled).toHaveBeenCalledOnce();
+    expect(participant.setCameraEnabled).toHaveBeenCalledTimes(3);
+  });
+
+  it('resumes a paused sender without replacing a working microphone', async () => {
+    const { participant } = mount();
+    await flush();
+    const mic = participant.getTrackPublication(Track.Source.Microphone).track;
+    mic.isUpstreamPaused = true;
+    mic.resumeUpstream = vi.fn(async () => { mic.isUpstreamPaused = false; });
+    await advance(STALL_MS + 2000);
+    expect(mic.resumeUpstream).toHaveBeenCalledOnce();
+    expect(mic.restartTrack).not.toHaveBeenCalled();
+  });
+
+  it('never reports a paused sender as recovered after a restart', async () => {
+    const { participant } = mount();
+    await flush();
+    const mic = participant.getTrackPublication(Track.Source.Microphone).track;
+    mic.isUpstreamPaused = true;
+    mic.mediaStreamTrack.muted = true;
+    mic.restartTrack.mockImplementation(async () => { mic.mediaStreamTrack.muted = false; });
+    await advance(STALL_MS + 2000);
+    expect(fixture.report).not.toHaveBeenCalledWith('class', 'MEDIA_MIC_RECOVERED', undefined);
+  });
+
+  it('stops automatic recovery after a permission refusal', async () => {
+    const { participant } = mount();
+    await flush();
+    const cam = participant.getTrackPublication(Track.Source.Camera).track;
+    cam.mediaStreamTrack.muted = true;
+    cam.restartTrack.mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
+    await advance(90000);
+    expect(cam.restartTrack).toHaveBeenCalledOnce();
+  });
+
+  it('cancels a delayed device retry when private dictation starts', async () => {
+    const { participant } = mount();
+    participant.setMicrophoneEnabled.mockRejectedValueOnce(new DOMException('busy', 'NotReadableError'));
+    await flush();
+    const release = acquirePrivateDictation(fixture.room);
+    expect(release).not.toBeNull();
+    await advance(10000);
+    release?.();
+    await advance(12000);
+    expect(participant.setMicrophoneEnabled).toHaveBeenCalledOnce();
+  });
 
   it('keeps the microphone and the camera intent when the camera is only busy', async () => {
     const { snapshot, participant } = mount();

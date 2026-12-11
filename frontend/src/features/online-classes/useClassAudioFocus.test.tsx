@@ -19,7 +19,7 @@ function room(local = 'teacher') {
     identity: id + '|browser', trackPublications: new Map([['mic', publication()], ['camera', publication(Track.Kind.Video)], ['screen-audio', publication()]]),
   }] as const);
   return {
-    metadata: JSON.stringify({ mcAudioFocus: focus }), localParticipant: { identity: local + '|browser' },
+    state: 'connected', metadata: JSON.stringify({ mcAudioFocus: focus }), localParticipant: { identity: local + '|browser' },
     remoteParticipants: new Map(participants),
     on: vi.fn((name: string, listener: () => void) => { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name)!.add(listener); }),
     off: vi.fn((name: string, listener: () => void) => { listeners.get(name)?.delete(listener); }),
@@ -29,6 +29,35 @@ function room(local = 'teacher') {
 const mic = (id: string) => fixture.room.remoteParticipants.get(id).trackPublications.get('mic');
 describe('live class audio subscriptions', () => {
   beforeEach(() => { vi.clearAllMocks(); fixture.room = room(); vi.mocked(onlineClassesApi.setAudioFocus).mockResolvedValue(focus as any); });
+  it('repairs a requested but missing pupil subscription without waiting for a full reconnect', () => {
+    vi.useFakeTimers();
+    try {
+      const pub = mic('a');
+      pub.isDesired = true;
+      pub.isSubscribed = false;
+      const { unmount } = renderHook(() => useClassAudioFocus('class', 'teacher', true));
+      act(() => vi.advanceTimersByTime(9000));
+      expect(pub.setSubscribed).toHaveBeenCalledWith(true);
+      unmount();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('never retries a deliberately isolated voice or a denied publication', () => {
+    vi.useFakeTimers();
+    try {
+      fixture.room = room('b');
+      const denied = mic('c');
+      denied.isDesired = true;
+      denied.isSubscribed = false;
+      denied.permissionStatus = 'not_allowed';
+      const { unmount } = renderHook(() => useClassAudioFocus('class', 'teacher', false));
+      act(() => vi.advanceTimersByTime(30000));
+      expect(mic('a').setSubscribed).not.toHaveBeenCalledWith(true);
+      expect(denied.setSubscribed).not.toHaveBeenCalled();
+      unmount();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('never hides a pupil microphone from the teacher, including reconnect and newly published tracks', () => {
     renderHook(() => useClassAudioFocus('class', 'teacher', true));
     mic('b').isSubscribed = false;

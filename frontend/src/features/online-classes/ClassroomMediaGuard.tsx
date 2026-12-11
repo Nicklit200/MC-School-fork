@@ -87,6 +87,7 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
     ]);
     const acquiring = new Set<Source>();
     const refused = new Set<Source>();
+    const retryCapture = new Map<Source, { count: number; at: number }>();
     const recovering = new Set<Source>();
     const lastRecovery = new Map<Source, number>();
     const stalledSince = new Map<Source, number>();
@@ -121,6 +122,7 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
       const current = intent.get(source)!;
       if (current.enabled === enabled) return;
       intent.set(source, { ...current, enabled });
+      retryCapture.delete(source);
       if (enabled) refused.delete(source);
       emitIntent();
     };
@@ -139,13 +141,13 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
       if (!alive || !wanted.enabled || refused.has(source) || acquiring.has(source) || !connected() || !visible()
           || (source === MIC && privateDictationActive(room))) return;
       const existing = participant.getTrackPublication(source);
-      if (existing?.track) return;
+      if (existing?.track || existing?.isMuted) return;
       acquiring.add(source);
       const run = async () => {
         const release = source === MIC ? beginClassroomMicrophoneOperation(room) : undefined;
         if (source === MIC && !release) { acquiring.delete(source); return; }
         try {
-          if (!alive || !connected() || !intent.get(source)!.enabled) return;
+          if (!alive || !connected() || !visible() || !intent.get(source)!.enabled || refused.has(source)) return;
           if (participant.getTrackPublication(source)?.track) return;
           const options = { deviceId: intent.get(source)!.deviceId ?? undefined };
           const publication = source === MIC
@@ -154,12 +156,22 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
           // The room unmounted while the browser was still opening the device:
           // release it so the camera light / mic indicator does not stay on.
           if (!alive) publication?.track?.stop();
-          else watch(publication?.track as LocalTrack | undefined);
+          else if (publication?.track) {
+            retryCapture.delete(source);
+            watch(publication.track);
+          }
         } catch (error) {
+          if (!alive) return;
           report(source === MIC ? 'MEDIA_MIC_CAPTURE_FAILED' : 'MEDIA_CAMERA_CAPTURE_FAILED');
           if (isPermissionRefusal(error)) {
             refused.add(source);
             setIntent(source, false);
+          } else if (intent.get(source)!.enabled && ['NotReadableError', 'AbortError', 'TrackStartError']
+              .includes((error as { name?: string })?.name ?? '')) {
+            // Retry only transient device failures, using the chosen device.
+            // Never reopen an intentionally unpublished or denied source.
+            const count = retryCapture.get(source)?.count ?? 0;
+            retryCapture.set(source, { count, at: Date.now() + (count === 0 ? 3000 : 8000) });
           }
         } finally {
           acquiring.delete(source);
@@ -188,7 +200,7 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
       if (!stalled) { stalledSince.delete(source); return; }
       const since = stalledSince.get(source) ?? now;
       stalledSince.set(source, since);
-      if (!visible() || !connected() || recovering.has(source) || now - since < STALL_MS) return;
+      if (!visible() || !connected() || refused.has(source) || recovering.has(source) || now - since < STALL_MS) return;
       if (now - (lastRecovery.get(source) ?? -Infinity) < RECOVERY_SPACING_MS) return;
       const release = source === MIC ? beginClassroomMicrophoneOperation(room) : undefined;
       if (source === MIC && !release) return;
@@ -199,18 +211,41 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
         : (source === MIC ? 'MEDIA_MIC_SILENCED' : 'MEDIA_CAMERA_SILENCED'));
       try {
         if (participant.getTrackPublication(source) !== publication || publication.isMuted) return;
-        await track.restartTrack();
-        if (track.mediaStreamTrack.readyState === 'live' && !track.mediaStreamTrack.muted && !publication.isMuted) {
+        const current = () => alive && connected() && visible() && intent.get(source)!.enabled
+          && participant.getTrackPublication(source) === publication && publication.track === track
+          && !publication.isMuted && !track.isMuted && !(source === MIC && privateDictationActive(room));
+        const live = () => track.mediaStreamTrack.readyState === 'live' && !track.mediaStreamTrack.muted
+          && track.mediaStreamTrack.enabled !== false;
+        if (!current()) return;
+        if (live() && track.isUpstreamPaused) {
+          await track.resumeUpstream();
+        } else {
+          await track.restartTrack();
+        }
+        if (current() && live() && !track.isUpstreamPaused) {
           stalledSince.delete(source);
           report(source === MIC ? 'MEDIA_MIC_RECOVERED' : 'MEDIA_CAMERA_RECOVERED');
         }
-      } catch {
+      } catch (error) {
+        if (alive && isPermissionRefusal(error) && participant.getTrackPublication(source) === publication) {
+          refused.add(source);
+          setIntent(source, false);
+        }
         report(source === MIC ? 'MEDIA_MIC_CAPTURE_FAILED' : 'MEDIA_CAMERA_CAPTURE_FAILED');
       } finally { recovering.delete(source); release?.(); }
     };
     const check = () => {
       if (!alive) return;
       const now = Date.now();
+      if (connected() && visible()) {
+        for (const [source, retry] of retryCapture) {
+          if (retry.count >= 2 || now < retry.at || acquiring.has(source)) continue;
+          if (source === MIC && privateDictationActive(room)) { retryCapture.delete(source); continue; }
+          retry.count++;
+          retry.at = Infinity;
+          ensure(source);
+        }
+      }
       void recover(MIC, now);
       void recover(CAM, now);
     };
@@ -221,6 +256,7 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
     const published = (publication: TrackPublication, owner: Participant) => {
       const source = sourceOf(publication);
       if (!source || !isLocal(owner)) return;
+      retryCapture.delete(source);
       watch(publication.track as LocalTrack | undefined);
       if (source === MIC && privateDictationActive(room)) return;
       report(source === MIC ? 'MEDIA_MIC_PUBLISHED' : 'MEDIA_CAMERA_PUBLISHED');
@@ -232,6 +268,7 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
     const unpublished = (publication: TrackPublication, owner: Participant) => {
       const source = sourceOf(publication);
       if (!source || !isLocal(owner)) return;
+      retryCapture.delete(source);
       report(source === MIC ? 'MEDIA_MIC_UNPUBLISHED' : 'MEDIA_CAMERA_UNPUBLISHED');
     };
     const muted = (publication: TrackPublication, owner: Participant) => {
@@ -270,6 +307,16 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
       report(publication?.kind === Track.Kind.Audio ? 'MEDIA_AUDIO_SUB_FAILED' : 'MEDIA_NETWORK');
     };
     const quality = (value: unknown) => { if (/^(poor|lost)$/i.test(String(value))) report('MEDIA_QUALITY_POOR'); };
+    // WebKit requires play() inside a user gesture. Keep LiveKit's dedicated
+    // audio button as a fallback and avoid handling its click twice.
+    const resumePlayback = (event: Event) => {
+      if (!alive || !visible() || !connected() || privateDictationActive(room)) return;
+      if (room.canPlaybackAudio === false
+          && !(event.target instanceof Element && event.target.closest('.classroom-start-audio'))) {
+        void room.startAudio().catch(() => report('MEDIA_AUDIO_PLAYBACK_BLOCKED'));
+      }
+      if (room.canPlaybackVideo === false) void room.startVideo().catch(() => undefined);
+    };
     const playback = () => { if (!room.canPlaybackAudio) report('MEDIA_AUDIO_PLAYBACK_BLOCKED'); };
     // iPadOS and macOS Safari identify as desktop, so livekit-client does not
     // re-acquire their tracks after the app returns from the background.
@@ -331,6 +378,8 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
     room.on(RoomEvent.ConnectionQualityChanged, quality);
     room.on(RoomEvent.AudioPlaybackStatusChanged, playback);
     document.addEventListener('visibilitychange', visibility);
+    document.addEventListener('click', resumePlayback, true);
+    window.addEventListener('pageshow', visibility);
     if (lessonPageReloaded(classId)) report('PAGE_RELOADED');
     emitIntent();
     onConnected();
@@ -341,6 +390,8 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
       window.clearInterval(recoveryTimer);
       window.clearInterval(statsTimer);
       document.removeEventListener('visibilitychange', visibility);
+      document.removeEventListener('click', resumePlayback, true);
+      window.removeEventListener('pageshow', visibility);
       room.off(RoomEvent.Connected, onConnected);
       room.off(RoomEvent.Reconnecting, reconnecting);
       room.off(RoomEvent.SignalReconnecting, reconnecting);
