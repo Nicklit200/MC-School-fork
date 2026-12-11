@@ -17,6 +17,7 @@ import {
   RoomAudioRenderer,
   StartAudio,
   useConnectionState,
+  useRoomContext,
   useTracks,
 } from '@livekit/components-react';
 import '@livekit/components-styles';
@@ -52,6 +53,7 @@ import { VideoDockDrawer } from './VideoDockDrawer';
 import { WaitingRoomPanel } from './WaitingRoomPanel';
 import { useAnswersPanel } from './useAnswersPanel';
 import { useKolinChat } from './useKolinChat';
+import { usePrivateKolinDictation } from './usePrivateKolinDictation';
 import { checkStudentPages, useAutomaticPageAnalysis } from './useAutomaticPageAnalysis';
 import { useKolinBoardReview } from './useKolinBoardReview';
 import { KolinPanel } from './KolinPanel';
@@ -438,6 +440,8 @@ function RoomBody({
   const automaticPageAnalysisEnabled = useAutomaticPageAnalysis(classId, currentUserId, connection.host && connectionState === ConnectionState.Connected);
   const prepareKolinReview = useKolinBoardReview(classId, currentUserId, connection.host, automaticPageAnalysisEnabled);
   const kolin = useKolinChat(classId, currentUserId, connection.host, prepareKolinReview);
+  const mediaRoom = useRoomContext();
+  const dictation = usePrivateKolinDictation(mediaRoom, classId, connection.host && kolin.open, kolin.appendVoiceDraft);
   const toggleAnswers = () => { kolin.close(); answers.toggle(); };
   const boardDocument = useBoardDocument(classId);
   const admittedStudents = useStudentRoster(classId, connection.host);
@@ -601,6 +605,7 @@ function RoomBody({
   });
   const exitRoom = async (action: () => void | Promise<void>): Promise<void> => {
     if (exitFlight.current === archiveScope) return;
+    dictation.cancel();
     exitFlight.current = archiveScope;
     setExitPending(true);
     const scope = archiveScope;
@@ -807,7 +812,7 @@ function RoomBody({
             <AnswersPanelResizer storageKey={currentUserId} videosOpen={videosOpen} />
           </>)}
           {connection.host && kolin.open && (<>
-            <KolinPanel chat={kolin} allStudentsOverview={showingAllStudents} automaticPageAnalysisEnabled={automaticPageAnalysisEnabled}
+            <KolinPanel chat={kolin} dictation={dictation} allStudentsOverview={showingAllStudents} automaticPageAnalysisEnabled={automaticPageAnalysisEnabled}
               currentStudentName={students.find(student => student.userId === personalBoardOwner(activeBoard))?.displayName} context={{
               ...(personalBoardOwner(activeBoard) ? { targetType: 'student' as const, studentId: personalBoardOwner(activeBoard)! } : { targetType: 'group' as const }),
               ...(Number.isInteger(teacherPages[activeBoard] ?? studentPages[activeBoard])
@@ -984,7 +989,9 @@ function RoomBody({
         <div className="online-class-room__control-island">
         {/* Leave is handled by our own button. LiveKit's built-in Leave
             would look like an unexpected network disconnect here. */}
-        <ControlBar controls={{ leave: false }} />
+        {dictation.locked ? <span className="kolin-private-mic-lock" role="status">
+          {language === 'DE' ? 'Privater Sprachmodus – Unterrichtsmikrofon gesperrt' : 'Приватный голосовой режим: микрофон урока заблокирован'}
+        </span> : <ControlBar controls={{ leave: false }} />}
         {!connection.host && <MicrophoneRecoveryControl />}
         <button
           type="button"
