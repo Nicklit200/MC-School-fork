@@ -42,8 +42,9 @@ interface Props {
   settingsPinned?: boolean;
 }
 
-const MAIN_TOOLS: Tool[] = ['pan', 'pen', 'erase', 'highlighter'];
-const MORE_TOOLS: Tool[] = ['select', 'text', 'line', 'arrow', 'rect', 'ellipse', 'laser'];
+// Selecting and typing are in plain sight: a tablet has no letter keys to reach them.
+const MAIN_TOOLS: Tool[] = ['pan', 'select', 'pen', 'erase', 'highlighter', 'text'];
+const MORE_TOOLS: Tool[] = ['line', 'arrow', 'rect', 'ellipse', 'laser'];
 const PALETTE = ['#202b37', '#df6835', '#287764', '#2459a6', '#a74556', '#8b5bb4', '#e7bb45', '#ffffff'];
 const HOLD_MS = 400;
 /** The four colours used most in lessons, one tap away while writing. */
