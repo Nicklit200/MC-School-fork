@@ -1085,6 +1085,24 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   // Keep callbacks current across React renders without ever detaching the
   // Pencil input listeners during a stroke.
   const closeOpenTextRef = useRef<() => void>(() => {});
+  // iPad: Safari opens the keyboard only for a focus made while a touch is
+  // ending, never while it begins. A box opened by a touch is therefore
+  // focused when that touch lifts.
+  const nativeTouchRef = useRef(false);
+  const pendingTextFocusRef = useRef(false);
+  const focusPendingText = () => {
+    nativeTouchRef.current = false;
+    if (!pendingTextFocusRef.current) return;
+    pendingTextFocusRef.current = false;
+    const element = textAreaRef.current;
+    if (!element) return;
+    element.focus({ preventScroll: true });
+    if (textEditRef.current?.id) element.select();
+  };
+  const focusPendingTextRef = useRef(focusPendingText);
+  focusPendingTextRef.current = focusPendingText;
+  const startStrokeRef = useRef(startStroke);
+  startStrokeRef.current = startStroke;
   const openTextRef = useRef(false);
   openTextRef.current = textEdit !== null;
   const applyInkIntentsRef = useRef(applyIntents);
@@ -1105,6 +1123,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
         // followed by a blur here, so without this the box would stay open
         // and the page could not be written on any more.
         if (openTextRef.current) { closeOpenTextRef.current(); return; }
+        nativeTouchRef.current = true;
         if (meta.device === 'pen') {
           tabletNavigation.reset();
           // Notify before starting ink: the parent releases any cross-page
@@ -1131,6 +1150,17 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
         }
         applyInkIntentsRef.current(controller.up(meta.inputId, cancelled));
         if (meta.device === 'pen') reportNativePenContact(false);
+        focusPendingTextRef.current();
+      },
+      onTap(point) {
+        // Pencil mode: fingers move the sheet and never reach the tools, so a
+        // finger could neither place a text box nor leave one.
+        if (externalNavigation.current) return;
+        if (openTextRef.current) { closeOpenTextRef.current(); return; }
+        if (live.current.tool !== 'text' || live.current.readOnly || lockedRef.current) return;
+        nativeTouchRef.current = true;
+        startStrokeRef.current(local(point.clientX, point.clientY));
+        focusPendingTextRef.current();
       },
       onGesture(contacts) {
         // Track actual native fingers, not the duplicate Safari Pointer Events.
@@ -1277,12 +1307,10 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   // blur a box focused on mount and close it empty. Focusing a frame later wins.
   const focusTextInput = useCallback((element: HTMLTextAreaElement | null) => {
     textAreaRef.current = element;
-    // On an iPad the keyboard opens only for a focus made while the touch is
-    // still being handled; a frame later is too late. There the board does
-    // not take focus back, so focusing at once is safe.
-    if (element && nativeAppleInkRef.current) {
-      element.focus({ preventScroll: true });
-      if (textEditRef.current?.id) element.select();
+    // On an iPad a box opened by a touch is focused when the touch lifts:
+    // only then does Safari open the keyboard (see focusPendingText).
+    if (element && nativeAppleInkRef.current && nativeTouchRef.current) {
+      pendingTextFocusRef.current = true;
       return;
     }
     if (element) window.requestAnimationFrame(() => {

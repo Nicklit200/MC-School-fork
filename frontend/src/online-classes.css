@@ -1447,6 +1447,10 @@
   background: rgba(255,255,255,.98);
   border: 1.5px solid #3b82f6;
   border-radius: 9px;
+  /* The sheet around it forbids selection and native touches; the box must not inherit that. */
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: manipulation;
   box-shadow: 0 4px 20px rgba(15,23,42,.19);
   line-height: 1.22;
   caret-color: #2563eb;

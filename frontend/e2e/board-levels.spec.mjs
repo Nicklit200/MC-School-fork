@@ -400,6 +400,24 @@ test('on a tablet a text box takes taps, and a touch beside it finishes it so th
   await context.close();
 });
 
+test('on a tablet the text box takes focus when the touch lifts, which is when Safari opens the keyboard', async ({ browser }) => {
+  const { devices } = await import('@playwright/test');
+  const context = await browser.newContext({ ...devices['iPad Pro 11 landscape'] });
+  const page = await context.newPage();
+  const errors = await openBoard(page);
+  await page.locator('.board-toolbar__island > button[aria-label="Текст"]').tap();
+  const cdp = await context.newCDPSession(page);
+  const input = page.locator('.whiteboard__text-input');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 500, y: 420, id: 1 }] });
+  // While the touch is down the box is not focused yet: a focus made here opens no keyboard on an iPad.
+  expect(await page.evaluate(() => document.activeElement?.className ?? '')).not.toContain('whiteboard__text-input');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(input).toBeVisible();
+  await expect(input).toBeFocused();
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
 test('what the eraser removed from a stroke stays removed when the stroke is moved', async ({ page }) => {
   const errors = await openBoard(page);
   await page.keyboard.press('KeyP');
