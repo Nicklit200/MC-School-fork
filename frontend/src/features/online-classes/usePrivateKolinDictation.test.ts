@@ -152,6 +152,49 @@ describe('private Kolyn microphone', () => {
     expect(f.participant.setMicrophoneEnabled).toHaveBeenCalledExactlyOnceWith(false);
   });
 
+  it('stops a late microphone stream if the panel is closed during a permission prompt', async () => {
+    const f = fixture();
+    let grant!: (stream: MediaStream) => void;
+    f.capture.mockImplementationOnce(() => new Promise<MediaStream>(resolve => { grant = resolve; }));
+    const text = vi.fn();
+    const { result, rerender } = renderHook(({ enabled }) =>
+      usePrivateKolinDictation(f.room, 'lesson', enabled, text), { initialProps: { enabled: true } });
+    let flight!: Promise<void>;
+    act(() => { flight = result.current.start(); });
+    await waitFor(() => expect(f.capture).toHaveBeenCalledOnce());
+    rerender({ enabled: false });
+    await act(async () => { await flight; });
+    await act(async () => { grant(f.stream); await Promise.resolve(); });
+    expect(f.privateTrack.stop).toHaveBeenCalled();
+    expect(kolinApi.transcribe).not.toHaveBeenCalled();
+    expect(text).not.toHaveBeenCalled();
+    expect(privateDictationActive(f.room)).toBe(false);
+  });
+
+  it('restores classroom microphone if private capture permission is refused', async () => {
+    const f = fixture();
+    f.capture.mockRejectedValueOnce(new DOMException('Denied', 'NotAllowedError'));
+    const { result } = renderHook(() => usePrivateKolinDictation(f.room, 'lesson', true, vi.fn()));
+    await act(async () => { await result.current.start(); });
+    expect(result.current.error).toBe('capture');
+    expect(f.participant.setMicrophoneEnabled).toHaveBeenNthCalledWith(2, true, { deviceId: 'mic' });
+    expect(kolinApi.transcribe).not.toHaveBeenCalled();
+    expect(privateDictationActive(f.room)).toBe(false);
+  });
+
+  it('cancels private capture on reconnect without sending its recording', async () => {
+    const f = fixture();
+    const { result } = renderHook(() => usePrivateKolinDictation(f.room, 'lesson', true, vi.fn()));
+    let flight!: Promise<void>;
+    act(() => { flight = result.current.start(); });
+    await waitFor(() => expect(result.current.phase).toBe('recording'));
+    await act(async () => { f.emit(RoomEvent.Reconnecting); await flight; });
+    expect(f.privateTrack.stop).toHaveBeenCalled();
+    expect(kolinApi.transcribe).not.toHaveBeenCalled();
+    expect(f.participant.setMicrophoneEnabled).toHaveBeenCalledExactlyOnceWith(false);
+    expect(privateDictationActive(f.room)).toBe(false);
+  });
+
   it('locks acquisition and releases idempotently', () => {
     const f = fixture(false);
     const release = acquirePrivateDictation(f.room)!;
