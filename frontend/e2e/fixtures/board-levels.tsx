@@ -7,6 +7,7 @@ import { Room } from 'livekit-client';
 import Konva from 'konva';
 import { I18nProvider } from '../../src/i18n/I18nContext';
 import { onlineClassesApi } from '../../src/api/onlineClasses';
+import { kolinApi } from '../../src/api/kolin';
 import { WhiteboardPanel } from '../../src/features/online-classes/WhiteboardPanel';
 import { BoardPreviewContext } from '../../src/features/online-classes/boardPreview';
 import { openPdf, type PdfDoc } from '../../src/features/online-classes/pdfDocument';
@@ -50,8 +51,12 @@ function samplePdf(): ArrayBuffer {
   return new TextEncoder().encode(body).buffer as ArrayBuffer;
 }
 
+const reviews = new URLSearchParams(location.search).get('reviews') === '1';
+kolinApi.savedPageAnalyses = async () => [] as never;
+kolinApi.pageSolutions = async () => [1, 2, 3].map(pageNumber => ({ pageNumber,
+  text: `## Задание ${pageNumber}\n1. $(-3)^2 = 9$\n2. $4 \\cdot 5 = 20$\n\n✅ Ответ: $\\frac{52}{2} = 26$` })) as never;
 const renders: string[] = [];
-Object.assign(window, { boardLevelsFixture: {
+Object.assign(window, { boardLevelsKonva: Konva, boardLevelsFixture: {
   renders,
   /** Images on the page layer of each visible stage: the page itself plus its tiles. */
   images: () => Konva.stages.filter(stage => stage.container().getClientRects().length)
@@ -62,7 +67,8 @@ Object.assign(window, { boardLevelsFixture: {
 function Fixture() {
   const [document, setDocument] = useState<PdfDoc | null>(null);
   useEffect(() => {
-    void openPdf(samplePdf()).then(doc => setDocument({
+    const custom = new URLSearchParams(location.search).get('pdf');
+    void (custom ? fetch(custom).then(response => response.arrayBuffer()) : Promise.resolve(samplePdf())).then(openPdf).then(doc => setDocument({
       ...doc,
       renderPage: (index, width) => { renders.push(`width:${index}:${Math.round(width)}`); return doc.renderPage(index, width); },
       renderLevel: (index, level) => { renders.push(`level:${index}:${level}`); return doc.renderLevel!(index, level); },
@@ -71,7 +77,8 @@ function Fixture() {
   }, []);
   return <BoardPreviewContext.Provider value={pilot}>
     <div className="online-class-room online-class-room--original-v3" style={{ position: 'fixed', inset: 0 }}>
-      {document && <WhiteboardPanel classId="levels-fixture" actorId="levels-teacher" isHost document={document} />}
+      {document && <WhiteboardPanel classId="levels-fixture" actorId="levels-teacher" isHost document={document}
+        {...(reviews ? { targetId: 'personal-workbook-pupil', automaticPageAnalysisEnabled: true } : {})} />}
     </div>
   </BoardPreviewContext.Provider>;
 }

@@ -78,3 +78,39 @@ test('the released board keeps its own renderer', async ({ page }) => {
   expect(all.filter(entry => !entry.startsWith('width:'))).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('the review column keeps its size and place while the workbook zooms, and leaves with its page', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/e2e/fixtures/board-levels.html?reviews=1');
+  const card = page.locator('.kolin-saved-page--inline').first();
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('Как решать');
+  const box = () => card.evaluate(node => { const rect = node.getBoundingClientRect(); return { x: rect.left, y: rect.top, width: rect.width, height: rect.height }; });
+  const fit = await box();
+  // In the middle of a pinch, with the fingers still down.
+  const session = await page.context().newCDPSession(page);
+  const contacts = distance => [{ x: 400 - distance / 2, y: 430, id: 1 }, { x: 400 + distance / 2, y: 430, id: 2 }];
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: contacts(120) });
+  for (let distance = 130; distance <= 300; distance += 10) await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: contacts(distance) });
+  await page.waitForTimeout(150);
+  const during = await box();
+  expect(Math.abs(during.width - fit.width)).toBeLessThan(1);
+  expect(Math.abs(during.x - fit.x)).toBeLessThan(2);
+  expect(Math.abs(during.y - fit.y)).toBeLessThan(2);
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await session.detach();
+  await expect.poll(() => zoom(page)).toBeGreaterThan(2);
+  const zoomed = await box();
+  expect(Math.abs(zoomed.width - fit.width)).toBeLessThan(1);
+  expect(Math.abs(zoomed.height - fit.height)).toBeLessThan(1);
+  expect(Math.abs(zoomed.y - fit.y)).toBeLessThan(2);
+  expect(zoomed.x + zoomed.width).toBeLessThanOrEqual(1000);
+  // Scrolling within the page keeps it; scrolling to the next page takes it away.
+  await page.mouse.move(400, 430);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(async () => Math.abs((await box()).y - fit.y)).toBeLessThan(2);
+  await page.mouse.wheel(0, 6000);
+  await expect.poll(async () => (await box()).y).toBeLessThan(-200);
+  expect(errors).toEqual([]);
+});

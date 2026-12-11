@@ -334,6 +334,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     }
     return resized;
   };
+  const measuredWindow = useRef<ReturnType<typeof useDocumentCanvasViewport>>(null);
   const documentWindow = useDocumentCanvasViewport(containerRef, documentCanvas, viewport, active,
     next => {
       const stage = stageRef.current;
@@ -342,7 +343,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       const envelope = { width: Math.max(stage?.width?.() ?? 0, next.width),
         height: Math.max(stage?.height?.() ?? 0, next.height) };
       if (boundLayerBacking(envelope, true, next.pixelRatio)) stage?.draw();
-    });
+    }, measuredWindow);
   const stageViewport = documentCanvas ? documentWindow ?? { width: 1, height: 1 } : sceneViewport;
   const documentScaleX = documentCanvas && sceneViewport.width > 0 ? viewport.width / sceneViewport.width : 1;
   const documentScaleY = documentCanvas && sceneViewport.height > 0 ? viewport.height / sceneViewport.height : 1;
@@ -446,7 +447,12 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   }, [active, backgroundLive, background, Boolean(projection)]);
 
   useLayoutEffect(() => {
-    boundLayerBacking(stageViewport, false, documentCanvas ? documentWindow?.pixelRatio ?? 1 : window.devicePixelRatio);
+    // A newer window may already be measured and waiting for its render. This
+    // render's density is then stale: raising to it now and resizing the stage
+    // next allocates every layer at the large size and the high density at
+    // once, hundreds of megapixels and a visible freeze when a pinch ends.
+    const superseded = documentCanvas && measuredWindow.current !== null && measuredWindow.current !== documentWindow;
+    boundLayerBacking(stageViewport, superseded, documentCanvas ? documentWindow?.pixelRatio ?? 1 : window.devicePixelRatio);
     // Canvas resize/ratio changes clear its pixels. Repaint in the same layout
     // phase so a pinch or page activation cannot expose an empty frame.
     if (documentCanvas) stageRef.current?.draw();
