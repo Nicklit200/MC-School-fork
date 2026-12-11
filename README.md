@@ -157,7 +157,7 @@ All have local-dev defaults matching `backend/compose.yaml` (see `backend/.env.e
 | `DB_HOST` / `DB_PORT` / `DB_NAME` | `localhost` / `5434` / `mydb` | PostgreSQL connection |
 | `DB_USERNAME` / `DB_PASSWORD` | `myuser` / `mypassword` | DB credentials (local-dev only) |
 | `JWT_SECRET` | dev-only default | HS256 key, min 32 chars — **must be set in production** |
-| `JWT_EXPIRATION_MINUTES` | `1440` | Access-token lifetime |
+| `JWT_EXPIRATION_MINUTES` | `43200` | Access-token lifetime (30 days; renewed while the site is in use) |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` | Browser origins allowed to call the API |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | empty | Creates the first admin at startup when set |
 | `REVIEW_REMINDERS_ENABLED` | `false` | Enable the daily review-reminder job (logs only for now) |
