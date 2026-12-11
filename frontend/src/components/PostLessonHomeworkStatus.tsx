@@ -3,16 +3,20 @@ import { useAuth } from '../auth/AuthContext';
 import { Link } from 'react-router-dom';
 import { onlineClassesApi, type OnlineClass, type PostLessonHomeworkJob } from '../api/onlineClasses';
 import { postLessonHomeworkFailureMessage, postLessonHomeworkStageMessage } from '../features/online-classes/postLessonHomeworkMessages';
+import { PostLessonHomeworkDialog } from '../features/online-classes/PostLessonHomeworkDialog';
 
 function endedAt(room: OnlineClass): number {
   const actual = room.actualEndAt ? Date.parse(room.actualEndAt) : NaN;
   return Number.isFinite(actual) ? actual : Date.parse(room.scheduledEndAt) || 0;
 }
 
-export function PostLessonHomeworkStatus({ eventId, de }: { eventId: string; de: boolean }) {
+export function PostLessonHomeworkStatus({ eventId, de, room }: { eventId: string; de: boolean; room?: Pick<OnlineClass, 'id' | 'title'> }) {
   const { user } = useAuth();
   const isPilot = user?.role === 'TEACHER';
-  const [resolved, setResolved] = useState<{ eventId: string; id: string } | null>(null);
+  const [resolved, setResolved] = useState<{ eventId: string; id: string; title: string } | null>(null);
+  const [dialogRoomId, setDialogRoomId] = useState<string | null>(null);
+  const roomId = room?.id;
+  const roomTitle = room?.title;
   const id = resolved?.eventId === eventId ? resolved.id : null;
   const [job, setJob] = useState<PostLessonHomeworkJob | null>(null);
   const [retrying, setRetrying] = useState(false);
@@ -25,18 +29,22 @@ export function PostLessonHomeworkStatus({ eventId, de }: { eventId: string; de:
     let active = true;
     requestVersion.current += 1;
     retryInFlight.current = false;
-    setResolved(null); setJob(null); setError(''); setRetrying(false);
+    setResolved(null); setJob(null); setError(''); setRetrying(false); setDialogRoomId(null);
     if (!isPilot) return () => { active = false; };
+    if (roomId) {
+      setResolved({ eventId, id: roomId, title: roomTitle ?? '' });
+      return () => { active = false; requestVersion.current += 1; };
+    }
     void onlineClassesApi.findByEvent(eventId).then(rooms => {
       if (!active) return;
-      const ended = rooms.filter(room => room.status === 'ENDED')
+      const ended = rooms.filter(room => room.status === 'ENDED' && room.viewerIsHost && Boolean(room.studentId || room.groupId))
         .sort((a, b) => endedAt(b) - endedAt(a) || a.id.localeCompare(b.id))[0];
-      if (ended) setResolved({ eventId, id: ended.id });
+      if (ended) setResolved({ eventId, id: ended.id, title: ended.title });
     }).catch(() => {
       if (active) setError(de ? 'Der Hausaufgabenstatus konnte nicht geladen werden.' : 'Не удалось загрузить статус домашки.');
     });
     return () => { active = false; requestVersion.current += 1; };
-  }, [eventId, isPilot, de, refresh]);
+  }, [eventId, isPilot, de, refresh, roomId, roomTitle]);
 
   useEffect(() => {
     if (!id || !isPilot) return;
@@ -81,7 +89,7 @@ export function PostLessonHomeworkStatus({ eventId, de }: { eventId: string; de:
     }
   };
 
-  if (!isPilot || (!error && (!id || !job || job.state === 'NONE'))) return null;
+  if (!isPilot || (!error && (!id || !job))) return null;
   const visibleJob = id && job?.state !== 'NONE' ? job : null;
   const label = visibleJob?.state === 'PUBLISHED'
     ? (de ? 'Hausaufgaben verteilt' : 'Домашка назначена')
@@ -93,6 +101,16 @@ export function PostLessonHomeworkStatus({ eventId, de }: { eventId: string; de:
   return (
     <div className="post-homework-job-status" role="status" aria-live="polite"
       style={{ border: '1px solid var(--border-color, #7775)', borderRadius: 12, padding: 12, marginTop: 12 }}>
+      {id && job?.state === 'NONE' && !error && <>
+        <p>{de ? 'Für diesen Unterricht wurden noch keine Hausaufgaben gestartet.' : 'Домашка после этого урока ещё не запущена.'}</p>
+        <button type="button" className="btn btn--secondary" onClick={() => setDialogRoomId(id)}>
+          {de ? 'Hausaufgaben vorbereiten' : 'Подготовить домашку после урока'}
+        </button>
+      </>}
+      {id && dialogRoomId === id && <PostLessonHomeworkDialog key={id} classId={id}
+        title={resolved?.title || (de ? 'Unterricht' : 'Урок')} language={de ? 'DE' : 'RU'} onDone={() => {
+          setDialogRoomId(null); setRefresh(value => value + 1);
+        }} />}
       {visibleJob && <>
         <strong>{label}</strong>
         {typeof visibleJob.expectedFiles === 'number' && <p style={{ margin: '6px 0' }}>
