@@ -28,7 +28,7 @@ describe('page levels', () => {
   });
 
   it('never asks for more than a screenful, and for nothing without a region', () => {
-    expect(tilesFor(A4, { x0: 0, y0: 0, x1: 1, y1: 1 }).length).toBe(20);
+    expect(tilesFor(A4, { x0: 0, y0: 0, x1: 1, y1: 1 }).length).toBe(12);
     expect(tilesFor(A4, { x0: .5, y0: .5, x1: .5, y1: .5 })).toEqual([]);
     expect(tilesFor(0, { x0: 0, y0: 0, x1: 1, y1: 1 })).toEqual([]);
   });

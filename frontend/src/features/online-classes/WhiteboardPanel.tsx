@@ -45,6 +45,7 @@ import { useStudentView } from './useStudentView';
 import { captureContinuousRegion, capturePagedRegion, documentZoomForStudentRegion,
   fitStudentViewport, viewForStudentRegion } from './studentViewGeometry';
 import { useHostUserId } from './useHostUserId';
+import { DOCUMENT_MEASURE_EVENT } from './useDocumentCanvasViewport';
 import { useLaserPointers } from './useLaserPointers';
 import {
   type EraserMode,
@@ -281,7 +282,10 @@ export function WhiteboardPanel({
     }
     railTransform.current = value;
     if (value.scale === 1 && value.x === 0 && value.y === 0) {
+      const transformed = rail.style.transform !== '';
       rail.style.transform = ''; rail.style.transformOrigin = ''; rail.style.willChange = '';
+      // Pages kept their canvases through the gesture; let them redraw for this layout now.
+      if (transformed) root.dispatchEvent(new Event(DOCUMENT_MEASURE_EVENT));
     } else {
       rail.style.transformOrigin = '0 0';
       rail.style.transform = `translate(${value.x}px, ${value.y}px) scale(${value.scale})`;

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 import type { Viewport } from './annotations';
 import { computeDocumentCanvasViewport, type CanvasClientRect, type DocumentCanvasViewport } from './documentCanvasViewport';
 
@@ -6,6 +6,9 @@ function sameViewport(a: DocumentCanvasViewport | null, b: DocumentCanvasViewpor
   return a === b || Boolean(a && b && a.x === b.x && a.y === b.y && a.width === b.width
     && a.height === b.height && a.pixelRatio === b.pixelRatio && a.visible === b.visible);
 }
+
+/** Sent on the scroller when its scroll position was set together with a new layout. */
+export const DOCUMENT_MEASURE_EVENT = 'whiteboard:measure';
 
 /** The scroller's visible client area, excluding its border and scrollbars. */
 function clientViewport(element: HTMLElement): CanvasClientRect {
@@ -27,6 +30,8 @@ export function useDocumentCanvasViewport(
   page: Viewport,
   active: boolean,
   beforeChange: (next: DocumentCanvasViewport) => void,
+  /** Receives each measured window at once, before React has rendered it. */
+  measured?: MutableRefObject<DocumentCanvasViewport | null>,
 ) {
   const [viewport, setViewport] = useState<DocumentCanvasViewport | null>(null);
   const current = useRef<DocumentCanvasViewport | null>(null);
@@ -59,6 +64,7 @@ export function useDocumentCanvasViewport(
       // prevents a transient oversized allocation when a mirror changes size.
       if (next) state.beforeChange(next);
       current.current = next;
+      if (measured) measured.current = next;
       setViewport(next);
     };
     let request = 0;
@@ -69,6 +75,9 @@ export function useDocumentCanvasViewport(
     measureNow.current = measure;
     measure();
     scroller?.addEventListener('scroll', schedule, { passive: true });
+    // A committed zoom sets its scroll after this page has measured itself.
+    // Measure again at once, or one frame shows the old part of the page.
+    scroller?.addEventListener(DOCUMENT_MEASURE_EVENT, measure);
     window.addEventListener('resize', schedule);
     const resize = scroller || board ? new ResizeObserver(schedule) : null;
     if (scroller) resize?.observe(scroller);
@@ -80,6 +89,7 @@ export function useDocumentCanvasViewport(
     return () => {
       window.cancelAnimationFrame(request);
       scroller?.removeEventListener('scroll', schedule);
+      scroller?.removeEventListener(DOCUMENT_MEASURE_EVENT, measure);
       window.removeEventListener('resize', schedule);
       resize?.disconnect();
       presentation?.disconnect();

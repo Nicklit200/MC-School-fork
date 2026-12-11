@@ -58,7 +58,7 @@ export function useVisiblePageRegion(
     let timer: number | undefined;
     // Tiles are for a view that has come to rest; rendering them for every
     // frame of a pan would only fall behind the fingers.
-    const schedule = () => { window.clearTimeout(timer); timer = window.setTimeout(measure, 140); };
+    const schedule = () => { window.clearTimeout(timer); timer = window.setTimeout(measure, 260); };
     measure();
     const passive = { capture: true, passive: true } as const;
     window.addEventListener('scroll', schedule, passive);

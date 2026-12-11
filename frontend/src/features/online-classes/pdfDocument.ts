@@ -52,12 +52,38 @@ const LEVEL_SLACK = 1.1;
 const MAX_LEVEL_PIXELS = 9_000_000;
 const LEVEL_CACHE_PIXELS = 18_000_000;
 const TILE_CACHE_ENTRIES = 24;
-const MAX_VISIBLE_TILES = 20;
+const MAX_VISIBLE_TILES = 12;
+/** Hands must be off the board this long before a tile is rendered. */
+const TILE_QUIET_MS = 320;
+/** Breathing room between tiles, so frames and input are served first. */
+const TILE_PAUSE_MS = 40;
 
 /** Smallest level that shows `devicePixels` of page width without visible blur. */
 export function pageLevel(devicePixels: number): number {
   for (const level of PAGE_LEVELS) if (devicePixels <= level * LEVEL_SLACK) return level;
   return TILE_LEVEL;
+}
+
+// Rendering a tile takes the main thread for a moment. While fingers or the
+// pen are on the screen that moment is a visible freeze of the pinch or the
+// stroke, so tiles wait until the board has been left alone.
+const hands = { touches: 0, last: Number.NEGATIVE_INFINITY, watching: false };
+function watchHands(): void {
+  if (hands.watching || typeof window === 'undefined') return;
+  hands.watching = true;
+  const options = { capture: true, passive: true } as const;
+  const touch = (event: Event) => { hands.touches = (event as TouchEvent).touches?.length ?? 0; hands.last = performance.now(); };
+  for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) window.addEventListener(type, touch, options);
+  const active = () => { hands.last = performance.now(); };
+  for (const type of ['pointerdown', 'pointerup', 'wheel']) window.addEventListener(type, active, options);
+  window.addEventListener('pointermove', event => { if (event.buttons) hands.last = performance.now(); }, options);
+}
+const pause = (ms: number) => new Promise<void>(resolve => { window.setTimeout(resolve, ms); });
+/** Resolves once nothing has touched the screen for a moment, or `stop` says to give up. */
+async function boardAtRest(stop: () => boolean): Promise<void> {
+  watchHands();
+  await pause(TILE_PAUSE_MS);
+  while (!stop() && (hands.touches > 0 || performance.now() - hands.last < TILE_QUIET_MS)) await pause(80);
 }
 
 export interface PageRegion { x0: number; y0: number; x1: number; y1: number }
@@ -70,7 +96,7 @@ function tileGrid(aspect: number) {
 /** Tiles covering `region` (fractions of the page), nearest to its centre first. */
 export function tilesFor(aspect: number, region: PageRegion): { col: number; row: number }[] {
   if (!Number.isFinite(aspect) || aspect <= 0 || region.x1 <= region.x0 || region.y1 <= region.y0) return [];
-  const grid = tileGrid(aspect), margin = TILE_SIZE / 4;
+  const grid = tileGrid(aspect), margin = TILE_SIZE / 8;
   const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value));
   const firstCol = clamp(Math.floor((region.x0 * grid.width - margin) / TILE_SIZE), grid.cols - 1);
   const lastCol = clamp(Math.floor((region.x1 * grid.width + margin) / TILE_SIZE), grid.cols - 1);
@@ -204,6 +230,7 @@ export async function openPdf(data: ArrayBuffer): Promise<PdfDoc> {
     }
     const entry: { tile: Promise<RenderedTile>; request: TileRequest; started: boolean } = { request, started: false, tile: null as never };
     entry.tile = tileQueue.then(async () => {
+      if (!entry.request.cancelled) await boardAtRest(() => entry.request.cancelled);
       if (entry.request.cancelled) throw new Error('Tile is no longer needed');
       entry.started = true;
       const page = await document.getPage(index + 1);

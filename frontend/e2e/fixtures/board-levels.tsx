@@ -51,7 +51,7 @@ function samplePdf(): ArrayBuffer {
 }
 
 const renders: string[] = [];
-Object.assign(window, { boardLevelsFixture: {
+Object.assign(window, { boardLevelsKonva: Konva, boardLevelsFixture: {
   renders,
   /** Images on the page layer of each visible stage: the page itself plus its tiles. */
   images: () => Konva.stages.filter(stage => stage.container().getClientRects().length)
@@ -62,7 +62,8 @@ Object.assign(window, { boardLevelsFixture: {
 function Fixture() {
   const [document, setDocument] = useState<PdfDoc | null>(null);
   useEffect(() => {
-    void openPdf(samplePdf()).then(doc => setDocument({
+    const custom = new URLSearchParams(location.search).get('pdf');
+    void (custom ? fetch(custom).then(response => response.arrayBuffer()) : Promise.resolve(samplePdf())).then(openPdf).then(doc => setDocument({
       ...doc,
       renderPage: (index, width) => { renders.push(`width:${index}:${Math.round(width)}`); return doc.renderPage(index, width); },
       renderLevel: (index, level) => { renders.push(`level:${index}:${level}`); return doc.renderLevel!(index, level); },
