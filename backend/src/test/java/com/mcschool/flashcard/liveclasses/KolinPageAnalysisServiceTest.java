@@ -167,4 +167,12 @@ class KolinPageAnalysisServiceTest {
                     .isInstanceOf(KolinRequestException.class);
         }
     }
+
+    @org.junit.jupiter.api.Test void pageCheckComparesWithThePreparedSolutionWhenOneExists() {
+        String plain = KolinPageAnalysisService.checkInstruction(null);
+        org.assertj.core.api.Assertions.assertThat(plain).doesNotContain("эталон");
+        String withReference = KolinPageAnalysisService.checkInstruction("## Задание 1\n✅ Ответ: $x=4$");
+        org.assertj.core.api.Assertions.assertThat(withReference).startsWith(plain)
+                .contains("Сверь ответ").contains("✅ Ответ: $x=4$").contains("данные");
+    }
 }

@@ -192,3 +192,7 @@
 }
 .kolin-saved-page--inline .kolin-rich__callout {padding:8px}
 
+
+/* Prepared solution beside each workbook page (owner pilot). */
+.kolin-saved-page__solution { margin-top:6px; border-top:1px solid rgba(232,136,77,.35); padding-top:6px; }
+.kolin-saved-page__solution > summary { cursor:pointer; font-weight:700; color:#ffe3d1; list-style-position:inside; }

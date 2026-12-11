@@ -95,6 +95,8 @@ final class McpSiteFunctionRegistry {
                 "list upload workbook");
         // Per pupil on/off for the automatic 09:00 personal workbook (no AI call, DB only).
         add(functions, "morning_workbook", MorningWorkbookSettingsController.class, Scope.TEACHER, "list get update");
+        // Owner pilot: per page "how to solve" notes written by ChatGPT, shown beside each workbook page.
+        add(functions, "workbook_solutions", WorkbookPageSolutionController.class, Scope.TEACHER, "get save");
         add(functions, "lesson_history", StudentLessonHistoryController.class, Scope.TEACHER,
                 "list detail completedDocuments completedDocument document");
         // The private pilot checks the actual owner's identity; an admin may not delegate into that privilege.
@@ -194,6 +196,7 @@ final class McpSiteFunctionRegistry {
             case "school_assessments" -> "school_assessments.list / school_assessments.create / school_assessments.update / school_assessments.readiness / school_assessments.skills";
             case "teacher_help" -> "get_teacher_guide / show_teacher_guide / teacher_help.draft / teacher_help.publish";
             case "brand_guide" -> "get_brand_guide / update_brand_guide";
+            case "workbook_solutions" -> "workbook_solutions.get {eventId, studentId?} / workbook_solutions.save {eventId, body:{studentId?, pages:[{pageNumber, text}]}}";
             case "morning_workbook" -> "morning_workbook.list / morning_workbook.get / morning_workbook.update {studentId, body:{autoGenerate:false}}";
             case "stories_template" -> "get_story_template_info / get_story_template_chunk / update_story_template_master";
             default -> "";

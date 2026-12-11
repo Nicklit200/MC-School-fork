@@ -51,7 +51,7 @@ import {
 } from './WhiteboardCanvas';
 
 import { WhiteboardPageSurface, type PageSurfaceHandle, type PageSurfaceStatus } from './WhiteboardPageSurface';
-import { PageAnalysisFeedback, useSavedPageAnalyses } from './SavedPageAnalysis';
+import { PageAnalysisFeedback, useSavedPageAnalyses, useWorkbookSolutions } from './SavedPageAnalysis';
 import { checkStudentPage } from './useAutomaticPageAnalysis';
 import { useBoardPageLayout } from './useBoardPageLayout';
 import { useCoarsePointer } from './useCoarsePointer';
@@ -197,6 +197,7 @@ export function WhiteboardPanel({
   const showPageAnalysis = isHost && Boolean(ownerId) && targetType === 'WHITEBOARD'
     && automaticPageAnalysisEnabled && !studentFollowRequested;
   const pageAnalyses = useSavedPageAnalyses(classId, ownerId ?? undefined, targetId, showPageAnalysis && active);
+  const pageSolutions = useWorkbookSolutions(classId, ownerId ?? undefined, showPageAnalysis && active);
   const checkScope = JSON.stringify([classId, actorId, targetId]);
   const currentCheckScope = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -1213,6 +1214,7 @@ export function WhiteboardPanel({
               onCanvasGeometry={reportCanvasGeometry} onScrollGesture={scrollPages}
             />}
             {showPageAnalysis && <PageAnalysisFeedback current={pageAnalyses} pageNumber={index + 1}
+              solution={pageSolutions.find(page => page.pageNumber === index + 1)?.text}
               de={language === 'DE'} inline checkDisabled={!active || savingLessonDocuments}
               onCheck={ownerId ? () => checkStudentPage(classId, ownerId, targetId, index + 1,
                 () => currentCheckScope.current === checkScope) : undefined} />}

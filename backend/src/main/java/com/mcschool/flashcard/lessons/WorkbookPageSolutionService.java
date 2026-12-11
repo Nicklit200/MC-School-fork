@@ -1,0 +1,154 @@
+package com.mcschool.flashcard.lessons;
+
+import com.mcschool.flashcard.auth.AuthenticatedUser;
+import com.mcschool.flashcard.users.Role;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Per page "how to solve" notes for the teacher, shown beside each workbook page in the lesson.
+ * ChatGPT writes them through MCP when a workbook is attached, so the server spends no AI tokens.
+ * Pilot: only the school owner's account.
+ */
+@Service
+public class WorkbookPageSolutionService {
+    static final UUID OWNER_ID = AiLessonPilotService.PILOT_TEACHER_ID;
+    static final int MAX_PAGES = 200;
+    static final int MAX_TEXT = 12_000;
+    private static final String COMMON = "COMMON";
+
+    public record PageSolution(int pageNumber, String text) {}
+    public record SaveRequest(UUID studentId, List<PageSolution> pages) {}
+    public record SolutionsResponse(boolean enabled, String eventId, UUID studentId, String source,
+                                    long workbookVersion, boolean workbookExists, List<PageSolution> pages) {}
+    record Source(String scopeKey, String source, long version) {}
+
+    private final JdbcTemplate db;
+    private final PersonalLessonWorkbookRepository personal;
+    private final PersonalLessonWorkbookService personalService;
+
+    public WorkbookPageSolutionService(JdbcTemplate db, PersonalLessonWorkbookRepository personal,
+                                       PersonalLessonWorkbookService personalService) {
+        this.db = db;
+        this.personal = personal;
+        this.personalService = personalService;
+    }
+
+    public static boolean enabledFor(UUID teacherId) {
+        return OWNER_ID.equals(teacherId);
+    }
+
+    /** MCP and teacher readback: the solutions that match the workbook the pupil currently gets. */
+    public SolutionsResponse get(AuthenticatedUser teacher, String eventId, UUID studentId) {
+        requireOwner(teacher);
+        if (studentId != null) personalService.requireLessonStudent(teacher, eventId, studentId);
+        else requireCommonLesson(teacher.id(), eventId);
+        Optional<Source> source = studentId == null ? common(teacher.id(), eventId) : current(teacher.id(), eventId, studentId);
+        return new SolutionsResponse(true, eventId, studentId, source.map(Source::source).orElse(null),
+                source.map(Source::version).orElse(0L), source.isPresent(),
+                source.map(s -> read(teacher.id(), eventId, s)).orElse(List.of()));
+    }
+
+    /**
+     * Replace all page notes for one workbook. With studentId: that pupil's personal workbook.
+     * Without: the common lesson workbook. Page numbers are the PDF page numbers of that file.
+     */
+    @Transactional
+    public SolutionsResponse save(AuthenticatedUser teacher, String eventId, SaveRequest request) {
+        requireOwner(teacher);
+        if (request == null || request.pages() == null || request.pages().isEmpty())
+            throw bad("pages must contain at least one page");
+        List<PageSolution> pages = validate(request.pages());
+        UUID studentId = request.studentId();
+        Source source;
+        if (studentId != null) {
+            personalService.requireLessonStudent(teacher, eventId, studentId);
+            source = personal.workbookVersion(teacher.id(), eventId, studentId)
+                    .map(version -> new Source(studentId.toString(), "PERSONAL", version))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                            "This pupil has no personal workbook for the lesson. Attach it first, or omit studentId for the common workbook."));
+        } else {
+            requireCommonLesson(teacher.id(), eventId);
+            source = common(teacher.id(), eventId).orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The lesson has no common workbook yet. Attach it first."));
+        }
+        db.update("DELETE FROM workbook_page_solutions WHERE teacher_id=? AND event_id=? AND scope_key=?",
+                teacher.id(), eventId, source.scopeKey());
+        for (PageSolution page : pages) db.update("""
+            INSERT INTO workbook_page_solutions(teacher_id,event_id,scope_key,source,source_version,page_number,solution)
+            VALUES (?,?,?,?,?,?,?)
+            """, teacher.id(), eventId, source.scopeKey(), source.source(), source.version(), page.pageNumber(), page.text());
+        return get(teacher, eventId, studentId);
+    }
+
+    /** Lesson room: caller already proved it is the host of this class for this pupil. */
+    public List<PageSolution> forLesson(UUID teacherId, String eventId, UUID studentId) {
+        if (!enabledFor(teacherId) || eventId == null || studentId == null) return List.of();
+        return current(teacherId, eventId, studentId).map(source -> read(teacherId, eventId, source)).orElse(List.of());
+    }
+
+    /** The pupil sees the personal workbook when one exists, otherwise the common one. */
+    private Optional<Source> current(UUID teacherId, String eventId, UUID studentId) {
+        Optional<Long> version = personal.workbookVersion(teacherId, eventId, studentId);
+        if (version.isPresent()) return Optional.of(new Source(studentId.toString(), "PERSONAL", version.get()));
+        return common(teacherId, eventId);
+    }
+
+    private Optional<Source> common(UUID teacherId, String eventId) {
+        List<Long> versions = db.queryForList("""
+            SELECT workbook_version FROM lesson_preparations
+            WHERE teacher_id=? AND event_id=? AND workbook_pdf IS NOT NULL AND octet_length(workbook_pdf) > 0
+            """, Long.class, teacherId, eventId);
+        return versions.isEmpty() ? Optional.empty() : Optional.of(new Source(COMMON, "COMMON", versions.get(0)));
+    }
+
+    private List<PageSolution> read(UUID teacherId, String eventId, Source source) {
+        return db.query("""
+            SELECT page_number, solution FROM workbook_page_solutions
+            WHERE teacher_id=? AND event_id=? AND scope_key=? AND source=? AND source_version=?
+            ORDER BY page_number
+            """, (rs, i) -> new PageSolution(rs.getInt("page_number"), rs.getString("solution")),
+                teacherId, eventId, source.scopeKey(), source.source(), source.version());
+    }
+
+    private void requireCommonLesson(UUID teacherId, String eventId) {
+        Integer count = db.queryForObject("SELECT count(*) FROM lesson_preparations WHERE teacher_id=? AND event_id=?",
+                Integer.class, teacherId, eventId);
+        if (count == null || count == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Lesson not found");
+    }
+
+    static List<PageSolution> validate(List<PageSolution> pages) {
+        if (pages.size() > MAX_PAGES) throw bad("At most " + MAX_PAGES + " pages per save");
+        Set<Integer> seen = new HashSet<>();
+        List<PageSolution> clean = new ArrayList<>();
+        for (PageSolution page : pages) {
+            if (page == null || page.pageNumber() < 1 || page.pageNumber() > 1000)
+                throw bad("pageNumber must be between 1 and 1000");
+            if (!seen.add(page.pageNumber())) throw bad("Duplicate pageNumber " + page.pageNumber());
+            String text = page.text() == null ? "" : page.text().strip();
+            if (text.isEmpty()) throw bad("Page " + page.pageNumber() + " has no text");
+            if (text.length() > MAX_TEXT) throw bad("Page " + page.pageNumber() + " text is longer than " + MAX_TEXT + " characters");
+            clean.add(new PageSolution(page.pageNumber(), text));
+        }
+        clean.sort(java.util.Comparator.comparingInt(PageSolution::pageNumber));
+        return clean;
+    }
+
+    private static void requireOwner(AuthenticatedUser teacher) {
+        if (teacher == null || teacher.role() != Role.TEACHER || !enabledFor(teacher.id()))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Page solutions are enabled only for the school owner account");
+    }
+
+    private static ResponseStatusException bad(String message) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+}
