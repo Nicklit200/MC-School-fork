@@ -1,3 +1,4 @@
+import { VideoDockDrawer } from '../../src/features/online-classes/VideoDockDrawer';
 import { createRoot } from 'react-dom/client';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { RoomContext } from '@livekit/components-react';
@@ -81,10 +82,9 @@ function App() {
           <WhiteboardPanel classId="floating-camera-fixture" actorId={teacher} isHost targetId="board-1" document={document} />
         </div>
       </main>
-      <div id="online-class-videos" className={`online-class-room__videos-drawer${videos ? ' is-open' : ''}`}
-        aria-hidden={!videos} ref={element => element?.toggleAttribute('inert', !videos)}>
+      <VideoDockDrawer open={videos}>
         <CameraColumn hostUserId={teacher} localIsHost />
-      </div>
+      </VideoDockDrawer>
     </div>
     <footer className="online-class-room__controls"><div className="online-class-room__control-island">Микрофон · Камера</div></footer>
   </div>;

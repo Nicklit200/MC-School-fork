@@ -47,6 +47,8 @@ import { CaptionsPanel } from './CaptionsPanel';
 import { RecordingControls } from './RecordingControls';
 import { TranscriptionControls } from './TranscriptionControls';
 import { ParticipantListPanel } from './ParticipantListPanel';
+import { rememberVideosOpen, videosOpenOnEntry } from './videoDock';
+import { VideoDockDrawer } from './VideoDockDrawer';
 import { WaitingRoomPanel } from './WaitingRoomPanel';
 import { useAnswersPanel } from './useAnswersPanel';
 import { useKolinChat } from './useKolinChat';
@@ -251,7 +253,8 @@ function RoomBody({
     };
   }, [classId, connection.host, connectionState, transcriptionAvailable, transcriptionStopping]);
   const [panelsOpen, setPanelsOpen] = useState(false);
-  const [videosOpen, setVideosOpen] = useState(false);
+  // Cameras are on screen from the start; hiding them is remembered.
+  const [videosOpen, setVideosOpen] = useState(videosOpenOnEntry);
   const materialInput = useRef<HTMLInputElement>(null);
   const personalMaterialInput = useRef<HTMLInputElement>(null);
   const [activeBoard, setActiveBoard] = useState(SHARED_BOARD_ID);
@@ -771,7 +774,7 @@ function RoomBody({
           teacherAction={<button type="button" aria-expanded={kolin.open} aria-controls="kolin-panel"
             onClick={() => { if (!kolin.open) answers.close(); kolin.toggle(); }}>Kolyn</button>}
         />
-        <button type="button" className="online-class-room__videos-toggle" aria-expanded={videosOpen} aria-controls="online-class-videos" onClick={() => setVideosOpen((open) => !open)} title={videosOpen ? 'Скрыть видео участников' : 'Показать видео участников'}>
+        <button type="button" className="online-class-room__videos-toggle" aria-expanded={videosOpen} aria-controls="online-class-videos" onClick={() => setVideosOpen((open) => { rememberVideosOpen(!open); return !open; })} title={videosOpen ? 'Скрыть видео участников' : 'Показать видео участников'}>
           {videosOpen ? 'Видео ›' : '‹ Видео'}
         </button>
         </div>
@@ -965,9 +968,9 @@ function RoomBody({
           </aside>
         </div>
 
-        <div id="online-class-videos" className={`online-class-room__videos-drawer${videosOpen ? ' is-open' : ''}`} aria-hidden={!videosOpen} ref={(element) => { element?.toggleAttribute('inert', !videosOpen); }}>
+        <VideoDockDrawer open={videosOpen}>
           <CameraColumn hostUserId={hostUserId} localIsHost={connection.host} />
-        </div>
+        </VideoDockDrawer>
       </div>
 
       <CaptionsPanel enabled={transcriptionState === 'ACTIVE'} />

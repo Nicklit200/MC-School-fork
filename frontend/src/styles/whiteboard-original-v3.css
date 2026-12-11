@@ -109,6 +109,19 @@
   .online-class-room--original-v3 .online-class-room__videos-drawer .camera-column { flex-direction:row; overflow-x:auto; overflow-y:hidden; }
   .online-class-room--original-v3 .online-class-room__videos-drawer .camera-card { flex-basis:112px; }
 }
+/* The camera column can be dragged to any corner by its handle. */
+.online-class-room--original-v3 .online-class-room__stage > .online-class-room__videos-drawer { display:flex; flex-direction:column; gap:6px; }
+.online-class-room--original-v3 .online-class-room__videos-drawer .camera-column { flex:0 1 auto; min-height:0; }
+.online-class-room--original-v3 .online-class-room__stage > .online-class-room__videos-drawer[data-dock^='bottom'] { justify-content:flex-end; }
+.online-class-room.online-class-room--original-v3 .online-class-room__stage > .online-class-room__videos-drawer[data-dock$='left'] {
+  right:auto !important; left:max(12px,env(safe-area-inset-left));
+}
+.online-class-room__videos-grip { display:none; }
+.online-class-room--original-v3 .online-class-room__videos-drawer.is-open .online-class-room__videos-grip {
+  display:block; flex:none; align-self:center; width:44px; height:18px; padding:0; border:1px solid #4b5359; border-radius:9px;
+  background:#272b2fd9; color:#c9d1d6; font-size:12px; line-height:14px; cursor:grab; touch-action:none; pointer-events:auto;
+}
+.online-class-room--original-v3 .online-class-room__videos-grip:active { cursor:grabbing; }
 .online-class-room--original-v3 .online-class-room__drawer { top:calc(var(--classroom-header-height) + 8px); bottom:calc(var(--classroom-dock-height) + 8px); border:1px solid var(--v3-edge); border-radius:13px; background:var(--v3-panel); color:var(--v3-text); }
 .online-class-room--original-v3 .online-class-room__controls {
   position:absolute; inset:auto 0 0; z-index:25; min-height:0; width:100%;

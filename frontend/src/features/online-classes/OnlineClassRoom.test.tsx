@@ -1263,10 +1263,16 @@ describe('OnlineClassRoom', () => {
     expect(await screen.findByTestId('board-personal-regular-pupil')).toBeInTheDocument();
   });
 
-  it('shows the camera column next to the board', async () => {
-    mount(false);
-    await userEvent.click(screen.getByRole('button', { name: '‹ Видео' }));
+  it('shows the camera column next to the board from the start, and remembers that it was hidden', async () => {
+    window.localStorage.removeItem('mc.lesson.videosOpen');
+    const first = mount(false);
     expect(await screen.findByRole('list', { name: 'cameras' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Видео ›' }));
+    expect(screen.getByRole('button', { name: '‹ Видео' })).toHaveAttribute('aria-expanded', 'false');
+    first.unmount();
+    mount(false);
+    expect(screen.getByRole('button', { name: '‹ Видео' })).toHaveAttribute('aria-expanded', 'false');
+    window.localStorage.removeItem('mc.lesson.videosOpen');
   });
 
   it('keeps one class-bound pupil session mounted and opens its settings from the footer without hiding the board', async () => {
