@@ -40,7 +40,7 @@ import { TabletBoardNavigation } from './tabletBoardNavigation';
 import type { DocumentGesture } from './documentGesture';
 import { canvasBackingRatio } from './canvasBacking';
 import { wheelDeltaPixels, wheelZoomScale } from './wheelGesture';
-import { useDocumentCanvasViewport } from './useDocumentCanvasViewport';
+import { DOCUMENT_MEASURE_EVENT, useDocumentCanvasViewport } from './useDocumentCanvasViewport';
 import type { DocumentRenderer } from '../notebook-camera/cameraModules';
 import {
   createNotebookProjection,
@@ -545,9 +545,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   useEffect(() => {
     const element = containerRef.current;
     if (!element) return;
-    const observer = new ResizeObserver((entries) => {
-      const box = entries[0]?.contentRect;
-      if (!box || box.width <= 0 || box.height <= 0) return;
+    const resized = (box: { width: number; height: number } | undefined) => {
+      if (!box || !(box.width > 0) || !(box.height > 0)) return;
       const next = { width: box.width, height: box.height };
       const before = previousViewport.current;
       if (before && (Math.abs(before.width - next.width) >= 2 || Math.abs(before.height - next.height) >= 2)) {
@@ -565,9 +564,20 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       setViewport(current =>
         current.width === next.width && current.height === next.height ? current : next,
       );
-    });
+    };
+    const observer = new ResizeObserver(entries => resized(entries[0]?.contentRect));
     observer.observe(element);
-    return () => observer.disconnect();
+    // A committed document zoom resizes this page and asks for a re-measure in
+    // the same layout phase. ResizeObserver only reports after the paint, and
+    // for that frame the stage would still draw at the previous zoom inside
+    // the new page: the picture jumps and comes back when the fingers lift.
+    const scroller = element.closest<HTMLElement>('.whiteboard__pages--continuous');
+    const sync = () => {
+      const style = getComputedStyle(element);
+      resized({ width: parseFloat(style.width), height: parseFloat(style.height) });
+    };
+    scroller?.addEventListener(DOCUMENT_MEASURE_EVENT, sync);
+    return () => { observer.disconnect(); scroller?.removeEventListener(DOCUMENT_MEASURE_EVENT, sync); };
   }, []);
 
   const eraseHits = useRef(new Set<string>());

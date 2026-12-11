@@ -49,10 +49,18 @@ export function useDocumentCanvasViewport(
     const scroller = element.closest<HTMLElement>('.whiteboard__pages--continuous');
     const board = element.closest<HTMLElement>('.whiteboard');
     const frame = element.closest<HTMLElement>('.whiteboard__view-frame');
-    const measure = () => {
+    const measure = (committed = false) => {
       const state = latest.current;
+      // After a committed zoom the page already has its new size, while the
+      // size held in React state arrives with this same event. Measuring with
+      // the old one would yield a window for the previous zoom.
+      let page = state.page;
+      if (committed) {
+        const style = getComputedStyle(element), width = parseFloat(style.width), height = parseFloat(style.height);
+        if (width > 0 && height > 0) page = { width, height };
+      }
       const next = computeDocumentCanvasViewport({
-        page: state.page,
+        page,
         pageRect: element.getBoundingClientRect(),
         viewportRect: scroller ? clientViewport(scroller)
           : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight },
@@ -72,12 +80,13 @@ export function useDocumentCanvasViewport(
       if (request) return;
       request = window.requestAnimationFrame(() => { request = 0; measure(); });
     };
-    measureNow.current = measure;
+    measureNow.current = () => measure();
     measure();
     scroller?.addEventListener('scroll', schedule, { passive: true });
     // A committed zoom sets its scroll after this page has measured itself.
     // Measure again at once, or one frame shows the old part of the page.
-    scroller?.addEventListener(DOCUMENT_MEASURE_EVENT, measure);
+    const measureCommitted = () => measure(true);
+    scroller?.addEventListener(DOCUMENT_MEASURE_EVENT, measureCommitted);
     window.addEventListener('resize', schedule);
     const resize = scroller || board ? new ResizeObserver(schedule) : null;
     if (scroller) resize?.observe(scroller);
@@ -89,7 +98,7 @@ export function useDocumentCanvasViewport(
     return () => {
       window.cancelAnimationFrame(request);
       scroller?.removeEventListener('scroll', schedule);
-      scroller?.removeEventListener(DOCUMENT_MEASURE_EVENT, measure);
+      scroller?.removeEventListener(DOCUMENT_MEASURE_EVENT, measureCommitted);
       window.removeEventListener('resize', schedule);
       resize?.disconnect();
       presentation?.disconnect();
