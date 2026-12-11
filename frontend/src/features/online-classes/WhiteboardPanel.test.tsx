@@ -890,6 +890,27 @@ describe('WhiteboardPanel', () => {
     expect(nested.scrollTop).toBe(250);
   });
 
+  it.each(['wheel', 'keyboard'])('ignores a late initial pupil page after owner %s navigation', async input => {
+    const actorId = BOARD_PREVIEW_OWNER_IDS[0];
+    chooseLayout(actorId, 'continuous');
+    const pdf = { pageCount: 6 } as never;
+    const board = (observedPage?: number) => <I18nProvider><WhiteboardPanel classId="c1"
+      actorId={actorId} isHost targetId="personal-student" document={pdf} observedPage={observedPage} /></I18nProvider>;
+    const { rerender } = render(board());
+    const list = await screen.findByRole('region', { name: 'Страницы доски' });
+    await waitFor(() => expect(list.querySelectorAll('article')).toHaveLength(6));
+    const { pages } = documentGeometry(list);
+    if (input === 'wheel') fireEvent.wheel(list, { deltaY: 180 });
+    else fireEvent.keyDown(list, { key: 'PageDown' });
+    const top = pages[3].offsetTop - 90;
+    list.scrollTop = top;
+    fireEvent.scroll(list);
+    expect(pages[3]).toHaveAttribute('aria-current', 'page');
+    rerender(board(0));
+    expect(list.scrollTop).toBe(top);
+    expect(pages[3]).toHaveAttribute('aria-current', 'page');
+  });
+
   it('does not restore an older page position over owner trackpad scrolling when the viewport resizes', async () => {
     const actorId = BOARD_PREVIEW_OWNER_IDS[0];
     chooseLayout(actorId, 'continuous');

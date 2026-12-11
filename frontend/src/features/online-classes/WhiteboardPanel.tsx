@@ -81,6 +81,24 @@ function readScrollViewport(element: HTMLElement) {
   };
 }
 
+// The continuous rail is ordered, even for mixed PDF sizes. Include one
+// neighbour on either side for a viewport that falls entirely inside a gap.
+function* pagesNearViewport(elements: Map<number, HTMLElement>, count: number, top: number, bottom: number) {
+  let first = 0, end = count;
+  while (first < end) {
+    const mid = Math.floor((first + end) / 2);
+    const page = elements.get(mid);
+    if (!page || page.offsetTop + page.offsetHeight >= top) end = mid;
+    else first = mid + 1;
+  }
+  for (let index = Math.max(0, first - 1); index < count; index++) {
+    const page = elements.get(index);
+    if (!page) continue;
+    yield [index, page] as const;
+    if (page.offsetTop > bottom) break;
+  }
+}
+
 /** iPhone and iPad, including iPadOS that reports itself as a Mac. */
 const appleTouchDevice = typeof navigator !== 'undefined'
   && (/iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
@@ -449,11 +467,21 @@ export function WhiteboardPanel({
   // Open on the pupil's page once. Later page changes only move the teacher
   // when they explicitly enabled following, never during manual inspection.
   const openedObservedPage = useRef(false);
+  // Several native scroll events can select different pages before React
+  // commits. Only explicit navigation should align the owner's rail.
+  const ownerAlignTarget = useRef<number | null>(null);
+  const beginOwnerNavigation = useCallback(() => {
+    openedObservedPage.current = true;
+    ownerAlignTarget.current = null;
+    markLocalScroll();
+    stopMomentum();
+  }, [markLocalScroll, stopMomentum]);
   useEffect(() => {
     if (camera || !isHost || !personal || observedPage === undefined || openedObservedPage.current || studentFollowRequested) return;
     openedObservedPage.current = true;
+    if (ownerScrollPilot) ownerAlignTarget.current = observedPage;
     setPages((current) => goToPage(ensurePageCount(current, observedPage + 1), observedPage));
-  }, [camera, isHost, personal, observedPage, studentFollowRequested]);
+  }, [camera, isHost, personal, observedPage, studentFollowRequested, ownerScrollPilot]);
 
   const { publish: publishPersonalView } = useClassEvents(classId, VIEW_TOPIC, () => undefined);
   useEffect(() => {
@@ -565,7 +593,6 @@ export function WhiteboardPanel({
   const [visitedPages, setVisitedPages] = useState(() => new Set([0]));
   const [visiblePages, setVisiblePages] = useState(() => new Set([0]));
   const scrollSelected = useRef<number | null>(null);
-  const alignedPage = useRef<number | null>(null);
   const drawingPage = useRef<number | null>(null);
   const pointerScrollStart = useRef(0);
   const gapContacts = useRef(new Map<number, { x: number; y: number }>());
@@ -698,6 +725,7 @@ export function WhiteboardPanel({
   const applyDocumentGesture = useCallback(({ scale, anchor, pan }: DocumentGesture) => {
     const root = scrollRef.current;
     if (!continuous || locked || !active || !root || penPointers.current.size > 0 || nativePenPages.current.size > 0 || !Number.isFinite(scale) || scale <= 0) return;
+    if (ownerScrollPilot) beginOwnerNavigation();
     const zoom = documentZoomRef.current, fingers = fingersDown.current >= 2;
     const raw = (fingers ? gestureRawZoom.current ?? zoom : zoom) * scale, nextZoom = clampZoom(raw);
     gestureRawZoom.current = fingers ? raw : null;
@@ -734,7 +762,7 @@ export function WhiteboardPanel({
     if (documentCommitTimer.current !== null) window.clearTimeout(documentCommitTimer.current);
     documentCommitTimer.current = fingersDown.current > 0 ? window.setTimeout(commitDocumentFrame, DOCUMENT_COMMIT_IDLE_MS) : null;
     scheduleDocumentPreview();
-  }, [continuous, locked, active, baseRailWidth, baseRailHeight, commitDocumentFrame, scheduleDocumentPreview, stopSpring]);
+  }, [continuous, locked, active, baseRailWidth, baseRailHeight, commitDocumentFrame, scheduleDocumentPreview, stopSpring, ownerScrollPilot, beginOwnerNavigation]);
   useEffect(() => {
     const root = scrollRef.current;
     if (targetType !== 'WHITEBOARD' || !root) return;
@@ -742,11 +770,15 @@ export function WhiteboardPanel({
       // A review is an independent scrollport, including its heading and
       // expanded solution. Never route its wheel to the document gesture code.
       if ((event.target as Element).closest('.kolin-saved-page')) return;
-      if (ownerScrollPilot && continuous && !locked && active && !event.ctrlKey && !event.metaKey
-          && drawingPage.current === null) {
-        // A new native trackpad gesture supersedes old touch inertia.
-        markLocalScroll();
-        stopMomentum();
+      if (ownerScrollPilot && continuous && !event.ctrlKey && !event.metaKey) {
+        if ((event.target as Element).closest('input, textarea, select, [contenteditable="true"]')) return;
+        if (locked || !active || drawingPage.current !== null) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        beginOwnerNavigation();
+        return;
       }
       // Page surfaces handle their own wheel. This also covers blank margins
       // around a page without applying the same event twice.
@@ -766,7 +798,7 @@ export function WhiteboardPanel({
     };
     root.addEventListener('wheel', wheel, { passive: false });
     return () => root.removeEventListener('wheel', wheel);
-  }, [continuous, locked, active, targetType, applyDocumentGesture, currentPage, ownerScrollPilot, markLocalScroll, stopMomentum]);
+  }, [continuous, locked, active, targetType, applyDocumentGesture, currentPage, ownerScrollPilot, beginOwnerNavigation]);
   useEffect(() => {
     setVisitedPages(current => current.has(pages.current) ? current : new Set([...current, pages.current]));
   }, [pages.current]);
@@ -855,21 +887,13 @@ export function WhiteboardPanel({
       alignCurrentPage();
       return;
     }
-    if (!continuous || !active || studentFollowRequested) {
-      alignedPage.current = null;
-      scrollSelected.current = null;
+    if (!continuous || !active || studentFollowRequested || locked) {
+      ownerAlignTarget.current = null;
       return;
     }
-    const selectedByScroll = scrollSelected.current === pages.current && !locked;
-    scrollSelected.current = null;
-    if (pendingDocumentScroll.current || remoteDocumentView.current || (locked && lastRemoteDocumentView.current) || selectedByScroll) {
-      alignedPage.current = pages.current;
-      return;
-    }
-    // A resize is not a navigation command; keep the actual scroll anchor.
-    if (alignedPage.current === pages.current) return;
-    alignedPage.current = pages.current;
-    alignCurrentPage();
+    if (ownerAlignTarget.current !== pages.current) return;
+    ownerAlignTarget.current = null;
+    if (!pendingDocumentScroll.current && !remoteDocumentView.current) alignCurrentPage();
   }, [continuous, active, pages.current, pageHeight, pageWidth, alignCurrentPage, studentFollowRequested, ownerScrollPilot]);
   useLayoutEffect(() => {
     const root = scrollRef.current;
@@ -915,12 +939,16 @@ export function WhiteboardPanel({
     rememberDocumentView, studentView, displayedDocumentZoom, documentTransform, clearLivePreview, scheduleDocumentPreview, ownerScrollPilot, localScrollInProgress]);
   const activatePage = useCallback((index: number) => {
     if (locked || (ownerScrollPilot && pagesRef.current.current === index)) return;
-    scrollSelected.current = index;
+    if (!ownerScrollPilot) scrollSelected.current = index;
     setPages(current => goToPage(current, index));
   }, [locked, ownerScrollPilot]);
   const scrollPages = (dx: number, dy: number) => {
     const root = scrollRef.current;
-    if (!locked && root) { root.scrollLeft += dx; root.scrollTop += dy; }
+    if (!locked && root) {
+      if (ownerScrollPilot && continuous) beginOwnerNavigation();
+      root.scrollLeft += dx;
+      root.scrollTop += dy;
+    }
   };
   const handleScroll = () => {
     const root = scrollRef.current;
@@ -931,9 +959,13 @@ export function WhiteboardPanel({
     const visibleBottom = visibleTop + viewport.height;
     const focus = (visibleTop + visibleBottom) / 2;
     let nearest = pagesRef.current.current, distance = Infinity, mostVisible = -1;
-    for (const [index, element] of pageElements.current) {
-      const visible = Math.max(0, Math.min(element.offsetTop + element.offsetHeight, visibleBottom) - Math.max(element.offsetTop, visibleTop));
-      const next = Math.abs(element.offsetTop + element.offsetHeight / 2 - focus);
+    const candidates = ownerScrollPilot
+      ? pagesNearViewport(pageElements.current, pagesRef.current.count, visibleTop, visibleBottom)
+      : pageElements.current;
+    for (const [index, element] of candidates) {
+      const top = element.offsetTop, height = element.offsetHeight;
+      const visible = Math.max(0, Math.min(top + height, visibleBottom) - Math.max(top, visibleTop));
+      const next = Math.abs(top + height / 2 - focus);
       if (visible > mostVisible || (visible === mostVisible && next < distance)) { nearest = index; distance = next; mostVisible = visible; }
     }
     activatePage(nearest);
@@ -1240,6 +1272,12 @@ export function WhiteboardPanel({
   ) : null;
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (ownerScrollPilot && continuous && active && !locked && !event.defaultPrevented
+        && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(event.key)
+        && event.target instanceof Element && scrollRef.current?.contains(event.target)
+        && !event.target.closest('.kolin-saved-page, input, textarea, select, [contenteditable="true"]')) {
+      beginOwnerNavigation(); // Keep the browser's native key repeat and scroll distance.
+    }
     if (!annotationAllowed || (event.target instanceof Element && event.target.closest('.kolin-saved-page'))) return;
     if (event.ctrlKey || event.metaKey) {
       if (event.code !== 'KeyZ' && event.key.toLowerCase() !== 'z') return;
@@ -1278,7 +1316,13 @@ export function WhiteboardPanel({
           onClearMine={() => void board.clearMine()}
           hostActions={hostButtons}
           fileAction={fileAction}
-          onAddPage={targetType === 'WHITEBOARD' && (isHost || personal) ? () => setPages(addPage) : undefined}
+          onAddPage={targetType === 'WHITEBOARD' && (isHost || personal) ? () => {
+            if (ownerScrollPilot && continuous) {
+              beginOwnerNavigation();
+              ownerAlignTarget.current = pagesRef.current.count;
+            }
+            setPages(addPage);
+          } : undefined}
           addPageDisabled={locked}
           primaryActions={isHost ? <>
             {hostActions}

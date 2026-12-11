@@ -848,6 +848,18 @@ describe('WhiteboardCanvas continuous scrolling', () => {
     expect(onViewChange.mock.calls[0][0].zoom).toBeCloseTo(Math.exp(.08));
   });
 
+  it('keeps native scrolling available while visibility observation catches up', () => {
+    const gesture = vi.fn();
+    const page = (locked: boolean) => <WhiteboardCanvas {...props} active={false}
+      navigationLocked={locked} nativeDocumentWheel onScrollGesture={gesture} />;
+    const { container, rerender } = render(page(false));
+    const surface = container.querySelector('.whiteboard__surface')!;
+    expect(fireEvent.wheel(surface, { deltaY: 120, cancelable: true })).toBe(true);
+    rerender(page(true));
+    expect(fireEvent.wheel(surface, { deltaY: 120, cancelable: true })).toBe(false);
+    expect(gesture).not.toHaveBeenCalled();
+  });
+
   it('lets the browser scroll native trackpad packets in the owner pilot without a second scripted pan', () => {
     const onScrollGesture = vi.fn(), onDocumentGesture = vi.fn(), outerWheel = vi.fn();
     const { container } = render(<div onWheel={outerWheel}><WhiteboardCanvas {...props}

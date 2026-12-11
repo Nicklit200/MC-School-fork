@@ -1250,7 +1250,9 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
       const zoom = event.ctrlKey || event.metaKey || (wheelActionRef.current === 'zoom' && event.deltaY !== 0);
       if (nativeDocumentWheelRef.current && onScrollGestureRef.current && !zoom) {
-        if (!activeRef.current || lockedRef.current || controller.isDrawing) event.preventDefault();
+        // Visibility can lag native scrolling by a frame. The parent checks
+        // document activity, while activeRef only describes this page.
+        if (lockedRef.current || controller.isDrawing) event.preventDefault();
         return;
       }
       if (onScrollGestureRef.current || (zoom && (onViewChangeRef.current || onDocumentGestureRef.current))
