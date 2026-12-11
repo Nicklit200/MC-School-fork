@@ -12,6 +12,7 @@ import {
   undoableOperations,
 } from './annotations';
 import { annotationWriteSettled, confirmAnnotationWrite, subscribeAnnotationWrites, trackAnnotationWrite } from './annotationSync';
+import { shapeTranslationDelta } from './shapeTransform';
 
 /** A board that fails to open is retried this many times, with a growing pause. */
 const OPEN_RETRIES = 3;
@@ -313,14 +314,20 @@ export function useAnnotationBoard({
     [actorId, shapes, submit],
   );
 
-  /** Replaces an own shape's geometry in place (selection tool drag). */
+  /** The host may move a pupil's ink, but only by a translation of the
+   * original shape. Its author, content and layer remain untouched. */
   const moveShape = useCallback(
     (operationId: string, shape: Shape) => {
-      const own = shapes.find((entry) => entry.operationId === operationId);
-      if (!own || own.layerOwnerId !== actorId) return;
-      return submit('UPDATE', JSON.stringify({ ...shape, targetOperationId: operationId }));
+      const entry = shapes.find((item) => item.operationId === operationId);
+      if (!entry || entry.shape.kind === 'interactive') return;
+      if (entry.layerOwnerId === actorId)
+        return submit('UPDATE', JSON.stringify({ ...shape, targetOperationId: operationId }));
+      if (!isHost) return;
+      const delta = shapeTranslationDelta(entry.shape, shape);
+      if (!delta || Math.hypot(delta.dx, delta.dy) < 0.000001) return;
+      return submit('UPDATE', JSON.stringify({ targetOperationId: operationId, teacherTranslation: delta }));
     },
-    [actorId, shapes, submit],
+    [actorId, isHost, shapes, submit],
   );
 
   const interact = useCallback(async (operationId:string,spec:InteractiveSpec,baseOperationId:string) => {
