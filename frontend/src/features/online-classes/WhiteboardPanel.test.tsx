@@ -67,8 +67,8 @@ vi.mock('./useClassEvents', () => ({
   },
 }));
 
-const renderPdfPage = vi.fn((_document: unknown, _page: number, _width: number) => null as { canvas: HTMLCanvasElement; aspect: number } | null);
-vi.mock('./usePdf', () => ({ usePdfPage: (...args: [unknown, number, number]) => renderPdfPage(...args), usePdf: vi.fn() }));
+const renderPdfPage = vi.fn((_document: unknown, _page: number, _width: number, _levels?: boolean) => null as { canvas: HTMLCanvasElement; aspect: number } | null);
+vi.mock('./usePdf', () => ({ usePdfPage: (...args: [unknown, number, number, boolean?]) => renderPdfPage(...args), usePdf: vi.fn() }));
 
 const exportBoardPdf = vi.fn();
 const downloadBlob = vi.fn();
@@ -1278,7 +1278,7 @@ describe('WhiteboardPanel', () => {
       mount('host', { ...notebook, liveBackground, document: paper, observedPage: 6 });
       await waitFor(() => expect(api.openAnnotationDocument).toHaveBeenCalledWith('c1', 'NOTEBOOK_CAMERA', 'personal-student', 0, 1920, 1080));
       expect(api.openAnnotationDocument.mock.calls.every(call => call[1] === 'NOTEBOOK_CAMERA')).toBe(true);
-      expect(renderPdfPage).toHaveBeenCalledWith(null, 0, 0);
+      expect(renderPdfPage).toHaveBeenCalledWith(null, 0, 0, false);
       expect(canvasProps.background).toBe(liveBackground.source);
       expect(canvasProps.backgroundLive).toBe(true);
       expect(canvasProps.sourceAspect).toBe(1920 / 1080);
@@ -1381,7 +1381,7 @@ describe('WhiteboardPanel', () => {
       mount('host', { document: paper, liveBackground });
       await act(async () => { await Promise.resolve(); });
       expect(canvasProps.background).toBe(rendered); expect(canvasProps.sourceAspect).toBe(0.7); expect(canvasProps.backgroundLive).toBe(false);
-      expect(renderPdfPage).toHaveBeenCalledWith(paper, 0, 0);
+      expect(renderPdfPage).toHaveBeenCalledWith(paper, 0, 0, false);
     });
   });
 

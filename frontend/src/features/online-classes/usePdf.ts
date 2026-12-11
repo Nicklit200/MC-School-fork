@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { type PdfDoc, type RenderedPage, openPdf, widthBucket } from './pdfDocument';
+import { type PdfDoc, type RenderedPage, PAGE_LEVELS, openPdf, pageLevel, widthBucket } from './pdfDocument';
+import { devicePixels } from './usePdfTiles';
 
 export type PdfState =
   | { status: 'idle' }
@@ -61,15 +62,33 @@ export function usePdf(
 }
 
 /** Renders one page of a loaded PDF whenever the page or width changes. */
-export function usePdfPage(doc: PdfDoc | null, index: number, width: number): RenderedPage | null {
+export function usePdfPage(doc: PdfDoc | null, index: number, width: number, levels = false): RenderedPage | null {
   const [rendered, setRendered] = useState<{ doc: PdfDoc; index: number; page: RenderedPage } | null>(null);
+  const shown = useRef(rendered);
+  shown.current = rendered;
+  const byLevel = levels && Boolean(doc?.renderLevel);
+  const top = PAGE_LEVELS[PAGE_LEVELS.length - 1];
   // A pinch updates page width every frame. Render one PDF texture per
   // resolution bucket, instead of re-running this effect on every CSS pixel.
-  const renderWidth = width > 0 ? Math.min(widthBucket(width), 4096) : 0;
+  const renderWidth = width <= 0 ? 0 : byLevel
+    ? Math.min(pageLevel(width * devicePixels()), top)
+    : Math.min(widthBucket(width), 4096);
 
   useEffect(() => {
     if (!doc || index < 0 || index >= doc.pageCount || renderWidth <= 0) return;
     let active = true;
+    if (byLevel) {
+      let sharp = false;
+      const show = (page: RenderedPage) => { if (active) setRendered({ doc, index, page }); };
+      // Nothing on screen yet: the smallest level is ready several times
+      // sooner, so the page appears at once and sharpens a moment later.
+      const first = PAGE_LEVELS[0], blank = !(shown.current && shown.current.doc === doc && shown.current.index === index);
+      if (blank && renderWidth > first) {
+        doc.renderLevel!(index, first).then(page => { if (!sharp) show(page); }).catch(() => undefined);
+      }
+      doc.renderLevel!(index, renderWidth).then(page => { sharp = true; show(page); }).catch(() => undefined);
+      return () => { active = false; };
+    }
     doc
       .renderPage(index, renderWidth)
       .then((page) => {
@@ -79,7 +98,7 @@ export function usePdfPage(doc: PdfDoc | null, index: number, width: number): Re
     return () => {
       active = false;
     };
-  }, [doc, index, renderWidth]);
+  }, [doc, index, renderWidth, byLevel]);
 
   // Never show the previous page's pixels as the new page's content.
   return rendered && rendered.doc === doc && rendered.index === index ? rendered.page : null;
