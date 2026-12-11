@@ -232,6 +232,26 @@ describe('undoable operations', () => {
     expect(undoable.map((o) => o.operationId)).toEqual(['op-mine']);
   });
 
+  it('treats a stroke that is still being saved as the newest one', () => {
+    const saved = op('ADD', TEACHER, pen('old'), 'op-saved');
+    const first = { ...op('ADD', TEACHER, pen('first'), 'op-first'), sequence: -1 };
+    const second = { ...op('ADD', TEACHER, pen('second'), 'op-second'), sequence: -2 };
+
+    const undoable = undoableOperations([second, saved, first], TEACHER);
+
+    expect(undoable.map((o) => o.operationId)).toEqual(['op-saved', 'op-first', 'op-second']);
+    expect(foldOperations([second, saved, first]).map((entry) => entry.operationId)).toEqual(['op-saved', 'op-first', 'op-second']);
+  });
+
+  it('applies an undo that is still being saved to a stroke that is still being saved', () => {
+    const stroke = { ...op('ADD', TEACHER, pen('a'), 'op-new'), sequence: -1 };
+    const undo = { ...op('UNDO', TEACHER, JSON.stringify({ targetOperationId: 'op-new' })), sequence: -2 };
+    const redo = { ...op('REDO', TEACHER, JSON.stringify({ targetOperationId: 'op-new' })), sequence: -3 };
+
+    expect(foldOperations([stroke, undo])).toEqual([]);
+    expect(foldOperations([redo, undo, stroke]).map((entry) => entry.operationId)).toEqual(['op-new']);
+  });
+
   it('does not offer an already-undone operation again', () => {
     const mine = op('ADD', TEACHER, pen('a'), 'op-mine');
     const undo = op('UNDO', TEACHER, JSON.stringify({ targetOperationId: 'op-mine' }));

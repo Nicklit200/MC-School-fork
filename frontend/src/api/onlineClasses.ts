@@ -1,4 +1,4 @@
-import { ApiRequestError, getAccessToken, request, requestBlob } from './client';
+import { ApiRequestError, getAccessToken, request, requestBlob, requestForm } from './client';
 
 /**
  * Online-class API. Kept in its own module rather than added to the `api`
@@ -108,6 +108,8 @@ export interface ChatMessage {
   createdAt: string;
   editedAt: string | null;
   deleted: boolean;
+  /** A photo or document sent with the message. Pictures are shown; other files are downloads. */
+  attachment?: { fileName: string; contentType: string; sizeBytes: number; image: boolean } | null;
 }
 
 export interface ChatPage {
@@ -451,6 +453,18 @@ export const onlineClassesApi = {
 
   sendMessage: (classId: string, clientMessageId: string, body: string) =>
     request<ChatMessage>('POST', `/online-classes/${classId}/messages`, { clientMessageId, body }),
+
+  /** Sends a photo or document, with an optional caption. Idempotent on `clientMessageId`. */
+  sendMessageFile: (classId: string, clientMessageId: string, file: File, caption?: string) => {
+    const form = new FormData();
+    form.append('clientMessageId', clientMessageId);
+    if (caption) form.append('caption', caption);
+    form.append('file', file, file.name);
+    return requestForm<ChatMessage>(`/online-classes/${classId}/messages/files`, form);
+  },
+
+  messageAttachment: (classId: string, messageId: string) =>
+    requestBlob(`/online-classes/${classId}/messages/${messageId}/attachment`),
 
   messageHistory: (classId: string, before?: string | null, size?: number) => {
     const params = new URLSearchParams();

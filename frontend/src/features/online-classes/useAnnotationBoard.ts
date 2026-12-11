@@ -11,7 +11,7 @@ import {
   foldOperations,
   undoableOperations,
 } from './annotations';
-import { confirmAnnotationWrite, subscribeAnnotationWrites, trackAnnotationWrite } from './annotationSync';
+import { annotationWriteSettled, confirmAnnotationWrite, subscribeAnnotationWrites, trackAnnotationWrite } from './annotationSync';
 
 /** A board that fails to open is retried this many times, with a growing pause. */
 const OPEN_RETRIES = 3;
@@ -211,7 +211,7 @@ export function useAnnotationBoard({
   const undoable = useMemo(() => undoableOperations(operations, actorId), [operations, actorId]);
 
   const submit = useCallback(
-    async (operationType: Operation['operationType'], payload: string, providedOperationId?: string, retain = false) => {
+    async (operationType: Operation['operationType'], payload: string, providedOperationId?: string, retain = false, after?: () => Promise<unknown>) => {
       const isCurrent = () => mounted.current && currentScope.current === hookScope;
       if (!isCurrent()) return false;
       const page = pageIndex;
@@ -240,6 +240,8 @@ export function useAnnotationBoard({
 
       try {
         await trackAnnotationWrite(classId, operationId, async () => {
+          // The operation this one names may itself still be on its way.
+          if (after) await after().catch(() => undefined);
           const id = documentId();
           if (!id) throw new Error('Annotation page is not ready');
           const saved = (await onlineClassesApi.appendAnnotation(classId, id, operationId, operationType, payload)) as unknown as Operation;
@@ -270,19 +272,31 @@ export function useAnnotationBoard({
 
   const addShape = useCallback((shape: Shape, operationId?: string) => submit('ADD', JSON.stringify(shape), operationId, shape.kind !== 'erase'), [submit]);
 
+  // Undo and redo show at once, but reach the server strictly in the order
+  // they were pressed, and never before the stroke they name has been stored.
+  const historyTail = useRef<Promise<unknown>>(Promise.resolve());
+  const history = useCallback((operationType: 'UNDO' | 'REDO', target: string) => {
+    const previous = historyTail.current;
+    const scope = scopeOf(targetType, targetId, pageIndex);
+    const sent = submit(operationType, JSON.stringify({ targetOperationId: target }), undefined, false,
+      () => Promise.all([previous, annotationWriteSettled(classId, target, { scope, actorId })]));
+    historyTail.current = sent.catch(() => undefined);
+    return sent;
+  }, [actorId, classId, pageIndex, submit, targetId, targetType]);
+
   const undo = useCallback(() => {
     const last = undoable[undoable.length - 1];
     if (!last) return;
     setRedoStack((stack) => [...stack, last.operationId]);
-    return submit('UNDO', JSON.stringify({ targetOperationId: last.operationId }));
-  }, [submit, undoable]);
+    return history('UNDO', last.operationId);
+  }, [history, undoable]);
 
   const redo = useCallback(() => {
     const target = redoStack[redoStack.length - 1];
     if (!target) return;
     setRedoStack((stack) => stack.slice(0, -1));
-    return submit('REDO', JSON.stringify({ targetOperationId: target }));
-  }, [redoStack, submit]);
+    return history('REDO', target);
+  }, [redoStack, history]);
 
   /**
    * Deletes a whole stroke/shape (the eraser's "stroke" mode). Reuses UNDO,

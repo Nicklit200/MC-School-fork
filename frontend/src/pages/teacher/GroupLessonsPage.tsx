@@ -1,4 +1,5 @@
 import { TeacherIcon } from '../../components/TeacherIcon';
+import { EuropeanDateInput, Time24Input } from '../../components/EuropeanDateTime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CreateLessonPanel } from './CreateLessonPanel';
 import { SchoolAssessmentAgenda } from './SchoolAssessmentAgenda';
@@ -508,8 +509,8 @@ export function GroupLessonsPage() {
         {expanded && <div className="lesson-agenda-card__options" id={'lesson-options-' + lesson.eventId}>
           <div className="stack" style={{ gap: 8, marginBottom: 14 }}>
             <strong>{language === 'DE' ? 'Datum und Dauer bearbeiten (auch vergangene Stunden)' : 'Изменить дату и длительность (включая прошедшие уроки)'}</strong>
-            <label>Дата / Datum <input type="date" value={editDate} onChange={event => setEditDate(event.target.value)} /></label>
-            <label>Время / Uhrzeit (Berlin) <input type="time" value={editTime} onChange={event => setEditTime(event.target.value)} /></label>
+            <label>Дата / Datum <EuropeanDateInput value={editDate} onChange={setEditDate} /></label>
+            <label>Время / Uhrzeit (Berlin) <Time24Input value={editTime} onChange={setEditTime} /></label>
             <label>Минуты / Minuten <input type="number" min="1" max="1440" value={editDuration} onChange={event => setEditDuration(Number(event.target.value))} /></label>
             <button className="btn btn--secondary" type="button" disabled={editBusy} onClick={() => void saveTime(lesson)}>
               {editBusy ? 'Сохраняем…' : language === 'DE' ? 'Änderungen speichern' : 'Сохранить изменения'}

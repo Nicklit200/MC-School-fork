@@ -13,6 +13,8 @@ vi.mock('../../api/onlineClasses', async () => {
     onlineClassesApi: {
       messageHistory: vi.fn(),
       sendMessage: vi.fn(),
+      sendMessageFile: vi.fn(),
+      messageAttachment: vi.fn(),
       deleteMessage: vi.fn(),
     },
   };
@@ -234,5 +236,28 @@ describe('useClassChat', () => {
     });
 
     expect(result.current.messages[0].deleted).toBe(true);
+  });
+
+  it('refuses a file over 10 MB before uploading anything', async () => {
+    api.messageHistory.mockResolvedValue({ messages: [], nextCursor: null, hasMore: false });
+    const { result } = renderHook(() => useClassChat('class-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const big = new File(['x'], 'big.pdf');
+    Object.defineProperty(big, 'size', { value: 11 * 1024 * 1024 });
+    await act(async () => { await result.current.send('', big); });
+    expect(result.current.fileProblem).toBe('size');
+    expect(result.current.pending).toEqual([]);
+    expect(api.sendMessageFile).not.toHaveBeenCalled();
+  });
+
+  it('drops a file the server refuses and says so, instead of offering a retry', async () => {
+    api.messageHistory.mockResolvedValue({ messages: [], nextCursor: null, hasMore: false });
+    api.sendMessageFile.mockRejectedValue(new ApiRequestError(409, 'CONFLICT', 'This kind of file cannot be sent in the chat'));
+    const { result } = renderHook(() => useClassChat('class-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => { await result.current.send('', new File(['x'], 'run.exe')); });
+    expect(result.current.fileProblem).toBe('kind');
+    expect(result.current.pending).toEqual([]);
+    expect(result.current.rateLimited).toBe(false);
   });
 });

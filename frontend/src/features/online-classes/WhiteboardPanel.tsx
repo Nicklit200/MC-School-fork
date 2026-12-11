@@ -11,6 +11,8 @@ import {
   DEFAULT_TOOL_SETTINGS,
   type ToolSettings,
 } from './boardTools';
+import type { Shape } from './annotations';
+import { clampTextSize, resolveTextFont, shapeTextSizePx } from './textStyles';
 import {
   addPage,
   clampZoom,
@@ -109,6 +111,12 @@ function setScrollWithLayout(root: HTMLElement, scroll: DocumentScroll) {
     root.scrollTop = top;
   }));
 }
+
+/** Keyboard keys that pick a tool, by physical key. */
+const TOOL_KEYS: Readonly<Record<string, Tool>> = {
+  KeyV: 'select', KeyT: 'text', KeyP: 'pen', KeyB: 'pen', KeyE: 'erase', KeyM: 'highlighter',
+  KeyH: 'pan', KeyL: 'line', KeyA: 'arrow', KeyR: 'rect', KeyO: 'ellipse',
+};
 
 export interface LiveBoardBackground {
   source: CanvasImageSource;
@@ -1100,6 +1108,29 @@ export function WhiteboardPanel({
       return next;
     });
 
+  // A saved label opened for rewriting borrows the text tool: its own style is
+  // shown in the settings and can be changed there, then everything is put back.
+  const textEditReturn = useRef<{ tool: Tool; text: ToolSettings } | null>(null);
+  const [rewritingText, setRewritingText] = useState(false);
+  const startTextEdit = (shape: Shape) => {
+    textEditReturn.current ??= { tool, text: toolSettings.text };
+    setToolSettings((current) => ({ ...current, text: { ...current.text,
+      color: shape.color ?? current.text.color,
+      font: resolveTextFont(shape.font).value,
+      fontSize: clampTextSize(shapeTextSizePx(shape.size)),
+      bold: Boolean(shape.bold) } }));
+    setTool('text');
+    setRewritingText(true);
+  };
+  const endTextEdit = () => {
+    const back = textEditReturn.current;
+    textEditReturn.current = null;
+    setRewritingText(false);
+    if (!back) return;
+    setToolSettings((current) => ({ ...current, text: back.text }));
+    setTool(back.tool);
+  };
+
   const hostButtons = isHost ? (
     <>
       <button
@@ -1126,9 +1157,21 @@ export function WhiteboardPanel({
   ) : null;
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
-    if (!annotationAllowed || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return;
+    if (!annotationAllowed) return;
+    if (event.ctrlKey || event.metaKey) {
+      if (event.code !== 'KeyZ' && event.key.toLowerCase() !== 'z') return;
+      event.preventDefault();
+      void (event.shiftKey ? board.redo() : board.undo());
+      return;
+    }
+    // One-letter tool keys, by key position so they work in any keyboard
+    // layout. Never while typing, and never with a modifier.
+    if (event.altKey || event.shiftKey || event.repeat) return;
+    if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    const picked = TOOL_KEYS[event.code];
+    if (!picked) return;
     event.preventDefault();
-    void (event.shiftKey ? board.redo() : board.undo());
+    setTool(picked);
   };
 
   return (
@@ -1140,6 +1183,7 @@ export function WhiteboardPanel({
           onToolChange={setTool}
           settings={toolSettings}
           onSettingsChange={updateSettings}
+          settingsPinned={rewritingText}
           eraserMode={eraserMode}
           onEraserModeChange={setEraserMode}
           inputMode={inputMode}
@@ -1233,6 +1277,7 @@ export function WhiteboardPanel({
               classId={classId} actorId={actorId} isHost={isHost} targetType={targetType} targetId={targetId} pageIndex={index}
               pdfDocument={pdfDocument} sourceAspect={sourceAspect} liveBackground={cameraBackground}
               tool={compactPreview ? 'pan' : tool} settings={settingsOf} textSettings={toolSettings.text} eraserMode={eraserMode} inputMode={inputMode}
+              onTextEditStart={startTextEdit} onTextEditEnd={endTextEdit}
               view={displayedPageView(index)} onViewChange={next => changePageView(next, index)}
               viewScope={studentFollowRequested ? 'pupil' : compactPreview ? 'overview' : 'focused'}
               onDocumentGesture={continuous ? applyDocumentGesture : undefined}

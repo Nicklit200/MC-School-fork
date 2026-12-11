@@ -370,7 +370,8 @@ describe('WhiteboardCanvas canonical notebook projection', () => {
     const at = notebookRawToScreen({ x: .3, y: .4 }, projection, { width: 1000, height: 500 }, DEFAULT_VIEW);
     fireEvent.pointerDown(container.querySelector('.whiteboard__surface')!, { pointerType: 'pen', clientX: at.x, clientY: at.y });
     const input = getByRole('textbox') as HTMLTextAreaElement;
-    expect(parseFloat(input.style.left)).toBeCloseTo(at.x); expect(parseFloat(input.style.top)).toBeCloseTo(at.y);
+    // The box is inset so that its first letter, not its border, sits on the point.
+    expect(parseFloat(input.style.left) + 12).toBeCloseTo(at.x); expect(parseFloat(input.style.top) + 10).toBeCloseTo(at.y);
     fireEvent.change(input, { target: { value: 'Проверка' } });
     await act(async () => { fireEvent.blur(input); });
     expect(onCommit.mock.calls[0][0]).toMatchObject({ kind: 'text', x: .3, y: .4, text: 'Проверка' });

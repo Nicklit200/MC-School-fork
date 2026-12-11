@@ -138,3 +138,224 @@ test('ready pictures show the page before the PDF is usable, and the sharp level
   await expect.poll(async () => (await images(page)).length, { timeout: 15000 }).toBeGreaterThan(1);
   expect(errors).toEqual([]);
 });
+
+const moreTool = async (page, name) => {
+  await page.getByRole('button', { name: 'Другие инструменты' }).click();
+  await page.locator(`.board-toolbar__more-menu button[aria-label="${name}"]`).click();
+  await page.keyboard.press('Escape');
+};
+const inkShapes = page => page.evaluate(() => {
+  let count = 0;
+  for (const stage of window.boardLevelsKonva.stages) count += stage.find('Shape').filter(node => node.getClassName() === 'Shape').length;
+  return count;
+});
+
+test('undo removes the newest stroke at once, even while it is still being saved', async ({ page }) => {
+  const errors = await openBoard(page, '?saveDelay=1500');
+  await page.getByRole('button', { name: 'Перо' }).click();
+  for (const offset of [0, 60]) {
+    await page.mouse.move(500 + offset, 300);
+    await page.mouse.down();
+    for (let step = 1; step <= 12; step++) await page.mouse.move(500 + offset + step * 6, 300 + step * 5);
+    await page.mouse.up();
+  }
+  await expect.poll(() => inkShapes(page)).toBe(2);
+  const before = Date.now();
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => inkShapes(page), { intervals: [20], timeout: 600 }).toBe(1);
+  expect(Date.now() - before).toBeLessThan(700);
+  // Redo brings the same stroke back, again without waiting for the server.
+  await page.keyboard.press('Control+Shift+z');
+  await expect.poll(() => inkShapes(page), { intervals: [20], timeout: 600 }).toBe(2);
+  // The server receives the undo only after the stroke it names.
+  await expect.poll(() => page.evaluate(() => window.boardLevelsFixture.saved.map(entry => entry.operationType).join(',')), { timeout: 8000 })
+    .toBe('ADD,ADD,UNDO,REDO');
+  expect(errors).toEqual([]);
+});
+
+test('text is typed where it will stay, centred on the click, at any zoom', async ({ page }) => {
+  const errors = await openBoard(page);
+  let first = true;
+  const place = async () => {
+    const click = { x: 560, y: 430 };
+    if (!(await page.locator('.whiteboard__text-input').count()) && first) { await moreTool(page, 'Текст'); first = false; }
+    await page.mouse.click(click.x, click.y);
+    const input = page.locator('.whiteboard__text-input');
+    await expect(input).toBeVisible();
+    const typed = await input.evaluate(node => { const r = node.getBoundingClientRect(), style = getComputedStyle(node);
+      return { x: r.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft), y: r.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop), size: parseFloat(style.fontSize) }; });
+    await page.keyboard.type('Hxg');
+    await page.keyboard.press('Control+Enter');
+    await expect(input).toHaveCount(0);
+    const drawn = await page.evaluate(() => { const out = [];
+      for (const stage of window.boardLevelsKonva.stages) for (const node of stage.find('Text')) { const box = stage.container().getBoundingClientRect(), at = node.getAbsolutePosition();
+        out.push({ x: box.left + at.x, y: box.top + at.y, size: node.fontSize() * node.getAbsoluteScale().y }); }
+      return out.pop(); });
+    return { click, typed, drawn };
+  };
+  const check = ({ click, typed, drawn }) => {
+    // The box shows the text exactly where and how large it is drawn afterwards.
+    expect(Math.abs(typed.x - drawn.x)).toBeLessThan(1.5);
+    expect(Math.abs(typed.y - drawn.y)).toBeLessThan(1.5);
+    expect(Math.abs(typed.size - drawn.size)).toBeLessThan(0.5);
+    // The click is inside the first letter: half a line down, a little right of the start.
+    expect(Math.abs(drawn.y + drawn.size * 0.61 - click.y)).toBeLessThan(2);
+    expect(click.x - drawn.x).toBeGreaterThan(drawn.size * 0.15);
+    expect(click.x - drawn.x).toBeLessThan(drawn.size * 0.5);
+  };
+  check(await place());
+  await page.mouse.move(500, 300);
+  await page.keyboard.down('Control');
+  for (let notch = 0; notch < 6; notch++) await page.mouse.wheel(0, -120);
+  await page.keyboard.up('Control');
+  await expect.poll(() => zoom(page)).toBeGreaterThan(1.5);
+  await page.waitForTimeout(1800);
+  check(await place());
+  const saved = await page.evaluate(() => window.boardLevelsFixture.saved.filter(entry => entry.operationType === 'ADD').map(entry => JSON.parse(entry.payload)));
+  // Both texts were clicked at the same point of the page or scrolled away from it; each is stored in page fractions.
+  for (const shape of saved) { expect(shape.x).toBeGreaterThan(0); expect(shape.x).toBeLessThan(1); expect(shape.size).toBeCloseTo(0.03, 5); }
+  expect(errors).toEqual([]);
+});
+
+const lastSaved = page => page.evaluate(() => JSON.parse(window.boardLevelsFixture.saved.filter(entry => entry.operationType === 'ADD').pop().payload));
+const savedCount = page => page.evaluate(() => window.boardLevelsFixture.saved.length);
+async function drag(page, from, to, keys = []) {
+  await page.mouse.move(from.x, from.y);
+  for (const key of keys) await page.keyboard.down(key);
+  await page.mouse.down();
+  for (let step = 1; step <= 10; step++) await page.mouse.move(from.x + (to.x - from.x) * step / 10, from.y + (to.y - from.y) * step / 10);
+  await page.mouse.up();
+  for (const key of keys) await page.keyboard.up(key);
+}
+
+test('letter keys pick tools, and Shift and Ctrl constrain lines, pen and shapes', async ({ page }) => {
+  const errors = await openBoard(page);
+  const surface = page.locator('.whiteboard__surface').first();
+  await surface.click({ position: { x: 5, y: 5 } });
+  const pressed = name => page.locator(`.board-toolbar button[aria-label="${name}"]`).first().getAttribute('aria-pressed');
+  await page.keyboard.press('e');
+  expect(await pressed('Ластик')).toBe('true');
+  await page.keyboard.press('p');
+  expect(await pressed('Перо')).toBe('true');
+
+  // Pen + Shift: a straight horizontal line that shortens when the pen comes back.
+  let before = await savedCount(page);
+  await page.mouse.move(500, 400);
+  await page.keyboard.down('Shift');
+  await page.mouse.down();
+  for (const [x, y] of [[520, 403], [600, 410], [700, 395], [620, 420]]) await page.mouse.move(x, y);
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await expect.poll(() => savedCount(page)).toBe(before + 1);
+  const straight = await lastSaved(page);
+  expect(straight.kind).toBe('pen');
+  expect(straight.points).toHaveLength(2);
+  expect(straight.points[1][1]).toBe(straight.points[0][1]);
+  const box = await surface.boundingBox();
+  expect(Math.abs((straight.points[1][0] - straight.points[0][0]) * box.width - 120)).toBeLessThan(3);
+
+  // Line + Shift: vertical when the drag is mostly vertical.
+  await page.keyboard.press('l');
+  before = await savedCount(page);
+  await drag(page, { x: 500, y: 300 }, { x: 530, y: 500 }, ['Shift']);
+  await expect.poll(() => savedCount(page)).toBe(before + 1);
+  const line = await lastSaved(page);
+  expect(line.kind).toBe('line');
+  expect(line.x2).toBe(line.x1);
+  expect(line.y2).toBeGreaterThan(line.y1);
+
+  // Rectangle + Shift + Ctrl: a square on screen around the point first pressed.
+  await page.keyboard.press('r');
+  before = await savedCount(page);
+  await drag(page, { x: 560, y: 440 }, { x: 640, y: 470 }, ['Shift', 'Control']);
+  await expect.poll(() => savedCount(page)).toBe(before + 1);
+  const square = await lastSaved(page);
+  expect(square.kind).toBe('rect');
+  expect(Math.abs(Math.abs(square.w) * box.width - Math.abs(square.h) * box.height)).toBeLessThan(2);
+  expect(Math.abs(Math.abs(square.w) * box.width - 160)).toBeLessThan(3);
+  expect(Math.abs((square.x + square.w / 2) * box.width + box.x - 560)).toBeLessThan(2);
+  expect(Math.abs((square.y + square.h / 2) * box.height + box.y - 440)).toBeLessThan(2);
+  expect(errors).toEqual([]);
+});
+
+test('a ring shows the eraser at its real width under the pointer', async ({ page }) => {
+  const errors = await openBoard(page);
+  await page.locator('.whiteboard__surface').first().click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('p');
+  await page.mouse.move(520, 420);
+  const ring = page.locator('.whiteboard__brush').first();
+  await expect(ring).toBeVisible();
+  const pen = await ring.boundingBox();
+  expect(Math.abs(pen.x + pen.width / 2 - 520)).toBeLessThan(1.5);
+  expect(Math.abs(pen.y + pen.height / 2 - 420)).toBeLessThan(1.5);
+  await page.keyboard.press('e');
+  await page.mouse.move(530, 430);
+  const eraser = await ring.boundingBox();
+  expect(eraser.width).toBeGreaterThan(pen.width * 2);
+  // No ring for tools that have no width.
+  await page.keyboard.press('v');
+  await page.mouse.move(540, 440);
+  await expect(ring).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+const savedOps = (page, type) => page.evaluate(kind => window.boardLevelsFixture.saved.filter(entry => entry.operationType === kind).map(entry => JSON.parse(entry.payload)), type);
+
+test('a second press on a label opens it for rewriting with its style, and saves the change in place', async ({ page }) => {
+  const errors = await openBoard(page);
+  await moreTool(page, 'Текст');
+  await page.mouse.click(520, 400);
+  const input = page.locator('.whiteboard__text-input');
+  await expect(input).toBeVisible();
+  await page.keyboard.type('Hello world');
+  await page.keyboard.press('Control+Enter');
+  await expect(input).toHaveCount(0);
+  await expect.poll(() => savedOps(page, 'ADD').then(list => list.length)).toBe(1);
+  const [added] = await savedOps(page, 'ADD');
+
+  await page.keyboard.press('KeyV');
+  await page.mouse.dblclick(540, 402);
+  await expect(input).toBeVisible();
+  await expect(input).toHaveValue('Hello world');
+  // The same settings as for a new text, showing this label's own style.
+  const size = page.getByLabel('Размер текста / Schriftgröße');
+  await expect(size).toBeVisible();
+  await expect(size).toHaveValue('24');
+  await size.fill('40');
+  await expect(input).toBeVisible();
+  await input.click();
+  await input.press('Control+a');
+  await page.keyboard.type('Bye');
+  await page.keyboard.press('Control+Enter');
+  await expect(input).toHaveCount(0);
+  await expect.poll(() => savedOps(page, 'UPDATE').then(list => list.length)).toBe(1);
+  const [updated] = await savedOps(page, 'UPDATE');
+  expect(updated.text).toBe('Bye');
+  expect(updated.size).toBeCloseTo(40 / 800, 5);
+  expect(updated.x).toBe(added.x);
+  expect(updated.y).toBe(added.y);
+  expect(updated.targetOperationId).toBeTruthy();
+  // The borrowed text tool is handed back.
+  await expect(size).toHaveCount(0);
+  expect(await savedOps(page, 'ADD')).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test('dragging the select tool over empty paper selects everything the band touches', async ({ page }) => {
+  const errors = await openBoard(page);
+  await page.keyboard.press('KeyP');
+  await drag(page, { x: 420, y: 360 }, { x: 480, y: 380 });
+  await drag(page, { x: 560, y: 420 }, { x: 620, y: 440 });
+  await drag(page, { x: 480, y: 620 }, { x: 540, y: 640 });
+  await expect.poll(() => savedOps(page, 'ADD').then(list => list.length)).toBe(3);
+  await page.keyboard.press('KeyV');
+  // A band around the first two strokes only.
+  await drag(page, { x: 390, y: 330 }, { x: 650, y: 470 });
+  // Dragging one of them moves both.
+  await drag(page, { x: 450, y: 370 }, { x: 450, y: 520 });
+  await expect.poll(() => savedOps(page, 'UPDATE').then(list => list.length)).toBe(2);
+  // And Delete removes both, leaving the third.
+  await page.keyboard.press('Delete');
+  await expect.poll(() => savedOps(page, 'UNDO').then(list => list.length)).toBe(2);
+  expect(errors).toEqual([]);
+});

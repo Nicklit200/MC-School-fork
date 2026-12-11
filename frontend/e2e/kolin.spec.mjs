@@ -117,6 +117,8 @@ async function setup(page, role = 'teacher', automaticReview = false) {
     if (path.endsWith('/homework')) return route.fulfill({ json: { text: '', hasWorkbook: false, workbookFilename: null } });
     return route.fulfill({ status: 404, json: { message: 'Unmocked test endpoint: ' + path } });
   });
+  // These checks start from hidden cameras; a lesson itself now opens with them shown.
+  await page.addInitScript(() => window.localStorage.setItem('mc.lesson.videosOpen', '0'));
   await page.goto(`/e2e/kolin-room.html?role=${role}`);
   await expect(page.locator('.whiteboard__page:visible').first()).toBeVisible();
   await expect.poll(async () => (await page.locator('.whiteboard__page:visible').first().boundingBox())?.height ?? 0).toBeGreaterThan(100);

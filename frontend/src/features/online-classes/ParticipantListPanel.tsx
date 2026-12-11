@@ -53,16 +53,6 @@ export function ParticipantListPanel({
     <section className="participants" aria-labelledby="participants-title">
       <h3 id="participants-title">{t('onlineClass.participants')}</h3>
 
-      {isHost && (
-        <button
-          type="button"
-          onClick={() => void act('all', () => onlineClassesApi.muteAllStudents(classId))}
-          disabled={busyId !== null}
-        >
-          {t('onlineClass.muteAll')}
-        </button>
-      )}
-
       <ul>
         {participants
           .filter((participant) => participant.admissionState !== 'REMOVED')
@@ -133,6 +123,18 @@ export function ParticipantListPanel({
             </li>
           ))}
       </ul>
+
+      {/* Rarely needed: kept at the end, out of the way of the list. */}
+      {isHost && (
+        <button
+          type="button"
+          className="participants__mute-all"
+          onClick={() => void act('all', () => onlineClassesApi.muteAllStudents(classId))}
+          disabled={busyId !== null}
+        >
+          {t('onlineClass.muteAll')}
+        </button>
+      )}
     </section>
   );
 }

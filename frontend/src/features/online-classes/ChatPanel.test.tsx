@@ -14,6 +14,8 @@ vi.mock('../../api/onlineClasses', async () => {
     onlineClassesApi: {
       messageHistory: vi.fn(),
       sendMessage: vi.fn(),
+      sendMessageFile: vi.fn(),
+      messageAttachment: vi.fn(),
       deleteMessage: vi.fn(),
     },
   };
@@ -158,5 +160,47 @@ describe('ChatPanel', () => {
 
     const status = await screen.findByRole('status');
     await waitFor(() => expect(status).toHaveTextContent(/warten|Подождите/i));
+  });
+
+  it('sends a chosen photo with its caption and shows it in the chat', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:picture');
+    URL.revokeObjectURL = vi.fn();
+    api.messageAttachment.mockResolvedValue(new Blob(['x'], { type: 'image/png' }));
+    api.sendMessageFile.mockImplementation(async (_c, clientMessageId, file, caption) =>
+      message({ id: 'with-photo', clientMessageId, body: caption || file.name,
+        attachment: { fileName: file.name, contentType: 'image/png', sizeBytes: file.size, image: true } }));
+    renderChat();
+    await screen.findByText('hello');
+    const photo = new File(['png'], 'work.png', { type: 'image/png' });
+    await userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, photo);
+    expect(screen.getByText('work.png')).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox'), 'моё решение');
+    await userEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    await waitFor(() => expect(api.sendMessageFile).toHaveBeenCalledWith('class-1', expect.any(String), photo, 'моё решение'));
+    expect(api.sendMessage).not.toHaveBeenCalled();
+    expect(await screen.findByRole('img', { name: 'work.png' })).toHaveAttribute('src', 'blob:picture');
+    expect(screen.getByText('моё решение')).toBeInTheDocument();
+    expect(api.messageAttachment).toHaveBeenCalledWith('class-1', 'with-photo');
+  });
+
+  it('offers a document as a download and names it once when it has no caption', async () => {
+    api.messageHistory.mockResolvedValue({ nextCursor: null, hasMore: false, messages: [message({ body: 'task.docx',
+      attachment: { fileName: 'task.docx', contentType: 'application/octet-stream', sizeBytes: 20480, image: false } })] });
+    renderChat();
+    const file = await screen.findByRole('button', { name: 'Скачать: task.docx' });
+    expect(file).toHaveTextContent('20 KB');
+    expect(screen.getAllByText(/task\.docx/)).toHaveLength(1);
+    expect(api.messageAttachment).not.toHaveBeenCalled();
+  });
+
+  it('a file alone can be sent, and can be taken off before sending', async () => {
+    renderChat();
+    await screen.findByText('hello');
+    const send = screen.getByRole('button', { name: 'Отправить' });
+    expect(send).toBeDisabled();
+    await userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, new File(['a'], 'a.pdf', { type: 'application/pdf' }));
+    expect(send).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Убрать файл' }));
+    expect(send).toBeDisabled();
   });
 });

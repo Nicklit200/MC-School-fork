@@ -7,7 +7,12 @@ export interface PendingMessage {
   clientMessageId: string;
   body: string;
   failed: boolean;
+  /** A photo or document waiting to be sent with this message. */
+  file?: File;
 }
+
+/** The largest file the chat accepts; checked here so a big upload never starts. */
+export const MAX_CHAT_FILE_BYTES = 10 * 1024 * 1024;
 
 export interface ClassChat {
   messages: ChatMessage[];
@@ -15,7 +20,9 @@ export interface ClassChat {
   hasMore: boolean;
   loading: boolean;
   rateLimited: boolean;
-  send: (body: string) => Promise<void>;
+  /** Why the last file was not sent: too large, or a kind the chat does not take. */
+  fileProblem: 'size' | 'kind' | null;
+  send: (body: string, file?: File) => Promise<void>;
   retry: (clientMessageId: string) => Promise<void>;
   loadOlder: () => Promise<void>;
   remove: (messageId: string) => Promise<void>;
@@ -47,6 +54,7 @@ export function useClassChat(classId: string | undefined): ClassChat {
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [rateLimited, setRateLimited] = useState(false);
+  const [fileProblem, setFileProblem] = useState<'size' | 'kind' | null>(null);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -130,10 +138,12 @@ export function useClassChat(classId: string | undefined): ClassChat {
   }, [classId, mergeOne]);
 
   const deliver = useCallback(
-    async (clientMessageId: string, body: string) => {
+    async (clientMessageId: string, body: string, file?: File) => {
       if (!classId) return;
       try {
-        const saved = await onlineClassesApi.sendMessage(classId, clientMessageId, body);
+        const saved = file
+          ? await onlineClassesApi.sendMessageFile(classId, clientMessageId, file, body)
+          : await onlineClassesApi.sendMessage(classId, clientMessageId, body);
         if (!mounted.current) return;
         mergeOne(saved);
         setRateLimited(false);
@@ -142,6 +152,12 @@ export function useClassChat(classId: string | undefined): ClassChat {
         // 409 here means the rate limit; the message stays retryable rather
         // than being silently dropped.
         if (error instanceof ApiRequestError && error.status === 409) {
+          // A refused file is not worth retrying: say why and drop it.
+          if (file && !/quickly/i.test(error.message)) {
+            setFileProblem('kind');
+            setPending((current) => current.filter((item) => item.clientMessageId !== clientMessageId));
+            return;
+          }
           setRateLimited(true);
         }
         setPending((current) =>
@@ -155,12 +171,14 @@ export function useClassChat(classId: string | undefined): ClassChat {
   );
 
   const send = useCallback(
-    async (body: string) => {
+    async (body: string, file?: File) => {
       const trimmed = body.trim();
-      if (!trimmed) return;
+      if (!trimmed && !file) return;
+      if (file && file.size > MAX_CHAT_FILE_BYTES) { setFileProblem('size'); return; }
+      setFileProblem(null);
       const clientMessageId = newId();
-      setPending((current) => [...current, { clientMessageId, body: trimmed, failed: false }]);
-      await deliver(clientMessageId, trimmed);
+      setPending((current) => [...current, { clientMessageId, body: trimmed || file!.name, failed: false, file }]);
+      await deliver(clientMessageId, trimmed, file);
     },
     [deliver],
   );
@@ -176,7 +194,7 @@ export function useClassChat(classId: string | undefined): ClassChat {
       );
       // Reusing the same key means a retry after an ambiguous failure cannot
       // create a duplicate on the server.
-      await deliver(clientMessageId, item.body);
+      await deliver(clientMessageId, item.file && item.body === item.file.name ? '' : item.body, item.file);
     },
     [deliver, pending],
   );
@@ -209,5 +227,5 @@ export function useClassChat(classId: string | undefined): ClassChat {
     [classId, mergeOne],
   );
 
-  return { messages, pending, hasMore, loading, rateLimited, send, retry, loadOlder, remove, ingest: mergeOne };
+  return { messages, pending, hasMore, loading, rateLimited, fileProblem, send, retry, loadOlder, remove, ingest: mergeOne };
 }

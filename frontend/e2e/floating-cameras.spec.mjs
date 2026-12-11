@@ -122,3 +122,33 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 1024, height: 768
     expect(errors).toEqual([]);
   });
 }
+
+test('the cameras are dragged to another corner by their handle and stay there', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  const errors = await openRoom(page);
+  await page.getByRole('button', { name: 'Видео', exact: true }).click();
+  const drawer = page.locator('#online-class-videos');
+  await expect(drawer).toHaveAttribute('data-dock', 'top-right');
+  await expect(page.locator('.camera-card')).toHaveCount(4);
+  const before = await page.locator('.camera-card').first().boundingBox();
+  expect(before.x).toBeGreaterThan(1366 / 2);
+  // The column slides in; its handle is grabbed once it has arrived.
+  await expect(drawer).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
+  const grip = page.getByRole('button', { name: 'Переместить камеры' });
+  const box = await grip.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(700, 500, { steps: 5 });
+  await page.mouse.move(150, 760, { steps: 5 });
+  await page.mouse.up();
+  await expect(drawer).toHaveAttribute('data-dock', 'bottom-left');
+  const cards = await page.locator('.camera-card').evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return { left: r.left, right: r.right, bottom: r.bottom }; }));
+  for (const card of cards) expect(card.right).toBeLessThan(1366 / 2);
+  // Docked to the bottom: the last camera sits near the lower edge of the stage.
+  expect(Math.max(...cards.map(card => card.bottom))).toBeGreaterThan(900 / 2);
+  // A plain press steps to the next corner; the choice survives a reload.
+  await grip.click();
+  await expect(drawer).toHaveAttribute('data-dock', 'top-left');
+  expect(await page.evaluate(() => window.localStorage.getItem('mc.lesson.videoDock'))).toBe('top-left');
+  expect(errors).toEqual([]);
+});

@@ -72,11 +72,13 @@ export function distanceToShape(point: Pt, shape: Shape, aspect = 1): number {
     case 'text': {
       // Text has no outline; its box is roughly size tall and 0.6*size per glyph wide.
       const size = shape.size ?? 0.03;
-      const width = (shape.text?.length ?? 0) * size * 0.6;
+      const lines = (shape.text ?? '').split('\n');
+      const width = Math.max(...lines.map((line) => line.length)) * size * 0.6 / Math.max(0.01, aspect);
+      const height = size * (1 + (lines.length - 1) * 1.22);
       const left = shape.x ?? 0;
       const top = shape.y ?? 0;
       const dx = Math.max(left - point.x, 0, point.x - (left + width));
-      const dy = Math.max(top - point.y, 0, point.y - (top + size));
+      const dy = Math.max(top - point.y, 0, point.y - (top + height));
       return Math.hypot(dx * aspect, dy);
     }
     default:

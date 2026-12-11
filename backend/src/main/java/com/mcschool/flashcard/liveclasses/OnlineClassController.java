@@ -298,6 +298,36 @@ public class OnlineClassController {
         return chatService.send(caller, classId, request.clientMessageId(), request.body());
     }
 
+    /** A photo or document with an optional caption; idempotent like a text message. */
+    @PostMapping(value = "/{classId}/messages/files", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ChatMessageResponse sendFile(@AuthenticationPrincipal AuthenticatedUser caller,
+                                        @PathVariable UUID classId,
+                                        @RequestParam UUID clientMessageId,
+                                        @RequestParam(required = false) String caption,
+                                        @RequestParam("file") org.springframework.web.multipart.MultipartFile file)
+            throws java.io.IOException {
+        return chatService.sendFile(caller, classId, clientMessageId, caption, file.getOriginalFilename(), file.getBytes());
+    }
+
+    /** Pictures are served to be shown; any other file only as a download. */
+    @GetMapping("/{classId}/messages/{messageId}/attachment")
+    public org.springframework.http.ResponseEntity<byte[]> messageAttachment(
+            @AuthenticationPrincipal AuthenticatedUser caller,
+            @PathVariable UUID classId,
+            @PathVariable UUID messageId) {
+        var file = chatService.attachment(caller, classId, messageId);
+        var disposition = org.springframework.http.ContentDisposition
+                .builder(file.image() ? "inline" : "attachment")
+                .filename(file.fileName(), java.nio.charset.StandardCharsets.UTF_8).build();
+        return org.springframework.http.ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.parseMediaType(
+                        file.image() ? file.contentType() : ChatAttachmentPolicy.DOWNLOAD))
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(file.data());
+    }
+
     /** Cursor-paginated history; pass the previous page's cursor as {@code before}. */
     @GetMapping("/{classId}/messages")
     public ChatPageResponse messageHistory(@AuthenticationPrincipal AuthenticatedUser caller,

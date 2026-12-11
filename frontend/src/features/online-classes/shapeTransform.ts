@@ -35,8 +35,12 @@ export interface Bounds {
   maxY: number;
 }
 
-/** Axis-aligned bounds in normalized coordinates, or null for an empty shape. */
-export function shapeBounds(shape: Shape): Bounds | null {
+/**
+ * Axis-aligned bounds in normalized coordinates, or null for an empty shape.
+ * `aspect` (surface width / height) sizes a label: its font is a share of the
+ * height, so its width in shares of the page width depends on the page.
+ */
+export function shapeBounds(shape: Shape, aspect = 1): Bounds | null {
   switch (shape.kind) {
     case 'pen':
     case 'highlighter':
@@ -70,7 +74,10 @@ export function shapeBounds(shape: Shape): Bounds | null {
       const size = shape.size ?? 0.03;
       const x = shape.x ?? 0;
       const y = shape.y ?? 0;
-      return { minX: x, minY: y, maxX: Math.min(1, x + (shape.text?.length ?? 0) * size * 0.6), maxY: Math.min(1, y + size) };
+      const lines = (shape.text ?? '').split('\n');
+      const longest = Math.max(...lines.map((line) => line.length));
+      return { minX: x, minY: y, maxX: Math.min(1, x + longest * size * 0.6 / Math.max(0.01, aspect)),
+        maxY: Math.min(1, y + size * (1 + (lines.length - 1) * 1.22)) };
     }
     default:
       return null;
