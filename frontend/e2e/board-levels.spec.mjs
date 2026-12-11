@@ -123,6 +123,35 @@ test('the review column keeps its size and place while the workbook zooms, and l
   expect(errors).toEqual([]);
 });
 
+for (const layout of ['continuous', 'paged']) {
+  test(`long solutions scroll independently in each ${layout} page review`, async ({ page }) => {
+    await openBoard(page, `?reviews=1&longReviews=1&layout=${layout}`);
+    const first = page.locator('.kolin-saved-page--inline[data-review-page="1"]');
+    const rail = page.locator('.whiteboard__pages');
+    await expect(first).toContainText('Шаг 1.60');
+    await expect.poll(() => first.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(100);
+    const before = await rail.evaluate(node => node.scrollTop);
+    await first.hover({ position: { x: 25, y: 120 } });
+    await page.mouse.wheel(0, 400);
+    await expect.poll(() => first.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+    expect(await rail.evaluate(node => node.scrollTop)).toBe(before);
+    await first.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    await page.mouse.wheel(0, 1000);
+    await page.waitForTimeout(100);
+    expect(await rail.evaluate(node => node.scrollTop)).toBe(before);
+    if (layout === 'continuous') {
+      const second = page.locator('.kolin-saved-page--inline[data-review-page="2"]');
+      expect(await second.evaluate(node => node.scrollTop)).toBe(0);
+      await rail.evaluate(node => { node.scrollTop = node.querySelector('[data-page-index="1"]').offsetTop; });
+      await expect(second).toBeInViewport();
+      await second.hover({ position: { x: 25, y: 120 } });
+      await page.mouse.wheel(0, 300);
+      await expect.poll(() => second.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+      expect(await first.evaluate(node => node.scrollTop)).toBeGreaterThan(300);
+    }
+  });
+}
+
 test('ready pictures show the page before the PDF is usable, and the sharp level follows', async ({ page }) => {
   const errors = await openBoard(page, '?server=2500');
   // Well before the PDF opens, the page is already on screen from pictures.
