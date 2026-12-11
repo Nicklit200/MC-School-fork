@@ -33,6 +33,8 @@ export function TranscriptionControls({
 
   const toggle = async () => {
     if (busy) return;
+    // Stopping loses the rest of the lesson's transcript: never on a stray tap.
+    if (active && !window.confirm(t('onlineClass.transcription.stopConfirm'))) return;
     setBusy(true);
     setErrored(false);
     try {

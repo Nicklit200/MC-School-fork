@@ -54,7 +54,34 @@ describe('TranscriptionControls', () => {
     await waitFor(() => expect(api.startTranscription).toHaveBeenCalledWith('class-1'));
   });
 
+  it('asks before stopping and keeps transcribing when the teacher declines', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderControls(true, 'ACTIVE');
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /Transkription stoppen|Выключить расшифровку/i }),
+    );
+
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(api.stopTranscription).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
+  it('starts without asking', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderControls(true, 'INACTIVE');
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /Transkription starten|Включить расшифровку/i }),
+    );
+
+    await waitFor(() => expect(api.startTranscription).toHaveBeenCalledWith('class-1'));
+    expect(confirm).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
   it('lets the host stop transcription', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderControls(true, 'ACTIVE');
 
     await userEvent.click(
