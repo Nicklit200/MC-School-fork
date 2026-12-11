@@ -39,15 +39,18 @@ public class OnlineClassChatService {
     private static final int DEFAULT_PAGE_SIZE = 50;
 
     private final OnlineClassMessageRepository messageRepository;
+    private final OnlineClassMessageAttachmentRepository attachmentRepository;
     private final OnlineClassAccessService accessService;
     private final OnlineClassMetrics metrics;
     private final Clock clock;
 
     public OnlineClassChatService(OnlineClassMessageRepository messageRepository,
+                                  OnlineClassMessageAttachmentRepository attachmentRepository,
                                   OnlineClassAccessService accessService,
                                   OnlineClassMetrics metrics,
                                   Clock clock) {
         this.messageRepository = messageRepository;
+        this.attachmentRepository = attachmentRepository;
         this.accessService = accessService;
         this.metrics = metrics;
         this.clock = clock;
@@ -87,6 +90,72 @@ public class OnlineClassChatService {
         return ChatMessageResponse.from(messageRepository.saveAndFlush(message));
     }
 
+    /** A stored file with what is needed to serve it. */
+    public record AttachmentFile(String fileName, String contentType, boolean image, byte[] data) {
+    }
+
+    /**
+     * Posts a photo or document, with an optional caption. Idempotent like
+     * {@link #send}: a retry with the same key returns the first message and
+     * stores nothing twice.
+     */
+    @Transactional
+    public ChatMessageResponse sendFile(AuthenticatedUser caller, UUID classId, UUID clientMessageId,
+                                        String caption, String fileName, byte[] data) {
+        accessService.requireAdmitted(caller, classId);
+        var existing = messageRepository.findByOnlineClassIdAndClientMessageId(classId, clientMessageId);
+        if (existing.isPresent()) {
+            return withAttachments(List.of(ChatMessageResponse.from(existing.get()))).get(0);
+        }
+        if (data == null || data.length == 0) {
+            throw new ConflictException("The file is empty");
+        }
+        if (data.length > ChatAttachmentPolicy.MAX_BYTES) {
+            throw new ConflictException("The file is larger than 10 MB");
+        }
+        String name = ChatAttachmentPolicy.safeName(fileName);
+        String contentType = ChatAttachmentPolicy.contentType(name, data)
+                .orElseThrow(() -> new ConflictException("This kind of file cannot be sent in the chat"));
+
+        // The message needs a text of its own: the caption, or else the file's name.
+        String text = sanitize(caption);
+        ChatMessageResponse message = send(caller, classId, clientMessageId, text.isEmpty() ? name : text);
+        attachmentRepository.save(new OnlineClassMessageAttachment(message.id(), name, contentType, data));
+        return message.withAttachment(new ChatMessageResponse.Attachment(
+                name, contentType, data.length, ChatAttachmentPolicy.isImage(contentType)));
+    }
+
+    /** The file of a message, for anyone admitted to the class. A deleted message has none. */
+    @Transactional(readOnly = true)
+    public AttachmentFile attachment(AuthenticatedUser caller, UUID classId, UUID messageId) {
+        accessService.requireAdmitted(caller, classId);
+        OnlineClassMessage message = requireMessage(classId, messageId);
+        if (message.isDeleted()) {
+            throw new ResourceNotFoundException("File not found");
+        }
+        OnlineClassMessageAttachment file = attachmentRepository.findByMessageId(messageId)
+                .orElseThrow(() -> new ResourceNotFoundException("File not found"));
+        return new AttachmentFile(file.getFileName(), file.getContentType(),
+                ChatAttachmentPolicy.isImage(file.getContentType()), file.getData());
+    }
+
+    private List<ChatMessageResponse> withAttachments(List<ChatMessageResponse> messages) {
+        if (messages.isEmpty()) {
+            return messages;
+        }
+        var files = new java.util.HashMap<UUID, ChatMessageResponse.Attachment>();
+        for (var file : attachmentRepository.summaries(messages.stream().map(ChatMessageResponse::id).toList())) {
+            files.put(file.getMessageId(), new ChatMessageResponse.Attachment(file.getFileName(),
+                    file.getContentType(), file.getSizeBytes(), ChatAttachmentPolicy.isImage(file.getContentType())));
+        }
+        if (files.isEmpty()) {
+            return messages;
+        }
+        return messages.stream()
+                .map(message -> files.containsKey(message.id()) ? message.withAttachment(files.get(message.id())) : message)
+                .toList();
+    }
+
     /**
      * A page of history, newest page first but oldest-first within the page so
      * the client can append directly.
@@ -107,6 +176,7 @@ public class OnlineClassChatService {
                 .map(ChatMessageResponse::from)
                 .toList());
         Collections.reverse(messages);
+        messages = withAttachments(messages);
 
         UUID nextCursor = hasMore && !page.isEmpty() ? page.get(page.size() - 1).getId() : null;
         return new ChatPageResponse(messages, nextCursor, hasMore);
@@ -147,6 +217,8 @@ public class OnlineClassChatService {
         }
 
         message.softDelete(accessService.requireActiveUser(caller.id()), clock.instant());
+        // A deleted message keeps its row for audit, but not its file.
+        attachmentRepository.deleteByMessageId(messageId);
         return ChatMessageResponse.from(message);
     }
 

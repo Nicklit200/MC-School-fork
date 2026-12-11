@@ -292,4 +292,61 @@ class OnlineClassChatIntegrationTest extends AbstractIntegrationTest {
                 chatService.edit(studentPrincipal, onlineClass.getId(), mine.id(), "revived"))
                 .isInstanceOf(IllegalStateException.class);
     }
+
+    // --- Photos and documents -------------------------------------------------
+
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3};
+
+    @Test
+    void aPhotoTravelsWithItsMessageAndIsStoredOnceOnARetry() {
+        UUID key = UUID.randomUUID();
+        ChatMessageResponse sent = chatService.sendFile(
+                studentPrincipal, onlineClass.getId(), key, "  my work ", "../photo.png", PNG);
+        ChatMessageResponse again = chatService.sendFile(
+                studentPrincipal, onlineClass.getId(), key, "my work", "photo.png", PNG);
+
+        assertThat(sent.body()).isEqualTo("my work");
+        assertThat(sent.attachment().fileName()).isEqualTo("photo.png");
+        assertThat(sent.attachment().contentType()).isEqualTo("image/png");
+        assertThat(sent.attachment().image()).isTrue();
+        assertThat(again.id()).isEqualTo(sent.id());
+        assertThat(again.attachment()).isEqualTo(sent.attachment());
+
+        ChatPageResponse page = chatService.history(teacherPrincipal, onlineClass.getId(), null, null);
+        assertThat(page.messages()).hasSize(1);
+        assertThat(page.messages().get(0).attachment()).isEqualTo(sent.attachment());
+        assertThat(chatService.attachment(teacherPrincipal, onlineClass.getId(), sent.id()).data()).isEqualTo(PNG);
+    }
+
+    @Test
+    void aFileWithoutCaptionIsNamedByItsFile_andUnknownKindsAreRefused() {
+        ChatMessageResponse sent = chatService.sendFile(studentPrincipal, onlineClass.getId(),
+                UUID.randomUUID(), null, "task.docx", new byte[] {'P', 'K', 3, 4});
+
+        assertThat(sent.body()).isEqualTo("task.docx");
+        assertThat(sent.attachment().image()).isFalse();
+        assertThatThrownBy(() -> chatService.sendFile(studentPrincipal, onlineClass.getId(),
+                UUID.randomUUID(), null, "run.exe", new byte[] {'M', 'Z', 0, 0}))
+                .isInstanceOf(ConflictException.class);
+        // A refused file leaves no message behind.
+        assertThat(chatService.history(studentPrincipal, onlineClass.getId(), null, null).messages()).hasSize(1);
+    }
+
+    @Test
+    void anOutsiderCannotFetchAFile_andADeletedMessageLosesIt() {
+        ChatMessageResponse sent = chatService.sendFile(
+                studentPrincipal, onlineClass.getId(), UUID.randomUUID(), null, "photo.png", PNG);
+        AuthenticatedUser intruder =
+                new AuthenticatedUser(outsider.getId(), outsider.getEmail(), outsider.getRole());
+
+        assertThatThrownBy(() -> chatService.attachment(intruder, onlineClass.getId(), sent.id()))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        ChatMessageResponse deleted = chatService.delete(teacherPrincipal, onlineClass.getId(), sent.id());
+        assertThat(deleted.attachment()).isNull();
+        assertThatThrownBy(() -> chatService.attachment(studentPrincipal, onlineClass.getId(), sent.id()))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThat(chatService.history(studentPrincipal, onlineClass.getId(), null, null)
+                .messages().get(0).attachment()).isNull();
+    }
 }

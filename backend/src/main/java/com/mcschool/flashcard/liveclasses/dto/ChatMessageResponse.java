@@ -18,8 +18,19 @@ public record ChatMessageResponse(
         ClassMessageType messageType,
         Instant createdAt,
         Instant editedAt,
-        boolean deleted
+        boolean deleted,
+        /** The photo or document sent with this message, if any. */
+        Attachment attachment
 ) {
+
+    /** {@code image} files are shown in the chat; others are offered as a download. */
+    public record Attachment(String fileName, String contentType, long sizeBytes, boolean image) {
+    }
+
+    public ChatMessageResponse withAttachment(Attachment file) {
+        return new ChatMessageResponse(id, clientMessageId, senderId, senderName, body, messageType,
+                createdAt, editedAt, deleted, deleted ? null : file);
+    }
 
     public static ChatMessageResponse from(OnlineClassMessage source) {
         return new ChatMessageResponse(
@@ -31,6 +42,7 @@ public record ChatMessageResponse(
                 source.getMessageType(),
                 source.getCreatedAt(),
                 source.getEditedAt(),
-                source.isDeleted());
+                source.isDeleted(),
+                null);
     }
 }

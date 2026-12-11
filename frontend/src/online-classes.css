@@ -2132,3 +2132,15 @@
 
 .participants .participants__mute-all { align-self:flex-start; margin-top:10px; padding:4px 10px; font-size:12px; opacity:.75; }
 .participants .participants__mute-all:hover, .participants .participants__mute-all:focus-visible { opacity:1; }
+
+/* Photos and files in the class chat. */
+.chat__picture { display:block; margin-top:4px; }
+.chat__picture img { display:block; max-width:min(100%,240px); max-height:200px; border-radius:8px; object-fit:contain; background:#0002; }
+.chat__file { display:inline-flex; align-items:baseline; gap:6px; max-width:100%; margin-top:4px; padding:5px 9px; border:1px solid currentColor; border-radius:8px;
+  background:transparent; color:inherit; font:inherit; font-size:13px; text-align:left; overflow-wrap:anywhere; cursor:pointer; opacity:.9; }
+.chat__file small { opacity:.7; white-space:nowrap; }
+.chat__file--loading, .chat__file--failed { border-style:dashed; cursor:default; }
+.chat__attached { display:flex; align-items:center; gap:6px; margin:6px 0 0; font-size:13px; }
+.chat__attached-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.chat__attached button { flex:none; padding:0 6px; border:0; background:transparent; color:inherit; font-size:16px; cursor:pointer; }
+.chat__composer .chat__attach { flex:none; padding:0 8px; }
