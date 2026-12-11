@@ -40,6 +40,8 @@ type NoteGroup = {
 
 const NICK_AI_PILOT_TEACHER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
 const NO_CONTEXT_HINT = 'У ученика пока нет плана на месяц, прошлого урока и сданной домашки, поэтому тетрадь не создавалась автоматически и токены не тратились. Загрузите тетрадь вручную или добавьте план на месяц.';
+const SKIPPED_HINT = 'Тетрадь не создавалась для учеников без плана и прошлых уроков, а также для учеников, у которых автогенерация остановлена в обзоре ученика. «Создать сейчас» запускает генерацию вручную.';
+const AUTO_DISABLED_HINT = 'Автогенерация остановлена в обзоре ученика. Включите её там или нажмите «Создать сейчас».';
 
 function manualTranscript(preparation: LessonPreparation): string {
   // An explicit null means there is no manual transcript. Only older API
@@ -262,8 +264,8 @@ export function LessonDetailPage() {
         ? 'Сервер Mindcrafti готовит тетрадь и ответы для этого урока. Файлы появятся здесь автоматически.'
         : result.state === 'ALREADY_ATTACHED'
           ? 'Материалы уже прикреплены, повторная генерация не нужна.'
-          : result.state === 'NO_CONTEXT' || result.state === 'PARTIAL_NO_CONTEXT'
-            ? NO_CONTEXT_HINT
+          : result.state === 'NO_CONTEXT' ? NO_CONTEXT_HINT
+          : result.state === 'SKIPPED' || result.state === 'PARTIAL_SKIPPED' ? SKIPPED_HINT
           : 'Генерация доступна только для предстоящих уроков на сегодня после 09:00.');
     } catch (e) {
       setError(toErrorMessage(e, t));
@@ -612,14 +614,20 @@ export function LessonDetailPage() {
                 : ownerWorkbook?.state === 'QUEUED' ? 'В очереди'
                 : ownerWorkbook?.state === 'RUNNING' ? 'Генерируется PDF'
                 : ownerWorkbook?.state === 'NO_CONTEXT' ? 'Не создавалась: нет контекста'
-                : ownerWorkbook?.state === 'PARTIAL_NO_CONTEXT' ? 'Готово, кроме учеников без контекста'
+                : ownerWorkbook?.state === 'AUTO_DISABLED' ? 'Автогенерация остановлена'
+                : ownerWorkbook?.state === 'SKIPPED' ? 'Не создавалась'
+                : ownerWorkbook?.state === 'PARTIAL_SKIPPED' ? 'Готово, кроме пропущенных учеников'
                 : preparation?.hasWorkbook || preparation?.hasAnswers ? 'Материалы уже прикреплены'
                 : ownerWorkbook?.enabled ? 'Ожидает генерации'
                 : 'Пилот пока выключен'}
             </span>
           </div>
-          {(ownerWorkbook?.state === 'NO_CONTEXT' || ownerWorkbook?.state === 'PARTIAL_NO_CONTEXT') && (
-            <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>{NO_CONTEXT_HINT}</p>
+          {(ownerWorkbook?.state === 'NO_CONTEXT' || ownerWorkbook?.state === 'AUTO_DISABLED'
+            || ownerWorkbook?.state === 'SKIPPED' || ownerWorkbook?.state === 'PARTIAL_SKIPPED') && (
+            <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
+              {ownerWorkbook.state === 'NO_CONTEXT' ? NO_CONTEXT_HINT
+                : ownerWorkbook.state === 'AUTO_DISABLED' ? AUTO_DISABLED_HINT : SKIPPED_HINT}
+            </p>
           )}
           {ownerWorkbook?.state === 'FAILED' && (
             <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>

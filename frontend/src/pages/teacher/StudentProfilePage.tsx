@@ -4,6 +4,7 @@ import { api, request } from '../../api/client';
 import type { CardSummary, GroupLesson, Homework, SchoolType, StudentListItem } from '../../api/types';
 import { useI18n } from '../../i18n/I18nContext';
 import { askStudentUsername, studentUsernameError } from '../../lib/studentUsername';
+import { MorningWorkbookSwitch } from '../../features/morning-workbook/MorningWorkbookSwitch';
 
 export function StudentProfilePage() {
   const { studentId = '' } = useParams();
@@ -168,7 +169,10 @@ export function StudentProfilePage() {
     <nav className="group-detail-tabs" aria-label={tr('Разделы ученика', 'Schülerbereiche')}>
       {tabs.map(([path, label]) => { const url = `${base}${path ? `/${path}` : ''}`; const active = location.pathname.replace(/\/$/, '') === url; return <button key={path} type="button" className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => navigate(url)}><span>{label}</span></button>; })}
     </nav>
-    {overview ? loading ? <p className="muted">{tr('Загружаем данные ученика…', 'Laden…')}</p> : !error && student && <LearningProfileCard student={student} language={language} onSaved={setStudent} /> : <Outlet />}
+    {overview ? loading ? <p className="muted">{tr('Загружаем данные ученика…', 'Laden…')}</p> : !error && student && <>
+      <MorningWorkbookSwitch studentId={student.id} language={language} />
+      <LearningProfileCard student={student} language={language} onSaved={setStudent} />
+    </> : <Outlet />}
   </div>;
 }
 

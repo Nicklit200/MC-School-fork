@@ -93,6 +93,8 @@ final class McpSiteFunctionRegistry {
                 "list save uploadManual download");
         add(functions, "personal_workbooks", PersonalLessonWorkbookController.class, Scope.TEACHER,
                 "list upload workbook");
+        // Per pupil on/off for the automatic 09:00 personal workbook (no AI call, DB only).
+        add(functions, "morning_workbook", MorningWorkbookSettingsController.class, Scope.TEACHER, "list get update");
         add(functions, "lesson_history", StudentLessonHistoryController.class, Scope.TEACHER,
                 "list detail completedDocuments completedDocument document");
         // The private pilot checks the actual owner's identity; an admin may not delegate into that privilege.
@@ -192,6 +194,7 @@ final class McpSiteFunctionRegistry {
             case "school_assessments" -> "school_assessments.list / school_assessments.create / school_assessments.update / school_assessments.readiness / school_assessments.skills";
             case "teacher_help" -> "get_teacher_guide / show_teacher_guide / teacher_help.draft / teacher_help.publish";
             case "brand_guide" -> "get_brand_guide / update_brand_guide";
+            case "morning_workbook" -> "morning_workbook.list / morning_workbook.get / morning_workbook.update {studentId, body:{autoGenerate:false}}";
             case "stories_template" -> "get_story_template_info / get_story_template_chunk / update_story_template_master";
             default -> "";
         };

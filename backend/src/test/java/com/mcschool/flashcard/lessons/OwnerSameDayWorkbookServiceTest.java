@@ -109,15 +109,30 @@ class OwnerSameDayWorkbookServiceTest {
                 java.util.Map.of("submittedHomeworkEvidence", java.util.List.of(java.util.Map.of("date", "2026-12-09")))))).isTrue();
     }
 
-    @Test void summaryReportsPupilsSkippedForMissingContext() {
-        // participants, ready, partial, running, queued, failed, noContext
-        assertThat(OwnerSameDayWorkbookService.summaryState(2, 0, 0, 0, 0, 0, 2)).isEqualTo("NO_CONTEXT");
-        assertThat(OwnerSameDayWorkbookService.summaryState(3, 2, 0, 0, 0, 0, 1)).isEqualTo("PARTIAL_NO_CONTEXT");
-        assertThat(OwnerSameDayWorkbookService.summaryState(3, 1, 0, 1, 0, 0, 1)).isEqualTo("RUNNING");
-        assertThat(OwnerSameDayWorkbookService.summaryState(3, 1, 0, 0, 0, 1, 1)).isEqualTo("FAILED");
-        assertThat(OwnerSameDayWorkbookService.summaryState(2, 2, 0, 0, 0, 0, 0)).isEqualTo("SUCCEEDED");
-        assertThat(OwnerSameDayWorkbookService.summaryState(2, 1, 1, 0, 0, 0, 0)).isEqualTo("ALREADY_ATTACHED");
-        assertThat(OwnerSameDayWorkbookService.summaryState(2, 0, 0, 0, 0, 0, 0)).isEqualTo("NOT_STARTED");
-        assertThat(OwnerSameDayWorkbookService.summaryState(0, 0, 0, 0, 0, 0, 0)).isEqualTo("NOT_ELIGIBLE");
+    @Test void summaryReportsPupilsSkippedForMissingContextOrSwitchedOff() {
+        // participants, ready, partial, running, queued, failed, noContext, autoDisabled
+        assertThat(OwnerSameDayWorkbookService.summaryState(2, 0, 0, 0, 0, 0, 2, 0)).isEqualTo("NO_CONTEXT");
+        assertThat(OwnerSameDayWorkbookService.summaryState(2, 0, 0, 0, 0, 0, 0, 2)).isEqualTo("AUTO_DISABLED");
+        assertThat(OwnerSameDayWorkbookService.summaryState(2, 0, 0, 0, 0, 0, 1, 1)).isEqualTo("SKIPPED");
+        assertThat(OwnerSameDayWorkbookService.summaryState(3, 2, 0, 0, 0, 0, 1, 0)).isEqualTo("PARTIAL_SKIPPED");
+        assertThat(OwnerSameDayWorkbookService.summaryState(3, 2, 0, 0, 0, 0, 0, 1)).isEqualTo("PARTIAL_SKIPPED");
+        assertThat(OwnerSameDayWorkbookService.summaryState(3, 1, 0, 1, 0, 0, 0, 1)).isEqualTo("RUNNING");
+        assertThat(OwnerSameDayWorkbookService.summaryState(3, 1, 0, 0, 0, 1, 1, 0)).isEqualTo("FAILED");
+        assertThat(OwnerSameDayWorkbookService.summaryState(2, 2, 0, 0, 0, 0, 0, 0)).isEqualTo("SUCCEEDED");
+        assertThat(OwnerSameDayWorkbookService.summaryState(2, 1, 1, 0, 0, 0, 0, 0)).isEqualTo("ALREADY_ATTACHED");
+        assertThat(OwnerSameDayWorkbookService.summaryState(2, 0, 0, 0, 0, 0, 0, 0)).isEqualTo("NOT_STARTED");
+        assertThat(OwnerSameDayWorkbookService.summaryState(0, 0, 0, 0, 0, 0, 0, 0)).isEqualTo("NOT_ELIGIBLE");
+    }
+
+    @Test void mcpCanReadAndChangeTheSwitchAsTeacherOnly() {
+        var byId = new java.util.HashMap<String, McpSiteFunctionRegistry.Function>();
+        McpSiteFunctionRegistry.functions().forEach(f -> byId.put(f.id(), f));
+        assertThat(byId).containsKeys("morning_workbook.list", "morning_workbook.get", "morning_workbook.update");
+        assertThat(byId.get("morning_workbook.list").readOnly()).isTrue();
+        var update = byId.get("morning_workbook.update");
+        assertThat(update.readOnly()).isFalse();
+        assertThat(update.destructive()).isFalse();
+        assertThat(update.externalEffect()).isFalse();
+        assertThat(update.scope()).isEqualTo(McpSiteFunctionRegistry.Scope.TEACHER);
     }
 }

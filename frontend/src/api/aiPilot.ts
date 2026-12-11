@@ -33,9 +33,11 @@ export type OwnerWorkbookStatus = {
   enabled: boolean;
   eventId: string;
   state: 'NOT_STARTED' | 'NOT_ELIGIBLE' | 'ALREADY_ATTACHED' | 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'SKIPPED'
-    | 'NO_CONTEXT' | 'PARTIAL_NO_CONTEXT';
+    | 'NO_CONTEXT' | 'AUTO_DISABLED' | 'PARTIAL_SKIPPED';
   /** Pupils skipped because they have no plan, previous lesson or homework yet. */
   skippedNoContext?: number;
+  /** Pupils whose automatic morning workbook the teacher switched off. */
+  autoDisabled?: number;
   updatedAt?: string;
 };
 
