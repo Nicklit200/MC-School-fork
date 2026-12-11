@@ -219,7 +219,7 @@ export function usePrivateKolinDictation(
       recording = await result;
       assertIsolated();
     } catch {
-      if (privacyViolation || !isolated) report('privacy');
+      if (privacyViolation || (!isolated && !signal.aborted)) report('privacy');
       else if (!signal.aborted) report(failure);
       recording = undefined;
     } finally {
@@ -228,11 +228,10 @@ export function usePrivateKolinDictation(
       detach();
       update('restoring');
       try {
-        if (restoreEnabled && room.state === ConnectionState.Connected && scope.current.room === room
-            && scope.current.classId === classId) {
+        if (restoreEnabled && !privacyViolation && currentScope() && room.state === ConnectionState.Connected) {
           const restored = await participant.setMicrophoneEnabled(true, { deviceId });
           if (!restored?.track || restored.isMuted) throw new Error('Microphone was not restored');
-        } else if (restoreEnabled && room.state !== ConnectionState.Connected) report('restore');
+        } else if (restoreEnabled && currentScope() && (privacyViolation || room.state !== ConnectionState.Connected)) report('restore');
       } catch {
         // Leave the user muted on a failed restore and explain how to recover.
         try { await participant.setMicrophoneEnabled(false); } catch { /* no private capture remains */ }
@@ -249,7 +248,7 @@ export function usePrivateKolinDictation(
     } catch { if (!signal.aborted) report('recognition'); }
     finally {
       if (active.current === session) {
-        update('idle');
+        if (alive.current) setPhase('idle');
         active.current = null;
       }
     }
