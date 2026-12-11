@@ -325,6 +325,7 @@ export const WhiteboardPageSurface = forwardRef<PageSurfaceHandle, WhiteboardPag
         remoteDrafts={live.drafts}
         onDraftChange={(shape, strokeId, finished) => live.sendDraft(shape ? toLiveShape(shape) : null, strokeId, finished)}
         actorId={actorId}
+        canMoveOthers={isHost}
         onCommit={(shape, strokeId) => board.addShape(shape, strokeId)}
         onEraseShape={(id) => void board.eraseShape(id)}
         onMoveShape={(id, shape) => void board.moveShape(id, shape)}
