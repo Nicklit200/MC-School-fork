@@ -289,13 +289,15 @@ export interface OnlineClassHomework {
   hasDocument: boolean;
 }
 
+const ENTRY_TIMEOUT_MS = 15000;
+
 export const onlineClassesApi = {
   materializeFromCalendar: (eventId: string) =>
     request<OnlineClass>('POST', `/online-classes/calendar/${encodeURIComponent(eventId)}`),
 
   listUpcoming: () => request<OnlineClass[]>('GET', '/online-classes/upcoming'),
 
-  get: (classId: string) => request<OnlineClass>('GET', `/online-classes/${classId}`),
+  get: (classId: string) => request<OnlineClass>('GET', `/online-classes/${classId}`, undefined, ENTRY_TIMEOUT_MS),
 
   homework: (classId: string) =>
     request<OnlineClassHomework>('GET', `/online-classes/${classId}/homework`),
@@ -362,7 +364,7 @@ export const onlineClassesApi = {
   connect: (classId: string) =>
     request<OnlineClassConnection>('POST', `/online-classes/${classId}/connection`, {
       deviceId: deviceId(),
-    }),
+    }, ENTRY_TIMEOUT_MS),
 
   /** Authenticated, fixed-category browser diagnostics. Never send raw error messages. */
   reportDiagnostic: (classId: string, category:

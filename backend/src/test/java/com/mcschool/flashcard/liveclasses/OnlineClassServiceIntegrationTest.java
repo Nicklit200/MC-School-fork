@@ -639,6 +639,21 @@ class OnlineClassServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void calendarLookupDoesNotCacheRoomVersionBeforeTheLock(
+            @Autowired org.springframework.transaction.PlatformTransactionManager transactions,
+            @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        UUID id = materialize().getId();
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        tx.executeWithoutResult(status -> {
+            assertThat(classRepository.latestRoomId(otherTeacher.getId(), "event-1")).isEmpty();
+            assertThat(classRepository.latestRoomId(teacher.getId(), "event-1")).contains(id);
+            // Simulate the version change committed between lookup and lock.
+            jdbc.update("update online_classes set version = version + 1 where id = ?", id);
+            assertThat(service.materializeFromCalendar(teacherPrincipal, "event-1").id()).isEqualTo(id);
+        });
+    }
+
+    @Test
     void parallelStartClicksKeepTheSameEndedOccurrence() throws Exception {
         OnlineClass original = materialize();
         service.end(teacherPrincipal, original.getId());

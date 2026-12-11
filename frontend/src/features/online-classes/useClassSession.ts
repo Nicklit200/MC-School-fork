@@ -79,6 +79,8 @@ export function useClassSession(classId: string | undefined): ClassSession {
   const attemptVersion = useRef(0);
   const terminal = useRef(false);
   const loadSequence = useRef(0);
+  const pendingLoad = useRef<number | null>(null);
+  const awaitingInitialStatus = useRef(true);
   const mounted = useRef(true);
   const waitTimer = useRef<number | undefined>(undefined);
   // The media session is independent of the 2 s status poll: while a token is
@@ -103,6 +105,7 @@ export function useClassSession(classId: string | undefined): ClassSession {
   const reload = useCallback(async () => {
     if (!classId) return;
     const sequence = ++loadSequence.current;
+    pendingLoad.current = sequence;
     try {
       const loaded = await onlineClassesApi.get(classId);
       if (!mounted.current || sequence !== loadSequence.current) return;
@@ -116,7 +119,11 @@ export function useClassSession(classId: string | undefined): ClassSession {
         setPhase('notOpen');
         setErrorMessage(null);
       } else {
-        setPhase((current) => (current === 'loading' || current === 'notOpen' ? 'ready' : current));
+        const recovered = awaitingInitialStatus.current;
+        awaitingInitialStatus.current = false;
+        if (recovered) setErrorMessage(null);
+        setPhase(current => current === 'loading' || current === 'notOpen'
+          || (recovered && current === 'failed') ? 'ready' : current);
       }
     } catch (error) {
       if (!mounted.current || sequence !== loadSequence.current || terminal.current) return;
@@ -124,13 +131,23 @@ export function useClassSession(classId: string | undefined): ClassSession {
       // the page to an error screen and unmount the live LiveKit room.
       if (connectionHeld.current) return;
       const mapped = phaseForError(error);
+      // A transport failure in a background read must not replace the
+      // admission, token request or reconnect state. Keep explicit denials.
+      if (mapped.phase === 'failed') {
+        setPhase(current => current === 'loading' ? 'failed' : current);
+        return;
+      }
       setPhase(mapped.phase);
       setErrorMessage(mapped.message);
+    } finally {
+      if (pendingLoad.current === sequence) pendingLoad.current = null;
     }
   }, [classId, stopWaiting]);
 
   useEffect(() => {
     terminal.current = false;
+    awaitingInitialStatus.current = true;
+    pendingLoad.current = null;
     attemptVersion.current += 1;
     requestInFlight.current = false;
     setConnection(null);
@@ -138,9 +155,16 @@ export function useClassSession(classId: string | undefined): ClassSession {
     setPhase('loading');
     stopWaiting();
     void reload();
-    const timer = window.setInterval(() => void reload(), WAIT_POLL_MS);
+    // A slow response must still be usable after the next two-second tick.
+    // User-triggered reloads may still supersede an older status request.
+    const poll = () => {
+      if (pendingLoad.current === null && !terminal.current) void reload();
+    };
+    const timer = window.setInterval(poll, WAIT_POLL_MS);
+    window.addEventListener('online', poll);
     return () => {
       window.clearInterval(timer);
+      window.removeEventListener('online', poll);
       loadSequence.current += 1;
       attemptVersion.current += 1;
       stopWaiting();
@@ -194,6 +218,7 @@ export function useClassSession(classId: string | undefined): ClassSession {
   const requestConnection = useCallback(async () => {
     if (!classId || requestInFlight.current || terminal.current) return;
     requestInFlight.current = true;
+    awaitingInitialStatus.current = false;
     stopWaiting();
     setPhase('requesting');
     setErrorMessage(null);

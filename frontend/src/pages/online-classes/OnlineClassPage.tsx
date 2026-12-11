@@ -67,11 +67,27 @@ export function OnlineClassPage() {
     if (!hasDisconnected || !(session.phase === 'disconnected' || (session.phase === 'failed' && automaticRetries.current > 0)) || !connectedBeforeDrop
         || session.onlineClass?.status !== 'LIVE' || automaticRetries.current >= 2
         || ![null, '0', '3', '9', '14', '15'].includes(disconnectReason)) return;
-    const timer = window.setTimeout(() => {
-      automaticRetries.current++;
-      void session.requestConnection();
-    }, 2500 * (automaticRetries.current + 1));
-    return () => window.clearTimeout(timer);
+    let attempted = false;
+    let timer: number | undefined;
+    const pause = () => window.clearTimeout(timer);
+    const schedule = () => {
+      pause();
+      if (attempted || navigator.onLine === false) return;
+      timer = window.setTimeout(() => {
+        if (attempted || navigator.onLine === false) return;
+        attempted = true;
+        automaticRetries.current++;
+        void session.requestConnection();
+      }, 2500 * (automaticRetries.current + 1));
+    };
+    window.addEventListener('offline', pause);
+    window.addEventListener('online', schedule);
+    schedule();
+    return () => {
+      pause();
+      window.removeEventListener('offline', pause);
+      window.removeEventListener('online', schedule);
+    };
   }, [hasDisconnected, session.phase, session.onlineClass?.status, connectedBeforeDrop, disconnectReason, session.requestConnection]);
 
   const guestEntry = session.onlineClass ? lessonEntry(session.onlineClass, session.onlineClass.scheduledStartAt, now) : null;

@@ -210,8 +210,9 @@ export function WhiteboardPanel({
   lessonDocumentsError?: boolean;
 }) {
   const { t, language } = useI18n();
-  // Actor only, never the room host: pupils in Nick's lessons keep the released UI.
-  const ownerScrollPilot = canPreviewBoard(actorId);
+  // isHost is the local participant's role. PDF controls remain account-specific.
+  const ownerPdfControls = canPreviewBoard(actorId);
+  const nativeScroll = isHost || ownerPdfControls;
   const camera = targetType === 'NOTEBOOK_CAMERA';
   const pdfDocument = camera ? null : providedPdfDocument;
   const cameraBackground = camera && liveBackground && Number.isFinite(liveBackground.width) && liveBackground.width > 0
@@ -226,8 +227,8 @@ export function WhiteboardPanel({
   // suppresses it, because that view must reproduce the pupil's exact viewport.
   const showPageAnalysis = isHost && Boolean(ownerId) && targetType === 'WHITEBOARD'
     && automaticPageAnalysisEnabled && !studentFollowRequested;
-  const pageAnalyses = useSavedPageAnalyses(classId, ownerId ?? undefined, targetId, showPageAnalysis && active, ownerScrollPilot);
-  const pageSolutions = useWorkbookSolutions(classId, ownerId ?? undefined, showPageAnalysis && active, ownerScrollPilot);
+  const pageAnalyses = useSavedPageAnalyses(classId, ownerId ?? undefined, targetId, showPageAnalysis && active, nativeScroll);
+  const pageSolutions = useWorkbookSolutions(classId, ownerId ?? undefined, showPageAnalysis && active, nativeScroll);
   const checkScope = JSON.stringify([classId, actorId, targetId]);
   const currentCheckScope = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -264,7 +265,7 @@ export function WhiteboardPanel({
   useLayoutEffect(() => { committedDocumentZoom.current = documentZoom; }, [documentZoom]);
   const [documentView, setDocumentView] = useState<DocumentViewport>({ zoom: 1, x: .5, y: .5 });
   const documentViewRef = useRef(documentView);
-  if (!ownerScrollPilot) documentViewRef.current = documentView;
+  if (!nativeScroll) documentViewRef.current = documentView;
   const ownerViewTimer = useRef<number | null>(null);
   const localScrollRevision = useRef(0);
   const lastLocalScrollAt = useRef(Number.NEGATIVE_INFINITY);
@@ -450,13 +451,13 @@ export function WhiteboardPanel({
       setPages(current => ({ ...previous.pages, count: Math.max(current.count, previous.pages.count) }));
       documentZoomRef.current = previous.zoom;
       setDocumentZoom(previous.zoom);
-      if (ownerScrollPilot) publishOwnerView(previous.document);
+      if (nativeScroll) publishOwnerView(previous.document);
       else setDocumentView(previous.document);
       remoteDocumentView.current = { value: { ...previous.document, zoom: previous.zoom }, page: previous.pages.current };
       lastRemoteDocumentView.current = null;
       pendingDocumentScroll.current = null;
     }
-  }, [studentFollowRequested, ownerScrollPilot, publishOwnerView]);
+  }, [studentFollowRequested, nativeScroll, publishOwnerView]);
   const getBoardSize = useCallback((index = pagesRef.current.current) => {
     const size = pageHandles.current.get(index)?.canvas()?.getSize();
     if (size && size.width > 0 && size.height > 0) return size;
@@ -479,9 +480,9 @@ export function WhiteboardPanel({
   useEffect(() => {
     if (camera || !isHost || !personal || observedPage === undefined || openedObservedPage.current || studentFollowRequested) return;
     openedObservedPage.current = true;
-    if (ownerScrollPilot) ownerAlignTarget.current = observedPage;
+    if (nativeScroll) ownerAlignTarget.current = observedPage;
     setPages((current) => goToPage(ensurePageCount(current, observedPage + 1), observedPage));
-  }, [camera, isHost, personal, observedPage, studentFollowRequested, ownerScrollPilot]);
+  }, [camera, isHost, personal, observedPage, studentFollowRequested, nativeScroll]);
 
   const { publish: publishPersonalView } = useClassEvents(classId, VIEW_TOPIC, () => undefined);
   useEffect(() => {
@@ -671,9 +672,9 @@ export function WhiteboardPanel({
       x: Math.max(-10, Math.min(10, (root.scrollLeft + left + viewport.width / 2 - element.offsetLeft) / element.offsetWidth)),
       y: Math.max(-10, Math.min(10, (root.scrollTop + viewport.top + viewport.height / 2 - element.offsetTop) / element.offsetHeight)),
     };
-    if (ownerScrollPilot) publishOwnerView(value, localScrollInProgress());
+    if (nativeScroll) publishOwnerView(value, localScrollInProgress());
     else setDocumentView(previous => Object.keys(value).every(key => Math.abs(value[key as keyof DocumentViewport] - previous[key as keyof DocumentViewport]) < .0001) ? previous : value);
-  }, [ownerScrollPilot, publishOwnerView, localScrollInProgress]);
+  }, [nativeScroll, publishOwnerView, localScrollInProgress]);
   /** Lays the document out once at the pending zoom; the preview transform is dropped in the same paint. */
   const commitDocumentFrame = useCallback(() => {
     if (documentCommitTimer.current !== null) window.clearTimeout(documentCommitTimer.current);
@@ -725,7 +726,7 @@ export function WhiteboardPanel({
   const applyDocumentGesture = useCallback(({ scale, anchor, pan }: DocumentGesture) => {
     const root = scrollRef.current;
     if (!continuous || locked || !active || !root || penPointers.current.size > 0 || nativePenPages.current.size > 0 || !Number.isFinite(scale) || scale <= 0) return;
-    if (ownerScrollPilot) beginOwnerNavigation();
+    if (nativeScroll) beginOwnerNavigation();
     const zoom = documentZoomRef.current, fingers = fingersDown.current >= 2;
     const raw = (fingers ? gestureRawZoom.current ?? zoom : zoom) * scale, nextZoom = clampZoom(raw);
     gestureRawZoom.current = fingers ? raw : null;
@@ -762,7 +763,7 @@ export function WhiteboardPanel({
     if (documentCommitTimer.current !== null) window.clearTimeout(documentCommitTimer.current);
     documentCommitTimer.current = fingersDown.current > 0 ? window.setTimeout(commitDocumentFrame, DOCUMENT_COMMIT_IDLE_MS) : null;
     scheduleDocumentPreview();
-  }, [continuous, locked, active, baseRailWidth, baseRailHeight, commitDocumentFrame, scheduleDocumentPreview, stopSpring, ownerScrollPilot, beginOwnerNavigation]);
+  }, [continuous, locked, active, baseRailWidth, baseRailHeight, commitDocumentFrame, scheduleDocumentPreview, stopSpring, nativeScroll, beginOwnerNavigation]);
   useEffect(() => {
     const root = scrollRef.current;
     if (targetType !== 'WHITEBOARD' || !root) return;
@@ -770,7 +771,7 @@ export function WhiteboardPanel({
       // A review is an independent scrollport, including its heading and
       // expanded solution. Never route its wheel to the document gesture code.
       if ((event.target as Element).closest('.kolin-saved-page')) return;
-      if (ownerScrollPilot && continuous && !event.ctrlKey && !event.metaKey) {
+      if (nativeScroll && continuous && !event.ctrlKey && !event.metaKey) {
         if ((event.target as Element).closest('input, textarea, select, [contenteditable="true"]')) return;
         if (locked || !active || drawingPage.current !== null) {
           event.preventDefault();
@@ -798,7 +799,7 @@ export function WhiteboardPanel({
     };
     root.addEventListener('wheel', wheel, { passive: false });
     return () => root.removeEventListener('wheel', wheel);
-  }, [continuous, locked, active, targetType, applyDocumentGesture, currentPage, ownerScrollPilot, beginOwnerNavigation]);
+  }, [continuous, locked, active, targetType, applyDocumentGesture, currentPage, nativeScroll, beginOwnerNavigation]);
   useEffect(() => {
     setVisitedPages(current => current.has(pages.current) ? current : new Set([...current, pages.current]));
   }, [pages.current]);
@@ -811,9 +812,9 @@ export function WhiteboardPanel({
       if (continuous && !studentFollowRequested && previous.width > 0 && previous.height > 0 &&
           (Math.abs(previous.width - viewport.width) > .5 || Math.abs(previous.height - viewport.height) > .5) &&
           !pendingDocumentScroll.current && !remoteDocumentView.current
-          && (!ownerScrollPilot || !localScrollInProgress())) {
+          && (!nativeScroll || !localScrollInProgress())) {
         remoteDocumentView.current = { value: { ...documentViewRef.current, zoom: documentZoomRef.current }, page: pagesRef.current.current,
-          ...(ownerScrollPilot ? { localScrollRevision: localScrollRevision.current } : {}) };
+          ...(nativeScroll ? { localScrollRevision: localScrollRevision.current } : {}) };
       }
       fitViewport.current = viewport;
       // The fixed review column is as tall as the visible area at most.
@@ -826,33 +827,33 @@ export function WhiteboardPanel({
     const observer = new ResizeObserver(resize);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [continuous, studentFollowRequested, ownerScrollPilot, localScrollInProgress]);
+  }, [continuous, studentFollowRequested, nativeScroll, localScrollInProgress]);
   const reportPageAspect = useCallback((index: number, aspect: number | null) => {
     if (!aspect || !Number.isFinite(aspect) || aspect <= 0 || aspectCache.current[index] === aspect) return;
     const root = scrollRef.current, selected = pageElements.current.get(pagesRef.current.current);
-    if (ownerScrollPilot && localScrollInProgress()) geometryAnchor.current = null;
+    if (nativeScroll && localScrollInProgress()) geometryAnchor.current = null;
     else if (continuous && !studentFollowRequested && root && selected && selected.offsetHeight > 0) geometryAnchor.current = {
       index: pagesRef.current.current, ratio: (root.scrollTop - selected.offsetTop) / selected.offsetHeight,
       localScrollRevision: localScrollRevision.current,
     };
     aspectCache.current = { ...aspectCache.current, [index]: aspect };
     setPageAspects(aspectCache.current);
-  }, [continuous, studentFollowRequested, ownerScrollPilot, localScrollInProgress]);
+  }, [continuous, studentFollowRequested, nativeScroll, localScrollInProgress]);
   useLayoutEffect(() => {
     const anchor = geometryAnchor.current, root = scrollRef.current;
     if (!continuous || studentFollowRequested) { geometryAnchor.current = null; return; }
     if (!anchor || !root) return;
-    if (ownerScrollPilot && (localScrollInProgress() || anchor.localScrollRevision !== localScrollRevision.current)) {
+    if (nativeScroll && (localScrollInProgress() || anchor.localScrollRevision !== localScrollRevision.current)) {
       geometryAnchor.current = null;
       return;
     }
     const element = pageElements.current.get(anchor.index);
     if (element) {
       const top = Math.max(0, element.offsetTop + anchor.ratio * element.offsetHeight);
-      if (!ownerScrollPilot || Math.abs(root.scrollTop - top) > .5) root.scrollTop = top;
+      if (!nativeScroll || Math.abs(root.scrollTop - top) > .5) root.scrollTop = top;
     }
     geometryAnchor.current = null;
-  }, [continuous, pageAspects, studentFollowRequested, ownerScrollPilot, localScrollInProgress]);
+  }, [continuous, pageAspects, studentFollowRequested, nativeScroll, localScrollInProgress]);
   useEffect(() => {
     const root = scrollRef.current;
     if (!continuous || !root || typeof IntersectionObserver === 'undefined') return;
@@ -879,7 +880,7 @@ export function WhiteboardPanel({
     }
   }, []);
   useLayoutEffect(() => {
-    if (!ownerScrollPilot) {
+    if (!nativeScroll) {
       if (!continuous || !active || studentFollowRequested) return;
       if (pendingDocumentScroll.current || remoteDocumentView.current || (locked && lastRemoteDocumentView.current)) return;
       if (scrollSelected.current === pages.current && !locked) { scrollSelected.current = null; return; }
@@ -894,7 +895,7 @@ export function WhiteboardPanel({
     if (ownerAlignTarget.current !== pages.current) return;
     ownerAlignTarget.current = null;
     if (!pendingDocumentScroll.current && !remoteDocumentView.current) alignCurrentPage();
-  }, [continuous, active, pages.current, pageHeight, pageWidth, alignCurrentPage, studentFollowRequested, ownerScrollPilot]);
+  }, [continuous, active, pages.current, pageHeight, pageWidth, alignCurrentPage, studentFollowRequested, nativeScroll]);
   useLayoutEffect(() => {
     const root = scrollRef.current;
     if (!continuous || !root) return;
@@ -911,7 +912,7 @@ export function WhiteboardPanel({
     // A resize may have captured the view before the next trackpad packet.
     // Never replay that stale local snapshot over a more recent user gesture.
     const queued = remoteDocumentView.current;
-    if (ownerScrollPilot && queued?.localScrollRevision !== undefined
+    if (nativeScroll && queued?.localScrollRevision !== undefined
         && (queued.localScrollRevision !== localScrollRevision.current || localScrollInProgress())) {
       remoteDocumentView.current = null;
     }
@@ -936,16 +937,16 @@ export function WhiteboardPanel({
     if (remote) pendingDocumentScroll.current = null;
     rememberDocumentView(documentZoom);
   }, [continuous, locked, follow.followLayout, documentZoom, remoteViewRevision, pages.current, pageAspects, pageHeight, pageWidth,
-    rememberDocumentView, studentView, displayedDocumentZoom, documentTransform, clearLivePreview, scheduleDocumentPreview, ownerScrollPilot, localScrollInProgress]);
+    rememberDocumentView, studentView, displayedDocumentZoom, documentTransform, clearLivePreview, scheduleDocumentPreview, nativeScroll, localScrollInProgress]);
   const activatePage = useCallback((index: number) => {
-    if (locked || (ownerScrollPilot && pagesRef.current.current === index)) return;
-    if (!ownerScrollPilot) scrollSelected.current = index;
+    if (locked || (nativeScroll && pagesRef.current.current === index)) return;
+    if (!nativeScroll) scrollSelected.current = index;
     setPages(current => goToPage(current, index));
-  }, [locked, ownerScrollPilot]);
+  }, [locked, nativeScroll]);
   const scrollPages = (dx: number, dy: number) => {
     const root = scrollRef.current;
     if (!locked && root) {
-      if (ownerScrollPilot && continuous) beginOwnerNavigation();
+      if (nativeScroll && continuous) beginOwnerNavigation();
       root.scrollLeft += dx;
       root.scrollTop += dy;
     }
@@ -959,7 +960,7 @@ export function WhiteboardPanel({
     const visibleBottom = visibleTop + viewport.height;
     const focus = (visibleTop + visibleBottom) / 2;
     let nearest = pagesRef.current.current, distance = Infinity, mostVisible = -1;
-    const candidates = ownerScrollPilot
+    const candidates = nativeScroll
       ? pagesNearViewport(pageElements.current, pagesRef.current.count, visibleTop, visibleBottom)
       : pageElements.current;
     for (const [index, element] of candidates) {
@@ -977,7 +978,7 @@ export function WhiteboardPanel({
         x: Math.max(-10, Math.min(10, (root.scrollLeft + (parseFloat(style.paddingLeft) || 0) + viewport.width / 2 - element.offsetLeft) / element.offsetWidth)),
         y: Math.max(-10, Math.min(10, (root.scrollTop + viewport.top + viewport.height / 2 - element.offsetTop) / element.offsetHeight)),
       };
-      if (ownerScrollPilot) publishOwnerView(value, true);
+      if (nativeScroll) publishOwnerView(value, true);
       else setDocumentView(previous => previous.zoom === value.zoom && Math.abs(previous.x - value.x) < .0001 && Math.abs(previous.y - value.y) < .0001 ? previous : value);
     }
   };
@@ -1272,7 +1273,7 @@ export function WhiteboardPanel({
   ) : null;
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
-    if (ownerScrollPilot && continuous && active && !locked && !event.defaultPrevented
+    if (nativeScroll && continuous && active && !locked && !event.defaultPrevented
         && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(event.key)
         && event.target instanceof Element && scrollRef.current?.contains(event.target)
         && !event.target.closest('.kolin-saved-page, input, textarea, select, [contenteditable="true"]')) {
@@ -1296,7 +1297,7 @@ export function WhiteboardPanel({
   };
 
   return (
-    <section className={`whiteboard school-islands-board whiteboard--original-v3${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showPageAnalysis ? ' whiteboard--page-reviews' : ''}${fitPageWidth ? ' whiteboard--fit-width' : ''}${fixedReviewColumn ? ' whiteboard--fixed-reviews' : ''}${ownerScrollPilot ? ' whiteboard--owner-scroll' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}>
+    <section className={`whiteboard school-islands-board whiteboard--original-v3${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showPageAnalysis ? ' whiteboard--page-reviews' : ''}${fitPageWidth ? ' whiteboard--fit-width' : ''}${fixedReviewColumn ? ' whiteboard--fixed-reviews' : ''}${nativeScroll ? ' whiteboard--owner-scroll' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}>
       <div className="whiteboard__topline">
       {annotationAllowed && (
         <BoardToolbar
@@ -1317,7 +1318,7 @@ export function WhiteboardPanel({
           hostActions={hostButtons}
           fileAction={fileAction}
           onAddPage={targetType === 'WHITEBOARD' && (isHost || personal) ? () => {
-            if (ownerScrollPilot && continuous) {
+            if (nativeScroll && continuous) {
               beginOwnerNavigation();
               ownerAlignTarget.current = pagesRef.current.count;
             }
@@ -1326,7 +1327,7 @@ export function WhiteboardPanel({
           addPageDisabled={locked}
           primaryActions={isHost ? <>
             {hostActions}
-            {!ownerScrollPilot && <button type="button" className="board-toolbar__action" disabled={savingLessonDocuments}
+            {!ownerPdfControls && <button type="button" className="board-toolbar__action" disabled={savingLessonDocuments}
               aria-label={onSaveLessonDocuments ? (savingLessonDocuments ? 'Сохраняем документы…' : 'Сохранить документы урока') : t('onlineClass.whiteboard.saveSnapshot')}
               title={onSaveLessonDocuments ? 'Сохранить документы урока' : t('onlineClass.whiteboard.saveSnapshot')}
               onClick={() => onSaveLessonDocuments ? onSaveLessonDocuments() : void saveSnapshot()}>
@@ -1339,7 +1340,7 @@ export function WhiteboardPanel({
               <span aria-hidden="true">{layout === 'continuous' ? '✓' : '○'}</span>
               {language === 'DE' ? 'Fortlaufendes Scrollen' : 'Непрерывная прокрутка'}
             </button>}
-            {(!ownerScrollPilot || camera) && <button type="button" onClick={() => void exportPdf()} disabled={exporting}>
+            {(!ownerPdfControls || camera) && <button type="button" onClick={() => void exportPdf()} disabled={exporting}>
               {exporting ? t('onlineClass.whiteboard.exporting') : camera ? 'Скачать кадр PDF' : t('onlineClass.whiteboard.exportPdf')}
             </button>}
           </>}
@@ -1376,7 +1377,7 @@ export function WhiteboardPanel({
         <div ref={scrollRef} className={`whiteboard__pages${continuous ? ' whiteboard__pages--continuous' : ' whiteboard__pages--paged'}${locked ? ' whiteboard__pages--locked' : ''}`}
           role={continuous ? 'region' : undefined} aria-label={continuous ? (language === 'DE' ? 'Unterrichtsseiten' : 'Страницы доски') : undefined}
           tabIndex={continuous ? 0 : undefined} onScroll={event => {
-            if (ownerScrollPilot) {
+            if (nativeScroll) {
               if (event.target !== event.currentTarget) return;
               markLocalScroll();
             }
@@ -1416,7 +1417,7 @@ export function WhiteboardPanel({
               onDocumentGesture={continuous ? applyDocumentGesture : undefined}
               onDocumentPenContact={continuous ? pressed => noteDocumentPenContact(index, pressed) : undefined}
               canAnnotate={annotationAllowed} navigationLocked={locked} continuous={continuous}
-              wheelAction="pan" nativeDocumentWheel={ownerScrollPilot}
+              wheelAction="pan" nativeDocumentWheel={nativeScroll}
               active={active && (index === pages.current || (continuous && visiblePages.has(index)))} selected={index === pages.current}
               lasers={index === pages.current && !camera ? lasers : []} onLaser={sendLaser}
               onActivate={activatePage} onStatusChange={reportPageStatus} onAspectChange={reportPageAspect}
@@ -1424,7 +1425,7 @@ export function WhiteboardPanel({
               onCanvasGeometry={reportCanvasGeometry} onScrollGesture={scrollPages}
             />}
             {showPageAnalysis && <PageAnalysisFeedback current={pageAnalyses} pageNumber={index + 1}
-              solution={pageSolutions.find(page => page.pageNumber === index + 1)?.text} ownerScrollPilot={ownerScrollPilot}
+              solution={pageSolutions.find(page => page.pageNumber === index + 1)?.text} ownerScrollPilot={nativeScroll}
               de={language === 'DE'} inline checkDisabled={!active || savingLessonDocuments}
               onCheck={ownerId ? () => checkStudentPage(classId, ownerId, targetId, index + 1,
                 () => currentCheckScope.current === checkScope) : undefined} />}

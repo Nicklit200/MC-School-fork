@@ -872,8 +872,7 @@ describe('WhiteboardPanel', () => {
     } finally { vi.unstubAllGlobals(); vi.stubGlobal('ResizeObserver', FakeResizeObserver); }
   });
 
-  it('isolates nested solution scrolling only in the school owner pilot', async () => {
-    const actorId = BOARD_PREVIEW_OWNER_IDS[0];
+  it.each(['teacher', BOARD_PREVIEW_OWNER_IDS[0]])('isolates nested solution scrolling for host %s', async actorId => {
     chooseLayout(actorId, 'continuous');
     mount('host', { actorId, document: { pageCount: 3 } as never });
     const list = await screen.findByRole('region', { name: 'Страницы доски' });
@@ -890,8 +889,8 @@ describe('WhiteboardPanel', () => {
     expect(nested.scrollTop).toBe(250);
   });
 
-  it.each(['wheel', 'keyboard'])('ignores a late initial pupil page after owner %s navigation', async input => {
-    const actorId = BOARD_PREVIEW_OWNER_IDS[0];
+  it.each(['wheel', 'keyboard'])('ignores a late initial pupil page after teacher %s navigation', async input => {
+    const actorId = 'teacher';
     chooseLayout(actorId, 'continuous');
     const pdf = { pageCount: 6 } as never;
     const board = (observedPage?: number) => <I18nProvider><WhiteboardPanel classId="c1"
@@ -1190,7 +1189,7 @@ describe('WhiteboardPanel', () => {
       const user = userEvent.setup();
       const { container } = mount(role);
       await screen.findByTestId('canvas');
-      expect(container.querySelector('.whiteboard--owner-scroll')).toBeNull();
+      expect(Boolean(container.querySelector('.whiteboard--owner-scroll'))).toBe(role === 'host');
       if (role === 'host') expect(screen.getByRole('button', { name: 'Сохранить как материал урока' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Другие инструменты' }));
       expect(screen.getByRole('button', { name: 'Скачать PDF' })).toBeInTheDocument();

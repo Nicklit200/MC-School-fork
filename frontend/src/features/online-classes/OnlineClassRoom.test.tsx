@@ -197,6 +197,21 @@ describe('LiveKit room lifecycle', () => {
     }
   });
 
+  it.each(['error only', 'connected', 'disconnect'])('handles initial signaling failure once (%s)', async outcome => {
+    vi.useFakeTimers();
+    try {
+      const lost = vi.fn();
+      const view = mount(false, { onConnectionLost: lost });
+      fireEvent.click(screen.getByRole('button', { name: 'Simulate signaling error' }));
+      if (outcome === 'connected') fireEvent.click(screen.getByRole('button', { name: 'Simulate media connected' }));
+      if (outcome === 'disconnect') fireEvent.click(screen.getByRole('button', { name: 'Simulate unknown disconnect' }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+      expect(lost).toHaveBeenCalledTimes(outcome === 'connected' ? 0 : 1);
+      if (outcome === 'disconnect') expect(lost).toHaveBeenCalledWith('0', false);
+      view.unmount();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('forwards a transport loss to the newest page callback', () => {
     const lost = vi.fn();
     const view = mount(false, { onConnectionLost: vi.fn() });

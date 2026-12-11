@@ -78,7 +78,10 @@ describe('native lesson schedule', () => {
     lessonApi.deleteLesson.mockResolvedValue(undefined);
   });
 
-  it('starts the real owner workbook job from the orange button on a linked Sonja lesson', async () => {
+  it('starts the real owner workbook job from the orange button on a linked Sonja lesson', async ({ onTestFinished }) => {
+    // The eligibility check requires a future lesson on the same Berlin day.
+    vi.setSystemTime(new Date('2026-12-11T12:00:00+01:00'));
+    onTestFinished(() => { vi.useRealTimers(); });
     const start = lessonDayInstant(schoolDateKey(new Date()), 23);
     lessonApi.groupLessons.mockResolvedValue([{
       ...lesson('Stunden (Sonja Chukhman)'), studentId: 'sonja-id', studentName: 'Соня',
@@ -100,7 +103,10 @@ describe('native lesson schedule', () => {
     expect(await screen.findByText('Сервер готовит PDF и ответы. Статус обновляется автоматически.')).toBeInTheDocument();
   });
 
-  it('does not start owner workbook generation without a bound student or group', async () => {
+  it('does not start owner workbook generation without a bound student or group', async ({ onTestFinished }) => {
+    // The eligibility check requires a future lesson on the same Berlin day.
+    vi.setSystemTime(new Date('2026-12-11T12:00:00+01:00'));
+    onTestFinished(() => { vi.useRealTimers(); });
     const start = lessonDayInstant(schoolDateKey(new Date()), 23);
     lessonApi.groupLessons.mockResolvedValue([{
       ...lesson('Stunden (Sonja Chukhman)'),

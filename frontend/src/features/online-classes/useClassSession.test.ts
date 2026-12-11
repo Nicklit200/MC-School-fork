@@ -63,6 +63,38 @@ describe('useClassSession', () => {
     api.knock.mockResolvedValue({} as never);
   });
 
+  it('lets a slow status response finish across several poll intervals', async () => {
+    vi.useFakeTimers();
+    try {
+      let resolve!: (value: OnlineClass) => void;
+      api.get.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+      const { result } = renderHook(() => useClassSession('class-1'));
+      await act(async () => { await vi.advanceTimersByTimeAsync(6100); });
+      expect(api.get).toHaveBeenCalledTimes(1);
+      await act(async () => { resolve(sampleClass); });
+      expect(result.current.phase).toBe('ready');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('recovers the entry screen after an offline initial load', async () => {
+    api.get.mockRejectedValueOnce(new TypeError('network'));
+    const { result } = renderHook(() => useClassSession('class-1'));
+    await waitFor(() => expect(result.current.phase).toBe('failed'));
+    await act(async () => { await result.current.reload(); });
+    expect(result.current.phase).toBe('ready');
+    expect(result.current.errorMessage).toBeNull();
+  });
+
+  it('does not let a failed background poll cancel fresh-token recovery', async () => {
+    const { result } = renderHook(() => useClassSession('class-1'));
+    await waitFor(() => expect(result.current.phase).toBe('ready'));
+    await act(async () => { await result.current.requestConnection(); });
+    act(() => result.current.transportDisconnected());
+    api.get.mockRejectedValueOnce(new TypeError('offline'));
+    await act(async () => { await result.current.reload(); });
+    expect(result.current.phase).toBe('disconnected');
+  });
+
   it('loads the class and becomes ready', async () => {
     const { result } = renderHook(() => useClassSession('class-1'));
 

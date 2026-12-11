@@ -38,6 +38,12 @@ public interface OnlineClassRepository extends JpaRepository<OnlineClass, UUID> 
     List<OnlineClass> findAllByTeacherIdAndEventIdInOrderByCreatedAtDescIdDesc(
             UUID teacherId, List<String> eventIds);
 
+    // Read only the id before acquiring the row lock. Loading the entity here
+    // can cache a stale @Version if a participant joins before findForUpdate.
+    @Query(value = "select id from online_classes where teacher_id = :teacherId and event_id = :eventId "
+            + "order by created_at desc, id desc limit 1", nativeQuery = true)
+    Optional<UUID> latestRoomId(@Param("teacherId") UUID teacherId, @Param("eventId") String eventId);
+
     /** The current materialization wins over callbacks from a retired room. */
     Optional<OnlineClass> findFirstByTeacherIdAndEventIdOrderByCreatedAtDesc(
             UUID teacherId, String eventId);

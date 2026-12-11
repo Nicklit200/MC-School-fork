@@ -1101,9 +1101,25 @@ export function OnlineClassRoom({
   onStateChanged?: () => void;
 }) {
   const connectedSinceMount = useRef(false);
+  const lossReported = useRef(false);
+  const joinFailureTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(joinFailureTimer.current), []);
   const initialChoice = useRef(initialMedia);
   const handleConnected = useStableHandler(() => {
+    window.clearTimeout(joinFailureTimer.current);
     connectedSinceMount.current = true;
+  });
+  const handleDisconnected = useStableHandler((reason?: DisconnectReason) => {
+    window.clearTimeout(joinFailureTimer.current);
+    if (lossReported.current) return;
+    lossReported.current = true;
+    // Code 0 means UNKNOWN, not a confirmed network or permission error.
+    // Track whether LiveKit ever reached connected state for diagnosis.
+    const reasonCode = typeof reason === 'number' && reason >= 0 && reason <= 255 ? reason : undefined;
+    if (typeof onlineClassesApi.reportDiagnostic === 'function') {
+      void onlineClassesApi.reportDiagnostic(classId, 'CONNECTION_LOST', { reasonCode }).catch(() => undefined);
+    }
+    onConnectionLost(reason == null ? undefined : String(reason), connectedSinceMount.current);
   });
   const handleError = useStableHandler((error: Error) => {
     // Send a category only, never the provider's raw potentially sensitive
@@ -1118,15 +1134,15 @@ export function OnlineClassRoom({
       unknown: 'MEDIA_UNKNOWN',
     } as const)[category];
     reportKolinDiagnostic(classId, incident);
-  });
-  const handleDisconnected = useStableHandler((reason?: DisconnectReason) => {
-    // Code 0 means UNKNOWN, not a confirmed network or permission error.
-    // Track whether LiveKit ever reached connected state for diagnosis.
-    const reasonCode = typeof reason === 'number' && reason >= 0 && reason <= 255 ? reason : undefined;
-    if (typeof onlineClassesApi.reportDiagnostic === 'function') {
-      void onlineClassesApi.reportDiagnostic(classId, 'CONNECTION_LOST', { reasonCode }).catch(() => undefined);
+    // A rejected initial connect() can surface only through onError. Prefer
+    // the SDK disconnect reason if it follows, and leave live rooms alone.
+    if (!connectedSinceMount.current && !lossReported.current
+        && (category === 'network' || category === 'signaling' || category === 'authorization')) {
+      window.clearTimeout(joinFailureTimer.current);
+      joinFailureTimer.current = window.setTimeout(() => {
+        if (!connectedSinceMount.current) handleDisconnected();
+      }, 1500);
     }
-    onConnectionLost(reason == null ? undefined : String(reason), connectedSinceMount.current);
   });
   const handleMediaStateChanged = useStableHandler((choice: import('./PrejoinPanel').PrejoinChoice) => {
     onMediaStateChanged?.(choice);
@@ -1153,7 +1169,7 @@ export function OnlineClassRoom({
       onError={handleError}
       onDisconnected={handleDisconnected}
       data-lk-theme="default"
-      className={`online-class-room online-class-room--original-v3${canPreviewBoard(currentUserId) ? ' online-class-room--owner-scroll' : ''}`}
+      className={`online-class-room online-class-room--original-v3${connection.host || canPreviewBoard(currentUserId) ? ' online-class-room--owner-scroll' : ''}`}
     >
       <BoardMetricsPanel classId={classId} userId={currentUserId} host={connection.host} />
       <ClassroomMediaGuard classId={classId} initialMedia={initialChoice.current}

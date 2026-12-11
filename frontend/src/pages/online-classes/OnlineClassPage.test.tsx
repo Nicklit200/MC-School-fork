@@ -17,13 +17,14 @@ const store = (() => {
     subscribe: (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); },
   };
 })();
+const requestConnection = vi.fn();
 const reload = vi.fn(async () => store.set({ status: 'ENDED' }));
 
 vi.mock('../../features/online-classes/useClassSession', () => ({
   useClassSession: () => {
     const state = useSyncExternalStore(store.subscribe, store.get);
     return {
-      phase: 'ready',
+      phase: state.connected ? 'connected' : 'disconnected',
       onlineClass: {
         id: 'c1', eventId: 'e1', title: 'Математика', status: state.status, viewerIsHost: state.viewerIsHost,
         scheduledStartAt: '2026-12-06T10:00:00Z', scheduledEndAt: '2026-12-06T11:00:00Z', serverNow: '2026-12-06T10:30:00Z',
@@ -33,7 +34,7 @@ vi.mock('../../features/online-classes/useClassSession', () => ({
       reload,
       release: vi.fn(),
       transportDisconnected: vi.fn(() => store.set({ connected: false })),
-      requestConnection: vi.fn(),
+      requestConnection,
     };
   },
 }));
@@ -58,9 +59,34 @@ describe('OnlineClassPage when the teacher ends the lesson', () => {
     localStorage.setItem('language', 'RU');
     store.set({ status: 'LIVE', viewerIsHost: false, connected: true });
     reload.mockClear();
+    requestConnection.mockClear();
     vi.useFakeTimers({ shouldAdvanceTime: true });
   });
-  afterEach(() => { vi.useRealTimers(); });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  it('waits for network recovery without spending retries offline or joining twice', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    reload.mockImplementationOnce(async () => {});
+    mount();
+    await act(async () => room.props!.onConnectionLost('0', true));
+    await act(async () => { vi.advanceTimersByTime(15000); });
+    expect(requestConnection).not.toHaveBeenCalled();
+    online.mockReturnValue(true);
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+      window.dispatchEvent(new Event('online'));
+      vi.advanceTimersByTime(3000);
+    });
+    expect(requestConnection).toHaveBeenCalledOnce();
+  });
+
+  it('does not rejoin after participant removal', async () => {
+    reload.mockImplementationOnce(async () => {});
+    mount();
+    await act(async () => room.props!.onConnectionLost('4', true));
+    await act(async () => { window.dispatchEvent(new Event('online')); vi.advanceTimersByTime(12000); });
+    expect(requestConnection).not.toHaveBeenCalled();
+  });
 
   it('shows a pupil "lesson ended" instead of "connection lost", then returns home', async () => {
     mount();

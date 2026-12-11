@@ -113,16 +113,13 @@ public class OnlineClassService {
         // Google supplies a distinct event ID for every recurring occurrence;
         // recurringEventId is only its binding key. A moved occurrence retains
         // its event ID, durable room, artifacts and explicit terminal decision.
-        OnlineClass latest = classRepository
-                .findFirstByTeacherIdAndEventIdOrderByCreatedAtDesc(caller.id(), eventId)
-                .orElse(null);
-        if (latest == null) return toResponse(create(caller, lesson), caller);
+        UUID latestId = classRepository.latestRoomId(caller.id(), eventId).orElse(null);
+        if (latestId == null) return toResponse(create(caller, lesson), caller);
         OnlineClass current;
         while (true) {
-            current = accessService.requireHostForUpdate(caller, latest.getId());
-            latest = classRepository.findFirstByTeacherIdAndEventIdOrderByCreatedAtDesc(caller.id(), eventId)
-                    .orElse(current);
-            if (latest.getId().equals(current.getId())) break;
+            current = accessService.requireHostForUpdate(caller, latestId);
+            latestId = classRepository.latestRoomId(caller.id(), eventId).orElse(current.getId());
+            if (latestId.equals(current.getId())) break;
         }
         if (current.isTerminal()) return toResponse(current, caller);
         if (current.isTeacherOnly() && (lesson.groupId() != null || lesson.studentId() != null)) {
