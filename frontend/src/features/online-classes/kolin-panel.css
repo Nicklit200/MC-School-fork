@@ -169,8 +169,11 @@
   width:var(--kolyn-review-width); box-sizing:border-box;
   display:flex; flex-direction:column; gap:10px;
   margin:0; min-width:0; min-height:0;
-  padding:12px; color:var(--v3-text); background:#272b2f; overflow:hidden;
-  touch-action:none;
+  padding:12px; color:var(--v3-text); background:#272b2f;
+  /* Each page owns one vertical scrollport. Do not chain a swipe or wheel
+     at its edge into the continuous workbook behind it. */
+  overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;
+  scrollbar-width:thin; touch-action:pan-y; -webkit-overflow-scrolling:touch;
 }
 .whiteboard--page-reviews .whiteboard__pages--paged .whiteboard__page > .kolin-saved-page--inline {
   top:var(--classroom-page-top,132px);
@@ -178,7 +181,10 @@
   right:8px;
   width:calc(var(--kolyn-review-width) - 8px);
 }
+.kolin-saved-page--inline > * { flex-shrink:0; }
+.kolin-saved-page--inline:focus-visible { outline:2px solid #e8884d; outline-offset:-2px; }
 .kolin-saved-page--inline > header {
+  position:sticky; top:0; z-index:1; background:#272b2f;
   display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;
   padding-bottom:8px; border-bottom:1px solid var(--v3-edge);
 }
@@ -186,9 +192,9 @@
 .kolin-saved-page--inline > header span {font-size:10px;color:#ffb47c}
 .kolin-saved-page--inline .kolin-saved-page__status {font-size:11px;color:var(--v3-muted)}
 .kolin-saved-page--inline .kolin-saved-page__content {
-  flex:1 1 auto; min-height:0; max-height:none; overflow:auto;
-  overscroll-behavior:auto;
-  touch-action:pan-y;
+  flex:none; min-height:0; max-height:none; overflow:visible;
+  /* The surrounding page review scrolls both the result and the solution.
+     A nested auto-height details/content element cannot be a scrollport. */
 }
 .kolin-saved-page--inline .kolin-rich__callout {padding:8px}
 
