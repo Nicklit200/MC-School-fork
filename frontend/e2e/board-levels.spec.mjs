@@ -140,6 +140,9 @@ test('ready pictures show the page before the PDF is usable, and the sharp level
 });
 
 const moreTool = async (page, name) => {
+  // Selecting and typing sit on the bar itself; shapes are in the menu.
+  const direct = page.locator(`.board-toolbar__island > button[aria-label="${name}"]`);
+  if (await direct.count()) { await direct.click(); await page.keyboard.press('Escape'); return; }
   await page.getByRole('button', { name: 'Другие инструменты' }).click();
   await page.locator(`.board-toolbar__more-menu button[aria-label="${name}"]`).click();
   await page.keyboard.press('Escape');
@@ -357,5 +360,64 @@ test('dragging the select tool over empty paper selects everything the band touc
   // And Delete removes both, leaving the third.
   await page.keyboard.press('Delete');
   await expect.poll(() => savedOps(page, 'UNDO').then(list => list.length)).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+
+test('on a tablet a text box takes taps, and a touch beside it finishes it so the page can be written on again', async ({ browser }) => {
+  const { devices } = await import('@playwright/test');
+  const context = await browser.newContext({ ...devices['iPad Pro 11 landscape'] });
+  const page = await context.newPage();
+  const errors = await openBoard(page);
+  // The tools are on the bar, not hidden in a menu.
+  await page.locator('.board-toolbar__island > button[aria-label="Текст"]').tap();
+  await page.touchscreen.tap(500, 420);
+  const input = page.locator('.whiteboard__text-input');
+  await expect(input).toBeVisible();
+  await expect(input).toBeFocused();
+  // The ink driver leaves the box alone: tapping it keeps it and its focus.
+  await input.tap();
+  await expect(input).toBeFocused();
+  await page.keyboard.type('Привет');
+  await page.touchscreen.tap(820, 620);
+  await expect(input).toHaveCount(0);
+  await expect.poll(() => savedOps(page, 'ADD').then(list => list.map(shape => shape.text))).toEqual(['Привет']);
+  // An empty box closes the same way and leaves nothing behind.
+  await page.touchscreen.tap(500, 520);
+  await expect(input).toBeVisible();
+  await page.touchscreen.tap(820, 620);
+  await expect(input).toHaveCount(0);
+  expect(await savedOps(page, 'ADD')).toHaveLength(1);
+  // A second tap on the label with the select tool opens it again.
+  await page.locator('.board-toolbar__island > button[aria-label="Выделение"]').tap();
+  await page.touchscreen.tap(520, 422);
+  await page.touchscreen.tap(520, 422);
+  await expect(input).toBeVisible();
+  await expect(input).toHaveValue('Привет');
+  await page.touchscreen.tap(820, 620);
+  await expect(input).toHaveCount(0);
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test('what the eraser removed from a stroke stays removed when the stroke is moved', async ({ page }) => {
+  const errors = await openBoard(page);
+  await page.keyboard.press('KeyP');
+  await drag(page, { x: 420, y: 400 }, { x: 620, y: 400 });
+  await expect.poll(() => savedCount(page)).toBe(1);
+  // Rub out the middle of it with the partial eraser.
+  await page.keyboard.press('KeyE');
+  await drag(page, { x: 520, y: 370 }, { x: 520, y: 430 });
+  await expect.poll(() => savedCount(page)).toBe(2);
+  const eraser = (await page.evaluate(() => window.boardLevelsFixture.saved.map(entry => JSON.parse(entry.payload)))).find(shape => shape.kind === 'erase');
+  expect(eraser).toBeTruthy();
+  await page.keyboard.press('KeyV');
+  await drag(page, { x: 450, y: 400 }, { x: 450, y: 560 });
+  // Two updates: the stroke, and the eraser mark that travels with it by the same distance.
+  await expect.poll(() => savedOps(page, 'UPDATE').then(list => list.length)).toBe(2);
+  const updates = await savedOps(page, 'UPDATE');
+  const stroke = updates.find(shape => shape.kind === 'pen'), mark = updates.find(shape => shape.kind === 'erase');
+  expect(mark.points[0][1] - eraser.points[0][1]).toBeCloseTo(stroke.points[0][1] - (await savedOps(page, 'ADD'))[0].points[0][1], 3);
+  expect(mark.points[0][1]).toBeGreaterThan(eraser.points[0][1] + 0.05);
   expect(errors).toEqual([]);
 });

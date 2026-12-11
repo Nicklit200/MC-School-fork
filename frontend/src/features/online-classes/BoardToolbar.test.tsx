@@ -235,7 +235,7 @@ describe('BoardToolbar', () => {
       primaryActions={<><button onClick={answers}>Ответы</button><button onClick={save}>Сохранить документы урока</button></>} />);
     const island = screen.getByRole('toolbar').querySelector('.board-toolbar__island') as HTMLElement;
     expect(within(island).getAllByRole('button').map(button => button.getAttribute('aria-label') ?? button.textContent)).toEqual([
-      'Отменить', 'Вернуть', 'Перемещение', 'Перо', 'Ластик', 'Маркер', 'Добавить', 'Ответы', 'Сохранить документы урока', 'Другие инструменты',
+      'Отменить', 'Вернуть', 'Перемещение', 'Выделение', 'Перо', 'Ластик', 'Маркер', 'Текст', 'Добавить', 'Ответы', 'Сохранить документы урока', 'Другие инструменты',
     ]);
     for (const name of ['Отменить', 'Вернуть', 'Ответы', 'Сохранить документы урока']) await user.click(screen.getByRole('button', { name }));
     await user.click(screen.getByRole('button', { name: 'Добавить' }));
@@ -295,11 +295,13 @@ describe('BoardToolbar', () => {
     expect(screen.getByRole('button', { name: 'Выбрать цвет / Farbe wählen' }).firstChild).toHaveStyle({ backgroundColor: '#287764' });
   });
 
-  it('exposes secondary tools in More and applies real text font, size, bold and custom color settings', async () => {
+  it('keeps selecting and typing in plain sight, shapes in More, and applies real text font, size, bold and custom color settings', async () => {
     const user = userEvent.setup(), onSettings = vi.fn(); render(<Harness onSettings={onSettings} />);
-    expect(screen.queryByRole('button', { name: 'Текст' })).not.toBeInTheDocument();
+    // A tablet has no letter keys: both are one tap away, not inside a menu.
+    for (const name of ['Выделение', 'Текст']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Линия' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Другие инструменты' }));
-    for (const name of ['Выделение', 'Текст', 'Линия', 'Стрелка', 'Прямоугольник', 'Эллипс', 'Указка']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    for (const name of ['Линия', 'Стрелка', 'Прямоугольник', 'Эллипс', 'Указка']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Текст' }));
     expect(screen.queryByRole('group', { name: 'Другие инструменты' })).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole('combobox', { name: 'Шрифт / Schriftart' }), { target: { value: 'serif' } });
@@ -315,8 +317,8 @@ describe('BoardToolbar', () => {
   it('supports keyboard navigation in More and returns focus to its trigger on Escape', async () => {
     const user = userEvent.setup(); render(<Harness />);
     const more = screen.getByRole('button', { name: 'Другие инструменты' }); more.focus();
-    await user.keyboard('{ArrowDown}'); expect(screen.getByRole('button', { name: 'Выделение' })).toHaveFocus();
-    await user.keyboard('{ArrowDown}'); expect(screen.getByRole('button', { name: 'Текст' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}'); expect(screen.getByRole('button', { name: 'Линия' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}'); expect(screen.getByRole('button', { name: 'Стрелка' })).toHaveFocus();
     await user.keyboard('{Escape}'); expect(more).toHaveFocus(); expect(more).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('group', { name: 'Другие инструменты' })).not.toBeInTheDocument();
   });
@@ -325,7 +327,7 @@ describe('BoardToolbar', () => {
     const user = userEvent.setup(); render(<Harness />);
     await user.click(screen.getByRole('button', { name: 'Другие инструменты' }));
     await user.keyboard('{ArrowDown}');
-    expect(screen.getByRole('button', { name: 'Выделение' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Линия' })).toHaveFocus();
   });
 
   it('invokes existing clear, host and shared actions from More and returns focus after their dropdown closes', async () => {

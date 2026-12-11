@@ -1,4 +1,5 @@
 import Konva from 'konva';
+import { flushSync } from 'react-dom';
 import { drawInteractive, type InteractiveSpec } from './interactiveTemplates';
 import { InteractiveTemplate } from './InteractiveTemplate';
 import {
@@ -33,6 +34,7 @@ import { GestureController, type Intent } from './gestureController';
 import { shapeAt } from './hitTest';
 import { type InputMode, isPalmContact, normalizePointerKind } from './inputPolicy';
 import { shapeBounds, translateShape } from './shapeTransform';
+import { type CarriedEraser, erasersToCarry } from './eraserCarry';
 import { penOutline, strokeWidthPixels, tracePenOutline } from './freehand';
 import { attachTabletInkInput, detectTabletInkBackend, getTabletInkPlatform } from '../../lib/tabletInkInput';
 import { normalizedTextSize, shapeTextSizePx, textStyleFor } from './textStyles';
@@ -468,7 +470,9 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   const [ownLaser, setOwnLaser] = useState<{ x: number; y: number } | null>(null);
   const ownLaserTimer = useRef<number | undefined>(undefined);
   const lastSample = useRef(0);
-  const dragStart = useRef<{ point: { x: number; y: number }; ids: string[] } | null>(null);
+  const dragStart = useRef<{ point: { x: number; y: number }; ids: string[]; erasers: CarriedEraser[] } | null>(null);
+  // Eraser marks that cut the dragged strokes: they travel along, so erased parts stay erased.
+  const [carriedErasers, setCarriedErasers] = useState<CarriedEraser[]>([]);
   const dragDeltaRef = useRef<{ dx: number; dy: number } | null>(null);
 
   // Latest values for the long-lived gesture controller and its callbacks.
@@ -681,6 +685,13 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   };
   useEffect(() => () => window.clearTimeout(ownLaserTimer.current), []);
 
+  /** Opens the text box. On the tablet it is mounted inside the touch, so the keyboard may open. */
+  const openText = (next: NonNullable<typeof textEdit>) => {
+    openTextRef.current = true;
+    if (nativeAppleInkRef.current) flushSync(() => setTextEdit(next));
+    else setTextEdit(next);
+  };
+
   const startStroke = (local: Point, pressure?: number) => {
     const { tool: active, color: ink, strokeWidth: width, eraserMode: eraser } = live.current;
     const point = toPage(local);
@@ -703,7 +714,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       const size = live.current.projection ? 0 : textPixelsRef.current;
       const start = { x: local.x - size * TEXT_FIRST_LETTER_X, y: local.y - size * TEXT_LINE_HEIGHT / 2 };
       const origin = toPage(start);
-      setTextEdit({ px: start, nx: origin.x, ny: origin.y });
+      openText({ px: start, nx: origin.x, ny: origin.y });
       return;
     }
     if (active === 'select') {
@@ -718,7 +729,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
         const board = toPixels({ x: hit.shape.x ?? 0, y: hit.shape.y ?? 0 }, size, aspect);
         setSelectedIds([]);
         onTextEditStart?.(hit.shape);
-        setTextEdit({ px: { x: board.x * currentView.zoom + currentView.panX, y: board.y * currentView.zoom + currentView.panY },
+        openText({ px: { x: board.x * currentView.zoom + currentView.panX, y: board.y * currentView.zoom + currentView.panY },
           nx: hit.shape.x ?? 0, ny: hit.shape.y ?? 0, id: hit.operationId, initial: hit.shape.text ?? '' });
         return;
       }
@@ -726,7 +737,9 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
         // Pressing one of several selected marks moves them all together.
         const ids = selectedIdsRef.current.includes(hit.operationId) ? selectedIdsRef.current : [hit.operationId];
         setSelectedIds(ids);
-        dragStart.current = { point, ids };
+        const erasers = erasersToCarry(live.current.shapes, ids, actorId, aspectOfBoard());
+        dragStart.current = { point, ids, erasers };
+        setCarriedErasers(erasers);
         dragDeltaRef.current = { dx: 0, dy: 0 };
         setDragDelta({ dx: 0, dy: 0 });
       } else {
@@ -884,15 +897,22 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
 
   const endStroke = () => {
     if (dragStart.current) {
-      const { ids } = dragStart.current;
+      const { ids, erasers } = dragStart.current;
       const delta = dragDeltaRef.current;
       dragStart.current = null;
       dragDeltaRef.current = null;
       setDragDelta(null);
+      setCarriedErasers([]);
       if (delta && Math.hypot(delta.dx, delta.dy) > 0.002) {
         for (const id of ids) {
           const original = live.current.shapes.find((entry) => entry.operationId === id);
           if (original) onMoveShape?.(id, translateShape(original.shape, delta.dx, delta.dy));
+        }
+        // What the eraser removed from these strokes stays removed at the new place.
+        for (const eraser of erasers) {
+          const moved = translateShape(eraser.shape, delta.dx, delta.dy);
+          if (eraser.mode === 'move') onMoveShape?.(eraser.operationId, moved);
+          else commitInk(moved);
         }
       }
       return;
@@ -934,6 +954,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     dragStart.current = null;
     dragDeltaRef.current = null;
     setDragDelta(null);
+    setCarriedErasers([]);
     setMarquee(null);
   };
 
@@ -1063,6 +1084,9 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
 
   // Keep callbacks current across React renders without ever detaching the
   // Pencil input listeners during a stroke.
+  const closeOpenTextRef = useRef<() => void>(() => {});
+  const openTextRef = useRef(false);
+  openTextRef.current = textEdit !== null;
   const applyInkIntentsRef = useRef(applyIntents);
   applyInkIntentsRef.current = applyIntents;
   useEffect(() => {
@@ -1077,7 +1101,10 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
         // React owns real mouse events; the native driver owns Pencil/touch.
         if (meta.device === 'mouse') return;
         if (externalNavigation.current && meta.device === 'finger') return;
-        if (textEdit) return;
+        // A touch beside an open text box finishes it. Touches are not
+        // followed by a blur here, so without this the box would stay open
+        // and the page could not be written on any more.
+        if (openTextRef.current) { closeOpenTextRef.current(); return; }
         if (meta.device === 'pen') {
           tabletNavigation.reset();
           // Notify before starting ink: the parent releases any cross-page
@@ -1144,7 +1171,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       driver.destroy();
       reportNativePenContact(false);
     };
-  }, [controller, tabletNavigation, textEdit]);
+  }, [controller, tabletNavigation]);
 
   const zoomAtClient = (scale: number, clientPoint: Point) => {
     if (!activeRef.current || lockedRef.current || controller.isDrawing || !Number.isFinite(scale) || scale <= 0) return;
@@ -1242,10 +1269,22 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       size: normalizedTextSize(textFontSize), font: textFont, bold: textBold, color });
   };
 
+  closeOpenTextRef.current = () => {
+    if (textEditRef.current) commitText(textAreaRef.current?.value ?? '');
+  };
+
   // The board takes focus back right after the pointer goes down, which would
   // blur a box focused on mount and close it empty. Focusing a frame later wins.
   const focusTextInput = useCallback((element: HTMLTextAreaElement | null) => {
     textAreaRef.current = element;
+    // On an iPad the keyboard opens only for a focus made while the touch is
+    // still being handled; a frame later is too late. There the board does
+    // not take focus back, so focusing at once is safe.
+    if (element && nativeAppleInkRef.current) {
+      element.focus({ preventScroll: true });
+      if (textEditRef.current?.id) element.select();
+      return;
+    }
     if (element) window.requestAnimationFrame(() => {
       element.focus();
       // A label opened for rewriting starts fully selected, ready to be replaced.
@@ -1392,6 +1431,12 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     }
     return picked;
   }, [shapes, selectedKey, dragDelta]);
+  // While dragging, the eraser marks of the dragged strokes are shown moving with them.
+  const shownErasers = useMemo(() => {
+    const moving = new Map<string, Shape>();
+    if (dragDelta) for (const eraser of carriedErasers) moving.set(eraser.operationId, translateShape(eraser.shape, dragDelta.dx, dragDelta.dy));
+    return moving;
+  }, [carriedErasers, dragDelta]);
   const selectionBounds = useMemo(() => {
     let all: ReturnType<typeof shapeBounds> = null;
     for (const shape of shownSelected.values()) {
@@ -1413,8 +1458,10 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     .filter((entry) => !pendingIds.has(entry.operationId) && entry.operationId !== editedTextId).map((entry) =>
       dragDelta && shownSelected.has(entry.operationId)
         ? renderShape(entry.operationId, shownSelected.get(entry.operationId)!, true)
-        : renderShape(entry.operationId, entry.shape),
-    ), [shapes, pendingKey, shownSelected, dragDelta, editedTextId, sceneViewport.width, sceneViewport.height, sceneAspect]);
+        : shownErasers.has(entry.operationId)
+          ? renderShape(entry.operationId, shownErasers.get(entry.operationId)!)
+          : renderShape(entry.operationId, entry.shape),
+    ), [shapes, pendingKey, shownSelected, shownErasers, dragDelta, editedTextId, sceneViewport.width, sceneViewport.height, sceneAspect]);
   // A stroke that is still being saved is drawn from this local copy. Once the
   // board has listed it and then no longer does, it was undone or erased: it
   // must disappear now, not when the server answers.
@@ -1591,6 +1638,9 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
           defaultValue={textEdit.initial}
           ref={focusTextInput}
           className="whiteboard__text-input"
+          // The tablet ink driver must leave touches on the box alone, or it
+          // could never be tapped to type in.
+          data-tablet-no-ink=""
           style={{ left: (textPosition?.x ?? 0) - TEXT_BOX_INSET_X, top: (textPosition?.y ?? 0) - TEXT_BOX_INSET_Y, color,
             padding: `${TEXT_BOX_INSET_Y - TEXT_BOX_BORDER}px ${TEXT_BOX_INSET_X - TEXT_BOX_BORDER}px`,
             borderWidth: TEXT_BOX_BORDER, lineHeight: TEXT_LINE_HEIGHT,
