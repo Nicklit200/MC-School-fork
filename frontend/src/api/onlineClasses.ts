@@ -391,7 +391,8 @@ export const onlineClassesApi = {
     'MEDIA_MIC_SILENCED' |
     'MEDIA_CAMERA_SILENCED' |
     'MEDIA_MIC_NOT_SENDING' |
-    'MEDIA_AUDIO_NOT_RECEIVING',
+    'MEDIA_AUDIO_NOT_RECEIVING' |
+    'PAGE_RELOADED',
     details?: { reasonCode?: number; packetsLost?: number; packetsReceived?: number }) =>
     request<void>('POST', `/online-classes/${classId}/kolyn/diagnostics`, { category, ...details }),
 
@@ -548,7 +549,25 @@ export const onlineClassesApi = {
    * none (404). Never the answers file: the server only serves the workbook.
    */
   documentVersion: (classId: string, boardId?: string) =>
-    request<{ version: number }>('GET', `/online-classes/${classId}/document/version${boardId ? `?boardId=${encodeURIComponent(boardId)}` : ''}`),
+    request<{ version: number; pageImages?: boolean }>('GET', `/online-classes/${classId}/document/version${boardId ? `?boardId=${encodeURIComponent(boardId)}` : ''}`),
+
+  /** Page count and sizes of the board's document; null when there is none. */
+  documentPages: async (classId: string, boardId?: string): Promise<{ version: number; pages: { width: number; height: number }[] } | null> => {
+    try {
+      return await request('GET', `/online-classes/${classId}/document/pages${boardId ? `?boardId=${encodeURIComponent(boardId)}` : ''}`);
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 404) return null;
+      throw error;
+    }
+  },
+
+  /** One page of that document as a ready picture. */
+  documentPageImage: (classId: string, version: number, page: number, width: number, boardId?: string) =>
+    requestBlob(`/online-classes/${classId}/document/pages/${page}?width=${width}&version=${version}${boardId ? `&boardId=${encodeURIComponent(boardId)}` : ''}`),
+
+  /** Host-only: connection incidents of this lesson, per person. */
+  connectionSummary: (classId: string) =>
+    request<{ userId: string; name: string; counts: Record<string, number> }[]>('GET', `/online-classes/${classId}/kolyn/diagnostics/connections`),
 
   documentBytes: async (classId: string, boardId?: string): Promise<ArrayBuffer | null> => {
     try {

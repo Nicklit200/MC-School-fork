@@ -5,6 +5,8 @@ import {
 } from 'livekit-client';
 import { useEffect, useRef } from 'react';
 import { onlineClassesApi } from '../../api/onlineClasses';
+import { boardMetrics } from './boardMetrics';
+import { lessonPageReloaded } from './lessonReload';
 import type { PrejoinChoice } from './PrejoinPanel';
 
 type Category = Parameters<typeof onlineClassesApi.reportDiagnostic>[1];
@@ -102,6 +104,7 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
       const now = Date.now();
       if (now - (lastReports.get(category) ?? -Infinity) < 20000) return;
       lastReports.set(category, now);
+      boardMetrics.incident(category);
       void onlineClassesApi.reportDiagnostic(classId, category, details).catch(() => undefined);
     };
     const emitIntent = () => {
@@ -319,6 +322,7 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
     room.on(RoomEvent.ConnectionQualityChanged, quality);
     room.on(RoomEvent.AudioPlaybackStatusChanged, playback);
     document.addEventListener('visibilitychange', visibility);
+    if (lessonPageReloaded(classId)) report('PAGE_RELOADED');
     emitIntent();
     onConnected();
     const recoveryTimer = window.setInterval(check, 2000);

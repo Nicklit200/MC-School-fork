@@ -11,6 +11,9 @@ import org.springframework.data.repository.query.Param;
 public interface KolinDiagnosticEventRepository extends JpaRepository<KolinDiagnosticEvent, UUID> {
     List<KolinDiagnosticEvent> findTop30ByOnlineClassIdAndRecordedAtAfterOrderByRecordedAtDesc(
             UUID classId, Instant since);
+    @Query("select e.userId, e.category, count(e) from KolinDiagnosticEvent e "
+            + "where e.onlineClass.id = :classId and e.recordedAt > :since group by e.userId, e.category")
+    List<Object[]> countByUserAndCategory(@Param("classId") UUID classId, @Param("since") Instant since);
     boolean existsByOnlineClassIdAndUserIdAndCategoryAndRecordedAtAfter(
             UUID classId, UUID userId, String category, Instant since);
     /**

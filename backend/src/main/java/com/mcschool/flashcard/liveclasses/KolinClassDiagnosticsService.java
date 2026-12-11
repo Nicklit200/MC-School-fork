@@ -56,8 +56,36 @@ public class KolinClassDiagnosticsService {
         "MEDIA_MIC_SILENCED",
         "MEDIA_CAMERA_SILENCED",
         "MEDIA_MIC_NOT_SENDING",
-        "MEDIA_AUDIO_NOT_RECEIVING"
+        "MEDIA_AUDIO_NOT_RECEIVING",
+        // The lesson page was loaded again in the same tab: a refresh, or the
+        // browser discarded the tab (typically for memory) and restored it.
+        "PAGE_RELOADED"
     );
+    /** What a connection summary counts; everything else stays out of it. */
+    static final Set<String> CONNECTION_CATEGORIES = Set.of(
+        "MEDIA_RECONNECTING", "CONNECTION_LOST", "PAGE_RELOADED", "MEDIA_NETWORK", "MEDIA_SIGNALING", "MEDIA_QUALITY_POOR");
+    private static final Duration SUMMARY_WINDOW = Duration.ofHours(3);
+
+    public record ConnectionSummary(UUID userId, String name, Map<String, Long> counts) {}
+
+    /** Host-only: how often each person in this lesson lost the connection, by cause. */
+    @Transactional(readOnly = true)
+    public List<ConnectionSummary> connectionSummary(AuthenticatedUser teacher, UUID classId) {
+        OnlineClass room = access.requireHost(teacher, classId);
+        Map<UUID, String> names = new LinkedHashMap<>();
+        for (var pupil : roster.read(room).stream().limit(MAX_PUPILS).toList()) names.put(pupil.id(), pupil.name());
+        names.put(teacher.id(), "Преподаватель");
+        Map<UUID, Map<String, Long>> counts = new HashMap<>();
+        for (Object[] row : incidents.countByUserAndCategory(classId, clock.instant().minus(SUMMARY_WINDOW))) {
+            UUID user = (UUID) row[0];
+            String category = (String) row[1];
+            if (!names.containsKey(user) || !CONNECTION_CATEGORIES.contains(category)) continue;
+            counts.computeIfAbsent(user, ignored -> new LinkedHashMap<>()).put(category, (Long) row[2]);
+        }
+        List<ConnectionSummary> summary = new ArrayList<>();
+        names.forEach((id, name) -> summary.add(new ConnectionSummary(id, name, counts.getOrDefault(id, Map.of()))));
+        return summary;
+    }
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(KolinClassDiagnosticsService.class);
     private static final int MAX_PUPILS = 16;
     private static final int MAX_INCIDENTS = 18;

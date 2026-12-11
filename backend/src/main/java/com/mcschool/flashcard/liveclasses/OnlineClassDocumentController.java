@@ -21,9 +21,32 @@ import org.springframework.web.bind.annotation.RestController;
 public class OnlineClassDocumentController {
 
     private final OnlineClassDocumentService documentService;
+    private final OnlineClassPageImageService pageImages;
 
-    public OnlineClassDocumentController(OnlineClassDocumentService documentService) {
+    public OnlineClassDocumentController(OnlineClassDocumentService documentService,
+                                         OnlineClassPageImageService pageImages) {
         this.documentService = documentService;
+        this.pageImages = pageImages;
+    }
+
+    /** Page count and sizes, so the board can lay pages out before the PDF arrives. */
+    @GetMapping("/{classId}/document/pages")
+    public ResponseEntity<OnlineClassPageImageService.Meta> pages(
+            @AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID classId,
+            @RequestParam(required = false) String boardId) {
+        return pageImages.meta(caller, classId, boardId)
+                .map(meta -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(meta))
+                .orElseGet(() -> ResponseEntity.notFound().cacheControl(CacheControl.noStore()).build());
+    }
+
+    /** One page as a picture. The version pins it to the document the caller was told about. */
+    @GetMapping("/{classId}/document/pages/{page}")
+    public ResponseEntity<byte[]> pageImage(
+            @AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID classId,
+            @PathVariable int page, @RequestParam int width, @RequestParam long version,
+            @RequestParam(required = false) String boardId) {
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).cacheControl(CacheControl.noStore())
+                .body(pageImages.image(caller, classId, boardId, version, page, width));
     }
 
     /** Homework text and document availability for admitted participants only. */
@@ -35,11 +58,11 @@ public class OnlineClassDocumentController {
     }
 
     @GetMapping("/{classId}/document/version")
-    public ResponseEntity<java.util.Map<String, Long>> documentVersion(
+    public ResponseEntity<OnlineClassDocumentService.Revision> documentVersion(
             @AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID classId,
             @RequestParam(required = false) String boardId) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(java.util.Map.of("version", documentService.workbookVersion(caller, classId, boardId)));
+                .body(documentService.revision(caller, classId, boardId));
     }
 
     /** 404 when the lesson has no workbook; the board then simply stays blank. */
