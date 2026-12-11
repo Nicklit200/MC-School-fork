@@ -153,8 +153,10 @@ interface Props {
   lasers?: RemoteLaser[];
   /** Other people's strokes that are still being drawn (preview only). */
   remoteDrafts?: { id: string; shape: Shape }[];
-  /** Whose marks this viewer may delete or move. */
+  /** Whose marks this viewer may delete or edit. */
   actorId?: string;
+  /** The lesson host may also reposition, but not rewrite, pupil ink. */
+  canMoveOthers?: boolean;
   /** False means persistence failed; the local ink remains visible for retry. */
   onCommit: (shape: Shape, strokeId?: string) => void | boolean | Promise<boolean | void>;
   /** Board plus page key, so pending ink never leaks to another page. */
@@ -210,6 +212,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     lasers = [],
     remoteDrafts = [],
     actorId,
+    canMoveOthers = false,
     onCommit,
     pageKey = 'default',
     onEraseShape,
@@ -478,8 +481,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   // Latest values for the long-lived gesture controller and its callbacks.
   // Snapshot/export failure must not disable the shared pen controller.
   const effectiveReadOnly = readOnly || Boolean(notebookView && !notebookPresentation);
-  const live = useRef({ tool, color, strokeWidth, eraserMode, readOnly: effectiveReadOnly, view, viewport, sourceAspect, shapes, actorId, projection });
-  live.current = { tool, color, strokeWidth, eraserMode, readOnly: effectiveReadOnly, view, viewport, sourceAspect, shapes, actorId, projection };
+  const live = useRef({ tool, color, strokeWidth, eraserMode, readOnly: effectiveReadOnly, view, viewport, sourceAspect, shapes, actorId, canMoveOthers, projection });
+  live.current = { tool, color, strokeWidth, eraserMode, readOnly: effectiveReadOnly, view, viewport, sourceAspect, shapes, actorId, canMoveOthers, projection };
 
   useImperativeHandle(ref, () => ({
     toDataURL: (mimeType = 'image/png') => {
@@ -718,7 +721,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       return;
     }
     if (active === 'select') {
-      const hit = shapeAt(live.current.shapes, point, HIT_TOLERANCE, aspectOfBoard());
+      const hit = shapeAt(live.current.shapes.filter(entry => live.current.canMoveOthers || !live.current.actorId || entry.layerOwnerId === live.current.actorId), point, HIT_TOLERANCE, aspectOfBoard());
       const now = performance.now(), last = lastSelectTap.current;
       lastSelectTap.current = hit ? { id: hit.operationId, at: now } : null;
       // Second press on the same label: rewrite it in place.
@@ -737,7 +740,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
         // Pressing one of several selected marks moves them all together.
         const ids = selectedIdsRef.current.includes(hit.operationId) ? selectedIdsRef.current : [hit.operationId];
         setSelectedIds(ids);
-        const erasers = erasersToCarry(live.current.shapes, ids, actorId, aspectOfBoard());
+        const erasers = erasersToCarry(live.current.shapes, ids, live.current.canMoveOthers ? undefined : live.current.actorId, aspectOfBoard());
         dragStart.current = { point, ids, erasers };
         setCarriedErasers(erasers);
         dragDeltaRef.current = { dx: 0, dy: 0 };
@@ -925,7 +928,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       if (band.maxX - band.minX < 0.004 && band.maxY - band.minY < 0.004) return;
       const aspect = aspectOfBoard();
       setSelectedIds(live.current.shapes.filter((entry) => {
-        if (entry.shape.kind === 'erase') return false;
+        if (entry.shape.kind === 'erase' || (!live.current.canMoveOthers && live.current.actorId && entry.layerOwnerId !== live.current.actorId)) return false;
         const box = shapeBounds(entry.shape, aspect);
         return box !== null && box.minX <= band.maxX && box.maxX >= band.minX && box.minY <= band.maxY && box.maxY >= band.minY;
       }).map((entry) => entry.operationId));
