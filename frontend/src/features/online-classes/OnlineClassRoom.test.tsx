@@ -51,6 +51,7 @@ vi.mock('@livekit/components-react', () => ({
   FocusLayoutContainer: ({ children }: { children: React.ReactNode }) => <div data-testid="screen">{children}</div>,
   FocusLayout: () => null,
   useConnectionState: () => livekitFixture.connectionState,
+  useRoomContext: () => undefined,
   useTracks: () => screenShares,
 }));
 vi.mock('./CameraColumn', () => ({ CameraColumn: () => <ul aria-label="cameras" /> }));

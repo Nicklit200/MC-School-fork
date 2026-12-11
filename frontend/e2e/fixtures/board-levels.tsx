@@ -57,9 +57,12 @@ function samplePdf(): ArrayBuffer {
 }
 
 const reviews = new URLSearchParams(location.search).get('reviews') === '1';
+const longReviews = new URLSearchParams(location.search).get('longReviews') === '1';
 kolinApi.savedPageAnalyses = async () => [] as never;
 kolinApi.pageSolutions = async () => [1, 2, 3].map(pageNumber => ({ pageNumber,
-  text: `## Задание ${pageNumber}\n1. $(-3)^2 = 9$\n2. $4 \\cdot 5 = 20$\n\n✅ Ответ: $\\frac{52}{2} = 26$` })) as never;
+  text: longReviews
+    ? Array.from({ length: 60 }, (_, i) => `Шаг ${pageNumber}.${i + 1}: длинное решение задачи с объяснением.`).join('\n\n')
+    : `## Задание ${pageNumber}\n1. $(-3)^2 = 9$\n2. $4 \\cdot 5 = 20$\n\n✅ Ответ: $\\frac{52}{2} = 26$` })) as never;
 const renders: string[] = [];
 Object.assign(window, { boardLevelsKonva: Konva, boardLevelsFixture: {
   saved,

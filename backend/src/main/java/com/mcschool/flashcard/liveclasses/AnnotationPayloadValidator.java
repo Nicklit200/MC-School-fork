@@ -59,6 +59,20 @@ public class AnnotationPayloadValidator {
             throw new ConflictException("Annotation payload must be an object");
         }
 
+        // A host translation carries no replacement ink. The service separately
+        // authorizes the actor and checks the target in this very document.
+        if (root.has("teacherTranslation")) {
+            if (operationType != AnnotationOperationType.UPDATE || root.size() != 2)
+                throw new ConflictException("Invalid teacher translation");
+            requireTargetOperationId(root);
+            JsonNode delta = root.get("teacherTranslation");
+            if (delta == null || !delta.isObject() || delta.size() != 2)
+                throw new ConflictException("Invalid teacher translation");
+            requireTranslationDelta(delta.get("dx"));
+            requireTranslationDelta(delta.get("dy"));
+            return payload;
+        }
+
         // Clear operations are structural: they carry no geometry to validate.
         if (operationType == AnnotationOperationType.CLEAR_LAYER
                 || operationType == AnnotationOperationType.CLEAR_ALL) {
@@ -125,6 +139,12 @@ public class AnnotationPayloadValidator {
         } catch (IllegalArgumentException e) {
             throw new ConflictException("Undo target is not a valid operation id");
         }
+    }
+
+    private void requireTranslationDelta(JsonNode value) {
+        if (value == null || !value.isNumber() || !Double.isFinite(value.asDouble())
+                || Math.abs(value.asDouble()) > 1)
+            throw new ConflictException("Teacher translation is out of range");
     }
 
     private void validateColor(JsonNode root) {

@@ -8,6 +8,7 @@ import { onlineClassesApi } from '../../api/onlineClasses';
 import { boardMetrics } from './boardMetrics';
 import { lessonPageReloaded } from './lessonReload';
 import type { PrejoinChoice } from './PrejoinPanel';
+import { beginClassroomMicrophoneOperation, privateDictationActive } from './privateDictationGate';
 
 type Category = Parameters<typeof onlineClassesApi.reportDiagnostic>[1];
 type Details = Parameters<typeof onlineClassesApi.reportDiagnostic>[2];
@@ -135,11 +136,14 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
     /** Serial, independent capture. One source failing or hanging never blocks the other for long. */
     const ensure = (source: Source) => {
       const wanted = intent.get(source)!;
-      if (!alive || !wanted.enabled || refused.has(source) || acquiring.has(source) || !connected() || !visible()) return;
+      if (!alive || !wanted.enabled || refused.has(source) || acquiring.has(source) || !connected() || !visible()
+          || (source === MIC && privateDictationActive(room))) return;
       const existing = participant.getTrackPublication(source);
       if (existing?.track) return;
       acquiring.add(source);
       const run = async () => {
+        const release = source === MIC ? beginClassroomMicrophoneOperation(room) : undefined;
+        if (source === MIC && !release) { acquiring.delete(source); return; }
         try {
           if (!alive || !connected() || !intent.get(source)!.enabled) return;
           if (participant.getTrackPublication(source)?.track) return;
@@ -159,6 +163,7 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
           }
         } finally {
           acquiring.delete(source);
+          release?.();
         }
       };
       const step = queue.then(() => {
@@ -171,6 +176,7 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
 
     /** Re-acquire a capture that died or that the browser silenced, while the user still wants it on. */
     const recover = async (source: Source, now: number) => {
+      if (source === MIC && privateDictationActive(room)) { stalledSince.delete(source); return; }
       const publication = participant.getTrackPublication(source) as LocalTrackPublication | undefined;
       const track = publication?.track;
       const capture = track?.mediaStreamTrack;
@@ -184,6 +190,8 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
       stalledSince.set(source, since);
       if (!visible() || !connected() || recovering.has(source) || now - since < STALL_MS) return;
       if (now - (lastRecovery.get(source) ?? -Infinity) < RECOVERY_SPACING_MS) return;
+      const release = source === MIC ? beginClassroomMicrophoneOperation(room) : undefined;
+      if (source === MIC && !release) return;
       lastRecovery.set(source, now);
       recovering.add(source);
       report(capture.readyState === 'ended'
@@ -198,7 +206,7 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
         }
       } catch {
         report(source === MIC ? 'MEDIA_MIC_CAPTURE_FAILED' : 'MEDIA_CAMERA_CAPTURE_FAILED');
-      } finally { recovering.delete(source); }
+      } finally { recovering.delete(source); release?.(); }
     };
     const check = () => {
       if (!alive) return;
@@ -214,6 +222,7 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
       const source = sourceOf(publication);
       if (!source || !isLocal(owner)) return;
       watch(publication.track as LocalTrack | undefined);
+      if (source === MIC && privateDictationActive(room)) return;
       report(source === MIC ? 'MEDIA_MIC_PUBLISHED' : 'MEDIA_CAMERA_PUBLISHED');
       const deviceId = publication.track?.mediaStreamTrack.getSettings?.().deviceId;
       if (deviceId) intent.set(source, { ...intent.get(source)!, deviceId });
@@ -227,7 +236,7 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
     };
     const muted = (publication: TrackPublication, owner: Participant) => {
       const source = sourceOf(publication);
-      if (!source || !isLocal(owner)) return;
+      if (!source || !isLocal(owner) || (source === MIC && privateDictationActive(room))) return;
       report(source === MIC ? 'MEDIA_MIC_MUTED' : 'MEDIA_CAMERA_MUTED');
       // MediaStreamTrack.stop() (user camera-off) never fires 'ended'. A recent
       // Ended means livekit-client muted a dead capture: that is not user intent.
@@ -238,7 +247,7 @@ export function ClassroomMediaGuard({ classId, initialMedia, onMediaStateChanged
     };
     const unmuted = (publication: TrackPublication, owner: Participant) => {
       const source = sourceOf(publication);
-      if (!source || !isLocal(owner)) return;
+      if (!source || !isLocal(owner) || (source === MIC && privateDictationActive(room))) return;
       report(source === MIC ? 'MEDIA_MIC_UNMUTED' : 'MEDIA_CAMERA_UNMUTED');
       setIntent(source, true);
     };

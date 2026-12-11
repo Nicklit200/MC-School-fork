@@ -12,6 +12,13 @@ vi.mock('../api/onlineClasses', () => ({
   onlineClassesApi: { findByEvent: vi.fn(), postLessonHomeworkStatus: vi.fn(), retryPostLessonHomework: vi.fn() },
 }));
 
+vi.mock('../features/online-classes/PostLessonHomeworkDialog', () => ({
+  PostLessonHomeworkDialog: ({ classId, onDone }: { classId: string; onDone: () => void }) =>
+    <div role="dialog" aria-label="Подготовка домашки">{classId}
+      <button onClick={onDone}>Закрыть подготовку</button>
+    </div>,
+}));
+
 function room(id: string, actualEndAt: string | null, scheduledEndAt = '2026-11-20T16:00:00Z'): OnlineClass {
   return {
     id, eventId: 'event', bindingKey: 'event', title: 'Соня',
@@ -30,6 +37,34 @@ describe('PostLessonHomeworkStatus', () => {
     vi.mocked(onlineClassesApi.postLessonHomeworkStatus).mockResolvedValue({ state: 'NONE' });
   });
   afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+  it('offers to prepare homework for an ended lesson with no queued job', async () => {
+    render(<PostLessonHomeworkStatus eventId="event" de={false} />);
+    const button = await screen.findByRole('button', { name: 'Подготовить домашку после урока' });
+    expect(screen.getByText('Домашка после этого урока ещё не запущена.')).toBeInTheDocument();
+    fireEvent.click(button);
+    expect(screen.getByRole('dialog')).toHaveTextContent('class');
+    expect(onlineClassesApi.retryPostLessonHomework).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть подготовку' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Подготовить домашку после урока' })).toBeEnabled();
+  });
+
+  it('can recover the exact ended classroom without discovering a different room', async () => {
+    render(<PostLessonHomeworkStatus eventId="event" de={false} room={{ id: 'exact-class', title: 'Группа 2' }} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Подготовить домашку после урока' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('exact-class');
+    expect(onlineClassesApi.findByEvent).not.toHaveBeenCalled();
+    expect(onlineClassesApi.postLessonHomeworkStatus).toHaveBeenCalledWith('exact-class');
+  });
+
+  it('does not offer automatic homework for a trial or teacher-only classroom', async () => {
+    vi.mocked(onlineClassesApi.findByEvent).mockResolvedValue([{ ...room('trial', '2026-11-20T16:00:00Z'), studentId: null, groupId: null }]);
+    render(<PostLessonHomeworkStatus eventId="event" de={false} />);
+    await act(async () => { await Promise.resolve(); });
+    expect(onlineClassesApi.postLessonHomeworkStatus).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Подготовить домашку после урока' })).not.toBeInTheDocument();
+  });
 
   it('loads the latest ended room, even when the API lists an older room first', async () => {
     vi.mocked(onlineClassesApi.findByEvent).mockResolvedValue([

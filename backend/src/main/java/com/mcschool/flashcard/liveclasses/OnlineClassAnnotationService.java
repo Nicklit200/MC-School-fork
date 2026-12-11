@@ -134,6 +134,7 @@ public class OnlineClassAnnotationService {
         User layerOwner = actor;
 
         String payload = validator.validate(request.operationType(), request.payload());
+        validateTeacherTranslation(document,request,host,payload);
         validateInteraction(document,request,host,payload);
         long sequence = document.nextRevision();
 
@@ -141,6 +142,28 @@ public class OnlineClassAnnotationService {
                 OnlineClassAnnotationEvent.record(document, request.operationId(), sequence,
                         actor, layerOwner, request.operationType(), payload));
         return AnnotationOperationResponse.from(event);
+    }
+
+    /** A teacher can reposition pupil ink, not replace its content or author.
+     * Authorization is server-side; the target must belong to this exact page. */
+    private void validateTeacherTranslation(OnlineClassAnnotationDocument document,
+            AnnotationOperationRequest request, boolean host, String payload) {
+        var next = InteractiveTemplateSpec.payload(payload);
+        if (!next.containsKey("teacherTranslation")) return;
+        if (!host) throw new ResourceNotFoundException("Annotation document not found");
+        if (request.operationType() != AnnotationOperationType.UPDATE)
+            throw new ConflictException("Invalid teacher translation");
+        UUID target = UUID.fromString((String) next.get("targetOperationId"));
+        var original = eventRepository.findByDocumentIdAndOperationId(document.getId(),target)
+                .orElseThrow(() -> new ConflictException("Move target not found"));
+        var initial = InteractiveTemplateSpec.payload(original.getPayload());
+        if (original.getOperationType() != AnnotationOperationType.ADD
+                && original.getOperationType() != AnnotationOperationType.ERASE
+                && !(original.getOperationType() == AnnotationOperationType.UPDATE && !initial.containsKey("targetOperationId")))
+            throw new ConflictException("Move target is not a shape");
+        if (!java.util.Set.of("pen","highlighter","line","arrow","rect","ellipse","text","erase")
+                .contains(initial.get("kind")))
+            throw new ConflictException("Move target is not movable");
     }
 
     /** Called under the document row lock, so stale editors never silently overwrite a peer's change. */

@@ -6,6 +6,7 @@ import { KolinWorksheetCard } from './KolinWorksheetCard';
 import { KolinReviewCard } from './KolinReviewCard';
 import { KolinRichText } from './KolinRichText';
 import { SavedPageAnalysis } from './SavedPageAnalysis';
+import type { PrivateKolinDictation, DictationError } from './usePrivateKolinDictation';
 import './kolin-panel.css';
 
 function lessonTime(milliseconds: number) {
@@ -57,8 +58,21 @@ function TranscriptContextNote({ context, de }: { context: KolinTranscriptContex
   </footer>;
 }
 
-export function KolinPanel({ chat, context, currentStudentName, allStudentsOverview = false, automaticPageAnalysisEnabled = false }: {
+function voiceError(error: DictationError, de: boolean) {
+  switch (error) {
+    case 'unsupported': return de ? 'Sprachaufnahme wird in diesem Browser nicht unterstützt.' : 'Браузер не поддерживает запись голоса.';
+    case 'busy': return de ? 'Das Mikrofon wird gerade eingerichtet. Bitte erneut versuchen.' : 'Микрофон сейчас настраивается. Повторите попытку.';
+    case 'sharing': return de ? 'Beenden Sie zuerst die Bildschirmfreigabe.' : 'Сначала остановите демонстрацию экрана.';
+    case 'privacy': return de ? 'Private Aufnahme abgebrochen: Die Audio-Isolation konnte nicht bestätigt werden.' : 'Приватная запись отменена: не удалось подтвердить изоляцию звука.';
+    case 'capture': return de ? 'Aufnahme fehlgeschlagen. Prüfen Sie die Mikrofonberechtigung.' : 'Не удалось записать голос. Проверьте доступ к микрофону.';
+    case 'recognition': return de ? 'Spracherkennung fehlgeschlagen. Bitte erneut versuchen.' : 'Не удалось распознать речь. Повторите попытку.';
+    case 'restore': return de ? 'Prüfen Sie das Unterrichtsmikrofon und schalten Sie es bei Bedarf manuell ein.' : 'Проверьте микрофон урока и при необходимости включите его вручную.';
+  }
+}
+
+export function KolinPanel({ chat, context, currentStudentName, allStudentsOverview = false, automaticPageAnalysisEnabled = false, dictation }: {
   chat: ReturnType<typeof useKolinChat>;
+  dictation?: PrivateKolinDictation;
   context: KolinContext;
   currentStudentName?: string;
   allStudentsOverview?: boolean;
@@ -73,7 +87,7 @@ export function KolinPanel({ chat, context, currentStudentName, allStudentsOverv
     if (chat.open && nearBottom.current && log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [chat.messages.length, chat.pending, chat.open]);
   useEffect(() => { if (chat.open) input.current?.focus(); }, [chat.open]);
-  const send = () => void chat.send(context);
+  const send = () => { if (!dictation?.busy) void chat.send(context); };
 
   return <aside id="kolin-panel" className="answers-panel kolin-panel" aria-label="Kolyn">
     <header className="answers-panel__heading">
@@ -85,7 +99,7 @@ export function KolinPanel({ chat, context, currentStudentName, allStudentsOverv
             : de ? 'Gemeinsame Tafel' : 'Общая доска'}
           {context.currentWorkbookPage ? ` · ${de ? 'Seite' : 'стр.'} ${context.currentWorkbookPage}` : ''}
         </p></div>
-      <button type="button" className="answers-panel__close" onClick={chat.close}
+      <button type="button" className="answers-panel__close" onClick={() => { dictation?.cancel(); chat.close(); }}
         aria-label={de ? 'Kolyn schließen' : 'Закрыть Kolyn'}>×</button>
     </header>
     <SavedPageAnalysis classId={chat.classId} studentId={context.studentId} pageNumber={context.currentWorkbookPage} de={de} enabled={automaticPageAnalysisEnabled} />
@@ -125,11 +139,34 @@ export function KolinPanel({ chat, context, currentStudentName, allStudentsOverv
     <form className="kolin-panel__form" onSubmit={event => { event.preventDefault(); send(); }}>
       <textarea ref={input} value={chat.draft} onChange={event => chat.setDraft(event.target.value)} rows={2} maxLength={2000}
         aria-label={de ? 'An Kolyn schreiben…' : 'Напишите Kolyn…'} placeholder={de ? 'An Kolyn schreiben…' : 'Напишите Kolyn…'}
-        disabled={chat.pending} onKeyDown={event => {
+        disabled={chat.pending || dictation?.busy} onKeyDown={event => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(); }
           event.stopPropagation();
         }} />
-      <button type="submit" disabled={chat.pending || chat.availability !== 'ready' || !chat.draft.trim()}>{de ? 'Senden' : 'Отправить'}</button>
+      {dictation && <>
+        <div className="kolin-panel__voice-controls">
+          <button type="button" className={'kolin-panel__voice' + (dictation.phase === 'recording' ? ' is-recording' : '')}
+            disabled={chat.pending || chat.availability !== 'ready' || (dictation.busy && dictation.phase !== 'recording')}
+            aria-pressed={dictation.phase === 'recording'}
+            onClick={() => { if (dictation.phase === 'recording') dictation.stop(); else void dictation.start(); }}>
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              {dictation.phase === 'recording' ? <rect x="7" y="7" width="10" height="10" rx="1" fill="currentColor" /> : <>
+                <rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6" />
+              </>}
+            </svg>
+            {dictation.phase === 'recording' ? (de ? 'Aufnahme stoppen' : 'Остановить запись') : (de ? 'Privat diktieren' : 'Голосовой ввод')}
+          </button>
+          {dictation.busy && <button type="button" onClick={dictation.cancel}>{de ? 'Abbrechen' : 'Отменить'}</button>}
+        </div>
+        {dictation.busy && <p className="kolin-panel__voice-status" role="status">
+          {dictation.phase === 'isolating' ? (de ? 'Unterrichtsaudio wird getrennt. Noch nicht sprechen.' : 'Отключаем звук урока. Пока не говорите.')
+            : dictation.phase === 'recording' ? (de ? 'Private Aufnahme. Schüler hören Sie nicht.' : 'Приватная запись. Ученики вас не слышат.')
+            : dictation.phase === 'restoring' ? (de ? 'Unterrichtsmikrofon wird wiederhergestellt…' : 'Восстанавливаем микрофон урока…')
+            : (de ? 'Spracherkennung läuft…' : 'Распознаём голос…')}
+        </p>}
+        {dictation.error && <p className="kolin-panel__error" role="alert">{voiceError(dictation.error, de)}</p>}
+      </>}
+      <button type="submit" disabled={chat.pending || dictation?.busy || chat.availability !== 'ready' || !chat.draft.trim()}>{de ? 'Senden' : 'Отправить'}</button>
     </form>
   </aside>;
 }

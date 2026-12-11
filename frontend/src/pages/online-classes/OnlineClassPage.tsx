@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n/I18nContext';
 import { onlineClassesApi } from '../../api/onlineClasses';
 import { OnlineClassRoom } from '../../features/online-classes/OnlineClassRoom';
 import { PostLessonHomeworkDialog } from '../../features/online-classes/PostLessonHomeworkDialog';
+import { PostLessonHomeworkStatus } from '../../components/PostLessonHomeworkStatus';
 import { PrejoinPanel, type PrejoinChoice } from '../../features/online-classes/PrejoinPanel';
 import { useClassSession } from '../../features/online-classes/useClassSession';
 import { LessonEntryAction } from '../../features/online-classes/LessonEntryAction';
@@ -119,6 +120,9 @@ export function OnlineClassPage() {
         ? 'Der Unterricht ist beendet.' + (user ? ' Du kommst gleich zur Startseite.' : '')
         : 'Урок завершён.' + (user ? ' Сейчас вернём на главную.' : '')}</p>}
       <LessonEntryAction room={session.onlineClass} startsAt={session.onlineClass.scheduledStartAt} language={language} now={now} />
+      {session.onlineClass.status === 'ENDED' && session.onlineClass.viewerIsHost && canCreateHomework
+        && Boolean(session.onlineClass.studentId || session.onlineClass.groupId) &&
+        <PostLessonHomeworkStatus eventId={session.onlineClass.eventId} de={language === 'DE'} room={session.onlineClass} />}
       {session.onlineClass.viewerIsHost && <Link className="btn" to={`/teacher/lessons/${encodeURIComponent(session.onlineClass.eventId)}`}>
         {language === 'DE' ? 'Zum Unterricht' : 'Открыть карточку урока'}
       </Link>}

@@ -28,6 +28,19 @@ export function translateShape(shape: Shape, dx: number, dy: number): Shape {
   return moved;
 }
 
+/** Recover the effective translation after clipping to the page edge. The
+ * caller supplies a translated shape; we send only its displacement, never
+ * another author's text, pressure samples or replacement geometry. */
+export function shapeTranslationDelta(before: Shape, after: Shape): { dx: number; dy: number } | null {
+  if (before.kind !== after.kind || before.kind === 'interactive') return null;
+  const from = before.points?.[0] ?? [before.x ?? before.x1, before.y ?? before.y1];
+  const to = after.points?.[0] ?? [after.x ?? after.x1, after.y ?? after.y1];
+  const [x, y] = from, [nx, ny] = to;
+  if (typeof x !== 'number' || typeof y !== 'number' || typeof nx !== 'number' || typeof ny !== 'number') return null;
+  const dx = nx - x, dy = ny - y;
+  return Number.isFinite(dx) && Number.isFinite(dy) && Math.abs(dx) <= 1 && Math.abs(dy) <= 1 ? { dx, dy } : null;
+}
+
 export interface Bounds {
   minX: number;
   minY: number;

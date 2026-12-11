@@ -8,6 +8,7 @@
  */
 
 import { parseInteractiveSpec, type InteractiveSpec } from './interactiveTemplates';
+import { translateShape, shapeTranslationDelta } from './shapeTransform';
 
 export type ShapeKind =
   | 'interactive'
@@ -173,7 +174,7 @@ export function thinPoints(
 function parseShape(payload: string): Shape | null {
   try {
     const parsed = JSON.parse(payload);
-    return parsed && typeof parsed === 'object' ? (parsed as Shape) : null;
+    return parsed && typeof parsed === 'object' && typeof parsed.kind === 'string' ? (parsed as Shape) : null;
   } catch {
     return null;
   }
@@ -188,15 +189,19 @@ function targetOf(payload: string): string | null {
   }
 }
 
-/** The newest geometry for an operation: the last in-order UPDATE that moved it. */
-function latestShape(ordered: Operation[], operationId: string): Shape | null {
-  for (let index = ordered.length - 1; index >= 0; index -= 1) {
-    const candidate = ordered[index];
-    if (candidate.operationType === 'UPDATE' && targetOf(candidate.payload) === operationId) {
-      return parseShape(candidate.payload);
-    }
-  }
-  return null;
+/** Only server-authorized UPDATEs may carry a teacher translation. This is
+ * geometry-only, not a replacement of the pupil's shape or layer identity. */
+function teacherTranslation(payload: string): { dx: number; dy: number } | null {
+  try {
+    const value = JSON.parse(payload);
+    const delta = value?.teacherTranslation;
+    if (typeof value?.targetOperationId !== 'string' || Object.keys(value).length !== 2
+      || !delta || typeof delta !== 'object' || Object.keys(delta).length !== 2
+      || typeof delta.dx !== 'number' || typeof delta.dy !== 'number'
+      || !Number.isFinite(delta.dx) || !Number.isFinite(delta.dy)
+      || Math.abs(delta.dx) > 1 || Math.abs(delta.dy) > 1) return null;
+    return { dx: delta.dx, dy: delta.dy };
+  } catch { return null; }
 }
 
 /**
@@ -215,6 +220,7 @@ interface MoveRecord {
   layerOwnerId: string;
   previous: Shape;
   next: Shape;
+  translation?: { dx: number; dy: number };
 }
 
 /**
@@ -237,7 +243,7 @@ export function byWriteOrder(a: { sequence: number }, b: { sequence: number }): 
 function foldDetailed(operations: Operation[]): { shapes: RenderableShape[]; appliedMoves: Set<string> } {
   const ordered = [...operations].sort(byWriteOrder);
   const shapes = new Map<string, RenderableShape>();
-  const undone = new Set<string>();
+  const undone = new Map<string, RenderableShape>();
   const moves = new Map<string, MoveRecord>();
   const appliedMoves = new Set<string>();
   const interactiveStates = new Map<string, RenderableShape>();
@@ -249,6 +255,19 @@ function foldDetailed(operations: Operation[]): { shapes: RenderableShape[]; app
         // z-order), but only for its own author: a move can never rewrite
         // someone else's work. Without a target it behaves as it always did.
         const target = targetOf(operation.payload);
+        const delta = teacherTranslation(operation.payload);
+        if (delta && target) {
+          const entry = shapes.get(target);
+          if (!entry || entry.shape.kind === 'interactive' || operation.actorId !== operation.layerOwnerId) break;
+          const next = translateShape(entry.shape, delta.dx, delta.dy);
+          const effective = shapeTranslationDelta(entry.shape, next);
+          if (!effective) break;
+          moves.set(operation.operationId, { target, layerOwnerId: operation.layerOwnerId,
+            previous: entry.shape, next, translation: effective });
+          appliedMoves.add(operation.operationId);
+          shapes.set(target, { ...entry, shape: next });
+          break;
+        }
         const shape = parseShape(operation.payload);
         if (!shape) break;
         if (!target) {
@@ -301,20 +320,28 @@ function foldDetailed(operations: Operation[]): { shapes: RenderableShape[]; app
         for (const [id, entry] of shapes) {
           if (entry.layerOwnerId === operation.layerOwnerId) shapes.delete(id);
         }
+        for (const [id, entry] of undone) {
+          if (entry.layerOwnerId === operation.layerOwnerId) undone.delete(id);
+        }
         break;
       }
       case 'CLEAR_ALL':
         shapes.clear();
         undone.clear();
+        moves.clear();
+        appliedMoves.clear();
         break;
       case 'UNDO': {
         const target = targetOf(operation.payload);
         const move = target ? moves.get(target) : undefined;
         if (target && move) {
           // Undoing a move puts the shape back where it was; the shape itself stays.
-          const entry = shapes.get(move.target);
+          const store = shapes.has(move.target) ? shapes : undone;
+          const entry = store.get(move.target);
           if (entry && appliedMoves.has(target) && move.layerOwnerId === operation.layerOwnerId) {
-            shapes.set(move.target, { ...entry, shape: move.previous });
+            const shape = move.translation
+              ? translateShape(entry.shape, -move.translation.dx, -move.translation.dy) : move.previous;
+            store.set(move.target, { ...entry, shape });
             appliedMoves.delete(target);
           }
           break;
@@ -324,7 +351,7 @@ function foldDetailed(operations: Operation[]): { shapes: RenderableShape[]; app
         // names someone else's operation.
         if (target && entry && entry.layerOwnerId === operation.layerOwnerId) {
           shapes.delete(target);
-          undone.add(target);
+          undone.set(target, entry);
         }
         break;
       }
@@ -332,28 +359,22 @@ function foldDetailed(operations: Operation[]): { shapes: RenderableShape[]; app
         const target = targetOf(operation.payload);
         const move = target ? moves.get(target) : undefined;
         if (target && move) {
-          const entry = shapes.get(move.target);
+          const store = shapes.has(move.target) ? shapes : undone;
+          const entry = store.get(move.target);
           if (entry && !appliedMoves.has(target) && move.layerOwnerId === operation.layerOwnerId) {
-            shapes.set(move.target, { ...entry, shape: move.next });
+            const shape = move.translation
+              ? translateShape(entry.shape, move.translation.dx, move.translation.dy) : move.next;
+            if (move.translation) move.translation = shapeTranslationDelta(entry.shape, shape) ?? move.translation;
+            store.set(move.target, { ...entry, shape });
             appliedMoves.add(target);
           }
           break;
         }
-        if (!target || !undone.has(target)) break;
-        const original = ordered.find((candidate) => candidate.operationId === target);
+        if (!target) break;
+        const original = undone.get(target);
         if (original && original.layerOwnerId === operation.layerOwnerId) {
-          const interactive=interactiveStates.get(target);
-          if(interactive) { shapes.set(target,interactive); undone.delete(target); break; }
-          const shape = latestShape(ordered, target) ?? parseShape(original.payload);
-          if (shape) {
-            shapes.set(target, {
-              operationId: target,
-              layerOwnerId: original.layerOwnerId,
-              sequence: original.sequence,
-              shape,
-            });
-            undone.delete(target);
-          }
+          shapes.set(target, interactiveStates.get(target) ?? original);
+          undone.delete(target);
         }
         break;
       }

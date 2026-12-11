@@ -1,4 +1,4 @@
-import { request, requestBlob } from './client';
+import { ApiRequestError, request, requestBlob, requestForm } from './client';
 import { parseInteractiveSpec, type InteractiveSpec } from '../features/online-classes/interactiveTemplates';
 
 export interface KolinContext {
@@ -174,6 +174,15 @@ const base = (classId: string) => `/online-classes/${encodeURIComponent(classId)
 const worksheetPath = (classId: string, id: string) => `${base(classId)}/worksheets/${encodeURIComponent(id)}`;
 
 export const kolinApi = {
+  /** A private voice note, never a room message or a published media track. */
+  transcribe: async (classId: string, audio: File): Promise<string> => {
+    const form = new FormData();
+    form.append('audio', audio);
+    const result = await requestForm<{ text: string }>(`${base(classId)}/transcribe`, form);
+    const text = typeof result?.text === 'string' ? result.text.trim() : '';
+    if (!text) throw new ApiRequestError(422, 'EMPTY_TRANSCRIPTION', 'No recognizable speech');
+    return text;
+  },
   pageAnalysisEnabled: (classId: string) =>
     request<{ enabled: boolean }>('GET', `${base(classId)}/page-analyses/enabled`),
   pageAnalysisCandidates: (classId: string) =>

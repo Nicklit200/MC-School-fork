@@ -704,9 +704,9 @@ export function WhiteboardPanel({
     const root = scrollRef.current;
     if (targetType !== 'WHITEBOARD' || !root) return;
     const wheel = (event: WheelEvent) => {
-      // Wheel inside an answer may scroll its own text; normal document wheel
-      // otherwise scrolls the common rail, moving every worksheet/review pair.
-      if ((event.target as Element).closest('.kolin-saved-page__content') && !event.ctrlKey && !event.metaKey) return;
+      // A review is an independent scrollport, including its heading and
+      // expanded solution. Never route its wheel to the document gesture code.
+      if ((event.target as Element).closest('.kolin-saved-page')) return;
       // Page surfaces handle their own wheel. This also covers blank margins
       // around a page without applying the same event twice.
       if ((event.target as Element).closest('.whiteboard__surface')) return;
@@ -1012,6 +1012,11 @@ export function WhiteboardPanel({
     applyDocumentGesture({ scale: 1, anchor: start, pan: { x: end.x - start.x, y: end.y - start.y } });
   };
   const endDocumentPointer = (event: React.PointerEvent<HTMLDivElement>) => {
+    // Review pointers never entered the notebook's gesture state. In particular,
+    // a pen release in a review must not reset an active drawing on the paper.
+    if ((event.target as Element).closest('.kolin-saved-page')
+        && !documentContacts.current.has(event.pointerId) && !gapContacts.current.has(event.pointerId)
+        && !surfacePointers.current.has(event.pointerId) && !penPointers.current.has(event.pointerId)) return;
     if (event.pointerType === 'pen') { lastPenContact.current = Date.now(); penPointers.current.delete(event.pointerId); }
     documentContacts.current.delete(event.pointerId);
     surfacePointers.current.delete(event.pointerId);
@@ -1157,7 +1162,7 @@ export function WhiteboardPanel({
   ) : null;
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
-    if (!annotationAllowed) return;
+    if (!annotationAllowed || (event.target instanceof Element && event.target.closest('.kolin-saved-page'))) return;
     if (event.ctrlKey || event.metaKey) {
       if (event.code !== 'KeyZ' && event.key.toLowerCase() !== 'z') return;
       event.preventDefault();
