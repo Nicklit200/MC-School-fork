@@ -88,6 +88,14 @@ test('the review column keeps its size and place while the workbook zooms, and l
   await expect(card).toContainText('Как решать');
   const box = () => card.evaluate(node => { const rect = node.getBoundingClientRect(); return { x: rect.left, y: rect.top, width: rect.width, height: rect.height }; });
   const fit = await box();
+  // Nothing may lie over the card at the fitted zoom: a neighbouring page's
+  // card once covered it with its own background, leaving the panel empty.
+  const clip = { x: fit.x + 4, y: fit.y + 4, width: fit.width - 8, height: 60 };
+  const shown = await page.screenshot({ clip });
+  await card.evaluate(node => { node.style.visibility = 'hidden'; });
+  const hidden = await page.screenshot({ clip });
+  await card.evaluate(node => { node.style.visibility = ''; });
+  expect(shown.equals(hidden)).toBe(false);
   // In the middle of a pinch, with the fingers still down.
   const session = await page.context().newCDPSession(page);
   const contacts = distance => [{ x: 400 - distance / 2, y: 430, id: 1 }, { x: 400 + distance / 2, y: 430, id: 2 }];
