@@ -298,3 +298,64 @@ test('a ring shows the eraser at its real width under the pointer', async ({ pag
   await expect(ring).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+const savedOps = (page, type) => page.evaluate(kind => window.boardLevelsFixture.saved.filter(entry => entry.operationType === kind).map(entry => JSON.parse(entry.payload)), type);
+
+test('a second press on a label opens it for rewriting with its style, and saves the change in place', async ({ page }) => {
+  const errors = await openBoard(page);
+  await moreTool(page, 'Текст');
+  await page.mouse.click(520, 400);
+  const input = page.locator('.whiteboard__text-input');
+  await expect(input).toBeVisible();
+  await page.keyboard.type('Hello world');
+  await page.keyboard.press('Control+Enter');
+  await expect(input).toHaveCount(0);
+  await expect.poll(() => savedOps(page, 'ADD').then(list => list.length)).toBe(1);
+  const [added] = await savedOps(page, 'ADD');
+
+  await page.keyboard.press('KeyV');
+  await page.mouse.dblclick(540, 402);
+  await expect(input).toBeVisible();
+  await expect(input).toHaveValue('Hello world');
+  // The same settings as for a new text, showing this label's own style.
+  const size = page.getByLabel('Размер текста / Schriftgröße');
+  await expect(size).toBeVisible();
+  await expect(size).toHaveValue('24');
+  await size.fill('40');
+  await expect(input).toBeVisible();
+  await input.click();
+  await input.press('Control+a');
+  await page.keyboard.type('Bye');
+  await page.keyboard.press('Control+Enter');
+  await expect(input).toHaveCount(0);
+  await expect.poll(() => savedOps(page, 'UPDATE').then(list => list.length)).toBe(1);
+  const [updated] = await savedOps(page, 'UPDATE');
+  expect(updated.text).toBe('Bye');
+  expect(updated.size).toBeCloseTo(40 / 800, 5);
+  expect(updated.x).toBe(added.x);
+  expect(updated.y).toBe(added.y);
+  expect(updated.targetOperationId).toBeTruthy();
+  // The borrowed text tool is handed back.
+  await expect(size).toHaveCount(0);
+  expect(await savedOps(page, 'ADD')).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test('dragging the select tool over empty paper selects everything the band touches', async ({ page }) => {
+  const errors = await openBoard(page);
+  await page.keyboard.press('KeyP');
+  await drag(page, { x: 420, y: 360 }, { x: 480, y: 380 });
+  await drag(page, { x: 560, y: 420 }, { x: 620, y: 440 });
+  await drag(page, { x: 480, y: 620 }, { x: 540, y: 640 });
+  await expect.poll(() => savedOps(page, 'ADD').then(list => list.length)).toBe(3);
+  await page.keyboard.press('KeyV');
+  // A band around the first two strokes only.
+  await drag(page, { x: 390, y: 330 }, { x: 650, y: 470 });
+  // Dragging one of them moves both.
+  await drag(page, { x: 450, y: 370 }, { x: 450, y: 520 });
+  await expect.poll(() => savedOps(page, 'UPDATE').then(list => list.length)).toBe(2);
+  // And Delete removes both, leaving the third.
+  await page.keyboard.press('Delete');
+  await expect.poll(() => savedOps(page, 'UNDO').then(list => list.length)).toBe(2);
+  expect(errors).toEqual([]);
+});

@@ -12,6 +12,7 @@ import { useAnnotationBoard } from './useAnnotationBoard';
 import { useClassEvents } from './useClassEvents';
 import { useHostUserId } from './useHostUserId';
 import { toLiveShape, useLiveStrokes } from './useLiveStrokes';
+import type { Shape } from './annotations';
 import { canPreviewBoard, useBoardPreview } from './boardPreview';
 import { TILE_LEVEL, pageLevel } from './pdfDocument';
 import { usePdfPage } from './usePdf';
@@ -55,6 +56,9 @@ export interface WhiteboardPageSurfaceProps {
   tool: Tool;
   settings: ToolSettings;
   textSettings: ToolSettings;
+  /** A saved label is being rewritten: the toolbar shows and edits its style. */
+  onTextEditStart?: (shape: Shape) => void;
+  onTextEditEnd?: () => void;
   eraserMode: EraserMode;
   inputMode: InputMode;
   view: PageView;
@@ -97,6 +101,8 @@ export const WhiteboardPageSurface = forwardRef<PageSurfaceHandle, WhiteboardPag
   tool,
   settings,
   textSettings,
+  onTextEditStart,
+  onTextEditEnd,
   eraserMode,
   inputMode,
   view,
@@ -322,6 +328,8 @@ export const WhiteboardPageSurface = forwardRef<PageSurfaceHandle, WhiteboardPag
         onCommit={(shape, strokeId) => board.addShape(shape, strokeId)}
         onEraseShape={(id) => void board.eraseShape(id)}
         onMoveShape={(id, shape) => void board.moveShape(id, shape)}
+        onTextEditStart={onTextEditStart}
+        onTextEditEnd={onTextEditEnd}
         onLaserMove={selected && !personal && !camera ? onLaser : undefined}
       />
     </div>

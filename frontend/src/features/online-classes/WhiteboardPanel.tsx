@@ -11,6 +11,8 @@ import {
   DEFAULT_TOOL_SETTINGS,
   type ToolSettings,
 } from './boardTools';
+import type { Shape } from './annotations';
+import { clampTextSize, resolveTextFont, shapeTextSizePx } from './textStyles';
 import {
   addPage,
   clampZoom,
@@ -1106,6 +1108,29 @@ export function WhiteboardPanel({
       return next;
     });
 
+  // A saved label opened for rewriting borrows the text tool: its own style is
+  // shown in the settings and can be changed there, then everything is put back.
+  const textEditReturn = useRef<{ tool: Tool; text: ToolSettings } | null>(null);
+  const [rewritingText, setRewritingText] = useState(false);
+  const startTextEdit = (shape: Shape) => {
+    textEditReturn.current ??= { tool, text: toolSettings.text };
+    setToolSettings((current) => ({ ...current, text: { ...current.text,
+      color: shape.color ?? current.text.color,
+      font: resolveTextFont(shape.font).value,
+      fontSize: clampTextSize(shapeTextSizePx(shape.size)),
+      bold: Boolean(shape.bold) } }));
+    setTool('text');
+    setRewritingText(true);
+  };
+  const endTextEdit = () => {
+    const back = textEditReturn.current;
+    textEditReturn.current = null;
+    setRewritingText(false);
+    if (!back) return;
+    setToolSettings((current) => ({ ...current, text: back.text }));
+    setTool(back.tool);
+  };
+
   const hostButtons = isHost ? (
     <>
       <button
@@ -1158,6 +1183,7 @@ export function WhiteboardPanel({
           onToolChange={setTool}
           settings={toolSettings}
           onSettingsChange={updateSettings}
+          settingsPinned={rewritingText}
           eraserMode={eraserMode}
           onEraserModeChange={setEraserMode}
           inputMode={inputMode}
@@ -1251,6 +1277,7 @@ export function WhiteboardPanel({
               classId={classId} actorId={actorId} isHost={isHost} targetType={targetType} targetId={targetId} pageIndex={index}
               pdfDocument={pdfDocument} sourceAspect={sourceAspect} liveBackground={cameraBackground}
               tool={compactPreview ? 'pan' : tool} settings={settingsOf} textSettings={toolSettings.text} eraserMode={eraserMode} inputMode={inputMode}
+              onTextEditStart={startTextEdit} onTextEditEnd={endTextEdit}
               view={displayedPageView(index)} onViewChange={next => changePageView(next, index)}
               viewScope={studentFollowRequested ? 'pupil' : compactPreview ? 'overview' : 'focused'}
               onDocumentGesture={continuous ? applyDocumentGesture : undefined}

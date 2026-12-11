@@ -38,6 +38,8 @@ interface Props {
   ariaLabel?: string;
   clearLabel?: string;
   colorPopoverClassName?: string;
+  /** Keep the tool's settings open, e.g. while a label on the board is being rewritten. */
+  settingsPinned?: boolean;
 }
 
 const MAIN_TOOLS: Tool[] = ['pan', 'pen', 'erase', 'highlighter'];
@@ -56,9 +58,10 @@ const COLOR_DOT_TOOLS: Tool[] = ['pen', 'highlighter'];
 /** One compact island with contextual tool settings below it. */
 export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, eraserMode, onEraserModeChange,
   inputMode, onInputModeChange, canUndo, canRedo, onUndo, onRedo, onClearMine, hostActions, sharedActions, fileAction, onAddPage, addPageDisabled, primaryActions,
-  availableTools, eraserModes = ['partial', 'stroke'], ariaLabel, clearLabel, colorPopoverClassName }: Props) {
+  availableTools, eraserModes = ['partial', 'stroke'], ariaLabel, clearLabel, colorPopoverClassName, settingsPinned = false }: Props) {
   const { t, language } = useI18n();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpenState, setMenuOpen] = useState(false);
+  const menuOpen = menuOpenState || settingsPinned;
   const [moreOpen, setMoreOpen] = useState(false);
   const [fileOpen, setFileOpen] = useState(false);
   const [fileMenuRight, setFileMenuRight] = useState(0);

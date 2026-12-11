@@ -159,6 +159,9 @@ interface Props {
   pageKey?: string;
   onEraseShape?: (operationId: string) => void;
   onMoveShape?: (operationId: string, shape: Shape) => void;
+  /** A saved label was opened for editing; the parent shows its style in the text settings. */
+  onTextEditStart?: (shape: Shape) => void;
+  onTextEditEnd?: () => void;
   onLaserMove?: (point: { x: number; y: number }) => void;
   /** The stroke being drawn changed; `null` once the pen is up or it was cancelled. */
   onDraftChange?: (shape: Shape | null, strokeId?: string, finished?: boolean) => void;
@@ -209,6 +212,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     pageKey = 'default',
     onEraseShape,
     onMoveShape,
+    onTextEditStart,
+    onTextEditEnd,
     onLaserMove,
     onDraftChange,
   },
@@ -400,9 +405,19 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   const onCommitRef = useRef(onCommit);
   onCommitRef.current = onCommit;
   const pendingOnPage = useMemo(() => pendingInk.filter((entry) => entry.page === pageKey), [pendingInk, pageKey]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIdsState] = useState<string[]>([]);
+  const selectedIdsRef = useRef<string[]>([]);
+  const setSelectedIds = (ids: string[]) => { selectedIdsRef.current = ids; setSelectedIdsState(ids); };
   const [dragDelta, setDragDelta] = useState<{ dx: number; dy: number } | null>(null);
-  const [textEdit, setTextEdit] = useState<{ px: Point; nx: number; ny: number } | null>(null);
+  // The select tool dragged over empty paper: a rubber band, in page coordinates.
+  type Marquee = { from: { x: number; y: number }; to: { x: number; y: number } };
+  const [marquee, setMarqueeState] = useState<Marquee | null>(null);
+  const marqueeRef = useRef<Marquee | null>(null);
+  const setMarquee = (next: Marquee | null) => { marqueeRef.current = next; setMarqueeState(next); };
+  const lastSelectTap = useRef<{ id: string; at: number } | null>(null);
+  /** `id` is set while an existing label is being rewritten instead of a new one typed. */
+  const [textEdit, setTextEdit] = useState<{ px: Point; nx: number; ny: number; id?: string; initial?: string } | null>(null);
+  const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
   const textPixelsRef = useRef(24);
   // A ring the size of the pen or eraser under a mouse or hovering stylus, so
   // its width and place are visible before it touches. Moved directly in the
@@ -453,7 +468,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   const [ownLaser, setOwnLaser] = useState<{ x: number; y: number } | null>(null);
   const ownLaserTimer = useRef<number | undefined>(undefined);
   const lastSample = useRef(0);
-  const dragStart = useRef<{ point: { x: number; y: number }; id: string } | null>(null);
+  const dragStart = useRef<{ point: { x: number; y: number }; ids: string[] } | null>(null);
   const dragDeltaRef = useRef<{ dx: number; dy: number } | null>(null);
 
   // Latest values for the long-lived gesture controller and its callbacks.
@@ -676,6 +691,13 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       return;
     }
     if (active === 'text') {
+      // A box that is still open is kept, not thrown away by the next click.
+      if (textEditRef.current && textAreaRef.current) {
+        const rewriting = Boolean(textEditRef.current.id);
+        commitText(textAreaRef.current.value);
+        // Leaving a rewritten label is the end of it, not the start of a new one.
+        if (rewriting) return;
+      }
       // The click marks the middle of the first letter, not the corner of a box.
       // (A turned notebook camera keeps the plain corner: its text is not upright.)
       const size = live.current.projection ? 0 : textPixelsRef.current;
@@ -686,11 +708,30 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     }
     if (active === 'select') {
       const hit = shapeAt(live.current.shapes, point, HIT_TOLERANCE, aspectOfBoard());
-      setSelectedId(hit?.operationId ?? null);
+      const now = performance.now(), last = lastSelectTap.current;
+      lastSelectTap.current = hit ? { id: hit.operationId, at: now } : null;
+      // Second press on the same label: rewrite it in place.
+      if (hit && hit.shape.kind === 'text' && last?.id === hit.operationId && now - last.at < 450
+        && !live.current.readOnly && !live.current.projection && (!actorId || hit.layerOwnerId === actorId)) {
+        lastSelectTap.current = null;
+        const { viewport: size, sourceAspect: aspect, view: currentView } = live.current;
+        const board = toPixels({ x: hit.shape.x ?? 0, y: hit.shape.y ?? 0 }, size, aspect);
+        setSelectedIds([]);
+        onTextEditStart?.(hit.shape);
+        setTextEdit({ px: { x: board.x * currentView.zoom + currentView.panX, y: board.y * currentView.zoom + currentView.panY },
+          nx: hit.shape.x ?? 0, ny: hit.shape.y ?? 0, id: hit.operationId, initial: hit.shape.text ?? '' });
+        return;
+      }
       if (hit) {
-        dragStart.current = { point, id: hit.operationId };
+        // Pressing one of several selected marks moves them all together.
+        const ids = selectedIdsRef.current.includes(hit.operationId) ? selectedIdsRef.current : [hit.operationId];
+        setSelectedIds(ids);
+        dragStart.current = { point, ids };
         dragDeltaRef.current = { dx: 0, dy: 0 };
         setDragDelta({ dx: 0, dy: 0 });
+      } else {
+        setSelectedIds([]);
+        setMarquee({ from: point, to: point });
       }
       return;
     }
@@ -784,6 +825,10 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       setDragDelta(delta);
       return;
     }
+    if (active === 'select' && marqueeRef.current) {
+      setMarquee({ from: marqueeRef.current.from, to: point });
+      return;
+    }
     if (active === 'erase' && eraser === 'stroke') {
       eraseAt(point);
       return;
@@ -839,15 +884,31 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
 
   const endStroke = () => {
     if (dragStart.current) {
-      const { id } = dragStart.current;
+      const { ids } = dragStart.current;
       const delta = dragDeltaRef.current;
       dragStart.current = null;
       dragDeltaRef.current = null;
       setDragDelta(null);
-      const original = live.current.shapes.find((entry) => entry.operationId === id);
-      if (original && delta && Math.hypot(delta.dx, delta.dy) > 0.002) {
-        onMoveShape?.(id, translateShape(original.shape, delta.dx, delta.dy));
+      if (delta && Math.hypot(delta.dx, delta.dy) > 0.002) {
+        for (const id of ids) {
+          const original = live.current.shapes.find((entry) => entry.operationId === id);
+          if (original) onMoveShape?.(id, translateShape(original.shape, delta.dx, delta.dy));
+        }
       }
+      return;
+    }
+    if (marqueeRef.current) {
+      // Everything the band touches is selected, as on a desktop.
+      const { from, to } = marqueeRef.current;
+      setMarquee(null);
+      const band = { minX: Math.min(from.x, to.x), maxX: Math.max(from.x, to.x), minY: Math.min(from.y, to.y), maxY: Math.max(from.y, to.y) };
+      if (band.maxX - band.minX < 0.004 && band.maxY - band.minY < 0.004) return;
+      const aspect = aspectOfBoard();
+      setSelectedIds(live.current.shapes.filter((entry) => {
+        if (entry.shape.kind === 'erase') return false;
+        const box = shapeBounds(entry.shape, aspect);
+        return box !== null && box.minX <= band.maxX && box.maxX >= band.minX && box.minY <= band.maxY && box.maxY >= band.minY;
+      }).map((entry) => entry.operationId));
       return;
     }
     const finished = draftRef.current;
@@ -873,6 +934,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     dragStart.current = null;
     dragDeltaRef.current = null;
     setDragDelta(null);
+    setMarquee(null);
   };
 
   const applyIntents = (intents: Intent[]) => {
@@ -1135,21 +1197,23 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       spaceHeld.current = true;
       event.preventDefault();
     }
-    if ((event.key === 'Delete' || event.key === 'Backspace') && selectedId && !live.current.readOnly) {
-      onEraseShape?.(selectedId);
-      setSelectedId(null);
+    if ((event.key === 'Delete' || event.key === 'Backspace') && selectedIds.length > 0 && !live.current.readOnly) {
+      for (const id of selectedIds) onEraseShape?.(id);
+      setSelectedIds([]);
     }
-    if (event.key === 'Escape') setSelectedId(null);
+    if (event.key === 'Escape') setSelectedIds([]);
   };
 
   // A tool switch ends any selection: the box only makes sense for 'select'.
   useEffect(() => {
-    if (tool !== 'select') setSelectedId(null);
+    if (tool !== 'select') { setSelectedIds([]); setMarquee(null); }
   }, [tool]);
   // A page flip or a delete can leave the selection pointing at nothing.
   useEffect(() => {
-    if (selectedId && !shapes.some((entry) => entry.operationId === selectedId)) setSelectedId(null);
-  }, [shapes, selectedId]);
+    if (selectedIds.some((id) => !shapes.some((entry) => entry.operationId === id))) {
+      setSelectedIds(selectedIds.filter((id) => shapes.some((entry) => entry.operationId === id)));
+    }
+  }, [shapes, selectedIds]);
 
   // Enter commits and unmounts the box, and some browsers then fire blur on the
   // removed input; the ref makes the second call see "nothing being edited".
@@ -1159,7 +1223,20 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     const edit = textEditRef.current;
     textEditRef.current = null;
     setTextEdit(null);
+    // Back to the board, so tool keys and Ctrl+Z work right after typing.
+    if (edit && document.activeElement === textAreaRef.current) containerRef.current?.focus({ preventScroll: true });
     const text = value.trim();
+    if (edit?.id) {
+      // Rewriting a saved label: same place, the text and style chosen now.
+      onTextEditEnd?.();
+      const original = live.current.shapes.find((entry) => entry.operationId === edit.id);
+      if (!original || live.current.readOnly) return;
+      if (!text) { onEraseShape?.(edit.id); return; }
+      const next: Shape = { ...original.shape, text: text.slice(0, 500),
+        size: normalizedTextSize(textFontSize), font: textFont, bold: textBold, color };
+      if (JSON.stringify(next) !== JSON.stringify(original.shape)) onMoveShape?.(edit.id, next);
+      return;
+    }
     if (!edit || !text || live.current.readOnly) return;
     commitInk({ kind: 'text', x: edit.nx, y: edit.ny, text: text.slice(0, 500),
       size: normalizedTextSize(textFontSize), font: textFont, bold: textBold, color });
@@ -1168,8 +1245,26 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   // The board takes focus back right after the pointer goes down, which would
   // blur a box focused on mount and close it empty. Focusing a frame later wins.
   const focusTextInput = useCallback((element: HTMLTextAreaElement | null) => {
-    if (element) window.requestAnimationFrame(() => element.focus());
+    textAreaRef.current = element;
+    if (element) window.requestAnimationFrame(() => {
+      element.focus();
+      // A label opened for rewriting starts fully selected, ready to be replaced.
+      if (textEditRef.current?.id) element.select();
+    });
   }, []);
+  // Choosing a font, size or colour in the toolbar takes focus from the box.
+  // That is not "done typing": the press is remembered so blur can tell.
+  const toolbarPress = useRef(0);
+  useEffect(() => {
+    if (!textEdit) return;
+    const press = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest('.board-toolbar, .board-toolbar__color-popover')) {
+        toolbarPress.current = performance.now();
+      }
+    };
+    document.addEventListener('pointerdown', press, true);
+    return () => document.removeEventListener('pointerdown', press, true);
+  }, [textEdit]);
 
   const flatten = (points: [number, number][]) =>
     points.flatMap(([x, y]) => {
@@ -1286,20 +1381,40 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     const id = entry.id.slice(entry.id.lastIndexOf(':') + 1);
     return !savedStrokeIds.has(id);
   });
-  const selectedShape = selectedId ? shapes.find((entry) => entry.operationId === selectedId) : undefined;
-  const movedShape =
-    selectedShape && dragDelta ? translateShape(selectedShape.shape, dragDelta.dx, dragDelta.dy) : null;
-  const selectionBounds = (movedShape ?? selectedShape?.shape) && shapeBounds(movedShape ?? selectedShape!.shape);
+  const selectedKey = selectedIds.join(',');
+  const selectionBox = letterbox(sceneViewport, sceneAspect);
+  const boardAspect = selectionBox.height > 0 ? selectionBox.width / selectionBox.height : 1;
+  const shownSelected = useMemo(() => {
+    const picked = new Map<string, Shape>();
+    for (const entry of shapes) {
+      if (!selectedIds.includes(entry.operationId)) continue;
+      picked.set(entry.operationId, dragDelta ? translateShape(entry.shape, dragDelta.dx, dragDelta.dy) : entry.shape);
+    }
+    return picked;
+  }, [shapes, selectedKey, dragDelta]);
+  const selectionBounds = useMemo(() => {
+    let all: ReturnType<typeof shapeBounds> = null;
+    for (const shape of shownSelected.values()) {
+      const box = shapeBounds(shape, boardAspect);
+      if (!box) continue;
+      all = all ? { minX: Math.min(all.minX, box.minX), minY: Math.min(all.minY, box.minY),
+        maxX: Math.max(all.maxX, box.maxX), maxY: Math.max(all.maxY, box.maxY) } : box;
+    }
+    return all;
+  }, [shownSelected, boardAspect]);
+  const editedTextId = textEdit?.id;
 
   // The saved sheet does not need a complete Perfect Freehand repaint for
   // every 16-ms local Pencil sample or incoming live preview. Reuse the
   // stable Konva nodes until the durable operations or page geometry change.
   const pendingKey = pendingOnPage.map((entry) => entry.id).join(',');
-  const savedInkNodes = useMemo(() => shapes.filter((entry) => !pendingIds.has(entry.operationId)).map((entry) =>
-    entry.operationId === selectedId && movedShape
-      ? renderShape(entry.operationId, movedShape, true)
-      : renderShape(entry.operationId, entry.shape),
-  ), [shapes, pendingKey, selectedId, movedShape, sceneViewport.width, sceneViewport.height, sceneAspect]);
+  const savedInkNodes = useMemo(() => shapes
+    // The label being rewritten is shown by its text box, not twice.
+    .filter((entry) => !pendingIds.has(entry.operationId) && entry.operationId !== editedTextId).map((entry) =>
+      dragDelta && shownSelected.has(entry.operationId)
+        ? renderShape(entry.operationId, shownSelected.get(entry.operationId)!, true)
+        : renderShape(entry.operationId, entry.shape),
+    ), [shapes, pendingKey, shownSelected, dragDelta, editedTextId, sceneViewport.width, sceneViewport.height, sceneAspect]);
   // A stroke that is still being saved is drawn from this local copy. Once the
   // board has listed it and then no longer does, it was undone or erased: it
   // must disappear now, not when the server answers.
@@ -1408,6 +1523,17 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
               dash={[6 / view.zoom, 4 / view.zoom]}
             />
           )}
+          {marquee && (
+            <Rect
+              x={toPixels({ x: Math.min(marquee.from.x, marquee.to.x), y: Math.min(marquee.from.y, marquee.to.y) }, sceneViewport, sceneAspect).x}
+              y={toPixels({ x: Math.min(marquee.from.x, marquee.to.x), y: Math.min(marquee.from.y, marquee.to.y) }, sceneViewport, sceneAspect).y}
+              width={Math.abs(marquee.to.x - marquee.from.x) * backgroundBox.width}
+              height={Math.abs(marquee.to.y - marquee.from.y) * backgroundBox.height}
+              fill="rgba(3, 83, 164, 0.12)"
+              stroke="#0353a4"
+              strokeWidth={1 / view.zoom}
+            />
+          )}
           {ownLaser && (
             <Circle
               x={toPixels(ownLaser, sceneViewport, sceneAspect).x}
@@ -1461,6 +1587,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       <div ref={brushRef} className="whiteboard__brush" aria-hidden="true" hidden />
       {textEdit && (
         <textarea
+          key={textEdit.id ?? 'new'}
+          defaultValue={textEdit.initial}
           ref={focusTextInput}
           className="whiteboard__text-input"
           style={{ left: (textPosition?.x ?? 0) - TEXT_BOX_INSET_X, top: (textPosition?.y ?? 0) - TEXT_BOX_INSET_Y, color,
@@ -1476,10 +1604,20 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
           maxLength={500}
           onKeyDown={(event) => {
             if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') commitText(event.currentTarget.value);
-            if (event.key === 'Escape') setTextEdit(null);
+            if (event.key === 'Escape') {
+              if (textEdit.id) onTextEditEnd?.();
+              textEditRef.current = null;
+              setTextEdit(null);
+              containerRef.current?.focus({ preventScroll: true });
+            }
             event.stopPropagation();
           }}
-          onBlur={(event) => commitText(event.currentTarget.value)}
+          onBlur={(event) => {
+            const next = event.relatedTarget;
+            if (performance.now() - toolbarPress.current < 500
+              || (next instanceof Element && next.closest('.board-toolbar, .board-toolbar__color-popover'))) return;
+            commitText(event.currentTarget.value);
+          }}
         />
       )}
     </div>
