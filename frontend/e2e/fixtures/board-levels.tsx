@@ -7,6 +7,7 @@ import { Room } from 'livekit-client';
 import Konva from 'konva';
 import { I18nProvider } from '../../src/i18n/I18nContext';
 import { onlineClassesApi } from '../../src/api/onlineClasses';
+import { kolinApi } from '../../src/api/kolin';
 import { WhiteboardPanel } from '../../src/features/online-classes/WhiteboardPanel';
 import { BoardPreviewContext } from '../../src/features/online-classes/boardPreview';
 import { openPdf, type PdfDoc } from '../../src/features/online-classes/pdfDocument';
@@ -50,6 +51,10 @@ function samplePdf(): ArrayBuffer {
   return new TextEncoder().encode(body).buffer as ArrayBuffer;
 }
 
+const reviews = new URLSearchParams(location.search).get('reviews') === '1';
+kolinApi.savedPageAnalyses = async () => [] as never;
+kolinApi.pageSolutions = async () => [1, 2, 3].map(pageNumber => ({ pageNumber,
+  text: `## Задание ${pageNumber}\n1. $(-3)^2 = 9$\n2. $4 \\cdot 5 = 20$\n\n✅ Ответ: $\\frac{52}{2} = 26$` })) as never;
 const renders: string[] = [];
 Object.assign(window, { boardLevelsKonva: Konva, boardLevelsFixture: {
   renders,
@@ -72,7 +77,8 @@ function Fixture() {
   }, []);
   return <BoardPreviewContext.Provider value={pilot}>
     <div className="online-class-room online-class-room--original-v3" style={{ position: 'fixed', inset: 0 }}>
-      {document && <WhiteboardPanel classId="levels-fixture" actorId="levels-teacher" isHost document={document} />}
+      {document && <WhiteboardPanel classId="levels-fixture" actorId="levels-teacher" isHost document={document}
+        {...(reviews ? { targetId: 'personal-workbook-pupil', automaticPageAnalysisEnabled: true } : {})} />}
     </div>
   </BoardPreviewContext.Provider>;
 }

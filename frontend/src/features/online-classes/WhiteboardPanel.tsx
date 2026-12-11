@@ -264,6 +264,7 @@ export function WhiteboardPanel({
    * about the fingers. Recomputed from the current layout on every call, so a
    * commit in the middle of a spring-back does not make the page jump.
    */
+  const fixedReviews = useRef(false);
   const paintRail = useCallback(() => {
     const rail = railRef.current, root = scrollRef.current;
     if (!rail || !root) return;
@@ -281,6 +282,22 @@ export function WhiteboardPanel({
       value = overshootRailTransform(value, band.scale, band.anchor, { x: rect.left - applied.x, y: rect.top - applied.y });
     }
     railTransform.current = value;
+    if (fixedReviews.current) {
+      // The review column is interface: undo the rail's preview transform for
+      // each card, so it keeps its place and size while the paper zooms.
+      const origin = (element: HTMLElement | null) => {
+        let x = 0, y = 0;
+        for (let node = element; node; node = node.offsetParent as HTMLElement | null) { x += node.offsetLeft; y += node.offsetTop; }
+        return { x, y };
+      };
+      const still = value.scale === 1 && value.x === 0 && value.y === 0, start = still ? null : origin(rail);
+      for (const card of rail.querySelectorAll<HTMLElement>('.kolin-saved-page--inline')) {
+        if (!start) { card.style.transform = ''; card.style.transformOrigin = ''; continue; }
+        const place = origin(card), x = place.x - start.x, y = place.y - start.y, inverse = 1 / value.scale;
+        card.style.transformOrigin = '0 0';
+        card.style.transform = `translate(${x * (inverse - 1) - value.x * inverse}px, ${y * (inverse - 1) - value.y * inverse}px) scale(${inverse})`;
+      }
+    }
     if (value.scale === 1 && value.x === 0 && value.y === 0) {
       const transformed = rail.style.transform !== '';
       rail.style.transform = ''; rail.style.transformOrigin = ''; rail.style.willChange = '';
@@ -543,6 +560,8 @@ export function WhiteboardPanel({
   }, [continuous, locked, active, classId, targetType, targetId, cancelDocumentFrame]);
   const layoutWidth = studentView?.layout === 'continuous' ? studentView.viewport.width : pageWidth;
   const layoutHeight = studentView?.layout === 'continuous' ? Math.max(1, Math.round(studentView.viewport.height * .92)) : pageHeight;
+  const fixedReviewColumn = boardPilot && continuous && showPageAnalysis && !compactPreview;
+  fixedReviews.current = fixedReviewColumn;
   const reviewGap = showPageAnalysis ? compactPreview ? 8 : 12 : 0;
   const compactColumns = compactPreview && showPageAnalysis
     ? compactPageReviewColumns(layoutWidth, layoutHeight, A4_PORTRAIT_ASPECT, reviewGap)
@@ -714,6 +733,8 @@ export function WhiteboardPanel({
         remoteDocumentView.current = { value: { ...documentViewRef.current, zoom: documentZoomRef.current }, page: pagesRef.current.current };
       }
       fitViewport.current = viewport;
+      // The fixed review column is as tall as the visible area at most.
+      element.style.setProperty('--kolyn-view-height', `${viewport.height}px`);
       if (element.clientHeight > 0) setPageHeight(Math.max(1, Math.round(viewport.height * .92)));
       if (element.clientWidth > 0) setPageWidth(Math.max(1, viewport.width));
     };
@@ -1110,7 +1131,7 @@ export function WhiteboardPanel({
   };
 
   return (
-    <section className={`whiteboard school-islands-board whiteboard--original-v3${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showPageAnalysis ? ' whiteboard--page-reviews' : ''}${fitPageWidth ? ' whiteboard--fit-width' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}>
+    <section className={`whiteboard school-islands-board whiteboard--original-v3${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showPageAnalysis ? ' whiteboard--page-reviews' : ''}${fitPageWidth ? ' whiteboard--fit-width' : ''}${fixedReviewColumn ? ' whiteboard--fixed-reviews' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}>
       <div className="whiteboard__topline">
       {annotationAllowed && (
         <BoardToolbar
@@ -1202,6 +1223,7 @@ export function WhiteboardPanel({
             style={continuous || showPageAnalysis ? {
               ...(continuous ? { width: (Math.max(basePageSizes[index].width, compactColumns?.paperWidth ?? 0) + reviewExtra) * displayedDocumentZoom, height: basePageSizes[index].height * displayedDocumentZoom } : {}),
               ...(showPageAnalysis ? { '--kolyn-review-width': `${reviewWidth * (continuous ? displayedDocumentZoom : 1)}px`,
+                '--kolyn-review-fixed': `${reviewWidth}px`,
                 '--kolyn-review-gap': `${reviewGap * (continuous ? displayedDocumentZoom : 1)}px` } : {}),
             } as CSSProperties : undefined}>
             {(visitedPages.has(index) || index === pages.current) && <WhiteboardPageSurface
