@@ -58,6 +58,8 @@ export function TrialGuestJoinPage() {
       const joined = await trialInvitationsApi.join(token, name.trim(), grade ? Number(grade) : undefined);
       // Scope to this tab: never replace the teacher/parent login in localStorage.
       setSessionAccessToken(joined.auth.accessToken);
+      // Lets the lesson send the guest back here if the short classroom access runs out.
+      sessionStorage.setItem('mc.trial.joinPath', window.location.pathname);
       setUser(joined.auth.user);
       navigate('/online-classes/' + encodeURIComponent(joined.classId), { replace: true, state: { trialMedia: choice, trialClassId: joined.classId } });
     } catch (cause) {

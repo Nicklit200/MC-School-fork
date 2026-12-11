@@ -1,0 +1,10 @@
+.session-expired { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: 16px; background: rgba(15, 23, 42, .62); }
+.session-expired__card { width: min(380px, 100%); padding: 22px; border-radius: 14px; background: #fff; color: #1f2933; box-shadow: 0 20px 60px rgba(15, 23, 42, .35); }
+.session-expired__card h2 { margin: 0 0 8px; font-size: 20px; }
+.session-expired__card p { margin: 0 0 14px; font-size: 14px; line-height: 1.45; }
+.session-expired__card form { display: grid; gap: 10px; }
+.session-expired__card label { display: grid; gap: 4px; font-size: 13px; }
+.session-expired__card input { padding: 10px 12px; border: 1px solid #cbd2d9; border-radius: 8px; font-size: 16px; }
+.session-expired__card button { padding: 11px 14px; border: 0; border-radius: 8px; background: #df6835; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+.session-expired__card button:disabled { opacity: .6; cursor: default; }
+.session-expired__error { color: #b42318; margin: 0; }
