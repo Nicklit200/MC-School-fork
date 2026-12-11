@@ -35,7 +35,7 @@ services:
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
-      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-1440}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-43200}
       # Refuse to start if the insecure built-in dev secret is used in production.
       JWT_FAIL_ON_INSECURE_SECRET: "true"
       # Public origin(s); also used for email activation/login links.

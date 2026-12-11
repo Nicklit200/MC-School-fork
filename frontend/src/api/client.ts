@@ -65,6 +65,7 @@ let accessToken: string | null =
 export function setAccessToken(token: string | null): void {
   sessionStorage.removeItem(SESSION_ACCESS_TOKEN_KEY);
   accessToken = token;
+  sessionLost = false;
   if (token) localStorage.setItem(ACCESS_TOKEN_KEY, token);
   else localStorage.removeItem(ACCESS_TOKEN_KEY);
 }
@@ -74,6 +75,7 @@ export function setSessionAccessToken(token: string | null): void {
   if (token) sessionStorage.setItem(SESSION_ACCESS_TOKEN_KEY, token);
   else sessionStorage.removeItem(SESSION_ACCESS_TOKEN_KEY);
   accessToken = token ?? localStorage.getItem(ACCESS_TOKEN_KEY);
+  sessionLost = false;
 }
 
 export function getAccessToken(): string | null { return accessToken; }
@@ -153,6 +155,35 @@ export function startAccessTokenRenewal(): () => void {
   return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', shown); };
 }
 
+
+/** Sent on window once the server no longer accepts this tab's sign-in. */
+export const SESSION_EXPIRED_EVENT = 'mc-session-expired';
+let sessionLost = false;
+let checkingSession: Promise<void> | null = null;
+
+export function isSessionLost(): boolean { return sessionLost; }
+
+/**
+ * Called for a 401 on a signed-in request. One request refused is not proof:
+ * a guest is refused outside its lesson, and another tab may hold a newer
+ * token. Only when the server refuses this token for the account itself is
+ * the sign-in reported as over, once.
+ */
+function noteUnauthorized(path: string, sent: string | null): void {
+  if (!sent || sessionLost || checkingSession || path.startsWith('/auth/')) return;
+  if (sent !== accessToken) return; // a newer token is already in use
+  const stored = localStorage.getItem(ACCESS_TOKEN_KEY);
+  if (!sessionStorage.getItem(SESSION_ACCESS_TOKEN_KEY) && stored && stored !== sent) { accessToken = stored; return; }
+  checkingSession = (async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/auth/me`, { headers: { Authorization: `Bearer ${sent}` } });
+      if (response.status !== 401 || sent !== accessToken) return;
+      sessionLost = true;
+      window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+    } catch { /* offline is not an expired sign-in */ }
+  })().finally(() => { checkingSession = null; });
+}
+
 function authHeaders(): Record<string, string> { return accessToken ? { Authorization: `Bearer ${accessToken}` } : {}; }
 
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -171,6 +202,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
     let payload: any;
     try { payload = text ? JSON.parse(text) : undefined; }
     catch (error) { if (response.ok) throw error; }
+    if (response.status === 401) noteUnauthorized(path, headers.Authorization?.slice(7) ?? null);
     if (!response.ok) throw new ApiRequestError(response.status, payload?.errorCode ?? 'UNKNOWN', payload?.message ?? response.statusText);
     return payload as T;
   } finally {

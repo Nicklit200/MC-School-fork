@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { AuthProvider } from './auth/AuthContext';
+import { SessionExpiredOverlay } from './auth/SessionExpiredOverlay';
 import { I18nProvider } from './i18n/I18nContext';
 import { installLessonStartFlow } from './lesson-start-flow';
 import { phoneCameraEntryRoute } from './lib/phoneCameraRoute';
@@ -63,6 +64,7 @@ createRoot(document.getElementById('root')!).render(
         <BrowserRouter>
           <App />
         </BrowserRouter>
+        <SessionExpiredOverlay />
       </AuthProvider>
     </I18nProvider>
   </StrictMode>,
