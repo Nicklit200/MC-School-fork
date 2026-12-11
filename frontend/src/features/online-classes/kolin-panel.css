@@ -25,6 +25,13 @@
 .kolin-panel__form textarea { box-sizing:border-box; width:100%; min-width:0; resize:none; padding:10px; border:1px solid var(--v3-edge); border-radius:8px; background:var(--v3-raised); color:var(--v3-text); font:inherit; font-size:13px; line-height:1.4; }
 .kolin-panel__form button,.kolin-panel__error button { min-height:34px; padding:6px 12px; border:1px solid var(--v3-edge); border-radius:8px; background:var(--v3-raised); color:var(--v3-text); font:inherit; font-size:12px; cursor:pointer; }
 .kolin-panel__form button { margin-left:auto; }
+.kolin-panel__voice-controls { display:flex; flex:1 1 auto; gap:6px; align-items:center; flex-wrap:wrap; }
+.kolin-panel__voice-controls button { margin-left:0; }
+.kolin-panel__voice { display:inline-flex; align-items:center; gap:6px; }
+.kolin-panel__voice.is-recording { border-color:#e79b9b; color:#ffd7d7; background:#512e32; }
+.kolin-panel__voice-status { flex:1 0 100%; margin:0; padding:7px 9px; border-radius:6px; background:#3a312b; color:#ffe3d1; font-size:12px; line-height:1.4; }
+.kolin-panel__form > .kolin-panel__error { flex:1 0 100%; margin:0; }
+.kolin-private-mic-lock { display:inline-flex; align-items:center; padding:5px 8px; color:#ffe3d1; font-size:12px; border-radius:6px; background:#3a312b; }
 .kolin-panel button:disabled { opacity:.5; cursor:default; }
 .kolin-worksheet { display:flex; flex-direction:column; gap:10px; min-width:0; margin-top:8px; }
 .kolin-worksheet__summary { display:flex; align-items:center; gap:12px; min-width:0; }
