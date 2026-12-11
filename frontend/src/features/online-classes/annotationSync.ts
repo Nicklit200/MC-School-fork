@@ -133,6 +133,18 @@ export function trackAnnotationWrite<T>(classId: string, operationId: string, re
   return start(classId, state, entry) as Promise<T>;
 }
 
+/**
+ * Resolves once a write of this operation that is still on its way has been
+ * answered (either way); at once when there is none. Lets a follow-up that
+ * names the operation (undoing a stroke the server has not stored yet) reach
+ * the server after it, not before.
+ */
+export function annotationWriteSettled(classId: string, operationId: string,
+                                       options: Pick<AnnotationWriteOptions, 'scope' | 'actorId'>): Promise<void> {
+  const entry = classes.get(classId)?.entries.get(keyOf(operationId, options));
+  return entry?.status === 'pending' ? entry.settled : Promise.resolve();
+}
+
 /** Only the matching server document and actor can confirm an uncertain write. */
 export function confirmAnnotationWrite(classId: string, operationId: string,
   confirmation: { scope?: string; actorId?: string; documentId?: string; operationType?: string; payload?: string } = {}) {

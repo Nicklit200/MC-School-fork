@@ -118,7 +118,7 @@ describe('Perfect Freehand pen', () => {
       expect(bounds(outline).height).toBeCloseTo(0.56);
       if (length >= 3) {
         const original = getStroke(strokePoints.map(([x, y]) => [x * viewport.width, y * viewport.height, 0.1]), {
-          size: 1, thinning: 0.55, smoothing: 0.6, streamline: 0.5, simulatePressure: false, last: true,
+          size: 1, thinning: 0.55, smoothing: 0.5, streamline: 0.1, simulatePressure: false, last: true,
         });
         expect(outline).toEqual(original);
       }
@@ -149,7 +149,7 @@ describe('Perfect Freehand pen', () => {
   it.each([2, 3, 4])('keeps %i-point legacy contours exactly unchanged', (length) => {
     const legacyPoints = points.slice(0, length);
     const original = getStroke(legacyPoints.map(([x, y]) => [x * viewport.width, y * viewport.height]), {
-      size: 8, thinning: 0.55, smoothing: 0.6, streamline: 0.5, simulatePressure: true, last: true,
+      size: 8, thinning: 0.55, smoothing: 0.5, streamline: 0.1, simulatePressure: true, last: true,
     });
     expect(penOutline({ points: legacyPoints, width: 0.008 }, viewport, null)).toEqual(original);
     expect(penOutline({ points: legacyPoints, width: 0.008, pressures: [2] }, viewport, null)).toEqual(original);
@@ -162,7 +162,7 @@ describe('Perfect Freehand pen', () => {
       const pixel = toPixels({ x, y }, viewport, 0.7);
       return [pixel.x, pixel.y, pressures[index]];
     }), {
-      size: 3.36, thinning: 0.55, smoothing: 0.6, streamline: 0.5, simulatePressure: false, last: true,
+      size: 3.36, thinning: 0.55, smoothing: 0.5, streamline: 0.1, simulatePressure: false, last: true,
     });
     expect(penOutline({ points: strokePoints, width: 0.008, pressures }, viewport, 0.7)).toEqual(original);
   });

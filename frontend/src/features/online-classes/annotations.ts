@@ -218,11 +218,24 @@ interface MoveRecord {
 }
 
 /**
+ * Order of writing. Saved operations carry the server's rising sequence. An
+ * operation still being saved has a local negative one (-1, -2, ...): it is
+ * newer than everything saved, and a later one is more negative. Sorting by the
+ * bare number would put unsaved work first and in reverse, so an undo pressed
+ * right after a stroke would pick an older stroke instead of that one.
+ */
+export function byWriteOrder(a: { sequence: number }, b: { sequence: number }): number {
+  const pendingA = a.sequence < 0, pendingB = b.sequence < 0;
+  if (pendingA !== pendingB) return pendingA ? 1 : -1;
+  return pendingA ? b.sequence - a.sequence : a.sequence - b.sequence;
+}
+
+/**
  * Like {@link foldOperations}, and also reports which targeted UPDATEs (moves)
  * are currently in effect, so a move can be undone on its own.
  */
 function foldDetailed(operations: Operation[]): { shapes: RenderableShape[]; appliedMoves: Set<string> } {
-  const ordered = [...operations].sort((a, b) => a.sequence - b.sequence);
+  const ordered = [...operations].sort(byWriteOrder);
   const shapes = new Map<string, RenderableShape>();
   const undone = new Set<string>();
   const moves = new Map<string, MoveRecord>();
@@ -350,7 +363,7 @@ function foldDetailed(operations: Operation[]): { shapes: RenderableShape[]; app
   }
 
   return {
-    shapes: [...shapes.values()].sort((a, b) => a.sequence - b.sequence),
+    shapes: [...shapes.values()].sort(byWriteOrder),
     appliedMoves,
   };
 }
@@ -370,5 +383,5 @@ export function undoableOperations(operations: Operation[], actorId: string): Op
         !(operation.operationType==='UPDATE' && parseShape(operation.payload)?.kind==='interactive') &&
         (visible.has(operation.operationId) || appliedMoves.has(operation.operationId)),
     )
-    .sort((a, b) => a.sequence - b.sequence);
+    .sort(byWriteOrder);
 }

@@ -2,6 +2,14 @@ import { getStrokeOutlinePoints, getStrokePoints, type StrokePoint } from 'perfe
 import { type Shape, type Viewport, letterbox, toPixels } from './annotations';
 
 const PEN_THINNING = 0.55;
+/** Softens only the edge of the ink. */
+const PEN_SMOOTHING = 0.5;
+/**
+ * How far the line may lag behind the pen to look smoother. Kept low on
+ * purpose: the line has to run where the pen went. A high value rounds off
+ * small letters and, when zoomed in, visibly pulls the line away from the tip.
+ */
+const PEN_STREAMLINE = 0.1;
 const TAP_OUTLINE_POINTS = 32;
 const END_NOISE_THRESHOLD = 3;
 
@@ -49,8 +57,8 @@ export function penOutline(
   const options = {
     size,
     thinning: PEN_THINNING,
-    smoothing: 0.6,
-    streamline: 0.5,
+    smoothing: PEN_SMOOTHING,
+    streamline: PEN_STREAMLINE,
     simulatePressure: !hasPressure,
     last: true,
   };

@@ -23,8 +23,13 @@ onlineClassesApi.openAnnotationDocument = async (classId, targetType, targetId, 
   id: `page-${pageIndex}`, classId, targetType, targetId, pageIndex,
 } as never);
 onlineClassesApi.replayAnnotations = async () => [];
-onlineClassesApi.appendAnnotation = async (_classId, documentId, operationId, operationType, payload) =>
-  ({ documentId, operationId, operationType, payload, sequence: 1, actorId: 'levels-teacher' } as never);
+const saved: unknown[] = [];
+onlineClassesApi.appendAnnotation = async (_classId, documentId, operationId, operationType, payload) => {
+  saved.push({ documentId, operationType, payload });
+  const delay = Number(new URLSearchParams(location.search).get('saveDelay')) || 0;
+  if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+  return { documentId, operationId, operationType, payload, sequence: saved.length, actorId: 'levels-teacher', layerOwnerId: 'levels-teacher' } as never;
+};
 
 /** A three-page A4 PDF written by hand: a ruled sheet with small print. */
 function samplePdf(): ArrayBuffer {
@@ -57,6 +62,7 @@ kolinApi.pageSolutions = async () => [1, 2, 3].map(pageNumber => ({ pageNumber,
   text: `## Задание ${pageNumber}\n1. $(-3)^2 = 9$\n2. $4 \\cdot 5 = 20$\n\n✅ Ответ: $\\frac{52}{2} = 26$` })) as never;
 const renders: string[] = [];
 Object.assign(window, { boardLevelsKonva: Konva, boardLevelsFixture: {
+  saved,
   renders,
   /** Images on the page layer of each visible stage: the page itself plus its tiles. */
   images: () => Konva.stages.filter(stage => stage.container().getClientRects().length)

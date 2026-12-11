@@ -58,6 +58,14 @@ const PAGE_UNDERLAY_MAX_WIDTH = 1024;
 /** Refresh the copy once drawing settles, not on every stroke sample. */
 const PAGE_UNDERLAY_DELAY_MS = 400;
 
+/** Shared by the typing box and the drawn text, so one sits exactly on the other. */
+const TEXT_LINE_HEIGHT = 1.22;
+/** Half the width of a typical first letter, in font sizes. */
+const TEXT_FIRST_LETTER_X = 0.3;
+const TEXT_BOX_BORDER = 1;
+const TEXT_BOX_INSET_X = 12;
+const TEXT_BOX_INSET_Y = 10;
+
 export type Tool =
   | 'pen'
   | 'highlighter'
@@ -394,6 +402,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dragDelta, setDragDelta] = useState<{ dx: number; dy: number } | null>(null);
   const [textEdit, setTextEdit] = useState<{ px: Point; nx: number; ny: number } | null>(null);
+  const textPixelsRef = useRef(24);
   const draftRef = useRef<Shape | null>(null);
   const inkStrokeIdRef = useRef<string | null>(null);
   const [ownLaser, setOwnLaser] = useState<{ x: number; y: number } | null>(null);
@@ -622,7 +631,12 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       return;
     }
     if (active === 'text') {
-      setTextEdit({ px: local, nx: point.x, ny: point.y });
+      // The click marks the middle of the first letter, not the corner of a box.
+      // (A turned notebook camera keeps the plain corner: its text is not upright.)
+      const size = live.current.projection ? 0 : textPixelsRef.current;
+      const start = { x: local.x - size * TEXT_FIRST_LETTER_X, y: local.y - size * TEXT_LINE_HEIGHT / 2 };
+      const origin = toPage(start);
+      setTextEdit({ px: start, nx: origin.x, ny: origin.y });
       return;
     }
     if (active === 'select') {
@@ -1189,7 +1203,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
             fontSize={shapeTextSizePx(shape.size, box.height)}
             fontFamily={textStyleFor(shape.font, shape.bold).fontFamily}
             fontStyle={textStyleFor(shape.font, shape.bold).fontStyle}
-            lineHeight={1.22}
+            lineHeight={TEXT_LINE_HEIGHT}
             wrap="word"
             width={Math.max(10, box.width - (origin.x - box.left))}
             fill={stroke}
@@ -1223,16 +1237,30 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       ? renderShape(entry.operationId, movedShape, true)
       : renderShape(entry.operationId, entry.shape),
   ), [shapes, pendingKey, selectedId, movedShape, sceneViewport.width, sceneViewport.height, sceneAspect]);
-  const pendingInkNodes = useMemo(() => pendingOnPage.map((entry) =>
-    renderShape(`pending-${entry.id}`, entry.shape),
-  ), [pendingOnPage, sceneViewport.width, sceneViewport.height, sceneAspect]);
+  // A stroke that is still being saved is drawn from this local copy. Once the
+  // board has listed it and then no longer does, it was undone or erased: it
+  // must disappear now, not when the server answers.
+  const listedPending = useRef(new Set<string>());
+  for (const entry of pendingOnPage) if (savedStrokeIds.has(entry.id)) listedPending.current.add(entry.id);
+  const withdrawnKey = pendingOnPage.filter((entry) => listedPending.current.has(entry.id) && !savedStrokeIds.has(entry.id))
+    .map((entry) => entry.id).join(',');
+  const pendingInkNodes = useMemo(() => {
+    const withdrawn = new Set(withdrawnKey ? withdrawnKey.split(',') : []);
+    return pendingOnPage.filter((entry) => !withdrawn.has(entry.id)).map((entry) =>
+      renderShape(`pending-${entry.id}`, entry.shape));
+  }, [pendingOnPage, withdrawnKey, sceneViewport.width, sceneViewport.height, sceneAspect]);
   // Only the ordinary shared/document board uses a separate transient layer.
   // Camera projection keeps its original three-layer compositing pipeline.
   const separateInkPreviews = !backgroundLive && !projection;
 
   const backgroundBox = letterbox(sceneViewport, sceneAspect);
   const textPosition = textEdit && projection ? notebookRawToScreen({ x: textEdit.nx, y: textEdit.ny }, projection, viewport, view) : textEdit?.px;
-  const textBoxHeight = projection ? letterbox(viewport, projection.aspect).height * view.zoom : backgroundBox.height;
+  // The size the committed text will have on this screen, so the box being
+  // typed into shows it exactly as it will stay: same size, same place.
+  const textPixels = shapeTextSizePx(normalizedTextSize(textFontSize),
+    projection ? letterbox(viewport, projection.aspect).height : backgroundBox.height)
+    * view.zoom * (projection ? 1 : documentScaleY);
+  textPixelsRef.current = textPixels;
 
   return (
     <div
@@ -1366,10 +1394,13 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
         <textarea
           ref={focusTextInput}
           className="whiteboard__text-input"
-          style={{ left: textPosition?.x, top: textPosition?.y, color,
+          style={{ left: (textPosition?.x ?? 0) - TEXT_BOX_INSET_X, top: (textPosition?.y ?? 0) - TEXT_BOX_INSET_Y, color,
+            padding: `${TEXT_BOX_INSET_Y - TEXT_BOX_BORDER}px ${TEXT_BOX_INSET_X - TEXT_BOX_BORDER}px`,
+            borderWidth: TEXT_BOX_BORDER, lineHeight: TEXT_LINE_HEIGHT,
             fontFamily: textStyleFor(textFont, textBold).fontFamily,
             fontWeight: textBold ? 700 : 400,
-            fontSize: Math.max(12, textFontSize * (textBoxHeight / 800)) }}
+            fontSize: textPixels, minHeight: textPixels * TEXT_LINE_HEIGHT + 2 * TEXT_BOX_INSET_Y,
+            minWidth: Math.max(125, textPixels * 6) }}
           aria-label="Text"
           placeholder="Текст / Text..."
           rows={2}

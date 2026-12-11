@@ -138,3 +138,81 @@ test('ready pictures show the page before the PDF is usable, and the sharp level
   await expect.poll(async () => (await images(page)).length, { timeout: 15000 }).toBeGreaterThan(1);
   expect(errors).toEqual([]);
 });
+
+const moreTool = async (page, name) => {
+  await page.getByRole('button', { name: 'Другие инструменты' }).click();
+  await page.locator(`.board-toolbar__more-menu button[aria-label="${name}"]`).click();
+  await page.keyboard.press('Escape');
+};
+const inkShapes = page => page.evaluate(() => {
+  let count = 0;
+  for (const stage of window.boardLevelsKonva.stages) count += stage.find('Shape').filter(node => node.getClassName() === 'Shape').length;
+  return count;
+});
+
+test('undo removes the newest stroke at once, even while it is still being saved', async ({ page }) => {
+  const errors = await openBoard(page, '?saveDelay=1500');
+  await page.getByRole('button', { name: 'Перо' }).click();
+  for (const offset of [0, 60]) {
+    await page.mouse.move(500 + offset, 300);
+    await page.mouse.down();
+    for (let step = 1; step <= 12; step++) await page.mouse.move(500 + offset + step * 6, 300 + step * 5);
+    await page.mouse.up();
+  }
+  await expect.poll(() => inkShapes(page)).toBe(2);
+  const before = Date.now();
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => inkShapes(page), { intervals: [20], timeout: 600 }).toBe(1);
+  expect(Date.now() - before).toBeLessThan(700);
+  // Redo brings the same stroke back, again without waiting for the server.
+  await page.keyboard.press('Control+Shift+z');
+  await expect.poll(() => inkShapes(page), { intervals: [20], timeout: 600 }).toBe(2);
+  // The server receives the undo only after the stroke it names.
+  await expect.poll(() => page.evaluate(() => window.boardLevelsFixture.saved.map(entry => entry.operationType).join(',')), { timeout: 8000 })
+    .toBe('ADD,ADD,UNDO,REDO');
+  expect(errors).toEqual([]);
+});
+
+test('text is typed where it will stay, centred on the click, at any zoom', async ({ page }) => {
+  const errors = await openBoard(page);
+  let first = true;
+  const place = async () => {
+    const click = { x: 560, y: 430 };
+    if (!(await page.locator('.whiteboard__text-input').count()) && first) { await moreTool(page, 'Текст'); first = false; }
+    await page.mouse.click(click.x, click.y);
+    const input = page.locator('.whiteboard__text-input');
+    await expect(input).toBeVisible();
+    const typed = await input.evaluate(node => { const r = node.getBoundingClientRect(), style = getComputedStyle(node);
+      return { x: r.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft), y: r.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop), size: parseFloat(style.fontSize) }; });
+    await page.keyboard.type('Hxg');
+    await page.keyboard.press('Control+Enter');
+    await expect(input).toHaveCount(0);
+    const drawn = await page.evaluate(() => { const out = [];
+      for (const stage of window.boardLevelsKonva.stages) for (const node of stage.find('Text')) { const box = stage.container().getBoundingClientRect(), at = node.getAbsolutePosition();
+        out.push({ x: box.left + at.x, y: box.top + at.y, size: node.fontSize() * node.getAbsoluteScale().y }); }
+      return out.pop(); });
+    return { click, typed, drawn };
+  };
+  const check = ({ click, typed, drawn }) => {
+    // The box shows the text exactly where and how large it is drawn afterwards.
+    expect(Math.abs(typed.x - drawn.x)).toBeLessThan(1.5);
+    expect(Math.abs(typed.y - drawn.y)).toBeLessThan(1.5);
+    expect(Math.abs(typed.size - drawn.size)).toBeLessThan(0.5);
+    // The click is inside the first letter: half a line down, a little right of the start.
+    expect(Math.abs(drawn.y + drawn.size * 0.61 - click.y)).toBeLessThan(2);
+    expect(click.x - drawn.x).toBeGreaterThan(drawn.size * 0.15);
+    expect(click.x - drawn.x).toBeLessThan(drawn.size * 0.5);
+  };
+  check(await place());
+  await page.mouse.move(500, 300);
+  await page.keyboard.down('Control');
+  for (let notch = 0; notch < 6; notch++) await page.mouse.wheel(0, -120);
+  await page.keyboard.up('Control');
+  await expect.poll(() => zoom(page)).toBeGreaterThan(1.5);
+  await page.waitForTimeout(1800);
+  check(await place());
+  const saved = await page.evaluate(() => window.boardLevelsFixture.saved.filter(entry => entry.operationType === 'ADD').map(entry => JSON.parse(entry.payload)));
+  // Both texts were clicked at the same point of the page or scrolled away from it; each is stored in page fractions.
+  for (const shape of saved) { expect(shape.x).toBeGreaterThan(0); expect(shape.x).toBeLessThan(1); expect(shape.size).toBeCloseTo(0.03, 5); }
+  expect(errors).toEqual([]);
+});
