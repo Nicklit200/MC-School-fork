@@ -79,6 +79,80 @@ export function setSessionAccessToken(token: string | null): void {
 export function getAccessToken(): string | null { return accessToken; }
 export function getPersistentAccessToken(): string | null { return localStorage.getItem(ACCESS_TOKEN_KEY); }
 export function hasSessionAccessToken(): boolean { return Boolean(sessionStorage.getItem(SESSION_ACCESS_TOKEN_KEY)); }
+
+/** Reads the times a token carries. Null for anything that is not one of ours. */
+export function tokenTimes(token: string): { issuedAt: number; expiresAt: number; trialGuest: boolean } | null {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const text = atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='));
+    const claims = JSON.parse(text) as { iat?: unknown; exp?: unknown; trialClassId?: unknown };
+    if (typeof claims.exp !== 'number') return null;
+    const issuedAt = typeof claims.iat === 'number' ? claims.iat : claims.exp - 24 * 60 * 60;
+    return { issuedAt: issuedAt * 1000, expiresAt: claims.exp * 1000, trialGuest: claims.trialClassId != null };
+  } catch { return null; }
+}
+
+/** True once more than half of the token's life has passed and it still works. */
+export function tokenNeedsRenewal(token: string, now: number): boolean {
+  const times = tokenTimes(token);
+  if (!times || times.trialGuest) return false;
+  const left = times.expiresAt - now;
+  return left > 0 && left < (times.expiresAt - times.issuedAt) / 2;
+}
+
+async function renewOne(token: string): Promise<string | null> {
+  try {
+    const response = await fetch(`${BASE_URL}/auth/renew`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as { accessToken?: unknown };
+    return typeof payload.accessToken === 'string' && payload.accessToken ? payload.accessToken : null;
+  } catch { return null; }
+}
+
+let renewing: Promise<void> | null = null;
+
+/**
+ * Keeps a session that is in use alive. A token lasts a day and nothing used to
+ * replace it, so a teacher who signed in yesterday afternoon lost the lesson's
+ * requests at the same time today. Both stored tokens are looked after: the
+ * account's own and, for an administrator working as a teacher, the tab's.
+ */
+export function renewAccessTokens(now: number = Date.now()): Promise<void> {
+  if (renewing) return renewing;
+  renewing = (async () => {
+    // Another tab may already hold a newer account token.
+    const stored = localStorage.getItem(ACCESS_TOKEN_KEY);
+    if (stored && !sessionStorage.getItem(SESSION_ACCESS_TOKEN_KEY)) accessToken = stored;
+    if (stored && tokenNeedsRenewal(stored, now)) {
+      const next = await renewOne(stored);
+      if (next && localStorage.getItem(ACCESS_TOKEN_KEY) === stored) {
+        localStorage.setItem(ACCESS_TOKEN_KEY, next);
+        if (!sessionStorage.getItem(SESSION_ACCESS_TOKEN_KEY)) accessToken = next;
+      }
+    }
+    const tab = sessionStorage.getItem(SESSION_ACCESS_TOKEN_KEY);
+    if (tab && tokenNeedsRenewal(tab, now)) {
+      const next = await renewOne(tab);
+      if (next && sessionStorage.getItem(SESSION_ACCESS_TOKEN_KEY) === tab) {
+        sessionStorage.setItem(SESSION_ACCESS_TOKEN_KEY, next);
+        accessToken = next;
+      }
+    }
+  })().finally(() => { renewing = null; });
+  return renewing;
+}
+
+/** Checks now, every ten minutes and whenever the tab is shown again. */
+export function startAccessTokenRenewal(): () => void {
+  const check = () => { void renewAccessTokens(); };
+  const shown = () => { if (document.visibilityState === 'visible') check(); };
+  check();
+  const timer = window.setInterval(check, 10 * 60 * 1000);
+  document.addEventListener('visibilitychange', shown);
+  return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', shown); };
+}
+
 function authHeaders(): Record<string, string> { return accessToken ? { Authorization: `Bearer ${accessToken}` } : {}; }
 
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {

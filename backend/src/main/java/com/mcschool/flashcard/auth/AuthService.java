@@ -94,6 +94,20 @@ public class AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("Account no longer exists"));
     }
 
+    /**
+     * Gives a signed-in account a fresh token before the current one runs out,
+     * so a session that is in use does not end in the middle of a lesson.
+     * Trial guests keep their short classroom token and rejoin by their link.
+     */
+    @Transactional(readOnly = true)
+    public AuthResponse renew(AuthenticatedUser caller) {
+        User user = userRepository.findById(caller.id())
+                .filter(found -> !found.isArchived())
+                .filter(found -> !found.isTrialGuest())
+                .orElseThrow(() -> new ResourceNotFoundException("Account no longer exists"));
+        return issueToken(user);
+    }
+
     @Transactional(readOnly = true)
     public AuthResponse impersonateTeacher(UUID teacherId) {
         return impersonate(teacherId, Role.TEACHER, "Teacher");
