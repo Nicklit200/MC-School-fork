@@ -735,6 +735,7 @@ export function WhiteboardPanel({
       fitViewport.current = viewport;
       // The fixed review column is as tall as the visible area at most.
       element.style.setProperty('--kolyn-view-height', `${viewport.height}px`);
+      element.style.setProperty('--kolyn-view-pad', getComputedStyle(element).paddingRight || '0px');
       if (element.clientHeight > 0) setPageHeight(Math.max(1, Math.round(viewport.height * .92)));
       if (element.clientWidth > 0) setPageWidth(Math.max(1, viewport.width));
     };
@@ -1204,6 +1205,7 @@ export function WhiteboardPanel({
         <div ref={scrollRef} className={`whiteboard__pages${continuous ? ' whiteboard__pages--continuous' : ' whiteboard__pages--paged'}${locked ? ' whiteboard__pages--locked' : ''}`}
           role={continuous ? 'region' : undefined} aria-label={continuous ? (language === 'DE' ? 'Unterrichtsseiten' : 'Страницы доски') : undefined}
           tabIndex={continuous ? 0 : undefined} onScroll={handleScroll}
+          style={fixedReviewColumn ? { '--kolyn-review-fixed': `${reviewWidth}px` } as CSSProperties : undefined}
           onPointerDownCapture={event => {
             // The review is read-only. Its internal text scroll/selection must
             // never start a drawing gesture on the worksheet.
