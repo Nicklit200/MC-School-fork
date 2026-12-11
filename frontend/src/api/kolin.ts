@@ -92,6 +92,11 @@ export interface KolinPageUsageResponse {
   pages: KolinPageUsageRow[];
 }
 
+export interface KolinPageSolution {
+  pageNumber: number;
+  text: string;
+}
+
 export interface KolinPageAnalysisResult extends KolinPageAnalysisCandidate {
   id: string;
   state: 'RUNNING' | 'READY' | 'FAILED';
@@ -177,6 +182,9 @@ export const kolinApi = {
     request<KolinPageAnalysisCandidate[]>('GET', `${base(classId)}/page-analyses/manual-candidates?studentId=${encodeURIComponent(studentId)}`),
   analyzePage: (classId: string, snapshot: KolinBoardSnapshot) =>
     request<KolinPageAnalysisResult>('POST', `${base(classId)}/page-analyses`, snapshot),
+  /** Prepared "how to solve" notes per workbook page (owner pilot, written by ChatGPT via MCP). */
+  pageSolutions: (classId: string, studentId: string) =>
+    request<KolinPageSolution[]>('GET', `${base(classId)}/page-analyses/solutions?studentId=${encodeURIComponent(studentId)}`),
   savedPageAnalyses: (classId: string, studentId: string) =>
     request<KolinPageAnalysisResult[]>('GET', `${base(classId)}/page-analyses?studentId=${encodeURIComponent(studentId)}`),
   status: (classId: string) => request<{ configured: boolean }>('GET', `${base(classId)}/status`),

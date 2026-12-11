@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ManualPageCheckSummary } from './useAutomaticPageAnalysis';
-import { kolinApi, type KolinPageAnalysisResult } from '../../api/kolin';
+import { kolinApi, type KolinPageAnalysisResult, type KolinPageSolution } from '../../api/kolin';
 import { KolinRichText } from './KolinRichText';
 import './kolin-panel.css';
 
@@ -35,9 +35,34 @@ export function useSavedPageAnalyses(classId: string, studentId: string | undefi
   return enabled && stored?.scope === scope ? stored : undefined;
 }
 
-export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, onCheck, checkDisabled = false }: {
+/** Prepared solutions change rarely: load once, then refresh slowly while the lesson is open. */
+export function useWorkbookSolutions(classId: string, studentId: string | undefined, enabled: boolean): KolinPageSolution[] {
+  const scope = JSON.stringify([classId, studentId]);
+  const [stored, setStored] = useState<{ scope: string; pages: KolinPageSolution[] }>();
+  useEffect(() => {
+    if (!enabled || !studentId) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function load() {
+      try {
+        if (document.visibilityState !== 'hidden') {
+          const pages = await kolinApi.pageSolutions(classId, studentId!);
+          if (!stopped) setStored({ scope, pages: Array.isArray(pages) ? pages : [] });
+        }
+      } catch { /* Keep the last loaded solutions during a network hiccup. */ }
+      finally { if (!stopped) timer = setTimeout(() => { void load(); }, 30000); }
+    }
+    void load();
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [classId, studentId, scope, enabled]);
+  return enabled && stored?.scope === scope ? stored.pages : [];
+}
+
+export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, onCheck, checkDisabled = false, solution }: {
   current?: AnalysisState; pageNumber: number; de: boolean; inline?: boolean;
   onCheck?: () => Promise<ManualPageCheckSummary>; checkDisabled?: boolean;
+  /** Prepared "how to solve" text for this page; the check compares the pupil's work with it. */
+  solution?: string;
 }) {
   const flight = useRef(false);
   const [checking, setChecking] = useState(false);
@@ -82,8 +107,16 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, 
           <KolinRichText text={row.text} />
           {row.finishedAt && <small>{new Date(row.finishedAt).toLocaleTimeString(de ? 'de-DE' : 'ru-RU', { hour: '2-digit', minute: '2-digit' })}</small>}
         </div>
+      : solution ? null
       : <p>{de ? 'Noch keine abgeschlossene Prüfung für diese Seite. Fehlende Analyse bedeutet nicht fehlerfrei.'
         : 'Для этой страницы ещё нет завершённой проверки. Отсутствие результата не означает, что ошибок нет.'}</p>;
+  // Open while nothing is checked yet; after a check the result comes first and the solution folds away.
+  const solutionBlock = solution
+    ? <details className="kolin-saved-page__solution" open={!row?.text} key={row?.text ? 'checked' : 'unchecked'}>
+        <summary>{de ? 'Lösungsweg' : 'Как решать'}</summary>
+        <div className="kolin-saved-page__content" tabIndex={inline ? 0 : undefined}><KolinRichText text={solution} /></div>
+      </details>
+    : null;
   if (inline) return <aside className="kolin-saved-page kolin-saved-page--inline" data-review-page={pageNumber}
     aria-label={de ? `Seitenprüfung · ${pageNumber}` : `Проверка листа · ${pageNumber}`}>
     <header><strong>{de ? 'Seite' : 'Лист'} {pageNumber}</strong>
@@ -97,11 +130,11 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, 
     </header>
     {message && <div className="kolin-saved-page__status" role="status">{message}</div>}
     <div className="kolin-saved-page__status" role="status">{status}</div>
-    {content}
+    {row?.text ? <>{content}{solutionBlock}</> : <>{solutionBlock}{content}</>}
   </aside>;
   return <details className="kolin-saved-page">
     <summary>{de ? 'Seite' : 'Лист'} {pageNumber} · <span role="status">{status}</span></summary>
-    {content}
+    {row?.text ? <>{content}{solutionBlock}</> : <>{solutionBlock}{content}</>}
   </details>;
 }
 

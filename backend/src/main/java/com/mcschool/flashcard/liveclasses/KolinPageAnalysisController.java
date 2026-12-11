@@ -52,6 +52,13 @@ public class KolinPageAnalysisController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.current(teacher,classId,studentId));
     }
 
+    /** Prepared solutions shown beside each page (owner pilot; empty list otherwise). */
+    @GetMapping("/solutions")
+    public ResponseEntity<List<com.mcschool.flashcard.lessons.WorkbookPageSolutionService.PageSolution>> solutions(
+            @AuthenticationPrincipal AuthenticatedUser teacher, @PathVariable UUID classId, @RequestParam UUID studentId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.solutions(teacher,classId,studentId));
+    }
+
     @ExceptionHandler(KolinRequestException.class)
     public ResponseEntity<com.mcschool.flashcard.common.ApiErrorResponse> failure(
             KolinRequestException error,jakarta.servlet.http.HttpServletRequest request) {
