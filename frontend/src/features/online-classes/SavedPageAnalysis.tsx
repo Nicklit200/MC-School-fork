@@ -18,12 +18,16 @@ export function useSavedPageAnalyses(classId: string, studentId: string | undefi
       try {
         if (document.visibilityState === 'hidden') return;
         const rows = await kolinApi.savedPageAnalyses(classId, studentId!);
-        if (!stopped) setStored({ scope, results: rows.filter(row => row.studentId === studentId && (!boardId || row.boardId === boardId)) });
+        if (!stopped) {
+          const results = rows.filter(row => row.studentId === studentId && (!boardId || row.boardId === boardId));
+          setStored(previous => previous?.scope === scope && !previous.failed && JSON.stringify(previous.results) === JSON.stringify(results)
+            ? previous : { scope, results });
+        }
       } catch {
         // Keep the last successful poll on screen during a temporary network hiccup.
         // A transient read failure must never erase already saved teacher feedback.
         if (!stopped) setStored(previous => previous?.scope === scope
-          ? { ...previous, failed: true }
+          ? previous.failed ? previous : { ...previous, failed: true }
           : { scope, failed: true });
       } finally {
         if (!stopped) timer = setTimeout(() => { void poll(); }, 3000);
@@ -47,7 +51,12 @@ export function useWorkbookSolutions(classId: string, studentId: string | undefi
       try {
         if (document.visibilityState !== 'hidden') {
           const pages = await kolinApi.pageSolutions(classId, studentId!);
-          if (!stopped) setStored({ scope, pages: Array.isArray(pages) ? pages : [] });
+          if (!stopped) {
+            const next = Array.isArray(pages) ? pages : [];
+            setStored(previous => previous?.scope === scope && previous.pages.length === next.length
+              && previous.pages.every((page, index) => page.pageNumber === next[index].pageNumber && page.text === next[index].text)
+              ? previous : { scope, pages: next });
+          }
         }
       } catch { /* Keep the last loaded solutions during a network hiccup. */ }
       finally { if (!stopped) timer = setTimeout(() => { void load(); }, 30000); }
@@ -110,9 +119,12 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, 
       : solution ? null
       : <p>{de ? 'Noch keine abgeschlossene Prüfung für diese Seite. Fehlende Analyse bedeutet nicht fehlerfrei.'
         : 'Для этой страницы ещё нет завершённой проверки. Отсутствие результата не означает, что ошибок нет.'}</p>;
-  // Open while nothing is checked yet; after a check the result comes first and the solution folds away.
+  // Keep the same details node while metadata polls. Once the teacher opens
+  // or closes it, a background check must not collapse their reading area.
+  const [solutionOpen, setSolutionOpen] = useState<boolean | null>(null);
   const solutionBlock = solution
-    ? <details className="kolin-saved-page__solution" open={!row?.text} key={row?.text ? 'checked' : 'unchecked'}>
+    ? <details className="kolin-saved-page__solution" open={solutionOpen ?? !row?.text}
+        onToggle={event => setSolutionOpen(event.currentTarget.open)} key="solution">
         <summary>{de ? 'Lösungsweg' : 'Как решать'}</summary>
         <div className="kolin-saved-page__content"><KolinRichText text={solution} /></div>
       </details>
@@ -130,11 +142,11 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, 
     </header>
     {message && <div className="kolin-saved-page__status" role="status">{message}</div>}
     <div className="kolin-saved-page__status" role="status">{status}</div>
-    {row?.text ? <>{content}{solutionBlock}</> : <>{solutionBlock}{content}</>}
+    {content}{solutionBlock}
   </aside>;
   return <details className="kolin-saved-page">
     <summary>{de ? 'Seite' : 'Лист'} {pageNumber} · <span role="status">{status}</span></summary>
-    {row?.text ? <>{content}{solutionBlock}</> : <>{solutionBlock}{content}</>}
+    {content}{solutionBlock}
   </details>;
 }
 

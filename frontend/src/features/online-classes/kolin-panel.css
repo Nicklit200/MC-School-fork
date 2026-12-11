@@ -180,7 +180,9 @@
   /* Each page owns one vertical scrollport. Do not chain a swipe or wheel
      at its edge into the continuous workbook behind it. */
   overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;
-  scrollbar-width:thin; touch-action:pan-y; -webkit-overflow-scrolling:touch;
+  scrollbar-width:none; scrollbar-gutter:auto; touch-action:pan-y;
+  overflow-anchor:none; scroll-behavior:auto; overscroll-behavior-y:none;
+  -webkit-overflow-scrolling:touch;
 }
 .whiteboard--page-reviews .whiteboard__pages--paged .whiteboard__page > .kolin-saved-page--inline {
   top:var(--classroom-page-top,132px);
@@ -239,3 +241,8 @@
 .board-metrics dt { color:#a9b0b6; }
 .board-metrics dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
 .board-metrics ul { margin:8px 0 0; padding:6px 0 0; list-style:none; border-top:1px solid #444b51; }
+
+/* Hide position indicators without disabling native trackpad/touch scrolling. */
+.kolin-saved-page, .kolin-saved-page__content, .kolin-rich__formula, .kolin-panel__messages { scrollbar-width:none; }
+.kolin-saved-page::-webkit-scrollbar, .kolin-saved-page__content::-webkit-scrollbar,
+.kolin-rich__formula::-webkit-scrollbar, .kolin-panel__messages::-webkit-scrollbar { display:none; width:0; height:0; }

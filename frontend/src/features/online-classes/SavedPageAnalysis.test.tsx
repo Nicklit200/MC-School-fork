@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { PageAnalysisFeedback } from './SavedPageAnalysis';
 
@@ -31,6 +31,18 @@ describe('PageAnalysisFeedback prepared solution', () => {
     const blocks = Array.from(container.querySelectorAll('aside > .kolin-saved-page__content, aside > details'));
     expect(blocks[0].tagName).toBe('DIV');
     expect(blocks[1]).toBe(details);
+  });
+
+  it('keeps the same open solution element when a saved check arrives', () => {
+    const { container, rerender } = render(<PageAnalysisFeedback current={{ results: [] }} pageNumber={1} de={false} inline solution={solution} />);
+    const details = container.querySelector('details.kolin-saved-page__solution') as HTMLDetailsElement;
+    fireEvent(details, new Event('toggle'));
+    rerender(<PageAnalysisFeedback pageNumber={1} de={false} inline solution={solution} current={{ results: [{
+      id: 'a', studentId: 's', boardId: 'b', pageNumber: 1, documentVersion: 1, sharedDocumentVersion: 0, revision: 2,
+      state: 'READY', text: '✅ Задание 1 верно', failureCode: null, capturedAt: '2026-12-11T10:00:00Z', finishedAt: null,
+    }] }} />);
+    expect(container.querySelector('details.kolin-saved-page__solution')).toBe(details);
+    expect(details.open).toBe(true);
   });
 
   it('keeps the old empty-state text when there is no prepared solution', () => {
