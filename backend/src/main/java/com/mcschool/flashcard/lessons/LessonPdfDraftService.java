@@ -125,6 +125,12 @@ public class LessonPdfDraftService {
     public Map<String, Object> createFromRenderer(AuthenticatedUser teacher, String eventId,
             byte[] workbook, byte[] answers, String plan, String difficulties,
             int taskCount, BufferedImage originalLogo) throws IOException {
+        return createFromRenderer(teacher,eventId,workbook,answers,plan,difficulties,taskCount,originalLogo,null);
+    }
+
+    public Map<String,Object> createFromRenderer(AuthenticatedUser teacher,String eventId,
+            byte[] workbook,byte[] answers,String plan,String difficulties,int taskCount,
+            BufferedImage originalLogo,List<WorkbookPageSolutionService.PageSolution> pageNotes) throws IOException {
         if (teacher == null || eventId == null || eventId.isBlank())
             throw new IllegalArgumentException("Teacher and lesson are required");
         if (workbook == null || answers == null ||
@@ -142,10 +148,11 @@ public class LessonPdfDraftService {
         jdbc.update("""
                 INSERT INTO lesson_pdf_drafts
                   (id, teacher_id, event_id, workbook_filename, answers_filename,
-                   workbook_pdf, answers_pdf, lesson_plan, difficulties, task_count, status, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?)
+                   workbook_pdf, answers_pdf, lesson_plan, difficulties, task_count, status, created_at, page_solutions_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?)
                 """, id, teacher.id(), eventId, workbookName, answerName,
-                workbook, answers, planText, difficultiesText, taskCount, Timestamp.from(Instant.now()));
+                workbook, answers, planText, difficultiesText, taskCount, Timestamp.from(Instant.now()),
+                pageNotes == null ? null : objectMapper.writeValueAsString(WorkbookPageSolutionService.afterAppend(List.of(),0,workbookPages,pageNotes)));
 
         Map<String,Object> result = new LinkedHashMap<>();
         result.put("draftId", id.toString());
@@ -156,12 +163,37 @@ public class LessonPdfDraftService {
         result.put("answersFilename", answerName);
         result.put("workbookPages", workbookPages);
         result.put("answersPages", answerPages);
+        if (pageNotes != null) {
+            result.put("pageSolutionsPrepared", pageNotes.size());
+            result.put("pageSolutionsComplete", pageNotes.size() == workbookPages);
+            result.put("missingPageSolutions", missingPages(workbookPages,pageNotes));
+        }
         result.put("taskCount", taskCount);
         result.put("homeworkCount", 0);
         result.put("qaPassed", true);
         result.put("brandGuideLogo", "disabled temporarily by school administrator");
         result.put("next", "Download and review both PDFs; explicit publish_lesson_draft approval required");
         return result;
+    }
+
+    /** Read private notes by the same exact ownership check as the draft PDF.
+     * No notes or answer text are returned to pupil routes. */
+    @Transactional(readOnly = true)
+    public List<WorkbookPageSolutionService.PageSolution> pageSolutionsForDraft(AuthenticatedUser teacher,UUID draftId) {
+        Draft draft = requireDraft(teacher,draftId,false);
+        return readPageSolutions(draft);
+    }
+
+    private List<WorkbookPageSolutionService.PageSolution> readPageSolutions(Draft draft) {
+        if (draft.pageSolutionsJson() == null) return List.of();
+        var type = objectMapper.getTypeFactory().constructCollectionType(List.class,WorkbookPageSolutionService.PageSolution.class);
+        return WorkbookPageSolutionService.validate(objectMapper.<List<WorkbookPageSolutionService.PageSolution>>readValue(draft.pageSolutionsJson(),type));
+    }
+
+    static List<Integer> missingPages(int count,List<WorkbookPageSolutionService.PageSolution> notes) {
+        var present = new java.util.HashSet<Integer>();
+        for (var note:notes) present.add(note.pageNumber());
+        return java.util.stream.IntStream.rangeClosed(1,count).filter(n -> !present.contains(n)).boxed().toList();
     }
 
     @Transactional(readOnly = true)
@@ -177,6 +209,15 @@ public class LessonPdfDraftService {
         result.put("taskCount", draft.taskCount());
         result.put("homeworkCount", 0);
         result.put("qaPassed", true);
+        if (draft.pageSolutionsJson() != null) {
+            var notes=readPageSolutions(draft);
+            try (PDDocument pdf=Loader.loadPDF(draft.workbook())) {
+                var missing=missingPages(pdf.getNumberOfPages(),notes);
+                result.put("pageSolutionsPrepared",notes.size());
+                result.put("pageSolutionsComplete",missing.isEmpty());
+                result.put("missingPageSolutions",missing);
+            } catch (IOException ex) { throw new IllegalStateException("Draft PDF unreadable",ex); }
+        }
         if(draft.plan()!=null && draft.plan().startsWith(McpHomeworkDraftValidator.MARKER)) {
             String[] dayMarker=draft.plan().split(":",3);
             result.put("homeworkOnly",true);
@@ -294,7 +335,7 @@ public class LessonPdfDraftService {
         String suffix = lock ? " FOR UPDATE" : "";
         List<Draft> results = jdbc.query("""
                 SELECT id, teacher_id, event_id, workbook_filename, answers_filename,
-                       workbook_pdf, answers_pdf, lesson_plan, difficulties, task_count, status
+                       workbook_pdf, answers_pdf, lesson_plan, difficulties, task_count, status, page_solutions_json
                 FROM lesson_pdf_drafts WHERE id = ?
                 """ + suffix,
                 (rs, row) -> new Draft((UUID) rs.getObject("id"), (UUID) rs.getObject("teacher_id"),
@@ -302,7 +343,7 @@ public class LessonPdfDraftService {
                         rs.getString("answers_filename"), rs.getBytes("workbook_pdf"),
                         rs.getBytes("answers_pdf"), rs.getString("lesson_plan"),
                         rs.getString("difficulties"), rs.getInt("task_count"),
-                        rs.getString("status")), id);
+                        rs.getString("status"), rs.getString("page_solutions_json")), id);
         if (results.isEmpty() || !results.get(0).teacherId().equals(teacher.id()))
             throw new IllegalArgumentException("Lesson draft not found for this teacher");
         return results.get(0);
@@ -417,7 +458,7 @@ public class LessonPdfDraftService {
 
     static record Task(String question, String answer, int lines) {}
     private record Draft(UUID id, UUID teacherId, String eventId, String workbookName, String answersName,
-            byte[] workbook, byte[] answers, String plan, String difficulties, int taskCount, String status) {}
+            byte[] workbook, byte[] answers, String plan, String difficulties, int taskCount, String status, String pageSolutionsJson) {}
 
     /** Page composer; content is intentionally in German for all student-facing text. */
     static final class Writer {
