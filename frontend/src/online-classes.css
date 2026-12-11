@@ -2124,3 +2124,8 @@
   background: #fff; color: #070a20; font: inherit; font-weight: 600; cursor: pointer;
 }
 .online-class-room__end-confirm > button.online-class-room__end-confirm-yes { background: #dc2626; border-color: #dc2626; color: #fff; }
+
+/* Ring showing the pen or eraser width under the pointer. */
+.whiteboard__brush { position:absolute; left:0; top:0; z-index:2; pointer-events:none; box-sizing:border-box;
+  border-radius:50%; border:1px solid rgba(20,23,26,.75); box-shadow:0 0 0 1px rgba(255,255,255,.8); min-width:4px; min-height:4px; }
+.whiteboard__brush[hidden] { display:none; }

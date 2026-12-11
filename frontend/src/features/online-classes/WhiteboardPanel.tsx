@@ -110,6 +110,12 @@ function setScrollWithLayout(root: HTMLElement, scroll: DocumentScroll) {
   }));
 }
 
+/** Keyboard keys that pick a tool, by physical key. */
+const TOOL_KEYS: Readonly<Record<string, Tool>> = {
+  KeyV: 'select', KeyT: 'text', KeyP: 'pen', KeyB: 'pen', KeyE: 'erase', KeyM: 'highlighter',
+  KeyH: 'pan', KeyL: 'line', KeyA: 'arrow', KeyR: 'rect', KeyO: 'ellipse',
+};
+
 export interface LiveBoardBackground {
   source: CanvasImageSource;
   width: number;
@@ -1126,9 +1132,21 @@ export function WhiteboardPanel({
   ) : null;
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
-    if (!annotationAllowed || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return;
+    if (!annotationAllowed) return;
+    if (event.ctrlKey || event.metaKey) {
+      if (event.code !== 'KeyZ' && event.key.toLowerCase() !== 'z') return;
+      event.preventDefault();
+      void (event.shiftKey ? board.redo() : board.undo());
+      return;
+    }
+    // One-letter tool keys, by key position so they work in any keyboard
+    // layout. Never while typing, and never with a modifier.
+    if (event.altKey || event.shiftKey || event.repeat) return;
+    if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    const picked = TOOL_KEYS[event.code];
+    if (!picked) return;
     event.preventDefault();
-    void (event.shiftKey ? board.redo() : board.undo());
+    setTool(picked);
   };
 
   return (

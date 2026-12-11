@@ -36,6 +36,7 @@ import { shapeBounds, translateShape } from './shapeTransform';
 import { penOutline, strokeWidthPixels, tracePenOutline } from './freehand';
 import { attachTabletInkInput, detectTabletInkBackend, getTabletInkPlatform } from '../../lib/tabletInkInput';
 import { normalizedTextSize, shapeTextSizePx, textStyleFor } from './textStyles';
+import { type Axis, constrainBox, dominantAxis, snapLineEnd } from './shapeConstraints';
 import { TabletBoardNavigation } from './tabletBoardNavigation';
 import type { DocumentGesture } from './documentGesture';
 import { canvasBackingRatio } from './canvasBacking';
@@ -403,6 +404,50 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   const [dragDelta, setDragDelta] = useState<{ dx: number; dy: number } | null>(null);
   const [textEdit, setTextEdit] = useState<{ px: Point; nx: number; ny: number } | null>(null);
   const textPixelsRef = useRef(24);
+  // A ring the size of the pen or eraser under a mouse or hovering stylus, so
+  // its width and place are visible before it touches. Moved directly in the
+  // DOM: pointer movement must not render React.
+  const brushRef = useRef<HTMLDivElement | null>(null);
+  const brushSize = useRef(0);
+  useEffect(() => {
+    const surface = containerRef.current, ring = brushRef.current;
+    if (!surface || !ring) return;
+    const hide = () => { ring.hidden = true; };
+    const move = (event: PointerEvent) => {
+      const size = brushSize.current;
+      if (event.pointerType === 'touch' || size <= 0) { hide(); return; }
+      const box = surface.getBoundingClientRect();
+      ring.hidden = false;
+      ring.style.width = ring.style.height = `${size}px`;
+      ring.style.transform = `translate(${event.clientX - box.left - size / 2}px, ${event.clientY - box.top - size / 2}px)`;
+    };
+    surface.addEventListener('pointermove', move);
+    surface.addEventListener('pointerdown', move);
+    surface.addEventListener('pointerleave', hide);
+    surface.addEventListener('pointercancel', hide);
+    return () => {
+      surface.removeEventListener('pointermove', move);
+      surface.removeEventListener('pointerdown', move);
+      surface.removeEventListener('pointerleave', hide);
+      surface.removeEventListener('pointercancel', hide);
+    };
+  }, []);
+  // Modifier keys held right now, read while a shape is being drawn.
+  const keys = useRef({ shift: false, ctrl: false });
+  const straightPen = useRef<{ axis: Axis | null } | null>(null);
+  const boxOrigin = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    const read = (event: KeyboardEvent) => { keys.current = { shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey }; };
+    const reset = () => { keys.current = { shift: false, ctrl: false }; };
+    window.addEventListener('keydown', read);
+    window.addEventListener('keyup', read);
+    window.addEventListener('blur', reset);
+    return () => {
+      window.removeEventListener('keydown', read);
+      window.removeEventListener('keyup', read);
+      window.removeEventListener('blur', reset);
+    };
+  }, []);
   const draftRef = useRef<Shape | null>(null);
   const inkStrokeIdRef = useRef<string | null>(null);
   const [ownLaser, setOwnLaser] = useState<{ x: number; y: number } | null>(null);
@@ -663,6 +708,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
         : active === 'line' || active === 'arrow'
           ? { kind: active, color: ink, width, x1: point.x, y1: point.y, x2: point.x, y2: point.y }
           : { kind: active, color: ink, width, x: point.x, y: point.y, w: 0, h: 0 };
+    straightPen.current = null;
+    boxOrigin.current = { x: point.x, y: point.y };
     draftRef.current = next;
     inkStrokeIdRef.current = crypto.randomUUID();
     setDraft(next);
@@ -749,7 +796,17 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
       if (end && Math.hypot(point.x - end[0], point.y - end[1]) < 0.0001) return;
     }
     let next: Shape;
-    if (current.points) {
+    if (current.kind === 'pen' && current.points && (keys.current.shift || straightPen.current)) {
+      // Shift: a straight horizontal or vertical line from where the pen went
+      // down. Its direction is chosen by the first real movement; moving back
+      // along it shortens the line instead of drawing over it.
+      const [x, y] = current.points[0], from = { x, y };
+      straightPen.current ??= { axis: null };
+      straightPen.current.axis ??= dominantAxis(from, point, aspectOfBoard());
+      const end = straightPen.current.axis ? snapLineEnd(from, point, aspectOfBoard(), straightPen.current.axis) : from;
+      next = { ...current, points: [[x, y], [end.x, end.y]],
+        ...(current.pressures ? { pressures: [current.pressures[0], current.pressures[0]] } : {}) };
+    } else if (current.points) {
       // Bounded append-only ink prevents a single very long contact from
       // exceeding the server's 16 KB payload cap. No pen-up resampling.
       const atLimit = current.points.length >= 480;
@@ -765,9 +822,15 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
         : undefined;
       next = { ...current, points, ...(pressures ? { pressures } : {}) };
     } else if (current.x1 !== undefined) {
-      next = { ...current, x2: point.x, y2: point.y };
+      // Shift: horizontal or vertical around the point the line started from.
+      const end = keys.current.shift
+        ? snapLineEnd({ x: current.x1, y: current.y1 ?? 0 }, point, aspectOfBoard()) : point;
+      next = { ...current, x2: end.x, y2: end.y };
     } else {
-      next = { ...current, w: point.x - (current.x ?? 0), h: point.y - (current.y ?? 0) };
+      // Shift: square or circle. Ctrl: grown from the point first pressed.
+      const origin = boxOrigin.current ?? { x: current.x ?? 0, y: current.y ?? 0 };
+      next = { ...current, ...constrainBox(origin, point, aspectOfBoard(),
+        { square: keys.current.shift, centred: keys.current.ctrl }) };
     }
     draftRef.current = next;
     setDraft(next);
@@ -1261,6 +1324,11 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     projection ? letterbox(viewport, projection.aspect).height : backgroundBox.height)
     * view.zoom * (projection ? 1 : documentScaleY);
   textPixelsRef.current = textPixels;
+  // Same width the ink is drawn with (the eraser removes three widths).
+  const brushTool = tool === 'pen' || tool === 'highlighter' || tool === 'erase';
+  brushSize.current = !brushTool || effectiveReadOnly || projection ? 0
+    : strokeWidthPixels(strokeWidth, sceneViewport, sceneAspect) * (tool === 'erase' ? 3 : 1) * view.zoom * documentScaleX;
+  if (brushSize.current <= 0 && brushRef.current) brushRef.current.hidden = true;
 
   return (
     <div
@@ -1390,6 +1458,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
         </div>
       )}
 
+      <div ref={brushRef} className="whiteboard__brush" aria-hidden="true" hidden />
       {textEdit && (
         <textarea
           ref={focusTextInput}

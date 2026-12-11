@@ -216,3 +216,85 @@ test('text is typed where it will stay, centred on the click, at any zoom', asyn
   for (const shape of saved) { expect(shape.x).toBeGreaterThan(0); expect(shape.x).toBeLessThan(1); expect(shape.size).toBeCloseTo(0.03, 5); }
   expect(errors).toEqual([]);
 });
+
+const lastSaved = page => page.evaluate(() => JSON.parse(window.boardLevelsFixture.saved.filter(entry => entry.operationType === 'ADD').pop().payload));
+const savedCount = page => page.evaluate(() => window.boardLevelsFixture.saved.length);
+async function drag(page, from, to, keys = []) {
+  await page.mouse.move(from.x, from.y);
+  for (const key of keys) await page.keyboard.down(key);
+  await page.mouse.down();
+  for (let step = 1; step <= 10; step++) await page.mouse.move(from.x + (to.x - from.x) * step / 10, from.y + (to.y - from.y) * step / 10);
+  await page.mouse.up();
+  for (const key of keys) await page.keyboard.up(key);
+}
+
+test('letter keys pick tools, and Shift and Ctrl constrain lines, pen and shapes', async ({ page }) => {
+  const errors = await openBoard(page);
+  const surface = page.locator('.whiteboard__surface').first();
+  await surface.click({ position: { x: 5, y: 5 } });
+  const pressed = name => page.locator(`.board-toolbar button[aria-label="${name}"]`).first().getAttribute('aria-pressed');
+  await page.keyboard.press('e');
+  expect(await pressed('Ластик')).toBe('true');
+  await page.keyboard.press('p');
+  expect(await pressed('Перо')).toBe('true');
+
+  // Pen + Shift: a straight horizontal line that shortens when the pen comes back.
+  let before = await savedCount(page);
+  await page.mouse.move(500, 400);
+  await page.keyboard.down('Shift');
+  await page.mouse.down();
+  for (const [x, y] of [[520, 403], [600, 410], [700, 395], [620, 420]]) await page.mouse.move(x, y);
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await expect.poll(() => savedCount(page)).toBe(before + 1);
+  const straight = await lastSaved(page);
+  expect(straight.kind).toBe('pen');
+  expect(straight.points).toHaveLength(2);
+  expect(straight.points[1][1]).toBe(straight.points[0][1]);
+  const box = await surface.boundingBox();
+  expect(Math.abs((straight.points[1][0] - straight.points[0][0]) * box.width - 120)).toBeLessThan(3);
+
+  // Line + Shift: vertical when the drag is mostly vertical.
+  await page.keyboard.press('l');
+  before = await savedCount(page);
+  await drag(page, { x: 500, y: 300 }, { x: 530, y: 500 }, ['Shift']);
+  await expect.poll(() => savedCount(page)).toBe(before + 1);
+  const line = await lastSaved(page);
+  expect(line.kind).toBe('line');
+  expect(line.x2).toBe(line.x1);
+  expect(line.y2).toBeGreaterThan(line.y1);
+
+  // Rectangle + Shift + Ctrl: a square on screen around the point first pressed.
+  await page.keyboard.press('r');
+  before = await savedCount(page);
+  await drag(page, { x: 560, y: 440 }, { x: 640, y: 470 }, ['Shift', 'Control']);
+  await expect.poll(() => savedCount(page)).toBe(before + 1);
+  const square = await lastSaved(page);
+  expect(square.kind).toBe('rect');
+  expect(Math.abs(Math.abs(square.w) * box.width - Math.abs(square.h) * box.height)).toBeLessThan(2);
+  expect(Math.abs(Math.abs(square.w) * box.width - 160)).toBeLessThan(3);
+  expect(Math.abs((square.x + square.w / 2) * box.width + box.x - 560)).toBeLessThan(2);
+  expect(Math.abs((square.y + square.h / 2) * box.height + box.y - 440)).toBeLessThan(2);
+  expect(errors).toEqual([]);
+});
+
+test('a ring shows the eraser at its real width under the pointer', async ({ page }) => {
+  const errors = await openBoard(page);
+  await page.locator('.whiteboard__surface').first().click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('p');
+  await page.mouse.move(520, 420);
+  const ring = page.locator('.whiteboard__brush').first();
+  await expect(ring).toBeVisible();
+  const pen = await ring.boundingBox();
+  expect(Math.abs(pen.x + pen.width / 2 - 520)).toBeLessThan(1.5);
+  expect(Math.abs(pen.y + pen.height / 2 - 420)).toBeLessThan(1.5);
+  await page.keyboard.press('e');
+  await page.mouse.move(530, 430);
+  const eraser = await ring.boundingBox();
+  expect(eraser.width).toBeGreaterThan(pen.width * 2);
+  // No ring for tools that have no width.
+  await page.keyboard.press('v');
+  await page.mouse.move(540, 440);
+  await expect(ring).toBeHidden();
+  expect(errors).toEqual([]);
+});
