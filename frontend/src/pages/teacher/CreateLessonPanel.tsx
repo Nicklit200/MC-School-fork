@@ -5,6 +5,7 @@ import type { GroupLesson, StudentGroup, StudentListItem } from '../../api/types
 import { useI18n } from '../../i18n/I18nContext';
 import { toErrorMessage } from '../../lib/errors';
 import { lessonOccurrenceDates, lessonPeriodEnd, lessonWeekday, localLessonDate, type LessonRepeatPeriod } from '../../lib/lessonRecurrence';
+import { EuropeanDateInput, Time24Input } from '../../components/EuropeanDateTime';
 import { lessonTimeInstant, SCHOOL_TIME_ZONE } from '../../lib/lessonSchedule';
 import './create-lesson.css';
 import { LessonTargetPicker, type LessonTargetKind } from './LessonTargetPicker';
@@ -153,12 +154,12 @@ export function CreateLessonPanel({ students, groups, onCreated, selectedDate, d
               </label>}
               <label className="field">
                 <span className="field__label">{de ? 'Unterrichtsdatum' : 'Дата урока'}</span>
-                <input className="input" type="date" required value={lessonDate} onChange={(event) => { setLessonDate(event.target.value); if (!customWeekdays) setWeekdays([lessonWeekday(event.target.value)]); }} />
+                <EuropeanDateInput className="input" required value={lessonDate} onChange={(value) => { setLessonDate(value); if (value && !customWeekdays) setWeekdays([lessonWeekday(value)]); }} />
               </label>
               <label className="field">
                 <span className="field__label">{de ? 'Beginn (Berlin)' : 'Время начала (Берлин)'}</span>
-                <input className="input" type="time" required step={300} value={lessonTime}
-                  onChange={(event) => { setLessonTime(event.target.value); setError(null); }} />
+                <Time24Input className="input" required value={lessonTime}
+                  onChange={(value) => { setLessonTime(value); setError(null); }} />
               </label>
               <label className="field">
                 <span className="field__label">{de ? 'Dauer in Minuten' : 'Длительность урока, минут'}</span>

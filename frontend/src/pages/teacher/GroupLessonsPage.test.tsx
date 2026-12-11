@@ -334,8 +334,8 @@ describe('native lesson schedule', () => {
     fireEvent.change(screen.getByLabelText(timeLabel), { target: { value: '15:00' } });
     expect(screen.queryByLabelText('Название урока')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Окончание урока')).not.toBeInTheDocument();
-    expect(screen.getByLabelText(timeLabel)).toHaveAttribute('type', 'time');
-    expect(screen.getByLabelText('Дата урока')).toHaveAttribute('type', 'date');
+    expect(screen.getByLabelText(timeLabel)).toHaveAttribute('placeholder', 'ЧЧ:ММ');
+    expect(screen.getByLabelText('Дата урока')).toHaveAttribute('placeholder', 'ДД.ММ.ГГГГ');
     await chooseTarget('trial');
     fireEvent.change(screen.getByLabelText(timeLabel), { target: { value: '13:00' } });
     await userEvent.type(screen.getByLabelText(trialNameLabel), 'Анна Петрова');
@@ -555,7 +555,7 @@ describe('native lesson schedule', () => {
     const nextWeek = new Date(today+'T12:00:00Z'); nextWeek.setUTCDate(nextWeek.getUTCDate()+7);
     await userEvent.click(screen.getByRole('button',{name:'Следующая неделя'}));
     await userEvent.click(trigger);
-    expect(screen.getByLabelText('Дата урока')).toHaveValue(nextWeek.toISOString().slice(0,10));
+    expect(screen.getByLabelText('Дата урока')).toHaveValue(nextWeek.toISOString().slice(0,10).split('-').reverse().join('.'));
     view.unmount();
     expect(document.body.style.overflow).toBe('');
   });
