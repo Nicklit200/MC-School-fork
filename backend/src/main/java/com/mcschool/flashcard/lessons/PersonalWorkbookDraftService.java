@@ -89,10 +89,12 @@ public class PersonalWorkbookDraftService {
                     // Page solutions (owner pilot): keep those of the pages that stay in front,
                     // shift the draft's own pages behind them. Validated before anything is stored.
                     boolean workbookAdded = !Arrays.equals(personalWorkbook, mergedWorkbook.bytes());
-                    final List<WorkbookPageSolutionService.PageSolution> pageNotes = pageSolutions != null
-                            && WorkbookPageSolutionService.enabledFor(teacher.id()) && workbookAdded
-                            ? notesAfterAppend(teacher.id(), eventId, studentId, personalWorkbook, workbook.bytes(),
-                                    mergedWorkbook.pages(), draftSolutions)
+                    boolean notesEnabled = WorkbookPageSolutionService.enabledFor(teacher.id());
+                    if (notesEnabled && pageSolutions == null)
+                        throw new IllegalStateException("Page solutions service is unavailable");
+                    final List<WorkbookPageSolutionService.PageSolution> pageNotes = notesEnabled && workbookAdded
+                            ? notesAfterAppend(teacher, eventId, studentId, draftId, personalWorkbook, sharedWorkbook,
+                                    workbook.bytes(), mergedWorkbook.pages(), draftSolutions)
                             : List.of();
 
                     if (!Arrays.equals(personalWorkbook, mergedWorkbook.bytes()))
@@ -112,7 +114,14 @@ public class PersonalWorkbookDraftService {
                             || saved.workbookSizeBytes() != mergedWorkbook.bytes().length
                             || saved.answersSizeBytes() != mergedAnswers.bytes().length)
                         throw new IllegalStateException("Personal PDF readback did not match the approved additive draft");
-                    return Map.ofEntries(
+                    // Read the notes against the currently attached PDF, not merely
+                    // the number submitted by the caller. A partial set remains explicit.
+                    var readback = notesEnabled ? pageSolutions.get(teacher,eventId,studentId) : null;
+                    if (notesEnabled && (readback.workbookVersion() != saved.version()
+                            || !readback.pages().containsAll(pageNotes)))
+                        throw new IllegalStateException("Page solutions readback did not match current workbook version");
+                    var missing = notesEnabled ? LessonPdfDraftService.missingPages(mergedWorkbook.pages(),readback.pages()) : List.<Integer>of();
+                    var result = new java.util.LinkedHashMap<String,Object>(Map.ofEntries(
                             Map.entry("published", true),
                             Map.entry("sourceDraftId", draftId.toString()),
                             Map.entry("teacherId", teacher.id().toString()),
@@ -127,21 +136,36 @@ public class PersonalWorkbookDraftService {
                             Map.entry("workbookAdded", !Arrays.equals(personalWorkbook, mergedWorkbook.bytes())),
                             Map.entry("sourceRetained", true),
                             Map.entry("sharedMaterialPreserved", true),
-                            Map.entry("pageSolutionsSaved", pageNotes.size()));
+                            Map.entry("pageSolutionsSaved", notesEnabled ? readback.pages().size() : 0)));
+                    if (notesEnabled) {
+                        result.put("pageSolutionsComplete",missing.isEmpty());
+                        result.put("missingPageSolutions",missing);
+                        result.put("publicationComplete",missing.isEmpty());
+                        if (!missing.isEmpty()) result.put("nextStep",
+                                "PDFs attached; save reviewed solutions for missingPageSolutions using workbook_solutions.save and verify workbook_solutions.get. Do not report complete until every page is covered.");
+                    }
+                    return result;
                 }));
     }
 
-    private List<WorkbookPageSolutionService.PageSolution> notesAfterAppend(UUID teacherId, String eventId,
-            UUID studentId, byte[] personalWorkbook, byte[] draft, int mergedPages,
+    private List<WorkbookPageSolutionService.PageSolution> notesAfterAppend(AuthenticatedUser teacher,String eventId,
+            UUID studentId,UUID draftId,byte[] personalWorkbook,byte[] sharedWorkbook,byte[] draft,int mergedPages,
             List<WorkbookPageSolutionService.PageSolution> draftSolutions) {
         int draftPages = pageCount(draft);
         int offset = mergedPages - draftPages;
-        // Legacy repair case: the stored private PDF was this very draft, so its notes
-        // belong to draft pages, not to the shared pages now put in front of it.
-        boolean frontUnchanged = personalWorkbook == null || !Arrays.equals(personalWorkbook, draft);
-        return WorkbookPageSolutionService.afterAppend(
-                frontUnchanged ? pageSolutions.forLesson(teacherId, eventId, studentId) : List.of(),
-                offset, draftPages, draftSolutions);
+        var generated = drafts.pageSolutionsForDraft(teacher,draftId);
+        var current = pageSolutions.forLesson(teacher.id(),eventId,studentId);
+        // Existing notes of an identical PDF belong to the draft itself.
+        // During legacy repair the front is instead inherited from the shared PDF.
+        boolean identicalPersonal = personalWorkbook != null && Arrays.equals(personalWorkbook,draft);
+        boolean identicalShared = personalWorkbook == null && sharedWorkbook != null && Arrays.equals(sharedWorkbook,draft);
+        List<WorkbookPageSolutionService.PageSolution> front = current;
+        if (identicalPersonal || identicalShared) {
+            generated = WorkbookPageSolutionService.overlayDraftNotes(draftPages,generated,current);
+            front = identicalPersonal && offset > 0 ? pageSolutions.forCommonLesson(teacher.id(),eventId) : List.of();
+        }
+        var approved = WorkbookPageSolutionService.overlayDraftNotes(draftPages,generated,draftSolutions);
+        return WorkbookPageSolutionService.afterAppend(front,offset,draftPages,approved);
     }
 
     static String solutionsDigest(List<WorkbookPageSolutionService.PageSolution> pages) {
