@@ -62,9 +62,11 @@ final class WorkbookDraftPageSolutions {
                 String type = String.valueOf(block.get("type"));
                 // Matching and compiler-generated graph instructions do not
                 // always expose a unique answer label in the checked source.
-                if (Set.of("matching", "visualTask").contains(type)
+                if (Set.of("matching", "visualTask", "conclusionBox").contains(type)
                         || ("taskCard".equals(type) && flatten(block.get("children")).stream()
-                            .noneMatch(child -> "exercise".equals(child.get("type"))))) {
+                            .noneMatch(child -> "exercise".equals(child.get("type"))))
+                        || ("text".equals(type) && block.get("text") instanceof String text
+                            && text.matches("(?s)^\\s*\\d+\\.\\s+.*"))) {
                     complete = false;
                     break;
                 }
@@ -86,6 +88,11 @@ final class WorkbookDraftPageSolutions {
                 if (!complete) break;
             }
             // A standalone visual or instruction page is not a solved page.
+            // Bare answer fields without a numbered exercise may belong to a
+            // visual assignment or a standalone question. Never claim these
+            // pages are complete just because an unrelated exercise is solved.
+            if (blocks.stream().anyMatch(b -> Set.of("answerLines","answerBox").contains(b.get("type"))))
+                complete = false;
             if (complete && !notes.isEmpty()) {
                 String text = String.join("\n\n", notes);
                 if (text.length() <= WorkbookPageSolutionService.MAX_TEXT)
@@ -107,7 +114,14 @@ final class WorkbookDraftPageSolutions {
             ids.add(number);
         } else if (rows.isEmpty()) {
             if (number.isEmpty()) return new LinkedHashSet<>();
-            ids.add(number);
+            if (continuation(task) && !answers.containsKey(number)) {
+                // A continuation has only blank writing space; if the original
+                // task had subparts, recover all of its uniquely numbered keys.
+                var candidates = answers.keySet().stream()
+                        .filter(k -> k.matches(Pattern.quote(number)+"[a-z]\\d*"))
+                        .sorted().toList();
+                ids.addAll(candidates);
+            } else ids.add(number);
         } else {
             for (Object raw : rows) {
                 if (!(raw instanceof Map<?, ?> row)) return new LinkedHashSet<>();
@@ -146,7 +160,7 @@ final class WorkbookDraftPageSolutions {
         String s = String.valueOf(raw).strip().toLowerCase(Locale.ROOT);
         // Only harmless label differences: leading zeroes, spaces and final dot.
         return s.replaceFirst("^(?:aufgabe|задание)\\s+", "")
-                .replaceAll("\\s+", "").replaceFirst("\\.$", "")
+                .replaceAll("\\s+", "").replaceAll("\\.(?=$|[a-z])", "")
                 .replaceFirst("^0+(?=[0-9])", "");
     }
 
@@ -154,6 +168,8 @@ final class WorkbookDraftPageSolutions {
         String math = math(item.get("math"));
         String answer = rich(item.get("text"));
         if (math.isBlank() && answer.isBlank()) return "";
+        // A missing math conversion must not be hidden by an explanatory text.
+        if (item.containsKey("math") && math.isBlank()) return "";
         String label = rich(item.get("label"));
         if (label.isBlank()) return "";
         String note = rich(item.get("note"));
