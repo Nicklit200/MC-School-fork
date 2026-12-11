@@ -41,6 +41,29 @@ class AuthServiceTest {
     }
 
     @Test
+    void renewGivesASignedInAccountAFreshToken() {
+        User admin = User.bootstrapAdmin("Admin", "admin@test.local", passwordEncoder.encode("Secret123!"));
+        when(userRepository.findById(admin.getId())).thenReturn(Optional.of(admin));
+
+        AuthResponse response = authService.renew(
+                new AuthenticatedUser(admin.getId(), admin.getEmail(), admin.getRole()));
+
+        assertThat(jwtService.verify(response.accessToken())).isPresent();
+        assertThat(response.expiresAt()).isAfter(Instant.now());
+        assertThat(response.user().email()).isEqualTo("admin@test.local");
+    }
+
+    @Test
+    void renewRefusesAnAccountThatNoLongerExists() {
+        java.util.UUID gone = java.util.UUID.randomUUID();
+        when(userRepository.findById(gone)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.renew(
+                new AuthenticatedUser(gone, "gone@test.local", com.mcschool.flashcard.users.Role.TEACHER)))
+                .isInstanceOf(com.mcschool.flashcard.common.ResourceNotFoundException.class);
+    }
+
+    @Test
     void loginFailsForUnknownEmail() {
         when(userRepository.findByEmail("nobody@test.local")).thenReturn(Optional.empty());
 

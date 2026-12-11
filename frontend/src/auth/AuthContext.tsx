@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, ApiRequestError, getAccessToken, hasSessionAccessToken, setAccessToken } from '../api/client';
+import { api, ApiRequestError, getAccessToken, hasSessionAccessToken, setAccessToken, startAccessTokenRenewal } from '../api/client';
 import type { User } from '../api/types';
 import { useI18n } from '../i18n/I18nContext';
 
@@ -68,6 +68,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .finally(() => setInitializing(false));
   }, [applyUser]);
+
+  const signedIn = user !== null;
+  useEffect(() => (signedIn ? startAccessTokenRenewal() : undefined), [signedIn]);
 
   const login = useCallback(
     async (email: string, password: string) => {

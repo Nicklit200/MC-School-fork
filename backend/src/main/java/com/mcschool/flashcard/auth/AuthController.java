@@ -40,6 +40,11 @@ public class AuthController {
         return authService.currentUser(caller);
     }
 
+    @PostMapping("/renew")
+    public AuthResponse renew(@AuthenticationPrincipal AuthenticatedUser caller) {
+        return authService.renew(caller);
+    }
+
     /**
      * Gives a school administrator a temporary teacher JWT without knowing or
      * changing the teacher's password. The frontend keeps the original admin
