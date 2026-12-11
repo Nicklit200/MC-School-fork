@@ -102,7 +102,7 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, 
                 ? (de ? 'Prüfung fehlgeschlagen' : 'Не удалось проверить')
                 : de ? 'Noch nicht geprüft' : 'Ещё не проверено';
   const content = row?.text
-      ? <div className="kolin-saved-page__content" tabIndex={inline ? 0 : undefined}>
+      ? <div className="kolin-saved-page__content">
           {row.isCurrent === false && <small>{de ? 'Historischer Stand - neue Schülerantworten sind noch nicht geprüft.' : 'Предыдущая версия - новые записи ученика ещё не проверены.'}</small>}
           <KolinRichText text={row.text} />
           {row.finishedAt && <small>{new Date(row.finishedAt).toLocaleTimeString(de ? 'de-DE' : 'ru-RU', { hour: '2-digit', minute: '2-digit' })}</small>}
@@ -114,10 +114,10 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, 
   const solutionBlock = solution
     ? <details className="kolin-saved-page__solution" open={!row?.text} key={row?.text ? 'checked' : 'unchecked'}>
         <summary>{de ? 'Lösungsweg' : 'Как решать'}</summary>
-        <div className="kolin-saved-page__content" tabIndex={inline ? 0 : undefined}><KolinRichText text={solution} /></div>
+        <div className="kolin-saved-page__content"><KolinRichText text={solution} /></div>
       </details>
     : null;
-  if (inline) return <aside className="kolin-saved-page kolin-saved-page--inline" data-review-page={pageNumber}
+  if (inline) return <aside className="kolin-saved-page kolin-saved-page--inline" data-review-page={pageNumber} tabIndex={0}
     aria-label={de ? `Seitenprüfung · ${pageNumber}` : `Проверка листа · ${pageNumber}`}>
     <header><strong>{de ? 'Seite' : 'Лист'} {pageNumber}</strong>
       {onCheck ? <button type="button" className="kolin-saved-page__check"
