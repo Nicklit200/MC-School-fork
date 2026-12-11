@@ -2149,6 +2149,8 @@
 .chat__attached button { flex:none; padding:0 6px; border:0; background:transparent; color:inherit; font-size:16px; cursor:pointer; }
 .chat__composer .chat__attach { flex:none; padding:0 8px; }
 
-/* Scroll position is not a visual control in lesson answer panes. */
-.answers-panel__scroll, .classroom-solutions__scroller { scrollbar-width:none; scrollbar-gutter:auto; }
-.answers-panel__scroll::-webkit-scrollbar, .classroom-solutions__scroller::-webkit-scrollbar { display:none; width:0; height:0; }
+/* Scope the experimental PDF-pane appearance to the actual owner account. */
+.online-class-room--owner-scroll .answers-panel__scroll,
+.online-class-room--owner-scroll .classroom-solutions__scroller { scrollbar-width:none; scrollbar-gutter:auto; }
+.online-class-room--owner-scroll .answers-panel__scroll::-webkit-scrollbar,
+.online-class-room--owner-scroll .classroom-solutions__scroller::-webkit-scrollbar { display:none; width:0; height:0; }

@@ -33,11 +33,11 @@ describe('PageAnalysisFeedback prepared solution', () => {
     expect(blocks[1]).toBe(details);
   });
 
-  it('keeps the same open solution element when a saved check arrives', () => {
-    const { container, rerender } = render(<PageAnalysisFeedback current={{ results: [] }} pageNumber={1} de={false} inline solution={solution} />);
+  it('keeps the same open solution element when a saved check arrives in the owner pilot', () => {
+    const { container, rerender } = render(<PageAnalysisFeedback ownerScrollPilot current={{ results: [] }} pageNumber={1} de={false} inline solution={solution} />);
     const details = container.querySelector('details.kolin-saved-page__solution') as HTMLDetailsElement;
     fireEvent(details, new Event('toggle'));
-    rerender(<PageAnalysisFeedback pageNumber={1} de={false} inline solution={solution} current={{ results: [{
+    rerender(<PageAnalysisFeedback ownerScrollPilot pageNumber={1} de={false} inline solution={solution} current={{ results: [{
       id: 'a', studentId: 's', boardId: 'b', pageNumber: 1, documentVersion: 1, sharedDocumentVersion: 0, revision: 2,
       state: 'READY', text: '✅ Задание 1 верно', failureCode: null, capturedAt: '2026-12-11T10:00:00Z', finishedAt: null,
     }] }} />);

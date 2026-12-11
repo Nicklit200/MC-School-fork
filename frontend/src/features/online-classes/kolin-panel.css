@@ -180,9 +180,7 @@
   /* Each page owns one vertical scrollport. Do not chain a swipe or wheel
      at its edge into the continuous workbook behind it. */
   overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;
-  scrollbar-width:none; scrollbar-gutter:auto; touch-action:pan-y;
-  overflow-anchor:none; scroll-behavior:auto; overscroll-behavior-y:none;
-  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin; touch-action:pan-y; -webkit-overflow-scrolling:touch;
 }
 .whiteboard--page-reviews .whiteboard__pages--paged .whiteboard__page > .kolin-saved-page--inline {
   top:var(--classroom-page-top,132px);
@@ -242,7 +240,18 @@
 .board-metrics dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
 .board-metrics ul { margin:8px 0 0; padding:6px 0 0; list-style:none; border-top:1px solid #444b51; }
 
-/* Hide position indicators without disabling native trackpad/touch scrolling. */
-.kolin-saved-page, .kolin-saved-page__content, .kolin-rich__formula, .kolin-panel__messages { scrollbar-width:none; }
-.kolin-saved-page::-webkit-scrollbar, .kolin-saved-page__content::-webkit-scrollbar,
-.kolin-rich__formula::-webkit-scrollbar, .kolin-panel__messages::-webkit-scrollbar { display:none; width:0; height:0; }
+/* Owner-only scroll pilot: never affects a pupil in the owner's lesson. */
+.whiteboard--owner-scroll.whiteboard--page-reviews .whiteboard__page > .kolin-saved-page--inline {
+  scrollbar-width:none; scrollbar-gutter:auto; overflow-anchor:none;
+  scroll-behavior:auto; overscroll-behavior-y:none;
+}
+.whiteboard--owner-scroll .kolin-saved-page,
+.whiteboard--owner-scroll .kolin-saved-page__content,
+.whiteboard--owner-scroll .kolin-rich__formula,
+.online-class-room--owner-scroll .kolin-panel__messages,
+.online-class-room--owner-scroll .kolin-rich__formula { scrollbar-width:none; }
+.whiteboard--owner-scroll .kolin-saved-page::-webkit-scrollbar,
+.whiteboard--owner-scroll .kolin-saved-page__content::-webkit-scrollbar,
+.whiteboard--owner-scroll .kolin-rich__formula::-webkit-scrollbar,
+.online-class-room--owner-scroll .kolin-panel__messages::-webkit-scrollbar,
+.online-class-room--owner-scroll .kolin-rich__formula::-webkit-scrollbar { display:none; width:0; height:0; }

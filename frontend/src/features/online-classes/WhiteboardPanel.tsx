@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import '../../styles/floating-islands.css';
 import '../../styles/whiteboard-original-v3.css';
-import type { AnnotationTargetType } from '../../api/onlineClasses';
+import { ApiRequestError } from '../../api/client';
+import { onlineClassesApi, type AnnotationTargetType } from '../../api/onlineClasses';
 import { useI18n } from '../../i18n/I18nContext';
-import { BoardToolbar } from './BoardToolbar';
-import { downloadBlob } from './boardExport';
+import { BoardToolbar, BoardToolbarIcon } from './BoardToolbar';
+import { downloadBlob, exportBoardPdf } from './boardExport';
 import { A4_PORTRAIT_ASPECT } from './boardPaper';
 import {
   DEFAULT_TOOL_SETTINGS,
@@ -28,7 +29,7 @@ import {
   type PageView,
   type Point,
 } from './boardView';
-import { isPersonalBoard, personalBoardOwner } from './boards';
+import { isPersonalBoard, personalBoardOwner, isPersonalWorkbookBoard } from './boards';
 import { VIEW_TOPIC, viewEvent, type DocumentViewport, type StudentViewSnapshot } from './events';
 import { compactPageReviewColumns, DOCUMENT_COMMIT_IDLE_MS, documentPageSize, documentPreviewTransform, documentRailWidth, documentScrollBounds, overshootRailTransform, ZOOM_SPRING_MS, zoomDocumentScroll, zoomRubberBand, type DocumentScroll } from './documentBoardView';
 import { wheelZoomScale } from './wheelGesture';
@@ -152,6 +153,7 @@ export function WhiteboardPanel({
   followStudent = false,
   observedPage,
   onPageChange,
+  onSaveLessonDocuments,
   savingLessonDocuments = false,
   lessonDocumentsStatus = null,
   lessonDocumentsError = false,
@@ -190,6 +192,8 @@ export function WhiteboardPanel({
   lessonDocumentsError?: boolean;
 }) {
   const { t, language } = useI18n();
+  // Actor only, never the room host: pupils in Nick's lessons keep the released UI.
+  const ownerScrollPilot = canPreviewBoard(actorId);
   const camera = targetType === 'NOTEBOOK_CAMERA';
   const pdfDocument = camera ? null : providedPdfDocument;
   const cameraBackground = camera && liveBackground && Number.isFinite(liveBackground.width) && liveBackground.width > 0
@@ -204,8 +208,8 @@ export function WhiteboardPanel({
   // suppresses it, because that view must reproduce the pupil's exact viewport.
   const showPageAnalysis = isHost && Boolean(ownerId) && targetType === 'WHITEBOARD'
     && automaticPageAnalysisEnabled && !studentFollowRequested;
-  const pageAnalyses = useSavedPageAnalyses(classId, ownerId ?? undefined, targetId, showPageAnalysis && active);
-  const pageSolutions = useWorkbookSolutions(classId, ownerId ?? undefined, showPageAnalysis && active);
+  const pageAnalyses = useSavedPageAnalyses(classId, ownerId ?? undefined, targetId, showPageAnalysis && active, ownerScrollPilot);
+  const pageSolutions = useWorkbookSolutions(classId, ownerId ?? undefined, showPageAnalysis && active, ownerScrollPilot);
   const checkScope = JSON.stringify([classId, actorId, targetId]);
   const currentCheckScope = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -221,6 +225,8 @@ export function WhiteboardPanel({
   const [pages, setPages] = useState<BoardPages>(() => initialPages(1));
   useEffect(() => { if (active && isHost && onPageChange) onPageChange(pages.current); }, [active, isHost, onPageChange, pages.current]);
   const [previewViews, setPreviewViews] = useState<Record<number, PageView>>({});
+  const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<'unavailable' | 'failed' | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportFailed, setExportFailed] = useState(false);
   const [layout, setLayout] = useBoardPageLayout(actorId);
@@ -765,11 +771,10 @@ export function WhiteboardPanel({
     const element = pageElements.current.get(anchor.index);
     if (element) {
       const top = Math.max(0, element.offsetTop + anchor.ratio * element.offsetHeight);
-      // Avoid interrupting native trackpad momentum with a redundant write.
-      if (Math.abs(root.scrollTop - top) > .5) root.scrollTop = top;
+      if (!ownerScrollPilot || Math.abs(root.scrollTop - top) > .5) root.scrollTop = top;
     }
     geometryAnchor.current = null;
-  }, [continuous, pageAspects, studentFollowRequested]);
+  }, [continuous, pageAspects, studentFollowRequested, ownerScrollPilot]);
   useEffect(() => {
     const root = scrollRef.current;
     if (!continuous || !root || typeof IntersectionObserver === 'undefined') return;
@@ -796,6 +801,14 @@ export function WhiteboardPanel({
     }
   }, []);
   useLayoutEffect(() => {
+    if (!ownerScrollPilot) {
+      if (!continuous || !active || studentFollowRequested) return;
+      if (pendingDocumentScroll.current || remoteDocumentView.current || (locked && lastRemoteDocumentView.current)) return;
+      if (scrollSelected.current === pages.current && !locked) { scrollSelected.current = null; return; }
+      scrollSelected.current = null;
+      alignCurrentPage();
+      return;
+    }
     if (!continuous || !active || studentFollowRequested) {
       alignedPage.current = null;
       scrollSelected.current = null;
@@ -807,12 +820,11 @@ export function WhiteboardPanel({
       alignedPage.current = pages.current;
       return;
     }
-    // A resize or scrollbar repaint is not a page-navigation command.
-    // The viewport/geometry effects already preserve the actual scroll anchor.
+    // A resize is not a navigation command; keep the actual scroll anchor.
     if (alignedPage.current === pages.current) return;
     alignedPage.current = pages.current;
     alignCurrentPage();
-  }, [continuous, active, pages.current, pageHeight, pageWidth, alignCurrentPage, studentFollowRequested]);
+  }, [continuous, active, pages.current, pageHeight, pageWidth, alignCurrentPage, studentFollowRequested, ownerScrollPilot]);
   useLayoutEffect(() => {
     const root = scrollRef.current;
     if (!continuous || !root) return;
@@ -849,11 +861,10 @@ export function WhiteboardPanel({
   }, [continuous, locked, follow.followLayout, documentZoom, remoteViewRevision, pages.current, pageAspects, pageHeight, pageWidth,
     rememberDocumentView, studentView, displayedDocumentZoom, documentTransform, clearLivePreview, scheduleDocumentPreview]);
   const activatePage = useCallback((index: number) => {
-    if (locked) return;
-    if (pagesRef.current.current === index) return;
+    if (locked || (ownerScrollPilot && pagesRef.current.current === index)) return;
     scrollSelected.current = index;
     setPages(current => goToPage(current, index));
-  }, [locked]);
+  }, [locked, ownerScrollPilot]);
   const scrollPages = (dx: number, dy: number) => {
     const root = scrollRef.current;
     if (!locked && root) { root.scrollLeft += dx; root.scrollTop += dy; }
@@ -1068,18 +1079,49 @@ export function WhiteboardPanel({
   };
 
 
-  // The separate notebook camera may still export its current frame. Lesson
-  // documents are archived by the room lifecycle, not by a toolbar button.
-  const exportCameraPdf = async () => {
-    if (!camera || exporting) return;
+  const saveSnapshot = async () => {
+    setSaved(false);
+    setSaveError(null);
+    const image = currentPage()?.canvas()?.toDataURL();
+    const document = currentPage()?.board.document;
+    if (!image || !document) {
+      setSaveError('failed');
+      return;
+    }
+    try {
+      await onlineClassesApi.saveAnnotationSnapshot(classId, document.id, image);
+      setSaved(true);
+    } catch (error) {
+      // 409 means the server has nowhere to put files; say so rather than
+      // leaving the teacher to wonder whether the click registered.
+      setSaveError(error instanceof ApiRequestError && error.status === 409 ? 'unavailable' : 'failed');
+    }
+  };
+
+  // Every page of this board as one PDF, built in the browser from what the
+  // server holds, so it is complete whichever page happens to be on screen.
+  const exportPdf = async () => {
+    if (exporting) return;
     setExporting(true);
     setExportFailed(false);
     try {
-      const image = currentPage()?.canvas()?.toDataURL('image/jpeg');
-      const size = getBoardSize();
-      if (!cameraBackground || !image || size.width <= 0 || size.height <= 0) throw new Error('No camera frame to export');
-      const blob = new Blob([buildPdf([{ jpeg: dataUrlToBytes(image), width: Math.max(1, Math.floor(size.width)), height: Math.max(1, Math.floor(size.height)) }]) as BlobPart], { type: 'application/pdf' });
-      downloadBlob(blob, `notebook-frame-${new Date().toISOString().slice(0, 10)}.pdf`);
+      if (camera) {
+        const image = currentPage()?.canvas()?.toDataURL('image/jpeg');
+        const size = getBoardSize();
+        if (!cameraBackground || !image || size.width <= 0 || size.height <= 0) throw new Error('No camera frame to export');
+        const blob = new Blob([buildPdf([{ jpeg: dataUrlToBytes(image), width: Math.max(1, Math.floor(size.width)), height: Math.max(1, Math.floor(size.height)) }]) as BlobPart], { type: 'application/pdf' });
+        downloadBlob(blob, `notebook-frame-${new Date().toISOString().slice(0, 10)}.pdf`);
+        return;
+      }
+      const blob = await exportBoardPdf({
+        classId,
+        targetType,
+        targetId,
+        pageCount: pages.count,
+        pdfDocument,
+      });
+      const day = new Date().toISOString().slice(0, 10);
+      downloadBlob(blob, `${isPersonalWorkbookBoard(targetId) ? 'personal-worksheet' : personal ? 'my-board' : 'class-board'}-${day}.pdf`);
     } catch {
       setExportFailed(true);
     } finally {
@@ -1162,7 +1204,7 @@ export function WhiteboardPanel({
   };
 
   return (
-    <section className={`whiteboard school-islands-board whiteboard--original-v3${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showPageAnalysis ? ' whiteboard--page-reviews' : ''}${fitPageWidth ? ' whiteboard--fit-width' : ''}${fixedReviewColumn ? ' whiteboard--fixed-reviews' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}>
+    <section className={`whiteboard school-islands-board whiteboard--original-v3${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showPageAnalysis ? ' whiteboard--page-reviews' : ''}${fitPageWidth ? ' whiteboard--fit-width' : ''}${fixedReviewColumn ? ' whiteboard--fixed-reviews' : ''}${ownerScrollPilot ? ' whiteboard--owner-scroll' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}>
       <div className="whiteboard__topline">
       {annotationAllowed && (
         <BoardToolbar
@@ -1184,15 +1226,23 @@ export function WhiteboardPanel({
           fileAction={fileAction}
           onAddPage={targetType === 'WHITEBOARD' && (isHost || personal) ? () => setPages(addPage) : undefined}
           addPageDisabled={locked}
-          primaryActions={isHost ? hostActions : undefined}
+          primaryActions={isHost ? <>
+            {hostActions}
+            {!ownerScrollPilot && <button type="button" className="board-toolbar__action" disabled={savingLessonDocuments}
+              aria-label={onSaveLessonDocuments ? (savingLessonDocuments ? 'Сохраняем документы…' : 'Сохранить документы урока') : t('onlineClass.whiteboard.saveSnapshot')}
+              title={onSaveLessonDocuments ? 'Сохранить документы урока' : t('onlineClass.whiteboard.saveSnapshot')}
+              onClick={() => onSaveLessonDocuments ? onSaveLessonDocuments() : void saveSnapshot()}>
+              <BoardToolbarIcon name="save" />
+            </button>}
+          </> : undefined}
           sharedActions={<>
             {targetType === 'WHITEBOARD' && <button type="button" role="switch" aria-checked={layout === 'continuous'}
               onClick={() => setLayout(layout === 'continuous' ? 'paged' : 'continuous')}>
               <span aria-hidden="true">{layout === 'continuous' ? '✓' : '○'}</span>
               {language === 'DE' ? 'Fortlaufendes Scrollen' : 'Непрерывная прокрутка'}
             </button>}
-            {camera && <button type="button" onClick={() => void exportCameraPdf()} disabled={exporting}>
-              {exporting ? t('onlineClass.whiteboard.exporting') : 'Скачать кадр PDF'}
+            {(!ownerScrollPilot || camera) && <button type="button" onClick={() => void exportPdf()} disabled={exporting}>
+              {exporting ? t('onlineClass.whiteboard.exporting') : camera ? 'Скачать кадр PDF' : t('onlineClass.whiteboard.exportPdf')}
             </button>}
           </>}
         />
@@ -1202,6 +1252,13 @@ export function WhiteboardPanel({
       <div role="status" aria-live="polite" className="whiteboard__notice">
         {loadingPdfPage && <span>{t('common.loading')}</span>}
         {lessonDocumentsStatus && <span role={lessonDocumentsError ? 'alert' : 'status'} style={lessonDocumentsError ? {color:'#dc2626'} : undefined}>{lessonDocumentsStatus}</span>}
+        {saved && <span>{t('onlineClass.whiteboard.saved')}</span>}
+        {saveError === 'unavailable' && (
+          <span className="whiteboard__error">{t('onlineClass.whiteboard.saveUnavailable')}</span>
+        )}
+        {saveError === 'failed' && (
+          <span className="whiteboard__error">{t('onlineClass.whiteboard.saveFailed')}</span>
+        )}
         {exportFailed && <span className="whiteboard__error">{t('onlineClass.whiteboard.exportFailed')}</span>}
         {isHost && follow.followEnabled && <span>{t('onlineClass.board.follow.hostOn')}</span>}
         {!isHost && follow.following && <span>{t('onlineClass.board.follow.student')}</span>}
@@ -1221,8 +1278,7 @@ export function WhiteboardPanel({
         <div ref={scrollRef} className={`whiteboard__pages${continuous ? ' whiteboard__pages--continuous' : ' whiteboard__pages--paged'}${locked ? ' whiteboard__pages--locked' : ''}`}
           role={continuous ? 'region' : undefined} aria-label={continuous ? (language === 'DE' ? 'Unterrichtsseiten' : 'Страницы доски') : undefined}
           tabIndex={continuous ? 0 : undefined} onScroll={event => {
-            // Scroll events from the right-hand solution must not select/align paper pages.
-            if (event.target === event.currentTarget) handleScroll();
+            if (!ownerScrollPilot || event.target === event.currentTarget) handleScroll();
           }}
           style={fixedReviewColumn ? { '--kolyn-review-fixed': `${reviewWidth}px` } as CSSProperties : undefined}
           onPointerDownCapture={event => {
@@ -1266,7 +1322,7 @@ export function WhiteboardPanel({
               onCanvasGeometry={reportCanvasGeometry} onScrollGesture={scrollPages}
             />}
             {showPageAnalysis && <PageAnalysisFeedback current={pageAnalyses} pageNumber={index + 1}
-              solution={pageSolutions.find(page => page.pageNumber === index + 1)?.text}
+              solution={pageSolutions.find(page => page.pageNumber === index + 1)?.text} ownerScrollPilot={ownerScrollPilot}
               de={language === 'DE'} inline checkDisabled={!active || savingLessonDocuments}
               onCheck={ownerId ? () => checkStudentPage(classId, ownerId, targetId, index + 1,
                 () => currentCheckScope.current === checkScope) : undefined} />}

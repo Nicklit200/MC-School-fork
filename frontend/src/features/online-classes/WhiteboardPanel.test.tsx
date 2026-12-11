@@ -4,9 +4,11 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { onlineClassesApi } from '../../api/onlineClasses';
 import { I18nProvider } from '../../i18n/I18nContext';
+import { ApiRequestError } from '../../api/client';
 import type { CameraModule } from '../notebook-camera/cameraModules';
 import type { NotebookCameraGeometry } from './notebookCameraGeometry';
 import { DEFAULT_VIEW } from './boardView';
+import { BOARD_PREVIEW_OWNER_IDS } from './boardPreview';
 import { capturePagedRegion } from './studentViewGeometry';
 import {
   ANNOTATION_TOPIC,
@@ -870,11 +872,13 @@ describe('WhiteboardPanel', () => {
     } finally { vi.unstubAllGlobals(); vi.stubGlobal('ResizeObserver', FakeResizeObserver); }
   });
 
-  it('keeps the continuous paper position when a nested solution scroll event occurs', async () => {
-    chooseLayout('teacher', 'continuous');
-    mount('host', { document: { pageCount: 3 } as never });
+  it('isolates nested solution scrolling only in the school owner pilot', async () => {
+    const actorId = BOARD_PREVIEW_OWNER_IDS[0];
+    chooseLayout(actorId, 'continuous');
+    mount('host', { actorId, document: { pageCount: 3 } as never });
     const list = await screen.findByRole('region', { name: 'Страницы доски' });
     await waitFor(() => expect(list.querySelectorAll('article')).toHaveLength(3));
+    expect(list.closest('.whiteboard--owner-scroll')).not.toBeNull();
     const nested = document.createElement('div');
     nested.className = 'kolin-saved-page';
     list.querySelector('article')!.append(nested);
@@ -1128,17 +1132,86 @@ describe('WhiteboardPanel', () => {
       expect(canvasProps.remoteDrafts).toHaveLength(1);
     });
 
-    it.each(['host', 'student'] as const)('does not expose manual save or board PDF download for %s', async role => {
+    it('hides manual save and board PDF download for the school owner only', async () => {
       const user = userEvent.setup();
       const onSaveLessonDocuments = vi.fn();
-      mount(role, { onSaveLessonDocuments });
+      const { container } = mount('host', { actorId: BOARD_PREVIEW_OWNER_IDS[0], onSaveLessonDocuments });
       await screen.findByTestId('canvas');
+      expect(container.querySelector('.whiteboard--owner-scroll')).not.toBeNull();
       expect(screen.queryByRole('button', { name: 'Сохранить документы урока' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Сохранить как материал урока' })).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Другие инструменты' }));
       expect(screen.queryByRole('button', { name: 'Скачать PDF' })).not.toBeInTheDocument();
       expect(onSaveLessonDocuments).not.toHaveBeenCalled();
-      expect(exportBoardPdf).not.toHaveBeenCalled();
+    });
+
+    it.each(['host', 'student'] as const)('keeps the released PDF controls for other accounts (%s)', async role => {
+      const user = userEvent.setup();
+      const { container } = mount(role);
+      await screen.findByTestId('canvas');
+      expect(container.querySelector('.whiteboard--owner-scroll')).toBeNull();
+      if (role === 'host') expect(screen.getByRole('button', { name: 'Сохранить как материал урока' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Другие инструменты' }));
+      expect(screen.getByRole('button', { name: 'Скачать PDF' })).toBeInTheDocument();
+    });
+
+    it('says why saving the board did nothing when the server has no file storage', async () => {
+      const user = userEvent.setup();
+      api.saveAnnotationSnapshot.mockRejectedValue(new ApiRequestError(409, 'CONFLICT', 'Artifact storage is not configured'));
+      mount('host');
+      await screen.findByTestId('canvas');
+      await waitFor(() => expect(api.openAnnotationDocument).toHaveBeenCalled());
+      await user.click(screen.getByRole('button', { name: 'Сохранить как материал урока' }));
+      expect(await screen.findByText(/хранилище файлов/)).toBeInTheDocument();
+    });
+
+    it('confirms a successful save', async () => {
+      const user = userEvent.setup();
+      api.saveAnnotationSnapshot.mockResolvedValue({} as never);
+      mount('host');
+      await screen.findByTestId('canvas');
+      await waitFor(() => expect(api.openAnnotationDocument).toHaveBeenCalled());
+      await user.click(screen.getByRole('button', { name: 'Сохранить как материал урока' }));
+      expect(await screen.findByText('Сохранено')).toBeInTheDocument();
+    });
+
+    it('gives everyone a PDF of the whole board, built from every page', async () => {
+      const user = userEvent.setup();
+      const pdf = new Blob(['%PDF'], { type: 'application/pdf' });
+      exportBoardPdf.mockResolvedValue(pdf);
+      mount('student');
+      await screen.findByTestId('canvas');
+      await additionalAction(user, 'Скачать PDF');
+
+      await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1));
+      expect(exportBoardPdf).toHaveBeenCalledWith(
+        expect.objectContaining({ classId: 'c1', targetId: 'board-1', targetType: 'WHITEBOARD', pageCount: 1 }),
+      );
+      expect(downloadBlob.mock.calls[0][0]).toBe(pdf);
+      expect(downloadBlob.mock.calls[0][1]).toMatch(/^class-board-\d{4}-\d{2}-\d{2}\.pdf$/);
+    });
+
+    it('names a personal board’s file differently', async () => {
+      const user = userEvent.setup();
+      exportBoardPdf.mockResolvedValue(new Blob(['%PDF']));
+      mount('student', { targetId: 'personal-student' });
+      await screen.findByTestId('canvas');
+      await additionalAction(user, 'Скачать PDF');
+      await waitFor(() => expect(downloadBlob).toHaveBeenCalled());
+      expect(downloadBlob.mock.calls[0][1]).toMatch(/^my-board-/);
+    });
+
+    it('says so when the PDF cannot be made, and can be tried again', async () => {
+      const user = userEvent.setup();
+      exportBoardPdf.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(new Blob(['%PDF']));
+      mount('host');
+      await screen.findByTestId('canvas');
+      await additionalAction(user, 'Скачать PDF');
+      expect(await screen.findByText('Не удалось подготовить PDF')).toBeInTheDocument();
+      expect(downloadBlob).not.toHaveBeenCalled();
+
+      await additionalAction(user, 'Скачать PDF');
+      await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1));
+      expect(screen.queryByText('Не удалось подготовить PDF')).not.toBeInTheDocument();
     });
 
     it('tells the teacher that students are following', async () => {

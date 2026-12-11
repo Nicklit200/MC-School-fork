@@ -1,5 +1,5 @@
 import { lessonPreparationApi, completedLessonApi, type PersonalWorkbooks } from '../../api/lessonPreparation';
-import { BoardPreviewContext, lessonBoardPreview } from './boardPreview';
+import { BoardPreviewContext, canPreviewBoard, lessonBoardPreview } from './boardPreview';
 import { exportBoardPdf } from './boardExport';
 import { annotationPageCount, usedAnnotationPages } from './annotationPages';
 import { flushClassAnnotations, hasPendingClassAnnotations } from './annotationSync';
@@ -1153,7 +1153,7 @@ export function OnlineClassRoom({
       onError={handleError}
       onDisconnected={handleDisconnected}
       data-lk-theme="default"
-      className="online-class-room online-class-room--original-v3"
+      className={`online-class-room online-class-room--original-v3${canPreviewBoard(currentUserId) ? ' online-class-room--owner-scroll' : ''}`}
     >
       <BoardMetricsPanel classId={classId} userId={currentUserId} host={connection.host} />
       <ClassroomMediaGuard classId={classId} initialMedia={initialChoice.current}
