@@ -56,6 +56,9 @@ public class LessonPdfDraftService {
     private final SchoolBrandGuideService guideService;
     private final LessonPreparationService preparationService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private WorkbookPageSolutionService pageSolutions;
+
     public LessonPdfDraftService(JdbcTemplate jdbc, ObjectMapper objectMapper,
             SchoolBrandGuideService guideService, LessonPreparationService preparationService) {
         this.jdbc = jdbc;
@@ -301,8 +304,17 @@ public class LessonPdfDraftService {
         // pages and text without forcing a logo into older or newer drafts.
         verifyPdf(draft.workbook(), null, "Arbeitsblatt");
         verifyPdf(draft.answers(), null, "Loesungen");
+        boolean notesEnabled = WorkbookPageSolutionService.enabledFor(teacher.id());
+        if (notesEnabled && pageSolutions == null)
+            throw new IllegalStateException("Page solutions service is unavailable");
+        var notes = notesEnabled ? readPageSolutions(draft) : List.<WorkbookPageSolutionService.PageSolution>of();
         preparationService.prepareMaterials(teacher, draft.eventId(), null,
                 draft.workbookName(), draft.workbook(), draft.answersName(), draft.answers());
+        if (!notes.isEmpty()) {
+            var stored = pageSolutions.save(teacher,draft.eventId(),new WorkbookPageSolutionService.SaveRequest(null,notes));
+            if (!stored.pages().containsAll(notes))
+                throw new IllegalStateException("Common workbook page solutions readback failed");
+        }
         jdbc.update("UPDATE lesson_pdf_drafts SET status = 'PUBLISHED', published_at = ? WHERE id = ?",
                 Timestamp.from(Instant.now()), draftId);
         return publicationResult(teacher, draft, false);
@@ -325,6 +337,19 @@ public class LessonPdfDraftService {
         result.put("hasAnswers", saved.hasAnswers());
         result.put("alreadyPublished", alreadyPublished);
         result.put("published", true);
+        if (WorkbookPageSolutionService.enabledFor(teacher.id())) {
+            if (pageSolutions == null) throw new IllegalStateException("Page solutions service is unavailable");
+            var stored=pageSolutions.get(teacher,draft.eventId(),null);
+            try(PDDocument pdf=Loader.loadPDF(draft.workbook())) {
+                var missing=missingPages(pdf.getNumberOfPages(),stored.pages());
+                result.put("pageSolutionsSaved",stored.pages().size());
+                result.put("pageSolutionsComplete",missing.isEmpty());
+                result.put("missingPageSolutions",missing);
+                result.put("publicationComplete",missing.isEmpty());
+                if(!missing.isEmpty()) result.put("nextStep",
+                        "PDFs attached; save reviewed notes for missingPageSolutions using workbook_solutions.save and verify workbook_solutions.get.");
+            } catch(IOException ex) { throw new IllegalStateException("Published workbook is unreadable",ex); }
+        }
         result.put("homeworkCount", 0);
         return result;
     }
