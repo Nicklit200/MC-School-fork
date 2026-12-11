@@ -204,13 +204,17 @@ export function PrejoinPanel({
     };
   }, [state, microphoneEnabled, audioDeviceId]);
 
-  const hasMedia = state === 'ready';
+  // Joining while the check is still running keeps the user's intent (both
+  // devices on by default). The room then acquires them itself, after the
+  // unfinished preview has been cancelled and released below. Only a
+  // completed check that found nothing usable turns a device off.
+  const keepIntent = state === 'ready' || state === 'checking';
   const join = () => {
     const choice: PrejoinChoice = {
-      videoDeviceId: hasMedia && cameraEnabled ? videoDeviceId : null,
-      audioDeviceId: hasMedia && microphoneEnabled ? audioDeviceId : null,
-      cameraEnabled: hasMedia && cameraEnabled,
-      microphoneEnabled: hasMedia && microphoneEnabled,
+      videoDeviceId: keepIntent && cameraEnabled ? videoDeviceId : null,
+      audioDeviceId: keepIntent && microphoneEnabled ? audioDeviceId : null,
+      cameraEnabled: keepIntent && cameraEnabled,
+      microphoneEnabled: keepIntent && microphoneEnabled,
     };
     // Release preview capture before LiveKit acquires the real lesson tracks.
     // Previously those two getUserMedia calls could overlap on iPad/Android.
@@ -359,7 +363,7 @@ export function PrejoinPanel({
             <button type="button" className="prejoin__join"
               onClick={join}
               disabled={joinDisabled}>
-              {hasMedia ? t('onlineClass.prejoin.join') : t('onlineClass.prejoin.joinWithoutDevices')}
+              {keepIntent ? t('onlineClass.prejoin.join') : t('onlineClass.prejoin.joinWithoutDevices')}
             </button>
             <p className="prejoin__note">{t('onlineClass.prejoin.joinNote')}</p>
           </div>

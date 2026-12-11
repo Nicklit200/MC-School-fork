@@ -25,29 +25,34 @@ export function useClassAudioFocus(classId: string, teacherId: string | null, is
   }, [room, scope]);
 
   useEffect(() => {
-    const sync = () => {
+    const sync = (force = false) => {
       const hostPresent = isHost || [...room.remoteParticipants.values()].some(p => p.identity.split('|')[0] === teacherId);
       const next = hostPresent ? parseAudioFocus(room.metadata, classId, teacherId) : null;
       setFocus(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
       for (const participant of room.remoteParticipants.values()) {
         const hear = isHost || canHearClassAudio(room.localParticipant.identity.split('|')[0], participant.identity.split('|')[0], teacherId, next);
         for (const publication of participant.trackPublications.values()) {
-          if (publication.kind !== Track.Kind.Audio || publication.isSubscribed === hear) continue;
+          if (publication.kind !== Track.Kind.Audio) continue;
+          // isSubscribed means the track is ready, not the last requested routing.
+          // During rapid board changes the SFU may not have acknowledged the previous command yet.
+          const desired = publication.isDesired ?? publication.isSubscribed;
+          if (desired === hear && !(force && publication.isSubscribed !== hear)) continue;
           try { publication.setSubscribed(hear); } catch { setPlaybackError(true); }
         }
       }
     };
     const failed = () => setPlaybackError(true);
-    const recovered = () => { setPlaybackError(false); sync(); };
+    const recovered = () => { setPlaybackError(false); sync(true); };
+    const changed = () => sync();
     const events = [RoomEvent.RoomMetadataChanged, RoomEvent.ParticipantConnected,
       RoomEvent.ParticipantDisconnected, RoomEvent.TrackPublished, RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed];
-    for (const event of events) room.on(event, sync);
+    for (const event of events) room.on(event, changed);
     room.on(RoomEvent.Connected, recovered);
     room.on(RoomEvent.Reconnected, recovered);
     room.on(RoomEvent.TrackSubscriptionFailed, failed);
     sync();
     return () => {
-      for (const event of events) room.off(event, sync);
+      for (const event of events) room.off(event, changed);
       room.off(RoomEvent.Connected, recovered);
       room.off(RoomEvent.Reconnected, recovered);
       room.off(RoomEvent.TrackSubscriptionFailed, failed);

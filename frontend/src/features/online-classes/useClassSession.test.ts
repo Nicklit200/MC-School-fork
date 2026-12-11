@@ -156,6 +156,26 @@ describe('useClassSession', () => {
     expect(api.connect).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    [403, 'FORBIDDEN', 'Forbidden'],
+    [404, 'NOT_FOUND', 'Application not found'],
+    [409, 'CONFLICT', 'Online classes are not configured'],
+    [502, 'BAD_GATEWAY', 'Bad gateway'],
+  ])('keeps the live media session when a status poll fails with %s', async (status, code, message) => {
+    const { result } = renderHook(() => useClassSession('class-1'));
+    await waitFor(() => expect(result.current.phase).toBe('ready'));
+    await act(async () => { await result.current.requestConnection(); });
+    api.get.mockRejectedValueOnce(new ApiRequestError(status, code, message));
+    await act(async () => { await result.current.reload(); });
+    // A transient status failure must never tear down LiveKit (the page renders the
+    // denied/unavailable screen instead of the room for those phases).
+    expect(result.current.phase).toBe('connected');
+    expect(result.current.connection?.token).toBe('issued-token');
+    api.get.mockResolvedValue(sampleClass);
+    await act(async () => { await result.current.reload(); });
+    expect(result.current.phase).toBe('connected');
+  });
+
   it('does not disconnect an ongoing lesson just because the entry day closed', async () => {
     const { result } = renderHook(() => useClassSession('class-1'));
     await waitFor(() => expect(result.current.phase).toBe('ready'));

@@ -3,6 +3,8 @@ package com.mcschool.flashcard.liveclasses;
 import com.mcschool.flashcard.auth.AuthenticatedUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Pattern;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -22,7 +24,35 @@ import org.springframework.web.bind.annotation.RestController;
 public class KolinClassDiagnosticsController {
     public record Report(@NotBlank @Pattern(regexp =
         "MEDIA_AUTHORIZATION|MEDIA_SIGNALING|MEDIA_NETWORK|MEDIA_DEVICES|MEDIA_UNKNOWN|" +
-        "CONNECTION_LOST|PDF_RENDER|TRANSCRIPTION_START|AUDIO_FOCUS") String category) {}
+        "CONNECTION_LOST|PDF_RENDER|TRANSCRIPTION_START|AUDIO_FOCUS|" +
+        "MEDIA_RECONNECTING|" +
+        "MEDIA_RECONNECTED|" +
+        "MEDIA_MIC_ENDED|" +
+        "MEDIA_CAMERA_ENDED|" +
+        "MEDIA_MIC_RECOVERED|" +
+        "MEDIA_CAMERA_RECOVERED|" +
+        "MEDIA_MIC_CAPTURE_FAILED|" +
+        "MEDIA_CAMERA_CAPTURE_FAILED|" +
+        "MEDIA_MIC_UNPUBLISHED|" +
+        "MEDIA_CAMERA_UNPUBLISHED|" +
+        "MEDIA_MIC_PUBLISHED|" +
+        "MEDIA_CAMERA_PUBLISHED|" +
+        "MEDIA_MIC_MUTED|" +
+        "MEDIA_CAMERA_MUTED|" +
+        "MEDIA_MIC_UNMUTED|" +
+        "MEDIA_CAMERA_UNMUTED|" +
+        "MEDIA_AUDIO_SUB_FAILED|" +
+        "MEDIA_AUDIO_PACKET_LOSS|" +
+        "MEDIA_VIDEO_PACKET_LOSS|" +
+        "MEDIA_AUDIO_PLAYBACK_BLOCKED|" +
+        "MEDIA_QUALITY_POOR|" +
+        "MEDIA_MIC_SILENCED|" +
+        "MEDIA_CAMERA_SILENCED|" +
+        "MEDIA_MIC_NOT_SENDING|" +
+        "MEDIA_AUDIO_NOT_RECEIVING") String category,
+        @Min(0) @Max(255) Integer reasonCode,
+        @Min(0) @Max(1000000) Integer packetsLost,
+        @Min(0) @Max(1000000) Integer packetsReceived) {}
     private final KolinClassDiagnosticsService diagnostics;
     public KolinClassDiagnosticsController(KolinClassDiagnosticsService diagnostics) {
         this.diagnostics = diagnostics;
@@ -31,6 +61,6 @@ public class KolinClassDiagnosticsController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void report(@AuthenticationPrincipal AuthenticatedUser caller,
                        @PathVariable UUID classId, @Valid @RequestBody Report body) {
-        diagnostics.report(caller, classId, body.category());
+        diagnostics.report(caller, classId, body.category(), body.reasonCode(), body.packetsLost(), body.packetsReceived());
     }
 }
