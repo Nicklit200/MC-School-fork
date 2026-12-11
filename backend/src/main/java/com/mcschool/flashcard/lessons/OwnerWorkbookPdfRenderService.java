@@ -546,8 +546,19 @@ public class OwnerWorkbookPdfRenderService {
             }
             @SuppressWarnings("unchecked") Map<String,Object> mathQa=mapper.readValue(Files.readString(output.resolve(basename+"_math-qa.json")),Map.class);
             if(!Boolean.TRUE.equals(mathQa.get("passed"))) throw new IllegalStateException("Renderer math QA report did not pass");
-            Map<String, Object> result = drafts.createFromRenderer(teacher, eventId, workbook,
-                    answers, planSummary, difficultySummary, exerciseCount, null);
+            // The checked source is rewritten after every measured reflow. Use its
+            // final physical page order, never the input JSON or answer-PDF pages.
+            List<WorkbookPageSolutionService.PageSolution> pageNotes = null;
+            if (WorkbookPageSolutionService.enabledFor(teacher.id())
+                    && !Boolean.TRUE.equals(requireMap(document.get("meta"),"meta").get("homeworkMode"))) {
+                Map<?,?> checked = mapper.readValue(Files.readString(output.resolve(basename+"_checked-source.json")),Map.class);
+                try (PDDocument renderedWorkbook=Loader.loadPDF(workbook)) {
+                    pageNotes=WorkbookDraftPageSolutions.compile(checked,renderedWorkbook.getNumberOfPages());
+                }
+            }
+            Map<String, Object> result = pageNotes == null
+                    ? drafts.createFromRenderer(teacher,eventId,workbook,answers,planSummary,difficultySummary,exerciseCount,null)
+                    : drafts.createFromRenderer(teacher,eventId,workbook,answers,planSummary,difficultySummary,exerciseCount,null,pageNotes);
             result.put("generator", "Mindcrafti SVG/A4 workbook " + VERSION);
             result.put("lessonDurationMinutes", Integer.parseInt(duration));
             result.put("durationMinutes", Integer.parseInt(duration));
