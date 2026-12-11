@@ -75,4 +75,64 @@ class OwnerSameDayWorkbookServiceTest {
         assertThat(AiLessonPilotService.containsStudent(group, OTHER)).isTrue();
         assertThat(AiLessonPilotService.containsStudent(group, UUID.randomUUID())).isFalse();
     }
+
+    @Test void pupilWithoutPlanLessonOrHomeworkHasNoContext() {
+        var context = new java.util.HashMap<String, Object>();
+        context.put("individualMonthlyPlan", "");
+        context.put("groupMonthlyPlan", "  ");
+        context.put("monthlyPlan", "No monthly plan saved for this month.");
+        context.put("previousLessonTranscript", AiLessonPilotService.NO_PREVIOUS_TRANSCRIPT);
+        context.put("completedHomeworkSummary", "No completed homework.");
+        context.put("submittedHomeworkEvidence", java.util.List.of());
+        context.put("teachingPrompt", "School prompt is not pupil context");
+        assertThat(AiLessonPilotService.hasPupilLearningContext(context)).isFalse();
+        assertThat(AiLessonPilotService.hasPupilLearningContext(null)).isFalse();
+    }
+
+    @Test void anyPlanPreviousLessonOrHomeworkIsContext() {
+        java.util.function.Function<java.util.Map<String, Object>, java.util.Map<String, Object>> base = extra -> {
+            var context = new java.util.HashMap<String, Object>();
+            context.put("individualMonthlyPlan", "");
+            context.put("groupMonthlyPlan", "");
+            context.put("previousLessonTranscript", AiLessonPilotService.NO_PREVIOUS_TRANSCRIPT);
+            context.put("submittedHomeworkEvidence", java.util.List.of());
+            context.putAll(extra);
+            return context;
+        };
+        assertThat(AiLessonPilotService.hasPupilLearningContext(base.apply(
+                java.util.Map.of("individualMonthlyPlan", "Bruchrechnung")))).isTrue();
+        assertThat(AiLessonPilotService.hasPupilLearningContext(base.apply(
+                java.util.Map.of("groupMonthlyPlan", "Lineare Funktionen")))).isTrue();
+        assertThat(AiLessonPilotService.hasPupilLearningContext(base.apply(
+                java.util.Map.of("previousLessonTranscript", "Wir haben Brüche addiert.")))).isTrue();
+        assertThat(AiLessonPilotService.hasPupilLearningContext(base.apply(
+                java.util.Map.of("submittedHomeworkEvidence", java.util.List.of(java.util.Map.of("date", "2026-12-09")))))).isTrue();
+    }
+
+    @Test void summaryReportsPupilsSkippedForMissingContextOrSwitchedOff() {
+        // participants, ready, partial, running, queued, failed, noContext, autoDisabled
+        assertThat(OwnerSameDayWorkbookService.summaryState(2, 0, 0, 0, 0, 0, 2, 0)).isEqualTo("NO_CONTEXT");
+        assertThat(OwnerSameDayWorkbookService.summaryState(2, 0, 0, 0, 0, 0, 0, 2)).isEqualTo("AUTO_DISABLED");
+        assertThat(OwnerSameDayWorkbookService.summaryState(2, 0, 0, 0, 0, 0, 1, 1)).isEqualTo("SKIPPED");
+        assertThat(OwnerSameDayWorkbookService.summaryState(3, 2, 0, 0, 0, 0, 1, 0)).isEqualTo("PARTIAL_SKIPPED");
+        assertThat(OwnerSameDayWorkbookService.summaryState(3, 2, 0, 0, 0, 0, 0, 1)).isEqualTo("PARTIAL_SKIPPED");
+        assertThat(OwnerSameDayWorkbookService.summaryState(3, 1, 0, 1, 0, 0, 0, 1)).isEqualTo("RUNNING");
+        assertThat(OwnerSameDayWorkbookService.summaryState(3, 1, 0, 0, 0, 1, 1, 0)).isEqualTo("FAILED");
+        assertThat(OwnerSameDayWorkbookService.summaryState(2, 2, 0, 0, 0, 0, 0, 0)).isEqualTo("SUCCEEDED");
+        assertThat(OwnerSameDayWorkbookService.summaryState(2, 1, 1, 0, 0, 0, 0, 0)).isEqualTo("ALREADY_ATTACHED");
+        assertThat(OwnerSameDayWorkbookService.summaryState(2, 0, 0, 0, 0, 0, 0, 0)).isEqualTo("NOT_STARTED");
+        assertThat(OwnerSameDayWorkbookService.summaryState(0, 0, 0, 0, 0, 0, 0, 0)).isEqualTo("NOT_ELIGIBLE");
+    }
+
+    @Test void mcpCanReadAndChangeTheSwitchAsTeacherOnly() {
+        var byId = new java.util.HashMap<String, McpSiteFunctionRegistry.Function>();
+        McpSiteFunctionRegistry.functions().forEach(f -> byId.put(f.id(), f));
+        assertThat(byId).containsKeys("morning_workbook.list", "morning_workbook.get", "morning_workbook.update");
+        assertThat(byId.get("morning_workbook.list").readOnly()).isTrue();
+        var update = byId.get("morning_workbook.update");
+        assertThat(update.readOnly()).isFalse();
+        assertThat(update.destructive()).isFalse();
+        assertThat(update.externalEffect()).isFalse();
+        assertThat(update.scope()).isEqualTo(McpSiteFunctionRegistry.Scope.TEACHER);
+    }
 }

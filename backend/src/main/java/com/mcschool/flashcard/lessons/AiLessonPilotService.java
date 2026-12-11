@@ -301,7 +301,7 @@ public class AiLessonPilotService {
         result.put("groupMonthlyPlan", groupPlan);
         result.put("monthlyPlanPriority", "Follow the student's individual plan first; group plan supplements it only when compatible. If neither exists, use this student's verified learning evidence.");
         // A group transcript may mention several pupils. Do not present their errors as this pupil's.
-        result.put("previousLessonTranscript", emptyFallback(previousTranscript(teacher, previous), "No previous transcript available."));
+        result.put("previousLessonTranscript", emptyFallback(previousTranscript(teacher, previous), NO_PREVIOUS_TRANSCRIPT));
         result.put("completedHomeworkSummary", homework.summary());
         List<Map<String, Object>> submitted = new java.util.ArrayList<>();
         for (HomeworkFile file : homework.files()) {
@@ -313,6 +313,25 @@ public class AiLessonPilotService {
                 + "A shared transcript may provide lesson topics; attribute mistakes only when explicitly evidenced for this pupil. "
                 + "Do not invent errors, achievements or covered material. Missing or unreadable submissions mean not verified.");
         return result;
+    }
+
+    static final String NO_PREVIOUS_TRANSCRIPT = "No previous transcript available.";
+
+    /**
+     * True when the personal workbook context holds something about this pupil: an individual or
+     * group monthly plan, a previous lesson transcript or submitted homework. Without any of it the
+     * AI would only guess, so the automatic morning job does not spend tokens on it.
+     */
+    static boolean hasPupilLearningContext(Map<String, Object> context) {
+        if (context == null) return false;
+        if (hasText(context.get("individualMonthlyPlan")) || hasText(context.get("groupMonthlyPlan"))) return true;
+        Object transcript = context.get("previousLessonTranscript");
+        if (hasText(transcript) && !NO_PREVIOUS_TRANSCRIPT.equals(String.valueOf(transcript).trim())) return true;
+        return context.get("submittedHomeworkEvidence") instanceof java.util.Collection<?> files && !files.isEmpty();
+    }
+
+    private static boolean hasText(Object value) {
+        return value != null && !String.valueOf(value).isBlank();
     }
 
     static boolean containsStudent(GroupLessonResponse lesson, UUID studentId) {
