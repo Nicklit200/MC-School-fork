@@ -122,3 +122,19 @@ test('the review column keeps its size and place while the workbook zooms, and l
   await expect.poll(async () => (await box()).y).toBeLessThan(-200);
   expect(errors).toEqual([]);
 });
+
+test('ready pictures show the page before the PDF is usable, and the sharp level follows', async ({ page }) => {
+  const errors = await openBoard(page, '?server=2500');
+  // Well before the PDF opens, the page is already on screen from pictures.
+  const early = await renders(page);
+  expect(early.some(entry => entry.startsWith('server:0:600'))).toBe(true);
+  expect(early.some(entry => entry.startsWith('level:'))).toBe(false);
+  await expect.poll(async () => (await images(page)).some(image => image.width === 1200)).toBe(true);
+  expect((await renders(page)).some(entry => entry.startsWith('level:'))).toBe(false);
+  // Deep zoom needs the PDF: tiles appear once it has opened.
+  const box = await page.locator('.whiteboard__surface').first().boundingBox();
+  await driftThenPinch(page, { x: box.x + box.width / 2, y: box.y + 200 }, 80, 400);
+  await expect.poll(() => zoom(page)).toBeGreaterThan(2);
+  await expect.poll(async () => (await images(page)).length, { timeout: 15000 }).toBeGreaterThan(1);
+  expect(errors).toEqual([]);
+});

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { type PdfDoc, type RenderedPage, PAGE_LEVELS, openPdf, pageLevel, widthBucket } from './pdfDocument';
 import { devicePixels } from './usePdfTiles';
+import { boardMetrics } from './boardMetrics';
 
 export type PdfState =
   | { status: 'idle' }
@@ -79,14 +80,19 @@ export function usePdfPage(doc: PdfDoc | null, index: number, width: number, lev
     let active = true;
     if (byLevel) {
       let sharp = false;
-      const show = (page: RenderedPage) => { if (active) setRendered({ doc, index, page }); };
+      const show = (page: RenderedPage, isSharp = false) => { if (active) { setRendered({ doc, index, page }); boardMetrics.pageShown(isSharp); } };
       // Nothing on screen yet: the smallest level is ready several times
       // sooner, so the page appears at once and sharpens a moment later.
       const first = PAGE_LEVELS[0], blank = !(shown.current && shown.current.doc === doc && shown.current.index === index);
+      let middle = false;
       if (blank && renderWidth > first) {
-        doc.renderLevel!(index, first).then(page => { if (!sharp) show(page); }).catch(() => undefined);
+        doc.renderLevel!(index, first).then(page => { if (!sharp && !middle) show(page); }).catch(() => undefined);
+        // Ready pictures cost the device nothing: the next one up bridges the
+        // wait for the PDF, which the sharp level needs.
+        const bridge = doc.readyLevels?.filter(level => level > first && level < renderWidth).pop();
+        if (bridge) doc.renderLevel!(index, bridge).then(page => { if (!sharp) { middle = true; show(page); } }).catch(() => undefined);
       }
-      doc.renderLevel!(index, renderWidth).then(page => { sharp = true; show(page); }).catch(() => undefined);
+      doc.renderLevel!(index, renderWidth).then(page => { sharp = true; show(page, true); }).catch(() => undefined);
       return () => { active = false; };
     }
     doc

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { onlineClassesApi } from '../../api/onlineClasses';
-import { openPdf, type PdfDoc } from './pdfDocument';
+import { openPdf, openServerPages, type PdfDoc } from './pdfDocument';
+import { boardMetrics } from './boardMetrics';
 
 export interface BoardDocumentState {
   status: 'loading' | 'ready' | 'empty' | 'error';
@@ -58,9 +59,35 @@ export function useBoardDocumentState(classId: string, boardId?: string, active 
         // Once a private file is known to exist, withdraw the shared fallback
         // before downloading it. A failed download must never reveal another PDF.
         if (!doc) setLoaded({ key, value: { status: 'loading', document: null, version: revision.version } });
-        const bytes = boardId ? await onlineClassesApi.documentBytes(classId, boardId) : await onlineClassesApi.documentBytes(classId);
-        if (!bytes || !bytes.byteLength) throw new Error('The classroom document is not available yet');
-        const next = await openPdf(bytes);
+        const started = performance.now();
+        const download = async () => {
+          const bytes = boardId ? await onlineClassesApi.documentBytes(classId, boardId) : await onlineClassesApi.documentBytes(classId);
+          if (!bytes || !bytes.byteLength) throw new Error('The classroom document is not available yet');
+          const downloaded = performance.now();
+          const opened = await openPdf(bytes);
+          boardMetrics.set({ pdfDownloadMs: downloaded - started, pdfOpenMs: performance.now() - downloaded });
+          return opened;
+        };
+        boardMetrics.documentStarted(started);
+        // Ready page pictures (owner's lessons): the board is usable as soon as
+        // the page sizes are known. Any failure here means the ordinary path.
+        let next: PdfDoc | null = null;
+        if (revision.pageImages && typeof onlineClassesApi.documentPages === 'function') {
+          const pinned = revision.version;
+          const meta = await onlineClassesApi.documentPages(classId, boardId).catch(() => null);
+          if (meta && meta.version === pinned && meta.pages.length > 0) {
+            boardMetrics.set({ pageSource: 'server', pagesInfoMs: performance.now() - started });
+            next = openServerPages({
+              pages: meta.pages,
+              image: (index, width) => onlineClassesApi.documentPageImage(classId, pinned, index, width, boardId),
+              pdf: download,
+            });
+          }
+        }
+        if (!next) {
+          boardMetrics.set({ pageSource: 'device' });
+          next = await download();
+        }
         if (cancelled || generation !== updateGeneration) {
           next.destroy();
           return;

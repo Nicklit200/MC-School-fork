@@ -49,13 +49,21 @@ public class KolinClassDiagnosticsController {
         "MEDIA_MIC_SILENCED|" +
         "MEDIA_CAMERA_SILENCED|" +
         "MEDIA_MIC_NOT_SENDING|" +
-        "MEDIA_AUDIO_NOT_RECEIVING") String category,
+        "MEDIA_AUDIO_NOT_RECEIVING|" +
+        "PAGE_RELOADED") String category,
         @Min(0) @Max(255) Integer reasonCode,
         @Min(0) @Max(1000000) Integer packetsLost,
         @Min(0) @Max(1000000) Integer packetsReceived) {}
     private final KolinClassDiagnosticsService diagnostics;
     public KolinClassDiagnosticsController(KolinClassDiagnosticsService diagnostics) {
         this.diagnostics = diagnostics;
+    }
+    /** Host-only connection counts for the board's measurement panel. */
+    @org.springframework.web.bind.annotation.GetMapping("/connections")
+    public org.springframework.http.ResponseEntity<java.util.List<KolinClassDiagnosticsService.ConnectionSummary>> connections(
+            @AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID classId) {
+        return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(diagnostics.connectionSummary(caller, classId));
     }
     @PostMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)

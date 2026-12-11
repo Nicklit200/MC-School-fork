@@ -123,4 +123,26 @@ class KolinClassDiagnosticsServiceTest {
             com.mcschool.flashcard.common.ResourceNotFoundException.class);
         verifyNoInteractions(media,events);
     }
+
+    @Test void connectionSummaryCountsOnlyThisLessonsPeopleAndConnectionCauses() {
+        setup();
+        when(events.countByUserAndCategory(eq(room.getId()),any())).thenReturn(List.of(
+            new Object[]{mark.getId(),"MEDIA_RECONNECTING",3L},
+            new Object[]{mark.getId(),"PAGE_RELOADED",1L},
+            new Object[]{mark.getId(),"MEDIA_MIC_MUTED",9L},
+            new Object[]{other.getId(),"MEDIA_RECONNECTING",5L}));
+        var summary = service.connectionSummary(host,room.getId());
+        assertThat(summary).hasSize(2);
+        assertThat(summary.get(0).name()).isEqualTo("Марк");
+        assertThat(summary.get(0).counts()).containsOnly(entry("MEDIA_RECONNECTING",3L),entry("PAGE_RELOADED",1L));
+        assertThat(summary.get(1).counts()).isEmpty();
+        assertThat(summary.toString()).doesNotContain(other.getId().toString());
+    }
+
+    @Test void connectionSummaryIsForTheHostOnly() {
+        when(access.requireHost(pupil,room.getId())).thenThrow(new org.springframework.security.access.AccessDeniedException("host only"));
+        assertThatThrownBy(() -> service.connectionSummary(pupil,room.getId()))
+            .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verifyNoInteractions(events);
+    }
 }

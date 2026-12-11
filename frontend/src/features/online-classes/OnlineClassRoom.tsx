@@ -39,6 +39,7 @@ import { AnswersPanelResizer } from './AnswersPanelResizer';
 import { CameraColumn } from './CameraColumn';
 import { MicrophoneRecoveryControl } from './MicrophoneRecoveryControl';
 import { ClassroomMediaGuard } from './ClassroomMediaGuard';
+import { BoardMetricsPanel } from './BoardMetricsPanel';
 import { useStableHandler } from './useStableHandler';
 
 const ROOM_OPTIONS = { adaptiveStream: true, dynacast: true } as const;
@@ -1144,6 +1145,7 @@ export function OnlineClassRoom({
       data-lk-theme="default"
       className="online-class-room online-class-room--original-v3"
     >
+      <BoardMetricsPanel classId={classId} userId={currentUserId} host={connection.host} />
       <ClassroomMediaGuard classId={classId} initialMedia={initialChoice.current}
         onMediaStateChanged={handleMediaStateChanged} />
       <RoomBody

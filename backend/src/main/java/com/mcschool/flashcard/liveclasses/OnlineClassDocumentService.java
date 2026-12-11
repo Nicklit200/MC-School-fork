@@ -66,9 +66,26 @@ public class OnlineClassDocumentService {
         return workbookVersion(caller, classId, null);
     }
 
+    public record Revision(long version, boolean pageImages) {}
+
+    /** The revision, and whether ready page pictures are offered for this lesson. */
+    @Transactional(readOnly = true)
+    public Revision revision(AuthenticatedUser caller, UUID classId, String boardId) {
+        OnlineClass onlineClass = accessService.requireAdmitted(caller, classId);
+        return new Revision(workbookVersion(caller, onlineClass, boardId), pageImages(onlineClass));
+    }
+
+    /** Pilot: only lessons taught by the school owner. */
+    static boolean pageImages(OnlineClass lesson) {
+        return PersonalLessonWorkbookService.PILOT_TEACHER_ID.equals(lesson.getTeacher().getId());
+    }
+
     @Transactional(readOnly = true)
     public long workbookVersion(AuthenticatedUser caller, UUID classId, String boardId) {
-        OnlineClass onlineClass = accessService.requireAdmitted(caller, classId);
+        return workbookVersion(caller, accessService.requireAdmitted(caller, classId), boardId);
+    }
+
+    private long workbookVersion(AuthenticatedUser caller, OnlineClass onlineClass, String boardId) {
         UUID studentId = personalBoardOwner(caller, onlineClass, boardId);
         if (PersonalBoard.isWorkbook(boardId)) {
             // An authorized owner may probe whether My board has a private

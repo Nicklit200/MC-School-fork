@@ -10,7 +10,7 @@ import { onlineClassesApi } from '../../src/api/onlineClasses';
 import { kolinApi } from '../../src/api/kolin';
 import { WhiteboardPanel } from '../../src/features/online-classes/WhiteboardPanel';
 import { BoardPreviewContext } from '../../src/features/online-classes/boardPreview';
-import { openPdf, type PdfDoc } from '../../src/features/online-classes/pdfDocument';
+import { openPdf, openServerPages, type PdfDoc } from '../../src/features/online-classes/pdfDocument';
 import '../../src/index.css';
 import '../../src/online-classes.css';
 
@@ -68,7 +68,31 @@ function Fixture() {
   const [document, setDocument] = useState<PdfDoc | null>(null);
   useEffect(() => {
     const custom = new URLSearchParams(location.search).get('pdf');
-    void (custom ? fetch(custom).then(response => response.arrayBuffer()) : Promise.resolve(samplePdf())).then(openPdf).then(doc => setDocument({
+    const bytes = () => custom ? fetch(custom).then(response => response.arrayBuffer()) : Promise.resolve(samplePdf());
+    // ?server=<ms>: pages arrive as ready pictures (made here from a second
+    // copy of the PDF, standing in for the server) while the PDF itself only
+    // becomes usable after the given delay.
+    const server = new URLSearchParams(location.search).get('server');
+    if (server !== null) {
+      void bytes().then(openPdf).then(pictures => {
+        const local = (index: number, level: number) => { renders.push(`level:${index}:${level}`); };
+        setDocument(openServerPages({
+          pages: Array.from({ length: pictures.pageCount }, () => ({ width: 595, height: 842 })),
+          image: async (index, width) => {
+            renders.push(`server:${index}:${width}`);
+            const { canvas } = await pictures.renderLevel!(index, width);
+            return new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('no picture')), 'image/png'));
+          },
+          pdf: async () => {
+            await new Promise(resolve => setTimeout(resolve, Number(server) || 0));
+            const doc = await openPdf(await bytes());
+            return { ...doc, renderLevel: (index, level) => { local(index, level); return doc.renderLevel!(index, level); } };
+          },
+        }));
+      });
+      return;
+    }
+    void bytes().then(openPdf).then(doc => setDocument({
       ...doc,
       renderPage: (index, width) => { renders.push(`width:${index}:${Math.round(width)}`); return doc.renderPage(index, width); },
       renderLevel: (index, level) => { renders.push(`level:${index}:${level}`); return doc.renderLevel!(index, level); },
