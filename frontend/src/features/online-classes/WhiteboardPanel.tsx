@@ -31,7 +31,8 @@ import { isPersonalBoard, personalBoardOwner, isPersonalWorkbookBoard } from './
 import { VIEW_TOPIC, viewEvent, type DocumentViewport, type StudentViewSnapshot } from './events';
 import { compactPageReviewColumns, DOCUMENT_COMMIT_IDLE_MS, documentPageSize, documentPreviewTransform, documentRailWidth, documentScrollBounds, overshootRailTransform, ZOOM_SPRING_MS, zoomDocumentScroll, zoomRubberBand, type DocumentScroll } from './documentBoardView';
 import { wheelZoomScale } from './wheelGesture';
-import { TwoFingerNavigation, type DocumentGesture } from './documentGesture';
+import { TwoFingerNavigation, setAdaptivePinch, type DocumentGesture } from './documentGesture';
+import { canPreviewBoard, useBoardPreview } from './boardPreview';
 import { isPalmContact } from './inputPolicy';
 import { navigationLocked } from './followTeacher';
 import { PageNavigator } from './PageNavigator';
@@ -346,6 +347,9 @@ export function WhiteboardPanel({
   }, [cancelDocumentFrame, setDocumentZoom]);
 
   const hostUserId = useHostUserId(classId);
+  // Pilot boards (the owner's lessons and the sandbox) use the forgiving pinch.
+  const boardPilot = useBoardPreview() || canPreviewBoard(actorId) || canPreviewBoard(hostUserId);
+  useEffect(() => { setAdaptivePinch(boardPilot); }, [boardPilot]);
   const pupilView = useStudentView({
     classId, boardId: targetId, targetType: camera ? 'NOTEBOOK_CAMERA' : 'WHITEBOARD', actorId, isHost, hostUserId,
     active: active && personal && (targetType === 'WHITEBOARD' || camera),

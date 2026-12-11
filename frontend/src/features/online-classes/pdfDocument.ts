@@ -14,11 +14,74 @@ export interface RenderedPage {
   aspect: number;
 }
 
+/** A piece of the sharpest level, placed by fractions of the page. */
+export interface RenderedTile {
+  key: string;
+  canvas: HTMLCanvasElement;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Lets a caller drop tiles it no longer needs before they are rendered. */
+export interface TileRequest { cancelled: boolean }
+
 export interface PdfDoc {
   pageCount: number;
   /** Renders a zero-based page to roughly `width` CSS pixels (device-pixel-ratio aware). */
   renderPage: (index: number, width: number) => Promise<RenderedPage>;
+  /** Whole page at one fixed level: `level` device pixels wide. */
+  renderLevel?: (index: number, level: number) => Promise<RenderedPage>;
+  /** One tile of the sharpest level. Rejects when `request` was cancelled first. */
+  renderTile?: (index: number, col: number, row: number, request: TileRequest) => Promise<RenderedTile>;
   destroy: () => void;
+}
+
+/**
+ * Fixed resolutions of a page, by width in device pixels. Each is twice the
+ * previous one, so a level is never stretched beyond about two times. The
+ * first three are kept as whole pages; the sharpest is far too large for an
+ * iPad as one picture, so it is only ever rendered as tiles of the visible part.
+ */
+export const PAGE_LEVELS = [600, 1200, 2400] as const;
+export const TILE_LEVEL = 4000;
+export const TILE_SIZE = 800;
+const LEVEL_SLACK = 1.1;
+/** Unusually tall pages keep their width level only while this area allows. */
+const MAX_LEVEL_PIXELS = 9_000_000;
+const LEVEL_CACHE_PIXELS = 18_000_000;
+const TILE_CACHE_ENTRIES = 24;
+const MAX_VISIBLE_TILES = 20;
+
+/** Smallest level that shows `devicePixels` of page width without visible blur. */
+export function pageLevel(devicePixels: number): number {
+  for (const level of PAGE_LEVELS) if (devicePixels <= level * LEVEL_SLACK) return level;
+  return TILE_LEVEL;
+}
+
+export interface PageRegion { x0: number; y0: number; x1: number; y1: number }
+
+function tileGrid(aspect: number) {
+  const height = TILE_LEVEL / aspect;
+  return { width: TILE_LEVEL, height, cols: Math.ceil(TILE_LEVEL / TILE_SIZE), rows: Math.max(1, Math.ceil(height / TILE_SIZE)) };
+}
+
+/** Tiles covering `region` (fractions of the page), nearest to its centre first. */
+export function tilesFor(aspect: number, region: PageRegion): { col: number; row: number }[] {
+  if (!Number.isFinite(aspect) || aspect <= 0 || region.x1 <= region.x0 || region.y1 <= region.y0) return [];
+  const grid = tileGrid(aspect), margin = TILE_SIZE / 4;
+  const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value));
+  const firstCol = clamp(Math.floor((region.x0 * grid.width - margin) / TILE_SIZE), grid.cols - 1);
+  const lastCol = clamp(Math.floor((region.x1 * grid.width + margin) / TILE_SIZE), grid.cols - 1);
+  const firstRow = clamp(Math.floor((region.y0 * grid.height - margin) / TILE_SIZE), grid.rows - 1);
+  const lastRow = clamp(Math.floor((region.y1 * grid.height + margin) / TILE_SIZE), grid.rows - 1);
+  const centreX = (region.x0 + region.x1) / 2 * grid.width / TILE_SIZE - .5;
+  const centreY = (region.y0 + region.y1) / 2 * grid.height / TILE_SIZE - .5;
+  const tiles: { col: number; row: number }[] = [];
+  for (let row = firstRow; row <= lastRow; row++) for (let col = firstCol; col <= lastCol; col++) tiles.push({ col, row });
+  const far = (tile: { col: number; row: number }) => (tile.col - centreX) ** 2 + (tile.row - centreY) ** 2;
+  return tiles.sort((a, b) => far(a) - far(b)).slice(0, MAX_VISIBLE_TILES);
 }
 
 /** Sharper on retina, but capped so a 4K board does not make 100 MB canvases. */
@@ -85,11 +148,95 @@ export async function openPdf(data: ArrayBuffer): Promise<PdfDoc> {
     return rendering;
   };
 
+  const newCanvas = (width: number, height: number) => {
+    const canvas = window.document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Canvas is not available');
+    return { canvas, context };
+  };
+
+  // Whole-page levels: bounded by pixels, not by count, so many small
+  // overview pages fit beside the one or two sharp pages being worked on.
+  const levels = new Map<string, { page: Promise<RenderedPage>; pixels: number }>();
+  const trimLevels = (keep: string) => {
+    let total = 0;
+    for (const entry of levels.values()) total += entry.pixels;
+    for (const [key, entry] of levels) {
+      if (total <= LEVEL_CACHE_PIXELS) break;
+      if (key === keep) continue;
+      levels.delete(key); total -= entry.pixels;
+    }
+  };
+  const renderLevel = (index: number, level: number): Promise<RenderedPage> => {
+    const key = `${index}:${level}`;
+    const cached = levels.get(key);
+    if (cached) { levels.delete(key); levels.set(key, cached); return cached.page; }
+    const entry = { pixels: 0, page: (async () => {
+      const page = await document.getPage(index + 1);
+      const base = page.getViewport({ scale: 1 });
+      const scale = Math.min(level / base.width, 4096 / base.height, Math.sqrt(MAX_LEVEL_PIXELS / base.width / base.height));
+      const viewport = page.getViewport({ scale });
+      const { canvas, context } = newCanvas(Math.floor(viewport.width), Math.floor(viewport.height));
+      await page.render({ canvasContext: context, viewport }).promise;
+      return { canvas, aspect: base.width / base.height };
+    })() };
+    levels.set(key, entry);
+    entry.page.then(rendered => {
+      entry.pixels = rendered.canvas.width * rendered.canvas.height;
+      if (levels.get(key) === entry) trimLevels(key);
+    }, () => { if (levels.get(key) === entry) levels.delete(key); });
+    return entry.page;
+  };
+
+  // Tiles render one at a time, nearest first, so a fast pan does not queue
+  // up work for parts of the page that have already left the screen.
+  const tiles = new Map<string, { tile: Promise<RenderedTile>; request: TileRequest; started: boolean }>();
+  let tileQueue: Promise<unknown> = Promise.resolve();
+  const renderTile = (index: number, col: number, row: number, request: TileRequest): Promise<RenderedTile> => {
+    const key = `${index}:${col}:${row}`;
+    const cached = tiles.get(key);
+    if (cached) {
+      // Still waiting in the queue: it now belongs to the newest request.
+      if (!cached.started) cached.request = request;
+      tiles.delete(key); tiles.set(key, cached);
+      return cached.tile;
+    }
+    const entry: { tile: Promise<RenderedTile>; request: TileRequest; started: boolean } = { request, started: false, tile: null as never };
+    entry.tile = tileQueue.then(async () => {
+      if (entry.request.cancelled) throw new Error('Tile is no longer needed');
+      entry.started = true;
+      const page = await document.getPage(index + 1);
+      const base = page.getViewport({ scale: 1 });
+      const scale = TILE_LEVEL / base.width, pageHeight = base.height * scale;
+      const left = col * TILE_SIZE, top = row * TILE_SIZE;
+      // One pixel of overlap hides seams when the board scales the tiles.
+      const width = Math.min(TILE_SIZE + 1, TILE_LEVEL - left), height = Math.min(TILE_SIZE + 1, Math.ceil(pageHeight) - top);
+      if (width <= 0 || height <= 0) throw new Error('Tile is outside the page');
+      const viewport = page.getViewport({ scale, offsetX: -left, offsetY: -top });
+      const { canvas, context } = newCanvas(width, height);
+      await page.render({ canvasContext: context, viewport }).promise;
+      return { key, canvas, x: left / TILE_LEVEL, y: top / pageHeight, width: width / TILE_LEVEL, height: height / pageHeight };
+    });
+    tileQueue = entry.tile.catch(() => undefined);
+    entry.tile.catch(() => { if (tiles.get(key) === entry) tiles.delete(key); });
+    tiles.set(key, entry);
+    for (const [oldest, old] of tiles) {
+      if (tiles.size <= TILE_CACHE_ENTRIES) break;
+      if (old !== entry) tiles.delete(oldest);
+    }
+    return entry.tile;
+  };
+
   return {
     pageCount: document.numPages,
     renderPage,
+    renderLevel,
+    renderTile,
     destroy: () => {
       cache.clear();
+      levels.clear();
+      tiles.clear();
       void task.destroy();
     },
   };

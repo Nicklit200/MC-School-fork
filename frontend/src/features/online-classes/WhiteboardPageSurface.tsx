@@ -12,7 +12,11 @@ import { useAnnotationBoard } from './useAnnotationBoard';
 import { useClassEvents } from './useClassEvents';
 import { useHostUserId } from './useHostUserId';
 import { toLiveShape, useLiveStrokes } from './useLiveStrokes';
+import { canPreviewBoard, useBoardPreview } from './boardPreview';
+import { TILE_LEVEL, pageLevel } from './pdfDocument';
 import { usePdfPage } from './usePdf';
+import { devicePixels, usePdfTiles } from './usePdfTiles';
+import { useVisiblePageRegion } from './usePageRegion';
 import type { LiveBoardBackground } from './WhiteboardPanel';
 import {
   WhiteboardCanvas,
@@ -24,6 +28,7 @@ import {
 
 const REFRESH_COOLDOWN_MS = 150;
 const PERSONAL_POLL_MS = 2000;
+const UNZOOMED: PageView = { zoom: 1, panX: 0, panY: 0 };
 
 export interface PageSurfaceHandle {
   board: ReturnType<typeof useAnnotationBoard>;
@@ -246,7 +251,16 @@ export const WhiteboardPageSurface = forwardRef<PageSurfaceHandle, WhiteboardPag
     return () => window.clearTimeout(timer);
   }, [stageWidth, continuous, active]);
   const requestedWidth = continuous && !active ? 512 : continuous && textureWidth > 0 ? textureWidth : stageWidth;
-  const renderedPage = usePdfPage(pdfDocument, pageIndex, Math.min(requestedWidth, 4096));
+  // Pilot (the owner's lessons and the board sandbox): fixed page levels with
+  // tiles of the sharpest one, instead of a raster per 200 px of width.
+  const pageLevels = useBoardPreview() || canPreviewBoard(actorId) || canPreviewBoard(hostUserId);
+  const documentPage = continuous && targetType === 'WHITEBOARD';
+  // A document page already has its zoomed size; a single page zooms inside its frame.
+  const shownWidth = requestedWidth * (pageLevels && active && !documentPage ? Math.max(1, view.zoom) : 1);
+  const renderedPage = usePdfPage(pdfDocument, pageIndex, pageLevels ? shownWidth : Math.min(requestedWidth, 4096), pageLevels);
+  const tiled = pageLevels && active && Boolean(renderedPage) && pageLevel(shownWidth * devicePixels()) === TILE_LEVEL;
+  const region = useVisiblePageRegion(stageRef, tiled, documentPage ? UNZOOMED : view, renderedPage?.aspect ?? null, stageWidth);
+  const tiles = usePdfTiles(pdfDocument, pageIndex, renderedPage?.aspect ?? null, tiled ? region : null);
   const hasPdfPage = Boolean(pdfDocument && pageIndex < pdfDocument.pageCount);
   const loadingPdfPage = hasPdfPage && !renderedPage;
   const validSourceAspect = sourceAspect !== null && Number.isFinite(sourceAspect) && sourceAspect > 0 ? sourceAspect : null;
@@ -296,6 +310,7 @@ export const WhiteboardPageSurface = forwardRef<PageSurfaceHandle, WhiteboardPag
         onDocumentGesture={continuous && targetType === 'WHITEBOARD' ? onDocumentGesture : undefined}
         onDocumentPenContact={continuous && targetType === 'WHITEBOARD' ? onDocumentPenContact : undefined}
         background={camera ? cameraBackground?.source ?? null : renderedPage?.canvas ?? null}
+        backgroundTiles={camera ? undefined : tiles}
         paperColor={camera ? null : targetType === 'WHITEBOARD' ? '#ffffff' : '#fffefa'}
         backgroundLive={camera && Boolean(cameraBackground)}
         notebookView={cameraBackground?.notebookView}

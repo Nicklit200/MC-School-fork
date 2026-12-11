@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TwoFingerNavigation } from './documentGesture';
+import { TwoFingerNavigation, setAdaptivePinch } from './documentGesture';
 
 describe('two-finger navigation intent', () => {
   it('waits for both pointer contacts instead of treating the first vertical swipe packet as a pinch', () => {
@@ -71,4 +71,49 @@ describe('two-finger navigation intent', () => {
     }
     expect(scale).toBe(1);
   });
+});
+
+describe('adaptive two-finger navigation (pilot boards)', () => {
+  const adaptive = (run: () => void) => { setAdaptivePinch(true); try { run(); } finally { setAdaptivePinch(false); } };
+
+  it('lets a clear pinch take over from a swipe without lifting the fingers', () => adaptive(() => {
+    const navigation = new TwoFingerNavigation();
+    navigation.begin([{ x: 100, y: 200 }, { x: 300, y: 200 }]);
+    expect(navigation.update([{ x: 100, y: 160 }, { x: 300, y: 160 }], true).scale).toBe(1);
+    // Wobble of scrolling fingers still keeps the zoom.
+    expect(navigation.update([{ x: 95, y: 150 }, { x: 305, y: 150 }], true).scale).toBe(1);
+    // The takeover itself does not jump; zoom follows from the next packet.
+    expect(navigation.update([{ x: 70, y: 150 }, { x: 330, y: 150 }], true).scale).toBeCloseTo(260 / 210, 5);
+    expect(navigation.update([{ x: 50, y: 150 }, { x: 350, y: 150 }], true).scale).toBeCloseTo(300 / 260, 5);
+    // And back in: zooming out works in the same gesture.
+    expect(navigation.update([{ x: 100, y: 150 }, { x: 300, y: 150 }], true).scale).toBeCloseTo(200 / 300, 5);
+  }));
+
+  it('does not call a drifting start of a pinch a swipe', () => adaptive(() => {
+    const navigation = new TwoFingerNavigation();
+    navigation.begin([{ x: 100, y: 200 }, { x: 300, y: 200 }]);
+    // One finger moves out by 10 px, the other barely: the old recogniser chose "swipe" here.
+    expect(navigation.update([{ x: 100.5, y: 200 }, { x: 310, y: 200 }], true).scale).toBe(1);
+    expect(navigation.update([{ x: 101, y: 200 }, { x: 340, y: 200 }], true).scale).toBeCloseTo(239 / 200, 5);
+  }));
+
+  it('zooms when one finger rests and the other spreads, reported one pointer at a time', () => adaptive(() => {
+    const navigation = new TwoFingerNavigation();
+    navigation.begin([{ x: 100, y: 200 }, { x: 300, y: 200 }]);
+    let scale = 1;
+    for (const x of [306, 312, 318, 324, 330]) scale *= navigation.update([{ x: 100, y: 200 }, { x, y: 200 }]).scale;
+    expect(scale).toBeCloseTo(230 / 200, 5);
+  }));
+
+  it('still keeps a plain two-finger swipe at its zoom', () => adaptive(() => {
+    const navigation = new TwoFingerNavigation();
+    navigation.begin([{ x: 300, y: 450 }, { x: 900, y: 450 }]);
+    let top = 450, scale = 1;
+    for (let step = 0; step < 12; step++) {
+      scale *= navigation.update([{ x: 300, y: top + 10 }, { x: 901, y: top }]).scale;
+      top += 10;
+      scale *= navigation.update([{ x: 300, y: top }, { x: 899, y: top }]).scale;
+    }
+    expect(scale).toBe(1);
+  }));
 });

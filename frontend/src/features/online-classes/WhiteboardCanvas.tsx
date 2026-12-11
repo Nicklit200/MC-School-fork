@@ -130,6 +130,8 @@ interface Props {
   navigationLocked?: boolean;
   /** Rendered page content (PDF page) under the marks. */
   background?: CanvasImageSource | null;
+  /** Sharper pieces drawn over `background`, placed by fractions of the page. */
+  backgroundTiles?: readonly { key: string; canvas: CanvasImageSource; x: number; y: number; width: number; height: number }[];
   /** Project the raw camera plus every annotation together, without changing stored coordinates. */
   notebookView?: NotebookCameraGeometry | null;
   /** Page fill shares the background geometry and cannot be removed by erasers. */
@@ -186,6 +188,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     wheelAction = 'pan',
     navigationLocked = false,
     background = null,
+    backgroundTiles,
     notebookView = null,
     paperColor = null,
     backgroundLive = false,
@@ -1263,6 +1266,10 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
               height={backgroundBox.height}
             />
           )}
+          {background && backgroundTiles?.map(tile => <KonvaImage key={tile.key}
+            image={tile.canvas as CanvasImageSource & HTMLImageElement}
+            x={backgroundBox.left + tile.x * backgroundBox.width} y={backgroundBox.top + tile.y * backgroundBox.height}
+            width={tile.width * backgroundBox.width} height={tile.height * backgroundBox.height} listening={false} />)}
         </Layer>
         <Layer listening={false}>
           {savedInkNodes}
