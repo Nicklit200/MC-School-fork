@@ -54,7 +54,7 @@ public class WorkbookPageSolutionService {
         else requireCommonLesson(teacher.id(), eventId);
         Optional<Source> source = studentId == null ? common(teacher.id(), eventId) : current(teacher.id(), eventId, studentId);
         return new SolutionsResponse(true, eventId, studentId, source.map(Source::source).orElse(null),
-                source.map(Source::version).orElse(0L), source.isPresent(),
+                source.map(s -> "PERSONAL".equals(s.source()) ? s.version()+1L : s.version()).orElse(0L), source.isPresent(),
                 source.map(s -> read(teacher.id(), eventId, s)).orElse(List.of()));
     }
 
@@ -131,6 +131,20 @@ public class WorkbookPageSolutionService {
     public List<PageSolution> forLesson(UUID teacherId, String eventId, UUID studentId) {
         if (!enabledFor(teacherId) || eventId == null || studentId == null) return List.of();
         return current(teacherId, eventId, studentId).map(source -> read(teacherId, eventId, source)).orElse(List.of());
+    }
+
+    /** Read the shared source explicitly when inheriting old shared pages. */
+    List<PageSolution> forCommonLesson(UUID teacherId,String eventId) {
+        if (!enabledFor(teacherId) || eventId == null) return List.of();
+        return common(teacherId,eventId).map(source -> read(teacherId,eventId,source)).orElse(List.of());
+    }
+
+    /** Explicitly reviewed notes override automatic notes on the same draft page. */
+    static List<PageSolution> overlayDraftNotes(int draftPages,List<PageSolution> fallback,List<PageSolution> reviewed) {
+        var merged = new java.util.TreeMap<Integer,PageSolution>();
+        for (var note:afterAppend(List.of(),0,draftPages,fallback)) merged.put(note.pageNumber(),note);
+        for (var note:afterAppend(List.of(),0,draftPages,reviewed)) merged.put(note.pageNumber(),note);
+        return validate(new ArrayList<>(merged.values()));
     }
 
     /** The pupil sees the personal workbook when one exists, otherwise the common one. */
