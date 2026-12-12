@@ -274,3 +274,5 @@
 }
 .whiteboard--owner-scroll .kolin-saved-page__scroll-body::-webkit-scrollbar { display:none; width:0; height:0; }
 .whiteboard--owner-scroll .kolin-saved-page__scroll-body:focus-visible { outline:2px solid #e8884d; outline-offset:-2px; }
+/* The note inside the conversation belongs to the light room; elsewhere the status under the field says it. */
+.kolin-panel__private-note { display:none; }

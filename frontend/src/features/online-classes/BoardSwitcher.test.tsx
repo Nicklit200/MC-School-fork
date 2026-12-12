@@ -19,6 +19,21 @@ function renderSwitcher(isHost: boolean, activeId = 'board-1', onChange = vi.fn(
 }
 
 describe('BoardSwitcher', () => {
+  it('has one gliding highlight only when asked, placed on the board that is picked', () => {
+    const props = { isHost: true, currentUserId: 'me', students, onChange: vi.fn() };
+    const view = render(<I18nProvider><BoardSwitcher {...props} activeId="personal:u1" /></I18nProvider>);
+    expect(document.querySelector('.board-switcher__thumb')).toBeNull();
+    view.rerender(<I18nProvider><BoardSwitcher {...props} activeId="board-1" sliding /></I18nProvider>);
+    const group = screen.getByRole('group');
+    expect(group.querySelectorAll('.board-switcher__thumb')).toHaveLength(1);
+    expect(group).toHaveAttribute('data-thumb');
+    expect(group.style.getPropertyValue('--thumb-w')).toMatch(/px$/);
+    // The highlight is decoration: the pressed state still names the board for assistive technology.
+    expect(screen.getAllByRole('button').filter(button => button.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+    // A view with no board picked (for example a shared screen) hides the highlight.
+    view.rerender(<I18nProvider><BoardSwitcher {...props} activeId="nothing" sliding /></I18nProvider>);
+    expect(screen.getByRole('group')).not.toHaveAttribute('data-thumb');
+  });
   it('puts the optional teacher action immediately after All and never renders it to a pupil', () => {
     const props = { currentUserId: 'me', students, activeId: 'board-1', onChange: vi.fn(), teacherAction: <button>Kolyn</button> };
     const view = render(<I18nProvider><BoardSwitcher {...props} isHost /></I18nProvider>);
