@@ -425,3 +425,31 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 .online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview.whiteboard--page-reviews .whiteboard__pages { background:transparent; }
 .online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview.whiteboard--page-reviews .whiteboard__page-surface { background:transparent; }
 .online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview .whiteboard__page > .kolin-saved-page--inline { border:0; box-shadow:none; background:#fff; }
+
+/* ---- Tile polish: the page keeps a margin inside its grey field, with rounded corners; the sheet reads like the mock-up. ---- */
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview.whiteboard--page-reviews > .whiteboard__stage::before {
+  border-radius:18px;
+}
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview .whiteboard__page-surface {
+  border-radius:8px; overflow:hidden; box-shadow:0 1px 2px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.08);
+}
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview .whiteboard__page > .kolin-saved-page--inline { padding-left:20px; border-radius:0; background:transparent; }
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview .kolin-saved-page--inline > header strong {
+  font-size:19px; font-weight:700; letter-spacing:-.01em;
+}
+/* The check button is a capsule everywhere; on a tile it is the quiet one, because the tile's header already has the main Check. */
+.online-class-room--original-v3.online-class-room--light .whiteboard--original-v3.school-islands-board.whiteboard--light .kolin-saved-page--inline > header button.kolin-saved-page__check {
+  border-radius:999px !important; padding:7px 16px;
+}
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.school-islands-board.whiteboard--light.whiteboard--compact-preview .kolin-saved-page--inline > header button.kolin-saved-page__check {
+  color:var(--light-accent) !important; background:rgba(118,118,128,.12) !important;
+}
+
+/* On a wide screen the tool island of "All" sits in the top bar's free left
+   part (the lesson's name is no longer there), so the tiles start higher. */
+@media (min-width:1100px) {
+  .online-class-room--original-v3.online-class-room--light .student-workspaces__tools.whiteboard--original-v3.school-islands-board {
+    top:11px; z-index:40; justify-content:flex-start; padding-left:14px;
+  }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces--overview.student-workspaces--drawing { padding-top:calc(var(--classroom-header-height,64px) + 4px); }
+}
