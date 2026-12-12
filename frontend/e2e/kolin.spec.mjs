@@ -550,10 +550,12 @@ test('only the owner gets the light room, the short tool bar and one tool island
   if (!await page.locator('.student-workspaces--overview').isVisible()) await page.getByRole('button', { name: /Все ученики/ }).first().click();
   const island = page.locator('.student-workspaces__tools .board-toolbar__island');
   await expect(island).toBeVisible();
-  // The island sits in the middle, below the top bar and above the tiles.
+  // On a wide screen the island sits in the top bar, left of the board tabs and above the tiles.
   const islandBox = await island.boundingBox();
   const tileBox = await page.locator('.student-workspace').first().boundingBox();
-  expect(Math.abs(islandBox.x + islandBox.width / 2 - 597)).toBeLessThan(12);
+  const tabsBox = await page.locator('.board-switcher').boundingBox();
+  expect(islandBox.x).toBeLessThan(40);
+  expect(islandBox.x + islandBox.width).toBeLessThan(tabsBox.x);
   expect(islandBox.y + islandBox.height).toBeLessThanOrEqual(tileBox.y + 1);
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('.online-class-room')).backgroundColor)).toBe('rgb(242, 242, 247)');
 
