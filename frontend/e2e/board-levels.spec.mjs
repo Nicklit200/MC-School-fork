@@ -126,7 +126,8 @@ test('the review column keeps its size and place while the workbook zooms, and l
 for (const layout of ['continuous', 'paged']) {
   test(`long solutions scroll independently in each ${layout} page review`, async ({ page }) => {
     await openBoard(page, `?reviews=1&longReviews=1&layout=${layout}`);
-    const first = page.locator('.kolin-saved-page--inline[data-review-page="1"]');
+    // The sheet's shell stays put; its body is the one that scrolls.
+    const first = page.locator('.kolin-saved-page--inline[data-review-page="1"] .kolin-saved-page__scroll-body');
     const rail = page.locator('.whiteboard__pages');
     await expect(first).toContainText('Шаг 1.60');
     await expect.poll(() => first.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(100);
@@ -140,7 +141,7 @@ for (const layout of ['continuous', 'paged']) {
     await page.waitForTimeout(100);
     expect(await rail.evaluate(node => node.scrollTop)).toBe(before);
     if (layout === 'continuous') {
-      const second = page.locator('.kolin-saved-page--inline[data-review-page="2"]');
+      const second = page.locator('.kolin-saved-page--inline[data-review-page="2"] .kolin-saved-page__scroll-body');
       expect(await second.evaluate(node => node.scrollTop)).toBe(0);
       await rail.evaluate(node => { node.scrollTop = node.querySelector('[data-page-index="1"]').offsetTop; });
       await expect(second).toBeInViewport();
@@ -151,6 +152,23 @@ for (const layout of ['continuous', 'paged']) {
     }
   });
 }
+
+test('in the owner\'s light room a long solution scrolls inside its sheet card and the pages stay put', async ({ page }) => {
+  await openBoard(page, '?reviews=1&longReviews=1&owner=1');
+  const body = page.locator('.kolin-saved-page--inline[data-review-page="1"] .kolin-saved-page__scroll-body');
+  const rail = page.locator('.whiteboard__pages');
+  await expect(body).toContainText('Шаг 1.60');
+  await expect.poll(() => body.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(100);
+  const before = await rail.evaluate(node => node.scrollTop);
+  await body.hover({ position: { x: 25, y: 120 } });
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => body.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  expect(await rail.evaluate(node => node.scrollTop)).toBe(before);
+  // The last step can be reached: nothing is cut off at the bottom.
+  await body.evaluate(node => { node.scrollTop = node.scrollHeight; });
+  const last = body.getByText('Шаг 1.60', { exact: false });
+  await expect(last).toBeInViewport();
+});
 
 test('ready pictures show the page before the PDF is usable, and the sharp level follows', async ({ page }) => {
   const errors = await openBoard(page, '?server=2500');

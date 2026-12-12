@@ -523,18 +523,25 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 .online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__control-island > .online-class-room__audio-focus button { flex:0 0 auto; white-space:nowrap; }
 
 
-/* ---- Switching between the group, one pupil and "All" eases in. A board
-   that becomes visible restarts the animation; the two names make it run
-   again when the same tiles change between "All" and one pupil. ---- */
-@keyframes lesson-mode-in { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
-@keyframes lesson-mode-in-tile { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
-.online-class-room--original-v3.online-class-room--light .online-class-room__board:not([hidden]) { animation:lesson-mode-in .32s cubic-bezier(.2,.8,.2,1) both; }
-.online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .student-workspace:not([hidden]) { animation:lesson-mode-in .32s cubic-bezier(.2,.8,.2,1) both; }
-.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]) { animation:lesson-mode-in-tile .36s cubic-bezier(.2,.8,.2,1) both; }
-.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]):nth-child(2) { animation-delay:.05s; }
-.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]):nth-child(3) { animation-delay:.1s; }
-.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]):nth-child(n+4) { animation-delay:.14s; }
+/* ---- Switching between the group, one pupil and "All" eases in. Only the
+   pages move: a transform or a fade on a whole board would, for its duration,
+   re-anchor the absolutely placed parts (page dots, zoom, the pupil's button
+   island) and switch off the blur behind the tool islands, which showed as
+   flicker. A board that becomes visible restarts the animation; the two names
+   make it run again when the same tiles change between "All" and one pupil. ---- */
+@keyframes lesson-pages-in { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+@keyframes lesson-pages-in-single { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+@keyframes lesson-tile-in { from { opacity:0; } to { opacity:1; } }
+.online-class-room--original-v3.online-class-room--light .online-class-room__board:not([hidden]) .whiteboard__pages { animation:lesson-pages-in .32s cubic-bezier(.2,.8,.2,1) backwards; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .student-workspace:not([hidden]) .whiteboard__pages { animation:lesson-pages-in-single .32s cubic-bezier(.2,.8,.2,1) backwards; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]) { animation:lesson-tile-in .3s ease-out backwards; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]) .whiteboard__pages { animation:lesson-pages-in .34s cubic-bezier(.2,.8,.2,1) backwards; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]):nth-child(2),
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]):nth-child(2) .whiteboard__pages { animation-delay:.05s; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]):nth-child(n+3),
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]):nth-child(n+3) .whiteboard__pages { animation-delay:.1s; }
 @media (prefers-reduced-motion:reduce) {
-  .online-class-room--original-v3.online-class-room--light .online-class-room__board:not([hidden]),
-  .online-class-room--original-v3.online-class-room--light .student-workspace:not([hidden]) { animation:none; }
+  .online-class-room--original-v3.online-class-room--light .online-class-room__board:not([hidden]) .whiteboard__pages,
+  .online-class-room--original-v3.online-class-room--light .student-workspace:not([hidden]),
+  .online-class-room--original-v3.online-class-room--light .student-workspace:not([hidden]) .whiteboard__pages { animation:none; }
 }
