@@ -711,6 +711,32 @@ test('on an iPad the owner\'s light room keeps white tool islands, nothing overl
     const first = await tiles.nth(0).boundingBox(), second = await tiles.nth(1).boundingBox();
     if (viewport.height > viewport.width) expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
     else expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
+
+    // A zoomed tile enlarges the paper only: the sheet beside it keeps its size.
+    const sheet = tiles.nth(0).locator('.kolin-saved-page--inline').first();
+    const paper = tiles.nth(0).locator('.whiteboard__page').first();
+    const sheetBefore = await sheet.boundingBox(), paperBefore = await paper.boundingBox();
+    await tiles.nth(0).locator('.whiteboard__zoom button').last().click();
+    await expect.poll(async () => (await paper.boundingBox()).width).toBeGreaterThan(paperBefore.width + 20);
+    const sheetAfter = await sheet.boundingBox();
+    expect(Math.abs(sheetAfter.width - sheetBefore.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(sheetAfter.x - sheetBefore.x)).toBeLessThanOrEqual(1);
+
+    // The whole page is visible on the shared board, and in landscape the tools share the row with the tabs.
+    await page.getByRole('button', { name: 'Общая группа' }).first().click();
+    const sharedPaper = await page.locator('.online-class-room__board:not([hidden]) .whiteboard__page').first().boundingBox();
+    expect(sharedPaper.y + sharedPaper.height).toBeLessThanOrEqual(viewport.height);
+    if (viewport.width >= 1100) {
+      const row = await page.locator('.online-class-room__board:not([hidden]) .board-toolbar__island').first().boundingBox();
+      const controls = await page.locator('.online-class-room__board-controls').boundingBox();
+      expect(row.y).toBeLessThan(controls.y + controls.height);
+      expect(overlap(row, controls)).toBe(false);
+    }
+    // The bottom buttons stay in one line.
+    const islands = await page.locator('.online-class-room__controls > .online-class-room__control-island').evaluateAll(list => list.map(e => { const b = e.getBoundingClientRect(); return [Math.round(b.y), Math.round(b.height)]; }));
+    expect(new Set(islands.map(([y, h]) => y + h)).size).toBe(1);
+    expect(Math.max(...islands.map(([, h]) => h))).toBeLessThanOrEqual(46);
+    await page.getByRole('button', { name: /Все ученики/ }).first().click();
     const island = await page.locator('.student-workspaces__tools .board-toolbar__island').boundingBox();
     expect(overlap(island, first)).toBe(false);
     expect(overlap(island, tabs)).toBe(false);

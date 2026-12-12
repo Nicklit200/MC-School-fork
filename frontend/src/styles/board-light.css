@@ -626,3 +626,75 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 @media (pointer:coarse) and (orientation:portrait) {
   .online-class-room--original-v3.online-class-room--light .student-workspaces--overview[data-overview-count='2'] { grid-template-columns:minmax(0,1fr); grid-template-rows:repeat(2,minmax(0,1fr)); }
 }
+
+/* ---- iPad: the bottom buttons are smaller and always stay in one line. ---- */
+@media (pointer:coarse) and (max-width:1599px) {
+  .online-class-room--original-v3.online-class-room--light .online-class-room__controls {
+    flex-wrap:nowrap; align-items:flex-end; gap:6px;
+    padding:6px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+  }
+  .online-class-room--original-v3.online-class-room--light .online-class-room__control-island {
+    flex-wrap:nowrap; gap:3px; padding:4px; border-radius:21px; min-width:0;
+  }
+  .online-class-room--original-v3.online-class-room--light .online-class-room__control-island--exit { flex:0 0 auto; margin-left:auto; }
+  .online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .lk-control-bar { flex:0 0 auto; flex-wrap:nowrap; gap:3px; }
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__controls .lk-button,
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__controls .online-class-room__control-island > button,
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__controls .online-class-room__control-island > .transcription > button,
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__controls .online-class-room__control-island > .online-class-room__audio-focus button {
+    flex:0 0 auto; height:36px; min-height:36px; padding:5px 10px; font-size:12px; white-space:nowrap;
+  }
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__controls .lk-control-bar--icons .lk-button { min-width:36px; padding:5px 9px; }
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__controls .lk-button-group-menu .lk-button { min-width:0; padding:5px 4px; }
+  /* The sound note gives way first: it shortens with an ellipsis. */
+  .online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .online-class-room__audio-focus { flex:0 1 auto; min-width:0; gap:4px; font-size:11px; }
+  .online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .online-class-room__audio-focus > span[role='status'] { flex:0 1 auto; min-width:0; max-width:150px; }
+}
+@media (pointer:coarse) and (max-width:900px) {
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__controls .lk-button,
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__controls .online-class-room__control-island > button,
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__controls .online-class-room__control-island > .transcription > button,
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__controls .online-class-room__control-island > .online-class-room__audio-focus button { padding:5px 8px; font-size:11px; }
+  .online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .online-class-room__audio-focus > span[role='status'] { max-width:84px; }
+}
+
+/* ---- iPad in landscape: one top row in every mode. The tools are a little
+   smaller there and sit left of the board tabs, the page starts right under
+   that row. Portrait and small tablets keep the tools on the row below. ---- */
+@media (pointer:coarse) and (min-width:1100px) and (max-width:1599px) {
+  .online-class-room--original-v3.online-class-room--light .online-class-room__main,
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) {
+    --classroom-toolbar-top:7px; --classroom-page-top:calc(var(--classroom-header-height,64px) + 4px);
+  }
+  .online-class-room--original-v3.online-class-room--light .online-class-room__main .whiteboard--original-v3.school-islands-board > .whiteboard__topline,
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .whiteboard--original-v3.school-islands-board > .whiteboard__topline { justify-content:flex-start; }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces__tools.whiteboard--original-v3.school-islands-board {
+    top:7px; z-index:40; justify-content:flex-start; padding-left:8px;
+  }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces--overview.student-workspaces--drawing { padding-top:calc(var(--classroom-header-height,64px) + 4px); }
+  /* Smaller tools: 36 px targets instead of 44. */
+  .online-class-room--light .whiteboard--original-v3.whiteboard--light .whiteboard__topline .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__island,
+  .online-class-room--light .student-workspaces__tools .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__island { min-height:46px; padding:4px 6px; gap:0; border-radius:23px; }
+  .online-class-room--light .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__island button {
+    width:36px; min-width:36px; height:38px; min-height:38px;
+  }
+  .online-class-room--light .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__quick-colors .board-toolbar__quick-color { flex:0 0 32px; width:32px; min-width:32px; height:38px; min-height:38px; }
+  .online-class-room--light .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__settings { top:52px; }
+  /* Smaller tabs, and "Video" keeps only its icon. */
+  .online-class-room--original-v3.online-class-room--light .online-class-room__topbar .online-class-room__board-controls { gap:5px; }
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__topbar .online-class-room__board-controls .board-switcher--sliding > button { height:36px; min-height:36px; padding:4px 9px; font-size:12.5px; }
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__topbar .online-class-room__kolyn-toggle { height:40px; min-height:40px; padding:4px 11px; font-size:12.5px; }
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__topbar .online-class-room__videos-toggle { height:40px; min-height:40px; width:44px; padding:0; gap:0; justify-content:center; font-size:0; }
+  /* One pupil: "Check / Follow" right after the tools, in the same row. */
+  .online-class-room--light .student-workspaces:not(.student-workspaces--overview) .whiteboard--original-v3.whiteboard--light .whiteboard__topline .board-toolbar.board-toolbar.board-toolbar--original { max-width:100%; }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header { top:8px; right:auto; left:553px; padding:4px; gap:3px; }
+  /* The tabs give way before they reach the tools: with many pupils or long
+     names they scroll sideways inside their own island. */
+  .online-class-room--original-v3.online-class-room--light .online-class-room__topbar .online-class-room__board-controls { min-width:0; max-width:calc(100% - 548px); }
+  .online-class-room--original-v3.online-class-room--light:has(.student-workspaces:not(.student-workspaces--overview):not([hidden]) .student-workspace:not([hidden])) .online-class-room__topbar .online-class-room__board-controls { max-width:calc(100% - 722px); }
+  .online-class-room--original-v3.online-class-room--light .online-class-room__topbar .board-switcher--sliding { min-width:0; overflow-x:auto; }
+  .online-class-room--original-v3.online-class-room--light .online-class-room__topbar .board-switcher--sliding > button { flex:0 0 auto; }
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header button { height:36px; min-height:36px; padding:4px 9px; font-size:12.5px; }
+}
+/* In a tile of "All" the sheet keeps its place when the paper is zoomed. */
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .whiteboard--original-v3.whiteboard--light.whiteboard--fixed-reviews .whiteboard__pages--continuous .whiteboard__page > .kolin-saved-page--inline { right:12px; }

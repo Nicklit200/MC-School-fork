@@ -24,10 +24,12 @@ function Harness({
   onClearMine = vi.fn(),
   availableTools,
   eraserModes,
+  settingsStay,
 }: {
   onSettings?: (tool: Tool, patch: unknown) => void;
   onEraserMode?: (mode: EraserMode) => void;
   onInputMode?: (mode: 'finger' | 'stylus') => void;
+  settingsStay?: boolean;
   hostActions?: React.ReactNode;
   sharedActions?: React.ReactNode;
   fileAction?: React.ReactNode;
@@ -65,6 +67,7 @@ function Harness({
         onClearMine={onClearMine}
         availableTools={availableTools}
         eraserModes={eraserModes}
+        settingsStay={settingsStay}
         hostActions={hostActions}
         sharedActions={sharedActions}
         fileAction={fileAction}
@@ -141,6 +144,17 @@ describe('BoardToolbar', () => {
     fireEvent.change(within(menu).getByRole('slider'), { target: { value: '6' } });
     expect(onSettings).toHaveBeenCalledWith('pen', { width: 0.006 });
     expect(menu).toBeInTheDocument();
+  });
+
+  it('with settingsStay the settings survive drawing outside the bar and close on a second press of the tool', async () => {
+    const user = userEvent.setup();
+    render(<Harness settingsStay />);
+    await user.click(screen.getByRole('button', { name: 'Ластик' }));
+    expect(screen.getByRole('group', { name: 'Настройки инструмента' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'outside' }));
+    expect(screen.getByRole('group', { name: 'Настройки инструмента' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ластик' }));
+    expect(screen.queryByRole('group', { name: 'Настройки инструмента' })).not.toBeInTheDocument();
   });
 
   it('closes the menu when the user touches outside the bar or presses Escape', async () => {
