@@ -524,3 +524,12 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
   .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .whiteboard--original-v3.school-islands-board > .whiteboard__topline { justify-content:center; padding-right:222px; }
   .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header { left:calc(50% + 158px); }
 }
+
+/* The sound note in the bottom island stays one short line, so the island keeps its height. */
+.online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .online-class-room__audio-focus {
+  display:flex; flex-direction:row; flex-wrap:nowrap; align-items:center; gap:8px; white-space:nowrap;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .online-class-room__audio-focus > span[role='status'] {
+  display:block; max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__control-island > .online-class-room__audio-focus button { flex:0 0 auto; white-space:nowrap; }
