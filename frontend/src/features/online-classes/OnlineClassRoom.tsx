@@ -1,5 +1,5 @@
 import { lessonPreparationApi, completedLessonApi, type PersonalWorkbooks } from '../../api/lessonPreparation';
-import { BoardPreviewContext, canPreviewBoard, lessonBoardPreview } from './boardPreview';
+import { BoardPreviewContext, canPreviewBoard, lessonBoardPreview, lightBoardTheme, overviewDrawingEnabled } from './boardPreview';
 import { exportBoardPdf } from './boardExport';
 import { annotationPageCount, usedAnnotationPages } from './annotationPages';
 import { flushClassAnnotations, hasPendingClassAnnotations } from './annotationSync';
@@ -34,6 +34,7 @@ import { StudentWorkspaces } from './StudentWorkspaces';
 import { BoardToolbarIcon } from './BoardToolbar';
 import '../../styles/whiteboard-original-v3.css';
 import '../../styles/board-touch.css';
+import '../../styles/board-light.css';
 import { AnswersButton } from './AnswersButton';
 import { AnswersPanel } from './AnswersPanel';
 import { AnswersPanelResizer } from './AnswersPanelResizer';
@@ -457,6 +458,7 @@ function RoomBody({
   const exitFlight = useRef<string | null>(null);
   const [exitPending, setExitPending] = useState(false);
   const boardsFrozen = exitPending || (connection.host && Boolean(eventId) && archiving);
+  const drawInOverview = connection.host && overviewDrawingEnabled(currentUserId);
   const archiveScope = JSON.stringify([classId, eventId, currentUserId, connection.host]);
   const currentArchiveScope = useRef(archiveScope);
   currentArchiveScope.current = archiveScope;
@@ -869,6 +871,7 @@ function RoomBody({
           </div>}
           {connection.host && <StudentWorkspaces
             key={classId}
+            drawInOverview={drawInOverview}
             students={students}
             camerasByOwner={camerasByOwner}
             activeBoard={activeBoard}
@@ -892,7 +895,7 @@ function RoomBody({
                 compactPreview={compact}
                 followStudent={following}
                 observedPages={studentPages}
-                canAnnotate={!compact && !boardsFrozen}
+                canAnnotate={(!compact || drawInOverview) && !boardsFrozen}
                 active={active}
                 onPageChange={page => rememberTeacherPage(personalBoardId(studentId), page)}
                 fileAction={active && !compact ? fileAction : undefined}
@@ -910,7 +913,7 @@ function RoomBody({
                 targetId={personalBoardId(studentId)}
                 compactPreview={compact}
                 followStudent={following}
-                canAnnotate={!compact && !boardsFrozen}
+                canAnnotate={(!compact || drawInOverview) && !boardsFrozen}
                 active={active}
                 fileAction={active && !compact ? fileAction : undefined}
                 liveBackground={source ? { source: source.rawVideo, width: source.rawWidth, height: source.rawHeight,
@@ -1169,7 +1172,7 @@ export function OnlineClassRoom({
       onError={handleError}
       onDisconnected={handleDisconnected}
       data-lk-theme="default"
-      className={`online-class-room online-class-room--original-v3${connection.host || canPreviewBoard(currentUserId) ? ' online-class-room--owner-scroll' : ''}`}
+      className={`online-class-room online-class-room--original-v3${connection.host || canPreviewBoard(currentUserId) ? ' online-class-room--owner-scroll' : ''}${lightBoardTheme(currentUserId) ? ' online-class-room--light' : ''}`}
     >
       <BoardMetricsPanel classId={classId} userId={currentUserId} host={connection.host} />
       <ClassroomMediaGuard classId={classId} initialMedia={initialChoice.current}

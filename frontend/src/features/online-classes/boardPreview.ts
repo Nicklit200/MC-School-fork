@@ -21,6 +21,11 @@ export function canPreviewBoard(userId: string | null | undefined): boolean {
   return Boolean(userId && BOARD_PREVIEW_OWNER_IDS.includes(userId));
 }
 
+/** The light look of the lesson room, shown on the owner's own screen only while it is tried out. */
+export function lightBoardTheme(userId: string | null | undefined): boolean {
+  return canPreviewBoard(userId);
+}
+
 /** Whether the owner chose to use the new board in real lessons on this device. */
 export function lessonBoardPreview(userId: string | null | undefined): boolean {
   if (!canPreviewBoard(userId)) return false;
@@ -32,4 +37,9 @@ export function setLessonBoardPreview(enabled: boolean): void {
     if (enabled) localStorage.setItem(LESSON_PREVIEW_KEY, '1');
     else localStorage.removeItem(LESSON_PREVIEW_KEY);
   } catch { /* private mode: the lesson keeps the released board */ }
+}
+
+/** Drawing on every pupil's board from "All students", for the owner while it is tried out. */
+export function overviewDrawingEnabled(userId: string | null | undefined): boolean {
+  return canPreviewBoard(userId);
 }
