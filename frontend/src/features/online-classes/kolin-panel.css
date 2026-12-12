@@ -25,6 +25,7 @@
 .kolin-panel__form textarea { box-sizing:border-box; width:100%; min-width:0; resize:none; padding:10px; border:1px solid var(--v3-edge); border-radius:8px; background:var(--v3-raised); color:var(--v3-text); font:inherit; font-size:13px; line-height:1.4; }
 .kolin-panel__form button,.kolin-panel__error button { min-height:34px; padding:6px 12px; border:1px solid var(--v3-edge); border-radius:8px; background:var(--v3-raised); color:var(--v3-text); font:inherit; font-size:12px; cursor:pointer; }
 .kolin-panel__form button { margin-left:auto; }
+.kolin-panel__field { display:contents; }
 .kolin-panel__voice-controls { display:flex; flex:1 1 auto; gap:6px; align-items:center; flex-wrap:wrap; }
 .kolin-panel__voice-controls button { margin-left:0; }
 .kolin-panel__voice { display:inline-flex; align-items:center; gap:6px; }

@@ -323,3 +323,37 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 @media (prefers-reduced-motion:reduce) {
   .online-class-room--original-v3.online-class-room--light .kolin-panel__form button.kolin-panel__voice.is-recording { animation:none; }
 }
+
+/* Voice input sits inside the message field. */
+.online-class-room--original-v3.online-class-room--light .kolin-panel__field {
+  display:block; position:relative; flex:1 0 100%; grid-column:1 / -1; min-width:0;
+}
+.online-class-room--original-v3.online-class-room--light .kolin-panel__field textarea { display:block; padding-right:54px; }
+.online-class-room--original-v3.online-class-room--light .kolin-panel__field .kolin-panel__voice-controls {
+  position:absolute; right:7px; bottom:7px; flex:0 0 auto; flex-wrap:nowrap; flex-direction:row-reverse;
+}
+.online-class-room--original-v3.online-class-room--light .kolin-panel__form button.kolin-panel__voice {
+  width:34px; min-width:34px; height:34px; min-height:34px; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.14);
+}
+.online-class-room--original-v3.online-class-room--light .kolin-panel__form > button[type='submit'] { grid-column:1 / -1; justify-self:end; }
+
+/* Transcription lives in the bottom island beside chat. */
+.online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .transcription { flex:0 0 auto; margin:0; padding:0 2px 0 6px; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .transcription:empty { display:none; }
+
+/* A pupil's card has no rule under its header. The open board's tab already
+   names the pupil, so the name stays only on the tiles of "All". */
+.online-class-room--original-v3.online-class-room--light .online-class-room__student-tile-header { border-bottom:0; background:transparent; }
+.online-class-room--original-v3.online-class-room--light .student-workspace { overflow:hidden; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header { justify-content:flex-end; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header > strong {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+.online-class-room--original-v3.online-class-room--light .student-workspace .online-class-room__student-tile-header .student-workspace__add-page {
+  display:inline-flex; align-items:center; justify-content:center; width:34px; min-width:34px; height:34px; padding:0; border-radius:50%;
+}
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace__add-page { margin-left:auto; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .online-class-room__student-tile-header { justify-content:flex-start; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .online-class-room__student-tile-header > strong { margin-right:auto; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace__add-page { margin-left:0; }
+.online-class-room--original-v3.online-class-room--light .student-workspace .online-class-room__student-tile-header .student-workspace__add-page + .student-workspace__check { margin-left:0; }

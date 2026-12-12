@@ -16,11 +16,13 @@ interface StudentSurfaceProps {
   showOverview: boolean;
   onCheck?: () => Promise<ManualPageCheckSummary>;
   checkDisabled?: boolean;
-  renderBoard: (studentId: string, active: boolean, compact: boolean, following: boolean) => ReactNode;
+  canAddPage?: boolean;
+  renderBoard: (studentId: string, active: boolean, compact: boolean, following: boolean, addPageRequest: number) => ReactNode;
   renderCameraBoard: (studentId: string, active: boolean, compact: boolean, source: NotebookCameraVideoSource | null, following: boolean) => ReactNode;
 }
 
-function StudentSurface({ student, camera, visible, compact, onOpen, onOverview, showOverview, onCheck, checkDisabled = false, renderBoard, renderCameraBoard }: StudentSurfaceProps) {
+function StudentSurface({ student, camera, visible, compact, onOpen, onOverview, showOverview, onCheck, checkDisabled = false, canAddPage = false, renderBoard, renderCameraBoard }: StudentSurfaceProps) {
+  const [pageRequest, setPageRequest] = useState(0);
   const [media, setMedia] = useState<{ cameraId: string; available: boolean } | null>(null);
   const [video, setVideo] = useState<{ cameraId: string; source: NotebookCameraVideoSource } | null>(null);
   const [boardVisited, setBoardVisited] = useState(false);
@@ -64,6 +66,15 @@ function StudentSurface({ student, camera, visible, compact, onOpen, onOverview,
   return <section className="student-workspace" hidden={!visible} aria-label={`Работа ученика: ${student.displayName}`}>
     <div className="online-class-room__student-tile-header">
       <strong>{student.displayName}</strong>
+      {canAddPage && !hasVideo && <button type="button" className="student-workspace__add-page"
+        aria-label={'Добавить пустую страницу: ' + student.displayName}
+        title="Добавить пустую страницу только этому ученику"
+        disabled={following}
+        onClick={() => setPageRequest(count => count + 1)}>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M14 2H5v20h14V7zM14 2v6h5M12 11v7M8.5 14.5h7" />
+        </svg>
+      </button>}
       {onCheck && <button type="button" className="student-workspace__check"
         aria-label={'Проверить тетрадь: ' + student.displayName} aria-busy={checking}
         disabled={checking || checkDisabled}
@@ -83,7 +94,7 @@ function StudentSurface({ student, camera, visible, compact, onOpen, onOverview,
     </div>
     <div className="student-workspace__content">
       {boardVisited && <div className="student-workspace__board" hidden={hasVideo}>
-        {renderBoard(student.userId, boardNeeded, compact, following)}
+        {renderBoard(student.userId, boardNeeded, compact, following, pageRequest)}
       </div>}
       {cameraBoardVisited && <div className="student-workspace__camera-board" hidden={!hasVideo}>
         {renderCameraBoard(student.userId, visible && hasVideo, compact, hasVideo ? source : null, following)}
@@ -115,7 +126,7 @@ function StudentSurface({ student, camera, visible, compact, onOpen, onOverview,
   </section>;
 }
 
-export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overview, visible, onSelect, onOverview, onCheck, checkDisabled = false, drawInOverview = false, reserveSecondTile = false, renderBoard, renderCameraBoard }: {
+export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overview, visible, onSelect, onOverview, onCheck, checkDisabled = false, canAddPage = false, drawInOverview = false, reserveSecondTile = false, renderBoard, renderCameraBoard }: {
   students: RosterStudent[];
   camerasByOwner: Map<string, NotebookCamera>;
   activeBoard: string;
@@ -125,6 +136,7 @@ export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overv
   onOverview: () => void;
   onCheck?: (studentId: string) => Promise<ManualPageCheckSummary>;
   checkDisabled?: boolean;
+  canAddPage?: boolean;
   /** One tool island above the tiles; the teacher writes on any pupil's board without opening it. */
   drawInOverview?: boolean;
   /** A lone pupil keeps half of the overview; the other half says the second one has not joined. */
@@ -151,6 +163,7 @@ export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overv
         onOpen={() => onSelect(personalBoardId(student.userId))}
         onOverview={onOverview} showOverview={students.length > 1}
         onCheck={onCheck ? () => onCheck(student.userId) : undefined} checkDisabled={checkDisabled}
+        canAddPage={canAddPage}
         renderBoard={renderBoard} renderCameraBoard={renderCameraBoard}
       />)}
     {waitingTile && visible && <section className="student-workspace student-workspace--waiting" aria-label="Место второго ученика">
