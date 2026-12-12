@@ -1374,7 +1374,7 @@ export function WhiteboardPanel({
       // is taken from where it rests: the top of the page area.
       const area = stage.querySelector('.whiteboard__pages');
       const areaTop = area ? area.getBoundingClientRect().top + (Number.parseFloat(getComputedStyle(area).paddingTop) || 0) : stageBox.top;
-      const middle = areaTop - stageBox.top + 12 + cardBox.height / 2;
+      const middle = areaTop - stageBox.top + cardBox.height / 2;
       dots.style.transform = `translate(${Math.round(cardBox.left - stageBox.left - 19)}px, calc(${Math.round(middle)}px - 50%))`;
     };
     place();
