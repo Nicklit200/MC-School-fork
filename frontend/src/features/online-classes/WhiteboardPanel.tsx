@@ -669,7 +669,9 @@ export function WhiteboardPanel({
   }, [continuous, locked, active, classId, targetType, targetId, cancelDocumentFrame]);
   const layoutWidth = studentView?.layout === 'continuous' ? studentView.viewport.width : pageWidth;
   const layoutHeight = studentView?.layout === 'continuous' ? Math.max(1, Math.round(studentView.viewport.height * .92)) : pageHeight;
-  const fixedReviewColumn = boardPilot && continuous && showSheets && !compactPreview;
+  // In the owner's light room the tiles of "All" keep their sheet fixed too:
+  // a pinch enlarges the paper, the sheet beside it stays as it is.
+  const fixedReviewColumn = boardPilot && continuous && showSheets && (!compactPreview || lightTheme);
   fixedReviews.current = fixedReviewColumn;
   const reviewGap = showSheets ? compactPreview ? 8 : 12 : 0;
   const compactColumns = compactPreview && showSheets
@@ -685,7 +687,8 @@ export function WhiteboardPanel({
   // the page fills the screen and the pupil scrolls down instead of writing
   // on a small letterboxed sheet. Answer checks keep their column on the
   // right, and the page takes the rest. Followed views keep their own fit.
-  const fitPageWidth = coarsePointer && continuous && !studentView && !compactPreview;
+  // The owner's light room shows the whole page instead, on any device.
+  const fitPageWidth = coarsePointer && continuous && !studentView && !compactPreview && !lightTheme;
   const fitHeight = fitPageWidth ? Number.POSITIVE_INFINITY : layoutHeight;
   const basePageSizes = useMemo(() => Array.from({ length: pages.count }, (_, index) => documentPageSize(paperLayoutWidth, fitHeight,
     pageAspects[index] ?? (sourceAspect && Number.isFinite(sourceAspect) && sourceAspect > 0 ? sourceAspect : A4_PORTRAIT_ASPECT))),
@@ -1433,6 +1436,7 @@ export function WhiteboardPanel({
           onAddPage={canAddBlankPage ? addBlankPage : undefined}
           addPageDisabled={locked}
           primaryInMenu={lightTheme}
+          settingsStay={lightTheme}
           colorPopoverClassName={lightTheme ? 'board-toolbar__color-popover--light' : undefined}
           primaryActions={isHost ? <>
             {hostActions}

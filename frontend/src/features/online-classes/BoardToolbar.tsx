@@ -42,6 +42,8 @@ interface Props {
   colorPopoverClassName?: string;
   /** Keep the tool's settings open, e.g. while a label on the board is being rewritten. */
   settingsPinned?: boolean;
+  /** The tool's settings stay open while the tool is used; only a second press on the tool (or Escape) closes them. */
+  settingsStay?: boolean;
 }
 
 // Selecting and typing are in plain sight: a tablet has no letter keys to reach them.
@@ -61,7 +63,7 @@ const COLOR_DOT_TOOLS: Tool[] = ['pen', 'highlighter'];
 /** One compact island with contextual tool settings below it. */
 export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, eraserMode, onEraserModeChange,
   inputMode, onInputModeChange, canUndo, canRedo, onUndo, onRedo, onClearMine, hostActions, sharedActions, fileAction, onAddPage, addPageDisabled, primaryActions, primaryInMenu,
-  availableTools, eraserModes = ['partial', 'stroke'], ariaLabel, clearLabel, colorPopoverClassName, settingsPinned = false }: Props) {
+  availableTools, eraserModes = ['partial', 'stroke'], ariaLabel, clearLabel, colorPopoverClassName, settingsPinned = false, settingsStay = false }: Props) {
   const { t, language } = useI18n();
   const [menuOpenState, setMenuOpen] = useState(false);
   const menuOpen = menuOpenState || settingsPinned;
@@ -123,7 +125,9 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
   useEffect(() => {
     if (!menuOpen && !colorsOpen && !moreOpen && !fileOpen) return;
     const outside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node) && !paletteRef.current?.contains(event.target as Node)) closeMenus();
+      if (rootRef.current?.contains(event.target as Node) || paletteRef.current?.contains(event.target as Node)) return;
+      if (settingsStay) { setMoreOpen(false); setFileOpen(false); setColorsOpen(false); cancelHold(); }
+      else closeMenus();
     };
     const escape = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape') return;
@@ -134,7 +138,7 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
     };
     document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', escape);
     return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', escape); };
-  }, [menuOpen, colorsOpen, moreOpen, fileOpen, tool]);
+  }, [menuOpen, colorsOpen, moreOpen, fileOpen, tool, settingsStay]);
 
   const chooseTool = (value: Tool) => {
     if (value !== tool) onToolChange(value);

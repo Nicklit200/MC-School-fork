@@ -1010,7 +1010,7 @@ function RoomBody({
             would look like an unexpected network disconnect here. */}
         {dictation.locked ? <span className="kolin-private-mic-lock" role="status">
           {language === 'DE' ? 'Privater Sprachmodus – Unterrichtsmikrofon gesperrt' : 'Приватный голосовой режим: микрофон урока заблокирован'}
-        </span> : <LessonControlBar labels={LESSON_CONTROL_LABELS[language === 'DE' ? 'DE' : 'RU']} />}
+        </span> : <LessonControlBar labels={LESSON_CONTROL_LABELS[language === 'DE' ? 'DE' : 'RU']} iconsOnTablet={lightRoom} />}
         {!connection.host && <MicrophoneRecoveryControl />}
         <button
           type="button"

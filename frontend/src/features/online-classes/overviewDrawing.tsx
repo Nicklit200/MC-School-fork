@@ -67,6 +67,7 @@ export function OverviewToolbar() {
   const history = drawing.current;
   return <div className="student-workspaces__tools whiteboard school-islands-board whiteboard--original-v3 whiteboard--light">
     <BoardToolbar
+      settingsStay
       tool={drawing.tool}
       onToolChange={drawing.setTool}
       settings={drawing.toolSettings}
