@@ -453,3 +453,22 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
   }
   .online-class-room--original-v3.online-class-room--light .student-workspaces--overview.student-workspaces--drawing { padding-top:calc(var(--classroom-header-height,64px) + 4px); }
 }
+
+/* ---- An opened pupil's board has no header strip: its buttons are a small
+   island beside the tools. The page button is left out, the tool bar has one. ---- */
+.online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .student-workspace { position:relative; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header {
+  position:absolute; z-index:12; top:9px; right:12px; left:auto; width:auto; min-height:0; flex-wrap:nowrap; gap:6px;
+  padding:6px; border-radius:999px; background:rgba(255,255,255,.86); box-shadow:var(--light-shadow);
+  backdrop-filter:saturate(180%) blur(18px); -webkit-backdrop-filter:saturate(180%) blur(18px);
+}
+.online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .student-workspace__add-page { display:none; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .student-workspace__check-status { padding:0 8px 0 4px; font-size:12px; color:var(--v3-muted); white-space:nowrap; }
+/* The "All" tab already leads back to every pupil. */
+.online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header > button:not([class]) { display:none; }
+@media (min-width:1000px) {
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header { right:auto; left:calc(50% + 268px); }
+}
+@media (max-width:999px) {
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header { top:66px; }
+}
