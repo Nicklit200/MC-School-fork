@@ -10,7 +10,6 @@ import { onlineClassesApi } from '../../api/onlineClasses';
 import { buildPdf, dataUrlToBytes } from './pdfWriter';
 import {
   ConnectionStateToast,
-  ControlBar,
   FocusLayout,
   FocusLayoutContainer,
   LiveKitRoom,
@@ -20,6 +19,7 @@ import {
   useRoomContext,
   useTracks,
 } from '@livekit/components-react';
+import { LESSON_CONTROL_LABELS, LessonControlBar } from './LessonControlBar';
 import '@livekit/components-styles';
 import { ConnectionState, Track, type DisconnectReason } from 'livekit-client';
 import { useI18n } from '../../i18n/I18nContext';
@@ -1000,7 +1000,7 @@ function RoomBody({
             would look like an unexpected network disconnect here. */}
         {dictation.locked ? <span className="kolin-private-mic-lock" role="status">
           {language === 'DE' ? 'Privater Sprachmodus – Unterrichtsmikrofon gesperrt' : 'Приватный голосовой режим: микрофон урока заблокирован'}
-        </span> : <ControlBar controls={{ leave: false }} />}
+        </span> : <LessonControlBar labels={LESSON_CONTROL_LABELS[language === 'DE' ? 'DE' : 'RU']} />}
         {!connection.host && <MicrophoneRecoveryControl />}
         <button
           type="button"

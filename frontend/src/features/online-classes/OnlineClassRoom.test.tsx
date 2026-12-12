@@ -45,6 +45,10 @@ vi.mock('@livekit/components-react', () => ({
     </div>
   ); },
   ControlBar: () => null,
+  TrackToggle: () => null,
+  MediaDeviceMenu: () => null,
+  useLocalParticipantPermissions: () => undefined,
+  usePersistentUserChoices: () => ({ saveAudioInputEnabled: () => {}, saveVideoInputEnabled: () => {}, saveAudioInputDeviceId: () => {}, saveVideoInputDeviceId: () => {} }),
   RoomAudioRenderer: () => null,
   StartAudio: ({ label }: { label: string }) => <button type="button">{label}</button>,
   ConnectionStateToast: () => null,
