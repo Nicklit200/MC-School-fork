@@ -418,7 +418,7 @@ public class OwnerWorkbookPdfRenderService {
                 || log.contains("Invalid writing line count"))
             return "WORKBOOK_RENDER_LAYOUT_SCHEMA";
         if (log.contains("Unknown block:") || log.contains("Invalid block list")
-                || log.contains("Invalid richText content") || log.contains("Text exceeds 6000 characters")
+                || log.contains("Invalid richText content") || log.contains("Text exceeds ")
                 || log.contains("List exceeds 200 entries") || log.contains("Expected integer"))
             return "WORKBOOK_RENDER_SCHEMA";
         if (log.contains("Unknown workbook block:") || log.contains("Unknown teacher block:")

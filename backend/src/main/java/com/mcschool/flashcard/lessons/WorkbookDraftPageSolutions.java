@@ -32,7 +32,14 @@ final class WorkbookDraftPageSolutions {
                 for (Object raw : list(block.get("items"))) {
                     if (!(raw instanceof Map<?, ?> item)) continue;
                     String key = key(item.get("label"));
-                    if (!key.isEmpty()) answers.computeIfAbsent(key, k -> new ArrayList<>()).add(item);
+                    if (key.isEmpty()) continue;
+                    List<Map<?, ?>> known = answers.computeIfAbsent(key, k -> new ArrayList<>());
+                    // A solution longer than one answer page is continued by the
+                    // renderer as further items with the same label, marked
+                    // `continued`. They are one answer: join them, in order.
+                    if (Boolean.TRUE.equals(item.get("continued")) && !known.isEmpty())
+                        known.set(known.size() - 1, joined(known.get(known.size() - 1), item));
+                    else known.add(item);
                 }
             }
         }
@@ -100,6 +107,22 @@ final class WorkbookDraftPageSolutions {
             }
         }
         return result;
+    }
+
+    /** The first part of an answer with the prose of its continuation appended to the explanation. */
+    private static Map<?, ?> joined(Map<?, ?> first, Map<?, ?> next) {
+        Map<Object, Object> merged = new HashMap<>(first);
+        List<String> prose = new ArrayList<>();
+        for (String field : List.of("explanation")) {
+            String value = rich(first.get(field));
+            if (!value.isBlank()) prose.add(value);
+        }
+        for (String field : List.of("text", "note", "explanation")) {
+            String value = rich(next.get(field));
+            if (!value.isBlank()) prose.add(value);
+        }
+        merged.put("explanation", String.join("\n\n", prose));
+        return merged;
     }
 
     private static boolean continuation(Map<?, ?> block) {

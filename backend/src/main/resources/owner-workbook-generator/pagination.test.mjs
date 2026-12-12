@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {handwritingHeightMm,blockHeightMm,autoPaginatePages,preflightPages,repackOverflowPages} from './pagination.mjs';
+import {handwritingHeightMm,blockHeightMm,autoPaginatePages,preflightPages,repackOverflowPages,splitTeacherBlock} from './pagination.mjs';
 
 const task=(n,id)=>({type:'exercise',number:id,title:'Temperatur',subtitle:'Schreibe eine Rechnung mit Zwischenschritt und Antwortsatz.',writeLines:n});
 
@@ -255,4 +255,73 @@ test('oversized pair retains original answer area and splits',()=>{
   assert.equal(pages.length,2);
   assert.equal(pages[0].blocks[0].writeLines,8);
   assert.equal(pages[1].blocks[0].writeLines,8);
+});
+
+
+// ---- One task, a solution of several pages -----------------------------------
+const sentence='Zuerst wird die Klammer aufgelöst, dann werden gleichartige Terme zusammengefasst und das Ergebnis geprüft. ';
+const allText=pages=>pages.flatMap(p=>p.blocks).flatMap(b=>b.items||[]).map(i=>[i.text,i.note,i.explanation].filter(Boolean).join(' ')).join(' ');
+
+test('a solutions block with many steps continues on following teacher pages',()=>{
+  const block={type:'solutions',section:'Lösungen',title:'Aufgabe 1',footerNote:'Ende',
+    items:Array.from({length:60},(_,i)=>({label:'1',text:`Schritt ${i+1}: `+sentence}))};
+  const pages=autoPaginatePages([{title:'Lösungen',blocks:[block]}],true);
+  assert(pages.length>=3,'expected several pages, got '+pages.length);
+  preflightPages(pages,true);
+  const items=pages.flatMap(p=>p.blocks).flatMap(b=>b.items);
+  assert.equal(items.length,60);
+  assert.deepEqual(items.map(i=>i.text),block.items.map(i=>i.text));
+  assert(items.every(i=>i.label==='1'));
+  assert.equal(pages.flatMap(p=>p.blocks).filter(b=>b.footerNote).length,1);
+  assert.equal(pages.at(-1).blocks.at(-1).footerNote,'Ende');
+  assert.match(pages[1].blocks[0].title,/Aufgabe 1 \(2\/\d+\)/);
+});
+
+test('one very long explanation is cut at sentence ends and loses no text',()=>{
+  const explanation=Array.from({length:90},(_,i)=>`Satz ${i+1}: `+sentence).join('').trim();
+  const block={type:'solutions',title:'Aufgabe 2',items:[{label:'2',math:'x=4',note:'Probe: $2 \\cdot 4 = 8$.',explanation}]};
+  const pages=autoPaginatePages([{blocks:[block]}],true);
+  assert(pages.length>=2,'expected several pages, got '+pages.length);
+  preflightPages(pages,true);
+  const items=pages.flatMap(p=>p.blocks).flatMap(b=>b.items);
+  assert(items.every(i=>i.label==='2'));
+  assert.equal(items.filter(i=>i.math).length,1);
+  assert.equal(items[0].math,'x=4');
+  // Every part has a main line, and the sentences arrive in order, none lost.
+  assert(items.every(i=>i.math||i.text));
+  const joined=allText(pages).replace(/\s+/g,' ');
+  for(let i=1;i<=90;i++)assert(joined.includes(`Satz ${i}: `),'missing sentence '+i);
+  assert(joined.indexOf('Satz 1: ')<joined.indexOf('Satz 45: ') && joined.indexOf('Satz 45: ')<joined.indexOf('Satz 90: '));
+});
+
+test('formulas are never cut in the middle when prose is split',()=>{
+  const explanation=Array.from({length:120},(_,i)=>`Es gilt $a_{${i}} = 3.5 \\cdot ${i} + 1. 2$ und daher weiter. `).join('');
+  const parts=splitTeacherBlock({type:'solutions',title:'A',items:[{label:'3',text:'Start',explanation}]},167);
+  assert(parts.length>1);
+  for(const item of parts.flatMap(b=>b.items))for(const value of [item.text,item.note,item.explanation])
+    if(value)assert.equal((value.match(/\$/g)||[]).length%2,0,'unbalanced $ in: '+value.slice(0,80));
+});
+
+test('a long teacher note continues on following pages',()=>{
+  const note={type:'teacherNote',label:'Hinweis',title:'Didaktik',paragraphs:Array.from({length:40},(_,i)=>`Absatz ${i+1}. `+sentence.repeat(3))};
+  const pages=autoPaginatePages([{blocks:[note]}],true);
+  assert(pages.length>=2);
+  preflightPages(pages,true);
+  assert.equal(pages.flatMap(p=>p.blocks).flatMap(b=>b.paragraphs).length,40);
+});
+
+test('a single solutions block the real renderer measured too tall is continued, not failed',()=>{
+  const block={type:'solutions',title:'Aufgabe 4',items:Array.from({length:14},(_,i)=>({label:'4',text:`Schritt ${i+1}: `+sentence}))};
+  const pages=[{title:'Lösungen',blocks:[block]}];
+  const repair=repackOverflowPages(pages,{issues:['Page 1: content overlaps footer'],pageCount:1},true);
+  assert.equal(repair.changed,true);
+  assert(repair.pages.length>=2);
+  assert.equal(repair.pages.flatMap(p=>p.blocks).flatMap(b=>b.items).length,14);
+});
+
+test('short teacher pages are left exactly as they were',()=>{
+  const block={type:'solutions',title:'Lösungen',items:[{label:'1',math:'1=1',note:'kurz'}]};
+  const pages=autoPaginatePages([{blocks:[block]}],true);
+  assert.equal(pages.length,1);
+  assert.deepEqual(pages[0].blocks[0],block);
 });

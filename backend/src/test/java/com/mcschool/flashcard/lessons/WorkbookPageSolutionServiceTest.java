@@ -39,7 +39,7 @@ class WorkbookPageSolutionServiceTest {
                 .hasMessageContaining("Duplicate");
         assertThatThrownBy(() -> WorkbookPageSolutionService.validate(List.of(page(0, "a")))).hasMessageContaining("pageNumber");
         assertThatThrownBy(() -> WorkbookPageSolutionService.validate(List.of(page(2, " ")))).hasMessageContaining("no text");
-        assertThatThrownBy(() -> WorkbookPageSolutionService.validate(List.of(page(2, "x".repeat(12_001)))))
+        assertThatThrownBy(() -> WorkbookPageSolutionService.validate(List.of(page(2, "x".repeat(WorkbookPageSolutionService.MAX_TEXT + 1)))))
                 .hasMessageContaining("longer");
     }
 
