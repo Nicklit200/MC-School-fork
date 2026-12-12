@@ -534,12 +534,11 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 @keyframes lesson-tile-in { from { opacity:0; } to { opacity:1; } }
 .online-class-room--original-v3.online-class-room--light .online-class-room__board:not([hidden]) .whiteboard__pages { animation:lesson-pages-in .32s cubic-bezier(.2,.8,.2,1) backwards; }
 .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .student-workspace:not([hidden]) .whiteboard__pages { animation:lesson-pages-in-single .32s cubic-bezier(.2,.8,.2,1) backwards; }
-.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]) { animation:lesson-tile-in .3s ease-out backwards; }
-.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]) .whiteboard__pages { animation:lesson-pages-in .34s cubic-bezier(.2,.8,.2,1) backwards; }
-.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]):nth-child(2),
-.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]):nth-child(2) .whiteboard__pages { animation-delay:.05s; }
-.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]):nth-child(n+3),
-.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]):nth-child(n+3) .whiteboard__pages { animation-delay:.1s; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]) { animation:lesson-tile-in .22s ease-out .07s backwards; }
+/* In "All" every tile fades in once, together, after the tiles have taken
+   their new size: the pages inside neither slide nor fade a second time, and
+   the frame that is still laid out for one pupil is never shown. */
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]) .whiteboard__pages { animation:none; }
 @media (prefers-reduced-motion:reduce) {
   .online-class-room--original-v3.online-class-room--light .online-class-room__board:not([hidden]) .whiteboard__pages,
   .online-class-room--original-v3.online-class-room--light .student-workspace:not([hidden]),
