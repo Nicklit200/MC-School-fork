@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import '../../styles/floating-islands.css';
 import '../../styles/whiteboard-original-v3.css';
+import '../../styles/board-light.css';
 import { ApiRequestError } from '../../api/client';
 import { onlineClassesApi, type AnnotationTargetType } from '../../api/onlineClasses';
 import { useI18n } from '../../i18n/I18nContext';
@@ -34,7 +35,7 @@ import { VIEW_TOPIC, viewEvent, type DocumentViewport, type StudentViewSnapshot 
 import { compactPageReviewColumns, DOCUMENT_COMMIT_IDLE_MS, documentPageSize, documentPreviewTransform, documentRailWidth, documentScrollBounds, overshootRailTransform, ZOOM_SPRING_MS, zoomDocumentScroll, zoomRubberBand, type DocumentScroll } from './documentBoardView';
 import { wheelZoomScale } from './wheelGesture';
 import { TwoFingerNavigation, setAdaptivePinch, type DocumentGesture } from './documentGesture';
-import { canPreviewBoard, useBoardPreview } from './boardPreview';
+import { canPreviewBoard, lightBoardTheme, useBoardPreview } from './boardPreview';
 import { isPalmContact } from './inputPolicy';
 import { navigationLocked } from './followTeacher';
 import { PageNavigator } from './PageNavigator';
@@ -60,6 +61,7 @@ import { checkStudentPage } from './useAutomaticPageAnalysis';
 import { useBoardPageLayout } from './useBoardPageLayout';
 import { useCoarsePointer } from './useCoarsePointer';
 import { useAutoInputMode } from './useAutoInputMode';
+import { useOverviewDrawing } from './overviewDrawing';
 import { ScrollVelocityTracker, glide, isFlick, shouldSnapToFit } from './documentMomentum';
 import { useAnnotationPageSync } from './useAnnotationPageSync';
 import type { NotebookCameraGeometry } from './notebookCameraGeometry';
@@ -235,12 +237,24 @@ export function WhiteboardPanel({
     currentCheckScope.current = showPageAnalysis && active && !savingLessonDocuments ? checkScope : null;
     return () => { currentCheckScope.current = null; };
   }, [checkScope, showPageAnalysis, active, savingLessonDocuments]);
-  const [tool, setTool] = useState<Tool>('pen');
-  const [toolSettings, setToolSettings] = useState<Record<Tool, ToolSettings>>(
+  // In "All students" one tool island serves every pupil's board, so the
+  // tools come from there for as long as this board is one of the tiles.
+  const overviewDrawing = useOverviewDrawing();
+  const sharedTools = compactPreview ? overviewDrawing : null;
+  const [ownTool, setOwnTool] = useState<Tool>('pen');
+  const [ownToolSettings, setOwnToolSettings] = useState<Record<Tool, ToolSettings>>(
     () => boardToolPreferences.get(`${classId}:${actorId}`) ?? DEFAULT_TOOL_SETTINGS,
   );
-  const [eraserMode, setEraserMode] = useState<EraserMode>('partial');
-  const [inputMode, changeInputMode] = useAutoInputMode();
+  const [ownEraserMode, setOwnEraserMode] = useState<EraserMode>('partial');
+  const [ownInputMode, changeOwnInputMode] = useAutoInputMode();
+  const tool = sharedTools ? sharedTools.tool : ownTool;
+  const setTool = sharedTools ? sharedTools.setTool : setOwnTool;
+  const toolSettings = sharedTools ? sharedTools.toolSettings : ownToolSettings;
+  const setToolSettings = sharedTools ? sharedTools.setToolSettings : setOwnToolSettings;
+  const eraserMode = sharedTools ? sharedTools.eraserMode : ownEraserMode;
+  const setEraserMode = sharedTools ? sharedTools.setEraserMode : setOwnEraserMode;
+  const inputMode = sharedTools ? sharedTools.inputMode : ownInputMode;
+  const changeInputMode = sharedTools ? sharedTools.changeInputMode : changeOwnInputMode;
   const [pages, setPages] = useState<BoardPages>(() => initialPages(1));
   useEffect(() => { if (active && isHost && onPageChange) onPageChange(pages.current); }, [active, isHost, onPageChange, pages.current]);
   const [previewViews, setPreviewViews] = useState<Record<number, PageView>>({});
@@ -428,6 +442,7 @@ export function WhiteboardPanel({
 
   const hostUserId = useHostUserId(classId);
   // Pilot boards (the owner's lessons and the sandbox) use the forgiving pinch.
+  const lightTheme = lightBoardTheme(actorId);
   const boardPilot = useBoardPreview() || canPreviewBoard(actorId) || canPreviewBoard(hostUserId);
   useEffect(() => { setAdaptivePinch(boardPilot); }, [boardPilot]);
   const pupilView = useStudentView({
@@ -572,6 +587,16 @@ export function WhiteboardPanel({
     undo: () => currentPage()?.board.undo(), redo: () => currentPage()?.board.redo(),
     clearMine: () => currentPage()?.board.clearMine(), clearAll: () => currentPage()?.board.clearAll(),
   };
+  const reportOverviewHistory = sharedTools?.report;
+  const boardRef = useRef(board);
+  boardRef.current = board;
+  useEffect(() => {
+    if (!reportOverviewHistory || !active) return undefined;
+    reportOverviewHistory(`${targetType}:${targetId}`, { canUndo: board.canUndo, canRedo: board.canRedo,
+      undo: () => void boardRef.current.undo(), redo: () => void boardRef.current.redo(),
+      clearMine: () => void boardRef.current.clearMine() });
+    return () => reportOverviewHistory(`${targetType}:${targetId}`, null);
+  }, [reportOverviewHistory, active, targetType, targetId, board.canUndo, board.canRedo]);
   const { lasers, sendLaser: broadcastLaser } = useLaserPointers(classId, targetId);
   const sendLaser = personal || camera ? undefined : broadcastLaser;
 
@@ -1220,7 +1245,7 @@ export function WhiteboardPanel({
   const updateSettings = (target: Tool, patch: Partial<ToolSettings>) =>
     setToolSettings((current) => {
       const next = { ...current, [target]: { ...current[target], ...patch } };
-      boardToolPreferences.set(`${classId}:${actorId}`, next);
+      if (!sharedTools) boardToolPreferences.set(`${classId}:${actorId}`, next);
       return next;
     });
 
@@ -1297,9 +1322,10 @@ export function WhiteboardPanel({
   };
 
   return (
-    <section className={`whiteboard school-islands-board whiteboard--original-v3${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showPageAnalysis ? ' whiteboard--page-reviews' : ''}${fitPageWidth ? ' whiteboard--fit-width' : ''}${fixedReviewColumn ? ' whiteboard--fixed-reviews' : ''}${nativeScroll ? ' whiteboard--owner-scroll' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}>
+    <section onPointerDownCapture={sharedTools ? () => sharedTools.touch(`${targetType}:${targetId}`) : undefined}
+      className={`whiteboard school-islands-board whiteboard--original-v3${lightTheme ? ' whiteboard--light' : ''}${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showPageAnalysis ? ' whiteboard--page-reviews' : ''}${fitPageWidth ? ' whiteboard--fit-width' : ''}${fixedReviewColumn ? ' whiteboard--fixed-reviews' : ''}${nativeScroll ? ' whiteboard--owner-scroll' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}>
       <div className="whiteboard__topline">
-      {annotationAllowed && (
+      {annotationAllowed && !sharedTools && (
         <BoardToolbar
           tool={tool}
           onToolChange={setTool}
@@ -1325,6 +1351,8 @@ export function WhiteboardPanel({
             setPages(addPage);
           } : undefined}
           addPageDisabled={locked}
+          primaryInMenu={lightTheme}
+          colorPopoverClassName={lightTheme ? 'board-toolbar__color-popover--light' : undefined}
           primaryActions={isHost ? <>
             {hostActions}
             {!ownerPdfControls && <button type="button" className="board-toolbar__action" disabled={savingLessonDocuments}
@@ -1410,7 +1438,7 @@ export function WhiteboardPanel({
               ref={handle => { if (handle) { pageHandles.current.set(index, handle); if (documentNavigationActive.current) handle.canvas()?.setDocumentNavigation?.(true); } else pageHandles.current.delete(index); }}
               classId={classId} actorId={actorId} isHost={isHost} targetType={targetType} targetId={targetId} pageIndex={index}
               pdfDocument={pdfDocument} sourceAspect={sourceAspect} liveBackground={cameraBackground}
-              tool={compactPreview ? 'pan' : tool} settings={settingsOf} textSettings={toolSettings.text} eraserMode={eraserMode} inputMode={inputMode}
+              tool={compactPreview && !sharedTools ? 'pan' : tool} settings={settingsOf} textSettings={toolSettings.text} eraserMode={eraserMode} inputMode={inputMode}
               onTextEditStart={startTextEdit} onTextEditEnd={endTextEdit}
               view={displayedPageView(index)} onViewChange={next => changePageView(next, index)}
               viewScope={studentFollowRequested ? 'pupil' : compactPreview ? 'overview' : 'focused'}

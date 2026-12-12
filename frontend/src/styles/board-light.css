@@ -1,0 +1,206 @@
+/* The light look of the lesson room, tried out on the owner's screen only.
+   It keeps the released layout and replaces only colours, edges and shapes. */
+.online-class-room.online-class-room--original-v3.online-class-room--light,
+.whiteboard--original-v3.school-islands-board.whiteboard--light {
+  --v3-bg:#f2f2f7;
+  --v3-panel:#ffffff;
+  --v3-raised:#e9e9ee;
+  --v3-edge:rgba(60,60,67,.16);
+  --v3-text:#1d1d1f;
+  --v3-muted:#6e6e73;
+  --v3-orange:#0066cc;
+  --v3-selected:#e3effc;
+  --v3-paper:#ffffff;
+  --light-accent:#0071e3;
+  --light-shadow:0 0 0 .5px rgba(0,0,0,.10), 0 4px 16px rgba(0,0,0,.06);
+  color-scheme:light;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Inter,Arial,sans-serif;
+}
+
+/* Light look of the lesson room, tried out on the owner's own screen.
+   R = the room, W = a board inside it. Only colours and shapes change:
+   the layout stays the one every teacher knows. */
+.online-class-room--original-v3.online-class-room--light.lk-room-container {
+  --lk-control-bg:#fff; --lk-control-hover-bg:#e9e9ee;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__lesson-island,
+.online-class-room--original-v3.online-class-room--light .online-class-room__control-island,
+.whiteboard--original-v3.whiteboard--light .board-toolbar__island,
+.whiteboard--original-v3.whiteboard--light.school-islands-board .board-toolbar__settings,
+.whiteboard--original-v3.whiteboard--light.school-islands-board .whiteboard__stage .whiteboard__topline-pages,
+.whiteboard--original-v3.whiteboard--light.school-islands-board .whiteboard__stage .whiteboard__zoom {
+  border:0; background:rgba(255,255,255,.86); box-shadow:var(--light-shadow);
+  -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px);
+}
+
+/* Top bar */
+.online-class-room--original-v3.online-class-room--light .online-class-room__lesson-island { padding:6px 16px; border-radius:22px; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__lesson-island strong { font-size:14px; font-weight:600; color:var(--v3-text); }
+.online-class-room--original-v3.online-class-room--light .online-class-room__status { font-size:11px; color:#248a3d; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__audio-focus { color:var(--v3-muted); }
+.online-class-room--original-v3.online-class-room--light .online-class-room__board-controls {
+  gap:2px; padding:3px; border:0; border-radius:12px; background:rgba(118,118,128,.14); box-shadow:none;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__topbar button,
+.online-class-room--original-v3.online-class-room--light .online-class-room__topbar select {
+  border:0; border-radius:999px; color:var(--light-accent); background:rgba(118,118,128,.12); font-size:13px; padding:5px 14px;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__board-controls button,
+.online-class-room--original-v3.online-class-room--light .online-class-room__board-controls select {
+  height:32px; min-height:32px; border-radius:9px; color:var(--v3-text); background:transparent; font-size:13px; padding:5px 12px;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__topbar .online-class-room__board-controls button[aria-pressed='true'] {
+  color:var(--v3-text); background:#fff; font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.14), 0 0 0 .5px rgba(0,0,0,.04);
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__topbar .online-class-room__videos-toggle { color:var(--light-accent); }
+.online-class-room--original-v3.online-class-room--light .board-switcher select { color-scheme:light; }
+
+/* Bottom islands */
+.online-class-room--original-v3.online-class-room--light .online-class-room__control-island { padding:6px; border-radius:22px; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .lk-button,
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__control-island > button {
+  height:34px; min-height:34px; padding:6px 14px; border:0; border-radius:999px;
+  color:var(--v3-text); background:transparent; font-size:13px; font-weight:500;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .lk-button:hover,
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__control-island > button:hover { background:rgba(118,118,128,.12); }
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .lk-button[aria-pressed='true'],
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__control-island > button[aria-pressed='true'] {
+  background:var(--v3-selected); color:var(--v3-orange);
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .online-class-room__end { color:#d70015!important; font-weight:600; }
+
+/* Cameras, drawers and side panels */
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer .camera-card { border:0; border-radius:16px; box-shadow:var(--light-shadow),inset 0 0 0 3px transparent; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer .camera-card[data-speaking='true'] { box-shadow:var(--light-shadow),inset 0 0 0 3px #34c759; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open .online-class-room__videos-grip { border:0; background:rgba(255,255,255,.86); color:var(--v3-muted); box-shadow:var(--light-shadow); }
+.online-class-room--original-v3.online-class-room--light .online-class-room__drawer { border:0; border-radius:20px; box-shadow:0 0 0 .5px rgba(0,0,0,.10), 0 12px 40px rgba(0,0,0,.14); }
+.online-class-room--original-v3.online-class-room--light .online-class-room__notebook-settings { border:0; border-radius:20px; box-shadow:0 0 0 .5px rgba(0,0,0,.10), 0 12px 40px rgba(0,0,0,.14); }
+.online-class-room--original-v3.online-class-room--light .online-class-room__notebook-settings button:hover { background:#dcdce2; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__notebook-settings .notebook-camera__qr { background:#f2f2f7; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__stage > .answers-panel,
+.online-class-room--original-v3.online-class-room--light .online-class-room__stage > .classroom-solutions { background:#fff; border-right-color:var(--v3-edge); }
+.online-class-room--original-v3.online-class-room--light .online-class-room__stage > .kolin-panel { border-left-color:var(--v3-edge); }
+.online-class-room--original-v3.online-class-room--light .answers-panel .page-nav button,
+.online-class-room--original-v3.online-class-room--light .answers-panel__zoom button,
+.online-class-room--original-v3.online-class-room--light .classroom-solutions__toolbar button { border-color:var(--v3-edge); }
+.online-class-room--original-v3.online-class-room--light .answers-panel__upload-error,
+.online-class-room--original-v3.online-class-room--light .kolin-panel__error,
+.online-class-room--original-v3.online-class-room--light .kolin-worksheet__error { color:#d70015; }
+.online-class-room--original-v3.online-class-room--light .kolin-panel__message--user { background:var(--v3-selected); }
+.online-class-room--original-v3.online-class-room--light .kolin-panel__voice-status,
+.online-class-room--original-v3.online-class-room--light .kolin-private-mic-lock { background:#fff4e5; color:#8a4b00; }
+.online-class-room--original-v3.online-class-room--light .classroom-start-audio { color:#fff; background:var(--light-accent); }
+
+/* Tool island */
+.whiteboard--original-v3.whiteboard--light .board-toolbar__island { height:48px; min-height:48px; gap:2px; padding:6px 10px; border-radius:24px; }
+.whiteboard--original-v3.whiteboard--light.school-islands-board .board-toolbar button { border-radius:10px; color:#1d1d1f!important; }
+.whiteboard--original-v3.whiteboard--light.school-islands-board .board-toolbar button:hover { background:rgba(118,118,128,.12); color:#1d1d1f!important; }
+.whiteboard--original-v3.whiteboard--light.school-islands-board .board-toolbar button.is-active,
+.whiteboard--original-v3.whiteboard--light.school-islands-board .board-toolbar button[aria-pressed='true'],
+.whiteboard--original-v3.whiteboard--light.school-islands-board .board-toolbar button[aria-checked='true'] { background:var(--light-accent); color:#fff!important; }
+.whiteboard--original-v3.whiteboard--light.school-islands-board .board-toolbar button:disabled { opacity:.28; }
+.whiteboard--original-v3.whiteboard--light .board-toolbar__divider { background:rgba(60,60,67,.18); }
+.whiteboard--original-v3.whiteboard--light .board-toolbar__file-action,
+.whiteboard--original-v3.whiteboard--light .board-toolbar__input-mode { border-left-color:rgba(60,60,67,.18); }
+.whiteboard--original-v3.whiteboard--light .board-toolbar.board-toolbar--original .board-toolbar__quick-colors { border-left-color:rgba(60,60,67,.18); }
+.whiteboard--original-v3.whiteboard--light .board-toolbar.board-toolbar--original .board-toolbar__quick-colors .board-toolbar__quick-color,
+.whiteboard--original-v3.whiteboard--light .board-toolbar.board-toolbar--original .board-toolbar__quick-colors .board-toolbar__quick-color[aria-checked='true'] { background:transparent; }
+.whiteboard--original-v3.whiteboard--light .board-toolbar.board-toolbar--original .board-toolbar__quick-color > span { border:0; box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18); }
+.whiteboard--original-v3.whiteboard--light .board-toolbar.board-toolbar--original .board-toolbar__quick-color[aria-checked='true'] > span {
+  transform:scale(1); box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--light-accent);
+}
+.whiteboard--original-v3.whiteboard--light.school-islands-board .board-toolbar__settings { border-radius:18px; padding:5px 12px; }
+.whiteboard--original-v3.whiteboard--light.school-islands-board .board-toolbar__color-preview { border-color:#fff; box-shadow:0 0 0 .5px rgba(0,0,0,.25); }
+.whiteboard--original-v3.whiteboard--light.school-islands-board .board-toolbar__input-mode button.is-active { background:var(--v3-selected); color:var(--v3-orange)!important; }
+.whiteboard--original-v3.whiteboard--light .board-toolbar__text-control select,
+.whiteboard--original-v3.whiteboard--light .board-toolbar__text-control input { background:#fff; border-color:var(--v3-edge); }
+.whiteboard--original-v3.whiteboard--light .board-toolbar__more-menu,
+.whiteboard--original-v3.whiteboard--light .board-toolbar__add-menu {
+  top:46px; padding:8px; border:0; border-radius:16px; background:#fff;
+  box-shadow:0 0 0 .5px rgba(0,0,0,.10), 0 12px 40px rgba(0,0,0,.16);
+}
+.whiteboard--original-v3.whiteboard--light .board-toolbar__more-actions { border-top-color:var(--v3-edge); }
+.whiteboard--original-v3.whiteboard--light.school-islands-board .board-toolbar__more-actions button { font-size:13px; padding:8px 10px; border-radius:10px; }
+.whiteboard--original-v3.whiteboard--light .board-toolbar__more-actions button[role='switch'][aria-checked='true'],
+.whiteboard--original-v3.whiteboard--light.school-islands-board .board-toolbar .board-toolbar__more-actions button.is-active,
+.whiteboard--original-v3.whiteboard--light.school-islands-board .board-toolbar .board-toolbar__more-actions button[aria-pressed='true'] { color:var(--v3-orange)!important; background:var(--v3-selected); }
+/* The two actions moved off the bar are icon buttons: in the menu they carry their name. */
+.whiteboard--original-v3.whiteboard--light .board-toolbar__menu-primary { display:contents; }
+.whiteboard--original-v3.whiteboard--light .board-toolbar__menu-primary button::after { content:attr(aria-label); }
+body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='dialog'] { color:#1d1d1f; background:#fff; border:0; border-radius:16px; box-shadow:0 0 0 .5px rgba(0,0,0,.10), 0 12px 40px rgba(0,0,0,.16); }
+body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='dialog'] .board-toolbar__swatches button { border-color:#fff; box-shadow:0 0 0 .5px rgba(0,0,0,.25); }
+body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='dialog'] .board-toolbar__swatches button.is-active { outline-color:#0071e3; }
+body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='dialog'] .board-toolbar__custom-color { border-top-color:rgba(60,60,67,.16); color:#6e6e73; }
+
+/* Page controls and notices */
+.whiteboard--original-v3.whiteboard--light.school-islands-board .whiteboard__stage .whiteboard__topline-pages,
+.whiteboard--original-v3.whiteboard--light.school-islands-board .whiteboard__stage .whiteboard__zoom { padding:4px 6px; border-radius:999px; }
+.whiteboard--original-v3.whiteboard--light.school-islands-board .whiteboard__topline-pages .page-nav button,
+.whiteboard--original-v3.whiteboard--light.school-islands-board .whiteboard__zoom button { border-radius:50%; color:var(--v3-text); }
+.whiteboard--original-v3.whiteboard--light.school-islands-board .whiteboard__topline-pages .page-nav__label,
+.whiteboard--original-v3.whiteboard--light .whiteboard__zoom-label { font-size:12px; }
+.whiteboard--original-v3.whiteboard--light.school-islands-board .whiteboard__notice:not(:empty) { background:rgba(255,255,255,.92); border:0; border-radius:10px; box-shadow:var(--light-shadow); }
+.whiteboard--original-v3.whiteboard--light .whiteboard__follow-status { color:#1d1d1f; background:rgba(255,255,255,.92); box-shadow:var(--light-shadow); }
+.whiteboard--original-v3.whiteboard--light .whiteboard__text-input { border-color:var(--light-accent); }
+.whiteboard--original-v3.whiteboard--light .whiteboard__pages--continuous { scrollbar-color:#c7c7cc transparent; }
+.whiteboard--original-v3.whiteboard--light .whiteboard__page-surface--continuous .whiteboard__surface { box-shadow:0 0 0 .5px rgba(0,0,0,.08), 0 2px 10px rgba(0,0,0,.06); }
+
+/* The sheet beside each page */
+.whiteboard--original-v3.whiteboard--light.whiteboard--page-reviews .whiteboard__page > .kolin-saved-page--inline {
+  --v3-edge:rgba(60,60,67,.16); --v3-muted:#6e6e73; --v3-text:#1d1d1f;
+  gap:12px; padding:16px; border:0; border-radius:18px; background:#fff; box-shadow:var(--light-shadow);
+}
+.whiteboard--original-v3.whiteboard--light .kolin-saved-page--inline > header { background:#fff; border-bottom:0; padding-bottom:0; }
+.whiteboard--original-v3.whiteboard--light .kolin-saved-page--inline > header strong { font-size:19px; font-weight:700; letter-spacing:-.01em; }
+.whiteboard--original-v3.whiteboard--light .kolin-saved-page--inline > header span { color:var(--v3-muted); }
+.whiteboard--original-v3.school-islands-board.whiteboard--light .kolin-saved-page--inline > header button.kolin-saved-page__check {
+  min-height:32px; padding:6px 16px; border:0!important; border-radius:999px; color:#fff!important; background:var(--light-accent)!important; font-size:13px; font-weight:600;
+}
+.whiteboard--original-v3.whiteboard--light .kolin-saved-page__check:disabled { opacity:.5; }
+.whiteboard--original-v3.whiteboard--light .kolin-saved-page--inline .kolin-saved-page__status { font-size:13px; font-weight:600; color:var(--v3-text); }
+.whiteboard--original-v3.whiteboard--light .kolin-saved-page--inline .kolin-saved-page__content { padding:12px 14px; border-radius:12px; background:#f2f2f7; }
+.whiteboard--original-v3.whiteboard--light .kolin-saved-page__solution { margin-top:0; padding:12px 14px; border-top:0; border-radius:12px; background:#f2f2f7; }
+.whiteboard--original-v3.whiteboard--light .kolin-saved-page__solution > summary { color:var(--v3-muted); font-size:11px; letter-spacing:.06em; text-transform:uppercase; }
+.whiteboard--original-v3.whiteboard--light .kolin-saved-page--inline:focus-visible { outline-color:var(--light-accent); }
+.whiteboard--original-v3.whiteboard--light .kolin-rich__callout--correct { background:#e8f6ec; border-color:transparent; color:#1b6e30; }
+.whiteboard--original-v3.whiteboard--light .kolin-rich__callout--incorrect { background:#fdecec; border-color:transparent; color:#b3261e; }
+.whiteboard--original-v3.whiteboard--light .kolin-rich__callout--tip { background:#e3effc; border-color:transparent; color:#0a4c9a; }
+.whiteboard--original-v3.whiteboard--light .kolin-rich__callout--warning { background:#fff4d6; border-color:transparent; color:#7a5600; }
+.whiteboard--original-v3.whiteboard--light .kolin-rich__formula { background:rgba(118,118,128,.10); }
+.whiteboard--original-v3.whiteboard--light .kolin-rich code { background:rgba(118,118,128,.14); }
+/* The panel form of the sheet (owner's own lessons) stays one flat white column. */
+.whiteboard--original-v3.whiteboard--light.whiteboard--fixed-reviews .whiteboard__pages--continuous {
+  background-image:linear-gradient(#fff,#fff), linear-gradient(rgba(60,60,67,.16),rgba(60,60,67,.16));
+}
+.whiteboard--original-v3.whiteboard--light.whiteboard--fixed-reviews .whiteboard__pages--continuous .whiteboard__page > .kolin-saved-page--inline {
+  border-radius:0; border-left:1px solid rgba(60,60,67,.16); box-shadow:none;
+}
+
+/* Pupils' tiles */
+.online-class-room--original-v3.online-class-room--light .student-workspace { border:0; border-radius:20px; background:#fff; box-shadow:var(--light-shadow); }
+.online-class-room--original-v3.online-class-room--light .online-class-room__student-tile-header {
+  gap:8px; padding:10px 12px; color:var(--v3-text); background:#fff; border-color:var(--v3-edge); font-size:15px;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__student-tile-header strong { font-weight:600; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__student-tile-header button,
+.online-class-room--original-v3.online-class-room--light .student-workspace .online-class-room__student-tile-header .student-workspace__follow {
+  min-height:30px; padding:5px 14px; border:0; border-radius:999px; color:var(--light-accent); background:rgba(118,118,128,.12); font-size:13px; font-weight:500;
+}
+.online-class-room--original-v3.online-class-room--light .student-workspace .online-class-room__student-tile-header .student-workspace__check { border:0; color:#fff; background:var(--light-accent); font-weight:600; }
+.online-class-room--original-v3.online-class-room--light .student-workspace .online-class-room__student-tile-header .student-workspace__follow[aria-pressed='true'] { color:#fff; background:#34c759; }
+.online-class-room--original-v3.online-class-room--light .student-workspace__check-status { color:var(--v3-muted); }
+.online-class-room--original-v3.online-class-room--light .student-workspaces .whiteboard--original-v3.whiteboard--light.school-islands-board,
+.online-class-room--original-v3.online-class-room--light .student-workspaces .whiteboard--original-v3.whiteboard--light.school-islands-board .whiteboard__stage,
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light .whiteboard__pages--continuous { background-color:#f2f2f7; }
+
+/* One tool island above the tiles of "All students". */
+.student-workspaces__tools.whiteboard--original-v3.school-islands-board {
+  position:absolute; z-index:9; top:calc(var(--classroom-header-height,64px) + 4px); left:0; right:0; height:0;
+  display:flex; flex-direction:row; align-items:flex-start; justify-content:center; background:transparent; pointer-events:none;
+}
+.student-workspaces__tools .board-toolbar--original {
+  position:relative; display:block; flex:0 1 auto; width:max-content; max-width:calc(100% - 28px);
+  padding:0; margin:0; overflow:visible; background:transparent; border:0; box-shadow:none; pointer-events:auto;
+}
+.online-class-room--original-v3 .student-workspaces--overview.student-workspaces--drawing { padding-top:calc(var(--classroom-header-height,64px) + 60px); }

@@ -32,6 +32,8 @@ interface Props {
   addPageDisabled?: boolean;
   /** Compact actions such as teacher answers and saving lesson documents. */
   primaryActions?: ReactNode;
+  /** Keep the bar short: the primary actions go into the "more" menu, named by their labels. */
+  primaryInMenu?: boolean;
   /** Limit the toolbar to capabilities implemented by its drawing surface. */
   availableTools?: readonly Tool[];
   eraserModes?: readonly EraserMode[];
@@ -58,7 +60,7 @@ const COLOR_DOT_TOOLS: Tool[] = ['pen', 'highlighter'];
 
 /** One compact island with contextual tool settings below it. */
 export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, eraserMode, onEraserModeChange,
-  inputMode, onInputModeChange, canUndo, canRedo, onUndo, onRedo, onClearMine, hostActions, sharedActions, fileAction, onAddPage, addPageDisabled, primaryActions,
+  inputMode, onInputModeChange, canUndo, canRedo, onUndo, onRedo, onClearMine, hostActions, sharedActions, fileAction, onAddPage, addPageDisabled, primaryActions, primaryInMenu,
   availableTools, eraserModes = ['partial', 'stroke'], ariaLabel, clearLabel, colorPopoverClassName, settingsPinned = false }: Props) {
   const { t, language } = useI18n();
   const [menuOpenState, setMenuOpen] = useState(false);
@@ -205,7 +207,7 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
           </button>}
         </div>}
       </div>}
-      {primaryActions && <span className="board-toolbar__primary-actions">{primaryActions}</span>}
+      {primaryActions && !primaryInMenu && <span className="board-toolbar__primary-actions">{primaryActions}</span>}
       <div className="board-toolbar__more">
         <button ref={moreRef} className={`board-toolbar__tool${MORE_TOOLS.includes(tool) ? ' is-active' : ''}`} type="button"
           aria-label={moreLabel} title={moreLabel} aria-expanded={moreOpen} aria-controls={moreId}
@@ -222,6 +224,7 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
           {moreTools.length > 0 && <div className="board-toolbar__extra-tools">{moreTools.map(renderTool)}</div>}
           <div className="board-toolbar__more-actions" onClick={event => { if ((event.target as Element).closest('button')) { setMoreOpen(false); moreRef.current?.focus(); } }}>
             <button type="button" onClick={onClearMine}><BoardToolbarIcon name="clear" />{clearLabel ?? t('onlineClass.whiteboard.clearMine')}</button>
+            {primaryInMenu && primaryActions && <span className="board-toolbar__menu-primary">{primaryActions}</span>}
             {hostActions}{sharedActions}
           </div>
         </div>}

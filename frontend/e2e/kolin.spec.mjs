@@ -534,3 +534,43 @@ test('each worksheet review scrolls with its own page, and chat reuses it withou
   expect(state.requests.filter(r => r.method === 'POST' && r.path.endsWith('/page-analyses'))).toEqual([]);
   expect(state.errors).toEqual([]);
 });
+
+test('only the owner gets the light room, the short tool bar and one tool island that writes on a pupil\'s board in "All students"', async ({ page }) => {
+  const OWNER = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
+  await page.setViewportSize({ width: 1194, height: 834 });
+  const state = await setup(page, 'teacher', true);
+  await page.getByRole('button', { name: /Все ученики/ }).first().click();
+  await expect(page.locator('.student-workspaces--overview')).toBeVisible();
+  await expect(page.locator('.online-class-room--light')).toHaveCount(0);
+  await expect(page.locator('.student-workspaces__tools')).toHaveCount(0);
+
+  state.teacherId = OWNER;
+  await page.evaluate(teacherId => window.kolinFixture.setSession({ teacherId }), OWNER);
+  await expect(page.locator('.online-class-room--light')).toHaveCount(1);
+  if (!await page.locator('.student-workspaces--overview').isVisible()) await page.getByRole('button', { name: /Все ученики/ }).first().click();
+  const island = page.locator('.student-workspaces__tools .board-toolbar__island');
+  await expect(island).toBeVisible();
+  // The island sits in the middle, below the top bar and above the tiles.
+  const islandBox = await island.boundingBox();
+  const tileBox = await page.locator('.student-workspace').first().boundingBox();
+  expect(Math.abs(islandBox.x + islandBox.width / 2 - 597)).toBeLessThan(12);
+  expect(islandBox.y + islandBox.height).toBeLessThanOrEqual(tileBox.y + 1);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.online-class-room')).backgroundColor)).toBe('rgb(242, 242, 247)');
+
+  const undo = page.locator('.student-workspaces__tools').getByRole('button', { name: 'Отменить' });
+  await expect(undo).toBeDisabled();
+  const paper = await page.locator('.student-workspace').first().locator('.whiteboard__surface').first().boundingBox();
+  const before = state.annotationWrites.length;
+  await page.mouse.move(paper.x + 40, paper.y + paper.height / 2); await page.mouse.down();
+  for (let step = 1; step <= 10; step++) await page.mouse.move(paper.x + 40 + step * 10, paper.y + paper.height / 2 + (step % 2) * 12);
+  await page.mouse.up();
+  await expect.poll(() => state.annotationWrites.length).toBe(before + 1);
+  await expect(undo).toBeEnabled();
+
+  // On one pupil's board the bar has no "answers" or "save" buttons; they wait in the menu.
+  await page.getByRole('button', { name: 'Открыть' }).first().click();
+  const bar = page.locator('.student-workspace:not([hidden]) .board-toolbar__island');
+  await expect(bar).toBeVisible();
+  await expect(bar.locator('.board-toolbar__primary-actions')).toHaveCount(0);
+  expect(state.errors).toEqual([]);
+});

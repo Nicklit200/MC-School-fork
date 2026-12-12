@@ -4,6 +4,7 @@ import type { NotebookCamera } from '../../api/notebookCameras';
 import { NotebookCameraViewer, type NotebookCameraVideoSource } from '../notebook-camera/NotebookCameraViewer';
 import { personalBoardId } from './boards';
 import type { RosterStudent } from './useStudentRoster';
+import { OverviewDrawingProvider, OverviewToolbar } from './overviewDrawing';
 
 interface StudentSurfaceProps {
   student: RosterStudent;
@@ -114,7 +115,7 @@ function StudentSurface({ student, camera, visible, compact, onOpen, onOverview,
   </section>;
 }
 
-export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overview, visible, onSelect, onOverview, onCheck, checkDisabled = false, renderBoard, renderCameraBoard }: {
+export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overview, visible, onSelect, onOverview, onCheck, checkDisabled = false, drawInOverview = false, renderBoard, renderCameraBoard }: {
   students: RosterStudent[];
   camerasByOwner: Map<string, NotebookCamera>;
   activeBoard: string;
@@ -124,6 +125,8 @@ export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overv
   onOverview: () => void;
   onCheck?: (studentId: string) => Promise<ManualPageCheckSummary>;
   checkDisabled?: boolean;
+  /** One tool island above the tiles; the teacher writes on any pupil's board without opening it. */
+  drawInOverview?: boolean;
   renderBoard: StudentSurfaceProps['renderBoard'];
   renderCameraBoard: StudentSurfaceProps['renderCameraBoard'];
 }) {
@@ -133,9 +136,11 @@ export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overv
   const newVisits = [...shown].filter(id => !visited.has(id));
   if (newVisits.length) setVisited(previous => new Set([...previous, ...newVisits]));
 
-  return <div className={`student-workspaces${overview ? ' student-workspaces--overview' : ''}`}
+  const drawing = drawInOverview && overview && visible && !checkDisabled;
+  return <OverviewDrawingProvider enabled={drawing}><div className={`student-workspaces${overview ? ' student-workspaces--overview' : ''}${drawing ? ' student-workspaces--drawing' : ''}`}
     data-overview-count={overview ? Math.min(students.length, 4) : undefined}
     hidden={!visible} aria-label={overview ? 'Доски и тетради всех учеников' : 'Работа выбранного ученика'}>
+    {drawing && <OverviewToolbar />}
     {students.filter(student => visited.has(student.userId) || shown.has(student.userId) || camerasByOwner.has(student.userId)).map(student =>
       <StudentSurface key={student.userId}
         student={student} camera={camerasByOwner.get(student.userId)}
@@ -146,5 +151,5 @@ export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overv
         renderBoard={renderBoard} renderCameraBoard={renderCameraBoard}
       />)}
     {overview && students.length === 0 && <p className="online-class-room__student-grid-empty">Пока нет учеников</p>}
-  </div>;
+  </div></OverviewDrawingProvider>;
 }
