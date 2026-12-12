@@ -703,6 +703,14 @@ test('on an iPad the owner\'s light room keeps white tool islands, nothing overl
     expect(overlap(buttons, tabs)).toBe(false);
     expect(overlap(buttons, card)).toBe(false);
     expect(buttons.x + buttons.width).toBeLessThanOrEqual(viewport.width);
+    // The eraser's settings open inside the screen.
+    await workspace.locator('.board-toolbar').getByRole('button', { name: /Ластик/i }).first().click();
+    const settings = workspace.locator('.board-toolbar__settings');
+    if (!(await settings.count())) await workspace.locator('.board-toolbar').getByRole('button', { name: /Ластик/i }).first().click();
+    const settingsBox = await settings.boundingBox();
+    expect(settingsBox.x).toBeGreaterThanOrEqual(0);
+    expect(settingsBox.x + settingsBox.width).toBeLessThanOrEqual(viewport.width);
+    await page.keyboard.press('Escape');
 
     // "All": side by side in landscape, one under another in portrait.
     await page.getByRole('button', { name: /Все ученики/ }).first().click();
