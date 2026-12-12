@@ -723,9 +723,13 @@ function RoomBody({
 
   const audioFocusBlock = <>
         <div className="online-class-room__audio-focus">
-          <span role="status">{audioFocus.busy ? (language === 'DE' ? 'Audio wird umgeschaltet' : 'Переключаем звук')
+          <span role="status"
+            title={lightRoom && connection.host && audioFocus.focus?.studentId && !audioFocus.focus.announceAll && !audioFocus.busy
+              ? (language === 'DE' ? `Sie sprechen mit ${audioStudentName}. Sie hören alle.` : `Вас слышит ${audioStudentName}. Вы слышите всех.`) : undefined}>
+            {audioFocus.busy ? (language === 'DE' ? 'Audio wird umgeschaltet' : 'Переключаем звук')
             : connection.host ? (audioFocus.focus?.studentId && !audioFocus.focus.announceAll
-              ? (language === 'DE' ? `Sie sprechen mit ${audioStudentName}. Sie hören alle.` : `Вас слышит ${audioStudentName}. Вы слышите всех.`)
+              ? lightRoom ? (language === 'DE' ? `Hört Sie: ${audioStudentName}` : `Слышит: ${audioStudentName}`)
+              : (language === 'DE' ? `Sie sprechen mit ${audioStudentName}. Sie hören alle.` : `Вас слышит ${audioStudentName}. Вы слышите всех.`)
               : (language === 'DE' ? 'Die ganze Gruppe hört Sie' : 'Вас слышит вся группа'))
               : audioFocus.focus?.announceAll ? (language === 'DE' ? 'Der Lehrer spricht mit allen' : 'Учитель обращается ко всем')
               : audioFocus.focus?.studentId ? (audioFocus.focus.studentId === currentUserId
@@ -1038,7 +1042,6 @@ function RoomBody({
           </button>
         )}
         </div>
-        {lightRoom && <div id="lesson-zoom-slot" className="online-class-room__control-island online-class-room__zoom-slot" />}
         <div className="online-class-room__control-island online-class-room__control-island--exit">
         <button type="button" className="online-class-room__leave" disabled={exitPending} onClick={() => void exitRoom(onLeave)}>
           {t('onlineClass.leave')}

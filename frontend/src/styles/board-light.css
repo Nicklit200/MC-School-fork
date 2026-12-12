@@ -385,18 +385,6 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
   height:30px; min-height:30px; padding:4px 12px; border:0; border-radius:999px; background:rgba(118,118,128,.12); color:var(--light-accent); font-size:12px;
 }
 
-/* Zoom of an opened pupil's board: its own island left of the exit buttons. */
-.online-class-room--original-v3.online-class-room--light .online-class-room__zoom-slot { margin-left:auto; padding:4px 6px; }
-.online-class-room--original-v3.online-class-room--light .online-class-room__zoom-slot:empty { display:none; }
-.online-class-room--original-v3.online-class-room--light .online-class-room__zoom-slot:not(:empty) + .online-class-room__control-island--exit { margin-left:0; }
-.online-class-room--original-v3.online-class-room--light .online-class-room__zoom-slot .whiteboard__zoom { display:flex; align-items:center; gap:3px; }
-.online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__zoom-slot .whiteboard__zoom button {
-  width:30px; min-width:30px; height:30px; min-height:30px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--v3-text); font-size:16px;
-}
-.online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__zoom-slot .whiteboard__zoom button:hover:not(:disabled) { background:rgba(118,118,128,.12); }
-.online-class-room--original-v3.online-class-room--light .online-class-room__zoom-slot .whiteboard__zoom button:disabled { opacity:.35; }
-.online-class-room--original-v3.online-class-room--light .online-class-room__zoom-slot .whiteboard__zoom-label { padding:0 6px; font-size:12px; color:var(--v3-text); white-space:nowrap; }
-
 /* ---- The sheet beside an opened board: a rounded card, not a full-height side panel. ---- */
 .whiteboard--original-v3.whiteboard--light.whiteboard--fixed-reviews .whiteboard__pages--continuous { background-image:none; }
 .whiteboard--original-v3.whiteboard--light.whiteboard--fixed-reviews .whiteboard__pages--continuous .whiteboard__page > .kolin-saved-page--inline {
@@ -523,4 +511,30 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 @media (min-width:1860px) {
   .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .whiteboard--original-v3.school-islands-board > .whiteboard__topline { justify-content:center; padding-right:222px; }
   .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header { left:calc(50% + 158px); }
+}
+
+/* The sound note in the bottom island stays one short line, so the island keeps its height. */
+.online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .online-class-room__audio-focus {
+  display:flex; flex-direction:row; flex-wrap:nowrap; align-items:center; gap:8px; white-space:nowrap;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .online-class-room__audio-focus > span[role='status'] {
+  display:block; max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__control-island > .online-class-room__audio-focus button { flex:0 0 auto; white-space:nowrap; }
+
+
+/* ---- Switching between the group, one pupil and "All" eases in. A board
+   that becomes visible restarts the animation; the two names make it run
+   again when the same tiles change between "All" and one pupil. ---- */
+@keyframes lesson-mode-in { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+@keyframes lesson-mode-in-tile { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+.online-class-room--original-v3.online-class-room--light .online-class-room__board:not([hidden]) { animation:lesson-mode-in .32s cubic-bezier(.2,.8,.2,1) both; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .student-workspace:not([hidden]) { animation:lesson-mode-in .32s cubic-bezier(.2,.8,.2,1) both; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]) { animation:lesson-mode-in-tile .36s cubic-bezier(.2,.8,.2,1) both; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]):nth-child(2) { animation-delay:.05s; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]):nth-child(3) { animation-delay:.1s; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]):nth-child(n+4) { animation-delay:.14s; }
+@media (prefers-reduced-motion:reduce) {
+  .online-class-room--original-v3.online-class-room--light .online-class-room__board:not([hidden]),
+  .online-class-room--original-v3.online-class-room--light .student-workspace:not([hidden]) { animation:none; }
 }
