@@ -872,6 +872,7 @@ function RoomBody({
           {connection.host && <StudentWorkspaces
             key={classId}
             drawInOverview={drawInOverview}
+            reserveSecondTile={drawInOverview}
             students={students}
             camerasByOwner={camerasByOwner}
             activeBoard={activeBoard}

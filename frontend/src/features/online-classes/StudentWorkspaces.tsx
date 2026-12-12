@@ -115,7 +115,7 @@ function StudentSurface({ student, camera, visible, compact, onOpen, onOverview,
   </section>;
 }
 
-export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overview, visible, onSelect, onOverview, onCheck, checkDisabled = false, drawInOverview = false, renderBoard, renderCameraBoard }: {
+export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overview, visible, onSelect, onOverview, onCheck, checkDisabled = false, drawInOverview = false, reserveSecondTile = false, renderBoard, renderCameraBoard }: {
   students: RosterStudent[];
   camerasByOwner: Map<string, NotebookCamera>;
   activeBoard: string;
@@ -127,6 +127,8 @@ export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overv
   checkDisabled?: boolean;
   /** One tool island above the tiles; the teacher writes on any pupil's board without opening it. */
   drawInOverview?: boolean;
+  /** A lone pupil keeps half of the overview; the other half says the second one has not joined. */
+  reserveSecondTile?: boolean;
   renderBoard: StudentSurfaceProps['renderBoard'];
   renderCameraBoard: StudentSurfaceProps['renderCameraBoard'];
 }) {
@@ -136,9 +138,10 @@ export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overv
   const newVisits = [...shown].filter(id => !visited.has(id));
   if (newVisits.length) setVisited(previous => new Set([...previous, ...newVisits]));
 
+  const waitingTile = reserveSecondTile && overview && students.length === 1;
   const drawing = drawInOverview && overview && visible && !checkDisabled;
   return <OverviewDrawingProvider enabled={drawing}><div className={`student-workspaces${overview ? ' student-workspaces--overview' : ''}${drawing ? ' student-workspaces--drawing' : ''}`}
-    data-overview-count={overview ? Math.min(students.length, 4) : undefined}
+    data-overview-count={overview ? waitingTile ? 2 : Math.min(students.length, 4) : undefined}
     hidden={!visible} aria-label={overview ? 'Доски и тетради всех учеников' : 'Работа выбранного ученика'}>
     {drawing && <OverviewToolbar />}
     {students.filter(student => visited.has(student.userId) || shown.has(student.userId) || camerasByOwner.has(student.userId)).map(student =>
@@ -150,6 +153,10 @@ export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overv
         onCheck={onCheck ? () => onCheck(student.userId) : undefined} checkDisabled={checkDisabled}
         renderBoard={renderBoard} renderCameraBoard={renderCameraBoard}
       />)}
+    {waitingTile && visible && <section className="student-workspace student-workspace--waiting" aria-label="Место второго ученика">
+      <strong>Второй ученик не подключён</strong>
+      <span>Его доска появится здесь, когда он войдёт в урок.</span>
+    </section>}
     {overview && students.length === 0 && <p className="online-class-room__student-grid-empty">Пока нет учеников</p>}
   </div></OverviewDrawingProvider>;
 }

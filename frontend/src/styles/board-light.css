@@ -204,3 +204,45 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
   padding:0; margin:0; overflow:visible; background:transparent; border:0; box-shadow:none; pointer-events:auto;
 }
 .online-class-room--original-v3 .student-workspaces--overview.student-workspaces--drawing { padding-top:calc(var(--classroom-header-height,64px) + 60px); }
+
+/* Half of "All students" waits for the second pupil instead of one board stretched across the screen. */
+.student-workspace--waiting {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:24px;
+  text-align:center; border:1.5px dashed rgba(60,60,67,.24)!important; background:transparent!important; box-shadow:none!important;
+  color:#6e6e73; font-size:13px;
+}
+.student-workspace--waiting strong { color:#1d1d1f; font-size:17px; font-weight:600; }
+
+/* Cameras float over the stage: the tiles of "All students" keep clear of them. */
+.online-class-room--original-v3.online-class-room--light .online-class-room__stage:has(> .online-class-room__videos-drawer.is-open:not([data-dock$='left'])) .student-workspaces--overview {
+  padding-right:calc(clamp(112px,14vw,190px) + 24px);
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__stage:has(> .online-class-room__videos-drawer.is-open[data-dock$='left']) .student-workspaces--overview {
+  padding-left:calc(clamp(112px,14vw,190px) + 24px);
+}
+
+/* Microphone and camera lists opened from the bottom island. */
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .lk-device-menu {
+  padding:6px; border:0; border-radius:16px; background:#fff; color:#1d1d1f;
+  box-shadow:0 0 0 .5px rgba(0,0,0,.10), 0 12px 40px rgba(0,0,0,.16);
+  max-width:min(360px,calc(100vw - 24px)); overflow:hidden auto; white-space:normal;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .lk-device-menu .lk-media-device-select { margin:0; padding:0; list-style:none; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .lk-device-menu .lk-button {
+  width:100%; height:auto; min-height:34px; justify-content:flex-start; padding:7px 12px; border-radius:10px;
+  color:#1d1d1f; background:transparent; font-size:13px; text-align:left; white-space:normal;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .lk-device-menu .lk-button:hover { background:rgba(118,118,128,.12); }
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .lk-device-menu [data-lk-active='true'] > .lk-button { color:#fff; background:var(--light-accent); }
+
+/* The assistant's panel and the handle that resizes it. */
+.online-class-room--original-v3.online-class-room--light .answers-panel-resizer { background:#f2f2f7; box-shadow:inset 1px 0 0 rgba(60,60,67,.16); }
+.online-class-room--original-v3.online-class-room--light .answers-panel-resizer__grip { border:0; background:#fff; color:#6e6e73; box-shadow:var(--light-shadow); }
+.online-class-room--original-v3.online-class-room--light .answers-panel-resizer:hover .answers-panel-resizer__grip,
+.online-class-room--original-v3.online-class-room--light .answers-panel-resizer:focus-visible .answers-panel-resizer__grip,
+.online-class-room--original-v3.online-class-room--light.answers-panel-resizing .answers-panel-resizer__grip { background:var(--light-accent); color:#fff; }
+.online-class-room--original-v3.online-class-room--light .kolin-panel__form textarea { border:0; border-radius:12px; background:#f2f2f7; }
+.online-class-room--original-v3.online-class-room--light .kolin-panel__form button,
+.online-class-room--original-v3.online-class-room--light .kolin-panel__error button { border:0; border-radius:999px; padding:6px 14px; background:rgba(118,118,128,.12); color:var(--light-accent); }
+.online-class-room--original-v3.online-class-room--light .transcription { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--v3-muted); }
+.online-class-room--original-v3.online-class-room--light .transcription [role='status'] > span > span[aria-hidden] { color:#ff3b30; }

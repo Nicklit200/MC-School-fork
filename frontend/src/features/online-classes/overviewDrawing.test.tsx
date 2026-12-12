@@ -24,8 +24,8 @@ function Tile({ id, undo }: { id: string; undo: () => void }) {
     onClick={() => drawing?.touch(id)}>Доска {id}</button>;
 }
 
-function workspaces(props: { drawInOverview?: boolean; overview?: boolean; undo?: Record<string, () => void> }) {
-  return <I18nProvider><StudentWorkspaces students={pupils} camerasByOwner={new Map()}
+function workspaces(props: { drawInOverview?: boolean; overview?: boolean; undo?: Record<string, () => void>; students?: typeof pupils; reserveSecondTile?: boolean }) {
+  return <I18nProvider><StudentWorkspaces students={props.students ?? pupils} reserveSecondTile={props.reserveSecondTile} camerasByOwner={new Map()}
     activeBoard={props.overview === false ? 'personal:p1' : 'all-student-boards'} overview={props.overview ?? true} visible
     onSelect={vi.fn()} onOverview={vi.fn()} drawInOverview={props.drawInOverview}
     renderBoard={id => <Tile id={id} undo={props.undo?.[id] ?? (() => {})} />}
@@ -95,5 +95,25 @@ describe('a short tool bar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Другие инструменты' }));
     const moved = screen.getByRole('button', { name: 'Сохранить документы урока' });
     expect(moved.closest('.board-toolbar__menu-primary')).not.toBeNull();
+  });
+});
+
+describe('a lone pupil in "All students"', () => {
+  const waiting = () => document.querySelector('.student-workspace--waiting');
+  const count = () => document.querySelector('.student-workspaces--overview')?.getAttribute('data-overview-count');
+  it('keeps half of the screen and names the empty half, until the second pupil joins', () => {
+    const { rerender } = render(workspaces({ students: pupils.slice(0, 1), reserveSecondTile: true }));
+    expect(count()).toBe('2');
+    expect(waiting()).toHaveTextContent('Второй ученик не подключён');
+    rerender(workspaces({ students: pupils, reserveSecondTile: true }));
+    expect(count()).toBe('2');
+    expect(waiting()).toBeNull();
+  });
+  it('stays one full-width board for everyone else, and on a single pupil\'s own board', () => {
+    const { rerender } = render(workspaces({ students: pupils.slice(0, 1) }));
+    expect(count()).toBe('1');
+    expect(waiting()).toBeNull();
+    rerender(workspaces({ students: pupils.slice(0, 1), reserveSecondTile: true, overview: false }));
+    expect(waiting()).toBeNull();
   });
 });
