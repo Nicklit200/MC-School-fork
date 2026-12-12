@@ -52,6 +52,11 @@ public class KolinPageAnalysisService {
     public List<com.mcschool.flashcard.lessons.WorkbookPageSolutionService.PageSolution> solutions(
             AuthenticatedUser teacher, UUID classId, UUID studentId) {
         var room=access.requireHost(teacher,classId);
+        if (studentId==null) {
+            // The shared board: notes of the common workbook, for the host only.
+            if (solutions==null) return List.of();
+            return solutions.forCommonLesson(room.getTeacher().getId(),room.getEventId());
+        }
         requirePupil(room,studentId);
         if (solutions==null) return List.of();
         return solutions.forLesson(room.getTeacher().getId(),room.getEventId(),studentId);

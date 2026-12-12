@@ -37,6 +37,7 @@ async function setup(page, role = 'teacher', automaticReview = false) {
   await page.route('**/api/v1/**', async route => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname, method = request.method();
     state.requests.push({ path, method });
+    if (path.endsWith('/kolin/page-analyses/solutions')) return route.fulfill({ json: url.searchParams.get('studentId') ? [] : state.commonSolutions ?? [] });
     if (path.endsWith('/kolin/page-analyses/enabled')) return route.fulfill({ json: { enabled: state.automaticReview } });
     if (path.endsWith('/kolin/page-analyses/candidates')) return route.fulfill({ json: [] });
     if (path.endsWith('/kolin/page-analyses') && method === 'GET') return route.fulfill({ json: state.savedAnalyses });
@@ -605,4 +606,33 @@ test('a blank page added to one pupil in "All students" stays in reach by scroll
   await expect.poll(() => scroller.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
   await scroller.evaluate(node => { node.scrollTop = 0; });
   await expect.poll(() => scroller.evaluate(node => node.scrollTop)).toBe(0);
+});
+
+test('the owner sees the shared workbook\'s solutions beside the shared board, and a long one scrolls inside its sheet', async ({ page }) => {
+  const OWNER = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
+  await page.setViewportSize({ width: 1194, height: 834 });
+  const state = await setup(page, 'teacher', true);
+  const long = Array.from({ length: 60 }, (_, index) => `**Шаг ${index + 1}.** Делим обе части на $\\frac{3}{4}$ и получаем $x = \\sqrt{${index + 2}}$.`).join('\n\n');
+  state.commonSolutions = [{ pageNumber: 1, text: `### Задание 1\n\n${long}\n\n✅ Ответ: $x = 2$` }];
+  const sheet = page.locator('.online-class-room__board:not([hidden]) .kolin-saved-page--solution-only');
+  // Another teacher's shared board stays as it was.
+  await page.waitForTimeout(600);
+  await expect(sheet).toHaveCount(0);
+
+  state.teacherId = OWNER;
+  await page.evaluate(teacherId => window.kolinFixture.setSession({ teacherId }), OWNER);
+  await expect(page.locator('.online-class-room--light')).toHaveCount(1);
+  await expect(sheet.first()).toBeVisible();
+  await expect(sheet.first().getByText('Как решать')).toBeVisible();
+  await expect(sheet.first().getByRole('button', { name: /Проверить/ })).toHaveCount(0);
+  await expect(sheet.first().locator('.katex').first()).toBeVisible();
+  const body = sheet.first().locator('.kolin-saved-page__scroll-body');
+  const pages = page.locator('.online-class-room__board:not([hidden]) .whiteboard__pages');
+  const before = await pages.evaluate(element => element.scrollTop);
+  expect(await body.evaluate(element => element.scrollHeight > element.clientHeight + 200)).toBe(true);
+  await body.hover();
+  await page.mouse.wheel(0, 900);
+  await expect.poll(() => body.evaluate(element => element.scrollTop)).toBeGreaterThan(300);
+  expect(await pages.evaluate(element => element.scrollTop)).toBe(before);
+  expect(state.errors).toEqual([]);
 });

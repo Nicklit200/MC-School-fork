@@ -134,8 +134,8 @@ public class WorkbookPageSolutionService {
         return current(teacherId, eventId, studentId).map(source -> read(teacherId, eventId, source)).orElse(List.of());
     }
 
-    /** Read the shared source explicitly when inheriting old shared pages. */
-    List<PageSolution> forCommonLesson(UUID teacherId,String eventId) {
+    /** The shared workbook's notes: for inheriting old shared pages and for the host's shared board. */
+    public List<PageSolution> forCommonLesson(UUID teacherId,String eventId) {
         if (!enabledFor(teacherId) || eventId == null) return List.of();
         return common(teacherId,eventId).map(source -> read(teacherId,eventId,source)).orElse(List.of());
     }
