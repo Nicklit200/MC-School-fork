@@ -5,6 +5,7 @@ import type { DailyReviewHistoryItem, GroupLesson, Homework, ImportPreview, Stud
 import { useI18n } from '../../i18n/I18nContext';
 import { toErrorMessage } from '../../lib/errors';
 import { GoogleDrivePdfPicker } from './GoogleDrivePdfPicker';
+import { GroupStudentPicker } from './GroupStudentPicker';
 import { isNativeLesson, lessonDateLabel, lessonDurationLabel } from '../../lib/lessonSchedule';
 
 type CardTab = 'manual' | 'import';
@@ -32,7 +33,6 @@ export function GroupDetailPage() {
   const [group, setGroup] = useState<StudentGroup | null>(null);
   const [groupLessons, setGroupLessons] = useState<GroupLesson[]>([]);
   const [pageTab, setPageTab] = useState<PageTab>('overview');
-  const [memberEmails, setMemberEmails] = useState('');
   const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
   const [cardTab, setCardTab] = useState<CardTab>('manual');
   const [question, setQuestion] = useState('');
@@ -202,21 +202,11 @@ export function GroupDetailPage() {
     }
   }
 
-  async function addMembers(event: FormEvent) {
-    event.preventDefault();
+  function membersChanged(updated: StudentGroup, count: number) {
+    setGroup(updated);
     setError(null);
-    setMessage(null);
-    const emails = memberEmails.split(/[\n,;]+/).map((email) => email.trim()).filter(Boolean);
-    if (emails.length === 0) return;
-    try {
-      const updated = await api.groups.addMembers(groupId!, emails);
-      setGroup(updated);
-      setMemberEmails('');
-      setMessage(`Добавлено учеников: ${updated.students.length}.`);
-      await loadHomeworkStatuses(updated);
-    } catch (e) {
-      setError(toErrorMessage(e, t));
-    }
+    setMessage(`Добавлено учеников: ${count}.`);
+    void loadHomeworkStatuses(updated).catch(e => setError(toErrorMessage(e, t)));
   }
 
   function changeHomeworkDays(value: number) {
@@ -597,10 +587,7 @@ export function GroupDetailPage() {
               </div>
             ))}
           </div>
-          <form className="group-add-member" onSubmit={addMembers}>
-            <input className="input" value={memberEmails} onChange={(e) => setMemberEmails(e.target.value)} placeholder="Email нового ученика" required />
-            <button className="btn" type="submit">Добавить</button>
-          </form>
+          {group && <GroupStudentPicker key={group.id} group={group} onChanged={membersChanged} />}
         </section>
       )}
 

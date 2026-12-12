@@ -14,3 +14,21 @@
 .group-delete-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:20px}
 .group-delete-actions .btn--danger{background:#b91c1c!important;color:#fff!important}
 .group-delete-actions .btn--danger:disabled{opacity:.45;cursor:not-allowed}
+
+/* Searchable group pupil picker, in the existing teacher theme. */
+.group-student-picker{margin-top:16px;display:grid;gap:10px}
+.group-student-picker__field{position:relative;min-width:0;display:grid;gap:7px}
+.group-student-picker__field>label{font-size:13px;font-weight:650;color:var(--teacher-muted,#65718a)}
+.group-student-picker__controls{display:flex;gap:10px;align-items:center}
+.group-student-picker__controls>.input{flex:1;min-width:0}
+.group-student-picker__controls>.btn{flex:none}
+.group-student-picker__options{max-height:300px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--teacher-border,#e6e9ef);border-radius:12px;background:var(--teacher-surface,#fff);padding:4px;box-shadow:0 6px 16px rgba(20,30,50,.06)}
+.group-student-picker__option{display:flex;align-items:center;gap:12px;padding:10px;border-radius:8px;cursor:pointer}
+.group-student-picker__option:hover,.group-student-picker__option:focus-within{background:var(--teacher-selected,#fff0e9)}
+.group-student-picker__option>input{flex:none;accent-color:var(--teacher-selected-text,#ff5b00)}
+.group-student-picker__avatar{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--teacher-selected,#fff0e9);color:var(--teacher-selected-text,#ff5b00);font-weight:700}
+.group-student-picker__name{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
+.group-student-picker__name>small,.group-student-picker__state,.group-student-picker__options>p{font-size:12px;color:var(--teacher-muted,#65718a)}
+.group-student-picker__options>p{margin:10px}
+.group-student-picker__state{flex:none}
+@media(max-width:480px){.group-student-picker__state{display:none}.group-student-picker__option{gap:8px}}

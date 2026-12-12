@@ -2,6 +2,8 @@ package com.mcschool.flashcard.groups;
 
 import com.mcschool.flashcard.auth.AuthenticatedUser;
 import com.mcschool.flashcard.groups.dto.AddGroupMembersRequest;
+import com.mcschool.flashcard.groups.dto.GroupMemberCandidate;
+import com.mcschool.flashcard.groups.dto.GroupMemberTransferRequest;
 import com.mcschool.flashcard.groups.dto.CreateGroupCardRequest;
 import com.mcschool.flashcard.groups.dto.CreateStudentGroupRequest;
 import com.mcschool.flashcard.groups.dto.ImportGroupCardsRequest;
@@ -68,6 +70,19 @@ public class StudentGroupController {
                                            @PathVariable UUID groupId,
                                            @Valid @RequestBody AddGroupMembersRequest request) {
         return groupService.addMembers(caller, groupId, request);
+    }
+
+    @GetMapping("/{groupId}/member-candidates")
+    public List<GroupMemberCandidate> memberCandidates(@AuthenticationPrincipal AuthenticatedUser caller,
+                                                        @PathVariable UUID groupId) {
+        return groupService.memberCandidates(caller, groupId);
+    }
+
+    @PostMapping("/{groupId}/members/move")
+    public StudentGroupResponse moveMembers(@AuthenticationPrincipal AuthenticatedUser caller,
+                                             @PathVariable UUID groupId,
+                                             @Valid @RequestBody GroupMemberTransferRequest request) {
+        return groupService.moveMembers(caller, groupId, request);
     }
 
     @PutMapping("/{groupId}/transcript-drive-folder")
