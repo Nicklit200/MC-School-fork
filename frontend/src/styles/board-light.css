@@ -400,8 +400,8 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 /* ---- The sheet beside an opened board: a rounded card, not a full-height side panel. ---- */
 .whiteboard--original-v3.whiteboard--light.whiteboard--fixed-reviews .whiteboard__pages--continuous { background-image:none; }
 .whiteboard--original-v3.whiteboard--light.whiteboard--fixed-reviews .whiteboard__pages--continuous .whiteboard__page > .kolin-saved-page--inline {
-  top:12px; margin-right:12px; width:calc(var(--kolyn-review-fixed) - 32px);
-  height:min(calc(100% - 12px), calc(var(--kolyn-view-height,100%) - 24px - var(--classroom-dock-height,0px)));
+  top:0; margin-right:12px; width:calc(var(--kolyn-review-fixed) - 32px);
+  height:min(100%, var(--kolyn-view-height,100%));
   border:0; border-radius:22px; box-shadow:var(--light-shadow);
 }
 .whiteboard--original-v3.whiteboard--light .whiteboard__page-dots {
