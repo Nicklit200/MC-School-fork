@@ -1368,7 +1368,14 @@ export function WhiteboardPanel({
       const card = stage.querySelector('.whiteboard__page:not([hidden]) > .kolin-saved-page--inline');
       if (!card) { dots.style.visibility = 'hidden'; return; }
       dots.style.visibility = '';
-      dots.style.transform = `translate(${Math.round(card.getBoundingClientRect().left - stage.getBoundingClientRect().left - 10)}px, -50%)`;
+      const cardBox = card.getBoundingClientRect();
+      const stageBox = (dots.offsetParent ?? stage).getBoundingClientRect();
+      // The card keeps its height while pages scroll under it, so its middle
+      // is taken from where it rests: the top of the page area.
+      const area = stage.querySelector('.whiteboard__pages');
+      const areaTop = area ? area.getBoundingClientRect().top + (Number.parseFloat(getComputedStyle(area).paddingTop) || 0) : stageBox.top;
+      const middle = areaTop - stageBox.top + 12 + cardBox.height / 2;
+      dots.style.transform = `translate(${Math.round(cardBox.left - stageBox.left - 19)}px, calc(${Math.round(middle)}px - 50%))`;
     };
     place();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
