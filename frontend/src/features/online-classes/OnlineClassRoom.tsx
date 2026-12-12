@@ -129,7 +129,7 @@ function ConnectionStatus() {
   const state = useConnectionState();
 
   return (
-    <div role="status" aria-live="polite" className="online-class-room__status">
+    <div role="status" aria-live="polite" className="online-class-room__status" data-state={state}>
       {t(statusKeyFor(state))}
     </div>
   );
@@ -721,14 +721,7 @@ function RoomBody({
     </button>}
   </> : undefined;
 
-  return (
-    <>
-      <div ref={topbarRef} className="online-class-room__topbar">
-        <div className="online-class-room__lesson-island">
-          <strong>{lessonTitle || t('onlineClass.title')}</strong>
-          <ConnectionStatus />
-        </div>
-        <div className="online-class-room__lesson-actions">
+  const audioFocusBlock = <>
         <div className="online-class-room__audio-focus">
           <span role="status">{audioFocus.busy ? (language === 'DE' ? 'Audio wird umgeschaltet' : 'Переключаем звук')
             : connection.host ? (audioFocus.focus?.studentId && !audioFocus.focus.announceAll
@@ -752,6 +745,16 @@ function RoomBody({
             </button>}
           </span>}
         </div>
+  </>;
+  return (
+    <>
+      <div ref={topbarRef} className="online-class-room__topbar">
+        <div className="online-class-room__lesson-island">
+          <strong>{lessonTitle || t('onlineClass.title')}</strong>
+          <ConnectionStatus />
+        </div>
+        <div className="online-class-room__lesson-actions">
+        {!lightRoom && audioFocusBlock}
         {materialError && <span role="alert" style={{ color: '#dc2626' }}>{materialError}</span>}
         {inkRecoveryError && <div role="alert" className="online-class-room__archive-notice online-class-room__archive-notice--error">
           <span>{language === 'DE' ? 'Notizen konnten noch nicht gespeichert werden. Bitte erneut versuchen.'
@@ -1015,6 +1018,7 @@ function RoomBody({
           {waiting > 0 && <span className="online-class-room__badge"> ({waiting})</span>}
         </button>
         {lightRoom && transcriptionControls}
+        {lightRoom && audioFocusBlock}
         {eventId && !connection.host && <button ref={notebookTrigger} type="button"
           className="online-class-room__notebook-settings-toggle"
           aria-pressed={notebookSettingsOpen} aria-expanded={notebookSettingsOpen} aria-controls="classroom-notebook"
@@ -1034,6 +1038,7 @@ function RoomBody({
           </button>
         )}
         </div>
+        {lightRoom && <div id="lesson-zoom-slot" className="online-class-room__control-island online-class-room__zoom-slot" />}
         <div className="online-class-room__control-island online-class-room__control-island--exit">
         <button type="button" className="online-class-room__leave" disabled={exitPending} onClick={() => void exitRoom(onLeave)}>
           {t('onlineClass.leave')}
