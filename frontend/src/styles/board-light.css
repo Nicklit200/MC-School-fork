@@ -425,3 +425,50 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 .online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview.whiteboard--page-reviews .whiteboard__pages { background:transparent; }
 .online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview.whiteboard--page-reviews .whiteboard__page-surface { background:transparent; }
 .online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview .whiteboard__page > .kolin-saved-page--inline { border:0; box-shadow:none; background:#fff; }
+
+/* ---- Tile polish: the page keeps a margin inside its grey field, with rounded corners; the sheet reads like the mock-up. ---- */
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview.whiteboard--page-reviews > .whiteboard__stage::before {
+  border-radius:18px;
+}
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview .whiteboard__page-surface {
+  border-radius:8px; overflow:hidden; box-shadow:0 1px 2px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.08);
+}
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview .whiteboard__page > .kolin-saved-page--inline { padding-left:20px; border-radius:0; background:transparent; }
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview .kolin-saved-page--inline > header strong {
+  font-size:19px; font-weight:700; letter-spacing:-.01em;
+}
+/* The check button is a capsule everywhere; on a tile it is the quiet one, because the tile's header already has the main Check. */
+.online-class-room--original-v3.online-class-room--light .whiteboard--original-v3.school-islands-board.whiteboard--light .kolin-saved-page--inline > header button.kolin-saved-page__check {
+  border-radius:999px !important; padding:7px 16px;
+}
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.school-islands-board.whiteboard--light.whiteboard--compact-preview .kolin-saved-page--inline > header button.kolin-saved-page__check {
+  color:var(--light-accent) !important; background:rgba(118,118,128,.12) !important;
+}
+
+/* On a wide screen the tool island of "All" sits in the top bar's free left
+   part (the lesson's name is no longer there), so the tiles start higher. */
+@media (min-width:1100px) {
+  .online-class-room--original-v3.online-class-room--light .student-workspaces__tools.whiteboard--original-v3.school-islands-board {
+    top:11px; z-index:40; justify-content:flex-start; padding-left:14px;
+  }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces--overview.student-workspaces--drawing { padding-top:calc(var(--classroom-header-height,64px) + 4px); }
+}
+
+/* ---- An opened pupil's board has no header strip: its buttons are a small
+   island beside the tools. The page button is left out, the tool bar has one. ---- */
+.online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .student-workspace { position:relative; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header {
+  position:absolute; z-index:12; top:9px; right:12px; left:auto; width:auto; min-height:0; flex-wrap:nowrap; gap:6px;
+  padding:6px; border-radius:999px; background:rgba(255,255,255,.86); box-shadow:var(--light-shadow);
+  backdrop-filter:saturate(180%) blur(18px); -webkit-backdrop-filter:saturate(180%) blur(18px);
+}
+.online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .student-workspace__add-page { display:none; }
+.online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .student-workspace__check-status { padding:0 8px 0 4px; font-size:12px; color:var(--v3-muted); white-space:nowrap; }
+/* The "All" tab already leads back to every pupil. */
+.online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header > button:not([class]) { display:none; }
+@media (min-width:1000px) {
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header { right:auto; left:calc(50% + 268px); }
+}
+@media (max-width:999px) {
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header { top:66px; }
+}
