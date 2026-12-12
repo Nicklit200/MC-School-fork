@@ -357,3 +357,71 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 .online-class-room--original-v3.online-class-room--light .student-workspaces--overview .online-class-room__student-tile-header > strong { margin-right:auto; }
 .online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace__add-page { margin-left:0; }
 .online-class-room--original-v3.online-class-room--light .student-workspace .online-class-room__student-tile-header .student-workspace__add-page + .student-workspace__check { margin-left:0; }
+
+/* In the bottom island the transcription button looks like its neighbours,
+   and the "transcription is on" label is left to screen readers: the button
+   already says what state it is in. A failure is still shown. */
+.online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .transcription { padding:0; gap:0; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__control-island > .transcription > button {
+  height:34px; min-height:34px; padding:6px 14px; border:0; border-radius:999px; box-shadow:none;
+  color:var(--v3-text); background:transparent; font:inherit; font-size:13px; font-weight:500; cursor:pointer;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__control-island > .transcription > button:hover { background:rgba(118,118,128,.12); }
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__control-island > .transcription > button:disabled { opacity:.5; cursor:default; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .transcription > [role='status'] > span:not([role='alert']) {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .transcription > [role='status']:not(:has([role='alert'])) { display:contents; }
+
+/* ---- Top bar: the lesson's name is not repeated; the connection note shows only while not connected. ---- */
+.online-class-room--original-v3.online-class-room--light .online-class-room__lesson-island > strong { display:none; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__lesson-island:has(.online-class-room__status[data-state='connected']) { display:none; }
+
+/* Who hears whom sits in the bottom island after the transcription button. */
+.online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .online-class-room__audio-focus {
+  display:flex; align-items:center; gap:6px; flex:0 1 auto; min-width:0; margin:0; padding:0 8px 0 6px; font-size:12px; color:var(--v3-muted);
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__control-island > .online-class-room__audio-focus button {
+  height:30px; min-height:30px; padding:4px 12px; border:0; border-radius:999px; background:rgba(118,118,128,.12); color:var(--light-accent); font-size:12px;
+}
+
+/* Zoom of an opened pupil's board: its own island left of the exit buttons. */
+.online-class-room--original-v3.online-class-room--light .online-class-room__zoom-slot { margin-left:auto; padding:4px 6px; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__zoom-slot:empty { display:none; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__zoom-slot:not(:empty) + .online-class-room__control-island--exit { margin-left:0; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__zoom-slot .whiteboard__zoom { display:flex; align-items:center; gap:3px; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__zoom-slot .whiteboard__zoom button {
+  width:30px; min-width:30px; height:30px; min-height:30px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--v3-text); font-size:16px;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__zoom-slot .whiteboard__zoom button:hover:not(:disabled) { background:rgba(118,118,128,.12); }
+.online-class-room--original-v3.online-class-room--light .online-class-room__zoom-slot .whiteboard__zoom button:disabled { opacity:.35; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__zoom-slot .whiteboard__zoom-label { padding:0 6px; font-size:12px; color:var(--v3-text); white-space:nowrap; }
+
+/* ---- The sheet beside an opened board: a rounded card, not a full-height side panel. ---- */
+.whiteboard--original-v3.whiteboard--light.whiteboard--fixed-reviews .whiteboard__pages--continuous { background-image:none; }
+.whiteboard--original-v3.whiteboard--light.whiteboard--fixed-reviews .whiteboard__pages--continuous .whiteboard__page > .kolin-saved-page--inline {
+  top:12px; margin-right:12px; width:calc(var(--kolyn-review-fixed) - 12px);
+  height:min(calc(100% - 12px), calc(var(--kolyn-view-height,100%) - 24px - var(--classroom-dock-height,0px)));
+  border:0; border-radius:22px; box-shadow:var(--light-shadow);
+}
+.whiteboard--original-v3.whiteboard--light .whiteboard__page-dots {
+  position:absolute; top:50%; left:0; z-index:12; display:flex; flex-direction:column; align-items:center; gap:5px;
+  pointer-events:none;
+}
+.whiteboard--original-v3.whiteboard--light .whiteboard__page-dots > span {
+  width:5px; height:5px; border-radius:999px; background:rgba(60,60,67,.28);
+  transition:height .28s cubic-bezier(.3,.7,.2,1), background-color .28s ease;
+}
+.whiteboard--original-v3.whiteboard--light .whiteboard__page-dots > span[data-current] { height:22px; background:#1d1d1f; }
+@media (prefers-reduced-motion:reduce) { .whiteboard--original-v3.whiteboard--light .whiteboard__page-dots > span { transition:none; } }
+
+/* ---- A pupil's tile in "All": one white card; only the pages lie on a grey rounded field. ---- */
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview,
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview .whiteboard__stage,
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview .whiteboard__pages { background:#fff; }
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview.whiteboard--page-reviews > .whiteboard__stage::before {
+  content:''; position:absolute; left:8px; top:0; bottom:8px; width:var(--tile-paper,0px); border-radius:16px; background:#f2f2f7;
+}
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview.whiteboard--page-reviews .whiteboard__pages { background:transparent; }
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview.whiteboard--page-reviews .whiteboard__page-surface { background:transparent; }
+.online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--compact-preview .whiteboard__page > .kolin-saved-page--inline { border:0; box-shadow:none; background:#fff; }

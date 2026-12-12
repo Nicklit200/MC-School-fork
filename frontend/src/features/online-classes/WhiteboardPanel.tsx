@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import '../../styles/floating-islands.css';
 import '../../styles/whiteboard-original-v3.css';
 import '../../styles/board-light.css';
@@ -540,7 +541,10 @@ export function WhiteboardPanel({
   // finger inside that pupil's tile. This uses the existing continuous-document
   // gesture pipeline, but never changes the pupil's page or the teacher's
   // focused-board layout preference.
-  const overviewWorkbookScroll = compactPreview && Boolean(pdfDocument) && !studentFollowRequested;
+  // Where the teacher writes on the tiles (shared tools), a board without a
+  // workbook scrolls through its pages too: its page buttons are hidden there,
+  // so a page added to a pupil would otherwise be the only one in reach.
+  const overviewWorkbookScroll = compactPreview && (Boolean(pdfDocument) || Boolean(sharedTools)) && !studentFollowRequested;
   const continuous = targetType === 'WHITEBOARD' && (studentFollowRequested
     ? studentView?.layout === 'continuous'
     : overviewWorkbookScroll || (!compactPreview && (canAnnotate || follow.followLayout === 'continuous')
@@ -1324,6 +1328,59 @@ export function WhiteboardPanel({
     setTool(picked);
   };
 
+  // In the owner's light room the zoom of an opened pupil's board is its own
+  // island in the bottom bar, beside the exit buttons.
+  const zoomInDock = lightTheme && isHost && personal && !compactPreview && active;
+  const [zoomSlot, setZoomSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setZoomSlot(zoomInDock ? document.getElementById('lesson-zoom-slot') : null);
+  }, [zoomInDock]);
+  const zoomControls = (
+        <div className="whiteboard__zoom" role="group">
+          <button
+            type="button"
+            onClick={() => zoomBy(1 / ZOOM_BUTTON_FACTOR)}
+            disabled={locked || (continuous ? documentZoom : view.zoom) <= 1}
+            aria-label={t('onlineClass.board.zoomOut')}
+          >
+            −
+          </button>
+          <span className="whiteboard__zoom-label">{(continuous ? documentZoom : view.zoom) === 1 ? (language === 'DE' ? 'Einpassen' : 'По размеру') : `${Math.round((continuous ? documentZoom : view.zoom) * 100)}%`}</span>
+          <button
+            type="button"
+            onClick={() => zoomBy(ZOOM_BUTTON_FACTOR)}
+            disabled={locked}
+            aria-label={t('onlineClass.board.zoomIn')}
+          >
+            +
+          </button>
+        </div>
+  );
+  // Which sheet is in view, between the page and its sheet card. The card's
+  // place depends on the page width and zoom, so the dots follow it.
+  const pageDotsRef = useRef<HTMLDivElement>(null);
+  const showPageDots = lightTheme && fixedReviewColumn && pages.count > 1 && pages.count <= 24;
+  useLayoutEffect(() => {
+    const dots = pageDotsRef.current;
+    const stage = dots?.parentElement;
+    if (!showPageDots || !dots || !stage) return undefined;
+    const place = () => {
+      const card = stage.querySelector('.whiteboard__page:not([hidden]) > .kolin-saved-page--inline');
+      if (!card) { dots.style.visibility = 'hidden'; return; }
+      dots.style.visibility = '';
+      dots.style.transform = `translate(${Math.round(card.getBoundingClientRect().left - stage.getBoundingClientRect().left - 10)}px, -50%)`;
+    };
+    place();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    observer?.observe(stage);
+    const scroller = stage.querySelector('.whiteboard__pages');
+    scroller?.addEventListener('scroll', place, { passive: true });
+    return () => { observer?.disconnect(); scroller?.removeEventListener('scroll', place); };
+  }, [showPageDots, reviewWidth, displayedDocumentZoom, pages.count, layoutWidth]);
+  const pageDots = showPageDots
+    ? <div ref={pageDotsRef} className="whiteboard__page-dots" aria-hidden="true">
+      {Array.from({ length: pages.count }, (_, index) => <span key={index} data-current={index === pages.current || undefined} />)}
+    </div> : null;
   const canAddBlankPage = targetType === 'WHITEBOARD' && (isHost || personal);
   const addBlankPage = () => {
     if (nativeScroll && continuous) {
@@ -1343,7 +1400,8 @@ export function WhiteboardPanel({
 
   return (
     <section onPointerDownCapture={sharedTools ? () => sharedTools.touch(`${targetType}:${targetId}`) : undefined}
-      className={`whiteboard school-islands-board whiteboard--original-v3${lightTheme ? ' whiteboard--light' : ''}${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showPageAnalysis ? ' whiteboard--page-reviews' : ''}${fitPageWidth ? ' whiteboard--fit-width' : ''}${fixedReviewColumn ? ' whiteboard--fixed-reviews' : ''}${nativeScroll ? ' whiteboard--owner-scroll' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}>
+      className={`whiteboard school-islands-board whiteboard--original-v3${lightTheme ? ' whiteboard--light' : ''}${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showPageAnalysis ? ' whiteboard--page-reviews' : ''}${fitPageWidth ? ' whiteboard--fit-width' : ''}${fixedReviewColumn ? ' whiteboard--fixed-reviews' : ''}${nativeScroll ? ' whiteboard--owner-scroll' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}
+      style={compactColumns ? { '--tile-paper': `${compactColumns.paperWidth + 8}px` } as CSSProperties : undefined}>
       <div className="whiteboard__topline">
       {annotationAllowed && !sharedTools && (
         <BoardToolbar
@@ -1476,25 +1534,8 @@ export function WhiteboardPanel({
         </div>
         </div>
 
-        <div className="whiteboard__zoom" role="group">
-          <button
-            type="button"
-            onClick={() => zoomBy(1 / ZOOM_BUTTON_FACTOR)}
-            disabled={locked || (continuous ? documentZoom : view.zoom) <= 1}
-            aria-label={t('onlineClass.board.zoomOut')}
-          >
-            −
-          </button>
-          <span className="whiteboard__zoom-label">{(continuous ? documentZoom : view.zoom) === 1 ? (language === 'DE' ? 'Einpassen' : 'По размеру') : `${Math.round((continuous ? documentZoom : view.zoom) * 100)}%`}</span>
-          <button
-            type="button"
-            onClick={() => zoomBy(ZOOM_BUTTON_FACTOR)}
-            disabled={locked}
-            aria-label={t('onlineClass.board.zoomIn')}
-          >
-            +
-          </button>
-        </div>
+        {zoomSlot ? createPortal(zoomControls, zoomSlot) : zoomControls}
+        {pageDots}
 
         {overlay}
       </div>
