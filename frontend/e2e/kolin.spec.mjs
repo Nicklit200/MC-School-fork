@@ -669,3 +669,52 @@ test('the owner\'s cameras are an island over the lesson: "All" keeps its width 
   expect(await page.evaluate(() => window.localStorage.getItem('mc.lesson.videoWidth'))).toBe(String(Math.round(before + 140)));
   expect(state.errors).toEqual([]);
 });
+
+test('on an iPad the owner\'s light room keeps white tool islands, nothing overlaps, and "All" stacks its tiles in portrait', async ({ browser }) => {
+  const OWNER = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
+  const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  for (const viewport of [{ width: 1194, height: 834 }, { width: 834, height: 1194 }, { width: 1366, height: 1024 }]) {
+    const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true, baseURL: 'http://127.0.0.1:4183' });
+    const page = await context.newPage();
+    const state = await setup(page, 'teacher', true);
+    state.teacherId = OWNER;
+    await page.evaluate(teacherId => window.kolinFixture.setSession({ teacherId }), OWNER);
+    await expect(page.locator('.online-class-room--light')).toHaveCount(1);
+    const tabs = await page.locator('.board-switcher').first().boundingBox();
+
+    // Shared board: a white island under the tabs, inside the screen.
+    await page.getByRole('button', { name: 'Общая группа' }).first().click();
+    const shared = page.locator('.online-class-room__board:not([hidden]) .board-toolbar__island').first();
+    await expect(shared).toBeVisible();
+    expect(await shared.evaluate(element => getComputedStyle(element).backgroundColor)).toContain('255, 255, 255');
+    const sharedBox = await shared.boundingBox();
+    expect(sharedBox.x).toBeGreaterThanOrEqual(0);
+    expect(sharedBox.x + sharedBox.width).toBeLessThanOrEqual(viewport.width);
+    expect(overlap(sharedBox, tabs)).toBe(false);
+
+    // One pupil: tools and "Check / Follow" share the row without touching, above the sheet card.
+    await page.getByRole('button', { name: 'София' }).first().click();
+    const workspace = page.locator('.student-workspace:not([hidden])').first();
+    const tools = await workspace.locator('.board-toolbar__island').first().boundingBox();
+    const buttons = await workspace.locator('.online-class-room__student-tile-header').boundingBox();
+    const card = await workspace.locator('.kolin-saved-page--inline').first().boundingBox();
+    expect(overlap(tools, buttons)).toBe(false);
+    expect(overlap(tools, tabs)).toBe(false);
+    expect(overlap(buttons, tabs)).toBe(false);
+    expect(overlap(buttons, card)).toBe(false);
+    expect(buttons.x + buttons.width).toBeLessThanOrEqual(viewport.width);
+
+    // "All": side by side in landscape, one under another in portrait.
+    await page.getByRole('button', { name: /Все ученики/ }).first().click();
+    const tiles = page.locator('.student-workspaces--overview .student-workspace:not([hidden])');
+    await expect(tiles).toHaveCount(2);
+    const first = await tiles.nth(0).boundingBox(), second = await tiles.nth(1).boundingBox();
+    if (viewport.height > viewport.width) expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+    else expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
+    const island = await page.locator('.student-workspaces__tools .board-toolbar__island').boundingBox();
+    expect(overlap(island, first)).toBe(false);
+    expect(overlap(island, tabs)).toBe(false);
+    expect(state.errors).toEqual([]);
+    await context.close();
+  }
+});

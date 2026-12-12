@@ -578,3 +578,51 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
   .online-class-room--original-v3.online-class-room--light .student-workspace:not([hidden]),
   .online-class-room--original-v3.online-class-room--light .student-workspace:not([hidden]) .whiteboard__pages { animation:none; }
 }
+
+/* ======== iPad (touch): the light room keeps its islands. ========
+   The touch sheet turns the tools into a dark full-width strip and gives every
+   control a 44 px target. In the light room the tools stay a white island with
+   the same targets; where they sit depends on the width, so that landscape and
+   portrait are both laid out evenly. */
+@media (pointer:coarse) {
+  .online-class-room--light .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard .whiteboard__topline { left:8px; right:8px; }
+  .online-class-room--light .whiteboard--original-v3.whiteboard--light .whiteboard__topline .board-toolbar.board-toolbar.board-toolbar--original { width:auto; max-width:100%; }
+  .online-class-room--light .whiteboard--original-v3.whiteboard--light .whiteboard__topline .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__island {
+    width:auto; max-width:100%; justify-content:flex-start; gap:2px; height:auto; min-height:54px; padding:5px 8px;
+    border:0; border-radius:27px; background:rgba(255,255,255,.86); box-shadow:var(--light-shadow);
+  }
+  .online-class-room--light .student-workspaces__tools .board-toolbar.board-toolbar.board-toolbar--original .board-toolbar__island { height:auto; min-height:54px; padding:5px 8px; border-radius:27px; }
+  /* The sheet card ends above the taller zoom control. */
+  .online-class-room--light .whiteboard--original-v3.whiteboard--light.school-islands-board.whiteboard--fixed-reviews .whiteboard__page > .kolin-saved-page--inline { max-height:calc(var(--kolyn-view-height,100%) - 14px); }
+}
+/* On every iPad, 12.9" in landscape included, the top row has no room for
+   44 px tools beside the board tabs: they get the row below it, in every mode,
+   so the page starts at the same height whichever board is open. */
+@media (pointer:coarse) and (max-width:1599px) {
+  .online-class-room--original-v3.online-class-room--light .online-class-room__main {
+    --classroom-toolbar-top:calc(var(--classroom-header-height,64px) + 2px); --classroom-page-top:calc(var(--classroom-header-height,64px) + 66px);
+  }
+  .online-class-room--original-v3.online-class-room--light .online-class-room__main .whiteboard--original-v3.school-islands-board > .whiteboard__topline { justify-content:center; }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces__tools.whiteboard--original-v3.school-islands-board {
+    top:calc(var(--classroom-header-height,64px) + 2px); z-index:9; justify-content:center; padding-left:0;
+  }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces--overview.student-workspaces--drawing { padding-top:calc(var(--classroom-header-height,64px) + 64px); }
+}
+/* One pupil: tools on the left of the row under the tabs, "Check / Follow" on
+   its right. Even a 12.9" iPad in landscape has no room for both beside the tabs. */
+@media (pointer:coarse) and (max-width:1599px) {
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) {
+    padding:0; --classroom-toolbar-top:calc(var(--classroom-header-height,64px) + 2px); --classroom-page-top:calc(var(--classroom-header-height,64px) + 66px);
+  }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .student-workspace { border-radius:0; background:transparent; box-shadow:none; }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .whiteboard--original-v3.school-islands-board > .whiteboard__topline { justify-content:flex-start; }
+  .online-class-room--light .student-workspaces:not(.student-workspaces--overview) .whiteboard--original-v3.whiteboard--light .whiteboard__topline .board-toolbar.board-toolbar.board-toolbar--original { max-width:calc(100% - 236px); }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header {
+    top:calc(var(--classroom-header-height,64px) + 6px); right:10px; left:auto;
+  }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header button { height:36px; min-height:36px; }
+}
+/* Portrait: the tiles of "All" lie one under another, each across the screen. */
+@media (pointer:coarse) and (orientation:portrait) {
+  .online-class-room--original-v3.online-class-room--light .student-workspaces--overview[data-overview-count='2'] { grid-template-columns:minmax(0,1fr); grid-template-rows:repeat(2,minmax(0,1fr)); }
+}
