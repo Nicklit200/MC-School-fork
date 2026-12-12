@@ -164,3 +164,21 @@ describe('CameraColumn', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 });
+
+describe('onePerPerson', () => {
+  const ref = (identity: string, extra: Record<string, unknown> = {}, publication?: { isMuted: boolean }) =>
+    ({ participant: { identity, isLocal: false, ...extra }, source: 'camera', ...(publication ? { publication } : {}) }) as never;
+
+  it('shows the same account once, however many tabs it joined from', async () => {
+    const { onePerPerson } = await import('./CameraColumn');
+    const result = onePerPerson([ref('u1|a'), ref('u1|b'), ref('u2|a'), ref('u1|c')]);
+    expect(result.map((track: { participant: { identity: string } }) => track.participant.identity)).toEqual(['u1|a', 'u2|a']);
+  });
+
+  it('keeps this device, else the connection with a live camera', async () => {
+    const { onePerPerson } = await import('./CameraColumn');
+    const pick = (list: never[]) => onePerPerson(list).map((track: { participant: { identity: string } }) => track.participant.identity);
+    expect(pick([ref('u1|a'), ref('u1|b', {}, { isMuted: false })])).toEqual(['u1|b']);
+    expect(pick([ref('u1|a', {}, { isMuted: false }), ref('u1|b', { isLocal: true })])).toEqual(['u1|b']);
+  });
+});
