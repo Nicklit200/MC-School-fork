@@ -24,6 +24,31 @@ beforeEach(() => {
   vi.mocked(kolinApi.send).mockReset().mockResolvedValue({ type: 'text', text: '1) 1/2 + 1/4\n2) 2/3 + 1/6' });
 });
 
+function VoiceHarness({ phase }: { phase: 'idle' | 'recording' }) {
+  const chat = useKolinChat('class-1', 'teacher', true);
+  const dictation = { phase, busy: phase !== 'idle', locked: false, error: null, start: vi.fn(), stop: vi.fn(), cancel: vi.fn() };
+  return <I18nProvider><button onClick={chat.toggle}>Kolyn</button>
+    {chat.open && <KolinPanel chat={chat} dictation={dictation as never} context={{ targetType: 'group' }} />}
+  </I18nProvider>;
+}
+
+describe('private voice input', () => {
+  it('says inside the conversation that pupils cannot hear, only while it records, and keeps the button named', async () => {
+    const view = render(<VoiceHarness phase="idle" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Kolyn' }));
+    expect(screen.getByRole('button', { name: 'Голосовой ввод' })).toBeInTheDocument();
+    expect(document.querySelector('.kolin-panel__private-note')).toBeNull();
+    view.rerender(<VoiceHarness phase="recording" />);
+    expect(screen.getByRole('button', { name: 'Остановить запись' })).toHaveAttribute('aria-pressed', 'true');
+    const note = document.querySelector('.kolin-panel__private-note')!;
+    expect(note).toHaveTextContent('Ученики не слышат, что вы сейчас говорите.');
+    expect(note.closest('.kolin-panel__messages')).not.toBeNull();
+    // The announced status stays the single live one.
+    expect(note).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('Приватная запись. Ученики вас не слышат.')).toHaveAttribute('role', 'status');
+  });
+});
+
 describe('Kolyn text panel', () => {
   it('does not show internal accounting even when page checks are enabled', async () => {
     render(<Harness pageReview />);

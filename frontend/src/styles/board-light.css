@@ -299,3 +299,27 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 @media (prefers-reduced-motion:reduce) {
   .online-class-room--original-v3.online-class-room--light .online-class-room__stage > .kolin-panel { animation:none; }
 }
+
+/* Voice input is a round symbol; while it records, the conversation itself says pupils cannot hear. */
+.online-class-room--original-v3.online-class-room--light .kolin-panel__voice-label {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+.online-class-room--original-v3.online-class-room--light .kolin-panel__form button.kolin-panel__voice {
+  position:relative; justify-content:center; width:38px; min-width:38px; height:38px; min-height:38px; padding:0; border-radius:50%;
+}
+.online-class-room--original-v3.online-class-room--light .kolin-panel__form button.kolin-panel__voice svg { width:19px; height:19px; }
+.online-class-room--original-v3.online-class-room--light .kolin-panel__form button.kolin-panel__voice.is-recording {
+  color:#fff; background:#ff3b30; animation:light-recording 1.4s ease-in-out infinite;
+}
+@keyframes light-recording { 0%,100% { box-shadow:0 0 0 0 rgba(255,59,48,.45); } 50% { box-shadow:0 0 0 8px rgba(255,59,48,0); } }
+.online-class-room--original-v3.online-class-room--light .kolin-panel__private-note {
+  display:flex; flex-direction:column; gap:2px; align-self:stretch; padding:10px 12px; border-radius:12px;
+  background:#fff0ef; color:#b3261e; font-size:13px; line-height:1.4;
+}
+.online-class-room--original-v3.online-class-room--light .kolin-panel__private-note strong { font-weight:600; }
+.online-class-room--original-v3.online-class-room--light .kolin-panel__voice-status[data-phase='recording'] {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+@media (prefers-reduced-motion:reduce) {
+  .online-class-room--original-v3.online-class-room--light .kolin-panel__form button.kolin-panel__voice.is-recording { animation:none; }
+}

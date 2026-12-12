@@ -126,6 +126,11 @@ export function KolinPanel({ chat, context, currentStudentName, allStudentsOverv
             onAdd={() => void chat.appendWorksheet(worksheet.id)} />)}
         {message.role === 'assistant' && message.transcriptContext && <TranscriptContextNote context={message.transcriptContext} de={de} />}
       </li>)}
+      {/* Shown where the teacher is looking while speaking; the live status below stays the one announced. */}
+      {dictation?.phase === 'recording' && <li className="kolin-panel__private-note" aria-hidden="true">
+        <strong>{de ? 'Private Aufnahme' : 'Идёт приватная запись'}</strong>
+        <span>{de ? 'Die Schüler hören nicht, was Sie jetzt sagen.' : 'Ученики не слышат, что вы сейчас говорите.'}</span>
+      </li>}
     </ol>
     {chat.pending && <p className="kolin-panel__status" role="status">{de ? 'Kolyn denkt nach…' : 'Kolyn думает…'}</p>}
     {chat.availability === 'checking' && <p className="kolin-panel__status" role="status">{de ? 'Kolyn wird verbunden…' : 'Подключаем Kolyn…'}</p>}
@@ -154,11 +159,11 @@ export function KolinPanel({ chat, context, currentStudentName, allStudentsOverv
                 <rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6" />
               </>}
             </svg>
-            {dictation.phase === 'recording' ? (de ? 'Aufnahme stoppen' : 'Остановить запись') : (de ? 'Privat diktieren' : 'Голосовой ввод')}
+            <span className="kolin-panel__voice-label">{dictation.phase === 'recording' ? (de ? 'Aufnahme stoppen' : 'Остановить запись') : (de ? 'Privat diktieren' : 'Голосовой ввод')}</span>
           </button>
           {dictation.busy && <button type="button" onClick={dictation.cancel}>{de ? 'Abbrechen' : 'Отменить'}</button>}
         </div>
-        {dictation.busy && <p className="kolin-panel__voice-status" role="status">
+        {dictation.busy && <p className="kolin-panel__voice-status" role="status" data-phase={dictation.phase}>
           {dictation.phase === 'isolating' ? (de ? 'Unterrichtsaudio wird getrennt. Noch nicht sprechen.' : 'Отключаем звук урока. Пока не говорите.')
             : dictation.phase === 'recording' ? (de ? 'Private Aufnahme. Schüler hören Sie nicht.' : 'Приватная запись. Ученики вас не слышат.')
             : dictation.phase === 'restoring' ? (de ? 'Unterrichtsmikrofon wird wiederhergestellt…' : 'Восстанавливаем микрофон урока…')
