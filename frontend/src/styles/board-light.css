@@ -698,3 +698,17 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 }
 /* In a tile of "All" the sheet keeps its place when the paper is zoomed. */
 .online-class-room--original-v3.online-class-room--light .student-workspaces--overview .whiteboard--original-v3.whiteboard--light.whiteboard--fixed-reviews .whiteboard__pages--continuous .whiteboard__page > .kolin-saved-page--inline { right:12px; }
+
+/* Where the tools sit at the left of the top row, their settings open from
+   the tool bar's left edge: centred under it they would leave the screen. */
+@media (min-width:1100px) {
+  .online-class-room--light .whiteboard--original-v3.school-islands-board .board-toolbar__settings {
+    left:0; transform:none; flex-wrap:wrap; max-width:calc(100vw - 24px);
+  }
+}
+/* A pupil's board on a tablet keeps its tools at the left in portrait too. */
+@media (pointer:coarse) and (max-width:1099px) {
+  .online-class-room--light .student-workspaces:not(.student-workspaces--overview) .whiteboard--original-v3.school-islands-board .board-toolbar__settings {
+    left:0; transform:none; flex-wrap:wrap; max-width:calc(100vw - 24px);
+  }
+}
