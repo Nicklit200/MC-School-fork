@@ -357,3 +357,18 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 .online-class-room--original-v3.online-class-room--light .student-workspaces--overview .online-class-room__student-tile-header > strong { margin-right:auto; }
 .online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace__add-page { margin-left:0; }
 .online-class-room--original-v3.online-class-room--light .student-workspace .online-class-room__student-tile-header .student-workspace__add-page + .student-workspace__check { margin-left:0; }
+
+/* In the bottom island the transcription button looks like its neighbours,
+   and the "transcription is on" label is left to screen readers: the button
+   already says what state it is in. A failure is still shown. */
+.online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .transcription { padding:0; gap:0; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__control-island > .transcription > button {
+  height:34px; min-height:34px; padding:6px 14px; border:0; border-radius:999px; box-shadow:none;
+  color:var(--v3-text); background:transparent; font:inherit; font-size:13px; font-weight:500; cursor:pointer;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__control-island > .transcription > button:hover { background:rgba(118,118,128,.12); }
+.online-class-room--original-v3.online-class-room--light .online-class-room__controls .online-class-room__control-island > .transcription > button:disabled { opacity:.5; cursor:default; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .transcription > [role='status'] > span:not([role='alert']) {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__control-island > .transcription > [role='status']:not(:has([role='alert'])) { display:contents; }
