@@ -15,9 +15,12 @@ import '../../src/index.css';
 import '../../src/online-classes.css';
 
 const pilot = new URLSearchParams(location.search).get('pilot') !== '0';
+// ?owner=1 opens the board as the school owner: the light room with its pilots.
+const owner = new URLSearchParams(location.search).get('owner') === '1';
+const actor = owner ? '14e3c7c1-1fc8-41bd-858a-6c20efdd957a' : 'levels-teacher';
 localStorage.setItem('language', 'RU');
-localStorage.setItem('mc.board.pageLayout:levels-teacher', new URLSearchParams(location.search).get('layout') === 'paged' ? 'paged' : 'continuous');
-onlineClassesApi.listParticipants = async () => [{ userId: 'levels-teacher', classRole: 'HOST' } as never];
+localStorage.setItem(`mc.board.pageLayout:${actor}`, new URLSearchParams(location.search).get('layout') === 'paged' ? 'paged' : 'continuous');
+onlineClassesApi.listParticipants = async () => [{ userId: actor, classRole: 'HOST' } as never];
 onlineClassesApi.listAnnotationDocuments = async () => [];
 onlineClassesApi.openAnnotationDocument = async (classId, targetType, targetId, pageIndex = 0) => ({
   id: `page-${pageIndex}`, classId, targetType, targetId, pageIndex,
@@ -109,8 +112,8 @@ function Fixture() {
     }));
   }, []);
   return <BoardPreviewContext.Provider value={pilot}>
-    <div className="online-class-room online-class-room--original-v3" style={{ position: 'fixed', inset: 0 }}>
-      {document && <WhiteboardPanel classId="levels-fixture" actorId="levels-teacher" isHost document={document}
+    <div className={`online-class-room online-class-room--original-v3${owner ? ' online-class-room--light' : ''}`} style={{ position: 'fixed', inset: 0 }}>
+      {document && <WhiteboardPanel classId="levels-fixture" actorId={actor} isHost document={document}
         {...(reviews ? { targetId: 'personal-workbook-pupil', automaticPageAnalysisEnabled: true } : {})} />}
     </div>
   </BoardPreviewContext.Provider>;
