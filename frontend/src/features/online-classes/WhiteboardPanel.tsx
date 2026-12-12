@@ -1359,7 +1359,9 @@ export function WhiteboardPanel({
   // Which sheet is in view, between the page and its sheet card. The card's
   // place depends on the page width and zoom, so the dots follow it.
   const pageDotsRef = useRef<HTMLDivElement>(null);
-  const showPageDots = lightTheme && fixedReviewColumn && pages.count > 1 && pages.count <= 24;
+  // The tiles of "All" show them too, so the number of sheets of every pupil is seen at a glance.
+  const tileDots = compactPreview && continuous && showSheets;
+  const showPageDots = lightTheme && (fixedReviewColumn || tileDots) && pages.count > 1 && pages.count <= 24;
   useLayoutEffect(() => {
     const dots = pageDotsRef.current;
     const stage = dots?.parentElement;
@@ -1375,7 +1377,7 @@ export function WhiteboardPanel({
       const area = stage.querySelector('.whiteboard__pages');
       const areaTop = area ? area.getBoundingClientRect().top + (Number.parseFloat(getComputedStyle(area).paddingTop) || 0) : stageBox.top;
       const middle = areaTop - stageBox.top + cardBox.height / 2;
-      dots.style.transform = `translate(${Math.round(cardBox.left - stageBox.left - 19)}px, calc(${Math.round(middle)}px - 50%))`;
+      dots.style.transform = `translate(${Math.round(cardBox.left - stageBox.left - (tileDots ? -5 : 19))}px, calc(${Math.round(middle)}px - 50%))`;
     };
     place();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
@@ -1383,7 +1385,7 @@ export function WhiteboardPanel({
     const scroller = stage.querySelector('.whiteboard__pages');
     scroller?.addEventListener('scroll', place, { passive: true });
     return () => { observer?.disconnect(); scroller?.removeEventListener('scroll', place); };
-  }, [showPageDots, reviewWidth, displayedDocumentZoom, pages.count, layoutWidth]);
+  }, [showPageDots, tileDots, reviewWidth, displayedDocumentZoom, pages.count, layoutWidth]);
   const pageDots = showPageDots
     ? <div ref={pageDotsRef} className="whiteboard__page-dots" aria-hidden="true">
       {Array.from({ length: pages.count }, (_, index) => <span key={index} data-current={index === pages.current || undefined} />)}

@@ -601,6 +601,9 @@ test('a blank page added to one pupil in "All students" stays in reach by scroll
   const others = await pages(tiles.nth(1)).count();
   await tiles.first().getByRole('button', { name: /Добавить пустую страницу/ }).click();
   await expect(pages(tiles.first())).toHaveCount(2);
+  // The tile shows one dot per sheet; a pupil with a single sheet shows none.
+  await expect(tiles.first().locator('.whiteboard__page-dots > span')).toHaveCount(2);
+  await expect(tiles.nth(1).locator('.whiteboard__page-dots')).toHaveCount(0);
   await expect(pages(tiles.nth(1))).toHaveCount(others);
   const scroller = tiles.first().locator('.whiteboard__pages--continuous');
   await expect.poll(() => scroller.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
@@ -634,5 +637,35 @@ test('the owner sees the shared workbook\'s solutions beside the shared board, a
   await page.mouse.wheel(0, 900);
   await expect.poll(() => body.evaluate(element => element.scrollTop)).toBeGreaterThan(300);
   expect(await pages.evaluate(element => element.scrollTop)).toBe(before);
+  expect(state.errors).toEqual([]);
+});
+
+test('the owner\'s cameras are an island over the lesson: "All" keeps its width and a corner handle resizes every camera at once', async ({ page }) => {
+  const OWNER = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const state = await setup(page, 'teacher', true);
+  state.teacherId = OWNER;
+  await page.evaluate(teacherId => window.kolinFixture.setSession({ teacherId }), OWNER);
+  await expect(page.locator('.online-class-room--light')).toHaveCount(1);
+  if (!await page.locator('.student-workspaces--overview').isVisible()) await page.getByRole('button', { name: /Все ученики/ }).first().click();
+  const drawer = page.locator('#online-class-videos');
+  if (!await drawer.evaluate(element => element.classList.contains('is-open'))) await page.locator('.online-class-room__videos-toggle').click();
+  await expect(drawer).toHaveClass(/is-open/);
+  // The tiles use the whole width: the cameras lie over them.
+  const grid = await page.locator('.student-workspaces--overview').evaluate(element => { const style = getComputedStyle(element); return [style.paddingLeft, style.paddingRight]; });
+  expect(Number.parseFloat(grid[0])).toBeLessThan(30);
+  expect(Number.parseFloat(grid[1])).toBeLessThan(30);
+  const handle = drawer.getByRole('button', { name: 'Изменить размер камер' });
+  await expect(handle).toBeVisible();
+  const before = (await drawer.boundingBox()).width;
+  // Camera cards arrive one by one and push the handle down: wait until it rests.
+  let box = await handle.boundingBox(), rests = 0;
+  await expect.poll(async () => { const next = await handle.boundingBox(); rests = Math.abs(next.y - box.y) < 1 ? rests + 1 : 0; box = next; return rests; }, { intervals: [200] }).toBeGreaterThanOrEqual(3);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 140, box.y + box.height / 2 + 30, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.round((await drawer.boundingBox()).width)).toBe(Math.round(before + 140));
+  expect(await page.evaluate(() => window.localStorage.getItem('mc.lesson.videoWidth'))).toBe(String(Math.round(before + 140)));
   expect(state.errors).toEqual([]);
 });

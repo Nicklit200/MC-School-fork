@@ -32,3 +32,22 @@ describe('video dock', () => {
     expect([1, 2, 3, 4].reduce((dock) => nextDock(dock), storedVideoDock())).toBe('top-right');
   });
 });
+
+describe('camera size', () => {
+  it('keeps the cameras between the smallest size and half the stage', async () => {
+    const { clampVideoWidth } = await import('./videoDock');
+    expect(clampVideoWidth(40, 1200)).toBe(112);
+    expect(clampVideoWidth(300, 1200)).toBe(300);
+    expect(clampVideoWidth(900, 1200)).toBe(520);
+    expect(clampVideoWidth(900, 700)).toBe(350);
+  });
+  it('remembers the chosen size and ignores a damaged value', async () => {
+    const { rememberVideoWidth, storedVideoWidth } = await import('./videoDock');
+    window.localStorage.removeItem('mc.lesson.videoWidth');
+    expect(storedVideoWidth()).toBeNull();
+    rememberVideoWidth(280.4);
+    expect(storedVideoWidth()).toBe(280);
+    window.localStorage.setItem('mc.lesson.videoWidth', 'wide');
+    expect(storedVideoWidth()).toBeNull();
+  });
+});

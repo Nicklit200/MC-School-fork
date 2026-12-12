@@ -213,13 +213,23 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 }
 .student-workspace--waiting strong { color:#1d1d1f; font-size:17px; font-weight:600; }
 
-/* Cameras float over the stage: the tiles of "All students" keep clear of them. */
-.online-class-room--original-v3.online-class-room--light .online-class-room__stage:has(> .online-class-room__videos-drawer.is-open:not([data-dock$='left'])) .student-workspaces--overview {
-  padding-right:calc(clamp(112px,14vw,190px) + 24px);
+/* Cameras are an island over the lesson: nothing makes room for them. A handle
+   on the inner lower corner makes them larger or smaller. */
+.online-class-room--original-v3.online-class-room--light .online-class-room__stage > .online-class-room__videos-drawer,
+.online-class-room--original-v3.online-class-room--light .online-class-room__stage > .online-class-room__videos-drawer.is-open {
+  width:var(--video-width, clamp(112px,14vw,190px)); max-width:50%;
 }
-.online-class-room--original-v3.online-class-room--light .online-class-room__stage:has(> .online-class-room__videos-drawer.is-open[data-dock$='left']) .student-workspaces--overview {
-  padding-left:calc(clamp(112px,14vw,190px) + 24px);
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open .online-class-room__videos-resize {
+  display:grid; place-items:center; flex:none; align-self:flex-start; position:relative; z-index:1;
+  width:28px; height:28px; margin:-20px 0 0 -8px; padding:0; border:0; border-radius:50%;
+  background:rgba(255,255,255,.94); color:var(--v3-muted); box-shadow:var(--light-shadow);
+  cursor:nesw-resize; touch-action:none; pointer-events:auto;
 }
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open[data-dock$='left'] .online-class-room__videos-resize {
+  align-self:flex-end; margin:-20px -8px 0 0; cursor:nwse-resize; transform:scaleX(-1);
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open .online-class-room__videos-resize:hover,
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open .online-class-room__videos-resize:focus-visible { color:var(--light-accent); }
 
 /* Microphone and camera lists opened from the bottom island. */
 .online-class-room--original-v3.online-class-room--light .online-class-room__controls .lk-device-menu {
