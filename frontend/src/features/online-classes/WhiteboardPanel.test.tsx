@@ -780,8 +780,11 @@ describe('WhiteboardPanel', () => {
       await waitFor(() => expect(publish).toHaveBeenCalledWith(expect.objectContaining({ type: 'view', follow: true, page: 1,
         documentView: expect.objectContaining({ zoom: 2, y: expect.any(Number) }),
       })));
-      const event = publish.mock.calls.map(([value]) => value).filter(value => value.type === 'view' && value.follow && value.page === 1).at(-1);
-      expect(event.documentView.x).toBeCloseTo((list.scrollLeft + 20 + 400 - pages[1].offsetLeft) / pages[1].offsetWidth);
+      // A host's own scrolling is published shortly after it settles, so the
+      // last event is read once it carries the final position.
+      const latest = () => publish.mock.calls.map(([value]) => value).filter(value => value.type === 'view' && value.follow && value.page === 1).at(-1);
+      await waitFor(() => expect(latest().documentView.x).toBeCloseTo((list.scrollLeft + 20 + 400 - pages[1].offsetLeft) / pages[1].offsetWidth));
+      const event = latest();
       expect(event.documentView.y).toBeCloseTo(.5);
       expect(event.zoom).toBe(1);
       expect(pageCanvasProps.get('WHITEBOARD:board-1:1')!.view).toBe(DEFAULT_VIEW);
