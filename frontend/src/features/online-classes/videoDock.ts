@@ -38,3 +38,19 @@ export function nearestDock(point: { x: number; y: number }, stage: { left: numb
 export function nextDock(dock: VideoDock): VideoDock {
   return VIDEO_DOCKS[(VIDEO_DOCKS.indexOf(dock) + 1) % VIDEO_DOCKS.length];
 }
+
+/** The camera column's width when the person resized it by its corner; null keeps the default. */
+const WIDTH_KEY = 'mc.lesson.videoWidth';
+export const VIDEO_WIDTH_MIN = 112;
+export const VIDEO_WIDTH_MAX = 520;
+
+/** Never wider than half the stage, so the cameras stay an island over the lesson. */
+export function clampVideoWidth(width: number, stageWidth: number): number {
+  const most = Math.max(VIDEO_WIDTH_MIN, Math.min(VIDEO_WIDTH_MAX, Math.round(stageWidth / 2)));
+  return Math.max(VIDEO_WIDTH_MIN, Math.min(most, Math.round(width)));
+}
+export function storedVideoWidth(): number | null {
+  const value = Number(read(WIDTH_KEY));
+  return Number.isFinite(value) && value >= VIDEO_WIDTH_MIN && value <= VIDEO_WIDTH_MAX ? value : null;
+}
+export function rememberVideoWidth(width: number) { write(WIDTH_KEY, String(Math.round(width))); }

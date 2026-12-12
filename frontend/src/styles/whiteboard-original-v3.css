@@ -117,6 +117,7 @@
   right:auto !important; left:max(12px,env(safe-area-inset-left));
 }
 .online-class-room__videos-grip { display:none; }
+.online-class-room__videos-resize { display:none; }
 .online-class-room--original-v3 .online-class-room__videos-drawer.is-open .online-class-room__videos-grip {
   display:block; flex:none; align-self:center; width:44px; height:18px; padding:0; border:1px solid #4b5359; border-radius:9px;
   background:#272b2fd9; color:#c9d1d6; font-size:12px; line-height:14px; cursor:grab; touch-action:none; pointer-events:auto;
