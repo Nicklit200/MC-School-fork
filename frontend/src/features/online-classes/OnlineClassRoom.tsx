@@ -1042,7 +1042,6 @@ function RoomBody({
           </button>
         )}
         </div>
-        {lightRoom && <div id="lesson-zoom-slot" className="online-class-room__control-island online-class-room__zoom-slot" />}
         <div className="online-class-room__control-island online-class-room__control-island--exit">
         <button type="button" className="online-class-room__leave" disabled={exitPending} onClick={() => void exitRoom(onLeave)}>
           {t('onlineClass.leave')}

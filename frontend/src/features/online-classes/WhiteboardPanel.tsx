@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import '../../styles/floating-islands.css';
 import '../../styles/whiteboard-original-v3.css';
 import '../../styles/board-light.css';
@@ -1328,13 +1327,6 @@ export function WhiteboardPanel({
     setTool(picked);
   };
 
-  // In the owner's light room the zoom of an opened pupil's board is its own
-  // island in the bottom bar, beside the exit buttons.
-  const zoomInDock = lightTheme && isHost && personal && !compactPreview && active;
-  const [zoomSlot, setZoomSlot] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    setZoomSlot(zoomInDock ? document.getElementById('lesson-zoom-slot') : null);
-  }, [zoomInDock]);
   const zoomControls = (
         <div className="whiteboard__zoom" role="group">
           <button
@@ -1541,7 +1533,7 @@ export function WhiteboardPanel({
         </div>
         </div>
 
-        {zoomSlot ? createPortal(zoomControls, zoomSlot) : zoomControls}
+        {zoomControls}
         {pageDots}
 
         {overlay}
