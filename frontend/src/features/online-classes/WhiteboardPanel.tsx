@@ -540,7 +540,10 @@ export function WhiteboardPanel({
   // finger inside that pupil's tile. This uses the existing continuous-document
   // gesture pipeline, but never changes the pupil's page or the teacher's
   // focused-board layout preference.
-  const overviewWorkbookScroll = compactPreview && Boolean(pdfDocument) && !studentFollowRequested;
+  // Where the teacher writes on the tiles (shared tools), a board without a
+  // workbook scrolls through its pages too: its page buttons are hidden there,
+  // so a page added to a pupil would otherwise be the only one in reach.
+  const overviewWorkbookScroll = compactPreview && (Boolean(pdfDocument) || Boolean(sharedTools)) && !studentFollowRequested;
   const continuous = targetType === 'WHITEBOARD' && (studentFollowRequested
     ? studentView?.layout === 'continuous'
     : overviewWorkbookScroll || (!compactPreview && (canAnnotate || follow.followLayout === 'continuous')

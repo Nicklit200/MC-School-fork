@@ -584,3 +584,23 @@ test('only the owner gets the light room, the short tool bar and one tool island
   await expect(bar.locator('.board-toolbar__primary-actions')).toHaveCount(0);
   expect(state.errors).toEqual([]);
 });
+
+test('a blank page added to one pupil in "All students" stays in reach by scrolling that tile', async ({ page }) => {
+  const OWNER = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
+  await page.setViewportSize({ width: 1194, height: 834 });
+  const state = await setup(page, 'teacher', true);
+  state.teacherId = OWNER;
+  await page.evaluate(teacherId => window.kolinFixture.setSession({ teacherId }), OWNER);
+  await expect(page.locator('.online-class-room--light')).toHaveCount(1);
+  if (!await page.locator('.student-workspaces--overview').isVisible()) await page.getByRole('button', { name: /Все ученики/ }).first().click();
+  const tiles = page.locator('.student-workspace:not(.student-workspace--waiting)');
+  const pages = tile => tile.locator('.whiteboard__page:not([hidden])');
+  const others = await pages(tiles.nth(1)).count();
+  await tiles.first().getByRole('button', { name: /Добавить пустую страницу/ }).click();
+  await expect(pages(tiles.first())).toHaveCount(2);
+  await expect(pages(tiles.nth(1))).toHaveCount(others);
+  const scroller = tiles.first().locator('.whiteboard__pages--continuous');
+  await expect.poll(() => scroller.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
+  await scroller.evaluate(node => { node.scrollTop = 0; });
+  await expect.poll(() => scroller.evaluate(node => node.scrollTop)).toBe(0);
+});
