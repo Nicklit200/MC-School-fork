@@ -472,3 +472,19 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 @media (max-width:999px) {
   .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header { top:66px; }
 }
+
+/* ---- On a wide screen the tools share the top row with the board tabs, so
+   the page starts right under that row. ---- */
+@media (min-width:1100px) {
+  .online-class-room--original-v3.online-class-room--light .online-class-room__main {
+    --classroom-toolbar-top:11px; --classroom-page-top:calc(var(--classroom-header-height,64px) + 4px);
+  }
+  .online-class-room--original-v3.online-class-room--light .online-class-room__main .whiteboard--original-v3.school-islands-board > .whiteboard__topline { justify-content:flex-start; }
+}
+@media (min-width:1340px) {
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) {
+    padding-top:0; --classroom-toolbar-top:11px; --classroom-page-top:calc(var(--classroom-header-height,64px) + 4px);
+  }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .whiteboard--original-v3.school-islands-board > .whiteboard__topline { justify-content:flex-start; }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header { top:12px; left:540px; }
+}
