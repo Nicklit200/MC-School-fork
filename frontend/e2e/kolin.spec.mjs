@@ -567,6 +567,16 @@ test('only the owner gets the light room, the short tool bar and one tool island
   await expect.poll(() => state.annotationWrites.length).toBe(before + 1);
   await expect(undo).toBeEnabled();
 
+  // Kolyn is a button of its own and opens over the lesson without squeezing the boards.
+  const tileWidth = (await page.locator('.student-workspace').first().boundingBox()).width;
+  await expect(page.locator('.board-switcher .online-class-room__kolyn-toggle')).toHaveCount(0);
+  await page.locator('.online-class-room__kolyn-toggle').click();
+  await expect(page.locator('#kolin-panel')).toBeVisible();
+  await expect(page.locator('.answers-panel-resizer')).toHaveCount(0);
+  expect((await page.locator('.student-workspace').first().boundingBox()).width).toBeCloseTo(tileWidth, 0);
+  await page.locator('.online-class-room__kolyn-toggle').click();
+  await expect(page.locator('#kolin-panel')).toHaveCount(0);
+
   // On one pupil's board the bar has no "answers" or "save" buttons; they wait in the menu.
   await page.getByRole('button', { name: 'Открыть' }).first().click();
   const bar = page.locator('.student-workspace:not([hidden]) .board-toolbar__island');

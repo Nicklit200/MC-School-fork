@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n/I18nContext';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { SHARED_BOARD_ID, personalBoardId } from './boards';
 import type { RosterStudent } from './useStudentRoster';
 
@@ -19,6 +19,7 @@ export function BoardSwitcher({
   activeId,
   onChange,
   teacherAction,
+  sliding = false,
 }: {
   isHost: boolean;
   currentUserId: string;
@@ -26,12 +27,32 @@ export function BoardSwitcher({
   activeId: string;
   onChange: (boardId: string) => void;
   teacherAction?: ReactNode;
+  /** One highlight that glides from the board left to the board picked. */
+  sliding?: boolean;
 }) {
   const { t, language } = useI18n();
+  const group = useRef<HTMLDivElement>(null);
+  const names = students.map(student => student.displayName).join('|');
+  useLayoutEffect(() => {
+    const element = group.current;
+    if (!sliding || !element) return undefined;
+    const place = () => {
+      const picked = element.querySelector<HTMLElement>(':scope > button[aria-pressed="true"]');
+      element.style.setProperty('--thumb-x', `${picked?.offsetLeft ?? 0}px`);
+      element.style.setProperty('--thumb-w', `${picked?.offsetWidth ?? 0}px`);
+      element.toggleAttribute('data-thumb', Boolean(picked));
+    };
+    place();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(place);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [sliding, activeId, names, language]);
 
   if (isHost) {
     return (
-      <div className="board-switcher board-switcher--teacher" role="group" aria-label={t('onlineClass.board.switch')}>
+      <div ref={group} className={`board-switcher board-switcher--teacher${sliding ? ' board-switcher--sliding' : ''}`} role="group" aria-label={t('onlineClass.board.switch')}>
+        {sliding && <span className="board-switcher__thumb" aria-hidden="true" />}
         <button type="button" aria-pressed={activeId === SHARED_BOARD_ID}
           className={activeId === SHARED_BOARD_ID ? 'is-active' : undefined}
           onClick={() => onChange(SHARED_BOARD_ID)}>

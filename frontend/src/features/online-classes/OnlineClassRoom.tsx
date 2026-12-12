@@ -459,6 +459,9 @@ function RoomBody({
   const [exitPending, setExitPending] = useState(false);
   const boardsFrozen = exitPending || (connection.host && Boolean(eventId) && archiving);
   const drawInOverview = connection.host && overviewDrawingEnabled(currentUserId);
+  const lightRoom = lightBoardTheme(currentUserId);
+  const kolinButton = <button type="button" className="online-class-room__kolyn-toggle" aria-expanded={kolin.open} aria-controls="kolin-panel"
+    onClick={() => { if (!kolin.open) answers.close(); kolin.toggle(); }}>Kolyn</button>;
   const archiveScope = JSON.stringify([classId, eventId, currentUserId, connection.host]);
   const currentArchiveScope = useRef(archiveScope);
   currentArchiveScope.current = archiveScope;
@@ -778,11 +781,13 @@ function RoomBody({
           students={students}
           activeId={activeBoard}
           onChange={selectBoard}
-          teacherAction={<button type="button" aria-expanded={kolin.open} aria-controls="kolin-panel"
-            onClick={() => { if (!kolin.open) answers.close(); kolin.toggle(); }}>Kolyn</button>}
+          sliding={lightRoom}
+          teacherAction={lightRoom ? undefined : kolinButton}
         />
+        {lightRoom && connection.host && kolinButton}
         <button type="button" className="online-class-room__videos-toggle" aria-expanded={videosOpen} aria-controls="online-class-videos" onClick={() => setVideosOpen((open) => { rememberVideosOpen(!open); return !open; })} title={videosOpen ? 'Скрыть видео участников' : 'Показать видео участников'}>
-          {videosOpen ? 'Видео ›' : '‹ Видео'}
+          {lightRoom ? <><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="6.5" width="12" height="11" rx="2.5" /><path d="M15 10.5l5.5-3v9l-5.5-3z" /></svg>Видео</> : videosOpen ? 'Видео ›' : '‹ Видео'}
         </button>
         </div>
       </div>
@@ -820,8 +825,8 @@ function RoomBody({
               ...(Number.isInteger(teacherPages[activeBoard] ?? studentPages[activeBoard])
                 ? { currentWorkbookPage: (teacherPages[activeBoard] ?? studentPages[activeBoard]) + 1 } : {}),
             }} />
-            <AnswersPanelResizer storageKey={`kolin:${currentUserId}`} videosOpen={videosOpen} side="right" panelId="kolin-panel"
-              defaultWidth={360} label={language === 'DE' ? 'Breite von Kolyn ändern' : 'Изменить ширину Kolyn'} />
+            {!lightRoom && <AnswersPanelResizer storageKey={`kolin:${currentUserId}`} videosOpen={videosOpen} side="right" panelId="kolin-panel"
+              defaultWidth={360} label={language === 'DE' ? 'Breite von Kolyn ändern' : 'Изменить ширину Kolyn'} />}
           </>)}
         <div className="online-class-room__main" aria-busy={boardsFrozen}
           ref={element => { if (element) element.inert = boardsFrozen; }}>

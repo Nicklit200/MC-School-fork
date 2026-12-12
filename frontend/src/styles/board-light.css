@@ -246,3 +246,56 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 .online-class-room--original-v3.online-class-room--light .kolin-panel__error button { border:0; border-radius:999px; padding:6px 14px; background:rgba(118,118,128,.12); color:var(--light-accent); }
 .online-class-room--original-v3.online-class-room--light .transcription { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--v3-muted); }
 .online-class-room--original-v3.online-class-room--light .transcription [role='status'] > span > span[aria-hidden] { color:#ff3b30; }
+
+/* Top bar as in the approved mock-up: title and state on one line, compact
+   board tabs with one highlight that glides, Kolyn and Video as buttons of their own. */
+.online-class-room--original-v3.online-class-room--light .online-class-room__lesson-island { flex-direction:row; align-items:center; gap:10px; min-height:44px; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__status { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__status::before { content:''; width:7px; height:7px; border-radius:50%; background:currentColor; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__topbar .online-class-room__board-controls {
+  flex:0 1 auto; margin-left:auto; gap:8px; padding:0; border-radius:0; background:transparent; box-shadow:none;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__topbar .board-switcher--sliding {
+  position:relative; flex:0 1 auto; display:flex; align-items:center; gap:2px; padding:3px; border-radius:12px;
+  background:rgba(118,118,128,.14); scrollbar-width:none;
+}
+.online-class-room--original-v3.online-class-room--light .board-switcher--sliding::-webkit-scrollbar { display:none; }
+.online-class-room--original-v3.online-class-room--light .board-switcher__thumb {
+  position:absolute; top:3px; bottom:3px; left:0; width:var(--thumb-w,0px); transform:translateX(var(--thumb-x,0px));
+  border-radius:9px; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.14), 0 0 0 .5px rgba(0,0,0,.04);
+  opacity:0; pointer-events:none;
+  transition:transform .32s cubic-bezier(.3,.75,.2,1), width .32s cubic-bezier(.3,.75,.2,1), opacity .15s;
+}
+.online-class-room--original-v3.online-class-room--light .board-switcher--sliding[data-thumb] > .board-switcher__thumb { opacity:1; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__topbar .online-class-room__board-controls .board-switcher--sliding > button {
+  position:relative; z-index:1; transition:color .2s;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__topbar .online-class-room__board-controls .board-switcher--sliding > button[aria-pressed='true'] {
+  background:transparent; box-shadow:none;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__topbar .online-class-room__board-controls > button {
+  display:inline-flex; align-items:center; gap:7px; flex:none; height:38px; min-height:38px; padding:0 16px; border-radius:999px;
+  color:var(--light-accent); background:rgba(255,255,255,.86); box-shadow:var(--light-shadow); font-size:14px; font-weight:500;
+  -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px);
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__topbar .online-class-room__board-controls > button[aria-expanded='true'] { color:#fff; background:var(--light-accent); }
+@media (prefers-reduced-motion:reduce) {
+  .online-class-room--original-v3.online-class-room--light .board-switcher__thumb { transition:none; }
+}
+
+/* Kolyn opens over the lesson like "Chat and participants", not as a column that squeezes the board. */
+.online-class-room--original-v3.online-class-room--light .online-class-room__stage > .kolin-panel {
+  position:absolute; z-index:24; order:0; flex:none;
+  top:calc(var(--classroom-header-height) + 8px); right:max(12px,env(safe-area-inset-right));
+  bottom:calc(var(--classroom-dock-height) + 8px); left:auto;
+  width:min(380px,calc(100% - 24px)); max-width:none; height:auto; max-height:none; padding:18px;
+  border:0; border-radius:20px; background:#fff; box-shadow:0 0 0 .5px rgba(0,0,0,.10), 0 12px 40px rgba(0,0,0,.16);
+  animation:light-panel-in .22s cubic-bezier(.3,.75,.2,1);
+}
+.online-class-room.online-class-room--original-v3.online-class-room--light .online-class-room__stage:has(> .kolin-panel) > .online-class-room__videos-drawer {
+  right:calc(min(380px,100% - 24px) + 24px);
+}
+@keyframes light-panel-in { from { opacity:0; transform:translateX(16px); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion:reduce) {
+  .online-class-room--original-v3.online-class-room--light .online-class-room__stage > .kolin-panel { animation:none; }
+}
