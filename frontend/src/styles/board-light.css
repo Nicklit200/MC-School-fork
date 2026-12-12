@@ -549,6 +549,13 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
    their new size: the pages inside neither slide nor fade a second time, and
    the frame that is still laid out for one pupil is never shown. */
 .online-class-room--original-v3.online-class-room--light .student-workspaces--overview .student-workspace:not([hidden]) .whiteboard__pages { animation:none; }
+/* Out of "All": the opened board is resized first, then it appears. Without
+   the wait a slow device spends the animation's first frames on the resize
+   and the board pops in with a jerk. */
+.online-class-room--original-v3.online-class-room--light .online-class-room__stage[data-left-overview] .online-class-room__board:not([hidden]) .whiteboard__pages,
+.online-class-room--original-v3.online-class-room--light .online-class-room__stage[data-left-overview] .student-workspaces:not(.student-workspaces--overview) .student-workspace:not([hidden]) .whiteboard__pages {
+  animation-delay:.18s; animation-duration:.28s;
+}
 @media (prefers-reduced-motion:reduce) {
   .online-class-room--original-v3.online-class-room--light .online-class-room__board:not([hidden]) .whiteboard__pages,
   .online-class-room--original-v3.online-class-room--light .student-workspace:not([hidden]),
