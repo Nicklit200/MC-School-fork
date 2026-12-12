@@ -233,7 +233,15 @@ export function WhiteboardPanel({
   const showPageAnalysis = isHost && Boolean(ownerId) && targetType === 'WHITEBOARD'
     && automaticPageAnalysisEnabled && !studentFollowRequested;
   const pageAnalyses = useSavedPageAnalyses(classId, ownerId ?? undefined, targetId, showPageAnalysis && active, nativeScroll);
+  // Owner's light room: the shared board shows the common workbook's
+  // solutions beside each page, like a pupil's board does. Nothing is checked
+  // there, so the column appears only once there are solutions to show.
+  const sharedSolutionsWanted = isHost && lightBoardTheme(actorId) && !personal && !compactPreview
+    && targetType === 'WHITEBOARD' && !camera;
+  const commonSolutions = useWorkbookSolutions(classId, undefined, sharedSolutionsWanted && active, true, true);
+  const sharedSolutionSheets = sharedSolutionsWanted && commonSolutions.length > 0;
   const pageSolutions = useWorkbookSolutions(classId, ownerId ?? undefined, showPageAnalysis && active, nativeScroll);
+  const showSheets = showPageAnalysis || sharedSolutionSheets;
   const checkScope = JSON.stringify([classId, actorId, targetId]);
   const currentCheckScope = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -661,16 +669,16 @@ export function WhiteboardPanel({
   }, [continuous, locked, active, classId, targetType, targetId, cancelDocumentFrame]);
   const layoutWidth = studentView?.layout === 'continuous' ? studentView.viewport.width : pageWidth;
   const layoutHeight = studentView?.layout === 'continuous' ? Math.max(1, Math.round(studentView.viewport.height * .92)) : pageHeight;
-  const fixedReviewColumn = boardPilot && continuous && showPageAnalysis && !compactPreview;
+  const fixedReviewColumn = boardPilot && continuous && showSheets && !compactPreview;
   fixedReviews.current = fixedReviewColumn;
-  const reviewGap = showPageAnalysis ? compactPreview ? 8 : 12 : 0;
-  const compactColumns = compactPreview && showPageAnalysis
+  const reviewGap = showSheets ? compactPreview ? 8 : 12 : 0;
+  const compactColumns = compactPreview && showSheets
     ? compactPageReviewColumns(layoutWidth, layoutHeight, A4_PORTRAIT_ASPECT, reviewGap)
     : null;
-  const reviewWidth = !showPageAnalysis ? 0 : compactColumns?.reviewWidth
+  const reviewWidth = !showSheets ? 0 : compactColumns?.reviewWidth
     ?? Math.max(165, Math.min(340, Math.round(layoutWidth * .32)));
   const reviewExtra = reviewWidth + reviewGap;
-  const paperLayoutWidth = compactColumns?.paperWidth ?? (showPageAnalysis
+  const paperLayoutWidth = compactColumns?.paperWidth ?? (showSheets
     ? Math.max(140, layoutWidth - reviewExtra)
     : layoutWidth);
   // On iPad the scrolling document fits the page width, like a notebook app:
@@ -1399,7 +1407,7 @@ export function WhiteboardPanel({
 
   return (
     <section onPointerDownCapture={sharedTools ? () => sharedTools.touch(`${targetType}:${targetId}`) : undefined}
-      className={`whiteboard school-islands-board whiteboard--original-v3${lightTheme ? ' whiteboard--light' : ''}${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showPageAnalysis ? ' whiteboard--page-reviews' : ''}${fitPageWidth ? ' whiteboard--fit-width' : ''}${fixedReviewColumn ? ' whiteboard--fixed-reviews' : ''}${nativeScroll ? ' whiteboard--owner-scroll' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}
+      className={`whiteboard school-islands-board whiteboard--original-v3${lightTheme ? ' whiteboard--light' : ''}${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showSheets ? ' whiteboard--page-reviews' : ''}${fitPageWidth ? ' whiteboard--fit-width' : ''}${fixedReviewColumn ? ' whiteboard--fixed-reviews' : ''}${nativeScroll ? ' whiteboard--owner-scroll' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}
       style={compactColumns ? { '--tile-paper': `${compactColumns.paperWidth + 8}px` } as CSSProperties : undefined}>
       <div className="whiteboard__topline">
       {annotationAllowed && !sharedTools && (
@@ -1499,9 +1507,9 @@ export function WhiteboardPanel({
             className="whiteboard__page" data-page-index={index} hidden={!continuous && index !== pages.current}
             aria-current={index === pages.current ? 'page' : undefined}
             aria-label={t('onlineClass.board.page.current', { current: index + 1, total: pages.count })}
-            style={continuous || showPageAnalysis ? {
+            style={continuous || showSheets ? {
               ...(continuous ? { width: (Math.max(basePageSizes[index].width, compactColumns?.paperWidth ?? 0) + reviewExtra) * displayedDocumentZoom, height: basePageSizes[index].height * displayedDocumentZoom } : {}),
-              ...(showPageAnalysis ? { '--kolyn-review-width': `${reviewWidth * (continuous ? displayedDocumentZoom : 1)}px`,
+              ...(showSheets ? { '--kolyn-review-width': `${reviewWidth * (continuous ? displayedDocumentZoom : 1)}px`,
                 '--kolyn-review-fixed': `${reviewWidth}px`,
                 '--kolyn-review-gap': `${reviewGap * (continuous ? displayedDocumentZoom : 1)}px` } : {}),
             } as CSSProperties : undefined}>
@@ -1523,6 +1531,9 @@ export function WhiteboardPanel({
               onDocumentReady={pageSync.documentReady}
               onCanvasGeometry={reportCanvasGeometry} onScrollGesture={scrollPages}
             />}
+            {sharedSolutionSheets && !showPageAnalysis && <PageAnalysisFeedback pageNumber={index + 1} solutionOnly
+              solution={commonSolutions.find(page => page.pageNumber === index + 1)?.text} ownerScrollPilot
+              de={language === 'DE'} inline />}
             {showPageAnalysis && <PageAnalysisFeedback current={pageAnalyses} pageNumber={index + 1}
               solution={pageSolutions.find(page => page.pageNumber === index + 1)?.text} ownerScrollPilot={nativeScroll}
               de={language === 'DE'} inline checkDisabled={!active || savingLessonDocuments}

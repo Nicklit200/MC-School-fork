@@ -194,6 +194,9 @@ export const kolinApi = {
   /** Prepared "how to solve" notes per workbook page (owner pilot, written by ChatGPT via MCP). */
   pageSolutions: (classId: string, studentId: string) =>
     request<KolinPageSolution[]>('GET', `${base(classId)}/page-analyses/solutions?studentId=${encodeURIComponent(studentId)}`),
+  /** The common workbook's notes, shown to the host beside the shared board. */
+  commonPageSolutions: (classId: string) =>
+    request<KolinPageSolution[]>('GET', `${base(classId)}/page-analyses/solutions`),
   savedPageAnalyses: (classId: string, studentId: string) =>
     request<KolinPageAnalysisResult[]>('GET', `${base(classId)}/page-analyses?studentId=${encodeURIComponent(studentId)}`),
   status: (classId: string) => request<{ configured: boolean }>('GET', `${base(classId)}/status`),

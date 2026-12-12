@@ -55,7 +55,8 @@ public class KolinPageAnalysisController {
     /** Prepared solutions shown beside each page (owner pilot; empty list otherwise). */
     @GetMapping("/solutions")
     public ResponseEntity<List<com.mcschool.flashcard.lessons.WorkbookPageSolutionService.PageSolution>> solutions(
-            @AuthenticationPrincipal AuthenticatedUser teacher, @PathVariable UUID classId, @RequestParam UUID studentId) {
+            @AuthenticationPrincipal AuthenticatedUser teacher, @PathVariable UUID classId,
+            @RequestParam(required = false) UUID studentId) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.solutions(teacher,classId,studentId));
     }
 

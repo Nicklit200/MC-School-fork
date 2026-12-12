@@ -40,17 +40,18 @@ export function useSavedPageAnalyses(classId: string, studentId: string | undefi
 }
 
 /** Prepared solutions change rarely: load once, then refresh slowly while the lesson is open. */
-export function useWorkbookSolutions(classId: string, studentId: string | undefined, enabled: boolean, ownerScrollPilot = false): KolinPageSolution[] {
-  const scope = JSON.stringify([classId, studentId]);
+/** With `common`, the notes of the lesson's shared workbook are loaded instead of one pupil's. */
+export function useWorkbookSolutions(classId: string, studentId: string | undefined, enabled: boolean, ownerScrollPilot = false, common = false): KolinPageSolution[] {
+  const scope = JSON.stringify([classId, common ? 'COMMON' : studentId]);
   const [stored, setStored] = useState<{ scope: string; pages: KolinPageSolution[] }>();
   useEffect(() => {
-    if (!enabled || !studentId) return;
+    if (!enabled || (!studentId && !common)) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     async function load() {
       try {
         if (document.visibilityState !== 'hidden') {
-          const pages = await kolinApi.pageSolutions(classId, studentId!);
+          const pages = common ? await kolinApi.commonPageSolutions(classId) : await kolinApi.pageSolutions(classId, studentId!);
           if (!stopped) {
             const next = Array.isArray(pages) ? pages : [];
             setStored(previous => ownerScrollPilot && previous?.scope === scope && previous.pages.length === next.length
@@ -67,11 +68,13 @@ export function useWorkbookSolutions(classId: string, studentId: string | undefi
   return enabled && stored?.scope === scope ? stored.pages : [];
 }
 
-export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, onCheck, checkDisabled = false, solution, ownerScrollPilot = false }: {
+export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, onCheck, checkDisabled = false, solution, ownerScrollPilot = false, solutionOnly = false }: {
   current?: AnalysisState; pageNumber: number; de: boolean; inline?: boolean;
   onCheck?: () => Promise<ManualPageCheckSummary>; checkDisabled?: boolean;
   /** Prepared "how to solve" text for this page; the check compares the pupil's work with it. */
   solution?: string;
+  /** The shared board: nobody's work is checked there, the sheet only shows how to solve the page. */
+  solutionOnly?: boolean;
   ownerScrollPilot?: boolean;
 }) {
   const flight = useRef(false);
@@ -141,8 +144,8 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, 
         <div className="kolin-saved-page__content"><KolinRichText text={solution} /></div>
       </details>
     : null;
-  if (inline) return <aside className="kolin-saved-page kolin-saved-page--inline" data-review-page={pageNumber} tabIndex={ownerScrollPilot ? -1 : 0}
-    aria-label={de ? `Seitenprüfung · ${pageNumber}` : `Проверка листа · ${pageNumber}`}>
+  if (inline) return <aside className={`kolin-saved-page kolin-saved-page--inline${solutionOnly ? ' kolin-saved-page--solution-only' : ''}`} data-review-page={pageNumber} tabIndex={ownerScrollPilot ? -1 : 0}
+    aria-label={solutionOnly ? (de ? `Lösungsweg · ${pageNumber}` : `Решение листа · ${pageNumber}`) : de ? `Seitenprüfung · ${pageNumber}` : `Проверка листа · ${pageNumber}`}>
     <header><strong>{de ? 'Seite' : 'Лист'} {pageNumber}</strong>
       {onCheck ? <button type="button" className="kolin-saved-page__check"
         style={{ border: '1px solid #e8884d', borderRadius: 7, background: '#3a312b', color: '#ffe3d1', padding: '4px 8px', minHeight: 32, cursor: 'pointer' }}
@@ -150,13 +153,13 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, 
         aria-busy={checking} disabled={checking || checkDisabled || latest?.state === 'RUNNING'}
         onClick={() => { void runCheck(); }}>
         {checking ? (de ? 'Prüft…' : 'Проверяется…') : (de ? 'Prüfen' : 'Проверить')}
-      </button> : <span>Kolyn</span>}
+      </button> : solutionOnly ? null : <span>Kolyn</span>}
     </header>
     {ownerScrollPilot ? <div ref={reviewScroll} className="kolin-saved-page__scroll-body"
         tabIndex={0} role="region" aria-label={de ? `Lösungen · Seite ${pageNumber}` : `Решения · Лист ${pageNumber}`}>
       {message && <div className="kolin-saved-page__status" role="status">{message}</div>}
-      <div className="kolin-saved-page__status" role="status">{status}</div>
-      {content}{solutionBlock}
+      {solutionOnly ? null : <div className="kolin-saved-page__status" role="status">{status}</div>}
+      {solutionOnly ? (solution ? null : <p>{de ? 'Für diese Seite ist kein Lösungsweg gespeichert.' : 'Для этого листа решение не сохранено.'}</p>) : content}{solutionBlock}
     </div> : <>
       {message && <div className="kolin-saved-page__status" role="status">{message}</div>}
       <div className="kolin-saved-page__status" role="status">{status}</div>
