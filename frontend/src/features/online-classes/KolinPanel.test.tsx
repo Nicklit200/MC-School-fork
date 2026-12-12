@@ -53,7 +53,7 @@ describe('Kolyn text panel', () => {
   it('does not show internal accounting even when page checks are enabled', async () => {
     render(<Harness pageReview />);
     await userEvent.click(screen.getByRole('button', { name: 'Kolyn' }));
-    expect(screen.getByRole('complementary', { name: 'Kolyn' })).toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: 'Kolyn AI' })).toBeInTheDocument();
     expect(screen.queryByText('Статистика проверок')).not.toBeInTheDocument();
     expect(screen.queryByText('Стоимость')).not.toBeInTheDocument();
     expect(screen.getByText(/Использую сохранённые проверки листов/)).toBeInTheDocument();
@@ -75,7 +75,7 @@ describe('Kolyn text panel', () => {
     expect(kolinApi.send).toHaveBeenCalledExactlyOnceWith('class-1', 'Дай задания', [], { targetType: 'student', studentId: 'alice' }, expect.any(String));
     expect(screen.queryByText('Я Kolyn. Помогу объяснить тему, разобрать решение и подготовить задания.')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Закрыть Kolyn' }));
-    expect(screen.queryByRole('complementary', { name: 'Kolyn' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { name: 'Kolyn AI' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Kolyn' }));
     expect(screen.getByRole('log')).toHaveTextContent('1) 1/2 + 1/4');
     expect(screen.getAllByText('Дай задания')).toHaveLength(1);

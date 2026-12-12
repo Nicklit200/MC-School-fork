@@ -171,6 +171,7 @@ export function WhiteboardPanel({
   compactPreview = false,
   automaticPageAnalysisEnabled = false,
   followStudent = false,
+  addPageRequest = 0,
   observedPage,
   onPageChange,
   onSaveLessonDocuments,
@@ -202,6 +203,8 @@ export function WhiteboardPanel({
   automaticPageAnalysisEnabled?: boolean;
   /** Teacher opt-in: reproduce the owner's visible document region. */
   followStudent?: boolean;
+  /** Each increase adds one blank page to this board (the button on a pupil's card). */
+  addPageRequest?: number;
   /** Page currently being viewed by the student who owns this board. */
   observedPage?: number;
   /** Teacher's actual local page, independent of the pupil's reported page. */
@@ -1321,6 +1324,23 @@ export function WhiteboardPanel({
     setTool(picked);
   };
 
+  const canAddBlankPage = targetType === 'WHITEBOARD' && (isHost || personal);
+  const addBlankPage = () => {
+    if (nativeScroll && continuous) {
+      beginOwnerNavigation();
+      ownerAlignTarget.current = pagesRef.current.count;
+    }
+    setPages(addPage);
+  };
+  const addBlankPageRef = useRef(addBlankPage);
+  addBlankPageRef.current = addBlankPage;
+  const seenPageRequest = useRef(addPageRequest);
+  useEffect(() => {
+    if (addPageRequest === seenPageRequest.current) return;
+    seenPageRequest.current = addPageRequest;
+    if (canAddBlankPage && !locked) addBlankPageRef.current();
+  }, [addPageRequest, canAddBlankPage, locked]);
+
   return (
     <section onPointerDownCapture={sharedTools ? () => sharedTools.touch(`${targetType}:${targetId}`) : undefined}
       className={`whiteboard school-islands-board whiteboard--original-v3${lightTheme ? ' whiteboard--light' : ''}${camera ? ' whiteboard--camera' : ''}${continuous ? ' whiteboard--continuous' : ''}${compactPreview ? ' whiteboard--compact-preview' : ''}${studentFollowRequested ? ' whiteboard--following-student' : ''}${showPageAnalysis ? ' whiteboard--page-reviews' : ''}${fitPageWidth ? ' whiteboard--fit-width' : ''}${fixedReviewColumn ? ' whiteboard--fixed-reviews' : ''}${nativeScroll ? ' whiteboard--owner-scroll' : ''}`} aria-label={t('onlineClass.board.viewLabel')} onKeyDown={onKeyDown}>
@@ -1343,13 +1363,7 @@ export function WhiteboardPanel({
           onClearMine={() => void board.clearMine()}
           hostActions={hostButtons}
           fileAction={fileAction}
-          onAddPage={targetType === 'WHITEBOARD' && (isHost || personal) ? () => {
-            if (nativeScroll && continuous) {
-              beginOwnerNavigation();
-              ownerAlignTarget.current = pagesRef.current.count;
-            }
-            setPages(addPage);
-          } : undefined}
+          onAddPage={canAddBlankPage ? addBlankPage : undefined}
           addPageDisabled={locked}
           primaryInMenu={lightTheme}
           colorPopoverClassName={lightTheme ? 'board-toolbar__color-popover--light' : undefined}

@@ -117,3 +117,22 @@ describe('a lone pupil in "All students"', () => {
     expect(waiting()).toBeNull();
   });
 });
+
+describe('a blank page for one pupil', () => {
+  const render2 = (canAddPage: boolean, requests: Record<string, number>) => render(<I18nProvider><StudentWorkspaces students={pupils}
+    camerasByOwner={new Map()} activeBoard="all-student-boards" overview visible onSelect={vi.fn()} onOverview={vi.fn()} canAddPage={canAddPage}
+    renderBoard={(id, _active, _compact, _following, request) => { requests[id] = request; return null; }}
+    renderCameraBoard={() => null} /></I18nProvider>);
+
+  it('asks only that pupil\'s board for one more page', async () => {
+    const requests: Record<string, number> = {};
+    render2(true, requests);
+    await userEvent.click(screen.getByRole('button', { name: 'Добавить пустую страницу: Борис' }));
+    expect(requests).toEqual({ p1: 0, p2: 1 });
+  });
+
+  it('is not offered where it is switched off', () => {
+    render2(false, {});
+    expect(screen.queryByRole('button', { name: /Добавить пустую страницу/ })).not.toBeInTheDocument();
+  });
+});

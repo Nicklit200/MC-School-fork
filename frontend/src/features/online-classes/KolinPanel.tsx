@@ -89,9 +89,9 @@ export function KolinPanel({ chat, context, currentStudentName, allStudentsOverv
   useEffect(() => { if (chat.open) input.current?.focus(); }, [chat.open]);
   const send = () => { if (!dictation?.busy) void chat.send(context); };
 
-  return <aside id="kolin-panel" className="answers-panel kolin-panel" aria-label="Kolyn">
+  return <aside id="kolin-panel" className="answers-panel kolin-panel" aria-label="Kolyn AI">
     <header className="answers-panel__heading">
-      <div><strong className="kolin-panel__title">Kolyn</strong>
+      <div><strong className="kolin-panel__title">Kolyn AI</strong>
         <p className="kolin-panel__subtitle">{de ? 'KI-Assistent für Lehrkräfte' : 'AI-помощник преподавателя'}</p>
         <p className="kolin-panel__view-context" aria-live="polite">{de ? 'Ansicht: ' : 'Сейчас открыто: '}
           {allStudentsOverview ? de ? 'Alle Schüler' : 'Все ученики'
@@ -142,14 +142,14 @@ export function KolinPanel({ chat, context, currentStudentName, allStudentsOverv
       </button>
     </div>}
     <form className="kolin-panel__form" onSubmit={event => { event.preventDefault(); send(); }}>
-      <textarea ref={input} value={chat.draft} onChange={event => chat.setDraft(event.target.value)} rows={2} maxLength={2000}
-        aria-label={de ? 'An Kolyn schreiben…' : 'Напишите Kolyn…'} placeholder={de ? 'An Kolyn schreiben…' : 'Напишите Kolyn…'}
-        disabled={chat.pending || dictation?.busy} onKeyDown={event => {
-          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(); }
-          event.stopPropagation();
-        }} />
-      {dictation && <>
-        <div className="kolin-panel__voice-controls">
+      <div className="kolin-panel__field">
+        <textarea ref={input} value={chat.draft} onChange={event => chat.setDraft(event.target.value)} rows={2} maxLength={2000}
+          aria-label={de ? 'An Kolyn schreiben…' : 'Напишите Kolyn…'} placeholder={de ? 'An Kolyn schreiben…' : 'Напишите Kolyn…'}
+          disabled={chat.pending || dictation?.busy} onKeyDown={event => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(); }
+            event.stopPropagation();
+          }} />
+        {dictation && <div className="kolin-panel__voice-controls">
           <button type="button" className={'kolin-panel__voice' + (dictation.phase === 'recording' ? ' is-recording' : '')}
             disabled={chat.pending || chat.availability !== 'ready' || (dictation.busy && dictation.phase !== 'recording')}
             aria-pressed={dictation.phase === 'recording'}
@@ -162,7 +162,9 @@ export function KolinPanel({ chat, context, currentStudentName, allStudentsOverv
             <span className="kolin-panel__voice-label">{dictation.phase === 'recording' ? (de ? 'Aufnahme stoppen' : 'Остановить запись') : (de ? 'Privat diktieren' : 'Голосовой ввод')}</span>
           </button>
           {dictation.busy && <button type="button" onClick={dictation.cancel}>{de ? 'Abbrechen' : 'Отменить'}</button>}
-        </div>
+        </div>}
+      </div>
+      {dictation && <>
         {dictation.busy && <p className="kolin-panel__voice-status" role="status" data-phase={dictation.phase}>
           {dictation.phase === 'isolating' ? (de ? 'Unterrichtsaudio wird getrennt. Noch nicht sprechen.' : 'Отключаем звук урока. Пока не говорите.')
             : dictation.phase === 'recording' ? (de ? 'Private Aufnahme. Schüler hören Sie nicht.' : 'Приватная запись. Ученики вас не слышат.')

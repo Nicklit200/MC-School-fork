@@ -460,8 +460,15 @@ function RoomBody({
   const boardsFrozen = exitPending || (connection.host && Boolean(eventId) && archiving);
   const drawInOverview = connection.host && overviewDrawingEnabled(currentUserId);
   const lightRoom = lightBoardTheme(currentUserId);
+  const transcriptionControls = <TranscriptionControls
+    classId={classId}
+    isHost={connection.host}
+    transcriptionState={transcriptionState}
+    available={transcriptionAvailable}
+    onChanged={onStateChanged}
+  />;
   const kolinButton = <button type="button" className="online-class-room__kolyn-toggle" aria-expanded={kolin.open} aria-controls="kolin-panel"
-    onClick={() => { if (!kolin.open) answers.close(); kolin.toggle(); }}>Kolyn</button>;
+    onClick={() => { if (!kolin.open) answers.close(); kolin.toggle(); }}>Kolyn AI</button>;
   const archiveScope = JSON.stringify([classId, eventId, currentUserId, connection.host]);
   const currentArchiveScope = useRef(archiveScope);
   currentArchiveScope.current = archiveScope;
@@ -766,13 +773,7 @@ function RoomBody({
           onChanged={onStateChanged}
         />
         {transcriptionAutoError && <span role="alert" className="transcription__unavailable">Не удалось автоматически запустить транскрипцию. Запустите её вручную.</span>}
-        <TranscriptionControls
-          classId={classId}
-          isHost={connection.host}
-          transcriptionState={transcriptionState}
-          available={transcriptionAvailable}
-          onChanged={onStateChanged}
-        />
+        {!lightRoom && transcriptionControls}
         </div>
         <div className="online-class-room__board-controls">
         <BoardSwitcher
@@ -878,6 +879,7 @@ function RoomBody({
             key={classId}
             drawInOverview={drawInOverview}
             reserveSecondTile={drawInOverview}
+            canAddPage={lightRoom && connection.host && !boardsFrozen}
             students={students}
             camerasByOwner={camerasByOwner}
             activeBoard={activeBoard}
@@ -889,7 +891,7 @@ function RoomBody({
                () => mounted.current && currentArchiveScope.current === archiveScope
                  && liveConnectionState.current === ConnectionState.Connected) : undefined}
              checkDisabled={boardsFrozen}
-            renderBoard={(studentId, active, compact, following) => <Suspense fallback={null}>
+            renderBoard={(studentId, active, compact, following, addPageRequest) => <Suspense fallback={null}>
               <DocumentWhiteboardPanel
                 sharedDocument={boardDocument}
                 personalWorkbooksEnabled={personalWorkbookData?.enabled}
@@ -900,6 +902,7 @@ function RoomBody({
                 targetId={personalBoardId(studentId)}
                 compactPreview={compact}
                 followStudent={following}
+                addPageRequest={addPageRequest}
                 observedPages={studentPages}
                 canAnnotate={(!compact || drawInOverview) && !boardsFrozen}
                 active={active}
@@ -1011,6 +1014,7 @@ function RoomBody({
           {t('onlineClass.room.panels')}
           {waiting > 0 && <span className="online-class-room__badge"> ({waiting})</span>}
         </button>
+        {lightRoom && transcriptionControls}
         {eventId && !connection.host && <button ref={notebookTrigger} type="button"
           className="online-class-room__notebook-settings-toggle"
           aria-pressed={notebookSettingsOpen} aria-expanded={notebookSettingsOpen} aria-controls="classroom-notebook"

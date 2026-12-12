@@ -10,9 +10,9 @@ const MELISSA = '22222222-2222-4222-8222-222222222222';
 const SECOND_CLASS = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const firstReply = '1) 1/4 + 1/4\n2) 1/3 + 1/6\n3) 2/5 + 1/5';
 const nextReply = 'Второе сложнее: 5/12 + 7/18.';
-const panel = page => page.getByRole('complementary', { name: 'Kolyn', exact: true });
+const panel = page => page.getByRole('complementary', { name: 'Kolyn AI', exact: true });
 const input = page => panel(page).getByRole('textbox', { name: 'Напишите Kolyn…', exact: true });
-const toggle = page => page.getByRole('button', { name: 'Kolyn', exact: true });
+const toggle = page => page.getByRole('button', { name: 'Kolyn AI', exact: true });
 const separator = page => page.getByRole('separator', { name: 'Изменить ширину Kolyn', exact: true });
 function gate() { let release; const promise = new Promise(resolve => { release = resolve; }); return { promise, release }; }
 
@@ -197,7 +197,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 820, height: 1180
     await page.setViewportSize(viewport); const state = await setup(page);
     const all = page.getByRole('button', { name: 'Все ученики (2×2)', exact: true });
     await expect(all).toBeVisible();
-    expect(await all.evaluate(node => node.nextElementSibling?.textContent?.trim())).toBe('Kolyn');
+    expect(await all.evaluate(node => node.nextElementSibling?.textContent?.trim())).toBe('Kolyn AI');
     const mainBefore = await page.locator('.online-class-room__stage > .online-class-room__main').boundingBox();
     await openKolin(page); await assertNoOverlap(page);
     await expect(panel(page).getByText('AI-помощник преподавателя', { exact: true })).toBeVisible();
