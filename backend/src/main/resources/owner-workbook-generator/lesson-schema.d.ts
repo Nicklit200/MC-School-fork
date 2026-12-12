@@ -38,7 +38,7 @@ export type Block =
   | {type:'exercise';number?:string;title?:Text;subtitle?:Text;description?:Text;explanation?:Text;rows?:{label:Text;math:MathInput;work?:boolean}[];writeLines?:number;size?:'relaxed'|'compact';variant?:'exit';selfRating?:string;extra?:{label:Text;math:MathInput}}
   | {type:'teacherNote';label?:Text;title?:Text;text?:Text;paragraphs?:Text[]}
   | {type:'schedule';label?:Text;title?:Text;rows:[Text,Text][]}
-  | {type:'solutions';section?:Text;title?:Text;items:{label:Text;math?:MathInput;text?:Text;note?:Text;explanation?:Text;validation?:AlgebraCheck}[];footerNote?:Text}
+  | {type:'solutions';section?:Text;title?:Text;items:{label:Text;math?:MathInput;text?:Text;note?:Text;explanation?:Text;validation?:AlgebraCheck;/** Set by the renderer on the further parts of one long answer. */continued?:boolean}[];footerNote?:Text}
   | {type:'geometry';figure:'triangle'|'rectangle'|'quadrilateral'|'polygon'|'circle'|'cube'|'cuboid'|'cylinder'|'cone'|'sphere'|'fractionCircle';[key:string]:unknown}
   | {type:'strips';label?:Text;left:{numerator:number;denominator:number};right:{numerator:number;denominator:number};relation:string};
 export type AlgebraCheck =

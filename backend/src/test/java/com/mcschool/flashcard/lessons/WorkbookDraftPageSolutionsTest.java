@@ -32,6 +32,24 @@ class WorkbookDraftPageSolutionsTest {
         assertThat(notes.get(1).text()).contains("$3+4=7$").doesNotContain("$2+3=5$");
     }
 
+    @Test void aSolutionContinuedOverSeveralAnswerPagesStaysOneAnswerOfItsTask() {
+        var first=Map.of("label","1","math",Map.of("latex","1+1=2"),"note","Rechenweg","explanation","Teil eins.");
+        var second=Map.of("label","1","continued",true,"text","Teil zwei.");
+        var third=Map.of("label","1","continued",true,"text","Teil drei.","explanation","Schluss.");
+        var checked=document(List.of(page(task("01"))),
+                List.of(page(solutions(first)),page(solutions(second)),page(solutions(third))));
+        var notes=WorkbookDraftPageSolutions.compile(checked,1);
+        assertThat(notes).hasSize(1);
+        String text=notes.get(0).text();
+        assertThat(text).contains("## Задание 1","$1+1=2$","Teil eins.","Teil zwei.","Teil drei.","Schluss.");
+        assertThat(text.indexOf("Teil eins.")).isLessThan(text.indexOf("Teil zwei."));
+        assertThat(text.indexOf("Teil zwei.")).isLessThan(text.indexOf("Teil drei."));
+        // Two separate answers with one label stay ambiguous, as before.
+        var ambiguous=document(List.of(page(task("01"))),
+                List.of(page(solutions(first,Map.of("label","1","text","anderes")))));
+        assertThat(WorkbookDraftPageSolutions.compile(ambiguous,1)).isEmpty();
+    }
+
     @Test void noGuessingIfFinalPageCountDiffersFromRenderedPdf() {
         assertThat(WorkbookDraftPageSolutions.compile(document(List.of(page(task("1"))),
                 List.of(page(solutions(answer("1","1+1=2"))))),2)).isEmpty();

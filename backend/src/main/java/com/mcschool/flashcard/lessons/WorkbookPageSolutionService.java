@@ -23,7 +23,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class WorkbookPageSolutionService {
     static final UUID OWNER_ID = AiLessonPilotService.PILOT_TEACHER_ID;
     static final int MAX_PAGES = 200;
-    static final int MAX_TEXT = 12_000;
+    // One task's worked solution may run to several A4 pages of text; the sheet scrolls.
+    static final int MAX_TEXT = 40_000;
     private static final String COMMON = "COMMON";
 
     public record PageSolution(int pageNumber, String text) {}

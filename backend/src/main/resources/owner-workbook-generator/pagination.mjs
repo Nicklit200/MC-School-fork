@@ -49,7 +49,7 @@ export function blockHeightMm(b, teacher=false) {
       return 19 + paragraphs.reduce((s,p)=>s+5.1*wrapped(p,85),0);
     }
     case 'schedule': return 23 + (b.rows||[]).length*10;
-    case 'solutions': return 17 + (b.items||[]).reduce((s,item)=>s+8+(item.note ? 4*wrapped(item.note,95) : 0)+(item.text ? 4*wrapped(item.text,95) : 0),0);
+    case 'solutions': return 17 + (b.items||[]).reduce((s,item)=>s+solutionItemHeightMm(item),0);
     case 'row': return Math.max(0,...(b.children||[]).map(c=>blockHeightMm(c,teacher)));
     case 'grid': {
       const items=b.children||[], n=checkInt(b.columns,2,1,4), parts=[];
@@ -72,6 +72,114 @@ export function blockHeightMm(b, teacher=false) {
   }
 }
 const contentHeightMm = (blocks, teacher=false) => childrenHeight(blocks,teacher,3.6);
+
+// ---- Long teacher solutions -------------------------------------------------
+// One task may need several A4 pages of worked solution. A solutions block (or
+// a teacher note) taller than a page is cut into consecutive blocks that each
+// fit; the font and spacing are never reduced. Parts of one item keep its
+// label, so every part stays bound to the same task.
+function solutionItemHeightMm(item) {
+  return 8 + (item?.note ? 4*wrapped(item.note,95) : 0) + (item?.text ? 4*wrapped(item.text,95) : 0)
+    + (item?.explanation ? 2 + 4.6*wrapped(item.explanation,95) : 0);
+}
+/** Cut prose into pieces of at most `chars`, at paragraph or sentence ends and never inside $…$. */
+function splitProse(value, chars) {
+  const text=String(value ?? '');
+  if(text.length<=chars)return [text];
+  const pieces=[];
+  let rest=text;
+  while(rest.length>chars) {
+    let cut=-1;
+    const window=rest.slice(0,chars+1);
+    const outsideMath=index=>((rest.slice(0,index).match(/(?<!\\)\$/g)||[]).length%2)===0;
+    for(const pattern of [/\n\s*\n/g, /\n/g, /[.!?…:;]\s+/g, /,\s+/g, /\s+/g]) {
+      let match, best=-1;
+      while((match=pattern.exec(window))!==null) {
+        const end=match.index+match[0].length;
+        if(end>=chars*0.35 && end<=chars && outsideMath(end))best=end;
+      }
+      if(best>0){cut=best;break;}
+    }
+    if(cut<0)cut=chars;
+    pieces.push(rest.slice(0,cut).trim());
+    rest=rest.slice(cut).trim();
+  }
+  if(rest)pieces.push(rest);
+  return pieces.filter(Boolean);
+}
+/** One oversized solution item becomes several items with the same label. */
+function splitSolutionItem(item, limit) {
+  if(solutionItemHeightMm(item)<=limit)return [item];
+  // Characters of running prose that fit beside the fixed parts of one piece.
+  const chars=Math.max(400,Math.floor((limit-12)/4.6)*95);
+  const {note,explanation,text,...fixed}=item;
+  const pieces=(field,value)=>value ? splitProse(value,chars).map(piece=>({field,piece})) : [];
+  const queue=[...pieces('text',text),...pieces('note',note),...pieces('explanation',explanation)];
+  const parts=[];
+  let current={...fixed};
+  const filled=part=>Boolean(part.math||part.text||part.note||part.explanation);
+  for(const {field,piece} of queue) {
+    const candidate={...current,[field]:current[field] ? current[field]+'\n\n'+piece : piece};
+    if(filled(current) && solutionItemHeightMm(candidate)>limit) {
+      parts.push(current);
+      // `continued` tells the page-note compiler that this is the same answer, not a second one.
+      current={label:item.label,continued:true,[field]:piece};
+    } else current=candidate;
+  }
+  parts.push(current);
+  // A continued part has no formula of its own: its prose is the main line.
+  return parts.map(part=>{
+    if(part.math||part.text)return part;
+    if(part.note){const {note:moved,...others}=part;return {...others,text:moved};}
+    if(part.explanation){const {explanation:moved,...others}=part;return {...others,text:moved};}
+    return part;
+  });
+}
+const continued=(title,index,total)=>total<2 ? title : `${title ? title+' ' : ''}(${index+1}/${total})`;
+/** A teacher block taller than `limit` mm as consecutive blocks that each fit. */
+export function splitTeacherBlock(block, limit) {
+  if(!block || blockHeightMm(block,true)<=limit)return [block];
+  if(block.type==='solutions') {
+    const items=(block.items||[]).flatMap(item=>splitSolutionItem(item,limit-17));
+    const chunks=[]; let chunk=[], height=17;
+    for(const item of items) {
+      const h=solutionItemHeightMm(item);
+      if(chunk.length && height+h>limit){chunks.push(chunk);chunk=[];height=17;}
+      chunk.push(item); height+=h;
+    }
+    if(chunk.length)chunks.push(chunk);
+    return chunks.map((part,index)=>{
+      const {footerNote,...rest}=block;
+      return {...rest,title:continued(block.title,index,chunks.length),items:part,
+        ...(footerNote && index===chunks.length-1 ? {footerNote} : {})};
+    });
+  }
+  if(block.type==='teacherNote') {
+    const chars=Math.max(400,Math.floor((limit-19)/5.1)*85);
+    const paragraphs=(Array.isArray(block.paragraphs) ? block.paragraphs : [block.text || '']).flatMap(p=>splitProse(p,chars));
+    const chunks=[]; let chunk=[], height=19;
+    for(const paragraph of paragraphs) {
+      const h=5.1*wrapped(paragraph,85);
+      if(chunk.length && height+h>limit){chunks.push(chunk);chunk=[];height=19;}
+      chunk.push(paragraph); height+=h;
+    }
+    if(chunk.length)chunks.push(chunk);
+    return chunks.map((part,index)=>{
+      const {text,...rest}=block;
+      return {...rest,title:continued(block.title,index,chunks.length),paragraphs:part};
+    });
+  }
+  return [block];
+}
+/** Halve a single teacher block the real renderer measured as too tall. */
+function halveTeacherBlock(block) {
+  const estimate=blockHeightMm(block,true);
+  for(const limit of [estimate*0.55, estimate*0.4, estimate*0.28]) {
+    const parts=splitTeacherBlock(block,Math.max(40,limit));
+    if(parts.length>1)return parts;
+  }
+  return null;
+}
 
 export function preflightPages(pages, teacher=false) {
   const maximum=teacher ? 208 : 194;
@@ -229,7 +337,8 @@ export function autoPaginatePages(pages,teacher=false) {
     const flush=()=>{
       if(group.length){output.push({...p,blocks:group});group=[];taskCount=0;}
     };
-    for(const unit of pageUnits(teacher ? p.blocks : separateGraphTasks(p.blocks))) {
+    // A solution longer than one page continues on the following pages.
+    for(const unit of pageUnits(teacher ? p.blocks.flatMap(b=>splitTeacherBlock(b,target)) : separateGraphTasks(p.blocks))) {
       const visual=unit.some(b=>hasMajorVisual(b));
       const anchored=unit.length>1 && majorVisualTypes.has(unit[0]?.type);
       const height=contentHeightMm(unit,teacher);
@@ -294,8 +403,14 @@ export function repackOverflowPages(pages,report,teacher=false) {
       // A graph+exercise that fit the estimate can still overflow in the real
       // renderer. Recover without detaching the question or shrinking work.
       const split=!teacher && units.length===1 ? splitVisualWritingUnit(units[0],194) : null;
+      // One teacher block that the estimate let through but the real fonts
+      // made too tall: continue it on the next page instead of failing.
+      const halves=teacher && blocks.length===1 ? halveTeacherBlock(blocks[0]) : null;
       if(split) {
         for(const blocks of split)output.push({...p,blocks});
+        changed=true;
+      } else if(halves) {
+        for(const block of halves)output.push({...p,blocks:[block]});
         changed=true;
       } else output.push(p);
       continue;

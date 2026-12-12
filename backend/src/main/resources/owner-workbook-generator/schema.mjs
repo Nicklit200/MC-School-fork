@@ -51,7 +51,7 @@ export function validateLesson(data) {
   let count=0;
   function walk(v, depth=0) {
     if (++count>12000 || depth>24) throw new TypeError('Lesson complexity limit exceeded');
-    if (typeof v === 'string' && v.length>6000) throw new TypeError('Text exceeds 6000 characters');
+    if (typeof v === 'string' && v.length>20000) throw new TypeError('Text exceeds 20000 characters');
     if (!v || typeof v !== 'object') return;
     if (Array.isArray(v)) {
       if(v.length>200)throw new TypeError('List exceeds 200 entries');
