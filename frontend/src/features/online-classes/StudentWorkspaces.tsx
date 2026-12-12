@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ManualPageCheckSummary } from './useAutomaticPageAnalysis';
 import type { NotebookCamera } from '../../api/notebookCameras';
 import { NotebookCameraViewer, type NotebookCameraVideoSource } from '../notebook-camera/NotebookCameraViewer';
@@ -152,8 +152,23 @@ export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overv
   if (newVisits.length) setVisited(previous => new Set([...previous, ...newVisits]));
 
   const waitingTile = reserveSecondTile && overview && students.length === 1;
+  // Leaving "All" resizes a board from a tile to the whole stage, which takes
+  // several frames on a tablet. The stage is marked for that moment so the
+  // board that opens starts to appear only after the resize (see board-light.css).
+  const rootRef = useRef<HTMLDivElement>(null);
+  const wasOverview = useRef(false);
+  useLayoutEffect(() => {
+    const now = overview && visible;
+    const left = wasOverview.current && !now;
+    wasOverview.current = now;
+    const stage = rootRef.current?.closest<HTMLElement>('.online-class-room__stage');
+    if (!left || !stage) return undefined;
+    stage.dataset.leftOverview = '';
+    const timer = setTimeout(() => { delete stage.dataset.leftOverview; }, 700);
+    return () => { clearTimeout(timer); delete stage.dataset.leftOverview; };
+  }, [overview, visible]);
   const drawing = drawInOverview && overview && visible && !checkDisabled;
-  return <OverviewDrawingProvider enabled={drawing}><div className={`student-workspaces${overview ? ' student-workspaces--overview' : ''}${drawing ? ' student-workspaces--drawing' : ''}`}
+  return <OverviewDrawingProvider enabled={drawing}><div ref={rootRef} className={`student-workspaces${overview ? ' student-workspaces--overview' : ''}${drawing ? ' student-workspaces--drawing' : ''}`}
     data-overview-count={overview ? waitingTile ? 2 : Math.min(students.length, 4) : undefined}
     hidden={!visible} aria-label={overview ? 'Доски и тетради всех учеников' : 'Работа выбранного ученика'}>
     {drawing && <OverviewToolbar />}
