@@ -512,3 +512,15 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 .online-class-room--original-v3.online-class-room--light .student-workspace .whiteboard--original-v3.school-islands-board.whiteboard--light.whiteboard--compact-preview .kolin-saved-page--inline .kolin-saved-page__status + p {
   margin:0; padding:0 14px 12px; border-radius:0 0 14px 14px; background:#f2f2f7;
 }
+
+/* ---- On a very wide screen the tools stand in the middle of the top row;
+   the board tabs keep the right side. ---- */
+@media (min-width:1800px) {
+  .online-class-room--original-v3.online-class-room--light .online-class-room__main .whiteboard--original-v3.school-islands-board > .whiteboard__topline { justify-content:center; }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces__tools.whiteboard--original-v3.school-islands-board { justify-content:center; padding-left:0; }
+}
+/* An opened pupil's board: the tools and the Check / Follow island are centred as one group. */
+@media (min-width:1860px) {
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .whiteboard--original-v3.school-islands-board > .whiteboard__topline { justify-content:center; padding-right:222px; }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces:not(.student-workspaces--overview) .online-class-room__student-tile-header { left:calc(50% + 158px); }
+}
