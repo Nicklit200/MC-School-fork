@@ -129,13 +129,29 @@ class OnlineClassTranscriptIntegrationTest extends AbstractIntegrationTest {
         transcriptService.start(teacherPrincipal, onlineClass.getId(), List.of("de"));
 
         assertThat(classRepository.findById(onlineClass.getId()).orElseThrow()
-                .getTranscriptionState()).isEqualTo(ClassFeatureState.ACTIVE);
+                .getTranscriptionState()).isEqualTo(ClassFeatureState.STARTING);
 
         transcriptService.stop(teacherPrincipal, onlineClass.getId());
         org.mockito.Mockito.verify(transcriptionProvider)
                 .stopTranscription(anyString(), org.mockito.ArgumentMatchers.eq("dispatch-1"));
         assertThat(classRepository.findById(onlineClass.getId()).orElseThrow()
                 .getTranscriptionState()).isEqualTo(ClassFeatureState.INACTIVE);
+    }
+
+    @Test
+    void heartbeatConfirmsAudioOnlyForCurrentDispatchAndNeverRestartsAStoppedRoom() {
+        transcriptService.start(teacherPrincipal, onlineClass.getId(), List.of("de"));
+        assertThat(transcriptService.heartbeat(onlineClass.getId(),"stale-dispatch",true)).isFalse();
+        assertThat(transcriptService.heartbeat(onlineClass.getId(),"dispatch-1",false)).isTrue();
+        assertThat(classRepository.findById(onlineClass.getId()).orElseThrow().getTranscriptionState())
+                .isEqualTo(ClassFeatureState.STARTING);
+        assertThat(transcriptService.heartbeat(onlineClass.getId(),"dispatch-1",true)).isTrue();
+        assertThat(classRepository.findById(onlineClass.getId()).orElseThrow().getTranscriptionState())
+                .isEqualTo(ClassFeatureState.ACTIVE);
+        transcriptService.stop(teacherPrincipal,onlineClass.getId());
+        assertThat(transcriptService.heartbeat(onlineClass.getId(),"dispatch-1",true)).isFalse();
+        transcriptService.recoverStale(onlineClass.getId());
+        verify(transcriptionProvider,times(1)).startTranscription(anyString(),anyString(),any(),any());
     }
 
     @Test
@@ -166,7 +182,7 @@ class OnlineClassTranscriptIntegrationTest extends AbstractIntegrationTest {
         assertThat(reloaded.getStatus()).isEqualTo(OnlineClassStatus.LIVE);
         assertThat(reloaded.getActualStartAt()).isEqualTo(START);
         assertThat(reloaded.getActualEndAt()).isNull();
-        assertThat(reloaded.getTranscriptionState()).isEqualTo(ClassFeatureState.ACTIVE);
+        assertThat(reloaded.getTranscriptionState()).isEqualTo(ClassFeatureState.STARTING);
         assertThat(reloaded.getTranscriptionDispatchId()).isEqualTo("dispatch-after-native-close");
         assertThat(classRepository.count()).isEqualTo(1);
         assertThat(transcriptService.segments(teacherPrincipal, onlineClass.getId()))
@@ -190,7 +206,7 @@ class OnlineClassTranscriptIntegrationTest extends AbstractIntegrationTest {
                 .isInstanceOf(ConflictException.class);
 
         OnlineClass reloaded = classRepository.findById(onlineClass.getId()).orElseThrow();
-        assertThat(reloaded.getTranscriptionState()).isEqualTo(ClassFeatureState.ACTIVE);
+        assertThat(reloaded.getTranscriptionState()).isEqualTo(ClassFeatureState.STARTING);
         assertThat(reloaded.getTranscriptionDispatchId()).isEqualTo("dispatch-1");
         verify(transcriptionProvider, times(1)).startTranscription(anyString(), anyString(), any(), any());
         verify(transcriptionProvider, never()).stopTranscription(anyString(), anyString());
@@ -205,7 +221,7 @@ class OnlineClassTranscriptIntegrationTest extends AbstractIntegrationTest {
                 .isInstanceOf(ConflictException.class);
 
         OnlineClass reloaded = classRepository.findById(onlineClass.getId()).orElseThrow();
-        assertThat(reloaded.getTranscriptionState()).isEqualTo(ClassFeatureState.ACTIVE);
+        assertThat(reloaded.getTranscriptionState()).isEqualTo(ClassFeatureState.STARTING);
         assertThat(reloaded.getTranscriptionDispatchId()).isEqualTo("dispatch-1");
         verify(transcriptionProvider, times(1)).startTranscription(anyString(), anyString(), any(), any());
         verify(transcriptionProvider, never()).isTranscriptionRunning(anyString(), anyString());
@@ -277,7 +293,7 @@ class OnlineClassTranscriptIntegrationTest extends AbstractIntegrationTest {
                 segment("after-rejoin", 1100, 2000, "After reconnect"));
 
         OnlineClass reloaded = classRepository.findById(onlineClass.getId()).orElseThrow();
-        assertThat(reloaded.getTranscriptionState()).isEqualTo(ClassFeatureState.ACTIVE);
+        assertThat(reloaded.getTranscriptionState()).isEqualTo(ClassFeatureState.STARTING);
         assertThat(reloaded.getTranscriptionDispatchId()).isEqualTo("dispatch-1");
         assertThat(reloaded.getActualStartAt()).isEqualTo(originalStart);
         assertThat(reloaded.getEventId()).isEqualTo("event-1");
@@ -325,7 +341,7 @@ class OnlineClassTranscriptIntegrationTest extends AbstractIntegrationTest {
             verify(transcriptionProvider, times(1))
                     .startTranscription(anyString(), anyString(), any(), any());
             OnlineClass reloaded = classRepository.findById(onlineClass.getId()).orElseThrow();
-            assertThat(reloaded.getTranscriptionState()).isEqualTo(ClassFeatureState.ACTIVE);
+            assertThat(reloaded.getTranscriptionState()).isEqualTo(ClassFeatureState.STARTING);
             assertThat(reloaded.getTranscriptionDispatchId()).isEqualTo("dispatch-1");
             assertThat(transcriptService.segments(teacherPrincipal, onlineClass.getId()))
                     .extracting(TranscriptSegmentResponse::id).containsExactly(earlier.id());

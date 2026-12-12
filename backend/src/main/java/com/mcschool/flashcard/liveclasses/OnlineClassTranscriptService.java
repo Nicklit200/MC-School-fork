@@ -9,6 +9,8 @@ import com.mcschool.flashcard.liveclasses.provider.LiveClassMediaProvider;
 import com.mcschool.flashcard.liveclasses.provider.MediaProviderException;
 import com.mcschool.flashcard.users.User;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -95,36 +97,106 @@ public class OnlineClassTranscriptService {
         }
         onlineClass.observeOccupied();
 
-        if (onlineClass.getTranscriptionState() == ClassFeatureState.ACTIVE
-                || onlineClass.getTranscriptionState() == ClassFeatureState.STARTING) {
+        List<String> hints = languageHints == null || languageHints.isEmpty()
+                ? List.of("ru","de") : List.copyOf(languageHints);
+        if(hints.size()>10 || hints.stream().anyMatch(h->!h.matches("[A-Za-z0-9-]{1,20}")))
+            throw new ConflictException("Invalid transcription language hints");
+        String oldDispatch = onlineClass.getTranscriptionDispatchId();
+        if (oldDispatch != null && !oldDispatch.isBlank()) {
             try {
-                if (transcriptionProvider.isTranscriptionRunning(onlineClass.getRoomName(),
-                        onlineClass.getTranscriptionDispatchId())) return;
+                boolean wanted = onlineClass.getTranscriptionState() == ClassFeatureState.ACTIVE
+                        || onlineClass.getTranscriptionState() == ClassFeatureState.STARTING;
+                boolean running = transcriptionProvider.isTranscriptionRunning(onlineClass.getRoomName(),oldDispatch);
+                if (running && wanted && !stale(onlineClass,clock.instant())) return;
+                // Do not create a replacement until the previous dispatch was
+                // successfully removed (or the provider confirms it is absent).
+                if (running) transcriptionProvider.stopTranscription(onlineClass.getRoomName(),oldDispatch);
+                onlineClass.setTranscriptionDispatchId(null);
             } catch (MediaProviderException e) {
-                // Unknown dispatch state must never create a duplicate agent.
                 throw new ConflictException("Transcription state could not be verified; please try again");
             }
-            onlineClass.setTranscriptionDispatchId(null);
-            onlineClass.setTranscriptionState(ClassFeatureState.INACTIVE);
         }
 
-        onlineClass.setTranscriptionState(ClassFeatureState.STARTING);
+        onlineClass.setTranscriptionLanguageHints(String.join(",",hints));
+        onlineClass.beginTranscriptionAttempt(clock.instant(),false);
         try {
-            // RU and DE are the product languages; an empty list means the
-            // provider auto-detects.
-            List<String> hints = (languageHints == null || languageHints.isEmpty())
-                    ? List.of("ru", "de")
-                    : languageHints;
-            String sessionId = transcriptionProvider.startTranscription(
-                    onlineClass.getRoomName(), classId.toString(), hints, onlineClass.getActualStartAt());
-            onlineClass.setTranscriptionDispatchId(sessionId);
-            onlineClass.setTranscriptionState(ClassFeatureState.ACTIVE);
-            log.info("Transcription started: classId={} sessionId={}", classId, sessionId);
+            dispatch(onlineClass,hints);
         } catch (MediaProviderException e) {
-            // Visible failure, but the class keeps running.
             onlineClass.setTranscriptionState(ClassFeatureState.FAILED);
             log.warn("Transcription could not be started: classId={}", classId);
             throw new ConflictException("Transcription could not be started");
+        }
+    }
+
+    private void dispatch(OnlineClass room,List<String> hints) {
+        String sessionId=transcriptionProvider.startTranscription(
+                room.getRoomName(),room.getId().toString(),hints,room.getActualStartAt());
+        room.setTranscriptionDispatchId(sessionId);
+        // ACTIVE requires a real heartbeat with audio, not an accepted dispatch.
+        log.info("Transcription dispatched, awaiting heartbeat: classId={} sessionId={}",room.getId(),sessionId);
+    }
+
+    static boolean stale(OnlineClass room,Instant now){
+        Instant last=room.getTranscriptionHeartbeatAt();
+        if(last==null)last=room.getTranscriptionAttemptAt();
+        if(last==null)last=room.getActualStartAt();
+        return last==null||last.isBefore(now.minusSeconds(45));
+    }
+
+    /** Worker-only, authenticated by the narrow internal controller. */
+    @Transactional
+    public boolean heartbeat(UUID classId,String dispatchId,boolean audioReceived){
+        if(dispatchId==null||dispatchId.isBlank()||dispatchId.length()>255)return false;
+        OnlineClass room=classRepository.findForUpdate(classId).orElse(null);
+        if(room==null||room.getStatus()!=OnlineClassStatus.LIVE
+                ||!Objects.equals(dispatchId,room.getTranscriptionDispatchId())
+                ||(room.getTranscriptionState()!=ClassFeatureState.ACTIVE
+                    &&room.getTranscriptionState()!=ClassFeatureState.STARTING))return false;
+        boolean first=room.getTranscriptionHeartbeatAt()==null;
+        room.observeTranscriptionHeartbeat(clock.instant(),audioReceived);
+        if(first)log.info("Transcription heartbeat confirmed: classId={} audio={}",classId,audioReceived);
+        return true;
+    }
+
+    /** Each room is row-locked and checked again. Manual stop and ended rooms win. */
+    @Transactional
+    public void recoverStale(UUID classId){
+        if(!transcriptionProvider.isConfigured())return;
+        OnlineClass room=classRepository.findForUpdate(classId).orElse(null);
+        Instant now=clock.instant();
+        if(room==null||room.getStatus()!=OnlineClassStatus.LIVE
+                ||(room.getTranscriptionState()!=ClassFeatureState.ACTIVE
+                    &&room.getTranscriptionState()!=ClassFeatureState.STARTING)
+                ||!stale(room,now))return;
+        room.setTranscriptionState(ClassFeatureState.STARTING);
+        if(room.getTranscriptionAttemptAt()!=null
+                &&!room.getTranscriptionAttemptAt().isBefore(now.minusSeconds(45)))return;
+        try{
+            boolean hostPresent=mediaProvider.listParticipantIdentities(room.getRoomName()).stream()
+                    .map(ParticipantIdentity::userId).flatMap(Optional::stream)
+                    .anyMatch(room.getTeacher().getId()::equals);
+            if(!hostPresent)return;
+        }catch(MediaProviderException e){return;}
+        if(room.getTranscriptionRecoveryAttempts()>=3){
+            room.setTranscriptionState(ClassFeatureState.FAILED);
+            log.warn("Transcription recovery exhausted: classId={}",classId);
+            return;
+        }
+        room.beginTranscriptionAttempt(now,true);
+        try{
+            String old=room.getTranscriptionDispatchId();
+            if(old!=null&&!old.isBlank()){
+                transcriptionProvider.stopTranscription(room.getRoomName(),old);
+                room.setTranscriptionDispatchId(null);
+            }
+            String saved=room.getTranscriptionLanguageHints();
+            dispatch(room,saved==null||saved.isBlank()?List.of("ru","de"):List.of(saved.split(",")));
+            log.warn("Transcription recovered after missing heartbeat: classId={} attempt={}",
+                    classId,room.getTranscriptionRecoveryAttempts());
+        }catch(MediaProviderException failure){
+            // Preserve a possibly still-running dispatch ID if deletion failed.
+            // No second dispatch is issued on an unknown provider state.
+            log.warn("Transcription recovery could not be dispatched: classId={}",classId);
         }
     }
 

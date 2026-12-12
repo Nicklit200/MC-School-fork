@@ -217,7 +217,7 @@ async def check_soniox_startup(config, *, aiohttp=None) -> None:
         log.info("Soniox startup self-test succeeded")
 
 
-async def stream_audio(audio, websocket, stop: asyncio.Event, on_final) -> None:
+async def stream_audio(audio, websocket, stop: asyncio.Event, on_final, on_audio=None) -> None:
     """Drain a track before closing its STT connection (no SDK private APIs).
 
     The pinned LiveKit Soniox plugin does not forward end_input/flush to the
@@ -226,6 +226,8 @@ async def stream_audio(audio, websocket, stop: asyncio.Event, on_final) -> None:
     async def send_audio() -> None:
         async for event in audio:
             await websocket.send_bytes(event.frame.data.tobytes())
+            if on_audio is not None:
+                on_audio()
 
     async def keepalive() -> None:
         while True:
@@ -281,9 +283,47 @@ async def run_classroom(ctx, config, *, agents, rtc, aiohttp) -> None:
     active: dict[str, tuple[asyncio.Task, asyncio.Event]] = {}
     closing = False
     cleanup_task = None
+    heartbeat_task = None
+    last_audio_at = None
+    accepted_segments = 0
+    dispatch_id = getattr(ctx.job, "dispatch_id", None)
     http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10, connect=5))
     ingestion = TranscriptIngestionClient(
         config.backend_base_url, config.internal_token, AiohttpPoster(http))
+
+    def audio_forwarded() -> None:
+        nonlocal last_audio_at
+        if last_audio_at is None:
+            log.info("Transcription first audio forwarded classId=%s", class_id)
+        last_audio_at = time.monotonic()
+
+    async def report_health() -> None:
+        # Silence does not mean the job is dead. Only report an audio flag
+        # after PCM reached the Soniox socket; never send audio or text here.
+        url = f"{config.backend_base_url.rstrip('/')}/internal/online-classes/{class_id}/transcript-heartbeat"
+        consecutive_conflicts = 0
+        while not closing:
+            try:
+                recent_audio = last_audio_at is not None and time.monotonic() - last_audio_at < 20
+                async with http.post(url, json={"dispatchId": dispatch_id, "audioReceived": recent_audio},
+                                     headers={"X-Internal-Token": config.internal_token}) as response:
+                    if response.status == 409:
+                        consecutive_conflicts += 1
+                        # Allow a brief initial commit race, but a retired or
+                        # manually stopped dispatch must never keep transcribing.
+                        if consecutive_conflicts >= 2:
+                            ctx.shutdown(reason="transcription dispatch no longer authorized")
+                            return
+                    else:
+                        consecutive_conflicts = 0
+                        if response.status not in (200, 204):
+                            log.warning("Transcript heartbeat rejected status=%s", response.status)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                consecutive_conflicts = 0
+                log.warning("Transcript heartbeat delivery failed")
+            await asyncio.sleep(10)
 
     async def process_track(track, participant, stop) -> None:
         backoff = 1
@@ -291,11 +331,15 @@ async def run_classroom(ctx, config, *, agents, rtc, aiohttp) -> None:
             stream_offset_ms = lesson_offset_ms + int((time.monotonic() - started_at) * 1000)
 
             async def on_final(alternative) -> None:
+                nonlocal accepted_segments
                 payload = build_final_segment(
                     ctx.room.name, participant.identity, participant.name or "Участник",
                     alternative, stream_offset_ms + int(alternative.end_time * 1000), run_id=run_id)
                 if payload is not None:
-                    await ingestion.submit(class_id, payload)
+                    if await ingestion.submit(class_id, payload):
+                        accepted_segments += 1
+                        if accepted_segments == 1:
+                            log.info("Transcription first final accepted classId=%s", class_id)
 
             audio = rtc.AudioStream(track, sample_rate=16000, num_channels=1)
             try:
@@ -307,7 +351,7 @@ async def run_classroom(ctx, config, *, agents, rtc, aiohttp) -> None:
                         "enable_language_identification": True,
                         "enable_endpoint_detection": True,
                     })
-                    await stream_audio(audio, websocket, stop, on_final)
+                    await stream_audio(audio, websocket, stop, on_final, audio_forwarded)
                 return
             except asyncio.CancelledError:
                 raise
@@ -358,6 +402,9 @@ async def run_classroom(ctx, config, *, agents, rtc, aiohttp) -> None:
     async def drain() -> None:
         nonlocal closing
         closing = True
+        if heartbeat_task is not None:
+            heartbeat_task.cancel()
+            await asyncio.gather(heartbeat_task, return_exceptions=True)
         ctx.room.off("track_subscribed", track_subscribed)
         ctx.room.off("track_unsubscribed", track_unsubscribed)
         entries = list(active.values())
@@ -387,6 +434,10 @@ async def run_classroom(ctx, config, *, agents, rtc, aiohttp) -> None:
     try:
         await ctx.connect(auto_subscribe=agents.AutoSubscribe.AUDIO_ONLY)
         log.info("Soniox started for classId=%s", class_id)
+        if dispatch_id:
+            heartbeat_task = asyncio.create_task(report_health())
+        else:
+            log.warning("Transcription job missing dispatch identifier classId=%s", class_id)
     except BaseException:
         await cleanup()
         raise

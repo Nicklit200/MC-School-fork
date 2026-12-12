@@ -90,7 +90,8 @@ public class SecurityConfig {
                         // internal shared secret (constant-time compared) and
                         // rejects everything else with 401.
                         .requestMatchers(HttpMethod.POST,
-                                "/api/v1/internal/online-classes/*/transcript-segments").permitAll()
+                                "/api/v1/internal/online-classes/*/transcript-segments",
+                                "/api/v1/internal/online-classes/*/transcript-heartbeat").permitAll()
                         .requestMatchers(
                                 "/.well-known/oauth-protected-resource",
                                 "/.well-known/oauth-protected-resource/**",

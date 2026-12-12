@@ -38,6 +38,19 @@ public class TranscriptIngestionController {
         this.transcriptService = transcriptService;
     }
 
+    public record HeartbeatRequest(String dispatchId,boolean audioReceived) {}
+
+    @PostMapping("/{classId}/transcript-heartbeat")
+    public ResponseEntity<Void> heartbeat(@PathVariable UUID classId,
+            @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @RequestBody HeartbeatRequest request) {
+        if (!workerAuth.matches(token))
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        if(request==null||!transcriptService.heartbeat(classId,request.dispatchId(),request.audioReceived()))
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{classId}/transcript-segments")
     public ResponseEntity<TranscriptSegmentResponse> ingest(
             @PathVariable UUID classId,

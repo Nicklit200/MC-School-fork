@@ -27,6 +27,15 @@ public interface OnlineClassRepository extends JpaRepository<OnlineClass, UUID> 
 
     List<OnlineClass> findAllByMediaClosePendingTrue();
 
+    @Query("""
+            SELECT c.id FROM OnlineClass c
+            WHERE c.status = com.mcschool.flashcard.liveclasses.OnlineClassStatus.LIVE
+              AND c.transcriptionState IN (
+                com.mcschool.flashcard.liveclasses.ClassFeatureState.ACTIVE,
+                com.mcschool.flashcard.liveclasses.ClassFeatureState.STARTING)
+            """)
+    List<UUID> transcriptionRecoveryCandidates();
+
     /** Retention sweep: classes that ended before a cutoff. */
     List<OnlineClass> findAllByStatusAndActualEndAtBefore(OnlineClassStatus status, Instant cutoff);
 

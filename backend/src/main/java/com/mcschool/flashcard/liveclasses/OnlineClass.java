@@ -93,6 +93,21 @@ public class OnlineClass {
     @Column(name = "transcription_dispatch_id", length = 255)
     private String transcriptionDispatchId;
 
+    @Column(name = "transcription_heartbeat_at")
+    private Instant transcriptionHeartbeatAt;
+
+    @Column(name = "transcription_audio_at")
+    private Instant transcriptionAudioAt;
+
+    @Column(name = "transcription_attempt_at")
+    private Instant transcriptionAttemptAt;
+
+    @Column(name = "transcription_recovery_attempts", nullable = false)
+    private int transcriptionRecoveryAttempts;
+
+    @Column(name = "transcription_language_hints", length = 255)
+    private String transcriptionLanguageHints;
+
     @Column(name = "actual_start_at")
     private Instant actualStartAt;
 
@@ -300,6 +315,30 @@ public class OnlineClass {
 
     public void setTranscriptionState(ClassFeatureState state) {
         this.transcriptionState = state;
+    }
+
+    public void beginTranscriptionAttempt(Instant now, boolean automatic) {
+        this.transcriptionAttemptAt = now;
+        this.transcriptionHeartbeatAt = null;
+        this.transcriptionAudioAt = null;
+        this.transcriptionRecoveryAttempts = automatic ? this.transcriptionRecoveryAttempts + 1 : 0;
+        this.transcriptionState = ClassFeatureState.STARTING;
+    }
+
+    public void setTranscriptionLanguageHints(String hints) {
+        this.transcriptionLanguageHints = hints;
+    }
+
+    public void observeTranscriptionHeartbeat(Instant now, boolean audioReceived) {
+        this.transcriptionHeartbeatAt = now;
+        if (audioReceived) this.transcriptionAudioAt = now;
+        this.transcriptionState = this.transcriptionAudioAt != null
+                && this.transcriptionAudioAt.isAfter(now.minusSeconds(30))
+                ? ClassFeatureState.ACTIVE : ClassFeatureState.STARTING;
+        // A stable audio-receiving run can recover from a later outage.
+        if(audioReceived && this.transcriptionAttemptAt != null
+                && this.transcriptionAttemptAt.isBefore(now.minusSeconds(60)))
+            this.transcriptionRecoveryAttempts = 0;
     }
 
     private void requireNonTerminal(String action) {
