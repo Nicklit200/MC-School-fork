@@ -219,17 +219,34 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
 .online-class-room--original-v3.online-class-room--light .online-class-room__stage > .online-class-room__videos-drawer.is-open {
   width:var(--video-width, clamp(112px,14vw,190px)); max-width:50%;
 }
+/* The cameras sit in a white frame. The frame's inner edge is the resize
+   handle: dragging it makes every camera larger or smaller. */
+.online-class-room--original-v3.online-class-room--light .online-class-room__stage > .online-class-room__videos-drawer.is-open:not([data-dock^='bottom']) {
+  bottom:auto; max-height:calc(100% - var(--classroom-header-height) - var(--classroom-dock-height) - 132px);
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__stage > .online-class-room__videos-drawer.is-open[data-dock^='bottom'] {
+  top:auto; max-height:calc(100% - var(--classroom-header-height) - var(--classroom-dock-height) - 132px);
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open .camera-column {
+  padding:5px; gap:5px; border-radius:20px; background:#fff; box-shadow:var(--light-shadow); pointer-events:auto;
+}
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open .camera-card { box-shadow:inset 0 0 0 3px transparent; border-radius:15px; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open .camera-card[data-speaking='true'] { box-shadow:inset 0 0 0 3px #34c759; }
 .online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open .online-class-room__videos-resize {
-  display:grid; place-items:center; flex:none; align-self:flex-start; position:relative; z-index:1;
-  width:28px; height:28px; margin:-20px 0 0 -8px; padding:0; border:0; border-radius:50%;
-  background:rgba(255,255,255,.94); color:var(--v3-muted); box-shadow:var(--light-shadow);
-  cursor:nesw-resize; touch-action:none; pointer-events:auto;
+  display:block; position:absolute; z-index:1; top:36px; bottom:12px; left:-7px; width:18px; padding:0; border:0;
+  background:transparent; color:transparent; cursor:ew-resize; touch-action:none; pointer-events:auto;
 }
-.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open[data-dock$='left'] .online-class-room__videos-resize {
-  align-self:flex-end; margin:-20px -8px 0 0; cursor:nwse-resize; transform:scaleX(-1);
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open[data-dock$='left'] .online-class-room__videos-resize { left:auto; right:-7px; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open .online-class-room__videos-resize svg { display:none; }
+/* A short accent line shows on the edge while it is pointed at or dragged. */
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open .online-class-room__videos-resize::after {
+  content:''; position:absolute; top:50%; left:7px; width:4px; height:36px; border-radius:2px; transform:translateY(-50%);
+  background:var(--light-accent); opacity:0; transition:opacity .15s ease;
 }
-.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open .online-class-room__videos-resize:hover,
-.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open .online-class-room__videos-resize:focus-visible { color:var(--light-accent); }
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open[data-dock$='left'] .online-class-room__videos-resize::after { left:auto; right:7px; }
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open .online-class-room__videos-resize:hover::after,
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open .online-class-room__videos-resize:active::after,
+.online-class-room--original-v3.online-class-room--light .online-class-room__videos-drawer.is-open .online-class-room__videos-resize:focus-visible::after { opacity:1; }
 
 /* Microphone and camera lists opened from the bottom island. */
 .online-class-room--original-v3.online-class-room--light .online-class-room__controls .lk-device-menu {
