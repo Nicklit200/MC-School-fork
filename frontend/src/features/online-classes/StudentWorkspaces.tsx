@@ -65,6 +65,7 @@ function StudentSurface({ student, camera, visible, compact, onOpen, onOverview,
 
   return <section className="student-workspace" hidden={!visible} aria-label={`Работа ученика: ${student.displayName}`}>
     <div className="online-class-room__student-tile-header">
+      <span className="student-workspace__avatar" aria-hidden="true">{student.displayName.trim().charAt(0).toUpperCase()}</span>
       <strong>{student.displayName}</strong>
       {canAddPage && !hasVideo && <button type="button" className="student-workspace__add-page"
         aria-label={'Добавить пустую страницу: ' + student.displayName}

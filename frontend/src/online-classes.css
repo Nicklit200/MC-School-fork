@@ -2154,3 +2154,4 @@
 .online-class-room--owner-scroll .classroom-solutions__scroller { scrollbar-width:none; scrollbar-gutter:auto; }
 .online-class-room--owner-scroll .answers-panel__scroll::-webkit-scrollbar,
 .online-class-room--owner-scroll .classroom-solutions__scroller::-webkit-scrollbar { display:none; width:0; height:0; }
+.student-workspace__avatar { display:none; }
