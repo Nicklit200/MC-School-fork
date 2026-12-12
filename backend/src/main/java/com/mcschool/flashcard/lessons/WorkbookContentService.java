@@ -157,6 +157,9 @@ public class WorkbookContentService {
                 {"number":1,"kind":"solution","equation":"2*x+3=7","solution":{"x":2},"restrictions":[]}
                 {"number":1,"kind":"visualValue"} for a native visualTask.
                 Choose the applicable QA kind for each task; these are alternatives.
+                A plain exercise MUST use equivalence with nonempty expression and answer,
+                or solution with nonempty equation and solution. Never use visualValue for
+                an exercise. Use visualValue only for a native visualTask with a complete spec.
                 Every exercise has exactly ONE row and writeLines:6. Its row.math
                 must be {"latex":"a real nonempty expression"} or {"tokens":["one","or","more"]}.
                 NEVER use empty tokens [], blank tokens, empty math objects or null.

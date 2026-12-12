@@ -793,7 +793,9 @@ public class PostLessonHomeworkContentService {
                         PostLessonHomeworkSeriesDiversity.REPEATED_PATTERN).contains(reason);
                 String code=reason.matches("HOMEWORK_[A-Z_]{1,90}")?reason:"HOMEWORK_CONTENT_RULE";
                 String advice=repeated?PostLessonHomeworkSeriesDiversity.repairAdvice(reason)
-                        :("HOMEWORK_RECOVERY_ONE_TASK_REQUIRED".equals(reason)
+                        :("HOMEWORK_CANONICAL_EXPRESSION_MISSING".equals(reason)
+                            ?"A plain exercise requires equivalence with a nonempty expression and answer, or solution with a nonempty equation and solution. visualValue is only for a native visualTask. Match the task number and use the exact displayed mathematics."
+                            :"HOMEWORK_RECOVERY_ONE_TASK_REQUIRED".equals(reason)
                             ?"Simplified recovery must contain exactly one numbered independent task."
                             :"HOMEWORK_GRAPH_PRACTICE_REQUIRED".equals(reason)
                             ?"A real native graph task is required for the actual lesson skill."
@@ -802,7 +804,8 @@ public class PostLessonHomeworkContentService {
                         day,attempt,attemptMode,code,PostLessonHomeworkFailure.origin(rejected));
                 // Additional simplified attempts are only for layout/render recovery,
                 // not for ignoring a mandatory graph or repeatedly duplicating tasks.
-                if(attempt>=MAX_DRAFT_ATTEMPTS)
+                int contentAttempts="HOMEWORK_CANONICAL_EXPRESSION_MISSING".equals(reason)?maxAttempts:MAX_DRAFT_ATTEMPTS;
+                if(attempt>=contentAttempts)
                     throw new IllegalStateException(repeated?"HOMEWORK_DRAFT_REPETITION_FAILED"
                             :"HOMEWORK_DRAFT_VALIDATION_FAILED",rejected);
                 lessonContext.put("repairReason",code+": "+advice);

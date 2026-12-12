@@ -150,8 +150,11 @@ public class PostLessonHomeworkJobService {
                     this::row,classId,teacher.id());
             if(found.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Homework generation not found");
             Job job=found.get(0);
-            if(!"FAILED".equals(job.state()))
-                throw new ResponseStatusException(HttpStatus.CONFLICT,"Only failed homework generation can be retried");
+            if(!"FAILED".equals(job.state())&&!incompletePublication(job))
+                throw new ResponseStatusException(HttpStatus.CONFLICT,"Only failed or incomplete homework generation can be retried");
+            // Legacy PUBLISHED meant all existing drafts were already assigned.
+            if(incompletePublication(job))
+                db.update("UPDATE post_lesson_homework_drafts SET published_at=now() WHERE job_id=? AND published_at IS NULL",job.id());
             if(!generator.configured())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"AI is not configured");
             db.update("UPDATE post_lesson_homework_jobs SET state='QUEUED',failure_code=NULL,generation_stage=NULL,day_number=NULL,worker_id=NULL,lease_until=NULL,finished_at=NULL,updated_at=now() WHERE id=?",job.id());
             return response(find(job.id()));
@@ -213,6 +216,15 @@ public class PostLessonHomeworkJobService {
                     db.update("UPDATE post_lesson_homework_jobs SET state='FAILED',failure_code='INTERRUPTED',finished_at=now(),worker_id=NULL,lease_until=NULL,updated_at=now() WHERE state='RUNNING' AND lease_until<now()");
                     Integer running=db.queryForObject("SELECT count(*) FROM post_lesson_homework_jobs WHERE state='RUNNING'",Integer.class);
                     if(running!=null&&running>=MAX_PARALLEL_JOBS)return null;
+                    // One bounded repair for a newly partial, still-current series.
+                    db.update("""
+                        UPDATE post_lesson_homework_jobs
+                        SET state='QUEUED',failure_code=NULL,generation_stage=NULL,day_number=NULL,
+                            finished_at=NULL,automatic_repair_attempts=1,updated_at=now()
+                        WHERE state='FAILED' AND failure_code='HOMEWORK_PARTIAL_PUBLICATION'
+                          AND automatic_repair_attempts=0 AND finished_at<now()-INTERVAL '30 seconds'
+                          AND start_date >= (now() AT TIME ZONE 'Europe/Berlin')::date
+                        """);
                     // All jobs are class-scoped; publication locks individual pupil/day pairs.
                     String query="SELECT q.* FROM post_lesson_homework_jobs q WHERE q.state='QUEUED' ";
                     List<Job> list=pilot.allTeachersEnabled()
@@ -346,7 +358,7 @@ public class PostLessonHomeworkJobService {
         // change assigned homework or a pupil submission. Serialize with publication.
         Boolean alreadyPublished=tx.execute(st->{
             if(publishedOrRequireOwnership(job.id()))return true;
-            db.update("DELETE FROM post_lesson_homework_drafts WHERE job_id=? AND student_id=? AND COALESCE(review_json::jsonb->>'groundingVersion','')<>'1'",job.id(),id);
+            db.update("DELETE FROM post_lesson_homework_drafts WHERE job_id=? AND student_id=? AND published_at IS NULL AND COALESCE(review_json::jsonb->>'groundingVersion','')<>'1'",job.id(),id);
             db.update("DELETE FROM post_lesson_homework_task_plans WHERE job_id=? AND student_id=? AND COALESCE(plan_json::jsonb->>'groundingVersion','')<>'1'",job.id(),id);
             int count=db.queryForObject("SELECT count(*) FROM post_lesson_homework_drafts WHERE job_id=?",Integer.class,job.id());
             db.update("UPDATE post_lesson_homework_jobs SET generated_files=?,updated_at=now() WHERE id=?",count,job.id());
@@ -758,10 +770,12 @@ public class PostLessonHomeworkJobService {
             if(source.getStatus()!=OnlineClassStatus.ENDED)
                 throw new IllegalStateException("HOMEWORK_CLASS_CHANGED");
             List<Map<String,Object>> saved=db.queryForList(
-                    "SELECT d.student_id,d.day_number,d.assignment_date,d.student_pdf,d.review_json,p.plan_json FROM post_lesson_homework_drafts d LEFT JOIN post_lesson_homework_task_plans p ON p.job_id=d.job_id AND p.student_id=d.student_id AND p.day_number=d.day_number WHERE d.job_id=? ORDER BY d.student_id,d.day_number",job.id());
+                    "SELECT d.student_id,d.day_number,d.assignment_date,d.student_pdf,d.review_json,d.published_at,p.plan_json FROM post_lesson_homework_drafts d LEFT JOIN post_lesson_homework_task_plans p ON p.job_id=d.job_id AND p.student_id=d.student_id AND p.day_number=d.day_number WHERE d.job_id=? ORDER BY d.student_id,d.day_number",job.id());
             if(saved.isEmpty()||saved.size()>students.size()*job.days())
                 throw new IllegalStateException("HOMEWORK_DRAFT_COUNT_MISMATCH");
             for(Map<String,Object> row:saved){
+                // Published drafts are immutable checkpoints; preserve submissions.
+                if(row.get("published_at")!=null)continue;
                 Object review=row.get("review_json");
                 if(!(review instanceof String serialized))throw new IllegalStateException(PostLessonHomeworkGrounding.INVALID);
                 Map<String,Object> reviewed=json.readValue(serialized,Map.class);
@@ -792,6 +806,7 @@ public class PostLessonHomeworkJobService {
                 // so it cannot replace or reset an earlier student's submission.
             }
             for(Map<String,Object> row:saved){
+                if(row.get("published_at")!=null)continue;
                 UUID id=(UUID)row.get("student_id");
                 LocalDate date=((java.sql.Date)row.get("assignment_date")).toLocalDate();
                 int day=((Number)row.get("day_number")).intValue();
@@ -802,10 +817,24 @@ public class PostLessonHomeworkJobService {
                         job.id()+".pdf";
                 homeworkPdf.createWorksheetHomework(teacher,id,date,
                         new PdfFile(filename,bytes));
+                int marked=db.update("UPDATE post_lesson_homework_drafts SET published_at=now() WHERE job_id=? AND student_id=? AND day_number=? AND published_at IS NULL",job.id(),id,day);
+                if(marked!=1)throw new IllegalStateException("HOMEWORK_DRAFT_COUNT_MISMATCH");
             }
-            int changed=db.update("UPDATE post_lesson_homework_jobs SET state='PUBLISHED',finished_at=now(),worker_id=NULL,lease_until=NULL,updated_at=now() WHERE id=? AND state='RUNNING' AND worker_id=?",job.id(),workerId);
+            int published=db.queryForObject("SELECT count(*) FROM post_lesson_homework_drafts WHERE job_id=? AND published_at IS NOT NULL",Integer.class,job.id());
+            int expected=students.size()*job.days();
+            String state=publicationState(published,expected);
+            int changed=db.update("UPDATE post_lesson_homework_jobs SET state=?,failure_code=?,generated_files=?,expected_files=?,finished_at=now(),worker_id=NULL,lease_until=NULL,updated_at=now() WHERE id=? AND state='RUNNING' AND worker_id=?",state,
+                    "PUBLISHED".equals(state)?null:"HOMEWORK_PARTIAL_PUBLICATION",published,expected,job.id(),workerId);
             if(changed!=1)throw new IllegalStateException("HOMEWORK_JOB_LEASE_LOST");
         });
+    }
+
+    static String publicationState(int published,int expected){
+        return expected>0&&published==expected?"PUBLISHED":"FAILED";
+    }
+
+    private static boolean incompletePublication(Job job){
+        return "PUBLISHED".equals(job.state())&&job.expected()>0&&job.generated()<job.expected();
     }
 
     private Job find(UUID id){
@@ -822,10 +851,10 @@ public class PostLessonHomeworkJobService {
     private Map<String,Object> response(Job job){
         Map<String,Object> result=new LinkedHashMap<>();
         result.put("jobId",job.id().toString());result.put("classId",job.classId().toString());
-        result.put("state",job.state());result.put("days",job.days());
+        result.put("state",incompletePublication(job)?"FAILED":job.state());result.put("days",job.days());
         result.put("startDate",job.startDate().toString());
         result.put("generatedFiles",job.generated());result.put("expectedFiles",job.expected());
-        result.put("failureCode",job.failureCode());
+        result.put("failureCode",incompletePublication(job)?"HOMEWORK_PARTIAL_PUBLICATION":job.failureCode());
         result.put("stage",job.stage());
         result.put("dayNumber",job.dayNumber());
         return result;
