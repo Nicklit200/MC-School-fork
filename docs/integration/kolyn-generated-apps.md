@@ -52,6 +52,25 @@ Studio and Advanced apps are asked to build on `public/kolyn-runtime/v1/lib/koly
 - `app.loop(...)` with `playButton()` is a local simulation clock: fast values live in `local`, shared parameters in the state.
 - With the kit `html` and `css` may be empty and the model writes the logic only (the prompt carries the API and one example, which the browser suite runs as written). Anything the kit lacks is still plain HTML, CSS, Canvas or Three.js next to it.
 
+### 3D, formulas and what the prompt forbids
+
+- `app.space({distance, target, yaw, pitch, keys})` (libraries `["three", "kit"]`) is a ready 3D stage: orbit in every
+  direction including from below (pitch -89..89), pinch and wheel zoom, optional sync of the view through state keys,
+  and helpers `solid`, `face`, `mesh`, `segment`, `arrow`, `path`, `point`, `label`, `grid`, `handle` (a point dragged
+  along an axis or in the screen plane). Generated code no longer writes its own rotation.
+- `app.math(...)` typesets formulas under the stage with KaTeX; text between `$` signs in notes, steps, check
+  questions and 3D labels is typeset too. The prompt requires `\frac` and subscripts instead of `/` and `Sосн`.
+- Questions to the pupil ("predict", checks, tasks) are generated only when the teacher asked for a task.
+- A request that says "3D", "объёмный" or "трёхмерный" skips the Quick routing request and goes straight to the
+  Advanced generator (`KolinGeneratedAppService.asksForSolid`); a flat scene cannot show a body in space.
+
+### Writing over an app on the board
+
+While a writing tool is active (`inkOver` on `BoardApp`), the app frame takes no pointer: strokes go to the board and
+are drawn above the app, because the ink canvases of the stage are lifted over the app frames (`z-index`, pointers
+pass through). The hand tool, or the hand button in the app bar, gives the app back to the fingers. The PDF export
+draws the app snapshot under the ink for the same reason. The sandbox of the frame is unchanged.
+
 ## Teaching plan and visual self-check
 
 The structured response starts with a short design plan (discovery, visual, action, reference). It is part of the same generation call. Quick passes its plan to Studio or Advanced on escalation. The plan is excluded from executable source. The server independently evaluates numeric examples for scenes and patches as well as code apps with the bounded arithmetic parser. Checking example arithmetic cannot establish that the lesson is correct.

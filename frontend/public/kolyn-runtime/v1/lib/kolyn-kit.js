@@ -35,17 +35,43 @@
       return text.replace('-', '−');
     };
 
+    const texCacheAll = new Map();
+    const tex = (source, display) => {
+      const key = (display ? 'D' : 'I') + source;
+      let html = texCacheAll.get(key);
+      if (html === undefined) {
+        try { html = window.katex ? window.katex.renderToString(source, { throwOnError: false, trust: false, strict: 'ignore', maxExpand: 200, maxSize: 20, displayMode: false }) : null; } catch { html = null; }
+        if (texCacheAll.size > 400) texCacheAll.clear();
+        texCacheAll.set(key, html);
+      }
+      return html;
+    };
+    /** Plain text where the parts between $ signs are typeset as formulas. KaTeX output only, trust disabled. */
+    const rich = (node, value, limit) => {
+      const text = String(value == null ? '' : value).slice(0, limit || 240);
+      if (node._ksText === text) return;
+      node._ksText = text; node.textContent = '';
+      if (text.indexOf('$') < 0) { node.textContent = text; return; }
+      text.split('$').forEach((part, index) => {
+        if (!part) return;
+        const html = index % 2 ? tex(part) : null;
+        if (html) { const span = document.createElement('span'); span.innerHTML = html; node.appendChild(span); }
+        else node.appendChild(document.createTextNode(part));
+      });
+    };
+
     const style = document.createElement('style');
-    style.textContent = S.style + '.ks-note{margin:0;text-align:center;font-size:16px;font-weight:500}.ks-stage canvas{position:absolute;inset:0;width:100%;height:100%}';
+    style.textContent = S.style + '.ks-note{margin:0;text-align:center;font-size:16px;font-weight:500}.ks-stage canvas{position:absolute;inset:0;width:100%;height:100%}.ks-math{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 28px;padding:10px 14px;border-radius:16px;background:var(--ks-soft);font-size:20px}.ks-math>div{max-width:100%;overflow-x:auto;overflow-y:hidden}.ks-label3{position:absolute;transform:translate(-50%,-130%);font-weight:600;font-size:15px;white-space:nowrap;text-shadow:0 0 4px #fff,0 0 4px #fff}.is-dark .ks-label3{text-shadow:0 0 4px #000,0 0 4px #000}';
     document.head.appendChild(style);
     const root = el('div', 'ks');
     root.style.setProperty('--ks-accent', accent); root.style.setProperty('--ks-soft', soft);
     if (opts.hint) root.appendChild(el('p', 'ks-hint', String(opts.hint).slice(0, 200)));
     const stageSlot = el('div'); stageSlot.style.cssText = 'flex:1 1 0;min-height:120px;display:flex;gap:10px';
     const note = el('p', 'ks-note'); note.hidden = true;
+    const mathBox = el('div', 'ks-math'); mathBox.hidden = true;
     const stepSlot = el('div'), panel = el('div', 'ks-panel'), buttons = el('div', 'ks-buttons'), checks = el('div');
     checks.style.cssText = 'display:flex;flex-direction:column;gap:8px';
-    root.append(stageSlot, note, stepSlot, panel, buttons, checks);
+    root.append(stageSlot, mathBox, note, stepSlot, panel, buttons, checks);
     api.root.textContent = '';
     api.root.appendChild(root);
 
@@ -275,6 +301,189 @@
       return self;
     };
 
+    /* ---------- 3D space (needs "three" in libraries) ---------- */
+    const space = spaceOptions => {
+      const T = window.THREE;
+      if (!T) throw new Error('app.space needs "three" in libraries');
+      const o = Object.assign({ distance: 12, yaw: 35, pitch: 22 }, spaceOptions || {});
+      const keys = o.keys && typeof o.keys === 'object' ? o.keys : {};
+      const base = finite(o.distance) && o.distance > 0 ? o.distance : 12;
+      const cam = { yaw: finite(o.yaw) ? o.yaw : 35, pitch: finite(o.pitch) ? o.pitch : 22, dist: base };
+      const centre = Array.isArray(o.target) && finite(o.target[0], o.target[1], o.target[2]) ? o.target : [0, 0, 0];
+      const stage = el('div', 'ks-stage' + (themeName === 'night' || themeName === 'chalk' ? ' is-dark' : ''));
+      stage.dataset.theme = themeName; stage.style.background = theme.stage; stage.style.touchAction = 'none'; stage.style.cursor = 'grab';
+      const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      renderer.domElement.style.touchAction = 'none';
+      const labelLayer = el('div', 'ks-tex');
+      stage.append(renderer.domElement, labelLayer);
+      stageSlot.appendChild(stage);
+      const scene = new T.Scene(), camera = new T.PerspectiveCamera(36, 1, 0.05, 2000), group = new T.Group();
+      const sun = new T.DirectionalLight(0xffffff, 1.7); sun.position.set(2.5, 4, 5);
+      camera.add(sun); scene.add(camera, group, new T.HemisphereLight(0xffffff, 0x9aa7b8, 1.5));
+      let width = 0, height = 0, labels = [], handles = [], made = 0, pending = 0, sent = 0, sendTimer = 0;
+      const V = p => new T.Vector3(Number(p && p[0]) || 0, Number(p && p[1]) || 0, Number(p && p[2]) || 0);
+      const colour = (value, fallback) => new T.Color(paint(value, fallback));
+      const place = () => {
+        if (keys.yaw && typeof state[keys.yaw] === 'number' && !pointers.size) cam.yaw = state[keys.yaw];
+        if (keys.pitch && typeof state[keys.pitch] === 'number' && !pointers.size) cam.pitch = state[keys.pitch];
+        cam.pitch = Math.max(-89, Math.min(89, cam.pitch)); cam.dist = Math.max(base * 0.3, Math.min(base * 4, cam.dist));
+        const yaw = cam.yaw * rad, pitch = cam.pitch * rad;
+        camera.position.set(centre[0] + cam.dist * Math.cos(pitch) * Math.sin(yaw), centre[1] + cam.dist * Math.sin(pitch), centre[2] + cam.dist * Math.cos(pitch) * Math.cos(yaw));
+        camera.lookAt(centre[0], centre[1], centre[2]); camera.updateMatrixWorld();
+      };
+      const screen = p => { const v = V(p).project(camera); return { x: (v.x + 1) / 2 * width, y: (1 - v.y) / 2 * height, front: v.z < 1 }; };
+      const frame3 = () => {
+        pending = 0;
+        if (width < 10 || height < 10) return;
+        place();
+        renderer.render(scene, camera);
+        let shown = 0;
+        for (const item of labels) {
+          const at = screen(item.p);
+          if (!at.front) continue;
+          const node = labelLayer.children[shown++] || labelLayer.appendChild(el('div', 'ks-label3'));
+          rich(node, item.text, 80);
+          node.style.left = px(at.x) + 'px'; node.style.top = px(at.y) + 'px'; node.style.color = item.color; node.style.fontSize = item.size + 'px';
+        }
+        while (labelLayer.children.length > shown) labelLayer.lastChild.remove();
+        for (const handle of handles) handle.at = screen(handle.p);
+      };
+      const render = () => { if (!pending) pending = requestAnimationFrame(frame3); };
+      const share = () => {
+        if (api.readOnly || (!keys.yaw && !keys.pitch)) return;
+        const send = () => { sendTimer = 0; sent = Date.now(); const patch = {}; if (keys.yaw) patch[keys.yaw] = Math.round(((cam.yaw % 360) + 540) % 360 - 180); if (keys.pitch) patch[keys.pitch] = Math.round(cam.pitch); set(patch); };
+        if (!sendTimer) sendTimer = setTimeout(send, Math.max(0, 140 - (Date.now() - sent)));
+      };
+      const material = options => {
+        const opacity = options && finite(options.opacity) ? Math.max(0.05, Math.min(1, options.opacity)) : 1;
+        return new T.MeshStandardMaterial({ color: colour(options && (options.fill || options.color), accent), transparent: opacity < 1, opacity, depthWrite: opacity >= 1,
+          side: T.DoubleSide, flatShading: !(options && options.smooth), roughness: 0.75, metalness: 0 });
+      };
+      const keep = object => { if (made++ < 600) group.add(object); return object; };
+      const lineOf = (points, options) => {
+        const geometry = new T.BufferGeometry().setFromPoints(points), color = colour(options && options.color, theme.ink);
+        const line = new T.Line(geometry, options && options.dash ? new T.LineDashedMaterial({ color, dashSize: base * 0.025, gapSize: base * 0.018 }) : new T.LineBasicMaterial({ color }));
+        if (options && options.dash) line.computeLineDistances();
+        return keep(line);
+      };
+      const self3 = {
+        THREE: T, scene, camera, renderer, group, render,
+        begin() { group.traverse(child => { if (child.geometry) child.geometry.dispose(); if (child.material) child.material.dispose(); }); group.clear(); labels = []; handles = []; made = 0; },
+        end() { frame3(); },
+        /** Any THREE object. It is removed and disposed before the next draw. */
+        add(object) { return object && object.isObject3D ? keep(object) : object; },
+        /** A THREE geometry as a shaded body with drawn edges. options: color, opacity, edges, at, smooth. */
+        mesh(geometry, options) {
+          const mesh = keep(new T.Mesh(geometry, material(options)));
+          if (options && Array.isArray(options.at)) mesh.position.copy(V(options.at));
+          if (!options || options.edges !== false) mesh.add(new T.LineSegments(new T.EdgesGeometry(geometry, 12), new T.LineBasicMaterial({ color: colour(options && options.edgeColor, theme.ink) })));
+          return mesh;
+        },
+        /** A body from its vertices and faces: faces are lists of vertex numbers. Every face is flat and every edge is drawn. */
+        solid(vertices, faces, options) {
+          const points = (Array.isArray(vertices) ? vertices.slice(0, 400) : []).map(V), triangles = [], edges = [], seen = new Set();
+          for (const face of (Array.isArray(faces) ? faces.slice(0, 400) : [])) {
+            const ring = (Array.isArray(face) ? face : []).map(index => points[index]).filter(Boolean);
+            for (let k = 1; k + 1 < ring.length; k++) triangles.push(ring[0], ring[k], ring[k + 1]);
+            for (let k = 0; k < face.length && ring.length === face.length; k++) {
+              const a = face[k], b = face[(k + 1) % face.length], id = a < b ? a + ':' + b : b + ':' + a;
+              if (!seen.has(id)) { seen.add(id); edges.push(points[a], points[b]); }
+            }
+          }
+          const geometry = new T.BufferGeometry().setFromPoints(triangles); geometry.computeVertexNormals();
+          const mesh = keep(new T.Mesh(geometry, material(options)));
+          if ((!options || options.edges !== false) && edges.length) mesh.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(edges), new T.LineBasicMaterial({ color: colour(options && options.edgeColor, theme.ink) })));
+          return mesh;
+        },
+        /** One flat polygon in space. */
+        face(points, options) { return self3.solid(points, [points.map((_, index) => index)], options); },
+        segment(a, b, options) {
+          const line = lineOf([V(a), V(b)], options);
+          if (options && options.label) labels.push({ p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], text: options.label, color: paint(options.color, theme.ink), size: 15 });
+          return line;
+        },
+        path(points, options) { return lineOf((Array.isArray(points) ? points.slice(0, 800) : []).map(V), options); },
+        arrow(a, b, options) {
+          const from = V(a), to = V(b), direction = to.clone().sub(from), length = direction.length();
+          if (!(length > 1e-9)) return null;
+          self3.segment(a, b, options);
+          const cone = keep(new T.Mesh(new T.ConeGeometry(base * 0.014, base * 0.045, 16), new T.MeshBasicMaterial({ color: colour(options && options.color, theme.ink) })));
+          cone.position.copy(to).addScaledVector(direction.normalize(), -base * 0.022); cone.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), direction);
+          return cone;
+        },
+        point(p, options) {
+          const dot = keep(new T.Mesh(new T.SphereGeometry(options && finite(options.r) ? options.r : base * 0.013, 16, 12), new T.MeshBasicMaterial({ color: colour(options && options.color, theme.ink) })));
+          dot.position.copy(V(p));
+          if (options && options.label) self3.label(p, options.label, options);
+          return dot;
+        },
+        /** Text at a point in space; parts between $ signs are formulas. */
+        label(p, text, options) { if (labels.length < 60) labels.push({ p: [p[0], p[1], p[2]], text, color: paint(options && options.color, theme.ink), size: options && finite(options.size) ? Math.max(10, Math.min(30, options.size)) : 15 }); return self3; },
+        /** Floor grid in the plane y = height. */
+        grid(size, height0) { const grid = keep(new T.GridHelper(finite(size) ? size : base, 10, colour(null, theme.axis), colour(null, theme.grid))); grid.position.y = finite(height0) ? height0 : 0; return grid; },
+        /**
+         * Draggable point in space. With options.axis ([x,y,z]) it slides along that direction, otherwise it moves in the
+         * plane facing the viewer. onDrag([x,y,z]) usually calls app.set({...}).
+         */
+        handle(p, onDrag, options) {
+          self3.point(p, { color: (options && options.color) || 'yellow', r: base * 0.017, label: options && options.label });
+          if (typeof onDrag === 'function' && handles.length < 30) handles.push({ p: [p[0], p[1], p[2]], axis: options && Array.isArray(options.axis) ? V(options.axis).normalize() : null, onDrag });
+          return self3;
+        },
+        toScreen: p => { const at = screen(p); return [at.x, at.y]; },
+        get yaw() { return cam.yaw; }, get pitch() { return cam.pitch; },
+        view(yaw, pitch, distance) { if (finite(yaw)) cam.yaw = yaw; if (finite(pitch)) cam.pitch = pitch; if (finite(distance)) cam.dist = distance; render(); return self3; },
+      };
+      const pointers = new Map();
+      let grabbed = null, pinch = 0;
+      const local3 = event => { const box = stage.getBoundingClientRect(); return { x: event.clientX - box.left, y: event.clientY - box.top }; };
+      stage.addEventListener('pointerdown', event => {
+        const at = local3(event);
+        pointers.set(event.pointerId, at);
+        try { stage.setPointerCapture(event.pointerId); } catch { /* pointer already gone */ }
+        if (pointers.size === 1 && !api.readOnly) {
+          let distance = 40;
+          for (const handle of handles) { const d = handle.at ? Math.hypot(handle.at.x - at.x, handle.at.y - at.y) : Infinity; if (d < distance) { distance = d; grabbed = { handle, start: V(handle.p), from: at }; } }
+        }
+        if (pointers.size === 2) { const list = [...pointers.values()]; pinch = Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y); grabbed = null; }
+        stage.style.cursor = 'grabbing';
+        event.preventDefault();
+      });
+      stage.addEventListener('pointermove', event => {
+        const before = pointers.get(event.pointerId);
+        if (!before) return;
+        const at = local3(event);
+        pointers.set(event.pointerId, at);
+        if (pointers.size >= 2) {
+          const list = [...pointers.values()], gap = Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y);
+          if (pinch > 0 && gap > 0) cam.dist *= pinch / gap;
+          pinch = gap; render();
+        } else if (grabbed) {
+          const start = grabbed.start;
+          if (grabbed.handle.axis) {
+            const a = screen([start.x, start.y, start.z]), tip = start.clone().add(grabbed.handle.axis), b = screen([tip.x, tip.y, tip.z]);
+            const ux = b.x - a.x, uy = b.y - a.y, size = ux * ux + uy * uy;
+            if (size > 1e-6) { const t = ((at.x - grabbed.from.x) * ux + (at.y - grabbed.from.y) * uy) / size, next = start.clone().addScaledVector(grabbed.handle.axis, t); grabbed.handle.onDrag([next.x, next.y, next.z]); }
+          } else {
+            const ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2(at.x / width * 2 - 1, 1 - at.y / height * 2), camera);
+            const plane = new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new T.Vector3()), start), hit = ray.ray.intersectPlane(plane, new T.Vector3());
+            if (hit) grabbed.handle.onDrag([hit.x, hit.y, hit.z]);
+          }
+        } else { cam.yaw -= (at.x - before.x) * 0.45; cam.pitch += (at.y - before.y) * 0.45; cam.pitch = Math.max(-89, Math.min(89, cam.pitch)); share(); render(); }
+        event.preventDefault();
+      });
+      const release = event => { pointers.delete(event.pointerId); pinch = 0; if (!pointers.size) { grabbed = null; stage.style.cursor = 'grab'; } };
+      stage.addEventListener('pointerup', release); stage.addEventListener('pointercancel', release);
+      stage.addEventListener('wheel', event => { cam.dist *= Math.exp(Math.max(-1, Math.min(1, event.deltaY / 300))); render(); event.preventDefault(); }, { passive: false });
+      const fit = () => { width = stage.clientWidth; height = stage.clientHeight; if (width < 10 || height < 10) return; renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix(); frame3(); };
+      if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(stage);
+      fit();
+      boards.push(self3);
+      redraw();
+      return self3;
+    };
+
     /* ---------- controls ---------- */
     const row = label => { const node = el('div', 'ks-row'); node.appendChild(el('label', '', String(label == null ? '' : label).slice(0, 40))); panel.appendChild(node); return node; };
     const clampStep = (o, value) => {
@@ -285,7 +494,18 @@
       return next;
     };
     const self = {
-      board, set, redraw, local, format, language, words,
+      board, space, set, redraw, local, format, language, words,
+      /** Formulas under the stage, typeset with KaTeX: a LaTeX string, a list of them, or a function of the state. */
+      math(value) {
+        mathBox.hidden = false;
+        updaters.push(() => {
+          const list = [].concat(typeof value === 'function' ? value(state) : value).slice(0, 6).map(item => String(item).slice(0, 300)), key = list.join('\n');
+          if (mathBox._ksKey === key) return;
+          mathBox._ksKey = key; mathBox.textContent = '';
+          for (const item of list) { const box = el('div'), html = tex('\\displaystyle ' + item); if (html) box.innerHTML = html; else box.textContent = item; mathBox.appendChild(box); }
+        });
+        return self;
+      },
       get state() { return state; }, get readOnly() { return api.readOnly; }, get time() { return clock; },
       color: name => paint(name, theme.ink),
       slider(key, o) {
@@ -365,14 +585,14 @@
         body.append(text, dots); bar.append(back, body, next); stepSlot.appendChild(bar);
         updaters.push(() => {
           const index = at(), value = list[index];
-          text.textContent = String(typeof value === 'function' ? value(state) : value).slice(0, 240);
+          rich(text, typeof value === 'function' ? value(state) : value);
           for (let k = 0; k < dots.children.length; k++) dots.children[k].classList.toggle('is-on', k === index);
           back.disabled = index <= 0 || api.readOnly; next.disabled = index >= list.length - 1 || api.readOnly;
         });
         return self;
       },
       /** A caption under the stage: a string or a function of the state. */
-      note(value) { note.hidden = false; updaters.push(() => { note.textContent = String(typeof value === 'function' ? value(state) : value).slice(0, 240); }); return self; },
+      note(value) { note.hidden = false; updaters.push(() => { rich(note, typeof value === 'function' ? value(state) : value); }); return self; },
       /** A question with a number answer. `answer` is a number or a function of the state. The answer is never shown. */
       check(question, answer, o) {
         const line = el('div', 'ks-check'), input = el('input'), button = el('button', 'is-main', words.check), mark = el('em');
@@ -392,7 +612,8 @@
         button.addEventListener('click', run);
         input.addEventListener('keydown', event => { if (event.key === 'Enter') run(); });
         input.addEventListener('input', () => { mark.textContent = ''; });
-        line.append(el('span', '', String(question).slice(0, 200)), input, button, mark);
+        const ask = el('span'); rich(ask, question, 200);
+        line.append(ask, input, button, mark);
         checks.appendChild(line);
         return self;
       },

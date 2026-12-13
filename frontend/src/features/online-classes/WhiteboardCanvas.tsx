@@ -1526,6 +1526,18 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
     * view.zoom * (projection ? 1 : documentScaleY);
   textPixelsRef.current = textPixels;
   // Same width the ink is drawn with (the eraser removes three widths).
+  const inkOverApps = !projection && !!renderApp && shapes.some(entry => entry.shape.kind === 'app' && entry.shape.app);
+  useLayoutEffect(() => {
+    // Ink is drawn over generated apps: every layer above the page is lifted above the app frames and lets
+    // pointers through, so a frame under them still receives the hand when it is being operated.
+    const stage = stageRef.current, layers = typeof stage?.getLayers === 'function' ? stage.getLayers().slice(1) : [];
+    for (const layer of layers) {
+      const canvas = typeof layer.getNativeCanvasElement === 'function' ? layer.getNativeCanvasElement() : null;
+      if (!canvas) continue;
+      canvas.style.zIndex = inkOverApps ? '2' : '';
+      canvas.style.pointerEvents = inkOverApps ? 'none' : '';
+    }
+  });
   const brushTool = tool === 'pen' || tool === 'highlighter' || tool === 'erase';
   brushSize.current = !brushTool || effectiveReadOnly || projection ? 0
     : strokeWidthPixels(strokeWidth, sceneViewport, sceneAspect) * (tool === 'erase' ? 3 : 1) * view.zoom * documentScaleX;

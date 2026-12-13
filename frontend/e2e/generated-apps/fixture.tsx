@@ -72,11 +72,12 @@ function useFakeServer(source: AppSource) {
 function Sheet({ who, host, readOnly, server }: { who: string; host: boolean; readOnly?: boolean; server: ReturnType<typeof useFakeServer> }) {
   const [view, setView] = useState(DEFAULT_VIEW);
   const [strokes, setStrokes] = useState(0);
+  const tool = params.get('tool') === 'pan' ? 'pan' as const : 'pen' as const;
   return <article aria-label={who} data-strokes={strokes}><h2>{who}</h2>
     <div style={{ position: 'relative', height: 700, overflow: 'hidden', background: 'white' }}>
-      <WhiteboardCanvas shapes={foldOperations(server.operations)} tool="pen" color="#172033" strokeWidth={2} sourceAspect={595 / 842} paperColor="white"
+      <WhiteboardCanvas shapes={foldOperations(server.operations)} tool={tool} color="#172033" strokeWidth={2} sourceAspect={595 / 842} paperColor="white"
         view={view} onViewChange={setView} readOnly={readOnly} onCommit={() => setStrokes(count => count + 1)} actorId={host ? TEACHER : PUPIL}
-        renderApp={(entry, rect, locked) => <BoardApp classId="fixture" entry={entry} rect={rect} readOnly={locked} isHost={host} de={false}
+        renderApp={(entry, rect, locked) => <BoardApp classId="fixture" entry={entry} rect={rect} readOnly={locked} isHost={host} de={false} inkOver={params.has('ink') && tool !== 'pan'}
           commit={(id, shape, base) => server.append(host ? TEACHER : PUPIL, id, shape, base, host)} remove={host ? server.remove : undefined} />} />
     </div></article>;
 }

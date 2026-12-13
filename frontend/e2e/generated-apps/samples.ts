@@ -239,7 +239,25 @@ app.draw((s, b) => {
   b.handle(s.cx, s.cy, (x, y) => app.set({cx: Math.max(1, Math.min(9, Math.round(x * 2) / 2)), cy: Math.max(2, Math.min(8, Math.round(y * 2) / 2))}), {label: "C"});
 });`,
   initialState: { cx: 4, cy: 6, step: 0, fill: true }, stateSchema: [num('cx', 1, 9), num('cy', 2, 8), num('step', 0, 1), bool('fill')] });
-export const KIT_APPS = { 'kit-throw': kitThrow, 'kit-triangle': kitTriangle };
+const kitPyramid = app('Пирамида с ромбом в основании (kit 3D)', { html: '', libraries: ['three', 'kit'], aspectRatio: 1.1,
+  js: `const app = Kolyn.app(Mindcrafti, {hint: "Вращай пальцем, тяни вершину S", theme: "light", accent: "orange"});
+const sp = app.space({distance: 14, target: [0, 2, 0], keys: {yaw: "yaw", pitch: "pitch"}});
+app.slider("d1", {label: "Диагональ d₁", min: 2, max: 10, step: 0.5});
+app.slider("d2", {label: "Диагональ d₂", min: 2, max: 10, step: 0.5});
+app.slider("h", {label: "Высота h", min: 1, max: 8, step: 0.5});
+app.math(s => ["S_{\\\\text{осн}} = \\\\frac{d_1 \\\\cdot d_2}{2} = " + app.format(s.d1 * s.d2 / 2), "V = \\\\frac{S_{\\\\text{осн}} \\\\cdot h}{3} = " + app.format(s.d1 * s.d2 * s.h / 6)]);
+app.reset();
+app.draw(s => {
+  const a = s.d1 / 2, c = s.d2 / 2, top = [0, s.h, 0];
+  sp.solid([[a, 0, 0], [0, 0, c], [-a, 0, 0], [0, 0, -c], top], [[0, 1, 2, 3], [0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]], {color: "orange", opacity: 0.85});
+  sp.segment([a, 0, 0], [-a, 0, 0], {color: "blue", dash: true, label: "$d_1$"});
+  sp.segment([0, 0, c], [0, 0, -c], {color: "blue", dash: true, label: "$d_2$"});
+  sp.segment([0, 0, 0], top, {color: "red", dash: true, label: "$h$"});
+  sp.handle(top, p => app.set({h: Math.max(1, Math.min(8, Math.round(p[1] * 2) / 2))}), {axis: [0, 1, 0], label: "S"});
+});`,
+  initialState: { d1: 6, d2: 4, h: 5, yaw: 35, pitch: 22 },
+  stateSchema: [num('d1', 2, 10), num('d2', 2, 10), num('h', 1, 8), num('yaw', -180, 180), num('pitch', -89, 89)] });
+export const KIT_APPS = { 'kit-throw': kitThrow, 'kit-triangle': kitTriangle, 'kit-pyramid': kitPyramid };
 
 export const GOOD_APPS: AppSource[] = [circleArea, pizza, parabola, cylinder, matching, pendulum, worker];
 
