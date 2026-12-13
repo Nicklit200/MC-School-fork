@@ -99,7 +99,7 @@ export function parseSource(value: unknown): AppSource | null {
     || value.html.length + value.css.length + value.js.length > 220_000) return null;
   const initialState = parseState(schema, value.initialState);
   if (!initialState) return null;
-  const libraries = Array.isArray(value.libraries) ? value.libraries.filter((name): name is string => name === 'three' || name === 'katex') : [];
+  const libraries = Array.isArray(value.libraries) ? value.libraries.filter((name): name is string => name === 'three' || name === 'katex' || name === 'scene') : [];
   const aspect = typeof value.aspectRatio === 'number' && Number.isFinite(value.aspectRatio) ? Math.min(2.4, Math.max(0.6, value.aspectRatio)) : 1.3;
   return { versionId: value.versionId, runtimeVersion: text(value.runtimeVersion, 8) || '1', sha256: text(value.sha256, 64),
     title: text(value.title, 200), instructions: text(value.instructions, 1000),

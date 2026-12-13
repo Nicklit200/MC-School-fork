@@ -1,0 +1,94 @@
+{
+ "title": "Равные дроби",
+ "language": "ru",
+ "goal": "Понять, почему 1/2 = 2/4 = 4/8",
+ "hint": "Режь круг на большее число частей",
+ "view": {
+  "xMin": -6,
+  "xMax": 6,
+  "yMin": -3,
+  "yMax": 3,
+  "equal": true,
+  "axes": false,
+  "grid": false
+ },
+ "vars": [
+  {
+   "name": "k",
+   "label": "Во сколько раз мельче",
+   "value": 1,
+   "min": 1,
+   "max": 6,
+   "step": 1,
+   "control": "stepper",
+   "options": [],
+   "animate": null
+  }
+ ],
+ "defs": [
+  {
+   "name": "parts",
+   "expr": "2*k"
+  },
+  {
+   "name": "taken",
+   "expr": "k"
+  }
+ ],
+ "items": [
+  {
+   "type": "sector",
+   "x": "-3",
+   "y": "0",
+   "r": "2.2",
+   "from": "90+i*360/parts",
+   "to": "90+(i+1)*360/parts",
+   "color": "ink",
+   "fill": "i<taken ? orange : gray",
+   "opacity": "i<taken ? 0.7 : 0.12",
+   "style": "thin",
+   "repeat": {
+    "n": "parts",
+    "m": null
+   },
+   "show": null
+  },
+  {
+   "type": "formula",
+   "x": "2.5",
+   "y": "0.6",
+   "tex": "\\frac{1}{2} = \\frac{[[taken]]}{[[parts]]}",
+   "size": "l",
+   "anchor": "middle",
+   "color": "orange",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "show": null,
+   "repeat": null
+  },
+  {
+   "type": "text",
+   "x": "2.5",
+   "y": "-1.2",
+   "text": "Закрашено [[taken]] из [[parts]] частей",
+   "size": "m",
+   "anchor": "middle",
+   "color": "ink",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "show": null,
+   "repeat": null
+  }
+ ],
+ "buttons": [],
+ "steps": [],
+ "checks": [
+  {
+   "question": "1/2 = ?/10. Сколько частей?",
+   "answer": "5",
+   "tolerance": 0
+  }
+ ]
+}

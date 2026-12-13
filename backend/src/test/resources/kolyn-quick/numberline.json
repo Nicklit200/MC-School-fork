@@ -1,0 +1,160 @@
+{
+ "title": "Сложение отрицательных чисел",
+ "language": "ru",
+ "goal": "Сложение как шаги по числовой прямой",
+ "hint": "Перетащи оранжевую точку и поменяй шаг",
+ "view": {
+  "xMin": -12,
+  "xMax": 12,
+  "yMin": -3,
+  "yMax": 4,
+  "equal": false,
+  "axes": false,
+  "grid": false
+ },
+ "vars": [
+  {
+   "name": "start",
+   "label": "Начало",
+   "value": 3,
+   "min": -10,
+   "max": 10,
+   "step": 1,
+   "control": "hidden",
+   "options": [],
+   "animate": null
+  },
+  {
+   "name": "jump",
+   "label": "Прибавляем",
+   "value": -5,
+   "min": -9,
+   "max": 9,
+   "step": 1,
+   "control": "stepper",
+   "options": [],
+   "animate": null
+  },
+  {
+   "name": "show",
+   "label": "Показать ответ",
+   "value": 0,
+   "min": 0,
+   "max": 1,
+   "step": 1,
+   "control": "toggle",
+   "options": [],
+   "animate": null
+  }
+ ],
+ "defs": [
+  {
+   "name": "sum",
+   "expr": "clamp(start+jump,-12,12)"
+  }
+ ],
+ "items": [
+  {
+   "type": "numberline",
+   "y": "0",
+   "from": "-10",
+   "to": "10",
+   "step": "1",
+   "color": "gray",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "show": null,
+   "repeat": null
+  },
+  {
+   "type": "curve",
+   "x": "start+(sum-start)*t",
+   "y": "1.6*sin(pi*t)",
+   "from": "0",
+   "to": "1",
+   "color": "jump<0 ? red : green",
+   "style": "bold",
+   "fill": null,
+   "opacity": null,
+   "show": null,
+   "repeat": null
+  },
+  {
+   "type": "line",
+   "x1": "sum-0.01*sign(jump)",
+   "y1": "0.1",
+   "x2": "sum",
+   "y2": "0",
+   "arrow": "end",
+   "color": "jump<0 ? red : green",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "show": null,
+   "repeat": null
+  },
+  {
+   "type": "point",
+   "x": "start",
+   "y": "0",
+   "label": "[[start]]",
+   "dragX": "start",
+   "dragY": null,
+   "color": "orange",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "show": null,
+   "repeat": null
+  },
+  {
+   "type": "point",
+   "x": "sum",
+   "y": "0",
+   "label": null,
+   "dragX": null,
+   "dragY": null,
+   "color": "blue",
+   "show": "show",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "repeat": null
+  },
+  {
+   "type": "formula",
+   "x": "0",
+   "y": "3",
+   "tex": "[[start]] + ([[jump]]) = [[sum]]",
+   "size": "l",
+   "anchor": "middle",
+   "color": "blue",
+   "show": "show",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "repeat": null
+  }
+ ],
+ "buttons": [
+  {
+   "label": "Противоположное число",
+   "show": null,
+   "set": [
+    {
+     "var": "jump",
+     "expr": "-jump"
+    }
+   ]
+  }
+ ],
+ "steps": [],
+ "checks": [
+  {
+   "question": "Сколько получится?",
+   "answer": "start+jump",
+   "tolerance": 0
+  }
+ ]
+}
