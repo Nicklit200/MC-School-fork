@@ -25,7 +25,7 @@ class KolinQuickSceneSpecTest {
     }
     private static ObjectNode item(JsonNode scene, int index) { return (ObjectNode) scene.path("items").get(index); }
 
-    @ParameterizedTest @ValueSource(strings = {"parabola", "fractions", "area", "numberline"})
+    @ParameterizedTest @ValueSource(strings = {"parabola", "fractions", "area", "numberline", "rhombus"})
     void veryDifferentScenesAreAcceptedWithoutAnyTopicSpecificCode(String name) throws Exception {
         var canonical = KolinQuickSceneSpec.canonical(scene(name));
         var source = KolinQuickSceneSpec.source(canonical, "Заметка преподавателю");
@@ -46,6 +46,25 @@ class KolinQuickSceneSpecTest {
         assertThat(schema).extracting(field -> field.get("key")).containsExactly("m", "n", "step");
         assertThat(schema.get(2)).containsEntry("min", 0).containsEntry("max", 4);
         assertThat(castState(source.get("initialState"))).containsEntry("step", 0).containsEntry("m", 24.0);
+    }
+
+    @Test void shapesAreNeverDrawnWithStretchedAxesAndALookFallsBackToLight() throws Exception {
+        JsonNode fractions = scene("fractions"); // sectors, no function plot
+        ((ObjectNode) fractions.path("view")).put("equal", false);
+        ((ObjectNode) fractions).putObject("look").put("theme", "neon").put("accent", "ink");
+        var canonical = KolinQuickSceneSpec.canonical(fractions);
+        assertThat(castState(canonical.get("view"))).containsEntry("equal", true);
+        assertThat(castState(canonical.get("look"))).containsEntry("theme", "light").containsEntry("accent", "blue");
+        assertThat(castState(KolinQuickSceneSpec.canonical(scene("parabola")).get("view"))).containsEntry("equal", false);
+        // A turned shape and a regular polygon also keep their proportions, and a turn may only read known names.
+        JsonNode line = scene("numberline");
+        var shapeItem = ((tools.jackson.databind.node.ArrayNode) line.path("items")).addObject();
+        shapeItem.put("type", "ngon").put("x", "0").put("y", "2").put("r", "2").put("n", "4").put("angle", "0").put("color", "blue").put("style", "solid");
+        shapeItem.putObject("turn").put("angle", "30").put("x", "0").put("y", "2");
+        assertThat(castState(KolinQuickSceneSpec.canonical(line).get("view"))).containsEntry("equal", true);
+        ((ObjectNode) shapeItem.path("turn")).put("angle", "window");
+        assertThatThrownBy(() -> KolinQuickSceneSpec.canonical(line)).isInstanceOf(KolinQuickSceneSpec.InvalidScene.class);
+        assertThat(castState(KolinQuickSceneSpec.canonical(scene("parabola")).get("look"))).containsEntry("theme", "night");
     }
 
     @Test void expressionsAreALanguageOfNumbersOnly() {
@@ -133,7 +152,7 @@ class KolinQuickSceneSpecTest {
                 new KolinQuickSceneSpec.Operation("remove", "/checks/0", "")));
         var canonical = KolinQuickSceneSpec.canonical(after);
         assertThat(canonical).containsEntry("title", "Parabel");
-        assertThat((List<?>) canonical.get("items")).hasSize(4);
+        assertThat((List<?>) canonical.get("items")).hasSize(5);
         assertThat((List<?>) canonical.get("checks")).isEmpty();
         assertThat(before.path("title").asString()).isNotEqualTo("Parabel"); // The stored version is untouched.
         // A patch cannot smuggle in what a scene may not contain.

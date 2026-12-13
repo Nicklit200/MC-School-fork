@@ -1,0 +1,169 @@
+{
+ "title": "Ромб",
+ "language": "ru",
+ "goal": "Увидеть, что у ромба все стороны равны при любом повороте",
+ "hint": "Поверни ромб и измени диагонали",
+ "look": {
+  "theme": "chalk",
+  "accent": "yellow"
+ },
+ "view": {
+  "xMin": -6,
+  "xMax": 6,
+  "yMin": -5,
+  "yMax": 5,
+  "equal": false,
+  "axes": false,
+  "grid": false
+ },
+ "vars": [
+  {
+   "name": "w",
+   "label": "Поворот",
+   "value": 0,
+   "min": 0,
+   "max": 360,
+   "step": 1,
+   "control": "slider",
+   "options": [],
+   "animate": 8
+  },
+  {
+   "name": "p",
+   "label": "Полудиагональ p",
+   "value": 3,
+   "min": 1,
+   "max": 4,
+   "step": 0.5,
+   "control": "slider",
+   "options": [],
+   "animate": null
+  },
+  {
+   "name": "q",
+   "label": "Полудиагональ q",
+   "value": 2,
+   "min": 1,
+   "max": 4,
+   "step": 0.5,
+   "control": "slider",
+   "options": [],
+   "animate": null
+  }
+ ],
+ "defs": [
+  {
+   "name": "side",
+   "expr": "sqrt(p^2+q^2)"
+  }
+ ],
+ "items": [
+  {
+   "type": "polygon",
+   "points": [
+    {
+     "x": "p",
+     "y": "0"
+    },
+    {
+     "x": "0",
+     "y": "q"
+    },
+    {
+     "x": "-p",
+     "y": "0"
+    },
+    {
+     "x": "0",
+     "y": "-q"
+    }
+   ],
+   "fill": "yellow",
+   "opacity": "0.25",
+   "style": "bold",
+   "show": null,
+   "repeat": null,
+   "turn": {
+    "angle": "w",
+    "x": "0",
+    "y": "0"
+   },
+   "color": "yellow"
+  },
+  {
+   "type": "line",
+   "x1": "-p",
+   "y1": "0",
+   "x2": "p",
+   "y2": "0",
+   "arrow": "none",
+   "fill": null,
+   "opacity": null,
+   "style": "dashed",
+   "show": null,
+   "repeat": null,
+   "turn": {
+    "angle": "w",
+    "x": "0",
+    "y": "0"
+   },
+   "color": "blue"
+  },
+  {
+   "type": "line",
+   "x1": "0",
+   "y1": "-q",
+   "x2": "0",
+   "y2": "q",
+   "arrow": "none",
+   "fill": null,
+   "opacity": null,
+   "style": "dashed",
+   "show": null,
+   "repeat": null,
+   "turn": {
+    "angle": "w",
+    "x": "0",
+    "y": "0"
+   },
+   "color": "orange"
+  },
+  {
+   "type": "ngon",
+   "x": "0",
+   "y": "0",
+   "r": "0.5",
+   "n": "4",
+   "angle": "0",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "show": "0",
+   "repeat": null,
+   "turn": {
+    "angle": "w",
+    "x": "0",
+    "y": "0"
+   },
+   "color": "teal"
+  },
+  {
+   "type": "text",
+   "x": "0",
+   "y": "-4.3",
+   "text": "Сторона = [[side|2]] (все четыре равны)",
+   "size": "m",
+   "anchor": "middle",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "show": null,
+   "repeat": null,
+   "turn": null,
+   "color": "ink"
+  }
+ ],
+ "buttons": [],
+ "steps": [],
+ "checks": []
+}

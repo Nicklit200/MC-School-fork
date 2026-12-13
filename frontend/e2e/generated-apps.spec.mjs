@@ -331,12 +331,17 @@ test.describe('Kolyn Quick scenes: declarative data drawn by the trusted engine'
   test('a slider redraws the plot and the formula from the same state, and a button animates back', async ({ page }) => {
     const app = await single(page, 'scene-parabola');
     await expect(app.locator('.ks-tex .katex')).toContainText('1x');
+    // The area item fills between the curve and its base: with a = 1, b = 0 on [-1, 1] no vertex lies below the x axis.
+    const axisY = Number(await app.locator('.ks-stage svg line[stroke-width="1.5"]').first().getAttribute('y1'));
+    const region = (await app.locator('.ks-stage svg polygon[stroke="none"]').first().getAttribute('points')).split(' ').map(pair => Number(pair.split(',')[1]));
+    expect(region.length).toBeGreaterThan(200);
+    expect(Math.max(...region)).toBeLessThanOrEqual(axisY + 0.2);
     const before = await app.locator('.ks-stage svg path').first().getAttribute('d');
     await app.locator('input[type=range]').first().fill('-2');
     await expect.poll(async () => (await state(page)).a).toBe(-2);
     await expect(app.locator('.ks-tex .katex')).toContainText('2x');
     expect(await app.locator('.ks-stage svg path').first().getAttribute('d')).not.toBe(before);
-    await expect(app.locator('.ks-stage svg path').first()).toHaveAttribute('stroke', '#d64545'); // a < 0 switches the colour expression
+    await expect(app.locator('.ks-stage svg path').first()).toHaveAttribute('stroke', '#ff7b7b'); // a < 0 switches the colour expression (red of the night theme)
     await app.getByRole('button', { name: 'a = 1, b = 0' }).click();
     await expect.poll(async () => (await state(page)).a).toBe(1);
     await app.getByRole('button', { name: 'Пуск' }).click();
@@ -346,7 +351,7 @@ test.describe('Kolyn Quick scenes: declarative data drawn by the trusted engine'
   test('a point is dragged with the pointer, a toggle reveals, and a check never shows the answer', async ({ page }) => {
     const app = await single(page, 'scene-numberline');
     const frame = page.locator('iframe.generated-app__frame');
-    const handle = app.locator('.ks-stage svg circle[r="8"]');
+    const handle = app.locator('.ks-stage svg circle[r="9"]');
     const from = await handle.boundingBox();
     const box = await frame.boundingBox();
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -374,13 +379,30 @@ test.describe('Kolyn Quick scenes: declarative data drawn by the trusted engine'
     await expect.poll(async () => (await state(page)).jump).toBe(5);
   });
 
+  test('a turned rhombus keeps four equal sides at every angle and a regular polygon is exact', async ({ page }) => {
+    const app = await single(page, 'scene-rhombus');
+    await expect(app.locator('.ks-stage')).toHaveAttribute('data-theme', 'chalk');
+    const sides = async () => {
+      const points = (await app.locator('.ks-stage svg polygon').first().getAttribute('points')).split(' ').map(pair => pair.split(',').map(Number));
+      return points.map((point, index) => Math.hypot(point[0] - points[(index + 1) % 4][0], point[1] - points[(index + 1) % 4][1]));
+    };
+    for (const angle of ['0', '37', '215']) {
+      await app.locator('input[type=range]').first().fill(angle);
+      await expect.poll(async () => (await state(page)).w).toBe(Number(angle));
+      await expect.poll(async () => { const lengths = await sides(); return Math.max(...lengths) - Math.min(...lengths); }).toBeLessThan(0.5);
+    }
+    // The scene asks for stretched axes; the server would force equal ones, and the fixture mirrors that for shapes.
+    const lengths = await sides();
+    expect(lengths[0]).toBeGreaterThan(40);
+  });
+
   test('steps reveal objects one by one and repeated objects follow a variable', async ({ page }) => {
     const area = await single(page, 'scene-area');
     await expect(area.locator('.ks-stage svg rect')).toHaveCount(1);
     for (let step = 1; step <= 3; step++) { await area.getByRole('button', { name: 'Дальше' }).click(); await expect(area.locator('.ks-stage svg rect')).toHaveCount(step + 1); }
     await area.getByRole('button', { name: 'Дальше' }).click();
     await expect(area.locator('.ks-tex .katex')).toContainText('888');
-    expect((await state(page)).step).toBe(4);
+    await expect.poll(async () => (await state(page)).step).toBe(4);
     await area.locator('input[type=number]').first().fill('25');
     await area.locator('input[type=number]').first().blur();
     await expect(area.locator('.ks-tex .katex')).toContainText('925');

@@ -26,6 +26,8 @@ public final class KolinQuickSceneSpec {
     public static final int MAX_VARS = 12, MAX_DEFS = 24, MAX_ITEMS = 60, MAX_BUTTONS = 6, MAX_STEPS = 10, MAX_CHECKS = 4;
     public static final int MAX_EXPRESSION = 200, MAX_NODES = 120, MAX_DEPTH = 24, MAX_REPEAT = 400, MAX_SCENE_CHARS = 40_000, MAX_PATCH_OPS = 24;
     private static final ObjectMapper JSON = new ObjectMapper();
+    /** Stage looks the engine knows. A scene stored before looks existed has none and is drawn as "light". */
+    public static final List<String> THEMES = List.of("light", "paper", "sky", "night", "chalk");
     public static final List<String> COLORS = List.of("blue", "orange", "green", "purple", "yellow", "red", "teal", "pink", "gray", "ink");
     /** name -> {minimum arguments, maximum arguments}. Must match kolyn-scene.js. */
     private static final Map<String,int[]> FUNCTIONS = functions();
@@ -33,7 +35,7 @@ public final class KolinQuickSceneSpec {
     private static final Set<String> FORBIDDEN_NAMES = Set.of("constructor", "prototype", "toString", "valueOf", "hasOwnProperty", "none");
     private static final Pattern NAME = Pattern.compile("^[a-z][A-Za-z0-9_]{0,15}$");
     private static final Pattern INTERPOLATION = Pattern.compile("\\[\\[([^\\]|]{1,200})(?:\\|(\\d))?\\]\\]");
-    private static final List<String> TYPES = List.of("point", "line", "rect", "circle", "sector", "polygon", "plot", "curve", "numberline", "text", "formula");
+    private static final List<String> TYPES = List.of("point", "line", "rect", "circle", "sector", "polygon", "ngon", "area", "plot", "curve", "numberline", "text", "formula");
 
     private static Map<String,int[]> functions() {
         var map = new LinkedHashMap<String,int[]>();
@@ -64,7 +66,8 @@ public final class KolinQuickSceneSpec {
         entries.addAll(List.of(own));
         entries.addAll(List.of("color", expression(), "fill", optional(expression()), "opacity", optional(expression()),
                 "style", choice("solid", "dashed", "thin", "bold"), "show", optional(expression()),
-                "repeat", optional(object("n", expression(), "m", optional(expression())))));
+                "repeat", optional(object("n", expression(), "m", optional(expression()))),
+                "turn", optional(object("angle", expression(), "x", expression(), "y", expression()))));
         return object(entries.toArray());
     }
 
@@ -79,6 +82,8 @@ public final class KolinQuickSceneSpec {
                 item("circle", "x", e, "y", e, "r", e),
                 item("sector", "x", e, "y", e, "r", e, "from", e, "to", e),
                 item("polygon", "points", list(object("x", e, "y", e), 40)),
+                item("ngon", "x", e, "y", e, "r", e, "n", e, "angle", e),
+                item("area", "expr", e, "base", e, "from", e, "to", e),
                 item("plot", "expr", e),
                 item("curve", "x", e, "y", e, "from", e, "to", e),
                 item("numberline", "y", e, "from", e, "to", e, "step", e),
@@ -86,6 +91,7 @@ public final class KolinQuickSceneSpec {
                 item("formula", "x", e, "y", e, "tex", text(300), "size", size, "anchor", anchor));
         return object(
                 "title", text(80), "language", choice("ru", "de", "en"), "goal", text(300), "hint", text(200),
+                "look", object("theme", choice(THEMES.toArray(String[]::new)), "accent", choice("blue", "orange", "green", "purple", "yellow", "red", "teal", "pink")),
                 "view", object("xMin", number(), "xMax", number(), "yMin", number(), "yMax", number(), "equal", bool(), "axes", bool(), "grid", bool()),
                 "vars", list(object("name", text(16), "label", text(40), "value", number(), "min", number(), "max", number(), "step", number(),
                         "control", choice("slider", "stepper", "input", "toggle", "choice", "hidden"),
@@ -129,25 +135,53 @@ public final class KolinQuickSceneSpec {
 
             СЦЕНА
             Сцена это данные. Движок сам рисует, считает и оформляет: не описывай стили, шрифты и вёрстку.
+            - look: внешний вид сцены. Выбирай его под тему и настроение, не ставь одно и то же каждый раз.
+              theme: light (чистый белый лист: арифметика, дроби, площади), paper (тёплая тетрадь в точку: построения,
+              пошаговые решения), sky (мягкий цветной фон: проценты, задачи из жизни, младшие классы),
+              night (тёмный фон со светящимися линиями: графики функций, движение, тригонометрия),
+              chalk (школьная доска с мелом: геометрия, доказательства, формулы).
+              accent: главный цвет кнопок и ползунков (blue, orange, green, purple, yellow, red, teal, pink):
+              бери цвет главного объекта сцены. Если преподаватель просит другой стиль или фон, меняй look.
             - view: окно мировых координат (ось y вверх). equal=true сохраняет пропорции (геометрия, круги),
               equal=false растягивает оси (графики). axes и grid включают оси и сетку с подписями.
               Оставляй поля: объекты и подписи не должны касаться края окна.
+              Фигуры (многоугольники, круги, секторы) всегда с equal=true, иначе они искажаются. Для чистой геометрии
+              не включай axes и grid, если о координатах не просили: оси мешают смотреть на фигуру.
+              Координаты вершин считай точно по свойствам фигуры: у ромба все четыре стороны равны (вершины
+              (±p, 0) и (0, ±q) или сторона s и угол), у квадрата равны стороны и углы прямые, правильный n-угольник
+              строится через cosd и sind с шагом 360/n. Перед ответом проверь длины сторон по координатам.
             - vars: переменные состояния (их видят и преподаватель, и ученик). control: slider, stepper (кнопки − +),
               input (поле числа), toggle (0 или 1), choice (варианты из options), hidden (без элемента управления:
               для перетаскиваемых точек и кнопок). animate: число секунд, если у ползунка нужна кнопка «Пуск», иначе null.
               Имена: латиница с маленькой буквы, до 16 символов. Нельзя: x, t, i, j, e, pi, step, имена функций и цветов.
               Обычно 1-4 видимых элемента управления.
+            - Движение и физика: заведи var времени t (slider с animate, min 0) и задавай положения формулами от t
+              (падение: y = h - g*t^2/2; бросок, равномерное движение, колебание через sind/cosd). Предметы рисуй
+              простыми фигурами (яблоко это круг, машина это прямоугольник), силы и скорости стрелками
+              (line с arrow=end) с подписями. Так собирается любая просьба: из фигур, стрелок, подписей и формул.
             - defs: вычисляемые значения по порядку (каждое может использовать vars и предыдущие defs).
             - items: что нарисовано, в порядке слоёв. Все числовые поля это ВЫРАЖЕНИЯ-строки.
               point (x,y; dragX и dragY: имена vars, которые меняет перетаскивание, или null; label),
               line (x1,y1,x2,y2, arrow), rect (x,y левый нижний угол; w,h), circle (x,y,r),
               sector (x,y,r, from,to в градусах против часовой стрелки), polygon (points),
+              ngon (x,y центр, r радиус до вершины, n число сторон, angle направление первой вершины в градусах:
+              правильный многоугольник, стороны равны по построению; квадрат это n=4, angle=45; ромб с равными
+              диагоналями это n=4, angle=0),
+              area (expr и base: функции от x, from, to: закрашенная область между графиком expr и линией base,
+              обычно base="0"; так показывают площадь под графиком и интеграл),
               plot (expr: функция от x), curve (x и y как функции параметра t от from до to),
               numberline (y, from, to, step: числовая прямая с делениями и подписями),
               text (text с подстановками), formula (tex: LaTeX с подстановками, рисуется KaTeX).
+              У rect точка (x, y) это всегда левый НИЖНИЙ угол, ось y направлена вверх, h откладывается вверх.
+              Столбик от оси до графика f в точке c: y="0", h="f(c)" (не y="f(c)"). Столбики под графиком должны
+              стоять на оси и доходить до графика, а не висеть над ним.
+              Подписи и формулы не накладывай друг на друга и на фигуры: разноси их по y минимум на высоту строки.
               Общие поля: color и fill: выражение с именем цвета (blue, orange, green, purple, yellow, red, teal, pink,
               gray, ink), можно условное: "a>0 ? green : red". fill=null означает без заливки. opacity: 0..1 или null.
               style: solid, dashed, thin, bold. show: условие видимости или null.
+              turn: {angle, x, y} поворачивает объект на angle градусов вокруг точки (x, y) или null. Если фигуру
+              просят вращать, заведи var угла (slider от 0 до 360, можно animate) и поставь его в turn.angle:
+              длины сторон при этом не меняются. Вершины перетаскиваемых точек той же фигуры поворачивай тем же turn.
               repeat: {n, m} повторяет объект n раз (и m раз по второму индексу, m может быть null); внутри доступны
               индексы i (0..n-1) и j (0..m-1). Так рисуются ряды, сетки клеток, секторы, деления.
             - Подстановки в text, tex, label и steps: [[выражение]] или [[выражение|знаков]], например
@@ -356,6 +390,10 @@ public final class KolinQuickSceneSpec {
         out.put("title", check.template(scene.path("title"), 80, true, "title"));
         out.put("language", List.of("ru", "de", "en").contains(language) ? language : "ru");
         out.put("goal", check.template(scene.path("goal"), 300, false, "goal"));
+        // Presentation only: an unknown or missing look falls back instead of failing the scene.
+        String themeName = scene.path("look").path("theme").asString(""), accent = scene.path("look").path("accent").asString("");
+        out.put("look", Map.of("theme", THEMES.contains(themeName) ? themeName : "light",
+                "accent", COLORS.indexOf(accent) >= 0 && COLORS.indexOf(accent) < 8 ? accent : "blue"));
         out.put("view", view); out.put("vars", vars);
 
         var defs = new ArrayList<Map<String,Object>>();
@@ -404,6 +442,8 @@ public final class KolinQuickSceneSpec {
                             points.add(Map.of("x", check.expression(point.path("x"), path + ".points.x"), "y", check.expression(point.path("y"), path + ".points.y")));
                         entry.put("points", points);
                     }
+                    case "ngon" -> expressions(check, item, entry, path, "x", "y", "r", "n", "angle");
+                    case "area" -> expressions(check, item, entry, path, "expr", "base", "from", "to");
                     case "plot" -> expressions(check, item, entry, path, "expr");
                     case "curve" -> expressions(check, item, entry, path, "x", "y", "from", "to");
                     case "numberline" -> expressions(check, item, entry, path, "y", "from", "to", "step");
@@ -427,9 +467,20 @@ public final class KolinQuickSceneSpec {
                     loop.put("m", check.optionalExpression(repeat.path("m"), path + ".repeat.m"));
                     entry.put("repeat", loop);
                 } else entry.put("repeat", null);
+                JsonNode turn = item.path("turn");
+                if (turn.isObject()) {
+                    var spin = new LinkedHashMap<String,Object>();
+                    for (String field : List.of("angle", "x", "y")) spin.put(field, check.expression(turn.path(field), path + ".turn." + field));
+                    entry.put("turn", spin);
+                } else entry.put("turn", null);
                 items.add(entry);
             }
         }
+        // A shape drawn with stretched axes is no longer the shape that was asked for: a rhombus with equal sides
+        // comes out lopsided, a circle becomes an oval. Without a function plot there is nothing to stretch for.
+        boolean shape = items.stream().anyMatch(entry -> List.of("polygon", "circle", "sector", "ngon").contains(entry.get("type")) || entry.get("turn") != null);
+        boolean plot = items.stream().anyMatch(entry -> "plot".equals(entry.get("type")));
+        if (shape && !plot) view.put("equal", true);
         out.put("items", items);
 
         var buttons = new ArrayList<Map<String,Object>>();
