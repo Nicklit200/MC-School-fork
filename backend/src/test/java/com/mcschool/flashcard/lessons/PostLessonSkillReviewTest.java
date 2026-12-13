@@ -3,11 +3,83 @@ package com.mcschool.flashcard.lessons;
 import com.mcschool.flashcard.skills.SkillBoardService;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.ObjectMapper;
+import com.mcschool.flashcard.auth.AuthenticatedUser;
+import com.mcschool.flashcard.groups.StudentGroupMemberRepository;
+import com.mcschool.flashcard.liveclasses.OnlineClass;
+import com.mcschool.flashcard.liveclasses.OnlineClassAccessService;
+import com.mcschool.flashcard.liveclasses.OnlineClassRepository;
+import com.mcschool.flashcard.liveclasses.OnlineClassStatus;
+import com.mcschool.flashcard.skills.SkillEvidenceService;
+import com.mcschool.flashcard.skills.SkillMasteryService;
+import com.mcschool.flashcard.users.Role;
+import com.mcschool.flashcard.users.UserRepository;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PostLessonSkillReviewTest {
+    @Test
+    void retryOnlyResumesFailedOwnedEndedClassWithoutDeletingResults() {
+        JdbcTemplate jdbc=mock(JdbcTemplate.class);
+        OnlineClassAccessService access=mock(OnlineClassAccessService.class);
+        var service=new PostLessonSkillReviewService(jdbc,new ObjectMapper(),
+                mock(PlatformTransactionManager.class),mock(OnlineClassRepository.class),access,
+                mock(LessonParticipantsService.class),mock(StudentGroupMemberRepository.class),
+                mock(UserRepository.class),mock(SkillBoardService.class),mock(SkillMasteryService.class),
+                mock(SkillEvidenceService.class),mock(LessonPreparationRepository.class),
+                mock(PostLessonSkillAnalysisService.class));
+        UUID classId=UUID.randomUUID();
+        var teacher=new AuthenticatedUser(UUID.randomUUID(),null,Role.TEACHER);
+        var room=mock(OnlineClass.class);
+        try {
+            when(access.requireHost(teacher,classId)).thenThrow(
+                    new ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
+            assertThatThrownBy(()->service.retry(teacher,classId)).hasMessageContaining("404");
+            verifyNoInteractions(jdbc);
+            doReturn(room).when(access).requireHost(teacher,classId);
+            assertThatThrownBy(()->service.retry(teacher,classId)).hasMessageContaining("409");
+            verifyNoInteractions(jdbc);
+            when(room.getStatus()).thenReturn(OnlineClassStatus.ENDED);
+            when(jdbc.update(anyString(),eq(classId),eq(teacher.id()))).thenReturn(1,0);
+            assertThat(service.retry(teacher,classId)).containsEntry("state","QUEUED");
+            assertThatThrownBy(()->service.retry(teacher,classId)).hasMessageContaining("409");
+            verify(jdbc,times(2)).update(argThat(sql->sql.contains("state='FAILED'")
+                    && sql.contains("teacher_id=?") && sql.contains("attempts=0")
+                    && !sql.contains("DELETE") && !sql.contains("roster_json")),
+                    eq(classId),eq(teacher.id()));
+            verifyNoMoreInteractions(jdbc);
+        } finally { service.close(); }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void outputExhaustionRetriesOnceButDoesNotLoop() throws Exception {
+        HttpClient http=mock(HttpClient.class);
+        HttpResponse<String> limited=mock(HttpResponse.class);
+        HttpResponse<String> done=mock(HttpResponse.class);
+        when(limited.statusCode()).thenReturn(200);
+        when(limited.body()).thenReturn("{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"max_output_tokens\"}}");
+        when(done.statusCode()).thenReturn(200);
+        when(done.body()).thenReturn("{\"status\":\"completed\"}");
+        when(http.send(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+                .thenReturn(limited,done,limited,limited);
+        var analyzer=new PostLessonSkillAnalysisService("test-key","test-model",new ObjectMapper(),http);
+        assertThat(analyzer.requestAnalysis(Map.of("model","test-model"))).containsEntry("status","completed");
+        assertThatThrownBy(()->analyzer.requestAnalysis(Map.of("model","test-model")))
+                .hasMessage("SKILL_REVIEW_AI_OUTPUT_LIMIT");
+        verify(http,times(4)).send(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+    }
+
     private static SkillBoardService.Node allowed() {
         return new SkillBoardService.Node("skill-fractions","skill","Дроби",
                 "Brüche","Сложение дробей","1/4+1/6","Math 6",

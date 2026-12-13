@@ -124,6 +124,29 @@ class McpSiteFunctionsServiceTest {
     }
 
     @Test
+    void failedSkillReviewRetryUsesTheConfirmedTeacherScopedCatalog() {
+        UUID classId=UUID.randomUUID();
+        var controller=mock(PostLessonSkillReviewController.class);
+        when(context.getBean(PostLessonSkillReviewController.class)).thenReturn(controller);
+        when(controller.retry(teacher,classId)).thenReturn(Map.of("state","QUEUED"));
+        Map<?,?> catalog=(Map<?,?>)service.call("list_site_functions",
+                Map.of("domain","post_lesson_skill_review"),oauth,false);
+        assertThat(catalog.get("total")).isEqualTo(2);
+        Map<?,?> schema=(Map<?,?>)service.call("get_site_function",
+                Map.of("functionId","post_lesson_skill_review.retry"),oauth,false);
+        assertThat(schema.get("readOnly")).isEqualTo(false);
+        assertThat(schema.get("adminRequiresTeacherId")).isEqualTo(true);
+        assertThat(schema.get("classroomFeatureGate")).isEqualTo(true);
+        var arguments=Map.<String,Object>of("classId",classId.toString());
+        assertThatThrownBy(()->service.call("execute_site_function",
+                Map.of("functionId","post_lesson_skill_review.retry","arguments",arguments,
+                        "idempotencyKey","skill-retry-unconfirmed"),oauth,false)).hasMessageContaining("400");
+        verifyNoInteractions(controller);
+        assertThat(write("post_lesson_skill_review.retry",arguments)).isEqualTo(Map.of("state","QUEUED"));
+        verify(controller).retry(teacher,classId);
+    }
+
+    @Test
     void teacherCatalogFiltersAdministrativeFunctionsAndReturnsDiscoverableSchema() {
         Map<?, ?> catalog = (Map<?, ?>) service.call("list_site_functions", Map.of("domain", "teachers"), oauth, false);
         assertThat(catalog.get("total")).isEqualTo(0);

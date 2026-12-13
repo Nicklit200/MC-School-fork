@@ -86,6 +86,9 @@ final class McpSiteFunctionRegistry {
                 "list add remove transfer");
         add(functions, "post_lesson_homework", PostLessonHomeworkController.class, Scope.TEACHER,
                 "recipients queue status retry");
+        // Queue-only DB mutation; the durable receipt and retry state commit together.
+        add(functions, "post_lesson_skill_review", PostLessonSkillReviewController.class, Scope.TEACHER,
+                "status retry");
         add(functions, "lesson_preparation", LessonPreparationController.class, Scope.TEACHER,
                 "get update uploadWorkbook appendWorkbook workbook uploadAnswers uploadTranscript transcript answers archiveToDrive assignHomeworkSeries");
         add(functions, "lesson_transcripts", LessonTranscriptController.class, Scope.TEACHER, "get");
@@ -178,7 +181,8 @@ final class McpSiteFunctionRegistry {
                     || (controller == AdminLessonManagementController.class && name.equals("preparation"))) readOnly = false;
             functions.add(new Function(domain + "." + name, domain, controller, method, scope, readOnly,
                     method.isAnnotationPresent(DeleteMapping.class) || DESTRUCTIVE.contains(name),
-                    domain.equals("lesson_board") || domain.equals("notebook_camera") || domain.equals("online_classes") || domain.equals("class_documents"),
+                    domain.equals("lesson_board") || domain.equals("notebook_camera") || domain.equals("online_classes") || domain.equals("class_documents")
+                            || domain.equals("post_lesson_skill_review"),
                     EXTERNAL_EFFECTS.contains(domain + "." + name),
                     preferred(domain)));
         }

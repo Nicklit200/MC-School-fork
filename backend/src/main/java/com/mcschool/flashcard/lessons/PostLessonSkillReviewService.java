@@ -240,6 +240,31 @@ public class PostLessonSkillReviewService {
         return status;
     }
 
+    /**
+     * Explicit staff retry of a failed automatic review. Keep the historical
+     * roster and all committed pupil results/evidence. The worker skips pupils
+     * already processed at the current analysis version. A single conditional
+     * update prevents concurrent retries and cannot reset an active job.
+     */
+    @Transactional
+    public Map<String,Object> retry(AuthenticatedUser teacher,UUID classId) {
+        OnlineClass room=classAccess.requireHost(teacher,classId);
+        if(room.getStatus()!=OnlineClassStatus.ENDED || room.isTeacherOnly())
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,"Finish the online lesson first");
+        int changed=jdbc.update("""
+            UPDATE post_lesson_skill_review_jobs
+            SET state='QUEUED',attempts=0,failure_code=NULL,worker_id=NULL,
+                lease_until=NULL,finished_at=NULL,updated_at=now()
+            WHERE class_id=? AND teacher_id=? AND state='FAILED'
+            """,classId,teacher.id());
+        if(changed!=1)
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,"Only a failed skill review can be retried");
+        LOG.info("Skill review explicitly requeued class={}",classId);
+        return Map.of("classId",classId.toString(),"state","QUEUED");
+    }
+
     /** Manual report selection uses the historical class roster, never arbitrary pupil IDs. */
     @Transactional(readOnly=true)
     public List<ReportRecipient> previewRecipients(AuthenticatedUser teacher,UUID classId) {
