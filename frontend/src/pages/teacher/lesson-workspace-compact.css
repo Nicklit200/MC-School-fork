@@ -599,3 +599,33 @@
 .morning-homework-name:hover, .morning-homework-name:focus-visible { color:var(--accent,#c2410c); text-decoration:underline; }
 .teacher-shell dialog.workspace-homework-dialog.workspace-calendar-dialog { width:min(920px,calc(100% - 30px)); }
 .workspace-calendar-dialog__more { margin:14px 0 0; font-size:.9rem; }
+
+/* The pupil's calendar over the lesson page fits the window without scrolling:
+   day cells take the height the window leaves, a day shows its number and
+   short marks on one line, and the chosen day's details sit in a side column
+   that scrolls on its own when a day has many items. */
+@media (min-width: 860px) {
+  .teacher-shell dialog.workspace-homework-dialog.workspace-calendar-dialog { width:min(1120px,calc(100% - 30px)); padding:18px 20px; overflow:hidden; }
+  .workspace-calendar-dialog .workspace-dialog-heading { margin-bottom:8px; }
+  .workspace-calendar-dialog .homework-calendar { display:grid; grid-template-columns:minmax(0,1fr) 270px; column-gap:18px; padding:14px; }
+  .workspace-calendar-dialog .homework-calendar > * { grid-column:1; }
+  .workspace-calendar-dialog .homework-calendar__toolbar { margin-bottom:10px; }
+  .workspace-calendar-dialog .homework-calendar__summary { margin-bottom:8px; }
+  .workspace-calendar-dialog .homework-calendar__summary-item { padding:7px 12px; }
+  .workspace-calendar-dialog .homework-calendar__pending-legend,
+  .workspace-calendar-dialog .homework-calendar__lesson-legend { margin-block:0 6px; }
+  .workspace-calendar-dialog .homework-calendar__weekdays { margin-bottom:5px; }
+  .workspace-calendar-dialog .homework-calendar__grid { gap:6px; }
+  .workspace-calendar-dialog .homework-calendar__day { flex-direction:row; flex-wrap:wrap; align-items:center; align-content:flex-start; gap:4px; padding:6px;
+    min-height:clamp(40px, calc((90dvh - 350px) / 6 - 6px), 84px); }
+  .workspace-calendar-dialog .homework-calendar__marks { flex-direction:row; flex-wrap:wrap; width:auto; }
+  .workspace-calendar-dialog .homework-calendar__status-text { display:none; }
+  .workspace-calendar-dialog .homework-calendar__mark { align-items:center; padding:1px 5px; }
+  .workspace-calendar-dialog .homework-calendar__grid .homework-calendar__lesson-tile { flex-basis:24px; width:24px; padding:1px; }
+  .workspace-calendar-dialog .homework-calendar__details { grid-column:2; grid-row:1 / span 9; align-self:stretch; min-height:0; max-height:calc(90dvh - 150px); overflow:auto;
+    margin:0; padding:0 0 0 16px; border-top:0; border-left:1px solid var(--border); }
+  .workspace-calendar-dialog .homework-history-row { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; align-items:start; }
+  .workspace-calendar-dialog .homework-history-row > * { grid-column:1; min-width:0; justify-self:start; max-width:100%; }
+  .workspace-calendar-dialog .homework-history-name { overflow-wrap:anywhere; white-space:normal; }
+  .workspace-calendar-dialog__more { margin-top:8px; }
+}
