@@ -3,6 +3,10 @@
  "language": "ru",
  "goal": "Разложить умножение на четыре простых произведения",
  "hint": "",
+ "look": {
+  "theme": "paper",
+  "accent": "blue"
+ },
  "view": {
   "xMin": -6,
   "xMax": 46,

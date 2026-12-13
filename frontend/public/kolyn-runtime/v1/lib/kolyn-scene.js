@@ -9,6 +9,17 @@
 (() => {
   'use strict';
   const PALETTE = ['#2763d1', '#e8590c', '#1f9d61', '#9c36b5', '#e0a800', '#d64545', '#0c8599', '#d6336c', '#6c7e99', '#1d2733'];
+  // Stage looks. The model picks one per scene; every colour an item names is taken from the theme's palette.
+  const THEMES = {
+    light: { stage: '#ffffff', ink: '#1d2733', muted: '#6c7e99', grid: '#e9eef6', axis: '#8a97ab', halo: '#ffffff', palette: PALETTE },
+    paper: { stage: 'radial-gradient(circle,#e3d6bf 1px,transparent 1.4px) 0 0/22px 22px,#fbf6ea', ink: '#2b2620', muted: '#857a69', grid: '#e9dfcc', axis: '#9a8f7c', halo: '#fbf6ea',
+      palette: ['#2a5db8', '#d9541a', '#2a8a55', '#8a3aa6', '#c99400', '#c43d3d', '#0d7f8f', '#c7336a', '#857a69', '#2b2620'] },
+    sky: { stage: 'linear-gradient(165deg,var(--ks-soft) 0%,#ffffff 62%)', ink: '#1d2733', muted: '#6c7e99', grid: 'rgba(29,39,51,.07)', axis: '#8a97ab', halo: '#ffffff', palette: PALETTE },
+    night: { stage: 'radial-gradient(120% 90% at 50% 0%,#1c2a4a 0%,#0e1628 70%)', ink: '#f1f5f9', muted: '#94a3b8', grid: 'rgba(255,255,255,.08)', axis: 'rgba(255,255,255,.45)', halo: '#111a2e',
+      palette: ['#6ea8ff', '#ff9a5c', '#4ade80', '#c995f5', '#fcd34d', '#ff7b7b', '#3fd0e0', '#ff7eb6', '#94a3b8', '#f1f5f9'] },
+    chalk: { stage: 'radial-gradient(130% 100% at 30% 0%,#2a5f4e 0%,#1c4034 75%)', ink: '#f6f3e6', muted: '#b9cfc4', grid: 'rgba(255,255,255,.09)', axis: 'rgba(255,255,255,.5)', halo: '#214a3c',
+      palette: ['#9cc9ff', '#ffb98a', '#b4f0b0', '#e0b8f5', '#ffe58a', '#ff9c9c', '#9ae6e6', '#ffb3d1', '#c5d1c9', '#f6f3e6'] }
+  };
   const COLORS = ['blue', 'orange', 'green', 'purple', 'yellow', 'red', 'teal', 'pink', 'gray', 'ink'];
   const LIMITS = { expr: 200, nodes: 120, depth: 24, repeat: 400, instances: 1500, samples: 240 };
   const WORDS = {
@@ -128,34 +139,56 @@
   };
 
   const STYLE = `
-.ks{height:100%;display:flex;flex-direction:column;gap:8px;font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;color:#1d2733}
+.ks{--ks-accent:#2763d1;--ks-soft:#e9f0fc;height:100%;display:flex;flex-direction:column;gap:10px;font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;color:#1d2733;-webkit-tap-highlight-color:transparent}
 .ks-hint{margin:0;color:#6c7e99;font-size:14px;text-align:center}
-.ks-stage{position:relative;flex:1 1 0;min-height:120px;border-radius:16px;background:#fbfcfe;overflow:hidden}
+.ks-stage{position:relative;flex:1 1 0;min-height:120px;border-radius:20px;background:#fff;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(29,39,51,.07),0 1px 2px rgba(29,39,51,.04),0 8px 24px -12px rgba(29,39,51,.18);animation:ks-in .35s ease-out both}
+.ks-stage.is-dark{box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 10px 28px -12px rgba(14,22,40,.55)}
 .ks-stage svg{position:absolute;inset:0;width:100%;height:100%;display:block;max-width:none}
 .ks-stage.is-drag svg{touch-action:none;cursor:grab}
+.ks-stage.is-dark svg .ks-glow{filter:drop-shadow(0 0 5px currentColor)}
+.ks-pulse{transform-box:fill-box;transform-origin:center;animation:ks-pulse 1.8s ease-in-out infinite}
 .ks-tex{position:absolute;inset:0;pointer-events:none}
 .ks-tex>div{position:absolute;white-space:nowrap}
-.ks-step{display:flex;align-items:center;gap:10px}
-.ks-step p{flex:1;margin:0;font-size:16px;text-align:center}
-.ks-step small{color:#6c7e99;min-width:34px;text-align:center}
-.ks-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:6px 18px;align-items:center}
+.ks-step{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:16px;background:var(--ks-soft)}
+.ks-step-body{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px}
+.ks-step p{margin:0;font-size:16px;font-weight:500;text-align:center}
+.ks-dots{display:flex;gap:5px}
+.ks-dots i{width:6px;height:6px;border-radius:3px;background:rgba(29,39,51,.18);transition:width .2s,background .2s}
+.ks-dots i.is-on{width:18px;background:var(--ks-accent)}
+.ks-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:4px 18px;align-items:center}
 .ks-row{display:flex;align-items:center;gap:10px;min-height:44px}
 .ks-row label{flex:0 0 auto;font-weight:600;white-space:nowrap}
-.ks-row output{flex:0 0 auto;min-width:44px;text-align:right;font-variant-numeric:tabular-nums;color:#2763d1;font-weight:600}
-.ks-row input[type=range]{flex:1 1 60px;min-width:60px;margin:0}
+.ks-row output{flex:0 0 auto;min-width:48px;padding:3px 8px;border-radius:9px;background:var(--ks-soft);text-align:center;font-variant-numeric:tabular-nums;color:var(--ks-accent);font-weight:700}
+.ks-row input[type=range]{flex:1 1 60px;min-width:60px;margin:0;height:36px;background:transparent;appearance:none;-webkit-appearance:none;--p:50%}
+.ks-row input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--ks-accent) var(--p),#dfe5ee var(--p))}
+.ks-row input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--ks-accent) var(--p),#dfe5ee var(--p))}
+.ks-row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 1px rgba(29,39,51,.08),0 2px 6px rgba(29,39,51,.28)}
+.ks-row input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 1px rgba(29,39,51,.08),0 2px 6px rgba(29,39,51,.28)}
+.ks-row input[type=range]:active::-webkit-slider-thumb{transform:scale(1.12)}
+.ks input[type=number],.ks input[type=text]{min-height:40px;padding:6px 10px;border:1.5px solid #dfe5ee;border-radius:12px;background:#fff;color:inherit;font:inherit;font-weight:600;text-align:center;outline:none;transition:border-color .15s,box-shadow .15s}
+.ks input[type=number]:focus,.ks input[type=text]:focus{border-color:var(--ks-accent);box-shadow:0 0 0 3px var(--ks-soft)}
 .ks-row input[type=number]{width:96px}
-.ks button{min-height:40px;padding:6px 14px;border:0;border-radius:12px;background:#eef2f8;color:#1d2733;font-weight:600}
-.ks button:active{background:#dfe8f5}
-.ks button.is-on,.ks button.is-main{background:#2763d1;color:#fff}
+.ks button{min-height:40px;padding:6px 16px;border:0;border-radius:20px;background:#eef2f8;color:#1d2733;font:inherit;font-weight:600;transition:transform .12s,background .15s,opacity .15s}
+.ks button:active{transform:scale(.96);background:#dfe8f5}
+.ks button:disabled{opacity:.35}
+.ks button.is-on,.ks button.is-main{background:var(--ks-accent);color:#fff}
 .ks button.ks-round{width:40px;padding:0;border-radius:50%;font-size:18px;flex:0 0 40px}
+.ks button.ks-quiet{background:transparent;color:#6c7e99}
 .ks-buttons{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.ks-seg{display:flex;gap:4px;flex-wrap:wrap}
-.ks-check{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:center}
-.ks-check span{font-weight:600}.ks-check em{font-style:normal;font-weight:600;min-width:20px}
-.ks-check em.is-right{color:#1f9d61}.ks-check em.is-wrong{color:#d64545}
+.ks-seg{display:flex;gap:3px;flex-wrap:wrap;padding:3px;border-radius:14px;background:#eef2f8}
+.ks-seg button{min-height:34px;padding:4px 12px;border-radius:11px;background:transparent}
+.ks-seg button.is-on{background:#fff;color:var(--ks-accent);box-shadow:0 1px 3px rgba(29,39,51,.18)}
+.ks-check{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:center;padding:8px 10px;border-radius:16px;background:#f6f8fb}
+.ks-check span{font-weight:600}.ks-check em{font-style:normal;font-weight:700;min-width:20px}
+.ks-check em.is-right{color:#1f9d61;animation:ks-pop .3s ease-out}.ks-check em.is-wrong{color:#d64545;animation:ks-shake .3s}
 .ks-switch{appearance:none;-webkit-appearance:none;width:50px;height:30px;min-height:30px;border-radius:15px;background:#d5dbe5;position:relative;margin:0;transition:background .15s}
 .ks-switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
-.ks-switch:checked{background:#1f9d61}.ks-switch:checked::after{transform:translateX(20px)}
+.ks-switch:checked{background:var(--ks-accent)}.ks-switch:checked::after{transform:translateX(20px)}
+@keyframes ks-in{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
+@keyframes ks-pulse{0%,100%{transform:scale(1);opacity:.2}50%{transform:scale(1.35);opacity:.08}}
+@keyframes ks-pop{0%{transform:scale(.6)}70%{transform:scale(1.15)}100%{transform:none}}
+@keyframes ks-shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@media (prefers-reduced-motion:reduce){.ks *,.ks-stage{animation:none!important;transition:none!important}}
 [hidden]{display:none!important}
 `;
 
@@ -169,6 +202,13 @@
     const steps = Array.isArray(scene.steps) ? scene.steps : [];
     const view = scene.view || { xMin: 0, xMax: 10, yMin: 0, yMax: 10 };
     const items = Array.isArray(scene.items) ? scene.items : [];
+    const look = scene.look || {};
+    const themeName = THEMES[look.theme] ? look.theme : 'light', theme = THEMES[themeName], palette = theme.palette;
+    const dark = themeName === 'night' || themeName === 'chalk';
+    const accentIndex = Math.max(0, COLORS.indexOf(look.accent)) % 8;
+    // Controls sit on the white card, so the accent comes from the light palette whatever the stage looks like.
+    const accent = PALETTE[accentIndex];
+    const soft = 'rgba(' + [1, 3, 5].map(at => parseInt(accent.slice(at, at + 2), 16)).join(',') + ',.11)';
     let state = api.state.get(), handles = [], frame = 0, tween = 0, playing = null;
     const format = (value, digits) => {
       if (!Number.isFinite(value)) return '?';
@@ -195,8 +235,11 @@
     style.textContent = STYLE;
     document.head.appendChild(style);
     const root = element('div', 'ks');
+    root.style.setProperty('--ks-accent', accent); root.style.setProperty('--ks-soft', soft);
     if (scene.hint) root.appendChild(element('p', 'ks-hint', scene.hint));
-    const stage = element('div', 'ks-stage');
+    const stage = element('div', 'ks-stage' + (dark ? ' is-dark' : ''));
+    stage.dataset.theme = themeName;
+    stage.style.background = theme.stage;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     const texLayer = element('div', 'ks-tex');
     stage.appendChild(svg); stage.appendChild(texLayer);
@@ -209,10 +252,12 @@
       const bar = element('div', 'ks-step');
       stepBack = element('button', 'ks-round', '‹'); stepBack.type = 'button'; stepBack.setAttribute('aria-label', words.back);
       stepNext = element('button', 'ks-round is-main', '›'); stepNext.type = 'button'; stepNext.setAttribute('aria-label', words.next);
-      stepText = element('p'); stepCount = element('small');
+      stepText = element('p'); stepCount = element('div', 'ks-dots');
+      for (let k = 0; k < steps.length; k++) stepCount.appendChild(element('i'));
+      const body = element('div', 'ks-step-body'); body.append(stepText, stepCount);
       stepBack.addEventListener('click', () => set({ step: Math.max(0, (state.step || 0) - 1) }));
       stepNext.addEventListener('click', () => set({ step: Math.min(steps.length - 1, (state.step || 0) + 1) }));
-      bar.append(stepBack, stepText, stepCount, stepNext);
+      bar.append(stepBack, body, stepNext);
       root.appendChild(bar);
     }
 
@@ -280,7 +325,10 @@
           row.appendChild(play);
           updaters.push(() => { play.textContent = playing === item.name ? '⏸' : '▶'; play.setAttribute('aria-label', playing === item.name ? words.pause : words.play); });
         }
-        updaters.push(() => { input.value = String(state[item.name]); input.disabled = api.readOnly; output.textContent = format(state[item.name], 3); });
+        updaters.push(() => {
+          input.value = String(state[item.name]); input.disabled = api.readOnly; output.textContent = format(state[item.name], 3);
+          input.style.setProperty('--p', (100 * (state[item.name] - item.min) / Math.max(1e-9, item.max - item.min)).toFixed(1) + '%');
+        });
       }
       panel.appendChild(row);
     }
@@ -315,7 +363,7 @@
       buttonBar.appendChild(button);
       return [button, spec];
     });
-    const reset = element('button', '', '↺ ' + words.reset); reset.type = 'button';
+    const reset = element('button', 'ks-quiet', '↺ ' + words.reset); reset.type = 'button';
     reset.addEventListener('click', () => { if (api.readOnly) return; stopMotion(); api.state.reset(); });
     buttonBar.appendChild(reset);
     root.appendChild(buttonBar);
@@ -365,7 +413,7 @@
     const color = (source, env) => {
       if (source == null || source === '' || source === 'none') return null;
       const value = expr(source)(env);
-      return Number.isFinite(value) ? PALETTE[((Math.round(value) % PALETTE.length) + PALETTE.length) % PALETTE.length] : PALETTE[0];
+      return Number.isFinite(value) ? palette[((Math.round(value) % palette.length) + palette.length) % palette.length] : palette[0];
     };
     const tex = new Map();
     const formula = source => {
@@ -397,16 +445,16 @@
         const left = view.xMin - ox / sx, right = view.xMax + ox / sx, bottom = view.yMin - oy / sy, top = view.yMax + oy / sy;
         const axisY = Math.min(top, Math.max(bottom, 0)), axisX = Math.min(right, Math.max(left, 0));
         for (let x = Math.ceil(left / stepX) * stepX, n = 0; x <= right && n < 80; x += stepX, n++) {
-          if (view.grid) out.push(`<line x1="${px(X(x))}" y1="0" x2="${px(X(x))}" y2="${height}" stroke="#e6ecf5" stroke-width="1"/>`);
-          if (view.axes && Math.abs(x) > stepX / 2 && X(x) > 16 && X(x) < width - 16) out.push(`<text x="${px(X(x))}" y="${px(Math.min(height - 4, Y(axisY) + 16))}" font-size="12" fill="#6c7e99" text-anchor="middle">${esc(format(x, 4))}</text>`);
+          if (view.grid) out.push(`<line x1="${px(X(x))}" y1="0" x2="${px(X(x))}" y2="${height}" stroke="${theme.grid}" stroke-width="1"/>`);
+          if (view.axes && Math.abs(x) > stepX / 2 && X(x) > 16 && X(x) < width - 16) out.push(`<text x="${px(X(x))}" y="${px(Math.min(height - 4, Y(axisY) + 16))}" font-size="12" fill="${theme.muted}" text-anchor="middle">${esc(format(x, 4))}</text>`);
         }
         for (let y = Math.ceil(bottom / stepY) * stepY, n = 0; y <= top && n < 80; y += stepY, n++) {
-          if (view.grid) out.push(`<line x1="0" y1="${px(Y(y))}" x2="${width}" y2="${px(Y(y))}" stroke="#e6ecf5" stroke-width="1"/>`);
-          if (view.axes && Math.abs(y) > stepY / 2 && Y(y) > 12 && Y(y) < height - 12) out.push(`<text x="${px(Math.max(4, X(axisX) - 6))}" y="${px(Y(y) + 4)}" font-size="12" fill="#6c7e99" text-anchor="end">${esc(format(y, 4))}</text>`);
+          if (view.grid) out.push(`<line x1="0" y1="${px(Y(y))}" x2="${width}" y2="${px(Y(y))}" stroke="${theme.grid}" stroke-width="1"/>`);
+          if (view.axes && Math.abs(y) > stepY / 2 && Y(y) > 12 && Y(y) < height - 12) out.push(`<text x="${px(Math.max(4, X(axisX) - 6))}" y="${px(Y(y) + 4)}" font-size="12" fill="${theme.muted}" text-anchor="end">${esc(format(y, 4))}</text>`);
         }
         if (view.axes) {
-          out.push(`<line x1="0" y1="${px(Y(axisY))}" x2="${width}" y2="${px(Y(axisY))}" stroke="#8a97ab" stroke-width="1.5"/>`);
-          out.push(`<line x1="${px(X(axisX))}" y1="0" x2="${px(X(axisX))}" y2="${height}" stroke="#8a97ab" stroke-width="1.5"/>`);
+          out.push(`<line x1="0" y1="${px(Y(axisY))}" x2="${width}" y2="${px(Y(axisY))}" stroke="${theme.axis}" stroke-width="1.5"/>`);
+          out.push(`<line x1="${px(X(axisX))}" y1="0" x2="${px(X(axisX))}" y2="${height}" stroke="${theme.axis}" stroke-width="1.5"/>`);
         }
       }
 
@@ -426,7 +474,13 @@
           env.i = i; env.j = j;
           if (item.show != null && item.show !== '' && !expr(item.show)(env)) continue;
           const v = name => expr(item[name])(env);
-          const stroke = color(item.color, env) || PALETTE[9];
+          // Optional turn about a pivot, in world coordinates, so a turned shape keeps its side lengths.
+          const turn = item.turn && typeof item.turn === 'object' ? item.turn : null;
+          const tilt = turn ? expr(turn.angle)(env) : 0, pivotX = turn ? expr(turn.x)(env) : 0, pivotY = turn ? expr(turn.y)(env) : 0;
+          const turned = turn && Number.isFinite(tilt) && Number.isFinite(pivotX) && Number.isFinite(pivotY) && tilt !== 0;
+          const cosT = turned ? Math.cos(tilt * rad) : 1, sinT = turned ? Math.sin(tilt * rad) : 0;
+          const P = (x, y) => turned ? [pivotX + (x - pivotX) * cosT - (y - pivotY) * sinT, pivotY + (x - pivotX) * sinT + (y - pivotY) * cosT] : [x, y];
+          const stroke = color(item.color, env) || theme.ink;
           const paint = color(item.fill, env);
           const alpha = item.opacity != null && item.opacity !== '' ? Math.max(0, Math.min(1, expr(item.opacity)(env))) : NaN;
           const weight = item.style === 'thin' ? 1.25 : item.style === 'bold' ? 4 : 2.5;
@@ -434,7 +488,8 @@
           const area = paint ? `fill="${paint}" fill-opacity="${Number.isFinite(alpha) ? alpha : 0.3}"` : 'fill="none"';
           const fade = !paint && Number.isFinite(alpha) ? ` opacity="${alpha}"` : '';
           if (item.type === 'line') {
-            const x1 = X(v('x1')), y1 = Y(v('y1')), x2 = X(v('x2')), y2 = Y(v('y2'));
+            const a = P(v('x1'), v('y1')), b = P(v('x2'), v('y2'));
+            const x1 = X(a[0]), y1 = Y(a[1]), x2 = X(b[0]), y2 = Y(b[1]);
             if (!ok(x1, y1, x2, y2)) continue;
             out.push(`<g${fade}><line x1="${px(x1)}" y1="${px(y1)}" x2="${px(x2)}" y2="${px(y2)}" ${line}/>`
               + (item.arrow === 'end' || item.arrow === 'both' ? arrowHead(x1, y1, x2, y2, stroke, 7 + weight * 2) : '')
@@ -442,14 +497,19 @@
           } else if (item.type === 'rect') {
             const x = v('x'), y = v('y'), w = v('w'), h = v('h');
             if (!ok(x, y, w, h)) continue;
+            if (turned) {
+              const corners = [P(x, y), P(x + w, y), P(x + w, y + h), P(x, y + h)].map(c => px(X(c[0])) + ',' + px(Y(c[1])));
+              out.push(`<polygon points="${corners.join(' ')}" ${area} ${line}${fade}/>`);
+              continue;
+            }
             const left = X(Math.min(x, x + w)), top = Y(Math.max(y, y + h));
             out.push(`<rect x="${px(left)}" y="${px(top)}" width="${px(Math.abs(w) * sx)}" height="${px(Math.abs(h) * sy)}" rx="2" ${area} ${line}${fade}/>`);
           } else if (item.type === 'circle') {
-            const x = v('x'), y = v('y'), r = Math.abs(v('r'));
+            const r = Math.abs(v('r')), [x, y] = P(v('x'), v('y'));
             if (!ok(x, y, r)) continue;
             out.push(`<ellipse cx="${px(X(x))}" cy="${px(Y(y))}" rx="${px(r * sx)}" ry="${px(r * sy)}" ${area} ${line}${fade}/>`);
           } else if (item.type === 'sector') {
-            const x = v('x'), y = v('y'), r = Math.abs(v('r')), from = v('from'), to = v('to');
+            const r = Math.abs(v('r')), from = v('from') + (turned ? tilt : 0), to = v('to') + (turned ? tilt : 0), [x, y] = P(v('x'), v('y'));
             if (!ok(x, y, r, from, to)) continue;
             const span = Math.max(-360, Math.min(360, to - from)), parts = Math.max(2, Math.ceil(Math.abs(span) / 6));
             let d = `M${px(X(x))},${px(Y(y))}`;
@@ -457,8 +517,15 @@
             out.push(`<path d="${d}Z" ${area} ${line}${fade}/>`);
           } else if (item.type === 'polygon') {
             const points = [];
-            for (const point of Array.isArray(item.points) ? item.points.slice(0, 40) : []) { const x = X(expr(point.x)(env)), y = Y(expr(point.y)(env)); if (ok(x, y)) points.push(px(x) + ',' + px(y)); }
+            for (const point of Array.isArray(item.points) ? item.points.slice(0, 40) : []) { const at = P(expr(point.x)(env), expr(point.y)(env)), x = X(at[0]), y = Y(at[1]); if (ok(x, y)) points.push(px(x) + ',' + px(y)); }
             if (points.length >= 2) out.push(`<polygon points="${points.join(' ')}" ${area} ${line}${fade}/>`);
+          } else if (item.type === 'ngon') {
+            // A regular polygon by construction: every side and angle is equal whatever the model's arithmetic.
+            const x = v('x'), y = v('y'), r = Math.abs(v('r')), sides = Math.max(3, Math.min(60, Math.round(v('n')) || 3)), start = v('angle');
+            if (!ok(x, y, r, start)) continue;
+            const points = [];
+            for (let k = 0; k < sides; k++) { const at = P(x + r * Math.cos((start + 360 * k / sides) * rad), y + r * Math.sin((start + 360 * k / sides) * rad)); points.push(px(X(at[0])) + ',' + px(Y(at[1]))); }
+            out.push(`<polygon points="${points.join(' ')}" ${area} ${line}${fade}/>`);
           } else if (item.type === 'plot' || item.type === 'curve') {
             const plot = item.type === 'plot';
             const from = plot ? view.xMin - ox / sx : v('from'), to = plot ? view.xMax + ox / sx : v('to');
@@ -468,13 +535,13 @@
             for (let k = 0; k <= LIMITS.samples; k++) {
               const t = from + (to - from) * k / LIMITS.samples;
               if (plot) env.x = t; else env.t = t;
-              const x = X(plot ? t : fx(env)), y = Y(fy(env));
+              const at = plot ? [t, fy(env)] : P(fx(env), fy(env)), x = X(at[0]), y = Y(at[1]);
               if (!ok(x, y) || (pen && Math.abs(y - lastY) > height * 3)) { pen = false; continue; }
               d += (pen ? 'L' : 'M') + px(x) + ',' + px(Math.max(-height, Math.min(2 * height, y)));
               pen = true; lastY = y;
             }
             env.x = 0; env.t = 0;
-            if (d) out.push(`<path d="${d}" fill="none" ${line}${fade}/>`);
+            if (d) out.push(`<path d="${d}" fill="none" class="ks-glow" style="color:${stroke}" ${line}${fade}/>`);
           } else if (item.type === 'numberline') {
             const y = v('y'), from = v('from'), to = v('to'), step = Math.abs(v('step')) || 1;
             if (!ok(y, from, to) || to <= from) continue;
@@ -482,24 +549,24 @@
             let ticks = '';
             for (let value = from, k = 0; value <= to + step * 1e-6 && k < 80; value = from + ++k * step) {
               ticks += `<line x1="${px(X(value))}" y1="${px(yy - 7)}" x2="${px(X(value))}" y2="${px(yy + 7)}" stroke="${stroke}" stroke-width="2"/>`
-                + `<text x="${px(X(value))}" y="${px(yy + 26)}" font-size="14" fill="#1d2733" text-anchor="middle">${esc(format(value, 4))}</text>`;
+                + `<text x="${px(X(value))}" y="${px(yy + 26)}" font-size="14" fill="${theme.ink}" text-anchor="middle">${esc(format(value, 4))}</text>`;
             }
             out.push(`<g${fade}><line x1="${px(x1)}" y1="${px(yy)}" x2="${px(x2)}" y2="${px(yy)}" ${line}/>` + arrowHead(x1, yy, x2 + 8, yy, stroke, 10) + arrowHead(x2, yy, x1 - 8, yy, stroke, 10) + ticks + '</g>');
           } else if (item.type === 'text') {
-            const x = X(v('x')), y = Y(v('y'));
+            const at = P(v('x'), v('y')), x = X(at[0]), y = Y(at[1]);
             if (!ok(x, y)) continue;
             const size = item.size === 'l' ? 24 : item.size === 's' ? 13 : 17;
-            out.push(`<text x="${px(x)}" y="${px(y + size * 0.35)}" font-size="${size}" font-weight="${item.size === 's' ? 400 : 600}" fill="${stroke}" text-anchor="${item.anchor === 'start' ? 'start' : item.anchor === 'end' ? 'end' : 'middle'}"${fade} paint-order="stroke" stroke="#fbfcfe" stroke-width="4" stroke-linejoin="round">${esc(fill(item.text, env, false))}</text>`);
+            out.push(`<text x="${px(x)}" y="${px(y + size * 0.35)}" font-size="${size}" font-weight="${item.size === 's' ? 400 : 600}" fill="${stroke}" text-anchor="${item.anchor === 'start' ? 'start' : item.anchor === 'end' ? 'end' : 'middle'}"${fade} paint-order="stroke" stroke="${theme.halo}" stroke-width="4" stroke-linejoin="round">${esc(fill(item.text, env, false))}</text>`);
           } else if (item.type === 'formula') {
-            const x = X(v('x')), y = Y(v('y'));
+            const at = P(v('x'), v('y')), x = X(at[0]), y = Y(at[1]);
             if (ok(x, y) && formulas.length < 40) formulas.push({ x, y, size: item.size === 'l' ? 26 : item.size === 's' ? 15 : 20, color: stroke, tex: fill(item.tex, env, true), anchor: item.anchor });
           } else if (item.type === 'point') {
-            const x = X(v('x')), y = Y(v('y'));
+            const at = P(v('x'), v('y')), x = X(at[0]), y = Y(at[1]);
             if (!ok(x, y)) continue;
             const drag = !!(item.dragX && byName[item.dragX] || item.dragY && byName[item.dragY]);
-            out.push((drag ? `<circle cx="${px(x)}" cy="${px(y)}" r="15" fill="${stroke}" fill-opacity="0.16"/>` : '')
-              + `<circle cx="${px(x)}" cy="${px(y)}" r="${drag ? 8 : 5}" fill="${stroke}" stroke="#fff" stroke-width="2"/>`
-              + (item.label ? `<text x="${px(x + 12)}" y="${px(y - 10)}" font-size="16" font-weight="600" fill="${stroke}" paint-order="stroke" stroke="#fbfcfe" stroke-width="4">${esc(fill(item.label, env, false))}</text>` : ''));
+            out.push((drag ? `<circle cx="${px(x)}" cy="${px(y)}" r="15" fill="${stroke}" class="ks-pulse"/>` : '')
+              + `<circle cx="${px(x)}" cy="${px(y)}" r="${drag ? 9 : 5}" fill="${stroke}" stroke="${theme.halo}" stroke-width="${drag ? 3 : 2}"/>`
+              + (item.label ? `<text x="${px(x + 12)}" y="${px(y - 10)}" font-size="16" font-weight="600" fill="${stroke}" paint-order="stroke" stroke="${theme.halo}" stroke-width="4">${esc(fill(item.label, env, false))}</text>` : ''));
             if (drag) handles.push({ x, y, dragX: byName[item.dragX] || null, dragY: byName[item.dragY] || null });
           }
         }
@@ -521,7 +588,8 @@
       for (const [button, spec] of sceneButtons) button.hidden = spec.show != null && spec.show !== '' && !expr(spec.show)(env);
       if (steps.length) {
         stepText.textContent = fill(steps[env.step], env, false);
-        stepCount.textContent = (env.step + 1) + ' / ' + steps.length;
+        stepCount.setAttribute('aria-label', (env.step + 1) + ' / ' + steps.length);
+        for (let k = 0; k < stepCount.children.length; k++) stepCount.children[k].classList.toggle('is-on', k === env.step);
         stepBack.disabled = env.step <= 0 || api.readOnly; stepNext.disabled = env.step >= steps.length - 1 || api.readOnly;
       }
     };

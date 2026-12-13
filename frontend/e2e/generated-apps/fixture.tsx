@@ -20,6 +20,9 @@ import { parseSource } from '../../src/features/online-classes/generatedApp/prot
 const SCENES = import.meta.glob('../../../backend/src/test/resources/kolyn-quick/*.json', { eager: true, import: 'default' }) as Record<string, Record<string, unknown>>;
 /** Mirrors KolinQuickSceneSpec.source: one call of the trusted engine with the scene as a JSON literal. */
 function sceneSource(scene: Record<string, unknown>, index: number): AppSource {
+  // Mirrors the server: a scene with shapes and no function plot is drawn with equal axes.
+  const kinds = (scene.items as { type: string; turn?: unknown }[]);
+  if (kinds.some(item => ['polygon', 'circle', 'sector', 'ngon'].includes(item.type) || item.turn) && !kinds.some(item => item.type === 'plot')) scene = { ...scene, view: { ...(scene.view as object), equal: true } };
   const vars = scene.vars as { name: string; value: number; min: number; max: number }[], steps = (scene.steps as string[]).length;
   const stateSchema = vars.map(item => ({ key: item.name, type: 'number' as const, min: item.min, max: item.max, maxLength: 0 }));
   const initialState: AppState = Object.fromEntries(vars.map(item => [item.name, item.value]));

@@ -3,6 +3,10 @@
  "language": "ru",
  "goal": "Понять, почему 1/2 = 2/4 = 4/8",
  "hint": "Режь круг на большее число частей",
+ "look": {
+  "theme": "sky",
+  "accent": "orange"
+ },
  "view": {
   "xMin": -6,
   "xMax": 6,
