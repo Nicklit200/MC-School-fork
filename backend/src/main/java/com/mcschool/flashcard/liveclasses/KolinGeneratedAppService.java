@@ -68,6 +68,15 @@ public class KolinGeneratedAppService {
     @Value("${KOLYN_APP_MAX_OUTPUT_TOKENS:48000}") private int maxOutputTokens = 48000;
     @Value("${KOLYN_APP_REASONING_EFFORT:low}") private String effort = "low";
     @Value("${KOLYN_APP_TIMEOUT_SECONDS:420}") private int timeoutSeconds = 420;
+    /** Kolyn Quick, Studio and Advanced. Fail-closed like the feature itself: the owner's account by default. */
+    @Value("${KOLYN_QUICK_TEACHER_IDS:14e3c7c1-1fc8-41bd-858a-6c20efdd957a}") private String quickTeachers = "";
+    @Value("${KOLYN_QUICK_MAX_OUTPUT_TOKENS:4096}") private int quickMaxOutputTokens = 4096;
+    @Value("${KOLYN_QUICK_REASONING_EFFORT:low}") private String quickEffort = "low";
+    @Value("${KOLYN_QUICK_TIMEOUT_SECONDS:60}") private int quickTimeoutSeconds = 60;
+    @Value("${KOLYN_STUDIO_MAX_OUTPUT_TOKENS:12000}") private int studioMaxOutputTokens = 12000;
+    @Value("${KOLYN_STUDIO_REASONING_EFFORT:low}") private String studioEffort = "low";
+    @Value("${KOLYN_ADVANCED_MAX_OUTPUT_TOKENS:48000}") private int advancedMaxOutputTokens = 48000;
+    @Value("${KOLYN_ADVANCED_REASONING_EFFORT:medium}") private String advancedEffort = "medium";
     @Value("${KOLYN_APP_INPUT_PRICE_USD_PER_MILLION:${KOLYN_PAGE_INPUT_PRICE_USD_PER_MILLION:}}") private String inputPrice = "";
     @Value("${KOLYN_APP_CACHED_INPUT_PRICE_USD_PER_MILLION:${KOLYN_PAGE_CACHED_INPUT_PRICE_USD_PER_MILLION:}}") private String cachedInputPrice = "";
     @Value("${KOLYN_APP_OUTPUT_PRICE_USD_PER_MILLION:${KOLYN_PAGE_OUTPUT_PRICE_USD_PER_MILLION:}}") private String outputPrice = "";
@@ -88,9 +97,12 @@ public class KolinGeneratedAppService {
      * Fail-closed rollout. One teacher UUID, a comma/semicolon/space separated allowlist, or "*".
      * The default is the school owner's account only. "off" or an empty value disables the feature.
      */
-    public boolean enabledFor(AuthenticatedUser teacher) {
+    public boolean enabledFor(AuthenticatedUser teacher) { return allowed(teacher, enabledTeachers); }
+    /** Quick scenes and the three generation tiers. Never wider than the generated app feature itself. */
+    public boolean quickEnabledFor(AuthenticatedUser teacher) { return enabledFor(teacher) && allowed(teacher, quickTeachers); }
+    private static boolean allowed(AuthenticatedUser teacher, String list) {
         if (teacher == null || teacher.id() == null || teacher.role() != Role.TEACHER) return false;
-        String configured = enabledTeachers == null ? "" : enabledTeachers.trim();
+        String configured = list == null ? "" : list.trim();
         if (configured.isEmpty() || "off".equalsIgnoreCase(configured)) return false;
         if ("*".equals(configured)) return true;
         String id = teacher.id().toString();
@@ -128,7 +140,16 @@ public class KolinGeneratedAppService {
 
     /** Starts generation in the background and returns the version the client will poll. */
     public KolinGeneratedAppStore.Version start(AuthenticatedUser teacher, OnlineClass room, UUID worksheetId, boolean edit,
-            String brief, String question, List<Map<String,String>> history, UUID previousVersionId) {
+            String brief, String question, UUID previousVersionId) {
+        return start(teacher, room, worksheetId, edit, brief, question, previousVersionId, null);
+    }
+    /**
+     * tier is "studio", "advanced" or null. Null keeps the limits of the original generator; an edit
+     * inherits the tier its app was written with. The generator never receives the chat history:
+     * the brief is self-contained, and the thread may quote pupils or the transcript.
+     */
+    public KolinGeneratedAppStore.Version start(AuthenticatedUser teacher, OnlineClass room, UUID worksheetId, boolean edit,
+            String brief, String question, UUID previousVersionId, String tier) {
         requireEnabled(teacher);
         if (!ai.isConfigured()) throw KolinRequestException.failed();
         if (store.generating(room.getId(), teacher.id())) throw KolinRequestException.busy();
@@ -142,15 +163,131 @@ public class KolinGeneratedAppService {
         context.put("lessonTitle", room.getTitle());
         context.put("brief", brief);
         if (teachingMethods != null && !teachingMethods.isBlank()) context.put("teachingMethods", teachingMethods.strip().substring(0, Math.min(8000, teachingMethods.strip().length())));
-        if (previous != null) { context.put("editRequest", true); context.put("previousApp", sourceForModel(previous.sourceJson())); }
-        submit(version, context, List.copyOf(history), question);
+        if (previous != null) {
+            context.put("editRequest", true); context.put("previousApp", sourceForModel(previous.sourceJson()));
+            if (tier == null) tier = tierOf(previous.sourceJson());
+        }
+        submit(version, context, question, tier);
         return version;
     }
 
-    private void submit(KolinGeneratedAppStore.Version version, Map<String,Object> context, List<Map<String,String>> history, String request) {
+    private record Tier(String name, int maxOutputTokens, String effort) {}
+    private Tier tier(String name) {
+        if ("studio".equals(name)) return new Tier("studio", studioMaxOutputTokens, studioEffort);
+        if ("advanced".equals(name)) return new Tier("advanced", advancedMaxOutputTokens, advancedEffort);
+        return new Tier("classic", maxOutputTokens, effort);
+    }
+    private String tierOf(String sourceJson) {
+        String name = sourceJson == null ? "" : mapper.readTree(sourceJson).path("tier").asString("");
+        return List.of("studio", "advanced").contains(name) ? name : null;
+    }
+    /** Whether this version is a declarative Kolyn Quick scene (and so can be patched instead of rewritten). */
+    public boolean isScene(UUID versionId) {
+        return versionId != null && store.find(versionId).map(version -> version.sourceJson() != null
+                && "scene".equals(mapper.readTree(version.sourceJson()).path("engine").asString(""))).orElse(false);
+    }
+
+    public record QuickResult(String outcome, KolinGeneratedAppStore.Version version) {}
+
+    /**
+     * Kolyn Quick. One small model request decides whether the wish is a simple scene and, if so, already
+     * returns it: the scene is validated here and is ready when this method returns, without a browser check,
+     * because it contains no code. An invalid scene gets one repair request. Anything the scene language cannot
+     * express continues in the background as a Studio or Advanced app. Outcomes: SCENE, APP (background), OTHER.
+     */
+    public QuickResult quick(AuthenticatedUser teacher, OnlineClass room, UUID worksheetId, String question, UUID previousVersionId) {
+        requireEnabled(teacher);
+        if (!ai.isConfigured()) throw KolinRequestException.failed();
+        if (store.generating(room.getId(), teacher.id())) throw KolinRequestException.busy();
+        var previous = previousVersionId == null ? null : store.find(previousVersionId)
+                .filter(candidate -> candidate.classId().equals(room.getId()) && candidate.teacherId().equals(teacher.id())
+                        && candidate.sourceJson() != null && isScene(candidate.id())).orElse(null);
+        JsonNode previousScene = previous == null ? null : mapper.readTree(previous.sourceJson()).path("scene");
+        UUID appId = previous == null ? store.createApp(room.getId(), teacher.id()) : previous.appId();
+        var version = store.createVersion(appId, previous == null ? null : previous.id(), worksheetId, previous == null ? "CREATE" : "EDIT", question, 0);
+        var context = new LinkedHashMap<String,Object>();
+        context.put("lessonTitle", room.getTitle());
+        if (teachingMethods != null && !teachingMethods.isBlank()) context.put("teachingMethods", teachingMethods.strip().substring(0, Math.min(8000, teachingMethods.strip().length())));
+        if (previousScene != null) context.put("previousScene", mapper.convertValue(previousScene, Map.class));
+        String brief = question;
+        for (int attempt = 0; ; attempt++) {
+            UUID usage = store.startUsage(version);
+            long started = System.nanoTime();
+            AiLessonPilotService.KolinAppReply reply;
+            try {
+                reply = ai.kolinQuickScene(mapper.writeValueAsString(context), question, quickMaxOutputTokens, quickEffort, Duration.ofSeconds(quickTimeoutSeconds));
+            } catch (Exception ex) {
+                if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
+                String code = KolinTaskService.providerStatus(ex);
+                store.finishUsage(usage, "FAILED", code, null, null, null, null, null, null, price(inputPrice), price(cachedInputPrice), price(outputPrice), elapsed(started));
+                store.finish(version.id(), "GENERATING", "FAILED", null, code);
+                log.warn("Kolyn quick provider request failed: versionId={} reason={}", version.id(), code);
+                throw KolinRequestException.failed();
+            }
+            boolean completed = "completed".equals(reply.status());
+            store.finishUsage(usage, completed ? "SUCCEEDED" : "FAILED", completed ? null : "INCOMPLETE", reply.model(), reply.responseId(), reply.inputTokens(),
+                    reply.cachedInputTokens(), reply.outputTokens(), reply.reasoningTokens(), price(inputPrice), price(cachedInputPrice), price(outputPrice), elapsed(started));
+            log.info("Kolyn quick provider request: versionId={} attempt={} status={} inputTokens={} outputTokens={} reasoningTokens={} ms={}",
+                    version.id(), attempt, reply.status(), reply.inputTokens(), reply.outputTokens(), reply.reasoningTokens(), elapsed(started));
+            List<KolinQuickSceneSpec.Problem> problems;
+            String tier = "studio";
+            if (!completed) problems = List.of(new KolinQuickSceneSpec.Problem("INCOMPLETE", "the scene did not fit the quick limit"));
+            else try {
+                JsonNode root = mapper.readTree(reply.json());
+                String mode = root.path("mode").asString("");
+                if (root.path("brief").asString("").length() > 2000) throw new IllegalArgumentException("brief");
+                if ("other".equals(mode)) {
+                    store.finish(version.id(), "GENERATING", "FAILED", null, "NOT_APP");
+                    return new QuickResult("OTHER", null);
+                }
+                if ("studio".equals(mode) || "advanced".equals(mode)) {
+                    if (!root.path("brief").asString("").isBlank()) brief = root.path("brief").asString("");
+                    context.remove("previousScene");
+                    context.put("brief", brief);
+                    submit(version, context, question, mode);
+                    return new QuickResult("APP", version);
+                }
+                JsonNode scene;
+                if ("patch".equals(mode) && previousScene != null) {
+                    var operations = new ArrayList<KolinQuickSceneSpec.Operation>();
+                    for (JsonNode item : root.path("patch"))
+                        operations.add(new KolinQuickSceneSpec.Operation(item.path("op").asString(""), item.path("path").asString(""), item.path("value").asString("")));
+                    scene = KolinQuickSceneSpec.patched(previousScene, operations);
+                } else if ("scene".equals(mode) && root.path("scene").isObject()) scene = root.path("scene");
+                else throw new KolinQuickSceneSpec.InvalidScene(List.of(new KolinQuickSceneSpec.Problem("STRUCTURE", "mode " + mode + " needs its payload")));
+                var source = KolinQuickSceneSpec.source(KolinQuickSceneSpec.canonical(scene), root.path("brief").asString(""));
+                source.put("tier", "quick");
+                String json = mapper.writeValueAsString(source);
+                String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.getBytes(StandardCharsets.UTF_8)));
+                @SuppressWarnings("unchecked") var libraries = (List<String>) source.get("libraries");
+                store.storeSource(version.id(), (String) source.get("title"), String.join(",", libraries), json, sha, json.getBytes(StandardCharsets.UTF_8).length);
+                // A scene is data for the trusted engine: the structural check above is its whole technical check.
+                store.finish(version.id(), "PENDING_VALIDATION", "VALID", mapper.writeValueAsString(Map.of("stage", "scene", "passed", true)), null);
+                return new QuickResult("SCENE", store.find(version.id()).orElseThrow());
+            } catch (KolinQuickSceneSpec.InvalidScene invalid) {
+                problems = invalid.problems();
+                context.put("validationFailure", problems);
+            } catch (Exception malformed) {
+                problems = List.of(new KolinQuickSceneSpec.Problem("INVALID_JSON", "response is not the required JSON"));
+            }
+            store.finish(version.id(), "GENERATING", "INVALID", mapper.writeValueAsString(Map.of("stage", "scene", "problems", problems)), problems.get(0).code());
+            log.info("Kolyn quick scene rejected: versionId={} attempt={} code={} detail={}", version.id(), attempt, problems.get(0).code(), problems.get(0).detail());
+            version = store.createVersion(version.appId(), version.id(), version.worksheetId(), "REPAIR", version.requestText(), version.repairAttempt() + 1);
+            if (attempt >= 1 || !completed) {
+                // The scene language was not enough, or the answer did not fit: write a full app instead.
+                context.remove("previousScene"); context.remove("validationFailure");
+                context.put("brief", brief);
+                submit(version, context, question, tier);
+                return new QuickResult("APP", version);
+            }
+        }
+    }
+
+    private void submit(KolinGeneratedAppStore.Version version, Map<String,Object> context, String request, String tierName) {
+        Tier tier = tier(tierName);
         try {
             executor.execute(() -> {
-                try { generate(version, context, history, request); }
+                try { generate(version, context, request, tier); }
                 catch (RuntimeException ex) {
                     log.warn("Kolyn app generation crashed: versionId={} errorType={}", version.id(), ex.getClass().getSimpleName());
                     store.finish(version.id(), "GENERATING", "FAILED", null, "INTERNAL");
@@ -163,14 +300,14 @@ public class KolinGeneratedAppService {
     }
 
     /** At most 1 + MAX_REPAIRS provider requests. Each produces its own immutable version row. */
-    private void generate(KolinGeneratedAppStore.Version first, Map<String,Object> context, List<Map<String,String>> history, String request) {
+    private void generate(KolinGeneratedAppStore.Version first, Map<String,Object> context, String request, Tier tier) {
         var version = first;
         while (true) {
             UUID usage = store.startUsage(version);
             long started = System.nanoTime();
             AiLessonPilotService.KolinAppReply reply;
             try {
-                reply = ai.kolinGeneratedApp(mapper.writeValueAsString(context), history, request, maxOutputTokens, effort, Duration.ofSeconds(timeoutSeconds));
+                reply = ai.kolinGeneratedApp(mapper.writeValueAsString(context), List.of(), request, tier.maxOutputTokens(), tier.effort(), Duration.ofSeconds(timeoutSeconds));
             } catch (Exception ex) {
                 if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
                 String code = KolinTaskService.providerStatus(ex);
@@ -183,8 +320,8 @@ public class KolinGeneratedAppService {
             String incomplete = completed ? null : "INCOMPLETE_" + Objects.toString(reply.incompleteReason(), "RESPONSE").toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+", "_");
             store.finishUsage(usage, completed ? "SUCCEEDED" : "FAILED", incomplete, reply.model(), reply.responseId(), reply.inputTokens(),
                     reply.cachedInputTokens(), reply.outputTokens(), reply.reasoningTokens(), price(inputPrice), price(cachedInputPrice), price(outputPrice), elapsed(started));
-            log.info("Kolyn app provider request: versionId={} kind={} attempt={} status={} inputTokens={} outputTokens={} ms={}",
-                    version.id(), version.requestKind(), version.repairAttempt(), reply.status(), reply.inputTokens(), reply.outputTokens(), elapsed(started));
+            log.info("Kolyn app provider request: versionId={} tier={} kind={} attempt={} status={} inputTokens={} outputTokens={} reasoningTokens={} ms={}",
+                    version.id(), tier.name(), version.requestKind(), version.repairAttempt(), reply.status(), reply.inputTokens(), reply.outputTokens(), reply.reasoningTokens(), elapsed(started));
             if (!completed) {
                 // A larger answer will not fit either. Tell the teacher instead of paying for the same failure again.
                 store.finish(version.id(), "GENERATING", "FAILED", null, incomplete.length() > 48 ? incomplete.substring(0, 48) : incomplete);
@@ -195,6 +332,7 @@ public class KolinGeneratedAppService {
             try {
                 raw = mapper.readTree(reply.json());
                 var source = KolinGeneratedAppSpec.canonical(raw);
+                if (!"classic".equals(tier.name())) source.put("tier", tier.name());
                 String json = mapper.writeValueAsString(source);
                 String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.getBytes(StandardCharsets.UTF_8)));
                 @SuppressWarnings("unchecked") var libraries = (List<String>) source.get("libraries");
@@ -211,7 +349,6 @@ public class KolinGeneratedAppService {
             if (raw != null && raw.path("app").isObject()) context.put("previousApp", rawForModel(raw.path("app")));
             context.put("validationFailure", problems);
             request = repairRequest(version.requestText());
-            history = List.of();
             version = store.createVersion(version.appId(), version.id(), version.worksheetId(), "REPAIR", version.requestText(), version.repairAttempt() + 1);
         }
     }
@@ -272,6 +409,8 @@ public class KolinGeneratedAppService {
             JsonNode source = mapper.readTree(version.sourceJson());
             for (String field : List.of("title", "goal", "description", "instructions", "teacherNote", "language"))
                 result.put(field, source.path(field).asString(""));
+            result.put("engine", "scene".equals(source.path("engine").asString("")) ? "scene" : "code");
+            result.put("tier", source.path("tier").asString(""));
         }
         var targets = new ArrayList<Map<String,Object>>();
         targets.add(Map.of("targetType", "group"));
@@ -334,12 +473,12 @@ public class KolinGeneratedAppService {
             context.put("lessonTitle", room.getTitle());
             context.put("previousApp", sourceForModel(version.sourceJson()));
             context.put("validationFailure", problems);
-            return new Object[] {next, context};
+            return new Object[] {next, context, version};
         });
         if (repair != null) {
             var next = (KolinGeneratedAppStore.Version) repair[0];
             @SuppressWarnings("unchecked") var context = (Map<String,Object>) repair[1];
-            try { submit(next, context, List.of(), repairRequest(next.requestText())); }
+            try { submit(next, context, repairRequest(next.requestText()), tierOf(((KolinGeneratedAppStore.Version) repair[2]).sourceJson())); }
             catch (KolinRequestException busy) { /* The failed repair row already explains itself to the teacher. */ }
             return info(room, store.find(next.id()).orElseThrow());
         }

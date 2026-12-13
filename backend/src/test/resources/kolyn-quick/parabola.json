@@ -1,0 +1,109 @@
+{
+ "title": "Парабола y = a·x² + b",
+ "language": "ru",
+ "goal": "Увидеть, как коэффициенты меняют параболу",
+ "hint": "Двигай ползунки и следи за вершиной",
+ "view": {
+  "xMin": -6,
+  "xMax": 6,
+  "yMin": -4,
+  "yMax": 8,
+  "equal": false,
+  "axes": true,
+  "grid": true
+ },
+ "vars": [
+  {
+   "name": "a",
+   "label": "a",
+   "value": 1,
+   "min": -3,
+   "max": 3,
+   "step": 0.1,
+   "control": "slider",
+   "options": [],
+   "animate": 4
+  },
+  {
+   "name": "b",
+   "label": "b",
+   "value": 0,
+   "min": -3,
+   "max": 5,
+   "step": 0.5,
+   "control": "slider",
+   "options": [],
+   "animate": null
+  }
+ ],
+ "defs": [
+  {
+   "name": "top",
+   "expr": "b"
+  }
+ ],
+ "items": [
+  {
+   "type": "plot",
+   "expr": "a*x^2+b",
+   "color": "a>0 ? blue : red",
+   "style": "bold",
+   "fill": null,
+   "opacity": null,
+   "show": null,
+   "repeat": null
+  },
+  {
+   "type": "point",
+   "x": "0",
+   "y": "top",
+   "label": "Вершина (0; [[top|1]])",
+   "dragX": null,
+   "dragY": "b",
+   "color": "orange",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "show": null,
+   "repeat": null
+  },
+  {
+   "type": "formula",
+   "x": "-3.4",
+   "y": "6.8",
+   "tex": "y = [[a|1]]x^2 + [[b|1]]",
+   "size": "l",
+   "anchor": "middle",
+   "color": "blue",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "show": null,
+   "repeat": null
+  }
+ ],
+ "buttons": [
+  {
+   "label": "a = 1, b = 0",
+   "show": null,
+   "set": [
+    {
+     "var": "a",
+     "expr": "1"
+    },
+    {
+     "var": "b",
+     "expr": "0"
+    }
+   ]
+  }
+ ],
+ "steps": [],
+ "checks": [
+  {
+   "question": "Чему равен y при x = 2?",
+   "answer": "a*4+b",
+   "tolerance": 0.01
+  }
+ ]
+}

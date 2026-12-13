@@ -11,8 +11,10 @@ export interface GeneratedAppHandle { snapshot(width: number): Promise<HTMLCanva
  */
 export const GeneratedAppFrame = forwardRef<GeneratedAppHandle, {
   source: AppSource; state: AppState; readOnly?: boolean; de?: boolean; stateReason?: 'remote' | 'reset';
+  /** Fills its container at natural size instead of scaling an 800 px layout. For responsive content in a narrow host (a chat message), so controls stay finger-sized. */
+  fluid?: boolean;
   onState?(state: AppState): void; onResult?(result: AppResult): void; onStatus?(status: SandboxStatus, failure?: SandboxFailure): void;
-}>(function GeneratedAppFrame({ source, state, readOnly = false, de = false, stateReason = 'remote', onState, onResult, onStatus }, ref) {
+}>(function GeneratedAppFrame({ source, state, readOnly = false, de = false, stateReason = 'remote', fluid = false, onState, onResult, onStatus }, ref) {
   const box = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null);
   const session = useRef<SandboxSession | null>(null);
   const handlers = useRef({ onState, onResult, onStatus });
@@ -40,6 +42,7 @@ export const GeneratedAppFrame = forwardRef<GeneratedAppHandle, {
   useLayoutEffect(() => {
     const element = box.current, target = stage.current;
     if (!element || !target) return;
+    if (fluid) { target.style.transform = 'none'; return; }
     const fit = () => {
       const scale = Math.min(element.clientWidth / LOGICAL_WIDTH, element.clientHeight / logicalHeight) || 1;
       target.style.transform = `translate(-50%, -50%) scale(${scale})`;
@@ -48,14 +51,14 @@ export const GeneratedAppFrame = forwardRef<GeneratedAppHandle, {
     const observer = new ResizeObserver(fit);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [logicalHeight]);
+  }, [logicalHeight, fluid]);
   useImperativeHandle(ref, () => ({
     snapshot: width => session.current ? session.current.snapshot(width) : Promise.reject(new Error('not running')),
     restart: () => setGeneration(value => value + 1),
   }), []);
 
   return <div ref={box} className="generated-app" data-status={status} data-testid="generated-app">
-    <div ref={stage} className="generated-app__stage" style={{ width: LOGICAL_WIDTH, height: logicalHeight }} />
+    <div ref={stage} className="generated-app__stage" style={fluid ? { width: '100%', height: '100%', left: 0, top: 0 } : { width: LOGICAL_WIDTH, height: logicalHeight }} />
     {status === 'loading' && <p className="generated-app__note" role="status">{de ? 'App wird gestartet…' : 'Запускаем приложение…'}</p>}
     {(status === 'failed' || status === 'frozen') && <div className="generated-app__note generated-app__note--error" role="alert">
       <p>{status === 'frozen' ? de ? 'Die App reagiert nicht.' : 'Приложение не отвечает.'

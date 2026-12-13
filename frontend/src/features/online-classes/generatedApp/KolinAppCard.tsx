@@ -6,7 +6,7 @@ import { validateApp } from './validate';
 import { GeneratedAppFrame } from './GeneratedAppFrame';
 import { GeneratedAppDialog } from './GeneratedAppDialog';
 
-const POLL_MS = 2500;
+const POLL_MS = 2500, FAST_POLL_MS = 700, FAST_POLLS = 40;
 /** One sandbox check per version per page session, even if the card is mounted twice. */
 const checks = new Map<string, Promise<KolinAppInfo>>();
 
@@ -46,7 +46,7 @@ export function KolinAppCard({ classId, versionId, de, superseded = false }: { c
 
   // Status polling. Stops as soon as the version is final.
   useEffect(() => {
-    let cancelled = false, timer = 0;
+    let cancelled = false, timer = 0, polls = 0;
     const read = async () => {
       try {
         const next = await kolinApi.appInfo(classId, current);
@@ -54,7 +54,8 @@ export function KolinAppCard({ classId, versionId, de, superseded = false }: { c
         setLoadFailed(false);
         if (next.latestVersionId && next.latestVersionId !== current) { setCurrent(next.latestVersionId); return; }
         setInfo(next);
-        if (next.status === 'GENERATING') timer = window.setTimeout(read, POLL_MS);
+        // Short answers are ready within seconds, so the first checks come quickly and then slow down.
+        if (next.status === 'GENERATING') timer = window.setTimeout(read, polls++ < FAST_POLLS ? FAST_POLL_MS : POLL_MS);
       } catch { if (!cancelled) { setLoadFailed(true); timer = window.setTimeout(read, POLL_MS * 3); } }
     };
     void read();
@@ -103,6 +104,8 @@ export function KolinAppCard({ classId, versionId, de, superseded = false }: { c
   const working = info.status === 'GENERATING' || info.status === 'PENDING_VALIDATION';
   const repairing = info.requestKind === 'REPAIR';
   const placed = new Set(info.placements.map(targetKey));
+  // A light scene is usable right inside the message. Only the newest one keeps a live frame.
+  const inline = info.engine === 'scene' && !superseded;
   return <div className="kolin-app-card" data-testid="kolin-app-card" data-status={info.status} data-version-id={info.versionId}>
     <div className="kolin-app-card__head">
       <strong>{info.title || (de ? 'Interaktive App' : 'Интерактивное приложение')}</strong>
@@ -111,15 +114,20 @@ export function KolinAppCard({ classId, versionId, de, superseded = false }: { c
     {working && <p role="status">{info.status === 'PENDING_VALIDATION'
       ? de ? 'Technische Prüfung in der geschützten Umgebung…' : 'Проверяем запуск в защищённой среде…'
       : repairing ? de ? `Kolyn korrigiert einen Fehler (Versuch ${info.repairAttempt} von ${info.maxRepairs})…` : `Kolyn исправляет ошибку (попытка ${info.repairAttempt} из ${info.maxRepairs})…`
-      : de ? 'Kolyn schreibt die App. Das dauert meist 1 bis 3 Minuten. Sie können weiterarbeiten.' : 'Kolyn пишет приложение. Обычно это занимает 1-3 минуты. Можно продолжать урок.'}</p>}
+      : de ? 'Kolyn schreibt die App. Das dauert meist unter einer Minute, bei 3D und Simulationen länger. Sie können weiterarbeiten.' : 'Kolyn пишет приложение. Обычно это меньше минуты, для 3D и симуляций дольше. Можно продолжать урок.'}</p>}
     {(info.status === 'FAILED' || info.status === 'INVALID') && <p className="kolin-app-card__error" role="alert">{failureText(info, de)}</p>}
     {info.status === 'VALID' && <>
       {info.description && <p>{info.description}</p>}
       {info.teacherNote && <p>{info.teacherNote}</p>}
-      <p>{de ? 'Technisch geprüft. Bitte prüfen Sie Inhalt und Mathematik selbst, bevor Sie die App hinzufügen.'
+      {inline && source && previewState && !preview && <div className="kolin-app-card__inline" data-testid="kolin-app-inline">
+        <GeneratedAppFrame source={source} state={previewState} fluid stateReason={reason} de={de} onState={next => { setReason('remote'); setPreviewState(next); }} />
+      </div>}
+      <p>{inline ? de ? 'Private Vorschau: nur Sie sehen sie. Bitte prüfen Sie Inhalt und Mathematik, bevor Sie sie hinzufügen.'
+          : 'Приватный предпросмотр: его видите только вы. Проверьте содержание и математику перед добавлением.'
+        : de ? 'Technisch geprüft. Bitte prüfen Sie Inhalt und Mathematik selbst, bevor Sie die App hinzufügen.'
         : 'Технически проверено. Содержание и математику, пожалуйста, проверьте сами перед добавлением.'}</p>
       {!dismissed && <div className="kolin-app-card__actions">
-        <button type="button" className="is-primary" disabled={!source} onClick={() => setPreview(true)}>{de ? 'Vorschau öffnen' : 'Открыть предпросмотр'}</button>
+        <button type="button" className="is-primary" disabled={!source} onClick={() => setPreview(true)}>{inline ? de ? 'Vollbild' : 'На весь экран' : de ? 'Vorschau öffnen' : 'Открыть предпросмотр'}</button>
         {info.targets.map(target => { const key = targetKey(target), done = placed.has(key); return <button key={key} type="button"
           disabled={done || placing[key] === 'pending'} onClick={() => void place(target)}>
           {done ? de ? 'Hinzugefügt ✓' : 'Добавлено ✓' : placing[key] === 'pending' ? de ? 'Wird hinzugefügt…' : 'Добавляем…'

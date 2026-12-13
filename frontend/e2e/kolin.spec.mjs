@@ -47,6 +47,12 @@ async function setup(page, role = 'teacher', automaticReview = false) {
       if (state.failStatusOnce) { state.failStatusOnce = false; return route.fulfill({ status: 503, json: { message: 'Temporary test error' } }); }
       return route.fulfill({ json: { configured: state.configured } });
     }
+    if (state.app && path.endsWith('/kolin/apps/versions/' + state.app.info.versionId)) return route.fulfill({ json: { ...state.app.info, placements: state.app.placements } });
+    if (state.app && path.endsWith('/generated-apps/versions/' + state.app.info.versionId + '/source')) return route.fulfill({ json: state.app.source });
+    if (state.app && path.endsWith('/kolin/apps/versions/' + state.app.info.versionId + '/placements')) {
+      const placement = { targetType: request.postDataJSON().targetType, studentId: request.postDataJSON().studentId ?? null, pageNumber: 2, operationId: '77777777-7777-4777-8777-777777777777' };
+      state.app.placements.push(placement); return route.fulfill({ json: placement });
+    }
     if (path.endsWith('/kolin/messages')) {
       const body = request.postDataJSON();
       const responseContext = state.transcriptContext;
@@ -61,6 +67,7 @@ async function setup(page, role = 'teacher', automaticReview = false) {
         return route.fulfill({ json: { type: 'text', text: 'Мелисса, страница 3: 1/2 + 1/4 = 3/4. Складываем числители после приведения к общему знаменателю.',
           boardContext: { ...metadata, studentName: 'Мелисса', imageSha256: pages[0].imageSha256, pages } } });
       }
+      if (state.app) return route.fulfill({ json: { type: 'app', text: 'Интерактивное объяснение готово. Попробуйте его прямо здесь.', app: { versionId: state.app.info.versionId } } });
       if (state.worksheet) return route.fulfill({ json: { type: 'worksheet', text: 'Задания готовы.', worksheet: state.worksheet } });
       return route.fulfill({ json: { type: 'text', text: state.posts.length === 1 ? firstReply : nextReply,
         ...(responseContext ? { transcriptContext: responseContext } : {}) } });
@@ -899,4 +906,40 @@ test('on a phone the lesson room keeps every island on the screen and apart, in 
     if (out) await p.screenshot({ path: `${out}/s-${tag}.png` });
     await pupilRoom.context.close();
   }
+});
+
+test('a Kolyn Quick scene is usable right inside the message, stays private, and is added only by the button', async ({ page }) => {
+  const { readFileSync } = await import('node:fs');
+  const scene = JSON.parse(readFileSync(new URL('../../backend/src/test/resources/kolyn-quick/parabola.json', import.meta.url), 'utf8'));
+  const versionId = '66666666-6666-4666-8666-666666666666';
+  const state = await setup(page);
+  state.app = { placements: [], info: { versionId, latestVersionId: versionId, appId: versionId, versionNo: 1, status: 'VALID', requestKind: 'CREATE', repairAttempt: 0, maxRepairs: 2,
+      failureCode: null, confirmed: false, title: scene.title, goal: scene.goal, description: '', engine: 'scene', tier: 'quick', targets: [{ targetType: 'group' }] },
+    source: { versionId, runtimeVersion: '1', sha256: '', title: scene.title, instructions: '', language: 'ru', html: '', css: '', libraries: ['katex', 'scene'],
+      js: `KolynScene.mount(Mindcrafti,${JSON.stringify(scene)});`, aspectRatio: 1.2,
+      initialState: { a: 1, b: 0 }, stateSchema: [{ key: 'a', type: 'number', min: -3, max: 3 }, { key: 'b', type: 'number', min: -3, max: 5 }] } };
+  await openKolin(page);
+  await input(page).fill('Покажи параболу с ползунками'); await input(page).press('Enter');
+  const card = panel(page).getByTestId('kolin-app-card');
+  await expect(card).toHaveAttribute('data-status', 'VALID');
+  // No extra click: the illustration runs in the message.
+  const inline = card.getByTestId('kolin-app-inline');
+  await expect(inline.locator('.generated-app')).toHaveAttribute('data-status', 'ready', { timeout: 30000 });
+  const app = inline.frameLocator('iframe');
+  await expect(inline.locator('iframe')).toHaveAttribute('sandbox', 'allow-scripts');
+  await app.locator('input[type=range]').first().fill('2');
+  await expect(app.locator('.ks-row output').first()).toHaveText('2');
+  await expect(app.locator('.ks-tex .katex')).toContainText('2x');
+  if (process.env.QUICK_SHOTS) await page.screenshot({ path: process.env.QUICK_SHOTS + '/chat-inline.png' });
+  // Controls keep a finger-sized height although the message column is narrow.
+  expect((await app.locator('input[type=range]').first().boundingBox()).height).toBeGreaterThanOrEqual(36);
+  // Moving the slider talks to nobody: no board write and no further Kolyn request.
+  expect(state.posts).toHaveLength(1); expect(state.annotationWrites).toHaveLength(0); expect(state.app.placements).toHaveLength(0);
+  await card.getByRole('button', { name: 'На весь экран', exact: true }).click();
+  await expect(page.locator('.generated-app-dialog .generated-app')).toHaveAttribute('data-status', 'ready', { timeout: 30000 });
+  await expect(page.locator('.generated-app-dialog').frameLocator('iframe').locator('.ks-row output').first()).toHaveText('2'); // same state as inline
+  await page.locator('.generated-app-dialog header button').last().click();
+  await card.getByRole('button', { name: 'На общую доску', exact: true }).click();
+  await expect(card.getByRole('button', { name: 'Добавлено ✓', exact: true })).toBeVisible();
+  expect(state.app.placements).toEqual([expect.objectContaining({ targetType: 'group' })]);
 });

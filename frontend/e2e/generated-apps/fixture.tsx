@@ -15,7 +15,27 @@ import { GOOD_APPS, HOSTILE } from './samples';
 // Synthetic secrets that a hostile app will try to read.
 localStorage.setItem('accessToken', 'SECRET-TOKEN-FIXTURE');
 document.cookie = 'session=SECRET-COOKIE-FIXTURE; path=/';
-const ALL: Record<string, AppSource> = { ...Object.fromEntries(GOOD_APPS.map((app, index) => ['good' + index, app])), ...HOSTILE };
+import { parseSource } from '../../src/features/online-classes/generatedApp/protocol';
+// Kolyn Quick scenes: the same files the backend validates in KolinQuickSceneSpecTest.
+const SCENES = import.meta.glob('../../../backend/src/test/resources/kolyn-quick/*.json', { eager: true, import: 'default' }) as Record<string, Record<string, unknown>>;
+/** Mirrors KolinQuickSceneSpec.source: one call of the trusted engine with the scene as a JSON literal. */
+function sceneSource(scene: Record<string, unknown>, index: number): AppSource {
+  const vars = scene.vars as { name: string; value: number; min: number; max: number }[], steps = (scene.steps as string[]).length;
+  const stateSchema = vars.map(item => ({ key: item.name, type: 'number' as const, min: item.min, max: item.max, maxLength: 0 }));
+  const initialState: AppState = Object.fromEntries(vars.map(item => [item.name, item.value]));
+  if (steps) { stateSchema.push({ key: 'step', type: 'number', min: 0, max: steps - 1, maxLength: 0 }); initialState.step = 0; }
+  return { versionId: `00000000-0000-4000-9000-${String(index).padStart(12, '0')}`, runtimeVersion: '1', sha256: '', title: String(scene.title), instructions: '',
+    language: 'ru', html: '', css: '', js: `KolynScene.mount(Mindcrafti,${JSON.stringify(scene).replace(/</g, '\\u003c')});`, libraries: ['katex', 'scene'],
+    initialState, stateSchema, aspectRatio: 1.2, requiredSelectors: [] };
+}
+import hostileScene from './hostile-scene.json';
+// Not a scene the server would store: it feeds the engine what validation rejects, to prove the engine holds on its own.
+const ALL: Record<string, AppSource> = { ...Object.fromEntries(GOOD_APPS.map((app, index) => ['good' + index, app])), ...HOSTILE,
+  'scene-hostile': sceneSource(hostileScene as Record<string, unknown>, 99),
+  ...Object.fromEntries(Object.entries(SCENES).map(([path, scene], index) => ['scene-' + path.split('/').pop()!.replace('.json', ''), sceneSource(scene, index + 1)])) };
+// A source produced by the real backend (live model harness) is handed in by the test through a routed URL.
+const externalReady = new URLSearchParams(location.search).get('app') !== 'external' ? Promise.resolve()
+  : fetch('/__kolyn-external-source.json').then(response => response.json()).then(value => { const external = parseSource(value); if (external) { ALL.external = external; primeAppSource('fixture', external); } }, () => undefined);
 for (const source of Object.values(ALL)) primeAppSource('fixture', source);
 const TEACHER = 'teacher-fixture', PUPIL = 'pupil-fixture', ADD_ID = '11111111-1111-4111-8111-111111111111';
 const params = new URLSearchParams(location.search);
@@ -106,4 +126,4 @@ function App() {
 const style = document.createElement('style');
 style.textContent = 'body{margin:0;background:#f2f4f6;color:#172033}article{background:#fff;border:1px solid #dce3e9;border-radius:14px;padding:10px}h2{font-size:14px;margin:0 0 6px;color:#586579}.whiteboard__surface{position:absolute;inset:0;width:100%;height:100%}';
 document.head.appendChild(style);
-createRoot(document.getElementById('root')!).render(<App />);
+void externalReady.then(() => createRoot(document.getElementById('root')!).render(<App />));

@@ -92,6 +92,19 @@ public class KolinTaskService {
                 previousContent=null;
             }
             if(appsEnabled) context.put("generatedAppsEnabled",true);
+            // Kolyn Quick: a clearly worded wish for an interactive explanation, or a short change to the scene
+            // just shown, goes straight to one small request. It answers with the scene, starts a full app,
+            // or says the message was something else, and then the normal routing below continues.
+            boolean quick=appsEnabled && generatedApps.quickEnabledFor(teacher);
+            boolean previousScene=quick && previousAppVersion!=null && generatedApps.isScene(previousAppVersion);
+            if(quick && (asksForInteractive(question) || previousScene && looksLikeSceneEdit(question))) {
+                stage="QUICK";
+                var result=generatedApps.quick(teacher,room,reserved.id(),question,previousScene?previousAppVersion:null);
+                if(result.version()!=null) {
+                    stage="STORE";
+                    return appReceipt(teacher,room,reserved,transcript,question,result.version(),"SCENE".equals(result.outcome()));
+                }
+            }
             // Explanations are read-only: answer directly like a normal chat, without
             // first paying for a structured answer-vs-generator classification call.
             // Keep actual material creation and editing behind the existing guarded path.
@@ -111,16 +124,21 @@ public class KolinTaskService {
                         null,null,0,0,null,null);
             }
             if(appsEnabled && ("generate_app".equals(dialogue.mode()) || "edit_app".equals(dialogue.mode()))) {
-                // Code generation takes minutes and has its own output ceiling: it runs in the background.
-                // The reply is only a receipt. Nothing reaches a board without the teacher's explicit button.
-                stage="APP_START";
-                var version=generatedApps.start(teacher,room,reserved.id(),"edit_app".equals(dialogue.mode()),dialogue.text(),question,history,previousAppVersion);
-                boolean german=!question.matches("(?su).*\\p{IsCyrillic}.*");
-                String receipt=german?"Ich bereite die interaktive App vor. Das dauert meist ein bis zwei Minuten. Die Vorschau erscheint hier."
-                    :"Готовлю интерактивное приложение. Обычно это занимает одну-две минуты. Предпросмотр появится здесь.";
+                // Nothing reaches a board without the teacher's explicit button.
+                boolean edit="edit_app".equals(dialogue.mode());
+                KolinGeneratedAppStore.Version version=null; boolean ready=false;
+                if(quick && !(edit && previousAppVersion!=null && !previousScene)) {
+                    stage="QUICK";
+                    var result=generatedApps.quick(teacher,room,reserved.id(),question,edit && previousScene?previousAppVersion:null);
+                    version=result.version(); ready="SCENE".equals(result.outcome());
+                }
+                if(version==null) {
+                    // Code generation has its own output ceiling and runs in the background. The reply is only a receipt.
+                    stage="APP_START";
+                    version=generatedApps.start(teacher,room,reserved.id(),edit,dialogue.text(),question,previousAppVersion,quick && !edit?"studio":null);
+                }
                 stage="STORE";
-                return store.complete(teacher,room.getId(),reserved.id(),reserved.attemptId(),"app",receipt,transcript,null,null,0,0,null,null,
-                    mapper.writeValueAsString(new Content("app",receipt,null,List.of(),null,Map.of("versionId",version.id().toString()))));
+                return appReceipt(teacher,room,reserved,transcript,question,version,ready);
             }
             int pdfCount=requestedCount(question,previousCount(previousContent,"worksheet"),5),
                 interactiveCount=requestedCount(question,previousCount(previousContent,"interactive"),1);
@@ -272,6 +290,36 @@ public class KolinTaskService {
                 throw KolinRequestException.invalid();
             throw KolinRequestException.failed();
         }
+    }
+
+    private KolinChatService.Reply appReceipt(AuthenticatedUser teacher,OnlineClass room,KolinWorksheetStore.Reservation reserved,
+            KolinTranscriptContextService.Metadata transcript,String question,KolinGeneratedAppStore.Version version,boolean ready) throws Exception {
+        boolean german=!question.matches("(?su).*\\p{IsCyrillic}.*");
+        String receipt=ready?(german?"Die interaktive Darstellung ist fertig. Probieren Sie sie gleich hier aus.":"Интерактивное объяснение готово. Попробуйте его прямо здесь.")
+            :german?"Ich bereite die interaktive App vor. Das dauert meist unter einer Minute. Die Vorschau erscheint hier."
+            :"Готовлю интерактивное приложение. Обычно это занимает меньше минуты. Предпросмотр появится здесь.";
+        return store.complete(teacher,room.getId(),reserved.id(),reserved.attemptId(),"app",receipt,transcript,null,null,0,0,null,null,
+            mapper.writeValueAsString(new Content("app",receipt,null,List.of(),null,Map.of("versionId",version.id().toString()))));
+    }
+
+    /** An imperative that can only mean "build me something to look at": safe to try Kolyn Quick first. */
+    static boolean asksForInteractive(String question) {
+        if(question==null || question.length()>600) return false;
+        boolean wish=java.util.regex.Pattern.compile(
+            "(?iu)(?:создай|сделай|покажи|построй|нарисуй|изобрази|продемонстрируй|визуализируй|об[ъь]?ясни|erstelle|zeig|mach|bau|veranschaulich|visualisier|erkl[aä]r|create|show|make|build|visuali[sz]e)"
+        ).matcher(question).find();
+        boolean visual=java.util.regex.Pattern.compile(
+            "(?iu)интер(?:а)?ктив|анимац|анимир|симуляц|визуализ|нагляд|ползунк|слайдер|перетаск|interaktiv|animation|animier|simulation|schieberegler|veranschaulich|interactive|slider"
+        ).matcher(question).find();
+        boolean show=java.util.regex.Pattern.compile("(?iu)^\\s*(?:покажи|продемонстрируй|визуализируй|zeig\\p{L}*|veranschaulich\\p{L}*|visualisier\\p{L}*)[\\s,:]").matcher(question).find();
+        boolean material=java.util.regex.Pattern.compile("(?iu)\\bpdf\\b|лист\\p{L}*\\s+задан|arbeitsblatt|домашн|hausaufgab|ошибк|fehler").matcher(question).find();
+        return !material && (wish && visual || show);
+    }
+    /** A short instruction right after a Quick scene is most likely a change to it. Questions keep the normal path. */
+    static boolean looksLikeSceneEdit(String question) {
+        if(question==null || question.isBlank() || question.length()>240 || question.strip().endsWith("?")) return false;
+        return !java.util.regex.Pattern.compile("(?iuU)^\\s*(?:почему|зачем|что|как|где|когда|кто|об[ъь]?ясни|расскажи|warum|wieso|was|wie|wo|wann|wer|erkl[aä]r|why|what|how|explain)\\b|\\bpdf\\b|лист\\p{L}*\\s+задан|arbeitsblatt|домашн|hausaufgab")
+            .matcher(question).find();
     }
 
     /**

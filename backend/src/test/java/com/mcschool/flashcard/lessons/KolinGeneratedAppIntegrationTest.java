@@ -25,6 +25,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -114,7 +115,7 @@ class KolinGeneratedAppIntegrationTest {
     @Test void generationStoresTheSourceAndAccountsForTokens() throws Exception {
         doReturn(reply(app("Mindcrafti.state.subscribe(function(){});"))).when(ai).kolinGeneratedApp(anyString(), anyList(), anyString(), anyInt(), anyString(), any());
         UUID sheet = worksheet();
-        var started = apps.start(host, room, sheet, false, "Покажи площадь круга секторами", "Создай анимацию", List.of(), null);
+        var started = apps.start(host, room, sheet, false, "Покажи площадь круга секторами", "Создай анимацию", null);
         assertThat(started.status()).isEqualTo("GENERATING");
         var ready = await(sheet, "PENDING_VALIDATION");
         assertThat(ready.id()).isEqualTo(started.id());
@@ -134,7 +135,7 @@ class KolinGeneratedAppIntegrationTest {
     @Test void aBrokenAnswerIsRepairedAtMostTwiceAndThenReportedAsFailed() throws Exception {
         doReturn(reply(app("fetch('/api/v1/auth/me')"))).when(ai).kolinGeneratedApp(anyString(), anyList(), anyString(), anyInt(), anyString(), any());
         UUID sheet = worksheet();
-        var first = apps.start(host, room, sheet, false, "brief", "question", List.of(), null);
+        var first = apps.start(host, room, sheet, false, "brief", "question", null);
         Thread.sleep(300);
         KolinGeneratedAppStore.Version last = null;
         for (int i = 0; i < 200 && (last == null || last.repairAttempt() < 2 || !"INVALID".equals(last.status())); i++) { Thread.sleep(50); last = store.latestForWorksheet(sheet).orElseThrow(); }
@@ -153,7 +154,7 @@ class KolinGeneratedAppIntegrationTest {
         doReturn(new AiLessonPilotService.KolinAppReply("", "incomplete", "max_output_tokens", "test-model", "resp_2", 900L, 0L, 48000L, 30000L))
                 .when(ai).kolinGeneratedApp(anyString(), anyList(), anyString(), anyInt(), anyString(), any());
         UUID sheet = worksheet();
-        apps.start(host, room, sheet, false, "brief", "question", List.of(), null);
+        apps.start(host, room, sheet, false, "brief", "question", null);
         var failed = await(sheet, "FAILED");
         assertThat(failed.failureCode()).isEqualTo("INCOMPLETE_MAX_OUTPUT_TOKENS");
         Thread.sleep(200);
@@ -164,7 +165,7 @@ class KolinGeneratedAppIntegrationTest {
     @Test void aFailedSandboxRunStartsARepairThatSeesTheDiagnosticsAndThePreviousSource() throws Exception {
         doReturn(reply(app("Mindcrafti.state.subscribe(function(){});"))).when(ai).kolinGeneratedApp(anyString(), anyList(), anyString(), anyInt(), anyString(), any());
         UUID sheet = worksheet();
-        var first = apps.start(host, room, sheet, false, "brief", "question", List.of(), null);
+        var first = apps.start(host, room, sheet, false, "brief", "question", null);
         await(sheet, "PENDING_VALIDATION");
         var report = new KolinGeneratedAppService.ValidationReport(false, List.of(new KolinGeneratedAppService.Problem("BOOT_RUNTIME", "x is not defined (line 3)")), 1500);
         var next = apps.reportValidation(host, room.getId(), first.id(), report);
@@ -184,7 +185,7 @@ class KolinGeneratedAppIntegrationTest {
         UUID previous = validVersion();
         doReturn(reply(app("Mindcrafti.state.subscribe(function(){ /* slower */ });"))).when(ai).kolinGeneratedApp(anyString(), anyList(), anyString(), anyInt(), anyString(), any());
         UUID sheet = worksheet();
-        var edit = apps.start(host, room, sheet, true, "Сделай анимацию медленнее", "Сделай медленнее", List.of(), previous);
+        var edit = apps.start(host, room, sheet, true, "Сделай анимацию медленнее", "Сделай медленнее", previous);
         assertThat(edit.appId()).isEqualTo(store.find(previous).orElseThrow().appId());
         assertThat(edit.versionNo()).isEqualTo(2); assertThat(edit.parentVersionId()).isEqualTo(previous); assertThat(edit.requestKind()).isEqualTo("EDIT");
         await(sheet, "PENDING_VALIDATION");
@@ -193,6 +194,136 @@ class KolinGeneratedAppIntegrationTest {
         assertThat(context.getValue()).contains("previousApp", "editRequest", "Mindcrafti.state.subscribe");
         // The earlier version is untouched and still usable.
         assertThat(store.find(previous).orElseThrow().status()).isEqualTo("VALID");
+    }
+
+    /* ---------- Kolyn Quick ---------- */
+    private static JsonNode sceneFile(String name) throws Exception {
+        return JSON.readTree(java.nio.file.Files.readString(java.nio.file.Path.of("src/test/resources/kolyn-quick/" + name + ".json")));
+    }
+    private static AiLessonPilotService.KolinAppReply quickReply(String mode, Object scene, List<Map<String,String>> patch, String brief) {
+        var body = new LinkedHashMap<String,Object>();
+        body.put("mode", mode); body.put("brief", brief); body.put("scene", scene); body.put("patch", patch);
+        return new AiLessonPilotService.KolinAppReply(JSON.writeValueAsString(body), "completed", null, "test-model", "resp_q", 1800L, 0L, 900L, 200L);
+    }
+
+    @Test void aQuickSceneIsReadyAfterOneRequestWithoutCodeAndCanBePlacedAndSynchronised() throws Exception {
+        doReturn(quickReply("scene", sceneFile("parabola"), List.of(), "Парабола с двумя ползунками")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        UUID sheet = worksheet();
+        var result = apps.quick(host, room, sheet, "Покажи параболу с ползунками", null);
+        assertThat(result.outcome()).isEqualTo("SCENE");
+        assertThat(result.version().status()).isEqualTo("VALID");
+        var limit = org.mockito.ArgumentCaptor.forClass(Integer.class);
+        var context = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(ai, times(1)).kolinQuickScene(context.capture(), anyString(), limit.capture(), eq("low"), any());
+        assertThat(limit.getValue()).isEqualTo(4096);
+        assertThat(context.getValue()).doesNotContain("Synthetic pupil").doesNotContain(student.getId().toString());
+        verify(ai, never()).kolinGeneratedApp(anyString(), anyList(), anyString(), anyInt(), anyString(), any());
+        var info = apps.info(host, room.getId(), result.version().id());
+        assertThat(info).containsEntry("engine", "scene").containsEntry("tier", "quick").containsEntry("status", "VALID");
+        var source = apps.source(host, room.getId(), result.version().id());
+        assertThat((String) source.get("js")).startsWith("KolynScene.mount(Mindcrafti,");
+        assertThat(apps.usage(host, room.getId()).requests()).isEqualTo(1);
+        // Same board object, same server-side state checks as any generated app.
+        var placement = apps.place(host, room.getId(), result.version().id(), new KolinGeneratedAppService.PlacementRequest("group", null));
+        UUID document = jdbc.queryForObject("SELECT document_id FROM kolyn_generated_app_placements WHERE version_id=?", UUID.class, result.version().id());
+        UUID add = (UUID) placement.get("operationId");
+        UUID moved = update(host, document, result.version().id(), Map.of("a", 2.5, "b", 1.0), add, add);
+        assertThatThrownBy(() -> update(host, document, result.version().id(), Map.of("a", 99, "b", 1.0), add, moved)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> update(host, document, result.version().id(), Map.of("a", 1, "b", 1.0, "js", "alert(1)"), add, moved)).isInstanceOf(ConflictException.class);
+    }
+
+    @Test void aSmallChangeIsAPatchOfThePreviousSceneAndBecomesANewVersion() throws Exception {
+        doReturn(quickReply("scene", sceneFile("parabola"), List.of(), "")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        var first = apps.quick(host, room, worksheet(), "Покажи параболу", null).version();
+        doReturn(quickReply("patch", null, List.of(Map.of("op", "set", "path", "/items/0/color", "value", "\"green\""),
+                Map.of("op", "set", "path", "/title", "value", "\"Parabel\"")), "")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        var edit = apps.quick(host, room, worksheet(), "Сделай график зелёным и переведи заголовок", first.id());
+        assertThat(edit.outcome()).isEqualTo("SCENE");
+        assertThat(edit.version().appId()).isEqualTo(first.appId());
+        assertThat(edit.version().versionNo()).isEqualTo(2);
+        assertThat(edit.version().parentVersionId()).isEqualTo(first.id());
+        assertThat(edit.version().sourceJson()).contains("Parabel").contains("green");
+        // The earlier version is immutable and still what its own card shows: that is the undo.
+        assertThat(store.find(first.id()).orElseThrow().sourceJson()).doesNotContain("Parabel");
+        var context = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(ai, times(2)).kolinQuickScene(context.capture(), anyString(), anyInt(), anyString(), any());
+        assertThat(context.getAllValues().get(0)).doesNotContain("previousScene");
+        assertThat(context.getAllValues().get(1)).contains("previousScene").contains("a*x^2+b");
+    }
+
+    @Test void anInvalidSceneIsRepairedOnceAndThenWrittenAsAStudioApp() throws Exception {
+        var broken = (tools.jackson.databind.node.ObjectNode) sceneFile("parabola");
+        ((tools.jackson.databind.node.ObjectNode) broken.path("items").get(0)).put("expr", "fetch('/api/v1/auth/me')");
+        doReturn(quickReply("scene", broken, List.of(), "")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        doReturn(reply(app("Mindcrafti.state.subscribe(function(){});"))).when(ai).kolinGeneratedApp(anyString(), anyList(), anyString(), anyInt(), anyString(), any());
+        UUID sheet = worksheet();
+        var result = apps.quick(host, room, sheet, "Покажи параболу", null);
+        assertThat(result.outcome()).isEqualTo("APP");
+        var context = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(ai, times(2)).kolinQuickScene(context.capture(), anyString(), anyInt(), anyString(), any());
+        assertThat(context.getAllValues().get(1)).contains("validationFailure").contains("EXPRESSION");
+        var ready = await(sheet, "PENDING_VALIDATION");
+        assertThat(ready.repairAttempt()).isEqualTo(2);
+        var limit = org.mockito.ArgumentCaptor.forClass(Integer.class);
+        verify(ai, times(1)).kolinGeneratedApp(anyString(), eq(List.of()), anyString(), limit.capture(), eq("low"), any());
+        assertThat(limit.getValue()).isEqualTo(12000);
+        assertThat(apps.info(host, room.getId(), ready.id())).containsEntry("engine", "code").containsEntry("tier", "studio");
+        assertThat(store.history(ready.appId())).extracting(KolinGeneratedAppStore.Version::status).containsExactly("INVALID", "INVALID", "PENDING_VALIDATION");
+    }
+
+    @Test void whatASceneCannotExpressGoesToStudioOrAdvancedWithItsOwnLimits() throws Exception {
+        doReturn(reply(app("Mindcrafti.state.subscribe(function(){});"))).when(ai).kolinGeneratedApp(anyString(), anyList(), anyString(), anyInt(), anyString(), any());
+        doReturn(quickReply("advanced", null, List.of(), "Вращающийся цилиндр, ползунки радиуса и высоты")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        UUID sheet = worksheet();
+        assertThat(apps.quick(host, room, sheet, "Создай вращающийся цилиндр", null).outcome()).isEqualTo("APP");
+        await(sheet, "PENDING_VALIDATION");
+        var context = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(ai).kolinGeneratedApp(context.capture(), eq(List.of()), eq("Создай вращающийся цилиндр"), eq(48000), eq("medium"), any());
+        assertThat(context.getValue()).contains("Вращающийся цилиндр, ползунки");
+        doReturn(quickReply("studio", null, List.of(), "Игра на сопоставление")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        UUID second = worksheet();
+        apps.quick(host, room, second, "Создай игру на сопоставление графиков и формул", null);
+        await(second, "PENDING_VALIDATION");
+        verify(ai).kolinGeneratedApp(anyString(), eq(List.of()), eq("Создай игру на сопоставление графиков и формул"), eq(12000), eq("low"), any());
+    }
+
+    @Test void aMessageThatIsNotAnInteractiveRequestLeavesNothingBehindButItsCost() throws Exception {
+        doReturn(quickReply("other", null, List.of(), "")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        UUID sheet = worksheet();
+        var result = apps.quick(host, room, sheet, "Покажи ошибки ученика", null);
+        assertThat(result.outcome()).isEqualTo("OTHER");
+        assertThat(result.version()).isNull();
+        assertThat(store.latestForWorksheet(sheet).orElseThrow().status()).isEqualTo("FAILED");
+        assertThat(store.generating(room.getId(), teacher.getId())).isFalse();
+        assertThat(apps.usage(host, room.getId()).requests()).isEqualTo(1);
+    }
+
+    @Test void aSceneThatDoesNotFitTheQuickLimitIsNotRetriedAsASceneButWrittenAsAnApp() throws Exception {
+        doReturn(new AiLessonPilotService.KolinAppReply("", "incomplete", "max_output_tokens", "test-model", "resp_q", 1800L, 0L, 4096L, 3000L))
+                .when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        doReturn(reply(app("Mindcrafti.state.subscribe(function(){});"))).when(ai).kolinGeneratedApp(anyString(), anyList(), anyString(), anyInt(), anyString(), any());
+        UUID sheet = worksheet();
+        assertThat(apps.quick(host, room, sheet, "Покажи что-то большое", null).outcome()).isEqualTo("APP");
+        await(sheet, "PENDING_VALIDATION");
+        verify(ai, times(1)).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+    }
+
+    @Test void quickHasItsOwnAllowlistAndIsNeverWiderThanTheFeature() {
+        String owner = "14e3c7c1-1fc8-41bd-858a-6c20efdd957a";
+        try {
+            assertThat(apps.enabledFor(host)).isTrue();
+            assertThat(apps.quickEnabledFor(host)).isFalse(); // Default: the owner's account only.
+            org.springframework.test.util.ReflectionTestUtils.setField(apps, "quickTeachers", teacher.getId().toString());
+            assertThat(apps.quickEnabledFor(host)).isTrue();
+            assertThat(apps.quickEnabledFor(otherTeacher)).isFalse();
+            assertThat(apps.quickEnabledFor(pupil)).isFalse();
+            org.springframework.test.util.ReflectionTestUtils.setField(apps, "quickTeachers", "*");
+            org.springframework.test.util.ReflectionTestUtils.setField(apps, "enabledTeachers", "off");
+            assertThat(apps.quickEnabledFor(host)).isFalse();
+        } finally {
+            org.springframework.test.util.ReflectionTestUtils.setField(apps, "quickTeachers", owner);
+            org.springframework.test.util.ReflectionTestUtils.setField(apps, "enabledTeachers", "*");
+        }
     }
 
     @Test void aStoredVersionCannotBeRewrittenEvenWithDirectSql() {

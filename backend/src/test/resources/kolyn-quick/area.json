@@ -1,0 +1,190 @@
+{
+ "title": "24 × 37 через площадь",
+ "language": "ru",
+ "goal": "Разложить умножение на четыре простых произведения",
+ "hint": "",
+ "view": {
+  "xMin": -6,
+  "xMax": 46,
+  "yMin": -6,
+  "yMax": 30,
+  "equal": true,
+  "axes": false,
+  "grid": false
+ },
+ "vars": [
+  {
+   "name": "m",
+   "label": "Первое число",
+   "value": 24,
+   "min": 11,
+   "max": 29,
+   "step": 1,
+   "control": "input",
+   "options": [],
+   "animate": null
+  },
+  {
+   "name": "n",
+   "label": "Второе число",
+   "value": 37,
+   "min": 11,
+   "max": 39,
+   "step": 1,
+   "control": "input",
+   "options": [],
+   "animate": null
+  }
+ ],
+ "defs": [
+  {
+   "name": "mt",
+   "expr": "floor(m/10)*10"
+  },
+  {
+   "name": "mo",
+   "expr": "m-mt"
+  },
+  {
+   "name": "nt",
+   "expr": "floor(n/10)*10"
+  },
+  {
+   "name": "no",
+   "expr": "n-nt"
+  }
+ ],
+ "items": [
+  {
+   "type": "rect",
+   "x": "0",
+   "y": "mo",
+   "w": "nt",
+   "h": "mt",
+   "color": "blue",
+   "fill": "blue",
+   "opacity": null,
+   "style": "solid",
+   "show": null,
+   "repeat": null
+  },
+  {
+   "type": "rect",
+   "x": "nt",
+   "y": "mo",
+   "w": "no",
+   "h": "mt",
+   "color": "green",
+   "fill": "green",
+   "show": "step>=1",
+   "opacity": null,
+   "style": "solid",
+   "repeat": null
+  },
+  {
+   "type": "rect",
+   "x": "0",
+   "y": "0",
+   "w": "nt",
+   "h": "mo",
+   "color": "orange",
+   "fill": "orange",
+   "show": "step>=2",
+   "opacity": null,
+   "style": "solid",
+   "repeat": null
+  },
+  {
+   "type": "rect",
+   "x": "nt",
+   "y": "0",
+   "w": "no",
+   "h": "mo",
+   "color": "purple",
+   "fill": "purple",
+   "show": "step>=3",
+   "opacity": null,
+   "style": "solid",
+   "repeat": null
+  },
+  {
+   "type": "text",
+   "x": "nt/2",
+   "y": "mo+mt/2",
+   "text": "[[mt]]·[[nt]] = [[mt*nt]]",
+   "size": "m",
+   "anchor": "middle",
+   "color": "blue",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "show": null,
+   "repeat": null
+  },
+  {
+   "type": "text",
+   "x": "nt+no/2",
+   "y": "mo+mt/2",
+   "text": "[[mt*no]]",
+   "size": "m",
+   "anchor": "middle",
+   "color": "green",
+   "show": "step>=1",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "repeat": null
+  },
+  {
+   "type": "text",
+   "x": "nt/2",
+   "y": "mo/2",
+   "text": "[[mo*nt]]",
+   "size": "m",
+   "anchor": "middle",
+   "color": "orange",
+   "show": "step>=2",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "repeat": null
+  },
+  {
+   "type": "text",
+   "x": "nt+no/2",
+   "y": "mo/2",
+   "text": "[[mo*no]]",
+   "size": "s",
+   "anchor": "middle",
+   "color": "purple",
+   "show": "step>=3",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "repeat": null
+  },
+  {
+   "type": "formula",
+   "x": "20",
+   "y": "-3.5",
+   "tex": "[[m]]\\cdot[[n]] = [[mt*nt]]+[[mt*no]]+[[mo*nt]]+[[mo*no]] = [[m*n]]",
+   "size": "m",
+   "anchor": "middle",
+   "color": "ink",
+   "show": "step>=4",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "repeat": null
+  }
+ ],
+ "buttons": [],
+ "steps": [
+  "Сначала десятки на десятки: [[mt]] · [[nt]]",
+  "Десятки на единицы: [[mt]] · [[no]]",
+  "Единицы на десятки: [[mo]] · [[nt]]",
+  "Единицы на единицы: [[mo]] · [[no]]",
+  "Складываем четыре площади"
+ ],
+ "checks": []
+}

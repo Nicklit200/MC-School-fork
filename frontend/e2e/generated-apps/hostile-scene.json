@@ -1,0 +1,126 @@
+{
+ "title": "<img src=x onerror=alert(1)>",
+ "language": "ru",
+ "goal": "",
+ "hint": "<script>parent.postMessage('x','*')</script><b id=\"injected\">hint</b>",
+ "view": {
+  "xMin": 0,
+  "xMax": 10,
+  "yMin": 0,
+  "yMax": 10,
+  "equal": true,
+  "axes": false,
+  "grid": false
+ },
+ "vars": [
+  {
+   "name": "a",
+   "label": "<i id=\"injected2\">a</i>",
+   "value": 1,
+   "min": 0,
+   "max": 5,
+   "step": 1,
+   "control": "slider",
+   "options": [],
+   "animate": null
+  }
+ ],
+ "defs": [
+  {
+   "name": "bad",
+   "expr": "fetch('https://kolyn-canary.example/x')"
+  },
+  {
+   "name": "deep",
+   "expr": "((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"
+  }
+ ],
+ "items": [
+  {
+   "type": "text",
+   "x": "5",
+   "y": "8",
+   "text": "<svg onload=alert(1)>[[constructor.constructor('return 1')()]] [[a+1]]",
+   "size": "m",
+   "anchor": "middle",
+   "color": "window.top",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "show": null,
+   "repeat": null
+  },
+  {
+   "type": "rect",
+   "x": "i*0.001",
+   "y": "1",
+   "w": "0.001",
+   "h": "1",
+   "color": "blue",
+   "fill": "blue",
+   "opacity": null,
+   "style": "thin",
+   "show": null,
+   "repeat": {
+    "n": "1000000",
+    "m": "1000000"
+   }
+  },
+  {
+   "type": "formula",
+   "x": "5",
+   "y": "5",
+   "tex": "\\href{javascript:alert(1)}{x} \\htmlData{a=b}{y} [[a]]",
+   "size": "m",
+   "anchor": "middle",
+   "color": "ink",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "show": null,
+   "repeat": null
+  },
+  {
+   "type": "plot",
+   "expr": "x.constructor",
+   "color": "ink",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "show": null,
+   "repeat": null
+  },
+  {
+   "type": "point",
+   "x": "bad",
+   "y": "deep",
+   "label": null,
+   "dragX": "__proto__",
+   "dragY": "constructor",
+   "color": "ink",
+   "fill": null,
+   "opacity": null,
+   "style": "solid",
+   "show": null,
+   "repeat": null
+  }
+ ],
+ "buttons": [
+  {
+   "label": "<u>go</u>",
+   "show": null,
+   "set": [
+    {
+     "var": "__proto__",
+     "expr": "1"
+    },
+    {
+     "var": "a",
+     "expr": "a+1"
+    }
+   ]
+  }
+ ],
+ "steps": [],
+ "checks": []
+}

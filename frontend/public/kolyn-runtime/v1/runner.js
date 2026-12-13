@@ -364,6 +364,12 @@
       script.src = 'lib/katex.min.js';
       script.onload = done; script.onerror = () => reject(new Error('katex'));
       document.head.appendChild(script);
+    } else if (name === 'scene') {
+      // The declarative scene engine of Kolyn Quick: trusted local code that renders data.
+      const script = document.createElement('script');
+      script.src = 'lib/kolyn-scene.js';
+      script.onload = done; script.onerror = () => reject(new Error('scene'));
+      document.head.appendChild(script);
     } else reject(new Error('unknown library'));
   });
 
