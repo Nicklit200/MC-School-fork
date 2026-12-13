@@ -111,14 +111,10 @@ public class KolinGeneratedAppStore {
     }
     /** The visual review runs at most once per version: whoever claims it first decides. */
     public boolean claimReview(UUID id) {
-        return db.update("UPDATE kolyn_generated_app_versions SET review_status='RUNNING',updated_at=now() WHERE id=? AND status='VALID' AND review_status IS NULL", id) == 1;
+        return db.update("UPDATE kolyn_generated_app_versions SET review_status='RUNNING',updated_at=now() WHERE id=? AND status='VALID' AND confirmed_at IS NULL AND review_status IS NULL", id) == 1;
     }
     public void finishReview(UUID id, String status, String report) {
         db.update("UPDATE kolyn_generated_app_versions SET review_status=?,review_report=?,updated_at=now() WHERE id=?", status, report, id);
-    }
-    /** A version that is itself the answer to a review is not reviewed again. */
-    public void skipReview(UUID id) {
-        db.update("UPDATE kolyn_generated_app_versions SET review_status='SKIPPED' WHERE id=? AND review_status IS NULL", id);
     }
     public String reviewStatus(UUID id) {
         return db.query("SELECT review_status FROM kolyn_generated_app_versions WHERE id=?", rs -> rs.next() ? rs.getString(1) : null, id);
@@ -146,9 +142,30 @@ public class KolinGeneratedAppStore {
                 id, version.id(), version.classId(), version.teacherId(), version.requestKind());
         return id;
     }
+    // Standard short-context USD per million, https://developers.openai.com/api/docs/pricing (2026-12-13).
+    // Only the exact model or a dated snapshot qualifies. Never guess a price for an unknown model.
+    private record Rates(BigDecimal input, BigDecimal cached, BigDecimal output) {
+        Rates(String input, String cached, String output) {
+            this(new BigDecimal(input), new BigDecimal(cached), new BigDecimal(output));
+        }
+    }
+    private static final Map<String,Rates> STANDARD = Map.of(
+            "gpt-6-luna", new Rates("0.10", "0.01", "0.50"),
+            "gpt-6.1-terra", new Rates("1", "0.05", "5"),
+            "gpt-6.2-sol", new Rates("2", "0.10", "10"),
+            "gpt-6.3-astra", new Rates("8", "0.40", "40"));
+
     /** Cost is recorded only when every price and token count is known; otherwise it stays NULL, never zero. */
     public void finishUsage(UUID id, String state, String failureCode, String model, String responseId, Long input, Long cached,
                             Long output, Long reasoning, BigDecimal inputPrice, BigDecimal cachedPrice, BigDecimal outputPrice, long durationMs) {
+        if (model != null && inputPrice == null && cachedPrice == null && outputPrice == null) {
+            Rates fallback = STANDARD.get(model.replaceFirst("-[0-9]{4}-[0-9]{2}-[0-9]{2}$", ""));
+            if (fallback != null) {
+                inputPrice = fallback.input();
+                cachedPrice = fallback.cached();
+                outputPrice = fallback.output();
+            }
+        }
         BigDecimal cost = null;
         if (input != null && output != null && inputPrice != null && outputPrice != null && (cached == null || cached == 0 || cachedPrice != null)) {
             long cache = cached == null ? 0 : Math.min(cached, input);
@@ -170,7 +187,7 @@ public class KolinGeneratedAppStore {
             SELECT COUNT(*) requests, COALESCE(SUM(u.input_tokens),0) input_tokens, COALESCE(SUM(u.cached_input_tokens),0) cached_tokens,
               COALESCE(SUM(u.output_tokens),0) output_tokens, COALESCE(SUM(u.reasoning_tokens),0) reasoning_tokens,
               COALESCE(SUM(u.duration_ms),0) duration_ms, SUM(u.cost_usd) cost,
-              COUNT(*) FILTER (WHERE u.state<>'STARTED' AND u.cost_usd IS NULL)=0 cost_complete
+              COUNT(*) FILTER (WHERE u.cost_usd IS NULL)=0 cost_complete
             FROM kolyn_generated_app_usage_events u JOIN kolyn_generated_app_versions v ON v.id=u.version_id WHERE v.app_id=?
             """, (rs, i) -> {
                 var out = new java.util.LinkedHashMap<String,Object>();

@@ -55,7 +55,7 @@ export interface KolinAppInfo {
   requestKind: 'CREATE' | 'EDIT' | 'REPAIR'; repairAttempt: number; maxRepairs: number; failureCode: string | null; confirmed: boolean;
   title?: string; goal?: string; description?: string; instructions?: string; teacherNote?: string; language?: string;
   /** scene: a declarative Kolyn Quick scene drawn by the trusted engine. code: a model-written app. */
-  engine?: 'scene' | 'code'; tier?: string; review?: string | null;
+  engine?: 'scene' | 'code'; tier?: string; review?: string | null; reviewEnabled?: boolean;
   usage?: { requests: number; inputTokens: number; cachedInputTokens: number; outputTokens: number; reasoningTokens: number; durationMs: number; costUsd: number | null };
   targets: KolinAppTarget[]; placements: KolinAppPlacement[];
 }

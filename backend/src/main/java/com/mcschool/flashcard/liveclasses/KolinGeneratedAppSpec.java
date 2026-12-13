@@ -46,13 +46,32 @@ public final class KolinGeneratedAppSpec {
         return Map.of("type","object","properties",fields,"required",List.copyOf(fields.keySet()),"additionalProperties",false);
     }
 
+    // The provider emits this short design brief before the artifact. Never part of the executable source.
+    static Map<String,Object> teachingPlan() {
+        return object("discovery", text(180), "visual", text(220), "action", text(180), "reference", text(220));
+    }
+
+    static final String PLAN = """
+            Сначала заполни plan. Это краткая спецификация урока без рассуждений и персональных данных.
+            discovery: одну закономерность, которую ребёнок должен заметить сам.
+            visual: главный объект, его части и их постоянные цвета. Оставь место для подписей и формул.
+            action: какое одно действие предложить ребёнку и что он увидит. Первый ползунок управляет главным параметром.
+            reference: конкретный проверочный пример с верным результатом и свойство, которое должно сохраняться.
+            При правке сохрани условия исходной задачи. Для mode=other оставь строки плана пустыми.
+            Построй результат по этому плану. Сначала покажи осмысленный пример. Предложи предсказать изменение,
+            затем дай увидеть его и сопоставить с числом или формулой. Не перегружай простую просьбу лишними шагами.
+            Используй единый расчёт для рисунка, чисел и подписей. Проверь начало, середину и конец диапазона,
+            единицы, знаки, разрывы функции и вырожденные случаи. Не соединяй ветви через асимптоту.
+            В анимации сохраняй ориентиры. Дай остановиться и вернуться к исходному примеру.
+            """;
+
     /** Strict provider schema. Free-form state travels as a JSON string because strict schemas have no open objects. */
     public static Map<String,Object> providerSchema() {
         var field = object("key", text(40), "type", Map.of("type","string","enum",List.of("number","boolean","string","json")),
                 "min", Map.of("type",List.of("number","null")), "max", Map.of("type",List.of("number","null")),
                 "maxLength", Map.of("type",List.of("integer","null")));
         var check = object("expression", text(160), "expected", Map.of("type","number"));
-        return object("app", object(
+        return object("plan", teachingPlan(), "app", object(
                 "title", text(120), "goal", text(400), "description", text(600), "studentInstructions", text(600),
                 "language", Map.of("type","string","enum",List.of("ru","de","en")),
                 "html", text(MAX_HTML), "css", text(MAX_CSS), "js", text(MAX_JS),
@@ -70,7 +89,8 @@ public final class KolinGeneratedAppSpec {
             небольшое интерактивное учебное приложение (generated_app) по запросу преподавателя.
             Ты сам решаешь, как наглядно объяснить тему: какие объекты, анимации, ползунки, кнопки, поля,
             перетаскиваемые элементы и проверки понимания нужны. Готовых шаблонов нет и не должно быть.
-            Верни JSON {app:{...}} строго по схеме.
+            Верни JSON {plan, app:{...}} строго по схеме.
+            """ + PLAN + """
 
             ПЕДАГОГИКА
             - Объясняй простым языком, короткими фразами, на языке запроса (русский или немецкий, если не указано иное).
@@ -227,6 +247,24 @@ public final class KolinGeneratedAppSpec {
             new Lint("JS_DIALOG", Pattern.compile("(?<![.\\w])(?:alert|prompt|confirm)\\s*\\("), false, false, true),
             new Lint("JS_EXTERNAL_URL", Pattern.compile("(?i)['\"`](?:https?:|wss?:)?//(?!www\\.w3\\.org/)[a-z0-9.-]+\\.[a-z]{2,}"), false, false, true));
 
+    static List<Map<String,Object>> checkExamples(JsonNode examples, List<Problem> problems) {
+        var checks = new ArrayList<Map<String,Object>>();
+        for (JsonNode item : examples) {
+            String expression = item.path("expression").asString("");
+            double expected = item.path("expected").asDouble(Double.NaN);
+            try {
+                double actual = MathSceneSpec.evaluate(expression.replace("**", "^").toLowerCase(Locale.ROOT), Map.of());
+                double tolerance = Math.max(1e-6, Math.abs(expected) * 1e-6);
+                if (!Double.isFinite(actual) || !Double.isFinite(expected) || Math.abs(actual - expected) > tolerance)
+                    problems.add(new Problem("MATH_CHECK", excerpt(expression) + " is not " + expected));
+                else checks.add(Map.of("expression", expression, "expected", expected));
+            } catch (RuntimeException ex) {
+                problems.add(new Problem("MATH_CHECK", "cannot evaluate " + excerpt(expression)));
+            }
+        }
+        return checks;
+    }
+
     /** Provider reply to canonical stored source. Throws {@link InvalidSource} with every problem found. */
     public static Map<String,Object> canonical(JsonNode root) {
         var problems = new ArrayList<Problem>();
@@ -295,20 +333,7 @@ public final class KolinGeneratedAppSpec {
             if (selector.isEmpty() || selector.length() > 80 || selector.matches("(?s).*[<>{}\\\\].*")) problems.add(new Problem("STRUCTURE", "requiredSelectors"));
             else selectors.add(selector);
         }
-        var checks = new ArrayList<Map<String,Object>>();
-        for (JsonNode item : app.path("mathChecks")) {
-            String expression = item.path("expression").asString("");
-            double expected = item.path("expected").asDouble(Double.NaN);
-            try {
-                double actual = MathSceneSpec.evaluate(expression.replace("**", "^").toLowerCase(Locale.ROOT), Map.of());
-                double tolerance = Math.max(1e-6, Math.abs(expected) * 1e-6);
-                if (!Double.isFinite(actual) || !Double.isFinite(expected) || Math.abs(actual - expected) > tolerance)
-                    problems.add(new Problem("MATH_CHECK", excerpt(expression) + " is not " + expected));
-                else checks.add(Map.of("expression", expression, "expected", expected));
-            } catch (RuntimeException ex) {
-                problems.add(new Problem("MATH_CHECK", "cannot evaluate " + excerpt(expression)));
-            }
-        }
+        var checks = checkExamples(app.path("mathChecks"), problems);
         if (!problems.isEmpty()) throw new InvalidSource(problems);
         var source = new LinkedHashMap<String,Object>();
         source.put("runtime", RUNTIME_VERSION); source.put("title", title); source.put("goal", goal);

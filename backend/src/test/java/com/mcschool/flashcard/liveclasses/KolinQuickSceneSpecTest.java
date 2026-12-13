@@ -19,6 +19,16 @@ class KolinQuickSceneSpecTest {
     static JsonNode scene(String name) throws Exception {
         return JSON.readTree(Files.readString(Path.of("src/test/resources/kolyn-quick/" + name + ".json")));
     }
+    @Test void checksArithmeticBeforeAcceptingEvenAStructurallyValidScene() throws Exception {
+        var area = scene("area");
+        var reply = JSON.createObjectNode();
+        var example = reply.putArray("mathChecks").addObject().put("expression", "24*37").put("expected", 887);
+        assertThatThrownBy(() -> KolinQuickSceneSpec.checkedSource(area, reply))
+                .isInstanceOf(KolinQuickSceneSpec.InvalidScene.class).hasMessageContaining("MATH_CHECK");
+        example.put("expected", 888);
+        assertThat((List<?>) KolinQuickSceneSpec.checkedSource(area, reply).get("mathChecks")).hasSize(1);
+    }
+
     private static List<String> codes(JsonNode scene) {
         try { KolinQuickSceneSpec.canonical(scene); return List.of(); }
         catch (KolinQuickSceneSpec.InvalidScene invalid) { return invalid.problems().stream().map(KolinQuickSceneSpec.Problem::code).toList(); }

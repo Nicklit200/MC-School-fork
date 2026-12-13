@@ -333,7 +333,21 @@
     } catch { /* one unpaintable element must not lose the whole snapshot */ }
     ctx.restore();
   };
-  const snapshot = async width => {
+  // Only requested in a disposable review frame. No selector or code comes from the host.
+  const snapshot = async (width, probe) => {
+    if (probe != null) {
+      if (readOnly || ![0, 0.5, 1].includes(probe)) throw new Error('Invalid probe');
+      const slider = Array.from(document.querySelectorAll('#app input[type="range"]:enabled'))
+        .find(node => node.getClientRects().length && getComputedStyle(node).visibility === 'visible');
+      if (!slider) throw new Error('No slider');
+      const min = slider.min === '' ? 0 : Number(slider.min);
+      const max = slider.max === '' ? 100 : Number(slider.max);
+      if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) throw new Error('Invalid range');
+      slider.valueAsNumber = min + probe * (max - min); // browser snaps to the control's step
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+      slider.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise(resolve => nativeSetTimeout(resolve, 450));
+    }
     const viewWidth = Math.max(1, window.innerWidth), viewHeight = Math.max(1, window.innerHeight);
     const scale = Math.min(3, Math.max(0.25, (Number(width) || viewWidth) / viewWidth));
     const canvas = document.createElement('canvas');
@@ -477,7 +491,7 @@
     } else if (message.type === 'readonly') { readOnly = message.readOnly === true; }
     else if (message.type === 'inspect') inspect(message);
     else if (message.type === 'snapshot') {
-      snapshot(message.width).then(dataUrl => send({ type: 'snapshot', id: message.id, dataUrl }),
+      snapshot(message.width, message.probe).then(dataUrl => send({ type: 'snapshot', id: message.id, dataUrl }),
         error => send({ type: 'snapshot', id: message.id, error: String(error && error.name || 'error').slice(0, 60) }));
     }
   };

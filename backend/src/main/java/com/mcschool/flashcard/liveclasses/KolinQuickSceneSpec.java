@@ -107,14 +107,32 @@ public final class KolinQuickSceneSpec {
     public static Map<String,Object> providerSchema() {
         return object(
                 "mode", choice("scene", "patch", "studio", "advanced", "other"),
-                "brief", text(1500),
+                "plan", KolinGeneratedAppSpec.teachingPlan(), "brief", text(1500),
+                "mathChecks", list(object("expression", text(160), "expected", number()), 4),
                 "scene", optional(sceneSchema()),
                 "patch", list(object("op", choice("set", "add", "remove"), "path", text(120), "value", text(4000)), MAX_PATCH_OPS));
     }
 
+    /** Numeric reference cases use the same bounded interpreter as code apps. */
+    static Map<String,Object> checkedSource(JsonNode scene, JsonNode reply) {
+        var problems = new ArrayList<KolinGeneratedAppSpec.Problem>();
+        var checks = KolinGeneratedAppSpec.checkExamples(reply.path("mathChecks"), problems);
+        if (!problems.isEmpty()) throw new InvalidScene(problems.stream()
+                .map(problem -> new Problem(problem.code(), problem.detail())).toList());
+        var result = source(canonical(scene), reply.path("brief").asString(""));
+        result.put("mathChecks", checks);
+        return result;
+    }
+
     public static final String INSTRUCTIONS = """
             Ты Kolyn, AI-помощник преподавателя Mindcrafti. Преподаватель на уроке просит интерактивное наглядное
-            объяснение. Верни JSON {mode, brief, scene, patch} строго по схеме. Отвечай быстро и компактно.
+            объяснение. Верни JSON {mode, plan, brief, mathChecks, scene, patch} строго по схеме.
+            """ + KolinGeneratedAppSpec.PLAN + """
+
+            mathChecks: для scene и patch укажи до четырёх проверок по конкретным числам рисунка,
+            например {"expression":"24*37","expected":888}. Проверь исходный пример и край диапазона.
+            Здесь только числа, + - * / ^, скобки, sqrt, abs, sin, cos, tan (радианы), ln, exp, pi.
+            Для остальных режимов и тем без вычислений верни пустой массив.
 
             РЕЖИМЫ
             - scene: объяснение можно собрать из примитивов сцены ниже. Это режим по умолчанию: дроби, графики,

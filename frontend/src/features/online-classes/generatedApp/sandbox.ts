@@ -183,8 +183,8 @@ export class SandboxSession {
    * A raster image of what the app shows. The picture is produced by untrusted code, so it is only ever
    * decoded as an image and redrawn here: it can be wrong or misleading, but it cannot carry behaviour.
    */
-  async snapshot(width: number): Promise<HTMLCanvasElement> {
-    const dataUrl = await this.ask<string>({ type: 'snapshot', width: Math.min(LIMITS.snapshotSide, Math.max(200, Math.round(width))) }, 8000);
+  async snapshot(width: number, probe?: 0 | 0.5 | 1): Promise<HTMLCanvasElement> {
+    const dataUrl = await this.ask<string>({ type: 'snapshot', probe, width: Math.min(LIMITS.snapshotSide, Math.max(200, Math.round(width))) }, 8000);
     const image = new Image();
     await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error('decode')); image.src = dataUrl; });
     if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth > LIMITS.snapshotSide || image.naturalHeight > LIMITS.snapshotSide) throw new Error('size');
