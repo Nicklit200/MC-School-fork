@@ -25,6 +25,26 @@ describe('board sandbox backend', () => {
     expect(original).not.toHaveBeenCalled();
   });
 
+  it('hands a seeded page its marks on first open, before anything drawn later', async () => {
+    const fetch = createBoardLabBackend('me', 'board-lab', { 0: ['{"kind":"pen"}', '{"kind":"rect"}'] }).wrap(vi.fn());
+    const open = async (page: number) => (await fetch(`${base}?targetType=WHITEBOARD&targetId=board-1&pageIndex=${page}`, { method: 'POST' })).json();
+    const replay = async (id: string) => (await fetch(`${base}/${id}/operations?afterSequence=0`)).json();
+    const first = await open(0);
+    const seeded = await replay(first.id);
+    expect(seeded).toMatchObject([
+      { operationType: 'ADD', payload: '{"kind":"pen"}', actorId: 'me', layerOwnerId: 'me', sequence: 1 },
+      { operationType: 'ADD', payload: '{"kind":"rect"}', sequence: 2 },
+    ]);
+    expect(new Set(seeded.map((operation: { operationId: string }) => operation.operationId)).size).toBe(2);
+    const drawn = await (await fetch(`${base}/${first.id}/operations`, {
+      method: 'POST', body: JSON.stringify({ operationId: 'a', operationType: 'ADD', payload: '{}' }),
+    })).json();
+    expect(drawn.sequence).toBe(3);
+    // Opening the page again must not seed it twice, and other pages stay empty.
+    expect(await replay((await open(0)).id)).toHaveLength(3);
+    expect(await replay((await open(1)).id)).toEqual([]);
+  });
+
   it('passes every other request to the real network and restores fetch', async () => {
     const real = vi.fn(async () => new Response('real'));
     window.fetch = real as unknown as typeof window.fetch;

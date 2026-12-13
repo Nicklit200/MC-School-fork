@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { InkProbeSink } from './ink/inkProbe';
 
 /**
  * "Новая доска": board changes that are still being checked ship behind this
@@ -11,6 +12,14 @@ export const BOARD_PREVIEW_OWNER_IDS: readonly string[] = [
 const LESSON_PREVIEW_KEY = 'mc.board.previewInLessons';
 
 export const BoardPreviewContext = createContext(false);
+
+/**
+ * Measurement hook of the board sandbox. Nothing installs a sink in lessons, so
+ * every call site there is one null check: `inkProbe.sink?.sample(true)`.
+ * It lives here, in a module the lesson board already loads, so that the hook
+ * adds no file of its own to a lesson.
+ */
+export const inkProbe: { sink: InkProbeSink | null } = { sink: null };
 
 /** True where the unreleased board behaviour should be used. */
 export function useBoardPreview(): boolean {

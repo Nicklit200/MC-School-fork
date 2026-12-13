@@ -5,6 +5,9 @@ export const BOARD_LAB_CLASS_ID = 'board-lab';
 
 type Fetch = typeof window.fetch;
 
+/** Marks a page already holds when it is first opened: ADD payloads by page index. */
+export type BoardLabSeed = Readonly<Record<number, readonly string[]>>;
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { 'Content-Type': 'application/json' },
 });
@@ -15,7 +18,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
  * sandbox exercises the same drawing, zoom and sync code without a lesson,
  * pupils or anything being stored.
  */
-export function createBoardLabBackend(actorId: string, classId = BOARD_LAB_CLASS_ID) {
+export function createBoardLabBackend(actorId: string, classId = BOARD_LAB_CLASS_ID, seed?: BoardLabSeed) {
   const prefix = `/online-classes/${classId}/`;
   const documents = new Map<string, AnnotationDocument>();
   const operations = new Map<string, AnnotationOperation[]>();
@@ -44,7 +47,11 @@ export function createBoardLabBackend(actorId: string, classId = BOARD_LAB_CLASS
           revision: 0, snapshotSavedAt: null,
         };
         documents.set(key, document);
-        operations.set(document.id, []);
+        const page = document.pageIndex;
+        operations.set(document.id, (seed?.[page] ?? []).map((payload, index) => ({
+          id: newId(), operationId: `${classId}-seed-${page}-${index}`, sequence: ++sequence, actorId, layerOwnerId: actorId,
+          operationType: 'ADD', payload, createdAt: new Date().toISOString(),
+        })));
       }
       return json(document);
     }
@@ -87,8 +94,8 @@ export function createBoardLabBackend(actorId: string, classId = BOARD_LAB_CLASS
 }
 
 /** Installs the sandbox backend on window.fetch; returns the uninstaller. */
-export function installBoardLabBackend(actorId: string, classId = BOARD_LAB_CLASS_ID): () => void {
+export function installBoardLabBackend(actorId: string, classId = BOARD_LAB_CLASS_ID, seed?: BoardLabSeed): () => void {
   const original = window.fetch;
-  window.fetch = createBoardLabBackend(actorId, classId).wrap(original.bind(window));
+  window.fetch = createBoardLabBackend(actorId, classId, seed).wrap(original.bind(window));
   return () => { window.fetch = original; };
 }
