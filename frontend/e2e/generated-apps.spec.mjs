@@ -348,7 +348,7 @@ test.describe('Kolyn Quick scenes: declarative data drawn by the trusted engine'
       if (name === 'numberline') {
         const labels = stage.locator('svg g text');
         await expect(labels.filter({ hasText: /^0$/ })).toHaveCount(1);
-        await expect(stage.locator('svg g line')).toHaveCount(22);
+        await expect(stage.locator('svg g:has(text) > line:not(:first-child)')).toHaveCount(21);
         await expect.poll(() => labels.evaluateAll(nodes => {
           const boxes = nodes.map(node => node.getBoundingClientRect());
           return boxes.length >= 3 && boxes.every((box, i) => !i || box.left > boxes[i - 1].right);
