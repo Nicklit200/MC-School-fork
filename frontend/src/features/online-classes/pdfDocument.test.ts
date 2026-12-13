@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mock = vi.hoisted(() => ({ width: 600, height: 840, terminate: vi.fn(), render: vi.fn() }));
 vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?worker', () => ({ default: class { terminate = mock.terminate; } }));
 vi.mock('pdfjs-dist', () => ({
-  PDFWorker: class { destroy() {} },
-  getDocument: () => ({ destroy: vi.fn(), promise: Promise.resolve({ numPages: 2, getPage: async () => ({
+  PDFWorker: { fromPort: () => ({ destroy: vi.fn() }) },
+  getDocument: () => ({ destroy: vi.fn(async () => {}), promise: Promise.resolve({ numPages: 2, getPage: async () => ({
     getViewport: ({ scale }: { scale: number }) => ({ width: mock.width * scale, height: mock.height * scale }),
     render: (options: unknown) => ({ promise: mock.render(options) }),
   }) }) }),

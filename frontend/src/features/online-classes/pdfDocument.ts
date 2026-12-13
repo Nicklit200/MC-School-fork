@@ -127,7 +127,7 @@ export function widthBucket(width: number): number {
 // worker when a single preview closes while another board is still opening.
 function startWorker(pdfjs: typeof import('pdfjs-dist')) {
   const port = new PdfWorker();
-  const worker = new pdfjs.PDFWorker({ port });
+  const worker: import('pdfjs-dist').PDFWorker = pdfjs.PDFWorker.fromPort({ port });
   return { port, worker, users: 0 };
 }
 let shared: ReturnType<typeof startWorker> | undefined;
@@ -141,7 +141,7 @@ export async function openPdf(data: ArrayBuffer): Promise<PdfDoc> {
   const release = () => {
     if (released) return;
     released = true;
-    void task?.destroy()?.catch(() => undefined);
+    void task?.destroy().catch(() => undefined);
     if (--pool.users === 0) {
       if (shared === pool) shared = undefined;
       pool.worker.destroy();
