@@ -328,6 +328,45 @@ test.describe('Kolyn Quick scenes: declarative data drawn by the trusted engine'
     });
   }
 
+  for (const name of ['parabola', 'fractions', 'numberline', 'area']) {
+    test(`narrow card keeps labels and controls legible: ${name}`, async ({ page }) => {
+      const app = await single(page, 'scene-' + name);
+      await page.addStyleTag({ content: 'iframe.generated-app__frame{width:330px!important;height:510px!important;transform:none!important}' });
+      const stage = app.locator('.ks-stage');
+      await expect.poll(() => stage.evaluate(node => node.clientWidth)).toBeLessThanOrEqual(330);
+      if (name === 'area') {
+        for (let step = 1; step <= 4; step++) {
+          await app.getByRole('button', { name: 'Дальше' }).click();
+          await expect.poll(async () => (await state(page)).step).toBe(step);
+        }
+        await expect(app.locator('.ks-tex .katex')).toContainText('888');
+      }
+      if (name === 'fractions') {
+        await expect(app.locator('.ks-stage svg text')).toContainText('1 из 2');
+        await expect.poll(() => app.locator('.ks-panel').evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+      }
+      if (name === 'numberline') {
+        const labels = stage.locator('svg g text');
+        await expect(labels.filter({ hasText: /^0$/ })).toHaveCount(1);
+        await expect(stage.locator('svg g line')).toHaveCount(22);
+        await expect.poll(() => labels.evaluateAll(nodes => {
+          const boxes = nodes.map(node => node.getBoundingClientRect());
+          return boxes.length >= 3 && boxes.every((box, i) => !i || box.left > boxes[i - 1].right);
+        })).toBe(true);
+      } else {
+        await expect(stage.locator('.ks-tex .katex')).toBeVisible();
+        await expect.poll(() => stage.evaluate(async node => {
+          await document.fonts.ready;
+          const frame = node.getBoundingClientRect();
+          return [...node.querySelectorAll('.ks-tex > div, svg text')].every(label => {
+            const box = label.getBoundingClientRect();
+            return box.left >= frame.left && box.top >= frame.top && box.right <= frame.right && box.bottom <= frame.bottom;
+          });
+        })).toBe(true);
+      }
+    });
+  }
+
   test('a slider redraws the plot and the formula from the same state, and a button animates back', async ({ page }) => {
     const app = await single(page, 'scene-parabola');
     await expect(app.locator('.ks-tex .katex')).toContainText('1x');

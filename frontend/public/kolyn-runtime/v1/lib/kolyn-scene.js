@@ -148,7 +148,7 @@
 .ks-stage.is-dark svg .ks-glow{filter:drop-shadow(0 0 5px currentColor)}
 .ks-pulse{transform-box:fill-box;transform-origin:center;animation:ks-pulse 1.8s ease-in-out infinite}
 .ks-tex{position:absolute;inset:0;pointer-events:none}
-.ks-tex>div{position:absolute;white-space:nowrap}
+.ks-tex>div{position:absolute;width:max-content;white-space:nowrap;transform-origin:top left;border-radius:8px}
 .ks-step{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:16px;background:var(--ks-soft)}
 .ks-step-body{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px}
 .ks-step p{margin:0;font-size:16px;font-weight:500;text-align:center}
@@ -157,7 +157,7 @@
 .ks-dots i.is-on{width:18px;background:var(--ks-accent)}
 .ks-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:4px 18px;align-items:center}
 .ks-row{display:flex;align-items:center;gap:10px;min-height:44px}
-.ks-row label{flex:0 0 auto;font-weight:600;white-space:nowrap}
+.ks-row label{flex:0 1 auto;min-width:0;font-weight:600;overflow-wrap:anywhere}
 .ks-row output{flex:0 0 auto;min-width:48px;padding:3px 8px;border-radius:9px;background:var(--ks-soft);text-align:center;font-variant-numeric:tabular-nums;color:var(--ks-accent);font-weight:700}
 .ks-row input[type=range]{flex:1 1 60px;min-width:60px;margin:0;height:36px;background:transparent;appearance:none;-webkit-appearance:none;--p:50%}
 .ks-row input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--ks-accent) var(--p),#dfe5ee var(--p))}
@@ -559,17 +559,22 @@
             const y = v('y'), from = v('from'), to = v('to'), step = Math.abs(v('step')) || 1;
             if (!ok(y, from, to) || to <= from) continue;
             const yy = Y(y), x1 = X(from) - 14, x2 = X(to) + 14;
+            // Preserve each unit mark. Thin only the labels, keeping zero when it is on the lattice.
+            const gap = Math.max(format(from, 4).length, format(to, 4).length, format(from + step, 4).length) * 8 + 5;
+            const stride = [1, 2, 5, 10, 20, 50].find(n => n * step * sx >= gap) || 80;
+            const zero = Math.round(-from / step);
+            const first = from <= 0 && to >= 0 && Math.abs(from + zero * step) < step * 1e-6 ? zero : 0;
             let ticks = '';
             for (let value = from, k = 0; value <= to + step * 1e-6 && k < 80; value = from + ++k * step) {
-              ticks += `<line x1="${px(X(value))}" y1="${px(yy - 7)}" x2="${px(X(value))}" y2="${px(yy + 7)}" stroke="${stroke}" stroke-width="2"/>`
-                + `<text x="${px(X(value))}" y="${px(yy + 26)}" font-size="14" fill="${theme.ink}" text-anchor="middle">${esc(format(value, 4))}</text>`;
+              ticks += `<line x1="${px(X(value))}" y1="${px(yy - 7)}" x2="${px(X(value))}" y2="${px(yy + 7)}" stroke="${stroke}" stroke-width="2"/>`;
+              if ((k - first) % stride === 0) ticks += `<text x="${px(X(value))}" y="${px(yy + 26)}" font-size="14" fill="${theme.ink}" text-anchor="middle">${esc(format(value, 4))}</text>`;
             }
             out.push(`<g${fade}><line x1="${px(x1)}" y1="${px(yy)}" x2="${px(x2)}" y2="${px(yy)}" ${line}/>` + arrowHead(x1, yy, x2 + 8, yy, stroke, 10) + arrowHead(x2, yy, x1 - 8, yy, stroke, 10) + ticks + '</g>');
           } else if (item.type === 'text') {
             const at = P(v('x'), v('y')), x = X(at[0]), y = Y(at[1]);
             if (!ok(x, y)) continue;
             const size = item.size === 'l' ? 24 : item.size === 's' ? 13 : 17;
-            out.push(`<text x="${px(x)}" y="${px(y + size * 0.35)}" font-size="${size}" font-weight="${item.size === 's' ? 400 : 600}" fill="${stroke}" text-anchor="${item.anchor === 'start' ? 'start' : item.anchor === 'end' ? 'end' : 'middle'}"${fade} paint-order="stroke" stroke="${theme.halo}" stroke-width="4" stroke-linejoin="round">${esc(fill(item.text, env, false))}</text>`);
+            out.push(`<text class="ks-caption" x="${px(x)}" y="${px(y + size * 0.35)}" font-size="${size}" font-weight="${item.size === 's' ? 400 : 600}" fill="${stroke}" text-anchor="${item.anchor === 'start' ? 'start' : item.anchor === 'end' ? 'end' : 'middle'}"${fade} paint-order="stroke" stroke="${theme.halo}" stroke-width="4" stroke-linejoin="round">${esc(fill(item.text, env, false))}</text>`);
           } else if (item.type === 'formula') {
             const at = P(v('x'), v('y')), x = X(at[0]), y = Y(at[1]);
             if (ok(x, y) && formulas.length < 40) formulas.push({ x, y, size: item.size === 'l' ? 26 : item.size === 's' ? 15 : 20, color: stroke, tex: fill(item.tex, env, true), anchor: item.anchor });
@@ -593,8 +598,35 @@
         const box = element('div');
         const html = formula(item.tex);
         if (html) box.innerHTML = html; else box.textContent = item.tex; // KaTeX output only, with trust disabled.
-        box.style.cssText = `left:${px(item.x)}px;top:${px(item.y)}px;font-size:${item.size}px;color:${item.color};transform:translate(${item.anchor === 'start' ? '0' : item.anchor === 'end' ? '-100%' : '-50%'},-50%)`;
+        box.style.cssText = `left:0;top:0;font-size:${item.size}px;color:${item.color};background:${theme.halo}e6;padding:2px 5px`;
         texLayer.appendChild(box);
+      }
+
+      // Read all bounds before writing transforms. Only labels move, never the geometry.
+      const fit = (start, length, limit) => Math.max(8, Math.min(start, limit - length - 8));
+      const annotations = Array.from(texLayer.children, (node, i) => {
+        const { x, y, anchor } = formulas[i];
+        const w = node.offsetWidth, h = node.offsetHeight;
+        const scale = Math.min(1, Math.max(1, width - 16) / w, Math.max(1, height - 16) / h);
+        const offset = anchor === 'start' ? 0 : anchor === 'end' ? 1 : 0.5;
+        const left = fit(x - w * scale * offset, w * scale, width);
+        const top = fit(y - h * scale / 2, h * scale, height);
+        return { node, x, y, transform: `translate(${px(left)}px,${px(top)}px) scale(${scale})` };
+      });
+      const captions = Array.from(svg.querySelectorAll('.ks-caption'), node => ({ node, rect: node.getBBox() }));
+      for (const { node, x, y, transform } of annotations) {
+        if (x >= 0 && x <= width && y >= 0 && y <= height) node.style.transform = transform;
+        else node.hidden = true;
+      }
+      for (const { node, rect } of captions) {
+        const x = Number(node.getAttribute('x')), y = Number(node.getAttribute('y'));
+        if (x < 0 || x > width || y < 0 || y > height || !rect.width) continue;
+        // Keep short captions beside their object even on a narrow portrait card.
+        const space = node.getAttribute('text-anchor') === 'middle' ? 2 * Math.min(x - 8, width - x - 8) : width - 16;
+        const scale = Math.min(1, Math.max(1, width - 16) / rect.width, Math.max(0.78, space / rect.width));
+        const left = fit(x + (rect.x - x) * scale, rect.width * scale, width);
+        const top = fit(rect.y + rect.height * (1 - scale) / 2, rect.height * scale, height);
+        node.setAttribute('transform', `translate(${px(left - rect.x * scale)} ${px(top - rect.y * scale)}) scale(${scale})`);
       }
 
       for (const update of updaters) update();
@@ -640,6 +672,7 @@
 
     api.state.subscribe((next, meta) => { state = next; if (meta && meta.source === 'reset') stopMotion(); render(); });
     if (typeof ResizeObserver === 'function') new ResizeObserver(render).observe(stage);
+    document.fonts?.addEventListener('loadingdone', render);
     window.addEventListener('resize', render);
     render();
   };
