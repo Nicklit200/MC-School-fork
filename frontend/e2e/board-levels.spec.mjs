@@ -467,6 +467,20 @@ test('on a tablet the text box takes focus when the touch lifts, which is when S
 
 test('what the eraser removed from a stroke stays removed when the stroke is moved', async ({ page }) => {
   const errors = await openBoard(page);
+  // Dark pixels in a 9 x 9 px patch of the screen, read from a screenshot.
+  const dark = async (x, y) => {
+    const shot = (await page.screenshot({ clip: { x: x - 4, y: y - 4, width: 9, height: 9 } })).toString('base64');
+    return page.evaluate(async data => {
+      const image = new Image(); image.src = 'data:image/png;base64,' + data; await image.decode();
+      const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
+      const context = canvas.getContext('2d'); context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      let count = 0;
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i] + pixels[i + 1] + pixels[i + 2] < 600) count++;
+      return count;
+    }, shot);
+  };
+  const empty = { left: await dark(450, 400), moved: await dark(450, 560) };
   await page.keyboard.press('KeyP');
   await drag(page, { x: 420, y: 400 }, { x: 620, y: 400 });
   await expect.poll(() => savedCount(page)).toBe(1);
@@ -478,11 +492,19 @@ test('what the eraser removed from a stroke stays removed when the stroke is mov
   expect(eraser).toBeTruthy();
   await page.keyboard.press('KeyV');
   await drag(page, { x: 450, y: 400 }, { x: 450, y: 560 });
-  // Two updates: the stroke, and the eraser mark that travels with it by the same distance.
-  await expect.poll(() => savedOps(page, 'UPDATE').then(list => list.length)).toBe(2);
-  const updates = await savedOps(page, 'UPDATE');
-  const stroke = updates.find(shape => shape.kind === 'pen'), mark = updates.find(shape => shape.kind === 'erase');
-  expect(mark.points[0][1] - eraser.points[0][1]).toBeCloseTo(stroke.points[0][1] - (await savedOps(page, 'ADD'))[0].points[0][1], 3);
-  expect(mark.points[0][1]).toBeGreaterThan(eraser.points[0][1] + 0.05);
+  // One update, the stroke itself. The eraser mark is not rewritten: the cut is
+  // replayed inside the moved stroke at the place it had there (eraserCarry.ts).
+  await expect.poll(() => savedOps(page, 'UPDATE').then(list => list.length)).toBe(1);
+  const [stroke] = await savedOps(page, 'UPDATE');
+  expect(stroke.kind).toBe('pen');
+  expect(stroke.points[0][1]).toBeGreaterThan((await savedOps(page, 'ADD'))[0].points[0][1] + 0.05);
+  expect((await savedOps(page, 'ADD')).filter(shape => shape.kind === 'erase').length + (await savedOps(page, 'ERASE')).length).toBe(1);
+  // What is drawn: ink on both sides of the cut at the new place, the cut still open, nothing left behind.
+  await page.mouse.click(800, 700); // drop the selection frame, it is not ink
+  await expect.poll(() => dark(450, 560)).toBeGreaterThan(empty.moved);
+  expect(await dark(590, 560)).toBeGreaterThan(empty.moved);
+  expect(await dark(520, 560)).toBe(empty.moved);
+  expect(await dark(450, 400)).toBe(empty.left);
+  expect(await dark(590, 400)).toBe(empty.left);
   expect(errors).toEqual([]);
 });
