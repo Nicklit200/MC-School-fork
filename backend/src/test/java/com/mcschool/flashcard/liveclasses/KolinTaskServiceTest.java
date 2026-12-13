@@ -164,7 +164,8 @@ class KolinTaskServiceTest {
     @Test void theQuickFirstRuleIsNarrow() {
         for(String yes:List.of("Покажи, почему ½ = ²⁄₄ = ⁴⁄₈","Создай интерактивную числовую прямую для сложения отрицательных чисел",
                 "Покажи изменение графика y = ax + b при помощи ползунков","Объясни проценты наглядно через изменение стоимости товара",
-                "Zeige die binomische Formel als Quadrat","Erstelle eine interaktive Zahlengerade","Сделай анимацию маятника"))
+                "Zeige die binomische Formel als Quadrat","Erstelle eine interaktive Zahlengerade","Сделай анимацию маятника",
+                "Создай графику про интеграл","Сделай графику: ромб с равными сторонами","Построй график y = x²","Erstelle eine Grafik zum Satz des Pythagoras"))
             assertThat(KolinTaskService.asksForInteractive(yes)).as(yes).isTrue();
         for(String no:List.of("Объясни проценты","Создай 5 заданий на дроби","Сделай PDF с интерактивными заданиями","Покажи ошибки ученика","Что такое парабола?",
                 "Составь домашнее задание с наглядными примерами","Привет","Почему минус на минус даёт плюс?"))
