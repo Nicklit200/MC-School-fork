@@ -752,3 +752,121 @@ test('on an iPad the owner\'s light room keeps white tool islands, nothing overl
     await context.close();
   }
 });
+
+test('on a phone the lesson room keeps every island on the screen and apart, in portrait and in landscape', async ({ browser }) => {
+  const OWNER = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
+  const out = process.env.PHONE_SHOTS; // a folder for screenshots when the layout is being reviewed by eye
+  const overlap = (a, b) => a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1;
+  const inside = (box, viewport, name) => { expect(box, name).not.toBeNull();
+    expect(box.x, name).toBeGreaterThanOrEqual(0); expect(box.y, name).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, name).toBeLessThanOrEqual(viewport.width + .5); expect(box.y + box.height, name).toBeLessThanOrEqual(viewport.height + .5); };
+  const apart = (boxes) => { const names = Object.keys(boxes);
+    for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++)
+      expect(overlap(boxes[names[i]], boxes[names[j]]), `${names[i]} over ${names[j]}`).toBe(false); };
+  const open = async (viewport, role) => {
+    const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true, baseURL: 'http://127.0.0.1:4183' });
+    const page = await context.newPage();
+    const state = await setup(page, role, true);
+    if (role === 'teacher') { state.teacherId = OWNER; await page.evaluate(teacherId => window.kolinFixture.setSession({ teacherId }), OWNER);
+      await expect(page.locator('.online-class-room--light')).toHaveCount(1); }
+    return { context, page };
+  };
+  for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 740 }, { width: 844, height: 390 }, { width: 667, height: 375 }]) {
+    const tag = `${viewport.width}x${viewport.height}`, portrait = viewport.width < viewport.height;
+    const { context, page } = await open(viewport, 'teacher');
+    const board = page.locator('.online-class-room__board:not([hidden]), .student-workspace:not([hidden])').first();
+    const box = selector => page.locator(selector).first().boundingBox();
+
+    // Shared board: tabs, tools, page, zoom and the bottom row do not touch; every tool is on the screen.
+    await page.getByRole('button', { name: 'Общая группа' }).first().click();
+    const sharedBoard = page.locator('.online-class-room__board:not([hidden])').first();
+    await expect(sharedBoard.locator('.board-toolbar__island')).toBeVisible();
+    const tools = sharedBoard.locator('.board-toolbar__island > button, .board-toolbar__island .board-toolbar__quick-color, .board-toolbar__file-action > button, .board-toolbar__more > button');
+    const toolBoxes = [];
+    for (const tool of await tools.all()) if (await tool.isVisible()) { const b = await tool.boundingBox(); inside(b, viewport, `${tag} tool`); expect(b.width, `${tag} tool width`).toBeGreaterThanOrEqual(24); toolBoxes.push(b); }
+    expect(toolBoxes.length).toBeGreaterThanOrEqual(12);
+    for (let i = 1; i < toolBoxes.length; i++) expect(overlap(toolBoxes[i - 1], toolBoxes[i]), `${tag} tools ${i - 1} and ${i}`).toBe(false);
+    const shared = { tabs: await box('.online-class-room__board-controls'), tools: await sharedBoard.locator('.board-toolbar__island').boundingBox(),
+      zoom: await sharedBoard.locator('.whiteboard__zoom').boundingBox(), dock: await box('.online-class-room__control-island'), exit: await box('.online-class-room__control-island--exit') };
+    for (const [name, b] of Object.entries(shared)) inside(b, viewport, `${tag} ${name}`);
+    apart(shared);
+    const sheet = await sharedBoard.locator('.whiteboard__page').first().boundingBox();
+    const scrolled = await sharedBoard.locator('.whiteboard__pages').first().evaluate(element => element.scrollTop);
+    expect(sheet.width, `${tag} page fills the width`).toBeGreaterThan(viewport.width - 40);
+    expect(sheet.y + scrolled, `${tag} page starts under the tools`).toBeGreaterThanOrEqual(shared.tools.y + shared.tools.height - 1);
+
+    // Tool menus stay on the screen.
+    await sharedBoard.locator('.board-toolbar__more > button').click();
+    inside(await sharedBoard.locator('.board-toolbar__more-menu').boundingBox(), viewport, `${tag} more menu`);
+    const actions = [];
+    for (const action of await sharedBoard.locator('.board-toolbar__more-actions button').all()) if (await action.isVisible()) actions.push(await action.boundingBox());
+    for (let i = 1; i < actions.length; i++) expect(overlap(actions[i - 1], actions[i]), `${tag} menu actions ${i - 1} and ${i}`).toBe(false);
+    if (out) await page.screenshot({ path: `${out}/t-${tag}-more.png` });
+    await sharedBoard.locator('.board-toolbar__more > button').click();
+    await sharedBoard.locator('.board-toolbar__file-action > button').click();
+    inside(await sharedBoard.locator('.board-toolbar__add-menu').boundingBox(), viewport, `${tag} add menu`);
+    await sharedBoard.locator('.board-toolbar__file-action > button').click();
+
+    // One pupil: the page takes the width (no sheet beside it), "Check / Follow" and zoom share the bottom.
+    await page.getByRole('button', { name: 'София' }).first().click();
+    const workspace = page.locator('.student-workspace:not([hidden])').first();
+    await expect(workspace.locator('.whiteboard__page').first()).toBeVisible();
+    await expect(workspace.locator('.kolin-saved-page--inline')).toHaveCount(0);
+    const pupil = { tabs: await box('.online-class-room__board-controls'), tools: await workspace.locator('.board-toolbar__island').boundingBox(),
+      actions: await workspace.locator('.online-class-room__student-tile-header').boundingBox(), zoom: await workspace.locator('.whiteboard__zoom').boundingBox(),
+      dock: await box('.online-class-room__control-island'), exit: await box('.online-class-room__control-island--exit') };
+    for (const [name, b] of Object.entries(pupil)) inside(b, viewport, `${tag} pupil ${name}`);
+    apart(pupil);
+    expect((await workspace.locator('.whiteboard__page').first().boundingBox()).width).toBeGreaterThan(viewport.width - 40);
+    if (out) await page.screenshot({ path: `${out}/t-${tag}-pupil.png` });
+
+    // Kolyn and "Chat and participants" open across the screen and can be closed again.
+    await toggle(page).click();
+    await page.waitForTimeout(400); // the panel slides in
+    const kolyn = await panel(page).boundingBox();
+    inside(kolyn, viewport, `${tag} Kolyn`);
+    inside(await input(page).boundingBox(), viewport, `${tag} Kolyn input`);
+    if (portrait) expect(kolyn.width).toBeGreaterThan(viewport.width - 24);
+    if (out) await page.screenshot({ path: `${out}/t-${tag}-kolyn.png` });
+    await panel(page).getByRole('button', { name: /Закрыть|Скрыть/ }).first().click();
+    await expect(panel(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Чат и участники' }).click();
+    await page.waitForTimeout(400);
+    const drawer = await box('.online-class-room__drawer');
+    inside(drawer, viewport, `${tag} chat`);
+    for (const control of await page.locator('.online-class-room__drawer').locator('button, input, textarea').all())
+      if (await control.isVisible()) { const b = await control.boundingBox(); expect(b.x + b.width, `${tag} chat control`).toBeLessThanOrEqual(drawer.x + drawer.width + .5); }
+    expect(overlap(drawer, await page.getByRole('button', { name: 'Чат и участники' }).boundingBox())).toBe(false);
+    if (out) await page.screenshot({ path: `${out}/t-${tag}-chat.png` });
+    await page.getByRole('button', { name: 'Чат и участники' }).click();
+
+    // "All": each tile shows its page and its sheet without a zoom capsule over them.
+    if (portrait) {
+      await page.getByRole('button', { name: 'Все' }).first().click();
+      await expect(page.locator('.student-workspaces--overview .student-workspace').first()).toBeVisible();
+      await expect(page.locator('.student-workspaces--overview .student-workspace')).toHaveCount(2);
+      for (const tile of await page.locator('.student-workspaces--overview .student-workspace').all()) {
+        await expect(tile.locator('.whiteboard__page').first()).toBeVisible();
+        inside(await tile.boundingBox(), viewport, `${tag} tile`);
+        const paper = await tile.locator('.whiteboard__page').first().boundingBox(), card = await tile.locator('.kolin-saved-page--inline').first().boundingBox();
+        expect(paper.width, `${tag} tile page`).toBeGreaterThan(90); expect(card.width, `${tag} tile sheet`).toBeGreaterThan(90);
+      }
+      await expect(page.locator('.student-workspaces--overview .whiteboard__zoom:visible')).toHaveCount(0);
+      if (out) await page.screenshot({ path: `${out}/t-${tag}-all.png` });
+    }
+    await context.close();
+
+    // The pupil's room: one row of buttons at the bottom, nothing over the tools.
+    const pupilRoom = await open(viewport, 'student');
+    const p = pupilRoom.page, pbox = selector => p.locator(selector).first().boundingBox();
+    await expect(p.locator('.board-toolbar__island').first()).toBeVisible();
+    const room = { top: await pbox('.online-class-room__board-controls'), tools: await pbox('.board-toolbar__island'), zoom: await pbox('.whiteboard__zoom'),
+      dock: await pbox('.online-class-room__control-island'), exit: await pbox('.online-class-room__control-island--exit') };
+    for (const [name, b] of Object.entries(room)) inside(b, viewport, `${tag} pupil room ${name}`);
+    apart(room);
+    expect(Math.abs(room.dock.y + room.dock.height - room.exit.y - room.exit.height), `${tag} one bottom row`).toBeLessThan(12);
+    for (const tool of await p.locator('.board-toolbar__island > button').all()) if (await tool.isVisible()) inside(await tool.boundingBox(), viewport, `${tag} pupil tool`);
+    if (out) await p.screenshot({ path: `${out}/s-${tag}.png` });
+    await pupilRoom.context.close();
+  }
+});

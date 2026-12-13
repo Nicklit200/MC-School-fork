@@ -34,6 +34,7 @@ import { StudentWorkspaces } from './StudentWorkspaces';
 import { BoardToolbarIcon } from './BoardToolbar';
 import '../../styles/whiteboard-original-v3.css';
 import '../../styles/board-touch.css';
+import '../../styles/board-phone.css';
 import '../../styles/board-light.css';
 import { AnswersButton } from './AnswersButton';
 import { AnswersPanel } from './AnswersPanel';
