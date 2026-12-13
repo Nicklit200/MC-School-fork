@@ -5,8 +5,8 @@ import { I18nProvider } from '../../i18n/I18nContext';
 import { LessonWorkspacePage } from './LessonWorkspacePage';
 import { api, request } from '../../api/client';
 import { completedLessonApi, lessonPreparationApi } from '../../api/lessonPreparation';
-// The workspace is mounted for a signed-in teacher, outside the private pilot.
-vi.mock('../../auth/AuthContext',()=>({useAuth:()=>({user:{id:'teacher-1',role:'TEACHER'}})}));
+// The new page is tried out on the owner's account, so the tests sign in as the owner.
+vi.mock('../../auth/AuthContext',()=>({useAuth:()=>({user:{id:'14e3c7c1-1fc8-41bd-858a-6c20efdd957a',role:'TEACHER'}}),useOptionalUser:()=>({id:'14e3c7c1-1fc8-41bd-858a-6c20efdd957a'})}));
 vi.mock('../../api/client',()=>({api:{lessons:{groupLessons:vi.fn(),participants:vi.fn(),homeworkStats:vi.fn(),savedGroupLessons:vi.fn(async()=>[])},groups:{get:vi.fn()},homeworks:{listForStudent:vi.fn()},cards:{listForHomework:vi.fn()},students:{list:vi.fn(),lessonHistory:vi.fn(async()=>[])}},request:vi.fn()}));
 vi.mock('../../api/lessonPreparation',()=>({lessonPreparationApi:{get:vi.fn(),update:vi.fn(),assignHomeworkSeries:vi.fn()},completedLessonApi:{list:vi.fn()}}));
 vi.mock('./PersonalWorkbooksPanel',()=>({PersonalWorkbooksPanel:({lesson,students}:{lesson:{groupId?:string|null}|null;students:Array<{fullName:string}>})=>lesson?<div data-testid="participant-panel" data-group-id={lesson.groupId??''}>{students.map(student=>student.fullName).join(', ')}</div>:null}));

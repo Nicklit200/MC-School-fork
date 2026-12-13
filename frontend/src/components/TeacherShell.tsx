@@ -1,3 +1,4 @@
+import { canPreviewBoard } from '../features/online-classes/boardPreview';
 import { useEffect, useRef, useState, type ReactNode, type KeyboardEvent } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import type { User } from '../api/types';
@@ -34,17 +35,22 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
   const links: { to: string; label: string; icon: TeacherIconName; end?: boolean }[] = [
     { to: '/students', label: de ? 'Meine Schüler' : 'Мои ученики', icon: 'students' },
     { to: '/parents', label: de ? 'Eltern' : 'Родители', icon: 'parents' },
+    { to: '/groups', label: de ? 'Meine Gruppen' : 'Мои группы', icon: 'groups' },
     { to: '/teacher/lessons', label: de ? 'Online-Unterricht' : 'Онлайн-уроки', icon: 'lessons' },
 
     { to: '/skills', label: de ? 'Kompetenzen' : 'Карта навыков', icon: 'skills' },
     { to: '/teacher/help', label: de ? 'Hilfe' : 'Справка', icon: 'settings' },
     { to: '/teacher/settings', label: de ? 'Einstellungen' : 'Настройки', icon: 'settings' },
   ];
-  // Groups are a tab of "My pupils", so that entry stays lit on their pages too.
-  const inGroups = location.pathname === '/groups' || location.pathname.startsWith('/groups/');
+  // On the owner's account groups are a tab of "My pupils": no entry of their
+  // own, and "My pupils" stays lit on their pages. Everyone else keeps the entry.
+  const groupsAsTab = canPreviewBoard(user.id);
+  const allLinks = links;
+  const shownLinks = groupsAsTab ? allLinks.filter(link => link.to !== '/groups') : allLinks;
+  const inGroups = groupsAsTab && (location.pathname === '/groups' || location.pathname.startsWith('/groups/'));
   const navClass = (to: string, base = '') => ({ isActive }: { isActive: boolean }) => [base, isActive || (to === '/students' && inGroups) ? 'active' : ''].filter(Boolean).join(' ');
-  const mainLinks = [links[0], links[2]];
-  const otherLinks = links.filter((link) => !mainLinks.includes(link));
+  const mainLinks = groupsAsTab ? [allLinks[0], allLinks[3]] : [allLinks[0], allLinks[2], allLinks[3]];
+  const otherLinks = shownLinks.filter((link) => !mainLinks.includes(link));
   const otherActive = otherLinks.some((link) => location.pathname.startsWith(link.to));
   const nameInitials = user.fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'T';
 
@@ -72,7 +78,7 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
     <aside className="teacher-sidebar">
       <Brand />
       <nav className="teacher-sidebar__nav" aria-label={de ? 'Hauptnavigation' : 'Основная навигация'}>
-        {links.map((link) => <NavLink key={link.to} to={link.to} className={navClass(link.to, 'teacher-nav-item')} title={link.label}>
+        {shownLinks.map((link) => <NavLink key={link.to} to={link.to} className={navClass(link.to, 'teacher-nav-item')} title={link.label}>
           <TeacherIcon name={link.icon} /><span>{link.label}</span>
         </NavLink>)}
       </nav>
@@ -95,9 +101,9 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
       </header>
       <main id="teacher-main" tabIndex={-1} className="content teacher-content">{children}</main>
     </section>
-    <nav className="teacher-mobile-nav" aria-label={de ? 'Mobile Navigation' : 'Мобильная навигация'}>
+    <nav className="teacher-mobile-nav" style={groupsAsTab ? { gridTemplateColumns: 'repeat(3,minmax(0,1fr))' } : undefined} aria-label={de ? 'Mobile Navigation' : 'Мобильная навигация'}>
       {mainLinks.map((link) => <NavLink key={link.to} to={link.to} className={navClass(link.to)}>
-        <TeacherIcon name={link.icon} /><span>{link.icon === 'students' ? (de ? 'Schüler' : 'Ученики') : (de ? 'Unterricht' : 'Уроки')}</span>
+        <TeacherIcon name={link.icon} /><span>{link.icon === 'students' ? (de ? 'Schüler' : 'Ученики') : link.icon === 'groups' ? (de ? 'Gruppen' : 'Группы') : (de ? 'Unterricht' : 'Уроки')}</span>
       </NavLink>)}
       <button type="button" ref={moreButton} className={menuOpen || otherActive ? 'active' : ''} aria-expanded={menuOpen} aria-controls="teacher-more-menu" aria-label={de ? 'Mehr Bereiche' : 'Показать меню'} onClick={() => setMenuOpen(true)}>
         <TeacherIcon name="more" /><span>{de ? 'Mehr' : 'Ещё'}</span>

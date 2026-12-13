@@ -148,7 +148,7 @@ body:has(.teacher-shell) { background: #151719; }
 .teacher-student-extra { grid-column: 1 / -1; color: var(--muted); font-size: 10px; }
 .teacher-student-extra summary { cursor: pointer; }
 .teacher-student-extra p { margin: 6px 0; }
-.teacher-shell .teacher-groups-list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
+.teacher-shell .teacher-groups-list { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; }
 .teacher-shell .teacher-group-row { display: grid; grid-template-columns: 40px minmax(0,1fr); gap: 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); padding: 18px; }
 .teacher-shell .teacher-group-avatar { width: 38px; height: 38px; border-radius: 10px; background: var(--teacher-selected); color: var(--teacher-selected-text); font-size: 16px; }
 .teacher-shell .teacher-group-members { grid-column: 1 / -1; justify-content: flex-start; margin: 4px 0; }
@@ -215,7 +215,7 @@ body:has(.teacher-shell) { background: #151719; }
   .teacher-shell .teacher-student-footer { font-size: 9px; }
   .teacher-shell .teacher-content .panel { padding: 16px; border-radius: 13px; }
   .teacher-shell .teacher-content .input, .teacher-shell .teacher-content .select { min-height: 34px; font-size: 12px; }
-  .teacher-shell .group-summary-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .teacher-shell .group-summary-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }
 @media (min-width:601px) and (max-width:999px) {
   .teacher-shell { grid-template-columns: 56px minmax(0,1fr); }
@@ -256,7 +256,7 @@ body:has(.teacher-shell) { background: #151719; }
   .teacher-shell .teacher-content .panel, .teacher-shell .teacher-create-student, .teacher-shell .teacher-group-create { padding: 18px; border-radius: 16px; }
   .teacher-shell .teacher-create-grid, .teacher-shell .teacher-group-stats { grid-template-columns: minmax(0,1fr); }
   .teacher-shell .group-summary-grid { grid-template-columns: minmax(0,1fr); }
-  .teacher-shell .group-detail-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); overflow: visible; }
+  .teacher-shell .group-detail-tabs { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); overflow: visible; }
   .teacher-shell .group-detail-tabs > button { white-space: normal; font-size: 11px; padding: 8px 5px; }
   .teacher-shell .group-detail-tabs > button > span { font-size: 11px; }
   .teacher-shell .lesson-create__intro { gap: 12px; min-width: 0; }
@@ -270,7 +270,7 @@ body:has(.teacher-shell) { background: #151719; }
   .teacher-shell .lesson-month-day { min-height: 65px; padding: 4px !important; }
   .teacher-shell .lesson-month-day-count { font-size: 9px !important; }
   .teacher-shell .lesson-month-title { font-size: 18px !important; }
-  .teacher-mobile-nav { position: fixed; left: 12px; right: 12px; bottom: max(10px,env(safe-area-inset-bottom)); z-index: 100; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; padding: 5px 6px; background: #25292df5; border: 1px solid #444c51; border-radius: 18px; box-shadow: 0 8px 30px #0006; backdrop-filter: blur(16px); }
+  .teacher-mobile-nav { position: fixed; left: 12px; right: 12px; bottom: max(10px,env(safe-area-inset-bottom)); z-index: 100; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 3px; padding: 5px 6px; background: #25292df5; border: 1px solid #444c51; border-radius: 18px; box-shadow: 0 8px 30px #0006; backdrop-filter: blur(16px); }
   .teacher-mobile-nav a, .teacher-mobile-nav button { min-height: 50px; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 6px 2px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); text-decoration: none; font: inherit; font-size: 10px; cursor: pointer; }
   .teacher-mobile-nav .active { color: var(--teacher-selected-text); background: var(--teacher-selected); }
   .teacher-more-sheet { padding-bottom: calc(18px + env(safe-area-inset-bottom,0px)); }
