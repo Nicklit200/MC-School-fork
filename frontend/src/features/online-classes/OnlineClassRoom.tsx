@@ -33,6 +33,7 @@ import { useStudentRoster } from './useStudentRoster';
 import { StudentWorkspaces } from './StudentWorkspaces';
 import { BoardToolbarIcon } from './BoardToolbar';
 import '../../styles/whiteboard-original-v3.css';
+import { usePhoneScreen } from './usePhoneScreen';
 import '../../styles/board-touch.css';
 import '../../styles/board-phone.css';
 import '../../styles/board-light.css';
@@ -171,6 +172,7 @@ function RoomBody({
   const { t, language } = useI18n();
   const topbarRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
+  const phoneScreen = usePhoneScreen();
   useLayoutEffect(() => {
     const topbar = topbarRef.current, controls = controlsRef.current;
     const room = topbar?.closest<HTMLElement>('.online-class-room');
@@ -1051,11 +1053,12 @@ function RoomBody({
           <button
             type="button"
             className="online-class-room__end"
+            aria-label={t('onlineClass.end')}
             disabled={exitPending}
             aria-expanded={endConfirmOpen}
             onClick={() => setEndConfirmOpen(open => !open)}
           >
-            {t('onlineClass.end')}
+            {phoneScreen ? (language === 'DE' ? 'Beenden' : 'Завершить') : t('onlineClass.end')}
           </button>
         )}
         {/* The room asks itself: the browser's confirm() silently answers "no" in

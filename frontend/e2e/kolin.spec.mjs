@@ -807,6 +807,14 @@ test('on a phone the lesson room keeps every island on the screen and apart, in 
     inside(await sharedBoard.locator('.board-toolbar__add-menu').boundingBox(), viewport, `${tag} add menu`);
     await sharedBoard.locator('.board-toolbar__file-action > button').click();
 
+    // Kolyn lies over the lesson: the tools and the page under it stay where they were, below the board tabs.
+    await toggle(page).click();
+    await page.waitForTimeout(400);
+    expect((await sharedBoard.locator('.board-toolbar__island').boundingBox()).y, `${tag} shared tools under Kolyn`).toBeCloseTo(shared.tools.y, 0);
+    expect((await sharedBoard.locator('.whiteboard__page').first().boundingBox()).y, `${tag} shared page under Kolyn`).toBeCloseTo(sheet.y, 0);
+    await panel(page).getByRole('button', { name: /Закрыть|Скрыть/ }).first().click();
+    await expect(panel(page)).toHaveCount(0);
+
     // One pupil: the page takes the width (no sheet beside it), "Check / Follow" and zoom share the bottom.
     await page.getByRole('button', { name: 'София' }).first().click();
     const workspace = page.locator('.student-workspace:not([hidden])').first();
@@ -821,8 +829,11 @@ test('on a phone the lesson room keeps every island on the screen and apart, in 
     if (out) await page.screenshot({ path: `${out}/t-${tag}-pupil.png` });
 
     // Kolyn and "Chat and participants" open across the screen and can be closed again.
+    const toolsBefore = await workspace.locator('.board-toolbar__island').boundingBox();
     await toggle(page).click();
     await page.waitForTimeout(400); // the panel slides in
+    // Kolyn lies over the lesson: the tools under it do not jump up into the row of board tabs.
+    expect((await workspace.locator('.board-toolbar__island').boundingBox()).y, `${tag} tools under Kolyn`).toBeCloseTo(toolsBefore.y, 0);
     const kolyn = await panel(page).boundingBox();
     inside(kolyn, viewport, `${tag} Kolyn`);
     inside(await input(page).boundingBox(), viewport, `${tag} Kolyn input`);
@@ -839,6 +850,25 @@ test('on a phone the lesson room keeps every island on the screen and apart, in 
     expect(overlap(drawer, await page.getByRole('button', { name: 'Чат и участники' }).boundingBox())).toBe(false);
     if (out) await page.screenshot({ path: `${out}/t-${tag}-chat.png` });
     await page.getByRole('button', { name: 'Чат и участники' }).click();
+
+    // A real lesson has more bottom buttons than the fixture: with them the row wraps, nothing leaves the screen or overlaps.
+    if (portrait) {
+      await page.evaluate(() => {
+        const island = document.querySelector('.online-class-room__control-island:not(.online-class-room__control-island--exit)');
+        for (const label of ['Микрофон', 'Камера', 'Выключить расшифровку', 'Демонстрация']) { const button = document.createElement('button'); button.type = 'button'; button.textContent = label; island.prepend(button); }
+        const end = document.createElement('button'); end.type = 'button'; end.className = 'online-class-room__end'; end.textContent = 'Завершить';
+        document.querySelector('.online-class-room__control-island--exit').append(end);
+      });
+      await page.waitForTimeout(300);
+      const dock = await box('.online-class-room__control-island:not(.online-class-room__control-island--exit)'), exit = await box('.online-class-room__control-island--exit');
+      inside(dock, viewport, `${tag} full dock`); inside(exit, viewport, `${tag} full exit`);
+      expect(overlap(dock, exit), `${tag} full dock over exit`).toBe(false);
+      for (const button of await page.locator('.online-class-room__controls button').all()) if (await button.isVisible()) inside(await button.boundingBox(), viewport, `${tag} bottom button`);
+      // The board keeps clear of the taller dock: the room measures it.
+      const zoomNow = await workspace.locator('.whiteboard__zoom').boundingBox(), actionsNow = await workspace.locator('.online-class-room__student-tile-header').boundingBox();
+      expect(overlap(zoomNow, dock) || overlap(zoomNow, exit) || overlap(actionsNow, dock) || overlap(actionsNow, exit), `${tag} board islands over the dock`).toBe(false);
+      if (out) await page.screenshot({ path: `${out}/t-${tag}-dock.png` });
+    }
 
     // "All": each tile shows its page and its sheet without a zoom capsule over them.
     if (portrait) {
