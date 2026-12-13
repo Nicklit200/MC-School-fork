@@ -199,7 +199,8 @@ public class KolinGeneratedAppService {
     public record QuickResult(String outcome, KolinGeneratedAppStore.Version version) {}
 
     private static final java.util.regex.Pattern SOLID = java.util.regex.Pattern.compile(
-            "(?iu)(?<![\\p{L}\\d])(?:3\\s*-?\\s*[dд]|объ[её]мн\\p{L}*|тр[её]хмерн\\p{L}*|dreidimensional\\p{L}*|räumlich\\p{L}*|three-dimensional)(?![\\p{L}\\d])");
+            "(?iu)(?<![\\p{L}\\d])(?:3\\s*-?\\s*[dд]|три\\s*-?\\s*д[эе]?|3\\s*-?\\s*х?\\s*-?\\s*мерн\\p{L}*|объ[её]мн\\p{L}*|в\\s+объ[её]ме|тр[её]хмерн\\p{L}*"
+            + "|как\\s+в\\s+(?:симс\\p{L}*|sims)|dreidimensional\\p{L}*|räumlich\\p{L}*|three-dimensional)(?![\\p{L}\\d])");
     /** The teacher explicitly asks for a figure in space ("3D", "объёмный", "трёхмерный"). */
     static boolean asksForSolid(String question) { return question != null && SOLID.matcher(question).find(); }
 
@@ -213,9 +214,12 @@ public class KolinGeneratedAppService {
         requireEnabled(teacher);
         if (!ai.isConfigured()) throw KolinRequestException.failed();
         if (store.generating(room.getId(), teacher.id())) throw KolinRequestException.busy();
-        var previous = previousVersionId == null ? null : store.find(previousVersionId)
+        // A flat scene cannot become a body in space by a patch: such a wish always starts a new app.
+        boolean solid = asksForSolid(question);
+        var prior = previousVersionId == null ? null : store.find(previousVersionId)
                 .filter(candidate -> candidate.classId().equals(room.getId()) && candidate.teacherId().equals(teacher.id())
-                        && candidate.sourceJson() != null && isScene(candidate.id())).orElse(null);
+                        && candidate.sourceJson() != null).orElse(null);
+        var previous = solid || prior == null || !isScene(prior.id()) ? null : prior;
         JsonNode previousScene = previous == null ? null : mapper.readTree(previous.sourceJson()).path("scene");
         UUID appId = previous == null ? store.createApp(room.getId(), teacher.id()) : previous.appId();
         var version = store.createVersion(appId, previous == null ? null : previous.id(), worksheetId, previous == null ? "CREATE" : "EDIT", question, 0);
@@ -223,8 +227,10 @@ public class KolinGeneratedAppService {
         if (teachingMethods != null && !teachingMethods.isBlank()) context.put("teachingMethods", teachingMethods.strip().substring(0, Math.min(8000, teachingMethods.strip().length())));
         if (previousScene != null) context.put("previousScene", mapper.convertValue(previousScene, Map.class));
         String brief = question;
-        if (previousScene == null && asksForSolid(question)) {
+        if (solid) {
             // A flat scene cannot show a body in space: go straight to the code generator and save the routing request.
+            String shown = prior == null ? "" : mapper.readTree(prior.sourceJson()).path("title").asString("");
+            if (!shown.isBlank()) question = question + "\nДо этого преподавателю было показано: «" + shown.substring(0, Math.min(120, shown.length())) + "».";
             context.put("brief", question + "\nНужно объёмное тело в пространстве (app.space), которое можно вращать, а не плоский рисунок.");
             submit(version, context, question, "advanced");
             return new QuickResult("APP", version);

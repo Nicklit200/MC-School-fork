@@ -298,6 +298,22 @@ class KolinGeneratedAppIntegrationTest {
         assertThat(context.getValue()).contains("app.space");
     }
 
+    @Test void askingToMakeAFlatSceneSpatialStartsANewAppInsteadOfPatchingTheScene() throws Exception {
+        doReturn(quickReply("scene", sceneFile("rhombus"), List.of(), "Ромб")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        doReturn(reply(app("Mindcrafti.state.subscribe(function(){});"))).when(ai).kolinGeneratedApp(anyString(), anyList(), anyString(), anyInt(), anyString(), any());
+        var flat = apps.quick(host, room, worksheet(), "Сделай графику: ромб", null);
+        assertThat(flat.outcome()).isEqualTo("SCENE");
+        UUID sheet = worksheet();
+        var solid = apps.quick(host, room, sheet, "Сделай его объёмным, как в Симс", flat.version().id());
+        assertThat(solid.outcome()).isEqualTo("APP");
+        assertThat(solid.version().appId()).isNotEqualTo(flat.version().appId());
+        await(sheet, "PENDING_VALIDATION");
+        verify(ai, times(1)).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        var context = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(ai).kolinGeneratedApp(context.capture(), eq(List.of()), org.mockito.ArgumentMatchers.startsWith("Сделай его объёмным, как в Симс"), eq(48000), eq("medium"), any());
+        assertThat(context.getValue()).contains("app.space", "До этого преподавателю было показано").doesNotContain("previousScene");
+    }
+
     @Test void aMessageThatIsNotAnInteractiveRequestLeavesNothingBehindButItsCost() throws Exception {
         doReturn(quickReply("other", null, List.of(), "")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
         UUID sheet = worksheet();
