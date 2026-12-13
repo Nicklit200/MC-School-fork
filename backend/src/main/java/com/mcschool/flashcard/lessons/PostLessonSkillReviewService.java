@@ -389,6 +389,7 @@ public class PostLessonSkillReviewService {
         @SuppressWarnings("unchecked")
         List<String> roster = json.readValue(job.rosterJson(),List.class);
         if (roster.size()>MAX_PUPILS) throw new IllegalStateException("SKILL_REVIEW_ROSTER_TOO_LARGE");
+        Exception firstFailure=null;
         for (String entry : roster) {
             UUID studentId=UUID.fromString(entry);
             boolean already=Boolean.TRUE.equals(tx.execute(st->jdbc.query("""
@@ -398,9 +399,27 @@ public class PostLessonSkillReviewService {
             if(already)continue;
             // The model runs OUTSIDE transactions. This service never locks the
             // classroom or the pupil's board while waiting on an AI provider.
-            StudentResult result=review(job,studentId);
-            tx.executeWithoutResult(st->commitPupil(job,studentId,result));
+            // A long analysis of one pupil must not cost the lease for the others.
+            tx.executeWithoutResult(st->jdbc.update("""
+                UPDATE post_lesson_skill_review_jobs
+                SET lease_until=now()+INTERVAL '30 minutes',updated_at=now()
+                WHERE class_id=? AND worker_id=? AND state='RUNNING'
+                """,job.classId(),workerId));
+            StudentResult result;
+            try {
+                result=review(job,studentId);
+            } catch(Exception failure) {
+                // One pupil's failed analysis must not leave the rest of the group
+                // without a review: go on, and let the job retry only this pupil.
+                if(failure instanceof InterruptedException) throw failure;
+                LOG.warn("Skill review pupil failed class={} code={}",job.classId(),safeFailureCode(failure));
+                if(firstFailure==null) firstFailure=failure;
+                continue;
+            }
+            final StudentResult done=result;
+            tx.executeWithoutResult(st->commitPupil(job,studentId,done));
         }
+        if(firstFailure!=null) throw firstFailure;
         tx.executeWithoutResult(st->{
             Integer errors=jdbc.queryForObject("""
                 SELECT count(*) FROM post_lesson_skill_review_students

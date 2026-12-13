@@ -63,7 +63,7 @@ class PostLessonSkillReviewTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void outputExhaustionRetriesOnceButDoesNotLoop() throws Exception {
+    void outputExhaustionRetriesTwiceWithLargerBudgetsButDoesNotLoop() throws Exception {
         HttpClient http=mock(HttpClient.class);
         HttpResponse<String> limited=mock(HttpResponse.class);
         HttpResponse<String> done=mock(HttpResponse.class);
@@ -72,12 +72,28 @@ class PostLessonSkillReviewTest {
         when(done.statusCode()).thenReturn(200);
         when(done.body()).thenReturn("{\"status\":\"completed\"}");
         when(http.send(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
-                .thenReturn(limited,done,limited,limited);
+                .thenReturn(limited,done,limited,limited,limited);
         var analyzer=new PostLessonSkillAnalysisService("test-key","test-model",new ObjectMapper(),http);
         assertThat(analyzer.requestAnalysis(Map.of("model","test-model"))).containsEntry("status","completed");
         assertThatThrownBy(()->analyzer.requestAnalysis(Map.of("model","test-model")))
                 .hasMessage("SKILL_REVIEW_AI_OUTPUT_LIMIT");
-        verify(http,times(4)).send(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+        verify(http,times(5)).send(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void modelThatRefusesTheLargestBudgetKeepsTheOutputLimitCode() throws Exception {
+        HttpClient http=mock(HttpClient.class);
+        HttpResponse<String> limited=mock(HttpResponse.class);
+        HttpResponse<String> refused=mock(HttpResponse.class);
+        when(limited.statusCode()).thenReturn(200);
+        when(limited.body()).thenReturn("{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"max_output_tokens\"}}");
+        when(refused.statusCode()).thenReturn(400);
+        when(http.send(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+                .thenReturn(limited,limited,refused);
+        var analyzer=new PostLessonSkillAnalysisService("test-key","test-model",new ObjectMapper(),http);
+        assertThatThrownBy(()->analyzer.requestAnalysis(Map.of("model","test-model")))
+                .hasMessage("SKILL_REVIEW_AI_OUTPUT_LIMIT");
     }
 
     private static SkillBoardService.Node allowed() {

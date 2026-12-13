@@ -52,6 +52,8 @@ public class PostLessonSkillAnalysisService {
     // Reasoning and structured output share the provider's token budget.
     static final int MAX_OUTPUT_TOKENS = 25_000;
     static final int RETRY_MAX_OUTPUT_TOKENS = 32_000;
+    /** Long group lessons spend most of the budget on reasoning; one last, larger try. */
+    static final int LAST_MAX_OUTPUT_TOKENS = 64_000;
 
     private final String apiKey;
     private final String model;
@@ -337,19 +339,23 @@ public class PostLessonSkillAnalysisService {
     }
 
     /**
-     * Retry only a provider-declared output-token exhaustion, once per window.
+     * Retry only a provider-declared output-token exhaustion, twice per window.
      * Other failures retain their original code for the durable job retry.
      */
     Map<String,Object> requestAnalysis(Map<String,Object> request) throws Exception {
-        for(int budget : List.of(MAX_OUTPUT_TOKENS, RETRY_MAX_OUTPUT_TOKENS)) {
+        for(int budget : List.of(MAX_OUTPUT_TOKENS, RETRY_MAX_OUTPUT_TOKENS, LAST_MAX_OUTPUT_TOKENS)) {
+            boolean last=budget==LAST_MAX_OUTPUT_TOKENS;
             Map<String,Object> bounded=new LinkedHashMap<>(request);
             bounded.put("max_output_tokens",budget);
             HttpRequest httpRequest=HttpRequest.newBuilder(URI.create("https://api.openai.com/v1/responses"))
                     .header("Authorization","Bearer "+apiKey)
                     .header("Content-Type","application/json")
-                    .timeout(Duration.ofSeconds(130))
+                    .timeout(Duration.ofSeconds(last?240:130))
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(bounded))).build();
             HttpResponse<String> response=http.send(httpRequest,HttpResponse.BodyHandlers.ofString());
+            // A model that does not accept the larger budget keeps the original failure code.
+            if(last && response.statusCode()==400)
+                throw new IllegalStateException("SKILL_REVIEW_AI_OUTPUT_LIMIT");
             if(response.statusCode()<200 || response.statusCode()>=300)
                 throw new IllegalStateException("SKILL_REVIEW_AI_HTTP_"+response.statusCode());
             if(response.body()==null || response.body().length()>450000)
@@ -363,10 +369,10 @@ public class PostLessonSkillAnalysisService {
                 reason=Objects.toString(details.get("reason"),"");
             if(!"max_output_tokens".equals(reason))
                 throw new IllegalStateException("SKILL_REVIEW_AI_INCOMPLETE");
-            if(budget==RETRY_MAX_OUTPUT_TOKENS)
+            if(last)
                 throw new IllegalStateException("SKILL_REVIEW_AI_OUTPUT_LIMIT");
             org.slf4j.LoggerFactory.getLogger(PostLessonSkillAnalysisService.class)
-                    .info("Skill review output token limit; retrying with budget={}",RETRY_MAX_OUTPUT_TOKENS);
+                    .info("Skill review output token limit at budget={}; retrying with a larger one",budget);
         }
         throw new IllegalStateException("SKILL_REVIEW_AI_OUTPUT_LIMIT");
     }
