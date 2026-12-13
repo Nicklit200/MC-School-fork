@@ -29,19 +29,47 @@ async function capture(source: AppSource, state: unknown, width: number): Promis
   finally { session.destroy(); mount.remove(); }
 }
 
-/** One picture of an app's first screen for the visual self-check. Null when no picture could be made. */
+/** Only synthetic initial state in a disposable sandbox, no board state or result listeners. */
 export async function captureAppPicture(source: AppSource, width = 760): Promise<string | null> {
-  const canvas = await capture(source, source.initialState, width);
-  if (!canvas || !canvas.width || !canvas.height) return null;
-  // The host redraws the pixels on a white sheet, so the upload is a plain JPEG of bounded size.
+  const mount = offscreenMount(source.aspectRatio);
+  const { session, failure } = await waitUntilReady(callbacks =>
+    new SandboxSession(mount, source, source.initialState, false, callbacks));
+  try {
+    if (failure) return null;
+    await new Promise(resolve => window.setTimeout(resolve, SETTLE_MS));
+    const frames = [await session.snapshot(width)];
+    for (const probe of [0, 0.5, 1] as const) {
+      try { frames.push(await session.snapshot(width, probe)); }
+      catch { break; } // No slider or interrupted capture: retain the original picture.
+    }
+    return reviewSheet(frames, width, source.aspectRatio);
+  } finally { session.destroy(); mount.remove(); }
+}
+
+// A fixed-size sheet keeps even adversarial image dimensions bounded. No app HTML crosses the boundary.
+function reviewSheet(frames: HTMLCanvasElement[], width: number, aspect: number): string | null {
   const sheet = document.createElement('canvas');
-  sheet.width = canvas.width; sheet.height = canvas.height;
+  const cols = frames.length === 4 ? 2 : 1;
+  const height = Math.round(width / aspect);
+  const row = height + 32;
+  sheet.width = cols * width;
+  sheet.height = cols * row;
   const context = sheet.getContext('2d');
   if (!context) return null;
-  context.fillStyle = '#ffffff'; context.fillRect(0, 0, sheet.width, sheet.height);
-  context.drawImage(canvas, 0, 0);
-  const url = sheet.toDataURL('image/jpeg', 0.85);
-  return url.length < 1_500_000 ? url : null;
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, sheet.width, sheet.height);
+  context.font = 'bold 18px sans-serif';
+  context.fillStyle = '#172033';
+  for (let i = 0; i < cols * cols; i++) {
+    const x = (i % cols) * width, y = Math.floor(i / cols) * row;
+    context.fillText(['START', 'MIN', 'MID', 'MAX'][i], x + 12, y + 23);
+    context.drawImage(frames[i], x, y + 32, width, height);
+  }
+  for (const quality of [0.9, 0.75, 0.55]) {
+    const url = sheet.toDataURL('image/jpeg', quality);
+    if (url.startsWith('data:image/jpeg;base64,') && url.length < 1_500_000) return url;
+  }
+  return cols === 2 ? reviewSheet([frames[0]], width, aspect) : null;
 }
 
 /** Prepares pictures for every app among `shapes`. Never throws: export must not fail because of one app. */

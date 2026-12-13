@@ -923,19 +923,31 @@ test('Kolyn checks the picture of a ready scene against the request and swaps in
       js: `KolynScene.mount(Mindcrafti,${JSON.stringify(scene)});`, aspectRatio: 1.2,
       initialState: Object.fromEntries(scene.vars.map(item => [item.name, item.value])), stateSchema: scene.vars.map(item => ({ key: item.name, type: 'number', min: item.min, max: item.max })) } });
   const state = await setup(page);
-  state.app = draft('77777777-7777-4777-8777-777777777771', read('fractions'), { review: null });
-  state.appAfterReview = draft('77777777-7777-4777-8777-777777777772', read('rhombus'), { review: 'SKIPPED', requestKind: 'REPAIR' });
+  state.app = draft('77777777-7777-4777-8777-777777777771', read('fractions'), { reviewEnabled: true, review: null });
+  state.appAfterReview = draft('77777777-7777-4777-8777-777777777772', read('rhombus'), { reviewEnabled: true, review: null, requestKind: 'REPAIR' });
   await openKolin(page);
   await input(page).fill('Создай графику: ромб с равными сторонами'); await input(page).press('Enter');
   const card = panel(page).getByTestId('kolin-app-card');
+  await expect(card.getByTestId('kolin-app-reviewing')).toBeVisible({ timeout: 15000 });
+  await expect(card.getByTestId('kolin-app-inline')).toHaveCount(0);
+  await expect(card.locator('.kolin-app-card__actions')).toHaveCount(0);
   await expect(card).toHaveAttribute('data-version-id', '77777777-7777-4777-8777-777777777772', { timeout: 30000 });
   await expect(card.getByText('Ромб', { exact: true })).toBeVisible();
   await expect(card.getByTestId('kolin-app-inline').frameLocator('iframe').locator('.ks-stage')).toHaveAttribute('data-theme', 'chalk', { timeout: 20000 });
-  // Exactly one picture went out, a real raster of the first draft, and the corrected version is not reviewed again.
-  expect(state.reviews).toHaveLength(1);
+  // One flat initial view for the stepper, then a four-panel sheet for the corrected slider scene.
+  expect(state.reviews).toHaveLength(2);
   expect(state.reviews[0].picture).toMatch(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]{2000,}$/);
+  const widths = await page.evaluate(async pictures => Promise.all(pictures.map(async picture => {
+    const img = new Image();
+    img.src = picture;
+    await img.decode();
+    return img.width;
+  })), state.reviews.map(item => item.picture));
+  expect(widths).toEqual([760, 1520]);
+  const frame = card.getByTestId('kolin-app-inline').frameLocator('iframe');
+  await expect(frame.locator('input[type=range]').first()).toHaveValue('0');
   await page.waitForTimeout(1500);
-  expect(state.reviews).toHaveLength(1);
+  expect(state.reviews).toHaveLength(2);
   expect(state.annotationWrites).toHaveLength(0);
 });
 

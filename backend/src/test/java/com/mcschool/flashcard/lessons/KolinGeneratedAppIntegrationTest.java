@@ -202,7 +202,7 @@ class KolinGeneratedAppIntegrationTest {
     }
     private static AiLessonPilotService.KolinAppReply quickReply(String mode, Object scene, List<Map<String,String>> patch, String brief) {
         var body = new LinkedHashMap<String,Object>();
-        body.put("mode", mode); body.put("brief", brief); body.put("scene", scene); body.put("patch", patch);
+        body.put("plan", Map.of("discovery", "synthetic goal")); body.put("mode", mode); body.put("brief", brief); body.put("scene", scene); body.put("patch", patch);
         return new AiLessonPilotService.KolinAppReply(JSON.writeValueAsString(body), "completed", null, "test-model", "resp_q", 1800L, 0L, 900L, 200L);
     }
 
@@ -214,9 +214,9 @@ class KolinGeneratedAppIntegrationTest {
         assertThat(result.version().status()).isEqualTo("VALID");
         var limit = org.mockito.ArgumentCaptor.forClass(Integer.class);
         var context = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(ai, times(1)).kolinQuickScene(context.capture(), anyString(), limit.capture(), eq("low"), any());
-        assertThat(limit.getValue()).isEqualTo(4096);
-        assertThat(context.getValue()).doesNotContain("Synthetic pupil").doesNotContain(student.getId().toString());
+        verify(ai, times(1)).kolinQuickScene(context.capture(), anyString(), limit.capture(), eq("medium"), any());
+        assertThat(limit.getValue()).isEqualTo(8192);
+        assertThat(context.getValue()).doesNotContain("Synthetic lesson", "Synthetic pupil").doesNotContain(student.getId().toString());
         verify(ai, never()).kolinGeneratedApp(anyString(), anyList(), anyString(), anyInt(), anyString(), any());
         var info = apps.info(host, room.getId(), result.version().id());
         assertThat(info).containsEntry("engine", "scene").containsEntry("tier", "quick").containsEntry("status", "VALID");
@@ -265,8 +265,8 @@ class KolinGeneratedAppIntegrationTest {
         var ready = await(sheet, "PENDING_VALIDATION");
         assertThat(ready.repairAttempt()).isEqualTo(2);
         var limit = org.mockito.ArgumentCaptor.forClass(Integer.class);
-        verify(ai, times(1)).kolinGeneratedApp(anyString(), eq(List.of()), anyString(), limit.capture(), eq("low"), any());
-        assertThat(limit.getValue()).isEqualTo(12000);
+        verify(ai, times(1)).kolinGeneratedApp(anyString(), eq(List.of()), anyString(), limit.capture(), eq("medium"), any());
+        assertThat(limit.getValue()).isEqualTo(20000);
         assertThat(apps.info(host, room.getId(), ready.id())).containsEntry("engine", "code").containsEntry("tier", "studio");
         assertThat(store.history(ready.appId())).extracting(KolinGeneratedAppStore.Version::status).containsExactly("INVALID", "INVALID", "PENDING_VALIDATION");
     }
@@ -279,12 +279,12 @@ class KolinGeneratedAppIntegrationTest {
         await(sheet, "PENDING_VALIDATION");
         var context = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(ai).kolinGeneratedApp(context.capture(), eq(List.of()), eq("Создай вращающийся цилиндр"), eq(48000), eq("medium"), any());
-        assertThat(context.getValue()).contains("Вращающийся цилиндр, ползунки");
+        assertThat(context.getValue()).contains("Вращающийся цилиндр, ползунки", "teachingPlan", "synthetic goal");
         doReturn(quickReply("studio", null, List.of(), "Игра на сопоставление")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
         UUID second = worksheet();
         apps.quick(host, room, second, "Создай игру на сопоставление графиков и формул", null);
         await(second, "PENDING_VALIDATION");
-        verify(ai).kolinGeneratedApp(anyString(), eq(List.of()), eq("Создай игру на сопоставление графиков и формул"), eq(12000), eq("low"), any());
+        verify(ai).kolinGeneratedApp(anyString(), eq(List.of()), eq("Создай игру на сопоставление графиков и формул"), eq(20000), eq("medium"), any());
     }
 
     @Test void aMessageThatIsNotAnInteractiveRequestLeavesNothingBehindButItsCost() throws Exception {
@@ -334,6 +334,16 @@ class KolinGeneratedAppIntegrationTest {
         return new AiLessonPilotService.KolinAppReply(JSON.writeValueAsString(Map.of("verdict", verdict, "problems", List.of(problems))), "completed", null, "gpt-test", "resp_review", 900L, 0L, 40L, 10L);
     }
 
+    @Test void estimatesStandardTokenCostAndDoesNotCountReasoningTwice() {
+        var version = store.find(validVersion()).orElseThrow();
+        store.finishUsage(store.startUsage(version), "SUCCEEDED", null, "gpt-6-luna", "synthetic",
+                1000L, 400L, 200L, 120L, null, null, null, 50L);
+        assertThat((java.math.BigDecimal) store.usageOfApp(version.appId()).get("costUsd")).isEqualByComparingTo("0.000164");
+        store.finishUsage(store.startUsage(version), "SUCCEEDED", null, "unknown", "synthetic",
+                100L, 0L, 10L, 1L, null, null, null, 50L);
+        assertThat(store.usageOfApp(version.appId()).get("costUsd")).isNull();
+    }
+
     @Test void theVisualReviewRunsOncePerVersionAndAnAgreeingVerdictChangesNothing() throws Exception {
         withQuick();
         doReturn(quickReply("scene", sceneFile("parabola"), List.of(), "Парабола")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
@@ -353,7 +363,7 @@ class KolinGeneratedAppIntegrationTest {
         assertThatThrownBy(() -> apps.review(otherTeacher, room.getId(), version.id(), new KolinGeneratedAppService.ReviewRequest(PICTURE))).isInstanceOf(RuntimeException.class);
     }
 
-    @Test void aSceneThatDoesNotMatchTheRequestIsCorrectedOnceAndTheCorrectionIsNotReviewedAgain() throws Exception {
+    @Test void correctedScenesAreCheckedAgainUntilTheSharedRepairLimit() throws Exception {
         withQuick();
         doReturn(quickReply("scene", sceneFile("fractions"), List.of(), "Дроби")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
         var first = apps.quick(host, room, worksheet(), "Покажи равные дроби", null).version();
@@ -362,13 +372,19 @@ class KolinGeneratedAppIntegrationTest {
         var info = apps.review(host, room.getId(), first.id(), new KolinGeneratedAppService.ReviewRequest(PICTURE));
         UUID second = (UUID) info.get("versionId");
         assertThat(second).isNotEqualTo(first.id());
-        assertThat(info).containsEntry("status", "VALID").containsEntry("title", "Равные дроби, исправлено").containsEntry("review", "SKIPPED").containsEntry("requestKind", "REPAIR");
+        assertThat(info).containsEntry("status", "VALID").containsEntry("title", "Равные дроби, исправлено").containsEntry("review", null).containsEntry("requestKind", "REPAIR");
         assertThat(apps.info(host, room.getId(), first.id())).containsEntry("review", "WRONG").containsEntry("status", "VALID").containsEntry("latestVersionId", second);
         var context = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(ai, times(2)).kolinQuickScene(context.capture(), anyString(), anyInt(), anyString(), any());
         assertThat(context.getAllValues().get(1)).contains("VISUAL_REVIEW").contains("Закрашена не та часть круга").contains("previousScene");
-        apps.review(host, room.getId(), second, new KolinGeneratedAppService.ReviewRequest(PICTURE));
-        verify(ai, times(1)).kolynVisualReview(anyString(), anyString(), anyString(), anyInt(), any());
+        var repaired = apps.review(host, room.getId(), second, new KolinGeneratedAppService.ReviewRequest(PICTURE));
+        UUID third = (UUID) repaired.get("versionId");
+        assertThat(third).isNotEqualTo(second);
+        assertThat(repaired).containsEntry("repairAttempt", 2);
+        var last = apps.review(host, room.getId(), third, new KolinGeneratedAppService.ReviewRequest(PICTURE));
+        assertThat(last).containsEntry("review", "WRONG").containsEntry("latestVersionId", third);
+        assertThat(apps.usage(host, room.getId()).requests()).isEqualTo(6);
+        verify(ai, times(3)).kolynVisualReview(anyString(), anyString(), anyString(), anyInt(), any());
     }
 
     @Test void aReviewThatFailsOrACorrectionThatIsNotAValidSceneLeavesTheFirstVersionInCharge() throws Exception {
@@ -384,7 +400,7 @@ class KolinGeneratedAppIntegrationTest {
         assertThat(info).containsEntry("versionId", second.id()).containsEntry("review", "WRONG").containsEntry("status", "VALID").containsEntry("latestVersionId", second.id());
     }
 
-    @Test void aCodeAppThatDoesNotMatchGetsOneRepairWithTheRemarksAndWithoutVisualReviewTheFeatureIsSilent() throws Exception {
+    @Test void aCodeRepairRemainsReviewableAndDisablingReviewIsSilent() throws Exception {
         withQuick();
         UUID version = validVersion();
         doReturn(verdict("wrong", "Ромб нарисован с разными сторонами")).when(ai).kolynVisualReview(anyString(), anyString(), anyString(), anyInt(), any());
@@ -392,7 +408,7 @@ class KolinGeneratedAppIntegrationTest {
         var info = apps.review(host, room.getId(), version, new KolinGeneratedAppService.ReviewRequest(PICTURE));
         UUID repair = (UUID) info.get("versionId");
         assertThat(repair).isNotEqualTo(version);
-        assertThat(info).containsEntry("requestKind", "REPAIR").containsEntry("review", "SKIPPED");
+        assertThat(info).containsEntry("requestKind", "REPAIR").containsEntry("review", null);
         var context = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(ai, timeout(5000).atLeastOnce()).kolinGeneratedApp(context.capture(), anyList(), anyString(), anyInt(), anyString(), any());
         assertThat(context.getValue()).contains("VISUAL_REVIEW").contains("Ромб нарисован с разными сторонами").contains("previousApp");

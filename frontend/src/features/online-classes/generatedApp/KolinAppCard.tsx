@@ -89,27 +89,45 @@ export function KolinAppCard({ classId, versionId, de, superseded = false }: { c
     return () => { cancelled = true; };
   }, [classId, info?.status, info?.versionId]);
 
-  // Visual self-check: one picture of the ready draft goes to Kolyn, who may answer with a corrected version.
-  // The draft is usable meanwhile, and a failed review changes nothing.
-  const [reviewing, setReviewing] = useState(false);
+  // Keep the draft private and hidden until this version has its own verdict. On failure
+  // the teacher can inspect it manually. A repair never inherits its parent's verdict.
+  const [unavailable, setUnavailable] = useState<string>();
+  const pendingReview = !superseded && info?.status === 'VALID' && info.reviewEnabled === true && !info.confirmed
+    && unavailable !== current && (info.review == null || info.review === 'RUNNING');
   useEffect(() => {
-    if (superseded || info?.status !== 'VALID' || info.review != null || info.confirmed || !source || source.versionId !== info.versionId) return;
-    const key = classId + ':' + info.versionId;
-    let review = reviews.get(key);
-    if (!review) {
-      review = captureAppPicture(source).then(picture => picture ? kolinApi.appReview(classId, source.versionId, picture) : null).catch(() => null);
-      reviews.set(key, review);
-    }
-    let cancelled = false;
-    setReviewing(true);
-    void review.then(next => {
+    if (!pendingReview || !info || info.versionId !== current || source?.versionId !== current) return;
+    let cancelled = false, timer = 0;
+    const accept = (next: KolinAppInfo | null) => {
       if (cancelled) return;
-      setReviewing(false);
-      if (!next) return;
-      if (next.versionId !== info.versionId) setCurrent(next.versionId); else setInfo(next);
-    });
-    return () => { cancelled = true; setReviewing(false); };
-  }, [classId, superseded, info?.status, info?.review, info?.confirmed, info?.versionId, source]);
+      if (!next) { setUnavailable(current); return; }
+      const id = next.latestVersionId || next.versionId;
+      if (id !== current) { setCurrent(id); return; }
+      if (next.review === 'RUNNING') {
+        timer = window.setTimeout(() => {
+          void kolinApi.appInfo(classId, current).then(accept, () => accept(null));
+        }, POLL_MS);
+      } else {
+        setInfo(next);
+        if (!next.review) setUnavailable(current);
+      }
+    };
+    const deadline = window.setTimeout(() => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      setUnavailable(current);
+    }, 135000);
+    if (info.review === 'RUNNING') accept(info);
+    else {
+      const key = classId + ':' + current;
+      let review = reviews.get(key);
+      if (!review) {
+        review = captureAppPicture(source).then(picture => picture ? kolinApi.appReview(classId, current, picture) : null).catch(() => null);
+        reviews.set(key, review);
+      }
+      void review.then(accept);
+    }
+    return () => { cancelled = true; window.clearTimeout(timer); window.clearTimeout(deadline); };
+  }, [pendingReview, classId, current, info, source]);
 
   const place = async (target: KolinAppTarget) => {
     const key = targetKey(target);
@@ -124,7 +142,7 @@ export function KolinAppCard({ classId, versionId, de, superseded = false }: { c
     } catch { if (alive.current) setPlacing(value => ({ ...value, [key]: 'failed' })); }
   };
 
-  if (!info) return <div className="kolin-app-card" data-testid="kolin-app-card" data-status="LOADING">
+  if (!info || info.versionId !== current) return <div className="kolin-app-card" data-testid="kolin-app-card" data-status="LOADING">
     <p role="status">{loadFailed ? de ? 'Status konnte nicht geladen werden. Neuer Versuch…' : 'Не удалось получить статус. Повторяем…' : de ? 'Wird geladen…' : 'Загружаем…'}</p></div>;
   const working = info.status === 'GENERATING' || info.status === 'PENDING_VALIDATION';
   const repairing = info.requestKind === 'REPAIR';
@@ -141,7 +159,13 @@ export function KolinAppCard({ classId, versionId, de, superseded = false }: { c
       : repairing ? de ? `Kolyn korrigiert einen Fehler (Versuch ${info.repairAttempt} von ${info.maxRepairs})…` : `Kolyn исправляет ошибку (попытка ${info.repairAttempt} из ${info.maxRepairs})…`
       : de ? 'Kolyn schreibt die App. Das dauert meist unter einer Minute, bei 3D und Simulationen länger. Sie können weiterarbeiten.' : 'Kolyn пишет приложение. Обычно это меньше минуты, для 3D и симуляций дольше. Можно продолжать урок.'}</p>}
     {(info.status === 'FAILED' || info.status === 'INVALID') && <p className="kolin-app-card__error" role="alert">{failureText(info, de)}</p>}
-    {info.status === 'VALID' && <>
+    {pendingReview && <p role="status" data-testid="kolin-app-reviewing">{de
+      ? 'Kolyn prüft die Darstellung und die Mathematik. Sie können weiterarbeiten.'
+      : 'Kolyn проверяет рисунок и математику. Можно продолжать урок.'}</p>}
+    {info.status === 'VALID' && !pendingReview && <>
+      {(info.review === 'ERROR' || unavailable === current) && <p role="alert">{de
+        ? 'Bildprüfung nicht abgeschlossen. Bitte prüfen Sie den Entwurf selbst.'
+        : 'Сверка не завершена. Проверьте графику вручную перед добавлением.'}</p>}
       {info.description && <p>{info.description}</p>}
       {info.teacherNote && <p>{info.teacherNote}</p>}
       {inline && source && previewState && !preview && <div className="kolin-app-card__inline" data-testid="kolin-app-inline">
@@ -160,16 +184,15 @@ export function KolinAppCard({ classId, versionId, de, superseded = false }: { c
             : de ? `Für ${target.studentName}` : `Ученику: ${target.studentName}`}</button>; })}
         {!info.placements.length && <button type="button" onClick={() => setDismissed(true)}>{de ? 'Nicht hinzufügen' : 'Не добавлять'}</button>}
       </div>}
-      {reviewing && <p role="status" data-testid="kolin-app-reviewing">{de ? 'Kolyn vergleicht das Bild mit Ihrer Anfrage…' : 'Kolyn сверяет рисунок с вашим запросом…'}</p>}
       {info.review === 'WRONG' && <p>{de ? 'Kolyn hat beim Vergleich eine Abweichung bemerkt. Bitte prüfen Sie diese Version besonders genau.' : 'При сверке Kolyn заметил расхождение с запросом. Проверьте эту версию особенно внимательно.'}</p>}
       {dismissed && <p>{de ? 'Nicht hinzugefügt. ' : 'Не добавлено. '}<button type="button" onClick={() => setDismissed(false)}>{de ? 'Doch anzeigen' : 'Вернуть кнопки'}</button></p>}
       {Object.values(placing).includes('failed') && <p className="kolin-app-card__error" role="alert">{de
         ? 'Hinzufügen nicht bestätigt. Drücken Sie die Taste erneut, das ist sicher.' : 'Добавление не подтверждено. Нажмите кнопку ещё раз, это безопасно.'}</p>}
       {info.usage && info.usage.requests > 0 && <p className="kolin-app-card__usage" data-testid="kolin-app-usage">{(() => {
         const usage = info.usage, n = (value: number) => value.toLocaleString(de ? 'de-DE' : 'ru-RU');
-        const cost = usage.costUsd == null ? '' : ` · ≈ $${Number(usage.costUsd).toFixed(4)}`;
-        return de ? `Modellanfragen: ${usage.requests} · Eingabe ${n(usage.inputTokens)} Token (aus Cache ${n(usage.cachedInputTokens)}) · Ausgabe ${n(usage.outputTokens)} · ${(usage.durationMs / 1000).toFixed(1)} s${cost}`
-          : `Запросов к модели: ${usage.requests} · вход ${n(usage.inputTokens)} токенов (из кэша ${n(usage.cachedInputTokens)}) · выход ${n(usage.outputTokens)} · ${(usage.durationMs / 1000).toFixed(1)} с${cost}`;
+        const cost = usage.costUsd == null ? (de ? ' · Kosten unbekannt' : ' · стоимость неизвестна') : ` · ≈ $${Number(usage.costUsd).toFixed(4)}`;
+        return de ? `Modellanfragen: ${usage.requests} · Eingabe ${n(usage.inputTokens)} Token (aus Cache ${n(usage.cachedInputTokens)}) · Ausgabe ${n(usage.outputTokens)} (davon Reasoning ${n(usage.reasoningTokens ?? 0)}) · ${(usage.durationMs / 1000).toFixed(1)} s${cost}`
+          : `Запросов к модели: ${usage.requests} · вход ${n(usage.inputTokens)} токенов (из кэша ${n(usage.cachedInputTokens)}) · выход ${n(usage.outputTokens)} (из них на рассуждение ${n(usage.reasoningTokens ?? 0)}) · ${(usage.durationMs / 1000).toFixed(1)} с${cost}`;
       })()}</p>}
       {superseded && <p>{de ? 'Es gibt eine neuere Version weiter unten.' : 'Ниже есть более новая версия.'}</p>}
       <p>{de ? 'Änderungen: Schreiben oder sagen Sie Kolyn einfach, was anders sein soll.' : 'Чтобы изменить приложение, просто напишите или скажите Kolyn, что поменять.'}</p>

@@ -20,8 +20,8 @@ Behind its own flag (`KOLYN_QUICK_TEACHER_IDS`, owner only by default) Kolyn pic
 
 | Tier | What is generated | Limits (defaults) | Checked by |
 |---|---|---|---|
-| Quick | a declarative scene (JSON, no code) | 4096 output tokens, effort low, one request | server validator only; ready when the chat request returns |
-| Studio | HTML, CSS and JavaScript | 12 000 output tokens, effort low | server lint plus sandbox run |
+| Quick | a declarative scene (JSON, no code) | 8192 output tokens, effort medium | server checks and optional visual review |
+| Studio | HTML, CSS and JavaScript | 20 000 output tokens, effort medium | server lint plus sandbox run |
 | Advanced | the same generator, for 3D, WebGL and simulations | 48 000 output tokens, effort medium | server lint plus sandbox run |
 
 Routing (`KolinTaskService`, `KolinGeneratedAppService.quick`):
@@ -31,7 +31,7 @@ Routing (`KolinTaskService`, `KolinGeneratedAppService.quick`):
 - `studio` / `advanced`: the existing generator starts in the background with that tier's limits. `other`: the normal dialogue routing continues.
 - An invalid scene gets one repair request; a second failure, or an answer that does not fit the Quick limit, is written as a Studio app instead.
 - Ambiguous messages still go through the dialogue call. When it answers `generate_app`, Quick decides the tier.
-- Neither Quick nor the app generator receives the chat history, the roster or the transcript: only the teacher's request, the lesson title, the previous scene or app for an edit, and `teachingMethods` if configured.
+- Neither Quick nor the app generator receives the chat history, the roster or the transcript: only the teacher's request, the previous scene or app for an edit, and `teachingMethods` if configured.
 
 Scene format (`KolinQuickSceneSpec`): `look` (stage theme `light`, `paper`, `sky`, `night` or `chalk` plus an accent colour for the controls; the model picks them per topic, a missing or unknown look is drawn as `light`), `view` (world coordinates), `vars` (slider, stepper, input, toggle, choice, hidden; optional play button), `defs` (computed values), `items` (point with dragging, line, rect, circle, sector, polygon, ngon (a regular polygon, exact by construction), area (the region between a function and a base line), plot, curve, numberline, text, formula) with colour, fill, opacity, visibility condition, a turn about a pivot, and one- or two-index repetition; a scene with shapes and no function plot is always drawn with equal axes, `buttons` (assignments), `steps` and `checks`. There are no topic templates; the model composes these primitives.
 
@@ -52,14 +52,16 @@ Studio and Advanced apps are asked to build on `public/kolyn-runtime/v1/lib/koly
 - `app.loop(...)` with `playButton()` is a local simulation clock: fast values live in `local`, shared parameters in the state.
 - With the kit `html` and `css` may be empty and the model writes the logic only (the prompt carries the API and one example, which the browser suite runs as written). Anything the kit lacks is still plain HTML, CSS, Canvas or Three.js next to it.
 
-## Visual self-check
+## Teaching plan and visual self-check
 
-When a draft is ready (`VALID`) the teacher's browser renders it once more in a hidden sandbox, takes one picture of the first screen and posts it to `POST /kolin/apps/versions/{id}/review`. The model compares the picture with the teacher's request (`AiLessonPilotService.kolynVisualReview`) and answers `ok` or `wrong` with at most four remarks.
+The structured response starts with a short design plan (discovery, visual, action, reference). It is part of the same generation call. Quick passes its plan to Studio or Advanced on escalation. The plan is excluded from executable source. The server independently evaluates numeric examples for scenes and patches as well as code apps with the bounded arithmetic parser. Checking example arithmetic cannot establish that the lesson is correct.
 
-- `ok`, a failed review or a disabled review change nothing. The draft is usable all the time; the review runs beside it.
-- `wrong` starts one correction with the remarks as `validationFailure`: a scene is corrected in the same request with one Quick call, a code app through the normal repair path. The correction is a new immutable version of the same app and is not reviewed again. If it does not produce a usable version, the reviewed version stays in charge and the card says that a mismatch was noticed.
-- One review per version (`review_status`, V145: `RUNNING`, `OK`, `WRONG`, `ERROR`, `SKIPPED`). Versions already placed on a board are not reviewed.
-- The picture is drawn by untrusted code and judged by a model: the verdict steers a repair and is never a proof of correctness. The teacher's own preview remains required.
+For an eligible unconfirmed VALID draft, the card waits before showing the interactive preview or placement buttons. A disposable offscreen sandbox starts with initial state only. It has no result, placement or board listeners. After the initial picture the runner exercises the first visible enabled range input at minimum, midpoint and maximum with input/change events. A host canvas combines the four pictures in a labelled grid. Without a usable slider or if extra captures fail, only the first image is sent. The existing POST /kolin/apps/versions/{id}/review accepts one JPEG under 1.5 million characters. No board image, chat history, roster, lesson title or student state is included.
+
+- Each version has one atomic review claim. The reviewer compares the picture with the request and arithmetic examples. A wrong verdict with concrete findings can start a new immutable version. The corrected version is reviewed again. All technical and visual repairs share the two-repair budget. A Quick request with two successful repairs and three reviews uses six provider calls.
+- The teacher sees a warning on an unresolved mismatch, capture failure or review error. After 135 seconds per review the card allows manual inspection. Explicit teacher placement is always required. Disabling review bypasses capture. Already placed versions are excluded.
+- Review only samples the first range control. A missing slider, delayed animation, unusual layout, canvas controls, or a misleading app-produced raster can limit the verdict. The grid does not certify correctness.
+- Usage includes generation, review and repairs. Reasoning is part of output. Configured rates take precedence. With no rates configured, new events for known Luna, Terra, Sol and Astra models use the Standard short-context token rates listed at https://developers.openai.com/api/docs/pricing on 2026-12-13. This estimate excludes explicit cache writes, special tiers, regional charges and discounts. If any call has unknown cost the app total is unavailable. Historical events are unchanged.
 
 ## Storage (V144)
 
@@ -108,13 +110,13 @@ The client (`BoardApp`) debounces commits, slows down after a burst, rebases its
 |---|---|---|
 | `KOLYN_GENERATED_APPS_TEACHER_IDS` | owner account id | comma separated teacher ids; `*` for everyone; empty or `off` disables |
 | `KOLYN_QUICK_TEACHER_IDS` | owner account id | who gets Quick and the tiers; never wider than the flag above; `off` disables |
-| `KOLYN_QUICK_MAX_OUTPUT_TOKENS`, `KOLYN_QUICK_REASONING_EFFORT`, `KOLYN_QUICK_TIMEOUT_SECONDS` | 4096, low, 60 | Quick scene request |
-| `KOLYN_STUDIO_MAX_OUTPUT_TOKENS`, `KOLYN_STUDIO_REASONING_EFFORT` | 12000, low | Studio tier |
+| `KOLYN_QUICK_MAX_OUTPUT_TOKENS`, `KOLYN_QUICK_REASONING_EFFORT`, `KOLYN_QUICK_TIMEOUT_SECONDS` | 8192, medium, 60 | Quick scene request |
+| `KOLYN_STUDIO_MAX_OUTPUT_TOKENS`, `KOLYN_STUDIO_REASONING_EFFORT` | 20000, medium | Studio tier |
 | `KOLYN_ADVANCED_MAX_OUTPUT_TOKENS`, `KOLYN_ADVANCED_REASONING_EFFORT` | 48000, medium | Advanced tier |
-| `KOLYN_VISUAL_REVIEW`, `KOLYN_VISUAL_REVIEW_MAX_OUTPUT_TOKENS`, `KOLYN_VISUAL_REVIEW_TIMEOUT_SECONDS` | on, 1500, 40 | visual self-check for teachers who have Kolyn Quick; `off` disables it |
+| `KOLYN_VISUAL_REVIEW`, `KOLYN_VISUAL_REVIEW_MAX_OUTPUT_TOKENS`, `KOLYN_VISUAL_REVIEW_TIMEOUT_SECONDS` | on, 4096, 40 | visual self-check for teachers who have Kolyn Quick; `off` disables it |
 | `KOLYN_APP_MAX_OUTPUT_TOKENS` | 48000 | output limit of the code generation call when the tiers are off |
 | `KOLYN_APP_REASONING_EFFORT` | low | reasoning effort when the tiers are off |
-| `KOLYN_APP_MODEL` | empty | optional separate (faster) model for code generation; empty means the Kolyn model |
+| `KOLYN_APP_MODEL` | empty | optional model for scenes, code and visual review; empty means the Kolyn model |
 | `KOLYN_APP_TIMEOUT_SECONDS` | 420 | provider timeout |
 | `KOLYN_APP_INPUT_PRICE_USD_PER_MILLION`, `KOLYN_APP_CACHED_INPUT_PRICE_USD_PER_MILLION`, `KOLYN_APP_OUTPUT_PRICE_USD_PER_MILLION` | page-analysis prices | cost estimate in the usage log |
 | `VITE_KOLYN_RUNTIME_ORIGIN` | empty | optional dedicated origin for the runtime |
@@ -130,7 +132,7 @@ Limits: HTML 60 000, CSS 40 000, JS 120 000, total 200 000 characters; state 600
 
 ## Known limits
 
-- The kit prompt and the visual self-check have never met the real model here: whether the model uses the kit well, and how often the review is right or raises a false alarm, is unknown until it runs in production. A false alarm costs one extra correction request and may replace a good draft with a different one.
+- The kit prompt and the visual self-check have never met the real model here: whether the model uses the kit well, and how often the review is right or raises a false alarm, is unknown until it runs in production. A false alarm can trigger additional corrections and replace a good draft.
 - Kolyn Quick has not been measured against the real model in this repository's CI: generation time, token use and how often the model picks each tier are unknown until `KolinQuickLiveModelTest` is run with a key.
 - The quick-first rule is a keyword heuristic. A wrong guess costs one small extra request (`other`), never a wrong material.
 - The scene language has no free dragging of arbitrary objects between slots, no time integration and no 3D: those requests are meant for Studio and Advanced.

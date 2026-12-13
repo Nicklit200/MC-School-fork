@@ -75,10 +75,10 @@ class KolinQuickLiveModelTest {
         var rows = new ArrayList<String>();
         rows.add("| # | Запрос | Запуск | Режим | Вызовов | Вход | Выход | Reasoning | Время, с | Ошибки проверки |");
         rows.add("|---|---|---|---|---|---|---|---|---|---|");
-        String context = JSON.writeValueAsString(Map.of("lessonTitle", "Математика, 6 класс"));
+        String context = "{}";
         for (int index = 0; index < REQUESTS.size(); index++) for (int run = 1; run <= runs; run++) {
             String request = REQUESTS.get(index);
-            Call quick = call(model, KolinQuickSceneSpec.INSTRUCTIONS, "kolyn_quick_scene", KolinQuickSceneSpec.providerSchema(), context, request, 4096, "low");
+            Call quick = call(model, KolinQuickSceneSpec.INSTRUCTIONS, "kolyn_quick_scene", KolinQuickSceneSpec.providerSchema(), context, request, 8192, "medium");
             String mode = quick.status(), problems = "";
             int calls = 1; long input = quick.inputTokens(), output = quick.outputTokens(), reasoning = quick.reasoningTokens(), ms = quick.ms();
             if ("completed".equals(quick.status())) {
@@ -86,13 +86,13 @@ class KolinQuickLiveModelTest {
                 mode = root.path("mode").asString("");
                 if ("scene".equals(mode)) {
                     try {
-                        var source = KolinQuickSceneSpec.source(KolinQuickSceneSpec.canonical(root.path("scene")), root.path("brief").asString(""));
+                        var source = KolinQuickSceneSpec.checkedSource(root.path("scene"), root);
                         Files.writeString(out.resolve("scene-" + (index + 1) + "-" + run + ".json"), JSON.writerWithDefaultPrettyPrinter().writeValueAsString(source));
                     } catch (KolinQuickSceneSpec.InvalidScene invalid) { problems = invalid.problems().toString(); }
                 } else if ("studio".equals(mode) || "advanced".equals(mode)) {
                     boolean advanced = "advanced".equals(mode);
                     Call app = call(model, KolinGeneratedAppSpec.INSTRUCTIONS, "kolyn_generated_app", KolinGeneratedAppSpec.providerSchema(),
-                            JSON.writeValueAsString(Map.of("lessonTitle", "Математика, 6 класс", "brief", root.path("brief").asString(request))), request, advanced ? 48000 : 12000, advanced ? "medium" : "low");
+                            JSON.writeValueAsString(Map.of("teachingPlan", root.path("plan"), "brief", root.path("brief").asString(request))), request, advanced ? 48000 : 20000, "medium");
                     calls++; input += app.inputTokens(); output += app.outputTokens(); reasoning += app.reasoningTokens(); ms += app.ms();
                     if (!"completed".equals(app.status())) problems = app.status();
                     else try { KolinGeneratedAppSpec.canonical(JSON.readTree(app.text())); } catch (KolinGeneratedAppSpec.InvalidSource invalid) { problems = invalid.problems().toString(); }
