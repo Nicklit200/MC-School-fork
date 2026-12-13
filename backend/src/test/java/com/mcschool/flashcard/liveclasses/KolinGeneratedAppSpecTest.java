@@ -153,7 +153,7 @@ class KolinGeneratedAppSpecTest {
     @Test void thePromptAsksForRealFormulasFreeRotationAndNoUnaskedQuestions() {
         assertThat(KolinGeneratedAppSpec.INSTRUCTIONS).contains("app.space", "app.math", "\\frac", "S_{\\text{осн}}", "октаэдр", "преподаватель спросит ученика сам")
                 .doesNotContain("Предложи предсказать", "Добавь 1-3 задания", "\u2014", "\u2013");
-        for (String yes : java.util.List.of("Сделай 3D ромб как в Симс", "покажи объёмный ромб", "трёхмерная пирамида", "ромб в 3д", "Zeig es dreidimensional"))
+        for (String yes : java.util.List.of("Сделай 3D ромб как в Симс", "покажи объёмный ромб", "трёхмерная пирамида", "ромб в 3д", "сделай три д ромб", "ромб как в Симс", "сделай его объемным", "покажи в объёме", "3-х мерный ромб", "Zeig es dreidimensional"))
             assertThat(KolinGeneratedAppService.asksForSolid(yes)).as(yes).isTrue();
         for (String no : java.util.List.of("Сделай ромб", "Покажи 3 дроби", "Объясни объём пирамиды"))
             assertThat(KolinGeneratedAppService.asksForSolid(no)).as(no).isFalse();

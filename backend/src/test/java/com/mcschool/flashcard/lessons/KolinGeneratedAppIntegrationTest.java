@@ -278,7 +278,7 @@ class KolinGeneratedAppIntegrationTest {
         assertThat(apps.quick(host, room, sheet, "Создай вращающийся цилиндр", null).outcome()).isEqualTo("APP");
         await(sheet, "PENDING_VALIDATION");
         var context = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(ai).kolinGeneratedApp(context.capture(), eq(List.of()), eq("Создай вращающийся цилиндр"), eq(48000), eq("medium"), any());
+        verify(ai).kolinGeneratedApp(context.capture(), eq(List.of()), eq("Создай вращающийся цилиндр"), eq(48000), eq("low"), any());
         assertThat(context.getValue()).contains("Вращающийся цилиндр, ползунки", "teachingPlan", "synthetic goal");
         doReturn(quickReply("studio", null, List.of(), "Игра на сопоставление")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
         UUID second = worksheet();
@@ -294,8 +294,36 @@ class KolinGeneratedAppIntegrationTest {
         await(sheet, "PENDING_VALIDATION");
         verify(ai, never()).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
         var context = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(ai).kolinGeneratedApp(context.capture(), eq(List.of()), eq("Сделай 3D ромб как в Симс"), eq(48000), eq("medium"), any());
+        verify(ai).kolinGeneratedApp(context.capture(), eq(List.of()), eq("Сделай 3D ромб как в Симс"), eq(48000), eq("low"), any());
         assertThat(context.getValue()).contains("app.space");
+    }
+
+    @Test void aGenerationThatLostItsServerFailsWithinAboutAMinuteAndNoLongerBlocksTheTeacher() throws Exception {
+        org.mockito.Mockito.doAnswer(call -> { Thread.sleep(400); return reply(app("Mindcrafti.state.subscribe(function(){});")); })
+                .when(ai).kolinGeneratedApp(anyString(), anyList(), anyString(), anyInt(), anyString(), any());
+        UUID sheet = worksheet();
+        var started = apps.quick(host, room, sheet, "Сделай 3D куб", null).version();
+        // As after a deploy: the row says GENERATING but nobody has touched it for longer than the heartbeat allows.
+        jdbc.update("UPDATE kolyn_generated_app_versions SET updated_at=now() - interval '80 seconds' WHERE id=? AND status='GENERATING'", started.id());
+        assertThat(store.find(started.id()).orElseThrow().status()).isIn("FAILED", "PENDING_VALIDATION");
+        assertThat(store.generating(room.getId(), host.id())).isFalse();
+        await(sheet, "PENDING_VALIDATION");
+    }
+
+    @Test void askingToMakeAFlatSceneSpatialStartsANewAppInsteadOfPatchingTheScene() throws Exception {
+        doReturn(quickReply("scene", sceneFile("rhombus"), List.of(), "Ромб")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        doReturn(reply(app("Mindcrafti.state.subscribe(function(){});"))).when(ai).kolinGeneratedApp(anyString(), anyList(), anyString(), anyInt(), anyString(), any());
+        var flat = apps.quick(host, room, worksheet(), "Сделай графику: ромб", null);
+        assertThat(flat.outcome()).isEqualTo("SCENE");
+        UUID sheet = worksheet();
+        var solid = apps.quick(host, room, sheet, "Сделай его объёмным, как в Симс", flat.version().id());
+        assertThat(solid.outcome()).isEqualTo("APP");
+        assertThat(solid.version().appId()).isNotEqualTo(flat.version().appId());
+        await(sheet, "PENDING_VALIDATION");
+        verify(ai, times(1)).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        var context = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(ai).kolinGeneratedApp(context.capture(), eq(List.of()), org.mockito.ArgumentMatchers.startsWith("Сделай его объёмным, как в Симс"), eq(48000), eq("low"), any());
+        assertThat(context.getValue()).contains("app.space", "До этого преподавателю было показано").doesNotContain("previousScene");
     }
 
     @Test void aMessageThatIsNotAnInteractiveRequestLeavesNothingBehindButItsCost() throws Exception {

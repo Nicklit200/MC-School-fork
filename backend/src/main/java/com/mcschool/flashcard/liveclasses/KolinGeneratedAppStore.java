@@ -18,7 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class KolinGeneratedAppStore {
     /** A provider call that outlives this is treated as abandoned (for example after a restart). */
-    static final long GENERATION_TIMEOUT_SECONDS = 600;
+    // The generator touches its row every 15 seconds, so a row this quiet has lost its server.
+    static final long GENERATION_TIMEOUT_SECONDS = 75;
 
     public record Version(UUID id, UUID appId, UUID classId, UUID teacherId, int versionNo, UUID parentVersionId,
                           UUID worksheetId, String status, String requestKind, String requestText, int repairAttempt,
@@ -88,6 +89,8 @@ public class KolinGeneratedAppStore {
     public List<Version> history(UUID appId) {
         return db.query(SELECT + " WHERE v.app_id=? ORDER BY v.version_no", VERSION, appId);
     }
+    /** Heartbeat of a running generation. */
+    public void touch(UUID id) { db.update("UPDATE kolyn_generated_app_versions SET updated_at=now() WHERE id=? AND status='GENERATING'", id); }
     public boolean generating(UUID classId, UUID teacherId) {
         Integer count = db.queryForObject("""
             SELECT COUNT(*) FROM kolyn_generated_app_versions v JOIN kolyn_generated_apps a ON a.id=v.app_id

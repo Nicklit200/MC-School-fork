@@ -69,7 +69,7 @@ public class KolinGeneratedAppService {
     @Value("${KOLYN_TEACHING_METHODS:}") private String teachingMethods = "";
     @Value("${KOLYN_APP_MAX_OUTPUT_TOKENS:48000}") private int maxOutputTokens = 48000;
     @Value("${KOLYN_APP_REASONING_EFFORT:low}") private String effort = "low";
-    @Value("${KOLYN_APP_TIMEOUT_SECONDS:420}") private int timeoutSeconds = 420;
+    @Value("${KOLYN_APP_TIMEOUT_SECONDS:180}") private int timeoutSeconds = 180;
     /** Kolyn Quick, Studio and Advanced. Fail-closed like the feature itself: the owner's account by default. */
     @Value("${KOLYN_QUICK_TEACHER_IDS:14e3c7c1-1fc8-41bd-858a-6c20efdd957a}") private String quickTeachers = "";
     /** Visual self-check by picture. "off" disables it; it is only ever run for teachers who have Kolyn Quick. */
@@ -82,7 +82,15 @@ public class KolinGeneratedAppService {
     @Value("${KOLYN_STUDIO_MAX_OUTPUT_TOKENS:20000}") private int studioMaxOutputTokens = 20000;
     @Value("${KOLYN_STUDIO_REASONING_EFFORT:medium}") private String studioEffort = "medium";
     @Value("${KOLYN_ADVANCED_MAX_OUTPUT_TOKENS:48000}") private int advancedMaxOutputTokens = 48000;
-    @Value("${KOLYN_ADVANCED_REASONING_EFFORT:medium}") private String advancedEffort = "medium";
+    // Low since the kit draws and rotates 3D bodies itself: the model writes a short script, not an engine.
+    @Value("${KOLYN_ADVANCED_REASONING_EFFORT:low}") private String advancedEffort = "low";
+    /** Keeps a version that is really being generated alive; one that lost its server (a deploy) fails within a minute. */
+    private final java.util.concurrent.ScheduledExecutorService heartbeats = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(task -> {
+        var thread = new Thread(task, "kolyn-app-heartbeat"); thread.setDaemon(true); return thread; });
+    private java.util.concurrent.ScheduledFuture<?> beat(UUID versionId) {
+        return heartbeats.scheduleAtFixedRate(() -> { try { store.touch(versionId); } catch (RuntimeException ignored) { /* the next beat tries again */ } },
+                15, 15, java.util.concurrent.TimeUnit.SECONDS);
+    }
     @Value("${KOLYN_APP_INPUT_PRICE_USD_PER_MILLION:${KOLYN_PAGE_INPUT_PRICE_USD_PER_MILLION:}}") private String inputPrice = "";
     @Value("${KOLYN_APP_CACHED_INPUT_PRICE_USD_PER_MILLION:${KOLYN_PAGE_CACHED_INPUT_PRICE_USD_PER_MILLION:}}") private String cachedInputPrice = "";
     @Value("${KOLYN_APP_OUTPUT_PRICE_USD_PER_MILLION:${KOLYN_PAGE_OUTPUT_PRICE_USD_PER_MILLION:}}") private String outputPrice = "";
@@ -199,7 +207,8 @@ public class KolinGeneratedAppService {
     public record QuickResult(String outcome, KolinGeneratedAppStore.Version version) {}
 
     private static final java.util.regex.Pattern SOLID = java.util.regex.Pattern.compile(
-            "(?iu)(?<![\\p{L}\\d])(?:3\\s*-?\\s*[dд]|объ[её]мн\\p{L}*|тр[её]хмерн\\p{L}*|dreidimensional\\p{L}*|räumlich\\p{L}*|three-dimensional)(?![\\p{L}\\d])");
+            "(?iu)(?<![\\p{L}\\d])(?:3\\s*-?\\s*[dд]|три\\s*-?\\s*д[эе]?|3\\s*-?\\s*х?\\s*-?\\s*мерн\\p{L}*|объ[её]мн\\p{L}*|в\\s+объ[её]ме|тр[её]хмерн\\p{L}*"
+            + "|как\\s+в\\s+(?:симс\\p{L}*|sims)|dreidimensional\\p{L}*|räumlich\\p{L}*|three-dimensional)(?![\\p{L}\\d])");
     /** The teacher explicitly asks for a figure in space ("3D", "объёмный", "трёхмерный"). */
     static boolean asksForSolid(String question) { return question != null && SOLID.matcher(question).find(); }
 
@@ -213,9 +222,12 @@ public class KolinGeneratedAppService {
         requireEnabled(teacher);
         if (!ai.isConfigured()) throw KolinRequestException.failed();
         if (store.generating(room.getId(), teacher.id())) throw KolinRequestException.busy();
-        var previous = previousVersionId == null ? null : store.find(previousVersionId)
+        // A flat scene cannot become a body in space by a patch: such a wish always starts a new app.
+        boolean solid = asksForSolid(question);
+        var prior = previousVersionId == null ? null : store.find(previousVersionId)
                 .filter(candidate -> candidate.classId().equals(room.getId()) && candidate.teacherId().equals(teacher.id())
-                        && candidate.sourceJson() != null && isScene(candidate.id())).orElse(null);
+                        && candidate.sourceJson() != null).orElse(null);
+        var previous = solid || prior == null || !isScene(prior.id()) ? null : prior;
         JsonNode previousScene = previous == null ? null : mapper.readTree(previous.sourceJson()).path("scene");
         UUID appId = previous == null ? store.createApp(room.getId(), teacher.id()) : previous.appId();
         var version = store.createVersion(appId, previous == null ? null : previous.id(), worksheetId, previous == null ? "CREATE" : "EDIT", question, 0);
@@ -223,8 +235,10 @@ public class KolinGeneratedAppService {
         if (teachingMethods != null && !teachingMethods.isBlank()) context.put("teachingMethods", teachingMethods.strip().substring(0, Math.min(8000, teachingMethods.strip().length())));
         if (previousScene != null) context.put("previousScene", mapper.convertValue(previousScene, Map.class));
         String brief = question;
-        if (previousScene == null && asksForSolid(question)) {
+        if (solid) {
             // A flat scene cannot show a body in space: go straight to the code generator and save the routing request.
+            String shown = prior == null ? "" : mapper.readTree(prior.sourceJson()).path("title").asString("");
+            if (!shown.isBlank()) question = question + "\nДо этого преподавателю было показано: «" + shown.substring(0, Math.min(120, shown.length())) + "».";
             context.put("brief", question + "\nНужно объёмное тело в пространстве (app.space), которое можно вращать, а не плоский рисунок.");
             submit(version, context, question, "advanced");
             return new QuickResult("APP", version);
@@ -326,9 +340,11 @@ public class KolinGeneratedAppService {
             UUID usage = store.startUsage(version);
             long started = System.nanoTime();
             AiLessonPilotService.KolinAppReply reply;
+            var beat = beat(version.id());
             try {
                 reply = ai.kolinGeneratedApp(mapper.writeValueAsString(context), List.of(), request, tier.maxOutputTokens(), tier.effort(), Duration.ofSeconds(timeoutSeconds));
             } catch (Exception ex) {
+                beat.cancel(false);
                 if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
                 String code = KolinTaskService.providerStatus(ex);
                 store.finishUsage(usage, "FAILED", code, null, null, null, null, null, null, price(inputPrice), price(cachedInputPrice), price(outputPrice), elapsed(started));
@@ -336,6 +352,7 @@ public class KolinGeneratedAppService {
                 log.warn("Kolyn app provider request failed: versionId={} kind={} reason={}", version.id(), version.requestKind(), code);
                 return;
             }
+            beat.cancel(false);
             boolean completed = "completed".equals(reply.status());
             String incomplete = completed ? null : "INCOMPLETE_" + Objects.toString(reply.incompleteReason(), "RESPONSE").toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+", "_");
             store.finishUsage(usage, completed ? "SUCCEEDED" : "FAILED", incomplete, reply.model(), reply.responseId(), reply.inputTokens(),
