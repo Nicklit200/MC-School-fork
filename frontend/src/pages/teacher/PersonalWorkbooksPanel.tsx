@@ -7,12 +7,17 @@ import type { GroupLesson, StudentListItem } from '../../api/types';
 import { RemoveLessonParticipantButton } from './RemoveLessonParticipantButton';
 
 /** The server decides which teacher has access to the personal worksheet pilot. */
-export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students = [], onChanged }: {
+export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students = [], onChanged, addRequest }: {
   eventId: string;
   lesson?: GroupLesson | null;
   lessons?: GroupLesson[];
   students?: StudentListItem[];
   onChanged?: () => Promise<void>;
+  /**
+   * When given, adding a pupil lives in a dialog that the page opens by raising
+   * this number (its "more" menu), instead of the inline controls.
+   */
+  addRequest?: number;
 }) {
   const { language } = useI18n();
   const de = language === 'DE';
@@ -22,6 +27,9 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
   const [newStudentId, setNewStudentId] = useState('');
   const [moveStudentId, setMoveStudentId] = useState('');
   const [targetEventId, setTargetEventId] = useState('');
+  const addDialog = useRef<HTMLDialogElement>(null);
+  const lastAddRequest = useRef(addRequest);
+  const addInDialog = addRequest !== undefined;
   const [editingRoster, setEditingRoster] = useState(false);
   const [rosterError, setRosterError] = useState<string | null>(null);
   const editable = Boolean(lesson?.startsAt && Date.parse(lesson.startsAt) > Date.now());
@@ -91,6 +99,12 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
     }).catch(() => { /* An unavailable pilot must not block normal lesson preparation. */ });
     return () => { cancelled = true; generation.current++; };
   }, [eventId]);
+
+  useEffect(() => {
+    if (addRequest === lastAddRequest.current) return;
+    lastAddRequest.current = addRequest;
+    addDialog.current?.showModal();
+  }, [addRequest]);
 
   const value = data?.eventId === eventId ? data.value : null;
   if (!value?.enabled && !lesson) return null;
@@ -178,7 +192,7 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
               : 'Изменения касаются только этого урока, не постоянной группы и других занятий.'}
           </p>
         </div>
-        {canAddParticipant && rosterLoaded && <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        {!addInDialog && canAddParticipant && rosterLoaded && <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <select className="input" value={newStudentId} aria-label={de ? 'Schüler auswählen' : 'Выбрать ученика для добавления'}
             disabled={editingRoster} onChange={event => setNewStudentId(event.target.value)}>
             <option value="">{de ? 'Schüler auswählen…' : 'Выбрать ученика…'}</option>
@@ -252,6 +266,25 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
         {de ? 'Einmalig verschieben' : 'Перенести на один урок'}
       </button>
     </div>}
+    {lesson && addInDialog && <dialog ref={addDialog} className="workspace-homework-dialog" aria-labelledby="workspace-add-pupil-title">
+      <div className="workspace-dialog-heading"><h2 id="workspace-add-pupil-title">{de ? 'Schüler hinzufügen' : 'Добавить ученика'}</h2>
+        <button type="button" className="teacher-icon-button" aria-label={de ? 'Schließen' : 'Закрыть'} onClick={() => addDialog.current?.close()}>×</button></div>
+      <p className="muted" style={{ marginTop: 0 }}>{de ? 'Gilt nur für diese Stunde, nicht für die feste Gruppe.' : 'Только на этот урок: постоянная группа и другие занятия не меняются.'}</p>
+      {canAddParticipant && rosterLoaded ? <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <select className="input" value={newStudentId} aria-label={de ? 'Schüler auswählen' : 'Выбрать ученика для добавления'}
+            disabled={editingRoster} onChange={event => setNewStudentId(event.target.value)}>
+            <option value="">{de ? 'Schüler auswählen…' : 'Выбрать ученика…'}</option>
+            {available.map(student => <option key={student.id} value={student.id}>{student.fullName}</option>)}
+          </select>
+          <button type="button" className="btn" disabled={editingRoster || !newStudentId}
+            onClick={() => void editParticipants(() => api.lessons.addParticipant(eventId, newStudentId), true).then(done => { if (done) addDialog.current?.close(); })}>
+            + {de ? 'Einmalig hinzufügen' : 'Добавить на один урок'}
+          </button>
+        </div> : <p className="muted">{!rosterLoaded
+        ? (de ? 'Teilnehmer werden geladen…' : 'Загружаем участников…')
+        : (de ? 'Nach Beginn der Stunde können keine Schüler mehr hinzugefügt werden.' : 'Урок уже прошёл: добавить ученика можно до начала или пока открыта комната.')}</p>}
+      {rosterError && <p role="alert" style={{ margin: '10px 0 0', color: '#b91c1c' }}>{rosterError}</p>}
+    </dialog>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert" style={{ color: '#b91c1c' }}>{error}</p>}
   </section>;

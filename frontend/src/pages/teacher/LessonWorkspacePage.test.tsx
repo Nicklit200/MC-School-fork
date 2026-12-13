@@ -7,7 +7,7 @@ import { api, request } from '../../api/client';
 import { completedLessonApi, lessonPreparationApi } from '../../api/lessonPreparation';
 // The workspace is mounted for a signed-in teacher, outside the private pilot.
 vi.mock('../../auth/AuthContext',()=>({useAuth:()=>({user:{id:'teacher-1',role:'TEACHER'}})}));
-vi.mock('../../api/client',()=>({api:{lessons:{groupLessons:vi.fn(),participants:vi.fn()},students:{list:vi.fn()}},request:vi.fn()}));
+vi.mock('../../api/client',()=>({api:{lessons:{groupLessons:vi.fn(),participants:vi.fn(),homeworkStats:vi.fn()},groups:{get:vi.fn()},homeworks:{listForStudent:vi.fn()},cards:{listForHomework:vi.fn()},students:{list:vi.fn()}},request:vi.fn()}));
 vi.mock('../../api/lessonPreparation',()=>({lessonPreparationApi:{get:vi.fn(),update:vi.fn(),assignHomeworkSeries:vi.fn()},completedLessonApi:{list:vi.fn()}}));
 vi.mock('./PersonalWorkbooksPanel',()=>({PersonalWorkbooksPanel:({lesson,students}:{lesson:{groupId?:string|null}|null;students:Array<{fullName:string}>})=>lesson?<div data-testid="participant-panel" data-group-id={lesson.groupId??''}>{students.map(student=>student.fullName).join(', ')}</div>:null}));
 vi.mock('./GoogleDrivePdfPicker',()=>({GoogleDrivePdfPicker:()=> <button>Google Drive</button>}));
@@ -15,6 +15,12 @@ vi.mock('../../components/LessonHomeworkSeriesPanel',()=>({LessonHomeworkSeriesP
 vi.mock('../../features/online-classes/StartOnlineClassButton',()=>({StartOnlineClassButton:()=> <button>Начать онлайн-урок</button>}));
 beforeEach(()=>{
   cleanup();localStorage.clear();vi.mocked(request).mockResolvedValue([] as never);
+  vi.mocked(api.groups.get).mockResolvedValue({students:[]} as never);
+  vi.mocked(api.homeworks.listForStudent).mockResolvedValue([] as never);
+  vi.mocked(api.lessons.homeworkStats).mockResolvedValue({from:'2026-10-29',to:'2026-11-05',sincePreviousLesson:true,students:[
+    {studentId:'melissa',studentName:'Мелисса',assigned:7,submitted:5,pending:2},
+    {studentId:'sofia',studentName:'София',assigned:7,submitted:6,pending:1},
+  ]} as never);
   vi.mocked(api.lessons.groupLessons).mockResolvedValue([{eventId:'lesson-1',title:'Дроби',groupName:'Математика',startsAt:'2026-11-05T14:00:00Z',endsAt:'2026-11-05T15:00:00Z'}] as never);
   vi.mocked(api.students.list).mockResolvedValue([{id:'vitalina',fullName:'Виталина',status:'ACTIVE'}] as never);
   vi.mocked(lessonPreparationApi.get).mockResolvedValue({eventId:'lesson-1',homeworkNotes:'Задания 1-3',difficulties:'Знаки',coveredMaterial:'Дроби',lessonPlan:'План',manualTranscriptText:null,transcriptText:'Автоматическая запись'} as never);
@@ -29,10 +35,16 @@ describe('lesson workspace',()=>{
     mount();await screen.findByRole('heading',{name:'Дроби'});
     expect(screen.queryByText('AI пилот Николая')).not.toBeInTheDocument();
     expect(screen.queryByText('Камера тетради')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading',{name:'Документ пройденного урока'})).toBeInTheDocument();
-    expect(screen.getByRole('button',{name:'Создать документ'})).toBeInTheDocument();
+    // Rarely needed actions live in the "more" menu, not in cards of their own.
+    expect(screen.queryByRole('heading',{name:'Документ пройденного урока'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading',{name:'Транскрипция'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading',{name:'Карточки'})).not.toBeInTheDocument();
     expect(screen.queryByText('Просмотреть текст')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button',{name:'Все документы'}));
+    fireEvent.click(screen.getByRole('button',{name:'Ещё действия'}));
+    for (const item of ['Добавить ученика','Задать карточки','Транскрипция урока','Создать документ пройденного урока','Все документы'])
+      expect(screen.getByRole('menuitem',{name:item})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem',{name:'Все документы'}));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(screen.getByRole('dialog')).toHaveTextContent('Документ добавится после урока.');
     fireEvent.click(screen.getByRole('button',{name:'Закрыть'}));
     expect(screen.getByText('Настройки срока и файла')).not.toBeVisible();
@@ -116,12 +128,12 @@ describe('lesson workspace',()=>{
     expect(screen.getByRole('article')).toHaveTextContent('Berechne');
     expect(screen.getByText('Ученик')).toBeInTheDocument();
     expect(screen.getByText('Правильно')).toBeInTheDocument();
-    expect(screen.getByText('Мелисса')).toBeInTheDocument();
+    expect(await screen.findByText('Мелисса')).toBeInTheDocument();
     expect(screen.getByRole('progressbar',{name:'Сданная домашняя работа, всего'})).toHaveAttribute('aria-valuenow','79');
     expect(screen.getByRole('progressbar',{name:'Домашка: Мелисса'})).toHaveAttribute('aria-valuenow','71');
     expect(screen.getByRole('progressbar',{name:'Домашка: София'})).toHaveAttribute('aria-valuenow','86');
     expect(screen.getByText('11/14 · 79%')).toBeInTheDocument();
-    expect(screen.getByText('Не сдано: 3')).toBeInTheDocument();
+    expect(screen.getByText('С прошлого урока (29.10–05.11)')).toBeInTheDocument();
     expect(screen.getByText('Главных ошибок для разбора: 1')).toBeInTheDocument();
     expect(screen.getByText('Только основные подтверждённые примеры, не общее число всех ошибок.')).toBeInTheDocument();
     expect(screen.getAllByText('София').length).toBeGreaterThan(0);

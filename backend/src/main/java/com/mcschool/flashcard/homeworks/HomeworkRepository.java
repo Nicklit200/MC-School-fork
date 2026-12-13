@@ -72,4 +72,21 @@ public interface HomeworkRepository extends JpaRepository<Homework, UUID> {
             ORDER BY s.id, h.createdAt
             """)
     List<Homework> findOpenForParentNotification(@Param("day") LocalDate day);
+
+    /** A worksheet's day and hand-in time, without loading either PDF. */
+    interface WorksheetDay {
+        java.time.LocalDate getStartDate();
+        java.time.Instant getSubmittedAt();
+    }
+
+    @Query("""
+            select h.startDate as startDate, h.submittedAt as submittedAt
+            from Homework h
+            where h.student.id = :studentId
+              and h.worksheetPdf is not null
+              and h.startDate >= :from and h.startDate <= :to
+            """)
+    List<WorksheetDay> worksheetDays(@Param("studentId") UUID studentId,
+                                     @Param("from") java.time.LocalDate from,
+                                     @Param("to") java.time.LocalDate to);
 }
