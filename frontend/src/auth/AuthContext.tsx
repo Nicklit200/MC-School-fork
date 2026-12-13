@@ -117,3 +117,8 @@ export function useAuth(): AuthValue {
   }
   return ctx;
 }
+
+/** The signed-in user, or null where no provider is mounted (isolated page tests). */
+export function useOptionalUser(): AuthValue['user'] | null {
+  return useContext(AuthContext)?.user ?? null;
+}

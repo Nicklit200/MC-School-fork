@@ -1,13 +1,18 @@
 import { NavLink } from 'react-router-dom';
 import { useI18n } from '../i18n/I18nContext';
+import { useOptionalUser } from '../auth/AuthContext';
+import { canPreviewBoard } from '../features/online-classes/boardPreview';
 import './pupils-groups-tabs.css';
 
 /**
  * The switch at the top of "My pupils": pupils and groups are two tabs of one
- * section, so groups need no entry of their own in the side menu.
+ * section, so groups need no entry of their own in the side menu. Shown on the
+ * owner's account only while it is tried out.
  */
 export function PupilsGroupsTabs() {
   const { language } = useI18n();
+  const user = useOptionalUser();
+  if (!canPreviewBoard(user?.id)) return null;
   const de = language === 'DE';
   return <nav className="pupils-groups-tabs" aria-label={de ? 'Schüler und Gruppen' : 'Ученики и группы'}>
     <NavLink to="/students" end>{de ? 'Schüler' : 'Ученики'}</NavLink>
