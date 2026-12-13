@@ -41,4 +41,5 @@
 .kolin-app-card__actions button.is-primary { background: #172033; border-color: #172033; color: #fff; }
 .kolin-app-card__actions button:disabled { opacity: .55; cursor: default; }
 .kolin-app-card__error { color: #8a2c1f !important; }
-.kolin-app-card__inline { position: relative; width: 100%; min-height: 220px; max-height: 72vh; border: 1px solid #e6ebf1; border-radius: 14px; overflow: hidden; background: #fff; }
+/* A chat message is narrow: the scene lays out at this real size instead of being shrunk from 800 px. */
+.kolin-app-card__inline { position: relative; width: 100%; height: clamp(360px, 60vh, 540px); border: 1px solid #e6ebf1; border-radius: 14px; overflow: hidden; background: #fff; }

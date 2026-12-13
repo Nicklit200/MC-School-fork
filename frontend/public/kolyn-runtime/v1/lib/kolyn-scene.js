@@ -138,7 +138,7 @@
 .ks-step{display:flex;align-items:center;gap:10px}
 .ks-step p{flex:1;margin:0;font-size:16px;text-align:center}
 .ks-step small{color:#6c7e99;min-width:34px;text-align:center}
-.ks-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px 18px;align-items:center}
+.ks-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:6px 18px;align-items:center}
 .ks-row{display:flex;align-items:center;gap:10px;min-height:44px}
 .ks-row label{flex:0 0 auto;font-weight:600;white-space:nowrap}
 .ks-row output{flex:0 0 auto;min-width:44px;text-align:right;font-variant-numeric:tabular-nums;color:#2763d1;font-weight:600}
@@ -398,11 +398,11 @@
         const axisY = Math.min(top, Math.max(bottom, 0)), axisX = Math.min(right, Math.max(left, 0));
         for (let x = Math.ceil(left / stepX) * stepX, n = 0; x <= right && n < 80; x += stepX, n++) {
           if (view.grid) out.push(`<line x1="${px(X(x))}" y1="0" x2="${px(X(x))}" y2="${height}" stroke="#e6ecf5" stroke-width="1"/>`);
-          if (view.axes && Math.abs(x) > stepX / 2) out.push(`<text x="${px(X(x))}" y="${px(Math.min(height - 4, Y(axisY) + 16))}" font-size="12" fill="#6c7e99" text-anchor="middle">${esc(format(x, 4))}</text>`);
+          if (view.axes && Math.abs(x) > stepX / 2 && X(x) > 16 && X(x) < width - 16) out.push(`<text x="${px(X(x))}" y="${px(Math.min(height - 4, Y(axisY) + 16))}" font-size="12" fill="#6c7e99" text-anchor="middle">${esc(format(x, 4))}</text>`);
         }
         for (let y = Math.ceil(bottom / stepY) * stepY, n = 0; y <= top && n < 80; y += stepY, n++) {
           if (view.grid) out.push(`<line x1="0" y1="${px(Y(y))}" x2="${width}" y2="${px(Y(y))}" stroke="#e6ecf5" stroke-width="1"/>`);
-          if (view.axes && Math.abs(y) > stepY / 2) out.push(`<text x="${px(Math.max(4, X(axisX) - 6))}" y="${px(Y(y) + 4)}" font-size="12" fill="#6c7e99" text-anchor="end">${esc(format(y, 4))}</text>`);
+          if (view.axes && Math.abs(y) > stepY / 2 && Y(y) > 12 && Y(y) < height - 12) out.push(`<text x="${px(Math.max(4, X(axisX) - 6))}" y="${px(Y(y) + 4)}" font-size="12" fill="#6c7e99" text-anchor="end">${esc(format(y, 4))}</text>`);
         }
         if (view.axes) {
           out.push(`<line x1="0" y1="${px(Y(axisY))}" x2="${width}" y2="${px(Y(axisY))}" stroke="#8a97ab" stroke-width="1.5"/>`);
@@ -420,8 +420,9 @@
         const repeat = item.repeat || null;
         const n = repeat ? Math.max(0, Math.min(LIMITS.repeat, Math.round(expr(repeat.n)(env)) || 0)) : 1;
         const m = repeat && repeat.m != null && repeat.m !== '' ? Math.max(0, Math.min(LIMITS.repeat, Math.round(expr(repeat.m)(env)) || 0)) : 1;
-        for (let i = 0; i < n && budget > 0; i++) for (let j = 0; j < m && budget > 0; j++) {
-          budget--;
+        let own = LIMITS.repeat;
+        for (let i = 0; i < n && budget > 0 && own > 0; i++) for (let j = 0; j < m && budget > 0 && own > 0; j++) {
+          budget--; own--;
           env.i = i; env.j = j;
           if (item.show != null && item.show !== '' && !expr(item.show)(env)) continue;
           const v = name => expr(item[name])(env);

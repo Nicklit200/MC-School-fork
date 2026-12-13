@@ -14,6 +14,35 @@ The feature is behind a flag and is on only for the school owner by default.
 6. `place` appends one blank A4 page to the chosen workbook and writes one annotation `ADD` of kind `app`. The operation id is derived from version, target and request id, so repeated or concurrent confirmations create one object.
 7. Editing ("make it simpler", "switch to German") creates a new version of the same app. The model receives the previous source. A stored version never changes: a database trigger rejects updates of source columns.
 
+## Kolyn Quick, Studio and Advanced
+
+Behind its own flag (`KOLYN_QUICK_TEACHER_IDS`, owner only by default) Kolyn picks one of three tiers. Without the flag everything above is unchanged.
+
+| Tier | What is generated | Limits (defaults) | Checked by |
+|---|---|---|---|
+| Quick | a declarative scene (JSON, no code) | 4096 output tokens, effort low, one request | server validator only; ready when the chat request returns |
+| Studio | HTML, CSS and JavaScript | 12 000 output tokens, effort low | server lint plus sandbox run |
+| Advanced | the same generator, for 3D, WebGL and simulations | 48 000 output tokens, effort medium | server lint plus sandbox run |
+
+Routing (`KolinTaskService`, `KolinGeneratedAppService.quick`):
+
+- A clearly worded wish for an interactive explanation (`asksForInteractive`), or a short instruction right after a scene (`looksLikeSceneEdit`), goes straight to one Quick request (`AiLessonPilotService.kolinQuickScene`). There is no separate intent call. The answer has a mode: `scene`, `patch`, `studio`, `advanced` or `other`.
+- `scene`: validated by `KolinQuickSceneSpec.canonical`, stored and marked `VALID` in the same request. `patch`: bounded JSON Pointer operations on the previous scene, then the same validation; the result is a new immutable version with the previous one as parent, and the earlier card stays usable (that is the undo).
+- `studio` / `advanced`: the existing generator starts in the background with that tier's limits. `other`: the normal dialogue routing continues.
+- An invalid scene gets one repair request; a second failure, or an answer that does not fit the Quick limit, is written as a Studio app instead.
+- Ambiguous messages still go through the dialogue call. When it answers `generate_app`, Quick decides the tier.
+- Neither Quick nor the app generator receives the chat history, the roster or the transcript: only the teacher's request, the lesson title, the previous scene or app for an edit, and `teachingMethods` if configured.
+
+Scene format (`KolinQuickSceneSpec`): `view` (world coordinates), `vars` (slider, stepper, input, toggle, choice, hidden; optional play button), `defs` (computed values), `items` (point with dragging, line, rect, circle, sector, polygon, plot, curve, numberline, text, formula) with colour, fill, opacity, visibility condition and one- or two-index repetition, `buttons` (assignments), `steps` and `checks`. There are no topic templates; the model composes these primitives.
+
+Expressions are a numbers-only language (arithmetic, comparisons, `? :`, a fixed function list). The server parses each one (length 200, 120 nodes, depth 24) and refuses unknown names. The engine `public/kolyn-runtime/v1/lib/kolyn-scene.js` parses them again into closures: there is no `eval` or `Function`. Limits: 12 vars, 24 defs, 60 items, 400 instances per item and 1500 per frame, 240 samples per curve, 6 buttons, 10 steps, 4 checks, 40 000 characters.
+
+A scene is stored as an ordinary generated app source whose only script is `KolynScene.mount(Mindcrafti, <scene JSON>)`, written by the server. The engine is loaded as the pinned local library `scene` inside the same sandboxed runtime, so boards, state sync, snapshots, PDF export and access rules are the generated-app code path with no second implementation. Its state is the vars plus `step`.
+
+In the Kolyn thread a scene runs right inside the message (`KolinAppCard`, `fluid` frame) with a fullscreen button; code apps keep the separate preview. Status polling starts at 0.7 s and falls back to 2.5 s.
+
+Measurement against the real model: `KolinQuickLiveModelTest` (needs `KOLYN_LIVE_API_KEY`, never runs in a normal build) sends the fifteen acceptance requests and writes `target/kolyn-quick-live/report.md`.
+
 ## Storage (V144)
 
 | Table | Content |
@@ -60,8 +89,12 @@ The client (`BoardApp`) debounces commits, slows down after a burst, rebases its
 | Variable | Default | Meaning |
 |---|---|---|
 | `KOLYN_GENERATED_APPS_TEACHER_IDS` | owner account id | comma separated teacher ids; `*` for everyone; empty or `off` disables |
-| `KOLYN_APP_MAX_OUTPUT_TOKENS` | 48000 | output limit of the code generation call |
-| `KOLYN_APP_REASONING_EFFORT` | low | reasoning effort; `medium` writes more carefully and takes noticeably longer |
+| `KOLYN_QUICK_TEACHER_IDS` | owner account id | who gets Quick and the tiers; never wider than the flag above; `off` disables |
+| `KOLYN_QUICK_MAX_OUTPUT_TOKENS`, `KOLYN_QUICK_REASONING_EFFORT`, `KOLYN_QUICK_TIMEOUT_SECONDS` | 4096, low, 60 | Quick scene request |
+| `KOLYN_STUDIO_MAX_OUTPUT_TOKENS`, `KOLYN_STUDIO_REASONING_EFFORT` | 12000, low | Studio tier |
+| `KOLYN_ADVANCED_MAX_OUTPUT_TOKENS`, `KOLYN_ADVANCED_REASONING_EFFORT` | 48000, medium | Advanced tier |
+| `KOLYN_APP_MAX_OUTPUT_TOKENS` | 48000 | output limit of the code generation call when the tiers are off |
+| `KOLYN_APP_REASONING_EFFORT` | low | reasoning effort when the tiers are off |
 | `KOLYN_APP_MODEL` | empty | optional separate (faster) model for code generation; empty means the Kolyn model |
 | `KOLYN_APP_TIMEOUT_SECONDS` | 420 | provider timeout |
 | `KOLYN_APP_INPUT_PRICE_USD_PER_MILLION`, `KOLYN_APP_CACHED_INPUT_PRICE_USD_PER_MILLION`, `KOLYN_APP_OUTPUT_PRICE_USD_PER_MILLION` | page-analysis prices | cost estimate in the usage log |
@@ -71,11 +104,16 @@ Limits: HTML 60 000, CSS 40 000, JS 120 000, total 200 000 characters; state 600
 
 ## Tests
 
+- Kolyn Quick: `KolinQuickSceneSpecTest`, Quick cases in `KolinGeneratedAppIntegrationTest` and `KolinTaskServiceTest`, the scene group in `e2e/generated-apps.spec.mjs` (scenes from `backend/src/test/resources/kolyn-quick`), and the inline card test in `e2e/kolin.spec.mjs`.
 - Backend: `KolinGeneratedAppSpecTest`, `KolinGeneratedAppIntegrationTest` (PostgreSQL), routing cases in `KolinTaskServiceTest`.
 - Frontend unit: `generatedApp/protocol.test.ts`, `fold.test.ts`, `runtime.test.ts`.
 - Browser: `npx playwright test --config=e2e/generated-apps.playwright.config.mjs` builds the app, serves it with the production headers and runs seven unrelated apps, hostile apps and a teacher/pupil pair against an in-memory server that mirrors the server rules.
 
 ## Known limits
+
+- Kolyn Quick has not been measured against the real model in this repository's CI: generation time, token use and how often the model picks each tier are unknown until `KolinQuickLiveModelTest` is run with a key.
+- The quick-first rule is a keyword heuristic. A wrong guess costs one small extra request (`other`), never a wrong material.
+- The scene language has no free dragging of arbitrary objects between slots, no time integration and no 3D: those requests are meant for Studio and Advanced.
 
 - An iframe has no hard CPU or memory limit. The loop guard is best effort: it does not stop code hidden in strings passed to timers by name, extremely deep recursion or a very heavy single WebGL frame. On iPad Safari a frame usually shares the process with the page, so a heavy app can stall the lesson until the watchdog replaces it. This was not measured on a real iPad.
 - The runtime is served from a path on the school host. Isolation relies on the opaque origin of the sandbox and on the runtime CSP. A dedicated origin (`VITE_KOLYN_RUNTIME_ORIGIN` plus `frame-src` in the main CSP) is the recommended next hardening step.

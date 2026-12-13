@@ -28,7 +28,10 @@ function sceneSource(scene: Record<string, unknown>, index: number): AppSource {
     language: 'ru', html: '', css: '', js: `KolynScene.mount(Mindcrafti,${JSON.stringify(scene).replace(/</g, '\\u003c')});`, libraries: ['katex', 'scene'],
     initialState, stateSchema, aspectRatio: 1.2, requiredSelectors: [] };
 }
+import hostileScene from './hostile-scene.json';
+// Not a scene the server would store: it feeds the engine what validation rejects, to prove the engine holds on its own.
 const ALL: Record<string, AppSource> = { ...Object.fromEntries(GOOD_APPS.map((app, index) => ['good' + index, app])), ...HOSTILE,
+  'scene-hostile': sceneSource(hostileScene as Record<string, unknown>, 99),
   ...Object.fromEntries(Object.entries(SCENES).map(([path, scene], index) => ['scene-' + path.split('/').pop()!.replace('.json', ''), sceneSource(scene, index + 1)])) };
 // A source produced by the real backend (live model harness) is handed in by the test through a routed URL.
 const externalReady = new URLSearchParams(location.search).get('app') !== 'external' ? Promise.resolve()

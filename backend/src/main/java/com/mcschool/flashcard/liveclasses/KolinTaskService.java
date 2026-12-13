@@ -318,7 +318,7 @@ public class KolinTaskService {
     /** A short instruction right after a Quick scene is most likely a change to it. Questions keep the normal path. */
     static boolean looksLikeSceneEdit(String question) {
         if(question==null || question.isBlank() || question.length()>240 || question.strip().endsWith("?")) return false;
-        return !java.util.regex.Pattern.compile("(?iu)^\\s*(?:почему|зачем|что|как|где|когда|кто|об[ъь]?ясни|расскажи|warum|wieso|was|wie|wo|wann|wer|erkl[aä]r|why|what|how|explain)\\b|\\bpdf\\b|лист\\p{L}*\\s+задан|arbeitsblatt|домашн|hausaufgab")
+        return !java.util.regex.Pattern.compile("(?iuU)^\\s*(?:почему|зачем|что|как|где|когда|кто|об[ъь]?ясни|расскажи|warum|wieso|was|wie|wo|wann|wer|erkl[aä]r|why|what|how|explain)\\b|\\bpdf\\b|лист\\p{L}*\\s+задан|arbeitsblatt|домашн|hausaufgab")
             .matcher(question).find();
     }
 

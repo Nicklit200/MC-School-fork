@@ -310,3 +310,124 @@ test.describe('static picture for the lesson PDF', () => {
     expect(await filled(page)).toBeGreaterThan(200);
   });
 });
+
+test.describe('Kolyn Quick scenes: declarative data drawn by the trusted engine', () => {
+  const SCENES = ['parabola', 'fractions', 'area', 'numberline'];
+  for (const name of SCENES) {
+    test(`scene ${name} starts, passes the sandbox check and loads nothing from outside`, async ({ page }) => {
+      const errors = [], hosts = new Set();
+      page.on('pageerror', error => errors.push(error.message));
+      page.on('request', request => hosts.add(new URL(request.url()).host));
+      const app = await single(page, 'scene-' + name);
+      await expect(page.locator('#status')).toHaveAttribute('data-status', 'ready');
+      await expect(app.locator('.ks-stage svg > *').first()).toBeAttached();
+      const result = await validate(page);
+      expect(result.problems).toEqual([]);
+      expect(errors).toEqual([]);
+      expect([...hosts]).toEqual(['127.0.0.1:4187']);
+    });
+  }
+
+  test('a slider redraws the plot and the formula from the same state, and a button animates back', async ({ page }) => {
+    const app = await single(page, 'scene-parabola');
+    await expect(app.locator('.ks-tex .katex')).toContainText('1x');
+    const before = await app.locator('.ks-stage svg path').first().getAttribute('d');
+    await app.locator('input[type=range]').first().fill('-2');
+    await expect.poll(async () => (await state(page)).a).toBe(-2);
+    await expect(app.locator('.ks-tex .katex')).toContainText('2x');
+    expect(await app.locator('.ks-stage svg path').first().getAttribute('d')).not.toBe(before);
+    await expect(app.locator('.ks-stage svg path').first()).toHaveAttribute('stroke', '#d64545'); // a < 0 switches the colour expression
+    await app.getByRole('button', { name: 'a = 1, b = 0' }).click();
+    await expect.poll(async () => (await state(page)).a).toBe(1);
+    await app.getByRole('button', { name: 'Пуск' }).click();
+    await expect.poll(async () => (await state(page)).a, { timeout: 8000 }).toBe(3);
+  });
+
+  test('a point is dragged with the pointer, a toggle reveals, and a check never shows the answer', async ({ page }) => {
+    const app = await single(page, 'scene-numberline');
+    const frame = page.locator('iframe.generated-app__frame');
+    const handle = app.locator('.ks-stage svg circle[r="8"]');
+    const from = await handle.boundingBox();
+    const box = await frame.boundingBox();
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.2, from.y + 40, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => (await state(page)).start).toBeLessThan(0);
+    await page.waitForTimeout(300); // the last throttled state message
+    const start = (await state(page)).start;
+    expect(Number.isInteger(start)).toBe(true); // snapped to the step
+    await expect(app.locator('.ks-tex > div')).toHaveCount(0);
+    await app.locator('.ks-switch').click();
+    await expect.poll(async () => (await state(page)).show).toBe(1);
+    await expect(app.locator('.ks-tex .katex')).toBeVisible();
+    await app.locator('.ks-switch').click();
+    const answer = start - 5;
+    await app.locator('.ks-check input').fill(String(answer + 1));
+    await app.getByRole('button', { name: 'Проверить' }).click();
+    await expect(app.locator('.ks-check em')).toHaveClass('is-wrong');
+    await expect(app.locator('.ks-check')).not.toContainText(String(answer).replace('-', '\u2212'));
+    await app.locator('.ks-check input').fill(String(answer));
+    await app.getByRole('button', { name: 'Проверить' }).click();
+    await expect(app.locator('.ks-check em')).toHaveClass('is-right');
+    await app.getByRole('button', { name: 'Противоположное число' }).click();
+    await expect.poll(async () => (await state(page)).jump).toBe(5);
+  });
+
+  test('steps reveal objects one by one and repeated objects follow a variable', async ({ page }) => {
+    const area = await single(page, 'scene-area');
+    await expect(area.locator('.ks-stage svg rect')).toHaveCount(1);
+    for (let step = 1; step <= 3; step++) { await area.getByRole('button', { name: 'Дальше' }).click(); await expect(area.locator('.ks-stage svg rect')).toHaveCount(step + 1); }
+    await area.getByRole('button', { name: 'Дальше' }).click();
+    await expect(area.locator('.ks-tex .katex')).toContainText('888');
+    expect((await state(page)).step).toBe(4);
+    await area.locator('input[type=number]').first().fill('25');
+    await area.locator('input[type=number]').first().blur();
+    await expect(area.locator('.ks-tex .katex')).toContainText('925');
+    const fractions = await single(page, 'scene-fractions');
+    await expect(fractions.locator('.ks-stage svg path')).toHaveCount(2);
+    await fractions.getByRole('button', { name: '+' }).click();
+    await fractions.getByRole('button', { name: '+' }).click();
+    await expect(fractions.locator('.ks-stage svg path')).toHaveCount(6);
+    await expect(fractions.locator('.ks-stage svg text')).toContainText('3 из 6');
+  });
+
+  test('teacher and pupil share one scene state on the board, and the PDF gets a picture of it', async ({ page }) => {
+    const { teacherApp, pupilApp } = await board(page, 'scene-parabola');
+    await teacherApp.locator('input[type=range]').first().fill('2.5');
+    await expect(pupilApp.locator('.ks-row output').first()).toHaveText('2,5');
+    await expect(pupilApp.locator('.ks-tex .katex')).toContainText('2,5');
+    await pupilApp.locator('input[type=range]').nth(1).fill('3');
+    await expect(teacherApp.locator('.ks-row output').nth(1)).toHaveText('3');
+    await expect(page.locator('#stats')).toHaveAttribute('data-refused', '0');
+    await page.locator('#export').click();
+    await expect(page.locator('#exported')).toHaveText('image', { timeout: 20000 });
+    const drawn = await page.locator('#pdf').evaluate(canvas => {
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      let blue = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] < 90 && data[i + 2] > 170) blue++;
+      return blue;
+    });
+    expect(drawn).toBeGreaterThan(300); // the blue curve and slider are in the snapshot
+  });
+
+  test('the engine treats scene text as text and unknown expressions as no value, even without server validation', async ({ page }) => {
+    const leaks = watchNetwork(page);
+    const dialogs = [], errors = [];
+    page.on('dialog', dialog => { dialogs.push(dialog.message()); void dialog.dismiss(); });
+    page.on('pageerror', error => errors.push(error.message));
+    const app = await single(page, 'scene-hostile');
+    await expect(page.locator('#status')).toHaveAttribute('data-status', 'ready');
+    await expect(app.locator('.ks-hint')).toContainText('<script>');
+    expect(await app.locator('#injected, #injected2, .ks script, .ks img, .ks-stage svg svg, .ks u, .ks i').count()).toBe(0);
+    await expect(app.locator('.ks-stage svg text')).toContainText('<svg onload=alert(1)>? 2');
+    expect(await app.locator('.ks-tex a[href^="javascript"]').count()).toBe(0);
+    expect(await app.locator('.ks-stage svg rect').count()).toBeLessThanOrEqual(400); // a million by a million is capped
+    await app.getByRole('button', { name: '<u>go</u>' }).click();
+    await expect.poll(async () => (await state(page)).a).toBe(2);
+    expect(Object.keys(await state(page))).toEqual(['a']);
+    await page.waitForTimeout(500);
+    expect(dialogs).toEqual([]); expect(errors).toEqual([]); expect(leaks).toEqual([]);
+    await expect(page.locator('#status')).toHaveAttribute('data-status', 'ready');
+  });
+});

@@ -56,6 +56,8 @@ export class SandboxSession {
     iframe.className = 'generated-app__frame';
     iframe.width = String(LOGICAL_WIDTH);
     iframe.height = String(Math.round(LOGICAL_WIDTH / source.aspectRatio));
+    // The mount decides the layout size (800 px wide on a board, narrower inside a chat message).
+    if (container.style.width && container.style.height) { iframe.style.width = '100%'; iframe.style.height = '100%'; }
     iframe.addEventListener('load', this.onLoad);
     iframe.src = runtimeUrl(source.runtimeVersion);
     this.iframe = iframe;

@@ -119,8 +119,8 @@ export function KolinAppCard({ classId, versionId, de, superseded = false }: { c
     {info.status === 'VALID' && <>
       {info.description && <p>{info.description}</p>}
       {info.teacherNote && <p>{info.teacherNote}</p>}
-      {inline && source && previewState && !preview && <div className="kolin-app-card__inline" style={{ aspectRatio: String(source.aspectRatio) }} data-testid="kolin-app-inline">
-        <GeneratedAppFrame source={source} state={previewState} stateReason={reason} de={de} onState={next => { setReason('remote'); setPreviewState(next); }} />
+      {inline && source && previewState && !preview && <div className="kolin-app-card__inline" data-testid="kolin-app-inline">
+        <GeneratedAppFrame source={source} state={previewState} fluid stateReason={reason} de={de} onState={next => { setReason('remote'); setPreviewState(next); }} />
       </div>}
       <p>{inline ? de ? 'Private Vorschau: nur Sie sehen sie. Bitte prüfen Sie Inhalt und Mathematik, bevor Sie sie hinzufügen.'
           : 'Приватный предпросмотр: его видите только вы. Проверьте содержание и математику перед добавлением.'
