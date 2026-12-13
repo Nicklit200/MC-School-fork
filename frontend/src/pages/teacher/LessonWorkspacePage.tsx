@@ -178,9 +178,10 @@ export function LessonWorkspacePage() {
     {prep && <div className="workspace-columns">
       <div className="workspace-info-grid">
         <WorkspaceCard title={de ? 'Hausaufgaben' : 'Домашняя работа'} symbol="homework" className="workspace-homework-card">
-          <LessonHomeworkStats eventId={eventId} de={de} />
-          <PostLessonHomeworkStatus eventId={eventId} de={de} />
-          <button type="button" className="btn btn--secondary" onClick={() => homeworkDialog.current?.showModal()}>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</button>
+          <LessonHomeworkStats eventId={eventId} de={de}
+            actions={<button type="button" className="btn btn--secondary" onClick={() => homeworkDialog.current?.showModal()}>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</button>}>
+            <PostLessonHomeworkStatus eventId={eventId} de={de} />
+          </LessonHomeworkStats>
         </WorkspaceCard>
         <LessonCardsPanel lesson={lesson} hideWhenEmpty openRequest={cardsRequest} />
         <WorkspaceCard title={de ? 'Schwierigkeiten' : 'Проблемы и сложности'} symbol="difficulties" className="workspace-difficulties-card">

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api, type LessonHomeworkStats as Stats } from '../../api/client';
+import { StudentHomeworkCalendarDialog } from './StudentHomeworkCalendarDialog';
 import './morning-lesson-digest.css';
 
 const percent = (assigned: number, submitted: number) =>
@@ -10,8 +11,13 @@ const shortDate = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
  * How much PDF homework each pupil of the lesson handed in since the previous
  * lesson. The server counts it on every visit; no morning preparation and no
  * model is involved, so every teacher sees current numbers.
+ *
+ * A pupil's name, and the short button with it in the bottom row, open that
+ * pupil's month calendar over the page. `actions` are the card's own buttons;
+ * they lead the bottom row, which stays on one line so the card keeps its size.
  */
-export function LessonHomeworkStats({ eventId, de }: { eventId: string; de: boolean }) {
+export function LessonHomeworkStats({ eventId, de, actions, children }: { eventId: string; de: boolean; actions?: ReactNode; children?: ReactNode }) {
+  const [calendar, setCalendar] = useState<{ id: string; name: string } | null>(null);
   const [state, setState] = useState<{ eventId: string; stats: Stats | null; failed: boolean }>({ eventId, stats: null, failed: false });
   useEffect(() => {
     let cancelled = false;
@@ -23,6 +29,25 @@ export function LessonHomeworkStats({ eventId, de }: { eventId: string; de: bool
   }, [eventId]);
 
   const stats = state.eventId === eventId ? state.stats : null;
+  const pupils = stats?.students ?? [];
+  return <>
+    <StatsBody state={state} stats={stats} de={de} onOpen={(id, name) => setCalendar({ id, name })} />
+    {children}
+    <div className="workspace-homework-actions">
+      {actions}
+      {pupils.map(row => <button type="button" key={row.studentId} className="btn btn--secondary workspace-homework-actions__calendar"
+        title={(de ? 'Kalender: ' : 'Календарь: ') + row.studentName}
+        aria-label={(de ? 'Kalender: ' : 'Календарь: ') + row.studentName}
+        onClick={() => setCalendar({ id: row.studentId, name: row.studentName })}>
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+        <span>{row.studentName.trim().split(/\s+/)[0]}</span>
+      </button>)}
+    </div>
+    {calendar && <StudentHomeworkCalendarDialog key={calendar.id} studentId={calendar.id} studentName={calendar.name} de={de} onClose={() => setCalendar(null)} />}
+  </>;
+}
+
+function StatsBody({ state, stats, de, onOpen }: { state: { failed: boolean }; stats: Stats | null; de: boolean; onOpen: (id: string, name: string) => void }) {
   if (state.failed) return <p className="muted" role="alert">{de ? 'Statistik konnte nicht geladen werden.' : 'Не удалось загрузить статистику домашки.'}</p>;
   if (!stats) return <div className="morning-homework-pending">
     <div className="morning-homework-track morning-homework-track--pending" aria-hidden="true" />
@@ -46,7 +71,7 @@ export function LessonHomeworkStats({ eventId, de }: { eventId: string; de: bool
     </div>
     {stats.students.map(row => <div className="morning-homework-row" key={row.studentId}>
       <div className="morning-homework-row-heading">
-        <strong>{row.studentName}</strong>
+        <button type="button" className="morning-homework-name" title={de ? 'Kalender öffnen' : 'Открыть календарь'} onClick={() => onOpen(row.studentId, row.studentName)}>{row.studentName}</button>
         <span>{row.assigned === 0
           ? (de ? 'nichts aufgegeben' : 'не задано')
           : `${row.submitted}/${row.assigned} · ${percent(row.assigned, row.submitted)}% · ${de ? 'offen' : 'не сдано'} ${row.pending}`}</span>

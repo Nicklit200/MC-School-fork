@@ -586,3 +586,16 @@
 @media (max-width: 760px) {
   .teacher-shell .lesson-workspace .workspace-info-grid:not(:has(.workspace-cards-card)) .workspace-difficulties-card { grid-column: 1 / -1; }
 }
+
+/* The homework card's bottom row: its own button, then one short calendar
+   button per pupil. One line always, so the card keeps its height; with many
+   pupils the row scrolls sideways. */
+.workspace-homework-actions { display:flex; align-items:center; gap:8px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; min-width:0; margin-top:12px; }
+.workspace-homework-actions::-webkit-scrollbar { display:none; }
+.workspace-homework-actions > .btn { flex:0 0 auto; white-space:nowrap; }
+.workspace-homework-actions__calendar { display:inline-flex; align-items:center; gap:6px; padding-inline:10px; }
+.workspace-homework-actions__calendar span { max-width:9ch; overflow:hidden; text-overflow:ellipsis; }
+.morning-homework-name { appearance:none; border:0; background:none; padding:0; margin:0; font:inherit; font-weight:700; color:inherit; cursor:pointer; text-align:left; border-radius:4px; }
+.morning-homework-name:hover, .morning-homework-name:focus-visible { color:var(--accent,#c2410c); text-decoration:underline; }
+.teacher-shell dialog.workspace-homework-dialog.workspace-calendar-dialog { width:min(920px,calc(100% - 30px)); }
+.workspace-calendar-dialog__more { margin:14px 0 0; font-size:.9rem; }

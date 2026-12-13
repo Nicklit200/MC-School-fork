@@ -7,7 +7,7 @@ import { api, request } from '../../api/client';
 import { completedLessonApi, lessonPreparationApi } from '../../api/lessonPreparation';
 // The workspace is mounted for a signed-in teacher, outside the private pilot.
 vi.mock('../../auth/AuthContext',()=>({useAuth:()=>({user:{id:'teacher-1',role:'TEACHER'}})}));
-vi.mock('../../api/client',()=>({api:{lessons:{groupLessons:vi.fn(),participants:vi.fn(),homeworkStats:vi.fn()},groups:{get:vi.fn()},homeworks:{listForStudent:vi.fn()},cards:{listForHomework:vi.fn()},students:{list:vi.fn()}},request:vi.fn()}));
+vi.mock('../../api/client',()=>({api:{lessons:{groupLessons:vi.fn(),participants:vi.fn(),homeworkStats:vi.fn(),savedGroupLessons:vi.fn(async()=>[])},groups:{get:vi.fn()},homeworks:{listForStudent:vi.fn()},cards:{listForHomework:vi.fn()},students:{list:vi.fn(),lessonHistory:vi.fn(async()=>[])}},request:vi.fn()}));
 vi.mock('../../api/lessonPreparation',()=>({lessonPreparationApi:{get:vi.fn(),update:vi.fn(),assignHomeworkSeries:vi.fn()},completedLessonApi:{list:vi.fn()}}));
 vi.mock('./PersonalWorkbooksPanel',()=>({PersonalWorkbooksPanel:({lesson,students}:{lesson:{groupId?:string|null}|null;students:Array<{fullName:string}>})=>lesson?<div data-testid="participant-panel" data-group-id={lesson.groupId??''}>{students.map(student=>student.fullName).join(', ')}</div>:null}));
 vi.mock('./GoogleDrivePdfPicker',()=>({GoogleDrivePdfPicker:()=> <button>Google Drive</button>}));
@@ -128,9 +128,14 @@ describe('lesson workspace',()=>{
     expect(screen.getByRole('article')).toHaveTextContent('Berechne');
     expect(screen.getByText('Ученик')).toBeInTheDocument();
     expect(screen.getByText('Правильно')).toBeInTheDocument();
-    expect(await screen.findByText('Мелисса')).toBeInTheDocument();
+    expect(await screen.findByRole('button',{name:'Мелисса'})).toBeInTheDocument();
     expect(screen.getByRole('progressbar',{name:'Сданная домашняя работа, всего'})).toHaveAttribute('aria-valuenow','79');
     expect(screen.getByRole('progressbar',{name:'Домашка: Мелисса'})).toHaveAttribute('aria-valuenow','71');
+    // The name and the short button in the bottom row both open her calendar.
+    expect(screen.getByRole('button',{name:'Календарь: София'})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Мелисса'}));
+    expect(await screen.findByRole('heading',{name:'Календарь: Мелисса',hidden:true})).toBeInTheDocument();
+    expect(api.homeworks.listForStudent).toHaveBeenCalledWith('melissa');
     expect(screen.getByRole('progressbar',{name:'Домашка: София'})).toHaveAttribute('aria-valuenow','86');
     expect(screen.getByText('11/14 · 79%')).toBeInTheDocument();
     expect(screen.getByText('С прошлого урока (29.10–05.11)')).toBeInTheDocument();
