@@ -18,6 +18,11 @@ on:
       - 'frontend/src/features/online-classes/**'
       - 'frontend/src/styles/**'
       - 'frontend/e2e/kolin*'
+      - 'frontend/e2e/generated-apps*'
+      - 'frontend/e2e/generated-apps/**'
+      - 'frontend/public/kolyn-runtime/**'
+      - 'frontend/kolynRuntimeHeaders.mjs'
+      - 'frontend/nginx.conf.template'
       - '.github/workflows/kolin-text-chat.yml'
   workflow_dispatch:
 
@@ -54,6 +59,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: node scripts/sync-kolyn-runtime.mjs --check
       - run: npm test
       - run: npm run build
   browser:
@@ -73,8 +79,11 @@ jobs:
       - run: npm install --no-save @playwright/test@1.62.1
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test --config=e2e/kolin.playwright.config.mjs
+      - run: npx playwright test --config=e2e/generated-apps.playwright.config.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: kolin-browser-results
-          path: frontend/test-results/kolin/
+          path: |
+            frontend/test-results/kolin/
+            frontend/test-results/generated-apps/

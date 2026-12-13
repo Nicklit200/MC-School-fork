@@ -32,7 +32,7 @@ export function translateShape(shape: Shape, dx: number, dy: number): Shape {
  * caller supplies a translated shape; we send only its displacement, never
  * another author's text, pressure samples or replacement geometry. */
 export function shapeTranslationDelta(before: Shape, after: Shape): { dx: number; dy: number } | null {
-  if (before.kind !== after.kind || before.kind === 'interactive') return null;
+  if (before.kind !== after.kind || before.kind === 'interactive' || before.kind === 'app') return null;
   const from = before.points?.[0] ?? [before.x ?? before.x1, before.y ?? before.y1];
   const to = after.points?.[0] ?? [after.x ?? after.x1, after.y ?? after.y1];
   const [x, y] = from, [nx, ny] = to;

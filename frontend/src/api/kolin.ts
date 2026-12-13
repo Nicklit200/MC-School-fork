@@ -37,13 +37,26 @@ export interface KolinWorksheet {
 }
 
 export interface KolinResponse {
-  type: 'text' | 'worksheet' | 'interactive' | 'materials';
+  type: 'text' | 'worksheet' | 'interactive' | 'materials' | 'app';
   text: string;
   transcriptContext?: KolinTranscriptContext;
+  /** A generated app draft. Only the id: status and source are read separately. */
+  app?: { versionId: string };
   worksheet?: KolinWorksheet;
   materials?: KolinWorksheet[];
   boardContext?: KolinBoardContext;
 }
+
+export type KolinAppStatus = 'GENERATING' | 'PENDING_VALIDATION' | 'VALID' | 'INVALID' | 'FAILED';
+export interface KolinAppTarget { targetType: 'student' | 'group'; studentId?: string; studentName?: string }
+export interface KolinAppPlacement { targetType: 'student' | 'group'; studentId: string | null; pageNumber: number; operationId: string }
+export interface KolinAppInfo {
+  versionId: string; latestVersionId: string; appId: string; versionNo: number; status: KolinAppStatus;
+  requestKind: 'CREATE' | 'EDIT' | 'REPAIR'; repairAttempt: number; maxRepairs: number; failureCode: string | null; confirmed: boolean;
+  title?: string; goal?: string; description?: string; instructions?: string; teacherNote?: string; language?: string;
+  targets: KolinAppTarget[]; placements: KolinAppPlacement[];
+}
+export interface KolinAppValidationReport { passed: boolean; problems: { code: string; detail: string }[]; durationMs: number }
 
 export interface KolinBoardSnapshot {
   studentId: string | null;
@@ -199,7 +212,16 @@ export const kolinApi = {
     request<KolinPageSolution[]>('GET', `${base(classId)}/page-analyses/solutions`),
   savedPageAnalyses: (classId: string, studentId: string) =>
     request<KolinPageAnalysisResult[]>('GET', `${base(classId)}/page-analyses?studentId=${encodeURIComponent(studentId)}`),
-  status: (classId: string) => request<{ configured: boolean }>('GET', `${base(classId)}/status`),
+  status: (classId: string) => request<{ configured: boolean; generatedApps?: boolean }>('GET', `${base(classId)}/status`),
+  appInfo: (classId: string, versionId: string) =>
+    request<KolinAppInfo>('GET', `${base(classId)}/apps/versions/${encodeURIComponent(versionId)}`),
+  appValidation: (classId: string, versionId: string, report: KolinAppValidationReport) =>
+    request<KolinAppInfo>('POST', `${base(classId)}/apps/versions/${encodeURIComponent(versionId)}/validation`, report),
+  appPlace: (classId: string, versionId: string, target: { targetType: 'student' | 'group'; studentId?: string }) =>
+    request<KolinAppPlacement>('POST', `${base(classId)}/apps/versions/${encodeURIComponent(versionId)}/placements`, target),
+  /** Source for the sandbox. Also readable by pupils, but only for apps placed on a board they may open. */
+  appSource: (classId: string, versionId: string) =>
+    request<unknown>('GET', `/online-classes/${encodeURIComponent(classId)}/generated-apps/versions/${encodeURIComponent(versionId)}/source`),
   reviewTarget: (classId: string, text: string, context: KolinContext) =>
     request<KolinReviewTarget>('POST', `${base(classId)}/review-target`, { text, context }),
   send: (classId: string, text: string, history: KolinHistoryMessage[], context: KolinContext, clientMessageId?: string, boardReview?: KolinBoardSnapshot) =>

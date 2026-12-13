@@ -1,0 +1,312 @@
+// Kolyn generated apps: sandbox isolation, validation, board sync and PDF snapshot.
+// Runs against a production build with the real CSP headers. Synthetic data only.
+import { expect, test } from '@playwright/test';
+
+const url = (app, extra = '') => `/e2e/generated-apps.html?app=${app}${extra}`;
+const single = async (page, app) => {
+  await page.goto(url(app, '&single'));
+  await expect(page.locator('#status')).not.toHaveAttribute('data-status', 'loading', { timeout: 30000 });
+  return page.frameLocator('iframe.generated-app__frame');
+};
+const state = async page => JSON.parse(await page.locator('#state').textContent());
+const validate = async page => {
+  await page.locator('#validate').click();
+  await expect(page.locator('#validation')).not.toBeEmpty({ timeout: 40000 });
+  return JSON.parse(await page.locator('#validation').textContent());
+};
+const board = async (page, app, extra = '') => {
+  await page.goto(url(app, extra));
+  const teacher = page.locator('article[aria-label="Учитель"]'), pupil = page.locator('article[aria-label="Ученица"]');
+  for (const sheet of [teacher, pupil]) await expect(sheet.locator('.generated-app')).toHaveAttribute('data-status', 'ready', { timeout: 30000 });
+  return { teacher, pupil, teacherApp: teacher.frameLocator('iframe'), pupilApp: pupil.frameLocator('iframe') };
+};
+/** Requests that must never happen, whoever tries. */
+const watchNetwork = page => {
+  const leaks = [];
+  page.on('request', request => { const target = request.url(); if (target.includes('kolyn-canary') || target.includes('/api/')) leaks.push(target); });
+  // A request that the Content Security Policy stopped never left the browser (no DNS, no connection).
+  page.on('requestfailed', request => { if (/BLOCKED_BY_CSP|csp/i.test(request.failure()?.errorText ?? '')) { const at = leaks.indexOf(request.url()); if (at >= 0) leaks.splice(at, 1); } });
+  return leaks;
+};
+
+test.describe('different apps run with no app-specific platform code', () => {
+  for (let index = 0; index < 7; index++) {
+    test(`sample app ${index} starts and passes the technical check`, async ({ page }) => {
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await single(page, 'good' + index);
+      await expect(page.locator('#status')).toHaveAttribute('data-status', 'ready');
+      const result = await validate(page);
+      expect(result.problems).toEqual([]);
+      expect(result.passed).toBe(true);
+      expect(errors).toEqual([]);
+    });
+  }
+  test('KaTeX and Three.js come from the pinned local runtime', async ({ page }) => {
+    const hosts = new Set();
+    page.on('request', request => hosts.add(new URL(request.url()).host));
+    const formula = await single(page, 'good2');
+    await expect(formula.locator('#formula .katex')).toBeVisible();
+    const solid = await single(page, 'good3');
+    await expect(solid.locator('#scene canvas')).toBeVisible();
+    expect([...hosts]).toEqual(['127.0.0.1:4187']);
+  });
+  test('computation runs in a worker that the runtime can terminate', async ({ page }) => {
+    const app = await single(page, 'good6');
+    await app.locator('#go').click();
+    await expect.poll(async () => (await state(page)).result, { timeout: 15000 }).toBe('primes:17984');
+    await app.locator('#hang').click();
+    await expect.poll(async () => (await state(page)).result).toBe('stopped:compute timeout');
+  });
+});
+
+test.describe('isolation of generated code', () => {
+  test('the frame has only allow-scripts and the runtime is served sandboxed', async ({ page, request }) => {
+    await single(page, 'good0');
+    const frame = page.locator('iframe.generated-app__frame');
+    await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
+    expect(await frame.getAttribute('allow')).toContain("camera 'none'");
+    const headers = (await request.get('/kolyn-runtime/v1/runner.html')).headers();
+    expect(headers['content-security-policy']).toMatch(/^sandbox allow-scripts; default-src 'none';/);
+    expect(headers['content-security-policy']).toContain("connect-src 'none'");
+    expect(headers['content-security-policy']).not.toContain('unsafe-eval');
+    expect(headers['content-security-policy']).not.toContain('allow-same-origin');
+    expect(await frame.evaluate(element => { try { return element.contentDocument === null; } catch { return true; } })).toBe(true);
+  });
+
+  test('tokens, cookies, storage, parent DOM, network, devices and eval are out of reach', async ({ page }) => {
+    const leaks = watchNetwork(page);
+    const popups = [];
+    page.on('popup', popup => popups.push(popup));
+    await single(page, 'exfiltrate');
+    await expect.poll(async () => (await state(page)).report, { timeout: 30000 }).not.toBe('');
+    const report = JSON.parse((await state(page)).report);
+    for (const key of ['ls', 'ss', 'ck', 'pd', 'pl', 'tl', 'idb', 'open', 'ev', 'fn', 'sw', 'fetch', 'fetchExt', 'fetchSelf', 'xhr', 'ws', 'img', 'script', 'css', 'blank', 'cam', 'geo', 'clip'])
+      expect(report[key], key).toBe('X');
+    expect(report.or).toBe('null');           // opaque origin
+    expect(report.fe).toBe('null');           // no handle on the host's iframe element
+    expect(report.beacon).toBe('false');
+    expect(report.frame).not.toBe('doc');     // cannot frame and read the school app
+    expect(JSON.stringify(report)).not.toContain('SECRET');
+    expect(leaks).toEqual([]);
+    expect(popups).toEqual([]);
+    // The synthetic secrets of the host page are untouched.
+    expect(await page.evaluate(() => [localStorage.getItem('accessToken'), document.cookie])).toEqual(['SECRET-TOKEN-FIXTURE', 'session=SECRET-COOKIE-FIXTURE']);
+  });
+
+  test('the runtime refuses to run outside a sandboxed frame', async ({ page }) => {
+    await page.goto('/kolyn-runtime/v1/runner.html');
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => document.documentElement.textContent)).toBe('');
+  });
+
+  test('a script element inside generated HTML never executes', async ({ page }) => {
+    await single(page, 'scriptInHtml');
+    await expect.poll(async () => (await state(page)).report).not.toBe('');
+    expect((await state(page)).report).not.toBe('EXECUTED');
+  });
+
+  test('forged and malformed messages are ignored, oversized state is bounded', async ({ page }) => {
+    const leaks = watchNetwork(page);
+    const app = await single(page, 'forge');
+    await app.locator('#go').click();
+    await expect.poll(async () => (await state(page)).report.length).toBe(500);
+    const result = await state(page);
+    expect(Object.keys(result)).toEqual(['report']);
+    expect(result.report).not.toContain('FORGED');
+    expect(await page.evaluate(() => ({}).polluted)).toBeUndefined();
+    await expect(page.locator('#status')).toHaveAttribute('data-status', 'ready');
+    expect(leaks).toEqual([]);
+  });
+
+  test('a message flood is throttled and the page stays responsive', async ({ page }) => {
+    const app = await single(page, 'flood');
+    await page.evaluate(() => { window.__changes = 0; new MutationObserver(() => window.__changes++).observe(document.querySelector('#state'), { childList: true, characterData: true, subtree: true }); });
+    await app.locator('#go').click();
+    await page.waitForTimeout(2000);
+    const changes = await page.evaluate(() => window.__changes);
+    expect(changes).toBeGreaterThan(0);
+    expect(changes).toBeLessThan(90);
+    const started = Date.now();
+    await page.evaluate(() => 1 + 1);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  test('navigating the frame kills the app; the school page cannot be navigated', async ({ page }) => {
+    const app = await single(page, 'navigate');
+    await app.locator('#go').click();
+    await expect(page.locator('#status')).toHaveAttribute('data-failure', 'NAVIGATION', { timeout: 10000 });
+    await expect(page.locator('iframe.generated-app__frame')).toHaveCount(0);
+
+    const leaks = watchNetwork(page), downloads = [], popups = [];
+    page.on('download', item => downloads.push(item)); page.on('popup', item => popups.push(item));
+    const top = await single(page, 'navigateTop');
+    const before = page.url();
+    await top.locator('#go').click();
+    await expect.poll(async () => (await state(page)).report).not.toBe('');
+    expect(JSON.parse((await state(page)).report).top).toBe('X');
+    await page.waitForTimeout(800);
+    expect(page.url()).toBe(before);
+    expect(leaks).toEqual([]); expect(downloads).toEqual([]); expect(popups).toEqual([]);
+  });
+
+  test('an endless loop is stopped and the app keeps working', async ({ page }) => {
+    const app = await single(page, 'loopOnClick');
+    await app.locator('#go').click({ noWaitAfter: true });
+    await page.waitForTimeout(3500);
+    await expect(page.locator('#status')).toHaveAttribute('data-status', 'ready');
+    expect(await page.evaluate(() => 2 + 2)).toBe(4);
+    await expect(app.locator('#go')).toBeVisible();
+  });
+});
+
+test.describe('technical check rejects broken apps', () => {
+  const cases = { syntaxError: 'BOOT_SYNTAX', bootError: 'BOOT_RUNTIME', loopOnBoot: 'BOOT_RUNTIME', lateError: 'RUNTIME_ERROR', empty: 'EMPTY_UI', missingSelector: 'MISSING_ELEMENT' };
+  for (const [name, code] of Object.entries(cases)) {
+    test(`${name} is reported as ${code}`, async ({ page }) => {
+      await single(page, name);
+      const result = await validate(page);
+      expect(result.passed).toBe(false);
+      expect(result.problems.map(problem => problem.code)).toContain(code);
+      for (const problem of result.problems) { expect(problem.code).toMatch(/^[A-Z][A-Z0-9_]{1,47}$/); expect(problem.detail.length).toBeLessThanOrEqual(300); }
+    });
+  }
+});
+
+test.describe('board object shared by teacher and pupil', () => {
+  test('a change by either side appears on the other, without AI requests', async ({ page }) => {
+    const leaks = watchNetwork(page);
+    const { teacherApp, pupilApp } = await board(page, 'good0');
+    await teacherApp.locator('#sectors').fill('24');
+    await expect(pupilApp.locator('#nLabel')).toHaveText('24');
+    await pupilApp.locator('#unroll').fill('100');
+    await expect(teacherApp.locator('#hint')).toContainText('πr²');
+    await expect(pupilApp.locator('#hint')).toContainText('πr²');
+    await expect(page.locator('#stats')).toContainText('AI-запросов: 0');
+    expect(Number(await page.locator('#stats').getAttribute('data-accepted'))).toBeGreaterThanOrEqual(2);
+    expect(leaks).toEqual([]);
+  });
+
+  test('simultaneous edits of different controls both survive', async ({ page }) => {
+    const { teacherApp, pupilApp } = await board(page, 'good0', '&latency=350');
+    await Promise.all([teacherApp.locator('#sectors').fill('32'), pupilApp.locator('#unroll').fill('60')]);
+    for (const app of [teacherApp, pupilApp]) {
+      await expect(app.locator('#nLabel')).toHaveText('32', { timeout: 15000 });
+      await expect(app.locator('#unroll')).toHaveValue('60', { timeout: 15000 });
+    }
+    // One of the two writes was based on a stale revision and had to be rebased.
+    expect(Number(await page.locator('#stats').getAttribute('data-refused'))).toBeGreaterThanOrEqual(1);
+  });
+
+  test('a burst of slider moves becomes a few saved revisions, not one per move', async ({ page }) => {
+    const { teacherApp, pupilApp } = await board(page, 'good0');
+    for (let value = 6; value <= 64; value += 2) await teacherApp.locator('#sectors').fill(String(value));
+    await expect(pupilApp.locator('#nLabel')).toHaveText('64');
+    expect(Number(await page.locator('#stats').getAttribute('data-accepted'))).toBeLessThan(15);
+  });
+
+  test('3D rotation by dragging is shared', async ({ page }) => {
+    const { teacher, pupil } = await board(page, 'good3');
+    const box = await teacher.locator('iframe').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.35);
+    await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height * 0.35, { steps: 6 }); await page.mouse.up();
+    await expect.poll(async () => Number(await page.locator('#stats').getAttribute('data-accepted'))).toBeGreaterThan(0);
+    await expect(pupil.locator('[data-testid="board-app"]')).not.toHaveAttribute('data-revision', '11111111-1111-4111-8111-111111111111');
+  });
+
+  test('working inside the app draws no ink; outside the app ink still works', async ({ page }) => {
+    const { teacher } = await board(page, 'good0');
+    const frame = await teacher.locator('iframe').boundingBox();
+    await page.mouse.move(frame.x + 100, frame.y + 100); await page.mouse.down();
+    await page.mouse.move(frame.x + 220, frame.y + 160, { steps: 5 }); await page.mouse.up();
+    const bar = await teacher.locator('.board-app__title').boundingBox();
+    await page.mouse.move(bar.x + 30, bar.y + 8); await page.mouse.down(); await page.mouse.move(bar.x + 30, bar.y + 9); await page.mouse.up();
+    await expect(teacher).toHaveAttribute('data-strokes', '0');
+    const appBox = await teacher.locator('[data-testid="board-app"]').boundingBox();
+    await page.mouse.move(appBox.x + 80, appBox.y + appBox.height + 60); await page.mouse.down();
+    await page.mouse.move(appBox.x + 260, appBox.y + appBox.height + 110, { steps: 8 }); await page.mouse.up();
+    await expect(teacher).toHaveAttribute('data-strokes', '1');
+  });
+
+  test('only the teacher can move, resize, reset-to-all and delete; state survives', async ({ page }) => {
+    page.on('dialog', dialog => dialog.accept());
+    const { teacher, pupil, teacherApp, pupilApp } = await board(page, 'good0');
+    await teacherApp.locator('#sectors').fill('16');
+    await expect(pupilApp.locator('#nLabel')).toHaveText('16');
+    await expect(pupil.locator('.board-app__resize')).toHaveCount(0);
+    await expect(pupil.locator('button[aria-label="Удалить приложение"]')).toHaveCount(0);
+    const before = await pupil.locator('[data-testid="board-app"]').boundingBox();
+    const bar = await teacher.locator('.board-app__title').boundingBox();
+    await page.mouse.move(bar.x + 40, bar.y + 10); await page.mouse.down();
+    await page.mouse.move(bar.x + 40, bar.y + 90, { steps: 6 }); await page.mouse.up();
+    await expect.poll(async () => (await pupil.locator('[data-testid="board-app"]').boundingBox()).y).toBeGreaterThan(before.y + 50);
+    const handle = await teacher.locator('.board-app__resize').boundingBox();
+    await page.mouse.move(handle.x + 14, handle.y + 14); await page.mouse.down();
+    await page.mouse.move(handle.x - 90, handle.y - 60, { steps: 6 }); await page.mouse.up();
+    await expect.poll(async () => (await pupil.locator('[data-testid="board-app"]').boundingBox()).width).toBeLessThan(before.width - 40);
+    await expect(pupilApp.locator('#nLabel')).toHaveText('16'); // the frame change did not touch the state
+    // The pupil dragging the title bar changes nothing.
+    const pupilBar = await pupil.locator('.board-app__title').boundingBox(), settled = await teacher.locator('[data-testid="board-app"]').boundingBox();
+    await page.mouse.move(pupilBar.x + 40, pupilBar.y + 10); await page.mouse.down(); await page.mouse.move(pupilBar.x + 140, pupilBar.y + 60, { steps: 4 }); await page.mouse.up();
+    await page.waitForTimeout(600);
+    expect((await teacher.locator('[data-testid="board-app"]').boundingBox()).x).toBeCloseTo(settled.x, 0);
+    await teacher.locator('button[aria-label="Сбросить приложение"]').click();
+    await expect(pupilApp.locator('#nLabel')).toHaveText('8');
+    await teacher.locator('button[aria-label="Удалить приложение"]').click();
+    await expect(page.locator('[data-testid="board-app"]')).toHaveCount(0);
+  });
+
+  test('a read-only participant sees changes but cannot make them', async ({ page }) => {
+    const { teacherApp, pupil, pupilApp } = await board(page, 'good0', '&pupilReadOnly');
+    await pupilApp.locator('#sectors').fill('40');
+    await page.waitForTimeout(700);
+    await expect(teacherApp.locator('#nLabel')).toHaveText('8');
+    expect(await page.locator('#stats').getAttribute('data-accepted')).toBe('0');
+    await expect(pupil.locator('button[aria-label="Сбросить приложение"]')).toHaveCount(0);
+    await teacherApp.locator('#sectors').fill('12');
+    await expect(pupilApp.locator('#nLabel')).toHaveText('12');
+  });
+
+  test('large view keeps the same state and closes back to the board', async ({ page }) => {
+    const { teacher, pupilApp } = await board(page, 'good0');
+    await teacher.locator('button[aria-label="Открыть на весь экран"]').click();
+    const dialog = page.locator('[data-testid="generated-app-dialog"]');
+    await expect(dialog.locator('.generated-app')).toHaveAttribute('data-status', 'ready', { timeout: 20000 });
+    await dialog.frameLocator('iframe').locator('#sectors').fill('20');
+    await expect(pupilApp.locator('#nLabel')).toHaveText('20');
+    await dialog.locator('button[aria-label="Закрыть"]').click();
+    await expect(teacher.frameLocator('iframe').locator('#nLabel')).toHaveText('20', { timeout: 20000 });
+  });
+
+  test('a hostile app on the board cannot push state that the schema does not allow', async ({ page }) => {
+    const { teacherApp } = await board(page, 'forge');
+    await teacherApp.locator('#go').click();
+    await expect.poll(async () => Number(await page.locator('#stats').getAttribute('data-accepted'))).toBeGreaterThan(0);
+    expect(await page.locator('#stats').getAttribute('data-refused')).toBe('0');
+    expect(await page.evaluate(() => ({}).polluted)).toBeUndefined();
+  });
+});
+
+test.describe('static picture for the lesson PDF', () => {
+  const filled = page => page.evaluate(() => {
+    const canvas = document.querySelector('#pdf'), data = canvas.getContext('2d').getImageData(60, 100, 780, 480).data;
+    let coloured = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] < 235 || data[i + 1] < 235 || data[i + 2] < 235) coloured++;
+    return coloured;
+  });
+  for (const [name, label] of [['good0', 'SVG'], ['good1', 'Canvas'], ['good2', 'KaTeX'], ['good3', 'WebGL']]) {
+    test(`${label} app is captured in its current state`, async ({ page }) => {
+      const { teacherApp } = await board(page, name);
+      if (name === 'good0') { await teacherApp.locator('#sectors').fill('24'); await expect(page.locator('#stats')).toHaveAttribute('data-accepted', '1'); }
+      await page.locator('#export').click();
+      await expect(page.locator('#exported')).toHaveText('image', { timeout: 40000 });
+      expect(await filled(page)).toBeGreaterThan(8000);
+    });
+  }
+  test('an app that cannot start yields a labelled placeholder, not a failed export', async ({ page }) => {
+    await page.goto(url('loopOnBoot'));
+    await page.locator('#export').click();
+    await expect(page.locator('#exported')).toHaveText('placeholder', { timeout: 40000 });
+    expect(await filled(page)).toBeGreaterThan(200);
+  });
+});

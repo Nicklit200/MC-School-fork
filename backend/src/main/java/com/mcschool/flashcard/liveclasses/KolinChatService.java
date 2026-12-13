@@ -66,11 +66,16 @@ public class KolinChatService {
         public Request(String text,List<HistoryMessage> history,Context context) { this(text,history,context,null); }
     }
     public record Reply(String type, String text, KolinTranscriptContextService.Metadata transcriptContext,
-                        KolinWorksheetStore.Worksheet worksheet, List<KolinWorksheetStore.Worksheet> materials, KolinBoardReviewService.Metadata boardContext) {
-        public Reply(String type,String text,KolinTranscriptContextService.Metadata metadata,KolinWorksheetStore.Worksheet worksheet,List<KolinWorksheetStore.Worksheet> materials) {
-            this(type,text,metadata,worksheet,materials,null);
+                        KolinWorksheetStore.Worksheet worksheet, List<KolinWorksheetStore.Worksheet> materials, KolinBoardReviewService.Metadata boardContext,
+                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Map<String,Object> app) {
+        public Reply(String type,String text,KolinTranscriptContextService.Metadata metadata,KolinWorksheetStore.Worksheet worksheet,List<KolinWorksheetStore.Worksheet> materials,KolinBoardReviewService.Metadata board) {
+            this(type,text,metadata,worksheet,materials,board,null);
         }
-        public Reply withBoard(KolinBoardReviewService.Metadata board) { return board==null?this:new Reply(type,text,transcriptContext,worksheet,materials,board); }
+        public Reply(String type,String text,KolinTranscriptContextService.Metadata metadata,KolinWorksheetStore.Worksheet worksheet,List<KolinWorksheetStore.Worksheet> materials) {
+            this(type,text,metadata,worksheet,materials,null,null);
+        }
+        public Reply withBoard(KolinBoardReviewService.Metadata board) { return board==null?this:new Reply(type,text,transcriptContext,worksheet,materials,board,app); }
+        public Reply withApp(Map<String,Object> value) { return new Reply(type,text,transcriptContext,worksheet,materials,boardContext,value); }
         public Reply(String type,String text,KolinTranscriptContextService.Metadata metadata,KolinWorksheetStore.Worksheet worksheet) {
             this(type,text,metadata,worksheet,null);
         }
@@ -78,9 +83,13 @@ public class KolinChatService {
         public Reply(String type, String text) { this(type, text, null,null); }
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private KolinGeneratedAppService generatedApps;
+
     public Map<String, Boolean> status(AuthenticatedUser teacher, UUID classId) {
         access.requireHost(teacher, classId);
-        return Map.of("configured", ai.isConfigured());
+        return Map.of("configured", ai.isConfigured(),
+                "generatedApps", generatedApps != null && generatedApps.enabledFor(teacher));
     }
 
     public KolinBoardReviewService.Target reviewTarget(AuthenticatedUser teacher,UUID classId,KolinBoardReviewService.TargetRequest request) {

@@ -12,6 +12,7 @@ import { translateShape, shapeTranslationDelta } from './shapeTransform';
 
 export type ShapeKind =
   | 'interactive'
+  | 'app'
   | 'pen'
   | 'highlighter'
   | 'line'
@@ -38,6 +39,8 @@ export interface NormalizedPoint {
 export interface Shape {
   kind: ShapeKind;
   interactive?: InteractiveSpec;
+  /** A generated app: an immutable source version plus its synchronised state. */
+  app?: { versionId: string; state: Record<string, unknown> };
   color?: string;
   width?: number;
   points?: [number, number][];
@@ -188,6 +191,18 @@ function parseShape(payload: string): Shape | null {
   }
 }
 
+/** Structural check of an app shape. Version, schema and rights are the server's job. */
+function appShape(shape: Shape): Shape | null {
+  const app = shape.app as unknown;
+  const number = (value: unknown, min: number, max: number) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+  if (shape.kind !== 'app' || !app || typeof app !== 'object') return null;
+  const { versionId, state } = app as { versionId?: unknown; state?: unknown };
+  if (typeof versionId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(versionId)
+    || !state || typeof state !== 'object' || Array.isArray(state)
+    || !number(shape.x, 0, 1) || !number(shape.y, 0, 1) || !number(shape.w, 0.15, 1) || !number(shape.h, 0.08, 1)) return null;
+  return { kind: 'app', x: shape.x, y: shape.y, w: shape.w, h: shape.h, app: { versionId, state: state as Record<string, unknown> } };
+}
+
 function targetOf(payload: string): string | null {
   try {
     const parsed = JSON.parse(payload);
@@ -279,6 +294,7 @@ function foldDetailed(operations: Operation[]): { shapes: RenderableShape[]; app
         const shape = parseShape(operation.payload);
         if (!shape) break;
         if (!target) {
+          if (shape.kind === 'app') break; // An app only ever enters a page through ADD.
           shapes.set(operation.operationId, {
             operationId: operation.operationId,
             layerOwnerId: operation.layerOwnerId,
@@ -288,6 +304,18 @@ function foldDetailed(operations: Operation[]): { shapes: RenderableShape[]; app
           break;
         }
         const existing = shapes.get(target);
+        if (existing?.shape.kind==='app') {
+          // Same rule as the server: an app update keeps the source version and must build on the
+          // revision it names. Anything else (stale, forged, another kind) is ignored.
+          const payload=JSON.parse(operation.payload);
+          const next=appShape(shape);
+          if(next && next.app!.versionId===existing.shape.app!.versionId
+              && payload.baseOperationId===(existing.interactionRevision??existing.operationId)) {
+            const updated={...existing,shape:next,interactionRevision:operation.operationId};
+            shapes.set(target,updated); interactiveStates.set(target,updated);
+          }
+          break;
+        }
         if (existing?.shape.kind==='interactive') {
           const payload=JSON.parse(operation.payload);
           const spec=parseInteractiveSpec(shape.interactive);
@@ -311,7 +339,8 @@ function foldDetailed(operations: Operation[]): { shapes: RenderableShape[]; app
       }
       case 'ADD':
       case 'ERASE': {
-        const shape = parseShape(operation.payload);
+        const parsed = parseShape(operation.payload);
+        const shape = parsed?.kind === 'app' ? (operation.operationType === 'ADD' ? appShape(parsed) : null) : parsed;
         if (shape) {
           shapes.set(operation.operationId, {
             operationId: operation.operationId,
@@ -319,7 +348,7 @@ function foldDetailed(operations: Operation[]): { shapes: RenderableShape[]; app
             sequence: operation.sequence,
             shape,
           });
-          if(shape.kind==='interactive') interactiveStates.set(operation.operationId,shapes.get(operation.operationId)!);
+          if(shape.kind==='interactive' || shape.kind==='app') interactiveStates.set(operation.operationId,shapes.get(operation.operationId)!);
         }
         break;
       }
@@ -410,6 +439,8 @@ export function undoableOperations(operations: Operation[], actorId: string): Op
         operation.layerOwnerId === actorId &&
         ['ADD', 'UPDATE', 'ERASE'].includes(operation.operationType) &&
         !(operation.operationType==='UPDATE' && parseShape(operation.payload)?.kind==='interactive') &&
+        // An app is removed with its own button, never by a stray press of Undo.
+        parseShape(operation.payload)?.kind!=='app' &&
         (visible.has(operation.operationId) || appliedMoves.has(operation.operationId)),
     )
     .sort(byWriteOrder);
