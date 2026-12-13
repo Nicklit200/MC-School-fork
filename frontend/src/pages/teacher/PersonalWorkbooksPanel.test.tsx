@@ -81,6 +81,23 @@ describe('personal lesson worksheets', () => {
     await waitFor(() => expect(api.lessons.addParticipant).toHaveBeenCalledWith('lesson-1', 'sofia'));
   });
 
+  it('with addRequest, adding a pupil lives in a dialog the page opens, and nothing is inline', async () => {
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+    const students = [{ id: 'alice', fullName: 'Анна', status: 'ACTIVE' }, { id: 'sofia', fullName: 'София', status: 'ACTIVE' }] as any;
+    const view = (addRequest: number) => <I18nProvider><PersonalWorkbooksPanel eventId="lesson-1" lesson={futureLesson} students={students} addRequest={addRequest} /></I18nProvider>;
+    const { rerender } = render(view(0));
+    await screen.findByRole('heading', { name: 'Ученики этого урока' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText('Разовый перенос:')).not.toBeInTheDocument();
+    rerender(view(1));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Выбрать ученика для добавления' }), 'sofia');
+    await userEvent.click(screen.getByRole('button', { name: '+ Добавить на один урок' }));
+    await waitFor(() => expect(api.lessons.addParticipant).toHaveBeenCalledWith('lesson-1', 'sofia'));
+    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+  });
+
   it('never removes a student when confirmation is dismissed', async () => {
     mountWithRoster();
     const minus = await screen.findByRole('button', { name: 'Убрать Анна только из этого урока' });

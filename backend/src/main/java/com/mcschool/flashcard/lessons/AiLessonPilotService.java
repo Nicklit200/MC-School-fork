@@ -446,14 +446,19 @@ public class AiLessonPilotService {
                     String page = digestField(fields, "page", 70);
                     if (student.isBlank() || task.isBlank() || studentAnswer.isBlank()
                             || correctAnswer.isBlank() || difficulty.isBlank() || source.isBlank()) continue;
-                    boolean inFiles = availableFiles.stream()
-                            .anyMatch(file -> file.studentName().equals(student) && file.filename().equals(source));
-                    if (!inFiles || perStudent.getOrDefault(student, 0) >= 2) continue;
+                    // The submitted PDF is the evidence. The pupil's name comes from that
+                    // file: the model often writes a first name where the file has the full one.
+                    int index = evidenceIndex(
+                            availableFiles.stream().map(HomeworkFile::studentName).toList(),
+                            availableFiles.stream().map(HomeworkFile::filename).toList(), student, source);
+                    if (index < 0) continue;
+                    HomeworkFile evidence = availableFiles.get(index);
+                    if (perStudent.getOrDefault(evidence.studentName(), 0) >= 2) continue;
                     verified.add(Map.of(
-                            "student", student, "task", task, "studentAnswer", studentAnswer,
+                            "student", evidence.studentName(), "task", task, "studentAnswer", studentAnswer,
                             "correctAnswer", correctAnswer, "difficulty", difficulty,
-                            "source", source, "page", page));
-                    perStudent.merge(student, 1, Integer::sum);
+                            "source", evidence.filename(), "page", page));
+                    perStudent.merge(evidence.studentName(), 1, Integer::sum);
                     if (verified.size() >= 5) break;
                 }
             }
@@ -465,6 +470,34 @@ public class AiLessonPilotService {
         } catch (Exception ex) {
             return "{\"kind\":\"homework_errors_v1\",\"issues\":[]}";
         }
+    }
+
+    /**
+     * Which attached PDF an issue rests on, or -1. The file name must match
+     * (case and a missing ".pdf" aside). If several pupils' files share that
+     * name, the pupil's name decides; a first name matches a full name.
+     */
+    static int evidenceIndex(List<String> studentNames, List<String> filenames, String student, String source) {
+        String wanted = fileKey(source);
+        List<Integer> named = new java.util.ArrayList<>();
+        for (int i = 0; i < filenames.size(); i++) if (fileKey(filenames.get(i)).equals(wanted)) named.add(i);
+        if (named.size() == 1) return named.get(0);
+        for (int i : named) if (samePupil(studentNames.get(i), student)) return i;
+        return -1;
+    }
+
+    private static String fileKey(String name) {
+        String key = name == null ? "" : name.trim().toLowerCase(java.util.Locale.ROOT);
+        int slash = Math.max(key.lastIndexOf('/'), key.lastIndexOf('\\'));
+        if (slash >= 0) key = key.substring(slash + 1);
+        return key.endsWith(".pdf") ? key.substring(0, key.length() - 4) : key;
+    }
+
+    private static boolean samePupil(String full, String given) {
+        String a = full == null ? "" : full.trim().toLowerCase(java.util.Locale.ROOT);
+        String b = given == null ? "" : given.trim().toLowerCase(java.util.Locale.ROOT);
+        if (a.isEmpty() || b.isEmpty()) return false;
+        return a.equals(b) || a.split("\\s+")[0].equals(b.split("\\s+")[0]);
     }
 
     private static String digestField(Map<?, ?> fields, String field, int limit) {
@@ -605,7 +638,8 @@ public class AiLessonPilotService {
                         "type", "input_text",
                         "text", "Домашняя работа: ученик " + file.studentName()
                                 + ", дата задания " + file.assignedDate()
-                                + ", выполнена " + file.submittedAt() + "."));
+                                + ", выполнена " + file.submittedAt()
+                                + ". Имя файла для поля source: " + file.filename() + "."));
                 Map<String, Object> inputFile = new LinkedHashMap<>();
                 inputFile.put("type", "input_file");
                 inputFile.put("filename", file.filename());

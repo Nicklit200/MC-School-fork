@@ -532,3 +532,57 @@
 .teacher-shell .lesson-workspace .morning-error-katex .katex-html {
   white-space: nowrap;
 }
+
+/* Title on the left, the "more" menu on the right: rarely needed actions
+   (add a pupil, cards, transcript, the completed-lesson document) live there. */
+.teacher-shell .lesson-workspace .workspace-heading-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.teacher-shell .lesson-workspace .workspace-heading-row > .teacher-page-heading { min-width: 0; flex: 1 1 auto; }
+.teacher-shell .lesson-workspace .workspace-more { position: relative; flex: 0 0 auto; }
+.teacher-shell .lesson-workspace .workspace-more > .teacher-more-btn {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border, #e2e5ea);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.teacher-shell .lesson-workspace .workspace-more__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 260px;
+  padding: 6px;
+  border: 1px solid var(--border, #e2e5ea);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, .16);
+}
+.teacher-shell .lesson-workspace .workspace-more__menu > button {
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.teacher-shell .lesson-workspace .workspace-more__menu > button:hover:not(:disabled) { background: rgba(118, 118, 128, .12); }
+.teacher-shell .lesson-workspace .workspace-more__menu > button:disabled { opacity: .45; cursor: default; }
+
+/* Without assigned cards the cards card is absent, and "Problems" takes its
+   place beside the homework card. With cards it goes back to its own row. */
+.teacher-shell .lesson-workspace .workspace-info-grid:not(:has(.workspace-cards-card)) .workspace-difficulties-card { grid-column: auto; }
+@media (max-width: 760px) {
+  .teacher-shell .lesson-workspace .workspace-info-grid:not(:has(.workspace-cards-card)) .workspace-difficulties-card { grid-column: 1 / -1; }
+}
