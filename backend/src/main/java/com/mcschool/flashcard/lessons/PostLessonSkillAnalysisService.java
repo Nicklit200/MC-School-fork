@@ -49,6 +49,10 @@ public class PostLessonSkillAnalysisService {
         }
     }
 
+    // Reasoning and structured output share the provider's token budget.
+    static final int MAX_OUTPUT_TOKENS = 25_000;
+    static final int RETRY_MAX_OUTPUT_TOKENS = 32_000;
+
     private final String apiKey;
     private final String model;
     private final ObjectMapper json;
@@ -315,33 +319,11 @@ public class PostLessonSkillAnalysisService {
                         "lessonSummary", Map.of("type", "string")),
                 "required", List.of("observations", "lessonSummary"));
         Map<String,Object> request = Map.of("model", model, "store", false,
-                "max_output_tokens", 6500, "instructions", instructions,
+                "instructions", instructions,
                 "input", List.of(Map.of("role", "user", "content", parts)),
                 "text", Map.of("format", Map.of("type", "json_schema",
                         "name", "pupil_lesson_skill_evidence", "strict", true, "schema", format)));
-        HttpRequest httpRequest = HttpRequest.newBuilder(URI.create("https://api.openai.com/v1/responses"))
-                .header("Authorization", "Bearer " + apiKey)
-                .header("Content-Type", "application/json")
-                .timeout(Duration.ofSeconds(130))
-                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(request))).build();
-        HttpResponse<String> response = http.send(httpRequest, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() < 200 || response.statusCode() >= 300)
-            throw new IllegalStateException("SKILL_REVIEW_AI_HTTP_" + response.statusCode());
-        if (response.body() == null || response.body().length() > 450000)
-            throw new IllegalStateException("SKILL_REVIEW_AI_RESPONSE_TOO_LARGE");
-        @SuppressWarnings("unchecked")
-        Map<String,Object> raw = json.readValue(response.body(), Map.class);
-        if (raw == null) throw new IllegalStateException("SKILL_REVIEW_AI_EMPTY_RESPONSE");
-        if (!"completed".equals(raw.get("status"))) {
-            // Responses API counts reasoning and JSON output against the same budget.
-            // Preserve a bounded, non-sensitive diagnostic code for the job status.
-            String reason = "";
-            if (raw.get("incomplete_details") instanceof Map<?,?> details)
-                reason = Objects.toString(details.get("reason"), "");
-            if ("max_output_tokens".equals(reason))
-                throw new IllegalStateException("SKILL_REVIEW_AI_OUTPUT_LIMIT");
-            throw new IllegalStateException("SKILL_REVIEW_AI_INCOMPLETE");
-        }
+        Map<String,Object> raw = requestAnalysis(request);
         @SuppressWarnings("unchecked")
         Map<String,Object> parsed = json.readValue(WorkbookContentService.outputText(raw), Map.class);
         String rawSummary = Objects.toString(parsed.get("lessonSummary"), "")
@@ -352,6 +334,41 @@ public class PostLessonSkillAnalysisService {
                         attachedBoardIds,
                         attributedTranscript.lines().anyMatch(line->line.startsWith("STUDENT [t="))),
                 summary);
+    }
+
+    /**
+     * Retry only a provider-declared output-token exhaustion, once per window.
+     * Other failures retain their original code for the durable job retry.
+     */
+    Map<String,Object> requestAnalysis(Map<String,Object> request) throws Exception {
+        for(int budget : List.of(MAX_OUTPUT_TOKENS, RETRY_MAX_OUTPUT_TOKENS)) {
+            Map<String,Object> bounded=new LinkedHashMap<>(request);
+            bounded.put("max_output_tokens",budget);
+            HttpRequest httpRequest=HttpRequest.newBuilder(URI.create("https://api.openai.com/v1/responses"))
+                    .header("Authorization","Bearer "+apiKey)
+                    .header("Content-Type","application/json")
+                    .timeout(Duration.ofSeconds(130))
+                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(bounded))).build();
+            HttpResponse<String> response=http.send(httpRequest,HttpResponse.BodyHandlers.ofString());
+            if(response.statusCode()<200 || response.statusCode()>=300)
+                throw new IllegalStateException("SKILL_REVIEW_AI_HTTP_"+response.statusCode());
+            if(response.body()==null || response.body().length()>450000)
+                throw new IllegalStateException("SKILL_REVIEW_AI_RESPONSE_TOO_LARGE");
+            @SuppressWarnings("unchecked")
+            Map<String,Object> raw=json.readValue(response.body(),Map.class);
+            if(raw==null) throw new IllegalStateException("SKILL_REVIEW_AI_EMPTY_RESPONSE");
+            if("completed".equals(raw.get("status"))) return raw;
+            String reason="";
+            if(raw.get("incomplete_details") instanceof Map<?,?> details)
+                reason=Objects.toString(details.get("reason"),"");
+            if(!"max_output_tokens".equals(reason))
+                throw new IllegalStateException("SKILL_REVIEW_AI_INCOMPLETE");
+            if(budget==RETRY_MAX_OUTPUT_TOKENS)
+                throw new IllegalStateException("SKILL_REVIEW_AI_OUTPUT_LIMIT");
+            org.slf4j.LoggerFactory.getLogger(PostLessonSkillAnalysisService.class)
+                    .info("Skill review output token limit; retrying with budget={}",RETRY_MAX_OUTPUT_TOKENS);
+        }
+        throw new IllegalStateException("SKILL_REVIEW_AI_OUTPUT_LIMIT");
     }
 
     static final int MAX_TIMELINE_CHARS = 12_000;
