@@ -123,16 +123,49 @@ export function widthBucket(width: number): number {
   return Math.max(WIDTH_BUCKET, Math.ceil(width / WIDTH_BUCKET) * WIDTH_BUCKET);
 }
 
+// Passing the worker explicitly keeps pdf.js from destroying the shared
+// worker when a single preview closes while another board is still opening.
+function startWorker(pdfjs: typeof import('pdfjs-dist')) {
+  const port = new PdfWorker();
+  const worker = new pdfjs.PDFWorker({ port });
+  return { port, worker, users: 0 };
+}
+let shared: ReturnType<typeof startWorker> | undefined;
+
 export async function openPdf(data: ArrayBuffer): Promise<PdfDoc> {
   const pdfjs = await import('pdfjs-dist');
-  // Bundle the PDF worker as a real Vite worker, rather than relying on
-  // pdf.js to dynamically import a worker URL (which fails on iPad Safari).
-  if (!pdfjs.GlobalWorkerOptions.workerPort) {
-    pdfjs.GlobalWorkerOptions.workerPort = new PdfWorker();
-  }
-
-  const task = pdfjs.getDocument({ data: new Uint8Array(data), isEvalSupported: false });
-  const document = await task.promise;
+  const pool = shared ??= startWorker(pdfjs);
+  pool.users++;
+  let released = false;
+  let task: ReturnType<typeof pdfjs.getDocument> | undefined;
+  const release = () => {
+    if (released) return;
+    released = true;
+    void task?.destroy()?.catch(() => undefined);
+    if (--pool.users === 0) {
+      if (shared === pool) shared = undefined;
+      pool.worker.destroy();
+      pool.port.terminate();
+    }
+  };
+  let timer: number | undefined;
+  let document: import('pdfjs-dist').PDFDocumentProxy;
+  try {
+    task = pdfjs.getDocument({ data: new Uint8Array(data), isEvalSupported: false, worker: pool.worker });
+    document = await Promise.race([
+      task.promise,
+      new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => {
+          // Other open files retain their worker. A retry gets a fresh one.
+          if (shared === pool) shared = undefined;
+          reject(new Error('PDF loading timed out'));
+        }, 25000);
+      }),
+    ]);
+  } catch (error) {
+    release();
+    throw error;
+  } finally { clearTimeout(timer); }
   const cache = new Map<string, Promise<RenderedPage>>();
 
   const renderPage = (index: number, width: number): Promise<RenderedPage> => {
@@ -266,7 +299,7 @@ export async function openPdf(data: ArrayBuffer): Promise<PdfDoc> {
       cache.clear();
       levels.clear();
       tiles.clear();
-      void task.destroy();
+      release();
     },
   };
 }

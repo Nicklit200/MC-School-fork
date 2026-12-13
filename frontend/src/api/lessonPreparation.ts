@@ -52,7 +52,7 @@ async function parse<T>(response: Response): Promise<T> {
 }
 
 async function pdfBytes(eventId: string, kind: 'workbook' | 'answers' | 'transcript') {
-  const response = await fetch(`${BASE_URL}/lesson-preparations/${encodeURIComponent(eventId)}/${kind}`, { headers: authHeaders(), cache: 'no-store' });
+  const response = await fetch(`${BASE_URL}/lesson-preparations/${encodeURIComponent(eventId)}/${kind}`, { headers: authHeaders(), cache: 'no-store', signal: AbortSignal.timeout?.(45000) });
   if (!response.ok) throw new ApiRequestError(response.status, kind.toUpperCase(), response.statusText);
   return response.arrayBuffer();
 }
@@ -84,14 +84,22 @@ function uploadHomeworkSeries(eventId: string, startDate: string, days: number, 
 }
 
 export const lessonPreparationApi = {
+  async preview(eventId: string, kind: 'workbook' | 'answers' | 'transcript' | 'personal-workbooks' | 'personal-answers' | 'completed-documents', signal: AbortSignal, id?: string) {
+    const suffix = id ? '/' + encodeURIComponent(id) : '';
+    const response = await fetch(`${BASE_URL}/lesson-preparations/${encodeURIComponent(eventId)}/${kind}${suffix}`, {
+      headers: authHeaders(), cache: 'no-store', signal,
+    });
+    if (!response.ok) throw new ApiRequestError(response.status, kind.toUpperCase(), response.statusText);
+    return response.blob();
+  },
   answersMetadata(eventId: string) {
     return fetch(`${BASE_URL}/lesson-preparations/${encodeURIComponent(eventId)}/answers/metadata`, {
-      headers: authHeaders(), cache: 'no-store',
+      headers: authHeaders(), cache: 'no-store', signal: AbortSignal.timeout?.(15000),
     }).then(parse<AnswersMetadata>);
   },
   personalAnswersMetadata(eventId: string, studentId: string) {
     return fetch(`${BASE_URL}/lesson-preparations/${encodeURIComponent(eventId)}/personal-answers/${encodeURIComponent(studentId)}/metadata`, {
-      headers: authHeaders(), cache: 'no-store',
+      headers: authHeaders(), cache: 'no-store', signal: AbortSignal.timeout?.(15000),
     }).then(parse<PersonalAnswers>);
   },
   uploadPersonalAnswers(eventId: string, studentId: string, file: File) {
@@ -103,7 +111,7 @@ export const lessonPreparationApi = {
   },
   async personalAnswersBytes(eventId: string, studentId: string) {
     const response = await fetch(`${BASE_URL}/lesson-preparations/${encodeURIComponent(eventId)}/personal-answers/${encodeURIComponent(studentId)}`, {
-      headers: authHeaders(), cache: 'no-store',
+      headers: authHeaders(), cache: 'no-store', signal: AbortSignal.timeout?.(45000),
     });
     if (!response.ok) throw new ApiRequestError(response.status, 'PERSONAL_ANSWERS', response.statusText);
     return response.arrayBuffer();

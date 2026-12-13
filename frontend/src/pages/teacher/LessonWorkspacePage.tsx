@@ -1,3 +1,4 @@
+import { useLessonPdf } from './useLessonPdf';
 import { onlineClassesApi } from '../../api/onlineClasses';
 import { LessonCardsPanel } from './LessonCardsPanel';
 import { TeacherIcon, type TeacherIconName } from '../../components/TeacherIcon';
@@ -28,6 +29,7 @@ export function LessonWorkspacePage() {
   const navigate = useNavigate();
   const { language, t } = useI18n();
   const de = language === 'DE';
+  const pdf = useLessonPdf(eventId, de);
   // The new page (live homework counts, more menu, pupil calendars) is tried out
   // on the owner's account; every other teacher keeps the released page.
   const { user } = useAuth();
@@ -123,6 +125,7 @@ export function LessonWorkspacePage() {
     }, de ? 'Datei gespeichert.' : 'Файл сохранён.');
   }
   function open(kind: Kind) {
+    if (pdf.open(signal => lessonPreparationApi.preview(eventId, kind, signal))) return;
     const tab = window.open('about:blank', '_blank');
     if (tab) tab.opener = null;
     const epoch = generation.current;
@@ -161,7 +164,12 @@ export function LessonWorkspacePage() {
   }
 
   if (loading) return <p className="muted">{t('common.loading')}</p>;
+  function openCompleted(id: string) {
+    if (pdf.open(signal => lessonPreparationApi.preview(eventId, 'completed-documents', signal, id))) return;
+    void perform(() => completedLessonApi.open(eventId, id));
+  }
   return <div className="lesson-workspace">
+    {pdf.viewer}
     <Link className="workspace-back" to="/teacher/lessons">← {de ? 'Zum Stundenplan' : 'Назад к расписанию'}</Link>
     <div className="workspace-heading-row">
       <div className="teacher-page-heading"><h1>{lesson?.title || (de ? 'Unterricht' : 'Урок')}</h1><p>{lesson && new Intl.DateTimeFormat(de ? 'de-DE' : 'ru-RU', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Berlin' }).format(new Date(lesson.startsAt))}</p></div>
@@ -220,7 +228,7 @@ export function LessonWorkspacePage() {
         onChanged={refreshLessonParticipants} />}</div>
     </div>}
     {reportEventId === eventId && <CompletedLessonReportDialog key={eventId} eventId={eventId} title={lesson?.title || ''} de={de} onClose={()=>setReportEventId(null)} />}
-    <dialog className="workspace-homework-dialog" ref={documentsDialog}><div className="workspace-dialog-heading"><h2>{de?'Alle Dokumente':'Все документы'}</h2><button type="button" className="teacher-icon-button" aria-label={de?'Schließen':'Закрыть'} onClick={()=>documentsDialog.current?.close()}>×</button></div><div className="workspace-document-list">{documents.length ? documents.map(doc=><button type="button" className="workspace-document" key={doc.id} onClick={()=>void perform(()=>completedLessonApi.open(eventId,doc.id))}>{doc.filename} ↗</button>) : <p className="muted">{de?'Das Dokument wird nach dem Unterricht hinzugefügt.':'Документ добавится после урока.'}</p>}</div></dialog>
+    <dialog className="workspace-homework-dialog" ref={documentsDialog}><div className="workspace-dialog-heading"><h2>{de?'Alle Dokumente':'Все документы'}</h2><button type="button" className="teacher-icon-button" aria-label={de?'Schließen':'Закрыть'} onClick={()=>documentsDialog.current?.close()}>×</button></div><div className="workspace-document-list">{documents.length ? documents.map(doc=><button type="button" className="workspace-document" key={doc.id} onClick={()=>openCompleted(doc.id)}>{doc.filename} ↗</button>) : <p className="muted">{de?'Das Dokument wird nach dem Unterricht hinzugefügt.':'Документ добавится после урока.'}</p>}</div></dialog>
     <dialog className="workspace-homework-dialog" ref={homeworkDialog}><div className="workspace-dialog-heading"><h2>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</h2><button type="button" className="teacher-icon-button" aria-label={de ? 'Schließen' : 'Закрыть'} onClick={() => homeworkDialog.current?.close()}>×</button></div><LessonHomeworkSeriesPanel lesson={lesson} onAssign={(startDate, days, files) => lessonPreparationApi.assignHomeworkSeries(eventId, startDate, days, files)} /></dialog>
   </div>;
 }

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const mock = vi.hoisted(() => ({ width: 600, height: 840, render: vi.fn() }));
-vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?worker', () => ({ default: class {} }));
+const mock = vi.hoisted(() => ({ width: 600, height: 840, terminate: vi.fn(), render: vi.fn() }));
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?worker', () => ({ default: class { terminate = mock.terminate; } }));
 vi.mock('pdfjs-dist', () => ({
-  GlobalWorkerOptions: {},
+  PDFWorker: class { destroy() {} },
   getDocument: () => ({ destroy: vi.fn(), promise: Promise.resolve({ numPages: 2, getPage: async () => ({
     getViewport: ({ scale }: { scale: number }) => ({ width: mock.width * scale, height: mock.height * scale }),
     render: (options: unknown) => ({ promise: mock.render(options) }),
@@ -17,6 +17,16 @@ describe('PDF raster memory at document zoom', () => {
     mock.render.mockReset().mockResolvedValue(undefined);
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
     vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(2);
+  });
+  it('keeps a second document alive when the first closes', async () => {
+    const first = await openPdf(new ArrayBuffer(8));
+    const second = await openPdf(new ArrayBuffer(8));
+    first.destroy();
+    first.destroy();
+    expect(mock.terminate).not.toHaveBeenCalled();
+    await second.renderPage(0, 400);
+    second.destroy();
+    expect(mock.terminate).toHaveBeenCalledOnce();
   });
   it.each([[600, 840], [180, 3000], [3000, 180], [1000, 1000]])('bounds first retina render of %d × %d without changing page aspect', async (width, height) => {
     mock.width = width; mock.height = height;

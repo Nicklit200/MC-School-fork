@@ -6,7 +6,7 @@ import { openPdf, type PdfDoc } from '../../features/online-classes/pdfDocument'
  * Render the authenticated, already-downloaded file with the same pdf.js worker
  * used on the online lesson board. No public URL or second backend request.
  */
-export function PostLessonHomeworkPdfCanvas({ blob }: { blob: Blob }) {
+export function PostLessonHomeworkPdfCanvas({ blob, onFailure }: { blob: Blob; onFailure?: () => void }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const [pdf, setPdf] = useState<PdfDoc | null>(null);
@@ -16,6 +16,14 @@ export function PostLessonHomeworkPdfCanvas({ blob }: { blob: Blob }) {
   const [loading, setLoading] = useState(true);
   const [rendering, setRendering] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!onFailure) return;
+    if (error) { onFailure(); return; }
+    if (!loading && !rendering) return;
+    const timer = window.setTimeout(onFailure, 30000);
+    return () => clearTimeout(timer);
+  }, [loading, rendering, error, onFailure, page]);
 
   useEffect(() => {
     let active = true;
