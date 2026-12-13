@@ -309,7 +309,7 @@ public class KolinTaskService {
             "(?iu)(?:создай|сделай|покажи|построй|нарисуй|изобрази|продемонстрируй|визуализируй|об[ъь]?ясни|erstelle|zeig|mach|bau|veranschaulich|visualisier|erkl[aä]r|create|show|make|build|visuali[sz]e)"
         ).matcher(question).find();
         boolean visual=java.util.regex.Pattern.compile(
-            "(?iu)интер(?:а)?ктив|анимац|анимир|симуляц|визуализ|нагляд|ползунк|слайдер|перетаск|interaktiv|animation|animier|simulation|schieberegler|veranschaulich|interactive|slider"
+            "(?iu)интер(?:а)?ктив|анимац|анимир|симуляц|визуализ|нагляд|ползунк|слайдер|перетаск|график|рисун|черт[её]ж|grafik|graphic|interaktiv|animation|animier|simulation|schieberegler|veranschaulich|interactive|slider"
         ).matcher(question).find();
         boolean show=java.util.regex.Pattern.compile("(?iu)^\\s*(?:покажи|продемонстрируй|визуализируй|zeig\\p{L}*|veranschaulich\\p{L}*|visualisier\\p{L}*)[\\s,:]").matcher(question).find();
         boolean material=java.util.regex.Pattern.compile("(?iu)\\bpdf\\b|лист\\p{L}*\\s+задан|arbeitsblatt|домашн|hausaufgab|ошибк|fehler").matcher(question).find();
