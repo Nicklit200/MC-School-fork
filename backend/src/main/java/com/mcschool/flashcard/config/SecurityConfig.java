@@ -141,7 +141,8 @@ public class SecurityConfig {
                                 railwayOrigin,
                                 "https://mindcrafti-school-production.up.railway.app",
                                 "https://mindcrafti.de",
-                                "https://www.mindcrafti.de"))
+                                "https://www.mindcrafti.de",
+                                "https://plattform.mindcrafti.de"))
                 .map(String::trim)
                 .map(SecurityConfig::stripTrailingSlash)
                 .filter(origin -> !origin.isBlank())
