@@ -1,0 +1,5 @@
+.pupils-groups-tabs { display:inline-flex; gap:2px; padding:3px; margin:0 0 14px; border-radius:12px; background:var(--teacher-raised, #eef0f3); border:1px solid var(--border, #e2e8f0); }
+.teacher-shell .pupils-groups-tabs a { min-width:104px; padding:7px 18px; border-radius:9px; color:var(--muted, #64748b); font-size:14px; font-weight:600; text-align:center; text-decoration:none; transition:background .18s ease, color .18s ease, box-shadow .18s ease; }
+.teacher-shell .pupils-groups-tabs a:hover { color:var(--text, #0f172a); }
+.teacher-shell .pupils-groups-tabs a.active { background:var(--surface, #fff); color:var(--text, #0f172a); box-shadow:0 1px 3px rgba(15,23,42,.14); }
+.teacher-shell .pupils-groups-tabs a:focus-visible { outline:2px solid var(--accent, #ea580c); outline-offset:2px; }
