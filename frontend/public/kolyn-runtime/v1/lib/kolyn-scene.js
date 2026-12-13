@@ -644,5 +644,5 @@
     render();
   };
 
-  window.KolynScene = Object.freeze({ mount, compile, limits: LIMITS });
+  window.KolynScene = Object.freeze({ mount, compile, limits: LIMITS, style: STYLE, themes: THEMES, palette: PALETTE, colors: COLORS, words: WORDS });
 })();

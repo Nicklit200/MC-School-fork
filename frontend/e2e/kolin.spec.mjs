@@ -49,6 +49,12 @@ async function setup(page, role = 'teacher', automaticReview = false) {
     }
     if (state.app && path.endsWith('/kolin/apps/versions/' + state.app.info.versionId)) return route.fulfill({ json: { ...state.app.info, placements: state.app.placements } });
     if (state.app && path.endsWith('/generated-apps/versions/' + state.app.info.versionId + '/source')) return route.fulfill({ json: state.app.source });
+    if (state.app && path.endsWith('/kolin/apps/versions/' + state.app.info.versionId + '/review')) {
+      state.reviews = [...(state.reviews ?? []), JSON.parse(request.postData())];
+      if (state.appAfterReview) { state.app = state.appAfterReview; state.appAfterReview = null; }
+      else state.app.info = { ...state.app.info, review: 'OK' };
+      return route.fulfill({ json: { ...state.app.info, placements: state.app.placements } });
+    }
     if (state.app && path.endsWith('/kolin/apps/versions/' + state.app.info.versionId + '/placements')) {
       const placement = { targetType: request.postDataJSON().targetType, studentId: request.postDataJSON().studentId ?? null, pageNumber: 2, operationId: '77777777-7777-4777-8777-777777777777' };
       state.app.placements.push(placement); return route.fulfill({ json: placement });
@@ -906,6 +912,31 @@ test('on a phone the lesson room keeps every island on the screen and apart, in 
     if (out) await p.screenshot({ path: `${out}/s-${tag}.png` });
     await pupilRoom.context.close();
   }
+});
+
+test('Kolyn checks the picture of a ready scene against the request and swaps in the corrected version', async ({ page }) => {
+  const { readFileSync } = await import('node:fs');
+  const read = name => JSON.parse(readFileSync(new URL(`../../backend/src/test/resources/kolyn-quick/${name}.json`, import.meta.url), 'utf8'));
+  const draft = (versionId, scene, extra) => ({ placements: [], info: { versionId, latestVersionId: versionId, appId: versionId, versionNo: 1, status: 'VALID', requestKind: 'CREATE', repairAttempt: 0, maxRepairs: 2,
+      failureCode: null, confirmed: false, title: scene.title, goal: scene.goal, description: '', engine: 'scene', tier: 'quick', targets: [{ targetType: 'group' }], ...extra },
+    source: { versionId, runtimeVersion: '1', sha256: '', title: scene.title, instructions: '', language: 'ru', html: '', css: '', libraries: ['katex', 'scene'],
+      js: `KolynScene.mount(Mindcrafti,${JSON.stringify(scene)});`, aspectRatio: 1.2,
+      initialState: Object.fromEntries(scene.vars.map(item => [item.name, item.value])), stateSchema: scene.vars.map(item => ({ key: item.name, type: 'number', min: item.min, max: item.max })) } });
+  const state = await setup(page);
+  state.app = draft('77777777-7777-4777-8777-777777777771', read('fractions'), { review: null });
+  state.appAfterReview = draft('77777777-7777-4777-8777-777777777772', read('rhombus'), { review: 'SKIPPED', requestKind: 'REPAIR' });
+  await openKolin(page);
+  await input(page).fill('Создай графику: ромб с равными сторонами'); await input(page).press('Enter');
+  const card = panel(page).getByTestId('kolin-app-card');
+  await expect(card).toHaveAttribute('data-version-id', '77777777-7777-4777-8777-777777777772', { timeout: 30000 });
+  await expect(card.getByText('Ромб', { exact: true })).toBeVisible();
+  await expect(card.getByTestId('kolin-app-inline').frameLocator('iframe').locator('.ks-stage')).toHaveAttribute('data-theme', 'chalk', { timeout: 20000 });
+  // Exactly one picture went out, a real raster of the first draft, and the corrected version is not reviewed again.
+  expect(state.reviews).toHaveLength(1);
+  expect(state.reviews[0].picture).toMatch(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]{2000,}$/);
+  await page.waitForTimeout(1500);
+  expect(state.reviews).toHaveLength(1);
+  expect(state.annotationWrites).toHaveLength(0);
 });
 
 test('a Kolyn Quick scene is usable right inside the message, stays private, and is added only by the button', async ({ page }) => {

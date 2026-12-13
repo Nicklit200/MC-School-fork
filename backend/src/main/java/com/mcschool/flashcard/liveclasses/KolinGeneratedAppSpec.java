@@ -20,7 +20,7 @@ public final class KolinGeneratedAppSpec {
 
     public static final String RUNTIME_VERSION = "1";
     /** Pinned copies served from the runtime directory. Nothing else can be loaded. */
-    public static final List<String> LIBRARIES = List.of("three", "katex");
+    public static final List<String> LIBRARIES = List.of("three", "katex", "kit");
     public static final int MAX_HTML = 60_000, MAX_CSS = 40_000, MAX_JS = 120_000, MAX_SOURCE = 200_000;
     public static final int MAX_STATE_CHARS = 6000, MAX_STATE_FIELDS = 40, MAX_STATE_NODES = 600, MAX_STATE_DEPTH = 6;
     public static final int MAX_STRING = 500;
@@ -112,7 +112,58 @@ public final class KolinGeneratedAppSpec {
             - libraries: перечисли только нужное. "three" даёт глобальный объект THREE (Three.js, фиксированная версия)
               для 3D и WebGL. OrbitControls нет: вращение реализуй сам через Pointer Events (угол в state).
               "katex" даёт глобальный katex: katex.render(tex, element, {throwOnError:false}).
+              "kit" даёт глобальный Kolyn (описан ниже) и сам подключает katex.
               Других библиотек и внешних CDN нет.
+
+            БИБЛИОТЕКА KIT (libraries: ["kit"]) ИСПОЛЬЗУЙ ПО УМОЛЧАНИЮ
+            Kit уже содержит вёрстку, единый дизайн, сцену с мировыми координатами, фигуры, элементы управления,
+            перетаскивание, формулы (KaTeX подключается сам) и цикл симуляции. С ним html и css оставляй пустыми
+            строками и пиши только логику: обычно 30-80 строк. Свой html/css/Canvas/THREE пиши только для того,
+            чего в kit нет (3D, особая вёрстка, игра с карточками). Можно сочетать: kit для сцены, свой код рядом.
+              const app = Kolyn.app(Mindcrafti, {hint: "короткая подсказка", theme, accent});
+                theme: light | paper | sky | night | chalk (подбирай под тему, как фон учебника или доски);
+                accent и все цвета: blue, orange, green, purple, yellow, red, teal, pink, gray, ink.
+              const b = app.board({xMin, xMax, yMin, yMax, equal: true, axes: false, grid: false});
+                Мировые координаты, ось y вверх. equal: true сохраняет пропорции (любая геометрия),
+                equal: false только для графиков функций.
+              Элементы управления (key это ключ состояния из stateSchema, значение синхронизируется само):
+                app.slider(key, {label, min, max, step, unit}); app.stepper(key, {label, min, max, step});
+                app.toggle(key, {label}); app.choice(key, [{label, value}], {label}); app.input(key, {label, min, max});
+                app.button(label, state => { app.set({...}) }, {main, show: state => bool});
+                app.steps(key, ["шаг 1", state => "шаг 2 ..."]); app.note(state => "подпись под сценой");
+                app.check("вопрос", state => правильное_число, {tolerance}); app.reset();
+              Рисование: app.draw((state, b, local) => { ... }) вызывается при каждом изменении; сцена очищается сама.
+                b.line(x1,y1,x2,y2,{color,width,dash,label}); b.arrow(x1,y1,x2,y2,{color,label});
+                b.rect(x,y,w,h,opts) (x,y левый нижний угол); b.circle(x,y,r,opts); b.polygon([[x,y],...],opts);
+                b.ngon(x,y,r,n,angle,opts) правильный многоугольник; b.sector(x,y,r,from,to,opts) в градусах;
+                b.arc(x,y,r,from,to,{label}); b.angle(x,y,from,to,{label,r}) отметка угла;
+                b.plot(x => f(x), {color,from,to}); b.curve(t => [x,y], from, to, opts);
+                b.area(x => f(x), from, to, {color, base}) закрашенная область до оси или до base;
+                b.numberline(y, from, to, step); b.text(x,y,"текст",{size,color,anchor});
+                b.formula(x,y,"LaTeX",{size,color}); b.point(x,y,{label,color,r});
+                b.handle(x,y,(nx,ny) => app.set({px: nx, py: ny}),{label,color,reach,hidden}) перетаскиваемая точка;
+                  hidden: true делает невидимую ручку поверх своей фигуры, так перетаскивается любой объект.
+                opts: {color, fill, opacity, width, dash, turn: {angle, x, y}} (turn поворачивает вокруг точки).
+              Симуляция по времени (физика): app.loop((dt, time, state, local) => { обнови local; вернуть false = стоп });
+                app.playButton(); app.play(); app.pause(); app.restart(). Быстро меняющиеся величины (положение,
+                скорость) храни в local, параметры (масса, угол, длина) в state. В draw рисуй из state и local.
+              Прочее: app.state, app.set(patch), app.format(число, знаков), app.redraw(), app.readOnly.
+            Пример (бросок мяча):
+              const app = Kolyn.app(Mindcrafti, {hint: "Меняй угол и скорость", theme: "night", accent: "orange"});
+              const b = app.board({xMin: -1, xMax: 21, yMin: -1, yMax: 11, equal: true, axes: true, grid: true});
+              app.slider("angle", {label: "Угол", min: 10, max: 80, step: 1, unit: "°"});
+              app.slider("speed", {label: "Скорость", min: 5, max: 14, step: 0.5, unit: "м/с"});
+              const pos = (s, t) => { const a = s.angle * Math.PI / 180; return [s.speed * Math.cos(a) * t, s.speed * Math.sin(a) * t - 4.9 * t * t]; };
+              app.loop((dt, time, s, local) => { local.t = (local.t || 0) + dt; if (pos(s, local.t)[1] < 0) return false; });
+              app.playButton(); app.reset();
+              app.draw((s, b, local) => {
+                const T = 2 * s.speed * Math.sin(s.angle * Math.PI / 180) / 9.8, t = Math.min(local.t || 0, T), p = pos(s, t);
+                b.curve(u => pos(s, u), 0, T, {color: "gray", dash: true});
+                b.arrow(p[0], p[1], p[0], p[1] - 2, {color: "red", label: "mg"});
+                b.circle(p[0], p[1], 0.35, {color: "orange", fill: "orange", opacity: 1});
+              });
+            Правила точности: фигура должна быть именно той, что названа (ромб: четыре равные стороны; правильные
+            фигуры через b.ngon); площадь под графиком через b.area; подписи не накладывай друг на друга.
 
             API ПЛАТФОРМЫ (глобальный объект Mindcrafti)
             - Mindcrafti.root: контейнер приложения (#app).
@@ -187,7 +238,7 @@ public final class KolinGeneratedAppSpec {
         String note = string(app, "teacherNote", 0, 600, problems);
         String language = app.path("language").asString("");
         if (!List.of("ru", "de", "en").contains(language)) problems.add(new Problem("STRUCTURE", "language"));
-        String html = string(app, "html", 1, MAX_HTML, problems), css = string(app, "css", 0, MAX_CSS, problems);
+        String html = string(app, "html", 0, MAX_HTML, problems), css = string(app, "css", 0, MAX_CSS, problems);
         String js = string(app, "js", 1, MAX_JS, problems);
         if (bytes(html) + bytes(css) + bytes(js) > MAX_SOURCE) problems.add(new Problem("SOURCE_TOO_LARGE", "html+css+js exceed " + MAX_SOURCE + " bytes"));
         for (Lint lint : LINTS) {

@@ -326,6 +326,84 @@ class KolinGeneratedAppIntegrationTest {
         }
     }
 
+    /** The review belongs to Kolyn Quick, which is owner-only by default. */
+    private void withQuick() { org.springframework.test.util.ReflectionTestUtils.setField(apps, "quickTeachers", "*"); }
+    @org.junit.jupiter.api.AfterEach void ownerOnlyAgain() { org.springframework.test.util.ReflectionTestUtils.setField(apps, "quickTeachers", "14e3c7c1-1fc8-41bd-858a-6c20efdd957a"); }
+    private static final String PICTURE = "data:image/jpeg;base64," + "A".repeat(400);
+    private static AiLessonPilotService.KolinAppReply verdict(String verdict, String... problems) {
+        return new AiLessonPilotService.KolinAppReply(JSON.writeValueAsString(Map.of("verdict", verdict, "problems", List.of(problems))), "completed", null, "gpt-test", "resp_review", 900L, 0L, 40L, 10L);
+    }
+
+    @Test void theVisualReviewRunsOncePerVersionAndAnAgreeingVerdictChangesNothing() throws Exception {
+        withQuick();
+        doReturn(quickReply("scene", sceneFile("parabola"), List.of(), "Парабола")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        doReturn(verdict("ok")).when(ai).kolynVisualReview(anyString(), anyString(), anyString(), anyInt(), any());
+        var version = apps.quick(host, room, worksheet(), "Покажи параболу с ползунками", null).version();
+        assertThat(apps.info(host, room.getId(), version.id()).get("review")).isNull();
+        var info = apps.review(host, room.getId(), version.id(), new KolinGeneratedAppService.ReviewRequest(PICTURE));
+        assertThat(info).containsEntry("review", "OK").containsEntry("versionId", version.id()).containsEntry("latestVersionId", version.id());
+        apps.review(host, room.getId(), version.id(), new KolinGeneratedAppService.ReviewRequest(PICTURE));
+        var request = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(ai, times(1)).kolynVisualReview(request.capture(), anyString(), eq(PICTURE), anyInt(), any());
+        assertThat(request.getValue()).isEqualTo("Покажи параболу с ползунками");
+        verify(ai, times(1)).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        assertThat(apps.usage(host, room.getId()).requests()).isEqualTo(2); // The review is accounted for like any model request.
+        @SuppressWarnings("unchecked") var cost = (Map<String,Object>) apps.info(host, room.getId(), version.id()).get("usage");
+        assertThat(cost).containsEntry("requests", 2L).containsEntry("inputTokens", 2700L).containsEntry("outputTokens", 940L);
+        assertThatThrownBy(() -> apps.review(otherTeacher, room.getId(), version.id(), new KolinGeneratedAppService.ReviewRequest(PICTURE))).isInstanceOf(RuntimeException.class);
+    }
+
+    @Test void aSceneThatDoesNotMatchTheRequestIsCorrectedOnceAndTheCorrectionIsNotReviewedAgain() throws Exception {
+        withQuick();
+        doReturn(quickReply("scene", sceneFile("fractions"), List.of(), "Дроби")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        var first = apps.quick(host, room, worksheet(), "Покажи равные дроби", null).version();
+        doReturn(verdict("wrong", "Закрашена не та часть круга")).when(ai).kolynVisualReview(anyString(), anyString(), anyString(), anyInt(), any());
+        doReturn(quickReply("patch", null, List.of(Map.of("op", "set", "path", "/title", "value", "\"Равные дроби, исправлено\"")), "")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        var info = apps.review(host, room.getId(), first.id(), new KolinGeneratedAppService.ReviewRequest(PICTURE));
+        UUID second = (UUID) info.get("versionId");
+        assertThat(second).isNotEqualTo(first.id());
+        assertThat(info).containsEntry("status", "VALID").containsEntry("title", "Равные дроби, исправлено").containsEntry("review", "SKIPPED").containsEntry("requestKind", "REPAIR");
+        assertThat(apps.info(host, room.getId(), first.id())).containsEntry("review", "WRONG").containsEntry("status", "VALID").containsEntry("latestVersionId", second);
+        var context = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(ai, times(2)).kolinQuickScene(context.capture(), anyString(), anyInt(), anyString(), any());
+        assertThat(context.getAllValues().get(1)).contains("VISUAL_REVIEW").contains("Закрашена не та часть круга").contains("previousScene");
+        apps.review(host, room.getId(), second, new KolinGeneratedAppService.ReviewRequest(PICTURE));
+        verify(ai, times(1)).kolynVisualReview(anyString(), anyString(), anyString(), anyInt(), any());
+    }
+
+    @Test void aReviewThatFailsOrACorrectionThatIsNotAValidSceneLeavesTheFirstVersionInCharge() throws Exception {
+        withQuick();
+        doReturn(quickReply("scene", sceneFile("area"), List.of(), "Площадь")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        var first = apps.quick(host, room, worksheet(), "Покажи 24 на 37 через площадь", null).version();
+        doThrow(new IllegalStateException("provider down")).when(ai).kolynVisualReview(anyString(), anyString(), anyString(), anyInt(), any());
+        assertThat(apps.review(host, room.getId(), first.id(), new KolinGeneratedAppService.ReviewRequest(PICTURE))).containsEntry("review", "ERROR").containsEntry("versionId", first.id());
+        var second = apps.quick(host, room, worksheet(), "Покажи 24 на 37 через площадь ещё раз", null).version();
+        doReturn(verdict("wrong", "Прямоугольники наложены")).when(ai).kolynVisualReview(anyString(), anyString(), anyString(), anyInt(), any());
+        doReturn(quickReply("patch", null, List.of(Map.of("op", "set", "path", "/items/0/x", "value", "\"window.top\"")), "")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        var info = apps.review(host, room.getId(), second.id(), new KolinGeneratedAppService.ReviewRequest(PICTURE));
+        assertThat(info).containsEntry("versionId", second.id()).containsEntry("review", "WRONG").containsEntry("status", "VALID").containsEntry("latestVersionId", second.id());
+    }
+
+    @Test void aCodeAppThatDoesNotMatchGetsOneRepairWithTheRemarksAndWithoutVisualReviewTheFeatureIsSilent() throws Exception {
+        withQuick();
+        UUID version = validVersion();
+        doReturn(verdict("wrong", "Ромб нарисован с разными сторонами")).when(ai).kolynVisualReview(anyString(), anyString(), anyString(), anyInt(), any());
+        doReturn(reply(app("Mindcrafti.state.subscribe(() => {});"))).when(ai).kolinGeneratedApp(anyString(), anyList(), anyString(), anyInt(), anyString(), any());
+        var info = apps.review(host, room.getId(), version, new KolinGeneratedAppService.ReviewRequest(PICTURE));
+        UUID repair = (UUID) info.get("versionId");
+        assertThat(repair).isNotEqualTo(version);
+        assertThat(info).containsEntry("requestKind", "REPAIR").containsEntry("review", "SKIPPED");
+        var context = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(ai, timeout(5000).atLeastOnce()).kolinGeneratedApp(context.capture(), anyList(), anyString(), anyInt(), anyString(), any());
+        assertThat(context.getValue()).contains("VISUAL_REVIEW").contains("Ромб нарисован с разными сторонами").contains("previousApp");
+        org.springframework.test.util.ReflectionTestUtils.setField(apps, "visualReview", "off");
+        try {
+            UUID other = validVersion();
+            assertThat(apps.review(host, room.getId(), other, new KolinGeneratedAppService.ReviewRequest(PICTURE)).get("review")).isNull();
+            verify(ai, times(1)).kolynVisualReview(anyString(), anyString(), anyString(), anyInt(), any());
+        } finally { org.springframework.test.util.ReflectionTestUtils.setField(apps, "visualReview", "on"); }
+    }
+
     @Test void aStoredVersionCannotBeRewrittenEvenWithDirectSql() {
         UUID version = validVersion();
         assertThatThrownBy(() -> jdbc.update("UPDATE kolyn_generated_app_versions SET source_json='{\"js\":\"evil\"}' WHERE id=?", version)).isInstanceOf(DataAccessException.class);

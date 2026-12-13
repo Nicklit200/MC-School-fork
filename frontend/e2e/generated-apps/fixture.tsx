@@ -10,7 +10,7 @@ import { parseState, type AppSource, type AppState } from '../../src/features/on
 import { primeAppSource } from '../../src/features/online-classes/generatedApp/sourceCache';
 import { validateApp } from '../../src/features/online-classes/generatedApp/validate';
 import { drawAppSnapshot, prepareAppSnapshots, readAppSnapshot } from '../../src/features/online-classes/generatedApp/snapshot';
-import { GOOD_APPS, HOSTILE } from './samples';
+import { GOOD_APPS, HOSTILE, KIT_APPS } from './samples';
 
 // Synthetic secrets that a hostile app will try to read.
 localStorage.setItem('accessToken', 'SECRET-TOKEN-FIXTURE');
@@ -33,7 +33,7 @@ function sceneSource(scene: Record<string, unknown>, index: number): AppSource {
 }
 import hostileScene from './hostile-scene.json';
 // Not a scene the server would store: it feeds the engine what validation rejects, to prove the engine holds on its own.
-const ALL: Record<string, AppSource> = { ...Object.fromEntries(GOOD_APPS.map((app, index) => ['good' + index, app])), ...HOSTILE,
+const ALL: Record<string, AppSource> = { ...Object.fromEntries(GOOD_APPS.map((app, index) => ['good' + index, app])), ...HOSTILE, ...KIT_APPS,
   'scene-hostile': sceneSource(hostileScene as Record<string, unknown>, 99),
   ...Object.fromEntries(Object.entries(SCENES).map(([path, scene], index) => ['scene-' + path.split('/').pop()!.replace('.json', ''), sceneSource(scene, index + 1)])) };
 // A source produced by the real backend (live model harness) is handed in by the test through a routed URL.

@@ -55,7 +55,8 @@ export interface KolinAppInfo {
   requestKind: 'CREATE' | 'EDIT' | 'REPAIR'; repairAttempt: number; maxRepairs: number; failureCode: string | null; confirmed: boolean;
   title?: string; goal?: string; description?: string; instructions?: string; teacherNote?: string; language?: string;
   /** scene: a declarative Kolyn Quick scene drawn by the trusted engine. code: a model-written app. */
-  engine?: 'scene' | 'code'; tier?: string;
+  engine?: 'scene' | 'code'; tier?: string; review?: string | null;
+  usage?: { requests: number; inputTokens: number; cachedInputTokens: number; outputTokens: number; reasoningTokens: number; durationMs: number; costUsd: number | null };
   targets: KolinAppTarget[]; placements: KolinAppPlacement[];
 }
 export interface KolinAppValidationReport { passed: boolean; problems: { code: string; detail: string }[]; durationMs: number }
@@ -219,6 +220,9 @@ export const kolinApi = {
     request<KolinAppInfo>('GET', `${base(classId)}/apps/versions/${encodeURIComponent(versionId)}`),
   appValidation: (classId: string, versionId: string, report: KolinAppValidationReport) =>
     request<KolinAppInfo>('POST', `${base(classId)}/apps/versions/${encodeURIComponent(versionId)}/validation`, report),
+  /** Visual self-check: one picture of the ready draft. The answer may point at a corrected version. */
+  appReview: (classId: string, versionId: string, picture: string) =>
+    request<KolinAppInfo>('POST', `${base(classId)}/apps/versions/${encodeURIComponent(versionId)}/review`, { picture }),
   appPlace: (classId: string, versionId: string, target: { targetType: 'student' | 'group'; studentId?: string }) =>
     request<KolinAppPlacement>('POST', `${base(classId)}/apps/versions/${encodeURIComponent(versionId)}/placements`, target),
   /** Source for the sandbox. Also readable by pupils, but only for apps placed on a board they may open. */

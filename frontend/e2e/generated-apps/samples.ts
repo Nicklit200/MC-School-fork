@@ -199,6 +199,48 @@ Mindcrafti.state.subscribe(s => { out.textContent = s.result || '...'; });`,
   initialState: { result: '' }, stateSchema: [str('result', 80)],
 });
 
+/* ---------- apps written against Kolyn Kit: the code a model is asked to write in Studio ---------- */
+/** The exact example of the generator prompt: it must keep working as written there. */
+const kitThrow = app('Бросок мяча (kit)', { html: '', libraries: ['kit'], aspectRatio: 1.2,
+  js: `const app = Kolyn.app(Mindcrafti, {hint: "Меняй угол и скорость", theme: "night", accent: "orange"});
+const b = app.board({xMin: -1, xMax: 21, yMin: -1, yMax: 11, equal: true, axes: true, grid: true});
+app.slider("angle", {label: "Угол", min: 10, max: 80, step: 1, unit: "°"});
+app.slider("speed", {label: "Скорость", min: 5, max: 14, step: 0.5, unit: "м/с"});
+const pos = (s, t) => { const a = s.angle * Math.PI / 180; return [s.speed * Math.cos(a) * t, s.speed * Math.sin(a) * t - 4.9 * t * t]; };
+app.loop((dt, time, s, local) => { local.t = (local.t || 0) + dt; if (pos(s, local.t)[1] < 0) return false; });
+app.playButton(); app.reset();
+app.draw((s, b, local) => {
+  const T = 2 * s.speed * Math.sin(s.angle * Math.PI / 180) / 9.8, t = Math.min(local.t || 0, T), p = pos(s, t);
+  b.curve(u => pos(s, u), 0, T, {color: "gray", dash: true});
+  b.arrow(p[0], p[1], p[0], p[1] - 2, {color: "red", label: "mg"});
+  b.circle(p[0], p[1], 0.35, {color: "orange", fill: "orange", opacity: 1});
+});`,
+  initialState: { angle: 45, speed: 10 }, stateSchema: [num('angle', 10, 80), num('speed', 5, 14)] });
+const kitTriangle = app('Сумма углов треугольника (kit)', { html: '', libraries: ['kit'], aspectRatio: 1.1,
+  js: `const app = Kolyn.app(Mindcrafti, {hint: "Тяни вершину C", theme: "paper", accent: "green"});
+const b = app.board({xMin: -1, xMax: 11, yMin: -1, yMax: 9});
+const deg = (ax, ay, bx, by) => Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
+const angles = s => { const A = [0, 0], B = [10, 0], C = [s.cx, s.cy];
+  const a = deg(0, 0, C[0], C[1]), bb = 180 - deg(10, 0, C[0], C[1]); return { a, b: bb, c: 180 - a - bb }; };
+app.steps("step", ["Три угла треугольника", s => "α + β + γ = " + app.format(angles(s).a + angles(s).b + angles(s).c, 1) + "°"]);
+app.toggle("fill", {label: "Заливка"});
+app.note(s => "γ = " + app.format(angles(s).c, 1) + "°");
+app.check("Чему равна сумма углов?", 180);
+app.button("Равносторонний", () => app.set({cx: 5, cy: 8}), {main: true});
+app.reset();
+app.draw((s, b) => {
+  const g = angles(s);
+  b.polygon([[0, 0], [10, 0], [s.cx, s.cy]], {color: "green", fill: s.fill ? "green" : null, width: 3});
+  b.angle(0, 0, 0, g.a, {label: "α", color: "blue"});
+  b.angle(10, 0, 180 - g.b, 180, {label: "β", color: "orange"});
+  b.area(x => 0.2, 2, 8, {color: "teal"});
+  b.ngon(5, -0.5, 0.3, 6, 0, {color: "purple"});
+  b.formula(5, 8.4, "\\\\alpha+\\\\beta+\\\\gamma=180^\\\\circ", {size: 20});
+  b.handle(s.cx, s.cy, (x, y) => app.set({cx: Math.max(1, Math.min(9, Math.round(x * 2) / 2)), cy: Math.max(2, Math.min(8, Math.round(y * 2) / 2))}), {label: "C"});
+});`,
+  initialState: { cx: 4, cy: 6, step: 0, fill: true }, stateSchema: [num('cx', 1, 9), num('cy', 2, 8), num('step', 0, 1), bool('fill')] });
+export const KIT_APPS = { 'kit-throw': kitThrow, 'kit-triangle': kitTriangle };
+
 export const GOOD_APPS: AppSource[] = [circleArea, pizza, parabola, cylinder, matching, pendulum, worker];
 
 /* ---------- hostile and broken apps ---------- */

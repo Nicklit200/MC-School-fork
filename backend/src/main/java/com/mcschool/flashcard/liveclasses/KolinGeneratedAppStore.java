@@ -3,6 +3,7 @@ package com.mcschool.flashcard.liveclasses;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -108,6 +109,20 @@ public class KolinGeneratedAppStore {
             WHERE id=? AND status=? AND confirmed_at IS NULL
             """, status, report, failureCode, id, fromStatus) == 1;
     }
+    /** The visual review runs at most once per version: whoever claims it first decides. */
+    public boolean claimReview(UUID id) {
+        return db.update("UPDATE kolyn_generated_app_versions SET review_status='RUNNING',updated_at=now() WHERE id=? AND status='VALID' AND review_status IS NULL", id) == 1;
+    }
+    public void finishReview(UUID id, String status, String report) {
+        db.update("UPDATE kolyn_generated_app_versions SET review_status=?,review_report=?,updated_at=now() WHERE id=?", status, report, id);
+    }
+    /** A version that is itself the answer to a review is not reviewed again. */
+    public void skipReview(UUID id) {
+        db.update("UPDATE kolyn_generated_app_versions SET review_status='SKIPPED' WHERE id=? AND review_status IS NULL", id);
+    }
+    public String reviewStatus(UUID id) {
+        return db.query("SELECT review_status FROM kolyn_generated_app_versions WHERE id=?", rs -> rs.next() ? rs.getString(1) : null, id);
+    }
     public void confirm(UUID id) {
         db.update("UPDATE kolyn_generated_app_versions SET confirmed_at=now(),updated_at=now() WHERE id=? AND status='VALID' AND confirmed_at IS NULL", id);
     }
@@ -148,6 +163,22 @@ public class KolinGeneratedAppStore {
               cached_input_price_usd_per_million=?,output_price_usd_per_million=?,cost_usd=?,duration_ms=?,finished_at=now()
             WHERE id=? AND state='STARTED'
             """, state, failureCode, model, responseId, input, cached, output, reasoning, inputPrice, cachedPrice, outputPrice, cost, durationMs, id);
+    }
+    /** What one app has cost so far: every model request of all its versions, repairs and reviews included. */
+    public Map<String,Object> usageOfApp(UUID appId) {
+        return db.queryForObject("""
+            SELECT COUNT(*) requests, COALESCE(SUM(u.input_tokens),0) input_tokens, COALESCE(SUM(u.cached_input_tokens),0) cached_tokens,
+              COALESCE(SUM(u.output_tokens),0) output_tokens, COALESCE(SUM(u.reasoning_tokens),0) reasoning_tokens,
+              COALESCE(SUM(u.duration_ms),0) duration_ms, SUM(u.cost_usd) cost,
+              COUNT(*) FILTER (WHERE u.state<>'STARTED' AND u.cost_usd IS NULL)=0 cost_complete
+            FROM kolyn_generated_app_usage_events u JOIN kolyn_generated_app_versions v ON v.id=u.version_id WHERE v.app_id=?
+            """, (rs, i) -> {
+                var out = new java.util.LinkedHashMap<String,Object>();
+                out.put("requests", rs.getLong("requests")); out.put("inputTokens", rs.getLong("input_tokens")); out.put("cachedInputTokens", rs.getLong("cached_tokens"));
+                out.put("outputTokens", rs.getLong("output_tokens")); out.put("reasoningTokens", rs.getLong("reasoning_tokens")); out.put("durationMs", rs.getLong("duration_ms"));
+                out.put("costUsd", rs.getBoolean("cost_complete") ? rs.getBigDecimal("cost") : null);
+                return out;
+            }, appId);
     }
     public UsageTotals usage(UUID classId, UUID teacherId) {
         return db.queryForObject("""
