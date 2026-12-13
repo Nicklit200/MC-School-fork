@@ -90,6 +90,12 @@ function renderPage(
       }),
     );
   }
+  // Generated apps sit under the ink on screen (people write over them), so they join the page layer here.
+  for (const { shape } of shapes.filter(entry => entry.shape.kind === 'app' && entry.shape.app)) {
+    const at = toPixels({ x: shape.x ?? 0, y: shape.y ?? 0 }, viewport, aspect);
+    base.add(new Konva.Shape({ sceneFunc: context => drawAppSnapshot(context._context, readAppSnapshot(shape), at.x, at.y,
+      (shape.w ?? 0) * box.width, (shape.h ?? 0) * box.height) }));
+  }
   const marks = new Konva.Layer({ listening: false });
   stage.add(base);
   stage.add(marks);
@@ -106,18 +112,6 @@ function renderPage(
     }
     group.cache(inkCache(entry.shape, viewport, aspect));
     marks.add(group);
-  }
-
-  // Generated apps sit above the ink on screen, so they are drawn last here as well.
-  const apps = shapes.filter(entry => entry.shape.kind === 'app' && entry.shape.app);
-  if (apps.length) {
-    const top = new Konva.Layer({ listening: false });
-    for (const { shape } of apps) {
-      const at = toPixels({ x: shape.x ?? 0, y: shape.y ?? 0 }, viewport, aspect);
-      top.add(new Konva.Shape({ sceneFunc: context => drawAppSnapshot(context._context, readAppSnapshot(shape), at.x, at.y,
-        (shape.w ?? 0) * box.width, (shape.h ?? 0) * box.height) }));
-    }
-    stage.add(top);
   }
 
   const dataUrl = stage.toDataURL({ mimeType: 'image/jpeg', quality: JPEG_QUALITY, pixelRatio: 1 });

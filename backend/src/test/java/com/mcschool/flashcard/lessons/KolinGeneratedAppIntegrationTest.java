@@ -287,6 +287,17 @@ class KolinGeneratedAppIntegrationTest {
         verify(ai).kolinGeneratedApp(anyString(), eq(List.of()), eq("Создай игру на сопоставление графиков и формул"), eq(20000), eq("medium"), any());
     }
 
+    @Test void anExplicitlySpatialRequestSkipsTheFlatSceneAndItsRoutingRequest() throws Exception {
+        doReturn(reply(app("Mindcrafti.state.subscribe(function(){});"))).when(ai).kolinGeneratedApp(anyString(), anyList(), anyString(), anyInt(), anyString(), any());
+        UUID sheet = worksheet();
+        assertThat(apps.quick(host, room, sheet, "Сделай 3D ромб как в Симс", null).outcome()).isEqualTo("APP");
+        await(sheet, "PENDING_VALIDATION");
+        verify(ai, never()).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
+        var context = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(ai).kolinGeneratedApp(context.capture(), eq(List.of()), eq("Сделай 3D ромб как в Симс"), eq(48000), eq("medium"), any());
+        assertThat(context.getValue()).contains("app.space");
+    }
+
     @Test void aMessageThatIsNotAnInteractiveRequestLeavesNothingBehindButItsCost() throws Exception {
         doReturn(quickReply("other", null, List.of(), "")).when(ai).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
         UUID sheet = worksheet();

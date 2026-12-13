@@ -9,6 +9,8 @@ import { useI18n } from '../../../i18n/I18nContext';
 export interface AppRect { left: number; top: number; width: number; height: number; /** CSS pixels per normalized page unit. */ unitX: number; unitY: number }
 export interface BoardAppProps {
   classId: string; entry: RenderableShape; rect: AppRect; readOnly: boolean; isHost: boolean; de: boolean;
+  /** A writing tool is active on the board: strokes go over the app and the app does not take the pointer. */
+  inkOver?: boolean;
   /** Saves a new state or frame on top of `base`. Resolves to the new revision, or undefined when refused. */
   commit(operationId: string, shape: Shape, base: string): Promise<string | undefined>;
   remove?(operationId: string): void;
@@ -26,7 +28,7 @@ const round = (value: number) => Math.round(value * 10000) / 10000;
  * Sync: the app's declared state is the only thing that travels. Edits are sent as revisions on top of
  * the last one this client saw; a refused edit is rebased onto the newer state and sent again.
  */
-export function BoardApp({ classId, entry, rect, readOnly, isHost, de, commit, remove }: BoardAppProps) {
+export function BoardApp({ classId, entry, rect, readOnly, isHost, de, inkOver = false, commit, remove }: BoardAppProps) {
   const versionId = entry.shape.app?.versionId ?? '';
   const [source, setSource] = useState<AppSource>();
   const [missing, setMissing] = useState(false);
@@ -46,6 +48,10 @@ export function BoardApp({ classId, entry, rect, readOnly, isHost, de, commit, r
   const [dragFrame, setDragFrame] = useState<Frame | null>(null);
   const [unsaved, setUnsaved] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  // With a pen in hand the app is paper: it is written on. The hand button (or the hand tool) gives it the pointer back.
+  const [operate, setOperate] = useState(false);
+  useEffect(() => { setOperate(false); }, [inkOver]);
+  const written = inkOver && !readOnly && !operate;
   const [result, setResult] = useState<AppResult>();
   const sync = useRef({ revision, state: serverState, local: serverState, dirty: false, inflight: false, frame: null as Frame | null,
     timer: 0, lastSent: 0, sent: [] as number[], failures: 0, alive: true });
@@ -158,11 +164,14 @@ export function BoardApp({ classId, entry, rect, readOnly, isHost, de, commit, r
     width: shown.w * rect.unitX, height: shown.h * rect.unitY };
   const title = source?.title || 'Kolyn';
   const frame = source && <GeneratedAppFrame source={source} state={local} stateReason={reason} readOnly={readOnly} de={de} onState={onState} onResult={setResult} />;
-  return <div className="board-app" data-tablet-no-ink="" data-testid="board-app" data-operation-id={entry.operationId} data-revision={revision} style={style}
+  return <div className={'board-app' + (written ? ' board-app--ink' : '')} data-tablet-no-ink="" data-ink={written ? 'over' : 'off'} data-testid="board-app" data-operation-id={entry.operationId} data-revision={revision} style={style}
     onPointerDown={stop} onPointerMove={stop} onPointerUp={stop} onPointerCancel={stop} onKeyDown={stop} onKeyUp={stop} onWheel={stop} onContextMenu={stop}>
     <div className={'board-app__bar' + (isHost && !readOnly ? ' board-app__bar--movable' : '')} onPointerDown={begin('move')} onPointerMove={drag} onPointerUp={end} onPointerCancel={end}>
       <span className="board-app__title">{title}</span>
       {result && <span aria-label={de ? 'Ergebnis' : 'Результат'}>{result.maxScore ? `${result.score ?? 0}/${result.maxScore}` : result.correct ? '✓' : '…'}</span>}
+      {inkOver && !readOnly && <button type="button" aria-pressed={operate} data-testid="board-app-operate" onClick={() => setOperate(value => !value)}
+        title={operate ? (de ? 'Wieder darauf schreiben' : 'Снова писать поверх') : (de ? 'App bedienen statt schreiben' : 'Управлять приложением вместо письма')}
+        aria-label={operate ? (de ? 'Wieder auf die App schreiben' : 'Снова писать поверх приложения') : (de ? 'App bedienen' : 'Управлять приложением')}>{operate ? '✎' : '✋'}</button>}
       {!readOnly && <button type="button" onClick={reset} disabled={!source} title={de ? 'Zurücksetzen' : 'Сбросить'} aria-label={de ? 'App zurücksetzen' : 'Сбросить приложение'}>↺</button>}
       <button type="button" onClick={() => setExpanded(true)} disabled={!source} title={de ? 'Groß anzeigen' : 'На весь экран'} aria-label={de ? 'Groß anzeigen' : 'Открыть на весь экран'}>⤢</button>
       {isHost && !readOnly && remove && <button type="button" title={de ? 'Entfernen' : 'Удалить'} aria-label={de ? 'App entfernen' : 'Удалить приложение'}

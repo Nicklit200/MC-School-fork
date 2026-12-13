@@ -198,6 +198,11 @@ public class KolinGeneratedAppService {
 
     public record QuickResult(String outcome, KolinGeneratedAppStore.Version version) {}
 
+    private static final java.util.regex.Pattern SOLID = java.util.regex.Pattern.compile(
+            "(?iu)(?<![\\p{L}\\d])(?:3\\s*-?\\s*[dд]|объ[её]мн\\p{L}*|тр[её]хмерн\\p{L}*|dreidimensional\\p{L}*|räumlich\\p{L}*|three-dimensional)(?![\\p{L}\\d])");
+    /** The teacher explicitly asks for a figure in space ("3D", "объёмный", "трёхмерный"). */
+    static boolean asksForSolid(String question) { return question != null && SOLID.matcher(question).find(); }
+
     /**
      * Kolyn Quick. One small model request decides whether the wish is a simple scene and, if so, already
      * returns it: the scene is validated here and is ready when this method returns, without a browser check,
@@ -218,6 +223,12 @@ public class KolinGeneratedAppService {
         if (teachingMethods != null && !teachingMethods.isBlank()) context.put("teachingMethods", teachingMethods.strip().substring(0, Math.min(8000, teachingMethods.strip().length())));
         if (previousScene != null) context.put("previousScene", mapper.convertValue(previousScene, Map.class));
         String brief = question;
+        if (previousScene == null && asksForSolid(question)) {
+            // A flat scene cannot show a body in space: go straight to the code generator and save the routing request.
+            context.put("brief", question + "\nНужно объёмное тело в пространстве (app.space), которое можно вращать, а не плоский рисунок.");
+            submit(version, context, question, "advanced");
+            return new QuickResult("APP", version);
+        }
         for (int attempt = 0; ; attempt++) {
             UUID usage = store.startUsage(version);
             long started = System.nanoTime();

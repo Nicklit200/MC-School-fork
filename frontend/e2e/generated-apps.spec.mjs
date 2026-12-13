@@ -228,6 +228,30 @@ test.describe('board object shared by teacher and pupil', () => {
     await expect(teacher).toHaveAttribute('data-strokes', '1');
   });
 
+  test('with a pen the app is written on; the hand button or the hand tool gives it back to the fingers', async ({ page }) => {
+    const { teacher, teacherApp } = await board(page, 'good2', '&ink=1');
+    const app = teacher.locator('[data-testid="board-app"]');
+    await expect(app).toHaveAttribute('data-ink', 'over');
+    // The ink canvases sit above the app frame, so what is written stays visible on top of it.
+    expect(await teacher.locator('.konvajs-content canvas').evaluateAll(list => list.filter(canvas => canvas.style.zIndex === '2').length)).toBeGreaterThanOrEqual(2);
+    const before = await page.locator('#stats').getAttribute('data-accepted');
+    const frame = await teacher.locator('iframe').boundingBox();
+    await page.mouse.move(frame.x + 100, frame.y + 100); await page.mouse.down();
+    await page.mouse.move(frame.x + 240, frame.y + 180, { steps: 6 }); await page.mouse.up();
+    await expect(teacher).toHaveAttribute('data-strokes', '1');
+    expect(await page.locator('#stats').getAttribute('data-accepted')).toBe(before); // The app itself was not touched.
+    await teacher.getByTestId('board-app-operate').click();
+    await expect(app).toHaveAttribute('data-ink', 'off');
+    await teacherApp.locator('input[type=range]').first().focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () => Number(await page.locator('#stats').getAttribute('data-accepted'))).toBeGreaterThan(Number(before));
+    await page.mouse.move(frame.x + 100, frame.y + 100); await page.mouse.down();
+    await page.mouse.move(frame.x + 240, frame.y + 180, { steps: 6 }); await page.mouse.up();
+    await expect(teacher).toHaveAttribute('data-strokes', '1');
+    const hand = await board(page, 'good2', '&ink=1&tool=pan');
+    await expect(hand.teacher.locator('[data-testid="board-app"]')).toHaveAttribute('data-ink', 'off');
+  });
+
   test('only the teacher can move, resize, reset-to-all and delete; state survives', async ({ page }) => {
     page.on('dialog', dialog => dialog.accept());
     const { teacher, pupil, teacherApp, pupilApp } = await board(page, 'good0');
@@ -345,6 +369,33 @@ test.describe('Kolyn Kit: the library generated code builds on', () => {
     const { teacherApp, pupilApp } = await board(page, 'kit-triangle');
     await teacherApp.getByRole('button', { name: 'Равносторонний' }).click();
     await expect(pupilApp.locator('.ks-note')).toContainText('64');
+  });
+  test('a 3D body turns all the way round, its apex is dragged, and the formulas are typeset fractions', async ({ page }) => {
+    const app = await single(page, 'kit-pyramid');
+    await expect(app.locator('.ks-stage canvas')).toHaveCount(1);
+    await expect(app.locator('.ks-math .katex')).toHaveCount(2);
+    await expect(app.locator('.ks-math .mfrac')).toHaveCount(2); // A real fraction bar, not a slash.
+    await expect(app.locator('.ks-math')).toContainText('осн');
+    await expect(app.locator('.ks-label3')).toHaveCount(4);
+    const stage = app.locator('.ks-stage'), box = await stage.boundingBox();
+    // Drag far up: the camera goes under the base, which the hand-written orbit of generated apps often forbade.
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.8);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.8 - 160, { steps: 10 });
+    await page.mouse.up();
+    await expect.poll(async () => (await state(page)).pitch).toBeLessThan(-30);
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.3 + 110, { steps: 10 });
+    await page.mouse.up();
+    await expect.poll(async () => (await state(page)).pitch).toBeGreaterThan(-10);
+    const apex = await app.locator('.ks-label3', { hasText: 'S' }).last().boundingBox();
+    await page.mouse.move(apex.x + apex.width / 2, apex.y + apex.height * 1.3);
+    await page.mouse.down();
+    await page.mouse.move(apex.x + apex.width / 2, apex.y + apex.height * 1.3 + 60, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => (await state(page)).h).toBeLessThan(5);
+    expect((await validate(page)).passed).toBe(true);
   });
 });
 

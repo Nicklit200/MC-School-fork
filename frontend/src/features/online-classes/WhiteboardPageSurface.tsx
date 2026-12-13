@@ -299,7 +299,7 @@ export const WhiteboardPageSurface = forwardRef<PageSurfaceHandle, WhiteboardPag
         shapes={board.shapes}
         onInteractiveCommit={board.interact}
         renderApp={(entry, rect, readOnly) => <LocalizedBoardApp classId={classId} entry={entry} rect={rect} readOnly={readOnly} isHost={isHost}
-          commit={board.interactApp} remove={id => void board.eraseShape(id)} />}
+          inkOver={tool !== 'pan' && tool !== 'select'} commit={board.interactApp} remove={id => void board.eraseShape(id)} />}
         pageKey={`${targetType}:${targetId}:${pageIndex}`}
         tool={tool}
         color={settings.color}
