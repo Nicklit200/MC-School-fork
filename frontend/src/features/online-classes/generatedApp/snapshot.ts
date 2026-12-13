@@ -29,6 +29,21 @@ async function capture(source: AppSource, state: unknown, width: number): Promis
   finally { session.destroy(); mount.remove(); }
 }
 
+/** One picture of an app's first screen for the visual self-check. Null when no picture could be made. */
+export async function captureAppPicture(source: AppSource, width = 760): Promise<string | null> {
+  const canvas = await capture(source, source.initialState, width);
+  if (!canvas || !canvas.width || !canvas.height) return null;
+  // The host redraws the pixels on a white sheet, so the upload is a plain JPEG of bounded size.
+  const sheet = document.createElement('canvas');
+  sheet.width = canvas.width; sheet.height = canvas.height;
+  const context = sheet.getContext('2d');
+  if (!context) return null;
+  context.fillStyle = '#ffffff'; context.fillRect(0, 0, sheet.width, sheet.height);
+  context.drawImage(canvas, 0, 0);
+  const url = sheet.toDataURL('image/jpeg', 0.85);
+  return url.length < 1_500_000 ? url : null;
+}
+
 /** Prepares pictures for every app among `shapes`. Never throws: export must not fail because of one app. */
 export async function prepareAppSnapshots(classId: string, shapes: Shape[], width = 1400): Promise<void> {
   for (const shape of shapes) {

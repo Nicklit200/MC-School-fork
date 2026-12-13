@@ -108,6 +108,20 @@ public class KolinGeneratedAppStore {
             WHERE id=? AND status=? AND confirmed_at IS NULL
             """, status, report, failureCode, id, fromStatus) == 1;
     }
+    /** The visual review runs at most once per version: whoever claims it first decides. */
+    public boolean claimReview(UUID id) {
+        return db.update("UPDATE kolyn_generated_app_versions SET review_status='RUNNING',updated_at=now() WHERE id=? AND status='VALID' AND review_status IS NULL", id) == 1;
+    }
+    public void finishReview(UUID id, String status, String report) {
+        db.update("UPDATE kolyn_generated_app_versions SET review_status=?,review_report=?,updated_at=now() WHERE id=?", status, report, id);
+    }
+    /** A version that is itself the answer to a review is not reviewed again. */
+    public void skipReview(UUID id) {
+        db.update("UPDATE kolyn_generated_app_versions SET review_status='SKIPPED' WHERE id=? AND review_status IS NULL", id);
+    }
+    public String reviewStatus(UUID id) {
+        return db.query("SELECT review_status FROM kolyn_generated_app_versions WHERE id=?", rs -> rs.next() ? rs.getString(1) : null, id);
+    }
     public void confirm(UUID id) {
         db.update("UPDATE kolyn_generated_app_versions SET confirmed_at=now(),updated_at=now() WHERE id=? AND status='VALID' AND confirmed_at IS NULL", id);
     }

@@ -370,6 +370,18 @@
       script.src = 'lib/kolyn-scene.js';
       script.onload = done; script.onerror = () => reject(new Error('scene'));
       document.head.appendChild(script);
+    } else if (name === 'kit') {
+      // Kolyn Kit: the trusted drawing and controls library for generated code. It builds on the scene engine's look.
+      const chain = (files, at) => {
+        if (at >= files.length) { done(); return; }
+        if ((files[at] === 'lib/katex.min.js' && window.katex) || (files[at] === 'lib/kolyn-scene.js' && window.KolynScene)) { chain(files, at + 1); return; }
+        const script = document.createElement('script');
+        script.src = files[at];
+        script.onload = () => chain(files, at + 1); script.onerror = () => reject(new Error('kit'));
+        document.head.appendChild(script);
+      };
+      if (!window.katex) { const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = 'lib/katex.min.css'; document.head.appendChild(link); }
+      chain(['lib/katex.min.js', 'lib/kolyn-scene.js', 'lib/kolyn-kit.js'], 0);
     } else reject(new Error('unknown library'));
   });
 

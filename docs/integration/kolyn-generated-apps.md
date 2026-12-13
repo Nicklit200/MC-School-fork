@@ -43,6 +43,24 @@ In the Kolyn thread a scene runs right inside the message (`KolinAppCard`, `flui
 
 Measurement against the real model: `KolinQuickLiveModelTest` (needs `KOLYN_LIVE_API_KEY`, never runs in a normal build) sends the fifteen acceptance requests and writes `target/kolyn-quick-live/report.md`.
 
+## Kolyn Kit: the library for generated code
+
+Studio and Advanced apps are asked to build on `public/kolyn-runtime/v1/lib/kolyn-kit.js` (library `kit`, global `Kolyn`). It is trusted local code loaded inside the same sandbox; it adds no capability and shares the look of Quick scenes (the themes and styles come from the scene engine, which `kit` loads together with KaTeX).
+
+- `Kolyn.app(Mindcrafti, {hint, theme, accent})` builds the layout. `app.board({...})` is a stage in world coordinates with the same shapes as scenes plus arcs, angle marks, free paths and draggable handles (visible or hidden over any shape).
+- Controls (`slider`, `stepper`, `toggle`, `choice`, `input`, `steps`, `check`, `button`, `note`, `reset`) are bound to keys of the synchronised state, so teacher and pupil stay in step without code.
+- `app.loop(...)` with `playButton()` is a local simulation clock: fast values live in `local`, shared parameters in the state.
+- With the kit `html` and `css` may be empty and the model writes the logic only (the prompt carries the API and one example, which the browser suite runs as written). Anything the kit lacks is still plain HTML, CSS, Canvas or Three.js next to it.
+
+## Visual self-check
+
+When a draft is ready (`VALID`) the teacher's browser renders it once more in a hidden sandbox, takes one picture of the first screen and posts it to `POST /kolin/apps/versions/{id}/review`. The model compares the picture with the teacher's request (`AiLessonPilotService.kolynVisualReview`) and answers `ok` or `wrong` with at most four remarks.
+
+- `ok`, a failed review or a disabled review change nothing. The draft is usable all the time; the review runs beside it.
+- `wrong` starts one correction with the remarks as `validationFailure`: a scene is corrected in the same request with one Quick call, a code app through the normal repair path. The correction is a new immutable version of the same app and is not reviewed again. If it does not produce a usable version, the reviewed version stays in charge and the card says that a mismatch was noticed.
+- One review per version (`review_status`, V145: `RUNNING`, `OK`, `WRONG`, `ERROR`, `SKIPPED`). Versions already placed on a board are not reviewed.
+- The picture is drawn by untrusted code and judged by a model: the verdict steers a repair and is never a proof of correctness. The teacher's own preview remains required.
+
 ## Storage (V144)
 
 | Table | Content |
@@ -93,6 +111,7 @@ The client (`BoardApp`) debounces commits, slows down after a burst, rebases its
 | `KOLYN_QUICK_MAX_OUTPUT_TOKENS`, `KOLYN_QUICK_REASONING_EFFORT`, `KOLYN_QUICK_TIMEOUT_SECONDS` | 4096, low, 60 | Quick scene request |
 | `KOLYN_STUDIO_MAX_OUTPUT_TOKENS`, `KOLYN_STUDIO_REASONING_EFFORT` | 12000, low | Studio tier |
 | `KOLYN_ADVANCED_MAX_OUTPUT_TOKENS`, `KOLYN_ADVANCED_REASONING_EFFORT` | 48000, medium | Advanced tier |
+| `KOLYN_VISUAL_REVIEW`, `KOLYN_VISUAL_REVIEW_MAX_OUTPUT_TOKENS`, `KOLYN_VISUAL_REVIEW_TIMEOUT_SECONDS` | on, 1500, 40 | visual self-check for teachers who have Kolyn Quick; `off` disables it |
 | `KOLYN_APP_MAX_OUTPUT_TOKENS` | 48000 | output limit of the code generation call when the tiers are off |
 | `KOLYN_APP_REASONING_EFFORT` | low | reasoning effort when the tiers are off |
 | `KOLYN_APP_MODEL` | empty | optional separate (faster) model for code generation; empty means the Kolyn model |
@@ -111,6 +130,7 @@ Limits: HTML 60 000, CSS 40 000, JS 120 000, total 200 000 characters; state 600
 
 ## Known limits
 
+- The kit prompt and the visual self-check have never met the real model here: whether the model uses the kit well, and how often the review is right or raises a false alarm, is unknown until it runs in production. A false alarm costs one extra correction request and may replace a good draft with a different one.
 - Kolyn Quick has not been measured against the real model in this repository's CI: generation time, token use and how often the model picks each tier are unknown until `KolinQuickLiveModelTest` is run with a key.
 - The quick-first rule is a keyword heuristic. A wrong guess costs one small extra request (`other`), never a wrong material.
 - The scene language has no free dragging of arbitrary objects between slots, no time integration and no 3D: those requests are meant for Studio and Advanced.

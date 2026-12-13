@@ -49,6 +49,8 @@ public class KolinGeneratedAppService {
     public record Problem(@NotBlank @Pattern(regexp="[A-Z][A-Z0-9_]{1,47}") String code, @Size(max=300) String detail) {}
     public record ValidationReport(boolean passed, @Size(max=12) List<@Valid Problem> problems,
                                    @Min(0) @Max(600000) Integer durationMs) {}
+    /** One raster of the draft's first screen, made by the sandbox in the teacher's browser. */
+    public record ReviewRequest(@NotBlank @Size(max=1_600_000) @Pattern(regexp="^data:image/(?:png|jpeg);base64,[A-Za-z0-9+/=]+$") String picture) {}
     public record PlacementRequest(@NotBlank @Pattern(regexp="student|group") String targetType, UUID studentId) {}
 
     private final KolinGeneratedAppStore store;
@@ -70,6 +72,10 @@ public class KolinGeneratedAppService {
     @Value("${KOLYN_APP_TIMEOUT_SECONDS:420}") private int timeoutSeconds = 420;
     /** Kolyn Quick, Studio and Advanced. Fail-closed like the feature itself: the owner's account by default. */
     @Value("${KOLYN_QUICK_TEACHER_IDS:14e3c7c1-1fc8-41bd-858a-6c20efdd957a}") private String quickTeachers = "";
+    /** Visual self-check by picture. "off" disables it; it is only ever run for teachers who have Kolyn Quick. */
+    @Value("${KOLYN_VISUAL_REVIEW:on}") private String visualReview = "on";
+    @Value("${KOLYN_VISUAL_REVIEW_MAX_OUTPUT_TOKENS:1500}") private int reviewMaxOutputTokens = 1500;
+    @Value("${KOLYN_VISUAL_REVIEW_TIMEOUT_SECONDS:40}") private int reviewTimeoutSeconds = 40;
     @Value("${KOLYN_QUICK_MAX_OUTPUT_TOKENS:4096}") private int quickMaxOutputTokens = 4096;
     @Value("${KOLYN_QUICK_REASONING_EFFORT:low}") private String quickEffort = "low";
     @Value("${KOLYN_QUICK_TIMEOUT_SECONDS:60}") private int quickTimeoutSeconds = 60;
@@ -100,6 +106,7 @@ public class KolinGeneratedAppService {
     public boolean enabledFor(AuthenticatedUser teacher) { return allowed(teacher, enabledTeachers); }
     /** Quick scenes and the three generation tiers. Never wider than the generated app feature itself. */
     public boolean quickEnabledFor(AuthenticatedUser teacher) { return enabledFor(teacher) && allowed(teacher, quickTeachers); }
+    public boolean reviewEnabledFor(AuthenticatedUser teacher) { return quickEnabledFor(teacher) && !"off".equalsIgnoreCase(Objects.toString(visualReview, "").trim()); }
     private static boolean allowed(AuthenticatedUser teacher, String list) {
         if (teacher == null || teacher.id() == null || teacher.role() != Role.TEACHER) return false;
         String configured = list == null ? "" : list.trim();
@@ -404,7 +411,17 @@ public class KolinGeneratedAppService {
         result.put("failureCode", version.failureCode()); result.put("confirmed", version.confirmedAt() != null);
         // A repair is a new immutable version of the same request; the card follows this pointer.
         result.put("latestVersionId", version.worksheetId() == null ? version.id()
-                : store.latestForWorksheet(version.worksheetId()).map(KolinGeneratedAppStore.Version::id).orElse(version.id()));
+                : store.latestForWorksheet(version.worksheetId()).map(latest -> {
+                    // A correction after the visual review that did not work out leaves the reviewed version in charge.
+                    if (("FAILED".equals(latest.status()) || "INVALID".equals(latest.status())) && latest.parentVersionId() != null) {
+                        var parent = store.find(latest.parentVersionId()).orElse(null);
+                        for (int hops = 0; parent != null && hops < MAX_REPAIRS + 1; hops++) {
+                            if ("VALID".equals(parent.status()) && "WRONG".equals(store.reviewStatus(parent.id()))) return parent.id();
+                            parent = parent.parentVersionId() == null ? null : store.find(parent.parentVersionId()).orElse(null);
+                        }
+                    }
+                    return latest.id();
+                }).orElse(version.id()));
         if (version.sourceJson() != null) {
             JsonNode source = mapper.readTree(version.sourceJson());
             for (String field : List.of("title", "goal", "description", "instructions", "teacherNote", "language"))
@@ -412,6 +429,7 @@ public class KolinGeneratedAppService {
             result.put("engine", "scene".equals(source.path("engine").asString("")) ? "scene" : "code");
             result.put("tier", source.path("tier").asString(""));
         }
+        result.put("review", store.reviewStatus(version.id()));
         var targets = new ArrayList<Map<String,Object>>();
         targets.add(Map.of("targetType", "group"));
         for (var pupil : roster.read(room)) targets.add(Map.of("targetType", "student", "studentId", pupil.id(), "studentName", pupil.name()));
@@ -483,6 +501,95 @@ public class KolinGeneratedAppService {
             return info(room, store.find(next.id()).orElseThrow());
         }
         return info(room, store.find(versionId).orElseThrow());
+    }
+
+    /**
+     * Visual self-check. The teacher's browser sends one picture of the ready draft; the model compares it with
+     * the request. A clear mismatch starts one correction, which becomes a new version of the same app and is not
+     * reviewed again. The reviewed version stays usable. Any failure of the review itself changes nothing.
+     * The picture is drawn by untrusted code, so a verdict is advice for a repair and never a proof of correctness.
+     */
+    public Map<String,Object> review(AuthenticatedUser teacher, UUID classId, UUID versionId, ReviewRequest request) {
+        OnlineClass room = access.requireHost(teacher, classId);
+        requireEnabled(teacher);
+        var version = own(teacher, classId, versionId);
+        if (!reviewEnabledFor(teacher) || !"VALID".equals(version.status()) || version.sourceJson() == null || !ai.isConfigured()
+                || !store.claimReview(versionId)) return info(room, version);
+        JsonNode source = mapper.readTree(version.sourceJson());
+        var problems = new ArrayList<String>();
+        UUID usage = store.startUsage(version);
+        long started = System.nanoTime();
+        try {
+            String summary = source.path("title").asString("") + ". " + source.path("goal").asString("");
+            var reply = ai.kolynVisualReview(Objects.toString(version.requestText(), ""), summary, request.picture(), reviewMaxOutputTokens, Duration.ofSeconds(reviewTimeoutSeconds));
+            boolean completed = "completed".equals(reply.status());
+            store.finishUsage(usage, completed ? "SUCCEEDED" : "FAILED", completed ? null : "INCOMPLETE", reply.model(), reply.responseId(), reply.inputTokens(),
+                    reply.cachedInputTokens(), reply.outputTokens(), reply.reasoningTokens(), price(inputPrice), price(cachedInputPrice), price(outputPrice), elapsed(started));
+            if (!completed) { store.finishReview(versionId, "ERROR", null); return info(room, version); }
+            JsonNode verdict = mapper.readTree(reply.json());
+            if ("wrong".equals(verdict.path("verdict").asString("")))
+                for (JsonNode item : verdict.path("problems")) if (problems.size() < 4 && !item.asString("").isBlank()) problems.add(item.asString("").strip().substring(0, Math.min(240, item.asString("").strip().length())));
+            log.info("Kolyn visual review: versionId={} verdict={} problems={} ms={}", versionId, problems.isEmpty() ? "ok" : "wrong", problems.size(), elapsed(started));
+        } catch (Exception ex) {
+            if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
+            store.finishUsage(usage, "FAILED", KolinTaskService.providerStatus(ex), null, null, null, null, null, null, price(inputPrice), price(cachedInputPrice), price(outputPrice), elapsed(started));
+            store.finishReview(versionId, "ERROR", null);
+            log.warn("Kolyn visual review failed: versionId={} errorType={}", versionId, ex.getClass().getSimpleName());
+            return info(room, version);
+        }
+        if (problems.isEmpty()) { store.finishReview(versionId, "OK", null); return info(room, version); }
+        store.finishReview(versionId, "WRONG", mapper.writeValueAsString(Map.of("problems", problems)));
+        if (room.isTerminal() || version.confirmedAt() != null || store.generating(classId, teacher.id())) return info(room, version);
+        var failure = problems.stream().map(detail -> Map.of("code", "VISUAL_REVIEW", "detail", detail)).toList();
+        String fix = "Проверка по снимку нашла расхождения с запросом (validationFailure). Исправь именно их и верни полный результат. Исходный запрос преподавателя: "
+                + Objects.toString(version.requestText(), "");
+        var context = new LinkedHashMap<String,Object>();
+        context.put("lessonTitle", room.getTitle());
+        context.put("validationFailure", failure);
+        if ("scene".equals(source.path("engine").asString(""))) {
+            // A scene is corrected right here with one small request. If that does not give a valid scene, the first one stays.
+            context.put("previousScene", mapper.convertValue(source.path("scene"), Map.class));
+            UUID repairUsage = store.startUsage(version);
+            long repairStarted = System.nanoTime();
+            try {
+                var reply = ai.kolinQuickScene(mapper.writeValueAsString(context), fix, quickMaxOutputTokens, quickEffort, Duration.ofSeconds(quickTimeoutSeconds));
+                boolean completed = "completed".equals(reply.status());
+                store.finishUsage(repairUsage, completed ? "SUCCEEDED" : "FAILED", completed ? null : "INCOMPLETE", reply.model(), reply.responseId(), reply.inputTokens(),
+                        reply.cachedInputTokens(), reply.outputTokens(), reply.reasoningTokens(), price(inputPrice), price(cachedInputPrice), price(outputPrice), elapsed(repairStarted));
+                if (!completed) return info(room, version);
+                JsonNode root = mapper.readTree(reply.json());
+                String mode = root.path("mode").asString("");
+                JsonNode scene;
+                if ("patch".equals(mode)) {
+                    var operations = new ArrayList<KolinQuickSceneSpec.Operation>();
+                    for (JsonNode item : root.path("patch"))
+                        operations.add(new KolinQuickSceneSpec.Operation(item.path("op").asString(""), item.path("path").asString(""), item.path("value").asString("")));
+                    scene = KolinQuickSceneSpec.patched(source.path("scene"), operations);
+                } else if ("scene".equals(mode) && root.path("scene").isObject()) scene = root.path("scene");
+                else return info(room, version);
+                var fixed = KolinQuickSceneSpec.source(KolinQuickSceneSpec.canonical(scene), root.path("brief").asString(""));
+                fixed.put("tier", "quick");
+                String json = mapper.writeValueAsString(fixed);
+                String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.getBytes(StandardCharsets.UTF_8)));
+                @SuppressWarnings("unchecked") var libraries = (List<String>) fixed.get("libraries");
+                var next = store.createVersion(version.appId(), version.id(), version.worksheetId(), "REPAIR", version.requestText(), version.repairAttempt() + 1);
+                store.storeSource(next.id(), (String) fixed.get("title"), String.join(",", libraries), json, sha, json.getBytes(StandardCharsets.UTF_8).length);
+                store.finish(next.id(), "PENDING_VALIDATION", "VALID", mapper.writeValueAsString(Map.of("stage", "scene", "passed", true, "afterReview", true)), null);
+                store.skipReview(next.id());
+                return info(room, store.find(next.id()).orElseThrow());
+            } catch (Exception ex) {
+                if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
+                log.info("Kolyn visual review: the corrected scene was not usable, keeping the first one: versionId={} errorType={}", versionId, ex.getClass().getSimpleName());
+                return info(room, version);
+            }
+        }
+        if (version.repairAttempt() >= MAX_REPAIRS) return info(room, version);
+        context.put("previousApp", sourceForModel(version.sourceJson()));
+        var next = store.createVersion(version.appId(), version.id(), version.worksheetId(), "REPAIR", version.requestText(), version.repairAttempt() + 1);
+        store.skipReview(next.id());
+        try { submit(next, context, fix, tierOf(version.sourceJson())); }
+        catch (KolinRequestException busy) { return info(room, version); }
+        return info(room, store.find(next.id()).orElseThrow());
     }
 
     /**

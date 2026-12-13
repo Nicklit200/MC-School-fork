@@ -43,6 +43,14 @@ public class KolinGeneratedAppController {
         return apps.reportValidation(caller, classId, versionId, report);
     }
 
+    /** Visual self-check of a ready draft: the teacher's browser sends one picture of it. */
+    @PreAuthorize("hasRole('TEACHER')")
+    @PostMapping("/kolin/apps/versions/{versionId}/review")
+    public Map<String,Object> review(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID classId,
+            @PathVariable UUID versionId, @Valid @RequestBody KolinGeneratedAppService.ReviewRequest request) {
+        return apps.review(caller, classId, versionId, request);
+    }
+
     @PreAuthorize("hasRole('TEACHER')")
     @PostMapping("/kolin/apps/versions/{versionId}/placements")
     public Map<String,Object> place(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID classId,

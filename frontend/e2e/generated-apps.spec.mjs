@@ -311,6 +311,43 @@ test.describe('static picture for the lesson PDF', () => {
   });
 });
 
+test.describe('Kolyn Kit: the library generated code builds on', () => {
+  test('the prompt example runs as written: sliders are synchronised state and the loop simulates locally', async ({ page }) => {
+    const app = await single(page, 'kit-throw');
+    await expect(app.locator('.ks-stage')).toHaveAttribute('data-theme', 'night');
+    await expect(app.locator('.ks-stage svg polyline')).toHaveCount(1);
+    const ball = app.locator('.ks-stage svg ellipse');
+    const start = Number(await ball.getAttribute('cx'));
+    await app.locator('input[type=range]').first().fill('60');
+    await expect.poll(async () => (await state(page)).angle).toBe(60);
+    await app.getByRole('button', { name: /Пуск/ }).click();
+    await expect.poll(async () => Number(await ball.getAttribute('cx')), { timeout: 5000 }).toBeGreaterThan(start + 40);
+    expect(Object.keys(await state(page)).sort()).toEqual(['angle', 'speed']); // Frames of the flight never enter the shared state.
+    expect((await validate(page)).passed).toBe(true);
+  });
+
+  test('a handle is dragged, steps and a check work, and two people see the same triangle', async ({ page }) => {
+    const app = await single(page, 'kit-triangle');
+    await expect(app.locator('.ks-tex .katex')).toHaveCount(1);
+    await expect(app.locator('.ks-note')).toContainText('γ');
+    await app.getByRole('button', { name: 'Дальше' }).click();
+    await expect(app.locator('.ks-step p')).toContainText('180');
+    await app.locator('.ks-check input').fill('180');
+    await app.getByRole('button', { name: 'Проверить' }).click();
+    await expect(app.locator('.ks-check em')).toHaveClass('is-right');
+    const frame = page.locator('iframe.generated-app__frame'), handle = app.locator('.ks-stage svg circle[r="9"]');
+    const from = await handle.boundingBox(), box = await frame.boundingBox();
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.7, from.y + 30, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => (await state(page)).cx).toBeGreaterThan(5);
+    const { teacherApp, pupilApp } = await board(page, 'kit-triangle');
+    await teacherApp.getByRole('button', { name: 'Равносторонний' }).click();
+    await expect(pupilApp.locator('.ks-note')).toContainText('64');
+  });
+});
+
 test.describe('Kolyn Quick scenes: declarative data drawn by the trusted engine', () => {
   const SCENES = ['parabola', 'fractions', 'area', 'numberline'];
   for (const name of SCENES) {
