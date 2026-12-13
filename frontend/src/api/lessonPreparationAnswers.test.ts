@@ -14,7 +14,7 @@ describe('live teacher-answer requests', () => {
     vi.stubGlobal('fetch', request);
     expect(await lessonPreparationApi.answersMetadata('lesson /1')).toEqual(metadata);
     expect(request).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('/lesson-preparations/lesson%20%2F1/answers/metadata'), {
-      headers: { Authorization: 'Bearer test-teacher-token' }, cache: 'no-store',
+      headers: { Authorization: 'Bearer test-teacher-token' }, cache: 'no-store', signal: expect.any(AbortSignal),
     });
   });
 
@@ -23,7 +23,7 @@ describe('live teacher-answer requests', () => {
     vi.stubGlobal('fetch', request);
     expect([...new Uint8Array(await lessonPreparationApi.answersBytes('lesson'))]).toEqual([37, 80, 68, 70, 50]);
     expect(request).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('/lesson-preparations/lesson/answers'), {
-      headers: { Authorization: 'Bearer test-teacher-token' }, cache: 'no-store',
+      headers: { Authorization: 'Bearer test-teacher-token' }, cache: 'no-store', signal: expect.any(AbortSignal),
     });
   });
 
@@ -40,5 +40,6 @@ describe('live teacher-answer requests', () => {
       expect.stringContaining('/lesson-preparations/lesson/personal-answers/pupil%20%2F2'),
     ]);
     expect(request.mock.calls.every(call => call[1].cache === 'no-store')).toBe(true);
+    expect(request.mock.calls.every(call => call[1].signal instanceof AbortSignal)).toBe(true);
   });
 });
