@@ -60,6 +60,7 @@ import { PageAnalysisFeedback, useSavedPageAnalyses, useWorkbookSolutions } from
 import { checkStudentPage } from './useAutomaticPageAnalysis';
 import { useBoardPageLayout } from './useBoardPageLayout';
 import { useCoarsePointer } from './useCoarsePointer';
+import { usePhoneScreen } from './usePhoneScreen';
 import { useAutoInputMode } from './useAutoInputMode';
 import { useOverviewDrawing } from './overviewDrawing';
 import { ScrollVelocityTracker, glide, isFlick, shouldSnapToFit } from './documentMomentum';
@@ -241,7 +242,10 @@ export function WhiteboardPanel({
   const commonSolutions = useWorkbookSolutions(classId, undefined, sharedSolutionsWanted && active, true, true);
   const sharedSolutionSheets = sharedSolutionsWanted && commonSolutions.length > 0;
   const pageSolutions = useWorkbookSolutions(classId, ownerId ?? undefined, showPageAnalysis && active, nativeScroll);
-  const showSheets = showPageAnalysis || sharedSolutionSheets;
+  // A phone has no room for a sheet beside the page: the page takes the
+  // whole width there and the checks stay in Kolyn and in the tiles of "All".
+  const phoneScreen = usePhoneScreen();
+  const showSheets = (showPageAnalysis || sharedSolutionSheets) && !(phoneScreen && !compactPreview);
   const checkScope = JSON.stringify([classId, actorId, targetId]);
   const currentCheckScope = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -687,8 +691,9 @@ export function WhiteboardPanel({
   // the page fills the screen and the pupil scrolls down instead of writing
   // on a small letterboxed sheet. Answer checks keep their column on the
   // right, and the page takes the rest. Followed views keep their own fit.
-  // The owner's light room shows the whole page instead, on any device.
-  const fitPageWidth = coarsePointer && continuous && !studentView && !compactPreview && !lightTheme;
+  // The owner's light room shows the whole page instead, except on a phone,
+  // where a whole page in landscape would be the size of a stamp.
+  const fitPageWidth = coarsePointer && continuous && !studentView && !compactPreview && (!lightTheme || phoneScreen);
   const fitHeight = fitPageWidth ? Number.POSITIVE_INFINITY : layoutHeight;
   const basePageSizes = useMemo(() => Array.from({ length: pages.count }, (_, index) => documentPageSize(paperLayoutWidth, fitHeight,
     pageAspects[index] ?? (sourceAspect && Number.isFinite(sourceAspect) && sourceAspect > 0 ? sourceAspect : A4_PORTRAIT_ASPECT))),
@@ -1537,10 +1542,10 @@ export function WhiteboardPanel({
               onDocumentReady={pageSync.documentReady}
               onCanvasGeometry={reportCanvasGeometry} onScrollGesture={scrollPages}
             />}
-            {sharedSolutionSheets && !showPageAnalysis && <PageAnalysisFeedback pageNumber={index + 1} solutionOnly
+            {showSheets && sharedSolutionSheets && !showPageAnalysis && <PageAnalysisFeedback pageNumber={index + 1} solutionOnly
               solution={commonSolutions.find(page => page.pageNumber === index + 1)?.text} ownerScrollPilot
               de={language === 'DE'} inline />}
-            {showPageAnalysis && <PageAnalysisFeedback current={pageAnalyses} pageNumber={index + 1}
+            {showSheets && showPageAnalysis && <PageAnalysisFeedback current={pageAnalyses} pageNumber={index + 1}
               solution={pageSolutions.find(page => page.pageNumber === index + 1)?.text} ownerScrollPilot={nativeScroll}
               de={language === 'DE'} inline checkDisabled={!active || savingLessonDocuments}
               onCheck={ownerId ? () => checkStudentPage(classId, ownerId, targetId, index + 1,
