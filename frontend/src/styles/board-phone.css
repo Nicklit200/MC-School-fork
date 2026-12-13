@@ -119,3 +119,31 @@
   .online-class-room--original-v3:not(.online-class-room--light) .online-class-room__control-island > * { flex:0 0 auto; }
   .online-class-room--original-v3:not(.online-class-room--light) .online-class-room__control-island--exit { flex:0 0 auto; margin-left:auto; }
 }
+
+/* ---- Kolyn is an overlay in the light room. Its panel shares a class with the
+   answers column, which on a narrow screen moves the tools up to the top row;
+   under an overlay they must stay where they are, below the board tabs. ---- */
+@media (max-width:600px) {
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__stage:has(> .kolin-panel) > .online-class-room__main {
+    --classroom-toolbar-top:calc(var(--classroom-header-height,64px) + 2px); --classroom-page-top:calc(var(--classroom-header-height,64px) + 66px);
+  }
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__stage:has(> .kolin-panel) .student-workspaces:not(.student-workspaces--overview) { padding-top:0; }
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__stage:has(> .kolin-panel) .student-workspaces--overview { padding-top:calc(var(--classroom-header-height,64px) + 8px); }
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__stage:has(> .kolin-panel) .student-workspaces--overview.student-workspaces--drawing { padding-top:calc(var(--classroom-header-height,64px) + 64px); }
+}
+
+/* ---- The bottom buttons of the light room on a phone. A real lesson has more
+   of them than fit in one line (microphone, camera, chat, transcript, sound),
+   so they wrap inside their island and "Leave / End" drops to its own line
+   when there is no room beside them. The room measures this height itself. ---- */
+@media (max-width:600px) {
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__controls {
+    flex-wrap:wrap; justify-content:flex-start; align-items:flex-end; gap:6px;
+  }
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__control-island:not(.online-class-room__control-island--exit) {
+    flex:0 1 auto; min-width:0; max-width:100%; flex-wrap:wrap; justify-content:flex-start; row-gap:4px;
+  }
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__control-island > .lk-control-bar { flex-wrap:wrap; }
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__control-island--exit { flex:0 0 auto; margin-left:auto; }
+  .online-class-room--original-v3.online-class-room--light.online-class-room--light .online-class-room__control-island--exit > button { white-space:nowrap; }
+}

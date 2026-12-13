@@ -45,6 +45,8 @@ public class AiLessonPilotService {
     private final String model;
     @Value("${KOLIN_MODEL:gpt-6-luna}")
     private String kolinModel = "gpt-6-luna";
+    @Value("${KOLYN_APP_MODEL:}")
+    private String kolynAppModel = "";
     private final ObjectMapper objectMapper;
     private final GoogleCalendarLessonService lessonService;
     private final LessonPreparationService preparationService;
@@ -895,7 +897,10 @@ public class AiLessonPilotService {
         for(var message:history) input.add(Map.of("role",message.get("role"),"content",message.get("text")));
         input.add(Map.of("role","user","content",request));
         Map<String,Object> payload=new LinkedHashMap<>();
-        payload.put("model",kolinModelName());kolinReasoning(payload,effort);
+        // Code generation may run on its own, faster model; by default it is Kolyn's.
+        String appModel=kolynAppModel==null || kolynAppModel.isBlank()?kolinModelName():kolynAppModel.trim();
+        payload.put("model",appModel);
+        if(appModel.startsWith("gpt-6") || appModel.startsWith("gpt-5")) payload.put("reasoning",Map.of("effort",effort));
         payload.put("store",false);payload.put("max_output_tokens",maxOutputTokens);payload.put("input",input);
         payload.put("text",Map.of("format",Map.of("type","json_schema","name","kolyn_generated_app","strict",true,
                 "schema",com.mcschool.flashcard.liveclasses.KolinGeneratedAppSpec.providerSchema())));
@@ -907,7 +912,7 @@ public class AiLessonPilotService {
         String reason=body.get("incomplete_details") instanceof Map<?,?> details && details.get("reason")!=null
                 ?String.valueOf(details.get("reason")):null;
         String text="completed".equals(status)?extractOutputText(body).trim():"";
-        String responseModel=body.get("model") instanceof String name && !name.isBlank()?name:kolinModelName();
+        String responseModel=body.get("model") instanceof String name && !name.isBlank()?name:appModel;
         return new KolinAppReply(text,status,reason,responseModel,body.get("id")==null?null:String.valueOf(body.get("id")),
                 usageLong(usage.get("input_tokens")),usageLong(inputDetails.get("cached_tokens")),
                 usageLong(usage.get("output_tokens")),usageLong(outputDetails.get("reasoning_tokens")));

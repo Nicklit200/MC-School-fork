@@ -61,7 +61,8 @@ The client (`BoardApp`) debounces commits, slows down after a burst, rebases its
 |---|---|---|
 | `KOLYN_GENERATED_APPS_TEACHER_IDS` | owner account id | comma separated teacher ids; `*` for everyone; empty or `off` disables |
 | `KOLYN_APP_MAX_OUTPUT_TOKENS` | 48000 | output limit of the code generation call |
-| `KOLYN_APP_REASONING_EFFORT` | medium | reasoning effort |
+| `KOLYN_APP_REASONING_EFFORT` | low | reasoning effort; `medium` writes more carefully and takes noticeably longer |
+| `KOLYN_APP_MODEL` | empty | optional separate (faster) model for code generation; empty means the Kolyn model |
 | `KOLYN_APP_TIMEOUT_SECONDS` | 420 | provider timeout |
 | `KOLYN_APP_INPUT_PRICE_USD_PER_MILLION`, `KOLYN_APP_CACHED_INPUT_PRICE_USD_PER_MILLION`, `KOLYN_APP_OUTPUT_PRICE_USD_PER_MILLION` | page-analysis prices | cost estimate in the usage log |
 | `VITE_KOLYN_RUNTIME_ORIGIN` | empty | optional dedicated origin for the runtime |

@@ -66,7 +66,7 @@ public class KolinGeneratedAppService {
     /** Reserved for Mindcrafti Teaching Intelligence: curated explanation methods handed to the model as reference text. Empty today. */
     @Value("${KOLYN_TEACHING_METHODS:}") private String teachingMethods = "";
     @Value("${KOLYN_APP_MAX_OUTPUT_TOKENS:48000}") private int maxOutputTokens = 48000;
-    @Value("${KOLYN_APP_REASONING_EFFORT:medium}") private String effort = "medium";
+    @Value("${KOLYN_APP_REASONING_EFFORT:low}") private String effort = "low";
     @Value("${KOLYN_APP_TIMEOUT_SECONDS:420}") private int timeoutSeconds = 420;
     @Value("${KOLYN_APP_INPUT_PRICE_USD_PER_MILLION:${KOLYN_PAGE_INPUT_PRICE_USD_PER_MILLION:}}") private String inputPrice = "";
     @Value("${KOLYN_APP_CACHED_INPUT_PRICE_USD_PER_MILLION:${KOLYN_PAGE_CACHED_INPUT_PRICE_USD_PER_MILLION:}}") private String cachedInputPrice = "";
