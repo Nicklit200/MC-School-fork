@@ -17,7 +17,7 @@ export function LessonHomeworkStats({ eventId, de }: { eventId: string; de: bool
     let cancelled = false;
     setState({ eventId, stats: null, failed: false });
     api.lessons.homeworkStats(eventId)
-      .then(stats => { if (!cancelled) setState({ eventId, stats, failed: false }); })
+      .then(stats => { if (!cancelled) setState(Array.isArray(stats?.students) ? { eventId, stats, failed: false } : { eventId, stats: null, failed: true }); })
       .catch(() => { if (!cancelled) setState({ eventId, stats: null, failed: true }); });
     return () => { cancelled = true; };
   }, [eventId]);
