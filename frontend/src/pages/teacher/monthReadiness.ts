@@ -12,6 +12,8 @@ export type CurriculumMonth = {
   source: string;
   calendarStatus?: string;
   masteryMethod?: string;
+  /** Shown from the class programme; the teacher has not saved a plan for the month. */
+  fromSchoolCalendar?: boolean;
 };
 
 export type MonthReadiness = {

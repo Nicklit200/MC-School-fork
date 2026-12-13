@@ -4,6 +4,9 @@ import { api, request } from '../../api/client';
 import { calculateMonthReadiness, type CurriculumMonth } from './monthReadiness';
 import { useI18n } from '../../i18n/I18nContext';
 import { toErrorMessage } from '../../lib/errors';
+import { useOptionalUser } from '../../auth/AuthContext';
+import { canPreviewBoard } from '../../features/online-classes/boardPreview';
+import { loadSchoolCalendarMonths } from './schoolCalendarPlan';
 
 type TargetType = 'STUDENT' | 'GROUP';
 type LessonStatus = 'PLANNED' | 'DONE' | 'MOVED';
@@ -51,6 +54,7 @@ export function MonthlyPlanPage({ targetType }: { targetType: TargetType }) {
   const [masteryError, setMasteryError] = useState(false);
   const [progressRevision, setProgressRevision] = useState(0);
 
+  const fromCalendar = canPreviewBoard(useOptionalUser()?.id);
   const backPath = targetType === 'STUDENT' ? '/students' : '/groups';
   const monthLabel = useMemo(() => formatMonth(month, language), [month, language]);
 
@@ -102,13 +106,20 @@ export function MonthlyPlanPage({ targetType }: { targetType: TargetType }) {
       const curriculum = parsePlan(response.planJson).curriculum;
       return curriculum?.boardId && Array.isArray(curriculum.skillIds)
         ? { month: monthValue, curriculum } : null;
-    })).then((items) => {
-      if (live) setYearReadiness(items.filter((item): item is {
+    })).then(async (items) => {
+      // A month the teacher has not planned yet shows the school programme of
+      // the pupil's class and school type from the skills board.
+      const reference: Record<string, CurriculumMonth> = fromCalendar && items.some((item) => item === null)
+        ? await loadSchoolCalendarMonths(targetId, months).catch(() => ({}))
+        : {};
+      const filled = items.map((item, index) => item ?? (reference[months[index]]
+        ? { month: months[index], curriculum: reference[months[index]] } : null));
+      if (live) setYearReadiness(filled.filter((item): item is {
         month: string; curriculum: CurriculumMonth;
       } => item !== null));
     }).catch(() => { if (live) setYearReadiness([]); });
     return () => { live = false; };
-  }, [targetId, targetType]);
+  }, [targetId, targetType, fromCalendar]);
 
   const selectedBoard = yearReadiness.find((item) => item.month === month)?.curriculum.boardId
     ?? yearReadiness[0]?.curriculum.boardId;
@@ -277,6 +288,9 @@ export function MonthlyPlanPage({ targetType }: { targetType: TargetType }) {
                       <strong>{stats.assessed === 0 ? '—' : `${stats.percent}%`}</strong>
                     </span>
                     <span className="muted" style={{ fontSize: 12 }}>{curriculum.topics.join(' · ')}</span>
+                    {curriculum.fromSchoolCalendar && <span className="muted" style={{ fontSize: 11 }}>
+                      {language === 'DE' ? 'Aus dem Schulplan der Klasse, nicht von der Schule bestätigt' : 'Из программы класса, школой не подтверждено'}
+                    </span>}
                     <span style={{ height: 7, background: 'var(--border-color, #ddd)', borderRadius: 5, overflow: 'hidden' }}>
                       <span style={{ display: 'block', width: `${stats.percent ?? 0}%`, height: '100%', background: 'var(--color-primary, #b67830)' }} />
                     </span>
