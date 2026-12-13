@@ -131,12 +131,12 @@ The client (`BoardApp`) debounces commits, slows down after a burst, rebases its
 | `KOLYN_QUICK_TEACHER_IDS` | owner account id | who gets Quick and the tiers; never wider than the flag above; `off` disables |
 | `KOLYN_QUICK_MAX_OUTPUT_TOKENS`, `KOLYN_QUICK_REASONING_EFFORT`, `KOLYN_QUICK_TIMEOUT_SECONDS` | 8192, medium, 60 | Quick scene request |
 | `KOLYN_STUDIO_MAX_OUTPUT_TOKENS`, `KOLYN_STUDIO_REASONING_EFFORT` | 20000, medium | Studio tier |
-| `KOLYN_ADVANCED_MAX_OUTPUT_TOKENS`, `KOLYN_ADVANCED_REASONING_EFFORT` | 48000, medium | Advanced tier |
+| `KOLYN_ADVANCED_MAX_OUTPUT_TOKENS`, `KOLYN_ADVANCED_REASONING_EFFORT` | 48000, low | Advanced tier |
 | `KOLYN_VISUAL_REVIEW`, `KOLYN_VISUAL_REVIEW_MAX_OUTPUT_TOKENS`, `KOLYN_VISUAL_REVIEW_TIMEOUT_SECONDS` | on, 4096, 40 | visual self-check for teachers who have Kolyn Quick; `off` disables it |
 | `KOLYN_APP_MAX_OUTPUT_TOKENS` | 48000 | output limit of the code generation call when the tiers are off |
 | `KOLYN_APP_REASONING_EFFORT` | low | reasoning effort when the tiers are off |
 | `KOLYN_APP_MODEL` | empty | optional model for scenes, code and visual review; empty means the Kolyn model |
-| `KOLYN_APP_TIMEOUT_SECONDS` | 420 | provider timeout |
+| `KOLYN_APP_TIMEOUT_SECONDS` | 180 | provider timeout per request. A running generation touches its row every 15 s; a row quiet for 75 s (lost server, deploy) reads as FAILED |
 | `KOLYN_APP_INPUT_PRICE_USD_PER_MILLION`, `KOLYN_APP_CACHED_INPUT_PRICE_USD_PER_MILLION`, `KOLYN_APP_OUTPUT_PRICE_USD_PER_MILLION` | page-analysis prices | cost estimate in the usage log |
 | `VITE_KOLYN_RUNTIME_ORIGIN` | empty | optional dedicated origin for the runtime |
 
