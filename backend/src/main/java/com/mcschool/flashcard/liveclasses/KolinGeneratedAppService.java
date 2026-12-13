@@ -430,6 +430,7 @@ public class KolinGeneratedAppService {
             result.put("tier", source.path("tier").asString(""));
         }
         result.put("review", store.reviewStatus(version.id()));
+        result.put("usage", store.usageOfApp(version.appId()));
         var targets = new ArrayList<Map<String,Object>>();
         targets.add(Map.of("targetType", "group"));
         for (var pupil : roster.read(room)) targets.add(Map.of("targetType", "student", "studentId", pupil.id(), "studentName", pupil.name()));

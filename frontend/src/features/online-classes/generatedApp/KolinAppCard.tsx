@@ -165,6 +165,12 @@ export function KolinAppCard({ classId, versionId, de, superseded = false }: { c
       {dismissed && <p>{de ? 'Nicht hinzugefügt. ' : 'Не добавлено. '}<button type="button" onClick={() => setDismissed(false)}>{de ? 'Doch anzeigen' : 'Вернуть кнопки'}</button></p>}
       {Object.values(placing).includes('failed') && <p className="kolin-app-card__error" role="alert">{de
         ? 'Hinzufügen nicht bestätigt. Drücken Sie die Taste erneut, das ist sicher.' : 'Добавление не подтверждено. Нажмите кнопку ещё раз, это безопасно.'}</p>}
+      {info.usage && info.usage.requests > 0 && <p className="kolin-app-card__usage" data-testid="kolin-app-usage">{(() => {
+        const usage = info.usage, n = (value: number) => value.toLocaleString(de ? 'de-DE' : 'ru-RU');
+        const cost = usage.costUsd == null ? '' : ` · ≈ $${Number(usage.costUsd).toFixed(4)}`;
+        return de ? `Modellanfragen: ${usage.requests} · Eingabe ${n(usage.inputTokens)} Token (aus Cache ${n(usage.cachedInputTokens)}) · Ausgabe ${n(usage.outputTokens)} · ${(usage.durationMs / 1000).toFixed(1)} s${cost}`
+          : `Запросов к модели: ${usage.requests} · вход ${n(usage.inputTokens)} токенов (из кэша ${n(usage.cachedInputTokens)}) · выход ${n(usage.outputTokens)} · ${(usage.durationMs / 1000).toFixed(1)} с${cost}`;
+      })()}</p>}
       {superseded && <p>{de ? 'Es gibt eine neuere Version weiter unten.' : 'Ниже есть более новая версия.'}</p>}
       <p>{de ? 'Änderungen: Schreiben oder sagen Sie Kolyn einfach, was anders sein soll.' : 'Чтобы изменить приложение, просто напишите или скажите Kolyn, что поменять.'}</p>
     </>}

@@ -56,6 +56,7 @@ export interface KolinAppInfo {
   title?: string; goal?: string; description?: string; instructions?: string; teacherNote?: string; language?: string;
   /** scene: a declarative Kolyn Quick scene drawn by the trusted engine. code: a model-written app. */
   engine?: 'scene' | 'code'; tier?: string; review?: string | null;
+  usage?: { requests: number; inputTokens: number; cachedInputTokens: number; outputTokens: number; reasoningTokens: number; durationMs: number; costUsd: number | null };
   targets: KolinAppTarget[]; placements: KolinAppPlacement[];
 }
 export interface KolinAppValidationReport { passed: boolean; problems: { code: string; detail: string }[]; durationMs: number }

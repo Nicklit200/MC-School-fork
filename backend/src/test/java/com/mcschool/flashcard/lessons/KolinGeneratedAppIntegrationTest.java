@@ -348,6 +348,8 @@ class KolinGeneratedAppIntegrationTest {
         assertThat(request.getValue()).isEqualTo("Покажи параболу с ползунками");
         verify(ai, times(1)).kolinQuickScene(anyString(), anyString(), anyInt(), anyString(), any());
         assertThat(apps.usage(host, room.getId()).requests()).isEqualTo(2); // The review is accounted for like any model request.
+        @SuppressWarnings("unchecked") var cost = (Map<String,Object>) apps.info(host, room.getId(), version.id()).get("usage");
+        assertThat(cost).containsEntry("requests", 2L).containsEntry("inputTokens", 2700L).containsEntry("outputTokens", 940L);
         assertThatThrownBy(() -> apps.review(otherTeacher, room.getId(), version.id(), new KolinGeneratedAppService.ReviewRequest(PICTURE))).isInstanceOf(RuntimeException.class);
     }
 
