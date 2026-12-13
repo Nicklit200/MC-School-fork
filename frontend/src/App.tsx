@@ -1,3 +1,4 @@
+import { useNativeGroup } from './lib/useNativeGroup';
 import { Suspense, lazy } from 'react';
 import { loadRouteModule } from './lib/routeModuleRecovery';
 import { PageLoading, RouteErrorBoundary } from './components/RouteRecovery';
@@ -77,6 +78,8 @@ const NotebookCameraPage = lazy(() => loadRouteModule(() => import('./features/n
 export function App() {
   const { user, initializing } = useAuth();
   const location = useLocation();
+  const group = useNativeGroup(initializing, user?.role === 'TEACHER' ? user.id : null);
+  if (group) return <Navigate to={group} replace />;
   if (initializing && !location.pathname.startsWith('/phone-camera') && !location.pathname.startsWith('/skill-progress')) return <PageLoading />;
 
   return (

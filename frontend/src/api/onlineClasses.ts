@@ -300,7 +300,7 @@ export const onlineClassesApi = {
   get: (classId: string) => request<OnlineClass>('GET', `/online-classes/${classId}`, undefined, ENTRY_TIMEOUT_MS),
 
   homework: (classId: string) =>
-    request<OnlineClassHomework>('GET', `/online-classes/${classId}/homework`),
+    request<OnlineClassHomework>('GET', `/online-classes/${classId}/homework`, undefined, ENTRY_TIMEOUT_MS),
 
   openLobby: (classId: string) => request<OnlineClass>('POST', `/online-classes/${classId}/open-lobby`),
 
@@ -565,12 +565,12 @@ export const onlineClassesApi = {
    * none (404). Never the answers file: the server only serves the workbook.
    */
   documentVersion: (classId: string, boardId?: string) =>
-    request<{ version: number; pageImages?: boolean }>('GET', `/online-classes/${classId}/document/version${boardId ? `?boardId=${encodeURIComponent(boardId)}` : ''}`),
+    request<{ version: number; pageImages?: boolean }>('GET', `/online-classes/${classId}/document/version${boardId ? `?boardId=${encodeURIComponent(boardId)}` : ''}`, undefined, ENTRY_TIMEOUT_MS),
 
   /** Page count and sizes of the board's document; null when there is none. */
   documentPages: async (classId: string, boardId?: string): Promise<{ version: number; pages: { width: number; height: number }[] } | null> => {
     try {
-      return await request('GET', `/online-classes/${classId}/document/pages${boardId ? `?boardId=${encodeURIComponent(boardId)}` : ''}`);
+      return await request('GET', `/online-classes/${classId}/document/pages${boardId ? `?boardId=${encodeURIComponent(boardId)}` : ''}`, undefined, ENTRY_TIMEOUT_MS);
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 404) return null;
       throw error;
@@ -579,7 +579,7 @@ export const onlineClassesApi = {
 
   /** One page of that document as a ready picture. */
   documentPageImage: (classId: string, version: number, page: number, width: number, boardId?: string) =>
-    requestBlob(`/online-classes/${classId}/document/pages/${page}?width=${width}&version=${version}${boardId ? `&boardId=${encodeURIComponent(boardId)}` : ''}`),
+    requestBlob(`/online-classes/${classId}/document/pages/${page}?width=${width}&version=${version}${boardId ? `&boardId=${encodeURIComponent(boardId)}` : ''}`, 45000),
 
   /** Host-only: connection incidents of this lesson, per person. */
   connectionSummary: (classId: string) =>
@@ -587,7 +587,7 @@ export const onlineClassesApi = {
 
   documentBytes: async (classId: string, boardId?: string): Promise<ArrayBuffer | null> => {
     try {
-      return await (await requestBlob(`/online-classes/${classId}/document${boardId ? `?boardId=${encodeURIComponent(boardId)}` : ''}`)).arrayBuffer();
+      return await (await requestBlob(`/online-classes/${classId}/document${boardId ? `?boardId=${encodeURIComponent(boardId)}` : ''}`, 45000)).arrayBuffer();
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 404) return null;
       throw error;

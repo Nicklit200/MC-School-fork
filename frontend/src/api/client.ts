@@ -223,7 +223,20 @@ export async function requestForm<T>(path: string, form: FormData): Promise<T> {
   if (!response.ok) throw new ApiRequestError(response.status, payload?.errorCode ?? 'UNKNOWN', payload?.message ?? response.statusText);
   return payload as T;
 }
-export async function requestBlob(path: string): Promise<Blob> { const response = await fetch(`${BASE_URL}${path}`, { headers: authHeaders() }); if (!response.ok) { const text = await response.text(); let payload: any; try { payload = text ? JSON.parse(text) : undefined; } catch { payload = undefined; } throw new ApiRequestError(response.status, payload?.errorCode ?? 'UNKNOWN', payload?.message ?? response.statusText); } return response.blob(); }
+export async function requestBlob(path: string, timeoutMs?: number): Promise<Blob> {
+  const controller = timeoutMs ? new AbortController() : undefined;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
+  try {
+    const response = await fetch(`${BASE_URL}${path}`, { headers: authHeaders(), ...(controller && { signal: controller.signal }) });
+    if (!response.ok) {
+      const text = await response.text();
+      let payload: any;
+      try { payload = text ? JSON.parse(text) : undefined; } catch { payload = undefined; }
+      throw new ApiRequestError(response.status, payload?.errorCode ?? 'UNKNOWN', payload?.message ?? response.statusText);
+    }
+    return await response.blob();
+  } finally { clearTimeout(timer); }
+}
 async function requestText(path: string): Promise<string> { const response = await fetch(`${BASE_URL}${path}`, { headers: authHeaders() }); const text = await response.text(); if (!response.ok) { let payload: any; try { payload = text ? JSON.parse(text) : undefined; } catch { payload = undefined; } throw new ApiRequestError(response.status, payload?.errorCode ?? 'UNKNOWN', payload?.message ?? response.statusText); } return text; }
 
 export const api = {

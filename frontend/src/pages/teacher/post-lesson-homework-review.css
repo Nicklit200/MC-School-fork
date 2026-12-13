@@ -45,3 +45,10 @@
 .post-review-pdf-loading{margin:18px auto;text-align:center;color:#5b6b85;font-size:14px}
 .post-review-pdf-file-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 @media(max-width:780px){.post-review-pdf-scroll{min-height:400px;padding:9px}.post-review-pdf-tools{padding:8px}.post-review-pdf-file-actions{gap:4px}}
+
+.lesson-pdf-dialog[open] {
+  display:flex; flex-direction:column; gap:8px; padding:8px; border:0;
+  width:96vw; height:94dvh; max-height:94dvh; border-radius:12px;
+}
+.lesson-pdf-dialog::backdrop { background:rgba(15,23,42,.55) }
+.lesson-pdf-dialog .post-review-pdf-scroll { min-height:0 }

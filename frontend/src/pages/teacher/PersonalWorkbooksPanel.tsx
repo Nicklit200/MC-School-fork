@@ -1,3 +1,4 @@
+import { useLessonPdf } from './useLessonPdf';
 import { TeacherIcon } from '../../components/TeacherIcon';
 import { useEffect, useRef, useState } from 'react';
 import { lessonPreparationApi, type PersonalWorkbooks } from '../../api/lessonPreparation';
@@ -21,6 +22,7 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
 }) {
   const { language } = useI18n();
   const de = language === 'DE';
+  const pdf = useLessonPdf(eventId, de);
   const [data, setData] = useState<{ eventId: string; value: PersonalWorkbooks } | null>(null);
   const [roster, setRoster] = useState<Array<{ studentId: string; studentName: string }>>([]);
   const [rosterLoaded, setRosterLoaded] = useState(false);
@@ -159,6 +161,8 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
   async function open(studentId: string, kind: 'workbook' | 'answers' = 'workbook') {
     const epoch = generation.current;
     setError(null);
+    if (pdf.open(signal => lessonPreparationApi.preview(eventId,
+      kind === 'answers' ? 'personal-answers' : 'personal-workbooks', signal, studentId))) return;
     // Open the tab during the click so that browsers do not block the PDF after fetching.
     const tab = window.open('about:blank', '_blank');
     if (tab) tab.opener = null;
@@ -181,6 +185,7 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
 
 
   return <section className="workspace-personal" aria-label={de ? 'Persönliche Arbeitshefte' : 'Личные рабочие тетради'}>
+    {pdf.viewer}
     {lesson && <div style={{ display: 'grid', gap: 10, padding: '12px 0 18px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <div>
