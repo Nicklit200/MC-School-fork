@@ -621,7 +621,10 @@
   .workspace-calendar-dialog .homework-calendar__marks { flex-direction:row; flex-wrap:wrap; width:auto; }
   .workspace-calendar-dialog .homework-calendar__status-text { display:none; }
   .workspace-calendar-dialog .homework-calendar__mark { align-items:center; padding:1px 5px; }
-  .workspace-calendar-dialog .homework-calendar__grid .homework-calendar__lesson-tile { flex-basis:24px; width:24px; padding:1px; }
+  /* A lesson in a day cell is a small square with its symbol; the time does not
+     fit there and stays in the day's details on the right. */
+  .workspace-calendar-dialog .homework-calendar__grid .homework-calendar__lesson-tile { flex:0 0 22px; width:22px; height:22px; aspect-ratio:auto; padding:0; }
+  .workspace-calendar-dialog .homework-calendar__grid .homework-calendar__lesson-tile time { display:none; }
   .workspace-calendar-dialog .homework-calendar__details { grid-column:2; grid-row:1 / span 9; align-self:stretch; min-height:0; max-height:calc(90dvh - 150px); overflow:auto;
     margin:0; padding:0 0 0 16px; border-top:0; border-left:1px solid var(--border); }
   .workspace-calendar-dialog .homework-history-row { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; align-items:start; }
