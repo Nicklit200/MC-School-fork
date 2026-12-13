@@ -4,6 +4,9 @@ import { api, request } from '../../api/client';
 import type { CardSummary, GroupLesson, Homework, SchoolType, StudentListItem } from '../../api/types';
 import { useI18n } from '../../i18n/I18nContext';
 import { askStudentUsername, studentUsernameError } from '../../lib/studentUsername';
+import { StudentTopStats } from './StudentTopStats';
+import { useOptionalUser } from '../../auth/AuthContext';
+import { canPreviewBoard } from '../../features/online-classes/boardPreview';
 import { MorningWorkbookSwitch } from '../../features/morning-workbook/MorningWorkbookSwitch';
 
 export function StudentProfilePage() {
@@ -13,6 +16,8 @@ export function StudentProfilePage() {
   const { language } = useI18n();
   const tr = (ru: string, de: string) => language === 'DE' ? de : ru;
   const base = `/students/${studentId}`;
+  // Lesson and homework figures replace the three cards on the owner's account while they are tried out.
+  const lessonStats = canPreviewBoard(useOptionalUser()?.id);
   const overview = location.pathname.replace(/\/$/, '') === base;
   const [editingUsername, setEditingUsername] = useState(false);
   const [usernameMessage, setUsernameMessage] = useState<string | null>(null);
@@ -156,11 +161,11 @@ export function StudentProfilePage() {
       </div>
     )}
     {error && <div className="banner banner--error">{error} <button className="btn btn--secondary" onClick={() => setRevision(n => n + 1)}>{tr('Повторить', 'Erneut versuchen')}</button></div>}
-    <div className="group-summary-grid">
+    {lessonStats ? <StudentTopStats studentId={studentId} homeworks={homeworks} loading={loading || Boolean(error)} de={language === 'DE'} /> : <div className="group-summary-grid">
       <button className="group-summary-card" onClick={() => navigate(`${base}/cards`)}><div className="group-summary-card__icon group-summary-card__icon--orange">▤</div><div><strong>{loading || error ? '—' : summary?.total ?? 0}</strong><span>{tr('карточек', 'Karten')}</span></div><small>{tr('Перейти к карточкам', 'Karten öffnen')} →</small></button>
       <button className="group-summary-card" onClick={() => navigate(`${base}/homeworks`)}><div className="group-summary-card__icon group-summary-card__icon--yellow">▤</div><div><strong>{loading || error ? '—' : pdfs.filter(h => !h.submitted).length}</strong><span>{tr('ДЗ ожидают сдачи', 'offene Hausaufgaben')}</span></div><small>{tr('Открыть календарь', 'Kalender öffnen')} →</small></button>
       <div className="group-summary-card group-summary-card--lesson"><div className="group-summary-card__icon group-summary-card__icon--green">▣</div><div><span>{tr('Следующий урок', 'Nächster Unterricht')}</span><strong className="group-summary-card__lesson">{loading || error || !next ? '—' : date(next.startsAt)}</strong></div><small>{next && !loading && !error ? <Link to={`/teacher/lessons/${encodeURIComponent(next.eventId)}`}>{next.title} →</Link> : loading ? tr('Загрузка…', 'Laden…') : error ? '—' : tr('Ближайших уроков нет', 'Kein Unterricht geplant')}</small></div>
-    </div>
+    </div>}
     {timeReport && <div className="panel row" style={{gap:24,justifyContent:'space-around',flexWrap:'wrap',marginBottom:16}}>
       <div><strong>{Math.round(timeReport.summary.cardSeconds/60)} мин</strong><div className="muted">{tr('Карточки за 30 дней','Karten, letzte 30 Tage')}</div></div>
       <div><strong>{Math.round(timeReport.summary.homeworkSeconds/60)} мин</strong><div className="muted">{tr('Домашка за 30 дней','Hausaufgaben, letzte 30 Tage')}</div></div>
