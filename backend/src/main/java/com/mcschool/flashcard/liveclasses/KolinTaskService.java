@@ -17,13 +17,17 @@ public class KolinTaskService {
             this(kind,instruction,expression,answer,variable,restrictions,null);
         }
     }
-    public record Content(String kind,String text,String studentId,List<Task> tasks,List<Content> materials) {
-        public Content(String kind,String text,String studentId,List<Task> tasks) { this(kind,text,studentId,tasks,null); }
+    public record Content(String kind,String text,String studentId,List<Task> tasks,List<Content> materials,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Map<String,Object> app) {
+        public Content(String kind,String text,String studentId,List<Task> tasks,List<Content> materials) { this(kind,text,studentId,tasks,materials,null); }
+        public Content(String kind,String text,String studentId,List<Task> tasks) { this(kind,text,studentId,tasks,null,null); }
     }
     private record Fingerprint(String text,List<KolinChatService.HistoryMessage> history,KolinChatService.Context context,
             @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) KolinBoardReviewService.Metadata board) {}
     @org.springframework.beans.factory.annotation.Autowired
     private KolinBoardReviewService reviews;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private KolinGeneratedAppService generatedApps;
     private final AiLessonPilotService ai;
     private final KolinTaskRoster roster;
     private final KolinWorksheetStore store;
@@ -76,10 +80,22 @@ public class KolinTaskService {
             String previous=store.previousDraft(teacher,room.getId());
             Content previousContent=previous==null?null:mapper.readValue(previous,Content.class);
             if(previousContent!=null) context.put("lastGeneratedWorksheet",previousContent);
+            // Owner-gated Interactive Studio. Other teachers keep exactly the previous routing and prompts.
+            boolean appsEnabled=generatedApps!=null && generatedApps.enabledFor(teacher);
+            UUID previousAppVersion=null;
+            if(previousContent!=null && "app".equals(previousContent.kind())) {
+                try { previousAppVersion=UUID.fromString(String.valueOf(previousContent.app().get("versionId"))); }
+                catch(RuntimeException ignored) { /* A malformed receipt is simply not editable. */ }
+                // The conversation model sees a description of the app, never its source.
+                if(appsEnabled && previousAppVersion!=null) context.put("lastGeneratedWorksheet",generatedApps.draftSummary(previousAppVersion));
+                else context.remove("lastGeneratedWorksheet");
+                previousContent=null;
+            }
+            if(appsEnabled) context.put("generatedAppsEnabled",true);
             // Explanations are read-only: answer directly like a normal chat, without
             // first paying for a structured answer-vs-generator classification call.
             // Keep actual material creation and editing behind the existing guarded path.
-            if (isReadOnlyExplanation(question)) {
+            if (isReadOnlyExplanation(question) && !(appsEnabled && KolinGeneratedAppService.mentionsInteractive(question))) {
                 stage="TEXT_MODEL";
                 String explanation=ai.kolinReply(mapper.writeValueAsString(context),history,question);
                 if (explanation==null || explanation.isBlank() || explanation.length()>10000)
@@ -93,6 +109,18 @@ public class KolinTaskService {
             if("answer".equals(dialogue.mode())) {
                 return store.complete(teacher,room.getId(),reserved.id(),reserved.attemptId(),"text",dialogue.text(),transcript,
                         null,null,0,0,null,null);
+            }
+            if(appsEnabled && ("generate_app".equals(dialogue.mode()) || "edit_app".equals(dialogue.mode()))) {
+                // Code generation takes minutes and has its own output ceiling: it runs in the background.
+                // The reply is only a receipt. Nothing reaches a board without the teacher's explicit button.
+                stage="APP_START";
+                var version=generatedApps.start(teacher,room,reserved.id(),"edit_app".equals(dialogue.mode()),dialogue.text(),question,history,previousAppVersion);
+                boolean german=!question.matches("(?su).*\\p{IsCyrillic}.*");
+                String receipt=german?"Ich bereite die interaktive App vor. Das dauert meist ein bis zwei Minuten. Die Vorschau erscheint hier."
+                    :"Готовлю интерактивное приложение. Обычно это занимает одну-две минуты. Предпросмотр появится здесь.";
+                stage="STORE";
+                return store.complete(teacher,room.getId(),reserved.id(),reserved.attemptId(),"app",receipt,transcript,null,null,0,0,null,null,
+                    mapper.writeValueAsString(new Content("app",receipt,null,List.of(),null,Map.of("versionId",version.id().toString()))));
             }
             int pdfCount=requestedCount(question,previousCount(previousContent,"worksheet"),5),
                 interactiveCount=requestedCount(question,previousCount(previousContent,"interactive"),1);

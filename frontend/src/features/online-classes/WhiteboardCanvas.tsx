@@ -3,6 +3,8 @@ import { flushSync } from 'react-dom';
 import { drawInteractive, type InteractiveSpec } from './interactiveTemplates';
 import { InteractiveTemplate } from './InteractiveTemplate';
 import {
+  type ReactNode,
+  Fragment,
   forwardRef,
   useCallback,
   useEffect,
@@ -114,6 +116,8 @@ export interface RemoteLaser {
 interface Props {
   shapes: RenderableShape[];
   onInteractiveCommit?: (operationId:string,spec:InteractiveSpec,revision:string)=>Promise<string|undefined>;
+  /** Renders a generated app over the page. The canvas only supplies its on-screen rectangle. */
+  renderApp?: (entry: RenderableShape, rect: { left:number; top:number; width:number; height:number; unitX:number; unitY:number }, readOnly: boolean) => ReactNode;
   tool: Tool;
   color: string;
   strokeWidth: number;
@@ -187,6 +191,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   {
     shapes,
     onInteractiveCommit,
+    renderApp,
     tool,
     color,
     strokeWidth,
@@ -1644,6 +1649,13 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
           <InteractiveTemplate spec={shape.interactive!} revision={entry.interactionRevision??entry.operationId} disabled={effectiveReadOnly}
             onCommit={(spec,revision)=>onInteractiveCommit(entry.operationId,spec,revision)}/>
         </div>;
+      })}
+
+      {!projection && renderApp && shapes.filter(entry=>entry.shape.kind==='app' && entry.shape.app).map(entry=>{
+        const shape=entry.shape,origin=toPixels({x:shape.x??0,y:shape.y??0},sceneViewport,sceneAspect);
+        const unitX=backgroundBox.width*view.zoom*documentScaleX,unitY=backgroundBox.height*view.zoom*documentScaleY;
+        return <Fragment key={entry.operationId}>{renderApp(entry,{left:origin.x*view.zoom*documentScaleX+view.panX*documentScaleX,
+          top:origin.y*view.zoom*documentScaleY+view.panY*documentScaleY,width:(shape.w??0)*unitX,height:(shape.h??0)*unitY,unitX,unitY},effectiveReadOnly)}</Fragment>;
       })}
 
       {projectionError && <div className="whiteboard__ink-save-alert" role="alert" data-tablet-no-ink=""

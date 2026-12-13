@@ -136,6 +136,7 @@ public class OnlineClassAnnotationService {
         String payload = validator.validate(request.operationType(), request.payload());
         validateTeacherTranslation(document,request,host,payload);
         validateInteraction(document,request,host,payload);
+        validateGeneratedApp(classId,document,request,host,payload);
         long sequence = document.nextRevision();
 
         OnlineClassAnnotationEvent event = eventRepository.save(
@@ -173,8 +174,12 @@ public class OnlineClassAnnotationService {
             // Ordinary UPDATEs cannot replace a template and bypass its revision check.
             if(request.operationType()==AnnotationOperationType.UPDATE && next.get("targetOperationId") instanceof String id) {
                 try { eventRepository.findByDocumentIdAndOperationId(document.getId(),UUID.fromString(id)).ifPresent(original -> {
-                    if("interactive".equals(InteractiveTemplateSpec.payload(original.getPayload()).get("kind")))
+                    Object originalKind=InteractiveTemplateSpec.payload(original.getPayload()).get("kind");
+                    if("interactive".equals(originalKind))
                         throw new ConflictException("Interactive template requires an interactive update");
+                    // The same rule for generated apps: only a checked app update may replace their state.
+                    if("app".equals(originalKind) && !"app".equals(next.get("kind")))
+                        throw new ConflictException("Generated app requires an app update");
                 }); } catch(IllegalArgumentException ex) { throw new ConflictException("Invalid update target"); }
             }
             return;
@@ -208,6 +213,62 @@ public class OnlineClassAnnotationService {
         }
         if(!visible || !revision.toString().equals(next.get("baseOperationId")))
             throw new ConflictException("Interactive template changed; reopen it to use the current state");
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private KolinGeneratedAppStore generatedApps;
+
+    /**
+     * A generated app on a board is a reference to an immutable version plus small state.
+     * Creation is host-only and needs a version that passed its checks in this class. Updates may change
+     * state within the version's declared schema, and only on top of the latest accepted revision.
+     * Moving or resizing the frame is host-only. The version id can never change, so neither can the code.
+     */
+    private void validateGeneratedApp(UUID classId,OnlineClassAnnotationDocument document,AnnotationOperationRequest request,boolean host,String payload) {
+        var next=InteractiveTemplateSpec.payload(payload);
+        if(!"app".equals(next.get("kind"))) return;
+        if(generatedApps==null || document.getTargetType()!=AnnotationTargetType.WHITEBOARD
+                || !(PersonalBoard.isWorkbook(document.getTargetId()) || "board-1".equals(document.getTargetId())))
+            throw new ConflictException("Generated apps require a workbook board");
+        UUID versionId=KolinGeneratedAppSpec.versionId(next);
+        var version=generatedApps.find(versionId).filter(candidate->candidate.classId().equals(classId) && candidate.usable())
+                .orElseThrow(()->new ConflictException("Generated app version is not available"));
+        var source=InteractiveTemplateSpec.payload(version.sourceJson());
+        KolinGeneratedAppSpec.validateState(KolinGeneratedAppSpec.schemaOf(source),KolinGeneratedAppSpec.stateOf(next));
+        if(request.operationType()==AnnotationOperationType.ADD) {
+            if(!host) throw new ResourceNotFoundException("Annotation document not found");
+            return;
+        }
+        UUID target=UUID.fromString((String)next.get("targetOperationId"));
+        var original=eventRepository.findByDocumentIdAndOperationId(document.getId(),target).orElseThrow(() -> new ConflictException("Generated app not found"));
+        var initial=InteractiveTemplateSpec.payload(original.getPayload());
+        if(original.getOperationType()!=AnnotationOperationType.ADD || !"app".equals(initial.get("kind"))
+                || !versionId.equals(KolinGeneratedAppSpec.versionId(initial)))
+            throw new ConflictException("Generated app not found");
+        var events=eventRepository.findAllByDocumentIdOrderBySequenceAsc(document.getId());
+        if(events.size()>=MAX_REPLAY_OPERATIONS) throw new ConflictException("Please add the app to a new page");
+        UUID revision=target; boolean visible=false,undone=false; var current=initial;
+        for(var event:events) {
+            if(event.getOperationId().equals(target)) visible=true;
+            var data=InteractiveTemplateSpec.payload(event.getPayload());
+            boolean own=event.getLayerOwner().getId().equals(original.getLayerOwner().getId());
+            if(event.getOperationType()==AnnotationOperationType.CLEAR_ALL) { visible=false;undone=false; }
+            if(event.getOperationType()==AnnotationOperationType.CLEAR_LAYER && own) visible=false;
+            if(target.toString().equals(data.get("targetOperationId"))) {
+                if(event.getOperationType()==AnnotationOperationType.UNDO && own && visible) { visible=false;undone=true; }
+                if(event.getOperationType()==AnnotationOperationType.REDO && own && undone) { visible=true;undone=false; }
+                if(event.getOperationType()==AnnotationOperationType.UPDATE && visible) { revision=event.getOperationId();current=data; }
+            }
+        }
+        if(!visible || !revision.toString().equals(next.get("baseOperationId")))
+            throw new ConflictException("Generated app changed; use the current state");
+        if(!host && !KolinGeneratedAppSpec.sameFrame(current,next))
+            throw new ConflictException("Only the teacher can move or resize the app");
+    }
+
+    /** Same rule the annotation endpoints apply, for services that hand out material placed on a board. */
+    public boolean canAccess(AuthenticatedUser caller, OnlineClass onlineClass, String targetId) {
+        return canAccessBoard(caller, onlineClass, targetId);
     }
 
     /**

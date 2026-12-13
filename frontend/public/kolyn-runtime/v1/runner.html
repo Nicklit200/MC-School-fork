@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<!-- Backstop only. The response header carries the full policy, including the sandbox directive. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; worker-src blob:">
+<meta name="referrer" content="no-referrer">
+<title>Kolyn app runtime</title>
+<link rel="stylesheet" href="base.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="lib/acorn.js"></script>
+<script src="runner.js"></script>
+</body>
+</html>

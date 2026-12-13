@@ -92,3 +92,15 @@ Every version I first guessed was wrong (`livekit-agents` 1.2.19 vs. the actual
   AWS type reaches application services.
 - Used for S3-compatible storage generally (AWS S3, Cloudflare R2, MinIO) via
   path-style addressing and an endpoint override.
+
+## Kolyn generated-app runtime (`frontend/public/kolyn-runtime/v1/lib`)
+
+Verified against the npm registry on 2026-12-13. Pinned exactly in
+`frontend/package.json`, copied by `frontend/scripts/sync-kolyn-runtime.mjs` and
+recorded with SHA-256 in `lib/manifest.json`. Served from the school host only.
+
+| Package | Version | Licence | Reuse scope |
+|---|---|---|---|
+| `three` | 0.171.0 | MIT | 3D scenes inside the sandboxed runtime |
+| `katex` | 0.19.1 | MIT (code), SIL OFL 1.1 (fonts) | formulas inside the sandboxed runtime |
+| `acorn` | 8.14.0 | MIT | parsing generated JavaScript for the loop guard |

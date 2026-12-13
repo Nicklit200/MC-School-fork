@@ -16,8 +16,9 @@ function failureCode(error: unknown): KolinFailureCode | null {
 
 export interface KolinMessage extends KolinHistoryMessage {
   id: string;
-  type: 'text' | 'worksheet' | 'interactive' | 'materials';
+  type: 'text' | 'worksheet' | 'interactive' | 'materials' | 'app';
   status: 'complete' | 'pending' | 'failed';
+  app?: { versionId: string };
   transcriptContext?: KolinTranscriptContext;
   worksheet?: KolinWorksheet;
   materials?: KolinWorksheet[];
@@ -111,11 +112,14 @@ export function useKolinChat(classId: string, teacherId: string, enabled: boolea
       if (latest.current !== token) return;
       const args = [classId, submission.text, submission.history, submission.context, submission.requestId ?? submission.messageId] as const;
       const result = submission.boardReview ? await kolinApi.send(...args, submission.boardReview) : await kolinApi.send(...args);
-      if (result.type !== 'text' && result.type !== 'worksheet' && result.type !== 'interactive' && result.type !== 'materials' || typeof result.text !== 'string'
+      if (result.type !== 'text' && result.type !== 'worksheet' && result.type !== 'interactive' && result.type !== 'materials' && result.type !== 'app' || typeof result.text !== 'string'
           || result.type === 'text' && !result.text.trim()) throw new Error('Empty response');
-      const worksheet = result.type !== 'text' ? parseKolinWorksheet(result.worksheet) : undefined;
+      const app = result.type === 'app' && typeof result.app?.versionId === 'string' && /^[0-9a-f-]{36}$/i.test(result.app.versionId)
+        ? { versionId: result.app.versionId } : undefined;
+      if (result.type === 'app' && !app) throw new Error('Invalid app receipt');
+      const worksheet = result.type !== 'text' && result.type !== 'app' ? parseKolinWorksheet(result.worksheet) : undefined;
       const materials = result.type === 'materials' ? parseKolinMaterials(result.materials) : undefined;
-      if (result.type === 'materials' ? !materials : result.type !== 'text' && !worksheet) throw new Error('Invalid worksheet');
+      if (result.type === 'materials' ? !materials : result.type !== 'text' && result.type !== 'app' && !worksheet) throw new Error('Invalid worksheet');
       const transcriptContext = parseKolinTranscriptContext(result.transcriptContext);
       const snapshot = submission.boardReview, board = result.boardContext;
       const boardContext = snapshot && board && board.studentId === snapshot.studentId && board.boardId === snapshot.boardId
@@ -131,6 +135,7 @@ export function useKolinChat(classId: string, teacherId: string, enabled: boolea
           : index < current.messages.length - 4 ? { ...message, boardPreview: undefined, boardPreviews: undefined } : message),
           { id: crypto.randomUUID(), role: 'assistant', type: result.type, text: result.text, status: 'complete',
             ...(worksheet ? { worksheet } : {}),
+            ...(app ? { app } : {}),
             ...(materials ? { materials } : {}),
             ...(boardContext ? { boardContext, boardPreview: snapshot!.imageDataUrl,
               boardPreviews: [{ pageNumber: snapshot!.pageNumber, imageDataUrl: snapshot!.imageDataUrl }, ...snapshot!.additionalPages]

@@ -1,9 +1,11 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+// @ts-ignore plain module shared with the e2e servers
+import { kolynRuntimePlugin } from './kolynRuntimeHeaders.mjs';
 
 // Dev server runs on 5173 (allowed by the backend CORS defaults).
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), kolynRuntimePlugin()],
   server: {
     port: 5173,
   },

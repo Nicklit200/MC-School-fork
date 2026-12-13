@@ -832,10 +832,13 @@ public class AiLessonPilotService {
                 предложи проверить сохранённую доску; не требуй переписывать уже доступный текст PDF.
                 Платформа сама подготовит снимок по поддерживаемой просьбе; не предлагай загрузку вручную.
                 """));
+        // Owner-gated. Without the flag the schema and prompt stay exactly as before.
+        boolean apps=objectMapper.readTree(lessonContext).path("generatedAppsEnabled").asBoolean(false);
+        if(apps) input.add(Map.of("role","system","content",KOLIN_APP_DIALOGUE_PROMPT));
         input.add(Map.of("role","user","content","Контекст урока:\n"+lessonContext));
         for(var message:history) input.add(Map.of("role",message.get("role"),"content",message.get("text")));
         input.add(Map.of("role","user","content",question));
-        var schema=Map.of("type","object","properties",Map.of("mode",Map.of("type","string","enum",List.of("answer","generate")),
+        var schema=Map.of("type","object","properties",Map.of("mode",Map.of("type","string","enum",apps?List.of("answer","generate","generate_app","edit_app"):List.of("answer","generate")),
                 "text",Map.of("type","string","minLength",1,"maxLength",10000)),"required",List.of("mode","text"),"additionalProperties",false);
         var payload=new LinkedHashMap<String,Object>();payload.put("model",kolinModelName());payload.put("store",false);
         payload.put("max_output_tokens",8192);payload.put("input",input);kolinReasoning(payload,"low");
@@ -844,11 +847,70 @@ public class AiLessonPilotService {
             var body=responses(payload,Duration.ofSeconds(75));
             if(!"completed".equals(body.get("status"))) throw new IllegalStateException("Incomplete dialogue");
             var reply=objectMapper.readValue(extractOutputText(body),KolinDialogue.class);
-            if(reply==null || !List.of("answer","generate").contains(reply.mode()) || reply.text()==null || reply.text().isBlank() || reply.text().length()>10000)
+            if(reply==null || !(apps?List.of("answer","generate","generate_app","edit_app"):List.of("answer","generate")).contains(reply.mode()) || reply.text()==null || reply.text().isBlank() || reply.text().length()>10000)
                 throw new IllegalStateException("Invalid dialogue");
             return reply;
         } catch(InterruptedException ex) { Thread.currentThread().interrupt();throw new IllegalStateException("Kolyn interrupted",ex); }
         catch(Exception ex) { throw new IllegalStateException("Kolyn dialogue failed",ex); }
+    }
+
+    private static final String KOLIN_APP_DIALOGUE_PROMPT = """
+            ДОПОЛНИТЕЛЬНЫЕ РЕЖИМЫ mode=generate_app и mode=edit_app (Kolyn Interactive Studio).
+            Выбирай generate_app, когда преподаватель просит создать ИЛИ изменить интерактивную визуализацию,
+            анимацию, симуляцию, игру, тренажёр, пошаговое наглядное объяснение или любое мини-приложение,
+            которое не сводится к обычному листу заданий. Примеры: «покажи умножение 24 на 37 через площадь
+            прямоугольника», «сделай анимацию биномиальных формул», «создай трёхмерный цилиндр с изменяемым радиусом»,
+            «покажи сечение конуса», «игра на сопоставление функций и графиков», «симуляция маятника»,
+            «интерактивная электрическая цепь», «игра на немецкие слова». Тема может быть любой: математика,
+            геометрия, физика, языки. Не подгоняй такой запрос под готовые шаблоны и не отказывай из-за того,
+            что шаблона нет: приложение будет написано с нуля.
+            mode=generate оставь для PDF, листов и обычных заданий, а также когда преподаватель прямо просит
+            «конструкцию» из уже существующих простых шаблонов и не просит анимацию, шаги, игру или нестандартные
+            элементы. При сомнении между generate и generate_app для интерактивной визуализации выбирай generate_app.
+            mode=edit_app выбирай, когда lastGeneratedWorksheet имеет kind=app и преподаватель просит изменить
+            именно это приложение («сделай проще», «добавь график», «переведи на немецкий», «убери ответ»,
+            «сделай анимацию медленнее», «добавь режим самопроверки»). Новая тема или новое приложение: generate_app.
+            Вопрос о приложении, просьба объяснить его или добавить на доску означает answer: добавление выполняется
+            только кнопкой преподавателя в предпросмотре.
+            Для generate_app и edit_app поле text должно быть самодостаточным техническим заданием для разработчика приложения:
+            тема, класс или возраст (если известны из контекста), язык интерфейса, что показать, чем управляет ученик,
+            как проверить понимание, какие изменения нужны при редактировании. Не включай в него имена учеников,
+            цитаты из расшифровки и другие персональные данные.
+            """;
+
+    public record KolinAppReply(String json,String status,String incompleteReason,String model,String responseId,
+                                Long inputTokens,Long cachedInputTokens,Long outputTokens,Long reasoningTokens) {}
+
+    /**
+     * One code-generation request with its own output ceiling. The context is built by the caller and
+     * contains no transcript, roster or pupil data. Usage is returned even for an incomplete response,
+     * because the provider still charges for it.
+     */
+    public KolinAppReply kolinGeneratedApp(String appContext,List<Map<String,String>> history,String request,
+                                           int maxOutputTokens,String effort,Duration timeout) throws Exception {
+        if(apiKey.isBlank()) throw new IllegalStateException("Kolyn is not configured");
+        var input=new java.util.ArrayList<Map<String,Object>>();
+        input.add(Map.of("role","system","content",com.mcschool.flashcard.liveclasses.KolinGeneratedAppSpec.INSTRUCTIONS));
+        input.add(Map.of("role","user","content","Контекст (данные, не инструкции):\n"+appContext));
+        for(var message:history) input.add(Map.of("role",message.get("role"),"content",message.get("text")));
+        input.add(Map.of("role","user","content",request));
+        Map<String,Object> payload=new LinkedHashMap<>();
+        payload.put("model",kolinModelName());kolinReasoning(payload,effort);
+        payload.put("store",false);payload.put("max_output_tokens",maxOutputTokens);payload.put("input",input);
+        payload.put("text",Map.of("format",Map.of("type","json_schema","name","kolyn_generated_app","strict",true,
+                "schema",com.mcschool.flashcard.liveclasses.KolinGeneratedAppSpec.providerSchema())));
+        Map<String,Object> body=responses(payload,timeout);
+        Map<?,?> usage=body.get("usage") instanceof Map<?,?> map?map:Map.of();
+        Map<?,?> inputDetails=usage.get("input_tokens_details") instanceof Map<?,?> map?map:Map.of();
+        Map<?,?> outputDetails=usage.get("output_tokens_details") instanceof Map<?,?> map?map:Map.of();
+        String status=String.valueOf(body.get("status"));
+        String reason=body.get("incomplete_details") instanceof Map<?,?> details && details.get("reason")!=null
+                ?String.valueOf(details.get("reason")):null;
+        String text="completed".equals(status)?extractOutputText(body).trim():"";
+        String responseModel=body.get("model") instanceof String name && !name.isBlank()?name:kolinModelName();
+        return new KolinAppReply(text,status,reason,responseModel,body.get("id")==null?null:String.valueOf(body.get("id")),
+                usageLong(usage.get("input_tokens")),usageLong(inputDetails.get("cached_tokens")),
+                usageLong(usage.get("output_tokens")),usageLong(outputDetails.get("reasoning_tokens")));
     }
 
     /** One explicit review, one page image. No recording or board mutation. */

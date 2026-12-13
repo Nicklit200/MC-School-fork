@@ -33,6 +33,79 @@ class KolinTaskServiceTest {
         when(ai.kolinDialogue(anyString(),anyList(),anyString())).thenReturn(new AiLessonPilotService.KolinDialogue("generate","Задания"));
     }
 
+    private KolinGeneratedAppService studio(boolean enabled) {
+        var apps=mock(KolinGeneratedAppService.class);
+        when(apps.enabledFor(host)).thenReturn(enabled);
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"generatedApps",apps);
+        return apps;
+    }
+    private static KolinGeneratedAppStore.Version version(UUID id) {
+        return new KolinGeneratedAppStore.Version(id,UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),1,null,null,"GENERATING","CREATE","q",0,"1",
+                null,null,null,null,null,null,null,Instant.now());
+    }
+
+    @Test void aFreeFormInteractiveRequestStartsAGeneratedAppInsteadOfATemplate() throws Exception {
+        reserve();
+        var apps=studio(true); UUID versionId=UUID.randomUUID();
+        String question="Создай интерактивную анимацию, которая объясняет, почему площадь круга равна πr²";
+        when(ai.kolinDialogue(anyString(),anyList(),anyString())).thenReturn(new AiLessonPilotService.KolinDialogue("generate_app","Круг режется на секторы, ученик меняет их число"));
+        when(apps.start(eq(host),eq(room),eq(artifact),eq(false),anyString(),eq(question),anyList(),isNull())).thenReturn(version(versionId));
+        send(question);
+        var context=org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(ai).kolinDialogue(context.capture(),anyList(),eq(question));
+        assertThat(context.getValue()).contains("\"generatedAppsEnabled\":true");
+        verify(apps).start(eq(host),eq(room),eq(artifact),eq(false),eq("Круг режется на секторы, ученик меняет их число"),eq(question),anyList(),isNull());
+        verify(ai,never()).kolinStructuredReply(anyString(),anyList(),anyString());
+        verifyNoInteractions(renderer);
+        // Only a receipt is stored: the reply never puts anything on a board.
+        verify(store).complete(eq(host),eq(room.getId()),eq(artifact),eq(attempt),eq("app"),contains("Предпросмотр"),eq(metadata),
+                isNull(),isNull(),eq(0),eq(0),isNull(),isNull(),contains(versionId.toString()));
+    }
+
+    @Test void anEditRequestContinuesThePreviousAppAndTheChatModelNeverSeesItsSource() throws Exception {
+        reserve();
+        var apps=studio(true); UUID previous=UUID.randomUUID(),next=UUID.randomUUID();
+        when(store.previousDraft(host,room.getId())).thenReturn(mapper.writeValueAsString(
+                new KolinTaskService.Content("app","receipt",null,List.of(),null,Map.of("versionId",previous.toString()))));
+        when(apps.draftSummary(previous)).thenReturn(Map.of("kind","app","title","Площадь круга","status","VALID"));
+        when(ai.kolinDialogue(anyString(),anyList(),anyString())).thenReturn(new AiLessonPilotService.KolinDialogue("edit_app","Сделать анимацию медленнее"));
+        when(apps.start(eq(host),eq(room),eq(artifact),eq(true),anyString(),anyString(),anyList(),eq(previous))).thenReturn(version(next));
+        send("Сделай анимацию медленнее");
+        var context=org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(ai).kolinDialogue(context.capture(),anyList(),anyString());
+        assertThat(context.getValue()).contains("Площадь круга").doesNotContain("versionId");
+        verify(apps).start(eq(host),eq(room),eq(artifact),eq(true),eq("Сделать анимацию медленнее"),eq("Сделай анимацию медленнее"),anyList(),eq(previous));
+    }
+
+    @Test void anInteractiveExplanationRequestIsRoutedByTheDialogueNotByTheTextShortcut() throws Exception {
+        reserve();
+        var apps=studio(true);
+        when(ai.kolinDialogue(anyString(),anyList(),anyString())).thenReturn(new AiLessonPilotService.KolinDialogue("generate_app","Проценты через цену товара"));
+        when(apps.start(any(),any(),any(),anyBoolean(),anyString(),anyString(),anyList(),any())).thenReturn(version(UUID.randomUUID()));
+        send("Объясни проценты интерактивно через цену товара");
+        verify(ai,never()).kolinReply(anyString(),anyList(),anyString());
+        verify(apps).start(any(),any(),any(),eq(false),anyString(),anyString(),anyList(),isNull());
+    }
+
+    @Test void teachersOutsideTheFeatureFlagKeepExactlyThePreviousKolyn() throws Exception {
+        reserve();
+        var apps=studio(false);
+        when(ai.kolinDialogue(anyString(),anyList(),anyString())).thenReturn(new AiLessonPilotService.KolinDialogue("answer","Обычный ответ"));
+        send("Создай интерактивную анимацию про площадь круга");
+        var context=org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(ai).kolinDialogue(context.capture(),anyList(),anyString());
+        assertThat(context.getValue()).doesNotContain("generatedAppsEnabled");
+        verify(apps,never()).start(any(),any(),any(),anyBoolean(),anyString(),anyString(),anyList(),any());
+        verify(store).complete(eq(host),eq(room.getId()),eq(artifact),eq(attempt),eq("text"),eq("Обычный ответ"),eq(metadata),
+                isNull(),isNull(),eq(0),eq(0),isNull(),isNull());
+        // The explanation shortcut is unchanged for them as well.
+        clearInvocations(ai);
+        when(ai.kolinReply(anyString(),anyList(),anyString())).thenReturn("Текст");
+        send("Объясни проценты интерактивно");
+        verify(ai).kolinReply(anyString(),anyList(),anyString());
+        verify(ai,never()).kolinDialogue(anyString(),anyList(),anyString());
+    }
+
     @Test void ordinaryQuestionsNeverEnterTheWorksheetGenerator() throws Exception {
         reserve();
         when(ai.kolinDialogue(anyString(),anyList(),anyString())).thenReturn(new AiLessonPilotService.KolinDialogue("answer","Для Abitur это лишь разминка. Вот как оценить сложность."));

@@ -319,7 +319,7 @@ export function useAnnotationBoard({
   const moveShape = useCallback(
     (operationId: string, shape: Shape) => {
       const entry = shapes.find((item) => item.operationId === operationId);
-      if (!entry || entry.shape.kind === 'interactive') return;
+      if (!entry || entry.shape.kind === 'interactive' || entry.shape.kind === 'app') return;
       if (entry.layerOwnerId === actorId)
         return submit('UPDATE', JSON.stringify({ ...shape, targetOperationId: operationId }));
       if (!isHost) return;
@@ -336,6 +336,16 @@ export function useAnnotationBoard({
     const id=newId();
     const saved=await submit('UPDATE',JSON.stringify({...entry.shape,interactive:spec,targetOperationId:operationId,baseOperationId}),id);
     await refreshInteractionRef.current?.();
+    return saved?id:undefined;
+  },[shapes,submit]);
+  /** State or frame change of a generated app. The server checks version, schema, rights and revision. */
+  const interactApp = useCallback(async (operationId:string,shape:Shape,baseOperationId:string) => {
+    const entry=shapes.find(item=>item.operationId===operationId);
+    if(!entry || entry.shape.kind!=='app' || shape.kind!=='app') return;
+    const id=newId();
+    const saved=await submit('UPDATE',JSON.stringify({kind:'app',x:shape.x,y:shape.y,w:shape.w,h:shape.h,app:shape.app,targetOperationId:operationId,baseOperationId}),id);
+    // A refusal usually means a peer was first: fetch what they saved so the caller can rebase.
+    if(!saved) await refreshInteractionRef.current?.();
     return saved?id:undefined;
   },[shapes,submit]);
   const refreshInteractionRef=useRef<(()=>Promise<void>)|null>(null);
@@ -372,6 +382,7 @@ export function useAnnotationBoard({
   refreshInteractionRef.current=refresh;
   return {
     interact,
+    interactApp,
     document,
     shapes,
     confirmedStrokeIds,

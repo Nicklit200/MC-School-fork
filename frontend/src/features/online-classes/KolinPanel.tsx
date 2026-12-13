@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n/I18nContext';
 import type { KolinContext, KolinTranscriptContext } from '../../api/kolin';
 import type { KolinFailureCode, useKolinChat } from './useKolinChat';
 import { KolinWorksheetCard } from './KolinWorksheetCard';
+import { KolinAppCard } from './generatedApp/KolinAppCard';
 import { KolinReviewCard } from './KolinReviewCard';
 import { KolinRichText } from './KolinRichText';
 import { SavedPageAnalysis } from './SavedPageAnalysis';
@@ -115,7 +116,7 @@ export function KolinPanel({ chat, context, currentStudentName, allStudentsOverv
             : 'Когда вы задаёте вопрос, я использую сохранённую расшифровку этого урока. Автоматических подсказок нет.'}</p>
         <p>{de ? 'Zum Beispiel: Prüfe Melissas Aufgaben 7 und 8. Ich suche auf ihren gespeicherten Heftseiten.'
           : 'Например: «Проверь задания 7 и 8 у Мелиссы». Найду их на сохранённых страницах её тетради.'}</p></li>}
-      {chat.messages.map(message => <li key={message.id} className={`kolin-panel__message kolin-panel__message--${message.role}`}
+      {chat.messages.map((message, index) => <li key={message.id} className={`kolin-panel__message kolin-panel__message--${message.role}`}
         data-role={message.role} data-message-type={message.type}>
         <span className="kolin-panel__speaker">{message.role === 'assistant' ? 'Kolyn' : de ? 'Sie' : 'Вы'}</span>
         {message.text && (message.role === 'assistant' ? <KolinRichText text={message.text} /> : <p>{message.text}</p>)}
@@ -124,6 +125,8 @@ export function KolinPanel({ chat, context, currentStudentName, allStudentsOverv
           <KolinWorksheetCard key={worksheet.id} classId={chat.classId} worksheet={worksheet}
             appendStatus={message.materials ? message.materialAppendStatus?.[worksheet.id] : message.appendStatus} de={de}
             onAdd={() => void chat.appendWorksheet(worksheet.id)} />)}
+        {message.role === 'assistant' && message.app && <KolinAppCard classId={chat.classId} versionId={message.app.versionId} de={de}
+          superseded={chat.messages.slice(index + 1).some(later => later.app)} />}
         {message.role === 'assistant' && message.transcriptContext && <TranscriptContextNote context={message.transcriptContext} de={de} />}
       </li>)}
       {/* Shown where the teacher is looking while speaking; the live status below stays the one announced. */}

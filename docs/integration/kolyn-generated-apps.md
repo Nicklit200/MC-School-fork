@@ -1,0 +1,87 @@
+# Kolyn Interactive Studio: generated apps
+
+Kolyn can write a complete interactive mini app (HTML, CSS, JavaScript, SVG, Canvas, WebGL) for a free-form teacher request. There is no template behind it: the model designs the explanation, the controls and the logic. The older PDF and interactive-construction formats are unchanged.
+
+The feature is behind a flag and is on only for the school owner by default.
+
+## Flow
+
+1. The teacher writes or dictates a request. The existing single dialogue call (`AiLessonPilotService.kolinDialogue`) decides between text, PDF, a built-in construction and, when the flag is on for this teacher, `generate_app` or `edit_app`. No separate classification request exists.
+2. `KolinGeneratedAppService.start` stores a `GENERATING` version and runs one separate provider call (`kolinGeneratedApp`) on a bounded executor with its own output limit. The chat reply has type `app` and carries only the version id.
+3. The server checks the structured result (`KolinGeneratedAppSpec`): sizes, allowed libraries, state schema, initial state against the schema, required selectors, and a short list of static lints. A failure is sent back to the model with the diagnostics, at most `MAX_REPAIRS = 2` times.
+4. The teacher's browser starts the app in the sandbox off screen (`validate.ts`) and reports the result: boot, runtime errors, loop guard, heartbeat, required elements, visible content, layout overflow, navigation attempts. A failure triggers the same bounded repair. After the limit the version is `INVALID` or `FAILED` and the teacher sees a plain message.
+5. Only a `VALID` version shows **Open**, **Add to [pupil]**, **To the shared board** and **Do not add**. Nothing is added without that click. Technical validation says nothing about mathematical or teaching quality; the teacher's review is the gate.
+6. `place` appends one blank A4 page to the chosen workbook and writes one annotation `ADD` of kind `app`. The operation id is derived from version, target and request id, so repeated or concurrent confirmations create one object.
+7. Editing ("make it simpler", "switch to German") creates a new version of the same app. The model receives the previous source. A stored version never changes: a database trigger rejects updates of source columns.
+
+## Storage (V144)
+
+| Table | Content |
+|---|---|
+| `kolyn_generated_apps` | app id, class, author, title |
+| `kolyn_generated_app_versions` | version number, runtime version, libraries, html/css/js, SHA-256, initial state, state schema, checks, validation status and report, parent version, edit request, generation metadata |
+| `kolyn_generated_app_placements` | version, target workbook, page, annotation operation id |
+| `kolyn_generated_app_usage_events` | per provider call: purpose, model, tokens (input, cached, output, reasoning), estimated cost, duration, outcome and failure reason |
+
+The board log stores only `{kind:"app", x, y, w, h, app:{versionId, state}}`. Source code is fetched once per version from `GET /api/v1/online-classes/{classId}/generated-apps/versions/{versionId}/source` by class participants, and is cached in memory.
+
+## Sandbox
+
+Generated code is untrusted. It never runs in the React app or on the server.
+
+- The app runs in `<iframe sandbox="allow-scripts">` that loads the static page `/kolyn-runtime/v1/runner.html`. Without `allow-same-origin` the frame has an opaque origin: no cookies, no `localStorage`, no access to the parent DOM, no service worker, no same-origin requests with credentials.
+- The response for `/kolyn-runtime/` carries its own CSP: `sandbox allow-scripts; default-src 'none'; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'`, scripts, styles and fonts only from the school host, images and media only `data:`/`blob:`. `fetch`, XHR, WebSocket, beacons, remote images, scripts and styles are all refused by the browser. The page also refuses to start when it is not inside an opaque-origin frame.
+- `Permissions-Policy` and the frame `allow` attribute deny camera, microphone, geolocation, clipboard, display capture, payment, USB, sensors and fullscreen. Popups, form submission, downloads and top navigation are not granted by the sandbox.
+- Libraries are vendored and pinned (`three` 0.171.0, `katex` 0.19.1, `acorn` 8.14.0). `scripts/sync-kolyn-runtime.mjs` copies them from `node_modules` and writes `lib/manifest.json` with SHA-256; a unit test fails when files and manifest disagree. Nothing loads from a CDN.
+- Host and app talk only over a private `MessageChannel` (protocol 1). The port is handed to the frame once, after checking `event.source`. Every message from the app is parsed by `parseRunnerMessage`: unknown types are dropped, state is checked against the stored schema, text is truncated, snapshots must be PNG/JPEG data URLs. The host accepts at most 40 messages a second and the runtime throttles state to one message per 80 ms.
+- The app receives: its own source, the current state, a read-only flag and the interface language. It receives no names, ids, transcripts or tokens.
+- Hang handling: user code is rewritten with an AST pass so every loop calls a guard that throws after 2 s in one synchronous run; a heartbeat lets the host detect a frozen frame and replace it with a "restart" panel; heavy work can use `Mindcrafti.compute`, which runs in a Worker the host can terminate. A second `load` of the frame (self navigation) stops the app.
+
+API available to generated code: `Mindcrafti.root`, `Mindcrafti.state.get/set/subscribe/reset`, `Mindcrafti.reportResult`, `Mindcrafti.compute`, `Mindcrafti.readOnly`, `Mindcrafti.language`, and the globals `THREE` and `katex` when requested.
+
+## Sync
+
+State changes travel as annotation `UPDATE` operations with `targetOperationId` and `baseOperationId`. `OnlineClassAnnotationService.validateGeneratedApp` enforces:
+
+- the version is `VALID` and belongs to this class;
+- `ADD` and any change of position or size only by the host;
+- an update keeps the same `versionId`, so state traffic cannot swap or change source;
+- the state matches the stored schema (types, ranges, size);
+- the base revision is the current one, otherwise the update is refused.
+
+The client (`BoardApp`) debounces commits, slows down after a burst, rebases its own changed keys on top of a newer remote state and adopts the server state after repeated refusals. Remote state is applied without being echoed back. On reconnect the folded board log restores the latest state. No AI request is made after generation.
+
+## PDF export
+
+`exportBoardPdf` asks each app for a picture of its current state. The picture is drawn inside the sandbox (DOM, SVG, Canvas and WebGL with `preserveDrawingBuffer`) and returned as a PNG data URL. The host decodes it as an image and redraws it onto the page, so it is treated as an untrusted raster. If no picture arrives in time, the page shows a labelled placeholder with the app title. Sandbox flags are never relaxed for this.
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `KOLYN_GENERATED_APPS_TEACHER_IDS` | owner account id | comma separated teacher ids; `*` for everyone; empty or `off` disables |
+| `KOLYN_APP_MAX_OUTPUT_TOKENS` | 48000 | output limit of the code generation call |
+| `KOLYN_APP_REASONING_EFFORT` | medium | reasoning effort |
+| `KOLYN_APP_TIMEOUT_SECONDS` | 420 | provider timeout |
+| `KOLYN_APP_INPUT_PRICE_USD_PER_MILLION`, `KOLYN_APP_CACHED_INPUT_PRICE_USD_PER_MILLION`, `KOLYN_APP_OUTPUT_PRICE_USD_PER_MILLION` | page-analysis prices | cost estimate in the usage log |
+| `VITE_KOLYN_RUNTIME_ORIGIN` | empty | optional dedicated origin for the runtime |
+
+Limits: HTML 60 000, CSS 40 000, JS 120 000, total 200 000 characters; state 6000 characters, 40 fields, 600 nodes, depth 6, strings 500.
+
+## Tests
+
+- Backend: `KolinGeneratedAppSpecTest`, `KolinGeneratedAppIntegrationTest` (PostgreSQL), routing cases in `KolinTaskServiceTest`.
+- Frontend unit: `generatedApp/protocol.test.ts`, `fold.test.ts`, `runtime.test.ts`.
+- Browser: `npx playwright test --config=e2e/generated-apps.playwright.config.mjs` builds the app, serves it with the production headers and runs seven unrelated apps, hostile apps and a teacher/pupil pair against an in-memory server that mirrors the server rules.
+
+## Known limits
+
+- An iframe has no hard CPU or memory limit. The loop guard is best effort: it does not stop code hidden in strings passed to timers by name, extremely deep recursion or a very heavy single WebGL frame. On iPad Safari a frame usually shares the process with the page, so a heavy app can stall the lesson until the watchdog replaces it. This was not measured on a real iPad.
+- The runtime is served from a path on the school host. Isolation relies on the opaque origin of the sandbox and on the runtime CSP. A dedicated origin (`VITE_KOLYN_RUNTIME_ORIGIN` plus `frame-src` in the main CSP) is the recommended next hardening step.
+- CSP has no reliable directive for WebRTC in all browsers, and DNS prefetch is browser dependent. The app holds no secrets, so the realistic leak is the app's own state.
+- The sandbox check runs in the teacher's browser and its report is trusted as a teacher action.
+- The app result (`reportResult`) is shown locally and is not stored.
+- Snapshot fidelity: web fonts, CSS filters and some pseudo elements may differ from the screen. Kolyn page review sees a placeholder instead of the app.
+- Wheel and pinch gestures that start inside the app belong to the app, not to the board.
+- "Clear my layer" and "clear all" by the teacher also remove the app object.
+- Mindcrafti Teaching Intelligence is not connected yet. The hook exists: text in `KOLYN_TEACHING_METHODS` (empty by default, at most 8000 characters) is passed to the model as `teachingMethods` and the prompt tells it to build on those methods.

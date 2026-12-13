@@ -9,6 +9,7 @@ import type { InputMode } from './inputPolicy';
 import type { DocumentGesture } from './documentGesture';
 import type { PdfDoc } from './pdfDocument';
 import { useAnnotationBoard } from './useAnnotationBoard';
+import { LocalizedBoardApp } from './generatedApp/BoardApp';
 import { useClassEvents } from './useClassEvents';
 import { useHostUserId } from './useHostUserId';
 import { toLiveShape, useLiveStrokes } from './useLiveStrokes';
@@ -297,6 +298,8 @@ export const WhiteboardPageSurface = forwardRef<PageSurfaceHandle, WhiteboardPag
         ref={canvasRef}
         shapes={board.shapes}
         onInteractiveCommit={board.interact}
+        renderApp={(entry, rect, readOnly) => <LocalizedBoardApp classId={classId} entry={entry} rect={rect} readOnly={readOnly} isHost={isHost}
+          commit={board.interactApp} remove={id => void board.eraseShape(id)} />}
         pageKey={`${targetType}:${targetId}:${pageIndex}`}
         tool={tool}
         color={settings.color}

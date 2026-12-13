@@ -19,6 +19,7 @@ import { penOutline, strokeWidthPixels, tracePenOutline } from './freehand';
 import { shapeTextSizePx, textStyleFor } from './textStyles';
 import { A4_PORTRAIT_ASPECT } from './boardPaper';
 import { annotationPageCount } from './annotationPages';
+import { clearAppSnapshots, drawAppSnapshot, prepareAppSnapshots, readAppSnapshot } from './generatedApp/snapshot';
 
 /**
  * Konva is loaded when the first export runs, not with the board: most lessons
@@ -105,6 +106,18 @@ function renderPage(
     }
     group.cache(inkCache(entry.shape, viewport, aspect));
     marks.add(group);
+  }
+
+  // Generated apps sit above the ink on screen, so they are drawn last here as well.
+  const apps = shapes.filter(entry => entry.shape.kind === 'app' && entry.shape.app);
+  if (apps.length) {
+    const top = new Konva.Layer({ listening: false });
+    for (const { shape } of apps) {
+      const at = toPixels({ x: shape.x ?? 0, y: shape.y ?? 0 }, viewport, aspect);
+      top.add(new Konva.Shape({ sceneFunc: context => drawAppSnapshot(context._context, readAppSnapshot(shape), at.x, at.y,
+        (shape.w ?? 0) * box.width, (shape.h ?? 0) * box.height) }));
+    }
+    stage.add(top);
   }
 
   const dataUrl = stage.toDataURL({ mimeType: 'image/jpeg', quality: JPEG_QUALITY, pixelRatio: 1 });
@@ -246,10 +259,14 @@ export async function exportBoardPdf({
 
     const width = EXPORT_WIDTH;
     const height = Math.round(EXPORT_WIDTH / aspect);
-    const jpeg = renderPage(foldOperations(operations), width, height, aspect, background);
+    const folded = foldOperations(operations);
+    // Current state of each generated app as a static picture (the PDF is not interactive).
+    await prepareAppSnapshots(classId, folded.map(entry => entry.shape));
+    const jpeg = renderPage(folded, width, height, aspect, background);
     pages.push({ jpeg: dataUrlToBytes(jpeg), width, height });
   }
 
+  clearAppSnapshots();
   return new Blob([buildPdf(pages) as BlobPart], { type: 'application/pdf' });
 }
 

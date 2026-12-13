@@ -180,8 +180,17 @@ public class KolinWorksheetStore {
         if (room.getStatus()==OnlineClassStatus.ENDED || room.getStatus()==OnlineClassStatus.CANCELLED)
             throw new ConflictException("Lesson has ended; its workbook cannot be changed");
     }
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private KolinGeneratedAppStore generatedApps;
     private KolinChatService.Reply reply(KolinWorksheet row) {
         try {
+            if("app".equals(row.getResultType())) {
+                // Repairs add versions to the same receipt. The newest one is what the teacher's card follows.
+                var version=generatedApps==null?java.util.Optional.<KolinGeneratedAppStore.Version>empty():generatedApps.latestForWorksheet(row.getId());
+                return new KolinChatService.Reply("app",row.getReplyText(),
+                        mapper.readValue(row.getTranscriptMetadata(),KolinTranscriptContextService.Metadata.class),null,null)
+                        .withApp(version.map(value->java.util.Map.<String,Object>of("versionId",value.id().toString())).orElseThrow(this::missing));
+            }
             return new KolinChatService.Reply(row.getResultType(),row.getReplyText(),
                     mapper.readValue(row.getTranscriptMetadata(),KolinTranscriptContextService.Metadata.class),
                     java.util.List.of("worksheet","interactive").contains(row.getResultType()) ? metadata(row) : null,
