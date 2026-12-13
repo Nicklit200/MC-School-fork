@@ -519,6 +519,19 @@
             const points = [];
             for (const point of Array.isArray(item.points) ? item.points.slice(0, 40) : []) { const at = P(expr(point.x)(env), expr(point.y)(env)), x = X(at[0]), y = Y(at[1]); if (ok(x, y)) points.push(px(x) + ',' + px(y)); }
             if (points.length >= 2) out.push(`<polygon points="${points.join(' ')}" ${area} ${line}${fade}/>`);
+          } else if (item.type === 'area') {
+            // The region between a function and a base line: drawn by the engine, so it cannot end up on the wrong side.
+            const from = v('from'), to = v('to'), fy = expr(item.expr), base = expr(item.base);
+            if (!ok(from, to) || to <= from) continue;
+            const upper = [], lower = [];
+            for (let k = 0; k <= 120; k++) {
+              env.x = from + (to - from) * k / 120;
+              const top = fy(env), bottom = base(env);
+              if (!ok(top, bottom)) continue;
+              upper.push(px(X(env.x)) + ',' + px(Y(top))); lower.push(px(X(env.x)) + ',' + px(Y(bottom)));
+            }
+            env.x = 0;
+            if (upper.length >= 2) out.push(`<polygon points="${upper.concat(lower.reverse()).join(' ')}" fill="${paint || stroke}" fill-opacity="${Number.isFinite(alpha) ? alpha : 0.3}" stroke="none"/>`);
           } else if (item.type === 'ngon') {
             // A regular polygon by construction: every side and angle is equal whatever the model's arithmetic.
             const x = v('x'), y = v('y'), r = Math.abs(v('r')), sides = Math.max(3, Math.min(60, Math.round(v('n')) || 3)), start = v('angle');

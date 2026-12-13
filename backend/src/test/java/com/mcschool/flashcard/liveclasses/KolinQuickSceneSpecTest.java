@@ -152,7 +152,7 @@ class KolinQuickSceneSpecTest {
                 new KolinQuickSceneSpec.Operation("remove", "/checks/0", "")));
         var canonical = KolinQuickSceneSpec.canonical(after);
         assertThat(canonical).containsEntry("title", "Parabel");
-        assertThat((List<?>) canonical.get("items")).hasSize(4);
+        assertThat((List<?>) canonical.get("items")).hasSize(5);
         assertThat((List<?>) canonical.get("checks")).isEmpty();
         assertThat(before.path("title").asString()).isNotEqualTo("Parabel"); // The stored version is untouched.
         // A patch cannot smuggle in what a scene may not contain.

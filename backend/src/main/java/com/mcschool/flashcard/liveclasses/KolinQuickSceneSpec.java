@@ -35,7 +35,7 @@ public final class KolinQuickSceneSpec {
     private static final Set<String> FORBIDDEN_NAMES = Set.of("constructor", "prototype", "toString", "valueOf", "hasOwnProperty", "none");
     private static final Pattern NAME = Pattern.compile("^[a-z][A-Za-z0-9_]{0,15}$");
     private static final Pattern INTERPOLATION = Pattern.compile("\\[\\[([^\\]|]{1,200})(?:\\|(\\d))?\\]\\]");
-    private static final List<String> TYPES = List.of("point", "line", "rect", "circle", "sector", "polygon", "ngon", "plot", "curve", "numberline", "text", "formula");
+    private static final List<String> TYPES = List.of("point", "line", "rect", "circle", "sector", "polygon", "ngon", "area", "plot", "curve", "numberline", "text", "formula");
 
     private static Map<String,int[]> functions() {
         var map = new LinkedHashMap<String,int[]>();
@@ -83,6 +83,7 @@ public final class KolinQuickSceneSpec {
                 item("sector", "x", e, "y", e, "r", e, "from", e, "to", e),
                 item("polygon", "points", list(object("x", e, "y", e), 40)),
                 item("ngon", "x", e, "y", e, "r", e, "n", e, "angle", e),
+                item("area", "expr", e, "base", e, "from", e, "to", e),
                 item("plot", "expr", e),
                 item("curve", "x", e, "y", e, "from", e, "to", e),
                 item("numberline", "y", e, "from", e, "to", e, "step", e),
@@ -166,9 +167,15 @@ public final class KolinQuickSceneSpec {
               ngon (x,y центр, r радиус до вершины, n число сторон, angle направление первой вершины в градусах:
               правильный многоугольник, стороны равны по построению; квадрат это n=4, angle=45; ромб с равными
               диагоналями это n=4, angle=0),
+              area (expr и base: функции от x, from, to: закрашенная область между графиком expr и линией base,
+              обычно base="0"; так показывают площадь под графиком и интеграл),
               plot (expr: функция от x), curve (x и y как функции параметра t от from до to),
               numberline (y, from, to, step: числовая прямая с делениями и подписями),
               text (text с подстановками), formula (tex: LaTeX с подстановками, рисуется KaTeX).
+              У rect точка (x, y) это всегда левый НИЖНИЙ угол, ось y направлена вверх, h откладывается вверх.
+              Столбик от оси до графика f в точке c: y="0", h="f(c)" (не y="f(c)"). Столбики под графиком должны
+              стоять на оси и доходить до графика, а не висеть над ним.
+              Подписи и формулы не накладывай друг на друга и на фигуры: разноси их по y минимум на высоту строки.
               Общие поля: color и fill: выражение с именем цвета (blue, orange, green, purple, yellow, red, teal, pink,
               gray, ink), можно условное: "a>0 ? green : red". fill=null означает без заливки. opacity: 0..1 или null.
               style: solid, dashed, thin, bold. show: условие видимости или null.
@@ -436,6 +443,7 @@ public final class KolinQuickSceneSpec {
                         entry.put("points", points);
                     }
                     case "ngon" -> expressions(check, item, entry, path, "x", "y", "r", "n", "angle");
+                    case "area" -> expressions(check, item, entry, path, "expr", "base", "from", "to");
                     case "plot" -> expressions(check, item, entry, path, "expr");
                     case "curve" -> expressions(check, item, entry, path, "x", "y", "from", "to");
                     case "numberline" -> expressions(check, item, entry, path, "y", "from", "to", "step");

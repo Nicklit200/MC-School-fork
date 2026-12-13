@@ -84,6 +84,19 @@
    "style": "solid",
    "show": null,
    "repeat": null
+  },
+  {
+   "color": "teal",
+   "style": "bold",
+   "fill": "teal",
+   "opacity": "0.25",
+   "show": null,
+   "repeat": null,
+   "type": "area",
+   "expr": "a*x^2+b",
+   "base": "0",
+   "from": "-1",
+   "to": "1"
   }
  ],
  "buttons": [

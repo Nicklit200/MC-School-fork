@@ -331,6 +331,11 @@ test.describe('Kolyn Quick scenes: declarative data drawn by the trusted engine'
   test('a slider redraws the plot and the formula from the same state, and a button animates back', async ({ page }) => {
     const app = await single(page, 'scene-parabola');
     await expect(app.locator('.ks-tex .katex')).toContainText('1x');
+    // The area item fills between the curve and its base: with a = 1, b = 0 on [-1, 1] no vertex lies below the x axis.
+    const axisY = Number(await app.locator('.ks-stage svg line[stroke-width="1.5"]').first().getAttribute('y1'));
+    const region = (await app.locator('.ks-stage svg polygon[stroke="none"]').first().getAttribute('points')).split(' ').map(pair => Number(pair.split(',')[1]));
+    expect(region.length).toBeGreaterThan(200);
+    expect(Math.max(...region)).toBeLessThanOrEqual(axisY + 0.2);
     const before = await app.locator('.ks-stage svg path').first().getAttribute('d');
     await app.locator('input[type=range]').first().fill('-2');
     await expect.poll(async () => (await state(page)).a).toBe(-2);
