@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { PupilsGroupsTabs } from '../../components/PupilsGroupsTabs';
 import { TeacherIcon } from '../../components/TeacherIcon';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -80,6 +81,7 @@ export function GroupsPage() {
 
   return (
     <div className="teacher-groups-page">
+      <PupilsGroupsTabs />
       <div className="teacher-page-heading teacher-heading-row">
         <div><h1>Мои группы</h1><p>Ученики, общие материалы и история занятий</p></div>
         <button className="btn" type="button" aria-expanded={createOpen} aria-controls="teacher-add-group" onClick={() => setCreateOpen(!createOpen)}>{createOpen ? 'Закрыть' : '+ Создать группу'}</button>

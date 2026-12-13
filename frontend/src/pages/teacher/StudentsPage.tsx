@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { PupilsGroupsTabs } from '../../components/PupilsGroupsTabs';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
 import type { CardSummary, DailyReviewHistoryItem, Homework, StudentInvitation, StudentListItem, SchoolType } from '../../api/types';
@@ -192,6 +193,7 @@ export function StudentsPage() {
 
   return (
     <div className="teacher-students-page" onClick={() => openMenuId && setOpenMenuId(null)}>
+      <PupilsGroupsTabs />
       <div className="teacher-page-heading teacher-heading-row">
         <div><h1>{language === 'DE' ? 'Meine Schüler' : 'Мои ученики'}</h1>
         <p>{language === 'DE' ? 'Alles für die Arbeit mit jedem Schüler' : 'Всё для работы с каждым учеником'}</p></div>
