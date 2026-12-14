@@ -12,7 +12,7 @@ const HINT_DELAY_MS = 100;
  * only accelerates an authorized metadata read, so lost or forged hints cannot
  * invent pages. Blank annotation documents are durable before they announce. */
 export function useAnnotationPageSync({
-  classId, targetType, targetId, actorId, isHost, hostUserId, active, onPageCount,
+  classId, targetType, targetId, actorId, isHost, hostUserId, active, onPageCount, documentPageCount,
 }: {
   classId: string;
   targetType: AnnotationTargetType;
@@ -21,11 +21,15 @@ export function useAnnotationPageSync({
   isHost: boolean;
   hostUserId: string | null;
   active: boolean;
-  onPageCount: (count: number) => void;
+  onPageCount: (count: number, reset?: boolean) => void;
+  documentPageCount?: number;
 }) {
   const ownerId = personalBoardOwner(targetId);
   const privateAccess = Boolean(ownerId && (actorId === ownerId || (isHost && actorId === hostUserId)));
-  const scope = JSON.stringify([classId, targetType, targetId, actorId, isHost, hostUserId, active]);
+  const scope = JSON.stringify([classId, targetType, targetId, actorId, isHost, hostUserId, active, documentPageCount]);
+  const documentTarget = JSON.stringify([classId, targetType, targetId]);
+  const previousDocumentCount = useRef<{ target: string; count?: number }>();
+  const pendingReset = useRef(false);
   const currentScope = useRef(scope);
   currentScope.current = scope;
   const countCallback = useRef(onPageCount);
@@ -45,7 +49,12 @@ export function useAnnotationPageSync({
     let alive = true;
     let inFlight = false;
     let pending = false;
-    let knownCount = 1;
+    const previousDocument = previousDocumentCount.current;
+    if (previousDocument?.target !== documentTarget) pendingReset.current = false;
+    else if (documentPageCount !== undefined && previousDocument.count !== undefined
+      && documentPageCount < previousDocument.count) pendingReset.current = true;
+    previousDocumentCount.current = { target: documentTarget, count: documentPageCount };
+    let knownCount = documentPageCount ?? 1;
     let refreshTimer: number | undefined;
     const live = () => alive && currentScope.current === scope && document.visibilityState !== 'hidden';
     const schedule = () => {
@@ -62,7 +71,10 @@ export function useAnnotationPageSync({
         const documents = await onlineClassesApi.listAnnotationDocuments(classId);
         if (live()) {
           knownCount = annotationPageCount(documents, targetType, targetId, knownCount);
-          countCallback.current(knownCount);
+          if (pendingReset.current) {
+            pendingReset.current = false;
+            countCallback.current(knownCount, true);
+          } else countCallback.current(knownCount);
         }
       } catch {
         // Keep the last known pages through temporary network failures.
@@ -85,7 +97,7 @@ export function useAnnotationPageSync({
       window.removeEventListener('focus', onVisible);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [active, classId, ownerId, privateAccess, scope, targetId, targetType]);
+  }, [active, classId, ownerId, privateAccess, scope, targetId, targetType, documentPageCount, documentTarget]);
 
   const documentReady = useCallback((document: AnnotationDocument) => {
     if (!active || !privateAccess || currentScope.current !== scope
