@@ -271,6 +271,47 @@ class PersonalLessonWorkbookServiceTest {
     }
 
     @Test
+    void explicitReplaceKeepsOnlyApprovedDraftWhileAppendPreservesExistingPages() throws Exception {
+        byte[] previous = pages(10, "Previous");
+        byte[] shared = pages(5, "Shared");
+        byte[] draft = pages(10, "Final approved 20 exercises");
+        UUID draftId = UUID.randomUUID();
+        var replacement = PersonalWorkbookDraftService.assemble(PersonalWorkbookDraftService.PublicationMode.REPLACE,
+                previous, shared, draft, draftId);
+        assertThat(replacement.pages()).isEqualTo(10);
+        assertThat(replacement.combined()).isFalse();
+        assertThat(replacement.bytes()).isEqualTo(draft);
+        var appended = PersonalWorkbookDraftService.assemble(PersonalWorkbookDraftService.PublicationMode.APPEND,
+                previous, shared, draft, draftId);
+        assertThat(appended.pages()).isEqualTo(20);
+        assertThat(appended.combined()).isTrue();
+        var firstReplacement = PersonalWorkbookDraftService.assemble(PersonalWorkbookDraftService.PublicationMode.REPLACE,
+                null, shared, draft, draftId);
+        assertThat(firstReplacement.pages()).isEqualTo(10);
+        assertThat(firstReplacement.bytes()).isEqualTo(draft);
+        var firstAppend = PersonalWorkbookDraftService.assemble(PersonalWorkbookDraftService.PublicationMode.APPEND,
+                null, shared, draft, draftId);
+        assertThat(firstAppend.pages()).isEqualTo(15);
+    }
+
+    @Test
+    void explicitPublicationRejectsStaleVersionWithoutOverwritingPdf() throws Exception {
+        byte[] previous = pages(10, "Current version");
+        var existing = PersonalLessonWorkbook.create(teacher.getId(), "event", student.getId());
+        existing.attach("old.pdf", previous);
+        ReflectionTestUtils.setField(existing, "version", 2L);
+        when(repository.lockForPublication(teacher.getId(), "event", student.getId())).thenReturn(Optional.of(existing));
+        when(repository.findByTeacherIdAndEventIdAndStudentId(teacher.getId(), "event", student.getId())).thenReturn(Optional.of(existing));
+        assertThatThrownBy(() -> service.lockPublicationVersion(caller, "event", student.getId(), 2L))
+                .isInstanceOf(com.mcschool.flashcard.common.ConflictException.class);
+        assertThat(service.lockPublicationVersion(caller, "event", student.getId(), 3L)).isEqualTo(3L);
+        assertThatThrownBy(() -> service.upload(caller, "event", student.getId(), "new.pdf", pages(6, "New"), 2L))
+                .isInstanceOf(com.mcschool.flashcard.common.ConflictException.class);
+        assertThat(existing.getWorkbookPdf()).isEqualTo(previous);
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
     void additivePdfFailsClosedWithoutMutatingExistingBytes() throws Exception {
         byte[] previous = pages(1, "Protected original");
         byte[] original = previous.clone();
