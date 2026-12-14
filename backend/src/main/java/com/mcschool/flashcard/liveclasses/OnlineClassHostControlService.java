@@ -87,6 +87,8 @@ public class OnlineClassHostControlService {
         forEachLiveIdentity(onlineClass, userId, identity ->
                 mediaProvider.muteParticipantAudio(onlineClass.getRoomName(), identity));
         participant.setMicrophoneEnabled(false);
+        // Also revoke the microphone publication grant until the teacher restores it.
+        applyGrant(onlineClass, participant);
         log.info("Host muted participant: classId={}", classId);
         return ClassParticipantResponse.from(participant);
     }
