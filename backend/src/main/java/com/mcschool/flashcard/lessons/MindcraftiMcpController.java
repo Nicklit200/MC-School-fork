@@ -348,7 +348,7 @@ public class MindcraftiMcpController {
     }
 
     private String workbookInstructions() {
-        return " MANDATORY for TEACHER and ADMIN: ChatGPT itself writes the lesson content, the server ONLY verifies/renders PDFs. ALWAYS call prepare_workbook_context for the exact lesson BEFORE generate_lesson_workbook_draft; read its rendererContract and prepare complete lessonJson with workbookPages, teacherPages, and qa.algebra. ALWAYS call generate_lesson_workbook_draft with lessonJson AND the fresh contextToken, eventId and stable idempotencyKey. NEVER call generation with only eventId/instruction, never ask teachers for Railway/GitHub or an OpenAI API key, and never use server-side AI to author exercises. Server workbook generation returns a durable jobId. Poll get_lesson_workbook_job after retryAfterSeconds; never duplicate a generation after a timeout. For several pupils, wait for all jobs and refresh get_lesson_draft for every PDF just before presenting its five-minute signed link. After explicit approval, attach server-generated personal materials with publish_personal_lesson_draft using draftId and the exact pupil. It appends worksheet pages and private teacher answer pages to the pupil's existing materials (inheriting previous shared pages on the first private upload), with no file download, re-upload or widget. Use publish_lesson_draft only for common lesson materials. For seven-day homework, if direct new commands are invisible in this ChatGPT connection, use list_site_functions(domain=homework_generator) and the four homework_generator.* functionIds through EXISTING read_site_function and execute_site_function; first inspect each get_site_function. This requires ONLY MCH3. Never claim a file was published without successful write and readback. PAGE SOLUTIONS (school owner account only): the server now prepares page solutions from the FINAL checked source of generated lesson drafts and automatically stores them with the personal or common PDFs on publication. Use explicit pageSolutions only for reviewed corrections or missing draft pages (1..N); it overrides automatic notes. If publication returns pageSolutionsComplete=false or missingPageSolutions, or for a legacy/manual upload without coverage metadata, read the attached PDF page by page and save the missing teacher-only solutions using execute_site_function functionId workbook_solutions.save: arguments {eventId, body:{studentId for a personal workbook or omitted for the common workbook, pages:[{pageNumber, text}]}}, pageNumber being the page of the final attached PDF (for an appended personal draft: existing page count + draft page). Each text: one block per task with a heading line '## Задание N', numbered solution steps, and a final line starting with ✅ Ответ:. ALL math MUST be LaTeX inside $...$ (inline) or $$...$$ (own line) so the panel renders it like the answer key: fractions \\frac{a}{b} (never a/b), roots \\sqrt{x} and \\sqrt[3]{x}, powers x^{2}, multiplication \\cdot, \\le \\ge \\ne, degrees 30^\\circ. Never write plain-text math such as 3/4, sqrt(2) or x^2 outside $. In Russian, concise, no repetition of the task text. A save replaces the given pages and keeps the other pages of the same upload. Read back with workbook_solutions.get and verify that the workbookVersion matches the published workbook and every page is present. Never report a complete publication when publicationComplete is false. The lesson shows them beside each page and the page check compares the pupil's work with them.";
+        return " MANDATORY for TEACHER and ADMIN: ChatGPT itself writes the lesson content, the server ONLY verifies/renders PDFs. ALWAYS call prepare_workbook_context for the exact lesson BEFORE generate_lesson_workbook_draft; read its rendererContract and prepare complete lessonJson with workbookPages, teacherPages, and qa.algebra. ALWAYS call generate_lesson_workbook_draft with lessonJson AND the fresh contextToken, eventId and stable idempotencyKey. NEVER call generation with only eventId/instruction, never ask teachers for Railway/GitHub or an OpenAI API key, and never use server-side AI to author exercises. Server workbook generation returns a durable jobId. Poll get_lesson_workbook_job after retryAfterSeconds; never duplicate a generation after a timeout. For several pupils, wait for all jobs and refresh get_lesson_draft for every PDF just before presenting its five-minute signed link. After explicit approval, ALWAYS distinguish APPEND from REPLACE for personal server-generated materials. Use append_personal_lesson_draft only for additional pages, and replace_personal_lesson_draft for a final full workbook, regenerated material or exact total. Read list_personal_lesson_workbooks immediately before publication and supply expectedWorkbookVersion (0 if no private PDF). Legacy publish_personal_lesson_draft APPENDS if mode omitted; do not use it to replace. It also supports explicit mode APPEND or REPLACE with expectedWorkbookVersion. When the connector catalog has not refreshed, inspect personal_workbooks.publishDraft with get_site_function and use execute_site_function, with its explicit mode, exact draft, version and publicationKey. Read back publicationComplete, mode, workbookVersion and workbookPages; never silently add old PDF pages to a requested exact total. No file download, re-upload or widget is needed. Use publish_lesson_draft only for common lesson materials. For seven-day homework, if direct new commands are invisible in this ChatGPT connection, use list_site_functions(domain=homework_generator) and the four homework_generator.* functionIds through EXISTING read_site_function and execute_site_function; first inspect each get_site_function. This requires ONLY MCH3. Never claim a file was published without successful write and readback. PAGE SOLUTIONS (school owner account only): the server now prepares page solutions from the FINAL checked source of generated lesson drafts and automatically stores them with the personal or common PDFs on publication. Use explicit pageSolutions only for reviewed corrections or missing draft pages (1..N); it overrides automatic notes. If publication returns pageSolutionsComplete=false or missingPageSolutions, or for a legacy/manual upload without coverage metadata, read the attached PDF page by page and save the missing teacher-only solutions using execute_site_function functionId workbook_solutions.save: arguments {eventId, body:{studentId for a personal workbook or omitted for the common workbook, pages:[{pageNumber, text}]}}, pageNumber being the page of the final attached PDF (for an appended personal draft: existing page count + draft page). Each text: one block per task with a heading line '## Задание N', numbered solution steps, and a final line starting with ✅ Ответ:. ALL math MUST be LaTeX inside $...$ (inline) or $$...$$ (own line) so the panel renders it like the answer key: fractions \\frac{a}{b} (never a/b), roots \\sqrt{x} and \\sqrt[3]{x}, powers x^{2}, multiplication \\cdot, \\le \\ge \\ne, degrees 30^\\circ. Never write plain-text math such as 3/4, sqrt(2) or x^2 outside $. In Russian, concise, no repetition of the task text. A save replaces the given pages and keeps the other pages of the same upload. Read back with workbook_solutions.get and verify that the workbookVersion matches the published workbook and every page is present. Never report a complete publication when publicationComplete is false. The lesson shows them beside each page and the page check compares the pupil's work with them.";
     }
 
     private boolean fileTransferActorAllowed(AuthContext auth) {
@@ -1033,19 +1033,37 @@ public class MindcraftiMcpController {
         tools.add(fileTool("prepare_lesson", "Create or update lesson preparation for the selected teacher. Its common workbook appears on Shared board and on each pupil's My board unless that pupil has a private worksheet assigned with upload_personal_lesson_workbook. Private worksheets and their annotations are preserved. Admins can write to any teacher lesson. Prefer workbookFile and answersFile for PDFs attached in ChatGPT, with school OAuth and a stable idempotencyKey; no Google Drive intermediate is needed. Legacy base64 and teacher-scoped Drive imports remain supported. Each PDF slot accepts at most one source; omitted slots and notes remain unchanged.", schema(prepareProperties, List.of("teacherId", "eventId")), writeAnnotations(), List.of("workbookFile", "answersFile")));
 
         if (personalLessonWorkbookService != null && personalWorkbookActorAllowed(auth)) {
-            if(personalDrafts!=null)tools.add(tool("publish_personal_lesson_draft",
-                    "After the user's explicit upload instruction, attach an already reviewed server-generated draft directly to ONE named lesson pupil: both personal worksheet and private teacher answers atomically. Preferred for PDFs from generate_lesson_workbook_draft/get_lesson_draft. Pass the saved draftId, exact lesson and pupil IDs. No downloading, base64, ChatGPT file objects, widget or Google Drive. Appends new A4 pages to the pupil's existing private PDF; on the first publication, copies the old shared worksheet and solutions first. Existing pages, shared materials and other pupils remain unchanged. This also repairs a previously replace-only publication of the exact same draft without duplicating it. Requires confirm=true and a stable idempotencyKey; exact retries reuse the receipt. Rechecks current teacher/lesson/roster and reads back filenames and sizes. Source draft remains reusable.",
-                    schema(Map.of("teacherId",property("string","Exact lesson teacher UUID"),"eventId",property("string","Exact owned lesson eventId"),
-                            "studentId",property("string","Exact current participant from list_personal_lesson_workbooks"),
-                            "draftId",property("string","Exact reviewed saved draft for this teacher and lesson"),
-                            "idempotencyKey",property("string","Stable key for this approved attachment; reuse on identical retries"),
-                            "confirm",Map.of("type","boolean","enum",List.of(true)),
-                            "pageSolutions",Map.of("type","array","maxItems",200,
-                                    "description","School owner account: optional reviewed overrides of automatically prepared teacher-only solutions. PageNumber 1..N of the reviewed draft (the server shifts them behind existing pages). Check missingPageSolutions after publication. Text format as in PAGE SOLUTIONS: '## Задание N', numbered steps, final '✅ Ответ:', all math LaTeX in $...$.",
-                                    "items",Map.of("type","object","additionalProperties",false,
-                                            "properties",Map.of("pageNumber",Map.of("type","integer","minimum",1),"text",Map.of("type","string","maxLength",40000)),
-                                            "required",List.of("pageNumber","text")))),
-                            List.of("teacherId","eventId","studentId","draftId","idempotencyKey","confirm")),writeAnnotations()));
+            if (personalDrafts != null) {
+                Map<String,Object> publication = new LinkedHashMap<>();
+                publication.put("teacherId",property("string","Exact lesson teacher UUID"));
+                publication.put("eventId",property("string","Exact owned lesson eventId"));
+                publication.put("studentId",property("string","Exact current participant from list_personal_lesson_workbooks"));
+                publication.put("draftId",property("string","Exact reviewed saved draft for this teacher and lesson"));
+                publication.put("idempotencyKey",property("string","Stable key for this approved mode, version and draft; reuse on identical retries"));
+                publication.put("confirm",Map.of("type","boolean","enum",List.of(true)));
+                publication.put("pageSolutions",Map.of("type","array","maxItems",200,
+                        "description","Optional reviewed teacher-only solutions for pages 1..N of the draft. Use LaTeX inside dollar signs and a final line starting with ✅ Ответ:. The server shifts them only for APPEND.",
+                        "items",Map.of("type","object","additionalProperties",false,
+                                "properties",Map.of("pageNumber",Map.of("type","integer","minimum",1),"text",Map.of("type","string","maxLength",40000)),
+                                "required",List.of("pageNumber","text"))));
+                var legacyRequired = List.of("teacherId","eventId","studentId","draftId","idempotencyKey","confirm");
+                Map<String,Object> legacyPublication = new LinkedHashMap<>(publication);
+                legacyPublication.put("mode",Map.of("type","string","enum",List.of("APPEND","REPLACE")));
+                legacyPublication.put("expectedWorkbookVersion",Map.of("type","integer","minimum",0,"description","Current private workbook version from list_personal_lesson_workbooks; required with explicit mode; 0 if no private PDF"));
+                tools.add(tool("publish_personal_lesson_draft",
+                        "LEGACY APPEND ONLY when mode is omitted. Never use for replacement or a requested total page/exercise count. Prefer append_personal_lesson_draft or replace_personal_lesson_draft. Both personal PDFs and page solutions publish atomically. Optional explicit mode requires expectedWorkbookVersion.",
+                        schema(legacyPublication,legacyRequired),writeAnnotations()));
+                publication.put("expectedWorkbookVersion",Map.of("type","integer","minimum",0,
+                        "description","Fresh current private workbook version from list_personal_lesson_workbooks; 0 if none. Stale versions fail without publishing."));
+                var explicitRequired = new ArrayList<>(legacyRequired);
+                explicitRequired.add("expectedWorkbookVersion");
+                tools.add(tool("append_personal_lesson_draft",
+                        "APPEND only: add the approved draft pages and teacher answers after the existing personal workbook (or inherited shared pages on first private assignment). Use when asked to add MORE pages, not to replace or set an exact total. Retain the old pages and annotations, shared files and other pupils. Requires explicit approval, fresh expectedWorkbookVersion and stable idempotencyKey. Atomically verify the final PDFs and page solutions; read back workbookPages and publicationComplete.",
+                        schema(publication,explicitRequired),writeAnnotations()));
+                tools.add(tool("replace_personal_lesson_draft",
+                        "REPLACE only: attach exactly this approved draft as the entire selected pupil's private workbook and teacher answers. Do not concatenate previous personal or shared PDFs. Use when asked to replace, regenerate or upload a final full workbook with an exact total. Retain existing annotation records, shared materials and other pupils; only unused empty trailing annotation pages may be trimmed. Requires explicit approval, fresh expectedWorkbookVersion and stable idempotencyKey. Atomically verify the final PDFs and page solutions; read back workbookPages and publicationComplete.",
+                        schema(publication,explicitRequired),writeAnnotations()));
+            }
             Map<String, Object> personalProperties = new LinkedHashMap<>();
             personalProperties.put("teacherId", property("string", "Exact teacher UUID returned by find_lessons. Teachers access only their own lessons; ADMIN selects an accessible teacher."));
             personalProperties.put("eventId", property("string", "Exact eventId returned by find_lessons."));
@@ -1309,7 +1327,8 @@ public class MindcraftiMcpController {
             }
             case "generate_lesson_workbook_draft" -> toolResult(generateLessonWorkbookDraft(arguments, auth));
             case "get_lesson_workbook_job" -> toolResult(workbookJobStatus(arguments,auth));
-            case "publish_personal_lesson_draft" -> toolResult(publishPersonalDraft(arguments,auth));
+            case "publish_personal_lesson_draft", "append_personal_lesson_draft", "replace_personal_lesson_draft" ->
+                    toolResult(publishPersonalDraft(name,arguments,auth));
             case "generate_workbook" -> {
                 requireWorkbookStaff(auth);
                 yield toolResult(generateWorkbookCompatibility(arguments, auth));
@@ -2563,13 +2582,28 @@ public class MindcraftiMcpController {
         return actor;
     }
 
-    private Object publishPersonalDraft(Map<String,Object> args,AuthContext auth) {
+    private Object publishPersonalDraft(String name,Map<String,Object> args,AuthContext auth) {
         AuthenticatedUser actor=requirePersonalWorkbookActor(auth);
         if(personalDrafts==null)throw new IllegalStateException("Personal draft publication is unavailable");
-        if(!Set.of("teacherId","eventId","studentId","draftId","idempotencyKey","confirm","pageSolutions").containsAll(args.keySet()))throw new IllegalArgumentException("Unknown publication parameter");
+        if(!Set.of("teacherId","eventId","studentId","draftId","idempotencyKey","confirm","pageSolutions","mode","expectedWorkbookVersion").containsAll(args.keySet()))throw new IllegalArgumentException("Unknown publication parameter");
+        PersonalWorkbookDraftService.PublicationMode mode = switch (name) {
+            case "append_personal_lesson_draft" -> PersonalWorkbookDraftService.PublicationMode.APPEND;
+            case "replace_personal_lesson_draft" -> PersonalWorkbookDraftService.PublicationMode.REPLACE;
+            default -> args.containsKey("mode") ? PersonalWorkbookDraftService.PublicationMode.valueOf(required(args,"mode")) : null;
+        };
+        if (args.containsKey("mode") && !name.equals("publish_personal_lesson_draft"))
+            throw new IllegalArgumentException("This tool already specifies the publication mode");
+        Long expected = args.containsKey("expectedWorkbookVersion")
+                ? publicationVersion(args.get("expectedWorkbookVersion")) : null;
         return personalDrafts.publish(actor,uuid(required(args,"teacherId"),"teacherId"),required(args,"eventId"),
                 uuid(required(args,"studentId"),"studentId"),uuid(required(args,"draftId"),"draftId"),required(args,"idempotencyKey"),Boolean.TRUE.equals(args.get("confirm")),
-                pageSolutions(args.get("pageSolutions")));
+                pageSolutions(args.get("pageSolutions")),mode,expected);
+    }
+
+    static long publicationVersion(Object raw) {
+        if (!(raw instanceof Number n) || n.doubleValue() != n.longValue() || n.longValue() < 0)
+            throw new IllegalArgumentException("expectedWorkbookVersion must be a nonnegative integer");
+        return n.longValue();
     }
 
     static List<WorkbookPageSolutionService.PageSolution> pageSolutions(Object raw) {
