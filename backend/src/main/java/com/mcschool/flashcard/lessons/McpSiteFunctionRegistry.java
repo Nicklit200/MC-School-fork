@@ -49,7 +49,7 @@ final class McpSiteFunctionRegistry {
 
     private static final Set<String> DESTRUCTIVE = Set.of("deleteStudent", "deleteTeacher", "deleteCard",
             "deleteHomework", "deleteVisit", "delete", "end", "cancel", "removeParticipant", "revoke",
-            "deleteMessage", "deactivate", "saveAnnotationSnapshot");
+            "deleteMessage", "deactivate", "saveAnnotationSnapshot", "trimEmptyTail");
     // These may affect Drive, Push, AI, LiveKit, transcription/recording or object storage outside the DB.
     private static final Set<String> EXTERNAL_EFFECTS = Set.of(
             "students.createStudent", "groups.create", "groups.addMembers", "groups.createCard", "groups.importCards", "groups.createPdfHomework",
@@ -95,7 +95,7 @@ final class McpSiteFunctionRegistry {
         add(functions, "completed_documents", CompletedLessonDocumentController.class, Scope.TEACHER,
                 "list save uploadManual download");
         add(functions, "personal_workbooks", PersonalLessonWorkbookController.class, Scope.TEACHER,
-                "list upload workbook");
+                "list upload workbook trimEmptyTail");
         // Per pupil on/off for the automatic 09:00 personal workbook (no AI call, DB only).
         add(functions, "morning_workbook", MorningWorkbookSettingsController.class, Scope.TEACHER, "list get update");
         // Owner pilot: per page "how to solve" notes written by ChatGPT, shown beside each workbook page.
