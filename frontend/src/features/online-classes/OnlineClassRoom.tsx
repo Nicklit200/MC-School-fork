@@ -990,7 +990,7 @@ function RoomBody({
             {/* The waiting room is host-only; the server rejects it for students
                 regardless of what is rendered here. */}
             {connection.host && <WaitingRoomPanel classId={classId} onPendingChange={setWaiting} />}
-            <ParticipantListPanel classId={classId} isHost={connection.host} />
+            <ParticipantListPanel classId={classId} isHost={connection.host} currentUserId={currentUserId} />
             <ChatPanel classId={classId} currentUserId={currentUserId} isHost={connection.host} />
           </aside>
         </div>
