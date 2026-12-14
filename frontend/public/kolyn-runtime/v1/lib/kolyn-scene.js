@@ -133,14 +133,58 @@
   const esc = value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const px = value => (Math.round(value * 10) / 10).toString();
   const element = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text != null) node.textContent = text; return node; };
-  const niceStep = range => {
-    const rough = range / 8, power = Math.pow(10, Math.floor(Math.log10(rough))), unit = rough / power;
+  const niceStep = (range, pixels) => {
+    const rough = range / Math.max(3, Math.min(12, Math.floor(pixels / 55))), power = Math.pow(10, Math.floor(Math.log10(rough))), unit = rough / power;
     return (unit < 1.5 ? 1 : unit < 3.5 ? 2 : unit < 7.5 ? 5 : 10) * power;
   };
 
+
+  // Both drawing engines use the same screen-space labels. Geometry stays in world coordinates.
+  function placeLabels(svg, width, height) {
+    const labels = Array.from(svg.querySelectorAll('.ks-point-label'));
+    if (!labels.length) return;
+    // Bound collision work for dense sampled curves, even on every animation frame.
+    if (labels.length > 100) return;
+    const occupied = Array.from(svg.querySelectorAll('text:not(.ks-point-label),circle[data-point]'))
+      .slice(0, 500).map(node => node.getBBox());
+    const segments = Array.from(svg.querySelectorAll('g > line')).slice(0, 200).map(line => {
+      const x = line.x1.baseVal.value, y = line.y1.baseVal.value;
+      const dx = line.x2.baseVal.value - x, dy = line.y2.baseVal.value - y;
+      return { x, y, dx, dy, lengthSquared: dx * dx + dy * dy };
+    });
+    const measured = labels.map(node => ({ node, box: node.getBBox() }));
+    for (const { node, box } of measured) {
+      const point = node.previousElementSibling;
+      const x = point.cx.baseVal.value, y = point.cy.baseVal.value, gap = point.r.baseVal.value + 5;
+      if (x < 0 || y < 0 || x > width || y > height) { node.setAttribute('visibility', 'hidden'); continue; }
+      const w = box.width, h = box.height;
+      let best, least = Infinity;
+      for (const [dx, dy] of [[1,-1],[-1,-1],[1,1],[-1,1],[0,-1],[0,1],[1,0],[-1,0]]) {
+        const left = Math.max(6, Math.min(width - w - 6, x + dx * (gap + w / 2) - w / 2));
+        const top = Math.max(6, Math.min(height - h - 6, y + dy * (gap + h / 2) - h / 2));
+        let overlap = 0;
+        for (const other of occupied) {
+          const dw = Math.min(left + w + 3, other.x + other.width) - Math.max(left - 3, other.x);
+          const dh = Math.min(top + h + 3, other.y + other.height) - Math.max(top - 3, other.y);
+          if (dw > 0 && dh > 0) overlap += dw * dh;
+        }
+        // Keep a label off the trajectory, especially where a segment leaves its own point.
+        for (const line of segments) {
+          const cx = left + w / 2 - line.x, cy = top + h / 2 - line.y;
+          const t = Math.max(0, Math.min(1, (cx * line.dx + cy * line.dy) / (line.lengthSquared || 1)));
+          if (Math.abs(cx - t * line.dx) < w / 2 + 3 && Math.abs(cy - t * line.dy) < h / 2 + 3) overlap += 40;
+        }
+        if (overlap < least) { best = { x: left, y: top, width: w, height: h }; least = overlap; }
+        if (!overlap) break;
+      }
+      occupied.push(best);
+      node.setAttribute('transform', 'translate(' + px(best.x - box.x) + ' ' + px(best.y - box.y) + ')');
+    }
+  }
+
   const STYLE = `
 .ks{--ks-accent:#2763d1;--ks-soft:#e9f0fc;height:100%;display:flex;flex-direction:column;gap:10px;font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;color:#1d2733;-webkit-tap-highlight-color:transparent}
-.ks-hint{margin:0;color:#6c7e99;font-size:14px;text-align:center}
+.ks-hint{margin:0;color:#455875;font-size:15px;text-align:center}
 .ks-stage{position:relative;flex:1 1 0;min-height:120px;border-radius:20px;background:#fff;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(29,39,51,.07),0 1px 2px rgba(29,39,51,.04),0 8px 24px -12px rgba(29,39,51,.18);animation:ks-in .35s ease-out both}
 .ks-stage.is-dark{box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 10px 28px -12px rgba(14,22,40,.55)}
 .ks-stage svg{position:absolute;inset:0;width:100%;height:100%;display:block;max-width:none}
@@ -155,7 +199,7 @@
 .ks-dots{display:flex;gap:5px}
 .ks-dots i{width:6px;height:6px;border-radius:3px;background:rgba(29,39,51,.18);transition:width .2s,background .2s}
 .ks-dots i.is-on{width:18px;background:var(--ks-accent)}
-.ks-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:4px 18px;align-items:center}
+.ks-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:4px 18px;align-items:center;font-variant-numeric:tabular-nums}
 .ks-row{display:flex;align-items:center;gap:10px;min-height:44px}
 .ks-row label{flex:0 1 auto;min-width:0;font-weight:600;overflow-wrap:anywhere}
 .ks-row output{flex:0 0 auto;min-width:48px;padding:3px 8px;border-radius:9px;background:var(--ks-soft);text-align:center;font-variant-numeric:tabular-nums;color:var(--ks-accent);font-weight:700}
@@ -441,16 +485,16 @@
       svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
 
       if (view.grid || view.axes) {
-        const stepX = niceStep(width / sx), stepY = view.equal !== false ? stepX : niceStep(height / sy);
+        const stepX = niceStep(width / sx, width), stepY = view.equal !== false ? stepX : niceStep(height / sy, height);
         const left = view.xMin - ox / sx, right = view.xMax + ox / sx, bottom = view.yMin - oy / sy, top = view.yMax + oy / sy;
         const axisY = Math.min(top, Math.max(bottom, 0)), axisX = Math.min(right, Math.max(left, 0));
         for (let x = Math.ceil(left / stepX) * stepX, n = 0; x <= right && n < 80; x += stepX, n++) {
           if (view.grid) out.push(`<line x1="${px(X(x))}" y1="0" x2="${px(X(x))}" y2="${height}" stroke="${theme.grid}" stroke-width="1"/>`);
-          if (view.axes && Math.abs(x) > stepX / 2 && X(x) > 16 && X(x) < width - 16) out.push(`<text x="${px(X(x))}" y="${px(Math.min(height - 4, Y(axisY) + 16))}" font-size="12" fill="${theme.muted}" text-anchor="middle">${esc(format(x, 4))}</text>`);
+          if (view.axes && Math.abs(x) > stepX / 2 && X(x) > 16 && X(x) < width - 16) out.push(`<text x="${px(X(x))}" y="${px(Math.min(height - 4, Y(axisY) + 16))}" font-size="13" fill="${theme.muted}" text-anchor="middle">${esc(format(x, 4))}</text>`);
         }
         for (let y = Math.ceil(bottom / stepY) * stepY, n = 0; y <= top && n < 80; y += stepY, n++) {
           if (view.grid) out.push(`<line x1="0" y1="${px(Y(y))}" x2="${width}" y2="${px(Y(y))}" stroke="${theme.grid}" stroke-width="1"/>`);
-          if (view.axes && Math.abs(y) > stepY / 2 && Y(y) > 12 && Y(y) < height - 12) out.push(`<text x="${px(Math.max(4, X(axisX) - 6))}" y="${px(Y(y) + 4)}" font-size="12" fill="${theme.muted}" text-anchor="end">${esc(format(y, 4))}</text>`);
+          if (view.axes && Math.abs(y) > stepY / 2 && Y(y) > 12 && Y(y) < height - 12) out.push(`<text x="${px(Math.max(32, X(axisX) - 7))}" y="${px(Y(y) + 4)}" font-size="13" fill="${theme.muted}" text-anchor="end">${esc(format(y, 4))}</text>`);
         }
         if (view.axes) {
           out.push(`<line x1="0" y1="${px(Y(axisY))}" x2="${width}" y2="${px(Y(axisY))}" stroke="${theme.axis}" stroke-width="1.5"/>`);
@@ -583,8 +627,8 @@
             if (!ok(x, y)) continue;
             const drag = !!(item.dragX && byName[item.dragX] || item.dragY && byName[item.dragY]);
             out.push((drag ? `<circle cx="${px(x)}" cy="${px(y)}" r="15" fill="${stroke}" class="ks-pulse"/>` : '')
-              + `<circle cx="${px(x)}" cy="${px(y)}" r="${drag ? 9 : 5}" fill="${stroke}" stroke="${theme.halo}" stroke-width="${drag ? 3 : 2}"/>`
-              + (item.label ? `<text x="${px(x + 12)}" y="${px(y - 10)}" font-size="16" font-weight="600" fill="${stroke}" paint-order="stroke" stroke="${theme.halo}" stroke-width="4">${esc(fill(item.label, env, false))}</text>` : ''));
+              + `<circle data-point="" cx="${px(x)}" cy="${px(y)}" r="${drag ? 9 : 5}" fill="${stroke}" stroke="${theme.halo}" stroke-width="${drag ? 3 : 2}"/>`
+              + (item.label ? `<text class="ks-point-label" x="${px(x + 12)}" y="${px(y - 10)}" font-size="16" font-weight="600" fill="${stroke}" paint-order="stroke" stroke="${theme.halo}" stroke-width="4">${esc(fill(item.label, env, false))}</text>` : ''));
             if (drag) handles.push({ x, y, dragX: byName[item.dragX] || null, dragY: byName[item.dragY] || null });
           }
         }
@@ -629,6 +673,7 @@
         node.setAttribute('transform', `translate(${px(left - rect.x * scale)} ${px(top - rect.y * scale)}) scale(${scale})`);
       }
 
+      placeLabels(svg, width, height);
       for (const update of updaters) update();
       for (const [button, spec] of sceneButtons) button.hidden = spec.show != null && spec.show !== '' && !expr(spec.show)(env);
       if (steps.length) {
@@ -677,5 +722,5 @@
     render();
   };
 
-  window.KolynScene = Object.freeze({ mount, compile, limits: LIMITS, style: STYLE, themes: THEMES, palette: PALETTE, colors: COLORS, words: WORDS });
+  window.KolynScene = Object.freeze({ mount, compile, placeLabels, niceStep, limits: LIMITS, style: STYLE, themes: THEMES, palette: PALETTE, colors: COLORS, words: WORDS });
 })();

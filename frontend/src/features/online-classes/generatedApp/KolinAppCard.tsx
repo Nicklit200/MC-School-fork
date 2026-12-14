@@ -160,15 +160,16 @@ export function KolinAppCard({ classId, versionId, de, superseded = false }: { c
       : de ? 'Kolyn schreibt die App. Das dauert meist unter einer Minute, bei 3D und Simulationen länger. Sie können weiterarbeiten.' : 'Kolyn пишет приложение. Обычно это меньше минуты, для 3D и симуляций дольше. Можно продолжать урок.'}</p>}
     {(info.status === 'FAILED' || info.status === 'INVALID') && <p className="kolin-app-card__error" role="alert">{failureText(info, de)}</p>}
     {pendingReview && <p role="status" data-testid="kolin-app-reviewing">{de
-      ? 'Kolyn prüft die Darstellung und die Mathematik. Sie können weiterarbeiten.'
-      : 'Kolyn проверяет рисунок и математику. Можно продолжать урок.'}</p>}
+      ? 'Kolyn prüft Mathematik, Lesbarkeit und Verständlichkeit. Sie können weiterarbeiten.'
+      : 'Kolyn проверяет математику, читаемость и понятность объяснения. Можно продолжать урок.'}</p>}
     {info.status === 'VALID' && !pendingReview && <>
       {(info.review === 'ERROR' || unavailable === current) && <p role="alert">{de
         ? 'Bildprüfung nicht abgeschlossen. Bitte prüfen Sie den Entwurf selbst.'
         : 'Сверка не завершена. Проверьте графику вручную перед добавлением.'}</p>}
       {info.description && <p>{info.description}</p>}
       {info.teacherNote && <p>{info.teacherNote}</p>}
-      {inline && source && previewState && !preview && <div className="kolin-app-card__inline" data-testid="kolin-app-inline">
+      {inline && source && previewState && !preview && <div className="kolin-app-card__inline" data-testid="kolin-app-inline"
+        style={{ aspectRatio: source.aspectRatio, minHeight: Math.min(860, 360 + source.stateSchema.length * 52) }}>
         <GeneratedAppFrame source={source} state={previewState} fluid stateReason={reason} de={de} onState={next => { setReason('remote'); setPreviewState(next); }} />
       </div>}
       <p>{inline ? de ? 'Private Vorschau: nur Sie sehen sie. Bitte prüfen Sie Inhalt und Mathematik, bevor Sie sie hinzufügen.'
@@ -200,7 +201,7 @@ export function KolinAppCard({ classId, versionId, de, superseded = false }: { c
     {preview && source && previewState && <GeneratedAppDialog title={source.title} de={de} onClose={() => setPreview(false)}
       hint={de ? 'Private Vorschau. Die Schüler sehen sie nicht.' : 'Приватный предпросмотр. Ученики его не видят.'}
       actions={<button type="button" onClick={() => { setReason('reset'); setPreviewState({ ...source.initialState }); }}>{de ? 'Zurücksetzen' : 'Сбросить'}</button>}>
-      <GeneratedAppFrame source={source} state={previewState} stateReason={reason} de={de} onState={next => { setReason('remote'); setPreviewState(next); }} />
+      <GeneratedAppFrame source={source} state={previewState} fluid={inline || source.libraries.includes('kit')} stateReason={reason} de={de} onState={next => { setReason('remote'); setPreviewState(next); }} />
     </GeneratedAppDialog>}
   </div>;
 }

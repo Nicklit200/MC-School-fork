@@ -158,4 +158,13 @@ class KolinGeneratedAppSpecTest {
         for (String no : java.util.List.of("Сделай ромб", "Покажи 3 дроби", "Объясни объём пирамиды"))
             assertThat(KolinGeneratedAppService.asksForSolid(no)).as(no).isFalse();
     }
+
+    @Test void computationalGraphicsNeedCodeWhileOrdinaryGraphsStayQuick() {
+        for (String request : List.of("Построй множество Мандельброта", "Создай фрактал", "Zeig die Mandelbrotmenge",
+                "Show a Julia set", "Покажи численное интегрирование"))
+            assertThat(KolinGeneratedAppService.needsSimulation(request)).as(request).isTrue();
+        assertThat(KolinTaskService.asksForInteractive("Нарисуй фрактал")).isTrue();
+        assertThat(KolinTaskService.asksForInteractive("Создай PDF про фракталы")).isFalse();
+        assertThat(KolinGeneratedAppService.needsSimulation("Построй график параболы")).isFalse();
+    }
 }
