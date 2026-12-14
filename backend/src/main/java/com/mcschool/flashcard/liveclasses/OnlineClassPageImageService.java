@@ -62,8 +62,8 @@ public class OnlineClassPageImageService {
             Meta known = metas.get(key);
             if (known != null) return Optional.of(known);
         }
-        Optional<byte[]> pdf = documents.workbook(caller, classId, boardId);
-        if (pdf.isEmpty()) return Optional.empty();
+        Optional<byte[]> pdf = documents.workbookAtVersion(caller, classId, boardId, version);
+        if (pdf.isEmpty()) return Optional.empty(); // publication raced the revision probe; retry next poll
         Meta meta = new Meta(version, sizes(pdf.get()));
         synchronized (metas) { metas.put(key, meta); }
         return Optional.of(meta);
@@ -83,7 +83,7 @@ public class OnlineClassPageImageService {
             byte[] known = images.get(key);
             if (known != null) return known;
         }
-        byte[] pdf = documents.workbook(caller, classId, boardId)
+        byte[] pdf = documents.workbookAtVersion(caller, classId, boardId, version)
                 .orElseThrow(() -> new ResourceNotFoundException("Page image not found"));
         byte[] png;
         rendering.acquireUninterruptibly();
