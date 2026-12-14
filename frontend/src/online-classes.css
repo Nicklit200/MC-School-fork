@@ -52,6 +52,14 @@
  * on this same element, and its stylesheet loads later. The doubled selector
  * outranks it so the room stays fixed and full-window.
  */
+/* A fixed-position classroom has no in-flow children. Older TestFlight
+ * health probes measure #root rather than the visible room. Keep its box
+ * viewport-sized only while this classroom is mounted. */
+#root:has(.online-class-room) {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
 .online-class-room,
 .online-class-room.lk-room-container {
   position: fixed;
