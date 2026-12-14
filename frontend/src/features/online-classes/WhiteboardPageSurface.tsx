@@ -266,7 +266,11 @@ export const WhiteboardPageSurface = forwardRef<PageSurfaceHandle, WhiteboardPag
   const documentPage = continuous && targetType === 'WHITEBOARD';
   // A document page already has its zoomed size; a single page zooms inside its frame.
   const shownWidth = requestedWidth * (pageLevels && active && !documentPage ? Math.max(1, view.zoom) : 1);
-  const renderedPage = usePdfPage(pdfDocument, pageIndex, pageLevels ? shownWidth : Math.min(requestedWidth, 4096), pageLevels);
+  const [pdfRetry, setPdfRetry] = useState(0);
+  const [pdfFailure, setPdfFailure] = useState<PdfDoc | null>(null);
+  const renderedPage = usePdfPage(pdfDocument, pageIndex, pageLevels ? shownWidth : Math.min(requestedWidth, 4096),
+    pageLevels, pdfRetry, () => { if (pdfDocument) setPdfFailure(pdfDocument); });
+  const failedPdf = Boolean(pdfDocument && pdfFailure === pdfDocument && !renderedPage);
   const tiled = pageLevels && active && Boolean(renderedPage) && pageLevel(shownWidth * devicePixels()) === TILE_LEVEL;
   const region = useVisiblePageRegion(stageRef, tiled, documentPage ? UNZOOMED : view, renderedPage?.aspect ?? null, stageWidth);
   const tiles = usePdfTiles(pdfDocument, pageIndex, renderedPage?.aspect ?? null, tiled ? region : null);
@@ -294,6 +298,13 @@ export const WhiteboardPageSurface = forwardRef<PageSurfaceHandle, WhiteboardPag
       onPointerDownCapture={() => onActivate?.(pageIndex)}
       onFocusCapture={() => onActivate?.(pageIndex)}
     >
+      {failedPdf && <div role="alert" style={{ position: 'absolute', top: 16, left: '50%', transform: 'translateX(-50%)',
+        zIndex: 5, padding: 10, borderRadius: 8, background: '#fff', color: '#222', boxShadow: '0 1px 8px #0003' }}>
+        <span>{document.documentElement.lang === 'de' ? 'Seite konnte nicht geladen werden.' : 'Не удалось отобразить страницу PDF.'}</span>{' '}
+        <button type="button" onPointerDown={event => event.stopPropagation()} onClick={() => {
+          setPdfFailure(null); setPdfRetry(value => value + 1);
+        }}>{document.documentElement.lang === 'de' ? 'Erneut laden' : 'Загрузить снова'}</button>
+      </div>}
       <WhiteboardCanvas
         ref={canvasRef}
         shapes={board.shapes}

@@ -136,6 +136,41 @@ describe('usePdfPage', () => {
     await waitFor(() => expect(result.current).not.toBeNull());
   });
 
+  it('retries a transient page render failure without navigating away', async () => {
+    const doc = fakeDoc();
+    vi.mocked(doc.renderPage).mockRejectedValueOnce(new Error('temporary raster failure'));
+    const failed = vi.fn();
+    vi.useFakeTimers();
+    const { result, unmount } = renderHook(() => usePdfPage(doc, 0, 800, false, 0, failed));
+    try {
+      await act(async () => {});
+      expect(result.current).toBeNull();
+      await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+      expect(doc.renderPage).toHaveBeenCalledTimes(2);
+      expect(result.current).not.toBeNull();
+      expect(failed).not.toHaveBeenCalled();
+    } finally { unmount(); vi.useRealTimers(); }
+  });
+
+  it('reports persistent rendering failures and allows manual retry', async () => {
+    const doc = fakeDoc();
+    const renderer = vi.mocked(doc.renderPage);
+    renderer.mockRejectedValueOnce(new Error('first')).mockRejectedValueOnce(new Error('second')).mockRejectedValueOnce(new Error('third'));
+    const failed = vi.fn();
+    vi.useFakeTimers();
+    const { result, rerender, unmount } = renderHook(({ retry }) => usePdfPage(doc, 0, 800, false, retry, failed),
+      { initialProps: { retry: 0 } });
+    try {
+      await act(async () => {});
+      await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+      expect(failed).toHaveBeenCalledOnce();
+      expect(result.current).toBeNull();
+      rerender({ retry: 1 });
+      await act(async () => {});
+      expect(result.current).not.toBeNull();
+    } finally { unmount(); vi.useRealTimers(); }
+  });
+
   it('does nothing for a page past the end or a zero width', () => {
     const doc = fakeDoc(2);
     renderHook(() => usePdfPage(doc, 5, 800));

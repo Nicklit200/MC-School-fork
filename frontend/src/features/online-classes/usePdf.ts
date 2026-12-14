@@ -63,7 +63,10 @@ export function usePdf(
 }
 
 /** Renders one page of a loaded PDF whenever the page or width changes. */
-export function usePdfPage(doc: PdfDoc | null, index: number, width: number, levels = false): RenderedPage | null {
+export function usePdfPage(doc: PdfDoc | null, index: number, width: number, levels = false,
+  retryKey = 0, onRenderFailure?: () => void): RenderedPage | null {
+  const failure = useRef(onRenderFailure);
+  failure.current = onRenderFailure;
   const [rendered, setRendered] = useState<{ doc: PdfDoc; index: number; page: RenderedPage } | null>(null);
   const shown = useRef(rendered);
   shown.current = rendered;
@@ -78,33 +81,42 @@ export function usePdfPage(doc: PdfDoc | null, index: number, width: number, lev
   useEffect(() => {
     if (!doc || index < 0 || index >= doc.pageCount || renderWidth <= 0) return;
     let active = true;
-    if (byLevel) {
-      let sharp = false;
-      const show = (page: RenderedPage, isSharp = false) => { if (active) { setRendered({ doc, index, page }); boardMetrics.pageShown(isSharp); } };
-      // Nothing on screen yet: the smallest level is ready several times
-      // sooner, so the page appears at once and sharpens a moment later.
-      const first = PAGE_LEVELS[0], blank = !(shown.current && shown.current.doc === doc && shown.current.index === index);
-      let middle = false;
-      if (blank && renderWidth > first) {
-        doc.renderLevel!(index, first).then(page => { if (!sharp && !middle) show(page); }).catch(() => undefined);
-        // Ready pictures cost the device nothing: the next one up bridges the
-        // wait for the PDF, which the sharp level needs.
-        const bridge = doc.readyLevels?.filter(level => level > first && level < renderWidth).pop();
-        if (bridge) doc.renderLevel!(index, bridge).then(page => { if (!sharp) { middle = true; show(page); } }).catch(() => undefined);
-      }
-      doc.renderLevel!(index, renderWidth).then(page => { sharp = true; show(page, true); }).catch(() => undefined);
-      return () => { active = false; };
-    }
-    doc
-      .renderPage(index, renderWidth)
-      .then((page) => {
-        if (active) setRendered({ doc, index, page });
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
+    let timer: number | undefined;
+    let retries = 0;
+    const hasPage = () => shown.current?.doc === doc && shown.current.index === index;
+    const retry = () => {
+      if (!active || hasPage()) return;
+      if (retries < 2) {
+        timer = window.setTimeout(render, 500 * 2 ** retries++);
+      } else failure.current?.();
     };
-  }, [doc, index, renderWidth, byLevel]);
+    function render() {
+      if (!active) return;
+      if (byLevel) {
+        let sharp = false, middle = false;
+        const show = (page: RenderedPage, isSharp = false) => {
+          if (active) { setRendered({ doc: doc!, index, page }); boardMetrics.pageShown(isSharp); }
+        };
+        const first = PAGE_LEVELS[0];
+        const tasks: Promise<unknown>[] = [];
+        if (!hasPage() && renderWidth > first) {
+          tasks.push(doc!.renderLevel!(index, first).then(page => { if (!sharp && !middle) show(page); }));
+          const bridge = doc!.readyLevels?.filter(level => level > first && level < renderWidth).pop();
+          if (bridge) tasks.push(doc!.renderLevel!(index, bridge).then(page => { if (!sharp) { middle = true; show(page); } }));
+        }
+        tasks.push(doc!.renderLevel!(index, renderWidth).then(page => { sharp = true; show(page, true); }));
+        void Promise.allSettled(tasks).then(results => {
+          if (results.every(result => result.status === 'rejected')) retry();
+        });
+      } else {
+        doc!.renderPage(index, renderWidth)
+          .then(page => { if (active) setRendered({ doc: doc!, index, page }); })
+          .catch(retry);
+      }
+    }
+    render();
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [doc, index, renderWidth, byLevel, retryKey]);
 
   // Never show the previous page's pixels as the new page's content.
   return rendered && rendered.doc === doc && rendered.index === index ? rendered.page : null;
