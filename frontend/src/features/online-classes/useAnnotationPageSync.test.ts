@@ -50,6 +50,21 @@ describe('private board durable page discovery', () => {
     expect(onPageCount).toHaveBeenLastCalledWith(4);
   });
 
+  it('reconciles a shortened PDF against durable pages, keeping annotated pages beyond it', async () => {
+    list.mockResolvedValue([document(19)]);
+    const onPageCount = vi.fn();
+    const { rerender } = renderHook(({ count }) => useAnnotationPageSync({ ...defaults, onPageCount, documentPageCount: count }),
+      { initialProps: { count: 20 } });
+    await settle();
+    expect(onPageCount).toHaveBeenLastCalledWith(20);
+    list.mockResolvedValue([{ ...document(11), revision: 3 }]);
+    rerender({ count: 10 });
+    await settle();
+    expect(onPageCount).toHaveBeenLastCalledWith(12, true);
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(onPageCount).toHaveBeenLastCalledWith(12);
+  });
+
   it('uses a scoped trusted hint only to re-read durable metadata, coalescing bursts', async () => {
     const onPageCount = vi.fn();
     renderHook(() => useAnnotationPageSync({ ...defaults, onPageCount }));

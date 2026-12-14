@@ -8,6 +8,7 @@ import com.mcschool.flashcard.groups.StudentGroupMemberRepository;
 import com.mcschool.flashcard.groups.StudentGroupRepository;
 import com.mcschool.flashcard.lessons.dto.GroupLessonResponse;
 import com.mcschool.flashcard.liveclasses.OnlineClass;
+import com.mcschool.flashcard.liveclasses.PersonalBoard;
 import com.mcschool.flashcard.users.Role;
 import com.mcschool.flashcard.users.User;
 import com.mcschool.flashcard.users.UserRepository;
@@ -110,7 +111,7 @@ public class PersonalLessonWorkbookService {
                                             String filename, byte[] pdf) {
         requireEnabled(teacher);
         User student = requireStudent(lessonStudents(teacher, eventId), studentId);
-        LessonPdfUpload.validate(pdf);
+        int newPageCount = LessonPdfUpload.pageCount(pdf);
         // Completed-lesson exports need the preparation metadata even when this
         // lesson has only personal files. Existing shared PDFs remain untouched.
         preparations.getOrCreate(teacher, eventId);
@@ -121,12 +122,34 @@ public class PersonalLessonWorkbookService {
         if (storedFilename.equals(workbook.getFilename()) && Arrays.equals(pdf, workbook.getWorkbookPdf())) {
             return response(student, workbook);
         }
+        boolean shortened = workbook.getWorkbookPdf() != null
+                && LessonPdfUpload.pageCount(workbook.getWorkbookPdf()) > newPageCount;
         workbook.attach(storedFilename, pdf);
         try {
-            return response(student, repository.saveAndFlush(workbook));
+            PersonalLessonWorkbook saved = repository.saveAndFlush(workbook);
+            if (shortened) repository.trimEmptyAnnotationTail(teacher.id(), eventId,
+                    PersonalBoard.workbookTargetIdFor(studentId), newPageCount);
+            return response(student, saved);
         } catch (ObjectOptimisticLockingFailureException | DataIntegrityViolationException ex) {
             throw new ConflictException("Personal workbook changed; reload it before uploading again");
         }
+    }
+
+    public record EmptyTailRepair(long workbookVersion, int pdfPages, int removedEmptyPages) {}
+
+    /** Repair existing scaffolding without changing the PDF or answers. */
+    @Transactional
+    public EmptyTailRepair trimEmptyTail(AuthenticatedUser teacher, String eventId, UUID studentId, long expectedVersion) {
+        requireEnabled(teacher);
+        requireStudent(lessonStudents(teacher, eventId), studentId);
+        PersonalLessonWorkbook workbook = repository.findByTeacherIdAndEventIdAndStudentId(
+                teacher.id(), eventId, studentId).orElseThrow(this::notFound);
+        if (workbook.documentVersion() != expectedVersion)
+            throw new ConflictException("Personal workbook changed; reload it before trimming empty pages");
+        int pages = LessonPdfUpload.pageCount(workbook.getWorkbookPdf());
+        int removed = repository.trimEmptyAnnotationTail(teacher.id(), eventId,
+                PersonalBoard.workbookTargetIdFor(studentId), pages);
+        return new EmptyTailRepair(workbook.documentVersion(), pages, removed);
     }
 
     @Transactional

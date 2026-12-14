@@ -5,9 +5,27 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
 
 public interface PersonalLessonWorkbookRepository extends JpaRepository<PersonalLessonWorkbook, UUID> {
     Optional<PersonalLessonWorkbook> findByTeacherIdAndEventIdAndStudentId(UUID teacherId, String eventId, UUID studentId);
+    /** Remove only unused trailing annotation pages of this pupil's open lesson.
+     * Written pages, snapshots, other boards and completed lessons are retained. */
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            DELETE FROM online_class_annotation_documents d
+            USING online_classes c
+            WHERE d.class_id = c.id
+              AND c.teacher_id = :teacherId AND c.event_id = :eventId
+              AND c.status IN ('SCHEDULED', 'LOBBY_OPEN', 'LIVE')
+              AND d.target_type = 'WHITEBOARD' AND d.target_id = :targetId
+              AND d.page_index >= :pageCount
+              AND d.revision = 0 AND d.snapshot_saved_at IS NULL
+              AND d.snapshot_object_key IS NULL
+              AND NOT EXISTS (SELECT 1 FROM online_class_annotation_events e WHERE e.document_id = d.id)
+            """, nativeQuery = true)
+    int trimEmptyAnnotationTail(UUID teacherId, String eventId, String targetId, int pageCount);
+
     interface Metadata {
         UUID getStudentId();
         String getFilename();
