@@ -146,6 +146,38 @@ class PersonalLessonWorkbookServiceTest {
     }
 
     @Test
+    void shorteningPrivatePdfTrimsOnlyThatPupilsEmptyTail() throws Exception {
+        byte[] old = pages(20, "old"), replacement = pages(10, "new");
+        var existing = PersonalLessonWorkbook.create(teacher.getId(), "event", student.getId());
+        existing.attach("old.pdf", old);
+        ReflectionTestUtils.setField(existing, "version", 1L);
+        when(repository.findByTeacherIdAndEventIdAndStudentId(teacher.getId(), "event", student.getId()))
+                .thenReturn(Optional.of(existing));
+        when(repository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        service.upload(caller, "event", student.getId(), "new.pdf", replacement);
+        verify(repository).trimEmptyAnnotationTail(teacher.getId(), "event",
+                "personal-workbook-" + student.getId(), 10);
+        assertThat(existing.getWorkbookPdf()).isEqualTo(replacement);
+    }
+
+    @Test
+    void explicitRepairUsesActualPdfCountAndRejectsStaleVersion() throws Exception {
+        var existing = PersonalLessonWorkbook.create(teacher.getId(), "event", student.getId());
+        existing.attach("mine.pdf", pages(10, "current"));
+        ReflectionTestUtils.setField(existing, "version", 2L);
+        when(repository.findByTeacherIdAndEventIdAndStudentId(teacher.getId(), "event", student.getId()))
+                .thenReturn(Optional.of(existing));
+        when(repository.trimEmptyAnnotationTail(teacher.getId(), "event", "personal-workbook-" + student.getId(), 10))
+                .thenReturn(5);
+        assertThatThrownBy(() -> service.trimEmptyTail(caller, "event", student.getId(), 2L))
+                .isInstanceOf(com.mcschool.flashcard.common.ConflictException.class);
+        verify(repository, never()).trimEmptyAnnotationTail(any(), any(), any(), anyInt());
+        assertThat(service.trimEmptyTail(caller, "event", student.getId(), 3L))
+                .isEqualTo(new PersonalLessonWorkbookService.EmptyTailRepair(3L, 10, 5));
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
     void corruptEmptyAndOversizedUploadsNeverOverwrite() {
         for (byte[] invalid : List.of(new byte[0], "%PDF-corrupted".getBytes(), new byte[25 * 1024 * 1024 + 1])) {
             assertThatThrownBy(() -> service.upload(caller, "event", student.getId(), "bad.pdf", invalid))
