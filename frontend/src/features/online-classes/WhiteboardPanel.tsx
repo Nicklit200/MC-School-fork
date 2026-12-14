@@ -457,7 +457,7 @@ export function WhiteboardPanel({
 
   const hostUserId = useHostUserId(classId);
   // Pilot boards (the owner's lessons and the sandbox) use the forgiving pinch.
-  const lightTheme = lightBoardTheme(actorId);
+  const lightTheme = lightBoardTheme(actorId, isHost ? null : hostUserId);
   const boardPilot = useBoardPreview() || canPreviewBoard(actorId) || canPreviewBoard(hostUserId);
   useEffect(() => { setAdaptivePinch(boardPilot); }, [boardPilot]);
   const pupilView = useStudentView({
