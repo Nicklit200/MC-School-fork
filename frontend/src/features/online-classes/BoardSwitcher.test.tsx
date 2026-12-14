@@ -34,6 +34,20 @@ describe('BoardSwitcher', () => {
     view.rerender(<I18nProvider><BoardSwitcher {...props} activeId="nothing" sliding /></I18nProvider>);
     expect(screen.getByRole('group')).not.toHaveAttribute('data-thumb');
   });
+  it('uses the same moving highlight for pupils without offering other pupils’ boards', async () => {
+    const props = { currentUserId: 'me', students, onChange: vi.fn(), teacherAction: <button>Kolyn</button>, isHost: false, sliding: true };
+    const view = render(<I18nProvider><BoardSwitcher {...props} activeId="board-1" /></I18nProvider>);
+    const group = screen.getByRole('group');
+    expect(group.querySelectorAll('.board-switcher__thumb')).toHaveLength(1);
+    expect(group).toHaveAttribute('data-thumb');
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Моя доска' }));
+    expect(props.onChange).toHaveBeenCalledWith('personal-me');
+    view.rerender(<I18nProvider><BoardSwitcher {...props} activeId="personal-me" /></I18nProvider>);
+    expect(screen.getByRole('button', { name: 'Моя доска' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: 'Kolyn' })).not.toBeInTheDocument();
+  });
+
   it('puts the optional teacher action immediately after All and never renders it to a pupil', () => {
     const props = { currentUserId: 'me', students, activeId: 'board-1', onChange: vi.fn(), teacherAction: <button>Kolyn</button> };
     const view = render(<I18nProvider><BoardSwitcher {...props} isHost /></I18nProvider>);

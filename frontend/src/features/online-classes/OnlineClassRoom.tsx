@@ -148,6 +148,8 @@ function RoomBody({
   currentUserId,
   eventId,
   connection,
+  hostUserId,
+  lightRoom,
   recordingState,
   transcriptionState,
   recordingAvailable,
@@ -161,6 +163,8 @@ function RoomBody({
   currentUserId: string;
   eventId?: string;
   connection: OnlineClassConnection;
+  hostUserId: string | null;
+  lightRoom: boolean;
   recordingState: ClassFeatureState;
   transcriptionState: ClassFeatureState;
   recordingAvailable: boolean;
@@ -418,7 +422,6 @@ function RoomBody({
   }, [notebookSettingsOpen, closeNotebookSettings]);
   const sharing = useScreenShareActive();
   const wasSharing = useRef(false);
-  const hostUserId = useHostUserId(classId);
   const audioFocus = useClassAudioFocus(classId, hostUserId, connection.host);
   useEffect(() => {
     if (audioFocus.error) reportKolinDiagnostic(classId, 'AUDIO_FOCUS');
@@ -462,7 +465,6 @@ function RoomBody({
   const [exitPending, setExitPending] = useState(false);
   const boardsFrozen = exitPending || (connection.host && Boolean(eventId) && archiving);
   const drawInOverview = connection.host && overviewDrawingEnabled(currentUserId);
-  const lightRoom = lightBoardTheme(currentUserId);
   const transcriptionControls = <TranscriptionControls
     classId={classId}
     isHost={connection.host}
@@ -1174,6 +1176,8 @@ export function OnlineClassRoom({
   });
   // Unreleased board behaviour only for the owner, and only if enabled in /board-lab.
   const [boardPreview] = useState(() => lessonBoardPreview(currentUserId));
+  const hostUserId = useHostUserId(classId);
+  const lightRoom = lightBoardTheme(currentUserId, connection.host ? null : hostUserId);
   return (
     <BoardPreviewContext.Provider value={boardPreview}>
     <LiveKitRoom
@@ -1194,7 +1198,7 @@ export function OnlineClassRoom({
       onError={handleError}
       onDisconnected={handleDisconnected}
       data-lk-theme="default"
-      className={`online-class-room online-class-room--original-v3${connection.host || canPreviewBoard(currentUserId) ? ' online-class-room--owner-scroll' : ''}${lightBoardTheme(currentUserId) ? ' online-class-room--light' : ''}`}
+      className={`online-class-room online-class-room--original-v3${connection.host || canPreviewBoard(currentUserId) ? ' online-class-room--owner-scroll' : ''}${lightRoom ? ' online-class-room--light' : ''}`}
     >
       <BoardMetricsPanel classId={classId} userId={currentUserId} host={connection.host} />
       <ClassroomMediaGuard classId={classId} initialMedia={initialChoice.current}
@@ -1205,6 +1209,8 @@ export function OnlineClassRoom({
         currentUserId={currentUserId}
         eventId={eventId}
         connection={connection}
+        hostUserId={hostUserId}
+        lightRoom={lightRoom}
         recordingState={recordingState}
         transcriptionState={transcriptionState}
         recordingAvailable={recordingAvailable}

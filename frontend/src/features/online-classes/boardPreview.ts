@@ -21,9 +21,11 @@ export function canPreviewBoard(userId: string | null | undefined): boolean {
   return Boolean(userId && BOARD_PREVIEW_OWNER_IDS.includes(userId));
 }
 
-/** The light look of the lesson room, shown on the owner's own screen only while it is tried out. */
-export function lightBoardTheme(userId: string | null | undefined): boolean {
-  return canPreviewBoard(userId);
+/** Visual-only rollout: the owner and pupils in the owner's lessons use the
+ * light room. The optional teacher id is supplied only for a pupil, from
+ * the authorized roster of this exact classroom. Never use this for host permissions. */
+export function lightBoardTheme(userId: string | null | undefined, pupilLessonTeacherId?: string | null): boolean {
+  return canPreviewBoard(userId) || Boolean(userId && canPreviewBoard(pupilLessonTeacherId));
 }
 
 /** Whether the owner chose to use the new board in real lessons on this device. */
