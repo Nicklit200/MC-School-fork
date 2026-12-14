@@ -219,10 +219,7 @@ public class ParentLessonRecapService {
 
     private String transcriptFor(Target target) {
         StringBuilder lines=new StringBuilder();
-        jdbc.query("""
-            SELECT user_id,start_ms,text FROM online_class_transcript_segments
-            WHERE class_id=? AND user_id IN (?,?) ORDER BY start_ms,id
-            """,rs->{
+        jdbc.query(com.mcschool.flashcard.liveclasses.LessonTranscriptEvidence.PUPIL_DIALOGUE,rs->{
                 if(lines.length()>=MAX_TRANSCRIPT)return;
                 UUID speaker=rs.getObject("user_id",UUID.class);
                 String role=target.studentId().equals(speaker)?"STUDENT":"TEACHER";
@@ -234,7 +231,9 @@ public class ParentLessonRecapService {
                         Math.min(snippet.length(),Math.max(0,MAX_TRANSCRIPT-lines.length()-heading.length()-2)))
                         .append('\n');
             },target.classId(),target.studentId(),target.teacherId());
-        if(lines.length()>200)return lines.toString();
+        if(lines.length()>200 || Boolean.TRUE.equals(jdbc.queryForObject(
+                com.mcschool.flashcard.liveclasses.LessonTranscriptEvidence.HAS_RAW_SEGMENTS,
+                Boolean.class,target.classId())))return lines.toString();
         // Legacy teacher transcripts do not have authenticated speaker IDs.
         // Safe only for one-to-one lessons; never use an entire group transcript.
         if (!target.individual()) return "";
