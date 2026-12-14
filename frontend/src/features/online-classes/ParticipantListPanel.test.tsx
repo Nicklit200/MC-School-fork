@@ -80,21 +80,26 @@ describe('ParticipantListPanel', () => {
     await screen.findByText('Student');
 
     expect(screen.queryByRole('button', { name: /stummschalten|Выключить микрофон/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /entfernen|Удалить/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Vom Unterricht trennen|Отключить от урока/i })).toBeNull();
   });
 
-  it('gives the host mute, unmute-request and remove for a student', async () => {
+  it('offers one disconnect action for each student without ending the lesson', async () => {
+    const secondStudent = { ...student, userId: 'student-2', displayName: 'Second student' };
+    api.listParticipants.mockResolvedValue([host, student, secondStudent]);
     renderRoster(true);
-    await screen.findByText('Student');
+    await screen.findByText('Second student');
 
-    await userEvent.click(screen.getByLabelText(/Mikrofon stummschalten Student|Выключить микрофон Student/i));
-    await waitFor(() => expect(api.muteParticipant).toHaveBeenCalledWith('class-1', 'student-1'));
+    expect(screen.queryByLabelText(/Mikrofon stummschalten Student|Выключить микрофон Student/i)).toBeNull();
+    expect(screen.queryByLabelText(/Mikrofon bitten Student|включить микрофон Student/i)).toBeNull();
 
-    await userEvent.click(screen.getByLabelText(/Mikrofon bitten Student|включить микрофон Student/i));
-    await waitFor(() => expect(api.requestUnmute).toHaveBeenCalledWith('class-1', 'student-1'));
-
-    await userEvent.click(screen.getByLabelText(/entfernen Student|Удалить из урока Student/i));
+    api.listParticipants.mockResolvedValue([host, { ...student, admissionState: 'REMOVED' }, secondStudent]);
+    await userEvent.click(screen.getByLabelText(/Vom Unterricht trennen Student|Отключить от урока Student/i));
     await waitFor(() => expect(api.removeParticipant).toHaveBeenCalledWith('class-1', 'student-1'));
+    await waitFor(() => expect(screen.queryByText('Student')).toBeNull());
+    expect(screen.getByText('Second student')).toBeInTheDocument();
+    expect(api.removeParticipant).toHaveBeenCalledTimes(1);
+    expect(api.muteParticipant).not.toHaveBeenCalled();
+    expect(api.requestUnmute).not.toHaveBeenCalled();
   });
 
   it('never offers moderation against the host themselves', async () => {
@@ -102,7 +107,7 @@ describe('ParticipantListPanel', () => {
     await screen.findByText('Teacher');
 
     expect(screen.queryByLabelText(/stummschalten Teacher|Выключить микрофон Teacher/i)).toBeNull();
-    expect(screen.queryByLabelText(/entfernen Teacher|Удалить из урока Teacher/i)).toBeNull();
+    expect(screen.queryByLabelText(/Vom Unterricht trennen Teacher|Отключить от урока Teacher/i)).toBeNull();
   });
 
   it('marks a raised hand', async () => {
