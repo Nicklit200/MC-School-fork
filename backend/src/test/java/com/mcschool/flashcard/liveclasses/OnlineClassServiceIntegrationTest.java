@@ -463,6 +463,13 @@ class OnlineClassServiceIntegrationTest extends AbstractIntegrationTest {
         participant.remove();
         participantRepository.save(participant);
 
+        // A provider outage must not delay the pupil's explicit removal status.
+        when(mediaProvider.listParticipantIdentities(anyString())).thenThrow(new MediaProviderException("offline"));
+        var status = service.get(studentPrincipal, onlineClass.getId());
+        assertThat(status.viewerAdmissionState()).isEqualTo(AdmissionState.REMOVED);
+        assertThat(status.status()).isEqualTo(OnlineClassStatus.LIVE);
+        assertThat(status.joinWindowOpen()).isFalse();
+
         assertThatThrownBy(() -> service.connect(studentPrincipal, onlineClass.getId(), "tab-1"))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("removed");

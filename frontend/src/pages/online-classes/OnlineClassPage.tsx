@@ -25,6 +25,7 @@ type MediaApiStatus = 'idle' | 'checking' | 'reachable' | 'authRejected' | 'unre
 
 /** Pupils read "lesson ended" briefly before returning to their home page. */
 const PUPIL_HOME_AFTER_END_MS = 4000;
+const PUPIL_HOME_AFTER_REMOVAL_MS = 2000;
 
 export function OnlineClassPage() {
   const { classId } = useParams<{ classId: string }>();
@@ -40,7 +41,7 @@ export function OnlineClassPage() {
   const now = useLessonEntryClock(session.onlineClass?.serverNow);
   const activeTeacherRoom = user?.role === 'TEACHER' && session.onlineClass?.viewerIsHost
     && Boolean(session.connection) && session.onlineClass.status !== 'ENDED' && session.onlineClass.status !== 'CANCELLED';
-  const terminalRoom = session.onlineClass?.status === 'ENDED' || session.onlineClass?.status === 'CANCELLED' || session.phase === 'denied';
+  const terminalRoom = session.onlineClass?.status === 'ENDED' || session.onlineClass?.status === 'CANCELLED' || session.phase === 'denied' || session.phase === 'removed';
   const teacherId = user?.role === 'TEACHER' ? user.id : null;
   useEffect(() => {
     if (!inSchoolApp() || !teacherId || !classId) return;
@@ -64,6 +65,11 @@ export function OnlineClassPage() {
   const [mediaApiStatus, setMediaApiStatus] = useState<MediaApiStatus>('idle');
   const [liveKitErrorCategory, setLiveKitErrorCategory] = useState<LiveKitErrorCategory | null>(null);
   const [connectedBeforeDrop, setConnectedBeforeDrop] = useState<boolean | null>(null);
+  // A direct provider removal is terminal for this pupil, as is the durable
+  // per-viewer server status even if LiveKit never emits a disconnect event.
+  const removedForPupil = session.phase === 'removed' || Boolean(!session.onlineClass?.viewerIsHost
+    && (session.onlineClass?.viewerAdmissionState === 'REMOVED'
+      || (hasDisconnected && disconnectReason === '4' && user?.role !== 'TEACHER')));
   const [initialMedia, setInitialMedia] = useState<PrejoinChoice>(guestMedia ?? {
     videoDeviceId: null,
     audioDeviceId: null,
@@ -86,7 +92,7 @@ export function OnlineClassPage() {
     return () => window.clearTimeout(timer);
   }, [session.phase]);
   useEffect(() => {
-    if (!hasDisconnected || !(session.phase === 'disconnected' || (session.phase === 'failed' && automaticRetries.current > 0)) || !connectedBeforeDrop
+    if (removedForPupil || !hasDisconnected || !(session.phase === 'disconnected' || (session.phase === 'failed' && automaticRetries.current > 0)) || !connectedBeforeDrop
         || session.onlineClass?.status !== 'LIVE' || automaticRetries.current >= 2
         || ![null, '0', '3', '9', '14', '15'].includes(disconnectReason)) return;
     let attempted = false;
@@ -110,23 +116,42 @@ export function OnlineClassPage() {
       window.removeEventListener('offline', pause);
       window.removeEventListener('online', schedule);
     };
-  }, [hasDisconnected, session.phase, session.onlineClass?.status, connectedBeforeDrop, disconnectReason, session.requestConnection]);
+  }, [removedForPupil, hasDisconnected, session.phase, session.onlineClass?.status, connectedBeforeDrop, disconnectReason, session.requestConnection]);
 
   const guestEntry = session.onlineClass ? lessonEntry(session.onlineClass, session.onlineClass.scheduledStartAt, now) : null;
   useEffect(() => {
-    if (!guestAutoJoin.current || !guestEntry?.canJoin || session.phase !== 'ready') return;
+    if (removedForPupil || !guestAutoJoin.current || !guestEntry?.canJoin || session.phase !== 'ready') return;
     guestAutoJoin.current = false;
     void session.requestConnection();
-  }, [guestEntry?.canJoin, session.phase, session.requestConnection]);
+  }, [removedForPupil, guestEntry?.canJoin, session.phase, session.requestConnection]);
 
   // When the teacher ends the lesson the server closes the room for everyone.
   // A pupil then sees "lesson ended" (not "connection lost") and is taken home.
-  const endedForPupil = Boolean(hasDisconnected && session.onlineClass?.status === 'ENDED' && !session.onlineClass.viewerIsHost);
+  const endedForPupil = !removedForPupil && Boolean(hasDisconnected && session.onlineClass?.status === 'ENDED' && !session.onlineClass.viewerIsHost);
   useEffect(() => {
     if (!endedForPupil || !user) return;
     const timer = window.setTimeout(() => navigate('/', { replace: true }), PUPIL_HOME_AFTER_END_MS);
     return () => window.clearTimeout(timer);
   }, [endedForPupil, user, navigate]);
+
+  useEffect(() => {
+    if (!removedForPupil) return;
+    guestAutoJoin.current = false;
+    const timer = window.setTimeout(() => navigate('/', { replace: true }), PUPIL_HOME_AFTER_REMOVAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [removedForPupil, navigate]);
+
+  if (removedForPupil) {
+    return <section className="panel" style={{ maxWidth: 520, margin: '32px auto', padding: 24 }}>
+      <h1>{session.onlineClass?.title ?? t('onlineClass.title')}</h1>
+      <p role="status">{language === 'DE'
+        ? 'Die Lehrkraft hat dich vom Unterricht getrennt. Du kommst gleich zur Startseite.'
+        : 'Учитель отключил тебя от урока. Сейчас вернём на главную.'}</p>
+      <button className="btn" type="button" onClick={() => navigate('/', { replace: true })}>
+        {language === 'DE' ? 'Zur Startseite' : 'На главную'}
+      </button>
+    </section>;
+  }
 
   if (postLessonHomework) {
     return <PostLessonHomeworkDialog classId={postLessonHomework.id} title={postLessonHomework.title}

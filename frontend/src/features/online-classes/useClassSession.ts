@@ -16,6 +16,7 @@ export type SessionPhase =
   | 'unavailable'
   | 'notOpen'
   | 'denied'
+  | 'removed'
   | 'failed';
 
 export interface ClassSession {
@@ -53,7 +54,8 @@ function phaseForError(error: unknown): { phase: SessionPhase; message: string |
   if (error.status === 409) {
     const message = error.message ?? '';
     // A declined student must not wait forever for an answer that has been given.
-    if (/declined|removed/i.test(message)) return { phase: 'denied', message };
+    if (/removed/i.test(message)) return { phase: 'removed', message };
+    if (/declined/i.test(message)) return { phase: 'denied', message };
     if (/admit|waiting for the teacher to enter/i.test(message)) return { phase: 'waiting', message };
     if (/not available|not configured/i.test(message)) return { phase: 'unavailable', message };
     return { phase: 'notOpen', message };
@@ -78,13 +80,14 @@ export function useClassSession(classId: string | undefined): ClassSession {
   const requestInFlight = useRef(false);
   const attemptVersion = useRef(0);
   const terminal = useRef(false);
+  const removed = useRef(false);
   const loadSequence = useRef(0);
   const pendingLoad = useRef<number | null>(null);
   const awaitingInitialStatus = useRef(true);
   const mounted = useRef(true);
   const waitTimer = useRef<number | undefined>(undefined);
   // The media session is independent of the 2 s status poll: while a token is
-  // held, only a confirmed ENDED/CANCELLED status may drop it.
+  // held, only confirmed ENDED/CANCELLED or explicit removal may drop it.
   const connectionHeld = useRef(false);
   connectionHeld.current = connection !== null;
 
@@ -102,15 +105,29 @@ export function useClassSession(classId: string | undefined): ClassSession {
     };
   }, []);
 
+  const markRemoved = useCallback(() => {
+    removed.current = true;
+    terminal.current = true;
+    attemptVersion.current += 1;
+    stopWaiting();
+    setConnection(null);
+    setPhase('removed');
+    setErrorMessage(null);
+  }, [stopWaiting]);
+
   const reload = useCallback(async () => {
     if (!classId) return;
     const sequence = ++loadSequence.current;
     pendingLoad.current = sequence;
     try {
       const loaded = await onlineClassesApi.get(classId);
-      if (!mounted.current || sequence !== loadSequence.current) return;
+      if (!mounted.current || sequence !== loadSequence.current || removed.current) return;
       if (terminal.current && loaded.status !== 'ENDED' && loaded.status !== 'CANCELLED') return;
       setOnlineClass(loaded);
+      if (!loaded.viewerIsHost && loaded.viewerAdmissionState === 'REMOVED') {
+        markRemoved();
+        return;
+      }
       if (loaded.status === 'ENDED' || loaded.status === 'CANCELLED') {
         terminal.current = true;
         attemptVersion.current += 1;
@@ -129,8 +146,12 @@ export function useClassSession(classId: string | undefined): ClassSession {
       if (!mounted.current || sequence !== loadSequence.current || terminal.current) return;
       // A transient 403/404/409/5xx (deploy, proxy, auth refresh) must not switch
       // the page to an error screen and unmount the live LiveKit room.
-      if (connectionHeld.current) return;
       const mapped = phaseForError(error);
+      if (mapped.phase === 'removed') {
+        markRemoved();
+        return;
+      }
+      if (connectionHeld.current) return;
       // A transport failure in a background read must not replace the
       // admission, token request or reconnect state. Keep explicit denials.
       if (mapped.phase === 'failed') {
@@ -142,10 +163,11 @@ export function useClassSession(classId: string | undefined): ClassSession {
     } finally {
       if (pendingLoad.current === sequence) pendingLoad.current = null;
     }
-  }, [classId, stopWaiting]);
+  }, [classId, stopWaiting, markRemoved]);
 
   useEffect(() => {
     terminal.current = false;
+    removed.current = false;
     awaitingInitialStatus.current = true;
     pendingLoad.current = null;
     attemptVersion.current += 1;
@@ -199,6 +221,10 @@ export function useClassSession(classId: string | undefined): ClassSession {
       } catch (error) {
         if (!mounted.current || version !== attemptVersion.current || terminal.current) return;
         const mapped = phaseForError(error);
+        if (mapped.phase === 'removed') {
+          markRemoved();
+          return;
+        }
         setPhase(mapped.phase);
         setErrorMessage(mapped.message);
         if (mapped.phase === 'waiting') {
@@ -212,7 +238,7 @@ export function useClassSession(classId: string | undefined): ClassSession {
         }
       }
     },
-    [classId, stopWaiting],
+    [classId, stopWaiting, markRemoved],
   );
 
   const requestConnection = useCallback(async () => {
@@ -234,6 +260,7 @@ export function useClassSession(classId: string | undefined): ClassSession {
   // discard the stale token and offer a fresh connection on the same page.
   // Do not call the server's /leave endpoint for a transport failure.
   const transportDisconnected = useCallback(() => {
+    if (removed.current) return;
     attemptVersion.current += 1;
     stopWaiting();
     setConnection(null);
@@ -242,6 +269,7 @@ export function useClassSession(classId: string | undefined): ClassSession {
   }, [stopWaiting]);
 
   const release = useCallback(() => {
+    if (removed.current) return;
     attemptVersion.current += 1;
     stopWaiting();
     setConnection(null);

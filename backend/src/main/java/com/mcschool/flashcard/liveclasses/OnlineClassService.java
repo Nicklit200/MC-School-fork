@@ -695,6 +695,9 @@ public class OnlineClassService {
 
         try {
             List<String> present = mediaProvider.listParticipantIdentities(room.getRoomName());
+            // A failed immediate disconnect is not the end of removal. Retry only
+            // identities belonging to durably removed pupils, never the room itself.
+            retryRemovedParticipants(room, present);
             if (hasHumanParticipants(present)) {
                 room.observeOccupied();
                 room.setMediaClosePending(false);
@@ -716,6 +719,23 @@ public class OnlineClassService {
             return;
         }
         suspendEmptyMedia(room);
+    }
+
+    private void retryRemovedParticipants(OnlineClass room, List<String> identities) {
+        if (identities.isEmpty()) return;
+        var removedIds = participantRepository.findAllByOnlineClassIdAndAdmissionState(room.getId(), AdmissionState.REMOVED)
+                .stream().filter(participant -> !participant.isHost())
+                .map(participant -> participant.getUser().getId())
+                .collect(java.util.stream.Collectors.toSet());
+        if (removedIds.isEmpty()) return;
+        for (String identity : identities) {
+            if (!ParticipantIdentity.userId(identity).map(removedIds::contains).orElse(false)) continue;
+            try {
+                mediaProvider.removeParticipant(room.getRoomName(), identity);
+            } catch (MediaProviderException e) {
+                log.warn("Removed pupil media disconnect will be retried: classId={}", room.getId());
+            }
+        }
     }
 
     private static boolean hasHumanParticipants(List<String> identities) {
@@ -775,13 +795,16 @@ public class OnlineClassService {
                 && onlineClass.getEmptySince() != null && participantRepository
                     .findByOnlineClassIdAndUserId(onlineClass.getId(), onlineClass.getTeacher().getId())
                     .map(OnlineClassParticipant::isConnected).orElse(false);
-        boolean teacherPresent = !host && teacherPresence.discovery(onlineClass, connectedHostHint);
+        // A removed viewer must be notified even if the media provider is down.
+        boolean removed = participant != null && participant.getAdmissionState() == AdmissionState.REMOVED;
+        boolean teacherPresent = !host && !removed && teacherPresence.discovery(onlineClass, connectedHostHint);
         return OnlineClassResponse.from(onlineClass,
                 host,
                 LessonEntryPolicy.canEnter(onlineClass, participant, at, host, teacherPresent),
                 recordingProvider.isConfigured(), transcriptionProvider.isConfigured(),
                 LessonEntryPolicy.state(onlineClass, participant, at, host, teacherPresent),
-                LessonEntryPolicy.hasJoined(onlineClass, participant), at, teacherPresent);
+                LessonEntryPolicy.hasJoined(onlineClass, participant), at, teacherPresent,
+                participant == null ? null : participant.getAdmissionState());
     }
 
     private Instant now() {

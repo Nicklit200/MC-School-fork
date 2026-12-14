@@ -9,7 +9,7 @@ type RoomProps = { onConnectionLost: (reason?: string, everConnected?: boolean) 
 const room: { props: RoomProps | null } = { props: null };
 
 const store = (() => {
-  let state: { status: string; viewerIsHost: boolean; connected: boolean } = { status: 'LIVE', viewerIsHost: false, connected: true };
+  let state: { status: string; viewerIsHost: boolean; connected: boolean; viewerAdmissionState?: 'ADMITTED' | 'REMOVED' } = { status: 'LIVE', viewerIsHost: false, connected: true };
   const listeners = new Set<() => void>();
   return {
     get: () => state,
@@ -26,7 +26,7 @@ vi.mock('../../features/online-classes/useClassSession', () => ({
     return {
       phase: state.connected ? 'connected' : 'disconnected',
       onlineClass: {
-        id: 'c1', eventId: 'e1', title: 'Математика', status: state.status, viewerIsHost: state.viewerIsHost,
+        id: 'c1', eventId: 'e1', title: 'Математика', status: state.status, viewerIsHost: state.viewerIsHost, viewerAdmissionState: state.viewerAdmissionState,
         scheduledStartAt: '2026-12-06T10:00:00Z', scheduledEndAt: '2026-12-06T11:00:00Z', serverNow: '2026-12-06T10:30:00Z',
         studentId: 's1', groupId: null, recordingState: 'INACTIVE', transcriptionState: 'INACTIVE',
       },
@@ -57,7 +57,7 @@ function mount() {
 describe('OnlineClassPage when the teacher ends the lesson', () => {
   beforeEach(() => {
     localStorage.setItem('language', 'RU');
-    store.set({ status: 'LIVE', viewerIsHost: false, connected: true });
+    store.set({ status: 'LIVE', viewerIsHost: false, connected: true, viewerAdmissionState: 'ADMITTED' });
     reload.mockClear();
     requestConnection.mockClear();
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -80,12 +80,25 @@ describe('OnlineClassPage when the teacher ends the lesson', () => {
     expect(requestConnection).toHaveBeenCalledOnce();
   });
 
+  it('closes the pupil screen on the server removal status even without a media event', async () => {
+    mount();
+    expect(screen.getByText('classroom')).toBeInTheDocument();
+    await act(async () => store.set({ viewerAdmissionState: 'REMOVED' }));
+    expect(screen.queryByText('classroom')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Учитель отключил тебя от урока.');
+    await act(async () => { vi.advanceTimersByTime(2000); });
+    expect(screen.getByText('home')).toBeInTheDocument();
+    expect(requestConnection).not.toHaveBeenCalled();
+  });
+
   it('does not rejoin after participant removal', async () => {
     reload.mockImplementationOnce(async () => {});
     mount();
     await act(async () => room.props!.onConnectionLost('4', true));
+    expect(screen.getByRole('status')).toHaveTextContent('Учитель отключил тебя от урока.');
     await act(async () => { window.dispatchEvent(new Event('online')); vi.advanceTimersByTime(12000); });
     expect(requestConnection).not.toHaveBeenCalled();
+    expect(screen.getByText('home')).toBeInTheDocument();
   });
 
   it('shows a pupil "lesson ended" instead of "connection lost", then returns home', async () => {

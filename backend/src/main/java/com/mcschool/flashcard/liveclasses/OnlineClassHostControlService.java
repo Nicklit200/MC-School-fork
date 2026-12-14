@@ -133,7 +133,8 @@ public class OnlineClassHostControlService {
     /** Removes a participant; they must not be able to rejoin with a held token. */
     @Transactional
     public ClassParticipantResponse removeParticipant(AuthenticatedUser caller, UUID classId, UUID userId) {
-        OnlineClass onlineClass = accessService.requireHost(caller, classId);
+        // Serialize removal with token issuance and webhook attendance changes.
+        OnlineClass onlineClass = accessService.requireHostForUpdate(caller, classId);
         OnlineClassParticipant participant = requireParticipant(classId, userId);
         requireNotSelf(caller, userId, "remove");
 
@@ -144,8 +145,15 @@ public class OnlineClassHostControlService {
         }
         try {
             // Removes every device/tab that user is connected from.
-            forEachLiveIdentity(onlineClass, userId, identity ->
-                    mediaProvider.removeParticipant(onlineClass.getRoomName(), identity));
+            forEachLiveIdentity(onlineClass, userId, identity -> {
+                try {
+                    mediaProvider.removeParticipant(onlineClass.getRoomName(), identity);
+                } catch (MediaProviderException e) {
+                    // One failing device must not prevent the others from leaving.
+                    // The idle sweep retries any identities still present.
+                    log.warn("Participant device disconnect failed: classId={}", classId);
+                }
+            });
         } catch (MediaProviderException e) {
             // The durable REMOVED state is what blocks a new token, so the
             // removal still holds even if the live disconnect failed.

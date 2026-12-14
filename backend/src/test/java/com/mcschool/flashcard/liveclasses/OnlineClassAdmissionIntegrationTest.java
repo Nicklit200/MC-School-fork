@@ -13,6 +13,7 @@ import com.mcschool.flashcard.liveclasses.dto.ClassParticipantResponse;
 import com.mcschool.flashcard.liveclasses.dto.JoinRequestResponse;
 import com.mcschool.flashcard.liveclasses.dto.ParticipantPermissionRequest;
 import com.mcschool.flashcard.liveclasses.provider.LiveClassMediaProvider;
+import com.mcschool.flashcard.liveclasses.provider.MediaProviderException;
 import com.mcschool.flashcard.users.User;
 import com.mcschool.flashcard.users.UserRepository;
 import java.time.Instant;
@@ -42,6 +43,9 @@ class OnlineClassAdmissionIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private OnlineClassHostControlService hostControlService;
+
+    @Autowired
+    private OnlineClassService service;
 
     @Autowired
     private OnlineClassRepository classRepository;
@@ -216,6 +220,41 @@ class OnlineClassAdmissionIntegrationTest extends AbstractIntegrationTest {
 
         org.mockito.Mockito.verify(mediaProvider, org.mockito.Mockito.times(2))
                 .removeParticipant(anyString(), anyString());
+    }
+
+    @Test
+    void failedRemovalOfOneDeviceStillRevokesAdmissionAndRetriesOnlyThatPupil() {
+        String first = ParticipantIdentity.of(student.getId(), "tab-1");
+        String second = ParticipantIdentity.of(student.getId(), "tab-2");
+        String host = ParticipantIdentity.of(teacher.getId(), "teacher-tab");
+        String other = ParticipantIdentity.of(otherStudent.getId(), "other-tab");
+        when(mediaProvider.listParticipantIdentities(anyString()))
+                .thenReturn(List.of(host, first, second, other));
+        admissionService.knock(studentPrincipal, onlineClass.getId());
+        admissionService.approveAll(teacherPrincipal, onlineClass.getId());
+        org.mockito.Mockito.doThrow(new MediaProviderException("provider unavailable")).doNothing()
+                .when(mediaProvider).removeParticipant(onlineClass.getRoomName(), first);
+
+        var removed = hostControlService.removeParticipant(teacherPrincipal, onlineClass.getId(), student.getId());
+        assertThat(removed.admissionState()).isEqualTo(AdmissionState.REMOVED);
+        org.mockito.Mockito.verify(mediaProvider).removeParticipant(onlineClass.getRoomName(), first);
+        org.mockito.Mockito.verify(mediaProvider).removeParticipant(onlineClass.getRoomName(), second);
+        var status = service.get(studentPrincipal, onlineClass.getId());
+        assertThat(status.viewerAdmissionState()).isEqualTo(AdmissionState.REMOVED);
+        assertThat(status.status()).isEqualTo(OnlineClassStatus.LIVE);
+        assertThat(status.joinWindowOpen()).isFalse();
+        assertThatThrownBy(() -> service.connect(studentPrincipal, onlineClass.getId(), "retry"))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("removed");
+
+        // The second device left; retry the one still reported by the provider.
+        when(mediaProvider.listParticipantIdentities(anyString())).thenReturn(List.of(host, first, other));
+        service.reconcileIdleSession(onlineClass.getId());
+        org.mockito.Mockito.verify(mediaProvider, org.mockito.Mockito.times(2)).removeParticipant(onlineClass.getRoomName(), first);
+        org.mockito.Mockito.verify(mediaProvider).removeParticipant(onlineClass.getRoomName(), second);
+        org.mockito.Mockito.verify(mediaProvider, org.mockito.Mockito.never()).removeParticipant(onlineClass.getRoomName(), host);
+        org.mockito.Mockito.verify(mediaProvider, org.mockito.Mockito.never()).removeParticipant(onlineClass.getRoomName(), other);
+        org.mockito.Mockito.verify(mediaProvider, org.mockito.Mockito.never()).closeRoom(onlineClass.getRoomName());
+        assertThat(service.get(teacherPrincipal, onlineClass.getId()).status()).isEqualTo(OnlineClassStatus.LIVE);
     }
 
     @Test

@@ -161,7 +161,14 @@ public class OnlineClassWebhookService {
                     java.time.Instant occurredAt = event.getCreatedAt() > 0
                             ? java.time.Instant.ofEpochSecond(event.getCreatedAt()) : clock.instant();
                     if (occurredAt.isAfter(clock.instant())) occurredAt = clock.instant();
-                    if (joined && participant.isAdmitted()) {
+                    if (joined && participant.getAdmissionState() == AdmissionState.REMOVED) {
+                        // Reject a previously issued token that reconnects after removal.
+                        // A failed provider call is retried by the regular room sweep.
+                        try { mediaProvider.removeParticipant(room.getRoomName(), event.getParticipant().getIdentity()); }
+                        catch (MediaProviderException ex) {
+                            log.warn("Removed pupil rejoin disconnect will be retried: classId={}", room.getId());
+                        }
+                    } else if (joined && participant.isAdmitted()) {
                         if (room.getEmptySince() == null || !occurredAt.isBefore(room.getEmptySince())) room.observeOccupied();
                         if (!participant.isConnected()) participant.markJoined(occurredAt);
                     } else if (!joined) {
