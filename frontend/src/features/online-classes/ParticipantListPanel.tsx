@@ -23,6 +23,7 @@ export function ParticipantListPanel({
   const { t } = useI18n();
   const [participants, setParticipants] = useState<ClassParticipant[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionFailed, setActionFailed] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -41,8 +42,11 @@ export function ParticipantListPanel({
   const act = async (userId: string, action: () => Promise<unknown>) => {
     if (busyId) return;
     setBusyId(userId);
+    setActionFailed(false);
     try {
       await action();
+    } catch {
+      setActionFailed(true);
     } finally {
       setBusyId(null);
       await refresh();
@@ -53,6 +57,7 @@ export function ParticipantListPanel({
     <section className="participants" aria-labelledby="participants-title">
       <h3 id="participants-title">{t('onlineClass.participants')}</h3>
 
+      {actionFailed && <p role="alert">{t('onlineClass.participantActionFailed')}</p>}
       <ul>
         {participants
           .filter((participant) => participant.admissionState !== 'REMOVED')
@@ -78,34 +83,6 @@ export function ParticipantListPanel({
               {!participant.connected && <span className="participants__offline">•</span>}
 
               {isHost && participant.classRole !== 'HOST' && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void act(participant.userId, () =>
-                        onlineClassesApi.muteParticipant(classId, participant.userId),
-                      )
-                    }
-                    disabled={busyId !== null}
-                    aria-label={`${t('onlineClass.mute')} ${participant.displayName}`}
-                  >
-                    {t('onlineClass.mute')}
-                  </button>
-
-                  {/* A request, not a command: browsers need local consent. */}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void act(participant.userId, () =>
-                        onlineClassesApi.requestUnmute(classId, participant.userId),
-                      )
-                    }
-                    disabled={busyId !== null}
-                    aria-label={`${t('onlineClass.askUnmute')} ${participant.displayName}`}
-                  >
-                    {t('onlineClass.askUnmute')}
-                  </button>
-
                   <button
                     type="button"
                     onClick={() =>
@@ -115,10 +92,10 @@ export function ParticipantListPanel({
                     }
                     disabled={busyId !== null}
                     aria-label={`${t('onlineClass.removeParticipant')} ${participant.displayName}`}
+                    title={t('onlineClass.disconnectParticipantHint')}
                   >
                     {t('onlineClass.removeParticipant')}
                   </button>
-                </>
               )}
             </li>
           ))}
