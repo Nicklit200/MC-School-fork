@@ -109,7 +109,7 @@ final class McpSiteFunctionRegistry {
         add(functions, "online_classes", OnlineClassController.class, Scope.TEACHER,
                 "materializeFromCalendar findByEvent createTestClass listUpcoming get openLobby start end cancel mediaDiagnostics listJoinRequests approve reject approveAll participants attendance mute requestUnmute removeParticipant updatePermissions muteAll setStudentScreenShare setWaitingRoom sendMessage messageHistory editMessage deleteMessage startRecording stopRecording listRecordings startTranscription stopTranscription transcript transcriptText transcriptVtt openAnnotationDocument listAnnotationDocuments appendAnnotation replayAnnotations saveAnnotationSnapshot");
         add(functions, "class_documents", OnlineClassDocumentController.class, Scope.TEACHER,
-                "homework documentVersion document");
+                "homework documentVersion document pages pageImage");
         add(functions, "lesson_board", LessonBoardController.class, Scope.TEACHER, "read start append");
         add(functions, "notebook_camera", NotebookCameraController.class, Scope.TEACHER, "list revoke");
         add(functions, "parents", ParentController.class, Scope.TEACHER, "managedParents");
