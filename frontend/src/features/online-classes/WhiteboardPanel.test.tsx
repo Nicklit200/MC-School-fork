@@ -69,7 +69,7 @@ vi.mock('./useClassEvents', () => ({
 }));
 
 const renderPdfPage = vi.fn((_document: unknown, _page: number, _width: number, _levels?: boolean) => null as { canvas: HTMLCanvasElement; aspect: number } | null);
-vi.mock('./usePdf', () => ({ usePdfPage: (...args: [unknown, number, number, boolean?]) => renderPdfPage(...args), usePdf: vi.fn() }));
+vi.mock('./usePdf', () => ({ usePdfPage: (document: unknown, index: number, width: number, levels?: boolean) => renderPdfPage(document, index, width, levels), usePdf: vi.fn() }));
 
 const exportBoardPdf = vi.fn();
 const downloadBlob = vi.fn();
