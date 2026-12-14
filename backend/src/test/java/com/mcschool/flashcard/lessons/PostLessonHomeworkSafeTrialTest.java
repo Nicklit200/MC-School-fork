@@ -136,8 +136,12 @@ class PostLessonHomeworkSafeTrialTest {
         when(jdbc.queryForList(
                 eq("SELECT state,worker_id FROM post_lesson_homework_jobs WHERE id=? FOR UPDATE"),
                 any(UUID.class))).thenReturn(List.of(Map.of("state","RUNNING","worker_id",worker)));
-        when(jdbc.update(startsWith("UPDATE post_lesson_homework_jobs SET state='PUBLISHED'"),
-                any(UUID.class),eq(worker))).thenReturn(1);
+        when(jdbc.update(startsWith("UPDATE post_lesson_homework_drafts SET published_at=now()"),
+                any(UUID.class), eq(studentId), eq(1))).thenReturn(1);
+        when(jdbc.queryForObject(contains("published_at IS NOT NULL"), eq(Integer.class), any(UUID.class)))
+                .thenReturn(1);
+        when(jdbc.update(startsWith("UPDATE post_lesson_homework_jobs SET state=?"),
+                eq("PUBLISHED"), isNull(), eq(1), eq(1), any(UUID.class), eq(worker))).thenReturn(1);
         var roster=List.<Map<String,Object>>of(Map.of("id",studentId.toString(),"name",TEST_NAME));
         var first=new PostLessonHomeworkJobService.Job(
                 jobId,roomId,teacherId,TEST_EVENT,1,day,"","[]",null,"RUNNING",1,1,null,null,null);

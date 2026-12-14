@@ -53,22 +53,33 @@ public class PostLessonSkillAnalysisService {
     private final String model;
     private final ObjectMapper json;
     private final HttpClient http;
+    private final SkillReviewPricing pricing;
+
+    public PostLessonSkillAnalysisService(String apiKey, String model, ObjectMapper json) {
+        this(apiKey, model, json, SkillReviewPricing.unconfigured());
+    }
 
     @org.springframework.beans.factory.annotation.Autowired
-    public PostLessonSkillAnalysisService(
+    PostLessonSkillAnalysisService(
             @Value("${OPENAI_API_KEY:}") String apiKey,
             @Value("${SKILL_REVIEW_OPENAI_MODEL:${HOMEWORK_OPENAI_MODEL:${OPENAI_MODEL:}}}") String model,
-            ObjectMapper json) {
+            ObjectMapper json, SkillReviewPricing pricing) {
         this(apiKey, model, json, HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(12)).build());
+                .connectTimeout(Duration.ofSeconds(12)).build(), pricing);
     }
 
     /** Injectable fake transport for regression tests; never contacts a provider in tests. */
     PostLessonSkillAnalysisService(String apiKey, String model, ObjectMapper json, HttpClient http) {
+        this(apiKey, model, json, http, SkillReviewPricing.unconfigured());
+    }
+
+    PostLessonSkillAnalysisService(String apiKey, String model, ObjectMapper json, HttpClient http,
+            SkillReviewPricing pricing) {
         this.apiKey = Objects.toString(apiKey, "").strip();
         this.model = Objects.toString(model, "").strip();
         this.json = json;
         this.http = http;
+        this.pricing = pricing;
     }
 
     public boolean configured() { return !apiKey.isBlank() && !model.isBlank(); }
@@ -106,21 +117,31 @@ public class PostLessonSkillAnalysisService {
             List<SkillBoardService.Node> allowedSkills, String teacherContext,
             String attributedTranscript, List<SourcePdf> personalAnnotatedPdfs,
             Set<String> pupilWrittenPages, String teacherFocus, LessonTimeline timeline) throws Exception {
-        if (timeline == null) timeline = LessonTimeline.NONE;
-        if (teacherFocus!=null && teacherFocus.length()>3000)
-            throw new IllegalArgumentException("Teacher focus is too long");
-        if (!configured()) throw new IllegalStateException("SKILL_REVIEW_AI_UNAVAILABLE");
-        if (allowedSkills.isEmpty() || (attributedTranscript.isBlank() && personalAnnotatedPdfs.isEmpty()))
-            return new AnalysisResult(List.of(), "");
-        List<String> windows=transcriptChunks(attributedTranscript);
-        List<AnalysisResult> stages=new ArrayList<>();
-        for(int i=0;i<windows.size();i++) {
-            // Do not send large annotated PDFs repeatedly for speech-only windows.
-            stages.add(analyzeWindow(pupil,grade,schoolType,allowedSkills,teacherContext,
-                    windows.get(i),i==0?personalAnnotatedPdfs:List.of(),
-                    i==0?pupilWrittenPages:Set.of(),teacherFocus,timeline,i+1,windows.size()));
+        var usage = new PostLessonSkillUsage(pricing);
+        String outcome = "failed";
+        try {
+            if (timeline == null) timeline = LessonTimeline.NONE;
+            if (teacherFocus != null && teacherFocus.length() > 3000)
+                throw new IllegalArgumentException("Teacher focus is too long");
+            if (!configured()) throw new IllegalStateException("SKILL_REVIEW_AI_UNAVAILABLE");
+            if (allowedSkills.isEmpty() || (attributedTranscript.isBlank() && personalAnnotatedPdfs.isEmpty())) {
+                outcome = "skipped";
+                return new AnalysisResult(List.of(), "");
+            }
+            List<String> windows = transcriptChunks(attributedTranscript);
+            List<AnalysisResult> stages = new ArrayList<>();
+            for (int i = 0; i < windows.size(); i++) {
+                // Do not send large annotated PDFs repeatedly for speech-only windows.
+                stages.add(analyzeWindow(pupil, grade, schoolType, allowedSkills, teacherContext,
+                        windows.get(i), i == 0 ? personalAnnotatedPdfs : List.of(),
+                        i == 0 ? pupilWrittenPages : Set.of(), teacherFocus, timeline, i + 1, windows.size(), usage));
+            }
+            AnalysisResult result = consolidateStages(stages);
+            outcome = "completed";
+            return result;
+        } finally {
+            usage.finish(outcome);
         }
-        return consolidateStages(stages);
     }
 
     /** Lossless speaker-line windowing. Oversized sources fail; they never silently truncate. */
@@ -176,7 +197,7 @@ public class PostLessonSkillAnalysisService {
             List<SkillBoardService.Node> allowedSkills, String teacherContext,
             String attributedTranscript, List<SourcePdf> personalAnnotatedPdfs,
             Set<String> pupilWrittenPages, String teacherFocus, LessonTimeline timeline,
-            int windowNumber,int totalWindows) throws Exception {
+            int windowNumber,int totalWindows, PostLessonSkillUsage usage) throws Exception {
         StringBuilder catalog = new StringBuilder();
         for (var node : allowedSkills.stream().limit(160).toList()) {
             String description = Objects.toString(node.description(), "");
@@ -317,17 +338,17 @@ public class PostLessonSkillAnalysisService {
                         "lessonSummary", Map.of("type", "string")),
                 "required", List.of("observations", "lessonSummary"));
         Map<String,Object> request = Map.of("model", model, "store", false,
-                "max_output_tokens", 6500, "instructions", instructions,
+                "max_output_tokens", 25_000, "instructions", instructions,
                 "input", List.of(Map.of("role", "user", "content", parts)),
                 "text", Map.of("format", Map.of("type", "json_schema",
                         "name", "pupil_lesson_skill_evidence", "strict", true, "schema", format)));
-        Map<String,Object> raw = requestAnalysis(request);
+        Map<String,Object> raw = requestAnalysis(request, usage, windowNumber, 1);
         // Retry only this window, once, at a larger bounded budget.
         // Never parse partial JSON or relax the evidence checks.
         if(outputLimit(raw)){
             Map<String,Object> retry=new java.util.LinkedHashMap<>(request);
-            retry.put("max_output_tokens",14000);
-            raw=requestAnalysis(retry);
+            retry.put("max_output_tokens", 32_000);
+            raw = requestAnalysis(retry, usage, windowNumber, 2);
         }
         if (!"completed".equals(raw.get("status"))) {
             if(outputLimit(raw))throw new IllegalStateException("SKILL_REVIEW_AI_OUTPUT_LIMIT");
@@ -346,26 +367,38 @@ public class PostLessonSkillAnalysisService {
     }
 
     static boolean outputLimit(Map<String,Object> raw){
-        return !"completed".equals(raw.get("status"))
+        return "incomplete".equals(raw.get("status"))
                 && raw.get("incomplete_details") instanceof Map<?,?> details
                 && "max_output_tokens".equals(details.get("reason"));
     }
 
     @SuppressWarnings("unchecked")
-    private Map<String,Object> requestAnalysis(Map<String,Object> request)throws Exception{
+    private Map<String,Object> requestAnalysis(Map<String,Object> request, PostLessonSkillUsage usage,
+            int window, int attempt) throws Exception {
         HttpRequest httpRequest = HttpRequest.newBuilder(URI.create("https://api.openai.com/v1/responses"))
                 .header("Authorization", "Bearer " + apiKey)
                 .header("Content-Type", "application/json")
                 .timeout(Duration.ofSeconds(130))
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(request))).build();
-        HttpResponse<String> response = http.send(httpRequest, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() < 200 || response.statusCode() >= 300)
-            throw new IllegalStateException("SKILL_REVIEW_AI_HTTP_" + response.statusCode());
-        if (response.body() == null || response.body().length() > 450000)
-            throw new IllegalStateException("SKILL_REVIEW_AI_RESPONSE_TOO_LARGE");
-        Map<String,Object> raw = json.readValue(response.body(), Map.class);
-        if (raw == null) throw new IllegalStateException("SKILL_REVIEW_AI_EMPTY_RESPONSE");
-        return raw;
+        Map<String,Object> raw = null;
+        String status = "request_error";
+        try {
+            HttpResponse<String> response = http.send(httpRequest, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                status = "http_" + response.statusCode();
+                throw new IllegalStateException("SKILL_REVIEW_AI_HTTP_" + response.statusCode());
+            }
+            status = "invalid_response";
+            if (response.body() == null || response.body().length() > 450000)
+                throw new IllegalStateException("SKILL_REVIEW_AI_RESPONSE_TOO_LARGE");
+            raw = json.readValue(response.body(), Map.class);
+            if (raw == null) throw new IllegalStateException("SKILL_REVIEW_AI_EMPTY_RESPONSE");
+            status = PostLessonSkillUsage.responseStatus(raw.get("status"));
+            return raw;
+        } finally {
+            usage.record(window, attempt, (int) request.get("max_output_tokens"), status,
+                    raw == null ? Map.of() : raw);
+        }
     }
 
     static final int MAX_TIMELINE_CHARS = 12_000;
