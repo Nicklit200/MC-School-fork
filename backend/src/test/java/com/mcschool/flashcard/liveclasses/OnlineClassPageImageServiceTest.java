@@ -18,6 +18,7 @@ import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.junit.jupiter.api.Test;
 
@@ -29,7 +30,12 @@ class OnlineClassPageImageServiceTest {
 
     private static byte[] pdf() throws Exception {
         try (var document = new PDDocument(); var out = new ByteArrayOutputStream()) {
-            document.addPage(new PDPage(PDRectangle.A4));
+            var first = new PDPage(PDRectangle.A4);
+            document.addPage(first);
+            try (var ink = new PDPageContentStream(document, first)) {
+                ink.addRect(150, 200, 300, 450);
+                ink.fill();
+            }
             document.addPage(new PDPage(new PDRectangle(842, 595)));
             document.save(out);
             return out.toByteArray();
@@ -63,7 +69,10 @@ class OnlineClassPageImageServiceTest {
         assertThat(realDocuments.revision(teacherCaller, lesson.getId(), "board-1").pageImages()).isTrue();
         assertThat(renderer.meta(pupilCaller, lesson.getId(), "board-1").orElseThrow().pages()).hasSize(2);
         var png = renderer.image(pupilCaller, lesson.getId(), "board-1", 7L, 0, 600);
-        assertThat(ImageIO.read(new ByteArrayInputStream(png)).getWidth()).isBetween(599, 601);
+        var rendered = ImageIO.read(new ByteArrayInputStream(png));
+        assertThat(rendered.getWidth()).isBetween(599, 601);
+        assertThat(rendered.getRGB(rendered.getWidth() / 2, rendered.getHeight() / 2) & 0xFFFFFF)
+                .isEqualTo(0);
         // Even a cached picture must not bypass admission.
         when(access.requireAdmitted(caller, lesson.getId())).thenThrow(new ResourceNotFoundException("no access"));
         assertThatThrownBy(() -> renderer.image(caller, lesson.getId(), "board-1", 7L, 0, 600))
