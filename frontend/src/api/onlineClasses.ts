@@ -585,9 +585,13 @@ export const onlineClassesApi = {
   connectionSummary: (classId: string) =>
     request<{ userId: string; name: string; counts: Record<string, number> }[]>('GET', `/online-classes/${classId}/kolyn/diagnostics/connections`),
 
-  documentBytes: async (classId: string, boardId?: string): Promise<ArrayBuffer | null> => {
+  documentBytes: async (classId: string, boardId?: string, version?: number): Promise<ArrayBuffer | null> => {
     try {
-      return await (await requestBlob(`/online-classes/${classId}/document${boardId ? `?boardId=${encodeURIComponent(boardId)}` : ''}`, 45000)).arrayBuffer();
+      const query = new URLSearchParams();
+      if (boardId) query.set('boardId', boardId);
+      if (version !== undefined) query.set('version', String(version));
+      const suffix = query.toString();
+      return await (await requestBlob(`/online-classes/${classId}/document${suffix ? `?${suffix}` : ''}`, 45000)).arrayBuffer();
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 404) return null;
       throw error;
