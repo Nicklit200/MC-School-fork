@@ -50,10 +50,12 @@ const student: ClassParticipant = {
   screenShareEnabled: false,
 };
 
-function renderRoster(isHost: boolean, raisedHands?: Set<string>) {
+const OWNER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
+
+function renderRoster(isHost: boolean, raisedHands?: Set<string>, currentUserId?: string) {
   render(
     <I18nProvider>
-      <ParticipantListPanel classId="class-1" isHost={isHost} raisedHands={raisedHands} />
+      <ParticipantListPanel classId="class-1" isHost={isHost} raisedHands={raisedHands} currentUserId={currentUserId} />
     </I18nProvider>,
   );
 }
@@ -80,21 +82,42 @@ describe('ParticipantListPanel', () => {
     await screen.findByText('Student');
 
     expect(screen.queryByRole('button', { name: /stummschalten|Выключить микрофон/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /entfernen|Удалить/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Vom Unterricht trennen|Отключить от урока|entfernen|Удалить из урока/i })).toBeNull();
   });
 
-  it('gives the host mute, unmute-request and remove for a student', async () => {
-    renderRoster(true);
-    await screen.findByText('Student');
+  it('offers one disconnect action for each student without ending the lesson', async () => {
+    const secondStudent = { ...student, userId: 'student-2', displayName: 'Second student' };
+    api.listParticipants.mockResolvedValue([host, student, secondStudent]);
+    renderRoster(true, undefined, OWNER_ID);
+    await screen.findByText('Second student');
 
-    await userEvent.click(screen.getByLabelText(/Mikrofon stummschalten Student|Выключить микрофон Student/i));
-    await waitFor(() => expect(api.muteParticipant).toHaveBeenCalledWith('class-1', 'student-1'));
+    expect(screen.queryByLabelText(/Mikrofon stummschalten Student|Выключить микрофон Student/i)).toBeNull();
+    expect(screen.queryByLabelText(/Mikrofon bitten Student|включить микрофон Student/i)).toBeNull();
 
-    await userEvent.click(screen.getByLabelText(/Mikrofon bitten Student|включить микрофон Student/i));
-    await waitFor(() => expect(api.requestUnmute).toHaveBeenCalledWith('class-1', 'student-1'));
-
-    await userEvent.click(screen.getByLabelText(/entfernen Student|Удалить из урока Student/i));
+    api.listParticipants.mockResolvedValue([host, { ...student, admissionState: 'REMOVED' }, secondStudent]);
+    await userEvent.click(screen.getByLabelText(/Vom Unterricht trennen Student|Отключить от урока Student/i));
     await waitFor(() => expect(api.removeParticipant).toHaveBeenCalledWith('class-1', 'student-1'));
+    await waitFor(() => expect(screen.queryByText('Student')).toBeNull());
+    expect(screen.getByText('Second student')).toBeInTheDocument();
+    expect(api.removeParticipant).toHaveBeenCalledTimes(1);
+    expect(api.muteParticipant).not.toHaveBeenCalled();
+    expect(api.requestUnmute).not.toHaveBeenCalled();
+  });
+
+  it('preserves the released three controls for other teachers', async () => {
+    renderRoster(true, undefined, 'other-teacher');
+    await screen.findByText('Student');
+    expect(screen.getByLabelText(/Mikrofon stummschalten Student|Выключить микрофон Student/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Mikrofon bitten Student|включить микрофон Student/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/entfernen Student|Удалить из урока Student/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Vom Unterricht trennen Student|Отключить от урока Student/i)).toBeNull();
+  });
+
+  it('does not expose owner controls without the host role', async () => {
+    renderRoster(false, undefined, OWNER_ID);
+    await screen.findByText('Student');
+    expect(screen.queryByLabelText(/Vom Unterricht trennen Student|Отключить от урока Student/i)).toBeNull();
+    expect(screen.queryByLabelText(/entfernen Student|Удалить из урока Student/i)).toBeNull();
   });
 
   it('never offers moderation against the host themselves', async () => {
@@ -102,7 +125,7 @@ describe('ParticipantListPanel', () => {
     await screen.findByText('Teacher');
 
     expect(screen.queryByLabelText(/stummschalten Teacher|Выключить микрофон Teacher/i)).toBeNull();
-    expect(screen.queryByLabelText(/entfernen Teacher|Удалить из урока Teacher/i)).toBeNull();
+    expect(screen.queryByLabelText(/Vom Unterricht trennen Teacher|Отключить от урока Teacher|entfernen Teacher|Удалить из урока Teacher/i)).toBeNull();
   });
 
   it('marks a raised hand', async () => {
