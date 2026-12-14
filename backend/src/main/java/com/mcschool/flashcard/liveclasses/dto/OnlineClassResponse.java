@@ -1,5 +1,6 @@
 package com.mcschool.flashcard.liveclasses.dto;
 
+import com.mcschool.flashcard.liveclasses.AdmissionState;
 import com.mcschool.flashcard.liveclasses.ClassFeatureState;
 import com.mcschool.flashcard.liveclasses.OnlineClass;
 import com.mcschool.flashcard.liveclasses.OnlineClassStatus;
@@ -44,7 +45,9 @@ public record OnlineClassResponse(
         /** Physical media presence is separate from a lesson remaining available. */
         String mediaState,
         /** A current provider snapshot confirmed this room's owning teacher. */
-        boolean teacherPresent
+        boolean teacherPresent,
+        /** Admission of this viewer only, independent of the overall room status. */
+        AdmissionState viewerAdmissionState
 ) {
 
     public static OnlineClassResponse from(OnlineClass source, boolean viewerIsHost, boolean joinWindowOpen,
@@ -63,6 +66,14 @@ public record OnlineClassResponse(
     public static OnlineClassResponse from(OnlineClass source, boolean viewerIsHost, boolean joinWindowOpen,
                                            boolean recordingAvailable, boolean transcriptionAvailable,
                                            String entryState, boolean viewerHasJoined, Instant serverNow, boolean teacherPresent) {
+        return from(source, viewerIsHost, joinWindowOpen, recordingAvailable, transcriptionAvailable,
+                entryState, viewerHasJoined, serverNow, teacherPresent, null);
+    }
+
+    public static OnlineClassResponse from(OnlineClass source, boolean viewerIsHost, boolean joinWindowOpen,
+                                           boolean recordingAvailable, boolean transcriptionAvailable,
+                                           String entryState, boolean viewerHasJoined, Instant serverNow,
+                                           boolean teacherPresent, AdmissionState viewerAdmissionState) {
         return new OnlineClassResponse(
                 source.getId(),
                 source.getEventId(),
@@ -87,6 +98,6 @@ public record OnlineClassResponse(
                 LessonEntryPolicy.dayStart(source.getScheduledStartAt()),
                 LessonEntryPolicy.dayEnd(source.getScheduledStartAt()), viewerHasJoined, serverNow,
                 source.isTerminal() ? "ENDED" : source.getStatus() != OnlineClassStatus.LIVE
-                        || source.getEmptySince() != null ? "IDLE" : "ACTIVE", teacherPresent);
+                        || source.getEmptySince() != null ? "IDLE" : "ACTIVE", teacherPresent, viewerAdmissionState);
     }
 }
