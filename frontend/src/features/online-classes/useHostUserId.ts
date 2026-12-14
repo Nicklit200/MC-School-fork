@@ -11,7 +11,7 @@ const RETRY_MS = 5000;
  * are only honoured when the sender's user id is the host's.
  */
 export function useHostUserId(classId: string): string | null {
-  const [hostUserId, setHostUserId] = useState<string | null>(null);
+  const [host, setHost] = useState<{ classId: string; userId: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -23,7 +23,7 @@ export function useHostUserId(classId: string): string | null {
         const host = roster.find((entry) => entry.classRole === 'HOST');
         if (!active) return;
         if (host) {
-          setHostUserId(host.userId);
+          setHost({ classId, userId: host.userId });
           return;
         }
       } catch {
@@ -39,5 +39,6 @@ export function useHostUserId(classId: string): string | null {
     };
   }, [classId]);
 
-  return hostUserId;
+  // A previous classroom's host must not select the new room's theme or authorize its packets.
+  return host?.classId === classId ? host.userId : null;
 }
