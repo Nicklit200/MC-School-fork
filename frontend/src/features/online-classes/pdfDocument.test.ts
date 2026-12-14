@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mock = vi.hoisted(() => ({ width: 600, height: 840, terminate: vi.fn(), render: vi.fn() }));
 vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?worker', () => ({ default: class { terminate = mock.terminate; } }));
 vi.mock('pdfjs-dist', () => ({
@@ -8,7 +8,7 @@ vi.mock('pdfjs-dist', () => ({
     render: (options: unknown) => ({ promise: mock.render(options) }),
   }) }) }),
 }));
-import { openPdf } from './pdfDocument';
+import { openPdf, openServerPages } from './pdfDocument';
 
 describe('PDF raster memory at document zoom', () => {
   beforeEach(() => {
@@ -87,5 +87,47 @@ describe('PDF raster memory at document zoom', () => {
     expect(await oldFailure).toMatchObject({ message: 'Old render failed' });
     expect(pdf.renderPage(0, 200)).toBe(replacement);
     expect(mock.render).toHaveBeenCalledTimes(6);
+  });
+});
+
+
+describe('server page recovery', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  it('shows a server page on the ordinary board even when the device PDF cannot open', async () => {
+    const bitmap = { width: 600, height: 840, close: vi.fn() };
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => bitmap));
+    const drawImage = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage,
+      getImageData: () => ({ data: new Uint8ClampedArray([255, 255, 255, 255]) }),
+    } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(1);
+    const image = vi.fn(async () => new Blob(['png']));
+    const pdf = vi.fn(async () => { throw new Error('device worker unavailable'); });
+    const doc = openServerPages({ pages: [{ width: 600, height: 840 }], image, pdf });
+    try {
+      const page = await doc.renderPage(0, 500);
+      expect(image).toHaveBeenCalledWith(0, 600);
+      expect(drawImage).toHaveBeenCalledWith(bitmap, 0, 0);
+      expect(page.canvas.width).toBe(600);
+      expect(bitmap.close).toHaveBeenCalledOnce();
+    } finally { doc.destroy(); }
+  });
+
+  it('retries a failed device load and falls back to the ready page if the sharp renderer fails', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 1200, height: 1680, close: vi.fn() })));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn(),
+      getImageData: () => ({ data: new Uint8ClampedArray([255, 255, 255, 255]) }),
+    } as unknown as CanvasRenderingContext2D);
+    const local = { pageCount: 1, renderPage: vi.fn(), renderLevel: vi.fn(async () => { throw new Error('sharp failed'); }), destroy: vi.fn() };
+    const pdf = vi.fn(async () => local).mockRejectedValueOnce(new Error('initial load failed'));
+    const image = vi.fn(async () => new Blob(['png']));
+    const doc = openServerPages({ pages: [{ width: 600, height: 840 }], image, pdf });
+    try {
+      await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+      const page = await doc.renderLevel!(0, 2400);
+      expect(pdf).toHaveBeenCalledTimes(2);
+      expect(image).toHaveBeenCalledWith(0, 1200);
+      expect(page.canvas.width).toBe(1200);
+    } finally { doc.destroy(); }
   });
 });
