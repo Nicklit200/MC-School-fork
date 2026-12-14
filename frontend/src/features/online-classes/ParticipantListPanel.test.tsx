@@ -16,6 +16,7 @@ vi.mock('../../api/onlineClasses', async () => {
       listParticipants: vi.fn(),
       muteParticipant: vi.fn(),
       requestUnmute: vi.fn(),
+      setParticipantMicrophonePermission: vi.fn(),
       removeParticipant: vi.fn(),
       muteAllStudents: vi.fn(),
       listJoinRequests: vi.fn(),
@@ -64,6 +65,7 @@ describe('ParticipantListPanel', () => {
     api.listParticipants.mockResolvedValue([host, student]);
     api.muteParticipant.mockResolvedValue(student);
     api.requestUnmute.mockResolvedValue(undefined);
+    api.setParticipantMicrophonePermission.mockResolvedValue(student);
     api.removeParticipant.mockResolvedValue(student);
     api.muteAllStudents.mockResolvedValue([student]);
   });
@@ -83,14 +85,18 @@ describe('ParticipantListPanel', () => {
     expect(screen.queryByRole('button', { name: /entfernen|Удалить/i })).toBeNull();
   });
 
-  it('gives the host mute, unmute-request and remove for a student', async () => {
+  it('gives the host one microphone toggle and remove for a student', async () => {
     renderRoster(true);
     await screen.findByText('Student');
 
+    api.listParticipants.mockResolvedValue([host, { ...student, microphoneEnabled: false }]);
     await userEvent.click(screen.getByLabelText(/Mikrofon stummschalten Student|Выключить микрофон Student/i));
     await waitFor(() => expect(api.muteParticipant).toHaveBeenCalledWith('class-1', 'student-1'));
 
-    await userEvent.click(screen.getByLabelText(/Mikrofon bitten Student|включить микрофон Student/i));
+    const restore = await screen.findByLabelText(/Mikrofon freigeben Student|Разрешить микрофон Student/i);
+    api.listParticipants.mockResolvedValue([host, student]);
+    await userEvent.click(restore);
+    await waitFor(() => expect(api.setParticipantMicrophonePermission).toHaveBeenCalledWith('class-1', 'student-1', true));
     await waitFor(() => expect(api.requestUnmute).toHaveBeenCalledWith('class-1', 'student-1'));
 
     await userEvent.click(screen.getByLabelText(/entfernen Student|Удалить из урока Student/i));
