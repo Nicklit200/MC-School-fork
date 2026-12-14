@@ -19,7 +19,9 @@ final class LessonPdfUpload {
         return clean;
     }
 
-    static void validate(byte[] pdf) {
+    static void validate(byte[] pdf) { pageCount(pdf); }
+
+    static int pageCount(byte[] pdf) {
         if (pdf != null && pdf.length > MAX_PDF_BYTES)
             throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "PDF must not exceed 25 MB");
         if (pdf == null || pdf.length < 5 || pdf[0] != '%' || pdf[1] != 'P' || pdf[2] != 'D'
@@ -27,6 +29,7 @@ final class LessonPdfUpload {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please upload a valid PDF");
         try (var document = Loader.loadPDF(pdf)) {
             if (document.isEncrypted() || document.getNumberOfPages() == 0) throw new IOException("Unreadable PDF");
+            return document.getNumberOfPages();
         } catch (IOException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please upload a readable PDF with at least one page");
         }
