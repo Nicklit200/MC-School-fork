@@ -213,6 +213,22 @@ describe('WhiteboardPanel', () => {
     );
   });
 
+  it('shares the owner light palette with pupils while retaining student board permissions', async () => {
+    api.listParticipants.mockResolvedValue([
+      { userId: BOARD_PREVIEW_OWNER_IDS[0], classRole: 'HOST' } as never,
+    ]);
+    const { container } = mount('student');
+    await waitFor(() => expect(container.querySelector('.whiteboard--light')).toBeInTheDocument());
+    expect(container.querySelector('.whiteboard--owner-scroll')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Сохранить документы урока' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the ordinary pupil board in other teachers’ rooms', async () => {
+    const { container } = mount('student');
+    await screen.findByTestId('canvas');
+    expect(container.querySelector('.whiteboard--light')).not.toBeInTheDocument();
+  });
+
   it('opens an ordinary blank whiteboard as a white portrait A4 page', async () => {
     mount('host');
     await screen.findByTestId('canvas');
