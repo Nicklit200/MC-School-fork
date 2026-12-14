@@ -46,6 +46,8 @@ export interface OnlineClass {
   entryOpensAt?: string;
   entryClosesAt?: string;
   viewerHasJoined?: boolean;
+  /** Admission for the current viewer, not the overall lesson. */
+  viewerAdmissionState?: AdmissionState | null;
   /** Actual owning-teacher presence verified by the server; omitted by older servers. */
   teacherPresent?: boolean;
   serverNow?: string;
