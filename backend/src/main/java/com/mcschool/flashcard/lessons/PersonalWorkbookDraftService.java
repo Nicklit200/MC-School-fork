@@ -42,6 +42,8 @@ public class PersonalWorkbookDraftService {
         this.preparations = preparations;
     }
 
+    public enum PublicationMode { APPEND, REPLACE }
+
     private WorkbookPageSolutionService pageSolutions;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -58,10 +60,27 @@ public class PersonalWorkbookDraftService {
      */
     public Object publish(AuthenticatedUser actor, UUID teacherId, String eventId, UUID studentId,
             UUID draftId, String key, boolean confirm, List<WorkbookPageSolutionService.PageSolution> draftSolutions) {
+        return publish(actor, teacherId, eventId, studentId, draftId, key, confirm, draftSolutions, null, null);
+    }
+
+    /**
+     * Explicit modes require the exact personal workbook version (0 means no private PDF).
+     * Legacy calls without mode remain additive and keep their original receipt fingerprint.
+     */
+    public Object publish(AuthenticatedUser actor, UUID teacherId, String eventId, UUID studentId,
+            UUID draftId, String key, boolean confirm, List<WorkbookPageSolutionService.PageSolution> draftSolutions,
+            PublicationMode mode, Long expectedWorkbookVersion) {
         if (!confirm) throw new IllegalArgumentException("Review both PDFs and supply confirm=true only after the user's explicit upload instruction");
+        if ((mode == null) != (expectedWorkbookVersion == null) || (expectedWorkbookVersion != null && expectedWorkbookVersion < 0))
+            throw new IllegalArgumentException("Explicit APPEND or REPLACE requires expectedWorkbookVersion (0 if no private PDF)");
+        boolean replace = mode == PublicationMode.REPLACE;
         AuthenticatedUser teacher = access.requireTeacher(actor, teacherId);
         Map<String, Object> normalized = new java.util.LinkedHashMap<>(Map.of("teacherId", teacher.id().toString(),
                 "eventId", eventId, "studentId", studentId.toString(), "draftId", draftId.toString()));
+        if (mode != null) {
+            normalized.put("mode", mode.name());
+            normalized.put("expectedWorkbookVersion", expectedWorkbookVersion);
+        }
         if (draftSolutions != null && !draftSolutions.isEmpty())
             normalized.put("pageSolutionsSha256", solutionsDigest(draftSolutions));
         // The durable operation receipt, both private PDFs and metadata updates
@@ -69,6 +88,7 @@ public class PersonalWorkbookDraftService {
         return receipts.execute(actor, teacher.id(), "publish_personal_lesson_draft", key, normalized,
                 () -> validate(actor, teacher.id(), eventId, studentId, draftId),
                 () -> access.asTeacher(actor, teacher, () -> {
+                    if (mode != null) workbooks.lockPublicationVersion(teacher, eventId, studentId, expectedWorkbookVersion);
                     var workbook = drafts.previewFile(teacher, draftId, "workbook");
                     var solutions = drafts.previewFile(teacher, draftId, "answers");
                     var shared = preparations.findByTeacherIdAndEventId(teacher.id(), eventId).orElse(null);
@@ -83,8 +103,8 @@ public class PersonalWorkbookDraftService {
                     byte[] personalAnswers = answers.answers(teacher, eventId, studentId).orElse(null);
                     byte[] sharedWorkbook = shared != null && shared.hasWorkbook() ? shared.getWorkbookPdf() : null;
                     byte[] sharedAnswers = shared != null && shared.hasAnswers() ? shared.getAnswersPdf() : null;
-                    MergePdf mergedWorkbook = addPages(personalWorkbook, sharedWorkbook, workbook.bytes(), draftId);
-                    MergePdf mergedAnswers = addPages(personalAnswers, sharedAnswers, solutions.bytes(), draftId);
+                    MergePdf mergedWorkbook = assemble(mode, personalWorkbook, sharedWorkbook, workbook.bytes(), draftId);
+                    MergePdf mergedAnswers = assemble(mode, personalAnswers, sharedAnswers, solutions.bytes(), draftId);
 
                     // Page solutions (owner pilot): keep those of the pages that stay in front,
                     // shift the draft's own pages behind them. Validated before anything is stored.
@@ -92,12 +112,20 @@ public class PersonalWorkbookDraftService {
                     boolean notesEnabled = WorkbookPageSolutionService.enabledFor(teacher.id());
                     if (notesEnabled && pageSolutions == null)
                         throw new IllegalStateException("Page solutions service is unavailable");
-                    final List<WorkbookPageSolutionService.PageSolution> pageNotes = notesEnabled && workbookAdded
-                            ? notesAfterAppend(teacher, eventId, studentId, draftId, personalWorkbook, sharedWorkbook,
+                    final List<WorkbookPageSolutionService.PageSolution> pageNotes = notesEnabled && (workbookAdded || replace)
+                            ? replace
+                                ? WorkbookPageSolutionService.overlayDraftNotes(mergedWorkbook.pages(),
+                                    drafts.pageSolutionsForDraft(teacher,draftId), draftSolutions)
+                                : notesAfterAppend(teacher, eventId, studentId, draftId, personalWorkbook, sharedWorkbook,
                                     workbook.bytes(), mergedWorkbook.pages(), draftSolutions)
                             : List.of();
 
-                    if (!Arrays.equals(personalWorkbook, mergedWorkbook.bytes()))
+                    if (mode != null) {
+                        // Compare-and-set even for identical bytes: a concurrent initial upload must not slip through.
+                        workbooks.upload(teacher, eventId, studentId,
+                                mergedWorkbook.combined() ? "Mindcrafti_Arbeitsheft_gesammelt.pdf" : workbook.filename(),
+                                mergedWorkbook.bytes(), expectedWorkbookVersion);
+                    } else if (workbookAdded)
                         workbooks.upload(teacher, eventId, studentId,
                                 mergedWorkbook.combined() ? "Mindcrafti_Arbeitsheft_gesammelt.pdf" : workbook.filename(),
                                 mergedWorkbook.bytes());
@@ -113,7 +141,10 @@ public class PersonalWorkbookDraftService {
                     if (!saved.hasWorkbook() || !saved.hasAnswers()
                             || saved.workbookSizeBytes() != mergedWorkbook.bytes().length
                             || saved.answersSizeBytes() != mergedAnswers.bytes().length)
-                        throw new IllegalStateException("Personal PDF readback did not match the approved additive draft");
+                        throw new IllegalStateException("Personal PDF readback did not match the approved publication");
+                    if (mode != null && (!Arrays.equals(mergedWorkbook.bytes(),workbooks.workbook(teacher,eventId,studentId).orElse(null))
+                            || !Arrays.equals(mergedAnswers.bytes(),answers.answers(teacher,eventId,studentId).orElse(null))))
+                        throw new IllegalStateException("Published PDFs differ from the approved publication bytes");
                     // Read the notes against the currently attached PDF, not merely
                     // the number submitted by the caller. A partial set remains explicit.
                     var readback = notesEnabled ? pageSolutions.get(teacher,eventId,studentId) : null;
@@ -137,6 +168,10 @@ public class PersonalWorkbookDraftService {
                             Map.entry("sourceRetained", true),
                             Map.entry("sharedMaterialPreserved", true),
                             Map.entry("pageSolutionsSaved", notesEnabled ? readback.pages().size() : 0)));
+                    result.put("mode", replace ? "REPLACE" : "APPEND");
+                    result.put("expectedWorkbookVersion", expectedWorkbookVersion == null ? -1L : expectedWorkbookVersion);
+                    result.put("pdfsVerified", true);
+                    result.put("publicationComplete", !notesEnabled || missing.isEmpty());
                     if (notesEnabled) {
                         result.put("pageSolutionsComplete",missing.isEmpty());
                         result.put("missingPageSolutions",missing);
@@ -196,6 +231,14 @@ public class PersonalWorkbookDraftService {
      * never mutated, and any corrupt document or oversized result fails before
      * touching either personal slot.
      */
+    static MergePdf assemble(PublicationMode mode, byte[] personal, byte[] shared, byte[] draft, UUID draftId) {
+        if (mode == PublicationMode.REPLACE) {
+            LessonPdfUpload.validate(draft);
+            return new MergePdf(draft, pageCount(draft), false);
+        }
+        return addPages(personal, shared, draft, draftId);
+    }
+
     static MergePdf addPages(byte[] personal, byte[] shared, byte[] draft, UUID draftId) {
         LessonPdfUpload.validate(draft);
         if (personal != null) LessonPdfUpload.validate(personal);
