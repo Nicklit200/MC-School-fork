@@ -12,6 +12,7 @@ import { I18nProvider } from '../../i18n/I18nContext';
 import type { NotebookCameraVideoSource } from '../notebook-camera/NotebookCameraViewer';
 import type { CameraModule } from '../notebook-camera/cameraModules';
 import { useClassSession } from './useClassSession';
+import { BOARD_PREVIEW_OWNER_IDS, canPreviewBoard, lightBoardTheme } from './boardPreview';
 import { useBoardDocumentState } from './useBoardDocument';
 
 let screenShares: unknown[] = [];
@@ -99,7 +100,8 @@ vi.mock('./AnswersPanelResizer', () => ({ AnswersPanelResizer: ({ storageKey }: 
   <div data-testid="answers-panel-resizer" data-owner={storageKey} /> }));
 vi.mock('./useBoardDocument', () => ({ useBoardDocument: () => null, useBoardDocumentState: vi.fn() }));
 vi.mock('./useClassEvents', () => ({ useClassEvents: () => ({ publish: vi.fn() }) }));
-vi.mock('./useHostUserId', () => ({ useHostUserId: () => 'me' }));
+const hostFixture = vi.hoisted(() => ({ id: 'me' as string | null }));
+vi.mock('./useHostUserId', () => ({ useHostUserId: () => hostFixture.id }));
 vi.mock('./usePdf', () => ({ usePdf: () => ({ status: 'idle' }), usePdfPage: () => null }));
 vi.mock('./pdfDocument', () => ({ openPdf: vi.fn(async () => ({ pageCount: 1, renderPage: vi.fn(), destroy: vi.fn() })) }));
 vi.mock('./boardExport', () => ({ exportBoardPdf: vi.fn() }));
@@ -140,6 +142,7 @@ function endForAll() {
 }
 
 beforeEach(() => {
+  hostFixture.id = 'me';
   audioFixture.focus = null; audioFixture.busy = false; audioFixture.error = false; audioFixture.change.mockClear();
   vi.mocked(flushClassAnnotations).mockReset().mockResolvedValue(undefined);
   vi.mocked(hasPendingClassAnnotations).mockReset().mockReturnValue(false);
@@ -184,6 +187,34 @@ function pupilCameraSource(overrides: Partial<NotebookCameraVideoSource> = {}): 
 function emitPupilCamera(cameraId: string, source: NotebookCameraVideoSource | null) {
   act(() => notebookFixture.panelProps.at(-1)!.onBoardVideoChange(cameraId, source));
 }
+
+describe('Owner classroom visual rollout', () => {
+  it('uses the owner look for pupils without extending owner-only permissions', () => {
+    hostFixture.id = BOARD_PREVIEW_OWNER_IDS[0];
+    roomPropsLog.length = 0;
+    mount(false, { currentUserId: 'pupil' });
+    expect(roomPropsLog.at(-1)?.className).toContain('online-class-room--light');
+    expect(roomPropsLog.at(-1)?.className).not.toContain('online-class-room--owner-scroll');
+    expect(screen.getByRole('button', { name: 'Моя доска' }).parentElement).toHaveClass('board-switcher--sliding');
+    expect(screen.queryByRole('button', { name: 'Завершить урок для всех' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Kolyn AI' })).not.toBeInTheDocument();
+    expect(canPreviewBoard('pupil')).toBe(false);
+  });
+
+  it('keeps the released design for other lessons, unconfirmed hosts and other teachers', () => {
+    hostFixture.id = 'other-teacher';
+    const view = mount(false, { currentUserId: 'pupil' });
+    expect(roomPropsLog.at(-1)?.className).not.toContain('online-class-room--light');
+    hostFixture.id = null;
+    view.rerender(classroom(false, { currentUserId: 'pupil' }));
+    expect(roomPropsLog.at(-1)?.className).not.toContain('online-class-room--light');
+    hostFixture.id = BOARD_PREVIEW_OWNER_IDS[0];
+    view.rerender(classroom(true, { currentUserId: 'other-teacher' }));
+    expect(roomPropsLog.at(-1)?.className).not.toContain('online-class-room--light');
+    expect(lightBoardTheme(BOARD_PREVIEW_OWNER_IDS[0])).toBe(true);
+    expect(lightBoardTheme(null, BOARD_PREVIEW_OWNER_IDS[0])).toBe(false);
+  });
+});
 
 describe('LiveKit room lifecycle', () => {
   it('keeps every LiveKitRoom callback and option stable across parent re-renders', () => {
