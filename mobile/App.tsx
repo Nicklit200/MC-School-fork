@@ -8,6 +8,7 @@ import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 import { initialShellColor, parseShellColorMessage, statusBarStyleForColor, schoolThemeBridge } from './shellTheme';
+import { boardPath, captureTeacher, readTeacher, resumeBoard, type BoardResume } from './boardResume';
 import { nativeFeelScript } from './nativeFeel';
 
 import { isExplicitLogout, isInvalidSession, isTrustedOrigin, MAX_WEB_RETRIES,
@@ -40,7 +41,11 @@ export default function App() {
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [sessionAttempt, setSessionAttempt] = useState(0);
   const [webLoading, setWebLoading] = useState(true);
-  const [webGeneration, setWebGeneration] = useState(0);
+  const [{ generation: webGeneration, startPath, resume }, setRenderer] = useState<{
+    generation: number; startPath?: string; resume?: BoardResume;
+  }>({ generation: 0 });
+  const activeBoard = useRef<BoardResume | undefined>(undefined);
+  const [onBoard, setOnBoard] = useState(false);
   const webRef = useRef<WebView<Record<never, never>>>(null);
   const generationRef = useRef(0);
   const webAttempts = useRef(0);
@@ -117,7 +122,7 @@ export default function App() {
     setWebError(false);
     setWebLoading(true);
     generationRef.current += 1;
-    setWebGeneration(generationRef.current);
+    setRenderer({ generation: generationRef.current, startPath: activeBoard.current?.path, resume: activeBoard.current });
   }
 
   function recoverWeb(code: DiagnosticCode, generation: number) {
@@ -142,7 +147,7 @@ export default function App() {
       retryTimer.current = null;
       if (nextGeneration !== generationRef.current || loggingOut.current) return;
       webDeadline.current = Date.now() + WEB_READY_TIMEOUT_MS;
-      setWebGeneration(nextGeneration);
+      setRenderer({ generation: nextGeneration, startPath: activeBoard.current?.path, resume: activeBoard.current });
     }, webAttempts.current * 800);
   }
 
@@ -195,6 +200,17 @@ export default function App() {
     const timer = setInterval(() => probeWeb(webGeneration), 1000);
     return () => clearInterval(timer);
   }, [accessToken, user?.id, webGeneration, webError]);
+
+  // A long lesson may span a web token renewal.
+  useEffect(() => {
+    if (!onBoard || user?.role !== 'ADMIN' || webError) return;
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active' && activeBoard.current && webGeneration === generationRef.current) {
+        webRef.current?.injectJavaScript(captureTeacher(SCHOOL_ORIGIN, webGeneration));
+      }
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [onBoard, user?.role, webError, webGeneration]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
@@ -317,7 +333,10 @@ export default function App() {
       webDeadline.current = 0;
       webAttempts.current = 0;
       generationRef.current += 1;
-      setWebGeneration(generationRef.current);
+      activeBoard.current = undefined;
+      navigationUrl.current = '';
+      setOnBoard(false);
+      setRenderer({ generation: generationRef.current });
       setAccessToken(null);
       setUser(null);
       setWebError(false);
@@ -355,18 +374,19 @@ export default function App() {
         try {
           window.localStorage.setItem('accessToken', ${tokenJson});
           window.localStorage.setItem('authUser', ${userJson});
+          ${resume ? resumeBoard(resume) : ''}
         } catch (e) {}
       }
     })(); true;` + nativeFeelScript(SCHOOL_ORIGIN);
-  }, [accessToken, user]);
+  }, [accessToken, user, resume]);
 
   const shellColor = webShellColor ?? initialShellColor(user?.role);
   const shellBarStyle = statusBarStyleForColor(shellColor);
-  const webSource = useMemo(() => ({ uri: SCHOOL_ORIGIN + (
+  const webSource = useMemo(() => ({ uri: startPath ? SCHOOL_ORIGIN + startPath + '?mobileBoardResume=1' : SCHOOL_ORIGIN + (
     user?.role === 'PARENT' ? '/parent'
       : user?.role === 'TEACHER' ? '/students'
         : user?.role === 'STUDENT' ? '/today' : '/teachers'
-  ) + '?mobileRefresh=20261127-ipad-teacher' }), [user?.role]);
+  ) + '?mobileRefresh=20261127-ipad-teacher' }), [user?.role, startPath]);
   const themeScript = useMemo(() => schoolThemeBridge(SCHOOL_ORIGIN), []);
 
   if (loadingSession || sessionUnavailable) {
@@ -529,8 +549,17 @@ export default function App() {
             if (webGeneration !== generationRef.current) return;
             const { url, data } = event.nativeEvent;
             if (isExplicitLogout(url, data, SCHOOL_ORIGIN)) { void handleWebLogout(); return; }
+            if (activeBoard.current && user.role === 'ADMIN') {
+              const teacher = readTeacher(url, data, SCHOOL_ORIGIN, webGeneration, activeBoard.current.path);
+              if (teacher) {
+                activeBoard.current = { path: activeBoard.current.path, teacher };
+                return;
+              }
+            }
             const health = parseHealthMessage(url, data, SCHOOL_ORIGIN, webGeneration);
             if (health === 'ready') {
+              // Drop the one-shot credential from the bootstrap without changing source.
+              if (resume) setRenderer({ generation: webGeneration, startPath });
               webDeadline.current = 0;
               webAttempts.current = 0;
               setWebLoading(false);
@@ -549,7 +578,7 @@ export default function App() {
           mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
           allowsInlineMediaPlayback
           mediaPlaybackRequiresUserAction={false}
-          allowsBackForwardNavigationGestures
+          allowsBackForwardNavigationGestures={!onBoard}
           automaticallyAdjustContentInsets={false}
           contentInsetAdjustmentBehavior="never"
           autoManageStatusBarEnabled={false}
@@ -562,6 +591,16 @@ export default function App() {
           onNavigationStateChange={nav => {
             if (webGeneration !== generationRef.current) return;
             navigationUrl.current = nav.url;
+            if (Platform.OS === 'ios' && isTrustedOrigin(nav.url, SCHOOL_ORIGIN)) {
+              const path = boardPath(nav.url, SCHOOL_ORIGIN);
+              setOnBoard(Boolean(path));
+              if (!path) {
+                activeBoard.current = undefined;
+              } else {
+                if (activeBoard.current?.path !== path) activeBoard.current = { path };
+                if (user.role === 'ADMIN') webRef.current?.injectJavaScript(captureTeacher(SCHOOL_ORIGIN, webGeneration));
+              }
+            }
             if (nav.url === SCHOOL_ORIGIN + '/login' || nav.url.startsWith(SCHOOL_ORIGIN + '/login?')) {
               void checkLoginRedirect(webGeneration);
             }
