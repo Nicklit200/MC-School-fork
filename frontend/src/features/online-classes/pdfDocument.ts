@@ -385,6 +385,31 @@ export function openServerPages(source: ServerPagesSource): PdfDoc {
     return page;
   };
   const serverLevel = (width: number) => width <= 660 ? SERVER_LEVELS[0] : SERVER_LEVELS[1];
+  // A GPU/canvas allocation can fail silently and resolve with a white raster.
+  // Never replace a visible server worksheet with a blank high-resolution
+  // device raster. A truly blank PDF remains valid when both sources agree.
+  const hasContent = (canvas: HTMLCanvasElement): boolean | undefined => {
+    const sample = window.document.createElement('canvas');
+    sample.width = sample.height = 128;
+    try {
+      const context = sample.getContext('2d', { willReadFrequently: true });
+      if (!context) return undefined;
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, 128, 128);
+      context.drawImage(canvas, 0, 0, 128, 128);
+      const data = context.getImageData(0, 0, 128, 128).data;
+      for (let offset = 0; offset < data.length; offset += 4) {
+        if (Math.min(data[offset], data[offset + 1], data[offset + 2]) < 225) return true;
+      }
+      return false;
+    } catch { return undefined; }
+    finally { sample.width = sample.height = 0; }
+  };
+  const preserveVisiblePage = async (index: number, page: RenderedPage): Promise<RenderedPage> => {
+    if (hasContent(page.canvas) !== false) return page;
+    const fallback = await serverPage(index, SERVER_LEVELS[1]).catch(() => null);
+    return fallback && hasContent(fallback.canvas) === true ? fallback : page;
+  };
   return {
     pageCount: source.pages.length,
     readyLevels: SERVER_LEVELS,
@@ -395,6 +420,7 @@ export function openServerPages(source: ServerPagesSource): PdfDoc {
     renderLevel: (index, level) => {
       if (!(SERVER_LEVELS as readonly number[]).includes(level) || !source.pages[index]) {
         return pdf().then(doc => doc.renderLevel!(index, level))
+          .then(page => preserveVisiblePage(index, page))
           .catch(() => serverPage(index, serverLevel(level)));
       }
       return serverPage(index, level).catch(() => pdf().then(doc => doc.renderLevel!(index, level)));
