@@ -109,6 +109,13 @@ public class PersonalLessonWorkbookService {
     @Transactional
     public PersonalWorkbookResponse upload(AuthenticatedUser teacher, String eventId, UUID studentId,
                                             String filename, byte[] pdf) {
+        return upload(teacher, eventId, studentId, filename, pdf, null);
+    }
+
+    /** Compare-and-set upload for an explicit connector publication. */
+    @Transactional
+    public PersonalWorkbookResponse upload(AuthenticatedUser teacher, String eventId, UUID studentId,
+                                            String filename, byte[] pdf, Long expectedVersion) {
         requireEnabled(teacher);
         User student = requireStudent(lessonStudents(teacher, eventId), studentId);
         int newPageCount = LessonPdfUpload.pageCount(pdf);
@@ -118,6 +125,8 @@ public class PersonalLessonWorkbookService {
         PersonalLessonWorkbook workbook = repository.findByTeacherIdAndEventIdAndStudentId(
                 teacher.id(), eventId, studentId)
                 .orElseGet(() -> PersonalLessonWorkbook.create(teacher.id(), eventId, studentId));
+        if (expectedVersion != null) verifyPublicationVersion(expectedVersion,
+                workbook.getVersion() == null ? 0L : workbook.documentVersion());
         String storedFilename = LessonPdfUpload.filename(filename, "personal-workbook.pdf");
         if (storedFilename.equals(workbook.getFilename()) && Arrays.equals(pdf, workbook.getWorkbookPdf())) {
             return response(student, workbook);
@@ -133,6 +142,25 @@ public class PersonalLessonWorkbookService {
         } catch (ObjectOptimisticLockingFailureException | DataIntegrityViolationException ex) {
             throw new ConflictException("Personal workbook changed; reload it before uploading again");
         }
+    }
+
+    /** Hold an existing personal workbook row until the entire publication commits.
+     * A first assignment is also guarded by the expected version and unique key. */
+    @Transactional
+    public long lockPublicationVersion(AuthenticatedUser teacher, String eventId, UUID studentId, long expectedVersion) {
+        requireEnabled(teacher);
+        requireStudent(lessonStudents(teacher, eventId), studentId);
+        long current = repository.lockForPublication(teacher.id(), eventId, studentId)
+                .map(PersonalLessonWorkbook::documentVersion).orElse(0L);
+        verifyPublicationVersion(expectedVersion, current);
+        return current;
+    }
+
+    static void verifyPublicationVersion(long expected, long actual) {
+        if (expected < 0) throw new IllegalArgumentException("expectedWorkbookVersion must be nonnegative");
+        if (expected != actual)
+            throw new ConflictException("Personal workbook version changed: expected " + expected
+                    + ", current " + actual + ". Read the current workbook before approving a new publication.");
     }
 
     public record EmptyTailRepair(long workbookVersion, int pdfPages, int removedEmptyPages) {}
