@@ -90,9 +90,13 @@ public class OnlineClassDocumentService {
         return new Revision(workbookVersion(caller, onlineClass, boardId), pageImages(onlineClass));
     }
 
-    /** Pilot: only lessons taught by the school owner. */
+    /**
+     * All admitted participants need the server-rendered fallback, including
+     * classes taught by teachers outside the personal-workbook pilot. Access
+     * to the underlying PDF/board is still checked by revision() and snapshot().
+     */
     static boolean pageImages(OnlineClass lesson) {
-        return PersonalLessonWorkbookService.PILOT_TEACHER_ID.equals(lesson.getTeacher().getId());
+        return true;
     }
 
     @Transactional(readOnly = true)
