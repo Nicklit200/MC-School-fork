@@ -163,7 +163,8 @@ export function BoardApp({ classId, entry, rect, readOnly, isHost, de, inkOver =
   const style = { left: rect.left + (shown.x - saved.x) * rect.unitX, top: rect.top + (shown.y - saved.y) * rect.unitY,
     width: shown.w * rect.unitX, height: shown.h * rect.unitY };
   const title = source?.title || 'Kolyn';
-  const frame = source && <GeneratedAppFrame source={source} state={local} stateReason={reason} readOnly={readOnly} de={de} onState={onState} onResult={setResult} />;
+  const responsive = expanded && source?.libraries.some(name => name === 'scene' || name === 'kit');
+  const frame = source && <GeneratedAppFrame fluid={responsive} source={source} state={local} stateReason={reason} readOnly={readOnly} de={de} onState={onState} onResult={setResult} />;
   return <div className={'board-app' + (written ? ' board-app--ink' : '')} data-tablet-no-ink="" data-ink={written ? 'over' : 'off'} data-testid="board-app" data-operation-id={entry.operationId} data-revision={revision} style={style}
     onPointerDown={stop} onPointerMove={stop} onPointerUp={stop} onPointerCancel={stop} onKeyDown={stop} onKeyUp={stop} onWheel={stop} onContextMenu={stop}>
     <div className={'board-app__bar' + (isHost && !readOnly ? ' board-app__bar--movable' : '')} onPointerDown={begin('move')} onPointerMove={drag} onPointerUp={end} onPointerCancel={end}>

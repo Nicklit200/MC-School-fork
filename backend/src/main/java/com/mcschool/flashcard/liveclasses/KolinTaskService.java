@@ -318,7 +318,7 @@ public class KolinTaskService {
             +"(?:ромб|квадрат|прямоугольник|треугольник|трапеци|параллелограмм|окружност|круг|многоугольник|пирамид|призм|куб(?!ик)|конус|цилиндр|шар|сфер|октаэдр|тетраэдр|кристалл"
             +"|raute|quadrat|rechteck|dreieck|trapez|kreis|pyramide|prisma|würfel|kegel|zylinder|kugel|oktaeder)").matcher(question).find()
             && !java.util.regex.Pattern.compile("(?iu)задан|задач|упражнен|aufgab|übung").matcher(question).find();
-        return !material && (wish && (visual || KolinGeneratedAppService.asksForSolid(question)) || show || figure);
+        return !material && (wish && (visual || KolinGeneratedAppService.asksForSolid(question) || KolinGeneratedAppService.needsSimulation(question)) || show || figure);
     }
     /** A short instruction right after a Quick scene is most likely a change to it. Questions keep the normal path. */
     static boolean looksLikeSceneEdit(String question) {

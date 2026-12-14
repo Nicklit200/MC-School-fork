@@ -13,7 +13,7 @@
   const px = value => (Math.round(value * 10) / 10).toString();
   const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text != null) node.textContent = text; return node; };
   const finite = (...values) => values.every(value => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) < 1e7);
-  const niceStep = range => { const rough = range / 8, power = Math.pow(10, Math.floor(Math.log10(rough))), unit = rough / power; return (unit < 1.5 ? 1 : unit < 3.5 ? 2 : unit < 7.5 ? 5 : 10) * power; };
+  const niceStep = S.niceStep;
   const MAX_MARKS = 4000;
 
   const app = (api, options) => {
@@ -135,16 +135,16 @@
           if (view.equal !== false) { const s = Math.min(sx, sy); ox = (width - s * xRange) / 2; oy = (height - s * yRange) / 2; sx = sy = s; }
           if (width < 10 || height < 10) return;
           if (view.grid || view.axes) {
-            const stepX = niceStep(width / sx), stepY = view.equal !== false ? stepX : niceStep(height / sy);
+            const stepX = niceStep(width / sx, width), stepY = view.equal !== false ? stepX : niceStep(height / sy, height);
             const left = view.xMin - ox / sx, right = view.xMax + ox / sx, bottom = view.yMin - oy / sy, top = view.yMax + oy / sy;
             const axisY = Math.min(top, Math.max(bottom, 0)), axisX = Math.min(right, Math.max(left, 0));
             for (let x = Math.ceil(left / stepX) * stepX, n = 0; x <= right && n < 80; x += stepX, n++) {
               if (view.grid) out.push(`<line x1="${px(X(x))}" y1="0" x2="${px(X(x))}" y2="${height}" stroke="${theme.grid}" stroke-width="1"/>`);
-              if (view.axes && Math.abs(x) > stepX / 2 && X(x) > 16 && X(x) < width - 16) out.push(`<text x="${px(X(x))}" y="${px(Math.min(height - 4, Y(axisY) + 16))}" font-size="12" fill="${theme.muted}" text-anchor="middle">${esc(format(x, 4))}</text>`);
+              if (view.axes && Math.abs(x) > stepX / 2 && X(x) > 16 && X(x) < width - 16) out.push(`<text x="${px(X(x))}" y="${px(Math.min(height - 4, Y(axisY) + 16))}" font-size="13" fill="${theme.muted}" text-anchor="middle">${esc(format(x, 4))}</text>`);
             }
             for (let y = Math.ceil(bottom / stepY) * stepY, n = 0; y <= top && n < 80; y += stepY, n++) {
               if (view.grid) out.push(`<line x1="0" y1="${px(Y(y))}" x2="${width}" y2="${px(Y(y))}" stroke="${theme.grid}" stroke-width="1"/>`);
-              if (view.axes && Math.abs(y) > stepY / 2 && Y(y) > 12 && Y(y) < height - 12) out.push(`<text x="${px(Math.max(4, X(axisX) - 6))}" y="${px(Y(y) + 4)}" font-size="12" fill="${theme.muted}" text-anchor="end">${esc(format(y, 4))}</text>`);
+              if (view.axes && Math.abs(y) > stepY / 2 && Y(y) > 12 && Y(y) < height - 12) out.push(`<text x="${px(Math.max(32, X(axisX) - 7))}" y="${px(Y(y) + 4)}" font-size="13" fill="${theme.muted}" text-anchor="end">${esc(format(y, 4))}</text>`);
             }
             if (view.axes) {
               out.push(`<line x1="0" y1="${px(Y(axisY))}" x2="${width}" y2="${px(Y(axisY))}" stroke="${theme.axis}" stroke-width="1.5"/>`);
@@ -156,6 +156,7 @@
           if (width < 10 || height < 10) return;
           svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
           svg.innerHTML = out.join('');
+          S.placeLabels(svg, width, height);
           svg.style.cursor = handles.length ? 'grab' : '';
           texLayer.textContent = '';
           for (const item of formulas.slice(0, 40)) {
@@ -265,16 +266,16 @@
         point(x, y, o) {
           if (!finite(x, y)) return self;
           const color = paint(o && o.color, theme.ink);
-          push(`<circle cx="${px(X(x))}" cy="${px(Y(y))}" r="${o && finite(o.r) ? Math.max(2, Math.min(30, o.r)) : 5}" fill="${color}" stroke="${theme.halo}" stroke-width="2"/>`
-            + (o && o.label ? `<text x="${px(X(x) + 12)}" y="${px(Y(y) - 10)}" font-size="16" font-weight="600" fill="${color}" paint-order="stroke" stroke="${theme.halo}" stroke-width="4">${esc(String(o.label).slice(0, 60))}</text>` : ''));
+          push(`<circle data-point="" cx="${px(X(x))}" cy="${px(Y(y))}" r="${o && finite(o.r) ? Math.max(2, Math.min(30, o.r)) : 5}" fill="${color}" stroke="${theme.halo}" stroke-width="2"/>`
+            + (o && o.label ? `<text class="ks-point-label" x="${px(X(x) + 12)}" y="${px(Y(y) - 10)}" font-size="16" font-weight="600" fill="${color}" paint-order="stroke" stroke="${theme.halo}" stroke-width="4">${esc(String(o.label).slice(0, 60))}</text>` : ''));
           return self;
         },
         /** Draggable point. onDrag(x, y) receives world coordinates; usually it calls app.set({...}). */
         handle(x, y, onDrag, o) {
           if (!finite(x, y)) return self;
           const color = paint(o && o.color, accent), hidden = o && o.hidden;
-          if (!hidden) push(`<circle cx="${px(X(x))}" cy="${px(Y(y))}" r="15" fill="${color}" class="ks-pulse"/><circle cx="${px(X(x))}" cy="${px(Y(y))}" r="9" fill="${color}" stroke="${theme.halo}" stroke-width="3"/>`
-            + (o && o.label ? `<text x="${px(X(x) + 14)}" y="${px(Y(y) - 12)}" font-size="16" font-weight="600" fill="${color}" paint-order="stroke" stroke="${theme.halo}" stroke-width="4">${esc(String(o.label).slice(0, 60))}</text>` : ''));
+          if (!hidden) push(`<circle cx="${px(X(x))}" cy="${px(Y(y))}" r="15" fill="${color}" class="ks-pulse"/><circle data-point="" cx="${px(X(x))}" cy="${px(Y(y))}" r="9" fill="${color}" stroke="${theme.halo}" stroke-width="3"/>`
+            + (o && o.label ? `<text class="ks-point-label" x="${px(X(x) + 14)}" y="${px(Y(y) - 12)}" font-size="16" font-weight="600" fill="${color}" paint-order="stroke" stroke="${theme.halo}" stroke-width="4">${esc(String(o.label).slice(0, 60))}</text>` : ''));
           if (typeof onDrag === 'function' && handles.length < 60) handles.push({ x: X(x), y: Y(y), reach: o && finite(o.reach) ? Math.max(20, Math.min(120, o.reach)) : 34, onDrag });
           return self;
         },
@@ -504,6 +505,37 @@
           mathBox._ksKey = key; mathBox.textContent = '';
           for (const item of list) { const box = el('div'), html = tex('\\displaystyle ' + item); if (html) box.innerHTML = html; else box.textContent = item; mathBox.appendChild(box); }
         });
+        return self;
+      },
+      // Keep every value as text, including strings supplied by a generated program.
+      table(headers, rows) {
+        const columns = headers.slice(0, 8);
+        const wrap = el('div', 'ks-table');
+        const table = el('table');
+        const head = table.createTHead().insertRow();
+        for (const title of columns) {
+          const th = el('th', '', String(title).slice(0, 64));
+          th.scope = 'col';
+          head.appendChild(th);
+        }
+        const body = table.createTBody();
+        wrap.appendChild(table);
+        root.insertBefore(wrap, note);
+        updaters.push(() => {
+          const data = typeof rows === 'function' ? rows(state) : rows;
+          const values = Array.isArray(data) ? data.slice(0, 100) : [];
+          wrap.hidden = !values.length;
+          while (body.rows.length > values.length) body.deleteRow(-1);
+          values.forEach((row, i) => {
+            const tr = body.rows[i] || body.insertRow();
+            columns.forEach((_, j) => {
+              const cell = tr.cells[j] || tr.insertCell();
+              const value = String(row?.[j] ?? '').slice(0, 100);
+              if (cell.textContent !== value) cell.textContent = value;
+            });
+          });
+        });
+        redraw();
         return self;
       },
       get state() { return state; }, get readOnly() { return api.readOnly; }, get time() { return clock; },

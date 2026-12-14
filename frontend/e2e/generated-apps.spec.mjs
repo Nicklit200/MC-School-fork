@@ -367,8 +367,15 @@ test.describe('Kolyn Kit: the library generated code builds on', () => {
     await page.mouse.up();
     await expect.poll(async () => (await state(page)).cx).toBeGreaterThan(5);
     const { teacherApp, pupilApp } = await board(page, 'kit-triangle');
-    await teacherApp.getByRole('button', { name: 'Равносторонний' }).click();
-    await expect(pupilApp.locator('.ks-note')).toContainText('64');
+    // Chromium reports unscaled child coordinates for a transformed cross-origin frame.
+    const control = teacherApp.getByRole('button', { name: 'Равносторонний' });
+    const center = await control.evaluate(node => {
+      const rect = node.getBoundingClientRect();
+      return [(rect.x + rect.width / 2) / innerWidth, (rect.y + rect.height / 2) / innerHeight];
+    });
+    const viewport = await teacherApp.owner().boundingBox();
+    await page.mouse.click(viewport.x + center[0] * viewport.width, viewport.y + center[1] * viewport.height);
+    await expect(pupilApp.locator('.ks-note')).toContainText('60°');
   });
   test('a 3D body turns all the way round, its apex is dragged, and the formulas are typeset fractions', async ({ page }) => {
     const app = await single(page, 'kit-pyramid');
@@ -579,4 +586,48 @@ test.describe('Kolyn Quick scenes: declarative data drawn by the trusted engine'
     expect(dialogs).toEqual([]); expect(errors).toEqual([]); expect(leaks).toEqual([]);
     await expect(page.locator('#status')).toHaveAttribute('data-status', 'ready');
   });
+});
+
+test('orbit labels stay inside the plot and the table follows the same iteration', async ({ page }) => {
+  const app = await single(page, 'kit-orbit');
+  const rows = app.locator('tbody tr');
+  await expect(rows).toHaveCount(5);
+  await expect(rows.last().locator('td')).toHaveText(['4', '1.031', '-1.373']);
+  for (const width of [800, 330]) {
+    await page.locator('iframe.generated-app__frame').evaluate((frame, w) => {
+      frame.style.width = w + 'px';
+      frame.style.height = w === 330 ? '760px' : '900px';
+    }, width);
+    await expect.poll(() => app.locator('svg').evaluate((svg, w) => {
+      const field = svg.getBoundingClientRect();
+      if (field.width > w || Math.abs(svg.viewBox.baseVal.width - field.width) > 1) return false;
+      const boxes = [...svg.querySelectorAll('.ks-point-label')].map(node => node.getBoundingClientRect());
+      return boxes.length === 5 && boxes.every((b, i) => b.left >= field.left && b.top >= field.top
+        && b.right <= field.right && b.bottom <= field.bottom && boxes.slice(0, i).every(a =>
+          b.left >= a.right || b.right <= a.left || b.top >= a.bottom || b.bottom <= a.top));
+    }, width)).toBe(true);
+  }
+  await app.getByRole('button', { name: 'Следующий шаг' }).click();
+  await expect(rows).toHaveCount(6);
+  await expect(app.locator('.ks-note')).toContainText('вышла');
+  await app.getByRole('button', { name: /Сначала/ }).click();
+  await expect(rows).toHaveCount(5);
+});
+
+test('Mandelbrot slider recomputes the boundary without changing the interior', async ({ page }) => {
+  const app = await single(page, 'kit-mandelbrot');
+  const canvas = app.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-steps', '15');
+  const pixels = () => canvas.evaluate(node => {
+    const ctx = node.getContext('2d');
+    return [405, 0].map(x => ctx.getImageData(x, 200, 1, 1).data[0]);
+  });
+  const before = await pixels();
+  expect(before[0]).toBe(0);
+  expect(before[1]).toBeGreaterThan(0);
+  await app.locator('input').fill('45');
+  await expect(canvas).toHaveAttribute('data-steps', '45');
+  const after = await pixels();
+  expect(after[0]).toBe(0);
+  expect(after[1]).toBeLessThan(before[1]);
 });

@@ -226,7 +226,7 @@ app.steps("step", ["Три угла треугольника", s => "α + β + �
 app.toggle("fill", {label: "Заливка"});
 app.note(s => "γ = " + app.format(angles(s).c, 1) + "°");
 app.check("Чему равна сумма углов?", 180);
-app.button("Равносторонний", () => app.set({cx: 5, cy: 8}), {main: true});
+app.button("Равносторонний", () => app.set({cx: 5, cy: 5 * Math.sqrt(3)}), {main: true});
 app.reset();
 app.draw((s, b) => {
   const g = angles(s);
@@ -238,7 +238,7 @@ app.draw((s, b) => {
   b.formula(5, 8.4, "\\\\alpha+\\\\beta+\\\\gamma=180^\\\\circ", {size: 20});
   b.handle(s.cx, s.cy, (x, y) => app.set({cx: Math.max(1, Math.min(9, Math.round(x * 2) / 2)), cy: Math.max(2, Math.min(8, Math.round(y * 2) / 2))}), {label: "C"});
 });`,
-  initialState: { cx: 4, cy: 6, step: 0, fill: true }, stateSchema: [num('cx', 1, 9), num('cy', 2, 8), num('step', 0, 1), bool('fill')] });
+  initialState: { cx: 4, cy: 6, step: 0, fill: true }, stateSchema: [num('cx', 1, 9), num('cy', 2, 9), num('step', 0, 1), bool('fill')] });
 const kitPyramid = app('Пирамида с ромбом в основании (kit 3D)', { html: '', libraries: ['three', 'kit'], aspectRatio: 1.1,
   js: `const app = Kolyn.app(Mindcrafti, {hint: "Вращай пальцем, тяни вершину S", theme: "light", accent: "orange"});
 const sp = app.space({distance: 14, target: [0, 2, 0], keys: {yaw: "yaw", pitch: "pitch"}});
@@ -257,7 +257,64 @@ app.draw(s => {
 });`,
   initialState: { d1: 6, d2: 4, h: 5, yaw: 35, pitch: 22 },
   stateSchema: [num('d1', 2, 10), num('d2', 2, 10), num('h', 1, 8), num('yaw', -180, 180), num('pitch', -89, 89)] });
-export const KIT_APPS = { 'kit-throw': kitThrow, 'kit-triangle': kitTriangle, 'kit-pyramid': kitPyramid };
+const orbit = app('Траектория одной точки', {
+  html: '', libraries: ['kit'], aspectRatio: 0.88,
+  initialState: { x: 0.4, y: 0.7, n: 4 }, stateSchema: [num('x', -2, 2), num('y', -2, 2), num('n', 0, 12)],
+  js: `const app = Kolyn.app(Mindcrafti, {theme:'night', hint:'Меняй c и следи, когда точка выйдет за красный круг.'});
+app.board({xMin:-2.2, xMax:2.2, yMin:-2.2, yMax:2.2, equal:true, axes:true, grid:true});
+app.slider('x',{label:'Re c', min:-2, max:2, step:0.1});
+app.slider('y',{label:'Im c', min:-2, max:2, step:0.1});
+app.reset();
+app.button('Следующий шаг', s => app.set({n:Math.min(12,s.n+1)}), {main:true, show:s=>s.n<12});
+let points = [];
+app.draw((s,b)=>{
+  points = [[0,0]];
+  b.circle(0,0,2,{color:'red', dash:true, width:1.5});
+  for(let i=0;i<s.n;i++){
+    const [x,y]=points[i];
+    if(x*x+y*y>4) break;
+    const nx=x*x-y*y+s.x, ny=2*x*y+s.y;
+    points.push([nx,ny]);
+    b.line(x,y,nx,ny,{color:'blue',width:3});
+  }
+  points.forEach(([x,y],i)=>b.point(x,y,{label:String(i),color:'blue'}));
+});
+app.table(['Шаг','Re z','Im z'],()=>points.map(([x,y],i)=>[i,x.toFixed(3),y.toFixed(3)]));
+app.note(()=>{const [x,y]=points[points.length-1];return x*x+y*y>4?'Точка вышла за круг.':'Пока точка внутри круга или на границе.'});`,
+});
+
+const mandelbrot = app('Множество Мандельброта', {
+  html: '<canvas id="field" width="600" height="400"></canvas><label>Число итераций <output></output><input type="range" min="2" max="60"></label><p>Увеличь число шагов. Чёрные точки пока не вышли за радиус 2.</p>',
+  css: '#field { width:100%; display:block; margin-bottom:10px } output { float:right }',
+  aspectRatio: 1.15, initialState: { n: 15 }, stateSchema: [num('n', 2, 60)],
+  js: `const field=Mindcrafti.root.querySelector('canvas'), ctx=field.getContext('2d');
+const input=Mindcrafti.root.querySelector('input'), output=Mindcrafti.root.querySelector('output');
+input.oninput=()=>Mindcrafti.state.set({n:Number(input.value)});
+let frame;
+function render(s){
+  input.value=s.n; output.textContent=s.n;
+  cancelAnimationFrame(frame);
+  const image=ctx.createImageData(600,400);
+  let row=0;
+  function paint(){
+    const end=Math.min(row+50,400);
+    for(;row<end;row++) for(let col=0;col<600;col++){
+      const a=col/165-2.25,b=(200-row)/165;
+      let x=0,y=0,i=0;
+      while(i<s.n && x*x+y*y<=4){const next=x*x-y*y+a;y=2*x*y+b;x=next;i++;}
+      const shade=x*x+y*y>4 ? Math.round(18+237*i/s.n) : 0;
+      image.data.set([shade,shade,shade,255],4*(row*600+col));
+    }
+    if(row<400) frame=requestAnimationFrame(paint);
+    else {ctx.putImageData(image,0,0);field.dataset.steps=s.n;}
+  }
+  paint();
+}
+Mindcrafti.state.subscribe(render);
+render(Mindcrafti.state.get());`,
+});
+
+export const KIT_APPS = { 'kit-orbit': orbit, 'kit-mandelbrot': mandelbrot, 'kit-throw': kitThrow, 'kit-triangle': kitTriangle, 'kit-pyramid': kitPyramid };
 
 export const GOOD_APPS: AppSource[] = [circleArea, pizza, parabola, cylinder, matching, pendulum, worker];
 
