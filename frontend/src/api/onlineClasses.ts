@@ -433,6 +433,9 @@ export const onlineClassesApi = {
   muteParticipant: (classId: string, userId: string) =>
     request<ClassParticipant>('POST', `/online-classes/${classId}/participants/${userId}/mute`),
 
+  setParticipantMicrophonePermission: (classId: string, userId: string, microphoneEnabled: boolean) =>
+    request<ClassParticipant>('POST', `/online-classes/${classId}/participants/${userId}/permissions`, { microphoneEnabled }),
+
   requestUnmute: (classId: string, userId: string) =>
     request<void>('POST', `/online-classes/${classId}/participants/${userId}/unmute-request`),
 
