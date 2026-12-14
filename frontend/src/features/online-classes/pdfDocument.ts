@@ -325,40 +325,79 @@ export function openServerPages(source: ServerPagesSource): PdfDoc {
   let destroyed = false;
   let local: Promise<PdfDoc> | null = null;
   const pdf = () => {
-    local ??= source.pdf().then(doc => { if (destroyed) doc.destroy(); return doc; });
-    return local;
+    if (destroyed) return Promise.reject(new Error('PDF is no longer open'));
+    if (local) return local;
+    const pending = source.pdf().then(doc => {
+      if (destroyed) { doc.destroy(); throw new Error('PDF is no longer open'); }
+      return doc;
+    });
+    local = pending;
+    // Every failed load, not only the first eager load, must allow a retry.
+    void pending.catch(() => { if (local === pending) local = null; });
+    return pending;
   };
   // Start now: the sharp level is wanted a moment after the first picture.
-  pdf().catch(() => { local = null; });
+  void pdf().catch(() => undefined);
   const ready = new Map<string, Promise<RenderedPage>>();
   const fromServer = async (index: number, level: number): Promise<RenderedPage> => {
     const size = source.pages[index];
     const blob = await source.image(index, level);
-    const bitmap = await createImageBitmap(blob);
-    try {
+    const paint = (image: CanvasImageSource, width: number, height: number): RenderedPage => {
+      if (!width || !height || destroyed) throw new Error('Page image unavailable');
       const canvas = window.document.createElement('canvas');
-      canvas.width = bitmap.width; canvas.height = bitmap.height;
+      canvas.width = width; canvas.height = height;
       const context = canvas.getContext('2d');
       if (!context) throw new Error('Canvas is not available');
-      context.drawImage(bitmap, 0, 0);
+      context.drawImage(image, 0, 0);
+      // A server page is an opaque RGB PNG. Some mobile browsers return a
+      // transparent backing store when decoding or allocating a bitmap fails.
+      if (typeof context.getImageData === 'function' && context.getImageData(0, 0, 1, 1).data[3] === 0)
+        throw new Error('Empty page bitmap');
       return { canvas, aspect: size.width / size.height };
-    } finally { bitmap.close(); }
+    };
+    if (typeof createImageBitmap === 'function') {
+      try {
+        const bitmap = await createImageBitmap(blob);
+        try { return paint(bitmap, bitmap.width, bitmap.height); }
+        finally { bitmap.close(); }
+      } catch { /* Older WebKit or a failed bitmap: decode as an ordinary image. */ }
+    }
+    const url = URL.createObjectURL(blob);
+    try {
+      const image = new window.Image();
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error('Page image could not be decoded'));
+        image.src = url;
+      });
+      return paint(image, image.naturalWidth, image.naturalHeight);
+    } finally { URL.revokeObjectURL(url); }
   };
+  const serverPage = (index: number, level: number): Promise<RenderedPage> => {
+    const key = `${index}:${level}`;
+    const cached = ready.get(key);
+    if (cached) { ready.delete(key); ready.set(key, cached); return cached; }
+    const page = fromServer(index, level);
+    ready.set(key, page);
+    void page.catch(() => { if (ready.get(key) === page) ready.delete(key); });
+    // Do not retain both raster sizes of every visited sheet forever.
+    while (ready.size > 8) ready.delete(ready.keys().next().value!);
+    return page;
+  };
+  const serverLevel = (width: number) => width <= 660 ? SERVER_LEVELS[0] : SERVER_LEVELS[1];
   return {
     pageCount: source.pages.length,
     readyLevels: SERVER_LEVELS,
-    renderPage: (index, width) => pdf().then(doc => doc.renderPage(index, width)),
+    // Both the ordinary student board and the level-based board can show a
+    // ready page even if the device's PDF worker is temporarily unavailable.
+    renderPage: (index, width) => serverPage(index, serverLevel(width * Math.min(window.devicePixelRatio || 1, 2)))
+      .catch(() => pdf().then(doc => doc.renderPage(index, width))),
     renderLevel: (index, level) => {
       if (!(SERVER_LEVELS as readonly number[]).includes(level) || !source.pages[index]) {
-        return pdf().then(doc => doc.renderLevel!(index, level));
+        return pdf().then(doc => doc.renderLevel!(index, level))
+          .catch(() => serverPage(index, serverLevel(level)));
       }
-      const key = `${index}:${level}`;
-      const cached = ready.get(key);
-      if (cached) return cached;
-      const page = fromServer(index, level).catch(() => pdf().then(doc => doc.renderLevel!(index, level)));
-      ready.set(key, page);
-      page.catch(() => { if (ready.get(key) === page) ready.delete(key); });
-      return page;
+      return serverPage(index, level).catch(() => pdf().then(doc => doc.renderLevel!(index, level)));
     },
     renderTile: (index, col, row, request) => pdf().then(doc => doc.renderTile!(index, col, row, request)),
     destroy: () => {
