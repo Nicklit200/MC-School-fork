@@ -61,7 +61,11 @@ export function webHealthProbe(origin: string, generation: number): string {
     'if(window.location.origin!==' + JSON.stringify(origin) + '||!window.ReactNativeWebView||window.top!==window)return;' +
     'var r=document.getElementById("root"),s="loading";' +
     'if(r&&r.querySelector("[data-mindcrafti-state=error]"))s="error";' +
-    'else if(r&&r.firstElementChild&&!r.querySelector("[data-mindcrafti-state=loading]")&&r.getBoundingClientRect().height>0&&getComputedStyle(r).visibility!=="hidden"&&getComputedStyle(r).display!=="none")s="ready";' +
+    'else if(r&&r.firstElementChild&&!r.querySelector("[data-mindcrafti-state=loading]")){' +
+    'var visible=function(e){if(!e)return false;var b=e.getBoundingClientRect(),c=getComputedStyle(e);return b.height>0&&c.visibility!=="hidden"&&c.display!=="none";};' +
+    'var room=r.querySelector(".online-class-room");' +
+    'if(getComputedStyle(r).visibility!=="hidden"&&getComputedStyle(r).display!=="none"&&(room?visible(room):visible(r)))s="ready";' +
+    '}' +
     'window.ReactNativeWebView.postMessage(JSON.stringify({type:"mindcrafti:health",generation:' + generation + ',state:s}));' +
     '})();true;';
 }
