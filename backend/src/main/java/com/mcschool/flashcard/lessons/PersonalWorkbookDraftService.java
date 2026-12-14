@@ -169,8 +169,10 @@ public class PersonalWorkbookDraftService {
                             Map.entry("sharedMaterialPreserved", true),
                             Map.entry("pageSolutionsSaved", notesEnabled ? readback.pages().size() : 0)));
                     result.put("mode", replace ? "REPLACE" : "APPEND");
-                    result.put("expectedWorkbookVersion", expectedWorkbookVersion == null ? -1L : expectedWorkbookVersion);
-                    result.put("pdfsVerified", true);
+                    if (mode != null) {
+                        result.put("expectedWorkbookVersion", expectedWorkbookVersion);
+                        result.put("pdfsVerified", true);
+                    }
                     result.put("publicationComplete", !notesEnabled || missing.isEmpty());
                     if (notesEnabled) {
                         result.put("pageSolutionsComplete",missing.isEmpty());
