@@ -1,4 +1,4 @@
-import { rememberGroup } from '../lib/nativeSchool';
+import { clearRecentClassroom, rememberGroup } from '../lib/nativeSchool';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, ApiRequestError, getAccessToken, hasSessionAccessToken, setAccessToken, startAccessTokenRenewal } from '../api/client';
 import type { User } from '../api/types';
@@ -95,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     rememberGroup(null, "");
+    clearRecentClassroom();
     setAccessToken(null);
     localStorage.removeItem(CACHED_USER_KEY);
     sessionStorage.removeItem(SESSION_CACHED_USER_KEY);
