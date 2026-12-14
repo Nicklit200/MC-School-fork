@@ -12,7 +12,7 @@ test('production frontend bundle loads without a fatal browser error', async ({ 
 });
 
 test('legacy iOS health probe recognizes a fixed fullscreen classroom', async ({ page }) => {
-  await page.setContent('<div id="root"><div class="online-class-room online-class-room--original-v3 lk-room-container">Lesson</div></div>');
+  await page.setContent('<!doctype html><div id="root"><div class="online-class-room online-class-room--original-v3 lk-room-container">Lesson</div></div>');
   for (const file of ['index.css', 'online-classes.css', 'styles/whiteboard-original-v3.css']) {
     await page.addStyleTag({ content: readFileSync(new URL('../src/' + file, import.meta.url), 'utf8') });
   }
