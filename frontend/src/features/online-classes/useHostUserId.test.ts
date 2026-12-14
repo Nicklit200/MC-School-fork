@@ -34,6 +34,18 @@ describe('useHostUserId', () => {
     await waitFor(() => expect(result.current).toBe('t1'));
   });
 
+  it('does not reuse the previous classroom host while a new roster loads', async () => {
+    api.listParticipants.mockResolvedValueOnce([person('t1', 'HOST')]);
+    let resolveNext!: (value: ClassParticipant[]) => void;
+    api.listParticipants.mockImplementationOnce(() => new Promise(resolve => { resolveNext = resolve; }));
+    const { result, rerender } = renderHook(({ classId }) => useHostUserId(classId), { initialProps: { classId: 'class-1' } });
+    await waitFor(() => expect(result.current).toBe('t1'));
+    rerender({ classId: 'class-2' });
+    expect(result.current).toBeNull();
+    await act(async () => { resolveNext([person('t2', 'HOST')]); });
+    expect(result.current).toBe('t2');
+  });
+
   it('retries until the roster lists a host', async () => {
     vi.useFakeTimers();
     api.listParticipants
