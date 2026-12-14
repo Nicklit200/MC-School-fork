@@ -619,8 +619,10 @@ export function WhiteboardPanel({
   const sendLaser = personal || camera ? undefined : broadcastLaser;
 
   // --- Pages ----------------------------------------------------------------
-  const receivePageCount = useCallback((count: number) => setPages(current => ensurePageCount(current, count)), []);
+  const receivePageCount = useCallback((count: number, reset = false) => setPages(current =>
+    reset ? goToPage({ ...current, count: Math.max(1, count) }, current.current) : ensurePageCount(current, count)), []);
   const pageSync = useAnnotationPageSync({ classId, targetType, targetId, actorId, isHost, hostUserId, active,
+    documentPageCount: isPersonalWorkbookBoard(targetId) ? pdfDocument?.pageCount : undefined,
     onPageCount: receivePageCount });
 
   // A PDF sets the floor for the page count; blank pages can still be added after it.
