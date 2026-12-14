@@ -82,7 +82,8 @@ export function BoardSwitcher({
 
   const mine = personalBoardId(currentUserId);
   return (
-    <div className="board-switcher" role="group" aria-label={t('onlineClass.board.switch')}>
+    <div ref={group} className={`board-switcher${sliding ? ' board-switcher--sliding' : ''}`} role="group" aria-label={t('onlineClass.board.switch')}>
+      {sliding && <span className="board-switcher__thumb" aria-hidden="true" />}
       {([
         [SHARED_BOARD_ID, 'onlineClass.board.shared'],
         [mine, 'onlineClass.board.mine'],
