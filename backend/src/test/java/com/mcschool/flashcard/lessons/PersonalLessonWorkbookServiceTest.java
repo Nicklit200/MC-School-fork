@@ -292,6 +292,10 @@ class PersonalLessonWorkbookServiceTest {
         var firstAppend = PersonalWorkbookDraftService.assemble(PersonalWorkbookDraftService.PublicationMode.APPEND,
                 null, shared, draft, draftId);
         assertThat(firstAppend.pages()).isEqualTo(15);
+        var duplicate = PersonalWorkbookDraftService.assemble(PersonalWorkbookDraftService.PublicationMode.APPEND,
+                draft, shared, draft, draftId);
+        assertThat(duplicate.pages()).isEqualTo(10);
+        assertThat(duplicate.bytes()).isEqualTo(draft);
     }
 
     @Test
