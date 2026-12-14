@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
+import { hasSessionAccessToken } from '../../api/client';
+import { classroomAccount, clearRecentClassroom, inSchoolApp, rememberClassroom } from '../../lib/nativeSchool';
 import { useI18n } from '../../i18n/I18nContext';
 import { onlineClassesApi } from '../../api/onlineClasses';
 import { OnlineClassRoom } from '../../features/online-classes/OnlineClassRoom';
@@ -36,6 +38,26 @@ export function OnlineClassPage() {
   const guestAutoJoin = useRef(Boolean(guestMedia));
   const session = useClassSession(classId);
   const now = useLessonEntryClock(session.onlineClass?.serverNow);
+  const activeTeacherRoom = user?.role === 'TEACHER' && session.onlineClass?.viewerIsHost
+    && Boolean(session.connection) && session.onlineClass.status !== 'ENDED' && session.onlineClass.status !== 'CANCELLED';
+  const terminalRoom = session.onlineClass?.status === 'ENDED' || session.onlineClass?.status === 'CANCELLED' || session.phase === 'denied';
+  const teacherId = user?.role === 'TEACHER' ? user.id : null;
+  useEffect(() => {
+    if (!inSchoolApp() || !teacherId || !classId) return;
+    if (terminalRoom) { clearRecentClassroom(); return; }
+    if (!activeTeacherRoom) return;
+    const save = () => {
+      const account = classroomAccount(teacherId, hasSessionAccessToken());
+      if (account) rememberClassroom(account, teacherId, '/online-classes/' + classId);
+    };
+    save();
+    const timer = window.setInterval(save, 5 * 60_000);
+    document.addEventListener('visibilitychange', save);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', save);
+    };
+  }, [teacherId, classId, activeTeacherRoom, terminalRoom]);
   const [postLessonHomework, setPostLessonHomework] = useState<{ id: string; title: string } | null>(null);
   const [hasDisconnected, setHasDisconnected] = useState(false);
   const [disconnectReason, setDisconnectReason] = useState<string | null>(null);
@@ -186,6 +208,7 @@ export function OnlineClassPage() {
           }
         }}
         onLeave={() => {
+          if (inSchoolApp()) clearRecentClassroom();
           session.release();
           navigate(-1);
         }}
@@ -197,6 +220,7 @@ export function OnlineClassPage() {
                   // Closing them must never open the automatic homework workflow.
                   const isRegularLesson = Boolean(session.onlineClass?.studentId || session.onlineClass?.groupId) && canCreateHomework;
                   const title = session.onlineClass?.title || (language === 'DE' ? 'Unterricht' : 'Урок');
+                  if (inSchoolApp()) clearRecentClassroom();
                   session.release();
                   if (isRegularLesson) setPostLessonHomework({ id: classId, title });
                   else navigate(-1);

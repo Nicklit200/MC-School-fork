@@ -48,3 +48,28 @@ test('health probe distinguishes blank, loading, route error and visible UI', ()
   runInNewContext(webHealthProbe(origin, 4), { window, document: { getElementById: () => null } });
   assert.equal(parseHealthMessage(origin, messages[0], origin, 4), 'loading');
 });
+
+test('a visible fixed classroom is ready even when the React root has zero height', () => {
+  for (const [roomHeight, roomVisibility, loading, expected] of [
+    [768, 'visible', false, 'ready'],
+    [0, 'visible', false, 'loading'],
+    [768, 'hidden', false, 'loading'],
+    [768, 'visible', true, 'loading'],
+  ]) {
+    const messages = [];
+    const window = { location: { origin }, ReactNativeWebView: { postMessage: value => messages.push(value) } };
+    window.top = window;
+    const room = { getBoundingClientRect: () => ({ height: roomHeight }) };
+    const root = {
+      firstElementChild: room,
+      querySelector: selector => selector === '.online-class-room' ? room
+        : loading && selector.includes('loading') ? {} : null,
+      getBoundingClientRect: () => ({ height: 0 }),
+    };
+    runInNewContext(webHealthProbe(origin, 4), {
+      window, document: { getElementById: () => root },
+      getComputedStyle: element => ({ visibility: element === room ? roomVisibility : 'visible', display: 'block' }),
+    });
+    assert.equal(parseHealthMessage(origin, messages[0], origin, 4), expected);
+  }
+});
