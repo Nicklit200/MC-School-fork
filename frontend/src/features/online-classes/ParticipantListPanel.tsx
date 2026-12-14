@@ -23,6 +23,7 @@ export function ParticipantListPanel({
   const { t } = useI18n();
   const [participants, setParticipants] = useState<ClassParticipant[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionFailed, setActionFailed] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -41,8 +42,11 @@ export function ParticipantListPanel({
   const act = async (userId: string, action: () => Promise<unknown>) => {
     if (busyId) return;
     setBusyId(userId);
+    setActionFailed(false);
     try {
       await action();
+    } catch {
+      setActionFailed(true);
     } finally {
       setBusyId(null);
       await refresh();
@@ -53,6 +57,7 @@ export function ParticipantListPanel({
     <section className="participants" aria-labelledby="participants-title">
       <h3 id="participants-title">{t('onlineClass.participants')}</h3>
 
+      {actionFailed && <p role="alert">{t('onlineClass.participantActionFailed')}</p>}
       <ul>
         {participants
           .filter((participant) => participant.admissionState !== 'REMOVED')
@@ -70,7 +75,7 @@ export function ParticipantListPanel({
                   ✋
                 </span>
               )}
-              {!participant.microphoneEnabled && (
+              {!participant.microphoneEnabled && (!isHost || participant.classRole === 'HOST') && (
                 <span aria-label={t('onlineClass.mute')} title={t('onlineClass.mute')}>
                   🔇
                 </span>
@@ -79,31 +84,25 @@ export function ParticipantListPanel({
 
               {isHost && participant.classRole !== 'HOST' && (
                 <>
+                  {/* One control per pupil; restoring permission never force-enables a device. */}
                   <button
                     type="button"
                     onClick={() =>
-                      void act(participant.userId, () =>
-                        onlineClassesApi.muteParticipant(classId, participant.userId),
-                      )
+                      void act(participant.userId, async () => {
+                        if (participant.microphoneEnabled) {
+                          await onlineClassesApi.muteParticipant(classId, participant.userId);
+                        } else {
+                          await onlineClassesApi.setParticipantMicrophonePermission(classId, participant.userId, true);
+                          await onlineClassesApi.requestUnmute(classId, participant.userId);
+                        }
+                      })
                     }
                     disabled={busyId !== null}
-                    aria-label={`${t('onlineClass.mute')} ${participant.displayName}`}
+                    aria-label={`${t(participant.microphoneEnabled ? 'onlineClass.mute' : 'onlineClass.allowMicrophone')} ${participant.displayName}`}
+                    title={t(participant.microphoneEnabled ? 'onlineClass.mute' : 'onlineClass.allowMicrophone')}
                   >
-                    {t('onlineClass.mute')}
-                  </button>
-
-                  {/* A request, not a command: browsers need local consent. */}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void act(participant.userId, () =>
-                        onlineClassesApi.requestUnmute(classId, participant.userId),
-                      )
-                    }
-                    disabled={busyId !== null}
-                    aria-label={`${t('onlineClass.askUnmute')} ${participant.displayName}`}
-                  >
-                    {t('onlineClass.askUnmute')}
+                    <span aria-hidden="true">{participant.microphoneEnabled ? '🎙' : '🔇'}</span>{' '}
+                    {t(participant.microphoneEnabled ? 'onlineClass.mute' : 'onlineClass.allowMicrophone')}
                   </button>
 
                   <button
