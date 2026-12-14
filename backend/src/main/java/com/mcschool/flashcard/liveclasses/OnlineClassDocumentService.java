@@ -47,17 +47,32 @@ public class OnlineClassDocumentService {
 
     @Transactional(readOnly = true)
     public Optional<byte[]> workbook(AuthenticatedUser caller, UUID classId, String boardId) {
+        return snapshot(caller, classId, boardId).map(WorkbookSnapshot::bytes);
+    }
+
+    /** Read version and bytes from the same authorized entity, not two queries. */
+    public record WorkbookSnapshot(long version, byte[] bytes) {}
+
+    @Transactional(readOnly = true)
+    public Optional<WorkbookSnapshot> snapshot(AuthenticatedUser caller, UUID classId, String boardId) {
         OnlineClass onlineClass = accessService.requireAdmitted(caller, classId);
         UUID studentId = personalBoardOwner(caller, onlineClass, boardId);
         if (PersonalBoard.isWorkbook(boardId)) {
             requireWorkbookPilot(onlineClass);
             return personalWorkbooks.workbookForClass(onlineClass, studentId)
-                    .map(PersonalLessonWorkbook::getWorkbookPdf);
+                    .map(w -> new WorkbookSnapshot(w.documentVersion(), w.getWorkbookPdf()));
         }
         return preparations
                 .findByTeacherIdAndEventId(onlineClass.getTeacher().getId(), onlineClass.getEventId())
                 .filter(LessonPreparation::hasWorkbook)
-                .map(LessonPreparation::getWorkbookPdf);
+                .map(w -> new WorkbookSnapshot(w.getWorkbookVersion(), w.getWorkbookPdf()));
+    }
+
+    /** A stale client must never decode a different PDF under its old page metadata. */
+    @Transactional(readOnly = true)
+    public Optional<byte[]> workbookAtVersion(AuthenticatedUser caller, UUID classId, String boardId, long version) {
+        return snapshot(caller, classId, boardId)
+                .filter(w -> w.version() == version).map(WorkbookSnapshot::bytes);
     }
 
     /** Cheap revision probe: no PDF bytes are sent during polling. */

@@ -61,7 +61,7 @@ export function useBoardDocumentState(classId: string, boardId?: string, active 
         if (!doc) setLoaded({ key, value: { status: 'loading', document: null, version: revision.version } });
         const started = performance.now();
         const download = async () => {
-          const bytes = boardId ? await onlineClassesApi.documentBytes(classId, boardId) : await onlineClassesApi.documentBytes(classId);
+          const bytes = await onlineClassesApi.documentBytes(classId, boardId, revision.version);
           if (!bytes || !bytes.byteLength) throw new Error('The classroom document is not available yet');
           const downloaded = performance.now();
           const opened = await openPdf(bytes);
@@ -82,6 +82,10 @@ export function useBoardDocumentState(classId: string, boardId?: string, active 
               image: (index, width) => onlineClassesApi.documentPageImage(classId, pinned, index, width, boardId),
               pdf: download,
             });
+            // Do not withdraw the old workbook on metadata alone. A first
+            // page must actually load from this same pinned version.
+            try { await next.renderPage(0, 600); }
+            catch (error) { next.destroy(); throw error; }
           }
         }
         if (!next) {

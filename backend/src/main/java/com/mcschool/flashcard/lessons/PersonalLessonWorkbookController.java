@@ -21,6 +21,8 @@ import org.springframework.web.multipart.MultipartFile;
 @PreAuthorize("hasRole('TEACHER')")
 public class PersonalLessonWorkbookController {
     private final PersonalLessonWorkbookService service;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PersonalWorkbookDraftService drafts;
 
     public PersonalLessonWorkbookController(PersonalLessonWorkbookService service) {
         this.service = service;
@@ -37,6 +39,17 @@ public class PersonalLessonWorkbookController {
             @AuthenticationPrincipal AuthenticatedUser teacher, @PathVariable String eventId,
             @PathVariable UUID studentId, @RequestParam("file") MultipartFile file) throws Exception {
         return service.upload(teacher, eventId, studentId, file.getOriginalFilename(), file.getBytes());
+    }
+
+    /** Explicit modes also remain discoverable through the generic MCP site catalog. */
+    @PostMapping("/{studentId}/publish-draft")
+    public Object publishDraft(@AuthenticationPrincipal AuthenticatedUser teacher,
+            @PathVariable String eventId, @PathVariable UUID studentId,
+            @RequestParam UUID draftId, @RequestParam PersonalWorkbookDraftService.PublicationMode mode,
+            @RequestParam long expectedWorkbookVersion, @RequestParam String publicationKey) {
+        if (drafts == null) throw new IllegalStateException("Personal draft publication is unavailable");
+        return drafts.publish(teacher, teacher.id(), eventId, studentId, draftId, publicationKey, true,
+                null, mode, expectedWorkbookVersion);
     }
 
     @PostMapping("/{studentId}/trim-empty-tail")

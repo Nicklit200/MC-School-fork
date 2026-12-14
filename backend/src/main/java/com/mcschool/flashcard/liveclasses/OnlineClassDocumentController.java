@@ -69,8 +69,10 @@ public class OnlineClassDocumentController {
     @GetMapping("/{classId}/document")
     public ResponseEntity<byte[]> document(@AuthenticationPrincipal AuthenticatedUser caller,
                                            @PathVariable UUID classId,
-                                           @RequestParam(required = false) String boardId) {
-        return documentService.workbook(caller, classId, boardId)
+                                           @RequestParam(required = false) String boardId,
+                                           @RequestParam(required = false) Long version) {
+        return (version == null ? documentService.workbook(caller, classId, boardId)
+                : documentService.workbookAtVersion(caller, classId, boardId, version))
                 .map(bytes -> ResponseEntity.ok()
                         .contentType(MediaType.APPLICATION_PDF)
                         .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"lesson-workbook.pdf\"")

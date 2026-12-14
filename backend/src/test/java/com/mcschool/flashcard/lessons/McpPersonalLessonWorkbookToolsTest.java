@@ -97,6 +97,26 @@ class McpPersonalLessonWorkbookToolsTest {
     }
 
     @Test
+    void catalogDistinguishesAppendAndReplaceAndForwardsTheExactVersion() {
+        var publications = mock(PersonalWorkbookDraftService.class);
+        controller.setPersonalDrafts(publications);
+        for (String token : List.of("owner", "admin", "other"))
+            assertThat(toolNames(token)).contains("append_personal_lesson_draft","replace_personal_lesson_draft");
+        for (String token : List.of("import-key","student"))
+            assertThat(toolNames(token)).doesNotContain("append_personal_lesson_draft","replace_personal_lesson_draft");
+        UUID draftId = UUID.randomUUID();
+        Map<String,Object> arguments = Map.of("teacherId",owner.getId().toString(),"eventId",EVENT,
+                "studentId",studentId.toString(),"draftId",draftId.toString(),"expectedWorkbookVersion",3,
+                "idempotencyKey","approved-replacement","confirm",true);
+        when(publications.publish(teacher,owner.getId(),EVENT,studentId,draftId,"approved-replacement",true,
+                null,PersonalWorkbookDraftService.PublicationMode.REPLACE,3L)).thenReturn(Map.of("published",true));
+        var result=call("owner","replace_personal_lesson_draft",arguments);
+        assertThat(result.get("isError")).isNotEqualTo(true);
+        verify(publications).publish(teacher,owner.getId(),EVENT,studentId,draftId,"approved-replacement",true,
+                null,PersonalWorkbookDraftService.PublicationMode.REPLACE,3L);
+    }
+
+    @Test
     void catalogExposesToolsToTeachersAndAdministratorsButNotImportKeyOrStudent() {
         for (String token : List.of("owner", "admin", "other")) {
             assertThat(toolNames(token)).contains("get_teacher_guide","show_teacher_guide");

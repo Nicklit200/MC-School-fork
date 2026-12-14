@@ -30,6 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class PersonalLessonWorkbookApiTest {
     @Autowired private MockMvc mvc;
     @MockitoBean private PersonalLessonWorkbookService service;
+    @MockitoBean private PersonalWorkbookDraftService drafts;
     @MockitoBean private UserRepository users;
     @MockitoBean private JwtService jwt;
 
@@ -57,6 +58,24 @@ class PersonalLessonWorkbookApiTest {
         mvc.perform(get("/api/v1/lesson-preparations/event/personal-workbooks/{studentId}", studentId).with(authentication(teacher)))
                 .andExpect(status().isOk()).andExpect(content().bytes(bytes))
                 .andExpect(header().string("Cache-Control", "no-store"));
+    }
+
+    @Test
+    void teacherCanExplicitlyReplaceDraftThroughTheSiteCatalogEndpoint() throws Exception {
+        UUID studentId=UUID.randomUUID(), draftId=UUID.randomUUID();
+        when(drafts.publish(any(),any(),eq("event"),eq(studentId),eq(draftId),eq("approved-replacement"),eq(true),
+                isNull(),eq(PersonalWorkbookDraftService.PublicationMode.REPLACE),eq(3L)))
+                .thenReturn(java.util.Map.of("published",true,"mode","REPLACE"));
+        mvc.perform(post("/api/v1/lesson-preparations/event/personal-workbooks/{studentId}/publish-draft",studentId)
+                        .param("draftId",draftId.toString()).param("mode","REPLACE")
+                        .param("expectedWorkbookVersion","3").param("publicationKey","approved-replacement")
+                        .with(authentication(account(Role.TEACHER))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("REPLACE"));
+        mvc.perform(post("/api/v1/lesson-preparations/event/personal-workbooks/{studentId}/publish-draft",studentId)
+                        .param("draftId",draftId.toString()).param("mode","REPLACE")
+                        .param("expectedWorkbookVersion","3").param("publicationKey","approved-replacement")
+                        .with(authentication(account(Role.STUDENT))))
+                .andExpect(status().isForbidden());
     }
 
     @Test

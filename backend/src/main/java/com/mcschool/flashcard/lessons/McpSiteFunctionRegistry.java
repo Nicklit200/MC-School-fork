@@ -95,7 +95,7 @@ final class McpSiteFunctionRegistry {
         add(functions, "completed_documents", CompletedLessonDocumentController.class, Scope.TEACHER,
                 "list save uploadManual download");
         add(functions, "personal_workbooks", PersonalLessonWorkbookController.class, Scope.TEACHER,
-                "list upload workbook trimEmptyTail");
+                "list upload workbook trimEmptyTail publishDraft");
         // Per pupil on/off for the automatic 09:00 personal workbook (no AI call, DB only).
         add(functions, "morning_workbook", MorningWorkbookSettingsController.class, Scope.TEACHER, "list get update");
         // Owner pilot: per page "how to solve" notes written by ChatGPT, shown beside each workbook page.

@@ -6,9 +6,15 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 
 public interface PersonalLessonWorkbookRepository extends JpaRepository<PersonalLessonWorkbook, UUID> {
     Optional<PersonalLessonWorkbook> findByTeacherIdAndEventIdAndStudentId(UUID teacherId, String eventId, UUID studentId);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select w from PersonalLessonWorkbook w where w.teacherId = :teacherId and w.eventId = :eventId and w.studentId = :studentId")
+    Optional<PersonalLessonWorkbook> lockForPublication(UUID teacherId, String eventId, UUID studentId);
+
     /** Remove only unused trailing annotation pages of this pupil's open lesson.
      * Written pages, snapshots, other boards and completed lessons are retained. */
     @Modifying(flushAutomatically = true)
