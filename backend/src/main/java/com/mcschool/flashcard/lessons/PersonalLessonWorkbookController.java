@@ -39,6 +39,13 @@ public class PersonalLessonWorkbookController {
         return service.upload(teacher, eventId, studentId, file.getOriginalFilename(), file.getBytes());
     }
 
+    @PostMapping("/{studentId}/trim-empty-tail")
+    public PersonalLessonWorkbookService.EmptyTailRepair trimEmptyTail(
+            @AuthenticationPrincipal AuthenticatedUser teacher, @PathVariable String eventId,
+            @PathVariable UUID studentId, @RequestParam long expectedVersion) {
+        return service.trimEmptyTail(teacher, eventId, studentId, expectedVersion);
+    }
+
     @GetMapping("/{studentId}")
     public ResponseEntity<byte[]> workbook(@AuthenticationPrincipal AuthenticatedUser teacher,
             @PathVariable String eventId, @PathVariable UUID studentId) {
