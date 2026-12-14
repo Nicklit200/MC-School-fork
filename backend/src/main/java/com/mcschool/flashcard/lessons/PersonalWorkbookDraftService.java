@@ -238,6 +238,10 @@ public class PersonalWorkbookDraftService {
             LessonPdfUpload.validate(draft);
             return new MergePdf(draft, pageCount(draft), false);
         }
+        if (mode == PublicationMode.APPEND && personal != null && Arrays.equals(personal, draft)) {
+            LessonPdfUpload.validate(personal);
+            return new MergePdf(personal, pageCount(personal), false);
+        }
         return addPages(personal, shared, draft, draftId);
     }
 
