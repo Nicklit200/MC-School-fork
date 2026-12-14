@@ -176,6 +176,61 @@ describe('useClassSession', () => {
     expect(api.connect).toHaveBeenCalledTimes(2);
   });
 
+  it('drops only the removed pupil even when the media provider never disconnects', async () => {
+    const { result } = renderHook(() => useClassSession('class-1'));
+    await waitFor(() => expect(result.current.phase).toBe('ready'));
+    await act(async () => { await result.current.requestConnection(); });
+    expect(result.current.connection?.token).toBe('issued-token');
+    api.get.mockResolvedValue({ ...sampleClass, status: 'LIVE', entryState: 'CLOSED',
+      joinWindowOpen: false, viewerAdmissionState: 'REMOVED' });
+    await act(async () => { await result.current.reload(); });
+    expect(result.current.onlineClass?.status).toBe('LIVE');
+    expect(result.current.phase).toBe('removed');
+    expect(result.current.connection).toBeNull();
+    // A late media event, a stale status response, or a reconnect action
+    // must not recreate the removed pupil's connection.
+    act(() => result.current.transportDisconnected());
+    api.get.mockResolvedValue(sampleClass);
+    await act(async () => { await result.current.reload(); await result.current.requestConnection(); });
+    expect(result.current.phase).toBe('removed');
+    expect(api.connect).toHaveBeenCalledTimes(1);
+    expect(api.leave).not.toHaveBeenCalled();
+  });
+
+  it('rejects a fresh connection token already in flight when the pupil is removed', async () => {
+    let resolve!: (connection: OnlineClassConnection) => void;
+    api.connect.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+    const { result } = renderHook(() => useClassSession('class-1'));
+    await waitFor(() => expect(result.current.phase).toBe('ready'));
+    let pending!: Promise<void>;
+    act(() => { pending = result.current.requestConnection(); });
+    api.get.mockResolvedValue({ ...sampleClass, viewerAdmissionState: 'REMOVED' });
+    await act(async () => { await result.current.reload(); });
+    await act(async () => { resolve(sampleConnection); await pending; });
+    expect(result.current.connection).toBeNull();
+    expect(result.current.phase).toBe('removed');
+  });
+
+  it('treats a removed response to a connection request as terminal, not a network drop', async () => {
+    api.connect.mockRejectedValueOnce(new ApiRequestError(409, 'CONFLICT', 'You have been removed from this class'));
+    const { result } = renderHook(() => useClassSession('class-1'));
+    await waitFor(() => expect(result.current.phase).toBe('ready'));
+    await act(async () => { await result.current.requestConnection(); });
+    expect(result.current.phase).toBe('removed');
+    await act(async () => { await result.current.requestConnection(); });
+    expect(api.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an admitted classmate connected while the same lesson is live', async () => {
+    const { result } = renderHook(() => useClassSession('class-1'));
+    await waitFor(() => expect(result.current.phase).toBe('ready'));
+    await act(async () => { await result.current.requestConnection(); });
+    api.get.mockResolvedValue({ ...sampleClass, viewerAdmissionState: 'ADMITTED', status: 'LIVE' });
+    await act(async () => { await result.current.reload(); });
+    expect(result.current.phase).toBe('connected');
+    expect(result.current.connection?.token).toBe('issued-token');
+  });
+
   it('drops an active connection when the server reports End for everyone', async () => {
     const { result } = renderHook(() => useClassSession('class-1'));
     await waitFor(() => expect(result.current.phase).toBe('ready'));
