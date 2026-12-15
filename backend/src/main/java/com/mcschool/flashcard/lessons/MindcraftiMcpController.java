@@ -1706,7 +1706,10 @@ public class MindcraftiMcpController {
             "Optional schoolCalendarReference is illustrative unless SCHOOL_CONFIRMED. Do not assume the class taught a topic or has a test from the plan. Use documented school work and teacher announcements first.",
             "Seven DIFFERENT one-page branded A4 student PDF drafts (plus seven separate private teacher-answer PDFs). Maximum TWO tasks and 10 minutes daily, including reading.",
             "meta.homeworkEstimatedMinutes must be 1..10. Provide 6+ full-width handwriting lines under EACH task with >=8mm spacing.",
-            "Days 1..4: a short scaffold at TOP, in Russian using only already taught German math words. Days 5..7: German ONLY, no hints or examples.",
+            StudentGenerationPolicy.germanOnly(ctx)
+                    ? "ALL days German ONLY. Days 1..4: a short German scaffold at TOP. Days 5..7: German only, no hints or examples."
+                    : "Days 1..4: a short scaffold at TOP, in Russian using only already taught German math words. Days 5..7: German ONLY, no hints or examples.",
+            "Follow this exact pupil's studentGenerationPrompt when provided; it overrides conflicting general teaching/homework language and pedagogical preferences, not evidence, math QA, layout or publication rules.",
             "Each task needs its own numeric number and matching qa.algebra assertion with that number (visualValue for graph/geometry). No hidden a/b/c tasks.",
             "Student PDFs must not contain student/group names, dates, day/Tag labels or teacher solutions; date and pupil remain in assignment metadata only.",
             "Call generate_homework_day_draft seven times with fresh contextToken, SAME seriesKey and unique day idempotencyKeys. The queue accepts up to 24 active jobs per account and processes up to three at once. You may submit all seven daily jobs; poll their existing jobIds instead of creating duplicates.",
@@ -1728,7 +1731,9 @@ public class MindcraftiMcpController {
         McpHomeworkDraftValidator.seriesMarker(seriesKey,day);
         Map<String,Object> ctx=prepareWorkbookContext(Map.of("teacherId",teacher.id().toString(),"eventId",eventId),auth,true);
         requireFreshWorkbookToken(ctx,required(args,"contextToken"));
-        String verified=McpHomeworkDraftValidator.normalize(objectMapper,required(args,"lessonJson"),
+        String proposed=required(args,"lessonJson");
+        if(StudentGenerationPolicy.germanOnly(ctx)) proposed=StudentGenerationPolicy.enforceGerman(objectMapper,proposed);
+        String verified=McpHomeworkDraftValidator.normalize(objectMapper,proposed,
                 day,String.valueOf(ctx.get("targetName")));
         Map<String,Object> forward=new LinkedHashMap<>();
         forward.put("teacherId",teacher.id().toString());
@@ -1885,6 +1890,12 @@ public class MindcraftiMcpController {
         result.put("targetId", trial ? null : String.valueOf(lesson.groupId() != null ? lesson.groupId() : lesson.studentId()));
         result.put("targetName", lesson.groupName() != null ? lesson.groupName()
                 : lesson.studentName() != null ? lesson.studentName() : lesson.title());
+        // Stable exact-pupil policy also participates in the verification context token.
+        if (lesson.groupId() == null && lesson.studentId() != null) {
+            userRepository.findById(lesson.studentId())
+                    .filter(u -> u.getRole() == Role.STUDENT && u.getTeacher() != null && teacher.id().equals(u.getTeacher().getId()))
+                    .ifPresent(u -> StudentGenerationPolicy.addToContext(result, u));
+        }
         result.put("lessonTitle", lesson.title());
         result.put("lessonDate", lessonDate.toString());
         result.put("startsAt", lesson.startsAt().atZone(WORKBOOK_ZONE).toString());
@@ -2000,6 +2011,7 @@ public class MindcraftiMcpController {
                         item.put("learningStrengths", u.getLearningStrengths());
                         item.put("learningDifficulties", u.getLearningDifficulties());
                         item.put("learningNotes", u.getLearningNotes());
+                        StudentGenerationPolicy.addToContext(item, u);
                     });
             Map<String,Object> activity = analyticsService.studentActivity(auth.user(), auth.apiKey(),
                     studentId, activityStart, activityEnd);
@@ -2111,6 +2123,8 @@ public class MindcraftiMcpController {
             workbookRules.add("Review submitted handwritten homework via get_homework_submission_pages before claiming errors in PDF solutions.");
             workbookRules.add("Unsumbitted homework is missing evidence, NOT proof of a learning difficulty.");
         }
+        if (result.containsKey("studentGenerationPrompt") || StudentGenerationPolicy.germanOnly(result))
+            workbookRules.add("Follow the exact pupil's studentGenerationPrompt and germanOnlyMaterials policy ahead of general school language and pedagogical preferences, without overriding evidence or safety rules.");
         workbookRules.addAll(List.of(
                 "Generate exactly two PDFs, workbook + teacher answers; do not generate or assign homework or cards.",
                 "Use canonical generator v3 SVG/CSS; download both unpublished draft PDFs and review before publication.",
@@ -2280,8 +2294,10 @@ public class MindcraftiMcpController {
                             throw new IllegalArgumentException("Prepared lessonJson must include explicit qa.algebra assertions from its actual tasks and answers");
                         int homeworkDay=homework?integer(args.get("homeworkDay"),"homeworkDay"):0;
                         String seriesKey=homework?required(args,"homeworkSeriesKey"):"";
-                        String verifiedJson=homework ? McpHomeworkDraftValidator.normalize(objectMapper,suppliedJson,
-                                homeworkDay,String.valueOf(context.get("targetName"))) : suppliedJson;
+                        String policyChecked=StudentGenerationPolicy.germanOnly(context)
+                                ? StudentGenerationPolicy.enforceGerman(objectMapper,suppliedJson) : suppliedJson;
+                        String verifiedJson=homework ? McpHomeworkDraftValidator.normalize(objectMapper,policyChecked,
+                                homeworkDay,String.valueOf(context.get("targetName"))) : policyChecked;
                         WorkbookContentService.Content content=new WorkbookContentService.Content(verifiedJson,"","");
                         Map<String,Object> generation = new LinkedHashMap<>(scoped);
                         generation.put("contextToken", context.get("contextToken"));
@@ -2339,6 +2355,11 @@ public class MindcraftiMcpController {
     private Map<String,Object> renderVerifiedWorkbook(Map<String,Object> arguments,AuthenticatedUser teacher,
                                                        GroupLessonResponse lesson)throws Exception {
         String lessonJson = required(arguments, "lessonJson");
+        if (lesson.groupId() == null && lesson.studentId() != null && userRepository.findById(lesson.studentId())
+                .filter(u -> u.getRole() == Role.STUDENT && u.getTeacher() != null && teacher.id().equals(u.getTeacher().getId()))
+                .map(User::isGermanOnlyMaterials).orElse(false)) {
+            lessonJson=StudentGenerationPolicy.enforceGerman(objectMapper,lessonJson);
+        }
         @SuppressWarnings("unchecked")
         Map<String,Object> doc = objectMapper.readValue(lessonJson, Map.class);
         Object metaRaw = doc.get("meta");

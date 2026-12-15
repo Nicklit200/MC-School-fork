@@ -191,6 +191,8 @@ function LearningProfileCard({ student, language, onSaved }: {
   const [schoolType, setSchoolType] = useState<SchoolType | ''>(student.schoolType ?? '');
   const [learningDifficulties, setLearningDifficulties] = useState(student.learningDifficulties ?? '');
   const [explanationStyle, setExplanationStyle] = useState(student.explanationStyle ?? '');
+  const [studentGenerationPrompt, setStudentGenerationPrompt] = useState(student.studentGenerationPrompt ?? '');
+  const [germanOnlyMaterials, setGermanOnlyMaterials] = useState(student.germanOnlyMaterials ?? false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -200,6 +202,8 @@ function LearningProfileCard({ student, language, onSaved }: {
     setSchoolType(student.schoolType ?? '');
     setLearningDifficulties(student.learningDifficulties ?? '');
     setExplanationStyle(student.explanationStyle ?? '');
+    setStudentGenerationPrompt(student.studentGenerationPrompt ?? '');
+    setGermanOnlyMaterials(student.germanOnlyMaterials ?? false);
   }, [student]);
 
   async function saveProfile() {
@@ -210,11 +214,13 @@ function LearningProfileCard({ student, language, onSaved }: {
       const saved = await api.students.updateLearningProfile(student.id, {
         grade: grade ? Number(grade) : null,
         schoolType: schoolType || null,
-        learningPace: null,
+        learningPace: student.learningPace ?? null,
         learningStrengths: student.learningStrengths ?? '',
         learningDifficulties,
         explanationStyle,
         learningNotes: student.learningNotes ?? '',
+        studentGenerationPrompt,
+        germanOnlyMaterials,
       });
       onSaved(saved);
       setMessage(tr('Учебный профиль сохранён.', 'Lernprofil gespeichert.'));
@@ -285,6 +291,18 @@ function LearningProfileCard({ student, language, onSaved }: {
           <textarea className="input" rows={4} value={explanationStyle} onChange={(e) => setExplanationStyle(e.target.value)} placeholder={tr('Например: сначала один пример вместе, затем похожий самостоятельно; больше визуальных схем…', 'Zum Beispiel: erst ein Beispiel gemeinsam, dann selbstständig; mehr Visualisierung…')} />
         </label>
 
+      </div>
+
+      <div className="teacher-profile-notes" style={{ marginTop: 16 }}>
+        <label className="field">
+          <span className="field__label">{tr('Индивидуальный промпт ученика', 'Individueller Schüler-Prompt')}</span>
+          <textarea className="input" rows={6} maxLength={12000} value={studentGenerationPrompt} onChange={(e) => setStudentGenerationPrompt(e.target.value)} placeholder={tr('Постоянные требования к домашке и личным рабочим листам: язык, уровень, стиль объяснения…', 'Dauerhafte Vorgaben für Hausaufgaben und persönliche Arbeitsblätter: Sprache, Niveau, Erklärstil…')} />
+        </label>
+        <label className="field" style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <input type="checkbox" checked={germanOnlyMaterials} onChange={(e) => setGermanOnlyMaterials(e.target.checked)} />
+          <span>{tr('Все материалы ученика только на немецком', 'Alle Schülermaterialien ausschließlich auf Deutsch')}</span>
+        </label>
+        <p className="muted" style={{ fontSize: 13 }}>{tr('Промпт применяется при автоматической генерации домашних заданий и личных рабочих листов. Индивидуальные правила важнее общих языковых настроек школы. Другие ученики не затрагиваются.', 'Der Prompt gilt für automatisch erstellte Hausaufgaben und persönliche Arbeitsblätter. Individuelle Sprachvorgaben haben Vorrang. Andere Schüler bleiben unverändert.')}</p>
       </div>
 
       <p className="muted" style={{ margin: '12px 0 0', fontSize: 13 }}>
