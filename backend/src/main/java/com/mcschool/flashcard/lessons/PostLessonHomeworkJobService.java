@@ -602,6 +602,7 @@ public class PostLessonHomeworkJobService {
         data.put("learningDifficulties",student.getLearningDifficulties());
         data.put("learningStrengths",student.getLearningStrengths());
         data.put("learningNotes",student.getLearningNotes());
+        StudentGenerationPolicy.addToContext(data, student);
         data.put("teacherNotes",job.instructions());data.put("personalTeacherNotes",note);
         data.put("homeworkPrompt",prompts.readForMcp().homeworkPrompt());
         data.put("dayNumber",day);data.put("totalDays",job.days());

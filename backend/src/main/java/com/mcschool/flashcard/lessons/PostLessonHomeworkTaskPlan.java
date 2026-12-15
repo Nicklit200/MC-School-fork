@@ -282,7 +282,7 @@ final class PostLessonHomeworkTaskPlan {
                 spec.values().removeIf(Objects::isNull);
                 String language=Objects.toString(evidence.get("preferredLanguage"),"").toUpperCase(Locale.ROOT);
                 String notes=(Objects.toString(evidence.get("teacherNotes"),"")+" "+Objects.toString(evidence.get("personalTeacherNotes"),"")).toLowerCase(Locale.ROOT);
-                boolean german=independent||Set.of("DE","GERMAN","DEUTSCH","DE_DE").contains(language)
+                boolean german=StudentGenerationPolicy.germanOnly(evidence)||independent||Set.of("DE","GERMAN","DEUTSCH","DE_DE").contains(language)
                         ||notes.matches("(?s).*(?:nur deutsch|auf deutsch|на немецком|немецком языке).*");
                 spec.put("language",german?"de":"ru");
                 blocks.add(Map.of("type","visualTask","number",n,"title",title,"spec",spec));
@@ -317,7 +317,9 @@ final class PostLessonHomeworkTaskPlan {
                 "homeworkEstimatedMinutes",tasks.size()==1?6:9,"homeworkMode",true,"homeworkStudentOnly",true);
         Map<String,Object> document=Map.of("meta",meta,"workbookPages",List.of(Map.of("title",topic,"subtitle",subtitle,"blocks",blocks)),
                 "teacherPages",List.of(),"qa",Map.of("algebra",checks));
-        String checked=McpHomeworkDraftValidator.normalize(json,json.writeValueAsString(document),day,totalDays,studentName);
+        String authoredJson=json.writeValueAsString(document);
+        if(StudentGenerationPolicy.germanOnly(evidence)) authoredJson=StudentGenerationPolicy.enforceGerman(json,authoredJson);
+        String checked=McpHomeworkDraftValidator.normalize(json,authoredJson,day,totalDays,studentName);
         OwnerWorkbookPdfRenderService.validateDocument(json.readValue(checked,Map.class));
         var authored=new WorkbookContentService.Content(checked,String.join("; ",sources),"");
         var review=PostLessonHomeworkCanonicalAdapter.inspect(json,authored,evidence);

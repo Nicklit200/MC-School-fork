@@ -172,8 +172,15 @@ public class WorkbookContentService {
                 what was solved with or without teacher help. Do not invent certainty.
                 Preserve one-page A4 layout and mathematical QA. Never publish.
                 """;
-            instructions += homeworkExample(homework);
+            if (StudentGenerationPolicy.germanOnly(context)) {
+                instructions = instructions.replace("Russian explanations only on days 1..4, German only on days 5..7.",
+                        "German only on ALL days, including explanations.")
+                        .replace("For days 1..4 put a short Russian scaffold at the very top while",
+                                "For days 1..4 put a short German scaffold at the very top while");
+            }
+            instructions += homeworkExample(homework, StudentGenerationPolicy.germanOnly(context));
         }
+        instructions += StudentGenerationPolicy.instructions(context);
         Map<String,Object> schema = Map.of("type", "object", "properties", Map.of(
                 "lessonJson", Map.of("type", "string"), "lessonPlan", Map.of("type", "string"),
                 "difficulties", Map.of("type", "string")),
@@ -232,6 +239,10 @@ public class WorkbookContentService {
             if (!"completed".equals(body.get("status"))) throw new IllegalStateException("Workbook content generation did not complete");
             try {
                 Content generated=validateContentText(outputText(body),homework!=null);
+                if(StudentGenerationPolicy.germanOnly(context)) {
+                    generated=new Content(StudentGenerationPolicy.enforceGerman(json,generated.lessonJson()),
+                            generated.lessonPlan(),generated.difficulties());
+                }
                 if(homework==null)return generated;
                 // Repair only unambiguous task-number metadata; do not invent
                 // mathematics or bypass the canonical homework validator.
@@ -261,12 +272,14 @@ public class WorkbookContentService {
     }
 
     /** Small mode-specific example; never provide a conflicting multi-page lesson example. */
-    private static String homeworkExample(HomeworkDay homework) {
+    private static String homeworkExample(HomeworkDay homework, boolean germanOnly) {
         boolean independent = homework.day() >= 5 || homework.day() == homework.totalDays();
         String scaffold = independent ? "" :
-                "{\"type\":\"callout\",\"label\":\"Merke\",\"text\":\"Сложи коэффициенты одинаковых слагаемых.\"},";
+                "{\"type\":\"callout\",\"label\":\"Merke\",\"text\":\""
+                        + (germanOnly ? "Addiere die Koeffizienten gleichartiger Terme." : "Сложи коэффициенты одинаковых слагаемых.") + "\"},";
         return "\n" + (independent
                 ? "TODAY is an independent German-only check: no callout, explanation or example."
+                : germanOnly ? "TODAY requires a brief German scaffold as the first block."
                 : "TODAY requires a brief Russian scaffold as the first block.")
                 + "\nCanonical HOMEWORK lessonJson example (replace the exercise with the actual lesson topic, never copy it blindly):\n"
                 + """
@@ -295,6 +308,8 @@ public class WorkbookContentService {
                  "Workbook LaTeX must be a nonempty string",
                  "Workbook math value has an unsupported structure" ->
                     "REPAIR: every present math field must contain real nonempty LaTeX or 1..100 nonblank string tokens. Never return tokens:[], blank tokens, null or empty math. Omit optional math for text-only fields; keep actual exercise expressions and QA.";
+            case StudentGenerationPolicy.GERMAN_REQUIRED ->
+                    "REPAIR: this pupil requires German-only student material on EVERY day. Translate every visible title, hint, task, diagram label and explanation into German, using language de for native visual tasks.";
             case "Each homework task requires at least 6 full-width handwriting lines (8 mm apart)",
                  "Homework answer lines require at least 8 mm spacing" ->
                     "REPAIR: exercise.writeLines must be 6; each graph needs a separate answerLines block with lines:6 and spacing:8mm.";

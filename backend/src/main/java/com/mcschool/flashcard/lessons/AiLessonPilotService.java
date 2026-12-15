@@ -246,6 +246,11 @@ public class AiLessonPilotService {
         result.put("calendarDurationMinutes", Math.max(1, Math.min(1440, duration)));
         result.put("teachingPrompt", c.schoolPrompt());
         result.put("workbookPrompt", promptSettingsService.readForStaff(teacher).workbookPrompt());
+        if (lesson.groupId() == null && lesson.studentId() != null) {
+            userRepository.findById(lesson.studentId())
+                    .filter(u -> u.getRole() == Role.STUDENT && u.getTeacher() != null && teacher.id().equals(u.getTeacher().getId()))
+                    .ifPresent(u -> StudentGenerationPolicy.addToContext(result, u));
+        }
         result.put("monthlyPlan", emptyFallback(c.monthPlanJson(), "No monthly plan saved."));
         result.put("previousLessonTranscript", emptyFallback(c.previousTranscript(), "No previous lesson transcript available."));
         result.put("completedHomeworkSummary", c.homeworkSummary());
@@ -292,6 +297,7 @@ public class AiLessonPilotService {
         result.put("eventId", eventId);
         result.put("studentId", studentId.toString());
         result.put("studentName", student.getFullName());
+        StudentGenerationPolicy.addToContext(result, student);
         result.put("lesson", "Personal worksheet for " + student.getFullName() + "; " + lesson.title()
                 + "; " + lesson.startsAt().atZone(SCHOOL_ZONE));
         result.put("calendarDurationMinutes", Math.max(1, Math.min(1440, Duration.between(lesson.startsAt(), lesson.endsAt()).toMinutes())));

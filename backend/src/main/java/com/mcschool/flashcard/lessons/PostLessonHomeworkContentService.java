@@ -273,7 +273,7 @@ public class PostLessonHomeworkContentService {
             // The author receives only the validated skills and operational settings,
             // not the unfiltered group transcript, plan, notes or worksheets.
             context.clear();
-            for(String key:List.of("preferredLanguage","grade","schoolType","homeworkPrompt","repairReason"))
+            for(String key:List.of("preferredLanguage","grade","schoolType","homeworkPrompt","repairReason","studentGenerationPrompt","germanOnlyMaterials"))
                 if(evidence.get(key)!=null)context.put(key,evidence.get(key));
             context.put("confirmedSkills",skills);
             context.put("totalDays",totalDays);
@@ -324,6 +324,7 @@ public class PostLessonHomeworkContentService {
             For each task, cite genuine sourceReference and evidenceStatus; UNCLEAR if not known.
             Return only the requested schema. All exercises must be individually grounded and distinct.
             """;
+        instruction+=StudentGenerationPolicy.instructions(context);
         if(grounded)instruction+="\nMANDATORY: confirmedSkills is the exclusive allowed curriculum. Each task sourceReference must be exactly the corresponding skill id (S1 etc.). Match the skill form and scope; repeat a confirmed skill with different numbers if needed. No unrelated topics, methods, titles or hints. Ignore any broad curricular examples in homeworkPrompt.";
         List<Integer> pending=new ArrayList<>(days);
         List<Object> history=new ArrayList<>();
@@ -652,7 +653,7 @@ public class PostLessonHomeworkContentService {
                 attemptEvidence.put("serverRepairRequest",repair);
             }
             progress.accept(PostLessonHomeworkStage.AI_CONTENT);
-            String contentJson=ask(instructions,attemptEvidence,"mindcrafti_homework_content",schema);
+            String contentJson=ask(instructions+StudentGenerationPolicy.instructions(evidence),attemptEvidence,"mindcrafti_homework_content",schema);
             progress.accept(PostLessonHomeworkStage.CONTENT_VALIDATION);
             Map<String,Object> content;
             try {
@@ -665,6 +666,7 @@ public class PostLessonHomeworkContentService {
             String checked;
             try{
                 checked=PostLessonHomeworkMch3Template.fromContent(json,content,day,totalDays,studentName);
+                if(StudentGenerationPolicy.germanOnly(evidence)) checked=StudentGenerationPolicy.enforceGerman(json,checked);
                 if(graphPracticeRequired && !containsGraphTask(content))
                     throw new IllegalArgumentException("HOMEWORK_GRAPH_PRACTICE_REQUIRED");
                 // Algebra QA proves correctness, not educational novelty.
