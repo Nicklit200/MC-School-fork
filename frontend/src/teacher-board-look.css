@@ -207,3 +207,25 @@ body:has(.teacher-shell[data-look="board"]) { background:#f2f2f7; }
   .teacher-shell[data-look="board"] .lesson-agenda:has(> .lesson-calendar-panel[data-view="month"]) .lesson-row-readiness { grid-column:2; grid-row:2; justify-self:start; }
   .teacher-shell[data-look="board"] .lesson-agenda:has(> .lesson-calendar-panel[data-view="month"]) .lesson-agenda-card__link > svg { grid-column:3; grid-row:1 / 3; }
 }
+
+/* Month calendar: the days lie straight on the sheet, so the mark of the chosen
+   day keeps the same distance from every edge. */
+.teacher-shell[data-look="board"] .teacher-content .lesson-calendar-panel[data-view="month"] .lesson-agenda-days {
+  padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; gap:6px;
+}
+.teacher-shell[data-look="board"] .lesson-calendar-panel[data-view="month"] .lesson-agenda-day { border-radius:14px; }
+.teacher-shell[data-look="board"] .lesson-calendar-panel[data-view="month"] .lesson-agenda-day > i { position:absolute; left:50%; margin-left:-2.5px; }
+
+/* The way to a school assessment inside the "Add" dialog. */
+.teacher-shell[data-look="board"] .lesson-drawer__assessment,
+.lesson-drawer .lesson-drawer__assessment {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+  margin:0 0 18px; padding:12px 14px; border-radius:14px; background:#f2f2f7; color:#6e6e73; font-size:13px;
+}
+
+/* A pupil's whole row opens the pupil, not only the name. The menu stays above it. */
+.teacher-shell[data-look="board"] .teacher-student-list--cards .teacher-student-card { position:relative; cursor:pointer; }
+.teacher-shell[data-look="board"] .teacher-student-list--cards .teacher-student-name a::after { content:''; position:absolute; inset:0; border-radius:inherit; }
+.teacher-shell[data-look="board"] .teacher-student-list--cards .teacher-student-card:has(.teacher-student-name a:focus-visible) { outline:2px solid var(--look-accent); outline-offset:-2px; }
+.teacher-shell[data-look="board"] .teacher-student-list--cards .teacher-student-name a:focus-visible { outline:none; }
+.teacher-shell[data-look="board"] .teacher-student-list--cards .teacher-student-menu-wrap { z-index:2; }

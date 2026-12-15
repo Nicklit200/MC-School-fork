@@ -15,6 +15,8 @@ import { aiPilotApi, type OwnerWorkbookStatus } from '../../api/aiPilot';
 import type { DailyReviewHistoryItem, GoogleCalendarConnection, GroupLesson, Homework, StudentGroup, StudentListItem, User } from '../../api/types';
 import { toErrorMessage } from '../../lib/errors';
 import { useI18n } from '../../i18n/I18nContext';
+import { useOptionalUser } from '../../auth/AuthContext';
+import { canPreviewBoard } from '../../features/online-classes/boardPreview';
 import './lesson-agenda.css';
 
 type StudentBrief = {
@@ -41,6 +43,9 @@ const OWNER_WORKBOOK_TEACHER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
 
 export function GroupLessonsPage() {
   const { language, t } = useI18n();
+  // Owner's cabinet: one "Add" button for lessons and school assessments.
+  const ownerLook = canPreviewBoard(useOptionalUser()?.id);
+  const [assessmentRequest, setAssessmentRequest] = useState(0);
   const [calendarView, setCalendarView] = useState<'week' | 'month'>(() => localStorage.getItem('mindcrafti.calendarView') === 'month' ? 'month' : 'week');
   const [readiness, setReadiness] = useState<Record<string, boolean>>({});
   const [ownerWorkbookStatus, setOwnerWorkbookStatus] = useState<OwnerWorkbookStatus | null>(null);
@@ -622,7 +627,7 @@ export function GroupLessonsPage() {
         <div><h1>{language === 'DE' ? 'Online-Unterricht' : 'Онлайн-уроки'}</h1>
           <p>{language === 'DE' ? 'Stundenplan und Unterrichtsmaterialien' : 'Расписание и переход к материалам урока'}</p>
         </div>
-        <CreateLessonPanel students={students} groups={groups} selectedDate={selectedDayKey} disabled={optionsLoading || Boolean(optionsError)} onCreated={async (created) => {
+        <CreateLessonPanel students={students} groups={groups} selectedDate={selectedDayKey} disabled={optionsLoading || Boolean(optionsError)} onAddAssessment={ownerLook ? () => setAssessmentRequest(n => n + 1) : undefined} onCreated={async (created) => {
           const lesson = created[0];
           if (!lesson) return;
           selectDate(berlinDateKey(lesson.startsAt));
@@ -681,7 +686,7 @@ export function GroupLessonsPage() {
           </button>)}
         </div>
         </div><div className="lesson-agenda-day-heading"><h2>{formatAgendaDate(selectedDayKey, language)}</h2><span>{lessonCountText(selectedLessons.length, language)}</span></div>
-        <SchoolAssessmentAgenda language={language} students={students} selectedDate={selectedDayKey}
+        <SchoolAssessmentAgenda language={language} students={students} selectedDate={selectedDayKey} onDemand={ownerLook} openRequest={assessmentRequest}
           events={schoolAssessments} onChanged={async()=>{setSchoolAssessments(await schoolAssessmentsApi.list());}} />
          {refreshing && !loading && <p className="muted" role="status">{language === 'DE' ? 'Stundenplan wird aktualisiert…' : 'Обновляем расписание…'}</p>}
         {loading ? <p className="muted">{t('common.loading')}</p>
