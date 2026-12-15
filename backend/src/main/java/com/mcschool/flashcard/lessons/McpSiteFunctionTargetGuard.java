@@ -33,6 +33,16 @@ class McpSiteFunctionTargetGuard {
         if (function.classroomGate() && (caller.role() != Role.TEACHER || !classroomGate.isEnabledForTeacher(caller.id()))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Classroom access is disabled for this account");
         }
+        // Recheck the target before any cached receipt is returned.
+        if (function.id().equals("admin_accounts.updateStudentLanguage")) {
+            UUID studentId = uuid(arguments.get("studentId"));
+            Long count = jdbc.queryForObject(
+                    "SELECT count(*) FROM users WHERE id=? AND role='STUDENT' AND archived=false",
+                    Long.class, studentId);
+            if (count == null || count == 0) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found");
+            }
+        }
         // Native school-wide administrative operations are protected by their ADMIN policy.
         if (caller.role() != Role.TEACHER) return;
         checkTargets(function, caller, arguments);

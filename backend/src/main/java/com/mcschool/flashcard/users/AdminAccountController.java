@@ -8,6 +8,7 @@ import com.mcschool.flashcard.users.dto.AssignStudentTeacherRequest;
 import com.mcschool.flashcard.users.dto.StudentTransferResponse;
 import com.mcschool.flashcard.users.dto.TransferStudentsRequest;
 import com.mcschool.flashcard.users.dto.TransferStudentsResponse;
+import com.mcschool.flashcard.users.dto.UpdateSettingsRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -62,6 +63,19 @@ public class AdminAccountController {
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
         StudentUsernames.change(student, request.username(), userRepository);
         return AdminAccountResponse.from(student);
+    }
+
+    public record StudentLanguageResponse(UUID studentId, Language preferredLanguage) {}
+
+    @PutMapping("/{studentId}/language")
+    @Transactional
+    public StudentLanguageResponse updateStudentLanguage(@PathVariable UUID studentId,
+                                                         @Valid @RequestBody UpdateSettingsRequest request) {
+        User student = userRepository.findById(studentId)
+                .filter(account -> account.getRole() == Role.STUDENT && !account.isArchived())
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
+        student.changeLanguage(request.preferredLanguage());
+        return new StudentLanguageResponse(student.getId(), student.getPreferredLanguage());
     }
 
     @PutMapping("/{studentId}/teacher")

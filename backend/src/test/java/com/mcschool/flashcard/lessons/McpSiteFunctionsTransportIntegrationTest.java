@@ -232,6 +232,56 @@ class McpSiteFunctionsTransportIntegrationTest {
     }
 
     @Test
+    void adminCanSetOnlyOneStudentLanguageThroughMch3() throws Exception {
+        String functionId = "admin_accounts.updateStudentLanguage";
+        assertThat(value(call("admin", "get_site_function", Map.of("functionId", functionId)))
+                .path("scope").asText()).isEqualTo("ADMIN");
+        rejected(call("teacher-a", "get_site_function", Map.of("functionId", functionId)), 404);
+
+        Map<String, Object> input = Map.of("functionId", functionId, "confirm", true,
+                "idempotencyKey", "student-language-german",
+                "arguments", Map.of("studentId", studentA.getId().toString(),
+                        "body", Map.of("preferredLanguage", "DE")));
+        rejected(call("teacher-a", "execute_site_function", input), 404);
+        var unconfirmed = new java.util.LinkedHashMap<>(input);
+        unconfirmed.put("confirm", false);
+        rejected(call("admin", "execute_site_function", unconfirmed), 400);
+        assertThat(users.findById(studentA.getId()).orElseThrow().getPreferredLanguage().name()).isEqualTo("RU");
+
+        var response = value(call("admin", "execute_site_function", input));
+        assertThat(response.path("studentId").asText()).isEqualTo(studentA.getId().toString());
+        assertThat(response.path("preferredLanguage").asText()).isEqualTo("DE");
+        assertThat(value(call("admin", "execute_site_function", input))).isEqualTo(response);
+        assertThat(users.findById(studentA.getId()).orElseThrow().getPreferredLanguage().name()).isEqualTo("DE");
+        assertThat(users.findById(studentB.getId()).orElseThrow().getPreferredLanguage().name()).isEqualTo("RU");
+
+        var wrongTarget = new java.util.LinkedHashMap<>(input);
+        wrongTarget.put("idempotencyKey", "student-language-wrong-target");
+        wrongTarget.put("arguments", Map.of("studentId", teacherA.getId().toString(),
+                "body", Map.of("preferredLanguage", "DE")));
+        rejected(call("admin", "execute_site_function", wrongTarget), 404);
+
+        var invalidLanguage = new java.util.LinkedHashMap<>(input);
+        invalidLanguage.put("idempotencyKey", "student-language-invalid");
+        invalidLanguage.put("arguments", Map.of("studentId", studentA.getId().toString(),
+                "body", Map.of("preferredLanguage", "EN")));
+        rejected(call("admin", "execute_site_function", invalidLanguage), 400);
+
+        var russian = new java.util.LinkedHashMap<>(input);
+        russian.put("idempotencyKey", "student-language-russian");
+        russian.put("arguments", Map.of("studentId", studentA.getId().toString(),
+                "body", Map.of("preferredLanguage", "RU")));
+        assertThat(value(call("admin", "execute_site_function", russian))
+                .path("preferredLanguage").asText()).isEqualTo("RU");
+        assertThat(users.findById(studentA.getId()).orElseThrow().getPreferredLanguage().name()).isEqualTo("RU");
+
+        User archived = users.findById(studentA.getId()).orElseThrow();
+        archived.archive();
+        users.save(archived);
+        rejected(call("admin", "execute_site_function", input), 404);
+    }
+
+    @Test
     void teacherHandbookWorksThroughHttpWithoutDisclosingStudentRecords() throws Exception {
         for(String actor:List.of("admin","teacher-a","teacher-b")) {
             var guide=value(call(actor,"get_teacher_guide",Map.of("topicId","personal-materials")));
