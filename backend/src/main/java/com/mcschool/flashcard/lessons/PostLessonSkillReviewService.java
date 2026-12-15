@@ -612,10 +612,7 @@ public class PostLessonSkillReviewService {
     private String attributedTranscript(Job job,UUID pupil) {
         StringBuilder result=new StringBuilder();
         boolean[] tooLong={false};
-        jdbc.query("""
-            SELECT user_id,start_ms,text FROM online_class_transcript_segments
-            WHERE class_id=? ORDER BY start_ms,id
-            """,rs->{
+        jdbc.query(com.mcschool.flashcard.liveclasses.LessonTranscriptEvidence.PUPIL_DIALOGUE,rs->{
                 UUID speaker=rs.getObject("user_id",UUID.class);
                 if(!pupil.equals(speaker)&&!job.teacherId().equals(speaker))return;
                 String text=Objects.toString(rs.getString("text"),"").replaceAll("[\\r\\n]+"," ").strip();
@@ -627,7 +624,7 @@ public class PostLessonSkillReviewService {
                     return;
                 }
                 result.append(label).append(text).append('\n');
-            },job.classId());
+            },job.classId(),pupil,job.teacherId());
         if(tooLong[0]) throw new IllegalStateException("SKILL_REVIEW_TRANSCRIPT_TOO_LONG");
         return result.toString();
     }
