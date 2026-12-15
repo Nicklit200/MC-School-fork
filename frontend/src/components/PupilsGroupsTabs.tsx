@@ -5,8 +5,8 @@ import { canPreviewBoard } from '../features/online-classes/boardPreview';
 import './pupils-groups-tabs.css';
 
 /**
- * The switch at the top of "My pupils": pupils and groups are two tabs of one
- * section, so groups need no entry of their own in the side menu. Shown on the
+ * The switch at the top of "My pupils": pupils, groups and parents are tabs of
+ * one section, so groups and parents need no entry of their own in the menu. Shown on the
  * owner's account only while it is tried out.
  */
 export function PupilsGroupsTabs() {
@@ -14,8 +14,9 @@ export function PupilsGroupsTabs() {
   const user = useOptionalUser();
   if (!canPreviewBoard(user?.id)) return null;
   const de = language === 'DE';
-  return <nav className="pupils-groups-tabs" aria-label={de ? 'Schüler und Gruppen' : 'Ученики и группы'}>
+  return <nav className="pupils-groups-tabs" aria-label={de ? 'Schüler, Gruppen und Eltern' : 'Ученики, группы и родители'}>
     <NavLink to="/students" end>{de ? 'Schüler' : 'Ученики'}</NavLink>
     <NavLink to="/groups" end>{de ? 'Gruppen' : 'Группы'}</NavLink>
+    <NavLink to="/parents" end>{de ? 'Eltern' : 'Родители'}</NavLink>
   </nav>;
 }

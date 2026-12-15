@@ -21,6 +21,7 @@ describe('TeacherShell board look', () => {
     expect(el.dataset.look).toBe('board');
     expect(el.dataset.theme).toBe('light');
     expect(el.querySelector('.teacher-sidebar a[href="/teacher/help"]')).toBeNull();
+    expect(el.querySelector('.teacher-sidebar a[href="/parents"]')).toBeNull();
     expect([...el.querySelectorAll('.teacher-mobile-nav a')].map(a => a.getAttribute('href'))).toEqual(['/students', '/teacher/lessons', '/skills', '/teacher/settings']);
     expect(el.querySelector('.teacher-mobile-nav button')).toBeNull();
     localStorage.removeItem('mindcrafti.teacherTheme');
