@@ -11,6 +11,7 @@ import { PostLessonHomeworkStatus } from '../../components/PostLessonHomeworkSta
 import { PrejoinPanel, type PrejoinChoice } from '../../features/online-classes/PrejoinPanel';
 import { useClassSession } from '../../features/online-classes/useClassSession';
 import { LessonEntryAction } from '../../features/online-classes/LessonEntryAction';
+import { rememberPupilConnection, forgetPupilConnection, consumePupilReload } from '../../features/online-classes/pupilReload';
 import { lessonEntry } from '../../features/online-classes/lessonEntry';
 import { useLessonEntryClock } from '../../features/online-classes/useLessonEntryClock';
 import type { LiveKitErrorCategory } from '../../features/online-classes/livekitDiagnostics';
@@ -125,6 +126,29 @@ export function OnlineClassPage() {
     void session.requestConnection();
   }, [removedForPupil, guestEntry?.canJoin, session.phase, session.requestConnection]);
 
+  const resumedOnReload = useRef(false);
+  const pupilId = user?.role === 'STUDENT' && !inSchoolApp() ? user.id : null;
+  const canResumePupil = session.phase === 'ready' && !removedForPupil
+    && session.onlineClass?.status === 'LIVE' && session.onlineClass.viewerAdmissionState === 'ADMITTED'
+    && !session.onlineClass.viewerIsHost && Boolean(guestEntry?.canJoin);
+  useEffect(() => {
+    if (!pupilId || !classId) return;
+    if (removedForPupil || terminalRoom || session.onlineClass?.viewerAdmissionState === 'REJECTED') {
+      forgetPupilConnection(pupilId, classId);
+      return;
+    }
+    if (!canResumePupil || guestAutoJoin.current || resumedOnReload.current) return;
+    if (!consumePupilReload(pupilId, classId)) return;
+    resumedOnReload.current = true;
+    // The usual connect endpoint must authorize a fresh token. On reload,
+    // microphone and camera stay off until the pupil explicitly enables them.
+    const muted = { videoDeviceId: null, audioDeviceId: null, cameraEnabled: false, microphoneEnabled: false };
+    setInitialMedia(muted);
+    lastMediaChoice.current = muted;
+    void session.requestConnection();
+  }, [pupilId, classId, removedForPupil, terminalRoom, canResumePupil,
+    session.onlineClass?.viewerAdmissionState, session.requestConnection]);
+
   // When the teacher ends the lesson the server closes the room for everyone.
   // A pupil then sees "lesson ended" (not "connection lost") and is taken home.
   const endedForPupil = !removedForPupil && Boolean(hasDisconnected && session.onlineClass?.status === 'ENDED' && !session.onlineClass.viewerIsHost);
@@ -207,6 +231,9 @@ export function OnlineClassPage() {
         recordingAvailable={session.onlineClass?.recordingAvailable ?? false}
         transcriptionAvailable={session.onlineClass?.transcriptionAvailable ?? false}
         onStateChanged={() => void session.reload()}
+        onConnected={() => {
+          if (pupilId && classId) rememberPupilConnection(pupilId, classId);
+        }}
         onMediaStateChanged={(choice) => { lastMediaChoice.current = choice; }}
         onMediaError={(category) => {
           setLiveKitErrorCategory(category);
@@ -233,6 +260,7 @@ export function OnlineClassPage() {
           }
         }}
         onLeave={() => {
+          if (pupilId && classId) forgetPupilConnection(pupilId, classId);
           if (inSchoolApp()) clearRecentClassroom();
           session.release();
           navigate(-1);
