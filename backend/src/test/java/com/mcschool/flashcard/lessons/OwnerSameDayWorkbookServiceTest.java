@@ -10,6 +10,47 @@ class OwnerSameDayWorkbookServiceTest {
     private static final UUID OWNER = AiLessonPilotService.PILOT_TEACHER_ID;
     private static final UUID OTHER = UUID.fromString("9a86b2f5-8c51-4ab3-8cab-4240bad0f31a");
 
+    private static SchoolAssessmentService.Assessment assessment(UUID teacher, UUID pupil, String date, String... topics) {
+        return new SchoolAssessmentService.Assessment(UUID.randomUUID(), teacher, pupil, "Test pupil",
+                java.time.LocalDate.parse(date), "KLASSENARBEIT", "Math", java.util.List.of(topics),
+                null, "SCHOOL_DOCUMENT", null, null, "REPORTED", 1, Instant.EPOCH, Instant.EPOCH);
+    }
+
+    @Test void examSelectionUsesNearestDateAndOnlyTheOwnedPupil() {
+        var date = java.time.LocalDate.parse("2026-12-15");
+        var nearest = assessment(OWNER, OTHER, "2026-12-17", "Binomische Formeln");
+        var sameDay = assessment(OWNER, OTHER, "2026-12-17", "SSS");
+        var selected = OwnerSameDayWorkbookService.selectUpcomingAssessments(java.util.List.of(
+                assessment(OWNER, OTHER, "2026-12-14", "Past"),
+                assessment(OWNER, OTHER, "2026-12-16"),
+                assessment(OTHER, OTHER, "2026-12-16", "Wrong teacher"),
+                assessment(OWNER, OWNER, "2026-12-16", "Wrong pupil"),
+                assessment(OWNER, OTHER, "2026-12-18", "Later"),
+                assessment(OWNER, OTHER, "2027-01-03", "Outside window"),
+                nearest, sameDay), OWNER, OTHER, date);
+        assertThat(selected).containsExactlyInAnyOrder(nearest, sameDay);
+    }
+
+    @Test void examSelectionIncludesTodayAndFourteenthDayButNotFifteenthDay() {
+        var date = java.time.LocalDate.parse("2026-12-15");
+        var today = assessment(OWNER, OTHER, "2026-12-15", "Today");
+        var boundary = assessment(OWNER, OTHER, "2026-12-29", "Boundary");
+        var outside = assessment(OWNER, OTHER, "2026-12-30", "Outside");
+        assertThat(OwnerSameDayWorkbookService.selectUpcomingAssessments(java.util.List.of(today, boundary), OWNER, OTHER, date))
+                .containsExactly(today);
+        assertThat(OwnerSameDayWorkbookService.selectUpcomingAssessments(java.util.List.of(boundary, outside), OWNER, OTHER, date))
+                .containsExactly(boundary);
+        assertThat(OwnerSameDayWorkbookService.selectUpcomingAssessments(java.util.List.of(outside), OWNER, OTHER, date)).isEmpty();
+    }
+
+    @Test void examInstructionOverridesPlanAndDistinguishesUnknownFromWeakSkills() {
+        assertThat(OwnerSameDayWorkbookService.morningInstruction(true))
+                .contains("override unrelated monthly plans", "Null means unknown", "below 60%", "80% or", "geometry blocks");
+        assertThat(OwnerSameDayWorkbookService.morningInstruction(false))
+                .contains("individual monthly plan first", "geometry blocks")
+                .doesNotContain("EXAM PREPARATION PRIORITY");
+    }
+
     @Test void identifiesMeasuredA4FailuresForBoundedRepair() {
         assertThat(OwnerSameDayWorkbookService.isRepairableLayoutFailure(
                 new IllegalArgumentException("Workbook generation/QA failed: Layout QA failed: Page 4: text or SVG exceeds its block")))
