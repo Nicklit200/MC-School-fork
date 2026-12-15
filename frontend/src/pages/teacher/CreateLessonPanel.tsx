@@ -12,12 +12,14 @@ import { LessonTargetPicker, type LessonTargetKind } from './LessonTargetPicker'
 
 function initialDate(): string { return localLessonDate(new Date()); }
 
-export function CreateLessonPanel({ students, groups, onCreated, selectedDate, disabled = false }: {
+export function CreateLessonPanel({ students, groups, onCreated, selectedDate, disabled = false, onAddAssessment }: {
   students: StudentListItem[];
   groups: StudentGroup[];
   onCreated: (lessons: GroupLesson[]) => void | Promise<void>;
   selectedDate?: string;
   disabled?: boolean;
+  /** Owner's cabinet: the button is a plain "Add" and the dialog also leads to a new school assessment. */
+  onAddAssessment?: () => void;
 }) {
   const { language, t } = useI18n();
   const de = language === 'DE';
@@ -129,7 +131,7 @@ export function CreateLessonPanel({ students, groups, onCreated, selectedDate, d
         if (!target && selectedDate) { setLessonDate(selectedDate); if (!customWeekdays) setWeekdays([lessonWeekday(selectedDate)]); }
         setError(null); setExpanded(true);
       }}>
-      {de ? 'Unterricht planen' : 'Запланировать урок'}
+      {onAddAssessment ? (de ? 'Hinzufügen' : 'Добавить') : (de ? 'Unterricht planen' : 'Запланировать урок')}
     </button>
     {expanded && createPortal(
       <div className="lesson-drawer-layer" ref={layer} onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
@@ -141,6 +143,10 @@ export function CreateLessonPanel({ students, groups, onCreated, selectedDate, d
             <button type="button" className="teacher-icon-button" aria-label={de ? 'Planung schließen' : 'Закрыть планирование'} disabled={saving} onClick={close}>×</button>
           </header>
           <p className="muted lesson-drawer__description" id="create-lesson-description">{de ? 'Wähle Teilnehmende, Datum, Startzeit und Dauer. Du kannst auch eine Terminserie erstellen.' : 'Выберите участников, дату, время начала и длительность. Можно запланировать один урок или серию занятий.'}</p>
+        {onAddAssessment && <div className="lesson-drawer__assessment">
+          <span>{de ? 'Keine Stunde, sondern eine Schulprüfung?' : 'Нужен не урок, а школьная контрольная?'}</span>
+          <button type="button" className="btn btn--secondary" disabled={saving} onClick={() => { setExpanded(false); onAddAssessment(); }}>{de ? '+ Prüfung hinzufügen' : '+ Добавить контрольную'}</button>
+        </div>}
         <form id="create-lesson-form" className="lesson-create__form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
           <fieldset disabled={saving}>
             <div className="lesson-create__fields">

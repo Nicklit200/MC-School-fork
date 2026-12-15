@@ -1,10 +1,13 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import type {StudentListItem} from '../../api/types';
 import {schoolAssessmentsApi,type SchoolAssessment,type SchoolAssessmentDraft,type SchoolAssessmentKind,type SchoolAssessmentReadiness} from '../../api/schoolAssessments';
 
 type Props={
   language:'DE'|'RU'; students:StudentListItem[]; selectedDate:string;
   events:SchoolAssessment[]; onChanged:()=>Promise<void>;
+  /** Owner's cabinet: the block appears only for a day with assessments or while one is
+   *  being added; adding starts from the page's "Add" dialog, which raises openRequest. */
+  onDemand?:boolean; openRequest?:number;
 };
 const kindNames:Record<SchoolAssessmentKind,string>={
  KLASSENARBEIT:'Контрольная',TEST:'Тест',EXAM:'Экзамен',QUIZ:'Проверочная',OTHER:'Другая проверка'
@@ -19,7 +22,8 @@ const toInput=(event:SchoolAssessment):SchoolAssessmentDraft=>({
  sourceRef:event.sourceRef??undefined,sourceExcerpt:event.sourceExcerpt??undefined,
  confirmationStatus:event.confirmationStatus
 });
-export function SchoolAssessmentAgenda({language,students,selectedDate,events,onChanged}:Props){
+export function SchoolAssessmentAgenda({language,students,selectedDate,events,onChanged,onDemand=false,openRequest=0}:Props){
+ const section=useRef<HTMLElement>(null);
  const [editor,setEditor]=useState(false);
  const [editing,setEditing]=useState<SchoolAssessment|null>(null);
  const [draft,setDraft]=useState<SchoolAssessmentDraft>(()=>empty(selectedDate,students[0]?.id??''));
@@ -53,6 +57,13 @@ export function SchoolAssessmentAgenda({language,students,selectedDate,events,on
    setError('');setEditing(event??null);setDraft(event?toInput(event):empty(selectedDate,students[0]?.id??''));
    setTopics(event?.topics.join('\n')??'');setEditor(true);
  };
+ useEffect(()=>{
+   if(!openRequest)return;
+   start();
+   requestAnimationFrame(()=>section.current?.scrollIntoView?.({block:'nearest',behavior:'smooth'}));
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[openRequest]);
+ if(onDemand&&shown.length===0&&!editor)return null;
  async function save(){
    if(busy)return;setBusy(true);setError('');
    try{
@@ -68,10 +79,10 @@ export function SchoolAssessmentAgenda({language,students,selectedDate,events,on
    }catch(e){setError(e instanceof Error?e.message:String(e));}
    finally{setBusy(false);}
  }
- return <section className="school-assessments" aria-label={language==='DE'?'Schulprüfungen':'Школьные контрольные'}>
+ return <section ref={section} className="school-assessments" aria-label={language==='DE'?'Schulprüfungen':'Школьные контрольные'}>
    <div className="school-assessments__heading">
      <strong>{language==='DE'?'Schulprüfungen':'Контрольные и экзамены'}</strong>
-     <button type="button" className="btn btn--secondary" onClick={()=>start()}>{language==='DE'?'+ Prüfung hinzufügen':'+ Добавить контрольную'}</button>
+     {!onDemand&&<button type="button" className="btn btn--secondary" onClick={()=>start()}>{language==='DE'?'+ Prüfung hinzufügen':'+ Добавить контрольную'}</button>}
    </div>
    {shown.length===0&&!editor&&<p className="muted">{language==='DE'?'An diesem Tag sind keine Prüfungen eingetragen.':'На этот день контрольных пока нет.'}</p>}
    {shown.map(event=>{
