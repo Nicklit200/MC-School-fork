@@ -241,5 +241,9 @@ body:has(.teacher-shell[data-look="board"]) { background:#f2f2f7; }
     height:calc(max(10px, env(safe-area-inset-bottom)) + 92px);
     background:linear-gradient(to bottom, rgba(242,242,247,0), #f2f2f7 30px);
   }
-  .teacher-shell[data-look="board"] .teacher-mobile-nav { background:#fff; }
+  /* The bar's shadow stays short: in the phone app the page ends a few points
+     below the bar, and a long shadow was cut there into a hard line. */
+  .teacher-shell[data-look="board"] .teacher-mobile-nav {
+    background:#fff; box-shadow:0 0 0 .5px rgba(0,0,0,.10), 0 1px 4px rgba(0,0,0,.08);
+  }
 }
