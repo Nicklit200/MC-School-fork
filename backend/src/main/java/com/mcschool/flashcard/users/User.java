@@ -101,6 +101,12 @@ public class User {
     @Column(name = "learning_notes", columnDefinition = "text")
     private String learningNotes;
 
+    @Column(name = "student_generation_prompt", columnDefinition = "text")
+    private String studentGenerationPrompt;
+
+    @Column(name = "german_only_materials", nullable = false)
+    private boolean germanOnlyMaterials;
+
     @Column(name = "ai_lesson_pilot_enabled", nullable = false)
     private boolean aiLessonPilotEnabled;
 
@@ -265,6 +271,16 @@ public class User {
         this.learningDifficulties = normalizeOptionalValue(learningDifficulties);
         this.explanationStyle = normalizeOptionalValue(explanationStyle);
         this.learningNotes = normalizeOptionalValue(learningNotes);
+    }
+
+    /** Null means an older client did not supply this setting. An empty prompt clears it. */
+    public void changeStudentGenerationPolicy(String prompt, Boolean germanOnly) {
+        if (role != Role.STUDENT) throw new IllegalStateException("Only students have a material generation policy");
+        if (prompt != null) {
+            if (prompt.length() > 12000) throw new IllegalArgumentException("Student generation prompt must contain at most 12000 characters");
+            this.studentGenerationPrompt = normalizeOptionalValue(prompt);
+        }
+        if (germanOnly != null) this.germanOnlyMaterials = germanOnly;
     }
 
     /** A trial visitor's grade picks the skill map their trial lesson is reviewed against. */

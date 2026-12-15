@@ -169,6 +169,7 @@ public class StudentService {
                 request.learningDifficulties(),
                 request.explanationStyle(),
                 request.learningNotes());
+        student.changeStudentGenerationPolicy(request.studentGenerationPrompt(), request.germanOnlyMaterials());
         return StudentListResponse.from(student);
     }
 

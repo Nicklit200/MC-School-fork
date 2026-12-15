@@ -27,12 +27,25 @@ public record StudentListResponse(
         String learningDifficulties,
         String explanationStyle,
         String learningNotes,
+        String studentGenerationPrompt,
+        boolean germanOnlyMaterials,
         UUID parentId,
         String parentFullName,
         String parentEmail,
         UserStatus parentStatus,
         String parentInvitationToken
 ) {
+    public StudentListResponse(UUID id, String fullName, String email, String username, Role role, UserStatus status,
+            Language preferredLanguage, String invitationToken, String googleDriveFolderUrl, String googleDriveHomeworkFolderId,
+            String googleDriveTranscriptFolderId, String chatGptProjectUrl, Integer grade, String schoolType, String learningPace,
+            String learningStrengths, String learningDifficulties, String explanationStyle, String learningNotes, UUID parentId,
+            String parentFullName, String parentEmail, UserStatus parentStatus, String parentInvitationToken) {
+        this(id, fullName, email, username, role, status, preferredLanguage, invitationToken, googleDriveFolderUrl,
+                googleDriveHomeworkFolderId, googleDriveTranscriptFolderId, chatGptProjectUrl, grade, schoolType, learningPace,
+                learningStrengths, learningDifficulties, explanationStyle, learningNotes, null, false, parentId, parentFullName,
+                parentEmail, parentStatus, parentInvitationToken);
+    }
+
     public static StudentListResponse from(User student) {
         User parent = student.getParent();
         return new StudentListResponse(
@@ -55,6 +68,8 @@ public record StudentListResponse(
                 student.getLearningDifficulties(),
                 student.getExplanationStyle(),
                 student.getLearningNotes(),
+                student.getStudentGenerationPrompt(),
+                student.isGermanOnlyMaterials(),
                 parent == null ? null : parent.getId(),
                 parent == null ? null : parent.getFullName(),
                 parent == null ? null : parent.getEmail(),
