@@ -118,7 +118,7 @@ final class McpSiteFunctionRegistry {
         add(functions, "teachers", TeacherController.class, Scope.ADMIN,
                 "listTeachers deleteTeacher updateTrialTranscriptFolder");
         add(functions, "admin_accounts", AdminAccountController.class, Scope.ADMIN,
-                "listAccounts teacherOptions assignStudentTeacher transferStudents");
+                "listAccounts teacherOptions assignStudentTeacher transferStudents updateStudentLanguage");
         add(functions, "admin_lessons", AdminLessonManagementController.class, Scope.ADMIN,
                 "lessons preparation workbook answers transcript");
         add(functions, "trial_lessons", AdminTrialLessonController.class, Scope.ADMIN, "list");
