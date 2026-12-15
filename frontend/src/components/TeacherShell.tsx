@@ -45,6 +45,8 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
   // On the owner's account groups are a tab of "My pupils": no entry of their
   // own, and "My pupils" stays lit on their pages. Everyone else keeps the entry.
   const groupsAsTab = canPreviewBoard(user.id);
+  // The owner's cabinet tries out the look of the light lesson room (teacher-board-look.css).
+  const boardLook = canPreviewBoard(user.id);
   const allLinks = links;
   const shownLinks = groupsAsTab ? allLinks.filter(link => link.to !== '/groups') : allLinks;
   const inGroups = groupsAsTab && (location.pathname === '/groups' || location.pathname.startsWith('/groups/'));
@@ -73,7 +75,7 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
     if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }
 
-  return <div className="app teacher-shell" data-variant="staff" data-theme={theme}>
+  return <div className="app teacher-shell" data-variant="staff" data-theme={boardLook ? 'light' : theme} data-look={boardLook ? 'board' : undefined}>
     <a className="teacher-skip-link" href="#teacher-main">{de ? 'Zum Inhalt' : 'К содержимому'}</a>
     <aside className="teacher-sidebar">
       <Brand />
