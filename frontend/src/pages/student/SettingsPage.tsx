@@ -1,6 +1,6 @@
 import { canPreviewBoard } from '../../features/online-classes/boardPreview';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
 import { aiPilotApi } from '../../api/aiPilot';
 import type { Language } from '../../api/types';
@@ -259,6 +259,16 @@ export function SettingsPage() {
     <div className="stack">
       <h1>{t('settings.title')}</h1>
       {user?.role === 'TEACHER' && !canPreviewBoard(user.id) && <section className="panel teacher-theme-settings"><h2>{language === 'DE' ? 'Darstellung' : 'Оформление'}</h2><div className="row">{(['light','dark'] as const).map(value => <button type="button" className="btn btn--secondary" key={value} aria-pressed={teacherTheme === value} onClick={() => { localStorage.setItem('mindcrafti.teacherTheme', value); setTeacherTheme(value); window.dispatchEvent(new Event('teacher-theme-change')); }}>{value === 'light' ? (language === 'DE' ? 'Hell' : 'Светлая') : (language === 'DE' ? 'Dunkel' : 'Тёмная')}</button>)}</div></section>}
+      {user?.role === 'TEACHER' && canPreviewBoard(user.id) && <section className="panel teacher-help-settings">
+        <h2>{language === 'DE' ? 'Hilfe' : 'Справка'}</h2>
+        <p className="muted">{language === 'DE' ? 'Anleitungen zu Unterricht, Tafel und Hausaufgaben.' : 'Инструкции по урокам, доске и домашним заданиям.'}</p>
+        <Link className="btn btn--secondary" to="/teacher/help">{language === 'DE' ? 'Hilfe öffnen' : 'Открыть справку'}</Link>
+      </section>}
+      {user?.role === 'TEACHER' && canPreviewBoard(user.id) && <section className="panel teacher-parents-settings">
+        <h2>{language === 'DE' ? 'Eltern' : 'Родители'}</h2>
+        <p className="muted">{language === 'DE' ? 'Nachrichten und Zugänge der Eltern.' : 'Переписка с родителями и их доступы.'}</p>
+        <Link className="btn btn--secondary" to="/parents">{language === 'DE' ? 'Eltern öffnen' : 'Открыть раздел «Родители»'}</Link>
+      </section>}
       {error && <div className="banner banner--error">{error}</div>}
       {saved && <div className="banner banner--success">{t('settings.saved')}</div>}
 

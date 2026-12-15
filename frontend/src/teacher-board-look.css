@@ -1,26 +1,28 @@
 /* The look of the light lesson room (styles/board-light.css), carried over to
    the cabinet. Tried out on the owner's account only: TeacherShell sets
    data-look="board" for it. Only colours, edges and shapes change, the layout
-   and every control stay where all teachers know them. */
+   and every control stay where all teachers know them. The accent is the
+   orange of the logo, not the blue of the room. */
 .teacher-shell[data-look="board"] {
   --bg:#f2f2f7;
   --surface:#ffffff;
   --border:rgba(60,60,67,.16);
   --text:#1d1d1f;
   --muted:#6e6e73;
-  --orange:#0071e3;
-  --orange-dark:#0066cc;
+  --orange:#ff6a00;
+  --orange-dark:#eb5f00;
   --danger:#d70015;
   --green-dark:#248a3d;
   --teacher-raised:#f2f2f7;
-  --teacher-selected:#e3effc;
-  --teacher-selected-text:#0066cc;
+  --teacher-selected:#fff0e4;
+  --teacher-selected-text:#c24e00;
   --teacher-selected-border:transparent;
   --teacher-success:#e7f6ea;
   --teacher-success-text:#248a3d;
   --teacher-error:#ffecee;
   --teacher-error-text:#d70015;
-  --look-accent:#0071e3;
+  --look-accent:#ff6a00;
+  --look-accent-text:#c24e00;
   --look-fill:rgba(118,118,128,.12);
   --look-fill-strong:rgba(118,118,128,.2);
   --look-shadow:0 0 0 .5px rgba(0,0,0,.10), 0 4px 16px rgba(0,0,0,.06);
@@ -43,12 +45,12 @@ body:has(.teacher-shell[data-look="board"]) { background:#f2f2f7; }
 .teacher-shell[data-look="board"] .teacher-nav-item:hover { background:var(--look-fill); }
 .teacher-shell[data-look="board"] .teacher-nav-item.active { background:var(--teacher-selected); color:var(--teacher-selected-text); }
 .teacher-shell[data-look="board"] .teacher-mobile-nav a.active,
-.teacher-shell[data-look="board"] .teacher-mobile-nav button.active { color:var(--look-accent); }
+.teacher-shell[data-look="board"] .teacher-mobile-nav button.active { color:var(--look-accent-text); }
 .teacher-shell[data-look="board"] .teacher-profile__avatar,
 .teacher-shell[data-look="board"] .teacher-topbar-avatar { border-radius:50%; }
 .teacher-shell[data-look="board"] .teacher-icon-button:hover { background:var(--look-fill); }
 .teacher-shell[data-look="board"] .teacher-more-sheet { background:#fff; box-shadow:var(--look-shadow-raised); }
-.teacher-shell[data-look="board"] .teacher-admin-return { border:0; border-radius:999px; background:var(--look-fill); color:var(--look-accent); }
+.teacher-shell[data-look="board"] .teacher-admin-return { border:0; border-radius:999px; background:var(--look-fill); color:var(--look-accent-text); }
 
 /* Headings */
 .teacher-shell[data-look="board"] .teacher-content :where(h1,h2,h3,h4) { letter-spacing:-.02em; }
@@ -57,11 +59,11 @@ body:has(.teacher-shell[data-look="board"]) { background:#f2f2f7; }
 .teacher-shell[data-look="board"] .teacher-content .btn {
   border:0; border-radius:999px; background:var(--teacher-selected); color:var(--teacher-selected-text); font-weight:500; box-shadow:none;
 }
-.teacher-shell[data-look="board"] .teacher-content .btn:hover:not(:disabled) { background:#d3e5fa; }
+.teacher-shell[data-look="board"] .teacher-content .btn:hover:not(:disabled) { background:#ffe3cd; }
 .teacher-shell[data-look="board"] .teacher-content .btn--secondary,
-.teacher-shell[data-look="board"] .teacher-content .btn--ghost { background:var(--look-fill); color:var(--look-accent); }
+.teacher-shell[data-look="board"] .teacher-content .btn--ghost { background:var(--look-fill); color:var(--look-accent-text); }
 .teacher-shell[data-look="board"] .teacher-content .btn--secondary:hover:not(:disabled),
-.teacher-shell[data-look="board"] .teacher-content .btn--ghost:hover:not(:disabled) { background:var(--look-fill-strong); color:var(--look-accent); }
+.teacher-shell[data-look="board"] .teacher-content .btn--ghost:hover:not(:disabled) { background:var(--look-fill-strong); color:var(--look-accent-text); }
 .teacher-shell[data-look="board"] .teacher-content .teacher-heading-row > .btn,
 .teacher-shell[data-look="board"] .teacher-content .btn.teacher-primary-btn,
 .teacher-shell[data-look="board"] .teacher-content .btn.lesson-plan-trigger,
@@ -71,7 +73,7 @@ body:has(.teacher-shell[data-look="board"]) { background:#f2f2f7; }
 .teacher-shell[data-look="board"] .teacher-content .btn.teacher-primary-btn:hover:not(:disabled),
 .teacher-shell[data-look="board"] .teacher-content .btn.lesson-plan-trigger:hover:not(:disabled),
 .teacher-shell[data-look="board"] .teacher-content .lesson-create__actions .btn[type="submit"]:hover:not(:disabled),
-.teacher-shell[data-look="board"] .teacher-content a.btn[href^="/lesson-board/"]:hover { background:#0066cc; }
+.teacher-shell[data-look="board"] .teacher-content a.btn[href^="/lesson-board/"]:hover { background:#eb5f00; }
 .teacher-shell[data-look="board"] .teacher-content .btn--danger { background:var(--teacher-error); color:var(--teacher-error-text); }
 .teacher-shell[data-look="board"] .teacher-content .btn--danger:hover:not(:disabled) { background:#ffdcdf; }
 .teacher-shell[data-look="board"] .teacher-content .btn:disabled { opacity:.45; }
@@ -93,11 +95,11 @@ body:has(.teacher-shell[data-look="board"]) { background:#f2f2f7; }
 .teacher-shell[data-look="board"] .teacher-content .select { border-radius:12px; border-color:var(--border); background:#fff; }
 .teacher-shell[data-look="board"] .teacher-content .input:focus,
 .teacher-shell[data-look="board"] .teacher-content .select:focus,
-.teacher-shell[data-look="board"] .teacher-content .textarea:focus { border-color:var(--look-accent); outline:3px solid rgba(0,113,227,.22); }
+.teacher-shell[data-look="board"] .teacher-content .textarea:focus { border-color:var(--look-accent); outline:3px solid rgba(255,106,0,.22); }
 .teacher-shell[data-look="board"] .teacher-content input::placeholder,
 .teacher-shell[data-look="board"] .teacher-content textarea::placeholder { color:#8e8e93; }
 .teacher-shell[data-look="board"] .teacher-student-search { border:0; border-radius:12px; background:rgba(118,118,128,.12); }
-.teacher-shell[data-look="board"] .teacher-student-search:focus-within { outline:3px solid rgba(0,113,227,.22); outline-offset:0; background:#fff; }
+.teacher-shell[data-look="board"] .teacher-student-search:focus-within { outline:3px solid rgba(255,106,0,.22); outline-offset:0; background:#fff; }
 
 /* Switchers: the grey track with a white thumb, as in the lesson room */
 .teacher-shell[data-look="board"] .teacher-filter-tabs { gap:2px; padding:3px; border:0; border-radius:12px; background:rgba(118,118,128,.14); }
@@ -152,14 +154,14 @@ body:has(.teacher-shell[data-look="board"]) { background:#f2f2f7; }
 .teacher-shell[data-look="board"] .lesson-agenda-arrow { border-radius:50%; }
 
 /* The brand orange of single pages becomes the accent of the lesson room */
-.teacher-shell[data-look="board"] .teacher-student-avatar { color:#0066cc; background:#e3effc; }
+.teacher-shell[data-look="board"] .teacher-student-avatar { color:#c24e00; background:#fff0e4; }
 .teacher-shell[data-look="board"] .teacher-student-list--cards .teacher-student-avatar { border-radius:50%; }
 .teacher-shell[data-look="board"] .help-eyebrow,
 .teacher-shell[data-look="board"] .lesson-create__icon,
-.teacher-shell[data-look="board"] .post-homework-book { color:var(--look-accent); }
+.teacher-shell[data-look="board"] .post-homework-book { color:var(--look-accent-text); }
 .teacher-shell[data-look="board"] .lesson-create { border-color:transparent; box-shadow:var(--look-shadow); }
 .teacher-shell[data-look="board"] .lesson-repeat__period.is-selected,
-.teacher-shell[data-look="board"] .lesson-repeat__day.is-selected { border-color:var(--look-accent); color:#0066cc; background:#e3effc; }
+.teacher-shell[data-look="board"] .lesson-repeat__day.is-selected { border-color:var(--look-accent); color:#c24e00; background:#fff0e4; }
 .teacher-shell[data-look="board"] .lesson-repeat__day input { accent-color:var(--look-accent); }
 .teacher-shell[data-look="board"] .lesson-repeat__dates li { border-color:var(--border); }
 .teacher-shell[data-look="board"] .lesson-repeat__period:focus-visible,
@@ -168,16 +170,20 @@ body:has(.teacher-shell[data-look="board"]) { background:#f2f2f7; }
 .teacher-shell[data-look="board"] .post-homework-day.is-selected,
 .teacher-shell[data-look="board"] .post-homework-submit { background:var(--look-accent); border-color:var(--look-accent); color:#fff; }
 .teacher-shell[data-look="board"] .post-homework-submit { border-radius:999px; }
-.teacher-shell[data-look="board"] .post-homework-submit:hover:not(:disabled) { background:#0066cc; }
+.teacher-shell[data-look="board"] .post-homework-submit:hover:not(:disabled) { background:#eb5f00; }
 .teacher-shell[data-look="board"] .post-homework-day:hover:not(:disabled),
 .teacher-shell[data-look="board"] .post-homework-textarea:focus { border-color:var(--look-accent); }
-.teacher-shell[data-look="board"] :is(.post-homework-day, .post-homework-voice, .post-homework-submit, .post-homework-textarea):focus-visible { outline-color:rgba(0,113,227,.45); }
-.teacher-shell[data-look="board"] .post-homework-voice:not(.is-recording) { border-color:transparent; background:var(--look-fill); color:var(--look-accent); }
+.teacher-shell[data-look="board"] :is(.post-homework-day, .post-homework-voice, .post-homework-submit, .post-homework-textarea):focus-visible { outline-color:rgba(255,106,0,.45); }
+.teacher-shell[data-look="board"] .post-homework-voice:not(.is-recording) { border-color:transparent; background:var(--look-fill); color:var(--look-accent-text); }
 .teacher-shell[data-look="board"] .completed-report-sources span,
-.teacher-shell[data-look="board"] .completed-report-tags span { color:#0066cc; }
+.teacher-shell[data-look="board"] .completed-report-tags span { color:#c24e00; }
 .teacher-shell[data-look="board"] .completed-report-observation blockquote,
 .teacher-shell[data-look="board"] .school-assessment-card__quote { border-left-color:var(--look-accent); }
 .teacher-shell[data-look="board"] .school-assessment-card { border-color:var(--border); }
-.teacher-shell[data-look="board"] .lesson-workspace .morning-error-navigation .morning-error-nav-button { color:var(--look-accent); }
+.teacher-shell[data-look="board"] .lesson-workspace .morning-error-navigation .morning-error-nav-button { color:var(--look-accent-text); }
 .teacher-shell[data-look="board"] .lesson-workspace .morning-error-navigation .morning-error-nav-button:hover { border-color:var(--look-accent); }
 .teacher-shell[data-look="board"] .lesson-workspace .morning-error-navigation .morning-error-nav-button:focus-visible { outline-color:var(--look-accent); }
+
+/* Parents have their own entry in the side bar; the link in Settings is for
+   the phone, whose bar holds four sections only. */
+@media (min-width:700px) { .teacher-shell .teacher-parents-settings { display:none; } }
