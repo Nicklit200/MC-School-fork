@@ -42,24 +42,23 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
     { to: '/teacher/help', label: de ? 'Hilfe' : 'Справка', icon: 'settings' },
     { to: '/teacher/settings', label: de ? 'Einstellungen' : 'Настройки', icon: 'settings' },
   ];
-  // On the owner's account groups are a tab of "My pupils": no entry of their
-  // own, and "My pupils" stays lit on their pages. Everyone else keeps the entry.
+  // On the owner's account groups and parents are tabs of "My pupils": no entry
+  // of their own, and "My pupils" stays lit on their pages. Everyone else keeps the entry.
   const groupsAsTab = canPreviewBoard(user.id);
   // The owner's cabinet tries out the look of the light lesson room (teacher-board-look.css).
   const boardLook = canPreviewBoard(user.id);
   const allLinks = links;
   // On the owner's account the help centre is opened from Settings, which stays lit on it.
-  const shownLinks = groupsAsTab ? allLinks.filter(link => link.to !== '/groups' && link.to !== '/teacher/help') : allLinks;
-  const inGroups = groupsAsTab && (location.pathname === '/groups' || location.pathname.startsWith('/groups/'));
+  const shownLinks = groupsAsTab ? allLinks.filter(link => link.to !== '/groups' && link.to !== '/parents' && link.to !== '/teacher/help') : allLinks;
+  const inGroups = groupsAsTab && (location.pathname === '/groups' || location.pathname.startsWith('/groups/') || location.pathname.startsWith('/parents'));
   const inHelp = groupsAsTab && location.pathname.startsWith('/teacher/help');
   const navClass = (to: string, base = '') => ({ isActive }: { isActive: boolean }) => [base, isActive || (to === '/students' && inGroups) || (to === '/teacher/settings' && inHelp) ? 'active' : ''].filter(Boolean).join(' ');
   // The owner's phone bar holds the four sections used every day and no "More" sheet:
-  // parents and the help centre are opened from Settings there.
+  // parents are a tab of "My pupils", the help centre is opened from Settings.
   const ownerBar = ['/students', '/teacher/lessons', '/skills', '/teacher/settings'];
   const mainLinks = groupsAsTab ? allLinks.filter(link => ownerBar.includes(link.to)) : [allLinks[0], allLinks[2], allLinks[3]];
   const shortLabel = (to: string) => to === '/students' ? (de ? 'Schüler' : 'Ученики') : to === '/groups' ? (de ? 'Gruppen' : 'Группы')
     : to === '/skills' ? (de ? 'Kompetenzen' : 'Навыки') : to === '/teacher/settings' ? (de ? 'Einstellungen' : 'Настройки') : (de ? 'Unterricht' : 'Уроки');
-  const inParents = groupsAsTab && location.pathname.startsWith('/parents');
   const otherLinks = shownLinks.filter((link) => !mainLinks.includes(link));
   const otherActive = inHelp || otherLinks.some((link) => location.pathname.startsWith(link.to));
   const nameInitials = user.fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'T';
@@ -112,7 +111,7 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
       <main id="teacher-main" tabIndex={-1} className="content teacher-content">{children}</main>
     </section>
     <nav className="teacher-mobile-nav" style={groupsAsTab ? { gridTemplateColumns: 'repeat(4,minmax(0,1fr))' } : undefined} aria-label={de ? 'Mobile Navigation' : 'Мобильная навигация'}>
-      {mainLinks.map((link) => <NavLink key={link.to} to={link.to} className={link.to === '/teacher/settings' && inParents ? 'active' : navClass(link.to)}>
+      {mainLinks.map((link) => <NavLink key={link.to} to={link.to} className={navClass(link.to)}>
         <TeacherIcon name={link.icon} /><span>{shortLabel(link.to)}</span>
       </NavLink>)}
       {!groupsAsTab && <button type="button" ref={moreButton} className={menuOpen || otherActive ? 'active' : ''} aria-expanded={menuOpen} aria-controls="teacher-more-menu" aria-label={de ? 'Mehr Bereiche' : 'Показать меню'} onClick={() => setMenuOpen(true)}>

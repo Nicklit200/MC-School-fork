@@ -1,3 +1,4 @@
+import { PupilsGroupsTabs } from '../../components/PupilsGroupsTabs';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
 import { teacherParentApi } from '../../api/parent';
@@ -124,6 +125,7 @@ export function TeacherParentsPage() {
 
   return (
     <div className="teacher-students-page">
+      <PupilsGroupsTabs />
       <div className="teacher-page-heading teacher-heading-row">
         <div><h1>{language === 'DE' ? 'Eltern' : 'Родители'}</h1>
         <p>
