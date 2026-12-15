@@ -155,6 +155,17 @@ class WorkbookGenerationJobServiceTest {
     }
 
     @Test
+    void classifiesSpecificValidationFailuresWithoutLoggingPupilContent() {
+        var stale=WorkbookDraftValidation.staleContext();
+        assertThat(WorkbookGenerationJobService.failureCode(new IllegalArgumentException("outer",stale)))
+                .isEqualTo("CONTEXT_STALE");
+        assertThat(WorkbookGenerationJobService.validationDiagnostic(stale)).isEqualTo("none");
+        assertThat(WorkbookGenerationJobService.failureCode(new IllegalArgumentException("Workbook generation/QA failed: private task text")))
+                .isEqualTo("RENDERER_VALIDATION_FAILED");
+        assertThat(WorkbookGenerationJobService.validationDiagnostic(new IllegalArgumentException("private task text"))).isEqualTo("none");
+    }
+
+    @Test
     void rejectsUnsafeWorkerAndQueueConfigurations() {
         JdbcTemplate jdbc=mock(JdbcTemplate.class);
         McpAccessService access=mock(McpAccessService.class);

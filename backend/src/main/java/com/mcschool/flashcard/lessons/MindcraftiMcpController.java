@@ -2127,7 +2127,7 @@ public class MindcraftiMcpController {
     private Map<String,Object> workbookRendererContract() {
         return Map.of("format","Mindcrafti lesson JSON, declarative data only",
                 "rootFields",List.of("meta","workbookPages","teacherPages","qa"),
-                "meta","school: MINDCRAFTI SCHOOL; subject: MATHEMATIK; durationMinutes: exact calendarDurationMinutes; group/date/weekday are set from the exact lesson",
+                "meta","school: MINDCRAFTI SCHOOL; subject: MATHEMATIK; durationMinutes: full exact calendarDurationMinutes, even for one pupil in a tandem/group (never divide by pupil count); group/date/weekday are set from the exact lesson",
                 "pages","Each workbookPages/teacherPages item has title, subtitle and blocks. Keep 2-3 tasks per A4 page with reasonable answer space. Student pages must not contain solutions, schedule or teacherNote, including nested layouts. Never create spacers above 60mm. Use exercise.writeLines: 8-12 for generous BLANK unruled writing areas. Validate full lesson JSON locally before queuing, and retain the complete math QA assertions.",
                 "math","Use {latex: string} for new math, {tokens: string[]} or legacy token arrays are accepted. Strings are text, never raw HTML. Rich text is {type: richText, content: [{text: string}, {math: string or MathExpression}]} and works in text, subtitles, callouts, facts and solution labels.",
                 "blocks",List.of("callout {label,text}","exercise {number,title,subtitle,rows:[{label,math,work:true}],writeLines:3}",
@@ -2174,13 +2174,15 @@ public class MindcraftiMcpController {
         AuthenticatedUser actor=personalWorkbookAccess.requireActor(auth.user());
         AuthenticatedUser teacher=personalWorkbookAccess.requireTeacher(actor,args.containsKey("teacherId")?uuid(required(args,"teacherId"),"teacherId"):null);
         String eventId=required(args,"eventId");
-        selectedWorkbookLesson(teacher,eventId);
+        GroupLessonResponse selectedLesson=selectedWorkbookLesson(teacher,eventId);
+        long calendarMinutes=java.time.Duration.between(selectedLesson.startsAt(),selectedLesson.endsAt()).toMinutes();
         String instruction=string(args.get("instruction"));
         if(instruction.length()>6000)throw new IllegalArgumentException("instruction is too long");
         if(!args.containsKey("lessonJson") || !args.containsKey("contextToken"))throw new IllegalArgumentException("MCH3 requires ChatGPT-authored lessonJson and fresh contextToken from prepare_workbook_context. Do not start server AI generation using eventId/instruction alone.");
         Map<String,Object> normalized=new TreeMap<>();
         normalized.put("teacherId",teacher.id().toString());normalized.put("eventId",eventId);
         normalized.put("instruction",instruction);normalized.put("idempotencyKey",required(args,"idempotencyKey"));
+        WorkbookDraftValidation.DurationAdjustment durationAdjustment=null;
         if(args.containsKey("lessonJson")) {
             String source=required(args,"lessonJson");
             if(source.length()>OwnerWorkbookPdfRenderService.MAX_INPUT_CHARS)throw new IllegalArgumentException("lessonJson is too large");
@@ -2189,7 +2191,16 @@ public class MindcraftiMcpController {
             // prevents multi-minute failures for out-of-range blank writing spaces.
             @SuppressWarnings("unchecked")
             Map<String,Object> candidate=objectMapper.readValue(source,Map.class);
+            durationAdjustment=WorkbookDraftValidation.normalizeGroupDuration(candidate,calendarMinutes,
+                    selectedLesson.groupId()!=null,args.containsKey("homeworkDay"));
+            WorkbookDraftValidation.requireCalendarDuration(candidate,calendarMinutes,false);
+            WorkbookDraftValidation.requireAlgebraAssertions(candidate);
             OwnerWorkbookPdfRenderService.validateDocument(candidate);
+            if(durationAdjustment!=null) {
+                source=objectMapper.writeValueAsString(candidate);
+                LOG.info("MCH3 personal group workbook duration normalized submittedMinutes={} calendarMinutes={}",
+                        durationAdjustment.submittedMinutes(),durationAdjustment.calendarMinutes());
+            }
             normalized.put("lessonJson",source);normalized.put("contextToken",required(args,"contextToken"));
         }
         if(args.containsKey("homeworkDay") || args.containsKey("homeworkSeriesKey")) {
@@ -2202,7 +2213,15 @@ public class MindcraftiMcpController {
             normalized.put("homeworkSeriesKey",seriesKey);
         }
         Map<String,Object> job=workbookJobs.enqueue(actor,teacher.id(),eventId,required(args,"idempotencyKey"),normalized);
-        return completedWorkbookJob(job,auth);
+        Map<String,Object> response=completedWorkbookJob(job,auth);
+        if(durationAdjustment!=null) {
+            response=new LinkedHashMap<>(response);
+            response.put("durationAdjustment",Map.of(
+                    "submittedMinutes",durationAdjustment.submittedMinutes(),
+                    "calendarMinutes",durationAdjustment.calendarMinutes(),
+                    "reason","Personal group workbook uses the entire calendar lesson duration; exercises are unchanged."));
+        }
+        return response;
     }
 
     private Map<String,Object> workbookJobStatus(Map<String,Object> args,AuthContext auth)throws Exception {
@@ -2276,8 +2295,7 @@ public class MindcraftiMcpController {
                         Map<String,Object> context=snapshot.context();
                         requireFreshWorkbookToken(context,suppliedToken);
                         @SuppressWarnings("unchecked") Map<String,Object> prepared=objectMapper.readValue(suppliedJson,Map.class);
-                        if(!(prepared.get("qa") instanceof Map<?,?> qa) || !(qa.get("algebra") instanceof List<?> checks) || checks.isEmpty())
-                            throw new IllegalArgumentException("Prepared lessonJson must include explicit qa.algebra assertions from its actual tasks and answers");
+                        WorkbookDraftValidation.requireAlgebraAssertions(prepared);
                         int homeworkDay=homework?integer(args.get("homeworkDay"),"homeworkDay"):0;
                         String seriesKey=homework?required(args,"homeworkSeriesKey"):"";
                         String verifiedJson=homework ? McpHomeworkDraftValidator.normalize(objectMapper,suppliedJson,
@@ -2320,7 +2338,7 @@ public class MindcraftiMcpController {
     private void requireFreshWorkbookToken(Map<String,Object> context,String received) {
         String expected=String.valueOf(context.get("contextToken"));
         if(!MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),received.getBytes(StandardCharsets.UTF_8)))
-            throw new IllegalArgumentException("Workbook context is stale; call prepare_workbook_context again and reconcile the new evidence before rendering");
+            throw WorkbookDraftValidation.staleContext();
     }
 
     private Map<String,Object> generateWorkbook(Map<String,Object> arguments, AuthContext auth)
@@ -2341,18 +2359,11 @@ public class MindcraftiMcpController {
         String lessonJson = required(arguments, "lessonJson");
         @SuppressWarnings("unchecked")
         Map<String,Object> doc = objectMapper.readValue(lessonJson, Map.class);
-        Object metaRaw = doc.get("meta");
-        if (!(metaRaw instanceof Map<?,?> meta)) throw new IllegalArgumentException("Missing lessonJson.meta");
-        Object durationRaw = meta.get("durationMinutes");
-        if (!(durationRaw instanceof Number duration))
-            throw new IllegalArgumentException("meta.durationMinutes must be numeric");
         long minutes = java.time.Duration.between(lesson.startsAt(),lesson.endsAt()).toMinutes();
         boolean confirmedOverride = arguments.containsKey("confirmDurationOverride")
                 && booleanValue(arguments.get("confirmDurationOverride"), "confirmDurationOverride");
-        if (duration.intValue() != minutes && !confirmedOverride)
-            throw new IllegalArgumentException("Calendar duration is " + minutes
-                    + " minutes but JSON has " + duration.intValue()
-                    + ". Only override after explicit teacher approval using confirmDurationOverride=true.");
+        WorkbookDraftValidation.requireCalendarDuration(doc,minutes,confirmedOverride);
+        Map<?,?> meta=(Map<?,?>)doc.get("meta");
         // The teacher can supply exercises but cannot accidentally rename this lesson,
         // its calendar date or the school's brand in the rendered files.
         Map<String,Object> safeMeta = new LinkedHashMap<>();

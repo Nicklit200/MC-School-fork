@@ -187,9 +187,10 @@ public class WorkbookGenerationJobService {
     private void fail(Job job,String code,Exception ex,long duration) {
         jdbc.update("UPDATE workbook_generation_jobs SET state='FAILED',failure_code=?,completed_at=CURRENT_TIMESTAMP,request_json=NULL WHERE id=? AND state='RUNNING' AND worker_id=?",code,job.id(),workerId);
         // Exception text can contain task content, model responses or a signed URL. Never log it.
-        // Only a fixed numeric layout diagnostic may be logged; never raw exception content.
+        // Only fixed codes and numeric metadata may be logged; never raw exception content.
         String layout=layoutDiagnostic(ex);
-        LOG.warn("MCH3 workbook job={} state=FAILED code={} errorType={} durationMs={} layout={}",job.id(),code,ex.getClass().getSimpleName(),duration,layout);
+        LOG.warn("MCH3 workbook job={} state=FAILED code={} errorType={} durationMs={} layout={} validation={}",
+                job.id(),code,ex.getClass().getSimpleName(),duration,layout,validationDiagnostic(ex));
     }
     static String layoutDiagnostic(Throwable error) {
         var pattern=java.util.regex.Pattern.compile("WORKBOOK_LAYOUT_A4 page=(\\d{1,3}) heightMm=(\\d{1,5}) limitMm=(\\d{1,4})");
@@ -199,8 +200,17 @@ public class WorkbookGenerationJobService {
         }
         return "none";
     }
-    static String failureCode(Throwable error) {
+    static String validationDiagnostic(Throwable error) {
         for(Throwable ex=error;ex!=null;ex=ex.getCause()) {
+            if(ex instanceof WorkbookDraftValidation.Failure validation)
+                return validation.safeDiagnostic();
+        }
+        return "none";
+    }
+    static String failureCode(Throwable error) {
+        String fallback="GENERATION_FAILED";
+        for(Throwable ex=error;ex!=null;ex=ex.getCause()) {
+            if(ex instanceof WorkbookDraftValidation.Failure validation)return validation.code();
             if(ex instanceof org.springframework.security.access.AccessDeniedException)return "ACCESS_CHANGED";
             if(ex instanceof java.net.http.HttpTimeoutException||ex instanceof TimeoutException)return "TIMEOUT";
             if(ex instanceof ResponseStatusException status && (status.getStatusCode().value()==401||status.getStatusCode().value()==403))return "ACCESS_CHANGED";
@@ -210,9 +220,13 @@ public class WorkbookGenerationJobService {
             if(message.contains("Algebra QA")||message.contains("Algebra validation")||message.contains("Incorrect math in "))return "MATH_QA_FAILED";
             if(message.contains("Layout QA")||message.contains("layout check")||message.contains("overflow A4")
                     ||message.contains("WORKBOOK_LAYOUT_A4")||message.contains("exceed one A4 page"))return "LAYOUT_QA_FAILED";
-            if(ex instanceof IllegalArgumentException)return "VALIDATION_FAILED";
+            if(ex instanceof IllegalArgumentException) {
+                if(message.startsWith("Calendar lesson not found."))return "LESSON_NOT_FOUND";
+                if(message.startsWith("Workbook generation/QA failed:"))fallback="RENDERER_VALIDATION_FAILED";
+                else if("GENERATION_FAILED".equals(fallback))fallback="VALIDATION_FAILED";
+            }
         }
-        return "GENERATION_FAILED";
+        return fallback;
     }
     private Job load(UUID id) {
         var jobs=jdbc.query("SELECT * FROM workbook_generation_jobs WHERE id=?",this::row,id);
@@ -237,6 +251,13 @@ public class WorkbookGenerationJobService {
                 case "AI_NOT_CONFIGURED" -> "Server content generation is not configured. Prepare lessonJson with prepare_workbook_context instead.";
                 case "MATH_QA_FAILED" -> "The generated tasks or answers did not pass mathematical validation.";
                 case "LAYOUT_QA_FAILED" -> "The PDF would contain clipped or overlapping content. Reduce content per page.";
+                case "CONTEXT_STALE" -> "The lesson context changed after it was prepared.";
+                case "DURATION_MISMATCH" -> "meta.durationMinutes does not match the full calendar lesson duration.";
+                case "WORKBOOK_DURATION_INVALID" -> "meta.durationMinutes must be a valid whole number.";
+                case "WORKBOOK_META_INVALID" -> "The lessonJson.meta object is missing or invalid.";
+                case "QA_ASSERTIONS_MISSING" -> "lessonJson.qa.algebra must contain actual mathematical assertions.";
+                case "LESSON_NOT_FOUND" -> "The selected calendar lesson is no longer available.";
+                case "RENDERER_VALIDATION_FAILED" -> "The structured workbook was rejected by the renderer before PDF verification.";
                 case "VALIDATION_FAILED" -> "The task content or fresh lesson context failed validation.";
                 case "INTERRUPTED" -> "The server stopped before completion was committed. No automatic regeneration was started.";
                 default -> "Workbook generation failed. The job ID identifies the server diagnostic without exposing pupil data.";
@@ -244,6 +265,12 @@ public class WorkbookGenerationJobService {
             result.put("nextStep",switch(job.failure()) {
                 case "MATH_QA_FAILED" -> "No workbook was published. Recheck the exact mathematical results and qa.algebra assertions in your local lessonJson; regenerate only after correcting the content, using a fresh key for the changed request.";
                 case "LAYOUT_QA_FAILED" -> "No workbook was published. Give each exercise enough A4 space, put large graphics or multiline work on separate pages, then request a new draft. Never shrink the required handwriting space.";
+                case "CONTEXT_STALE" -> "No workbook was published. Refresh prepare_workbook_context for the same event, reconcile any changed prompts/lesson/plan, and submit the corrected request with a new key.";
+                case "DURATION_MISMATCH", "WORKBOOK_DURATION_INVALID" -> "No workbook was published. Set meta.durationMinutes to the full calendarDurationMinutes from fresh context, never the portion per pupil in a group, then submit with a new key.";
+                case "WORKBOOK_META_INVALID" -> "No workbook was published. Add the required meta object from rendererContract, then submit with a new key.";
+                case "QA_ASSERTIONS_MISSING" -> "No workbook was published. Add real qa.algebra checks for the tasks and answers, then submit with a new key.";
+                case "LESSON_NOT_FOUND" -> "No workbook was published. Use find_lessons to verify the intended lesson; do not silently substitute another lesson.";
+                case "RENDERER_VALIDATION_FAILED" -> "No workbook was published. Validate supported block types, math expressions, visual specifications and all fields against rendererContract before explicitly retrying.";
                 case "VALIDATION_FAILED" -> "No workbook was published. Refresh prepare_workbook_context, check its rendererContract, correct the schema and actual lesson duration, then request a new draft with a new key.";
                 case "AI_NOT_CONFIGURED" -> "No workbook was published. Use prepare_workbook_context, let ChatGPT prepare content-only lessonJson with qa.algebra, and call generate_lesson_workbook_draft with the fresh contextToken. No server-side AI is needed.";
                 case "TIMEOUT" -> "No workbook was published. Check the requested page count and task complexity; do not automatically launch duplicate jobs. Simplify only after teacher review.";
