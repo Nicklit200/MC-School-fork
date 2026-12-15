@@ -40,6 +40,7 @@ public class OwnerSameDayWorkbookService {
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
     private static final LocalTime START_AT = LocalTime.of(9, 0);
     private static final int MAX_PARALLEL = 2;
+    static final int ASSESSMENT_LOOKAHEAD_DAYS = 14;
 
     private final JdbcTemplate db;
     private final UserRepository users;
@@ -69,6 +70,8 @@ public class OwnerSameDayWorkbookService {
     private static final String SETTLED_MESSAGE = "Персональные тетради подготовлены. Ученикам без контекста "
             + "или с выключенной автогенерацией тетрадь не создавалась.";
     private final MorningWorkbookSettingsService settings;
+    private final SchoolAssessmentService assessments;
+    private final SchoolAssessmentSkillService assessmentSkills;
 
     private record JobKey(UUID teacher, String event, UUID student) {}
     private record Candidate(AuthenticatedUser teacher, GroupLessonResponse lesson) {}
@@ -78,7 +81,8 @@ public class OwnerSameDayWorkbookService {
             PersonalLessonWorkbookRepository workbooks, PersonalLessonAnswersRepository answers,
             AiLessonPilotService evidence, WorkbookContentService content,
             OwnerWorkbookPdfRenderService renderer, MorningPersonalWorkbookPublisher publisher,
-            NativePushDevices devices, ExpoPushService push, MorningWorkbookSettingsService settings) {
+            NativePushDevices devices, ExpoPushService push, MorningWorkbookSettingsService settings,
+            SchoolAssessmentService assessments, SchoolAssessmentSkillService assessmentSkills) {
         this.db = db;
         this.users = users;
         this.lessons = lessons;
@@ -92,6 +96,8 @@ public class OwnerSameDayWorkbookService {
         this.devices = devices;
         this.push = push;
         this.settings = settings;
+        this.assessments = assessments;
+        this.assessmentSkills = assessmentSkills;
     }
 
     /** 09:00 Berlin and every minute afterwards, including newly scheduled lessons today. */
@@ -232,9 +238,36 @@ public class OwnerSameDayWorkbookService {
                 WHERE teacher_id=? AND event_id=? AND student_id=? AND claim_id=?
                 """, UUID.class, job.teacher(), job.event(), job.student(), claim);
             if (draftId == null) {
-                Map<String, Object> context = evidence.personalWorkbookGenerationContext(actor, job.event(), job.student());
-                // No plan, no previous lesson, no homework: nothing to build on, so no AI call and no retries.
-                if (!AiLessonPilotService.hasPupilLearningContext(context)) {
+                Map<String, Object> context = new LinkedHashMap<>(
+                        evidence.personalWorkbookGenerationContext(actor, job.event(), job.student()));
+                LocalDate lessonDate = lesson.startsAt().atZone(BERLIN).toLocalDate();
+                var upcoming = selectUpcomingAssessments(assessments.list(actor, actor.id()),
+                        actor.id(), job.student(), lessonDate);
+                var focus = new ArrayList<Map<String, Object>>();
+                for (var exam : upcoming) {
+                    var item = new LinkedHashMap<String, Object>();
+                    item.put("assessmentId", exam.id().toString());
+                    item.put("examDate", exam.examDate().toString());
+                    item.put("daysUntilExam", java.time.temporal.ChronoUnit.DAYS.between(lessonDate, exam.examDate()));
+                    item.put("title", exam.title());
+                    item.put("kind", exam.kind());
+                    item.put("topics", exam.topics());
+                    item.put("notes", exam.notes());
+                    item.put("sourceType", exam.sourceType());
+                    item.put("confirmationStatus", exam.confirmationStatus());
+                    item.put("readiness", assessmentSkills.readiness(actor, exam.id()));
+                    focus.add(item);
+                }
+                boolean examFocus = !focus.isEmpty();
+                if (examFocus) {
+                    context.put("schoolAssessmentFocus", focus);
+                    context.put("monthlyPlanPriority", "Nearest upcoming assessment topics take priority. "
+                            + "Individual/group plans are compatible background only.");
+                    LOG.info("Morning workbook assessment priority event={} student={} exams={} firstDate={}",
+                            job.event(), job.student(), focus.size(), upcoming.get(0).examDate());
+                }
+                // A documented upcoming assessment is sufficient learning context.
+                if (!examFocus && !AiLessonPilotService.hasPupilLearningContext(context)) {
                     LOG.info("Morning personal workbook skipped without pupil context teacher={} event={} student={}",
                             job.teacher(), job.event(), job.student());
                     finish(job, claim, "SKIPPED", NO_PUPIL_CONTEXT);
@@ -242,14 +275,7 @@ public class OwnerSameDayWorkbookService {
                             SETTLED_MESSAGE);
                     return;
                 }
-                String instruction = """
-                    Create ONE personal mathematics workbook in German for exactly the pupil specified in context.
-                    Use this pupil's current individual monthly plan first, group monthly plan as compatible context,
-                    and this pupil's verified previous lesson and submitted homework. If no monthly plan exists,
-                    prepare appropriate learning and revision tasks using available evidence. Never include other pupils'
-                    names, answers, scores or private information. Match calendarDurationMinutes.
-                    Include a separate teacher-only answer PDF. Do not generate any common/group workbook.
-                    """;
+                String instruction = morningInstruction(examFocus);
                 WorkbookContentService.Content generated = content.generate(context, instruction);
                 Map<String, Object> result;
                 try {
@@ -303,6 +329,62 @@ public class OwnerSameDayWorkbookService {
                 users.findById(job.teacher()).ifPresent(t -> notifyTeacher(t, job.event(), "Ошибка подготовки тетради",
                         "Не удалось автоматически подготовить одну из персональных тетрадей. Откройте урок."));
         }
+    }
+
+    /** Only this teacher's pupil and the nearest dated assessment with known topics. */
+    static List<SchoolAssessmentService.Assessment> selectUpcomingAssessments(
+            List<SchoolAssessmentService.Assessment> all, UUID teacherId, UUID studentId, LocalDate lessonDate) {
+        var eligible = all.stream()
+                .filter(a -> teacherId.equals(a.teacherId()) && studentId.equals(a.studentId()))
+                .filter(a -> a.examDate() != null && !a.examDate().isBefore(lessonDate)
+                        && !a.examDate().isAfter(lessonDate.plusDays(ASSESSMENT_LOOKAHEAD_DAYS)))
+                .filter(a -> a.topics() != null && a.topics().stream().anyMatch(topic -> topic != null && !topic.isBlank()))
+                .sorted(Comparator.comparing(SchoolAssessmentService.Assessment::examDate)
+                        .thenComparing(SchoolAssessmentService.Assessment::id))
+                .toList();
+        if (eligible.isEmpty()) return List.of();
+        LocalDate nearest = eligible.get(0).examDate();
+        return eligible.stream().filter(a -> nearest.equals(a.examDate())).toList();
+    }
+
+    static String morningInstruction(boolean examFocus) {
+        String common = """
+            Create ONE personal mathematics workbook in German for exactly the pupil specified in context.
+            Use only this pupil's verified learning evidence. Never include other pupils' names, answers,
+            scores or private information. Match calendarDurationMinutes and include a separate teacher-only
+            answer PDF. Do not generate any common/group workbook.
+            For geometry tasks provide faithful vector drawings using native geometry blocks
+            {type:"geometry",figure:"triangle",vertices:[{label:"A",x:0,y:0},{label:"B",x:4,y:0},
+            {label:"C",x:0,y:3}],unit:"cm",showSides:true,showAngles:false}.
+            Replace the example coordinates with exact task data. Label the relevant sides and vertices.
+            Never draw an impossible triangle as valid. For construction tasks provide an incomplete
+            plan figure and blank workspace, not a finished construction.
+            For one congruence task with two diagrams use a single stack containing the two diagrams
+            in a grid and their exercise, so pagination keeps the drawings with their task.
+            """;
+        if (!examFocus) return common + """
+            Use the pupil's individual monthly plan first, group monthly plan only when compatible,
+            and verified previous lessons and submitted homework. If no monthly plan exists,
+            prepare suitable learning and revision tasks from available evidence.
+            """;
+        return common + """
+            EXAM PREPARATION PRIORITY: schoolAssessmentFocus contains the nearest dated school
+            assessment(s), documented topics, and the CURRENT per-topic and linked-skill readiness.
+            These topics override unrelated monthly plans, previous lesson topics, and ordinary
+            repetition. Treat unconfirmed school requirements as provisional; do not invent missing
+            requirements. Include every documented exam topic in the lesson plan and where feasible
+            within the lesson duration a task or diagnostic for each.
+            For a topic or linked skill with null percent, missing links, unmapped topics, or incomplete
+            assessedCount/totalCount coverage, first diagnose independently without hints.
+            Null means unknown, NOT zero or failure. For weak assessed skills (below 60%),
+            prioritize a short independent attempt, targeted explanation and a new practice problem.
+            For intermediate skills (60–79%) consolidate and transfer; for strong skills (80% or higher),
+            use a brief independent check rather than repetitive easy exercises.
+            If latest verified evidence conflicts with a stored percentage, use a diagnostic rather than
+            inventing mastery or failure. Allocate most lesson time to weaker and unknown exam skills.
+            Include assessment date, skill-based priorities and time allocation in the teacher lessonPlan
+            and a separate solution for each exercise. Do not change mastery percentages or assign homework.
+            """;
     }
 
     private void finish(JobKey job, UUID claim, String state, String error) {
