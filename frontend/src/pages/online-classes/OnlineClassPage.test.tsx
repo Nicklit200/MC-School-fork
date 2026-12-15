@@ -3,13 +3,14 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n/I18nContext';
+import { rememberPupilConnection } from '../../features/online-classes/pupilReload';
 import { OnlineClassPage } from './OnlineClassPage';
 
 type RoomProps = { onConnectionLost: (reason?: string, everConnected?: boolean) => void };
 const room: { props: RoomProps | null } = { props: null };
 
 const store = (() => {
-  let state: { status: string; viewerIsHost: boolean; connected: boolean; viewerAdmissionState?: 'ADMITTED' | 'REMOVED' } = { status: 'LIVE', viewerIsHost: false, connected: true };
+  let state: { status: string; viewerIsHost: boolean; connected: boolean; ready?: boolean; viewerAdmissionState?: 'ADMITTED' | 'REMOVED' } = { status: 'LIVE', viewerIsHost: false, connected: true };
   const listeners = new Set<() => void>();
   return {
     get: () => state,
@@ -24,11 +25,11 @@ vi.mock('../../features/online-classes/useClassSession', () => ({
   useClassSession: () => {
     const state = useSyncExternalStore(store.subscribe, store.get);
     return {
-      phase: state.connected ? 'connected' : 'disconnected',
+      phase: state.connected ? 'connected' : state.ready ? 'ready' : 'disconnected',
       onlineClass: {
         id: 'c1', eventId: 'e1', title: 'Математика', status: state.status, viewerIsHost: state.viewerIsHost, viewerAdmissionState: state.viewerAdmissionState,
         scheduledStartAt: '2026-12-06T10:00:00Z', scheduledEndAt: '2026-12-06T11:00:00Z', serverNow: '2026-12-06T10:30:00Z',
-        studentId: 's1', groupId: null, recordingState: 'INACTIVE', transcriptionState: 'INACTIVE',
+        studentId: 's1', groupId: null, joinWindowOpen: true, recordingState: 'INACTIVE', transcriptionState: 'INACTIVE',
       },
       connection: state.connected ? { host: state.viewerIsHost } : null,
       reload,
@@ -57,12 +58,46 @@ function mount() {
 describe('OnlineClassPage when the teacher ends the lesson', () => {
   beforeEach(() => {
     localStorage.setItem('language', 'RU');
-    store.set({ status: 'LIVE', viewerIsHost: false, connected: true, viewerAdmissionState: 'ADMITTED' });
+    sessionStorage.clear();
+    store.set({ status: 'LIVE', viewerIsHost: false, connected: true, ready: false, viewerAdmissionState: 'ADMITTED' });
     reload.mockClear();
     requestConnection.mockClear();
     vi.useFakeTimers({ shouldAdvanceTime: true });
   });
-  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it('resumes a previously connected pupil once after browser reload', () => {
+    vi.stubGlobal('performance', { now: () => 0, getEntriesByType: () => [{ type: 'reload' }] });
+    rememberPupilConnection('s1', 'c1');
+    store.set({ connected: false, ready: true });
+    const first = mount();
+    expect(requestConnection).toHaveBeenCalledOnce();
+    first.unmount();
+    mount();
+    expect(requestConnection).toHaveBeenCalledOnce();
+  });
+
+  it('does not resume another pupil or a pupil removed by the teacher', () => {
+    vi.stubGlobal('performance', { now: () => 0, getEntriesByType: () => [{ type: 'reload' }] });
+    rememberPupilConnection('another-pupil', 'c1');
+    store.set({ connected: false, ready: true });
+    const first = mount();
+    expect(requestConnection).not.toHaveBeenCalled();
+    first.unmount();
+
+    rememberPupilConnection('s1', 'c1');
+    store.set({ viewerAdmissionState: 'REMOVED' });
+    mount();
+    expect(requestConnection).not.toHaveBeenCalled();
+  });
+
+  it('does not join on an ordinary navigation even when a prior marker exists', () => {
+    vi.stubGlobal('performance', { now: () => 0, getEntriesByType: () => [{ type: 'navigate' }] });
+    rememberPupilConnection('s1', 'c1');
+    store.set({ connected: false, ready: true });
+    mount();
+    expect(requestConnection).not.toHaveBeenCalled();
+  });
 
   it('waits for network recovery without spending retries offline or joining twice', async () => {
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);

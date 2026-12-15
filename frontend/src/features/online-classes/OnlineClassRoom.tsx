@@ -1100,6 +1100,7 @@ export function OnlineClassRoom({
   transcriptionAvailable = false,
   onLeave,
   onConnectionLost,
+  onConnected,
   onMediaError,
   onMediaStateChanged,
   onEndForAll,
@@ -1122,6 +1123,7 @@ export function OnlineClassRoom({
   onLeave: () => void | Promise<void>;
   /** An involuntary LiveKit disconnect is not the user's Leave action. */
   onConnectionLost: (reason?: string, everConnected?: boolean) => void;
+  onConnected?: () => void;
   onMediaError?: (category: LiveKitErrorCategory) => void;
   onMediaStateChanged?: (choice: import('./PrejoinPanel').PrejoinChoice) => void;
   onEndForAll?: () => void | Promise<void>;
@@ -1135,6 +1137,7 @@ export function OnlineClassRoom({
   const handleConnected = useStableHandler(() => {
     window.clearTimeout(joinFailureTimer.current);
     connectedSinceMount.current = true;
+    onConnected?.();
   });
   const handleDisconnected = useStableHandler((reason?: DisconnectReason) => {
     window.clearTimeout(joinFailureTimer.current);
