@@ -9,6 +9,7 @@ import {
   relevantSkills, schoolYearMonths, skillsTouchedInMonth, tone, MASTERED_FROM,
   type BoardData, type HistoryEntry, type Mastery,
 } from './skillsOverview';
+import { LearningPlanDialog, type PlanTopic } from './LearningPlanDialog';
 import './skills-overview.css';
 
 interface StudentOption { id: string; fullName: string; grade: number | null; schoolType: string | null }
@@ -60,6 +61,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
   // The standalone page fills exactly the space left under the cabinet's top bar.
   const navigate = useNavigate();
   const [homeworkId, setHomeworkId] = useState<string | null>(null);
+  const [planOpen, setPlanOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const fit = () => {
@@ -177,6 +179,14 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
   const shownHomework = monthHomeworks.find(hw => hw.id === homeworkId)
     ?? [...monthHomeworks].reverse().find(hw => hw.startDate.slice(0, 10) <= todayKey) ?? monthHomeworks[0] ?? null;
   const shownHomeworkId = shownHomework?.id ?? null;
+  // The school programme of any month for the plan window, with the percent at that month's end.
+  const topicsFor = (key: string): PlanTopic[] => {
+    if (!data || !student) return [];
+    const titles = new Map(relevantSkills(data.board, student.schoolType).map(skill => [skill.id, skill.title]));
+    const shown = key < year.current ? masteryAtMonthEnd(data.mastery, data.history, key) ?? data.mastery : data.mastery;
+    return (data.plans.find(item => item.month === key)?.skillIds ?? []).filter(id => titles.has(id))
+      .map(id => ({ id, title: titles.get(id) ?? id, mastery: id in shown ? shown[id] : null }));
+  };
   const point = view?.points.find(item => item.lessonId === lessonId) ?? view?.points[view.points.length - 1] ?? null;
 
   return <div ref={root} className={fixedStudentId ? 'skills-ov skills-ov--embedded' : 'skills-ov'}>
@@ -246,7 +256,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
             <div className="skills-ov__card-head">
               <h2>{t('Темы', 'Themen')}: {full[monthIndex]}</h2>
               {student && <button type="button" className="skills-ov__plan-btn"
-                onClick={() => navigate(`/students/${student.id}/month-plan`)}>{t('План обучения', 'Lernplan')}</button>}
+                onClick={() => setPlanOpen(true)}>{t('План обучения', 'Lernplan')}</button>}
             </div>
             {view.topics.length === 0
               ? <p className="skills-ov__empty">{t('На этот месяц тем в плане нет.', 'Für diesen Monat sind keine Themen geplant.')}</p>
@@ -301,6 +311,9 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
           : <p className="skills-ov__peek-empty">{t('В этом месяце домашек нет.', 'In diesem Monat gibt es keine Hausaufgaben.')}</p>}
       </aside>
     </div>}
+    {planOpen && student && data && <LearningPlanDialog studentId={student.id} de={de} months={year.keys}
+      monthNames={key => names[Number(key.slice(5)) - 1]} initialMonth={month} topicsFor={topicsFor}
+      lessonDays={data.lessonStarts} onClose={() => setPlanOpen(false)} />}
   </div>;
 }
 

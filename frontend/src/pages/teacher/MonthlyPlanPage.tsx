@@ -11,7 +11,7 @@ import { loadSchoolCalendarMonths } from './schoolCalendarPlan';
 type TargetType = 'STUDENT' | 'GROUP';
 type LessonStatus = 'PLANNED' | 'DONE' | 'MOVED';
 
-type PlanLesson = {
+export type PlanLesson = {
   id: string;
   number: number;
   title: string;
@@ -22,7 +22,7 @@ type PlanLesson = {
   status: LessonStatus;
 };
 
-type PlanData = {
+export type PlanData = {
   mainGoal: string;
   monthNotes: string;
   lessons: PlanLesson[];
@@ -441,7 +441,7 @@ function defaultPlan(): PlanData {
   };
 }
 
-function blankLesson(number: number, unique = true): PlanLesson {
+export function blankLesson(number: number, unique = true): PlanLesson {
   return {
     id: unique ? `lesson-${number}-${Date.now()}` : `lesson-${number}`,
     number,
@@ -454,7 +454,7 @@ function blankLesson(number: number, unique = true): PlanLesson {
   };
 }
 
-function parsePlan(planJson: string): PlanData {
+export function parsePlan(planJson: string): PlanData {
   if (!planJson || !planJson.trim()) return defaultPlan();
   try {
     const raw = JSON.parse(planJson) as Partial<PlanData>;
@@ -486,7 +486,7 @@ function parsePlan(planJson: string): PlanData {
   }
 }
 
-function normalizePlan(plan: PlanData): PlanData {
+export function normalizePlan(plan: PlanData): PlanData {
   return {
     ...plan,
     lessons: plan.lessons.map((lesson, index) => ({ ...lesson, number: index + 1 })),
