@@ -161,6 +161,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
   const shownHomework = monthHomeworks.find(hw => hw.id === homeworkId)
     ?? [...monthHomeworks].reverse().find(hw => hw.startDate.slice(0, 10) <= todayKey) ?? monthHomeworks[0] ?? null;
   const shownHomeworkId = shownHomework?.id ?? null;
+  const known = view?.planned.filter(item => item.level === 'done').length ?? 0;
   const point = view?.points.find(item => item.lessonId === lessonId) ?? view?.points[view.points.length - 1] ?? null;
 
   return <div ref={root} className={fixedStudentId ? 'skills-ov skills-ov--embedded' : 'skills-ov'}>
@@ -225,7 +226,15 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
 
         <div className="skills-ov__pair">
           <section className="skills-ov__card">
-            <h2>{t('Темы', 'Themen')}: {full[monthIndex]}</h2>
+            <div className="skills-ov__card-head">
+              <h2>{t('Темы', 'Themen')}: {full[monthIndex]}</h2>
+              {student && <button type="button" className="skills-ov__plan-btn"
+                onClick={() => navigate(`/students/${student.id}/month-plan`)}>{t('План обучения', 'Lernplan')}</button>}
+            </div>
+            {view.planned.length > 0 && <div className="skills-ov__known" data-complete={known === view.planned.length || undefined}>
+              <p><strong>{known}</strong> {t('из', 'von')} {view.planned.length} {t('тем месяца ученик уже знает', 'Themen des Monats beherrscht')}</p>
+              <div className="skills-ov__bar-track"><div style={{ width: `${Math.round(known / view.planned.length * 100)}%` }} /></div>
+            </div>}
             {view.planned.length > 0 && <div className="skills-ov__block">
               <h3>{t('По плану на месяц', 'Monatsplan')}</h3>
               <Chips items={view.planned} max={6} />
@@ -240,21 +249,6 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
               <p className="skills-ov__empty">{t('В этом месяце нет плана и оценённых тем.', 'Kein Plan und keine bewerteten Themen in diesem Monat.')}</p>}
           </section>
 
-          <section className="skills-ov__card">
-            <h2>{t('Что осталось', 'Was bleibt')}</h2>
-            <div className="skills-ov__block">
-              <h3>{t('Подтянуть: освоение ниже 50%', 'Nachholen: unter 50%')}</h3>
-              {view.weak.length === 0 ? <p className="skills-ov__empty">{t('Слабых тем нет.', 'Keine schwachen Themen.')}</p>
-                : <div className="skills-ov__chips">{view.weak.map(item => <span key={item.id} className="skills-ov__chip">
-                  <i data-level="work" />{item.title}<b data-tone={tone(item.mastery)}>{item.mastery}%</b></span>)}</div>}
-            </div>
-            <div className="skills-ov__block">
-              <h3>{t('Ещё не проходили', 'Noch nicht behandelt')}: {view.notStartedTotal} {t('из', 'von')} {view.skills.length}</h3>
-              <ul className="skills-ov__rows">
-                {view.notStarted.slice(0, 7).map(item => <li key={item.id}><i data-level="none" /><span>{item.title}</span><b>{item.count}</b></li>)}
-              </ul>
-            </div>
-          </section>
         </div>
       </div>
 

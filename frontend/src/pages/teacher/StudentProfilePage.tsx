@@ -129,11 +129,11 @@ export function StudentProfilePage() {
 
   const pdfs = homeworks.filter(h => h.hasWorksheet).sort((a, b) => b.startDate.localeCompare(a.startDate));
   const next = lessons.filter(e => new Date(e.startsAt).getTime() > Date.now()).sort((a,b) => a.startsAt.localeCompare(b.startsAt))[0];
-  const tabs = [['', tr('Обзор', 'Übersicht')], ...(lessonStats ? [] : [['homeworks', tr('Уроки и домашка', 'Unterricht und Hausaufgaben')]]), ['cards', tr('Карточки', 'Karten')], ['month-plan', tr('План на месяц', 'Monatsplan')], ...(lessonStats ? [] : [['drive', 'Google Drive']])];
+  const tabs = [['', tr('Обзор', 'Übersicht')], ...(lessonStats ? [] : [['homeworks', tr('Уроки и домашка', 'Unterricht und Hausaufgaben')], ['cards', tr('Карточки', 'Karten')], ['month-plan', tr('План на месяц', 'Monatsplan')], ['drive', 'Google Drive']])];
   const date = (value: string) => new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' }).format(new Date(value.length === 10 ? `${value}T12:00:00` : value));
   return <div className="group-detail-dashboard">
     <Link className="group-detail-back" to="/students">← {tr('К ученикам', 'Schüler')}</Link>
-    <div className="group-detail-heading"><div><h1>{student?.fullName ?? tr('Ученик', 'Schüler')}</h1><p>{tr('Логин', 'Login')}: {student?.username ?? '—'} · {tr('Родитель', 'Elternteil')}: {student?.parentFullName ?? '—'}</p></div><div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+    <div className="group-detail-heading">{lessonStats ? <span /> : <div><h1>{student?.fullName ?? tr('Ученик', 'Schüler')}</h1><p>{tr('Логин', 'Login')}: {student?.username ?? '—'} · {tr('Родитель', 'Elternteil')}: {student?.parentFullName ?? '—'}</p></div>}<div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
       {!lessonStats && <>
       <button className="btn btn--secondary" type="button" disabled={!student || loading || editingUsername} onClick={() => void renameUsername()}>{tr('Изменить логин', 'Login ändern')}</button>
       <button className="btn" type="button" onClick={() => void copyParentProgressLink()} disabled={!student || sharingParentLink}>
