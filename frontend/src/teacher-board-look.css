@@ -255,3 +255,17 @@ body:has(.teacher-shell[data-look="board"]) { background:#f2f2f7; }
     padding-bottom:96px;
   }
 }
+
+/* Pupil profile: everything that is set up once lives behind the three dots. */
+.teacher-shell .student-settings-toggle { flex:0 0 48px; width:48px; min-width:48px; padding-inline:0; color:#1d1d1f; font-weight:700; font-size:22px; line-height:1; letter-spacing:1px; }
+.student-settings-backdrop { position:fixed; inset:0; z-index:80; background:rgba(0,0,0,.28); animation:student-settings-fade .2s ease; }
+.student-settings { position:fixed; top:0; right:0; bottom:0; z-index:81; width:min(560px, 100vw); overflow-y:auto;
+  padding:20px 18px calc(24px + env(safe-area-inset-bottom)); background:#f2f2f7;
+  box-shadow:-8px 0 30px rgba(0,0,0,.16); animation:student-settings-in .24s cubic-bezier(.2,.8,.2,1); }
+.student-settings .group-overview-card > div[style], .student-settings .field-grid { grid-template-columns:1fr !important; }
+@keyframes student-settings-in { from { transform:translateX(100%); } to { transform:none; } }
+@keyframes student-settings-fade { from { opacity:0; } to { opacity:1; } }
+@media (prefers-reduced-motion: reduce) { .student-settings, .student-settings-backdrop { animation:none; } }
+.student-settings__head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.student-settings__head h2 { margin:0; font-size:18px; }
+.student-settings__actions { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }

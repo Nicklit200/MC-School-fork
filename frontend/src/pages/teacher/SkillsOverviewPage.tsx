@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { request } from '../../api/client';
 import type { Homework } from '../../api/types';
 import { useI18n } from '../../i18n/I18nContext';
+import type { ServerLessonPoint } from './skillsOverview';
 import {
-  buildSections, homeworkOnTime, lessonPoints, masteryAtMonthEnd, overallPercent,
+  buildSections, fromServerTimeline, homeworkOnTime, lessonPoints, masteryAtMonthEnd, overallPercent,
   relevantSkills, schoolYearMonths, skillsTouchedInMonth, tone, MASTERED_FROM,
   type BoardData, type HistoryEntry, type Mastery, type Section,
 } from './skillsOverview';
@@ -14,6 +15,8 @@ interface BoardSummary { id: string; title: string; grade: number }
 interface MonthPlan { month: string; skillIds: string[]; source: string | null; calendarStatus: string | null }
 interface Loaded {
   board: BoardData; mastery: Mastery; history: HistoryEntry[]; homeworks: Homework[]; plans: MonthPlan[];
+  /** The timeline parents see, straight from the server; null when it could not be loaded. */
+  timeline: ServerLessonPoint[] | null;
 }
 
 const STUDENT_KEY = 'mindcrafti.skillsOverview.student';
@@ -86,9 +89,10 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
       request<{ months: MonthPlan[] }>('GET',
         `${base}/students/${student.id}/monthly-curricula?schoolYearStart=${year.schoolYearStart}`)
         .catch(() => ({ months: [] as MonthPlan[] })),
-    ]).then(([board, snapshot, history, homeworks, plan]) => {
+      request<ServerLessonPoint[]>('GET', `/skill-boards/students/${student.id}/lesson-progress`).catch(() => null),
+    ]).then(([board, snapshot, history, homeworks, plan, timeline]) => {
       if (!alive) return;
-      setData({ board: board.data, mastery: snapshot.mastery ?? {}, history, homeworks, plans: plan.months ?? [] });
+      setData({ board: board.data, mastery: snapshot.mastery ?? {}, history, homeworks, plans: plan.months ?? [], timeline });
     }).catch(e => alive && setError(e instanceof Error ? e.message : String(e)))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
@@ -99,7 +103,8 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
     const skills = relevantSkills(data.board, student.schoolType);
     const ids = skills.map(skill => skill.id);
     const sections = buildSections(data.board, skills, data.mastery);
-    const points = lessonPoints(data.mastery, data.history, skills).slice(-12);
+    const points = (data.timeline ? fromServerTimeline(data.timeline)
+      : lessonPoints(data.mastery, data.history, skills)).slice(-12);
     const future = month > year.current;
     const at = (key: string) => key > year.current ? null
       : key === year.current ? data.mastery : masteryAtMonthEnd(data.mastery, data.history, key);

@@ -100,7 +100,20 @@ public class ParentSkillProgressService {
 
     @Transactional(readOnly = true)
     public Dashboard get(AuthenticatedUser parent, UUID studentId) {
-        User child = requireOwnChild(parent, studentId);
+        return dashboardFor(requireOwnChild(parent, studentId));
+    }
+
+    /**
+     * The same lesson timeline the parent sees, for staff. The caller must
+     * already have verified that this pupil is visible to them.
+     */
+    @Transactional(readOnly = true)
+    public List<LessonProgressPoint> lessonProgressFor(User student) {
+        return dashboardFor(student).lessonProgress();
+    }
+
+    private Dashboard dashboardFor(User child) {
+        UUID studentId = child.getId();
         Integer grade = child.getGrade();
         List<SkillBoardService.BoardSummary> candidates = grade == null ? List.of() :
                 boards.list().stream().filter(board -> board.grade() == grade).toList();

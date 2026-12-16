@@ -19,6 +19,7 @@ export function StudentProfilePage() {
   const base = `/students/${studentId}`;
   // Lesson and homework figures replace the three cards on the owner's account while they are tried out.
   const lessonStats = canPreviewBoard(useOptionalUser()?.id);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const overview = location.pathname.replace(/\/$/, '') === base;
   const [editingUsername, setEditingUsername] = useState(false);
   const [usernameMessage, setUsernameMessage] = useState<string | null>(null);
@@ -132,11 +133,16 @@ export function StudentProfilePage() {
   return <div className="group-detail-dashboard">
     <Link className="group-detail-back" to="/students">← {tr('К ученикам', 'Schüler')}</Link>
     <div className="group-detail-heading"><div><h1>{student?.fullName ?? tr('Ученик', 'Schüler')}</h1><p>{tr('Логин', 'Login')}: {student?.username ?? '—'} · {tr('Родитель', 'Elternteil')}: {student?.parentFullName ?? '—'}</p></div><div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+      {!lessonStats && <>
       <button className="btn btn--secondary" type="button" disabled={!student || loading || editingUsername} onClick={() => void renameUsername()}>{tr('Изменить логин', 'Login ändern')}</button>
       <button className="btn" type="button" onClick={() => void copyParentProgressLink()} disabled={!student || sharingParentLink}>
         {sharingParentLink ? tr('Создаём ссылку…', 'Link wird erstellt…') : tr('🔗 Скопировать ссылку для родителя', '🔗 Eltern-Link kopieren')}
       </button>
+      </>}
       <Link to={`${base}/homeworks`} className="btn btn--secondary">{tr('Календарь занятий', 'Unterrichtskalender')}</Link>
+      {lessonStats && <button className="btn btn--secondary student-settings-toggle" type="button" aria-expanded={settingsOpen}
+        aria-label={tr('Настройки ученика', 'Einstellungen des Schülers')} title={tr('Настройки ученика', 'Einstellungen des Schülers')}
+        onClick={() => setSettingsOpen(open => !open)}>⋯</button>}
     </div></div>
     {usernameMessage && <div className="banner banner--success" role="status">{usernameMessage}</div>}
     {usernameError && <div className="banner banner--error" role="alert">{usernameError}</div>}
@@ -161,6 +167,21 @@ export function StudentProfilePage() {
         </p>
       </div>
     )}
+    {lessonStats && settingsOpen && student && <div className="student-settings-backdrop" onClick={() => setSettingsOpen(false)} />}
+    {lessonStats && settingsOpen && student && <section className="student-settings" role="dialog" aria-modal="true" aria-label={tr('Настройки ученика', 'Einstellungen des Schülers')}>
+      <div className="student-settings__head">
+        <h2>{tr('Настройки ученика', 'Einstellungen des Schülers')}</h2>
+        <button className="btn btn--secondary" type="button" onClick={() => setSettingsOpen(false)}>{tr('Закрыть', 'Schließen')}</button>
+      </div>
+      <div className="student-settings__actions">
+      <button className="btn btn--secondary" type="button" disabled={!student || loading || editingUsername} onClick={() => void renameUsername()}>{tr('Изменить логин', 'Login ändern')}</button>
+      <button className="btn" type="button" onClick={() => void copyParentProgressLink()} disabled={!student || sharingParentLink}>
+        {sharingParentLink ? tr('Создаём ссылку…', 'Link wird erstellt…') : tr('🔗 Скопировать ссылку для родителя', '🔗 Eltern-Link kopieren')}
+      </button>
+      </div>
+      <MorningWorkbookSwitch studentId={student.id} language={language} />
+      <LearningProfileCard student={student} language={language} onSaved={setStudent} />
+    </section>}
     {error && <div className="banner banner--error">{error} <button className="btn btn--secondary" onClick={() => setRevision(n => n + 1)}>{tr('Повторить', 'Erneut versuchen')}</button></div>}
     {lessonStats ? <StudentTopStats studentId={studentId} homeworks={homeworks} loading={loading || Boolean(error)} de={language === 'DE'} /> : <div className="group-summary-grid">
       <button className="group-summary-card" onClick={() => navigate(`${base}/cards`)}><div className="group-summary-card__icon group-summary-card__icon--orange">▤</div><div><strong>{loading || error ? '—' : summary?.total ?? 0}</strong><span>{tr('карточек', 'Karten')}</span></div><small>{tr('Перейти к карточкам', 'Karten öffnen')} →</small></button>
@@ -177,8 +198,10 @@ export function StudentProfilePage() {
     </nav>
     {overview ? loading ? <p className="muted">{tr('Загружаем данные ученика…', 'Laden…')}</p> : !error && student && <>
       {lessonStats && <SkillsOverviewPage fixedStudentId={student.id} onOpenTree={() => navigate('/skills')} />}
-      <MorningWorkbookSwitch studentId={student.id} language={language} />
-      <LearningProfileCard student={student} language={language} onSaved={setStudent} />
+      {!lessonStats && <>
+        <MorningWorkbookSwitch studentId={student.id} language={language} />
+        <LearningProfileCard student={student} language={language} onSaved={setStudent} />
+      </>}
     </> : <Outlet />}
   </div>;
 }

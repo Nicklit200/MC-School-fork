@@ -167,6 +167,11 @@ public class SkillMasteryService {
         return get(boardId, studentId, caller);
     }
 
+    /** The pupil, if this admin or teacher may see them. */
+    public User visibleStudent(AuthenticatedUser caller, UUID studentId) {
+        return requireVisibleStudent(caller, studentId);
+    }
+
     private User requireVisibleStudent(AuthenticatedUser caller, UUID studentId) {
         requireReader(caller);
         User student = users.findById(studentId)
