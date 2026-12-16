@@ -14,8 +14,8 @@ import tools.jackson.databind.ObjectMapper;
  */
 final class WorkbookTaskCheck {
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final Set<String> TASKS = Set.of("exercise", "visualTask");
-    private static final Set<String> WORK = Set.of("exercise", "visualTask", "answerLines", "answerBox", "coordinateGrid");
+    private static final Set<String> TASKS = Set.of("exercise", "visualTask", "taskCard");
+    private static final Set<String> WORK = Set.of("exercise", "visualTask", "taskCard", "answerLines", "answerBox", "coordinateGrid");
     private static final List<String> NESTED = List.of("children", "left", "right", "blocks");
 
     record Result(int tasks, int emptyPages) {}
@@ -72,6 +72,8 @@ final class WorkbookTaskCheck {
         for (Object item : blocks) {
             if (!(item instanceof Map<?, ?> block)) continue;
             types.add(String.valueOf(block.get("type")));
+            // A task card is one task: an exercise inside it is not counted again.
+            if ("taskCard".equals(block.get("type"))) continue;
             for (String key : NESTED)
                 if (block.get(key) instanceof List<?> nested) collect(nested, types, depth + 1);
         }

@@ -915,7 +915,7 @@ public class MindcraftiMcpController {
         }
         if (workbookStaff(auth) && ownerWorkbookPdfRenderService != null) {
             tools.add(tool("prepare_workbook_context",
-                    "MANDATORY FIRST STEP for workbook creation by TEACHER or ADMIN. Read the exact owned lesson, current school prompt, Brand Guide, plan and student evidence. Then ChatGPT must generate full structured lessonJson matching rendererContract with workbookPages, teacherPages and qa.algebra, and pass it with this fresh contextToken to generate_lesson_workbook_draft. NEVER start a job without lessonJson and contextToken. No separate Railway or server AI access is needed. Teachers see only their own lessons; ADMIN selects teacherId.",
+                    "MANDATORY FIRST STEP for workbook creation by TEACHER or ADMIN. Read the exact owned lesson, current school prompt, Brand Guide, plan and student evidence. Then ChatGPT must generate full structured lessonJson matching rendererContract with workbookPages (AT LEAST 18 numbered pupil tasks), teacherPages and qa.algebra, and pass it with this fresh contextToken to generate_lesson_workbook_draft. NEVER start a job without lessonJson and contextToken. No separate Railway or server AI access is needed. Teachers see only their own lessons; ADMIN selects teacherId.",
                     schema(Map.of(
                             "teacherId", property("string", "Exact teacher UUID from find_lessons"),
                             "eventId", property("string", "Exact eventId from find_lessons")),
@@ -2128,7 +2128,7 @@ public class MindcraftiMcpController {
         return Map.of("format","Mindcrafti lesson JSON, declarative data only",
                 "rootFields",List.of("meta","workbookPages","teacherPages","qa"),
                 "meta","school: MINDCRAFTI SCHOOL; subject: MATHEMATIK; durationMinutes: full exact calendarDurationMinutes, even for one pupil in a tandem/group (never divide by pupil count); group/date/weekday are set from the exact lesson",
-                "pages","Each workbookPages/teacherPages item has title, subtitle and blocks. Keep 2-3 tasks per A4 page with reasonable answer space. Student pages must not contain solutions, schedule or teacherNote, including nested layouts. Never create spacers above 60mm. Use exercise.writeLines: 8-12 for generous BLANK unruled writing areas. Validate full lesson JSON locally before queuing, and retain the complete math QA assertions.",
+                "pages","The pupil workbook must contain AT LEAST 18 numbered tasks (exercise, visualTask or taskCard), numbered 1, 2, 3 across the workbook; use as many A4 pages as needed and never a page without a task. Each workbookPages/teacherPages item has title, subtitle and blocks. Keep 2-3 tasks per A4 page with reasonable answer space. Student pages must not contain solutions, schedule or teacherNote, including nested layouts. Never create spacers above 60mm. Use exercise.writeLines: 8-12 for generous BLANK unruled writing areas. Validate full lesson JSON locally before queuing, and retain the complete math QA assertions.",
                 "math","Use {latex: string} for new math, {tokens: string[]} or legacy token arrays are accepted. Strings are text, never raw HTML. Rich text is {type: richText, content: [{text: string}, {math: string or MathExpression}]} and works in text, subtitles, callouts, facts and solution labels.",
                 "blocks",List.of("callout {label,text}","exercise {number,title,subtitle,rows:[{label,math,work:true}],writeLines:3}",
                         "example {label,text,expressions:[MathExpression]}","facts {given:[RichText],find:[RichText]}",
@@ -2195,6 +2195,7 @@ public class MindcraftiMcpController {
                     selectedLesson.groupId()!=null,args.containsKey("homeworkDay"));
             WorkbookDraftValidation.requireCalendarDuration(candidate,calendarMinutes,false);
             WorkbookDraftValidation.requireAlgebraAssertions(candidate);
+            if(!args.containsKey("homeworkDay"))WorkbookDraftValidation.requireMinimumTasks(source);
             OwnerWorkbookPdfRenderService.validateDocument(candidate);
             if(durationAdjustment!=null) {
                 source=objectMapper.writeValueAsString(candidate);
@@ -2351,6 +2352,7 @@ public class MindcraftiMcpController {
         AuthenticatedUser teacher = requireTeacher(arguments, auth);
         WorkbookContextSnapshot fresh=prepareWorkbookContext(arguments,auth,completedReferenceForHomework,false);
         requireFreshWorkbookToken(fresh.context(),required(arguments,"contextToken"));
+        if(!completedReferenceForHomework)WorkbookDraftValidation.requireMinimumTasks(required(arguments,"lessonJson"));
         return renderVerifiedWorkbook(arguments,teacher,fresh.lesson());
     }
 

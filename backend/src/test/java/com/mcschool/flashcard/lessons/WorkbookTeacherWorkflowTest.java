@@ -168,6 +168,18 @@ class WorkbookTeacherWorkflowTest {
     }
 
     @Test
+    void connectorWorkbookWithFewerThanEighteenTasksIsRejectedBeforeQueueing() {
+        var jobs=mock(WorkbookGenerationJobService.class);
+        controller.setWorkbookJobs(jobs);
+        String token=contextToken();
+        Map<String,Object> reply=call(a,"generate_lesson_workbook_draft",Map.of("eventId","lesson-a","idempotencyKey","too-few",
+                "lessonJson",preparedJson(3),"contextToken",token));
+        assertThat(reply).containsKey("error");
+        assertThat(String.valueOf(reply)).contains("at least 18");
+        verify(jobs,never()).enqueue(any(),any(),anyString(),anyString(),anyMap());
+    }
+
+    @Test
     void missingChatGptLessonJsonNeverQueuesServerAiGeneration() {
         var jobs=mock(WorkbookGenerationJobService.class);
         controller.setWorkbookJobs(jobs);
@@ -430,8 +442,14 @@ class WorkbookTeacherWorkflowTest {
     }
 
     private String preparedJson() {
+        return preparedJson(WorkbookDraftValidation.MIN_WORKBOOK_TASKS);
+    }
+
+    private String preparedJson(int tasks) {
+        List<Map<String,Object>> exercises=new java.util.ArrayList<>();
+        for(int i=1;i<=tasks;i++)exercises.add(Map.of("type","exercise","number",i,"title","Expand"));
         return json.writeValueAsString(Map.of("meta",Map.of("school","MINDCRAFTI SCHOOL","durationMinutes",60),
-                "workbookPages",List.of(Map.of("title","Solve","blocks",List.of(Map.of("type","exercise","title","Expand")))),
+                "workbookPages",List.of(Map.of("title","Solve","blocks",exercises)),
                 "teacherPages",List.of(Map.of("title","Answers","blocks",List.of(Map.of("type","solutions","items",List.of())))),
                 "qa",Map.of("algebra",List.of(Map.of("kind","equivalence","expression","(x+3)^2","answer","x^2+6*x+9")))));
     }
