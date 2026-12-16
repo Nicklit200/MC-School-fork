@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, request } from '../../api/client';
+import { api, request, requestBlob } from '../../api/client';
 import type { Homework } from '../../api/types';
 import { useI18n } from '../../i18n/I18nContext';
 import type { ServerLessonPoint } from './skillsOverview';
 import {
-  buildSections, fromServerTimeline, homeworkOnTime, lessonPoints, masteryAtMonthEnd, monthCalendar, monthKey, overallPercent,
+  buildSections, dayKey, fromServerTimeline, homeworkOnTime, lessonPoints, masteryAtMonthEnd, monthCalendar, monthKey, overallPercent,
   relevantSkills, schoolYearMonths, skillsTouchedInMonth, tone, MASTERED_FROM,
   type BoardData, type HistoryEntry, type Mastery,
 } from './skillsOverview';
@@ -54,6 +54,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
   const [lessonId, setLessonId] = useState<string | null>(null);
   // The standalone page fills exactly the space left under the cabinet's top bar.
   const navigate = useNavigate();
+  const [homeworkId, setHomeworkId] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const fit = () => {
@@ -148,6 +149,13 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
   const names = de ? MONTHS_DE : MONTHS_RU, full = de ? FULL_DE : FULL_RU;
   const monthIndex = Number(month.slice(5)) - 1;
   const delta = (value: number | null) => value == null ? '' : `${value >= 0 ? '+' : ''}${value} ${t('к прошлому', 'zum Vormonat')}`;
+  // The homework under the calendar: the tapped day, else the latest one of the month that has started.
+  const monthHomeworks = (data?.homeworks ?? []).filter(hw => hw.startDate.slice(0, 7) === month)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const todayKey = dayKey(new Date());
+  const shownHomework = monthHomeworks.find(hw => hw.id === homeworkId)
+    ?? [...monthHomeworks].reverse().find(hw => hw.startDate.slice(0, 10) <= todayKey) ?? monthHomeworks[0] ?? null;
+  const shownHomeworkId = shownHomework?.id ?? null;
   const point = view?.points.find(item => item.lessonId === lessonId) ?? view?.points[view.points.length - 1] ?? null;
 
   return <div ref={root} className={fixedStudentId ? 'skills-ov skills-ov--embedded' : 'skills-ov'}>
@@ -259,19 +267,16 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
               const inner = <b data-mark={cell.homework ?? undefined}>{cell.day}</b>;
               return cell.homeworkId && student
                 ? <span key={at} role="cell"><button type="button" className="skills-ov__cal-day" data-lesson={cell.lesson || undefined} data-today={cell.today || undefined}
-                    aria-label={`${label}. ${t('Открыть домашку', 'Hausaufgabe öffnen')}`} title={t('Открыть домашку', 'Hausaufgabe öffnen')}
-                    onClick={() => navigate(`/teacher/students/${student.id}/homeworks/${cell.homeworkId}?section=preview`)}>{inner}</button></span>
+                    aria-label={`${label}. ${t('Показать домашку', 'Hausaufgabe zeigen')}`} title={label}
+                    aria-pressed={cell.homeworkId === shownHomeworkId} onClick={() => setHomeworkId(cell.homeworkId)}>{inner}</button></span>
                 : <span key={at} role="cell" className="skills-ov__cal-day" data-lesson={cell.lesson || undefined} data-today={cell.today || undefined} aria-label={label}>{inner}</span>;
             })}
           </div>)}
         </div>
-        <ul className="skills-ov__cal-legend">
-          <li><b className="skills-ov__cal-lesson" />{t('оранжевая обводка: был или будет урок', 'oranger Rand: Unterricht')}</li>
-          <li><i data-mark="onTime" />{HOMEWORK_LABEL.onTime[de ? 1 : 0]}</li>
-          <li><i data-mark="late" />{HOMEWORK_LABEL.late[de ? 1 : 0]}</li>
-          <li><i data-mark="pending" />{HOMEWORK_LABEL.pending[de ? 1 : 0]}</li>
-          <li className="skills-ov__cal-hint">{t('Нажмите на закрашенный день, чтобы открыть домашку.', 'Farbigen Tag antippen, um die Hausaufgabe zu öffnen.')}</li>
-        </ul>
+        {shownHomework && student
+          ? <HomeworkPeek key={shownHomework.id} homework={shownHomework} de={de}
+              onOpen={() => navigate(`/teacher/students/${student.id}/homeworks/${shownHomework.id}?section=preview`)} />
+          : <p className="skills-ov__peek-empty">{t('В этом месяце домашек нет.', 'In diesem Monat gibt es keine Hausaufgaben.')}</p>}
       </aside>
     </div>}
   </div>;
@@ -291,6 +296,56 @@ function Chips({ items, max }: { items: { id: string; title: string; level: stri
     {items.slice(0, max).map(item => <span key={item.id} className="skills-ov__chip"><i data-level={item.level} />{item.title}</span>)}
     {items.length > max && <span className="skills-ov__chip">+{items.length - max}</span>}
   </div>;
+}
+
+const PEEK_PAGES = 6;
+
+/** Page images of one homework: the pupil's handed-in pages when there are any, else the worksheet. */
+function HomeworkPeek({ homework, de, onOpen }: { homework: Homework; de: boolean; onOpen: () => void }) {
+  const t = (ru: string, german: string) => de ? german : ru;
+  const [pages, setPages] = useState<string[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const made: string[] = [];
+    const sheet = homework.worksheetPageCount ?? 0;
+    const load = async () => {
+      if (!homework.hasWorksheet || !sheet) return [] as Blob[];
+      if (homework.submitted) {
+        const { pageCount } = await request<{ pageCount: number }>('GET', `/homeworks/${homework.id}/submission/page-count`);
+        const first = pageCount > sheet ? sheet : 0;
+        const indexes = Array.from({ length: Math.min(PEEK_PAGES, Math.max(0, pageCount - first)) }, (_, at) => first + at);
+        return Promise.all(indexes.map(at => requestBlob(`/homeworks/${homework.id}/submission/pages/${at}`)));
+      }
+      return Promise.all(Array.from({ length: Math.min(PEEK_PAGES, sheet) }, (_, at) => api.homeworks.worksheetPage(homework.id, at)));
+    };
+    load().then(blobs => {
+      if (!alive) return;
+      blobs.forEach(blob => made.push(URL.createObjectURL(blob)));
+      setPages([...made]);
+    }).catch(() => alive && setFailed(true));
+    return () => { alive = false; made.forEach(url => URL.revokeObjectURL(url)); };
+  }, [homework.id, homework.hasWorksheet, homework.submitted, homework.worksheetPageCount]);
+
+  const mark = homework.submitted ? (homework.submittedLate ? 'late' : 'onTime') : homework.overdue ? 'late' : 'pending';
+  const state = homework.submitted
+    ? (homework.submittedLate ? t('сдана не вовремя', 'zu spät abgegeben') : t('сдана вовремя', 'pünktlich abgegeben'))
+    : homework.overdue ? t('не сдана', 'nicht abgegeben') : t('задана, срок ещё не вышел', 'offen, Frist läuft');
+  const date = new Date(`${homework.startDate.slice(0, 10)}T12:00:00`).toLocaleDateString(de ? 'de-DE' : 'ru-RU', { day: 'numeric', month: 'long' });
+  return <section className="skills-ov__peek" aria-label={t('Домашка выбранного дня', 'Hausaufgabe des gewählten Tages')}>
+    <div className="skills-ov__peek-head">
+      <p><strong>{date}</strong><span data-mark={mark}>{state}</span></p>
+      <button type="button" onClick={onOpen}>{t('Открыть', 'Öffnen')}</button>
+    </div>
+    <div className="skills-ov__peek-pages">
+      {failed ? <p>{t('Не удалось загрузить страницы.', 'Seiten konnten nicht geladen werden.')}</p>
+        : pages == null ? <p>{t('Загружаем…', 'Laden…')}</p>
+        : pages.length === 0 ? <p>{homework.totalCards > 0
+            ? t(`В этой домашке только карточки: ${homework.totalCards}.`, `Diese Hausaufgabe besteht nur aus Karten: ${homework.totalCards}.`)
+            : t('У этой домашки нет страниц для просмотра.', 'Diese Hausaufgabe hat keine Seiten zur Ansicht.')}</p>
+        : pages.map((url, at) => <img key={url} src={url} alt={t(`Страница ${at + 1}`, `Seite ${at + 1}`)} />)}
+    </div>
+  </section>;
 }
 
 function LessonChart({ points, selected, onSelect, locale }: {

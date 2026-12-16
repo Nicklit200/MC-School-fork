@@ -145,3 +145,20 @@ button.skills-ov__cal-day:focus-visible { outline:2px solid #ff6a00; outline-off
 .skills-ov__cal-legend i { width:12px; height:12px; }
 .skills-ov .skills-ov__cal-legend [data-mark="late"] { background:#ffb347; box-shadow:none; }
 .skills-ov__cal-lesson { width:10px; height:10px; margin:0 1px; background:#fff; box-shadow:0 0 0 2px #ff6a00; }
+
+/* Calendar, third take: grey for homework that is still open, no mark for today, the homework itself below. */
+.skills-ov__cal-day b[data-mark="pending"] { background:#aeaeb2; color:#fff; }
+.skills-ov__cal-day[data-today] b { text-decoration:none; font-weight:800; }
+button.skills-ov__cal-day[aria-pressed="true"] { background:#ececf0; }
+.skills-ov__peek { flex:1; min-height:0; display:flex; flex-direction:column; gap:8px; padding-top:10px; border-top:.5px solid rgba(0,0,0,.1); }
+.skills-ov__peek-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.skills-ov__peek-head p { margin:0; display:flex; flex-direction:column; gap:1px; min-width:0; font-size:14px; }
+.skills-ov__peek-head span { font-size:12px; font-weight:600; background:none !important; box-shadow:none !important; }
+.skills-ov__peek-head span[data-mark="onTime"] { color:#1a7f37; }
+.skills-ov__peek-head span[data-mark="late"] { color:#c24e00; }
+.skills-ov__peek-head span[data-mark="pending"] { color:#6e6e73; }
+.skills-ov__peek-head button { flex:none; border:0; border-radius:999px; padding:7px 14px; background:#fff1e6; color:#c24e00; font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+.skills-ov__peek-pages { flex:1; min-height:120px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; border-radius:12px; background:#f2f2f7; padding:8px; }
+.skills-ov__peek-pages img { display:block; width:100%; height:auto; border-radius:6px; background:#fff; box-shadow:0 0 0 .5px rgba(0,0,0,.12); }
+.skills-ov__peek-pages p, .skills-ov__peek-empty { margin:auto; padding:12px; text-align:center; font-size:13px; color:#6e6e73; }
+@media (max-width:999px) { .skills-ov__peek-pages { max-height:70vh; } }
