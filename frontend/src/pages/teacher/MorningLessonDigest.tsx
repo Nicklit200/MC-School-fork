@@ -144,13 +144,16 @@ function HomeworkIssueCard({issue, de, index, total, onNavigate}: {
   </article>;
 }
 
-export function MorningDifficulties({raw, de}: {raw: string | null | undefined; de: boolean}) {
+export function MorningDifficulties({raw, de, compact = false}: {raw: string | null | undefined; de: boolean; compact?: boolean}) {
   const issues = getIssues(raw);
   // Store the source with the index so a new lesson's results always start at error 1.
   const [selection, setSelection] = useState<{raw: string | null | undefined; index: number}>({raw, index: 0});
   if (issues === null) return <p className="muted morning-difficulties-pending">{de
     ? 'Die wichtigsten nachweisbaren Hausaufgabenfehler folgen nach der morgendlichen Prüfung.'
     : 'Главные ошибки из проверенной домашки появятся после утренней подготовки.'}</p>;
+  if (!issues.length && compact) return <p className="muted morning-difficulties-none" title={de
+    ? 'Das bedeutet nicht, dass alles korrekt ist.' : 'Это не означает, что вся домашка решена верно.'}>
+    {de ? 'Keine belegten Fehler zur Besprechung.' : 'Подтверждённых ошибок для разбора нет.'}</p>;
   if (!issues.length) return <div className="morning-digest-neutral">
     <strong>{de ? 'Belegte Fehler zur Besprechung: 0' : 'Подтверждённых ошибок для разбора: 0'}</strong>
     <p>{de ? 'Für diese Abgaben sind keine zuverlässig belegten Fehler erfasst. Das bedeutet nicht, dass alles korrekt ist.'

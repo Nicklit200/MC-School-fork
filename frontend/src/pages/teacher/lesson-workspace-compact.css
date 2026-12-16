@@ -645,3 +645,60 @@
 .workbook-generator__count small { font-weight:400; }
 .workbook-generator__actions { display:flex; justify-content:flex-end; }
 .workbook-generator__actions .btn { width:auto; }
+
+/* Owner's lesson page v2: heading with start button, compact homework, one workbooks table. */
+.teacher-shell .lesson-workspace--v2 .workspace-heading-row { align-items:center; gap:12px; }
+.teacher-shell .lesson-workspace--v2 .workspace-heading-start { flex:none; margin-left:auto; }
+.teacher-shell .lesson-workspace--v2 .workspace-heading-start .btn,
+.teacher-shell .lesson-workspace--v2 .workspace-heading-start .online-class-start { width:auto; margin:0; }
+.teacher-shell .lesson-workspace--v2 .workspace-info-grid { align-items:start; }
+.teacher-shell .lesson-workspace--v2 .post-homework-job-status { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px;
+  margin-top:10px !important; padding:10px 12px !important; border:0 !important; border-radius:12px !important; background:var(--teacher-raised, #f5f5f7); }
+.teacher-shell .lesson-workspace--v2 .post-homework-job-status p { margin:0 !important; font-size:13px; color:var(--muted, #6b6b70); }
+.teacher-shell .lesson-workspace--v2 .post-homework-job-status .btn { width:auto; margin-left:auto; }
+.teacher-shell .lesson-workspace--v2 .morning-difficulties-none { margin:0; font-size:13px; }
+
+.teacher-shell .lesson-workspace--v2 .workbooks-card .workspace-card-heading { display:flex; align-items:center; gap:12px; margin-bottom:6px; }
+.teacher-shell .lesson-workspace--v2 .workbooks-card .workspace-card-heading h2 { flex:1; margin:0; }
+.teacher-shell .lesson-workspace--v2 .workbooks-card .workbook-generator { margin:0; padding:0; border:0; justify-content:flex-end; }
+.teacher-shell .lesson-workspace--v2 .workbooks-table { display:flex; flex-direction:column; }
+.teacher-shell .lesson-workspace--v2 .workspace-personal--rows { display:contents; }
+.teacher-shell .lesson-workspace--v2 .workbooks-row { display:grid; grid-template-columns:minmax(140px, 1fr) 2fr; gap:12px; align-items:center;
+  padding:12px 4px; border-top:1px solid var(--border, #eceef2); }
+.teacher-shell .lesson-workspace--v2 .workbooks-row--head { padding:6px 4px; border-top:0; font-size:12px; color:var(--muted, #6b6b70); }
+.teacher-shell .lesson-workspace--v2 .workbooks-who { display:flex; align-items:center; gap:8px; min-width:0; }
+.teacher-shell .lesson-workspace--v2 .workbooks-who strong { font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.teacher-shell .lesson-workspace--v2 .workbooks-who small { font-size:12px; color:var(--muted, #6b6b70); }
+.teacher-shell .lesson-workspace--v2 .workbooks-file { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.teacher-shell .lesson-workspace--v2 .workbooks-file .btn { width:auto; min-height:34px !important; padding:6px 12px !important; font-size:13px; }
+.teacher-shell .lesson-workspace--v2 .workbooks-none { font-size:13px; color:var(--muted, #6b6b70); min-width:72px; }
+.teacher-shell .lesson-workspace--v2 .workbooks-note { margin:8px 4px 0; font-size:13px; }
+@media (max-width:700px) {
+  .teacher-shell .lesson-workspace--v2 .workbooks-row { grid-template-columns:1fr; }
+  .teacher-shell .lesson-workspace--v2 .workbooks-who { grid-column:1 / -1; }
+  .teacher-shell .lesson-workspace--v2 .workbooks-row--head > span:first-child { display:none; }
+}
+
+/* v2 top bar in the style of the pupil overview: one line, grey pills, no big heading. */
+.teacher-shell .lesson-workspace--v2 .lesson-topbar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 14px; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar > .teacher-page-heading { display:flex; align-items:baseline; gap:12px; flex:1 1 auto; min-width:0; margin:0; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar > .teacher-page-heading h1 { margin:0; font-size:20px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar > .teacher-page-heading p { margin:0; font-size:14px; color:var(--muted, #6b6b70); white-space:nowrap; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar__back { display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:999px;
+  background:#e5e5ea; color:var(--text, #1c1c1e); font-size:18px; text-decoration:none; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workbook-generator { margin:0; padding:0; border:0; flex-wrap:nowrap; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workbook-generator > .btn,
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workspace-heading-start .btn { min-height:40px; padding:8px 18px; border-radius:999px; font-size:14px; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workbook-generator > .btn { background:#e5e5ea; border:0; color:var(--text, #1c1c1e); }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workspace-heading-start { margin-left:0; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workspace-heading-start .btn { background:#fde7d6; border:0; color:#c2410c; box-shadow:none; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workspace-more .teacher-more-btn { width:40px; height:40px; border-radius:999px; background:#e5e5ea; }
+.teacher-shell .lesson-workspace--v2 .workspace-card { border:0; border-radius:20px; box-shadow:0 0 0 .5px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.04); }
+.teacher-shell .lesson-workspace--v2 .workbooks-row { grid-template-columns:minmax(140px, 1fr) 2fr; }
+.teacher-shell .lesson-workspace--v2 .workbooks-row:first-child { border-top:0; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workspace-heading-start .btn { background:#fde7d6 !important; color:#c2410c !important; }
+.teacher-shell .lesson-workspace--v2 .workspace-card { padding:20px 22px; }
+.teacher-shell .lesson-workspace--v2 .workspace-card .workspace-card-heading > span { display:none; }
+.teacher-shell .lesson-workspace--v2 .workspace-card .workspace-card-heading h2 { font-size:19px; font-weight:700; }
+.teacher-shell .lesson-workspace--v2 .workbooks-row { grid-template-columns:minmax(120px, 220px) 1fr; padding-left:0; }
+.teacher-shell .lesson-workspace--v2 .workspace-materials > .workspace-card .workspace-card-heading h2 { font-size:19px; font-weight:700; }
