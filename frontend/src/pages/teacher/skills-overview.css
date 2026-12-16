@@ -167,3 +167,6 @@ button.skills-ov__cal-day[aria-pressed="true"] { background:#ececf0; }
 
 .skills-ov__calendar { overflow:hidden; }
 .skills-ov__peek-pages { min-height:0; }
+
+.skills-ov__carry { fill:#fff; stroke:#ff6a00; stroke-width:2; }
+.skills-ov__svg text.skills-ov__value--carry { fill:#8e8e93; font-weight:600; }

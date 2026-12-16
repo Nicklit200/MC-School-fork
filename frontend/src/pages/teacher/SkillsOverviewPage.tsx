@@ -118,8 +118,10 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
     const skills = relevantSkills(data.board, student.schoolType);
     const ids = skills.map(skill => skill.id);
     const sections = buildSections(data.board, skills, data.mastery);
-    const points = (data.timeline ? fromServerTimeline(data.timeline)
-      : lessonPoints(data.mastery, data.history, skills)).filter(item => monthKey(item.at) === month);
+    const allPoints = data.timeline ? fromServerTimeline(data.timeline) : lessonPoints(data.mastery, data.history, skills);
+    const points = allPoints.filter(item => monthKey(item.at) === month);
+    // The last known value before this month, so the line starts on the 1st instead of mid-month.
+    const carry = [...allPoints].reverse().find(item => monthKey(item.at) < month) ?? null;
     const future = month > year.current;
     const at = (key: string) => key > year.current ? null
       : key === year.current ? data.mastery : masteryAtMonthEnd(data.mastery, data.history, key);
@@ -141,7 +143,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
       .map(skill => ({ id: skill.id, title: skill.title, mastery: data.mastery[skill.id] }));
     const notStarted = sections.map(section => ({ id: section.id, title: section.title,
       count: section.skills.filter(skill => skill.mastery == null).length })).filter(item => item.count > 0);
-    return { skills, sections, points, programme, programmeDelta, homework, homeworkBefore,
+    return { skills, sections, points, carry, programme, programmeDelta, homework, homeworkBefore,
       plan, planned: planned.map(chip), touched: touched.map(chip), weak, notStarted,
       notStartedTotal: notStarted.reduce((sum, item) => sum + item.count, 0) };
   }, [data, student, month, year]);
@@ -206,10 +208,10 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
             <h2>{t('Прогресс по урокам', 'Fortschritt nach Unterricht')}</h2>
             {view.points.length > 0 && <span>{t('Нажмите на точку, чтобы увидеть урок', 'Punkt antippen, um die Stunde zu sehen')}</span>}
           </div>
-          {view.points.length === 0
+          {view.points.length === 0 && !view.carry
             ? <p className="skills-ov__empty">{t('В этом месяце нет уроков с оценёнными навыками.', 'In diesem Monat kein Unterricht mit bewerteten Kompetenzen.')}</p>
             : <>
-              <LessonChart points={view.points} month={month} selected={point?.lessonId ?? null} onSelect={setLessonId} locale={de ? 'de-DE' : 'ru-RU'} />
+              <LessonChart points={view.points} carry={view.carry} month={month} selected={point?.lessonId ?? null} onSelect={setLessonId} locale={de ? 'de-DE' : 'ru-RU'} />
               {point && <div className="skills-ov__lesson">
                 <strong>{new Date(point.at).toLocaleDateString(de ? 'de-DE' : 'ru-RU', { day: 'numeric', month: 'short', timeZone: 'Europe/Berlin' })}
                   {point.changes.length ? t(', поднялись:', ', gestiegen:') : t(': без изменений', ': keine Änderung')}</strong>
@@ -347,8 +349,10 @@ function HomeworkPeek({ homework, de, onOpen }: { homework: Homework; de: boolea
   </section>;
 }
 
-function LessonChart({ points, month, selected, onSelect, locale }: {
+function LessonChart({ points, carry, month, selected, onSelect, locale }: {
   points: { lessonId: string; title: string; at: string; percent: number }[];
+  /** The latest lesson before the month: drawn as the line's start on the 1st. */
+  carry: { at: string; percent: number } | null;
   /** The month on the axis, YYYY-MM: the line stops at the last lesson, the rest of the month stays empty. */
   month: string; selected: string | null; onSelect: (id: string) => void; locale: string;
 }) {
@@ -365,7 +369,7 @@ function LessonChart({ points, month, selected, onSelect, locale }: {
     return () => observer.disconnect();
   }, []);
   const left = 62, right = width - 28, top = 22, bottom = 118;
-  const max = Math.max(50, Math.ceil(Math.max(...points.map(point => point.percent)) / 25) * 25);
+  const max = Math.max(50, Math.ceil(Math.max(carry?.percent ?? 0, ...points.map(point => point.percent)) / 25) * 25);
   const lastDay = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate();
   const dayOf = (iso: string) => Number(dayKey(iso).slice(8));
   const xDay = (value: number) => left + (value - 1) * (right - left) / (lastDay - 1);
@@ -381,7 +385,13 @@ function LessonChart({ points, month, selected, onSelect, locale }: {
       <text x={left - 24} y={y(tick) + 4} textAnchor="end">{tick}%</text>
     </g>)}
     {ticks.map(tick => <text key={tick} x={xDay(tick)} y="140" textAnchor="middle">{tick} {short}</text>)}
-    <path d={points.map((point, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(point.percent).toFixed(1)}`).join(' ')} className="skills-ov__line" />
+    <path d={[...(carry ? [`M${xDay(1).toFixed(1)},${y(carry.percent).toFixed(1)}`] : []),
+      ...points.map((point, index) => `${index || carry ? 'L' : 'M'}${x(index).toFixed(1)},${y(point.percent).toFixed(1)}`)].join(' ')} className="skills-ov__line" />
+    {carry && <g aria-label={`${day(carry.at)}, ${carry.percent}%`}>
+      <circle cx={xDay(1)} cy={y(carry.percent)} r="3" className="skills-ov__carry" />
+      {(points.length === 0 || xDay(dayOf(points[0].at)) - xDay(1) > 40) &&
+        <text x={xDay(1)} y={Math.max(11, y(carry.percent) - 10)} textAnchor="middle" className="skills-ov__value skills-ov__value--carry">{carry.percent}%</text>}
+    </g>}
     {points.map((point, index) => {
       const active = point.lessonId === selected;
       return <g key={point.lessonId} role="button" tabIndex={0} aria-pressed={active}
