@@ -38,7 +38,13 @@ public class AiLessonPilotController {
             @RequestBody(required = false) Map<String, Object> body) {
         String prompt = body == null || body.get("prompt") == null ? null : String.valueOf(body.get("prompt"));
         Integer tasks = body != null && body.get("tasks") instanceof Number n ? n.intValue() : null;
-        return workbooks.createNow(caller, eventId, prompt, tasks);
+        java.util.List<java.util.UUID> studentIds = new java.util.ArrayList<>();
+        if (body != null && body.get("studentIds") instanceof java.util.List<?> ids)
+            for (Object id : ids) {
+                try { studentIds.add(java.util.UUID.fromString(String.valueOf(id))); }
+                catch (IllegalArgumentException ignored) { /* not a pupil id */ }
+            }
+        return workbooks.createNow(caller, eventId, prompt, tasks, studentIds);
     }
 
     @GetMapping("/status")

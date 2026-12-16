@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { aiPilotApi, type OwnerWorkbookStatus } from '../../api/aiPilot';
+import { api } from '../../api/client';
 
 export const MIN_TASKS = 18;
 const MAX_TASKS = 40;
@@ -32,6 +33,25 @@ export function WorkbookGeneratorButton({ eventId, de, onReady }: { eventId: str
   const dialog = useRef<HTMLDialogElement>(null);
   const [prompt, setPrompt] = useState('');
   const [tasks, setTasks] = useState(MIN_TASKS);
+  const [pupils, setPupils] = useState<Array<{ studentId: string; studentName: string }> | null>(null);
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+
+  /** Opens the window and loads who is in the lesson; everyone is chosen at first. */
+  function openDialog() {
+    dialog.current?.showModal();
+    void Promise.resolve().then(() => api.lessons.participants(eventId)).then(list => {
+      const rows = Array.isArray(list) ? list : [];
+      setPupils(rows);
+      setChosen(new Set(rows.map(row => row.studentId)));
+    }).catch(() => setPupils([]));
+  }
+  function toggle(id: string) {
+    setChosen(previous => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
   const [status, setStatus] = useState<OwnerWorkbookStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -65,7 +85,8 @@ export function WorkbookGeneratorButton({ eventId, de, onReady }: { eventId: str
     setError('');
     try {
       const count = Math.max(MIN_TASKS, Math.min(MAX_TASKS, Math.round(tasks) || MIN_TASKS));
-      const next = await aiPilotApi.generateWorkbook(eventId, { prompt: prompt.trim() || undefined, tasks: count });
+      const studentIds = pupils && pupils.length ? pupils.map(row => row.studentId).filter(id => chosen.has(id)) : undefined;
+      const next = await aiPilotApi.generateWorkbook(eventId, { prompt: prompt.trim() || undefined, tasks: count, studentIds });
       setStatus(next);
       dialog.current?.close();
     } catch (e) {
@@ -76,7 +97,7 @@ export function WorkbookGeneratorButton({ eventId, de, onReady }: { eventId: str
   }
 
   return <div className="workbook-generator">
-    <button type="button" className="btn btn--secondary" disabled={running} onClick={() => dialog.current?.showModal()}>
+    <button type="button" className="btn btn--secondary" disabled={running} onClick={openDialog}>
       {running ? (de ? 'Wird erstellt…' : 'Создаётся…') : (de ? 'Generieren' : 'Сгенерировать')}
     </button>
     {status && <span role="status" className="workspace-resource-hint">{generatorStatusText(status, de)}</span>}
@@ -91,6 +112,16 @@ export function WorkbookGeneratorButton({ eventId, de, onReady }: { eventId: str
         {de ? 'Jeder Schüler der Stunde bekommt ein eigenes Arbeitsheft mit Lösungen, nach seinem Plan und den letzten Stunden.'
           : 'Каждый ученик урока получит свою тетрадь с решениями, по его плану и прошлым урокам.'}
       </p>
+      {pupils && pupils.length > 0 && <fieldset className="workbook-generator__pupils">
+        <legend>{de ? 'Für wen' : 'Кому создать'}</legend>
+        {pupils.length > 1 && <button type="button" className="workbook-generator__all"
+          onClick={() => setChosen(chosen.size === pupils.length ? new Set() : new Set(pupils.map(row => row.studentId)))}>
+          {chosen.size === pupils.length ? (de ? 'Keinen' : 'Снять всех') : (de ? 'Alle' : 'Выбрать всех')}</button>}
+        {pupils.map(row => <label key={row.studentId} className="workbook-generator__pupil">
+          <input type="checkbox" checked={chosen.has(row.studentId)} onChange={() => toggle(row.studentId)} />
+          <span>{row.studentName}</span>
+        </label>)}
+      </fieldset>}
       <label className="workbook-generator__field">
         <span>{de ? 'Prompt (optional)' : 'Промт (необязательно)'}</span>
         <textarea className="input" rows={6} maxLength={4000} value={prompt} onChange={e => setPrompt(e.target.value)}
@@ -104,7 +135,7 @@ export function WorkbookGeneratorButton({ eventId, de, onReady }: { eventId: str
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="workbook-generator__actions">
-        <button type="button" className="btn" disabled={busy} onClick={() => void start()}>
+        <button type="button" className="btn" disabled={busy || (pupils !== null && pupils.length > 0 && chosen.size === 0)} onClick={() => void start()}>
           {busy ? (de ? 'Wird gestartet…' : 'Запускаем…') : (de ? 'Erstellen' : 'Создать')}
         </button>
       </div>
