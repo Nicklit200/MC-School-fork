@@ -209,7 +209,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
           {view.points.length === 0
             ? <p className="skills-ov__empty">{t('В этом месяце нет уроков с оценёнными навыками.', 'In diesem Monat kein Unterricht mit bewerteten Kompetenzen.')}</p>
             : <>
-              <LessonChart points={view.points} selected={point?.lessonId ?? null} onSelect={setLessonId} locale={de ? 'de-DE' : 'ru-RU'} />
+              <LessonChart points={view.points} month={month} selected={point?.lessonId ?? null} onSelect={setLessonId} locale={de ? 'de-DE' : 'ru-RU'} />
               {point && <div className="skills-ov__lesson">
                 <strong>{new Date(point.at).toLocaleDateString(de ? 'de-DE' : 'ru-RU', { day: 'numeric', month: 'short', timeZone: 'Europe/Berlin' })}
                   {point.changes.length ? t(', поднялись:', ', gestiegen:') : t(': без изменений', ': keine Änderung')}</strong>
@@ -255,7 +255,6 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
       </div>
 
       <aside className="skills-ov__card skills-ov__calendar">
-        <div className="skills-ov__card-head"><h2>{t('Календарь', 'Kalender')}: {(de ? FULL_DE : FULL_RU)[Number(month.slice(5)) - 1]}</h2></div>
         <div className="skills-ov__cal" role="table" aria-label={t('Уроки и домашка по дням', 'Unterricht und Hausaufgaben nach Tagen')}>
           <div className="skills-ov__cal-week skills-ov__cal-week--head" role="row">
             {(de ? ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']).map(name => <span key={name} role="columnheader">{name}</span>)}
@@ -348,9 +347,10 @@ function HomeworkPeek({ homework, de, onOpen }: { homework: Homework; de: boolea
   </section>;
 }
 
-function LessonChart({ points, selected, onSelect, locale }: {
+function LessonChart({ points, month, selected, onSelect, locale }: {
   points: { lessonId: string; title: string; at: string; percent: number }[];
-  selected: string | null; onSelect: (id: string) => void; locale: string;
+  /** The month on the axis, YYYY-MM: the line stops at the last lesson, the rest of the month stays empty. */
+  month: string; selected: string | null; onSelect: (id: string) => void; locale: string;
 }) {
   const frame = useRef<SVGSVGElement>(null);
   const [width, setWidth] = useState(900);
@@ -366,16 +366,21 @@ function LessonChart({ points, selected, onSelect, locale }: {
   }, []);
   const left = 62, right = width - 28, top = 22, bottom = 118;
   const max = Math.max(50, Math.ceil(Math.max(...points.map(point => point.percent)) / 25) * 25);
-  const x = (index: number) => points.length === 1 ? (left + right) / 2 : left + index * (right - left) / (points.length - 1);
+  const lastDay = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate();
+  const dayOf = (iso: string) => Number(dayKey(iso).slice(8));
+  const xDay = (value: number) => left + (value - 1) * (right - left) / (lastDay - 1);
+  const x = (index: number) => xDay(dayOf(points[index].at));
+  const ticks = [1, 8, 15, 22, lastDay];
+  const short = new Date(Date.UTC(2020, Number(month.slice(5)) - 1, 1)).toLocaleDateString(locale, { month: 'short', timeZone: 'UTC' });
   const y = (value: number) => bottom - value / max * (bottom - top);
   const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'Europe/Berlin' });
-  const labelEvery = Math.ceil(points.length / Math.max(2, Math.floor(width / 110)));
   return <svg ref={frame} className="skills-ov__svg" viewBox={`0 0 ${width} 146`} preserveAspectRatio="xMidYMid meet" role="group"
     aria-label={locale.startsWith('de') ? 'Fortschritt nach Unterricht' : 'Прогресс по урокам'}>
     {[0, max / 2, max].map(tick => <g key={tick}>
       <line x1={left} x2={right} y1={y(tick)} y2={y(tick)} className="skills-ov__gridline" />
       <text x={left - 24} y={y(tick) + 4} textAnchor="end">{tick}%</text>
     </g>)}
+    {ticks.map(tick => <text key={tick} x={xDay(tick)} y="140" textAnchor="middle">{tick} {short}</text>)}
     <path d={points.map((point, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(point.percent).toFixed(1)}`).join(' ')} className="skills-ov__line" />
     {points.map((point, index) => {
       const active = point.lessonId === selected;
@@ -387,7 +392,6 @@ function LessonChart({ points, selected, onSelect, locale }: {
         <circle cx={x(index)} cy={y(point.percent)} r="16" className="skills-ov__hit" />
         <circle cx={x(index)} cy={y(point.percent)} r={active ? 6 : 4} className="skills-ov__dot" />
         <text x={x(index)} y={Math.max(11, y(point.percent) - 10)} textAnchor="middle" className="skills-ov__value">{point.percent}%</text>
-        {index % labelEvery === 0 && <text x={x(index)} y="140" textAnchor="middle">{day(point.at)}</text>}
       </g>;
     })}
   </svg>;
