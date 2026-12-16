@@ -729,3 +729,10 @@
 .workbook-generator__pupil { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; background:#f2f2f7; font-size:14px; cursor:pointer; }
 .workbook-generator__pupil input { margin:0; accent-color:#ea580c; }
 .workbook-generator__all { padding:6px 12px; border:0; border-radius:999px; background:transparent; color:#c2410c; font:inherit; font-size:13px; cursor:pointer; }
+/* Remove-pupil minus sits at the right end of each workbook row. */
+.teacher-shell .lesson-workspace--v2 .workbooks-row { grid-template-columns:minmax(120px, 220px) 1fr auto; }
+.teacher-shell .lesson-workspace--v2 .workbooks-remove { justify-self:end; display:flex; }
+.teacher-shell .lesson-workspace--v2 .workbooks-remove:empty { display:none; }
+@media (max-width: 700px) {
+  .teacher-shell .lesson-workspace--v2 .workbooks-row { grid-template-columns:minmax(90px, 140px) 1fr auto; }
+}
