@@ -127,3 +127,21 @@
 .skills-ov__cal-legend { list-style:none; margin:auto 0 0; padding:10px 0 0; border-top:.5px solid rgba(0,0,0,.1); display:grid; gap:6px; font-size:12px; color:#48484d; }
 .skills-ov__cal-legend li { display:flex; align-items:center; gap:8px; }
 .skills-ov__cal-lesson { width:14px; height:14px; border-radius:50%; flex:none; margin:0 -3.5px; }
+
+button.skills-ov__cal-day { width:100%; border:0; background:none; font:inherit; cursor:pointer; border-radius:10px; }
+button.skills-ov__cal-day:hover { background:#f2f2f7; }
+button.skills-ov__cal-day:focus-visible { outline:2px solid #ff6a00; outline-offset:1px; }
+.skills-ov__cal-hint { color:#6e6e73; }
+
+/* Calendar, second take: the day circle is filled by the homework state, a lesson adds an orange ring. */
+.skills-ov__cal-day { min-height:36px; padding:4px 0; justify-content:center; }
+.skills-ov__cal-day[data-lesson] b { background:none; color:#1d1d1f; box-shadow:0 0 0 2px #fff, 0 0 0 4px #ff6a00; }
+.skills-ov__cal-day b[data-mark="onTime"] { background:#2e9e4f; color:#fff; }
+.skills-ov__cal-day b[data-mark="late"] { background:#ffb347; color:#1d1d1f; box-shadow:none; }
+.skills-ov__cal-day b[data-mark="pending"] { background:#1d1d1f; color:#fff; }
+.skills-ov__cal-day[data-lesson] b[data-mark] { box-shadow:0 0 0 2px #fff, 0 0 0 4px #ff6a00; }
+.skills-ov__cal-day[data-today] b { box-shadow:none; text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:3px; }
+.skills-ov__cal-day[data-today][data-lesson] b { box-shadow:0 0 0 2px #fff, 0 0 0 4px #ff6a00; }
+.skills-ov__cal-legend i { width:12px; height:12px; }
+.skills-ov .skills-ov__cal-legend [data-mark="late"] { background:#ffb347; box-shadow:none; }
+.skills-ov__cal-lesson { width:10px; height:10px; margin:0 1px; background:#fff; box-shadow:0 0 0 2px #ff6a00; }

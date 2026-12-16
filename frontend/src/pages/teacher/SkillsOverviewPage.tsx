@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api, request } from '../../api/client';
 import type { Homework } from '../../api/types';
 import { useI18n } from '../../i18n/I18nContext';
@@ -52,6 +53,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
   const [month, setMonth] = useState(year.current);
   const [lessonId, setLessonId] = useState<string | null>(null);
   // The standalone page fills exactly the space left under the cabinet's top bar.
+  const navigate = useNavigate();
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const fit = () => {
@@ -251,19 +253,24 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
             {(de ? ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']).map(name => <span key={name} role="columnheader">{name}</span>)}
           </div>
           {monthCalendar(month, data!.lessonStarts, data!.homeworks, new Date()).map((week, index) => <div key={index} className="skills-ov__cal-week" role="row">
-            {week.map((cell, at) => cell
-              ? <span key={at} role="cell" className="skills-ov__cal-day" data-lesson={cell.lesson || undefined} data-today={cell.today || undefined}
-                  aria-label={[String(cell.day), cell.lesson ? t('урок', 'Unterricht') : '', cell.homework ? HOMEWORK_LABEL[cell.homework][de ? 1 : 0] : ''].filter(Boolean).join(', ')}>
-                  <b>{cell.day}</b>{cell.homework && <i data-mark={cell.homework} />}
-                </span>
-              : <span key={at} role="cell" />)}
+            {week.map((cell, at) => {
+              if (!cell) return <span key={at} role="cell" />;
+              const label = [String(cell.day), cell.lesson ? t('урок', 'Unterricht') : '', cell.homework ? HOMEWORK_LABEL[cell.homework][de ? 1 : 0] : ''].filter(Boolean).join(', ');
+              const inner = <b data-mark={cell.homework ?? undefined}>{cell.day}</b>;
+              return cell.homeworkId && student
+                ? <span key={at} role="cell"><button type="button" className="skills-ov__cal-day" data-lesson={cell.lesson || undefined} data-today={cell.today || undefined}
+                    aria-label={`${label}. ${t('Открыть домашку', 'Hausaufgabe öffnen')}`} title={t('Открыть домашку', 'Hausaufgabe öffnen')}
+                    onClick={() => navigate(`/teacher/students/${student.id}/homeworks/${cell.homeworkId}?section=preview`)}>{inner}</button></span>
+                : <span key={at} role="cell" className="skills-ov__cal-day" data-lesson={cell.lesson || undefined} data-today={cell.today || undefined} aria-label={label}>{inner}</span>;
+            })}
           </div>)}
         </div>
         <ul className="skills-ov__cal-legend">
-          <li><b className="skills-ov__cal-lesson" />{t('был или будет урок', 'Unterricht')}</li>
+          <li><b className="skills-ov__cal-lesson" />{t('оранжевая обводка: был или будет урок', 'oranger Rand: Unterricht')}</li>
           <li><i data-mark="onTime" />{HOMEWORK_LABEL.onTime[de ? 1 : 0]}</li>
           <li><i data-mark="late" />{HOMEWORK_LABEL.late[de ? 1 : 0]}</li>
           <li><i data-mark="pending" />{HOMEWORK_LABEL.pending[de ? 1 : 0]}</li>
+          <li className="skills-ov__cal-hint">{t('Нажмите на закрашенный день, чтобы открыть домашку.', 'Farbigen Tag antippen, um die Hausaufgabe zu öffnen.')}</li>
         </ul>
       </aside>
     </div>}

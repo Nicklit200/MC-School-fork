@@ -84,7 +84,7 @@ describe('skills overview calculations', () => {
 
   it('lays a month out from Monday with lesson days and the worst homework state per day', () => {
     const hw = (startDate: string, submitted: boolean, submittedLate: boolean, overdue: boolean) =>
-      ({ startDate, deadlineAt: `${startDate}T22:00:00Z`, submitted, submittedLate, overdue });
+      ({ id: `${startDate}-${overdue}`, startDate, deadlineAt: `${startDate}T22:00:00Z`, submitted, submittedLate, overdue });
     const weeks = monthCalendar('2026-12', ['2026-12-04T15:00:00Z'], [
       hw('2026-12-01', true, false, false), hw('2026-12-02', true, true, false),
       hw('2026-12-03', false, false, true), hw('2026-12-20', false, false, false),
@@ -94,7 +94,8 @@ describe('skills overview calculations', () => {
     expect(weeks[0][0]).toBeNull();
     const days = weeks.flat().filter(Boolean) as NonNullable<typeof weeks[0][0]>[];
     expect(days).toHaveLength(31);
-    expect(days[0].homework).toBe('late');
+    expect(days[0]).toMatchObject({ homework: 'late', homeworkId: '2026-12-01-true' });
+    expect(days[3].homeworkId).toBeNull();
     expect(days[1].homework).toBe('late');
     expect(days[2].homework).toBe('late');
     expect(days[3]).toMatchObject({ lesson: true, homework: null });
