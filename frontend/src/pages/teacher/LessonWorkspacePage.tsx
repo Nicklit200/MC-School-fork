@@ -161,15 +161,17 @@ export function LessonWorkspacePage() {
   }
 
   /** One cell of the workbooks table: open when there is a file, then add or replace. */
-  function compactFile(kind: 'workbook' | 'answers') {
-    const filename = kind === 'workbook' ? prep?.workbookFilename : prep?.answersFilename;
+  // Answers are made by the generator, so they are only opened here, never uploaded.
+  function compactFile() {
+    const filename = prep?.workbookFilename;
     return <div className="workbooks-file">
-      {filename ? <button type="button" className="btn btn--secondary" title={filename} disabled={busy} onClick={() => open(kind)}>{de ? 'Öffnen' : 'Открыть'}</button>
+      {filename ? <button type="button" className="btn btn--secondary" title={filename} disabled={busy} onClick={() => open('workbook')}>{de ? 'Öffnen' : 'Открыть'}</button>
         : <span className="workbooks-none">{de ? 'keine Datei' : 'нет файла'}</span>}
+      {prep?.answersFilename && <button type="button" className="btn btn--secondary" title={prep.answersFilename} disabled={busy}
+        onClick={() => open('answers')}>{de ? 'Lösungen' : 'Решения'}</button>}
       <label className="btn btn--secondary">{filename ? (de ? 'Ersetzen' : 'Заменить') : (de ? 'Hinzufügen' : 'Добавить')}
-        <input type="file" accept="application/pdf,.pdf" disabled={busy} hidden
-          aria-label={kind === 'answers' ? (de ? 'PDF-Lösungen hochladen' : 'Загрузить PDF решений') : (de ? 'Arbeitsheft hochladen' : 'Загрузить тетрадь')}
-          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void upload(kind, file); }} />
+        <input type="file" accept="application/pdf,.pdf" disabled={busy} hidden aria-label={de ? 'Arbeitsheft hochladen' : 'Загрузить тетрадь'}
+          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void upload('workbook', file); }} />
       </label>
     </div>;
   }
@@ -247,12 +249,10 @@ export function LessonWorkspacePage() {
         </div>
         <div className="workbooks-table" role="table" aria-label={de ? 'Arbeitshefte' : 'Рабочие тетради'}>
           <div className="workbooks-row workbooks-row--head" role="row"><span role="columnheader" />
-            <span role="columnheader">{de ? 'Arbeitsheft' : 'Тетрадь'}</span>
-            <span role="columnheader" title={de ? 'Nur für Lehrkräfte sichtbar' : 'Видно только преподавателю'}>{de ? 'Lösungen' : 'Решения'}</span></div>
+            <span role="columnheader">{de ? 'Arbeitsheft' : 'Тетрадь'}</span></div>
           <div className="workbooks-row" role="row">
             <div className="workbooks-who" role="rowheader"><strong>{de ? 'Gemeinsam' : 'Общая'}</strong><small>{de ? 'für alle' : 'для всех'}</small></div>
-            <div role="cell">{compactFile('workbook')}</div>
-            <div role="cell">{compactFile('answers')}</div>
+            <div role="cell">{compactFile()}</div>
           </div>
           <PersonalWorkbooksPanel key={workbooksKey} eventId={eventId} lesson={lesson} students={students} compact
             onChanged={refreshLessonParticipants} addRequest={addPupilRequest} />

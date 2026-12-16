@@ -663,7 +663,7 @@
 .teacher-shell .lesson-workspace--v2 .workbooks-card .workbook-generator { margin:0; padding:0; border:0; justify-content:flex-end; }
 .teacher-shell .lesson-workspace--v2 .workbooks-table { display:flex; flex-direction:column; }
 .teacher-shell .lesson-workspace--v2 .workspace-personal--rows { display:contents; }
-.teacher-shell .lesson-workspace--v2 .workbooks-row { display:grid; grid-template-columns:minmax(140px, 1.2fr) 1fr 1fr; gap:12px; align-items:center;
+.teacher-shell .lesson-workspace--v2 .workbooks-row { display:grid; grid-template-columns:minmax(140px, 1fr) 2fr; gap:12px; align-items:center;
   padding:12px 4px; border-top:1px solid var(--border, #eceef2); }
 .teacher-shell .lesson-workspace--v2 .workbooks-row--head { padding:6px 4px; border-top:0; font-size:12px; color:var(--muted, #6b6b70); }
 .teacher-shell .lesson-workspace--v2 .workbooks-who { display:flex; align-items:center; gap:8px; min-width:0; }
@@ -674,7 +674,7 @@
 .teacher-shell .lesson-workspace--v2 .workbooks-none { font-size:13px; color:var(--muted, #6b6b70); min-width:72px; }
 .teacher-shell .lesson-workspace--v2 .workbooks-note { margin:8px 4px 0; font-size:13px; }
 @media (max-width:700px) {
-  .teacher-shell .lesson-workspace--v2 .workbooks-row { grid-template-columns:1fr 1fr; }
+  .teacher-shell .lesson-workspace--v2 .workbooks-row { grid-template-columns:1fr; }
   .teacher-shell .lesson-workspace--v2 .workbooks-who { grid-column:1 / -1; }
   .teacher-shell .lesson-workspace--v2 .workbooks-row--head > span:first-child { display:none; }
 }

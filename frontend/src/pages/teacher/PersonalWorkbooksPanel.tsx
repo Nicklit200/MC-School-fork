@@ -186,20 +186,21 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
   }
 
 
-  const cell = (student: { studentId: string; studentName: string; hasWorkbook?: boolean; hasAnswers?: boolean; filename?: string | null; answersFilename?: string | null }, kind: 'workbook' | 'answers') => {
-    const has = kind === 'workbook' ? student.hasWorkbook : student.hasAnswers;
-    const filename = (kind === 'workbook' ? student.filename : student.answersFilename) || undefined;
-    return <div role="cell" key={kind}><div className="workbooks-file">
-      {has ? <button type="button" className="btn btn--secondary" title={filename} disabled={busy !== null}
-        onClick={() => void open(student.studentId, kind)}>{de ? 'Öffnen' : 'Открыть'}</button>
+  // One cell per pupil: the workbook, its generated answers to open, and replacing the workbook.
+  const cell = (student: { studentId: string; studentName: string; hasWorkbook?: boolean; hasAnswers?: boolean; filename?: string | null; answersFilename?: string | null }) =>
+    <div role="cell"><div className="workbooks-file">
+      {student.hasWorkbook ? <button type="button" className="btn btn--secondary" title={student.filename || undefined} disabled={busy !== null}
+        onClick={() => void open(student.studentId, 'workbook')}>{de ? 'Öffnen' : 'Открыть'}</button>
         : <span className="workbooks-none">{de ? 'keine Datei' : 'нет файла'}</span>}
-      <label className="btn btn--secondary">{has ? (de ? 'Ersetzen' : 'Заменить') : (de ? 'Hinzufügen' : 'Добавить')}
+      {student.hasAnswers && <button type="button" className="btn btn--secondary" title={student.answersFilename || undefined} disabled={busy !== null}
+        onClick={() => void open(student.studentId, 'answers')}>{de ? 'Lösungen' : 'Решения'}</button>}
+      <label className="btn btn--secondary">{student.hasWorkbook ? (de ? 'Ersetzen' : 'Заменить') : (de ? 'Hinzufügen' : 'Добавить')}
         <input type="file" accept="application/pdf,.pdf" hidden disabled={busy !== null}
-          aria-label={`${kind === 'workbook' ? (de ? 'Arbeitsblatt für' : 'Лист для') : (de ? 'Lösungen für' : 'Решения для')} ${student.studentName}`}
-          onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void upload(student.studentId, file, kind); }} />
+          aria-label={`${de ? 'Arbeitsblatt für' : 'Лист для'} ${student.studentName}`}
+          onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void upload(student.studentId, file, 'workbook'); }} />
       </label>
     </div></div>;
-  };
+
 
   return <section className={compact ? 'workspace-personal workspace-personal--rows' : 'workspace-personal'} aria-label={de ? 'Persönliche Arbeitshefte' : 'Личные рабочие тетради'}>
     {pdf.viewer}
@@ -239,7 +240,7 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
         {lesson && editable && rosterLoaded && chosen.has(student.studentId) && <RemoveLessonParticipantButton
           studentName={student.studentName} de={de} disabled={editingRoster || busy !== null}
           onRemove={() => editParticipants(() => api.lessons.removeParticipant(eventId, student.studentId))}/>}</div>
-      {cell(student, 'workbook')}{cell(student, 'answers')}
+      {cell(student)}
     </div>)}
     {!compact && value?.enabled && <>
       {!value.students.length && <p className="muted">{de ? 'Diesem Unterricht sind noch keine Schüler zugeordnet.' : 'К этому уроку ещё не привязаны ученики.'}</p>}
@@ -269,7 +270,7 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
       <div className="workbooks-who" role="rowheader"><strong>{student.studentName}</strong>
         {editable && <RemoveLessonParticipantButton studentName={student.studentName} de={de} disabled={editingRoster}
           onRemove={() => editParticipants(() => api.lessons.removeParticipant(eventId, student.studentId))}/>}</div>
-      <div role="cell" /><div role="cell" />
+      <div role="cell" />
     </div>)}
     {!compact && lesson && !value?.enabled && rosterLoaded && <div className="workspace-pupils">
       {roster.map(student => <section key={student.studentId} className="workspace-pupil-card"
