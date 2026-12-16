@@ -183,3 +183,18 @@ button.skills-ov__cal-day { border-radius:50%; aspect-ratio:1; width:auto; margi
 .skills-ov__peek-score .skills-ov__bar-track { grid-column:1 / -1; }
 
 .skills-ov--embedded .skills-ov__pupil { margin-right:auto; }
+
+/* Green look for mastered topics, one wide topics card, "plan" button. */
+.skills-ov__pair { grid-template-columns:minmax(0,1fr); }
+.skills-ov i[data-level="done"] { background:var(--ov-good-fill); }
+.skills-ov i[data-level="work"] { background:#bfe5c9; }
+.skills-ov__chip:has(i[data-level="done"]) { background:#e6f5ea; color:#14532d; }
+.skills-ov__known { margin-bottom:12px; padding:10px 12px; border-radius:14px; background:#e6f5ea; }
+.skills-ov__known p { margin-bottom:6px; font-size:14px; color:#14532d; }
+.skills-ov__known strong { font-size:20px; color:var(--ov-good); }
+.skills-ov__known .skills-ov__bar-track { height:8px; background:#cfe9d6; }
+.skills-ov__known .skills-ov__bar-track > div { background:var(--ov-good-fill); }
+.skills-ov__plan-btn { height:34px; padding:0 14px; border:0; border-radius:999px; background:var(--ov-good-fill); color:#fff; font:inherit;
+  font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; }
+.skills-ov__plan-btn:hover { background:var(--ov-good); }
+.skills-ov__card-head:has(.skills-ov__plan-btn) { align-items:center; }
