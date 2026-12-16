@@ -702,3 +702,4 @@
 .teacher-shell .lesson-workspace--v2 .workspace-card .workspace-card-heading h2 { font-size:19px; font-weight:700; }
 .teacher-shell .lesson-workspace--v2 .workbooks-row { grid-template-columns:minmax(120px, 220px) 1fr; padding-left:0; }
 .teacher-shell .lesson-workspace--v2 .workspace-materials > .workspace-card .workspace-card-heading h2 { font-size:19px; font-weight:700; }
+.teacher-shell .lesson-workspace--v2 .workbooks-row + .workspace-personal--rows .workbooks-row:first-child { border-top:1px solid var(--border, #eceef2); }

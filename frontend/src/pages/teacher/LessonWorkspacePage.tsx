@@ -161,6 +161,19 @@ export function LessonWorkspacePage() {
   }
 
   /** One cell of the workbooks table: open when there is a file, then add or replace. */
+  /** The shared workbook row: open it, or add or replace the PDF. Its answers are generated, not uploaded here. */
+  function sharedWorkbook() {
+    const filename = prep?.workbookFilename;
+    return <div className="workbooks-file">
+      {filename ? <button type="button" className="btn btn--secondary" title={filename} disabled={busy} onClick={() => open('workbook')}>{de ? 'Öffnen' : 'Открыть'}</button>
+        : <span className="workbooks-none">{de ? 'keine Datei' : 'нет файла'}</span>}
+      <label className="btn btn--secondary">{filename ? (de ? 'Ersetzen' : 'Заменить') : (de ? 'Hinzufügen' : 'Добавить')}
+        <input type="file" accept="application/pdf,.pdf" disabled={busy} hidden aria-label={de ? 'Arbeitsheft hochladen' : 'Загрузить тетрадь'}
+          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void upload('workbook', file); }} />
+      </label>
+    </div>;
+  }
+
   function openTranscript() {
     if (!prep) return;
     if(prep.transcriptFilename){open('transcript');return;}const url=URL.createObjectURL(new Blob([prep.sonioxTranscriptText || prep.transcriptText || ''],{type:'text/plain;charset=utf-8'}));window.open(url,'_blank','noopener,noreferrer');window.setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -231,9 +244,13 @@ export function LessonWorkspacePage() {
       </div>
       {newPage ? <div className="workspace-materials"><section className="panel workspace-card workbooks-card">
         <div className="workspace-card-heading"><span aria-hidden="true"><TeacherIcon name="workbook" /></span>
-          <h2>{de ? 'Arbeitshefte der Schüler' : 'Тетради учеников'}</h2>
+          <h2>{de ? 'Arbeitshefte' : 'Рабочие тетради'}</h2>
         </div>
         <div className="workbooks-table" role="table" aria-label={de ? 'Arbeitshefte der Schüler' : 'Тетради учеников'}>
+          <div className="workbooks-row" role="row">
+            <div className="workbooks-who" role="rowheader"><strong>{de ? 'Gemeinsam' : 'Общая'}</strong><small>{de ? 'für alle' : 'для всех'}</small></div>
+            <div role="cell">{sharedWorkbook()}</div>
+          </div>
           <PersonalWorkbooksPanel key={workbooksKey} eventId={eventId} lesson={lesson} students={students} compact
             onChanged={refreshLessonParticipants} addRequest={addPupilRequest} />
         </div>
