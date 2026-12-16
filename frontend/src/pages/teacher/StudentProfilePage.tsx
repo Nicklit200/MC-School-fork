@@ -7,6 +7,7 @@ import { askStudentUsername, studentUsernameError } from '../../lib/studentUsern
 import { StudentTopStats } from './StudentTopStats';
 import { useOptionalUser } from '../../auth/AuthContext';
 import { canPreviewBoard } from '../../features/online-classes/boardPreview';
+import { SkillsOverviewPage } from './SkillsOverviewPage';
 import { MorningWorkbookSwitch } from '../../features/morning-workbook/MorningWorkbookSwitch';
 
 export function StudentProfilePage() {
@@ -175,6 +176,7 @@ export function StudentProfilePage() {
       {tabs.map(([path, label]) => { const url = `${base}${path ? `/${path}` : ''}`; const active = location.pathname.replace(/\/$/, '') === url; return <button key={path} type="button" className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => navigate(url)}><span>{label}</span></button>; })}
     </nav>
     {overview ? loading ? <p className="muted">{tr('Загружаем данные ученика…', 'Laden…')}</p> : !error && student && <>
+      {lessonStats && <SkillsOverviewPage fixedStudentId={student.id} onOpenTree={() => navigate('/skills')} />}
       <MorningWorkbookSwitch studentId={student.id} language={language} />
       <LearningProfileCard student={student} language={language} onSaved={setStudent} />
     </> : <Outlet />}
