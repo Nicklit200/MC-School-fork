@@ -157,3 +157,20 @@ export function lessonPoints(current: Mastery, history: readonly HistoryEntry[],
 export function skillsTouchedInMonth(history: readonly HistoryEntry[], key: string): Set<string> {
   return new Set(history.filter(entry => monthKey(entry.updatedAt) === key).map(entry => entry.skillId));
 }
+
+/** One point of the server's lesson timeline, the same one the parent page draws. */
+export interface ServerLessonPoint {
+  lessonId: string; lessonTitle: string | null; endedAt: string; confirmedPercent: number | null;
+  changes: { skillId: string; skillTitle: string; previous: number | null; current: number }[];
+}
+
+/** The parents' timeline in the shape of the chart. Lessons before the first assessment are left out. */
+export function fromServerTimeline(points: readonly ServerLessonPoint[]): LessonPoint[] {
+  return points.filter(point => point.confirmedPercent != null).map(point => ({
+    lessonId: point.lessonId, title: point.lessonTitle ?? '', at: point.endedAt,
+    percent: Math.round(point.confirmedPercent ?? 0),
+    changes: point.changes.map(change => ({ skillId: change.skillId, title: change.skillTitle,
+      delta: change.current - (change.previous ?? 0) }))
+      .filter(change => change.delta > 0).sort((a, b) => b.delta - a.delta),
+  })).sort((a, b) => a.at.localeCompare(b.at));
+}

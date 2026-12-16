@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildSections, homeworkOnTime, lessonPoints, masteryAtMonthEnd, monthKey, overallPercent,
+  buildSections, fromServerTimeline, homeworkOnTime, lessonPoints, masteryAtMonthEnd, monthKey, overallPercent,
   relevantSkills, schoolYearMonths, tone, type BoardData, type HistoryEntry,
 } from './skillsOverview';
 
@@ -68,5 +68,17 @@ describe('skills overview calculations', () => {
     const points = lessonPoints({ a: 80, b: 70 }, history, skills);
     expect(points.map(point => [point.lessonId, point.percent])).toEqual([['L1', 20], ['L2', 70]]);
     expect(points[1].changes).toEqual([{ skillId: 'b', title: 'B', delta: 60 }, { skillId: 'a', title: 'A', delta: 40 }]);
+  });
+
+  it('draws the server timeline as is and keeps only skills that rose', () => {
+    const points = fromServerTimeline([
+      { lessonId: 'b', lessonTitle: 'B', endedAt: '2026-12-04T15:00:00Z', confirmedPercent: 18.4,
+        changes: [{ skillId: 's1', skillTitle: 'One', previous: null, current: 30 },
+          { skillId: 's2', skillTitle: 'Two', previous: 60, current: 40 }] },
+      { lessonId: 'a', lessonTitle: null, endedAt: '2026-11-27T15:00:00Z', confirmedPercent: 12, changes: [] },
+      { lessonId: 'z', lessonTitle: 'Z', endedAt: '2026-11-20T15:00:00Z', confirmedPercent: null, changes: [] },
+    ]);
+    expect(points.map(point => [point.lessonId, point.percent])).toEqual([['a', 12], ['b', 18]]);
+    expect(points[1].changes).toEqual([{ skillId: 's1', title: 'One', delta: 30 }]);
   });
 });
