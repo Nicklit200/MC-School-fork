@@ -101,7 +101,9 @@ public class OwnerSameDayWorkbookService {
     /** 09:00 Berlin and every minute afterwards, including newly scheduled lessons today. */
     @Scheduled(cron = "0 * * * * *", zone = "Europe/Berlin")
     public void scanToday() {
-        if (!enabled || LocalTime.now(BERLIN).isBefore(START_AT)) return;
+        if (!enabled) return;
+        resumeManualJobs();
+        if (LocalTime.now(BERLIN).isBefore(START_AT)) return;
         LocalDate today = LocalDate.now(BERLIN);
         db.update("""
             UPDATE morning_personal_workbook_jobs SET state='QUEUED', claim_id=NULL, updated_at=now()
@@ -128,6 +130,35 @@ public class OwnerSameDayWorkbookService {
             catch (RuntimeException ex) {
                 LOG.warn("Morning personal workbook scan failed event={} type={}", candidate.lesson().eventId(), ex.getClass().getSimpleName());
             }
+        }
+    }
+
+    /**
+     * A workbook started by hand for a lesson on another day is dispatched once, in memory.
+     * A restart (every deploy) or a full worker would leave it QUEUED until the lesson day.
+     * Pick such jobs up again every minute, at any hour, and retry their failures like today's.
+     */
+    private void resumeManualJobs() {
+        LocalDate today = LocalDate.now(BERLIN);
+        try {
+            db.update("""
+                UPDATE morning_personal_workbook_jobs SET state='QUEUED', claim_id=NULL, updated_at=now()
+                WHERE manual AND lesson_date>=? AND state='RUNNING' AND updated_at < now() - INTERVAL '30 minutes'
+                """, today);
+            db.update("""
+                UPDATE morning_personal_workbook_jobs SET state='QUEUED', error_code=NULL, claim_id=NULL, updated_at=now()
+                WHERE manual AND lesson_date>? AND state='FAILED' AND attempts < 4
+                  AND updated_at < now() - INTERVAL '2 minutes'
+                """, today);
+            for (Map<String, Object> row : db.queryForList("""
+                SELECT teacher_id,event_id,student_id FROM morning_personal_workbook_jobs
+                WHERE manual AND lesson_date>=? AND state='QUEUED' ORDER BY updated_at LIMIT 20
+                """, today)) {
+                dispatch(new JobKey(UUID.fromString(String.valueOf(row.get("teacher_id"))),
+                        String.valueOf(row.get("event_id")), UUID.fromString(String.valueOf(row.get("student_id")))));
+            }
+        } catch (RuntimeException ex) {
+            LOG.warn("Manual workbook resume failed type={}", ex.getClass().getSimpleName());
         }
     }
 
