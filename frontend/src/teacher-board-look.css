@@ -282,3 +282,7 @@ body:has(.teacher-shell[data-look="board"]) { background:#f2f2f7; }
   .teacher-shell[data-look="board"] .group-detail-dashboard:has(.skills-ov--embedded) .group-detail-heading p { margin:2px 0 0; }
   .teacher-shell[data-look="board"] .group-detail-dashboard:has(.skills-ov--embedded) .group-detail-tabs { margin:0 0 10px; }
 }
+
+.teacher-shell[data-look="board"] .group-detail-heading > div:last-child:has(.student-settings-toggle) { position:relative; flex:none; display:flex; align-items:center; gap:8px; }
+.teacher-shell[data-look="board"] .group-detail-heading > div:last-child:has(.student-settings-toggle) > .btn { flex:none; width:auto; }
+.teacher-shell[data-look="board"] .group-detail-heading .create-homework-note { position:absolute; top:calc(100% + 6px); right:0; z-index:5; width:max-content; max-width:min(440px, 80vw); margin:0; box-shadow:0 4px 16px rgba(0,0,0,.12); }

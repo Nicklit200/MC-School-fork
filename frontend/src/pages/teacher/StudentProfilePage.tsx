@@ -8,6 +8,7 @@ import { useOptionalUser } from '../../auth/AuthContext';
 import { canPreviewBoard } from '../../features/online-classes/boardPreview';
 import { SkillsOverviewPage } from './SkillsOverviewPage';
 import { StudentDrivePage } from './StudentDrivePage';
+import { CreateHomeworkButton } from './CreateHomeworkButton';
 import { MorningWorkbookSwitch } from '../../features/morning-workbook/MorningWorkbookSwitch';
 
 export function StudentProfilePage() {
@@ -128,7 +129,7 @@ export function StudentProfilePage() {
 
   const pdfs = homeworks.filter(h => h.hasWorksheet).sort((a, b) => b.startDate.localeCompare(a.startDate));
   const next = lessons.filter(e => new Date(e.startsAt).getTime() > Date.now()).sort((a,b) => a.startsAt.localeCompare(b.startsAt))[0];
-  const tabs = [['', tr('Обзор', 'Übersicht')], ['homeworks', tr('Уроки и домашка', 'Unterricht und Hausaufgaben')], ['cards', tr('Карточки', 'Karten')], ['month-plan', tr('План на месяц', 'Monatsplan')], ...(lessonStats ? [] : [['drive', 'Google Drive']])];
+  const tabs = [['', tr('Обзор', 'Übersicht')], ...(lessonStats ? [] : [['homeworks', tr('Уроки и домашка', 'Unterricht und Hausaufgaben')]]), ['cards', tr('Карточки', 'Karten')], ['month-plan', tr('План на месяц', 'Monatsplan')], ...(lessonStats ? [] : [['drive', 'Google Drive']])];
   const date = (value: string) => new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' }).format(new Date(value.length === 10 ? `${value}T12:00:00` : value));
   return <div className="group-detail-dashboard">
     <Link className="group-detail-back" to="/students">← {tr('К ученикам', 'Schüler')}</Link>
@@ -139,7 +140,9 @@ export function StudentProfilePage() {
         {sharingParentLink ? tr('Создаём ссылку…', 'Link wird erstellt…') : tr('🔗 Скопировать ссылку для родителя', '🔗 Eltern-Link kopieren')}
       </button>
       </>}
-      <Link to={`${base}/homeworks`} className="btn btn--secondary">{tr('Календарь занятий', 'Unterrichtskalender')}</Link>
+      {lessonStats
+        ? <CreateHomeworkButton lessons={lessons} de={language === 'DE'} onDone={() => setRevision(n => n + 1)} />
+        : <Link to={`${base}/homeworks`} className="btn btn--secondary">{tr('Календарь занятий', 'Unterrichtskalender')}</Link>}
       {lessonStats && <button className="btn btn--secondary student-settings-toggle" type="button" aria-expanded={settingsOpen}
         aria-label={tr('Настройки ученика', 'Einstellungen des Schülers')} title={tr('Настройки ученика', 'Einstellungen des Schülers')}
         onClick={() => setSettingsOpen(open => !open)}>⋯</button>}
