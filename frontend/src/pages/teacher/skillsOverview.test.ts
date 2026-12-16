@@ -94,10 +94,10 @@ describe('skills overview calculations', () => {
     expect(weeks[0][0]).toBeNull();
     const days = weeks.flat().filter(Boolean) as NonNullable<typeof weeks[0][0]>[];
     expect(days).toHaveLength(31);
-    expect(days[0]).toMatchObject({ homework: 'late', homeworkId: '2026-12-01-true' });
+    expect(days[0]).toMatchObject({ homework: 'missed', homeworkId: '2026-12-01-true' });
     expect(days[3].homeworkId).toBeNull();
     expect(days[1].homework).toBe('late');
-    expect(days[2].homework).toBe('late');
+    expect(days[2].homework).toBe('missed');
     expect(days[3]).toMatchObject({ lesson: true, homework: null });
     expect(days[19].homework).toBe('pending');
     expect(days[15].today).toBe(true);

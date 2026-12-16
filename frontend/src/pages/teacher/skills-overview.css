@@ -167,3 +167,19 @@ button.skills-ov__cal-day[aria-pressed="true"] { background:#ececf0; }
 
 .skills-ov__calendar { overflow:hidden; }
 .skills-ov__peek-pages { min-height:0; }
+
+.skills-ov__carry { fill:#fff; stroke:#ff6a00; stroke-width:2; }
+.skills-ov__svg text.skills-ov__value--carry { fill:#8e8e93; font-weight:600; }
+
+/* Missed homework is red; handed in late stays amber. */
+.skills-ov__cal-day b[data-mark="missed"] { background:#e5484d; color:#fff; }
+.skills-ov__peek-head span[data-mark="missed"] { color:#c62828; }
+button.skills-ov__cal-day { border-radius:50%; aspect-ratio:1; width:auto; margin:auto; padding:2px; }
+/* Correct answers of the shown homework: a placeholder until answers are checked automatically. */
+.skills-ov__peek-score { display:grid; grid-template-columns:auto auto 1fr; align-items:baseline; gap:2px 8px; padding:8px 10px; border-radius:12px; background:#f7f7fa; }
+.skills-ov__peek-score span { font-size:12px; color:#6e6e73; }
+.skills-ov__peek-score strong { font-size:17px; color:#8e8e93; }
+.skills-ov__peek-score small { font-size:12px; color:#8e8e93; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.skills-ov__peek-score .skills-ov__bar-track { grid-column:1 / -1; }
+
+.skills-ov--embedded .skills-ov__pupil { margin-right:auto; }
