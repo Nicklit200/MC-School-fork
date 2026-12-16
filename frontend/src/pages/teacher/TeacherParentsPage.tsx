@@ -1,4 +1,7 @@
 import { PupilsGroupsTabs } from '../../components/PupilsGroupsTabs';
+import { PupilsToolbar, useAddRequest } from '../../components/PupilsToolbar';
+import { useOptionalUser } from '../../auth/AuthContext';
+import { canPreviewBoard } from '../../features/online-classes/boardPreview';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
 import { teacherParentApi } from '../../api/parent';
@@ -18,6 +21,18 @@ export function TeacherParentsPage() {
   const [menuId, setMenuId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  useAddRequest(() => setCreateOpen(true));
+  const oneLine = canPreviewBoard(useOptionalUser()?.id);
+  const [showInactive, setShowInactive] = useState(false);
+  const [query, setQuery] = useState('');
+  const activeParents = parents.filter(parent => parent.status === 'ACTIVE');
+  const inactiveParents = parents.filter(parent => parent.status !== 'ACTIVE');
+  const needle = query.trim().toLocaleLowerCase();
+  const shownParents = oneLine
+    ? (showInactive ? inactiveParents : activeParents).filter(parent => !needle
+      || [parent.fullName, parent.username, parent.email, ...parent.children.map(child => child.fullName)]
+        .filter(Boolean).join(' ').toLocaleLowerCase().includes(needle))
+    : parents;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -125,6 +140,8 @@ export function TeacherParentsPage() {
 
   return (
     <div className="teacher-students-page">
+      {oneLine ? <PupilsToolbar showInactive={showInactive} onShowInactive={setShowInactive} activeCount={activeParents.length}
+        inactiveCount={inactiveParents.length} query={query} onQuery={setQuery} /> : <>
       <PupilsGroupsTabs />
       <div className="teacher-page-heading teacher-heading-row">
         <div><h1>{language === 'DE' ? 'Eltern' : 'Родители'}</h1>
@@ -137,6 +154,7 @@ export function TeacherParentsPage() {
           {createOpen ? (language === 'DE' ? 'Schließen' : 'Закрыть') : (language === 'DE' ? '+ Eltern hinzufügen' : '+ Добавить родителя')}
         </button>
       </div>
+      </>}
 
       {error && <div className="banner banner--error">{error}</div>}
 
@@ -212,16 +230,17 @@ export function TeacherParentsPage() {
         </form>
       </section>}
 
-      <h2 style={{ marginTop: 28 }}>{language === 'DE' ? 'Elternkonten' : 'Аккаунты родителей'}</h2>
+      {!oneLine && <h2 style={{ marginTop: 28 }}>{language === 'DE' ? 'Elternkonten' : 'Аккаунты родителей'}</h2>}
       {loading ? (
         <p className="muted">{language === 'DE' ? 'Laden…' : 'Загрузка…'}</p>
-      ) : parents.length === 0 ? (
+      ) : shownParents.length === 0 ? (
         <div className="teacher-empty-state">
-          {language === 'DE' ? 'Noch keine Elternkonten.' : 'Родителей пока нет.'}
+          {oneLine && parents.length > 0 ? (needle ? (language === 'DE' ? 'Keine Eltern gefunden.' : 'Родители не найдены.') : (language === 'DE' ? 'Keine Eltern in dieser Liste.' : 'В этом списке родителей нет.'))
+            : (language === 'DE' ? 'Noch keine Elternkonten.' : 'Родителей пока нет.')}
         </div>
       ) : (
         <div className="teacher-student-list teacher-parent-list">
-          {parents.map((parent, index) => {
+          {shownParents.map((parent, index) => {
             const availableStudents = students.filter((student) => student.parentId !== parent.id);
 
             return (

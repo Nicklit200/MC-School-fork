@@ -35,3 +35,10 @@
 .teacher-shell .teacher-student-tiles .teacher-today-statuses { flex-direction:column; gap:4px; }
 .teacher-shell .teacher-student-tiles .teacher-today-status { display:flex; justify-content:space-between; align-items:center; width:100%;
   box-sizing:border-box; padding:4px 0; background:transparent; }
+.teacher-shell .pupils-add { position:relative; flex:none; margin-left:auto; }
+.teacher-shell .pupils-add > .btn { width:auto; }
+.teacher-shell .pupils-add__menu { position:absolute; right:0; top:calc(100% + 6px); z-index:20; display:flex; flex-direction:column; min-width:180px; padding:6px;
+  border-radius:14px; background:var(--surface, #fff); box-shadow:0 0 0 .5px rgba(0,0,0,.12), 0 10px 30px rgba(0,0,0,.14); }
+.teacher-shell .pupils-add__menu button { padding:10px 12px; border:0; border-radius:9px; background:transparent; font:inherit; font-size:14px; text-align:left; color:var(--text, #1c1c1e); cursor:pointer; }
+.teacher-shell .pupils-add__menu button:hover { background:var(--teacher-raised, #f2f2f7); }
+@media (max-width:560px) { .teacher-shell .pupils-add { margin-left:0; } }

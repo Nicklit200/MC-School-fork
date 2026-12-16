@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { PupilsGroupsTabs } from '../../components/PupilsGroupsTabs';
+import { PupilsToolbar, useAddRequest } from '../../components/PupilsToolbar';
+import { useOptionalUser } from '../../auth/AuthContext';
+import { canPreviewBoard } from '../../features/online-classes/boardPreview';
 import { TeacherIcon } from '../../components/TeacherIcon';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -17,6 +20,19 @@ export function GroupsPage() {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  useAddRequest(() => setCreateOpen(true));
+  const oneLine = canPreviewBoard(useOptionalUser()?.id);
+  const [showInactive, setShowInactive] = useState(false);
+  const [query, setQuery] = useState('');
+  // A group is inactive when none of its pupils is active any more.
+  const groupActive = (group: StudentGroup) => group.students.length === 0 || group.students.some(student => student.status === 'ACTIVE');
+  const activeGroups = groups.filter(groupActive);
+  const inactiveGroups = groups.filter(group => !groupActive(group));
+  const needle = query.trim().toLocaleLowerCase();
+  const shownGroups = oneLine
+    ? (showInactive ? inactiveGroups : activeGroups).filter(group => !needle
+      || [group.name, ...group.students.map(student => student.fullName)].join(' ').toLocaleLowerCase().includes(needle))
+    : groups;
 
   async function reload() {
     const [groupList, studentList] = await Promise.all([
@@ -81,11 +97,13 @@ export function GroupsPage() {
 
   return (
     <div className="teacher-groups-page">
+      {oneLine ? <PupilsToolbar showInactive={showInactive} onShowInactive={setShowInactive} activeCount={activeGroups.length}
+        inactiveCount={inactiveGroups.length} query={query} onQuery={setQuery} /> : <>
       <PupilsGroupsTabs />
       <div className="teacher-page-heading teacher-heading-row">
         <div><h1>Мои группы</h1><p>Ученики, общие материалы и история занятий</p></div>
         <button className="btn" type="button" aria-expanded={createOpen} aria-controls="teacher-add-group" onClick={() => setCreateOpen(!createOpen)}>{createOpen ? 'Закрыть' : '+ Создать группу'}</button>
-      </div>
+      </div></>}
 
       {error && <div className="banner banner--error">{error}</div>}
 
@@ -146,7 +164,7 @@ export function GroupsPage() {
         </form>
       </section>}
 
-      <section className="teacher-group-stats">
+      {!oneLine && <section className="teacher-group-stats">
         <div className="teacher-stat-card">
           <div className="teacher-stat-card__icon teacher-stat-card__icon--blue">◎</div>
           <div><span>Всего групп</span><strong>{groups.length}</strong><small>Создано в школе</small></div>
@@ -159,15 +177,15 @@ export function GroupsPage() {
           <div className="teacher-stat-card__icon teacher-stat-card__icon--green">▣</div>
           <div><span>Всего учеников</span><strong>{students.length}</strong><small>Доступно преподавателю</small></div>
         </div>
-      </section>
+      </section>}
 
       {loading ? (
         <p className="muted">{t('common.loading')}</p>
-      ) : groups.length === 0 ? (
-        <div className="teacher-empty-state">Групп пока нет. Нажмите «Создать группу», чтобы добавить первую.</div>
+      ) : shownGroups.length === 0 ? (
+        <div className="teacher-empty-state">{oneLine && groups.length > 0 ? (needle ? 'Группы не найдены.' : showInactive ? 'Неактивных групп нет.' : 'Активных групп нет.') : 'Групп пока нет. Нажмите «Создать группу», чтобы добавить первую.'}</div>
       ) : (
         <section className="teacher-groups-list">
-          {groups.map(group => <Link className="teacher-group-tile" key={group.id} to={`/groups/${group.id}`}><div className="teacher-group-tile-top"><span className="teacher-group-tile-icon"><TeacherIcon name="groups" /></span><span className="teacher-group-tile-badge">{group.name.match(/\d+\s*класс/i)?.[0] || 'Группа'}</span></div><div className="teacher-group-tile-title"><h2>{group.name}</h2><p>Общие материалы и история занятий</p></div><div className="teacher-group-tile-footer"><div className="teacher-group-tile-avatars">{group.students.slice(0,3).map(student=><span key={student.id} title={student.fullName}>{student.fullName.trim().charAt(0).toUpperCase()}</span>)}</div><span>{group.students.length} {studentWord(group.students.length)}</span><span className="teacher-group-tile-arrow" aria-hidden="true">↗</span></div></Link>)}
+          {shownGroups.map(group => <Link className="teacher-group-tile" key={group.id} to={`/groups/${group.id}`}><div className="teacher-group-tile-top"><span className="teacher-group-tile-icon"><TeacherIcon name="groups" /></span><span className="teacher-group-tile-badge">{group.name.match(/\d+\s*класс/i)?.[0] || 'Группа'}</span></div><div className="teacher-group-tile-title"><h2>{group.name}</h2><p>Общие материалы и история занятий</p></div><div className="teacher-group-tile-footer"><div className="teacher-group-tile-avatars">{group.students.slice(0,3).map(student=><span key={student.id} title={student.fullName}>{student.fullName.trim().charAt(0).toUpperCase()}</span>)}</div><span>{group.students.length} {studentWord(group.students.length)}</span><span className="teacher-group-tile-arrow" aria-hidden="true">↗</span></div></Link>)}
 
         </section>
       )}
