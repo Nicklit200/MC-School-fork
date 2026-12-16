@@ -137,6 +137,12 @@ public class OwnerSameDayWorkbookService {
 
     /** Started by the teacher from the lesson page: any upcoming lesson, with an optional prompt and task count. */
     public Map<String, Object> createNow(AuthenticatedUser actor, String eventId, String prompt, Integer tasks) {
+        return createNow(actor, eventId, prompt, tasks, null);
+    }
+
+    /** As above, only for the chosen pupils of the lesson; null or empty means every pupil. */
+    public Map<String, Object> createNow(AuthenticatedUser actor, String eventId, String prompt, Integer tasks,
+            java.util.Collection<UUID> studentIds) {
         requireTeacher(actor);
         if (!enabled) throw new IllegalStateException("Morning workbook preparation is disabled");
         GroupLessonResponse lesson = findLesson(actor, eventId)
@@ -146,7 +152,8 @@ public class OwnerSameDayWorkbookService {
         if (cleanPrompt != null && cleanPrompt.length() > MAX_PROMPT)
             throw new IllegalArgumentException("prompt must contain at most " + MAX_PROMPT + " characters");
         int count = tasks == null ? MIN_TASKS : Math.max(MIN_TASKS, Math.min(MAX_TASKS, tasks));
-        return enqueue(actor, lesson, true, cleanPrompt, count);
+        Set<UUID> only = studentIds == null || studentIds.isEmpty() ? null : Set.copyOf(studentIds);
+        return enqueue(actor, lesson, true, cleanPrompt, count, only);
     }
 
     public Map<String, Object> status(AuthenticatedUser actor, String eventId) {
@@ -157,17 +164,18 @@ public class OwnerSameDayWorkbookService {
     }
 
     private Map<String, Object> enqueue(AuthenticatedUser teacher, GroupLessonResponse lesson, boolean manualRetry) {
-        return enqueue(teacher, lesson, manualRetry, null, null);
+        return enqueue(teacher, lesson, manualRetry, null, null, null);
     }
 
     private Map<String, Object> enqueue(AuthenticatedUser teacher, GroupLessonResponse lesson, boolean manualRetry,
-            String prompt, Integer tasks) {
+            String prompt, Integer tasks, Set<UUID> only) {
         List<User> roster = participants.students(teacher.id(), lesson.eventId());
         Set<UUID> protectedStudents = protectedStudents(teacher, lesson.eventId());
         Set<UUID> autoDisabled = settings.autoDisabled(roster.stream().map(User::getId).toList());
         LocalDate date = lesson.startsAt().atZone(BERLIN).toLocalDate();
         for (User student : roster) {
             UUID studentId = student.getId();
+            if (only != null && !only.contains(studentId)) continue;
             if (protectedStudents.contains(studentId)) continue;
             // The teacher switched the automatic workbook off for this pupil: the scan creates no job.
             if (!manualRetry && autoDisabled.contains(studentId)) continue;

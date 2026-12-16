@@ -48,7 +48,7 @@ export const aiPilotApi = {
     }).then(parse<OwnerWorkbookStatus>);
   },
   /** Personal workbooks for every pupil of the lesson; the prompt and task count are optional. */
-  generateWorkbook(eventId: string, options?: { prompt?: string; tasks?: number }) {
+  generateWorkbook(eventId: string, options?: { prompt?: string; tasks?: number; studentIds?: string[] }) {
     const init: RequestInit = { method: 'POST', headers: headers() };
     if (options) {
       init.headers = { ...headers(), 'Content-Type': 'application/json' };
