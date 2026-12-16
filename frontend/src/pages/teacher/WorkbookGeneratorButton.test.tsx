@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { aiPilotApi } from '../../api/aiPilot';
+import { api } from '../../api/client';
 import { WorkbookGeneratorButton, generatorStatusText } from './WorkbookGeneratorButton';
 
 beforeEach(() => {
@@ -12,13 +13,15 @@ beforeEach(() => {
 describe('WorkbookGeneratorButton', () => {
   it('sends the prompt and at least 18 tasks', async () => {
     vi.spyOn(aiPilotApi, 'workbookStatus').mockResolvedValue({ enabled: true, eventId: 'e1', state: 'NOT_STARTED' });
+    vi.spyOn(api.lessons, 'participants').mockResolvedValue([{ studentId: 'a', studentName: 'Марк' }, { studentId: 'b', studentName: 'Лея' }]);
     const generate = vi.spyOn(aiPilotApi, 'generateWorkbook').mockResolvedValue({ enabled: true, eventId: 'e1', state: 'QUEUED' });
     render(<WorkbookGeneratorButton eventId="e1" de={false} />);
     fireEvent.click(screen.getByRole('button', { name: 'Сгенерировать' }));
+    fireEvent.click(await screen.findByLabelText('Лея'));
     fireEvent.change(screen.getByPlaceholderText(/Например/), { target: { value: 'Только дроби' } });
     fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Создать' }));
-    await waitFor(() => expect(generate).toHaveBeenCalledWith('e1', { prompt: 'Только дроби', tasks: 18 }));
+    await waitFor(() => expect(generate).toHaveBeenCalledWith('e1', { prompt: 'Только дроби', tasks: 18, studentIds: ['a'] }));
     expect(await screen.findByText('В очереди')).toBeTruthy();
   });
 
