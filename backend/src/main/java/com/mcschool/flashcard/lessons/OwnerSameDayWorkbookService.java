@@ -40,6 +40,10 @@ public class OwnerSameDayWorkbookService {
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
     private static final LocalTime START_AT = LocalTime.of(9, 0);
     private static final int MAX_PARALLEL = 2;
+    /** Default and smallest number of numbered tasks in one lesson workbook. */
+    static final int MIN_TASKS = 18;
+    static final int MAX_TASKS = 40;
+    static final int MAX_PROMPT = 4000;
 
     private final JdbcTemplate db;
     private final UserRepository users;
@@ -128,12 +132,21 @@ public class OwnerSameDayWorkbookService {
     }
 
     public Map<String, Object> createNow(AuthenticatedUser actor, String eventId) {
+        return createNow(actor, eventId, null, null);
+    }
+
+    /** Started by the teacher from the lesson page: any upcoming lesson, with an optional prompt and task count. */
+    public Map<String, Object> createNow(AuthenticatedUser actor, String eventId, String prompt, Integer tasks) {
         requireTeacher(actor);
         if (!enabled) throw new IllegalStateException("Morning workbook preparation is disabled");
         GroupLessonResponse lesson = findLesson(actor, eventId)
                 .orElseThrow(() -> new IllegalArgumentException("Lesson not found"));
-        if (!eligible(actor, lesson)) return Map.of("enabled", true, "eventId", eventId, "state", "NOT_ELIGIBLE");
-        return enqueue(actor, lesson, true);
+        if (!manualEligible(actor, lesson)) return Map.of("enabled", true, "eventId", eventId, "state", "NOT_ELIGIBLE");
+        String cleanPrompt = prompt == null || prompt.isBlank() ? null : prompt.strip();
+        if (cleanPrompt != null && cleanPrompt.length() > MAX_PROMPT)
+            throw new IllegalArgumentException("prompt must contain at most " + MAX_PROMPT + " characters");
+        int count = tasks == null ? MIN_TASKS : Math.max(MIN_TASKS, Math.min(MAX_TASKS, tasks));
+        return enqueue(actor, lesson, true, cleanPrompt, count);
     }
 
     public Map<String, Object> status(AuthenticatedUser actor, String eventId) {
@@ -144,6 +157,11 @@ public class OwnerSameDayWorkbookService {
     }
 
     private Map<String, Object> enqueue(AuthenticatedUser teacher, GroupLessonResponse lesson, boolean manualRetry) {
+        return enqueue(teacher, lesson, manualRetry, null, null);
+    }
+
+    private Map<String, Object> enqueue(AuthenticatedUser teacher, GroupLessonResponse lesson, boolean manualRetry,
+            String prompt, Integer tasks) {
         List<User> roster = participants.students(teacher.id(), lesson.eventId());
         Set<UUID> protectedStudents = protectedStudents(teacher, lesson.eventId());
         Set<UUID> autoDisabled = settings.autoDisabled(roster.stream().map(User::getId).toList());
@@ -162,10 +180,17 @@ public class OwnerSameDayWorkbookService {
                 WHERE morning_personal_workbook_jobs.lesson_date <> EXCLUDED.lesson_date
                   AND morning_personal_workbook_jobs.state <> 'RUNNING'
                 """, teacher.id(), lesson.eventId(), studentId, date, manualRetry);
+            // Started by hand: run again whatever the last job did, unless it is running right now.
+            // A pupil who already has a workbook attached was left out above.
             if (manualRetry) db.update("""
-                UPDATE morning_personal_workbook_jobs SET state='QUEUED',attempts=0,claim_id=NULL,error_code=NULL,manual=TRUE,updated_at=now()
-                WHERE teacher_id=? AND event_id=? AND student_id=? AND state IN ('FAILED','SKIPPED')
+                UPDATE morning_personal_workbook_jobs SET state='QUEUED',attempts=0,claim_id=NULL,error_code=NULL,manual=TRUE,
+                  draft_id=NULL,updated_at=now()
+                WHERE teacher_id=? AND event_id=? AND student_id=? AND state IN ('FAILED','SKIPPED','SUCCEEDED')
                 """, teacher.id(), lesson.eventId(), studentId);
+            if (manualRetry) db.update("""
+                UPDATE morning_personal_workbook_jobs SET teacher_prompt=?,task_count=?,updated_at=now()
+                WHERE teacher_id=? AND event_id=? AND student_id=? AND state='QUEUED'
+                """, prompt, tasks, teacher.id(), lesson.eventId(), studentId);
             if (manualRetry) db.update("""
                 UPDATE morning_personal_workbook_jobs SET manual=TRUE,updated_at=now()
                 WHERE teacher_id=? AND event_id=? AND student_id=? AND state='QUEUED'
@@ -210,17 +235,18 @@ public class OwnerSameDayWorkbookService {
             }
             AuthenticatedUser actor = actor(teacher);
             GroupLessonResponse lesson = findLesson(actor, job.event()).orElse(null);
-            if (lesson == null || !eligible(actor, lesson) || !participants.includes(actor.id(), job.event(), job.student())
+            Boolean manual = db.queryForObject("""
+                SELECT manual FROM morning_personal_workbook_jobs
+                WHERE teacher_id=? AND event_id=? AND student_id=? AND claim_id=?
+                """, Boolean.class, job.teacher(), job.event(), job.student(), claim);
+            boolean byHand = Boolean.TRUE.equals(manual);
+            if (lesson == null || !(byHand ? manualEligible(actor, lesson) : eligible(actor, lesson)) || !participants.includes(actor.id(), job.event(), job.student())
                     || protectedStudents(actor, job.event()).contains(job.student())) {
                 finish(job, claim, "SKIPPED", null);
                 return;
             }
 
-            Boolean manual = db.queryForObject("""
-                SELECT manual FROM morning_personal_workbook_jobs
-                WHERE teacher_id=? AND event_id=? AND student_id=? AND claim_id=?
-                """, Boolean.class, job.teacher(), job.event(), job.student(), claim);
-            if (!Boolean.TRUE.equals(manual) && settings.autoDisabled(List.of(job.student())).contains(job.student())) {
+            if (!byHand && settings.autoDisabled(List.of(job.student())).contains(job.student())) {
                 finish(job, claim, "SKIPPED", AUTO_DISABLED);
                 if (allSettled(actor, lesson)) notifyTeacher(teacher, job.event(), "Тетради готовы", SETTLED_MESSAGE);
                 return;
@@ -233,8 +259,15 @@ public class OwnerSameDayWorkbookService {
                 """, UUID.class, job.teacher(), job.event(), job.student(), claim);
             if (draftId == null) {
                 Map<String, Object> context = evidence.personalWorkbookGenerationContext(actor, job.event(), job.student());
+                Map<String, Object> request = db.queryForMap("""
+                    SELECT teacher_prompt,task_count FROM morning_personal_workbook_jobs
+                    WHERE teacher_id=? AND event_id=? AND student_id=? AND claim_id=?
+                    """, job.teacher(), job.event(), job.student(), claim);
+                String teacherPrompt = request.get("teacher_prompt") == null ? null : String.valueOf(request.get("teacher_prompt"));
+                int taskCount = request.get("task_count") instanceof Number n ? n.intValue() : MIN_TASKS;
                 // No plan, no previous lesson, no homework: nothing to build on, so no AI call and no retries.
-                if (!AiLessonPilotService.hasPupilLearningContext(context)) {
+                // A teacher's own prompt is enough to build on.
+                if (teacherPrompt == null && !AiLessonPilotService.hasPupilLearningContext(context)) {
                     LOG.info("Morning personal workbook skipped without pupil context teacher={} event={} student={}",
                             job.teacher(), job.event(), job.student());
                     finish(job, claim, "SKIPPED", NO_PUPIL_CONTEXT);
@@ -242,26 +275,20 @@ public class OwnerSameDayWorkbookService {
                             SETTLED_MESSAGE);
                     return;
                 }
-                String instruction = """
-                    Create ONE personal mathematics workbook in German for exactly the pupil specified in context.
-                    Use this pupil's current individual monthly plan first, group monthly plan as compatible context,
-                    and this pupil's verified previous lesson and submitted homework. If no monthly plan exists,
-                    prepare appropriate learning and revision tasks using available evidence. Never include other pupils'
-                    names, answers, scores or private information. Match calendarDurationMinutes.
-                    Include a separate teacher-only answer PDF. Do not generate any common/group workbook.
-                    """;
-                WorkbookContentService.Content generated = content.generate(context, instruction);
+                String instruction = workbookInstruction(teacherPrompt, taskCount);
+                WorkbookContentService.Content generated = generateWithTasks(context, instruction, taskCount);
                 Map<String, Object> result;
                 try {
                     result = renderer.create(actor, job.event(), generated.lessonJson(), generated.lessonPlan(), generated.difficulties());
                 } catch (IllegalArgumentException firstFailure) {
                     if (!isRepairableLayoutFailure(firstFailure)) throw firstFailure;
-                    generated = content.generate(context, instruction + """
+                    generated = generateWithTasks(context, instruction + """
                         The previous workbook failed A4 layout QA. Generate a new complete document with at most
                         one independent exercise and three short calculation rows per pupil page, maximum 60 characters
                         per TeX expression, no side-by-side math, and at most three short solution items per teacher page.
                         Keep the same plan, topics, duration, separate answers and mandatory math QA.
-                        """);
+                        Keep the same total number of numbered tasks by using more pages.
+                        """, taskCount);
                     result = renderer.create(actor, job.event(), generated.lessonJson(), generated.lessonPlan(), generated.difficulties());
                 }
                 draftId = UUID.fromString(String.valueOf(result.get("draftId")));
@@ -303,6 +330,46 @@ public class OwnerSameDayWorkbookService {
                 users.findById(job.teacher()).ifPresent(t -> notifyTeacher(t, job.event(), "Ошибка подготовки тетради",
                         "Не удалось автоматически подготовить одну из персональных тетрадей. Откройте урок."));
         }
+    }
+
+    static String workbookInstruction(String teacherPrompt, int taskCount) {
+        String base = """
+            Create ONE personal mathematics workbook in German for exactly the pupil specified in context.
+            Use this pupil's current individual monthly plan first, group monthly plan as compatible context,
+            and this pupil's verified previous lesson and submitted homework. If no monthly plan exists,
+            prepare appropriate learning and revision tasks using available evidence. Never include other pupils'
+            names, answers, scores or private information. Match calendarDurationMinutes.
+            Include a separate teacher-only answer PDF. Do not generate any common/group workbook.
+            The pupil workbook must contain AT LEAST %d numbered tasks (exercise or visualTask blocks), numbered
+            1, 2, 3 and so on across the whole workbook. Short calculation rows inside one exercise count as one task.
+            Use as many A4 pages as needed, usually 2 or 3 tasks per page.
+            EVERY pupil page must contain at least one numbered task with space to write the answer. Never make a page
+            with only explanations, examples, facts, callouts or a title. Put a short explanation or worked example
+            directly above the first task on the same page instead.
+            """.formatted(taskCount);
+        if (teacherPrompt == null) return base;
+        return base + "\nTeacher's instruction for this lesson (follow it, it refines the plan above; the minimum number "
+                + "of tasks and the rule that every page has a task still apply):\n" + teacherPrompt + "\n";
+    }
+
+    /** One retry when the model returns too few tasks or a pupil page without any task; never fails on that alone. */
+    private WorkbookContentService.Content generateWithTasks(Map<String, Object> context, String instruction, int taskCount)
+            throws Exception {
+        WorkbookContentService.Content generated = content.generate(context, instruction);
+        WorkbookTaskCheck.Result check = WorkbookTaskCheck.check(generated.lessonJson());
+        if (check.tasks() >= taskCount && check.emptyPages() == 0) return generated;
+        LOG.info("Workbook task check retry tasks={} wanted={} emptyPages={}", check.tasks(), taskCount, check.emptyPages());
+        WorkbookContentService.Content retry = content.generate(context, instruction + """
+            The previous draft had %d numbered tasks and %d pupil pages without any task. Return a new complete
+            document with at least %d numbered tasks and at least one numbered task on EVERY pupil page.
+            """.formatted(check.tasks(), check.emptyPages(), taskCount));
+        WorkbookTaskCheck.Result second = WorkbookTaskCheck.check(retry.lessonJson());
+        WorkbookContentService.Content best = second.emptyPages() < check.emptyPages()
+                || (second.emptyPages() == check.emptyPages() && second.tasks() >= check.tasks()) ? retry : generated;
+        // Last resort: a pupil page with nothing to solve is dropped rather than printed.
+        String cleaned = WorkbookTaskCheck.dropEmptyPages(best.lessonJson());
+        return cleaned.equals(best.lessonJson()) ? best
+                : new WorkbookContentService.Content(cleaned, best.lessonPlan(), best.difficulties());
     }
 
     private void finish(JobKey job, UUID claim, String state, String error) {
@@ -409,6 +476,16 @@ public class OwnerSameDayWorkbookService {
         return !localNow.toLocalTime().isBefore(START_AT)
                 && localNow.toLocalDate().equals(lessonStart.atZone(BERLIN).toLocalDate())
                 && lessonStart.isAfter(now);
+    }
+
+    /** By hand the teacher may prepare any lesson that has not started yet, not only today's. */
+    static boolean manualEligibleAt(UUID teacherId, Instant lessonStart, Instant now, boolean hasTarget) {
+        return teacherId != null && lessonStart != null && hasTarget && lessonStart.isAfter(now);
+    }
+
+    private boolean manualEligible(AuthenticatedUser actor, GroupLessonResponse lesson) {
+        return enabled && manualEligibleAt(actor.id(), lesson.startsAt(), Instant.now(),
+                lesson.participantStudentIds() != null && !lesson.participantStudentIds().isEmpty());
     }
 
     private boolean eligible(AuthenticatedUser actor, GroupLessonResponse lesson) {
