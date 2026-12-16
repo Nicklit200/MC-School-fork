@@ -101,7 +101,9 @@ public class OwnerSameDayWorkbookService {
     /** 09:00 Berlin and every minute afterwards, including newly scheduled lessons today. */
     @Scheduled(cron = "0 * * * * *", zone = "Europe/Berlin")
     public void scanToday() {
-        if (!enabled || LocalTime.now(BERLIN).isBefore(START_AT)) return;
+        if (!enabled) return;
+        resumeManualJobs();
+        if (LocalTime.now(BERLIN).isBefore(START_AT)) return;
         LocalDate today = LocalDate.now(BERLIN);
         db.update("""
             UPDATE morning_personal_workbook_jobs SET state='QUEUED', claim_id=NULL, updated_at=now()
@@ -128,6 +130,36 @@ public class OwnerSameDayWorkbookService {
             catch (RuntimeException ex) {
                 LOG.warn("Morning personal workbook scan failed event={} type={}", candidate.lesson().eventId(), ex.getClass().getSimpleName());
             }
+        }
+    }
+
+    /**
+     * A workbook started by hand for a lesson on another day is dispatched once, in memory.
+     * A restart (every deploy) or a full worker would leave it QUEUED until the lesson day.
+     * Pick such jobs up again every minute, at any hour, and retry their failures like today's.
+     */
+    private void resumeManualJobs() {
+        try {
+            db.update("""
+                UPDATE morning_personal_workbook_jobs SET state='QUEUED', claim_id=NULL, updated_at=now()
+                WHERE manual AND state='RUNNING' AND updated_at < now() - INTERVAL '30 minutes'
+                  AND updated_at > now() - INTERVAL '2 days'
+                """);
+            db.update("""
+                UPDATE morning_personal_workbook_jobs SET state='QUEUED', error_code=NULL, claim_id=NULL, updated_at=now()
+                WHERE manual AND state='FAILED' AND attempts < 4
+                  AND updated_at < now() - INTERVAL '2 minutes' AND updated_at > now() - INTERVAL '2 days'
+                """);
+            for (Map<String, Object> row : db.queryForList("""
+                SELECT teacher_id,event_id,student_id FROM morning_personal_workbook_jobs
+                WHERE manual AND state='QUEUED' AND updated_at > now() - INTERVAL '2 days'
+                ORDER BY updated_at LIMIT 20
+                """)) {
+                dispatch(new JobKey(UUID.fromString(String.valueOf(row.get("teacher_id"))),
+                        String.valueOf(row.get("event_id")), UUID.fromString(String.valueOf(row.get("student_id")))));
+            }
+        } catch (RuntimeException ex) {
+            LOG.warn("Manual workbook resume failed type={}", ex.getClass().getSimpleName());
         }
     }
 
@@ -231,7 +263,8 @@ public class OwnerSameDayWorkbookService {
         UUID claim = UUID.randomUUID();
         if (db.update("""
             UPDATE morning_personal_workbook_jobs
-            SET state='RUNNING',claim_id=?,attempts=attempts+1,updated_at=now()
+            SET state='RUNNING',claim_id=?,attempts=attempts+1,updated_at=now(),
+                started_at=now(),phase='CONTEXT',phase_at=now(),tasks_written=NULL
             WHERE teacher_id=? AND event_id=? AND student_id=? AND state='QUEUED'
             """, claim, job.teacher(), job.event(), job.student()) != 1) return;
         try {
@@ -284,19 +317,23 @@ public class OwnerSameDayWorkbookService {
                     return;
                 }
                 String instruction = workbookInstruction(teacherPrompt, taskCount);
-                WorkbookContentService.Content generated = generateWithTasks(context, instruction, taskCount);
+                phase(job, claim, "WRITING");
+                WorkbookContentService.Content generated = generateWithTasks(job, claim, context, instruction, taskCount);
                 Map<String, Object> result;
                 try {
+                    phase(job, claim, "RENDERING");
                     result = renderer.create(actor, job.event(), generated.lessonJson(), generated.lessonPlan(), generated.difficulties());
                 } catch (IllegalArgumentException firstFailure) {
                     if (!isRepairableLayoutFailure(firstFailure)) throw firstFailure;
-                    generated = generateWithTasks(context, instruction + """
+                    phase(job, claim, "REPAIRING");
+                    generated = generateWithTasks(job, claim, context, instruction + """
                         The previous workbook failed A4 layout QA. Generate a new complete document with at most
                         two independent exercises and four short calculation rows per pupil page, maximum 60 characters
                         per TeX expression, no side-by-side math, and at most three short solution items per teacher page.
                         Keep the same plan, topics, duration, separate answers and mandatory math QA.
                         Keep the same total number of numbered tasks. Never leave a pupil page with only an explanation or hint.
                         """, taskCount);
+                    phase(job, claim, "RENDERING");
                     result = renderer.create(actor, job.event(), generated.lessonJson(), generated.lessonPlan(), generated.difficulties());
                 }
                 draftId = UUID.fromString(String.valueOf(result.get("draftId")));
@@ -305,6 +342,7 @@ public class OwnerSameDayWorkbookService {
                     WHERE teacher_id=? AND event_id=? AND student_id=? AND claim_id=? AND state='RUNNING'
                     """, draftId, job.teacher(), job.event(), job.student(), claim) != 1) return;
             }
+            phase(job, claim, "PUBLISHING");
             if (!publisher.publish(actor, job.event(), job.student(), claim, draftId)) {
                 finish(job, claim, "SKIPPED", null);
                 return;
@@ -361,23 +399,41 @@ public class OwnerSameDayWorkbookService {
     }
 
     /** One retry when the model returns too few tasks or a pupil page without any task; never fails on that alone. */
-    private WorkbookContentService.Content generateWithTasks(Map<String, Object> context, String instruction, int taskCount)
-            throws Exception {
+    private WorkbookContentService.Content generateWithTasks(JobKey job, UUID claim, Map<String, Object> context,
+            String instruction, int taskCount) throws Exception {
         WorkbookContentService.Content generated = content.generate(context, instruction);
         WorkbookTaskCheck.Result check = WorkbookTaskCheck.check(generated.lessonJson());
+        tasksWritten(job, claim, check.tasks());
         if (check.tasks() >= taskCount && check.emptyPages() == 0) return generated;
+        phase(job, claim, "REWRITING");
         LOG.info("Workbook task check retry tasks={} wanted={} emptyPages={}", check.tasks(), taskCount, check.emptyPages());
         WorkbookContentService.Content retry = content.generate(context, instruction + """
             The previous draft had %d numbered tasks and %d pupil pages without any task. Return a new complete
             document with at least %d numbered tasks and at least one numbered task on EVERY pupil page.
             """.formatted(check.tasks(), check.emptyPages(), taskCount));
         WorkbookTaskCheck.Result second = WorkbookTaskCheck.check(retry.lessonJson());
+        tasksWritten(job, claim, Math.max(check.tasks(), second.tasks()));
         WorkbookContentService.Content best = second.emptyPages() < check.emptyPages()
                 || (second.emptyPages() == check.emptyPages() && second.tasks() >= check.tasks()) ? retry : generated;
         // Last resort: a pupil page with nothing to solve is dropped rather than printed.
         String cleaned = WorkbookTaskCheck.dropEmptyPages(best.lessonJson());
         return cleaned.equals(best.lessonJson()) ? best
                 : new WorkbookContentService.Content(cleaned, best.lessonPlan(), best.difficulties());
+    }
+
+    /** Progress for the pupil's row on the lesson page; only the current claim writes it. */
+    private void phase(JobKey job, UUID claim, String phase) {
+        db.update("""
+            UPDATE morning_personal_workbook_jobs SET phase=?,phase_at=now()
+            WHERE teacher_id=? AND event_id=? AND student_id=? AND claim_id=? AND state='RUNNING'
+            """, phase, job.teacher(), job.event(), job.student(), claim);
+    }
+
+    private void tasksWritten(JobKey job, UUID claim, int tasks) {
+        db.update("""
+            UPDATE morning_personal_workbook_jobs SET tasks_written=?
+            WHERE teacher_id=? AND event_id=? AND student_id=? AND claim_id=? AND state='RUNNING'
+            """, tasks, job.teacher(), job.event(), job.student(), claim);
     }
 
     private void finish(JobKey job, UUID claim, String state, String error) {
@@ -403,7 +459,8 @@ public class OwnerSameDayWorkbookService {
         answers.metadata(actor.id(), event).forEach(row -> withAnswers.add(row.getStudentId()));
         Map<UUID, Map<String, Object>> jobs = new LinkedHashMap<>();
         for (var row : db.queryForList("""
-            SELECT student_id,state,error_code FROM morning_personal_workbook_jobs WHERE teacher_id=? AND event_id=?
+            SELECT student_id,state,error_code,phase,phase_at,started_at,tasks_written,task_count,updated_at
+            FROM morning_personal_workbook_jobs WHERE teacher_id=? AND event_id=?
             """, actor.id(), event)) jobs.put((UUID) row.get("student_id"), row);
         Set<UUID> autoOff = settings.autoDisabled(roster);
         int ready = 0, partial = 0, running = 0, queued = 0, failed = 0, noContext = 0, disabled = 0;
@@ -435,7 +492,35 @@ public class OwnerSameDayWorkbookService {
         result.put("skippedNoContext", noContext);
         result.put("autoDisabled", disabled);
         if (error != null) result.put("errorCode", error);
+        result.put("students", pupilProgress(roster, withWorkbook, jobs));
         return result;
+    }
+
+    /** One row per pupil: READY with a file, otherwise the job's state and live phase. */
+    private static List<Map<String, Object>> pupilProgress(List<UUID> roster, Set<UUID> withWorkbook,
+            Map<UUID, Map<String, Object>> jobs) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (UUID pupil : roster) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("studentId", pupil.toString());
+            var job = jobs.get(pupil);
+            if (withWorkbook.contains(pupil)) row.put("state", "READY");
+            else if (job == null) row.put("state", "NONE");
+            else {
+                String state = String.valueOf(job.get("state"));
+                row.put("state", state);
+                if ("RUNNING".equals(state) && job.get("phase") != null) row.put("phase", String.valueOf(job.get("phase")));
+                if (job.get("error_code") != null) row.put("errorCode", String.valueOf(job.get("error_code")));
+                if (job.get("tasks_written") instanceof Number n) row.put("tasksWritten", n.intValue());
+                if (job.get("task_count") instanceof Number n) row.put("tasksWanted", n.intValue());
+                else row.put("tasksWanted", MIN_TASKS);
+                Object started = "RUNNING".equals(state) ? job.get("started_at") : job.get("updated_at");
+                if (started instanceof java.sql.Timestamp t) row.put("since", t.toInstant().toString());
+                else if (started instanceof java.time.OffsetDateTime t) row.put("since", t.toInstant().toString());
+            }
+            rows.add(row);
+        }
+        return rows;
     }
 
     static String summaryState(int participants, int ready, int partial, int running, int queued, int failed,
@@ -488,7 +573,8 @@ public class OwnerSameDayWorkbookService {
 
     /** By hand the teacher may prepare any lesson that has not started yet, not only today's. */
     static boolean manualEligibleAt(UUID teacherId, Instant lessonStart, Instant now, boolean hasTarget) {
-        return teacherId != null && lessonStart != null && hasTarget && lessonStart.isAfter(now);
+        // Independent of the morning run: any day, any hour, before or after the lesson.
+        return teacherId != null && lessonStart != null && hasTarget;
     }
 
     private boolean manualEligible(AuthenticatedUser actor, GroupLessonResponse lesson) {

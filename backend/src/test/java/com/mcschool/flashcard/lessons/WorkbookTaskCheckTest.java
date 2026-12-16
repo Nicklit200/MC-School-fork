@@ -63,7 +63,7 @@ class WorkbookTaskCheckTest {
         var now = java.time.Instant.parse("2026-12-16T08:00:00Z");
         var id = java.util.UUID.randomUUID();
         assertThat(OwnerSameDayWorkbookService.manualEligibleAt(id, now.plusSeconds(86400 * 3), now, true)).isTrue();
-        assertThat(OwnerSameDayWorkbookService.manualEligibleAt(id, now.minusSeconds(60), now, true)).isFalse();
+        assertThat(OwnerSameDayWorkbookService.manualEligibleAt(id, now.minusSeconds(86400 * 5), now, true)).isTrue();
         assertThat(OwnerSameDayWorkbookService.manualEligibleAt(id, now.plusSeconds(60), now, false)).isFalse();
     }
 }

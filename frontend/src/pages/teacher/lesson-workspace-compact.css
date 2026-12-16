@@ -729,6 +729,19 @@
 .workbook-generator__pupil { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; background:#f2f2f7; font-size:14px; cursor:pointer; }
 .workbook-generator__pupil input { margin:0; accent-color:#ea580c; }
 .workbook-generator__all { padding:6px 12px; border:0; border-radius:999px; background:transparent; color:#c2410c; font:inherit; font-size:13px; cursor:pointer; }
+/* Live generator progress in a pupil's workbook row. */
+.teacher-shell .workbook-progress { display:grid; gap:6px; min-width:0; flex:1; max-width:340px; }
+.teacher-shell .workbook-progress__text { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; font-size:13px; color:var(--text, #1d1d1f); }
+.teacher-shell .workbook-progress__meta { font-size:12px; color:var(--muted, #6b6b70); font-variant-numeric:tabular-nums; }
+.teacher-shell .workbook-progress__steps { display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; }
+.teacher-shell .workbook-progress__steps span { height:4px; border-radius:2px; background:#ececf0; }
+.teacher-shell .workbook-progress__steps span.done { background:#f0a978; }
+.teacher-shell .workbook-progress__steps span.active { background:linear-gradient(90deg, #e8722e 0%, #f6c8a8 50%, #e8722e 100%); background-size:200% 100%; animation:workbook-progress-pulse 1.4s linear infinite; }
+.teacher-shell .workbook-progress--queued .workbook-progress__text { color:var(--muted, #6b6b70); }
+.teacher-shell .workbook-progress--failed .workbook-progress__text { color:#c62828; }
+.teacher-shell .workbook-progress--skipped .workbook-progress__text { color:var(--muted, #6b6b70); }
+@keyframes workbook-progress-pulse { from { background-position:200% 0; } to { background-position:0 0; } }
+@media (prefers-reduced-motion: reduce) { .teacher-shell .workbook-progress__steps span.active { animation:none; background:#e8722e; } }
 /* Remove-pupil minus sits at the right end of each workbook row. */
 .teacher-shell .lesson-workspace--v2 .workbooks-row { grid-template-columns:minmax(120px, 220px) 1fr auto; }
 .teacher-shell .lesson-workspace--v2 .workbooks-remove { justify-self:end; display:flex; }

@@ -28,19 +28,27 @@ public class MorningPersonalWorkbookPublisher {
         this.preparations = preparations;
     }
 
+    static boolean publishableAt(boolean byHand, UUID teacherId, Instant lessonStart, Instant now, boolean hasTarget) {
+        return byHand
+                ? OwnerSameDayWorkbookService.manualEligibleAt(teacherId, lessonStart, now, hasTarget)
+                : OwnerSameDayWorkbookService.eligibleAt(teacherId, lessonStart, now, hasTarget);
+    }
+
     @Transactional
     public boolean publish(AuthenticatedUser teacher, String eventId, UUID studentId, UUID claim, UUID draftId) {
         // A recovered/stale worker must never publish after losing its claim.
         var job = db.queryForList("""
-            SELECT state FROM morning_personal_workbook_jobs
+            SELECT manual FROM morning_personal_workbook_jobs
             WHERE teacher_id=? AND event_id=? AND student_id=? AND claim_id=? AND state='RUNNING'
             FOR UPDATE
-            """, String.class, teacher.id(), eventId, studentId, claim);
+            """, Boolean.class, teacher.id(), eventId, studentId, claim);
         if (job.isEmpty()) return false;
+        // Started by hand from the lesson page: any lesson that has not begun, not only today's.
+        boolean byHand = Boolean.TRUE.equals(job.get(0));
 
         var historyRow = history.findLockedByTeacherIdAndEventId(teacher.id(), eventId).orElse(null);
         if (historyRow == null || historyRow.getDeletedAt() != null
-                || !OwnerSameDayWorkbookService.eligibleAt(teacher.id(), historyRow.toResponse().startsAt(),
+                || !publishableAt(byHand, teacher.id(), historyRow.toResponse().startsAt(),
                     Instant.now(), AiLessonPilotService.containsStudent(historyRow.toResponse(), studentId))
                 || !users.existsByIdAndRoleAndStatusAndArchivedFalse(teacher.id(), Role.TEACHER, UserStatus.ACTIVE)
                 || !users.existsByIdAndTeacherIdAndRoleAndStatusAndArchivedFalse(studentId, teacher.id(),
