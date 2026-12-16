@@ -678,3 +678,27 @@
   .teacher-shell .lesson-workspace--v2 .workbooks-who { grid-column:1 / -1; }
   .teacher-shell .lesson-workspace--v2 .workbooks-row--head > span:first-child { display:none; }
 }
+
+/* v2 top bar in the style of the pupil overview: one line, grey pills, no big heading. */
+.teacher-shell .lesson-workspace--v2 .lesson-topbar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 14px; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar > .teacher-page-heading { display:flex; align-items:baseline; gap:12px; flex:1 1 auto; min-width:0; margin:0; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar > .teacher-page-heading h1 { margin:0; font-size:20px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar > .teacher-page-heading p { margin:0; font-size:14px; color:var(--muted, #6b6b70); white-space:nowrap; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar__back { display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:999px;
+  background:#e5e5ea; color:var(--text, #1c1c1e); font-size:18px; text-decoration:none; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workbook-generator { margin:0; padding:0; border:0; flex-wrap:nowrap; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workbook-generator > .btn,
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workspace-heading-start .btn { min-height:40px; padding:8px 18px; border-radius:999px; font-size:14px; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workbook-generator > .btn { background:#e5e5ea; border:0; color:var(--text, #1c1c1e); }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workspace-heading-start { margin-left:0; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workspace-heading-start .btn { background:#fde7d6; border:0; color:#c2410c; box-shadow:none; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workspace-more .teacher-more-btn { width:40px; height:40px; border-radius:999px; background:#e5e5ea; }
+.teacher-shell .lesson-workspace--v2 .workspace-card { border:0; border-radius:20px; box-shadow:0 0 0 .5px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.04); }
+.teacher-shell .lesson-workspace--v2 .workbooks-row { grid-template-columns:minmax(140px, 1fr) 2fr; }
+.teacher-shell .lesson-workspace--v2 .workbooks-row:first-child { border-top:0; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workspace-heading-start .btn { background:#fde7d6 !important; color:#c2410c !important; }
+.teacher-shell .lesson-workspace--v2 .workspace-card { padding:20px 22px; }
+.teacher-shell .lesson-workspace--v2 .workspace-card .workspace-card-heading > span { display:none; }
+.teacher-shell .lesson-workspace--v2 .workspace-card .workspace-card-heading h2 { font-size:19px; font-weight:700; }
+.teacher-shell .lesson-workspace--v2 .workbooks-row { grid-template-columns:minmax(120px, 220px) 1fr; padding-left:0; }
+.teacher-shell .lesson-workspace--v2 .workspace-materials > .workspace-card .workspace-card-heading h2 { font-size:19px; font-weight:700; }

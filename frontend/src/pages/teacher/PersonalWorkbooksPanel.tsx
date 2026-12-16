@@ -186,14 +186,12 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
   }
 
 
-  // One cell per pupil: the workbook, its generated answers to open, and replacing the workbook.
+  // One cell per pupil: open the workbook or put another PDF in its place. Answers are generated, not shown here.
   const cell = (student: { studentId: string; studentName: string; hasWorkbook?: boolean; hasAnswers?: boolean; filename?: string | null; answersFilename?: string | null }) =>
     <div role="cell"><div className="workbooks-file">
       {student.hasWorkbook ? <button type="button" className="btn btn--secondary" title={student.filename || undefined} disabled={busy !== null}
         onClick={() => void open(student.studentId, 'workbook')}>{de ? 'Öffnen' : 'Открыть'}</button>
         : <span className="workbooks-none">{de ? 'keine Datei' : 'нет файла'}</span>}
-      {student.hasAnswers && <button type="button" className="btn btn--secondary" title={student.answersFilename || undefined} disabled={busy !== null}
-        onClick={() => void open(student.studentId, 'answers')}>{de ? 'Lösungen' : 'Решения'}</button>}
       <label className="btn btn--secondary">{student.hasWorkbook ? (de ? 'Ersetzen' : 'Заменить') : (de ? 'Hinzufügen' : 'Добавить')}
         <input type="file" accept="application/pdf,.pdf" hidden disabled={busy !== null}
           aria-label={`${de ? 'Arbeitsblatt für' : 'Лист для'} ${student.studentName}`}

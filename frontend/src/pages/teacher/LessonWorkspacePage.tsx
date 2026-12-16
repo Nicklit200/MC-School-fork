@@ -161,21 +161,6 @@ export function LessonWorkspacePage() {
   }
 
   /** One cell of the workbooks table: open when there is a file, then add or replace. */
-  // Answers are made by the generator, so they are only opened here, never uploaded.
-  function compactFile() {
-    const filename = prep?.workbookFilename;
-    return <div className="workbooks-file">
-      {filename ? <button type="button" className="btn btn--secondary" title={filename} disabled={busy} onClick={() => open('workbook')}>{de ? 'Öffnen' : 'Открыть'}</button>
-        : <span className="workbooks-none">{de ? 'keine Datei' : 'нет файла'}</span>}
-      {prep?.answersFilename && <button type="button" className="btn btn--secondary" title={prep.answersFilename} disabled={busy}
-        onClick={() => open('answers')}>{de ? 'Lösungen' : 'Решения'}</button>}
-      <label className="btn btn--secondary">{filename ? (de ? 'Ersetzen' : 'Заменить') : (de ? 'Hinzufügen' : 'Добавить')}
-        <input type="file" accept="application/pdf,.pdf" disabled={busy} hidden aria-label={de ? 'Arbeitsheft hochladen' : 'Загрузить тетрадь'}
-          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void upload('workbook', file); }} />
-      </label>
-    </div>;
-  }
-
   function openTranscript() {
     if (!prep) return;
     if(prep.transcriptFilename){open('transcript');return;}const url=URL.createObjectURL(new Blob([prep.sonioxTranscriptText || prep.transcriptText || ''],{type:'text/plain;charset=utf-8'}));window.open(url,'_blank','noopener,noreferrer');window.setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -193,9 +178,11 @@ export function LessonWorkspacePage() {
     : { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Berlin' }).format(new Date(lesson.startsAt));
   return <div className={newPage ? 'lesson-workspace lesson-workspace--v2' : 'lesson-workspace'}>
     {pdf.viewer}
-    <Link className="workspace-back" to="/teacher/lessons">← {de ? 'Zum Stundenplan' : 'Назад к расписанию'}</Link>
-    <div className="workspace-heading-row">
+    {!newPage && <Link className="workspace-back" to="/teacher/lessons">← {de ? 'Zum Stundenplan' : 'Назад к расписанию'}</Link>}
+    <div className={newPage ? 'workspace-heading-row lesson-topbar' : 'workspace-heading-row'}>
+      {newPage && <Link className="lesson-topbar__back" to="/teacher/lessons" aria-label={de ? 'Zum Stundenplan' : 'Назад к расписанию'} title={de ? 'Zum Stundenplan' : 'Назад к расписанию'}>←</Link>}
       <div className="teacher-page-heading"><h1>{lesson?.title || (de ? 'Unterricht' : 'Урок')}</h1><p>{newPage && lesson ? `${when} · ${de ? 'Online' : 'Онлайн'} · ${minutes} ${de ? 'Minuten' : 'минут'}` : when}</p></div>
+      {newPage && <WorkbookGeneratorButton eventId={eventId} de={de} onReady={() => setWorkbooksKey(k => k + 1)} />}
       {newPage && <div className="workspace-heading-start">{startButton}</div>}
       {prep && newPage && <div className="workspace-more" ref={menuRef}>
         <button type="button" className="teacher-more-btn" aria-label={de ? 'Weitere Aktionen' : 'Ещё действия'} title={de ? 'Mehr' : 'Ещё'}
@@ -244,16 +231,9 @@ export function LessonWorkspacePage() {
       </div>
       {newPage ? <div className="workspace-materials"><section className="panel workspace-card workbooks-card">
         <div className="workspace-card-heading"><span aria-hidden="true"><TeacherIcon name="workbook" /></span>
-          <h2>{de ? 'Arbeitshefte' : 'Рабочие тетради'}</h2>
-          <WorkbookGeneratorButton eventId={eventId} de={de} onReady={() => setWorkbooksKey(k => k + 1)} />
+          <h2>{de ? 'Arbeitshefte der Schüler' : 'Тетради учеников'}</h2>
         </div>
-        <div className="workbooks-table" role="table" aria-label={de ? 'Arbeitshefte' : 'Рабочие тетради'}>
-          <div className="workbooks-row workbooks-row--head" role="row"><span role="columnheader" />
-            <span role="columnheader">{de ? 'Arbeitsheft' : 'Тетрадь'}</span></div>
-          <div className="workbooks-row" role="row">
-            <div className="workbooks-who" role="rowheader"><strong>{de ? 'Gemeinsam' : 'Общая'}</strong><small>{de ? 'für alle' : 'для всех'}</small></div>
-            <div role="cell">{compactFile()}</div>
-          </div>
+        <div className="workbooks-table" role="table" aria-label={de ? 'Arbeitshefte der Schüler' : 'Тетради учеников'}>
           <PersonalWorkbooksPanel key={workbooksKey} eventId={eventId} lesson={lesson} students={students} compact
             onChanged={refreshLessonParticipants} addRequest={addPupilRequest} />
         </div>
