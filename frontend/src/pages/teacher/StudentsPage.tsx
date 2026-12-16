@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { PupilsGroupsTabs } from '../../components/PupilsGroupsTabs';
+import { PupilsToolbar, useAddRequest } from '../../components/PupilsToolbar';
 import { Link, useNavigate } from 'react-router-dom';
 import { useOptionalUser } from '../../auth/AuthContext';
 import { canPreviewBoard } from '../../features/online-classes/boardPreview';
@@ -35,6 +36,7 @@ export function StudentsPage() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  useAddRequest(() => setCreateOpen(true));
   const [creating, setCreating] = useState(false);
 
   async function reload() {
@@ -199,19 +201,8 @@ export function StudentsPage() {
 
   return (
     <div className="teacher-students-page" onClick={() => openMenuId && setOpenMenuId(null)}>
-      {tiles ? <div className="teacher-students-toolbar teacher-students-oneline">
-        <PupilsGroupsTabs />
-        <div className="teacher-filter-tabs" role="group" aria-label={language === 'DE' ? 'Schülerstatus' : 'Статус учеников'}>
-          <button type="button" aria-pressed={!showInactive} onClick={() => setShowInactive(false)}>{language === 'DE' ? 'Aktiv' : 'Активные'} · {activeStudents.length}</button>
-          <button type="button" aria-pressed={showInactive} onClick={() => setShowInactive(true)}>{language === 'DE' ? 'Inaktiv' : 'Неактивные'} · {inactiveStudents.length}</button>
-        </div>
-        <label className="teacher-student-search"><TeacherIcon name="search" />
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={language === 'DE' ? 'Schüler suchen' : 'Поиск учеников'} placeholder={language === 'DE' ? 'Nach Name oder Klasse suchen' : 'Поиск по имени или классу'} />
-        </label>
-        <button className="btn" type="button" aria-expanded={createOpen} aria-controls="teacher-add-student" onClick={() => setCreateOpen(!createOpen)}>
-          {createOpen ? (language === 'DE' ? 'Schließen' : 'Закрыть') : (language === 'DE' ? '+ Schüler hinzufügen' : '+ Добавить ученика')}
-        </button>
-      </div> : <>
+      {tiles ? <PupilsToolbar showInactive={showInactive} onShowInactive={setShowInactive} activeCount={activeStudents.length}
+        inactiveCount={inactiveStudents.length} query={query} onQuery={setQuery} /> : <>
       <PupilsGroupsTabs />
       <div className="teacher-page-heading teacher-heading-row">
         <div><h1>{language === 'DE' ? 'Meine Schüler' : 'Мои ученики'}</h1>

@@ -35,3 +35,18 @@
 .teacher-shell .teacher-student-tiles .teacher-today-statuses { flex-direction:column; gap:4px; }
 .teacher-shell .teacher-student-tiles .teacher-today-status { display:flex; justify-content:space-between; align-items:center; width:100%;
   box-sizing:border-box; padding:4px 0; background:transparent; }
+.teacher-shell .pupils-add { position:relative; flex:none; margin-left:auto; }
+.teacher-shell .pupils-add > .btn { width:auto; }
+.teacher-shell .pupils-add__menu { position:absolute; right:0; top:calc(100% + 6px); z-index:20; display:flex; flex-direction:column; min-width:180px; padding:6px;
+  border-radius:14px; background:var(--surface, #fff); box-shadow:0 0 0 .5px rgba(0,0,0,.12), 0 10px 30px rgba(0,0,0,.14); }
+.teacher-shell .pupils-add__menu button { padding:10px 12px; border:0; border-radius:9px; background:transparent; font:inherit; font-size:14px; text-align:left; color:var(--text, #1c1c1e); cursor:pointer; }
+.teacher-shell .pupils-add__menu button:hover { background:var(--teacher-raised, #f2f2f7); }
+@media (max-width:560px) { .teacher-shell .pupils-add { margin-left:0; } }
+/* Parents as tiles: name, login and the linked pupil. */
+.teacher-shell .teacher-parent-tiles .teacher-student-card { cursor:default; }
+.teacher-shell .teacher-parent-tiles .teacher-student-card:hover { transform:none; }
+.teacher-shell .teacher-parent-tiles .teacher-student-meta { display:none; }
+.teacher-shell .teacher-parent-tiles .teacher-student-email { font-size:13px; color:var(--muted, #6b6b70); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.teacher-shell .teacher-parent-tiles .teacher-parent-pupil { width:100%; max-width:none; min-width:0; box-sizing:border-box; justify-content:flex-start; margin:auto 0 0; padding-top:10px; border-top:1px solid var(--border, #eceef2);
+  font-size:13px; font-weight:600; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.teacher-shell .teacher-parent-tiles .teacher-parent-pupil select { width:100%; min-width:0; height:34px; padding:4px 8px; font-size:13px; }
