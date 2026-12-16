@@ -742,3 +742,10 @@
 .teacher-shell .workbook-progress--skipped .workbook-progress__text { color:var(--muted, #6b6b70); }
 @keyframes workbook-progress-pulse { from { background-position:200% 0; } to { background-position:0 0; } }
 @media (prefers-reduced-motion: reduce) { .teacher-shell .workbook-progress__steps span.active { animation:none; background:#e8722e; } }
+/* Remove-pupil minus sits at the right end of each workbook row. */
+.teacher-shell .lesson-workspace--v2 .workbooks-row { grid-template-columns:minmax(120px, 220px) 1fr auto; }
+.teacher-shell .lesson-workspace--v2 .workbooks-remove { justify-self:end; display:flex; }
+.teacher-shell .lesson-workspace--v2 .workbooks-remove:empty { display:none; }
+@media (max-width: 700px) {
+  .teacher-shell .lesson-workspace--v2 .workbooks-row { grid-template-columns:minmax(90px, 140px) 1fr auto; }
+}
