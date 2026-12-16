@@ -69,7 +69,8 @@ function StatsBody({ state, stats, de, onOpen }: { state: { failed: boolean }; s
     <div className="morning-homework-track" role="progressbar" aria-label={de ? 'Abgegebene Hausaufgaben insgesamt' : 'Сданная домашняя работа, всего'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent(assigned, submitted)}>
       <span style={{ width: percent(assigned, submitted) + '%' }} />
     </div>
-    {stats.students.map(row => <div className="morning-homework-row" key={row.studentId}>
+    {/* With one pupil the total above already is that pupil's line. */}
+    {stats.students.length > 1 && stats.students.map(row => <div className="morning-homework-row" key={row.studentId}>
       <div className="morning-homework-row-heading">
         <button type="button" className="morning-homework-name" title={de ? 'Kalender öffnen' : 'Открыть календарь'} onClick={() => onOpen(row.studentId, row.studentName)}>{row.studentName}</button>
         <span>{row.assigned === 0

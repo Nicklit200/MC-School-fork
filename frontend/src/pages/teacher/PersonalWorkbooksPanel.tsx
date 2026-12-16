@@ -8,8 +8,10 @@ import type { GroupLesson, StudentListItem } from '../../api/types';
 import { RemoveLessonParticipantButton } from './RemoveLessonParticipantButton';
 
 /** The server decides which teacher has access to the personal worksheet pilot. */
-export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students = [], onChanged, addRequest }: {
+export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students = [], onChanged, addRequest, compact = false }: {
   eventId: string;
+  /** Rows of the lesson page's workbooks table instead of one card per pupil. */
+  compact?: boolean;
   lesson?: GroupLesson | null;
   lessons?: GroupLesson[];
   students?: StudentListItem[];
@@ -184,9 +186,24 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
   }
 
 
-  return <section className="workspace-personal" aria-label={de ? 'Persönliche Arbeitshefte' : 'Личные рабочие тетради'}>
+  const cell = (student: { studentId: string; studentName: string; hasWorkbook?: boolean; hasAnswers?: boolean; filename?: string | null; answersFilename?: string | null }, kind: 'workbook' | 'answers') => {
+    const has = kind === 'workbook' ? student.hasWorkbook : student.hasAnswers;
+    const filename = (kind === 'workbook' ? student.filename : student.answersFilename) || undefined;
+    return <div role="cell" key={kind}><div className="workbooks-file">
+      {has ? <button type="button" className="btn btn--secondary" title={filename} disabled={busy !== null}
+        onClick={() => void open(student.studentId, kind)}>{de ? 'Öffnen' : 'Открыть'}</button>
+        : <span className="workbooks-none">{de ? 'keine Datei' : 'нет файла'}</span>}
+      <label className="btn btn--secondary">{has ? (de ? 'Ersetzen' : 'Заменить') : (de ? 'Hinzufügen' : 'Добавить')}
+        <input type="file" accept="application/pdf,.pdf" hidden disabled={busy !== null}
+          aria-label={`${kind === 'workbook' ? (de ? 'Arbeitsblatt für' : 'Лист для') : (de ? 'Lösungen für' : 'Решения для')} ${student.studentName}`}
+          onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void upload(student.studentId, file, kind); }} />
+      </label>
+    </div></div>;
+  };
+
+  return <section className={compact ? 'workspace-personal workspace-personal--rows' : 'workspace-personal'} aria-label={de ? 'Persönliche Arbeitshefte' : 'Личные рабочие тетради'}>
     {pdf.viewer}
-    {lesson && <div style={{ display: 'grid', gap: 10, padding: '12px 0 18px' }}>
+    {lesson && !compact && <div style={{ display: 'grid', gap: 10, padding: '12px 0 18px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <div>
           <h2 style={{ margin: '0 0 4px', fontSize: 18 }}>
@@ -214,7 +231,17 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
       </p>}
       {rosterError && <p role="alert" style={{ margin: 0, color: '#b91c1c' }}>{rosterError}</p>}
     </div>}
-    {value?.enabled && <>
+    {lesson && compact && !rosterLoaded && !rosterError && <p role="status" className="muted workbooks-note">
+      {de ? 'Teilnehmer werden geladen…' : 'Загружаем участников…'}</p>}
+    {compact && rosterError && <p role="alert" className="workbooks-note" style={{ color: '#b91c1c' }}>{rosterError}</p>}
+    {compact && value?.enabled && value.students.map(student => <div className="workbooks-row" role="row" key={student.studentId}>
+      <div className="workbooks-who" role="rowheader"><strong>{student.studentName}</strong>
+        {lesson && editable && rosterLoaded && chosen.has(student.studentId) && <RemoveLessonParticipantButton
+          studentName={student.studentName} de={de} disabled={editingRoster || busy !== null}
+          onRemove={() => editParticipants(() => api.lessons.removeParticipant(eventId, student.studentId))}/>}</div>
+      {cell(student, 'workbook')}{cell(student, 'answers')}
+    </div>)}
+    {!compact && value?.enabled && <>
       {!value.students.length && <p className="muted">{de ? 'Diesem Unterricht sind noch keine Schüler zugeordnet.' : 'К этому уроку ещё не привязаны ученики.'}</p>}
       <div className="workspace-pupils">
         {value.students.map(student => <section key={student.studentId} className="workspace-pupil-card" aria-label={student.studentName}>
@@ -238,7 +265,13 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
         </section>)}
       </div>
     </>}
-    {lesson && !value?.enabled && rosterLoaded && <div className="workspace-pupils">
+    {compact && lesson && !value?.enabled && rosterLoaded && roster.map(student => <div className="workbooks-row" role="row" key={student.studentId}>
+      <div className="workbooks-who" role="rowheader"><strong>{student.studentName}</strong>
+        {editable && <RemoveLessonParticipantButton studentName={student.studentName} de={de} disabled={editingRoster}
+          onRemove={() => editParticipants(() => api.lessons.removeParticipant(eventId, student.studentId))}/>}</div>
+      <div role="cell" /><div role="cell" />
+    </div>)}
+    {!compact && lesson && !value?.enabled && rosterLoaded && <div className="workspace-pupils">
       {roster.map(student => <section key={student.studentId} className="workspace-pupil-card"
         aria-label={student.studentName}>
         <div className="workspace-pupil-heading" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

@@ -160,6 +160,20 @@ export function LessonWorkspacePage() {
       </div></>;
   }
 
+  /** One cell of the workbooks table: open when there is a file, then add or replace. */
+  function compactFile(kind: 'workbook' | 'answers') {
+    const filename = kind === 'workbook' ? prep?.workbookFilename : prep?.answersFilename;
+    return <div className="workbooks-file">
+      {filename ? <button type="button" className="btn btn--secondary" title={filename} disabled={busy} onClick={() => open(kind)}>{de ? 'Öffnen' : 'Открыть'}</button>
+        : <span className="workbooks-none">{de ? 'keine Datei' : 'нет файла'}</span>}
+      <label className="btn btn--secondary">{filename ? (de ? 'Ersetzen' : 'Заменить') : (de ? 'Hinzufügen' : 'Добавить')}
+        <input type="file" accept="application/pdf,.pdf" disabled={busy} hidden
+          aria-label={kind === 'answers' ? (de ? 'PDF-Lösungen hochladen' : 'Загрузить PDF решений') : (de ? 'Arbeitsheft hochladen' : 'Загрузить тетрадь')}
+          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void upload(kind, file); }} />
+      </label>
+    </div>;
+  }
+
   function openTranscript() {
     if (!prep) return;
     if(prep.transcriptFilename){open('transcript');return;}const url=URL.createObjectURL(new Blob([prep.sonioxTranscriptText || prep.transcriptText || ''],{type:'text/plain;charset=utf-8'}));window.open(url,'_blank','noopener,noreferrer');window.setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -170,11 +184,17 @@ export function LessonWorkspacePage() {
     if (pdf.open(signal => lessonPreparationApi.preview(eventId, 'completed-documents', signal, id))) return;
     void perform(() => completedLessonApi.open(eventId, id));
   }
-  return <div className="lesson-workspace">
+  const minutes = lesson ? Math.round((Date.parse(lesson.endsAt) - Date.parse(lesson.startsAt)) / 60000) : 60;
+  const startButton = lesson && (import.meta.env.VITE_MINDCRAFTI_LIVEKIT_ENABLED === 'true' ? <StartOnlineClassButton eventId={lesson.eventId} /> : lesson.meetUrl ? <a className="btn" href={lesson.meetUrl} target="_blank" rel="noreferrer">{de ? 'Online-Unterricht starten' : 'Начать онлайн-урок'}</a> : <Link className="btn" to={`/lesson-board/${encodeURIComponent(eventId)}`}>{de ? 'Tafel öffnen' : 'Открыть доску урока'}</Link>);
+  const when = lesson && new Intl.DateTimeFormat(de ? 'de-DE' : 'ru-RU', newPage
+    ? { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }
+    : { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Berlin' }).format(new Date(lesson.startsAt));
+  return <div className={newPage ? 'lesson-workspace lesson-workspace--v2' : 'lesson-workspace'}>
     {pdf.viewer}
     <Link className="workspace-back" to="/teacher/lessons">← {de ? 'Zum Stundenplan' : 'Назад к расписанию'}</Link>
     <div className="workspace-heading-row">
-      <div className="teacher-page-heading"><h1>{lesson?.title || (de ? 'Unterricht' : 'Урок')}</h1><p>{lesson && new Intl.DateTimeFormat(de ? 'de-DE' : 'ru-RU', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Berlin' }).format(new Date(lesson.startsAt))}</p></div>
+      <div className="teacher-page-heading"><h1>{lesson?.title || (de ? 'Unterricht' : 'Урок')}</h1><p>{newPage && lesson ? `${when} · ${de ? 'Online' : 'Онлайн'} · ${minutes} ${de ? 'Minuten' : 'минут'}` : when}</p></div>
+      {newPage && <div className="workspace-heading-start">{startButton}</div>}
       {prep && newPage && <div className="workspace-more" ref={menuRef}>
         <button type="button" className="teacher-more-btn" aria-label={de ? 'Weitere Aktionen' : 'Ещё действия'} title={de ? 'Mehr' : 'Ещё'}
           aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}>⋯</button>
@@ -189,9 +209,9 @@ export function LessonWorkspacePage() {
     </div>
     {error && <div role="alert" className="banner banner--error">{error}</div>}
     {notice && <div role="status" className="banner banner--success">{notice}</div>}
-    <section className="workspace-summary panel"><div><span>{de ? 'Teilnehmer' : 'Участники'}</span><strong>{lesson?.groupName || lesson?.studentName || (de ? 'Probestunde' : 'Пробный урок')}</strong></div><div><span>{de ? 'Format' : 'Формат'}</span><strong>{de ? 'Online' : 'Онлайн'} · {lesson ? Math.round((Date.parse(lesson.endsAt) - Date.parse(lesson.startsAt)) / 60000) : 60} {de ? 'Minuten' : 'минут'}</strong></div>
-      {lesson && (import.meta.env.VITE_MINDCRAFTI_LIVEKIT_ENABLED === 'true' ? <StartOnlineClassButton eventId={lesson.eventId} /> : lesson.meetUrl ? <a className="btn" href={lesson.meetUrl} target="_blank" rel="noreferrer">{de ? 'Online-Unterricht starten' : 'Начать онлайн-урок'}</a> : <Link className="btn" to={`/lesson-board/${encodeURIComponent(eventId)}`}>{de ? 'Tafel öffnen' : 'Открыть доску урока'}</Link>)}
-    </section>
+    {!newPage && <section className="workspace-summary panel"><div><span>{de ? 'Teilnehmer' : 'Участники'}</span><strong>{lesson?.groupName || lesson?.studentName || (de ? 'Probestunde' : 'Пробный урок')}</strong></div><div><span>{de ? 'Format' : 'Формат'}</span><strong>{de ? 'Online' : 'Онлайн'} · {minutes} {de ? 'Minuten' : 'минут'}</strong></div>
+      {startButton}
+    </section>}
     {lesson && !lesson.groupId && (!lesson.studentId || previousTrialInvite) && <TrialInvitationPanel eventId={eventId} de={de} />}
     {prep && <div className="workspace-columns">
       <div className="workspace-info-grid">
@@ -207,7 +227,7 @@ export function LessonWorkspacePage() {
         </WorkspaceCard>
         {newPage ? <LessonCardsPanel lesson={lesson} hideWhenEmpty openRequest={cardsRequest} /> : <LessonCardsPanel lesson={lesson} />}
         <WorkspaceCard title={de ? 'Schwierigkeiten' : 'Проблемы и сложности'} symbol="difficulties" className="workspace-difficulties-card">
-          <MorningDifficulties raw={prep.difficulties} de={de} />
+          <MorningDifficulties raw={prep.difficulties} de={de} compact={newPage} />
         </WorkspaceCard>
         {!newPage && <><WorkspaceCard title={de ? 'Transkription' : 'Транскрипция'} symbol="transcript" className="workspace-quick-card">
           <button type="button" className="btn btn--secondary" disabled={busy || !(prep.transcriptFilename || (prep.sonioxTranscriptText || prep.transcriptText || '').trim())} onClick={openTranscript}>{de?'Transkription öffnen':'Открыть транскрипцию'}</button>
@@ -220,15 +240,30 @@ export function LessonWorkspacePage() {
           {!documents.length && <span className="workspace-resource-hint">{de?'Noch kein Dokument':'Пока нет документа'}</span>}
         </WorkspaceCard></>}
       </div>
-      <div className="workspace-materials"><WorkspaceCard title={de ? 'Gemeinsames Arbeitsheft' : 'Общая рабочая тетрадь'} symbol="workbook">
+      {newPage ? <div className="workspace-materials"><section className="panel workspace-card workbooks-card">
+        <div className="workspace-card-heading"><span aria-hidden="true"><TeacherIcon name="workbook" /></span>
+          <h2>{de ? 'Arbeitshefte' : 'Рабочие тетради'}</h2>
+          <WorkbookGeneratorButton eventId={eventId} de={de} onReady={() => setWorkbooksKey(k => k + 1)} />
+        </div>
+        <div className="workbooks-table" role="table" aria-label={de ? 'Arbeitshefte' : 'Рабочие тетради'}>
+          <div className="workbooks-row workbooks-row--head" role="row"><span role="columnheader" />
+            <span role="columnheader">{de ? 'Arbeitsheft' : 'Тетрадь'}</span>
+            <span role="columnheader" title={de ? 'Nur für Lehrkräfte sichtbar' : 'Видно только преподавателю'}>{de ? 'Lösungen' : 'Решения'}</span></div>
+          <div className="workbooks-row" role="row">
+            <div className="workbooks-who" role="rowheader"><strong>{de ? 'Gemeinsam' : 'Общая'}</strong><small>{de ? 'für alle' : 'для всех'}</small></div>
+            <div role="cell">{compactFile('workbook')}</div>
+            <div role="cell">{compactFile('answers')}</div>
+          </div>
+          <PersonalWorkbooksPanel key={workbooksKey} eventId={eventId} lesson={lesson} students={students} compact
+            onChanged={refreshLessonParticipants} addRequest={addPupilRequest} />
+        </div>
+      </section></div> : <div className="workspace-materials"><WorkspaceCard title={de ? 'Gemeinsames Arbeitsheft' : 'Общая рабочая тетрадь'} symbol="workbook">
         <div className="workspace-pupil-halves">
           <div><strong>{de ? 'Arbeitsheft' : 'Рабочая тетрадь'}</strong>{fileControls('workbook')}</div>
           <div><strong title={de ? 'Nur für Lehrkräfte sichtbar' : 'Видно только преподавателю'}>{de ? 'Lösungen' : 'Решения'}</strong>{fileControls('answers')}</div>
         </div>
-        {newPage && <WorkbookGeneratorButton eventId={eventId} de={de} onReady={() => setWorkbooksKey(k => k + 1)} />}
-      </WorkspaceCard>{newPage ? <PersonalWorkbooksPanel key={workbooksKey} eventId={eventId} lesson={lesson} students={students}
-        onChanged={refreshLessonParticipants} addRequest={addPupilRequest} /> : <PersonalWorkbooksPanel eventId={eventId} lesson={lesson} lessons={lessons} students={students}
-        onChanged={refreshLessonParticipants} />}</div>
+      </WorkspaceCard><PersonalWorkbooksPanel eventId={eventId} lesson={lesson} lessons={lessons} students={students}
+        onChanged={refreshLessonParticipants} /></div>}
     </div>}
     {reportEventId === eventId && <CompletedLessonReportDialog key={eventId} eventId={eventId} title={lesson?.title || ''} de={de} onClose={()=>setReportEventId(null)} />}
     <dialog className="workspace-homework-dialog" ref={documentsDialog}><div className="workspace-dialog-heading"><h2>{de?'Alle Dokumente':'Все документы'}</h2><button type="button" className="teacher-icon-button" aria-label={de?'Schließen':'Закрыть'} onClick={()=>documentsDialog.current?.close()}>×</button></div><div className="workspace-document-list">{documents.length ? documents.map(doc=><button type="button" className="workspace-document" key={doc.id} onClick={()=>openCompleted(doc.id)}>{doc.filename} ↗</button>) : <p className="muted">{de?'Das Dokument wird nach dem Unterricht hinzugefügt.':'Документ добавится после урока.'}</p>}</div></dialog>
