@@ -1,6 +1,7 @@
-export type TeacherIconName = 'students' | 'parents' | 'groups' | 'lessons' | 'video' | 'skills' | 'settings' | 'more' | 'logout' | 'search' | 'workbook' | 'homework' | 'difficulties' | 'transcript' | 'completed' | 'chevronLeft' | 'chevronRight' | 'person' | 'openFile' | 'upload';
+export type TeacherIconName = 'students' | 'parents' | 'groups' | 'lessons' | 'video' | 'skills' | 'settings' | 'more' | 'logout' | 'search' | 'workbook' | 'homework' | 'difficulties' | 'transcript' | 'completed' | 'chevronLeft' | 'chevronRight' | 'person' | 'openFile' | 'upload' | 'games';
 
 const paths: Record<TeacherIconName, string[]> = {
+  games: ['M7 7h10a4 4 0 0 1 4 3.4l1 5a2.5 2.5 0 0 1-4.1 2.4L15 15H9l-2.9 2.8A2.5 2.5 0 0 1 2 15.4l1-5A4 4 0 0 1 7 7Z', 'M8 9v4', 'M6 11h4', 'M15 11h.01', 'M18 11h.01'],
   person: ['M20 21v-2a8 8 0 0 0-16 0v2','M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8'],
   openFile: ['M15 3h6v6','m21 3-10 10','M9 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4'],
   upload: ['M12 16V3','m7 8 5-5 5 5','M3 16v4a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-4'],

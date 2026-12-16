@@ -273,6 +273,7 @@ body:has(.teacher-shell) { background: #151719; }
   .teacher-mobile-nav { position: fixed; left: 12px; right: 12px; bottom: max(10px,env(safe-area-inset-bottom)); z-index: 100; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 3px; padding: 5px 6px; background: #25292df5; border: 1px solid #444c51; border-radius: 18px; box-shadow: 0 8px 30px #0006; backdrop-filter: blur(16px); }
   .teacher-mobile-nav a, .teacher-mobile-nav button { min-height: 50px; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 6px 2px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); text-decoration: none; font: inherit; font-size: 10px; cursor: pointer; }
   .teacher-mobile-nav .active { color: var(--teacher-selected-text); background: var(--teacher-selected); }
+  .teacher-mobile-nav[data-games="true"] a { font-size: clamp(8px, 2.5vw, 10px); }
   .teacher-more-sheet { padding-bottom: calc(18px + env(safe-area-inset-bottom,0px)); }
   .teacher-shell .teacher-impersonation { padding: 8px 16px; }
 }

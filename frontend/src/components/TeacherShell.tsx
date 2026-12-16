@@ -5,6 +5,10 @@ import type { User } from '../api/types';
 import { useI18n } from '../i18n/I18nContext';
 import { TeacherIcon, type TeacherIconName } from './TeacherIcon';
 
+export const RACER_OWNER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
+
+type TeacherLink = { to: string; label: string; icon: TeacherIconName; end?: boolean };
+
 type Props = {
   children: ReactNode;
   user: User;
@@ -32,7 +36,10 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
   const moreButton = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  const links: { to: string; label: string; icon: TeacherIconName; end?: boolean }[] = [
+  const gameLinks: TeacherLink[] = user.id === RACER_OWNER_ID
+    ? [{ to: '/teacher/games', label: de ? 'Spiele' : 'Игры', icon: 'games' }]
+    : [];
+  const links: TeacherLink[] = [
     { to: '/students', label: de ? 'Meine Schüler' : 'Мои ученики', icon: 'students' },
     { to: '/parents', label: de ? 'Eltern' : 'Родители', icon: 'parents' },
     { to: '/groups', label: de ? 'Meine Gruppen' : 'Мои группы', icon: 'groups' },
@@ -40,6 +47,7 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
 
     { to: '/skills', label: de ? 'Kompetenzen' : 'Карта навыков', icon: 'skills' },
     { to: '/teacher/help', label: de ? 'Hilfe' : 'Справка', icon: 'settings' },
+    ...gameLinks,
     { to: '/teacher/settings', label: de ? 'Einstellungen' : 'Настройки', icon: 'settings' },
   ];
   // On the owner's account groups and parents are tabs of "My pupils": no entry
@@ -53,12 +61,13 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
   const inGroups = groupsAsTab && (location.pathname === '/groups' || location.pathname.startsWith('/groups/') || location.pathname.startsWith('/parents'));
   const inHelp = groupsAsTab && location.pathname.startsWith('/teacher/help');
   const navClass = (to: string, base = '') => ({ isActive }: { isActive: boolean }) => [base, isActive || (to === '/students' && inGroups) || (to === '/teacher/settings' && inHelp) ? 'active' : ''].filter(Boolean).join(' ');
-  // The owner's phone bar holds the four sections used every day and no "More" sheet:
+  // The owner's phone bar holds the main sections without a "More" sheet:
   // parents are a tab of "My pupils", the help centre is opened from Settings.
-  const ownerBar = ['/students', '/teacher/lessons', '/skills', '/teacher/settings'];
+  const ownerBar = ['/students', '/teacher/lessons', '/skills', '/teacher/games', '/teacher/settings'];
   const mainLinks = groupsAsTab ? allLinks.filter(link => ownerBar.includes(link.to)) : [allLinks[0], allLinks[2], allLinks[3]];
   const shortLabel = (to: string) => to === '/students' ? (de ? 'Schüler' : 'Ученики') : to === '/groups' ? (de ? 'Gruppen' : 'Группы')
-    : to === '/skills' ? (de ? 'Kompetenzen' : 'Навыки') : to === '/teacher/settings' ? (de ? 'Einstellungen' : 'Настройки') : (de ? 'Unterricht' : 'Уроки');
+    : to === '/skills' ? (de ? 'Kompetenzen' : 'Навыки') : to === '/teacher/games' ? (de ? 'Spiele' : 'Игры')
+      : to === '/teacher/settings' ? (de ? 'Einstellungen' : 'Настройки') : (de ? 'Unterricht' : 'Уроки');
   const otherLinks = shownLinks.filter((link) => !mainLinks.includes(link));
   const otherActive = inHelp || otherLinks.some((link) => location.pathname.startsWith(link.to));
   const nameInitials = user.fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'T';
@@ -110,7 +119,9 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
       </header>
       <main id="teacher-main" tabIndex={-1} className="content teacher-content">{children}</main>
     </section>
-    <nav className="teacher-mobile-nav" style={groupsAsTab ? { gridTemplateColumns: 'repeat(4,minmax(0,1fr))' } : undefined} aria-label={de ? 'Mobile Navigation' : 'Мобильная навигация'}>
+    <nav className="teacher-mobile-nav" data-games={gameLinks.length > 0 ? 'true' : undefined}
+      style={groupsAsTab ? { gridTemplateColumns: `repeat(${mainLinks.length},minmax(0,1fr))` } : undefined}
+      aria-label={de ? 'Mobile Navigation' : 'Мобильная навигация'}>
       {mainLinks.map((link) => <NavLink key={link.to} to={link.to} className={navClass(link.to)}>
         <TeacherIcon name={link.icon} /><span>{shortLabel(link.to)}</span>
       </NavLink>)}

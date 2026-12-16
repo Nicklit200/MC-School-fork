@@ -22,7 +22,8 @@ describe('TeacherShell board look', () => {
     expect(el.dataset.theme).toBe('light');
     expect(el.querySelector('.teacher-sidebar a[href="/teacher/help"]')).toBeNull();
     expect(el.querySelector('.teacher-sidebar a[href="/parents"]')).toBeNull();
-    expect([...el.querySelectorAll('.teacher-mobile-nav a')].map(a => a.getAttribute('href'))).toEqual(['/students', '/teacher/lessons', '/skills', '/teacher/settings']);
+    expect(el.querySelector('.teacher-sidebar a[href="/teacher/games"]')?.textContent).toBe('Игры');
+    expect([...el.querySelectorAll('.teacher-mobile-nav a')].map(a => a.getAttribute('href'))).toEqual(['/students', '/teacher/lessons', '/skills', '/teacher/games', '/teacher/settings']);
     expect(el.querySelector('.teacher-mobile-nav button')).toBeNull();
     localStorage.removeItem('mindcrafti.teacherTheme');
   });
@@ -31,6 +32,7 @@ describe('TeacherShell board look', () => {
     const el = shell('another-teacher');
     expect(el.dataset.look).toBeUndefined();
     expect(el.querySelector('.teacher-sidebar a[href="/teacher/help"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/teacher/games"]')).toBeNull();
     expect(el.querySelectorAll('.teacher-mobile-nav a')).toHaveLength(3);
     expect(el.querySelector('.teacher-mobile-nav button')).not.toBeNull();
     expect(el.dataset.theme).toBe('light');
