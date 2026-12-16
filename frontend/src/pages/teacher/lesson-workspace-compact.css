@@ -708,3 +708,8 @@
   .teacher-shell .lesson-workspace--v2 .workspace-info-grid { align-items:stretch; }
   .teacher-shell .lesson-workspace--v2 .workspace-difficulties-card { contain:size; overflow:auto; min-height:0; }
 }
+/* Workbooks card: half width, under the homework card. */
+@media (min-width:701px) {
+  .teacher-shell .lesson-workspace--v2 .workspace-materials { width:calc(50% - 6px); }
+  .teacher-shell .lesson-workspace--v2 .workbooks-row { grid-template-columns:minmax(90px, 140px) 1fr; }
+}
