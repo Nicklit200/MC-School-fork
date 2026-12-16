@@ -155,7 +155,7 @@ export function MorningDifficulties({raw, de, compact = false, beforeLessonDay =
     : 'Главные ошибки из проверенной домашки появятся после утренней подготовки.'}</p>;
   if (!issues.length && compact) return <p className="muted morning-difficulties-none" title={de
     ? 'Das bedeutet nicht, dass alles korrekt ist.' : 'Это не означает, что вся домашка решена верно.'}>
-    {de ? 'Keine belegten Fehler zur Besprechung.' : 'Подтверждённых ошибок для разбора нет.'}</p>;
+    {de ? 'Noch keine Fehler zur Besprechung.' : 'Ошибок для разбора пока нет.'}</p>;
   if (!issues.length) return <div className="morning-digest-neutral">
     <strong>{de ? 'Belegte Fehler zur Besprechung: 0' : 'Подтверждённых ошибок для разбора: 0'}</strong>
     <p>{de ? 'Für diese Abgaben sind keine zuverlässig belegten Fehler erfasst. Das bedeutet nicht, dass alles korrekt ist.'
