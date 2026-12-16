@@ -234,11 +234,11 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
       {de ? 'Teilnehmer werden geladen…' : 'Загружаем участников…'}</p>}
     {compact && rosterError && <p role="alert" className="workbooks-note" style={{ color: '#b91c1c' }}>{rosterError}</p>}
     {compact && value?.enabled && value.students.map(student => <div className="workbooks-row" role="row" key={student.studentId}>
-      <div className="workbooks-who" role="rowheader"><strong>{student.studentName}</strong>
-        {lesson && editable && rosterLoaded && chosen.has(student.studentId) && <RemoveLessonParticipantButton
+      <div className="workbooks-who" role="rowheader"><strong>{student.studentName}</strong></div>
+      {cell(student)}
+      <div className="workbooks-remove">{lesson && editable && rosterLoaded && chosen.has(student.studentId) && <RemoveLessonParticipantButton
           studentName={student.studentName} de={de} disabled={editingRoster || busy !== null}
           onRemove={() => editParticipants(() => api.lessons.removeParticipant(eventId, student.studentId))}/>}</div>
-      {cell(student)}
     </div>)}
     {!compact && value?.enabled && <>
       {!value.students.length && <p className="muted">{de ? 'Diesem Unterricht sind noch keine Schüler zugeordnet.' : 'К этому уроку ещё не привязаны ученики.'}</p>}
@@ -265,10 +265,10 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
       </div>
     </>}
     {compact && lesson && !value?.enabled && rosterLoaded && roster.map(student => <div className="workbooks-row" role="row" key={student.studentId}>
-      <div className="workbooks-who" role="rowheader"><strong>{student.studentName}</strong>
-        {editable && <RemoveLessonParticipantButton studentName={student.studentName} de={de} disabled={editingRoster}
-          onRemove={() => editParticipants(() => api.lessons.removeParticipant(eventId, student.studentId))}/>}</div>
+      <div className="workbooks-who" role="rowheader"><strong>{student.studentName}</strong></div>
       <div role="cell" />
+      <div className="workbooks-remove">{editable && <RemoveLessonParticipantButton studentName={student.studentName} de={de} disabled={editingRoster}
+          onRemove={() => editParticipants(() => api.lessons.removeParticipant(eventId, student.studentId))}/>}</div>
     </div>)}
     {!compact && lesson && !value?.enabled && rosterLoaded && <div className="workspace-pupils">
       {roster.map(student => <section key={student.studentId} className="workspace-pupil-card"
