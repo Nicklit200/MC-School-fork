@@ -45,6 +45,7 @@ public class PostLessonHomeworkReviewController {
             SELECT id,state,days,start_date,lesson_title,generated_files,expected_files
               FROM post_lesson_homework_jobs
              WHERE class_id=? AND teacher_id=?
+             ORDER BY created_at DESC LIMIT 1
             """,classId,teacher.id()).stream().findFirst()
                 .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Homework job not found"));
     }

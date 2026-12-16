@@ -10,6 +10,11 @@ type Props = { classId: string; title: string; language: string; onDone: () => v
 export function PostLessonHomeworkDialog({ classId, title, language, onDone }: Props) {
   const de = language === 'DE';
   const [days, setDays] = useState(7);
+  const today = berlinDay(0);
+  const [startDate, setStartDate] = useState(() => berlinDay(1));
+  const [schedule, setSchedule] = useState<Schedule>('daily');
+  const [scheduleChosen, setScheduleChosen] = useState(false);
+  const dates = scheduleDates(startDate, days, schedule);
   const [recipients, setRecipients] = useState<Array<{id: string; name: string}>>([]);
   const [selectedRecipients, setSelectedRecipients] = useState<string[]>([]);
   const [recipientsLoading, setRecipientsLoading] = useState(true);
@@ -118,13 +123,21 @@ export function PostLessonHomeworkDialog({ classId, title, language, onDone }: P
     }
   };
 
+  // "через день" or "две в день" in the instructions set the schedule, until it is picked by hand.
+  useEffect(() => {
+    if (scheduleChosen) return;
+    const found = scheduleFromText(instructions);
+    if (found) setSchedule(found);
+  }, [instructions, scheduleChosen]);
+
   const submit = async () => {
     if (pending || recording || transcribing || recipientsLoading || recipientsError || selectedRecipients.length === 0) return;
     setPending(true); setError(null);
     try {
       const result = failedJob
         ? await onlineClassesApi.retryPostLessonHomework(classId)
-        : await onlineClassesApi.postLessonHomework(classId, days, instructions, selectedRecipients);
+        : await onlineClassesApi.postLessonHomework(classId, days, instructions, selectedRecipients, startDate,
+          schedule === 'daily' ? undefined : dates);
       if (result.state === 'FAILED') {
         setFailedJob(result);
         setError(postLessonHomeworkFailureMessage(result.failureCode, de));
@@ -180,9 +193,9 @@ export function PostLessonHomeworkDialog({ classId, title, language, onDone }: P
             : 'Только подтверждённые решения изменяют навыки. Неясные или непройденные задания не засчитываются.'}</p>
         </div>
         <div className="post-homework-main">
-          <h3>{de ? 'Für wie viele Tage Hausaufgaben?' : 'На сколько дней задать домашку?'}</h3>
+          <h3>{de ? 'Wie viele Hausaufgaben?' : 'Сколько домашек задать?'}</h3>
           <div className="post-homework-days" role="group" aria-label={de ? 'Anzahl der Tage' : 'Количество дней'}>
-            {[1, 2, 3, 4, 5, 6, 7].map(number => (
+            {Array.from({ length: MAX_PIECES }, (_, index) => index + 1).map(number => (
               <button key={number} type="button"
                 className={'post-homework-day' + (number <= days ? ' is-selected' : '')}
                 aria-pressed={number === days} disabled={pending || Boolean(failedJob)} onClick={() => setDays(number)}>
@@ -190,9 +203,22 @@ export function PostLessonHomeworkDialog({ classId, title, language, onDone }: P
               </button>
             ))}
           </div>
+          <label className="post-homework-hint post-homework-start">
+            <span>{de ? 'Erster Tag' : 'С какого дня'}</span>
+            <input type="date" value={startDate} min={today} disabled={pending || Boolean(failedJob)}
+              onChange={event => { if (event.target.value) setStartDate(event.target.value); }} />
+          </label>
+          <div className="post-homework-days post-homework-schedule" role="group" aria-label={de ? 'Rhythmus' : 'Расписание'}>
+            {SCHEDULES.map(([value, ru, german]) => <button key={value} type="button"
+              className={'post-homework-day' + (schedule === value ? ' is-selected' : '')} aria-pressed={schedule === value}
+              disabled={pending || Boolean(failedJob)} onClick={() => { setSchedule(value); setScheduleChosen(true); }}>
+              {de ? german : ru}
+            </button>)}
+          </div>
+          <p className="post-homework-hint">{(de ? 'Termine: ' : 'Даты: ') + datesLabel(dates, de)}</p>
           <p className="post-homework-hint">
-            {de ? days + ' Tage. Alle Schülerinnen und Schüler erhalten eigene Aufgaben.' :
-              'Выбрано ' + days + ' ' + (days === 1 ? 'день' : days < 5 ? 'дня' : 'дней') + '. Для каждого ученика создаётся персональная домашка.'}
+            {de ? days + ' Hausaufgaben. Alle Schülerinnen und Schüler erhalten eigene Aufgaben.' :
+              'Выбрано ' + days + ' ' + (days % 10 === 1 && days !== 11 ? 'домашка' : [2, 3, 4].includes(days % 10) && ![12, 13, 14].includes(days) ? 'домашки' : 'домашек') + '. Для каждого ученика создаётся персональная домашка.'}
           </p>
         </div>
         <div className="post-homework-main">
@@ -266,4 +292,41 @@ export function PostLessonHomeworkDialog({ classId, title, language, onDone }: P
       </section>
     </div>
   );
+}
+
+/** YYYY-MM-DD in school time, offset by whole days from today. */
+function berlinDay(offset: number): string {
+  const day = new Date(Date.now() + offset * 86_400_000);
+  return new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Europe/Berlin' }).format(day);
+}
+
+const MAX_PIECES = 14;
+type Schedule = 'daily' | 'alternate' | 'twice';
+const SCHEDULES: Array<[Schedule, string, string]> = [
+  ['daily', 'каждый день', 'jeden Tag'], ['alternate', 'через день', 'jeden 2. Tag'], ['twice', '2 в день', '2 pro Tag'],
+];
+
+/** The date of every homework piece, in order. */
+export function scheduleDates(start: string, count: number, schedule: Schedule): string[] {
+  const base = new Date(`${start}T12:00:00Z`);
+  return Array.from({ length: count }, (_, index) => {
+    const offset = schedule === 'alternate' ? index * 2 : schedule === 'twice' ? Math.floor(index / 2) : index;
+    return new Date(base.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
+  });
+}
+
+/** A rhythm named in the teacher's words, if any. */
+export function scheduleFromText(text: string): Schedule | null {
+  const value = text.toLowerCase();
+  if (/(дв[ае]|2|два)\s*(раза|домашк[а-яё]*|задани[а-яё]*)?\s*в\s*день|zweimal\s+(am|pro|täglich)|2\s*(mal\s*)?pro\s*tag/.test(value)) return 'twice';
+  if (/через\s+день|каждый\s+второй\s+день|jeden\s+(zweiten|2\.)\s+tag/.test(value)) return 'alternate';
+  if (/каждый\s+день|ежедневно|jeden\s+tag|täglich/.test(value)) return 'daily';
+  return null;
+}
+
+function datesLabel(dates: readonly string[], de: boolean): string {
+  const counts = new Map<string, number>();
+  dates.forEach(date => counts.set(date, (counts.get(date) ?? 0) + 1));
+  return [...counts].map(([date, count]) => new Date(`${date}T12:00:00Z`)
+    .toLocaleDateString(de ? 'de-DE' : 'ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }) + (count > 1 ? ` ×${count}` : '')).join(', ');
 }

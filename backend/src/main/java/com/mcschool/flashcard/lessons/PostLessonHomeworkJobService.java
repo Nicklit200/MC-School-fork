@@ -93,17 +93,39 @@ public class PostLessonHomeworkJobService {
         this.jobPush=jobPush;this.pilot=pilot;
     }
 
-    public record Request(int days,String teacherInstructions,List<UUID> recipientStudentIds) {
-        public Request(int days,String teacherInstructions){this(days,teacherInstructions,null);}
+    /**
+     * startDate is the first homework day (empty: tomorrow). dates, when given, is the
+     * date of every homework piece in order: days may repeat (two a day) or skip.
+     */
+    public record Request(int days,String teacherInstructions,List<UUID> recipientStudentIds,LocalDate startDate,List<LocalDate> dates) {
+        public Request(int days,String teacherInstructions){this(days,teacherInstructions,null,null,null);}
+        public Request(int days,String teacherInstructions,List<UUID> recipientStudentIds){this(days,teacherInstructions,recipientStudentIds,null,null);}
     }
+    static final int MAX_PIECES=14;
     record Job(UUID id,UUID classId,UUID teacherId,String eventId,int days,LocalDate startDate,
             String instructions,String roster,String selection,String state,int generated,int expected,
-            String failureCode,String stage,Integer dayNumber) {}
+            String failureCode,String stage,Integer dayNumber,List<LocalDate> schedule) {
+        Job(UUID id,UUID classId,UUID teacherId,String eventId,int days,LocalDate startDate,
+                String instructions,String roster,String selection,String state,int generated,int expected,
+                String failureCode,String stage,Integer dayNumber){
+            this(id,classId,teacherId,eventId,days,startDate,instructions,roster,selection,state,generated,expected,
+                    failureCode,stage,dayNumber,null);
+        }
+        /** The date of homework piece n (1-based): the chosen date, else consecutive days. */
+        LocalDate dateOf(int day){
+            return schedule!=null&&day>=1&&day<=schedule.size()?schedule.get(day-1):startDate.plusDays(day-1);
+        }
+    }
 
     public Map<String,Object> enqueue(AuthenticatedUser teacher,UUID classId,Request request){
         pilot.require(teacher);
-        if(request==null||request.days()<1||request.days()>7)
-            throw new IllegalArgumentException("Choose 1..7 days");
+        if(request==null)throw new IllegalArgumentException("Choose 1..7 days");
+        List<LocalDate> schedule=request.dates()==null?List.of():List.copyOf(request.dates());
+        int pieces=schedule.isEmpty()?request.days():schedule.size();
+        if(schedule.isEmpty()?(pieces<1||pieces>7):pieces>MAX_PIECES)
+            throw new IllegalArgumentException(schedule.isEmpty()?"Choose 1..7 days":"Choose at most "+MAX_PIECES+" homework dates");
+        for(int i=1;i<schedule.size();i++)if(schedule.get(i).isBefore(schedule.get(i-1)))
+            throw new IllegalArgumentException("Homework dates must be in order");
         String notes=Objects.toString(request.teacherInstructions(),"").trim();
         if(notes.length()>3000)throw new IllegalArgumentException("Teacher instructions must be shorter than 3000 characters");
         if(!generator.configured())
@@ -115,20 +137,29 @@ public class PostLessonHomeworkJobService {
             List<Map<String,Object>> allStudents=snapshotRoster(teacher,lesson);
             if(allStudents.isEmpty())throw new ResponseStatusException(HttpStatus.CONFLICT,"No active pupils in this lesson");
             List<Map<String,Object>> roster=selectRecipients(allStudents,request.recipientStudentIds());
-            LocalDate first=LocalDate.now(ZONE).plusDays(1);
-            List<Job> existing=db.query("SELECT * FROM post_lesson_homework_jobs WHERE class_id=? FOR UPDATE",
+            LocalDate today=LocalDate.now(ZONE);
+            LocalDate first=!schedule.isEmpty()?schedule.get(0):request.startDate()==null?today.plusDays(1):request.startDate();
+            LocalDate last=schedule.isEmpty()?first:schedule.get(schedule.size()-1);
+            if(first.isBefore(today)||last.isAfter(today.plusDays(60)))
+                throw new IllegalArgumentException("Homework dates must be between today and 60 days ahead");
+            String scheduleJson=schedule.isEmpty()?null:json.writeValueAsString(schedule.stream().map(LocalDate::toString).toList());
+            // Every request is a new series; only a repeated click on a series that is
+            // still being made returns that series instead of a duplicate.
+            db.query("SELECT id FROM online_classes WHERE id=? FOR UPDATE",(rs,i)->rs.getObject(1),classId);
+            List<Job> existing=db.query("SELECT * FROM post_lesson_homework_jobs WHERE class_id=? ORDER BY created_at DESC LIMIT 1",
                     this::row,classId);
             if(!existing.isEmpty()){
                 Job job=existing.get(0);
-                if(job.days()!=request.days()||!job.instructions().equals(notes)
-                        || !job.roster().equals(json.writeValueAsString(roster)))
-                    throw new ResponseStatusException(HttpStatus.CONFLICT,"Homework already requested for this lesson; review its status");
-                return response(job);
+                if(("QUEUED".equals(job.state())||"RUNNING".equals(job.state()))&&job.days()==pieces
+                        &&job.instructions().equals(notes)&&job.startDate().equals(first)
+                        &&Objects.equals(job.schedule(),schedule.isEmpty()?null:schedule)
+                        &&job.roster().equals(json.writeValueAsString(roster)))
+                    return response(job);
             }
             UUID id=UUID.randomUUID();
-            db.update("INSERT INTO post_lesson_homework_jobs (id,class_id,teacher_id,event_id,lesson_title,days,start_date,teacher_instructions,roster_json) VALUES (?,?,?,?,?,?,?,?,?)",
-                    id,classId,teacher.id(),lesson.getEventId(),lesson.getTitle(),request.days(),
-                    first,notes,json.writeValueAsString(roster));
+            db.update("INSERT INTO post_lesson_homework_jobs (id,class_id,teacher_id,event_id,lesson_title,days,start_date,teacher_instructions,roster_json,schedule_json) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    id,classId,teacher.id(),lesson.getEventId(),lesson.getTitle(),pieces,
+                    first,notes,json.writeValueAsString(roster),scheduleJson);
             return response(find(id));
         });
     }
@@ -137,7 +168,7 @@ public class PostLessonHomeworkJobService {
     public Map<String,Object> status(AuthenticatedUser teacher,UUID classId){
         pilot.require(teacher);
         access.requireHost(teacher,classId);
-        List<Job> found=db.query("SELECT * FROM post_lesson_homework_jobs WHERE class_id=? AND teacher_id=?",
+        List<Job> found=db.query("SELECT * FROM post_lesson_homework_jobs WHERE class_id=? AND teacher_id=? ORDER BY created_at DESC LIMIT 1",
                 this::row,classId,teacher.id());
         return found.isEmpty()?Map.of("state","NONE"):response(found.get(0));
     }
@@ -146,7 +177,7 @@ public class PostLessonHomeworkJobService {
         pilot.require(teacher);
         return tx.execute(st->{
             access.requireHost(teacher,classId);
-            List<Job> found=db.query("SELECT * FROM post_lesson_homework_jobs WHERE class_id=? AND teacher_id=? FOR UPDATE",
+            List<Job> found=db.query("SELECT * FROM post_lesson_homework_jobs WHERE class_id=? AND teacher_id=? ORDER BY created_at DESC LIMIT 1 FOR UPDATE",
                     this::row,classId,teacher.id());
             if(found.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Homework generation not found");
             Job job=found.get(0);
@@ -439,7 +470,7 @@ public class PostLessonHomeworkJobService {
             OwnerWorkbookPdfRenderService.StudioRender pair=generated.pdf();
             progress(job,PostLessonHomeworkStage.PDF_STORAGE,currentDay);
             UUID draft=UUID.randomUUID();
-            LocalDate date=job.startDate().plusDays(currentDay-1);
+            LocalDate date=job.dateOf(currentDay);
             tx.executeWithoutResult(st->{
                 if(publishedOrRequireOwnership(job.id()))throw new IllegalStateException("HOMEWORK_JOB_LEASE_LOST");
                 db.update("INSERT INTO post_lesson_homework_drafts (id,job_id,student_id,day_number,assignment_date,student_pdf,teacher_pdf,review_json) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(job_id,student_id,day_number) DO NOTHING",
@@ -470,7 +501,7 @@ public class PostLessonHomeworkJobService {
                 OwnerWorkbookPdfRenderService.StudioRender pair=generated.pdf();
                 progress(job,PostLessonHomeworkStage.PDF_STORAGE,day);
                 UUID draft=UUID.randomUUID();
-                LocalDate date=job.startDate().plusDays(day-1);
+                LocalDate date=job.dateOf(day);
                 tx.executeWithoutResult(st->{
                     if(publishedOrRequireOwnership(job.id()))throw new IllegalStateException("HOMEWORK_JOB_LEASE_LOST");
                     db.update("INSERT INTO post_lesson_homework_drafts (id,job_id,student_id,day_number,assignment_date,student_pdf,teacher_pdf,review_json) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(job_id,student_id,day_number) DO NOTHING",
@@ -605,7 +636,7 @@ public class PostLessonHomeworkJobService {
         data.put("teacherNotes",job.instructions());data.put("personalTeacherNotes",note);
         data.put("homeworkPrompt",prompts.readForMcp().homeworkPrompt());
         data.put("dayNumber",day);data.put("totalDays",job.days());
-        data.put("date",job.startDate().plusDays(day-1).toString());
+        data.put("date",job.dateOf(day).toString());
         data.put("lessonTitle",job.eventId());
         preparations.findByTeacherIdAndEventId(teacher.id(),job.eventId()).ifPresent(p->{
             data.put("coveredMaterial",Objects.toString(p.getCoveredMaterial(),""));
@@ -745,7 +776,7 @@ public class PostLessonHomeworkJobService {
      * Publish one new homework record per generated PDF, atomically.
      * Multiple independent homeworks on the same calendar date are allowed
      * (V16 removed the old student/date uniqueness constraint).
-     * The job's unique class_id and its persisted drafts protect retries;
+     * The job id and its persisted drafts protect retries;
      * existing homework rows and student submissions are never modified.
      */
     void publish(Job job,AuthenticatedUser teacher,List<Map<String,Object>> students){
@@ -817,13 +848,23 @@ public class PostLessonHomeworkJobService {
                 rs.getString("event_id"),rs.getInt("days"),rs.getDate("start_date").toLocalDate(),
                 rs.getString("teacher_instructions"),rs.getString("roster_json"),rs.getString("selection_json"),
                 rs.getString("state"),rs.getInt("generated_files"),rs.getInt("expected_files"),
-                rs.getString("failure_code"),rs.getString("generation_stage"),rs.getObject("day_number",Integer.class));
+                rs.getString("failure_code"),rs.getString("generation_stage"),rs.getObject("day_number",Integer.class),
+                schedule(rs.getString("schedule_json")));
+    }
+    private List<LocalDate> schedule(String value){
+        if(value==null||value.isBlank())return null;
+        try{
+            List<LocalDate> dates=new ArrayList<>();
+            for(var node:json.readTree(value))dates.add(LocalDate.parse(node.asText()));
+            return dates.isEmpty()?null:List.copyOf(dates);
+        }catch(Exception ex){return null;}
     }
     private Map<String,Object> response(Job job){
         Map<String,Object> result=new LinkedHashMap<>();
         result.put("jobId",job.id().toString());result.put("classId",job.classId().toString());
         result.put("state",job.state());result.put("days",job.days());
         result.put("startDate",job.startDate().toString());
+        if(job.schedule()!=null)result.put("dates",job.schedule().stream().map(LocalDate::toString).toList());
         result.put("generatedFiles",job.generated());result.put("expectedFiles",job.expected());
         result.put("failureCode",job.failureCode());
         result.put("stage",job.stage());
