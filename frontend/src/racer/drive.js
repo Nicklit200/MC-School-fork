@@ -1,10 +1,11 @@
+import { sportsCar } from './coachwork.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 export const colors=['#ffbe13','#19e1ce','#ff425a','#9778ff','#e9f4ff','#2870ff']
 const clamp=T.MathUtils.clamp
 const lanes=[-5.25,-1.75,1.75,5.25]
-const ink=0x142038, glass=0x29496a
+const ink=0x142038
 
 // Bake the coloured pieces into one draw call per car or stretch of road.
 function model(build) {
@@ -44,7 +45,7 @@ function shell(rows){
   g.computeVertexNormals()
   return g
 }
-function vehicle(kind,paint,decal,wing,rims,detail=true){
+function trafficCar(kind,paint){
   const back=[1.99,2.2,2.31][kind], roof=[1.53,1.42,1.27][kind]
   const front=-back, pillar=[.96,.68,.45][kind], tail=[1.77,1.59,1.68][kind]
   const clear=0x0b1628, black=0x070b13, metal=0x8997b1
@@ -78,33 +79,8 @@ function vehicle(kind,paint,decal,wing,rims,detail=true){
       for(const z of [front+.705,back-.694]){
         const wheel=(r,x,w,c,n)=>part(new T.CylinderGeometry(r,r,w,n),c,s*x,.392,z,Math.PI/2)
         wheel(.435,.966,.06,black,24);wheel(.395,.976,.171,0x10111a,32)
-        wheel(.296,1.063,.017,rims?0xebb859:metal,24);wheel(.27,1.075,.02,black,24)
-        if(detail){
-          wheel(.204,1.087,.01,0x404550,24)
-          b(0xef2925,s*1.098,.393,z+.158,.022,.184,.073)
-          for(let j=0;j<10;j++){
-            const angle=j*.628319
-            b(rims?0xffcd6b:0xc2cbdb,s*1.115,.392+.155*Math.cos(angle),z+.155*Math.sin(angle),.027,.255,.036,0,angle+.15)
-          }
-          wheel(.079,1.137,.034,ink,12);wheel(.042,1.157,.01,metal,12)
-        }
+        wheel(.296,1.063,.017,metal,24);wheel(.27,1.075,.02,black,24)
       }
-      const light=(c,x,y,z,w,h,ang)=>b(c,s*x,y,z,w,h,.047,0,0,s*ang)
-      light(black,.635,.673,front+.017,.514,.139,-.159)
-      light(0xe4fdff,.637,.694,front-.011,.483,.04,-.159)
-      light(0x9fe5ff,.787,.651,front+.011,.138,.049,-.159)
-      light(black,.674,.404,front-.005,.306,.129,-.097)
-      light(0xfa323b,.69,.76,back+.002,.406,.112,.129)
-      light(0xff9a86,.69,.78,back+.029,.407,.026,.129)
-      light(0xf21e34,.715,.416,back+.004,.221,.038,.154)
-      light(metal,.618,.264,back+.026,.237,.094,.1)
-      light(black,.618,.268,back+.046,.199,.067,.1)
-      if(decal){
-        b(black,s*.146,roof+.022,(pillar-.35)/2,.18,.018,pillar+.69)
-        beam(black,[s*.146,.81,front+.18],[s*.146,.96,-1.16],.185,.018)
-        b(black,s*.146,.61,back+.004,.18,.45,.012)
-      }
-      if(wing)b(ink,s*.624,1.09,back-.205,.06,.27,.15)
     }
     b(black,0,.499,front-.018,.963,.224,.061)
     for(let i=0;i<4;i++)b(0x273446,0,.415+.049*i,front-.052,.934,.013,.013)
@@ -113,25 +89,7 @@ function vehicle(kind,paint,decal,wing,rims,detail=true){
     b(black,0,.547,back+.005,.603,.19,.04)
     b(0xf2e5cf,0,.545,back+.029,.497,.13,.01)
     for(let j=-3;j<=3;j++)b(ink,j*.055,.544,back+.038,.028,.074,.01)
-    if(wing)b(ink,0,1.242,back-.19,2.08,.054,.285,0,.08)
   })
-  if(detail){
-    mesh.material.dispose()
-    mesh.material=new T.MeshPhongMaterial({vertexColors:true,shininess:62,specular:0x575560})
-    mesh.material.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-        vec3 viewDir=normalize(vViewPosition);
-        vec3 R=inverseTransformDirection(reflect(-viewDir,normal),viewMatrix);
-        float rim=pow(1.-clamp(dot(viewDir,normal),0.,1.),3.);
-        vec3 sky=mix(vec3(.015,.021,.045),vec3(.46,.69,1.),smoothstep(-.04,.22,R.y));
-        float strip=smoothstep(.86,.95,cos(18.*R.y+R.z*2.));
-        float glass=1.-smoothstep(.035,.075,diffuseColor.r+diffuseColor.g+diffuseColor.b);
-        outgoingLight+=sky*(.045+rim*.43+glass*.135);
-        outgoingLight+=vec3(.8,.92,1.)*strip*smoothstep(.14,.41,R.y)*(.105+rim*.32);
-        if(diffuseColor.r>.77 && diffuseColor.g<.19)outgoingLight+=vec3(.64,.014,.025);
-        #include <opaque_fragment>`)
-    }
-  }
   return mesh
 }
 // A distant skyline stays at the horizon while the guard rails rush past.
@@ -257,11 +215,11 @@ export function drive(canvas,setup,keys,tick,finish){
     const rimLight=new T.DirectionalLight(0x88dfff,2.4)
     rimLight.position.set(4,3,-6);scene.add(rimLight)
   }
-  const player=vehicle(car,colors[paint],decal,parts[1],parts[0])
-  const rival=vehicle(mode==='boss1'?1:2,paint===2?colors[1]:colors[2],true,true,true)
+  const player=sportsCar(car,colors[paint],decal,parts[1],parts[0],garage)
+  const rival=garage?new T.Group():sportsCar(mode==='boss1'?1:2,paint===2?colors[1]:colors[2],true,true,true)
   scene.add(player);if(!garage&&mode!=='solo')scene.add(rival)
   const traffic=garage?[]:Array.from({length:16},(_,i)=>{
-    const mesh=vehicle(i%3,[0x81b3da,0xe9e5e2,0x71579a,0x4c79be,0x58ab99][i%5],false,false,false,false)
+    const mesh=trafficCar(i%3,[0x81b3da,0xe9e5e2,0x71579a,0x4c79be,0x58ab99][i%5])
     scene.add(mesh)
     return {mesh,x:lanes[(i*3+Math.floor(i/4))%4],d:49+i*32,v:60+Math.random()*9}
   })
@@ -280,11 +238,7 @@ export function drive(canvas,setup,keys,tick,finish){
   const shadow=new T.Mesh(new T.PlaneGeometry(3.55,6.35),new T.MeshBasicMaterial({map:shadowTexture,transparent:true,depthWrite:false}))
   shadow.rotation.x=-Math.PI/2;shadow.position.y=.032
   for(const obj of [player,rival,...traffic.map(t=>t.mesh)])obj.add(shadow.clone())
-  const brakes=model(b=>{
-    for(const sign of [-1,1])b(0xff9f9f,sign*.667,.76,[2.036,2.246,2.356][car],.37,.074,.025,0,0,sign*.13)
-  })
-  brakes.material.emissive.set(0xff1425);brakes.visible=false;player.add(brakes)
-  let yaw=-2.46, pitch=.31, drag=null,rotating=true
+  let yaw=-2.46, pitch=.233, drag=null,rotating=true
   function down(e){drag=[e.clientX,e.clientY];rotating=false;canvas.setPointerCapture(e.pointerId)}
   function move(e){if(drag){yaw+=(e.clientX-drag[0])*.012;pitch=clamp(pitch+(e.clientY-drag[1])*.009,.08,1.51);drag=[e.clientX,e.clientY]}}
   function up(){drag=null}
@@ -313,7 +267,6 @@ export function drive(canvas,setup,keys,tick,finish){
   function update(dt){
     clock+=dt
     const gas=keys.has('up'), brake=keys.has('down')
-    brakes.visible=brake
     const steer=Number(keys.has('right'))-Number(keys.has('left'))
     x=clamp(x+steer*dt*(5.2-car*.31+Number(parts[0])*.4+Number(parts[2])*.7)*Math.min(1,v/25),-6.06,6.06)
     player.rotation.z=T.MathUtils.damp(player.rotation.z,-steer*(parts[1]?.04:.09)*Math.min(v/60,1),9,dt)
@@ -361,6 +314,8 @@ export function drive(canvas,setup,keys,tick,finish){
     if(slip>.45){boost=Math.min(46,boost+dt*22);slip=0;note('Слипстрим')}
     top=Math.max(v,top)
     player.position.x=x;rival.position.set(rx,0,d-rd)
+    player.userData.animate(d,player.rotation.z*2.35,brake)
+    rival.userData.animate(rd,(rx-target)*.05,false)
     follow()
     line.position.z=d-3000
     if(audio?.state==="suspended" && gas)void audio.resume()
@@ -374,11 +329,11 @@ export function drive(canvas,setup,keys,tick,finish){
     if(paused&&audio)volume.gain.value=0
     if(!paused){
       if(garage){
-        if(rotating)yaw+=dt*.077
-        const radius=Math.max(6.6,6.85/camera.aspect)
+        if(rotating)yaw+=dt*.05
+        const radius=Math.max(6.1,7.22/camera.aspect)
         camera.fov=44;camera.updateProjectionMatrix()
         camera.position.set(Math.sin(yaw)*Math.cos(pitch)*radius,.74+Math.sin(pitch)*radius,Math.cos(yaw)*Math.cos(pitch)*radius)
-        camera.lookAt(0,1.02,0)
+        camera.lookAt(0,.881,0)
       }else{
         started ||= keys.has("up")
         if(started){
@@ -404,7 +359,11 @@ export function drive(canvas,setup,keys,tick,finish){
   return ()=>{
     cancelAnimationFrame(frame);resize.disconnect();audio?.close()
     canvas.onpointerdown=canvas.onpointermove=canvas.onlostpointercapture=null
-    for(const mesh of [brakes,shadow,surface,road,player,rival,line,disc,...traffic.map(t=>t.mesh)]){mesh.geometry.dispose();mesh.material.dispose()}
+    const resources=new Set()
+    for(const obj of [shadow,surface,road,player,rival,line,disc,...traffic.map(t=>t.mesh)]){
+      obj.traverse(mesh=>{if(mesh.isMesh){resources.add(mesh.geometry);resources.add(mesh.material)}})
+    }
+    resources.forEach(asset=>asset.dispose())
     disc.material.map.dispose();texture.dispose();shadowTexture.dispose();renderer.dispose()
   }
 }
