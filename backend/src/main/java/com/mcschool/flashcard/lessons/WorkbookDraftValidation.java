@@ -36,6 +36,19 @@ final class WorkbookDraftValidation {
                 "Workbook context is stale; call prepare_workbook_context again and reconcile the new evidence before rendering.");
     }
 
+    /** A lesson workbook from the connector holds as many tasks as the server's own generator. */
+    static final int MIN_WORKBOOK_TASKS = 18;
+
+    static void requireMinimumTasks(String lessonJson) {
+        int tasks = WorkbookTaskCheck.check(lessonJson).tasks();
+        if (tasks < MIN_WORKBOOK_TASKS)
+            throw new Failure("WORKBOOK_TOO_FEW_TASKS",
+                    "The pupil workbook has " + tasks + " numbered tasks (exercise, visualTask or taskCard blocks); at least "
+                    + MIN_WORKBOOK_TASKS + " are required. Add tasks on more workbookPages, 2-3 per A4, keep every page"
+                    + " with at least one task, update qa.algebra and call again with the same contextToken and a new idempotencyKey.",
+                    "tasks=" + tasks);
+    }
+
     static void requireAlgebraAssertions(Map<String,Object> document) {
         if (!(document.get("qa") instanceof Map<?,?> qa)
                 || !(qa.get("algebra") instanceof List<?> checks) || checks.isEmpty())

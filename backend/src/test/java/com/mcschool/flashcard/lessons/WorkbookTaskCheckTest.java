@@ -25,6 +25,26 @@ class WorkbookTaskCheckTest {
     }
 
     @Test
+    void aTaskCardIsOneTaskEvenWithAnExerciseInside() {
+        String doc = """
+            {"workbookPages":[{"blocks":[{"type":"taskCard","children":[{"type":"exercise"},{"type":"coordinateGrid"}]}]}]}""";
+        assertThat(WorkbookTaskCheck.check(doc)).isEqualTo(new WorkbookTaskCheck.Result(1, 0));
+    }
+
+    @Test
+    void connectorWorkbooksNeedEighteenTasks() {
+        StringBuilder pages = new StringBuilder();
+        for (int i = 1; i <= 18; i++)
+            pages.append(i > 1 ? "," : "").append("{\"blocks\":[{\"type\":\"exercise\",\"number\":").append(i).append("}]}");
+        String eighteen = "{\"workbookPages\":[" + pages + "]}";
+        org.assertj.core.api.Assertions.assertThatCode(() -> WorkbookDraftValidation.requireMinimumTasks(eighteen))
+                .doesNotThrowAnyException();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> WorkbookDraftValidation.requireMinimumTasks(DOC))
+                .isInstanceOf(WorkbookDraftValidation.Failure.class)
+                .hasMessageContaining("has 3 numbered tasks").hasMessageContaining("at least 18");
+    }
+
+    @Test
     void unreadableJsonIsLeftAlone() {
         assertThat(WorkbookTaskCheck.check("not json")).isEqualTo(new WorkbookTaskCheck.Result(0, 0));
         assertThat(WorkbookTaskCheck.dropEmptyPages("not json")).isEqualTo("not json");
