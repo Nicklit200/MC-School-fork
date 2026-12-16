@@ -42,10 +42,14 @@ export function shouldCancelStroke(kind: PointerKind, activeTouches: number): bo
 /**
  * Large touch contact areas are palms, not fingertips. Reported where the
  * browser supports it (`width`/`height` of the contact ellipse, in CSS px).
+ * Safari on iPad reports an ordinary fingertip as about 40-56 px wide, so the
+ * line sits above that: a lower one took every finger for a palm and the
+ * board could not be scrolled with a finger at all.
  */
+export const PALM_SIZE = 64;
 export function looksLikePalm(width: number | undefined, height: number | undefined): boolean {
   const size = Math.max(width ?? 0, height ?? 0);
-  return size > 40;
+  return size > PALM_SIZE;
 }
 
 /** Apply palm rejection in both finger and stylus modes, never to a real pen. */

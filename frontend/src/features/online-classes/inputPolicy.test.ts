@@ -34,6 +34,9 @@ describe('helpers', () => {
   it('treats large contact areas as palms', () => {
     expect(looksLikePalm(80, 70)).toBe(true);
     expect(looksLikePalm(12, 14)).toBe(false);
+    // A fingertip as Safari on iPad reports it.
+    expect(looksLikePalm(44, 44)).toBe(false);
+    expect(looksLikePalm(56, 52)).toBe(false);
     expect(looksLikePalm(undefined, undefined)).toBe(false);
   });
 
