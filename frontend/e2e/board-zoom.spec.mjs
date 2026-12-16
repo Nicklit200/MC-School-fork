@@ -234,3 +234,15 @@ for (const layout of ['continuous', 'paged']) {
     expect(errors).toEqual([]);
   });
 }
+
+test('one finger with an iPad-sized contact scrolls the board from the margin', async ({ page }) => {
+  await openBoard(page);
+  const pane = page.locator('.whiteboard__pages');
+  const session = await page.context().newCDPSession(page);
+  const point = y => [{ x: 400, y, id: 1, radiusX: 22, radiusY: 22 }];
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: point(110) });
+  for (let i = 1; i <= 10; i++) await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: point(110 - i * 9) });
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await session.detach();
+  await expect.poll(() => pane.evaluate(node => node.scrollTop)).toBeGreaterThan(50);
+});
