@@ -325,3 +325,24 @@ test('short teacher pages are left exactly as they were',()=>{
   assert.equal(pages.length,1);
   assert.deepEqual(pages[0].blocks[0],block);
 });
+
+test('a callout before a graph task never stays alone on its own A4',()=>{
+  const pages=autoPaginatePages([{title:'Lineare Funktionen',blocks:[
+    {type:'callout',label:'Merke',text:'Die Steigung m gibt an, wie steil die Gerade ist.'},
+    {type:'graph',series:[{kind:'linear',m:2,b:-1}]},
+    task(3,'01')
+  ]}]);
+  assert.equal(pages.length,1);
+  assert.deepEqual(pages[0].blocks.map(b=>b.type),['callout','graph','exercise']);
+  assert.doesNotThrow(()=>preflightPages(pages));
+});
+
+test('given facts after a drawing join the drawing instead of an empty page',()=>{
+  const pages=autoPaginatePages([{title:'Dreieck',blocks:[
+    {type:'callout',label:'Hinweis',text:'Beschrifte alle Seiten.'},
+    {type:'geometry',figure:'triangle'},
+    {type:'facts',given:['a = 3 cm','b = 4 cm'],find:['c']}
+  ]}]);
+  assert.equal(pages.length,1);
+  assert(pages.every(p=>p.blocks.some(b=>b.type==='geometry'||b.type==='exercise')));
+});

@@ -333,9 +333,10 @@ export function autoPaginatePages(pages,teacher=false) {
   for(const [index,p] of input.entries()) {
     if(!p || !Array.isArray(p.blocks))throw new TypeError('Page '+(index+1)+' must contain blocks[]');
     if(!p.blocks.length){output.push(p);continue;}
+    const local=[];
     let group=[], taskCount=0;
     const flush=()=>{
-      if(group.length){output.push({...p,blocks:group});group=[];taskCount=0;}
+      if(group.length){local.push({...p,blocks:group});group=[];taskCount=0;}
     };
     // A solution longer than one page continues on the following pages.
     for(const unit of pageUnits(teacher ? p.blocks.flatMap(b=>splitTeacherBlock(b,target)) : separateGraphTasks(p.blocks))) {
@@ -346,7 +347,7 @@ export function autoPaginatePages(pages,teacher=false) {
         const split=splitVisualWritingUnit(unit,maximum);
         if(split) {
           flush();
-          for(const blocks of split)output.push({...p,blocks});
+          for(const blocks of split)local.push({...p,blocks});
           continue;
         }
         throw visualOverflowError(index,height,maximum);
@@ -374,8 +375,38 @@ export function autoPaginatePages(pages,teacher=false) {
       taskCount+=nextTasks;
     }
     flush();
+    output.push(...(teacher ? local : absorbTasklessPages(local,maximum)));
   }
   return output;
+}
+
+/**
+ * A callout, "Gegeben" facts or a short note that the packer cut off from its
+ * task must never become its own A4 with nothing to solve. Join it to the
+ * neighbouring page of the same section: back onto a graph/drawing it
+ * describes, otherwise forward onto the task it introduces.
+ */
+function hasWork(blocks) {
+  return blocks.some(b=>independentTaskCount(b)>0 || hasMajorVisual(b) ||
+    ['answerLines','answerBox','coordinateGrid'].includes(b?.type));
+}
+function absorbTasklessPages(pages,maximum) {
+  const out=pages.map(p=>({...p,blocks:[...p.blocks]}));
+  for(let i=0;i<out.length;i++){
+    if(out.length<2 || hasWork(out[i].blocks))continue;
+    const fits=blocks=>contentHeightMm(blocks,false)<=maximum;
+    const previous=out[i-1], next=out[i+1];
+    const intoPrevious=previous && fits([...previous.blocks,...out[i].blocks]);
+    const intoNext=next && fits([...out[i].blocks,...next.blocks]);
+    if(intoPrevious && (previous.blocks.some(b=>hasMajorVisual(b)) || !intoNext)){
+      previous.blocks.push(...out[i].blocks);
+    }else if(intoNext){
+      next.blocks.unshift(...out[i].blocks);
+    }else continue;
+    out.splice(i,1);
+    i--;
+  }
+  return out;
 }
 
 /** Recover once the real renderer reports a vertical overflow. Never shrink work areas. */
