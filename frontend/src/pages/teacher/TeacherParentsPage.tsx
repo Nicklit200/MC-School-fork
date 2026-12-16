@@ -239,12 +239,12 @@ export function TeacherParentsPage() {
             : (language === 'DE' ? 'Noch keine Elternkonten.' : 'Родителей пока нет.')}
         </div>
       ) : (
-        <div className="teacher-student-list teacher-parent-list">
+        <div className={oneLine ? 'teacher-student-list teacher-student-tiles teacher-parent-tiles' : 'teacher-student-list teacher-parent-list'}>
           {shownParents.map((parent, index) => {
             const availableStudents = students.filter((student) => student.parentId !== parent.id);
 
             return (
-              <article key={parent.id} className="teacher-student-card" style={{ flexWrap: 'wrap' }}>
+              <article key={parent.id} className="teacher-student-card" style={oneLine ? undefined : { flexWrap: 'wrap' }}>
                 <div className={`teacher-student-avatar teacher-student-avatar--${index % 4}`}>
                   {initial(parent.fullName)}
                 </div>
