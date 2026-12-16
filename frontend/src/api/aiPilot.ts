@@ -39,6 +39,18 @@ export type OwnerWorkbookStatus = {
   /** Pupils whose automatic morning workbook the teacher switched off. */
   autoDisabled?: number;
   updatedAt?: string;
+  /** One row per pupil of the lesson, with the generator's live step. */
+  students?: PupilWorkbookProgress[];
+};
+
+export type PupilWorkbookProgress = {
+  studentId: string;
+  state: 'READY' | 'NONE' | 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'SKIPPED';
+  phase?: 'CONTEXT' | 'WRITING' | 'REWRITING' | 'RENDERING' | 'REPAIRING' | 'PUBLISHING';
+  errorCode?: string;
+  tasksWritten?: number;
+  tasksWanted?: number;
+  since?: string;
 };
 
 export const aiPilotApi = {

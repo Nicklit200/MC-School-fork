@@ -195,7 +195,8 @@ export function LessonWorkspacePage() {
     <div className={newPage ? 'workspace-heading-row lesson-topbar' : 'workspace-heading-row'}>
       {newPage && <Link className="lesson-topbar__back" to="/teacher/lessons" aria-label={de ? 'Zum Stundenplan' : 'Назад к расписанию'} title={de ? 'Zum Stundenplan' : 'Назад к расписанию'}>←</Link>}
       <div className="teacher-page-heading"><h1>{lesson?.title || (de ? 'Unterricht' : 'Урок')}</h1><p>{newPage && lesson ? `${when} · ${de ? 'Online' : 'Онлайн'} · ${minutes} ${de ? 'Minuten' : 'минут'}` : when}</p></div>
-      {newPage && <WorkbookGeneratorButton eventId={eventId} de={de} onReady={() => setWorkbooksKey(k => k + 1)} />}
+      {newPage && <WorkbookGeneratorButton eventId={eventId} de={de} onReady={() => setWorkbooksKey(k => k + 1)}
+        onStarted={() => setWorkbooksKey(k => k + 1)} />}
       {newPage && <div className="workspace-heading-start">{startButton}</div>}
       {prep && newPage && <div className="workspace-more" ref={menuRef}>
         <button type="button" className="teacher-more-btn" aria-label={de ? 'Weitere Aktionen' : 'Ещё действия'} title={de ? 'Mehr' : 'Ещё'}

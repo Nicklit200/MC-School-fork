@@ -29,7 +29,11 @@ export function generatorStatusText(status: OwnerWorkbookStatus | null, de: bool
  * Starts the Mindcrafti generator for this lesson: one personal workbook with answers for every pupil,
  * also in group lessons. The teacher may add a prompt and the number of tasks (at least 18).
  */
-export function WorkbookGeneratorButton({ eventId, de, onReady }: { eventId: string; de: boolean; onReady?: () => void }) {
+export function WorkbookGeneratorButton({ eventId, de, onReady, onStarted }: {
+  eventId: string; de: boolean; onReady?: () => void;
+  /** Called once the jobs are queued, so the pupils' rows can show their progress. */
+  onStarted?: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [prompt, setPrompt] = useState('');
   const [tasks, setTasks] = useState(MIN_TASKS);
@@ -89,6 +93,7 @@ export function WorkbookGeneratorButton({ eventId, de, onReady }: { eventId: str
       const next = await aiPilotApi.generateWorkbook(eventId, { prompt: prompt.trim() || undefined, tasks: count, studentIds });
       setStatus(next);
       dialog.current?.close();
+      onStarted?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

@@ -6,6 +6,7 @@ import { useI18n } from '../../i18n/I18nContext';
 import { api } from '../../api/client';
 import type { GroupLesson, StudentListItem } from '../../api/types';
 import { RemoveLessonParticipantButton } from './RemoveLessonParticipantButton';
+import { useWorkbookProgress, WorkbookProgressLine } from './WorkbookProgress';
 
 /** The server decides which teacher has access to the personal worksheet pilot. */
 export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students = [], onChanged, addRequest, compact = false }: {
@@ -59,6 +60,11 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
     });
     return () => { cancelled = true; };
   }, [eventId, lesson?.eventId, de]);
+
+  // Live generator progress in each pupil's row (lesson page only).
+  const progress = useWorkbookProgress(eventId, compact, () => {
+    void lessonPreparationApi.personalWorkbooks(eventId).then(value => setData({ eventId, value })).catch(() => undefined);
+  });
 
   async function refreshParticipants() {
     const [updatedRoster, workbooks] = await Promise.all([
@@ -191,7 +197,9 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
     <div role="cell"><div className="workbooks-file">
       {student.hasWorkbook ? <button type="button" className="btn btn--secondary" title={student.filename || undefined} disabled={busy !== null}
         onClick={() => void open(student.studentId, 'workbook')}>{de ? 'Öffnen' : 'Открыть'}</button>
-        : <span className="workbooks-none">{de ? 'keine Datei' : 'нет файла'}</span>}
+        : progress.rows[student.studentId] && ['QUEUED', 'RUNNING', 'FAILED', 'SKIPPED'].includes(progress.rows[student.studentId].state)
+          ? <WorkbookProgressLine row={progress.rows[student.studentId]} de={de} />
+          : <span className="workbooks-none">{de ? 'keine Datei' : 'нет файла'}</span>}
       <label className="btn btn--secondary">{student.hasWorkbook ? (de ? 'Ersetzen' : 'Заменить') : (de ? 'Hinzufügen' : 'Добавить')}
         <input type="file" accept="application/pdf,.pdf" hidden disabled={busy !== null}
           aria-label={`${de ? 'Arbeitsblatt für' : 'Лист для'} ${student.studentName}`}
