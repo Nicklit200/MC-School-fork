@@ -34,8 +34,11 @@ public class AiLessonPilotController {
 
     @PostMapping("/lessons/{eventId}/generate-workbook")
     public Map<String, Object> generateWorkbook(
-            @AuthenticationPrincipal AuthenticatedUser caller, @PathVariable String eventId) {
-        return workbooks.createNow(caller, eventId);
+            @AuthenticationPrincipal AuthenticatedUser caller, @PathVariable String eventId,
+            @RequestBody(required = false) Map<String, Object> body) {
+        String prompt = body == null || body.get("prompt") == null ? null : String.valueOf(body.get("prompt"));
+        Integer tasks = body != null && body.get("tasks") instanceof Number n ? n.intValue() : null;
+        return workbooks.createNow(caller, eventId, prompt, tasks);
     }
 
     @GetMapping("/status")

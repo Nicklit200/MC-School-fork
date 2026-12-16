@@ -632,3 +632,16 @@
   .workspace-calendar-dialog .homework-history-name { overflow-wrap:anywhere; white-space:normal; }
   .workspace-calendar-dialog__more { margin-top:8px; }
 }
+
+/* Mindcrafti generator inside the shared workbook card. */
+.teacher-shell .lesson-workspace .workbook-generator { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:14px; padding-top:14px; border-top:1px solid var(--border, #eceef2); }
+.teacher-shell .lesson-workspace .workbook-generator > .btn { width:auto; }
+.teacher-shell dialog.workbook-generator__dialog { width:min(560px, calc(100% - 30px)); }
+.workbook-generator__hint { margin:0 0 14px; font-size:13px; }
+.workbook-generator__field { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; font-size:13px; font-weight:600; }
+.workbook-generator__field textarea { min-height:120px; resize:vertical; font:inherit; font-weight:400; }
+.workbook-generator__count { flex-direction:row; flex-wrap:wrap; align-items:center; gap:10px; }
+.workbook-generator__count input { width:90px; }
+.workbook-generator__count small { font-weight:400; }
+.workbook-generator__actions { display:flex; justify-content:flex-end; }
+.workbook-generator__actions .btn { width:auto; }

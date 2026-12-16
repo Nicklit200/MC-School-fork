@@ -1,0 +1,113 @@
+import { useEffect, useRef, useState } from 'react';
+import { aiPilotApi, type OwnerWorkbookStatus } from '../../api/aiPilot';
+
+export const MIN_TASKS = 18;
+const MAX_TASKS = 40;
+
+/** Status line under the button, for the states the teacher can act on. */
+export function generatorStatusText(status: OwnerWorkbookStatus | null, de: boolean): string {
+  if (!status) return '';
+  switch (status.state) {
+    case 'QUEUED': return de ? 'In der Warteschlange' : 'В очереди';
+    case 'RUNNING': return de ? 'Arbeitshefte werden erstellt' : 'Тетради создаются';
+    case 'SUCCEEDED': return de ? 'Arbeitshefte und Lösungen sind fertig' : 'Тетради и решения готовы';
+    case 'PARTIAL_SKIPPED': return de ? 'Fertig, außer übersprungenen Schülern' : 'Готово, кроме пропущенных учеников';
+    case 'FAILED': return de ? 'Fehler beim Erstellen. Erneut versuchen.' : 'Ошибка генерации. Можно повторить.';
+    case 'ALREADY_ATTACHED': return de
+      ? 'Alle Schüler haben schon ein Arbeitsheft. Lösche es, um ein neues zu erstellen.'
+      : 'У всех учеников уже есть тетрадь. Удалите её у ученика, чтобы создать новую.';
+    case 'NOT_ELIGIBLE': return de
+      ? 'Die Stunde hat schon begonnen oder hat keine Schüler.'
+      : 'Урок уже начался или в нём нет учеников.';
+    case 'NO_CONTEXT': return de ? 'Kein Plan und keine Vorgeschichte: schreibe einen Prompt.' : 'Нет плана и прошлых уроков: напишите промт.';
+    default: return '';
+  }
+}
+
+/**
+ * Starts the Mindcrafti generator for this lesson: one personal workbook with answers for every pupil,
+ * also in group lessons. The teacher may add a prompt and the number of tasks (at least 18).
+ */
+export function WorkbookGeneratorButton({ eventId, de, onReady }: { eventId: string; de: boolean; onReady?: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [prompt, setPrompt] = useState('');
+  const [tasks, setTasks] = useState(MIN_TASKS);
+  const [status, setStatus] = useState<OwnerWorkbookStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const running = status?.state === 'QUEUED' || status?.state === 'RUNNING';
+  const readyRef = useRef(onReady);
+  readyRef.current = onReady;
+
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => aiPilotApi.workbookStatus(eventId)).then(next => {
+      if (active && (next.state === 'QUEUED' || next.state === 'RUNNING' || next.state === 'FAILED')) setStatus(next);
+    }).catch(() => { /* the button works without it */ });
+    return () => { active = false; };
+  }, [eventId]);
+
+  useEffect(() => {
+    if (!running) return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      void aiPilotApi.workbookStatus(eventId).then(next => {
+        if (!active) return;
+        setStatus(next);
+        if (next.state !== 'QUEUED' && next.state !== 'RUNNING') readyRef.current?.();
+      }).catch(() => { /* try again on the next tick */ });
+    }, 8000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [eventId, running]);
+
+  async function start() {
+    setBusy(true);
+    setError('');
+    try {
+      const count = Math.max(MIN_TASKS, Math.min(MAX_TASKS, Math.round(tasks) || MIN_TASKS));
+      const next = await aiPilotApi.generateWorkbook(eventId, { prompt: prompt.trim() || undefined, tasks: count });
+      setStatus(next);
+      dialog.current?.close();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="workbook-generator">
+    <button type="button" className="btn btn--secondary" disabled={running} onClick={() => dialog.current?.showModal()}>
+      {running ? (de ? 'Wird erstellt…' : 'Создаётся…') : (de ? 'Generieren' : 'Сгенерировать')}
+    </button>
+    {status && <span role="status" className="workspace-resource-hint">{generatorStatusText(status, de)}</span>}
+    <dialog ref={dialog} className="workspace-homework-dialog workbook-generator__dialog"
+      onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
+      <div className="workspace-dialog-heading">
+        <h2>{de ? 'Arbeitsheft generieren' : 'Сгенерировать тетрадь'}</h2>
+        <button type="button" className="teacher-icon-button" aria-label={de ? 'Schließen' : 'Закрыть'}
+          onClick={() => dialog.current?.close()}>×</button>
+      </div>
+      <p className="muted workbook-generator__hint">
+        {de ? 'Jeder Schüler der Stunde bekommt ein eigenes Arbeitsheft mit Lösungen, nach seinem Plan und den letzten Stunden.'
+          : 'Каждый ученик урока получит свою тетрадь с решениями, по его плану и прошлым урокам.'}
+      </p>
+      <label className="workbook-generator__field">
+        <span>{de ? 'Prompt (optional)' : 'Промт (необязательно)'}</span>
+        <textarea className="input" rows={6} maxLength={4000} value={prompt} onChange={e => setPrompt(e.target.value)}
+          placeholder={de ? 'Zum Beispiel: nur Bruchgleichungen, zuerst leichte Aufgaben' : 'Например: только дробные уравнения, сначала лёгкие задания'} />
+      </label>
+      <label className="workbook-generator__field workbook-generator__count">
+        <span>{de ? 'Aufgaben' : 'Заданий'}</span>
+        <input className="input" type="number" min={MIN_TASKS} max={MAX_TASKS} value={tasks}
+          onChange={e => setTasks(Number(e.target.value))} />
+        <small className="muted">{de ? `mindestens ${MIN_TASKS}` : `минимум ${MIN_TASKS}`}</small>
+      </label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="workbook-generator__actions">
+        <button type="button" className="btn" disabled={busy} onClick={() => void start()}>
+          {busy ? (de ? 'Wird gestartet…' : 'Запускаем…') : (de ? 'Erstellen' : 'Создать')}
+        </button>
+      </div>
+    </dialog>
+  </div>;
+}

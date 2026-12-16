@@ -20,6 +20,7 @@ import { PersonalWorkbooksPanel } from './PersonalWorkbooksPanel';
 import { CompletedLessonReportDialog } from './CompletedLessonReportDialog';
 import { useI18n } from '../../i18n/I18nContext';
 import { toErrorMessage } from '../../lib/errors';
+import { WorkbookGeneratorButton } from './WorkbookGeneratorButton';
 import './lesson-workspace-compact.css';
 
 type Kind = 'workbook' | 'answers' | 'transcript';
@@ -50,6 +51,7 @@ export function LessonWorkspacePage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [addPupilRequest, setAddPupilRequest] = useState(0);
   const [cardsRequest, setCardsRequest] = useState(0);
+  const [workbooksKey, setWorkbooksKey] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
   const generation = useRef(0);
   useEffect(() => {
@@ -223,7 +225,8 @@ export function LessonWorkspacePage() {
           <div><strong>{de ? 'Arbeitsheft' : 'Рабочая тетрадь'}</strong>{fileControls('workbook')}</div>
           <div><strong title={de ? 'Nur für Lehrkräfte sichtbar' : 'Видно только преподавателю'}>{de ? 'Lösungen' : 'Решения'}</strong>{fileControls('answers')}</div>
         </div>
-      </WorkspaceCard>{newPage ? <PersonalWorkbooksPanel eventId={eventId} lesson={lesson} students={students}
+        {newPage && <WorkbookGeneratorButton eventId={eventId} de={de} onReady={() => setWorkbooksKey(k => k + 1)} />}
+      </WorkspaceCard>{newPage ? <PersonalWorkbooksPanel key={workbooksKey} eventId={eventId} lesson={lesson} students={students}
         onChanged={refreshLessonParticipants} addRequest={addPupilRequest} /> : <PersonalWorkbooksPanel eventId={eventId} lesson={lesson} lessons={lessons} students={students}
         onChanged={refreshLessonParticipants} />}</div>
     </div>}

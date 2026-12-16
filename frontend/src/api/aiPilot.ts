@@ -47,10 +47,15 @@ export const aiPilotApi = {
       headers: headers(),
     }).then(parse<OwnerWorkbookStatus>);
   },
-  generateWorkbook(eventId: string) {
-    return fetch(`${BASE_URL}/ai-pilot/lessons/${encodeURIComponent(eventId)}/generate-workbook`, {
-      method: 'POST', headers: headers(),
-    }).then(parse<OwnerWorkbookStatus>);
+  /** Personal workbooks for every pupil of the lesson; the prompt and task count are optional. */
+  generateWorkbook(eventId: string, options?: { prompt?: string; tasks?: number }) {
+    const init: RequestInit = { method: 'POST', headers: headers() };
+    if (options) {
+      init.headers = { ...headers(), 'Content-Type': 'application/json' };
+      init.body = JSON.stringify(options);
+    }
+    return fetch(`${BASE_URL}/ai-pilot/lessons/${encodeURIComponent(eventId)}/generate-workbook`, init)
+      .then(parse<OwnerWorkbookStatus>);
   },
   status() {
     return fetch(`${BASE_URL}/ai-pilot/status`, { headers: headers() }).then(parse<AiPilotStatus>);
