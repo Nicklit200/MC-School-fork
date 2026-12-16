@@ -74,7 +74,10 @@ export function useWorkbookProgress(eventId: string, active: boolean, onFinished
       setRows(next);
     }).catch(() => { /* rows stay as they were */ });
     void load();
-    const timer = window.setInterval(() => { if (wasBusy) void load(); }, 3000);
+    // Every 3 s while a job runs; every 15 s otherwise, so a job started elsewhere
+    // (the morning run, a resumed job, another tab) shows up without reloading.
+    let tick = 0;
+    const timer = window.setInterval(() => { tick++; if (wasBusy || tick % 5 === 0) void load(); }, 3000);
     return () => { alive = false; window.clearInterval(timer); };
   }, [eventId, active]);
   return { rows, busy };
