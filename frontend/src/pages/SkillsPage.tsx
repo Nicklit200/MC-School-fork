@@ -3,6 +3,8 @@ import { useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { getAccessToken } from '../api/client';
 import { homePathForRole } from '../auth/roleRoutes';
+import { canPreviewBoard } from '../features/online-classes/boardPreview';
+import { SkillsOverviewPage } from './teacher/SkillsOverviewPage';
 
 export function SkillsPage() {
   const { user } = useAuth();
@@ -10,11 +12,15 @@ export function SkillsPage() {
   const frame = useRef<HTMLIFrameElement>(null);
   // A new iframe URL on every route mount prevents a stale, cached skills shell.
   const [frameNonce] = useState(() => Date.now().toString(36));
+  const [tree, setTree] = useState(false);
 
   if (!user) return <Navigate to="/login" replace />;
   if (user.role !== 'ADMIN' && user.role !== 'TEACHER') {
     return <Navigate to={homePathForRole(user.role)} replace />;
   }
+  // The owner previews the one-screen overview; the tree stays one tap away.
+  const overview = canPreviewBoard(user.id) && user.role === 'TEACHER';
+  if (overview && !tree) return <SkillsOverviewPage onOpenTree={() => setTree(true)} />;
 
   return (
     <>
@@ -46,8 +52,8 @@ export function SkillsPage() {
       />
       <button
         type="button"
-        onClick={() => navigate(homePathForRole(user.role))}
-        title="Вернуться в школу"
+        onClick={() => overview ? setTree(false) : navigate(homePathForRole(user.role))}
+        title={overview ? 'Вернуться к обзору' : 'Вернуться в школу'}
         style={{
           position: 'fixed',
           zIndex: 1001,
@@ -66,7 +72,7 @@ export function SkillsPage() {
           cursor: 'pointer',
         }}
       >
-        ← В школу
+        {overview ? '← Обзор' : '← В школу'}
       </button>
     </>
   );
