@@ -144,10 +144,12 @@ function HomeworkIssueCard({issue, de, index, total, onNavigate}: {
   </article>;
 }
 
-export function MorningDifficulties({raw, de, compact = false}: {raw: string | null | undefined; de: boolean; compact?: boolean}) {
+export function MorningDifficulties({raw, de, compact = false, beforeLessonDay = false}: {raw: string | null | undefined; de: boolean; compact?: boolean; beforeLessonDay?: boolean}) {
   const issues = getIssues(raw);
   // Store the source with the index so a new lesson's results always start at error 1.
   const [selection, setSelection] = useState<{raw: string | null | undefined; index: number}>({raw, index: 0});
+  if (compact && (issues === null || (beforeLessonDay && !issues.length))) return <p className="muted morning-difficulties-none">
+    {de ? 'Fehler aus den Hausaufgaben erscheinen am Tag der Stunde.' : 'Ошибки из домашки появятся в день урока.'}</p>;
   if (issues === null) return <p className="muted morning-difficulties-pending">{de
     ? 'Die wichtigsten nachweisbaren Hausaufgabenfehler folgen nach der morgendlichen Prüfung.'
     : 'Главные ошибки из проверенной домашки появятся после утренней подготовки.'}</p>;

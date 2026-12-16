@@ -229,7 +229,7 @@ export function LessonWorkspacePage() {
         </WorkspaceCard>
         {newPage ? <LessonCardsPanel lesson={lesson} hideWhenEmpty openRequest={cardsRequest} /> : <LessonCardsPanel lesson={lesson} />}
         <WorkspaceCard title={de ? 'Schwierigkeiten' : 'Проблемы и сложности'} symbol="difficulties" className="workspace-difficulties-card">
-          <MorningDifficulties raw={prep.difficulties} de={de} compact={newPage} />
+          <MorningDifficulties raw={prep.difficulties} de={de} compact={newPage} beforeLessonDay={Boolean(lesson && berlinDay(lesson.startsAt) > berlinDay(new Date().toISOString()))} />
         </WorkspaceCard>
         {!newPage && <><WorkspaceCard title={de ? 'Transkription' : 'Транскрипция'} symbol="transcript" className="workspace-quick-card">
           <button type="button" className="btn btn--secondary" disabled={busy || !(prep.transcriptFilename || (prep.sonioxTranscriptText || prep.transcriptText || '').trim())} onClick={openTranscript}>{de?'Transkription öffnen':'Открыть транскрипцию'}</button>
@@ -266,6 +266,10 @@ export function LessonWorkspacePage() {
     <dialog className="workspace-homework-dialog" ref={documentsDialog}><div className="workspace-dialog-heading"><h2>{de?'Alle Dokumente':'Все документы'}</h2><button type="button" className="teacher-icon-button" aria-label={de?'Schließen':'Закрыть'} onClick={()=>documentsDialog.current?.close()}>×</button></div><div className="workspace-document-list">{documents.length ? documents.map(doc=><button type="button" className="workspace-document" key={doc.id} onClick={()=>openCompleted(doc.id)}>{doc.filename} ↗</button>) : <p className="muted">{de?'Das Dokument wird nach dem Unterricht hinzugefügt.':'Документ добавится после урока.'}</p>}</div></dialog>
     <dialog className="workspace-homework-dialog" ref={homeworkDialog}><div className="workspace-dialog-heading"><h2>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</h2><button type="button" className="teacher-icon-button" aria-label={de ? 'Schließen' : 'Закрыть'} onClick={() => homeworkDialog.current?.close()}>×</button></div><LessonHomeworkSeriesPanel lesson={lesson} onAssign={(startDate, days, files) => lessonPreparationApi.assignHomeworkSeries(eventId, startDate, days, files)} /></dialog>
   </div>;
+}
+/** Calendar day in Berlin as YYYY-MM-DD, comparable as text. */
+function berlinDay(iso: string) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date(iso));
 }
 function WorkspaceCard({ title, symbol, className = '', children }: { title: string; symbol: TeacherIconName; className?: string; children: ReactNode }) {
   return <section className={`panel workspace-card ${className}`}><div className="workspace-card-heading"><span aria-hidden="true"><TeacherIcon name={symbol} /></span><h2>{title}</h2></div>{children}</section>;

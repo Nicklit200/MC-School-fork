@@ -703,3 +703,8 @@
 .teacher-shell .lesson-workspace--v2 .workbooks-row { grid-template-columns:minmax(120px, 220px) 1fr; padding-left:0; }
 .teacher-shell .lesson-workspace--v2 .workspace-materials > .workspace-card .workspace-card-heading h2 { font-size:19px; font-weight:700; }
 .teacher-shell .lesson-workspace--v2 .workbooks-row + .workspace-personal--rows .workbooks-row:first-child { border-top:1px solid var(--border, #eceef2); }
+/* Problems card keeps the homework card's height: its own content never grows the row, it scrolls inside. */
+@media (min-width:701px) {
+  .teacher-shell .lesson-workspace--v2 .workspace-info-grid { align-items:stretch; }
+  .teacher-shell .lesson-workspace--v2 .workspace-difficulties-card { contain:size; overflow:auto; min-height:0; }
+}
