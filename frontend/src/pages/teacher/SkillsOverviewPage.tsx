@@ -5,7 +5,7 @@ import type { Homework } from '../../api/types';
 import { useI18n } from '../../i18n/I18nContext';
 import type { ServerLessonPoint } from './skillsOverview';
 import {
-  buildSections, dayKey, fromServerTimeline, homeworkOnTime, lessonPoints, masteryAtMonthEnd, monthCalendar, monthKey, overallPercent,
+  buildSections, dayKey, fromServerTimeline, homeworkMark, homeworkOnTime, lessonPoints, masteryAtMonthEnd, monthCalendar, monthKey, overallPercent,
   relevantSkills, schoolYearMonths, skillsTouchedInMonth, tone, MASTERED_FROM,
   type BoardData, type HistoryEntry, type Mastery,
 } from './skillsOverview';
@@ -30,7 +30,8 @@ const FULL_DE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', '
 
 const HOMEWORK_LABEL = {
   onTime: ['домашка сдана вовремя', 'Hausaufgabe pünktlich'],
-  late: ['домашка не вовремя или не сдана', 'Hausaufgabe zu spät oder fehlt'],
+  late: ['домашка сдана не вовремя', 'Hausaufgabe zu spät abgegeben'],
+  missed: ['домашка не сдана', 'Hausaufgabe nicht abgegeben'],
   pending: ['домашка задана, срок ещё не вышел', 'Hausaufgabe offen, Frist läuft'],
 } as const;
 
@@ -82,6 +83,8 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
     return () => { alive = false; };
   }, []);
 
+  // Inside the pupil profile the page address decides the pupil.
+  useEffect(() => { if (fixedStudentId) setStudentId(fixedStudentId); }, [fixedStudentId]);
   const student = students?.find(item => item.id === studentId) ?? null;
   const candidates = student?.grade == null ? [] : boards.filter(board => board.grade === student.grade);
   const boardId = candidates.length === 1 ? candidates[0].id : null;
@@ -162,13 +165,12 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
 
   return <div ref={root} className={fixedStudentId ? 'skills-ov skills-ov--embedded' : 'skills-ov'}>
     <header className="skills-ov__bar">
-      <h1>{t('Карта навыков', 'Kompetenzen')}</h1>
-      {!fixedStudentId && <select className="skills-ov__pupil" aria-label={t('Ученик', 'Schüler')} value={studentId}
-        onChange={event => setStudentId(event.target.value)} disabled={!students?.length}>
-        {(students ?? []).map(item => <option key={item.id} value={item.id}>
-          {item.fullName}{item.grade != null ? ` · ${item.grade} ${t('кл.', 'Kl.')}` : ''}
-        </option>)}
-      </select>}
+      {!fixedStudentId && <h1>{t('Карта навыков', 'Kompetenzen')}</h1>}
+      <select className="skills-ov__pupil" aria-label={t('Ученик', 'Schüler')} value={studentId}
+        onChange={event => fixedStudentId ? navigate(`/students/${event.target.value}`) : setStudentId(event.target.value)}
+        disabled={!students?.length}>
+        {(students ?? []).map(item => <option key={item.id} value={item.id}>{item.fullName}</option>)}
+      </select>
       <div className="skills-ov__switch skills-ov__months" role="group" aria-label={t('Месяц', 'Monat')}>
         {year.keys.map(key => <button key={key} type="button" aria-pressed={key === month}
           className={key === month ? 'is-active' : ''} onClick={() => setMonth(key)}>
@@ -328,7 +330,7 @@ function HomeworkPeek({ homework, de, onOpen }: { homework: Homework; de: boolea
     return () => { alive = false; made.forEach(url => URL.revokeObjectURL(url)); };
   }, [homework.id, homework.hasWorksheet, homework.submitted, homework.worksheetPageCount]);
 
-  const mark = homework.submitted ? (homework.submittedLate ? 'late' : 'onTime') : homework.overdue ? 'late' : 'pending';
+  const mark = homeworkMark(homework);
   const state = homework.submitted
     ? (homework.submittedLate ? t('сдана не вовремя', 'zu spät abgegeben') : t('сдана вовремя', 'pünktlich abgegeben'))
     : homework.overdue ? t('не сдана', 'nicht abgegeben') : t('задана, срок ещё не вышел', 'offen, Frist läuft');
@@ -337,6 +339,12 @@ function HomeworkPeek({ homework, de, onOpen }: { homework: Homework; de: boolea
     <div className="skills-ov__peek-head">
       <p><strong>{date}</strong><span data-mark={mark}>{state}</span></p>
       <button type="button" onClick={onOpen}>{t('Открыть', 'Öffnen')}</button>
+    </div>
+    <div className="skills-ov__peek-score" title={t('Проверка ответов появится позже', 'Die Prüfung der Antworten kommt später')}>
+      <span>{t('Правильные ответы', 'Richtige Antworten')}</span>
+      <strong>—</strong>
+      <small>{homework.submitted ? t('скоро', 'bald') : t('ещё не сдана', 'noch nicht abgegeben')}</small>
+      <div className="skills-ov__bar-track"><div style={{ width: 0 }} /></div>
     </div>
     <div className="skills-ov__peek-pages">
       {failed ? <p>{t('Не удалось загрузить страницы.', 'Seiten konnten nicht geladen werden.')}</p>

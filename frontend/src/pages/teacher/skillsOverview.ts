@@ -175,7 +175,12 @@ export function fromServerTimeline(points: readonly ServerLessonPoint[]): Lesson
   })).sort((a, b) => a.at.localeCompare(b.at));
 }
 
-export type HomeworkMark = 'onTime' | 'late' | 'pending';
+/** onTime: handed in on time; late: handed in after the deadline; missed: deadline passed, nothing handed in; pending: still open. */
+export type HomeworkMark = 'onTime' | 'late' | 'missed' | 'pending';
+
+export function homeworkMark(hw: HomeworkTiming): HomeworkMark {
+  return hw.submitted ? (hw.submittedLate ? 'late' : 'onTime') : hw.overdue ? 'missed' : 'pending';
+}
 export interface CalendarDay {
   day: number; lesson: boolean; homework: HomeworkMark | null; today: boolean;
   /** The homework behind the mark, to open it. */
@@ -198,10 +203,10 @@ export function monthCalendar(key: string, lessonStarts: readonly string[],
   const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const offset = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
   const lessons = new Set(lessonStarts.map(dayKey));
-  const rank: Record<HomeworkMark, number> = { onTime: 1, pending: 2, late: 3 };
+  const rank: Record<HomeworkMark, number> = { onTime: 1, pending: 2, late: 3, missed: 4 };
   const marks = new Map<string, HomeworkMark>(), opened = new Map<string, string>();
   for (const hw of homeworks) {
-    const mark: HomeworkMark = hw.submitted ? (hw.submittedLate ? 'late' : 'onTime') : hw.overdue ? 'late' : 'pending';
+    const mark = homeworkMark(hw);
     const day = hw.startDate.slice(0, 10), before = marks.get(day);
     if (!before || rank[mark] > rank[before]) { marks.set(day, mark); opened.set(day, hw.id); }
   }
