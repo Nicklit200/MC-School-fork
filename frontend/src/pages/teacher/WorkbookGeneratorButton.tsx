@@ -18,8 +18,8 @@ export function generatorStatusText(status: OwnerWorkbookStatus | null, de: bool
       ? 'Alle Schüler haben schon ein Arbeitsheft. Lösche es, um ein neues zu erstellen.'
       : 'У всех учеников уже есть тетрадь. Удалите её у ученика, чтобы создать новую.';
     case 'NOT_ELIGIBLE': return de
-      ? 'Die Stunde hat schon begonnen oder hat keine Schüler.'
-      : 'Урок уже начался или в нём нет учеников.';
+      ? 'Diese Stunde hat keine Schüler.'
+      : 'В этом уроке нет учеников.';
     case 'NO_CONTEXT': return de ? 'Kein Plan und keine Vorgeschichte: schreibe einen Prompt.' : 'Нет плана и прошлых уроков: напишите промт.';
     default: return '';
   }

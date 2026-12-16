@@ -129,7 +129,8 @@ class OwnerSameDayWorkbookServiceTest {
         Instant inTwoDays = Instant.parse("2026-12-18T17:00:00Z");
         assertThat(MorningPersonalWorkbookPublisher.publishableAt(true, OWNER, inTwoDays, now, true)).isTrue();
         assertThat(MorningPersonalWorkbookPublisher.publishableAt(false, OWNER, inTwoDays, now, true)).isFalse();
-        assertThat(MorningPersonalWorkbookPublisher.publishableAt(true, OWNER, now.minusSeconds(60), now, true)).isFalse();
+        assertThat(MorningPersonalWorkbookPublisher.publishableAt(true, OWNER, now.minusSeconds(86400), now, true)).isTrue();
+        assertThat(MorningPersonalWorkbookPublisher.publishableAt(false, OWNER, now.minusSeconds(60), now, true)).isFalse();
         assertThat(MorningPersonalWorkbookPublisher.publishableAt(true, OWNER, inTwoDays, now, false)).isFalse();
     }
 

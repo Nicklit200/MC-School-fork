@@ -27,6 +27,6 @@ describe('WorkbookGeneratorButton', () => {
 
   it('explains why nothing was created', () => {
     expect(generatorStatusText({ enabled: true, eventId: 'e', state: 'ALREADY_ATTACHED' }, false)).toMatch(/уже есть тетрадь/);
-    expect(generatorStatusText({ enabled: true, eventId: 'e', state: 'NOT_ELIGIBLE' }, false)).toMatch(/уже начался/);
+    expect(generatorStatusText({ enabled: true, eventId: 'e', state: 'NOT_ELIGIBLE' }, false)).toMatch(/нет учеников/);
   });
 });

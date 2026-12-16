@@ -139,21 +139,22 @@ public class OwnerSameDayWorkbookService {
      * Pick such jobs up again every minute, at any hour, and retry their failures like today's.
      */
     private void resumeManualJobs() {
-        LocalDate today = LocalDate.now(BERLIN);
         try {
             db.update("""
                 UPDATE morning_personal_workbook_jobs SET state='QUEUED', claim_id=NULL, updated_at=now()
-                WHERE manual AND lesson_date>=? AND state='RUNNING' AND updated_at < now() - INTERVAL '30 minutes'
-                """, today);
+                WHERE manual AND state='RUNNING' AND updated_at < now() - INTERVAL '30 minutes'
+                  AND updated_at > now() - INTERVAL '2 days'
+                """);
             db.update("""
                 UPDATE morning_personal_workbook_jobs SET state='QUEUED', error_code=NULL, claim_id=NULL, updated_at=now()
-                WHERE manual AND lesson_date>? AND state='FAILED' AND attempts < 4
-                  AND updated_at < now() - INTERVAL '2 minutes'
-                """, today);
+                WHERE manual AND state='FAILED' AND attempts < 4
+                  AND updated_at < now() - INTERVAL '2 minutes' AND updated_at > now() - INTERVAL '2 days'
+                """);
             for (Map<String, Object> row : db.queryForList("""
                 SELECT teacher_id,event_id,student_id FROM morning_personal_workbook_jobs
-                WHERE manual AND lesson_date>=? AND state='QUEUED' ORDER BY updated_at LIMIT 20
-                """, today)) {
+                WHERE manual AND state='QUEUED' AND updated_at > now() - INTERVAL '2 days'
+                ORDER BY updated_at LIMIT 20
+                """)) {
                 dispatch(new JobKey(UUID.fromString(String.valueOf(row.get("teacher_id"))),
                         String.valueOf(row.get("event_id")), UUID.fromString(String.valueOf(row.get("student_id")))));
             }
@@ -519,7 +520,8 @@ public class OwnerSameDayWorkbookService {
 
     /** By hand the teacher may prepare any lesson that has not started yet, not only today's. */
     static boolean manualEligibleAt(UUID teacherId, Instant lessonStart, Instant now, boolean hasTarget) {
-        return teacherId != null && lessonStart != null && hasTarget && lessonStart.isAfter(now);
+        // Independent of the morning run: any day, any hour, before or after the lesson.
+        return teacherId != null && lessonStart != null && hasTarget;
     }
 
     private boolean manualEligible(AuthenticatedUser actor, GroupLessonResponse lesson) {
