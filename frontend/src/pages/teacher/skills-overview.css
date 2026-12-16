@@ -38,7 +38,7 @@
 .skills-ov b[data-tone] { font-size:13px; font-weight:700; }
 .skills-ov b[data-tone="good"] { color:var(--ov-good); } .skills-ov b[data-tone="mid"] { color:var(--ov-mid); }
 .skills-ov b[data-tone="low"] { color:var(--ov-low); } .skills-ov b[data-tone="none"] { color:#6b6b70; }
-.skills-ov__svg { display:block; width:100%; height:132px; }
+.skills-ov__svg { display:block; width:100%; height:146px; }
 .skills-ov__svg text { font-size:12px; fill:#6b6b70; }
 .skills-ov__gridline { stroke:#e5e5ea; stroke-width:1; }
 .skills-ov__line { fill:none; stroke:#ff6a00; stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke; }
@@ -85,20 +85,45 @@
 .skills-ov__skills small { display:block; font-size:12px; font-weight:400; color:#6b6b70; }
 /* Wide and tall enough (tablet in landscape, desktop): everything on one screen. */
 @media (min-width:1000px) and (min-height:700px) {
-  .skills-ov:not(.skills-ov--embedded) { height:calc(100dvh - var(--skills-ov-offset, 40px)); }
-  .skills-ov:not(.skills-ov--embedded) .skills-ov__grid { flex:1; }
+  .skills-ov { height:calc(100dvh - var(--skills-ov-offset, 40px)); min-height:430px; }
+  .skills-ov .skills-ov__grid { flex:1; }
 }
 @media (max-width:999px) {
   .skills-ov__grid { grid-template-columns:minmax(0,1fr); }
   .skills-ov__pair, .skills-ov__kpis { grid-template-columns:minmax(0,1fr); }
   .skills-ov__section-list button { flex:none; }
 }
-.skills-ov--embedded { margin-bottom:16px; }
+.skills-ov--embedded { margin-bottom:0; }
+/* Inside the pupil profile there is less height: tighter tiles and a lower chart. */
+@media (min-width:1000px) and (min-height:700px) and (max-height:900px) {
+  .skills-ov--embedded .skills-ov__svg { height:112px; }
+  .skills-ov--embedded .skills-ov__kpi { padding-block:9px; }
+  .skills-ov--embedded .skills-ov__cal-day { min-height:32px; padding:1px 0 3px; gap:1px; }
+  .skills-ov--embedded .skills-ov__cal-day b { width:22px; height:22px; font-size:12px; }
+  .skills-ov--embedded .skills-ov__cal-legend { gap:3px; padding-top:6px; font-size:11px; }
+}
 .skills-ov--embedded .skills-ov__bar h1 { font-size:17px; }
-@media (min-width:1000px) and (max-height:820px) { .skills-ov__svg { height:104px; } .skills-ov { gap:10px; } .skills-ov__main, .skills-ov__grid, .skills-ov__kpis, .skills-ov__pair { gap:10px; } }
+@media (min-width:1000px) and (max-height:820px) { .skills-ov { gap:10px; } .skills-ov__main, .skills-ov__grid, .skills-ov__kpis, .skills-ov__pair { gap:10px; } }
 @media (max-width:1199px) { .skills-ov__legend { display:none !important; } }
 
 /* Phone: the chart title must stay whole, so the hint beside it goes away. */
 @media (max-width: 699px) {
   .skills-ov__chart .skills-ov__card-head > span { display: none; }
 }
+
+/* Right column: a small month calendar of lessons and homework. */
+.skills-ov__calendar { display:flex; flex-direction:column; gap:10px; padding:14px 14px 12px; min-height:0; }
+.skills-ov__cal { display:flex; flex-direction:column; gap:4px; }
+.skills-ov__cal-week { display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; }
+.skills-ov__cal-week--head span { text-align:center; font-size:11px; font-weight:600; color:#6e6e73; }
+.skills-ov__cal-day { position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; padding:3px 0 5px; min-height:40px; }
+.skills-ov__cal-day b { width:26px; height:26px; display:grid; place-items:center; border-radius:50%; font-size:13px; font-weight:600; color:#1d1d1f; }
+.skills-ov__cal-day[data-today] b { box-shadow:inset 0 0 0 1.5px #1d1d1f; }
+.skills-ov__cal-day[data-lesson] b, .skills-ov__cal-lesson { background:#ff6a00; color:#fff; }
+.skills-ov__cal-day i, .skills-ov__cal-legend i { width:7px; height:7px; border-radius:50%; flex:none; }
+.skills-ov [data-mark="onTime"] { background:#2e9e4f; }
+.skills-ov [data-mark="late"] { background:#ff9a3d; box-shadow:0 0 0 1.5px #c24e00 inset; }
+.skills-ov [data-mark="pending"] { background:#1d1d1f; }
+.skills-ov__cal-legend { list-style:none; margin:auto 0 0; padding:10px 0 0; border-top:.5px solid rgba(0,0,0,.1); display:grid; gap:6px; font-size:12px; color:#48484d; }
+.skills-ov__cal-legend li { display:flex; align-items:center; gap:8px; }
+.skills-ov__cal-lesson { width:14px; height:14px; border-radius:50%; flex:none; margin:0 -3.5px; }

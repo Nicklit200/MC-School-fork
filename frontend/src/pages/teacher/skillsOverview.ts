@@ -174,3 +174,39 @@ export function fromServerTimeline(points: readonly ServerLessonPoint[]): Lesson
       .filter(change => change.delta > 0).sort((a, b) => b.delta - a.delta),
   })).sort((a, b) => a.at.localeCompare(b.at));
 }
+
+export type HomeworkMark = 'onTime' | 'late' | 'pending';
+export interface CalendarDay { day: number; lesson: boolean; homework: HomeworkMark | null; today: boolean }
+
+const berlinDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' });
+/** Calendar day of a moment in the school's time zone, as YYYY-MM-DD. */
+export function dayKey(iso: string | Date): string {
+  return berlinDay.format(typeof iso === 'string' ? new Date(iso) : iso);
+}
+
+/**
+ * One month as weeks from Monday; null pads the first and last week. A day
+ * with several homeworks shows the worst state: late, then still open, then on time.
+ */
+export function monthCalendar(key: string, lessonStarts: readonly string[],
+    homeworks: readonly (HomeworkTiming & { startDate: string })[], now: Date): (CalendarDay | null)[][] {
+  const year = Number(key.slice(0, 4)), month = Number(key.slice(5));
+  const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const offset = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
+  const lessons = new Set(lessonStarts.map(dayKey));
+  const rank: Record<HomeworkMark, number> = { onTime: 1, pending: 2, late: 3 };
+  const marks = new Map<string, HomeworkMark>();
+  for (const hw of homeworks) {
+    const mark: HomeworkMark = hw.submitted ? (hw.submittedLate ? 'late' : 'onTime') : hw.overdue ? 'late' : 'pending';
+    const day = hw.startDate.slice(0, 10), before = marks.get(day);
+    if (!before || rank[mark] > rank[before]) marks.set(day, mark);
+  }
+  const today = dayKey(now);
+  const cells: (CalendarDay | null)[] = Array.from({ length: offset }, () => null);
+  for (let day = 1; day <= days; day++) {
+    const date = `${key}-${String(day).padStart(2, '0')}`;
+    cells.push({ day, lesson: lessons.has(date), homework: marks.get(date) ?? null, today: date === today });
+  }
+  while (cells.length % 7) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
+}

@@ -269,3 +269,16 @@ body:has(.teacher-shell[data-look="board"]) { background:#f2f2f7; }
 .student-settings__head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
 .student-settings__head h2 { margin:0; font-size:18px; }
 .student-settings__actions { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+
+/* Google Drive inside the pupil settings drawer: no back link, a section title instead of a page title. */
+.student-settings__drive > div > p:first-child { display:none; }
+.student-settings__drive h1 { margin:8px 0 6px; font-size:18px; }
+
+/* Owner's pupil profile on one screen: compact heading above the overview. */
+@media (min-width:1000px) {
+  .teacher-shell[data-look="board"] .group-detail-dashboard:has(.skills-ov--embedded) .group-detail-back { display:none; }
+  .teacher-shell[data-look="board"] .group-detail-dashboard:has(.skills-ov--embedded) .group-detail-heading { margin:0 0 8px; }
+  .teacher-shell[data-look="board"] .group-detail-dashboard:has(.skills-ov--embedded) .group-detail-heading h1 { font-size:24px; margin:0; }
+  .teacher-shell[data-look="board"] .group-detail-dashboard:has(.skills-ov--embedded) .group-detail-heading p { margin:2px 0 0; }
+  .teacher-shell[data-look="board"] .group-detail-dashboard:has(.skills-ov--embedded) .group-detail-tabs { margin:0 0 10px; }
+}

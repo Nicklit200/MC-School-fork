@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { request } from '../../api/client';
+import { api, request } from '../../api/client';
 import type { Homework } from '../../api/types';
 import { useI18n } from '../../i18n/I18nContext';
 import type { ServerLessonPoint } from './skillsOverview';
 import {
-  buildSections, fromServerTimeline, homeworkOnTime, lessonPoints, masteryAtMonthEnd, overallPercent,
+  buildSections, fromServerTimeline, homeworkOnTime, lessonPoints, masteryAtMonthEnd, monthCalendar, monthKey, overallPercent,
   relevantSkills, schoolYearMonths, skillsTouchedInMonth, tone, MASTERED_FROM,
-  type BoardData, type HistoryEntry, type Mastery, type Section,
+  type BoardData, type HistoryEntry, type Mastery,
 } from './skillsOverview';
 import './skills-overview.css';
 
@@ -17,6 +17,8 @@ interface Loaded {
   board: BoardData; mastery: Mastery; history: HistoryEntry[]; homeworks: Homework[]; plans: MonthPlan[];
   /** The timeline parents see, straight from the server; null when it could not be loaded. */
   timeline: ServerLessonPoint[] | null;
+  /** Start moments of this pupil's lessons, past and planned. */
+  lessonStarts: string[];
 }
 
 const STUDENT_KEY = 'mindcrafti.skillsOverview.student';
@@ -24,6 +26,12 @@ const MONTHS_RU = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', '
 const MONTHS_DE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 const FULL_RU = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 const FULL_DE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+const HOMEWORK_LABEL = {
+  onTime: ['домашка сдана вовремя', 'Hausaufgabe pünktlich'],
+  late: ['домашка не вовремя или не сдана', 'Hausaufgabe zu spät oder fehlt'],
+  pending: ['домашка задана, срок ещё не вышел', 'Hausaufgabe offen, Frist läuft'],
+} as const;
 
 function level(mastery: number | null): 'done' | 'work' | 'none' {
   return mastery == null ? 'none' : mastery >= MASTERED_FROM ? 'done' : 'work';
@@ -43,18 +51,19 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
   const year = useMemo(() => schoolYearMonths(new Date()), []);
   const [month, setMonth] = useState(year.current);
   const [lessonId, setLessonId] = useState<string | null>(null);
-  const [sectionId, setSectionId] = useState<string | null>(null);
   // The standalone page fills exactly the space left under the cabinet's top bar.
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (fixedStudentId) return;
     const fit = () => {
       const element = root.current;
       if (element) element.style.setProperty('--skills-ov-offset', `${Math.round(element.getBoundingClientRect().top + window.scrollY) + 16}px`);
     };
     fit();
     window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
+    // Banners and headings above may appear later and push this block down.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    observer?.observe(document.body);
+    return () => { window.removeEventListener('resize', fit); observer?.disconnect(); };
   }, [fixedStudentId]);
 
   useEffect(() => {
@@ -75,7 +84,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
   const boardId = candidates.length === 1 ? candidates[0].id : null;
 
   useEffect(() => {
-    setData(null); setLessonId(null); setSectionId(null);
+    setData(null); setLessonId(null);
     if (!student || !boardId) return;
     if (!fixedStudentId) sessionStorage.setItem(STUDENT_KEY, student.id);
     let alive = true;
@@ -90,9 +99,12 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
         `${base}/students/${student.id}/monthly-curricula?schoolYearStart=${year.schoolYearStart}`)
         .catch(() => ({ months: [] as MonthPlan[] })),
       request<ServerLessonPoint[]>('GET', `/skill-boards/students/${student.id}/lesson-progress`).catch(() => null),
-    ]).then(([board, snapshot, history, homeworks, plan, timeline]) => {
+      api.lessons.groupLessons().then(events => events
+        .filter(event => event.studentId === student.id || (event.participantStudentIds ?? []).includes(student.id))
+        .map(event => event.startsAt)).catch(() => [] as string[]),
+    ]).then(([board, snapshot, history, homeworks, plan, timeline, lessonStarts]) => {
       if (!alive) return;
-      setData({ board: board.data, mastery: snapshot.mastery ?? {}, history, homeworks, plans: plan.months ?? [], timeline });
+      setData({ board: board.data, mastery: snapshot.mastery ?? {}, history, homeworks, plans: plan.months ?? [], timeline, lessonStarts });
     }).catch(e => alive && setError(e instanceof Error ? e.message : String(e)))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
@@ -104,7 +116,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
     const ids = skills.map(skill => skill.id);
     const sections = buildSections(data.board, skills, data.mastery);
     const points = (data.timeline ? fromServerTimeline(data.timeline)
-      : lessonPoints(data.mastery, data.history, skills)).slice(-12);
+      : lessonPoints(data.mastery, data.history, skills)).filter(item => monthKey(item.at) === month);
     const future = month > year.current;
     const at = (key: string) => key > year.current ? null
       : key === year.current ? data.mastery : masteryAtMonthEnd(data.mastery, data.history, key);
@@ -135,7 +147,6 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
   const monthIndex = Number(month.slice(5)) - 1;
   const delta = (value: number | null) => value == null ? '' : `${value >= 0 ? '+' : ''}${value} ${t('к прошлому', 'zum Vormonat')}`;
   const point = view?.points.find(item => item.lessonId === lessonId) ?? view?.points[view.points.length - 1] ?? null;
-  const section = view?.sections.find(item => item.id === sectionId) ?? null;
 
   return <div ref={root} className={fixedStudentId ? 'skills-ov skills-ov--embedded' : 'skills-ov'}>
     <header className="skills-ov__bar">
@@ -186,7 +197,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
             {view.points.length > 0 && <span>{t('Нажмите на точку, чтобы увидеть урок', 'Punkt antippen, um die Stunde zu sehen')}</span>}
           </div>
           {view.points.length === 0
-            ? <p className="skills-ov__empty">{t('Пока нет уроков с оценёнными навыками.', 'Noch kein Unterricht mit bewerteten Kompetenzen.')}</p>
+            ? <p className="skills-ov__empty">{t('В этом месяце нет уроков с оценёнными навыками.', 'In diesem Monat kein Unterricht mit bewerteten Kompetenzen.')}</p>
             : <>
               <LessonChart points={view.points} selected={point?.lessonId ?? null} onSelect={setLessonId} locale={de ? 'de-DE' : 'ru-RU'} />
               {point && <div className="skills-ov__lesson">
@@ -233,21 +244,27 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
         </div>
       </div>
 
-      <aside className="skills-ov__card skills-ov__sections">
-        {section ? <SectionDetail section={section} onBack={() => setSectionId(null)} back={t('Все разделы', 'Alle Bereiche')} de={de} />
-          : <>
-            <div className="skills-ov__card-head">
-              <h2>{t('Разделы программы', 'Bereiche')}</h2>
-              <span className="skills-ov__legend"><i data-level="done" />{t('освоен', 'beherrscht')}<i data-level="work" />{t('в работе', 'in Arbeit')}</span>
-            </div>
-            <div className="skills-ov__section-list">
-              {view.sections.map(item => <button key={item.id} type="button" onClick={() => setSectionId(item.id)}>
-                <span>{item.title}</span>
-                <b data-tone={item.percent === 0 ? 'none' : tone(item.percent)}>{item.percent}%</b>
-                <span className="skills-ov__dots" aria-hidden="true">{item.skills.slice(0, 24).map(skill => <i key={skill.id} data-level={level(skill.mastery)} />)}</span>
-              </button>)}
-            </div>
-          </>}
+      <aside className="skills-ov__card skills-ov__calendar">
+        <div className="skills-ov__card-head"><h2>{t('Календарь', 'Kalender')}: {(de ? FULL_DE : FULL_RU)[Number(month.slice(5)) - 1]}</h2></div>
+        <div className="skills-ov__cal" role="table" aria-label={t('Уроки и домашка по дням', 'Unterricht und Hausaufgaben nach Tagen')}>
+          <div className="skills-ov__cal-week skills-ov__cal-week--head" role="row">
+            {(de ? ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']).map(name => <span key={name} role="columnheader">{name}</span>)}
+          </div>
+          {monthCalendar(month, data!.lessonStarts, data!.homeworks, new Date()).map((week, index) => <div key={index} className="skills-ov__cal-week" role="row">
+            {week.map((cell, at) => cell
+              ? <span key={at} role="cell" className="skills-ov__cal-day" data-lesson={cell.lesson || undefined} data-today={cell.today || undefined}
+                  aria-label={[String(cell.day), cell.lesson ? t('урок', 'Unterricht') : '', cell.homework ? HOMEWORK_LABEL[cell.homework][de ? 1 : 0] : ''].filter(Boolean).join(', ')}>
+                  <b>{cell.day}</b>{cell.homework && <i data-mark={cell.homework} />}
+                </span>
+              : <span key={at} role="cell" />)}
+          </div>)}
+        </div>
+        <ul className="skills-ov__cal-legend">
+          <li><b className="skills-ov__cal-lesson" />{t('был или будет урок', 'Unterricht')}</li>
+          <li><i data-mark="onTime" />{HOMEWORK_LABEL.onTime[de ? 1 : 0]}</li>
+          <li><i data-mark="late" />{HOMEWORK_LABEL.late[de ? 1 : 0]}</li>
+          <li><i data-mark="pending" />{HOMEWORK_LABEL.pending[de ? 1 : 0]}</li>
+        </ul>
       </aside>
     </div>}
   </div>;
@@ -269,31 +286,29 @@ function Chips({ items, max }: { items: { id: string; title: string; level: stri
   </div>;
 }
 
-function SectionDetail({ section, onBack, back, de }: { section: Section; onBack: () => void; back: string; de: boolean }) {
-  return <>
-    <button type="button" className="skills-ov__back" onClick={onBack}>‹ {back}</button>
-    <div className="skills-ov__card-head"><h2>{section.title}</h2><b data-tone={section.percent === 0 ? 'none' : tone(section.percent)}>{section.percent}%</b></div>
-    <ul className="skills-ov__skills">
-      {section.skills.map(skill => <li key={skill.id}>
-        <i data-level={level(skill.mastery)} />
-        <span>{skill.title}{de && skill.de ? <small>{skill.de}</small> : null}</span>
-        <b data-tone={skill.mastery == null ? 'none' : tone(skill.mastery)}>{skill.mastery == null ? '—' : `${skill.mastery}%`}</b>
-      </li>)}
-    </ul>
-  </>;
-}
-
 function LessonChart({ points, selected, onSelect, locale }: {
   points: { lessonId: string; title: string; at: string; percent: number }[];
   selected: string | null; onSelect: (id: string) => void; locale: string;
 }) {
-  const width = 900, left = 44, right = 880, top = 14, bottom = 150;
+  const frame = useRef<SVGSVGElement>(null);
+  const [width, setWidth] = useState(900);
+  useLayoutEffect(() => {
+    const node = frame.current;
+    if (!node) return;
+    const measure = () => setWidth(Math.max(280, Math.round(node.getBoundingClientRect().width)));
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const left = 44, right = width - 28, top = 12, bottom = 118;
   const max = Math.max(50, Math.ceil(Math.max(...points.map(point => point.percent)) / 25) * 25);
   const x = (index: number) => points.length === 1 ? (left + right) / 2 : left + index * (right - left) / (points.length - 1);
   const y = (value: number) => bottom - value / max * (bottom - top);
   const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'Europe/Berlin' });
-  const labelEvery = Math.ceil(points.length / 6);
-  return <svg className="skills-ov__svg" viewBox={`0 0 ${width} 180`} preserveAspectRatio="none" role="group"
+  const labelEvery = Math.ceil(points.length / Math.max(2, Math.floor(width / 110)));
+  return <svg ref={frame} className="skills-ov__svg" viewBox={`0 0 ${width} 146`} preserveAspectRatio="xMidYMid meet" role="group"
     aria-label={locale.startsWith('de') ? 'Fortschritt nach Unterricht' : 'Прогресс по урокам'}>
     {[0, max / 2, max].map(tick => <g key={tick}>
       <line x1={left} x2={right} y1={y(tick)} y2={y(tick)} className="skills-ov__gridline" />
@@ -309,7 +324,7 @@ function LessonChart({ points, selected, onSelect, locale }: {
         {active && <line x1={x(index)} x2={x(index)} y1={top} y2={bottom} className="skills-ov__guide" />}
         <circle cx={x(index)} cy={y(point.percent)} r="16" className="skills-ov__hit" />
         <circle cx={x(index)} cy={y(point.percent)} r={active ? 6 : 4} className="skills-ov__dot" />
-        {(index % labelEvery === 0 || index === points.length - 1) && <text x={x(index)} y="172" textAnchor="middle">{day(point.at)}</text>}
+        {index % labelEvery === 0 && <text x={x(index)} y="140" textAnchor="middle">{day(point.at)}</text>}
       </g>;
     })}
   </svg>;
