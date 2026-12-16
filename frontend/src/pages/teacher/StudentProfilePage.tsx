@@ -130,10 +130,16 @@ export function StudentProfilePage() {
   const pdfs = homeworks.filter(h => h.hasWorksheet).sort((a, b) => b.startDate.localeCompare(a.startDate));
   const next = lessons.filter(e => new Date(e.startsAt).getTime() > Date.now()).sort((a,b) => a.startsAt.localeCompare(b.startsAt))[0];
   const tabs = [['', tr('Обзор', 'Übersicht')], ...(lessonStats ? [] : [['homeworks', tr('Уроки и домашка', 'Unterricht und Hausaufgaben')], ['cards', tr('Карточки', 'Karten')], ['month-plan', tr('План на месяц', 'Monatsplan')], ['drive', 'Google Drive']])];
+  // On the owner's overview the buttons sit in the overview's own top line, so the heading and tabs go.
+  const oneLine = lessonStats && overview;
+  const createHomework = <CreateHomeworkButton lessons={lessons} de={language === 'DE'} onDone={() => setRevision(n => n + 1)} />;
+  const settingsToggle = <button className="btn btn--secondary student-settings-toggle" type="button" aria-expanded={settingsOpen}
+    aria-label={tr('Настройки ученика', 'Einstellungen des Schülers')} title={tr('Настройки ученика', 'Einstellungen des Schülers')}
+    onClick={() => setSettingsOpen(open => !open)}>⋯</button>;
   const date = (value: string) => new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' }).format(new Date(value.length === 10 ? `${value}T12:00:00` : value));
   return <div className="group-detail-dashboard">
     <Link className="group-detail-back" to="/students">← {tr('К ученикам', 'Schüler')}</Link>
-    <div className="group-detail-heading">{lessonStats ? <span /> : <div><h1>{student?.fullName ?? tr('Ученик', 'Schüler')}</h1><p>{tr('Логин', 'Login')}: {student?.username ?? '—'} · {tr('Родитель', 'Elternteil')}: {student?.parentFullName ?? '—'}</p></div>}<div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+    {!oneLine && <div className="group-detail-heading">{lessonStats ? <span /> : <div><h1>{student?.fullName ?? tr('Ученик', 'Schüler')}</h1><p>{tr('Логин', 'Login')}: {student?.username ?? '—'} · {tr('Родитель', 'Elternteil')}: {student?.parentFullName ?? '—'}</p></div>}<div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
       {!lessonStats && <>
       <button className="btn btn--secondary" type="button" disabled={!student || loading || editingUsername} onClick={() => void renameUsername()}>{tr('Изменить логин', 'Login ändern')}</button>
       <button className="btn" type="button" onClick={() => void copyParentProgressLink()} disabled={!student || sharingParentLink}>
@@ -141,12 +147,10 @@ export function StudentProfilePage() {
       </button>
       </>}
       {lessonStats
-        ? <CreateHomeworkButton lessons={lessons} de={language === 'DE'} onDone={() => setRevision(n => n + 1)} />
+        ? createHomework
         : <Link to={`${base}/homeworks`} className="btn btn--secondary">{tr('Календарь занятий', 'Unterrichtskalender')}</Link>}
-      {lessonStats && <button className="btn btn--secondary student-settings-toggle" type="button" aria-expanded={settingsOpen}
-        aria-label={tr('Настройки ученика', 'Einstellungen des Schülers')} title={tr('Настройки ученика', 'Einstellungen des Schülers')}
-        onClick={() => setSettingsOpen(open => !open)}>⋯</button>}
-    </div></div>
+      {lessonStats && settingsToggle}
+    </div></div>}
     {usernameMessage && <div className="banner banner--success" role="status">{usernameMessage}</div>}
     {usernameError && <div className="banner banner--error" role="alert">{usernameError}</div>}
     {parentShareError && <div className="banner banner--error" role="alert" style={{ marginBottom: 12 }}>{parentShareError}</div>}
@@ -197,11 +201,12 @@ export function StudentProfilePage() {
       <div><strong>{Math.round(timeReport.summary.homeworkSeconds/60)} мин</strong><div className="muted">{tr('Домашка за 30 дней','Hausaufgaben, letzte 30 Tage')}</div></div>
       <div><strong>{timeReport.summary.activeDays}</strong><div className="muted">{tr('Активных дней','Aktive Tage')}</div></div>
     </div>}
-    <nav className="group-detail-tabs" aria-label={tr('Разделы ученика', 'Schülerbereiche')}>
+    {!oneLine && <nav className="group-detail-tabs" aria-label={tr('Разделы ученика', 'Schülerbereiche')}>
       {tabs.map(([path, label]) => { const url = `${base}${path ? `/${path}` : ''}`; const active = location.pathname.replace(/\/$/, '') === url; return <button key={path} type="button" className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => navigate(url)}><span>{label}</span></button>; })}
-    </nav>
+    </nav>}
     {overview ? loading ? <p className="muted">{tr('Загружаем данные ученика…', 'Laden…')}</p> : !error && student && <>
-      {lessonStats && <SkillsOverviewPage fixedStudentId={student.id} onOpenTree={() => navigate('/skills')} />}
+      {lessonStats && <SkillsOverviewPage fixedStudentId={student.id} onOpenTree={() => navigate('/skills')}
+        leading={createHomework} trailing={settingsToggle} />}
       {!lessonStats && <>
         <MorningWorkbookSwitch studentId={student.id} language={language} />
         <LearningProfileCard student={student} language={language} onSaved={setStudent} />

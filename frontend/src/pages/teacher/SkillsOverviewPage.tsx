@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, request, requestBlob } from '../../api/client';
 import type { Homework } from '../../api/types';
@@ -40,7 +40,11 @@ function level(mastery: number | null): 'done' | 'work' | 'none' {
 }
 
 /** The owner's one-screen overview of a pupil's skills map. */
-export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree: () => void; fixedStudentId?: string }) {
+export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, trailing }: {
+  onOpenTree: () => void; fixedStudentId?: string;
+  /** Pupil-page buttons in the same top line: before the months and after the view switch. */
+  leading?: ReactNode; trailing?: ReactNode;
+}) {
   const { language } = useI18n();
   const de = language === 'DE';
   const t = (ru: string, german: string) => de ? german : ru;
@@ -140,14 +144,26 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
     const plan = data.plans.find(item => item.month === month) ?? null;
     const planned = (plan?.skillIds ?? []).filter(id => titles.has(id));
     const plannedSet = new Set(planned);
-    const touched = [...skillsTouchedInMonth(data.history, month)].filter(id => titles.has(id) && !plannedSet.has(id));
+    const touchedIds = [...skillsTouchedInMonth(data.history, month)].filter(id => titles.has(id));
+    const touched = touchedIds.filter(id => !plannedSet.has(id));
+    // Topics of the month with their percent at the end of the month (today for the current month).
+    const shown = now ?? data.mastery;
+    const topics = planned.map(id => ({ id, title: titles.get(id) ?? id, mastery: id in shown ? shown[id] : null }));
+    // What improved during the month: start of month against the end of it.
+    const [yy, mm] = month.split('-').map(Number);
+    const startKey = mm === 1 ? `${yy - 1}-12` : `${yy}-${String(mm - 1).padStart(2, '0')}`;
+    const start = future ? null : masteryAtMonthEnd(data.mastery, data.history, startKey);
+    const improved = start && now ? touchedIds
+      .map(id => ({ id, title: titles.get(id) ?? id, from: start[id] ?? 0, to: now[id] ?? 0 }))
+      .filter(item => item.to > item.from)
+      .sort((a, b) => (b.to - b.from) - (a.to - a.from)) : [];
     const weak = skills.filter(skill => skill.id in data.mastery && data.mastery[skill.id] < 50)
       .sort((a, b) => data.mastery[a.id] - data.mastery[b.id]).slice(0, 4)
       .map(skill => ({ id: skill.id, title: skill.title, mastery: data.mastery[skill.id] }));
     const notStarted = sections.map(section => ({ id: section.id, title: section.title,
       count: section.skills.filter(skill => skill.mastery == null).length })).filter(item => item.count > 0);
     return { skills, sections, points, carry, programme, programmeDelta, homework, homeworkBefore,
-      plan, planned: planned.map(chip), touched: touched.map(chip), weak, notStarted,
+      plan, planned: planned.map(chip), touched: touched.map(chip), topics, improved, weak, notStarted,
       notStartedTotal: notStarted.reduce((sum, item) => sum + item.count, 0) };
   }, [data, student, month, year]);
 
@@ -161,7 +177,6 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
   const shownHomework = monthHomeworks.find(hw => hw.id === homeworkId)
     ?? [...monthHomeworks].reverse().find(hw => hw.startDate.slice(0, 10) <= todayKey) ?? monthHomeworks[0] ?? null;
   const shownHomeworkId = shownHomework?.id ?? null;
-  const known = view?.planned.filter(item => item.level === 'done').length ?? 0;
   const point = view?.points.find(item => item.lessonId === lessonId) ?? view?.points[view.points.length - 1] ?? null;
 
   return <div ref={root} className={fixedStudentId ? 'skills-ov skills-ov--embedded' : 'skills-ov'}>
@@ -172,6 +187,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
         disabled={!students?.length}>
         {(students ?? []).map(item => <option key={item.id} value={item.id}>{item.fullName}</option>)}
       </select>
+      {leading && <div className="skills-ov__actions">{leading}</div>}
       <div className="skills-ov__switch skills-ov__months" role="group" aria-label={t('Месяц', 'Monat')}>
         {year.keys.map(key => <button key={key} type="button" aria-pressed={key === month}
           className={key === month ? 'is-active' : ''} onClick={() => setMonth(key)}>
@@ -182,6 +198,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
         <button type="button" className="is-active" aria-pressed="true">{t('Обзор', 'Überblick')}</button>
         <button type="button" aria-pressed="false" onClick={onOpenTree}>{t('Дерево', 'Baum')}</button>
       </div>
+      {trailing && <div className="skills-ov__actions">{trailing}</div>}
     </header>
 
     {error && <p className="skills-ov__note" role="alert">{error}</p>}
@@ -231,24 +248,32 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId }: { onOpenTree:
               {student && <button type="button" className="skills-ov__plan-btn"
                 onClick={() => navigate(`/students/${student.id}/month-plan`)}>{t('План обучения', 'Lernplan')}</button>}
             </div>
-            {view.planned.length > 0 && <div className="skills-ov__known" data-complete={known === view.planned.length || undefined}>
-              <p><strong>{known}</strong> {t('из', 'von')} {view.planned.length} {t('тем месяца ученик уже знает', 'Themen des Monats beherrscht')}</p>
-              <div className="skills-ov__bar-track"><div style={{ width: `${Math.round(known / view.planned.length * 100)}%` }} /></div>
-            </div>}
-            {view.planned.length > 0 && <div className="skills-ov__block">
-              <h3>{t('По плану на месяц', 'Monatsplan')}</h3>
-              <Chips items={view.planned} max={6} />
-              {view.plan?.source && <p className="skills-ov__source">{t('Источник', 'Quelle')}: {view.plan.source}
-                {view.plan.calendarStatus && view.plan.calendarStatus !== 'SCHOOL_CONFIRMED' ? t(' · не подтверждено школой', ' · nicht von der Schule bestätigt') : ''}</p>}
-            </div>}
-            {view.touched.length > 0 && <div className="skills-ov__block">
-              <h3>{view.planned.length > 0 ? t('Проходили вне плана', 'Außerhalb des Plans') : t('Проходили в этом месяце', 'In diesem Monat behandelt')}</h3>
-              <Chips items={view.touched} max={4} />
-            </div>}
-            {view.planned.length === 0 && view.touched.length === 0 &&
-              <p className="skills-ov__empty">{t('В этом месяце нет плана и оценённых тем.', 'Kein Plan und keine bewerteten Themen in diesem Monat.')}</p>}
+            {view.topics.length === 0
+              ? <p className="skills-ov__empty">{t('На этот месяц тем в плане нет.', 'Für diesen Monat sind keine Themen geplant.')}</p>
+              : <ul className="skills-ov__rows skills-ov__topics">
+                {view.topics.map(item => <li key={item.id}>
+                  <i data-level={level(item.mastery)} /><span>{item.title}</span>
+                  <b>{item.mastery == null ? '0%' : `${item.mastery}%`}</b>
+                </li>)}
+              </ul>}
           </section>
 
+          <section className="skills-ov__card">
+            <div className="skills-ov__card-head"><h2>{t('Что сделали', 'Was geschafft wurde')}</h2></div>
+            {view.improved.length === 0
+              ? <p className="skills-ov__empty">{month > year.current
+                ? t('Месяц ещё не начался.', 'Der Monat hat noch nicht begonnen.')
+                : t('В этом месяце темы пока не улучшились.', 'In diesem Monat hat sich noch kein Thema verbessert.')}</p>
+              : <>
+                <h3>{t('Улучшилось за месяц', 'Im Monat verbessert')}: {view.improved.length}</h3>
+                <ul className="skills-ov__rows skills-ov__topics">
+                  {view.improved.map(item => <li key={item.id}>
+                    <i data-level={level(item.to)} /><span>{item.title}</span>
+                    <small>{item.from}% → {item.to}%</small><b>+{item.to - item.from}%</b>
+                  </li>)}
+                </ul>
+              </>}
+          </section>
         </div>
       </div>
 
@@ -285,13 +310,6 @@ function Kpi({ label, value, hint, plain }: { label: string; value: number | nul
     <span>{label}</span>
     <p><strong>{value == null ? '—' : `${value}%`}</strong><small>{hint}</small></p>
     <div className="skills-ov__bar-track"><div style={{ width: `${value ?? 0}%` }} /></div>
-  </div>;
-}
-
-function Chips({ items, max }: { items: { id: string; title: string; level: string }[]; max: number }) {
-  return <div className="skills-ov__chips">
-    {items.slice(0, max).map(item => <span key={item.id} className="skills-ov__chip"><i data-level={item.level} />{item.title}</span>)}
-    {items.length > max && <span className="skills-ov__chip">+{items.length - max}</span>}
   </div>;
 }
 
