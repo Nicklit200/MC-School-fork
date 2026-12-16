@@ -1,12 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { PupilsGroupsTabs } from '../../components/PupilsGroupsTabs';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useOptionalUser } from '../../auth/AuthContext';
+import { canPreviewBoard } from '../../features/online-classes/boardPreview';
 import { api } from '../../api/client';
 import type { CardSummary, DailyReviewHistoryItem, Homework, StudentInvitation, StudentListItem, SchoolType } from '../../api/types';
 import { useI18n } from '../../i18n/I18nContext';
 import { toErrorMessage } from '../../lib/errors';
 import { askStudentUsername, studentUsernameError } from '../../lib/studentUsername';
 import { TeacherIcon } from '../../components/TeacherIcon';
+import './student-tiles.css';
 
 type TodayCompletion = {
   cards: 'done' | 'pending' | 'none';
@@ -15,6 +18,9 @@ type TodayCompletion = {
 
 export function StudentsPage() {
   const { language, t } = useI18n();
+  const navigate = useNavigate();
+  // The owner's cabinet: one control line and pupils as tiles.
+  const tiles = canPreviewBoard(useOptionalUser()?.id);
   const [students, setStudents] = useState<StudentListItem[]>([]);
   const [summaries, setSummaries] = useState<Record<string, CardSummary>>({});
   const [todayCompletion, setTodayCompletion] = useState<Record<string, TodayCompletion>>({});
@@ -193,6 +199,19 @@ export function StudentsPage() {
 
   return (
     <div className="teacher-students-page" onClick={() => openMenuId && setOpenMenuId(null)}>
+      {tiles ? <div className="teacher-students-toolbar teacher-students-oneline">
+        <PupilsGroupsTabs />
+        <div className="teacher-filter-tabs" role="group" aria-label={language === 'DE' ? 'Schülerstatus' : 'Статус учеников'}>
+          <button type="button" aria-pressed={!showInactive} onClick={() => setShowInactive(false)}>{language === 'DE' ? 'Aktiv' : 'Активные'} · {activeStudents.length}</button>
+          <button type="button" aria-pressed={showInactive} onClick={() => setShowInactive(true)}>{language === 'DE' ? 'Inaktiv' : 'Неактивные'} · {inactiveStudents.length}</button>
+        </div>
+        <label className="teacher-student-search"><TeacherIcon name="search" />
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={language === 'DE' ? 'Schüler suchen' : 'Поиск учеников'} placeholder={language === 'DE' ? 'Nach Name oder Klasse suchen' : 'Поиск по имени или классу'} />
+        </label>
+        <button className="btn" type="button" aria-expanded={createOpen} aria-controls="teacher-add-student" onClick={() => setCreateOpen(!createOpen)}>
+          {createOpen ? (language === 'DE' ? 'Schließen' : 'Закрыть') : (language === 'DE' ? '+ Schüler hinzufügen' : '+ Добавить ученика')}
+        </button>
+      </div> : <>
       <PupilsGroupsTabs />
       <div className="teacher-page-heading teacher-heading-row">
         <div><h1>{language === 'DE' ? 'Meine Schüler' : 'Мои ученики'}</h1>
@@ -210,6 +229,8 @@ export function StudentsPage() {
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={language === 'DE' ? 'Schüler suchen' : 'Поиск учеников'} placeholder={language === 'DE' ? 'Nach Name oder Klasse suchen' : 'Поиск по имени или классу'} />
         </label>
       </div>
+
+      </>}
 
       {error && <div className="banner banner--error">{error}</div>}
 
@@ -231,7 +252,7 @@ export function StudentsPage() {
         {language === 'DE' ? 'Schüler erstellt. Login' : 'Ученик создан. Логин'}: <strong>{createdStudent.student.username}</strong>.{' '}
         {language === 'DE' ? 'Das Passwort kann über das Menü festgelegt werden.' : 'Пароль можно задать через меню ученика.'}
       </div>}
-      <div className="teacher-section-label"><span>{visibleStudents.length} {language === 'DE' ? 'Schüler' : studentCountWord(visibleStudents.length)}</span></div>
+      {!tiles && <div className="teacher-section-label"><span>{visibleStudents.length} {language === 'DE' ? 'Schüler' : studentCountWord(visibleStudents.length)}</span></div>}
 
       {loading ? <p className="muted">{t('common.loading')}</p> : visibleStudents.length === 0 ? (
         <div className="teacher-empty-state">
@@ -240,11 +261,12 @@ export function StudentsPage() {
             : t('students.empty')}
         </div>
       ) : (
-        <div className="teacher-student-list teacher-student-list--cards">
+        <div className={tiles ? 'teacher-student-list teacher-student-tiles' : 'teacher-student-list teacher-student-list--cards'}>
           {visibleStudents.map((student, index) => {
             const completion = todayCompletion[student.id] ?? { cards: 'none', homework: 'none' };
             return (
-              <article key={student.id} className="teacher-student-card">
+              <article key={student.id} className="teacher-student-card"
+                onClick={tiles ? (event) => { if (!(event.target as HTMLElement).closest('a,button,details,.teacher-student-menu-wrap')) navigate(`/students/${student.id}`); } : undefined}>
                 <div className={`teacher-student-avatar teacher-student-avatar--${index % 4}`}>{studentInitial(student.fullName)}</div>
                 <div className="teacher-student-main">
                   <div className="teacher-student-name">
