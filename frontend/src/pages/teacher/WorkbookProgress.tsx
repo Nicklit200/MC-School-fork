@@ -15,7 +15,7 @@ export function progressText(row: PupilWorkbookProgress, de: boolean): string {
     case 'CONTEXT': return de ? 'Sammle Plan, letzte Stunde und Hausaufgaben' : 'Собираю план, прошлый урок и домашку';
     case 'WRITING': return de ? 'KI schreibt die Aufgaben' : 'ИИ пишет задания';
     case 'REWRITING': return de ? 'KI ergänzt Aufgaben' : 'ИИ добавляет задания';
-    case 'RENDERING': return de ? 'PDF und Mathe-Prüfung' : 'Верстаю PDF и проверяю математику';
+    case 'RENDERING': return de ? 'Mathe-Prüfung und PDF' : 'Проверяю математику и PDF';
     case 'REPAIRING': return de ? 'Layout wird neu erstellt' : 'Переделываю вёрстку';
     case 'PUBLISHING': return de ? 'Wird angehängt' : 'Прикрепляю тетрадь';
     default: return de ? 'Wird erstellt' : 'Создаётся';
