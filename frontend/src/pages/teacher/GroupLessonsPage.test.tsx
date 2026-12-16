@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from '../../api/client';
 import type { GroupLesson, StudentGroup, StudentListItem, User } from '../../api/types';
 import { I18nProvider } from '../../i18n/I18nContext';
@@ -54,8 +54,21 @@ async function chooseTarget(value: string) {
   await userEvent.click(option);
 }
 
+// Lessons below are built from "today" in Berlin (e.g. at 12:00 or 23:00), and
+// the page disables actions for lessons that are already over. Pin the clock
+// to a weekday morning in Berlin so the suite does not depend on when it runs.
+// Only Date is faked and it keeps ticking, so waitFor, userEvent and the page's
+// own timers still run on real time.
+const FIXED_NOW = new Date('2026-12-09T09:00:00.000Z'); // Wed 10:00 Europe/Berlin
+
 describe('native lesson schedule', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(FIXED_NOW);
     vi.clearAllMocks();
     localStorage.clear();
     localStorage.setItem('language', 'RU');
