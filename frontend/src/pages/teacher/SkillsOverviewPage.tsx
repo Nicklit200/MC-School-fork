@@ -364,7 +364,7 @@ function LessonChart({ points, selected, onSelect, locale }: {
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
-  const left = 44, right = width - 28, top = 12, bottom = 118;
+  const left = 62, right = width - 28, top = 22, bottom = 118;
   const max = Math.max(50, Math.ceil(Math.max(...points.map(point => point.percent)) / 25) * 25);
   const x = (index: number) => points.length === 1 ? (left + right) / 2 : left + index * (right - left) / (points.length - 1);
   const y = (value: number) => bottom - value / max * (bottom - top);
@@ -374,7 +374,7 @@ function LessonChart({ points, selected, onSelect, locale }: {
     aria-label={locale.startsWith('de') ? 'Fortschritt nach Unterricht' : 'Прогресс по урокам'}>
     {[0, max / 2, max].map(tick => <g key={tick}>
       <line x1={left} x2={right} y1={y(tick)} y2={y(tick)} className="skills-ov__gridline" />
-      <text x={left - 8} y={y(tick) + 4} textAnchor="end">{tick}%</text>
+      <text x={left - 24} y={y(tick) + 4} textAnchor="end">{tick}%</text>
     </g>)}
     <path d={points.map((point, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(point.percent).toFixed(1)}`).join(' ')} className="skills-ov__line" />
     {points.map((point, index) => {
@@ -386,6 +386,7 @@ function LessonChart({ points, selected, onSelect, locale }: {
         {active && <line x1={x(index)} x2={x(index)} y1={top} y2={bottom} className="skills-ov__guide" />}
         <circle cx={x(index)} cy={y(point.percent)} r="16" className="skills-ov__hit" />
         <circle cx={x(index)} cy={y(point.percent)} r={active ? 6 : 4} className="skills-ov__dot" />
+        <text x={x(index)} y={Math.max(11, y(point.percent) - 10)} textAnchor="middle" className="skills-ov__value">{point.percent}%</text>
         {index % labelEvery === 0 && <text x={x(index)} y="140" textAnchor="middle">{day(point.at)}</text>}
       </g>;
     })}
