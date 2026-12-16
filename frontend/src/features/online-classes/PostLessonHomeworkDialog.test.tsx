@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { PostLessonHomeworkDialog } from './PostLessonHomeworkDialog';
+import { PostLessonHomeworkDialog, scheduleDates, scheduleFromText } from './PostLessonHomeworkDialog';
 import { onlineClassesApi } from '../../api/onlineClasses';
 
 vi.mock('../../api/onlineClasses', () => ({
@@ -23,11 +23,11 @@ describe('PostLessonHomeworkDialog', () => {
     render(<PostLessonHomeworkDialog classId="class" title="Группа 1" language="RU" onDone={onDone} />);
     const controls = screen.getByRole('group', { name: 'Количество дней' });
     const buttons = Array.from(controls.querySelectorAll('button'));
-    expect(buttons).toHaveLength(7);
-    expect(buttons.every(button => button.classList.contains('is-selected'))).toBe(true);
+    expect(buttons).toHaveLength(14);
+    expect(buttons.map(button => button.classList.contains('is-selected'))).toEqual([...Array(7).fill(true), ...Array(7).fill(false)]);
     fireEvent.click(screen.getByRole('button', { name: '3' }));
     expect(buttons.map(button => button.classList.contains('is-selected')))
-      .toEqual([true, true, true, false, false, false, false]);
+      .toEqual([true, true, true, ...Array(11).fill(false)]);
     expect(screen.queryByText('День 1')).toBeNull();
     expect(await screen.findByLabelText('София')).toBeChecked();
     expect(screen.getByLabelText('Семён')).toBeChecked();
@@ -44,7 +44,7 @@ describe('PostLessonHomeworkDialog', () => {
     await screen.findByLabelText('София');
     fireEvent.click(screen.getByRole('button', { name: 'Задать домашнее задание' }));
     await waitFor(() => expect(onlineClassesApi.postLessonHomework).toHaveBeenCalledWith(
-      'class', 5, 'Мелиссы сегодня не было, ей не задавай.', ['semen'],
+      'class', 5, 'Мелиссы сегодня не было, ей не задавай.', ['semen'], expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), undefined,
     ));
     expect(onDone).toHaveBeenCalledTimes(1);
   });
@@ -106,5 +106,18 @@ describe('PostLessonHomeworkDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Задать домашнее задание' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Сервер не подтвердил запуск');
     expect(onDone).not.toHaveBeenCalled();
+  });
+});
+
+describe('homework schedule', () => {
+  it('spreads homework every other day or two a day', () => {
+    expect(scheduleDates('2026-12-17', 3, 'alternate')).toEqual(['2026-12-17', '2026-12-19', '2026-12-21']);
+    expect(scheduleDates('2026-12-31', 3, 'twice')).toEqual(['2026-12-31', '2026-12-31', '2027-01-01']);
+    expect(scheduleDates('2026-12-17', 2, 'daily')).toEqual(['2026-12-17', '2026-12-18']);
+  });
+  it('reads the rhythm from the teacher instructions', () => {
+    expect(scheduleFromText('Задавай домашку через день')).toBe('alternate');
+    expect(scheduleFromText('две домашки в день, по дробям')).toBe('twice');
+    expect(scheduleFromText('Повторить Brüche')).toBeNull();
   });
 });

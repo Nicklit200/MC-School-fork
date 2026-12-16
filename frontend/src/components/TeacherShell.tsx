@@ -56,14 +56,15 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
   // The owner's cabinet tries out the look of the light lesson room (teacher-board-look.css).
   const boardLook = canPreviewBoard(user.id);
   const allLinks = links;
-  // On the owner's account the help centre is opened from Settings, which stays lit on it.
-  const shownLinks = groupsAsTab ? allLinks.filter(link => link.to !== '/groups' && link.to !== '/parents' && link.to !== '/teacher/help') : allLinks;
+  // On the owner's account the help centre is opened from Settings, which stays lit on it,
+  // and the skills map lives on each pupil's page, so it has no entry of its own.
+  const shownLinks = groupsAsTab ? allLinks.filter(link => link.to !== '/groups' && link.to !== '/parents' && link.to !== '/teacher/help' && link.to !== '/skills') : allLinks;
   const inGroups = groupsAsTab && (location.pathname === '/groups' || location.pathname.startsWith('/groups/') || location.pathname.startsWith('/parents'));
   const inHelp = groupsAsTab && location.pathname.startsWith('/teacher/help');
   const navClass = (to: string, base = '') => ({ isActive }: { isActive: boolean }) => [base, isActive || (to === '/students' && inGroups) || (to === '/teacher/settings' && inHelp) ? 'active' : ''].filter(Boolean).join(' ');
   // The owner's phone bar holds the main sections without a "More" sheet:
   // parents are a tab of "My pupils", the help centre is opened from Settings.
-  const ownerBar = ['/students', '/teacher/lessons', '/skills', '/teacher/games', '/teacher/settings'];
+  const ownerBar = ['/students', '/teacher/lessons', '/teacher/games', '/teacher/settings'];
   const mainLinks = groupsAsTab ? allLinks.filter(link => ownerBar.includes(link.to)) : [allLinks[0], allLinks[2], allLinks[3]];
   const shortLabel = (to: string) => to === '/students' ? (de ? 'Schüler' : 'Ученики') : to === '/groups' ? (de ? 'Gruppen' : 'Группы')
     : to === '/skills' ? (de ? 'Kompetenzen' : 'Навыки') : to === '/teacher/games' ? (de ? 'Spiele' : 'Игры')

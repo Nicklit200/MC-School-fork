@@ -23,7 +23,7 @@ describe('TeacherShell board look', () => {
     expect(el.querySelector('.teacher-sidebar a[href="/teacher/help"]')).toBeNull();
     expect(el.querySelector('.teacher-sidebar a[href="/parents"]')).toBeNull();
     expect(el.querySelector('.teacher-sidebar a[href="/teacher/games"]')?.textContent).toBe('Игры');
-    expect([...el.querySelectorAll('.teacher-mobile-nav a')].map(a => a.getAttribute('href'))).toEqual(['/students', '/teacher/lessons', '/skills', '/teacher/games', '/teacher/settings']);
+    expect([...el.querySelectorAll('.teacher-mobile-nav a')].map(a => a.getAttribute('href'))).toEqual(['/students', '/teacher/lessons', '/teacher/games', '/teacher/settings']);
     expect(el.querySelector('.teacher-mobile-nav button')).toBeNull();
     localStorage.removeItem('mindcrafti.teacherTheme');
   });

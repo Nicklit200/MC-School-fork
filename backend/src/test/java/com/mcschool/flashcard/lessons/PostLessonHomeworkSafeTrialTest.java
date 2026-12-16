@@ -195,13 +195,24 @@ class PostLessonHomeworkSafeTrialTest {
         verifyNoInteractions(publisher,users,homeworks);
     }
 
+    @Test void scheduledHomeworkUsesTheChosenDatesInOrder() {
+        LocalDate start=LocalDate.of(2026,12,17);
+        var plain=new PostLessonHomeworkJobService.Job(jobId,roomId,teacherId,TEST_EVENT,3,start,
+                "","[]",null,"QUEUED",0,0,null,null,null);
+        assertEquals(LocalDate.of(2026,12,19),plain.dateOf(3));
+        var twiceADay=new PostLessonHomeworkJobService.Job(jobId,roomId,teacherId,TEST_EVENT,3,start,
+                "","[]",null,"QUEUED",0,0,null,null,null,List.of(start,start,LocalDate.of(2026,12,19)));
+        assertEquals(start,twiceADay.dateOf(2));
+        assertEquals(LocalDate.of(2026,12,19),twiceADay.dateOf(3));
+    }
+
     @Test void statusIncludesFailedDayAndStageWithoutPrivateLessonContent() {
         var failed=new PostLessonHomeworkJobService.Job(
                 jobId,roomId,teacherId,TEST_EVENT,7,LocalDate.of(2026,11,18),
                 "private pupil instructions","private roster",null,"FAILED",2,7,
                 "RENDERER_UNAVAILABLE","PDF_RENDER",3);
         when(jdbc.query(
-                eq("SELECT * FROM post_lesson_homework_jobs WHERE class_id=? AND teacher_id=?"),
+                eq("SELECT * FROM post_lesson_homework_jobs WHERE class_id=? AND teacher_id=? ORDER BY created_at DESC LIMIT 1"),
                 any(org.springframework.jdbc.core.RowMapper.class),eq(roomId),eq(teacherId)))
                 .thenReturn(List.of(failed));
         Map<String,Object> response=jobs.status(actor,roomId);

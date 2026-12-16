@@ -328,8 +328,9 @@ export const onlineClassesApi = {
   postLessonHomeworkRecipients: (classId: string) =>
     request<Array<{id: string; name: string}>>('GET', '/online-classes/' + classId + '/post-lesson-homework/recipients'),
 
-  postLessonHomework: (classId: string, days: number, teacherInstructions: string, recipientStudentIds?: string[]) =>
-    request<PostLessonHomeworkJob>('POST', `/online-classes/${classId}/post-lesson-homework`, { days, teacherInstructions, recipientStudentIds }),
+  postLessonHomework: (classId: string, days: number, teacherInstructions: string, recipientStudentIds?: string[], startDate?: string, dates?: string[]) =>
+    request<PostLessonHomeworkJob>('POST', `/online-classes/${classId}/post-lesson-homework`,
+      { days, teacherInstructions, recipientStudentIds, ...(startDate ? { startDate } : {}), ...(dates?.length ? { dates } : {}) }),
 
   postLessonHomeworkStatus: (classId: string) =>
     request<PostLessonHomeworkJob>('GET', `/online-classes/${classId}/post-lesson-homework`),
