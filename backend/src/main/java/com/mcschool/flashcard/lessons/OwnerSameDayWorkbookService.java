@@ -292,10 +292,10 @@ public class OwnerSameDayWorkbookService {
                     if (!isRepairableLayoutFailure(firstFailure)) throw firstFailure;
                     generated = generateWithTasks(context, instruction + """
                         The previous workbook failed A4 layout QA. Generate a new complete document with at most
-                        one independent exercise and three short calculation rows per pupil page, maximum 60 characters
+                        two independent exercises and four short calculation rows per pupil page, maximum 60 characters
                         per TeX expression, no side-by-side math, and at most three short solution items per teacher page.
                         Keep the same plan, topics, duration, separate answers and mandatory math QA.
-                        Keep the same total number of numbered tasks by using more pages.
+                        Keep the same total number of numbered tasks. Never leave a pupil page with only an explanation or hint.
                         """, taskCount);
                     result = renderer.create(actor, job.event(), generated.lessonJson(), generated.lessonPlan(), generated.difficulties());
                 }
