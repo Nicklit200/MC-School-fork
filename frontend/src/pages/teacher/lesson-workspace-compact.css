@@ -812,8 +812,10 @@
   .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__kpi strong { font-size:24px; }
   .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__kpi small,
   .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__bar-track,
-  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__chart,
-  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-materials { display:none; }
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__chart { display:none; }
+  /* Workbooks at the very bottom, under the mistakes. */
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-columns { display:flex; flex-direction:column; gap:10px; }
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-materials { order:9; width:100%; align-self:stretch; }
   .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__calendar { order:2; }
   .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-columns { order:3; }
   .teacher-shell .lesson-workspace--v2 .skills-ov__week-title { margin:0 0 8px; font-size:17px; font-weight:700; }
