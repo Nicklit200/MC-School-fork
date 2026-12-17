@@ -39,7 +39,7 @@ public class OnlineClassAudioFocusService {
             // Selecting a listening layout must not grant admission or issue a token.
             access.requireParticipant(new AuthenticatedUser(request.studentId(), null, Role.STUDENT), classId);
         }
-        var focus = new Focus(1, classId, lesson.getTeacher().getId(), request.studentId(), request.announceAll());
+        var focus = new Focus(1, classId, lesson.getEffectiveInstructor().getId(), request.studentId(), request.announceAll());
         media.updateRoomAudioFocus(lesson.getRoomName(), new tools.jackson.databind.ObjectMapper().writeValueAsString(focus));
         return focus;
     }

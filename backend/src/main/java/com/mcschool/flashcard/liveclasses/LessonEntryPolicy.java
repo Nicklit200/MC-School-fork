@@ -147,6 +147,6 @@ public final class LessonEntryPolicy {
                 && participant.getOnlineClass() != null
                 && room.getId().equals(participant.getOnlineClass().getId())
                 && participant.getUser() != null && participant.getUser().getId() != null
-                && room.getTeacher().getId().equals(participant.getUser().getId());
+                && room.getEffectiveInstructor().getId().equals(participant.getUser().getId());
     }
 }

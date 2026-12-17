@@ -28,6 +28,7 @@ class OnlineClassAudioFocusServiceTest {
         var owner = mock(User.class);
         when(owner.getId()).thenReturn(teacherId);
         when(lesson.getTeacher()).thenReturn(owner);
+        when(lesson.getEffectiveInstructor()).thenReturn(owner);
         when(lesson.getRoomName()).thenReturn("test-audio-room");
         when(lesson.getStatus()).thenReturn(OnlineClassStatus.LIVE);
         when(access.requireHostForUpdate(teacher, classId)).thenReturn(lesson);

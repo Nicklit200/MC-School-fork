@@ -19,6 +19,8 @@ class McpSiteFunctionTargetGuard {
     private final OnlineClassAccessService classes;
     private final OnlineClassPilotAuthorizationManager classroomGate;
     private final GoogleCalendarLessonService lessons;
+    @org.springframework.beans.factory.annotation.Autowired
+    private SubstitutionPreparationAccess substitutions;
 
     McpSiteFunctionTargetGuard(JdbcTemplate jdbc, OnlineClassAccessService classes,
                                OnlineClassPilotAuthorizationManager classroomGate,
@@ -64,7 +66,11 @@ class McpSiteFunctionTargetGuard {
                 Object id = entry.getValue();
                 if (id == null) continue;
                 switch (key) {
-                    case "studentId" -> student(caller, uuid(id));
+                    case "studentId" -> {
+                        // Only the read-only history controller may authorize a temporary substitution grant.
+                        if (function.domain().equals("lesson_history")) historyStudent(caller, uuid(id));
+                        else student(caller, uuid(id));
+                    }
                     case "studentIds" -> {
                         if (!(id instanceof Collection<?> ids)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "studentIds must be an array");
                         ids.forEach(studentId -> student(caller, uuid(studentId)));
@@ -94,6 +100,13 @@ class McpSiteFunctionTargetGuard {
         if (count != null && count > 0) return;
         // Calendar lessons may not yet have a local history row. Reuse the real teacher's listing.
         if (lessons.listGroupLessons(caller).stream().noneMatch(lesson -> eventId.equals(lesson.eventId()))) denied();
+    }
+
+    private void historyStudent(AuthenticatedUser caller, UUID studentId) {
+        Long count = jdbc.queryForObject("SELECT count(*) FROM users WHERE id=? AND teacher_id=? AND role='STUDENT'",
+                Long.class, studentId, caller.id());
+        if (count != null && count > 0) return;
+        if (substitutions == null || substitutions.historyCutoff(caller, studentId).isEmpty()) denied();
     }
 
     private void student(AuthenticatedUser caller, UUID studentId) {

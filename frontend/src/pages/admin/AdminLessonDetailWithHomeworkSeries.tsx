@@ -4,6 +4,7 @@ import { adminLessonsApi } from '../../api/adminLessons';
 import type { GroupLesson } from '../../api/types';
 import { LessonHomeworkSeriesPanel } from '../../components/LessonHomeworkSeriesPanel';
 import { AdminLessonDetailPage } from './AdminLessonDetailPage';
+import { SubstitutionPreparationPanel } from './SubstitutionPreparationPanel';
 
 export function AdminLessonDetailWithHomeworkSeries() {
   const { teacherId = '', eventId = '' } = useParams();
@@ -26,6 +27,7 @@ export function AdminLessonDetailWithHomeworkSeries() {
     <div className="stack" style={{ gap: 14 }}>
       <AdminLessonDetailPage />
       <div style={{ maxWidth: 1200, width: '100%', margin: '0 auto' }}>
+        {lesson && <SubstitutionPreparationPanel key={teacherId + decodedEventId} owner={teacherId} lesson={lesson} />}
         <LessonHomeworkSeriesPanel
           lesson={lesson}
           onAssign={(startDate, days, files) => adminLessonsApi.assignHomeworkSeries(teacherId, decodedEventId, startDate, days, files)}

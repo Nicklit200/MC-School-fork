@@ -40,6 +40,9 @@ class CompletedLessonArchivePreparationTest {
 
     @Test
     void createsMissingPreparationOnlyAfterOwnedClassAndPdfValidation() throws Exception {
+        User student = User.managedStudent("Student", owner);
+        OnlineClass room = OnlineClass.forStudent(owner, EVENT, EVENT, "Math", Instant.now(), Instant.now().plusSeconds(3600), student);
+        when(access.requireHost(caller, classId)).thenReturn(room);
         when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(classId), eq(caller.id()), eq(EVENT))).thenReturn(1);
         var saved = new CompletedLessonDocumentController.DocumentInfo(UUID.randomUUID(), classId, "board-1", "finished.pdf", "now");
         when(jdbc.query(anyString(), org.mockito.ArgumentMatchers.<RowMapper<CompletedLessonDocumentController.DocumentInfo>>any(),
@@ -58,17 +61,20 @@ class CompletedLessonArchivePreparationTest {
         ordered.verify(jdbc).update(anyString(), any(UUID.class), eq(caller.id()), eq(EVENT), eq(classId),
                 eq("board-1"), eq("Общая-доска.pdf"), any(byte[].class));
         ordered.verify(lessons).require(caller, EVENT);
-        verifyNoInteractions(access, personal);
+        verify(access).requireHost(caller, classId);
+        verifyNoInteractions(personal);
     }
 
     @Test
     void missingForeignOrMismatchedClassDoesNotCreatePreparation() {
+        when(access.requireHost(caller, classId)).thenThrow(new ResourceNotFoundException("Missing or foreign class"));
         for (String eventId : List.of(EVENT, "another-event")) {
             assertThatThrownBy(() -> controller.save(caller, eventId, classId, "board-1", pdf()))
                     .isInstanceOfSatisfying(ResponseStatusException.class,
                             error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
         }
-        verifyNoInteractions(lessons, access, personal);
+        verify(access, times(2)).requireHost(caller, classId);
+        verifyNoInteractions(lessons, personal);
         verify(jdbc, never()).update(anyString(), any(Object[].class));
     }
 

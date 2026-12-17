@@ -1,9 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GroupLessonsPage } from './GroupLessonsPage';
+import type { SubstitutionPreparation } from '../../api/types';
+import { SubstitutionPreparationsPanel } from './SubstitutionPreparationsPanel';
 
 export function GroupLessonsWithDetailLinks() {
   const navigate = useNavigate();
+  const [outgoing,setOutgoing]=useState<SubstitutionPreparation[]>([]);
 
   useEffect(() => {
     const refresh = () => {
@@ -53,5 +56,5 @@ export function GroupLessonsWithDetailLinks() {
     };
   }, [navigate]);
 
-  return <GroupLessonsPage />;
+  return <><SubstitutionPreparationsPanel onOutgoing={setOutgoing}/><GroupLessonsPage substitutions={outgoing}/></>;
 }

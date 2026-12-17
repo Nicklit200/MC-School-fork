@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import type { StudentLessonHistoryDetail, StudentLessonHistoryDocument } from '../../api/types';
 import { toErrorMessage } from '../../lib/errors';
@@ -11,6 +11,8 @@ type CompletedDocumentLink = StudentLessonHistoryDocument & { url: string };
 export function StudentLessonHistoryDetailPage() {
   const { studentId = '', sourceTeacherId = '', eventId = '' } = useParams();
   const { t, language } = useI18n();
+  const [search] = useSearchParams();
+  const isSubstitution = search.get('substitution') === '1';
   const [detail, setDetail] = useState<StudentLessonHistoryDetail | null>(null);
   const [files, setFiles] = useState<Partial<Record<DocumentKind, string>>>({});
   const [completedFiles, setCompletedFiles] = useState<CompletedDocumentLink[]>([]);
@@ -81,7 +83,7 @@ export function StudentLessonHistoryDetailPage() {
 
   return (
     <div style={{ maxWidth: 1100, margin: '0 auto' }}>
-      <p><Link to={`/students/${encodeURIComponent(studentId)}/homeworks`} className="muted">← {language === 'DE' ? 'Zurück zu Unterricht und Hausaufgaben' : 'Назад к урокам и домашке'}</Link></p>
+      <p><Link to={isSubstitution ? "/teacher/lessons" : `/students/${encodeURIComponent(studentId)}/homeworks`} className="muted">← {isSubstitution ? (language === 'DE' ? 'Zurück zur Vorbereitung' : 'Назад к подготовке') : (language === 'DE' ? 'Zurück zu Unterricht und Hausaufgaben' : 'Назад к урокам и домашке')}</Link></p>
       {loading && <p className="muted">Загружаем историю урока…</p>}
       {error && <div className="banner banner--error">{error}</div>}
       {detail && (

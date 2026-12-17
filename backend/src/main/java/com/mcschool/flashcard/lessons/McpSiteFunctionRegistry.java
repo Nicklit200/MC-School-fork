@@ -103,7 +103,9 @@ final class McpSiteFunctionRegistry {
         // Owner pilot: checked homework (share of right answers, mistakes); "save" writes a check by hand.
         add(functions, "homework_checks", com.mcschool.flashcard.homeworks.HomeworkCheckController.class, Scope.TEACHER, "list check save");
         add(functions, "lesson_history", StudentLessonHistoryController.class, Scope.TEACHER,
-                "list detail completedDocuments completedDocument document");
+                "list detail completedDocuments completedDocument document transcriptText");
+        add(functions, "substitution_preparation", SubstitutionPreparationController.class, Scope.TEACHER, "list outgoing");
+        add(functions, "lesson_substitution", SubstitutionPreparationController.class, Scope.ADMIN, "get grant revoke");
         // The private pilot checks the actual owner's identity; an admin may not delegate into that privilege.
         add(functions, "ai_pilot", AiLessonPilotController.class, Scope.CALLER,
                 "status settings updateSettings prepare analyze");

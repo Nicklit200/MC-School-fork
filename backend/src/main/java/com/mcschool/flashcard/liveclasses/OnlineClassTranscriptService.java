@@ -86,7 +86,7 @@ public class OnlineClassTranscriptService {
             hostPresent = mediaProvider.listParticipantIdentities(onlineClass.getRoomName()).stream()
                     .map(ParticipantIdentity::userId)
                     .flatMap(Optional::stream)
-                    .anyMatch(onlineClass.getTeacher().getId()::equals);
+                    .anyMatch(onlineClass.getEffectiveInstructor().getId()::equals);
         } catch (MediaProviderException e) {
             throw new ConflictException("Teacher presence could not be verified; please try again");
         }

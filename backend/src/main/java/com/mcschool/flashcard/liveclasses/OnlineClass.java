@@ -44,6 +44,19 @@ public class OnlineClass {
     @JoinColumn(name = "teacher_id", nullable = false)
     private User teacher;
 
+    /** Actual instructor for a single substitution; canonical teacher remains the storage owner. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "instructor_id")
+    private User instructor;
+
+    public User getEffectiveInstructor() { return instructor == null ? teacher : instructor; }
+
+    /** Only an unopened room can change instructor; a taught session keeps its actual identity forever. */
+    public void assignInstructor(User replacement) {
+        if (status != OnlineClassStatus.SCHEDULED) throw new IllegalStateException("Only a scheduled room may change instructor");
+        this.instructor = replacement;
+    }
+
     @Column(name = "event_id", nullable = false, length = 255)
     private String eventId;
 

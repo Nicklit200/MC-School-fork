@@ -41,6 +41,9 @@ class PostLessonSkillReviewTest {
         UUID classId=UUID.randomUUID();
         var teacher=new AuthenticatedUser(UUID.randomUUID(),null,Role.TEACHER);
         var room=mock(OnlineClass.class);
+        var owner=mock(com.mcschool.flashcard.users.User.class);
+        when(owner.getId()).thenReturn(teacher.id());
+        when(room.getTeacher()).thenReturn(owner);
         try {
             when(access.requireHost(teacher,classId)).thenThrow(
                     new ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));

@@ -158,7 +158,7 @@ public class PostLessonHomeworkJobService {
             }
             UUID id=UUID.randomUUID();
             db.update("INSERT INTO post_lesson_homework_jobs (id,class_id,teacher_id,event_id,lesson_title,days,start_date,teacher_instructions,roster_json,schedule_json) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                    id,classId,teacher.id(),lesson.getEventId(),lesson.getTitle(),pieces,
+                    id,classId,lesson.getTeacher().getId(),lesson.getEventId(),lesson.getTitle(),pieces,
                     first,notes,json.writeValueAsString(roster),scheduleJson);
             return response(find(id));
         });
@@ -167,18 +167,18 @@ public class PostLessonHomeworkJobService {
     /** The status endpoint is intentionally teacher-scoped; it exposes no raw pupil records or notes. */
     public Map<String,Object> status(AuthenticatedUser teacher,UUID classId){
         pilot.require(teacher);
-        access.requireHost(teacher,classId);
+        OnlineClass room=access.requireHost(teacher,classId);
         List<Job> found=db.query("SELECT * FROM post_lesson_homework_jobs WHERE class_id=? AND teacher_id=? ORDER BY created_at DESC LIMIT 1",
-                this::row,classId,teacher.id());
+                this::row,classId,room.getTeacher().getId());
         return found.isEmpty()?Map.of("state","NONE"):response(found.get(0));
     }
 
     public Map<String,Object> retry(AuthenticatedUser teacher,UUID classId){
         pilot.require(teacher);
         return tx.execute(st->{
-            access.requireHost(teacher,classId);
+            OnlineClass room=access.requireHost(teacher,classId);
             List<Job> found=db.query("SELECT * FROM post_lesson_homework_jobs WHERE class_id=? AND teacher_id=? ORDER BY created_at DESC LIMIT 1 FOR UPDATE",
-                    this::row,classId,teacher.id());
+                    this::row,classId,room.getTeacher().getId());
             if(found.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Homework generation not found");
             Job job=found.get(0);
             if(!"FAILED".equals(job.state()))
@@ -210,8 +210,8 @@ public class PostLessonHomeworkJobService {
 
     private List<Map<String,Object>> snapshotRoster(AuthenticatedUser teacher,OnlineClass lesson){
         List<User> students;
-        if(lessonParticipants!=null && lessonParticipants.hasLesson(teacher.id(),lesson.getEventId())){
-            students=lessonParticipants.students(teacher.id(),lesson.getEventId());
+        if(lessonParticipants!=null && lessonParticipants.hasLesson(lesson.getTeacher().getId(),lesson.getEventId())){
+            students=lessonParticipants.students(lesson.getTeacher().getId(),lesson.getEventId());
         } else if(lesson.getGroup()!=null){
             students=members.findAllByGroupIdOrderByStudentFullNameAsc(lesson.getGroup().getId()).stream()
                     .map(m->m.getStudent()).toList();
@@ -221,7 +221,7 @@ public class PostLessonHomeworkJobService {
         List<Map<String,Object>> result=new ArrayList<>();
         for(User s:students){
             if(s.getRole()!=Role.STUDENT||s.getStatus()!=UserStatus.ACTIVE||s.isArchived()
-                    ||s.getTeacher()==null||!s.getTeacher().getId().equals(teacher.id()))continue;
+                    ||s.getTeacher()==null||!s.getTeacher().getId().equals(lesson.getTeacher().getId()))continue;
             result.add(Map.of("id",s.getId().toString(),"name",s.getFullName()));
         }
         if(result.size()>25)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Too many students");

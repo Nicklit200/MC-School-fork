@@ -29,6 +29,12 @@ import org.springframework.test.web.servlet.MockMvc;
 @TestPropertySource(properties = "app.cors.allowed-origins=https://school.invalid")
 class PersonalLessonWorkbookApiTest {
     @Autowired private MockMvc mvc;
+    @MockitoBean private SubstitutionPreparationAccess substitutions;
+
+    @org.junit.jupiter.api.BeforeEach
+    void useCanonicalAccountForOrdinaryLessons() {
+        when(substitutions.storageTeacher(any(), anyString())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
     @MockitoBean private PersonalLessonWorkbookService service;
     @MockitoBean private PersonalWorkbookDraftService drafts;
     @MockitoBean private UserRepository users;

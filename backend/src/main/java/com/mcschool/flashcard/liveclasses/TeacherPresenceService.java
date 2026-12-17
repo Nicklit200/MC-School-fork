@@ -60,8 +60,8 @@ public class TeacherPresenceService {
 
     /** Only server-fetched media identities may be supplied here. */
     public static boolean hasTeacher(OnlineClass room, List<String> identities) {
-        if (room == null || room.getTeacher() == null || room.getTeacher().getId() == null || identities == null) return false;
-        UUID teacherId = room.getTeacher().getId();
+        if (room == null || room.getEffectiveInstructor() == null || room.getEffectiveInstructor().getId() == null || identities == null) return false;
+        UUID teacherId = room.getEffectiveInstructor().getId();
         return identities.stream().anyMatch(identity -> ParticipantIdentity.userId(identity)
                 .filter(teacherId::equals).isPresent());
     }
