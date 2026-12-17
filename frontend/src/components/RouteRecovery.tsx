@@ -1,3 +1,4 @@
+import { PageSkeleton } from './Skeleton';
 import { Component, type ReactNode } from 'react';
 
 function isGerman() {
@@ -5,9 +6,7 @@ function isGerman() {
 }
 
 export function PageLoading() {
-  return <main data-mindcrafti-state="loading" role="status" aria-live="polite" style={{ padding: 24 }}>
-    <p>{isGerman() ? 'Seite wird geladen…' : 'Загружаем страницу…'}</p>
-  </main>;
+  return <PageSkeleton label={isGerman() ? 'Seite wird geladen…' : 'Загружаем страницу…'} />;
 }
 
 export class RouteErrorBoundary extends Component<{ routeKey: string; children: ReactNode }, { failed: boolean }> {

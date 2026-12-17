@@ -1,3 +1,4 @@
+import { SkeletonTiles } from '../../components/Skeleton';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { PupilsGroupsTabs } from '../../components/PupilsGroupsTabs';
 import { PupilsToolbar, useAddRequest } from '../../components/PupilsToolbar';
@@ -180,7 +181,7 @@ export function GroupsPage() {
       </section>}
 
       {loading ? (
-        <p className="muted">{t('common.loading')}</p>
+        <SkeletonTiles count={8} label={t('common.loading')} />
       ) : shownGroups.length === 0 ? (
         <div className="teacher-empty-state">{oneLine && groups.length > 0 ? (needle ? 'Группы не найдены.' : showInactive ? 'Неактивных групп нет.' : 'Активных групп нет.') : 'Групп пока нет. Нажмите «Создать группу», чтобы добавить первую.'}</div>
       ) : (
