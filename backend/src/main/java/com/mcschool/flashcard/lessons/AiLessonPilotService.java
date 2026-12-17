@@ -1084,6 +1084,62 @@ public class AiLessonPilotService {
     }
 
     /** One page's prepared solution for the teacher's answers panel. */
+    /** One checked task of a handed-in homework. status: correct, wrong, missing or unreadable. */
+    public record HomeworkTaskCheck(String number, String topic, String status, String studentAnswer, String correctAnswer, String note) {}
+    private record HomeworkTaskChecks(List<HomeworkTaskCheck> tasks) {}
+    static final String HOMEWORK_CHECK_PROMPT = """
+            Ты проверяешь сданную домашнюю работу ученика по математике. На страницах лист с заданиями (PDF)
+            с записями ученика поверх него и, возможно, фото тетради с решениями после листа.
+            Найди КАЖДОЕ пронумерованное задание листа. Подпункты a), b), c) считай отдельными заданиями
+            с номером вида "3a". Для каждого задания сам пересчитай правильный ответ и сравни с ответом ученика.
+            Поля: number - номер как в листе; topic - короткая тема по-русски из 2-5 слов, например
+            "Деление десятичных дробей"; status - correct, если ответ ученика верный; wrong, если неверный;
+            missing, если ответа нет; unreadable, если запись нельзя уверенно прочитать;
+            studentAnswer - ответ ученика коротко, как он написан, или пустая строка; correctAnswer - верный ответ;
+            note - для wrong одно короткое предложение по-русски, в чём ошибка, иначе пустая строка.
+            Не угадывай нечитаемое: ставь unreadable. Равные по значению ответы (0,5 и 1/2) считай верными,
+            если в задании не требуется особая форма. Формулы пиши простым текстом (3/4, 2·5), без LaTeX.
+            Не используй длинное тире.
+            """;
+
+    /** Checks a handed-in homework page by page; an empty list when nothing could be checked. */
+    public List<HomeworkTaskCheck> homeworkCheck(List<Map<String,Object>> images) {
+        if (apiKey.isBlank()) throw new IllegalStateException("AI is not configured");
+        if (images == null || images.isEmpty()) return List.of();
+        var content = new java.util.ArrayList<Map<String,Object>>();
+        content.add(Map.of("type","input_text","text","Проверь эту домашнюю работу."));
+        for (var image : images) {
+            content.add(Map.of("type","input_text","text","Страница " + image.get("pageNumber")));
+            content.add(Map.of("type","input_image","image_url",image.get("imageDataUrl"),"detail","high"));
+        }
+        var input = new java.util.ArrayList<Map<String,Object>>();
+        input.add(Map.of("role","system","content",HOMEWORK_CHECK_PROMPT));
+        input.add(Map.of("role","user","content",content));
+        var text = Map.of("type","string","maxLength",400);
+        var task = Map.of("type","object","properties",Map.of(
+                "number",text,"topic",text,
+                "status",Map.of("type","string","enum",List.of("correct","wrong","missing","unreadable")),
+                "studentAnswer",text,"correctAnswer",text,"note",text),
+                "required",List.of("number","topic","status","studentAnswer","correctAnswer","note"),"additionalProperties",false);
+        var schema = Map.of("type","object","properties",Map.of("tasks",Map.of("type","array","items",task)),
+                "required",List.of("tasks"),"additionalProperties",false);
+        var payload = new LinkedHashMap<String,Object>();
+        payload.put("model",kolinModelName()); payload.put("store",false);
+        payload.put("max_output_tokens",16000); payload.put("input",input);
+        kolinReasoning(payload,"medium");
+        payload.put("text",Map.of("format",Map.of("type","json_schema","name","homework_check","strict",true,"schema",schema)));
+        try {
+            var body = responses(payload, Duration.ofSeconds(240));
+            if (!"completed".equals(body.get("status"))) return List.of();
+            var reply = objectMapper.readValue(extractOutputText(body), HomeworkTaskChecks.class);
+            if (reply == null || reply.tasks() == null) return List.of();
+            return reply.tasks().stream().filter(t -> t != null && t.status() != null && t.number() != null && !t.number().isBlank())
+                    .limit(80).toList();
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt(); throw new IllegalStateException("Homework check interrupted", ex);
+        } catch (Exception ex) { throw new IllegalStateException("Homework check failed", ex); }
+    }
+
     public record WorkbookPageSolutionDraft(int pageNumber, String text) {}
     private record WorkbookPageSolutionDrafts(List<WorkbookPageSolutionDraft> pages) {}
 

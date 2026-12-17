@@ -16,8 +16,20 @@ const HOMEWORK_LABEL = {
  * One pupil's homework month: lesson days are ringed, homework days coloured by how they were handed in.
  * Tapping a day shows that homework's pages under the calendar (the pupil's handed-in pages when there are any).
  */
-export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de }: {
-  month: string; lessonStarts: string[]; homeworks: Homework[]; studentId: string | null; de: boolean;
+/** One task of an AI-checked homework. */
+export interface HomeworkTaskCheck { number: string; topic: string; status: 'correct' | 'wrong' | 'missing' | 'unreadable'; studentAnswer: string; correctAnswer: string; note: string }
+export interface HomeworkCheck { homeworkId: string; state: 'RUNNING' | 'READY' | 'FAILED'; correct: number | null; total: number | null; tasks: HomeworkTaskCheck[] | null; checkedAt: string | null }
+export interface HomeworkChecks { enabled: boolean; checks: HomeworkCheck[] }
+
+/** The AI checks of one pupil's homework; switched off (and empty) when it cannot be loaded. */
+export function loadHomeworkChecks(studentId: string): Promise<HomeworkChecks> {
+  return request<HomeworkChecks>('GET', `/students/${studentId}/homework-checks`)
+    .then(value => ({ enabled: Boolean(value?.enabled), checks: Array.isArray(value?.checks) ? value.checks : [] }))
+    .catch(() => ({ enabled: false, checks: [] }));
+}
+
+export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de, checks }: {
+  month: string; lessonStarts: string[]; homeworks: Homework[]; studentId: string | null; de: boolean; checks?: HomeworkChecks;
 }) {
   const t = (ru: string, german: string) => de ? german : ru;
   const navigate = useNavigate();
@@ -48,7 +60,8 @@ export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de
       </div>)}
     </div>
     {shownHomework && studentId
-      ? <HomeworkPeek key={shownHomework.id} homework={shownHomework} de={de}
+      ? <HomeworkPeek key={shownHomework.id} homework={shownHomework} de={de} studentId={studentId}
+          checksEnabled={Boolean(checks?.enabled)} check={checks?.checks.find(item => item.homeworkId === shownHomework.id) ?? null}
           onOpen={() => navigate(`/teacher/students/${studentId}/homeworks/${shownHomework.id}?section=preview`)} />
       : <p className="skills-ov__peek-empty">{t('В этом месяце домашек нет.', 'In diesem Monat gibt es keine Hausaufgaben.')}</p>}
   </aside>;
@@ -58,8 +71,31 @@ export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de
  * Page images of one homework, one page at a time with arrows to leaf through:
  * the pupil's handed-in pages when there are any, else the worksheet. Each page loads when it is shown.
  */
-function HomeworkPeek({ homework, de, onOpen }: { homework: Homework; de: boolean; onOpen: () => void }) {
+function HomeworkPeek({ homework, de, onOpen, studentId, check: initialCheck, checksEnabled }: {
+  homework: Homework; de: boolean; onOpen: () => void; studentId: string; check: HomeworkCheck | null; checksEnabled: boolean;
+}) {
   const t = (ru: string, german: string) => de ? german : ru;
+  const [check, setCheck] = useState<HomeworkCheck | null>(initialCheck);
+  const [checkError, setCheckError] = useState(false);
+  // While the AI is checking, look again every few seconds.
+  useEffect(() => {
+    if (check?.state !== 'RUNNING') return;
+    const timer = window.setInterval(() => {
+      void loadHomeworkChecks(studentId).then(result => {
+        const found = result.checks.find(item => item.homeworkId === homework.id);
+        if (found && found.state !== 'RUNNING') setCheck(found);
+      });
+    }, 8000);
+    return () => window.clearInterval(timer);
+  }, [check?.state, studentId, homework.id]);
+  const runCheck = () => {
+    setCheckError(false);
+    request<HomeworkCheck>('POST', `/homeworks/${homework.id}/check`)
+      .then(result => setCheck({ ...result, tasks: null }))
+      .catch(() => setCheckError(true));
+  };
+  const percent = check?.state === 'READY' && check.total ? Math.round((check.correct ?? 0) / check.total * 100) : null;
+  const mistakes = check?.state === 'READY' ? (check.tasks ?? []).filter(task => task.status === 'wrong' || task.status === 'missing') : [];
   const [source, setSource] = useState<{ submission: boolean; first: number; count: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const [at, setAt] = useState(0);
@@ -102,12 +138,24 @@ function HomeworkPeek({ homework, de, onOpen }: { homework: Homework; de: boolea
       <p><strong>{date}</strong><span data-mark={mark}>{state}</span></p>
       <button type="button" onClick={onOpen}>{t('Открыть', 'Öffnen')}</button>
     </div>
-    <div className="skills-ov__peek-score" title={t('Проверка ответов появится позже', 'Die Prüfung der Antworten kommt später')}>
+    <div className="skills-ov__peek-score" data-tone={percent == null ? undefined : percent >= 80 ? 'good' : percent >= 50 ? 'mid' : 'low'}>
       <span>{t('Правильные ответы', 'Richtige Antworten')}</span>
-      <strong>—</strong>
-      <small>{homework.submitted ? t('скоро', 'bald') : t('ещё не сдана', 'noch nicht abgegeben')}</small>
-      <div className="skills-ov__bar-track"><div style={{ width: 0 }} /></div>
+      <strong>{percent == null ? '—' : `${percent}%`}</strong>
+      <small>{!homework.submitted ? t('ещё не сдана', 'noch nicht abgegeben')
+        : !checksEnabled ? t('скоро', 'bald')
+        : check?.state === 'READY' ? (check.total ? `${check.correct} ${t('из', 'von')} ${check.total}` : t('заданий не найдено', 'keine Aufgaben gefunden'))
+        : check?.state === 'RUNNING' ? t('ИИ проверяет…', 'KI prüft…')
+        : <button type="button" className="skills-ov__check-btn" onClick={runCheck}>
+            {checkError ? t('Ошибка, ещё раз', 'Fehler, erneut') : check?.state === 'FAILED' ? t('Не вышло, проверить ещё раз', 'Erneut prüfen') : t('Проверить ИИ', 'Mit KI prüfen')}</button>}</small>
+      <div className="skills-ov__bar-track"><div style={{ width: `${percent ?? 0}%` }} /></div>
     </div>
+    {mistakes.length > 0 && <ul className="skills-ov__mistakes" aria-label={t('Ошибки в этой домашке', 'Fehler in dieser Hausaufgabe')}>
+      {mistakes.map((task, index) => <li key={index} title={task.note || undefined}>
+        <b>{t('Задание', 'Aufgabe')} {task.number}</b>
+        <span>{task.topic}</span>
+        <small>{task.status === 'missing' ? t('нет ответа', 'keine Antwort') : <><s>{task.studentAnswer}</s> → {task.correctAnswer}</>}</small>
+      </li>)}
+    </ul>}
     {count > 1 && <div className="skills-ov__pager">
       <button type="button" aria-label={t('Предыдущая страница', 'Vorherige Seite')} disabled={at === 0} onClick={() => setAt(at - 1)}>‹</button>
       <span>{t(`Страница ${at + 1} из ${count}`, `Seite ${at + 1} von ${count}`)}</span>

@@ -19,7 +19,9 @@ import org.springframework.stereotype.Service;
 public class TeacherFeatureService {
     /** Page solutions in the answers panel instead of a separate answers PDF, plus automatic analysis of uploads. */
     public static final String WORKBOOK_AUTO_SOLUTIONS = "WORKBOOK_AUTO_SOLUTIONS";
-    static final Set<String> KNOWN = Set.of(WORKBOOK_AUTO_SOLUTIONS);
+    /** The AI checks a homework when the pupil hands it in and counts right and wrong answers. */
+    public static final String HOMEWORK_AUTO_CHECK = "HOMEWORK_AUTO_CHECK";
+    static final Set<String> KNOWN = Set.of(WORKBOOK_AUTO_SOLUTIONS, HOMEWORK_AUTO_CHECK);
     private static final Duration TTL = Duration.ofSeconds(30);
 
     private record Entry(boolean on, Instant at) {}
@@ -52,7 +54,7 @@ public class TeacherFeatureService {
 
     /** Without a row: the pilot runs for the school owner account only. */
     static boolean defaultOn(UUID teacherId, String feature) {
-        return WORKBOOK_AUTO_SOLUTIONS.equals(feature) && WorkbookPageSolutionService.OWNER_ID.equals(teacherId);
+        return KNOWN.contains(feature) && WorkbookPageSolutionService.OWNER_ID.equals(teacherId);
     }
 
     /** Turns a feature on or off for one teacher account. Returns false when the id is not a teacher. */

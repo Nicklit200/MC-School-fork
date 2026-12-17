@@ -34,6 +34,15 @@ class TeacherFeatureServiceTest {
     }
 
     @Test
+    void homeworkAutoCheckStartsForTheOwnerAccountOnly() {
+        JdbcTemplate db = mock(JdbcTemplate.class);
+        when(db.queryForList(anyString(), eq(Boolean.class), any(), any())).thenReturn(List.of());
+        var features = new TeacherFeatureService(db);
+        assertThat(features.enabled(OWNER, TeacherFeatureService.HOMEWORK_AUTO_CHECK)).isTrue();
+        assertThat(features.enabled(OTHER, TeacherFeatureService.HOMEWORK_AUTO_CHECK)).isFalse();
+    }
+
+    @Test
     void aRowTurnsThePilotOnOrOffForOneTeacherId() {
         JdbcTemplate db = mock(JdbcTemplate.class);
         when(db.queryForList(anyString(), eq(Boolean.class), eq(OTHER), eq(F))).thenReturn(List.of(true));
