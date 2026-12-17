@@ -12,7 +12,7 @@ import {
   type BoardData, type HistoryEntry, type Mastery,
 } from './skillsOverview';
 import { LearningPlanDialog, type PlanTopic } from './LearningPlanDialog';
-import { HomeworkCalendar } from './HomeworkCalendar';
+import { HomeworkCalendar, loadHomeworkChecks, type HomeworkChecks } from './HomeworkCalendar';
 import './skills-overview.css';
 
 interface StudentOption { id: string; fullName: string; grade: number | null; schoolType: string | null }
@@ -22,6 +22,8 @@ interface Loaded {
   board: BoardData; mastery: Mastery; history: HistoryEntry[]; homeworks: Homework[]; plans: MonthPlan[];
   /** The timeline parents see, straight from the server; null when it could not be loaded. */
   timeline: ServerLessonPoint[] | null;
+  /** AI checks of handed-in homework (teacher pilot); enabled is false where the check is off. */
+  checks: HomeworkChecks;
   /** Start moments of this pupil's lessons, past and planned. */
   lessonStarts: string[];
 }
@@ -115,8 +117,9 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
       Promise.all([
         request<Homework[]>('GET', `/students/${student.id}/homeworks`).catch(() => [] as Homework[]),
         lessonStartsOf(student.id),
-      ]).then(([homeworks, lessonStarts]) => alive && setData({ board: { title: '', grade: 0, nodes: [], edges: [] },
-        mastery: {}, history: [], homeworks, plans: [], timeline: null, lessonStarts }));
+        loadHomeworkChecks(student.id),
+      ]).then(([homeworks, lessonStarts, checks]) => alive && setData({ board: { title: '', grade: 0, nodes: [], edges: [] },
+        mastery: {}, history: [], homeworks, plans: [], timeline: null, lessonStarts, checks }));
       return () => { alive = false; };
     }
     if (!fixedStudentId && !lesson) sessionStorage.setItem(STUDENT_KEY, student.id);
@@ -132,9 +135,10 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
         .catch(() => ({ months: [] as MonthPlan[] })),
       request<ServerLessonPoint[]>('GET', `/skill-boards/students/${student.id}/lesson-progress`).catch(() => null),
       lessonStartsOf(student.id),
-    ]).then(([board, snapshot, history, homeworks, plan, timeline, lessonStarts]) => {
+      loadHomeworkChecks(student.id),
+    ]).then(([board, snapshot, history, homeworks, plan, timeline, lessonStarts, checks]) => {
       if (!alive) return;
-      setData({ board: board.data, mastery: snapshot.mastery ?? {}, history, homeworks, plans: plan.months ?? [], timeline, lessonStarts });
+      setData({ board: board.data, mastery: snapshot.mastery ?? {}, history, homeworks, plans: plan.months ?? [], timeline, lessonStarts, checks });
     }).catch(e => alive && setError(e instanceof Error ? e.message : String(e)))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
@@ -158,6 +162,13 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
     const programme = now ? overallPercent(now, ids) : null;
     const programmeDelta = programme != null && before ? programme - overallPercent(before, ids) : null;
     const homework = homeworkOnTime(data.homeworks, month);
+    // Right answers this month: over every checked homework that started in the month.
+    const monthIds = new Set(data.homeworks.filter(hw => hw.startDate.slice(0, 7) === month).map(hw => hw.id));
+    const ready = data.checks.checks.filter(check => check.state === 'READY' && monthIds.has(check.homeworkId) && (check.total ?? 0) > 0);
+    const answerCorrect = ready.reduce((sum, check) => sum + (check.correct ?? 0), 0);
+    const answerTotal = ready.reduce((sum, check) => sum + (check.total ?? 0), 0);
+    const answers = { correct: answerCorrect, total: answerTotal, homeworks: ready.length,
+      percent: answerTotal ? Math.round(answerCorrect / answerTotal * 100) : null };
     const homeworkBefore = previousKey ? homeworkOnTime(data.homeworks, previousKey).percent : null;
     const titles = new Map(skills.map(skill => [skill.id, skill.title]));
     const chip = (id: string) => ({ id, title: titles.get(id) ?? id, level: level(id in data.mastery ? data.mastery[id] : null) });
@@ -182,7 +193,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
       .map(skill => ({ id: skill.id, title: skill.title, mastery: data.mastery[skill.id] }));
     const notStarted = sections.map(section => ({ id: section.id, title: section.title,
       count: section.skills.filter(skill => skill.mastery == null).length })).filter(item => item.count > 0);
-    return { skills, sections, points, carry, programme, programmeDelta, homework, homeworkBefore,
+    return { skills, sections, points, carry, programme, programmeDelta, homework, homeworkBefore, answers,
       plan, planned: planned.map(chip), touched: touched.map(chip), topics, improved, weak, notStarted,
       notStartedTotal: notStarted.reduce((sum, item) => sum + item.count, 0) };
   }, [data, student, month, year]);
@@ -247,8 +258,10 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
         <div className="skills-ov__kpis">
           <Kpi label={t('Освоено программы', 'Stoff beherrscht')} value={view.programme}
             hint={view.programme == null ? t('месяц ещё не начался', 'Monat hat noch nicht begonnen') : delta(view.programmeDelta)} plain />
-          <Kpi label={t('Правильные ответы', 'Richtige Antworten')} value={null}
-            hint={t('пока не считается', 'wird noch nicht berechnet')} />
+          <Kpi label={t('Правильные ответы', 'Richtige Antworten')} value={view.answers.percent}
+            hint={!data!.checks.enabled ? t('пока не считается', 'wird noch nicht berechnet')
+              : view.answers.percent == null ? t('нет проверенных домашек', 'keine geprüften Hausaufgaben')
+              : `${view.answers.correct} ${t('из', 'von')} ${view.answers.total} · ${view.answers.homeworks} ${t('дом.', 'HA')}`} />
           <Kpi label={t('Домашка вовремя', 'Hausaufgaben pünktlich')} value={view.homework.percent}
             hint={view.homework.percent == null ? t('нет сданных или просроченных', 'keine fälligen Aufgaben')
               : [`${view.homework.onTime} ${t('из', 'von')} ${view.homework.total}`,
@@ -310,7 +323,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
         </div>}
       </div>
 
-      <HomeworkCalendar month={month} lessonStarts={data!.lessonStarts} homeworks={data!.homeworks}
+      <HomeworkCalendar month={month} lessonStarts={data!.lessonStarts} homeworks={data!.homeworks} checks={data!.checks}
         studentId={student?.id ?? null} de={de} />
     </div>}
     {planOpen && student && data && <LearningPlanDialog studentId={student.id} de={de} months={year.keys}

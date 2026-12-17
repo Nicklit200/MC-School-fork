@@ -49,6 +49,17 @@ public class HomeworkPdfService {
     private final PushSubscriptionRepository pushSubscriptionRepository;
     private final WebPushService webPushService;
 
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) { this.events = events; }
+
+    /** Tells the AI check that a homework was handed in; it runs after this transaction commits. */
+    private void handedIn(Homework homework) {
+        User teacher = homework.getStudent().getTeacher();
+        if (events != null && teacher != null) events.publishEvent(new HomeworkAutoCheckService.HomeworkHandedIn(homework.getId(), teacher.getId()));
+    }
+
     public HomeworkPdfService(HomeworkRepository homeworkRepository,
                               UserRepository userRepository,
                               PushSubscriptionRepository pushSubscriptionRepository,
@@ -190,6 +201,7 @@ public class HomeworkPdfService {
             document.save(out);
             String baseName = homework.getWorksheetFilename() == null ? "homework" : homework.getWorksheetFilename().replaceFirst("(?i)\\.pdf$", "");
             homework.submitWorksheet(baseName + "-submitted.pdf", out.toByteArray(), Instant.now());
+            handedIn(homework);
         } catch (IOException e) {
             throw new IllegalStateException("Could not create submitted PDF", e);
         }
@@ -219,6 +231,7 @@ public class HomeworkPdfService {
             }
             String baseName = homework.getWorksheetFilename() == null ? "homework" : homework.getWorksheetFilename().replaceFirst("(?i)\\.pdf$", "");
             homework.submitWorksheet(baseName + "-submitted.pdf", combinedPdf, Instant.now());
+            handedIn(homework);
         } catch (IOException e) {
             throw new IllegalArgumentException("Could not read submission file", e);
         }
