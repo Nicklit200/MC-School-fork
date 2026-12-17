@@ -37,8 +37,14 @@ public class TeacherFeatureService {
         String key = teacherId + "|" + feature;
         Entry hit = cache.get(key);
         if (hit != null && hit.at().plus(TTL).isAfter(Instant.now())) return hit.on();
-        List<Boolean> rows = db.queryForList("SELECT enabled FROM teacher_features WHERE teacher_id=? AND feature=?",
-                Boolean.class, teacherId, feature);
+        List<Boolean> rows;
+        try {
+            rows = db.queryForList("SELECT enabled FROM teacher_features WHERE teacher_id=? AND feature=?",
+                    Boolean.class, teacherId, feature);
+        } catch (org.springframework.dao.DataAccessException ex) {
+            // The database is not reachable: keep the default instead of failing the caller.
+            return defaultOn(teacherId, feature);
+        }
         boolean on = rows.isEmpty() ? defaultOn(teacherId, feature) : Boolean.TRUE.equals(rows.get(0));
         cache.put(key, new Entry(on, Instant.now()));
         return on;

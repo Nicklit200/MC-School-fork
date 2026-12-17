@@ -21,6 +21,9 @@ class WorkbookPageSolutionServiceTest {
         return new WorkbookPageSolutionService.PageSolution(n, text);
     }
 
+    @org.junit.jupiter.api.BeforeEach
+    void withoutFeatureTable() { WorkbookPageSolutionService.useFeatures(null); }
+
     @Test void onlyTheOwnerAccountMayUseIt() {
         var other = new AuthenticatedUser(UUID.randomUUID(), "t@example.test", Role.TEACHER);
         assertThatThrownBy(() -> service.save(other, "event", new WorkbookPageSolutionService.SaveRequest(null, List.of(page(1, "x")))))
