@@ -3,13 +3,13 @@ import { AdminClassroomResume, useNativeClassroomResume } from './lib/nativeClas
 import { Suspense, lazy } from 'react';
 import { loadRouteModule } from './lib/routeModuleRecovery';
 import { PageLoading, RouteErrorBoundary } from './components/RouteRecovery';
-import { AdminStoryTemplatesPage } from './pages/admin/AdminStoryTemplatesPage';
-import { LearningTimeAdminPage } from './pages/admin/LearningTimeAdminPage';
-import { AdminKolinUsagePage } from './pages/admin/AdminKolinUsagePage';
-import { LearningTimeStudentPage } from './pages/admin/LearningTimeStudentPage';
-import { SkillsPage } from './pages/SkillsPage';
-import { TeacherHelpCenterPage } from './pages/TeacherHelpCenterPage';
-import { PublicSkillProgressPage } from './pages/PublicSkillProgressPage';
+const AdminStoryTemplatesPage = lazy(() => loadRouteModule(() => import('./pages/admin/AdminStoryTemplatesPage')).then((m) => ({ default: m.AdminStoryTemplatesPage })));
+const LearningTimeAdminPage = lazy(() => loadRouteModule(() => import('./pages/admin/LearningTimeAdminPage')).then((m) => ({ default: m.LearningTimeAdminPage })));
+const AdminKolinUsagePage = lazy(() => loadRouteModule(() => import('./pages/admin/AdminKolinUsagePage')).then((m) => ({ default: m.AdminKolinUsagePage })));
+const LearningTimeStudentPage = lazy(() => loadRouteModule(() => import('./pages/admin/LearningTimeStudentPage')).then((m) => ({ default: m.LearningTimeStudentPage })));
+const SkillsPage = lazy(() => loadRouteModule(() => import('./pages/SkillsPage')).then((m) => ({ default: m.SkillsPage })));
+const TeacherHelpCenterPage = lazy(() => loadRouteModule(() => import('./pages/TeacherHelpCenterPage')).then((m) => ({ default: m.TeacherHelpCenterPage })));
+const PublicSkillProgressPage = lazy(() => loadRouteModule(() => import('./pages/PublicSkillProgressPage')).then((m) => ({ default: m.PublicSkillProgressPage })));
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import { ProtectedRoute } from './auth/ProtectedRoute';
@@ -17,49 +17,49 @@ import { homePathForRole } from './auth/roleRoutes';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
 import { ActivatePage } from './pages/ActivatePage';
-import { TrialGuestJoinPage } from './pages/TrialGuestJoinPage';
-import { TeachersPage } from './pages/admin/TeachersPage';
-import { AdminTeacherLessonsPage } from './pages/admin/AdminTeacherLessonsPage';
-import { AdminLessonDetailWithHomeworkSeries } from './pages/admin/AdminLessonDetailWithHomeworkSeries';
-import { TrialLeadsPage } from './pages/admin/TrialLeadsPage';
-import { AdminTrialLessonsPage } from './pages/admin/AdminTrialLessonsPage';
-import { SiteVisitsPage } from './pages/admin/SiteVisitsPage';
-import { AdminPromptSettingsPage } from './pages/admin/AdminPromptSettingsPage';
-import { AdminWorkbookStudioPage } from './pages/admin/AdminWorkbookStudioPage';
-import { AdminAccountsPage } from './pages/admin/AdminAccountsPage';
-import { StudentsPage } from './pages/teacher/StudentsPage';
-import { TeacherParentsPage } from './pages/teacher/TeacherParentsPage';
-import { StudentProfilePage } from './pages/teacher/StudentProfilePage';
-import { StudentDetailPage } from './pages/teacher/StudentDetailPage';
-import { StudentHomeworksPage } from './pages/teacher/StudentHomeworksPage';
-import { StudentLessonsPage } from './pages/teacher/StudentLessonsPage';
-import { StudentLessonHistoryDetailPage } from './pages/teacher/StudentLessonHistoryDetailPage';
-import { StudentDrivePage } from './pages/teacher/StudentDrivePage';
-import { HomeworkDetailPage } from './pages/teacher/HomeworkDetailPage';
-import { TeacherCardsDetailPage } from './pages/teacher/TeacherCardsDetailPage';
-import { GroupsPage } from './pages/teacher/GroupsPage';
-import { GroupDetailWithHomeworkLinks } from './pages/teacher/GroupDetailWithHomeworkLinks';
-import { GroupHomeworkDetailPage } from './pages/teacher/GroupHomeworkDetailPage';
-import { GroupCardsDetailPage } from './pages/teacher/GroupCardsDetailPage';
-import { GroupLessonsWithDetailLinks } from './pages/teacher/GroupLessonsWithDetailLinks';
-import { GroupLessonHistoryPage } from './pages/teacher/GroupLessonHistoryPage';
-import { LessonDetailWithHomeworkSeries } from './pages/teacher/LessonDetailWithHomeworkSeries';
-import { OwnerWorkbookNotificationPreviewPage } from './pages/teacher/OwnerWorkbookNotificationPreviewPage';
-import { WorkbookDraftPreviewPage } from './pages/teacher/WorkbookDraftPreviewPage';
-import { PostLessonHomeworkReviewPage } from './pages/teacher/PostLessonHomeworkReviewPage';
-import { MonthlyPlanPage } from './pages/teacher/MonthlyPlanPage';
-import { TodayPage } from './pages/student/TodayPage';
-import { SessionPage } from './pages/student/SessionPage';
-import { ResultPage } from './pages/student/ResultPage';
-import { MyCardsPage } from './pages/student/MyCardsPage';
-import { StudentCardsDetailPage } from './pages/student/StudentCardsDetailPage';
-import { StudentHomeworksListPage } from './pages/student/StudentHomeworksListPage';
-import { StudentLessonsCalendarPage } from './pages/student/StudentLessonsCalendarPage';
-import { StudentHomeworkDetailPage } from './pages/student/StudentHomeworkDetailPage';
-import { PdfHomeworkWithSubmissionPage } from './pages/student/PdfHomeworkWithSubmissionPage';
-import { SettingsPage } from './pages/student/SettingsPage';
-import { ParentPage } from './pages/parent/ParentPage';
-import { ParentSkillsPage } from './pages/parent/ParentSkillsPage';
+const TrialGuestJoinPage = lazy(() => loadRouteModule(() => import('./pages/TrialGuestJoinPage')).then((m) => ({ default: m.TrialGuestJoinPage })));
+const TeachersPage = lazy(() => loadRouteModule(() => import('./pages/admin/TeachersPage')).then((m) => ({ default: m.TeachersPage })));
+const AdminTeacherLessonsPage = lazy(() => loadRouteModule(() => import('./pages/admin/AdminTeacherLessonsPage')).then((m) => ({ default: m.AdminTeacherLessonsPage })));
+const AdminLessonDetailWithHomeworkSeries = lazy(() => loadRouteModule(() => import('./pages/admin/AdminLessonDetailWithHomeworkSeries')).then((m) => ({ default: m.AdminLessonDetailWithHomeworkSeries })));
+const TrialLeadsPage = lazy(() => loadRouteModule(() => import('./pages/admin/TrialLeadsPage')).then((m) => ({ default: m.TrialLeadsPage })));
+const AdminTrialLessonsPage = lazy(() => loadRouteModule(() => import('./pages/admin/AdminTrialLessonsPage')).then((m) => ({ default: m.AdminTrialLessonsPage })));
+const SiteVisitsPage = lazy(() => loadRouteModule(() => import('./pages/admin/SiteVisitsPage')).then((m) => ({ default: m.SiteVisitsPage })));
+const AdminPromptSettingsPage = lazy(() => loadRouteModule(() => import('./pages/admin/AdminPromptSettingsPage')).then((m) => ({ default: m.AdminPromptSettingsPage })));
+const AdminWorkbookStudioPage = lazy(() => loadRouteModule(() => import('./pages/admin/AdminWorkbookStudioPage')).then((m) => ({ default: m.AdminWorkbookStudioPage })));
+const AdminAccountsPage = lazy(() => loadRouteModule(() => import('./pages/admin/AdminAccountsPage')).then((m) => ({ default: m.AdminAccountsPage })));
+const StudentsPage = lazy(() => loadRouteModule(() => import('./pages/teacher/StudentsPage')).then((m) => ({ default: m.StudentsPage })));
+const TeacherParentsPage = lazy(() => loadRouteModule(() => import('./pages/teacher/TeacherParentsPage')).then((m) => ({ default: m.TeacherParentsPage })));
+const StudentProfilePage = lazy(() => loadRouteModule(() => import('./pages/teacher/StudentProfilePage')).then((m) => ({ default: m.StudentProfilePage })));
+const StudentDetailPage = lazy(() => loadRouteModule(() => import('./pages/teacher/StudentDetailPage')).then((m) => ({ default: m.StudentDetailPage })));
+const StudentHomeworksPage = lazy(() => loadRouteModule(() => import('./pages/teacher/StudentHomeworksPage')).then((m) => ({ default: m.StudentHomeworksPage })));
+const StudentLessonsPage = lazy(() => loadRouteModule(() => import('./pages/teacher/StudentLessonsPage')).then((m) => ({ default: m.StudentLessonsPage })));
+const StudentLessonHistoryDetailPage = lazy(() => loadRouteModule(() => import('./pages/teacher/StudentLessonHistoryDetailPage')).then((m) => ({ default: m.StudentLessonHistoryDetailPage })));
+const StudentDrivePage = lazy(() => loadRouteModule(() => import('./pages/teacher/StudentDrivePage')).then((m) => ({ default: m.StudentDrivePage })));
+const HomeworkDetailPage = lazy(() => loadRouteModule(() => import('./pages/teacher/HomeworkDetailPage')).then((m) => ({ default: m.HomeworkDetailPage })));
+const TeacherCardsDetailPage = lazy(() => loadRouteModule(() => import('./pages/teacher/TeacherCardsDetailPage')).then((m) => ({ default: m.TeacherCardsDetailPage })));
+const GroupsPage = lazy(() => loadRouteModule(() => import('./pages/teacher/GroupsPage')).then((m) => ({ default: m.GroupsPage })));
+const GroupDetailWithHomeworkLinks = lazy(() => loadRouteModule(() => import('./pages/teacher/GroupDetailWithHomeworkLinks')).then((m) => ({ default: m.GroupDetailWithHomeworkLinks })));
+const GroupHomeworkDetailPage = lazy(() => loadRouteModule(() => import('./pages/teacher/GroupHomeworkDetailPage')).then((m) => ({ default: m.GroupHomeworkDetailPage })));
+const GroupCardsDetailPage = lazy(() => loadRouteModule(() => import('./pages/teacher/GroupCardsDetailPage')).then((m) => ({ default: m.GroupCardsDetailPage })));
+const GroupLessonsWithDetailLinks = lazy(() => loadRouteModule(() => import('./pages/teacher/GroupLessonsWithDetailLinks')).then((m) => ({ default: m.GroupLessonsWithDetailLinks })));
+const GroupLessonHistoryPage = lazy(() => loadRouteModule(() => import('./pages/teacher/GroupLessonHistoryPage')).then((m) => ({ default: m.GroupLessonHistoryPage })));
+const LessonDetailWithHomeworkSeries = lazy(() => loadRouteModule(() => import('./pages/teacher/LessonDetailWithHomeworkSeries')).then((m) => ({ default: m.LessonDetailWithHomeworkSeries })));
+const OwnerWorkbookNotificationPreviewPage = lazy(() => loadRouteModule(() => import('./pages/teacher/OwnerWorkbookNotificationPreviewPage')).then((m) => ({ default: m.OwnerWorkbookNotificationPreviewPage })));
+const WorkbookDraftPreviewPage = lazy(() => loadRouteModule(() => import('./pages/teacher/WorkbookDraftPreviewPage')).then((m) => ({ default: m.WorkbookDraftPreviewPage })));
+const PostLessonHomeworkReviewPage = lazy(() => loadRouteModule(() => import('./pages/teacher/PostLessonHomeworkReviewPage')).then((m) => ({ default: m.PostLessonHomeworkReviewPage })));
+const MonthlyPlanPage = lazy(() => loadRouteModule(() => import('./pages/teacher/MonthlyPlanPage')).then((m) => ({ default: m.MonthlyPlanPage })));
+const TodayPage = lazy(() => loadRouteModule(() => import('./pages/student/TodayPage')).then((m) => ({ default: m.TodayPage })));
+const SessionPage = lazy(() => loadRouteModule(() => import('./pages/student/SessionPage')).then((m) => ({ default: m.SessionPage })));
+const ResultPage = lazy(() => loadRouteModule(() => import('./pages/student/ResultPage')).then((m) => ({ default: m.ResultPage })));
+const MyCardsPage = lazy(() => loadRouteModule(() => import('./pages/student/MyCardsPage')).then((m) => ({ default: m.MyCardsPage })));
+const StudentCardsDetailPage = lazy(() => loadRouteModule(() => import('./pages/student/StudentCardsDetailPage')).then((m) => ({ default: m.StudentCardsDetailPage })));
+const StudentHomeworksListPage = lazy(() => loadRouteModule(() => import('./pages/student/StudentHomeworksListPage')).then((m) => ({ default: m.StudentHomeworksListPage })));
+const StudentLessonsCalendarPage = lazy(() => loadRouteModule(() => import('./pages/student/StudentLessonsCalendarPage')).then((m) => ({ default: m.StudentLessonsCalendarPage })));
+const StudentHomeworkDetailPage = lazy(() => loadRouteModule(() => import('./pages/student/StudentHomeworkDetailPage')).then((m) => ({ default: m.StudentHomeworkDetailPage })));
+const PdfHomeworkWithSubmissionPage = lazy(() => loadRouteModule(() => import('./pages/student/PdfHomeworkWithSubmissionPage')).then((m) => ({ default: m.PdfHomeworkWithSubmissionPage })));
+const SettingsPage = lazy(() => loadRouteModule(() => import('./pages/student/SettingsPage')).then((m) => ({ default: m.SettingsPage })));
+const ParentPage = lazy(() => loadRouteModule(() => import('./pages/parent/ParentPage')).then((m) => ({ default: m.ParentPage })));
+const ParentSkillsPage = lazy(() => loadRouteModule(() => import('./pages/parent/ParentSkillsPage')).then((m) => ({ default: m.ParentSkillsPage })));
 
 // Online-class pages pull in the LiveKit SDK (~700 kB). They are lazy-loaded so
 // the flashcard flows — especially on student mobile — do not pay for it.
@@ -90,7 +90,7 @@ export function App() {
   if (initializing && !location.pathname.startsWith('/phone-camera') && !location.pathname.startsWith('/skill-progress')) return <PageLoading />;
 
   return (
-    <RouteErrorBoundary routeKey={location.key}><Routes>
+    <RouteErrorBoundary routeKey={location.key}><Suspense fallback={<PageLoading />}><Routes>
       <Route path="/skills" element={<ProtectedRoute><Layout><SkillsPage /></Layout></ProtectedRoute>} />
       <Route path="/skill-progress" element={<PublicSkillProgressPage />} />
       <Route path="/login" element={<LoginPage />} />
@@ -169,6 +169,6 @@ export function App() {
       <Route path="/parent/skills" element={<ProtectedRoute role="PARENT"><Layout><ParentSkillsPage /></Layout></ProtectedRoute>} />
 
       <Route path="*" element={<Navigate to={user ? homePathForRole(user.role) : '/login'} replace />} />
-    </Routes></RouteErrorBoundary>
+    </Routes></Suspense></RouteErrorBoundary>
   );
 }
