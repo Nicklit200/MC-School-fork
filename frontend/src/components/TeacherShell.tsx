@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { PageLoading } from './RouteRecovery';
 import { canPreviewBoard } from '../features/online-classes/boardPreview';
 import { useEffect, useRef, useState, type ReactNode, type KeyboardEvent } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
@@ -118,7 +120,7 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
           <div className="teacher-topbar-avatar" title={user.fullName}>{nameInitials}</div>
         </div>
       </header>
-      <main id="teacher-main" tabIndex={-1} className="content teacher-content">{children}</main>
+      <main id="teacher-main" tabIndex={-1} className="content teacher-content"><Suspense fallback={<PageLoading />}>{children}</Suspense></main>
     </section>
     <nav className="teacher-mobile-nav" data-games={gameLinks.length > 0 ? 'true' : undefined}
       style={groupsAsTab ? { gridTemplateColumns: `repeat(${mainLinks.length},minmax(0,1fr))` } : undefined}

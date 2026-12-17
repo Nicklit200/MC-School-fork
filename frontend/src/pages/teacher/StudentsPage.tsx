@@ -42,6 +42,8 @@ export function StudentsPage() {
   async function reload() {
     const list = await api.students.list();
     setStudents(list);
+    // The list is shown at once; per-pupil details below only fill in extra numbers.
+    setLoading(false);
     const today = localDateString(new Date());
     const activeStudents = list.filter((student) => student.status !== 'INACTIVE');
     const details = await Promise.all(

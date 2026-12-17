@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { PageLoading } from './RouteRecovery';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useState, type ReactNode } from 'react';
 import { TeacherShell } from './TeacherShell';
@@ -78,7 +80,7 @@ export function Layout({ children }: { children: ReactNode }) {
       onlineClassesAvailable={onlineClassesAvailable}
       onReturnToAdmin={() => void returnToAdmin()} onLogout={fullLogout}>
         {!isImpersonating && <PushQuickStart userId={user.id} role="TEACHER" />}
-        {children}
+        <Suspense fallback={<PageLoading />}>{children}</Suspense>
       </TeacherShell>;
   }
 
@@ -87,7 +89,7 @@ export function Layout({ children }: { children: ReactNode }) {
       onlineClassesAvailable={onlineClassesAvailable}
       onReturnToAdmin={() => void returnToAdmin()} onLogout={fullLogout}>
       {!isImpersonating && <PushQuickStart userId={user.id} role="STUDENT" />}
-      {children}
+      <Suspense fallback={<PageLoading />}>{children}</Suspense>
     </StudentShell>;
   }
 
@@ -95,7 +97,7 @@ export function Layout({ children }: { children: ReactNode }) {
     return <StudentShell variant="parent" name={user.fullName} isImpersonating={isImpersonating} returningToAdmin={returningToAdmin}
       onReturnToAdmin={() => void returnToAdmin()} onLogout={fullLogout}>
       {!isImpersonating && <PushQuickStart userId={user.id} role="PARENT" quiet={pathname !== '/parent/settings'} />}
-      {children}
+      <Suspense fallback={<PageLoading />}>{children}</Suspense>
     </StudentShell>;
   }
 
@@ -169,7 +171,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <main className={`content${isStoriesWorkspace ? ' content--stories-workspace' : ''}`}>
         {isParent && !isImpersonating && <PushQuickStart userId={user!.id} role="PARENT" />}
         {isAdmin && !isImpersonating && <PushQuickStart userId={user!.id} role="ADMIN" />}
-        {children}
+        <Suspense fallback={<PageLoading />}>{children}</Suspense>
       </main>
     </div>
   );
