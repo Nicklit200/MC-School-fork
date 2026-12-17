@@ -49,6 +49,7 @@ export function LessonWorkspacePage() {
   const documentsDialog = useRef<HTMLDialogElement>(null);
   const homeworkDialog = useRef<HTMLDialogElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [pupilSlot, setPupilSlot] = useState<HTMLDivElement | null>(null);
   const [addPupilRequest, setAddPupilRequest] = useState(0);
   const [cardsRequest, setCardsRequest] = useState(0);
   const [workbooksKey, setWorkbooksKey] = useState(0);
@@ -197,7 +198,7 @@ export function LessonWorkspacePage() {
           <button type="button" className="btn btn--secondary" onClick={() => homeworkDialog.current?.showModal()}>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</button>
         </WorkspaceCard>}
         {newPage ? <LessonCardsPanel lesson={lesson} hideWhenEmpty openRequest={cardsRequest} /> : <LessonCardsPanel lesson={lesson} />}
-        <WorkspaceCard title={de ? 'Schwierigkeiten' : 'Проблемы и сложности'} symbol="difficulties" className="workspace-difficulties-card">
+        <WorkspaceCard title={newPage ? (de ? 'Fehler aus den Hausaufgaben' : 'Ошибки из домашки') : (de ? 'Schwierigkeiten' : 'Проблемы и сложности')} symbol="difficulties" className="workspace-difficulties-card">
           <MorningDifficulties raw={prep.difficulties} de={de} compact={newPage} beforeLessonDay={Boolean(lesson && berlinDay(lesson.startsAt) > berlinDay(new Date().toISOString()))} />
         </WorkspaceCard>
         {!newPage && <><WorkspaceCard title={de ? 'Transkription' : 'Транскрипция'} symbol="transcript" className="workspace-quick-card">
@@ -237,6 +238,8 @@ export function LessonWorkspacePage() {
     <div className={newPage ? 'workspace-heading-row lesson-topbar' : 'workspace-heading-row'}>
       {newPage && <Link className="lesson-topbar__back" to="/teacher/lessons" aria-label={de ? 'Zum Stundenplan' : 'Назад к расписанию'} title={de ? 'Zum Stundenplan' : 'Назад к расписанию'}>←</Link>}
       <div className="teacher-page-heading"><h1>{lesson?.title || (de ? 'Unterricht' : 'Урок')}</h1><p>{newPage && lesson ? `${when} · ${de ? 'Online' : 'Онлайн'} · ${minutes} ${de ? 'Minuten' : 'минут'}` : when}</p></div>
+      {newPage && <div className="lesson-topbar__pupils" ref={setPupilSlot} />}
+      {prep && newPage && <button type="button" className="btn btn--secondary lesson-topbar__homework" onClick={() => homeworkDialog.current?.showModal()}>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</button>}
       {newPage && <WorkbookGeneratorButton eventId={eventId} de={de} onReady={() => setWorkbooksKey(k => k + 1)}
         onStarted={() => setWorkbooksKey(k => k + 1)} />}
       {newPage && <div className="workspace-heading-start">{startButton}</div>}
@@ -260,7 +263,7 @@ export function LessonWorkspacePage() {
     {lesson && !lesson.groupId && (!lesson.studentId || previousTrialInvite) && <TrialInvitationPanel eventId={eventId} de={de} />}
     {prep && newPage && <section className="workspace-stats" aria-label={de ? 'Statistik der Schüler' : 'Статистика учеников'}>
       <LessonHomeworkStats eventId={eventId} de={de} month={lesson ? berlinDay(lesson.startsAt).slice(0, 7) : undefined} below={columns}
-        actions={<button type="button" className="skills-ov__plan-btn" onClick={() => homeworkDialog.current?.showModal()}>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</button>}>
+        pupilSlot={pupilSlot}>
         <PostLessonHomeworkStatus eventId={eventId} de={de} />
       </LessonHomeworkStats>
     </section>}
