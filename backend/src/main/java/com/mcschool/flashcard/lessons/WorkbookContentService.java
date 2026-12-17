@@ -83,7 +83,7 @@ public class WorkbookContentService {
                 Do not put an unrelated exercise on a graph page. Preserve a readable, correctly scaled graph.
                 Daily homeworkMode still follows its separate single-page-per-day contract.
                 meta.durationMinutes must equal calendarDurationMinutes. Keep student and teacher answers strictly separate.
-                Math expressions use {"latex":"..."}. Write every fraction as \\frac{a}{b} (never a/b) and multiplication as \\cdot (never *). Rich text uses {"type":"richText","content":[{"text":"..."},{"math":"..."}]}.
+                Math expressions use {"latex":"..."}. Write every fraction as \\frac{a}{b} (never a/b) and multiplication as \\cdot (never *). With tokens, every fraction is its own token such as "3/8"; never put a whole expression into one token. Rich text uses {"type":"richText","content":[{"text":"..."},{"math":"..."}]}.
                 Supported blocks: callout {label,text}, exercise {number,title,subtitle,rows:[{label,math,work:true}],writeLines},
                 example {label,text,expressions}, facts {given:[],find:[]}, graph {series:[{kind:linear,m:2,b:-1}],xRange:[-5,5],yRange:[-5,5]},
                 coordinateGrid, split {columns:["42%","58%"],left:[],right:[]}, grid {columns:2,children:[]}, stack/column/row {children:[]},

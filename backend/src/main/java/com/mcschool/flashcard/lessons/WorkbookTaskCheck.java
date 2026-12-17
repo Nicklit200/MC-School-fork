@@ -52,6 +52,51 @@ final class WorkbookTaskCheck {
         return JSON.writeValueAsString(copy);
     }
 
+    /** Short list of the numbered task titles, so a follow-up request does not repeat them. */
+    static String titles(String lessonJson) {
+        List<String> out = new ArrayList<>();
+        for (Object page : pages(parse(lessonJson)))
+            if (page instanceof Map<?, ?> map && map.get("blocks") instanceof List<?> blocks) titles(blocks, out, 0);
+        String joined = String.join("; ", out);
+        return joined.length() > 1500 ? joined.substring(0, 1500) + " ..." : joined;
+    }
+
+    private static void titles(List<?> blocks, List<String> out, int depth) {
+        if (depth > 8) return;
+        for (Object item : blocks) {
+            if (!(item instanceof Map<?, ?> block)) continue;
+            if (TASKS.contains(String.valueOf(block.get("type")))) {
+                Object title = block.get("title");
+                out.add((block.get("number") == null ? "" : block.get("number") + ". ")
+                        + (title instanceof String t ? t : "Aufgabe"));
+                if ("taskCard".equals(block.get("type"))) continue;
+            }
+            for (String key : NESTED)
+                if (block.get(key) instanceof List<?> nested) titles(nested, out, depth + 1);
+        }
+    }
+
+    /** The first document with the pupil pages, teacher pages and algebra checks of the second added at the end. */
+    @SuppressWarnings("unchecked")
+    static String append(String lessonJson, String extraJson) {
+        Map<String, Object> doc = parse(lessonJson), extra = parse(extraJson);
+        if (doc.isEmpty() || extra.isEmpty()) return lessonJson;
+        Map<String, Object> copy = new LinkedHashMap<>(doc);
+        for (String key : List.of("workbookPages", "teacherPages")) {
+            List<Object> joined = new ArrayList<>(doc.get(key) instanceof List<?> l ? l : List.of());
+            if (extra.get(key) instanceof List<?> more) joined.addAll(more);
+            copy.put(key, joined);
+        }
+        if (extra.get("qa") instanceof Map<?, ?> extraQa && extraQa.get("algebra") instanceof List<?> more) {
+            Map<String, Object> qa = new LinkedHashMap<>(doc.get("qa") instanceof Map<?, ?> q ? (Map<String, Object>) q : Map.of());
+            List<Object> joined = new ArrayList<>(qa.get("algebra") instanceof List<?> l ? l : List.of());
+            joined.addAll(more);
+            qa.put("algebra", joined);
+            copy.put("qa", qa);
+        }
+        return JSON.writeValueAsString(copy);
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> parse(String lessonJson) {
         if (lessonJson == null || lessonJson.isBlank()) return Map.of();
