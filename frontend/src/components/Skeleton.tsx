@@ -35,3 +35,28 @@ export function PageSkeleton({ label }: { label?: string }) {
     </div>
   );
 }
+
+/** Pupil overview: a row of key figures and the two large panels below. */
+export function OverviewSkeleton({ label }: { label?: string }) {
+  return (
+    <div className="mc-skeleton-overview" role="status" aria-live="polite">
+      <span className="mc-visually-hidden">{label ?? 'Загрузка…'}</span>
+      <div className="mc-skeleton-kpis">
+        {[0, 1, 2, 3].map(i => (
+          <div key={i} className="mc-skeleton-tile">
+            <Skeleton width="55%" height={12} />
+            <Skeleton width="35%" height={28} />
+            <Skeleton width="70%" height={10} />
+          </div>
+        ))}
+      </div>
+      <div className="mc-skeleton-panels">
+        <div className="mc-skeleton-tile">
+          <Skeleton width="30%" height={16} />
+          {[0, 1, 2, 3, 4].map(i => <Skeleton key={i} width={`${90 - i * 9}%`} height={12} />)}
+        </div>
+        <div className="mc-skeleton-tile"><Skeleton width="40%" height={16} /><Skeleton height={150} /></div>
+      </div>
+    </div>
+  );
+}

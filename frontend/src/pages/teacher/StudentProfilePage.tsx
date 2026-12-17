@@ -1,3 +1,4 @@
+import { OverviewSkeleton } from '../../components/Skeleton';
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, request } from '../../api/client';
@@ -40,10 +41,12 @@ export function StudentProfilePage() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true); setError(null);
-    Promise.all([api.students.get(studentId), api.homeworks.listForStudent(studentId), api.cards.summaryForStudent(studentId), api.lessons.groupLessons()])
-      .then(([pupil, work, cards, events]) => {
+    // The pupil alone opens the page; homework, cards and lessons fill in when they arrive.
+    const pupil = api.students.get(studentId).then(found => { if (!cancelled) setStudent(found); });
+    Promise.all([pupil, api.homeworks.listForStudent(studentId), api.cards.summaryForStudent(studentId), api.lessons.savedGroupLessons()])
+      .then(([, work, cards, events]) => {
         if (cancelled) return;
-        setStudent(pupil); setHomeworks(work); setSummary(cards);
+        setHomeworks(work); setSummary(cards);
         setLessons(events.filter(e => e.studentId === studentId || (e.participantStudentIds ?? []).includes(studentId)));
       }).catch(e => { if (!cancelled) setError(e instanceof Error ? e.message : String(e)); })
       .finally(() => { if (!cancelled) setLoading(false); });
@@ -204,7 +207,7 @@ export function StudentProfilePage() {
     {!oneLine && <nav className="group-detail-tabs" aria-label={tr('Разделы ученика', 'Schülerbereiche')}>
       {tabs.map(([path, label]) => { const url = `${base}${path ? `/${path}` : ''}`; const active = location.pathname.replace(/\/$/, '') === url; return <button key={path} type="button" className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => navigate(url)}><span>{label}</span></button>; })}
     </nav>}
-    {overview ? loading ? <p className="muted">{tr('Загружаем данные ученика…', 'Laden…')}</p> : !error && student && <>
+    {overview ? !student && !error ? <OverviewSkeleton label={tr('Загружаем данные ученика…', 'Laden…')} /> : !error && student && <>
       {lessonStats && <SkillsOverviewPage fixedStudentId={student.id} onOpenTree={() => navigate('/skills')}
         leading={createHomework} trailing={settingsToggle} />}
       {!lessonStats && <>
