@@ -1,4 +1,5 @@
 import { OverviewSkeleton } from '../../components/Skeleton';
+import { createPortal } from 'react-dom';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, request } from '../../api/client';
@@ -44,7 +45,7 @@ export type LessonPupil = { id: string; name: string; assigned: number; submitte
 export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, trailing, lesson, below }: {
   onOpenTree?: () => void; fixedStudentId?: string;
   /** On the lesson page: the lesson's pupils replace the pupil list and the months, and the month is the lesson's. */
-  lesson?: { pupils: LessonPupil[]; month: string };
+  lesson?: { pupils: LessonPupil[]; month: string; /** The pupil switch is put here when given. */ slot?: HTMLElement | null };
   /** On the lesson page: the lesson's own cards, in place of topics and "what was done". */
   below?: ReactNode;
   /** Pupil-page buttons in the same top line: before the months and after the view switch. */
@@ -199,14 +200,15 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
   };
   const point = view?.points.find(item => item.lessonId === lessonId) ?? view?.points[view.points.length - 1] ?? null;
 
-  return <div ref={root} className={lesson ? 'skills-ov skills-ov--embedded skills-ov--lesson' : fixedStudentId ? 'skills-ov skills-ov--embedded' : 'skills-ov'}>
-    {lesson ? <header className="skills-ov__bar">
-      <div className="skills-ov__switch skills-ov__pupils" role="group" aria-label={t('Ученик', 'Schüler')}>
+  const pupilSwitch = lesson && <div className="skills-ov__switch skills-ov__pupils" role="group" aria-label={t('Ученик', 'Schüler')}>
         {lesson.pupils.map(pupil => <button key={pupil.id} type="button" aria-pressed={pupil.id === studentId}
           className={pupil.id === studentId ? 'is-active' : ''} onClick={() => setStudentId(pupil.id)}>
           {pupil.name.trim().split(/\s+/)[0]}
         </button>)}
-      </div>
+      </div>;
+  return <div ref={root} className={lesson ? 'skills-ov skills-ov--embedded skills-ov--lesson' : fixedStudentId ? 'skills-ov skills-ov--embedded' : 'skills-ov'}>
+    {lesson ? lesson.slot ? createPortal(pupilSwitch, lesson.slot) : <header className="skills-ov__bar">
+      {pupilSwitch}
       {trailing && <div className="skills-ov__actions">{trailing}</div>}
     </header> : <header className="skills-ov__bar">
       {!fixedStudentId && <h1>{t('Карта навыков', 'Kompetenzen')}</h1>}

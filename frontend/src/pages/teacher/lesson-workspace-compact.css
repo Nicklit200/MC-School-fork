@@ -754,3 +754,19 @@
 /* Under the chart, inside the statistics: workbooks and problems side by side. */
 .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-columns { margin:0; }
 .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-card { border-radius:18px; box-shadow:var(--ov-shadow); border:0; }
+/* Homework errors keep one size: real errors scroll inside the card instead of growing it. */
+@media (min-width:701px) {
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-difficulties-card { contain:size; min-height:300px; overflow:auto; }
+}
+.teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-materials { display:flex; flex-direction:column; }
+.teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-materials > .workspace-card { flex:1; margin:0; }
+/* One top line: title, pupils, give homework, generate, start, more. */
+.teacher-shell .lesson-workspace--v2 .lesson-topbar { flex-wrap:nowrap; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar > .teacher-page-heading { flex:0 1 auto; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar__pupils { margin-left:auto; min-width:0; display:flex; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar__pupils:empty { display:none; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar__pupils:empty + .lesson-topbar__homework { margin-left:auto; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar__pupils .skills-ov__switch button { height:34px; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .lesson-topbar__homework { min-height:40px; padding:8px 18px; border-radius:999px; font-size:14px; white-space:nowrap; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar .workspace-heading-start { margin-left:0; }
+@media (max-width:900px) { .teacher-shell .lesson-workspace--v2 .lesson-topbar { flex-wrap:wrap; } }

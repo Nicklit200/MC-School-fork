@@ -11,3 +11,14 @@
 @media (min-width:1000px) { .skills-ov--lesson .skills-ov__grid { grid-template-columns:minmax(0,1fr) 312px; } }
 .skills-ov--lesson .skills-ov__calendar { padding:12px 12px 10px; }
 .skills-ov--lesson .skills-ov__peek-pages { height:240px; }
+/* The calendar card runs the full height of its row; the homework pages take what is left, so a photo
+   of handed-in work is shown large. The pages never size the card themselves. */
+.skills-ov--lesson .skills-ov__grid { align-items:stretch; }
+.skills-ov--lesson .skills-ov__calendar { display:flex; flex-direction:column; }
+.skills-ov--lesson .skills-ov__peek { flex:1; display:flex; flex-direction:column; min-height:0; }
+.skills-ov--lesson .skills-ov__peek-pages { flex:1 1 auto; height:auto; min-height:330px; contain:size; overflow:hidden;
+  display:flex; align-items:center; justify-content:center; }
+.skills-ov--lesson .skills-ov__peek-pages img { height:100%; max-height:100%; width:auto; max-width:100%; object-fit:contain; }
+/* The left column fills the same height: the workbooks and errors cards take the rest. */
+.skills-ov--lesson .skills-ov__main { display:flex; flex-direction:column; }
+.skills-ov--lesson .skills-ov__main > .workspace-columns { flex:1; }
