@@ -7,6 +7,7 @@ import com.mcschool.flashcard.homeworks.Homework;
 import com.mcschool.flashcard.homeworks.HomeworkDeadlinePolicy;
 import com.mcschool.flashcard.homeworks.HomeworkRepository;
 import com.mcschool.flashcard.homeworks.HomeworkStats;
+import com.mcschool.flashcard.homeworks.HomeworkSummary;
 import com.mcschool.flashcard.users.Role;
 import com.mcschool.flashcard.users.User;
 import com.mcschool.flashcard.users.UserRepository;
@@ -195,15 +196,15 @@ public class ParentService {
     }
 
     private ParentChildStatusResponse toStatus(User student, LocalDate today) {
-        List<Homework> allHomeworks = homeworkRepository.findAllByStudentIdOrderByStartDateDescCreatedAtDesc(student.getId());
+        List<HomeworkSummary> allHomeworks = homeworkRepository.summariesByStudentId(student.getId());
         Map<UUID, HomeworkStats> statsByHomework = homeworkRepository.statsByStudentId(student.getId()).stream()
                 .collect(Collectors.toMap(HomeworkStats::homeworkId, Function.identity()));
 
-        List<Homework> todayHomeworks = allHomeworks.stream()
-                .filter(Homework::hasWorksheet)
+        List<HomeworkSummary> todayHomeworks = allHomeworks.stream()
+                .filter(HomeworkSummary::hasWorksheet)
                 .filter(homework -> homework.getStartDate().equals(today))
                 .toList();
-        long completed = todayHomeworks.stream().filter(Homework::isSubmitted).count();
+        long completed = todayHomeworks.stream().filter(HomeworkSummary::isSubmitted).count();
         long open = todayHomeworks.size() - completed;
         long cardsDue = cardRepository.countDueCards(student.getId(), today);
 

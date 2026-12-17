@@ -65,7 +65,7 @@ public class HomeworkService {
     }
 
     private List<HomeworkResponse> listForStudent(UUID studentId) {
-        List<Homework> homeworks = homeworkRepository.findAllByStudentIdOrderByStartDateDescCreatedAtDesc(studentId);
+        List<HomeworkSummary> homeworks = homeworkRepository.summariesByStudentId(studentId);
         Map<UUID, HomeworkStats> stats = homeworkRepository.statsByStudentId(studentId).stream()
                 .collect(Collectors.toMap(HomeworkStats::homeworkId, Function.identity()));
         return homeworks.stream()
