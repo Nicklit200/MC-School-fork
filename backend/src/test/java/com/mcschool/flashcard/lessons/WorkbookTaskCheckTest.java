@@ -66,4 +66,17 @@ class WorkbookTaskCheckTest {
         assertThat(OwnerSameDayWorkbookService.manualEligibleAt(id, now.minusSeconds(86400 * 5), now, true)).isTrue();
         assertThat(OwnerSameDayWorkbookService.manualEligibleAt(id, now.plusSeconds(60), now, false)).isFalse();
     }
+
+    @org.junit.jupiter.api.Test
+    void appendedPagesAddTheMissingTasks() {
+        String first = "{\"meta\":{},\"workbookPages\":[{\"blocks\":[{\"type\":\"exercise\",\"number\":1,\"title\":\"Kürze.\"}]}],"
+                + "\"teacherPages\":[{\"blocks\":[]}],\"qa\":{\"algebra\":[{\"a\":1}]}}";
+        String extra = "{\"meta\":{},\"workbookPages\":[{\"blocks\":[{\"type\":\"exercise\",\"number\":2},{\"type\":\"exercise\",\"number\":3}]}],"
+                + "\"teacherPages\":[{\"blocks\":[]}],\"qa\":{\"algebra\":[{\"a\":2}]}}";
+        String merged = WorkbookTaskCheck.append(first, extra);
+        org.junit.jupiter.api.Assertions.assertEquals(3, WorkbookTaskCheck.check(merged).tasks());
+        org.junit.jupiter.api.Assertions.assertTrue(merged.contains("\"algebra\":[{\"a\":1},{\"a\":2}]"));
+        org.junit.jupiter.api.Assertions.assertEquals("1. Kürze.", WorkbookTaskCheck.titles(first));
+        org.junit.jupiter.api.Assertions.assertEquals(first, WorkbookTaskCheck.append(first, "not json"));
+    }
 }

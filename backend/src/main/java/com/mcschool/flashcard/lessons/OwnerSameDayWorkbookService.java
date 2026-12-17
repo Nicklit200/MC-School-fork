@@ -417,6 +417,28 @@ public class OwnerSameDayWorkbookService {
         tasksWritten(job, claim, Math.max(check.tasks(), second.tasks()));
         WorkbookContentService.Content best = second.emptyPages() < check.emptyPages()
                 || (second.emptyPages() == check.emptyPages() && second.tasks() >= check.tasks()) ? retry : generated;
+        // Still short: ask only for the missing tasks and append them, at most twice.
+        for (int round = 0; round < 2; round++) {
+            int have = WorkbookTaskCheck.check(best.lessonJson()).tasks();
+            if (have >= taskCount) break;
+            int missing = taskCount - have;
+            LOG.info("Workbook top-up tasks={} wanted={} round={}", have, taskCount, round + 1);
+            try {
+                WorkbookContentService.Content extra = content.generate(context, instruction + """
+                    ADDITIONAL PAGES ONLY. The workbook already has %d numbered tasks: %s
+                    Return a complete lessonJson that contains ONLY %d NEW numbered tasks, numbered %d to %d, on new
+                    pupil pages (2 or 3 tasks per page), different from the tasks above and in the same topic and level.
+                    teacherPages hold only the solutions of these new tasks; qa.algebra checks only these new tasks.
+                    """.formatted(have, WorkbookTaskCheck.titles(best.lessonJson()), missing, have + 1, taskCount));
+                String merged = WorkbookTaskCheck.append(best.lessonJson(), extra.lessonJson());
+                if (WorkbookTaskCheck.check(merged).tasks() <= have) break;
+                best = new WorkbookContentService.Content(merged, best.lessonPlan(), best.difficulties());
+                tasksWritten(job, claim, WorkbookTaskCheck.check(merged).tasks());
+            } catch (RuntimeException ex) {
+                LOG.warn("Workbook top-up failed tasks={} wanted={}: {}", have, taskCount, ex.getMessage());
+                break;
+            }
+        }
         // Last resort: a pupil page with nothing to solve is dropped rather than printed.
         String cleaned = WorkbookTaskCheck.dropEmptyPages(best.lessonJson());
         return cleaned.equals(best.lessonJson()) ? best
