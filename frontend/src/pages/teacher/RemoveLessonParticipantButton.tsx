@@ -2,8 +2,10 @@ import { useEffect, useId, useState } from 'react';
 
 /** A lesson membership is not a group membership. Always confirm a one-off removal. */
 export function RemoveLessonParticipantButton({
-  studentName, disabled = false, de = false, onRemove,
+  studentName, disabled = false, de = false, onRemove, asMenuItem = false,
 }: {
+  /** Render as a line of a ⋯ menu instead of the red minus. */
+  asMenuItem?: boolean;
   studentName: string;
   disabled?: boolean;
   de?: boolean;
@@ -43,7 +45,9 @@ export function RemoveLessonParticipantButton({
   }
 
   return <>
-    <button
+    {asMenuItem ? <button type="button" role="menuitem" className="workbooks-menu__danger" disabled={disabled || busy}
+      onClick={() => { setError(false); setConfirming(true); }}>{de ? 'Aus dieser Stunde entfernen' : 'Удалить ученика с урока'}</button>
+    : <button
       type="button"
       disabled={disabled || busy}
       aria-label={de ? `${studentName} nur aus dieser Stunde entfernen` : `Убрать ${studentName} только из этого урока`}
@@ -55,7 +59,7 @@ export function RemoveLessonParticipantButton({
         background: '#fff7f7', color: '#b91c1c', border: '1px solid #fecaca',
         cursor: disabled ? 'not-allowed' : 'pointer',
       }}
-    ><span aria-hidden="true">−</span></button>
+    ><span aria-hidden="true">−</span></button>}
     {confirming && <div
       style={{
         position: 'fixed', inset: 0, zIndex: 1400, background: 'rgba(15, 23, 42, 0.4)',

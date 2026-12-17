@@ -770,3 +770,18 @@
 .teacher-shell .lesson-workspace--v2 .lesson-topbar .lesson-topbar__homework { min-height:40px; padding:8px 18px; border-radius:999px; font-size:14px; white-space:nowrap; }
 .teacher-shell .lesson-workspace--v2 .lesson-topbar .workspace-heading-start { margin-left:0; }
 @media (max-width:900px) { .teacher-shell .lesson-workspace--v2 .lesson-topbar { flex-wrap:wrap; } }
+
+/* ⋯ at the end of a pupil's workbook row: replace the document, remove the pupil from this lesson. */
+.teacher-shell .lesson-workspace--v2 .workbooks-menu { position:relative; }
+.teacher-shell .lesson-workspace--v2 .workbooks-menu__btn { width:32px; height:32px; border:1px solid var(--border, #e2e5ea); border-radius:10px;
+  background:var(--surface, #fff); font-size:18px; line-height:1; color:#6b6b70; cursor:pointer; }
+.teacher-shell .lesson-workspace--v2 .workbooks-menu__list { position:absolute; top:calc(100% + 6px); right:0; z-index:30; display:grid; min-width:230px; padding:6px;
+  border:1px solid var(--border, #e2e5ea); border-radius:14px; background:var(--surface, #fff); box-shadow:0 12px 32px rgba(15, 23, 42, .16); }
+.teacher-shell .lesson-workspace--v2 .workbooks-menu__list > button,
+.teacher-shell .lesson-workspace--v2 .workbooks-menu__list > label { display:block; padding:10px 12px; border:0; border-radius:9px; background:transparent;
+  color:inherit; font:inherit; font-size:14px; text-align:left; cursor:pointer; }
+.teacher-shell .lesson-workspace--v2 .workbooks-menu__list > :hover { background:rgba(118, 118, 128, .12); }
+.teacher-shell .lesson-workspace--v2 .workbooks-menu__list > .workbooks-menu__danger { color:#b91c1c; }
+.teacher-shell .lesson-workspace--v2 .workbooks-menu__list > .is-disabled, .teacher-shell .lesson-workspace--v2 .workbooks-menu__list > :disabled { opacity:.45; pointer-events:none; }
+/* Keep room for the shared workbook and three pupils, so the card keeps its size in smaller groups. */
+.teacher-shell .lesson-workspace--v2 .workbooks-card .workbooks-table { min-height:calc(4 * 60px); }
