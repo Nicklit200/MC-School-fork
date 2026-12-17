@@ -24,6 +24,11 @@ public class CompletedLessonDocumentController {
     private final LessonPreparationService lessons;
     private final OnlineClassAccessService classAccess;
     private final PersonalLessonWorkbookService personalWorkbooks;
+    @org.springframework.beans.factory.annotation.Autowired
+    private SubstitutionPreparationAccess substitutions;
+    private AuthenticatedUser storageTeacher(AuthenticatedUser actor, String eventId) {
+        return substitutions == null ? actor : substitutions.storageTeacher(actor, eventId);
+    }
 
     public CompletedLessonDocumentController(JdbcTemplate jdbc, LessonPreparationService lessons,
             OnlineClassAccessService classAccess, PersonalLessonWorkbookService personalWorkbooks) {
@@ -37,6 +42,7 @@ public class CompletedLessonDocumentController {
 
     @GetMapping
     public List<DocumentInfo> list(@AuthenticationPrincipal AuthenticatedUser teacher, @PathVariable String eventId) {
+        teacher = storageTeacher(teacher,eventId);
         lessons.require(teacher, eventId);
         return jdbc.query("""
             SELECT id, class_id, board_id, filename, updated_at
@@ -58,12 +64,16 @@ public class CompletedLessonDocumentController {
         if (!boardId.equals("board-1") && PersonalBoard.ownerOf(boardId).isEmpty())
             throw new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.BAD_REQUEST, "Invalid board");
+        var onlineClass = classAccess.requireHost(teacher, classId);
+        if (!eventId.equals(onlineClass.getEventId())) throw new com.mcschool.flashcard.common.ResourceNotFoundException("Lesson not found");
+        var canonicalTeacher = onlineClass.getTeacher();
+        teacher = new AuthenticatedUser(canonicalTeacher.getId(),null,com.mcschool.flashcard.users.Role.TEACHER);
         if (PersonalBoard.isWorkbook(boardId)) {
-            var onlineClass = classAccess.requireHost(teacher, classId);
             if (!eventId.equals(onlineClass.getEventId()) || !personalWorkbooks.enabled(teacher))
                 throw new com.mcschool.flashcard.common.ResourceNotFoundException("Personal workbook not found");
             personalWorkbooks.requireClassStudent(onlineClass, PersonalBoard.ownerOf(boardId).orElseThrow());
         }
+        if (PersonalBoard.ownerOf(boardId).isPresent()) personalWorkbooks.requireClassStudent(onlineClass, PersonalBoard.ownerOf(boardId).orElseThrow());
         if (file.getSize() < 5 || file.getSize() > 25 * 1024 * 1024)
             throw new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.BAD_REQUEST, "PDF size out of range");
@@ -141,6 +151,7 @@ public class CompletedLessonDocumentController {
     @GetMapping("/{documentId}")
     public ResponseEntity<byte[]> download(@AuthenticationPrincipal AuthenticatedUser teacher,
                                             @PathVariable String eventId, @PathVariable UUID documentId) {
+        teacher = storageTeacher(teacher,eventId);
         lessons.require(teacher, eventId);
         return jdbc.query("""
             SELECT filename, pdf FROM completed_lesson_documents

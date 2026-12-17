@@ -29,6 +29,8 @@ import org.springframework.web.server.ResponseStatusException;
 /** Native lessons share the durable schedule and preparation records with imported lessons. */
 @Service
 public class ManualLessonService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private OccurrenceSubstitutionGuard substitutionGuard;
     public static final String EVENT_PREFIX = "local-";
     private final UserRepository users;
     private final StudentGroupRepository groups;
@@ -115,6 +117,7 @@ public class ManualLessonService {
         }
         LessonHistoryEntry entry = history.findLockedByTeacherIdAndEventId(caller.id(), eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson not found"));
+        if (substitutionGuard != null) substitutionGuard.requireUnassigned(caller.id(),eventId);
         entry.reschedule(startsAt, endsAt);
         GroupLessonResponse changed = history.save(entry).toResponse();
         // Reuse the same room and annotation archive when a lesson moves.
@@ -139,6 +142,7 @@ public class ManualLessonService {
         requireTeacher(caller);
         LessonHistoryEntry lesson = history.findLockedByTeacherIdAndEventId(caller.id(), eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson not found"));
+        if (substitutionGuard != null) substitutionGuard.requireUnassigned(caller.id(),eventId);
         // Use the same authenticated lifecycle as "End for everyone". Do not
         // remove room records: old documents, attendance and board marks stay.
         for (OnlineClass room : onlineClasses.findAllByTeacherIdAndEventIdOrderByScheduledStartAtDesc(
@@ -186,8 +190,9 @@ public class ManualLessonService {
         if (!eventId.startsWith(EVENT_PREFIX) || (groupId == null && studentId == null)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Lesson target is required");
         }
-        LessonHistoryEntry entry = history.findByTeacherIdAndEventId(caller.id(), eventId)
+        LessonHistoryEntry entry = history.findLockedByTeacherIdAndEventId(caller.id(), eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson not found"));
+        if (substitutionGuard != null) substitutionGuard.requireUnassigned(caller.id(),eventId);
         entry.reassign(withTarget(caller, entry.toResponse(), groupId, studentId));
         history.save(entry);
     }

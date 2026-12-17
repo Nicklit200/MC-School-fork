@@ -29,6 +29,12 @@ import org.springframework.web.multipart.MultipartFile;
 @PreAuthorize("hasRole('TEACHER')")
 public class LessonPreparationController {
     private final LessonPreparationService service;
+    @org.springframework.beans.factory.annotation.Autowired
+    private SubstitutionPreparationAccess substitutions;
+
+    private AuthenticatedUser storageTeacher(AuthenticatedUser actor, String eventId) {
+        return substitutions == null ? actor : substitutions.storageTeacher(actor, eventId);
+    }
     private final GoogleCalendarLessonService lessonService;
     private final McpHomeworkSeriesService homeworkSeriesService;
     private final TranscriptLessonGuard transcriptLessonGuard;
@@ -47,21 +53,21 @@ public class LessonPreparationController {
     @GetMapping("/{eventId}")
     public LessonPreparationResponse get(@AuthenticationPrincipal AuthenticatedUser teacher,
                                          @PathVariable String eventId) {
-        return service.getOrCreate(teacher, eventId);
+        return service.getOrCreate(storageTeacher(teacher, eventId), eventId);
     }
 
     @PutMapping("/{eventId}")
     public LessonPreparationResponse update(@AuthenticationPrincipal AuthenticatedUser teacher,
                                             @PathVariable String eventId,
                                             @RequestBody UpdateLessonPreparationRequest request) {
-        return service.update(teacher, eventId, request);
+        return service.update(storageTeacher(teacher, eventId), eventId, request);
     }
 
     @PostMapping(value = "/{eventId}/workbook", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public LessonPreparationResponse uploadWorkbook(@AuthenticationPrincipal AuthenticatedUser teacher,
                                                     @PathVariable String eventId,
                                                     @RequestParam("file") MultipartFile file) throws Exception {
-        return service.uploadWorkbook(teacher, eventId, file.getOriginalFilename(), file.getBytes());
+        return service.uploadWorkbook(storageTeacher(teacher, eventId), eventId, file.getOriginalFilename(), file.getBytes());
     }
 
     @PostMapping(value = "/{eventId}/workbook/append", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -69,13 +75,13 @@ public class LessonPreparationController {
                                                     @PathVariable String eventId,
                                                     @RequestParam("file") MultipartFile file,
                                                     @RequestParam(value = "afterPages", defaultValue = "0") int afterPages) throws Exception {
-        return service.appendWorkbook(teacher, eventId, file.getOriginalFilename(), file.getBytes(), afterPages);
+        return service.appendWorkbook(storageTeacher(teacher, eventId), eventId, file.getOriginalFilename(), file.getBytes(), afterPages);
     }
 
     @GetMapping("/{eventId}/workbook")
     public ResponseEntity<byte[]> workbook(@AuthenticationPrincipal AuthenticatedUser teacher,
                                            @PathVariable String eventId) {
-        LessonPreparation preparation = service.require(teacher, eventId);
+        LessonPreparation preparation = service.require(storageTeacher(teacher, eventId), eventId);
         if (!preparation.hasWorkbook()) return ResponseEntity.notFound().build();
         String filename = preparation.getWorkbookFilename() == null ? "lesson-workbook.pdf" : preparation.getWorkbookFilename();
         return pdf(filename, preparation.getWorkbookPdf());
@@ -85,7 +91,7 @@ public class LessonPreparationController {
     public LessonPreparationResponse uploadAnswers(@AuthenticationPrincipal AuthenticatedUser teacher,
                                                    @PathVariable String eventId,
                                                    @RequestParam("file") MultipartFile file) throws Exception {
-        return service.uploadAnswers(teacher, eventId, file.getOriginalFilename(), file.getBytes());
+        return service.uploadAnswers(storageTeacher(teacher, eventId), eventId, file.getOriginalFilename(), file.getBytes());
     }
 
 
@@ -103,7 +109,7 @@ public class LessonPreparationController {
     public ResponseEntity<byte[]> transcript(
             @AuthenticationPrincipal AuthenticatedUser teacher,
             @PathVariable String eventId) {
-        LessonPreparation preparation = service.require(teacher, eventId);
+        LessonPreparation preparation = service.require(storageTeacher(teacher, eventId), eventId);
         if (!preparation.hasTranscriptPdf()) return ResponseEntity.notFound().build();
         String filename = preparation.getTranscriptFilename() == null ? "lesson-transcript.pdf" : preparation.getTranscriptFilename();
         return pdf(filename, preparation.getTranscriptPdf());
@@ -112,7 +118,7 @@ public class LessonPreparationController {
     @GetMapping("/{eventId}/answers")
     public ResponseEntity<byte[]> answers(@AuthenticationPrincipal AuthenticatedUser teacher,
                                           @PathVariable String eventId) {
-        LessonPreparation preparation = service.require(teacher, eventId);
+        LessonPreparation preparation = service.require(storageTeacher(teacher, eventId), eventId);
         if (!preparation.hasAnswers()) return ResponseEntity.notFound().cacheControl(CacheControl.noStore()).build();
         String filename = preparation.getAnswersFilename() == null ? "lesson-answers.pdf" : preparation.getAnswersFilename();
         return pdf(filename, preparation.getAnswersPdf());
@@ -122,7 +128,7 @@ public class LessonPreparationController {
     public ResponseEntity<LessonPreparationService.AnswersMetadata> answersMetadata(
             @AuthenticationPrincipal AuthenticatedUser teacher, @PathVariable String eventId) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(service.answersMetadata(teacher, eventId));
+                .body(service.answersMetadata(storageTeacher(teacher, eventId), eventId));
     }
 
     @PostMapping("/{eventId}/drive-archive")

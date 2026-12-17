@@ -73,3 +73,5 @@ export interface MonthlyPlanResponse {
 export interface StudentTimeSummary {studentId:string;studentName:string;cardSeconds:number;homeworkSeconds:number;cardSessions:number;homeworkAssignments:number;activeDays:number;lastActivityAt:string|null}
 export interface StudentTimeDetail {kind:'CARDS'|'HOMEWORK';referenceId:string;seconds:number;label:string;lastActivityAt:string|null;completedAt:string|null}
 export interface StudentTimeReport {summary:StudentTimeSummary;details:StudentTimeDetail[]}
+
+export interface SubstitutionPreparation { id: string; sourceTeacherId: string; eventId: string; classId: string; classStatus: string; substituteTeacherId: string; substituteName: string; title: string; startsAt: string; endsAt: string; expiresAt: string; pupils: {studentId:string; name:string}[]; }

@@ -21,6 +21,11 @@ import org.springframework.web.multipart.MultipartFile;
 @PreAuthorize("hasRole('TEACHER')")
 public class PersonalLessonWorkbookController {
     private final PersonalLessonWorkbookService service;
+    @org.springframework.beans.factory.annotation.Autowired
+    private SubstitutionPreparationAccess substitutions;
+    private AuthenticatedUser storageTeacher(AuthenticatedUser actor, String eventId) {
+        return substitutions == null ? actor : substitutions.storageTeacher(actor, eventId);
+    }
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private PersonalWorkbookDraftService drafts;
 
@@ -31,14 +36,14 @@ public class PersonalLessonWorkbookController {
     @GetMapping
     public ResponseEntity<PersonalLessonWorkbookService.PersonalWorkbooksResponse> list(
             @AuthenticationPrincipal AuthenticatedUser teacher, @PathVariable String eventId) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(teacher, eventId));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(storageTeacher(teacher, eventId), eventId));
     }
 
     @PostMapping(value = "/{studentId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public PersonalLessonWorkbookService.PersonalWorkbookResponse upload(
             @AuthenticationPrincipal AuthenticatedUser teacher, @PathVariable String eventId,
             @PathVariable UUID studentId, @RequestParam("file") MultipartFile file) throws Exception {
-        return service.upload(teacher, eventId, studentId, file.getOriginalFilename(), file.getBytes());
+        return service.upload(storageTeacher(teacher, eventId), eventId, studentId, file.getOriginalFilename(), file.getBytes());
     }
 
     /** Explicit modes also remain discoverable through the generic MCP site catalog. */
@@ -56,13 +61,13 @@ public class PersonalLessonWorkbookController {
     public PersonalLessonWorkbookService.EmptyTailRepair trimEmptyTail(
             @AuthenticationPrincipal AuthenticatedUser teacher, @PathVariable String eventId,
             @PathVariable UUID studentId, @RequestParam long expectedVersion) {
-        return service.trimEmptyTail(teacher, eventId, studentId, expectedVersion);
+        return service.trimEmptyTail(storageTeacher(teacher, eventId), eventId, studentId, expectedVersion);
     }
 
     @GetMapping("/{studentId}")
     public ResponseEntity<byte[]> workbook(@AuthenticationPrincipal AuthenticatedUser teacher,
             @PathVariable String eventId, @PathVariable UUID studentId) {
-        return service.workbook(teacher, eventId, studentId)
+        return service.workbook(storageTeacher(teacher, eventId), eventId, studentId)
                 .map(pdf -> ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
                         .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"personal-workbook.pdf\"")
                         .cacheControl(CacheControl.noStore()).body(pdf))

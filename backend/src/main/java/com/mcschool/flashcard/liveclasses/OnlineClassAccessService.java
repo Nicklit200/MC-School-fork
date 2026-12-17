@@ -51,7 +51,9 @@ public class OnlineClassAccessService {
     @Transactional(readOnly = true)
     public OnlineClass requireHost(AuthenticatedUser caller, UUID classId) {
         OnlineClass onlineClass = require(classId);
-        if (!isHost(caller, onlineClass)) {
+        if (!isHost(caller, onlineClass) && !(onlineClass.getStatus()==OnlineClassStatus.ENDED
+                && caller.role()==Role.TEACHER && !isArchived(caller.id())
+                && caller.id().equals(onlineClass.getTeacher().getId()))) {
             throw new ResourceNotFoundException("Online class not found");
         }
         return onlineClass;
@@ -125,7 +127,7 @@ public class OnlineClassAccessService {
 
     public boolean isHost(AuthenticatedUser caller, OnlineClass onlineClass) {
         return caller.role() == Role.TEACHER
-                && onlineClass.getTeacher().getId().equals(caller.id())
+                && onlineClass.getEffectiveInstructor().getId().equals(caller.id())
                 && !isArchived(caller.id());
     }
 

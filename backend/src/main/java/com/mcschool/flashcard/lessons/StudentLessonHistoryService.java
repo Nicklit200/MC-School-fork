@@ -31,6 +31,12 @@ public class StudentLessonHistoryService {
     private final StudentGroupMemberRepository groupMemberRepository;
     private final JdbcTemplate jdbc;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private SubstitutionPreparationAccess substitutionAccess;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private LessonTranscriptReadService transcriptReadService;
+
     public StudentLessonHistoryService(
             UserRepository userRepository,
             LessonHistoryRepository historyRepository,
@@ -46,7 +52,7 @@ public class StudentLessonHistoryService {
 
     @Transactional(readOnly = true)
     public List<StudentLessonHistoryItem> list(AuthenticatedUser caller, UUID studentId) {
-        requireAssignedStudent(caller, studentId);
+        Instant cutoff = requireHistoryAccess(caller, studentId);
         Map<UUID, Instant> groupMembershipCreatedAt = groupMemberships(studentId);
         List<LessonHistoryEntry> candidates = new ArrayList<>();
         candidates.addAll(historyRepository.findAllByStudentIdAndDeletedAtIsNullOrderByStartsAtDesc(studentId));
@@ -59,7 +65,7 @@ public class StudentLessonHistoryService {
         Map<String, LessonHistoryEntry> unique = new LinkedHashMap<>();
         for (LessonHistoryEntry entry : candidates) {
             UUID ownerId = entry.getTeacher().getId();
-            if (!belongsToStudent(entry, studentId, groupMembershipCreatedAt)) {
+            if (entry.getEndsAt().isAfter(cutoff) || !belongsToStudent(entry, studentId, groupMembershipCreatedAt)) {
                 continue;
             }
             unique.putIfAbsent(ownerId + ":" + entry.getEventId(), entry);
@@ -74,8 +80,8 @@ public class StudentLessonHistoryService {
     @Transactional(readOnly = true)
     public StudentLessonHistoryDetail detail(
             AuthenticatedUser caller, UUID studentId, UUID sourceTeacherId, String eventId) {
-        requireAssignedStudent(caller, studentId);
-        LessonHistoryEntry entry = requireAccessibleEntry(studentId, sourceTeacherId, eventId);
+        Instant cutoff = requireHistoryAccess(caller, studentId);
+        LessonHistoryEntry entry = requireAccessibleEntry(studentId, sourceTeacherId, eventId, cutoff);
         LessonPreparation preparation = preparationRepository.findByTeacherIdAndEventId(sourceTeacherId, eventId)
                 .orElse(null);
         return new StudentLessonHistoryDetail(
@@ -104,8 +110,8 @@ public class StudentLessonHistoryService {
     @Transactional(readOnly = true)
     public PdfFile document(
             AuthenticatedUser caller, UUID studentId, UUID sourceTeacherId, String eventId, String kind) {
-        requireAssignedStudent(caller, studentId);
-        requireAccessibleEntry(studentId, sourceTeacherId, eventId);
+        Instant cutoff = requireHistoryAccess(caller, studentId);
+        requireAccessibleEntry(studentId, sourceTeacherId, eventId, cutoff);
         LessonPreparation preparation = preparationRepository.findByTeacherIdAndEventId(sourceTeacherId, eventId)
                 .orElse(null);
         if (preparation == null) return null;
@@ -129,8 +135,8 @@ public class StudentLessonHistoryService {
     @Transactional(readOnly = true)
     public List<com.mcschool.flashcard.lessons.dto.StudentLessonHistoryDocument> completedDocuments(
             AuthenticatedUser caller, UUID studentId, UUID sourceTeacherId, String eventId) {
-        requireAssignedStudent(caller, studentId);
-        requireAccessibleEntry(studentId, sourceTeacherId, eventId);
+        Instant cutoff = requireHistoryAccess(caller, studentId);
+        requireAccessibleEntry(studentId, sourceTeacherId, eventId, cutoff);
         String personalBoard = "personal-" + studentId;
         String personalWorkbookBoard = "personal-workbook-" + studentId;
         String manualPersonalBoard = "manual-personal-" + studentId;
@@ -150,8 +156,8 @@ public class StudentLessonHistoryService {
     @Transactional(readOnly = true)
     public PdfFile completedDocument(
             AuthenticatedUser caller, UUID studentId, UUID sourceTeacherId, String eventId, UUID documentId) {
-        requireAssignedStudent(caller, studentId);
-        requireAccessibleEntry(studentId, sourceTeacherId, eventId);
+        Instant cutoff = requireHistoryAccess(caller, studentId);
+        requireAccessibleEntry(studentId, sourceTeacherId, eventId, cutoff);
         String personalBoard = "personal-" + studentId;
         String personalWorkbookBoard = "personal-workbook-" + studentId;
         String manualPersonalBoard = "manual-personal-" + studentId;
@@ -183,23 +189,40 @@ public class StudentLessonHistoryService {
         );
     }
 
-    private LessonHistoryEntry requireAccessibleEntry(UUID studentId, UUID sourceTeacherId, String eventId) {
+    private LessonHistoryEntry requireAccessibleEntry(UUID studentId, UUID sourceTeacherId, String eventId, Instant cutoff) {
         Map<UUID, Instant> memberships = groupMemberships(studentId);
         return historyRepository.findByTeacherIdAndEventId(sourceTeacherId, eventId)
                 .filter(item -> item.getDeletedAt() == null)
+                .filter(item -> !item.getEndsAt().isAfter(cutoff))
                 .filter(item -> belongsToStudent(item, studentId, memberships))
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson history not found"));
     }
 
-    private User requireAssignedStudent(AuthenticatedUser caller, UUID studentId) {
+    private Instant requireHistoryAccess(AuthenticatedUser caller, UUID studentId) {
         if (caller == null || caller.role() != Role.TEACHER) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Teacher account is required");
         }
-        return userRepository.findById(studentId)
-                .filter(user -> user.getRole() == Role.STUDENT)
-                .filter(user -> !user.isArchived())
-                .filter(user -> user.getTeacher() != null && user.getTeacher().getId().equals(caller.id()))
+        User student = userRepository.findById(studentId)
+                .filter(user -> user.getRole() == Role.STUDENT && !user.isArchived())
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
+        if (student.getTeacher() != null && student.getTeacher().getId().equals(caller.id())) {
+            return Instant.MAX;
+        }
+        if (substitutionAccess != null) {
+            return substitutionAccess.historyCutoff(caller,studentId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
+        }
+        throw new ResourceNotFoundException("Student not found");
+    }
+
+    /** Source-by-source, paginated transcript read, independently authorized for this pupil. */
+    @Transactional(readOnly = true)
+    public LessonTranscriptReadService.Transcript transcript(
+            AuthenticatedUser caller, UUID studentId, UUID sourceTeacherId, String eventId,
+            LessonTranscriptReadService.Source source, int offset, int limit, String expectedRevision) {
+        Instant cutoff = requireHistoryAccess(caller, studentId);
+        requireAccessibleEntry(studentId, sourceTeacherId, eventId, cutoff);
+        return transcriptReadService.getAuthorizedSource(sourceTeacherId, eventId, source, offset, limit, expectedRevision);
     }
 
     private Map<UUID, Instant> groupMemberships(UUID studentId) {

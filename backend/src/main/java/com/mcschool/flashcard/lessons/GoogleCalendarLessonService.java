@@ -33,6 +33,8 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class GoogleCalendarLessonService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private OccurrenceSubstitutionGuard substitutionGuard;
 
     private static final String CALENDAR_API = "https://www.googleapis.com/calendar/v3";
     private static final long HISTORY_DAYS = 730;
@@ -178,8 +180,9 @@ public class GoogleCalendarLessonService {
         }
 
         for (GroupLessonResponse lesson : result) {
-            LessonHistoryEntry history = historyRepository.findByTeacherIdAndEventId(teacher.id(), lesson.eventId())
+            LessonHistoryEntry history = historyRepository.findLockedByTeacherIdAndEventId(teacher.id(), lesson.eventId())
                     .orElseGet(() -> LessonHistoryEntry.create(teacherEntity, lesson));
+            if (substitutionGuard != null && substitutionGuard.assigned(teacher.id(),lesson.eventId())) continue;
             history.sync(lesson); // Manual date/duration overrides survive Google refresh.
             historyRepository.save(history);
         }

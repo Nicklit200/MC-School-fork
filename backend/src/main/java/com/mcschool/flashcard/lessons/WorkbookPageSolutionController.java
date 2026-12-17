@@ -18,6 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasRole('TEACHER')")
 public class WorkbookPageSolutionController {
     private final WorkbookPageSolutionService service;
+    @org.springframework.beans.factory.annotation.Autowired
+    private SubstitutionPreparationAccess substitutions;
+    private AuthenticatedUser storageTeacher(AuthenticatedUser actor, String eventId) {
+        return substitutions == null ? actor : substitutions.storageTeacher(actor, eventId);
+    }
 
     public WorkbookPageSolutionController(WorkbookPageSolutionService service) {
         this.service = service;
@@ -26,12 +31,12 @@ public class WorkbookPageSolutionController {
     @GetMapping
     public WorkbookPageSolutionService.SolutionsResponse get(@AuthenticationPrincipal AuthenticatedUser teacher,
             @PathVariable String eventId, @RequestParam(required = false) UUID studentId) {
-        return service.get(teacher, eventId, studentId);
+        return service.get(storageTeacher(teacher, eventId), eventId, studentId);
     }
 
     @PutMapping
     public WorkbookPageSolutionService.SolutionsResponse save(@AuthenticationPrincipal AuthenticatedUser teacher,
             @PathVariable String eventId, @RequestBody WorkbookPageSolutionService.SaveRequest request) {
-        return service.save(teacher, eventId, request);
+        return service.save(storageTeacher(teacher, eventId), eventId, request);
     }
 }

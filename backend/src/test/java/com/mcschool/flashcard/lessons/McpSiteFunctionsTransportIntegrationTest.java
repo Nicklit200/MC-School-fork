@@ -58,6 +58,7 @@ class McpSiteFunctionsTransportIntegrationTest {
     @Autowired private UserRepository users;
     @Autowired private LessonPreparationRepository preparations;
     @Autowired private LessonHistoryRepository history;
+    @Autowired private SubstitutionPreparationAccess substitutionAccess;
     @MockitoBean private McpOAuthService oauth;
     @MockitoBean private GoogleCalendarOAuthService googleOAuth;
     @MockitoBean private com.mcschool.flashcard.drive.GoogleDriveStructureService driveStructure;
@@ -130,6 +131,67 @@ class McpSiteFunctionsTransportIntegrationTest {
                 .content(json.writeValueAsString(Map.of("jsonrpc","2.0","id",1,"method","tools/call","params",Map.of("name",tool,"arguments",args)))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(json.readTree(body).has("error")).as(body).isTrue();
+    }
+
+    @Test void substitutionPreparationReadsOnlyHistoricLessonsOfScopedPupilsUntilRevoked() throws Exception {
+        Instant future = Instant.now().plusSeconds(7200);
+        Instant past = Instant.now().minusSeconds(7200);
+        history.save(LessonHistoryEntry.create(teacherA,
+                new com.mcschool.flashcard.lessons.dto.GroupLessonResponse(
+                        "replacement", "replacement", null, null, studentA.getId(), studentA.getFullName(),
+                        List.of(studentA.getId()), "Next lesson", future, future.plusSeconds(3600), null, null)));
+        history.save(LessonHistoryEntry.create(teacherA,
+                new com.mcschool.flashcard.lessons.dto.GroupLessonResponse(
+                        "past", "past", null, null, studentA.getId(), studentA.getFullName(),
+                        List.of(studentA.getId()), "Past lesson", past, past.plusSeconds(3600), null, null)));
+        jdbc.update("INSERT INTO lesson_preparations(teacher_id,event_id,soniox_transcript_text) VALUES (?,?,'Recorded fractions discussion')",
+                teacherA.getId(), "past");
+        var lessonArguments = Map.of("studentId",studentA.getId().toString());
+        var list = Map.of("functionId","lesson_history.list","arguments",lessonArguments);
+        rejected(call("teacher-b","read_site_function",list),404);
+        var adminPrincipal = new com.mcschool.flashcard.auth.AuthenticatedUser(admin.getId(),admin.getEmail(),admin.getRole());
+        var transfer = Map.of("functionId","lesson_substitution.grant","confirm",true,
+                "idempotencyKey","replacement-test-assignment",
+                "arguments",Map.of("sourceTeacherId",teacherA.getId().toString(),"eventId","replacement",
+                        "body",Map.of("substituteTeacherId",teacherB.getId().toString())));
+        rejected(call("teacher-a","execute_site_function",transfer),404);
+        var transferred = value(call("admin","execute_site_function",transfer));
+        var grant = substitutionAccess.get(adminPrincipal,teacherA.getId(),"replacement").orElseThrow();
+        assertThat(transferred.path("classId").asText()).isEqualTo(grant.classId().toString());
+        assertThat(value(call("admin","execute_site_function",transfer))).isEqualTo(transferred);
+        assertThat(jdbc.queryForObject("SELECT instructor_id FROM online_classes WHERE id=?",UUID.class,grant.classId())).isEqualTo(teacherB.getId());
+        assertThat(jdbc.queryForObject("SELECT teacher_id FROM online_classes WHERE id=?",UUID.class,grant.classId())).isEqualTo(teacherA.getId());
+        var assignments = value(call("teacher-b","read_site_function",Map.of(
+                "functionId","substitution_preparation.list","arguments",Map.of())));
+        assertThat(assignments.get(0).path("pupils").get(0).path("studentId").asText()).isEqualTo(studentA.getId().toString());
+        var visible = value(call("teacher-b","read_site_function",list));
+        assertThat(visible.size()).isEqualTo(1);
+        assertThat(visible.get(0).path("eventId").asText()).isEqualTo("past");
+        var transcript = Map.of("functionId","lesson_history.transcriptText","arguments",
+                Map.of("studentId",studentA.getId().toString(),"sourceTeacherId",teacherA.getId().toString(),
+                        "eventId","past","source","automatic"));
+        assertThat(value(call("teacher-b","read_site_function",transcript)).path("page").path("text").asText())
+                .isEqualTo("Recorded fractions discussion");
+        rejected(call("teacher-b","read_site_function",Map.of("functionId","lesson_history.detail","arguments",
+                Map.of("studentId",studentA.getId().toString(),"sourceTeacherId",teacherA.getId().toString(),"eventId","replacement"))),404);
+        rejected(call("teacher-b","read_site_function",Map.of("functionId","students.getStudent","arguments",lessonArguments)),404);
+        assertThat(users.findById(studentA.getId()).orElseThrow().getTeacher().getId()).isEqualTo(teacherA.getId());
+        assertThat(history.findByTeacherIdAndEventId(teacherA.getId(),"replacement")).isPresent();
+        // Removing the pupil from the exact occurrence removes access, even before revocation.
+        jdbc.update("UPDATE lesson_history SET participant_student_ids=NULL,participants_manually_edited=true WHERE teacher_id=? AND event_id='replacement'",teacherA.getId());
+        rejected(call("teacher-b","read_site_function",transcript),404);
+        jdbc.update("UPDATE lesson_history SET participant_student_ids=? WHERE teacher_id=? AND event_id='replacement'",studentA.getId().toString(),teacherA.getId());
+        // Expiry must also block direct reads and not rely on a front-end clock.
+        jdbc.update("UPDATE lesson_substitution_preparation SET expires_at=CURRENT_TIMESTAMP-interval '1 second' WHERE id=?",grant.id());
+        rejected(call("teacher-b","read_site_function",transcript),404);
+        substitutionAccess.grant(adminPrincipal,teacherA.getId(),"replacement",teacherB.getId());
+        value(call("admin","execute_site_function",Map.of("functionId","lesson_substitution.revoke","confirm",true,
+                "idempotencyKey","replacement-test-revoke",
+                "arguments",Map.of("sourceTeacherId",teacherA.getId().toString(),"eventId","replacement"))));
+        assertThat(jdbc.queryForObject("SELECT instructor_id FROM online_classes WHERE id=?",UUID.class,grant.classId())).isNull();
+        rejected(call("teacher-b","read_site_function",transcript),404);
+        assertThat(value(call("teacher-a","read_site_function",transcript)).path("page").path("text").asText())
+                .isEqualTo("Recorded fractions discussion");
     }
 
     @Test void teacherCanAttachBothSavedDraftPdfsDirectlyOnceWithoutFileTransport()throws Exception {

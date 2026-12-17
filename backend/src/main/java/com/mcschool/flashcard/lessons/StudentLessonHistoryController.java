@@ -16,6 +16,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.http.CacheControl;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -73,10 +75,23 @@ public class StudentLessonHistoryController {
                 .replace('\\', '_')
                 .replace('"', '_');
         return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
                 .contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.inline().filename(filename, StandardCharsets.UTF_8).build().toString())
                 .body(file.bytes());
+    }
+
+    @GetMapping("/{sourceTeacherId}/{eventId}/transcript-text")
+    public LessonTranscriptReadService.Transcript transcriptText(
+            @AuthenticationPrincipal AuthenticatedUser teacher,
+            @PathVariable UUID studentId, @PathVariable UUID sourceTeacherId,
+            @PathVariable String eventId,
+            @RequestParam(defaultValue = "automatic") LessonTranscriptReadService.Source source,
+            @RequestParam(defaultValue = "0") int offset,
+            @RequestParam(defaultValue = "12000") int limit,
+            @RequestParam(required = false) String expectedRevision) {
+        return service.transcript(teacher, studentId, sourceTeacherId, eventId, source, offset, limit, expectedRevision);
     }
 
     @GetMapping("/{sourceTeacherId}/{eventId}/{documentKind}")
@@ -95,6 +110,7 @@ public class StudentLessonHistoryController {
                 .replace('\\', '_')
                 .replace('"', '_');
         return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
                 .contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.inline().filename(filename, StandardCharsets.UTF_8).build().toString())

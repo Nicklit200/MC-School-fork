@@ -266,6 +266,13 @@ export const api = {
       request<User>('POST', '/teachers', { fullName, email, username, password }),
     remove: (teacherId: string) => request<void>('DELETE', '/teachers/' + teacherId),
   },
+  substitutionPreparation: {
+    list: () => request<import('./types').SubstitutionPreparation[]>('GET', '/teacher/substitution-preparations'),
+    outgoing: () => request<import('./types').SubstitutionPreparation[]>('GET', '/teacher/substitution-preparations/outgoing'),
+    get: (owner: string, eventId: string) => request<import('./types').SubstitutionPreparation | null>('GET', `/admin/teachers/${encodeURIComponent(owner)}/lessons/${encodeURIComponent(eventId)}/substitution-preparation`),
+    grant: (owner: string, eventId: string, substituteTeacherId: string) => request<import('./types').SubstitutionPreparation>('PUT', `/admin/teachers/${encodeURIComponent(owner)}/lessons/${encodeURIComponent(eventId)}/substitution-preparation`, { substituteTeacherId }),
+    revoke: (owner: string, eventId: string) => request<void>('DELETE', `/admin/teachers/${encodeURIComponent(owner)}/lessons/${encodeURIComponent(eventId)}/substitution-preparation`),
+  },
   adminAccounts: {
     renameStudentUsername: (studentId: string, username: string) => request<import('./types').AdminAccount>('PUT', `/admin/accounts/${encodeURIComponent(studentId)}/username`, { username }),
     list: (role: 'STUDENT' | 'PARENT') => request<import('./types').AdminAccount[]>('GET', `/admin/accounts?role=${role}`),

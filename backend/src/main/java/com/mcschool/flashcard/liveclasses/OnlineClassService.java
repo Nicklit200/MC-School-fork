@@ -165,6 +165,25 @@ public class OnlineClassService {
         return toResponse(createRetry(caller, lesson), caller);
     }
 
+    /**
+     * Admin substitution caller has already locked and authorized the canonical lesson.
+     * Materialize the original room once, never a copy under the substitute's account.
+     * Only scheduled rooms are eligible; changing host after tokens were issued is unsafe.
+     */
+    @Transactional
+    public OnlineClass prepareSubstitutionRoom(AuthenticatedUser owner, GroupLessonResponse lesson) {
+        requireEnabled();
+        UUID latestId = classRepository.latestRoomId(owner.id(), lesson.eventId()).orElse(null);
+        if (latestId == null) return create(owner, lesson);
+        OnlineClass room = classRepository.findForUpdate(latestId)
+                .orElseThrow(() -> new ResourceNotFoundException("Online class not found"));
+        if (room.getStatus() != OnlineClassStatus.SCHEDULED || !hasCurrentTarget(room, lesson))
+            throw new ConflictException("Only an unopened classroom with the current lesson roster can be substituted");
+        if (!room.getScheduledStartAt().equals(lesson.startsAt()) || !room.getScheduledEndAt().equals(lesson.endsAt()))
+            throw new ConflictException("Class schedule differs from the lesson; refresh the original lesson before substituting");
+        return room;
+    }
+
     private void retireSession(AuthenticatedUser caller, OnlineClass onlineClass) {
         if (onlineClass.isConnectable()) {
             end(caller, onlineClass.getId());
@@ -315,7 +334,9 @@ public class OnlineClassService {
 
         List<OnlineClass> classes;
         if (caller.role() == Role.TEACHER) {
-            classes = classRepository.findAllByTeacherIdAndStatusInOrderByScheduledStartAtAsc(caller.id(), active);
+            classes = new java.util.ArrayList<>(classRepository.findAllByTeacherIdAndStatusInOrderByScheduledStartAtAsc(caller.id(), active)
+                    .stream().filter(room -> accessService.isHost(caller, room)).toList());
+            classes.addAll(classRepository.findSubstituteClasses(caller.id(), active));
         } else if (caller.role() == Role.STUDENT) {
             User student = accessService.requireActiveUser(caller.id());
             if (student.getTeacher() == null) return List.of();
@@ -331,7 +352,7 @@ public class OnlineClassService {
             return List.of();
         }
 
-        return classes.stream()
+        return classes.stream().sorted(java.util.Comparator.comparing(OnlineClass::getScheduledStartAt))
                 .map(item -> toResponse(item, caller)).toList();
     }
 
@@ -773,9 +794,9 @@ public class OnlineClassService {
 
     private void ensureHostParticipant(OnlineClass onlineClass) {
         participantRepository.findByOnlineClassIdAndUserId(
-                        onlineClass.getId(), onlineClass.getTeacher().getId())
+                        onlineClass.getId(), onlineClass.getEffectiveInstructor().getId())
                 .orElseGet(() -> participantRepository.save(
-                        OnlineClassParticipant.host(onlineClass, onlineClass.getTeacher())));
+                        OnlineClassParticipant.host(onlineClass, onlineClass.getEffectiveInstructor())));
     }
 
     private void requireEnabled() {
@@ -793,7 +814,7 @@ public class OnlineClassService {
         // for every historical room; only student discovery needs this proof.
         boolean connectedHostHint = !host && onlineClass.isConnectable()
                 && onlineClass.getEmptySince() != null && participantRepository
-                    .findByOnlineClassIdAndUserId(onlineClass.getId(), onlineClass.getTeacher().getId())
+                    .findByOnlineClassIdAndUserId(onlineClass.getId(), onlineClass.getEffectiveInstructor().getId())
                     .map(OnlineClassParticipant::isConnected).orElse(false);
         // A removed viewer must be notified even if the media provider is down.
         boolean removed = participant != null && participant.getAdmissionState() == AdmissionState.REMOVED;

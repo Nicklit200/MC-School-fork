@@ -54,6 +54,10 @@ public interface OnlineClassRepository extends JpaRepository<OnlineClass, UUID> 
     List<OnlineClass> findAllByTeacherIdAndStatusInOrderByScheduledStartAtAsc(
             UUID teacherId, List<OnlineClassStatus> statuses);
 
+    @Query("select c from OnlineClass c where c.instructor.id=:teacherId and c.status in :statuses order by c.scheduledStartAt")
+    List<OnlineClass> findSubstituteClasses(@Param("teacherId") UUID teacherId,
+                                            @Param("statuses") List<OnlineClassStatus> statuses);
+
     /**
      * Classes a student may see: bound directly to them, or to a group in which
      * they hold an active membership. Membership is resolved in the query so a
@@ -66,7 +70,7 @@ public interface OnlineClassRepository extends JpaRepository<OnlineClass, UUID> 
                         SELECT p.id FROM OnlineClassParticipant p
                         WHERE p.onlineClass.id = c.id AND (
                             (p.user.id = :studentId AND p.firstJoinedAt IS NOT NULL)
-                            OR (p.user.id = c.teacher.id
+                            OR (p.user.id = coalesce(c.instructor.id, c.teacher.id)
                                 AND p.classRole = com.mcschool.flashcard.liveclasses.ClassRole.HOST
                                 AND p.lastJoinedAt IS NOT NULL
                                 AND (p.lastLeftAt IS NULL OR p.lastLeftAt < p.lastJoinedAt))

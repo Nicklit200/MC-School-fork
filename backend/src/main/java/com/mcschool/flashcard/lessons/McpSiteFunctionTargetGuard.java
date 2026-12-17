@@ -64,7 +64,10 @@ class McpSiteFunctionTargetGuard {
                 Object id = entry.getValue();
                 if (id == null) continue;
                 switch (key) {
-                    case "studentId" -> student(caller, uuid(id));
+                    case "studentId" -> {
+                        // Only the read-only history controller may authorize a temporary substitution grant.
+                        if (!function.domain().equals("lesson_history")) student(caller, uuid(id));
+                    }
                     case "studentIds" -> {
                         if (!(id instanceof Collection<?> ids)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "studentIds must be an array");
                         ids.forEach(studentId -> student(caller, uuid(studentId)));

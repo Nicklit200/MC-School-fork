@@ -52,13 +52,13 @@ public class KolinWorkbookAppendService {
         entities.refresh(room, LockModeType.PESSIMISTIC_WRITE);
         if (!access.isHost(teacher, room)) throw new ResourceNotFoundException("Online class not found");
         if (room.isTerminal()) throw new ConflictException("This class has ended");
-        if (!personal.enabledForTeacher(teacher.id())) throw new ResourceNotFoundException("Personal workbook not found");
+        if (!personal.enabledForTeacher(room.getTeacher().getId())) throw new ResourceNotFoundException("Personal workbook not found");
         boolean group=studentId==null;
         if(!group) personal.requireClassStudent(room, studentId);
         requireBytes(generatedPdf);
 
         PersonalLessonWorkbook current = group?null:workbooks.findByTeacherIdAndEventIdAndStudentId(
-                teacher.id(), room.getEventId(), studentId).orElse(null);
+                room.getTeacher().getId(), room.getEventId(), studentId).orElse(null);
         String target = group?"board-1":PersonalBoard.workbookTargetIdFor(studentId);
         String inheritedTarget = group?"board-1":PersonalBoard.targetIdFor(studentId);
         var all = documents.findAllByOnlineClassIdOrderByPageIndexAsc(room.getId());
@@ -77,8 +77,8 @@ public class KolinWorkbookAppendService {
         com.mcschool.flashcard.lessons.LessonPreparation shared=null;
         if (current == null) {
             // Ensure normal lesson/archive metadata without refreshing Calendar or changing shared files.
-            preparations.insertIfAbsent(teacher.id(), room.getEventId());
-            var inherited = preparations.findByTeacherIdAndEventId(teacher.id(), room.getEventId()).orElseThrow();
+            preparations.insertIfAbsent(room.getTeacher().getId(), room.getEventId());
+            var inherited = preparations.findByTeacherIdAndEventId(room.getTeacher().getId(), room.getEventId()).orElseThrow();
             // Keep the inherited background stable against a simultaneous shared PDF upload.
             entities.refresh(inherited, group?LockModeType.PESSIMISTIC_WRITE:LockModeType.PESSIMISTIC_READ);
             if(group) shared=inherited;
@@ -111,7 +111,7 @@ public class KolinWorkbookAppendService {
                 return new Result(previousPages+1,total,shared.getWorkbookVersion());
             }
             if (current == null) {
-                current = PersonalLessonWorkbook.create(teacher.id(), room.getEventId(), studentId);
+                current = PersonalLessonWorkbook.create(room.getTeacher().getId(), room.getEventId(), studentId);
                 // Retarget, never copy/delete. Old document IDs and in-flight strokes remain valid.
                 for (var page : legacy) page.promoteToPersonalWorkbook(studentId);
                 documents.flush();

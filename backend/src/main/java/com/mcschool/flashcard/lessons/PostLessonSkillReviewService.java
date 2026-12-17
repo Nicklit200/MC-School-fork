@@ -257,7 +257,7 @@ public class PostLessonSkillReviewService {
             SET state='QUEUED',attempts=0,failure_code=NULL,worker_id=NULL,
                 lease_until=NULL,finished_at=NULL,updated_at=now()
             WHERE class_id=? AND teacher_id=? AND state='FAILED'
-            """,classId,teacher.id());
+            """,classId,room.getTeacher().getId());
         if(changed!=1)
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.CONFLICT,"Only a failed skill review can be retried");
@@ -281,13 +281,13 @@ public class PostLessonSkillReviewService {
         List<String> saved=jdbc.query("""
                 SELECT roster_json::text FROM post_lesson_skill_review_jobs
                 WHERE class_id=? AND teacher_id=?
-                """,(rs,i)->rs.getString(1),room.getId(),teacher.id());
+                """,(rs,i)->rs.getString(1),room.getId(),room.getTeacher().getId());
         List<UUID> ids;
         if(!saved.isEmpty()) {
             List<String> snapshot=json.readValue(saved.get(0),List.class);
             ids=snapshot.stream().map(UUID::fromString).toList();
-        } else if(lessonParticipants.hasLesson(teacher.id(),room.getEventId())) {
-            ids=lessonParticipants.students(teacher.id(),room.getEventId()).stream().map(User::getId).toList();
+        } else if(lessonParticipants.hasLesson(room.getTeacher().getId(),room.getEventId())) {
+            ids=lessonParticipants.students(room.getTeacher().getId(),room.getEventId()).stream().map(User::getId).toList();
         } else if(room.getStudent()!=null) {
             ids=List.of(room.getStudent().getId());
         } else {
@@ -304,7 +304,7 @@ public class PostLessonSkillReviewService {
                     org.springframework.http.HttpStatus.BAD_REQUEST,"Too many pupils");
         return ids.stream().distinct().map(users::findById).flatMap(java.util.Optional::stream)
                 .filter(s->s.getRole()==Role.STUDENT && s.getStatus()==UserStatus.ACTIVE
-                        && !s.isArchived() && s.getTeacher()!=null && teacher.id().equals(s.getTeacher().getId()))
+                        && !s.isArchived() && s.getTeacher()!=null && room.getTeacher().getId().equals(s.getTeacher().getId()))
                 .map(s->new ReportRecipient(s.getId(),s.getFullName())).toList();
     }
 
@@ -321,7 +321,7 @@ public class PostLessonSkillReviewService {
                     .filter(s->s.id().equals(studentId)).findFirst()
                     .orElseThrow(()->new com.mcschool.flashcard.common.ResourceNotFoundException("Lesson pupil not found"));
             return new java.util.AbstractMap.SimpleImmutableEntry<>(
-                    new Job(classId,teacher.id(),room.getEventId(),"[]",1),pupil);
+                    new Job(classId,room.getTeacher().getId(),room.getEventId(),"[]",1),pupil);
         });
         if(target==null)throw new IllegalStateException("REPORT_TARGET_MISSING");
         StudentResult result=review(target.getKey(),studentId,focus);

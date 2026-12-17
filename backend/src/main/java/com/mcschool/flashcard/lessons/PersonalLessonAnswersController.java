@@ -16,26 +16,31 @@ import org.springframework.web.multipart.MultipartFile;
 @PreAuthorize("hasRole('TEACHER')")
 public class PersonalLessonAnswersController {
     private final PersonalLessonAnswersService service;
+    @org.springframework.beans.factory.annotation.Autowired
+    private SubstitutionPreparationAccess substitutions;
+    private AuthenticatedUser storageTeacher(AuthenticatedUser actor, String eventId) {
+        return substitutions == null ? actor : substitutions.storageTeacher(actor, eventId);
+    }
 
     public PersonalLessonAnswersController(PersonalLessonAnswersService service) { this.service = service; }
 
     @GetMapping("/metadata")
     public ResponseEntity<PersonalLessonAnswersService.Metadata> metadata(@AuthenticationPrincipal AuthenticatedUser teacher,
             @PathVariable String eventId, @PathVariable UUID studentId) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.metadata(teacher, eventId, studentId));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.metadata(storageTeacher(teacher, eventId), eventId, studentId));
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<PersonalLessonAnswersService.Metadata> upload(@AuthenticationPrincipal AuthenticatedUser teacher,
             @PathVariable String eventId, @PathVariable UUID studentId, @RequestParam("file") MultipartFile file) throws Exception {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(service.upload(teacher, eventId, studentId, file.getOriginalFilename(), file.getBytes()));
+                .body(service.upload(storageTeacher(teacher, eventId), eventId, studentId, file.getOriginalFilename(), file.getBytes()));
     }
 
     @GetMapping
     public ResponseEntity<byte[]> answers(@AuthenticationPrincipal AuthenticatedUser teacher,
             @PathVariable String eventId, @PathVariable UUID studentId) {
-        return service.answers(teacher, eventId, studentId)
+        return service.answers(storageTeacher(teacher, eventId), eventId, studentId)
                 .map(pdf -> ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
                         .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"personal-answers.pdf\"")
                         .cacheControl(CacheControl.noStore()).body(pdf))

@@ -34,6 +34,8 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 public class LessonParticipantsService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private OccurrenceSubstitutionGuard substitutionGuard;
     private static final Logger log = LoggerFactory.getLogger(LessonParticipantsService.class);
     private final LessonHistoryRepository history;
     private final UserRepository users;
@@ -164,6 +166,7 @@ public class LessonParticipantsService {
     private LessonHistoryEntry editableForAdd(UUID teacherId, String eventId) {
         LessonHistoryEntry lesson = history.findLockedByTeacherIdAndEventId(teacherId, eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson not found"));
+        if (substitutionGuard != null) substitutionGuard.requireUnassigned(teacherId,eventId);
         OnlineClass room = rooms.findFirstByTeacherIdAndEventIdOrderByCreatedAtDesc(teacherId, eventId)
                 .orElse(null);
         boolean roomOpen = room != null && room.isConnectable();
@@ -184,6 +187,7 @@ public class LessonParticipantsService {
      * participant in the room and is therefore rejected.
      */
     private List<OnlineClass> editableRooms(UUID teacherId, String eventId, LessonHistoryEntry lesson) {
+        if (substitutionGuard != null) substitutionGuard.requireUnassigned(teacherId,eventId);
         Instant now = Instant.now();
         if (!now.isBefore(lesson.getStartsAt())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,

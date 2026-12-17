@@ -41,7 +41,7 @@ const STARTED_LESSON_AT_KEY = 'mindcrafti.startedGroupLessonOpenedAt';
 const SONIOX_NOTIFICATION_PREFIX = 'mindcrafti.sonioxStopNotification.';
 const OWNER_WORKBOOK_TEACHER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
 
-export function GroupLessonsPage() {
+export function GroupLessonsPage({substitutions=[]}: {substitutions?: import('../../api/types').SubstitutionPreparation[]} = {}) {
   const { language, t } = useI18n();
   // Owner's cabinet: one "Add" button for lessons and school assessments.
   const ownerLook = canPreviewBoard(useOptionalUser()?.id);
@@ -378,6 +378,7 @@ export function GroupLessonsPage() {
   }
 
   async function requestStartLesson(lesson: GroupLesson) {
+    if (substitutions.some(item=>item.eventId===lesson.eventId)) return;
     if (!lesson.meetUrl) {
       window.alert(language === 'DE' ? 'Kein Google Meet für diesen Termin.' : 'У этого события нет ссылки Google Meet.');
       return;
@@ -594,7 +595,8 @@ export function GroupLessonsPage() {
             </div>
           )}
           <div className="lesson-agenda-card__links">
-            {lesson.meetUrl && <button className="btn" type="button" data-mindcrafti-lesson-id={lesson.eventId} data-mindcrafti-group-id={lesson.groupId ?? ''} data-mindcrafti-student-id={lesson.studentId ?? ''} onClick={() => void requestStartLesson(lesson)}>{language === 'DE' ? 'Unterricht starten' : 'Начать урок'}</button>}
+            {substitutions.some(item=>item.eventId===lesson.eventId) && <strong>{language === 'DE' ? 'Vertretung: ' : 'Замена: '}{substitutions.find(item=>item.eventId===lesson.eventId)?.substituteName}</strong>}
+            {lesson.meetUrl && !substitutions.some(item=>item.eventId===lesson.eventId) && <button className="btn" type="button" data-mindcrafti-lesson-id={lesson.eventId} data-mindcrafti-group-id={lesson.groupId ?? ''} data-mindcrafti-student-id={lesson.studentId ?? ''} onClick={() => void requestStartLesson(lesson)}>{language === 'DE' ? 'Unterricht starten' : 'Начать урок'}</button>}
             {lesson.calendarUrl && <a className="btn btn--ghost" href={lesson.calendarUrl} target="_blank" rel="noreferrer">Google Calendar</a>}
           </div>
         {expanded && linkedGroup && !brief && <p role={briefError ? 'alert' : 'status'}>{briefError || (language === 'DE' ? 'Schülerdaten werden geladen…' : 'Загружаем сведения об учениках…')}{briefError && <button type="button" onClick={() => setBriefRetry(value => value + 1)}>{language === 'DE' ? 'Erneut versuchen' : 'Повторить'}</button>}</p>}

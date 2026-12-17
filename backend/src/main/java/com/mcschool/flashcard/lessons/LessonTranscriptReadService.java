@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.UUID;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.springframework.http.HttpStatus;
@@ -35,12 +36,18 @@ public class LessonTranscriptReadService {
     public Transcript get(AuthenticatedUser teacher, String eventId, Source source,
                           int offset, int limit, String expectedRevision) {
         if (teacher == null || teacher.role() != Role.TEACHER) throw new AccessDeniedException("Teacher access required");
+        return getAuthorizedSource(teacher.id(), eventId, source, offset, limit, expectedRevision);
+    }
+
+    /** Package-private: only after the history service has validated the exact source occurrence. */
+    Transcript getAuthorizedSource(UUID sourceTeacherId, String eventId, Source source, int offset,
+                                   int limit, String expectedRevision) {
         if (eventId == null || eventId.isBlank() || eventId.length() > 255 || source == null
                 || offset < 0 || limit < 1 || limit > 20_000
                 || (expectedRevision != null && !expectedRevision.matches("[a-f0-9]{64}"))) {
             throw new IllegalArgumentException("Invalid transcript page arguments");
         }
-        LessonPreparation preparation = preparations.findByTeacherIdAndEventId(teacher.id(), eventId)
+        LessonPreparation preparation = preparations.findByTeacherIdAndEventId(sourceTeacherId, eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Saved lesson preparation not found"));
         String automatic = savedText(preparation.getSonioxTranscriptText());
         String manual = savedText(preparation.getTranscriptText());
