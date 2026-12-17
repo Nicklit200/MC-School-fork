@@ -1199,7 +1199,57 @@ public class MindcraftiMcpController {
         return tools;
     }
 
+    /** Workbook tools a substitute teacher may use for the one lesson they substitute. */
+    private static final Set<String> SUBSTITUTION_WORKBOOK_TOOLS = Set.of(
+            "prepare_workbook_context", "generate_lesson_workbook_draft", "get_lesson_workbook_job",
+            "generate_workbook", "create_lesson_draft", "get_lesson_draft", "download_lesson_draft_pdf",
+            "publish_lesson_draft", "publish_personal_lesson_draft", "append_personal_lesson_draft",
+            "replace_personal_lesson_draft", "list_personal_lesson_workbooks", "upload_personal_lesson_workbook",
+            "upload_personal_lesson_answers");
+
+    private static final class ScopedToolFailure extends RuntimeException {
+        ScopedToolFailure(Exception cause) { super(cause); }
+    }
+
+    /**
+     * A substitute teacher's workbook call runs in the substitution scope of exactly its lesson (from
+     * eventId, or the lesson of the given draft or job), so the generator works on that lesson in the
+     * permanent teacher's storage. Every other call, and every other teacher, is unchanged.
+     */
     private Map<String, Object> callTool(Map<String, Object> request, AuthContext auth) throws Exception {
+        Map<String, Object> params = map(request.get("params"));
+        String event = substitutionEvent(string(params.get("name")), map(params.get("arguments")), auth);
+        if (event == null) return callToolInScope(request, auth);
+        AuthenticatedUser actor = personalWorkbookAccess.requireActor(auth.user());
+        try {
+            return personalWorkbookAccess.withSubstitution(actor, event, () -> {
+                try { return callToolInScope(request, auth); }
+                catch (RuntimeException ex) { throw ex; }
+                catch (Exception ex) { throw new ScopedToolFailure(ex); }
+            });
+        } catch (ScopedToolFailure failure) {
+            throw (Exception) failure.getCause();
+        }
+    }
+
+    private String substitutionEvent(String name, Map<String, Object> arguments, AuthContext auth) {
+        if (!SUBSTITUTION_WORKBOOK_TOOLS.contains(name) || personalWorkbookAccess == null || auth.apiKey()
+                || auth.user() == null || auth.user().getRole() != Role.TEACHER) return null;
+        try {
+            AuthenticatedUser actor = personalWorkbookAccess.requireActor(auth.user());
+            String event = string(arguments.get("eventId"));
+            if (event.isBlank() && arguments.get("draftId") != null && lessonPdfDraftService != null)
+                event = lessonPdfDraftService.eventOf(uuid(string(arguments.get("draftId")), "draftId")).orElse("");
+            if (event.isBlank() && arguments.get("jobId") != null && workbookJobs != null)
+                event = workbookJobs.eventOf(actor, uuid(string(arguments.get("jobId")), "jobId")).orElse("");
+            return !event.isBlank() && personalWorkbookAccess.isSubstitute(actor, event) ? event : null;
+        } catch (RuntimeException unresolved) {
+            // The tool itself reports a malformed argument; without a scope it stays limited to own lessons.
+            return null;
+        }
+    }
+
+    private Map<String, Object> callToolInScope(Map<String, Object> request, AuthContext auth) throws Exception {
         Map<String, Object> params = map(request.get("params"));
         String name = string(params.get("name"));
         Map<String, Object> arguments = map(params.get("arguments"));
@@ -1989,6 +2039,9 @@ public class MindcraftiMcpController {
         LocalDate activityEnd = lessonDate.isAfter(LocalDate.now(WORKBOOK_ZONE))
                 ? LocalDate.now(WORKBOOK_ZONE) : lessonDate;
         LocalDate activityStart = activityEnd.minusDays(20);
+        // A substitute reads this lesson's pupils as their permanent teacher, for these pupils only.
+        User evidenceActor = personalWorkbookAccess != null && personalWorkbookAccess.inSubstitutionScope()
+                ? userRepository.findById(teacher.id()).orElse(auth.user()) : auth.user();
         for (Map<String,Object> student : students) {
             UUID studentId = uuid(String.valueOf(student.get("id")), "studentId");
             Map<String,Object> item = new LinkedHashMap<>(student);
@@ -2001,7 +2054,7 @@ public class MindcraftiMcpController {
                         item.put("learningDifficulties", u.getLearningDifficulties());
                         item.put("learningNotes", u.getLearningNotes());
                     });
-            Map<String,Object> activity = analyticsService.studentActivity(auth.user(), auth.apiKey(),
+            Map<String,Object> activity = analyticsService.studentActivity(evidenceActor, auth.apiKey(),
                     studentId, activityStart, activityEnd);
             item.put("activityTotals", activity.get("totals"));
             if (workbookBoards != null && workbookMastery != null) {
@@ -2046,7 +2099,7 @@ public class MindcraftiMcpController {
                 }
             }
             Map<String,Object> assigned = homeworkReadService.findStudentHomeworks(
-                    auth.user(),auth.apiKey(),studentId,activityStart,activityEnd);
+                    evidenceActor,auth.apiKey(),studentId,activityStart,activityEnd);
             item.put("assignedHomeworkCount", assigned.get("homeworkCount"));
             item.put("submittedHomeworkCount", assigned.get("submittedCount"));
             List<Map<String,Object>> recentHomework = new ArrayList<>();
@@ -2062,7 +2115,7 @@ public class MindcraftiMcpController {
             }
             item.put("recentHomeworkStatus", recentHomework);
             Map<String,Object> submissions = homeworkReadService.recentSubmissions(
-                    auth.user(), auth.apiKey(), studentId, 3);
+                    evidenceActor, auth.apiKey(), studentId, 3);
             Object recentRaw = submissions.get("recentSubmissions");
             List<Map<String,Object>> reviewIds = new ArrayList<>();
             if (recentRaw instanceof List<?> recent) for (Object one : recent) {
@@ -3086,6 +3139,16 @@ public class MindcraftiMcpController {
     }
 
     private AuthenticatedUser requireTeacher(Map<String, Object> arguments, AuthContext auth) {
+        if (personalWorkbookAccess != null && personalWorkbookAccess.inSubstitutionScope()
+                && !auth.apiKey() && auth.user() != null && auth.user().getRole() == Role.TEACHER) {
+            // Inside a substitution scope: the substituted lesson's permanent teacher, for that lesson only.
+            UUID selected = arguments.containsKey("teacherId") ? uuid(required(arguments, "teacherId"), "teacherId") : null;
+            try {
+                return personalWorkbookAccess.requireTeacher(personalWorkbookAccess.requireActor(auth.user()), selected);
+            } catch (org.springframework.web.server.ResponseStatusException denied) {
+                throw new IllegalArgumentException("You can access only your own lessons");
+            }
+        }
         String teacherId = !arguments.containsKey("teacherId") && !auth.apiKey() && auth.user() != null && auth.user().getRole() == Role.TEACHER
                 ? auth.user().getId().toString() : required(arguments, "teacherId");
         UUID id = uuid(teacherId, "teacherId");

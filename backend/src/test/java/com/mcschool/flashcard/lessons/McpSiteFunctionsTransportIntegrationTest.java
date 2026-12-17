@@ -80,6 +80,7 @@ class McpSiteFunctionsTransportIntegrationTest {
         McpTestDatabase.properties(properties);
         properties.add("spring.datasource.hikari.maximum-pool-size", () -> 2);
         properties.add("spring.datasource.hikari.minimum-idle", () -> 0);
+        properties.add("WORKBOOK_DOWNLOAD_SECRET", () -> "test-workbook-download-secret-of-32-bytes-or-more");
     }
 
     static boolean databaseAvailable() { return McpTestDatabase.available(); }
@@ -244,6 +245,62 @@ class McpSiteFunctionsTransportIntegrationTest {
         rejected(call("teacher-b","read_site_function",transcript),404);
         assertThat(value(call("teacher-a","read_site_function",transcript)).path("page").path("text").asText())
                 .isEqualTo("Recorded fractions discussion");
+    }
+
+    /** A refused call: a JSON-RPC error or a tool error result. */
+    private boolean refused(String token, String tool, Map<String,Object> args) throws Exception {
+        String body = http.perform(post("/api/v1/mcp").header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("jsonrpc","2.0","id",1,"method","tools/call","params",Map.of("name",tool,"arguments",args)))))
+                .andReturn().getResponse().getContentAsString();
+        JsonNode response = json.readTree(body);
+        return response.has("error") || response.path("result").path("isError").asBoolean();
+    }
+
+    @Test void substituteGeneratesWorkbooksThroughMch3OnlyForTheSubstitutedLesson() throws Exception {
+        Instant future = Instant.now().plusSeconds(7200);
+        for (String event : List.of("replacement", "other")) history.save(LessonHistoryEntry.create(teacherA,
+                new com.mcschool.flashcard.lessons.dto.GroupLessonResponse(event, event, null, null, studentA.getId(),
+                        studentA.getFullName(), List.of(studentA.getId()), "Lesson " + event, future, future.plusSeconds(3600), null, null)));
+        UUID draft = UUID.randomUUID(), foreignDraft = UUID.randomUUID();
+        byte[] workbook = transcriptPdf("Twenty fraction exercises"), answers = transcriptPdf("Answers");
+        for (var row : List.of(List.of(draft, "replacement"), List.of(foreignDraft, "other")))
+            jdbc.update("INSERT INTO lesson_pdf_drafts(id,teacher_id,event_id,workbook_filename,answers_filename,workbook_pdf,answers_pdf,task_count) VALUES (?,?,?,'w.pdf','a.pdf',?,?,20)",
+                    row.get(0), teacherA.getId(), row.get(1), workbook, answers);
+        var context = Map.<String,Object>of("eventId", "replacement");
+        var roster = Map.<String,Object>of("eventId", "replacement");
+        // Before the substitution the other teacher reaches nothing of this lesson.
+        assertThat(refused("teacher-b", "prepare_workbook_context", context)).isTrue();
+        assertThat(refused("teacher-b", "get_lesson_draft", Map.of("draftId", draft.toString()))).isTrue();
+
+        var adminPrincipal = new com.mcschool.flashcard.auth.AuthenticatedUser(admin.getId(), admin.getEmail(), admin.getRole());
+        var grant = substitutionAccess.grant(adminPrincipal, teacherA.getId(), "replacement", teacherB.getId());
+        var prepared = value(call("teacher-b", "prepare_workbook_context", context));
+        assertThat(prepared.path("eventId").asText()).isEqualTo("replacement");
+        assertThat(prepared.path("teacherId").asText()).isEqualTo(teacherA.getId().toString());
+        assertThat(prepared.path("contextToken").asText()).isNotBlank();
+        var pupils = value(call("teacher-b", "list_personal_lesson_workbooks", roster)).path("students");
+        assertThat(pupils.size()).isEqualTo(1);
+        assertThat(pupils.get(0).path("studentId").asText()).isEqualTo(studentA.getId().toString());
+        assertThat(value(call("teacher-b", "get_lesson_draft", Map.of("draftId", draft.toString()))).path("eventId").asText())
+                .isEqualTo("replacement");
+        var published = value(call("teacher-b", "replace_personal_lesson_draft", Map.of("teacherId", teacherA.getId().toString(),
+                "eventId", "replacement", "studentId", studentA.getId().toString(), "draftId", draft.toString(),
+                "expectedWorkbookVersion", 0, "idempotencyKey", "substitute-publish", "confirm", true)));
+        assertThat(published.path("workbookFilename").asText()).isEqualTo("w.pdf");
+        // Stored in the permanent teacher's lesson, never as the substitute's own.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM personal_lesson_workbooks WHERE teacher_id=? AND event_id='replacement'", Integer.class, teacherA.getId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM personal_lesson_workbooks WHERE teacher_id=?", Integer.class, teacherB.getId())).isZero();
+
+        // Every other lesson of the permanent teacher stays closed.
+        assertThat(refused("teacher-b", "prepare_workbook_context", Map.of("eventId", "other"))).isTrue();
+        assertThat(refused("teacher-b", "prepare_workbook_context", Map.of("eventId", "other", "teacherId", teacherA.getId().toString()))).isTrue();
+        assertThat(refused("teacher-b", "list_personal_lesson_workbooks", Map.of("eventId", "other", "teacherId", teacherA.getId().toString()))).isTrue();
+        assertThat(refused("teacher-b", "get_lesson_draft", Map.of("draftId", foreignDraft.toString(), "teacherId", teacherA.getId().toString()))).isTrue();
+        
+        // Once the substitution ends, the lesson closes again.
+        jdbc.update("UPDATE lesson_substitution_preparation SET expires_at=CURRENT_TIMESTAMP-interval '1 second' WHERE id=?", grant.id());
+        assertThat(refused("teacher-b", "prepare_workbook_context", context)).isTrue();
+        assertThat(refused("teacher-b", "get_lesson_draft", Map.of("draftId", draft.toString(), "teacherId", teacherA.getId().toString()))).isTrue();
     }
 
     @Test void teacherCanAttachBothSavedDraftPdfsDirectlyOnceWithoutFileTransport()throws Exception {

@@ -5,9 +5,12 @@ import com.mcschool.flashcard.users.Role;
 import com.mcschool.flashcard.users.User;
 import com.mcschool.flashcard.users.UserStatus;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -22,6 +25,59 @@ public class McpAccessService {
     private final JdbcTemplate jdbc;
 
     public McpAccessService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+
+    private SubstitutionPreparationAccess substitutions;
+
+    @Autowired(required = false)
+    void setSubstitutions(@Lazy SubstitutionPreparationAccess substitutions) { this.substitutions = substitutions; }
+
+    /** The one lesson a substitute teacher is working on in the current MCP call. */
+    private record SubstitutionScope(UUID actorId, String eventId) {}
+    private static final ThreadLocal<SubstitutionScope> SUBSTITUTION = new ThreadLocal<>();
+
+    /**
+     * Runs work for a substitute teacher on exactly one substituted lesson. Inside it, requireTeacher
+     * resolves that teacher to the lesson's permanent teacher, whose storage holds the lesson's materials,
+     * but only while the substitution of this event is active (rechecked from the database on every call).
+     * Outside the scope, or for any other lesson, a teacher still reaches only their own lessons.
+     */
+    public <T> T withSubstitution(AuthenticatedUser actor, String eventId, Supplier<T> work) {
+        try (OpenScope ignored = openSubstitution(actor, eventId)) {
+            return work.get();
+        }
+    }
+
+    /** The same scope for try-with-resources; closing restores the previous one. */
+    public OpenScope openSubstitution(AuthenticatedUser actor, String eventId) {
+        SubstitutionScope previous = SUBSTITUTION.get();
+        if (actor == null || actor.id() == null || eventId == null || eventId.isBlank()) return () -> {};
+        SUBSTITUTION.set(new SubstitutionScope(actor.id(), eventId));
+        return () -> { if (previous == null) SUBSTITUTION.remove(); else SUBSTITUTION.set(previous); };
+    }
+
+    /** A substitution scope that closes without a checked exception. */
+    public interface OpenScope extends AutoCloseable { @Override void close(); }
+
+    /** True while a substitute teacher's call for one substituted lesson is running. */
+    public boolean inSubstitutionScope() { return SUBSTITUTION.get() != null; }
+
+    /** True when this teacher is the active substitute of the event (and does not own it). */
+    public boolean isSubstitute(AuthenticatedUser actor, String eventId) {
+        return substitutions != null && actor != null && actor.role() == Role.TEACHER && eventId != null
+                && substitutions.assignmentFor(actor, eventId).isPresent();
+    }
+
+    /** The permanent teacher of the scoped lesson when the current teacher substitutes it. */
+    private Optional<AuthenticatedUser> substitutedTeacher(AuthenticatedUser current) {
+        SubstitutionScope scope = SUBSTITUTION.get();
+        if (scope == null || substitutions == null || current.role() != Role.TEACHER || !current.id().equals(scope.actorId()))
+            return Optional.empty();
+        return substitutions.assignmentFor(current, scope.eventId()).map(grant -> {
+            Account owner = current(grant.sourceTeacherId());
+            if (!active(owner) || owner.role() != Role.TEACHER) throw denied();
+            return principal(owner);
+        });
+    }
 
     record Account(UUID id, String email, Role role, UserStatus status, boolean archived) {}
 
@@ -44,6 +100,9 @@ public class McpAccessService {
         AuthenticatedUser current = requireCurrentActor(actor);
         UUID teacherId = selectedTeacherId;
         if (current.role() == Role.TEACHER) {
+            Optional<AuthenticatedUser> owner = substitutedTeacher(current);
+            if (owner.isPresent() && (teacherId == null || teacherId.equals(current.id()) || teacherId.equals(owner.get().id())))
+                return owner.get();
             if (teacherId != null && !teacherId.equals(current.id())) throw denied();
             teacherId = current.id();
         } else if (teacherId == null) {
