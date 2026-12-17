@@ -785,3 +785,38 @@
 .teacher-shell .lesson-workspace--v2 .workbooks-menu__list > .is-disabled, .teacher-shell .lesson-workspace--v2 .workbooks-menu__list > :disabled { opacity:.45; pointer-events:none; }
 /* Keep room for the shared workbook and three pupils, so the card keeps its size in smaller groups. */
 .teacher-shell .lesson-workspace--v2 .workbooks-card .workbooks-table { min-height:calc(4 * 60px); }
+
+/* Phone: a short lesson page for a quick look. Top line: back, pupils, ⋯ (everything else is in ⋯);
+   it stays on top while scrolling. Then the percents in one line, the last 7 days, the homework mistakes. */
+@media (max-width:700px) {
+  .teacher-shell .lesson-workspace--v2 .lesson-topbar { position:sticky; top:0; z-index:20; flex-wrap:nowrap; gap:8px; margin:0 -12px 12px; padding:8px 12px;
+    background:rgba(242,242,247,.92); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); }
+  .teacher-shell .lesson-workspace--v2 .lesson-topbar > .teacher-page-heading,
+  .teacher-shell .lesson-workspace--v2 .lesson-topbar__homework,
+  .teacher-shell .lesson-workspace--v2 .lesson-topbar .workbook-generator > .btn,
+  .teacher-shell .lesson-workspace--v2 .lesson-topbar .workbook-generator > [role="status"],
+  .teacher-shell .lesson-workspace--v2 .lesson-topbar .workspace-heading-start > :not(dialog) { display:none; }
+  .teacher-shell .lesson-workspace--v2 .lesson-topbar__generator,
+  .teacher-shell .lesson-workspace--v2 .lesson-topbar .workspace-heading-start { width:0; overflow:visible; }
+  .teacher-shell .lesson-workspace--v2 .lesson-topbar__pupils { flex:1 1 auto; min-width:0; overflow-x:auto; }
+  .teacher-shell .lesson-workspace--v2 .lesson-topbar .workspace-more { margin-left:auto; }
+  .teacher-shell .lesson-workspace--v2 .lesson-topbar .workspace-more__menu { right:0; left:auto; }
+
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__grid,
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__main { display:flex; flex-direction:column; gap:10px; }
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__main { display:contents; }
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__kpis { order:1; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__kpi { padding:10px 10px 12px; min-width:0; }
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__kpi > span { display:block; font-size:11px; line-height:1.25; min-height:28px; white-space:normal; }
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__kpi p { margin:4px 0 0; }
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__kpi strong { font-size:24px; }
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__kpi small,
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__bar-track,
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__chart { display:none; }
+  /* Workbooks at the very bottom, under the mistakes. */
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-columns { display:flex; flex-direction:column; gap:10px; }
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-materials { order:9; width:100%; align-self:stretch; }
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .skills-ov__calendar { order:2; }
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-columns { order:3; }
+  .teacher-shell .lesson-workspace--v2 .skills-ov__week-title { margin:0 0 8px; font-size:17px; font-weight:700; }
+}

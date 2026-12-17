@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api, request, requestBlob } from '../../api/client';
 import type { Homework } from '../../api/types';
 import { dayKey, homeworkMark, monthCalendar } from './skillsOverview';
+import { usePhoneLayout } from './usePhoneLayout';
 import './skills-overview.css';
 
 const HOMEWORK_LABEL = {
@@ -41,6 +42,22 @@ export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de
   const shownHomework = monthHomeworks.find(hw => hw.id === homeworkId)
     ?? [...monthHomeworks].reverse().find(hw => hw.startDate.slice(0, 10) <= todayKey) ?? monthHomeworks[0] ?? null;
   const shownHomeworkId = shownHomework?.id ?? null;
+  const phone = usePhoneLayout();
+  // On a phone: only the last seven days, for a quick look, without the homework pages.
+  if (phone) return <aside className="skills-ov__card skills-ov__calendar skills-ov__calendar--week">
+    <h2 className="skills-ov__week-title">{t('Домашка за 7 дней', 'Hausaufgaben, letzte 7 Tage')}</h2>
+    <div className="skills-ov__cal" role="table" aria-label={t('Уроки и домашка за последние 7 дней', 'Unterricht und Hausaufgaben der letzten 7 Tage')}>
+      <div className="skills-ov__cal-week skills-ov__cal-week--head" role="row">
+        {lastWeek(lessonStarts, homeworks).map(cell => <span key={cell.date} role="columnheader">{weekdayName(cell.date, de)}</span>)}
+      </div>
+      <div className="skills-ov__cal-week" role="row">
+        {lastWeek(lessonStarts, homeworks).map(cell => <span key={cell.date} role="cell" className="skills-ov__cal-day" data-lesson={cell.lesson || undefined}
+          data-today={cell.today || undefined}
+          aria-label={[String(cell.day), cell.lesson ? t('урок', 'Unterricht') : '', cell.homework ? HOMEWORK_LABEL[cell.homework][de ? 1 : 0] : ''].filter(Boolean).join(', ')}>
+          <b data-mark={cell.homework ?? undefined}>{cell.day}</b></span>)}
+      </div>
+    </div>
+  </aside>;
   return <aside className="skills-ov__card skills-ov__calendar">
     <div className="skills-ov__cal" role="table" aria-label={t('Уроки и домашка по дням', 'Unterricht und Hausaufgaben nach Tagen')}>
       <div className="skills-ov__cal-week skills-ov__cal-week--head" role="row">
@@ -65,6 +82,22 @@ export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de
           onOpen={() => navigate(`/teacher/students/${studentId}/homeworks/${shownHomework.id}?section=preview`)} />
       : <p className="skills-ov__peek-empty">{t('В этом месяце домашек нет.', 'In diesem Monat gibt es keine Hausaufgaben.')}</p>}
   </aside>;
+}
+
+/** Today and the six days before it, each with its lesson ring and homework colour. */
+function lastWeek(lessonStarts: string[], homeworks: Homework[]) {
+  const now = new Date();
+  const days = Array.from({ length: 7 }, (_, index) => { const day = new Date(now); day.setDate(now.getDate() - 6 + index); return dayKey(day); });
+  type Day = NonNullable<ReturnType<typeof monthCalendar>[number][number]>;
+  const byDate = new Map<string, Day>();
+  for (const key of new Set(days.map(day => day.slice(0, 7))))
+    for (const cell of monthCalendar(key, lessonStarts, homeworks, now).flat()) if (cell) byDate.set(`${key}-${String(cell.day).padStart(2, '0')}`, cell);
+  return days.map(date => ({ ...(byDate.get(date) ?? { day: Number(date.slice(8)), lesson: false, homework: null, today: false, homeworkId: null }), date }));
+}
+
+function weekdayName(date: string, de: boolean) {
+  const names = de ? ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'] : ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+  return names[new Date(`${date}T12:00:00`).getDay()];
 }
 
 /**
