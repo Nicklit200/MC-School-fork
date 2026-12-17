@@ -57,3 +57,9 @@ test('flat AI fractions and stars become stacked fractions and a centred dot', (
   assert.equal(slashFractionsToFrac('x^{2}/2'), 'x^{2}/2');
   assert.equal(normalizeMath({latex:'3/8+2/8=\\square'}).latex, '\\frac{3}{8}+\\frac{2}{8}=\\square');
 });
+
+test('a whole expression in one token still gets stacked fractions and a dot', () => {
+  const html = renderMath({tokens: ['1/2*3/5+1/4=□']});
+  assert.equal((html.match(/math-fraction/g) || []).length, 3);
+  assert.ok(html.includes('·') && !html.includes('*'));
+});
