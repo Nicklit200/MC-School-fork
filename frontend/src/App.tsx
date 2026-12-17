@@ -77,6 +77,7 @@ const PhoneCameraPage = lazy(() => loadRouteModule(() => import('./features/note
 const NotebookCameraPage = lazy(() => loadRouteModule(() => import('./features/notebook-camera/NotebookCameraPage')).then(m => ({ default: m.NotebookCameraPage })));
 
 import { RACER_OWNER_ID } from './components/TeacherShell';
+const ForTeachersPage = lazy(() => loadRouteModule(() => import('./pages/ForTeachersPage')));
 const GamesPage = lazy(() => loadRouteModule(() => import('./racer/GamesPage')));
 
 export function App() {
@@ -87,13 +88,14 @@ export function App() {
   if (classroom.direct) return <Navigate to={classroom.direct} replace />;
   if (classroom.admin) return <AdminClassroomResume resume={classroom.admin} />;
   if (group) return <Navigate to={group} replace />;
-  if (initializing && !location.pathname.startsWith('/phone-camera') && !location.pathname.startsWith('/skill-progress')) return <PageLoading />;
+  if (initializing && !location.pathname.startsWith('/phone-camera') && !location.pathname.startsWith('/skill-progress') && !location.pathname.startsWith('/for-teachers')) return <PageLoading />;
 
   return (
     <RouteErrorBoundary routeKey={location.key}><Suspense fallback={<PageLoading />}><Routes>
       <Route path="/skills" element={<ProtectedRoute><Layout><SkillsPage /></Layout></ProtectedRoute>} />
       <Route path="/skill-progress" element={<PublicSkillProgressPage />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/for-teachers" element={<ForTeachersPage />} />
       <Route path="/activate" element={<ActivatePage />} />
       <Route path="/trial/join/:token" element={<TrialGuestJoinPage />} />
       <Route path="/phone-camera/:cameraId?" element={<Suspense fallback={<p>Открываем камеру…</p>}><PhoneCameraPage /></Suspense>} />
