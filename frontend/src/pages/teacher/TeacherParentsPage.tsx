@@ -1,3 +1,4 @@
+import { SkeletonTiles } from '../../components/Skeleton';
 import { PupilsGroupsTabs } from '../../components/PupilsGroupsTabs';
 import { PupilsToolbar, useAddRequest } from '../../components/PupilsToolbar';
 import { useOptionalUser } from '../../auth/AuthContext';
@@ -232,7 +233,7 @@ export function TeacherParentsPage() {
 
       {!oneLine && <h2 style={{ marginTop: 28 }}>{language === 'DE' ? 'Elternkonten' : 'Аккаунты родителей'}</h2>}
       {loading ? (
-        <p className="muted">{language === 'DE' ? 'Laden…' : 'Загрузка…'}</p>
+        <SkeletonTiles count={8} label={language === 'DE' ? 'Laden…' : 'Загрузка…'} />
       ) : shownParents.length === 0 ? (
         <div className="teacher-empty-state">
           {oneLine && parents.length > 0 ? (needle ? (language === 'DE' ? 'Keine Eltern gefunden.' : 'Родители не найдены.') : (language === 'DE' ? 'Keine Eltern in dieser Liste.' : 'В этом списке родителей нет.'))

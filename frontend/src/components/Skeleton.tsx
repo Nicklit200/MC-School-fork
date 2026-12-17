@@ -1,0 +1,37 @@
+import type { CSSProperties } from 'react';
+import './skeleton.css';
+
+/** One shimmering placeholder block. */
+export function Skeleton({ width = '100%', height = 14, radius, style }: { width?: number | string; height?: number | string; radius?: number; style?: CSSProperties }) {
+  return <span className="mc-skeleton" aria-hidden="true" style={{ width, height, borderRadius: radius, ...style }} />;
+}
+
+/** Placeholder tiles in the same grid and size as the pupil, group and parent tiles. */
+export function SkeletonTiles({ count = 8, label }: { count?: number; label?: string }) {
+  return (
+    <div className="mc-skeleton-tiles" role="status" aria-live="polite">
+      <span className="mc-visually-hidden">{label ?? 'Загрузка…'}</span>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="mc-skeleton-tile">
+          <Skeleton width={46} height={46} radius={15} />
+          <Skeleton width={`${62 + ((i * 13) % 30)}%`} height={16} />
+          <Skeleton width="45%" height={12} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Whole-page placeholder while a page's code or data arrives. */
+export function PageSkeleton({ label }: { label?: string }) {
+  return (
+    <div className="mc-skeleton-page" data-mindcrafti-state="loading">
+      <div className="mc-skeleton-bar">
+        <Skeleton width={280} height={38} radius={14} />
+        <Skeleton width={200} height={38} radius={14} />
+        <Skeleton width="100%" height={38} radius={14} style={{ flex: 1 }} />
+      </div>
+      <SkeletonTiles count={8} label={label ?? 'Загрузка…'} />
+    </div>
+  );
+}

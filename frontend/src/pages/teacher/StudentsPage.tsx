@@ -1,3 +1,4 @@
+import { SkeletonTiles } from '../../components/Skeleton';
 import { useEffect, useState, type FormEvent } from 'react';
 import { PupilsGroupsTabs } from '../../components/PupilsGroupsTabs';
 import { PupilsToolbar, useAddRequest } from '../../components/PupilsToolbar';
@@ -247,7 +248,7 @@ export function StudentsPage() {
       </div>}
       {!tiles && <div className="teacher-section-label"><span>{visibleStudents.length} {language === 'DE' ? 'Schüler' : studentCountWord(visibleStudents.length)}</span></div>}
 
-      {loading ? <p className="muted">{t('common.loading')}</p> : visibleStudents.length === 0 ? (
+      {loading ? <SkeletonTiles count={8} label={t('common.loading')} /> : visibleStudents.length === 0 ? (
         <div className="teacher-empty-state">
           {query.trim() ? (language === 'DE' ? 'Keine Schüler gefunden.' : 'Ученики не найдены.') : showInactive
             ? (language === 'DE' ? 'Keine inaktiven Schüler.' : 'Неактивных учеников нет.')

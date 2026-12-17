@@ -142,7 +142,7 @@ export function App() {
         element={<ProtectedRoute role={['ADMIN', 'TEACHER']}><WorkbookDraftPreviewPage /></ProtectedRoute>} />
       <Route path="/lesson-workbook-preview/:teacherId/:eventId"
         element={<ProtectedRoute role={['ADMIN', 'TEACHER']}><OwnerWorkbookNotificationPreviewPage /></ProtectedRoute>} />
-      <Route path="/teacher/online-classes" element={<ProtectedRoute role="TEACHER"><Layout><Suspense fallback={<p>Загрузка уроков…</p>}><UpcomingOnlineClassesPage /></Suspense></Layout></ProtectedRoute>} />
+      <Route path="/teacher/online-classes" element={<ProtectedRoute role="TEACHER"><Layout><Suspense fallback={<PageLoading />}><UpcomingOnlineClassesPage /></Suspense></Layout></ProtectedRoute>} />
       <Route path="/lesson-board/:eventId" element={<ProtectedRoute><Layout><Suspense fallback={<p>Открываем доску…</p>}><LessonBoardPage /></Suspense></Layout></ProtectedRoute>} />
       <Route path="/teacher/settings" element={<ProtectedRoute role="TEACHER"><Layout><SettingsPage /></Layout></ProtectedRoute>} />
 
