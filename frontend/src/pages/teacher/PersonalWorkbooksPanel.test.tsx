@@ -51,6 +51,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('personal lesson worksheets', () => {
+  it('allows replacing personal PDFs in a fixed substitute roster without changing membership',async()=>{
+    const roster=[{studentId:'alice',studentName:'Анна'},{studentId:'bob',studentName:'Борис'}];
+    vi.mocked(lessonPreparationApi.uploadPersonalWorkbook).mockResolvedValue({...alice,filename:'replacement.pdf'});
+    render(<I18nProvider><PersonalWorkbooksPanel eventId="lesson-1" lesson={futureLesson} fixedRoster={roster}/></I18nProvider>);
+    await screen.findByRole('region',{name:'Анна'});
+    const file=new File(['%PDF-1.7'],'replacement.pdf',{type:'application/pdf'});
+    await userEvent.upload(await screen.findByLabelText('Лист для Анна'),file);
+    await screen.findByText('replacement.pdf');
+    expect(lessonPreparationApi.uploadPersonalWorkbook).toHaveBeenCalledWith('lesson-1','alice',file);
+    expect(screen.queryByRole('button',{name:/Убрать Анна/})).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox',{name:'Выбрать ученика для добавления'})).not.toBeInTheDocument();
+    expect(api.lessons.participants).not.toHaveBeenCalled();
+  });
+
   it('shows a compact minus by each personal workbook and confirms removal for only this occurrence', async () => {
     const onChanged = vi.fn(async () => {});
     mountWithRoster(onChanged);

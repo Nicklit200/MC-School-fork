@@ -146,6 +146,12 @@ public class LessonPreparationController {
             @RequestParam LocalDate startDate,
             @RequestParam int days,
             @RequestParam("files") List<MultipartFile> files) throws Exception {
+        if (substitutions!=null) {
+            var assignment=substitutions.assignmentFor(teacher,eventId);
+            if (assignment.isPresent()) {
+                return homeworkSeriesService.assignSubstitutionSeries(storageTeacher(teacher,eventId),assignment.get(),startDate,days,files);
+            }
+        }
         GroupLessonResponse lesson = requireLesson(teacher, eventId);
         if (lesson.groupId() != null) {
             return homeworkSeriesService.assignUploadedSeries(

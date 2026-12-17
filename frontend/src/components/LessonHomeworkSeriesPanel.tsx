@@ -5,10 +5,11 @@ import { GoogleDrivePdfPicker } from '../pages/teacher/GoogleDrivePdfPicker';
 
 type Props = {
   lesson: GroupLesson | null;
+  substitution?: boolean;
   onAssign: (startDate: string, days: number, files: File[]) => Promise<HomeworkSeriesResult>;
 };
 
-export function LessonHomeworkSeriesPanel({ lesson, onAssign }: Props) {
+export function LessonHomeworkSeriesPanel({ lesson, onAssign, substitution=false }: Props) {
   const [startDate, setStartDate] = useState('');
   const [days, setDays] = useState(7);
   const [files, setFiles] = useState<File[]>([]);
@@ -38,7 +39,7 @@ export function LessonHomeworkSeriesPanel({ lesson, onAssign }: Props) {
 
   const canAssign = Boolean(
     lesson &&
-    (lesson.groupId || lesson.studentId) &&
+    (lesson.groupId || lesson.studentId || substitution) &&
     startDate &&
     (files.length === 1 || files.length === days) &&
     !assigning,
@@ -86,7 +87,7 @@ export function LessonHomeworkSeriesPanel({ lesson, onAssign }: Props) {
         <span className="pill pill--active">до 7 дней</span>
       </div>
 
-      {!lesson?.groupId && !lesson?.studentId ? (
+      {!substitution && !lesson?.groupId && !lesson?.studentId ? (
         <div className="banner banner--error" style={{ marginTop: 16 }}>
           Сначала привяжите этот урок к группе или ученику.
         </div>

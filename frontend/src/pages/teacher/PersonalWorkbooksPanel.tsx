@@ -9,10 +9,11 @@ import { RemoveLessonParticipantButton } from './RemoveLessonParticipantButton';
 import { useWorkbookProgress, WorkbookProgressLine } from './WorkbookProgress';
 
 /** The server decides which teacher has access to the personal worksheet pilot. */
-export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students = [], onChanged, addRequest, compact = false }: {
+export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students = [], onChanged, addRequest, compact = false, fixedRoster }: {
   eventId: string;
   /** Rows of the lesson page's workbooks table instead of one card per pupil. */
   compact?: boolean;
+  fixedRoster?: Array<{ studentId: string; studentName: string }>;
   lesson?: GroupLesson | null;
   lessons?: GroupLesson[];
   students?: StudentListItem[];
@@ -37,8 +38,8 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
   const addInDialog = addRequest !== undefined;
   const [editingRoster, setEditingRoster] = useState(false);
   const [rosterError, setRosterError] = useState<string | null>(null);
-  const editable = Boolean(lesson?.startsAt && Date.parse(lesson.startsAt) > Date.now());
-  const roomOpen = lesson?.onlineClassStatus === 'LOBBY_OPEN' || lesson?.onlineClassStatus === 'LIVE';
+  const editable = !fixedRoster && Boolean(lesson?.startsAt && Date.parse(lesson.startsAt) > Date.now());
+  const roomOpen = !fixedRoster && (lesson?.onlineClassStatus === 'LOBBY_OPEN' || lesson?.onlineClassStatus === 'LIVE');
   const canAddParticipant = editable || roomOpen;
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +51,7 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
 
   useEffect(() => {
     if (!lesson) return;
+    if (fixedRoster) { setRoster(fixedRoster); setRosterLoaded(true); setRosterError(null); return; }
     let cancelled = false;
     setRosterLoaded(false);
     setRosterError(null);
@@ -59,7 +61,7 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
       if (!cancelled) setRosterError(de ? 'Teilnehmer konnten nicht geladen werden.' : 'Не удалось загрузить участников урока.');
     });
     return () => { cancelled = true; };
-  }, [eventId, lesson?.eventId, de]);
+  }, [eventId, lesson?.eventId, de, fixedRoster]);
 
   // Live generator progress in each pupil's row (lesson page only).
   const progress = useWorkbookProgress(eventId, compact, () => {
@@ -106,9 +108,9 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
     busyRef.current = null;
     void lessonPreparationApi.personalWorkbooks(eventId).then(value => {
       if (!cancelled) setData({ eventId, value });
-    }).catch(() => { /* An unavailable pilot must not block normal lesson preparation. */ });
+    }).catch(() => { if (!cancelled && fixedRoster) setError(de ? 'Arbeitshefte konnten nicht geladen werden.' : 'Не удалось загрузить личные тетради. Обновите страницу.'); });
     return () => { cancelled = true; generation.current++; };
-  }, [eventId]);
+  }, [eventId, fixedRoster, de]);
 
   useEffect(() => {
     if (addRequest === lastAddRequest.current) return;
@@ -227,7 +229,7 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
             {de ? 'Schüler in dieser Stunde' : 'Ученики этого урока'}
           </h2>
           <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-            {de ? 'Änderungen betreffen nur diese Stunde, nicht die feste Gruppe oder andere Termine.'
+            {fixedRoster ? (de ? 'Die Teilnehmer dieser Vertretung werden von der Verwaltung festgelegt.' : 'Состав замены определяет администратор.') : de ? 'Änderungen betreffen nur diese Stunde, nicht die feste Gruppe oder andere Termine.'
               : 'Изменения касаются только этого урока, не постоянной группы и других занятий.'}
           </p>
         </div>

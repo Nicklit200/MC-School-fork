@@ -158,21 +158,39 @@ public class SubstitutionPreparationAccess {
         return regular != null && regular > 0 || delegated != null && delegated > 0;
     }
 
+    /** Exact active delegated occurrence, with owned events taking precedence. */
+    @Transactional(readOnly = true)
+    public Optional<Assignment> assignmentFor(AuthenticatedUser actor, String eventId) {
+        if (actor == null || actor.role()!=Role.TEACHER) return Optional.empty();
+        if (history.findByTeacherIdAndEventId(actor.id(),eventId).isPresent()) return Optional.empty();
+        var grants = readAssignments(" AND d.substitute_teacher_id=? AND d.event_id=?", actor.id(), eventId);
+        if (grants.size()>1) throw new ResourceNotFoundException("Lesson not found");
+        return grants.stream().findFirst();
+    }
+
     /** Resolve canonical storage ONLY for this exact active substitution event. Never use as a security principal. */
     @Transactional(readOnly = true)
     public AuthenticatedUser storageTeacher(AuthenticatedUser actor, String eventId) {
-        if (actor == null || actor.role()!=Role.TEACHER) return actor;
-        // An owned occurrence always wins; assignment forbids collisions.
-        if (history.findByTeacherIdAndEventId(actor.id(),eventId).isPresent()) return actor;
-        var grants = readAssignments(" AND d.substitute_teacher_id=? AND d.event_id=?", actor.id(), eventId);
-        if (grants.isEmpty()) return actor;
-        if (grants.size()!=1) throw new ResourceNotFoundException("Lesson not found");
-        var grant=grants.get(0);
-        if (grant.pupils().isEmpty()) throw new ResourceNotFoundException("Lesson not found");
-        var owner=users.findById(grant.sourceTeacherId())
-                .filter(u->u.getRole()==Role.TEACHER && !u.isArchived())
-                .orElseThrow(()->new ResourceNotFoundException("Lesson not found"));
-        return new AuthenticatedUser(owner.getId(),owner.getEmail(),Role.TEACHER);
+        return storageTeacher(actor,eventId,null);
+    }
+
+    /** Personal materials additionally require the pupil to be in the grant's current roster. */
+    @Transactional(readOnly = true)
+    public AuthenticatedUser storageTeacher(AuthenticatedUser actor, String eventId, UUID studentId) {
+        var assignment = assignmentFor(actor,eventId);
+        if (assignment.isEmpty() && actor!=null && actor.role()==Role.TEACHER
+                && history.findByTeacherIdAndEventId(actor.id(),eventId).isEmpty()) {
+            Integer former=jdbc.queryForObject("SELECT count(*) FROM lesson_substitution_preparation WHERE substitute_teacher_id=? AND event_id=?", Integer.class,actor.id(),eventId);
+            if(former!=null && former>0) throw new ResourceNotFoundException("Lesson not found");
+        }
+        return assignment.map(grant -> {
+            if (grant.pupils().isEmpty() || studentId!=null && grant.pupils().stream().noneMatch(p->p.studentId().equals(studentId)))
+                throw new ResourceNotFoundException("Lesson not found");
+            var owner=users.findById(grant.sourceTeacherId())
+                    .filter(u->u.getRole()==Role.TEACHER && !u.isArchived())
+                    .orElseThrow(()->new ResourceNotFoundException("Lesson not found"));
+            return new AuthenticatedUser(owner.getId(),owner.getEmail(),Role.TEACHER);
+        }).orElse(actor);
     }
 
     /** True for an active scheduled/open source occurrence: schedule/roster mutations must wait. */

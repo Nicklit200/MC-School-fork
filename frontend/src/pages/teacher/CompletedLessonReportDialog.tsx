@@ -3,7 +3,7 @@ import { onlineClassesApi, type CompletedLessonReportJob } from '../../api/onlin
 import '../../styles/post-lesson-homework.css';
 import './completed-lesson-report.css';
 
-type Props = { eventId: string; title: string; de: boolean; onClose: () => void };
+type Props = { eventId: string; existingClassId?:string; title: string; de: boolean; onClose: () => void };
 type Recipient = { id: string; name: string };
 const isActive = (job?: CompletedLessonReportJob) => job?.state === 'QUEUED' || job?.state === 'RUNNING';
 
@@ -36,7 +36,7 @@ function resultLabel(code: string, de: boolean) {
   return labels[code]?.[de ? 1 : 0] ?? (de ? 'Unklar' : 'Неясно');
 }
 
-export function CompletedLessonReportDialog({ eventId, title, de, onClose }: Props) {
+export function CompletedLessonReportDialog({ eventId, existingClassId, title, de, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const mounted = useRef(true);
   const statusVersion = useRef(0);
@@ -69,7 +69,7 @@ export function CompletedLessonReportDialog({ eventId, title, de, onClose }: Pro
     setLoading(true); setLoadError(''); setClassId(''); setRecipients([]); setStudentId('');
     void (async () => {
       try {
-        const rooms = await onlineClassesApi.findByEvent(eventId);
+        const rooms = existingClassId ? [await onlineClassesApi.get(existingClassId)] : await onlineClassesApi.findByEvent(eventId);
         const ended = rooms.filter(room => room.status === 'ENDED').sort((a, b) =>
           Date.parse(b.actualEndAt || b.scheduledEndAt) - Date.parse(a.actualEndAt || a.scheduledEndAt))[0];
         if (!active) return;
@@ -86,7 +86,7 @@ export function CompletedLessonReportDialog({ eventId, title, de, onClose }: Pro
       } finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, [eventId, de, refresh]);
+  }, [eventId, existingClassId, de, refresh]);
 
   useEffect(() => {
     let active = true;

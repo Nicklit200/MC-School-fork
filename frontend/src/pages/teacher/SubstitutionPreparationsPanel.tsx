@@ -28,22 +28,23 @@ export function SubstitutionLessonCard({item,de,expanded,onToggle,startTime,endT
   const optionsId = 'lesson-options-' + item.eventId;
   return <article className="lesson-agenda-card lesson-agenda-card--substitution">
     <div className="lesson-agenda-card__row">
-      <button type="button" className="lesson-agenda-card__link lesson-substitution-link" aria-label={(de?'Unterricht öffnen: ':'Открыть урок: ')+item.title} aria-expanded={expanded} aria-controls={optionsId} onClick={onToggle}>
+      <Link className="lesson-agenda-card__link" to={'/teacher/lessons/'+encodeURIComponent(item.eventId)+'?substitution=1'} aria-label={(de?'Unterricht öffnen: ':'Открыть урок: ')+item.title}>
         <div className="lesson-agenda-card__when"><strong>{startTime}</strong><span>{endTime}</span></div>
         <div className="lesson-agenda-card__info"><h3>{item.title}</h3><p>{item.pupils.map(pupil=>pupil.name).join(' · ')}</p></div>
         <span className="lesson-row-readiness"><span className="lesson-substitution-label">{de?'Vertretung':'Замена'}</span></span>
         <TeacherIcon name="chevronRight"/>
-      </button>
+      </Link>
       <button className="teacher-icon-button lesson-row-menu" type="button" aria-label={(de?'Unterrichtseinstellungen: ':'Настройки урока: ')+item.title} aria-expanded={expanded} aria-controls={optionsId} onClick={onToggle}>⋯</button>
     </div>
     {expanded && <div id={optionsId} className="lesson-agenda-card__options stack">
+      <Link className="btn btn--secondary" to={'/teacher/lessons/'+encodeURIComponent(item.eventId)+'?substitution=1'}>{de?'Unterricht vorbereiten':'Открыть подготовку урока'}</Link>
       <PrepareRoom item={item} de={de} open={id=>navigate('/online-classes/'+encodeURIComponent(id))}/>
-      {item.pupils.map(pupil=><History key={pupil.studentId} pupil={pupil} de={de}/>)}
+      {item.pupils.map(pupil=><SubstitutionPupilHistory key={pupil.studentId} pupil={pupil} de={de}/>)}
       <p className="muted">{de?'Frag ChatGPT mit verbundenem Mindcrafti-Connector (MCH3) nach der Unterrichtshistorie dieser Schüler.':'Для вопросов по всей истории и подготовки урока открой ChatGPT с подключённым Mindcrafti (MCH3) и попроси прочитать историю этих учеников.'}</p>
     </div>}
   </article>;
 }
-function History({pupil,de}:{pupil:SubstitutionPreparation['pupils'][number];de:boolean}) {
+export function SubstitutionPupilHistory({pupil,de}:{pupil:SubstitutionPreparation['pupils'][number];de:boolean}) {
   const [history,setHistory] = useState<StudentLessonHistoryItem[] | null>(null);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState(false);
