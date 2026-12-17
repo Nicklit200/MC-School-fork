@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, cleanup, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, cleanup } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { I18nProvider } from '../../i18n/I18nContext';
 import { LessonWorkspacePage } from './LessonWorkspacePage';
@@ -128,14 +128,12 @@ describe('lesson workspace',()=>{
     expect(screen.getByRole('article')).toHaveTextContent('Berechne');
     expect(screen.getByText('Ученик')).toBeInTheDocument();
     expect(screen.getByText('Правильно')).toBeInTheDocument();
-    // One pill per pupil with what they handed in since the last lesson; the chosen pupil's month below.
-    const melissa = await screen.findByRole('button',{name:'Мелисса 5/7'});
+    // One pill per pupil of the lesson switches the statistics shown.
+    const melissa = await screen.findByRole('button',{name:'Мелисса'});
     expect(melissa).toHaveAttribute('aria-pressed','true');
-    await waitFor(()=>expect(api.homeworks.listForStudent).toHaveBeenCalledWith('melissa'));
-    fireEvent.click(screen.getByRole('button',{name:'София 6/7'}));
-    await waitFor(()=>expect(api.homeworks.listForStudent).toHaveBeenCalledWith('sofia'));
-    expect(screen.getByRole('button',{name:'София 6/7'})).toHaveAttribute('aria-pressed','true');
-    expect(await screen.findByRole('table',{name:'Уроки и домашка по дням'})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'София'}));
+    expect(screen.getByRole('button',{name:'София'})).toHaveAttribute('aria-pressed','true');
+    expect(screen.getByRole('button',{name:'Мелисса'})).toHaveAttribute('aria-pressed','false');
     expect(screen.getByText('Главных ошибок для разбора: 1')).toBeInTheDocument();
     expect(screen.getByText('Только основные подтверждённые примеры, не общее число всех ошибок.')).toBeInTheDocument();
     expect(screen.getAllByText('София').length).toBeGreaterThan(0);

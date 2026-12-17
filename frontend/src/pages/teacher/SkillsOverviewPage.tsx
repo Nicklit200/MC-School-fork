@@ -38,8 +38,15 @@ function level(mastery: number | null): 'done' | 'work' | 'none' {
 }
 
 /** The owner's one-screen overview of a pupil's skills map. */
-export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, trailing }: {
-  onOpenTree: () => void; fixedStudentId?: string;
+/** A pupil of the lesson, with the homework they handed in since the previous lesson. */
+export type LessonPupil = { id: string; name: string; assigned: number; submitted: number };
+
+export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, trailing, lesson, below }: {
+  onOpenTree?: () => void; fixedStudentId?: string;
+  /** On the lesson page: the lesson's pupils replace the pupil list and the months, and the month is the lesson's. */
+  lesson?: { pupils: LessonPupil[]; month: string };
+  /** On the lesson page: the lesson's own cards, in place of topics and "what was done". */
+  below?: ReactNode;
   /** Pupil-page buttons in the same top line: before the months and after the view switch. */
   leading?: ReactNode; trailing?: ReactNode;
 }) {
@@ -48,12 +55,12 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
   const t = (ru: string, german: string) => de ? german : ru;
   const [students, setStudents] = useState<StudentOption[] | null>(null);
   const [boards, setBoards] = useState<BoardSummary[]>([]);
-  const [studentId, setStudentId] = useState<string>(() => fixedStudentId ?? sessionStorage.getItem(STUDENT_KEY) ?? '');
+  const [studentId, setStudentId] = useState<string>(() => fixedStudentId ?? lesson?.pupils[0]?.id ?? sessionStorage.getItem(STUDENT_KEY) ?? '');
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState('');
   const [, setLoading] = useState(false);
   const year = useMemo(() => schoolYearMonths(new Date()), []);
-  const [month, setMonth] = useState(year.current);
+  const [month, setMonth] = useState(lesson?.month ?? year.current);
   const [lessonId, setLessonId] = useState<string | null>(null);
   // The standalone page fills exactly the space left under the cabinet's top bar.
   const navigate = useNavigate();
@@ -80,22 +87,38 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
     ]).then(([list, catalog]) => {
       if (!alive) return;
       setStudents(list); setBoards(catalog);
-      setStudentId(current => fixedStudentId ?? (list.some(item => item.id === current) ? current : list[0]?.id ?? ''));
+      setStudentId(current => fixedStudentId ?? (lesson ? current : null) ?? (list.some(item => item.id === current) ? current : list[0]?.id ?? ''));
     }).catch(e => alive && setError(e instanceof Error ? e.message : String(e)));
     return () => { alive = false; };
   }, []);
 
   // Inside the pupil profile the page address decides the pupil.
   useEffect(() => { if (fixedStudentId) setStudentId(fixedStudentId); }, [fixedStudentId]);
-  const student = students?.find(item => item.id === studentId) ?? null;
+  const lessonPupil = lesson?.pupils.find(pupil => pupil.id === studentId);
+  // On the lesson page a pupil missing from the skill list is still shown, with zeros.
+  const student = students?.find(item => item.id === studentId)
+    ?? (students && lessonPupil ? { id: lessonPupil.id, fullName: lessonPupil.name, grade: null, schoolType: null } : null);
   const candidates = student?.grade == null ? [] : boards.filter(board => board.grade === student.grade);
   const boardId = candidates.length === 1 ? candidates[0].id : null;
 
   useEffect(() => {
     setData(null); setLessonId(null);
-    if (!student || !boardId) return;
-    if (!fixedStudentId) sessionStorage.setItem(STUDENT_KEY, student.id);
+    if (!student) return;
     let alive = true;
+    const lessonStartsOf = (id: string) => api.lessons.savedGroupLessons().then(events => events
+      .filter(event => event.studentId === id || (event.participantStudentIds ?? []).includes(id))
+      .map(event => event.startsAt)).catch(() => [] as string[]);
+    if (!boardId) {
+      // Lesson page without a skill map for this pupil: zeros, but the homework calendar still works.
+      if (!lesson) return;
+      Promise.all([
+        request<Homework[]>('GET', `/students/${student.id}/homeworks`).catch(() => [] as Homework[]),
+        lessonStartsOf(student.id),
+      ]).then(([homeworks, lessonStarts]) => alive && setData({ board: { title: '', grade: 0, nodes: [], edges: [] },
+        mastery: {}, history: [], homeworks, plans: [], timeline: null, lessonStarts }));
+      return () => { alive = false; };
+    }
+    if (!fixedStudentId && !lesson) sessionStorage.setItem(STUDENT_KEY, student.id);
     setLoading(true); setError('');
     const base = `/skill-boards/${encodeURIComponent(boardId)}`;
     Promise.all([
@@ -107,9 +130,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
         `${base}/students/${student.id}/monthly-curricula?schoolYearStart=${year.schoolYearStart}`)
         .catch(() => ({ months: [] as MonthPlan[] })),
       request<ServerLessonPoint[]>('GET', `/skill-boards/students/${student.id}/lesson-progress`).catch(() => null),
-      api.lessons.savedGroupLessons().then(events => events
-        .filter(event => event.studentId === student.id || (event.participantStudentIds ?? []).includes(student.id))
-        .map(event => event.startsAt)).catch(() => [] as string[]),
+      lessonStartsOf(student.id),
     ]).then(([board, snapshot, history, homeworks, plan, timeline, lessonStarts]) => {
       if (!alive) return;
       setData({ board: board.data, mastery: snapshot.mastery ?? {}, history, homeworks, plans: plan.months ?? [], timeline, lessonStarts });
@@ -178,8 +199,16 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
   };
   const point = view?.points.find(item => item.lessonId === lessonId) ?? view?.points[view.points.length - 1] ?? null;
 
-  return <div ref={root} className={fixedStudentId ? 'skills-ov skills-ov--embedded' : 'skills-ov'}>
-    <header className="skills-ov__bar">
+  return <div ref={root} className={lesson ? 'skills-ov skills-ov--embedded skills-ov--lesson' : fixedStudentId ? 'skills-ov skills-ov--embedded' : 'skills-ov'}>
+    {lesson ? <header className="skills-ov__bar">
+      <div className="skills-ov__switch skills-ov__pupils" role="group" aria-label={t('Ученик', 'Schüler')}>
+        {lesson.pupils.map(pupil => <button key={pupil.id} type="button" aria-pressed={pupil.id === studentId}
+          className={pupil.id === studentId ? 'is-active' : ''} onClick={() => setStudentId(pupil.id)}>
+          {pupil.name.trim().split(/\s+/)[0]}
+        </button>)}
+      </div>
+      {trailing && <div className="skills-ov__actions">{trailing}</div>}
+    </header> : <header className="skills-ov__bar">
       {!fixedStudentId && <h1>{t('Карта навыков', 'Kompetenzen')}</h1>}
       <select className="skills-ov__pupil" aria-label={t('Ученик', 'Schüler')} value={studentId}
         onChange={event => fixedStudentId ? navigate(`/students/${event.target.value}`) : setStudentId(event.target.value)}
@@ -198,17 +227,19 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
         <button type="button" aria-pressed="false" onClick={onOpenTree}>{t('Дерево', 'Baum')}</button>
       </div>
       {trailing && <div className="skills-ov__actions">{trailing}</div>}
-    </header>
+    </header>}
 
     {error && <p className="skills-ov__note" role="alert">{error}</p>}
-    {!error && students && students.length === 0 && <p className="skills-ov__note">{t('У вас пока нет учеников.', 'Noch keine Schüler.')}</p>}
-    {!error && students && student && !boardId && <p className="skills-ov__note">
+    {!error && !lesson && students && students.length === 0 && <p className="skills-ov__note">{t('У вас пока нет учеников.', 'Noch keine Schüler.')}</p>}
+    {!error && !lesson && students && student && !boardId && <p className="skills-ov__note">
       {student.grade == null
         ? t('У ученика не указан класс. Укажите класс в профиле ученика.', 'Für den Schüler ist keine Klasse angegeben.')
         : t(`Для ${student.grade} класса нет карты навыков.`, `Für Klasse ${student.grade} gibt es keine Kompetenzkarte.`)}
     </p>}
-    {!error && !view && !(students && (students.length === 0 || (student && !boardId))) && <OverviewSkeleton label={t('Загрузка…', 'Lädt…')} />}
+    {!error && !view && !(students && !lesson && (students.length === 0 || (student && !boardId))) && <OverviewSkeleton label={t('Загрузка…', 'Lädt…')} />}
 
+    {/* The lesson's own cards stay even when this pupil has no statistics. */}
+    {lesson && !view && below}
     {view && <div className="skills-ov__grid">
       <div className="skills-ov__main">
         <div className="skills-ov__kpis">
@@ -240,7 +271,8 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
             </>}
         </section>
 
-        <div className="skills-ov__pair">
+        {lesson && below}
+        {!lesson && <div className="skills-ov__pair">
           <section className="skills-ov__card">
             <div className="skills-ov__card-head">
               <h2>{t('Темы', 'Themen')}: {full[monthIndex]}</h2>
@@ -273,7 +305,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
                 </ul>
               </>}
           </section>
-        </div>
+        </div>}
       </div>
 
       <HomeworkCalendar month={month} lessonStarts={data!.lessonStarts} homeworks={data!.homeworks}
