@@ -36,7 +36,7 @@
 .teacher-shell .teacher-student-tiles .teacher-today-status { display:flex; justify-content:space-between; align-items:center; width:100%;
   box-sizing:border-box; padding:4px 0; background:transparent; }
 .teacher-shell .pupils-add { position:relative; flex:none; margin-left:auto; }
-.teacher-shell .pupils-add > .btn { width:auto; }
+.teacher-shell .pupils-add > .btn { width:auto; gap:4px; }
 .teacher-shell .pupils-add__menu { position:absolute; right:0; top:calc(100% + 6px); z-index:20; display:flex; flex-direction:column; min-width:180px; padding:6px;
   border-radius:14px; background:var(--surface, #fff); box-shadow:0 0 0 .5px rgba(0,0,0,.12), 0 10px 30px rgba(0,0,0,.14); }
 .teacher-shell .pupils-add__menu button { padding:10px 12px; border:0; border-radius:9px; background:transparent; font:inherit; font-size:14px; text-align:left; color:var(--text, #1c1c1e); cursor:pointer; }
@@ -50,3 +50,33 @@
 .teacher-shell .teacher-parent-tiles .teacher-parent-pupil { width:100%; max-width:none; min-width:0; box-sizing:border-box; justify-content:flex-start; margin:auto 0 0; padding-top:10px; border-top:1px solid var(--border, #eceef2);
   font-size:13px; font-weight:600; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .teacher-shell .teacher-parent-tiles .teacher-parent-pupil select { width:100%; min-width:0; height:34px; padding:4px 8px; font-size:13px; }
+/* Phone: two control lines (tabs; status, search, round "+") and short tiles with the avatar beside the name. */
+@media (max-width:560px) {
+  .teacher-shell .teacher-topbar { margin-bottom:4px; }
+  .teacher-shell .teacher-students-oneline { gap:8px; margin:0 0 10px; }
+  .teacher-shell .teacher-students-oneline .pupils-groups-tabs { flex:1 1 100%; }
+  .teacher-shell .teacher-students-oneline .pupils-groups-tabs > * { flex:1 1 0; }
+  .teacher-shell .teacher-students-oneline .teacher-filter-tabs { flex:none; width:auto; margin:0; }
+  .teacher-shell .teacher-students-oneline .teacher-filter-tabs button { padding:6px 9px; font-size:12px; }
+  .teacher-shell .teacher-students-oneline { position:relative; }
+  .teacher-shell .teacher-students-oneline .teacher-filter-tabs { flex:1 1 auto; }
+  .teacher-shell .teacher-students-oneline .teacher-filter-tabs button { flex:1 1 0; }
+  /* Search is a round loupe; tapping it opens the field over the line, it stays open while it has text. */
+  .teacher-shell .teacher-students-oneline .teacher-student-search { flex:none; width:40px; min-width:0; height:40px; padding:0; justify-content:center; border-radius:999px; cursor:pointer; }
+  .teacher-shell .teacher-students-oneline .teacher-student-search input { width:0; min-width:0; padding:0; border:0; opacity:0; }
+  .teacher-shell .teacher-students-oneline .teacher-student-search:focus-within,
+  .teacher-shell .teacher-students-oneline .teacher-student-search:has(input:not(:placeholder-shown)) {
+    position:absolute; left:0; right:48px; bottom:0; z-index:5; width:auto; padding:0 12px; justify-content:flex-start; border-radius:12px; }
+  .teacher-shell .teacher-students-oneline .teacher-student-search:focus-within input,
+  .teacher-shell .teacher-students-oneline .teacher-student-search:has(input:not(:placeholder-shown)) input { flex:1; width:auto; opacity:1; outline:none; box-shadow:none; }
+  .teacher-shell .pupils-add > .btn { width:40px; height:40px; min-height:40px; padding:0; border-radius:999px; font-size:22px; line-height:1; }
+  .teacher-shell .pupils-add__label { display:none; }
+  .teacher-shell .teacher-student-tiles { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .teacher-shell .teacher-student-tiles .teacher-student-card { min-width:0; flex-direction:row; align-items:center; gap:10px; padding:10px 28px 10px 10px; border-radius:14px; }
+  .teacher-shell .teacher-student-tiles .teacher-student-avatar { flex:none; width:36px; height:36px; border-radius:11px; font-size:15px; }
+  .teacher-shell .teacher-student-tiles .teacher-student-name { font-size:15px; }
+  .teacher-shell .teacher-student-tiles .teacher-student-meta { font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .teacher-shell .teacher-student-tiles .teacher-student-menu-wrap { top:50%; right:2px; transform:translateY(-50%); }
+  .teacher-shell .teacher-parent-tiles .teacher-student-card { flex-wrap:wrap; }
+  .teacher-shell .teacher-parent-tiles .teacher-parent-pupil { flex:1 1 100%; margin:0; padding-top:8px; }
+}
