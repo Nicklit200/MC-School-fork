@@ -129,7 +129,8 @@ public class PersonalWorkbookDraftService {
                         workbooks.upload(teacher, eventId, studentId,
                                 mergedWorkbook.combined() ? "Mindcrafti_Arbeitsheft_gesammelt.pdf" : workbook.filename(),
                                 mergedWorkbook.bytes());
-                    if (!Arrays.equals(personalAnswers, mergedAnswers.bytes()))
+                    // Pilot accounts: the pupil's solutions go to the answers panel, no answers PDF is attached.
+                    if (!notesEnabled && !Arrays.equals(personalAnswers, mergedAnswers.bytes()))
                         answers.upload(teacher, eventId, studentId,
                                 mergedAnswers.combined() ? "Mindcrafti_Lehrerloesungen_gesammelt.pdf" : solutions.filename(),
                                 mergedAnswers.bytes());
@@ -138,12 +139,11 @@ public class PersonalWorkbookDraftService {
 
                     var saved = workbooks.list(teacher, eventId).students().stream()
                             .filter(s -> s.studentId().equals(studentId)).findFirst().orElseThrow();
-                    if (!saved.hasWorkbook() || !saved.hasAnswers()
-                            || saved.workbookSizeBytes() != mergedWorkbook.bytes().length
-                            || saved.answersSizeBytes() != mergedAnswers.bytes().length)
+                    if (!saved.hasWorkbook() || saved.workbookSizeBytes() != mergedWorkbook.bytes().length
+                            || (!notesEnabled && (!saved.hasAnswers() || saved.answersSizeBytes() != mergedAnswers.bytes().length)))
                         throw new IllegalStateException("Personal PDF readback did not match the approved publication");
                     if (mode != null && (!Arrays.equals(mergedWorkbook.bytes(),workbooks.workbook(teacher,eventId,studentId).orElse(null))
-                            || !Arrays.equals(mergedAnswers.bytes(),answers.answers(teacher,eventId,studentId).orElse(null))))
+                            || (!notesEnabled && !Arrays.equals(mergedAnswers.bytes(),answers.answers(teacher,eventId,studentId).orElse(null)))))
                         throw new IllegalStateException("Published PDFs differ from the approved publication bytes");
                     // Read the notes against the currently attached PDF, not merely
                     // the number submitted by the caller. A partial set remains explicit.
@@ -159,11 +159,12 @@ public class PersonalWorkbookDraftService {
                             Map.entry("eventId", eventId),
                             Map.entry("studentId", studentId.toString()),
                             Map.entry("workbookFilename", saved.filename()),
-                            Map.entry("answersFilename", saved.answersFilename()),
+                            Map.entry("answersFilename", saved.answersFilename() == null ? "" : saved.answersFilename()),
                             Map.entry("workbookVersion", saved.version()),
                             Map.entry("answersVersion", saved.answersVersion()),
                             Map.entry("workbookPages", mergedWorkbook.pages()),
-                            Map.entry("answersPages", mergedAnswers.pages()),
+                            Map.entry("answersPages", notesEnabled ? 0 : mergedAnswers.pages()),
+                            Map.entry("answersPdfAttached", !notesEnabled),
                             Map.entry("workbookAdded", !Arrays.equals(personalWorkbook, mergedWorkbook.bytes())),
                             Map.entry("sourceRetained", true),
                             Map.entry("sharedMaterialPreserved", true),

@@ -30,6 +30,15 @@ import org.springframework.transaction.annotation.Transactional;
 /** Teacher-owned per-student lesson PDFs. All identities and memberships are server checked. */
 @Service
 public class PersonalLessonWorkbookService {
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) { this.events = events; }
+
+    private void attached(java.util.UUID teacherId, String eventId, java.util.UUID studentId) {
+        if (events != null) events.publishEvent(new WorkbookAutoSolutionService.WorkbookAttached(teacherId, eventId, studentId));
+    }
+
     public static final UUID PILOT_TEACHER_ID = UUID.fromString("14e3c7c1-1fc8-41bd-858a-6c20efdd957a");
     private final PersonalLessonWorkbookRepository repository;
     private final GoogleCalendarLessonService lessons;
@@ -136,6 +145,7 @@ public class PersonalLessonWorkbookService {
         workbook.attach(storedFilename, pdf);
         try {
             PersonalLessonWorkbook saved = repository.saveAndFlush(workbook);
+            attached(teacher.id(), eventId, studentId);
             if (shortened) repository.trimEmptyAnnotationTail(teacher.id(), eventId,
                     PersonalBoard.workbookTargetIdFor(studentId), newPageCount);
             return response(student, saved);

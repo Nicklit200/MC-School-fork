@@ -44,8 +44,20 @@ public class WorkbookPageSolutionService {
         this.personalService = personalService;
     }
 
+    private static volatile TeacherFeatureService features;
+
+    static void useFeatures(TeacherFeatureService service) { features = service; }
+
+    /**
+     * Pilot switch per teacher account id (table teacher_features, feature WORKBOOK_AUTO_SOLUTIONS):
+     * page solutions in the answers panel, workbooks without a separate answers PDF and automatic
+     * analysis of uploaded workbooks. Other teachers keep the answers PDF flow.
+     */
     public static boolean enabledFor(UUID teacherId) {
-        return OWNER_ID.equals(teacherId);
+        TeacherFeatureService current = features;
+        return current == null
+                ? TeacherFeatureService.defaultOn(teacherId, TeacherFeatureService.WORKBOOK_AUTO_SOLUTIONS)
+                : current.enabled(teacherId, TeacherFeatureService.WORKBOOK_AUTO_SOLUTIONS);
     }
 
     /** MCP and teacher readback: the solutions that match the workbook the pupil currently gets. */
@@ -148,6 +160,62 @@ public class WorkbookPageSolutionService {
         return validate(new ArrayList<>(merged.values()));
     }
 
+    /** An uploaded workbook to analyze automatically: the exact upload, its PDF and the pages that already have notes. */
+    public record AutoTarget(UUID teacherId, String eventId, UUID studentId, String scopeKey, String source,
+                             long version, byte[] pdf, Set<Integer> coveredPages) {}
+
+    /**
+     * Pilot accounts only: the workbook a pupil (studentId) or the common board (null) shows now.
+     * Empty when the feature is off or no workbook is attached.
+     */
+    public Optional<AutoTarget> autoTarget(UUID teacherId, String eventId, UUID studentId) {
+        if (!enabledFor(teacherId) || eventId == null) return Optional.empty();
+        Optional<Source> source;
+        List<byte[]> pdf;
+        if (studentId != null) {
+            source = personal.workbookVersion(teacherId, eventId, studentId)
+                    .map(version -> new Source(studentId.toString(), "PERSONAL", version));
+            pdf = db.query("SELECT workbook_pdf FROM personal_lesson_workbooks WHERE teacher_id=? AND event_id=? AND student_id=?",
+                    (rs, i) -> rs.getBytes(1), teacherId, eventId, studentId);
+        } else {
+            source = common(teacherId, eventId);
+            pdf = db.query("SELECT workbook_pdf FROM lesson_preparations WHERE teacher_id=? AND event_id=?",
+                    (rs, i) -> rs.getBytes(1), teacherId, eventId);
+        }
+        if (source.isEmpty() || pdf.isEmpty() || pdf.get(0) == null || pdf.get(0).length == 0) return Optional.empty();
+        Source s = source.get();
+        Set<Integer> covered = new java.util.TreeSet<>();
+        for (PageSolution page : read(teacherId, eventId, s)) covered.add(page.pageNumber());
+        return Optional.of(new AutoTarget(teacherId, eventId, studentId, s.scopeKey(), s.source(), s.version(), pdf.get(0), covered));
+    }
+
+    /**
+     * Stores automatically prepared notes only while that exact upload is still the current one,
+     * and never replaces a page that already has notes. Returns the number of pages written.
+     */
+    @Transactional
+    public int writeAuto(AutoTarget target, List<PageSolution> pages) {
+        if (target == null || pages == null || pages.isEmpty() || !enabledFor(target.teacherId())) return 0;
+        Optional<Source> now = target.studentId() != null
+                ? personal.workbookVersion(target.teacherId(), target.eventId(), target.studentId())
+                    .map(version -> new Source(target.studentId().toString(), "PERSONAL", version))
+                : common(target.teacherId(), target.eventId());
+        Source expected = new Source(target.scopeKey(), target.source(), target.version());
+        if (now.isEmpty() || !now.get().equals(expected)) return 0;
+        db.update("""
+            DELETE FROM workbook_page_solutions WHERE teacher_id=? AND event_id=? AND scope_key=?
+              AND (source<>? OR source_version<>?)
+            """, target.teacherId(), target.eventId(), expected.scopeKey(), expected.source(), expected.version());
+        int written = 0;
+        for (PageSolution page : validate(pages)) written += db.update("""
+            INSERT INTO workbook_page_solutions(teacher_id,event_id,scope_key,source,source_version,page_number,solution)
+            VALUES (?,?,?,?,?,?,?)
+            ON CONFLICT (teacher_id,event_id,scope_key,page_number) DO NOTHING
+            """, target.teacherId(), target.eventId(), expected.scopeKey(), expected.source(), expected.version(),
+                page.pageNumber(), page.text());
+        return written;
+    }
+
     /** The pupil sees the personal workbook when one exists, otherwise the common one. */
     private Optional<Source> current(UUID teacherId, String eventId, UUID studentId) {
         Optional<Long> version = personal.workbookVersion(teacherId, eventId, studentId);
@@ -197,7 +265,7 @@ public class WorkbookPageSolutionService {
 
     private static void requireOwner(AuthenticatedUser teacher) {
         if (teacher == null || teacher.role() != Role.TEACHER || !enabledFor(teacher.id()))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Page solutions are enabled only for the school owner account");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Page solutions are not enabled for this teacher account");
     }
 
     private static ResponseStatusException bad(String message) {
