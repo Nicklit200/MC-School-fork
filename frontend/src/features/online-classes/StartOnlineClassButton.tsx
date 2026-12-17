@@ -22,6 +22,8 @@ export function StartOnlineClassButton({ eventId, existingClassId }: { eventId: 
   const [ended, setEnded] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Status and error code of the failed request, shown so a screenshot tells what failed.
+  const [failureCode, setFailureCode] = useState('');
   const [failureKind, setFailureKind] = useState<'generic' | 'credentials' | 'unreachable'>('generic');
   const endedMessage = language === 'DE'
     ? 'Der Unterricht ist beendet. Erstellen Sie einen neuen Unterricht für eine weitere Sitzung.'
@@ -38,7 +40,7 @@ export function StartOnlineClassButton({ eventId, existingClassId }: { eventId: 
   const start = async () => {
     if (busy) return;
     setBusy(true);
-    setFailed(false);
+    setFailed(false); setFailureCode('');
     setPolicyMessage(null);
     setFailureKind('generic');
     let classId: string | null = null;
@@ -82,6 +84,7 @@ export function StartOnlineClassButton({ eventId, existingClassId }: { eventId: 
             // Older backend or temporary API failure: keep a generic message.
           }
         }
+        setFailureCode(error instanceof ApiRequestError ? `${error.status}${error.errorCode ? ' ' + error.errorCode : ''}` : error instanceof Error ? error.name : '');
         setFailed(true);
       }
     } finally {
@@ -102,6 +105,7 @@ export function StartOnlineClassButton({ eventId, existingClassId }: { eventId: 
             : failureKind === 'unreachable'
               ? t('onlineClass.startFailedNetwork')
               : t('onlineClass.startFailed')}
+          {failureCode && <small className="online-class-error__code"> ({failureCode})</small>}
         </p>
       )}
     </div>
