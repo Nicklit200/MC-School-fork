@@ -40,8 +40,8 @@ export function PupilsToolbar({ showInactive, onShowInactive, activeCount, inact
         placeholder={de ? 'Nach Name oder Klasse suchen' : 'Поиск по имени или классу'} />
     </label>
     <div className="pupils-add" ref={wrap}>
-      <button className="btn" type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(value => !value)}>
-        + {de ? 'Hinzufügen' : 'Добавить'}
+      <button className="btn" type="button" aria-haspopup="menu" aria-expanded={open} aria-label={de ? 'Hinzufügen' : 'Добавить'} onClick={() => setOpen(value => !value)}>
+        +<span className="pupils-add__label">{de ? 'Hinzufügen' : 'Добавить'}</span>
       </button>
       {open && <div className="pupils-add__menu" role="menu">
         <button type="button" role="menuitem" onClick={() => add('/students')}>{de ? 'Schüler' : 'Ученика'}</button>
