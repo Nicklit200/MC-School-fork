@@ -1,6 +1,7 @@
 package com.mcschool.flashcard.homeworks.dto;
 
 import com.mcschool.flashcard.homeworks.Homework;
+import com.mcschool.flashcard.homeworks.HomeworkView;
 import com.mcschool.flashcard.homeworks.HomeworkDeadlinePolicy;
 import com.mcschool.flashcard.homeworks.HomeworkStats;
 import com.mcschool.flashcard.homeworks.HomeworkStatus;
@@ -28,11 +29,11 @@ public record HomeworkResponse(
         boolean overdue,
         boolean submittedLate
 ) {
-    public static HomeworkResponse from(Homework homework, Map<UUID, HomeworkStats> statsByHomework) {
+    public static HomeworkResponse from(HomeworkView homework, Map<UUID, HomeworkStats> statsByHomework) {
         HomeworkStats stats = statsByHomework.getOrDefault(homework.getId(),
                 new HomeworkStats(homework.getId(), 0, 0, 0, 0));
         HomeworkStatus status = statusFor(homework, stats);
-        return new HomeworkResponse(homework.getId(), homework.getStudent().getId(),
+        return new HomeworkResponse(homework.getId(), homework.studentId(),
                 homework.getStartDate(), homework.getCreatedAt(), stats.totalCards(),
                 stats.notStarted(), stats.inProgress(), stats.learned(), status,
                 homework.hasWorksheet(), homework.getWorksheetFilename(), homework.getWorksheetPageCount(),
@@ -42,7 +43,7 @@ public record HomeworkResponse(
                 HomeworkDeadlinePolicy.wasSubmittedLate(homework));
     }
 
-    private static HomeworkStatus statusFor(Homework homework, HomeworkStats stats) {
+    private static HomeworkStatus statusFor(HomeworkView homework, HomeworkStats stats) {
         if (stats.totalCards() > 0 && stats.learned() == stats.totalCards()) {
             return HomeworkStatus.COMPLETED;
         }

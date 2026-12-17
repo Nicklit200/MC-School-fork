@@ -45,6 +45,8 @@ export function StudentsPage() {
     setStudents(list);
     // The list is shown at once; per-pupil details below only fill in extra numbers.
     setLoading(false);
+    // Tiles do not show those numbers: skip three requests per pupil.
+    if (tiles) return;
     const today = localDateString(new Date());
     const activeStudents = list.filter((student) => student.status !== 'INACTIVE');
     const details = await Promise.all(

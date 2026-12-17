@@ -19,11 +19,11 @@ public final class HomeworkDeadlinePolicy {
         return startDate.plusDays(1).atStartOfDay(SCHOOL_ZONE).toInstant();
     }
 
-    public static boolean isOverdue(Homework homework) {
+    public static boolean isOverdue(HomeworkView homework) {
         return !homework.isSubmitted() && !Instant.now().isBefore(deadlineAt(homework.getStartDate()));
     }
 
-    public static boolean wasSubmittedLate(Homework homework) {
+    public static boolean wasSubmittedLate(HomeworkView homework) {
         return homework.isSubmitted()
                 && homework.getSubmittedAt() != null
                 && !homework.getSubmittedAt().isBefore(deadlineAt(homework.getStartDate()));

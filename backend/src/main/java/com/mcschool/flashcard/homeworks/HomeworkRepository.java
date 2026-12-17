@@ -12,6 +12,19 @@ public interface HomeworkRepository extends JpaRepository<Homework, UUID> {
 
     List<Homework> findAllByStudentIdOrderByStartDateDescCreatedAtDesc(UUID studentId);
 
+    /** The same list without reading any PDF bytes. */
+    @Query("""
+            SELECT new com.mcschool.flashcard.homeworks.HomeworkSummary(
+                h.id, h.student.id, h.startDate, h.createdAt, h.worksheetFilename, h.worksheetPageCount,
+                CASE WHEN h.worksheetPdf IS NOT NULL THEN true ELSE false END,
+                h.submittedAt,
+                CASE WHEN h.submittedPdf IS NOT NULL THEN true ELSE false END)
+            FROM Homework h
+            WHERE h.student.id = :studentId
+            ORDER BY h.startDate DESC, h.createdAt DESC
+            """)
+    List<HomeworkSummary> summariesByStudentId(@Param("studentId") UUID studentId);
+
     Optional<Homework> findByIdAndStudentId(UUID id, UUID studentId);
 
     Optional<Homework> findFirstByStudentIdAndStartDateAndWorksheetPdfIsNullOrderByCreatedAtAsc(

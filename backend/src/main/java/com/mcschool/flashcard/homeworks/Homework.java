@@ -23,7 +23,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 @Table(name = "homeworks")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Homework {
+public class Homework implements HomeworkView {
 
     @Id
     private UUID id;
@@ -110,5 +110,10 @@ public class Homework {
 
     public boolean isSubmitted() {
         return submittedPdf != null && submittedPdf.length > 0 && submittedAt != null;
+    }
+
+    @Override
+    public UUID studentId() {
+        return student.getId();
     }
 }
