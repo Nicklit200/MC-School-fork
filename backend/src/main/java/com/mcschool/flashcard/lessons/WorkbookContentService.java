@@ -83,7 +83,7 @@ public class WorkbookContentService {
                 Do not put an unrelated exercise on a graph page. Preserve a readable, correctly scaled graph.
                 Daily homeworkMode still follows its separate single-page-per-day contract.
                 meta.durationMinutes must equal calendarDurationMinutes. Keep student and teacher answers strictly separate.
-                Math expressions use {"latex":"..."}; rich text uses {"type":"richText","content":[{"text":"..."},{"math":"..."}]}.
+                Math expressions use {"latex":"..."}. Write every fraction as \\frac{a}{b} (never a/b) and multiplication as \\cdot (never *). Rich text uses {"type":"richText","content":[{"text":"..."},{"math":"..."}]}.
                 Supported blocks: callout {label,text}, exercise {number,title,subtitle,rows:[{label,math,work:true}],writeLines},
                 example {label,text,expressions}, facts {given:[],find:[]}, graph {series:[{kind:linear,m:2,b:-1}],xRange:[-5,5],yRange:[-5,5]},
                 coordinateGrid, split {columns:["42%","58%"],left:[],right:[]}, grid {columns:2,children:[]}, stack/column/row {children:[]},
@@ -98,7 +98,9 @@ public class WorkbookContentService {
                 Do not generate homework, assignments, schedule mutations or publication instructions.
                 """;
         if (homework == null) {
-            instructions += "\nRenderer example (structure only, replace its topic, students and dates with the exact context):\n" + sample;
+            instructions += "\nRenderer example (structure only, replace its topic, students and dates with the exact context)."
+                    + " Its math uses old token arrays such as [\"3/8\",\"+\",\"2/8\"]; do NOT copy that slash notation into LaTeX:"
+                    + " write {\"latex\":\"\\\\frac{3}{8}+\\\\frac{2}{8}\"} instead.\n" + sample;
         }
         if(homework!=null) {
             // Do not maintain an independent simplified homework generator.
