@@ -128,17 +128,12 @@ describe('lesson workspace',()=>{
     expect(screen.getByRole('article')).toHaveTextContent('Berechne');
     expect(screen.getByText('Ученик')).toBeInTheDocument();
     expect(screen.getByText('Правильно')).toBeInTheDocument();
-    expect(await screen.findByRole('button',{name:'Мелисса'})).toBeInTheDocument();
-    expect(screen.getByRole('progressbar',{name:'Сданная домашняя работа, всего'})).toHaveAttribute('aria-valuenow','79');
-    expect(screen.getByRole('progressbar',{name:'Домашка: Мелисса'})).toHaveAttribute('aria-valuenow','71');
-    // The name and the short button in the bottom row both open her calendar.
-    expect(screen.getByRole('button',{name:'Календарь: София'})).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button',{name:'Мелисса'}));
-    expect(await screen.findByRole('heading',{name:'Календарь: Мелисса',hidden:true})).toBeInTheDocument();
-    expect(api.homeworks.listForStudent).toHaveBeenCalledWith('melissa');
-    expect(screen.getByRole('progressbar',{name:'Домашка: София'})).toHaveAttribute('aria-valuenow','86');
-    expect(screen.getByText('11/14 · 79%')).toBeInTheDocument();
-    expect(screen.getByText('С прошлого урока (29.10–05.11)')).toBeInTheDocument();
+    // One pill per pupil of the lesson switches the statistics shown.
+    const melissa = await screen.findByRole('button',{name:'Мелисса'});
+    expect(melissa).toHaveAttribute('aria-pressed','true');
+    fireEvent.click(screen.getByRole('button',{name:'София'}));
+    expect(screen.getByRole('button',{name:'София'})).toHaveAttribute('aria-pressed','true');
+    expect(screen.getByRole('button',{name:'Мелисса'})).toHaveAttribute('aria-pressed','false');
     expect(screen.getByText('Главных ошибок для разбора: 1')).toBeInTheDocument();
     expect(screen.getByText('Только основные подтверждённые примеры, не общее число всех ошибок.')).toBeInTheDocument();
     expect(screen.getAllByText('София').length).toBeGreaterThan(0);

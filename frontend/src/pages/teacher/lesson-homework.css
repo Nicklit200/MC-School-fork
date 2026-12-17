@@ -1,0 +1,13 @@
+/* Pupil statistics on the lesson page: the overview without its own height, pupils instead of months. */
+.skills-ov.skills-ov--lesson { height:auto; min-height:0; }
+.skills-ov--lesson .skills-ov__grid { flex:none; }
+.skills-ov--lesson .skills-ov__calendar { max-height:none; }
+.skills-ov--lesson .skills-ov__peek-pages { height:260px; flex:none; min-height:0; }
+.skills-ov--lesson .skills-ov__peek-pages img { max-height:100%; width:auto; max-width:100%; margin:0 auto; object-fit:contain; }
+.skills-ov__pupils { overflow-x:auto; max-width:100%; }
+
+.lesson-stats { display:flex; flex-direction:column; gap:12px; min-width:0; }
+/* A narrower calendar column, so the statistics and the lesson's cards get the room. */
+@media (min-width:1000px) { .skills-ov--lesson .skills-ov__grid { grid-template-columns:minmax(0,1fr) 312px; } }
+.skills-ov--lesson .skills-ov__calendar { padding:12px 12px 10px; }
+.skills-ov--lesson .skills-ov__peek-pages { height:240px; }

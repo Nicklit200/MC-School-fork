@@ -1,0 +1,126 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api, request, requestBlob } from '../../api/client';
+import type { Homework } from '../../api/types';
+import { dayKey, homeworkMark, monthCalendar } from './skillsOverview';
+import './skills-overview.css';
+
+const HOMEWORK_LABEL = {
+  onTime: ['домашка сдана вовремя', 'Hausaufgabe pünktlich'],
+  late: ['домашка сдана не вовремя', 'Hausaufgabe zu spät abgegeben'],
+  missed: ['домашка не сдана', 'Hausaufgabe nicht abgegeben'],
+  pending: ['домашка задана, срок ещё не вышел', 'Hausaufgabe offen, Frist läuft'],
+} as const;
+
+/**
+ * One pupil's homework month: lesson days are ringed, homework days coloured by how they were handed in.
+ * Tapping a day shows that homework's pages under the calendar (the pupil's handed-in pages when there are any).
+ */
+export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de }: {
+  month: string; lessonStarts: string[]; homeworks: Homework[]; studentId: string | null; de: boolean;
+}) {
+  const t = (ru: string, german: string) => de ? german : ru;
+  const navigate = useNavigate();
+  const [homeworkId, setHomeworkId] = useState<string | null>(null);
+  // The homework under the calendar: the tapped day, else the latest one of the month that has started.
+  const monthHomeworks = homeworks.filter(hw => hw.startDate.slice(0, 7) === month)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const todayKey = dayKey(new Date());
+  const shownHomework = monthHomeworks.find(hw => hw.id === homeworkId)
+    ?? [...monthHomeworks].reverse().find(hw => hw.startDate.slice(0, 10) <= todayKey) ?? monthHomeworks[0] ?? null;
+  const shownHomeworkId = shownHomework?.id ?? null;
+  return <aside className="skills-ov__card skills-ov__calendar">
+    <div className="skills-ov__cal" role="table" aria-label={t('Уроки и домашка по дням', 'Unterricht und Hausaufgaben nach Tagen')}>
+      <div className="skills-ov__cal-week skills-ov__cal-week--head" role="row">
+        {(de ? ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']).map(name => <span key={name} role="columnheader">{name}</span>)}
+      </div>
+      {monthCalendar(month, lessonStarts, homeworks, new Date()).map((week, index) => <div key={index} className="skills-ov__cal-week" role="row">
+        {week.map((cell, at) => {
+          if (!cell) return <span key={at} role="cell" />;
+          const label = [String(cell.day), cell.lesson ? t('урок', 'Unterricht') : '', cell.homework ? HOMEWORK_LABEL[cell.homework][de ? 1 : 0] : ''].filter(Boolean).join(', ');
+          const inner = <b data-mark={cell.homework ?? undefined}>{cell.day}</b>;
+          return cell.homeworkId && studentId
+            ? <span key={at} role="cell"><button type="button" className="skills-ov__cal-day" data-lesson={cell.lesson || undefined} data-today={cell.today || undefined}
+                aria-label={`${label}. ${t('Показать домашку', 'Hausaufgabe zeigen')}`} title={label}
+                aria-pressed={cell.homeworkId === shownHomeworkId} onClick={() => setHomeworkId(cell.homeworkId)}>{inner}</button></span>
+            : <span key={at} role="cell" className="skills-ov__cal-day" data-lesson={cell.lesson || undefined} data-today={cell.today || undefined} aria-label={label}>{inner}</span>;
+        })}
+      </div>)}
+    </div>
+    {shownHomework && studentId
+      ? <HomeworkPeek key={shownHomework.id} homework={shownHomework} de={de}
+          onOpen={() => navigate(`/teacher/students/${studentId}/homeworks/${shownHomework.id}?section=preview`)} />
+      : <p className="skills-ov__peek-empty">{t('В этом месяце домашек нет.', 'In diesem Monat gibt es keine Hausaufgaben.')}</p>}
+  </aside>;
+}
+
+/**
+ * Page images of one homework, one page at a time with arrows to leaf through:
+ * the pupil's handed-in pages when there are any, else the worksheet. Each page loads when it is shown.
+ */
+function HomeworkPeek({ homework, de, onOpen }: { homework: Homework; de: boolean; onOpen: () => void }) {
+  const t = (ru: string, german: string) => de ? german : ru;
+  const [source, setSource] = useState<{ submission: boolean; first: number; count: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [at, setAt] = useState(0);
+  const [urls, setUrls] = useState<Record<number, string>>({});
+  useEffect(() => {
+    let alive = true;
+    const sheet = homework.worksheetPageCount ?? 0;
+    const find = async () => {
+      if (!homework.hasWorksheet || !sheet) return { submission: false, first: 0, count: 0 };
+      if (homework.submitted) {
+        const { pageCount } = await request<{ pageCount: number }>('GET', `/homeworks/${homework.id}/submission/page-count`);
+        const first = pageCount > sheet ? sheet : 0;
+        return { submission: true, first, count: Math.max(0, pageCount - first) };
+      }
+      return { submission: false, first: 0, count: sheet };
+    };
+    find().then(found => alive && setSource(found)).catch(() => alive && setFailed(true));
+    return () => { alive = false; };
+  }, [homework.id, homework.hasWorksheet, homework.submitted, homework.worksheetPageCount]);
+
+  useEffect(() => {
+    if (!source || at >= source.count || urls[at]) return;
+    let alive = true;
+    const index = source.first + at;
+    (source.submission ? requestBlob(`/homeworks/${homework.id}/submission/pages/${index}`) : api.homeworks.worksheetPage(homework.id, index))
+      .then(blob => { if (alive) setUrls(old => ({ ...old, [at]: URL.createObjectURL(blob) })); })
+      .catch(() => alive && setFailed(true));
+    return () => { alive = false; };
+  }, [source, at, urls, homework.id]);
+  useEffect(() => () => { Object.values(urls).forEach(url => URL.revokeObjectURL(url)); }, [homework.id]);
+
+  const count = source?.count ?? 0;
+  const mark = homeworkMark(homework);
+  const state = homework.submitted
+    ? (homework.submittedLate ? t('сдана не вовремя', 'zu spät abgegeben') : t('сдана вовремя', 'pünktlich abgegeben'))
+    : homework.overdue ? t('не сдана', 'nicht abgegeben') : t('задана, срок ещё не вышел', 'offen, Frist läuft');
+  const date = new Date(`${homework.startDate.slice(0, 10)}T12:00:00`).toLocaleDateString(de ? 'de-DE' : 'ru-RU', { day: 'numeric', month: 'long' });
+  return <section className="skills-ov__peek" aria-label={t('Домашка выбранного дня', 'Hausaufgabe des gewählten Tages')}>
+    <div className="skills-ov__peek-head">
+      <p><strong>{date}</strong><span data-mark={mark}>{state}</span></p>
+      <button type="button" onClick={onOpen}>{t('Открыть', 'Öffnen')}</button>
+    </div>
+    <div className="skills-ov__peek-score" title={t('Проверка ответов появится позже', 'Die Prüfung der Antworten kommt später')}>
+      <span>{t('Правильные ответы', 'Richtige Antworten')}</span>
+      <strong>—</strong>
+      <small>{homework.submitted ? t('скоро', 'bald') : t('ещё не сдана', 'noch nicht abgegeben')}</small>
+      <div className="skills-ov__bar-track"><div style={{ width: 0 }} /></div>
+    </div>
+    {count > 1 && <div className="skills-ov__pager">
+      <button type="button" aria-label={t('Предыдущая страница', 'Vorherige Seite')} disabled={at === 0} onClick={() => setAt(at - 1)}>‹</button>
+      <span>{t(`Страница ${at + 1} из ${count}`, `Seite ${at + 1} von ${count}`)}</span>
+      <button type="button" aria-label={t('Следующая страница', 'Nächste Seite')} disabled={at >= count - 1} onClick={() => setAt(at + 1)}>›</button>
+    </div>}
+    <div className="skills-ov__peek-pages">
+      {failed ? <p>{t('Не удалось загрузить страницы.', 'Seiten konnten nicht geladen werden.')}</p>
+        : source == null ? <p>{t('Загружаем…', 'Laden…')}</p>
+        : count === 0 ? <p>{homework.totalCards > 0
+            ? t(`В этой домашке только карточки: ${homework.totalCards}.`, `Diese Hausaufgabe besteht nur aus Karten: ${homework.totalCards}.`)
+            : t('У этой домашки нет страниц для просмотра.', 'Diese Hausaufgabe hat keine Seiten zur Ansicht.')}</p>
+        : urls[at] ? <img src={urls[at]} alt={t(`Страница ${at + 1}`, `Seite ${at + 1}`)} />
+        : <p>{t('Загружаем…', 'Laden…')}</p>}
+    </div>
+  </section>;
+}

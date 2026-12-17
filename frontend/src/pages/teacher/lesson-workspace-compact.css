@@ -717,9 +717,8 @@
 @media (min-width:701px) {
   .teacher-shell .lesson-workspace--v2 .workspace-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; align-items:stretch; }
   .teacher-shell .lesson-workspace--v2 .workspace-columns > .workspace-info-grid { display:contents; }
-  .teacher-shell .lesson-workspace--v2 .workspace-homework-card { grid-column:1; grid-row:1; }
-  .teacher-shell .lesson-workspace--v2 .workspace-materials { grid-column:1; grid-row:2; width:auto; }
-  .teacher-shell .lesson-workspace--v2 .workspace-difficulties-card { grid-column:2; grid-row:1 / span 2; }
+  .teacher-shell .lesson-workspace--v2 .workspace-materials { grid-column:1; grid-row:1; width:auto; }
+  .teacher-shell .lesson-workspace--v2 .workspace-difficulties-card { grid-column:2; grid-row:1; min-height:300px; }
   .teacher-shell .lesson-workspace--v2 .workspace-columns > .workspace-info-grid > :not(.workspace-homework-card):not(.workspace-difficulties-card) { grid-column:1; }
 }
 .teacher-shell .lesson-workspace--v2 .morning-difficulties-overview { padding:0; border:0; background:none; }
@@ -749,3 +748,9 @@
 @media (max-width: 700px) {
   .teacher-shell .lesson-workspace--v2 .workbooks-row { grid-template-columns:minmax(90px, 140px) 1fr auto; }
 }
+/* Pupil statistics across the whole width above workbooks and problems. */
+.teacher-shell .lesson-workspace--v2 .workspace-stats { margin-bottom:12px; }
+.teacher-shell .lesson-workspace--v2 .workspace-stats .skills-ov__bar .skills-ov__actions { margin-left:auto; }
+/* Under the chart, inside the statistics: workbooks and problems side by side. */
+.teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-columns { margin:0; }
+.teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-card { border-radius:18px; box-shadow:var(--ov-shadow); border:0; }
