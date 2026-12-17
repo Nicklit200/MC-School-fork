@@ -21,6 +21,7 @@ import { CompletedLessonReportDialog } from './CompletedLessonReportDialog';
 import { useI18n } from '../../i18n/I18nContext';
 import { toErrorMessage } from '../../lib/errors';
 import { WorkbookGeneratorButton } from './WorkbookGeneratorButton';
+import { usePhoneLayout } from './usePhoneLayout';
 import './lesson-workspace-compact.css';
 
 type Kind = 'workbook' | 'answers' | 'transcript';
@@ -54,6 +55,10 @@ export function LessonWorkspacePage() {
   const [cardsRequest, setCardsRequest] = useState(0);
   const [workbooksKey, setWorkbooksKey] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
+  const phone = usePhoneLayout();
+  // On a phone the top line keeps only back, pupils and ⋯: these hidden buttons are pressed from the menu.
+  const generatorRef = useRef<HTMLDivElement>(null);
+  const startRef = useRef<HTMLDivElement>(null);
   const generation = useRef(0);
   useEffect(() => {
     if (searchParams.get('reviewHomework') !== '1') return;
@@ -240,13 +245,16 @@ export function LessonWorkspacePage() {
       <div className="teacher-page-heading"><h1>{lesson?.title || (de ? 'Unterricht' : 'Урок')}</h1><p>{newPage && lesson ? `${when} · ${de ? 'Online' : 'Онлайн'} · ${minutes} ${de ? 'Minuten' : 'минут'}` : when}</p></div>
       {newPage && <div className="lesson-topbar__pupils" ref={setPupilSlot} />}
       {prep && newPage && <button type="button" className="btn btn--secondary lesson-topbar__homework" onClick={() => homeworkDialog.current?.showModal()}>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</button>}
-      {newPage && <WorkbookGeneratorButton eventId={eventId} de={de} onReady={() => setWorkbooksKey(k => k + 1)}
-        onStarted={() => setWorkbooksKey(k => k + 1)} />}
-      {newPage && <div className="workspace-heading-start">{startButton}</div>}
+      {newPage && <div className="lesson-topbar__generator" ref={generatorRef}><WorkbookGeneratorButton eventId={eventId} de={de} onReady={() => setWorkbooksKey(k => k + 1)}
+        onStarted={() => setWorkbooksKey(k => k + 1)} /></div>}
+      {newPage && <div className="workspace-heading-start" ref={startRef}>{startButton}</div>}
       {prep && newPage && <div className="workspace-more" ref={menuRef}>
         <button type="button" className="teacher-more-btn" aria-label={de ? 'Weitere Aktionen' : 'Ещё действия'} title={de ? 'Mehr' : 'Ещё'}
           aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}>⋯</button>
         {menuOpen && <div className="workspace-more__menu" role="menu">
+          {phone && startButton && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); startRef.current?.querySelector<HTMLElement>('a, button')?.click(); }}>{de ? 'Unterricht starten' : 'Начать урок'}</button>}
+          {phone && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); generatorRef.current?.querySelector<HTMLButtonElement>('.workbook-generator > button')?.click(); }}>{de ? 'Arbeitshefte erstellen' : 'Сгенерировать тетради'}</button>}
+          {phone && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); homeworkDialog.current?.showModal(); }}>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</button>}
           <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setAddPupilRequest(value => value + 1); }}>{de ? 'Schüler hinzufügen' : 'Добавить ученика'}</button>
           <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setCardsRequest(value => value + 1); }}>{de ? 'Karten aufgeben' : 'Задать карточки'}</button>
           <button type="button" role="menuitem" disabled={busy || !(prep.transcriptFilename || (prep.sonioxTranscriptText || prep.transcriptText || '').trim())} onClick={() => { setMenuOpen(false); openTranscript(); }}>{de ? 'Transkription der Stunde' : 'Транскрипция урока'}</button>
