@@ -96,7 +96,7 @@ export function NotebookCameraPanel({ eventId, classId, currentUserId, isTeacher
   useEffect(() => {
     if (!isTeacher || providedStudents) return;
     let active = true;
-    void Promise.all([api.lessons.groupLessons(), api.students.list()]).then(async ([lessons, allStudents]) => {
+    void Promise.all([api.lessons.savedGroupLessons(), api.students.list()]).then(async ([lessons, allStudents]) => {
       const lesson = lessons.find(item => item.eventId === eventId);
       if (!lesson) return;
       const ids = new Set([...(lesson.participantStudentIds ?? []), ...(lesson.studentId ? [lesson.studentId] : [])]);

@@ -12,7 +12,7 @@ export function GroupLessonHistoryPage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.groups.get(groupId), api.lessons.groupLessons()])
+    Promise.all([api.groups.get(groupId), api.lessons.savedGroupLessons()])
       .then(([groupPayload, allLessons]) => {
         if (cancelled) return;
         setGroup(groupPayload);

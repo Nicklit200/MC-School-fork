@@ -62,7 +62,7 @@ export function GroupDetailPage() {
       try {
         const [payload, lessons] = await Promise.all([
           api.groups.get(groupId!),
-          api.lessons.groupLessons().catch(() => [] as GroupLesson[]),
+          api.lessons.savedGroupLessons().catch(() => [] as GroupLesson[]),
         ]);
         if (cancelled) return;
         setGroup(payload);

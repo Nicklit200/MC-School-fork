@@ -1,3 +1,4 @@
+import { OverviewSkeleton } from '../../components/Skeleton';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, request, requestBlob } from '../../api/client';
@@ -54,7 +55,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
   const [studentId, setStudentId] = useState<string>(() => fixedStudentId ?? sessionStorage.getItem(STUDENT_KEY) ?? '');
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
   const year = useMemo(() => schoolYearMonths(new Date()), []);
   const [month, setMonth] = useState(year.current);
   const [lessonId, setLessonId] = useState<string | null>(null);
@@ -111,7 +112,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
         `${base}/students/${student.id}/monthly-curricula?schoolYearStart=${year.schoolYearStart}`)
         .catch(() => ({ months: [] as MonthPlan[] })),
       request<ServerLessonPoint[]>('GET', `/skill-boards/students/${student.id}/lesson-progress`).catch(() => null),
-      api.lessons.groupLessons().then(events => events
+      api.lessons.savedGroupLessons().then(events => events
         .filter(event => event.studentId === student.id || (event.participantStudentIds ?? []).includes(student.id))
         .map(event => event.startsAt)).catch(() => [] as string[]),
     ]).then(([board, snapshot, history, homeworks, plan, timeline, lessonStarts]) => {
@@ -218,7 +219,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
         ? t('У ученика не указан класс. Укажите класс в профиле ученика.', 'Für den Schüler ist keine Klasse angegeben.')
         : t(`Для ${student.grade} класса нет карты навыков.`, `Für Klasse ${student.grade} gibt es keine Kompetenzkarte.`)}
     </p>}
-    {loading && !view && <p className="skills-ov__note">{t('Загрузка…', 'Lädt…')}</p>}
+    {!error && !view && !(students && (students.length === 0 || (student && !boardId))) && <OverviewSkeleton label={t('Загрузка…', 'Lädt…')} />}
 
     {view && <div className="skills-ov__grid">
       <div className="skills-ov__main">
