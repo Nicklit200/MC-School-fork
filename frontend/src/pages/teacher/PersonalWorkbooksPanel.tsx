@@ -1,6 +1,6 @@
 import { useLessonPdf } from './useLessonPdf';
 import { TeacherIcon } from '../../components/TeacherIcon';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { lessonPreparationApi, type PersonalWorkbooks } from '../../api/lessonPreparation';
 import { useI18n } from '../../i18n/I18nContext';
 import { api } from '../../api/client';
@@ -200,12 +200,22 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
         : progress.rows[student.studentId] && ['QUEUED', 'RUNNING', 'FAILED', 'SKIPPED'].includes(progress.rows[student.studentId].state)
           ? <WorkbookProgressLine row={progress.rows[student.studentId]} de={de} />
           : <span className="workbooks-none">{de ? 'keine Datei' : 'нет файла'}</span>}
-      <label className="btn btn--secondary">{student.hasWorkbook ? (de ? 'Ersetzen' : 'Заменить') : (de ? 'Hinzufügen' : 'Добавить')}
-        <input type="file" accept="application/pdf,.pdf" hidden disabled={busy !== null}
-          aria-label={`${de ? 'Arbeitsblatt für' : 'Лист для'} ${student.studentName}`}
-          onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void upload(student.studentId, file, 'workbook'); }} />
-      </label>
     </div></div>;
+
+  // ⋯ at the end of a pupil's row: replace the PDF, or take the pupil out of this lesson only.
+  const rowMenu = (student: { studentId: string; studentName: string; hasWorkbook?: boolean }, canRemove: boolean, withFile: boolean) =>
+    <RowMenu de={de} label={student.studentName}>
+      {close => <>
+        {withFile && <label role="menuitem" className={busy !== null ? 'is-disabled' : undefined}>
+          {student.hasWorkbook ? (de ? 'Dokument ersetzen' : 'Заменить документ') : (de ? 'Dokument hinzufügen' : 'Добавить документ')}
+          <input type="file" accept="application/pdf,.pdf" hidden disabled={busy !== null}
+            aria-label={`${de ? 'Arbeitsblatt für' : 'Лист для'} ${student.studentName}`}
+            onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; close(); if (file) void upload(student.studentId, file, 'workbook'); }} />
+        </label>}
+        {canRemove && <RemoveLessonParticipantButton asMenuItem studentName={student.studentName} de={de} disabled={editingRoster || busy !== null}
+          onRemove={() => editParticipants(() => api.lessons.removeParticipant(eventId, student.studentId))}/>}
+      </>}
+    </RowMenu>;
 
 
   return <section className={compact ? 'workspace-personal workspace-personal--rows' : 'workspace-personal'} aria-label={de ? 'Persönliche Arbeitshefte' : 'Личные рабочие тетради'}>
@@ -244,9 +254,7 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
     {compact && value?.enabled && value.students.map(student => <div className="workbooks-row" role="row" key={student.studentId}>
       <div className="workbooks-who" role="rowheader"><strong>{student.studentName}</strong></div>
       {cell(student)}
-      <div className="workbooks-remove">{lesson && editable && rosterLoaded && chosen.has(student.studentId) && <RemoveLessonParticipantButton
-          studentName={student.studentName} de={de} disabled={editingRoster || busy !== null}
-          onRemove={() => editParticipants(() => api.lessons.removeParticipant(eventId, student.studentId))}/>}</div>
+      <div className="workbooks-remove">{rowMenu(student, Boolean(lesson && editable && rosterLoaded && chosen.has(student.studentId)), true)}</div>
     </div>)}
     {!compact && value?.enabled && <>
       {!value.students.length && <p className="muted">{de ? 'Diesem Unterricht sind noch keine Schüler zugeordnet.' : 'К этому уроку ещё не привязаны ученики.'}</p>}
@@ -275,8 +283,7 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
     {compact && lesson && !value?.enabled && rosterLoaded && roster.map(student => <div className="workbooks-row" role="row" key={student.studentId}>
       <div className="workbooks-who" role="rowheader"><strong>{student.studentName}</strong></div>
       <div role="cell" />
-      <div className="workbooks-remove">{editable && <RemoveLessonParticipantButton studentName={student.studentName} de={de} disabled={editingRoster}
-          onRemove={() => editParticipants(() => api.lessons.removeParticipant(eventId, student.studentId))}/>}</div>
+      <div className="workbooks-remove">{editable && rowMenu(student, true, false)}</div>
     </div>)}
     {!compact && lesson && !value?.enabled && rosterLoaded && <div className="workspace-pupils">
       {roster.map(student => <section key={student.studentId} className="workspace-pupil-card"
@@ -333,4 +340,23 @@ export function PersonalWorkbooksPanel({ eventId, lesson, lessons = [], students
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert" style={{ color: '#b91c1c' }}>{error}</p>}
   </section>;
+}
+
+/** A small ⋯ menu that closes on an outside click or Escape. Clicks inside (and in its confirm dialog) keep it open. */
+function RowMenu({ de, label, children }: { de: boolean; label: string; children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: MouseEvent) => { if (box.current && !box.current.contains(event.target as Node)) setOpen(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.querySelector('[role=alertdialog]')) setOpen(false); };
+    document.addEventListener('mousedown', outside);
+    window.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('mousedown', outside); window.removeEventListener('keydown', escape); };
+  }, [open]);
+  return <div className="workbooks-menu" ref={box}>
+    <button type="button" className="workbooks-menu__btn" aria-haspopup="menu" aria-expanded={open}
+      aria-label={de ? `Aktionen für ${label}` : `Действия для ${label}`} onClick={() => setOpen(value => !value)}>⋯</button>
+    {open && <div className="workbooks-menu__list" role="menu">{children(() => setOpen(false))}</div>}
+  </div>;
 }
