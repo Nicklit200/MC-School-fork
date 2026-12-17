@@ -308,8 +308,10 @@ public class LessonPdfDraftService {
         if (notesEnabled && pageSolutions == null)
             throw new IllegalStateException("Page solutions service is unavailable");
         var notes = notesEnabled ? readPageSolutions(draft) : List.<WorkbookPageSolutionService.PageSolution>of();
+        // Pilot accounts: solutions go to the answers panel, no separate answers PDF is attached.
         preparationService.prepareMaterials(teacher, draft.eventId(), null,
-                draft.workbookName(), draft.workbook(), draft.answersName(), draft.answers());
+                draft.workbookName(), draft.workbook(),
+                notesEnabled ? null : draft.answersName(), notesEnabled ? null : draft.answers());
         if (!notes.isEmpty()) {
             var stored = pageSolutions.save(teacher,draft.eventId(),new WorkbookPageSolutionService.SaveRequest(null,notes));
             if (!stored.pages().containsAll(notes))
@@ -322,9 +324,11 @@ public class LessonPdfDraftService {
 
     private Map<String,Object> publicationResult(AuthenticatedUser teacher, Draft draft, boolean alreadyPublished) {
         LessonPreparationResponse saved = preparationService.read(teacher, draft.eventId());
-        if (!draft.eventId().equals(saved.eventId()) || !saved.hasWorkbook() || !saved.hasAnswers()
-                || !draft.workbookName().equals(saved.workbookFilename()) || !draft.answersName().equals(saved.answersFilename())
-                || saved.workbookSizeBytes() != draft.workbook().length || saved.answersSizeBytes() != draft.answers().length)
+        boolean studentOnly = WorkbookPageSolutionService.enabledFor(teacher.id());
+        if (!draft.eventId().equals(saved.eventId()) || !saved.hasWorkbook()
+                || !draft.workbookName().equals(saved.workbookFilename()) || saved.workbookSizeBytes() != draft.workbook().length
+                || (!studentOnly && (!saved.hasAnswers() || !draft.answersName().equals(saved.answersFilename())
+                    || saved.answersSizeBytes() != draft.answers().length)))
             throw new IllegalStateException("Lesson readback did not confirm the exact approved PDF slots, filenames and sizes");
         Map<String,Object> result = new LinkedHashMap<>();
         result.put("success", true);
@@ -335,6 +339,7 @@ public class LessonPdfDraftService {
         result.put("answersFilename", saved.answersFilename());
         result.put("hasWorkbook", saved.hasWorkbook());
         result.put("hasAnswers", saved.hasAnswers());
+        result.put("answersPdfAttached", !studentOnly);
         result.put("alreadyPublished", alreadyPublished);
         result.put("published", true);
         if (WorkbookPageSolutionService.enabledFor(teacher.id())) {

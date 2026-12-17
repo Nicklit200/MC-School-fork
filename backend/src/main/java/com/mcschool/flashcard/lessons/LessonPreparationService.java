@@ -24,6 +24,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class LessonPreparationService {
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) { this.events = events; }
+
+    private void attached(java.util.UUID teacherId, String eventId, java.util.UUID studentId) {
+        if (events != null) events.publishEvent(new WorkbookAutoSolutionService.WorkbookAttached(teacherId, eventId, studentId));
+    }
+
     private static final String ANSWERS_COMPAT_PREFIX = "__answers__:";
     private static final String ANSWERS_UPLOAD_HINT = "Prefer prepare_lesson with answersFile for a PDF created or attached in ChatGPT. Do NOT upload to Google Drive as an intermediate step. Legacy answersBase64 and driveAnswersFileId remain supported; use Drive only when the source already lives there. Refresh the MCH3 connection if the file fields are missing.";
 
@@ -97,6 +106,7 @@ public class LessonPreparationService {
             preparation.attachWorkbook(storedFilename, pdf);
         }
         LessonPreparation saved = repository.saveAndFlush(preparation);
+        if (!answersCompatibility) attached(teacher.id(), eventId, null);
         // Live classroom uploads must respond immediately after database persistence.
         // Drive archiving is available separately via the explicit archive endpoint;
         // do not block the upload HTTP request on remote Drive calls.
@@ -224,7 +234,10 @@ public class LessonPreparationService {
                     legacyAnswers ? cleanAnswersFilename(workbookFilename) : workbookFilename,
                     legacyAnswers ? "lesson-answers.pdf" : "lesson-workbook.pdf");
             if (legacyAnswers) preparation.attachAnswers(filename, workbookPdf);
-            else preparation.attachWorkbook(filename, workbookPdf);
+            else {
+                preparation.attachWorkbook(filename, workbookPdf);
+                attached(teacher.id(), eventId, null);
+            }
         }
         if (answersPdf != null) {
             preparation.attachAnswers(LessonPdfUpload.filename(answersFilename, "lesson-answers.pdf"), answersPdf);

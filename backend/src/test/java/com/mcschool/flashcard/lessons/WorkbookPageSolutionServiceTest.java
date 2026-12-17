@@ -21,10 +21,13 @@ class WorkbookPageSolutionServiceTest {
         return new WorkbookPageSolutionService.PageSolution(n, text);
     }
 
+    @org.junit.jupiter.api.BeforeEach
+    void withoutFeatureTable() { WorkbookPageSolutionService.useFeatures(null); }
+
     @Test void onlyTheOwnerAccountMayUseIt() {
         var other = new AuthenticatedUser(UUID.randomUUID(), "t@example.test", Role.TEACHER);
         assertThatThrownBy(() -> service.save(other, "event", new WorkbookPageSolutionService.SaveRequest(null, List.of(page(1, "x")))))
-                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("owner");
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("not enabled for this teacher");
         assertThatThrownBy(() -> service.get(other, "event", null)).isInstanceOf(ResponseStatusException.class);
         assertThat(service.forLesson(other.id(), "event", UUID.randomUUID())).isEmpty();
         assertThat(WorkbookPageSolutionService.enabledFor(AiLessonPilotService.PILOT_TEACHER_ID)).isTrue();

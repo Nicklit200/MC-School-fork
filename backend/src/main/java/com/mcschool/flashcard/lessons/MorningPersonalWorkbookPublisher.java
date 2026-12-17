@@ -13,6 +13,15 @@ import org.springframework.transaction.annotation.Transactional;
 /** Only automatic personal publication. Both insert-only slots and the job state are atomic. */
 @Service
 public class MorningPersonalWorkbookPublisher {
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) { this.events = events; }
+
+    private void attached(java.util.UUID teacherId, String eventId, java.util.UUID studentId) {
+        if (events != null) events.publishEvent(new WorkbookAutoSolutionService.WorkbookAttached(teacherId, eventId, studentId));
+    }
+
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(MorningPersonalWorkbookPublisher.class);
     private final JdbcTemplate db;
     private final LessonHistoryRepository history;
@@ -72,7 +81,9 @@ public class MorningPersonalWorkbookPublisher {
             VALUES (?,?,?,?,?,?,0) ON CONFLICT (teacher_id,event_id,student_id) DO NOTHING
             """, UUID.randomUUID(), teacher.id(), eventId, studentId, workbook.filename(), workbook.bytes());
         if (pupil != 1) return false;
-        int key = db.update("""
+        // Pilot accounts get the solutions in the answers panel instead of a separate answers PDF.
+        boolean studentOnly = WorkbookPageSolutionService.enabledFor(teacher.id());
+        int key = studentOnly ? 1 : db.update("""
             INSERT INTO personal_lesson_answers(id,teacher_id,event_id,student_id,filename,answers_pdf,version)
             VALUES (?,?,?,?,?,?,0) ON CONFLICT (teacher_id,event_id,student_id) DO NOTHING
             """, UUID.randomUUID(), teacher.id(), eventId, studentId, answers.filename(), answers.bytes());
@@ -83,8 +94,9 @@ public class MorningPersonalWorkbookPublisher {
             WHERE teacher_id=? AND event_id=? AND student_id=? AND claim_id=? AND state='RUNNING'
             """, draftId, teacher.id(), eventId, studentId, claim) != 1)
             throw new IllegalStateException("MORNING_JOB_CLAIM_LOST");
+        attached(teacher.id(), eventId, studentId);
         // The page-by-page solutions shown beside the pupil's workbook, as for connector publications.
-        if (pageSolutions != null && WorkbookPageSolutionService.enabledFor(teacher.id())) {
+        if (pageSolutions != null && studentOnly) {
             try {
                 pageSolutions.writePersonalCurrent(teacher.id(), eventId, studentId, drafts.pageSolutionsForDraft(teacher, draftId));
             } catch (RuntimeException ex) {
