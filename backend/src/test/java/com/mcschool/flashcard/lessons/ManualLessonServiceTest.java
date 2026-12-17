@@ -128,7 +128,7 @@ class ManualLessonServiceTest {
         when(users.findById(next.getId())).thenReturn(Optional.of(next));
         GroupLessonResponse lesson = service.create(caller, request(null, previous.getId()));
         LessonHistoryEntry entry = LessonHistoryEntry.create(teacher, lesson);
-        when(history.findByTeacherIdAndEventId(teacher.getId(), lesson.eventId())).thenReturn(Optional.of(entry));
+        when(history.findLockedByTeacherIdAndEventId(teacher.getId(), lesson.eventId())).thenReturn(Optional.of(entry));
         service.bindStudent(caller, lesson.eventId(), next.getId());
         assertThat(entry.toResponse().studentId()).isEqualTo(next.getId());
         assertThat(entry.toResponse().participantStudentIds()).containsExactly(next.getId());

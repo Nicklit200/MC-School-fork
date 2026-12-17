@@ -72,6 +72,8 @@ class PostLessonHomeworkSafeTrialTest {
         when(student.getStatus()).thenReturn(UserStatus.ACTIVE);
         when(student.getTeacher()).thenReturn(mock(User.class));
         when(student.getTeacher().getId()).thenReturn(teacherId);
+        User canonicalOwner = student.getTeacher();
+        when(room.getTeacher()).thenReturn(canonicalOwner);
         jobs = new PostLessonHomeworkJobService(jdbc,transactions,new ObjectMapper(),access,
                 members,users,homeworks,publisher,preparations,lessonPreparation,transcripts,plans,prompts,generator,push,pilot);
     }

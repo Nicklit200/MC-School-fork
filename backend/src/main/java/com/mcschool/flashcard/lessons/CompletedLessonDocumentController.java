@@ -55,6 +55,7 @@ public class CompletedLessonDocumentController {
             teacher.id(), eventId);
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public DocumentInfo save(@AuthenticationPrincipal AuthenticatedUser teacher,
                              @PathVariable String eventId,
@@ -64,16 +65,6 @@ public class CompletedLessonDocumentController {
         if (!boardId.equals("board-1") && PersonalBoard.ownerOf(boardId).isEmpty())
             throw new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.BAD_REQUEST, "Invalid board");
-        var onlineClass = classAccess.requireHost(teacher, classId);
-        if (!eventId.equals(onlineClass.getEventId())) throw new com.mcschool.flashcard.common.ResourceNotFoundException("Lesson not found");
-        var canonicalTeacher = onlineClass.getTeacher();
-        teacher = new AuthenticatedUser(canonicalTeacher.getId(),null,com.mcschool.flashcard.users.Role.TEACHER);
-        if (PersonalBoard.isWorkbook(boardId)) {
-            if (!eventId.equals(onlineClass.getEventId()) || !personalWorkbooks.enabled(teacher))
-                throw new com.mcschool.flashcard.common.ResourceNotFoundException("Personal workbook not found");
-            personalWorkbooks.requireClassStudent(onlineClass, PersonalBoard.ownerOf(boardId).orElseThrow());
-        }
-        if (PersonalBoard.ownerOf(boardId).isPresent()) personalWorkbooks.requireClassStudent(onlineClass, PersonalBoard.ownerOf(boardId).orElseThrow());
         if (file.getSize() < 5 || file.getSize() > 25 * 1024 * 1024)
             throw new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.BAD_REQUEST, "PDF size out of range");
@@ -81,6 +72,27 @@ public class CompletedLessonDocumentController {
         if (bytes[0] != '%' || bytes[1] != 'P' || bytes[2] != 'D' || bytes[3] != 'F' || bytes[4] != '-')
             throw new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.BAD_REQUEST, "Expected PDF");
+        com.mcschool.flashcard.liveclasses.OnlineClass onlineClass;
+        try {
+            onlineClass = classAccess.requireHost(teacher, classId);
+        } catch (com.mcschool.flashcard.common.ResourceNotFoundException denied) {
+            if (PersonalBoard.ownerOf(boardId).isPresent()) throw denied;
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN, "Class does not belong to this lesson");
+        }
+        if (!eventId.equals(onlineClass.getEventId())) {
+            if (PersonalBoard.ownerOf(boardId).isPresent())
+                throw new com.mcschool.flashcard.common.ResourceNotFoundException("Lesson not found");
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN, "Class does not belong to this lesson");
+        }
+        var canonicalTeacher = onlineClass.getTeacher();
+        if (!teacher.id().equals(canonicalTeacher.getId()))
+            teacher = new AuthenticatedUser(canonicalTeacher.getId(),canonicalTeacher.getEmail(),com.mcschool.flashcard.users.Role.TEACHER);
+        if (PersonalBoard.isWorkbook(boardId) && !personalWorkbooks.enabled(teacher))
+            throw new com.mcschool.flashcard.common.ResourceNotFoundException("Personal workbook not found");
+        if (PersonalBoard.ownerOf(boardId).isPresent())
+            personalWorkbooks.requireClassStudent(onlineClass, PersonalBoard.ownerOf(boardId).orElseThrow());
         // Prevent saving another teacher's classroom or a foreign event.
         Integer owned = jdbc.queryForObject("""
             SELECT count(*) FROM online_classes WHERE id = ? AND teacher_id = ? AND event_id = ?

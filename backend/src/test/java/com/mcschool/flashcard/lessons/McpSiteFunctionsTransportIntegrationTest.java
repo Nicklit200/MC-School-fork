@@ -59,6 +59,7 @@ class McpSiteFunctionsTransportIntegrationTest {
     @Autowired private LessonPreparationRepository preparations;
     @Autowired private LessonHistoryRepository history;
     @Autowired private SubstitutionPreparationAccess substitutionAccess;
+    @Autowired private com.mcschool.flashcard.liveclasses.OnlineClassAccessService classAccess;
     @MockitoBean private McpOAuthService oauth;
     @MockitoBean private GoogleCalendarOAuthService googleOAuth;
     @MockitoBean private com.mcschool.flashcard.drive.GoogleDriveStructureService driveStructure;
@@ -161,6 +162,11 @@ class McpSiteFunctionsTransportIntegrationTest {
         assertThat(value(call("admin","execute_site_function",transfer))).isEqualTo(transferred);
         assertThat(jdbc.queryForObject("SELECT instructor_id FROM online_classes WHERE id=?",UUID.class,grant.classId())).isEqualTo(teacherB.getId());
         assertThat(jdbc.queryForObject("SELECT teacher_id FROM online_classes WHERE id=?",UUID.class,grant.classId())).isEqualTo(teacherA.getId());
+        var sourcePrincipal = new com.mcschool.flashcard.auth.AuthenticatedUser(teacherA.getId(),teacherA.getEmail(),teacherA.getRole());
+        var replacementPrincipal = new com.mcschool.flashcard.auth.AuthenticatedUser(teacherB.getId(),teacherB.getEmail(),teacherB.getRole());
+        assertThat(classAccess.requireHost(replacementPrincipal, grant.classId()).getId()).isEqualTo(grant.classId());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> classAccess.requireHost(sourcePrincipal,grant.classId()))
+                .isInstanceOf(com.mcschool.flashcard.common.ResourceNotFoundException.class);
         var assignments = value(call("teacher-b","read_site_function",Map.of(
                 "functionId","substitution_preparation.list","arguments",Map.of())));
         assertThat(assignments.get(0).path("pupils").get(0).path("studentId").asText()).isEqualTo(studentA.getId().toString());
@@ -189,6 +195,9 @@ class McpSiteFunctionsTransportIntegrationTest {
                 "idempotencyKey","replacement-test-revoke",
                 "arguments",Map.of("sourceTeacherId",teacherA.getId().toString(),"eventId","replacement"))));
         assertThat(jdbc.queryForObject("SELECT instructor_id FROM online_classes WHERE id=?",UUID.class,grant.classId())).isNull();
+        assertThat(classAccess.requireHost(sourcePrincipal,grant.classId()).getId()).isEqualTo(grant.classId());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> classAccess.requireHost(replacementPrincipal,grant.classId()))
+                .isInstanceOf(com.mcschool.flashcard.common.ResourceNotFoundException.class);
         rejected(call("teacher-b","read_site_function",transcript),404);
         assertThat(value(call("teacher-a","read_site_function",transcript)).path("page").path("text").asText())
                 .isEqualTo("Recorded fractions discussion");

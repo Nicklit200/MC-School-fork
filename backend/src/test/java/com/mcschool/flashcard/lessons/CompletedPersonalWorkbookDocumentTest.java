@@ -94,6 +94,7 @@ class CompletedPersonalWorkbookDocumentTest {
         savedRow("board-1");
         var result = controller.save(teacher, "event", room.getId(), "board-1", pdf());
         assertThat(result.boardId()).isEqualTo("board-1");
-        verifyNoInteractions(access, personal);
+        verify(access).requireHost(teacher, room.getId());
+        verifyNoInteractions(personal);
     }
 }
