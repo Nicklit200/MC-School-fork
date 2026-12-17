@@ -94,8 +94,13 @@ export function LessonWorkspacePage() {
       let current = lessonList.find(item => item.eventId === eventId) ?? null;
       let assignment: SubstitutionPreparation | null = null;
       if (!current) {
-        assignment = (await api.substitutionPreparation.list()).find(item=>item.eventId===eventId) ?? null;
-        if (!assignment || !assignment.pupils.length) throw new Error(de?'Unterricht nicht verfügbar.':'Урок недоступен. Возможно, срок замены истёк.');
+        // Only teachers have substitutions; for anyone else (e.g. an admin) the lookup
+        // must not break the page, which then opens as it always did.
+        assignment = (await api.substitutionPreparation.list().catch(() => [] as SubstitutionPreparation[]))
+          .find(item=>item.eventId===eventId && item.pupils.length > 0) ?? null;
+        if (!assignment && substitutionRoute) throw new Error(de?'Unterricht nicht verfügbar.':'Урок недоступен. Возможно, срок замены истёк.');
+      }
+      if (!current && assignment) {
         const item=assignment;
         current = {
           eventId:item.eventId,bindingKey:item.eventId,title:item.title,groupId:null,

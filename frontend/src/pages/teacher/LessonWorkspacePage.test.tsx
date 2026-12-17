@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, cleanup } from '@testing-library/react';
+import { fireEvent, render, screen, cleanup , waitFor} from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { I18nProvider } from '../../i18n/I18nContext';
 import { LessonWorkspacePage } from './LessonWorkspacePage';
@@ -53,6 +53,15 @@ describe('lesson workspace',()=>{
     fireEvent.change(screen.getByLabelText('Загрузить тетрадь'),{target:{files:[file]}});
     await screen.findByText('new.pdf');
     expect(lessonPreparationApi.uploadWorkbook).toHaveBeenCalledWith('lesson-1',file);
+  });
+
+  it('still opens a lesson outside the own schedule when the substitution lookup is refused (admin account)',async()=>{
+    vi.mocked(api.lessons.groupLessons).mockResolvedValue([]);
+    vi.mocked(api.substitutionPreparation.list).mockRejectedValue(Object.assign(new Error('Forbidden'),{status:403}));
+    mount();
+    await waitFor(()=>expect(lessonPreparationApi.get).toHaveBeenCalledWith('lesson-1'));
+    await waitFor(()=>expect(document.querySelector('.workspace-info-grid')).not.toBeNull());
+    expect(screen.queryByText(/Что-то пошло не так|Forbidden|Урок недоступен/)).not.toBeInTheDocument();
   });
 
   it('keeps assignment settings in a dialog and removes the retired panels',async()=>{
