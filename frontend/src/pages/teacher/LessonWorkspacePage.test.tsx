@@ -64,6 +64,15 @@ describe('lesson workspace',()=>{
     expect(screen.queryByText(/Что-то пошло не так|Forbidden|Урок недоступен/)).not.toBeInTheDocument();
   });
 
+  it('opens from the saved schedule when the live calendar refresh fails',async()=>{
+    vi.mocked(api.lessons.savedGroupLessons).mockResolvedValue([{eventId:'lesson-1',title:'Дроби',groupName:'Математика',startsAt:'2026-11-05T14:00:00Z',endsAt:'2026-11-05T15:00:00Z'}] as never);
+    vi.mocked(api.lessons.groupLessons).mockRejectedValue(new Error('Google calendar unavailable'));
+    mount();
+    await screen.findByRole('heading',{name:'Дроби'});
+    expect(api.lessons.groupLessons).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Что-то пошло не так/)).not.toBeInTheDocument();
+  });
+
   it('keeps assignment settings in a dialog and removes the retired panels',async()=>{
     mount();await screen.findByRole('heading',{name:'Дроби'});
     expect(screen.queryByText('AI пилот Николая')).not.toBeInTheDocument();

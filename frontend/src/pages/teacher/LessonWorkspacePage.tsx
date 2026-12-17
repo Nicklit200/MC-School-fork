@@ -5,7 +5,7 @@ import { LessonCardsPanel } from './LessonCardsPanel';
 import { TeacherIcon, type TeacherIconName } from '../../components/TeacherIcon';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom';
-import { api } from '../../api/client';
+import { api, ApiRequestError } from '../../api/client';
 import { completedLessonApi, lessonPreparationApi, type CompletedLessonDocument } from '../../api/lessonPreparation';
 import type { GroupLesson, LessonPreparation, StudentListItem, SubstitutionPreparation } from '../../api/types';
 import { StartOnlineClassButton } from '../../features/online-classes/StartOnlineClassButton';
@@ -90,7 +90,14 @@ export function LessonWorkspacePage() {
     const epoch = ++generation.current;
     setLoading(true); setError(''); setNotice(''); setPrep(null); setLesson(null); setLessons([]); setStudents([]); setDocuments([]); setSubstitution(null);
     async function load() {
-      const lessonList = substitutionRoute ? [] : await api.lessons.groupLessons();
+      // The saved schedule is enough to open a lesson; the live calendar refresh
+      // (Google sync) is only a fallback and must never break the page on its own.
+      let lessonList: GroupLesson[] = [];
+      if (!substitutionRoute) {
+        lessonList = await api.lessons.savedGroupLessons().catch(() => [] as GroupLesson[]);
+        if (!lessonList.some(item => item.eventId === eventId))
+          lessonList = await api.lessons.groupLessons().catch(() => lessonList);
+      }
       let current = lessonList.find(item => item.eventId === eventId) ?? null;
       let assignment: SubstitutionPreparation | null = null;
       if (!current) {
@@ -122,7 +129,12 @@ export function LessonWorkspacePage() {
         setPrep(preparation); setDocuments(docs);
       }
     }
-    void load().catch(e => { if (epoch === generation.current) setError(toErrorMessage(e, t)); })
+    void load().catch(e => {
+      if (epoch !== generation.current) return;
+      // Keep the friendly text, but add the server status so a screenshot tells what failed.
+      const status = e instanceof ApiRequestError ? ` (${e.status})` : '';
+      setError(toErrorMessage(e, t) + status);
+    })
       .finally(() => { if (epoch === generation.current) setLoading(false); });
     return () => { generation.current++; };
   }, [eventId, t, de, substitutionRoute]);
