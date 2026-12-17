@@ -18,7 +18,7 @@ const HOMEWORK_LABEL = {
  */
 /** One task of an AI-checked homework. */
 export interface HomeworkTaskCheck { number: string; topic: string; status: 'correct' | 'wrong' | 'missing' | 'unreadable'; studentAnswer: string; correctAnswer: string; note: string }
-export interface HomeworkCheck { homeworkId: string; state: 'RUNNING' | 'READY' | 'FAILED'; correct: number | null; total: number | null; tasks: HomeworkTaskCheck[] | null; checkedAt: string | null }
+export interface HomeworkCheck { homeworkId: string; state: 'RUNNING' | 'READY' | 'FAILED'; correct: number | null; total: number | null; tasks: HomeworkTaskCheck[] | null; checkedAt: string | null; source?: 'AI' | 'MANUAL' | null }
 export interface HomeworkChecks { enabled: boolean; checks: HomeworkCheck[] }
 
 /** The AI checks of one pupil's homework; switched off (and empty) when it cannot be loaded. */
@@ -94,6 +94,18 @@ function HomeworkPeek({ homework, de, onOpen, studentId, check: initialCheck, ch
       .then(result => setCheck({ ...result, tasks: null }))
       .catch(() => setCheckError(true));
   };
+  // Fallback to the AI: the teacher writes how many tasks were right by hand.
+  const [manual, setManual] = useState<{ correct: string; total: string } | null>(null);
+  const [manualError, setManualError] = useState(false);
+  const saveManual = () => {
+    if (!manual) return;
+    const correct = Number(manual.correct), total = Number(manual.total);
+    if (!Number.isInteger(correct) || !Number.isInteger(total) || total < 1 || correct < 0 || correct > total) { setManualError(true); return; }
+    setManualError(false);
+    request<HomeworkCheck>('PUT', `/homeworks/${homework.id}/check`, { correct, total })
+      .then(result => { setCheck(result); setManual(null); })
+      .catch(() => setManualError(true));
+  };
   const percent = check?.state === 'READY' && check.total ? Math.round((check.correct ?? 0) / check.total * 100) : null;
   const [source, setSource] = useState<{ submission: boolean; first: number; count: number } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -147,6 +159,18 @@ function HomeworkPeek({ homework, de, onOpen, studentId, check: initialCheck, ch
         : <button type="button" className="skills-ov__check-btn" onClick={runCheck}>
             {checkError ? t('Ошибка, ещё раз', 'Fehler, erneut') : check?.state === 'FAILED' ? t('Не вышло, проверить ещё раз', 'Erneut prüfen') : t('Проверить ИИ', 'Mit KI prüfen')}</button>}</small>
       <div className="skills-ov__bar-track"><div style={{ width: `${percent ?? 0}%` }} /></div>
+      {checksEnabled && homework.submitted && check?.state !== 'RUNNING' && (manual
+        ? <form className="skills-ov__manual" onSubmit={event => { event.preventDefault(); saveManual(); }}>
+            <input aria-label={t('Верно', 'Richtig')} inputMode="numeric" value={manual.correct} onChange={event => setManual({ ...manual, correct: event.target.value })} />
+            <span>{t('из', 'von')}</span>
+            <input aria-label={t('Всего заданий', 'Aufgaben gesamt')} inputMode="numeric" value={manual.total} onChange={event => setManual({ ...manual, total: event.target.value })} />
+            <button type="submit">{t('Сохранить', 'Speichern')}</button>
+            <button type="button" onClick={() => { setManual(null); setManualError(false); }}>{t('Отмена', 'Abbrechen')}</button>
+            {manualError && <em>{t('Проверьте числа', 'Zahlen prüfen')}</em>}
+          </form>
+        : <button type="button" className="skills-ov__manual-open"
+            onClick={() => setManual({ correct: check?.correct != null ? String(check.correct) : '', total: check?.total ? String(check.total) : '' })}>
+            {check?.source === 'MANUAL' ? t('Вписано вручную · изменить', 'Von Hand · ändern') : t('Вписать вручную', 'Von Hand eintragen')}</button>)}
     </div>
     {count > 1 && <div className="skills-ov__pager">
       <button type="button" aria-label={t('Предыдущая страница', 'Vorherige Seite')} disabled={at === 0} onClick={() => setAt(at - 1)}>‹</button>

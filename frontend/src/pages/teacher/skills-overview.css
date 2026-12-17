@@ -231,3 +231,11 @@ button.skills-ov__cal-day { border-radius:50%; aspect-ratio:1; width:auto; margi
 .skills-ov__peek-score[data-tone="mid"] strong { color:var(--ov-mid); }
 .skills-ov__peek-score[data-tone="low"] strong { color:var(--ov-low); } .skills-ov__peek-score[data-tone="low"] .skills-ov__bar-track > div { background:var(--ov-low-fill); }
 .skills-ov__check-btn { border:0; border-radius:999px; padding:3px 10px; background:#fff1e6; color:#c24e00; font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
+
+/* Hand-written check: the fallback when the AI check is missing or wrong. */
+.skills-ov__manual-open { grid-column:1 / -1; justify-self:start; border:0; background:none; padding:0; color:#8a8f98; font:inherit; font-size:12px; text-decoration:underline; cursor:pointer; }
+.skills-ov__manual { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:12px; }
+.skills-ov__manual input { width:44px; padding:3px 6px; border:1px solid #dfe3ea; border-radius:8px; font:inherit; text-align:center; }
+.skills-ov__manual button { border:0; border-radius:999px; padding:3px 10px; background:#fff1e6; color:#c24e00; font:inherit; font-weight:600; cursor:pointer; }
+.skills-ov__manual button[type=button] { background:none; color:#8a8f98; font-weight:500; }
+.skills-ov__manual em { color:#e5484d; font-style:normal; }

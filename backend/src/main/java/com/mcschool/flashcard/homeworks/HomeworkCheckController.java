@@ -1,6 +1,7 @@
 package com.mcschool.flashcard.homeworks;
 
 import com.mcschool.flashcard.auth.AuthenticatedUser;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -9,6 +10,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -34,5 +37,13 @@ public class HomeworkCheckController {
     @PreAuthorize("hasRole('TEACHER')")
     public HomeworkAutoCheckService.Check check(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID homeworkId) {
         return checks.requestCheck(caller.id(), homeworkId);
+    }
+
+    /** The teacher writes the check by hand (fallback to the AI check). */
+    @PutMapping("/homeworks/{homeworkId}/check")
+    @PreAuthorize("hasRole('TEACHER')")
+    public HomeworkAutoCheckService.Check save(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID homeworkId,
+                                               @Valid @RequestBody HomeworkAutoCheckService.ManualCheck request) {
+        return checks.saveManual(caller.id(), homeworkId, request);
     }
 }

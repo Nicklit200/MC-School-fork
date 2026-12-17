@@ -6,6 +6,12 @@ import com.mcschool.flashcard.lessons.AiLessonPilotService;
 import com.mcschool.flashcard.lessons.AiLessonPilotService.HomeworkTaskCheck;
 import com.mcschool.flashcard.lessons.TeacherFeatureService;
 import jakarta.annotation.PreDestroy;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.sql.Timestamp;
@@ -42,7 +48,13 @@ public class HomeworkAutoCheckService {
     /** A homework was handed in by its pupil. */
     public record HomeworkHandedIn(UUID homeworkId, UUID teacherId) {}
     /** The stored check of one homework, as the teacher sees it. */
-    public record Check(UUID homeworkId, String state, Integer correct, Integer total, Object tasks, Instant checkedAt) {}
+    public record Check(UUID homeworkId, String state, Integer correct, Integer total, Object tasks, Instant checkedAt, String source) {}
+    /** One task as the teacher records it by hand. */
+    public record ManualTask(@Size(max = 20) String number, @Size(max = 120) String topic,
+                             @NotBlank @Pattern(regexp = "correct|wrong|missing|unreadable") String status,
+                             @Size(max = 120) String studentAnswer, @Size(max = 120) String correctAnswer, @Size(max = 400) String note) {}
+    /** A check written by hand: either the task list, or just how many of how many were right. */
+    public record ManualCheck(@Min(0) @Max(500) Integer correct, @Min(0) @Max(500) Integer total, @Size(max = 200) List<@Valid ManualTask> tasks) {}
 
     static final int MAX_PAGES = 12;
     private static final float DPI = 110f;
@@ -92,13 +104,52 @@ public class HomeworkAutoCheckService {
                 """, homeworkId, teacherId);
         if (owner.isEmpty()) throw new ResourceNotFoundException("Homework not found");
         start(homeworkId);
-        return new Check(homeworkId, "RUNNING", null, null, null, Instant.now());
+        return new Check(homeworkId, "RUNNING", null, null, null, Instant.now(), "AI");
     }
+
+    /**
+     * The teacher writes the result by hand, as a fallback to the AI check. With a task list the counts come from it
+     * (as for the AI); without one the teacher gives how many of how many tasks were right.
+     */
+    public Check saveManual(UUID teacherId, UUID homeworkId, ManualCheck request) {
+        if (!enabledFor(teacherId)) throw new IllegalArgumentException("Homework check is not enabled for this teacher account");
+        if (request == null) throw new IllegalArgumentException("Check is required");
+        var owner = db.queryForList("""
+                SELECT h.submitted_at FROM homeworks h JOIN users u ON u.id = h.student_id WHERE h.id = ? AND u.teacher_id = ?
+                """, homeworkId, teacherId);
+        if (owner.isEmpty()) throw new ResourceNotFoundException("Homework not found");
+        Timestamp submittedAt = (Timestamp) owner.get(0).get("submitted_at");
+        List<ManualTask> tasks = request.tasks() == null ? List.of() : request.tasks();
+        int correct;
+        int total;
+        List<HomeworkTaskCheck> stored = null;
+        if (!tasks.isEmpty()) {
+            stored = tasks.stream().map(t -> new HomeworkTaskCheck(blank(t.number()), blank(t.topic()), t.status(),
+                    blank(t.studentAnswer()), blank(t.correctAnswer()), blank(t.note()))).toList();
+            correct = (int) stored.stream().filter(t -> "correct".equals(t.status())).count();
+            total = (int) stored.stream().filter(t -> !"unreadable".equals(t.status())).count();
+        } else {
+            if (request.correct() == null || request.total() == null) throw new IllegalArgumentException("Give tasks, or correct and total");
+            if (request.correct() > request.total()) throw new IllegalArgumentException("correct cannot be more than total");
+            correct = request.correct();
+            total = request.total();
+        }
+        String json = stored == null ? null : mapper.writeValueAsString(stored);
+        db.update("""
+                INSERT INTO homework_checks (homework_id, state, correct, total, tasks, submitted_at, checked_at, source)
+                VALUES (?, 'READY', ?, ?, CAST(? AS jsonb), ?, now(), 'MANUAL')
+                ON CONFLICT (homework_id) DO UPDATE SET state = 'READY', correct = EXCLUDED.correct, total = EXCLUDED.total,
+                    tasks = EXCLUDED.tasks, submitted_at = EXCLUDED.submitted_at, checked_at = now(), source = 'MANUAL'
+                """, homeworkId, correct, total, json, submittedAt);
+        return new Check(homeworkId, "READY", correct, total, stored, Instant.now(), "MANUAL");
+    }
+
+    private static String blank(String value) { return value == null ? "" : value.trim(); }
 
     /** Stored checks of one pupil's homeworks; only for the pupil's own teacher. */
     public List<Check> checksFor(UUID teacherId, UUID studentId) {
         return db.query("""
-                SELECT c.homework_id, c.state, c.correct, c.total, c.tasks::text AS tasks, c.checked_at
+                SELECT c.homework_id, c.state, c.correct, c.total, c.tasks::text AS tasks, c.checked_at, c.source
                 FROM homework_checks c JOIN homeworks h ON h.id = c.homework_id JOIN users u ON u.id = h.student_id
                 WHERE h.student_id = ? AND u.teacher_id = ? AND (c.submitted_at IS NULL OR c.submitted_at = h.submitted_at)
                 ORDER BY h.start_date
@@ -112,7 +163,7 @@ public class HomeworkAutoCheckService {
                 try { tasks = mapper.readValue(json, List.class); } catch (Exception ignored) { tasks = List.of(); }
             }
             return new Check(rs.getObject("homework_id", UUID.class), state, (Integer) rs.getObject("correct"),
-                    (Integer) rs.getObject("total"), tasks, at == null ? null : at.toInstant());
+                    (Integer) rs.getObject("total"), tasks, at == null ? null : at.toInstant(), rs.getString("source"));
         }, studentId, teacherId);
     }
 
@@ -135,9 +186,9 @@ public class HomeworkAutoCheckService {
         byte[] pdf = (byte[]) rows.get(0).get("submitted_pdf");
         Timestamp submittedAt = (Timestamp) rows.get(0).get("submitted_at");
         db.update("""
-                INSERT INTO homework_checks (homework_id, state, submitted_at, checked_at) VALUES (?, 'RUNNING', ?, now())
+                INSERT INTO homework_checks (homework_id, state, submitted_at, checked_at, source) VALUES (?, 'RUNNING', ?, now(), 'AI')
                 ON CONFLICT (homework_id) DO UPDATE SET state = 'RUNNING', correct = NULL, total = NULL, tasks = NULL,
-                    submitted_at = EXCLUDED.submitted_at, checked_at = now()
+                    submitted_at = EXCLUDED.submitted_at, checked_at = now(), source = 'AI'
                 """, homeworkId, submittedAt);
         try {
             List<HomeworkTaskCheck> tasks = ai.homeworkCheck(pages(pdf));
@@ -156,10 +207,10 @@ public class HomeworkAutoCheckService {
     }
 
     private void finish(UUID homeworkId, Timestamp submittedAt, String state, Integer correct, Integer total, String tasks) {
-        // A newer hand-in replaced the one checked here: keep its own row.
+        // A newer hand-in replaced the one checked here, or the teacher wrote the result by hand meanwhile: keep that row.
         db.update("""
                 UPDATE homework_checks SET state = ?, correct = ?, total = ?, tasks = CAST(? AS jsonb), checked_at = now()
-                WHERE homework_id = ? AND submitted_at IS NOT DISTINCT FROM ?
+                WHERE homework_id = ? AND submitted_at IS NOT DISTINCT FROM ? AND source = 'AI'
                 """, state, correct, total, tasks, homeworkId, submittedAt);
     }
 
