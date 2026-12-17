@@ -1,16 +1,17 @@
 import { OverviewSkeleton } from '../../components/Skeleton';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, request, requestBlob } from '../../api/client';
+import { api, request } from '../../api/client';
 import type { Homework } from '../../api/types';
 import { useI18n } from '../../i18n/I18nContext';
 import type { ServerLessonPoint } from './skillsOverview';
 import {
-  buildSections, dayKey, fromServerTimeline, homeworkMark, homeworkOnTime, lessonPoints, masteryAtMonthEnd, monthCalendar, monthKey, overallPercent,
+  buildSections, dayKey, fromServerTimeline, homeworkOnTime, lessonPoints, masteryAtMonthEnd, monthKey, overallPercent,
   relevantSkills, schoolYearMonths, skillsTouchedInMonth, tone, MASTERED_FROM,
   type BoardData, type HistoryEntry, type Mastery,
 } from './skillsOverview';
 import { LearningPlanDialog, type PlanTopic } from './LearningPlanDialog';
+import { HomeworkCalendar } from './HomeworkCalendar';
 import './skills-overview.css';
 
 interface StudentOption { id: string; fullName: string; grade: number | null; schoolType: string | null }
@@ -30,12 +31,7 @@ const MONTHS_DE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep
 const FULL_RU = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 const FULL_DE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
-const HOMEWORK_LABEL = {
-  onTime: ['домашка сдана вовремя', 'Hausaufgabe pünktlich'],
-  late: ['домашка сдана не вовремя', 'Hausaufgabe zu spät abgegeben'],
-  missed: ['домашка не сдана', 'Hausaufgabe nicht abgegeben'],
-  pending: ['домашка задана, срок ещё не вышел', 'Hausaufgabe offen, Frist läuft'],
-} as const;
+
 
 function level(mastery: number | null): 'done' | 'work' | 'none' {
   return mastery == null ? 'none' : mastery >= MASTERED_FROM ? 'done' : 'work';
@@ -61,7 +57,6 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
   const [lessonId, setLessonId] = useState<string | null>(null);
   // The standalone page fills exactly the space left under the cabinet's top bar.
   const navigate = useNavigate();
-  const [homeworkId, setHomeworkId] = useState<string | null>(null);
   const [planOpen, setPlanOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -173,13 +168,6 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
   const names = de ? MONTHS_DE : MONTHS_RU, full = de ? FULL_DE : FULL_RU;
   const monthIndex = Number(month.slice(5)) - 1;
   const delta = (value: number | null) => value == null ? '' : `${value >= 0 ? '+' : ''}${value} ${t('к прошлому', 'zum Vormonat')}`;
-  // The homework under the calendar: the tapped day, else the latest one of the month that has started.
-  const monthHomeworks = (data?.homeworks ?? []).filter(hw => hw.startDate.slice(0, 7) === month)
-    .sort((a, b) => a.startDate.localeCompare(b.startDate));
-  const todayKey = dayKey(new Date());
-  const shownHomework = monthHomeworks.find(hw => hw.id === homeworkId)
-    ?? [...monthHomeworks].reverse().find(hw => hw.startDate.slice(0, 10) <= todayKey) ?? monthHomeworks[0] ?? null;
-  const shownHomeworkId = shownHomework?.id ?? null;
   // The school programme of any month for the plan window, with the percent at that month's end.
   const topicsFor = (key: string): PlanTopic[] => {
     if (!data || !student) return [];
@@ -288,29 +276,8 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
         </div>
       </div>
 
-      <aside className="skills-ov__card skills-ov__calendar">
-        <div className="skills-ov__cal" role="table" aria-label={t('Уроки и домашка по дням', 'Unterricht und Hausaufgaben nach Tagen')}>
-          <div className="skills-ov__cal-week skills-ov__cal-week--head" role="row">
-            {(de ? ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']).map(name => <span key={name} role="columnheader">{name}</span>)}
-          </div>
-          {monthCalendar(month, data!.lessonStarts, data!.homeworks, new Date()).map((week, index) => <div key={index} className="skills-ov__cal-week" role="row">
-            {week.map((cell, at) => {
-              if (!cell) return <span key={at} role="cell" />;
-              const label = [String(cell.day), cell.lesson ? t('урок', 'Unterricht') : '', cell.homework ? HOMEWORK_LABEL[cell.homework][de ? 1 : 0] : ''].filter(Boolean).join(', ');
-              const inner = <b data-mark={cell.homework ?? undefined}>{cell.day}</b>;
-              return cell.homeworkId && student
-                ? <span key={at} role="cell"><button type="button" className="skills-ov__cal-day" data-lesson={cell.lesson || undefined} data-today={cell.today || undefined}
-                    aria-label={`${label}. ${t('Показать домашку', 'Hausaufgabe zeigen')}`} title={label}
-                    aria-pressed={cell.homeworkId === shownHomeworkId} onClick={() => setHomeworkId(cell.homeworkId)}>{inner}</button></span>
-                : <span key={at} role="cell" className="skills-ov__cal-day" data-lesson={cell.lesson || undefined} data-today={cell.today || undefined} aria-label={label}>{inner}</span>;
-            })}
-          </div>)}
-        </div>
-        {shownHomework && student
-          ? <HomeworkPeek key={shownHomework.id} homework={shownHomework} de={de}
-              onOpen={() => navigate(`/teacher/students/${student.id}/homeworks/${shownHomework.id}?section=preview`)} />
-          : <p className="skills-ov__peek-empty">{t('В этом месяце домашек нет.', 'In diesem Monat gibt es keine Hausaufgaben.')}</p>}
-      </aside>
+      <HomeworkCalendar month={month} lessonStarts={data!.lessonStarts} homeworks={data!.homeworks}
+        studentId={student?.id ?? null} de={de} />
     </div>}
     {planOpen && student && data && <LearningPlanDialog studentId={student.id} de={de} months={year.keys}
       monthNames={key => names[Number(key.slice(5)) - 1]} initialMonth={month} topicsFor={topicsFor}
@@ -325,62 +292,6 @@ function Kpi({ label, value, hint, plain }: { label: string; value: number | nul
     <p><strong>{value == null ? '—' : `${value}%`}</strong><small>{hint}</small></p>
     <div className="skills-ov__bar-track"><div style={{ width: `${value ?? 0}%` }} /></div>
   </div>;
-}
-
-const PEEK_PAGES = 6;
-
-/** Page images of one homework: the pupil's handed-in pages when there are any, else the worksheet. */
-function HomeworkPeek({ homework, de, onOpen }: { homework: Homework; de: boolean; onOpen: () => void }) {
-  const t = (ru: string, german: string) => de ? german : ru;
-  const [pages, setPages] = useState<string[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    const made: string[] = [];
-    const sheet = homework.worksheetPageCount ?? 0;
-    const load = async () => {
-      if (!homework.hasWorksheet || !sheet) return [] as Blob[];
-      if (homework.submitted) {
-        const { pageCount } = await request<{ pageCount: number }>('GET', `/homeworks/${homework.id}/submission/page-count`);
-        const first = pageCount > sheet ? sheet : 0;
-        const indexes = Array.from({ length: Math.min(PEEK_PAGES, Math.max(0, pageCount - first)) }, (_, at) => first + at);
-        return Promise.all(indexes.map(at => requestBlob(`/homeworks/${homework.id}/submission/pages/${at}`)));
-      }
-      return Promise.all(Array.from({ length: Math.min(PEEK_PAGES, sheet) }, (_, at) => api.homeworks.worksheetPage(homework.id, at)));
-    };
-    load().then(blobs => {
-      if (!alive) return;
-      blobs.forEach(blob => made.push(URL.createObjectURL(blob)));
-      setPages([...made]);
-    }).catch(() => alive && setFailed(true));
-    return () => { alive = false; made.forEach(url => URL.revokeObjectURL(url)); };
-  }, [homework.id, homework.hasWorksheet, homework.submitted, homework.worksheetPageCount]);
-
-  const mark = homeworkMark(homework);
-  const state = homework.submitted
-    ? (homework.submittedLate ? t('сдана не вовремя', 'zu spät abgegeben') : t('сдана вовремя', 'pünktlich abgegeben'))
-    : homework.overdue ? t('не сдана', 'nicht abgegeben') : t('задана, срок ещё не вышел', 'offen, Frist läuft');
-  const date = new Date(`${homework.startDate.slice(0, 10)}T12:00:00`).toLocaleDateString(de ? 'de-DE' : 'ru-RU', { day: 'numeric', month: 'long' });
-  return <section className="skills-ov__peek" aria-label={t('Домашка выбранного дня', 'Hausaufgabe des gewählten Tages')}>
-    <div className="skills-ov__peek-head">
-      <p><strong>{date}</strong><span data-mark={mark}>{state}</span></p>
-      <button type="button" onClick={onOpen}>{t('Открыть', 'Öffnen')}</button>
-    </div>
-    <div className="skills-ov__peek-score" title={t('Проверка ответов появится позже', 'Die Prüfung der Antworten kommt später')}>
-      <span>{t('Правильные ответы', 'Richtige Antworten')}</span>
-      <strong>—</strong>
-      <small>{homework.submitted ? t('скоро', 'bald') : t('ещё не сдана', 'noch nicht abgegeben')}</small>
-      <div className="skills-ov__bar-track"><div style={{ width: 0 }} /></div>
-    </div>
-    <div className="skills-ov__peek-pages">
-      {failed ? <p>{t('Не удалось загрузить страницы.', 'Seiten konnten nicht geladen werden.')}</p>
-        : pages == null ? <p>{t('Загружаем…', 'Laden…')}</p>
-        : pages.length === 0 ? <p>{homework.totalCards > 0
-            ? t(`В этой домашке только карточки: ${homework.totalCards}.`, `Diese Hausaufgabe besteht nur aus Karten: ${homework.totalCards}.`)
-            : t('У этой домашки нет страниц для просмотра.', 'Diese Hausaufgabe hat keine Seiten zur Ansicht.')}</p>
-        : pages.map((url, at) => <img key={url} src={url} alt={t(`Страница ${at + 1}`, `Seite ${at + 1}`)} />)}
-    </div>
-  </section>;
 }
 
 function LessonChart({ points, carry, month, selected, onSelect, locale }: {

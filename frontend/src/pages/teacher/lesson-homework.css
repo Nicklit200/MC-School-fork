@@ -1,0 +1,12 @@
+/* Homework calendar inside the lesson page's homework card. */
+.lesson-hw { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.lesson-hw .skills-ov__calendar { padding:0; box-shadow:none; background:none; border-radius:0; }
+.lesson-hw__pupils { align-self:flex-start; overflow-x:auto; max-width:100%; }
+.lesson-hw__pupils button { height:32px; padding:0 14px; font-size:13px; }
+.lesson-hw__loading { height:220px; border-radius:14px; }
+.lesson-hw .skills-ov__peek img { max-height:220px; }
+.lesson-hw__pupils button { display:inline-flex; align-items:center; gap:6px; }
+.lesson-hw__score { padding:1px 7px; border-radius:999px; font-size:11px; font-weight:700; background:#e5e5ea; color:#48484d; }
+.lesson-hw__score[data-tone="good"] { background:#2e9e4f; color:#fff; }
+.lesson-hw__score[data-tone="part"] { background:#ffb347; color:#1d1d1f; }
+.lesson-hw__score[data-tone="bad"] { background:#e5484d; color:#fff; }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, cleanup } from '@testing-library/react';
+import { fireEvent, render, screen, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { I18nProvider } from '../../i18n/I18nContext';
 import { LessonWorkspacePage } from './LessonWorkspacePage';
@@ -128,17 +128,14 @@ describe('lesson workspace',()=>{
     expect(screen.getByRole('article')).toHaveTextContent('Berechne');
     expect(screen.getByText('Ученик')).toBeInTheDocument();
     expect(screen.getByText('Правильно')).toBeInTheDocument();
-    expect(await screen.findByRole('button',{name:'Мелисса'})).toBeInTheDocument();
-    expect(screen.getByRole('progressbar',{name:'Сданная домашняя работа, всего'})).toHaveAttribute('aria-valuenow','79');
-    expect(screen.getByRole('progressbar',{name:'Домашка: Мелисса'})).toHaveAttribute('aria-valuenow','71');
-    // The name and the short button in the bottom row both open her calendar.
-    expect(screen.getByRole('button',{name:'Календарь: София'})).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button',{name:'Мелисса'}));
-    expect(await screen.findByRole('heading',{name:'Календарь: Мелисса',hidden:true})).toBeInTheDocument();
-    expect(api.homeworks.listForStudent).toHaveBeenCalledWith('melissa');
-    expect(screen.getByRole('progressbar',{name:'Домашка: София'})).toHaveAttribute('aria-valuenow','86');
-    expect(screen.getByText('11/14 · 79%')).toBeInTheDocument();
-    expect(screen.getByText('С прошлого урока (29.10–05.11)')).toBeInTheDocument();
+    // One pill per pupil with what they handed in since the last lesson; the chosen pupil's month below.
+    const melissa = await screen.findByRole('button',{name:'Мелисса 5/7'});
+    expect(melissa).toHaveAttribute('aria-pressed','true');
+    await waitFor(()=>expect(api.homeworks.listForStudent).toHaveBeenCalledWith('melissa'));
+    fireEvent.click(screen.getByRole('button',{name:'София 6/7'}));
+    await waitFor(()=>expect(api.homeworks.listForStudent).toHaveBeenCalledWith('sofia'));
+    expect(screen.getByRole('button',{name:'София 6/7'})).toHaveAttribute('aria-pressed','true');
+    expect(await screen.findByRole('table',{name:'Уроки и домашка по дням'})).toBeInTheDocument();
     expect(screen.getByText('Главных ошибок для разбора: 1')).toBeInTheDocument();
     expect(screen.getByText('Только основные подтверждённые примеры, не общее число всех ошибок.')).toBeInTheDocument();
     expect(screen.getAllByText('София').length).toBeGreaterThan(0);
