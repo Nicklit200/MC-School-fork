@@ -12,11 +12,12 @@ import { ApiRequestError } from '../../api/client';
 import { driveApi, type DriveItem } from '../../api/drive';
 import { lessonPreparationApi } from '../../api/lessonPreparation';
 import { aiPilotApi, type OwnerWorkbookStatus } from '../../api/aiPilot';
-import type { DailyReviewHistoryItem, GoogleCalendarConnection, GroupLesson, Homework, StudentGroup, StudentListItem, User } from '../../api/types';
+import type { DailyReviewHistoryItem, GoogleCalendarConnection, GroupLesson, Homework, StudentGroup, StudentListItem, SubstitutionPreparation, User } from '../../api/types';
 import { toErrorMessage } from '../../lib/errors';
 import { useI18n } from '../../i18n/I18nContext';
 import { useOptionalUser } from '../../auth/AuthContext';
 import { canPreviewBoard } from '../../features/online-classes/boardPreview';
+import { SubstitutionLessonCard } from './SubstitutionPreparationsPanel';
 import './lesson-agenda.css';
 
 type StudentBrief = {
@@ -34,14 +35,16 @@ type LessonBrief = {
 };
 
 type BriefMap = Record<string, LessonBrief>;
-type ScheduleDay = { key: string; date: Date; lessons: GroupLesson[] };
+type AgendaEntry = { kind: 'regular'; item: GroupLesson } | { kind: 'substitution'; item: SubstitutionPreparation };
+type ScheduleDay = { key: string; date: Date; lessons: AgendaEntry[] };
+const NO_SUBSTITUTIONS: SubstitutionPreparation[] = [];
 
 const STARTED_LESSON_KEY = 'mindcrafti.startedGroupLesson';
 const STARTED_LESSON_AT_KEY = 'mindcrafti.startedGroupLessonOpenedAt';
 const SONIOX_NOTIFICATION_PREFIX = 'mindcrafti.sonioxStopNotification.';
 const OWNER_WORKBOOK_TEACHER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
 
-export function GroupLessonsPage({substitutions=[]}: {substitutions?: import('../../api/types').SubstitutionPreparation[]} = {}) {
+export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstitutions=NO_SUBSTITUTIONS}: {substitutions?: SubstitutionPreparation[];incomingSubstitutions?: SubstitutionPreparation[]} = {}) {
   const { language, t } = useI18n();
   // Owner's cabinet: one "Add" button for lessons and school assessments.
   const ownerLook = canPreviewBoard(useOptionalUser()?.id);
@@ -232,18 +235,23 @@ export function GroupLessonsPage({substitutions=[]}: {substitutions?: import('..
   }, [startedLessonId, lessons, language]);
 
   const lessonsByDay = useMemo(() => {
-    const map = new Map<string, GroupLesson[]>();
-    for (const lesson of lessons) {
-      const key = berlinDateKey(lesson.startsAt);
+    const map = new Map<string, AgendaEntry[]>();
+    const incomingIds = new Set(incomingSubstitutions.map(item=>item.eventId));
+    const entries: AgendaEntry[] = [
+      ...lessons.filter(item=>!incomingIds.has(item.eventId)).map(item=>({kind:'regular' as const,item})),
+      ...incomingSubstitutions.map(item=>({kind:'substitution' as const,item})),
+    ];
+    for (const lesson of entries) {
+      const key = berlinDateKey(lesson.item.startsAt);
       const bucket = map.get(key) ?? [];
       bucket.push(lesson);
       map.set(key, bucket);
     }
     for (const bucket of map.values()) {
-      bucket.sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
+      bucket.sort((a, b) => new Date(a.item.startsAt).getTime() - new Date(b.item.startsAt).getTime());
     }
     return map;
-  }, [lessons]);
+  }, [lessons,incomingSubstitutions]);
 
   const scheduleDays = useMemo<ScheduleDay[]>(() => {
     const selected = dateFromKey(selectedDayKey);
@@ -253,13 +261,14 @@ export function GroupLessonsPage({substitutions=[]}: {substitutions?: import('..
     return Array.from({length:count},(_,offset)=>{const date=addDays(start,offset);const key=localDateKey(date);return {key,date,lessons:lessonsByDay.get(key)??[]};});
   }, [weekCursor, lessonsByDay, calendarView, selectedDayKey]);
   const selectedLessons = lessonsByDay.get(selectedDayKey) ?? [];
-  const visibleLessonsKey = selectedLessons.map(item =>
+  const selectedRegularLessons = selectedLessons.flatMap(entry=>entry.kind==='regular'?[entry.item]:[]);
+  const visibleLessonsKey = selectedRegularLessons.map(item =>
     [item.eventId, item.studentId ?? '', item.groupId ?? ''].join(':')).join('|');
   useEffect(() => {
     let cancelled = false;
     // A shared workbook is optional for personal lessons: each pupil can have
     // their own worksheet and private teacher answers instead.
-    void Promise.all(selectedLessons.map(async (lesson) => {
+    void Promise.all(selectedRegularLessons.map(async (lesson) => {
       const id = lesson.eventId;
       try {
         const prep = await lessonPreparationApi.get(id);
@@ -287,7 +296,7 @@ export function GroupLessonsPage({substitutions=[]}: {substitutions?: import('..
   useEffect(() => {
     setOwnerWorkbookStatus(null);
     setOwnerWorkbookError(null);
-    if (teacher?.id !== OWNER_WORKBOOK_TEACHER_ID || !expandedLessonId) return;
+    if (teacher?.id !== OWNER_WORKBOOK_TEACHER_ID || !expandedLessonId || incomingSubstitutions.some(item=>item.eventId===expandedLessonId)) return;
     const eventId = expandedLessonId;
     let cancelled = false;
     const refresh = async () => {
@@ -310,7 +319,7 @@ export function GroupLessonsPage({substitutions=[]}: {substitutions?: import('..
     void refresh();
     const timer = window.setInterval(() => { void refresh(); }, 8000);
     return () => { cancelled = true; window.clearInterval(timer); };
-  }, [expandedLessonId, teacher?.id, t]);
+  }, [expandedLessonId, teacher?.id, t, incomingSubstitutions]);
 
   async function createOwnerWorkbook(lesson: GroupLesson) {
     if (teacher?.id !== OWNER_WORKBOOK_TEACHER_ID || ownerWorkbookBusyId) return;
@@ -479,7 +488,17 @@ export function GroupLessonsPage({substitutions=[]}: {substitutions?: import('..
     finally { setDeletingLessonId(null); }
   }
 
+  function renderAgendaEntry(entry: AgendaEntry) {
+    if(entry.kind==='regular') return renderLessonCard(entry.item);
+    const item=entry.item;
+    const expanded=expandedLessonId===item.eventId;
+    return <SubstitutionLessonCard key={item.eventId} item={item} de={language==='DE'} expanded={expanded}
+      startTime={formatStartTime(item.startsAt,language)} endTime={formatStartTime(item.endsAt,language)}
+      onToggle={()=>setExpandedLessonId(expanded?null:item.eventId)}/>;
+  }
+
   function renderLessonCard(lesson: GroupLesson) {
+    const outgoing = substitutions.find(item=>item.eventId===lesson.eventId);
     const brief = lesson.groupId ? briefs[lesson.groupId] : undefined;
     const linkedGroup = Boolean(lesson.groupId && lesson.groupName);
     const selectedTarget = lesson.groupId ? `group:${lesson.groupId}` : lesson.studentId ? `student:${lesson.studentId}` : '';
@@ -501,12 +520,12 @@ export function GroupLessonsPage({substitutions=[]}: {substitutions?: import('..
       : lesson.studentId ? (language === 'DE' ? 'Einzelunterricht' : 'Индивидуальное занятие')
         : (language === 'DE' ? 'Probeunterricht' : 'Пробный урок');
     return (
-      <article key={lesson.eventId} className={"lesson-agenda-card" + (isShareableTrial ? " lesson-agenda-card--trial-share" : "")}>
+      <article key={lesson.eventId} className={"lesson-agenda-card" + (isShareableTrial ? " lesson-agenda-card--trial-share" : "") + (outgoing ? " lesson-agenda-card--substitution" : "")}>
         <div className="lesson-agenda-card__row">
           <Link className="lesson-agenda-card__link" to={'/teacher/lessons/' + encodeURIComponent(lesson.eventId)} aria-label={(language==='DE'?'Unterricht öffnen: ':'Открыть урок: ')+lesson.title}>
             <div className="lesson-agenda-card__when"><strong>{formatStartTime(lesson.startsAt,language)}</strong><span>{formatStartTime(lesson.endsAt,language)}</span></div>
             <div className="lesson-agenda-card__info"><h3>{lesson.title}</h3><p>{lesson.groupName || kind}{lesson.groupId && (lesson.participantStudentIds?.length || brief?.group.students.length) ? ' · '+(lesson.participantStudentIds?.length || brief?.group.students.length)+' '+(language==='DE'?'Schüler':'ученика') : ''}</p></div>
-            <span className="lesson-row-readiness">{readiness[lesson.eventId] !== undefined && <span className={readiness[lesson.eventId]?'material-ready':'material-reminder'}>{!readiness[lesson.eventId] && <TeacherIcon name="difficulties"/>}{readiness[lesson.eventId]?(language==='DE'?'Materialien bereit':'Материалы готовы'):(language==='DE'?'Materialien fehlen':'Материалы не готовы')}</span>}</span>
+            <span className="lesson-row-readiness">{outgoing ? <span className="lesson-substitution-label">{language==='DE'?'Abgegeben: ':'Передан: '}{outgoing.substituteName}</span> : readiness[lesson.eventId] !== undefined && <span className={readiness[lesson.eventId]?'material-ready':'material-reminder'}>{!readiness[lesson.eventId] && <TeacherIcon name="difficulties"/>}{readiness[lesson.eventId]?(language==='DE'?'Materialien bereit':'Материалы готовы'):(language==='DE'?'Materialien fehlen':'Материалы не готовы')}</span>}</span>
             <TeacherIcon name="chevronRight" />
           </Link>
           {isShareableTrial && <TrialAgendaCopyButton eventId={lesson.eventId} de={language === 'DE'} />}
@@ -692,7 +711,7 @@ export function GroupLessonsPage({substitutions=[]}: {substitutions?: import('..
           events={schoolAssessments} onChanged={async()=>{setSchoolAssessments(await schoolAssessmentsApi.list());}} />
          {refreshing && !loading && <p className="muted" role="status">{language === 'DE' ? 'Stundenplan wird aktualisiert…' : 'Обновляем расписание…'}</p>}
         {loading ? <p className="muted">{t('common.loading')}</p>
-           : selectedLessons.length ? <div className="lesson-agenda-list">{selectedLessons.map(renderLessonCard)}</div>
+           : selectedLessons.length ? <div className="lesson-agenda-list">{selectedLessons.map(renderAgendaEntry)}</div>
           : error ? <div className="teacher-empty-state"><button className="btn btn--secondary" type="button" onClick={() => void loadAll()}>{language === 'DE' ? 'Erneut versuchen' : 'Повторить загрузку'}</button></div>
            : <div className="lesson-agenda-empty"><strong>{language === 'DE' ? 'Kein Unterricht geplant' : 'На этот день уроков нет'}</strong><p>{language === 'DE' ? 'Wähle einen anderen Tag oder plane einen neuen Unterricht.' : 'Выберите другой день или запланируйте новое занятие.'}</p></div>}
       </section>

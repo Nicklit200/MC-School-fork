@@ -4,33 +4,44 @@ import { api } from '../../api/client';
 import { onlineClassesApi } from '../../api/onlineClasses';
 import { lessonPreparationApi } from '../../api/lessonPreparation';
 import type { SubstitutionPreparation, StudentLessonHistoryItem } from '../../api/types';
-import { useI18n } from '../../i18n/I18nContext';
+import { TeacherIcon } from '../../components/TeacherIcon';
 
-export function SubstitutionPreparationsPanel({onOutgoing}: {onOutgoing?: (items: SubstitutionPreparation[])=>void}) {
-  const navigate = useNavigate();
+// These assignments are displayed in the ordinary calendar, not a second list.
+export function useSubstitutionPreparations() {
   const [outgoing,setOutgoing] = useState<SubstitutionPreparation[]>([]);
-  const [items,setItems] = useState<SubstitutionPreparation[]>([]);
-  const {language} = useI18n();
-  const de = language === 'DE';
+  const [incoming,setIncoming] = useState<SubstitutionPreparation[]>([]);
   useEffect(()=>{
     let active=true;
-    const load=()=>api.substitutionPreparation.list().then(data=>{if(active)setItems(data);}).catch(()=>{if(active)setItems([]);});
-    const loadOutgoing=()=>api.substitutionPreparation.outgoing().then(data=>{if(active){setOutgoing(data);onOutgoing?.(data);}}).catch(()=>{});
+    const load=()=>api.substitutionPreparation.list().then(data=>{if(active)setIncoming(data);}).catch(()=>{if(active)setIncoming([]);});
+    const loadOutgoing=()=>api.substitutionPreparation.outgoing().then(data=>{if(active)setOutgoing(data);}).catch(()=>{});
     void load();void loadOutgoing();
     window.addEventListener('focus',load);window.addEventListener('focus',loadOutgoing);
     return ()=>{active=false;window.removeEventListener('focus',load);window.removeEventListener('focus',loadOutgoing);};
   },[]);
-  if (!items.length && !outgoing.length) return null;
-  return <section className="panel stack" style={{marginBottom:16}}>
-    <h2>{de?'Vertretungsstunden':'Замены уроков'}</h2>
-    {items.map(item=><div key={item.id} className="stack">
-      <strong>{item.title} · {new Date(item.startsAt).toLocaleString(de?'de-DE':'ru-RU',{timeZone:'Europe/Berlin'})}</strong>
+  return {incoming,outgoing};
+}
+
+export function SubstitutionLessonCard({item,de,expanded,onToggle,startTime,endTime}: {
+  item:SubstitutionPreparation;de:boolean;expanded:boolean;onToggle:()=>void;startTime:string;endTime:string;
+}) {
+  const navigate = useNavigate();
+  const optionsId = 'lesson-options-' + item.eventId;
+  return <article className="lesson-agenda-card lesson-agenda-card--substitution">
+    <div className="lesson-agenda-card__row">
+      <button type="button" className="lesson-agenda-card__link lesson-substitution-link" aria-label={(de?'Unterricht öffnen: ':'Открыть урок: ')+item.title} aria-expanded={expanded} aria-controls={optionsId} onClick={onToggle}>
+        <div className="lesson-agenda-card__when"><strong>{startTime}</strong><span>{endTime}</span></div>
+        <div className="lesson-agenda-card__info"><h3>{item.title}</h3><p>{item.pupils.map(pupil=>pupil.name).join(' · ')}</p></div>
+        <span className="lesson-row-readiness"><span className="lesson-substitution-label">{de?'Vertretung':'Замена'}</span></span>
+        <TeacherIcon name="chevronRight"/>
+      </button>
+      <button className="teacher-icon-button lesson-row-menu" type="button" aria-label={(de?'Unterrichtseinstellungen: ':'Настройки урока: ')+item.title} aria-expanded={expanded} aria-controls={optionsId} onClick={onToggle}>⋯</button>
+    </div>
+    {expanded && <div id={optionsId} className="lesson-agenda-card__options stack">
       <PrepareRoom item={item} de={de} open={id=>navigate('/online-classes/'+encodeURIComponent(id))}/>
       {item.pupils.map(pupil=><History key={pupil.studentId} pupil={pupil} de={de}/>)}
-    </div>)}
-    {outgoing.map(item=><p key={item.id}>{de?'Abgegeben':'Передан'}: {item.title} · {new Date(item.startsAt).toLocaleString(de?'de-DE':'ru-RU',{timeZone:'Europe/Berlin'})} · <strong>{item.substituteName}</strong></p>)}
-    {items.length>0 && <p className="muted">{de?'Frag ChatGPT mit verbundenem Mindcrafti-Connector (MCH3) nach der Unterrichtshistorie dieser Schüler.':'Для вопросов по всей истории и подготовки урока открой ChatGPT с подключённым Mindcrafti (MCH3) и попроси прочитать историю этих учеников.'}</p>}
-  </section>;
+      <p className="muted">{de?'Frag ChatGPT mit verbundenem Mindcrafti-Connector (MCH3) nach der Unterrichtshistorie dieser Schüler.':'Для вопросов по всей истории и подготовки урока открой ChatGPT с подключённым Mindcrafti (MCH3) и попроси прочитать историю этих учеников.'}</p>
+    </div>}
+  </article>;
 }
 function History({pupil,de}:{pupil:SubstitutionPreparation['pupils'][number];de:boolean}) {
   const [history,setHistory] = useState<StudentLessonHistoryItem[] | null>(null);
@@ -43,7 +54,7 @@ function History({pupil,de}:{pupil:SubstitutionPreparation['pupils'][number];de:
     finally {setBusy(false);}
   }
   return <div className="stack" style={{borderTop:'1px solid var(--border, #ddd)',paddingTop:10}}>
-    <div className="row"><strong>{pupil.name}</strong><button className="btn btn--ghost" disabled={busy} onClick={()=>void open()}>{de?'Unterrichtshistorie anzeigen':'Показать историю уроков'}</button></div>
+    <div className="lesson-substitution-pupil"><strong>{pupil.name}</strong><button className="btn btn--ghost" disabled={busy} onClick={()=>void open()}>{de?'Unterrichtshistorie anzeigen':'Показать историю уроков'}</button></div>
     {error && <p role="alert">{de?'Zugriff nicht verfügbar.':'История недоступна. Возможно, доступ отозван.'}</p>}
     {history && (history.length ? <ul>{history.map(row=><li key={row.sourceTeacherId+':'+row.eventId}>
       <Link to={`/teacher/students/${encodeURIComponent(pupil.studentId)}/lesson-history/${encodeURIComponent(row.sourceTeacherId)}/${encodeURIComponent(row.eventId)}?substitution=1`}>{new Date(row.startsAt).toLocaleDateString(de?'de-DE':'ru-RU',{timeZone:'Europe/Berlin'})} · {row.title}{row.hasTranscript ? (de?' · Transkript':' · Транскрипция') : ''}</Link>

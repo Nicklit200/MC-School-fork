@@ -148,3 +148,37 @@
 .school-exam-topic:last-child{border-bottom:0}
 .school-exam-topic strong{white-space:nowrap;font-size:14px;color:#315f83}
 .school-assessment-card__details{padding:6px 16px 10px;display:block}
+
+/* Substitutions share the standard lesson row, with a distinct tint. */
+.teacher-shell .lesson-agenda-card.lesson-agenda-card--substitution {
+  border-color: color-mix(in srgb, #3186bc 36%, var(--border));
+  background: color-mix(in srgb, #3186bc 9%, var(--surface));
+}
+.teacher-shell .lesson-agenda-card--substitution .lesson-agenda-card__link:hover {
+  background: color-mix(in srgb, #3186bc 13%, var(--surface));
+}
+.teacher-shell .lesson-agenda-card--substitution .lesson-agenda-card__when {
+  border-right-color: #3186bc;
+}
+.lesson-substitution-label {
+  display: inline-block;
+  padding: 5px 9px;
+  color: var(--text);
+  background: color-mix(in srgb, #3186bc 17%, var(--surface));
+  border-radius: 7px;
+  font-size: 12px;
+}
+.lesson-substitution-link {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+.lesson-substitution-pupil {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}

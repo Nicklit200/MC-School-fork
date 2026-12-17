@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from '../../api/client';
-import type { GroupLesson, StudentGroup, StudentListItem, User } from '../../api/types';
+import type { GroupLesson, StudentGroup, StudentListItem, SubstitutionPreparation, User } from '../../api/types';
 import { I18nProvider } from '../../i18n/I18nContext';
 import { GroupLessonsPage } from './GroupLessonsPage';
 import { trialInvitationsApi } from '../../api/trialInvitations';
@@ -16,7 +16,7 @@ vi.mock('../../api/client', async (importOriginal) => {
   return { ...actual, api: { ...actual.api,
     auth: { ...actual.api.auth, me: vi.fn() },
     lessons: { ...actual.api.lessons, groupLessons: vi.fn(), savedGroupLessons: vi.fn(), googleCalendarConnection: vi.fn(), create: vi.fn(), createSeries: vi.fn(), deleteLesson: vi.fn() },
-    students: { ...actual.api.students, list: vi.fn(), reviewHistory: vi.fn() },
+    students: { ...actual.api.students, list: vi.fn(), reviewHistory: vi.fn(), lessonHistory: vi.fn() },
     homeworks: { ...actual.api.homeworks, listForStudent: vi.fn() },
     cards: { ...actual.api.cards, summaryForStudent: vi.fn() },
     groups: { ...actual.api.groups, list: vi.fn(), get: vi.fn() },
@@ -76,6 +76,39 @@ describe('native lesson schedule', () => {
     lessonApi.create.mockResolvedValue(lesson());
     lessonApi.createSeries.mockResolvedValue([lesson()]);
     lessonApi.deleteLesson.mockResolvedValue(undefined);
+  });
+
+  it('shows a substitute lesson in date order in the normal schedule and opens pupil history only on request', async () => {
+    const regular = lesson('Обычный урок');
+    const start = lessonDayInstant(schoolDateKey(new Date()), 18);
+    const incoming: SubstitutionPreparation = {
+      id:'assignment',sourceTeacherId:'source',eventId:'replacement-event',classId:'room',classStatus:'SCHEDULED',
+      substituteTeacherId:'teacher',substituteName:'Матвей',title:'Группа 5',startsAt:start.toISOString(),
+      endsAt:new Date(start.getTime()+3600_000).toISOString(),expiresAt:new Date(start.getTime()+7200_000).toISOString(),
+      pupils:[{studentId:'max',name:'Максим'},{studentId:'seb',name:'Себастьян'}],
+    };
+    // If the normal schedule already includes the event, never duplicate it.
+    lessonApi.groupLessons.mockResolvedValue([regular,{...regular,eventId:incoming.eventId,title:incoming.title,startsAt:incoming.startsAt,endsAt:incoming.endsAt}]);
+    vi.mocked(api.students.lessonHistory).mockResolvedValue([]);
+    const {container}=render(<I18nProvider><MemoryRouter><GroupLessonsPage incomingSubstitutions={[incoming]}/></MemoryRouter></I18nProvider>);
+    const card=(await screen.findByText('Группа 5')).closest('article')!;
+    const cards=container.querySelectorAll('.lesson-agenda-card');
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toHaveTextContent('Обычный урок');
+    expect(cards[1]).toBe(card);
+    expect(card).toHaveClass('lesson-agenda-card--substitution');
+    expect(within(card).getByText('18:00')).toBeInTheDocument();
+    expect(within(card).getByText('Замена')).toBeInTheDocument();
+    expect(screen.queryByText('Замены уроков')).not.toBeInTheDocument();
+    expect(within(card).queryByText('Показать историю уроков')).not.toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button',{name:'Открыть урок: Группа 5'}));
+    expect(within(card).getByText('Максим',{exact:true})).toBeInTheDocument();
+    expect(within(card).getByLabelText('Добавить PDF к уроку')).toBeInTheDocument();
+    expect(within(card).queryByText('Удалить урок')).not.toBeInTheDocument();
+    await userEvent.click(within(card).getAllByRole('button',{name:'Показать историю уроков'})[0]);
+    expect(await within(card).findByText('Нет сохранённых уроков.')).toBeInTheDocument();
+    expect(api.students.lessonHistory).toHaveBeenCalledWith('max');
+    expect(lessonPreparationApi.get).not.toHaveBeenCalledWith(incoming.eventId);
   });
 
   it('starts the real owner workbook job from the orange button on a linked Sonja lesson', async ({ onTestFinished }) => {
