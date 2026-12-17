@@ -100,6 +100,8 @@ final class McpSiteFunctionRegistry {
         add(functions, "morning_workbook", MorningWorkbookSettingsController.class, Scope.TEACHER, "list get update");
         // Owner pilot: per page "how to solve" notes written by ChatGPT, shown beside each workbook page.
         add(functions, "workbook_solutions", WorkbookPageSolutionController.class, Scope.TEACHER, "get save");
+        // Owner pilot: checked homework (share of right answers, mistakes); "save" writes a check by hand.
+        add(functions, "homework_checks", com.mcschool.flashcard.homeworks.HomeworkCheckController.class, Scope.TEACHER, "list check save");
         add(functions, "lesson_history", StudentLessonHistoryController.class, Scope.TEACHER,
                 "list detail completedDocuments completedDocument document");
         // The private pilot checks the actual owner's identity; an admin may not delegate into that privilege.
