@@ -17,10 +17,34 @@ export function normalizeMath(value) {
     if (/\\\\(?:frac|sqrt|begin|quad|ne)\b/.test(value.latex)) throw new TypeError('TeX commands require one backslash, not two');
     // Rendering is offline. User TeX must never request resources or inject HTML/CSS.
     if (/\\(?:href|url|style|class|cssId|html\w*|require|includegraphics|def|gdef|edef|newcommand|renewcommand)\b/.test(value.latex)) throw new TypeError('Unsafe or unsupported TeX command');
-    return {latex: value.latex.trim()};
+    return {latex: slashFractionsToFrac(value.latex.trim())};
   }
   if (!Array.isArray(value.tokens) || value.tokens.length < 1 || value.tokens.length > 100 || value.tokens.some(t => typeof t !== 'string' || t.length > 200)) throw new TypeError('Math tokens must be 1 to 100 short strings');
   return {tokens: value.tokens};
+}
+
+/**
+ * AI often writes 3/8 or (x+1)/(x-1) inside LaTeX, which prints a flat slash.
+ * Pupils need a real stacked fraction: rewrite such quotients as \frac{..}{..}.
+ * Text inside \text{...} (units like km/h) is left as it is.
+ */
+const FRACTION_PART = String.raw`(\((?:[^()]|\([^()]*\)){1,60}\)|\{[^{}]{1,60}\}|\d+(?:[.,]\d+)?|[A-Za-z]|\\square|\\Box|\\ldots|\?)`;
+const SLASH_FRACTION = new RegExp(String.raw`(?<![\^_])` + FRACTION_PART + String.raw`\s*/\s*` + FRACTION_PART + String.raw`(?!\s*/)`, 'g');
+const unwrap = part => /^\(.*\)$/s.test(part) || /^\{.*\}$/s.test(part) ? part.slice(1, -1) : part;
+export function slashFractionsToFrac(latex) {
+  if (!latex.includes('/') && !latex.includes('*')) return latex;
+  // Keep \text{...}, \mathrm{...}, \operatorname{...} untouched.
+  return latex.split(/(\\(?:text|mathrm|operatorname|textbf|textit)\{[^{}]*\})/).map((piece, index) => {
+    if (index % 2 === 1) return piece;
+    // a*b is a programming star; pupils read a centred dot.
+    piece = piece.replace(/\s*\*\s*/g, ' \\cdot ');
+    let previous;
+    do {
+      previous = piece;
+      piece = piece.replace(SLASH_FRACTION, (_, n, d) => `\\frac{${unwrap(n)}}{${unwrap(d)}}`);
+    } while (piece !== previous && piece.includes('/'));
+    return piece;
+  }).join('');
 }
 
 function collect(value, result = new Set()) {
@@ -58,6 +82,7 @@ function token(t) {
     if (d === '0') throw new TypeError('Zero denominator');
     return `<svg class="math-fraction" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} 57" width="${w}" height="57" role="img" aria-label="${escapeHtml(n)} durch ${escapeHtml(d)}"><text x="${mid}" y="20" text-anchor="middle" font-size="29" font-family="Arial, sans-serif" fill="#070a20">${escapeHtml(n)}</text><line x1="2" y1="28" x2="${w-2}" y2="28" stroke="#070a20" stroke-width="2"/><text x="${mid}" y="53" text-anchor="middle" font-size="29" font-family="Arial, sans-serif" fill="#070a20">${escapeHtml(d)}</text></svg>`;
   }
+  if (t === '*') return '<span class="op">·</span>';
   if (t === '_____') return '<span class="blank-formula" aria-label="Antwortlinie">________</span>';
   return `<span class="op${t === '□' ? ' empty-op' : ''}">${formatPlainMathText(t)}</span>`;
 }

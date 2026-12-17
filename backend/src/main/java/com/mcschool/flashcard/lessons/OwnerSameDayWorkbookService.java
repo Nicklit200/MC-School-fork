@@ -388,7 +388,9 @@ public class OwnerSameDayWorkbookService {
             Include a separate teacher-only answer PDF. Do not generate any common/group workbook.
             The pupil workbook must contain AT LEAST %d numbered tasks (exercise or visualTask blocks), numbered
             1, 2, 3 and so on across the whole workbook. Short calculation rows inside one exercise count as one task.
-            Use as many A4 pages as needed, usually 2 or 3 tasks per page.
+            Use as many A4 pages as needed, usually 2 or 3 tasks per page. Keep writing space compact so two tasks
+            fit on every A4 page: exercise.writeLines 3 for a short calculation, at most 5 for a word problem, never more.
+            Write every fraction as \\frac{a}{b} (never a/b) and multiplication as \\cdot (never *).
             EVERY pupil page must contain at least one numbered task with space to write the answer. Never make a page
             with only explanations, examples, facts, callouts or a title. Put a short explanation or worked example
             directly above the first task on the same page instead.

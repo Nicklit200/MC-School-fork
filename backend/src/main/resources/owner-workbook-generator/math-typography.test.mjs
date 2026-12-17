@@ -48,3 +48,12 @@ test('only safe renderer-generated sup and sub tags survive escaping', () => {
     'x&lt;sup&gt;2&lt;/sup&gt;');
   assert.ok(!formatPlainMathText('<script>alert(1)</script>^2').includes('<script>'));
 });
+
+import {slashFractionsToFrac, normalizeMath} from './math.mjs';
+test('flat AI fractions and stars become stacked fractions and a centred dot', () => {
+  assert.equal(slashFractionsToFrac('1/2*3/5+1/4=\\square'), '\\frac{1}{2} \\cdot \\frac{3}{5}+\\frac{1}{4}=\\square');
+  assert.equal(slashFractionsToFrac('(x+1)/(x-1)'), '\\frac{x+1}{x-1}');
+  assert.equal(slashFractionsToFrac('\\text{km/h}'), '\\text{km/h}');
+  assert.equal(slashFractionsToFrac('x^{2}/2'), 'x^{2}/2');
+  assert.equal(normalizeMath({latex:'3/8+2/8=\\square'}).latex, '\\frac{3}{8}+\\frac{2}{8}=\\square');
+});

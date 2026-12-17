@@ -13,11 +13,16 @@ import org.springframework.transaction.annotation.Transactional;
 /** Only automatic personal publication. Both insert-only slots and the job state are atomic. */
 @Service
 public class MorningPersonalWorkbookPublisher {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(MorningPersonalWorkbookPublisher.class);
     private final JdbcTemplate db;
     private final LessonHistoryRepository history;
     private final UserRepository users;
     private final LessonPdfDraftService drafts;
     private final LessonPreparationService preparations;
+    private WorkbookPageSolutionService pageSolutions;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setPageSolutions(WorkbookPageSolutionService pageSolutions) { this.pageSolutions = pageSolutions; }
 
     public MorningPersonalWorkbookPublisher(JdbcTemplate db, LessonHistoryRepository history, UserRepository users,
             LessonPdfDraftService drafts, LessonPreparationService preparations) {
@@ -78,6 +83,14 @@ public class MorningPersonalWorkbookPublisher {
             WHERE teacher_id=? AND event_id=? AND student_id=? AND claim_id=? AND state='RUNNING'
             """, draftId, teacher.id(), eventId, studentId, claim) != 1)
             throw new IllegalStateException("MORNING_JOB_CLAIM_LOST");
+        // The page-by-page solutions shown beside the pupil's workbook, as for connector publications.
+        if (pageSolutions != null && WorkbookPageSolutionService.enabledFor(teacher.id())) {
+            try {
+                pageSolutions.writePersonalCurrent(teacher.id(), eventId, studentId, drafts.pageSolutionsForDraft(teacher, draftId));
+            } catch (RuntimeException ex) {
+                LOG.warn("Morning workbook page solutions not stored event={} type={}", eventId, ex.getClass().getSimpleName());
+            }
+        }
         return true;
     }
 }
