@@ -121,8 +121,15 @@ public class WorkbookGenerationJobService {
         Job job=load(id);
         // A different teacher (or even a different admin) cannot use a guessed job ID.
         if(!job.actorId().equals(current.id())||job.actorRole()!=current.role())throw denied();
-        access.requireTeacher(current,job.teacherId());
+        try (var scope=access.openSubstitution(current,job.eventId())) { access.requireTeacher(current,job.teacherId()); }
         return info(job);
+    }
+
+    /** The lesson of one of this actor's own jobs, for choosing the access scope only. */
+    public java.util.Optional<String> eventOf(AuthenticatedUser actor, UUID id) {
+        if(actor==null||id==null)return java.util.Optional.empty();
+        return jdbc.query("SELECT event_id FROM workbook_generation_jobs WHERE id=? AND actor_id=?",(rs,row)->rs.getString(1),id,actor.id())
+                .stream().findFirst();
     }
 
     @Scheduled(fixedDelayString="${app.workbook-jobs.poll-ms:2000}",initialDelayString="${app.workbook-jobs.initial-ms:5000}")
@@ -167,7 +174,8 @@ public class WorkbookGenerationJobService {
                 Math.max(0,java.time.Duration.between(job.createdAt(),Instant.now()).toMillis()));
         try {
             // Commit the draft, existing idempotency receipt, and job completion together.
-            tx.executeWithoutResult(status -> {
+            // A substitute's job renders the one substituted lesson in its permanent teacher's storage.
+            try (var scope=access.openSubstitution(new AuthenticatedUser(job.actorId(),null,job.actorRole()),job.eventId())) { tx.executeWithoutResult(status -> {
                 AuthenticatedUser actor=access.requireCurrentActor(new AuthenticatedUser(job.actorId(),null,job.actorRole()));
                 access.requireTeacher(actor,job.teacherId());
                 try {
@@ -178,7 +186,7 @@ public class WorkbookGenerationJobService {
                     if(updated!=1)throw new IllegalStateException("Generation lease lost");
                 } catch(RuntimeException ex) { throw ex; }
                 catch(Exception ex) { throw new IllegalStateException("Workbook generation failed",ex); }
-            });
+            }); }
             LOG.info("MCH3 workbook job={} state=SUCCEEDED durationMs={}",job.id(),(System.nanoTime()-start)/1_000_000);
         } catch(Exception ex) {
             fail(job,failureCode(ex),ex,(System.nanoTime()-start)/1_000_000);

@@ -93,9 +93,14 @@ public class WorkbookDraftDownloadService {
             if(expires<=now||expires>now+300)throw denied();
             AuthenticatedUser actor=access.requireCurrentActor(new AuthenticatedUser(UUID.fromString(fields[1]),null,Role.valueOf(fields[2])));
             requireStaff(actor);
-            AuthenticatedUser teacher=access.requireTeacher(actor,UUID.fromString(fields[3]));
-            if(teacher==null||teacher.role()!=Role.TEACHER||!teacher.id().equals(UUID.fromString(fields[3])))throw denied();
-            LessonPdfDraftService.PreviewFile file=authorizedFile(teacher,UUID.fromString(fields[4]),kind(fields[5]));
+            UUID draftId=UUID.fromString(fields[4]);
+            // A substitute's link opens only a draft of the lesson they still substitute.
+            LessonPdfDraftService.PreviewFile file;
+            try (var scope=access.openSubstitution(actor,drafts.eventOf(draftId).orElse(null))) {
+                AuthenticatedUser teacher=access.requireTeacher(actor,UUID.fromString(fields[3]));
+                if(teacher==null||teacher.role()!=Role.TEACHER||!teacher.id().equals(UUID.fromString(fields[3])))throw denied();
+                file=authorizedFile(teacher,draftId,kind(fields[5]));
+            }
             if(!MessageDigest.isEqual(hash(file.bytes()).getBytes(StandardCharsets.US_ASCII),fields[7].getBytes(StandardCharsets.US_ASCII)))throw denied();
             return file;
         } catch(IllegalArgumentException ex) { throw denied(); }

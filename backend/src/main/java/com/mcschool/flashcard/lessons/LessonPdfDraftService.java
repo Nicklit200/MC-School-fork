@@ -67,6 +67,12 @@ public class LessonPdfDraftService {
         this.preparationService = preparationService;
     }
 
+    /** The lesson a draft belongs to, for choosing the access scope only; never an authorization by itself. */
+    public java.util.Optional<String> eventOf(UUID draftId) {
+        if (draftId == null) return java.util.Optional.empty();
+        return jdbc.query("SELECT event_id FROM lesson_pdf_drafts WHERE id = ?", (rs, row) -> rs.getString(1), draftId).stream().findFirst();
+    }
+
     public Map<String, Object> create(AuthenticatedUser teacher, String eventId, String calendarTitle, String lessonJson)
             throws Exception {
         if (teacher == null) throw new IllegalArgumentException("Authentication is required");

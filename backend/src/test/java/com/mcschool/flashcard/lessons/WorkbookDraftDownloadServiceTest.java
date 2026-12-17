@@ -113,7 +113,10 @@ class WorkbookDraftDownloadServiceTest {
         assertThrows(RuntimeException.class,()->service.download(signed(fields)));
         fields[3]=teacherId.toString(); fields[2]="STUDENT";
         assertThrows(RuntimeException.class,()->service.download(signed(fields)));
-        verifyNoInteractions(drafts,lessons);
+        // Only the lesson id of the draft is looked up (to see if this is a substitute's lesson); no file or draft content is read.
+        verify(drafts,never()).info(any(),any());
+        verify(drafts,never()).previewFile(any(),any(),any());
+        verifyNoInteractions(lessons);
     }
 
     @Test
