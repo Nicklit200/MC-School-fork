@@ -7,14 +7,15 @@ import { api, request } from '../../api/client';
 import { completedLessonApi, lessonPreparationApi } from '../../api/lessonPreparation';
 // The new page is tried out on the owner's account, so the tests sign in as the owner.
 vi.mock('../../auth/AuthContext',()=>({useAuth:()=>({user:{id:'14e3c7c1-1fc8-41bd-858a-6c20efdd957a',role:'TEACHER'}}),useOptionalUser:()=>({id:'14e3c7c1-1fc8-41bd-858a-6c20efdd957a'})}));
-vi.mock('../../api/client',()=>({api:{lessons:{groupLessons:vi.fn(),participants:vi.fn(),homeworkStats:vi.fn(),savedGroupLessons:vi.fn(async()=>[])},groups:{get:vi.fn()},homeworks:{listForStudent:vi.fn()},cards:{listForHomework:vi.fn()},students:{list:vi.fn(),lessonHistory:vi.fn(async()=>[])}},request:vi.fn()}));
-vi.mock('../../api/lessonPreparation',()=>({lessonPreparationApi:{get:vi.fn(),update:vi.fn(),assignHomeworkSeries:vi.fn()},completedLessonApi:{list:vi.fn()}}));
-vi.mock('./PersonalWorkbooksPanel',()=>({PersonalWorkbooksPanel:({lesson,students}:{lesson:{groupId?:string|null}|null;students:Array<{fullName:string}>})=>lesson?<div data-testid="participant-panel" data-group-id={lesson.groupId??''}>{students.map(student=>student.fullName).join(', ')}</div>:null}));
+vi.mock('../../api/client',()=>({api:{substitutionPreparation:{list:vi.fn(async()=>[]),cardQuestions:vi.fn(async()=>[]),assignCards:vi.fn()},lessons:{groupLessons:vi.fn(),participants:vi.fn(),homeworkStats:vi.fn(),savedGroupLessons:vi.fn(async()=>[])},groups:{get:vi.fn()},homeworks:{listForStudent:vi.fn()},cards:{listForHomework:vi.fn()},students:{list:vi.fn(),lessonHistory:vi.fn(async()=>[])}},request:vi.fn()}));
+vi.mock('../../api/lessonPreparation',()=>({lessonPreparationApi:{get:vi.fn(),update:vi.fn(),assignHomeworkSeries:vi.fn(),uploadWorkbook:vi.fn(),uploadAnswers:vi.fn()},completedLessonApi:{list:vi.fn()}}));
+vi.mock('./PersonalWorkbooksPanel',()=>({PersonalWorkbooksPanel:({lesson,students,fixedRoster}:{lesson:{groupId?:string|null}|null;students:Array<{fullName:string}>;fixedRoster?:Array<{studentName:string}>})=>lesson?<div data-testid="participant-panel" data-group-id={lesson.groupId??''}>{fixedRoster?.map(p=>p.studentName).join(', ') || students.map(student=>student.fullName).join(', ')}</div>:null}));
 vi.mock('./GoogleDrivePdfPicker',()=>({GoogleDrivePdfPicker:()=> <button>Google Drive</button>}));
 vi.mock('../../components/LessonHomeworkSeriesPanel',()=>({LessonHomeworkSeriesPanel:()=> <div>Настройки срока и файла</div>}));
 vi.mock('../../features/online-classes/StartOnlineClassButton',()=>({StartOnlineClassButton:()=> <button>Начать онлайн-урок</button>}));
 beforeEach(()=>{
-  cleanup();localStorage.clear();vi.mocked(request).mockResolvedValue([] as never);
+  cleanup();vi.clearAllMocks();localStorage.clear();vi.mocked(request).mockResolvedValue([] as never);
+  vi.mocked(api.substitutionPreparation.list).mockResolvedValue([]);
   vi.mocked(api.groups.get).mockResolvedValue({students:[]} as never);
   vi.mocked(api.homeworks.listForStudent).mockResolvedValue([] as never);
   vi.mocked(api.lessons.homeworkStats).mockResolvedValue({from:'2026-10-29',to:'2026-11-05',sincePreviousLesson:true,students:[
@@ -31,6 +32,29 @@ beforeEach(()=>{
 });
 function mount(){render(<I18nProvider><MemoryRouter initialEntries={['/teacher/lessons/lesson-1']}><Routes><Route path="/teacher/lessons/:eventId" element={<LessonWorkspacePage/>}/></Routes></MemoryRouter></I18nProvider>);}
 describe('lesson workspace',()=>{
+  it('opens the same complete workspace for a replacement with the real roster and replaceable shared material',async()=>{
+    vi.mocked(api.substitutionPreparation.list).mockResolvedValue([{id:'sub',sourceTeacherId:'source',eventId:'lesson-1',
+      classId:'original-room',classStatus:'LIVE',substituteTeacherId:'teacher',substituteName:'Матвей',
+      title:'Группа 5',startsAt:'2099-12-17T17:00:00Z',endsAt:'2099-12-17T18:00:00Z',expiresAt:'2099-12-18T18:00:00Z',
+      pupils:[{studentId:'max',name:'Максим'},{studentId:'seb',name:'Себастьян'}]}]);
+    vi.mocked(api.lessons.groupLessons).mockResolvedValue([]);
+    const prep={eventId:'lesson-1',hasWorkbook:true,workbookFilename:'old.pdf',hasAnswers:true,answersFilename:'old-solutions.pdf'};
+    vi.mocked(lessonPreparationApi.get).mockResolvedValue(prep as never);
+    vi.mocked(lessonPreparationApi.uploadWorkbook).mockResolvedValue({...prep,workbookFilename:'new.pdf'} as never);
+    mount();
+    await screen.findByRole('heading',{name:/Группа 5/});
+    expect(screen.getByText('Замена')).toBeInTheDocument();
+    expect(screen.getByRole('heading',{name:'Общая рабочая тетрадь'})).toBeInTheDocument();
+    expect(screen.getByTestId('participant-panel')).toHaveTextContent('Максим, Себастьян');
+    expect(screen.getByRole('heading',{name:'История уроков учеников'})).toBeInTheDocument();
+    expect(screen.queryByText('Пробный урок')).not.toBeInTheDocument();
+    expect(api.students.list).not.toHaveBeenCalled();
+    const file=new File(['%PDF-1.7'],'new.pdf',{type:'application/pdf'});
+    fireEvent.change(screen.getByLabelText('Загрузить тетрадь'),{target:{files:[file]}});
+    await screen.findByText('new.pdf');
+    expect(lessonPreparationApi.uploadWorkbook).toHaveBeenCalledWith('lesson-1',file);
+  });
+
   it('keeps assignment settings in a dialog and removes the retired panels',async()=>{
     mount();await screen.findByRole('heading',{name:'Дроби'});
     expect(screen.queryByText('AI пилот Николая')).not.toBeInTheDocument();

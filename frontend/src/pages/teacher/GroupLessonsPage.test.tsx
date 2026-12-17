@@ -101,7 +101,8 @@ describe('native lesson schedule', () => {
     expect(within(card).getByText('Замена')).toBeInTheDocument();
     expect(screen.queryByText('Замены уроков')).not.toBeInTheDocument();
     expect(within(card).queryByText('Показать историю уроков')).not.toBeInTheDocument();
-    await userEvent.click(within(card).getByRole('button',{name:'Открыть урок: Группа 5'}));
+    expect(within(card).getByRole('link',{name:'Открыть урок: Группа 5'})).toHaveAttribute('href','/teacher/lessons/replacement-event?substitution=1');
+    await userEvent.click(within(card).getByRole('button',{name:'Настройки урока: Группа 5'}));
     expect(within(card).getByText('Максим',{exact:true})).toBeInTheDocument();
     expect(within(card).getByLabelText('Добавить PDF к уроку')).toBeInTheDocument();
     expect(within(card).queryByText('Удалить урок')).not.toBeInTheDocument();

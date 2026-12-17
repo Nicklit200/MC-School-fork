@@ -8,7 +8,7 @@ import { TeacherIcon } from '../../components/TeacherIcon';
  * `hideWhenEmpty`: the card appears only once some pupil of the lesson has
  * cards; until then the page opens the dialog itself by raising `openRequest`.
  */
-export function LessonCardsPanel({ lesson, hideWhenEmpty = false, openRequest = 0 }: { lesson: GroupLesson | null; hideWhenEmpty?: boolean; openRequest?: number }) {
+export function LessonCardsPanel({ lesson, hideWhenEmpty = false, openRequest = 0, substitution = false }: { lesson: GroupLesson | null; hideWhenEmpty?: boolean; openRequest?: number; substitution?: boolean }) {
   const { language } = useI18n(); const de = language === 'DE';
   const dialog = useRef<HTMLDialogElement>(null);
   const [date, setDate] = useState('');
@@ -16,12 +16,13 @@ export function LessonCardsPanel({ lesson, hideWhenEmpty = false, openRequest = 
   const [summary, setSummary] = useState('');
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   useEffect(() => { if (!lesson) return; const dateKey = new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(lesson.startsAt)); const next=new Date(dateKey+'T12:00:00Z');next.setUTCDate(next.getUTCDate()+1);setDate(next.toISOString().slice(0,10));setRows([{question:'',answer:''}]);setSummary('');setError('');dialog.current?.close(); },[lesson?.eventId]);
-  useEffect(()=>{if(!lesson || !date)return;let cancelled=false;void (async()=>{const ids=lesson.studentId?[lesson.studentId]:lesson.groupId?(await api.groups.get(lesson.groupId)).students.map(student=>student.id):[];let questions:string[]=[];for(const id of ids){const homeworks=await api.homeworks.listForStudent(id);const matching=homeworks.filter(h=>h.startDate===date && h.totalCards>0);const cards=(await Promise.all(matching.map(h=>api.cards.listForHomework(h.id)))).flat();if(cards.length>questions.length)questions=cards.map(c=>c.question);}if(!cancelled)setSummary(questions.join('\n'));})().catch(()=>{});return()=>{cancelled=true;};},[lesson?.eventId,date]);
+  useEffect(()=>{if(!lesson || !date)return;let cancelled=false;void (async()=>{if(substitution){const questions=await api.substitutionPreparation.cardQuestions(lesson.eventId,date);if(!cancelled)setSummary(questions.join('\n'));return;}const ids=lesson.studentId?[lesson.studentId]:lesson.groupId?(await api.groups.get(lesson.groupId)).students.map(student=>student.id):[];let questions:string[]=[];for(const id of ids){const homeworks=await api.homeworks.listForStudent(id);const matching=homeworks.filter(h=>h.startDate===date && h.totalCards>0);const cards=(await Promise.all(matching.map(h=>api.cards.listForHomework(h.id)))).flat();if(cards.length>questions.length)questions=cards.map(c=>c.question);}if(!cancelled)setSummary(questions.join('\n'));})().catch(()=>{});return()=>{cancelled=true;};},[lesson?.eventId,date,substitution]);
   async function assign(event: FormEvent) {
     event.preventDefault(); if(!lesson || busy)return;setBusy(true);setError('');
     const cards:ParsedCard[]=rows.map(row=>({question:row.question.trim(),correctAnswer:row.answer.trim(),wrongAnswer1:'',wrongAnswer2:'',wrongAnswer3:'',timeLimitSeconds:null}));
     try {
-      if(lesson.groupId)await api.groups.importCards(lesson.groupId,date,cards);
+      if(substitution)await api.substitutionPreparation.assignCards(lesson.eventId,date,cards);
+      else if(lesson.groupId)await api.groups.importCards(lesson.groupId,date,cards);
       else if(lesson.studentId){const batches=await api.homeworks.listForStudent(lesson.studentId);const batch=batches.find(h=>h.startDate===date) ?? await api.homeworks.create(lesson.studentId,date);await api.cards.importConfirmInHomework(batch.id,cards);}
       else throw new Error(de?'Bitte zuerst einen Schüler oder eine Gruppe zuordnen.':'Сначала привяжите к уроку ученика или группу.');
       setSummary(current=>[current,...cards.map(c=>c.question)].filter(Boolean).join('\n'));setRows([{question:'',answer:''}]);dialog.current?.close();

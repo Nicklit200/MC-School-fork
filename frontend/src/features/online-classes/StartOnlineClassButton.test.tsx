@@ -10,6 +10,7 @@ import { StartOnlineClassButton } from './StartOnlineClassButton';
 vi.mock('../../api/onlineClasses', () => ({
   onlineClassesApi: {
     materializeFromCalendar: vi.fn(),
+    get: vi.fn(),
     start: vi.fn(),
     mediaDiagnostics: vi.fn(),
   },
@@ -24,6 +25,18 @@ describe('StartOnlineClassButton error handling', () => {
     api.materializeFromCalendar.mockResolvedValue({ id: 'class-1' } as
       Awaited<ReturnType<typeof onlineClassesApi.materializeFromCalendar>>);
     api.mediaDiagnostics.mockResolvedValue({ mediaApiReachable: false, diagnosticStatus: 'AUTH_REJECTED' });
+  });
+
+  it('reopens the assigned live room without materializing another classroom', async()=>{
+    api.get.mockResolvedValue({id:'assigned-class',eventId:'calendar-lesson',status:'LIVE',viewerIsHost:true} as never);
+    render(<I18nProvider><MemoryRouter initialEntries={['/lesson']}><Routes>
+      <Route path="/lesson" element={<StartOnlineClassButton eventId="calendar-lesson" existingClassId="assigned-class"/>}/>
+      <Route path="/online-classes/assigned-class" element={<p>Assigned room</p>}/>
+    </Routes></MemoryRouter></I18nProvider>);
+    await userEvent.click(screen.getByRole('button',{name:'Начать онлайн-урок'}));
+    expect(await screen.findByText('Assigned room')).toBeInTheDocument();
+    expect(api.materializeFromCalendar).not.toHaveBeenCalled();
+    expect(api.start).not.toHaveBeenCalled();
   });
 
   it('shows a retryable LiveKit failure instead of incorrectly claiming the feature is disabled', async () => {

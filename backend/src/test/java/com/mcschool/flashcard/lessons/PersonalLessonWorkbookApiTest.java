@@ -34,6 +34,7 @@ class PersonalLessonWorkbookApiTest {
     @org.junit.jupiter.api.BeforeEach
     void useCanonicalAccountForOrdinaryLessons() {
         when(substitutions.storageTeacher(any(), anyString())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(substitutions.storageTeacher(any(), anyString(), any(UUID.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
     @MockitoBean private PersonalLessonWorkbookService service;
     @MockitoBean private PersonalWorkbookDraftService drafts;

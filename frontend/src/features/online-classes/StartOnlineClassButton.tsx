@@ -14,7 +14,7 @@ import { useI18n } from '../../i18n/I18nContext';
  * <p>Renders nothing when the feature is unavailable, so the existing Google
  * Meet action stays the only option during rollout.
  */
-export function StartOnlineClassButton({ eventId }: { eventId: string }) {
+export function StartOnlineClassButton({ eventId, existingClassId }: { eventId: string; existingClassId?: string }) {
   const { t, language } = useI18n();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -43,14 +43,15 @@ export function StartOnlineClassButton({ eventId }: { eventId: string }) {
     setFailureKind('generic');
     let classId: string | null = null;
     try {
-      const onlineClass = await onlineClassesApi.materializeFromCalendar(eventId);
+      const onlineClass = existingClassId ? await onlineClassesApi.get(existingClassId) : await onlineClassesApi.materializeFromCalendar(eventId);
+      if (existingClassId && (!onlineClass.viewerIsHost || onlineClass.eventId !== eventId)) throw new Error("Class does not belong to this lesson");
       classId = onlineClass.id;
       if (onlineClass.status === 'ENDED' || onlineClass.status === 'CANCELLED') {
         setEnded(true);
         setPolicyMessage(endedMessage);
         return;
       }
-      await onlineClassesApi.start(onlineClass.id);
+      if (!existingClassId || onlineClass.status !== 'LIVE') await onlineClassesApi.start(onlineClass.id);
       navigate(`/online-classes/${onlineClass.id}`);
     } catch (error) {
       // A disabled or misconfigured feature is reported precisely rather than

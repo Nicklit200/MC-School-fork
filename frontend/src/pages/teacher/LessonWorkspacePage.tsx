@@ -1,12 +1,13 @@
+import './lesson-agenda.css';
 import { useLessonPdf } from './useLessonPdf';
 import { onlineClassesApi } from '../../api/onlineClasses';
 import { LessonCardsPanel } from './LessonCardsPanel';
 import { TeacherIcon, type TeacherIconName } from '../../components/TeacherIcon';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
 import { completedLessonApi, lessonPreparationApi, type CompletedLessonDocument } from '../../api/lessonPreparation';
-import type { GroupLesson, LessonPreparation, StudentListItem } from '../../api/types';
+import type { GroupLesson, LessonPreparation, StudentListItem, SubstitutionPreparation } from '../../api/types';
 import { StartOnlineClassButton } from '../../features/online-classes/StartOnlineClassButton';
 import { TrialInvitationPanel } from './TrialInvitationPanel';
 import { trialInvitationsApi } from '../../api/trialInvitations';
@@ -22,12 +23,14 @@ import { useI18n } from '../../i18n/I18nContext';
 import { toErrorMessage } from '../../lib/errors';
 import { WorkbookGeneratorButton } from './WorkbookGeneratorButton';
 import { usePhoneLayout } from './usePhoneLayout';
+import { SubstitutionPupilHistory } from './SubstitutionPreparationsPanel';
 import './lesson-workspace-compact.css';
 
 type Kind = 'workbook' | 'answers' | 'transcript';
 export function LessonWorkspacePage() {
   const { eventId = '' } = useParams();
   const [searchParams] = useSearchParams();
+  const substitutionRoute = searchParams.get('substitution') === '1';
   const navigate = useNavigate();
   const { language, t } = useI18n();
   const de = language === 'DE';
@@ -35,7 +38,9 @@ export function LessonWorkspacePage() {
   // The new page (live homework counts, more menu, pupil calendars) is tried out
   // on the owner's account; every other teacher keeps the released page.
   const { user } = useAuth();
-  const newPage = canPreviewBoard(user?.id);
+  const [substitution, setSubstitution] = useState<SubstitutionPreparation | null>(null);
+  const fixedRoster = useMemo(() => substitution?.pupils.map(p => ({studentId:p.studentId,studentName:p.name})), [substitution]);
+  const newPage = canPreviewBoard(user?.id) && !substitution;
   const [lesson, setLesson] = useState<GroupLesson | null>(null);
   const [lessons, setLessons] = useState<GroupLesson[]>([]);
   const [students, setStudents] = useState<StudentListItem[]>([]);
@@ -83,26 +88,39 @@ export function LessonWorkspacePage() {
 
   useEffect(() => {
     const epoch = ++generation.current;
-    setLoading(true); setError(''); setNotice(''); setPrep(null); setLesson(null); setLessons([]); setStudents([]); setDocuments([]);
-    Promise.all([
-      api.lessons.groupLessons(),
-      lessonPreparationApi.get(eventId),
-      completedLessonApi.list(eventId).catch(() => [] as CompletedLessonDocument[]),
-      api.students.list().catch(() => [] as StudentListItem[]),
-    ])
-      .then(([lessonList, preparation, docs, studentList]) => {
-        if (epoch === generation.current) {
-          setLessons(lessonList);
-          setStudents(studentList.filter(student => student.status === 'ACTIVE'));
-          setLesson(lessonList.find(item => item.eventId === eventId) ?? null);
-          setPrep(preparation);
-          setDocuments(docs);
-        }
-      })
-      .catch(e => { if (epoch === generation.current) setError(toErrorMessage(e, t)); })
+    setLoading(true); setError(''); setNotice(''); setPrep(null); setLesson(null); setLessons([]); setStudents([]); setDocuments([]); setSubstitution(null);
+    async function load() {
+      const lessonList = substitutionRoute ? [] : await api.lessons.groupLessons();
+      let current = lessonList.find(item => item.eventId === eventId) ?? null;
+      let assignment: SubstitutionPreparation | null = null;
+      if (!current) {
+        assignment = (await api.substitutionPreparation.list()).find(item=>item.eventId===eventId) ?? null;
+        if (!assignment || !assignment.pupils.length) throw new Error(de?'Unterricht nicht verfügbar.':'Урок недоступен. Возможно, срок замены истёк.');
+        const item=assignment;
+        current = {
+          eventId:item.eventId,bindingKey:item.eventId,title:item.title,groupId:null,
+          groupName:item.pupils.length>1 ? item.title : null, studentId:null,
+          studentName:item.pupils.length===1 ? item.pupils[0].name : null,
+          participantStudentIds:item.pupils.map(p=>p.studentId),startsAt:item.startsAt,endsAt:item.endsAt,
+          meetUrl:null,calendarUrl:null,
+        };
+      }
+      const [preparation, docs, studentList] = await Promise.all([
+        lessonPreparationApi.get(eventId),
+        completedLessonApi.list(eventId).catch(() => [] as CompletedLessonDocument[]),
+        assignment ? Promise.resolve([] as StudentListItem[]) : api.students.list().catch(() => [] as StudentListItem[]),
+      ]);
+      if (epoch === generation.current) {
+        setLessons(lessonList);
+        setStudents(studentList.filter(student => student.status === 'ACTIVE'));
+        setLesson(current); setSubstitution(assignment);
+        setPrep(preparation); setDocuments(docs);
+      }
+    }
+    void load().catch(e => { if (epoch === generation.current) setError(toErrorMessage(e, t)); })
       .finally(() => { if (epoch === generation.current) setLoading(false); });
     return () => { generation.current++; };
-  }, [eventId, t]);
+  }, [eventId, t, de, substitutionRoute]);
   useEffect(() => {
     if (!menuOpen) return undefined;
     const outside = (event: PointerEvent) => { if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false); };
@@ -191,7 +209,7 @@ export function LessonWorkspacePage() {
     void perform(() => completedLessonApi.open(eventId, id));
   }
   const minutes = lesson ? Math.round((Date.parse(lesson.endsAt) - Date.parse(lesson.startsAt)) / 60000) : 60;
-  const startButton = lesson && (import.meta.env.VITE_MINDCRAFTI_LIVEKIT_ENABLED === 'true' ? <StartOnlineClassButton eventId={lesson.eventId} /> : lesson.meetUrl ? <a className="btn" href={lesson.meetUrl} target="_blank" rel="noreferrer">{de ? 'Online-Unterricht starten' : 'Начать онлайн-урок'}</a> : <Link className="btn" to={`/lesson-board/${encodeURIComponent(eventId)}`}>{de ? 'Tafel öffnen' : 'Открыть доску урока'}</Link>);
+  const startButton = lesson && (substitution ? <StartOnlineClassButton eventId={eventId} existingClassId={substitution.classId} /> : import.meta.env.VITE_MINDCRAFTI_LIVEKIT_ENABLED === 'true' ? <StartOnlineClassButton eventId={lesson.eventId} /> : lesson.meetUrl ? <a className="btn" href={lesson.meetUrl} target="_blank" rel="noreferrer">{de ? 'Online-Unterricht starten' : 'Начать онлайн-урок'}</a> : <Link className="btn" to={`/lesson-board/${encodeURIComponent(eventId)}`}>{de ? 'Tafel öffnen' : 'Открыть доску урока'}</Link>);
   const when = lesson && new Intl.DateTimeFormat(de ? 'de-DE' : 'ru-RU', newPage
     ? { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }
     : { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Berlin' }).format(new Date(lesson.startsAt));
@@ -199,10 +217,10 @@ export function LessonWorkspacePage() {
       <div className="workspace-info-grid">
         {!newPage && <WorkspaceCard title={de ? 'Hausaufgaben' : 'Домашняя работа'} symbol="homework" className="workspace-homework-card">
           <MorningHomeworkSummary raw={prep.homeworkNotes} de={de} />
-          <PostLessonHomeworkStatus eventId={eventId} de={de} />
+          <PostLessonHomeworkStatus eventId={eventId} de={de} room={substitution?.classStatus==='ENDED'?{id:substitution.classId,title:substitution.title}:undefined} />
           <button type="button" className="btn btn--secondary" onClick={() => homeworkDialog.current?.showModal()}>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</button>
         </WorkspaceCard>}
-        {newPage ? <LessonCardsPanel lesson={lesson} hideWhenEmpty openRequest={cardsRequest} /> : <LessonCardsPanel lesson={lesson} />}
+        {newPage ? <LessonCardsPanel lesson={lesson} hideWhenEmpty openRequest={cardsRequest} /> : <LessonCardsPanel lesson={lesson} substitution={Boolean(substitution)} />}
         <WorkspaceCard title={newPage ? (de ? 'Fehler aus den Hausaufgaben' : 'Ошибки из домашки') : (de ? 'Schwierigkeiten' : 'Проблемы и сложности')} symbol="difficulties" className="workspace-difficulties-card">
           <MorningDifficulties raw={prep.difficulties} de={de} compact={newPage} beforeLessonDay={Boolean(lesson && berlinDay(lesson.startsAt) > berlinDay(new Date().toISOString()))} />
         </WorkspaceCard>
@@ -234,7 +252,7 @@ export function LessonWorkspacePage() {
           <div><strong>{de ? 'Arbeitsheft' : 'Рабочая тетрадь'}</strong>{fileControls('workbook')}</div>
           <div><strong title={de ? 'Nur für Lehrkräfte sichtbar' : 'Видно только преподавателю'}>{de ? 'Lösungen' : 'Решения'}</strong>{fileControls('answers')}</div>
         </div>
-      </WorkspaceCard><PersonalWorkbooksPanel eventId={eventId} lesson={lesson} lessons={lessons} students={students}
+      </WorkspaceCard><PersonalWorkbooksPanel eventId={eventId} lesson={lesson} lessons={substitution?[]:lessons} students={students} fixedRoster={fixedRoster}
         onChanged={refreshLessonParticipants} /></div>}
     </div>;
   return <div className={newPage ? 'lesson-workspace lesson-workspace--v2' : 'lesson-workspace'}>
@@ -242,7 +260,7 @@ export function LessonWorkspacePage() {
     {!newPage && <Link className="workspace-back" to="/teacher/lessons">← {de ? 'Zum Stundenplan' : 'Назад к расписанию'}</Link>}
     <div className={newPage ? 'workspace-heading-row lesson-topbar' : 'workspace-heading-row'}>
       {newPage && <Link className="lesson-topbar__back" to="/teacher/lessons" aria-label={de ? 'Zum Stundenplan' : 'Назад к расписанию'} title={de ? 'Zum Stundenplan' : 'Назад к расписанию'}>←</Link>}
-      <div className="teacher-page-heading"><h1>{lesson?.title || (de ? 'Unterricht' : 'Урок')}</h1><p>{newPage && lesson ? `${when} · ${de ? 'Online' : 'Онлайн'} · ${minutes} ${de ? 'Minuten' : 'минут'}` : when}</p></div>
+      <div className="teacher-page-heading"><h1>{lesson?.title || (de ? 'Unterricht' : 'Урок')} {substitution && <span className="lesson-substitution-label">{de?'Vertretung':'Замена'}</span>}</h1><p>{newPage && lesson ? `${when} · ${de ? 'Online' : 'Онлайн'} · ${minutes} ${de ? 'Minuten' : 'минут'}` : when}</p></div>
       {newPage && <div className="lesson-topbar__pupils" ref={setPupilSlot} />}
       {prep && newPage && <button type="button" className="btn btn--secondary lesson-topbar__homework" onClick={() => homeworkDialog.current?.showModal()}>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</button>}
       {newPage && <div className="lesson-topbar__generator" ref={generatorRef}><WorkbookGeneratorButton eventId={eventId} de={de} onReady={() => setWorkbooksKey(k => k + 1)}
@@ -268,7 +286,7 @@ export function LessonWorkspacePage() {
     {!newPage && <section className="workspace-summary panel"><div><span>{de ? 'Teilnehmer' : 'Участники'}</span><strong>{lesson?.groupName || lesson?.studentName || (de ? 'Probestunde' : 'Пробный урок')}</strong></div><div><span>{de ? 'Format' : 'Формат'}</span><strong>{de ? 'Online' : 'Онлайн'} · {minutes} {de ? 'Minuten' : 'минут'}</strong></div>
       {startButton}
     </section>}
-    {lesson && !lesson.groupId && (!lesson.studentId || previousTrialInvite) && <TrialInvitationPanel eventId={eventId} de={de} />}
+    {lesson && !substitution && !lesson.groupId && (!lesson.studentId || previousTrialInvite) && <TrialInvitationPanel eventId={eventId} de={de} />}
     {prep && newPage && <section className="workspace-stats" aria-label={de ? 'Statistik der Schüler' : 'Статистика учеников'}>
       <LessonHomeworkStats eventId={eventId} de={de} month={lesson ? berlinDay(lesson.startsAt).slice(0, 7) : undefined} below={columns}
         pupilSlot={pupilSlot}>
@@ -276,9 +294,12 @@ export function LessonWorkspacePage() {
       </LessonHomeworkStats>
     </section>}
     {prep && !newPage && columns}
-    {reportEventId === eventId && <CompletedLessonReportDialog key={eventId} eventId={eventId} title={lesson?.title || ''} de={de} onClose={()=>setReportEventId(null)} />}
+    {substitution && prep && <WorkspaceCard title={de?'Unterrichtshistorie':'История уроков учеников'} symbol="transcript">
+      {substitution.pupils.map(pupil=><SubstitutionPupilHistory key={pupil.studentId} pupil={pupil} de={de}/>)}
+    </WorkspaceCard>}
+    {reportEventId === eventId && <CompletedLessonReportDialog key={eventId} eventId={eventId} existingClassId={substitution?.classId} title={lesson?.title || ''} de={de} onClose={()=>setReportEventId(null)} />}
     <dialog className="workspace-homework-dialog" ref={documentsDialog}><div className="workspace-dialog-heading"><h2>{de?'Alle Dokumente':'Все документы'}</h2><button type="button" className="teacher-icon-button" aria-label={de?'Schließen':'Закрыть'} onClick={()=>documentsDialog.current?.close()}>×</button></div><div className="workspace-document-list">{documents.length ? documents.map(doc=><button type="button" className="workspace-document" key={doc.id} onClick={()=>openCompleted(doc.id)}>{doc.filename} ↗</button>) : <p className="muted">{de?'Das Dokument wird nach dem Unterricht hinzugefügt.':'Документ добавится после урока.'}</p>}</div></dialog>
-    <dialog className="workspace-homework-dialog" ref={homeworkDialog}><div className="workspace-dialog-heading"><h2>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</h2><button type="button" className="teacher-icon-button" aria-label={de ? 'Schließen' : 'Закрыть'} onClick={() => homeworkDialog.current?.close()}>×</button></div><LessonHomeworkSeriesPanel lesson={lesson} onAssign={(startDate, days, files) => lessonPreparationApi.assignHomeworkSeries(eventId, startDate, days, files)} /></dialog>
+    <dialog className="workspace-homework-dialog" ref={homeworkDialog}><div className="workspace-dialog-heading"><h2>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</h2><button type="button" className="teacher-icon-button" aria-label={de ? 'Schließen' : 'Закрыть'} onClick={() => homeworkDialog.current?.close()}>×</button></div><LessonHomeworkSeriesPanel lesson={lesson} substitution={Boolean(substitution)} onAssign={(startDate, days, files) => lessonPreparationApi.assignHomeworkSeries(eventId, startDate, days, files)} /></dialog>
   </div>;
 }
 /** Calendar day in Berlin as YYYY-MM-DD, comparable as text. */

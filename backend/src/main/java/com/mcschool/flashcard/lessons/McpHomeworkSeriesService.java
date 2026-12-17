@@ -212,6 +212,21 @@ public class McpHomeworkSeriesService {
             int days,
             List<MultipartFile> files) throws Exception {
 
+        return assignPreparedSeries(teacher,targetType,targetId,startDate,days,uploadedFiles(days,files),null);
+    }
+
+    /** Only the explicitly resolved occurrence roster; never all members of the permanent group. */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String,Object> assignSubstitutionSeries(AuthenticatedUser owner, SubstitutionPreparationAccess.Assignment assignment,
+            LocalDate startDate, int days, List<MultipartFile> files) throws Exception {
+        if (!owner.id().equals(assignment.sourceTeacherId())) throw new IllegalArgumentException("Invalid lesson owner");
+        List<User> pupils=assignment.pupils().stream()
+                .map(pupil->resolveTarget(owner,"student",pupil.studentId()).students().get(0)).toList();
+        return assignPreparedSeries(owner,new Target("group",assignment.id(),assignment.title(),pupils),
+                startDate,days,uploadedFiles(days,files),null);
+    }
+
+    private List<PreparedPdf> uploadedFiles(int days,List<MultipartFile> files) throws Exception {
         validateDays(days);
         if (files == null || files.isEmpty()) {
             throw new IllegalArgumentException("At least one homework PDF is required");
@@ -227,7 +242,7 @@ public class McpHomeworkSeriesService {
             validatePdf(bytes, label);
             prepared.add(new PreparedPdf(ensurePdfName(label), bytes));
         }
-        return assignPreparedSeries(teacher, targetType, targetId, startDate, days, prepared, null);
+        return prepared;
     }
 
     /**
@@ -278,7 +293,11 @@ public class McpHomeworkSeriesService {
             List<PreparedPdf> files,
             List<String> sourceIds) throws Exception {
 
-        Target target = resolveTarget(teacher, targetType, targetId);
+        return assignPreparedSeries(teacher,resolveTarget(teacher,targetType,targetId),startDate,days,files,sourceIds);
+    }
+
+    private Map<String,Object> assignPreparedSeries(AuthenticatedUser teacher, Target target, LocalDate startDate,
+            int days,List<PreparedPdf> files,List<String> sourceIds) throws Exception {
         if (target.students().isEmpty()) throw new IllegalArgumentException("The selected group has no active students");
 
         Map<UUID, Set<LocalDate>> existingDates = new HashMap<>();

@@ -23,8 +23,8 @@ public class PersonalLessonWorkbookController {
     private final PersonalLessonWorkbookService service;
     @org.springframework.beans.factory.annotation.Autowired
     private SubstitutionPreparationAccess substitutions;
-    private AuthenticatedUser storageTeacher(AuthenticatedUser actor, String eventId) {
-        return substitutions == null ? actor : substitutions.storageTeacher(actor, eventId);
+    private AuthenticatedUser storageTeacher(AuthenticatedUser actor, String eventId, UUID studentId) {
+        return substitutions == null ? actor : substitutions.storageTeacher(actor,eventId,studentId);
     }
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private PersonalWorkbookDraftService drafts;
@@ -36,14 +36,25 @@ public class PersonalLessonWorkbookController {
     @GetMapping
     public ResponseEntity<PersonalLessonWorkbookService.PersonalWorkbooksResponse> list(
             @AuthenticationPrincipal AuthenticatedUser teacher, @PathVariable String eventId) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(storageTeacher(teacher, eventId), eventId));
+        var assignment=substitutions==null ? java.util.Optional.<SubstitutionPreparationAccess.Assignment>empty()
+                : substitutions.assignmentFor(teacher,eventId);
+        var owner=assignment.isPresent() ? substitutions.storageTeacher(teacher,eventId) : teacher;
+        if(assignment.isPresent() && !owner.id().equals(assignment.get().sourceTeacherId()))
+            throw new com.mcschool.flashcard.common.ResourceNotFoundException("Lesson not found");
+        var result=service.list(owner,eventId);
+        if(assignment.isPresent()) {
+            var ids=assignment.get().pupils().stream().map(SubstitutionPreparationAccess.Pupil::studentId).collect(java.util.stream.Collectors.toSet());
+            result=new PersonalLessonWorkbookService.PersonalWorkbooksResponse(result.enabled(),
+                    result.students().stream().filter(pupil->ids.contains(pupil.studentId())).toList());
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
     }
 
     @PostMapping(value = "/{studentId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public PersonalLessonWorkbookService.PersonalWorkbookResponse upload(
             @AuthenticationPrincipal AuthenticatedUser teacher, @PathVariable String eventId,
             @PathVariable UUID studentId, @RequestParam("file") MultipartFile file) throws Exception {
-        return service.upload(storageTeacher(teacher, eventId), eventId, studentId, file.getOriginalFilename(), file.getBytes());
+        return service.upload(storageTeacher(teacher, eventId, studentId), eventId, studentId, file.getOriginalFilename(), file.getBytes());
     }
 
     /** Explicit modes also remain discoverable through the generic MCP site catalog. */
@@ -61,13 +72,13 @@ public class PersonalLessonWorkbookController {
     public PersonalLessonWorkbookService.EmptyTailRepair trimEmptyTail(
             @AuthenticationPrincipal AuthenticatedUser teacher, @PathVariable String eventId,
             @PathVariable UUID studentId, @RequestParam long expectedVersion) {
-        return service.trimEmptyTail(storageTeacher(teacher, eventId), eventId, studentId, expectedVersion);
+        return service.trimEmptyTail(storageTeacher(teacher, eventId, studentId), eventId, studentId, expectedVersion);
     }
 
     @GetMapping("/{studentId}")
     public ResponseEntity<byte[]> workbook(@AuthenticationPrincipal AuthenticatedUser teacher,
             @PathVariable String eventId, @PathVariable UUID studentId) {
-        return service.workbook(storageTeacher(teacher, eventId), eventId, studentId)
+        return service.workbook(storageTeacher(teacher, eventId, studentId), eventId, studentId)
                 .map(pdf -> ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
                         .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"personal-workbook.pdf\"")
                         .cacheControl(CacheControl.noStore()).body(pdf))

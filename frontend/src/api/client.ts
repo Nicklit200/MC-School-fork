@@ -267,6 +267,8 @@ export const api = {
     remove: (teacherId: string) => request<void>('DELETE', '/teachers/' + teacherId),
   },
   substitutionPreparation: {
+    cardQuestions: (eventId:string,date:string) => request<string[]>('GET', `/teacher/substitution-preparations/${encodeURIComponent(eventId)}/cards?date=${encodeURIComponent(date)}`),
+    assignCards: (eventId:string,startDate:string,cards:ParsedCard[]) => request<number>('POST', `/teacher/substitution-preparations/${encodeURIComponent(eventId)}/cards`, {startDate,cards}),
     list: () => request<import('./types').SubstitutionPreparation[]>('GET', '/teacher/substitution-preparations'),
     outgoing: () => request<import('./types').SubstitutionPreparation[]>('GET', '/teacher/substitution-preparations/outgoing'),
     get: (owner: string, eventId: string) => request<import('./types').SubstitutionPreparation | null>('GET', `/admin/teachers/${encodeURIComponent(owner)}/lessons/${encodeURIComponent(eventId)}/substitution-preparation`),

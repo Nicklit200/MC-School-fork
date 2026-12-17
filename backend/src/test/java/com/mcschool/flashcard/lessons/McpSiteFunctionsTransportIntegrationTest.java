@@ -9,6 +9,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.mcschool.flashcard.auth.McpOAuthService;
@@ -183,6 +191,39 @@ class McpSiteFunctionsTransportIntegrationTest {
         rejected(call("teacher-b","read_site_function",Map.of("functionId","students.getStudent","arguments",lessonArguments)),404);
         assertThat(users.findById(studentA.getId()).orElseThrow().getTeacher().getId()).isEqualTo(teacherA.getId());
         assertThat(history.findByTeacherIdAndEventId(teacherA.getId(),"replacement")).isPresent();
+        // Teacher workspace reads/writes use the original occurrence and restrict the pupil scope.
+        var replacementAuth = UsernamePasswordAuthenticationToken.authenticated(replacementPrincipal,null,List.of(new SimpleGrantedAuthority("ROLE_TEACHER")));
+        var originalAuth = UsernamePasswordAuthenticationToken.authenticated(sourcePrincipal,null,List.of(new SimpleGrantedAuthority("ROLE_TEACHER")));
+        String workbookUrl = "/api/v1/lesson-preparations/replacement/personal-workbooks/";
+        byte[] originalPdf = transcriptPdf("Original workbook");
+        byte[] updatedPdf = transcriptPdf("Replacement workbook");
+        http.perform(multipart(workbookUrl+studentA.getId()).file(new MockMultipartFile("file","original.pdf","application/pdf",originalPdf))
+                .with(authentication(originalAuth))).andExpect(status().isOk());
+        http.perform(multipart(workbookUrl+studentA.getId()).file(new MockMultipartFile("file","updated.pdf","application/pdf",updatedPdf))
+                .with(authentication(replacementAuth))).andExpect(status().isOk()).andExpect(jsonPath("$.filename").value("updated.pdf"));
+        http.perform(get(workbookUrl+studentA.getId()).with(authentication(originalAuth)))
+                .andExpect(status().isOk()).andExpect(content().bytes(updatedPdf));
+        http.perform(multipart(workbookUrl+studentB.getId()).file(new MockMultipartFile("file","foreign.pdf","application/pdf",updatedPdf))
+                .with(authentication(replacementAuth))).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM personal_lesson_workbooks WHERE teacher_id=? AND event_id='replacement'",Integer.class,teacherB.getId())).isZero();
+        String cardsUrl="/api/v1/teacher/substitution-preparations/replacement/cards";
+        String homeworkDate=java.time.LocalDate.now(java.time.ZoneId.of("Europe/Berlin")).plusDays(2).toString();
+        http.perform(post(cardsUrl).with(authentication(replacementAuth)).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("startDate",homeworkDate,"cards",List.of(Map.of(
+                    "question","2+2","correctAnswer","4","wrongAnswer1","3","wrongAnswer2","5","wrongAnswer3","6"))))))
+                .andExpect(status().isOk()).andExpect(content().string("1"));
+        http.perform(get(cardsUrl).param("date",homeworkDate).with(authentication(replacementAuth)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0]").value("2+2"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM homeworks WHERE student_id=?",Integer.class,studentA.getId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM homeworks WHERE student_id=?",Integer.class,studentB.getId())).isZero();
+        String pdfDate=java.time.LocalDate.parse(homeworkDate).plusDays(1).toString();
+        http.perform(multipart("/api/v1/lesson-preparations/replacement/homework-series")
+                .file(new MockMultipartFile("files","homework.pdf","application/pdf",originalPdf))
+                .param("startDate",pdfDate).param("days","1").with(authentication(replacementAuth)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.created").value(1));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM homeworks WHERE student_id=?",Integer.class,studentA.getId())).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM homeworks WHERE student_id=?",Integer.class,studentB.getId())).isZero();
+
         // Removing the pupil from the exact occurrence removes access, even before revocation.
         jdbc.update("UPDATE lesson_history SET participant_student_ids=NULL,participants_manually_edited=true WHERE teacher_id=? AND event_id='replacement'",teacherA.getId());
         rejected(call("teacher-b","read_site_function",transcript),404);
@@ -190,6 +231,8 @@ class McpSiteFunctionsTransportIntegrationTest {
         // Expiry must also block direct reads and not rely on a front-end clock.
         jdbc.update("UPDATE lesson_substitution_preparation SET expires_at=CURRENT_TIMESTAMP-interval '1 second' WHERE id=?",grant.id());
         rejected(call("teacher-b","read_site_function",transcript),404);
+        http.perform(get(workbookUrl+studentA.getId()).with(authentication(replacementAuth))).andExpect(status().isNotFound());
+        http.perform(get(cardsUrl).param("date",homeworkDate).with(authentication(replacementAuth))).andExpect(status().isNotFound());
         substitutionAccess.grant(adminPrincipal,teacherA.getId(),"replacement",teacherB.getId());
         value(call("admin","execute_site_function",Map.of("functionId","lesson_substitution.revoke","confirm",true,
                 "idempotencyKey","replacement-test-revoke",
