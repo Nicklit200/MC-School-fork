@@ -1,4 +1,4 @@
-/* Public sales page for teachers. Brand: white, navy text, orange accent (Brand Guide 23.09.2026). */
+/* Public sales page for teachers (Stundo). White, navy text, orange accent. */
 .ft {
   --ft-orange: #FF6A00; --ft-orange-light: #FF8A1D; --ft-soft: #FFF3E8; --ft-navy: #070A20; --ft-gray: #6B7280; --ft-line: #E5E7EB;
   min-height: 100vh; background: #fff; color: var(--ft-navy);
@@ -11,6 +11,8 @@
 .ft-nav { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 28px; padding: 14px clamp(16px, 5vw, 64px);
   background: rgba(255, 255, 255, .88); backdrop-filter: saturate(180%) blur(14px); border-bottom: 1px solid var(--ft-line); }
 .ft-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; text-decoration: none; }
+.ft-logo { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: #fff; font-weight: 800; font-size: 19px;
+  background: linear-gradient(135deg, var(--ft-orange), var(--ft-orange-light)); }
 .ft-nav nav { display: flex; gap: 22px; }
 .ft-nav nav a { text-decoration: none; color: var(--ft-gray); font-size: 15px; }
 .ft-nav nav a:hover { color: var(--ft-navy); }

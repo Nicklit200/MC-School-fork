@@ -7,8 +7,8 @@ type Lang = 'ru' | 'de';
 type Text = { ru: string; de: string };
 const T = (ru: string, de: string): Text => ({ ru, de });
 
-/** Working name of the teacher platform; the final name is still being chosen. */
-export const PLATFORM_NAME = 'Mindcrafti';
+/** Name of the teacher platform (separate from the Mindcrafti School brand). */
+export const PLATFORM_NAME = 'Stundo';
 
 const FEATURES: { icon: string; title: Text; text: Text }[] = [
   { icon: '✎', title: T('Интерактивная доска', 'Interaktives Whiteboard'),
@@ -103,7 +103,7 @@ const FAQ: { q: Text; a: Text }[] = [
     a: T('Да, в любой момент. Начните с Basic и переходите на Smart или Pro, когда понадобится автоматизация.', 'Ja, jederzeit. Starten Sie mit Basic und wechseln Sie zu Smart oder Pro, wenn Sie Automatisierung brauchen.') },
 ];
 
-/** Public sales page for independent teachers: what Mindcrafti does, honest pros and cons, plans. */
+/** Public sales page for independent teachers: what Stundo does, honest pros and cons, plans. */
 export default function ForTeachersPage() {
   const { language } = useI18n();
   const [lang, setLang] = useState<Lang>(language === 'DE' ? 'de' : 'ru');
@@ -123,7 +123,7 @@ export default function ForTeachersPage() {
 
   return <div className="ft">
     <header className="ft-nav">
-      <a className="ft-brand" href="#top"><img src="/brand/Mindcrafti_Logo_M_OFFICIAL.webp" alt="" width={32} height={32} /><span>{PLATFORM_NAME}</span></a>
+      <a className="ft-brand" href="#top"><span className="ft-logo" aria-hidden="true">S</span><span>{PLATFORM_NAME}</span></a>
       <nav aria-label={tr('Разделы', 'Bereiche')}>
         <a href="#features">{tr('Возможности', 'Funktionen')}</a>
         <a href="#how">{tr('Как это работает', 'So funktioniert es')}</a>
