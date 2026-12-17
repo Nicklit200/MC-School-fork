@@ -226,14 +226,8 @@ button.skills-ov__cal-day { border-radius:50%; aspect-ratio:1; width:auto; margi
 .skills-ov__pager span { font-size:12px; font-weight:600; color:#48484d; }
 .skills-ov__pager button { width:32px; height:32px; border:0; border-radius:50%; background:#f2f2f7; color:#1d1d1f; font:inherit; font-size:20px; line-height:1; cursor:pointer; }
 .skills-ov__pager button:disabled { opacity:.35; cursor:default; }
-/* AI check of a homework: share of right answers, then the tasks that went wrong. */
+/* AI check of a homework: share of right answers. */
 .skills-ov__peek-score[data-tone="good"] strong { color:var(--ov-good); } .skills-ov__peek-score[data-tone="good"] .skills-ov__bar-track > div { background:var(--ov-good-fill); }
 .skills-ov__peek-score[data-tone="mid"] strong { color:var(--ov-mid); }
 .skills-ov__peek-score[data-tone="low"] strong { color:var(--ov-low); } .skills-ov__peek-score[data-tone="low"] .skills-ov__bar-track > div { background:var(--ov-low-fill); }
 .skills-ov__check-btn { border:0; border-radius:999px; padding:3px 10px; background:#fff1e6; color:#c24e00; font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
-.skills-ov__mistakes { list-style:none; margin:0; padding:0; display:grid; gap:4px; max-height:132px; overflow-y:auto; }
-.skills-ov__mistakes li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:baseline; gap:6px; padding:5px 8px; border-radius:10px; background:#fff4f4; font-size:12px; }
-.skills-ov__mistakes b { color:#c62828; white-space:nowrap; }
-.skills-ov__mistakes span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#3a3a3c; }
-.skills-ov__mistakes small { font-size:12px; white-space:nowrap; color:#1a7f37; font-weight:600; }
-.skills-ov__mistakes s { color:#c62828; font-weight:500; }

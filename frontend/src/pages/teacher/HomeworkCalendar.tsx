@@ -95,7 +95,6 @@ function HomeworkPeek({ homework, de, onOpen, studentId, check: initialCheck, ch
       .catch(() => setCheckError(true));
   };
   const percent = check?.state === 'READY' && check.total ? Math.round((check.correct ?? 0) / check.total * 100) : null;
-  const mistakes = check?.state === 'READY' ? (check.tasks ?? []).filter(task => task.status === 'wrong' || task.status === 'missing') : [];
   const [source, setSource] = useState<{ submission: boolean; first: number; count: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const [at, setAt] = useState(0);
@@ -149,13 +148,6 @@ function HomeworkPeek({ homework, de, onOpen, studentId, check: initialCheck, ch
             {checkError ? t('Ошибка, ещё раз', 'Fehler, erneut') : check?.state === 'FAILED' ? t('Не вышло, проверить ещё раз', 'Erneut prüfen') : t('Проверить ИИ', 'Mit KI prüfen')}</button>}</small>
       <div className="skills-ov__bar-track"><div style={{ width: `${percent ?? 0}%` }} /></div>
     </div>
-    {mistakes.length > 0 && <ul className="skills-ov__mistakes" aria-label={t('Ошибки в этой домашке', 'Fehler in dieser Hausaufgabe')}>
-      {mistakes.map((task, index) => <li key={index} title={task.note || undefined}>
-        <b>{t('Задание', 'Aufgabe')} {task.number}</b>
-        <span>{task.topic}</span>
-        <small>{task.status === 'missing' ? t('нет ответа', 'keine Antwort') : <><s>{task.studentAnswer}</s> → {task.correctAnswer}</>}</small>
-      </li>)}
-    </ul>}
     {count > 1 && <div className="skills-ov__pager">
       <button type="button" aria-label={t('Предыдущая страница', 'Vorherige Seite')} disabled={at === 0} onClick={() => setAt(at - 1)}>‹</button>
       <span>{t(`Страница ${at + 1} из ${count}`, `Seite ${at + 1} von ${count}`)}</span>
