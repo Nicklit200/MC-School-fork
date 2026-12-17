@@ -54,35 +54,44 @@ export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de
   </aside>;
 }
 
-const PEEK_PAGES = 6;
-
-/** Page images of one homework: the pupil's handed-in pages when there are any, else the worksheet. */
+/**
+ * Page images of one homework, one page at a time with arrows to leaf through:
+ * the pupil's handed-in pages when there are any, else the worksheet. Each page loads when it is shown.
+ */
 function HomeworkPeek({ homework, de, onOpen }: { homework: Homework; de: boolean; onOpen: () => void }) {
   const t = (ru: string, german: string) => de ? german : ru;
-  const [pages, setPages] = useState<string[] | null>(null);
+  const [source, setSource] = useState<{ submission: boolean; first: number; count: number } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [at, setAt] = useState(0);
+  const [urls, setUrls] = useState<Record<number, string>>({});
   useEffect(() => {
     let alive = true;
-    const made: string[] = [];
     const sheet = homework.worksheetPageCount ?? 0;
-    const load = async () => {
-      if (!homework.hasWorksheet || !sheet) return [] as Blob[];
+    const find = async () => {
+      if (!homework.hasWorksheet || !sheet) return { submission: false, first: 0, count: 0 };
       if (homework.submitted) {
         const { pageCount } = await request<{ pageCount: number }>('GET', `/homeworks/${homework.id}/submission/page-count`);
         const first = pageCount > sheet ? sheet : 0;
-        const indexes = Array.from({ length: Math.min(PEEK_PAGES, Math.max(0, pageCount - first)) }, (_, at) => first + at);
-        return Promise.all(indexes.map(at => requestBlob(`/homeworks/${homework.id}/submission/pages/${at}`)));
+        return { submission: true, first, count: Math.max(0, pageCount - first) };
       }
-      return Promise.all(Array.from({ length: Math.min(PEEK_PAGES, sheet) }, (_, at) => api.homeworks.worksheetPage(homework.id, at)));
+      return { submission: false, first: 0, count: sheet };
     };
-    load().then(blobs => {
-      if (!alive) return;
-      blobs.forEach(blob => made.push(URL.createObjectURL(blob)));
-      setPages([...made]);
-    }).catch(() => alive && setFailed(true));
-    return () => { alive = false; made.forEach(url => URL.revokeObjectURL(url)); };
+    find().then(found => alive && setSource(found)).catch(() => alive && setFailed(true));
+    return () => { alive = false; };
   }, [homework.id, homework.hasWorksheet, homework.submitted, homework.worksheetPageCount]);
 
+  useEffect(() => {
+    if (!source || at >= source.count || urls[at]) return;
+    let alive = true;
+    const index = source.first + at;
+    (source.submission ? requestBlob(`/homeworks/${homework.id}/submission/pages/${index}`) : api.homeworks.worksheetPage(homework.id, index))
+      .then(blob => { if (alive) setUrls(old => ({ ...old, [at]: URL.createObjectURL(blob) })); })
+      .catch(() => alive && setFailed(true));
+    return () => { alive = false; };
+  }, [source, at, urls, homework.id]);
+  useEffect(() => () => { Object.values(urls).forEach(url => URL.revokeObjectURL(url)); }, [homework.id]);
+
+  const count = source?.count ?? 0;
   const mark = homeworkMark(homework);
   const state = homework.submitted
     ? (homework.submittedLate ? t('сдана не вовремя', 'zu spät abgegeben') : t('сдана вовремя', 'pünktlich abgegeben'))
@@ -99,13 +108,19 @@ function HomeworkPeek({ homework, de, onOpen }: { homework: Homework; de: boolea
       <small>{homework.submitted ? t('скоро', 'bald') : t('ещё не сдана', 'noch nicht abgegeben')}</small>
       <div className="skills-ov__bar-track"><div style={{ width: 0 }} /></div>
     </div>
+    {count > 1 && <div className="skills-ov__pager">
+      <button type="button" aria-label={t('Предыдущая страница', 'Vorherige Seite')} disabled={at === 0} onClick={() => setAt(at - 1)}>‹</button>
+      <span>{t(`Страница ${at + 1} из ${count}`, `Seite ${at + 1} von ${count}`)}</span>
+      <button type="button" aria-label={t('Следующая страница', 'Nächste Seite')} disabled={at >= count - 1} onClick={() => setAt(at + 1)}>›</button>
+    </div>}
     <div className="skills-ov__peek-pages">
       {failed ? <p>{t('Не удалось загрузить страницы.', 'Seiten konnten nicht geladen werden.')}</p>
-        : pages == null ? <p>{t('Загружаем…', 'Laden…')}</p>
-        : pages.length === 0 ? <p>{homework.totalCards > 0
+        : source == null ? <p>{t('Загружаем…', 'Laden…')}</p>
+        : count === 0 ? <p>{homework.totalCards > 0
             ? t(`В этой домашке только карточки: ${homework.totalCards}.`, `Diese Hausaufgabe besteht nur aus Karten: ${homework.totalCards}.`)
             : t('У этой домашки нет страниц для просмотра.', 'Diese Hausaufgabe hat keine Seiten zur Ansicht.')}</p>
-        : pages.map((url, at) => <img key={url} src={url} alt={t(`Страница ${at + 1}`, `Seite ${at + 1}`)} />)}
+        : urls[at] ? <img src={urls[at]} alt={t(`Страница ${at + 1}`, `Seite ${at + 1}`)} />
+        : <p>{t('Загружаем…', 'Laden…')}</p>}
     </div>
   </section>;
 }

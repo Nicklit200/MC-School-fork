@@ -34,7 +34,7 @@ export function LessonHomeworkStats({ eventId, de, month, actions, children }: {
   const shownMonth = month ?? dayKey(new Date()).slice(0, 7);
   return <div className="skills-ov skills-ov--embedded lesson-hw">
     {state.failed && <p className="muted" role="alert">{de ? 'Hausaufgaben konnten nicht geladen werden.' : 'Не удалось загрузить домашку.'}</p>}
-    {!state.failed && !stats && <Skeleton height={220} radius={14} />}
+    {!state.failed && !stats && <Skeleton height={250} radius={14} />}
     {stats && !pupils.length && <p className="muted">{de ? 'Dieser Stunde sind noch keine Schüler zugeordnet.' : 'К этому уроку ещё не привязаны ученики.'}</p>}
     {pupils.length > 0 && <div className="skills-ov__switch lesson-hw__pupils" role="group" aria-label={de ? 'Schüler' : 'Ученик'}>
       {pupils.map(row => <button key={row.studentId} type="button" aria-pressed={row.studentId === pupil?.studentId}
@@ -62,7 +62,7 @@ function PupilCalendar({ studentId, month, de }: { studentId: string; month: str
     ]).then(([homeworks, lessonStarts]) => { if (!cancelled) setData({ homeworks, lessonStarts }); });
     return () => { cancelled = true; };
   }, [studentId]);
-  if (!data) return <Skeleton height={220} radius={14} />;
+  if (!data) return <Skeleton height={250} radius={14} />;
   return <HomeworkCalendar month={month} lessonStarts={data.lessonStarts} homeworks={data.homeworks} studentId={studentId} de={de} />;
 }
 

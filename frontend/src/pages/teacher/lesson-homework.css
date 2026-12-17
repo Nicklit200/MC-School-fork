@@ -1,12 +1,21 @@
-/* Homework calendar inside the lesson page's homework card. */
+/* Homework calendar inside the lesson page's homework card: the overview's calendar size,
+   with the chosen day's pages beside it so the card stays short. */
+.skills-ov.lesson-hw { height:auto; min-height:0; }
 .lesson-hw { display:flex; flex-direction:column; gap:10px; min-width:0; }
-.lesson-hw .skills-ov__calendar { padding:0; box-shadow:none; background:none; border-radius:0; }
+.lesson-hw .skills-ov__calendar { display:grid; grid-template-columns:minmax(0, 300px) minmax(0, 1fr); align-items:start; gap:14px;
+  padding:0; box-shadow:none; background:none; border-radius:0; overflow:visible; }
+.lesson-hw .skills-ov__peek { padding:0 0 0 14px; border-top:0; border-left:.5px solid rgba(0,0,0,.1); min-width:0; }
+.lesson-hw .skills-ov__peek-pages { height:190px; flex:none; min-height:0; }
+.lesson-hw .skills-ov__peek-pages img { max-height:100%; width:auto; max-width:100%; margin:0 auto; object-fit:contain; }
+.lesson-hw .skills-ov__peek-empty { grid-column:2; }
 .lesson-hw__pupils { align-self:flex-start; overflow-x:auto; max-width:100%; }
-.lesson-hw__pupils button { height:32px; padding:0 14px; font-size:13px; }
-.lesson-hw__loading { height:220px; border-radius:14px; }
-.lesson-hw .skills-ov__peek img { max-height:220px; }
-.lesson-hw__pupils button { display:inline-flex; align-items:center; gap:6px; }
+.lesson-hw__pupils button { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 14px; font-size:13px; }
 .lesson-hw__score { padding:1px 7px; border-radius:999px; font-size:11px; font-weight:700; background:#e5e5ea; color:#48484d; }
 .lesson-hw__score[data-tone="good"] { background:#2e9e4f; color:#fff; }
 .lesson-hw__score[data-tone="part"] { background:#ffb347; color:#1d1d1f; }
 .lesson-hw__score[data-tone="bad"] { background:#e5484d; color:#fff; }
+@media (max-width:700px) {
+  .lesson-hw .skills-ov__calendar { grid-template-columns:minmax(0,1fr); }
+  .lesson-hw .skills-ov__peek { padding:10px 0 0; border-left:0; border-top:.5px solid rgba(0,0,0,.1); }
+  .lesson-hw .skills-ov__peek-empty { grid-column:1; }
+}
