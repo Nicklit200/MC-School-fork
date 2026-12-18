@@ -65,9 +65,10 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
   const links = product === 'STUNDO' ? menuLinks.filter(link => stundoRouteAllowed(link.to)) : menuLinks;
   // On the owner's account groups and parents are tabs of "My pupils": no entry
   // of their own, and "My pupils" stays lit on their pages. Everyone else keeps the entry.
-  const groupsAsTab = canPreviewBoard(user.id);
+  // Stundo ships with the owner's cabinet: the same look and the same tabs for every teacher.
+  const groupsAsTab = canPreviewBoard(user.id) || product === 'STUNDO';
   // The owner's cabinet tries out the look of the light lesson room (teacher-board-look.css).
-  const boardLook = canPreviewBoard(user.id);
+  const boardLook = canPreviewBoard(user.id) || product === 'STUNDO';
   const allLinks = links;
   // On the owner's account the help centre is opened from Settings, which stays lit on it,
   // and the skills map lives on each pupil's page, so it has no entry of its own.
@@ -78,9 +79,9 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
   // The owner's phone bar holds the main sections without a "More" sheet:
   // parents are a tab of "My pupils", the help centre is opened from Settings.
   const ownerBar = ['/students', '/teacher/lessons', '/teacher/games', '/teacher/settings'];
+  // In Stundo the same bar simply has no games entry: pupils, lessons, settings.
   const mainLinks = groupsAsTab ? allLinks.filter(link => ownerBar.includes(link.to))
-    : product === 'STUNDO' ? allLinks.filter(link => ['/students', '/groups', '/teacher/lessons'].includes(link.to))
-      : [allLinks[0], allLinks[2], allLinks[3]];
+    : [allLinks[0], allLinks[2], allLinks[3]];
   const shortLabel = (to: string) => to === '/students' ? (de ? 'Schüler' : uk ? 'Учні' : 'Ученики') : to === '/groups' ? (de ? 'Gruppen' : uk ? 'Групи' : 'Группы')
     : to === '/skills' ? (de ? 'Kompetenzen' : uk ? 'Навички' : 'Навыки') : to === '/teacher/games' ? (de ? 'Spiele' : uk ? 'Ігри' : 'Игры')
       : to === '/teacher/settings' ? (de ? 'Einstellungen' : uk ? 'Налаштування' : 'Настройки') : (de ? 'Unterricht' : uk ? 'Уроки' : 'Уроки');

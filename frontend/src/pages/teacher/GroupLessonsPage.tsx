@@ -1,3 +1,4 @@
+import { useProductMode } from '../../product/productMode';
 import { TeacherIcon } from '../../components/TeacherIcon';
 import { EuropeanDateInput, Time24Input } from '../../components/EuropeanDateTime';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -47,7 +48,8 @@ const OWNER_WORKBOOK_TEACHER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
 export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstitutions=NO_SUBSTITUTIONS}: {substitutions?: SubstitutionPreparation[];incomingSubstitutions?: SubstitutionPreparation[]} = {}) {
   const { language, t } = useI18n();
   // Owner's cabinet: one "Add" button for lessons and school assessments.
-  const ownerLook = canPreviewBoard(useOptionalUser()?.id);
+  const stundoLook = useProductMode() === 'STUNDO';
+  const ownerLook = canPreviewBoard(useOptionalUser()?.id) || stundoLook;
   const [assessmentRequest, setAssessmentRequest] = useState(0);
   const [calendarView, setCalendarView] = useState<'week' | 'month'>(() => localStorage.getItem('mindcrafti.calendarView') === 'month' ? 'month' : 'week');
   const [readiness, setReadiness] = useState<Record<string, boolean>>({});
@@ -171,7 +173,8 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
       setConnection(googleConnection); setTeacher(currentTeacher); setStudents(studentList); setGroups(groupList);
     }).catch(failure => { if (live()) setOptionsError(toErrorMessage(failure, t)); })
       .finally(() => { if (live()) setOptionsLoading(false); });
-    const exams=schoolAssessmentsApi.list().then(items=>{if(live())setSchoolAssessments(items);})
+    // Stundo has no school assessments: nothing to load and no error about them.
+    const exams=stundoLook?Promise.resolve():schoolAssessmentsApi.list().then(items=>{if(live())setSchoolAssessments(items);})
       .catch(()=>{if(live())setError(previous=>previous||(language==='UK'?'Не вдалося завантажити контрольні. Перевірте з’єднання.':'Не удалось загрузить контрольные. Проверьте соединение.'));});
     const invitations = trialInvitationsApi.listMine().then(ids => {
       if (live()) setInvitedTrialIds(ids);
@@ -648,7 +651,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
         <div><h1>{language === 'DE' ? 'Online-Unterricht' : language === 'UK' ? 'Онлайн-уроки' : 'Онлайн-уроки'}</h1>
           <p>{language === 'DE' ? 'Stundenplan und Unterrichtsmaterialien' : language === 'UK' ? 'Розклад і перехід до матеріалів уроку' : 'Расписание и переход к материалам урока'}</p>
         </div>
-        <CreateLessonPanel students={students} groups={groups} selectedDate={selectedDayKey} disabled={optionsLoading || Boolean(optionsError)} onAddAssessment={ownerLook ? () => setAssessmentRequest(n => n + 1) : undefined} onCreated={async (created) => {
+        <CreateLessonPanel students={students} groups={groups} selectedDate={selectedDayKey} disabled={optionsLoading || Boolean(optionsError)} onAddAssessment={ownerLook && !stundoLook ? () => setAssessmentRequest(n => n + 1) : undefined} onCreated={async (created) => {
           const lesson = created[0];
           if (!lesson) return;
           selectDate(berlinDateKey(lesson.startsAt));
@@ -707,8 +710,8 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
           </button>)}
         </div>
         </div><div className="lesson-agenda-day-heading"><h2>{formatAgendaDate(selectedDayKey, language)}</h2><span>{lessonCountText(selectedLessons.length, language)}</span></div>
-        <SchoolAssessmentAgenda language={language} students={students} selectedDate={selectedDayKey} onDemand={ownerLook} openRequest={assessmentRequest}
-          events={schoolAssessments} onChanged={async()=>{setSchoolAssessments(await schoolAssessmentsApi.list());}} />
+        {!stundoLook && <SchoolAssessmentAgenda language={language} students={students} selectedDate={selectedDayKey} onDemand={ownerLook} openRequest={assessmentRequest}
+          events={schoolAssessments} onChanged={async()=>{setSchoolAssessments(await schoolAssessmentsApi.list());}} />}
          {refreshing && !loading && <p className="muted" role="status">{language === 'DE' ? 'Stundenplan wird aktualisiert…' : language === 'UK' ? 'Оновлюємо розклад…' : 'Обновляем расписание…'}</p>}
         {loading ? <p className="muted">{t('common.loading')}</p>
            : selectedLessons.length ? <div className="lesson-agenda-list">{selectedLessons.map(renderAgendaEntry)}</div>

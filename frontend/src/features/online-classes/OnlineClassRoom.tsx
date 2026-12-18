@@ -1,3 +1,4 @@
+import { useProductMode } from '../../product/productMode';
 import { lessonPreparationApi, completedLessonApi, type PersonalWorkbooks } from '../../api/lessonPreparation';
 import { BoardPreviewContext, canPreviewBoard, lessonBoardPreview, lightBoardTheme, overviewDrawingEnabled } from './boardPreview';
 import { exportBoardPdf } from './boardExport';
@@ -1191,7 +1192,8 @@ export function OnlineClassRoom({
   // Unreleased board behaviour only for the owner, and only if enabled in /board-lab.
   const [boardPreview] = useState(() => lessonBoardPreview(currentUserId));
   const hostUserId = useHostUserId(classId);
-  const lightRoom = lightBoardTheme(currentUserId, connection.host ? null : hostUserId);
+  const stundoLook = useProductMode() === 'STUNDO';
+  const lightRoom = stundoLook || lightBoardTheme(currentUserId, connection.host ? null : hostUserId);
   return (
     <BoardPreviewContext.Provider value={boardPreview}>
     <LiveKitRoom
