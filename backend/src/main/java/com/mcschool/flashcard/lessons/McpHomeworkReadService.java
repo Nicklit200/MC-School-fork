@@ -49,6 +49,15 @@ public class McpHomeworkReadService {
     private final GoogleCalendarLessonService calendarLessonService;
     private final AppLinks appLinks;
     private final HomeworkFileLinkService fileLinks;
+    private org.springframework.transaction.support.TransactionTemplate calendarTransactions;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTransactionManager(org.springframework.transaction.PlatformTransactionManager manager) {
+        org.springframework.transaction.support.TransactionTemplate template =
+                new org.springframework.transaction.support.TransactionTemplate(manager);
+        template.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.calendarTransactions = template;
+    }
 
     public McpHomeworkReadService(
             UserRepository userRepository,
@@ -120,14 +129,13 @@ public class McpHomeworkReadService {
         }
 
         User student = requireAccessibleStudent(actor, adminLike, studentId);
-        GroupLessonResponse latestLesson = latestCompletedLesson(student);
-
         List<Homework> submitted = homeworkRepository
                 .findAllByStudentIdOrderByStartDateDescCreatedAtDesc(studentId).stream()
                 .filter(Homework::isSubmitted)
                 .filter(homework -> homework.getSubmittedAt() != null)
                 .sorted(Comparator.comparing(Homework::getSubmittedAt).reversed())
                 .toList();
+        GroupLessonResponse latestLesson = latestCompletedLesson(student);
 
         List<Map<String, Object>> recent = submitted.stream()
                 .limit(limit)
@@ -263,9 +271,14 @@ public class McpHomeworkReadService {
         }
 
         List<GroupLessonResponse> lessons;
+        AuthenticatedUser owner = new AuthenticatedUser(teacher.getId(), teacher.getEmail(), teacher.getRole());
         try {
-            lessons = calendarLessonService.listGroupLessons(
-                    new AuthenticatedUser(teacher.getId(), teacher.getEmail(), teacher.getRole()));
+            // Reading the calendar may write its sync state. Inside this read-only
+            // transaction such a write fails, and a swallowed SQL error would abort
+            // every later query of the caller. Run it in its own transaction.
+            lessons = calendarTransactions == null
+                    ? calendarLessonService.listGroupLessons(owner)
+                    : calendarTransactions.execute(status -> calendarLessonService.listGroupLessons(owner));
         } catch (RuntimeException ignored) {
             return null;
         }
