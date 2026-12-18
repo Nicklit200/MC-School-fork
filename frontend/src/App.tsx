@@ -15,6 +15,7 @@ const TeacherHelpCenterPage = lazy(() => loadRouteModule(() => import('./pages/T
 const PublicSkillProgressPage = lazy(() => loadRouteModule(() => import('./pages/PublicSkillProgressPage')).then((m) => ({ default: m.PublicSkillProgressPage })));
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
+import { stundoHome, stundoRouteAllowed, useProductMode } from './product/productMode';
 import { ProtectedRoute } from './auth/ProtectedRoute';
 import { homePathForRole } from './auth/roleRoutes';
 import { Layout } from './components/Layout';
@@ -87,12 +88,18 @@ export function App() {
   const { user, initializing } = useAuth();
   const location = useLocation();
   const uk = useIsUkrainian();
+  const product = useProductMode();
   const classroom = useNativeClassroomResume(initializing, user);
   const group = useNativeGroup(initializing, user?.role === 'TEACHER' ? user.id : null);
   if (classroom.direct) return <Navigate to={classroom.direct} replace />;
   if (classroom.admin) return <AdminClassroomResume resume={classroom.admin} />;
   if (group) return <Navigate to={group} replace />;
   if (initializing && !location.pathname.startsWith('/phone-camera') && !location.pathname.startsWith('/skill-progress') && !location.pathname.startsWith('/for-teachers')) return <PageLoading />;
+
+  // Stundo shows only its core screens; a school-only address goes to the user's start page.
+  if (product === 'STUNDO' && !initializing && !stundoRouteAllowed(location.pathname)) {
+    return <Navigate to={stundoHome(user?.role)} replace />;
+  }
 
   return (
     <RouteErrorBoundary routeKey={location.key}><Suspense fallback={<PageLoading />}><Routes>
