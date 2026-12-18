@@ -1,3 +1,4 @@
+import { useProductMode } from '../../product/productMode';
 import './lesson-agenda.css';
 import { useLessonPdf } from './useLessonPdf';
 import { onlineClassesApi } from '../../api/onlineClasses';
@@ -42,6 +43,8 @@ export function LessonWorkspacePage() {
   const [substitution, setSubstitution] = useState<SubstitutionPreparation | null>(null);
   const fixedRoster = useMemo(() => substitution?.pupils.map(p => ({studentId:p.studentId,studentName:p.name})), [substitution]);
   const newPage = canPreviewBoard(user?.id) && !substitution;
+  // Stundo is the base mode: the board, the workbook and homework. No cards, transcripts or AI summaries.
+  const stundo = useProductMode() === 'STUNDO';
   const [lesson, setLesson] = useState<GroupLesson | null>(null);
   const [lessons, setLessons] = useState<GroupLesson[]>([]);
   const [students, setStudents] = useState<StudentListItem[]>([]);
@@ -234,15 +237,15 @@ export function LessonWorkspacePage() {
   const columnsFor = (pupil: string | null) => prep && <div className="workspace-columns">
       <div className="workspace-info-grid">
         {!newPage && <WorkspaceCard title={de ? 'Hausaufgaben' : uk ? 'Домашня робота' : 'Домашняя работа'} symbol="homework" className="workspace-homework-card">
-          <MorningHomeworkSummary raw={prep.homeworkNotes} de={de} />
-          <PostLessonHomeworkStatus eventId={eventId} de={de} room={substitution?.classStatus==='ENDED'?{id:substitution.classId,title:substitution.title}:undefined} />
+          {!stundo && <MorningHomeworkSummary raw={prep.homeworkNotes} de={de} />}
+          {!stundo && <PostLessonHomeworkStatus eventId={eventId} de={de} room={substitution?.classStatus==='ENDED'?{id:substitution.classId,title:substitution.title}:undefined} />}
           <button type="button" className="btn btn--secondary" onClick={() => homeworkDialog.current?.showModal()}>{de ? 'Hausaufgaben vergeben' : uk ? 'Задати домашнє завдання' : 'Выдать домашку'}</button>
         </WorkspaceCard>}
-        {newPage ? <LessonCardsPanel lesson={lesson} hideWhenEmpty openRequest={cardsRequest} /> : <LessonCardsPanel lesson={lesson} substitution={Boolean(substitution)} />}
-        <WorkspaceCard title={newPage ? (de ? 'Fehler aus den Hausaufgaben' : uk ? 'Помилки з домашнього завдання' : 'Ошибки из домашки') : (de ? 'Schwierigkeiten' : uk ? 'Проблеми та труднощі' : 'Проблемы и сложности')} symbol="difficulties" className="workspace-difficulties-card">
+        {stundo ? null : newPage ? <LessonCardsPanel lesson={lesson} hideWhenEmpty openRequest={cardsRequest} /> : <LessonCardsPanel lesson={lesson} substitution={Boolean(substitution)} />}
+        {!stundo && <WorkspaceCard title={newPage ? (de ? 'Fehler aus den Hausaufgaben' : uk ? 'Помилки з домашнього завдання' : 'Ошибки из домашки') : (de ? 'Schwierigkeiten' : uk ? 'Проблеми та труднощі' : 'Проблемы и сложности')} symbol="difficulties" className="workspace-difficulties-card">
           <MorningDifficulties raw={prep.difficulties} de={de} compact={newPage} pupil={pupil ?? undefined} beforeLessonDay={Boolean(lesson && berlinDay(lesson.startsAt) > berlinDay(new Date().toISOString()))} />
-        </WorkspaceCard>
-        {!newPage && <><WorkspaceCard title={de ? 'Transkription' : uk ? 'Транскрипція' : 'Транскрипция'} symbol="transcript" className="workspace-quick-card">
+        </WorkspaceCard>}
+        {!newPage && !stundo && <><WorkspaceCard title={de ? 'Transkription' : uk ? 'Транскрипція' : 'Транскрипция'} symbol="transcript" className="workspace-quick-card">
           <button type="button" className="btn btn--secondary" disabled={busy || !(prep.transcriptFilename || (prep.sonioxTranscriptText || prep.transcriptText || '').trim())} onClick={openTranscript}>{de?'Transkription öffnen':uk?'Відкрити транскрипцію':'Открыть транскрипцию'}</button>
         </WorkspaceCard>
         <WorkspaceCard title={de ? 'Dokument der vergangenen Stunde' : uk ? 'Документ проведеного уроку' : 'Документ пройденного урока'} symbol="completed" className="workspace-quick-card">
