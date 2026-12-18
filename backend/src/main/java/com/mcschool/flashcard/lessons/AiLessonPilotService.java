@@ -38,6 +38,11 @@ import tools.jackson.databind.ObjectMapper;
 public class AiLessonPilotService {
 
     public static final UUID PILOT_TEACHER_ID = UUID.fromString("14e3c7c1-1fc8-41bd-858a-6c20efdd957a");
+    /** All of a pupil's mistakes since their previous lesson; the caps only guard against runaway output. */
+    static final int MAX_ISSUES_PER_PUPIL = 40;
+    static final int MAX_ISSUES_TOTAL = 120;
+    /** Submitted PDFs per pupil sent to the model: every one since the previous lesson, within reason. */
+    static final int MAX_SUBMISSIONS_PER_PUPIL = 20;
     private static final ZoneId SCHOOL_ZONE = ZoneId.of("Europe/Berlin");
     private static final String RESPONSES_API = "https://api.openai.com/v1/responses";
 
@@ -130,7 +135,7 @@ public class AiLessonPilotService {
                 Используй ТОЛЬКО три источника учебного контекста:
                 1. месячный план;
                 2. транскрипцию предыдущего урока;
-                3. выполненные учениками домашние работы после предыдущего урока, максимум 7 последних на каждого ученика. Если предыдущего урока нет, используй только семь календарных дней до текущего занятия.
+                3. выполненные учениками домашние работы: у каждого ученика ВСЕ работы, сданные после ЕГО прошлого урока. Если прошлого урока у ученика нет, только семь календарных дней до текущего занятия.
 
                 Не используй старые домашние работы до предыдущего урока и не опирайся на другие старые заметки.
 
@@ -143,15 +148,15 @@ public class AiLessonPilotService {
                 2. ТРАНСКРИПЦИЯ ПРЕДЫДУЩЕГО УРОКА:
                 %s
 
-                3. ВЫПОЛНЕННЫЕ ДОМАШКИ ПОСЛЕ ПРЕДЫДУЩЕГО УРОКА (или за последние 7 дней для нового ученика):
+                3. ВЫПОЛНЕННЫЕ ДОМАШКИ ПОСЛЕ ПРОШЛОГО УРОКА КАЖДОГО УЧЕНИКА (или за последние 7 дней для нового ученика):
                 %s
 
                 Требования:
                 1. lessonPlan: конкретный план занятия по времени с заданиями и ожидаемыми ответами для преподавателя.
                 2. difficulties: ВЕРНИ ТОЛЬКО JSON-СТРОКУ вида {"kind":"homework_errors_v1","issues":[{"student":"имя","task":"дословно или точно по смыслу условие из PDF","studentAnswer":"фактический неправильный ответ из PDF","correctAnswer":"верный ответ и ключевой шаг","difficulty":"что именно не получается","source":"точное имя приложенного файла","page":"страница или номер задания"}]}.
-                Включи не более 2 самых важных подтверждённых ошибок НА КАЖДОГО ученика, максимум 5 на группу.
+                Включи ВСЕ подтверждённые ошибки каждого ученика из этих работ, по одной записи на каждое неверно решённое задание. Не ограничивай число ошибок и не выбирай только главные.
                 Только реальные ошибки в последних сданных домашних работах с видимым условием И ответом ученика. Если ответ неразборчив, отсутствует или проверить его нельзя, НЕ включай эту задачу.
-                Приоритет: повторяющиеся ошибки, существенные пробелы и навыки, нужные на ближайшем уроке. Не перечисляй каждую мелочь.
+                Порядок: сначала ошибки, которые повторяются, затем остальные, внутри ученика по дате работы.
                 Не пиши, что получилось хорошо, не добавляй успехи, похвалу, зелёные достижения, общие пересказы или ошибки только из транскрипции.
                 Если нет надёжных ошибок, верни {"kind":"homework_errors_v1","issues":[]} без догадок.
                 3. homeworkDraft: черновик домашней работы на 10-15 минут для плана урока, но не назначай его ученикам и НЕ помещай в блок "Домашняя работа".
@@ -284,7 +289,7 @@ public class AiLessonPilotService {
                 .filter(item -> item.endsAt() != null && !item.endsAt().isAfter(lesson.startsAt()))
                 .filter(item -> !eventId.equals(item.eventId()) && containsStudent(item, studentId))
                 .max(Comparator.comparing(GroupLessonResponse::endsAt)).orElse(null);
-        HomeworkEvidence homework = completedHomeworkEvidence(lesson, previous, List.of(studentId));
+        HomeworkEvidence homework = completedHomeworkEvidence(lesson, previous, List.of(studentId), history);
         SchoolPromptSettingsResponse settings = promptSettingsService.readForStaff(teacher);
         String individualPlan = morningPlanText(teacher, individual);
         String groupPlan = morningPlanText(teacher, group);
@@ -396,7 +401,7 @@ public class AiLessonPilotService {
 
         GroupLessonResponse previous = previousLesson(current, lessons);
         String previousTranscript = previousTranscript(teacher, previous);
-        HomeworkEvidence homeworkEvidence = completedHomeworkEvidence(current, previous);
+        HomeworkEvidence homeworkEvidence = completedHomeworkEvidence(current, previous, lessons);
 
         return new LessonContext(
                 describeLesson(current),
@@ -426,7 +431,7 @@ public class AiLessonPilotService {
     }
 
 
-    /** The morning card is evidence-only: keep at most two meaningful errors per student,
+    /** The morning card is evidence-only: keep every verified error of each pupil (within safety caps),
      * reject issues without a traceable submitted PDF, and never store a guessed answer.
      * The saved preparation field is a small, versioned JSON string; no migration required.
      */
@@ -455,13 +460,13 @@ public class AiLessonPilotService {
                             availableFiles.stream().map(HomeworkFile::filename).toList(), student, source);
                     if (index < 0) continue;
                     HomeworkFile evidence = availableFiles.get(index);
-                    if (perStudent.getOrDefault(evidence.studentName(), 0) >= 2) continue;
+                    if (perStudent.getOrDefault(evidence.studentName(), 0) >= MAX_ISSUES_PER_PUPIL) continue;
                     verified.add(Map.of(
                             "student", evidence.studentName(), "task", task, "studentAnswer", studentAnswer,
                             "correctAnswer", correctAnswer, "difficulty", difficulty,
                             "source", evidence.filename(), "page", page));
                     perStudent.merge(evidence.studentName(), 1, Integer::sum);
-                    if (verified.size() >= 5) break;
+                    if (verified.size() >= MAX_ISSUES_TOTAL) break;
                 }
             }
         } catch (Exception ignored) {
@@ -511,28 +516,35 @@ public class AiLessonPilotService {
 
     private HomeworkEvidence completedHomeworkEvidence(
             GroupLessonResponse current,
-            GroupLessonResponse previous) {
+            GroupLessonResponse previous,
+            List<GroupLessonResponse> lessons) {
         List<UUID> studentIds = current.participantStudentIds() == null
                 ? List.of() : current.participantStudentIds();
         if (studentIds.isEmpty() && current.studentId() != null) studentIds = List.of(current.studentId());
-        return completedHomeworkEvidence(current, previous, studentIds);
+        return completedHomeworkEvidence(current, previous, studentIds, lessons);
     }
 
+    /**
+     * Each pupil's window is their own: every homework handed in since that pupil's previous
+     * lesson (group or individual), or the last seven days for a pupil without one.
+     */
     private HomeworkEvidence completedHomeworkEvidence(GroupLessonResponse current, GroupLessonResponse previous,
-            List<UUID> studentIds) {
-        boolean hasPrevious = previous != null && previous.endsAt() != null;
+            List<UUID> studentIds, List<GroupLessonResponse> lessons) {
         List<HomeworkFile> files = new java.util.ArrayList<>();
         StringBuilder summary = new StringBuilder();
         Instant before = current.startsAt();
-        Instant cutoff = hasPrevious ? previous.endsAt()
-                : before.atZone(SCHOOL_ZONE).toLocalDate().minusDays(6)
-                        .atStartOfDay(SCHOOL_ZONE).toInstant();
-        if (!hasPrevious)
-            summary.append("Предыдущий урок не найден. Сводка за последние 7 календарных дней.\n");
 
         for (UUID studentId : studentIds) {
             User student = userRepository.findById(studentId).orElse(null);
             if (student == null || student.isArchived()) continue;
+            GroupLessonResponse pupilPrevious = lessons == null ? previous : lessons.stream()
+                    .filter(item -> item.endsAt() != null && !item.endsAt().isAfter(before))
+                    .filter(item -> !item.eventId().equals(current.eventId()) && containsStudent(item, studentId))
+                    .max(Comparator.comparing(GroupLessonResponse::endsAt)).orElse(null);
+            boolean hasPrevious = pupilPrevious != null;
+            Instant cutoff = hasPrevious ? pupilPrevious.endsAt()
+                    : before.atZone(SCHOOL_ZONE).toLocalDate().minusDays(6)
+                            .atStartOfDay(SCHOOL_ZONE).toInstant();
 
             List<Homework> all = homeworkRepository.findAllByStudentIdOrderByStartDateDescCreatedAtDesc(studentId);
             java.time.LocalDate startDay = cutoff.atZone(SCHOOL_ZONE).toLocalDate();
@@ -550,7 +562,7 @@ public class AiLessonPilotService {
                     .filter(homework -> !homework.getSubmittedAt().isBefore(cutoff))
                     .filter(homework -> homework.getSubmittedAt().isBefore(before))
                     .sorted(Comparator.comparing(Homework::getSubmittedAt).reversed())
-                    .limit(7)
+                    .limit(MAX_SUBMISSIONS_PER_PUPIL)
                     .sorted(Comparator.comparing(Homework::getSubmittedAt))
                     .toList();
 
@@ -559,7 +571,10 @@ public class AiLessonPilotService {
                     .append(": задано ").append(assigned.size())
                     .append(", сдано ").append(submittedCount)
                     .append(", ещё не сдано ").append(Math.max(0, assigned.size() - submittedCount))
-                    .append(". В анализе не более 7 последних сданных работ.");
+                    .append(hasPrevious
+                            ? ". В анализе все работы, сданные после прошлого урока ученика ("
+                                    + pupilPrevious.endsAt().atZone(SCHOOL_ZONE).toLocalDate() + ")."
+                            : ". Прошлого урока у ученика нет: в анализе работы за последние 7 дней.");
 
             for (Homework homework : submitted) {
                 byte[] pdf = homework.getSubmittedPdf();
@@ -657,7 +672,7 @@ public class AiLessonPilotService {
                             "content", "Ты методист Mindcrafti. Следуй школьному промту как базовой инструкции.\n\nШКОЛЬНЫЙ ПРОМТ:\n" + truncate(schoolPrompt, 24000)),
                     Map.of("role", "user", "content", userContent)));
             payload.put("reasoning", Map.of("effort", "medium"));
-            payload.put("max_output_tokens", 7000);
+            payload.put("max_output_tokens", 16000); // room for every mistake of every pupil
             payload.put("text", Map.of(
                     "format", Map.of(
                             "type", "json_schema",
