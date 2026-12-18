@@ -11,6 +11,7 @@ import type { PdfDoc } from './pdfDocument';
 import { useAnnotationBoard } from './useAnnotationBoard';
 import { LocalizedBoardApp } from './generatedApp/BoardApp';
 import { useClassEvents } from './useClassEvents';
+import { useI18n } from '../../i18n/I18nContext';
 import { useHostUserId } from './useHostUserId';
 import { toLiveShape, useLiveStrokes } from './useLiveStrokes';
 import type { Shape } from './annotations';
@@ -31,6 +32,8 @@ import {
 const REFRESH_COOLDOWN_MS = 150;
 const PERSONAL_POLL_MS = 2000;
 const UNZOOMED: PageView = { zoom: 1, panX: 0, panY: 0 };
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
 
 export interface PageSurfaceHandle {
   board: ReturnType<typeof useAnnotationBoard>;
@@ -128,6 +131,7 @@ export const WhiteboardPageSurface = forwardRef<PageSurfaceHandle, WhiteboardPag
   onDocumentReady,
   viewScope,
 }, ref) {
+  const uk = useIsUkrainian();
   const camera = targetType === 'NOTEBOOK_CAMERA';
   const personal = isPersonalBoard(targetId);
   const ownerId = personalBoardOwner(targetId);
@@ -300,10 +304,10 @@ export const WhiteboardPageSurface = forwardRef<PageSurfaceHandle, WhiteboardPag
     >
       {failedPdf && <div role="alert" style={{ position: 'absolute', top: 16, left: '50%', transform: 'translateX(-50%)',
         zIndex: 5, padding: 10, borderRadius: 8, background: '#fff', color: '#222', boxShadow: '0 1px 8px #0003' }}>
-        <span>{document.documentElement.lang === 'de' ? 'Seite konnte nicht geladen werden.' : 'Не удалось отобразить страницу PDF.'}</span>{' '}
+        <span>{document.documentElement.lang === 'de' ? 'Seite konnte nicht geladen werden.' : uk ? 'Не вдалося показати сторінку PDF.' : 'Не удалось отобразить страницу PDF.'}</span>{' '}
         <button type="button" onPointerDown={event => event.stopPropagation()} onClick={() => {
           setPdfFailure(null); setPdfRetry(value => value + 1);
-        }}>{document.documentElement.lang === 'de' ? 'Erneut laden' : 'Загрузить снова'}</button>
+        }}>{document.documentElement.lang === 'de' ? 'Erneut laden' : uk ? 'Завантажити знову' : 'Загрузить снова'}</button>
       </div>}
       <WhiteboardCanvas
         ref={canvasRef}

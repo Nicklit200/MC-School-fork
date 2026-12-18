@@ -46,6 +46,6 @@ public class CompletedLessonReportController {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
                 .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=\"mindcrafti-lesson-report.pdf\"")
-                .body(CompletedLessonReportPdf.render(report,"DE".equalsIgnoreCase(language)));
+                .body(CompletedLessonReportPdf.render(report,"DE".equalsIgnoreCase(language),"UK".equalsIgnoreCase(language)));
     }
 }

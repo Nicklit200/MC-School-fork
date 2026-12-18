@@ -167,6 +167,11 @@ export function confirmAnnotationWrite(classId: string, operationId: string,
   clean(classId, state);
 }
 
+/** Whether the interface language saved by I18nProvider is Ukrainian (for messages shown to the user). */
+function storedUkrainian(): boolean {
+  try { return typeof localStorage !== 'undefined' && localStorage.getItem('language') === 'UK'; } catch { return false; }
+}
+
 /** Whether this actor still has writes awaiting a server acknowledgement. */
 export function hasPendingClassAnnotations(classId: string, actorId?: string): boolean {
   const state = classes.get(classId);
@@ -178,17 +183,18 @@ export function hasPendingClassAnnotations(classId: string, actorId?: string): b
  * Only retained ADD/open failures are retried: replaying a rolled-back clear/update/undo later could
  * overwrite newer drawing. Persistent failures reject and may be retried by a
  * later flush; this helper generates no new operation ID or retry timer. */
-export async function flushClassAnnotations(classId: string, actorId?: string, isCurrent: () => boolean = () => true): Promise<void> {
+export async function flushClassAnnotations(classId: string, actorId?: string, isCurrent: () => boolean = () => true,
+  uk: boolean = storedUkrainian()): Promise<void> {
   const retried = new Set<string>();
   const verifiedClears = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('Записи на доске ещё сохраняются. Проверьте соединение и повторите сохранение урока.')),
+    timer = setTimeout(() => reject(new Error(uk ? 'Записи на дошці ще зберігаються. Перевірте з’єднання та повторіть збереження уроку.' : 'Записи на доске ещё сохраняются. Проверьте соединение и повторите сохранение урока.')),
       ANNOTATION_FLUSH_TIMEOUT_MS);
   });
   try {
     for (;;) {
-      if (!isCurrent()) throw new Error('Контекст урока изменился. Сохранение остановлено.');
+      if (!isCurrent()) throw new Error(uk ? 'Контекст уроку змінився. Збереження зупинено.' : 'Контекст урока изменился. Сохранение остановлено.');
       const state = classes.get(classId);
       if (!state) return;
       const own = [...state.entries.values()].filter(write => actorId === undefined || write.options.actorId === actorId);
@@ -202,22 +208,22 @@ export async function flushClassAnnotations(classId: string, actorId?: string, i
       const verify = ambiguous.filter(clear => !verifiedClears.has(clear.key) && clear.options.verify);
       if (verify.length) {
         for (const clear of verify) {
-          if (!isCurrent()) throw new Error('Контекст урока изменился. Сохранение остановлено.');
+          if (!isCurrent()) throw new Error(uk ? 'Контекст уроку змінився. Збереження зупинено.' : 'Контекст урока изменился. Сохранение остановлено.');
           verifiedClears.add(clear.key);
           await Promise.race([clear.options.verify!(), timeout]);
         }
         continue;
       }
-      if (ambiguous.length) throw new Error('Очистка доски не подтверждена. Откройте страницу и повторите очистку перед сохранением урока.');
+      if (ambiguous.length) throw new Error(uk ? 'Очищення дошки не підтверджено. Відкрийте сторінку та повторіть очищення перед збереженням уроку.' : 'Очистка доски не подтверждена. Откройте страницу и повторите очистку перед сохранением урока.');
       const retry = failed.filter(write => !retried.has(write.key));
       if (retry.length) {
         for (const write of retry) {
-          if (!isCurrent()) throw new Error('Контекст урока изменился. Сохранение остановлено.');
+          if (!isCurrent()) throw new Error(uk ? 'Контекст уроку змінився. Збереження зупинено.' : 'Контекст урока изменился. Сохранение остановлено.');
           retried.add(write.key); void start(classId, state, write, true);
         }
         continue;
       }
-      if (failed.length) throw new Error('Есть несохранённые записи на доске. Повторите сохранение урока перед выходом.');
+      if (failed.length) throw new Error(uk ? 'На дошці є незбережені записи. Повторіть збереження уроку перед виходом.' : 'Есть несохранённые записи на доске. Повторите сохранение урока перед выходом.');
       return;
     }
   } finally { clearTimeout(timer); }

@@ -3,6 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { lessonPreparationApi } from '../../api/lessonPreparation';
 import { adminLessonsApi } from '../../api/adminLessons';
+import { useI18n } from '../../i18n/I18nContext';
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
 
 type Material = 'workbook' | 'answers';
 
@@ -14,6 +17,7 @@ type Material = 'workbook' | 'answers';
 export function OwnerWorkbookNotificationPreviewPage() {
   const { teacherId = '', eventId = '' } = useParams();
   const { user } = useAuth();
+  const uk = useIsUkrainian();
   const [kind, setKind] = useState<Material>('workbook');
   const [workbook, setWorkbook] = useState<string | null>(null);
   const [answers, setAnswers] = useState<string | null>(null);
@@ -63,7 +67,7 @@ export function OwnerWorkbookNotificationPreviewPage() {
         } catch { /* An absent answers PDF must not hide the workbook. */ }
       } catch {
         if (!cancelled) {
-          setError('Рабочая тетрадь ещё не готова или PDF не удалось открыть.');
+          setError((uk ? 'Робочий зошит ще не готовий або PDF не вдалося відкрити.' : 'Рабочая тетрадь ещё не готова или PDF не удалось открыть.'));
           setLoading(false);
         }
       }
@@ -77,7 +81,7 @@ export function OwnerWorkbookNotificationPreviewPage() {
 
   if (!allowed) return (
     <div className="panel" role="alert" style={{ padding: 24 }}>
-      Эта тетрадь доступна только администратору или преподавателю урока.
+      {uk ? 'Цей зошит доступний лише адміністраторові або викладачеві уроку.' : 'Эта тетрадь доступна только администратору или преподавателю урока.'}
     </div>
   );
 
@@ -87,22 +91,22 @@ export function OwnerWorkbookNotificationPreviewPage() {
       <header style={{ padding: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, borderBottom: '1px solid #ddd' }}>
         <div>
           <div style={{ fontSize: 13, color: '#667085' }}>Mindcrafti School</div>
-          <strong>{kind === 'workbook' ? 'Рабочая тетрадь' : 'Ответы для учителя'}</strong>
+          <strong>{kind === 'workbook' ? (uk ? 'Робочий зошит' : 'Рабочая тетрадь') : (uk ? 'Відповіді для вчителя' : 'Ответы для учителя')}</strong>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
           {answers && <button className="btn btn--secondary" type="button" onClick={() => setKind(kind === 'workbook' ? 'answers' : 'workbook')}>
-            {kind === 'workbook' ? 'Ответы для учителя' : 'Рабочая тетрадь'}
+            {kind === 'workbook' ? (uk ? 'Відповіді для вчителя' : 'Ответы для учителя') : (uk ? 'Робочий зошит' : 'Рабочая тетрадь')}
           </button>}
           {current && <a className="btn btn--secondary" href={current}
-            download={kind === 'workbook' ? 'Arbeitsblatt.pdf' : 'Lehrerloesungen.pdf'}>Скачать PDF</a>}
-          <Link className="btn" to={lessonPath}>Вернуться к уроку</Link>
+            download={kind === 'workbook' ? 'Arbeitsblatt.pdf' : 'Lehrerloesungen.pdf'}>{uk ? 'Завантажити PDF' : 'Скачать PDF'}</a>}
+          <Link className="btn" to={lessonPath}>{uk ? 'Повернутися до уроку' : 'Вернуться к уроку'}</Link>
         </div>
       </header>
-      {loading ? <div role="status" style={{ padding: 24 }}>Загружаем рабочую тетрадь…</div>
-        : error ? <div role="alert" style={{ padding: 24 }}>{error} <Link to={lessonPath}>Открыть урок</Link></div>
-        : current ? <iframe title={kind === 'workbook' ? 'Рабочая тетрадь PDF' : 'Ответы для учителя PDF'}
+      {loading ? <div role="status" style={{ padding: 24 }}>{uk ? 'Завантажуємо робочий зошит…' : 'Загружаем рабочую тетрадь…'}</div>
+        : error ? <div role="alert" style={{ padding: 24 }}>{error} <Link to={lessonPath}>{uk ? 'Відкрити урок' : 'Открыть урок'}</Link></div>
+        : current ? <iframe title={kind === 'workbook' ? (uk ? 'Робочий зошит PDF' : 'Рабочая тетрадь PDF') : (uk ? 'Відповіді для вчителя PDF' : 'Ответы для учителя PDF')}
             src={current} style={{ flex: 1, width: '100%', border: 'none', minHeight: 0 }}/>
-        : <div role="status" style={{ padding: 24 }}>Ответы ещё не прикреплены к уроку.</div>}
+        : <div role="status" style={{ padding: 24 }}>{uk ? 'Відповіді ще не прикріплено до уроку.' : 'Ответы ещё не прикреплены к уроку.'}</div>}
     </div>
   );
 }

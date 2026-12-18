@@ -49,7 +49,8 @@ function ManualForm({ homeworkId, onChanged }: { homeworkId: string; onChanged: 
 }
 
 function ImportForm({ homeworkId, onChanged }: { homeworkId: string; onChanged: () => void }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const uk = language === 'UK';
   const [rawText, setRawText] = useState('');
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [imported, setImported] = useState(false);
@@ -87,7 +88,9 @@ function ImportForm({ homeworkId, onChanged }: { homeworkId: string; onChanged: 
           <span className="field__label">{t('createCards.rawText')}</span>
           <textarea className="textarea" value={rawText} onChange={(e) => setRawText(e.target.value)} placeholder={'2 + 2 -> 4 | 3 | 5 | 6 | 15t\n3 + 3 -> 6 | 5 | 7 | 9'} required />
         </label>
-        <div className="muted" style={{ marginBottom: 12 }}>В конце строки можно добавить время, например <strong>15t</strong> = 15 секунд. Если не указать — без лимита.</div>
+        <div className="muted" style={{ marginBottom: 12 }}>{uk
+          ? <>Наприкінці рядка можна додати час, наприклад <strong>15t</strong> = 15 секунд. Якщо не вказати, без ліміту.</>
+          : <>В конце строки можно добавить время, например <strong>15t</strong> = 15 секунд. Если не указать — без лимита.</>}</div>
         <button className="btn btn--secondary" type="submit">{t('createCards.preview')}</button>
       </form>
 
@@ -102,12 +105,12 @@ function ImportForm({ homeworkId, onChanged }: { homeworkId: string; onChanged: 
                 <div className="muted">{t('createCards.wrongAnswers')}: {card.wrongAnswer1} · {card.wrongAnswer2} · {card.wrongAnswer3}</div>
               </div>
               <label style={{ minWidth: 150 }}>
-                <div className="muted" style={{ fontSize: 12, marginBottom: 5 }}>Время</div>
+                <div className="muted" style={{ fontSize: 12, marginBottom: 5 }}>{uk ? 'Час' : 'Время'}</div>
                 <div className="row" style={{ gap: 6, alignItems: 'center' }}>
                   <input className="input" style={{ width: 100 }} type="number" min={1} max={3600} value={card.timeLimitSeconds ?? ''} onChange={(e) => setCardTime(index, e.target.value)} placeholder="—" />
                   <strong>t</strong>
                 </div>
-                <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>{card.timeLimitSeconds ? `${card.timeLimitSeconds}t` : 'без лимита'}</div>
+                <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>{card.timeLimitSeconds ? `${card.timeLimitSeconds}t` : (uk ? 'без ліміту' : 'без лимита')}</div>
               </label>
             </div>
           ))}

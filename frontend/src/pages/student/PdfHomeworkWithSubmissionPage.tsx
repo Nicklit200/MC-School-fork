@@ -75,7 +75,7 @@ export function PdfHomeworkWithSubmissionPage() {
             : 'Можно выбрать только фотографии или PDF-файлы.');
         }
 
-        const normalized = await normalizePhoto(selectedFile);
+        const normalized = await normalizePhoto(selectedFile, language === 'UK');
         if (normalized.size > MAX_SINGLE_UPLOAD_BYTES) {
           throw new Error(language === 'DE'
             ? 'Ein Foto ist auch nach der Verarbeitung zu groß.'
@@ -257,7 +257,7 @@ export function PdfHomeworkWithSubmissionPage() {
   );
 }
 
-async function normalizePhoto(source: File): Promise<File> {
+async function normalizePhoto(source: File, uk = false): Promise<File> {
   const url = URL.createObjectURL(source);
   try {
     const image = await loadImage(url);
@@ -279,7 +279,9 @@ async function normalizePhoto(source: File): Promise<File> {
     const originalBase = source.name.replace(/\.[^.]+$/, '') || 'homework-photo';
     return new File([blob], `${originalBase}.jpg`, { type: 'image/jpeg', lastModified: Date.now() });
   } catch {
-    throw new Error('Телефон выбрал формат фото, который браузер не смог обработать. Попробуй сделать обычное фото/скриншот или выбрать JPG.');
+    throw new Error(uk
+      ? 'Телефон вибрав формат фото, який браузер не зміг обробити. Спробуй зробити звичайне фото/скриншот або вибрати JPG.'
+      : 'Телефон выбрал формат фото, который браузер не смог обработать. Попробуй сделать обычное фото/скриншот или выбрать JPG.');
   } finally {
     URL.revokeObjectURL(url);
   }

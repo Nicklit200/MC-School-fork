@@ -34,7 +34,9 @@ export function MonthlyPlanPage({ targetType }: { targetType: TargetType }) {
   const { studentId, groupId } = useParams<{ studentId: string; groupId: string }>();
   const targetId = targetType === 'STUDENT' ? studentId ?? '' : groupId ?? '';
   const { language, t } = useI18n();
-  const [targetName, setTargetName] = useState(targetType === 'STUDENT' ? 'Ученик' : 'Группа');
+  const [targetName, setTargetName] = useState(targetType === 'STUDENT'
+    ? (language === 'UK' ? 'Учень' : 'Ученик')
+    : (language === 'UK' ? 'Група' : 'Группа'));
   const [month, setMonth] = useState(currentMonth());
   const [plan, setPlan] = useState<PlanData>(() => defaultPlan());
   const [version, setVersion] = useState(0);
@@ -335,7 +337,7 @@ export function MonthlyPlanPage({ targetType }: { targetType: TargetType }) {
                 </button>
               )}
               <span className="muted" style={{ fontSize: 12 }}>
-                PDF, DOC или DOCX · до 15 МБ
+                {language === 'UK' ? 'PDF, DOC або DOCX · до 15 МБ' : 'PDF, DOC или DOCX · до 15 МБ'}
               </span>
             </div>
 

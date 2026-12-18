@@ -3,6 +3,10 @@ import { onlineClassesApi } from '../../api/onlineClasses';
 import { openPdf, openServerPages, type PdfDoc } from './pdfDocument';
 import { boardMetrics } from './boardMetrics';
 
+function isUkrainian(): boolean {
+  try { return typeof localStorage !== 'undefined' && localStorage.getItem('language') === 'UK'; } catch { return false; }
+}
+
 export interface BoardDocumentState {
   status: 'loading' | 'ready' | 'empty' | 'error';
   document: PdfDoc | null;
@@ -108,7 +112,7 @@ export function useBoardDocumentState(classId: string, boardId?: string, active 
         if (!cancelled && version > 0) {
           // Old pages stay usable during a temporary download failure.
           window.dispatchEvent(new CustomEvent('mc-workbook-render-error', {
-            detail: `Не удалось обновить PDF на доске: ${error instanceof Error ? error.message : String(error)}`,
+            detail: `${isUkrainian() ? 'Не вдалося оновити PDF на дошці' : 'Не удалось обновить PDF на доске'}: ${error instanceof Error ? error.message : String(error)}`,
           }));
         }
       } finally {

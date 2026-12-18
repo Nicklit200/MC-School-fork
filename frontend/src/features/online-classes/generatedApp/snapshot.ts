@@ -10,6 +10,10 @@ import { canonical, parseState, type AppSource } from './protocol';
 import { SandboxSession, offscreenMount, waitUntilReady } from './sandbox';
 import { loadAppSource } from './sourceCache';
 
+function isUkrainian(): boolean {
+  try { return typeof localStorage !== 'undefined' && localStorage.getItem('language') === 'UK'; } catch { return false; }
+}
+
 export interface AppSnapshot { title: string; image: HTMLCanvasElement | null }
 const SETTLE_MS = 900;
 const results = new Map<string, AppSnapshot>();
@@ -99,7 +103,9 @@ export function drawAppSnapshot(context: CanvasRenderingContext2D, snapshot: App
   context.fillStyle = '#f5f7fa'; context.fillRect(x, y, width, bar);
   context.fillStyle = '#172033'; context.textBaseline = 'middle'; context.textAlign = 'left';
   context.font = `600 ${Math.round(bar * 0.48)}px system-ui, Arial, sans-serif`;
-  const caption = (snapshot?.title || 'Kolyn').slice(0, 90) + ' · интерактивное приложение, снимок / interaktive App, Momentaufnahme';
+  const caption = (snapshot?.title || 'Kolyn').slice(0, 90) + (isUkrainian()
+    ? ' · інтерактивний застосунок, знімок / interaktive App, Momentaufnahme'
+    : ' · интерактивное приложение, снимок / interaktive App, Momentaufnahme');
   context.fillText(caption, x + bar * 0.4, y + bar / 2, width - bar * 0.8);
   const image = snapshot?.image, innerHeight = height - bar;
   if (image && image.width > 0 && image.height > 0) {
@@ -109,7 +115,7 @@ export function drawAppSnapshot(context: CanvasRenderingContext2D, snapshot: App
   } else {
     context.fillStyle = '#586579'; context.textAlign = 'center';
     context.font = `${Math.round(Math.max(14, bar * 0.5))}px system-ui, Arial, sans-serif`;
-    context.fillText('Снимок недоступен. Приложение сохранено в уроке.', x + width / 2, y + bar + innerHeight / 2 - bar * 0.4, width - 24);
+    context.fillText(isUkrainian() ? 'Знімок недоступний. Застосунок збережено в уроці.' : 'Снимок недоступен. Приложение сохранено в уроке.', x + width / 2, y + bar + innerHeight / 2 - bar * 0.4, width - 24);
     context.fillText('Momentaufnahme nicht verfügbar. Die App bleibt im Unterricht gespeichert.', x + width / 2, y + bar + innerHeight / 2 + bar * 0.4, width - 24);
   }
   context.restore();

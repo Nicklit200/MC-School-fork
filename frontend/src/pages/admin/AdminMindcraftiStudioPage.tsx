@@ -1,14 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiRequestError } from '../../api/client';
 import { readStudioLogo, serializeStudioProject, storyStudioApi } from '../../api/storyStudio';
+import { useI18n } from '../../i18n/I18nContext';
 import studioHtml from './mindcrafti-studio.html?raw';
 
 const LEGACY_KEY = 'mindcrafti.admin-studio.project.v1';
 const LEGACY_OWNER = `${LEGACY_KEY}.migrated-owner`;
 const PREFIX = 'mindcrafti.admin-studio.project.v2:';
+/** Status lines are kept in Russian and shown in Ukrainian on screen when needed. */
+const STATUS_UK: Record<string, string> = {
+  'Ожидаем редактор…': 'Очікуємо редактор…',
+  'Сохраняем проект на сервере…': 'Зберігаємо проєкт на сервері…',
+  'Сохранено на сервере. Проект доступен коннектору.': 'Збережено на сервері. Проєкт доступний конектору.',
+  'На сервере есть новая версия. Ваш черновик сохранён отдельно; обновите страницу.': 'На сервері є нова версія. Вашу чернетку збережено окремо; оновіть сторінку.',
+  'Серверное сохранение недоступно. Черновик сохранён локально; обновите страницу для повтора.': 'Збереження на сервері недоступне. Чернетку збережено локально; оновіть сторінку, щоб повторити.',
+  'Загружаем проект с сервера…': 'Завантажуємо проєкт із сервера…',
+  'Загружена серверная версия. Отличающийся локальный черновик сохранён в резервной копии.': 'Завантажено серверну версію. Відмінну локальну чернетку збережено в резервній копії.',
+  'Проект загружен с сервера': 'Проєкт завантажено з сервера',
+  'Переносим текущий проект на сервер…': 'Переносимо поточний проєкт на сервер…',
+  'Сервер недоступен. Редактор работает локально; коннектор пока не получит изменения.': 'Сервер недоступний. Редактор працює локально; конектор поки не отримає змін.',
+  'Черновик сохранён локально. Обновите страницу для синхронизации.': 'Чернетку збережено локально. Оновіть сторінку для синхронізації.',
+  'Память браузера заполнена: скачайте резервную копию.': 'Пам’ять браузера заповнена: завантажте резервну копію.',
+  'Проект не сохранён: проверьте формат и размер данных.': 'Проєкт не збережено: перевірте формат і розмір даних.',
+};
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
+
 type LocalDraft = { projectJson: string; baseVersion: number | null; pending: boolean };
 
 export function AdminMindcraftiStudioPage() {
+  const uk = useIsUkrainian();
   const frame = useRef<HTMLIFrameElement>(null);
   const [saveState, setSaveState] = useState('Ожидаем редактор…');
   const [hydrated, setHydrated] = useState(false);
@@ -177,9 +198,9 @@ export function AdminMindcraftiStudioPage() {
       <iframe ref={frame} title="Mindcrafti Stories Studio" srcDoc={studioHtml}
         sandbox="allow-scripts allow-downloads" style={{ visibility: hydrated ? 'visible' : 'hidden' }} />
       <div className="stories-workspace__status">
-        <span role="status">{saveState}</span>
-        {recovery && <button type="button" onClick={downloadRecovery}>Скачать резервный черновик</button>}
-        <span>Проект синхронизируется с вашим аккаунтом. Сохранение не публикует сторис в Instagram.</span>
+        <span role="status">{uk ? STATUS_UK[saveState] ?? saveState : saveState}</span>
+        {recovery && <button type="button" onClick={downloadRecovery}>{uk ? 'Завантажити резервну чернетку' : 'Скачать резервный черновик'}</button>}
+        <span>{uk ? 'Проєкт синхронізується з вашим акаунтом. Збереження не публікує сторіс в Instagram.' : 'Проект синхронизируется с вашим аккаунтом. Сохранение не публикует сторис в Instagram.'}</span>
       </div>
     </div>
   );

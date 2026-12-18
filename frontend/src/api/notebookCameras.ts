@@ -1,3 +1,4 @@
+import { savedUiIsUkrainian } from '../i18n/savedLanguage';
 import { ApiRequestError, request } from './client';
 
 export interface NotebookCamera {
@@ -30,7 +31,7 @@ async function publicPost<T>(path: string, body: unknown): Promise<T> {
   });
   let payload;
   try { payload = await response.json(); } catch { payload = undefined; }
-  if (!response.ok) throw new ApiRequestError(response.status, payload?.errorCode ?? 'CAMERA_ERROR', payload?.message ?? 'Не удалось подключить камеру.');
+  if (!response.ok) throw new ApiRequestError(response.status, payload?.errorCode ?? 'CAMERA_ERROR', payload?.message ?? CAMERA_FALLBACK_MESSAGE);
   return payload as T;
 }
 export const notebookCamerasApi = {
@@ -49,13 +50,17 @@ export function pairingUrl(origin: string, cameraId: string, token: string): str
   return url.href;
 }
 
-export function notebookCameraError(reason: unknown): string {
+const CAMERA_FALLBACK_MESSAGE = 'Не удалось подключить камеру.';
+
+/** Pass `uk` to get the message in Ukrainian; the default stays Russian. */
+export function notebookCameraError(reason: unknown, uk = savedUiIsUkrainian()): string {
   if (reason instanceof ApiRequestError) {
-    if (reason.status === 503) return 'Камера тетради ещё не настроена на сервере. Сообщите преподавателю.';
-    if ([401, 403, 404, 409, 410].includes(reason.status)) return 'Подключение больше недоступно. Откройте урок и создайте новый QR-код.';
+    if (reason.status === 503) return uk ? 'Камера зошита ще не налаштована на сервері. Повідомте вчителю.' : 'Камера тетради ещё не настроена на сервере. Сообщите преподавателю.';
+    if ([401, 403, 404, 409, 410].includes(reason.status)) return uk ? 'Підключення більше недоступне. Відкрийте урок і створіть новий QR-код.' : 'Подключение больше недоступно. Откройте урок и создайте новый QR-код.';
   }
-  if (reason instanceof Error && reason.name === 'NotAllowedError') return 'Разрешите камеру для этого сайта в настройках браузера и повторите подключение.';
-  if (reason instanceof Error && reason.name === 'NotFoundError') return 'Камера не найдена. Откройте эту страницу на телефоне с камерой.';
-  if (reason instanceof Error && reason.name === 'NotReadableError') return 'Камера занята. Закройте другое приложение с камерой и повторите.';
-  return reason instanceof Error ? reason.message : 'Не удалось подключиться. Проверьте интернет и повторите.';
+  if (reason instanceof Error && reason.name === 'NotAllowedError') return uk ? 'Дозвольте камеру для цього сайту в налаштуваннях браузера і повторіть підключення.' : 'Разрешите камеру для этого сайта в настройках браузера и повторите подключение.';
+  if (reason instanceof Error && reason.name === 'NotFoundError') return uk ? 'Камеру не знайдено. Відкрийте цю сторінку на телефоні з камерою.' : 'Камера не найдена. Откройте эту страницу на телефоне с камерой.';
+  if (reason instanceof Error && reason.name === 'NotReadableError') return uk ? 'Камера зайнята. Закрийте інший застосунок із камерою і повторіть.' : 'Камера занята. Закройте другое приложение с камерой и повторите.';
+  if (uk && reason instanceof Error && reason.message === CAMERA_FALLBACK_MESSAGE) return 'Не вдалося підключити камеру.';
+  return reason instanceof Error ? reason.message : uk ? 'Не вдалося підключитися. Перевірте інтернет і повторіть.' : 'Не удалось подключиться. Проверьте интернет и повторите.';
 }

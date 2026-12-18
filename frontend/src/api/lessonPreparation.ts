@@ -3,6 +3,10 @@ import type { LessonPreparation } from './types';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1';
 
+function isUkrainian(): boolean {
+  try { return typeof localStorage !== 'undefined' && localStorage.getItem('language') === 'UK'; } catch { return false; }
+}
+
 export type PersonalWorkbook = {
   studentId: string;
   studentName: string;
@@ -231,7 +235,7 @@ export const completedLessonApi = {
       const response = await fetch(`${BASE_URL}/lesson-preparations/${encodeURIComponent(eventId)}/completed-documents/${encodeURIComponent(id)}`, { headers: authHeaders() });
       if (!response.ok) throw new ApiRequestError(response.status, 'COMPLETED_DOCUMENT', response.statusText);
       const url = URL.createObjectURL(await response.blob());
-      if (!tab) { URL.revokeObjectURL(url); throw new Error('Разрешите открытие документа в новой вкладке.'); }
+      if (!tab) { URL.revokeObjectURL(url); throw new Error(isUkrainian() ? 'Дозвольте відкриття документа в новій вкладці.' : 'Разрешите открытие документа в новой вкладке.'); }
       tab.location.href = url;
       window.setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (error) { tab?.close(); throw error; }

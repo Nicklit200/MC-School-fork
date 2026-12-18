@@ -15,6 +15,7 @@ import {
   useState,
   type CSSProperties,
 } from 'react';
+import { useI18n } from '../../i18n/I18nContext';
 import { Group, Arrow, Circle, Ellipse, Image as KonvaImage, Layer, Line, Rect, Shape as KonvaShape, Stage, Text } from 'react-konva';
 import {
   reposition,
@@ -187,6 +188,8 @@ interface Props {
  * component converts pointer events to normalized coordinates and draws what it
  * is given.
  */
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
+
 export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(function WhiteboardCanvas(
   {
     shapes,
@@ -233,6 +236,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
   },
   ref,
 ) {
+  const uk = useIsUkrainian();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const nativeAppleInkRef = useRef(false);
   const externalNavigation = useRef(false);
@@ -1672,8 +1676,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
 
       {projectionError && <div className="whiteboard__ink-save-alert" role="alert" data-tablet-no-ink=""
         onPointerDown={event => event.stopPropagation()} onPointerUp={event => event.stopPropagation()}>
-        <span>Не удалось подготовить снимок тетради. Рисование доступно.</span>
-        <button type="button" onClick={event => { event.stopPropagation(); setProjectionAttempt(current => current + 1); }}>Повторить</button>
+        <span>{uk ? 'Не вдалося підготувати знімок зошита. Малювання доступне.' : 'Не удалось подготовить снимок тетради. Рисование доступно.'}</span>
+        <button type="button" onClick={event => { event.stopPropagation(); setProjectionAttempt(current => current + 1); }}>{uk ? 'Повторити' : 'Повторить'}</button>
       </div>}
 
       {pendingOnPage.some((entry) => entry.status === 'failed') && (
@@ -1681,11 +1685,11 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, Props>(functi
           onPointerDown={(event) => event.stopPropagation()}
           onPointerUp={(event) => event.stopPropagation()}
           onPointerMove={(event) => event.stopPropagation()}>
-          <span>Не сохранено / Nicht gespeichert</span>
+          <span>{uk ? 'Не збережено / Nicht gespeichert' : 'Не сохранено / Nicht gespeichert'}</span>
           <button type="button" onClick={(event) => {
             event.stopPropagation();
             for (const entry of pendingOnPage.filter((item) => item.status === 'failed')) retryInk(entry);
-          }}>Повторить / Erneut</button>
+          }}>{uk ? 'Повторити / Erneut' : 'Повторить / Erneut'}</button>
         </div>
       )}
 

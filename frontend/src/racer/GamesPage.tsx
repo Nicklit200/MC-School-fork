@@ -3,15 +3,19 @@ import { createPortal } from 'react-dom'
 import { request } from '../api/client'
 import { drive, colors, type Hud } from './drive.js'
 import './racer.css'
+import { useI18n } from '../i18n/I18nContext'
 
 type Profile = {
  xp:number; coins:number; cars:number[]; paint:number[]; decals:number[]; parts:Record<string,number>
  mechanic:number; used:number; day:string; bonusDay:string; race:string; now:number; streak:number
 }
-const names=['Пчёлка','Бриз','Хищник']
-const modes:Record<string,string>={race:'Гонка',solo:'Свободная езда',boss1:'Босс · Бриз',boss2:'Босс · Хищник'}
+const NAMES_RU=['Пчёлка','Бриз','Хищник']
+const NAMES_UK=['Бджілка','Бриз','Хижак']
+const MODES_RU:Record<string,string>={race:'Гонка',solo:'Свободная езда',boss1:'Босс · Бриз',boss2:'Босс · Хищник'}
+const MODES_UK:Record<string,string>={race:'Перегони',solo:'Вільна їзда',boss1:'Бос · Бриз',boss2:'Бос · Хижак'}
 const thresholds=[0,200,500,1000,1800,3000]
-const shop=['Диски','Спойлер','Подвеска','Двигатель I','Тормоза','Двигатель II','Механик I','Механик II','Механик III','Новый цвет','Полосы']
+const SHOP_RU=['Диски','Спойлер','Подвеска','Двигатель I','Тормоза','Двигатель II','Механик I','Механик II','Механик III','Новый цвет','Полосы']
+const SHOP_UK=['Диски','Спойлер','Підвіска','Двигун I','Гальма','Двигун II','Механік I','Механік II','Механік III','Новий колір','Смуги']
 const prices=[200,300,600,1000,800,2000,300,700,1500,100,50]
 const levels=[2,2,3,4,5,6,2,3,5,1,1]
 const times=[10,15,30,120,30,240]
@@ -19,7 +23,11 @@ const controls:Record<string,string>={ArrowUp:'up',KeyW:'up',ArrowDown:'down',Ke
 const empty:Hud={meters:0,speed:0,top:0,near:0,gap:0,combo:0,message:''}
 const api=(action:string,data:object={})=>request<Profile>('POST','/racer',{action,car:0,item:0,mode:'',race:'',meters:0,near:0,speed:0,won:false,...data},18000)
 
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
+
 export default function GamesPage(){
+ const uk=useIsUkrainian()
+ const names=uk?NAMES_UK:NAMES_RU,modes=uk?MODES_UK:MODES_RU,shop=uk?SHOP_UK:SHOP_RU
  const [p,set]=useState<Profile>(),[error,fail]=useState(''),[busy,wait]=useState(false)
  const [car,choose]=useState(0),[mode,select]=useState('race'),[run,start]=useState('')
  const [hud,tick]=useState(empty),[paused,pause]=useState(false),[mute,muteSound]=useState(false)
@@ -36,7 +44,7 @@ export default function GamesPage(){
  async function send(action:string,data:object={},done?:(next:Profile)=>void){
    wait(true);fail('');setRetry(undefined)
    try{const next=await api(action,data);accept(next);done?.(next)}
-   catch{fail('Не удалось сохранить действие. Проверьте соединение и повторите.');setRetry(()=>()=>send(action,data,done))}
+   catch{fail((uk ? 'Не вдалося зберегти дію. Перевірте з’єднання та повторіть.' : 'Не удалось сохранить действие. Проверьте соединение и повторите.'));setRetry(()=>()=>send(action,data,done))}
    finally{wait(false)}
  }
  useEffect(()=>{void send('load')},[])
@@ -87,7 +95,7 @@ export default function GamesPage(){
         if(won&&run.startsWith('boss'))select('race')
       })
     })
-   }catch{fail('Для 3D-графики нужен WebGL 2. Проверьте аппаратное ускорение браузера.')}
+   }catch{fail((uk ? 'Для 3D-графіки потрібен WebGL 2. Перевірте апаратне прискорення браузера.' : 'Для 3D-графики нужен WebGL 2. Проверьте аппаратное ускорение браузера.'))}
  },[car,p,run,result,parts.join('')])
  async function motion(){
    if(tilt){enableTilt(false);return}
@@ -95,67 +103,69 @@ export default function GamesPage(){
      const sensor=DeviceOrientationEvent as typeof DeviceOrientationEvent & {requestPermission?:()=>Promise<string>}
      if(sensor.requestPermission&&await sensor.requestPermission()!=='granted')throw Error()
      enableTilt(true)
-   }catch{fail('Наклон недоступен. Используйте стрелки на экране.')}
+   }catch{fail((uk ? 'Нахил недоступний. Використовуйте стрілки на екрані.' : 'Наклон недоступен. Используйте стрелки на экране.'))}
  }
- const warning=error&&<div role="alert" className="rg-warn">{error} {retry&&<button disabled={busy} onClick={retry}>Повторить</button>}</div>
- if(!p)return <div className="rg">{warning||'Открываем гараж…'}</div>
+ const warning=error&&<div role="alert" className="rg-warn">{error} {retry&&<button disabled={busy} onClick={retry}>{uk ? 'Повторити' : 'Повторить'}</button>}</div>
+ if(!p)return <div className="rg">{warning||(uk ? 'Відкриваємо гараж…' : 'Открываем гараж…')}</div>
  if(run)return createPortal(<div className="rg rg-run">
    <canvas ref={canvas}/><div className="rg-streaks" style={{opacity:Math.max(0,(hud.speed-145)/190)}}/>
-   <div className="rg-hud"><div><b>{hud.speed}</b> км/ч<br/>{hud.meters} / 3000 м</div>
-   <div>{mode!=='solo'&&(hud.gap>=0?'Впереди на ':'Позади на ')+Math.abs(hud.gap)+' м'}<br/>Обгоны {hud.near} / 10</div>
-   <button onClick={()=>{mute?keys.delete('mute'):keys.add('mute');muteSound(!mute)}}>{mute?'Без звука':'Звук'}</button>
+   <div className="rg-hud"><div><b>{hud.speed}</b> {uk?'км/год':'км/ч'}<br/>{hud.meters} / 3000 м</div>
+   <div>{mode!=='solo'&&(hud.gap>=0?(uk?'Попереду на ':'Впереди на '):(uk?'Позаду на ':'Позади на '))+Math.abs(hud.gap)+' м'}<br/>{uk?'Обгони':'Обгоны'} {hud.near} / 10</div>
+   <button onClick={()=>{mute?keys.delete('mute'):keys.add('mute');muteSound(!mute)}}>{mute?(uk ? 'Без звуку' : 'Без звука'):'Звук'}</button>
    <button aria-label="Пауза" onClick={()=>suspend(true)}>Ⅱ</button></div>
    <progress max={3000} value={hud.meters}/>
-   <div className="rg-call">{hud.message||(!hud.meters?'Нажмите газ или ↑':'')} {hud.combo>1?' ×'+hud.combo:''}</div>
+   <div className="rg-call">{hud.message||(!hud.meters?(uk ? 'Натисніть газ або ↑' : 'Нажмите газ или ↑'):'')} {hud.combo>1?' ×'+hud.combo:''}</div>
    <div className="rg-pad">{['left','right','down','up'].map((k,i)=><button key={k}
      onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);keys.add(k)}}
      onLostPointerCapture={()=>keys.delete(k)} onPointerUp={()=>keys.delete(k)} onPointerCancel={()=>keys.delete(k)}
-     >{['◀','▶','Тормоз','Газ'][i]}</button>)}</div>
-   {paused&&<div className="rg-cover"><div><h2>Пауза</h2><button className="rg-go" onClick={()=>suspend(false)}>Продолжить</button>
-    <button onClick={()=>{start('');keys.clear()}}>Завершить без опыта</button></div></div>}
+     >{(uk?['◀','▶','Гальмо','Газ']:['◀','▶','Тормоз','Газ'])[i]}</button>)}</div>
+   {paused&&<div className="rg-cover"><div><h2>Пауза</h2><button className="rg-go" onClick={()=>suspend(false)}>{uk ? 'Продовжити' : 'Продолжить'}</button>
+    <button onClick={()=>{start('');keys.clear()}}>{uk ? 'Завершити без досвіду' : 'Завершить без опыта'}</button></div></div>}
  </div>,document.body)
  return <section className="rg">
- <header><h1>Игры</h1><div>Ур. {level} · {p.xp}{level<6?' / '+thresholds[level]:''} XP</div><div>🪙 {p.coins}</div><div>Заезды · {left}</div></header>
+ <header><h1>{uk ? 'Ігри' : 'Игры'}</h1><div>{uk?'Рів.':'Ур.'} {level} · {p.xp}{level<6?' / '+thresholds[level]:''} XP</div><div>🪙 {p.coins}</div><div>{uk?'Заїзди':'Заезды'} · {left}</div></header>
  {warning}
  <div className="rg-panel">
  <div className="rg-stage">
  {result?<div className="rg-score"><small>MINDCRAFTI • РЕЗУЛЬТАТ</small>
- <h2>{mode==='solo'?'Финиш!':result.won?'Победа!':'Соперник быстрее'}</h2>
- <b>{busy?'Сохраняем…':'+'+result.xp+' XP'}</b>
- <p>{hud.meters} м · {hud.near} близких обгонов · {hud.top} км/ч</p>
- {result.reward&&<h3>В гараже новая машина «{result.reward}»</h3>}
- <button disabled={busy} onClick={()=>{end(undefined);fail('');setRetry(undefined)}}>В гараж</button>
+ <h2>{mode==='solo'?(uk ? 'Фініш!' : 'Финиш!'):result.won?(uk ? 'Перемога!' : 'Победа!'):(uk ? 'Суперник швидший' : 'Соперник быстрее')}</h2>
+ <b>{busy?(uk ? 'Зберігаємо…' : 'Сохраняем…'):'+'+result.xp+' XP'}</b>
+ <p>{hud.meters} м · {hud.near} {uk?'близьких обгонів':'близких обгонов'} · {hud.top} {uk?'км/год':'км/ч'}</p>
+ {result.reward&&<h3>{uk?'У гаражі нова машина':'В гараже новая машина'} «{result.reward}»</h3>}
+ <button disabled={busy} onClick={()=>{end(undefined);fail('');setRetry(undefined)}}>{uk ? 'У гараж' : 'В гараж'}</button>
  </div>:<>
- <canvas ref={canvas} aria-label="Машина в гараже. Потяните для вращения"/>
+ <canvas ref={canvas} aria-label={uk ? 'Машина в гаражі. Потягніть, щоб обертати' : 'Машина в гараже. Потяните для вращения'}/>
  <div className="rg-brand">MINDCRAFTI<br/><strong>RACER</strong></div>
- <div className="rg-caption">↔ Потяните, чтобы повернуть</div>
+ <div className="rg-caption">{uk ? '↔ Потягніть, щоб повернути' : '↔ Потяните, чтобы повернуть'}</div>
  </>}
  </div>
  <aside>
  <small>ГАРАЖ &nbsp; / &nbsp; 0{car+1}</small>
  <h2>{names[car]}</h2>
  <div className="rg-cars">{names.map((n,i)=><button disabled={busy||!!result} className={car===i?'on':''} key={n} onClick={()=>choose(i)}>{!p.cars.includes(i)?'🔒 ':''}{n}</button>)}</div>
- <div className="rg-stats">{['Скорость','Разгон','Руль','Тормоза'].map((s,i)=><label key={s}>{s}<meter max={6} value={[2+car+Number(parts[3])+Number(parts[5]),2+car+Number(parts[3])+Number(parts[5]),4-car+Number(parts[0])+Number(parts[2])+Number(parts[1])*.5,3+Number(parts[4])*2][i]}/></label>)}</div>
+ <div className="rg-stats">{(uk?['Швидкість','Розгін','Кермо','Гальма']:['Скорость','Разгон','Руль','Тормоза']).map((s,i)=><label key={s}>{s}<meter max={6} value={[2+car+Number(parts[3])+Number(parts[5]),2+car+Number(parts[3])+Number(parts[5]),4-car+Number(parts[0])+Number(parts[2])+Number(parts[1])*.5,3+Number(parts[4])*2][i]}/></label>)}</div>
  {owned?<>
  <label className="rg-select">Режим<select value={mode} disabled={busy||!!result} onChange={e=>select(e.target.value)}>
- {Object.entries(modes).map(([m,title],i)=>i>=2&&p.cars.includes(i-1)?null:<option key={m} value={m} disabled={i>=2&&level<(i===2?2:4)}>{title}{i>=2?' · ур. '+(i===2?2:4):''}</option>)}</select></label>
- <p>Цели заезда<br/><b>3 км &nbsp; · &nbsp; 10 близких обгонов &nbsp; · &nbsp; 180 км/ч</b></p>
- <button className="rg-go" disabled={busy||left<=0||!!error&&!!retry} onClick={begin}>{left<=0?'Заезды закончились':result?'Ещё заезд':'На старт'} &nbsp; ▸</button>
- </>:<><p>Победите босса «{names[car]}» на уровне {car===1?2:4}, чтобы забрать машину.</p>
- <button onClick={()=>{choose(0);select(level>=(car===1?2:4)?'boss'+car:'race')}}>К своей машине</button></>}
+ {Object.entries(modes).map(([m,title],i)=>i>=2&&p.cars.includes(i-1)?null:<option key={m} value={m} disabled={i>=2&&level<(i===2?2:4)}>{title}{i>=2?(uk?' · рів. ':' · ур. ')+(i===2?2:4):''}</option>)}</select></label>
+ <p>{uk?'Цілі заїзду':'Цели заезда'}<br/><b>3 км &nbsp; · &nbsp; {uk?'10 близьких обгонів':'10 близких обгонов'} &nbsp; · &nbsp; 180 {uk?'км/год':'км/ч'}</b></p>
+ <button className="rg-go" disabled={busy||left<=0||!!error&&!!retry} onClick={begin}>{left<=0?(uk ? 'Заїзди закінчилися' : 'Заезды закончились'):result?(uk ? 'Ще заїзд' : 'Ещё заезд'):'На старт'} &nbsp; ▸</button>
+ </>:<><p>{uk?'Переможіть боса':'Победите босса'} «{names[car]}» {uk?'на рівні':'на уровне'} {car===1?2:4}{uk?', щоб забрати машину.':', чтобы забрать машину.'}</p>
+ <button onClick={()=>{choose(0);select(level>=(car===1?2:4)?'boss'+car:'race')}}>{uk ? 'До своєї машини' : 'К своей машине'}</button></>}
  </aside></div>
  <div className="rg-actions">
- <button onClick={()=>openShop(!shopOpen)}>{shopOpen?'Свернуть':'Детали и покраска'}</button>
- <button className="rg-motion" onClick={motion}>{tilt?'Отключить наклон':'Включить наклон'}</button>
- <button disabled={busy||bonus||!!result} onClick={()=>send('practiceBonus')}>{bonus?'Тестовая награда получена':'Тест ДЗ · +150 🪙 и 3 заезда'}</button>
+ <button onClick={()=>openShop(!shopOpen)}>{shopOpen?(uk ? 'Згорнути' : 'Свернуть'):(uk ? 'Деталі та фарбування' : 'Детали и покраска')}</button>
+ <button className="rg-motion" onClick={motion}>{tilt?(uk ? 'Вимкнути нахил' : 'Отключить наклон'):(uk ? 'Увімкнути нахил' : 'Включить наклон')}</button>
+ <button disabled={busy||bonus||!!result} onClick={()=>send('practiceBonus')}>{bonus?(uk ? 'Тестову нагороду отримано' : 'Тестовая награда получена'):(uk ? 'Тест ДЗ · +150 🪙 і 3 заїзди' : 'Тест ДЗ · +150 🪙 и 3 заезда')}</button>
  </div>
  {shopOpen&&<div className="rg-shop">{shop.map((name,i)=>{
  const due=p.parts[car+'-'+i],installed=i<6?parts[i]:i<=8&&p.mechanic>=i-5
  const blocked=level<levels[i]||!owned||(i===5&&!parts[3])||(i>6&&i<9&&p.mechanic<i-6)
  return <button key={name} disabled={busy||!!result||blocked||!!due||installed||p.coins<prices[i]} onClick={()=>send('buy',{item:i,car})}>
  <b>{i===9&&<span style={{color:colors[(p.paint[car]+1)%6]}}>⬤ </span>}{name}</b>
- <span>{installed?'Установлено':due?'Осталось '+Math.ceil((due-time)/60000)+' мин':(blocked?'🔒 ':'')+'Ур. '+levels[i]+' · '+prices[i]+' 🪙'+(i<6?' · '+Math.ceil(times[i]*(1-p.mechanic*.15))+' мин':'')}</span></button>
+ <span>{installed?(uk ? 'Встановлено' : 'Установлено'):due?(uk?'Залишилося ':'Осталось ')+Math.ceil((due-time)/60000)+(uk?' хв':' мин'):(blocked?'🔒 ':'')+(uk?'Рів. ':'Ур. ')+levels[i]+' · '+prices[i]+' 🪙'+(i<6?' · '+Math.ceil(times[i]*(1-p.mechanic*.15))+(uk?' хв':' мин'):'')}</span></button>
  })}</div>}
- <p className="rg-guide">Стрелки или WASD для управления, Esc для паузы. Держитесь за машиной и обгоняйте вплотную для ускорения. В личном режиме награда за домашку имитируется раз в день. Серия дней · {p.streak}.</p>
+ <p className="rg-guide">{uk
+  ?'Стрілки або WASD для керування, Esc для паузи. Тримайтеся за машиною та обганяйте впритул для прискорення. В особистому режимі нагорода за домашнє завдання імітується раз на день. Серія днів · '
+  :'Стрелки или WASD для управления, Esc для паузы. Держитесь за машиной и обгоняйте вплотную для ускорения. В личном режиме награда за домашку имитируется раз в день. Серия дней · '}{p.streak}.</p>
  </section>
 }

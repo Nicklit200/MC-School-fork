@@ -172,7 +172,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
     }).catch(failure => { if (live()) setOptionsError(toErrorMessage(failure, t)); })
       .finally(() => { if (live()) setOptionsLoading(false); });
     const exams=schoolAssessmentsApi.list().then(items=>{if(live())setSchoolAssessments(items);})
-      .catch(()=>{if(live())setError(previous=>previous||'Не удалось загрузить контрольные. Проверьте соединение.');});
+      .catch(()=>{if(live())setError(previous=>previous||(language==='UK'?'Не вдалося завантажити контрольні. Перевірте з’єднання.':'Не удалось загрузить контрольные. Проверьте соединение.'));});
     const invitations = trialInvitationsApi.listMine().then(ids => {
       if (live()) setInvitedTrialIds(ids);
     }).catch(() => { /* Native unassigned trials remain shareable even when history is unavailable. */ });
@@ -201,7 +201,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
         const [homeworks, history, summary] = await Promise.all([
           api.homeworks.listForStudent(student.id), api.students.reviewHistory(student.id), api.cards.summaryForStudent(student.id),
         ]);
-        return { homeworks, brief: buildStudentBrief(student.id, student.fullName, homeworks, history, summary.dueNow + summary.awaitingRepetition) };
+        return { homeworks, brief: buildStudentBrief(student.id, student.fullName, homeworks, history, summary.dueNow + summary.awaitingRepetition, language === 'UK') };
       }));
       const recentWorksheet = entries.flatMap(entry => entry.homeworks).filter(homework => homework.hasWorksheet)
         .sort((a, b) => b.startDate.localeCompare(a.startDate) || b.createdAt.localeCompare(a.createdAt))[0] ?? null;
@@ -209,7 +209,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
     };
     void load().catch(failure => { if (active) setBriefError(toErrorMessage(failure, t)); });
     return () => { active = false; };
-  }, [expandedGroupId, optionsLoading, groups, briefRetry, t]);
+  }, [expandedGroupId, optionsLoading, groups, briefRetry, t, language]);
 
   useEffect(() => {
     if (!startedLessonId) return;
@@ -440,7 +440,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
   async function saveTime(lesson: GroupLesson) {
     const value = new Date(`${editDate}T${editTime}:00`);
     if (!editDate || !editTime || !Number.isFinite(value.getTime()) || editDuration < 1 || editDuration > 1440) {
-      setError('Укажите корректную дату, время и длительность от 1 до 1440 минут.');
+      setError(language === 'UK' ? 'Вкажіть коректну дату, час і тривалість від 1 до 1440 хвилин.' : 'Укажите корректную дату, время и длительность от 1 до 1440 минут.');
       return;
     }
     // Interpret the calendar entry as a Berlin wall-clock time, including DST.
@@ -451,7 +451,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
       const berlin = toBerlinParts(candidate.toISOString());
       if (berlin.date === editDate && berlin.time === editTime) { start = candidate.getTime(); break; }
     }
-    if (!Number.isFinite(start)) { setError('Такое время не существует при переводе часов в Германии.'); return; }
+    if (!Number.isFinite(start)) { setError(language === 'UK' ? 'Такого часу не існує під час переведення годинника в Німеччині.' : 'Такое время не существует при переводе часов в Германии.'); return; }
     setEditBusy(true); setError(null);
     try {
       await api.lessons.updateSchedule(lesson.eventId, new Date(start).toISOString(),
@@ -535,10 +535,10 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
           <div className="stack" style={{ gap: 8, marginBottom: 14 }}>
             <strong>{language === 'DE' ? 'Datum und Dauer bearbeiten (auch vergangene Stunden)' : language === 'UK' ? 'Змінити дату й тривалість (зокрема минулих уроків)' : 'Изменить дату и длительность (включая прошедшие уроки)'}</strong>
             <label>Дата / Datum <EuropeanDateInput value={editDate} onChange={setEditDate} /></label>
-            <label>Время / Uhrzeit (Berlin) <Time24Input value={editTime} onChange={setEditTime} /></label>
-            <label>Минуты / Minuten <input type="number" min="1" max="1440" value={editDuration} onChange={event => setEditDuration(Number(event.target.value))} /></label>
+            <label>{language === 'UK' ? 'Час / Uhrzeit (Berlin)' : 'Время / Uhrzeit (Berlin)'} <Time24Input value={editTime} onChange={setEditTime} /></label>
+            <label>{language === 'UK' ? 'Хвилини / Minuten' : 'Минуты / Minuten'} <input type="number" min="1" max="1440" value={editDuration} onChange={event => setEditDuration(Number(event.target.value))} /></label>
             <button className="btn btn--secondary" type="button" disabled={editBusy} onClick={() => void saveTime(lesson)}>
-              {editBusy ? 'Сохраняем…' : language === 'DE' ? 'Änderungen speichern' : language === 'UK' ? 'Зберегти зміни' : 'Сохранить изменения'}
+              {editBusy ? (language === 'UK' ? 'Зберігаємо…' : 'Сохраняем…') : language === 'DE' ? 'Änderungen speichern' : language === 'UK' ? 'Зберегти зміни' : 'Сохранить изменения'}
             </button>
             <button className="btn btn--ghost" type="button" disabled={deletingLessonId !== null}
               onClick={() => void deleteLesson(lesson)}>
@@ -700,7 +700,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
         {calendarView === 'month' && <div className="lesson-calendar-weekdays" aria-hidden="true">{weekdayLabels(language).map(label=><span key={label}>{label}</span>)}</div>}
         <div className={"lesson-agenda-days" + (calendarView === 'month' ? ' lesson-agenda-days--month' : '')} role="group" aria-label={language === 'DE' ? 'Unterrichtstag auswählen' : language === 'UK' ? 'Вибрати день уроків' : 'Выбрать день уроков'}>
           {scheduleDays.map((day, index) => <button type="button" key={day.key} className={'lesson-agenda-day' + (day.key === todayKey ? ' is-today' : '') + (calendarView === 'month' && day.date.getUTCMonth() !== selectedDate.getUTCMonth() ? ' is-outside-month' : '')}
-            aria-pressed={selectedDayKey === day.key} aria-label={formatAgendaDate(day.key, language) + ', ' + lessonCountText(day.lessons.length, language) + (schoolAssessments.some(x=>x.examDate===day.key)?', контрольная':'')} onClick={() => selectDate(day.key)}>
+            aria-pressed={selectedDayKey === day.key} aria-label={formatAgendaDate(day.key, language) + ', ' + lessonCountText(day.lessons.length, language) + (schoolAssessments.some(x=>x.examDate===day.key)?(language === 'UK' ? ', контрольна' : ', контрольная'):'')} onClick={() => selectDate(day.key)}>
             {calendarView === 'week' && <span>{weekdayLabels(language)[index % 7]}</span>}<strong>{day.date.getUTCDate()}</strong>
             <i className={day.lessons.length > 0 ? 'has-lessons' : ''} aria-hidden="true" />
              {schoolAssessments.some(x=>x.examDate===day.key)&&<span className="school-assessment-day-indicator" aria-hidden="true">📝</span>}
@@ -923,13 +923,17 @@ function TranscriptUpload({ eventId, target, language, prominent = false }: { ev
   );
 }
 
-function buildStudentBrief(studentId: string, name: string, homeworks: Homework[], history: DailyReviewHistoryItem[], dueCards: number): StudentBrief {
+function buildStudentBrief(studentId: string, name: string, homeworks: Homework[], history: DailyReviewHistoryItem[], dueCards: number, uk = false): StudentBrief {
   const recentHomework = [...homeworks].filter((item) => item.hasWorksheet).sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
   const recentHistory = [...history].sort((a, b) => b.date.localeCompare(a.date))[0];
   const wrongAnswers = recentHistory?.answers?.filter((answer) => !answer.correct) ?? [];
-  const homeworkText = !recentHomework ? 'Домашка: данных пока нет.' : recentHomework.submitted ? `Домашка: сдана (${recentHomework.startDate}).` : `Домашка: не сдана (${recentHomework.startDate}).`;
-  const errorText = wrongAnswers.length > 0 ? `Ошибки: ${wrongAnswers.slice(0, 2).map((answer) => answer.question).join('; ')}${wrongAnswers.length > 2 ? '…' : ''}` : null;
-  const recommendation = !recentHomework?.submitted ? 'В начале проверить домашку.' : wrongAnswers.length > 0 ? 'Коротко разобрать повторяющиеся ошибки.' : dueCards > 0 ? 'Начать с короткого повторения.' : 'Быстро проверить прошлую тему и идти дальше.';
+  const homeworkText = uk
+    ? (!recentHomework ? 'Домашка: даних поки немає.' : recentHomework.submitted ? `Домашка: здана (${recentHomework.startDate}).` : `Домашка: не здана (${recentHomework.startDate}).`)
+    : (!recentHomework ? 'Домашка: данных пока нет.' : recentHomework.submitted ? `Домашка: сдана (${recentHomework.startDate}).` : `Домашка: не сдана (${recentHomework.startDate}).`);
+  const errorText = wrongAnswers.length > 0 ? `${uk ? 'Помилки' : 'Ошибки'}: ${wrongAnswers.slice(0, 2).map((answer) => answer.question).join('; ')}${wrongAnswers.length > 2 ? '…' : ''}` : null;
+  const recommendation = uk
+    ? (!recentHomework?.submitted ? 'На початку перевірити домашку.' : wrongAnswers.length > 0 ? 'Коротко розібрати повторювані помилки.' : dueCards > 0 ? 'Почати з короткого повторення.' : 'Швидко перевірити минулу тему й рухатися далі.')
+    : (!recentHomework?.submitted ? 'В начале проверить домашку.' : wrongAnswers.length > 0 ? 'Коротко разобрать повторяющиеся ошибки.' : dueCards > 0 ? 'Начать с короткого повторения.' : 'Быстро проверить прошлую тему и идти дальше.');
   return { studentId, name, homeworkText, errorText, recommendation };
 }
 

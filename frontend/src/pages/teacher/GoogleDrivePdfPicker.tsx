@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { driveApi, type DriveItem } from '../../api/drive';
+import { useI18n } from '../../i18n/I18nContext';
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
 
 type Props = {
   disabled?: boolean;
@@ -10,6 +13,7 @@ type Props = {
 };
 
 export function GoogleDrivePdfPicker({ disabled = false, onSelect, onSelectMany, maxFiles = 31 }: Props) {
+  const uk = useIsUkrainian();
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
   const [selectionLimit, setSelectionLimit] = useState(1);
@@ -34,7 +38,7 @@ export function GoogleDrivePdfPicker({ disabled = false, onSelect, onSelectMany,
     driveApi.listSharedDrives()
       .then((items) => {
         setDrives(items);
-        if (items.length === 0) setError('Google Drive подключён, но общие диски не найдены.');
+        if (items.length === 0) setError(uk ? 'Google Drive підключено, але спільних дисків не знайдено.' : 'Google Drive подключён, но общие диски не найдены.');
       })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setLoadingDrives(false));
@@ -134,7 +138,7 @@ export function GoogleDrivePdfPicker({ disabled = false, onSelect, onSelectMany,
       const existingIndex = current.findIndex((selectedFile) => selectedFile.id === item.id);
       if (existingIndex >= 0) return current.filter((selectedFile) => selectedFile.id !== item.id);
       if (current.length >= selectionLimit) {
-        setError(`Можно выбрать максимум ${selectionLimit} PDF.`);
+        setError(uk ? `Можна вибрати максимум ${selectionLimit} PDF.` : `Можно выбрать максимум ${selectionLimit} PDF.`);
         return current;
       }
       return [...current, item];
@@ -206,7 +210,7 @@ export function GoogleDrivePdfPicker({ disabled = false, onSelect, onSelectMany,
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={multi ? 'Выбрать несколько PDF из Google Drive' : 'Выбрать PDF из Google Drive'}
+      aria-label={multi ? (uk ? 'Вибрати кілька PDF з Google Drive' : 'Выбрать несколько PDF из Google Drive') : (uk ? 'Вибрати PDF з Google Drive' : 'Выбрать PDF из Google Drive')}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !downloadingMany) {
           setSelected([]);
@@ -240,11 +244,11 @@ export function GoogleDrivePdfPicker({ disabled = false, onSelect, onSelectMany,
       >
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
           <div style={{ flex: '1 1 420px' }}>
-            <strong style={{ fontSize: 18 }}>{multi ? 'Выбрать несколько PDF из Google Drive' : 'Выбрать PDF из Google Drive'}</strong>
+            <strong style={{ fontSize: 18 }}>{multi ? (uk ? 'Вибрати кілька PDF з Google Drive' : 'Выбрать несколько PDF из Google Drive') : (uk ? 'Вибрати PDF з Google Drive' : 'Выбрать PDF из Google Drive')}</strong>
             <p className="muted" style={{ margin: '6px 0 0' }}>
               {multi
-                ? `Нажимай на PDF в нужном порядке. Первый выбранный пойдёт на текущий день, второй — на следующий и так далее. Можно выбрать до ${selectionLimit}.`
-                : 'Открой нужную папку и нажми на PDF.'}
+                ? uk ? `Натискай на PDF у потрібному порядку. Перший вибраний піде на поточний день, другий на наступний і так далі. Можна вибрати до ${selectionLimit}.` : `Нажимай на PDF в нужном порядке. Первый выбранный пойдёт на текущий день, второй — на следующий и так далее. Можно выбрать до ${selectionLimit}.`
+                : uk ? 'Відкрий потрібну папку і натисни на PDF.' : 'Открой нужную папку и нажми на PDF.'}
             </p>
           </div>
           <button
@@ -257,35 +261,35 @@ export function GoogleDrivePdfPicker({ disabled = false, onSelect, onSelectMany,
             }}
             style={{ flex: '0 0 auto' }}
           >
-            Закрыть
+            {uk ? 'Закрити' : 'Закрыть'}
           </button>
         </div>
 
         {error && <div className="banner banner--error" style={{ marginTop: 14 }}>{error}</div>}
 
         <label className="field" style={{ marginTop: 16 }}>
-          <span className="field__label">Общий диск</span>
+          <span className="field__label">{uk ? 'Спільний диск' : 'Общий диск'}</span>
           <select
             className="select"
             value={driveId}
             onChange={(e) => void chooseDrive(e.target.value)}
             disabled={loadingDrives || downloadingMany}
           >
-            <option value="">{loadingDrives ? 'Загружаем диски…' : 'Выберите диск'}</option>
+            <option value="">{loadingDrives ? (uk ? 'Завантажуємо диски…' : 'Загружаем диски…') : (uk ? 'Виберіть диск' : 'Выберите диск')}</option>
             {drives.map((drive) => <option key={drive.id} value={drive.id}>{drive.name}</option>)}
           </select>
         </label>
 
         {multi && selected.length > 0 && (
           <div className="banner banner--info" style={{ marginBottom: 14 }}>
-            Выбрано {selected.length} из {selectionLimit}: {selected.map((item, index) => `${index + 1}. ${item.name}`).join(' · ')}
+            {uk ? 'Вибрано' : 'Выбрано'} {selected.length} {uk ? 'з' : 'из'} {selectionLimit}: {selected.map((item, index) => `${index + 1}. ${item.name}`).join(' · ')}
           </div>
         )}
 
         {driveId && (
           <>
             <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
-              <button className="btn btn--ghost" type="button" disabled={downloadingMany} onClick={() => void jumpTo(-1)}>Корень</button>
+              <button className="btn btn--ghost" type="button" disabled={downloadingMany} onClick={() => void jumpTo(-1)}>{uk ? 'Корінь' : 'Корень'}</button>
               {path.map((item, index) => (
                 <span key={item.id} className="row" style={{ gap: 6 }}>
                   <span className="muted">/</span>
@@ -294,7 +298,7 @@ export function GoogleDrivePdfPicker({ disabled = false, onSelect, onSelectMany,
               ))}
             </div>
 
-            {loading ? <p className="muted">Загрузка папки…</p> : (
+            {loading ? <p className="muted">{uk ? 'Завантаження папки…' : 'Загрузка папки…'}</p> : (
               <div style={{ display: 'grid', gap: 8 }}>
                 {folders.map((folder) => (
                   <button
@@ -327,13 +331,13 @@ export function GoogleDrivePdfPicker({ disabled = false, onSelect, onSelectMany,
                       <div className="list-row__title">📄 {file.name}</div>
                       <div className="muted">
                         {multi
-                          ? (selectedIndex >= 0 ? `Выбран ${selectedIndex + 1}-м` : 'Нажать, чтобы добавить в очередь')
-                          : (downloadingId === file.id ? 'Загружаю PDF…' : 'Выбрать этот PDF')}
+                          ? (selectedIndex >= 0 ? (uk ? `Вибрано ${selectedIndex + 1}-м` : `Выбран ${selectedIndex + 1}-м`) : (uk ? 'Натиснути, щоб додати в чергу' : 'Нажать, чтобы добавить в очередь'))
+                          : (downloadingId === file.id ? (uk ? 'Завантажую PDF…' : 'Загружаю PDF…') : (uk ? 'Вибрати цей PDF' : 'Выбрать этот PDF'))}
                       </div>
                     </button>
                   );
                 })}
-                {folders.length === 0 && files.length === 0 && <p className="muted">В этой папке нет PDF или подпапок.</p>}
+                {folders.length === 0 && files.length === 0 && <p className="muted">{uk ? 'У цій папці немає PDF або підпапок.' : 'В этой папке нет PDF или подпапок.'}</p>}
               </div>
             )}
           </>
@@ -351,9 +355,9 @@ export function GoogleDrivePdfPicker({ disabled = false, onSelect, onSelectMany,
               flexWrap: 'wrap',
             }}
           >
-            <button className="btn btn--ghost" type="button" disabled={selected.length === 0 || downloadingMany} onClick={() => setSelected([])}>Очистить</button>
+            <button className="btn btn--ghost" type="button" disabled={selected.length === 0 || downloadingMany} onClick={() => setSelected([])}>{uk ? 'Очистити' : 'Очистить'}</button>
             <button className="btn" type="button" disabled={selected.length === 0 || downloadingMany} onClick={() => void confirmMany()}>
-              {downloadingMany ? 'Загружаем PDF…' : `Добавить ${selected.length || ''} PDF`}
+              {downloadingMany ? (uk ? 'Завантажуємо PDF…' : 'Загружаем PDF…') : uk ? `Додати ${selected.length || ''} PDF` : `Добавить ${selected.length || ''} PDF`}
             </button>
           </div>
         )}

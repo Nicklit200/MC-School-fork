@@ -239,8 +239,8 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
       data-tool={tool} role="group" aria-label={t('onlineClass.board.settings')}>
       <span className="board-toolbar__settings-name">{toolLabel(tool)}</span>
       {hasColor && <div className="board-toolbar__color-picker">
-        <button ref={colorTrigger} type="button" className="board-toolbar__color-trigger" aria-label="Выбрать цвет / Farbe wählen"
-          aria-haspopup="dialog" aria-expanded={colorsOpen} aria-controls={paletteId} title="Удерживайте, чтобы выбрать цвет / Für Farbauswahl gedrückt halten"
+        <button ref={colorTrigger} type="button" className="board-toolbar__color-trigger" aria-label={language === 'UK' ? 'Вибрати колір' : 'Выбрать цвет / Farbe wählen'}
+          aria-haspopup="dialog" aria-expanded={colorsOpen} aria-controls={paletteId} title={language === 'UK' ? 'Утримуйте, щоб вибрати колір' : 'Удерживайте, чтобы выбрать цвет / Für Farbauswahl gedrückt halten'}
           onClick={() => { if (holdOpened.current) { holdOpened.current = false; return; } if (colorsOpen) setColorsOpen(false); else openPalette(); }}
           onPointerDown={event => {
             if (event.button !== 0) return;
@@ -257,7 +257,7 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
       {hasWidth && <label className="board-toolbar__size">
         <span>{tool === 'erase' ? (language === 'DE' ? 'Radierergröße' : language === 'UK' ? 'Розмір гумки' : 'Размер ластика') : t('onlineClass.board.size')}</span>
         <output>{Math.round(activeSettings.width * 1000)}</output>
-        <input type="range" aria-label={tool === 'erase' ? 'Размер ластика' : 'Толщина инструмента'} min={MIN_WIDTH_PERMILLE} max={MAX_WIDTH_PERMILLE}
+        <input type="range" aria-label={tool === 'erase' ? (language === 'UK' ? 'Розмір гумки' : 'Размер ластика') : (language === 'UK' ? 'Товщина інструмента' : 'Толщина инструмента')} min={MIN_WIDTH_PERMILLE} max={MAX_WIDTH_PERMILLE}
           value={Math.round(activeSettings.width * 1000)} onChange={event => onSettingsChange(tool, { width: Number(event.target.value) / 1000 })} />
       </label>}
       {tool === 'erase' && eraserModes.length > 1 && <div className="board-toolbar__eraser-modes" role="radiogroup" aria-label={t('onlineClass.board.eraserMode')}>
@@ -267,16 +267,16 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
         </button>)}
       </div>}
       {tool === 'text' && <div className="board-toolbar__text-style" role="group" aria-label={t('onlineClass.whiteboard.text')}>
-        <label className="board-toolbar__text-control"><span>Шрифт / Schrift</span>
-          <select aria-label="Шрифт / Schriftart" value={activeSettings.font ?? 'clean'} onChange={event => onSettingsChange('text', { font: event.target.value as TextFont })}>
-            {TEXT_FONT_PRESETS.map(preset => <option key={preset.value} value={preset.value} style={{ fontFamily: preset.fontFamily }}>{preset.labelRu} / {preset.labelDe}</option>)}
+        <label className="board-toolbar__text-control"><span>{language === 'UK' ? 'Шрифт' : 'Шрифт / Schrift'}</span>
+          <select aria-label={language === 'UK' ? 'Шрифт' : 'Шрифт / Schriftart'} value={activeSettings.font ?? 'clean'} onChange={event => onSettingsChange('text', { font: event.target.value as TextFont })}>
+            {TEXT_FONT_PRESETS.map(preset => <option key={preset.value} value={preset.value} style={{ fontFamily: preset.fontFamily }}>{language === 'UK' ? preset.labelUk : `${preset.labelRu} / ${preset.labelDe}`}</option>)}
           </select>
         </label>
-        <label className="board-toolbar__text-control"><span>Размер / Größe</span>
-          <input type="number" aria-label="Размер текста / Schriftgröße" min={10} max={64} step={1} value={activeSettings.fontSize ?? 24}
+        <label className="board-toolbar__text-control"><span>{language === 'UK' ? 'Розмір' : 'Размер / Größe'}</span>
+          <input type="number" aria-label={language === 'UK' ? 'Розмір тексту' : 'Размер текста / Schriftgröße'} min={10} max={64} step={1} value={activeSettings.fontSize ?? 24}
             onChange={event => onSettingsChange('text', { fontSize: clampTextSize(Number(event.target.value)) })} />
         </label>
-        <button type="button" className={`board-toolbar__text-bold${activeSettings.bold ? ' is-active' : ''}`} aria-label="Полужирный / Fett"
+        <button type="button" className={`board-toolbar__text-bold${activeSettings.bold ? ' is-active' : ''}`} aria-label={language === 'UK' ? 'Напівжирний' : 'Полужирный / Fett'}
           aria-pressed={Boolean(activeSettings.bold)} onClick={() => onSettingsChange('text', { bold: !activeSettings.bold })}>B</button>
       </div>}
       <div className="board-toolbar__input-mode" role="group" aria-label={t('onlineClass.board.inputMode')}>
@@ -288,14 +288,14 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
     </div>}
 
     {colorsOpen && menuOpen && hasColor && createPortal(<div ref={paletteRef} id={paletteId} className={`board-toolbar__color-popover board-toolbar__color-popover--original${colorPopoverClassName ? ` ${colorPopoverClassName}` : ''}`}
-      style={{ top: colorMenuPosition.top, left: colorMenuPosition.left }} role="dialog" aria-label="Выбор цвета / Farbauswahl">
+      style={{ top: colorMenuPosition.top, left: colorMenuPosition.left }} role="dialog" aria-label={language === 'UK' ? 'Вибір кольору' : 'Выбор цвета / Farbauswahl'}>
       <div className="board-toolbar__swatches" role="radiogroup" aria-label={t('onlineClass.whiteboard.color')}>
         {PALETTE.map(value => <button key={value} type="button" role="radio" aria-checked={activeSettings.color === value} aria-label={value}
           className={activeSettings.color === value ? 'is-active' : undefined} style={{ backgroundColor: value }}
           onClick={() => { onSettingsChange(tool, { color: value }); setColorsOpen(false); colorTrigger.current?.focus(); }} />)}
       </div>
-      <label className="board-toolbar__custom-color">Свой цвет / Eigene Farbe
-        <input type="color" aria-label="Свой цвет / Eigene Farbe" value={activeSettings.color}
+      <label className="board-toolbar__custom-color">{language === 'UK' ? 'Свій колір' : 'Свой цвет / Eigene Farbe'}
+        <input type="color" aria-label={language === 'UK' ? 'Свій колір' : 'Свой цвет / Eigene Farbe'} value={activeSettings.color}
           onChange={event => onSettingsChange(tool, { color: event.target.value })} />
       </label>
     </div>, document.body)}

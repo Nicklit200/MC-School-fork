@@ -12,7 +12,8 @@ import { useI18n } from '../../i18n/I18nContext';
 import { toErrorMessage } from '../../lib/errors';
 
 export function GroupsPage() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const uk = language === 'UK';
   const [groups, setGroups] = useState<StudentGroup[]>([]);
   const [students, setStudents] = useState<StudentListItem[]>([]);
   const [name, setName] = useState('');
@@ -102,35 +103,35 @@ export function GroupsPage() {
         inactiveCount={inactiveGroups.length} query={query} onQuery={setQuery} /> : <>
       <PupilsGroupsTabs />
       <div className="teacher-page-heading teacher-heading-row">
-        <div><h1>Мои группы</h1><p>Ученики, общие материалы и история занятий</p></div>
-        <button className="btn" type="button" aria-expanded={createOpen} aria-controls="teacher-add-group" onClick={() => setCreateOpen(!createOpen)}>{createOpen ? 'Закрыть' : '+ Создать группу'}</button>
+        <div><h1>{uk ? 'Мої групи' : 'Мои группы'}</h1><p>{uk ? 'Учні, спільні матеріали та історія занять' : 'Ученики, общие материалы и история занятий'}</p></div>
+        <button className="btn" type="button" aria-expanded={createOpen} aria-controls="teacher-add-group" onClick={() => setCreateOpen(!createOpen)}>{createOpen ? (uk ? 'Закрити' : 'Закрыть') : (uk ? '+ Створити групу' : '+ Создать группу')}</button>
       </div></>}
 
       {error && <div className="banner banner--error">{error}</div>}
 
       {createOpen && <section className="teacher-group-create" id="teacher-add-group">
-        <h2>Создать новую группу</h2>
+        <h2>{uk ? 'Створити нову групу' : 'Создать новую группу'}</h2>
         <form onSubmit={onCreate}>
           <label className="field">
-            <span className="field__label">Название группы</span>
+            <span className="field__label">{uk ? 'Назва групи' : 'Название группы'}</span>
             <input
               className="input"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Введите название группы"
+              placeholder={uk ? 'Введіть назву групи' : 'Введите название группы'}
               disabled={creating}
               required
             />
           </label>
 
           <div className="field">
-            <span className="field__label">Ученики</span>
+            <span className="field__label">{uk ? 'Учні' : 'Ученики'}</span>
             {selectedStudents.length > 0 && (
               <div className="teacher-group-chips">
                 {selectedStudents.map((student) => (
                   <span className="teacher-group-chip" key={student.id}>
                     {student.fullName}
-                    <button type="button" onClick={() => removeStudent(student.id)} aria-label={`Удалить ${student.fullName}`}>×</button>
+                    <button type="button" onClick={() => removeStudent(student.id)} aria-label={uk ? `Видалити ${student.fullName}` : `Удалить ${student.fullName}`}>×</button>
                   </span>
                 ))}
               </div>
@@ -142,9 +143,9 @@ export function GroupsPage() {
                 value=""
                 onChange={(e) => addStudent(e.target.value)}
                 disabled={creating || availableStudents.length === 0}
-                aria-label="Выбрать существующего ученика"
+                aria-label={uk ? 'Вибрати наявного учня' : 'Выбрать существующего ученика'}
               >
-                <option value="">Выбрать ученика</option>
+                <option value="">{uk ? 'Вибрати учня' : 'Выбрать ученика'}</option>
                 {availableStudents.map((student) => (
                   <option key={student.id} value={student.id}>
                     {student.fullName}{student.username ? ` — ${student.username}` : ''}
@@ -156,11 +157,11 @@ export function GroupsPage() {
 
           <p className="teacher-form-hint">
             <span>ⓘ</span>
-            Выберите существующих учеников преподавателя. Email для добавления в группу не нужен.
+            {uk ? 'Виберіть наявних учнів учителя. Email для додавання до групи не потрібен.' : 'Выберите существующих учеников преподавателя. Email для добавления в группу не нужен.'}
           </p>
 
           <button className="btn teacher-primary-btn" type="submit" disabled={creating || selectedStudentIds.length === 0}>
-            {creating ? 'Создаём…' : 'Создать группу'}
+            {creating ? (uk ? 'Створюємо…' : 'Создаём…') : (uk ? 'Створити групу' : 'Создать группу')}
           </button>
         </form>
       </section>}
@@ -168,25 +169,25 @@ export function GroupsPage() {
       {!oneLine && <section className="teacher-group-stats">
         <div className="teacher-stat-card">
           <div className="teacher-stat-card__icon teacher-stat-card__icon--blue">◎</div>
-          <div><span>Всего групп</span><strong>{groups.length}</strong><small>Создано в школе</small></div>
+          <div><span>{uk ? 'Усього груп' : 'Всего групп'}</span><strong>{groups.length}</strong><small>{uk ? 'Створено в школі' : 'Создано в школе'}</small></div>
         </div>
         <div className="teacher-stat-card">
           <div className="teacher-stat-card__icon teacher-stat-card__icon--orange">◉</div>
-          <div><span>Всего учеников в группах</span><strong>{totalStudentsInGroups}</strong><small>Уникальных учеников</small></div>
+          <div><span>{uk ? 'Усього учнів у групах' : 'Всего учеников в группах'}</span><strong>{totalStudentsInGroups}</strong><small>{uk ? 'Унікальних учнів' : 'Уникальных учеников'}</small></div>
         </div>
         <div className="teacher-stat-card">
           <div className="teacher-stat-card__icon teacher-stat-card__icon--green">▣</div>
-          <div><span>Всего учеников</span><strong>{students.length}</strong><small>Доступно преподавателю</small></div>
+          <div><span>{uk ? 'Усього учнів' : 'Всего учеников'}</span><strong>{students.length}</strong><small>{uk ? 'Доступно вчителю' : 'Доступно преподавателю'}</small></div>
         </div>
       </section>}
 
       {loading ? (
         <SkeletonTiles count={8} label={t('common.loading')} />
       ) : shownGroups.length === 0 ? (
-        <div className="teacher-empty-state">{oneLine && groups.length > 0 ? (needle ? 'Группы не найдены.' : showInactive ? 'Неактивных групп нет.' : 'Активных групп нет.') : 'Групп пока нет. Нажмите «Создать группу», чтобы добавить первую.'}</div>
+        <div className="teacher-empty-state">{oneLine && groups.length > 0 ? (needle ? (uk ? 'Групи не знайдено.' : 'Группы не найдены.') : showInactive ? (uk ? 'Неактивних груп немає.' : 'Неактивных групп нет.') : (uk ? 'Активних груп немає.' : 'Активных групп нет.')) : (uk ? 'Груп поки немає. Натисніть «Створити групу», щоб додати першу.' : 'Групп пока нет. Нажмите «Создать группу», чтобы добавить первую.')}</div>
       ) : (
         <section className="teacher-groups-list">
-          {shownGroups.map(group => <Link className="teacher-group-tile" key={group.id} to={`/groups/${group.id}`}><div className="teacher-group-tile-top"><span className="teacher-group-tile-icon"><TeacherIcon name="groups" /></span><span className="teacher-group-tile-badge">{group.name.match(/\d+\s*класс/i)?.[0] || 'Группа'}</span></div><div className="teacher-group-tile-title"><h2>{group.name}</h2><p>Общие материалы и история занятий</p></div><div className="teacher-group-tile-footer"><div className="teacher-group-tile-avatars">{group.students.slice(0,3).map(student=><span key={student.id} title={student.fullName}>{student.fullName.trim().charAt(0).toUpperCase()}</span>)}</div><span>{group.students.length} {studentWord(group.students.length)}</span><span className="teacher-group-tile-arrow" aria-hidden="true">↗</span></div></Link>)}
+          {shownGroups.map(group => <Link className="teacher-group-tile" key={group.id} to={`/groups/${group.id}`}><div className="teacher-group-tile-top"><span className="teacher-group-tile-icon"><TeacherIcon name="groups" /></span><span className="teacher-group-tile-badge">{group.name.match(/\d+\s*класс/i)?.[0] || (uk ? 'Група' : 'Группа')}</span></div><div className="teacher-group-tile-title"><h2>{group.name}</h2><p>{uk ? 'Спільні матеріали та історія занять' : 'Общие материалы и история занятий'}</p></div><div className="teacher-group-tile-footer"><div className="teacher-group-tile-avatars">{group.students.slice(0,3).map(student=><span key={student.id} title={student.fullName}>{student.fullName.trim().charAt(0).toUpperCase()}</span>)}</div><span>{group.students.length} {studentWord(group.students.length, uk)}</span><span className="teacher-group-tile-arrow" aria-hidden="true">↗</span></div></Link>)}
 
         </section>
       )}
@@ -194,10 +195,10 @@ export function GroupsPage() {
   );
 }
 
-function studentWord(count: number) {
+function studentWord(count: number, uk = false) {
   const mod10 = count % 10;
   const mod100 = count % 100;
-  if (mod10 === 1 && mod100 !== 11) return 'ученик';
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'ученика';
-  return 'учеников';
+  if (mod10 === 1 && mod100 !== 11) return uk ? 'учень' : 'ученик';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return uk ? 'учні' : 'ученика';
+  return uk ? 'учнів' : 'учеников';
 }

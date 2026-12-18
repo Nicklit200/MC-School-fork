@@ -205,8 +205,8 @@ export function StudentProfilePage() {
       <div className="group-summary-card group-summary-card--lesson"><div className="group-summary-card__icon group-summary-card__icon--green">▣</div><div><span>{tr('Следующий урок', 'Nächster Unterricht', 'Наступний урок')}</span><strong className="group-summary-card__lesson">{loading || error || !next ? '—' : date(next.startsAt)}</strong></div><small>{next && !loading && !error ? <Link to={`/teacher/lessons/${encodeURIComponent(next.eventId)}`}>{next.title} →</Link> : loading ? tr('Загрузка…', 'Laden…', 'Завантаження…') : error ? '—' : tr('Ближайших уроков нет', 'Kein Unterricht geplant', 'Найближчих уроків немає')}</small></div>
     </div>}
     {!lessonStats && timeReport && <div className="panel row" style={{gap:24,justifyContent:'space-around',flexWrap:'wrap',marginBottom:16}}>
-      <div><strong>{Math.round(timeReport.summary.cardSeconds/60)} мин</strong><div className="muted">{tr('Карточки за 30 дней','Karten, letzte 30 Tage', 'Картки за 30 днів')}</div></div>
-      <div><strong>{Math.round(timeReport.summary.homeworkSeconds/60)} мин</strong><div className="muted">{tr('Домашка за 30 дней','Hausaufgaben, letzte 30 Tage', 'Домашні завдання за 30 днів')}</div></div>
+      <div><strong>{Math.round(timeReport.summary.cardSeconds/60)} {language === 'UK' ? 'хв' : 'мин'}</strong><div className="muted">{tr('Карточки за 30 дней','Karten, letzte 30 Tage', 'Картки за 30 днів')}</div></div>
+      <div><strong>{Math.round(timeReport.summary.homeworkSeconds/60)} {language === 'UK' ? 'хв' : 'мин'}</strong><div className="muted">{tr('Домашка за 30 дней','Hausaufgaben, letzte 30 Tage', 'Домашні завдання за 30 днів')}</div></div>
       <div><strong>{timeReport.summary.activeDays}</strong><div className="muted">{tr('Активных дней','Aktive Tage', 'Активних днів')}</div></div>
     </div>}
     {!oneLine && <nav className="group-detail-tabs" aria-label={tr('Разделы ученика', 'Schülerbereiche', 'Розділи учня')}>

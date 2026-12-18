@@ -1,5 +1,8 @@
 import type { CSSProperties } from 'react';
 import './skeleton.css';
+import { useI18n } from '../i18n/I18nContext';
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
 
 /** One shimmering placeholder block. */
 export function Skeleton({ width = '100%', height = 14, radius, style }: { width?: number | string; height?: number | string; radius?: number; style?: CSSProperties }) {
@@ -8,9 +11,10 @@ export function Skeleton({ width = '100%', height = 14, radius, style }: { width
 
 /** Placeholder tiles in the same grid and size as the pupil, group and parent tiles. */
 export function SkeletonTiles({ count = 8, label }: { count?: number; label?: string }) {
+  const uk = useIsUkrainian();
   return (
     <div className="mc-skeleton-tiles" role="status" aria-live="polite">
-      <span className="mc-visually-hidden">{label ?? 'Загрузка…'}</span>
+      <span className="mc-visually-hidden">{label ?? (uk ? 'Завантаження…' : 'Загрузка…')}</span>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="mc-skeleton-tile">
           <Skeleton width={46} height={46} radius={15} />
@@ -24,6 +28,7 @@ export function SkeletonTiles({ count = 8, label }: { count?: number; label?: st
 
 /** Whole-page placeholder while a page's code or data arrives. */
 export function PageSkeleton({ label }: { label?: string }) {
+  const uk = useIsUkrainian();
   return (
     <div className="mc-skeleton-page" data-mindcrafti-state="loading">
       <div className="mc-skeleton-bar">
@@ -31,16 +36,17 @@ export function PageSkeleton({ label }: { label?: string }) {
         <Skeleton width={200} height={38} radius={14} />
         <Skeleton width="100%" height={38} radius={14} style={{ flex: 1 }} />
       </div>
-      <SkeletonTiles count={8} label={label ?? 'Загрузка…'} />
+      <SkeletonTiles count={8} label={label ?? (uk ? 'Завантаження…' : 'Загрузка…')} />
     </div>
   );
 }
 
 /** Pupil overview: a row of key figures and the two large panels below. */
 export function OverviewSkeleton({ label }: { label?: string }) {
+  const uk = useIsUkrainian();
   return (
     <div className="mc-skeleton-overview" role="status" aria-live="polite">
-      <span className="mc-visually-hidden">{label ?? 'Загрузка…'}</span>
+      <span className="mc-visually-hidden">{label ?? (uk ? 'Завантаження…' : 'Загрузка…')}</span>
       <div className="mc-skeleton-kpis">
         {[0, 1, 2, 3].map(i => (
           <div key={i} className="mc-skeleton-tile">

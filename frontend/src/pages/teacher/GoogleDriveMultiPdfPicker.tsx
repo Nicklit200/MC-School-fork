@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { driveApi, type DriveItem } from '../../api/drive';
+import { useI18n } from '../../i18n/I18nContext';
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
 
 type Props = {
   disabled?: boolean;
@@ -11,9 +14,10 @@ type Props = {
 export function GoogleDriveMultiPdfPicker({
   disabled = false,
   maxFiles = 31,
-  buttonLabel = 'Выбрать несколько PDF из Google Drive',
+  buttonLabel,
   onSelect,
 }: Props) {
+  const uk = useIsUkrainian();
   const [open, setOpen] = useState(false);
   const [drives, setDrives] = useState<DriveItem[]>([]);
   const [driveId, setDriveId] = useState('');
@@ -35,7 +39,7 @@ export function GoogleDriveMultiPdfPicker({
       .then((items) => {
         setDrives(items);
         if (items.length === 0) {
-          setError('Google Drive подключён, но общие диски не найдены.');
+          setError((uk ? 'Google Drive підключено, але спільні диски не знайдено.' : 'Google Drive подключён, но общие диски не найдены.'));
         }
       })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)))
@@ -99,7 +103,7 @@ export function GoogleDriveMultiPdfPicker({
         return current.filter((selectedItem) => selectedItem.id !== item.id);
       }
       if (current.length >= maxFiles) {
-        setError(`Можно выбрать максимум ${maxFiles} PDF.`);
+        setError(uk ? `Можна вибрати максимум ${maxFiles} PDF.` : `Можно выбрать максимум ${maxFiles} PDF.`);
         return current;
       }
       setError(null);
@@ -131,7 +135,7 @@ export function GoogleDriveMultiPdfPicker({
   return (
     <>
       <button className="btn btn--secondary" type="button" disabled={disabled} onClick={openPicker}>
-        {buttonLabel}
+        {buttonLabel ?? (uk ? 'Вибрати кілька PDF з Google Drive' : 'Выбрать несколько PDF из Google Drive')}
       </button>
 
       {open && (
@@ -164,25 +168,25 @@ export function GoogleDriveMultiPdfPicker({
           >
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
               <div>
-                <strong style={{ fontSize: 18 }}>Выбрать несколько PDF из Google Drive</strong>
+                <strong style={{ fontSize: 18 }}>{uk ? 'Вибрати кілька PDF з Google Drive' : 'Выбрать несколько PDF из Google Drive'}</strong>
                 <p className="muted" style={{ margin: '6px 0 0' }}>
-                  Нажимайте PDF в нужном порядке: первый файл пойдёт на День 1, второй — на День 2 и так далее.
+                  {uk ? 'Натискайте PDF у потрібному порядку: перший файл піде на День 1, другий на День 2 і так далі.' : 'Нажимайте PDF в нужном порядке: первый файл пойдёт на День 1, второй — на День 2 и так далее.'}
                 </p>
               </div>
-              <button className="btn btn--ghost" type="button" disabled={downloading} onClick={() => setOpen(false)}>Закрыть</button>
+              <button className="btn btn--ghost" type="button" disabled={downloading} onClick={() => setOpen(false)}>{uk ? 'Закрити' : 'Закрыть'}</button>
             </div>
 
             {error && <div className="banner banner--error" style={{ marginTop: 14 }}>{error}</div>}
 
             <label className="field" style={{ marginTop: 16 }}>
-              <span className="field__label">Общий диск</span>
+              <span className="field__label">{uk ? 'Спільний диск' : 'Общий диск'}</span>
               <select
                 className="select"
                 value={driveId}
                 onChange={(e) => void chooseDrive(e.target.value)}
                 disabled={loadingDrives || downloading}
               >
-                <option value="">{loadingDrives ? 'Загружаем диски…' : 'Выберите диск'}</option>
+                <option value="">{loadingDrives ? (uk ? 'Завантажуємо диски…' : 'Загружаем диски…') : (uk ? 'Виберіть диск' : 'Выберите диск')}</option>
                 {drives.map((drive) => <option key={drive.id} value={drive.id}>{drive.name}</option>)}
               </select>
             </label>
@@ -190,7 +194,7 @@ export function GoogleDriveMultiPdfPicker({
             {driveId && (
               <>
                 <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
-                  <button className="btn btn--ghost" type="button" disabled={downloading} onClick={() => void jumpTo(-1)}>Корень</button>
+                  <button className="btn btn--ghost" type="button" disabled={downloading} onClick={() => void jumpTo(-1)}>{uk ? 'Корінь' : 'Корень'}</button>
                   {path.map((item, index) => (
                     <span key={item.id} className="row" style={{ gap: 6 }}>
                       <span className="muted">/</span>
@@ -199,7 +203,7 @@ export function GoogleDriveMultiPdfPicker({
                   ))}
                 </div>
 
-                {loading ? <p className="muted">Загрузка папки…</p> : (
+                {loading ? <p className="muted">{uk ? 'Завантаження папки…' : 'Загрузка папки…'}</p> : (
                   <div style={{ display: 'grid', gap: 8 }}>
                     {folders.map((folder) => (
                       <button
@@ -233,15 +237,15 @@ export function GoogleDriveMultiPdfPicker({
                           <div className="list-row__title">📄 {file.name}</div>
                           <div className="muted">
                             {downloadingId === file.id
-                              ? 'Загружаю PDF…'
+                              ? (uk ? 'Завантажую PDF…' : 'Загружаю PDF…')
                               : isSelected
-                                ? `Выбран №${selectedIndex + 1} — нажмите ещё раз, чтобы убрать`
-                                : 'Нажмите, чтобы добавить в очередь'}
+                                ? (uk ? `Вибрано №${selectedIndex + 1}, натисніть ще раз, щоб прибрати` : `Выбран №${selectedIndex + 1} — нажмите ещё раз, чтобы убрать`)
+                                : (uk ? 'Натисніть, щоб додати в чергу' : 'Нажмите, чтобы добавить в очередь')}
                           </div>
                         </button>
                       );
                     })}
-                    {folders.length === 0 && files.length === 0 && <p className="muted">В этой папке нет PDF или подпапок.</p>}
+                    {folders.length === 0 && files.length === 0 && <p className="muted">{uk ? 'У цій папці немає PDF або підпапок.' : 'В этой папке нет PDF или подпапок.'}</p>}
                   </div>
                 )}
               </>
@@ -250,17 +254,17 @@ export function GoogleDriveMultiPdfPicker({
             <div className="panel" style={{ margin: '18px 0 0', padding: 14 }}>
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                 <div style={{ minWidth: 0, flex: '1 1 420px' }}>
-                  <strong>Очередь: {selected.length} PDF</strong>
+                  <strong>{uk ? 'Черга' : 'Очередь'}: {selected.length} PDF</strong>
                   {selected.length > 0 ? (
                     <div className="muted" style={{ marginTop: 6, overflowWrap: 'anywhere' }}>
                       {selected.map((item, index) => `${index + 1}. ${item.name}`).join('  ·  ')}
                     </div>
                   ) : (
-                    <div className="muted" style={{ marginTop: 6 }}>Выберите PDF выше в нужном порядке.</div>
+                    <div className="muted" style={{ marginTop: 6 }}>{uk ? 'Виберіть PDF вище в потрібному порядку.' : 'Выберите PDF выше в нужном порядке.'}</div>
                   )}
                 </div>
                 <button className="btn" type="button" disabled={selected.length === 0 || downloading} onClick={() => void confirmSelection()}>
-                  {downloading ? 'Загружаем выбранные PDF…' : `Добавить выбранные (${selected.length})`}
+                  {downloading ? (uk ? 'Завантажуємо вибрані PDF…' : 'Загружаем выбранные PDF…') : (uk ? `Додати вибрані (${selected.length})` : `Добавить выбранные (${selected.length})`)}
                 </button>
               </div>
             </div>

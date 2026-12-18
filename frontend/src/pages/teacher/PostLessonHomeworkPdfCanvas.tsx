@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { openPdf, type PdfDoc } from '../../features/online-classes/pdfDocument';
+import { useI18n } from '../../i18n/I18nContext';
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
+
+/** Errors are stored in Russian and shown in Ukrainian on screen when needed. */
+const ERROR_UK: Record<string, string> = {
+  'Не удалось отобразить PDF. Попробуйте скачать файл.': 'Не вдалося показати PDF. Спробуйте завантажити файл.',
+  'Не удалось нарисовать страницу PDF. Попробуйте скачать файл.': 'Не вдалося відобразити сторінку PDF. Спробуйте завантажити файл.',
+};
 
 /**
  * iPad Safari often leaves an iframe pointing to a blob: PDF completely blank.
@@ -7,6 +16,7 @@ import { openPdf, type PdfDoc } from '../../features/online-classes/pdfDocument'
  * used on the online lesson board. No public URL or second backend request.
  */
 export function PostLessonHomeworkPdfCanvas({ blob, onFailure }: { blob: Blob; onFailure?: () => void }) {
+  const uk = useIsUkrainian();
   const scrollRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const [pdf, setPdf] = useState<PdfDoc | null>(null);
@@ -90,22 +100,22 @@ export function PostLessonHomeworkPdfCanvas({ blob, onFailure }: { blob: Blob; o
   return (
     <div className="post-review-canvas-viewer">
       {pdf && <div className="post-review-pdf-tools">
-        <span>Страницы: {pdf.pageCount}</span>
+        <span>{uk ? 'Сторінки' : 'Страницы'}: {pdf.pageCount}</span>
         <div role="group" aria-label="Масштаб PDF">
-          <button type="button" aria-label="Уменьшить PDF" onClick={() => setZoom(v => Math.max(0.7, Math.round((v - 0.25) * 100) / 100))} disabled={zoom <= 0.7}>−</button>
-          <button type="button" aria-label="Подогнать PDF" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
-          <button type="button" aria-label="Увеличить PDF" onClick={() => setZoom(v => Math.min(2, Math.round((v + 0.25) * 100) / 100))} disabled={zoom >= 2}>+</button>
+          <button type="button" aria-label={uk ? 'Зменшити PDF' : 'Уменьшить PDF'} onClick={() => setZoom(v => Math.max(0.7, Math.round((v - 0.25) * 100) / 100))} disabled={zoom <= 0.7}>−</button>
+          <button type="button" aria-label={uk ? 'Припасувати PDF' : 'Подогнать PDF'} onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
+          <button type="button" aria-label={uk ? 'Збільшити PDF' : 'Увеличить PDF'} onClick={() => setZoom(v => Math.min(2, Math.round((v + 0.25) * 100) / 100))} disabled={zoom >= 2}>+</button>
         </div>
-        {pdf.pageCount > 1 && <div role="group" aria-label="Страницы PDF">
+        {pdf.pageCount > 1 && <div role="group" aria-label={uk ? 'Сторінки PDF' : 'Страницы PDF'}>
           <button type="button" onClick={() => setPage(v => Math.max(0, v - 1))} disabled={page === 0}>←</button>
           <span>{page + 1} / {pdf.pageCount}</span>
           <button type="button" onClick={() => setPage(v => Math.min(pdf.pageCount - 1, v + 1))} disabled={page === pdf.pageCount - 1}>→</button>
         </div>}
       </div>}
       <div ref={scrollRef} className="post-review-pdf-scroll">
-        <div ref={pageRef} className="post-review-pdf-page" data-testid="homework-pdf-page" aria-label="Страница PDF" />
-        {(loading || rendering) && !error && <p className="post-review-pdf-loading" role="status">Отображаем PDF…</p>}
-        {error && <p className="post-review-pdf-loading" role="alert">{error}</p>}
+        <div ref={pageRef} className="post-review-pdf-page" data-testid="homework-pdf-page" aria-label={uk ? 'Сторінка PDF' : 'Страница PDF'} />
+        {(loading || rendering) && !error && <p className="post-review-pdf-loading" role="status">{uk ? 'Відображаємо PDF…' : 'Отображаем PDF…'}</p>}
+        {error && <p className="post-review-pdf-loading" role="alert">{uk ? ERROR_UK[error] ?? error : error}</p>}
       </div>
     </div>
   );

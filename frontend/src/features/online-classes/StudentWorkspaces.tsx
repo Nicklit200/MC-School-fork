@@ -5,6 +5,9 @@ import { NotebookCameraViewer, type NotebookCameraVideoSource } from '../noteboo
 import { personalBoardId } from './boards';
 import type { RosterStudent } from './useStudentRoster';
 import { OverviewDrawingProvider, OverviewToolbar } from './overviewDrawing';
+import { useI18n } from '../../i18n/I18nContext';
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
 
 interface StudentSurfaceProps {
   student: RosterStudent;
@@ -22,6 +25,7 @@ interface StudentSurfaceProps {
 }
 
 function StudentSurface({ student, camera, visible, compact, onOpen, onOverview, showOverview, onCheck, checkDisabled = false, canAddPage = false, renderBoard, renderCameraBoard }: StudentSurfaceProps) {
+  const uk = useIsUkrainian();
   const [pageRequest, setPageRequest] = useState(0);
   const [media, setMedia] = useState<{ cameraId: string; available: boolean } | null>(null);
   const [video, setVideo] = useState<{ cameraId: string; source: NotebookCameraVideoSource } | null>(null);
@@ -41,15 +45,15 @@ function StudentSurface({ student, camera, visible, compact, onOpen, onOverview,
     try {
       const result = await onCheck();
       if (!result.checked && !result.skipped && !result.failed) {
-        setCheckStatus('Новых листов нет');
+        setCheckStatus(uk ? 'Нових аркушів немає' : 'Новых листов нет');
       } else {
-        const parts = ['Проверено: ' + result.checked];
+        const parts = [(uk ? 'Перевірено: ' : 'Проверено: ') + result.checked];
         if (result.skipped) parts.push('пропущено: ' + result.skipped);
-        if (result.failed) parts.push('ошибок: ' + result.failed);
+        if (result.failed) parts.push((uk ? 'помилок: ' : 'ошибок: ') + result.failed);
         setCheckStatus(parts.join(', '));
       }
     } catch {
-      setCheckStatus('Не удалось проверить тетрадь');
+      setCheckStatus(uk ? 'Не вдалося перевірити зошит' : 'Не удалось проверить тетрадь');
     } finally {
       checkFlight.current = false;
       setChecking(false);
@@ -63,13 +67,13 @@ function StudentSurface({ student, camera, visible, compact, onOpen, onOverview,
   if (boardNeeded && !boardVisited) setBoardVisited(true);
   if (visible && hasVideo && !cameraBoardVisited) setCameraBoardVisited(true);
 
-  return <section className="student-workspace" hidden={!visible} aria-label={`Работа ученика: ${student.displayName}`}>
+  return <section className="student-workspace" hidden={!visible} aria-label={uk ? `Робота учня: ${student.displayName}` : `Работа ученика: ${student.displayName}`}>
     <div className="online-class-room__student-tile-header">
       <span className="student-workspace__avatar" aria-hidden="true">{student.displayName.trim().charAt(0).toUpperCase()}</span>
       <strong>{student.displayName}</strong>
       {canAddPage && !hasVideo && <button type="button" className="student-workspace__add-page"
-        aria-label={'Добавить пустую страницу: ' + student.displayName}
-        title="Добавить пустую страницу только этому ученику"
+        aria-label={(uk ? 'Додати порожню сторінку: ' : 'Добавить пустую страницу: ') + student.displayName}
+        title={uk ? 'Додати порожню сторінку лише цьому учневі' : 'Добавить пустую страницу только этому ученику'}
         disabled={following}
         onClick={() => setPageRequest(count => count + 1)}>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -77,20 +81,20 @@ function StudentSurface({ student, camera, visible, compact, onOpen, onOverview,
         </svg>
       </button>}
       {onCheck && <button type="button" className="student-workspace__check"
-        aria-label={'Проверить тетрадь: ' + student.displayName} aria-busy={checking}
+        aria-label={(uk ? 'Перевірити зошит: ' : 'Проверить тетрадь: ') + student.displayName} aria-busy={checking}
         disabled={checking || checkDisabled}
-        title={checkStatus || 'Проверить только новые записи ученика'}
+        title={checkStatus || (uk ? 'Перевірити лише нові записи учня' : 'Проверить только новые записи ученика')}
         onClick={() => { void runCheck(); }}>
-        {checking ? 'Проверяется…' : 'Проверить'}
+        {checking ? (uk ? 'Перевіряється…' : 'Проверяется…') : (uk ? 'Перевірити' : 'Проверить')}
       </button>}
       <button type="button" className="student-workspace__follow"
-        aria-label={`Следовать за учеником: ${student.displayName}`} aria-pressed={following}
-        title={following ? 'Вернуться к своему просмотру' : `Следовать за учеником: ${student.displayName}`}
+        aria-label={uk ? `Стежити за учнем: ${student.displayName}` : `Следовать за учеником: ${student.displayName}`} aria-pressed={following}
+        title={following ? (uk ? 'Повернутися до свого перегляду' : 'Вернуться к своему просмотру') : uk ? `Стежити за учнем: ${student.displayName}` : `Следовать за учеником: ${student.displayName}`}
         onClick={() => setFollowing(current => !current)}>
-        {following ? 'Слежение включено' : 'Следовать'}
+        {following ? (uk ? 'Стеження увімкнено' : 'Слежение включено') : (uk ? 'Стежити' : 'Следовать')}
       </button>
-      {compact ? <button type="button" onClick={onOpen}>Открыть</button>
-        : showOverview && <button type="button" onClick={onOverview}>Все ученики</button>}
+      {compact ? <button type="button" onClick={onOpen}>{uk ? 'Відкрити' : 'Открыть'}</button>
+        : showOverview && <button type="button" onClick={onOverview}>{uk ? 'Усі учні' : 'Все ученики'}</button>}
       {checkStatus && <span role="status" className="student-workspace__check-status">{checkStatus}</span>}
     </div>
     <div className="student-workspace__content">
@@ -110,7 +114,7 @@ function StudentSurface({ student, camera, visible, compact, onOpen, onOverview,
           active={false}
           presentation="board"
           compact={compact}
-          title={`Тетрадь ученика: ${student.displayName}`}
+          title={uk ? `Зошит учня: ${student.displayName}` : `Тетрадь ученика: ${student.displayName}`}
           onVideoAvailableChange={available => setMedia(previous =>
             previous?.cameraId === camera.cameraId && previous.available === available
               ? previous : { cameraId: camera.cameraId, available })}
@@ -145,6 +149,7 @@ export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overv
   renderBoard: StudentSurfaceProps['renderBoard'];
   renderCameraBoard: StudentSurfaceProps['renderCameraBoard'];
 }) {
+  const uk = useIsUkrainian();
   const [visited, setVisited] = useState<Set<string>>(() => new Set());
   const shown = new Set(visible ? overview ? students.slice(0, 4).map(student => student.userId)
     : students.filter(student => personalBoardId(student.userId) === activeBoard).map(student => student.userId) : []);
@@ -170,7 +175,7 @@ export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overv
   const drawing = drawInOverview && overview && visible && !checkDisabled;
   return <OverviewDrawingProvider enabled={drawing}><div ref={rootRef} className={`student-workspaces${overview ? ' student-workspaces--overview' : ''}${drawing ? ' student-workspaces--drawing' : ''}`}
     data-overview-count={overview ? waitingTile ? 2 : Math.min(students.length, 4) : undefined}
-    hidden={!visible} aria-label={overview ? 'Доски и тетради всех учеников' : 'Работа выбранного ученика'}>
+    hidden={!visible} aria-label={overview ? (uk ? 'Дошки та зошити всіх учнів' : 'Доски и тетради всех учеников') : (uk ? 'Робота вибраного учня' : 'Работа выбранного ученика')}>
     {drawing && <OverviewToolbar />}
     {students.filter(student => visited.has(student.userId) || shown.has(student.userId) || camerasByOwner.has(student.userId)).map(student =>
       <StudentSurface key={student.userId}
@@ -182,10 +187,10 @@ export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overv
         canAddPage={canAddPage}
         renderBoard={renderBoard} renderCameraBoard={renderCameraBoard}
       />)}
-    {waitingTile && visible && <section className="student-workspace student-workspace--waiting" aria-label="Место второго ученика">
-      <strong>Второй ученик не подключён</strong>
-      <span>Его доска появится здесь, когда он войдёт в урок.</span>
+    {waitingTile && visible && <section className="student-workspace student-workspace--waiting" aria-label={uk ? 'Місце другого учня' : 'Место второго ученика'}>
+      <strong>{uk ? 'Другий учень не підключений' : 'Второй ученик не подключён'}</strong>
+      <span>{uk ? 'Його дошка з’явиться тут, коли він увійде в урок.' : 'Его доска появится здесь, когда он войдёт в урок.'}</span>
     </section>}
-    {overview && students.length === 0 && <p className="online-class-room__student-grid-empty">Пока нет учеников</p>}
+    {overview && students.length === 0 && <p className="online-class-room__student-grid-empty">{uk ? 'Поки немає учнів' : 'Пока нет учеников'}</p>}
   </div></OverviewDrawingProvider>;
 }

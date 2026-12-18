@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
+import { useI18n } from '../i18n/I18nContext';
 
 /**
  * Date and time fields that always read the European way, whatever the
@@ -6,6 +7,8 @@ import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
  * controls follow the browser locale and show month/day/year and a.m./p.m.
  * to many teachers. Values in and out stay ISO: `YYYY-MM-DD` and `HH:MM`.
  */
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
 
 const digitsOf = (text: string) => text.replace(/\D/g, '');
 
@@ -63,8 +66,9 @@ function useTyped(value: string, show: (value: string) => string, complete: (tex
 
 /** 24-hour time, typed as digits: `2030` becomes `20:30`. */
 export function Time24Input({ value, onChange, ...rest }: FieldProps) {
+  const uk = useIsUkrainian();
   const [text, setText] = useTyped(value, shown => shown, completeTime);
-  return <input {...rest} type="text" inputMode="numeric" autoComplete="off" placeholder="ЧЧ:ММ" maxLength={5}
+  return <input {...rest} type="text" inputMode="numeric" autoComplete="off" placeholder={uk ? 'ГГ:ХХ' : 'ЧЧ:ММ'} maxLength={5}
     pattern="([01][0-9]|2[0-3]):[0-5][0-9]" value={text}
     onChange={event => {
       const next = formatTimeTyping(event.target.value, event.target.value.length > text.length);
@@ -75,10 +79,11 @@ export function Time24Input({ value, onChange, ...rest }: FieldProps) {
 
 /** Day.month.year, typed as digits, with the device's calendar on a button. */
 export function EuropeanDateInput({ value, onChange, className, ...rest }: FieldProps) {
+  const uk = useIsUkrainian();
   const [text, setText] = useTyped(value, europeanDate, completeDate);
   const picker = useRef<HTMLInputElement | null>(null);
   return <span className="european-date">
-    <input {...rest} className={className} type="text" inputMode="numeric" autoComplete="off" placeholder="ДД.ММ.ГГГГ" maxLength={10}
+    <input {...rest} className={className} type="text" inputMode="numeric" autoComplete="off" placeholder={uk ? 'ДД.ММ.РРРР' : 'ДД.ММ.ГГГГ'} maxLength={10}
       pattern="[0-9]{2}\.[0-9]{2}\.[0-9]{4}" value={text}
       onChange={event => {
         const raw = event.target.value;
@@ -89,7 +94,7 @@ export function EuropeanDateInput({ value, onChange, className, ...rest }: Field
       }} />
     <input ref={picker} className="european-date__native" type="date" tabIndex={-1} aria-hidden="true" value={value}
       onChange={event => { if (event.target.value) onChange(event.target.value); }} />
-    <button type="button" className="european-date__button" aria-label="Календарь / Kalender" title="Календарь / Kalender"
+    <button type="button" className="european-date__button" aria-label={uk ? 'Календар / Kalender' : 'Календарь / Kalender'} title={uk ? 'Календар / Kalender' : 'Календарь / Kalender'}
       onClick={() => { const native = picker.current; if (!native) return; try { native.showPicker(); } catch { native.focus(); } }}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>

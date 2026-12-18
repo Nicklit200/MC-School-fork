@@ -65,6 +65,17 @@ class CompletedLessonReportTest {
         }
     }
 
+    @Test void ukrainianReportUsesUkrainianText()throws Exception{
+        var report=new PostLessonSkillReviewService.PreviewReport(UUID.randomUUID(),"Test",
+                "NO_EVIDENCE","NO_PUPIL_WORK_OR_SPEECH",1,0,false,List.of());
+        try(var document=Loader.loadPDF(CompletedLessonReportPdf.render(report,false,true))){
+            String text=new PDFTextStripper().getText(document);
+            assertTrue(text.contains("Немає підтверджених спостережень"));
+            assertTrue(text.contains("Лише для викладача"));
+            assertFalse(text.contains("Нет подтверждённых наблюдений"));
+        }
+    }
+
     @Test void longEvidenceIsPaginatedInsteadOfClipped()throws Exception {
         var row=new PostLessonSkillReviewService.ReportObservation("skill","Дроби","INDEPENDENT","PARTIAL",
                 "WRITING",0,90,"Проверка ".repeat(100),"оченьдлинноеслово".repeat(70)+" END", "personal-test",7);

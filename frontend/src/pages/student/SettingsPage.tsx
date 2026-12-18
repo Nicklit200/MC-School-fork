@@ -14,6 +14,7 @@ const NICK_AI_PILOT_TEACHER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
 
 export function SettingsPage() {
   const { t, language, setLanguage } = useI18n();
+  const uk = language === 'UK';
   const { user, setUser, logout } = useAuth();
   const navigate = useNavigate();
   const [teacherTheme, setTeacherTheme] = useState(() => localStorage.getItem('mindcrafti.teacherTheme') || 'light');
@@ -286,21 +287,21 @@ export function SettingsPage() {
       {user?.id === NICK_AI_PILOT_TEACHER_ID && (
         <div className="panel stack">
           <div>
-            <h2 style={{ marginTop: 0 }}>AI подготовка уроков</h2>
+            <h2 style={{ marginTop: 0 }}>{uk ? 'AI-підготовка уроків' : 'AI подготовка уроков'}</h2>
             <p className="muted" style={{ marginBottom: 0 }}>
-              По умолчанию система готовит все ваши уроки на сегодня в 10:00 по времени Германии. Время можно менять.
+              {uk ? 'За замовчуванням система готує всі ваші уроки на сьогодні о 10:00 за німецьким часом. Час можна змінювати.' : 'По умолчанию система готовит все ваши уроки на сегодня в 10:00 по времени Германии. Время можно менять.'}
             </p>
           </div>
 
           {!aiSettingsLoaded ? (
-            <div className="muted">Загружаем настройки...</div>
+            <div className="muted">{uk ? 'Завантажуємо налаштування...' : 'Загружаем настройки...'}</div>
           ) : (
             <>
               <label className="row" style={{ justifyContent: 'space-between', gap: 16 }}>
                 <span>
-                  <strong>Автоподготовка включена</strong>
+                  <strong>{uk ? 'Автопідготовку увімкнено' : 'Автоподготовка включена'}</strong>
                   <span className="muted" style={{ display: 'block', fontSize: 12 }}>
-                    AI не выдаёт материалы ученикам автоматически. Сначала вы их проверяете.
+                    {uk ? 'AI не видає матеріали учням автоматично. Спочатку ви їх перевіряєте.' : 'AI не выдаёт материалы ученикам автоматически. Сначала вы их проверяете.'}
                   </span>
                 </span>
                 <input
@@ -311,7 +312,7 @@ export function SettingsPage() {
               </label>
 
               <label>
-                <span className="field__label">Время подготовки</span>
+                <span className="field__label">{uk ? 'Час підготовки' : 'Время подготовки'}</span>
                 <input
                   className="input"
                   type="time"
@@ -319,12 +320,12 @@ export function SettingsPage() {
                   onChange={(event) => setAiPreparationTime(event.target.value || '10:00')}
                 />
                 <span className="muted" style={{ display: 'block', marginTop: 6, fontSize: 12 }}>
-                  Europe/Berlin. После этого времени система проверяет календарь и готовит ещё не подготовленные уроки этого дня.
+                  {uk ? 'Europe/Berlin. Після цього часу система перевіряє календар і готує ще не підготовлені уроки цього дня.' : 'Europe/Berlin. После этого времени система проверяет календарь и готовит ещё не подготовленные уроки этого дня.'}
                 </span>
               </label>
 
               <button className="btn btn--block" type="button" disabled={aiSettingsBusy} onClick={() => void saveAiPilotSettings()}>
-                {aiSettingsBusy ? 'Сохраняем...' : 'Сохранить время AI'}
+                {aiSettingsBusy ? (uk ? 'Зберігаємо...' : 'Сохраняем...') : (uk ? 'Зберегти час AI' : 'Сохранить время AI')}
               </button>
             </>
           )}

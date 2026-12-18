@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Room, RoomEvent, Track, type RemoteParticipant, type RemoteTrack } from 'livekit-client';
 import { notebookCamerasApi, notebookCameraError } from '../../api/notebookCameras';
+import { useI18n } from '../../i18n/I18nContext';
 import { loadCameraModule, type CameraModule, type DocumentRenderer, type NotebookDocumentView, type NotebookDocumentViewState } from './cameraModules';
 
 interface ViewerWindow extends Window {
@@ -36,7 +37,15 @@ interface NotebookCameraViewerProps {
   title?: string;
 }
 
-export function NotebookCameraViewer({ cameraId, ownerId, active: visible = true, compact = false, presentation = 'processor', settingsOpen = false, onSettingsClose, onVideoAvailableChange, onBoardVideoChange, title = 'Тетрадь: выравнивание, фокус и пометки' }: NotebookCameraViewerProps) {
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
+
+export function NotebookCameraViewer({ cameraId, ownerId, active: visible = true, compact = false, presentation = 'processor', settingsOpen = false, onSettingsClose, onVideoAvailableChange, onBoardVideoChange, title: titleProp }: NotebookCameraViewerProps) {
+  const uk = useIsUkrainian();
+  const ukRef = useRef(uk);
+  ukRef.current = uk;
+  /** Read at call time, so effects need not reconnect when the language changes. */
+  const L = (ukText: string, ruText: string) => ukRef.current ? ukText : ruText;
+  const title = titleProp ?? (uk ? 'Зошит: вирівнювання, фокус і позначки' : 'Тетрадь: выравнивание, фокус и пометки');
   const iframe = useRef<HTMLIFrameElement>(null);
   const boardVideo = useRef<HTMLVideoElement>(null);
   const retainedBoardVideo = useRef<HTMLVideoElement | null>(null);
@@ -106,7 +115,7 @@ export function NotebookCameraViewer({ cameraId, ownerId, active: visible = true
           maxDimension: module.QUALITY_PROFILES.detail.render,
           onCanvasReplace: () => { rendererConfig.current = ''; paintedCanvas.current = null; },
           onFrame: canvas => { paintedCanvas.current = canvas; reportProcessedCanvas(); },
-          onError: () => { rendererFailed.current = true; clearBoardSource(); setError('Не удалось обработать видео тетради. Нажмите «Повторить».'); },
+          onError: () => { rendererFailed.current = true; clearBoardSource(); setError(L('Не вдалося обробити відео зошита. Натисніть «Повторити».', 'Не удалось обработать видео тетради. Нажмите «Повторить».')); },
         });
       }
       const renderer = rendererRef.current;
@@ -126,7 +135,7 @@ export function NotebookCameraViewer({ cameraId, ownerId, active: visible = true
       if (visibleRef.current) renderer.start(); else renderer.stop();
       reportProcessedCanvas();
     } catch {
-      clearBoardSource(); setError('Не удалось обработать видео тетради. Нажмите «Повторить».');
+      clearBoardSource(); setError(L('Не вдалося обробити відео зошита. Натисніть «Повторити».', 'Не удалось обработать видео тетради. Нажмите «Повторить».'));
     }
   };
   const releaseBoardVideo = () => {
@@ -208,7 +217,7 @@ export function NotebookCameraViewer({ cameraId, ownerId, active: visible = true
           void video.play().catch(reason => {
             if (boardVideo.current !== video || stream.current !== source || reason?.name === 'AbortError') return;
             clearBoardSource(); videoCallback.current?.(false);
-            setError('Не удалось включить видео. Нажмите «Повторить».');
+            setError(L('Не вдалося увімкнути відео. Натисніть «Повторити».', 'Не удалось включить видео. Нажмите «Повторить».'));
           });
         } else video.pause();
       } else reportBoardSource();
@@ -224,7 +233,7 @@ export function NotebookCameraViewer({ cameraId, ownerId, active: visible = true
     view?.setNotebookStream?.(stream.current);
     view?.setNotebookConnected?.(roomRef.current?.state === 'connected');
     if (latestState.current) view?.receiveNotebookData?.(latestState.current);
-    if (stream.current) view?.setNotebookStatus?.('Телефон подключён. Можно выровнять лист и делать пометки.');
+    if (stream.current) view?.setNotebookStatus?.(L('Телефон підключено. Можна вирівняти аркуш і робити позначки.', 'Телефон подключён. Можно выровнять лист и делать пометки.'));
     flushDocumentView();
   };
   // Presentation changes must preserve the media room and the iframe's ink.
@@ -269,17 +278,17 @@ export function NotebookCameraViewer({ cameraId, ownerId, active: visible = true
       track.mediaStreamTrack.addEventListener('ended', trackEnded);
       stream.current = new MediaStream([track.mediaStreamTrack]); sync();
       videoCallback.current?.(true);
-      status('Телефон подключён. Можно выровнять лист и делать пометки.');
+      status(L('Телефон підключено. Можна вирівняти аркуш і робити позначки.', 'Телефон подключён. Можно выровнять лист и делать пометки.'));
       void room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ type: 'camera-request' })), { reliable: true, topic, destinationIdentities: [phoneIdentity] }).catch(() => {});
     };
     room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => attach(track, participant));
     room.on(RoomEvent.TrackUnsubscribed, (track, _publication, participant) => {
       if (active && participant.identity === phoneIdentity && track.kind === Track.Kind.Video && (!attachedTrack || attachedTrack === track)) {
-        clearVideo(); status('Камера телефона выключена. Включите её на телефоне.');
+        clearVideo(); status(L('Камеру телефона вимкнено. Увімкніть її на телефоні.', 'Камера телефона выключена. Включите её на телефоне.'));
       }
     });
     room.on(RoomEvent.ParticipantDisconnected, participant => {
-      if (active && participant.identity === phoneIdentity) { clearVideo(); status('Телефон отключён. Включите камеру на телефоне.'); }
+      if (active && participant.identity === phoneIdentity) { clearVideo(); status(L('Телефон відключено. Увімкніть камеру на телефоні.', 'Телефон отключён. Включите камеру на телефоне.')); }
     });
     room.on(RoomEvent.TrackMuted, (publication, participant) => {
       if (active && participant.identity === phoneIdentity && publication.track === attachedTrack) clearVideo();
@@ -298,9 +307,9 @@ export function NotebookCameraViewer({ cameraId, ownerId, active: visible = true
         reportBoardSource();
       } catch { /* Ignore malformed participant data. */ }
     });
-    room.on(RoomEvent.Reconnecting, () => status('Восстанавливаем подключение…'));
-    room.on(RoomEvent.Reconnected, () => { sentChange.current = null; sync(); status('Связь восстановлена.'); });
-    room.on(RoomEvent.Disconnected, () => { if (active) { clearVideo(); setError('Соединение завершено. Подключитесь снова или создайте новый QR.'); } });
+    room.on(RoomEvent.Reconnecting, () => status(L('Відновлюємо підключення…', 'Восстанавливаем подключение…')));
+    room.on(RoomEvent.Reconnected, () => { sentChange.current = null; sync(); status(L('Зв’язок відновлено.', 'Связь восстановлена.')); });
+    room.on(RoomEvent.Disconnected, () => { if (active) { clearVideo(); setError(L('З’єднання завершено. Підключіться знову або створіть новий QR.', 'Соединение завершено. Подключитесь снова или создайте новый QR.')); } });
     const message = (event: MessageEvent) => {
       if (presentationRef.current === 'board' || !iframe.current
         || event.origin !== window.location.origin || event.source !== iframe.current.contentWindow) return;
@@ -325,7 +334,7 @@ export function NotebookCameraViewer({ cameraId, ownerId, active: visible = true
       if (bytes.byteLength > 16000) return;
       pendingCommand = true;
       void room.localParticipant.publishData(bytes, { reliable: true, topic, destinationIdentities: [phoneIdentity] })
-        .catch(() => status('Не удалось отправить настройку. Повторите после восстановления связи.'))
+        .catch(() => status(L('Не вдалося надіслати налаштування. Повторіть після відновлення зв’язку.', 'Не удалось отправить настройку. Повторите после восстановления связи.')))
         .finally(() => { pendingCommand = false; });
     };
     window.addEventListener('message', message);
@@ -337,7 +346,7 @@ export function NotebookCameraViewer({ cameraId, ownerId, active: visible = true
       if (presentationRef.current !== 'board') sync();
       if (pending) receiveDocumentView(pending);
       sync(); reportBoardSource();
-    }).catch(() => { if (active) setError('Не удалось загрузить обработку тетради. Нажмите «Повторить».'); });
+    }).catch(() => { if (active) setError(L('Не вдалося завантажити обробку зошита. Натисніть «Повторити».', 'Не удалось загрузить обработку тетради. Нажмите «Повторить».')); });
     void notebookCamerasApi.connection(cameraId).then(async connection => {
       if (!active) return;
       phoneIdentity = connection.phoneIdentity;
@@ -346,7 +355,7 @@ export function NotebookCameraViewer({ cameraId, ownerId, active: visible = true
       sync();
       await room.connect(connection.serverUrl, connection.token);
       if (!active) { await room.disconnect(); return; }
-      sync(); status('Сканируйте QR телефоном и включите камеру.');
+      sync(); status(L('Скануйте QR телефоном і увімкніть камеру.', 'Сканируйте QR телефоном и включите камеру.'));
       room.remoteParticipants.forEach(participant => participant.trackPublications.forEach(publication => {
         if (publication.track) attach(publication.track, participant);
       }));
@@ -366,7 +375,7 @@ export function NotebookCameraViewer({ cameraId, ownerId, active: visible = true
     };
   }, [cameraId, ownerId, attempt]);
   return <div className={`notebook-camera-viewer${compact ? ' notebook-camera-viewer--compact' : ''}${presentation !== 'processor' ? ' notebook-camera-viewer--board' : ''}${presentation === 'lesson' ? ' notebook-camera-viewer--lesson' : ''}`}>
-    {error && <div role="alert" className="banner banner--error">{error} <button className="btn btn--secondary" onClick={() => setAttempt(value => value + 1)}>Повторить</button></div>}
+    {error && <div role="alert" className="banner banner--error">{error} <button className="btn btn--secondary" onClick={() => setAttempt(value => value + 1)}>{uk ? 'Повторити' : 'Повторить'}</button></div>}
     {presentation !== 'processor' && <video ref={boardVideo} className="notebook-camera-viewer__source" autoPlay muted playsInline aria-hidden="true" tabIndex={-1}
       onLoadedMetadata={reportBoardSource} onLoadedData={reportBoardSource} onPlaying={reportBoardSource} onResize={reportBoardSource} />}
     {presentation !== 'board' && <iframe ref={iframe} className="notebook-camera__viewer" title={title}
