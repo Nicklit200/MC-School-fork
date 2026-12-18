@@ -279,7 +279,7 @@ export function HomeworkDetailPage() {
           {homework.submittedAt && (
             <div style={{ textAlign: 'right' }}>
               <div className="muted" style={{ fontSize: 13 }}>{language === 'DE' ? 'Abgegeben am' : 'Сдано'}</div>
-              <strong>{new Date(homework.submittedAt).toLocaleString(language === 'DE' ? 'de-DE' : 'ru-RU')}</strong>
+              <strong>{new Date(homework.submittedAt).toLocaleString(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU')}</strong>
             </div>
           )}
         </div>
@@ -303,7 +303,7 @@ export function HomeworkDetailPage() {
                 <strong>{language === 'DE' ? 'Hausaufgabe abgegeben' : 'Домашка сдана'}</strong>
                 {homework.submittedAt && (
                   <div className="muted" style={{ marginTop: 4 }}>
-                    {new Date(homework.submittedAt).toLocaleString(language === 'DE' ? 'de-DE' : 'ru-RU')}
+                    {new Date(homework.submittedAt).toLocaleString(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU')}
                   </div>
                 )}
               </div>
@@ -497,8 +497,8 @@ function authHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-function formatHomeworkDate(date: string, language: 'DE' | 'RU') {
-  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+function formatHomeworkDate(date: string, language: 'DE' | 'RU' | 'UK') {
+  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
     day: '2-digit', month: '2-digit', year: 'numeric',
   }).format(new Date(`${date}T00:00:00`));
 }

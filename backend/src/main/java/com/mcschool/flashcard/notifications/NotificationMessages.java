@@ -22,6 +22,16 @@ final class NotificationMessages {
                             + "Der Link ist 7 Tage gültig.\n\n"
                             + "Mindcraft School");
         }
+        if (language == Language.UK) {
+            return new Email(
+                    "Ласкаво просимо до Mindcraft School",
+                    "Вітаємо, " + fullName + "!\n\n"
+                            + "Для вас створено акаунт. Перейдіть за посиланням нижче, щоб задати "
+                            + "пароль і увійти:\n\n"
+                            + activationLink + "\n\n"
+                            + "Посилання дійсне 7 днів.\n\n"
+                            + "Mindcraft School");
+        }
         return new Email(
                 "Добро пожаловать в Mindcraft School",
                 "Здравствуйте, " + fullName + "!\n\n"
@@ -42,6 +52,15 @@ final class NotificationMessages {
                             + todayLink + "\n\n"
                             + "Mindcraft School");
         }
+        if (language == Language.UK) {
+            return new Email(
+                    "Твої завдання на сьогодні",
+                    "Вітаємо, " + fullName + "!\n\n"
+                            + dailyLineUk(cards, homeworks) + "\n\n"
+                            + "Відкрийте Mindcrafti, щоб виконати завдання:\n\n"
+                            + todayLink + "\n\n"
+                            + "Mindcraft School");
+        }
         return new Email(
                 "Твои задания на сегодня",
                 "Здравствуйте, " + fullName + "!\n\n"
@@ -59,6 +78,13 @@ final class NotificationMessages {
                     "Hallo " + parentName + ",\n\n"
                             + studentName + " hat heute noch " + count + " offene Hausaufgabe(n).\n\n"
                             + "Status ansehen:\n" + parentLink + "\n\nMindcraft School");
+        }
+        if (language == Language.UK) {
+            return new Email(
+                    "Домашнє завдання ще не виконано",
+                    "Вітаємо, " + parentName + "!\n\n"
+                            + studentName + " ще не виконав(ла) сьогодні домашнє завдання: " + count + ".\n\n"
+                            + "Переглянути статус:\n" + parentLink + "\n\nMindcraft School");
         }
         return new Email(
                 "Домашняя работа ещё не выполнена",
@@ -94,6 +120,12 @@ final class NotificationMessages {
         if (cards > 0 && homeworks > 0) return "На сегодня: " + cards + " карточек и " + homeworks + " домашка.";
         if (cards > 0) return "На сегодня нужно повторить " + cards + " карточек.";
         return "На сегодня есть домашка: " + homeworks + ".";
+    }
+
+    private static String dailyLineUk(long cards, long homeworks) {
+        if (cards > 0 && homeworks > 0) return "На сьогодні: " + cards + " карток і " + homeworks + " домашнє завдання.";
+        if (cards > 0) return "На сьогодні потрібно повторити " + cards + " карток.";
+        return "На сьогодні є домашнє завдання: " + homeworks + ".";
     }
 
     private static String dailyLineDe(long cards, long homeworks) {

@@ -1,6 +1,6 @@
 import { ApiRequestError } from '../api/client';
 
-type Language = 'RU' | 'DE';
+type Language = 'RU' | 'DE' | 'UK';
 
 export function askStudentUsername(current: string | null, language: Language): string | null {
   const de = language === 'DE';

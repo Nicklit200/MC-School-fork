@@ -47,7 +47,7 @@ export function calendarLessonStatusText(status: CalendarLessonStatus, language:
 }
 
 export function formatCalendarLessonTime(startsAt: string, language: Language): string {
-  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
     hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin',
   }).format(new Date(startsAt));
 }

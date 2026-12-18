@@ -19,7 +19,7 @@ type CalendarHomework = HomeworkHistoryRecord & { id: string };
 
 type Props<T extends CalendarHomework> = {
   homeworks: T[];
-  language: 'DE' | 'RU';
+  language: 'DE' | 'RU' | 'UK';
   renderHomework: (homework: T, now: Date) => ReactNode;
   getStatus?: (homework: T, now: Date) => HomeworkHistoryStatus;
   onSelectionChange?: () => void;
@@ -38,6 +38,7 @@ const summaryStatuses = ['DONE', 'MISSED', 'LATE'] as const;
 const compactSummaryLabels = {
   RU: { DONE: 'Вовремя', MISSED: 'Не сдано', LATE: 'Поздно' },
   DE: { DONE: 'Pünktlich', MISSED: 'Fehlt', LATE: 'Zu spät' },
+  UK: { DONE: 'Вчасно', MISSED: 'Не здано', LATE: 'Пізно' },
 };
 const symbols: Record<HomeworkHistoryStatus, string> = {
   DONE: '✓', MISSED: '!', LATE: '◷', TODAY: '○', UPCOMING: '·',
@@ -54,7 +55,7 @@ export function HomeworkHistoryCalendar<T extends CalendarHomework>({ homeworks,
   const [selectedDay, setSelectedDay] = useState(today);
   const titleId = useId();
   const detailsId = useId();
-  const locale = language === 'DE' ? 'de-DE' : 'ru-RU';
+  const locale = language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU';
   const showLessons = lessons !== undefined || lessonsLoading || Boolean(lessonsError);
   const text = language === 'DE'
     ? { calendar: showLessons ? 'Unterricht und Hausaufgaben' : 'Hausaufgaben-Kalender', previous: 'Vorheriger Monat', next: 'Nächster Monat', today: 'Heute', empty: showLessons ? 'Kein Unterricht und keine Hausaufgaben an diesem Tag.' : 'Keine Hausaufgaben an diesem Tag.', emptyHomework: 'Keine Hausaufgaben an diesem Tag.', details: showLessons ? 'Tagesübersicht am' : 'Hausaufgaben am', totals: 'Abgaben in diesem Monat', none: showLessons ? 'Kein Unterricht und keine Hausaufgaben' : 'Keine Hausaufgaben', lessons: 'Unterricht', homework: 'Hausaufgaben', lesson: 'Unterricht', lessonTotals: 'Unterricht in diesem Monat', loading: 'Unterricht wird geladen…', live: 'Live' }

@@ -9,9 +9,10 @@ export interface LessonControlLabels {
   stopScreenShare: string;
 }
 
-export const LESSON_CONTROL_LABELS: Record<'RU' | 'DE', LessonControlLabels> = {
+export const LESSON_CONTROL_LABELS: Record<'RU' | 'DE' | 'UK', LessonControlLabels> = {
   RU: { microphone: 'Микрофон', camera: 'Камера', shareScreen: 'Показать экран', stopScreenShare: 'Остановить показ' },
   DE: { microphone: 'Mikrofon', camera: 'Kamera', shareScreen: 'Bildschirm teilen', stopScreenShare: 'Teilen beenden' },
+  UK: { microphone: 'Мікрофон', camera: 'Камера', shareScreen: 'Показати екран', stopScreenShare: 'Зупинити показ' },
 };
 
 const supportsScreenSharing = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia;

@@ -278,27 +278,27 @@ export function StudentLessonsCalendarPage() {
   </div>;
 }
 
-function formatDayTitle(date: Date, index: number, language: 'DE' | 'RU') {
+function formatDayTitle(date: Date, index: number, language: 'DE' | 'RU' | 'UK') {
   if (index === 0) return language === 'DE' ? 'Heute' : 'Сегодня';
   if (index === 1) return language === 'DE' ? 'Morgen' : 'Завтра';
-  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', { weekday: 'short' }).format(date);
+  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', { weekday: 'short' }).format(date);
 }
 
-function formatDayDate(date: Date, language: 'DE' | 'RU') {
-  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', { day: '2-digit', month: '2-digit' }).format(date);
+function formatDayDate(date: Date, language: 'DE' | 'RU' | 'UK') {
+  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', { day: '2-digit', month: '2-digit' }).format(date);
 }
 
-function formatMonthTitle(date: Date, language: 'DE' | 'RU') {
-  const value = new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+function formatMonthTitle(date: Date, language: 'DE' | 'RU' | 'UK') {
+  const value = new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
     month: 'long',
     year: 'numeric',
   }).format(date);
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-function formatSelectedDayTitle(key: string, language: 'DE' | 'RU') {
+function formatSelectedDayTitle(key: string, language: 'DE' | 'RU' | 'UK') {
   const [year, month, day] = key.split('-').map(Number);
-  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -306,22 +306,22 @@ function formatSelectedDayTitle(key: string, language: 'DE' | 'RU') {
   }).format(new Date(year, month - 1, day));
 }
 
-function weekdayLabels(language: 'DE' | 'RU') {
+function weekdayLabels(language: 'DE' | 'RU' | 'UK') {
   return language === 'DE'
     ? ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
     : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 }
 
-function formatStartTime(value: string, language: 'DE' | 'RU') {
-  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+function formatStartTime(value: string, language: 'DE' | 'RU' | 'UK') {
+  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
     hour: '2-digit',
     minute: '2-digit',
     timeZone: 'Europe/Berlin',
   }).format(new Date(value));
 }
 
-function formatLessonTime(start: string, end: string, language: 'DE' | 'RU') {
-  const formatter = new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+function formatLessonTime(start: string, end: string, language: 'DE' | 'RU' | 'UK') {
+  const formatter = new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
     hour: '2-digit',
     minute: '2-digit',
     timeZone: 'Europe/Berlin',

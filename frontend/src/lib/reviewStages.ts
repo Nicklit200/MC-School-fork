@@ -79,7 +79,7 @@ function formatDays(days: number, language: Language): string {
 }
 
 function formatLocalDate(date: string, language: Language): string {
-  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',

@@ -93,8 +93,8 @@ export function StudentCardsDetailPage() {
   );
 }
 
-function formatDate(date: string, language: 'DE' | 'RU') {
-  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+function formatDate(date: string, language: 'DE' | 'RU' | 'UK') {
+  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
     day: '2-digit', month: '2-digit', year: 'numeric',
   }).format(new Date(`${date}T00:00:00`));
 }

@@ -15,7 +15,7 @@ const STORAGE_KEY = 'language';
 
 function initialLanguage(): Language {
   const stored = localStorage.getItem(STORAGE_KEY);
-  return stored === 'DE' || stored === 'RU' ? stored : 'RU';
+  return stored === 'DE' || stored === 'RU' || stored === 'UK' ? stored : 'RU';
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {

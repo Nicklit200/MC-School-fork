@@ -88,7 +88,7 @@ export function ParentPage() {
   );
 }
 
-function homeworkTitle(homework: ParentHomeworkStatus, language: 'RU' | 'DE') {
+function homeworkTitle(homework: ParentHomeworkStatus, language: 'RU' | 'DE' | 'UK') {
   if (!homework.hasWorksheet) return language === 'DE' ? 'Lernkarten' : 'Карточки';
   const title = homework.filename?.replace(/\.pdf$/i, '').trim();
   // Generated filenames contain internal IDs and dates, not a useful task title.
@@ -103,14 +103,14 @@ function parentHomeworkStatus(homework: ParentHomeworkStatus, now: Date): Homewo
   return homework.startDate > getSchoolDateString(now) ? 'UPCOMING' : 'CARDS_OPEN';
 }
 
-function formatDate(date: string, language: 'RU' | 'DE') {
-  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+function formatDate(date: string, language: 'RU' | 'DE' | 'UK') {
+  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
     day: 'numeric', month: 'long', year: 'numeric',
   }).format(new Date(`${date}T00:00:00`));
 }
 
-function formatDateTime(value: string, language: 'RU' | 'DE') {
-  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+function formatDateTime(value: string, language: 'RU' | 'DE' | 'UK') {
+  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
     day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin',
   }).format(new Date(value));
 }

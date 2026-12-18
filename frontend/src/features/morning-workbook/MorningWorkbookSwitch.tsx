@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { morningWorkbookApi } from '../../api/morningWorkbook';
 
 /** Teacher switch on the pupil overview: may the 09:00 job generate a personal workbook? */
-export function MorningWorkbookSwitch({ studentId, language }: { studentId: string; language: 'DE' | 'RU' }) {
+export function MorningWorkbookSwitch({ studentId, language }: { studentId: string; language: 'DE' | 'RU' | 'UK' }) {
   const tr = (ru: string, de: string) => language === 'DE' ? de : ru;
   const [autoGenerate, setAutoGenerate] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);

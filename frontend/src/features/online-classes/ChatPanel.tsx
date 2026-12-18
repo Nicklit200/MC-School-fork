@@ -35,7 +35,7 @@ export function ChatPanel({
     if (nearBottom) list.scrollTop = list.scrollHeight;
   }, [chat.messages, chat.pending]);
 
-  const locale = language === 'DE' ? 'de-DE' : 'ru-RU';
+  const locale = language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU';
   const time = (iso: string) =>
     new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
 

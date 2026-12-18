@@ -182,9 +182,9 @@ function SummaryStat({ label, value }: { label: string; value: number }) {
   return <div><div style={{ fontSize: 28, fontWeight: 700 }}>{value}</div><div className="muted" style={{ fontSize: 13 }}>{label}</div></div>;
 }
 
-function formatDate(date: string, language: 'DE' | 'RU') {
+function formatDate(date: string, language: 'DE' | 'RU' | 'UK') {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
-  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
     day: '2-digit', month: '2-digit', year: 'numeric',
   }).format(new Date(`${date}T00:00:00`));
 }

@@ -29,7 +29,7 @@ export function SettingsPage() {
   const [aiSettingsBusy, setAiSettingsBusy] = useState(false);
   const [aiSettingsLoaded, setAiSettingsLoaded] = useState(false);
   const [passwordSaved, setPasswordSaved] = useState(false);
-  const languages: Language[] = ['RU', 'DE'];
+  const languages: Language[] = ['RU', 'UK', 'DE'];
 
   useEffect(() => {
     let active = true;

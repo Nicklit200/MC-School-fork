@@ -122,7 +122,7 @@ export function PdfHomeworkPage({ onSubmitted }: { onSubmitted?: () => void } = 
   }
   const submittedText = useMemo(() => {
     if (!homework?.submittedAt) return null;
-    return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+    return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
       dateStyle: 'medium', timeStyle: 'short',
     }).format(new Date(homework.submittedAt));
   }, [homework?.submittedAt, language]);
@@ -316,7 +316,7 @@ function WorksheetPage({ homeworkId, pageIndex, pageCount, active, language, loa
   pageIndex: number;
   pageCount: number;
   active: boolean;
-  language: 'DE' | 'RU';
+  language: 'DE' | 'RU' | 'UK';
   loadingText: string;
   elementRef: (element: HTMLElement | null) => void;
   onActivate: () => void;
@@ -411,7 +411,7 @@ function WorksheetCanvas({ pageUrl, initialDrawing, tool, touchDrawingEnabled, p
   touchDrawingEnabled: boolean;
   penColor: string;
   penSize: number;
-  language: 'DE' | 'RU';
+  language: 'DE' | 'RU' | 'UK';
   zoom: number;
   pageIndex: number;
   onControls: (controls: PageControls | null) => void;

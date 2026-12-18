@@ -787,7 +787,7 @@ function urlBase64ToArrayBuffer(base64String: string): ArrayBuffer {
   return bytes.buffer;
 }
 
-async function showSonioxBrowserNotification(lessonId: string, openedAt: number, title: string, language: 'DE' | 'RU') {
+async function showSonioxBrowserNotification(lessonId: string, openedAt: number, title: string, language: 'DE' | 'RU' | 'UK') {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const storageKey = `${SONIOX_NOTIFICATION_PREFIX}${lessonId}`;
   const marker = String(openedAt);
@@ -816,7 +816,7 @@ async function closeSonioxBrowserNotification(lessonId: string) {
 
 type TranscriptTarget = { kind: 'group' | 'student' | 'trial'; id: string; initialFolderId: string | null };
 
-function TranscriptUpload({ eventId, target, language, prominent = false }: { eventId: string; target: TranscriptTarget; language: 'DE' | 'RU'; prominent?: boolean }) {
+function TranscriptUpload({ eventId, target, language, prominent = false }: { eventId: string; target: TranscriptTarget; language: 'DE' | 'RU' | 'UK'; prominent?: boolean }) {
   const storageKey = target.kind === 'group'
     ? `mindcrafti.groupTranscriptFolder.${target.id}`
     : target.kind === 'student'
@@ -933,25 +933,25 @@ function buildStudentBrief(studentId: string, name: string, homeworks: Homework[
   return { studentId, name, homeworkText, errorText, recommendation };
 }
 
-function formatMonthTitle(date: Date, language: 'DE' | 'RU') {
-  const value = new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', { month: 'long', year: 'numeric', timeZone: 'Europe/Berlin' }).format(date).replace(/\sг\.$/, '');
+function formatMonthTitle(date: Date, language: 'DE' | 'RU' | 'UK') {
+  const value = new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', { month: 'long', year: 'numeric', timeZone: 'Europe/Berlin' }).format(date).replace(/\sг\.$/, '');
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 function dateFromKey(key: string) { return new Date(key + 'T12:00:00Z'); }
-function formatAgendaDate(key: string, language: 'DE' | 'RU') {
+function formatAgendaDate(key: string, language: 'DE' | 'RU' | 'UK') {
   const date = dateFromKey(key);
-  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
     day: 'numeric', month: 'long', timeZone: 'Europe/Berlin', ...(date.getUTCFullYear() !== Number(berlinDateKey(new Date().toISOString()).slice(0, 4)) ? { year: 'numeric' } as const : {}),
   }).format(date);
 }
-function lessonCountText(count: number, language: 'DE' | 'RU') {
+function lessonCountText(count: number, language: 'DE' | 'RU' | 'UK') {
   if (language === 'DE') return count + (count === 1 ? ' Termin' : ' Termine');
   const mod10 = count % 10, mod100 = count % 100;
   return count + ' ' + (mod10 === 1 && mod100 !== 11 ? 'занятие' : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? 'занятия' : 'занятий');
 }
 
-function weekdayLabels(language: 'DE' | 'RU') {
+function weekdayLabels(language: 'DE' | 'RU' | 'UK') {
   return language === 'DE'
     ? ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
     : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -971,8 +971,8 @@ function berlinDateKey(value: string) {
   return `${year}-${month}-${day}`;
 }
 
-function formatStartTime(value: string, language: 'DE' | 'RU') { return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(value)); }
-function formatLessonTime(start: string, end: string, language: 'DE' | 'RU') { const formatter = new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }); return `${formatter.format(new Date(start))}–${formatter.format(new Date(end))}`; }
+function formatStartTime(value: string, language: 'DE' | 'RU' | 'UK') { return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(value)); }
+function formatLessonTime(start: string, end: string, language: 'DE' | 'RU' | 'UK') { const formatter = new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }); return `${formatter.format(new Date(start))}–${formatter.format(new Date(end))}`; }
 function startOfLocalDay(date: Date) { return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 12)); }
 function addDays(date: Date, days: number) { return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + days, 12)); }
 function localDateKey(date: Date) { return date.toISOString().slice(0, 10); }

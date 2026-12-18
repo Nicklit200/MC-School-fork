@@ -5,7 +5,7 @@ type Props = {
   data: ParentSkillsDashboard;
   focusedSkillId: string | null;
   onSelectSkill: (skillId: string) => void;
-  language: 'RU' | 'DE';
+  language: 'RU' | 'DE' | 'UK';
 };
 
 /** Embeds the original Mindcrafti hierarchy with private, read-only child data. */

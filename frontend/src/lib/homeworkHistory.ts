@@ -29,7 +29,7 @@ export function resolveHomeworkHistoryStatus(homework: HomeworkHistoryRecord, no
   return homework.startDate <= today ? 'TODAY' : 'UPCOMING';
 }
 
-export function homeworkHistoryText(status: HomeworkHistoryStatus, language: 'DE' | 'RU'): string {
+export function homeworkHistoryText(status: HomeworkHistoryStatus, language: 'DE' | 'RU' | 'UK'): string {
   const labels: Record<HomeworkHistoryStatus, string> = language === 'DE'
     ? {
       DONE: 'Rechtzeitig abgegeben', LATE: 'Verspätet abgegeben', MISSED: 'Nicht abgegeben',

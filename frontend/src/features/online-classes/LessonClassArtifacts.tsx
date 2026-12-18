@@ -60,7 +60,7 @@ export function LessonClassArtifacts({ eventId }: { eventId: string }) {
   if (!classes || classes.length === 0) return null;
 
   const latest = classes[0];
-  const locale = language === 'DE' ? 'de-DE' : 'ru-RU';
+  const locale = language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU';
   const minutes = (seconds: number) => Math.round(seconds / 60);
   const apiBase = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1';
 

@@ -8,7 +8,7 @@ export function LessonEntryAction({ room, startsAt, language, now }: {
   const entry = lessonEntry(room, startsAt, now);
   const scheduledDate = berlinLessonDate(startsAt);
   const date = scheduledDate ? new Date(`${scheduledDate}T12:00:00Z`).toLocaleDateString(
-    language === 'DE' ? 'de-DE' : 'ru-RU', { timeZone: 'Europe/Berlin' }) : '';
+    language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', { timeZone: 'Europe/Berlin' }) : '';
   return <div className="lesson-entry" data-entry-state={entry.state}>
     <p role="status">{entryText(entry.state, language)}</p>
     {date && <small>{language === 'DE' ? 'Geplant für' : 'По расписанию'}: {date} ({language === 'DE' ? 'Berlin' : 'Берлин'})</small>}

@@ -4,10 +4,10 @@ import { useI18n } from '../../i18n/I18nContext';
 import { ParentSkillsTree } from './ParentSkillsTree';
 import './parent-dashboard.css';
 
-type Language = 'RU' | 'DE';
+type Language = 'RU' | 'DE' | 'UK';
 const say = (language: Language, ru: string, de: string) => language === 'DE' ? de : ru;
 const percent = (n: number | null | undefined) => n == null ? '—' : `${n}%`;
-const day = (v: string, language: Language) => new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+const day = (v: string, language: Language) => new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Berlin',
 }).format(new Date(v));
 
@@ -71,7 +71,7 @@ function ProgressGraph({ data, language, selectedId, onSelect }: {
     ((Math.max(scaleMin, Math.min(scaleMax, value)) - scaleMin) / scaleRange) * plotHeight;
   const axisTicks = Array.from({ length: 5 }, (_, index) =>
     scaleMin + (scaleRange * index / 4));
-  const axisFormatter = new Intl.NumberFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+  const axisFormatter = new Intl.NumberFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
     maximumFractionDigits: 1,
   });
   const scaleLabel = useFullScale
@@ -145,7 +145,7 @@ function ProgressGraph({ data, language, selectedId, onSelect }: {
           </text>
           <text className={`parent-progress__point-date ${chosen ? 'parent-progress__point-date--active' : ''}`}
             x={point.x} y="290" textAnchor="middle">
-            {new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU',
+            {new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU',
               {day:'2-digit',month:'2-digit',timeZone:'Europe/Berlin'}).format(new Date(point.endedAt))}
           </text>
           <title>{description}{improvementCount > 0

@@ -335,7 +335,7 @@ export function StudentsPage() {
   );
 }
 
-function TodayStatusBadge({ label, status, language }: { label: string; status: TodayCompletion['cards']; language: 'DE' | 'RU' }) {
+function TodayStatusBadge({ label, status, language }: { label: string; status: TodayCompletion['cards']; language: 'DE' | 'RU' | 'UK' }) {
   const text = status === 'done' ? (language === 'DE' ? 'Erledigt' : 'Выполнено') : status === 'pending' ? (language === 'DE' ? 'Offen' : 'Не выполнено') : (language === 'DE' ? 'Nicht geplant' : 'Не задано');
   return <div className={`teacher-today-status teacher-today-status--${status}`}><span>{label}</span><span className="teacher-today-status__value">{text}</span></div>;
 }
@@ -359,7 +359,7 @@ function localDateString(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
-function schoolTypeLabel(schoolType: StudentListItem['schoolType'], language: 'DE' | 'RU') {
+function schoolTypeLabel(schoolType: StudentListItem['schoolType'], language: 'DE' | 'RU' | 'UK') {
   if (!schoolType) return '—';
   const labels: Record<NonNullable<StudentListItem['schoolType']>, string> = {
     GYMNASIUM: 'Gymnasium',

@@ -3,7 +3,7 @@ import type {StudentListItem} from '../../api/types';
 import {schoolAssessmentsApi,type SchoolAssessment,type SchoolAssessmentDraft,type SchoolAssessmentKind,type SchoolAssessmentReadiness} from '../../api/schoolAssessments';
 
 type Props={
-  language:'DE'|'RU'; students:StudentListItem[]; selectedDate:string;
+  language:'DE'|'RU'|'UK'; students:StudentListItem[]; selectedDate:string;
   events:SchoolAssessment[]; onChanged:()=>Promise<void>;
   /** Owner's cabinet: the block appears only for a day with assessments or while one is
    *  being added; adding starts from the page's "Add" dialog, which raises openRequest. */
