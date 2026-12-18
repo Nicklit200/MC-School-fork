@@ -101,7 +101,11 @@ function HomeworkIssueCard({issue, de, index, total, onNavigate}: {
   total: number;
   onNavigate: (direction: -1 | 1) => void;
 }) {
-  const diff = compareDifference(issue.studentAnswer, issue.correctAnswer);
+  // The AI often writes "result; how to get it". The result goes in the big box,
+  // the explanation in small text under it, so a long sentence never fills the card.
+  const [rightAnswer, ...howTo] = issue.correctAnswer.split(';');
+  const rightNote = howTo.join(';').trim();
+  const diff = compareDifference(issue.studentAnswer, rightAnswer.trim());
   const date = /20\d{2}-(\d{2})-(\d{2})/.exec(issue.source);
   const taskNumber = /(?:Aufgabe|Задание|№)\s*(\d+)/i.exec(issue.page);
   const signError = /знак|vorzeichen/i.test(issue.difficulty);
@@ -135,7 +139,8 @@ function HomeworkIssueCard({issue, de, index, total, onNavigate}: {
       </div>
       <div className="morning-error-answer-box morning-error-answer-box--right">
         <span className="morning-error-answer-caption"><span aria-hidden="true">✓</span>{de ? 'Richtig' : 'Правильно'}</span>
-        <strong><HomeworkMathText value={issue.correctAnswer} /></strong>
+        <strong><HomeworkMathText value={rightAnswer.trim()} /></strong>
+        {rightNote && <small className="morning-error-answer-note"><HomeworkMathText value={rightNote} /></small>}
       </div>
     </div>
     {diff && <div className="morning-error-difference"><span aria-hidden="true">→</span> {de ? 'Unterschied:' : 'Разница:'} <b className="morning-error-wrong"><HomeworkMathText value={diff.wrong} /></b> {de ? 'statt' : 'вместо'} <b className="morning-error-right"><HomeworkMathText value={diff.right} /></b></div>}
@@ -144,10 +149,21 @@ function HomeworkIssueCard({issue, de, index, total, onNavigate}: {
   </article>;
 }
 
-export function MorningDifficulties({raw, de, compact = false, beforeLessonDay = false}: {raw: string | null | undefined; de: boolean; compact?: boolean; beforeLessonDay?: boolean}) {
-  const issues = getIssues(raw);
+/** Same pupil despite case, spaces or ё/е ("Семён" and "Семен"). */
+const samePupil = (a: string, b: string) => {
+  const norm = (value: string) => value.trim().toLocaleLowerCase('ru').replace(/ё/g, 'е');
+  return norm(a) === norm(b);
+};
+
+export function MorningDifficulties({raw, de, compact = false, beforeLessonDay = false, pupil}: {raw: string | null | undefined; de: boolean; compact?: boolean; beforeLessonDay?: boolean;
+  /** Only this pupil's mistakes (the pupil chosen at the top of the lesson page). */
+  pupil?: string}) {
+  const allIssues = getIssues(raw);
+  const issues = allIssues && pupil ? allIssues.filter(issue => samePupil(issue.student, pupil)) : allIssues;
   // Store the source with the index so a new lesson's results always start at error 1.
-  const [selection, setSelection] = useState<{raw: string | null | undefined; index: number}>({raw, index: 0});
+  // Keyed by source and pupil, so a new lesson or another pupil always starts at error 1.
+  const sourceKey = `${raw ?? ''}|${pupil ?? ''}`;
+  const [selection, setSelection] = useState<{raw: string | null | undefined; index: number}>({raw: sourceKey, index: 0});
   if (compact && (issues === null || (beforeLessonDay && !issues.length))) return <p className="muted morning-difficulties-none">
     {de ? 'Fehler aus den Hausaufgaben erscheinen am Tag der Stunde.' : 'Ошибки из домашки появятся в день урока.'}</p>;
   if (issues === null) return <p className="muted morning-difficulties-pending">{de
@@ -155,17 +171,18 @@ export function MorningDifficulties({raw, de, compact = false, beforeLessonDay =
     : 'Главные ошибки из проверенной домашки появятся после утренней подготовки.'}</p>;
   if (!issues.length && compact) return <p className="muted morning-difficulties-none" title={de
     ? 'Das bedeutet nicht, dass alles korrekt ist.' : 'Это не означает, что вся домашка решена верно.'}>
-    {de ? 'Noch keine Fehler zur Besprechung.' : 'Ошибок для разбора пока нет.'}</p>;
+    {pupil ? (de ? `${pupil}: noch keine Fehler zur Besprechung.` : `У ученика ${pupil} ошибок для разбора пока нет.`)
+      : (de ? 'Noch keine Fehler zur Besprechung.' : 'Ошибок для разбора пока нет.')}</p>;
   if (!issues.length) return <div className="morning-digest-neutral">
     <strong>{de ? 'Belegte Fehler zur Besprechung: 0' : 'Подтверждённых ошибок для разбора: 0'}</strong>
     <p>{de ? 'Für diese Abgaben sind keine zuverlässig belegten Fehler erfasst. Das bedeutet nicht, dass alles korrekt ist.'
       : 'В проверенных материалах нет надёжно подтверждённых ошибок. Это не означает, что вся домашка решена верно.'}</p>
   </div>;
-  const currentIndex = selection.raw === raw && selection.index < issues.length ? selection.index : 0;
+  const currentIndex = selection.raw === sourceKey && selection.index < issues.length ? selection.index : 0;
   const navigate = (direction: -1 | 1) => {
     setSelection(previous => ({
-      raw,
-      index: ((previous.raw === raw ? previous.index : 0) + direction + issues.length) % issues.length,
+      raw: sourceKey,
+      index: ((previous.raw === sourceKey ? previous.index : 0) + direction + issues.length) % issues.length,
     }));
   };
   return <div className="morning-difficulties morning-difficulties--compact">

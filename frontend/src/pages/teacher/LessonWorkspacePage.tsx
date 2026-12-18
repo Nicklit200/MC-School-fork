@@ -230,7 +230,7 @@ export function LessonWorkspacePage() {
   const when = lesson && new Intl.DateTimeFormat(de ? 'de-DE' : 'ru-RU', newPage
     ? { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }
     : { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Berlin' }).format(new Date(lesson.startsAt));
-  const columns = prep && <div className="workspace-columns">
+  const columnsFor = (pupil: string | null) => prep && <div className="workspace-columns">
       <div className="workspace-info-grid">
         {!newPage && <WorkspaceCard title={de ? 'Hausaufgaben' : 'Домашняя работа'} symbol="homework" className="workspace-homework-card">
           <MorningHomeworkSummary raw={prep.homeworkNotes} de={de} />
@@ -239,7 +239,7 @@ export function LessonWorkspacePage() {
         </WorkspaceCard>}
         {newPage ? <LessonCardsPanel lesson={lesson} hideWhenEmpty openRequest={cardsRequest} /> : <LessonCardsPanel lesson={lesson} substitution={Boolean(substitution)} />}
         <WorkspaceCard title={newPage ? (de ? 'Fehler aus den Hausaufgaben' : 'Ошибки из домашки') : (de ? 'Schwierigkeiten' : 'Проблемы и сложности')} symbol="difficulties" className="workspace-difficulties-card">
-          <MorningDifficulties raw={prep.difficulties} de={de} compact={newPage} beforeLessonDay={Boolean(lesson && berlinDay(lesson.startsAt) > berlinDay(new Date().toISOString()))} />
+          <MorningDifficulties raw={prep.difficulties} de={de} compact={newPage} pupil={pupil ?? undefined} beforeLessonDay={Boolean(lesson && berlinDay(lesson.startsAt) > berlinDay(new Date().toISOString()))} />
         </WorkspaceCard>
         {!newPage && <><WorkspaceCard title={de ? 'Transkription' : 'Транскрипция'} symbol="transcript" className="workspace-quick-card">
           <button type="button" className="btn btn--secondary" disabled={busy || !(prep.transcriptFilename || (prep.sonioxTranscriptText || prep.transcriptText || '').trim())} onClick={openTranscript}>{de?'Transkription öffnen':'Открыть транскрипцию'}</button>
@@ -305,12 +305,12 @@ export function LessonWorkspacePage() {
     </section>}
     {lesson && !substitution && !lesson.groupId && (!lesson.studentId || previousTrialInvite) && <TrialInvitationPanel eventId={eventId} de={de} />}
     {prep && newPage && <section className="workspace-stats" aria-label={de ? 'Statistik der Schüler' : 'Статистика учеников'}>
-      <LessonHomeworkStats eventId={eventId} de={de} month={lesson ? berlinDay(lesson.startsAt).slice(0, 7) : undefined} below={columns}
+      <LessonHomeworkStats eventId={eventId} de={de} month={lesson ? berlinDay(lesson.startsAt).slice(0, 7) : undefined} below={columnsFor}
         pupilSlot={pupilSlot}>
         <PostLessonHomeworkStatus eventId={eventId} de={de} />
       </LessonHomeworkStats>
     </section>}
-    {prep && !newPage && columns}
+    {prep && !newPage && columnsFor(null)}
     {substitution && prep && <WorkspaceCard title={de?'Unterrichtshistorie':'История уроков учеников'} symbol="transcript">
       {substitution.pupils.map(pupil=><SubstitutionPupilHistory key={pupil.studentId} pupil={pupil} de={de}/>)}
     </WorkspaceCard>}

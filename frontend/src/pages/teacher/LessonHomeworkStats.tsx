@@ -12,7 +12,7 @@ import './lesson-homework.css';
  * previous lesson. `actions` sit at the end of that line; `below` fills the space under the chart
  * (where the pupil page has its topics); `children` come under the overview.
  */
-export function LessonHomeworkStats({ eventId, de, month, actions, below, pupilSlot, children }: { eventId: string; de: boolean; month?: string; actions?: ReactNode; below?: ReactNode;
+export function LessonHomeworkStats({ eventId, de, month, actions, below, pupilSlot, children }: { eventId: string; de: boolean; month?: string; actions?: ReactNode; below?: ReactNode | ((pupilName: string | null) => ReactNode);
   /** Where the pupil switch goes: the lesson's top line. */ pupilSlot?: HTMLElement | null; children?: ReactNode }) {
   const [state, setState] = useState<{ eventId: string; stats: Stats | null; failed: boolean }>({ eventId, stats: null, failed: false });
   useEffect(() => {
@@ -32,7 +32,7 @@ export function LessonHomeworkStats({ eventId, de, month, actions, below, pupilS
     {!state.failed && !stats && <OverviewSkeleton label={de ? 'Wird geladen…' : 'Загрузка…'} />}
     {stats && !pupils.length && <p className="muted">{de ? 'Dieser Stunde sind noch keine Schüler zugeordnet.' : 'К этому уроку ещё не привязаны ученики.'}</p>}
     {pupils.length > 0 && <SkillsOverviewPage key={eventId} lesson={{ pupils, month: shownMonth, slot: pupilSlot ?? null }} trailing={actions} below={below} />}
-    {!pupils.length && below}
+    {!pupils.length && (typeof below === 'function' ? below(null) : below)}
     {children}
   </div>;
 }
