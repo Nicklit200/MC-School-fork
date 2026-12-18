@@ -242,7 +242,7 @@ class KolinOpenAiPayloadTest {
         ReflectionTestUtils.invokeMethod(ai,"callOpenAi","existing school instructions","prepare lesson",List.of());
         HttpRequest request=captured();var json=mapper.readTree(body(request));
         assertThat(json.path("model").asString()).isEqualTo("existing-pilot-model");
-        assertThat(json.path("max_output_tokens").asInt()).isEqualTo(7000);
+        assertThat(json.path("max_output_tokens").asInt()).isEqualTo(16000);
         assertThat(json.path("reasoning").path("effort").asString()).isEqualTo("medium");
         assertThat(json.path("text").path("format").path("name").asString()).isEqualTo("mindcrafti_lesson_pilot");
         assertThat(request.timeout()).isEmpty();
