@@ -1,6 +1,6 @@
 import { useNativeGroup } from './lib/useNativeGroup';
 import { AdminClassroomResume, useNativeClassroomResume } from './lib/nativeClassroomResume';
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { loadRouteModule } from './lib/routeModuleRecovery';
 import { PageLoading, RouteErrorBoundary } from './components/RouteRecovery';
 import { useI18n } from './i18n/I18nContext';
@@ -15,7 +15,7 @@ const TeacherHelpCenterPage = lazy(() => loadRouteModule(() => import('./pages/T
 const PublicSkillProgressPage = lazy(() => loadRouteModule(() => import('./pages/PublicSkillProgressPage')).then((m) => ({ default: m.PublicSkillProgressPage })));
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
-import { stundoHome, stundoRouteAllowed, useProductMode } from './product/productMode';
+import { loadProductMode, stundoHome, stundoRouteAllowed, useProductMode, type ProductMode } from './product/productMode';
 import { ProtectedRoute } from './auth/ProtectedRoute';
 import { homePathForRole } from './auth/roleRoutes';
 import { Layout } from './components/Layout';
@@ -83,6 +83,14 @@ const NotebookCameraPage = lazy(() => loadRouteModule(() => import('./features/n
 import { RACER_OWNER_ID } from './components/TeacherShell';
 const ForTeachersPage = lazy(() => loadRouteModule(() => import('./pages/ForTeachersPage')));
 const GamesPage = lazy(() => loadRouteModule(() => import('./racer/GamesPage')));
+
+/** The start address for a visitor: the sales page on Stundo, the sign-in page on the school site. */
+function VisitorStart() {
+  const [mode, setMode] = useState<ProductMode | null>(null);
+  useEffect(() => { let live = true; void loadProductMode().then(m => { if (live) setMode(m); }); return () => { live = false; }; }, []);
+  if (!mode) return <PageLoading />;
+  return mode === 'STUNDO' ? <ForTeachersPage /> : <Navigate to="/login" replace />;
+}
 
 export function App() {
   const { user, initializing } = useAuth();
@@ -181,6 +189,8 @@ export function App() {
       <Route path="/parent/settings" element={<ProtectedRoute role="PARENT"><Layout><SettingsPage /></Layout></ProtectedRoute>} />
       <Route path="/parent/skills" element={<ProtectedRoute role="PARENT"><Layout><ParentSkillsPage /></Layout></ProtectedRoute>} />
 
+      {/* Stundo: a visitor who is not signed in lands on the sales page; a signed-in one goes to the cabinet. */}
+      {!user && <Route path="/" element={<VisitorStart />} />}
       <Route path="*" element={<Navigate to={user ? homePathForRole(user.role) : '/login'} replace />} />
     </Routes></Suspense></RouteErrorBoundary>
   );

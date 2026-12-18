@@ -148,3 +148,5 @@
   .ft-mock__body { grid-template-columns: 1fr; }
   .ft-plan__lead { min-height: 0; }
 }
+
+.ft-btn--nav { padding: 8px 16px; font-size: 14px; }
