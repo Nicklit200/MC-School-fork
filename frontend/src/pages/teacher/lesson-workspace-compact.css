@@ -754,9 +754,11 @@
 /* Under the chart, inside the statistics: workbooks and problems side by side. */
 .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-columns { margin:0; }
 .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-card { border-radius:18px; box-shadow:var(--ov-shadow); border:0; }
-/* Homework errors keep one size: real errors scroll inside the card instead of growing it. */
+/* Homework errors: one size with or without errors, tall enough for a whole error (one is shown
+   at a time), so it never scrolls. Workbooks beside it stretch to the same height. */
 @media (min-width:701px) {
-  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-difficulties-card { contain:size; min-height:300px; overflow:auto; }
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-difficulties-card { contain:none; min-height:480px; overflow:visible; min-width:0; }
+  .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-difficulties-card * { min-width:0; overflow-wrap:anywhere; }
 }
 .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-materials { display:flex; flex-direction:column; }
 .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-materials > .workspace-card { flex:1; margin:0; }
