@@ -248,6 +248,8 @@ export const api = {
   auth: {
     login: (email: string, password: string) => request<AuthResponse>('POST', '/auth/login', { email, password }),
     activate: (invitationToken: string, email: string, password: string) => request<AuthResponse>('POST', '/auth/activate', { invitationToken, email: email.trim() || null, password }),
+    register: (fullName: string, email: string, password: string, language: string) => request<AuthResponse>('POST', '/auth/register', { fullName, email, password, language }),
+    trial: () => request<{ trialEndsAt: string; daysLeft: number; expired: boolean } | undefined>('GET', '/auth/trial'),
     me: () => request<User>('GET', '/auth/me'),
     impersonateTeacher: (teacherId: string) => request<AuthResponse>('POST', `/auth/impersonate/teacher/${teacherId}`),
     impersonateStudent: (studentId: string) => request<AuthResponse>('POST', `/auth/impersonate/student/${studentId}`),

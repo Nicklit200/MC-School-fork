@@ -6,6 +6,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import type { User } from '../api/types';
 import { useI18n } from '../i18n/I18nContext';
 import { stundoRouteAllowed, useProductMode } from '../product/productMode';
+import { StundoTrialNote } from '../product/StundoTrialNote';
 import { TeacherIcon, type TeacherIconName } from './TeacherIcon';
 
 export const RACER_OWNER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
@@ -22,7 +23,12 @@ type Props = {
   onLogout: () => void;
 };
 
-function Brand() {
+function Brand({ stundo }: { stundo: boolean }) {
+  // Stundo is its own product: no school name or logo in its cabinet.
+  if (stundo) return <div className="teacher-brand">
+    <span className="teacher-brand__logo teacher-brand__logo--stundo" aria-hidden="true">S</span>
+    <div className="teacher-brand__text"><span>Stundo</span></div>
+  </div>;
   return <div className="teacher-brand">
     <img className="teacher-brand__logo" src="/brand/Mindcrafti_Logo_M_OFFICIAL.webp" alt="Mindcrafti School" />
     <div className="teacher-brand__text"><span>Mindcrafti</span><small>School</small></div>
@@ -104,7 +110,7 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
   return <div className="app teacher-shell" data-variant="staff" data-theme={boardLook ? 'light' : theme} data-look={boardLook ? 'board' : undefined}>
     <a className="teacher-skip-link" href="#teacher-main">{de ? 'Zum Inhalt' : uk ? 'До вмісту' : 'К содержимому'}</a>
     <aside className="teacher-sidebar">
-      <Brand />
+      <Brand stundo={product === 'STUNDO'} />
       <nav className="teacher-sidebar__nav" aria-label={de ? 'Hauptnavigation' : uk ? 'Основна навігація' : 'Основная навигация'}>
         {shownLinks.map((link) => <NavLink key={link.to} to={link.to} className={navClass(link.to, 'teacher-nav-item')} title={link.label}>
           <TeacherIcon name={link.icon} /><span>{link.label}</span>
@@ -118,8 +124,8 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
     </aside>
     <section className="teacher-workspace">
       <header className="teacher-topbar">
-        <div className="teacher-breadcrumb">Mindcrafti <span>/</span> {de ? 'Lehrkraft' : uk ? 'Вчитель' : 'Преподаватель'}</div>
-        <div className="teacher-mobile-brand"><Brand /><span>{de ? 'Lehrkraft' : uk ? 'Вчитель' : 'Преподаватель'}</span></div>
+        <div className="teacher-breadcrumb">{product === 'STUNDO' ? 'Stundo' : 'Mindcrafti'} <span>/</span> {de ? 'Lehrkraft' : uk ? 'Вчитель' : 'Преподаватель'}</div>
+        <div className="teacher-mobile-brand"><Brand stundo={product === 'STUNDO'} /><span>{de ? 'Lehrkraft' : uk ? 'Вчитель' : 'Преподаватель'}</span></div>
         <div className="teacher-topbar-actions">
           {isImpersonating && <button type="button" className="teacher-admin-return" disabled={returningToAdmin} onClick={onReturnToAdmin}>
             {returningToAdmin ? (de ? 'Zurück…' : uk ? 'Повертаємося…' : 'Возвращаемся…') : (de ? 'Zur Administration' : uk ? 'Повернутися в адмінку' : 'Вернуться в админку')}
@@ -127,6 +133,7 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
           <div className="teacher-topbar-avatar" title={user.fullName}>{nameInitials}</div>
         </div>
       </header>
+      {product === 'STUNDO' && <StundoTrialNote />}
       <main id="teacher-main" tabIndex={-1} className="content teacher-content"><Suspense fallback={<PageLoading />}>{children}</Suspense></main>
     </section>
     <nav className="teacher-mobile-nav" data-games={gameLinks.length > 0 ? 'true' : undefined}

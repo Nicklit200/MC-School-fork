@@ -81,6 +81,7 @@ const PhoneCameraPage = lazy(() => loadRouteModule(() => import('./features/note
 const NotebookCameraPage = lazy(() => loadRouteModule(() => import('./features/notebook-camera/NotebookCameraPage')).then(m => ({ default: m.NotebookCameraPage })));
 
 import { RACER_OWNER_ID } from './components/TeacherShell';
+const RegisterPage = lazy(() => loadRouteModule(() => import('./pages/RegisterPage')));
 const ForTeachersPage = lazy(() => loadRouteModule(() => import('./pages/ForTeachersPage')));
 const GamesPage = lazy(() => loadRouteModule(() => import('./racer/GamesPage')));
 
@@ -191,6 +192,7 @@ export function App() {
 
       {/* Stundo: a visitor who is not signed in lands on the sales page; a signed-in one goes to the cabinet. */}
       {!user && <Route path="/" element={<VisitorStart />} />}
+      {product === 'STUNDO' && <Route path="/register" element={<RegisterPage />} />}
       <Route path="*" element={<Navigate to={user ? homePathForRole(user.role) : '/login'} replace />} />
     </Routes></Suspense></RouteErrorBoundary>
   );

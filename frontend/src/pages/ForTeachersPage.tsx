@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n/I18nContext';
 import { useAuth } from '../auth/AuthContext';
 import { homePathForRole } from '../auth/roleRoutes';
+import { useProductMode } from '../product/productMode';
 import './for-teachers.css';
 
 type Lang = 'ru' | 'de' | 'uk';
@@ -122,6 +123,9 @@ export default function ForTeachersPage() {
   // A signed-in visitor gets one button straight into the cabinet instead of the sign-in link.
   const { user } = useAuth();
   const cabinet = user ? homePathForRole(user.role) : null;
+  // Self sign-up exists only on Stundo; on the school site the page keeps its demo buttons.
+  const signup = useProductMode() === 'STUNDO';
+  const tryFree = tr('Попробовать бесплатно', 'Kostenlos testen', 'Спробувати безкоштовно');
   const cabinetLabel = user?.role === 'TEACHER'
     ? tr('К ученикам', 'Zu den Schülern', 'До учнів')
     : tr('Открыть платформу', 'Plattform öffnen', 'Відкрити платформу');
@@ -154,7 +158,10 @@ export default function ForTeachersPage() {
         </div>
         {cabinet
           ? <Link className="ft-btn ft-btn--primary ft-btn--nav" to={cabinet}>{cabinetLabel}</Link>
-          : <Link className="ft-link" to="/login">{tr('Войти', 'Anmelden', 'Увійти')}</Link>}
+          : <>
+            <Link className="ft-link" to="/login">{tr('Войти', 'Anmelden', 'Увійти')}</Link>
+            {signup && <Link className="ft-btn ft-btn--primary ft-btn--nav" to="/register">{tryFree}</Link>}
+          </>}
       </div>
     </header>
 
@@ -169,7 +176,9 @@ export default function ForTeachersPage() {
           <div className="ft-actions">
             {cabinet
               ? <Link className="ft-btn ft-btn--primary" to={cabinet}>{cabinetLabel}</Link>
-              : <a className="ft-btn ft-btn--primary" href="#pricing">{tr('Выбрать тариф', 'Tarif wählen', 'Вибрати тариф')}</a>}
+              : signup
+                ? <Link className="ft-btn ft-btn--primary" to="/register">{tryFree}</Link>
+                : <a className="ft-btn ft-btn--primary" href="#pricing">{tr('Выбрать тариф', 'Tarif wählen', 'Вибрати тариф')}</a>}
             <a className="ft-btn" href="#how">{tr('Как это работает', 'So funktioniert es', 'Як це працює')}</a>
           </div>
           <p className="ft-note">{tr('Работает в браузере на iPad и компьютере', 'Läuft im Browser auf iPad und Computer', 'Працює в браузері на iPad і комп\'ютері')}</p>
@@ -253,7 +262,9 @@ export default function ForTeachersPage() {
             <p className="ft-plan__lead">{t(plan.lead)}</p>
             <p className="ft-plan__price"><strong>{plan.price} €</strong><span>/ {tr('месяц', 'Monat', 'місяць')}</span></p>
             <ul>{plan.points.map(point => <li key={point.ru}>{t(point)}</li>)}</ul>
-            <a className={plan.featured ? 'ft-btn ft-btn--primary' : 'ft-btn'} href="#contact">{tr('Выбрать', 'Auswählen', 'Вибрати')} {plan.name}</a>
+            {signup && !user
+              ? <Link className={plan.featured ? 'ft-btn ft-btn--primary' : 'ft-btn'} to="/register">{tryFree}</Link>
+              : <a className={plan.featured ? 'ft-btn ft-btn--primary' : 'ft-btn'} href="#contact">{tr('Выбрать', 'Auswählen', 'Вибрати')} {plan.name}</a>}
           </article>)}
         </div>
         <div className="ft-table-wrap">
