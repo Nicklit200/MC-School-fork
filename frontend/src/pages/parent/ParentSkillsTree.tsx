@@ -15,6 +15,7 @@ export function ParentSkillsTree({ data, focusedSkillId, onSelectSkill, language
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const de = language === 'DE';
+  const uk = language === 'UK';
 
   useEffect(() => {
     let active = true;
@@ -79,17 +80,19 @@ export function ParentSkillsTree({ data, focusedSkillId, onSelectSkill, language
   }, [data.skills, onSelectSkill]);
 
   if (error) return <div className="panel parent-progress__empty" role="alert">
-    {de ? 'Das Kompetenznetz konnte nicht geladen werden: ' : 'Не удалось загрузить дерево навыков: '}{error}
+    {de ? 'Das Kompetenznetz konnte nicht geladen werden: ' : uk ? 'Не вдалося завантажити дерево навичок: ' : 'Не удалось загрузить дерево навыков: '}{error}
   </div>;
   if (!progress) return <div className="panel parent-progress__empty" role="status">
-    {de ? 'Kompetenzbaum wird geladen…' : 'Загружаем дерево навыков…'}
+    {de ? 'Kompetenzbaum wird geladen…' : uk ? 'Завантажуємо дерево навичок…' : 'Загружаем дерево навыков…'}
   </div>;
 
   return <section className="parent-progress__tree">
     <div className="parent-progress__tree-intro">
-      <strong>{de ? 'Kompetenzbaum' : 'Дерево навыков'} · {data.grade} {de ? 'Klasse' : 'класс'}</strong>
+      <strong>{de ? 'Kompetenzbaum' : uk ? 'Дерево навичок' : 'Дерево навыков'} · {data.grade} {de ? 'Klasse' : uk ? 'клас' : 'класс'}</strong>
       <span>{de
         ? 'Die gleichen Kompetenzen und Werte wie im Lernfortschritt. Nur Lesezugriff.'
+        : uk
+        ? 'Ті самі навички й відсотки, що на графіку. Лише перегляд.'
         : 'Те же навыки и проценты, что на графике. Только просмотр.'}</span>
     </div>
     <iframe
@@ -97,7 +100,7 @@ export function ParentSkillsTree({ data, focusedSkillId, onSelectSkill, language
       ref={frame}
       className="parent-progress__tree-frame"
       src="/skills-board/index.html?embedded=parent-tree&v=20261126-1"
-      title={de ? 'Kompetenzbaum des Kindes' : 'Дерево навыков ребёнка'}
+      title={de ? 'Kompetenzbaum des Kindes' : uk ? 'Дерево навичок дитини' : 'Дерево навыков ребёнка'}
       allow="fullscreen"
       onLoad={() => setLoaded(true)}
     />

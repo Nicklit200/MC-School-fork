@@ -5,6 +5,10 @@ import './interactive-template.css';
 import {checkSceneAnswer,scenePoint,sceneProjection,setSceneParameter} from './mathScene';
 import {checkSolidAnswer} from './mathSolid';
 
+function uiIsUkrainian() {
+  try { return localStorage.getItem('language') === 'UK'; } catch { return false; }
+}
+
 export function InteractiveTemplate({spec,revision='',onCommit,disabled=false}: {
   spec:InteractiveSpec; revision?:string; onCommit?:(spec:InteractiveSpec,baseRevision:string)=>Promise<string|undefined>; disabled?:boolean;
 }) {
@@ -13,6 +17,7 @@ export function InteractiveTemplate({spec,revision='',onCommit,disabled=false}: 
   const drag=useRef<{id:number;vertex:number}|null>(null),svg=useRef<SVGSVGElement>(null);
   const clip=useId().replace(/:/g,'');
   const de=value.language==='de';
+  const uk=!de&&uiIsUkrainian();
   const [answer,setAnswer]=useState(''),[answerStatus,setAnswerStatus]=useState<string|null>(null);
   const [numerator,setNumerator]=useState(spec.template==='fractionCircle'?String(spec.selected.length):'0');
   const [denominator,setDenominator]=useState(spec.template==='fractionCircle'?String(spec.parts):'4');
@@ -58,7 +63,7 @@ export function InteractiveTemplate({spec,revision='',onCommit,disabled=false}: 
     event.preventDefault();
     const next=fractionFromInputs(numerator,denominator);
     if(!next) {
-      setFractionError(de?'Nenner 1–24, Zähler 0–4 × Nenner.':'Знаменатель 1–24, числитель от 0 до четырёх целых.');
+      setFractionError(de?'Nenner 1–24, Zähler 0–4 × Nenner.':uk?'Знаменник 1-24, чисельник від 0 до чотирьох цілих.':'Знаменатель 1–24, числитель от 0 до четырёх целых.');
       return;
     }
     const v=current.current;
@@ -103,7 +108,7 @@ export function InteractiveTemplate({spec,revision='',onCommit,disabled=false}: 
           const sector=pizza.offset+index;
           return <path key={sector} d={sectorPath(index,value.parts,pizza.cx,pizza.cy,pizza.r)}
             fill="transparent" role="button" tabIndex={0}
-            aria-label={`${de?'Pizza':'Пицца'} ${pizza.pizza}, ${de?'Teil':'кусочек'} ${index+1}`}
+            aria-label={`${de?'Pizza':uk?'Піца':'Пицца'} ${pizza.pizza}, ${de?'Teil':uk?'шматочок':'кусочек'} ${index+1}`}
             aria-pressed={value.selected.includes(sector)}
             onClick={()=>{const v=current.current;if(v.template!=='fractionCircle')return;
               change({...v,selected:v.selected.includes(sector)?v.selected.filter(n=>n!==sector):[...v.selected,sector]});
@@ -111,7 +116,7 @@ export function InteractiveTemplate({spec,revision='',onCommit,disabled=false}: 
             onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.currentTarget.dispatchEvent(new MouseEvent('click',{bubbles:true}));}}}/>;
         }))}
       {!locked&&value.template==='triangle'&&value.vertices.map((v,index)=>{const [x,y]=graphPoint(...v);return <circle key={index} cx={x} cy={y} r={17}
-        fill="transparent" className="interactive-template__handle" role="button" tabIndex={0} aria-label={`${de?'Punkt':'Точка'} ${'ABC'[index]}`}
+        fill="transparent" className="interactive-template__handle" role="button" tabIndex={0} aria-label={`${de?'Punkt':uk?'Точка':'Точка'} ${'ABC'[index]}`}
         onPointerDown={event=>{event.preventDefault();if(drag.current)return;drag.current={id:event.pointerId,vertex:index};svg.current?.setPointerCapture(event.pointerId);}}
         onKeyDown={event=>{const delta:Record<string,[number,number]>={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]};
           const d=delta[event.key];if(d){event.preventDefault();moveVertex(index,v[0]+d[0],v[1]+d[1]);}}}
@@ -120,7 +125,7 @@ export function InteractiveTemplate({spec,revision='',onCommit,disabled=false}: 
         if(!p.dragX&&!p.dragY)return null;const point=scenePoint(value,p),[x,y]=sceneProjection(value).toPixel(...point);
         if(!Number.isFinite(x)||!Number.isFinite(y)||x<50||x>450||y<100||y>340)return null;
         return <circle key={p.id} cx={x} cy={y} r={15} fill="transparent" className="interactive-template__handle" role="button" tabIndex={0}
-          aria-label={`${de?'Punkt':'Точка'} ${p.id}`}
+          aria-label={`${de?'Punkt':uk?'Точка':'Точка'} ${p.id}`}
           onPointerDown={event=>{event.preventDefault();if(drag.current)return;drag.current={id:event.pointerId,vertex:index};svg.current?.setPointerCapture(event.pointerId);}}
           onKeyDown={event=>{const delta:Record<string,[number,number]>={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]};
             const d=delta[event.key];if(d){event.preventDefault();const dx=value.parameters.find(v=>v.name===p.dragX)?.step??0,dy=value.parameters.find(v=>v.name===p.dragY)?.step??0;
@@ -134,20 +139,20 @@ export function InteractiveTemplate({spec,revision='',onCommit,disabled=false}: 
           onChange={event=>change(setSceneParameter(value,p.name,Number(event.target.value)))}
           onPointerUp={()=>void commit()} onPointerCancel={()=>void commit()} onKeyUp={()=>void commit()} onBlur={()=>void commit()}/></label>)}</div>
       {value.answer!==null&&<form className="math-scene-answer" onSubmit={event=>{event.preventDefault();setAnswerStatus(value.template==='solid'?checkSolidAnswer(value,answer):checkSceneAnswer(value,answer));}}>
-        <label>{de?'Deine Zahl':'Ваш числовой ответ'}<input inputMode="decimal" value={answer} onChange={event=>{setAnswer(event.target.value);setAnswerStatus(null);}} maxLength={40}/></label>
-        <button type="submit" disabled={locked}>{de?'Prüfen':'Проверить'}</button>
-        <small>{de?'Bei Bedarf auf 3 Nachkommastellen runden.':'При необходимости округлите до 3 знаков.'}</small>
-        {answerStatus&&<span role="status">{answerStatus==='correct'?(de?'Richtig':'Верно'):answerStatus==='incorrect'?(de?'Noch einmal versuchen':'Попробуйте ещё'):(de?'Zahl oder Parameter prüfen':'Проверьте число или параметры')}</span>}
+        <label>{de?'Deine Zahl':uk?'Ваша числова відповідь':'Ваш числовой ответ'}<input inputMode="decimal" value={answer} onChange={event=>{setAnswer(event.target.value);setAnswerStatus(null);}} maxLength={40}/></label>
+        <button type="submit" disabled={locked}>{de?'Prüfen':uk?'Перевірити':'Проверить'}</button>
+        <small>{de?'Bei Bedarf auf 3 Nachkommastellen runden.':uk?'За потреби округліть до 3 знаків.':'При необходимости округлите до 3 знаков.'}</small>
+        {answerStatus&&<span role="status">{answerStatus==='correct'?(de?'Richtig':uk?'Правильно':'Верно'):answerStatus==='incorrect'?(de?'Noch einmal versuchen':uk?'Спробуйте ще':'Попробуйте ещё'):(de?'Zahl oder Parameter prüfen':uk?'Перевірте число або параметри':'Проверьте число или параметры')}</span>}
       </form>}
     </div>}
     {!disabled&&value.template==='solid'&&<div className="interactive-template__controls">{(['yaw','pitch'] as const).map(field=><label key={field}>
-      {field==='yaw'?(de?'Drehen':'Поворот'):(de?'Neigen':'Наклон')}: {fmt(value[field])}
+      {field==='yaw'?(de?'Drehen':uk?'Поворот':'Поворот'):(de?'Neigen':uk?'Нахил':'Наклон')}: {fmt(value[field])}
       <input type="range" min={field==='yaw'?-180:-90} max={field==='yaw'?180:90} step={1} value={value[field]} disabled={locked}
         aria-label={field==='yaw'?'Поворот / Drehen':'Наклон / Neigen'} onChange={event=>change({...value,[field]:Number(event.target.value)})}
         onPointerUp={()=>void commit()} onPointerCancel={()=>void commit()} onKeyUp={()=>void commit()} onBlur={()=>void commit()}/>
     </label>)}</div>}
     {!disabled&&value.template==='cube'&&<div className="interactive-template__controls">{(['unfold','yaw','pitch'] as const).map(field=><label key={field}>
-      <span>{field==='unfold'?(de?'Entfalten':'Раскрыть'):field==='yaw'?(de?'Drehen':'Поворот'):(de?'Neigen':'Наклон')}: {fmt(value[field])}</span>
+      <span>{field==='unfold'?(de?'Entfalten':uk?'Розгорнути':'Раскрыть'):field==='yaw'?(de?'Drehen':uk?'Поворот':'Поворот'):(de?'Neigen':uk?'Нахил':'Наклон')}: {fmt(value[field])}</span>
       <input type="range" aria-label={field==='unfold'?'Раскрыть / Entfalten':field==='yaw'?'Поворот / Drehen':'Наклон / Neigen'}
         min={field==='unfold'?0:field==='yaw'?-180:-90} max={field==='unfold'?1:field==='yaw'?180:90}
         step={field==='unfold'?.01:1} value={value[field]} disabled={locked}
@@ -163,51 +168,51 @@ export function InteractiveTemplate({spec,revision='',onCommit,disabled=false}: 
     </label>)}</div>}
     {!disabled&&value.template==='fractionCircle'&&<div className="interactive-template__fractions">
       <form noValidate className="interactive-template__fraction-form" onSubmit={applyFraction}>
-        <label>{de?'Zähler':'Числитель'}
+        <label>{de?'Zähler':uk?'Чисельник':'Числитель'}
           <input type="number" min={0} max={MAX_PIZZA_CIRCLES*24} step={1} inputMode="numeric" pattern="[0-9]*"
-            value={numerator} disabled={locked} aria-label={de?'Zähler':'Числитель'}
+            value={numerator} disabled={locked} aria-label={de?'Zähler':uk?'Чисельник':'Числитель'}
             onChange={event=>{setNumerator(event.target.value);setFractionError(null);}}/></label>
         <span className="interactive-template__fraction-slash" aria-hidden="true">/</span>
-        <label>{de?'Nenner':'Знаменатель'}
+        <label>{de?'Nenner':uk?'Знаменник':'Знаменатель'}
           <input type="number" min={1} max={24} step={1} inputMode="numeric" pattern="[0-9]*"
-            value={denominator} disabled={locked} aria-label={de?'Nenner':'Знаменатель'}
+            value={denominator} disabled={locked} aria-label={de?'Nenner':uk?'Знаменник':'Знаменатель'}
             onChange={event=>{setDenominator(event.target.value);setFractionError(null);}}/></label>
-        <button type="submit" disabled={locked}>{de?'Anwenden':'Применить дробь'}</button>
+        <button type="submit" disabled={locked}>{de?'Anwenden':uk?'Застосувати дріб':'Применить дробь'}</button>
       </form>
       <div className="interactive-template__fraction-sliders">
-        <label>{de?'Teile pro Pizza':'Частей в пицце'}: {value.parts}
+        <label>{de?'Teile pro Pizza':uk?'Частин у піці':'Частей в пицце'}: {value.parts}
           <input type="range" min={1} max={24} step={1} value={value.parts} disabled={locked}
-            aria-label={de?'Teile pro Pizza':'Частей в пицце'}
+            aria-label={de?'Teile pro Pizza':uk?'Частин у піці':'Частей в пицце'}
             onChange={event=>{const parts=Number(event.target.value);change({...value,parts,
               selected:Array.from({length:Math.min(value.selected.length,parts*4)},(_,i)=>i)});}}
             onPointerUp={()=>void commit()} onPointerCancel={()=>void commit()} onKeyUp={()=>void commit()} onBlur={()=>void commit()}/></label>
-        <label>{de?'Gefärbte Stücke':'Закрашенных кусочков'}: {value.selected.length}
+        <label>{de?'Gefärbte Stücke':uk?'Зафарбованих шматочків':'Закрашенных кусочков'}: {value.selected.length}
           <input type="range" min={0} max={value.parts*4} step={1} value={value.selected.length} disabled={locked}
-            aria-label={de?'Gefärbte Stücke':'Закрашенных кусочков'}
+            aria-label={de?'Gefärbte Stücke':uk?'Зафарбованих шматочків':'Закрашенных кусочков'}
             onChange={event=>change({...value,selected:Array.from({length:Number(event.target.value)},(_,i)=>i)})}
             onPointerUp={()=>void commit()} onPointerCancel={()=>void commit()} onKeyUp={()=>void commit()} onBlur={()=>void commit()}/></label>
       </div>
       <div className="interactive-template__fraction-actions">
         <button type="button" disabled={locked||value.selected.length===0}
-          onClick={()=>setFraction(value.parts,Math.max(0,value.selected.length-1))}>{de?'− 1 Stück':'− 1 кусочек'}</button>
+          onClick={()=>setFraction(value.parts,Math.max(0,value.selected.length-1))}>{de?'− 1 Stück':uk?'− 1 шматочок':'− 1 кусочек'}</button>
         <button type="button" disabled={locked||value.selected.length>=value.parts*4}
-          onClick={()=>setFraction(value.parts,value.selected.length+1)}>{de?'+ 1 Stück':'+ 1 кусочек'}</button>
+          onClick={()=>setFraction(value.parts,value.selected.length+1)}>{de?'+ 1 Stück':uk?'+ 1 шматочок':'+ 1 кусочек'}</button>
         <button type="button" disabled={locked||value.selected.length===0}
-          onClick={()=>setFraction(value.parts,0)}>{de?'Alles löschen':'Очистить'}</button>
+          onClick={()=>setFraction(value.parts,0)}>{de?'Alles löschen':uk?'Очистити':'Очистить'}</button>
         <button type="button" disabled={locked||value.selected.length>=value.parts*4}
           onClick={()=>setFraction(value.parts,Math.min(value.parts*4,value.selected.length+value.parts))}>
-          {de?'+ 1 Pizza':'+ 1 пицца'}</button>
+          {de?'+ 1 Pizza':uk?'+ 1 піца':'+ 1 пицца'}</button>
       </div>
       <p className="interactive-template__fraction-hint">
-        {de?'Eigene Brüche, auch 7/4, sind möglich. Bis zu 4 Pizzen.':'Введите любую дробь, например 3/8 или 7/4. До 4 пицц.'}
+        {de?'Eigene Brüche, auch 7/4, sind möglich. Bis zu 4 Pizzen.':uk?'Введіть будь-який дріб, наприклад 3/8 або 7/4. До 4 піц.':'Введите любую дробь, например 3/8 или 7/4. До 4 пицц.'}
       </p>
       {fractionError&&<p role="alert">{fractionError}</p>}
     </div>}
-    {!disabled&&value.template==='triangle'&&<p>{de?'Punkte ziehen oder mit den Pfeiltasten bewegen.':'Перетаскивайте точки или двигайте их стрелками клавиатуры.'}</p>}
-    {status==='saving'&&<p role="status">{de?'Wird gespeichert…':'Сохраняем…'}</p>}
-    {status==='error'&&<p role="alert">{de?'Nicht gespeichert. Laden Sie den aktuellen Stand.':'Изменение не сохранено. Загрузите актуальное состояние.'}
+    {!disabled&&value.template==='triangle'&&<p>{de?'Punkte ziehen oder mit den Pfeiltasten bewegen.':uk?'Перетягуйте точки або рухайте їх стрілками клавіатури.':'Перетаскивайте точки или двигайте их стрелками клавиатуры.'}</p>}
+    {status==='saving'&&<p role="status">{de?'Wird gespeichert…':uk?'Зберігаємо…':'Сохраняем…'}</p>}
+    {status==='error'&&<p role="alert">{de?'Nicht gespeichert. Laden Sie den aktuellen Stand.':uk?'Зміну не збережено. Завантажте актуальний стан.':'Изменение не сохранено. Загрузите актуальное состояние.'}
       <button type="button" onClick={()=>{current.current=spec;setValue(spec);base.current=revision;dirty.current=false;setStatus('idle');}}>
-        {de?'Aktuellen Stand laden':'Загрузить актуальное'}</button></p>}
+        {de?'Aktuellen Stand laden':uk?'Завантажити актуальне':'Загрузить актуальное'}</button></p>}
   </div>;
 }
 

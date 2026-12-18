@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { LOGICAL_WIDTH, sameState, type AppResult, type AppSource, type AppState } from './protocol';
 import { SandboxSession, type SandboxFailure, type SandboxStatus } from './sandbox';
+import { useI18n } from '../../../i18n/I18nContext';
 import './generated-app.css';
 
 export interface GeneratedAppHandle { snapshot(width: number): Promise<HTMLCanvasElement>; restart(): void }
@@ -15,6 +16,8 @@ export const GeneratedAppFrame = forwardRef<GeneratedAppHandle, {
   fluid?: boolean;
   onState?(state: AppState): void; onResult?(result: AppResult): void; onStatus?(status: SandboxStatus, failure?: SandboxFailure): void;
 }>(function GeneratedAppFrame({ source, state, readOnly = false, de = false, stateReason = 'remote', fluid = false, onState, onResult, onStatus }, ref) {
+  const { language } = useI18n();
+  const uk = !de && language === 'UK';
   const box = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null);
   const session = useRef<SandboxSession | null>(null);
   const handlers = useRef({ onState, onResult, onStatus });
@@ -59,12 +62,12 @@ export const GeneratedAppFrame = forwardRef<GeneratedAppHandle, {
 
   return <div ref={box} className="generated-app" data-status={status} data-testid="generated-app">
     <div ref={stage} className="generated-app__stage" style={fluid ? { width: '100%', height: '100%', left: 0, top: 0 } : { width: LOGICAL_WIDTH, height: logicalHeight }} />
-    {status === 'loading' && <p className="generated-app__note" role="status">{de ? 'App wird gestartet…' : 'Запускаем приложение…'}</p>}
+    {status === 'loading' && <p className="generated-app__note" role="status">{de ? 'App wird gestartet…' : uk ? 'Запускаємо застосунок…' : 'Запускаем приложение…'}</p>}
     {(status === 'failed' || status === 'frozen') && <div className="generated-app__note generated-app__note--error" role="alert">
-      <p>{status === 'frozen' ? de ? 'Die App reagiert nicht.' : 'Приложение не отвечает.'
-        : failure?.code === 'NAVIGATION' ? de ? 'Die App wurde gestoppt: unerlaubte Aktion.' : 'Приложение остановлено: недопустимое действие.'
-        : de ? 'Die App konnte nicht gestartet werden.' : 'Не удалось запустить приложение.'}</p>
-      <button type="button" onClick={() => setGeneration(value => value + 1)}>{de ? 'Neu starten' : 'Перезапустить'}</button>
+      <p>{status === 'frozen' ? de ? 'Die App reagiert nicht.' : uk ? 'Застосунок не відповідає.' : 'Приложение не отвечает.'
+        : failure?.code === 'NAVIGATION' ? de ? 'Die App wurde gestoppt: unerlaubte Aktion.' : uk ? 'Застосунок зупинено: недопустима дія.' : 'Приложение остановлено: недопустимое действие.'
+        : de ? 'Die App konnte nicht gestartet werden.' : uk ? 'Не вдалося запустити застосунок.' : 'Не удалось запустить приложение.'}</p>
+      <button type="button" onClick={() => setGeneration(value => value + 1)}>{de ? 'Neu starten' : uk ? 'Перезапустити' : 'Перезапустить'}</button>
     </div>}
   </div>;
 });

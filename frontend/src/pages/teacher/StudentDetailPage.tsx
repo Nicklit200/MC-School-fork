@@ -64,7 +64,7 @@ export function StudentDetailPage() {
   async function deleteCardBatch(batch: Homework) {
     const confirmation = language === 'DE'
       ? `Kartensatz vom ${formatDate(batch.startDate, language)} mit ${batch.totalCards} Karten löschen?\n\nDie bisherige Antwort- und Wiederholungshistorie bleibt erhalten.`
-      : `Удалить набор от ${formatDate(batch.startDate, language)} (${batch.totalCards} карточек)?\n\nИстория ответов и повторений ученика сохранится.`;
+      : language === 'UK' ? `Видалити набір від ${formatDate(batch.startDate, language)} (${batch.totalCards} карток)?\n\nІсторія відповідей і повторень учня збережеться.` : `Удалить набор от ${formatDate(batch.startDate, language)} (${batch.totalCards} карточек)?\n\nИстория ответов и повторений ученика сохранится.`;
     if (!window.confirm(confirmation)) return;
 
     setDeletingBatchId(batch.id);
@@ -77,7 +77,7 @@ export function StudentDetailPage() {
         const chunk = batchCards.slice(index, index + chunkSize);
         await Promise.all(chunk.map((card) => api.cards.remove(card.id)));
       }
-      setBatchMessage(language === 'DE' ? 'Kartensatz gelöscht.' : 'Набор карточек удалён.');
+      setBatchMessage(language === 'DE' ? 'Kartensatz gelöscht.' : language === 'UK' ? 'Набір карток видалено.' : 'Набор карточек удалён.');
       await reload();
     } catch (e) {
       setError(toErrorMessage(e, t));
@@ -121,13 +121,13 @@ export function StudentDetailPage() {
 
   function downloadReviewTable(item: DailyReviewHistoryItem) {
     const rows = [
-      [historyText(language, 'Вопрос', 'Frage'), historyText(language, 'Ответ ученика', 'Antwort des Schülers'),
-        historyText(language, 'Правильный ответ', 'Richtige Antwort'), historyText(language, 'Результат', 'Ergebnis')],
+      [historyText(language, 'Вопрос', 'Frage', 'Питання'), historyText(language, 'Ответ ученика', 'Antwort des Schülers', 'Відповідь учня'),
+        historyText(language, 'Правильный ответ', 'Richtige Antwort', 'Правильна відповідь'), historyText(language, 'Результат', 'Ergebnis', 'Результат')],
       ...item.answers.map((answer) => [
         answer.question,
-        answer.selectedAnswer ?? historyText(language, 'Ответ не сохранён', 'Antwort nicht gespeichert'),
+        answer.selectedAnswer ?? historyText(language, 'Ответ не сохранён', 'Antwort nicht gespeichert', 'Відповідь не збережено'),
         answer.correctAnswer,
-        answer.correct ? historyText(language, 'Правильно', 'Richtig') : historyText(language, 'Неправильно', 'Falsch'),
+        answer.correct ? historyText(language, 'Правильно', 'Richtig', 'Правильно') : historyText(language, 'Неправильно', 'Falsch', 'Неправильно'),
       ]),
     ];
     const csv = rows.map((row) => row.map(csvCell).join(';')).join('\r\n');
@@ -162,11 +162,11 @@ export function StudentDetailPage() {
         </>
       )}
 
-      <h2>{historyText(language, 'Создать карточки', 'Karten erstellen')}</h2>
+      <h2>{historyText(language, 'Создать карточки', 'Karten erstellen', 'Створити картки')}</h2>
       <div className="panel stack">
         <form className="row" onSubmit={createCardBatch}>
           <label className="field" style={{ margin: 0 }}>
-            <span className="field__label">{historyText(language, 'Дата карточек', 'Datum der Karten')}</span>
+            <span className="field__label">{historyText(language, 'Дата карточек', 'Datum der Karten', 'Дата карток')}</span>
             <input
               className="input"
               type="date"
@@ -176,12 +176,12 @@ export function StudentDetailPage() {
             />
           </label>
           <button className="btn" type="submit">
-            {historyText(language, 'Создать набор карточек', 'Kartensatz erstellen')}
+            {historyText(language, 'Создать набор карточек', 'Kartensatz erstellen', 'Створити набір карток')}
           </button>
         </form>
       </div>
 
-      <h2>{historyText(language, 'Наборы карточек', 'Kartensätze')}</h2>
+      <h2>{historyText(language, 'Наборы карточек', 'Kartensätze', 'Набори карток')}</h2>
       {batchMessage && <div className="banner banner--success">{batchMessage}</div>}
       <div className="panel stack">
         {loading ? (
@@ -230,8 +230,8 @@ export function StudentDetailPage() {
                 onClick={() => void deleteCardBatch(batch)}
               >
                 {deletingBatchId === batch.id
-                  ? historyText(language, 'Удаляем…', 'Löschen…')
-                  : historyText(language, 'Удалить', 'Löschen')}
+                  ? historyText(language, 'Удаляем…', 'Löschen…', 'Видаляємо…')
+                  : historyText(language, 'Удалить', 'Löschen', 'Видалити')}
               </button>
             </div>
           ))
@@ -260,7 +260,7 @@ export function StudentDetailPage() {
                     <span>{formatHistoryDate(item.date, language)}</span>
                     <span>
                       {item.answers.length > 0
-                        ? `${historyText(language, 'Правильных ответов', 'Richtige Antworten')}: ${correctCount}; ${historyText(language, 'Неправильных ответов', 'Falsche Antworten')}: ${wrongCount}`
+                        ? `${historyText(language, 'Правильных ответов', 'Richtige Antworten', 'Правильних відповідей')}: ${correctCount}; ${historyText(language, 'Неправильных ответов', 'Falsche Antworten', 'Неправильних відповідей')}: ${wrongCount}`
                         : `${item.completedCount}/${item.dueCount}`}
                     </span>
                     <span className={`pill ${historyStatusClass(displayStatus)}`}>
@@ -271,31 +271,31 @@ export function StudentDetailPage() {
                     <div style={{ padding: '10px 16px 16px' }}>
                       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                         <div className="row">
-                          <span>{historyText(language, 'Всего карточек', 'Karten gesamt')}: {item.answers.length}</span>
-                          <span>{historyText(language, 'Правильных ответов', 'Richtige Antworten')}: {correctCount}</span>
-                          <span>{historyText(language, 'Неправильных ответов', 'Falsche Antworten')}: {wrongCount}</span>
+                          <span>{historyText(language, 'Всего карточек', 'Karten gesamt', 'Усього карток')}: {item.answers.length}</span>
+                          <span>{historyText(language, 'Правильных ответов', 'Richtige Antworten', 'Правильних відповідей')}: {correctCount}</span>
+                          <span>{historyText(language, 'Неправильных ответов', 'Falsche Antworten', 'Неправильних відповідей')}: {wrongCount}</span>
                         </div>
                         <button className="btn btn--secondary" type="button" onClick={() => downloadReviewTable(item)}>
-                          {historyText(language, 'Скачать таблицу', 'Tabelle herunterladen')}
+                          {historyText(language, 'Скачать таблицу', 'Tabelle herunterladen', 'Завантажити таблицю')}
                         </button>
                       </div>
                       <div style={{ overflowX: 'auto' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
                           <thead>
                             <tr>
-                              <HistoryHeader>{historyText(language, 'Вопрос', 'Frage')}</HistoryHeader>
-                              <HistoryHeader>{historyText(language, 'Ответ ученика', 'Antwort des Schülers')}</HistoryHeader>
-                              <HistoryHeader>{historyText(language, 'Правильный ответ', 'Richtige Antwort')}</HistoryHeader>
-                              <HistoryHeader>{historyText(language, 'Результат', 'Ergebnis')}</HistoryHeader>
+                              <HistoryHeader>{historyText(language, 'Вопрос', 'Frage', 'Питання')}</HistoryHeader>
+                              <HistoryHeader>{historyText(language, 'Ответ ученика', 'Antwort des Schülers', 'Відповідь учня')}</HistoryHeader>
+                              <HistoryHeader>{historyText(language, 'Правильный ответ', 'Richtige Antwort', 'Правильна відповідь')}</HistoryHeader>
+                              <HistoryHeader>{historyText(language, 'Результат', 'Ergebnis', 'Результат')}</HistoryHeader>
                             </tr>
                           </thead>
                           <tbody>
                             {item.answers.map((answer) => (
                               <tr key={answer.cardId}>
                                 <HistoryCell>{answer.question}</HistoryCell>
-                                <HistoryCell>{answer.selectedAnswer ?? historyText(language, 'Ответ не сохранён', 'Antwort nicht gespeichert')}</HistoryCell>
+                                <HistoryCell>{answer.selectedAnswer ?? historyText(language, 'Ответ не сохранён', 'Antwort nicht gespeichert', 'Відповідь не збережено')}</HistoryCell>
                                 <HistoryCell>{answer.correctAnswer}</HistoryCell>
-                                <HistoryCell>{answer.correct ? historyText(language, 'Правильно', 'Richtig') : historyText(language, 'Неправильно', 'Falsch')}</HistoryCell>
+                                <HistoryCell>{answer.correct ? historyText(language, 'Правильно', 'Richtig', 'Правильно') : historyText(language, 'Неправильно', 'Falsch', 'Неправильно')}</HistoryCell>
                               </tr>
                             ))}
                           </tbody>
@@ -436,6 +436,6 @@ function csvCell(value: string): string {
   return `"${value.replace(/"/g, '""')}"`;
 }
 
-function historyText(language: 'DE' | 'RU' | 'UK', ru: string, de: string) {
-  return language === 'DE' ? de : ru;
+function historyText(language: 'DE' | 'RU' | 'UK', ru: string, de: string, uk: string) {
+  return language === 'DE' ? de : language === 'UK' ? uk : ru;
 }

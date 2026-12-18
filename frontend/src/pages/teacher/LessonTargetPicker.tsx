@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { StudentGroup, StudentListItem } from '../../api/types';
 import { TeacherIcon } from '../../components/TeacherIcon';
+import { useI18n } from '../../i18n/I18nContext';
 import './lesson-target-picker.css';
 
 export type LessonTargetKind = 'student' | 'group' | 'trial';
@@ -15,6 +16,7 @@ export function LessonTargetPicker({ kind, value, students, groups, de, invalid,
   onKindChange: (kind: LessonTargetKind) => void;
   onChange: (value: string) => void;
 }) {
+  const uk = useI18n().language === 'UK';
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -23,19 +25,19 @@ export function LessonTargetPicker({ kind, value, students, groups, de, invalid,
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const activeStudents = students.filter((student) => student.status !== 'INACTIVE');
-  const labels = de ? ['Schüler', 'Gruppe', 'Probestunde'] : ['Ученик', 'Группа', 'Пробный'];
+  const labels = de ? ['Schüler', 'Gruppe', 'Probestunde'] : uk ? ['Учень', 'Група', 'Пробний'] : ['Ученик', 'Группа', 'Пробный'];
   const kinds: LessonTargetKind[] = ['student', 'group', 'trial'];
   const items = kind === 'student'
     ? activeStudents.map((student) => ({ id: 'student:' + student.id, name: student.fullName,
-      meta: student.grade ? (de ? `Klasse ${student.grade}` : `${student.grade} класс`) : (de ? 'Einzelunterricht' : 'Индивидуальное занятие'),
+      meta: student.grade ? (de ? `Klasse ${student.grade}` : uk ? `${student.grade} клас` : `${student.grade} класс`) : (de ? 'Einzelunterricht' : uk ? 'Індивідуальне заняття' : 'Индивидуальное занятие'),
       search: [student.fullName, student.username, student.grade].filter(Boolean).join(' ') }))
     : groups.map((group) => ({ id: 'group:' + group.id, name: group.name,
-      meta: (de ? 'Schüler: ' : 'Учеников: ') + group.students.length,
+      meta: (de ? 'Schüler: ' : uk ? 'Учнів: ' : 'Учеников: ') + group.students.length,
       search: [group.name, ...group.students.map((student) => student.fullName)].join(' ') }));
   const filtered = items.filter((item) => item.search.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const chosen = items.find((item) => item.id === value);
-  const selectionLabel = kind === 'student' ? (de ? 'Schüler auswählen' : 'Выберите ученика') : (de ? 'Gruppe auswählen' : 'Выберите группу');
-  const searchLabel = kind === 'student' ? (de ? 'Schüler suchen' : 'Найти ученика') : (de ? 'Gruppe suchen' : 'Найти группу');
+  const selectionLabel = kind === 'student' ? (de ? 'Schüler auswählen' : uk ? 'Виберіть учня' : 'Выберите ученика') : (de ? 'Gruppe auswählen' : uk ? 'Виберіть групу' : 'Выберите группу');
+  const searchLabel = kind === 'student' ? (de ? 'Schüler suchen' : uk ? 'Знайти учня' : 'Найти ученика') : (de ? 'Gruppe suchen' : uk ? 'Знайти групу' : 'Найти группу');
   const optionId = (index: number) => 'lesson-target-option-' + index;
 
   useEffect(() => {
@@ -98,7 +100,7 @@ export function LessonTargetPicker({ kind, value, students, groups, de, invalid,
   }
 
   return <div className="lesson-target-picker lesson-create__full-row">
-    <div className="field__label" id="lesson-target-label">{de ? 'Für wen ist der Unterricht?' : 'Для кого урок'}</div>
+    <div className="field__label" id="lesson-target-label">{de ? 'Für wen ist der Unterricht?' : uk ? 'Для кого урок' : 'Для кого урок'}</div>
     <div className="lesson-target-tabs" ref={tabs} role="tablist" aria-labelledby="lesson-target-label">
       {kinds.map((item, index) => <button key={item} type="button" role="tab" id={'lesson-target-tab-' + item}
         aria-label={labels[index]} aria-selected={kind === item} aria-controls="lesson-target-panel" tabIndex={kind === item ? 0 : -1}
@@ -120,7 +122,7 @@ export function LessonTargetPicker({ kind, value, students, groups, de, invalid,
             aria-invalid={invalid || undefined} aria-describedby={invalid ? 'lesson-create-error' : undefined}
             onFocus={openPicker} onClick={openPicker} onKeyDown={handleSearchKeys}
             onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); setOpen(true); }}
-            placeholder={kind === 'student' ? (de ? 'Name oder Klasse' : 'Имя или класс ученика') : (de ? 'Name der Gruppe oder des Schülers' : 'Название группы или имя ученика')} />
+            placeholder={kind === 'student' ? (de ? 'Name oder Klasse' : uk ? 'Ім’я або клас учня' : 'Имя или класс ученика') : (de ? 'Name der Gruppe oder des Schülers' : uk ? 'Назва групи або ім’я учня' : 'Название группы или имя ученика')} />
           <span className={'lesson-target-chevron' + (open ? ' is-open' : '')} aria-hidden="true">⌄</span>
         </label>
         {open && <div className="lesson-target-popover">
@@ -135,9 +137,9 @@ export function LessonTargetPicker({ kind, value, students, groups, de, invalid,
             </button>)}
           </div>
           {filtered.length === 0 && <div className="lesson-target-empty" role="status">
-            {items.length > 0 ? (de ? 'Keine Treffer. Versuche einen anderen Namen.' : 'Ничего не найдено. Попробуйте другое имя.')
-              : kind === 'student' ? (de ? 'Noch keine aktiven Schüler. Füge sie unter „Meine Schüler“ hinzu.' : 'Учеников пока нет. Добавьте их в разделе «Мои ученики».')
-                : (de ? 'Noch keine Gruppen. Erstelle sie unter „Meine Gruppen“.' : 'Групп пока нет. Создайте их в разделе «Мои группы».')}
+            {items.length > 0 ? (de ? 'Keine Treffer. Versuche einen anderen Namen.' : uk ? 'Нічого не знайдено. Спробуйте інше ім’я.' : 'Ничего не найдено. Попробуйте другое имя.')
+              : kind === 'student' ? (de ? 'Noch keine aktiven Schüler. Füge sie unter „Meine Schüler“ hinzu.' : uk ? 'Учнів поки немає. Додайте їх у розділі «Мої учні».' : 'Учеников пока нет. Добавьте их в разделе «Мои ученики».')
+                : (de ? 'Noch keine Gruppen. Erstelle sie unter „Meine Gruppen“.' : uk ? 'Груп поки немає. Створіть їх у розділі «Мої групи».' : 'Групп пока нет. Создайте их в разделе «Мои группы».')}
           </div>}
         </div>}
       </div>}

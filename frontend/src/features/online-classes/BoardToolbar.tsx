@@ -53,10 +53,10 @@ const PALETTE = ['#202b37', '#df6835', '#287764', '#2459a6', '#a74556', '#8b5bb4
 const HOLD_MS = 400;
 /** The four colours used most in lessons, one tap away while writing. */
 const QUICK_COLORS = [
-  { value: COLORS[0], ru: 'Чёрный', de: 'Schwarz' },
-  { value: COLORS[2], ru: 'Синий', de: 'Blau' },
-  { value: COLORS[1], ru: 'Красный', de: 'Rot' },
-  { value: COLORS[3], ru: 'Зелёный', de: 'Grün' },
+  { value: COLORS[0], ru: 'Чёрный', de: 'Schwarz', uk: 'Чорний' },
+  { value: COLORS[2], ru: 'Синий', de: 'Blau', uk: 'Синій' },
+  { value: COLORS[1], ru: 'Красный', de: 'Rot', uk: 'Червоний' },
+  { value: COLORS[3], ru: 'Зелёный', de: 'Grün', uk: 'Зелений' },
 ] as const;
 const COLOR_DOT_TOOLS: Tool[] = ['pen', 'highlighter'];
 
@@ -90,9 +90,9 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
   const mainTools = MAIN_TOOLS.filter(value => !availableTools || availableTools.includes(value));
   const moreTools = MORE_TOOLS.filter(value => !availableTools || availableTools.includes(value));
   const definition = TOOL_DEFINITIONS.find(entry => entry.tool === tool);
-  const moreLabel = language === 'DE' ? 'Weitere Werkzeuge' : 'Другие инструменты';
-  const addLabel = language === 'DE' ? 'Hinzufügen' : 'Добавить';
-  const toolLabel = (value: Tool) => value === 'pan' ? (language === 'DE' ? 'Verschieben' : 'Перемещение')
+  const moreLabel = language === 'DE' ? 'Weitere Werkzeuge' : language === 'UK' ? 'Інші інструменти' : 'Другие инструменты';
+  const addLabel = language === 'DE' ? 'Hinzufügen' : language === 'UK' ? 'Додати' : 'Добавить';
+  const toolLabel = (value: Tool) => value === 'pan' ? (language === 'DE' ? 'Verschieben' : language === 'UK' ? 'Переміщення' : 'Перемещение')
     : t(TOOL_DEFINITIONS.find(entry => entry.tool === value)!.labelKey);
   const cancelHold = () => { clearTimeout(holdTimer.current); holdTimer.current = undefined; holdStart.current = null; };
   const closeMenus = () => { setMenuOpen(false); setMoreOpen(false); setFileOpen(false); setColorsOpen(false); cancelHold(); };
@@ -171,9 +171,9 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
   const hasColor = definition && !['none', 'eraser'].includes(definition.settings);
   const showQuickColors = Boolean(hasColor) && tool !== 'highlighter';
   const quickColors = showQuickColors && <div className="board-toolbar__quick-colors"
-    role="radiogroup" aria-label={language === 'DE' ? 'Schnellfarben' : 'Быстрые цвета'}>
+    role="radiogroup" aria-label={language === 'DE' ? 'Schnellfarben' : language === 'UK' ? 'Швидкі кольори' : 'Быстрые цвета'}>
     {QUICK_COLORS.map(color => {
-      const label = language === 'DE' ? color.de : color.ru;
+      const label = language === 'DE' ? color.de : language === 'UK' ? color.uk : color.ru;
       return <button key={color.value} type="button" role="radio" className="board-toolbar__quick-color"
         aria-checked={activeSettings.color.toLowerCase() === color.value} aria-label={label} title={label}
         onClick={() => { onSettingsChange(tool, { color: color.value }); setColorsOpen(false); }}>
@@ -207,7 +207,7 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
           }}>
           {fileAction}
           {onAddPage && <button type="button" role="menuitem" tabIndex={-1} disabled={addPageDisabled} onClick={onAddPage}>
-            <BoardToolbarIcon name="blankPage" />{language === 'DE' ? 'Leere Seite hinzufügen' : 'Добавить пустую страницу'}
+            <BoardToolbarIcon name="blankPage" />{language === 'DE' ? 'Leere Seite hinzufügen' : language === 'UK' ? 'Додати порожню сторінку' : 'Добавить пустую страницу'}
           </button>}
         </div>}
       </div>}
@@ -255,7 +255,7 @@ export function BoardToolbar({ tool, onToolChange, settings, onSettingsChange, e
         </button>
       </div>}
       {hasWidth && <label className="board-toolbar__size">
-        <span>{tool === 'erase' ? (language === 'DE' ? 'Radierergröße' : 'Размер ластика') : t('onlineClass.board.size')}</span>
+        <span>{tool === 'erase' ? (language === 'DE' ? 'Radierergröße' : language === 'UK' ? 'Розмір гумки' : 'Размер ластика') : t('onlineClass.board.size')}</span>
         <output>{Math.round(activeSettings.width * 1000)}</output>
         <input type="range" aria-label={tool === 'erase' ? 'Размер ластика' : 'Толщина инструмента'} min={MIN_WIDTH_PERMILLE} max={MAX_WIDTH_PERMILLE}
           value={Math.round(activeSettings.width * 1000)} onChange={event => onSettingsChange(tool, { width: Number(event.target.value) / 1000 })} />

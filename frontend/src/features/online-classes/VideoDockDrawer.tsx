@@ -33,8 +33,8 @@ export function VideoDockDrawer({ open, children }: { open: boolean; children: R
       style={width ? { '--video-width': `${width}px` } as CSSProperties : undefined}
       aria-hidden={!open} ref={(element) => { drawerRef.current = element; element?.toggleAttribute('inert', !open); }}>
       <button type="button" className="online-class-room__videos-grip"
-        aria-label={language === 'DE' ? 'Kameras verschieben' : 'Переместить камеры'}
-        title={language === 'DE' ? 'Kameras in eine andere Ecke ziehen' : 'Перетащите камеры в другой угол'}
+        aria-label={language === 'DE' ? 'Kameras verschieben' : language === 'UK' ? 'Перемістити камери' : 'Переместить камеры'}
+        title={language === 'DE' ? 'Kameras in eine andere Ecke ziehen' : language === 'UK' ? 'Перетягніть камери в інший кут' : 'Перетащите камеры в другой угол'}
         onPointerDown={(event) => {
           drag.current = { x: event.clientX, y: event.clientY, moved: false };
           event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -64,8 +64,8 @@ export function VideoDockDrawer({ open, children }: { open: boolean; children: R
       </button>
       {children}
       <button type="button" className="online-class-room__videos-resize"
-        aria-label={language === 'DE' ? 'Kameragröße ändern' : 'Изменить размер камер'}
-        title={language === 'DE' ? 'Ziehen, um die Kameras zu vergrößern oder zu verkleinern' : 'Потяните, чтобы увеличить или уменьшить камеры'}
+        aria-label={language === 'DE' ? 'Kameragröße ändern' : language === 'UK' ? 'Змінити розмір камер' : 'Изменить размер камер'}
+        title={language === 'DE' ? 'Ziehen, um die Kameras zu vergrößern oder zu verkleinern' : language === 'UK' ? 'Потягніть, щоб збільшити або зменшити камери' : 'Потяните, чтобы увеличить или уменьшить камеры'}
         onPointerDown={(event) => {
           const current = drawerRef.current?.getBoundingClientRect().width;
           if (!current) return;

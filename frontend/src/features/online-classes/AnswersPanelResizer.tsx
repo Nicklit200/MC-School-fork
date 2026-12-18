@@ -93,8 +93,8 @@ export function AnswersPanelResizer({ storageKey, videosOpen = false, side = 'le
 
   return <div ref={separator} className={`answers-panel-resizer${side === 'right' ? ' answers-panel-resizer--right' : ''}`} role="separator" tabIndex={0}
     aria-orientation="vertical" aria-controls={panelId}
-    aria-label={label ?? (language === 'DE' ? 'Breite der Lösungen ändern' : 'Изменить ширину решений')}
-    title={label ?? (language === 'DE' ? 'Nach links oder rechts ziehen, um die Lösungen zu vergrößern oder zu verkleinern' : 'Потяните влево или вправо, чтобы изменить ширину решений')}
+    aria-label={label ?? (language === 'DE' ? 'Breite der Lösungen ändern' : language === 'UK' ? 'Змінити ширину розв\'язків' : 'Изменить ширину решений')}
+    title={label ?? (language === 'DE' ? 'Nach links oder rechts ziehen, um die Lösungen zu vergrößern oder zu verkleinern' : language === 'UK' ? 'Потягніть ліворуч або праворуч, щоб змінити ширину розв\'язків' : 'Потяните влево или вправо, чтобы изменить ширину решений')}
     aria-valuemin={Math.round(size.min)} aria-valuemax={Math.round(size.max)} aria-valuenow={size.width}
     aria-valuetext={`${size.width} px`}
     onPointerDown={event => {

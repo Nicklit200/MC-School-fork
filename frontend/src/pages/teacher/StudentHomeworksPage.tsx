@@ -98,7 +98,7 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
       setLessonsError(schedule.status === 'rejected' || history.status === 'rejected'
         ? language === 'DE'
           ? 'Ein Teil der Unterrichtsdaten konnte nicht geladen werden. Bitte aktualisiere die Seite.'
-          : 'Не удалось загрузить часть уроков. Обновите страницу, чтобы повторить.'
+          : language === 'UK' ? 'Не вдалося завантажити частину уроків. Оновіть сторінку, щоб повторити.' : 'Не удалось загрузить часть уроков. Обновите страницу, чтобы повторить.'
         : null);
       setLessonsLoading(false);
     }
@@ -173,7 +173,7 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
       await api.homeworks.remove(homeworkId);
       await reload();
       setPendingDelete(null);
-      setMessage(language === 'DE' ? 'Hausaufgabe wurde gelöscht.' : 'Домашнее задание удалено.');
+      setMessage(language === 'DE' ? 'Hausaufgabe wurde gelöscht.' : language === 'UK' ? 'Домашнє завдання видалено.' : 'Домашнее задание удалено.');
     } catch (e) {
       setError(toErrorMessage(e, t));
     } finally {
@@ -197,7 +197,7 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
       await reload();
       setMessage(language === 'DE'
         ? `${daysCount} Hausaufgaben wurden erstellt.`
-        : `Создано ${daysCount} домашних работ: по одному PDF на каждый день.`);
+        : language === 'UK' ? `Створено домашніх завдань: ${daysCount}, по одному PDF на кожен день.` : `Создано ${daysCount} домашних работ: по одному PDF на каждый день.`);
     } catch (e) {
       setError(toErrorMessage(e, t));
     } finally {
@@ -208,41 +208,41 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
   return (
     <div>
       <p><Link to="/students" className="muted">← {t('common.back')}</Link></p>
-      <h1>{language === 'DE' ? 'Unterricht und Hausaufgaben' : 'Уроки и домашка'}{student ? ` · ${student.fullName}` : ''}</h1>
+      <h1>{language === 'DE' ? 'Unterricht und Hausaufgaben' : language === 'UK' ? 'Уроки й домашка' : 'Уроки и домашка'}{student ? ` · ${student.fullName}` : ''}</h1>
       {error && <div className="banner banner--error">{error}</div>}
       {message && <div className="banner banner--success">{message}</div>}
 
       <details className="panel student-calendar-create">
-        <summary>{language === 'DE' ? 'Hausaufgabe erstellen' : 'Создать домашку'}</summary>
+        <summary>{language === 'DE' ? 'Hausaufgabe erstellen' : language === 'UK' ? 'Створити домашку' : 'Создать домашку'}</summary>
         <form className="stack" onSubmit={createHomework}>
           <div className="row" style={{ alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>
             <label className="field" style={{ margin: 0, flex: '1 1 220px' }}>
-              <span className="field__label">{language === 'DE' ? 'Erster Tag' : 'Первый день'}</span>
+              <span className="field__label">{language === 'DE' ? 'Erster Tag' : language === 'UK' ? 'Перший день' : 'Первый день'}</span>
               <input className="input" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} disabled={creating} required />
             </label>
             <label className="field" style={{ margin: 0, flex: '0 1 180px' }}>
-              <span className="field__label">{language === 'DE' ? 'Anzahl Tage' : 'На сколько дней'}</span>
+              <span className="field__label">{language === 'DE' ? 'Anzahl Tage' : language === 'UK' ? 'На скільки днів' : 'На сколько дней'}</span>
               <input className="input" type="number" min={1} max={31} value={daysCount} onChange={(e) => changeDaysCount(Number(e.target.value))} disabled={creating} required />
             </label>
           </div>
 
           <div className="panel" style={{ padding: 12, margin: 0 }}>
-            <strong>{language === 'DE' ? 'PDF für jeden Tag' : 'PDF на каждый день'}</strong>
+            <strong>{language === 'DE' ? 'PDF für jeden Tag' : language === 'UK' ? 'PDF на кожен день' : 'PDF на каждый день'}</strong>
             <p className="muted" style={{ marginTop: 6, marginBottom: 12, fontSize: 13 }}>
               {language === 'DE'
                 ? 'Jede Zeile gehört zu einem Datum. Dateien können ersetzt, gelöscht oder nach oben/unten verschoben werden.'
-                : 'Каждая строка привязана к своей дате. Файл можно заменить, удалить или передвинуть выше/ниже на другую дату.'}
+                : language === 'UK' ? 'Кожен рядок прив’язаний до своєї дати. Файл можна замінити, видалити або пересунути вище/нижче на іншу дату.' : 'Каждая строка привязана к своей дате. Файл можно заменить, удалить или передвинуть выше/ниже на другую дату.'}
             </p>
             <div className="panel" style={{ padding: 12, margin: '0 0 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
               <div style={{ flex: '1 1 360px' }}>
-                <strong>{language === 'DE' ? 'Mehrere Tage schnell ausfüllen' : 'Быстро заполнить несколько дней'}</strong>
+                <strong>{language === 'DE' ? 'Mehrere Tage schnell ausfüllen' : language === 'UK' ? 'Швидко заповнити кілька днів' : 'Быстро заполнить несколько дней'}</strong>
                 <p className="muted" style={{ margin: '5px 0 0', fontSize: 13 }}>
                   {language === 'DE'
                     ? 'Wähle mehrere PDFs in Google Drive in der gewünschten Reihenfolge. Die Reihenfolge wird Tag 1, Tag 2 usw. zugeordnet.'
-                    : 'Выберите несколько PDF в Google Drive в нужном порядке. Первый файл станет Днём 1, второй — Днём 2 и так далее.'}
+                    : language === 'UK' ? 'Виберіть кілька PDF у Google Drive в потрібному порядку. Перший файл стане Днем 1, другий Днем 2 і так далі.' : 'Выберите несколько PDF в Google Drive в нужном порядке. Первый файл станет Днём 1, второй — Днём 2 и так далее.'}
                 </p>
               </div>
-              <GoogleDriveMultiPdfPicker disabled={creating} maxFiles={31} buttonLabel={language === 'DE' ? 'Mehrere PDFs aus Google Drive' : 'Выбрать несколько PDF из Google Drive'} onSelect={applyPdfBatch} />
+              <GoogleDriveMultiPdfPicker disabled={creating} maxFiles={31} buttonLabel={language === 'DE' ? 'Mehrere PDFs aus Google Drive' : language === 'UK' ? 'Вибрати кілька PDF з Google Drive' : 'Выбрать несколько PDF из Google Drive'} onSelect={applyPdfBatch} />
             </div>
 
             <div style={{ display: 'grid', gap: 12 }}>
@@ -251,24 +251,24 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
                 return (
                   <div key={`${date}-${index}`} className="panel" style={{ padding: 12, margin: 0, border: '1px solid var(--border-color, var(--teacher-border, #ddd))' }}>
                     <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                      <div><strong>{language === 'DE' ? `Tag ${index + 1}` : `День ${index + 1}`}</strong><div className="muted">{formatDate(date, language)}</div></div>
+                      <div><strong>{language === 'DE' ? `Tag ${index + 1}` : language === 'UK' ? `День ${index + 1}` : `День ${index + 1}`}</strong><div className="muted">{formatDate(date, language)}</div></div>
                       {file && (
                         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                          <button type="button" className="btn btn--secondary" disabled={creating || index === 0} onClick={() => movePdf(index, -1)} title={language === 'DE' ? 'Eine Position nach oben' : 'Перенести на предыдущую дату'}>↑</button>
-                          <button type="button" className="btn btn--secondary" disabled={creating || index === daysCount - 1} onClick={() => movePdf(index, 1)} title={language === 'DE' ? 'Eine Position nach unten' : 'Перенести на следующую дату'}>↓</button>
-                          <button type="button" className="btn btn--danger" disabled={creating} onClick={() => removePdf(index)}>{language === 'DE' ? 'Löschen' : 'Удалить'}</button>
+                          <button type="button" className="btn btn--secondary" disabled={creating || index === 0} onClick={() => movePdf(index, -1)} title={language === 'DE' ? 'Eine Position nach oben' : language === 'UK' ? 'Перенести на попередню дату' : 'Перенести на предыдущую дату'}>↑</button>
+                          <button type="button" className="btn btn--secondary" disabled={creating || index === daysCount - 1} onClick={() => movePdf(index, 1)} title={language === 'DE' ? 'Eine Position nach unten' : language === 'UK' ? 'Перенести на наступну дату' : 'Перенести на следующую дату'}>↓</button>
+                          <button type="button" className="btn btn--danger" disabled={creating} onClick={() => removePdf(index)}>{language === 'DE' ? 'Löschen' : language === 'UK' ? 'Видалити' : 'Удалить'}</button>
                         </div>
                       )}
                     </div>
                     <div className="row" style={{ alignItems: 'end', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
                       <label className="field" style={{ margin: 0, flex: '1 1 360px' }}>
-                        <span className="field__label">{file ? (language === 'DE' ? 'PDF vom Computer ersetzen' : 'Заменить PDF с компьютера') : (language === 'DE' ? 'PDF vom Computer auswählen' : 'Выбрать PDF с компьютера')}</span>
+                        <span className="field__label">{file ? (language === 'DE' ? 'PDF vom Computer ersetzen' : language === 'UK' ? 'Замінити PDF з комп’ютера' : 'Заменить PDF с компьютера') : (language === 'DE' ? 'PDF vom Computer auswählen' : language === 'UK' ? 'Вибрати PDF з комп’ютера' : 'Выбрать PDF с компьютера')}</span>
                         <input id={`homework-pdf-${index}`} className="input" type="file" accept="application/pdf,.pdf" disabled={creating} onChange={(event) => setPdfForDay(index, event.target.files?.[0] ?? null)} />
                       </label>
                       <div style={{ paddingBottom: 1 }}><GoogleDrivePdfPicker disabled={creating} onSelect={(driveFile) => setPdfForDay(index, driveFile)} /></div>
                     </div>
                     <div style={{ marginTop: 8, overflowWrap: 'anywhere' }}>
-                      {file ? <span><strong>{file.name}</strong> <span className="pill pill--learned">PDF ✓</span></span> : <span className="muted">{language === 'DE' ? 'Noch keine Datei' : 'Файл пока не выбран'}</span>}
+                      {file ? <span><strong>{file.name}</strong> <span className="pill pill--learned">PDF ✓</span></span> : <span className="muted">{language === 'DE' ? 'Noch keine Datei' : language === 'UK' ? 'Файл ще не вибрано' : 'Файл пока не выбран'}</span>}
                     </div>
                   </div>
                 );
@@ -276,14 +276,14 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
             </div>
           </div>
 
-          {!allFilesSelected && <div className="banner banner--info">{language === 'DE' ? `Bitte für alle ${daysCount} Tage eine PDF vom Computer oder aus Google Drive auswählen.` : `Нужно выбрать PDF для каждого из ${daysCount} дней — с компьютера или из Google Drive.`}</div>}
+          {!allFilesSelected && <div className="banner banner--info">{language === 'DE' ? `Bitte für alle ${daysCount} Tage eine PDF vom Computer oder aus Google Drive auswählen.` : language === 'UK' ? `Потрібно вибрати PDF для кожного з днів (${daysCount}): з комп'ютера або з Google Drive.` : `Нужно выбрать PDF для каждого из ${daysCount} дней — с компьютера или из Google Drive.`}</div>}
           <button className="btn" type="submit" disabled={!allFilesSelected || creating} style={{ minWidth: 220, alignSelf: 'flex-start' }}>
-            {creating ? (language === 'DE' ? 'Wird erstellt…' : 'Создаём домашки…') : (language === 'DE' ? `${daysCount} Hausaufgaben erstellen` : `Создать на ${daysCount} дн.`)}
+            {creating ? (language === 'DE' ? 'Wird erstellt…' : language === 'UK' ? 'Створюємо домашки…' : 'Создаём домашки…') : (language === 'DE' ? `${daysCount} Hausaufgaben erstellen` : language === 'UK' ? `Створити на ${daysCount} дн.` : `Создать на ${daysCount} дн.`)}
           </button>
         </form>
       </details>
 
-      <h2>{language === 'DE' ? 'Kalender' : 'Календарь занятий и домашки'}</h2>
+      <h2>{language === 'DE' ? 'Kalender' : language === 'UK' ? 'Календар занять і домашок' : 'Календарь занятий и домашки'}</h2>
       {loading ? <p className="muted">{t('common.loading')}</p> : (
         <HomeworkHistoryCalendar key={studentId} homeworks={worksheetHomeworks} language={language}
           lessons={calendarLessons} lessonsLoading={lessonsLoading} lessonsError={lessonsError}
@@ -296,10 +296,10 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
                 <span className="homework-history-date">{formatDate(homework.startDate, language)}</span>
                 <Link className="homework-history-file" to={`${detailUrl}?section=preview`}>
                   <strong className="homework-history-name">
-                    {homework.worksheetFilename ?? (language === 'DE' ? 'PDF-Hausaufgabe' : 'Домашка в PDF')}
+                    {homework.worksheetFilename ?? (language === 'DE' ? 'PDF-Hausaufgabe' : language === 'UK' ? 'Домашка в PDF' : 'Домашка в PDF')}
                   </strong>
                   {homework.worksheetPageCount && (
-                    <span className="muted homework-history-pages"> · {homework.worksheetPageCount} {language === 'DE' ? 'Seiten' : 'стр.'}</span>
+                    <span className="muted homework-history-pages"> · {homework.worksheetPageCount} {language === 'DE' ? 'Seiten' : language === 'UK' ? 'стор.' : 'стр.'}</span>
                   )}
                 </Link>
                 <span className={`pill homework-history-status homework-history-status--${status.toLowerCase()}`}>
@@ -307,8 +307,8 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
                 </span>
                 <div className="homework-history-actions" ref={menuOpen ? menuRef : undefined}>
                   <button type="button" className="homework-history-menu-button"
-                    aria-label={language === 'DE' ? `Aktionen für Hausaufgabe vom ${formatDate(homework.startDate, language)}` : `Действия с домашкой за ${formatDate(homework.startDate, language)}`}
-                    title={language === 'DE' ? 'Hausaufgaben-Aktionen' : 'Действия с домашкой'}
+                    aria-label={language === 'DE' ? `Aktionen für Hausaufgabe vom ${formatDate(homework.startDate, language)}` : language === 'UK' ? `Дії з домашкою за ${formatDate(homework.startDate, language)}` : `Действия с домашкой за ${formatDate(homework.startDate, language)}`}
+                    title={language === 'DE' ? 'Hausaufgaben-Aktionen' : language === 'UK' ? 'Дії з домашкою' : 'Действия с домашкой'}
                     aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuOpen ? `homework-actions-${homework.id}` : undefined}
                     onClick={() => setOpenMenuId(current => current === homework.id ? null : homework.id)}>
                     <span aria-hidden="true">•••</span>
@@ -316,14 +316,14 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
                   {menuOpen && (
                     <div className="homework-history-menu" id={`homework-actions-${homework.id}`} role="menu">
                       <Link role="menuitem" to={`${detailUrl}?section=preview`} onClick={() => setOpenMenuId(null)}>
-                        {language === 'DE' ? 'Ansehen' : 'Посмотреть'}
+                        {language === 'DE' ? 'Ansehen' : language === 'UK' ? 'Переглянути' : 'Посмотреть'}
                       </Link>
                       <Link role="menuitem" to={`${detailUrl}?section=edit`} onClick={() => setOpenMenuId(null)}>
-                        {language === 'DE' ? 'Bearbeiten' : 'Редактировать'}
+                        {language === 'DE' ? 'Bearbeiten' : language === 'UK' ? 'Редагувати' : 'Редактировать'}
                       </Link>
                       <button role="menuitem" type="button" className="homework-history-delete-action"
                         onClick={() => { setOpenMenuId(null); setPendingDelete(homework); }}>
-                        {language === 'DE' ? 'Löschen' : 'Удалить'}
+                        {language === 'DE' ? 'Löschen' : language === 'UK' ? 'Видалити' : 'Удалить'}
                       </button>
                     </div>
                   )}
@@ -340,21 +340,21 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
           }}>
           <section className="panel homework-history-dialog" role="alertdialog" aria-modal="true"
             aria-labelledby="homework-delete-title" aria-describedby="homework-delete-description">
-            <h2 id="homework-delete-title">{language === 'DE' ? 'Hausaufgabe löschen?' : 'Удалить домашнее задание?'}</h2>
+            <h2 id="homework-delete-title">{language === 'DE' ? 'Hausaufgabe löschen?' : language === 'UK' ? 'Видалити домашнє завдання?' : 'Удалить домашнее задание?'}</h2>
             <p id="homework-delete-description">
               {language === 'DE'
                 ? `Die Hausaufgabe vom ${formatDate(pendingDelete.startDate, language)} wird dauerhaft gelöscht. Auch eine bereits abgegebene Lösung kann verloren gehen.`
-                : `Домашка за ${formatDate(pendingDelete.startDate, language)} будет удалена без возможности восстановления. Если ученик уже сдал работу, его ответ тоже будет удалён.`}
+                : language === 'UK' ? `Домашку за ${formatDate(pendingDelete.startDate, language)} буде видалено без можливості відновлення. Якщо учень уже здав роботу, його відповідь теж буде видалено.` : `Домашка за ${formatDate(pendingDelete.startDate, language)} будет удалена без возможности восстановления. Если ученик уже сдал работу, его ответ тоже будет удалён.`}
             </p>
             <p className="muted homework-history-delete-name">{pendingDelete.worksheetFilename}</p>
             <div className="homework-history-dialog-actions">
               <button type="button" className="btn btn--secondary" autoFocus disabled={deleting}
                 onClick={() => setPendingDelete(null)}>
-                {language === 'DE' ? 'Abbrechen' : 'Отмена'}
+                {language === 'DE' ? 'Abbrechen' : language === 'UK' ? 'Скасувати' : 'Отмена'}
               </button>
               <button type="button" className="btn homework-history-delete-confirm" disabled={deleting}
                 onClick={() => { void deleteHomework(); }}>
-                {deleting ? (language === 'DE' ? 'Wird gelöscht…' : 'Удаляем…') : (language === 'DE' ? 'Endgültig löschen' : 'Удалить')}
+                {deleting ? (language === 'DE' ? 'Wird gelöscht…' : language === 'UK' ? 'Видаляємо…' : 'Удаляем…') : (language === 'DE' ? 'Endgültig löschen' : language === 'UK' ? 'Видалити' : 'Удалить')}
               </button>
             </div>
           </section>

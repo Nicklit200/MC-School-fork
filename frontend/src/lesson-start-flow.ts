@@ -55,7 +55,7 @@ function hidePreparationButtons() {
   const buttons = document.querySelectorAll<HTMLButtonElement>('.teacher-lessons-page button.btn--secondary');
   buttons.forEach((button) => {
     const label = button.textContent?.trim() ?? '';
-    if (label === 'Подготовка' || label === 'Vorbereitung' || label === 'Скрыть детали' || label === 'Details schließen') {
+    if (label === 'Подготовка' || label === 'Vorbereitung' || label === 'Скрыть детали' || label === 'Details schließen' || label === 'Підготовка' || label === 'Сховати деталі') {
       button.style.display = 'none';
     }
   });
@@ -68,7 +68,7 @@ function enhanceLessonDetailButton() {
   if (!meetAnchor) return;
 
   const language = currentLanguage();
-  const label = language === 'DE' ? 'Unterricht starten' : 'Начать урок';
+  const label = language === 'DE' ? 'Unterricht starten' : language === 'UK' ? 'Почати урок' : 'Начать урок';
   if (meetAnchor.textContent?.trim() !== label) meetAnchor.textContent = label;
   meetAnchor.setAttribute(DETAIL_START_ATTRIBUTE, '1');
   const lessonId = currentLessonEventId();
@@ -80,7 +80,7 @@ function enhanceLessonDetailButton() {
 function showSonioxReminder(meetUrl: string) {
   activeModal?.remove();
   const language = currentLanguage();
-  const title = document.querySelector('h1')?.textContent?.trim() || (language === 'DE' ? 'Unterricht' : 'Урок');
+  const title = document.querySelector('h1')?.textContent?.trim() || (language === 'DE' ? 'Unterricht' : language === 'UK' ? 'Урок' : 'Урок');
 
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.55);display:grid;place-items:center;padding:20px;';
@@ -91,13 +91,13 @@ function showSonioxReminder(meetUrl: string) {
 
   const heading = document.createElement('div');
   heading.style.cssText = 'font-size:28px;font-weight:900;margin-bottom:10px;';
-  heading.textContent = language === 'DE' ? 'Soniox einschalten' : 'Включи Soniox';
+  heading.textContent = language === 'DE' ? 'Soniox einschalten' : language === 'UK' ? 'Увімкни Soniox' : 'Включи Soniox';
 
   const description = document.createElement('div');
   description.style.cssText = 'font-size:17px;line-height:1.5;margin-bottom:20px;';
   description.textContent = language === 'DE'
     ? 'Starte jetzt die Soniox-Aufnahme. Erst danach öffnen wir Google Meet.'
-    : 'Сначала запусти запись Soniox. Только после этого открывай Google Meet.';
+    : language === 'UK' ? 'Спочатку запусти запис Soniox. Лише після цього відкривай Google Meet.' : 'Сначала запусти запись Soniox. Только после этого открывай Google Meet.';
 
   const lessonTitle = document.createElement('div');
   lessonTitle.style.cssText = 'font-weight:800;margin-bottom:18px;';
@@ -111,7 +111,7 @@ function showSonioxReminder(meetUrl: string) {
   startButton.className = 'btn';
   startButton.type = 'button';
   startButton.style.cssText = 'width:100%;min-height:52px;font-size:16px;';
-  startButton.textContent = language === 'DE' ? 'Soniox läuft — Google Meet öffnen' : 'Soniox включён — открыть Google Meet';
+  startButton.textContent = language === 'DE' ? 'Soniox läuft — Google Meet öffnen' : language === 'UK' ? 'Soniox увімкнено: відкрити Google Meet' : 'Soniox включён — открыть Google Meet';
   startButton.addEventListener('click', async () => {
     startButton.disabled = true;
     try {
@@ -126,7 +126,7 @@ function showSonioxReminder(meetUrl: string) {
   cancelButton.className = 'btn btn--ghost';
   cancelButton.type = 'button';
   cancelButton.style.width = '100%';
-  cancelButton.textContent = language === 'DE' ? 'Abbrechen' : 'Отмена';
+  cancelButton.textContent = language === 'DE' ? 'Abbrechen' : language === 'UK' ? 'Скасувати' : 'Отмена';
   cancelButton.addEventListener('click', closeModal);
 
   actions.append(startButton, cancelButton);
@@ -195,7 +195,8 @@ function isLessonDetailPath() {
 }
 
 function currentLanguage(): 'DE' | 'RU' | 'UK' {
-  return localStorage.getItem('language') === 'DE' ? 'DE' : 'RU';
+  const stored = localStorage.getItem('language');
+  return stored === 'DE' ? 'DE' : stored === 'UK' ? 'UK' : 'RU';
 }
 
 async function prepareBrowserNotifications() {

@@ -42,6 +42,8 @@ export function resolveCalendarLessonStatus(lesson: StudentCalendarLesson, now =
 export function calendarLessonStatusText(status: CalendarLessonStatus, language: Language): string {
   const labels: Record<CalendarLessonStatus, string> = language === 'DE'
     ? { COMPLETED: 'Unterricht fand statt', LIVE: 'Unterricht läuft', UPCOMING: 'Unterricht geplant', PAST: 'Durchführung nicht bestätigt', CANCELLED: 'Unterricht abgesagt' }
+    : language === 'UK'
+    ? { COMPLETED: 'Урок проведено', LIVE: 'Урок триває', UPCOMING: 'Урок заплановано', PAST: 'Проведення не підтверджено', CANCELLED: 'Урок скасовано' }
     : { COMPLETED: 'Урок проведён', LIVE: 'Урок идёт', UPCOMING: 'Урок запланирован', PAST: 'Проведение не подтверждено', CANCELLED: 'Урок отменён' };
   return labels[status];
 }

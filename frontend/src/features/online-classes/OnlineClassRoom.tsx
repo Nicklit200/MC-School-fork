@@ -707,13 +707,13 @@ function RoomBody({
     if (connection.host && boardId !== SHARED_BOARD_ID && window.matchMedia?.('(max-width: 900px)').matches) setVideosOpen(false);
   };
   const audioStudentName = students.find(student => student.userId === audioFocus.focus?.studentId)?.displayName
-    ?? (language === 'DE' ? 'Schüler' : 'ученик');
+    ?? (language === 'DE' ? 'Schüler' : language === 'UK' ? 'учень' : 'ученик');
 
   const fileAction = connection.host ? <>
     <button type="button" role="menuitem" tabIndex={-1} className="board-toolbar__action"
       disabled={materialBusy} onClick={() => materialInput.current?.click()}>
       <BoardToolbarIcon name="file" />{materialBusy ? 'Загрузка…'
-        : language === 'DE' ? 'Gemeinsames Dokument für alle hinzufügen' : 'Добавить общий документ для всех'}
+        : language === 'DE' ? 'Gemeinsames Dokument für alle hinzufügen' : language === 'UK' ? 'Додати спільний документ для всіх' : 'Добавить общий документ для всех'}
     </button>
     {personalUploadStudent && <button type="button" role="menuitem" tabIndex={-1} className="board-toolbar__action"
       disabled={materialBusy} onClick={() => {
@@ -722,7 +722,9 @@ function RoomBody({
       }}>
       <BoardToolbarIcon name="file" />{language === 'DE'
         ? (personalUploadStudentName ? `Arbeitsblatt für ${personalUploadStudentName} hochladen` : 'Arbeitsblatt für Schüler hochladen')
-        : (personalUploadStudentName ? `Загрузить лист для ${personalUploadStudentName}` : 'Загрузить лист ученику')}
+        : language === 'UK'
+          ? (personalUploadStudentName ? `Завантажити аркуш для ${personalUploadStudentName}` : 'Завантажити аркуш учню')
+          : (personalUploadStudentName ? `Загрузить лист для ${personalUploadStudentName}` : 'Загрузить лист ученику')}
     </button>}
   </> : undefined;
 
@@ -730,27 +732,27 @@ function RoomBody({
         <div className="online-class-room__audio-focus">
           <span role="status"
             title={lightRoom && connection.host && audioFocus.focus?.studentId && !audioFocus.focus.announceAll && !audioFocus.busy
-              ? (language === 'DE' ? `Sie sprechen mit ${audioStudentName}. Sie hören alle.` : `Вас слышит ${audioStudentName}. Вы слышите всех.`) : undefined}>
-            {audioFocus.busy ? (language === 'DE' ? 'Audio wird umgeschaltet' : 'Переключаем звук')
+              ? (language === 'DE' ? `Sie sprechen mit ${audioStudentName}. Sie hören alle.` : language === 'UK' ? `Вас чує ${audioStudentName}. Ви чуєте всіх.` : `Вас слышит ${audioStudentName}. Вы слышите всех.`) : undefined}>
+            {audioFocus.busy ? (language === 'DE' ? 'Audio wird umgeschaltet' : language === 'UK' ? 'Перемикаємо звук' : 'Переключаем звук')
             : connection.host ? (audioFocus.focus?.studentId && !audioFocus.focus.announceAll
-              ? lightRoom ? (language === 'DE' ? `Hört Sie: ${audioStudentName}` : `Слышит: ${audioStudentName}`)
-              : (language === 'DE' ? `Sie sprechen mit ${audioStudentName}. Sie hören alle.` : `Вас слышит ${audioStudentName}. Вы слышите всех.`)
-              : (language === 'DE' ? 'Die ganze Gruppe hört Sie' : 'Вас слышит вся группа'))
-              : audioFocus.focus?.announceAll ? (language === 'DE' ? 'Der Lehrer spricht mit allen' : 'Учитель обращается ко всем')
+              ? lightRoom ? (language === 'DE' ? `Hört Sie: ${audioStudentName}` : language === 'UK' ? `Чує: ${audioStudentName}` : `Слышит: ${audioStudentName}`)
+              : (language === 'DE' ? `Sie sprechen mit ${audioStudentName}. Sie hören alle.` : language === 'UK' ? `Вас чує ${audioStudentName}. Ви чуєте всіх.` : `Вас слышит ${audioStudentName}. Вы слышите всех.`)
+              : (language === 'DE' ? 'Die ganze Gruppe hört Sie' : language === 'UK' ? 'Вас чує вся група' : 'Вас слышит вся группа'))
+              : audioFocus.focus?.announceAll ? (language === 'DE' ? 'Der Lehrer spricht mit allen' : language === 'UK' ? 'Вчитель звертається до всіх' : 'Учитель обращается ко всем')
               : audioFocus.focus?.studentId ? (audioFocus.focus.studentId === currentUserId
-                ? (language === 'DE' ? 'Gespräch mit dem Lehrer' : 'Разговор с учителем')
-                : (language === 'DE' ? 'Selbstständige Arbeit. Sie hören Ihre Mitschüler.' : 'Самостоятельная работа. Вы слышите друг друга.'))
-              : (language === 'DE' ? 'Gemeinsames Gespräch' : 'Общий разговор')}</span>
+                ? (language === 'DE' ? 'Gespräch mit dem Lehrer' : language === 'UK' ? 'Розмова з учителем' : 'Разговор с учителем')
+                : (language === 'DE' ? 'Selbstständige Arbeit. Sie hören Ihre Mitschüler.' : language === 'UK' ? 'Самостійна робота. Ви чуєте одне одного.' : 'Самостоятельная работа. Вы слышите друг друга.'))
+              : (language === 'DE' ? 'Gemeinsames Gespräch' : language === 'UK' ? 'Спільна розмова' : 'Общий разговор')}</span>
           {connection.host && audioFocus.focus?.studentId && <button type="button" disabled={audioFocus.busy}
             aria-pressed={audioFocus.focus.announceAll}
             onClick={() => audioFocus.change(audioFocus.focus!.studentId, !audioFocus.focus!.announceAll)}>
-            {audioFocus.focus.announceAll ? (language === 'DE' ? 'Zurück zum Schüler' : 'Вернуться к ученику')
-              : (language === 'DE' ? 'An alle sprechen' : 'Сказать всем')}
+            {audioFocus.focus.announceAll ? (language === 'DE' ? 'Zurück zum Schüler' : language === 'UK' ? 'Повернутися до учня' : 'Вернуться к ученику')
+              : (language === 'DE' ? 'An alle sprechen' : language === 'UK' ? 'Сказати всім' : 'Сказать всем')}
           </button>}
           {audioFocus.error && <span role="alert">
-            {language === 'DE' ? 'Audio konnte nicht umgeschaltet werden.' : 'Не удалось переключить звук.'}
+            {language === 'DE' ? 'Audio konnte nicht umgeschaltet werden.' : language === 'UK' ? 'Не вдалося перемкнути звук.' : 'Не удалось переключить звук.'}
             {connection.host && <button type="button" disabled={audioFocus.busy} onClick={() => audioFocus.change(null)}>
-              {language === 'DE' ? 'Gemeinsames Audio wiederherstellen' : 'Включить общий звук'}
+              {language === 'DE' ? 'Gemeinsames Audio wiederherstellen' : language === 'UK' ? 'Увімкнути спільний звук' : 'Включить общий звук'}
             </button>}
           </span>}
         </div>
@@ -767,15 +769,15 @@ function RoomBody({
         {materialError && <span role="alert" style={{ color: '#dc2626' }}>{materialError}</span>}
         {inkRecoveryError && <div role="alert" className="online-class-room__archive-notice online-class-room__archive-notice--error">
           <span>{language === 'DE' ? 'Notizen konnten noch nicht gespeichert werden. Bitte erneut versuchen.'
-            : 'Записи на доске ещё не сохранены. Повторите сохранение.'}</span>
+            : language === 'UK' ? 'Записи на дошці ще не збережено. Повторіть збереження.' : 'Записи на доске ещё не сохранены. Повторите сохранение.'}</span>
           <button type="button" disabled={inkRecoveryBusy} onClick={() => void recoverInk()}>
-            {language === 'DE' ? 'Notizen erneut speichern' : 'Повторить сохранение записей'}
+            {language === 'DE' ? 'Notizen erneut speichern' : language === 'UK' ? 'Повторити збереження записів' : 'Повторить сохранение записей'}
           </button>
         </div>}
         {archiveNotice && <div className="online-class-room__archive-notice">
           <span role={archiveError ? 'alert' : 'status'} style={{color:archiveError?'#dc2626':undefined}}>{archiveNotice}</span>
 {!archiving && !exitPending && <button type="button" onClick={() => setArchiveNotice(null)}
-            aria-label={language === 'DE' ? 'Speicherhinweis schließen' : 'Закрыть уведомление о сохранении'}>×</button>}
+            aria-label={language === 'DE' ? 'Speicherhinweis schließen' : language === 'UK' ? 'Закрити сповіщення про збереження' : 'Закрыть уведомление о сохранении'}>×</button>}
         </div>}
         <RecordingControls
           classId={classId}
@@ -839,7 +841,7 @@ function RoomBody({
                 ? { currentWorkbookPage: (teacherPages[activeBoard] ?? studentPages[activeBoard]) + 1 } : {}),
             }} />
             {!lightRoom && <AnswersPanelResizer storageKey={`kolin:${currentUserId}`} videosOpen={videosOpen} side="right" panelId="kolin-panel"
-              defaultWidth={360} label={language === 'DE' ? 'Breite von Kolyn ändern' : 'Изменить ширину Kolyn'} />}
+              defaultWidth={360} label={language === 'DE' ? 'Breite von Kolyn ändern' : language === 'UK' ? 'Змінити ширину Kolyn' : 'Изменить ширину Kolyn'} />}
           </>)}
         <div className="online-class-room__main" aria-busy={boardsFrozen}
           ref={element => { if (element) element.inert = boardsFrozen; }}>
@@ -954,15 +956,15 @@ function RoomBody({
           {eventId && !connection.host && <aside
             id="classroom-notebook"
             className="online-class-room__notebook-settings"
-            aria-label={language === 'DE' ? 'Hefteinstellungen' : 'Настройки тетради'}
+            aria-label={language === 'DE' ? 'Hefteinstellungen' : language === 'UK' ? 'Налаштування зошита' : 'Настройки тетради'}
             hidden={!notebookSettingsOpen}
             ref={element => element?.toggleAttribute('inert', !notebookSettingsOpen)}
           >
             <div className="online-class-room__notebook-settings-heading">
-              <strong>{language === 'DE' ? 'Hefteinstellungen' : 'Настройки тетради'}</strong>
+              <strong>{language === 'DE' ? 'Hefteinstellungen' : language === 'UK' ? 'Налаштування зошита' : 'Настройки тетради'}</strong>
               <button type="button" onClick={closeNotebookSettings}
-                aria-label={language === 'DE' ? 'Hefteinstellungen schließen' : 'Закрыть настройки тетради'}>
-                {language === 'DE' ? 'Schließen' : 'Закрыть'}
+                aria-label={language === 'DE' ? 'Hefteinstellungen schließen' : language === 'UK' ? 'Закрити налаштування зошита' : 'Закрыть настройки тетради'}>
+                {language === 'DE' ? 'Schließen' : language === 'UK' ? 'Закрити' : 'Закрыть'}
               </button>
             </div>
             <NotebookCameraPanel
@@ -977,7 +979,7 @@ function RoomBody({
               settingsOpen={notebookSettingsOpen}
               onBoardVideoChange={receiveNotebookVideo}
               onClose={closeNotebookSettings}
-              closeLabel={language === 'DE' ? 'Schließen' : 'Закрыть настройки'}
+              closeLabel={language === 'DE' ? 'Schließen' : language === 'UK' ? 'Закрити налаштування' : 'Закрыть настройки'}
             />
           </aside>}
 
@@ -1005,7 +1007,7 @@ function RoomBody({
       <CaptionsPanel enabled={transcriptionState === 'ACTIVE'} />
       <StartAudio className="classroom-start-audio" label={language === 'DE'
         ? 'Tippen, um den Ton einzuschalten'
-        : 'Нажмите, чтобы включить звук'} />
+        : language === 'UK' ? 'Натисніть, щоб увімкнути звук' : 'Нажмите, чтобы включить звук'} />
       <RoomAudioRenderer />
       <ConnectionStateToast />
 
@@ -1014,8 +1016,8 @@ function RoomBody({
         {/* Leave is handled by our own button. LiveKit's built-in Leave
             would look like an unexpected network disconnect here. */}
         {dictation.locked ? <span className="kolin-private-mic-lock" role="status">
-          {language === 'DE' ? 'Privater Sprachmodus – Unterrichtsmikrofon gesperrt' : 'Приватный голосовой режим: микрофон урока заблокирован'}
-        </span> : <LessonControlBar labels={LESSON_CONTROL_LABELS[language === 'DE' ? 'DE' : 'RU']} iconsOnTablet={lightRoom} />}
+          {language === 'DE' ? 'Privater Sprachmodus – Unterrichtsmikrofon gesperrt' : language === 'UK' ? 'Приватний голосовий режим: мікрофон уроку заблоковано' : 'Приватный голосовой режим: микрофон урока заблокирован'}
+        </span> : <LessonControlBar labels={LESSON_CONTROL_LABELS[language === 'DE' ? 'DE' : language === 'UK' ? 'UK' : 'RU']} iconsOnTablet={lightRoom} />}
         {!connection.host && <MicrophoneRecoveryControl />}
         <button
           type="button"
@@ -1039,7 +1041,7 @@ function RoomBody({
           <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
             <path d="m9 3 1-1h4l1 3 3 1 3-1 2 4-2 2v3l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-3L1 9l2-4 3 1 3-1z" /><circle cx="12" cy="12" r="3" />
           </svg>
-          {language === 'DE' ? 'Hefteinstellungen' : 'Настройки тетради'}
+          {language === 'DE' ? 'Hefteinstellungen' : language === 'UK' ? 'Налаштування зошита' : 'Настройки тетради'}
         </button>}
         {sharing && (
           <button type="button" onClick={() => setMainView(showScreen ? 'board' : 'screen')}>
@@ -1060,7 +1062,7 @@ function RoomBody({
             aria-expanded={endConfirmOpen}
             onClick={() => setEndConfirmOpen(open => !open)}
           >
-            {phoneScreen ? (language === 'DE' ? 'Beenden' : 'Завершить') : t('onlineClass.end')}
+            {phoneScreen ? (language === 'DE' ? 'Beenden' : language === 'UK' ? 'Завершити' : 'Завершить') : t('onlineClass.end')}
           </button>
         )}
         {/* The room asks itself: the browser's confirm() silently answers "no" in

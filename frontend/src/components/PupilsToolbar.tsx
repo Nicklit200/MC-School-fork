@@ -17,6 +17,7 @@ export function PupilsToolbar({ showInactive, onShowInactive, activeCount, inact
 }) {
   const { language } = useI18n();
   const de = language === 'DE';
+  const uk = language === 'UK';
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -31,22 +32,22 @@ export function PupilsToolbar({ showInactive, onShowInactive, activeCount, inact
 
   return <div className="teacher-students-toolbar teacher-students-oneline">
     <PupilsGroupsTabs />
-    <div className="teacher-filter-tabs" role="group" aria-label={de ? 'Status' : 'Статус'}>
-      <button type="button" aria-pressed={!showInactive} onClick={() => onShowInactive(false)}>{de ? 'Aktiv' : 'Активные'} · {activeCount}</button>
-      <button type="button" aria-pressed={showInactive} onClick={() => onShowInactive(true)}>{de ? 'Inaktiv' : 'Неактивные'} · {inactiveCount}</button>
+    <div className="teacher-filter-tabs" role="group" aria-label={de ? 'Status' : uk ? 'Статус' : 'Статус'}>
+      <button type="button" aria-pressed={!showInactive} onClick={() => onShowInactive(false)}>{de ? 'Aktiv' : uk ? 'Активні' : 'Активные'} · {activeCount}</button>
+      <button type="button" aria-pressed={showInactive} onClick={() => onShowInactive(true)}>{de ? 'Inaktiv' : uk ? 'Неактивні' : 'Неактивные'} · {inactiveCount}</button>
     </div>
     <label className="teacher-student-search"><TeacherIcon name="search" />
-      <input type="search" value={query} onChange={event => onQuery(event.target.value)} aria-label={de ? 'Suchen' : 'Поиск'}
-        placeholder={de ? 'Nach Name oder Klasse suchen' : 'Поиск по имени или классу'} />
+      <input type="search" value={query} onChange={event => onQuery(event.target.value)} aria-label={de ? 'Suchen' : uk ? 'Пошук' : 'Поиск'}
+        placeholder={de ? 'Nach Name oder Klasse suchen' : uk ? 'Пошук за ім’ям або класом' : 'Поиск по имени или классу'} />
     </label>
     <div className="pupils-add" ref={wrap}>
-      <button className="btn" type="button" aria-haspopup="menu" aria-expanded={open} aria-label={de ? 'Hinzufügen' : 'Добавить'} onClick={() => setOpen(value => !value)}>
-        +<span className="pupils-add__label">{de ? 'Hinzufügen' : 'Добавить'}</span>
+      <button className="btn" type="button" aria-haspopup="menu" aria-expanded={open} aria-label={de ? 'Hinzufügen' : uk ? 'Додати' : 'Добавить'} onClick={() => setOpen(value => !value)}>
+        +<span className="pupils-add__label">{de ? 'Hinzufügen' : uk ? 'Додати' : 'Добавить'}</span>
       </button>
       {open && <div className="pupils-add__menu" role="menu">
-        <button type="button" role="menuitem" onClick={() => add('/students')}>{de ? 'Schüler' : 'Ученика'}</button>
-        <button type="button" role="menuitem" onClick={() => add('/parents')}>{de ? 'Elternteil' : 'Родителя'}</button>
-        <button type="button" role="menuitem" onClick={() => add('/groups')}>{de ? 'Gruppe' : 'Группу'}</button>
+        <button type="button" role="menuitem" onClick={() => add('/students')}>{de ? 'Schüler' : uk ? 'Учня' : 'Ученика'}</button>
+        <button type="button" role="menuitem" onClick={() => add('/parents')}>{de ? 'Elternteil' : uk ? 'Батьків' : 'Родителя'}</button>
+        <button type="button" role="menuitem" onClick={() => add('/groups')}>{de ? 'Gruppe' : uk ? 'Групу' : 'Группу'}</button>
       </div>}
     </div>
   </div>;

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useI18n } from '../i18n/I18nContext';
 import './ios-push-install-guide.css';
 
 type Props = { de: boolean; role: 'PARENT' | 'STUDENT' | 'TEACHER' | 'ADMIN'; onDismiss: () => void };
@@ -19,6 +20,8 @@ function ShareIcon() {
  * pretend that a website can install itself or grant push permission.
  */
 export function IosPushInstallGuide({ de, role, onDismiss }: Props) {
+  const { language } = useI18n();
+  const uk = !de && language === 'UK';
   const closeRef = useRef<HTMLButtonElement>(null);
   const dismissRef = useRef(onDismiss);
   dismissRef.current = onDismiss;
@@ -58,7 +61,28 @@ export function IosPushInstallGuide({ de, role, onDismiss }: Props) {
       title: 'Mindcrafti über das neue Symbol starten',
       detail: 'Öffne die Schule vom iPhone-Home-Bildschirm. Tippe auf „Benachrichtigungen aktivieren“ und bestätige „Erlauben“.',
     },
-  ] : [
+  ] : uk ? [
+    {
+      icon: '🧭',
+      title: 'Відкрийте Mindcrafti в Safari',
+      detail: 'Якщо посилання відкрилося з WhatsApp, Instagram чи іншого застосунку, відкрийте ту саму адресу безпосередньо в Safari.',
+    },
+    {
+      icon: <ShareIcon />,
+      title: 'Натисніть «Поділитися»',
+      detail: 'Шукайте значок квадрата зі стрілкою вгору. Якщо його не видно, відкрийте меню сторінки (⋯), потім виберіть «Поділитися».',
+    },
+    {
+      icon: '＋',
+      title: 'Виберіть «На початковий екран»',
+      detail: 'Прокрутіть меню вниз. Якщо є перемикач «Відкрити як вебзастосунок», увімкніть його, потім натисніть «Додати».',
+    },
+    {
+      icon: '🔔',
+      title: 'Відкрийте Mindcrafti з нового значка',
+      detail: 'На головному екрані iPhone натисніть значок Mindcrafti. У школі виберіть «Увімкнути сповіщення», потім «Дозволити».',
+    },
+] : [
     {
       icon: '🧭',
       title: 'Откройте Mindcrafti в Safari',
@@ -89,27 +113,27 @@ export function IosPushInstallGuide({ de, role, onDismiss }: Props) {
           <div className="ios-push-guide__logo" aria-hidden="true">M</div>
           <span className="ios-push-guide__brand">Mindcrafti School</span>
           <button ref={closeRef} type="button" className="ios-push-guide__close"
-            onClick={onDismiss} aria-label={de ? 'Anleitung schließen' : 'Закрыть инструкцию'}>
+            onClick={onDismiss} aria-label={de ? 'Anleitung schließen' : uk ? 'Закрити інструкцію' : 'Закрыть инструкцию'}>
             ×
           </button>
         </div>
         <div className="ios-push-guide__content">
           <span className="ios-push-guide__eyebrow">
-            {de ? 'IPHONE · EINMALIGE EINRICHTUNG' : 'IPHONE · ПЕРВАЯ НАСТРОЙКА'}
+            {de ? 'IPHONE · EINMALIGE EINRICHTUNG' : uk ? 'IPHONE · ПЕРШЕ НАЛАШТУВАННЯ' : 'IPHONE · ПЕРВАЯ НАСТРОЙКА'}
           </span>
           <h2 id="ios-push-guide-title">
             {de ? 'Schul-Benachrichtigungen auf dem iPhone aktivieren'
-              : 'Как включить уведомления Mindcrafti на iPhone'}
+              : uk ? 'Як увімкнути сповіщення Mindcrafti на iPhone' : 'Как включить уведомления Mindcrafti на iPhone'}
           </h2>
           <p id="ios-push-guide-intro">
             {role === 'PARENT'
               ? (de ? 'Damit du Erinnerungen zur Lernarbeit deines Kindes erhältst, füge die Schule zuerst als App auf deinem Home-Bildschirm hinzu.'
-                : 'Чтобы получать напоминания о домашней работе ребёнка, сначала добавьте школу на экран iPhone.')
+                : uk ? 'Щоб отримувати нагадування про домашнє завдання дитини, спочатку додайте школу на екран iPhone.' : 'Чтобы получать напоминания о домашней работе ребёнка, сначала добавьте школу на экран iPhone.')
               : role === 'STUDENT'
                 ? (de ? 'Damit du keine Hausaufgaben verpasst, füge die Schule zuerst als App auf deinem Home-Bildschirm hinzu.'
-                    : 'Чтобы не пропускать домашку, сначала добавьте школу на главный экран iPhone.')
+                    : uk ? 'Щоб не пропускати домашку, спочатку додайте школу на головний екран iPhone.' : 'Чтобы не пропускать домашку, сначала добавьте школу на главный экран iPhone.')
                 : (de ? 'Für Warnungen über Workbook-Fehler installieren Sie Mindcrafti als App auf dem Home-Bildschirm.'
-                    : 'Чтобы получать предупреждения об ошибках генератора, добавьте Mindcrafti на главный экран iPhone.')}
+                    : uk ? 'Щоб отримувати попередження про помилки генератора, додайте Mindcrafti на головний екран iPhone.' : 'Чтобы получать предупреждения об ошибках генератора, добавьте Mindcrafti на главный экран iPhone.')}
           </p>
           <ol className="ios-push-guide__steps">
             {steps.map((step, index) => (
@@ -125,15 +149,15 @@ export function IosPushInstallGuide({ de, role, onDismiss }: Props) {
           </ol>
           <p className="ios-push-guide__hint">
             {de ? 'Die Zustimmung zu Benachrichtigungen erfolgt erst nach deinem Klick in der installierten App. Diesen Schritt kann die Schule nicht automatisch übernehmen.'
-              : 'Разрешить уведомления можно только самостоятельно. Школа не запрашивает доступ без вашего нажатия.'}
+              : uk ? 'Дозволити сповіщення можна лише самостійно. Школа не запитує доступ без вашого натискання.' : 'Разрешить уведомления можно только самостоятельно. Школа не запрашивает доступ без вашего нажатия.'}
           </p>
         </div>
         <div className="ios-push-guide__footer">
           <button type="button" className="ios-push-guide__primary" onClick={onDismiss}>
-            {de ? 'Verstanden' : 'Понятно'}
+            {de ? 'Verstanden' : uk ? 'Зрозуміло' : 'Понятно'}
           </button>
           <button type="button" className="ios-push-guide__secondary" onClick={onDismiss}>
-            {de ? 'Später erinnern' : 'Напомнить позже'}
+            {de ? 'Später erinnern' : uk ? 'Нагадати пізніше' : 'Напомнить позже'}
           </button>
         </div>
       </section>

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 const get = vi.fn();
 const save = vi.fn();
+vi.mock('../../i18n/I18nContext', () => ({ useI18n: () => ({ language: 'RU' }) }));
 vi.mock('../../api/client', () => ({ api: { monthlyPlans: { get: (...a: unknown[]) => get(...a), save: (...a: unknown[]) => save(...a) } }, request: vi.fn() }));
 
 import { LearningPlanDialog } from './LearningPlanDialog';

@@ -529,6 +529,9 @@ export function LessonDetailPage() {
               ? (modernClassroomEnabled
                 ? 'Sie können die Tafel öffnen und den Unterricht ohne Schüler vorbereiten. Ordnen Sie einen Schüler zu und öffnen Sie den Unterricht danach erneut über «Online-Unterricht starten».'
                 : 'Ordnen Sie diesem Unterricht einen Schüler zu, damit er teilnehmen kann.')
+              : language === 'UK' ? (modernClassroomEnabled
+                ? 'Можна відкрити дошку й підготувати урок без учня. Щоб підключити учня, призначте його цьому уроку і знову натисніть «Почати онлайн-урок».'
+                : 'Щоб підключити учня, призначте його цьому уроку')
               : (modernClassroomEnabled
                 ? 'Можно открыть доску и подготовить урок без ученика. Для подключения ученика назначьте его этому уроку и снова нажмите «Начать онлайн-урок».'
                 : 'Для подключения ученика назначьте его этому уроку')}</p>

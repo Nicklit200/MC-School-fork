@@ -188,22 +188,22 @@ export function StudentLessonsCalendarPage() {
     return <article className="panel student-lesson" key={lesson.eventId}>
       <div className="student-lesson__time"><strong>{formatStartTime(lesson.startsAt, language)}</strong><small>{formatLessonTime(lesson.startsAt, lesson.endsAt, language)}</small></div>
       <div className="student-lesson__body"><h3>{lesson.title}</h3>
-        {lesson.groupName && <p>{language === 'DE' ? 'Gruppe' : 'Группа'}: {lesson.groupName}</p>}
+        {lesson.groupName && <p>{language === 'DE' ? 'Gruppe' : language === 'UK' ? 'Група' : 'Группа'}: {lesson.groupName}</p>}
       </div>
       <div className="student-lesson__actions">
         <button type="button" className="btn btn--secondary" disabled={!lesson.hasSharedDocument || openingDocumentId === lesson.eventId} onClick={() => void openSharedDocument(lesson)}>
-          {openingDocumentId === lesson.eventId ? (language === 'DE' ? 'Dokument wird geöffnet…' : 'Открываем документ…')
-            : lesson.hasSharedDocument ? (language === 'DE' ? 'Gemeinsames Dokument' : 'Общий документ')
-              : (language === 'DE' ? 'Dokument noch nicht bereit' : 'Документ ещё не готов')}
+          {openingDocumentId === lesson.eventId ? (language === 'DE' ? 'Dokument wird geöffnet…' : language === 'UK' ? 'Відкриваємо документ…' : 'Открываем документ…')
+            : lesson.hasSharedDocument ? (language === 'DE' ? 'Gemeinsames Dokument' : language === 'UK' ? 'Спільний документ' : 'Общий документ')
+              : (language === 'DE' ? 'Dokument noch nicht bereit' : language === 'UK' ? 'Документ ще не готовий' : 'Документ ещё не готов')}
         </button>
         {onlineClassesAvailable && !onlineError && <LessonEntryAction room={room} startsAt={lesson.startsAt} language={language} now={now} />}
-        <Link className="btn btn--secondary" to={`/lesson-notebook/${encodeURIComponent(lesson.eventId)}`}>{language === 'DE' ? 'Heftkamera' : 'Камера тетради'}</Link>
+        <Link className="btn btn--secondary" to={`/lesson-notebook/${encodeURIComponent(lesson.eventId)}`}>{language === 'DE' ? 'Heftkamera' : language === 'UK' ? 'Камера зошита' : 'Камера тетради'}</Link>
         {lesson.meetUrl ? <a className="btn" href={lesson.meetUrl} target="_blank" rel="noreferrer">
-          {ended ? (language === 'DE' ? 'Meet-Link öffnen' : 'Открыть ссылку урока')
-            : started ? (language === 'DE' ? 'Jetzt beitreten' : 'Подключиться сейчас')
-              : (language === 'DE' ? 'Zum Unterricht' : 'Подключиться к уроку')}
+          {ended ? (language === 'DE' ? 'Meet-Link öffnen' : language === 'UK' ? 'Відкрити посилання на урок' : 'Открыть ссылку урока')
+            : started ? (language === 'DE' ? 'Jetzt beitreten' : language === 'UK' ? 'Приєднатися зараз' : 'Подключиться сейчас')
+              : (language === 'DE' ? 'Zum Unterricht' : language === 'UK' ? 'Приєднатися до уроку' : 'Подключиться к уроку')}
         </a> : !onlineClassesAvailable && !room
-          ? <button className="btn" type="button" disabled>{language === 'DE' ? 'Meet-Link noch nicht bereit' : 'Ссылка на урок ещё не готова'}</button>
+          ? <button className="btn" type="button" disabled>{language === 'DE' ? 'Meet-Link noch nicht bereit' : language === 'UK' ? 'Посилання на урок ще не готове' : 'Ссылка на урок ещё не готова'}</button>
           : null}
       </div>
     </article>;
@@ -215,22 +215,22 @@ export function StudentLessonsCalendarPage() {
 
   return <div className="student-calendar">
     <div className="student-calendar__heading"><div>
-      <h1>{language === 'DE' ? 'Mein Unterricht' : 'Мои уроки'}</h1>
-      <p>{viewMode === 'week' ? (language === 'DE' ? 'Wähle einen Tag in den nächsten 7 Tagen.' : 'Выбери день на ближайшей неделе.') : (language === 'DE' ? 'Monatsübersicht: Unterrichtstage sind orange markiert.' : 'Календарь на месяц: дни с уроками отмечены оранжевым.')}</p>
-    </div><div className="student-calendar__toggle" role="group" aria-label={language === 'DE' ? 'Kalenderansicht' : 'Вид расписания'}>
-      <button type="button" onClick={() => setViewMode('week')} aria-pressed={viewMode === 'week'}>{language === 'DE' ? 'Woche' : 'Неделя'}</button>
-      <button type="button" onClick={() => setViewMode('month')} aria-pressed={viewMode === 'month'}>{language === 'DE' ? 'Monat' : 'Месяц'}</button>
+      <h1>{language === 'DE' ? 'Mein Unterricht' : language === 'UK' ? 'Мої уроки' : 'Мои уроки'}</h1>
+      <p>{viewMode === 'week' ? (language === 'DE' ? 'Wähle einen Tag in den nächsten 7 Tagen.' : language === 'UK' ? 'Обери день найближчого тижня.' : 'Выбери день на ближайшей неделе.') : (language === 'DE' ? 'Monatsübersicht: Unterrichtstage sind orange markiert.' : language === 'UK' ? 'Календар на місяць: дні з уроками позначені помаранчевим.' : 'Календарь на месяц: дни с уроками отмечены оранжевым.')}</p>
+    </div><div className="student-calendar__toggle" role="group" aria-label={language === 'DE' ? 'Kalenderansicht' : language === 'UK' ? 'Вигляд розкладу' : 'Вид расписания'}>
+      <button type="button" onClick={() => setViewMode('week')} aria-pressed={viewMode === 'week'}>{language === 'DE' ? 'Woche' : language === 'UK' ? 'Тиждень' : 'Неделя'}</button>
+      <button type="button" onClick={() => setViewMode('month')} aria-pressed={viewMode === 'month'}>{language === 'DE' ? 'Monat' : language === 'UK' ? 'Місяць' : 'Месяц'}</button>
     </div></div>
     {error && <div className="banner banner--error">{error}</div>}
       {onlineError && <div className="banner banner--error" role="alert" style={{ marginBottom: 14 }}>
-        {language === 'DE' ? 'Online-Unterricht konnte nicht aktualisiert werden.' : 'Не удалось проверить открытые онлайн-уроки.'}{' '}
+        {language === 'DE' ? 'Online-Unterricht konnte nicht aktualisiert werden.' : language === 'UK' ? 'Не вдалося перевірити відкриті онлайн-уроки.' : 'Не удалось проверить открытые онлайн-уроки.'}{' '}
         <button type="button" className="btn btn--secondary" onClick={() => setOnlineRefresh(value => value + 1)}>
-          {language === 'DE' ? 'Erneut versuchen' : 'Проверить ещё раз'}
+          {language === 'DE' ? 'Erneut versuchen' : language === 'UK' ? 'Перевірити ще раз' : 'Проверить ещё раз'}
         </button>
       </div>}
 
-      {liveOnlineClasses.length > 0 && <section className="panel" aria-label={language === 'DE' ? 'Offener Online-Unterricht' : 'Открытые онлайн-уроки'} style={{ marginBottom: 18 }}>
-        <h2>{language === 'DE' ? 'Jetzt beitreten' : 'Сейчас можно подключиться'}</h2>
+      {liveOnlineClasses.length > 0 && <section className="panel" aria-label={language === 'DE' ? 'Offener Online-Unterricht' : language === 'UK' ? 'Відкриті онлайн-уроки' : 'Открытые онлайн-уроки'} style={{ marginBottom: 18 }}>
+        <h2>{language === 'DE' ? 'Jetzt beitreten' : language === 'UK' ? 'Зараз можна приєднатися' : 'Сейчас можно подключиться'}</h2>
         <div className="stack">
           {liveOnlineClasses.map(room => <div key={room.id} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
             <strong>{room.title}</strong>
@@ -239,32 +239,32 @@ export function StudentLessonsCalendarPage() {
         </div>
       </section>}
       {onlineClassesAvailable && !onlineError && liveOnlineClasses.length === 0 && <p className="muted" role="status">
-        {language === 'DE' ? 'Mindcrafti Online: Sobald deine Lehrkraft den Unterricht betritt, erscheint hier automatisch die Schaltfläche zum Beitreten.' : 'Mindcrafti Online: когда преподаватель войдёт в урок, кнопка подключения появится здесь автоматически.'}
+        {language === 'DE' ? 'Mindcrafti Online: Sobald deine Lehrkraft den Unterricht betritt, erscheint hier automatisch die Schaltfläche zum Beitreten.' : language === 'UK' ? 'Mindcrafti Online: коли вчитель увійде в урок, кнопка підключення з’явиться тут автоматично.' : 'Mindcrafti Online: когда преподаватель войдёт в урок, кнопка подключения появится здесь автоматически.'}
       </p>}
 
     {viewMode === 'week' ? <>
       <div className="student-calendar__week-title">{formatMonthTitle(scheduleDays[0].date, language)} <span className="muted" style={{ display: 'block', fontSize: 11, marginTop: 5 }}>{formatDayDate(scheduleDays[0].date, language)} — {formatDayDate(scheduleDays[6].date, language)}</span></div>
-      <div className="student-calendar__week" role="group" aria-label={language === 'DE' ? 'Wochentag wählen' : 'Выбери день недели'}>
+      <div className="student-calendar__week" role="group" aria-label={language === 'DE' ? 'Wochentag wählen' : language === 'UK' ? 'Обери день тижня' : 'Выбери день недели'}>
         {scheduleDays.map((day, index) => <button key={day.key} type="button" className={`student-calendar__day${day.lessons.length ? ' has-lessons' : ''}`}
           title={formatDayTitle(day.date, index, language)} aria-label={formatSelectedDayTitle(day.key, language)} aria-pressed={selectedWeekDay.key === day.key}
           onClick={() => setSelectedWeekDayKey(day.key)}>
           <span>{weekdayLabels(language)[(day.date.getDay() + 6) % 7]}</span><strong>{day.date.getDate()}</strong><i aria-hidden="true" />
         </button>)}
       </div>
-      <div className="student-calendar__agenda-title"><h2>{formatSelectedDayTitle(selectedWeekDay.key, language)}</h2><span>{selectedWeekDay.lessons.length} {language === 'DE' ? 'Unterricht' : 'занятий'}</span></div>
-      <div className="student-calendar__lessons" aria-live="polite">{selectedWeekDay.lessons.length ? selectedWeekDay.lessons.map(renderLessonCard) : <div className="student-calendar__empty">{language === 'DE' ? 'Kein Unterricht' : 'В этот день уроков нет'}</div>}</div>
+      <div className="student-calendar__agenda-title"><h2>{formatSelectedDayTitle(selectedWeekDay.key, language)}</h2><span>{selectedWeekDay.lessons.length} {language === 'DE' ? 'Unterricht' : language === 'UK' ? 'занять' : 'занятий'}</span></div>
+      <div className="student-calendar__lessons" aria-live="polite">{selectedWeekDay.lessons.length ? selectedWeekDay.lessons.map(renderLessonCard) : <div className="student-calendar__empty">{language === 'DE' ? 'Kein Unterricht' : language === 'UK' ? 'Цього дня уроків немає' : 'В этот день уроков нет'}</div>}</div>
     </> : <div className="student-calendar__month">
-      <aside className="panel student-calendar__selected"><div className="student-calendar__selected-label">{language === 'DE' ? 'Unterricht an diesem Tag' : 'Уроки в этот день'}</div>
-        <h2>{selectedMonthDayKey ? formatSelectedDayTitle(selectedMonthDayKey, language) : (language === 'DE' ? 'Wähle einen Tag' : 'Выбери день')}</h2>
-        {!selectedMonthDayKey ? <p className="muted">{language === 'DE' ? 'Wähle einen Tag im Kalender.' : 'Выбери день в календаре.'}</p>
-          : selectedMonthLessons.length ? <div className="student-calendar__lessons">{selectedMonthLessons.map(renderLessonCard)}</div> : <p className="muted">{language === 'DE' ? 'Kein Unterricht' : 'В этот день уроков нет'}</p>}
+      <aside className="panel student-calendar__selected"><div className="student-calendar__selected-label">{language === 'DE' ? 'Unterricht an diesem Tag' : language === 'UK' ? 'Уроки цього дня' : 'Уроки в этот день'}</div>
+        <h2>{selectedMonthDayKey ? formatSelectedDayTitle(selectedMonthDayKey, language) : (language === 'DE' ? 'Wähle einen Tag' : language === 'UK' ? 'Обери день' : 'Выбери день')}</h2>
+        {!selectedMonthDayKey ? <p className="muted">{language === 'DE' ? 'Wähle einen Tag im Kalender.' : language === 'UK' ? 'Обери день у календарі.' : 'Выбери день в календаре.'}</p>
+          : selectedMonthLessons.length ? <div className="student-calendar__lessons">{selectedMonthLessons.map(renderLessonCard)}</div> : <p className="muted">{language === 'DE' ? 'Kein Unterricht' : language === 'UK' ? 'Цього дня уроків немає' : 'В этот день уроков нет'}</p>}
       </aside>
       <section className="panel"><div className="student-calendar__month-heading">
-        <button type="button" aria-label={language === 'DE' ? 'Vorheriger Monat' : 'Предыдущий месяц'} onClick={() => { setMonthCursor(value => addMonths(value, -1)); setSelectedMonthDayKey(null); }}>‹</button>
+        <button type="button" aria-label={language === 'DE' ? 'Vorheriger Monat' : language === 'UK' ? 'Попередній місяць' : 'Предыдущий месяц'} onClick={() => { setMonthCursor(value => addMonths(value, -1)); setSelectedMonthDayKey(null); }}>‹</button>
         <h2>{formatMonthTitle(monthCursor, language)}</h2>
-        <button type="button" aria-label={language === 'DE' ? 'Nächster Monat' : 'Следующий месяц'} onClick={() => { setMonthCursor(value => addMonths(value, 1)); setSelectedMonthDayKey(null); }}>›</button>
+        <button type="button" aria-label={language === 'DE' ? 'Nächster Monat' : language === 'UK' ? 'Наступний місяць' : 'Следующий месяц'} onClick={() => { setMonthCursor(value => addMonths(value, 1)); setSelectedMonthDayKey(null); }}>›</button>
       </div><div className="student-calendar__weekdays" aria-hidden="true">{weekdayLabels(language).map(label => <div key={label}>{label}</div>)}</div>
-      <div className="student-calendar__cells" role="group" aria-label={language === 'DE' ? 'Tag wählen' : 'Выбери день'}>{monthGridDays.map(date => {
+      <div className="student-calendar__cells" role="group" aria-label={language === 'DE' ? 'Tag wählen' : language === 'UK' ? 'Обери день' : 'Выбери день'}>{monthGridDays.map(date => {
         const key = localDateKey(date), dayLessons = lessonsByDay.get(key) ?? [];
         const inMonth = date.getMonth() === monthCursor.getMonth() && date.getFullYear() === monthCursor.getFullYear();
         const today = key === todayKey;
@@ -274,13 +274,13 @@ export function StudentLessonsCalendarPage() {
         </button>;
       })}</div></section>
     </div>}
-    <p className="student-calendar__note">{language === 'DE' ? 'Du siehst nur Unterricht, der dir persönlich oder deiner Gruppe zugeordnet ist. Zeit: Berlin.' : 'Здесь показываются только занятия, назначенные лично тебе или твоей группе. Время — Берлин.'}</p>
+    <p className="student-calendar__note">{language === 'DE' ? 'Du siehst nur Unterricht, der dir persönlich oder deiner Gruppe zugeordnet ist. Zeit: Berlin.' : language === 'UK' ? 'Тут показуються лише заняття, призначені особисто тобі або твоїй групі. Час: Берлін.' : 'Здесь показываются только занятия, назначенные лично тебе или твоей группе. Время — Берлин.'}</p>
   </div>;
 }
 
 function formatDayTitle(date: Date, index: number, language: 'DE' | 'RU' | 'UK') {
-  if (index === 0) return language === 'DE' ? 'Heute' : 'Сегодня';
-  if (index === 1) return language === 'DE' ? 'Morgen' : 'Завтра';
+  if (index === 0) return language === 'DE' ? 'Heute' : language === 'UK' ? 'Сьогодні' : 'Сегодня';
+  if (index === 1) return language === 'DE' ? 'Morgen' : language === 'UK' ? 'Завтра' : 'Завтра';
   return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', { weekday: 'short' }).format(date);
 }
 
@@ -309,7 +309,9 @@ function formatSelectedDayTitle(key: string, language: 'DE' | 'RU' | 'UK') {
 function weekdayLabels(language: 'DE' | 'RU' | 'UK') {
   return language === 'DE'
     ? ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
-    : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    : language === 'UK'
+      ? ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']
+      : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 }
 
 function formatStartTime(value: string, language: 'DE' | 'RU' | 'UK') {

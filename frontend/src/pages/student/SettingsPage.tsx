@@ -142,7 +142,7 @@ export function SettingsPage() {
 
   async function changePassword() {
     if (newPassword.length < 6) {
-      setError(language === 'DE' ? 'Das Passwort muss mindestens 6 Zeichen haben.' : 'Пароль должен содержать минимум 6 символов.');
+      setError(language === 'DE' ? 'Das Passwort muss mindestens 6 Zeichen haben.' : language === 'UK' ? 'Пароль має містити щонайменше 6 символів.' : 'Пароль должен содержать минимум 6 символов.');
       return;
     }
     setPasswordBusy(true);
@@ -164,15 +164,15 @@ export function SettingsPage() {
     setError(null);
     try {
       if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-        throw new Error(language === 'DE' ? 'Push-Benachrichtigungen werden auf diesem Gerät nicht unterstützt.' : 'На этом устройстве push-уведомления не поддерживаются.');
+        throw new Error(language === 'DE' ? 'Push-Benachrichtigungen werden auf diesem Gerät nicht unterstützt.' : language === 'UK' ? 'На цьому пристрої push-сповіщення не підтримуються.' : 'На этом устройстве push-уведомления не поддерживаются.');
       }
       const config = await api.push.config();
       if (!config.enabled || !config.publicKey) {
-        throw new Error(language === 'DE' ? 'Push ist auf dem Server noch nicht konfiguriert.' : 'Push на сервере пока не настроен.');
+        throw new Error(language === 'DE' ? 'Push ist auf dem Server noch nicht konfiguriert.' : language === 'UK' ? 'Push на сервері ще не налаштовано.' : 'Push на сервере пока не настроен.');
       }
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') {
-        throw new Error(language === 'DE' ? 'Benachrichtigungen wurden nicht erlaubt.' : 'Разрешение на уведомления не выдано.');
+        throw new Error(language === 'DE' ? 'Benachrichtigungen wurden nicht erlaubt.' : language === 'UK' ? 'Дозвіл на сповіщення не надано.' : 'Разрешение на уведомления не выдано.');
       }
       const registration = await navigator.serviceWorker.register('/sw.js');
       await navigator.serviceWorker.ready;
@@ -258,11 +258,11 @@ export function SettingsPage() {
   return (
     <div className="stack">
       <h1>{t('settings.title')}</h1>
-      {user?.role === 'TEACHER' && !canPreviewBoard(user.id) && <section className="panel teacher-theme-settings"><h2>{language === 'DE' ? 'Darstellung' : 'Оформление'}</h2><div className="row">{(['light','dark'] as const).map(value => <button type="button" className="btn btn--secondary" key={value} aria-pressed={teacherTheme === value} onClick={() => { localStorage.setItem('mindcrafti.teacherTheme', value); setTeacherTheme(value); window.dispatchEvent(new Event('teacher-theme-change')); }}>{value === 'light' ? (language === 'DE' ? 'Hell' : 'Светлая') : (language === 'DE' ? 'Dunkel' : 'Тёмная')}</button>)}</div></section>}
+      {user?.role === 'TEACHER' && !canPreviewBoard(user.id) && <section className="panel teacher-theme-settings"><h2>{language === 'DE' ? 'Darstellung' : language === 'UK' ? 'Оформлення' : 'Оформление'}</h2><div className="row">{(['light','dark'] as const).map(value => <button type="button" className="btn btn--secondary" key={value} aria-pressed={teacherTheme === value} onClick={() => { localStorage.setItem('mindcrafti.teacherTheme', value); setTeacherTheme(value); window.dispatchEvent(new Event('teacher-theme-change')); }}>{value === 'light' ? (language === 'DE' ? 'Hell' : language === 'UK' ? 'Світла' : 'Светлая') : (language === 'DE' ? 'Dunkel' : language === 'UK' ? 'Темна' : 'Тёмная')}</button>)}</div></section>}
       {user?.role === 'TEACHER' && canPreviewBoard(user.id) && <section className="panel teacher-help-settings">
-        <h2>{language === 'DE' ? 'Hilfe' : 'Справка'}</h2>
-        <p className="muted">{language === 'DE' ? 'Anleitungen zu Unterricht, Tafel und Hausaufgaben.' : 'Инструкции по урокам, доске и домашним заданиям.'}</p>
-        <Link className="btn btn--secondary" to="/teacher/help">{language === 'DE' ? 'Hilfe öffnen' : 'Открыть справку'}</Link>
+        <h2>{language === 'DE' ? 'Hilfe' : language === 'UK' ? 'Довідка' : 'Справка'}</h2>
+        <p className="muted">{language === 'DE' ? 'Anleitungen zu Unterricht, Tafel und Hausaufgaben.' : language === 'UK' ? 'Інструкції щодо уроків, дошки та домашніх завдань.' : 'Инструкции по урокам, доске и домашним заданиям.'}</p>
+        <Link className="btn btn--secondary" to="/teacher/help">{language === 'DE' ? 'Hilfe öffnen' : language === 'UK' ? 'Відкрити довідку' : 'Открыть справку'}</Link>
       </section>}
       {error && <div className="banner banner--error">{error}</div>}
       {saved && <div className="banner banner--success">{t('settings.saved')}</div>}
@@ -334,16 +334,16 @@ export function SettingsPage() {
       {user?.role === 'STUDENT' && (
         <div className="panel stack">
           <div>
-            <h2 style={{ marginTop: 0 }}>{language === 'DE' ? 'Passwort ändern' : 'Сменить пароль'}</h2>
+            <h2 style={{ marginTop: 0 }}>{language === 'DE' ? 'Passwort ändern' : language === 'UK' ? 'Змінити пароль' : 'Сменить пароль'}</h2>
             <p className="muted" style={{ marginBottom: 0 }}>
               {language === 'DE'
                 ? 'Gib einfach ein neues Passwort ein. Das alte Passwort ist nicht nötig.'
-                : 'Просто введи новый пароль. Старый пароль подтверждать не нужно.'}
+                : language === 'UK' ? 'Просто введи новий пароль. Старий пароль підтверджувати не потрібно.' : 'Просто введи новый пароль. Старый пароль подтверждать не нужно.'}
             </p>
           </div>
           {passwordSaved && (
             <div className="banner banner--success">
-              {language === 'DE' ? 'Passwort wurde geändert.' : 'Пароль изменён.'}
+              {language === 'DE' ? 'Passwort wurde geändert.' : language === 'UK' ? 'Пароль змінено.' : 'Пароль изменён.'}
             </div>
           )}
           <input
@@ -353,7 +353,7 @@ export function SettingsPage() {
             minLength={6}
             maxLength={72}
             autoComplete="new-password"
-            placeholder={language === 'DE' ? 'Neues Passwort' : 'Новый пароль'}
+            placeholder={language === 'DE' ? 'Neues Passwort' : language === 'UK' ? 'Новий пароль' : 'Новый пароль'}
             onChange={(event) => {
               setNewPassword(event.target.value);
               setPasswordSaved(false);
@@ -361,23 +361,23 @@ export function SettingsPage() {
           />
           <button className="btn btn--block" type="button" disabled={passwordBusy || newPassword.length < 6} onClick={changePassword}>
             {passwordBusy
-              ? (language === 'DE' ? 'Wird gespeichert…' : 'Сохраняем…')
-              : (language === 'DE' ? 'Passwort speichern' : 'Сохранить пароль')}
+              ? (language === 'DE' ? 'Wird gespeichert…' : language === 'UK' ? 'Зберігаємо…' : 'Сохраняем…')
+              : (language === 'DE' ? 'Passwort speichern' : language === 'UK' ? 'Зберегти пароль' : 'Сохранить пароль')}
           </button>
         </div>
       )}
 
       {!nativeApp && user?.role !== 'PARENT' && <div className="panel stack">
         <div>
-          <h2 style={{ marginTop: 0 }}>{language === 'DE' ? 'Handy-Benachrichtigungen' : 'Уведомления на телефон'}</h2>
+          <h2 style={{ marginTop: 0 }}>{language === 'DE' ? 'Handy-Benachrichtigungen' : language === 'UK' ? 'Сповіщення на телефон' : 'Уведомления на телефон'}</h2>
           <p className="muted" style={{ marginBottom: 0 }}>
             {user?.role === 'TEACHER' || user?.role === 'ADMIN'
               ? (language === 'DE'
                 ? 'Push-Benachrichtigung, sobald automatisch erzeugte Hausaufgaben verteilt wurden oder ein Fehler aufgetreten ist. Funktioniert auch bei geschlossenem Browser.'
-                : 'Уведомления о готовой автоматической домашке и ошибках назначения. Приходят на телефон, даже когда сайт закрыт.')
+                : language === 'UK' ? 'Сповіщення про готове автоматичне домашнє завдання та помилки призначення. Надходять на телефон, навіть коли сайт закрито.' : 'Уведомления о готовой автоматической домашке и ошибках назначения. Приходят на телефон, даже когда сайт закрыт.')
               : (language === 'DE'
                 ? 'Kostenlose Erinnerung an Karten und offene Hausaufgaben.'
-                : 'Бесплатное напоминание о карточках и невыполненной домашке.')}
+                : language === 'UK' ? 'Безкоштовне нагадування про картки та невиконане домашнє завдання.' : 'Бесплатное напоминание о карточках и невыполненной домашке.')}
           </p>
         </div>
 
@@ -385,30 +385,30 @@ export function SettingsPage() {
           <div className="banner banner--info">
             {language === 'DE'
               ? 'Auf iPhone/iPad: zuerst Teilen → Zum Home-Bildschirm. Danach Mindcrafti vom Home-Bildschirm öffnen und Benachrichtigungen aktivieren.'
-              : 'На iPhone/iPad сначала нажми «Поделиться» → «На экран Домой». Потом открой Mindcrafti с домашнего экрана и включи уведомления.'}
+              : language === 'UK' ? 'На iPhone/iPad спочатку натисни «Поділитися» → «На екран Додому». Потім відкрий Mindcrafti з домашнього екрана й увімкни сповіщення.' : 'На iPhone/iPad сначала нажми «Поделиться» → «На экран Домой». Потом открой Mindcrafti с домашнего экрана и включи уведомления.'}
           </div>
         )}
 
         {pushConfigured === false && (
           <div className="banner banner--info">
-            {language === 'DE' ? 'Server-Konfiguration wird noch vorbereitet.' : 'Серверная часть push пока не активирована.'}
+            {language === 'DE' ? 'Server-Konfiguration wird noch vorbereitet.' : language === 'UK' ? 'Серверну частину push ще не активовано.' : 'Серверная часть push пока не активирована.'}
           </div>
         )}
 
         {!pushEnabled ? (
           <button className="btn btn--block" type="button" disabled={pushBusy || pushConfigured === false || (ios && !standalone)} onClick={enablePush}>
-            {pushBusy ? (language === 'DE' ? 'Wird aktiviert…' : 'Включаем…') : (language === 'DE' ? 'Benachrichtigungen aktivieren' : 'Включить уведомления')}
+            {pushBusy ? (language === 'DE' ? 'Wird aktiviert…' : language === 'UK' ? 'Вмикаємо…' : 'Включаем…') : (language === 'DE' ? 'Benachrichtigungen aktivieren' : language === 'UK' ? 'Увімкнути сповіщення' : 'Включить уведомления')}
           </button>
         ) : (
           <>
             <div className="banner banner--success">
-              {language === 'DE' ? 'Benachrichtigungen sind aktiviert.' : 'Уведомления включены.'}
+              {language === 'DE' ? 'Benachrichtigungen sind aktiviert.' : language === 'UK' ? 'Сповіщення увімкнено.' : 'Уведомления включены.'}
             </div>
             <button className="btn btn--secondary btn--block" type="button" disabled={pushBusy} onClick={testPush}>
-              {language === 'DE' ? 'Test senden' : 'Отправить тест'}
+              {language === 'DE' ? 'Test senden' : language === 'UK' ? 'Надіслати тест' : 'Отправить тест'}
             </button>
             <button className="btn btn--ghost btn--block" type="button" disabled={pushBusy} onClick={disablePush}>
-              {language === 'DE' ? 'Benachrichtigungen ausschalten' : 'Выключить уведомления'}
+              {language === 'DE' ? 'Benachrichtigungen ausschalten' : language === 'UK' ? 'Вимкнути сповіщення' : 'Выключить уведомления'}
             </button>
           </>
         )}
@@ -425,7 +425,7 @@ export function SettingsPage() {
             navigate('/login');
           }}
         >
-          {language === 'DE' ? 'Abmelden' : 'Выйти из аккаунта'}
+          {language === 'DE' ? 'Abmelden' : language === 'UK' ? 'Вийти з акаунта' : 'Выйти из аккаунта'}
         </button>
       </div>
     </div>

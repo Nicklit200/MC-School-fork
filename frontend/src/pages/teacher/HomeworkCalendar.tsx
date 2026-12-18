@@ -4,13 +4,19 @@ import { api, request, requestBlob } from '../../api/client';
 import type { Homework } from '../../api/types';
 import { dayKey, homeworkMark, monthCalendar } from './skillsOverview';
 import { usePhoneLayout } from './usePhoneLayout';
+import { useI18n } from '../../i18n/I18nContext';
 import './skills-overview.css';
 
+/** Ukrainian UI flag; false outside an I18nProvider (isolated component tests). */
+function useIsUkrainian(): boolean {
+  try { return useI18n().language === 'UK'; } catch { return false; }
+}
+
 const HOMEWORK_LABEL = {
-  onTime: ['домашка сдана вовремя', 'Hausaufgabe pünktlich'],
-  late: ['домашка сдана не вовремя', 'Hausaufgabe zu spät abgegeben'],
-  missed: ['домашка не сдана', 'Hausaufgabe nicht abgegeben'],
-  pending: ['домашка задана, срок ещё не вышел', 'Hausaufgabe offen, Frist läuft'],
+  onTime: ['домашка сдана вовремя', 'Hausaufgabe pünktlich', 'домашку здано вчасно'],
+  late: ['домашка сдана не вовремя', 'Hausaufgabe zu spät abgegeben', 'домашку здано невчасно'],
+  missed: ['домашка не сдана', 'Hausaufgabe nicht abgegeben', 'домашку не здано'],
+  pending: ['домашка задана, срок ещё не вышел', 'Hausaufgabe offen, Frist läuft', 'домашку задано, термін ще не минув'],
 } as const;
 
 /**
@@ -32,7 +38,9 @@ export function loadHomeworkChecks(studentId: string): Promise<HomeworkChecks> {
 export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de, checks }: {
   month: string; lessonStarts: string[]; homeworks: Homework[]; studentId: string | null; de: boolean; checks?: HomeworkChecks;
 }) {
-  const t = (ru: string, german: string) => de ? german : ru;
+  const uk = useIsUkrainian();
+  const t = (ru: string, german: string, ukrainian: string) => de ? german : uk ? ukrainian : ru;
+  const labelIndex = de ? 1 : uk ? 2 : 0;
   const navigate = useNavigate();
   const [homeworkId, setHomeworkId] = useState<string | null>(null);
   // The homework under the calendar: the tapped day, else the latest one of the month that has started.
@@ -45,42 +53,42 @@ export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de
   const phone = usePhoneLayout();
   // On a phone: only the last seven days, for a quick look, without the homework pages.
   if (phone) return <aside className="skills-ov__card skills-ov__calendar skills-ov__calendar--week">
-    <h2 className="skills-ov__week-title">{t('Домашка за 7 дней', 'Hausaufgaben, letzte 7 Tage')}</h2>
-    <div className="skills-ov__cal" role="table" aria-label={t('Уроки и домашка за последние 7 дней', 'Unterricht und Hausaufgaben der letzten 7 Tage')}>
+    <h2 className="skills-ov__week-title">{t('Домашка за 7 дней', 'Hausaufgaben, letzte 7 Tage', 'Домашка за 7 днів')}</h2>
+    <div className="skills-ov__cal" role="table" aria-label={t('Уроки и домашка за последние 7 дней', 'Unterricht und Hausaufgaben der letzten 7 Tage', 'Уроки та домашка за останні 7 днів')}>
       <div className="skills-ov__cal-week skills-ov__cal-week--head" role="row">
-        {lastWeek(lessonStarts, homeworks).map(cell => <span key={cell.date} role="columnheader">{weekdayName(cell.date, de)}</span>)}
+        {lastWeek(lessonStarts, homeworks).map(cell => <span key={cell.date} role="columnheader">{weekdayName(cell.date, de, uk)}</span>)}
       </div>
       <div className="skills-ov__cal-week" role="row">
         {lastWeek(lessonStarts, homeworks).map(cell => <span key={cell.date} role="cell" className="skills-ov__cal-day" data-lesson={cell.lesson || undefined}
           data-today={cell.today || undefined}
-          aria-label={[String(cell.day), cell.lesson ? t('урок', 'Unterricht') : '', cell.homework ? HOMEWORK_LABEL[cell.homework][de ? 1 : 0] : ''].filter(Boolean).join(', ')}>
+          aria-label={[String(cell.day), cell.lesson ? t('урок', 'Unterricht', 'урок') : '', cell.homework ? HOMEWORK_LABEL[cell.homework][labelIndex] : ''].filter(Boolean).join(', ')}>
           <b data-mark={cell.homework ?? undefined}>{cell.day}</b></span>)}
       </div>
     </div>
   </aside>;
   return <aside className="skills-ov__card skills-ov__calendar">
-    <div className="skills-ov__cal" role="table" aria-label={t('Уроки и домашка по дням', 'Unterricht und Hausaufgaben nach Tagen')}>
+    <div className="skills-ov__cal" role="table" aria-label={t('Уроки и домашка по дням', 'Unterricht und Hausaufgaben nach Tagen', 'Уроки та домашка за днями')}>
       <div className="skills-ov__cal-week skills-ov__cal-week--head" role="row">
-        {(de ? ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']).map(name => <span key={name} role="columnheader">{name}</span>)}
+        {(de ? ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] : uk ? ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'] : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']).map(name => <span key={name} role="columnheader">{name}</span>)}
       </div>
       {monthCalendar(month, lessonStarts, homeworks, new Date()).map((week, index) => <div key={index} className="skills-ov__cal-week" role="row">
         {week.map((cell, at) => {
           if (!cell) return <span key={at} role="cell" />;
-          const label = [String(cell.day), cell.lesson ? t('урок', 'Unterricht') : '', cell.homework ? HOMEWORK_LABEL[cell.homework][de ? 1 : 0] : ''].filter(Boolean).join(', ');
+          const label = [String(cell.day), cell.lesson ? t('урок', 'Unterricht', 'урок') : '', cell.homework ? HOMEWORK_LABEL[cell.homework][labelIndex] : ''].filter(Boolean).join(', ');
           const inner = <b data-mark={cell.homework ?? undefined}>{cell.day}</b>;
           return cell.homeworkId && studentId
             ? <span key={at} role="cell"><button type="button" className="skills-ov__cal-day" data-lesson={cell.lesson || undefined} data-today={cell.today || undefined}
-                aria-label={`${label}. ${t('Показать домашку', 'Hausaufgabe zeigen')}`} title={label}
+                aria-label={`${label}. ${t('Показать домашку', 'Hausaufgabe zeigen', 'Показати домашку')}`} title={label}
                 aria-pressed={cell.homeworkId === shownHomeworkId} onClick={() => setHomeworkId(cell.homeworkId)}>{inner}</button></span>
             : <span key={at} role="cell" className="skills-ov__cal-day" data-lesson={cell.lesson || undefined} data-today={cell.today || undefined} aria-label={label}>{inner}</span>;
         })}
       </div>)}
     </div>
     {shownHomework && studentId
-      ? <HomeworkPeek key={shownHomework.id} homework={shownHomework} de={de} studentId={studentId}
+      ? <HomeworkPeek key={shownHomework.id} homework={shownHomework} de={de} uk={uk} studentId={studentId}
           checksEnabled={Boolean(checks?.enabled)} check={checks?.checks.find(item => item.homeworkId === shownHomework.id) ?? null}
           onOpen={() => navigate(`/teacher/students/${studentId}/homeworks/${shownHomework.id}?section=preview`)} />
-      : <p className="skills-ov__peek-empty">{t('В этом месяце домашек нет.', 'In diesem Monat gibt es keine Hausaufgaben.')}</p>}
+      : <p className="skills-ov__peek-empty">{t('В этом месяце домашек нет.', 'In diesem Monat gibt es keine Hausaufgaben.', 'Цього місяця домашок немає.')}</p>}
   </aside>;
 }
 
@@ -95,8 +103,8 @@ function lastWeek(lessonStarts: string[], homeworks: Homework[]) {
   return days.map(date => ({ ...(byDate.get(date) ?? { day: Number(date.slice(8)), lesson: false, homework: null, today: false, homeworkId: null }), date }));
 }
 
-function weekdayName(date: string, de: boolean) {
-  const names = de ? ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'] : ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+function weekdayName(date: string, de: boolean, uk = false) {
+  const names = de ? ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'] : uk ? ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] : ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
   return names[new Date(`${date}T12:00:00`).getDay()];
 }
 
@@ -104,10 +112,10 @@ function weekdayName(date: string, de: boolean) {
  * Page images of one homework, one page at a time with arrows to leaf through:
  * the pupil's handed-in pages when there are any, else the worksheet. Each page loads when it is shown.
  */
-function HomeworkPeek({ homework, de, onOpen, studentId, check: initialCheck, checksEnabled }: {
-  homework: Homework; de: boolean; onOpen: () => void; studentId: string; check: HomeworkCheck | null; checksEnabled: boolean;
+function HomeworkPeek({ homework, de, uk, onOpen, studentId, check: initialCheck, checksEnabled }: {
+  homework: Homework; de: boolean; uk: boolean; onOpen: () => void; studentId: string; check: HomeworkCheck | null; checksEnabled: boolean;
 }) {
-  const t = (ru: string, german: string) => de ? german : ru;
+  const t = (ru: string, german: string, ukrainian: string) => de ? german : uk ? ukrainian : ru;
   const [check, setCheck] = useState<HomeworkCheck | null>(initialCheck);
   const [checkError, setCheckError] = useState(false);
   // While the AI is checking, look again every few seconds.
@@ -174,50 +182,50 @@ function HomeworkPeek({ homework, de, onOpen, studentId, check: initialCheck, ch
   const count = source?.count ?? 0;
   const mark = homeworkMark(homework);
   const state = homework.submitted
-    ? (homework.submittedLate ? t('сдана не вовремя', 'zu spät abgegeben') : t('сдана вовремя', 'pünktlich abgegeben'))
-    : homework.overdue ? t('не сдана', 'nicht abgegeben') : t('задана, срок ещё не вышел', 'offen, Frist läuft');
-  const date = new Date(`${homework.startDate.slice(0, 10)}T12:00:00`).toLocaleDateString(de ? 'de-DE' : 'ru-RU', { day: 'numeric', month: 'long' });
-  return <section className="skills-ov__peek" aria-label={t('Домашка выбранного дня', 'Hausaufgabe des gewählten Tages')}>
+    ? (homework.submittedLate ? t('сдана не вовремя', 'zu spät abgegeben', 'здана невчасно') : t('сдана вовремя', 'pünktlich abgegeben', 'здана вчасно'))
+    : homework.overdue ? t('не сдана', 'nicht abgegeben', 'не здана') : t('задана, срок ещё не вышел', 'offen, Frist läuft', 'задана, термін ще не минув');
+  const date = new Date(`${homework.startDate.slice(0, 10)}T12:00:00`).toLocaleDateString(de ? 'de-DE' : uk ? 'uk-UA' : 'ru-RU', { day: 'numeric', month: 'long' });
+  return <section className="skills-ov__peek" aria-label={t('Домашка выбранного дня', 'Hausaufgabe des gewählten Tages', 'Домашка вибраного дня')}>
     <div className="skills-ov__peek-head">
       <p><strong>{date}</strong><span data-mark={mark}>{state}</span></p>
-      <button type="button" onClick={onOpen}>{t('Открыть', 'Öffnen')}</button>
+      <button type="button" onClick={onOpen}>{t('Открыть', 'Öffnen', 'Відкрити')}</button>
     </div>
     <div className="skills-ov__peek-score" data-tone={percent == null ? undefined : percent >= 80 ? 'good' : percent >= 50 ? 'mid' : 'low'}>
-      <span>{t('Правильные ответы', 'Richtige Antworten')}</span>
+      <span>{t('Правильные ответы', 'Richtige Antworten', 'Правильні відповіді')}</span>
       <strong>{percent == null ? '—' : `${percent}%`}</strong>
-      <small>{!homework.submitted ? t('ещё не сдана', 'noch nicht abgegeben')
-        : !checksEnabled ? t('скоро', 'bald')
-        : check?.state === 'READY' ? (check.total ? `${check.correct} ${t('из', 'von')} ${check.total}` : t('заданий не найдено', 'keine Aufgaben gefunden'))
-        : check?.state === 'RUNNING' ? t('ИИ проверяет…', 'KI prüft…')
+      <small>{!homework.submitted ? t('ещё не сдана', 'noch nicht abgegeben', 'ще не здана')
+        : !checksEnabled ? t('скоро', 'bald', 'незабаром')
+        : check?.state === 'READY' ? (check.total ? `${check.correct} ${t('из', 'von', 'з')} ${check.total}` : t('заданий не найдено', 'keine Aufgaben gefunden', 'завдань не знайдено'))
+        : check?.state === 'RUNNING' ? t('ИИ проверяет…', 'KI prüft…', 'ШІ перевіряє…')
         : <button type="button" className="skills-ov__check-btn" onClick={runCheck}>
-            {checkError ? t('Ошибка, ещё раз', 'Fehler, erneut') : check?.state === 'FAILED' ? t('Не вышло, проверить ещё раз', 'Erneut prüfen') : t('Проверить ИИ', 'Mit KI prüfen')}</button>}</small>
+            {checkError ? t('Ошибка, ещё раз', 'Fehler, erneut', 'Помилка, ще раз') : check?.state === 'FAILED' ? t('Не вышло, проверить ещё раз', 'Erneut prüfen', 'Не вийшло, перевірити ще раз') : t('Проверить ИИ', 'Mit KI prüfen', 'Перевірити ШІ')}</button>}</small>
       <div className="skills-ov__bar-track"><div style={{ width: `${percent ?? 0}%` }} /></div>
       {checksEnabled && homework.submitted && check?.state !== 'RUNNING' && (manual
         ? <form className="skills-ov__manual" onSubmit={event => { event.preventDefault(); saveManual(); }}>
-            <input aria-label={t('Верно', 'Richtig')} inputMode="numeric" value={manual.correct} onChange={event => setManual({ ...manual, correct: event.target.value })} />
-            <span>{t('из', 'von')}</span>
-            <input aria-label={t('Всего заданий', 'Aufgaben gesamt')} inputMode="numeric" value={manual.total} onChange={event => setManual({ ...manual, total: event.target.value })} />
-            <button type="submit">{t('Сохранить', 'Speichern')}</button>
-            <button type="button" onClick={() => { setManual(null); setManualError(false); }}>{t('Отмена', 'Abbrechen')}</button>
-            {manualError && <em>{t('Проверьте числа', 'Zahlen prüfen')}</em>}
+            <input aria-label={t('Верно', 'Richtig', 'Правильно')} inputMode="numeric" value={manual.correct} onChange={event => setManual({ ...manual, correct: event.target.value })} />
+            <span>{t('из', 'von', 'з')}</span>
+            <input aria-label={t('Всего заданий', 'Aufgaben gesamt', 'Усього завдань')} inputMode="numeric" value={manual.total} onChange={event => setManual({ ...manual, total: event.target.value })} />
+            <button type="submit">{t('Сохранить', 'Speichern', 'Зберегти')}</button>
+            <button type="button" onClick={() => { setManual(null); setManualError(false); }}>{t('Отмена', 'Abbrechen', 'Скасувати')}</button>
+            {manualError && <em>{t('Проверьте числа', 'Zahlen prüfen', 'Перевірте числа')}</em>}
           </form>
         : <button type="button" className="skills-ov__manual-open"
             onClick={() => setManual({ correct: check?.correct != null ? String(check.correct) : '', total: check?.total ? String(check.total) : '' })}>
-            {check?.source === 'MANUAL' ? t('Вписано вручную · изменить', 'Von Hand · ändern') : t('Вписать вручную', 'Von Hand eintragen')}</button>)}
+            {check?.source === 'MANUAL' ? t('Вписано вручную · изменить', 'Von Hand · ändern', 'Вписано вручну · змінити') : t('Вписать вручную', 'Von Hand eintragen', 'Вписати вручну')}</button>)}
     </div>
     {count > 1 && <div className="skills-ov__pager">
-      <button type="button" aria-label={t('Предыдущая страница', 'Vorherige Seite')} disabled={at === 0} onClick={() => setAt(at - 1)}>‹</button>
-      <span>{t(`Страница ${at + 1} из ${count}`, `Seite ${at + 1} von ${count}`)}</span>
-      <button type="button" aria-label={t('Следующая страница', 'Nächste Seite')} disabled={at >= count - 1} onClick={() => setAt(at + 1)}>›</button>
+      <button type="button" aria-label={t('Предыдущая страница', 'Vorherige Seite', 'Попередня сторінка')} disabled={at === 0} onClick={() => setAt(at - 1)}>‹</button>
+      <span>{t(`Страница ${at + 1} из ${count}`, `Seite ${at + 1} von ${count}`, `Сторінка ${at + 1} з ${count}`)}</span>
+      <button type="button" aria-label={t('Следующая страница', 'Nächste Seite', 'Наступна сторінка')} disabled={at >= count - 1} onClick={() => setAt(at + 1)}>›</button>
     </div>}
     <div className="skills-ov__peek-pages">
-      {failed ? <p>{t('Не удалось загрузить страницы.', 'Seiten konnten nicht geladen werden.')}</p>
-        : source == null ? <p>{t('Загружаем…', 'Laden…')}</p>
+      {failed ? <p>{t('Не удалось загрузить страницы.', 'Seiten konnten nicht geladen werden.', 'Не вдалося завантажити сторінки.')}</p>
+        : source == null ? <p>{t('Загружаем…', 'Laden…', 'Завантажуємо…')}</p>
         : count === 0 ? <p>{homework.totalCards > 0
-            ? t(`В этой домашке только карточки: ${homework.totalCards}.`, `Diese Hausaufgabe besteht nur aus Karten: ${homework.totalCards}.`)
-            : t('У этой домашки нет страниц для просмотра.', 'Diese Hausaufgabe hat keine Seiten zur Ansicht.')}</p>
-        : urls[at] ? <img src={urls[at]} alt={t(`Страница ${at + 1}`, `Seite ${at + 1}`)} />
-        : <p>{t('Загружаем…', 'Laden…')}</p>}
+            ? t(`В этой домашке только карточки: ${homework.totalCards}.`, `Diese Hausaufgabe besteht nur aus Karten: ${homework.totalCards}.`, `У цій домашці лише картки: ${homework.totalCards}.`)
+            : t('У этой домашки нет страниц для просмотра.', 'Diese Hausaufgabe hat keine Seiten zur Ansicht.', 'У цієї домашки немає сторінок для перегляду.')}</p>
+        : urls[at] ? <img src={urls[at]} alt={t(`Страница ${at + 1}`, `Seite ${at + 1}`, `Сторінка ${at + 1}`)} />
+        : <p>{t('Загружаем…', 'Laden…', 'Завантажуємо…')}</p>}
     </div>
   </section>;
 }

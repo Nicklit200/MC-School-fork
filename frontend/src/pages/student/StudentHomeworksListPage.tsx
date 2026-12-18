@@ -33,10 +33,10 @@ export function StudentHomeworksListPage() {
 
   return (
     <div>
-      <h1>{language === 'DE' ? 'Hausaufgaben' : 'Домашние задания'}</h1>
+      <h1>{language === 'DE' ? 'Hausaufgaben' : language === 'UK' ? 'Домашні завдання' : 'Домашние задания'}</h1>
       {homeworks.length === 0 ? (
         <p className="muted">
-          {language === 'DE' ? 'Es gibt keine offenen Hausaufgaben.' : 'Нет невыполненной домашки.'}
+          {language === 'DE' ? 'Es gibt keine offenen Hausaufgaben.' : language === 'UK' ? 'Немає невиконаної домашки.' : 'Нет невыполненной домашки.'}
         </p>
       ) : (
         <div className="panel stack">
@@ -50,18 +50,18 @@ export function StudentHomeworksListPage() {
               <div>
                 <div className="list-row__title">{formatDate(homework.startDate, language)}</div>
                 <div className="muted">
-                  {homework.worksheetFilename ?? (language === 'DE' ? 'PDF-Hausaufgabe' : 'Домашка в PDF')}
+                  {homework.worksheetFilename ?? (language === 'DE' ? 'PDF-Hausaufgabe' : language === 'UK' ? 'Домашка в PDF' : 'Домашка в PDF')}
                   {homework.worksheetPageCount
-                    ? ` · ${homework.worksheetPageCount} ${language === 'DE' ? 'Seiten' : 'стр.'}`
+                    ? ` · ${homework.worksheetPageCount} ${language === 'DE' ? 'Seiten' : language === 'UK' ? 'стор.' : 'стр.'}`
                     : ''}
                 </div>
               </div>
               <span className={`pill ${homework.overdue ? 'pill--danger' : homework.submitted ? 'pill--learned' : 'pill--active'}`}>
                 {homework.overdue
-                  ? (language === 'DE' ? 'Überfällig — trotzdem erledigen' : 'Просрочено — всё равно нужно сдать')
+                  ? (language === 'DE' ? 'Überfällig — trotzdem erledigen' : language === 'UK' ? 'Прострочено, але все одно треба здати' : 'Просрочено — всё равно нужно сдать')
                   : homework.submitted
-                    ? (language === 'DE' ? 'Abgegeben' : 'Сдано')
-                    : (language === 'DE' ? 'Heute bis 19:00' : 'Сдать сегодня до 19:00')}
+                    ? (language === 'DE' ? 'Abgegeben' : language === 'UK' ? 'Здано' : 'Сдано')
+                    : (language === 'DE' ? 'Heute bis 19:00' : language === 'UK' ? 'Здати сьогодні до 19:00' : 'Сдать сегодня до 19:00')}
               </span>
             </Link>
           ))}

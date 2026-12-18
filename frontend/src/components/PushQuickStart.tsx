@@ -71,6 +71,7 @@ function subscriptionData(subscription: PushSubscription) {
 export function PushQuickStart({ userId, role, quiet = false }: { userId: string; role: Role; quiet?: boolean }) {
   const { language } = useI18n();
   const de = language === 'DE';
+  const uk = language === 'UK';
   const snoozeKey = 'mindcrafti.push.quickStart.snoozedUntil.' + userId;
   const [phase, setPhase] = useState<Phase>('checking');
   const [config, setConfig] = useState<PushConfig | null>(null);
@@ -196,7 +197,7 @@ export function PushQuickStart({ userId, role, quiet = false }: { userId: string
     } catch {
       setError(de
         ? 'Benachrichtigungen konnten nicht aktiviert werden. Bitte versuche es erneut.'
-        : 'Не удалось включить уведомления. Попробуйте ещё раз.');
+        : uk ? 'Не вдалося ввімкнути сповіщення. Спробуйте ще раз.' : 'Не удалось включить уведомления. Попробуйте ещё раз.');
     } finally { setBusy(false); }
   }
 
@@ -205,19 +206,19 @@ export function PushQuickStart({ userId, role, quiet = false }: { userId: string
 
   const staff = role === 'ADMIN' || role === 'TEACHER';
   const title = de ? 'Keine wichtigen Schulnachrichten verpassen'
-    : 'Не пропускайте важное от школы';
+    : uk ? 'Не пропускайте важливе від школи' : 'Не пропускайте важное от школы';
   const description = staff
     ? (de ? 'Aktivieren Sie Warnungen über fehlgeschlagene Arbeitshefte und wichtige Schulereignisse.'
-      : 'Включите уведомления об ошибках генератора рабочих тетрадей и важных событиях школы.')
+      : uk ? 'Увімкніть сповіщення про помилки генератора робочих зошитів і важливі події школи.' : 'Включите уведомления об ошибках генератора рабочих тетрадей и важных событиях школы.')
     : role === 'PARENT'
       ? (de ? 'Erhalten Sie Erinnerungen, wenn Hausaufgaben oder Lernkarten Ihres Kindes offen sind.'
-        : 'Получайте напоминания, если ребёнок не выполнил домашку или карточки.')
+        : uk ? 'Отримуйте нагадування, якщо дитина не виконала домашку або картки.' : 'Получайте напоминания, если ребёнок не выполнил домашку или карточки.')
       : (de ? 'Wir erinnern dich an offene Hausaufgaben und tägliche Lernkarten.'
-        : 'Напомним о домашке и ежедневных карточках.');
+        : uk ? 'Нагадаємо про домашку та щоденні картки.' : 'Напомним о домашке и ежедневных карточках.');
   const ios = phase === 'ios-install';
   const native = phase === 'native-setup';
   const denied = phase === 'denied';
-  return <><section className="panel" aria-label={de ? 'Benachrichtigungen einrichten' : 'Подключить уведомления'}
+  return <><section className="panel" aria-label={de ? 'Benachrichtigungen einrichten' : uk ? 'Підключити сповіщення' : 'Подключить уведомления'}
     style={{ display: 'flex', gap: 12, padding: 16, marginBottom: 16, alignItems: 'flex-start' }}>
     <span aria-hidden="true" style={{ fontSize: 24 }}>🔔</span>
     <div style={{ flex: 1, minWidth: 0 }}>
@@ -226,33 +227,33 @@ export function PushQuickStart({ userId, role, quiet = false }: { userId: string
       {ios && <p style={{ margin: '0 0 10px' }}>
         {de
           ? 'iPhone/iPad: In Safari auf „Teilen“ → „Zum Home-Bildschirm“ tippen. Mindcrafti über das neue Symbol öffnen und dann die Benachrichtigungen erlauben.'
-          : 'iPhone/iPad: в Safari нажмите «Поделиться» → «На экран Домой». Откройте Mindcrafti с нового значка, затем разрешите уведомления.'}
+          : uk ? 'iPhone/iPad: у Safari натисніть «Поділитися» → «На екран Додому». Відкрийте Mindcrafti з нового значка, потім дозвольте сповіщення.' : 'iPhone/iPad: в Safari нажмите «Поделиться» → «На экран Домой». Откройте Mindcrafti с нового значка, затем разрешите уведомления.'}
       </p>}
       {native && <p style={{ margin: '0 0 10px' }}>
         {role === 'PARENT' && !nativeShell()
           ? (de ? 'Installieren Sie die Mindcrafti App (iPhone: TestFlight) und erlauben Sie Mitteilungen nach der Anmeldung.'
-            : 'Установите приложение Mindcrafti (на iPhone через TestFlight), войдите и разрешите уведомления.')
+            : uk ? 'Установіть застосунок Mindcrafti (на iPhone через TestFlight), увійдіть і дозвольте сповіщення.' : 'Установите приложение Mindcrafti (на iPhone через TestFlight), войдите и разрешите уведомления.')
           : (de
             ? 'Die installierte TestFlight App fragt die iPhone-Erlaubnis bei der Anmeldung. Wenn sie bereits blockiert ist: iPhone Einstellungen → Mitteilungen → Mindcrafti aktivieren, dann App neu starten.'
-            : 'Приложение TestFlight запрашивает разрешение iPhone после входа. Если оно было отклонено: «Настройки iPhone → Уведомления → Mindcrafti» и включите уведомления, затем перезапустите приложение.')}
+            : uk ? 'Застосунок TestFlight запитує дозвіл iPhone після входу. Якщо його було відхилено: «Параметри iPhone → Сповіщення → Mindcrafti» і ввімкніть сповіщення, потім перезапустіть застосунок.' : 'Приложение TestFlight запрашивает разрешение iPhone после входа. Если оно было отклонено: «Настройки iPhone → Уведомления → Mindcrafti» и включите уведомления, затем перезапустите приложение.')}
       </p>}
       {denied && <p style={{ margin: '0 0 10px' }}>
         {de ? 'Benachrichtigungen wurden im Browser blockiert. Erlauben Sie sie in den Browser- bzw. App-Einstellungen.'
-          : 'Уведомления заблокированы в браузере. Разрешите их в настройках браузера или приложения.'}
+          : uk ? 'Сповіщення заблоковано в браузері. Дозвольте їх у налаштуваннях браузера або застосунку.' : 'Уведомления заблокированы в браузере. Разрешите их в настройках браузера или приложения.'}
       </p>}
       {error && <p role="alert" style={{ color: '#b91c1c', margin: '0 0 10px' }}>{error}</p>}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         {phase === 'ready' && <button className="btn" type="button" disabled={busy} onClick={() => void enable()}>
-          {busy ? (de ? 'Wird aktiviert…' : 'Подключаем…')
-            : (de ? 'Benachrichtigungen aktivieren' : 'Включить уведомления')}
+          {busy ? (de ? 'Wird aktiviert…' : uk ? 'Підключаємо…' : 'Подключаем…')
+            : (de ? 'Benachrichtigungen aktivieren' : uk ? 'Увімкнути сповіщення' : 'Включить уведомления')}
         </button>}
         <Link className="btn btn--secondary" to={role === 'PARENT' ? '/parent/settings'
           : role === 'TEACHER' ? '/teacher/settings'
           : role === 'ADMIN' ? '/admin/settings' : '/settings'}>
-          {de ? 'Einstellungen' : 'Настройки'}
+          {de ? 'Einstellungen' : uk ? 'Налаштування' : 'Настройки'}
         </Link>
         <button className="btn btn--ghost" type="button" onClick={later}>
-          {de ? 'Später' : 'Позже'}
+          {de ? 'Später' : uk ? 'Пізніше' : 'Позже'}
         </button>
       </div>
     </div>

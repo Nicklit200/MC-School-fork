@@ -6,6 +6,7 @@ import { validateApp } from './validate';
 import { captureAppPicture } from './snapshot';
 import { GeneratedAppFrame } from './GeneratedAppFrame';
 import { GeneratedAppDialog } from './GeneratedAppDialog';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const POLL_MS = 2500, FAST_POLL_MS = 700, FAST_POLLS = 40;
 /** One sandbox check per version per page session, even if the card is mounted twice. */
@@ -13,19 +14,19 @@ const checks = new Map<string, Promise<KolinAppInfo>>();
 /** One visual review per version per page session. */
 const reviews = new Map<string, Promise<KolinAppInfo | null>>();
 
-function failureText(info: KolinAppInfo, de: boolean) {
+function failureText(info: KolinAppInfo, de: boolean, uk = false) {
   const code = info.failureCode ?? '';
   if (code.startsWith('INCOMPLETE')) return de ? 'Die App wurde zu umfangreich. Bitten Sie Kolyn um eine einfachere Version.'
-    : 'Приложение получилось слишком объёмным. Попросите Kolyn сделать вариант проще.';
+    : uk ? 'Застосунок вийшов надто об’ємним. Попросіть Kolyn зробити простіший варіант.' : 'Приложение получилось слишком объёмным. Попросите Kolyn сделать вариант проще.';
   if (code === 'BUSY') return de ? 'Kolyn erstellt gerade eine andere App. Versuchen Sie es gleich noch einmal.'
-    : 'Kolyn сейчас создаёт другое приложение. Повторите запрос чуть позже.';
+    : uk ? 'Kolyn зараз створює інший застосунок. Повторіть запит трохи пізніше.' : 'Kolyn сейчас создаёт другое приложение. Повторите запрос чуть позже.';
   if (code === 'ABANDONED' || code === 'TIMEOUT') return de ? 'Die Erstellung hat zu lange gedauert. Bitte senden Sie die Anfrage erneut.'
-    : 'Создание заняло слишком много времени. Отправьте запрос ещё раз.';
+    : uk ? 'Створення тривало надто довго. Надішліть запит ще раз.' : 'Создание заняло слишком много времени. Отправьте запрос ещё раз.';
   if (info.status === 'INVALID') return de
     ? 'Die App hat die technische Prüfung auch nach der Korrektur nicht bestanden und wurde nicht freigegeben. Formulieren Sie die Anfrage einfacher oder anders.'
-    : 'Приложение не прошло техническую проверку даже после исправления и не допущено к уроку. Попробуйте сформулировать запрос проще или иначе.';
+    : uk ? 'Застосунок не пройшов технічну перевірку навіть після виправлення і не допущений до уроку. Спробуйте сформулювати запит простіше або інакше.' : 'Приложение не прошло техническую проверку даже после исправления и не допущено к уроку. Попробуйте сформулировать запрос проще или иначе.';
   return de ? 'Die App konnte nicht erstellt werden. Bitte senden Sie die Anfrage erneut.'
-    : 'Не удалось создать приложение. Отправьте запрос ещё раз.';
+    : uk ? 'Не вдалося створити застосунок. Надішліть запит ще раз.' : 'Не удалось создать приложение. Отправьте запрос ещё раз.';
 }
 const targetKey = (target: { targetType: string; studentId?: string | null }) => target.targetType === 'group' ? 'group' : 'student:' + target.studentId;
 
@@ -35,6 +36,8 @@ const targetKey = (target: { targetType: string; studentId?: string | null }) =>
  * until the teacher presses one of those buttons.
  */
 export function KolinAppCard({ classId, versionId, de, superseded = false }: { classId: string; versionId: string; de: boolean; superseded?: boolean }) {
+  const { language } = useI18n();
+  const uk = !de && language === 'UK';
   const [current, setCurrent] = useState(versionId);
   const [info, setInfo] = useState<KolinAppInfo>();
   const [source, setSource] = useState<AppSource>();
@@ -143,7 +146,7 @@ export function KolinAppCard({ classId, versionId, de, superseded = false }: { c
   };
 
   if (!info || info.versionId !== current) return <div className="kolin-app-card" data-testid="kolin-app-card" data-status="LOADING">
-    <p role="status">{loadFailed ? de ? 'Status konnte nicht geladen werden. Neuer Versuch…' : 'Не удалось получить статус. Повторяем…' : de ? 'Wird geladen…' : 'Загружаем…'}</p></div>;
+    <p role="status">{loadFailed ? de ? 'Status konnte nicht geladen werden. Neuer Versuch…' : uk ? 'Не вдалося отримати статус. Повторюємо…' : 'Не удалось получить статус. Повторяем…' : de ? 'Wird geladen…' : uk ? 'Завантажуємо…' : 'Загружаем…'}</p></div>;
   const working = info.status === 'GENERATING' || info.status === 'PENDING_VALIDATION';
   const repairing = info.requestKind === 'REPAIR';
   const placed = new Set(info.placements.map(targetKey));
@@ -151,21 +154,21 @@ export function KolinAppCard({ classId, versionId, de, superseded = false }: { c
   const inline = info.engine === 'scene' && !superseded;
   return <div className="kolin-app-card" data-testid="kolin-app-card" data-status={info.status} data-version-id={info.versionId}>
     <div className="kolin-app-card__head">
-      <strong>{info.title || (de ? 'Interaktive App' : 'Интерактивное приложение')}</strong>
+      <strong>{info.title || (de ? 'Interaktive App' : uk ? 'Інтерактивний застосунок' : 'Интерактивное приложение')}</strong>
       {info.goal && <span>{info.goal}</span>}
     </div>
     {working && <p role="status">{info.status === 'PENDING_VALIDATION'
-      ? de ? 'Technische Prüfung in der geschützten Umgebung…' : 'Проверяем запуск в защищённой среде…'
-      : repairing ? de ? `Kolyn korrigiert einen Fehler (Versuch ${info.repairAttempt} von ${info.maxRepairs})…` : `Kolyn исправляет ошибку (попытка ${info.repairAttempt} из ${info.maxRepairs})…`
-      : de ? 'Kolyn schreibt die App. Das dauert meist unter einer Minute, bei 3D und Simulationen länger. Sie können weiterarbeiten.' : 'Kolyn пишет приложение. Обычно это меньше минуты, для 3D и симуляций дольше. Можно продолжать урок.'}</p>}
-    {(info.status === 'FAILED' || info.status === 'INVALID') && <p className="kolin-app-card__error" role="alert">{failureText(info, de)}</p>}
+      ? de ? 'Technische Prüfung in der geschützten Umgebung…' : uk ? 'Перевіряємо запуск у захищеному середовищі…' : 'Проверяем запуск в защищённой среде…'
+      : repairing ? de ? `Kolyn korrigiert einen Fehler (Versuch ${info.repairAttempt} von ${info.maxRepairs})…` : uk ? `Kolyn виправляє помилку (спроба ${info.repairAttempt} з ${info.maxRepairs})…` : `Kolyn исправляет ошибку (попытка ${info.repairAttempt} из ${info.maxRepairs})…`
+      : de ? 'Kolyn schreibt die App. Das dauert meist unter einer Minute, bei 3D und Simulationen länger. Sie können weiterarbeiten.' : uk ? 'Kolyn пише застосунок. Зазвичай це менше хвилини, для 3D і симуляцій довше. Можна продовжувати урок.' : 'Kolyn пишет приложение. Обычно это меньше минуты, для 3D и симуляций дольше. Можно продолжать урок.'}</p>}
+    {(info.status === 'FAILED' || info.status === 'INVALID') && <p className="kolin-app-card__error" role="alert">{failureText(info, de, uk)}</p>}
     {pendingReview && <p role="status" data-testid="kolin-app-reviewing">{de
       ? 'Kolyn prüft Mathematik, Lesbarkeit und Verständlichkeit. Sie können weiterarbeiten.'
-      : 'Kolyn проверяет математику, читаемость и понятность объяснения. Можно продолжать урок.'}</p>}
+      : uk ? 'Kolyn перевіряє математику, читабельність і зрозумілість пояснення. Можна продовжувати урок.' : 'Kolyn проверяет математику, читаемость и понятность объяснения. Можно продолжать урок.'}</p>}
     {info.status === 'VALID' && !pendingReview && <>
       {(info.review === 'ERROR' || unavailable === current) && <p role="alert">{de
         ? 'Bildprüfung nicht abgeschlossen. Bitte prüfen Sie den Entwurf selbst.'
-        : 'Сверка не завершена. Проверьте графику вручную перед добавлением.'}</p>}
+        : uk ? 'Звірку не завершено. Перевірте графіку вручну перед додаванням.' : 'Сверка не завершена. Проверьте графику вручную перед добавлением.'}</p>}
       {info.description && <p>{info.description}</p>}
       {info.teacherNote && <p>{info.teacherNote}</p>}
       {inline && source && previewState && !preview && <div className="kolin-app-card__inline" data-testid="kolin-app-inline"
@@ -173,34 +176,34 @@ export function KolinAppCard({ classId, versionId, de, superseded = false }: { c
         <GeneratedAppFrame source={source} state={previewState} fluid stateReason={reason} de={de} onState={next => { setReason('remote'); setPreviewState(next); }} />
       </div>}
       <p>{inline ? de ? 'Private Vorschau: nur Sie sehen sie. Bitte prüfen Sie Inhalt und Mathematik, bevor Sie sie hinzufügen.'
-          : 'Приватный предпросмотр: его видите только вы. Проверьте содержание и математику перед добавлением.'
+          : uk ? 'Приватний попередній перегляд: його бачите лише ви. Перевірте зміст і математику перед додаванням.' : 'Приватный предпросмотр: его видите только вы. Проверьте содержание и математику перед добавлением.'
         : de ? 'Technisch geprüft. Bitte prüfen Sie Inhalt und Mathematik selbst, bevor Sie die App hinzufügen.'
-        : 'Технически проверено. Содержание и математику, пожалуйста, проверьте сами перед добавлением.'}</p>
+        : uk ? 'Технічно перевірено. Зміст і математику, будь ласка, перевірте самі перед додаванням.' : 'Технически проверено. Содержание и математику, пожалуйста, проверьте сами перед добавлением.'}</p>
       {!dismissed && <div className="kolin-app-card__actions">
-        <button type="button" className="is-primary" disabled={!source} onClick={() => setPreview(true)}>{inline ? de ? 'Vollbild' : 'На весь экран' : de ? 'Vorschau öffnen' : 'Открыть предпросмотр'}</button>
+        <button type="button" className="is-primary" disabled={!source} onClick={() => setPreview(true)}>{inline ? de ? 'Vollbild' : uk ? 'На весь екран' : 'На весь экран' : de ? 'Vorschau öffnen' : uk ? 'Відкрити попередній перегляд' : 'Открыть предпросмотр'}</button>
         {info.targets.map(target => { const key = targetKey(target), done = placed.has(key); return <button key={key} type="button"
           disabled={done || placing[key] === 'pending'} onClick={() => void place(target)}>
-          {done ? de ? 'Hinzugefügt ✓' : 'Добавлено ✓' : placing[key] === 'pending' ? de ? 'Wird hinzugefügt…' : 'Добавляем…'
-            : target.targetType === 'group' ? de ? 'Zur gemeinsamen Tafel' : 'На общую доску'
-            : de ? `Für ${target.studentName}` : `Ученику: ${target.studentName}`}</button>; })}
-        {!info.placements.length && <button type="button" onClick={() => setDismissed(true)}>{de ? 'Nicht hinzufügen' : 'Не добавлять'}</button>}
+          {done ? de ? 'Hinzugefügt ✓' : uk ? 'Додано ✓' : 'Добавлено ✓' : placing[key] === 'pending' ? de ? 'Wird hinzugefügt…' : uk ? 'Додаємо…' : 'Добавляем…'
+            : target.targetType === 'group' ? de ? 'Zur gemeinsamen Tafel' : uk ? 'На спільну дошку' : 'На общую доску'
+            : de ? `Für ${target.studentName}` : uk ? `Учневі: ${target.studentName}` : `Ученику: ${target.studentName}`}</button>; })}
+        {!info.placements.length && <button type="button" onClick={() => setDismissed(true)}>{de ? 'Nicht hinzufügen' : uk ? 'Не додавати' : 'Не добавлять'}</button>}
       </div>}
-      {info.review === 'WRONG' && <p>{de ? 'Kolyn hat beim Vergleich eine Abweichung bemerkt. Bitte prüfen Sie diese Version besonders genau.' : 'При сверке Kolyn заметил расхождение с запросом. Проверьте эту версию особенно внимательно.'}</p>}
-      {dismissed && <p>{de ? 'Nicht hinzugefügt. ' : 'Не добавлено. '}<button type="button" onClick={() => setDismissed(false)}>{de ? 'Doch anzeigen' : 'Вернуть кнопки'}</button></p>}
+      {info.review === 'WRONG' && <p>{de ? 'Kolyn hat beim Vergleich eine Abweichung bemerkt. Bitte prüfen Sie diese Version besonders genau.' : uk ? 'Під час звірки Kolyn помітив розбіжність із запитом. Перевірте цю версію особливо уважно.' : 'При сверке Kolyn заметил расхождение с запросом. Проверьте эту версию особенно внимательно.'}</p>}
+      {dismissed && <p>{de ? 'Nicht hinzugefügt. ' : uk ? 'Не додано. ' : 'Не добавлено. '}<button type="button" onClick={() => setDismissed(false)}>{de ? 'Doch anzeigen' : uk ? 'Повернути кнопки' : 'Вернуть кнопки'}</button></p>}
       {Object.values(placing).includes('failed') && <p className="kolin-app-card__error" role="alert">{de
-        ? 'Hinzufügen nicht bestätigt. Drücken Sie die Taste erneut, das ist sicher.' : 'Добавление не подтверждено. Нажмите кнопку ещё раз, это безопасно.'}</p>}
+        ? 'Hinzufügen nicht bestätigt. Drücken Sie die Taste erneut, das ist sicher.' : uk ? 'Додавання не підтверджено. Натисніть кнопку ще раз, це безпечно.' : 'Добавление не подтверждено. Нажмите кнопку ещё раз, это безопасно.'}</p>}
       {info.usage && info.usage.requests > 0 && <p className="kolin-app-card__usage" data-testid="kolin-app-usage">{(() => {
-        const usage = info.usage, n = (value: number) => value.toLocaleString(de ? 'de-DE' : 'ru-RU');
-        const cost = usage.costUsd == null ? (de ? ' · Kosten unbekannt' : ' · стоимость неизвестна') : ` · ≈ $${Number(usage.costUsd).toFixed(4)}`;
+        const usage = info.usage, n = (value: number) => value.toLocaleString(de ? 'de-DE' : uk ? 'uk-UA' : 'ru-RU');
+        const cost = usage.costUsd == null ? (de ? ' · Kosten unbekannt' : uk ? ' · вартість невідома' : ' · стоимость неизвестна') : ` · ≈ $${Number(usage.costUsd).toFixed(4)}`;
         return de ? `Modellanfragen: ${usage.requests} · Eingabe ${n(usage.inputTokens)} Token (aus Cache ${n(usage.cachedInputTokens)}) · Ausgabe ${n(usage.outputTokens)} (davon Reasoning ${n(usage.reasoningTokens ?? 0)}) · ${(usage.durationMs / 1000).toFixed(1)} s${cost}`
-          : `Запросов к модели: ${usage.requests} · вход ${n(usage.inputTokens)} токенов (из кэша ${n(usage.cachedInputTokens)}) · выход ${n(usage.outputTokens)} (из них на рассуждение ${n(usage.reasoningTokens ?? 0)}) · ${(usage.durationMs / 1000).toFixed(1)} с${cost}`;
+          : uk ? `Запитів до моделі: ${usage.requests} · вхід ${n(usage.inputTokens)} токенів (з кешу ${n(usage.cachedInputTokens)}) · вихід ${n(usage.outputTokens)} (з них на міркування ${n(usage.reasoningTokens ?? 0)}) · ${(usage.durationMs / 1000).toFixed(1)} с${cost}` : `Запросов к модели: ${usage.requests} · вход ${n(usage.inputTokens)} токенов (из кэша ${n(usage.cachedInputTokens)}) · выход ${n(usage.outputTokens)} (из них на рассуждение ${n(usage.reasoningTokens ?? 0)}) · ${(usage.durationMs / 1000).toFixed(1)} с${cost}`;
       })()}</p>}
-      {superseded && <p>{de ? 'Es gibt eine neuere Version weiter unten.' : 'Ниже есть более новая версия.'}</p>}
-      <p>{de ? 'Änderungen: Schreiben oder sagen Sie Kolyn einfach, was anders sein soll.' : 'Чтобы изменить приложение, просто напишите или скажите Kolyn, что поменять.'}</p>
+      {superseded && <p>{de ? 'Es gibt eine neuere Version weiter unten.' : uk ? 'Нижче є новіша версія.' : 'Ниже есть более новая версия.'}</p>}
+      <p>{de ? 'Änderungen: Schreiben oder sagen Sie Kolyn einfach, was anders sein soll.' : uk ? 'Щоб змінити застосунок, просто напишіть або скажіть Kolyn, що змінити.' : 'Чтобы изменить приложение, просто напишите или скажите Kolyn, что поменять.'}</p>
     </>}
     {preview && source && previewState && <GeneratedAppDialog title={source.title} de={de} onClose={() => setPreview(false)}
-      hint={de ? 'Private Vorschau. Die Schüler sehen sie nicht.' : 'Приватный предпросмотр. Ученики его не видят.'}
-      actions={<button type="button" onClick={() => { setReason('reset'); setPreviewState({ ...source.initialState }); }}>{de ? 'Zurücksetzen' : 'Сбросить'}</button>}>
+      hint={de ? 'Private Vorschau. Die Schüler sehen sie nicht.' : uk ? 'Приватний попередній перегляд. Учні його не бачать.' : 'Приватный предпросмотр. Ученики его не видят.'}
+      actions={<button type="button" onClick={() => { setReason('reset'); setPreviewState({ ...source.initialState }); }}>{de ? 'Zurücksetzen' : uk ? 'Скинути' : 'Сбросить'}</button>}>
       <GeneratedAppFrame source={source} state={previewState} fluid={inline || source.libraries.includes('kit')} stateReason={reason} de={de} onState={next => { setReason('remote'); setPreviewState(next); }} />
     </GeneratedAppDialog>}
   </div>;

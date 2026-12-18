@@ -56,7 +56,7 @@ export function BoardSwitcher({
         <button type="button" aria-pressed={activeId === SHARED_BOARD_ID}
           className={activeId === SHARED_BOARD_ID ? 'is-active' : undefined}
           onClick={() => onChange(SHARED_BOARD_ID)}>
-          {language === 'DE' ? 'Gemeinsame Tafel' : 'Общая группа'}
+          {language === 'DE' ? 'Gemeinsame Tafel' : language === 'UK' ? 'Спільна група' : 'Общая группа'}
         </button>
         {students.map((student) => {
           const id = personalBoardId(student.userId);
@@ -66,14 +66,14 @@ export function BoardSwitcher({
             onClick={() => onChange(id)}>{student.displayName}</button>;
         })}
         <button type="button" className="board-switcher__overview" aria-pressed={activeId === ALL_STUDENT_BOARDS_ID}
-          aria-label={language === 'DE' ? 'Alle Schüler (2×2)' : 'Все ученики (2×2)'}
-          title={language === 'DE' ? 'Alle Schüler (2×2)' : 'Все ученики (2×2)'}
+          aria-label={language === 'DE' ? 'Alle Schüler (2×2)' : language === 'UK' ? 'Усі учні (2×2)' : 'Все ученики (2×2)'}
+          title={language === 'DE' ? 'Alle Schüler (2×2)' : language === 'UK' ? 'Усі учні (2×2)' : 'Все ученики (2×2)'}
           onClick={() => onChange(ALL_STUDENT_BOARDS_ID)}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
             <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" />
             <rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />
           </svg>
-          {language === 'DE' ? 'Alle' : 'Все'}
+          {language === 'DE' ? 'Alle' : language === 'UK' ? 'Усі' : 'Все'}
         </button>
         {teacherAction}
       </div>

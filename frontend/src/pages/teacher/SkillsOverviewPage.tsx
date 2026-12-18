@@ -32,6 +32,8 @@ const STUDENT_KEY = 'mindcrafti.skillsOverview.student';
 const MONTHS_RU = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
 const MONTHS_DE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 const FULL_RU = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+const MONTHS_UK = ['Січ', 'Лют', 'Бер', 'Кві', 'Тра', 'Чер', 'Лип', 'Сер', 'Вер', 'Жов', 'Лис', 'Гру'];
+const FULL_UK = ['січень', 'лютий', 'березень', 'квітень', 'травень', 'червень', 'липень', 'серпень', 'вересень', 'жовтень', 'листопад', 'грудень'];
 const FULL_DE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
 
@@ -55,7 +57,8 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
 }) {
   const { language } = useI18n();
   const de = language === 'DE';
-  const t = (ru: string, german: string) => de ? german : ru;
+  const uk = language === 'UK';
+  const t = (ru: string, german: string, ukrainian: string) => de ? german : uk ? ukrainian : ru;
   const [students, setStudents] = useState<StudentOption[] | null>(null);
   const [boards, setBoards] = useState<BoardSummary[]>([]);
   const [studentId, setStudentId] = useState<string>(() => fixedStudentId ?? lesson?.pupils[0]?.id ?? sessionStorage.getItem(STUDENT_KEY) ?? '');
@@ -201,9 +204,9 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
       notStartedTotal: notStarted.reduce((sum, item) => sum + item.count, 0) };
   }, [data, student, month, year]);
 
-  const names = de ? MONTHS_DE : MONTHS_RU, full = de ? FULL_DE : FULL_RU;
+  const names = de ? MONTHS_DE : uk ? MONTHS_UK : MONTHS_RU, full = de ? FULL_DE : uk ? FULL_UK : FULL_RU;
   const monthIndex = Number(month.slice(5)) - 1;
-  const delta = (value: number | null) => value == null ? '' : `${value >= 0 ? '+' : ''}${value} ${t('к прошлому', 'zum Vormonat')}`;
+  const delta = (value: number | null) => value == null ? '' : `${value >= 0 ? '+' : ''}${value} ${t('к прошлому', 'zum Vormonat', 'до попереднього')}`;
   // The school programme of any month for the plan window, with the percent at that month's end.
   const topicsFor = (key: string): PlanTopic[] => {
     if (!data || !student) return [];
@@ -214,7 +217,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
   };
   const point = view?.points.find(item => item.lessonId === lessonId) ?? view?.points[view.points.length - 1] ?? null;
 
-  const pupilSwitch = lesson && <div className="skills-ov__switch skills-ov__pupils" role="group" aria-label={t('Ученик', 'Schüler')}>
+  const pupilSwitch = lesson && <div className="skills-ov__switch skills-ov__pupils" role="group" aria-label={t('Ученик', 'Schüler', 'Учень')}>
         {lesson.pupils.map(pupil => <button key={pupil.id} type="button" aria-pressed={pupil.id === studentId}
           className={pupil.id === studentId ? 'is-active' : ''} onClick={() => setStudentId(pupil.id)}>
           {pupil.name.trim().split(/\s+/)[0]}
@@ -225,64 +228,64 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
       {pupilSwitch}
       {trailing && <div className="skills-ov__actions">{trailing}</div>}
     </header> : <header className="skills-ov__bar">
-      {!fixedStudentId && <h1>{t('Карта навыков', 'Kompetenzen')}</h1>}
-      <select className="skills-ov__pupil" aria-label={t('Ученик', 'Schüler')} value={studentId}
+      {!fixedStudentId && <h1>{t('Карта навыков', 'Kompetenzen', 'Карта навичок')}</h1>}
+      <select className="skills-ov__pupil" aria-label={t('Ученик', 'Schüler', 'Учень')} value={studentId}
         onChange={event => fixedStudentId ? navigate(`/students/${event.target.value}`) : setStudentId(event.target.value)}
         disabled={!students?.length}>
         {(students ?? []).map(item => <option key={item.id} value={item.id}>{item.fullName}</option>)}
       </select>
       {leading && <div className="skills-ov__actions">{leading}</div>}
-      <div className="skills-ov__switch skills-ov__months" role="group" aria-label={t('Месяц', 'Monat')}>
+      <div className="skills-ov__switch skills-ov__months" role="group" aria-label={t('Месяц', 'Monat', 'Місяць')}>
         {year.keys.map(key => <button key={key} type="button" aria-pressed={key === month}
           className={key === month ? 'is-active' : ''} onClick={() => setMonth(key)}>
           {names[Number(key.slice(5)) - 1]}
         </button>)}
       </div>
-      <div className="skills-ov__switch" role="group" aria-label={t('Вид', 'Ansicht')}>
-        <button type="button" className="is-active" aria-pressed="true">{t('Обзор', 'Überblick')}</button>
-        <button type="button" aria-pressed="false" onClick={onOpenTree}>{t('Дерево', 'Baum')}</button>
+      <div className="skills-ov__switch" role="group" aria-label={t('Вид', 'Ansicht', 'Вигляд')}>
+        <button type="button" className="is-active" aria-pressed="true">{t('Обзор', 'Überblick', 'Огляд')}</button>
+        <button type="button" aria-pressed="false" onClick={onOpenTree}>{t('Дерево', 'Baum', 'Дерево')}</button>
       </div>
       {trailing && <div className="skills-ov__actions">{trailing}</div>}
     </header>}
 
     {error && <p className="skills-ov__note" role="alert">{error}</p>}
-    {!error && !lesson && students && students.length === 0 && <p className="skills-ov__note">{t('У вас пока нет учеников.', 'Noch keine Schüler.')}</p>}
+    {!error && !lesson && students && students.length === 0 && <p className="skills-ov__note">{t('У вас пока нет учеников.', 'Noch keine Schüler.', 'У вас поки немає учнів.')}</p>}
     {!error && !lesson && students && student && !boardId && <p className="skills-ov__note">
       {student.grade == null
-        ? t('У ученика не указан класс. Укажите класс в профиле ученика.', 'Für den Schüler ist keine Klasse angegeben.')
-        : t(`Для ${student.grade} класса нет карты навыков.`, `Für Klasse ${student.grade} gibt es keine Kompetenzkarte.`)}
+        ? t('У ученика не указан класс. Укажите класс в профиле ученика.', 'Für den Schüler ist keine Klasse angegeben.', 'В учня не вказано клас. Вкажіть клас у профілі учня.')
+        : t(`Для ${student.grade} класса нет карты навыков.`, `Für Klasse ${student.grade} gibt es keine Kompetenzkarte.`, `Для ${student.grade} класу немає карти навичок.`)}
     </p>}
-    {!error && !view && !(students && !lesson && (students.length === 0 || (student && !boardId))) && <OverviewSkeleton label={t('Загрузка…', 'Lädt…')} />}
+    {!error && !view && !(students && !lesson && (students.length === 0 || (student && !boardId))) && <OverviewSkeleton label={t('Загрузка…', 'Lädt…', 'Завантаження…')} />}
 
     {/* The lesson's own cards stay even when this pupil has no statistics. */}
     {lesson && !view && belowNode}
     {view && <div className="skills-ov__grid">
       <div className="skills-ov__main">
         <div className="skills-ov__kpis">
-          <Kpi label={t('Освоено программы', 'Stoff beherrscht')} value={view.programme}
-            hint={view.programme == null ? t('месяц ещё не начался', 'Monat hat noch nicht begonnen') : delta(view.programmeDelta)} plain />
-          <Kpi label={t('Правильные ответы', 'Richtige Antworten')} value={view.answers.percent}
-            hint={!data!.checks.enabled ? t('пока не считается', 'wird noch nicht berechnet')
-              : view.answers.percent == null ? t('нет проверенных домашек', 'keine geprüften Hausaufgaben')
-              : `${view.answers.correct} ${t('из', 'von')} ${view.answers.total} · ${view.answers.homeworks} ${t('дом.', 'HA')}`} />
-          <Kpi label={t('Домашка вовремя', 'Hausaufgaben pünktlich')} value={view.homework.percent}
-            hint={view.homework.percent == null ? t('нет сданных или просроченных', 'keine fälligen Aufgaben')
-              : [`${view.homework.onTime} ${t('из', 'von')} ${view.homework.total}`,
+          <Kpi label={t('Освоено программы', 'Stoff beherrscht', 'Засвоєно програми')} value={view.programme}
+            hint={view.programme == null ? t('месяц ещё не начался', 'Monat hat noch nicht begonnen', 'місяць ще не почався') : delta(view.programmeDelta)} plain />
+          <Kpi label={t('Правильные ответы', 'Richtige Antworten', 'Правильні відповіді')} value={view.answers.percent}
+            hint={!data!.checks.enabled ? t('пока не считается', 'wird noch nicht berechnet', 'поки не рахується')
+              : view.answers.percent == null ? t('нет проверенных домашек', 'keine geprüften Hausaufgaben', 'немає перевірених домашок')
+              : `${view.answers.correct} ${t('из', 'von', 'з')} ${view.answers.total} · ${view.answers.homeworks} ${t('дом.', 'HA', 'дом.')}`} />
+          <Kpi label={t('Домашка вовремя', 'Hausaufgaben pünktlich', 'Домашка вчасно')} value={view.homework.percent}
+            hint={view.homework.percent == null ? t('нет сданных или просроченных', 'keine fälligen Aufgaben', 'немає зданих або прострочених')
+              : [`${view.homework.onTime} ${t('из', 'von', 'з')} ${view.homework.total}`,
                 view.homeworkBefore == null ? '' : delta(view.homework.percent - view.homeworkBefore)].filter(Boolean).join(' · ')} />
         </div>
 
         <section className="skills-ov__card skills-ov__chart">
           <div className="skills-ov__card-head">
-            <h2>{t('Прогресс по урокам', 'Fortschritt nach Unterricht')}</h2>
-            {view.points.length > 0 && <span>{t('Нажмите на точку, чтобы увидеть урок', 'Punkt antippen, um die Stunde zu sehen')}</span>}
+            <h2>{t('Прогресс по урокам', 'Fortschritt nach Unterricht', 'Прогрес за уроками')}</h2>
+            {view.points.length > 0 && <span>{t('Нажмите на точку, чтобы увидеть урок', 'Punkt antippen, um die Stunde zu sehen', 'Натисніть на точку, щоб побачити урок')}</span>}
           </div>
           {view.points.length === 0 && !view.carry
-            ? <p className="skills-ov__empty">{t('В этом месяце нет уроков с оценёнными навыками.', 'In diesem Monat kein Unterricht mit bewerteten Kompetenzen.')}</p>
+            ? <p className="skills-ov__empty">{t('В этом месяце нет уроков с оценёнными навыками.', 'In diesem Monat kein Unterricht mit bewerteten Kompetenzen.', 'Цього місяця немає уроків з оціненими навичками.')}</p>
             : <>
-              <LessonChart points={view.points} carry={view.carry} month={month} selected={point?.lessonId ?? null} onSelect={setLessonId} locale={de ? 'de-DE' : 'ru-RU'} />
+              <LessonChart points={view.points} carry={view.carry} month={month} selected={point?.lessonId ?? null} onSelect={setLessonId} locale={de ? 'de-DE' : uk ? 'uk-UA' : 'ru-RU'} />
               {point && <div className="skills-ov__lesson">
-                <strong>{new Date(point.at).toLocaleDateString(de ? 'de-DE' : 'ru-RU', { day: 'numeric', month: 'short', timeZone: 'Europe/Berlin' })}
-                  {point.changes.length ? t(', поднялись:', ', gestiegen:') : t(': без изменений', ': keine Änderung')}</strong>
+                <strong>{new Date(point.at).toLocaleDateString(de ? 'de-DE' : uk ? 'uk-UA' : 'ru-RU', { day: 'numeric', month: 'short', timeZone: 'Europe/Berlin' })}
+                  {point.changes.length ? t(', поднялись:', ', gestiegen:', ', покращилися:') : t(': без изменений', ': keine Änderung', ': без змін')}</strong>
                 {point.changes.slice(0, 3).map(change => <span key={change.skillId} className="skills-ov__rise">
                   {change.title} <b>+{change.delta}%</b></span>)}
               </div>}
@@ -293,12 +296,12 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
         {!lesson && <div className="skills-ov__pair">
           <section className="skills-ov__card">
             <div className="skills-ov__card-head">
-              <h2>{t('Темы', 'Themen')}: {full[monthIndex]}</h2>
+              <h2>{t('Темы', 'Themen', 'Теми')}: {full[monthIndex]}</h2>
               {student && <button type="button" className="skills-ov__plan-btn"
-                onClick={() => setPlanOpen(true)}>{t('План обучения', 'Lernplan')}</button>}
+                onClick={() => setPlanOpen(true)}>{t('План обучения', 'Lernplan', 'План навчання')}</button>}
             </div>
             {view.topics.length === 0
-              ? <p className="skills-ov__empty">{t('На этот месяц тем в плане нет.', 'Für diesen Monat sind keine Themen geplant.')}</p>
+              ? <p className="skills-ov__empty">{t('На этот месяц тем в плане нет.', 'Für diesen Monat sind keine Themen geplant.', 'На цей місяць тем у плані немає.')}</p>
               : <ul className="skills-ov__rows skills-ov__topics">
                 {view.topics.map(item => <li key={item.id}>
                   <i data-level={level(item.mastery)} /><span>{item.title}</span>
@@ -308,13 +311,13 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
           </section>
 
           <section className="skills-ov__card">
-            <div className="skills-ov__card-head"><h2>{t('Что сделали', 'Was geschafft wurde')}</h2></div>
+            <div className="skills-ov__card-head"><h2>{t('Что сделали', 'Was geschafft wurde', 'Що зробили')}</h2></div>
             {view.improved.length === 0
               ? <p className="skills-ov__empty">{month > year.current
-                ? t('Месяц ещё не начался.', 'Der Monat hat noch nicht begonnen.')
-                : t('В этом месяце темы пока не улучшились.', 'In diesem Monat hat sich noch kein Thema verbessert.')}</p>
+                ? t('Месяц ещё не начался.', 'Der Monat hat noch nicht begonnen.', 'Місяць ще не почався.')
+                : t('В этом месяце темы пока не улучшились.', 'In diesem Monat hat sich noch kein Thema verbessert.', 'Цього місяця теми поки не покращилися.')}</p>
               : <>
-                <h3>{t('Улучшилось за месяц', 'Im Monat verbessert')}: {view.improved.length}</h3>
+                <h3>{t('Улучшилось за месяц', 'Im Monat verbessert', 'Покращилося за місяць')}: {view.improved.length}</h3>
                 <ul className="skills-ov__rows skills-ov__topics">
                   {view.improved.map(item => <li key={item.id}>
                     <i data-level={level(item.to)} /><span>{item.title}</span>
@@ -374,7 +377,7 @@ function LessonChart({ points, carry, month, selected, onSelect, locale }: {
   const y = (value: number) => bottom - value / max * (bottom - top);
   const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'Europe/Berlin' });
   return <svg ref={frame} className="skills-ov__svg" viewBox={`0 0 ${width} 146`} preserveAspectRatio="xMidYMid meet" role="group"
-    aria-label={locale.startsWith('de') ? 'Fortschritt nach Unterricht' : 'Прогресс по урокам'}>
+    aria-label={locale.startsWith('de') ? 'Fortschritt nach Unterricht' : locale.startsWith('uk') ? 'Прогрес за уроками' : 'Прогресс по урокам'}>
     {[0, max / 2, max].map(tick => <g key={tick}>
       <line x1={left} x2={right} y1={y(tick)} y2={y(tick)} className="skills-ov__gridline" />
       <text x={left - 24} y={y(tick) + 4} textAnchor="end">{tick}%</text>

@@ -38,7 +38,7 @@ export function ActivatePage() {
         <p className="muted">
           {language === 'DE'
             ? 'Nach der Aktivierung meldet sich der Schüler mit seinem Schul-Login an. Eine E-Mail ist nicht erforderlich.'
-            : 'После активации ученик входит по школьному логину. Email не нужен.'}
+            : language === 'UK' ? 'Після активації учень входить за шкільним логіном. Email не потрібен.' : 'После активации ученик входит по школьному логину. Email не нужен.'}
         </p>
         {error && <div className="banner banner--error">{t('activate.error')}</div>}
         <label className="field">

@@ -35,8 +35,8 @@ describe('translations', () => {
   it('does not leave Cyrillic text in the German set', () => {
     const cyrillic = /[Ѐ-ӿ]/;
     const untranslated = Object.entries(de)
-      // Proper nouns are intentionally identical across languages.
-      .filter(([key]) => key !== 'app.name')
+      // Proper nouns and language names (each written in its own language) stay as they are.
+      .filter(([key]) => key !== 'app.name' && !key.startsWith('lang.'))
       .filter(([, value]) => cyrillic.test(value))
       .map(([key]) => key);
 

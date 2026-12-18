@@ -15,59 +15,59 @@ function lessonTime(milliseconds: number) {
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-function failureMessage(code: KolinFailureCode | null, de: boolean) {
+function failureMessage(code: KolinFailureCode | null, de: boolean, uk = false) {
   switch (code) {
     case 'KOLIN_REVIEW_TOO_LARGE': return de
       ? 'Das Heft ist zu groß für eine Prüfung. Bitten Sie Kolyn, die aktuell geöffnete Seite zu prüfen.'
-      : 'Тетрадь слишком большая для одной проверки. Попросите Kolyn проверить текущую открытую страницу.';
+      : uk ? 'Зошит завеликий для однієї перевірки. Попросіть Kolyn перевірити поточну відкриту сторінку.' : 'Тетрадь слишком большая для одной проверки. Попросите Kolyn проверить текущую открытую страницу.';
     case 'KOLIN_REVIEW_UNAVAILABLE': return de
       ? 'Die aktuelle Seite ist nicht verfügbar oder wurde geändert. Bitten Sie den Schüler, seine persönliche Tafel zu öffnen, und versuchen Sie es erneut.'
-      : 'Текущая страница недоступна или изменилась. Попросите ученика открыть личную доску и повторите запрос для свежего снимка.';
+      : uk ? 'Поточна сторінка недоступна або змінилася. Попросіть учня відкрити особисту дошку та повторіть запит для свіжого знімка.' : 'Текущая страница недоступна или изменилась. Попросите ученика открыть личную доску и повторите запрос для свежего снимка.';
     case 'KOLIN_BUSY': return de
       ? 'Kolyn bereitet die Antwort noch vor. Versuchen Sie es in ein paar Sekunden erneut.'
-      : 'Kolyn ещё готовит ответ. Повторите через несколько секунд.';
+      : uk ? 'Kolyn ще готує відповідь. Повторіть за кілька секунд.' : 'Kolyn ещё готовит ответ. Повторите через несколько секунд.';
     case 'KOLIN_TASK_INVALID': return de
       ? 'Die Aufgaben konnten nicht überprüft werden. Bitte senden Sie die Anfrage erneut.'
-      : 'Не удалось проверить задания. Повторите запрос.';
+      : uk ? 'Не вдалося перевірити завдання. Повторіть запит.' : 'Не удалось проверить задания. Повторите запрос.';
     case 'KOLIN_GENERATION_FAILED': return de
       ? 'Kolyn konnte die Antwort nicht fertigstellen. Bitte senden Sie die Anfrage erneut.'
-      : 'Kolyn не смог завершить ответ. Повторите запрос.';
+      : uk ? 'Kolyn не зміг завершити відповідь. Повторіть запит.' : 'Kolyn не смог завершить ответ. Повторите запрос.';
     default: return de
       ? 'Die Antwort konnte nicht geladen werden. Bitte erneut versuchen.'
-      : 'Не удалось получить ответ. Повторите отправку.';
+      : uk ? 'Не вдалося отримати відповідь. Повторіть надсилання.' : 'Не удалось получить ответ. Повторите отправку.';
   }
 }
 
-function TranscriptContextNote({ context, de }: { context: KolinTranscriptContext; de: boolean }) {
+function TranscriptContextNote({ context, de, uk = false }: { context: KolinTranscriptContext; de: boolean; uk?: boolean }) {
   const range = context.fromMs !== null && context.toMs !== null
     ? `${lessonTime(context.fromMs)}-${lessonTime(context.toMs)}`
     : context.toMs !== null ? `${de ? 'bis' : 'до'} ${lessonTime(context.toMs)}` : null;
   const date = context.latestSegmentAt ? new Date(context.latestSegmentAt) : null;
-  const locale = de ? 'de-DE' : 'ru-RU';
-  return <footer className="kolin-panel__transcript-context" aria-label={de ? 'Transkript-Kontext' : 'Контекст расшифровки'}
+  const locale = de ? 'de-DE' : uk ? 'uk-UA' : 'ru-RU';
+  return <footer className="kolin-panel__transcript-context" aria-label={de ? 'Transkript-Kontext' : uk ? 'Контекст розшифровки' : 'Контекст расшифровки'}
     data-transcript-state={context.state}>
     <span>{context.state === 'included'
-      ? `${de ? 'Transkript' : 'Расшифровка'}: ${context.segmentCount} ${de ? 'Beiträge' : 'реплик'}${range ? `, ${range} ${de ? 'im Unterricht' : 'урока'}` : ''}.${context.truncated ? de ? ' Ausschnitt.' : ' Фрагмент.' : ''}`
+      ? `${de ? 'Transkript' : uk ? 'Розшифровка' : 'Расшифровка'}: ${context.segmentCount} ${de ? 'Beiträge' : uk ? 'реплік' : 'реплик'}${range ? `, ${range} ${de ? 'im Unterricht' : uk ? 'уроку' : 'урока'}` : ''}.${context.truncated ? de ? ' Ausschnitt.' : ' Фрагмент.' : ''}`
       : context.state === 'empty'
-        ? de ? 'Transkript: noch keine gespeicherten Beiträge.' : 'Расшифровка: сохранённых реплик пока нет.'
-        : de ? 'Transkript konnte nicht geladen werden. Antwort ohne Transkript.' : 'Расшифровку не удалось прочитать. Ответ без неё.'}</span>
+        ? de ? 'Transkript: noch keine gespeicherten Beiträge.' : uk ? 'Розшифровка: збережених реплік поки немає.' : 'Расшифровка: сохранённых реплик пока нет.'
+        : de ? 'Transkript konnte nicht geladen werden. Antwort ohne Transkript.' : uk ? 'Розшифровку не вдалося прочитати. Відповідь без неї.' : 'Расшифровку не удалось прочитать. Ответ без неё.'}</span>
     {context.state === 'included' && <span>{date
-      ? <>{de ? 'Letzter gespeicherter Beitrag: ' : 'Последняя сохранённая реплика: '}
+      ? <>{de ? 'Letzter gespeicherter Beitrag: ' : uk ? 'Остання збережена репліка: ' : 'Последняя сохранённая реплика: '}
         <time dateTime={context.latestSegmentAt!} title={date.toLocaleString(locale)}>{date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</time>.</>
-      : de ? 'Zeit des letzten Beitrags unbekannt.' : 'Время последней реплики неизвестно.'}</span>}
-    {!context.transcriptionActive && <span>{de ? 'Transkription war bei der Anfrage nicht aktiv.' : 'На момент запроса расшифровка была неактивна.'}</span>}
+      : de ? 'Zeit des letzten Beitrags unbekannt.' : uk ? 'Час останньої репліки невідомий.' : 'Время последней реплики неизвестно.'}</span>}
+    {!context.transcriptionActive && <span>{de ? 'Transkription war bei der Anfrage nicht aktiv.' : uk ? 'На момент запиту розшифровка була неактивна.' : 'На момент запроса расшифровка была неактивна.'}</span>}
   </footer>;
 }
 
-function voiceError(error: DictationError, de: boolean) {
+function voiceError(error: DictationError, de: boolean, uk = false) {
   switch (error) {
-    case 'unsupported': return de ? 'Sprachaufnahme wird in diesem Browser nicht unterstützt.' : 'Браузер не поддерживает запись голоса.';
-    case 'busy': return de ? 'Das Mikrofon wird gerade eingerichtet. Bitte erneut versuchen.' : 'Микрофон сейчас настраивается. Повторите попытку.';
-    case 'sharing': return de ? 'Beenden Sie zuerst die Bildschirmfreigabe.' : 'Сначала остановите демонстрацию экрана.';
-    case 'privacy': return de ? 'Private Aufnahme abgebrochen: Die Audio-Isolation konnte nicht bestätigt werden.' : 'Приватная запись отменена: не удалось подтвердить изоляцию звука.';
-    case 'capture': return de ? 'Aufnahme fehlgeschlagen. Prüfen Sie die Mikrofonberechtigung.' : 'Не удалось записать голос. Проверьте доступ к микрофону.';
-    case 'recognition': return de ? 'Spracherkennung fehlgeschlagen. Bitte erneut versuchen.' : 'Не удалось распознать речь. Повторите попытку.';
-    case 'restore': return de ? 'Prüfen Sie das Unterrichtsmikrofon und schalten Sie es bei Bedarf manuell ein.' : 'Проверьте микрофон урока и при необходимости включите его вручную.';
+    case 'unsupported': return de ? 'Sprachaufnahme wird in diesem Browser nicht unterstützt.' : uk ? 'Браузер не підтримує запис голосу.' : 'Браузер не поддерживает запись голоса.';
+    case 'busy': return de ? 'Das Mikrofon wird gerade eingerichtet. Bitte erneut versuchen.' : uk ? 'Мікрофон зараз налаштовується. Повторіть спробу.' : 'Микрофон сейчас настраивается. Повторите попытку.';
+    case 'sharing': return de ? 'Beenden Sie zuerst die Bildschirmfreigabe.' : uk ? 'Спершу зупиніть демонстрацію екрана.' : 'Сначала остановите демонстрацию экрана.';
+    case 'privacy': return de ? 'Private Aufnahme abgebrochen: Die Audio-Isolation konnte nicht bestätigt werden.' : uk ? 'Приватний запис скасовано: не вдалося підтвердити ізоляцію звуку.' : 'Приватная запись отменена: не удалось подтвердить изоляцию звука.';
+    case 'capture': return de ? 'Aufnahme fehlgeschlagen. Prüfen Sie die Mikrofonberechtigung.' : uk ? 'Не вдалося записати голос. Перевірте доступ до мікрофона.' : 'Не удалось записать голос. Проверьте доступ к микрофону.';
+    case 'recognition': return de ? 'Spracherkennung fehlgeschlagen. Bitte erneut versuchen.' : uk ? 'Не вдалося розпізнати мовлення. Повторіть спробу.' : 'Не удалось распознать речь. Повторите попытку.';
+    case 'restore': return de ? 'Prüfen Sie das Unterrichtsmikrofon und schalten Sie es bei Bedarf manuell ein.' : uk ? 'Перевірте мікрофон уроку та за потреби увімкніть його вручну.' : 'Проверьте микрофон урока и при необходимости включите его вручную.';
   }
 }
 
@@ -81,6 +81,7 @@ export function KolinPanel({ chat, context, currentStudentName, allStudentsOverv
 }) {
   const { language } = useI18n();
   const de = language === 'DE';
+  const uk = language === 'UK';
   const log = useRef<HTMLOListElement>(null);
   const nearBottom = useRef(true);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -93,32 +94,32 @@ export function KolinPanel({ chat, context, currentStudentName, allStudentsOverv
   return <aside id="kolin-panel" className="answers-panel kolin-panel" aria-label="Kolyn AI">
     <header className="answers-panel__heading">
       <div><strong className="kolin-panel__title">Kolyn AI</strong>
-        <p className="kolin-panel__subtitle">{de ? 'KI-Assistent für Lehrkräfte' : 'AI-помощник преподавателя'}</p>
-        <p className="kolin-panel__view-context" aria-live="polite">{de ? 'Ansicht: ' : 'Сейчас открыто: '}
-          {allStudentsOverview ? de ? 'Alle Schüler' : 'Все ученики'
-            : context.targetType === 'student' ? currentStudentName || (de ? 'Schüler' : 'Ученик')
-            : de ? 'Gemeinsame Tafel' : 'Общая доска'}
-          {context.currentWorkbookPage ? ` · ${de ? 'Seite' : 'стр.'} ${context.currentWorkbookPage}` : ''}
+        <p className="kolin-panel__subtitle">{de ? 'KI-Assistent für Lehrkräfte' : uk ? 'AI-помічник учителя' : 'AI-помощник преподавателя'}</p>
+        <p className="kolin-panel__view-context" aria-live="polite">{de ? 'Ansicht: ' : uk ? 'Зараз відкрито: ' : 'Сейчас открыто: '}
+          {allStudentsOverview ? de ? 'Alle Schüler' : uk ? 'Усі учні' : 'Все ученики'
+            : context.targetType === 'student' ? currentStudentName || (de ? 'Schüler' : uk ? 'Учень' : 'Ученик')
+            : de ? 'Gemeinsame Tafel' : uk ? 'Спільна дошка' : 'Общая доска'}
+          {context.currentWorkbookPage ? ` · ${de ? 'Seite' : uk ? 'стор.' : 'стр.'} ${context.currentWorkbookPage}` : ''}
         </p></div>
       <button type="button" className="answers-panel__close" onClick={() => { dictation?.cancel(); chat.close(); }}
-        aria-label={de ? 'Kolyn schließen' : 'Закрыть Kolyn'}>×</button>
+        aria-label={de ? 'Kolyn schließen' : uk ? 'Закрити Kolyn' : 'Закрыть Kolyn'}>×</button>
     </header>
     <SavedPageAnalysis classId={chat.classId} studentId={context.studentId} pageNumber={context.currentWorkbookPage} de={de} enabled={automaticPageAnalysisEnabled} />
-    <ol ref={log} className="kolin-panel__messages" role="log" aria-label={de ? 'Chat mit Kolyn' : 'Переписка с Kolyn'}
+    <ol ref={log} className="kolin-panel__messages" role="log" aria-label={de ? 'Chat mit Kolyn' : uk ? 'Листування з Kolyn' : 'Переписка с Kolyn'}
       onScroll={() => { const element = log.current; if (element) nearBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80; }}>
       {!chat.messages.length && <li className="kolin-panel__welcome">{de
         ? 'Ich bin Kolyn. Ich helfe beim Erklären, beim Besprechen von Lösungen und beim Vorbereiten von Aufgaben.'
-        : 'Я Kolyn. Помогу объяснить тему, разобрать решение и подготовить задания.'}
+        : uk ? 'Я Kolyn. Допоможу пояснити тему, розібрати розв\'язок і підготувати завдання.' : 'Я Kolyn. Помогу объяснить тему, разобрать решение и подготовить задания.'}
         <p>{automaticPageAnalysisEnabled
           ? de ? 'Ich nutze gespeicherte Seitenanalysen und das Transkript. Noch nicht geprüfte Seiten kennzeichne ich.'
-            : 'Использую сохранённые проверки листов и расшифровку урока. Непроверенные листы отмечаю отдельно.'
+            : uk ? 'Використовую збережені перевірки аркушів і розшифровку уроку. Неперевірені аркуші позначаю окремо.' : 'Использую сохранённые проверки листов и расшифровку урока. Непроверенные листы отмечаю отдельно.'
           : de ? 'Bei Ihrer Frage nutze ich das gespeicherte Transkript dieses Unterrichts. Ich gebe keine automatischen Hinweise.'
-            : 'Когда вы задаёте вопрос, я использую сохранённую расшифровку этого урока. Автоматических подсказок нет.'}</p>
+            : uk ? 'Коли ви ставите запитання, я використовую збережену розшифровку цього уроку. Автоматичних підказок немає.' : 'Когда вы задаёте вопрос, я использую сохранённую расшифровку этого урока. Автоматических подсказок нет.'}</p>
         <p>{de ? 'Zum Beispiel: Prüfe Melissas Aufgaben 7 und 8. Ich suche auf ihren gespeicherten Heftseiten.'
-          : 'Например: «Проверь задания 7 и 8 у Мелиссы». Найду их на сохранённых страницах её тетради.'}</p></li>}
+          : uk ? 'Наприклад: «Перевір завдання 7 і 8 у Мелісси». Знайду їх на збережених сторінках її зошита.' : 'Например: «Проверь задания 7 и 8 у Мелиссы». Найду их на сохранённых страницах её тетради.'}</p></li>}
       {chat.messages.map((message, index) => <li key={message.id} className={`kolin-panel__message kolin-panel__message--${message.role}`}
         data-role={message.role} data-message-type={message.type}>
-        <span className="kolin-panel__speaker">{message.role === 'assistant' ? 'Kolyn' : de ? 'Sie' : 'Вы'}</span>
+        <span className="kolin-panel__speaker">{message.role === 'assistant' ? 'Kolyn' : de ? 'Sie' : uk ? 'Ви' : 'Вы'}</span>
         {message.text && (message.role === 'assistant' ? <KolinRichText text={message.text} /> : <p>{message.text}</p>)}
         {message.role === 'assistant' && message.boardContext && <KolinReviewCard context={message.boardContext} preview={message.boardPreview} pages={message.boardPreviews} de={de} />}
         {message.role === 'assistant' && (message.materials ?? (message.worksheet ? [message.worksheet] : [])).map(worksheet =>
@@ -127,27 +128,27 @@ export function KolinPanel({ chat, context, currentStudentName, allStudentsOverv
             onAdd={() => void chat.appendWorksheet(worksheet.id)} />)}
         {message.role === 'assistant' && message.app && <KolinAppCard classId={chat.classId} versionId={message.app.versionId} de={de}
           superseded={chat.messages.slice(index + 1).some(later => later.app)} />}
-        {message.role === 'assistant' && message.transcriptContext && <TranscriptContextNote context={message.transcriptContext} de={de} />}
+        {message.role === 'assistant' && message.transcriptContext && <TranscriptContextNote context={message.transcriptContext} de={de} uk={uk} />}
       </li>)}
       {/* Shown where the teacher is looking while speaking; the live status below stays the one announced. */}
       {dictation?.phase === 'recording' && <li className="kolin-panel__private-note" aria-hidden="true">
-        <strong>{de ? 'Private Aufnahme' : 'Идёт приватная запись'}</strong>
-        <span>{de ? 'Die Schüler hören nicht, was Sie jetzt sagen.' : 'Ученики не слышат, что вы сейчас говорите.'}</span>
+        <strong>{de ? 'Private Aufnahme' : uk ? 'Триває приватний запис' : 'Идёт приватная запись'}</strong>
+        <span>{de ? 'Die Schüler hören nicht, was Sie jetzt sagen.' : uk ? 'Учні не чують, що ви зараз говорите.' : 'Ученики не слышат, что вы сейчас говорите.'}</span>
       </li>}
     </ol>
-    {chat.pending && <p className="kolin-panel__status" role="status">{de ? 'Kolyn denkt nach…' : 'Kolyn думает…'}</p>}
-    {chat.availability === 'checking' && <p className="kolin-panel__status" role="status">{de ? 'Kolyn wird verbunden…' : 'Подключаем Kolyn…'}</p>}
-    {chat.availability === 'unconfigured' && <p className="kolin-panel__status" role="status">{de ? 'Kolyn ist noch nicht verfügbar.' : 'Kolyn пока недоступен.'}</p>}
+    {chat.pending && <p className="kolin-panel__status" role="status">{de ? 'Kolyn denkt nach…' : uk ? 'Kolyn думає…' : 'Kolyn думает…'}</p>}
+    {chat.availability === 'checking' && <p className="kolin-panel__status" role="status">{de ? 'Kolyn wird verbunden…' : uk ? 'Підключаємо Kolyn…' : 'Подключаем Kolyn…'}</p>}
+    {chat.availability === 'unconfigured' && <p className="kolin-panel__status" role="status">{de ? 'Kolyn ist noch nicht verfügbar.' : uk ? 'Kolyn поки недоступний.' : 'Kolyn пока недоступен.'}</p>}
     {chat.error && <div className="kolin-panel__error" role="alert">
-      <p>{failureMessage(chat.failureCode, de)}</p>
+      <p>{failureMessage(chat.failureCode, de, uk)}</p>
       <button type="button" onClick={() => void chat.retry()} disabled={chat.pending || chat.availability === 'checking'}>
-        {de ? 'Erneut senden' : 'Повторить отправку'}
+        {de ? 'Erneut senden' : uk ? 'Повторити надсилання' : 'Повторить отправку'}
       </button>
     </div>}
     <form className="kolin-panel__form" onSubmit={event => { event.preventDefault(); send(); }}>
       <div className="kolin-panel__field">
         <textarea ref={input} value={chat.draft} onChange={event => chat.setDraft(event.target.value)} rows={2} maxLength={2000}
-          aria-label={de ? 'An Kolyn schreiben…' : 'Напишите Kolyn…'} placeholder={de ? 'An Kolyn schreiben…' : 'Напишите Kolyn…'}
+          aria-label={de ? 'An Kolyn schreiben…' : uk ? 'Напишіть Kolyn…' : 'Напишите Kolyn…'} placeholder={de ? 'An Kolyn schreiben…' : uk ? 'Напишіть Kolyn…' : 'Напишите Kolyn…'}
           disabled={chat.pending || dictation?.busy} onKeyDown={event => {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(); }
             event.stopPropagation();
@@ -162,21 +163,21 @@ export function KolinPanel({ chat, context, currentStudentName, allStudentsOverv
                 <rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6" />
               </>}
             </svg>
-            <span className="kolin-panel__voice-label">{dictation.phase === 'recording' ? (de ? 'Aufnahme stoppen' : 'Остановить запись') : (de ? 'Privat diktieren' : 'Голосовой ввод')}</span>
+            <span className="kolin-panel__voice-label">{dictation.phase === 'recording' ? (de ? 'Aufnahme stoppen' : uk ? 'Зупинити запис' : 'Остановить запись') : (de ? 'Privat diktieren' : uk ? 'Голосове введення' : 'Голосовой ввод')}</span>
           </button>
-          {dictation.busy && <button type="button" onClick={dictation.cancel}>{de ? 'Abbrechen' : 'Отменить'}</button>}
+          {dictation.busy && <button type="button" onClick={dictation.cancel}>{de ? 'Abbrechen' : uk ? 'Скасувати' : 'Отменить'}</button>}
         </div>}
       </div>
       {dictation && <>
         {dictation.busy && <p className="kolin-panel__voice-status" role="status" data-phase={dictation.phase}>
-          {dictation.phase === 'isolating' ? (de ? 'Unterrichtsaudio wird getrennt. Noch nicht sprechen.' : 'Отключаем звук урока. Пока не говорите.')
-            : dictation.phase === 'recording' ? (de ? 'Private Aufnahme. Schüler hören Sie nicht.' : 'Приватная запись. Ученики вас не слышат.')
-            : dictation.phase === 'restoring' ? (de ? 'Unterrichtsmikrofon wird wiederhergestellt…' : 'Восстанавливаем микрофон урока…')
-            : (de ? 'Spracherkennung läuft…' : 'Распознаём голос…')}
+          {dictation.phase === 'isolating' ? (de ? 'Unterrichtsaudio wird getrennt. Noch nicht sprechen.' : uk ? 'Вимикаємо звук уроку. Поки не говоріть.' : 'Отключаем звук урока. Пока не говорите.')
+            : dictation.phase === 'recording' ? (de ? 'Private Aufnahme. Schüler hören Sie nicht.' : uk ? 'Приватний запис. Учні вас не чують.' : 'Приватная запись. Ученики вас не слышат.')
+            : dictation.phase === 'restoring' ? (de ? 'Unterrichtsmikrofon wird wiederhergestellt…' : uk ? 'Відновлюємо мікрофон уроку…' : 'Восстанавливаем микрофон урока…')
+            : (de ? 'Spracherkennung läuft…' : uk ? 'Розпізнаємо голос…' : 'Распознаём голос…')}
         </p>}
-        {dictation.error && <p className="kolin-panel__error" role="alert">{voiceError(dictation.error, de)}</p>}
+        {dictation.error && <p className="kolin-panel__error" role="alert">{voiceError(dictation.error, de, uk)}</p>}
       </>}
-      <button type="submit" disabled={chat.pending || dictation?.busy || chat.availability !== 'ready' || !chat.draft.trim()}>{de ? 'Senden' : 'Отправить'}</button>
+      <button type="submit" disabled={chat.pending || dictation?.busy || chat.availability !== 'ready' || !chat.draft.trim()}>{de ? 'Senden' : uk ? 'Надіслати' : 'Отправить'}</button>
     </form>
   </aside>;
 }

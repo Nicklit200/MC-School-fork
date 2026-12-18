@@ -27,6 +27,8 @@ export function StartOnlineClassButton({ eventId, existingClassId }: { eventId: 
   const [failureKind, setFailureKind] = useState<'generic' | 'credentials' | 'unreachable'>('generic');
   const endedMessage = language === 'DE'
     ? 'Der Unterricht ist beendet. Erstellen Sie einen neuen Unterricht für eine weitere Sitzung.'
+    : language === 'UK'
+    ? 'Урок завершено. Для нового заняття створіть новий урок.'
     : 'Урок завершён. Для нового занятия создайте новый урок.';
 
   if (unavailable) {
@@ -65,6 +67,7 @@ export function StartOnlineClassButton({ eventId, existingClassId }: { eventId: 
         // An older server may still reject unrestricted owner entry. Keep this
         // retryable without repeating a calendar rule that no longer applies.
         setPolicyMessage(language === 'DE' ? 'Der Unterricht konnte nicht geöffnet werden. Bitte laden Sie die Seite neu und versuchen Sie es erneut.'
+          : language === 'UK' ? 'Не вдалося відкрити урок. Оновіть сторінку та повторіть вхід.'
           : 'Не удалось открыть урок. Обновите страницу и повторите вход.');
       } else if (error instanceof ApiRequestError && error.status === 404) {
         setUnavailable(true);
@@ -95,7 +98,7 @@ export function StartOnlineClassButton({ eventId, existingClassId }: { eventId: 
   return (
     <div className="online-class-start">
       <button type="button" className="btn btn--primary" onClick={() => void start()} disabled={busy || ended}>
-        {ended ? (language === 'DE' ? 'Unterricht beendet' : 'Урок завершён') : t('onlineClass.start')}
+        {ended ? (language === 'DE' ? 'Unterricht beendet' : language === 'UK' ? 'Урок завершено' : 'Урок завершён') : t('onlineClass.start')}
       </button>
       {policyMessage && <p role="status">{policyMessage}</p>}
       {failed && (

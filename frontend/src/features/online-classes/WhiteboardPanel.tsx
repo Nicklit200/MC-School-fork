@@ -1355,7 +1355,7 @@ export function WhiteboardPanel({
           >
             −
           </button>
-          <span className="whiteboard__zoom-label">{(continuous ? documentZoom : view.zoom) === 1 ? (language === 'DE' ? 'Einpassen' : 'По размеру') : `${Math.round((continuous ? documentZoom : view.zoom) * 100)}%`}</span>
+          <span className="whiteboard__zoom-label">{(continuous ? documentZoom : view.zoom) === 1 ? (language === 'DE' ? 'Einpassen' : language === 'UK' ? 'За розміром' : 'По размеру') : `${Math.round((continuous ? documentZoom : view.zoom) * 100)}%`}</span>
           <button
             type="button"
             onClick={() => zoomBy(ZOOM_BUTTON_FACTOR)}
@@ -1458,7 +1458,7 @@ export function WhiteboardPanel({
             {targetType === 'WHITEBOARD' && <button type="button" role="switch" aria-checked={layout === 'continuous'}
               onClick={() => setLayout(layout === 'continuous' ? 'paged' : 'continuous')}>
               <span aria-hidden="true">{layout === 'continuous' ? '✓' : '○'}</span>
-              {language === 'DE' ? 'Fortlaufendes Scrollen' : 'Непрерывная прокрутка'}
+              {language === 'DE' ? 'Fortlaufendes Scrollen' : language === 'UK' ? 'Безперервна прокрутка' : 'Непрерывная прокрутка'}
             </button>}
             {(!ownerPdfControls || camera) && <button type="button" onClick={() => void exportPdf()} disabled={exporting}>
               {exporting ? t('onlineClass.whiteboard.exporting') : camera ? 'Скачать кадр PDF' : t('onlineClass.whiteboard.exportPdf')}
@@ -1495,7 +1495,7 @@ export function WhiteboardPanel({
 
         <div className="whiteboard__view-frame" style={studentFrameStyle} data-following-student={Boolean(studentView)}>
         <div ref={scrollRef} className={`whiteboard__pages${continuous ? ' whiteboard__pages--continuous' : ' whiteboard__pages--paged'}${locked ? ' whiteboard__pages--locked' : ''}`}
-          role={continuous ? 'region' : undefined} aria-label={continuous ? (language === 'DE' ? 'Unterrichtsseiten' : 'Страницы доски') : undefined}
+          role={continuous ? 'region' : undefined} aria-label={continuous ? (language === 'DE' ? 'Unterrichtsseiten' : language === 'UK' ? 'Сторінки дошки' : 'Страницы доски') : undefined}
           tabIndex={continuous ? 0 : undefined} onScroll={event => {
             if (nativeScroll) {
               if (event.target !== event.currentTarget) return;

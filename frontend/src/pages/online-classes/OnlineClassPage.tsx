@@ -170,9 +170,11 @@ export function OnlineClassPage() {
       <h1>{session.onlineClass?.title ?? t('onlineClass.title')}</h1>
       <p role="status">{language === 'DE'
         ? 'Die Lehrkraft hat dich vom Unterricht getrennt. Du kommst gleich zur Startseite.'
+        : language === 'UK'
+        ? 'Учитель відключив тебе від уроку. Зараз повернемо на головну.'
         : 'Учитель отключил тебя от урока. Сейчас вернём на главную.'}</p>
       <button className="btn" type="button" onClick={() => navigate('/', { replace: true })}>
-        {language === 'DE' ? 'Zur Startseite' : 'На главную'}
+        {language === 'DE' ? 'Zur Startseite' : language === 'UK' ? 'На головну' : 'На главную'}
       </button>
     </section>;
   }
@@ -205,13 +207,15 @@ export function OnlineClassPage() {
       <h1>{session.onlineClass.title}</h1>
       {endedForPupil && <p role="status">{language === 'DE'
         ? 'Der Unterricht ist beendet.' + (user ? ' Du kommst gleich zur Startseite.' : '')
+        : language === 'UK'
+        ? 'Урок завершено.' + (user ? ' Зараз повернемо на головну.' : '')
         : 'Урок завершён.' + (user ? ' Сейчас вернём на главную.' : '')}</p>}
       <LessonEntryAction room={session.onlineClass} startsAt={session.onlineClass.scheduledStartAt} language={language} now={now} />
       {session.onlineClass.status === 'ENDED' && session.onlineClass.viewerIsHost && canCreateHomework
         && Boolean(session.onlineClass.studentId || session.onlineClass.groupId) &&
         <PostLessonHomeworkStatus eventId={session.onlineClass.eventId} de={language === 'DE'} room={session.onlineClass} />}
       {session.onlineClass.viewerIsHost && <Link className="btn" to={`/teacher/lessons/${encodeURIComponent(session.onlineClass.eventId)}`}>
-        {language === 'DE' ? 'Zum Unterricht' : 'Открыть карточку урока'}
+        {language === 'DE' ? 'Zum Unterricht' : language === 'UK' ? 'Відкрити картку уроку' : 'Открыть карточку урока'}
       </Link>}
     </section>;
   }
@@ -272,7 +276,7 @@ export function OnlineClassPage() {
                   // Trial/teacher-only classrooms have no registered pupil or group.
                   // Closing them must never open the automatic homework workflow.
                   const isRegularLesson = Boolean(session.onlineClass?.studentId || session.onlineClass?.groupId) && canCreateHomework;
-                  const title = session.onlineClass?.title || (language === 'DE' ? 'Unterricht' : 'Урок');
+                  const title = session.onlineClass?.title || (language === 'DE' ? 'Unterricht' : language === 'UK' ? 'Урок' : 'Урок');
                   if (inSchoolApp()) clearRecentClassroom();
                   session.release();
                   if (isRegularLesson) setPostLessonHomework({ id: classId, title });
@@ -379,9 +383,9 @@ export function OnlineClassPage() {
 
       {guestAutoJoin.current ? (
         <section className="prejoin">
-          <p role="status">{language === 'DE' ? 'Geräte geprüft. Wir warten auf die Lehrkraft.' : 'Устройства проверены. Ожидаем преподавателя.'}</p>
+          <p role="status">{language === 'DE' ? 'Geräte geprüft. Wir warten auf die Lehrkraft.' : language === 'UK' ? 'Пристрої перевірено. Чекаємо на вчителя.' : 'Устройства проверены. Ожидаем преподавателя.'}</p>
           <button type="button" className="prejoin__retry" onClick={() => { guestAutoJoin.current = false; setInitialMedia(previous => ({ ...previous })); }}>
-            {language === 'DE' ? 'Geräte erneut prüfen' : 'Проверить устройства снова'}
+            {language === 'DE' ? 'Geräte erneut prüfen' : language === 'UK' ? 'Перевірити пристрої знову' : 'Проверить устройства снова'}
           </button>
         </section>
       ) : session.phase === 'requesting' || session.phase === 'waiting' ? null : <PrejoinPanel

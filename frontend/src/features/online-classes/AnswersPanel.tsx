@@ -121,8 +121,8 @@ export function AnswersPanel({
     <aside id="answers-panel" className="answers-panel" aria-label={t('onlineClass.answers.title')}>
       <header className="answers-panel__heading">
         <strong>{personal
-          ? studentName ? `${language === 'DE' ? 'Lösungen' : 'Решения'}: ${studentName}` : (language === 'DE' ? 'Persönliche Lösungen' : 'Персональные решения')
-          : language === 'DE' ? 'Lösungen für Lehrkräfte' : 'Решения для учителя'}</strong>
+          ? studentName ? `${language === 'DE' ? 'Lösungen' : language === 'UK' ? 'Розв\'язки' : 'Решения'}: ${studentName}` : (language === 'DE' ? 'Persönliche Lösungen' : language === 'UK' ? 'Персональні розв\'язки' : 'Персональные решения')
+          : language === 'DE' ? 'Lösungen für Lehrkräfte' : language === 'UK' ? 'Розв\'язки для вчителя' : 'Решения для учителя'}</strong>
       <button
         type="button"
         className="answers-panel__close"
@@ -132,15 +132,15 @@ export function AnswersPanel({
         <span aria-hidden="true">×</span>
       </button>
       </header>
-      <p className="answers-panel__private">{language === 'DE' ? 'Nur für die Lehrkraft sichtbar' : 'Видны только преподавателю'}</p>
+      <p className="answers-panel__private">{language === 'DE' ? 'Nur für die Lehrkraft sichtbar' : language === 'UK' ? 'Бачить лише вчитель' : 'Видны только преподавателю'}</p>
       {onUpload && <div className="answers-panel__upload">
         <button type="button" disabled={uploading} onClick={() => uploadRef.current?.click()}>
-          {uploading ? (language === 'DE' ? 'Wird hochgeladen…' : 'Загрузка…')
-            : doc ? (language === 'DE' ? 'Lösungs-PDF ersetzen' : 'Заменить PDF решений')
-              : (language === 'DE' ? 'Lösungs-PDF hochladen' : 'Загрузить PDF решений')}
+          {uploading ? (language === 'DE' ? 'Wird hochgeladen…' : language === 'UK' ? 'Завантаження…' : 'Загрузка…')
+            : doc ? (language === 'DE' ? 'Lösungs-PDF ersetzen' : language === 'UK' ? 'Замінити PDF розв\'язків' : 'Заменить PDF решений')
+              : (language === 'DE' ? 'Lösungs-PDF hochladen' : language === 'UK' ? 'Завантажити PDF розв\'язків' : 'Загрузить PDF решений')}
         </button>
         <input ref={uploadRef} type="file" accept=".pdf,application/pdf" hidden disabled={uploading}
-          aria-label={language === 'DE' ? 'Lösungs-PDF' : 'PDF решений'}
+          aria-label={language === 'DE' ? 'Lösungs-PDF' : language === 'UK' ? 'PDF розв\'язків' : 'PDF решений'}
           onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) void onUpload(file); }} />
       </div>}
       {uploadError && <p className="answers-panel__upload-error" role="alert">{uploadError}</p>}
@@ -154,8 +154,8 @@ export function AnswersPanel({
         {pdf.status === 'loading' && <p role="status">{t('onlineClass.answers.loading')}</p>}
         {pdf.status === 'error' && <p role="alert">{t('onlineClass.answers.error')}</p>}
         {pdf.status === 'idle' && <p>{personal
-          ? (language === 'DE' ? 'Für diesen Schüler sind noch keine Lösungen hochgeladen. Fügen Sie sein Lösungs-PDF hinzu.' : 'Для этого ученика решения ещё не загружены. Добавьте его PDF решений.')
-          : language === 'DE' ? 'Fügen Sie ein PDF mit Lösungen hinzu' : 'Добавьте PDF с решениями'}</p>}
+          ? (language === 'DE' ? 'Für diesen Schüler sind noch keine Lösungen hochgeladen. Fügen Sie sein Lösungs-PDF hinzu.' : language === 'UK' ? 'Для цього учня розв\'язки ще не завантажено. Додайте його PDF розв\'язків.' : 'Для этого ученика решения ещё не загружены. Добавьте его PDF решений.')
+          : language === 'DE' ? 'Fügen Sie ein PDF mit Lösungen hinzu' : language === 'UK' ? 'Додайте PDF із розв\'язками' : 'Добавьте PDF с решениями'}</p>}
         {doc && (
           <canvas
             ref={canvasRef}

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest';
 import { useLessonPdf } from './useLessonPdf';
 
+vi.mock('../../i18n/I18nContext', () => ({ useI18n: () => ({ language: 'RU' }) }));
 vi.mock('./PostLessonHomeworkPdfCanvas', () => ({ PostLessonHomeworkPdfCanvas: () => <div>Page</div> }));
 
 function Example({ load }: { load: (signal: AbortSignal) => Promise<Blob> }) {

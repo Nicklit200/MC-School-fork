@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { inSchoolApp } from '../../lib/nativeSchool';
+import { useI18n } from '../../i18n/I18nContext';
 import { PostLessonHomeworkPdfCanvas } from './PostLessonHomeworkPdfCanvas';
 import './post-lesson-homework-review.css';
 
@@ -20,6 +21,7 @@ export function useLessonPdf(eventId: string, de: boolean) {
 }
 
 function Preview({ load, de, close }: { load: Load; de: boolean; close: () => void }) {
+  const uk = useI18n().language === 'UK';
   const dialog = useRef<HTMLDialogElement>(null);
   const [file, setFile] = useState<Blob>();
   const [failed, setFailed] = useState(false);
@@ -45,14 +47,14 @@ function Preview({ load, de, close }: { load: Load; de: boolean; close: () => vo
 
   return <dialog ref={dialog} onCancel={close} aria-label="PDF" className="lesson-pdf-dialog">
     <button type="button" className="btn btn--secondary" style={{ alignSelf: 'flex-end' }} onClick={close}>
-      {de ? 'Schließen' : 'Закрыть'}
+      {de ? 'Schließen' : uk ? 'Закрити' : 'Закрыть'}
     </button>
     {failed ? <div role="alert">
-      <p>{de ? 'PDF konnte nicht geöffnet werden.' : 'Не удалось открыть PDF.'}</p>
+      <p>{de ? 'PDF konnte nicht geöffnet werden.' : uk ? 'Не вдалося відкрити PDF.' : 'Не удалось открыть PDF.'}</p>
       <button type="button" className="btn" onClick={() => { setFailed(false); setFile(undefined); retry(n => n + 1); }}>
-        {de ? 'Erneut versuchen' : 'Повторить'}
+        {de ? 'Erneut versuchen' : uk ? 'Повторити' : 'Повторить'}
       </button>
     </div> : file ? <PostLessonHomeworkPdfCanvas blob={file} onFailure={() => setFailed(true)} />
-      : <p role="status">{de ? 'PDF wird geladen…' : 'Загружаем PDF…'}</p>}
+      : <p role="status">{de ? 'PDF wird geladen…' : uk ? 'Завантажуємо PDF…' : 'Загружаем PDF…'}</p>}
   </dialog>;
 }

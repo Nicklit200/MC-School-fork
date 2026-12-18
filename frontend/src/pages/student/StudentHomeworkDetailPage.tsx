@@ -69,20 +69,20 @@ export function StudentHomeworkDetailPage() {
       {homework?.hasWorksheet && (
         <div className="panel stack" style={{ marginBottom: 16 }}>
           <div>
-            <h2 style={{ marginTop: 0 }}>{language === 'DE' ? 'PDF-Hausaufgabe' : 'Домашка в PDF'}</h2>
+            <h2 style={{ marginTop: 0 }}>{language === 'DE' ? 'PDF-Hausaufgabe' : language === 'UK' ? 'Домашнє завдання в PDF' : 'Домашка в PDF'}</h2>
             <div className="muted">
               {homework.worksheetFilename}
-              {homework.worksheetPageCount ? ` · ${homework.worksheetPageCount} ${language === 'DE' ? 'Seiten' : 'стр.'}` : ''}
+              {homework.worksheetPageCount ? ` · ${homework.worksheetPageCount} ${language === 'DE' ? 'Seiten' : language === 'UK' ? 'стор.' : 'стр.'}` : ''}
             </div>
           </div>
           <Link className="btn btn--block" to={`/student/homeworks/${homeworkId}/worksheet`}>
             {homework.submitted
-              ? (language === 'DE' ? 'Hausaufgabe öffnen' : 'Открыть сданную домашку')
-              : (language === 'DE' ? 'Hausaufgabe lösen' : 'Решить домашку')}
+              ? (language === 'DE' ? 'Hausaufgabe öffnen' : language === 'UK' ? 'Відкрити здане домашнє завдання' : 'Открыть сданную домашку')
+              : (language === 'DE' ? 'Hausaufgabe lösen' : language === 'UK' ? 'Розв\'язати домашнє завдання' : 'Решить домашку')}
           </Link>
           {homework.submitted && homework.submittedAt && (
             <div className="banner banner--success">
-              {language === 'DE' ? 'Abgegeben:' : 'Сдано:'} {new Date(homework.submittedAt).toLocaleString(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU')}
+              {language === 'DE' ? 'Abgegeben:' : language === 'UK' ? 'Здано:' : 'Сдано:'} {new Date(homework.submittedAt).toLocaleString(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU')}
             </div>
           )}
         </div>

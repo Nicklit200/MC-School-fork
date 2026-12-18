@@ -133,6 +133,8 @@ export function GroupHomeworkDetailPage() {
       downloadBlob(blob, representative.worksheetFilename ?? 'group-homework.pdf');
       const instruction = language === 'DE'
         ? 'Bearbeite diese PDF-Hausaufgabe für die ganze Lerngruppe. Ändere nur das, was ich dir im Chat sage. Behalte Seitenformat und Arbeitsblatt-Struktur bei und gib das Ergebnis wieder als PDF zurück.'
+        : language === 'UK'
+        ? 'Відредагуй це домашнє завдання в PDF для всієї групи. Змінюй лише те, що я попрошу в чаті. Збережи формат сторінок і структуру робочого зошита та поверни результат знову PDF-файлом.'
         : 'Отредактируй эту PDF-домашку для всей группы. Меняй только то, что я попрошу в чате. Сохрани формат страниц и структуру рабочей тетради и верни результат снова PDF-файлом.';
       try {
         await navigator.clipboard.writeText(instruction);
@@ -141,6 +143,8 @@ export function GroupHomeworkDetailPage() {
       }
       setMessage(language === 'DE'
         ? 'PDF wurde heruntergeladen und ChatGPT geöffnet. Bearbeite die Datei dort und lade die fertige PDF anschließend hier wieder hoch.'
+        : language === 'UK'
+        ? 'PDF завантажено, і ChatGPT відкрито. Відредагуй файл там, потім завантаж готовий PDF назад сюди: він заміниться для всієї групи.'
         : 'PDF скачан и ChatGPT открыт. Отредактируй файл там, затем загрузи готовый PDF обратно сюда — он заменится у всей группы.');
     } catch (e) {
       if (chatTab) chatTab.close();

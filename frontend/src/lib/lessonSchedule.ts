@@ -58,5 +58,5 @@ export function lessonDateLabel(lesson: GroupLesson, language: Language): string
 
 export function lessonDurationLabel(lesson: GroupLesson, language: Language): string {
   const minutes = Math.round((new Date(lesson.endsAt).getTime() - new Date(lesson.startsAt).getTime()) / 60_000);
-  return minutes + (language === 'DE' ? ' Min.' : ' мин');
+  return minutes + (language === 'DE' ? ' Min.' : language === 'UK' ? ' хв' : ' мин');
 }

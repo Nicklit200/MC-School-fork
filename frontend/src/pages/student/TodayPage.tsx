@@ -65,7 +65,7 @@ export function TodayPage() {
       {error && <div className="banner banner--error">{error}</div>}
       <div className="student-today__grid">
         <section className="panel student-today__review">
-          <h2>{language === 'DE' ? 'Karten heute' : 'Карточки сегодня'}</h2>
+          <h2>{language === 'DE' ? 'Karten heute' : language === 'UK' ? 'Картки сьогодні' : 'Карточки сегодня'}</h2>
           <div className="result__stat">{today.dueCardCount}</div>
           <div className="muted">{t('today.due')}</div>
           <div className="student-today__actions">
@@ -81,13 +81,13 @@ export function TodayPage() {
           <p className="muted">{t('today.learned')}: {today.learnedCount}</p>
         </section>
         <section className="panel student-today__homework">
-          <h2>{language === 'DE' ? 'Hausaufgabe heute' : 'Домашка сегодня'}</h2>
-          {openHomeworks.length === 0 ? <div className="banner banner--success">{language === 'DE' ? 'Keine offene Hausaufgabe 🎉' : 'Невыполненной домашки нет 🎉'}</div> : <>
-            <div className="center"><div className="result__stat">{openHomeworks.length}</div><div className="muted">{language === 'DE' ? 'Offene Hausaufgaben' : 'Невыполненных домашних заданий'}</div></div>
+          <h2>{language === 'DE' ? 'Hausaufgabe heute' : language === 'UK' ? 'Домашка сьогодні' : 'Домашка сегодня'}</h2>
+          {openHomeworks.length === 0 ? <div className="banner banner--success">{language === 'DE' ? 'Keine offene Hausaufgabe 🎉' : language === 'UK' ? 'Невиконаної домашки немає 🎉' : 'Невыполненной домашки нет 🎉'}</div> : <>
+            <div className="center"><div className="result__stat">{openHomeworks.length}</div><div className="muted">{language === 'DE' ? 'Offene Hausaufgaben' : language === 'UK' ? 'Невиконаних домашніх завдань' : 'Невыполненных домашних заданий'}</div></div>
             {openHomeworks.map(homework => <Link key={homework.id} className="list-row" to={`/student/homeworks/${homework.id}/worksheet`}>
-              <div><div className="list-row__title">{homework.worksheetFilename ?? (language === 'DE' ? 'PDF-Hausaufgabe' : 'Домашка в PDF')}</div>
-                <div className="muted">{homework.worksheetPageCount ? `${homework.worksheetPageCount} ${language === 'DE' ? 'Seiten' : 'стр.'}` : ''}</div></div>
-              <span className={`pill ${homework.overdue ? 'pill--danger' : 'pill--pending'}`}>{homework.overdue ? (language === 'DE' ? 'Überfällig — trotzdem erledigen' : 'Просрочено — всё равно нужно сделать') : (language === 'DE' ? 'Zu erledigen' : 'Нужно сделать')}</span>
+              <div><div className="list-row__title">{homework.worksheetFilename ?? (language === 'DE' ? 'PDF-Hausaufgabe' : language === 'UK' ? 'Домашка в PDF' : 'Домашка в PDF')}</div>
+                <div className="muted">{homework.worksheetPageCount ? `${homework.worksheetPageCount} ${language === 'DE' ? 'Seiten' : language === 'UK' ? 'стор.' : 'стр.'}` : ''}</div></div>
+              <span className={`pill ${homework.overdue ? 'pill--danger' : 'pill--pending'}`}>{homework.overdue ? (language === 'DE' ? 'Überfällig — trotzdem erledigen' : language === 'UK' ? 'Прострочено, але все одно треба зробити' : 'Просрочено — всё равно нужно сделать') : (language === 'DE' ? 'Zu erledigen' : language === 'UK' ? 'Треба зробити' : 'Нужно сделать')}</span>
             </Link>)}
           </>}
         </section>

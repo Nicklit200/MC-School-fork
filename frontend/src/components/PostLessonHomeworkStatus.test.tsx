@@ -8,6 +8,7 @@ const auth = vi.hoisted(() => ({
   user: { id: '14e3c7c1-1fc8-41bd-858a-6c20efdd957a', role: 'TEACHER' },
 }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }));
+vi.mock('../i18n/I18nContext', () => ({ useI18n: () => ({ language: 'RU' }) }));
 vi.mock('../api/onlineClasses', () => ({
   onlineClassesApi: { findByEvent: vi.fn(), postLessonHomeworkStatus: vi.fn(), retryPostLessonHomework: vi.fn() },
 }));

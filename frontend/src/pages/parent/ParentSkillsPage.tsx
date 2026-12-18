@@ -5,7 +5,7 @@ import { ParentSkillsTree } from './ParentSkillsTree';
 import './parent-dashboard.css';
 
 type Language = 'RU' | 'DE' | 'UK';
-const say = (language: Language, ru: string, de: string) => language === 'DE' ? de : ru;
+const say = (language: Language, ru: string, de: string, uk: string) => language === 'DE' ? de : language === 'UK' ? uk : ru;
 const percent = (n: number | null | undefined) => n == null ? '—' : `${n}%`;
 const day = (v: string, language: Language) => new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Berlin',
@@ -40,10 +40,10 @@ function ProgressGraph({ data, language, selectedId, onSelect }: {
   }, [lessons, selectedId]);
   if (!lessons.length) return <div className="parent-progress__chart-empty">
     {hasCurrentSnapshot && <strong className="parent-progress__current-score">
-      {say(language, 'Текущая карта:', 'Aktueller Kompetenzstand:')} {percent(currentScore)}
+      {say(language, 'Текущая карта:', 'Aktueller Kompetenzstand:', 'Поточна карта:')} {percent(currentScore)}
     </strong>}
     {say(language, 'Завершённые уроки появятся на графике после проведения занятий.',
-      'Abgeschlossene Unterrichtsstunden erscheinen nach dem Unterricht.')}
+      'Abgeschlossene Unterrichtsstunden erscheinen nach dem Unterricht.', 'Завершені уроки з’являться на графіку після проведення занять.')}
   </div>;
   const width = Math.max(760, (lessons.length - 1 + (needsCurrentMarker ? 1 : 0)) * 100 + 112);
   const left = 54;
@@ -75,8 +75,8 @@ function ProgressGraph({ data, language, selectedId, onSelect }: {
     maximumFractionDigits: 1,
   });
   const scaleLabel = useFullScale
-    ? say(language, 'Полная шкала: 0–100%', 'Vollständige Skala: 0–100%')
-    : `${say(language, 'Увеличенный масштаб', 'Vergrößerter Maßstab')}: ${axisFormatter.format(scaleMin)}–${axisFormatter.format(scaleMax)}%`;
+    ? say(language, 'Полная шкала: 0–100%', 'Vollständige Skala: 0–100%', 'Повна шкала: 0-100%')
+    : `${say(language, 'Увеличенный масштаб', 'Vergrößerter Maßstab', 'Збільшений масштаб')}: ${axisFormatter.format(scaleMin)}–${axisFormatter.format(scaleMax)}%`;
   const chartStops = Math.max(1, lessons.length - 1 + (needsCurrentMarker ? 1 : 0));
   const items = lessons.map((lesson, i) => ({
     ...lesson, x: lessons.length === 1 && !needsCurrentMarker
@@ -96,15 +96,15 @@ function ProgressGraph({ data, language, selectedId, onSelect }: {
   });
   const select = (id: string) => onSelect(id);
   return <div ref={scrollRef} className="parent-progress__graph" role="region"
-    aria-label={say(language, 'Выберите точку урока на графике', 'Unterrichtspunkt im Diagramm wählen')}>
+    aria-label={say(language, 'Выберите точку урока на графике', 'Unterrichtspunkt im Diagramm wählen', 'Виберіть точку уроку на графіку')}>
     <div className="parent-progress__graph-meta">
       <span className="parent-progress__scale-note" aria-live="polite">{scaleLabel}</span>
       {hasCurrentSnapshot && <strong className="parent-progress__current-score">
-        {say(language, 'Текущая карта:', 'Aktueller Kompetenzstand:')} {percent(currentScore)}
+        {say(language, 'Текущая карта:', 'Aktueller Kompetenzstand:', 'Поточна карта:')} {percent(currentScore)}
       </strong>}
     </div>
     <svg viewBox={`0 0 ${width} 310`} style={{ width, minWidth: '100%', maxWidth: 'none' }}
-      aria-label={say(language, 'История прогресса по урокам', 'Lernfortschritt nach Unterricht')}
+      aria-label={say(language, 'История прогресса по урокам', 'Lernfortschritt nach Unterricht', 'Історія прогресу за уроками')}
       role="img">
       {axisTicks.map((tick, index) => <g key={index}>
         <line x1={left} x2={right} y1={y(tick)} y2={y(tick)} className="parent-progress__gridline"/>
@@ -120,7 +120,7 @@ function ProgressGraph({ data, language, selectedId, onSelect }: {
         const chosen = selectedId === point.lessonId;
         const improvementCount = improvedSkills(point).length;
         const description = `${point.lessonTitle}, ${day(point.endedAt, language)}, ${point.confirmedPercent == null
-          ? say(language, 'нет оценки', 'keine Bewertung') : percent(point.confirmedPercent)}`;
+          ? say(language, 'нет оценки', 'keine Bewertung', 'немає оцінки') : percent(point.confirmedPercent)}`;
         return <g key={point.lessonId} role="button" tabIndex={0} aria-label={description}
           aria-pressed={chosen} className={`parent-progress__graph-point ${chosen ? 'parent-progress__graph-point--active' : ''}`}
           onClick={() => select(point.lessonId)}
@@ -150,11 +150,11 @@ function ProgressGraph({ data, language, selectedId, onSelect }: {
           </text>
           <title>{description}{improvementCount > 0
             ? `, ${say(language, 'есть прогресс по навыкам',
-                  'Fortschritt bei den Kompetenzen')}` : ''}</title>
+                  'Fortschritt bei den Kompetenzen', 'є прогрес у навичках')}` : ''}</title>
         </g>;
       })}
       {needsCurrentMarker && <g className="parent-progress__current-point"
-        role="img" aria-label={`${say(language, 'Текущая карта', 'Aktueller Stand')}: ${percent(currentScore)}`}>
+        role="img" aria-label={`${say(language, 'Текущая карта', 'Aktueller Stand', 'Поточна карта')}: ${percent(currentScore)}`}>
         <circle cx={currentX} cy={currentY} r="12" className="parent-progress__current-halo"/>
         <circle cx={currentX} cy={currentY} r="7" className="parent-progress__current-dot"/>
         <text x={currentX} y={Math.max(17, currentY - 21)} textAnchor="end"
@@ -162,7 +162,7 @@ function ProgressGraph({ data, language, selectedId, onSelect }: {
           {percent(currentScore)}
         </text>
         <text x={currentX} y="290" textAnchor="end" className="parent-progress__point-date parent-progress__point-date--active">
-          {say(language, 'Сейчас', 'Aktuell')}
+          {say(language, 'Сейчас', 'Aktuell', 'Зараз')}
         </text>
       </g>}
     </svg>
@@ -178,12 +178,12 @@ function improvedSkills(point: LessonPoint | undefined): SkillChange[] {
     change.previous == null || change.current > change.previous);
 }
 
-const autonomyTags: Record<string, { ru: string; de: string; tone: string }> = {
-  FIRST_TRY: { ru: 'с первой попытки', de: 'auf Anhieb', tone: 'independent' },
-  INDEPENDENT: { ru: 'сам', de: 'selbstständig', tone: 'independent' },
-  HINTED: { ru: 'с подсказкой', de: 'mit Hinweis', tone: 'with_help' },
-  AFTER_EXPLANATION: { ru: 'после объяснения', de: 'nach Erklärung', tone: 'with_help' },
-  NOT_YET: { ru: 'ещё закрепляем', de: 'wird noch gefestigt', tone: 'difficulty' },
+const autonomyTags: Record<string, { ru: string; de: string; uk: string; tone: string }> = {
+  FIRST_TRY: { ru: 'с первой попытки', de: 'auf Anhieb', uk: 'з першої спроби', tone: 'independent' },
+  INDEPENDENT: { ru: 'сам', de: 'selbstständig', uk: 'самостійно', tone: 'independent' },
+  HINTED: { ru: 'с подсказкой', de: 'mit Hinweis', uk: 'з підказкою', tone: 'with_help' },
+  AFTER_EXPLANATION: { ru: 'после объяснения', de: 'nach Erklärung', uk: 'після пояснення', tone: 'with_help' },
+  NOT_YET: { ru: 'ещё закрепляем', de: 'wird noch gefestigt', uk: 'ще закріплюємо', tone: 'difficulty' },
 };
 
 /** Improved skills grouped under the skill-map topics, in the map's topic order. */
@@ -217,24 +217,24 @@ function ImprovedSkill({ change, evidence, language, onOpenSkill }: {
       <strong>{change.skillTitle}</strong>
       <span className={`parent-progress__dated-change-value parent-progress__dated-change-value--${first ? 'initial' : 'up'}`}>
         {first ? '—' : percent(change.previous)} → {percent(change.current)}
-        <small>{first ? say(language, 'Первая оценка', 'Erste Bewertung') : say(language, 'Рост', 'Anstieg')}</small>
+        <small>{first ? say(language, 'Первая оценка', 'Erste Bewertung', 'Перша оцінка') : say(language, 'Рост', 'Anstieg', 'Зростання')}</small>
       </span>
     </button>
     {open && <div className="parent-progress__skill-reasons">
-      <h4>{say(language, 'Почему изменили процент', 'Warum der Wert geändert wurde')}</h4>
+      <h4>{say(language, 'Почему изменили процент', 'Warum der Wert geändert wurde', 'Чому змінили відсоток')}</h4>
       {reasons.length ? reasons.map((reason, index) => {
         const tag = autonomyTags[reason.autonomy];
         return <article className="parent-progress__observation" key={index}>
           {tag && <span className={`parent-progress__observation-tag parent-progress__observation-tag--${tag.tone}`}>
-            {say(language, tag.ru, tag.de)}</span>}
+            {say(language, tag.ru, tag.de, tag.uk)}</span>}
           <p>{reason.explanation}</p>
         </article>;
       }) : <p className="parent-progress__muted">
         {say(language, 'Подробное объяснение для этого изменения не сохранено.',
-          'Für diese Änderung ist keine ausführliche Begründung gespeichert.')}</p>}
+          'Für diese Änderung ist keine ausführliche Begründung gespeichert.', 'Докладне пояснення для цієї зміни не збережено.')}</p>}
       <button type="button" className="parent-progress__open-in-tree"
         onClick={() => onOpenSkill(change.skillId)}>
-        {say(language, 'Найти навык в дереве', 'Kompetenz im Baum ansehen')} ↗
+        {say(language, 'Найти навык в дереве', 'Kompetenz im Baum ansehen', 'Знайти навичку в дереві')} ↗
       </button>
     </div>}
   </div>;
@@ -254,7 +254,7 @@ function SelectedLessonDetails({ data, language, lessonId, onOpenSkill }: {
   const lesson = data.lessons.find(x => x.id === lessonId);
   if (!point) return <p className="parent-progress__muted">
     {say(language, 'Выберите точку на графике, чтобы посмотреть, что изменилось на уроке.',
-      'Wählen Sie einen Punkt aus, um zu sehen, was sich in dieser Stunde verändert hat.')}
+      'Wählen Sie einen Punkt aus, um zu sehen, was sich in dieser Stunde verändert hat.', 'Виберіть точку на графіку, щоб побачити, що змінилося на уроці.')}
   </p>;
   const previous = index > 0 ? points[index - 1] : null;
   const improved = improvedSkills(point);
@@ -262,16 +262,16 @@ function SelectedLessonDetails({ data, language, lessonId, onOpenSkill }: {
     <section className="panel parent-progress__covered">
       <div className="parent-progress__selected-heading">
         <div><small className="parent-progress__muted">{day(point.endedAt, language)}</small>
-          <h2>{say(language, 'Коротко об уроке', 'Kurz zur Stunde')}</h2></div>
+          <h2>{say(language, 'Коротко об уроке', 'Kurz zur Stunde', 'Коротко про урок')}</h2></div>
         {point.confirmedPercent != null && <span className="parent-progress__total-score">
-          {say(language, 'Освоение класса:', 'Lernplan:')} {previous?.confirmedPercent == null
+          {say(language, 'Освоение класса:', 'Lernplan:', 'Опанування програми класу:')} {previous?.confirmedPercent == null
             ? percent(point.confirmedPercent)
             : `${percent(previous.confirmedPercent)} → ${percent(point.confirmedPercent)}`}
         </span>}
       </div>
       <p>{lesson?.summary || say(language,
         'Разбор этого урока ещё не готов. Он появится после проверки урока.',
-        'Die Auswertung dieser Stunde ist noch nicht fertig.')}</p>
+        'Die Auswertung dieser Stunde ist noch nicht fertig.', 'Розбір цього уроку ще не готовий. Він з’явиться після перевірки уроку.')}</p>
     </section>
     <ImprovedSkillsPanel key={point.lessonId} data={data} language={language}
       improved={improved} evidence={lesson?.evidence ?? []} onOpenSkill={onOpenSkill} />
@@ -285,7 +285,7 @@ function ImprovedSkillsPanel({ data, language, improved, evidence, onOpenSkill }
   onOpenSkill: (skillId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const title = say(language, 'Какие навыки улучшились', 'Welche Kompetenzen sich verbessert haben');
+  const title = say(language, 'Какие навыки улучшились', 'Welche Kompetenzen sich verbessert haben', 'Які навички покращилися');
   return <section className={`panel parent-progress__dated-skills${open ? ' is-open' : ''}`} aria-label={title}>
     <button type="button" className="parent-progress__section-toggle" aria-expanded={open}
       onClick={() => setOpen(value => !value)}>
@@ -305,7 +305,7 @@ function ImprovedSkillsPanel({ data, language, improved, evidence, onOpenSkill }
       </section>)}
     </div> : <p className="parent-progress__muted">
       {say(language, 'На этом уроке проценты в карте навыков не выросли.',
-        'In dieser Stunde sind keine Prozentwerte in der Kompetenzkarte gestiegen.')}
+        'In dieser Stunde sind keine Prozentwerte in der Kompetenzkarte gestiegen.', 'На цьому уроці відсотки в карті навичок не зросли.')}
     </p>)}
   </section>;
 }
@@ -391,39 +391,39 @@ export function ParentSkillsPage() {
 
   return <div className="stack parent-dashboard parent-progress">
     <header className="parent-dashboard__heading">
-      <div><h1>{say(language,'Карта навыков','Kompetenzkarte')}</h1>
-        <p className="muted">{say(language,'Прогресс ребёнка по школьной программе с подтверждениями из уроков и домашних заданий.','Lernfortschritt aus Unterricht und Hausaufgaben mit nachvollziehbaren Belegen.')}</p>
+      <div><h1>{say(language,'Карта навыков','Kompetenzkarte', 'Карта навичок')}</h1>
+        <p className="muted">{say(language,'Прогресс ребёнка по школьной программе с подтверждениями из уроков и домашних заданий.','Lernfortschritt aus Unterricht und Hausaufgaben mit nachvollziehbaren Belegen.', 'Прогрес дитини за шкільною програмою з підтвердженнями з уроків і домашніх завдань.')}</p>
       </div>
     </header>
     {children.length > 1 && <label className="parent-dashboard__child-picker">
-      <span className="muted">{say(language,'Выберите ребёнка','Kind auswählen')}</span>
+      <span className="muted">{say(language,'Выберите ребёнка','Kind auswählen', 'Виберіть дитину')}</span>
       <select className="input" value={selected} onChange={e=>setSelected(e.target.value)}>
         {children.map(x=><option key={x.studentId} value={x.studentId}>{x.studentName}</option>)}
       </select>
     </label>}
     {error && <div className="banner banner--error" role="alert">{error}</div>}
-    {loading ? <p className="muted" role="status">{say(language,'Загружаем карту навыков…','Kompetenzkarte wird geladen…')}</p> :
-      !selected ? <section className="panel parent-progress__empty">{say(language,'К этому аккаунту пока не привязан ученик.','Diesem Konto ist noch kein Kind zugeordnet.')}</section> :
+    {loading ? <p className="muted" role="status">{say(language,'Загружаем карту навыков…','Kompetenzkarte wird geladen…', 'Завантажуємо карту навичок…')}</p> :
+      !selected ? <section className="panel parent-progress__empty">{say(language,'К этому аккаунту пока не привязан ученик.','Diesem Konto ist noch kein Kind zugeordnet.', 'До цього акаунта ще не прив’язано учня.')}</section> :
       data && !data.boardId ? <section className="panel parent-progress__empty">
-        {say(language,'Для выбранного класса пока нет однозначно определённой карты. Проверьте учебный профиль ребёнка.','Für diese Klasse ist noch kein eindeutiger Lernplan hinterlegt.')}
+        {say(language,'Для выбранного класса пока нет однозначно определённой карты. Проверьте учебный профиль ребёнка.','Für diese Klasse ist noch kein eindeutiger Lernplan hinterlegt.', 'Для вибраного класу ще немає однозначно визначеної карти. Перевірте навчальний профіль дитини.')}
       </section> : data && <>
         <div className="parent-progress__view-switch" role="tablist"
-          aria-label={say(language, 'Вид карты навыков', 'Kompetenzansicht')}>
+          aria-label={say(language, 'Вид карты навыков', 'Kompetenzansicht', 'Вигляд карти навичок')}>
           <button type="button" role="tab" aria-selected={viewMode === 'graph'}
             className={viewMode === 'graph' ? 'is-active' : ''}
             onClick={() => { setViewMode('graph'); refreshCurrent.current(); }}>
-            {say(language, 'График роста', 'Lernkurve')}
+            {say(language, 'График роста', 'Lernkurve', 'Графік зростання')}
           </button>
           <button type="button" role="tab" aria-selected={viewMode === 'tree'}
             className={viewMode === 'tree' ? 'is-active' : ''}
             onClick={() => { setViewMode('tree'); refreshCurrent.current(); }}>
-            {say(language, 'Дерево навыков', 'Kompetenzbaum')}
+            {say(language, 'Дерево навыков', 'Kompetenzbaum', 'Дерево навичок')}
           </button>
         </div>
         {viewMode === 'graph' ? <div role="tabpanel">
         <section className="panel parent-progress__chart-panel">
-          <div className="parent-progress__section-title"><h2>{say(language,'Как растут знания','Lernfortschritt im Zeitverlauf')}</h2>
-            <span className="parent-progress__muted">{say(language,'Точки уроков + актуальная карта отдельно','Unterrichtspunkte + aktueller Stand separat')}</span></div>
+          <div className="parent-progress__section-title"><h2>{say(language,'Как растут знания','Lernfortschritt im Zeitverlauf', 'Як зростають знання')}</h2>
+            <span className="parent-progress__muted">{say(language,'Точки уроков + актуальная карта отдельно','Unterrichtspunkte + aktueller Stand separat', 'Точки уроків + актуальна карта окремо')}</span></div>
           <ProgressGraph data={data} language={language} selectedId={selectedLessonId}
             onSelect={id => setSelectedLessonId(current => current === id ? null : id)} />
 
@@ -436,7 +436,7 @@ export function ParentSkillsPage() {
         </div>}
         <p className="parent-progress__footnote">{say(language,
           'Проценты основаны на сохранённых проверках Mindcrafti. История изменений и доказательства показываются отдельно. Отсутствие оценки не означает отсутствие знаний.',
-          'Werte stammen aus gespeicherten Prüfungen von Mindcrafti. Ohne Bewertung bedeutet nicht ohne Kenntnisse.')}</p>
+          'Werte stammen aus gespeicherten Prüfungen von Mindcrafti. Ohne Bewertung bedeutet nicht ohne Kenntnisse.', 'Відсотки ґрунтуються на збережених перевірках Mindcrafti. Історія змін і підтвердження показуються окремо. Відсутність оцінки не означає відсутності знань.')}</p>
       </>}
   </div>;
 }

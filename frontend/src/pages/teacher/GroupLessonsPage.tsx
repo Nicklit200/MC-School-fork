@@ -331,7 +331,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
       if (status.state === 'NOT_ELIGIBLE') {
         setOwnerWorkbookError(language === 'DE'
           ? 'Bitte prüfen Sie die Zuordnung und den heutigen Stundenbeginn.'
-          : 'Проверьте привязку ученика и время сегодняшнего урока.');
+          : language === 'UK' ? 'Перевірте прив’язку учня та час сьогоднішнього уроку.' : 'Проверьте привязку ученика и время сегодняшнего урока.');
       }
       if (status.state === 'ALREADY_ATTACHED' || status.state === 'SUCCEEDED') {
         try {
@@ -379,7 +379,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
   }
 
   async function disconnectCalendar() {
-    if (!window.confirm(language === 'DE' ? 'Google Calendar trennen?' : 'Отключить Google Calendar?')) return;
+    if (!window.confirm(language === 'DE' ? 'Google Calendar trennen?' : language === 'UK' ? 'Відключити Google Calendar?' : 'Отключить Google Calendar?')) return;
     try {
       await api.lessons.disconnectGoogleCalendar();
       await loadAll();
@@ -389,7 +389,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
   async function requestStartLesson(lesson: GroupLesson) {
     if (substitutions.some(item=>item.eventId===lesson.eventId)) return;
     if (!lesson.meetUrl) {
-      window.alert(language === 'DE' ? 'Kein Google Meet für diesen Termin.' : 'У этого события нет ссылки Google Meet.');
+      window.alert(language === 'DE' ? 'Kein Google Meet für diesen Termin.' : language === 'UK' ? 'У цієї події немає посилання Google Meet.' : 'У этого события нет ссылки Google Meet.');
       return;
     }
     await prepareBrowserNotifications();
@@ -467,7 +467,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
     if (deletingLessonId) return;
     const confirmed = window.confirm(language === 'DE'
       ? `Unterricht „${lesson.title}“ aus dem Stundenplan entfernen? Ein zugehöriger Online-Raum wird für alle geschlossen. Materialien bleiben gespeichert. Nicht rückgängig zu machen.`
-      : `Удалить урок «${lesson.title}» из расписания? Его онлайн-комната закроется для всех участников. Материалы сохранятся. Это действие нельзя отменить.`);
+      : language === 'UK' ? `Видалити урок «${lesson.title}» з розкладу? Його онлайн-кімната закриється для всіх учасників. Матеріали збережуться. Цю дію не можна скасувати.` : `Удалить урок «${lesson.title}» из расписания? Его онлайн-комната закроется для всех участников. Материалы сохранятся. Это действие нельзя отменить.`);
     if (!confirmed) return;
     setDeletingLessonId(lesson.eventId);
     setError(null);
@@ -482,7 +482,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
     } catch (error) {
       setError(error instanceof ApiRequestError && error.errorCode === 'CONFLICT'
         ? (language === 'DE' ? 'Dieser Unterricht konnte nicht gelöscht werden. Laden Sie die Seite neu und versuchen Sie es erneut.'
-          : 'Не удалось удалить урок из-за конфликта состояния. Обновите страницу и повторите попытку.')
+          : language === 'UK' ? 'Не вдалося видалити урок через конфлікт стану. Оновіть сторінку та спробуйте ще раз.' : 'Не удалось удалить урок из-за конфликта состояния. Обновите страницу и повторите попытку.')
         : toErrorMessage(error, t));
     }
     finally { setDeletingLessonId(null); }
@@ -516,41 +516,41 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
       && (!lesson.studentId || invitedTrialIds.includes(lesson.eventId))
       && Date.parse(lesson.endsAt) + 60 * 60 * 1000 > Date.now();
 
-    const kind = lesson.groupId ? (language === 'DE' ? 'Gruppenunterricht' : 'Групповое занятие')
-      : lesson.studentId ? (language === 'DE' ? 'Einzelunterricht' : 'Индивидуальное занятие')
-        : (language === 'DE' ? 'Probeunterricht' : 'Пробный урок');
+    const kind = lesson.groupId ? (language === 'DE' ? 'Gruppenunterricht' : language === 'UK' ? 'Групове заняття' : 'Групповое занятие')
+      : lesson.studentId ? (language === 'DE' ? 'Einzelunterricht' : language === 'UK' ? 'Індивідуальне заняття' : 'Индивидуальное занятие')
+        : (language === 'DE' ? 'Probeunterricht' : language === 'UK' ? 'Пробний урок' : 'Пробный урок');
     return (
       <article key={lesson.eventId} className={"lesson-agenda-card" + (isShareableTrial ? " lesson-agenda-card--trial-share" : "") + (outgoing ? " lesson-agenda-card--substitution" : "")}>
         <div className="lesson-agenda-card__row">
-          <Link className="lesson-agenda-card__link" to={'/teacher/lessons/' + encodeURIComponent(lesson.eventId)} aria-label={(language==='DE'?'Unterricht öffnen: ':'Открыть урок: ')+lesson.title}>
+          <Link className="lesson-agenda-card__link" to={'/teacher/lessons/' + encodeURIComponent(lesson.eventId)} aria-label={(language==='DE'?'Unterricht öffnen: ':language === 'UK' ? 'Відкрити урок: ' : 'Открыть урок: ')+lesson.title}>
             <div className="lesson-agenda-card__when"><strong>{formatStartTime(lesson.startsAt,language)}</strong><span>{formatStartTime(lesson.endsAt,language)}</span></div>
-            <div className="lesson-agenda-card__info"><h3>{lesson.title}</h3><p>{lesson.groupName || kind}{lesson.groupId && (lesson.participantStudentIds?.length || brief?.group.students.length) ? ' · '+(lesson.participantStudentIds?.length || brief?.group.students.length)+' '+(language==='DE'?'Schüler':'ученика') : ''}</p></div>
-            <span className="lesson-row-readiness">{outgoing ? <span className="lesson-substitution-label">{language==='DE'?'Abgegeben: ':'Передан: '}{outgoing.substituteName}</span> : readiness[lesson.eventId] !== undefined && <span className={readiness[lesson.eventId]?'material-ready':'material-reminder'}>{!readiness[lesson.eventId] && <TeacherIcon name="difficulties"/>}{readiness[lesson.eventId]?(language==='DE'?'Materialien bereit':'Материалы готовы'):(language==='DE'?'Materialien fehlen':'Материалы не готовы')}</span>}</span>
+            <div className="lesson-agenda-card__info"><h3>{lesson.title}</h3><p>{lesson.groupName || kind}{lesson.groupId && (lesson.participantStudentIds?.length || brief?.group.students.length) ? ' · '+(lesson.participantStudentIds?.length || brief?.group.students.length)+' '+(language==='DE'?'Schüler':language === 'UK' ? 'учні' : 'ученика') : ''}</p></div>
+            <span className="lesson-row-readiness">{outgoing ? <span className="lesson-substitution-label">{language==='DE'?'Abgegeben: ':language === 'UK' ? 'Передано: ' : 'Передан: '}{outgoing.substituteName}</span> : readiness[lesson.eventId] !== undefined && <span className={readiness[lesson.eventId]?'material-ready':'material-reminder'}>{!readiness[lesson.eventId] && <TeacherIcon name="difficulties"/>}{readiness[lesson.eventId]?(language==='DE'?'Materialien bereit':language === 'UK' ? 'Матеріали готові' : 'Материалы готовы'):(language==='DE'?'Materialien fehlen':language === 'UK' ? 'Матеріали не готові' : 'Материалы не готовы')}</span>}</span>
             <TeacherIcon name="chevronRight" />
           </Link>
-          {isShareableTrial && <TrialAgendaCopyButton eventId={lesson.eventId} de={language === 'DE'} />}
-          <button className="teacher-icon-button lesson-row-menu" type="button" aria-label={(language === 'DE' ? 'Unterrichtseinstellungen: ' : 'Настройки урока: ') + lesson.title} aria-expanded={expanded} aria-controls={'lesson-options-' + lesson.eventId} onClick={() => expanded ? setExpandedLessonId(null) : openTimeEditor(lesson)}>⋯</button>
+          {isShareableTrial && <TrialAgendaCopyButton eventId={lesson.eventId} de={language === 'DE'} uk={language === 'UK'} />}
+          <button className="teacher-icon-button lesson-row-menu" type="button" aria-label={(language === 'DE' ? 'Unterrichtseinstellungen: ' : language === 'UK' ? 'Налаштування уроку: ' : 'Настройки урока: ') + lesson.title} aria-expanded={expanded} aria-controls={'lesson-options-' + lesson.eventId} onClick={() => expanded ? setExpandedLessonId(null) : openTimeEditor(lesson)}>⋯</button>
         </div>
         {expanded && <div className="lesson-agenda-card__options" id={'lesson-options-' + lesson.eventId}>
           <div className="stack" style={{ gap: 8, marginBottom: 14 }}>
-            <strong>{language === 'DE' ? 'Datum und Dauer bearbeiten (auch vergangene Stunden)' : 'Изменить дату и длительность (включая прошедшие уроки)'}</strong>
+            <strong>{language === 'DE' ? 'Datum und Dauer bearbeiten (auch vergangene Stunden)' : language === 'UK' ? 'Змінити дату й тривалість (зокрема минулих уроків)' : 'Изменить дату и длительность (включая прошедшие уроки)'}</strong>
             <label>Дата / Datum <EuropeanDateInput value={editDate} onChange={setEditDate} /></label>
             <label>Время / Uhrzeit (Berlin) <Time24Input value={editTime} onChange={setEditTime} /></label>
             <label>Минуты / Minuten <input type="number" min="1" max="1440" value={editDuration} onChange={event => setEditDuration(Number(event.target.value))} /></label>
             <button className="btn btn--secondary" type="button" disabled={editBusy} onClick={() => void saveTime(lesson)}>
-              {editBusy ? 'Сохраняем…' : language === 'DE' ? 'Änderungen speichern' : 'Сохранить изменения'}
+              {editBusy ? 'Сохраняем…' : language === 'DE' ? 'Änderungen speichern' : language === 'UK' ? 'Зберегти зміни' : 'Сохранить изменения'}
             </button>
             <button className="btn btn--ghost" type="button" disabled={deletingLessonId !== null}
               onClick={() => void deleteLesson(lesson)}>
-              {deletingLessonId === lesson.eventId ? 'Удаляем…' : language === 'DE' ? 'Unterricht löschen' : 'Удалить урок'}
+              {deletingLessonId === lesson.eventId ? 'Удаляем…' : language === 'DE' ? 'Unterricht löschen' : language === 'UK' ? 'Видалити урок' : 'Удалить урок'}
             </button>
           </div>
         <label className="field" style={{ marginTop: 8, marginBottom: 0 }}>
-          <span className="field__label" style={{ fontSize: 12 }}>{language === 'DE' ? 'Gruppe oder Schüler für diesen Termin' : 'Группа или ученик для этого события'}</span>
+          <span className="field__label" style={{ fontSize: 12 }}>{language === 'DE' ? 'Gruppe oder Schüler für diesen Termin' : language === 'UK' ? 'Група або учень для цієї події' : 'Группа или ученик для этого события'}</span>
           <select className="select" value={selectedTarget} onChange={(e) => void bindTarget(lesson, e.target.value)}>
-            <option value="">{language === 'DE' ? 'Probeunterricht / keine Zuordnung' : 'Пробный урок / без привязки'}</option>
-            {groups.length > 0 && <optgroup label={language === 'DE' ? 'Gruppen' : 'Группы'}>{groups.map((group) => <option key={group.id} value={`group:${group.id}`}>{group.name}</option>)}</optgroup>}
-            {students.length > 0 && <optgroup label={language === 'DE' ? 'Schüler' : 'Ученики'}>{students.map((student) => <option key={student.id} value={`student:${student.id}`}>{student.fullName}</option>)}</optgroup>}
+            <option value="">{language === 'DE' ? 'Probeunterricht / keine Zuordnung' : language === 'UK' ? 'Пробний урок / без прив’язки' : 'Пробный урок / без привязки'}</option>
+            {groups.length > 0 && <optgroup label={language === 'DE' ? 'Gruppen' : language === 'UK' ? 'Групи' : 'Группы'}>{groups.map((group) => <option key={group.id} value={`group:${group.id}`}>{group.name}</option>)}</optgroup>}
+            {students.length > 0 && <optgroup label={language === 'DE' ? 'Schüler' : language === 'UK' ? 'Учні' : 'Ученики'}>{students.map((student) => <option key={student.id} value={`student:${student.id}`}>{student.fullName}</option>)}</optgroup>}
           </select>
         </label>
           {teacher?.id === OWNER_WORKBOOK_TEACHER_ID && (
@@ -560,73 +560,73 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
                 disabled={!workbookCanStart}
                 onClick={() => void createOwnerWorkbook(lesson)}>
                 {ownerWorkbookBusyId === lesson.eventId
-                  ? (language === 'DE' ? 'Wird gestartet…' : 'Запускаем…')
+                  ? (language === 'DE' ? 'Wird gestartet…' : language === 'UK' ? 'Запускаємо…' : 'Запускаем…')
                   : workbookInProgress
-                    ? (language === 'DE' ? 'Arbeitsheft wird erstellt…' : 'Создаём тетрадь…')
+                    ? (language === 'DE' ? 'Arbeitsheft wird erstellt…' : language === 'UK' ? 'Створюємо зошит…' : 'Создаём тетрадь…')
                     : workbookReady
-                      ? (language === 'DE' ? 'Arbeitsheft fertig' : 'Тетрадь готова')
+                      ? (language === 'DE' ? 'Arbeitsheft fertig' : language === 'UK' ? 'Зошит готовий' : 'Тетрадь готова')
                       : workbookJob?.state === 'FAILED'
-                        ? (language === 'DE' ? 'Erneut erstellen' : 'Повторить создание')
-                        : (language === 'DE' ? 'Arbeitsheft erstellen' : 'Создать тетрадь')}
+                        ? (language === 'DE' ? 'Erneut erstellen' : language === 'UK' ? 'Повторити створення' : 'Повторить создание')
+                        : (language === 'DE' ? 'Arbeitsheft erstellen' : language === 'UK' ? 'Створити зошит' : 'Создать тетрадь')}
               </button>
               {workbookReady ? (
                 <Link to={`/lesson-workbook-preview/${OWNER_WORKBOOK_TEACHER_ID}/${encodeURIComponent(lesson.eventId)}`}>
-                  {language === 'DE' ? 'Arbeitsheft und Lösungen öffnen' : 'Открыть тетрадь и ответы'}
+                  {language === 'DE' ? 'Arbeitsheft und Lösungen öffnen' : language === 'UK' ? 'Відкрити зошит і відповіді' : 'Открыть тетрадь и ответы'}
                 </Link>
               ) : workbookInProgress ? (
                 <span className="muted" role="status">
-                  {language === 'DE' ? 'Der Server erstellt die PDFs. Die Anzeige aktualisiert sich automatisch.' : 'Сервер готовит PDF и ответы. Статус обновляется автоматически.'}
+                  {language === 'DE' ? 'Der Server erstellt die PDFs. Die Anzeige aktualisiert sich automatisch.' : language === 'UK' ? 'Сервер готує PDF і відповіді. Статус оновлюється автоматично.' : 'Сервер готовит PDF и ответы. Статус обновляется автоматически.'}
                 </span>
               ) : !selectedTarget ? (
                 <span className="muted" role="status">
-                  {language === 'DE' ? 'Bitte zuerst einen Schüler oder eine Gruppe zuordnen.' : 'Сначала привяжите ученика или группу выше.'}
+                  {language === 'DE' ? 'Bitte zuerst einen Schüler oder eine Gruppe zuordnen.' : language === 'UK' ? 'Спочатку прив’яжіть учня або групу вище.' : 'Сначала привяжите ученика или группу выше.'}
                 </span>
               ) : !workbookEligibleToday ? (
                 <span className="muted">
-                  {language === 'DE' ? 'Manuelle Erstellung ist nur vor dem heutigen Unterricht verfügbar.' : 'Создание доступно только до начала сегодняшнего урока.'}
+                  {language === 'DE' ? 'Manuelle Erstellung ist nur vor dem heutigen Unterricht verfügbar.' : language === 'UK' ? 'Створення доступне лише до початку сьогоднішнього уроку.' : 'Создание доступно только до начала сегодняшнего урока.'}
                 </span>
               ) : workbookJob?.state === 'AUTO_DISABLED' ? (
                 <span className="muted" role="status">
                   {language === 'DE'
                     ? 'Die Automatik ist in der Schülerübersicht gestoppt. Sie können das Arbeitsheft manuell erstellen.'
-                    : 'Автогенерация остановлена в обзоре ученика. Тетрадь можно создать вручную.'}
+                    : language === 'UK' ? 'Автогенерацію зупинено в огляді учня. Зошит можна створити вручну.' : 'Автогенерация остановлена в обзоре ученика. Тетрадь можно создать вручную.'}
                 </span>
               ) : workbookJob?.state === 'NO_CONTEXT' || workbookJob?.state === 'SKIPPED' || workbookJob?.state === 'PARTIAL_SKIPPED' ? (
                 <span className="muted" role="status">
                   {language === 'DE'
                     ? 'Ohne Monatsplan, vorherige Stunde oder abgegebene Hausaufgabe oder bei gestoppter Automatik wird kein persönliches Arbeitsheft automatisch erstellt.'
-                    : 'Без плана на месяц, прошлого урока и сданной домашки, а также при остановленной автогенерации персональная тетрадь автоматически не создаётся.'}
+                    : language === 'UK' ? 'Без плану на місяць, попереднього уроку та зданого домашнього завдання, а також коли автогенерацію зупинено, персональний зошит автоматично не створюється.' : 'Без плана на месяц, прошлого урока и сданной домашки, а также при остановленной автогенерации персональная тетрадь автоматически не создаётся.'}
                 </span>
               ) : workbookJob?.state === 'FAILED' ? (
                 <span className="muted" role="status">
-                  {language === 'DE' ? 'Die Erstellung ist fehlgeschlagen. Sie können sie erneut starten.' : 'Генерация завершилась ошибкой. Нажмите «Повторить создание».'}
+                  {language === 'DE' ? 'Die Erstellung ist fehlgeschlagen. Sie können sie erneut starten.' : language === 'UK' ? 'Генерація завершилася помилкою. Натисніть «Повторити створення».' : 'Генерация завершилась ошибкой. Нажмите «Повторить создание».'}
                 </span>
               ) : workbookJob && !workbookJob.enabled ? (
                 <span className="muted" role="status">
-                  {language === 'DE' ? 'Der Generator ist auf dem Server deaktiviert.' : 'Серверный генератор отключён.'}
+                  {language === 'DE' ? 'Der Generator ist auf dem Server deaktiviert.' : language === 'UK' ? 'Серверний генератор вимкнено.' : 'Серверный генератор отключён.'}
                 </span>
               ) : !workbookJob && !ownerWorkbookError ? (
                 <span className="muted" role="status">
-                  {language === 'DE' ? 'Generatorstatus wird geprüft…' : 'Проверяем готовность генератора…'}
+                  {language === 'DE' ? 'Generatorstatus wird geprüft…' : language === 'UK' ? 'Перевіряємо готовність генератора…' : 'Проверяем готовность генератора…'}
                 </span>
               ) : null}
               {ownerWorkbookError && <div className="banner banner--error" role="alert" style={{ width: '100%' }}>{ownerWorkbookError}</div>}
             </div>
           )}
           <div className="lesson-agenda-card__links">
-            {substitutions.some(item=>item.eventId===lesson.eventId) && <strong>{language === 'DE' ? 'Vertretung: ' : 'Замена: '}{substitutions.find(item=>item.eventId===lesson.eventId)?.substituteName}</strong>}
-            {lesson.meetUrl && !substitutions.some(item=>item.eventId===lesson.eventId) && <button className="btn" type="button" data-mindcrafti-lesson-id={lesson.eventId} data-mindcrafti-group-id={lesson.groupId ?? ''} data-mindcrafti-student-id={lesson.studentId ?? ''} onClick={() => void requestStartLesson(lesson)}>{language === 'DE' ? 'Unterricht starten' : 'Начать урок'}</button>}
+            {substitutions.some(item=>item.eventId===lesson.eventId) && <strong>{language === 'DE' ? 'Vertretung: ' : language === 'UK' ? 'Заміна: ' : 'Замена: '}{substitutions.find(item=>item.eventId===lesson.eventId)?.substituteName}</strong>}
+            {lesson.meetUrl && !substitutions.some(item=>item.eventId===lesson.eventId) && <button className="btn" type="button" data-mindcrafti-lesson-id={lesson.eventId} data-mindcrafti-group-id={lesson.groupId ?? ''} data-mindcrafti-student-id={lesson.studentId ?? ''} onClick={() => void requestStartLesson(lesson)}>{language === 'DE' ? 'Unterricht starten' : language === 'UK' ? 'Почати урок' : 'Начать урок'}</button>}
             {lesson.calendarUrl && <a className="btn btn--ghost" href={lesson.calendarUrl} target="_blank" rel="noreferrer">Google Calendar</a>}
           </div>
-        {expanded && linkedGroup && !brief && <p role={briefError ? 'alert' : 'status'}>{briefError || (language === 'DE' ? 'Schülerdaten werden geladen…' : 'Загружаем сведения об учениках…')}{briefError && <button type="button" onClick={() => setBriefRetry(value => value + 1)}>{language === 'DE' ? 'Erneut versuchen' : 'Повторить'}</button>}</p>}
+        {expanded && linkedGroup && !brief && <p role={briefError ? 'alert' : 'status'}>{briefError || (language === 'DE' ? 'Schülerdaten werden geladen…' : language === 'UK' ? 'Завантажуємо відомості про учнів…' : 'Загружаем сведения об учениках…')}{briefError && <button type="button" onClick={() => setBriefRetry(value => value + 1)}>{language === 'DE' ? 'Erneut versuchen' : language === 'UK' ? 'Повторити' : 'Повторить'}</button>}</p>}
         {expanded && linkedGroup && brief && lesson.groupId && (
           <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-            <div style={{ fontWeight: 750, marginBottom: 8 }}>{language === 'DE' ? 'Kurz vor dem Unterricht' : 'Кратко перед уроком'}</div>
+            <div style={{ fontWeight: 750, marginBottom: 8 }}>{language === 'DE' ? 'Kurz vor dem Unterricht' : language === 'UK' ? 'Коротко перед уроком' : 'Кратко перед уроком'}</div>
             <div className="stack" style={{ gap: 8 }}>
-              {brief.students.map((student) => <div key={student.studentId} style={{ fontSize: 12 }}><strong>{student.name}</strong><div className="muted" style={{ marginTop: 2 }}>{student.homeworkText}</div>{student.errorText && <div style={{ marginTop: 2 }}>{student.errorText}</div>}<div style={{ marginTop: 2 }}><strong>{language === 'DE' ? 'Empfehlung:' : 'Рекомендация:'}</strong> {student.recommendation}</div></div>)}
+              {brief.students.map((student) => <div key={student.studentId} style={{ fontSize: 12 }}><strong>{student.name}</strong><div className="muted" style={{ marginTop: 2 }}>{student.homeworkText}</div>{student.errorText && <div style={{ marginTop: 2 }}>{student.errorText}</div>}<div style={{ marginTop: 2 }}><strong>{language === 'DE' ? 'Empfehlung:' : language === 'UK' ? 'Рекомендація:' : 'Рекомендация:'}</strong> {student.recommendation}</div></div>)}
             </div>
             {brief.recentWorksheet && <div className="muted" style={{ marginTop: 10, fontSize: 12 }}>{brief.recentWorksheet.worksheetFilename}</div>}
-            <Link className="btn btn--secondary" to={`/groups/${lesson.groupId}`} style={{ width: '100%', textAlign: 'center', marginTop: 10 }}>{language === 'DE' ? 'Gruppe / Material öffnen' : 'Открыть группу / материал'}</Link>
+            <Link className="btn btn--secondary" to={`/groups/${lesson.groupId}`} style={{ width: '100%', textAlign: 'center', marginTop: 10 }}>{language === 'DE' ? 'Gruppe / Material öffnen' : language === 'UK' ? 'Відкрити групу / матеріал' : 'Открыть группу / материал'}</Link>
           </div>
         )}
 
@@ -645,8 +645,8 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
   return (
     <div className="teacher-lessons-page">
       <div className="teacher-page-heading lesson-agenda-heading">
-        <div><h1>{language === 'DE' ? 'Online-Unterricht' : 'Онлайн-уроки'}</h1>
-          <p>{language === 'DE' ? 'Stundenplan und Unterrichtsmaterialien' : 'Расписание и переход к материалам урока'}</p>
+        <div><h1>{language === 'DE' ? 'Online-Unterricht' : language === 'UK' ? 'Онлайн-уроки' : 'Онлайн-уроки'}</h1>
+          <p>{language === 'DE' ? 'Stundenplan und Unterrichtsmaterialien' : language === 'UK' ? 'Розклад і перехід до матеріалів уроку' : 'Расписание и переход к материалам урока'}</p>
         </div>
         <CreateLessonPanel students={students} groups={groups} selectedDate={selectedDayKey} disabled={optionsLoading || Boolean(optionsError)} onAddAssessment={ownerLook ? () => setAssessmentRequest(n => n + 1) : undefined} onCreated={async (created) => {
           const lesson = created[0];
@@ -658,27 +658,27 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
         }} />
       </div>
       {createdLesson && <div className="banner banner--success" role="status" style={{ marginBottom: 18 }}>
-        {createdCount > 1 ? (language === 'DE' ? 'Unterrichtstermine erstellt: ' : 'Создано уроков: ') + createdCount + '. ' : (language === 'DE' ? 'Unterricht erstellt: ' : 'Урок создан: ')}{createdLesson.title}.{' '}
-        <Link to={'/teacher/lessons/' + encodeURIComponent(createdLesson.eventId)}>{language === 'DE' ? 'Unterricht öffnen' : 'Открыть урок'}</Link>
+        {createdCount > 1 ? (language === 'DE' ? 'Unterrichtstermine erstellt: ' : language === 'UK' ? 'Створено уроків: ' : 'Создано уроков: ') + createdCount + '. ' : (language === 'DE' ? 'Unterricht erstellt: ' : language === 'UK' ? 'Урок створено: ' : 'Урок создан: ')}{createdLesson.title}.{' '}
+        <Link to={'/teacher/lessons/' + encodeURIComponent(createdLesson.eventId)}>{language === 'DE' ? 'Unterricht öffnen' : language === 'UK' ? 'Відкрити урок' : 'Открыть урок'}</Link>
       </div>}
 
       {error && <div className="banner banner--error">{error}</div>}
-      {optionsError && <div className="banner banner--error" role="alert">{optionsError} <button type="button" onClick={() => void loadAll()}>{language === 'DE' ? 'Erneut versuchen' : 'Повторить загрузку'}</button></div>}
+      {optionsError && <div className="banner banner--error" role="alert">{optionsError} <button type="button" onClick={() => void loadAll()}>{language === 'DE' ? 'Erneut versuchen' : language === 'UK' ? 'Повторити завантаження' : 'Повторить загрузку'}</button></div>}
       {unsafeReturnContext && (
         <div className="banner banner--error" style={{ marginBottom: 14 }}>
           {language === 'DE'
             ? 'Der zurückgegebene Unterricht konnte nicht sicher zugeordnet werden. Öffne den richtigen Termin in Mindcrafti und lade die Transkription dort hoch.'
-            : 'Не удалось безопасно определить завершённый урок. Открой нужный урок в Mindcrafti и загрузи транскрипцию именно в него.'}
+            : language === 'UK' ? 'Не вдалося безпечно визначити завершений урок. Відкрий потрібний урок у Mindcrafti і завантаж транскрипцію саме в нього.' : 'Не удалось безопасно определить завершённый урок. Открой нужный урок в Mindcrafti и загрузи транскрипцию именно в него.'}
         </div>
       )}
 
       {returnedLessonId && (
         <div className="panel" style={{ marginBottom: 18, padding: 22, border: '2px solid var(--teacher-selected-border, #ff6a00)', boxShadow: '0 12px 32px rgba(255,106,0,.10)' }}>
-          <div style={{ fontSize: 24, fontWeight: 900, marginBottom: 6 }}>{language === 'DE' ? 'Unterricht beendet' : 'Урок завершён'}</div>
+          <div style={{ fontSize: 24, fontWeight: 900, marginBottom: 6 }}>{language === 'DE' ? 'Unterricht beendet' : language === 'UK' ? 'Урок завершено' : 'Урок завершён'}</div>
           <div style={{ fontSize: 16, marginBottom: 14 }}>
             {returnedLesson?.title
-              ? (language === 'DE' ? `${returnedLesson.title}. Lade jetzt die Soniox-Transkription hoch.` : `${returnedLesson.title}. Теперь загрузи транскрипцию Soniox.`)
-              : (language === 'DE' ? 'Lade jetzt die Soniox-Transkription hoch.' : 'Теперь загрузи транскрипцию Soniox.')}
+              ? (language === 'DE' ? `${returnedLesson.title}. Lade jetzt die Soniox-Transkription hoch.` : language === 'UK' ? `${returnedLesson.title}. Тепер завантаж транскрипцію Soniox.` : `${returnedLesson.title}. Теперь загрузи транскрипцию Soniox.`)
+              : (language === 'DE' ? 'Lade jetzt die Soniox-Transkription hoch.' : language === 'UK' ? 'Тепер завантаж транскрипцію Soniox.' : 'Теперь загрузи транскрипцию Soniox.')}
           </div>
           {returnedGroup ? (
             <TranscriptUpload eventId={returnedLesson?.eventId ?? returnedLessonId ?? ''} target={{ kind: 'group', id: returnedGroup.id, initialFolderId: returnedGroup.googleDriveTranscriptFolderId ?? null }} language={language} prominent />
@@ -690,15 +690,15 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
         </div>
       )}
 
-      <div className="calendar-view-control"><span>{language === 'DE' ? 'Kalenderansicht' : 'Вид календаря'}</span><div role="group" aria-label={language === 'DE' ? 'Kalenderansicht' : 'Вид календаря'}>{(['week','month'] as const).map(view=><button className="btn btn--secondary" type="button" key={view} aria-pressed={calendarView===view} onClick={()=>{setCalendarView(view);localStorage.setItem('mindcrafti.calendarView',view);}}>{view==='week' ? (language==='DE'?'Woche':'Неделя') : (language==='DE'?'Monat':'Месяц')}</button>)}</div></div>
-      <section className="lesson-agenda" aria-label={language === 'DE' ? 'Unterrichtsplan' : 'Расписание уроков'} aria-busy={loading}>
+      <div className="calendar-view-control"><span>{language === 'DE' ? 'Kalenderansicht' : language === 'UK' ? 'Вигляд календаря' : 'Вид календаря'}</span><div role="group" aria-label={language === 'DE' ? 'Kalenderansicht' : language === 'UK' ? 'Вигляд календаря' : 'Вид календаря'}>{(['week','month'] as const).map(view=><button className="btn btn--secondary" type="button" key={view} aria-pressed={calendarView===view} onClick={()=>{setCalendarView(view);localStorage.setItem('mindcrafti.calendarView',view);}}>{view==='week' ? (language==='DE'?'Woche':language === 'UK' ? 'Тиждень' : 'Неделя') : (language==='DE'?'Monat':language === 'UK' ? 'Місяць' : 'Месяц')}</button>)}</div></div>
+      <section className="lesson-agenda" aria-label={language === 'DE' ? 'Unterrichtsplan' : language === 'UK' ? 'Розклад уроків' : 'Расписание уроков'} aria-busy={loading}>
         <div className="lesson-calendar-panel" data-view={calendarView}><div className="lesson-agenda-navigation">
-          <button className="lesson-agenda-arrow" type="button" aria-label={calendarView==='month' ? (language==='DE'?'Vorheriger Monat':'Предыдущий месяц') : (language==='DE'?'Vorherige Woche':'Предыдущая неделя')} onClick={() => moveWeek(-1)}><TeacherIcon name="chevronLeft" /></button>
+          <button className="lesson-agenda-arrow" type="button" aria-label={calendarView==='month' ? (language==='DE'?'Vorheriger Monat':language === 'UK' ? 'Попередній місяць' : 'Предыдущий месяц') : (language==='DE'?'Vorherige Woche':language === 'UK' ? 'Попередній тиждень' : 'Предыдущая неделя')} onClick={() => moveWeek(-1)}><TeacherIcon name="chevronLeft" /></button>
           <strong className="lesson-agenda-month">{formatMonthTitle(selectedDate,language)}{language === 'RU' ? ' г.' : ''}</strong>
-          <button className="lesson-agenda-arrow" type="button" aria-label={calendarView==='month' ? (language==='DE'?'Nächster Monat':'Следующий месяц') : (language==='DE'?'Nächste Woche':'Следующая неделя')} onClick={() => moveWeek(1)}><TeacherIcon name="chevronRight" /></button>
+          <button className="lesson-agenda-arrow" type="button" aria-label={calendarView==='month' ? (language==='DE'?'Nächster Monat':language === 'UK' ? 'Наступний місяць' : 'Следующий месяц') : (language==='DE'?'Nächste Woche':language === 'UK' ? 'Наступний тиждень' : 'Следующая неделя')} onClick={() => moveWeek(1)}><TeacherIcon name="chevronRight" /></button>
         </div>
         {calendarView === 'month' && <div className="lesson-calendar-weekdays" aria-hidden="true">{weekdayLabels(language).map(label=><span key={label}>{label}</span>)}</div>}
-        <div className={"lesson-agenda-days" + (calendarView === 'month' ? ' lesson-agenda-days--month' : '')} role="group" aria-label={language === 'DE' ? 'Unterrichtstag auswählen' : 'Выбрать день уроков'}>
+        <div className={"lesson-agenda-days" + (calendarView === 'month' ? ' lesson-agenda-days--month' : '')} role="group" aria-label={language === 'DE' ? 'Unterrichtstag auswählen' : language === 'UK' ? 'Вибрати день уроків' : 'Выбрать день уроков'}>
           {scheduleDays.map((day, index) => <button type="button" key={day.key} className={'lesson-agenda-day' + (day.key === todayKey ? ' is-today' : '') + (calendarView === 'month' && day.date.getUTCMonth() !== selectedDate.getUTCMonth() ? ' is-outside-month' : '')}
             aria-pressed={selectedDayKey === day.key} aria-label={formatAgendaDate(day.key, language) + ', ' + lessonCountText(day.lessons.length, language) + (schoolAssessments.some(x=>x.examDate===day.key)?', контрольная':'')} onClick={() => selectDate(day.key)}>
             {calendarView === 'week' && <span>{weekdayLabels(language)[index % 7]}</span>}<strong>{day.date.getUTCDate()}</strong>
@@ -709,23 +709,23 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
         </div><div className="lesson-agenda-day-heading"><h2>{formatAgendaDate(selectedDayKey, language)}</h2><span>{lessonCountText(selectedLessons.length, language)}</span></div>
         <SchoolAssessmentAgenda language={language} students={students} selectedDate={selectedDayKey} onDemand={ownerLook} openRequest={assessmentRequest}
           events={schoolAssessments} onChanged={async()=>{setSchoolAssessments(await schoolAssessmentsApi.list());}} />
-         {refreshing && !loading && <p className="muted" role="status">{language === 'DE' ? 'Stundenplan wird aktualisiert…' : 'Обновляем расписание…'}</p>}
+         {refreshing && !loading && <p className="muted" role="status">{language === 'DE' ? 'Stundenplan wird aktualisiert…' : language === 'UK' ? 'Оновлюємо розклад…' : 'Обновляем расписание…'}</p>}
         {loading ? <p className="muted">{t('common.loading')}</p>
            : selectedLessons.length ? <div className="lesson-agenda-list">{selectedLessons.map(renderAgendaEntry)}</div>
-          : error ? <div className="teacher-empty-state"><button className="btn btn--secondary" type="button" onClick={() => void loadAll()}>{language === 'DE' ? 'Erneut versuchen' : 'Повторить загрузку'}</button></div>
-           : <div className="lesson-agenda-empty"><strong>{language === 'DE' ? 'Kein Unterricht geplant' : 'На этот день уроков нет'}</strong><p>{language === 'DE' ? 'Wähle einen anderen Tag oder plane einen neuen Unterricht.' : 'Выберите другой день или запланируйте новое занятие.'}</p></div>}
+          : error ? <div className="teacher-empty-state"><button className="btn btn--secondary" type="button" onClick={() => void loadAll()}>{language === 'DE' ? 'Erneut versuchen' : language === 'UK' ? 'Повторити завантаження' : 'Повторить загрузку'}</button></div>
+           : <div className="lesson-agenda-empty"><strong>{language === 'DE' ? 'Kein Unterricht geplant' : language === 'UK' ? 'На цей день уроків немає' : 'На этот день уроков нет'}</strong><p>{language === 'DE' ? 'Wähle einen anderen Tag oder plane einen neuen Unterricht.' : language === 'UK' ? 'Виберіть інший день або заплануйте нове заняття.' : 'Выберите другой день или запланируйте новое занятие.'}</p></div>}
       </section>
       <div className="lesson-agenda-integration">
       {connection?.connected !== true ? (
         <details className="lesson-calendar-option">
-          <summary>{language === 'DE' ? 'Google Calendar verbinden (optional)' : 'Подключить Google Calendar (необязательно)'}</summary>
-          <p className="muted">{language === 'DE' ? 'Kalendertermine werden zusätzlich zu den hier erstellten Unterrichten angezeigt.' : 'Занятия из календаря будут отображаться вместе с уроками, созданными здесь.'}</p>
-          {connection?.authorizationUrl ? <a className="btn btn--secondary" href={connection.authorizationUrl}>{language === 'DE' ? 'Mit Google verbinden' : 'Подключить Google Calendar'}</a> : <p className="muted">{language === 'DE' ? 'Die Synchronisierung ist derzeit nicht verfügbar. Du kannst Unterricht direkt hier erstellen.' : 'Синхронизация пока недоступна. Создавайте уроки прямо здесь.'}</p>}
+          <summary>{language === 'DE' ? 'Google Calendar verbinden (optional)' : language === 'UK' ? 'Підключити Google Calendar (необов’язково)' : 'Подключить Google Calendar (необязательно)'}</summary>
+          <p className="muted">{language === 'DE' ? 'Kalendertermine werden zusätzlich zu den hier erstellten Unterrichten angezeigt.' : language === 'UK' ? 'Заняття з календаря відображатимуться разом з уроками, створеними тут.' : 'Занятия из календаря будут отображаться вместе с уроками, созданными здесь.'}</p>
+          {connection?.authorizationUrl ? <a className="btn btn--secondary" href={connection.authorizationUrl}>{language === 'DE' ? 'Mit Google verbinden' : language === 'UK' ? 'Підключити Google Calendar' : 'Подключить Google Calendar'}</a> : <p className="muted">{language === 'DE' ? 'Die Synchronisierung ist derzeit nicht verfügbar. Du kannst Unterricht direkt hier erstellen.' : language === 'UK' ? 'Синхронізація поки недоступна. Створюйте уроки просто тут.' : 'Синхронизация пока недоступна. Создавайте уроки прямо здесь.'}</p>}
         </details>
       ) : (
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-          <div className="banner banner--success" style={{ margin: 0 }}>{language === 'DE' ? 'Google Calendar ist verbunden.' : 'Google Calendar подключён.'}</div>
-          <button className="btn btn--ghost" type="button" onClick={() => void disconnectCalendar()}>{language === 'DE' ? 'Trennen' : 'Отключить календарь'}</button>
+          <div className="banner banner--success" style={{ margin: 0 }}>{language === 'DE' ? 'Google Calendar ist verbunden.' : language === 'UK' ? 'Google Calendar підключено.' : 'Google Calendar подключён.'}</div>
+          <button className="btn btn--ghost" type="button" onClick={() => void disconnectCalendar()}>{language === 'DE' ? 'Trennen' : language === 'UK' ? 'Відключити календар' : 'Отключить календарь'}</button>
         </div>
       )}
       </div>
@@ -733,12 +733,12 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
       {startReminderLesson && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(15,23,42,.55)', display: 'grid', placeItems: 'center', padding: 20 }}>
           <div className="panel" style={{ width: 'min(560px, 100%)', padding: 28, textAlign: 'center', boxShadow: '0 24px 70px rgba(15,23,42,.28)' }}>
-            <div style={{ fontSize: 28, fontWeight: 900, marginBottom: 10 }}>{language === 'DE' ? 'Soniox einschalten' : 'Включи Soniox'}</div>
-            <div style={{ fontSize: 17, lineHeight: 1.5, marginBottom: 20 }}>{language === 'DE' ? 'Starte jetzt die Soniox-Aufnahme. Erst danach öffnen wir Google Meet.' : 'Сначала запусти запись Soniox. Только после этого открывай Google Meet.'}</div>
+            <div style={{ fontSize: 28, fontWeight: 900, marginBottom: 10 }}>{language === 'DE' ? 'Soniox einschalten' : language === 'UK' ? 'Увімкни Soniox' : 'Включи Soniox'}</div>
+            <div style={{ fontSize: 17, lineHeight: 1.5, marginBottom: 20 }}>{language === 'DE' ? 'Starte jetzt die Soniox-Aufnahme. Erst danach öffnen wir Google Meet.' : language === 'UK' ? 'Спочатку запусти запис Soniox. Лише після цього відкривай Google Meet.' : 'Сначала запусти запись Soniox. Только после этого открывай Google Meet.'}</div>
             <div style={{ fontWeight: 800, marginBottom: 18 }}>{startReminderLesson.title} · {formatLessonTime(startReminderLesson.startsAt, startReminderLesson.endsAt, language)}</div>
             <div className="stack" style={{ gap: 10 }}>
-              <button className="btn" type="button" onClick={() => void openMeetAfterSoniox(startReminderLesson)} style={{ width: '100%', minHeight: 52, fontSize: 16 }}>{language === 'DE' ? 'Soniox läuft — Google Meet öffnen' : 'Soniox включён — открыть Google Meet'}</button>
-              <button className="btn btn--ghost" type="button" onClick={() => setStartReminderLessonId(null)} style={{ width: '100%' }}>{language === 'DE' ? 'Abbrechen' : 'Отмена'}</button>
+              <button className="btn" type="button" onClick={() => void openMeetAfterSoniox(startReminderLesson)} style={{ width: '100%', minHeight: 52, fontSize: 16 }}>{language === 'DE' ? 'Soniox läuft — Google Meet öffnen' : language === 'UK' ? 'Soniox увімкнено: відкрити Google Meet' : 'Soniox включён — открыть Google Meet'}</button>
+              <button className="btn btn--ghost" type="button" onClick={() => setStartReminderLessonId(null)} style={{ width: '100%' }}>{language === 'DE' ? 'Abbrechen' : language === 'UK' ? 'Скасувати' : 'Отмена'}</button>
             </div>
           </div>
         </div>
@@ -747,12 +747,12 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
       {finishReminderLesson && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 10001, background: 'rgba(15,23,42,.62)', display: 'grid', placeItems: 'center', padding: 20 }}>
           <div className="panel" style={{ width: 'min(580px, 100%)', padding: 30, textAlign: 'center', boxShadow: '0 24px 70px rgba(15,23,42,.32)', border: '2px solid var(--teacher-selected-border, #ff6a00)' }}>
-            <div style={{ fontSize: 30, fontWeight: 900, marginBottom: 10, color: 'var(--teacher-selected-text, #d94f00)' }}>{language === 'DE' ? 'Soniox stoppen' : 'Останови Soniox'}</div>
-            <div style={{ fontSize: 18, lineHeight: 1.5, marginBottom: 18 }}>{language === 'DE' ? 'Google Meet meldet, dass du den Anruf verlassen hast. Stoppe jetzt Soniox.' : 'Google Meet сообщил, что ты вышел из звонка. Сейчас останови запись Soniox.'}</div>
+            <div style={{ fontSize: 30, fontWeight: 900, marginBottom: 10, color: 'var(--teacher-selected-text, #d94f00)' }}>{language === 'DE' ? 'Soniox stoppen' : language === 'UK' ? 'Зупини Soniox' : 'Останови Soniox'}</div>
+            <div style={{ fontSize: 18, lineHeight: 1.5, marginBottom: 18 }}>{language === 'DE' ? 'Google Meet meldet, dass du den Anruf verlassen hast. Stoppe jetzt Soniox.' : language === 'UK' ? 'Google Meet повідомив, що ти вийшов із дзвінка. Зараз зупини запис Soniox.' : 'Google Meet сообщил, что ты вышел из звонка. Сейчас останови запись Soniox.'}</div>
             <div style={{ fontWeight: 800, marginBottom: 20 }}>{finishReminderLesson.title}</div>
             <div className="stack" style={{ gap: 10 }}>
-              <button className="btn" type="button" onClick={() => confirmSonioxStopped(finishReminderLesson)} style={{ width: '100%', minHeight: 52, fontSize: 16 }}>{language === 'DE' ? 'Soniox gestoppt — Unterricht abschließen' : 'Soniox остановлен — завершить урок'}</button>
-              <button className="btn btn--secondary" type="button" onClick={() => setFinishReminderLessonId(null)} style={{ width: '100%' }}>{language === 'DE' ? 'Unterricht läuft noch' : 'Урок ещё идёт'}</button>
+              <button className="btn" type="button" onClick={() => confirmSonioxStopped(finishReminderLesson)} style={{ width: '100%', minHeight: 52, fontSize: 16 }}>{language === 'DE' ? 'Soniox gestoppt — Unterricht abschließen' : language === 'UK' ? 'Soniox зупинено: завершити урок' : 'Soniox остановлен — завершить урок'}</button>
+              <button className="btn btn--secondary" type="button" onClick={() => setFinishReminderLessonId(null)} style={{ width: '100%' }}>{language === 'DE' ? 'Unterricht läuft noch' : language === 'UK' ? 'Урок ще триває' : 'Урок ещё идёт'}</button>
             </div>
           </div>
         </div>
@@ -793,8 +793,8 @@ async function showSonioxBrowserNotification(lessonId: string, openedAt: number,
   const marker = String(openedAt);
   if (localStorage.getItem(storageKey) === marker) return;
   localStorage.setItem(storageKey, marker);
-  const notificationTitle = language === 'DE' ? 'Soniox stoppen' : 'Останови Soniox';
-  const body = language === 'DE' ? `${title}: Du hast Google Meet verlassen. Stoppe jetzt die Soniox-Aufnahme.` : `${title}: ты вышел из Google Meet. Останови запись Soniox.`;
+  const notificationTitle = language === 'DE' ? 'Soniox stoppen' : language === 'UK' ? 'Зупини Soniox' : 'Останови Soniox';
+  const body = language === 'DE' ? `${title}: Du hast Google Meet verlassen. Stoppe jetzt die Soniox-Aufnahme.` : language === 'UK' ? `${title}: ти вийшов із Google Meet. Зупини запис Soniox.` : `${title}: ты вышел из Google Meet. Останови запись Soniox.`;
   try {
     if ('serviceWorker' in navigator) {
       const registration = await navigator.serviceWorker.ready;
@@ -866,7 +866,7 @@ function TranscriptUpload({ eventId, target, language, prominent = false }: { ev
   async function upload() {
     if (!file || uploading) return;
     if (!file.name.toLowerCase().endsWith('.pdf')) {
-      setError(language === 'DE' ? 'Bitte eine PDF-Transkription auswählen.' : 'Выбери PDF-транскрипцию Soniox.');
+      setError(language === 'DE' ? 'Bitte eine PDF-Transkription auswählen.' : language === 'UK' ? 'Вибери PDF-транскрипцію Soniox.' : 'Выбери PDF-транскрипцию Soniox.');
       return;
     }
     setUploading(true); setError(null); setMessage(null);
@@ -879,17 +879,17 @@ function TranscriptUpload({ eventId, target, language, prominent = false }: { ev
           const result = await driveApi.upload(folderId, file);
           setMessage(language === 'DE'
             ? `Transkription im Unterricht gespeichert und in Google Drive archiviert: ${result.name}`
-            : `Транскрипция сохранена в уроке Mindcrafti и скопирована в Google Drive: ${result.name}`);
+            : language === 'UK' ? `Транскрипцію збережено в уроці Mindcrafti та скопійовано в Google Drive: ${result.name}` : `Транскрипция сохранена в уроке Mindcrafti и скопирована в Google Drive: ${result.name}`);
         } catch (driveError) {
           setMessage(language === 'DE'
             ? 'Transkription ist im Unterricht gespeichert. Die Google-Drive-Kopie ist fehlgeschlagen.'
-            : 'Транскрипция сохранена в уроке Mindcrafti. Копию в Google Drive сохранить не удалось.');
+            : language === 'UK' ? 'Транскрипцію збережено в уроці Mindcrafti. Копію в Google Drive зберегти не вдалося.' : 'Транскрипция сохранена в уроке Mindcrafti. Копию в Google Drive сохранить не удалось.');
           setError(driveError instanceof Error ? driveError.message : String(driveError));
         }
       } else {
         setMessage(language === 'DE'
           ? 'Transkription ist im Unterricht gespeichert. Kein Google-Drive-Ordner ist eingerichtet.'
-          : 'Транскрипция сохранена в уроке Mindcrafti. Папка Google Drive не настроена, поэтому копия туда не создавалась.');
+          : language === 'UK' ? 'Транскрипцію збережено в уроці Mindcrafti. Папку Google Drive не налаштовано, тому копію туди не створено.' : 'Транскрипция сохранена в уроке Mindcrafti. Папка Google Drive не настроена, поэтому копия туда не создавалась.');
       }
       setFile(null);
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
@@ -898,27 +898,27 @@ function TranscriptUpload({ eventId, target, language, prominent = false }: { ev
 
   return (
     <div style={prominent ? { marginTop: 8 } : { marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-      <strong style={{ fontSize: prominent ? 16 : 12 }}>{target.kind === 'trial' ? (language === 'DE' ? 'Probeunterricht · Soniox-Transkription' : 'Пробный урок · транскрипция Soniox') : (language === 'DE' ? 'Soniox-Transkription' : 'Транскрипция Soniox')}</strong>
-      {folderId && <div className="muted" style={{ marginTop: 4, fontSize: 12 }}>{target.kind === 'trial' ? (language === 'DE' ? 'Der Ordner für Probeunterricht ist eingerichtet.' : 'Папка пробных уроков уже настроена администратором.') : (language === 'DE' ? 'Zielordner ist gespeichert.' : 'Папка для транскрипций уже настроена.')}</div>}
+      <strong style={{ fontSize: prominent ? 16 : 12 }}>{target.kind === 'trial' ? (language === 'DE' ? 'Probeunterricht · Soniox-Transkription' : language === 'UK' ? 'Пробний урок · транскрипція Soniox' : 'Пробный урок · транскрипция Soniox') : (language === 'DE' ? 'Soniox-Transkription' : language === 'UK' ? 'Транскрипція Soniox' : 'Транскрипция Soniox')}</strong>
+      {folderId && <div className="muted" style={{ marginTop: 4, fontSize: 12 }}>{target.kind === 'trial' ? (language === 'DE' ? 'Der Ordner für Probeunterricht ist eingerichtet.' : language === 'UK' ? 'Папку пробних уроків уже налаштував адміністратор.' : 'Папка пробных уроков уже настроена администратором.') : (language === 'DE' ? 'Zielordner ist gespeichert.' : language === 'UK' ? 'Папку для транскрипцій уже налаштовано.' : 'Папка для транскрипций уже настроена.')}</div>}
       {!folderId && <div className="banner banner--info" style={{ marginTop: 8, fontSize: 12 }}>
         {language === 'DE'
           ? 'Die Transkription wird trotzdem im Unterricht gespeichert. Ohne Drive-Ordner wird nur keine Archivkopie erstellt.'
-          : 'Транскрипция всё равно сохранится в самом уроке. Без папки Drive просто не будет дополнительной копии.'}
+          : language === 'UK' ? 'Транскрипція все одно збережеться в самому уроці. Без папки Drive просто не буде додаткової копії.' : 'Транскрипция всё равно сохранится в самом уроке. Без папки Drive просто не будет дополнительной копии.'}
       </div>}
       {error && <div className="banner banner--error" style={{ marginTop: 8 }}>{error}</div>}
       {message && <div className="banner banner--success" style={{ marginTop: 8 }}>{message}</div>}
       {target.kind !== 'trial' && (!folderId || folderPickerOpen) ? (
         <div className="stack" style={{ gap: 7, marginTop: 10 }}>
-          <div style={{ fontSize: 13, fontWeight: 700 }}>{language === 'DE' ? 'Zielordner auswählen:' : 'Выбери папку для транскрипций:'}</div>
+          <div style={{ fontSize: 13, fontWeight: 700 }}>{language === 'DE' ? 'Zielordner auswählen:' : language === 'UK' ? 'Вибери папку для транскрипцій:' : 'Выбери папку для транскрипций:'}</div>
           <select className="select" value={driveId} onChange={(e) => void selectDrive(e.target.value)}>
-            <option value="">{language === 'DE' ? 'Drive auswählen' : 'Выберите общий диск'}</option>
+            <option value="">{language === 'DE' ? 'Drive auswählen' : language === 'UK' ? 'Виберіть спільний диск' : 'Выберите общий диск'}</option>
             {drives.map((drive) => <option key={drive.id} value={drive.id}>{drive.name}</option>)}
           </select>
-          {driveId && <>{path.length > 0 && <div className="muted" style={{ fontSize: 12 }}>{path.map((item) => item.name).join(' / ')}</div>}{folders.map((folder) => <button key={folder.id} className="btn btn--ghost" type="button" onClick={() => void enter(folder)}>{folder.name}</button>)}<button className="btn btn--secondary" type="button" onClick={() => void saveCurrentFolder()}>{language === 'DE' ? 'Ordner speichern' : 'Сохранить эту папку'}</button></>}
+          {driveId && <>{path.length > 0 && <div className="muted" style={{ fontSize: 12 }}>{path.map((item) => item.name).join(' / ')}</div>}{folders.map((folder) => <button key={folder.id} className="btn btn--ghost" type="button" onClick={() => void enter(folder)}>{folder.name}</button>)}<button className="btn btn--secondary" type="button" onClick={() => void saveCurrentFolder()}>{language === 'DE' ? 'Ordner speichern' : language === 'UK' ? 'Зберегти цю папку' : 'Сохранить эту папку'}</button></>}
         </div>
-      ) : target.kind !== 'trial' ? <button className="btn btn--ghost" type="button" onClick={() => setFolderPickerOpen(true)} style={{ marginTop: 8 }}>{language === 'DE' ? 'Ordner ändern' : 'Изменить папку'}</button> : null}
+      ) : target.kind !== 'trial' ? <button className="btn btn--ghost" type="button" onClick={() => setFolderPickerOpen(true)} style={{ marginTop: 8 }}>{language === 'DE' ? 'Ordner ändern' : language === 'UK' ? 'Змінити папку' : 'Изменить папку'}</button> : null}
       <input className="input" type="file" accept=".pdf,application/pdf" style={{ marginTop: 10 }} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-      <button className="btn" type="button" disabled={!file || uploading} onClick={() => void upload()} style={{ width: '100%', marginTop: 8, minHeight: prominent ? 50 : undefined }}>{uploading ? (language === 'DE' ? 'Speichern…' : 'Загружаем…') : (language === 'DE' ? 'Transkription speichern' : 'Загрузить транскрипцию')}</button>
+      <button className="btn" type="button" disabled={!file || uploading} onClick={() => void upload()} style={{ width: '100%', marginTop: 8, minHeight: prominent ? 50 : undefined }}>{uploading ? (language === 'DE' ? 'Speichern…' : language === 'UK' ? 'Завантажуємо…' : 'Загружаем…') : (language === 'DE' ? 'Transkription speichern' : language === 'UK' ? 'Завантажити транскрипцію' : 'Загрузить транскрипцию')}</button>
     </div>
   );
 }
@@ -948,12 +948,15 @@ function formatAgendaDate(key: string, language: 'DE' | 'RU' | 'UK') {
 function lessonCountText(count: number, language: 'DE' | 'RU' | 'UK') {
   if (language === 'DE') return count + (count === 1 ? ' Termin' : ' Termine');
   const mod10 = count % 10, mod100 = count % 100;
+  if (language === 'UK') return count + ' ' + (mod10 === 1 && mod100 !== 11 ? 'заняття' : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? 'заняття' : 'занять');
   return count + ' ' + (mod10 === 1 && mod100 !== 11 ? 'занятие' : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? 'занятия' : 'занятий');
 }
 
 function weekdayLabels(language: 'DE' | 'RU' | 'UK') {
   return language === 'DE'
     ? ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
+    : language === 'UK'
+    ? ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']
     : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 }
 

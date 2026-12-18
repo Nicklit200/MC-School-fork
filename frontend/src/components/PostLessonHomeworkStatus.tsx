@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
+import { useI18n } from '../i18n/I18nContext';
 import { Link } from 'react-router-dom';
 import { onlineClassesApi, type OnlineClass, type PostLessonHomeworkJob } from '../api/onlineClasses';
 import { postLessonHomeworkFailureMessage, postLessonHomeworkStageMessage } from '../features/online-classes/postLessonHomeworkMessages';
@@ -12,6 +13,7 @@ function endedAt(room: OnlineClass): number {
 
 export function PostLessonHomeworkStatus({ eventId, de, room }: { eventId: string; de: boolean; room?: Pick<OnlineClass, 'id' | 'title'> }) {
   const { user } = useAuth();
+  const uk = useI18n().language === 'UK';
   const isPilot = user?.role === 'TEACHER';
   const [resolved, setResolved] = useState<{ eventId: string; id: string; title: string } | null>(null);
   const [dialogRoomId, setDialogRoomId] = useState<string | null>(null);
@@ -41,10 +43,10 @@ export function PostLessonHomeworkStatus({ eventId, de, room }: { eventId: strin
         .sort((a, b) => endedAt(b) - endedAt(a) || a.id.localeCompare(b.id))[0];
       if (ended) setResolved({ eventId, id: ended.id, title: ended.title });
     }).catch(() => {
-      if (active) setError(de ? 'Der Hausaufgabenstatus konnte nicht geladen werden.' : 'Не удалось загрузить статус домашки.');
+      if (active) setError(de ? 'Der Hausaufgabenstatus konnte nicht geladen werden.' : uk ? 'Не вдалося завантажити статус домашнього завдання.' : 'Не удалось загрузить статус домашки.');
     });
     return () => { active = false; requestVersion.current += 1; };
-  }, [eventId, isPilot, de, refresh, roomId, roomTitle]);
+  }, [eventId, isPilot, de, uk, refresh, roomId, roomTitle]);
 
   useEffect(() => {
     if (!id || !isPilot) return;
@@ -56,14 +58,14 @@ export function PostLessonHomeworkStatus({ eventId, de, room }: { eventId: strin
         if (active && version === requestVersion.current) { setJob(response); setError(''); }
       }).catch(() => {
         if (active && version === requestVersion.current) {
-          setError(de ? 'Der Hausaufgabenstatus konnte nicht geladen werden.' : 'Не удалось загрузить статус домашки.');
+          setError(de ? 'Der Hausaufgabenstatus konnte nicht geladen werden.' : uk ? 'Не вдалося завантажити статус домашнього завдання.' : 'Не удалось загрузить статус домашки.');
         }
       });
     };
     load();
     const timer = window.setInterval(load, 5000);
     return () => { active = false; requestVersion.current += 1; clearInterval(timer); };
-  }, [id, de, isPilot]);
+  }, [id, de, uk, isPilot]);
 
   const retry = async () => {
     if (!id || retryInFlight.current) return;
@@ -76,13 +78,13 @@ export function PostLessonHomeworkStatus({ eventId, de, room }: { eventId: strin
         setJob(response);
         if (response.state === 'NONE') {
           setError(de ? 'Der Server hat keinen Neustart bestätigt. Bitte den Status aktualisieren.' :
-            'Сервер не подтвердил повторный запуск. Обновите статус.');
+            uk ? 'Сервер не підтвердив повторний запуск. Оновіть статус.' : 'Сервер не подтвердил повторный запуск. Обновите статус.');
         }
       }
     } catch {
       if (version === requestVersion.current) {
         setError(de ? 'Der erneute Versuch wurde nicht bestätigt. Bitte den Status aktualisieren.' :
-          'Повторный запуск не подтверждён. Обновите статус.');
+          uk ? 'Повторний запуск не підтверджено. Оновіть статус.' : 'Повторный запуск не подтверждён. Обновите статус.');
       }
     } finally {
       if (version === requestVersion.current) { retryInFlight.current = false; setRetrying(false); }
@@ -92,23 +94,23 @@ export function PostLessonHomeworkStatus({ eventId, de, room }: { eventId: strin
   if (!isPilot || (!error && (!id || !job))) return null;
   const visibleJob = id && job?.state !== 'NONE' ? job : null;
   const label = visibleJob?.state === 'PUBLISHED'
-    ? (de ? 'Hausaufgaben verteilt' : 'Домашка назначена')
+    ? (de ? 'Hausaufgaben verteilt' : uk ? 'Домашнє завдання призначено' : 'Домашка назначена')
     : visibleJob?.state === 'FAILED'
-      ? (de ? 'Erstellung fehlgeschlagen' : 'Ошибка генерации')
+      ? (de ? 'Erstellung fehlgeschlagen' : uk ? 'Помилка генерації' : 'Ошибка генерации')
       : visibleJob?.state === 'QUEUED'
-        ? (de ? 'In Warteschlange' : 'В очереди')
-        : (de ? 'PDFs werden erstellt' : 'Создаются PDF');
+        ? (de ? 'In Warteschlange' : uk ? 'У черзі' : 'В очереди')
+        : (de ? 'PDFs werden erstellt' : uk ? 'Створюються PDF' : 'Создаются PDF');
   return (
     <div className="post-homework-job-status" role="status" aria-live="polite"
       style={{ border: '1px solid var(--border-color, #7775)', borderRadius: 12, padding: 12, marginTop: 12 }}>
       {id && job?.state === 'NONE' && !error && <>
-        <p>{de ? 'Für diesen Unterricht wurden noch keine Hausaufgaben gestartet.' : 'Домашка после этого урока ещё не запущена.'}</p>
+        <p>{de ? 'Für diesen Unterricht wurden noch keine Hausaufgaben gestartet.' : uk ? 'Домашнє завдання після цього уроку ще не запущено.' : 'Домашка после этого урока ещё не запущена.'}</p>
         <button type="button" className="btn btn--secondary" onClick={() => setDialogRoomId(id)}>
-          {de ? 'Hausaufgaben vorbereiten' : 'Подготовить домашку после урока'}
+          {de ? 'Hausaufgaben vorbereiten' : uk ? 'Підготувати домашнє завдання після уроку' : 'Подготовить домашку после урока'}
         </button>
       </>}
       {id && dialogRoomId === id && <PostLessonHomeworkDialog key={id} classId={id}
-        title={resolved?.title || (de ? 'Unterricht' : 'Урок')} language={de ? 'DE' : 'RU'} onDone={() => {
+        title={resolved?.title || (de ? 'Unterricht' : uk ? 'Урок' : 'Урок')} language={de ? 'DE' : uk ? 'UK' : 'RU'} onDone={() => {
           setDialogRoomId(null); setRefresh(value => value + 1);
         }} />}
       {visibleJob && <>
@@ -116,20 +118,20 @@ export function PostLessonHomeworkStatus({ eventId, de, room }: { eventId: strin
         {typeof visibleJob.expectedFiles === 'number' && <p style={{ margin: '6px 0' }}>
           {visibleJob.generatedFiles ?? 0} / {visibleJob.expectedFiles} PDF
         </p>}
-        {visibleJob.state === 'FAILED' && <p>{postLessonHomeworkFailureMessage(visibleJob.failureCode, de)}</p>}
-        {(visibleJob.state === 'FAILED' || visibleJob.state === 'RUNNING') && postLessonHomeworkStageMessage(visibleJob, de) &&
-          <p>{postLessonHomeworkStageMessage(visibleJob, de)}</p>}
+        {visibleJob.state === 'FAILED' && <p>{postLessonHomeworkFailureMessage(visibleJob.failureCode, de, uk)}</p>}
+        {(visibleJob.state === 'FAILED' || visibleJob.state === 'RUNNING') && postLessonHomeworkStageMessage(visibleJob, de, uk) &&
+          <p>{postLessonHomeworkStageMessage(visibleJob, de, uk)}</p>}
       </>}
       {error && <p role="alert">{error}</p>}
       {error && <button type="button" className="btn btn--secondary" disabled={retrying}
-        onClick={() => setRefresh(value => value + 1)}>{de ? 'Status aktualisieren' : 'Обновить статус'}</button>}
+        onClick={() => setRefresh(value => value + 1)}>{de ? 'Status aktualisieren' : uk ? 'Оновити статус' : 'Обновить статус'}</button>}
       {visibleJob && id && (visibleJob.state === 'PUBLISHED' || (visibleJob.generatedFiles ?? 0) > 0) &&
         <Link className="btn btn--secondary" to={'/teacher/post-homework-review/' + encodeURIComponent(id)}>
-          {de ? 'Hausaufgaben prüfen' : 'Проверить домашку и PDF'}
+          {de ? 'Hausaufgaben prüfen' : uk ? 'Перевірити домашнє завдання і PDF' : 'Проверить домашку и PDF'}
         </Link>}
       {visibleJob?.state === 'FAILED' && id && <button type="button" className="btn btn--secondary" disabled={retrying}
-        onClick={() => void retry()}>{retrying ? (de ? 'Wird gestartet...' : 'Запускаем...') :
-          (de ? 'Erneut versuchen' : 'Повторить')}</button>}
+        onClick={() => void retry()}>{retrying ? (de ? 'Wird gestartet...' : uk ? 'Запускаємо...' : 'Запускаем...') :
+          (de ? 'Erneut versuchen' : uk ? 'Повторити' : 'Повторить')}</button>}
     </div>
   );
 }
