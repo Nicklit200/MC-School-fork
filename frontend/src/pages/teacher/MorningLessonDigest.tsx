@@ -101,7 +101,11 @@ function HomeworkIssueCard({issue, de, index, total, onNavigate}: {
   total: number;
   onNavigate: (direction: -1 | 1) => void;
 }) {
-  const diff = compareDifference(issue.studentAnswer, issue.correctAnswer);
+  // The AI often writes "result; how to get it". The result goes in the big box,
+  // the explanation in small text under it, so a long sentence never fills the card.
+  const [rightAnswer, ...howTo] = issue.correctAnswer.split(';');
+  const rightNote = howTo.join(';').trim();
+  const diff = compareDifference(issue.studentAnswer, rightAnswer.trim());
   const date = /20\d{2}-(\d{2})-(\d{2})/.exec(issue.source);
   const taskNumber = /(?:Aufgabe|Задание|№)\s*(\d+)/i.exec(issue.page);
   const signError = /знак|vorzeichen/i.test(issue.difficulty);
@@ -135,7 +139,8 @@ function HomeworkIssueCard({issue, de, index, total, onNavigate}: {
       </div>
       <div className="morning-error-answer-box morning-error-answer-box--right">
         <span className="morning-error-answer-caption"><span aria-hidden="true">✓</span>{de ? 'Richtig' : 'Правильно'}</span>
-        <strong><HomeworkMathText value={issue.correctAnswer} /></strong>
+        <strong><HomeworkMathText value={rightAnswer.trim()} /></strong>
+        {rightNote && <small className="morning-error-answer-note"><HomeworkMathText value={rightNote} /></small>}
       </div>
     </div>
     {diff && <div className="morning-error-difference"><span aria-hidden="true">→</span> {de ? 'Unterschied:' : 'Разница:'} <b className="morning-error-wrong"><HomeworkMathText value={diff.wrong} /></b> {de ? 'statt' : 'вместо'} <b className="morning-error-right"><HomeworkMathText value={diff.right} /></b></div>}

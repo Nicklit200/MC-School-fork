@@ -822,3 +822,6 @@
   .teacher-shell .lesson-workspace--v2 .skills-ov--lesson .workspace-columns { order:3; }
   .teacher-shell .lesson-workspace--v2 .skills-ov__week-title { margin:0 0 8px; font-size:17px; font-weight:700; }
 }
+/* Answer boxes: caption on top, result, then the short "how" note in small text. */
+.teacher-shell .lesson-workspace .morning-error-answer-box { align-content:start; }
+.teacher-shell .lesson-workspace .morning-error-answer-note { font-size:12px; font-weight:500; line-height:1.35; color:#3d6b52; }
