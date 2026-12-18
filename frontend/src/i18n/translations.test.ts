@@ -42,4 +42,15 @@ describe('translations', () => {
 
     expect(untranslated).toEqual([]);
   });
+
+  it('has a full Ukrainian set', () => {
+    const uk = translations.UK;
+    expect(Object.keys(uk).sort()).toEqual(Object.keys(ru).sort());
+    for (const [key, value] of Object.entries(uk)) {
+      expect(value.trim(), `UK ${key} is blank`).not.toBe('');
+    }
+    // Ukrainian letters show the set was translated, not copied from Russian.
+    const ukrainianLetters = Object.values(uk).filter((value) => /[іїєґІЇЄҐ]/.test(value)).length;
+    expect(ukrainianLetters).toBeGreaterThan(Object.keys(uk).length / 2);
+  });
 });

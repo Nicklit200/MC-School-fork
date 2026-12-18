@@ -7,7 +7,7 @@ import { parentApi } from '../../api/parent';
 import { api } from '../../api/client';
 import type { ParentChildStatus, ParentHomeworkStatus } from '../../api/types';
 
-const i18n = vi.hoisted(() => ({ language: 'RU' as 'RU' | 'DE' }));
+const i18n = vi.hoisted(() => ({ language: 'RU' as 'RU' | 'DE' | 'UK' }));
 vi.mock('../../api/parent', () => ({ parentApi: { children: vi.fn() } }));
 vi.mock('../../api/client', () => ({
   api: {

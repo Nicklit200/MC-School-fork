@@ -419,7 +419,7 @@ export function MonthlyPlanPage({ targetType }: { targetType: TargetType }) {
 
           {(version > 0 || updatedAt) && (
             <p className="muted" style={{ fontSize: 12 }}>
-              v{version}{updatedAt ? ' · ' + new Date(updatedAt).toLocaleString(language === 'DE' ? 'de-DE' : 'ru-RU') : ''}
+              v{version}{updatedAt ? ' · ' + new Date(updatedAt).toLocaleString(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU') : ''}
             </p>
           )}
         </div>
@@ -493,14 +493,14 @@ export function normalizePlan(plan: PlanData): PlanData {
   };
 }
 
-function formatMonth(month: string, language: 'DE' | 'RU') {
+function formatMonth(month: string, language: 'DE' | 'RU' | 'UK') {
   const [year, monthNumber] = month.split('-').map(Number);
   if (!year || !monthNumber) return month;
-  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', { month: 'long', year: 'numeric' })
+  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', { month: 'long', year: 'numeric' })
     .format(new Date(year, monthNumber - 1, 1));
 }
 
-function statusLabel(status: LessonStatus, language: 'DE' | 'RU') {
+function statusLabel(status: LessonStatus, language: 'DE' | 'RU' | 'UK') {
   if (status === 'DONE') return language === 'DE' ? 'Erledigt' : 'Проведён';
   if (status === 'MOVED') return language === 'DE' ? 'Verschoben' : 'Перенесён';
   return language === 'DE' ? 'Geplant' : 'Запланирован';

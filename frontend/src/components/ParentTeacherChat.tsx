@@ -4,7 +4,7 @@ import { parentChatApi, type ParentTeacherMessage } from '../api/parent';
 type Props = {
   studentId: string;
   studentName: string;
-  language: 'RU' | 'DE';
+  language: 'RU' | 'DE' | 'UK';
   viewerRole: 'PARENT' | 'TEACHER';
 };
 
@@ -203,8 +203,8 @@ export function ParentTeacherChat({ studentId, studentName, language, viewerRole
   );
 }
 
-function formatTime(value: string, language: 'RU' | 'DE') {
-  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+function formatTime(value: string, language: 'RU' | 'DE' | 'UK') {
+  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
     day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
     timeZone: 'Europe/Berlin',
   }).format(new Date(value));

@@ -6,7 +6,7 @@ import { parentApi, type ParentSkillsDashboard } from '../../api/parent';
 vi.mock('../../api/parent', () => ({
   parentApi: { children: vi.fn(), skills: vi.fn(), skillsTree: vi.fn() },
 }));
-const { languageState } = vi.hoisted(() => ({ languageState: { language: 'RU' as 'RU' | 'DE' } }));
+const { languageState } = vi.hoisted(() => ({ languageState: { language: 'RU' as 'RU' | 'DE' | 'UK' } }));
 vi.mock('../../i18n/I18nContext', () => ({
   useI18n: () => languageState,
 }));

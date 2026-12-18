@@ -194,7 +194,7 @@ function isLessonDetailPath() {
   return /^\/teacher\/lessons\/[^/]+$/.test(window.location.pathname);
 }
 
-function currentLanguage(): 'DE' | 'RU' {
+function currentLanguage(): 'DE' | 'RU' | 'UK' {
   return localStorage.getItem('language') === 'DE' ? 'DE' : 'RU';
 }
 

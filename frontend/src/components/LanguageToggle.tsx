@@ -1,10 +1,10 @@
 import type { Language } from '../api/types';
 import { useI18n } from '../i18n/I18nContext';
 
-/** Small DE/RU switcher. On login/activation it only changes the UI language locally. */
+/** Small RU/UK/DE switcher. On login/activation it only changes the UI language locally. */
 export function LanguageToggle() {
   const { language, setLanguage, t } = useI18n();
-  const languages: Language[] = ['RU', 'DE'];
+  const languages: Language[] = ['RU', 'UK', 'DE'];
 
   return (
     <div className="row" style={{ justifyContent: 'center', gap: 6 }}>

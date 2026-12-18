@@ -35,7 +35,7 @@ export function UpcomingOnlineClassesPage() {
   if (failed) return <p role="alert">{t('onlineClass.unavailable')}</p>;
   if (!classes) return <p>{t('common.loading')}</p>;
 
-  const locale = language === 'DE' ? 'de-DE' : 'ru-RU';
+  const locale = language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU';
 
   return (
     <div className="online-classes">

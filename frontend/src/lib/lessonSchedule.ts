@@ -51,7 +51,7 @@ export function isNativeLesson(lesson: GroupLesson): boolean {
 }
 
 export function lessonDateLabel(lesson: GroupLesson, language: Language): string {
-  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', {
+  return new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', {
     day: '2-digit', month: '2-digit', year: 'numeric', timeZone: SCHOOL_TIME_ZONE,
   }).format(new Date(lesson.startsAt));
 }

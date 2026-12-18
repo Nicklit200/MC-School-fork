@@ -2,7 +2,7 @@
 
 export type Role = 'ADMIN' | 'TEACHER' | 'STUDENT' | 'PARENT';
 export type UserStatus = 'INVITED' | 'ACTIVE' | 'INACTIVE';
-export type Language = 'DE' | 'RU';
+export type Language = 'DE' | 'RU' | 'UK';
 export type CardStatus = 'ACTIVE' | 'LEARNED';
 export type HomeworkStatus = 'PENDING' | 'ACTIVE' | 'COMPLETED';
 export type SessionType = 'SCHEDULED' | 'PRACTICE';

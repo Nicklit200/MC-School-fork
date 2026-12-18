@@ -139,7 +139,7 @@ export function StudentProfilePage() {
   const settingsToggle = <button className="btn btn--secondary student-settings-toggle" type="button" aria-expanded={settingsOpen}
     aria-label={tr('Настройки ученика', 'Einstellungen des Schülers')} title={tr('Настройки ученика', 'Einstellungen des Schülers')}
     onClick={() => setSettingsOpen(open => !open)}>⋯</button>;
-  const date = (value: string) => new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : 'ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' }).format(new Date(value.length === 10 ? `${value}T12:00:00` : value));
+  const date = (value: string) => new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' }).format(new Date(value.length === 10 ? `${value}T12:00:00` : value));
   return <div className="group-detail-dashboard">
     <Link className="group-detail-back" to="/students">← {tr('К ученикам', 'Schüler')}</Link>
     {!oneLine && <div className="group-detail-heading">{lessonStats ? <span /> : <div><h1>{student?.fullName ?? tr('Ученик', 'Schüler')}</h1><p>{tr('Логин', 'Login')}: {student?.username ?? '—'} · {tr('Родитель', 'Elternteil')}: {student?.parentFullName ?? '—'}</p></div>}<div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -220,7 +220,7 @@ export function StudentProfilePage() {
 
 function LearningProfileCard({ student, language, onSaved }: {
   student: StudentListItem;
-  language: 'DE' | 'RU';
+  language: 'DE' | 'RU' | 'UK';
   onSaved: (student: StudentListItem) => void;
 }) {
   const tr = (ru: string, de: string) => language === 'DE' ? de : ru;
