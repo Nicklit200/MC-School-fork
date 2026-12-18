@@ -108,7 +108,7 @@ export function AdminAccountsPage() {
     try {
       const updated = await api.adminAccounts.renameStudentUsername(account.id, username);
       setStudents(current => current.map(item => item.id === updated.id ? { ...item, username: updated.username } : item));
-      setSuccess((language === 'DE' ? 'Neuer Login: ' : 'Новый логин: ') + updated.username);
+      setSuccess((language === 'DE' ? 'Neuer Login: ' : language === 'UK' ? 'Новий логін: ' : 'Новый логин: ') + updated.username);
     } catch (e) {
       setError(studentUsernameError(e, language));
     } finally { setEditingUsername(null); }
@@ -265,7 +265,7 @@ export function AdminAccountsPage() {
             <div style={{ flex: '1 1 320px' }}>
               <div className="list-row__title">{account.fullName}</div>
               <div className="muted">{account.username ? `Логин: ${account.username}` : account.email || 'Логин ещё не задан'}</div>
-              {account.role === 'STUDENT' && <button type="button" className="btn btn--ghost" disabled={Boolean(editingUsername)} onClick={() => void renameUsername(account)}>{language === 'DE' ? 'Login ändern' : 'Изменить логин'}</button>}
+              {account.role === 'STUDENT' && <button type="button" className="btn btn--ghost" disabled={Boolean(editingUsername)} onClick={() => void renameUsername(account)}>{language === 'DE' ? 'Login ändern' : language === 'UK' ? 'Змінити логін' : 'Изменить логин'}</button>}
               {account.username && account.email && <div className="muted">{account.email}</div>}
               {activeRole === 'PARENT' && parentDelivery[account.id] && (parentDelivery[account.id].childrenNames?.length ?? 0) > 0 && <div style={{marginTop:6}}>
                 {(parentDelivery[account.id].childrenNames!.length > 1 ? 'Дети: ' : 'Ребёнок: ')}

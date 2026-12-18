@@ -35,18 +35,19 @@ export function StudentShell({ name, children, variant = 'student', isImpersonat
   const { t, language } = useI18n();
   const { pathname } = useLocation();
   const de = language === 'DE';
+  const uk = language === 'UK';
   const isParent = variant === 'parent';
   const homePath = isParent ? '/parent' : '/today';
   const settingsPath = isParent ? '/parent/settings' : '/settings';
   const links: { to: string; label: string; icon: IconName; active: boolean }[] = isParent ? [
-    { to: '/parent', label: de ? 'Hausaufgaben' : 'Домашние задания', icon: 'book', active: pathname === '/parent' },
-    { to: '/parent/skills', label: de ? 'Kompetenzkarte' : 'Карта навыков', icon: 'skills', active: pathname.startsWith('/parent/skills') },
+    { to: '/parent', label: de ? 'Hausaufgaben' : uk ? 'Домашні завдання' : 'Домашние задания', icon: 'book', active: pathname === '/parent' },
+    { to: '/parent/skills', label: de ? 'Kompetenzkarte' : uk ? 'Карта навичок' : 'Карта навыков', icon: 'skills', active: pathname.startsWith('/parent/skills') },
     { to: '/parent/settings', label: t('nav.settings'), icon: 'settings', active: pathname.startsWith('/parent/settings') },
   ] : [
     { to: '/today', label: t('nav.today'), icon: 'home', active: pathname === '/today' },
     { to: '/my-cards', label: t('nav.myCards'), icon: 'cards', active: pathname.startsWith('/my-cards') || pathname.startsWith('/session/') },
-    { to: '/student/homeworks', label: de ? 'Hausaufgaben' : 'Домашка', icon: 'book', active: pathname.startsWith('/student/homeworks') },
-    { to: '/student/lessons', label: de ? 'Mein Unterricht' : 'Мои уроки', icon: 'calendar', active: pathname.startsWith('/student/lessons') || pathname.startsWith('/lesson-notebook/') || pathname.startsWith('/lesson-board/') },
+    { to: '/student/homeworks', label: de ? 'Hausaufgaben' : uk ? 'Домашка' : 'Домашка', icon: 'book', active: pathname.startsWith('/student/homeworks') },
+    { to: '/student/lessons', label: de ? 'Mein Unterricht' : uk ? 'Мої уроки' : 'Мои уроки', icon: 'calendar', active: pathname.startsWith('/student/lessons') || pathname.startsWith('/lesson-notebook/') || pathname.startsWith('/lesson-board/') },
     ...(onlineClassesAvailable ? [{ to: '/online-classes', label: t('nav.onlineClasses'), icon: 'video' as const, active: pathname.startsWith('/online-classes') }] : []),
     { to: '/settings', label: t('nav.settings'), icon: 'settings', active: pathname === '/settings' },
   ];
@@ -56,11 +57,11 @@ export function StudentShell({ name, children, variant = 'student', isImpersonat
 
   return (
     <div className={`student-shell${isParent ? ' student-shell--parent' : ''}`} data-variant={variant}>
-      <a className="student-shell__skip" href="#student-main">{de ? 'Zum Inhalt' : 'К содержимому'}</a>
+      <a className="student-shell__skip" href="#student-main">{de ? 'Zum Inhalt' : uk ? 'До вмісту' : 'К содержимому'}</a>
       <aside className="student-shell__sidebar">
         <NavLink className="student-shell__brand" to={homePath}>{brand}</NavLink>
-        <div className="student-shell__nav-label">{isParent ? (de ? 'ELTERNBEREICH' : 'КАБИНЕТ РОДИТЕЛЯ') : (de ? 'DEIN BEREICH' : 'ТВОЙ КАБИНЕТ')}</div>
-        <nav className="student-shell__nav" aria-label={de ? 'Hauptnavigation' : 'Основная навигация'}>
+        <div className="student-shell__nav-label">{isParent ? (de ? 'ELTERNBEREICH' : uk ? 'КАБІНЕТ БАТЬКІВ' : 'КАБИНЕТ РОДИТЕЛЯ') : (de ? 'DEIN BEREICH' : uk ? 'ТВІЙ КАБІНЕТ' : 'ТВОЙ КАБИНЕТ')}</div>
+        <nav className="student-shell__nav" aria-label={de ? 'Hauptnavigation' : uk ? 'Основна навігація' : 'Основная навигация'}>
           {links.map(link => <Link key={link.to} to={link.to} aria-label={link.label} title={link.label} aria-current={link.active ? 'page' : undefined}
             className={`student-shell__link${link.active ? ' is-active' : ''}`}>
             <StudentIcon name={link.icon} /><span>{link.label}</span>
@@ -68,21 +69,21 @@ export function StudentShell({ name, children, variant = 'student', isImpersonat
         </nav>
         <div className="student-shell__account">
           <span className="student-shell__avatar">{initial}</span>
-          <div><strong>{name}</strong><small>{isParent ? (de ? 'Elternkonto' : 'Родитель') : (de ? 'Schülerkonto' : 'Ученик')}</small></div>
+          <div><strong>{name}</strong><small>{isParent ? (de ? 'Elternkonto' : uk ? 'Батьки' : 'Родитель') : (de ? 'Schülerkonto' : uk ? 'Учень' : 'Ученик')}</small></div>
           <button type="button" onClick={onLogout} aria-label={t('common.logout')} title={t('common.logout')}><StudentIcon name="logout" /></button>
         </div>
       </aside>
       <div className="student-shell__body">
         {isImpersonating && <div className="student-shell__admin">
-          <span>{de ? 'Administratoransicht' : 'Просмотр администратором'} · {name}</span>
+          <span>{de ? 'Administratoransicht' : uk ? 'Перегляд адміністратором' : 'Просмотр администратором'} · {name}</span>
           <button className="btn btn--secondary" type="button" disabled={returningToAdmin} onClick={onReturnToAdmin}>
-            {returningToAdmin ? (de ? 'Zurück…' : 'Возвращаемся…') : (de ? 'Zur Administration' : 'Вернуться в админку')}
+            {returningToAdmin ? (de ? 'Zurück…' : uk ? 'Повертаємося…' : 'Возвращаемся…') : (de ? 'Zur Administration' : uk ? 'Повернутися в адмінку' : 'Вернуться в админку')}
           </button>
         </div>}
         <header className="student-shell__topbar">
           <NavLink className="student-shell__brand student-shell__mobile-brand" to={homePath}>{brand}</NavLink>
           <div className="student-shell__breadcrumb">Mindcrafti <span>/ {current}</span></div>
-          <NavLink to={settingsPath} className="student-shell__avatar" aria-label={de ? 'Kontoeinstellungen öffnen' : 'Открыть настройки аккаунта'}>{initial}</NavLink>
+          <NavLink to={settingsPath} className="student-shell__avatar" aria-label={de ? 'Kontoeinstellungen öffnen' : uk ? 'Відкрити налаштування акаунта' : 'Открыть настройки аккаунта'}>{initial}</NavLink>
         </header>
         <main className="content student-shell__main" id="student-main" tabIndex={-1}>{children}</main>
       </div>

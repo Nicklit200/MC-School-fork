@@ -33,14 +33,14 @@ export function ChatAttachment({ classId, message }: { classId: string; message:
   }, [classId, message.id, image]);
 
   if (!file) return null;
-  const unavailable = language === 'DE' ? 'Datei nicht verfügbar' : 'Файл недоступен';
+  const unavailable = language === 'DE' ? 'Datei nicht verfügbar' : language === 'UK' ? 'Файл недоступний' : 'Файл недоступен';
 
   if (image) {
     if (failed) return <span className="chat__file chat__file--failed">{unavailable}</span>;
     if (!picture) return <span className="chat__file chat__file--loading" aria-busy="true">{file.fileName}</span>;
     return (
       <a className="chat__picture" href={picture} target="_blank" rel="noreferrer"
-        title={language === 'DE' ? 'In voller Größe öffnen' : 'Открыть в полном размере'}>
+        title={language === 'DE' ? 'In voller Größe öffnen' : language === 'UK' ? 'Відкрити в повному розмірі' : 'Открыть в полном размере'}>
         <img src={picture} alt={file.fileName} />
       </a>
     );
@@ -62,7 +62,7 @@ export function ChatAttachment({ classId, message }: { classId: string; message:
   };
   return (
     <button type="button" className="chat__file" disabled={busy} onClick={() => void download()}
-      aria-label={`${language === 'DE' ? 'Herunterladen' : 'Скачать'}: ${file.fileName}`}>
+      aria-label={`${language === 'DE' ? 'Herunterladen' : language === 'UK' ? 'Завантажити' : 'Скачать'}: ${file.fileName}`}>
       <span aria-hidden="true">📄</span> {file.fileName} <small>{failed ? unavailable : size(file.sizeBytes)}</small>
     </button>
   );

@@ -41,6 +41,7 @@ export function AdminClassroomResume({ resume }: { resume: ClassroomResume }) {
   const active = useRef(true);
   useLayoutEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   const de = language === 'DE';
+  const uk = language === 'UK';
 
   async function restore() {
     if (running.current || user?.role !== 'ADMIN' || user.id !== resume.account || hasSessionAccessToken()) return;
@@ -69,18 +70,18 @@ export function AdminClassroomResume({ resume }: { resume: ClassroomResume }) {
   }
 
   return <main className="panel" style={{ maxWidth: 520, margin: '32px auto', padding: 24 }}>
-    <h1>{de ? 'Unterricht fortsetzen?' : 'Вернуться к уроку?'}</h1>
+    <h1>{de ? 'Unterricht fortsetzen?' : uk ? 'Повернутися до уроку?' : 'Вернуться к уроку?'}</h1>
     <p>{de ? 'Die App wurde neu geladen. Du kannst zur vorherigen Unterrichtsseite zurückkehren.'
-      : 'Приложение было перезапущено. Можно вернуться к предыдущему уроку.'}</p>
-    {failed && <p role="alert">{de ? 'Die Sitzung konnte nicht wiederhergestellt werden.' : 'Не удалось восстановить сессию. Попробуйте ещё раз.'}</p>}
+      : uk ? 'Застосунок було перезапущено. Можна повернутися до попереднього уроку.' : 'Приложение было перезапущено. Можно вернуться к предыдущему уроку.'}</p>
+    {failed && <p role="alert">{de ? 'Die Sitzung konnte nicht wiederhergestellt werden.' : uk ? 'Не вдалося відновити сесію. Спробуйте ще раз.' : 'Не удалось восстановить сессию. Попробуйте ещё раз.'}</p>}
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
       <button className="btn" type="button" disabled={busy} onClick={() => void restore()}>
-        {de ? 'Zum Unterricht' : 'Вернуться к уроку'}
+        {de ? 'Zum Unterricht' : uk ? 'Повернутися до уроку' : 'Вернуться к уроку'}
       </button>
       <button className="btn btn--ghost" type="button" disabled={busy} onClick={() => {
         clearRecentClassroom();
         navigate('/teachers', { replace: true });
-      }}>{de ? 'Verwaltung öffnen' : 'Открыть админку'}</button>
+      }}>{de ? 'Verwaltung öffnen' : uk ? 'Відкрити адмінку' : 'Открыть админку'}</button>
     </div>
   </main>;
 }

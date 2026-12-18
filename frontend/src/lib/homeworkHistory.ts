@@ -36,7 +36,13 @@ export function homeworkHistoryText(status: HomeworkHistoryStatus, language: 'DE
       TODAY: 'Heute fällig', UPCOMING: 'Geplant',
       CARDS_DONE: 'Lernkarten gelernt', CARDS_OPEN: 'Lernkarten wiederholen',
     }
-    : {
+    : language === 'UK'
+      ? {
+        DONE: 'Здано вчасно', LATE: 'Здано із запізненням', MISSED: 'Не здано',
+        TODAY: 'Потрібно зробити сьогодні', UPCOMING: 'Заплановано',
+        CARDS_DONE: 'Картки вивчено', CARDS_OPEN: 'Потрібно повторити картки',
+      }
+      : {
       DONE: 'Сдано вовремя', LATE: 'Сдано с опозданием', MISSED: 'Не сдано',
       TODAY: 'Нужно сделать сегодня', UPCOMING: 'Запланировано',
       CARDS_DONE: 'Карточки изучены', CARDS_OPEN: 'Нужно повторить карточки',

@@ -83,7 +83,7 @@ export function StudentLessonHistoryDetailPage() {
 
   return (
     <div style={{ maxWidth: 1100, margin: '0 auto' }}>
-      <p><Link to={isSubstitution ? "/teacher/lessons" : `/students/${encodeURIComponent(studentId)}/homeworks`} className="muted">← {isSubstitution ? (language === 'DE' ? 'Zurück zur Vorbereitung' : 'Назад к подготовке') : (language === 'DE' ? 'Zurück zu Unterricht und Hausaufgaben' : 'Назад к урокам и домашке')}</Link></p>
+      <p><Link to={isSubstitution ? "/teacher/lessons" : `/students/${encodeURIComponent(studentId)}/homeworks`} className="muted">← {isSubstitution ? (language === 'DE' ? 'Zurück zur Vorbereitung' : language === 'UK' ? 'Назад до підготовки' : 'Назад к подготовке') : (language === 'DE' ? 'Zurück zu Unterricht und Hausaufgaben' : language === 'UK' ? 'Назад до уроків і домашки' : 'Назад к урокам и домашке')}</Link></p>
       {loading && <p className="muted">Загружаем историю урока…</p>}
       {error && <div className="banner banner--error">{error}</div>}
       {detail && (

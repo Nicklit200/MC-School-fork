@@ -172,7 +172,7 @@ export function MonthlyPlanPage({ targetType }: { targetType: TargetType }) {
       setPlan(normalized);
       setVersion(response.version);
       setUpdatedAt(response.updatedAt);
-      setMessage(language === 'DE' ? 'Monatsplan gespeichert.' : 'План на месяц сохранён.');
+      setMessage(language === 'DE' ? 'Monatsplan gespeichert.' : language === 'UK' ? 'План на місяць збережено.' : 'План на месяц сохранён.');
     } catch (e) {
       setError(toErrorMessage(e, t));
     } finally {
@@ -192,7 +192,7 @@ export function MonthlyPlanPage({ targetType }: { targetType: TargetType }) {
       setDocumentFilename(refreshed.documentFilename);
       setVersion(refreshed.version);
       setUpdatedAt(refreshed.updatedAt);
-      setMessage(language === 'DE' ? 'Dokument hochgeladen.' : 'Документ плана загружен.');
+      setMessage(language === 'DE' ? 'Dokument hochgeladen.' : language === 'UK' ? 'Документ плану завантажено.' : 'Документ плана загружен.');
     } catch (e) {
       setError(toErrorMessage(e, t));
     } finally {
@@ -223,16 +223,16 @@ export function MonthlyPlanPage({ targetType }: { targetType: TargetType }) {
     const lines = [
       targetName + ' — ' + monthLabel,
       '',
-      (language === 'DE' ? 'Monatsziel: ' : 'Цель месяца: ') + (plan.mainGoal || '—'),
-      (language === 'DE' ? 'Notizen: ' : 'Заметки месяца: ') + (plan.monthNotes || '—'),
+      (language === 'DE' ? 'Monatsziel: ' : language === 'UK' ? 'Мета місяця: ' : 'Цель месяца: ') + (plan.mainGoal || '—'),
+      (language === 'DE' ? 'Notizen: ' : language === 'UK' ? 'Нотатки місяця: ' : 'Заметки месяца: ') + (plan.monthNotes || '—'),
       '',
       ...plan.lessons.flatMap((lesson) => [
-        (language === 'DE' ? 'Unterricht ' : 'Урок ') + lesson.number + ': ' + (lesson.title || '—'),
-        (language === 'DE' ? 'Ziel: ' : 'Цель: ') + (lesson.goal || '—'),
-        (language === 'DE' ? 'Inhalte: ' : 'Темы: ') + (lesson.topics || '—'),
-        (language === 'DE' ? 'Hausaufgaben-Fokus: ' : 'Фокус домашки: ') + (lesson.homeworkFocus || '—'),
-        (language === 'DE' ? 'Status: ' : 'Статус: ') + statusLabel(lesson.status, language),
-        (language === 'DE' ? 'Notizen: ' : 'Заметки: ') + (lesson.notes || '—'),
+        (language === 'DE' ? 'Unterricht ' : language === 'UK' ? 'Урок ' : 'Урок ') + lesson.number + ': ' + (lesson.title || '—'),
+        (language === 'DE' ? 'Ziel: ' : language === 'UK' ? 'Мета: ' : 'Цель: ') + (lesson.goal || '—'),
+        (language === 'DE' ? 'Inhalte: ' : language === 'UK' ? 'Теми: ' : 'Темы: ') + (lesson.topics || '—'),
+        (language === 'DE' ? 'Hausaufgaben-Fokus: ' : language === 'UK' ? 'Фокус домашки: ' : 'Фокус домашки: ') + (lesson.homeworkFocus || '—'),
+        (language === 'DE' ? 'Status: ' : language === 'UK' ? 'Статус: ' : 'Статус: ') + statusLabel(lesson.status, language),
+        (language === 'DE' ? 'Notizen: ' : language === 'UK' ? 'Нотатки: ' : 'Заметки: ') + (lesson.notes || '—'),
         '',
       ]),
     ];
@@ -249,9 +249,9 @@ export function MonthlyPlanPage({ targetType }: { targetType: TargetType }) {
 
   return (
     <div className="teacher-students-page">
-      <p><Link to={backPath} className="muted">← {language === 'DE' ? 'Zurück' : 'Назад'}</Link></p>
+      <p><Link to={backPath} className="muted">← {language === 'DE' ? 'Zurück' : language === 'UK' ? 'Назад' : 'Назад'}</Link></p>
       <div className="teacher-page-heading">
-        <h1>{language === 'DE' ? 'Monatsplan' : 'План на месяц'}</h1>
+        <h1>{language === 'DE' ? 'Monatsplan' : language === 'UK' ? 'План на місяць' : 'План на месяц'}</h1>
         <p>{targetName} · {monthLabel}</p>
       </div>
 
@@ -261,18 +261,18 @@ export function MonthlyPlanPage({ targetType }: { targetType: TargetType }) {
       {loading ? <p className="muted">{t('common.loading')}</p> : (
         <div className="stack" style={{ gap: 18 }}>
           {targetType === 'STUDENT' && yearReadiness.length > 0 && (
-            <section className="panel stack" style={{ gap: 12 }} aria-label={language === 'DE' ? 'Monatskompetenzen' : 'Освоение по месяцам'}>
+            <section className="panel stack" style={{ gap: 12 }} aria-label={language === 'DE' ? 'Monatskompetenzen' : language === 'UK' ? 'Засвоєння за місяцями' : 'Освоение по месяцам'}>
               <div className="row" style={{ alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <h2 style={{ margin: 0 }}>{language === 'DE' ? 'Lernstand im Schuljahr' : 'Освоение по месяцам'}</h2>
+                <h2 style={{ margin: 0 }}>{language === 'DE' ? 'Lernstand im Schuljahr' : language === 'UK' ? 'Засвоєння за місяцями' : 'Освоение по месяцам'}</h2>
                 <button type="button" className="btn btn--secondary" onClick={() => setProgressRevision(v => v + 1)}>
-                  {language === 'DE' ? 'Aktualisieren' : 'Обновить'}
+                  {language === 'DE' ? 'Aktualisieren' : language === 'UK' ? 'Оновити' : 'Обновить'}
                 </button>
               </div>
               <p className="muted" style={{ margin: 0 }}>
                 {language === 'DE' ? 'Aus bestätigten Kompetenzen berechnet. Nicht geprüfte Kompetenzen werden separat angezeigt. Aktualisierung alle 30 Sekunden.' :
-                  'По подтверждённым навыкам. Неоценённые навыки учитываются отдельно. Обновляется каждые 30 секунд.'}
+                  language === 'UK' ? 'За підтвердженими навичками. Неоцінені навички враховуються окремо. Оновлюється кожні 30 секунд.' : 'По подтверждённым навыкам. Неоценённые навыки учитываются отдельно. Обновляется каждые 30 секунд.'}
               </p>
-              {masteryError && <p role="alert">{language === 'DE' ? 'Kompetenzdaten konnten nicht geladen werden.' : 'Не удалось загрузить прогресс навыков.'}</p>}
+              {masteryError && <p role="alert">{language === 'DE' ? 'Kompetenzdaten konnten nicht geladen werden.' : language === 'UK' ? 'Не вдалося завантажити прогрес навичок.' : 'Не удалось загрузить прогресс навыков.'}</p>}
               <div className="stack" style={{ gap: 8 }}>
                 {yearReadiness.map(({ month: itemMonth, curriculum }) => {
                   const stats = calculateMonthReadiness(curriculum, mastery);
@@ -289,14 +289,14 @@ export function MonthlyPlanPage({ targetType }: { targetType: TargetType }) {
                     </span>
                     <span className="muted" style={{ fontSize: 12 }}>{curriculum.topics.join(' · ')}</span>
                     {curriculum.fromSchoolCalendar && <span className="muted" style={{ fontSize: 11 }}>
-                      {language === 'DE' ? 'Aus dem Schulplan der Klasse, nicht von der Schule bestätigt' : 'Из программы класса, школой не подтверждено'}
+                      {language === 'DE' ? 'Aus dem Schulplan der Klasse, nicht von der Schule bestätigt' : language === 'UK' ? 'З програми класу, школою не підтверджено' : 'Из программы класса, школой не подтверждено'}
                     </span>}
                     <span style={{ height: 7, background: 'var(--border-color, #ddd)', borderRadius: 5, overflow: 'hidden' }}>
                       <span style={{ display: 'block', width: `${stats.percent ?? 0}%`, height: '100%', background: 'var(--color-primary, #b67830)' }} />
                     </span>
                     <span className="muted" style={{ fontSize: 12 }}>
-                      {language === 'DE' ? 'Bewertet' : 'Оценено'}: {stats.assessed}/{stats.total}
-                      {stats.unmappedCount ? ` · ${language === 'DE' ? 'Ohne Kompetenzkarte' : 'Без навыка в карте'}: ${stats.unmappedCount}` : ''}
+                      {language === 'DE' ? 'Bewertet' : language === 'UK' ? 'Оцінено' : 'Оценено'}: {stats.assessed}/{stats.total}
+                      {stats.unmappedCount ? ` · ${language === 'DE' ? 'Ohne Kompetenzkarte' : language === 'UK' ? 'Без навички в карті' : 'Без навыка в карте'}: ${stats.unmappedCount}` : ''}
                     </span>
                   </button>;
                 })}
@@ -310,7 +310,7 @@ export function MonthlyPlanPage({ targetType }: { targetType: TargetType }) {
                 <p className="muted" style={{ margin: '5px 0 0' }}>{monthLabel}</p>
               </div>
               <label className="field" style={{ margin: 0, minWidth: 190 }}>
-                <span className="field__label">{language === 'DE' ? 'Monat' : 'Месяц'}</span>
+                <span className="field__label">{language === 'DE' ? 'Monat' : language === 'UK' ? 'Місяць' : 'Месяц'}</span>
                 <input className="input" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
               </label>
             </div>
@@ -326,12 +326,12 @@ export function MonthlyPlanPage({ targetType }: { targetType: TargetType }) {
               />
               <label htmlFor="monthly-plan-document" className="btn btn--secondary" style={{ cursor: uploadingDocument ? 'default' : 'pointer' }}>
                 {uploadingDocument
-                  ? (language === 'DE' ? 'Wird hochgeladen…' : 'Загружаем…')
-                  : (language === 'DE' ? 'Dokument hochladen' : 'Загрузить документ')}
+                  ? (language === 'DE' ? 'Wird hochgeladen…' : language === 'UK' ? 'Завантажуємо…' : 'Загружаем…')
+                  : (language === 'DE' ? 'Dokument hochladen' : language === 'UK' ? 'Завантажити документ' : 'Загрузить документ')}
               </label>
               {hasDocument && (
                 <button className="btn btn--ghost" type="button" onClick={() => void downloadUploadedDocument()}>
-                  {language === 'DE' ? 'Dokument öffnen' : 'Открыть документ'}{documentFilename ? ` · ${documentFilename}` : ''}
+                  {language === 'DE' ? 'Dokument öffnen' : language === 'UK' ? 'Відкрити документ' : 'Открыть документ'}{documentFilename ? ` · ${documentFilename}` : ''}
                 </button>
               )}
               <span className="muted" style={{ fontSize: 12 }}>
@@ -340,24 +340,24 @@ export function MonthlyPlanPage({ targetType }: { targetType: TargetType }) {
             </div>
 
             <label className="field">
-              <span className="field__label">{language === 'DE' ? 'Hauptziel des Monats' : 'Главная цель месяца'}</span>
+              <span className="field__label">{language === 'DE' ? 'Hauptziel des Monats' : language === 'UK' ? 'Головна мета місяця' : 'Главная цель месяца'}</span>
               <textarea
                 className="input"
                 style={{ minHeight: 84, resize: 'vertical' }}
                 value={plan.mainGoal}
                 onChange={(e) => setPlan((current) => ({ ...current, mainGoal: e.target.value }))}
-                placeholder={language === 'DE' ? 'Was soll bis Monatsende sicher sitzen?' : 'Что должно уверенно получаться к концу месяца?'}
+                placeholder={language === 'DE' ? 'Was soll bis Monatsende sicher sitzen?' : language === 'UK' ? 'Що має впевнено виходити до кінця місяця?' : 'Что должно уверенно получаться к концу месяца?'}
               />
             </label>
 
             <label className="field">
-              <span className="field__label">{language === 'DE' ? 'Monatsnotizen' : 'Заметки на месяц'}</span>
+              <span className="field__label">{language === 'DE' ? 'Monatsnotizen' : language === 'UK' ? 'Нотатки на місяць' : 'Заметки на месяц'}</span>
               <textarea
                 className="input"
                 style={{ minHeight: 70, resize: 'vertical' }}
                 value={plan.monthNotes}
                 onChange={(e) => setPlan((current) => ({ ...current, monthNotes: e.target.value }))}
-                placeholder={language === 'DE' ? 'Schule, Klassenarbeit, Besonderheiten…' : 'Что идёт в школе, контрольные, важные замечания…'}
+                placeholder={language === 'DE' ? 'Schule, Klassenarbeit, Besonderheiten…' : language === 'UK' ? 'Що відбувається в школі, контрольні, важливі зауваження…' : 'Что идёт в школе, контрольные, важные замечания…'}
               />
             </label>
           </section>
@@ -365,54 +365,54 @@ export function MonthlyPlanPage({ targetType }: { targetType: TargetType }) {
           {plan.lessons.map((lesson) => (
             <section className="panel stack" style={{ gap: 12 }} key={lesson.id}>
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                <h2 style={{ margin: 0 }}>{language === 'DE' ? 'Unterricht' : 'Урок'} {lesson.number}</h2>
+                <h2 style={{ margin: 0 }}>{language === 'DE' ? 'Unterricht' : language === 'UK' ? 'Урок' : 'Урок'} {lesson.number}</h2>
                 <div className="row" style={{ gap: 8 }}>
                   <select
                     className="select"
                     value={lesson.status}
                     onChange={(e) => updateLesson(lesson.id, { status: e.target.value as LessonStatus })}
                   >
-                    <option value="PLANNED">{language === 'DE' ? 'Geplant' : 'Запланирован'}</option>
-                    <option value="DONE">{language === 'DE' ? 'Erledigt' : 'Проведён'}</option>
-                    <option value="MOVED">{language === 'DE' ? 'Verschoben' : 'Перенесён'}</option>
+                    <option value="PLANNED">{language === 'DE' ? 'Geplant' : language === 'UK' ? 'Запланований' : 'Запланирован'}</option>
+                    <option value="DONE">{language === 'DE' ? 'Erledigt' : language === 'UK' ? 'Проведений' : 'Проведён'}</option>
+                    <option value="MOVED">{language === 'DE' ? 'Verschoben' : language === 'UK' ? 'Перенесений' : 'Перенесён'}</option>
                   </select>
                   {plan.lessons.length > 1 && (
                     <button type="button" className="btn btn--ghost" onClick={() => removeLesson(lesson.id)}>
-                      {language === 'DE' ? 'Entfernen' : 'Удалить'}
+                      {language === 'DE' ? 'Entfernen' : language === 'UK' ? 'Видалити' : 'Удалить'}
                     </button>
                   )}
                 </div>
               </div>
 
               <label className="field">
-                <span className="field__label">{language === 'DE' ? 'Thema' : 'Тема'}</span>
+                <span className="field__label">{language === 'DE' ? 'Thema' : language === 'UK' ? 'Тема' : 'Тема'}</span>
                 <input className="input" value={lesson.title} onChange={(e) => updateLesson(lesson.id, { title: e.target.value })} />
               </label>
               <label className="field">
-                <span className="field__label">{language === 'DE' ? 'Ziel' : 'Цель урока'}</span>
+                <span className="field__label">{language === 'DE' ? 'Ziel' : language === 'UK' ? 'Мета уроку' : 'Цель урока'}</span>
                 <textarea className="input" style={{ minHeight: 66, resize: 'vertical' }} value={lesson.goal} onChange={(e) => updateLesson(lesson.id, { goal: e.target.value })} />
               </label>
               <label className="field">
-                <span className="field__label">{language === 'DE' ? 'Inhalte / Aufgaben' : 'Темы / что отработать'}</span>
+                <span className="field__label">{language === 'DE' ? 'Inhalte / Aufgaben' : language === 'UK' ? 'Теми / що відпрацювати' : 'Темы / что отработать'}</span>
                 <textarea className="input" style={{ minHeight: 92, resize: 'vertical' }} value={lesson.topics} onChange={(e) => updateLesson(lesson.id, { topics: e.target.value })} />
               </label>
               <label className="field">
-                <span className="field__label">{language === 'DE' ? 'Hausaufgaben-Fokus' : 'Фокус домашней работы'}</span>
+                <span className="field__label">{language === 'DE' ? 'Hausaufgaben-Fokus' : language === 'UK' ? 'Фокус домашньої роботи' : 'Фокус домашней работы'}</span>
                 <input className="input" value={lesson.homeworkFocus} onChange={(e) => updateLesson(lesson.id, { homeworkFocus: e.target.value })} />
               </label>
               <label className="field">
-                <span className="field__label">{language === 'DE' ? 'Notizen / Änderungen' : 'Заметки / изменения'}</span>
+                <span className="field__label">{language === 'DE' ? 'Notizen / Änderungen' : language === 'UK' ? 'Нотатки / зміни' : 'Заметки / изменения'}</span>
                 <textarea className="input" style={{ minHeight: 66, resize: 'vertical' }} value={lesson.notes} onChange={(e) => updateLesson(lesson.id, { notes: e.target.value })} />
               </label>
             </section>
           ))}
 
           <div className="row" style={{ justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-            <button className="btn btn--secondary" type="button" onClick={addLesson}>+ {language === 'DE' ? 'Unterricht hinzufügen' : 'Добавить урок'}</button>
+            <button className="btn btn--secondary" type="button" onClick={addLesson}>+ {language === 'DE' ? 'Unterricht hinzufügen' : language === 'UK' ? 'Додати урок' : 'Добавить урок'}</button>
             <div className="row" style={{ gap: 8 }}>
-              <button className="btn btn--ghost" type="button" onClick={downloadPlan}>↓ {language === 'DE' ? 'Herunterladen' : 'Скачать план'}</button>
+              <button className="btn btn--ghost" type="button" onClick={downloadPlan}>↓ {language === 'DE' ? 'Herunterladen' : language === 'UK' ? 'Завантажити план' : 'Скачать план'}</button>
               <button className="btn" type="button" onClick={() => void savePlan()} disabled={saving}>
-                {saving ? (language === 'DE' ? 'Speichern…' : 'Сохраняем…') : (language === 'DE' ? 'Speichern' : 'Сохранить план')}
+                {saving ? (language === 'DE' ? 'Speichern…' : language === 'UK' ? 'Зберігаємо…' : 'Сохраняем…') : (language === 'DE' ? 'Speichern' : language === 'UK' ? 'Зберегти план' : 'Сохранить план')}
               </button>
             </div>
           </div>
@@ -501,9 +501,9 @@ function formatMonth(month: string, language: 'DE' | 'RU' | 'UK') {
 }
 
 function statusLabel(status: LessonStatus, language: 'DE' | 'RU' | 'UK') {
-  if (status === 'DONE') return language === 'DE' ? 'Erledigt' : 'Проведён';
-  if (status === 'MOVED') return language === 'DE' ? 'Verschoben' : 'Перенесён';
-  return language === 'DE' ? 'Geplant' : 'Запланирован';
+  if (status === 'DONE') return language === 'DE' ? 'Erledigt' : language === 'UK' ? 'Проведений' : 'Проведён';
+  if (status === 'MOVED') return language === 'DE' ? 'Verschoben' : language === 'UK' ? 'Перенесений' : 'Перенесён';
+  return language === 'DE' ? 'Geplant' : language === 'UK' ? 'Запланований' : 'Запланирован';
 }
 
 function safeFilename(value: string) {

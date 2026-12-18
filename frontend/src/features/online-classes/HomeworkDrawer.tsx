@@ -7,6 +7,7 @@ import { usePdf, usePdfPage } from './usePdf';
 export function HomeworkDrawer({ classId, onClose }: { classId: string; onClose: () => void }) {
   const { language } = useI18n();
   const de = language === 'DE';
+  const uk = language === 'UK';
   const [homework, setHomework] = useState<OnlineClassHomework | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [pageIndex, setPageIndex] = useState(0);
@@ -63,41 +64,41 @@ export function HomeworkDrawer({ classId, onClose }: { classId: string; onClose:
 
   return (
     <aside id="classroom-homework-panel" className="classroom-homework"
-      aria-label={de ? 'Hausaufgaben' : 'Домашнее задание'}>
+      aria-label={de ? 'Hausaufgaben' : uk ? 'Домашнє завдання' : 'Домашнее задание'}>
       <header className="classroom-homework__header">
-        <strong>{de ? 'Hausaufgaben' : 'Домашнее задание'}</strong>
+        <strong>{de ? 'Hausaufgaben' : uk ? 'Домашнє завдання' : 'Домашнее задание'}</strong>
         <button type="button" className="classroom-homework__close" onClick={onClose}
-          aria-label={de ? 'Hausaufgaben schließen' : 'Закрыть домашнее задание'}>×</button>
+          aria-label={de ? 'Hausaufgaben schließen' : uk ? 'Закрити домашнє завдання' : 'Закрыть домашнее задание'}>×</button>
       </header>
       <div className="classroom-homework__body">
-        {status === 'loading' && <p role="status">{de ? 'Wird geladen…' : 'Загрузка…'}</p>}
-        {status === 'error' && <p role="alert">{de ? 'Fehler beim Laden.' : 'Не удалось загрузить домашнее задание.'}</p>}
+        {status === 'loading' && <p role="status">{de ? 'Wird geladen…' : uk ? 'Завантаження…' : 'Загрузка…'}</p>}
+        {status === 'error' && <p role="alert">{de ? 'Fehler beim Laden.' : uk ? 'Не вдалося завантажити домашнє завдання.' : 'Не удалось загрузить домашнее задание.'}</p>}
         {status === 'ready' && (
           <>
             {homework?.notes?.trim() && <div className="classroom-homework__notes">{homework.notes}</div>}
             {homework?.hasDocument && (
-              <section className="classroom-homework__document" aria-label={de ? 'Aufgabenblatt' : 'Документ домашнего задания'}>
-                {homework?.notes?.trim() && <h3>{de ? 'Dokument' : 'Документ'}</h3>}
-                {pdf.status === 'loading' && <p role="status">{de ? 'PDF wird geladen…' : 'Загрузка PDF…'}</p>}
-                {pdf.status === 'error' && <p role="alert">{de ? 'PDF konnte nicht geladen werden.' : 'Не удалось открыть PDF.'}</p>}
+              <section className="classroom-homework__document" aria-label={de ? 'Aufgabenblatt' : uk ? 'Документ домашнього завдання' : 'Документ домашнего задания'}>
+                {homework?.notes?.trim() && <h3>{de ? 'Dokument' : uk ? 'Документ' : 'Документ'}</h3>}
+                {pdf.status === 'loading' && <p role="status">{de ? 'PDF wird geladen…' : uk ? 'Завантаження PDF…' : 'Загрузка PDF…'}</p>}
+                {pdf.status === 'error' && <p role="alert">{de ? 'PDF konnte nicht geladen werden.' : uk ? 'Не вдалося відкрити PDF.' : 'Не удалось открыть PDF.'}</p>}
                 <div ref={pageArea} className="classroom-homework__page-area">
                   {page && <canvas ref={pdfCanvas} className="classroom-homework__page"
-                    aria-label={de ? `Seite ${current + 1}` : `Страница ${current + 1}`} />}
+                    aria-label={de ? `Seite ${current + 1}` : uk ? `Сторінка ${current + 1}` : `Страница ${current + 1}`} />}
                 </div>
               </section>
             )}
             {!homework?.notes?.trim() && !homework?.hasDocument &&
-              <p className="classroom-homework__empty">{de ? 'Noch keine Hausaufgaben.' : 'Домашнее задание пока не добавлено.'}</p>}
+              <p className="classroom-homework__empty">{de ? 'Noch keine Hausaufgaben.' : uk ? 'Домашнє завдання ще не додано.' : 'Домашнее задание пока не добавлено.'}</p>}
           </>
         )}
       </div>
       {doc && doc.pageCount > 1 && (
-        <nav className="classroom-homework__pagination" aria-label={de ? 'Dokumentseiten' : 'Страницы документа'}>
+        <nav className="classroom-homework__pagination" aria-label={de ? 'Dokumentseiten' : uk ? 'Сторінки документа' : 'Страницы документа'}>
           <button type="button" onClick={() => setPageIndex((v) => Math.max(0, v - 1))}
-            disabled={current === 0} aria-label={de ? 'Vorherige Seite' : 'Предыдущая страница'}>‹</button>
+            disabled={current === 0} aria-label={de ? 'Vorherige Seite' : uk ? 'Попередня сторінка' : 'Предыдущая страница'}>‹</button>
           <span>{current + 1} / {doc.pageCount}</span>
           <button type="button" onClick={() => setPageIndex((v) => Math.min(doc.pageCount - 1, v + 1))}
-            disabled={current === doc.pageCount - 1} aria-label={de ? 'Nächste Seite' : 'Следующая страница'}>›</button>
+            disabled={current === doc.pageCount - 1} aria-label={de ? 'Nächste Seite' : uk ? 'Наступна сторінка' : 'Следующая страница'}>›</button>
         </nav>
       )}
     </aside>

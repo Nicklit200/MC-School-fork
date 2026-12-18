@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react';
 import { onlineClassesApi, type OnlineClass } from '../../api/onlineClasses';
 import type { GroupLesson } from '../../api/types';
 import { PostLessonHomeworkDialog } from '../../features/online-classes/PostLessonHomeworkDialog';
+import { useI18n } from '../../i18n/I18nContext';
+
+/** Ukrainian UI flag; false outside an I18nProvider (isolated component tests). */
+function useIsUkrainian(): boolean {
+  try { return useI18n().language === 'UK'; } catch { return false; }
+}
 
 function endedAt(room: OnlineClass): number {
   const actual = room.actualEndAt ? Date.parse(room.actualEndAt) : NaN;
@@ -14,7 +20,8 @@ function endedAt(room: OnlineClass): number {
  * from one lesson can be given again, for other days and another start date.
  */
 export function CreateHomeworkButton({ lessons, de, onDone }: { lessons: readonly GroupLesson[]; de: boolean; onDone: () => void }) {
-  const t = (ru: string, german: string) => de ? german : ru;
+  const uk = useIsUkrainian();
+  const t = (ru: string, german: string, ukrainian: string) => de ? german : uk ? ukrainian : ru;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [room, setRoom] = useState<{ id: string; title: string } | null>(null);
@@ -39,22 +46,22 @@ export function CreateHomeworkButton({ lessons, de, onDone }: { lessons: readonl
         if (latest) break;
       }
       if (!latest) {
-        setNote(t('Нет завершённого онлайн-урока, по которому можно создать домашку.', 'Es gibt keinen beendeten Online-Unterricht für neue Hausaufgaben.'));
+        setNote(t('Нет завершённого онлайн-урока, по которому можно создать домашку.', 'Es gibt keinen beendeten Online-Unterricht für neue Hausaufgaben.', 'Немає завершеного онлайн-уроку, за яким можна створити домашку.'));
         return;
       }
       // A lesson may get homework any number of times, for any start date.
       setRoom({ id: latest.id, title: latest.title });
     } catch {
-      setNote(t('Не удалось проверить последний урок. Попробуйте ещё раз.', 'Der letzte Unterricht konnte nicht geprüft werden. Bitte erneut versuchen.'));
+      setNote(t('Не удалось проверить последний урок. Попробуйте ещё раз.', 'Der letzte Unterricht konnte nicht geprüft werden. Bitte erneut versuchen.', 'Не вдалося перевірити останній урок. Спробуйте ще раз.'));
     } finally { setBusy(false); }
   };
 
   return <>
     <button className="btn" type="button" disabled={busy} onClick={() => void open()}>
-      {busy ? t('Проверяем урок…', 'Unterricht wird geprüft…') : t('Создать домашку', 'Hausaufgaben erstellen')}
+      {busy ? t('Проверяем урок…', 'Unterricht wird geprüft…', 'Перевіряємо урок…') : t('Создать домашку', 'Hausaufgaben erstellen', 'Створити домашку')}
     </button>
     {note && <div className="banner banner--success create-homework-note" role="status" onClick={() => setNote('')}>{note}</div>}
-    {room && <PostLessonHomeworkDialog key={room.id} classId={room.id} title={room.title} language={de ? 'DE' : 'RU'}
+    {room && <PostLessonHomeworkDialog key={room.id} classId={room.id} title={room.title} language={de ? 'DE' : uk ? 'UK' : 'RU'}
       onDone={() => { setRoom(null); onDone(); }} />}
   </>;
 }

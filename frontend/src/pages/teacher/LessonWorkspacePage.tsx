@@ -34,6 +34,7 @@ export function LessonWorkspacePage() {
   const navigate = useNavigate();
   const { language, t } = useI18n();
   const de = language === 'DE';
+  const uk = language === 'UK';
   const pdf = useLessonPdf(eventId, de);
   // The new page (live homework counts, more menu, pupil calendars) is tried out
   // on the owner's account; every other teacher keeps the released page.
@@ -105,7 +106,7 @@ export function LessonWorkspacePage() {
         // must not break the page, which then opens as it always did.
         assignment = (await api.substitutionPreparation.list().catch(() => [] as SubstitutionPreparation[]))
           .find(item=>item.eventId===eventId && item.pupils.length > 0) ?? null;
-        if (!assignment && substitutionRoute) throw new Error(de?'Unterricht nicht verfügbar.':'Урок недоступен. Возможно, срок замены истёк.');
+        if (!assignment && substitutionRoute) throw new Error(de?'Unterricht nicht verfügbar.':uk?'Урок недоступний. Можливо, термін заміни минув.':'Урок недоступен. Возможно, срок замены истёк.');
       }
       if (!current && assignment) {
         const item=assignment;
@@ -165,7 +166,7 @@ export function LessonWorkspacePage() {
     await perform(async () => {
       const updated = await (kind === 'workbook' ? lessonPreparationApi.uploadWorkbook(eventId, file) : kind === 'answers' ? lessonPreparationApi.uploadAnswers(eventId, file) : lessonPreparationApi.uploadTranscript(eventId, file));
       if (epoch === generation.current) setPrep(current => current ? { ...updated, homeworkNotes: current.homeworkNotes, difficulties: current.difficulties } : updated);
-    }, de ? 'Datei gespeichert.' : 'Файл сохранён.');
+    }, de ? 'Datei gespeichert.' : uk ? 'Файл збережено.' : 'Файл сохранён.');
   }
   function open(kind: Kind) {
     if (pdf.open(signal => lessonPreparationApi.preview(eventId, kind, signal))) return;
@@ -175,7 +176,7 @@ export function LessonWorkspacePage() {
     void perform(async () => {
       try {
         const url = await (kind === 'workbook' ? lessonPreparationApi.workbookUrl(eventId) : kind === 'answers' ? lessonPreparationApi.answersUrl(eventId) : lessonPreparationApi.transcriptUrl(eventId));
-        if (!tab || epoch !== generation.current) { URL.revokeObjectURL(url); tab?.close(); if (!tab) throw new Error(de ? 'Bitte Pop-ups erlauben.' : 'Разрешите открытие PDF в новой вкладке.'); return; }
+        if (!tab || epoch !== generation.current) { URL.revokeObjectURL(url); tab?.close(); if (!tab) throw new Error(de ? 'Bitte Pop-ups erlauben.' : uk ? 'Дозвольте відкриття PDF у новій вкладці.' : 'Разрешите открытие PDF в новой вкладке.'); return; }
         tab.location.href = url; window.setTimeout(() => URL.revokeObjectURL(url), 60000);
       } catch(e) { tab?.close(); throw e; }
     });
@@ -183,15 +184,15 @@ export function LessonWorkspacePage() {
   function fileControls(kind: Kind) {
     const filename = kind === 'workbook' ? prep?.workbookFilename : kind === 'answers' ? prep?.answersFilename : prep?.transcriptFilename;
     const isAnswers = kind === 'answers';
-    const openLabel = isAnswers ? (de ? 'Lösungen öffnen' : 'Открыть решения')
-      : kind === 'workbook' ? (de ? 'Arbeitsheft öffnen' : 'Открыть тетрадь')
-      : (de ? 'Transkription öffnen' : 'Открыть транскрипцию');
+    const openLabel = isAnswers ? (de ? 'Lösungen öffnen' : uk ? 'Відкрити розв\'язки' : 'Открыть решения')
+      : kind === 'workbook' ? (de ? 'Arbeitsheft öffnen' : uk ? 'Відкрити зошит' : 'Открыть тетрадь')
+      : (de ? 'Transkription öffnen' : uk ? 'Відкрити транскрипцію' : 'Открыть транскрипцию');
     const uploadLabel = isAnswers
-      ? filename ? (de ? 'Lösungen ersetzen' : 'Заменить решения') : (de ? 'Lösungen hinzufügen' : 'Добавить решения')
-      : filename ? (de ? 'Arbeitsheft ersetzen' : 'Заменить тетрадь') : (de ? 'Arbeitsheft hinzufügen' : 'Добавить тетрадь');
-    const uploadAria = isAnswers ? (de ? 'PDF-Lösungen hochladen' : 'Загрузить PDF решений')
-      : (de ? 'Arbeitsheft hochladen' : 'Загрузить тетрадь');
-    return <><p className="muted workspace-filename">{filename || (de ? 'Noch keine Datei' : 'Файл пока не добавлен')}</p>
+      ? filename ? (de ? 'Lösungen ersetzen' : uk ? 'Замінити розв\'язки' : 'Заменить решения') : (de ? 'Lösungen hinzufügen' : uk ? 'Додати розв\'язки' : 'Добавить решения')
+      : filename ? (de ? 'Arbeitsheft ersetzen' : uk ? 'Замінити зошит' : 'Заменить тетрадь') : (de ? 'Arbeitsheft hinzufügen' : uk ? 'Додати зошит' : 'Добавить тетрадь');
+    const uploadAria = isAnswers ? (de ? 'PDF-Lösungen hochladen' : uk ? 'Завантажити PDF розв\'язків' : 'Загрузить PDF решений')
+      : (de ? 'Arbeitsheft hochladen' : uk ? 'Завантажити зошит' : 'Загрузить тетрадь');
+    return <><p className="muted workspace-filename">{filename || (de ? 'Noch keine Datei' : uk ? 'Файл ще не додано' : 'Файл пока не добавлен')}</p>
       <div className="workspace-actions">
         {filename && <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => open(kind)}><TeacherIcon name="openFile"/>{openLabel}</button>}
         <label className="btn btn--secondary"><TeacherIcon name="upload"/>{uploadLabel}
@@ -206,10 +207,10 @@ export function LessonWorkspacePage() {
   function sharedWorkbook() {
     const filename = prep?.workbookFilename;
     return <div className="workbooks-file">
-      {filename ? <button type="button" className="btn btn--secondary" title={filename} disabled={busy} onClick={() => open('workbook')}>{de ? 'Öffnen' : 'Открыть'}</button>
-        : <span className="workbooks-none">{de ? 'keine Datei' : 'нет файла'}</span>}
-      <label className="btn btn--secondary">{filename ? (de ? 'Ersetzen' : 'Заменить') : (de ? 'Hinzufügen' : 'Добавить')}
-        <input type="file" accept="application/pdf,.pdf" disabled={busy} hidden aria-label={de ? 'Arbeitsheft hochladen' : 'Загрузить тетрадь'}
+      {filename ? <button type="button" className="btn btn--secondary" title={filename} disabled={busy} onClick={() => open('workbook')}>{de ? 'Öffnen' : uk ? 'Відкрити' : 'Открыть'}</button>
+        : <span className="workbooks-none">{de ? 'keine Datei' : uk ? 'немає файлу' : 'нет файла'}</span>}
+      <label className="btn btn--secondary">{filename ? (de ? 'Ersetzen' : uk ? 'Замінити' : 'Заменить') : (de ? 'Hinzufügen' : uk ? 'Додати' : 'Добавить')}
+        <input type="file" accept="application/pdf,.pdf" disabled={busy} hidden aria-label={de ? 'Arbeitsheft hochladen' : uk ? 'Завантажити зошит' : 'Загрузить тетрадь'}
           onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void upload('workbook', file); }} />
       </label>
     </div>;
@@ -226,97 +227,97 @@ export function LessonWorkspacePage() {
     void perform(() => completedLessonApi.open(eventId, id));
   }
   const minutes = lesson ? Math.round((Date.parse(lesson.endsAt) - Date.parse(lesson.startsAt)) / 60000) : 60;
-  const startButton = lesson && (substitution ? <StartOnlineClassButton eventId={eventId} existingClassId={substitution.classId} /> : import.meta.env.VITE_MINDCRAFTI_LIVEKIT_ENABLED === 'true' ? <StartOnlineClassButton eventId={lesson.eventId} /> : lesson.meetUrl ? <a className="btn" href={lesson.meetUrl} target="_blank" rel="noreferrer">{de ? 'Online-Unterricht starten' : 'Начать онлайн-урок'}</a> : <Link className="btn" to={`/lesson-board/${encodeURIComponent(eventId)}`}>{de ? 'Tafel öffnen' : 'Открыть доску урока'}</Link>);
-  const when = lesson && new Intl.DateTimeFormat(de ? 'de-DE' : 'ru-RU', newPage
+  const startButton = lesson && (substitution ? <StartOnlineClassButton eventId={eventId} existingClassId={substitution.classId} /> : import.meta.env.VITE_MINDCRAFTI_LIVEKIT_ENABLED === 'true' ? <StartOnlineClassButton eventId={lesson.eventId} /> : lesson.meetUrl ? <a className="btn" href={lesson.meetUrl} target="_blank" rel="noreferrer">{de ? 'Online-Unterricht starten' : uk ? 'Почати онлайн-урок' : 'Начать онлайн-урок'}</a> : <Link className="btn" to={`/lesson-board/${encodeURIComponent(eventId)}`}>{de ? 'Tafel öffnen' : uk ? 'Відкрити дошку уроку' : 'Открыть доску урока'}</Link>);
+  const when = lesson && new Intl.DateTimeFormat(de ? 'de-DE' : uk ? 'uk-UA' : 'ru-RU', newPage
     ? { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }
     : { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Berlin' }).format(new Date(lesson.startsAt));
   const columnsFor = (pupil: string | null) => prep && <div className="workspace-columns">
       <div className="workspace-info-grid">
-        {!newPage && <WorkspaceCard title={de ? 'Hausaufgaben' : 'Домашняя работа'} symbol="homework" className="workspace-homework-card">
+        {!newPage && <WorkspaceCard title={de ? 'Hausaufgaben' : uk ? 'Домашня робота' : 'Домашняя работа'} symbol="homework" className="workspace-homework-card">
           <MorningHomeworkSummary raw={prep.homeworkNotes} de={de} />
           <PostLessonHomeworkStatus eventId={eventId} de={de} room={substitution?.classStatus==='ENDED'?{id:substitution.classId,title:substitution.title}:undefined} />
-          <button type="button" className="btn btn--secondary" onClick={() => homeworkDialog.current?.showModal()}>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</button>
+          <button type="button" className="btn btn--secondary" onClick={() => homeworkDialog.current?.showModal()}>{de ? 'Hausaufgaben vergeben' : uk ? 'Задати домашнє завдання' : 'Выдать домашку'}</button>
         </WorkspaceCard>}
         {newPage ? <LessonCardsPanel lesson={lesson} hideWhenEmpty openRequest={cardsRequest} /> : <LessonCardsPanel lesson={lesson} substitution={Boolean(substitution)} />}
-        <WorkspaceCard title={newPage ? (de ? 'Fehler aus den Hausaufgaben' : 'Ошибки из домашки') : (de ? 'Schwierigkeiten' : 'Проблемы и сложности')} symbol="difficulties" className="workspace-difficulties-card">
+        <WorkspaceCard title={newPage ? (de ? 'Fehler aus den Hausaufgaben' : uk ? 'Помилки з домашнього завдання' : 'Ошибки из домашки') : (de ? 'Schwierigkeiten' : uk ? 'Проблеми та труднощі' : 'Проблемы и сложности')} symbol="difficulties" className="workspace-difficulties-card">
           <MorningDifficulties raw={prep.difficulties} de={de} compact={newPage} pupil={pupil ?? undefined} beforeLessonDay={Boolean(lesson && berlinDay(lesson.startsAt) > berlinDay(new Date().toISOString()))} />
         </WorkspaceCard>
-        {!newPage && <><WorkspaceCard title={de ? 'Transkription' : 'Транскрипция'} symbol="transcript" className="workspace-quick-card">
-          <button type="button" className="btn btn--secondary" disabled={busy || !(prep.transcriptFilename || (prep.sonioxTranscriptText || prep.transcriptText || '').trim())} onClick={openTranscript}>{de?'Transkription öffnen':'Открыть транскрипцию'}</button>
+        {!newPage && <><WorkspaceCard title={de ? 'Transkription' : uk ? 'Транскрипція' : 'Транскрипция'} symbol="transcript" className="workspace-quick-card">
+          <button type="button" className="btn btn--secondary" disabled={busy || !(prep.transcriptFilename || (prep.sonioxTranscriptText || prep.transcriptText || '').trim())} onClick={openTranscript}>{de?'Transkription öffnen':uk?'Відкрити транскрипцію':'Открыть транскрипцию'}</button>
         </WorkspaceCard>
-        <WorkspaceCard title={de ? 'Dokument der vergangenen Stunde' : 'Документ пройденного урока'} symbol="completed" className="workspace-quick-card">
+        <WorkspaceCard title={de ? 'Dokument der vergangenen Stunde' : uk ? 'Документ проведеного уроку' : 'Документ пройденного урока'} symbol="completed" className="workspace-quick-card">
           <div className="completed-report-actions">
-            <button type="button" className="btn btn--secondary" onClick={()=>setReportEventId(eventId)}>{de?'Dokument erstellen':'Создать документ'}</button>
-            <button type="button" className="btn btn--secondary" onClick={()=>documentsDialog.current?.showModal()}>{de?'Alle Dokumente':'Все документы'}</button>
+            <button type="button" className="btn btn--secondary" onClick={()=>setReportEventId(eventId)}>{de?'Dokument erstellen':uk?'Створити документ':'Создать документ'}</button>
+            <button type="button" className="btn btn--secondary" onClick={()=>documentsDialog.current?.showModal()}>{de?'Alle Dokumente':uk?'Усі документи':'Все документы'}</button>
           </div>
-          {!documents.length && <span className="workspace-resource-hint">{de?'Noch kein Dokument':'Пока нет документа'}</span>}
+          {!documents.length && <span className="workspace-resource-hint">{de?'Noch kein Dokument':uk?'Документа ще немає':'Пока нет документа'}</span>}
         </WorkspaceCard></>}
       </div>
       {newPage ? <div className="workspace-materials"><section className="panel workspace-card workbooks-card">
         <div className="workspace-card-heading"><span aria-hidden="true"><TeacherIcon name="workbook" /></span>
-          <h2>{de ? 'Arbeitshefte' : 'Рабочие тетради'}</h2>
+          <h2>{de ? 'Arbeitshefte' : uk ? 'Робочі зошити' : 'Рабочие тетради'}</h2>
         </div>
-        <div className="workbooks-table" role="table" aria-label={de ? 'Arbeitshefte der Schüler' : 'Тетради учеников'}>
+        <div className="workbooks-table" role="table" aria-label={de ? 'Arbeitshefte der Schüler' : uk ? 'Зошити учнів' : 'Тетради учеников'}>
           <div className="workbooks-row" role="row">
-            <div className="workbooks-who" role="rowheader"><strong>{de ? 'Gemeinsam' : 'Общая'}</strong><small>{de ? 'für alle' : 'для всех'}</small></div>
+            <div className="workbooks-who" role="rowheader"><strong>{de ? 'Gemeinsam' : uk ? 'Спільний' : 'Общая'}</strong><small>{de ? 'für alle' : uk ? 'для всіх' : 'для всех'}</small></div>
             <div role="cell">{sharedWorkbook()}</div>
           </div>
           <PersonalWorkbooksPanel key={workbooksKey} eventId={eventId} lesson={lesson} students={students} compact
             onChanged={refreshLessonParticipants} addRequest={addPupilRequest} />
         </div>
-      </section></div> : <div className="workspace-materials"><WorkspaceCard title={de ? 'Gemeinsames Arbeitsheft' : 'Общая рабочая тетрадь'} symbol="workbook">
+      </section></div> : <div className="workspace-materials"><WorkspaceCard title={de ? 'Gemeinsames Arbeitsheft' : uk ? 'Спільний робочий зошит' : 'Общая рабочая тетрадь'} symbol="workbook">
         <div className="workspace-pupil-halves">
-          <div><strong>{de ? 'Arbeitsheft' : 'Рабочая тетрадь'}</strong>{fileControls('workbook')}</div>
-          <div><strong title={de ? 'Nur für Lehrkräfte sichtbar' : 'Видно только преподавателю'}>{de ? 'Lösungen' : 'Решения'}</strong>{fileControls('answers')}</div>
+          <div><strong>{de ? 'Arbeitsheft' : uk ? 'Робочий зошит' : 'Рабочая тетрадь'}</strong>{fileControls('workbook')}</div>
+          <div><strong title={de ? 'Nur für Lehrkräfte sichtbar' : uk ? 'Бачить лише вчитель' : 'Видно только преподавателю'}>{de ? 'Lösungen' : uk ? 'Розв\'язки' : 'Решения'}</strong>{fileControls('answers')}</div>
         </div>
       </WorkspaceCard><PersonalWorkbooksPanel eventId={eventId} lesson={lesson} lessons={substitution?[]:lessons} students={students} fixedRoster={fixedRoster}
         onChanged={refreshLessonParticipants} /></div>}
     </div>;
   return <div className={newPage ? 'lesson-workspace lesson-workspace--v2' : 'lesson-workspace'}>
     {pdf.viewer}
-    {!newPage && <Link className="workspace-back" to="/teacher/lessons">← {de ? 'Zum Stundenplan' : 'Назад к расписанию'}</Link>}
+    {!newPage && <Link className="workspace-back" to="/teacher/lessons">← {de ? 'Zum Stundenplan' : uk ? 'Назад до розкладу' : 'Назад к расписанию'}</Link>}
     <div className={newPage ? 'workspace-heading-row lesson-topbar' : 'workspace-heading-row'}>
-      {newPage && <Link className="lesson-topbar__back" to="/teacher/lessons" aria-label={de ? 'Zum Stundenplan' : 'Назад к расписанию'} title={de ? 'Zum Stundenplan' : 'Назад к расписанию'}>←</Link>}
-      <div className="teacher-page-heading"><h1>{lesson?.title || (de ? 'Unterricht' : 'Урок')} {substitution && <span className="lesson-substitution-label">{de?'Vertretung':'Замена'}</span>}</h1><p>{newPage && lesson ? `${when} · ${de ? 'Online' : 'Онлайн'} · ${minutes} ${de ? 'Minuten' : 'минут'}` : when}</p></div>
+      {newPage && <Link className="lesson-topbar__back" to="/teacher/lessons" aria-label={de ? 'Zum Stundenplan' : uk ? 'Назад до розкладу' : 'Назад к расписанию'} title={de ? 'Zum Stundenplan' : uk ? 'Назад до розкладу' : 'Назад к расписанию'}>←</Link>}
+      <div className="teacher-page-heading"><h1>{lesson?.title || (de ? 'Unterricht' : uk ? 'Урок' : 'Урок')} {substitution && <span className="lesson-substitution-label">{de?'Vertretung':uk?'Заміна':'Замена'}</span>}</h1><p>{newPage && lesson ? `${when} · ${de ? 'Online' : uk ? 'Онлайн' : 'Онлайн'} · ${minutes} ${de ? 'Minuten' : uk ? 'хвилин' : 'минут'}` : when}</p></div>
       {newPage && <div className="lesson-topbar__pupils" ref={setPupilSlot} />}
-      {prep && newPage && <button type="button" className="btn btn--secondary lesson-topbar__homework" onClick={() => homeworkDialog.current?.showModal()}>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</button>}
+      {prep && newPage && <button type="button" className="btn btn--secondary lesson-topbar__homework" onClick={() => homeworkDialog.current?.showModal()}>{de ? 'Hausaufgaben vergeben' : uk ? 'Задати домашнє завдання' : 'Выдать домашку'}</button>}
       {newPage && <div className="lesson-topbar__generator" ref={generatorRef}><WorkbookGeneratorButton eventId={eventId} de={de} onReady={() => setWorkbooksKey(k => k + 1)}
         onStarted={() => setWorkbooksKey(k => k + 1)} /></div>}
       {newPage && <div className="workspace-heading-start" ref={startRef}>{startButton}</div>}
       {prep && newPage && <div className="workspace-more" ref={menuRef}>
-        <button type="button" className="teacher-more-btn" aria-label={de ? 'Weitere Aktionen' : 'Ещё действия'} title={de ? 'Mehr' : 'Ещё'}
+        <button type="button" className="teacher-more-btn" aria-label={de ? 'Weitere Aktionen' : uk ? 'Більше дій' : 'Ещё действия'} title={de ? 'Mehr' : uk ? 'Більше' : 'Ещё'}
           aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}>⋯</button>
         {menuOpen && <div className="workspace-more__menu" role="menu">
-          {phone && startButton && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); startRef.current?.querySelector<HTMLElement>('a, button')?.click(); }}>{de ? 'Unterricht starten' : 'Начать урок'}</button>}
-          {phone && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); generatorRef.current?.querySelector<HTMLButtonElement>('.workbook-generator > button')?.click(); }}>{de ? 'Arbeitshefte erstellen' : 'Сгенерировать тетради'}</button>}
-          {phone && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); homeworkDialog.current?.showModal(); }}>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</button>}
-          <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setAddPupilRequest(value => value + 1); }}>{de ? 'Schüler hinzufügen' : 'Добавить ученика'}</button>
-          <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setCardsRequest(value => value + 1); }}>{de ? 'Karten aufgeben' : 'Задать карточки'}</button>
-          <button type="button" role="menuitem" disabled={busy || !(prep.transcriptFilename || (prep.sonioxTranscriptText || prep.transcriptText || '').trim())} onClick={() => { setMenuOpen(false); openTranscript(); }}>{de ? 'Transkription der Stunde' : 'Транскрипция урока'}</button>
-          <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setReportEventId(eventId); }}>{de ? 'Dokument der vergangenen Stunde erstellen' : 'Создать документ пройденного урока'}</button>
-          <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); documentsDialog.current?.showModal(); }}>{de ? 'Alle Dokumente' : 'Все документы'}</button>
+          {phone && startButton && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); startRef.current?.querySelector<HTMLElement>('a, button')?.click(); }}>{de ? 'Unterricht starten' : uk ? 'Почати урок' : 'Начать урок'}</button>}
+          {phone && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); generatorRef.current?.querySelector<HTMLButtonElement>('.workbook-generator > button')?.click(); }}>{de ? 'Arbeitshefte erstellen' : uk ? 'Згенерувати зошити' : 'Сгенерировать тетради'}</button>}
+          {phone && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); homeworkDialog.current?.showModal(); }}>{de ? 'Hausaufgaben vergeben' : uk ? 'Задати домашнє завдання' : 'Выдать домашку'}</button>}
+          <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setAddPupilRequest(value => value + 1); }}>{de ? 'Schüler hinzufügen' : uk ? 'Додати учня' : 'Добавить ученика'}</button>
+          <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setCardsRequest(value => value + 1); }}>{de ? 'Karten aufgeben' : uk ? 'Задати картки' : 'Задать карточки'}</button>
+          <button type="button" role="menuitem" disabled={busy || !(prep.transcriptFilename || (prep.sonioxTranscriptText || prep.transcriptText || '').trim())} onClick={() => { setMenuOpen(false); openTranscript(); }}>{de ? 'Transkription der Stunde' : uk ? 'Транскрипція уроку' : 'Транскрипция урока'}</button>
+          <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setReportEventId(eventId); }}>{de ? 'Dokument der vergangenen Stunde erstellen' : uk ? 'Створити документ проведеного уроку' : 'Создать документ пройденного урока'}</button>
+          <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); documentsDialog.current?.showModal(); }}>{de ? 'Alle Dokumente' : uk ? 'Усі документи' : 'Все документы'}</button>
         </div>}
       </div>}
     </div>
     {error && <div role="alert" className="banner banner--error">{error}</div>}
     {notice && <div role="status" className="banner banner--success">{notice}</div>}
-    {!newPage && <section className="workspace-summary panel"><div><span>{de ? 'Teilnehmer' : 'Участники'}</span><strong>{lesson?.groupName || lesson?.studentName || (de ? 'Probestunde' : 'Пробный урок')}</strong></div><div><span>{de ? 'Format' : 'Формат'}</span><strong>{de ? 'Online' : 'Онлайн'} · {minutes} {de ? 'Minuten' : 'минут'}</strong></div>
+    {!newPage && <section className="workspace-summary panel"><div><span>{de ? 'Teilnehmer' : uk ? 'Учасники' : 'Участники'}</span><strong>{lesson?.groupName || lesson?.studentName || (de ? 'Probestunde' : uk ? 'Пробний урок' : 'Пробный урок')}</strong></div><div><span>{de ? 'Format' : uk ? 'Формат' : 'Формат'}</span><strong>{de ? 'Online' : uk ? 'Онлайн' : 'Онлайн'} · {minutes} {de ? 'Minuten' : uk ? 'хвилин' : 'минут'}</strong></div>
       {startButton}
     </section>}
     {lesson && !substitution && !lesson.groupId && (!lesson.studentId || previousTrialInvite) && <TrialInvitationPanel eventId={eventId} de={de} />}
-    {prep && newPage && <section className="workspace-stats" aria-label={de ? 'Statistik der Schüler' : 'Статистика учеников'}>
+    {prep && newPage && <section className="workspace-stats" aria-label={de ? 'Statistik der Schüler' : uk ? 'Статистика учнів' : 'Статистика учеников'}>
       <LessonHomeworkStats eventId={eventId} de={de} month={lesson ? berlinDay(lesson.startsAt).slice(0, 7) : undefined} below={columnsFor}
         pupilSlot={pupilSlot}>
         <PostLessonHomeworkStatus eventId={eventId} de={de} />
       </LessonHomeworkStats>
     </section>}
     {prep && !newPage && columnsFor(null)}
-    {substitution && prep && <WorkspaceCard title={de?'Unterrichtshistorie':'История уроков учеников'} symbol="transcript">
+    {substitution && prep && <WorkspaceCard title={de?'Unterrichtshistorie':uk?'Історія уроків учнів':'История уроков учеников'} symbol="transcript">
       {substitution.pupils.map(pupil=><SubstitutionPupilHistory key={pupil.studentId} pupil={pupil} de={de}/>)}
     </WorkspaceCard>}
     {reportEventId === eventId && <CompletedLessonReportDialog key={eventId} eventId={eventId} existingClassId={substitution?.classId} title={lesson?.title || ''} de={de} onClose={()=>setReportEventId(null)} />}
-    <dialog className="workspace-homework-dialog" ref={documentsDialog}><div className="workspace-dialog-heading"><h2>{de?'Alle Dokumente':'Все документы'}</h2><button type="button" className="teacher-icon-button" aria-label={de?'Schließen':'Закрыть'} onClick={()=>documentsDialog.current?.close()}>×</button></div><div className="workspace-document-list">{documents.length ? documents.map(doc=><button type="button" className="workspace-document" key={doc.id} onClick={()=>openCompleted(doc.id)}>{doc.filename} ↗</button>) : <p className="muted">{de?'Das Dokument wird nach dem Unterricht hinzugefügt.':'Документ добавится после урока.'}</p>}</div></dialog>
-    <dialog className="workspace-homework-dialog" ref={homeworkDialog}><div className="workspace-dialog-heading"><h2>{de ? 'Hausaufgaben vergeben' : 'Выдать домашку'}</h2><button type="button" className="teacher-icon-button" aria-label={de ? 'Schließen' : 'Закрыть'} onClick={() => homeworkDialog.current?.close()}>×</button></div><LessonHomeworkSeriesPanel lesson={lesson} substitution={Boolean(substitution)} onAssign={(startDate, days, files) => lessonPreparationApi.assignHomeworkSeries(eventId, startDate, days, files)} /></dialog>
+    <dialog className="workspace-homework-dialog" ref={documentsDialog}><div className="workspace-dialog-heading"><h2>{de?'Alle Dokumente':uk?'Усі документи':'Все документы'}</h2><button type="button" className="teacher-icon-button" aria-label={de?'Schließen':uk?'Закрити':'Закрыть'} onClick={()=>documentsDialog.current?.close()}>×</button></div><div className="workspace-document-list">{documents.length ? documents.map(doc=><button type="button" className="workspace-document" key={doc.id} onClick={()=>openCompleted(doc.id)}>{doc.filename} ↗</button>) : <p className="muted">{de?'Das Dokument wird nach dem Unterricht hinzugefügt.':uk?'Документ з\'явиться після уроку.':'Документ добавится после урока.'}</p>}</div></dialog>
+    <dialog className="workspace-homework-dialog" ref={homeworkDialog}><div className="workspace-dialog-heading"><h2>{de ? 'Hausaufgaben vergeben' : uk ? 'Задати домашнє завдання' : 'Выдать домашку'}</h2><button type="button" className="teacher-icon-button" aria-label={de ? 'Schließen' : uk ? 'Закрити' : 'Закрыть'} onClick={() => homeworkDialog.current?.close()}>×</button></div><LessonHomeworkSeriesPanel lesson={lesson} substitution={Boolean(substitution)} onAssign={(startDate, days, files) => lessonPreparationApi.assignHomeworkSeries(eventId, startDate, days, files)} /></dialog>
   </div>;
 }
 /** Calendar day in Berlin as YYYY-MM-DD, comparable as text. */

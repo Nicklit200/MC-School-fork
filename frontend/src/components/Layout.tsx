@@ -106,29 +106,29 @@ export function Layout({ children }: { children: ReactNode }) {
         { to: '/today', label: 'nav.today' },
         { to: '/my-cards', label: 'nav.myCards' },
         ...(onlineClassesAvailable ? [{ to: '/online-classes', label: 'nav.onlineClasses' }] : []),
-        { to: '/student/lessons', label: language === 'DE' ? 'Mein Unterricht' : 'Мои уроки' },
+        { to: '/student/lessons', label: language === 'DE' ? 'Mein Unterricht' : language === 'UK' ? 'Мої уроки' : 'Мои уроки' },
         { to: '/settings', label: 'nav.settings' },
       ]
     : isParent
       ? [
-          { to: '/parent', label: language === 'DE' ? 'Mein Kind' : 'Мой ребёнок' },
-          { to: '/parent/settings', label: language === 'DE' ? 'Einstellungen' : 'Настройки' },
+          { to: '/parent', label: language === 'DE' ? 'Mein Kind' : language === 'UK' ? 'Моя дитина' : 'Мой ребёнок' },
+          { to: '/parent/settings', label: language === 'DE' ? 'Einstellungen' : language === 'UK' ? 'Налаштування' : 'Настройки' },
         ]
       : isAdmin
         ? [
-            { to: '/teachers', label: language === 'DE' ? 'Lehrer' : 'Учителя' },
-            { to: '/admin/accounts', label: language === 'DE' ? 'Konten' : 'Ученики и родители' },
-            { to: '/admin/learning-time', label: language === 'DE' ? 'Lernzeit' : 'Время обучения' },
-            { to: '/admin/kolyn-usage', label: language === 'DE' ? 'Kolyn-Statistik' : 'Статистика Kolyn' },
-            { to: '/admin/lessons', label: language === 'DE' ? 'Unterricht' : 'Уроки школы' },
-            { to: '/admin/trial-lessons', label: language === 'DE' ? 'Probestunden' : 'Пробные уроки' },
-            { to: '/admin/leads', label: language === 'DE' ? 'Anfragen' : 'Заявки' },
-            { to: '/admin/site-visits', label: language === 'DE' ? 'Besuche' : 'Попытки посетителей' },
+            { to: '/teachers', label: language === 'DE' ? 'Lehrer' : language === 'UK' ? 'Вчителі' : 'Учителя' },
+            { to: '/admin/accounts', label: language === 'DE' ? 'Konten' : language === 'UK' ? 'Учні та батьки' : 'Ученики и родители' },
+            { to: '/admin/learning-time', label: language === 'DE' ? 'Lernzeit' : language === 'UK' ? 'Час навчання' : 'Время обучения' },
+            { to: '/admin/kolyn-usage', label: language === 'DE' ? 'Kolyn-Statistik' : language === 'UK' ? 'Статистика Kolyn' : 'Статистика Kolyn' },
+            { to: '/admin/lessons', label: language === 'DE' ? 'Unterricht' : language === 'UK' ? 'Уроки школи' : 'Уроки школы' },
+            { to: '/admin/trial-lessons', label: language === 'DE' ? 'Probestunden' : language === 'UK' ? 'Пробні уроки' : 'Пробные уроки' },
+            { to: '/admin/leads', label: language === 'DE' ? 'Anfragen' : language === 'UK' ? 'Заявки' : 'Заявки' },
+            { to: '/admin/site-visits', label: language === 'DE' ? 'Besuche' : language === 'UK' ? 'Спроби відвідувачів' : 'Попытки посетителей' },
             { to: '/admin/stories', label: 'Шаблоны Stories' },
-            { to: '/admin/prompts', label: language === 'DE' ? 'Prompts' : 'Промты школы' },
-            { to: '/admin/help', label: language === 'DE' ? 'Hilfe verwalten' : 'База знаний' },
-            { to: '/skills', label: language === 'DE' ? 'Kompetenzen' : 'Навыки' },
-            ...(ownerWorkbookAccess ? [{ to: '/admin/workbook-studio', label: language === 'DE' ? 'Arbeitsheft-Editor' : 'Редактор тетрадей' }] : []),
+            { to: '/admin/prompts', label: language === 'DE' ? 'Prompts' : language === 'UK' ? 'Промпти школи' : 'Промты школы' },
+            { to: '/admin/help', label: language === 'DE' ? 'Hilfe verwalten' : language === 'UK' ? 'База знань' : 'База знаний' },
+            { to: '/skills', label: language === 'DE' ? 'Kompetenzen' : language === 'UK' ? 'Навички' : 'Навыки' },
+            ...(ownerWorkbookAccess ? [{ to: '/admin/workbook-studio', label: language === 'DE' ? 'Arbeitsheft-Editor' : language === 'UK' ? 'Редактор зошитів' : 'Редактор тетрадей' }] : []),
             { to: '/admin/settings', label: 'nav.settings' },
           ]
         : [{ to: '/teachers', label: 'nav.teachers' }];
@@ -157,7 +157,7 @@ export function Layout({ children }: { children: ReactNode }) {
           ))}
           {isStudent && (
             <NavLink to="/student/homeworks" end className="topbar__link">
-              {language === 'DE' ? 'Hausaufgaben' : 'Домашка'}
+              {language === 'DE' ? 'Hausaufgaben' : language === 'UK' ? 'Домашнє завдання' : 'Домашка'}
             </NavLink>
           )}
         </nav>

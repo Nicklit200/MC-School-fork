@@ -14,9 +14,10 @@ export function PupilsGroupsTabs() {
   const user = useOptionalUser();
   if (!canPreviewBoard(user?.id)) return null;
   const de = language === 'DE';
-  return <nav className="pupils-groups-tabs" aria-label={de ? 'Schüler, Gruppen und Eltern' : 'Ученики, группы и родители'}>
-    <NavLink to="/students" end>{de ? 'Schüler' : 'Ученики'}</NavLink>
-    <NavLink to="/groups" end>{de ? 'Gruppen' : 'Группы'}</NavLink>
-    <NavLink to="/parents" end>{de ? 'Eltern' : 'Родители'}</NavLink>
+  const uk = language === 'UK';
+  return <nav className="pupils-groups-tabs" aria-label={de ? 'Schüler, Gruppen und Eltern' : uk ? 'Учні, групи та батьки' : 'Ученики, группы и родители'}>
+    <NavLink to="/students" end>{de ? 'Schüler' : uk ? 'Учні' : 'Ученики'}</NavLink>
+    <NavLink to="/groups" end>{de ? 'Gruppen' : uk ? 'Групи' : 'Группы'}</NavLink>
+    <NavLink to="/parents" end>{de ? 'Eltern' : uk ? 'Батьки' : 'Родители'}</NavLink>
   </nav>;
 }

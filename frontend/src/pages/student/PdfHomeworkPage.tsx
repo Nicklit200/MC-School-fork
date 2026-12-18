@@ -129,7 +129,7 @@ export function PdfHomeworkPage({ onSubmitted }: { onSubmitted?: () => void } = 
 
   async function submitHomework() {
     if (!homework?.hasWorksheet || homework.submitted) return;
-    if (!window.confirm(language === 'DE' ? 'Hausaufgabe jetzt abgeben?' : 'Сдать домашнюю работу сейчас?')) return;
+    if (!window.confirm(language === 'DE' ? 'Hausaufgabe jetzt abgeben?' : language === 'UK' ? 'Здати домашнє завдання зараз?' : 'Сдать домашнюю работу сейчас?')) return;
     setBusy(true);
     setError(null);
     setMessage(null);
@@ -147,7 +147,7 @@ export function PdfHomeworkPage({ onSubmitted }: { onSubmitted?: () => void } = 
       const updated = (await api.study.homeworks()).find((item) => item.id === homeworkId) ?? null;
       setHomework(updated);
       onSubmitted?.();
-      setMessage(language === 'DE' ? 'Hausaufgabe wurde abgegeben.' : 'Домашняя работа сдана.');
+      setMessage(language === 'DE' ? 'Hausaufgabe wurde abgegeben.' : language === 'UK' ? 'Домашнє завдання здано.' : 'Домашняя работа сдана.');
     } catch (e) {
       setError(toErrorMessage(e, t));
     } finally {
@@ -188,7 +188,7 @@ export function PdfHomeworkPage({ onSubmitted }: { onSubmitted?: () => void } = 
       <div>
         <Link to={`/student/homeworks/${homeworkId}`} className="muted">← {t('common.back')}</Link>
         <div className="panel" style={{ marginTop: 16 }}>
-          {language === 'DE' ? 'Für diese Hausaufgabe wurde noch kein PDF hochgeladen.' : 'Для этой домашки PDF пока не загружен.'}
+          {language === 'DE' ? 'Für diese Hausaufgabe wurde noch kein PDF hochgeladen.' : language === 'UK' ? 'Для цієї домашки PDF ще не завантажено.' : 'Для этой домашки PDF пока не загружен.'}
         </div>
       </div>
     );
@@ -204,16 +204,16 @@ export function PdfHomeworkPage({ onSubmitted }: { onSubmitted?: () => void } = 
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div style={{ minWidth: 0 }}>
           <Link to={`/student/homeworks/${homeworkId}`} className="muted">← {t('common.back')}</Link>
-          <h1 style={{ margin: '8px 0 2px' }}>{language === 'DE' ? 'Hausaufgabe' : 'Домашка'}</h1>
+          <h1 style={{ margin: '8px 0 2px' }}>{language === 'DE' ? 'Hausaufgabe' : language === 'UK' ? 'Домашка' : 'Домашка'}</h1>
           <div className="muted" style={{ overflowWrap: 'anywhere' }}>{homework.worksheetFilename}</div>
         </div>
         <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <button type="button" className="btn btn--secondary" onClick={() => void downloadWorksheet()} disabled={downloading}>
             {downloading
-              ? (language === 'DE' ? 'PDF wird geladen…' : 'Скачиваем PDF…')
-              : (language === 'DE' ? '↓ PDF herunterladen' : '↓ Скачать PDF')}
+              ? (language === 'DE' ? 'PDF wird geladen…' : language === 'UK' ? 'Завантажуємо PDF…' : 'Скачиваем PDF…')
+              : (language === 'DE' ? '↓ PDF herunterladen' : language === 'UK' ? '↓ Завантажити PDF' : '↓ Скачать PDF')}
           </button>
-          {homework.submitted && <span className="pill pill--learned">{language === 'DE' ? 'Abgegeben' : 'Сдано'}</span>}
+          {homework.submitted && <span className="pill pill--learned">{language === 'DE' ? 'Abgegeben' : language === 'UK' ? 'Здано' : 'Сдано'}</span>}
         </div>
       </div>
 
@@ -221,14 +221,14 @@ export function PdfHomeworkPage({ onSubmitted }: { onSubmitted?: () => void } = 
       {message && <div className="banner banner--success">{message}</div>}
       {submittedText && (
         <div className="banner banner--info">
-          {language === 'DE' ? 'Abgegeben:' : 'Сдано:'} {submittedText}. {language === 'DE' ? 'Die abgegebene Version ist schreibgeschützt.' : 'Сданная версия доступна только для просмотра.'}
+          {language === 'DE' ? 'Abgegeben:' : language === 'UK' ? 'Здано:' : 'Сдано:'} {submittedText}. {language === 'DE' ? 'Die abgegebene Version ist schreibgeschützt.' : language === 'UK' ? 'Здана версія доступна лише для перегляду.' : 'Сданная версия доступна только для просмотра.'}
         </div>
       )}
 
       <div className="pdf-homework-toolbar">
         {!homework.submitted && <BoardToolbar
-          ariaLabel={language === 'DE' ? 'Werkzeuge' : 'Инструменты'}
-          clearLabel={language === 'DE' ? 'Seite leeren' : 'Очистить страницу'}
+          ariaLabel={language === 'DE' ? 'Werkzeuge' : language === 'UK' ? 'Інструменти' : 'Инструменты'}
+          clearLabel={language === 'DE' ? 'Seite leeren' : language === 'UK' ? 'Очистити сторінку' : 'Очистить страницу'}
           colorPopoverClassName="pdf-homework-color-popover"
           availableTools={HOMEWORK_TOOLS} eraserModes={['partial']}
           tool={boardTool}
@@ -244,25 +244,25 @@ export function PdfHomeworkPage({ onSubmitted }: { onSubmitted?: () => void } = 
           onClearMine={() => pageControls.current[pageIndex]?.clear()}
         />}
         <div className="pdf-homework-navigation">
-          <div className="pdf-homework-toolbar-island" role="group" aria-label={language === 'DE' ? 'Seitennavigation' : 'Навигация по страницам'}>
+          <div className="pdf-homework-toolbar-island" role="group" aria-label={language === 'DE' ? 'Seitennavigation' : language === 'UK' ? 'Навігація сторінками' : 'Навигация по страницам'}>
             <button type="button" disabled={pageIndex === 0} onClick={() => scrollToPage(pageIndex - 1)}
-              aria-label={language === 'DE' ? 'Vorherige Seite' : 'Предыдущая страница'} title={language === 'DE' ? 'Vorherige Seite' : 'Предыдущая страница'}>↑</button>
-            <output aria-live="polite" aria-label={language === 'DE' ? 'Aktuelle Seite' : 'Текущая страница'}>{pageIndex + 1} / {pageCount}</output>
+              aria-label={language === 'DE' ? 'Vorherige Seite' : language === 'UK' ? 'Попередня сторінка' : 'Предыдущая страница'} title={language === 'DE' ? 'Vorherige Seite' : language === 'UK' ? 'Попередня сторінка' : 'Предыдущая страница'}>↑</button>
+            <output aria-live="polite" aria-label={language === 'DE' ? 'Aktuelle Seite' : language === 'UK' ? 'Поточна сторінка' : 'Текущая страница'}>{pageIndex + 1} / {pageCount}</output>
             <button type="button" disabled={pageIndex >= pageCount - 1} onClick={() => scrollToPage(pageIndex + 1)}
-              aria-label={language === 'DE' ? 'Nächste Seite' : 'Следующая страница'} title={language === 'DE' ? 'Nächste Seite' : 'Следующая страница'}>↓</button>
+              aria-label={language === 'DE' ? 'Nächste Seite' : language === 'UK' ? 'Наступна сторінка' : 'Следующая страница'} title={language === 'DE' ? 'Nächste Seite' : language === 'UK' ? 'Наступна сторінка' : 'Следующая страница'}>↓</button>
           </div>
-          <div className="pdf-homework-toolbar-island" role="group" aria-label={language === 'DE' ? 'Dokumentzoom' : 'Масштаб документа'}>
+          <div className="pdf-homework-toolbar-island" role="group" aria-label={language === 'DE' ? 'Dokumentzoom' : language === 'UK' ? 'Масштаб документа' : 'Масштаб документа'}>
             <button type="button" onClick={() => setDesktopZoom(value => Math.max(60, value - 20))} disabled={desktopZoom <= 60}
-              aria-label={language === 'DE' ? 'Verkleinern' : 'Уменьшить'}>−</button>
+              aria-label={language === 'DE' ? 'Verkleinern' : language === 'UK' ? 'Зменшити' : 'Уменьшить'}>−</button>
             <button type="button" className="pdf-homework-zoom-value" onClick={() => setDesktopZoom(100)}
-              aria-label={language === 'DE' ? 'Originalgröße' : 'Исходный масштаб'}>{desktopZoom}%</button>
+              aria-label={language === 'DE' ? 'Originalgröße' : language === 'UK' ? 'Початковий масштаб' : 'Исходный масштаб'}>{desktopZoom}%</button>
             <button type="button" onClick={() => setDesktopZoom(value => Math.min(200, value + 20))} disabled={desktopZoom >= 200}
-              aria-label={language === 'DE' ? 'Vergrößern' : 'Увеличить'}>+</button>
+              aria-label={language === 'DE' ? 'Vergrößern' : language === 'UK' ? 'Збільшити' : 'Увеличить'}>+</button>
           </div>
         </div>
       </div>
 
-      <div className="pdf-homework-pages" aria-label={language === 'DE' ? 'PDF-Seiten' : 'Страницы PDF'}>
+      <div className="pdf-homework-pages" aria-label={language === 'DE' ? 'PDF-Seiten' : language === 'UK' ? 'Сторінки PDF' : 'Страницы PDF'}>
         {Array.from({ length: pageCount }, (_, index) => (
           <WorksheetPage key={`${homeworkId}:${index}:${homework.submitted ? 'submitted' : 'draft'}`}
             homeworkId={homeworkId} pageIndex={index} pageCount={pageCount}
@@ -272,7 +272,7 @@ export function PdfHomeworkPage({ onSubmitted }: { onSubmitted?: () => void } = 
             {(pageUrl) => homework.submitted ? (
               <div className="pdf-homework-sheet-scroll">
                 <div style={{ width: documentWidth, margin: '0 auto', background: '#fff' }}>
-                  <img src={pageUrl} alt={`${language === 'DE' ? 'Abgegebene PDF-Seite' : 'Сданная страница PDF'} ${index + 1}`} style={{ display: 'block', width: '100%', height: 'auto' }} />
+                  <img src={pageUrl} alt={`${language === 'DE' ? 'Abgegebene PDF-Seite' : language === 'UK' ? 'Здана сторінка PDF' : 'Сданная страница PDF'} ${index + 1}`} style={{ display: 'block', width: '100%', height: 'auto' }} />
                 </div>
               </div>
             ) : (
@@ -298,12 +298,12 @@ export function PdfHomeworkPage({ onSubmitted }: { onSubmitted?: () => void } = 
       {!homework.submitted && (
         <div className="panel" style={{ marginTop: 12 }}>
           <button className="btn btn--block" type="button" onClick={submitHomework} disabled={busy}>
-            {busy ? (language === 'DE' ? 'Wird abgegeben…' : 'Сохраняем…') : (language === 'DE' ? 'Hausaufgabe abgeben' : 'Сдать домашку')}
+            {busy ? (language === 'DE' ? 'Wird abgegeben…' : language === 'UK' ? 'Зберігаємо…' : 'Сохраняем…') : (language === 'DE' ? 'Hausaufgabe abgeben' : language === 'UK' ? 'Здати домашку' : 'Сдать домашку')}
           </button>
           <p className="muted" style={{ marginBottom: 0, fontSize: 13 }}>
             {language === 'DE'
               ? 'Alle Seiten stehen untereinander. Mit dem Finger scrollst du, mit dem Stift schreibst du. Für ältere Android-Stifte kannst du Einfinger-Schreiben aktivieren.'
-              : 'Все страницы идут друг за другом. Пальцем листай документ, стилусом пиши. Для старых Android-стилусов можно включить рисование пальцем.'}
+              : language === 'UK' ? 'Усі сторінки йдуть одна за одною. Пальцем гортай документ, стилусом пиши. Для старих Android-стилусів можна увімкнути малювання пальцем.' : 'Все страницы идут друг за другом. Пальцем листай документ, стилусом пиши. Для старых Android-стилусов можно включить рисование пальцем.'}
           </p>
         </div>
       )}
@@ -357,7 +357,7 @@ function WorksheetPage({ homeworkId, pageIndex, pageCount, active, language, loa
     return () => { cancelled = true; };
   }, [homeworkId, pageIndex, requested, attempt, t]);
 
-  const label = `${language === 'DE' ? 'Seite' : 'Страница'} ${pageIndex + 1}`;
+  const label = `${language === 'DE' ? 'Seite' : language === 'UK' ? 'Сторінка' : 'Страница'} ${pageIndex + 1}`;
   return (
     <section className="pdf-homework-sheet" aria-label={label} data-page-index={pageIndex}
       ref={(target) => { element.current = target; elementRef(target); }}
@@ -368,7 +368,7 @@ function WorksheetPage({ homeworkId, pageIndex, pageCount, active, language, loa
           {error ? <div className="banner banner--error" role="alert">
             <p>{error}</p>
             <button type="button" onClick={() => setAttempt((value) => value + 1)}>
-              {language === 'DE' ? 'Seite erneut laden' : 'Загрузить страницу ещё раз'}
+              {language === 'DE' ? 'Seite erneut laden' : language === 'UK' ? 'Завантажити сторінку ще раз' : 'Загрузить страницу ещё раз'}
             </button>
           </div> : <span>{loadingText}</span>}
         </div>
@@ -868,7 +868,7 @@ function WorksheetCanvas({ pageUrl, initialDrawing, tool, touchDrawingEnabled, p
           <img
             ref={imageRef}
             src={pageUrl}
-            alt={`${language === 'DE' ? 'PDF-Seite' : 'Страница PDF'} ${pageIndex + 1}`}
+            alt={`${language === 'DE' ? 'PDF-Seite' : language === 'UK' ? 'Сторінка PDF' : 'Страница PDF'} ${pageIndex + 1}`}
             onLoad={setupCanvas}
             style={{ display: 'block', width: '100%', height: 'auto', userSelect: 'none', WebkitUserSelect: 'none' }}
             draggable={false}
@@ -880,7 +880,7 @@ function WorksheetCanvas({ pageUrl, initialDrawing, tool, touchDrawingEnabled, p
           <canvas
             ref={previewCanvasRef}
             data-testid={`homework-ink-${pageIndex}`}
-            aria-label={`${language === 'DE' ? 'Schreibfläche Seite' : 'Поле для записей, страница'} ${pageIndex + 1}`}
+            aria-label={`${language === 'DE' ? 'Schreibfläche Seite' : language === 'UK' ? 'Поле для записів, сторінка' : 'Поле для записей, страница'} ${pageIndex + 1}`}
             onPointerDown={(event) => { if (!universalInputRef.current) start(event); }}
             onPointerMove={(event) => { if (!universalInputRef.current) move(event); }}
             onPointerUp={(event) => { if (!universalInputRef.current) finish(event); }}

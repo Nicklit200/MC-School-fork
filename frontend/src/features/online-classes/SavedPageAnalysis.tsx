@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import type { ManualPageCheckSummary } from './useAutomaticPageAnalysis';
 import { kolinApi, type KolinPageAnalysisResult, type KolinPageSolution } from '../../api/kolin';
 import { KolinRichText } from './KolinRichText';
+import { useI18n } from '../../i18n/I18nContext';
 import './kolin-panel.css';
+
+/** Ukrainian UI flag; false outside an I18nProvider (isolated component tests). */
+function useIsUkrainian(): boolean {
+  try { return useI18n().language === 'UK'; } catch { return false; }
+}
 
 type AnalysisState = { results?: KolinPageAnalysisResult[]; failed?: boolean };
 
@@ -77,6 +83,7 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, 
   solutionOnly?: boolean;
   ownerScrollPilot?: boolean;
 }) {
+  const uk = useIsUkrainian();
   const flight = useRef(false);
   const reviewScroll = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -97,11 +104,11 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, 
     setMessage('');
     try {
       const result = await onCheck();
-      setMessage(result.failed ? (de ? 'Prüfung fehlgeschlagen' : 'Не удалось проверить лист')
-        : result.checked ? (de ? 'Seite geprüft' : 'Лист проверен')
-        : result.skipped ? (de ? 'Seite geändert oder bereits in Prüfung' : 'Лист изменился или уже проверяется')
-        : (de ? 'Keine neuen Schülereinträge' : 'Нет новых записей для проверки'));
-    } catch { setMessage(de ? 'Prüfung fehlgeschlagen' : 'Не удалось проверить лист'); }
+      setMessage(result.failed ? (de ? 'Prüfung fehlgeschlagen' : uk ? 'Не вдалося перевірити аркуш' : 'Не удалось проверить лист')
+        : result.checked ? (de ? 'Seite geprüft' : uk ? 'Аркуш перевірено' : 'Лист проверен')
+        : result.skipped ? (de ? 'Seite geändert oder bereits in Prüfung' : uk ? 'Аркуш змінився або вже перевіряється' : 'Лист изменился или уже проверяется')
+        : (de ? 'Keine neuen Schülereinträge' : uk ? 'Немає нових записів для перевірки' : 'Нет новых записей для проверки'));
+    } catch { setMessage(de ? 'Prüfung fehlgeschlagen' : uk ? 'Не вдалося перевірити аркуш' : 'Не удалось проверить лист'); }
     finally { flight.current = false; setChecking(false); }
   }
   const pageRows = (current?.results ?? []).filter(result => result.pageNumber === pageNumber)
@@ -110,29 +117,29 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, 
   const row = pageRows.find(result => result.state === 'READY' && Boolean(result.text));
   const newerAttempt = latest && latest.id !== row?.id ? latest : undefined;
   const status = current?.failed
-    ? (de ? 'Verbindung unterbrochen - gespeicherte Prüfung bleibt erhalten' : 'Нет связи - сохранённая проверка сохранена')
+    ? (de ? 'Verbindung unterbrochen - gespeicherte Prüfung bleibt erhalten' : uk ? 'Немає зв\'язку - збережену перевірку збережено' : 'Нет связи - сохранённая проверка сохранена')
     : newerAttempt?.state === 'RUNNING'
-      ? (de ? 'Neue Version wird geprüft - letzte Prüfung bleibt gespeichert' : 'Проверяется новая версия - предыдущая проверка сохранена')
+      ? (de ? 'Neue Version wird geprüft - letzte Prüfung bleibt gespeichert' : uk ? 'Перевіряється нова версія - попередню перевірку збережено' : 'Проверяется новая версия - предыдущая проверка сохранена')
       : newerAttempt?.state === 'FAILED'
-        ? (de ? 'Neue Prüfung fehlgeschlagen - letzte Prüfung bleibt gespeichert' : 'Новая проверка не удалась - предыдущая проверка сохранена')
+        ? (de ? 'Neue Prüfung fehlgeschlagen - letzte Prüfung bleibt gespeichert' : uk ? 'Нова перевірка не вдалася - попередню перевірку збережено' : 'Новая проверка не удалась - предыдущая проверка сохранена')
         : row?.isCurrent === false
-          ? (de ? 'Letzte abgeschlossene Prüfung - Seite wurde inzwischen geändert' : 'Последняя завершённая проверка - после неё страница изменялась')
+          ? (de ? 'Letzte abgeschlossene Prüfung - Seite wurde inzwischen geändert' : uk ? 'Остання завершена перевірка - після неї сторінка змінювалася' : 'Последняя завершённая проверка - после неё страница изменялась')
           : row
-            ? (de ? 'Gespeicherte Prüfung' : 'Сохранённая проверка')
+            ? (de ? 'Gespeicherte Prüfung' : uk ? 'Збережена перевірка' : 'Сохранённая проверка')
             : latest?.state === 'RUNNING'
-              ? (de ? 'Wird geprüft…' : 'Проверяется…')
+              ? (de ? 'Wird geprüft…' : uk ? 'Перевіряється…' : 'Проверяется…')
               : latest?.state === 'FAILED'
-                ? (de ? 'Prüfung fehlgeschlagen' : 'Не удалось проверить')
-                : de ? 'Noch nicht geprüft' : 'Ещё не проверено';
+                ? (de ? 'Prüfung fehlgeschlagen' : uk ? 'Не вдалося перевірити' : 'Не удалось проверить')
+                : de ? 'Noch nicht geprüft' : uk ? 'Ще не перевірено' : 'Ещё не проверено';
   const content = row?.text
       ? <div className="kolin-saved-page__content">
-          {row.isCurrent === false && <small>{de ? 'Historischer Stand - neue Schülerantworten sind noch nicht geprüft.' : 'Предыдущая версия - новые записи ученика ещё не проверены.'}</small>}
+          {row.isCurrent === false && <small>{de ? 'Historischer Stand - neue Schülerantworten sind noch nicht geprüft.' : uk ? 'Попередня версія - нові записи учня ще не перевірено.' : 'Предыдущая версия - новые записи ученика ещё не проверены.'}</small>}
           <KolinRichText text={row.text} />
-          {row.finishedAt && <small>{new Date(row.finishedAt).toLocaleTimeString(de ? 'de-DE' : 'ru-RU', { hour: '2-digit', minute: '2-digit' })}</small>}
+          {row.finishedAt && <small>{new Date(row.finishedAt).toLocaleTimeString(de ? 'de-DE' : uk ? 'uk-UA' : 'ru-RU', { hour: '2-digit', minute: '2-digit' })}</small>}
         </div>
       : solution ? null
       : <p>{de ? 'Noch keine abgeschlossene Prüfung für diese Seite. Fehlende Analyse bedeutet nicht fehlerfrei.'
-        : 'Для этой страницы ещё нет завершённой проверки. Отсутствие результата не означает, что ошибок нет.'}</p>;
+        : uk ? 'Для цієї сторінки ще немає завершеної перевірки. Відсутність результату не означає, що помилок немає.' : 'Для этой страницы ещё нет завершённой проверки. Отсутствие результата не означает, что ошибок нет.'}</p>;
   // Keep the solution node and its open state in the owner-only pilot.
   const [solutionOpen, setSolutionOpen] = useState<boolean | null>(null);
   const solutionBlock = solution
@@ -140,26 +147,26 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, 
         open={ownerScrollPilot ? solutionOpen ?? !row?.text : !row?.text}
         onToggle={ownerScrollPilot ? event => setSolutionOpen(event.currentTarget.open) : undefined}
         key={ownerScrollPilot ? 'solution' : row?.text ? 'checked' : 'unchecked'}>
-        <summary>{de ? 'Lösungsweg' : 'Как решать'}</summary>
+        <summary>{de ? 'Lösungsweg' : uk ? 'Як розв\'язувати' : 'Как решать'}</summary>
         <div className="kolin-saved-page__content"><KolinRichText text={solution} /></div>
       </details>
     : null;
   if (inline) return <aside className={`kolin-saved-page kolin-saved-page--inline${solutionOnly ? ' kolin-saved-page--solution-only' : ''}`} data-review-page={pageNumber} tabIndex={ownerScrollPilot ? -1 : 0}
-    aria-label={solutionOnly ? (de ? `Lösungsweg · ${pageNumber}` : `Решение листа · ${pageNumber}`) : de ? `Seitenprüfung · ${pageNumber}` : `Проверка листа · ${pageNumber}`}>
-    <header><strong>{de ? 'Seite' : 'Лист'} {pageNumber}</strong>
+    aria-label={solutionOnly ? (de ? `Lösungsweg · ${pageNumber}` : uk ? `Розв'язок аркуша · ${pageNumber}` : `Решение листа · ${pageNumber}`) : de ? `Seitenprüfung · ${pageNumber}` : uk ? `Перевірка аркуша · ${pageNumber}` : `Проверка листа · ${pageNumber}`}>
+    <header><strong>{de ? 'Seite' : uk ? 'Аркуш' : 'Лист'} {pageNumber}</strong>
       {onCheck ? <button type="button" className="kolin-saved-page__check"
         style={{ border: '1px solid #e8884d', borderRadius: 7, background: '#3a312b', color: '#ffe3d1', padding: '4px 8px', minHeight: 32, cursor: 'pointer' }}
-        aria-label={de ? 'Seite ' + pageNumber + ' prüfen' : 'Проверить лист ' + pageNumber}
+        aria-label={de ? 'Seite ' + pageNumber + ' prüfen' : uk ? 'Перевірити аркуш ' + pageNumber : 'Проверить лист ' + pageNumber}
         aria-busy={checking} disabled={checking || checkDisabled || latest?.state === 'RUNNING'}
         onClick={() => { void runCheck(); }}>
-        {checking ? (de ? 'Prüft…' : 'Проверяется…') : (de ? 'Prüfen' : 'Проверить')}
+        {checking ? (de ? 'Prüft…' : uk ? 'Перевіряється…' : 'Проверяется…') : (de ? 'Prüfen' : uk ? 'Перевірити' : 'Проверить')}
       </button> : solutionOnly ? null : <span>Kolyn</span>}
     </header>
     {ownerScrollPilot ? <div ref={reviewScroll} className="kolin-saved-page__scroll-body"
-        tabIndex={0} role="region" aria-label={de ? `Lösungen · Seite ${pageNumber}` : `Решения · Лист ${pageNumber}`}>
+        tabIndex={0} role="region" aria-label={de ? `Lösungen · Seite ${pageNumber}` : uk ? `Розв'язки · Аркуш ${pageNumber}` : `Решения · Лист ${pageNumber}`}>
       {message && <div className="kolin-saved-page__status" role="status">{message}</div>}
       {solutionOnly ? null : <div className="kolin-saved-page__status" role="status">{status}</div>}
-      {solutionOnly ? (solution ? null : <p>{de ? 'Für diese Seite ist kein Lösungsweg gespeichert.' : 'Для этого листа решение не сохранено.'}</p>) : content}{solutionBlock}
+      {solutionOnly ? (solution ? null : <p>{de ? 'Für diese Seite ist kein Lösungsweg gespeichert.' : uk ? 'Для цього аркуша розв\'язок не збережено.' : 'Для этого листа решение не сохранено.'}</p>) : content}{solutionBlock}
     </div> : <>
       {message && <div className="kolin-saved-page__status" role="status">{message}</div>}
       <div className="kolin-saved-page__status" role="status">{status}</div>
@@ -167,7 +174,7 @@ export function PageAnalysisFeedback({ current, pageNumber, de, inline = false, 
     </>}
   </aside>;
   return <details className="kolin-saved-page">
-    <summary>{de ? 'Seite' : 'Лист'} {pageNumber} · <span role="status">{status}</span></summary>
+    <summary>{de ? 'Seite' : uk ? 'Аркуш' : 'Лист'} {pageNumber} · <span role="status">{status}</span></summary>
     {ownerScrollPilot || row?.text ? <>{content}{solutionBlock}</> : <>{solutionBlock}{content}</>}
   </details>;
 }

@@ -17,7 +17,7 @@ export function StudentProfilePage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { language } = useI18n();
-  const tr = (ru: string, de: string) => language === 'DE' ? de : ru;
+  const tr = (ru: string, de: string, uk: string) => language === 'DE' ? de : language === 'UK' ? uk : ru;
   const base = `/students/${studentId}`;
   // Lesson and homework figures replace the three cards on the owner's account while they are tried out.
   const lessonStats = canPreviewBoard(useOptionalUser()?.id);
@@ -71,7 +71,7 @@ export function StudentProfilePage() {
     try {
       const updated = await api.students.renameUsername(student.id, username);
       setStudent(current => current?.id === updated.id ? { ...current, username: updated.username } : current);
-      setUsernameMessage(tr('Новый логин: ', 'Neuer Login: ') + updated.username);
+      setUsernameMessage(tr('Новый логин: ', 'Neuer Login: ', 'Новий логін: ') + updated.username);
     } catch (e) {
       setUsernameError(studentUsernameError(e, language));
     } finally {
@@ -90,6 +90,7 @@ export function StudentProfilePage() {
         throw new Error(tr(
           'Сначала укажите класс ученика в учебном профиле.',
           'Bitte zuerst die Klassenstufe im Lernprofil angeben.',
+          'Спочатку вкажіть клас учня в навчальному профілі.',
         ));
       }
       const availableBoards = await request<Array<{ id: string; grade: number }>>('GET', '/skill-boards/catalog');
@@ -98,13 +99,14 @@ export function StudentProfilePage() {
         throw new Error(tr(
           'Для этого класса карта навыков пока не создана.',
           'Für diese Klassenstufe gibt es noch keine Kompetenzkarte.',
+          'Для цього класу карту навичок ще не створено.',
         ));
       }
       const issued = await request<{ token: string }>(
         'POST',
         `/skill-boards/${encodeURIComponent(board.id)}/students/${encodeURIComponent(student.id)}/parent-share`,
       );
-      if (!issued?.token) throw new Error(tr('Сервер не вернул ссылку.', 'Der Server hat keinen Link zurückgegeben.'));
+      if (!issued?.token) throw new Error(tr('Сервер не вернул ссылку.', 'Der Server hat keinen Link zurückgegeben.', 'Сервер не повернув посилання.'));
 
       // The root/hash URL works on hosts without SPA fallback and is restored
       // to /skill-progress#token=... by restorePublicSkillProgressRoute().
@@ -116,11 +118,13 @@ export function StudentProfilePage() {
         setParentShareStatus(tr(
           'Ссылка скопирована. Родитель может просматривать только навыки и историю этого ученика.',
           'Link kopiert. Eltern können nur die Kompetenzen und den Verlauf dieses Kindes ansehen.',
+          'Посилання скопійовано. Батьки можуть переглядати лише навички та історію цього учня.',
         ));
       } catch {
         setParentShareStatus(tr(
           'Ссылка создана. Выделите её в поле ниже и скопируйте вручную.',
           'Link erstellt. Bitte den Link im Feld unten markieren und manuell kopieren.',
+          'Посилання створено. Виділіть його в полі нижче й скопіюйте вручну.',
         ));
       }
     } catch (error) {
@@ -132,26 +136,26 @@ export function StudentProfilePage() {
 
   const pdfs = homeworks.filter(h => h.hasWorksheet).sort((a, b) => b.startDate.localeCompare(a.startDate));
   const next = lessons.filter(e => new Date(e.startsAt).getTime() > Date.now()).sort((a,b) => a.startsAt.localeCompare(b.startsAt))[0];
-  const tabs = [['', tr('Обзор', 'Übersicht')], ...(lessonStats ? [] : [['homeworks', tr('Уроки и домашка', 'Unterricht und Hausaufgaben')], ['cards', tr('Карточки', 'Karten')], ['month-plan', tr('План на месяц', 'Monatsplan')], ['drive', 'Google Drive']])];
+  const tabs = [['', tr('Обзор', 'Übersicht', 'Огляд')], ...(lessonStats ? [] : [['homeworks', tr('Уроки и домашка', 'Unterricht und Hausaufgaben', 'Уроки та домашнє завдання')], ['cards', tr('Карточки', 'Karten', 'Картки')], ['month-plan', tr('План на месяц', 'Monatsplan', 'План на місяць')], ['drive', 'Google Drive']])];
   // On the owner's overview the buttons sit in the overview's own top line, so the heading and tabs go.
   const oneLine = lessonStats && overview;
   const createHomework = <CreateHomeworkButton lessons={lessons} de={language === 'DE'} onDone={() => setRevision(n => n + 1)} />;
   const settingsToggle = <button className="btn btn--secondary student-settings-toggle" type="button" aria-expanded={settingsOpen}
-    aria-label={tr('Настройки ученика', 'Einstellungen des Schülers')} title={tr('Настройки ученика', 'Einstellungen des Schülers')}
+    aria-label={tr('Настройки ученика', 'Einstellungen des Schülers', 'Налаштування учня')} title={tr('Настройки ученика', 'Einstellungen des Schülers', 'Налаштування учня')}
     onClick={() => setSettingsOpen(open => !open)}>⋯</button>;
   const date = (value: string) => new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' }).format(new Date(value.length === 10 ? `${value}T12:00:00` : value));
   return <div className="group-detail-dashboard">
-    <Link className="group-detail-back" to="/students">← {tr('К ученикам', 'Schüler')}</Link>
-    {!oneLine && <div className="group-detail-heading">{lessonStats ? <span /> : <div><h1>{student?.fullName ?? tr('Ученик', 'Schüler')}</h1><p>{tr('Логин', 'Login')}: {student?.username ?? '—'} · {tr('Родитель', 'Elternteil')}: {student?.parentFullName ?? '—'}</p></div>}<div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+    <Link className="group-detail-back" to="/students">← {tr('К ученикам', 'Schüler', 'До учнів')}</Link>
+    {!oneLine && <div className="group-detail-heading">{lessonStats ? <span /> : <div><h1>{student?.fullName ?? tr('Ученик', 'Schüler', 'Учень')}</h1><p>{tr('Логин', 'Login', 'Логін')}: {student?.username ?? '—'} · {tr('Родитель', 'Elternteil', 'Батьки')}: {student?.parentFullName ?? '—'}</p></div>}<div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
       {!lessonStats && <>
-      <button className="btn btn--secondary" type="button" disabled={!student || loading || editingUsername} onClick={() => void renameUsername()}>{tr('Изменить логин', 'Login ändern')}</button>
+      <button className="btn btn--secondary" type="button" disabled={!student || loading || editingUsername} onClick={() => void renameUsername()}>{tr('Изменить логин', 'Login ändern', 'Змінити логін')}</button>
       <button className="btn" type="button" onClick={() => void copyParentProgressLink()} disabled={!student || sharingParentLink}>
-        {sharingParentLink ? tr('Создаём ссылку…', 'Link wird erstellt…') : tr('🔗 Скопировать ссылку для родителя', '🔗 Eltern-Link kopieren')}
+        {sharingParentLink ? tr('Создаём ссылку…', 'Link wird erstellt…', 'Створюємо посилання…') : tr('🔗 Скопировать ссылку для родителя', '🔗 Eltern-Link kopieren', '🔗 Скопіювати посилання для батьків')}
       </button>
       </>}
       {lessonStats
         ? createHomework
-        : <Link to={`${base}/homeworks`} className="btn btn--secondary">{tr('Календарь занятий', 'Unterrichtskalender')}</Link>}
+        : <Link to={`${base}/homeworks`} className="btn btn--secondary">{tr('Календарь занятий', 'Unterrichtskalender', 'Календар занять')}</Link>}
       {lessonStats && settingsToggle}
     </div></div>}
     {usernameMessage && <div className="banner banner--success" role="status">{usernameMessage}</div>}
@@ -161,53 +165,54 @@ export function StudentProfilePage() {
     {parentShareUrl && (
       <div className="panel" style={{ marginBottom: 14, padding: 14 }}>
         <label className="field" style={{ margin: 0 }}>
-          <span className="field__label">{tr('Родительская ссылка (только просмотр)', 'Eltern-Link (nur Leserechte)')}</span>
+          <span className="field__label">{tr('Родительская ссылка (только просмотр)', 'Eltern-Link (nur Leserechte)', 'Посилання для батьків (лише перегляд)')}</span>
           <input
             className="input"
             type="url"
             readOnly
             value={parentShareUrl}
             onFocus={(event) => event.currentTarget.select()}
-            aria-label={tr('Ссылка для просмотра прогресса', 'Link zum Lernfortschritt')}
+            aria-label={tr('Ссылка для просмотра прогресса', 'Link zum Lernfortschritt', 'Посилання для перегляду прогресу')}
           />
         </label>
         <p className="muted" style={{ margin: '8px 0 0', fontSize: 12 }}>
           {tr('Отправляйте только родителю. Любой, у кого есть ссылка, сможет увидеть прогресс ребёнка. При необходимости отзовите ссылку в разделе «Навыки».',
-              'Nur an die Eltern weitergeben. Wer den Link hat, kann den Fortschritt sehen. Den Link können Sie unter „Kompetenzen“ widerrufen.')}
+              'Nur an die Eltern weitergeben. Wer den Link hat, kann den Fortschritt sehen. Den Link können Sie unter „Kompetenzen“ widerrufen.',
+              'Надсилайте лише батькам. Будь-хто, у кого є посилання, зможе побачити прогрес дитини. За потреби відкличте посилання в розділі «Навички».')}
         </p>
       </div>
     )}
     {lessonStats && settingsOpen && student && <div className="student-settings-backdrop" onClick={() => setSettingsOpen(false)} />}
-    {lessonStats && settingsOpen && student && <section className="student-settings" role="dialog" aria-modal="true" aria-label={tr('Настройки ученика', 'Einstellungen des Schülers')}>
+    {lessonStats && settingsOpen && student && <section className="student-settings" role="dialog" aria-modal="true" aria-label={tr('Настройки ученика', 'Einstellungen des Schülers', 'Налаштування учня')}>
       <div className="student-settings__head">
-        <h2>{tr('Настройки ученика', 'Einstellungen des Schülers')}</h2>
-        <button className="btn btn--secondary" type="button" onClick={() => setSettingsOpen(false)}>{tr('Закрыть', 'Schließen')}</button>
+        <h2>{tr('Настройки ученика', 'Einstellungen des Schülers', 'Налаштування учня')}</h2>
+        <button className="btn btn--secondary" type="button" onClick={() => setSettingsOpen(false)}>{tr('Закрыть', 'Schließen', 'Закрити')}</button>
       </div>
       <div className="student-settings__actions">
-      <button className="btn btn--secondary" type="button" disabled={!student || loading || editingUsername} onClick={() => void renameUsername()}>{tr('Изменить логин', 'Login ändern')}</button>
+      <button className="btn btn--secondary" type="button" disabled={!student || loading || editingUsername} onClick={() => void renameUsername()}>{tr('Изменить логин', 'Login ändern', 'Змінити логін')}</button>
       <button className="btn" type="button" onClick={() => void copyParentProgressLink()} disabled={!student || sharingParentLink}>
-        {sharingParentLink ? tr('Создаём ссылку…', 'Link wird erstellt…') : tr('🔗 Скопировать ссылку для родителя', '🔗 Eltern-Link kopieren')}
+        {sharingParentLink ? tr('Создаём ссылку…', 'Link wird erstellt…', 'Створюємо посилання…') : tr('🔗 Скопировать ссылку для родителя', '🔗 Eltern-Link kopieren', '🔗 Скопіювати посилання для батьків')}
       </button>
       </div>
       <MorningWorkbookSwitch studentId={student.id} language={language} />
       <LearningProfileCard student={student} language={language} onSaved={setStudent} />
       <div className="student-settings__drive"><StudentDrivePage /></div>
     </section>}
-    {error && <div className="banner banner--error">{error} <button className="btn btn--secondary" onClick={() => setRevision(n => n + 1)}>{tr('Повторить', 'Erneut versuchen')}</button></div>}
+    {error && <div className="banner banner--error">{error} <button className="btn btn--secondary" onClick={() => setRevision(n => n + 1)}>{tr('Повторить', 'Erneut versuchen', 'Повторити')}</button></div>}
     {!lessonStats && <div className="group-summary-grid">
-      <button className="group-summary-card" onClick={() => navigate(`${base}/cards`)}><div className="group-summary-card__icon group-summary-card__icon--orange">▤</div><div><strong>{loading || error ? '—' : summary?.total ?? 0}</strong><span>{tr('карточек', 'Karten')}</span></div><small>{tr('Перейти к карточкам', 'Karten öffnen')} →</small></button>
-      <button className="group-summary-card" onClick={() => navigate(`${base}/homeworks`)}><div className="group-summary-card__icon group-summary-card__icon--yellow">▤</div><div><strong>{loading || error ? '—' : pdfs.filter(h => !h.submitted).length}</strong><span>{tr('ДЗ ожидают сдачи', 'offene Hausaufgaben')}</span></div><small>{tr('Открыть календарь', 'Kalender öffnen')} →</small></button>
-      <div className="group-summary-card group-summary-card--lesson"><div className="group-summary-card__icon group-summary-card__icon--green">▣</div><div><span>{tr('Следующий урок', 'Nächster Unterricht')}</span><strong className="group-summary-card__lesson">{loading || error || !next ? '—' : date(next.startsAt)}</strong></div><small>{next && !loading && !error ? <Link to={`/teacher/lessons/${encodeURIComponent(next.eventId)}`}>{next.title} →</Link> : loading ? tr('Загрузка…', 'Laden…') : error ? '—' : tr('Ближайших уроков нет', 'Kein Unterricht geplant')}</small></div>
+      <button className="group-summary-card" onClick={() => navigate(`${base}/cards`)}><div className="group-summary-card__icon group-summary-card__icon--orange">▤</div><div><strong>{loading || error ? '—' : summary?.total ?? 0}</strong><span>{tr('карточек', 'Karten', 'карток')}</span></div><small>{tr('Перейти к карточкам', 'Karten öffnen', 'Перейти до карток')} →</small></button>
+      <button className="group-summary-card" onClick={() => navigate(`${base}/homeworks`)}><div className="group-summary-card__icon group-summary-card__icon--yellow">▤</div><div><strong>{loading || error ? '—' : pdfs.filter(h => !h.submitted).length}</strong><span>{tr('ДЗ ожидают сдачи', 'offene Hausaufgaben', 'ДЗ очікують здачі')}</span></div><small>{tr('Открыть календарь', 'Kalender öffnen', 'Відкрити календар')} →</small></button>
+      <div className="group-summary-card group-summary-card--lesson"><div className="group-summary-card__icon group-summary-card__icon--green">▣</div><div><span>{tr('Следующий урок', 'Nächster Unterricht', 'Наступний урок')}</span><strong className="group-summary-card__lesson">{loading || error || !next ? '—' : date(next.startsAt)}</strong></div><small>{next && !loading && !error ? <Link to={`/teacher/lessons/${encodeURIComponent(next.eventId)}`}>{next.title} →</Link> : loading ? tr('Загрузка…', 'Laden…', 'Завантаження…') : error ? '—' : tr('Ближайших уроков нет', 'Kein Unterricht geplant', 'Найближчих уроків немає')}</small></div>
     </div>}
     {!lessonStats && timeReport && <div className="panel row" style={{gap:24,justifyContent:'space-around',flexWrap:'wrap',marginBottom:16}}>
-      <div><strong>{Math.round(timeReport.summary.cardSeconds/60)} мин</strong><div className="muted">{tr('Карточки за 30 дней','Karten, letzte 30 Tage')}</div></div>
-      <div><strong>{Math.round(timeReport.summary.homeworkSeconds/60)} мин</strong><div className="muted">{tr('Домашка за 30 дней','Hausaufgaben, letzte 30 Tage')}</div></div>
-      <div><strong>{timeReport.summary.activeDays}</strong><div className="muted">{tr('Активных дней','Aktive Tage')}</div></div>
+      <div><strong>{Math.round(timeReport.summary.cardSeconds/60)} мин</strong><div className="muted">{tr('Карточки за 30 дней','Karten, letzte 30 Tage', 'Картки за 30 днів')}</div></div>
+      <div><strong>{Math.round(timeReport.summary.homeworkSeconds/60)} мин</strong><div className="muted">{tr('Домашка за 30 дней','Hausaufgaben, letzte 30 Tage', 'Домашні завдання за 30 днів')}</div></div>
+      <div><strong>{timeReport.summary.activeDays}</strong><div className="muted">{tr('Активных дней','Aktive Tage', 'Активних днів')}</div></div>
     </div>}
-    {!oneLine && <nav className="group-detail-tabs" aria-label={tr('Разделы ученика', 'Schülerbereiche')}>
+    {!oneLine && <nav className="group-detail-tabs" aria-label={tr('Разделы ученика', 'Schülerbereiche', 'Розділи учня')}>
       {tabs.map(([path, label]) => { const url = `${base}${path ? `/${path}` : ''}`; const active = location.pathname.replace(/\/$/, '') === url; return <button key={path} type="button" className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => navigate(url)}><span>{label}</span></button>; })}
     </nav>}
-    {overview ? !student && !error ? <OverviewSkeleton label={tr('Загружаем данные ученика…', 'Laden…')} /> : !error && student && <>
+    {overview ? !student && !error ? <OverviewSkeleton label={tr('Загружаем данные ученика…', 'Laden…', 'Завантажуємо дані учня…')} /> : !error && student && <>
       {lessonStats && <SkillsOverviewPage fixedStudentId={student.id} onOpenTree={() => navigate('/skills')}
         leading={createHomework} trailing={settingsToggle} />}
       {!lessonStats && <>
@@ -223,7 +228,7 @@ function LearningProfileCard({ student, language, onSaved }: {
   language: 'DE' | 'RU' | 'UK';
   onSaved: (student: StudentListItem) => void;
 }) {
-  const tr = (ru: string, de: string) => language === 'DE' ? de : ru;
+  const tr = (ru: string, de: string, uk: string) => language === 'DE' ? de : language === 'UK' ? uk : ru;
   const [grade, setGrade] = useState(student.grade == null ? '' : String(student.grade));
   const [schoolType, setSchoolType] = useState<SchoolType | ''>(student.schoolType ?? '');
   const [learningDifficulties, setLearningDifficulties] = useState(student.learningDifficulties ?? '');
@@ -254,7 +259,7 @@ function LearningProfileCard({ student, language, onSaved }: {
         learningNotes: student.learningNotes ?? '',
       });
       onSaved(saved);
-      setMessage(tr('Учебный профиль сохранён.', 'Lernprofil gespeichert.'));
+      setMessage(tr('Учебный профиль сохранён.', 'Lernprofil gespeichert.', 'Навчальний профіль збережено.'));
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -270,20 +275,20 @@ function LearningProfileCard({ student, language, onSaved }: {
     ['FACHOBERSCHULE', 'Fachoberschule (FOS)'],
     ['GESAMTSCHULE', 'Gesamtschule'],
     ['WERKREALSCHULE', 'Werkrealschule'],
-    ['OTHER', tr('Другая школа', 'Andere Schule')],
+    ['OTHER', tr('Другая школа', 'Andere Schule', 'Інша школа')],
   ];
 
   return (
     <section className="group-overview-card" style={{ marginBottom: 18 }}>
       <div className="group-overview-card__header">
         <div>
-          <h2>{tr('Учебный профиль', 'Lernprofil')}</h2>
+          <h2>{tr('Учебный профиль', 'Lernprofil', 'Навчальний профіль')}</h2>
           <p className="muted" style={{ margin: '5px 0 0' }}>
-            {tr('Вся информация, которая помогает правильно учить этого ребёнка.', 'Alle Angaben, die helfen, diesen Schüler passend zu unterrichten.')}
+            {tr('Вся информация, которая помогает правильно учить этого ребёнка.', 'Alle Angaben, die helfen, diesen Schüler passend zu unterrichten.', 'Уся інформація, яка допомагає правильно навчати цю дитину.')}
           </p>
         </div>
         <button className="btn" type="button" onClick={() => void saveProfile()} disabled={saving}>
-          {saving ? tr('Сохраняем…', 'Speichern…') : tr('Сохранить', 'Speichern')}
+          {saving ? tr('Сохраняем…', 'Speichern…', 'Зберігаємо…') : tr('Сохранить', 'Speichern', 'Зберегти')}
         </button>
       </div>
 
@@ -292,9 +297,9 @@ function LearningProfileCard({ student, language, onSaved }: {
 
       <div className="teacher-profile-fields">
         <label className="field">
-          <span className="field__label">{tr('Класс', 'Klasse')}</span>
+          <span className="field__label">{tr('Класс', 'Klasse', 'Клас')}</span>
           <select className="input" value={grade} onChange={(e) => setGrade(e.target.value)}>
-            <option value="">{tr('Не выбран', 'Nicht gewählt')}</option>
+            <option value="">{tr('Не выбран', 'Nicht gewählt', 'Не вибрано')}</option>
             {Array.from({ length: 13 }, (_, index) => index + 1).map((value) => (
               <option key={value} value={value}>{value}</option>
             ))}
@@ -302,9 +307,9 @@ function LearningProfileCard({ student, language, onSaved }: {
         </label>
 
         <label className="field">
-          <span className="field__label">{tr('Тип школы', 'Schulart')}</span>
+          <span className="field__label">{tr('Тип школы', 'Schulart', 'Тип школи')}</span>
           <select className="input" value={schoolType} onChange={(e) => setSchoolType(e.target.value as SchoolType | '')}>
-            <option value="">{tr('Не выбран', 'Nicht gewählt')}</option>
+            <option value="">{tr('Не выбран', 'Nicht gewählt', 'Не вибрано')}</option>
             {schoolOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
@@ -313,19 +318,19 @@ function LearningProfileCard({ student, language, onSaved }: {
 
       <div className="teacher-profile-notes">
         <label className="field">
-          <span className="field__label">{tr('Что даётся тяжело', 'Schwierigkeiten')}</span>
-          <textarea className="input" rows={4} value={learningDifficulties} onChange={(e) => setLearningDifficulties(e.target.value)} placeholder={tr('Например: теряется при скобках, путает знаки, боится текстовых задач…', 'Zum Beispiel: Klammern, Vorzeichen, Textaufgaben…')} />
+          <span className="field__label">{tr('Что даётся тяжело', 'Schwierigkeiten', 'Що дається важко')}</span>
+          <textarea className="input" rows={4} value={learningDifficulties} onChange={(e) => setLearningDifficulties(e.target.value)} placeholder={tr('Например: теряется при скобках, путает знаки, боится текстовых задач…', 'Zum Beispiel: Klammern, Vorzeichen, Textaufgaben…', 'Наприклад: губиться на дужках, плутає знаки, боїться текстових задач…')} />
         </label>
 
         <label className="field">
-          <span className="field__label">{tr('Как лучше объяснять', 'Wie am besten erklären')}</span>
-          <textarea className="input" rows={4} value={explanationStyle} onChange={(e) => setExplanationStyle(e.target.value)} placeholder={tr('Например: сначала один пример вместе, затем похожий самостоятельно; больше визуальных схем…', 'Zum Beispiel: erst ein Beispiel gemeinsam, dann selbstständig; mehr Visualisierung…')} />
+          <span className="field__label">{tr('Как лучше объяснять', 'Wie am besten erklären', 'Як краще пояснювати')}</span>
+          <textarea className="input" rows={4} value={explanationStyle} onChange={(e) => setExplanationStyle(e.target.value)} placeholder={tr('Например: сначала один пример вместе, затем похожий самостоятельно; больше визуальных схем…', 'Zum Beispiel: erst ein Beispiel gemeinsam, dann selbstständig; mehr Visualisierung…', 'Наприклад: спочатку один приклад разом, потім схожий самостійно; більше візуальних схем…')} />
         </label>
 
       </div>
 
       <p className="muted" style={{ margin: '12px 0 0', fontSize: 13 }}>
-        {tr('Класс будет использоваться для автоматического выбора карты навыков ученика.', 'Die Klasse steuert künftig automatisch die passende Kompetenzkarte.')}
+        {tr('Класс будет использоваться для автоматического выбора карты навыков ученика.', 'Die Klasse steuert künftig automatisch die passende Kompetenzkarte.', 'Клас використовуватиметься для автоматичного вибору карти навичок учня.')}
       </p>
     </section>
   );

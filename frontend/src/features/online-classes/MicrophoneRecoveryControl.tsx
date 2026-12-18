@@ -60,16 +60,16 @@ export function MicrophoneRecoveryControl() {
   return <div className="online-class-room__mic-recovery">
     <button type="button" disabled={busy || connectionState !== ConnectionState.Connected}
       onClick={() => void restore()}>
-      {busy ? (language === 'DE' ? 'Mikrofon wird geprüft…' : 'Проверяем микрофон…')
-        : (language === 'DE' ? 'Mikrofon neu verbinden' : 'Восстановить микрофон')}
+      {busy ? (language === 'DE' ? 'Mikrofon wird geprüft…' : language === 'UK' ? 'Перевіряємо мікрофон…' : 'Проверяем микрофон…')
+        : (language === 'DE' ? 'Mikrofon neu verbinden' : language === 'UK' ? 'Відновити мікрофон' : 'Восстановить микрофон')}
     </button>
     {result === 'ready' && <span role="status">
       {language === 'DE' ? 'Mikrofonspur verbunden. Prüfen Sie den Ton mit der Lehrkraft.'
-        : 'Микрофон подключён. Проверьте звук с преподавателем.'}
+        : language === 'UK' ? 'Мікрофон підключено. Перевірте звук із вчителем.' : 'Микрофон подключён. Проверьте звук с преподавателем.'}
     </span>}
     {result === 'failed' && <span role="alert">
       {language === 'DE' ? 'Mikrofon konnte nicht verbunden werden. Prüfen Sie die Browser-Berechtigung und wählen Sie ein Mikrofon.'
-        : 'Микрофон не подключился. Проверьте разрешение браузера и выбор устройства.'}
+        : language === 'UK' ? 'Мікрофон не підключився. Перевірте дозвіл браузера та вибір пристрою.' : 'Микрофон не подключился. Проверьте разрешение браузера и выбор устройства.'}
     </span>}
   </div>;
 }

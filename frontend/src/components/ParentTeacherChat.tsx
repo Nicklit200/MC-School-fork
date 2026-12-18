@@ -88,13 +88,13 @@ export function ParentTeacherChat({ studentId, studentName, language, viewerRole
     <section className="panel stack" style={{ margin: 0, padding: 16 }}>
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
         <div>
-          <strong>{language === 'DE' ? `Chat zu ${studentName}` : `Чат по ученику ${studentName}`}</strong>
+          <strong>{language === 'DE' ? `Chat zu ${studentName}` : language === 'UK' ? `Чат щодо учня ${studentName}` : `Чат по ученику ${studentName}`}</strong>
           <div className="muted" style={{ fontSize: 13, marginTop: 3 }}>
-            {language === 'DE' ? 'Nachrichten zwischen Eltern und Lehrkraft' : 'Сообщения родителя и учителя'}
+            {language === 'DE' ? 'Nachrichten zwischen Eltern und Lehrkraft' : language === 'UK' ? 'Повідомлення батьків і вчителя' : 'Сообщения родителя и учителя'}
           </div>
         </div>
         <button type="button" className="btn btn--ghost" onClick={() => void load()} disabled={loading}>
-          {language === 'DE' ? 'Aktualisieren' : 'Обновить'}
+          {language === 'DE' ? 'Aktualisieren' : language === 'UK' ? 'Оновити' : 'Обновить'}
         </button>
       </div>
 
@@ -114,10 +114,10 @@ export function ParentTeacherChat({ studentId, studentName, language, viewerRole
         }}
       >
         {loading ? (
-          <div className="muted" style={{ padding: 20, textAlign: 'center' }}>{language === 'DE' ? 'Laden…' : 'Загрузка…'}</div>
+          <div className="muted" style={{ padding: 20, textAlign: 'center' }}>{language === 'DE' ? 'Laden…' : language === 'UK' ? 'Завантаження…' : 'Загрузка…'}</div>
         ) : messages.length === 0 ? (
           <div className="muted" style={{ padding: 20, textAlign: 'center' }}>
-            {language === 'DE' ? 'Noch keine Nachrichten.' : 'Сообщений пока нет.'}
+            {language === 'DE' ? 'Noch keine Nachrichten.' : language === 'UK' ? 'Повідомлень поки немає.' : 'Сообщений пока нет.'}
           </div>
         ) : messages.map((message) => {
           const own = message.senderRole === viewerRole;
@@ -141,7 +141,7 @@ export function ParentTeacherChat({ studentId, studentName, language, viewerRole
                   <a href={imageUrls[message.id]} target="_blank" rel="noreferrer" style={{ display: 'block', marginTop: message.text ? 8 : 0 }}>
                     <img
                       src={imageUrls[message.id]}
-                      alt={message.imageFilename ?? (language === 'DE' ? 'Anhang' : 'Вложение')}
+                      alt={message.imageFilename ?? (language === 'DE' ? 'Anhang' : language === 'UK' ? 'Вкладення' : 'Вложение')}
                       style={{ display: 'block', maxWidth: '100%', maxHeight: 280, borderRadius: 10, objectFit: 'contain' }}
                     />
                   </a>
@@ -160,13 +160,13 @@ export function ParentTeacherChat({ studentId, studentName, language, viewerRole
           onChange={(event) => setText(event.target.value)}
           maxLength={4000}
           rows={3}
-          placeholder={language === 'DE' ? 'Nachricht schreiben…' : 'Написать сообщение…'}
+          placeholder={language === 'DE' ? 'Nachricht schreiben…' : language === 'UK' ? 'Написати повідомлення…' : 'Написать сообщение…'}
           disabled={sending}
           style={{ resize: 'vertical' }}
         />
         <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <label className="btn btn--secondary" style={{ cursor: 'pointer' }}>
-            {language === 'DE' ? 'Foto anhängen' : 'Прикрепить фото'}
+            {language === 'DE' ? 'Foto anhängen' : language === 'UK' ? 'Прикріпити фото' : 'Прикрепить фото'}
             <input
               ref={fileInputRef}
               type="file"
@@ -194,8 +194,8 @@ export function ParentTeacherChat({ studentId, studentName, language, viewerRole
           )}
           <button className="btn" type="submit" disabled={sending || (!text.trim() && !image)} style={{ marginLeft: 'auto' }}>
             {sending
-              ? (language === 'DE' ? 'Senden…' : 'Отправляем…')
-              : (language === 'DE' ? 'Senden' : 'Отправить')}
+              ? (language === 'DE' ? 'Senden…' : language === 'UK' ? 'Надсилаємо…' : 'Отправляем…')
+              : (language === 'DE' ? 'Senden' : language === 'UK' ? 'Надіслати' : 'Отправить')}
           </button>
         </div>
       </form>

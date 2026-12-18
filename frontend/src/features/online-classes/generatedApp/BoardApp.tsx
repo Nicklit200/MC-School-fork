@@ -6,6 +6,11 @@ import { GeneratedAppFrame } from './GeneratedAppFrame';
 import { GeneratedAppDialog } from './GeneratedAppDialog';
 import { useI18n } from '../../../i18n/I18nContext';
 
+/** Ukrainian UI flag; false outside an I18nProvider (isolated component tests). */
+function useIsUkrainian(): boolean {
+  try { return useI18n().language === 'UK'; } catch { return false; }
+}
+
 export interface AppRect { left: number; top: number; width: number; height: number; /** CSS pixels per normalized page unit. */ unitX: number; unitY: number }
 export interface BoardAppProps {
   classId: string; entry: RenderableShape; rect: AppRect; readOnly: boolean; isHost: boolean; de: boolean;
@@ -29,6 +34,7 @@ const round = (value: number) => Math.round(value * 10000) / 10000;
  * the last one this client saw; a refused edit is rebased onto the newer state and sent again.
  */
 export function BoardApp({ classId, entry, rect, readOnly, isHost, de, inkOver = false, commit, remove }: BoardAppProps) {
+  const uk = useIsUkrainian();
   const versionId = entry.shape.app?.versionId ?? '';
   const [source, setSource] = useState<AppSource>();
   const [missing, setMissing] = useState(false);
@@ -171,24 +177,24 @@ export function BoardApp({ classId, entry, rect, readOnly, isHost, de, inkOver =
       <span className="board-app__title">{title}</span>
       {result && <span aria-label={de ? 'Ergebnis' : 'Результат'}>{result.maxScore ? `${result.score ?? 0}/${result.maxScore}` : result.correct ? '✓' : '…'}</span>}
       {inkOver && !readOnly && <button type="button" aria-pressed={operate} data-testid="board-app-operate" onClick={() => setOperate(value => !value)}
-        title={operate ? (de ? 'Wieder darauf schreiben' : 'Снова писать поверх') : (de ? 'App bedienen statt schreiben' : 'Управлять приложением вместо письма')}
-        aria-label={operate ? (de ? 'Wieder auf die App schreiben' : 'Снова писать поверх приложения') : (de ? 'App bedienen' : 'Управлять приложением')}>{operate ? '✎' : '✋'}</button>}
-      {!readOnly && <button type="button" onClick={reset} disabled={!source} title={de ? 'Zurücksetzen' : 'Сбросить'} aria-label={de ? 'App zurücksetzen' : 'Сбросить приложение'}>↺</button>}
-      <button type="button" onClick={() => setExpanded(true)} disabled={!source} title={de ? 'Groß anzeigen' : 'На весь экран'} aria-label={de ? 'Groß anzeigen' : 'Открыть на весь экран'}>⤢</button>
-      {isHost && !readOnly && remove && <button type="button" title={de ? 'Entfernen' : 'Удалить'} aria-label={de ? 'App entfernen' : 'Удалить приложение'}
-        onClick={() => { if (window.confirm(de ? 'Die App von dieser Seite entfernen?' : 'Удалить приложение с этой страницы?')) remove(entry.operationId); }}>×</button>}
+        title={operate ? (de ? 'Wieder darauf schreiben' : uk ? 'Знову писати поверх' : 'Снова писать поверх') : (de ? 'App bedienen statt schreiben' : uk ? 'Керувати застосунком замість письма' : 'Управлять приложением вместо письма')}
+        aria-label={operate ? (de ? 'Wieder auf die App schreiben' : uk ? 'Знову писати поверх застосунку' : 'Снова писать поверх приложения') : (de ? 'App bedienen' : uk ? 'Керувати застосунком' : 'Управлять приложением')}>{operate ? '✎' : '✋'}</button>}
+      {!readOnly && <button type="button" onClick={reset} disabled={!source} title={de ? 'Zurücksetzen' : uk ? 'Скинути' : 'Сбросить'} aria-label={de ? 'App zurücksetzen' : uk ? 'Скинути застосунок' : 'Сбросить приложение'}>↺</button>}
+      <button type="button" onClick={() => setExpanded(true)} disabled={!source} title={de ? 'Groß anzeigen' : uk ? 'На весь екран' : 'На весь экран'} aria-label={de ? 'Groß anzeigen' : uk ? 'Відкрити на весь екран' : 'Открыть на весь экран'}>⤢</button>
+      {isHost && !readOnly && remove && <button type="button" title={de ? 'Entfernen' : uk ? 'Видалити' : 'Удалить'} aria-label={de ? 'App entfernen' : uk ? 'Видалити застосунок' : 'Удалить приложение'}
+        onClick={() => { if (window.confirm(de ? 'Die App von dieser Seite entfernen?' : uk ? 'Видалити застосунок із цієї сторінки?' : 'Удалить приложение с этой страницы?')) remove(entry.operationId); }}>×</button>}
     </div>
     <div className="board-app__body">
-      {missing ? <p className="generated-app__note generated-app__note--error" role="alert">{de ? 'Die App konnte nicht geladen werden.' : 'Не удалось загрузить приложение.'}</p>
-        : !source ? <p className="generated-app__note" role="status">{de ? 'Wird geladen…' : 'Загружаем…'}</p>
-        : expanded ? <p className="generated-app__note">{de ? 'In der großen Ansicht geöffnet.' : 'Открыто в большом окне.'}</p> : frame}
+      {missing ? <p className="generated-app__note generated-app__note--error" role="alert">{de ? 'Die App konnte nicht geladen werden.' : uk ? 'Не вдалося завантажити застосунок.' : 'Не удалось загрузить приложение.'}</p>
+        : !source ? <p className="generated-app__note" role="status">{de ? 'Wird geladen…' : uk ? 'Завантажуємо…' : 'Загружаем…'}</p>
+        : expanded ? <p className="generated-app__note">{de ? 'In der großen Ansicht geöffnet.' : uk ? 'Відкрито у великому вікні.' : 'Открыто в большом окне.'}</p> : frame}
       {/* While the host moves or resizes, pointer events must not fall into the frame. */}
       {dragFrame && <div className="board-app__shield" />}
-      {unsaved && <p className="board-app__status" role="status">{de ? 'Letzte Änderung nicht gespeichert.' : 'Последнее изменение не сохранено.'}</p>}
+      {unsaved && <p className="board-app__status" role="status">{de ? 'Letzte Änderung nicht gespeichert.' : uk ? 'Останню зміну не збережено.' : 'Последнее изменение не сохранено.'}</p>}
     </div>
     {isHost && !readOnly && <div className="board-app__resize" role="presentation" onPointerDown={begin('resize')} onPointerMove={drag} onPointerUp={end} onPointerCancel={end} />}
     {expanded && source && <GeneratedAppDialog title={title} de={de} onClose={() => setExpanded(false)}
-      actions={!readOnly ? <button type="button" onClick={reset}>{de ? 'Zurücksetzen' : 'Сбросить'}</button> : undefined}>{frame}</GeneratedAppDialog>}
+      actions={!readOnly ? <button type="button" onClick={reset}>{de ? 'Zurücksetzen' : uk ? 'Скинути' : 'Сбросить'}</button> : undefined}>{frame}</GeneratedAppDialog>}
   </div>;
 }
 

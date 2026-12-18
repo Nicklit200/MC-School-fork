@@ -177,9 +177,11 @@ export function HomeworkDetailPage() {
       setStudent(updated);
       setMessage(language === 'DE'
         ? 'ChatGPT-Projektlink wurde gespeichert.'
-        : updated.chatGptProjectUrl
-          ? 'Ссылка на проект ChatGPT сохранена.'
-          : 'Ссылка на проект ChatGPT удалена.');
+        : language === 'UK'
+          ? (updated.chatGptProjectUrl ? 'Посилання на проєкт ChatGPT збережено.' : 'Посилання на проєкт ChatGPT видалено.')
+          : updated.chatGptProjectUrl
+            ? 'Ссылка на проект ChatGPT сохранена.'
+            : 'Ссылка на проект ChatGPT удалена.');
     } catch (e) {
       setError(toErrorMessage(e, t));
     } finally {
@@ -202,7 +204,7 @@ export function HomeworkDetailPage() {
       downloadBlob(blob, homework.worksheetFilename ?? 'worksheet.pdf');
       const instruction = language === 'DE'
         ? 'Bearbeite die angehängte PDF-Hausaufgabe für den Schüler. Ändere nur das, was ich dir im Chat sage. Behalte Seitenformat und Arbeitsblatt-Struktur bei und gib das Ergebnis wieder als PDF zurück.'
-        : 'Отредактируй прикреплённую PDF-домашку для ученика. Меняй только то, что я попрошу в чате. Сохрани формат страниц и структуру рабочей тетради и верни результат снова PDF-файлом.';
+        : language === 'UK' ? 'Відредагуй прикріплене PDF-домашнє завдання для учня. Змінюй лише те, що я попрошу в чаті. Збережи формат сторінок і структуру робочого зошита та поверни результат знову PDF-файлом.' : 'Отредактируй прикреплённую PDF-домашку для ученика. Меняй только то, что я попрошу в чате. Сохрани формат страниц и структуру рабочей тетради и верни результат снова PDF-файлом.';
       try {
         await navigator.clipboard.writeText(instruction);
       } catch {
@@ -210,7 +212,7 @@ export function HomeworkDetailPage() {
       }
       setMessage(language === 'DE'
         ? 'PDF wurde heruntergeladen und ChatGPT geöffnet.'
-        : 'PDF скачан и ChatGPT открыт.');
+        : language === 'UK' ? 'PDF завантажено, ChatGPT відкрито.' : 'PDF скачан и ChatGPT открыт.');
     } catch (e) {
       if (chatTab) chatTab.close();
       setError(toErrorMessage(e, t));
@@ -235,7 +237,7 @@ export function HomeworkDetailPage() {
       }
       setMessage(language === 'DE'
         ? 'PDF wurde ersetzt.'
-        : 'Готово: PDF домашки заменён.');
+        : language === 'UK' ? 'Готово: PDF домашнього завдання замінено.' : 'Готово: PDF домашки заменён.');
     } catch (e) {
       setError(toErrorMessage(e, t));
     } finally {
@@ -253,7 +255,7 @@ export function HomeworkDetailPage() {
     <div>
       <p>
         <Link to={`/students/${studentId}/homeworks`} className="muted">
-          ← {language === 'DE' ? 'Zu den Hausaufgaben' : 'Назад к домашкам'}
+          ← {language === 'DE' ? 'Zu den Hausaufgaben' : language === 'UK' ? 'Назад до домашніх завдань' : 'Назад к домашкам'}
         </Link>
       </p>
 
@@ -265,42 +267,42 @@ export function HomeworkDetailPage() {
       {homework && (
         <div className="panel row" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 20 }}>
           <div>
-            <div className="muted" style={{ fontSize: 13 }}>{language === 'DE' ? 'Status' : 'Статус'}</div>
+            <div className="muted" style={{ fontSize: 13 }}>{language === 'DE' ? 'Status' : language === 'UK' ? 'Статус' : 'Статус'}</div>
             <strong>
               {homework.submitted
-                ? (language === 'DE' ? 'Abgegeben' : 'Сдано')
+                ? (language === 'DE' ? 'Abgegeben' : language === 'UK' ? 'Здано' : 'Сдано')
                 : homework.startDate < localDateString(new Date())
-                  ? (language === 'DE' ? 'Nicht erledigt' : 'Не сделано')
+                  ? (language === 'DE' ? 'Nicht erledigt' : language === 'UK' ? 'Не виконано' : 'Не сделано')
                   : homework.startDate === localDateString(new Date())
-                    ? (language === 'DE' ? 'Heute zu erledigen' : 'Нужно сделать сегодня')
-                    : (language === 'DE' ? 'Geplant' : 'Запланировано')}
+                    ? (language === 'DE' ? 'Heute zu erledigen' : language === 'UK' ? 'Потрібно зробити сьогодні' : 'Нужно сделать сегодня')
+                    : (language === 'DE' ? 'Geplant' : language === 'UK' ? 'Заплановано' : 'Запланировано')}
             </strong>
           </div>
           {homework.submittedAt && (
             <div style={{ textAlign: 'right' }}>
-              <div className="muted" style={{ fontSize: 13 }}>{language === 'DE' ? 'Abgegeben am' : 'Сдано'}</div>
+              <div className="muted" style={{ fontSize: 13 }}>{language === 'DE' ? 'Abgegeben am' : language === 'UK' ? 'Здано' : 'Сдано'}</div>
               <strong>{new Date(homework.submittedAt).toLocaleString(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU')}</strong>
             </div>
           )}
         </div>
       )}
 
-      <h2>{language === 'DE' ? 'PDF-Hausaufgabe' : 'PDF-домашка'}</h2>
+      <h2>{language === 'DE' ? 'PDF-Hausaufgabe' : language === 'UK' ? 'PDF-домашнє завдання' : 'PDF-домашка'}</h2>
       <div className="panel stack">
         {homework?.hasWorksheet ? (
           <div className="banner banner--info">
             <strong>{homework.worksheetFilename}</strong>
-            {homework.worksheetPageCount ? ` · ${homework.worksheetPageCount} ${language === 'DE' ? 'Seiten' : 'стр.'}` : ''}
+            {homework.worksheetPageCount ? ` · ${homework.worksheetPageCount} ${language === 'DE' ? 'Seiten' : language === 'UK' ? 'стор.' : 'стр.'}` : ''}
           </div>
         ) : (
-          <p className="muted" style={{ margin: 0 }}>{language === 'DE' ? 'Kein PDF hinterlegt.' : 'PDF для этой домашки не загружен.'}</p>
+          <p className="muted" style={{ margin: 0 }}>{language === 'DE' ? 'Kein PDF hinterlegt.' : language === 'UK' ? 'PDF для цього домашнього завдання не завантажено.' : 'PDF для этой домашки не загружен.'}</p>
         )}
 
         {homework?.submitted && (
           <div className="panel" style={{ margin: 0, padding: 16 }}>
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
               <div>
-                <strong>{language === 'DE' ? 'Hausaufgabe abgegeben' : 'Домашка сдана'}</strong>
+                <strong>{language === 'DE' ? 'Hausaufgabe abgegeben' : language === 'UK' ? 'Домашнє завдання здано' : 'Домашка сдана'}</strong>
                 {homework.submittedAt && (
                   <div className="muted" style={{ marginTop: 4 }}>
                     {new Date(homework.submittedAt).toLocaleString(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU')}
@@ -308,7 +310,7 @@ export function HomeworkDetailPage() {
                 )}
               </div>
               <button className="btn btn--secondary" type="button" onClick={downloadSubmission}>
-                {language === 'DE' ? 'Abgegebenes PDF herunterladen' : 'Скачать выполненную домашку'}
+                {language === 'DE' ? 'Abgegebenes PDF herunterladen' : language === 'UK' ? 'Завантажити виконане домашнє завдання' : 'Скачать выполненную домашку'}
               </button>
             </div>
           </div>
@@ -318,16 +320,16 @@ export function HomeworkDetailPage() {
           <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
             <button className="btn btn--secondary" type="button" onClick={() => toggleSection('preview')}>
               {openSection === 'preview'
-                ? (language === 'DE' ? 'Vorschau schließen' : 'Скрыть домашку')
-                : (language === 'DE' ? 'Hausaufgabe ansehen' : 'Посмотреть домашку')}
+                ? (language === 'DE' ? 'Vorschau schließen' : language === 'UK' ? 'Сховати домашнє завдання' : 'Скрыть домашку')
+                : (language === 'DE' ? 'Hausaufgabe ansehen' : language === 'UK' ? 'Переглянути домашнє завдання' : 'Посмотреть домашку')}
             </button>
             <button className="btn btn--secondary" type="button" onClick={downloadWorksheet}>
-              {language === 'DE' ? 'Original-PDF herunterladen' : 'Скачать исходный PDF'}
+              {language === 'DE' ? 'Original-PDF herunterladen' : language === 'UK' ? 'Завантажити початковий PDF' : 'Скачать исходный PDF'}
             </button>
             <button className="btn" type="button" onClick={() => toggleSection('edit')}>
               {openSection === 'edit'
-                ? (language === 'DE' ? 'Bearbeitung schließen' : 'Скрыть редактирование')
-                : (language === 'DE' ? 'Hausaufgabe bearbeiten' : 'Редактировать домашку')}
+                ? (language === 'DE' ? 'Bearbeitung schließen' : language === 'UK' ? 'Сховати редагування' : 'Скрыть редактирование')
+                : (language === 'DE' ? 'Hausaufgabe bearbeiten' : language === 'UK' ? 'Редагувати домашнє завдання' : 'Редактировать домашку')}
             </button>
           </div>
         )}
@@ -336,13 +338,13 @@ export function HomeworkDetailPage() {
           <div className="panel stack" style={{ margin: 0, padding: 18 }}>
             {!homework.submitted ? (
               <div>
-                <strong>{language === 'DE' ? 'Bearbeitete PDF hochladen' : 'Загрузить изменённый PDF'}</strong>
+                <strong>{language === 'DE' ? 'Bearbeitete PDF hochladen' : language === 'UK' ? 'Завантажити змінений PDF' : 'Загрузить изменённый PDF'}</strong>
                 <p className="muted" style={{ margin: '6px 0 10px' }}>
-                  {language === 'DE' ? 'Die neue Datei ersetzt die aktuelle PDF.' : 'Новый файл заменит текущую домашку у ученика.'}
+                  {language === 'DE' ? 'Die neue Datei ersetzt die aktuelle PDF.' : language === 'UK' ? 'Новий файл замінить поточне домашнє завдання учня.' : 'Новый файл заменит текущую домашку у ученика.'}
                 </p>
                 <div className="row" style={{ alignItems: 'end', gap: 10, flexWrap: 'wrap' }}>
                   <label className="field" style={{ flex: '1 1 360px', margin: 0 }}>
-                    <span className="field__label">{language === 'DE' ? 'PDF vom Computer' : 'PDF с компьютера'}</span>
+                    <span className="field__label">{language === 'DE' ? 'PDF vom Computer' : language === 'UK' ? 'PDF з комп’ютера' : 'PDF с компьютера'}</span>
                     <input
                       className="input"
                       type="file"
@@ -359,18 +361,18 @@ export function HomeworkDetailPage() {
                     <GoogleDrivePdfPicker disabled={replacing} onSelect={(file) => void replaceWorksheet(file)} />
                   </div>
                 </div>
-                {replacing && <div className="muted" style={{ marginTop: 8 }}>{language === 'DE' ? 'PDF wird ersetzt…' : 'Заменяем PDF…'}</div>}
+                {replacing && <div className="muted" style={{ marginTop: 8 }}>{language === 'DE' ? 'PDF wird ersetzt…' : language === 'UK' ? 'Замінюємо PDF…' : 'Заменяем PDF…'}</div>}
               </div>
             ) : (
               <div className="banner banner--info">
                 {language === 'DE'
                   ? 'Diese Hausaufgabe wurde bereits abgegeben. Die PDF kann nicht mehr ersetzt werden.'
-                  : 'Эта домашка уже сдана, поэтому исходный PDF больше нельзя заменить.'}
+                  : language === 'UK' ? 'Це домашнє завдання вже здано, тому початковий PDF більше не можна замінити.' : 'Эта домашка уже сдана, поэтому исходный PDF больше нельзя заменить.'}
               </div>
             )}
 
             <div style={{ paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-              <strong>{language === 'DE' ? 'ChatGPT-Projekt' : 'Проект ChatGPT ученика'}</strong>
+              <strong>{language === 'DE' ? 'ChatGPT-Projekt' : language === 'UK' ? 'Проєкт ChatGPT учня' : 'Проект ChatGPT ученика'}</strong>
               <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 10 }}>
                 <input
                   className="input"
@@ -383,10 +385,10 @@ export function HomeworkDetailPage() {
                 />
                 <button className="btn btn--secondary" type="button" onClick={saveProjectUrl} disabled={savingProjectUrl}>
                   {savingProjectUrl
-                    ? (language === 'DE' ? 'Speichern…' : 'Сохраняем…')
+                    ? (language === 'DE' ? 'Speichern…' : language === 'UK' ? 'Зберігаємо…' : 'Сохраняем…')
                     : student?.chatGptProjectUrl
-                      ? (language === 'DE' ? 'Link ändern' : 'Изменить ссылку')
-                      : (language === 'DE' ? 'Link speichern' : 'Сохранить ссылку')}
+                      ? (language === 'DE' ? 'Link ändern' : language === 'UK' ? 'Змінити посилання' : 'Изменить ссылку')
+                      : (language === 'DE' ? 'Link speichern' : language === 'UK' ? 'Зберегти посилання' : 'Сохранить ссылку')}
                 </button>
               </div>
             </div>
@@ -394,8 +396,8 @@ export function HomeworkDetailPage() {
             <div style={{ paddingTop: 14, borderTop: '1px solid var(--border)' }}>
               <button className="btn" type="button" onClick={editInChatGpt} disabled={openingChatGpt}>
                 {openingChatGpt
-                  ? (language === 'DE' ? 'Öffnen…' : 'Открываем…')
-                  : (language === 'DE' ? 'In ChatGPT bearbeiten' : 'Редактировать в ChatGPT')}
+                  ? (language === 'DE' ? 'Öffnen…' : language === 'UK' ? 'Відкриваємо…' : 'Открываем…')
+                  : (language === 'DE' ? 'In ChatGPT bearbeiten' : language === 'UK' ? 'Редагувати в ChatGPT' : 'Редактировать в ChatGPT')}
               </button>
             </div>
           </div>
@@ -405,11 +407,11 @@ export function HomeworkDetailPage() {
           <div className="panel stack" style={{ margin: 0, padding: 16 }}>
             <div>
               <strong style={{ display: 'block', marginBottom: 10 }}>
-                {language === 'DE' ? 'Aufgegebene Hausaufgabe' : 'Заданное задание'}
+                {language === 'DE' ? 'Aufgegebene Hausaufgabe' : language === 'UK' ? 'Задане завдання' : 'Заданное задание'}
               </strong>
               {previewLoading && previewUrls.length === 0 ? (
                 <div className="muted" style={{ padding: '40px 0', textAlign: 'center' }}>
-                  {language === 'DE' ? 'Vorschau wird geladen…' : 'Загружаем предпросмотр…'}
+                  {language === 'DE' ? 'Vorschau wird geladen…' : language === 'UK' ? 'Завантажуємо попередній перегляд…' : 'Загружаем предпросмотр…'}
                 </div>
               ) : previewUrls.length > 0 ? (
                 <div style={{ display: 'grid', gap: 16, justifyItems: 'center' }}>
@@ -417,12 +419,12 @@ export function HomeworkDetailPage() {
                     <div key={url} style={{ width: '100%', maxWidth: 1100 }}>
                       {previewUrls.length > 1 && (
                         <div className="muted" style={{ marginBottom: 6, fontSize: 13 }}>
-                          {language === 'DE' ? `Seite ${index + 1}` : `Страница ${index + 1}`}
+                          {language === 'DE' ? `Seite ${index + 1}` : language === 'UK' ? `Сторінка ${index + 1}` : `Страница ${index + 1}`}
                         </div>
                       )}
                       <img
                         src={url}
-                        alt={language === 'DE' ? `Hausaufgabe Seite ${index + 1}` : `Домашка, страница ${index + 1}`}
+                        alt={language === 'DE' ? `Hausaufgabe Seite ${index + 1}` : language === 'UK' ? `Домашнє завдання, сторінка ${index + 1}` : `Домашка, страница ${index + 1}`}
                         style={{ display: 'block', width: '100%', height: 'auto', border: '1px solid var(--border)', borderRadius: 12, background: 'var(--teacher-surface, #fff)' }}
                       />
                     </div>
@@ -430,7 +432,7 @@ export function HomeworkDetailPage() {
                 </div>
               ) : (
                 <div className="banner banner--info">
-                  {language === 'DE' ? 'Die Vorschau konnte nicht geladen werden.' : 'Не удалось загрузить предпросмотр.'}
+                  {language === 'DE' ? 'Die Vorschau konnte nicht geladen werden.' : language === 'UK' ? 'Не вдалося завантажити попередній перегляд.' : 'Не удалось загрузить предпросмотр.'}
                 </div>
               )}
             </div>
@@ -438,11 +440,11 @@ export function HomeworkDetailPage() {
             {homework.submitted && (
               <div style={{ paddingTop: 18, borderTop: '1px solid var(--border)' }}>
                 <strong style={{ display: 'block', marginBottom: 10 }}>
-                  {language === 'DE' ? 'Lösung des Schülers' : 'Решение ученика'}
+                  {language === 'DE' ? 'Lösung des Schülers' : language === 'UK' ? 'Розв’язок учня' : 'Решение ученика'}
                 </strong>
                 {submissionPreviewLoading && submissionPreviewUrls.length === 0 ? (
                   <div className="muted" style={{ padding: '40px 0', textAlign: 'center' }}>
-                    {language === 'DE' ? 'Abgabe wird geladen…' : 'Загружаем решение ученика…'}
+                    {language === 'DE' ? 'Abgabe wird geladen…' : language === 'UK' ? 'Завантажуємо розв’язок учня…' : 'Загружаем решение ученика…'}
                   </div>
                 ) : submissionPreviewUrls.length > 0 ? (
                   <div style={{ display: 'grid', gap: 16, justifyItems: 'center' }}>
@@ -450,12 +452,12 @@ export function HomeworkDetailPage() {
                       <div key={url} style={{ width: '100%', maxWidth: 1100 }}>
                         {submissionPreviewUrls.length > 1 && (
                           <div className="muted" style={{ marginBottom: 6, fontSize: 13 }}>
-                            {language === 'DE' ? `Lösung ${index + 1}` : `Решение ${index + 1}`}
+                            {language === 'DE' ? `Lösung ${index + 1}` : language === 'UK' ? `Розв’язок ${index + 1}` : `Решение ${index + 1}`}
                           </div>
                         )}
                         <img
                           src={url}
-                          alt={language === 'DE' ? `Schülerlösung ${index + 1}` : `Решение ученика ${index + 1}`}
+                          alt={language === 'DE' ? `Schülerlösung ${index + 1}` : language === 'UK' ? `Розв’язок учня ${index + 1}` : `Решение ученика ${index + 1}`}
                           style={{ display: 'block', width: '100%', height: 'auto', border: '1px solid var(--border)', borderRadius: 12, background: 'var(--teacher-surface, #fff)' }}
                         />
                       </div>
@@ -463,7 +465,7 @@ export function HomeworkDetailPage() {
                   </div>
                 ) : (
                   <div className="banner banner--info">
-                    {language === 'DE' ? 'Die Abgabe konnte nicht geladen werden.' : 'Не удалось загрузить решение ученика.'}
+                    {language === 'DE' ? 'Die Abgabe konnte nicht geladen werden.' : language === 'UK' ? 'Не вдалося завантажити розв’язок учня.' : 'Не удалось загрузить решение ученика.'}
                   </div>
                 )}
               </div>

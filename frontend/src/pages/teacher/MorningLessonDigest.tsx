@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { HomeworkMathText } from './HomeworkMathText';
+import { useI18n } from '../../i18n/I18nContext';
 import './morning-lesson-digest.css';
+
+/** Ukrainian UI flag; false outside an I18nProvider (isolated component tests). */
+function useIsUkrainian(): boolean {
+  try { return useI18n().language === 'UK'; } catch { return false; }
+}
 
 type Issue = {
   student: string;
@@ -52,12 +58,13 @@ function homeworkPercent(assigned: number, submitted: number): number {
 }
 
 export function MorningHomeworkSummary({raw, de}: {raw: string | null | undefined; de: boolean}) {
+  const uk = useIsUkrainian();
   const rows = getHomeworkSummary(raw);
   if (!rows.length) return <div className="morning-homework-pending">
     <div className="morning-homework-track morning-homework-track--pending" aria-hidden="true" />
     <p className="muted">{de
       ? 'Übersicht folgt nach der morgendlichen Vorbereitung.'
-      : 'Статистика появится после утренней подготовки.'}</p>
+      : uk ? 'Статистика з\'явиться після ранкової підготовки.' : 'Статистика появится после утренней подготовки.'}</p>
   </div>;
 
   const totalAssigned = rows.reduce((sum, row) => sum + row.assigned, 0);
@@ -65,19 +72,19 @@ export function MorningHomeworkSummary({raw, de}: {raw: string | null | undefine
   const totalPercent = homeworkPercent(totalAssigned, totalSubmitted);
   return <div className="morning-homework morning-homework--compact">
     <div className="morning-homework-overview">
-      <span>{de ? 'Hausaufgaben abgegeben' : 'Домашка сдана'}</span>
+      <span>{de ? 'Hausaufgaben abgegeben' : uk ? 'Домашку здано' : 'Домашка сдана'}</span>
       <strong>{totalSubmitted}/{totalAssigned} · {totalPercent}%</strong>
-      <span className="morning-homework-remaining">{de ? 'Noch nicht abgegeben: ' : 'Не сдано: '}{rows.reduce((sum, row) => sum + row.pending, 0)}</span>
+      <span className="morning-homework-remaining">{de ? 'Noch nicht abgegeben: ' : uk ? 'Не здано: ' : 'Не сдано: '}{rows.reduce((sum, row) => sum + row.pending, 0)}</span>
     </div>
-    <div className="morning-homework-track" role="progressbar" aria-label={de ? 'Abgegebene Hausaufgaben insgesamt' : 'Сданная домашняя работа, всего'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={totalPercent}>
+    <div className="morning-homework-track" role="progressbar" aria-label={de ? 'Abgegebene Hausaufgaben insgesamt' : uk ? 'Здана домашня робота, усього' : 'Сданная домашняя работа, всего'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={totalPercent}>
       <span style={{width: totalPercent + '%'}} />
     </div>
     {rows.map(row => <div className="morning-homework-row" key={row.student}>
       <div className="morning-homework-row-heading">
         <strong>{row.student}</strong>
-        <span>{row.submitted}/{row.assigned} · {homeworkPercent(row.assigned, row.submitted)}% · {de ? 'offen' : 'не сдано'} {row.pending}</span>
+        <span>{row.submitted}/{row.assigned} · {homeworkPercent(row.assigned, row.submitted)}% · {de ? 'offen' : uk ? 'не здано' : 'не сдано'} {row.pending}</span>
       </div>
-      <div className="morning-homework-track morning-homework-track--student" role="progressbar" aria-label={(de ? 'Hausaufgaben: ' : 'Домашка: ') + row.student} aria-valuemin={0} aria-valuemax={100} aria-valuenow={homeworkPercent(row.assigned, row.submitted)}>
+      <div className="morning-homework-track morning-homework-track--student" role="progressbar" aria-label={(de ? 'Hausaufgaben: ' : uk ? 'Домашка: ' : 'Домашка: ') + row.student} aria-valuemin={0} aria-valuemax={100} aria-valuenow={homeworkPercent(row.assigned, row.submitted)}>
         <span style={{width: homeworkPercent(row.assigned, row.submitted) + '%'}} />
       </div>
     </div>)}
@@ -94,9 +101,10 @@ function compareDifference(student: string, correct: string): {wrong: string; ri
     return {wrong: left[2] + left[3], right: right[2] + right[3]};
   return null;
 }
-function HomeworkIssueCard({issue, de, index, total, onNavigate}: {
+function HomeworkIssueCard({issue, de, uk, index, total, onNavigate}: {
   issue: Issue;
   de: boolean;
+  uk: boolean;
   index: number;
   total: number;
   onNavigate: (direction: -1 | 1) => void;
@@ -113,28 +121,28 @@ function HomeworkIssueCard({issue, de, index, total, onNavigate}: {
     <div className="morning-error-heading">
       <strong>{issue.student}</strong>
       <div className="morning-error-navigation" role="group"
-        aria-label={de ? 'Fehler wechseln' : 'Переключение ошибок'}>
+        aria-label={de ? 'Fehler wechseln' : uk ? 'Перемикання помилок' : 'Переключение ошибок'}>
         {total > 1 && <button type="button" className="morning-error-nav-button"
-          aria-label={de ? 'Vorheriger Fehler' : 'Предыдущая ошибка'}
-          title={de ? 'Vorheriger Fehler' : 'Предыдущая ошибка'}
+          aria-label={de ? 'Vorheriger Fehler' : uk ? 'Попередня помилка' : 'Предыдущая ошибка'}
+          title={de ? 'Vorheriger Fehler' : uk ? 'Попередня помилка' : 'Предыдущая ошибка'}
           onClick={() => onNavigate(-1)}>←</button>}
         <span className="morning-error-counter" aria-live="polite">
-          {de ? 'Fehler' : 'Ошибка'} {index + 1} {de ? 'von' : 'из'} {total}
+          {de ? 'Fehler' : uk ? 'Помилка' : 'Ошибка'} {index + 1} {de ? 'von' : uk ? 'з' : 'из'} {total}
         </span>
         {total > 1 && <button type="button" className="morning-error-nav-button"
-          aria-label={de ? 'Nächster Fehler' : 'Следующая ошибка'}
-          title={de ? 'Nächster Fehler' : 'Следующая ошибка'}
+          aria-label={de ? 'Nächster Fehler' : uk ? 'Наступна помилка' : 'Следующая ошибка'}
+          title={de ? 'Nächster Fehler' : uk ? 'Наступна помилка' : 'Следующая ошибка'}
           onClick={() => onNavigate(1)}>→</button>}
       </div>
     </div>
-    <div className="morning-error-topic"><span className="morning-error-alert" aria-hidden="true">!</span>{signError ? (de ? 'Vorzeichenfehler' : 'Ошибка со знаком') : issue.difficulty}</div>
+    <div className="morning-error-topic"><span className="morning-error-alert" aria-hidden="true">!</span>{signError ? (de ? 'Vorzeichenfehler' : uk ? 'Помилка зі знаком' : 'Ошибка со знаком') : issue.difficulty}</div>
     <div className="morning-error-section">
-      <span className="morning-error-label">{de ? 'Aufgabe' : 'Задание'}{taskNumber ? ' ' + taskNumber[1] : ''}</span>
+      <span className="morning-error-label">{de ? 'Aufgabe' : uk ? 'Завдання' : 'Задание'}{taskNumber ? ' ' + taskNumber[1] : ''}</span>
       <p><HomeworkMathText value={issue.task} /></p>
     </div>
     <div className="morning-error-answer">
       <div className="morning-error-answer-box morning-error-answer-box--wrong">
-        <span className="morning-error-answer-caption"><span aria-hidden="true">×</span>{de ? 'Schüler' : 'Ученик'}</span>
+        <span className="morning-error-answer-caption"><span aria-hidden="true">×</span>{de ? 'Schüler' : uk ? 'Учень' : 'Ученик'}</span>
         <strong><HomeworkMathText value={issue.studentAnswer} /></strong>
       </div>
       <div className="morning-error-answer-box morning-error-answer-box--right">
@@ -143,9 +151,9 @@ function HomeworkIssueCard({issue, de, index, total, onNavigate}: {
         {rightNote && <small className="morning-error-answer-note"><HomeworkMathText value={rightNote} /></small>}
       </div>
     </div>
-    {diff && <div className="morning-error-difference"><span aria-hidden="true">→</span> {de ? 'Unterschied:' : 'Разница:'} <b className="morning-error-wrong"><HomeworkMathText value={diff.wrong} /></b> {de ? 'statt' : 'вместо'} <b className="morning-error-right"><HomeworkMathText value={diff.right} /></b></div>}
-    <div className="morning-error-footer"><span>{de ? 'Hausaufgabe' : 'Домашняя работа'}{date ? ' · ' + date[2] + '.' + date[1] : ''}</span><span>{de ? 'Im Unterricht besprechen' : 'Разобрать на уроке'}</span></div>
-    <details className="morning-error-source-details"><summary>{de ? 'PDF-Quelle' : 'Источник PDF'}</summary><p>{issue.source}{issue.page ? ' · ' + issue.page : ''}</p></details>
+    {diff && <div className="morning-error-difference"><span aria-hidden="true">→</span> {de ? 'Unterschied:' : uk ? 'Різниця:' : 'Разница:'} <b className="morning-error-wrong"><HomeworkMathText value={diff.wrong} /></b> {de ? 'statt' : uk ? 'замість' : 'вместо'} <b className="morning-error-right"><HomeworkMathText value={diff.right} /></b></div>}
+    <div className="morning-error-footer"><span>{de ? 'Hausaufgabe' : uk ? 'Домашня робота' : 'Домашняя работа'}{date ? ' · ' + date[2] + '.' + date[1] : ''}</span><span>{de ? 'Im Unterricht besprechen' : uk ? 'Розібрати на уроці' : 'Разобрать на уроке'}</span></div>
+    <details className="morning-error-source-details"><summary>{de ? 'PDF-Quelle' : uk ? 'Джерело PDF' : 'Источник PDF'}</summary><p>{issue.source}{issue.page ? ' · ' + issue.page : ''}</p></details>
   </article>;
 }
 
@@ -158,6 +166,7 @@ const samePupil = (a: string, b: string) => {
 export function MorningDifficulties({raw, de, compact = false, beforeLessonDay = false, pupil}: {raw: string | null | undefined; de: boolean; compact?: boolean; beforeLessonDay?: boolean;
   /** Only this pupil's mistakes (the pupil chosen at the top of the lesson page). */
   pupil?: string}) {
+  const uk = useIsUkrainian();
   const allIssues = getIssues(raw);
   const issues = allIssues && pupil ? allIssues.filter(issue => samePupil(issue.student, pupil)) : allIssues;
   // Store the source with the index so a new lesson's results always start at error 1.
@@ -165,18 +174,18 @@ export function MorningDifficulties({raw, de, compact = false, beforeLessonDay =
   const sourceKey = `${raw ?? ''}|${pupil ?? ''}`;
   const [selection, setSelection] = useState<{raw: string | null | undefined; index: number}>({raw: sourceKey, index: 0});
   if (compact && (issues === null || (beforeLessonDay && !issues.length))) return <p className="muted morning-difficulties-none">
-    {de ? 'Fehler aus den Hausaufgaben erscheinen am Tag der Stunde.' : 'Ошибки из домашки появятся в день урока.'}</p>;
+    {de ? 'Fehler aus den Hausaufgaben erscheinen am Tag der Stunde.' : uk ? 'Помилки з домашки з\'являться в день уроку.' : 'Ошибки из домашки появятся в день урока.'}</p>;
   if (issues === null) return <p className="muted morning-difficulties-pending">{de
     ? 'Die wichtigsten nachweisbaren Hausaufgabenfehler folgen nach der morgendlichen Prüfung.'
-    : 'Главные ошибки из проверенной домашки появятся после утренней подготовки.'}</p>;
+    : uk ? 'Головні помилки з перевіреної домашки з\'являться після ранкової підготовки.' : 'Главные ошибки из проверенной домашки появятся после утренней подготовки.'}</p>;
   if (!issues.length && compact) return <p className="muted morning-difficulties-none" title={de
-    ? 'Das bedeutet nicht, dass alles korrekt ist.' : 'Это не означает, что вся домашка решена верно.'}>
-    {pupil ? (de ? `${pupil}: noch keine Fehler zur Besprechung.` : `У ученика ${pupil} ошибок для разбора пока нет.`)
-      : (de ? 'Noch keine Fehler zur Besprechung.' : 'Ошибок для разбора пока нет.')}</p>;
+    ? 'Das bedeutet nicht, dass alles korrekt ist.' : uk ? 'Це не означає, що всю домашку розв\'язано правильно.' : 'Это не означает, что вся домашка решена верно.'}>
+    {pupil ? (de ? `${pupil}: noch keine Fehler zur Besprechung.` : uk ? `В учня ${pupil} помилок для розбору поки немає.` : `У ученика ${pupil} ошибок для разбора пока нет.`)
+      : (de ? 'Noch keine Fehler zur Besprechung.' : uk ? 'Помилок для розбору поки немає.' : 'Ошибок для разбора пока нет.')}</p>;
   if (!issues.length) return <div className="morning-digest-neutral">
-    <strong>{de ? 'Belegte Fehler zur Besprechung: 0' : 'Подтверждённых ошибок для разбора: 0'}</strong>
+    <strong>{de ? 'Belegte Fehler zur Besprechung: 0' : uk ? 'Підтверджених помилок для розбору: 0' : 'Подтверждённых ошибок для разбора: 0'}</strong>
     <p>{de ? 'Für diese Abgaben sind keine zuverlässig belegten Fehler erfasst. Das bedeutet nicht, dass alles korrekt ist.'
-      : 'В проверенных материалах нет надёжно подтверждённых ошибок. Это не означает, что вся домашка решена верно.'}</p>
+      : uk ? 'У перевірених матеріалах немає надійно підтверджених помилок. Це не означає, що всю домашку розв\'язано правильно.' : 'В проверенных материалах нет надёжно подтверждённых ошибок. Это не означает, что вся домашка решена верно.'}</p>
   </div>;
   const currentIndex = selection.raw === sourceKey && selection.index < issues.length ? selection.index : 0;
   const navigate = (direction: -1 | 1) => {
@@ -187,12 +196,12 @@ export function MorningDifficulties({raw, de, compact = false, beforeLessonDay =
   };
   return <div className="morning-difficulties morning-difficulties--compact">
     <div className="morning-difficulties-overview" role="status">
-      <strong>{de ? 'Wichtige Fehler zur Besprechung: ' : 'Главных ошибок для разбора: '}{issues.length}</strong>
+      <strong>{de ? 'Wichtige Fehler zur Besprechung: ' : uk ? 'Головних помилок для розбору: ' : 'Главных ошибок для разбора: '}{issues.length}</strong>
       <span>{de ? 'Ausgewählte, belegte Beispiele; keine Gesamtzahl aller Fehler.'
-        : 'Только основные подтверждённые примеры, не общее число всех ошибок.'}</span>
+        : uk ? 'Лише основні підтверджені приклади, а не загальна кількість усіх помилок.' : 'Только основные подтверждённые примеры, не общее число всех ошибок.'}</span>
     </div>
     <HomeworkIssueCard key={issues[currentIndex].source + ':' + currentIndex}
-      issue={issues[currentIndex]} de={de} index={currentIndex} total={issues.length}
+      issue={issues[currentIndex]} de={de} uk={uk} index={currentIndex} total={issues.length}
       onNavigate={navigate} />
   </div>;
 }

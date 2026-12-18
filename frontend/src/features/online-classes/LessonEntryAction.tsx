@@ -11,9 +11,9 @@ export function LessonEntryAction({ room, startsAt, language, now }: {
     language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', { timeZone: 'Europe/Berlin' }) : '';
   return <div className="lesson-entry" data-entry-state={entry.state}>
     <p role="status">{entryText(entry.state, language)}</p>
-    {date && <small>{language === 'DE' ? 'Geplant für' : 'По расписанию'}: {date} ({language === 'DE' ? 'Berlin' : 'Берлин'})</small>}
+    {date && <small>{language === 'DE' ? 'Geplant für' : language === 'UK' ? 'За розкладом' : 'По расписанию'}: {date} ({language === 'DE' ? 'Berlin' : language === 'UK' ? 'Берлін' : 'Берлин'})</small>}
     {entry.canJoin && room && <Link className="btn btn--secondary" to={`/online-classes/${room.id}`}>
-      {language === 'DE' ? 'Mindcrafti Online - beitreten' : 'Mindcrafti Online - подключиться'}
+      {language === 'DE' ? 'Mindcrafti Online - beitreten' : language === 'UK' ? 'Mindcrafti Online - підключитися' : 'Mindcrafti Online - подключиться'}
     </Link>}
   </div>;
 }

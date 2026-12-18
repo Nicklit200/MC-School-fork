@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
+import { useI18n } from '../../i18n/I18nContext';
 import { blankLesson, normalizePlan, parsePlan, type PlanData, type PlanLesson } from './MonthlyPlanPage';
 
 export interface PlanTopic { id: string; title: string; mastery: number | null }
 
-const STATUS: Array<[PlanLesson['status'], string, string]> = [
-  ['PLANNED', 'Запланирован', 'Geplant'], ['DONE', 'Проведён', 'Erledigt'], ['MOVED', 'Перенесён', 'Verschoben'],
+const STATUS: Array<[PlanLesson['status'], string, string, string]> = [
+  ['PLANNED', 'Запланирован', 'Geplant', 'Заплановано'], ['DONE', 'Проведён', 'Erledigt', 'Проведено'], ['MOVED', 'Перенесён', 'Verschoben', 'Перенесено'],
 ];
 
 /**
@@ -23,7 +24,8 @@ export function LearningPlanDialog({ studentId, de, months, monthNames, initialM
   lessonDays: readonly string[];
   onClose: () => void;
 }) {
-  const t = (ru: string, german: string) => de ? german : ru;
+  const uk = useI18n().language === 'UK';
+  const t = (ru: string, german: string, ukr: string) => de ? german : uk ? ukr : ru;
   const [month, setMonth] = useState(initialMonth);
   const [plan, setPlan] = useState<PlanData | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -71,69 +73,69 @@ export function LearningPlanDialog({ studentId, de, months, monthNames, initialM
 
   const topics = topicsFor(month);
   const days = lessonDays.filter(at => berlinMonth(at) === month).sort();
-  const dayLabel = (at: string) => new Date(at).toLocaleDateString(de ? 'de-DE' : 'ru-RU',
+  const dayLabel = (at: string) => new Date(at).toLocaleDateString(de ? 'de-DE' : uk ? 'uk-UA' : 'ru-RU',
     { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Berlin' });
 
   return <div className="learning-plan-backdrop" onClick={event => { if (event.target === event.currentTarget) void close(); }}
     onKeyDown={event => { if (event.key === 'Escape') void close(); }}>
     <section className="learning-plan" role="dialog" aria-modal="true" aria-labelledby="learning-plan-title">
       <header className="learning-plan__head">
-        <h2 id="learning-plan-title" ref={heading} tabIndex={-1}>{t('План обучения', 'Lernplan')}</h2>
-        <div className="skills-ov__switch skills-ov__months" role="group" aria-label={t('Месяц', 'Monat')}>
+        <h2 id="learning-plan-title" ref={heading} tabIndex={-1}>{t('План обучения', 'Lernplan', 'План навчання')}</h2>
+        <div className="skills-ov__switch skills-ov__months" role="group" aria-label={t('Месяц', 'Monat', 'Місяць')}>
           {months.map(key => <button key={key} type="button" aria-pressed={key === month} disabled={saving}
             className={key === month ? 'is-active' : ''} onClick={() => void switchTo(key)}>{monthNames(key)}</button>)}
         </div>
-        <button type="button" className="learning-plan__close" aria-label={t('Закрыть', 'Schließen')} onClick={() => void close()}>×</button>
+        <button type="button" className="learning-plan__close" aria-label={t('Закрыть', 'Schließen', 'Закрити')} onClick={() => void close()}>×</button>
       </header>
 
       <div className="learning-plan__body">
         <section className="learning-plan__programme">
-          <h3>{t('Программа школы на месяц', 'Schulstoff des Monats')}</h3>
+          <h3>{t('Программа школы на месяц', 'Schulstoff des Monats', 'Шкільна програма на місяць')}</h3>
           {topics.length === 0
-            ? <p className="skills-ov__empty">{t('На этот месяц тем программы нет.', 'Für diesen Monat gibt es keine Themen.')}</p>
+            ? <p className="skills-ov__empty">{t('На этот месяц тем программы нет.', 'Für diesen Monat gibt es keine Themen.', 'На цей місяць тем програми немає.')}</p>
             : <ul className="skills-ov__rows skills-ov__topics">
               {topics.map(topic => <li key={topic.id}><span>{topic.title}</span><b>{topic.mastery ?? 0}%</b></li>)}
             </ul>}
         </section>
 
         {error && <p className="learning-plan__error" role="alert">{error}</p>}
-        {!plan && !error && <p className="skills-ov__empty">{t('Загрузка…', 'Lädt…')}</p>}
+        {!plan && !error && <p className="skills-ov__empty">{t('Загрузка…', 'Lädt…', 'Завантаження…')}</p>}
         {plan && <div className="learning-plan__lessons">
           {plan.lessons.map((lesson, index) => {
             const chosen = splitTopics(lesson.topics);
             return <article key={lesson.id} className="learning-plan__lesson">
               <div className="learning-plan__lesson-head">
-                <strong>{t('Урок', 'Stunde')} {index + 1}</strong>
-                <span>{days[index] ? dayLabel(days[index]) : t('дата не назначена', 'kein Termin')}</span>
-                <select value={lesson.status} aria-label={t('Статус', 'Status')}
+                <strong>{t('Урок', 'Stunde', 'Урок')} {index + 1}</strong>
+                <span>{days[index] ? dayLabel(days[index]) : t('дата не назначена', 'kein Termin', 'дату не призначено')}</span>
+                <select value={lesson.status} aria-label={t('Статус', 'Status', 'Статус')}
                   onChange={event => updateLesson(lesson.id, { status: event.target.value as PlanLesson['status'] })}>
-                  {STATUS.map(([value, ru, german]) => <option key={value} value={value}>{de ? german : ru}</option>)}
+                  {STATUS.map(([value, ru, german, ukr]) => <option key={value} value={value}>{de ? german : uk ? ukr : ru}</option>)}
                 </select>
-                <button type="button" className="learning-plan__remove" aria-label={t(`Удалить урок ${index + 1}`, `Stunde ${index + 1} löschen`)}
+                <button type="button" className="learning-plan__remove" aria-label={t(`Удалить урок ${index + 1}`, `Stunde ${index + 1} löschen`, `Видалити урок ${index + 1}`)}
                   onClick={() => change(current => ({ ...current, lessons: current.lessons.filter(item => item.id !== lesson.id) }))}>×</button>
               </div>
-              <input className="learning-plan__input" value={lesson.title} placeholder={t('Тема урока', 'Thema der Stunde')}
+              <input className="learning-plan__input" value={lesson.title} placeholder={t('Тема урока', 'Thema der Stunde', 'Тема уроку')}
                 onChange={event => updateLesson(lesson.id, { title: event.target.value })} />
               {topics.length > 0 && <div className="learning-plan__chips">
                 {topics.map(topic => <button key={topic.id} type="button" aria-pressed={chosen.includes(topic.title)}
                   onClick={() => toggleTopic(lesson, topic.title)}>{topic.title}</button>)}
               </div>}
               <textarea className="learning-plan__input" rows={3} value={lesson.goal}
-                placeholder={t('План урока: что разбираем, какие задания, что должен уметь в конце', 'Plan: was, welche Aufgaben, was am Ende klappen soll')}
+                placeholder={t('План урока: что разбираем, какие задания, что должен уметь в конце', 'Plan: was, welche Aufgaben, was am Ende klappen soll', 'План уроку: що розбираємо, які завдання, що учень має вміти наприкінці')}
                 onChange={event => updateLesson(lesson.id, { goal: event.target.value })} />
             </article>;
           })}
           <button type="button" className="learning-plan__add"
             onClick={() => change(current => ({ ...current, lessons: [...current.lessons, blankLesson(current.lessons.length + 1)] }))}>
-            + {t('урок', 'Stunde')}
+            + {t('урок', 'Stunde', 'урок')}
           </button>
         </div>}
       </div>
 
       <footer className="learning-plan__foot">
-        <span>{saving ? t('Сохраняем…', 'Speichern…') : dirty ? t('Есть несохранённые изменения', 'Ungespeicherte Änderungen')
-          : saved ? t('Сохранено', 'Gespeichert') : ''}</span>
-        <button type="button" className="btn" disabled={!dirty || saving} onClick={() => void save()}>{t('Сохранить', 'Speichern')}</button>
+        <span>{saving ? t('Сохраняем…', 'Speichern…', 'Зберігаємо…') : dirty ? t('Есть несохранённые изменения', 'Ungespeicherte Änderungen', 'Є незбережені зміни')
+          : saved ? t('Сохранено', 'Gespeichert', 'Збережено') : ''}</span>
+        <button type="button" className="btn" disabled={!dirty || saving} onClick={() => void save()}>{t('Сохранить', 'Speichern', 'Зберегти')}</button>
       </footer>
     </section>
   </div>;

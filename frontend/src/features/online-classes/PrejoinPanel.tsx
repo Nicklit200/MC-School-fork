@@ -303,31 +303,31 @@ export function PrejoinPanel({
               {partialFailure && (
                 <p role="alert" className="prejoin__error">
                   {partialFailure === 'camera'
-                    ? (language === 'DE' ? 'Kamera nicht verfügbar. Berechtigungen und andere Apps prüfen.' : 'Камера недоступна. Проверь разрешения браузера и другие приложения.')
-                    : (language === 'DE' ? 'Mikrofon nicht verfügbar. Berechtigungen und andere Apps prüfen.' : 'Микрофон недоступен. Проверь разрешения браузера и другие приложения.')}
+                    ? (language === 'DE' ? 'Kamera nicht verfügbar. Berechtigungen und andere Apps prüfen.' : language === 'UK' ? 'Камера недоступна. Перевір дозволи браузера та інші застосунки.' : 'Камера недоступна. Проверь разрешения браузера и другие приложения.')
+                    : (language === 'DE' ? 'Mikrofon nicht verfügbar. Berechtigungen und andere Apps prüfen.' : language === 'UK' ? 'Мікрофон недоступний. Перевір дозволи браузера та інші застосунки.' : 'Микрофон недоступен. Проверь разрешения браузера и другие приложения.')}
                 </p>
               )}
               {microphoneEnabled && streamRef.current?.getAudioTracks().length ? (
                 <div style={{ display: 'grid', gap: 6 }}>
-                  <span>{language === 'DE' ? 'Sprich ein paar Worte.' : 'Произнеси несколько слов.'}</span>
-                  <meter min={0} max={100} value={micLevel} aria-label={language === 'DE' ? 'Mikrofonpegel' : 'Уровень микрофона'} style={{ width: '100%', height: 20 }} />
+                  <span>{language === 'DE' ? 'Sprich ein paar Worte.' : language === 'UK' ? 'Скажи кілька слів.' : 'Произнеси несколько слов.'}</span>
+                  <meter min={0} max={100} value={micLevel} aria-label={language === 'DE' ? 'Mikrofonpegel' : language === 'UK' ? 'Рівень мікрофона' : 'Уровень микрофона'} style={{ width: '100%', height: 20 }} />
                   <span>{heardSound
-                    ? (language === 'DE' ? '✓ Tonsignal erkannt' : '✓ Звук обнаружен')
-                    : (language === 'DE' ? 'Noch kein Tonsignal erkannt' : 'Пока звук не обнаружен')}</span>
+                    ? (language === 'DE' ? '✓ Tonsignal erkannt' : language === 'UK' ? '✓ Звук виявлено' : '✓ Звук обнаружен')
+                    : (language === 'DE' ? 'Noch kein Tonsignal erkannt' : language === 'UK' ? 'Звук поки не виявлено' : 'Пока звук не обнаружен')}</span>
                   <button type="button" className="prejoin__retry" onClick={() => {
                     void audioContextRef.current?.resume().catch(() => undefined);
-                  }}>{language === 'DE' ? 'Pegelanzeige aktivieren' : 'Активировать проверку звука'}</button>
+                  }}>{language === 'DE' ? 'Pegelanzeige aktivieren' : language === 'UK' ? 'Активувати перевірку звуку' : 'Активировать проверку звука'}</button>
                 </div>
               ) : null}
               {state === 'ready' && !streamRef.current?.getAudioTracks().some((track) => track.readyState !== 'ended') && (
                 <p role="alert" className="prejoin__error">
                   {language === 'DE' ? 'Das Mikrofon ist nicht verfügbar. Prüfen Sie es erneut, bevor Sie beitreten.'
-                    : 'Микрофон недоступен. Проверьте его перед входом в урок.'}
+                    : language === 'UK' ? 'Мікрофон недоступний. Перевірте його перед входом в урок.' : 'Микрофон недоступен. Проверьте его перед входом в урок.'}
                 </p>
               )}
               <button type="button" className="prejoin__retry"
                 onClick={() => void startPreview('all', audioDeviceId, videoDeviceId)}>
-                {language === 'DE' ? 'Geräte erneut prüfen' : 'Проверить устройства снова'}
+                {language === 'DE' ? 'Geräte erneut prüfen' : language === 'UK' ? 'Перевірити пристрої знову' : 'Проверить устройства снова'}
               </button>
               {streamRef.current?.getVideoTracks().length ? (
                 <label className="prejoin__toggle">

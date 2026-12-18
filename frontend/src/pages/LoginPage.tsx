@@ -45,23 +45,23 @@ export function LoginPage() {
       </div>
 
       <form className="login-card" onSubmit={onSubmit}>
-        <h1 className="login-card__title">{language === 'DE' ? 'Anmeldung' : 'Вход'}</h1>
+        <h1 className="login-card__title">{language === 'DE' ? 'Anmeldung' : language === 'UK' ? 'Вхід' : 'Вход'}</h1>
         <p className="login-card__subtitle">
           {language === 'DE'
             ? 'Melde dich an, um in der Schule weiterzuarbeiten.'
-            : 'Войдите, чтобы продолжить работу в системе'}
+            : language === 'UK' ? 'Увійдіть, щоб продовжити роботу в системі' : 'Войдите, чтобы продолжить работу в системе'}
         </p>
 
         {error && <div className="banner banner--error">{t('login.error')}</div>}
 
         <label className="field login-field">
-          <span className="field__label">{language === 'DE' ? 'Login oder E-Mail' : 'Логин или email'}</span>
+          <span className="field__label">{language === 'DE' ? 'Login oder E-Mail' : language === 'UK' ? 'Логін або email' : 'Логин или email'}</span>
           <input
             className="input"
             type="text"
             value={identifier}
             autoComplete="username"
-            placeholder={language === 'DE' ? 'z. B. Mark124' : 'например Марк124'}
+            placeholder={language === 'DE' ? 'z. B. Mark124' : language === 'UK' ? 'наприклад Марк124' : 'например Марк124'}
             onChange={(e) => setIdentifier(e.target.value)}
             required
           />
@@ -83,8 +83,8 @@ export function LoginPage() {
               className="login-password-toggle"
               onClick={() => setShowPassword((current) => !current)}
               aria-label={showPassword
-                ? (language === 'DE' ? 'Passwort verbergen' : 'Скрыть пароль')
-                : (language === 'DE' ? 'Passwort anzeigen' : 'Показать пароль')}
+                ? (language === 'DE' ? 'Passwort verbergen' : language === 'UK' ? 'Приховати пароль' : 'Скрыть пароль')
+                : (language === 'DE' ? 'Passwort anzeigen' : language === 'UK' ? 'Показати пароль' : 'Показать пароль')}
             >
               {showPassword ? '◉' : '◎'}
             </button>
@@ -93,7 +93,7 @@ export function LoginPage() {
 
         <button className="login-submit" type="submit" disabled={submitting}>
           {submitting
-            ? (language === 'DE' ? 'Anmeldung…' : 'Входим…')
+            ? (language === 'DE' ? 'Anmeldung…' : language === 'UK' ? 'Входимо…' : 'Входим…')
             : t('login.submit')}
         </button>
 

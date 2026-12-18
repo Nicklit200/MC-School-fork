@@ -97,7 +97,7 @@ export function StudentsPage() {
   }
 
   async function renameStudent(student: StudentListItem) {
-    const nextName = window.prompt(language === 'DE' ? 'Neuer Schülername' : 'Новое имя ученика', student.fullName);
+    const nextName = window.prompt(language === 'DE' ? 'Neuer Schülername' : language === 'UK' ? 'Нове ім\'я учня' : 'Новое имя ученика', student.fullName);
     if (!nextName || nextName.trim() === student.fullName) {
       setOpenMenuId(null);
       return;
@@ -123,7 +123,7 @@ export function StudentsPage() {
       setStudents(current => current.map(item => item.id === updated.id ? updated : item));
       setCreatedStudent(current => current?.student.id === updated.id ? { ...current, student: { ...current.student, username: updated.username } } : current);
       setOpenMenuId(null);
-      window.alert(language === 'DE' ? 'Neuer Login: ' + updated.username : 'Новый логин: ' + updated.username);
+      window.alert(language === 'DE' ? 'Neuer Login: ' + updated.username : language === 'UK' ? 'Новий логін: ' + updated.username : 'Новый логин: ' + updated.username);
     } catch (e) {
       setError(studentUsernameError(e, language));
     } finally {
@@ -135,12 +135,14 @@ export function StudentsPage() {
     const password = window.prompt(
       language === 'DE'
         ? `Neues Passwort für ${student.fullName} (mindestens 6 Zeichen)`
+        : language === 'UK'
+        ? `Новий пароль для ${student.fullName} (щонайменше 6 символів)`
         : `Новый пароль для ${student.fullName} (минимум 6 символов)`,
       '',
     );
     if (password == null) return;
     if (password.length < 6) {
-      window.alert(language === 'DE' ? 'Das Passwort muss mindestens 6 Zeichen haben.' : 'Пароль должен содержать минимум 6 символов.');
+      window.alert(language === 'DE' ? 'Das Passwort muss mindestens 6 Zeichen haben.' : language === 'UK' ? 'Пароль має містити щонайменше 6 символів.' : 'Пароль должен содержать минимум 6 символов.');
       return;
     }
     setError(null);
@@ -149,6 +151,8 @@ export function StudentsPage() {
       setOpenMenuId(null);
       window.alert(language === 'DE'
         ? `Passwort geändert. Login: ${student.username ?? '—'}`
+        : language === 'UK'
+        ? `Пароль змінено. Логін: ${student.username ?? '-'}`
         : `Пароль изменён. Логин: ${student.username ?? '—'}`);
     } catch (e) {
       setError(toErrorMessage(e, t));
@@ -159,6 +163,8 @@ export function StudentsPage() {
     const confirmed = window.confirm(
       language === 'DE'
         ? `${student.fullName} deaktivieren? Der Schüler kann sich nicht mehr anmelden und erhält keine neuen Gruppenaufgaben oder Erinnerungen. Alle bisherigen Daten bleiben erhalten.`
+        : language === 'UK'
+        ? `Зробити ${student.fullName} неактивним? Учень більше не зможе увійти й не отримуватиме нових групових завдань і нагадувань. Уся історія збережеться.`
         : `Сделать ${student.fullName} неактивным? Ученик больше не сможет войти и не будет получать новые групповые задания и напоминания. Вся история сохранится.`,
     );
     if (!confirmed) return;
@@ -210,19 +216,19 @@ export function StudentsPage() {
         inactiveCount={inactiveStudents.length} query={query} onQuery={setQuery} /> : <>
       <PupilsGroupsTabs />
       <div className="teacher-page-heading teacher-heading-row">
-        <div><h1>{language === 'DE' ? 'Meine Schüler' : 'Мои ученики'}</h1>
-        <p>{language === 'DE' ? 'Alles für die Arbeit mit jedem Schüler' : 'Всё для работы с каждым учеником'}</p></div>
+        <div><h1>{language === 'DE' ? 'Meine Schüler' : language === 'UK' ? 'Мої учні' : 'Мои ученики'}</h1>
+        <p>{language === 'DE' ? 'Alles für die Arbeit mit jedem Schüler' : language === 'UK' ? 'Усе для роботи з кожним учнем' : 'Всё для работы с каждым учеником'}</p></div>
         <button className="btn" type="button" aria-expanded={createOpen} aria-controls="teacher-add-student" onClick={() => setCreateOpen(!createOpen)}>
-          {createOpen ? (language === 'DE' ? 'Schließen' : 'Закрыть') : (language === 'DE' ? '+ Schüler hinzufügen' : '+ Добавить ученика')}
+          {createOpen ? (language === 'DE' ? 'Schließen' : language === 'UK' ? 'Закрити' : 'Закрыть') : (language === 'DE' ? '+ Schüler hinzufügen' : language === 'UK' ? '+ Додати учня' : '+ Добавить ученика')}
         </button>
       </div>
       <div className="teacher-students-toolbar">
-        <div className="teacher-filter-tabs" role="group" aria-label={language === 'DE' ? 'Schülerstatus' : 'Статус учеников'}>
-          <button type="button" aria-pressed={!showInactive} onClick={() => setShowInactive(false)}>{language === 'DE' ? 'Aktiv' : 'Активные'} · {activeStudents.length}</button>
-          <button type="button" aria-pressed={showInactive} onClick={() => setShowInactive(true)}>{language === 'DE' ? 'Inaktiv' : 'Неактивные'} · {inactiveStudents.length}</button>
+        <div className="teacher-filter-tabs" role="group" aria-label={language === 'DE' ? 'Schülerstatus' : language === 'UK' ? 'Статус учнів' : 'Статус учеников'}>
+          <button type="button" aria-pressed={!showInactive} onClick={() => setShowInactive(false)}>{language === 'DE' ? 'Aktiv' : language === 'UK' ? 'Активні' : 'Активные'} · {activeStudents.length}</button>
+          <button type="button" aria-pressed={showInactive} onClick={() => setShowInactive(true)}>{language === 'DE' ? 'Inaktiv' : language === 'UK' ? 'Неактивні' : 'Неактивные'} · {inactiveStudents.length}</button>
         </div>
         <label className="teacher-student-search"><TeacherIcon name="search" />
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={language === 'DE' ? 'Schüler suchen' : 'Поиск учеников'} placeholder={language === 'DE' ? 'Nach Name oder Klasse suchen' : 'Поиск по имени или классу'} />
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={language === 'DE' ? 'Schüler suchen' : language === 'UK' ? 'Пошук учнів' : 'Поиск учеников'} placeholder={language === 'DE' ? 'Nach Name oder Klasse suchen' : language === 'UK' ? 'Пошук за ім\'ям або класом' : 'Поиск по имени или классу'} />
         </label>
       </div>
 
@@ -230,30 +236,30 @@ export function StudentsPage() {
 
       {error && <div className="banner banner--error">{error}</div>}
 
-      {createOpen && <section className="teacher-create-student teacher-student-popover" id="teacher-add-student" role="dialog" aria-label={language === 'DE' ? 'Schüler hinzufügen' : 'Добавить ученика'} onKeyDown={e => { if (e.key === 'Escape') setCreateOpen(false); }}>
-        <h2>{language === 'DE' ? 'Neuen Schüler hinzufügen' : 'Добавить нового ученика'}</h2>
+      {createOpen && <section className="teacher-create-student teacher-student-popover" id="teacher-add-student" role="dialog" aria-label={language === 'DE' ? 'Schüler hinzufügen' : language === 'UK' ? 'Додати учня' : 'Добавить ученика'} onKeyDown={e => { if (e.key === 'Escape') setCreateOpen(false); }}>
+        <h2>{language === 'DE' ? 'Neuen Schüler hinzufügen' : language === 'UK' ? 'Додати нового учня' : 'Добавить нового ученика'}</h2>
         <form onSubmit={onCreate}>
           <div className="teacher-create-grid">
             <label className="field">
-              <span className="field__label">{language === 'DE' ? 'Name des Schülers' : 'Имя ученика'}</span>
-              <input className="input" autoFocus disabled={creating} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={language === 'DE' ? 'Name eingeben' : 'Введите имя ученика'} required />
+              <span className="field__label">{language === 'DE' ? 'Name des Schülers' : language === 'UK' ? 'Ім\'я учня' : 'Имя ученика'}</span>
+              <input className="input" autoFocus disabled={creating} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={language === 'DE' ? 'Name eingeben' : language === 'UK' ? 'Введіть ім\'я учня' : 'Введите имя ученика'} required />
             </label>
           </div>
           <div className="teacher-create-grid"><label className="field"><span>Класс / Klasse</span><select className="input" value={grade} onChange={e => setGrade(e.target.value)}>{Array.from({length:13},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}</select></label><label className="field"><span>Школа / Schule</span><select className="input" value={school} onChange={e => setSchool(e.target.value as SchoolType)}>{(['GYMNASIUM','REALSCHULE','MITTELSCHULE','WIRTSCHAFTSSCHULE','FACHOBERSCHULE','GESAMTSCHULE','WERKREALSCHULE','OTHER'] as SchoolType[]).map(value=><option key={value} value={value}>{schoolTypeLabel(value,language)}</option>)}</select></label></div><button type="button" className="teacher-popover-close teacher-icon-button" aria-label="Закрыть" onClick={()=>setCreateOpen(false)}>×</button>
-          <p className="teacher-form-hint"><span>ⓘ</span>{language === 'DE' ? 'Der Schüler ist sofort vollständig im System verfügbar. Login und Passwort können später weitergegeben werden.' : 'Ученик сразу полностью доступен в системе. Логин и пароль можно передать ему позже.'}</p>
-          <button className="btn teacher-primary-btn" type="submit" disabled={creating}>{language === 'DE' ? 'Schüler hinzufügen' : 'Добавить ученика'}</button>
+          <p className="teacher-form-hint"><span>ⓘ</span>{language === 'DE' ? 'Der Schüler ist sofort vollständig im System verfügbar. Login und Passwort können später weitergegeben werden.' : language === 'UK' ? 'Учень одразу повністю доступний у системі. Логін і пароль можна передати йому пізніше.' : 'Ученик сразу полностью доступен в системе. Логин и пароль можно передать ему позже.'}</p>
+          <button className="btn teacher-primary-btn" type="submit" disabled={creating}>{language === 'DE' ? 'Schüler hinzufügen' : language === 'UK' ? 'Додати учня' : 'Добавить ученика'}</button>
         </form>
       </section>}
       {createdStudent && <div className="banner banner--success" role="status">
-        {language === 'DE' ? 'Schüler erstellt. Login' : 'Ученик создан. Логин'}: <strong>{createdStudent.student.username}</strong>.{' '}
-        {language === 'DE' ? 'Das Passwort kann über das Menü festgelegt werden.' : 'Пароль можно задать через меню ученика.'}
+        {language === 'DE' ? 'Schüler erstellt. Login' : language === 'UK' ? 'Учня створено. Логін' : 'Ученик создан. Логин'}: <strong>{createdStudent.student.username}</strong>.{' '}
+        {language === 'DE' ? 'Das Passwort kann über das Menü festgelegt werden.' : language === 'UK' ? 'Пароль можна задати через меню учня.' : 'Пароль можно задать через меню ученика.'}
       </div>}
-      {!tiles && <div className="teacher-section-label"><span>{visibleStudents.length} {language === 'DE' ? 'Schüler' : studentCountWord(visibleStudents.length)}</span></div>}
+      {!tiles && <div className="teacher-section-label"><span>{visibleStudents.length} {language === 'DE' ? 'Schüler' : language === 'UK' ? studentCountWordUk(visibleStudents.length) : studentCountWord(visibleStudents.length)}</span></div>}
 
       {loading ? <SkeletonTiles count={8} label={t('common.loading')} /> : visibleStudents.length === 0 ? (
         <div className="teacher-empty-state">
-          {query.trim() ? (language === 'DE' ? 'Keine Schüler gefunden.' : 'Ученики не найдены.') : showInactive
-            ? (language === 'DE' ? 'Keine inaktiven Schüler.' : 'Неактивных учеников нет.')
+          {query.trim() ? (language === 'DE' ? 'Keine Schüler gefunden.' : language === 'UK' ? 'Учнів не знайдено.' : 'Ученики не найдены.') : showInactive
+            ? (language === 'DE' ? 'Keine inaktiven Schüler.' : language === 'UK' ? 'Неактивних учнів немає.' : 'Неактивных учеников нет.')
             : t('students.empty')}
         </div>
       ) : (
@@ -269,12 +275,12 @@ export function StudentsPage() {
                     <Link to={`/students/${student.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{student.fullName}</Link>
                     {student.status === 'INACTIVE' && (
                       <span className="pill pill--pending" style={{ marginLeft: 10, verticalAlign: 'middle' }}>
-                        {language === 'DE' ? 'Inaktiv' : 'Неактивен'}
+                        {language === 'DE' ? 'Inaktiv' : language === 'UK' ? 'Неактивний' : 'Неактивен'}
                       </span>
                     )}
                   </div>
                   <div className="teacher-student-meta">
-                    {student.grade ? `${student.grade} ${language === 'DE' ? 'Klasse' : 'класс'}` : (language === 'DE' ? 'Klasse nicht angegeben' : 'Класс не указан')}
+                    {student.grade ? `${student.grade} ${language === 'DE' ? 'Klasse' : language === 'UK' ? 'клас' : 'класс'}` : (language === 'DE' ? 'Klasse nicht angegeben' : language === 'UK' ? 'Клас не вказано' : 'Класс не указан')}
                     {student.schoolType && <> · {schoolTypeLabel(student.schoolType, language)}</>}
                   </div>
                 </div>
@@ -284,13 +290,15 @@ export function StudentsPage() {
                     <div className="muted">
                       {language === 'DE'
                         ? 'Historie bleibt erhalten. Keine neuen Aufgaben oder Erinnerungen.'
+                        : language === 'UK'
+                        ? 'Історію збережено. Нові завдання та нагадування не надсилаються.'
                         : 'История сохранена. Новые задания и напоминания не отправляются.'}
                     </div>
                   ) : (
                     <>
                       <div className="teacher-today-statuses">
-                        <TodayStatusBadge label={language === 'DE' ? 'Karten heute' : 'Карточки сегодня'} status={completion.cards} language={language} />
-                        <TodayStatusBadge label={language === 'DE' ? 'Hausaufgabe heute' : 'Домашка сегодня'} status={completion.homework} language={language} />
+                        <TodayStatusBadge label={language === 'DE' ? 'Karten heute' : language === 'UK' ? 'Картки сьогодні' : 'Карточки сегодня'} status={completion.cards} language={language} />
+                        <TodayStatusBadge label={language === 'DE' ? 'Hausaufgabe heute' : language === 'UK' ? 'Домашнє завдання сьогодні' : 'Домашка сегодня'} status={completion.homework} language={language} />
                       </div>
                     </>
                   )}
@@ -301,30 +309,30 @@ export function StudentsPage() {
                       {openMenuId === student.id && (
                         <div className="teacher-student-menu">
                           <button type="button" onClick={() => void resetStudentPassword(student)}>
-                            <span>⌘</span>{language === 'DE' ? 'Passwort festlegen/ändern' : 'Задать/изменить пароль'}
+                            <span>⌘</span>{language === 'DE' ? 'Passwort festlegen/ändern' : language === 'UK' ? 'Задати/змінити пароль' : 'Задать/изменить пароль'}
                           </button>
-                          <button type="button" onClick={() => void renameStudent(student)}><span>✎</span>{language === 'DE' ? 'Name ändern' : 'Изменить имя'}</button>
-                          <button type="button" disabled={Boolean(editingUsername)} onClick={() => void renameUsername(student)}><span>✎</span>{language === 'DE' ? 'Login ändern' : 'Изменить логин'}</button>
+                          <button type="button" onClick={() => void renameStudent(student)}><span>✎</span>{language === 'DE' ? 'Name ändern' : language === 'UK' ? 'Змінити ім\'я' : 'Изменить имя'}</button>
+                          <button type="button" disabled={Boolean(editingUsername)} onClick={() => void renameUsername(student)}><span>✎</span>{language === 'DE' ? 'Login ändern' : language === 'UK' ? 'Змінити логін' : 'Изменить логин'}</button>
                           {student.status === 'INACTIVE' ? (
                             <button type="button" onClick={() => void reactivateStudent(student)}>
-                              <span>✓</span>{language === 'DE' ? 'Aktivieren' : 'Сделать активным'}
+                              <span>✓</span>{language === 'DE' ? 'Aktivieren' : language === 'UK' ? 'Зробити активним' : 'Сделать активным'}
                             </button>
                           ) : (
                             <button type="button" onClick={() => void deactivateStudent(student)}>
-                              <span>◌</span>{language === 'DE' ? 'Deaktivieren' : 'Сделать неактивным'}
+                              <span>◌</span>{language === 'DE' ? 'Deaktivieren' : language === 'UK' ? 'Зробити неактивним' : 'Сделать неактивным'}
                             </button>
                           )}
-                          <button type="button" className="is-danger" onClick={() => void deleteStudent(student)}><span>♧</span>{language === 'DE' ? 'Löschen' : 'Удалить'}</button>
+                          <button type="button" className="is-danger" onClick={() => void deleteStudent(student)}><span>♧</span>{language === 'DE' ? 'Löschen' : language === 'UK' ? 'Видалити' : 'Удалить'}</button>
                         </div>
                       )}
                     </div>
                 <div className="teacher-student-footer">
-                  <span>{language === 'DE' ? 'Aktive Karten' : 'Карточек в работе'}: {activeCount(summaries[student.id])}</span>
-                  <Link to={`/students/${student.id}`}>{language === 'DE' ? 'Profil öffnen' : 'Открыть профиль'} →</Link>
+                  <span>{language === 'DE' ? 'Aktive Karten' : language === 'UK' ? 'Карток у роботі' : 'Карточек в работе'}: {activeCount(summaries[student.id])}</span>
+                  <Link to={`/students/${student.id}`}>{language === 'DE' ? 'Profil öffnen' : language === 'UK' ? 'Відкрити профіль' : 'Открыть профиль'} →</Link>
                 </div>
-                <details className="teacher-student-extra"><summary>{language === 'DE' ? 'Zugang und Eltern' : 'Доступ и родитель'}</summary>
-                  <p>{language === 'DE' ? 'Login' : 'Логин'}: {student.username ?? '—'}</p>
-                  <p>{student.parentFullName ?? (language === 'DE' ? 'Elternteil im Bereich „Eltern“ verknüpfen' : 'Родителя можно привязать в разделе «Родители»')}</p>
+                <details className="teacher-student-extra"><summary>{language === 'DE' ? 'Zugang und Eltern' : language === 'UK' ? 'Доступ і батьки' : 'Доступ и родитель'}</summary>
+                  <p>{language === 'DE' ? 'Login' : language === 'UK' ? 'Логін' : 'Логин'}: {student.username ?? '—'}</p>
+                  <p>{student.parentFullName ?? (language === 'DE' ? 'Elternteil im Bereich „Eltern“ verknüpfen' : language === 'UK' ? 'Батьків можна прив\'язати в розділі «Батьки»' : 'Родителя можно привязать в разделе «Родители»')}</p>
                 </details>
               </article>
             );
@@ -336,7 +344,7 @@ export function StudentsPage() {
 }
 
 function TodayStatusBadge({ label, status, language }: { label: string; status: TodayCompletion['cards']; language: 'DE' | 'RU' | 'UK' }) {
-  const text = status === 'done' ? (language === 'DE' ? 'Erledigt' : 'Выполнено') : status === 'pending' ? (language === 'DE' ? 'Offen' : 'Не выполнено') : (language === 'DE' ? 'Nicht geplant' : 'Не задано');
+  const text = status === 'done' ? (language === 'DE' ? 'Erledigt' : language === 'UK' ? 'Виконано' : 'Выполнено') : status === 'pending' ? (language === 'DE' ? 'Offen' : language === 'UK' ? 'Не виконано' : 'Не выполнено') : (language === 'DE' ? 'Nicht geplant' : language === 'UK' ? 'Не задано' : 'Не задано');
   return <div className={`teacher-today-status teacher-today-status--${status}`}><span>{label}</span><span className="teacher-today-status__value">{text}</span></div>;
 }
 
@@ -369,7 +377,7 @@ function schoolTypeLabel(schoolType: StudentListItem['schoolType'], language: 'D
     FACHOBERSCHULE: 'Fachoberschule (FOS)',
     GESAMTSCHULE: 'Gesamtschule',
     WERKREALSCHULE: 'Werkrealschule',
-    OTHER: language === 'DE' ? 'Andere' : 'Другой',
+    OTHER: language === 'DE' ? 'Andere' : language === 'UK' ? 'Інший' : 'Другой',
   };
   return labels[schoolType];
 }
@@ -383,4 +391,11 @@ function studentCountWord(count: number) {
   if (mod10 === 1 && mod100 !== 11) return 'ученик';
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'ученика';
   return 'учеников';
+}
+
+function studentCountWordUk(count: number) {
+  const mod10 = count % 10, mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'учень';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'учні';
+  return 'учнів';
 }

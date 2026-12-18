@@ -47,7 +47,7 @@ export function TeacherCardsDetailPage() {
     <div>
       <p>
         <Link to={`/students/${studentId}/cards`} className="muted">
-          ← {language === 'DE' ? 'Zurück zu den Karten' : 'Назад к карточкам'}
+          ← {language === 'DE' ? 'Zurück zu den Karten' : language === 'UK' ? 'Назад до карток' : 'Назад к карточкам'}
         </Link>
       </p>
 
