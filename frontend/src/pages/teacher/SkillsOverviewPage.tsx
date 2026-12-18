@@ -49,7 +49,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
   /** On the lesson page: the lesson's pupils replace the pupil list and the months, and the month is the lesson's. */
   lesson?: { pupils: LessonPupil[]; month: string; /** The pupil switch is put here when given. */ slot?: HTMLElement | null };
   /** On the lesson page: the lesson's own cards, in place of topics and "what was done". */
-  below?: ReactNode;
+  below?: ReactNode | ((pupilName: string | null) => ReactNode);
   /** Pupil-page buttons in the same top line: before the months and after the view switch. */
   leading?: ReactNode; trailing?: ReactNode;
 }) {
@@ -60,6 +60,9 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
   const [boards, setBoards] = useState<BoardSummary[]>([]);
   const [studentId, setStudentId] = useState<string>(() => fixedStudentId ?? lesson?.pupils[0]?.id ?? sessionStorage.getItem(STUDENT_KEY) ?? '');
   const [data, setData] = useState<Loaded | null>(null);
+  // On the lesson page the cards under the chart follow the chosen pupil (e.g. only their mistakes).
+  const chosenPupilName = lesson?.pupils.find(pupil => pupil.id === studentId)?.name ?? null;
+  const belowNode = typeof below === 'function' ? below(chosenPupilName) : below;
   const [error, setError] = useState('');
   const [, setLoading] = useState(false);
   const year = useMemo(() => schoolYearMonths(new Date()), []);
@@ -252,7 +255,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
     {!error && !view && !(students && !lesson && (students.length === 0 || (student && !boardId))) && <OverviewSkeleton label={t('Загрузка…', 'Lädt…')} />}
 
     {/* The lesson's own cards stay even when this pupil has no statistics. */}
-    {lesson && !view && below}
+    {lesson && !view && belowNode}
     {view && <div className="skills-ov__grid">
       <div className="skills-ov__main">
         <div className="skills-ov__kpis">
@@ -286,7 +289,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
             </>}
         </section>
 
-        {lesson && below}
+        {lesson && belowNode}
         {!lesson && <div className="skills-ov__pair">
           <section className="skills-ov__card">
             <div className="skills-ov__card-head">

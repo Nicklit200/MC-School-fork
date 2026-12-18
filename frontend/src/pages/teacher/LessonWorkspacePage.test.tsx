@@ -115,8 +115,8 @@ describe('lesson workspace',()=>{
       eventId:'lesson-1',
       homeworkNotes:'София: задано 2, сдано 2, ещё не сдано 0.',
       difficulties:JSON.stringify({kind:'homework_errors_v1',issues:[
-        {student:'София', difficulty:'Знак', task:'Первое задание', studentAnswer:'-1', correctAnswer:'1', source:'sofia-2026-11-21.pdf', page:'Aufgabe 1'},
-        {student:'Виталина', difficulty:'Раскрытие скобок', task:'Второе задание', studentAnswer:'2', correctAnswer:'3', source:'vitalina-2026-11-21.pdf', page:'Aufgabe 2'},
+        {student:'Мелисса', difficulty:'Знак', task:'Первое задание', studentAnswer:'-1', correctAnswer:'1', source:'sofia-2026-11-21.pdf', page:'Aufgabe 1'},
+        {student:'Мелисса', difficulty:'Раскрытие скобок', task:'Второе задание', studentAnswer:'2', correctAnswer:'3', source:'vitalina-2026-11-21.pdf', page:'Aufgabe 2'},
         {student:'Мелисса', difficulty:'Вычисление', task:'Третье задание', studentAnswer:'4', correctAnswer:'5', source:'melissa-2026-11-21.pdf', page:'Aufgabe 3'},
       ]}),
       coveredMaterial:'Дроби',lessonPlan:'План',manualTranscriptText:null,transcriptText:'Автоматическая запись',
@@ -143,7 +143,7 @@ describe('lesson workspace',()=>{
     vi.mocked(lessonPreparationApi.get).mockResolvedValue({
       eventId:'lesson-1', homeworkNotes:'',
       difficulties:JSON.stringify({kind:'homework_errors_v1',issues:[{
-        student:'София', difficulty:'Дроби', task:'-1/2+3/4-(-1/4), вычислить',
+        student:'Мелисса', difficulty:'Дроби', task:'-1/2+3/4-(-1/4), вычислить',
         studentAnswer:'12/8', correctAnswer:'1/2, так как -4/8+6/8+2/8=4/8',
         source:'sofia_2026-11-21.pdf', page:'Aufgabe 1',
       }]}),
@@ -166,14 +166,19 @@ describe('lesson workspace',()=>{
       coveredMaterial:'Дроби',lessonPlan:'План',manualTranscriptText:null,transcriptText:'Автоматическая запись'
     } as never);
     mount(); await screen.findByRole('heading',{name:'Дроби'});
-    expect(screen.getByText('Ошибка со знаком')).toBeInTheDocument();
-    expect(screen.getByRole('article')).toHaveTextContent('Berechne');
-    expect(screen.getByText('Ученик')).toBeInTheDocument();
-    expect(screen.getByText('Правильно')).toBeInTheDocument();
-    // One pill per pupil of the lesson switches the statistics shown.
+    // One pill per pupil of the lesson switches the statistics and the mistakes shown.
     const melissa = await screen.findByRole('button',{name:'Мелисса'});
     expect(melissa).toHaveAttribute('aria-pressed','true');
+    expect(await screen.findByText('У ученика Мелисса ошибок для разбора пока нет.')).toBeInTheDocument();
+    expect(screen.queryByText('Ошибка со знаком')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:'София'}));
+    // The pupil's statistics reload, so wait until the card has settled.
+    await waitFor(()=>{
+      expect(screen.getByText('Ошибка со знаком')).toBeInTheDocument();
+      expect(screen.getByRole('article')).toHaveTextContent('Berechne');
+    },{timeout:3000});
+    expect(screen.getByText('Ученик')).toBeInTheDocument();
+    expect(screen.getByText('Правильно')).toBeInTheDocument();
     expect(screen.getByRole('button',{name:'София'})).toHaveAttribute('aria-pressed','true');
     expect(screen.getByRole('button',{name:'Мелисса'})).toHaveAttribute('aria-pressed','false');
     expect(screen.getByText('Главных ошибок для разбора: 1')).toBeInTheDocument();
