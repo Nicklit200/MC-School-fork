@@ -180,7 +180,7 @@ public class GoogleCalendarLessonService {
         }
 
         for (GroupLessonResponse lesson : result) {
-            LessonHistoryEntry history = historyRepository.findLockedByTeacherIdAndEventId(teacher.id(), lesson.eventId())
+            LessonHistoryEntry history = historyRepository.findLockedIncludingDeleted(teacher.id(), lesson.eventId())
                     .orElseGet(() -> LessonHistoryEntry.create(teacherEntity, lesson));
             if (substitutionGuard != null && substitutionGuard.assigned(teacher.id(),lesson.eventId())) continue;
             history.sync(lesson); // Manual date/duration overrides survive Google refresh.
