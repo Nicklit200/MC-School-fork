@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n/I18nContext';
+import { useAuth } from '../auth/AuthContext';
+import { homePathForRole } from '../auth/roleRoutes';
 import './for-teachers.css';
 
 type Lang = 'ru' | 'de' | 'uk';
@@ -117,6 +119,12 @@ export default function ForTeachersPage() {
   const [lang, setLang] = useState<Lang>(language === 'DE' ? 'de' : language === 'UK' ? 'uk' : 'ru');
   const t = (text: Text) => text[lang];
   const tr = (ru: string, de: string, uk: string) => (lang === 'de' ? de : lang === 'uk' ? uk : ru);
+  // A signed-in visitor gets one button straight into the cabinet instead of the sign-in link.
+  const { user } = useAuth();
+  const cabinet = user ? homePathForRole(user.role) : null;
+  const cabinetLabel = user?.role === 'TEACHER'
+    ? tr('К ученикам', 'Zu den Schülern', 'До учнів')
+    : tr('Открыть платформу', 'Plattform öffnen', 'Відкрити платформу');
 
   useEffect(() => {
     const title = document.title;
@@ -144,7 +152,9 @@ export default function ForTeachersPage() {
           <button type="button" aria-pressed={lang === 'uk'} onClick={() => setLang('uk')}>UK</button>
           <button type="button" aria-pressed={lang === 'de'} onClick={() => setLang('de')}>DE</button>
         </div>
-        <Link className="ft-link" to="/login">{tr('Войти', 'Anmelden', 'Увійти')}</Link>
+        {cabinet
+          ? <Link className="ft-btn ft-btn--primary ft-btn--nav" to={cabinet}>{cabinetLabel}</Link>
+          : <Link className="ft-link" to="/login">{tr('Войти', 'Anmelden', 'Увійти')}</Link>}
       </div>
     </header>
 
@@ -157,7 +167,9 @@ export default function ForTeachersPage() {
             `${PLATFORM_NAME} übernimmt alles rund um die Stunde: Board, Hausaufgaben, Korrektur, Arbeitshefte und Berichte. Sie unterrichten einfach.`,
             `${PLATFORM_NAME} бере на себе все, що навколо уроку: дошку, домашні завдання, перевірку, робочі зошити та звіти. А ви просто навчаєте.`)}</p>
           <div className="ft-actions">
-            <a className="ft-btn ft-btn--primary" href="#pricing">{tr('Выбрать тариф', 'Tarif wählen', 'Вибрати тариф')}</a>
+            {cabinet
+              ? <Link className="ft-btn ft-btn--primary" to={cabinet}>{cabinetLabel}</Link>
+              : <a className="ft-btn ft-btn--primary" href="#pricing">{tr('Выбрать тариф', 'Tarif wählen', 'Вибрати тариф')}</a>}
             <a className="ft-btn" href="#how">{tr('Как это работает', 'So funktioniert es', 'Як це працює')}</a>
           </div>
           <p className="ft-note">{tr('Работает в браузере на iPad и компьютере', 'Läuft im Browser auf iPad und Computer', 'Працює в браузері на iPad і комп\'ютері')}</p>
