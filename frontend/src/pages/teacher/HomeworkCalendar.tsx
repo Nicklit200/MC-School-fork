@@ -35,6 +35,10 @@ export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de
   const t = (ru: string, german: string) => de ? german : ru;
   const navigate = useNavigate();
   const [homeworkId, setHomeworkId] = useState<string | null>(null);
+  // Two views of the same days: was the homework done, or how much of it was right.
+  const [view, setView] = useState<'done' | 'correct'>(() => localStorage.getItem(VIEW_KEY) === 'correct' ? 'correct' : 'done');
+  const correctView = Boolean(checks?.enabled) && view === 'correct';
+  const chooseView = (next: 'done' | 'correct') => { setView(next); localStorage.setItem(VIEW_KEY, next); };
   // The homework under the calendar: the tapped day, else the latest one of the month that has started.
   const monthHomeworks = homeworks.filter(hw => hw.startDate.slice(0, 7) === month)
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
@@ -59,6 +63,10 @@ export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de
     </div>
   </aside>;
   return <aside className="skills-ov__card skills-ov__calendar">
+    {checks?.enabled && <div className="skills-ov__cal-views" role="group" aria-label={t('Что показывать в календаре', 'Kalenderansicht')}>
+      <button type="button" aria-pressed={!correctView} onClick={() => chooseView('done')}>{t('Выполнение', 'Erledigt')}</button>
+      <button type="button" aria-pressed={correctView} onClick={() => chooseView('correct')}>{t('Правильность', 'Richtigkeit')}</button>
+    </div>}
     <div className="skills-ov__cal" role="table" aria-label={t('Уроки и домашка по дням', 'Unterricht und Hausaufgaben nach Tagen')}>
       <div className="skills-ov__cal-week skills-ov__cal-week--head" role="row">
         {(de ? ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']).map(name => <span key={name} role="columnheader">{name}</span>)}
@@ -66,8 +74,13 @@ export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de
       {monthCalendar(month, lessonStarts, homeworks, new Date()).map((week, index) => <div key={index} className="skills-ov__cal-week" role="row">
         {week.map((cell, at) => {
           if (!cell) return <span key={at} role="cell" />;
-          const label = [String(cell.day), cell.lesson ? t('урок', 'Unterricht') : '', cell.homework ? HOMEWORK_LABEL[cell.homework][de ? 1 : 0] : ''].filter(Boolean).join(', ');
-          const inner = <b data-mark={cell.homework ?? undefined}>{cell.day}</b>;
+          const score = correctView && cell.homeworkId ? correctPercent(checks, cell.homeworkId) : null;
+          const scoreLabel = correctView && cell.homeworkId ? (score == null ? t('не проверена', 'nicht geprüft') : `${score}% ${t('верно', 'richtig')}`) : '';
+          const label = [String(cell.day), cell.lesson ? t('урок', 'Unterricht') : '', correctView ? scoreLabel : cell.homework ? HOMEWORK_LABEL[cell.homework][de ? 1 : 0] : ''].filter(Boolean).join(', ');
+          const inner = correctView
+            ? <b data-mark={cell.homeworkId ? (score == null ? 'unchecked' : 'scored') : undefined}
+                style={score == null ? undefined : { background: scoreColor(score), color: '#fff' }}>{cell.day}</b>
+            : <b data-mark={cell.homework ?? undefined}>{cell.day}</b>;
           return cell.homeworkId && studentId
             ? <span key={at} role="cell"><button type="button" className="skills-ov__cal-day" data-lesson={cell.lesson || undefined} data-today={cell.today || undefined}
                 aria-label={`${label}. ${t('Показать домашку', 'Hausaufgabe zeigen')}`} title={label}
@@ -76,12 +89,30 @@ export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de
         })}
       </div>)}
     </div>
+    {correctView && <div className="skills-ov__cal-scale" aria-hidden="true">
+      <span>0%</span><i /><span>100%</span><em>{t('серый: ещё не проверена', 'grau: noch nicht geprüft')}</em>
+    </div>}
     {shownHomework && studentId
       ? <HomeworkPeek key={shownHomework.id} homework={shownHomework} de={de} studentId={studentId}
           checksEnabled={Boolean(checks?.enabled)} check={checks?.checks.find(item => item.homeworkId === shownHomework.id) ?? null}
           onOpen={() => navigate(`/teacher/students/${studentId}/homeworks/${shownHomework.id}?section=preview`)} />
       : <p className="skills-ov__peek-empty">{t('В этом месяце домашек нет.', 'In diesem Monat gibt es keine Hausaufgaben.')}</p>}
   </aside>;
+}
+
+const VIEW_KEY = 'mindcrafti.homeworkCalendar.view';
+
+/** Share of right answers of a checked homework, or null while it has no finished check. */
+export function correctPercent(checks: HomeworkChecks | undefined, homeworkId: string): number | null {
+  const check = checks?.checks.find(item => item.homeworkId === homeworkId);
+  return check?.state === 'READY' && check.total ? Math.round((check.correct ?? 0) / check.total * 100) : null;
+}
+
+/** Red at 0%, yellow around half, green at 100%, with every shade in between. */
+export function scoreColor(percent: number): string {
+  const p = Math.max(0, Math.min(100, percent));
+  const hue = p <= 50 ? p / 50 * 42 : 42 + (p - 50) / 50 * 98;
+  return `hsl(${Math.round(hue)}, 70%, ${p <= 50 ? 50 : 42}%)`;
 }
 
 /** Today and the six days before it, each with its lesson ring and homework colour. */
