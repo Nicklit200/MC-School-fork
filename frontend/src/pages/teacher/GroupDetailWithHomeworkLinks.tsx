@@ -3,11 +3,15 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { GroupDetailPage } from './GroupDetailPage';
 import { GroupTranscriptFolderPicker } from './GroupTranscriptFolderPicker';
+import { useI18n } from '../../i18n/I18nContext';
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
 
 /** Makes group homework and card-set titles open their group-level editors. */
 export function GroupDetailWithHomeworkLinks() {
   const { groupId = '' } = useParams();
   const navigate = useNavigate();
+  const uk = useIsUkrainian();
 
   useEffect(() => {
     const root = document.querySelector('.group-detail-dashboard');
@@ -31,7 +35,7 @@ export function GroupDetailWithHomeworkLinks() {
         const individualLink = row.querySelector<HTMLAnchorElement>('a[href*="/teacher/students/"][href*="/homeworks/"]');
         if (!titleCell || !individualLink) return;
         titleCell.style.cursor = 'pointer';
-        titleCell.title = 'Открыть и редактировать домашку всей группы';
+        titleCell.title = uk ? 'Відкрити й редагувати домашнє завдання всієї групи' : 'Открыть и редактировать домашку всей группы';
         titleCell.setAttribute('role', 'link');
         titleCell.setAttribute('tabindex', '0');
       });
@@ -41,7 +45,7 @@ export function GroupDetailWithHomeworkLinks() {
         if (headerRow && !headerRow.querySelector('.group-card-actions-header')) {
           const headerCell = document.createElement('th');
           headerCell.className = 'group-card-actions-header';
-          headerCell.setAttribute('aria-label', 'Действия');
+          headerCell.setAttribute('aria-label', uk ? 'Дії' : 'Действия');
           headerCell.style.width = '74px';
           headerRow.appendChild(headerCell);
         }
@@ -50,7 +54,7 @@ export function GroupDetailWithHomeworkLinks() {
           const titleCell = row.querySelector<HTMLTableCellElement>('td:first-child');
           if (titleCell) {
             titleCell.style.cursor = 'pointer';
-            titleCell.title = 'Открыть карточки всей группы';
+            titleCell.title = uk ? 'Відкрити картки всієї групи' : 'Открыть карточки всей группы';
             titleCell.setAttribute('role', 'link');
             titleCell.setAttribute('tabindex', '0');
           }
@@ -64,8 +68,8 @@ export function GroupDetailWithHomeworkLinks() {
             button.type = 'button';
             button.className = 'teacher-more-btn';
             button.textContent = '⋮';
-            button.title = 'Действия с набором карточек';
-            button.setAttribute('aria-label', 'Действия с набором карточек');
+            button.title = uk ? 'Дії з набором карток' : 'Действия с набором карточек';
+            button.setAttribute('aria-label', uk ? 'Дії з набором карток' : 'Действия с набором карточек');
             button.setAttribute('data-group-card-delete', 'true');
 
             actionCell.appendChild(button);
@@ -79,8 +83,8 @@ export function GroupDetailWithHomeworkLinks() {
       const startDate = cardDateFromRow(row);
       if (!startDate) return;
 
-      const title = row.querySelector<HTMLTableCellElement>('td:first-child')?.textContent?.trim() || 'Карточки';
-      if (!window.confirm(`Удалить полностью набор «${title}» у всех учеников группы? Карточки исчезнут у всей группы.`)) return;
+      const title = row.querySelector<HTMLTableCellElement>('td:first-child')?.textContent?.trim() || (uk ? 'Картки' : 'Карточки');
+      if (!window.confirm(uk ? `Повністю видалити набір «${title}» в усіх учнів групи? Картки зникнуть у всієї групи.` : `Удалить полностью набор «${title}» у всех учеников группы? Карточки исчезнут у всей группы.`)) return;
 
       button.disabled = true;
       try {
@@ -95,15 +99,15 @@ export function GroupDetailWithHomeworkLinks() {
         const cardIds = Array.from(new Set(cardLists.flat().map((card) => card.id)));
 
         if (cardIds.length === 0) {
-          window.alert('В этом наборе уже нет карточек.');
+          window.alert(uk ? 'У цьому наборі вже немає карток.' : 'В этом наборе уже нет карточек.');
           return;
         }
 
         await Promise.all(cardIds.map((cardId) => api.cards.remove(cardId)));
-        window.alert(`Набор удалён у всей группы. Удалено карточек: ${cardIds.length}.`);
+        window.alert(uk ? `Набір видалено у всієї групи. Видалено карток: ${cardIds.length}.` : `Набор удалён у всей группы. Удалено карточек: ${cardIds.length}.`);
         window.location.reload();
       } catch (error) {
-        window.alert(error instanceof Error ? error.message : 'Не удалось удалить набор карточек.');
+        window.alert(error instanceof Error ? error.message : (uk ? 'Не вдалося видалити набір карток.' : 'Не удалось удалить набор карточек.'));
       } finally {
         button.disabled = false;
       }
@@ -164,7 +168,7 @@ export function GroupDetailWithHomeworkLinks() {
       root.removeEventListener('click', onClick);
       root.removeEventListener('keydown', onKeyDown);
     };
-  }, [groupId, navigate]);
+  }, [groupId, navigate, uk]);
 
   return (
     <>

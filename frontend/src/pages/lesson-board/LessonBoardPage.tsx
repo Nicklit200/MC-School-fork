@@ -3,6 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { lessonBoardApi, type BoardAction, type BoardOperation, type BoardPoint } from '../../api/lessonBoard';
 import { NotebookCameraButton } from '../../features/notebook-camera/NotebookCameraPanel';
+import { useI18n } from '../../i18n/I18nContext';
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
 
 const BOARD_WIDTH = 1400;
 const BOARD_HEIGHT = 900;
@@ -89,6 +92,7 @@ function position(event: ReactPointerEvent<HTMLCanvasElement>): BoardPoint {
 }
 
 export function LessonBoardPage() {
+  const uk = useIsUkrainian();
   const { eventId = '' } = useParams();
   const { user } = useAuth();
   const teacherAccount = user?.role === 'TEACHER';
@@ -105,7 +109,7 @@ export function LessonBoardPage() {
   const fetchingRef = useRef(false);
 
   const [operations, setOperations] = useState<BoardOperation[]>([]);
-  const [title, setTitle] = useState('Онлайн-доска');
+  const [title, setTitle] = useState<string | null>(null);
   const [meetUrl, setMeetUrl] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [working, setWorking] = useState(false);
@@ -154,7 +158,7 @@ export function LessonBoardPage() {
         mergeOperations(snapshot.operations);
         setReady(true);
       } catch (reason) {
-        if (!cancelled) setError(reason instanceof Error ? reason.message : 'Не удалось открыть доску.');
+        if (!cancelled) setError(reason instanceof Error ? reason.message : (uk ? 'Не вдалося відкрити дошку.' : 'Не удалось открыть доску.'));
       }
     };
 
@@ -187,7 +191,7 @@ export function LessonBoardPage() {
       const saved = await lessonBoardApi.append(eventId, action);
       mergeOperations([saved]);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Действие не сохранилось.');
+      setError(reason instanceof Error ? reason.message : (uk ? 'Дію не збережено.' : 'Действие не сохранилось.'));
     } finally {
       draftRef.current = null;
       setWorking(false);
@@ -200,7 +204,7 @@ export function LessonBoardPage() {
     if (!ready || working) return;
     const point = position(event);
     if (tool === 'text') {
-      const text = window.prompt('Введите текст для доски');
+      const text = window.prompt((uk ? 'Введіть текст для дошки' : 'Введите текст для доски'));
       if (text?.trim()) {
         void commit({ kind: 'TEXT', x: point.x, y: point.y,
           text: text.trim().slice(0, 240), color, width: 28 });
@@ -289,7 +293,7 @@ export function LessonBoardPage() {
   }
 
   async function clearBoard() {
-    if (!isTeacher || !window.confirm('Очистить общую доску у всех участников?')) return;
+    if (!isTeacher || !window.confirm((uk ? 'Очистити спільну дошку в усіх учасників?' : 'Очистить общую доску у всех участников?'))) return;
     await commit({ kind: 'CLEAR' });
   }
 
@@ -306,7 +310,7 @@ export function LessonBoardPage() {
     if (!canvas) return;
     const pop = window.open('', '_blank');
     if (!pop) {
-      setError('Разрешите всплывающие окна, чтобы сохранить доску в PDF.');
+      setError((uk ? 'Дозвольте спливаючі вікна, щоб зберегти дошку в PDF.' : 'Разрешите всплывающие окна, чтобы сохранить доску в PDF.'));
       return;
     }
     const doc = pop.document;
@@ -327,11 +331,11 @@ export function LessonBoardPage() {
         alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
         <div>
           <Link to={teacherAccount ? '/teacher/lessons' : '/student/lessons'} className="muted">
-            ← Назад к урокам
+            {uk ? '← Назад до уроків' : '← Назад к урокам'}
           </Link>
-          <h1 style={{ margin: '8px 0 3px' }}>{title}</h1>
+          <h1 style={{ margin: '8px 0 3px' }}>{title ?? (uk ? 'Онлайн-дошка' : 'Онлайн-доска')}</h1>
           <div className="muted" style={{ fontSize: 13 }}>
-            Тестовая совместная доска · сохраняется автоматически · синхронизация около 1 сек.
+            {uk ? 'Тестова спільна дошка · зберігається автоматично · синхронізація близько 1 сек.' : 'Тестовая совместная доска · сохраняется автоматически · синхронизация около 1 сек.'}
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -339,22 +343,22 @@ export function LessonBoardPage() {
           {isTeacher && (
             <button type="button" className="btn btn--secondary" onClick={() => {
               void navigator.clipboard.writeText(window.location.href)
-                .then(() => window.alert('Ссылка на доску скопирована. Отправь её ученику.'))
-                .catch(() => setError('Не удалось скопировать ссылку. Скопируй адрес из браузера.'));
+                .then(() => window.alert((uk ? 'Посилання на дошку скопійовано. Надішли його учневі.' : 'Ссылка на доску скопирована. Отправь её ученику.')))
+                .catch(() => setError((uk ? 'Не вдалося скопіювати посилання. Скопіюй адресу з браузера.' : 'Не удалось скопировать ссылку. Скопируй адрес из браузера.')));
             }}>
-              Скопировать ссылку ученику
+              {uk ? 'Скопіювати посилання для учня' : 'Скопировать ссылку ученику'}
             </button>
           )}
           {meetUrl && (
             <a href={meetUrl} target="_blank" rel="noreferrer" className="btn btn--secondary">
-              Открыть Google Meet
+              {uk ? 'Відкрити Google Meet' : 'Открыть Google Meet'}
             </a>
           )}
         </div>
       </div>
 
       {error && <div role="alert" className="banner banner--error" style={{ marginBottom: 12 }}>{error}</div>}
-      {!ready && <div className="muted" style={{ marginBottom: 10 }}>Подключаем доску…</div>}
+      {!ready && <div className="muted" style={{ marginBottom: 10 }}>{uk ? 'Підключаємо дошку…' : 'Подключаем доску…'}</div>}
 
       <section className="panel" style={{ padding: 12, margin: 0 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8,
@@ -364,29 +368,29 @@ export function LessonBoardPage() {
               className={tool === value ? 'btn' : 'btn btn--secondary'}
               disabled={!ready || working}
               onClick={() => setTool(value)}>
-              {value === 'pen' ? 'Ручка' : value === 'eraser' ? 'Ластик' : 'Текст'}
+              {value === 'pen' ? (uk ? 'Ручка' : 'Ручка') : value === 'eraser' ? (uk ? 'Гумка' : 'Ластик') : (uk ? 'Текст' : 'Текст')}
             </button>
           ))}
-          <input type="color" aria-label="Цвет ручки" value={color}
+          <input type="color" aria-label={uk ? 'Колір ручки' : 'Цвет ручки'} value={color}
             onChange={(e) => setColor(e.target.value)}
             style={{ height: 42, width: 48, border: 'none', background: 'transparent' }}/>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
-            Толщина
+            {uk ? 'Товщина' : 'Толщина'}
             <input type="range" min="2" max="12" value={strokeWidth}
               onChange={(e) => setStrokeWidth(Number(e.target.value))}/>
           </label>
           <button type="button" className="btn btn--ghost" disabled={!ready || working}
-            onClick={() => void undo()}>Отменить</button>
+            onClick={() => void undo()}>{uk ? 'Скасувати' : 'Отменить'}</button>
           {isTeacher && (
             <button type="button" className="btn btn--ghost" disabled={!ready || working}
-              onClick={() => void clearBoard()}>Очистить</button>
+              onClick={() => void clearBoard()}>{uk ? 'Очистити' : 'Очистить'}</button>
           )}
           <div style={{ flex: 1 }}/>
-          <button type="button" className="btn btn--secondary" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); }} aria-label="Сбросить масштаб">{Math.round(zoom * 100)}%</button>
+          <button type="button" className="btn btn--secondary" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); }} aria-label={uk ? 'Скинути масштаб' : 'Сбросить масштаб'}>{Math.round(zoom * 100)}%</button>
           <button type="button" className="btn btn--secondary" disabled={!ready}
             onClick={exportPng}>PNG</button>
           <button type="button" className="btn btn--secondary" disabled={!ready}
-            onClick={printPdf}>Сохранить PDF</button>
+            onClick={printPdf}>{uk ? 'Зберегти PDF' : 'Сохранить PDF'}</button>
         </div>
 
         <div style={{ background: '#e8edf4', padding: 5, borderRadius: 12,
@@ -397,7 +401,7 @@ export function LessonBoardPage() {
             ref={canvasRef}
             width={BOARD_WIDTH}
             height={BOARD_HEIGHT}
-            aria-label="Совместная доска урока"
+            aria-label={uk ? 'Спільна дошка уроку' : 'Совместная доска урока'}
             onPointerDown={pointerDown}
             onPointerMove={pointerMove}
             onPointerUp={pointerUp}
@@ -409,8 +413,8 @@ export function LessonBoardPage() {
           />
         </div>
         <div className="muted" style={{ padding: '10px 3px 2px', fontSize: 12 }}>
-          Учитель и приглашённый ученик видят одинаковые записи. Видеосвязь пока проводится через Google Meet.
-          {working ? ' Сохраняем…' : ''}
+          {uk ? 'Вчитель і запрошений учень бачать однакові записи. Відеозв’язок поки проводиться через Google Meet.' : 'Учитель и приглашённый ученик видят одинаковые записи. Видеосвязь пока проводится через Google Meet.'}
+          {working ? (uk ? ' Зберігаємо…' : ' Сохраняем…') : ''}
         </div>
       </section>
     </div>

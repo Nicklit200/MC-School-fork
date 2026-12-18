@@ -11,6 +11,7 @@ type HomeworkByStudent = Record<string, Homework[]>;
 export function GroupHomeworkDetailPage() {
   const { groupId = '', homeworkId = '' } = useParams();
   const { language, t } = useI18n();
+  const uk = language === 'UK';
   const [group, setGroup] = useState<StudentGroup | null>(null);
   const [homeworkByStudent, setHomeworkByStudent] = useState<HomeworkByStudent>({});
   const [loading, setLoading] = useState(true);
@@ -165,7 +166,7 @@ export function GroupHomeworkDetailPage() {
     try {
       await Promise.all(targets.map((homework) => api.homeworks.uploadWorksheet(homework.id, file)));
       await load();
-      setMessage(`Готово: новый PDF заменил предыдущую версию у ${targets.length} учеников группы.`);
+      setMessage(uk ? `Готово: новий PDF замінив попередню версію в ${targets.length} учнів групи.` : `Готово: новый PDF заменил предыдущую версию у ${targets.length} учеников группы.`);
     } catch (e) {
       setError(toErrorMessage(e, t));
     } finally {
@@ -180,40 +181,44 @@ export function GroupHomeworkDetailPage() {
   if (!representative) {
     return (
       <div>
-        <p><Link to={`/groups/${groupId}`} className="muted">← Назад к группе</Link></p>
-        <div className="banner banner--error">Эта групповая домашка не найдена.</div>
+        <p><Link to={`/groups/${groupId}`} className="muted">{uk ? '← Назад до групи' : '← Назад к группе'}</Link></p>
+        <div className="banner banner--error">{uk ? 'Це групове домашнє завдання не знайдено.' : 'Эта групповая домашка не найдена.'}</div>
       </div>
     );
   }
 
   return (
     <div>
-      <p><Link to={`/groups/${groupId}`} className="muted">← Назад к группе</Link></p>
+      <p><Link to={`/groups/${groupId}`} className="muted">{uk ? '← Назад до групи' : '← Назад к группе'}</Link></p>
 
       {error && <div className="banner banner--error">{error}</div>}
       {message && <div className="banner banner--success">{message}</div>}
 
-      <h1>{group?.name ?? 'Группа'} · {formatDate(representative.startDate)}</h1>
+      <h1>{group?.name ?? (uk ? 'Група' : 'Группа')} · {formatDate(representative.startDate, uk)}</h1>
       <div className="banner banner--info">
-        <strong>{representative.worksheetFilename ?? 'PDF-домашка'}</strong>
-        {representative.worksheetPageCount ? ` · ${representative.worksheetPageCount} стр.` : ''}
+        <strong>{representative.worksheetFilename ?? (uk ? 'PDF-домашнє завдання' : 'PDF-домашка')}</strong>
+        {representative.worksheetPageCount ? (uk ? ` · ${representative.worksheetPageCount} стор.` : ` · ${representative.worksheetPageCount} стр.`) : ''}
       </div>
 
-      <h2>Редактирование домашки</h2>
+      <h2>{uk ? 'Редагування домашнього завдання' : 'Редактирование домашки'}</h2>
       <div className="panel stack">
         {hasAnySubmission ? (
           <div className="banner banner--info">
-            Уже есть {submittedCount} {submittedCount === 1 ? 'сдача' : 'сдачи/сдач'}. Замену PDF для всей группы отключили, чтобы ученики не получили разные версии одного задания.
+            {uk
+              ? `Уже є ${submittedCount} ${ukSubmissionWord(submittedCount)}. Заміну PDF для всієї групи вимкнено, щоб учні не отримали різні версії одного завдання.`
+              : <>Уже есть {submittedCount} {submittedCount === 1 ? 'сдача' : 'сдачи/сдач'}. Замену PDF для всей группы отключили, чтобы ученики не получили разные версии одного задания.</>}
           </div>
         ) : (
           <div>
-            <strong>Загрузить отредактированный PDF обратно</strong>
+            <strong>{uk ? 'Завантажити відредагований PDF назад' : 'Загрузить отредактированный PDF обратно'}</strong>
             <p className="muted" style={{ margin: '6px 0 10px' }}>
-              Новый файл одновременно заменит эту домашку у всех {assignedCount} учеников, которым она выдана.
+              {uk
+                ? `Новий файл одночасно замінить це домашнє завдання в усіх ${assignedCount} учнів, яким його видано.`
+                : <>Новый файл одновременно заменит эту домашку у всех {assignedCount} учеников, которым она выдана.</>}
             </p>
             <div className="row" style={{ alignItems: 'end', gap: 10, flexWrap: 'wrap' }}>
               <label className="field" style={{ flex: '1 1 360px', margin: 0 }}>
-                <span className="field__label">Отредактированный PDF с компьютера</span>
+                <span className="field__label">{uk ? 'Відредагований PDF з комп’ютера' : 'Отредактированный PDF с компьютера'}</span>
                 <input
                   className="input"
                   type="file"
@@ -230,52 +235,52 @@ export function GroupHomeworkDetailPage() {
                 <GoogleDrivePdfPicker disabled={replacing} onSelect={(file) => void replaceForGroup(file)} />
               </div>
             </div>
-            {replacing && <div className="muted" style={{ marginTop: 8 }}>Заменяем PDF у всей группы…</div>}
+            {replacing && <div className="muted" style={{ marginTop: 8 }}>{uk ? 'Замінюємо PDF у всієї групи…' : 'Заменяем PDF у всей группы…'}</div>}
           </div>
         )}
 
         <div style={{ paddingTop: 16, borderTop: '1px solid var(--border-color, var(--teacher-border, #ddd))' }}>
           <div className="row" style={{ justifyContent: 'space-between', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{ flex: '1 1 420px' }}>
-              <strong>Редактировать в ChatGPT</strong>
+              <strong>{uk ? 'Редагувати в ChatGPT' : 'Редактировать в ChatGPT'}</strong>
               <p className="muted" style={{ margin: '6px 0 0' }}>
-                Скачаем текущий PDF и откроем ChatGPT. После редактирования загрузи новый файл выше.
+                {uk ? 'Завантажимо поточний PDF і відкриємо ChatGPT. Після редагування завантаж новий файл вище.' : 'Скачаем текущий PDF и откроем ChatGPT. После редактирования загрузи новый файл выше.'}
               </p>
             </div>
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <button className="btn btn--secondary" type="button" onClick={downloadWorksheet}>Скачать исходный PDF</button>
+              <button className="btn btn--secondary" type="button" onClick={downloadWorksheet}>{uk ? 'Завантажити вихідний PDF' : 'Скачать исходный PDF'}</button>
               <button className="btn" type="button" onClick={editInChatGpt} disabled={openingChatGpt}>
-                {openingChatGpt ? 'Открываем…' : 'Редактировать в ChatGPT'}
+                {openingChatGpt ? (uk ? 'Відкриваємо…' : 'Открываем…') : (uk ? 'Редагувати в ChatGPT' : 'Редактировать в ChatGPT')}
               </button>
             </div>
           </div>
         </div>
       </div>
 
-      <h2>Текущая домашка</h2>
+      <h2>{uk ? 'Поточне домашнє завдання' : 'Текущая домашка'}</h2>
       <div className="panel stack">
         <div className="row" style={{ justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <div className="muted">Это версия PDF, которая сейчас выдана группе.</div>
-          <button className="btn btn--secondary" type="button" onClick={downloadWorksheet}>Открыть / скачать PDF</button>
+          <div className="muted">{uk ? 'Це версія PDF, яку зараз видано групі.' : 'Это версия PDF, которая сейчас выдана группе.'}</div>
+          <button className="btn btn--secondary" type="button" onClick={downloadWorksheet}>{uk ? 'Відкрити / завантажити PDF' : 'Открыть / скачать PDF'}</button>
         </div>
 
         {previewLoading && previewUrls.length === 0 ? (
-          <div className="muted" style={{ padding: '40px 0', textAlign: 'center' }}>Загружаем предпросмотр…</div>
+          <div className="muted" style={{ padding: '40px 0', textAlign: 'center' }}>{uk ? 'Завантажуємо попередній перегляд…' : 'Загружаем предпросмотр…'}</div>
         ) : previewUrls.length > 0 ? (
           <div style={{ display: 'grid', gap: 16, justifyItems: 'center' }}>
             {previewUrls.map((url, index) => (
               <div key={url} style={{ width: '100%', maxWidth: 1100 }}>
-                {previewUrls.length > 1 && <div className="muted" style={{ marginBottom: 6 }}>Страница {index + 1}</div>}
+                {previewUrls.length > 1 && <div className="muted" style={{ marginBottom: 6 }}>{uk ? 'Сторінка' : 'Страница'} {index + 1}</div>}
                 <img
                   src={url}
-                  alt={`Домашка группы, страница ${index + 1}`}
+                  alt={uk ? `Домашнє завдання групи, сторінка ${index + 1}` : `Домашка группы, страница ${index + 1}`}
                   style={{ display: 'block', width: '100%', height: 'auto', border: '1px solid var(--border-color, var(--teacher-border, #ddd))', borderRadius: 12, background: 'var(--teacher-surface, #fff)' }}
                 />
               </div>
             ))}
           </div>
         ) : (
-          <div className="banner banner--info">Не удалось загрузить предпросмотр.</div>
+          <div className="banner banner--info">{uk ? 'Не вдалося завантажити попередній перегляд.' : 'Не удалось загрузить предпросмотр.'}</div>
         )}
       </div>
     </div>
@@ -290,7 +295,15 @@ function findMatchingHomework(homeworks: Homework[], representative: Homework) {
     && (homework.worksheetPageCount ?? null) === (representative.worksheetPageCount ?? null));
 }
 
-function formatDate(date: string) {
-  return new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' })
+function ukSubmissionWord(count: number) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'здача';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'здачі';
+  return 'здач';
+}
+
+function formatDate(date: string, uk = false) {
+  return new Intl.DateTimeFormat(uk ? 'uk-UA' : 'ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' })
     .format(new Date(`${date}T00:00:00`));
 }

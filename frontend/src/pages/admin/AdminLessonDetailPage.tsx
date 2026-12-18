@@ -12,7 +12,8 @@ type MaterialKind = 'workbook' | 'answers';
 export function AdminLessonDetailPage() {
   const { teacherId = '', eventId = '' } = useParams();
   const decodedEventId = useMemo(() => decodeURIComponent(eventId), [eventId]);
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const uk = language === 'UK';
   const [teacher, setTeacher] = useState<User | null>(null);
   const [lesson, setLesson] = useState<GroupLesson | null>(null);
   const [preparation, setPreparation] = useState<LessonPreparation | null>(null);
@@ -92,7 +93,7 @@ export function AdminLessonDetailPage() {
         lessonPlan,
       });
       setPreparation(updated);
-      setMessage(`Информация сохранена прямо в урок преподавателя ${teacher?.fullName ?? ''}.`);
+      setMessage(uk ? `Інформацію збережено прямо в урок викладача ${teacher?.fullName ?? ''}.` : `Информация сохранена прямо в урок преподавателя ${teacher?.fullName ?? ''}.`);
     } catch (e) {
       setError(toErrorMessage(e, t));
     } finally {
@@ -107,7 +108,7 @@ export function AdminLessonDetailPage() {
     setMessage(null);
     try {
       await adminLessonsApi.archiveToDrive(teacherId, decodedEventId);
-      setMessage('PDF сохранены в Google Drive. Копии в Mindcrafti остаются основными.');
+      setMessage((uk ? 'PDF збережено в Google Drive. Копії в Mindcrafti залишаються основними.' : 'PDF сохранены в Google Drive. Копии в Mindcrafti остаются основными.'));
     } catch (e) {
       setError(toErrorMessage(e, t));
     } finally {
@@ -117,7 +118,7 @@ export function AdminLessonDetailPage() {
 
   async function upload(kind: MaterialKind, file: File) {
     if (!file.name.toLowerCase().endsWith('.pdf')) {
-      setError('Нужен PDF-файл.');
+      setError((uk ? 'Потрібен PDF-файл.' : 'Нужен PDF-файл.'));
       return;
     }
     if (uploading) return;
@@ -139,8 +140,8 @@ export function AdminLessonDetailPage() {
 
       setMessage(
         kind === 'workbook'
-          ? `Рабочая тетрадь загружена в урок ${teacher?.fullName ?? 'преподавателя'}.`
-          : `Ответы для учителя загружены в урок ${teacher?.fullName ?? 'преподавателя'}.`,
+          ? (uk ? `Робочий зошит завантажено в урок ${teacher?.fullName ?? 'викладача'}.` : `Рабочая тетрадь загружена в урок ${teacher?.fullName ?? 'преподавателя'}.`)
+          : (uk ? `Відповіді для вчителя завантажено в урок ${teacher?.fullName ?? 'викладача'}.` : `Ответы для учителя загружены в урок ${teacher?.fullName ?? 'преподавателя'}.`),
       );
     } catch (e) {
       setError(toErrorMessage(e, t));
@@ -149,29 +150,29 @@ export function AdminLessonDetailPage() {
     }
   }
 
-  if (loading) return <p className="muted">Загрузка…</p>;
+  if (loading) return <p className="muted">{uk ? 'Завантаження…' : 'Загрузка…'}</p>;
 
   return (
     <div style={{ maxWidth: 1200, margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: 18 }}>
         <div>
-          <Link className="muted" to={`/admin/lessons?teacherId=${teacherId}`}>← Все уроки преподавателя</Link>
+          <Link className="muted" to={`/admin/lessons?teacherId=${teacherId}`}>{uk ? '← Усі уроки викладача' : '← Все уроки преподавателя'}</Link>
           <h1 style={{ margin: '10px 0 4px' }}>{lesson?.title ?? 'Урок'}</h1>
-          <div className="muted">Преподаватель: <strong>{teacher?.fullName ?? '—'}</strong></div>
-          {lesson && <div className="muted" style={{ marginTop: 3 }}>{formatDateTime(lesson.startsAt)} · {formatTime(lesson.startsAt)}–{formatTime(lesson.endsAt)}</div>}
+          <div className="muted">{uk ? 'Викладач: ' : 'Преподаватель: '}<strong>{teacher?.fullName ?? '—'}</strong></div>
+          {lesson && <div className="muted" style={{ marginTop: 3 }}>{formatDateTime(lesson.startsAt, uk)} · {formatTime(lesson.startsAt, uk)}–{formatTime(lesson.endsAt, uk)}</div>}
           {(lesson?.groupName || lesson?.studentName) && (
             <div style={{ marginTop: 7, fontWeight: 800, color: '#d94f00' }}>
-              {lesson?.groupName ? `Группа: ${lesson.groupName}` : `Ученик: ${lesson?.studentName}`}
+              {lesson?.groupName ? (uk ? `Група: ${lesson.groupName}` : `Группа: ${lesson.groupName}`) : (uk ? `Учень: ${lesson?.studentName}` : `Ученик: ${lesson?.studentName}`)}
             </div>
           )}
         </div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <button className="btn" type="button" onClick={() => void save()} disabled={saving}>
-            {saving ? 'Сохраняем…' : 'Сохранить информацию'}
+            {saving ? (uk ? 'Зберігаємо…' : 'Сохраняем…') : (uk ? 'Зберегти інформацію' : 'Сохранить информацию')}
           </button>
           {(preparation?.hasWorkbook || preparation?.hasAnswers) && (
             <button className="btn btn--ghost" type="button" onClick={() => void archiveToDrive()} disabled={archivingDrive}>
-              {archivingDrive ? 'Сохраняем в Drive…' : 'Сохранить в Google Drive'}
+              {archivingDrive ? (uk ? 'Зберігаємо в Drive…' : 'Сохраняем в Drive…') : (uk ? 'Зберегти в Google Drive' : (uk ? 'Зберегти в Google Drive' : 'Сохранить в Google Drive'))}
             </button>
           )}
           {lesson?.calendarUrl && <a className="btn btn--ghost" href={lesson.calendarUrl} target="_blank" rel="noreferrer">Google Calendar</a>}
@@ -179,7 +180,7 @@ export function AdminLessonDetailPage() {
       </div>
 
       <div className="banner banner--info" style={{ marginBottom: 14 }}>
-        Вы редактируете настоящий урок преподавателя <strong>{teacher?.fullName ?? '—'}</strong>. Загруженные PDF и сохранённая информация сразу будут видны в его аккаунте.
+        {uk ? 'Ви редагуєте справжній урок викладача ' : 'Вы редактируете настоящий урок преподавателя '}<strong>{teacher?.fullName ?? '—'}</strong>{uk ? '. Завантажені PDF і збережена інформація одразу будуть видні в його акаунті.' : '. Загруженные PDF и сохранённая информация сразу будут видны в его аккаунте.'}
       </div>
 
       {error && <div className="banner banner--error" style={{ marginBottom: 14 }}>{error}</div>}
@@ -187,24 +188,24 @@ export function AdminLessonDetailPage() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14, marginBottom: 16 }}>
         <AdminMaterialCard
-          title="Рабочая тетрадь"
-          description="PDF, по которому преподаватель ведёт урок"
+          title={uk ? 'Робочий зошит' : 'Рабочая тетрадь'}
+          description={uk ? 'PDF, за яким викладач веде урок' : 'PDF, по которому преподаватель ведёт урок'}
           filename={preparation?.workbookFilename}
           url={workbookUrl}
           uploading={uploading === 'workbook'}
           onUpload={(file) => void upload('workbook', file)}
         />
         <AdminMaterialCard
-          title="Ответы для учителя"
-          description="Подробные решения и подсказки для преподавателя"
+          title={uk ? 'Відповіді для вчителя' : 'Ответы для учителя'}
+          description={uk ? 'Докладні розв’язки та підказки для викладача' : 'Подробные решения и подсказки для преподавателя'}
           filename={preparation?.answersFilename}
           url={answersUrl}
           uploading={uploading === 'answers'}
           onUpload={(file) => void upload('answers', file)}
         />
         <AdminMaterialCard
-          title="Транскрипция урока"
-          description="Оригинальный PDF Soniox, привязанный именно к этому уроку"
+          title={uk ? 'Транскрипція уроку' : 'Транскрипция урока'}
+          description={uk ? 'Оригінальний PDF Soniox, прив’язаний саме до цього уроку' : 'Оригинальный PDF Soniox, привязанный именно к этому уроку'}
           filename={preparation?.transcriptFilename}
           url={transcriptUrl}
           uploading={false}
@@ -213,31 +214,31 @@ export function AdminLessonDetailPage() {
 
       <div className="stack" style={{ gap: 14 }}>
         <EditorCard
-          title="Что было с домашкой"
-          hint="Что сдано, что не сдано, результаты карточек и важные наблюдения перед уроком."
+          title={uk ? 'Що було з домашкою' : 'Что было с домашкой'}
+          hint={uk ? 'Що здано, що не здано, результати карток і важливі спостереження перед уроком.' : 'Что сдано, что не сдано, результаты карточек и важные наблюдения перед уроком.'}
           value={homeworkNotes}
           onChange={setHomeworkNotes}
           rows={7}
         />
         <EditorCard
-          title="Проблемы и сложности"
-          hint="Отдельно укажите, что не понял каждый ученик и какие ошибки повторяются."
+          title={uk ? 'Проблеми та труднощі' : 'Проблемы и сложности'}
+          hint={uk ? 'Окремо вкажіть, чого не зрозумів кожен учень і які помилки повторюються.' : 'Отдельно укажите, что не понял каждый ученик и какие ошибки повторяются.'}
           value={difficulties}
           onChange={setDifficulties}
           rows={10}
         />
         <EditorCard
-          title="Рекомендованный план урока"
-          hint="Что делать на уроке, в каком порядке и на что обратить внимание преподавателю."
+          title={uk ? 'Рекомендований план уроку' : 'Рекомендованный план урока'}
+          hint={uk ? 'Що робити на уроці, у якому порядку і на що звернути увагу викладачеві.' : 'Что делать на уроке, в каком порядке и на что обратить внимание преподавателю.'}
           value={lessonPlan}
           onChange={setLessonPlan}
           rows={12}
         />
 
         <section className="panel" style={{ padding: 16, margin: 0, display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <div className="muted" style={{ fontSize: 13 }}>Отдельной админской копии нет — вы меняете именно подготовку преподавателя.</div>
+          <div className="muted" style={{ fontSize: 13 }}>{uk ? 'Окремої адмінської копії немає: ви змінюєте саме підготовку викладача.' : 'Отдельной админской копии нет — вы меняете именно подготовку преподавателя.'}</div>
           <button className="btn" type="button" onClick={() => void save()} disabled={saving} style={{ minWidth: 230 }}>
-            {saving ? 'Сохраняем…' : 'Сохранить информацию'}
+            {saving ? (uk ? 'Зберігаємо…' : 'Сохраняем…') : (uk ? 'Зберегти інформацію' : 'Сохранить информацию')}
           </button>
         </section>
       </div>
@@ -253,6 +254,7 @@ function AdminMaterialCard({ title, description, filename, url, uploading, onUpl
   uploading: boolean;
   onUpload?: (file: File) => void;
 }) {
+  const uk = useI18n().language === 'UK';
   return (
     <section className="panel" style={{ padding: 18, margin: 0 }}>
       <h2 style={{ margin: 0, fontSize: 20 }}>{title}</h2>
@@ -261,12 +263,12 @@ function AdminMaterialCard({ title, description, filename, url, uploading, onUpl
       {url ? (
         <div style={{ marginTop: 14, border: '1px solid var(--border)', borderRadius: 12, padding: 13, background: '#fff' }}>
           <div style={{ fontWeight: 800, overflowWrap: 'anywhere' }}>{filename || 'PDF-файл'}</div>
-          <a className="btn" href={url} target="_blank" rel="noopener noreferrer" style={{ marginTop: 10 }}>Открыть PDF ↗</a>
+          <a className="btn" href={url} target="_blank" rel="noopener noreferrer" style={{ marginTop: 10 }}>{uk ? 'Відкрити PDF ↗' : 'Открыть PDF ↗'}</a>
         </div>
       ) : (
         <div style={{ marginTop: 14, border: '2px dashed #f0c7ad', borderRadius: 12, padding: 16, background: '#fffaf7' }}>
-          <strong>PDF ещё не добавлен</strong>
-          <div className="muted" style={{ marginTop: 4, fontSize: 12 }}>Можно загрузить с компьютера или выбрать из Google Drive.</div>
+          <strong>{uk ? 'PDF ще не додано' : 'PDF ещё не добавлен'}</strong>
+          <div className="muted" style={{ marginTop: 4, fontSize: 12 }}>{uk ? 'Можна завантажити з комп’ютера або вибрати з Google Drive.' : 'Можно загрузить с компьютера или выбрать из Google Drive.'}</div>
         </div>
       )}
 
@@ -274,7 +276,7 @@ function AdminMaterialCard({ title, description, filename, url, uploading, onUpl
         <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
           <GoogleDrivePdfPicker disabled={uploading} onSelect={onUpload} />
           <label className="btn btn--ghost" style={{ cursor: uploading ? 'default' : 'pointer' }}>
-            {uploading ? 'Загружаем…' : url ? 'Заменить PDF' : 'Загрузить PDF'}
+            {uploading ? (uk ? 'Завантажуємо…' : 'Загружаем…') : url ? (uk ? 'Замінити PDF' : 'Заменить PDF') : (uk ? 'Завантажити PDF' : 'Загрузить PDF')}
             <input
               type="file"
               accept="application/pdf,.pdf"
@@ -309,10 +311,10 @@ function EditorCard({ title, hint, value, onChange, rows }: {
   );
 }
 
-function formatDateTime(value: string) {
-  return new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: '2-digit', month: 'long' }).format(new Date(value));
+function formatDateTime(value: string, uk = false) {
+  return new Intl.DateTimeFormat(uk ? 'uk-UA' : 'ru-RU', { weekday: 'long', day: '2-digit', month: 'long' }).format(new Date(value));
 }
 
-function formatTime(value: string) {
-  return new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+function formatTime(value: string, uk = false) {
+  return new Intl.DateTimeFormat(uk ? 'uk-UA' : 'ru-RU', { hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 }

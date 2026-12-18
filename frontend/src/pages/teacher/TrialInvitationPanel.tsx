@@ -37,7 +37,7 @@ export function TrialInvitationPanel({ eventId, de }: { eventId: string; de: boo
       setUrl('');
       setMessage(de ? 'Einladung widerrufen.' : uk ? 'Посилання відкликано.' : 'Ссылка отозвана.');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось отозвать ссылку.');
+      setError(cause instanceof Error ? cause.message : (uk ? 'Не вдалося відкликати посилання.' : 'Не удалось отозвать ссылку.'));
     } finally { setBusy(false); }
   }
 
@@ -52,7 +52,7 @@ export function TrialInvitationPanel({ eventId, de }: { eventId: string; de: boo
         {busy ? '...' : (de ? 'Link kopieren' : uk ? 'Скопіювати посилання' : 'Скопировать ссылку')}
       </button>
       {url && <button className="btn btn--secondary" type="button" disabled={busy}
-        onClick={() => void navigator.clipboard.writeText(url).then(() => setMessage('Ссылка скопирована')).catch(() => setMessage('Скопируйте ссылку из поля ниже'))}>
+        onClick={() => void navigator.clipboard.writeText(url).then(() => setMessage(uk ? 'Посилання скопійовано' : 'Ссылка скопирована')).catch(() => setMessage(uk ? 'Скопіюйте посилання з поля нижче' : 'Скопируйте ссылку из поля ниже'))}>
         {de ? 'Link kopieren' : uk ? 'Копіювати' : 'Копировать'}
       </button>}
       <button className="btn btn--ghost" type="button" disabled={busy} onClick={() => void revoke()}>

@@ -11,6 +11,7 @@ type CompletedDocumentLink = StudentLessonHistoryDocument & { url: string };
 export function StudentLessonHistoryDetailPage() {
   const { studentId = '', sourceTeacherId = '', eventId = '' } = useParams();
   const { t, language } = useI18n();
+  const uk = language === 'UK';
   const [search] = useSearchParams();
   const isSubstitution = search.get('substitution') === '1';
   const [detail, setDetail] = useState<StudentLessonHistoryDetail | null>(null);
@@ -73,65 +74,67 @@ export function StudentLessonHistoryDetailPage() {
     };
   }, [studentId, sourceTeacherId, eventId, t]);
 
-  const date = detail ? new Intl.DateTimeFormat('ru-RU', {
+  const date = detail ? new Intl.DateTimeFormat(uk ? 'uk-UA' : 'ru-RU', {
     weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Europe/Berlin',
   }).format(new Date(detail.startsAt)) : '';
   const time = detail ? [
-    new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(detail.startsAt)),
-    new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(detail.endsAt)),
+    new Intl.DateTimeFormat(uk ? 'uk-UA' : 'ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(detail.startsAt)),
+    new Intl.DateTimeFormat(uk ? 'uk-UA' : 'ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(detail.endsAt)),
   ].join('–') : '';
 
   return (
     <div style={{ maxWidth: 1100, margin: '0 auto' }}>
       <p><Link to={isSubstitution ? "/teacher/lessons" : `/students/${encodeURIComponent(studentId)}/homeworks`} className="muted">← {isSubstitution ? (language === 'DE' ? 'Zurück zur Vorbereitung' : language === 'UK' ? 'Назад до підготовки' : 'Назад к подготовке') : (language === 'DE' ? 'Zurück zu Unterricht und Hausaufgaben' : language === 'UK' ? 'Назад до уроків і домашки' : 'Назад к урокам и домашке')}</Link></p>
-      {loading && <p className="muted">Загружаем историю урока…</p>}
+      {loading && <p className="muted">{uk ? 'Завантажуємо історію уроку…' : 'Загружаем историю урока…'}</p>}
       {error && <div className="banner banner--error">{error}</div>}
       {detail && (
         <>
           <h1 style={{ marginBottom: 6 }}>{detail.title}</h1>
           <p className="muted" style={{ marginTop: 0 }}>
-            {date} · {time}{detail.groupName ? ` · Группа: ${detail.groupName}` : ''}
+            {date} · {time}{detail.groupName ? (uk ? ` · Група: ${detail.groupName}` : ` · Группа: ${detail.groupName}`) : ''}
           </p>
           <div className="banner banner--info">
-            Исторический урок у преподавателя {detail.sourceTeacherName}. Просмотр без редактирования.
+            {uk
+              ? <>Історичний урок у викладача {detail.sourceTeacherName}. Перегляд без редагування.</>
+              : <>Исторический урок у преподавателя {detail.sourceTeacherName}. Просмотр без редактирования.</>}
           </div>
 
           <section className="panel stack">
-            <h2>Содержание урока</h2>
-            <HistoryText title="Пройденный материал" value={detail.coveredMaterial} />
-            <HistoryText title="План урока" value={detail.lessonPlan} />
-            <HistoryText title="Трудности ученика" value={detail.difficulties} />
-            <HistoryText title="Домашнее задание и заметки" value={detail.homeworkNotes} />
+            <h2>{uk ? 'Зміст уроку' : 'Содержание урока'}</h2>
+            <HistoryText title={uk ? 'Пройдений матеріал' : 'Пройденный материал'} value={detail.coveredMaterial} />
+            <HistoryText title={uk ? 'План уроку' : 'План урока'} value={detail.lessonPlan} />
+            <HistoryText title={uk ? 'Труднощі учня' : 'Трудности ученика'} value={detail.difficulties} />
+            <HistoryText title={uk ? 'Домашнє завдання та нотатки' : 'Домашнее задание и заметки'} value={detail.homeworkNotes} />
           </section>
 
           <section className="panel stack" style={{ marginTop: 16 }}>
-            <h2>Материалы урока</h2>
-            {files.workbook && <p><a href={files.workbook} target="_blank" rel="noreferrer">Рабочий лист: {detail.workbookFilename ?? 'PDF'}</a></p>}
-            {files.answers && <p><a href={files.answers} target="_blank" rel="noreferrer">Ответы: {detail.answersFilename ?? 'PDF'}</a></p>}
-            {files.transcript && <p><a href={files.transcript} target="_blank" rel="noreferrer">Транскрипция: {detail.transcriptFilename ?? 'PDF'}</a></p>}
+            <h2>{uk ? 'Матеріали уроку' : 'Материалы урока'}</h2>
+            {files.workbook && <p><a href={files.workbook} target="_blank" rel="noreferrer">{uk ? 'Робочий аркуш: ' : 'Рабочий лист: '}{detail.workbookFilename ?? 'PDF'}</a></p>}
+            {files.answers && <p><a href={files.answers} target="_blank" rel="noreferrer">{uk ? 'Відповіді: ' : 'Ответы: '}{detail.answersFilename ?? 'PDF'}</a></p>}
+            {files.transcript && <p><a href={files.transcript} target="_blank" rel="noreferrer">{uk ? 'Транскрипція: ' : 'Транскрипция: '}{detail.transcriptFilename ?? 'PDF'}</a></p>}
             {detail.transcriptText && detail.transcriptText !== detail.sonioxTranscriptText && (
-              <HistoryText title="Текст транскрипции" value={detail.transcriptText} />
+              <HistoryText title={uk ? 'Текст транскрипції' : 'Текст транскрипции'} value={detail.transcriptText} />
             )}
             {detail.sonioxTranscriptText && (
-              <HistoryText title="Автоматическая транскрипция Soniox" value={detail.sonioxTranscriptText} />
+              <HistoryText title={uk ? 'Автоматична транскрипція Soniox' : 'Автоматическая транскрипция Soniox'} value={detail.sonioxTranscriptText} />
             )}
             {completedFiles.length > 0 && (
               <div>
-                <h3>Сохранённые документы урока</h3>
+                <h3>{uk ? 'Збережені документи уроку' : 'Сохранённые документы урока'}</h3>
                 {completedFiles.map((document) => (
                   <p key={document.id}>
                     <a href={document.url} target="_blank" rel="noreferrer">{document.filename}</a>
                     <span className="muted"> · {document.boardId === 'board-1'
-                      ? 'общая доска'
+                      ? (uk ? 'спільна дошка' : 'общая доска')
                       : document.boardId === 'manual-shared'
-                        ? 'документ урока'
-                        : 'тетрадь ученика'}</span>
+                        ? (uk ? 'документ уроку' : 'документ урока')
+                        : (uk ? 'зошит учня' : 'тетрадь ученика')}</span>
                   </p>
                 ))}
               </div>
             )}
             {!files.workbook && !files.answers && !files.transcript && !detail.transcriptText && !detail.sonioxTranscriptText && completedFiles.length === 0 && (
-              <p className="muted">Сохранённых файлов или транскрипции для этого урока нет.</p>
+              <p className="muted">{uk ? 'Збережених файлів або транскрипції для цього уроку немає.' : 'Сохранённых файлов или транскрипции для этого урока нет.'}</p>
             )}
           </section>
         </>

@@ -5,6 +5,11 @@ import { loadCameraModule, type CameraModule, type CameraQuality, type NotebookD
 
 const topic = 'mindcrafti-notebook-camera';
 const encoder = new TextEncoder();
+/** The phone page shares the interface language saved by I18nProvider. */
+function isUkrainian(): boolean {
+  try { return localStorage.getItem('language') === 'UK'; } catch { return false; }
+}
+const text = (ru: string, uk: string) => isUkrainian() ? uk : ru;
 /** Owns every acquired track, including tracks acquired after Stop was pressed. */
 export class PhoneCameraSession {
   private generation = 0;
@@ -36,8 +41,8 @@ export class PhoneCameraSession {
     let candidate: MediaStream | null = null;
     let room: Room | null = null;
     try {
-      if (!/^[a-zA-Z0-9-]{1,128}$/.test(this.cameraId) || (!this.claim && !this.pairingToken)) throw new Error('Откройте страницу по новому QR-коду из урока.');
-      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error('Откройте камеру по HTTPS-ссылке сайта Mindcrafti.');
+      if (!/^[a-zA-Z0-9-]{1,128}$/.test(this.cameraId) || (!this.claim && !this.pairingToken)) throw new Error(text('Откройте страницу по новому QR-коду из урока.', 'Відкрийте сторінку за новим QR-кодом з уроку.'));
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error(text('Откройте камеру по HTTPS-ссылке сайта Mindcrafti.', 'Відкрийте камеру за HTTPS-посиланням сайту Mindcrafti.'));
       const module = await loadCameraModule();
       if (generation !== this.generation) return;
       this.module = module;
@@ -50,7 +55,7 @@ export class PhoneCameraSession {
       this.stream = candidate;
       let connection;
       if (!this.claim) {
-        if (!this.pairingToken) throw new Error('Откройте страницу по новому QR-коду из урока.');
+        if (!this.pairingToken) throw new Error(text('Откройте страницу по новому QR-коду из урока.', 'Відкрийте сторінку за новим QR-кодом з уроку.'));
         this.claim = await notebookCamerasApi.claim(this.cameraId, this.pairingToken);
         this.pairingToken = null;
         this.onClaimed();
@@ -67,18 +72,18 @@ export class PhoneCameraSession {
           const message = JSON.parse(new TextDecoder().decode(payload));
           if (message?.type === 'document-view-update' && payload.byteLength > 4096) return;
           void this.receive(message, generation, participant.identity).catch(error => {
-            if (generation === this.generation && this.room === currentRoom) this.onStatus(error instanceof Error ? error.message : 'Не удалось изменить камеру.');
+            if (generation === this.generation && this.room === currentRoom) this.onStatus(error instanceof Error ? error.message : text('Не удалось изменить камеру.', 'Не вдалося змінити камеру.'));
           });
         } catch { /* Ignore malformed data. */ }
       });
       room.on(RoomEvent.ParticipantConnected, () => { if (generation === this.generation && this.room === currentRoom) void this.report(generation); });
-      room.on(RoomEvent.Reconnecting, () => { if (generation === this.generation && this.room === currentRoom) this.onStatus('Связь прервалась. Восстанавливаем подключение…'); });
+      room.on(RoomEvent.Reconnecting, () => { if (generation === this.generation && this.room === currentRoom) this.onStatus(text('Связь прервалась. Восстанавливаем подключение…', 'Зв’язок перервався. Відновлюємо підключення…')); });
       room.on(RoomEvent.Reconnected, () => {
         if (generation !== this.generation || this.room !== currentRoom) return;
-        this.onStatus('Камера включена. Оставьте эту страницу открытой.'); void this.report(generation);
+        this.onStatus(text('Камера включена. Оставьте эту страницу открытой.', 'Камеру ввімкнено. Залиште цю сторінку відкритою.')); void this.report(generation);
       });
       room.on(RoomEvent.Disconnected, () => {
-        if (this.room === currentRoom) { this.stop(false); this.onStatus('Подключение завершено. Повторите или откройте новый QR из урока.'); }
+        if (this.room === currentRoom) { this.stop(false); this.onStatus(text('Подключение завершено. Повторите или откройте новый QR из урока.', 'Підключення завершено. Повторіть або відкрийте новий QR з уроку.')); }
       });
       await room.connect(connection.serverUrl, connection.token);
       if (generation !== this.generation || document.hidden) { candidate.getTracks().forEach(track => track.stop()); await room.disconnect(); return; }
@@ -104,17 +109,17 @@ export class PhoneCameraSession {
         if (!this.claim) return;
         void notebookCamerasApi.phoneConnection(this.cameraId, this.claim.sessionToken).catch(reason => {
           if (generation === this.generation && reason instanceof ApiRequestError && [401, 403, 404, 409, 410].includes(reason.status)) {
-            this.stop(false); this.onStatus('Подключение отозвано или урок завершён. Откройте новый QR из урока.');
+            this.stop(false); this.onStatus(text('Подключение отозвано или урок завершён. Откройте новый QR из урока.', 'Підключення відкликано або урок завершено. Відкрийте новий QR з уроку.'));
           }
         });
       }, 60000);
       const remaining = Date.parse(this.claim.camera.sessionExpiresAt) - Date.now();
-      this.expiry = setTimeout(() => { this.stop(false); this.onStatus('Время подключения истекло. Создайте новый QR в уроке.'); }, Math.max(0, remaining));
+      this.expiry = setTimeout(() => { this.stop(false); this.onStatus(text('Время подключения истекло. Создайте новый QR в уроке.', 'Час підключення минув. Створіть новий QR в уроці.')); }, Math.max(0, remaining));
       try {
         const lock = await navigator.wakeLock?.request('screen');
         if (generation !== this.generation) await lock?.release(); else this.wakeLock = lock ?? null;
       } catch { /* Keeping the page visible is sufficient without wake lock. */ }
-      if (generation === this.generation) this.onStatus('Камера включена. Оставьте эту страницу открытой.');
+      if (generation === this.generation) this.onStatus(text('Камера включена. Оставьте эту страницу открытой.', 'Камеру ввімкнено. Залиште цю сторінку відкритою.'));
     } catch (error) {
       candidate?.getTracks().forEach(track => track.stop());
       if (room && room !== this.room) void room.disconnect();
@@ -134,7 +139,7 @@ export class PhoneCameraSession {
     void room?.disconnect();
     void this.wakeLock?.release(); this.wakeLock = null;
     this.onStream(null);
-    if (announce) this.onStatus('Камера выключена. Можно включить снова.');
+    if (announce) this.onStatus(text('Камера выключена. Можно включить снова.', 'Камеру вимкнено. Можна ввімкнути знову.'));
   }
 
   private async send(value: unknown, generation = this.generation) {

@@ -46,7 +46,7 @@ export function CreateHomeworkButton({ lessons, de, onDone }: { lessons: readonl
         if (latest) break;
       }
       if (!latest) {
-        setNote(t('Нет завершённого онлайн-урока, по которому можно создать домашку.', 'Es gibt keinen beendeten Online-Unterricht für neue Hausaufgaben.', 'Немає завершеного онлайн-уроку, за яким можна створити домашку.'));
+        setNote(t('Нет завершённого онлайн-урока, по которому можно создать домашку.', 'Es gibt keinen beendeten Online-Unterricht für neue Hausaufgaben.', 'Немає завершеного онлайн-уроку, за яким можна створити домашнє завдання.'));
         return;
       }
       // A lesson may get homework any number of times, for any start date.
@@ -58,7 +58,7 @@ export function CreateHomeworkButton({ lessons, de, onDone }: { lessons: readonl
 
   return <>
     <button className="btn" type="button" disabled={busy} onClick={() => void open()}>
-      {busy ? t('Проверяем урок…', 'Unterricht wird geprüft…', 'Перевіряємо урок…') : t('Создать домашку', 'Hausaufgaben erstellen', 'Створити домашку')}
+      {busy ? t('Проверяем урок…', 'Unterricht wird geprüft…', 'Перевіряємо урок…') : t('Создать домашку', 'Hausaufgaben erstellen', 'Створити домашнє завдання')}
     </button>
     {note && <div className="banner banner--success create-homework-note" role="status" onClick={() => setNote('')}>{note}</div>}
     {room && <PostLessonHomeworkDialog key={room.id} classId={room.id} title={room.title} language={de ? 'DE' : uk ? 'UK' : 'RU'}

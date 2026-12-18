@@ -2,9 +2,14 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GroupLessonsPage } from './GroupLessonsPage';
 import { useSubstitutionPreparations } from './SubstitutionPreparationsPanel';
+import { useI18n } from '../../i18n/I18nContext';
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
 
 export function GroupLessonsWithDetailLinks() {
   const navigate = useNavigate();
+  const uk = useIsUkrainian();
+  const openLabel = uk ? 'Відкрити урок' : 'Открыть урок';
   const {incoming,outgoing}=useSubstitutionPreparations();
 
   useEffect(() => {
@@ -17,12 +22,17 @@ export function GroupLessonsWithDetailLinks() {
         if (!eventId) return;
 
         const actions = startButton.parentElement;
-        if (!actions || actions.querySelector(`[data-open-lesson-workspace="${CSS.escape(eventId)}"]`)) return;
+        if (!actions) return;
+        const existing = actions.querySelector(`[data-open-lesson-workspace="${CSS.escape(eventId)}"]`);
+        if (existing) {
+          if (existing.textContent !== openLabel) existing.textContent = openLabel;
+          return;
+        }
 
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'btn btn--secondary';
-        button.textContent = 'Открыть урок';
+        button.textContent = openLabel;
         button.setAttribute('data-open-lesson-workspace', eventId);
         button.style.width = '100%';
 
@@ -53,7 +63,7 @@ export function GroupLessonsWithDetailLinks() {
       observer.disconnect();
       document.removeEventListener('click', onClick);
     };
-  }, [navigate]);
+  }, [navigate, openLabel]);
 
   return <GroupLessonsPage substitutions={outgoing} incomingSubstitutions={incoming}/>;
 }

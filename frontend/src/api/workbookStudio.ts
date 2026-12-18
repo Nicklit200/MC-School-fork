@@ -33,12 +33,12 @@ export const workbookStudioApi = {
     request<WorkbookPreview>('POST', '/admin/workbook-studio/render', { lessonJson }),
 };
 
-export function validateWorkbookProject(raw: unknown): WorkbookProject {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Неверный формат проекта');
+export function validateWorkbookProject(raw: unknown, uk = false): WorkbookProject {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(uk ? 'Неправильний формат проєкту' : 'Неверный формат проекта');
   const project = raw as Partial<WorkbookProject>;
   if (project.schema !== 'mindcrafti.workbook-studio/1'
       || !Array.isArray(project.templates) || project.templates.length < 1 || project.templates.length > 12) {
-    throw new Error('Проект должен содержать от 1 до 12 шаблонов');
+    throw new Error(uk ? 'Проєкт має містити від 1 до 12 шаблонів' : 'Проект должен содержать от 1 до 12 шаблонов');
   }
   const ids = new Set<string>();
   for (const entry of project.templates) {
@@ -50,12 +50,12 @@ export function validateWorkbookProject(raw: unknown): WorkbookProject {
         || entry.document.meta.durationMinutes < 30 || entry.document.meta.durationMinutes > 240
         || !Array.isArray(entry.document.workbookPages) || !entry.document.workbookPages.length
         || !Array.isArray(entry.document.teacherPages) || !entry.document.teacherPages.length) {
-      throw new Error('У одного из шаблонов неверное имя, метаданные или страницы');
+      throw new Error(uk ? 'В одного із шаблонів неправильна назва, метадані або сторінки' : 'У одного из шаблонов неверное имя, метаданные или страницы');
     }
     ids.add(entry.id);
   }
   if (!project.activeTemplateId || !ids.has(project.activeTemplateId)) {
-    throw new Error('Выбранный шаблон отсутствует');
+    throw new Error(uk ? 'Вибраний шаблон відсутній' : 'Выбранный шаблон отсутствует');
   }
   return project as WorkbookProject;
 }

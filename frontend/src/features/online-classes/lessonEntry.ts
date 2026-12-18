@@ -80,11 +80,11 @@ export function lessonEntry(room: OnlineClass | undefined | null, scheduledStart
 
 export function entryText(state: LessonEntryState, language: string): string {
   const labels: Record<LessonEntryState, [string, string, string]> = {
-    WAITING_FOR_TEACHER: ['Ожидаем учителя: кнопка появится, когда преподаватель войдёт в урок.', 'Wir warten auf die Lehrkraft. Die Schaltfläche erscheint, sobald sie den Unterricht betritt.', 'Чекаємо на вчителя: кнопка з\'явиться, коли вчитель увійде в урок.'],
+    WAITING_FOR_TEACHER: ['Ожидаем учителя: кнопка появится, когда преподаватель войдёт в урок.', 'Wir warten auf die Lehrkraft. Die Schaltfläche erscheint, sobald sie den Unterricht betritt.', 'Чекаємо на вчителя: кнопка з’явиться, коли вчитель увійде в урок.'],
     IDLE: ['Комната в ожидании входа учителя', 'Der Raum wartet auf den Beitritt der Lehrkraft', 'Кімната очікує входу вчителя'],
     OPEN: ['Урок открыт', 'Unterricht geöffnet', 'Урок відкрито'],
     RECONNECT: ['Урок продолжается: можно вернуться', 'Der Unterricht läuft weiter: Wiederbeitritt möglich', 'Урок триває: можна повернутися'],
-    DAY_CLOSED: ['Сейчас вход в урок закрыт. Кнопка появится, когда преподаватель войдёт в урок.', 'Der Beitritt ist derzeit geschlossen. Die Schaltfläche erscheint, sobald die Lehrkraft den Unterricht betritt.', 'Зараз вхід в урок закрито. Кнопка з\'явиться, коли вчитель увійде в урок.'],
+    DAY_CLOSED: ['Сейчас вход в урок закрыт. Кнопка появится, когда преподаватель войдёт в урок.', 'Der Beitritt ist derzeit geschlossen. Die Schaltfläche erscheint, sobald die Lehrkraft den Unterricht betritt.', 'Зараз вхід в урок закрито. Кнопка з’явиться, коли вчитель увійде в урок.'],
     CLOSED: ['Вход в комнату закрыт.', 'Der Raum ist für den Beitritt geschlossen.', 'Вхід до кімнати закрито.'],
     ENDED: ['Урок завершён', 'Unterricht beendet', 'Урок завершено'],
   };

@@ -3,6 +3,7 @@ import { lessonPreparationApi } from '../../api/lessonPreparation';
 import { clampPage } from './boardView';
 import { type PdfState, usePdf } from './usePdf';
 import { openPdf, type PdfDoc } from './pdfDocument';
+import { useI18n } from '../../i18n/I18nContext';
 
 export type AnswersStatus = 'unavailable' | 'checking' | 'none' | 'available';
 
@@ -33,6 +34,8 @@ const metadataKey = (metadata: { hasAnswers: boolean; answersFilename: string | 
  * common file. Switching pupils keeps the panel open and restores each source's
  * page, zoom and scroll, while releasing the previous private PDF.
  */
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
+
 export function useAnswersPanel(
   eventId: string | undefined,
   isHost: boolean,
@@ -40,6 +43,7 @@ export function useAnswersPanel(
   teacherId?: string,
   pending = false,
 ) {
+  const uk = useIsUkrainian();
   const ownerScope = JSON.stringify([teacherId ?? null, eventId ?? null, isHost]);
   const scope = JSON.stringify([teacherId ?? null, eventId ?? null, isHost, studentId ?? null, pending]);
   const currentScope = useRef(scope);
@@ -182,10 +186,10 @@ export function useAnswersPanel(
     const live = () => current.active && currentScope.current === scope;
     setUploadError(null);
     if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
-      setUploadError('Для решений нужен PDF'); return;
+      setUploadError(uk ? 'Для розв’язків потрібен PDF' : 'Для решений нужен PDF'); return;
     }
-    if (!file.size) { setUploadError('Выбранный PDF пустой'); return; }
-    if (file.size > 25 * 1024 * 1024) { setUploadError('PDF решений должен быть не больше 25 МБ'); return; }
+    if (!file.size) { setUploadError(uk ? 'Вибраний PDF порожній' : 'Выбранный PDF пустой'); return; }
+    if (file.size > 25 * 1024 * 1024) { setUploadError(uk ? 'PDF розв’язків має бути не більше 25 МБ' : 'PDF решений должен быть не больше 25 МБ'); return; }
     current.uploading = true;
     current.mutation++;
     setUploading(true);
@@ -195,13 +199,13 @@ export function useAnswersPanel(
         : await lessonPreparationApi.uploadAnswers(eventId, file);
       if (!live()) return;
       if (!preparation.hasAnswers || (studentId && 'studentId' in preparation && preparation.studentId !== studentId)) {
-        throw new Error('Сервер не подтвердил сохранение решений');
+        throw new Error(uk ? 'Сервер не підтвердив збереження розв’язків' : 'Сервер не подтвердил сохранение решений');
       }
       const bytes = studentId
         ? await lessonPreparationApi.personalAnswersBytes(eventId, studentId)
         : await lessonPreparationApi.answersBytes(eventId);
       if (!live()) return;
-      if (!bytes.byteLength) throw new Error('Сервер вернул пустой PDF');
+      if (!bytes.byteLength) throw new Error(uk ? 'Сервер повернув порожній PDF' : 'Сервер вернул пустой PDF');
       const doc = await openPdf(bytes);
       if (!live()) { doc.destroy(); return; }
       current.mutation++;
@@ -222,12 +226,12 @@ export function useAnswersPanel(
           answersRevision(preparation)),
       }));
     } catch (error) {
-      if (live()) setUploadError(error instanceof Error ? error.message : 'Не удалось загрузить решения');
+      if (live()) setUploadError(error instanceof Error ? error.message : uk ? 'Не вдалося завантажити розв’язки' : 'Не удалось загрузить решения');
     } finally {
       current.uploading = false;
       if (live()) setUploading(false);
     }
-  }, [accessible, eventId, isHost, studentId, scope]);
+  }, [accessible, eventId, isHost, studentId, scope, uk]);
 
   const setView = useCallback((patch: Partial<AnswersView>) => {
     if (currentScope.current !== scope) return;

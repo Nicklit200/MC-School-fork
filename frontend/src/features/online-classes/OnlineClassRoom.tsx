@@ -174,6 +174,7 @@ function RoomBody({
   onStateChanged?: () => void;
 }) {
   const { t, language } = useI18n();
+  const uk = language === 'UK';
   const topbarRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
   const phoneScreen = usePhoneScreen();
@@ -308,14 +309,14 @@ function RoomBody({
     return () => window.removeEventListener('mc-workbook-render-error', report);
   }, [classId]);
   const uploadMaterial = async (files: File[], targetId: string) => {
-    if (!eventId) { setMaterialError('Урок не связан с календарём. Загрузка недоступна.'); return; }
+    if (!eventId) { setMaterialError(uk ? 'Урок не пов’язаний з календарем. Завантаження недоступне.' : 'Урок не связан с календарём. Загрузка недоступна.'); return; }
     const studentId = personalWorkbookData?.enabled && isPersonalWorkbookBoard(targetId) ? personalBoardOwner(targetId) : null;
     if (isPersonalWorkbookBoard(targetId) && !studentId) {
-      setMaterialError('Не удалось проверить доступ к персональным листам. Загрузите лист из подготовки урока.');
+      setMaterialError(uk ? 'Не вдалося перевірити доступ до персональних аркушів. Завантажте аркуш із підготовки уроку.' : 'Не удалось проверить доступ к персональным листам. Загрузите лист из подготовки урока.');
       return;
     }
     if (studentId && files.length !== 1) {
-      setMaterialError('Для персонального листа выберите один PDF.');
+      setMaterialError(uk ? 'Для персонального аркуша виберіть один PDF.' : 'Для персонального листа выберите один PDF.');
       return;
     }
     setMaterialBusy(true);
@@ -347,7 +348,7 @@ function RoomBody({
         throw new Error('Unsupported file');
       }
       if (!pdfFile.size) {
-        throw new Error('Выбранный файл пустой. Откройте его в «Файлах» и сохраните PDF на iPad перед загрузкой.');
+        throw new Error(uk ? 'Вибраний файл порожній. Відкрийте його у «Файлах» і збережіть PDF на iPad перед завантаженням.' : 'Выбранный файл пустой. Откройте его в «Файлах» и сохраните PDF на iPad перед загрузкой.');
       }
       const personalSaved = studentId ? await lessonPreparationApi.uploadPersonalWorkbook(eventId, studentId, pdfFile) : null;
       // Ink on blank pages below the PDF stays where it is: the file goes after the last written page.
@@ -358,7 +359,7 @@ function RoomBody({
       }
       const saved = personalSaved ?? await lessonPreparationApi.appendWorkbook(eventId, pdfFile, Math.min(usedPages, 1000));
       if (!saved.hasWorkbook) {
-        throw new Error('Сервер принял файл, но не сохранил его как рабочую тетрадь. Попробуйте ещё раз.');
+        throw new Error(uk ? 'Сервер прийняв файл, але не зберіг його як робочий зошит. Спробуйте ще раз.' : 'Сервер принял файл, но не сохранил его как рабочую тетрадь. Попробуйте ещё раз.');
       }
       if (personalSaved) setPersonalWorkbooks(current => current?.eventId === eventId ? {
         eventId, data: { ...current.data, students: current.data.students.map(student => student.studentId === personalSaved.studentId ? personalSaved : student) },
@@ -373,7 +374,7 @@ function RoomBody({
         bytes = await readDocument();
       }
       if (!bytes || bytes.byteLength === 0) {
-        throw new Error('PDF сохранён, но пока недоступен на доске. Обновите урок или попробуйте снова.');
+        throw new Error(uk ? 'PDF збережено, але поки він недоступний на дошці. Оновіть урок або спробуйте знову.' : 'PDF сохранён, но пока недоступен на доске. Обновите урок или попробуйте снова.');
       }
       // Refresh teacher immediately, and push the update to every pupil over
       // LiveKit. Each PDF is an atomic append, so earlier files survive if
@@ -385,7 +386,7 @@ function RoomBody({
       }
       }
     } catch (error) {
-      setMaterialError(error instanceof Error ? error.message : 'Не удалось загрузить файл.');
+      setMaterialError(error instanceof Error ? error.message : uk ? 'Не вдалося завантажити файл.' : 'Не удалось загрузить файл.');
     } finally { setMaterialBusy(false); }
   };
   const [waiting, setWaiting] = useState(0);
@@ -530,7 +531,7 @@ function RoomBody({
     const fail = () => { if (isCurrent()) setArchiveError(true); };
     let sharedArchiveDocument: PdfDoc | null = null;
     try {
-      if (!currentUserId) throw new Error('Не удалось подтвердить пользователя доски.');
+      if (!currentUserId) throw new Error(uk ? 'Не вдалося підтвердити користувача дошки.' : 'Не удалось подтвердить пользователя доски.');
       await flushClassAnnotations(classId, currentUserId, isCurrent);
       const documents = await onlineClassesApi.listAnnotationDocuments(classId);
       // Another tab or the connector may have assigned a sheet after entry.
@@ -538,21 +539,21 @@ function RoomBody({
       const sharedBytes = await onlineClassesApi.documentBytes(classId);
       if (sharedBytes?.byteLength) sharedArchiveDocument = await openPdf(sharedBytes);
       // A student can leave the call before the teacher saves the boards.
-      const boardNames = new Map<string, string>([[SHARED_BOARD_ID, 'Общая доска']]);
+      const boardNames = new Map<string, string>([[SHARED_BOARD_ID, uk ? 'Спільна дошка' : 'Общая доска']]);
       for (const student of students) boardNames.set(personalBoardId(student.userId), student.displayName);
       for (const student of latestWorkbooks?.students ?? []) {
-        if (student.hasWorkbook) boardNames.set(personalWorkbookBoardId(student.studentId), `Персональный лист: ${student.studentName}`);
+        if (student.hasWorkbook) boardNames.set(personalWorkbookBoardId(student.studentId), uk ? `Персональний аркуш: ${student.studentName}` : `Персональный лист: ${student.studentName}`);
       }
       for (const document of documents) {
         if (document.targetType === 'WHITEBOARD' && /^personal-(?:workbook-)?[0-9a-fA-F-]{36}$/.test(document.targetId)) {
-          if (!boardNames.has(document.targetId)) boardNames.set(document.targetId, 'Личная доска ученика');
+          if (!boardNames.has(document.targetId)) boardNames.set(document.targetId, uk ? 'Особиста дошка учня' : 'Личная доска ученика');
         }
       }
       const boards = Array.from(boardNames, ([id, name]) => ({ id, name }));
       const saved: Array<{ id: string; boardId: string; classId: string; name: string }> = [];
       const failures: string[] = [];
       for (const [index, item] of boards.entries()) {
-        notice(`Сохраняем ${item.name} (${index + 1}/${boards.length})…`);
+        notice(uk ? `Зберігаємо ${item.name} (${index + 1}/${boards.length})…` : `Сохраняем ${item.name} (${index + 1}/${boards.length})…`);
         const worksheet = isPersonalWorkbookBoard(item.id);
         let exportDocument: PdfDoc | null = worksheet ? null : sharedArchiveDocument;
         try {
@@ -564,35 +565,39 @@ function RoomBody({
           const pdf = await exportBoardPdf({
             classId, targetType: 'WHITEBOARD', targetId: item.id, pageCount: count, pdfDocument: exportDocument,
           });
-          if (pdf.size < 5 || pdf.size > 25 * 1024 * 1024) throw new Error('PDF пустой или больше 25 МБ');
+          if (pdf.size < 5 || pdf.size > 25 * 1024 * 1024) throw new Error(uk ? 'PDF порожній або більший за 25 МБ' : 'PDF пустой или больше 25 МБ');
           const result = await completedLessonApi.save(eventId, classId, item.id, pdf);
           if (!result?.id || result.classId !== classId || result.boardId !== item.id) {
-            throw new Error('Сервер не подтвердил запись PDF');
+            throw new Error(uk ? 'Сервер не підтвердив запис PDF' : 'Сервер не подтвердил запись PDF');
           }
           saved.push({ id: result.id, classId, boardId: item.id, name: item.name });
         } catch (error) {
-          failures.push(`${item.name}: ${error instanceof Error ? error.message : 'ошибка загрузки'}`);
+          failures.push(`${item.name}: ${error instanceof Error ? error.message : uk ? 'помилка завантаження' : 'ошибка загрузки'}`);
         } finally {
           if (worksheet) exportDocument?.destroy();
         }
       }
-      notice('Проверяем сохранённые PDF на сервере…');
+      notice(uk ? 'Перевіряємо збережені PDF на сервері…' : 'Проверяем сохранённые PDF на сервере…');
       const verified = await completedLessonApi.list(eventId);
       const confirmed = saved.filter(item => verified.some(doc =>
         doc.id === item.id && doc.classId === item.classId && doc.boardId === item.boardId));
       const unconfirmed = saved.filter(item => !confirmed.includes(item));
-      failures.push(...unconfirmed.map(item => `${item.name}: нет подтверждения на сервере`));
+      failures.push(...unconfirmed.map(item => uk ? `${item.name}: немає підтвердження на сервері` : `${item.name}: нет подтверждения на сервере`));
       if (failures.length) {
         fail();
-        notice(`Подтверждено ${confirmed.length} из ${boards.length} PDF. Ошибки: ${failures.join('; ')}. Можно повторить без удаления других файлов.`);
+        notice(uk
+          ? `Підтверджено ${confirmed.length} з ${boards.length} PDF. Помилки: ${failures.join('; ')}. Можна повторити без видалення інших файлів.`
+          : `Подтверждено ${confirmed.length} из ${boards.length} PDF. Ошибки: ${failures.join('; ')}. Можно повторить без удаления других файлов.`);
         return false;
       } else {
-        notice(`PDF сохранены в разделе «Пройденный урок»: ${confirmed.length}.`);
+        notice(uk ? `PDF збережено в розділі «Пройдений урок»: ${confirmed.length}.` : `PDF сохранены в разделе «Пройденный урок»: ${confirmed.length}.`);
         return true;
       }
     } catch (error) {
       fail();
-      notice(`Не удалось подтвердить сохранение: ${error instanceof Error ? error.message : 'ошибка сервера'}. Попробуйте снова, оставаясь в уроке.`);
+      notice(uk
+        ? `Не вдалося підтвердити збереження: ${error instanceof Error ? error.message : 'помилка сервера'}. Спробуйте знову, залишаючись в уроці.`
+        : `Не удалось подтвердить сохранение: ${error instanceof Error ? error.message : 'ошибка сервера'}. Попробуйте снова, оставаясь в уроке.`);
       return false;
     } finally {
       sharedArchiveDocument?.destroy();
@@ -603,12 +608,12 @@ function RoomBody({
     if (archiveFlight.current?.scope === archiveScope) return archiveFlight.current.promise;
     if (!eventId) {
       setArchiveError(true);
-      setArchiveNotice('Нельзя сохранить: доска не связана с календарным уроком.');
+      setArchiveNotice(uk ? 'Неможливо зберегти: дошка не пов’язана з уроком у календарі.' : 'Нельзя сохранить: доска не связана с календарным уроком.');
       return Promise.resolve(false);
     }
     setArchiving(true);
     setArchiveError(false);
-    setArchiveNotice('Подготавливаем документы досок…');
+    setArchiveNotice(uk ? 'Готуємо документи дошок…' : 'Подготавливаем документы досок…');
     const scope = archiveScope;
     const promise = saveBoards(eventId, scope);
     archiveFlight.current = { scope, promise };
@@ -630,7 +635,7 @@ function RoomBody({
       let saved: boolean;
       if (connection.host && eventId) {
         // Ink first: strokes that never reached the server would be lost, so only this may hold the teacher back.
-        if (!currentUserId) throw new Error('Не удалось подтвердить пользователя доски.');
+        if (!currentUserId) throw new Error(uk ? 'Не вдалося підтвердити користувача дошки.' : 'Не удалось подтвердить пользователя доски.');
         await flushClassAnnotations(classId, currentUserId,
           () => mounted.current && currentArchiveScope.current === scope);
         // The lesson closes at once. The board PDFs are then saved in the background
@@ -642,18 +647,22 @@ function RoomBody({
         })();
         saved = true;
       } else {
-        if (!currentUserId) throw new Error('Не удалось подтвердить пользователя доски.');
+        if (!currentUserId) throw new Error(uk ? 'Не вдалося підтвердити користувача дошки.' : 'Не удалось подтвердить пользователя доски.');
         await flushClassAnnotations(classId, currentUserId,
           () => mounted.current && currentArchiveScope.current === scope);
         saved = true;
       }
       if (!mounted.current || currentArchiveScope.current !== scope) return;
       if (saved) await action();
-      else setArchiveNotice(current => `${current ?? 'Документы не сохранены.'} Выход отложен. Повторите сохранение или нажмите кнопку выхода ещё раз.`);
+      else setArchiveNotice(current => uk
+        ? `${current ?? 'Документи не збережено.'} Вихід відкладено. Повторіть збереження або натисніть кнопку виходу ще раз.`
+        : `${current ?? 'Документы не сохранены.'} Выход отложен. Повторите сохранение или нажмите кнопку выхода ещё раз.`);
     } catch (error) {
       if (mounted.current && currentArchiveScope.current === scope) {
         setArchiveError(true);
-        setArchiveNotice(`Выход отложен: ${error instanceof Error ? error.message : 'ошибка сохранения'}. Повторите попытку, оставаясь в уроке.`);
+        setArchiveNotice(uk
+          ? `Вихід відкладено: ${error instanceof Error ? error.message : 'помилка збереження'}. Спробуйте ще раз, залишаючись в уроці.`
+          : `Выход отложен: ${error instanceof Error ? error.message : 'ошибка сохранения'}. Повторите попытку, оставаясь в уроке.`);
       }
     } finally {
       if (exitFlight.current === scope) exitFlight.current = null;
@@ -712,7 +721,7 @@ function RoomBody({
   const fileAction = connection.host ? <>
     <button type="button" role="menuitem" tabIndex={-1} className="board-toolbar__action"
       disabled={materialBusy} onClick={() => materialInput.current?.click()}>
-      <BoardToolbarIcon name="file" />{materialBusy ? 'Загрузка…'
+      <BoardToolbarIcon name="file" />{materialBusy ? (uk ? 'Завантаження…' : 'Загрузка…')
         : language === 'DE' ? 'Gemeinsames Dokument für alle hinzufügen' : language === 'UK' ? 'Додати спільний документ для всіх' : 'Добавить общий документ для всех'}
     </button>
     {personalUploadStudent && <button type="button" role="menuitem" tabIndex={-1} className="board-toolbar__action"
@@ -786,7 +795,7 @@ function RoomBody({
           available={recordingAvailable}
           onChanged={onStateChanged}
         />
-        {transcriptionAutoError && <span role="alert" className="transcription__unavailable">Не удалось автоматически запустить транскрипцию. Запустите её вручную.</span>}
+        {transcriptionAutoError && <span role="alert" className="transcription__unavailable">{uk ? 'Не вдалося автоматично запустити транскрипцію. Запустіть її вручну.' : 'Не удалось автоматически запустить транскрипцию. Запустите её вручную.'}</span>}
         {!lightRoom && transcriptionControls}
         </div>
         <div className="online-class-room__board-controls">
@@ -800,9 +809,9 @@ function RoomBody({
           teacherAction={lightRoom ? undefined : kolinButton}
         />
         {lightRoom && connection.host && kolinButton}
-        <button type="button" className="online-class-room__videos-toggle" aria-expanded={videosOpen} aria-controls="online-class-videos" onClick={() => setVideosOpen((open) => { rememberVideosOpen(!open); return !open; })} title={videosOpen ? 'Скрыть видео участников' : 'Показать видео участников'}>
+        <button type="button" className="online-class-room__videos-toggle" aria-expanded={videosOpen} aria-controls="online-class-videos" onClick={() => setVideosOpen((open) => { rememberVideosOpen(!open); return !open; })} title={videosOpen ? (uk ? 'Сховати відео учасників' : 'Скрыть видео участников') : (uk ? 'Показати відео учасників' : 'Показать видео участников')}>
           {lightRoom ? <><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-            <rect x="3" y="6.5" width="12" height="11" rx="2.5" /><path d="M15 10.5l5.5-3v9l-5.5-3z" /></svg>Видео</> : videosOpen ? 'Видео ›' : '‹ Видео'}
+            <rect x="3" y="6.5" width="12" height="11" rx="2.5" /><path d="M15 10.5l5.5-3v9l-5.5-3z" /></svg>{uk ? 'Відео' : 'Видео'}</> : videosOpen ? (uk ? 'Відео ›' : 'Видео ›') : (uk ? '‹ Відео' : '‹ Видео')}
         </button>
         </div>
       </div>

@@ -227,7 +227,7 @@ export function PostLessonHomeworkDialog({ classId, title, language, onDone }: P
           <h3>{de ? 'Wer bekommt Hausaufgaben?' : uk ? 'Кому задати домашнє завдання?' : 'Кому задать домашку?'}</h3>
           <p className="post-homework-hint">{de ? 'Alle sind vorausgewählt. Entfernen Sie den Haken, um jemanden auszunehmen.' :
             uk ? 'За замовчуванням вибрано всіх учасників. Зніміть позначку з тих, кому не потрібно задавати.' : 'По умолчанию выбраны все участники. Снимите галочку с тех, кому не нужно задавать.'}</p>
-          {recipientsLoading && <p role="status">Загружаем участников…</p>}
+          {recipientsLoading && <p role="status">{uk ? 'Завантажуємо учасників…' : 'Загружаем участников…'}</p>}
           {recipientsError && <p role="alert" className="post-homework-error">
             {de ? 'Teilnehmer konnten nicht geladen werden. Bitte das Fenster erneut öffnen.' :
               uk ? 'Не вдалося перевірити учасників. Закрийте й відкрийте вікно знову.' : 'Не удалось проверить участников. Закройте и откройте окно заново.'}

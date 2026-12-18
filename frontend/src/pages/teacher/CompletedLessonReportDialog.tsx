@@ -152,7 +152,7 @@ export function CompletedLessonReportDialog({ eventId, existingClassId, title, d
     if (!selected || !report || downloading) return;
     setDownloading(true); setActionError('');
     try {
-      const blob = await onlineClassesApi.completedLessonReportPdf(classId, studentId, selected.id, de);
+      const blob = await onlineClassesApi.completedLessonReportPdf(classId, studentId, selected.id, de, uk);
       if (!mounted.current) return;
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a'); a.href = url; a.download = 'Mindcrafti-lesson-report.pdf';

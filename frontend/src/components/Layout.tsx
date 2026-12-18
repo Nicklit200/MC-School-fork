@@ -124,7 +124,7 @@ export function Layout({ children }: { children: ReactNode }) {
             { to: '/admin/trial-lessons', label: language === 'DE' ? 'Probestunden' : language === 'UK' ? 'Пробні уроки' : 'Пробные уроки' },
             { to: '/admin/leads', label: language === 'DE' ? 'Anfragen' : language === 'UK' ? 'Заявки' : 'Заявки' },
             { to: '/admin/site-visits', label: language === 'DE' ? 'Besuche' : language === 'UK' ? 'Спроби відвідувачів' : 'Попытки посетителей' },
-            { to: '/admin/stories', label: 'Шаблоны Stories' },
+            { to: '/admin/stories', label: language === 'UK' ? 'Шаблони Stories' : 'Шаблоны Stories' },
             { to: '/admin/prompts', label: language === 'DE' ? 'Prompts' : language === 'UK' ? 'Промпти школи' : 'Промты школы' },
             { to: '/admin/help', label: language === 'DE' ? 'Hilfe verwalten' : language === 'UK' ? 'База знань' : 'База знаний' },
             { to: '/skills', label: language === 'DE' ? 'Kompetenzen' : language === 'UK' ? 'Навички' : 'Навыки' },
@@ -138,10 +138,10 @@ export function Layout({ children }: { children: ReactNode }) {
       {isImpersonating && (
         <div style={{ background: '#fff3ec', borderBottom: '1px solid #ffd5bd', padding: '10px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <div style={{ fontWeight: 750, color: '#9a3e00' }}>
-            Режим администратора: вы вошли как {impersonation?.userName || user?.fullName}.
+            {language === 'UK' ? 'Режим адміністратора: ви увійшли як ' : 'Режим администратора: вы вошли как '}{impersonation?.userName || user?.fullName}.
           </div>
           <button className="btn" type="button" disabled={returningToAdmin} onClick={() => void returnToAdmin()}>
-            {returningToAdmin ? 'Возвращаемся…' : 'Вернуться в админку'}
+            {returningToAdmin ? (language === 'UK' ? 'Повертаємося…' : 'Возвращаемся…') : (language === 'UK' ? 'Повернутися в адмінку' : 'Вернуться в админку')}
           </button>
         </div>
       )}

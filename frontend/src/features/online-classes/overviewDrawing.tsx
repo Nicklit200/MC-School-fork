@@ -4,6 +4,7 @@ import { DEFAULT_TOOL_SETTINGS, type ToolSettings } from './boardTools';
 import type { InputMode } from './inputPolicy';
 import { useAutoInputMode } from './useAutoInputMode';
 import '../../styles/board-light.css';
+import { useI18n } from '../../i18n/I18nContext';
 import type { EraserMode, Tool } from './WhiteboardCanvas';
 
 /** What one pupil's board in "All students" offers the shared tool island. */
@@ -61,7 +62,10 @@ export function OverviewDrawingProvider({ enabled, children }: { enabled: boolea
 }
 
 /** The tool island above the pupils' boards. */
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
+
 export function OverviewToolbar() {
+  const uk = useIsUkrainian();
   const drawing = useOverviewDrawing();
   if (!drawing) return null;
   const history = drawing.current;
@@ -82,7 +86,7 @@ export function OverviewToolbar() {
       onRedo={() => history?.redo()}
       onClearMine={() => history?.clearMine()}
       colorPopoverClassName="board-toolbar__color-popover--light"
-      ariaLabel="Инструменты для досок всех учеников"
+      ariaLabel={uk ? 'Інструменти для дошок усіх учнів' : 'Инструменты для досок всех учеников'}
     />
   </div>;
 }

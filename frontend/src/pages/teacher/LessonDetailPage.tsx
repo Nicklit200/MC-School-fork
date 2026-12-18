@@ -42,6 +42,9 @@ const NICK_AI_PILOT_TEACHER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
 const NO_CONTEXT_HINT = 'У ученика пока нет плана на месяц, прошлого урока и сданной домашки, поэтому тетрадь не создавалась автоматически и токены не тратились. Загрузите тетрадь вручную или добавьте план на месяц.';
 const SKIPPED_HINT = 'Тетрадь не создавалась для учеников без плана и прошлых уроков, а также для учеников, у которых автогенерация остановлена в обзоре ученика. «Создать сейчас» запускает генерацию вручную.';
 const AUTO_DISABLED_HINT = 'Автогенерация остановлена в обзоре ученика. Включите её там или нажмите «Создать сейчас».';
+const NO_CONTEXT_HINT_UK = 'В учня поки немає плану на місяць, попереднього уроку і зданого домашнього завдання, тому зошит не створювався автоматично і токени не витрачалися. Завантажте зошит вручну або додайте план на місяць.';
+const SKIPPED_HINT_UK = 'Зошит не створювався для учнів без плану і попередніх уроків, а також для учнів, у яких автогенерацію зупинено в огляді учня. «Створити зараз» запускає генерацію вручну.';
+const AUTO_DISABLED_HINT_UK = 'Автогенерацію зупинено в огляді учня. Увімкніть її там або натисніть «Створити зараз».';
 
 function manualTranscript(preparation: LessonPreparation): string {
   // An explicit null means there is no manual transcript. Only older API
@@ -88,6 +91,7 @@ export function LessonDetailPage() {
     setSearchParams(next, { replace: true });
   };
   const { language, t } = useI18n();
+  const uk = language === 'UK';
   const { user } = useAuth();
   const isNickAiPilot = user?.id === NICK_AI_PILOT_TEACHER_ID;
   const [lesson, setLesson] = useState<GroupLesson | null>(null);
@@ -133,7 +137,7 @@ export function LessonDetailPage() {
     let cancelled = false;
     void completedLessonApi.list(eventId)
       .then(items => { if (!cancelled) setCompletedDocuments(items); })
-      .catch(() => { if (!cancelled) setCompletedUploadError('Не удалось получить список сохранённых документов. Обновите страницу.'); });
+      .catch(() => { if (!cancelled) setCompletedUploadError(uk ? 'Не вдалося отримати список збережених документів. Оновіть сторінку.' : 'Не удалось получить список сохранённых документов. Обновите страницу.'); });
     return () => { cancelled = true; };
   }, [eventId]);
 
@@ -261,12 +265,12 @@ export function LessonDetailPage() {
       const result = await aiPilotApi.generateWorkbook(eventId);
       setOwnerWorkbook(result);
       setMessage(result.state === 'QUEUED' || result.state === 'RUNNING'
-        ? 'Сервер Mindcrafti готовит тетрадь и ответы для этого урока. Файлы появятся здесь автоматически.'
+        ? (uk ? 'Сервер Mindcrafti готує зошит і відповіді для цього уроку. Файли з’являться тут автоматично.' : 'Сервер Mindcrafti готовит тетрадь и ответы для этого урока. Файлы появятся здесь автоматически.')
         : result.state === 'ALREADY_ATTACHED'
-          ? 'Материалы уже прикреплены, повторная генерация не нужна.'
-          : result.state === 'NO_CONTEXT' ? NO_CONTEXT_HINT
-          : result.state === 'SKIPPED' || result.state === 'PARTIAL_SKIPPED' ? SKIPPED_HINT
-          : 'Генерация доступна только для предстоящих уроков на сегодня после 09:00.');
+          ? (uk ? 'Матеріали вже прикріплено, повторна генерація не потрібна.' : 'Материалы уже прикреплены, повторная генерация не нужна.')
+          : result.state === 'NO_CONTEXT' ? (uk ? NO_CONTEXT_HINT_UK : NO_CONTEXT_HINT)
+          : result.state === 'SKIPPED' || result.state === 'PARTIAL_SKIPPED' ? (uk ? SKIPPED_HINT_UK : SKIPPED_HINT)
+          : (uk ? 'Генерація доступна лише для майбутніх уроків на сьогодні після 09:00.' : 'Генерация доступна только для предстоящих уроков на сегодня после 09:00.'));
     } catch (e) {
       setError(toErrorMessage(e, t));
     } finally {
@@ -289,14 +293,14 @@ export function LessonDetailPage() {
   const dateText = useMemo(() => {
     if (!lesson) return '';
     if (isNativeLesson(lesson)) {
-      return new Intl.DateTimeFormat('ru-RU', {
+      return new Intl.DateTimeFormat(uk ? 'uk-UA' : 'ru-RU', {
         weekday: 'long', day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin',
-      }).format(new Date(lesson.startsAt)) + ' · ' + lessonDurationLabel(lesson, 'RU');
+      }).format(new Date(lesson.startsAt)) + ' · ' + lessonDurationLabel(lesson, uk ? 'UK' : 'RU');
     }
-    return new Intl.DateTimeFormat('ru-RU', {
+    return new Intl.DateTimeFormat(uk ? 'uk-UA' : 'ru-RU', {
       weekday: 'long', day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin',
     }).format(new Date(lesson.startsAt));
-  }, [lesson]);
+  }, [lesson, uk]);
 
   function applyPreparation(updated: LessonPreparation) {
     setPreparation(updated);
@@ -320,8 +324,8 @@ export function LessonDetailPage() {
         : await aiPilotApi.analyzeTranscript(eventId);
       applyPreparation(updated);
       setMessage(action === 'prepare'
-        ? 'AI подготовил черновик урока по плану месяца. Проверьте и отредактируйте его перед занятием.'
-        : 'AI разобрал транскрипцию и подготовил черновик домашки и направление следующего урока.');
+        ? (uk ? 'AI підготував чернетку уроку за планом на місяць. Перевірте й відредагуйте її перед заняттям.' : 'AI подготовил черновик урока по плану месяца. Проверьте и отредактируйте его перед занятием.')
+        : (uk ? 'AI розібрав транскрипцію і підготував чернетку домашнього завдання та напрям наступного уроку.' : 'AI разобрал транскрипцию и подготовил черновик домашки и направление следующего урока.'));
     } catch (e) {
       setError(toErrorMessage(e, t));
     } finally {
@@ -337,7 +341,7 @@ export function LessonDetailPage() {
     try {
       const updated = await lessonPreparationApi.update(eventId, { coveredMaterial, homeworkNotes, difficulties, lessonPlan, transcriptText });
       setPreparation(updated);
-      setMessage('Информация для урока сохранена.');
+      setMessage(uk ? 'Інформацію для уроку збережено.' : 'Информация для урока сохранена.');
     } catch (e) {
       setError(toErrorMessage(e, t));
     } finally {
@@ -352,11 +356,11 @@ export function LessonDetailPage() {
     setError(null);
     setMessage(null);
     if (!file.name.toLowerCase().endsWith('.pdf')) {
-      setCompletedUploadError('Выберите файл PDF.');
+      setCompletedUploadError(uk ? 'Виберіть файл PDF.' : 'Выберите файл PDF.');
       return;
     }
     if (!file.size || file.size > 25 * 1024 * 1024) {
-      setCompletedUploadError('PDF пустой или больше 25 МБ. Выберите файл размером до 25 МБ.');
+      setCompletedUploadError(uk ? 'PDF порожній або більший за 25 МБ. Виберіть файл розміром до 25 МБ.' : 'PDF пустой или больше 25 МБ. Выберите файл размером до 25 МБ.');
       return;
     }
     setUploadingCompleted(true);
@@ -364,12 +368,12 @@ export function LessonDetailPage() {
       const uploaded = await completedLessonApi.uploadManual(eventId, file);
       const verified = await completedLessonApi.list(eventId);
       const present = verified.some(item => item.id === uploaded.id && item.boardId === 'manual-shared');
-      if (!present) throw new Error('Сервер не подтвердил сохранение PDF. Пожалуйста, повторите попытку.');
+      if (!present) throw new Error(uk ? 'Сервер не підтвердив збереження PDF. Будь ласка, спробуйте ще раз.' : 'Сервер не подтвердил сохранение PDF. Пожалуйста, повторите попытку.');
       setCompletedDocuments(verified);
-      setCompletedUploadSuccess(`Файл «${uploaded.filename}» сохранён в пройденном уроке.`);
+      setCompletedUploadSuccess(uk ? `Файл «${uploaded.filename}» збережено в пройденому уроці.` : `Файл «${uploaded.filename}» сохранён в пройденном уроке.`);
     } catch (e) {
       const detail = toErrorMessage(e, t);
-      setCompletedUploadError(`Не удалось загрузить PDF: ${detail}`);
+      setCompletedUploadError(uk ? `Не вдалося завантажити PDF: ${detail}` : `Не удалось загрузить PDF: ${detail}`);
     } finally {
       setUploadingCompleted(false);
     }
@@ -377,7 +381,7 @@ export function LessonDetailPage() {
 
   async function uploadPdf(kind: MaterialKind, file: File) {
     if (!file.name.toLowerCase().endsWith('.pdf')) {
-      setError('Нужен PDF-файл.');
+      setError(uk ? 'Потрібен PDF-файл.' : 'Нужен PDF-файл.');
       return;
     }
     if (kind === 'workbook' && uploadingWorkbook) return;
@@ -399,10 +403,10 @@ export function LessonDetailPage() {
       if (kind === 'answers') setAnswersUrl(await lessonPreparationApi.answersUrl(eventId));
       if (kind === 'transcript') setTranscriptUrl(await lessonPreparationApi.transcriptUrl(eventId));
       setMessage(kind === 'workbook'
-        ? 'Рабочая тетрадь обновлена.'
+        ? (uk ? 'Робочий зошит оновлено.' : 'Рабочая тетрадь обновлена.')
         : kind === 'answers'
-          ? 'Ответы для учителя обновлены.'
-          : 'PDF транскрипции сохранён в уроке.');
+          ? (uk ? 'Відповіді для вчителя оновлено.' : 'Ответы для учителя обновлены.')
+          : (uk ? 'PDF транскрипції збережено в уроці.' : 'PDF транскрипции сохранён в уроке.'));
     } catch (e) {
       setError(toErrorMessage(e, t));
     } finally {
@@ -419,7 +423,7 @@ export function LessonDetailPage() {
     setMessage(null);
     try {
       await lessonPreparationApi.archiveToDrive(eventId);
-      setMessage('PDF сохранены в Google Drive. Копии в Mindcrafti остаются основными.');
+      setMessage(uk ? 'PDF збережено в Google Drive. Копії в Mindcrafti залишаються основними.' : 'PDF сохранены в Google Drive. Копии в Mindcrafti остаются основными.');
     } catch (e) {
       setError(toErrorMessage(e, t));
     } finally {
@@ -455,7 +459,7 @@ export function LessonDetailPage() {
       } catch {
         // Clipboard can be unavailable; opening ChatGPT and downloading the file still works.
       }
-      setMessage('PDF скачан, ChatGPT открыт, инструкция для редактирования скопирована.');
+      setMessage(uk ? 'PDF завантажено, ChatGPT відкрито, інструкцію для редагування скопійовано.' : 'PDF скачан, ChatGPT открыт, инструкция для редактирования скопирована.');
     } catch (e) {
       if (chatTab) chatTab.close();
       setError(toErrorMessage(e, t));
@@ -473,50 +477,50 @@ export function LessonDetailPage() {
   return (
     <div style={{ maxWidth: 1320, margin: '0 auto' }}>
       {previewKind && (
-        <section role="dialog" aria-modal="true" aria-label="Просмотр рабочей тетради"
+        <section role="dialog" aria-modal="true" aria-label={uk ? 'Перегляд робочого зошита' : 'Просмотр рабочей тетради'}
           style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'var(--teacher-surface, #fff)', display: 'flex', flexDirection: 'column', padding: 'max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom))', gap: 12 }}>
           <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, justifyContent: 'space-between' }}>
             <div>
               <div style={{ fontSize: 12, color: 'var(--muted-text, #65758b)' }}>{lesson?.studentName ?? lesson?.groupName ?? 'Урок'}</div>
-              <strong>{previewKind === 'workbook' ? 'Рабочая тетрадь' : 'Ответы для учителя'}</strong>
+              <strong>{previewKind === 'workbook' ? (uk ? 'Робочий зошит' : 'Рабочая тетрадь') : (uk ? 'Відповіді для вчителя' : 'Ответы для учителя')}</strong>
             </div>
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
               {previewKind === 'workbook' && preparation?.hasAnswers &&
-                <button type="button" className="btn btn--secondary" onClick={() => selectPreview('answers')}>Ответы для учителя</button>}
+                <button type="button" className="btn btn--secondary" onClick={() => selectPreview('answers')}>{uk ? 'Відповіді для вчителя' : 'Ответы для учителя'}</button>}
               {previewKind === 'answers' && preparation?.hasWorkbook &&
-                <button type="button" className="btn btn--secondary" onClick={() => selectPreview('workbook')}>Рабочая тетрадь</button>}
+                <button type="button" className="btn btn--secondary" onClick={() => selectPreview('workbook')}>{uk ? 'Робочий зошит' : 'Рабочая тетрадь'}</button>}
               {previewUrl &&
-                <a className="btn btn--secondary" href={previewUrl} download={previewFilename || (previewKind === 'workbook' ? 'Arbeitsblatt.pdf' : 'Lehrerloesungen.pdf')}>Скачать PDF</a>}
-              <button type="button" className="btn" onClick={closePreview}>Вернуться к уроку</button>
+                <a className="btn btn--secondary" href={previewUrl} download={previewFilename || (previewKind === 'workbook' ? 'Arbeitsblatt.pdf' : 'Lehrerloesungen.pdf')}>{uk ? 'Завантажити PDF' : 'Скачать PDF'}</a>}
+              <button type="button" className="btn" onClick={closePreview}>{uk ? 'Повернутися до уроку' : 'Вернуться к уроку'}</button>
             </div>
           </header>
           {previewUrl ? (
-            <iframe title={previewKind === 'workbook' ? 'PDF рабочей тетради' : 'PDF ответов учителя'}
+            <iframe title={previewKind === 'workbook' ? (uk ? 'PDF робочого зошита' : 'PDF рабочей тетради') : (uk ? 'PDF відповідей учителя' : 'PDF ответов учителя')}
               src={previewUrl} style={{ flex: 1, width: '100%', minHeight: 0, border: '1px solid var(--border, #ddd)', borderRadius: 10 }} />
           ) : (
             <div role="status" style={{ display: 'grid', placeItems: 'center', flex: 1, textAlign: 'center', padding: 24 }}>
               {previewAttached
-                ? 'Не удалось автоматически открыть PDF. Вернитесь к уроку и попробуйте открыть документ ещё раз.'
-                : 'Тетрадь ещё не прикреплена к этому уроку. Когда генерация завершится, документ появится здесь.'}
+                ? (uk ? 'Не вдалося автоматично відкрити PDF. Поверніться до уроку і спробуйте відкрити документ ще раз.' : 'Не удалось автоматически открыть PDF. Вернитесь к уроку и попробуйте открыть документ ещё раз.')
+                : (uk ? 'Зошит ще не прикріплено до цього уроку. Коли генерація завершиться, документ з’явиться тут.' : 'Тетрадь ещё не прикреплена к этому уроку. Когда генерация завершится, документ появится здесь.')}
             </div>
           )}
         </section>
       )}
       <div className="lesson-detail-header">
         <div>
-          <Link to="/teacher/lessons" className="muted">← Назад к расписанию</Link>
+          <Link to="/teacher/lessons" className="muted">{uk ? '← Назад до розкладу' : '← Назад к расписанию'}</Link>
           <h1 style={{ margin: '10px 0 4px' }}>{lesson?.title ?? 'Урок'}</h1>
-          <div className="muted">{dateText || 'Событие Google Calendar'}</div>
+          <div className="muted">{dateText || (uk ? 'Подія Google Calendar' : 'Событие Google Calendar')}</div>
           {(lesson?.groupName || lesson?.studentName) && (
             <div style={{ marginTop: 8, fontWeight: 800, color: 'var(--teacher-selected-text, #d94f00)' }}>
-              {lesson?.groupName ? `Группа: ${lesson.groupName}` : `Ученик: ${lesson?.studentName}`}
+              {lesson?.groupName ? `${uk ? 'Група' : 'Группа'}: ${lesson.groupName}` : `${uk ? 'Учень' : 'Ученик'}: ${lesson?.studentName}`}
             </div>
           )}
         </div>
         <div className="lesson-detail-actions">
           {(preparation?.hasWorkbook || preparation?.hasAnswers) && (
             <button className="btn btn--ghost" type="button" onClick={() => void archiveToDrive()} disabled={archivingDrive}>
-              {archivingDrive ? 'Сохраняем в Drive…' : 'Сохранить в Google Drive'}
+              {archivingDrive ? (uk ? 'Зберігаємо в Drive…' : 'Сохраняем в Drive…') : (uk ? 'Зберегти в Google Drive' : 'Сохранить в Google Drive')}
             </button>
           )}
           {lesson?.calendarUrl && <a className="btn btn--ghost" href={lesson.calendarUrl} target="_blank" rel="noreferrer">Google Calendar</a>}
@@ -539,7 +543,7 @@ export function LessonDetailPage() {
           {/* Retain the configured standalone board for lessons that do not use the video classroom. */}
           {user?.role === 'TEACHER' && lesson && import.meta.env.VITE_MINDCRAFTI_ONLINE_ENABLED === 'true' && !modernClassroomEnabled && (
             <Link className="btn btn--secondary" to={`/lesson-board/${encodeURIComponent(eventId)}`}>
-              Mindcrafti доска (тест)
+              {uk ? 'Mindcrafti дошка (тест)' : 'Mindcrafti доска (тест)'}
             </Link>
           )}
         </div>
@@ -555,14 +559,14 @@ export function LessonDetailPage() {
         <section className="panel" style={{ padding: 18, margin: '0 0 18px', border: '1px solid var(--teacher-selected-border, #f0c7ad)', background: 'var(--teacher-selected, #fffaf7)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap' }}>
             <div>
-              <p style={{ margin: 0, fontSize: 12, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--teacher-selected-text, #d94f00)' }}>AI пилот Николая</p>
-              <h2 style={{ margin: '5px 0 4px' }}>Автоподготовка урока</h2>
+              <p style={{ margin: 0, fontSize: 12, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--teacher-selected-text, #d94f00)' }}>{uk ? 'AI-пілот Миколи' : 'AI пилот Николая'}</p>
+              <h2 style={{ margin: '5px 0 4px' }}>{uk ? 'Автопідготовка уроку' : 'Автоподготовка урока'}</h2>
               <div className="muted" style={{ fontSize: 13, maxWidth: 760 }}>
-                Доступно только вашему аккаунту. AI использует план на месяц, школьный промт, прошлый урок и сохранённую транскрипцию. Ничего ученикам автоматически не отправляется.
+                {uk ? 'Доступно лише вашому акаунту. AI використовує план на місяць, шкільний промт, попередній урок і збережену транскрипцію. Учням нічого автоматично не надсилається.' : 'Доступно только вашему аккаунту. AI использует план на месяц, школьный промт, прошлый урок и сохранённую транскрипцию. Ничего ученикам автоматически не отправляется.'}
               </div>
             </div>
             <span className={aiConfigured ? 'pill pill--learned' : 'pill'}>
-              {aiConfigured === null ? 'проверяем API' : aiConfigured ? `API готов · ${aiModel}` : 'API ещё не подключён'}
+              {aiConfigured === null ? (uk ? 'перевіряємо API' : 'проверяем API') : aiConfigured ? (uk ? `API готовий · ${aiModel}` : `API готов · ${aiModel}`) : (uk ? 'API ще не підключено' : 'API ещё не подключён')}
             </span>
           </div>
           <div className="row" style={{ gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
@@ -572,7 +576,7 @@ export function LessonDetailPage() {
               disabled={!aiConfigured || aiRunning !== null}
               onClick={() => void runAiPilot('prepare')}
             >
-              {aiRunning === 'prepare' ? 'AI готовит урок…' : 'AI подготовить урок'}
+              {aiRunning === 'prepare' ? (uk ? 'AI готує урок…' : 'AI готовит урок…') : (uk ? 'AI: підготувати урок' : 'AI подготовить урок')}
             </button>
             <button
               className="btn btn--secondary"
@@ -580,12 +584,12 @@ export function LessonDetailPage() {
               disabled={!aiConfigured || aiRunning !== null || (!preparation?.hasTranscript && !transcriptText.trim())}
               onClick={() => void runAiPilot('analyze')}
             >
-              {aiRunning === 'analyze' ? 'AI разбирает урок…' : 'AI разобрать транскрипцию и сделать домашку'}
+              {aiRunning === 'analyze' ? (uk ? 'AI розбирає урок…' : 'AI разбирает урок…') : (uk ? 'AI: розібрати транскрипцію і зробити домашнє завдання' : 'AI разобрать транскрипцию и сделать домашку')}
             </button>
           </div>
           {aiConfigured === false && (
             <div className="muted" style={{ marginTop: 10, fontSize: 12 }}>
-              Код пилота уже подключён. Для запуска осталось добавить OPENAI_API_KEY в backend Railway.
+              {uk ? 'Код пілота вже підключено. Для запуску залишилося додати OPENAI_API_KEY у backend Railway.' : 'Код пилота уже подключён. Для запуска осталось добавить OPENAI_API_KEY в backend Railway.'}
             </div>
           )}
         </section>
@@ -593,11 +597,11 @@ export function LessonDetailPage() {
 
       {isNickAiPilot && (
         <section className="panel" style={{ marginBottom: 16, padding: 18 }}>
-          <h2 style={{ margin: '0 0 8px' }}>Рабочая тетрадь на сегодня</h2>
+          <h2 style={{ margin: '0 0 8px' }}>{uk ? 'Робочий зошит на сьогодні' : 'Рабочая тетрадь на сегодня'}</h2>
           <p className="muted" style={{ fontSize: 13 }}>
-            После 09:00 по Берлину сервер готовит PDF и ответы автоматически,
-            если этот урок назначен на сегодня. Поздняя запись на сегодня
-            запускается сразу после создания. Другие даты не затрагиваются.
+            {uk
+              ? 'Після 09:00 за Берліном сервер готує PDF і відповіді автоматично, якщо цей урок призначено на сьогодні. Пізній запис на сьогодні запускається одразу після створення. Інші дати не зачіпаються.'
+              : 'После 09:00 по Берлину сервер готовит PDF и ответы автоматически, если этот урок назначен на сегодня. Поздняя запись на сегодня запускается сразу после создания. Другие даты не затрагиваются.'}
           </p>
           <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
             <button type="button" className="btn" onClick={() => void generateOwnerWorkbook()}
@@ -607,34 +611,34 @@ export function LessonDetailPage() {
                 || ownerWorkbook?.state === 'SUCCEEDED'
                 || !lesson || schoolDateKey(new Date(lesson.startsAt)) !== schoolDateKey(new Date())
                 || new Date(lesson.startsAt).getTime() <= Date.now()}>
-              {ownerWorkbookStarting ? 'Запускаем…'
+              {ownerWorkbookStarting ? (uk ? 'Запускаємо…' : 'Запускаем…')
                 : ownerWorkbook?.state === 'QUEUED' || ownerWorkbook?.state === 'RUNNING'
-                  ? 'Создаётся на сервере…' : 'Создать сейчас'}
+                  ? (uk ? 'Створюється на сервері…' : 'Создаётся на сервере…') : (uk ? 'Створити зараз' : 'Создать сейчас')}
             </button>
             <span role="status" className="muted" style={{ fontSize: 13 }}>
-              {ownerWorkbook?.state === 'SUCCEEDED' ? 'Тетрадь и ответы прикреплены'
-                : ownerWorkbook?.state === 'FAILED' ? 'Ошибка генерации. Можно повторить.'
-                : ownerWorkbook?.state === 'QUEUED' ? 'В очереди'
-                : ownerWorkbook?.state === 'RUNNING' ? 'Генерируется PDF'
-                : ownerWorkbook?.state === 'NO_CONTEXT' ? 'Не создавалась: нет контекста'
-                : ownerWorkbook?.state === 'AUTO_DISABLED' ? 'Автогенерация остановлена'
-                : ownerWorkbook?.state === 'SKIPPED' ? 'Не создавалась'
-                : ownerWorkbook?.state === 'PARTIAL_SKIPPED' ? 'Готово, кроме пропущенных учеников'
-                : preparation?.hasWorkbook || preparation?.hasAnswers ? 'Материалы уже прикреплены'
-                : ownerWorkbook?.enabled ? 'Ожидает генерации'
-                : 'Пилот пока выключен'}
+              {ownerWorkbook?.state === 'SUCCEEDED' ? (uk ? 'Зошит і відповіді прикріплено' : 'Тетрадь и ответы прикреплены')
+                : ownerWorkbook?.state === 'FAILED' ? (uk ? 'Помилка генерації. Можна повторити.' : 'Ошибка генерации. Можно повторить.')
+                : ownerWorkbook?.state === 'QUEUED' ? (uk ? 'У черзі' : 'В очереди')
+                : ownerWorkbook?.state === 'RUNNING' ? (uk ? 'Генерується PDF' : 'Генерируется PDF')
+                : ownerWorkbook?.state === 'NO_CONTEXT' ? (uk ? 'Не створювався: немає контексту' : 'Не создавалась: нет контекста')
+                : ownerWorkbook?.state === 'AUTO_DISABLED' ? (uk ? 'Автогенерацію зупинено' : 'Автогенерация остановлена')
+                : ownerWorkbook?.state === 'SKIPPED' ? (uk ? 'Не створювався' : 'Не создавалась')
+                : ownerWorkbook?.state === 'PARTIAL_SKIPPED' ? (uk ? 'Готово, крім пропущених учнів' : 'Готово, кроме пропущенных учеников')
+                : preparation?.hasWorkbook || preparation?.hasAnswers ? (uk ? 'Матеріали вже прикріплено' : 'Материалы уже прикреплены')
+                : ownerWorkbook?.enabled ? (uk ? 'Очікує генерації' : 'Ожидает генерации')
+                : (uk ? 'Пілот поки вимкнено' : 'Пилот пока выключен')}
             </span>
           </div>
           {(ownerWorkbook?.state === 'NO_CONTEXT' || ownerWorkbook?.state === 'AUTO_DISABLED'
             || ownerWorkbook?.state === 'SKIPPED' || ownerWorkbook?.state === 'PARTIAL_SKIPPED') && (
             <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-              {ownerWorkbook.state === 'NO_CONTEXT' ? NO_CONTEXT_HINT
-                : ownerWorkbook.state === 'AUTO_DISABLED' ? AUTO_DISABLED_HINT : SKIPPED_HINT}
+              {ownerWorkbook.state === 'NO_CONTEXT' ? (uk ? NO_CONTEXT_HINT_UK : NO_CONTEXT_HINT)
+                : ownerWorkbook.state === 'AUTO_DISABLED' ? (uk ? AUTO_DISABLED_HINT_UK : AUTO_DISABLED_HINT) : (uk ? SKIPPED_HINT_UK : SKIPPED_HINT)}
             </p>
           )}
           {ownerWorkbook?.state === 'FAILED' && (
             <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-              Нажмите «Создать сейчас», чтобы повторить попытку без дубликатов.
+              {uk ? 'Натисніть «Створити зараз», щоб повторити спробу без дублікатів.' : 'Нажмите «Создать сейчас», чтобы повторить попытку без дубликатов.'}
             </p>
           )}
         </section>
@@ -655,34 +659,34 @@ export function LessonDetailPage() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 14, marginBottom: 18 }}>
         <MaterialPanel
-          title="Рабочая тетрадь"
-          subtitle="Материал, который используется на уроке"
+          title={uk ? 'Робочий зошит' : 'Рабочая тетрадь'}
+          subtitle={uk ? 'Матеріал, який використовується на уроці' : 'Материал, который используется на уроке'}
           filename={preparation?.workbookFilename}
           url={workbookUrl}
-          emptyText="Рабочая тетрадь ещё не добавлена"
+          emptyText={uk ? 'Робочий зошит ще не додано' : 'Рабочая тетрадь ещё не добавлена'}
           uploading={uploadingWorkbook}
           editingInChatGpt={openingChatGpt === 'workbook'}
           onUpload={(file) => void uploadPdf('workbook', file)}
           onEditInChatGpt={() => void editPdfInChatGpt('workbook', workbookUrl, preparation?.workbookFilename)}
         />
         <MaterialPanel
-          title="Ответы для учителя"
-          subtitle="Решения и подсказки, которые видит только учитель"
+          title={uk ? 'Відповіді для вчителя' : 'Ответы для учителя'}
+          subtitle={uk ? 'Розв’язки та підказки, які бачить лише вчитель' : 'Решения и подсказки, которые видит только учитель'}
           filename={preparation?.answersFilename}
           url={answersUrl}
-          emptyText="Ответы ещё не добавлены"
+          emptyText={uk ? 'Відповіді ще не додано' : 'Ответы ещё не добавлены'}
           uploading={uploadingAnswers}
           editingInChatGpt={openingChatGpt === 'answers'}
           onUpload={(file) => void uploadPdf('answers', file)}
           onEditInChatGpt={() => void editPdfInChatGpt('answers', answersUrl, preparation?.answersFilename)}
         />
         <MaterialPanel
-          title="Транскрипция урока"
-          subtitle="Текст и PDF транскрипции этого урока"
+          title={uk ? 'Транскрипція уроку' : 'Транскрипция урока'}
+          subtitle={uk ? 'Текст і PDF транскрипції цього уроку' : 'Текст и PDF транскрипции этого урока'}
           filename={preparation?.transcriptFilename}
           url={transcriptUrl}
           automaticTranscriptFile={automaticTranscriptFile}
-          emptyText="PDF транскрипции ещё не добавлен"
+          emptyText={uk ? 'PDF транскрипції ще не додано' : 'PDF транскрипции ещё не добавлен'}
           uploading={uploadingTranscript}
           editingInChatGpt={openingChatGpt === 'transcript'}
           onUpload={(file) => void uploadPdf('transcript', file)}
@@ -692,9 +696,9 @@ export function LessonDetailPage() {
           <div style={{display:'flex',gap:12,alignItems:'flex-start',justifyContent:'space-between'}}>
             <div style={{display:'flex',gap:12,alignItems:'center'}}>
               <span style={{background:'#fff7ed',borderRadius:12,padding:'14px 9px',fontSize:22}}>PDF</span>
-              <div><h2 style={{margin:0}}>Пройденный урок</h2><div className="muted" style={{fontSize:13,marginTop:4}}>Документы с записями общей доски и каждого ученика</div></div>
+              <div><h2 style={{margin:0}}>{uk ? 'Пройдений урок' : 'Пройденный урок'}</h2><div className="muted" style={{fontSize:13,marginTop:4}}>{uk ? 'Документи із записами спільної дошки та кожного учня' : 'Документы с записями общей доски и каждого ученика'}</div></div>
             </div>
-            <span style={{color:completedDocuments.length?'#138a48':'#778399',fontWeight:700,fontSize:12}}>{completedDocuments.length?'ГОТОВО':'НЕТ ФАЙЛОВ'}</span>
+            <span style={{color:completedDocuments.length?'#138a48':'#778399',fontWeight:700,fontSize:12}}>{completedDocuments.length?'ГОТОВО':(uk ? 'НЕМАЄ ФАЙЛІВ' : 'НЕТ ФАЙЛОВ')}</span>
           </div>
           {(() => {
             const boardId = 'manual-shared';
@@ -703,13 +707,13 @@ export function LessonDetailPage() {
               ?? completedDocuments.find(doc=>doc.boardId==='imported-workbook')
               ?? completedDocuments[0];
             return <div style={{border:'1px solid #e5e7eb',borderRadius:16,padding:16,marginBottom:12}}>
-              <strong style={{overflowWrap:'anywhere'}}>{item?.filename ?? 'PDF ещё не загружен'}</strong>
-              <div className="muted" style={{fontSize:13,marginTop:6}}>{item ? (item.boardId === 'board-1' ? 'Автоматически сохранённая общая доска. Открывается отдельно.' : 'Открывается отдельно — страница урока остаётся на месте.') : 'Загрузи PDF с результатами урока.'}</div>
-              {item && <button type="button" className="btn" style={{width:'100%',marginTop:12}} onClick={()=>void completedLessonApi.open(eventId,item.id)}>Открыть PDF ↗</button>}
+              <strong style={{overflowWrap:'anywhere'}}>{item?.filename ?? (uk ? 'PDF ще не завантажено' : 'PDF ещё не загружен')}</strong>
+              <div className="muted" style={{fontSize:13,marginTop:6}}>{item ? (item.boardId === 'board-1' ? (uk ? 'Автоматично збережена спільна дошка. Відкривається окремо.' : 'Автоматически сохранённая общая доска. Открывается отдельно.') : (uk ? 'Відкривається окремо, сторінка уроку залишається на місці.' : 'Открывается отдельно — страница урока остаётся на месте.')) : (uk ? 'Завантаж PDF із результатами уроку.' : 'Загрузи PDF с результатами урока.')}</div>
+              {item && <button type="button" className="btn" style={{width:'100%',marginTop:12}} onClick={()=>void completedLessonApi.open(eventId,item.id)}>{uk ? 'Відкрити PDF ↗' : 'Открыть PDF ↗'}</button>}
             </div>;
           })()}
           <label className="btn btn--secondary" style={{display:'inline-flex',cursor:uploadingCompleted?'wait':'pointer'}}>
-            {uploadingCompleted?'Загружаем…':completedDocuments.some(doc=>doc.boardId==='manual-shared')?'Заменить PDF':'Загрузить PDF'}
+            {uploadingCompleted?(uk ? 'Завантажуємо…' : 'Загружаем…'):completedDocuments.some(doc=>doc.boardId==='manual-shared')?(uk ? 'Замінити PDF' : 'Заменить PDF'):(uk ? 'Завантажити PDF' : 'Загрузить PDF')}
             <input type="file" accept=".pdf,application/pdf" disabled={uploadingCompleted} style={{display:'none'}} onChange={e=>{const file=e.target.files?.[0];if(file)void uploadCompletedPdf(file);e.currentTarget.value='';}}/>
           </label>
           {completedUploadError && <p role="alert" style={{color:'#b91c1c',marginTop:10,fontSize:13}}>{completedUploadError}</p>}
@@ -718,40 +722,40 @@ export function LessonDetailPage() {
       </div>
 
       <section className="panel" style={{padding:20,marginBottom:18}}>
-        <h2 style={{marginTop:0}}>Пройденный урок</h2>
-        <p className="muted">Архив общих и личных досок со всеми страницами и записями. Оригинальная рабочая тетрадь не меняется.</p>
-        {completedDocuments.length === 0 ? <p className="muted">PDF досок появятся здесь после выхода учителя или завершения урока. Во время занятия можно нажать «Сохранить документы урока».</p> :
+        <h2 style={{marginTop:0}}>{uk ? 'Пройдений урок' : 'Пройденный урок'}</h2>
+        <p className="muted">{uk ? 'Архів спільних і особистих дошок з усіма сторінками та записами. Оригінальний робочий зошит не змінюється.' : 'Архив общих и личных досок со всеми страницами и записями. Оригинальная рабочая тетрадь не меняется.'}</p>
+        {completedDocuments.length === 0 ? <p className="muted">{uk ? 'PDF дошок з’являться тут після виходу вчителя або завершення уроку. Під час заняття можна натиснути «Зберегти документи уроку».' : 'PDF досок появятся здесь после выхода учителя или завершения урока. Во время занятия можно нажать «Сохранить документы урока».'}</p> :
           <div className="stack" style={{gap:8}}>{completedDocuments.map(item => (
             <div key={item.id} style={{display:'flex',gap:12,alignItems:'center',justifyContent:'space-between',flexWrap:'wrap'}}>
-              <strong>{item.boardId === 'board-1' || item.boardId === 'manual-shared' ? 'Общая доска' : item.boardId === 'imported-workbook' ? 'Материал урока' : item.boardId.startsWith('personal-workbook-') ? 'Персональный лист' : 'Личная доска ученика'} · {item.filename}</strong>
-              <button type="button" className="btn btn--secondary" onClick={() => void completedLessonApi.open(eventId!, item.id)}>Открыть PDF</button>
+              <strong>{item.boardId === 'board-1' || item.boardId === 'manual-shared' ? (uk ? 'Спільна дошка' : 'Общая доска') : item.boardId === 'imported-workbook' ? (uk ? 'Матеріал уроку' : 'Материал урока') : item.boardId.startsWith('personal-workbook-') ? (uk ? 'Персональний аркуш' : 'Персональный лист') : (uk ? 'Особиста дошка учня' : 'Личная доска ученика')} · {item.filename}</strong>
+              <button type="button" className="btn btn--secondary" onClick={() => void completedLessonApi.open(eventId!, item.id)}>{uk ? 'Відкрити PDF' : 'Открыть PDF'}</button>
             </div>
           ))}</div>}
-        <button type="button" className="btn btn--secondary" style={{marginTop:12}} onClick={() => { if(eventId) void completedLessonApi.list(eventId).then(setCompletedDocuments).catch(e => setCompletedUploadError(toErrorMessage(e, t))); }}>Обновить список документов</button>
+        <button type="button" className="btn btn--secondary" style={{marginTop:12}} onClick={() => { if(eventId) void completedLessonApi.list(eventId).then(setCompletedDocuments).catch(e => setCompletedUploadError(toErrorMessage(e, t))); }}>{uk ? 'Оновити список документів' : 'Обновить список документов'}</button>
       </section>
 
       <div className="stack" style={{ gap: 14 }}>
         <section className="panel" style={{ padding: 20, margin: 0 }}>
-          <h2 style={{ margin: '0 0 8px' }}><label htmlFor="lesson-covered-material">Пройденный материал</label></h2>
-          <p className="muted" style={{ margin: '0 0 12px', fontSize: 13 }}>Что разобрали на занятии и к чему вернуться в следующий раз</p>
+          <h2 style={{ margin: '0 0 8px' }}><label htmlFor="lesson-covered-material">{uk ? 'Пройдений матеріал' : 'Пройденный материал'}</label></h2>
+          <p className="muted" style={{ margin: '0 0 12px', fontSize: 13 }}>{uk ? 'Що розібрали на занятті і до чого повернутися наступного разу' : 'Что разобрали на занятии и к чему вернуться в следующий раз'}</p>
           <textarea id="lesson-covered-material" className="input" rows={5} maxLength={100000}
             value={coveredMaterial} onChange={event => setCoveredMaterial(event.target.value)}
-            placeholder="Темы, задания и результаты урока" style={{ width: '100%', resize: 'vertical' }} />
+            placeholder={uk ? 'Теми, завдання та результати уроку' : 'Темы, задания и результаты урока'} style={{ width: '100%', resize: 'vertical' }} />
         </section>
         <section className="panel" style={{ padding: 20, margin: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
             <div>
-              <h2 style={{ margin: 0 }}>Домашняя работа</h2>
-              <div className="muted" style={{ marginTop: 4, fontSize: 13 }}>Что было сделано перед уроком и что требует внимания</div>
+              <h2 style={{ margin: 0 }}>{uk ? 'Домашня робота' : 'Домашняя работа'}</h2>
+              <div className="muted" style={{ marginTop: 4, fontSize: 13 }}>{uk ? 'Що було зроблено перед уроком і що потребує уваги' : 'Что было сделано перед уроком и что требует внимания'}</div>
             </div>
           </div>
 
           {homeworkSummary ? (
             <>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(90px, 1fr))', gap: 10, marginTop: 16 }}>
-                <Stat value={homeworkSummary.assigned} label="выдано" />
-                <Stat value={homeworkSummary.submitted} label="сдано" />
-                <Stat value={homeworkSummary.open} label="не сдано" />
+                <Stat value={homeworkSummary.assigned} label={uk ? 'видано' : 'выдано'} />
+                <Stat value={homeworkSummary.submitted} label={uk ? 'здано' : 'сдано'} />
+                <Stat value={homeworkSummary.open} label={uk ? 'не здано' : 'не сдано'} />
               </div>
               {homeworkSummary.students.length > 1 && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 8, marginTop: 12 }}>
@@ -761,13 +765,13 @@ export function LessonDetailPage() {
                         <strong>{student.name}</strong>
                         <span style={{ fontWeight: 800 }}>{student.submitted} / {student.assigned}</span>
                       </div>
-                      <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>сдано за последние задания</div>
+                      <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>{uk ? 'здано за останні завдання' : 'сдано за последние задания'}</div>
                     </div>
                   ))}
                 </div>
               )}
             </>
-          ) : <div className="muted" style={{ marginTop: 14 }}>Нет привязанного ученика или группы.</div>}
+          ) : <div className="muted" style={{ marginTop: 14 }}>{uk ? 'Немає прив’язаного учня або групи.' : 'Нет привязанного ученика или группы.'}</div>}
 
           {lessonHomeworks.length > 0 && (
             <div style={{ marginTop: 16, display: 'grid', gap: 8 }}>
@@ -780,11 +784,11 @@ export function LessonDetailPage() {
                   <div>
                     <strong>{studentName}</strong>
                     <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>
-                      {homework.worksheetFilename ?? 'PDF-домашка'} · {formatHomeworkDate(homework.startDate)}
+                      {homework.worksheetFilename ?? (uk ? 'PDF-домашнє завдання' : 'PDF-домашка')} · {formatHomeworkDate(homework.startDate, uk)}
                     </div>
                   </div>
                   <span className={`pill ${homework.submitted ? 'pill--learned' : 'pill--pending'}`}>
-                    {homework.submitted ? 'сдано' : 'не сдано'}
+                    {homework.submitted ? (uk ? 'здано' : 'сдано') : (uk ? 'не здано' : 'не сдано')}
                   </span>
                 </Link>
               ))}
@@ -797,7 +801,7 @@ export function LessonDetailPage() {
               value={homeworkNotes}
               students={lessonStudents}
               onChange={setHomeworkNotes}
-              placeholder="Например: ## Мелисса — что сдала, где ошиблась; ## София — что сдала; ## Общее — что проверить."
+              placeholder={uk ? 'Наприклад: ## Мелісса: що здала, де помилилася; ## Софія: що здала; ## Загальне: що перевірити.' : 'Например: ## Мелисса — что сдала, где ошиблась; ## София — что сдала; ## Общее — что проверить.'}
               rows={6}
             />
           </div>
@@ -805,8 +809,8 @@ export function LessonDetailPage() {
 
         <section className="panel" style={{ padding: 20, margin: 0 }}>
           <div>
-            <h2 style={{ margin: 0 }}>Проблемы и сложности</h2>
-            <div className="muted" style={{ marginTop: 4, fontSize: 13 }}>Отдельно по каждому ученику — что не понял, где ошибается и что проверить</div>
+            <h2 style={{ margin: 0 }}>{uk ? 'Проблеми та труднощі' : 'Проблемы и сложности'}</h2>
+            <div className="muted" style={{ marginTop: 4, fontSize: 13 }}>{uk ? 'Окремо по кожному учню: що не зрозумів, де помиляється і що перевірити' : 'Отдельно по каждому ученику — что не понял, где ошибается и что проверить'}</div>
           </div>
           <div style={{ marginTop: 16 }}>
             <StructuredTextSection
@@ -814,7 +818,7 @@ export function LessonDetailPage() {
               value={difficulties}
               students={lessonStudents}
               onChange={setDifficulties}
-              placeholder="Например: ## Мелисса\n- Отрицательные числа: путает знаки...\n## София\n- Probe не автоматизирована...\n## Общее\n- Дать 60 секунд самостоятельной работы."
+              placeholder={uk ? 'Наприклад: ## Мелісса\\n- Від’ємні числа: плутає знаки...\\n## Софія\\n- Probe не автоматизована...\\n## Общее\\n- Дати 60 секунд самостійної роботи.' : "Например: ## Мелисса\\n- Отрицательные числа: путает знаки...\\n## София\\n- Probe не автоматизирована...\\n## Общее\\n- Дать 60 секунд самостоятельной работы."}
               rows={10}
             />
           </div>
@@ -822,15 +826,15 @@ export function LessonDetailPage() {
 
         {transcriptText && (
           <section className="panel" style={{ padding: 20, margin: 0 }}>
-            <h2 style={{ margin: 0 }}>Текст транскрипции преподавателя</h2>
-            <textarea aria-label="Текст транскрипции преподавателя" className="input" rows={8} value={transcriptText} onChange={(e) => setTranscriptText(e.target.value)} style={{ marginTop: 12, width: '100%', resize: 'vertical' }} />
+            <h2 style={{ margin: 0 }}>{uk ? 'Текст транскрипції вчителя' : 'Текст транскрипции преподавателя'}</h2>
+            <textarea aria-label={uk ? 'Текст транскрипції вчителя' : 'Текст транскрипции преподавателя'} className="input" rows={8} value={transcriptText} onChange={(e) => setTranscriptText(e.target.value)} style={{ marginTop: 12, width: '100%', resize: 'vertical' }} />
           </section>
         )}
 
         <section className="panel" style={{ padding: 20, margin: 0 }}>
           <div>
-            <h2 style={{ margin: 0 }}>Рекомендованный план урока</h2>
-            <div className="muted" style={{ marginTop: 4, fontSize: 13 }}>План автоматически раскладывается по времени, чтобы его можно было быстро читать во время занятия</div>
+            <h2 style={{ margin: 0 }}>{uk ? 'Рекомендований план уроку' : 'Рекомендованный план урока'}</h2>
+            <div className="muted" style={{ marginTop: 4, fontSize: 13 }}>{uk ? 'План автоматично розкладається за часом, щоб його можна було швидко читати під час заняття' : 'План автоматически раскладывается по времени, чтобы его можно было быстро читать во время занятия'}</div>
           </div>
           <div style={{ marginTop: 16 }}>
             <StructuredTextSection
@@ -838,16 +842,16 @@ export function LessonDetailPage() {
               value={lessonPlan}
               students={lessonStudents}
               onChange={setLessonPlan}
-              placeholder="0–15 мин: разминка... 15–25 мин: общая числовая прямая..."
+              placeholder={uk ? '0-15 хв: розминка... 15-25 хв: спільна числова пряма...' : '0–15 мин: разминка... 15–25 мин: общая числовая прямая...'}
               rows={11}
             />
           </div>
         </section>
 
         <div className="panel" style={{ padding: 14, margin: 0, display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <div className="muted" style={{ fontSize: 13 }}>Текст можно менять вручную. После изменения нажмите «Сохранить информацию».</div>
+          <div className="muted" style={{ fontSize: 13 }}>{uk ? 'Текст можна змінювати вручну. Після змін натисніть «Зберегти інформацію».' : 'Текст можно менять вручную. После изменения нажмите «Сохранить информацию».'}</div>
           <button className="btn" type="button" onClick={() => void savePreparation()} disabled={saving} style={{ minWidth: 220 }}>
-            {saving ? 'Сохраняем…' : 'Сохранить информацию'}
+            {saving ? (uk ? 'Зберігаємо…' : 'Сохраняем…') : (uk ? 'Зберегти інформацію' : 'Сохранить информацию')}
           </button>
         </div>
       </div>
@@ -867,9 +871,10 @@ function MaterialPanel({ title, subtitle, filename, url, automaticTranscriptFile
   onUpload: (file: File) => void;
   onEditInChatGpt: () => void;
 }) {
+  const uk = useI18n().language === 'UK';
   const hasPdf = Boolean(url);
   const hasText = Boolean(automaticTranscriptFile);
-  const uploadLabel = hasPdf ? 'Заменить PDF' : 'Загрузить PDF';
+  const uploadLabel = hasPdf ? (uk ? 'Замінити PDF' : 'Заменить PDF') : (uk ? 'Завантажити PDF' : 'Загрузить PDF');
 
   return (
     <section className="panel" style={{ padding: 20, margin: 0, minHeight: 210 }}>
@@ -884,32 +889,32 @@ function MaterialPanel({ title, subtitle, filename, url, automaticTranscriptFile
 
       {hasPdf || hasText ? (
         <div style={{ marginTop: 16, border: '1px solid var(--border)', borderRadius: 14, padding: 14, background: 'var(--teacher-surface, #fff)' }}>
-          <div style={{ fontWeight: 750, overflowWrap: 'anywhere' }}>{hasPdf ? filename || 'PDF-файл' : 'Автоматическая транскрипция.txt'}</div>
+          <div style={{ fontWeight: 750, overflowWrap: 'anywhere' }}>{hasPdf ? filename || 'PDF-файл' : (uk ? 'Автоматична транскрипція.txt' : 'Автоматическая транскрипция.txt')}</div>
           <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{hasPdf
-            ? 'PDF открывается отдельно — страница урока остаётся на месте.'
-            : 'Файл открывается в новой вкладке или скачивается как TXT.'}</div>
+            ? (uk ? 'PDF відкривається окремо, сторінка уроку залишається на місці.' : 'PDF открывается отдельно — страница урока остаётся на месте.')
+            : (uk ? 'Файл відкривається в новій вкладці або завантажується як TXT.' : 'Файл открывается в новой вкладке или скачивается как TXT.')}</div>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
             {automaticTranscriptFile && <>
-              <a className="btn" href={automaticTranscriptFile.url} target="_blank" rel="noopener noreferrer">Открыть файл ↗</a>
-              <a className="btn btn--secondary" href={automaticTranscriptFile.url} download={automaticTranscriptFile.filename}>Скачать TXT</a>
+              <a className="btn" href={automaticTranscriptFile.url} target="_blank" rel="noopener noreferrer">{uk ? 'Відкрити файл ↗' : 'Открыть файл ↗'}</a>
+              <a className="btn btn--secondary" href={automaticTranscriptFile.url} download={automaticTranscriptFile.filename}>{uk ? 'Завантажити TXT' : 'Скачать TXT'}</a>
             </>}
-            {hasPdf && <a className="btn" href={url ?? undefined} target="_blank" rel="noopener noreferrer">Открыть PDF ↗</a>}
+            {hasPdf && <a className="btn" href={url ?? undefined} target="_blank" rel="noopener noreferrer">{uk ? 'Відкрити PDF ↗' : 'Открыть PDF ↗'}</a>}
             {hasPdf && <button className="btn btn--secondary" type="button" onClick={onEditInChatGpt} disabled={editingInChatGpt}>
-              {editingInChatGpt ? 'Открываем…' : 'Редактировать в ChatGPT'}
+              {editingInChatGpt ? (uk ? 'Відкриваємо…' : 'Открываем…') : (uk ? 'Редагувати в ChatGPT' : 'Редактировать в ChatGPT')}
             </button>}
           </div>
         </div>
       ) : (
         <div style={{ marginTop: 16, border: '2px dashed var(--teacher-selected-border, #f0c7ad)', borderRadius: 14, padding: 20, background: 'var(--teacher-selected, #fffaf7)' }}>
           <strong>{emptyText}</strong>
-          <div className="muted" style={{ marginTop: 5, fontSize: 12 }}>Выберите PDF с компьютера или из Google Drive.</div>
+          <div className="muted" style={{ marginTop: 5, fontSize: 12 }}>{uk ? 'Виберіть PDF з комп’ютера або з Google Drive.' : 'Выберите PDF с компьютера или из Google Drive.'}</div>
         </div>
       )}
 
       <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
         <GoogleDrivePdfPicker disabled={uploading} onSelect={onUpload} />
         <label className="btn btn--ghost" style={{ cursor: uploading ? 'default' : 'pointer' }}>
-          {uploading ? 'Загружаем…' : uploadLabel}
+          {uploading ? (uk ? 'Завантажуємо…' : 'Загружаем…') : uploadLabel}
           <input type="file" accept="application/pdf,.pdf" hidden disabled={uploading} onChange={(e) => { const file = e.target.files?.[0]; if (file) onUpload(file); e.currentTarget.value = ''; }} />
         </label>
       </div>
@@ -925,13 +930,14 @@ function StructuredTextSection({ kind, value, students, onChange, placeholder, r
   placeholder: string;
   rows: number;
 }) {
+  const uk = useI18n().language === 'UK';
   const [editing, setEditing] = useState(false);
 
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: editing ? 8 : 10 }}>
         <button className="btn btn--ghost" type="button" onClick={() => setEditing((current) => !current)}>
-          {editing ? 'Показать красиво' : 'Редактировать текст'}
+          {editing ? (uk ? 'Показати гарно' : 'Показать красиво') : (uk ? 'Редагувати текст' : 'Редактировать текст')}
         </button>
       </div>
       {editing ? (
@@ -939,7 +945,8 @@ function StructuredTextSection({ kind, value, students, onChange, placeholder, r
           <textarea className="input" rows={rows} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
           {kind !== 'plan' && (
             <div className="muted" style={{ marginTop: 7, fontSize: 12 }}>
-              Для идеального разделения можно писать заголовки <strong>## Имя ученика</strong> и <strong>## Общее</strong>. Старый обычный текст тоже распознаётся автоматически.
+              {uk ? <>Для ідеального розподілу можна писати заголовки <strong>## Ім’я учня</strong> і <strong>## Загальне</strong>. Старий звичайний текст теж розпізнається автоматично.</>
+                : <>Для идеального разделения можно писать заголовки <strong>## Имя ученика</strong> и <strong>## Общее</strong>. Старый обычный текст тоже распознаётся автоматически.</>}
             </div>
           )}
         </div>
@@ -953,8 +960,9 @@ function StructuredTextSection({ kind, value, students, onChange, placeholder, r
 }
 
 function StudentNotesPreview({ value, students }: { value: string; students: LessonStudent[] }) {
+  const uk = useI18n().language === 'UK';
   const groups = useMemo(() => buildNoteGroups(value, students), [value, students]);
-  if (!value.trim()) return <div className="muted">Пока нет заметок.</div>;
+  if (!value.trim()) return <div className="muted">{uk ? 'Поки немає нотаток.' : 'Пока нет заметок.'}</div>;
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
@@ -964,7 +972,7 @@ function StudentNotesPreview({ value, students }: { value: string; students: Les
             <div aria-hidden="true" style={{ width: 30, height: 30, borderRadius: 999, display: 'grid', placeItems: 'center', background: group.student ? 'var(--teacher-selected, #fff7ed)' : 'var(--teacher-surface, #f8fafc)', fontWeight: 900 }}>
               {group.student ? studentInitial(group.title) : '•'}
             </div>
-            <strong style={{ fontSize: 16 }}>{group.title}</strong>
+            <strong style={{ fontSize: 16 }}>{uk && !group.student ? COMMON_TITLE_UK[group.title] ?? group.title : group.title}</strong>
           </div>
           <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 7, lineHeight: 1.45 }}>
             {group.items.map((item, index) => <li key={`${group.key}-${index}`}>{item}</li>)}
@@ -976,14 +984,15 @@ function StudentNotesPreview({ value, students }: { value: string; students: Les
 }
 
 function PlanPreview({ value }: { value: string }) {
-  if (!value.trim()) return <div className="muted">План пока не заполнен.</div>;
+  const uk = useI18n().language === 'UK';
+  if (!value.trim()) return <div className="muted">{uk ? 'План поки не заповнено.' : 'План пока не заполнен.'}</div>;
   const parsed = parsePlan(value);
 
   return (
     <div>
       {parsed.intro && (
         <div style={{ borderRadius: 14, padding: 14, background: 'var(--teacher-selected, #fffaf7)', border: '1px solid var(--teacher-selected-border, #f0c7ad)', lineHeight: 1.5, marginBottom: 12 }}>
-          <strong>Цель и основа урока</strong>
+          <strong>{uk ? 'Мета й основа уроку' : 'Цель и основа урока'}</strong>
           <div style={{ marginTop: 5 }}>{parsed.intro}</div>
         </div>
       )}
@@ -1004,6 +1013,9 @@ function PlanPreview({ value }: { value: string }) {
     </div>
   );
 }
+
+/** Titles of non-pupil note groups, shown in Ukrainian on screen when needed. */
+const COMMON_TITLE_UK: Record<string, string> = { 'Общее для урока': 'Загальне для уроку', 'Сводка': 'Зведення' };
 
 function buildNoteGroups(value: string, students: LessonStudent[]): NoteGroup[] {
   const explicit = parseExplicitNoteGroups(value, students);
@@ -1058,7 +1070,7 @@ function parseExplicitNoteGroups(value: string, students: LessonStudent[]): Note
       const heading = headingMatch[1].replace(/:$/, '').trim();
       const normalizedHeading = normalizeText(heading);
       const student = students.find((item) => normalizedHeading.includes(studentStem(item.fullName)) || studentStem(item.fullName).includes(normalizedHeading));
-      const commonHeading = /^(общее|общая|для всех|группа|всем)/u.test(normalizedHeading);
+      const commonHeading = /^(общее|общая|для всех|группа|всем|загальне|загальна|для всіх|група|усім|всім)/u.test(normalizedHeading);
       if (student || commonHeading) {
         current = {
           key: student?.id ?? `common-${sections.length}`,
@@ -1086,7 +1098,7 @@ function parseExplicitNoteGroups(value: string, students: LessonStudent[]): Note
 
 function parsePlan(value: string): { intro: string; steps: Array<{ time: string; text: string }> } {
   const normalized = value.replace(/\s+/g, ' ').trim();
-  const timePattern = /(\d{1,3}\s*[–—-]\s*\d{1,3}\s*мин(?:ут(?:ы)?)?)\s*:/giu;
+  const timePattern = /(\d{1,3}\s*[–—-]\s*\d{1,3}\s*(?:мин(?:ут(?:ы)?)?|хв(?:илин(?:и)?)?))\s*:/giu;
   const matches = Array.from(normalized.matchAll(timePattern));
   if (matches.length === 0) return { intro: '', steps: [] };
 
@@ -1123,7 +1135,7 @@ function normalizeText(value: string): string {
 }
 
 function isCommonStatement(normalized: string): boolean {
-  return /^(обеим|обоим|обеих|обоих|обе |оба |для обеих|для обоих|для группы|общее|всем |в группе)/u.test(normalized);
+  return /^(обеим|обоим|обеих|обоих|обе |оба |для обеих|для обоих|для группы|общее|всем |в группе|обом|обидвом|для обох|для групи|загальне|усім |всім |у групі|в групі)/u.test(normalized);
 }
 
 function studentInitial(name: string): string {
@@ -1199,9 +1211,9 @@ function plusDays(value: string, days: number) {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
 }
 
-function formatHomeworkDate(value: string) {
+function formatHomeworkDate(value: string, uk = false) {
   const [year, month, day] = value.split('-').map(Number);
-  return new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  return new Intl.DateTimeFormat(uk ? 'uk-UA' : 'ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' })
     .format(new Date(year, month - 1, day));
 }
 

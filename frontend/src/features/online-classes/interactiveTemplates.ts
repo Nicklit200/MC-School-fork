@@ -1,6 +1,7 @@
 /** Numeric template definitions. The model never supplies executable markup or formulas. */
 import {parseMathScene,renderMathScene,type MathScene} from './mathScene';
 import {parseMathSolid,renderMathSolid,type MathSolid} from './mathSolid';
+import { savedUiIsUkrainian } from '../../i18n/savedLanguage';
 export type InteractiveSpec =
   | MathScene
   | MathSolid
@@ -36,12 +37,13 @@ export function parseInteractiveSpec(value: unknown): InteractiveSpec | undefine
     && new Set(s.selected).size === s.selected.length)
     return {template:s.template,language:s.language,parts:s.parts,selected:[...s.selected]};
 }
-export function templateTitle(spec: InteractiveSpec) {
+/** `uk` shows the Russian-language templates' fixed captions in Ukrainian for a UK interface. */
+export function templateTitle(spec: InteractiveSpec, uk = savedUiIsUkrainian()) {
   const de=spec.language==='de';
   if(spec.template==='scene'||spec.template==='solid') return spec.title;
-  if(spec.template==='cube') return de?'Würfel und sein Netz':'Куб и его развёртка';
-  return spec.template==='graph' ? de?'Graph untersuchen':'Исследуем график'
-    : spec.template==='triangle' ? de?'Dreieck untersuchen':'Исследуем треугольник' : de?'Bruchteile':'Доли круга';
+  if(spec.template==='cube') return de?'Würfel und sein Netz':uk?'Куб і його розгортка':'Куб и его развёртка';
+  return spec.template==='graph' ? de?'Graph untersuchen':uk?'Досліджуємо графік':'Исследуем график'
+    : spec.template==='triangle' ? de?'Dreieck untersuchen':uk?'Досліджуємо трикутник':'Исследуем треугольник' : de?'Bruchteile':uk?'Частки круга':'Доли круга';
 }
 export const fmt = (n:number) => String(Math.round(n*100)/100);
 export const graphValue = (spec: Extract<InteractiveSpec,{template:'graph'}>,x:number) => spec.coefficients.reduce((sum,c)=>sum*x+c,0);
@@ -111,10 +113,10 @@ export function cubeFaces(unfold:number): [number,number,number][][] {
   return faces.map(face=>face.map(([x,y,z])=>[x,y-.5*unfold,z-.5*(1-unfold)]));
 }
 /** One scene feeds both the editable SVG and the board/PDF canvas snapshot. */
-export function templateScene(spec:InteractiveSpec):Primitive[] {
+export function templateScene(spec:InteractiveSpec, uk = savedUiIsUkrainian()):Primitive[] {
   if(spec.template==='scene') return renderMathScene(spec);
   if(spec.template==='solid') return renderMathSolid(spec);
-  const result:Primitive[]=[{kind:'text',x:25,y:30,text:templateTitle(spec),size:19}];
+  const result:Primitive[]=[{kind:'text',x:25,y:30,text:templateTitle(spec, uk),size:19}];
   const text=(x:number,y:number,value:string,size=15) => result.push({kind:'text',x,y,text:value,size});
   const path=(d:string,stroke='#dce3e9',width=1,fill='none',clip=false)=>result.push({kind:'path',d,stroke,width,fill,clip});
   if(spec.template==='cube') {
@@ -130,7 +132,7 @@ export function templateScene(spec:InteractiveSpec):Primitive[] {
       const points=face.points.map(([x,y])=>[250+x*scale,235-y*scale]);
       path(points.map(([x,y],i)=>`${i?'L':'M'} ${coord(x)} ${coord(y)}`).join(' ')+' Z','#334155',1.5,colors[face.index]);
     }
-    text(25,410,spec.language==='de'?'6 Flächen · 12 Kanten · 8 Ecken':'6 граней · 12 рёбер · 8 вершин');
+    text(25,410,spec.language==='de'?'6 Flächen · 12 Kanten · 8 Ecken':uk?'6 граней · 12 ребер · 8 вершин':'6 граней · 12 рёбер · 8 вершин');
     return result;
   }
   if(spec.template==='fractionCircle') {
@@ -159,11 +161,11 @@ export function templateScene(spec:InteractiveSpec):Primitive[] {
   }
   return result;
 }
-export function drawInteractive(ctx:CanvasRenderingContext2D,spec:InteractiveSpec,x:number,y:number,w:number,h:number) {
+export function drawInteractive(ctx:CanvasRenderingContext2D,spec:InteractiveSpec,x:number,y:number,w:number,h:number,uk = savedUiIsUkrainian()) {
   ctx.save();ctx.translate(x,y);
   ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);
   const scale=Math.min(w/500,h/440);ctx.translate((w-500*scale)/2,(h-440*scale)/2);ctx.scale(scale,scale);
-  for(const p of templateScene(spec)) {
+  for(const p of templateScene(spec, uk)) {
     ctx.save();
     if(p.kind==='text') {ctx.fillStyle=p.fill??'#172033';ctx.font=`${p.size??15}px Arial, sans-serif`;ctx.fillText(p.text,p.x,p.y);}
     else if(p.kind==='circle') {ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=p.fill;ctx.fill();}

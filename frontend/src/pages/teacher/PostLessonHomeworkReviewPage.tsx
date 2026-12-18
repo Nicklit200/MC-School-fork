@@ -3,9 +3,21 @@ import { Link, useParams } from 'react-router-dom';
 import { onlineClassesApi, type PostLessonHomeworkReview } from '../../api/onlineClasses';
 import './post-lesson-homework-review.css';
 import { PostLessonHomeworkPdfCanvas } from './PostLessonHomeworkPdfCanvas';
+import { useI18n } from '../../i18n/I18nContext';
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
+
+/** Errors are stored in Russian and shown in Ukrainian on screen when needed. */
+const ERROR_UK: Record<string, string> = {
+  'Не удалось загрузить отчёт. Проверьте доступ к уроку.': 'Не вдалося завантажити звіт. Перевірте доступ до уроку.',
+  'Не удалось открыть PDF. Повторите попытку.': 'Не вдалося відкрити PDF. Спробуйте ще раз.',
+  'Не удалось обновить отчёт.': 'Не вдалося оновити звіт.',
+};
 
 export function PostLessonHomeworkReviewPage() {
   const { classId = '' } = useParams();
+  const uk = useIsUkrainian();
+  const shownError = (text: string) => uk ? ERROR_UK[text] ?? text : text;
   const [report, setReport] = useState<PostLessonHomeworkReview | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -86,29 +98,29 @@ export function PostLessonHomeworkReviewPage() {
     <div className="post-review">
       <header className="post-review-header">
         <div>
-          <div className="post-review-brand">MINDCRAFTI SCHOOL · ПРОВЕРКА ДОМАШКИ</div>
-          <h1>{report?.lessonTitle || 'Домашняя работа после урока'}</h1>
-          {report && <p>{report.state === 'PUBLISHED' ? 'Домашка назначена' : report.state === 'FAILED' ? 'Генерация прервалась' : 'Создаются документы'} · {report.generatedFiles} / {report.expectedFiles} PDF</p>}
+          <div className="post-review-brand">MINDCRAFTI SCHOOL · {uk ? 'ПЕРЕВІРКА ДОМАШНЬОГО ЗАВДАННЯ' : 'ПРОВЕРКА ДОМАШКИ'}</div>
+          <h1>{report?.lessonTitle || (uk ? 'Домашня робота після уроку' : 'Домашняя работа после урока')}</h1>
+          {report && <p>{report.state === 'PUBLISHED' ? (uk ? 'Домашнє завдання призначено' : 'Домашка назначена') : report.state === 'FAILED' ? (uk ? 'Генерацію перервано' : 'Генерация прервалась') : (uk ? 'Створюються документи' : 'Создаются документы')} · {report.generatedFiles} / {report.expectedFiles} PDF</p>}
         </div>
         <div className="post-review-header-actions">
           {report && <button type="button" className="btn btn--secondary" onClick={() => {
             setLoading(true);
             void onlineClassesApi.postLessonHomeworkReview(classId).then(setReport)
               .catch(() => setError('Не удалось обновить отчёт.')).finally(() => setLoading(false));
-          }}>Обновить</button>}
-          <Link className="btn" to="/teacher/lessons">К урокам</Link>
+          }}>{uk ? 'Оновити' : 'Обновить'}</button>}
+          <Link className="btn" to="/teacher/lessons">{uk ? 'До уроків' : 'К урокам'}</Link>
         </div>
       </header>
-      {loading && !report && <div role="status" className="post-review-message">Загружаем домашку…</div>}
-      {error && <div role="alert" className="post-review-message">{error}</div>}
+      {loading && !report && <div role="status" className="post-review-message">{uk ? 'Завантажуємо домашнє завдання…' : 'Загружаем домашку…'}</div>}
+      {error && <div role="alert" className="post-review-message">{shownError(error)}</div>}
       {report && <>
         <div className="post-review-toolbar">
-          <label>Ученик
+          <label>{uk ? 'Учень' : 'Ученик'}
             <select value={studentId} onChange={e => changeStudent(e.target.value)}>
               {students.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </select>
           </label>
-          <div className="post-review-days" role="group" aria-label="День домашки">
+          <div className="post-review-days" role="group" aria-label={uk ? 'День домашнього завдання' : 'День домашки'}>
             {documents.map(doc => <button type="button" key={doc.day} aria-pressed={day === doc.day}
               className={day === doc.day ? 'post-review-day active' : 'post-review-day'} onClick={() => setDay(doc.day)}>
                 День {doc.day}
@@ -117,41 +129,41 @@ export function PostLessonHomeworkReviewPage() {
         </div>
         {current ? <div className="post-review-grid">
           <aside className="post-review-summary">
-            <div className="post-review-eyebrow">День {current.day} · {new Date(current.date + 'T12:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</div>
-            <h2>{current.summary?.topic || 'Задания на день'}</h2>
+            <div className="post-review-eyebrow">День {current.day} · {new Date(current.date + 'T12:00:00').toLocaleDateString(uk ? 'uk-UA' : 'ru-RU', { day: 'numeric', month: 'long' })}</div>
+            <h2>{current.summary?.topic || (uk ? 'Завдання на день' : 'Задания на день')}</h2>
             {current.summary?.subtitle && <p>{current.summary.subtitle}</p>}
-            <h3>Какие задания?</h3>
+            <h3>{uk ? 'Які завдання?' : 'Какие задания?'}</h3>
             {current.summary?.tasks?.length ? <ol>
               {current.summary.tasks.map((task, index) => <li key={index}>
                 <strong>{task.title}</strong>
                 {task.description && <p>{task.description}</p>}
                 {task.expression && <code>{task.expression}</code>}
               </li>)}
-            </ol> : <p>Краткое описание для этого документа ещё недоступно. Откройте PDF справа.</p>}
-            <h3>Почему именно они?</h3>
-            <p>{current.summary?.why || 'Задания подобраны по материалам урока. Дополнительное объяснение для этого документа не сохранено.'}</p>
-            <p className="post-review-caption">Описание отражает темы и указания преподавателя, а не предполагаемые ошибки ученика.</p>
+            </ol> : <p>{uk ? 'Короткий опис для цього документа ще недоступний. Відкрийте PDF праворуч.' : 'Краткое описание для этого документа ещё недоступно. Откройте PDF справа.'}</p>}
+            <h3>{uk ? 'Чому саме вони?' : 'Почему именно они?'}</h3>
+            <p>{current.summary?.why || (uk ? 'Завдання дібрано за матеріалами уроку. Додаткове пояснення для цього документа не збережено.' : 'Задания подобраны по материалам урока. Дополнительное объяснение для этого документа не сохранено.')}</p>
+            <p className="post-review-caption">{uk ? 'Опис відображає теми та вказівки вчителя, а не ймовірні помилки учня.' : 'Описание отражает темы и указания преподавателя, а не предполагаемые ошибки ученика.'}</p>
           </aside>
           <section className="post-review-document">
             <div className="post-review-document-bar">
-              <strong>Задания</strong>
+              <strong>{uk ? 'Завдання' : 'Задания'}</strong>
               {visiblePdfUrl && <div className="post-review-pdf-file-actions">
-                <a className="btn btn--secondary" href={visiblePdfUrl} target="_blank" rel="noopener noreferrer">Открыть отдельно</a>
-                <a className="btn btn--secondary" download={'Mindcrafti_Hausaufgaben_' + current.date + '.pdf'} href={visiblePdfUrl}>Скачать PDF</a>
+                <a className="btn btn--secondary" href={visiblePdfUrl} target="_blank" rel="noopener noreferrer">{uk ? 'Відкрити окремо' : 'Открыть отдельно'}</a>
+                <a className="btn btn--secondary" download={'Mindcrafti_Hausaufgaben_' + current.date + '.pdf'} href={visiblePdfUrl}>{uk ? 'Завантажити PDF' : 'Скачать PDF'}</a>
               </div>}
             </div>
-            {pdfLoading && !visiblePdfBlob ? <div className="post-review-message" role="status">Загружаем PDF…</div>
-              : pdfError ? <div role="alert" className="post-review-message">{pdfError}</div>
+            {pdfLoading && !visiblePdfBlob ? <div className="post-review-message" role="status">{uk ? 'Завантажуємо PDF…' : 'Загружаем PDF…'}</div>
+              : pdfError ? <div role="alert" className="post-review-message">{shownError(pdfError)}</div>
               : visiblePdfBlob ? <PostLessonHomeworkPdfCanvas key={cacheKey} blob={visiblePdfBlob} />
-              : <div className="post-review-message">PDF пока недоступен.</div>}
+              : <div className="post-review-message">{uk ? 'PDF поки недоступний.' : 'PDF пока недоступен.'}</div>}
             <div className="post-review-pagination">
-              <button type="button" className="btn btn--secondary" onClick={back} disabled={selectedIndex <= 0}>← Предыдущий день</button>
-              <span>День {day} из {report.days}</span>
-              <button type="button" className="btn btn--secondary" onClick={forward} disabled={selectedIndex < 0 || selectedIndex >= documents.length - 1}>Следующий день →</button>
+              <button type="button" className="btn btn--secondary" onClick={back} disabled={selectedIndex <= 0}>{uk ? '← Попередній день' : '← Предыдущий день'}</button>
+              <span>День {day} {uk ? 'з' : 'из'} {report.days}</span>
+              <button type="button" className="btn btn--secondary" onClick={forward} disabled={selectedIndex < 0 || selectedIndex >= documents.length - 1}>{uk ? 'Наступний день →' : 'Следующий день →'}</button>
             </div>
           </section>
         </div> : <div className="post-review-message">
-          Пока нет сохранённых PDF. Если генерация завершилась ошибкой, откройте урок и повторите её.
+          {uk ? 'Поки немає збережених PDF. Якщо генерація завершилася помилкою, відкрийте урок і повторіть її.' : 'Пока нет сохранённых PDF. Если генерация завершилась ошибкой, откройте урок и повторите её.'}
         </div>}
       </>}
     </div>

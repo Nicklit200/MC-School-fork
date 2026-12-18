@@ -3,6 +3,9 @@ import { AdminClassroomResume, useNativeClassroomResume } from './lib/nativeClas
 import { Suspense, lazy } from 'react';
 import { loadRouteModule } from './lib/routeModuleRecovery';
 import { PageLoading, RouteErrorBoundary } from './components/RouteRecovery';
+import { useI18n } from './i18n/I18nContext';
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
 const AdminStoryTemplatesPage = lazy(() => loadRouteModule(() => import('./pages/admin/AdminStoryTemplatesPage')).then((m) => ({ default: m.AdminStoryTemplatesPage })));
 const LearningTimeAdminPage = lazy(() => loadRouteModule(() => import('./pages/admin/LearningTimeAdminPage')).then((m) => ({ default: m.LearningTimeAdminPage })));
 const AdminKolinUsagePage = lazy(() => loadRouteModule(() => import('./pages/admin/AdminKolinUsagePage')).then((m) => ({ default: m.AdminKolinUsagePage })));
@@ -83,6 +86,7 @@ const GamesPage = lazy(() => loadRouteModule(() => import('./racer/GamesPage')))
 export function App() {
   const { user, initializing } = useAuth();
   const location = useLocation();
+  const uk = useIsUkrainian();
   const classroom = useNativeClassroomResume(initializing, user);
   const group = useNativeGroup(initializing, user?.role === 'TEACHER' ? user.id : null);
   if (classroom.direct) return <Navigate to={classroom.direct} replace />;
@@ -98,8 +102,8 @@ export function App() {
       <Route path="/for-teachers" element={<ForTeachersPage />} />
       <Route path="/activate" element={<ActivatePage />} />
       <Route path="/trial/join/:token" element={<TrialGuestJoinPage />} />
-      <Route path="/phone-camera/:cameraId?" element={<Suspense fallback={<p>Открываем камеру…</p>}><PhoneCameraPage /></Suspense>} />
-      <Route path="/lesson-notebook/:eventId" element={<ProtectedRoute role={['TEACHER', 'STUDENT']}><Layout><Suspense fallback={<p>Открываем тетрадь…</p>}><NotebookCameraPage /></Suspense></Layout></ProtectedRoute>} />
+      <Route path="/phone-camera/:cameraId?" element={<Suspense fallback={<p>{uk ? 'Відкриваємо камеру…' : 'Открываем камеру…'}</p>}><PhoneCameraPage /></Suspense>} />
+      <Route path="/lesson-notebook/:eventId" element={<ProtectedRoute role={['TEACHER', 'STUDENT']}><Layout><Suspense fallback={<p>{uk ? 'Відкриваємо зошит…' : 'Открываем тетрадь…'}</p>}><NotebookCameraPage /></Suspense></Layout></ProtectedRoute>} />
 
       <Route path="/teacher/help" element={<ProtectedRoute role={['ADMIN', 'TEACHER']}><Layout><TeacherHelpCenterPage /></Layout></ProtectedRoute>} />
       <Route path="/admin/help" element={<ProtectedRoute role="ADMIN"><Layout><TeacherHelpCenterPage admin /></Layout></ProtectedRoute>} />
@@ -145,7 +149,7 @@ export function App() {
       <Route path="/lesson-workbook-preview/:teacherId/:eventId"
         element={<ProtectedRoute role={['ADMIN', 'TEACHER']}><OwnerWorkbookNotificationPreviewPage /></ProtectedRoute>} />
       <Route path="/teacher/online-classes" element={<ProtectedRoute role="TEACHER"><Layout><Suspense fallback={<PageLoading />}><UpcomingOnlineClassesPage /></Suspense></Layout></ProtectedRoute>} />
-      <Route path="/lesson-board/:eventId" element={<ProtectedRoute><Layout><Suspense fallback={<p>Открываем доску…</p>}><LessonBoardPage /></Suspense></Layout></ProtectedRoute>} />
+      <Route path="/lesson-board/:eventId" element={<ProtectedRoute><Layout><Suspense fallback={<p>{uk ? 'Відкриваємо дошку…' : 'Открываем доску…'}</p>}><LessonBoardPage /></Suspense></Layout></ProtectedRoute>} />
       <Route path="/teacher/settings" element={<ProtectedRoute role="TEACHER"><Layout><SettingsPage /></Layout></ProtectedRoute>} />
 
       <Route path="/today" element={<ProtectedRoute role="STUDENT"><Layout><TodayPage /></Layout></ProtectedRoute>} />
@@ -163,8 +167,8 @@ export function App() {
       {/* Online classes: teachers and students share these routes; the
           backend decides who may see or join each class. */}
       <Route path="/online-classes" element={<ProtectedRoute role={['TEACHER', 'STUDENT']}><Layout><Suspense fallback={<PageLoading />}><UpcomingOnlineClassesPage /></Suspense></Layout></ProtectedRoute>} />
-      <Route path="/board-lab" element={<ProtectedRoute role={['ADMIN', 'TEACHER']}><Suspense fallback={<p>Загружаем доску…</p>}><BoardLabPage /></Suspense></ProtectedRoute>} />
-      <Route path="/online-classes/:classId" element={<ProtectedRoute role={['TEACHER', 'STUDENT']}><Suspense fallback={<p>Подключаем онлайн-урок…</p>}><OnlineClassPage /></Suspense></ProtectedRoute>} />
+      <Route path="/board-lab" element={<ProtectedRoute role={['ADMIN', 'TEACHER']}><Suspense fallback={<p>{uk ? 'Завантажуємо дошку…' : 'Загружаем доску…'}</p>}><BoardLabPage /></Suspense></ProtectedRoute>} />
+      <Route path="/online-classes/:classId" element={<ProtectedRoute role={['TEACHER', 'STUDENT']}><Suspense fallback={<p>{uk ? 'Підключаємо онлайн-урок…' : 'Подключаем онлайн-урок…'}</p>}><OnlineClassPage /></Suspense></ProtectedRoute>} />
 
       <Route path="/parent" element={<ProtectedRoute role="PARENT"><Layout><ParentPage /></Layout></ProtectedRoute>} />
       <Route path="/parent/settings" element={<ProtectedRoute role="PARENT"><Layout><SettingsPage /></Layout></ProtectedRoute>} />

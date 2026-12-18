@@ -10,7 +10,8 @@ import { TeacherTrialTranscriptFolderPicker } from './TeacherTrialTranscriptFold
 
 /** Admin home: create teacher accounts and manage their school lessons. */
 export function TeachersPage() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const uk = language === 'UK';
   const { setUser } = useAuth();
   const navigate = useNavigate();
   const [teachers, setTeachers] = useState<User[]>([]);
@@ -53,7 +54,7 @@ export function TeachersPage() {
     if (enteringTeacherId) return;
     const adminToken = getPersistentAccessToken();
     if (!adminToken) {
-      setError('Административная сессия не найдена. Войдите в аккаунт администратора снова.');
+      setError(uk ? 'Адміністративну сесію не знайдено. Увійдіть в акаунт адміністратора знову.' : 'Административная сессия не найдена. Войдите в аккаунт администратора снова.');
       return;
     }
 
@@ -78,7 +79,7 @@ export function TeachersPage() {
 
   async function deleteTeacher(teacher: User) {
     if (deletingTeacherId) return;
-    if (!window.confirm('Удалить учителя ' + teacher.fullName + '? Учитель больше не сможет войти в систему.')) return;
+    if (!window.confirm(uk ? 'Видалити вчителя ' + teacher.fullName + '? Вчитель більше не зможе увійти в систему.' : 'Удалить учителя ' + teacher.fullName + '? Учитель больше не сможет войти в систему.')) return;
 
     setDeletingTeacherId(teacher.id);
     setError(null);
@@ -97,7 +98,7 @@ export function TeachersPage() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         <h1>{t('teachers.title')}</h1>
-        <Link className="btn" to="/admin/lessons">Уроки школы</Link>
+        <Link className="btn" to="/admin/lessons">{uk ? 'Уроки школи' : 'Уроки школы'}</Link>
       </div>
       {error && <div className="banner banner--error">{error}</div>}
 
@@ -116,7 +117,7 @@ export function TeachersPage() {
           </div>
           <div className="row">
             <label className="field">
-              <span className="field__label">Логин</span>
+              <span className="field__label">{uk ? 'Логін' : 'Логин'}</span>
               <input
                 className="input"
                 value={username}
@@ -153,7 +154,7 @@ export function TeachersPage() {
               <div style={{ flex: '1 1 260px' }}>
                 <div className="list-row__title">{teacher.fullName}</div>
                 <div className="muted">{teacher.email}</div>
-                {teacher.googleDriveTrialTranscriptFolderId && <div style={{ marginTop: 4, fontSize: 12, fontWeight: 700, color: '#0f766e' }}>Папка пробных настроена</div>}
+                {teacher.googleDriveTrialTranscriptFolderId && <div style={{ marginTop: 4, fontSize: 12, fontWeight: 700, color: '#0f766e' }}>{uk ? 'Папку пробних налаштовано' : 'Папка пробных настроена'}</div>}
               </div>
               <Link className="btn btn--ghost" to={`/admin/lessons?teacherId=${teacher.id}`}>Уроки</Link>
               <button className="btn btn--ghost" type="button" onClick={() => setDriveTeacherId((current) => current === teacher.id ? null : teacher.id)}>
@@ -165,7 +166,7 @@ export function TeachersPage() {
                 disabled={Boolean(enteringTeacherId)}
                 onClick={() => void enterAsTeacher(teacher)}
               >
-                {enteringTeacherId === teacher.id ? 'Входим…' : 'Войти как учитель'}
+                {enteringTeacherId === teacher.id ? (uk ? 'Входимо…' : 'Входим…') : (uk ? 'Увійти як учитель' : 'Войти как учитель')}
               </button>
               <span className={`pill ${teacher.status === 'ACTIVE' ? 'pill--learned' : 'pill--active'}`}>
                 {teacher.status}
@@ -176,7 +177,7 @@ export function TeachersPage() {
                 disabled={Boolean(deletingTeacherId)}
                 onClick={() => void deleteTeacher(teacher)}
               >
-                {deletingTeacherId === teacher.id ? 'Удаляем…' : 'Удалить'}
+                {deletingTeacherId === teacher.id ? (uk ? 'Видаляємо…' : 'Удаляем…') : (uk ? 'Видалити' : 'Удалить')}
               </button>
             </div>
             {driveTeacherId === teacher.id && <TeacherTrialTranscriptFolderPicker teacher={teacher} onSaved={updateTeacher} />}

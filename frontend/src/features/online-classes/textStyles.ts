@@ -9,19 +9,20 @@ export type TextFontPreset = {
   value: TextFont;
   labelRu: string;
   labelDe: string;
+  labelUk: string;
   fontFamily: string;
 };
 
 export const TEXT_FONT_PRESETS: readonly TextFontPreset[] = [
-  { value: 'clean', labelRu: 'Современный', labelDe: 'Modern',
+  { value: 'clean', labelRu: 'Современный', labelUk: 'Сучасний', labelDe: 'Modern',
     fontFamily: 'Arial, Helvetica, sans-serif' },
-  { value: 'rounded', labelRu: 'Мягкий', labelDe: 'Rund',
+  { value: 'rounded', labelRu: 'Мягкий', labelUk: 'М’який', labelDe: 'Rund',
     fontFamily: '"Avenir Next", "Trebuchet MS", Arial, sans-serif' },
-  { value: 'handwritten', labelRu: 'Рукописный', labelDe: 'Handschrift',
+  { value: 'handwritten', labelRu: 'Рукописный', labelUk: 'Рукописний', labelDe: 'Handschrift',
     fontFamily: '"Noteworthy", "Segoe Print", "Bradley Hand", cursive' },
-  { value: 'serif', labelRu: 'Классический', labelDe: 'Klassisch',
+  { value: 'serif', labelRu: 'Классический', labelUk: 'Класичний', labelDe: 'Klassisch',
     fontFamily: 'Georgia, "Times New Roman", serif' },
-  { value: 'mono', labelRu: 'Технический', labelDe: 'Monospace',
+  { value: 'mono', labelRu: 'Технический', labelUk: 'Технічний', labelDe: 'Monospace',
     fontFamily: '"SFMono-Regular", Consolas, "Liberation Mono", monospace' },
 ];
 

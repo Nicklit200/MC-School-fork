@@ -20,6 +20,7 @@ import { shapeTextSizePx, textStyleFor } from './textStyles';
 import { A4_PORTRAIT_ASPECT } from './boardPaper';
 import { annotationPageCount } from './annotationPages';
 import { clearAppSnapshots, drawAppSnapshot, prepareAppSnapshots, readAppSnapshot } from './generatedApp/snapshot';
+import { savedUiIsUkrainian } from '../../i18n/savedLanguage';
 
 /**
  * Konva is loaded when the first export runs, not with the board: most lessons
@@ -38,19 +39,19 @@ const REPLAY_BATCH_SIZE = 5000;
 const MAX_REPLAY_REQUESTS = 200;
 
 /** An archive must include late ink/undo/clear, not just the first REST batch. */
-async function replayPage(classId: string, documentId: string, revision: number): Promise<Operation[]> {
+async function replayPage(classId: string, documentId: string, revision: number, uk = false): Promise<Operation[]> {
   const required = Number.isSafeInteger(revision) && revision > 0 ? revision : 0;
   const operations: Operation[] = [];
   let after = 0;
   for (let request = 0; request < MAX_REPLAY_REQUESTS; request++) {
     const batch = (await onlineClassesApi.replayAnnotations(classId, documentId, after)) as unknown as Operation[];
     if (!batch.length) {
-      if (after < required) throw new Error('Не удалось полностью прочитать записи доски. Повторите сохранение урока.');
+      if (after < required) throw new Error(uk ? 'Не вдалося повністю прочитати записи дошки. Повторіть збереження уроку.' : 'Не удалось полностью прочитать записи доски. Повторите сохранение урока.');
       return operations;
     }
     for (const operation of batch) {
       if (!Number.isSafeInteger(operation.sequence) || operation.sequence <= after) {
-        throw new Error('Не удалось полностью прочитать записи доски. Повторите сохранение урока.');
+        throw new Error(uk ? 'Не вдалося повністю прочитати записи дошки. Повторіть збереження уроку.' : 'Не удалось полностью прочитать записи доски. Повторите сохранение урока.');
       }
       after = operation.sequence;
       operations.push(operation);
@@ -60,7 +61,9 @@ async function replayPage(classId: string, documentId: string, revision: number)
     // the server's advertised revision has actually been reached.
     if (batch.length < REPLAY_BATCH_SIZE && after >= required) return operations;
   }
-  throw new Error('На доске слишком много записей для одного сохранения. Повторите сохранение после остановки рисования.');
+  throw new Error(uk
+    ? 'На дошці забагато записів для одного збереження. Повторіть збереження, коли малювання припиниться.'
+    : 'На доске слишком много записей для одного сохранения. Повторите сохранение после остановки рисования.');
 }
 
 /** Marks of one page, drawn over white (or over the workbook page) as a JPEG. */
@@ -217,12 +220,15 @@ export async function exportBoardPdf({
   targetId,
   pageCount,
   pdfDocument,
+  uk = savedUiIsUkrainian(),
 }: {
   classId: string;
   targetType: AnnotationTargetType;
   targetId: string;
   pageCount: number;
   pdfDocument: PdfDoc | null;
+  /** Show export errors in Ukrainian (interface language UK). */
+  uk?: boolean;
 }): Promise<Blob> {
   Konva = (await import('konva')).default;
   const documents = (await onlineClassesApi.listAnnotationDocuments(classId)).filter(
@@ -237,7 +243,7 @@ export async function exportBoardPdf({
   for (let index = 0; index < count; index += 1) {
     const document = documents.find((entry) => entry.pageIndex === index);
     const operations = document
-      ? await replayPage(classId, document.id, document.revision)
+      ? await replayPage(classId, document.id, document.revision, uk)
       : [];
 
     let background: CanvasImageSource | null = null;

@@ -1,10 +1,13 @@
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
+import { useI18n } from '../i18n/I18nContext';
 import { getAccessToken } from '../api/client';
 import { homePathForRole } from '../auth/roleRoutes';
 import { canPreviewBoard } from '../features/online-classes/boardPreview';
 import { SkillsOverviewPage } from './teacher/SkillsOverviewPage';
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
 
 export function SkillsPage() {
   const { user } = useAuth();
@@ -13,6 +16,7 @@ export function SkillsPage() {
   // A new iframe URL on every route mount prevents a stale, cached skills shell.
   const [frameNonce] = useState(() => Date.now().toString(36));
   const [tree, setTree] = useState(false);
+  const uk = useIsUkrainian();
 
   if (!user) return <Navigate to="/login" replace />;
   if (user.role !== 'ADMIN' && user.role !== 'TEACHER') {
@@ -26,7 +30,7 @@ export function SkillsPage() {
     <>
       <iframe
         ref={frame}
-        title="Карта навыков"
+        title={uk ? 'Карта навичок' : 'Карта навыков'}
         src={`/skills-board/index.html?v=${frameNonce}${user.role === 'TEACHER' ? '&theme=teacher' : ''}`}
         allow="fullscreen; clipboard-write"
         allowFullScreen
@@ -53,7 +57,7 @@ export function SkillsPage() {
       <button
         type="button"
         onClick={() => overview ? setTree(false) : navigate(homePathForRole(user.role))}
-        title={overview ? 'Вернуться к обзору' : 'Вернуться в школу'}
+        title={overview ? (uk ? 'Повернутися до огляду' : 'Вернуться к обзору') : (uk ? 'Повернутися до школи' : 'Вернуться в школу')}
         style={{
           position: 'fixed',
           zIndex: 1001,
@@ -72,7 +76,7 @@ export function SkillsPage() {
           cursor: 'pointer',
         }}
       >
-        {overview ? '← Обзор' : '← В школу'}
+        {overview ? (uk ? '← Огляд' : '← Обзор') : (uk ? '← До школи' : '← В школу')}
       </button>
     </>
   );

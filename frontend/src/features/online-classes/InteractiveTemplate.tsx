@@ -148,12 +148,12 @@ export function InteractiveTemplate({spec,revision='',onCommit,disabled=false}: 
     {!disabled&&value.template==='solid'&&<div className="interactive-template__controls">{(['yaw','pitch'] as const).map(field=><label key={field}>
       {field==='yaw'?(de?'Drehen':uk?'Поворот':'Поворот'):(de?'Neigen':uk?'Нахил':'Наклон')}: {fmt(value[field])}
       <input type="range" min={field==='yaw'?-180:-90} max={field==='yaw'?180:90} step={1} value={value[field]} disabled={locked}
-        aria-label={field==='yaw'?'Поворот / Drehen':'Наклон / Neigen'} onChange={event=>change({...value,[field]:Number(event.target.value)})}
+        aria-label={uk?(field==='yaw'?'Поворот':'Нахил'):field==='yaw'?'Поворот / Drehen':'Наклон / Neigen'} onChange={event=>change({...value,[field]:Number(event.target.value)})}
         onPointerUp={()=>void commit()} onPointerCancel={()=>void commit()} onKeyUp={()=>void commit()} onBlur={()=>void commit()}/>
     </label>)}</div>}
     {!disabled&&value.template==='cube'&&<div className="interactive-template__controls">{(['unfold','yaw','pitch'] as const).map(field=><label key={field}>
       <span>{field==='unfold'?(de?'Entfalten':uk?'Розгорнути':'Раскрыть'):field==='yaw'?(de?'Drehen':uk?'Поворот':'Поворот'):(de?'Neigen':uk?'Нахил':'Наклон')}: {fmt(value[field])}</span>
-      <input type="range" aria-label={field==='unfold'?'Раскрыть / Entfalten':field==='yaw'?'Поворот / Drehen':'Наклон / Neigen'}
+      <input type="range" aria-label={uk?(field==='unfold'?'Розгорнути':field==='yaw'?'Поворот':'Нахил'):field==='unfold'?'Раскрыть / Entfalten':field==='yaw'?'Поворот / Drehen':'Наклон / Neigen'}
         min={field==='unfold'?0:field==='yaw'?-180:-90} max={field==='unfold'?1:field==='yaw'?180:90}
         step={field==='unfold'?.01:1} value={value[field]} disabled={locked}
         onChange={event=>change({...value,[field]:Number(event.target.value)})}
@@ -227,6 +227,6 @@ export function InteractiveDialog({children,title,onClose}: {children:React.Reac
       if(event.key==='Tab'){const controls=Array.from(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),[tabindex="0"]')??[]);
         const first=controls[0],last=controls.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
         else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}
-    }}><header><strong>{title}</strong><button type="button" onClick={onClose} aria-label="Закрыть / Schließen">×</button></header>{children}</div>
+    }}><header><strong>{title}</strong><button type="button" onClick={onClose} aria-label={uiIsUkrainian()?'Закрити':'Закрыть / Schließen'}>×</button></header>{children}</div>
   </div>,document.body);
 }

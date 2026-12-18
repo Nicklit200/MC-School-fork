@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api/client';
 import { driveApi, type DriveItem } from '../../api/drive';
+import { useI18n } from '../../i18n/I18nContext';
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
 
 export function GroupTranscriptFolderPicker({ groupId }: { groupId: string }) {
+  const uk = useIsUkrainian();
   const [groupName, setGroupName] = useState('');
   const [savedFolderId, setSavedFolderId] = useState('');
   const [drives, setDrives] = useState<DriveItem[]>([]);
@@ -95,7 +99,9 @@ export function GroupTranscriptFolderPicker({ groupId }: { groupId: string }) {
     try {
       const updated = await api.groups.updateTranscriptFolder(groupId, currentFolderId);
       setSavedFolderId(updated.googleDriveTranscriptFolderId ?? currentFolderId);
-      setMessage(`Папка для транскрипций группы «${updated.name}» сохранена: ${currentPath || 'выбранная папка'}.`);
+      setMessage(uk
+        ? `Папку для транскрипцій групи «${updated.name}» збережено: ${currentPath || 'вибрана папка'}.`
+        : `Папка для транскрипций группы «${updated.name}» сохранена: ${currentPath || 'выбранная папка'}.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -107,14 +113,16 @@ export function GroupTranscriptFolderPicker({ groupId }: { groupId: string }) {
     <section className="panel" style={{ margin: '16px 0 20px', padding: 20, border: '1px solid var(--teacher-selected-border, #f0d8c8)' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
         <div>
-          <h2 style={{ margin: 0 }}>Транскрипции уроков</h2>
+          <h2 style={{ margin: 0 }}>{uk ? 'Транскрипції уроків' : 'Транскрипции уроков'}</h2>
           <p className="muted" style={{ margin: '6px 0 0' }}>
-            Выберите папку Google Drive, куда после уроков группы {groupName ? `«${groupName}»` : ''} будут сохраняться транскрипции Soniox.
+            {uk
+              ? <>Оберіть папку Google Drive, куди після уроків групи {groupName ? `«${groupName}»` : ''} зберігатимуться транскрипції Soniox.</>
+              : <>Выберите папку Google Drive, куда после уроков группы {groupName ? `«${groupName}»` : ''} будут сохраняться транскрипции Soniox.</>}
           </p>
         </div>
         {savedFolderId && (
           <div className="banner banner--success" style={{ margin: 0, padding: '8px 12px' }}>
-            Папка настроена
+            {uk ? 'Папку налаштовано' : 'Папка настроена'}
           </div>
         )}
       </div>
@@ -123,13 +131,13 @@ export function GroupTranscriptFolderPicker({ groupId }: { groupId: string }) {
       {message && <div className="banner banner--success" style={{ marginTop: 12 }}>{message}</div>}
 
       {loading ? (
-        <p className="muted" style={{ marginTop: 14 }}>Загружаем Google Drive…</p>
+        <p className="muted" style={{ marginTop: 14 }}>{uk ? 'Завантажуємо Google Drive…' : 'Загружаем Google Drive…'}</p>
       ) : (
         <div className="stack" style={{ gap: 10, marginTop: 14 }}>
           <label className="field" style={{ margin: 0 }}>
-            <span className="field__label">Общий диск</span>
+            <span className="field__label">{uk ? 'Спільний диск' : 'Общий диск'}</span>
             <select className="select" value={selectedDriveId} onChange={(e) => void chooseDrive(e.target.value)}>
-              <option value="">Выберите диск</option>
+              <option value="">{uk ? 'Оберіть диск' : 'Выберите диск'}</option>
               {drives.map((drive) => <option key={drive.id} value={drive.id}>{drive.name}</option>)}
             </select>
           </label>
@@ -137,10 +145,10 @@ export function GroupTranscriptFolderPicker({ groupId }: { groupId: string }) {
           {selectedDriveId && (
             <>
               <div className="field" style={{ margin: 0 }}>
-                <span className="field__label">Текущая папка</span>
+                <span className="field__label">{uk ? 'Поточна папка' : 'Текущая папка'}</span>
                 <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                   <button className="btn btn--ghost" type="button" onClick={() => void jumpTo(-1)}>
-                    {drives.find((drive) => drive.id === selectedDriveId)?.name ?? 'Корень диска'}
+                    {drives.find((drive) => drive.id === selectedDriveId)?.name ?? (uk ? 'Корінь диска' : 'Корень диска')}
                   </button>
                   {path.map((folder, index) => (
                     <span className="row" style={{ gap: 6 }} key={folder.id}>
@@ -152,11 +160,11 @@ export function GroupTranscriptFolderPicker({ groupId }: { groupId: string }) {
               </div>
 
               <div className="field" style={{ margin: 0 }}>
-                <span className="field__label">Подпапки</span>
+                <span className="field__label">{uk ? 'Підпапки' : 'Подпапки'}</span>
                 {loadingFolders ? (
-                  <p className="muted">Загружаем…</p>
+                  <p className="muted">{uk ? 'Завантажуємо…' : 'Загружаем…'}</p>
                 ) : folders.length === 0 ? (
-                  <p className="muted">В этой папке нет подпапок.</p>
+                  <p className="muted">{uk ? 'У цій папці немає підпапок.' : 'В этой папке нет подпапок.'}</p>
                 ) : (
                   <div className="stack" style={{ gap: 6 }}>
                     {folders.map((folder) => (
@@ -182,10 +190,10 @@ export function GroupTranscriptFolderPicker({ groupId }: { groupId: string }) {
                 style={{ alignSelf: 'flex-start' }}
               >
                 {saving
-                  ? 'Сохраняем…'
+                  ? (uk ? 'Зберігаємо…' : 'Сохраняем…')
                   : currentFolderId === savedFolderId
-                    ? 'Эта папка уже выбрана'
-                    : 'Использовать эту папку для транскрипций'}
+                    ? (uk ? 'Цю папку вже вибрано' : 'Эта папка уже выбрана')
+                    : (uk ? 'Використовувати цю папку для транскрипцій' : 'Использовать эту папку для транскрипций')}
               </button>
             </>
           )}

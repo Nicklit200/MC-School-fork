@@ -34,6 +34,10 @@ export interface BoardSnapshot {
 
 const ROOT = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1';
 
+function isUkrainian(): boolean {
+  try { return typeof localStorage !== 'undefined' && localStorage.getItem('language') === 'UK'; } catch { return false; }
+}
+
 async function request<T>(method: string, eventId: string, suffix = '', data?: unknown): Promise<T> {
   const token = getAccessToken();
   const response = await fetch(
@@ -48,12 +52,12 @@ async function request<T>(method: string, eventId: string, suffix = '', data?: u
     },
   );
   if (!response.ok) {
-    if (response.status === 403) throw new Error('Доступ к тестовой доске пока закрыт.');
-    if (response.status === 404) throw new Error('Доска недоступна: урок не найден или ещё не открыт преподавателем.');
+    if (response.status === 403) throw new Error(isUkrainian() ? 'Доступ до тестової дошки поки закритий.' : 'Доступ к тестовой доске пока закрыт.');
+    if (response.status === 404) throw new Error(isUkrainian() ? 'Дошка недоступна: урок не знайдено або вчитель ще не відкрив його.' : 'Доска недоступна: урок не найден или ещё не открыт преподавателем.');
     if (response.status === 400 && suffix === '/actions') {
-      throw new Error('Действие не сохранилось: проверь толщину инструмента или попробуй провести более короткую линию.');
+      throw new Error(isUkrainian() ? 'Дію не збережено: перевір товщину інструмента або спробуй провести коротшу лінію.' : 'Действие не сохранилось: проверь толщину инструмента или попробуй провести более короткую линию.');
     }
-    throw new Error(`Не удалось связаться с доской (HTTP ${response.status}).`);
+    throw new Error(isUkrainian() ? `Не вдалося зв’язатися з дошкою (HTTP ${response.status}).` : `Не удалось связаться с доской (HTTP ${response.status}).`);
   }
   return response.json() as Promise<T>;
 }

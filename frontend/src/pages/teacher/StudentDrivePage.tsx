@@ -8,7 +8,8 @@ import { DriveFolderPicker } from './DriveFolderPicker';
 
 export function StudentDrivePage() {
   const { studentId = '' } = useParams();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const uk = language === 'UK';
   const [student, setStudent] = useState<StudentListItem | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,8 +22,10 @@ export function StudentDrivePage() {
   return (
     <div>
       <p><Link to={`/students/${studentId}`} className="muted">← {t('common.back')}</Link></p>
-      <h1>Google Drive — {student?.fullName ?? 'ученик'}</h1>
-      <p className="muted">Для каждого ученика отдельно выберите, куда сохранять результаты карточек и куда сохранять сданные PDF-домашки.</p>
+      <h1>Google Drive — {student?.fullName ?? (uk ? 'учень' : 'ученик')}</h1>
+      <p className="muted">{uk
+        ? 'Для кожного учня окремо виберіть, куди зберігати результати карток і куди зберігати здані PDF-домашні завдання.'
+        : 'Для каждого ученика отдельно выберите, куда сохранять результаты карточек и куда сохранять сданные PDF-домашки.'}</p>
       {error && <div className="banner banner--error">{error}</div>}
 
       <DriveFolderPicker

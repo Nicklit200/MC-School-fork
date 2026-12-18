@@ -4,6 +4,9 @@ import { requestBlob } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { PostLessonHomeworkPdfCanvas } from './PostLessonHomeworkPdfCanvas';
 import './post-lesson-homework-review.css';
+import { useI18n } from '../../i18n/I18nContext';
+
+function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
 
 type PdfKind = 'workbook' | 'answers';
 type SavedPdf = { url: string; blob: Blob };
@@ -16,6 +19,7 @@ type SavedPdf = { url: string; blob: Blob };
 export function WorkbookDraftPreviewPage() {
   const { teacherId = '', draftId = '' } = useParams();
   const { user } = useAuth();
+  const uk = useIsUkrainian();
   const [kind, setKind] = useState<PdfKind>('workbook');
   const [files, setFiles] = useState<Partial<Record<PdfKind, SavedPdf>>>({});
   const [loading, setLoading] = useState(true);
@@ -54,7 +58,7 @@ export function WorkbookDraftPreviewPage() {
         }
       } catch {
         if (!cancelled) {
-          setError('Тетрадь недоступна. Проверьте доступ к уроку или откройте ссылку после входа в Mindcrafti.');
+          setError((uk ? 'Зошит недоступний. Перевірте доступ до уроку або відкрийте посилання після входу в Mindcrafti.' : 'Тетрадь недоступна. Проверьте доступ к уроку или откройте ссылку после входа в Mindcrafti.'));
           setLoading(false);
         }
       }
@@ -72,7 +76,7 @@ export function WorkbookDraftPreviewPage() {
 
   if (!allowed) {
     return <div role="alert" className="panel" style={{ padding: 24 }}>
-      Этот черновик доступен только администратору школы или преподавателю его урока.
+      {uk ? 'Ця чернетка доступна лише адміністраторові школи або викладачеві її уроку.' : 'Этот черновик доступен только администратору школы или преподавателю его урока.'}
     </div>;
   }
 
@@ -83,28 +87,28 @@ export function WorkbookDraftPreviewPage() {
       <header style={{ padding: 12, display: 'flex', gap: 12, alignItems: 'center',
         justifyContent: 'space-between', flexWrap: 'wrap', borderBottom: '1px solid #e5e7eb' }}>
         <div>
-          <div style={{ fontSize: 13, color: '#6b7280' }}>MINDCRAFTI SCHOOL · сохранённый черновик</div>
-          <strong>{kind === 'workbook' ? 'Рабочая тетрадь' : 'Ответы для преподавателя'}</strong>
-          <div style={{ fontSize: 12, color: '#6b7280' }}>Черновик не опубликован ученику</div>
+          <div style={{ fontSize: 13, color: '#6b7280' }}>MINDCRAFTI SCHOOL · {uk ? 'збережена чернетка' : 'сохранённый черновик'}</div>
+          <strong>{kind === 'workbook' ? (uk ? 'Робочий зошит' : 'Рабочая тетрадь') : (uk ? 'Відповіді для викладача' : 'Ответы для преподавателя')}</strong>
+          <div style={{ fontSize: 12, color: '#6b7280' }}>{uk ? 'Чернетку не опубліковано для учня' : 'Черновик не опубликован ученику'}</div>
         </div>
-        <nav style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }} aria-label="Материалы">
+        <nav style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }} aria-label={uk ? 'Матеріали' : 'Материалы'}>
           <button className="btn btn--secondary" type="button" onClick={() => setKind('workbook')}
-            aria-pressed={kind === 'workbook'}>Тетрадь</button>
+            aria-pressed={kind === 'workbook'}>{uk ? 'Зошит' : 'Тетрадь'}</button>
           <button className="btn btn--secondary" type="button" onClick={() => setKind('answers')}
-            aria-pressed={kind === 'answers'} disabled={!files.answers}>Ответы</button>
+            aria-pressed={kind === 'answers'} disabled={!files.answers}>{uk ? 'Відповіді' : 'Ответы'}</button>
           {current && <>
-            <a className="btn btn--secondary" href={current.url} target="_blank" rel="noreferrer">Открыть PDF</a>
-            <a className="btn btn--secondary" href={current.url} download={filename}>Скачать PDF</a>
+            <a className="btn btn--secondary" href={current.url} target="_blank" rel="noreferrer">{uk ? 'Відкрити PDF' : 'Открыть PDF'}</a>
+            <a className="btn btn--secondary" href={current.url} download={filename}>{uk ? 'Завантажити PDF' : 'Скачать PDF'}</a>
           </>}
-          <Link className="btn" to={back}>К урокам</Link>
+          <Link className="btn" to={back}>{uk ? 'До уроків' : 'К урокам'}</Link>
         </nav>
       </header>
-      {loading ? <div role="status" style={{ padding: 24 }}>Загружаем сохранённый PDF…</div>
+      {loading ? <div role="status" style={{ padding: 24 }}>{uk ? 'Завантажуємо збережений PDF…' : 'Загружаем сохранённый PDF…'}</div>
         : error ? <div role="alert" style={{ padding: 24 }}>{error}</div>
           : current ? <main style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
               <PostLessonHomeworkPdfCanvas key={kind} blob={current.blob} />
             </main>
-            : <div role="status" style={{ padding: 24 }}>Материал пока недоступен.</div>}
+            : <div role="status" style={{ padding: 24 }}>{uk ? 'Матеріал поки недоступний.' : 'Материал пока недоступен.'}</div>}
     </div>
   );
 }

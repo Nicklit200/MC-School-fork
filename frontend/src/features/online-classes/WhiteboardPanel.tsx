@@ -1448,8 +1448,8 @@ export function WhiteboardPanel({
           primaryActions={isHost ? <>
             {hostActions}
             {!ownerPdfControls && <button type="button" className="board-toolbar__action" disabled={savingLessonDocuments}
-              aria-label={onSaveLessonDocuments ? (savingLessonDocuments ? 'Сохраняем документы…' : 'Сохранить документы урока') : t('onlineClass.whiteboard.saveSnapshot')}
-              title={onSaveLessonDocuments ? 'Сохранить документы урока' : t('onlineClass.whiteboard.saveSnapshot')}
+              aria-label={onSaveLessonDocuments ? (savingLessonDocuments ? (language === 'UK' ? 'Зберігаємо документи…' : 'Сохраняем документы…') : (language === 'UK' ? 'Зберегти документи уроку' : 'Сохранить документы урока')) : t('onlineClass.whiteboard.saveSnapshot')}
+              title={onSaveLessonDocuments ? (language === 'UK' ? 'Зберегти документи уроку' : 'Сохранить документы урока') : t('onlineClass.whiteboard.saveSnapshot')}
               onClick={() => onSaveLessonDocuments ? onSaveLessonDocuments() : void saveSnapshot()}>
               <BoardToolbarIcon name="save" />
             </button>}
@@ -1461,7 +1461,7 @@ export function WhiteboardPanel({
               {language === 'DE' ? 'Fortlaufendes Scrollen' : language === 'UK' ? 'Безперервна прокрутка' : 'Непрерывная прокрутка'}
             </button>}
             {(!ownerPdfControls || camera) && <button type="button" onClick={() => void exportPdf()} disabled={exporting}>
-              {exporting ? t('onlineClass.whiteboard.exporting') : camera ? 'Скачать кадр PDF' : t('onlineClass.whiteboard.exportPdf')}
+              {exporting ? t('onlineClass.whiteboard.exporting') : camera ? (language === 'UK' ? 'Завантажити кадр PDF' : 'Скачать кадр PDF') : t('onlineClass.whiteboard.exportPdf')}
             </button>}
           </>}
         />
@@ -1485,7 +1485,7 @@ export function WhiteboardPanel({
 
       <div ref={stageRef} className="whiteboard__stage">
       {studentFollowRequested && !pupilView.isFresh && <div className="whiteboard__follow-status" role="status">
-        {studentView ? 'Ждём обновление вида ученика…' : 'Ожидаем вид ученика…'}
+        {studentView ? (language === 'UK' ? 'Чекаємо на оновлення вигляду учня…' : 'Ждём обновление вида ученика…') : (language === 'UK' ? 'Очікуємо вигляд учня…' : 'Ожидаем вид ученика…')}
       </div>}
       {!continuous && <div className="whiteboard__topline-pages">
         <PageNavigator current={pages.current} count={pages.count} disabled={locked}

@@ -322,8 +322,8 @@ export const onlineClassesApi = {
   createCompletedLessonReport: (classId: string, studentId: string, requestId: string, teacherInstructions: string) =>
     request<CompletedLessonReportJob>('POST', `/online-classes/${encodeURIComponent(classId)}/completed-lesson-report`, { studentId, requestId, teacherInstructions }),
 
-  completedLessonReportPdf: (classId: string, studentId: string, reportId: string, de: boolean) =>
-    requestBlob(`/online-classes/${encodeURIComponent(classId)}/completed-lesson-report/${encodeURIComponent(reportId)}/pdf?studentId=${encodeURIComponent(studentId)}&language=${de ? 'DE' : 'RU'}`),
+  completedLessonReportPdf: (classId: string, studentId: string, reportId: string, de: boolean, uk = false) =>
+    requestBlob(`/online-classes/${encodeURIComponent(classId)}/completed-lesson-report/${encodeURIComponent(reportId)}/pdf?studentId=${encodeURIComponent(studentId)}&language=${de ? 'DE' : uk ? 'UK' : 'RU'}`),
 
   postLessonHomeworkRecipients: (classId: string) =>
     request<Array<{id: string; name: string}>>('GET', '/online-classes/' + classId + '/post-lesson-homework/recipients'),
