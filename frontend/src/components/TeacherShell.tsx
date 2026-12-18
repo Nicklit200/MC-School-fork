@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode, type KeyboardEvent } from 
 import { NavLink, useLocation } from 'react-router-dom';
 import type { User } from '../api/types';
 import { useI18n } from '../i18n/I18nContext';
+import { stundoRouteAllowed, useProductMode } from '../product/productMode';
 import { TeacherIcon, type TeacherIconName } from './TeacherIcon';
 
 export const RACER_OWNER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
@@ -30,6 +31,7 @@ function Brand() {
 
 export function TeacherShell({ children, user, isImpersonating, returningToAdmin, onReturnToAdmin, onLogout }: Props) {
   const { language, t } = useI18n();
+  const product = useProductMode();
   const de = language === 'DE';
   const uk = language === 'UK';
   const location = useLocation();
@@ -42,7 +44,7 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
   const gameLinks: TeacherLink[] = user.id === RACER_OWNER_ID
     ? [{ to: '/teacher/games', label: de ? 'Spiele' : uk ? 'Ігри' : 'Игры', icon: 'games' }]
     : [];
-  const links: TeacherLink[] = [
+  const menuLinks: TeacherLink[] = [
     { to: '/students', label: de ? 'Meine Schüler' : uk ? 'Мої учні' : 'Мои ученики', icon: 'students' },
     { to: '/parents', label: de ? 'Eltern' : uk ? 'Батьки' : 'Родители', icon: 'parents' },
     { to: '/groups', label: de ? 'Meine Gruppen' : uk ? 'Мої групи' : 'Мои группы', icon: 'groups' },
@@ -53,6 +55,8 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
     ...gameLinks,
     { to: '/teacher/settings', label: de ? 'Einstellungen' : uk ? 'Налаштування' : 'Настройки', icon: 'settings' },
   ];
+  // Stundo shows only its core sections.
+  const links = product === 'STUNDO' ? menuLinks.filter(link => stundoRouteAllowed(link.to)) : menuLinks;
   // On the owner's account groups and parents are tabs of "My pupils": no entry
   // of their own, and "My pupils" stays lit on their pages. Everyone else keeps the entry.
   const groupsAsTab = canPreviewBoard(user.id);
@@ -68,7 +72,9 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
   // The owner's phone bar holds the main sections without a "More" sheet:
   // parents are a tab of "My pupils", the help centre is opened from Settings.
   const ownerBar = ['/students', '/teacher/lessons', '/teacher/games', '/teacher/settings'];
-  const mainLinks = groupsAsTab ? allLinks.filter(link => ownerBar.includes(link.to)) : [allLinks[0], allLinks[2], allLinks[3]];
+  const mainLinks = groupsAsTab ? allLinks.filter(link => ownerBar.includes(link.to))
+    : product === 'STUNDO' ? allLinks.filter(link => ['/students', '/groups', '/teacher/lessons'].includes(link.to))
+      : [allLinks[0], allLinks[2], allLinks[3]];
   const shortLabel = (to: string) => to === '/students' ? (de ? 'Schüler' : uk ? 'Учні' : 'Ученики') : to === '/groups' ? (de ? 'Gruppen' : uk ? 'Групи' : 'Группы')
     : to === '/skills' ? (de ? 'Kompetenzen' : uk ? 'Навички' : 'Навыки') : to === '/teacher/games' ? (de ? 'Spiele' : uk ? 'Ігри' : 'Игры')
       : to === '/teacher/settings' ? (de ? 'Einstellungen' : uk ? 'Налаштування' : 'Настройки') : (de ? 'Unterricht' : uk ? 'Уроки' : 'Уроки');

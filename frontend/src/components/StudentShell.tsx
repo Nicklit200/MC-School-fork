@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useI18n } from '../i18n/I18nContext';
 import '../student-theme.css';
+import { stundoRouteAllowed, useProductMode } from '../product/productMode';
 
 type IconName = 'home' | 'cards' | 'book' | 'calendar' | 'video' | 'skills' | 'settings' | 'logout';
 
@@ -37,9 +38,10 @@ export function StudentShell({ name, children, variant = 'student', isImpersonat
   const de = language === 'DE';
   const uk = language === 'UK';
   const isParent = variant === 'parent';
-  const homePath = isParent ? '/parent' : '/today';
+  const product = useProductMode();
+  const homePath = isParent ? '/parent' : product === 'STUNDO' ? '/student/homeworks' : '/today';
   const settingsPath = isParent ? '/parent/settings' : '/settings';
-  const links: { to: string; label: string; icon: IconName; active: boolean }[] = isParent ? [
+  const menuLinks: { to: string; label: string; icon: IconName; active: boolean }[] = isParent ? [
     { to: '/parent', label: de ? 'Hausaufgaben' : uk ? 'Домашні завдання' : 'Домашние задания', icon: 'book', active: pathname === '/parent' },
     { to: '/parent/skills', label: de ? 'Kompetenzkarte' : uk ? 'Карта навичок' : 'Карта навыков', icon: 'skills', active: pathname.startsWith('/parent/skills') },
     { to: '/parent/settings', label: t('nav.settings'), icon: 'settings', active: pathname.startsWith('/parent/settings') },
@@ -51,6 +53,8 @@ export function StudentShell({ name, children, variant = 'student', isImpersonat
     ...(onlineClassesAvailable ? [{ to: '/online-classes', label: t('nav.onlineClasses'), icon: 'video' as const, active: pathname.startsWith('/online-classes') }] : []),
     { to: '/settings', label: t('nav.settings'), icon: 'settings', active: pathname === '/settings' },
   ];
+  // Stundo shows only its core sections.
+  const links = product === 'STUNDO' ? menuLinks.filter(link => stundoRouteAllowed(link.to)) : menuLinks;
   const current = links.find(link => link.active)?.label ?? t('app.name');
   const initial = (name.trim().charAt(0) || 'M').toLocaleUpperCase();
   const brand = <><img src="/brand/Mindcrafti_Logo_M_OFFICIAL.webp" alt="Mindcrafti School" /><span>Mindcrafti<small>SCHOOL</small></span></>;

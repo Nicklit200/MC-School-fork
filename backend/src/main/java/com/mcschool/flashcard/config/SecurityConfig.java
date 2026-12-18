@@ -71,6 +71,7 @@ public class SecurityConfig {
                                 "/api/v1/public/homework-files/*/worksheet.pdf").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/skill-progress").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/push/config").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public/product").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/story-template/download").permitAll()
                         // Staff-issued capability only; handler verifies HMAC, expiry and current lesson ownership.
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/workbook-drafts/download").permitAll()
