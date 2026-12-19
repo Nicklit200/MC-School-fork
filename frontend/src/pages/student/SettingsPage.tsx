@@ -1,3 +1,4 @@
+import { useProductMode } from '../../product/productMode';
 import { canPreviewBoard } from '../../features/online-classes/boardPreview';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -256,10 +257,11 @@ export function SettingsPage() {
   const nativeApp = sessionStorage.getItem('mindcrafti.nativeApp') === 'yes';
   const standalone = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
+  const stundoLook = useProductMode() === 'STUNDO';
   return (
     <div className="stack">
       <h1>{t('settings.title')}</h1>
-      {user?.role === 'TEACHER' && !canPreviewBoard(user.id) && <section className="panel teacher-theme-settings"><h2>{language === 'DE' ? 'Darstellung' : language === 'UK' ? 'Оформлення' : 'Оформление'}</h2><div className="row">{(['light','dark'] as const).map(value => <button type="button" className="btn btn--secondary" key={value} aria-pressed={teacherTheme === value} onClick={() => { localStorage.setItem('mindcrafti.teacherTheme', value); setTeacherTheme(value); window.dispatchEvent(new Event('teacher-theme-change')); }}>{value === 'light' ? (language === 'DE' ? 'Hell' : language === 'UK' ? 'Світла' : 'Светлая') : (language === 'DE' ? 'Dunkel' : language === 'UK' ? 'Темна' : 'Тёмная')}</button>)}</div></section>}
+      {user?.role === 'TEACHER' && !canPreviewBoard(user.id) && !stundoLook && <section className="panel teacher-theme-settings"><h2>{language === 'DE' ? 'Darstellung' : language === 'UK' ? 'Оформлення' : 'Оформление'}</h2><div className="row">{(['light','dark'] as const).map(value => <button type="button" className="btn btn--secondary" key={value} aria-pressed={teacherTheme === value} onClick={() => { localStorage.setItem('mindcrafti.teacherTheme', value); setTeacherTheme(value); window.dispatchEvent(new Event('teacher-theme-change')); }}>{value === 'light' ? (language === 'DE' ? 'Hell' : language === 'UK' ? 'Світла' : 'Светлая') : (language === 'DE' ? 'Dunkel' : language === 'UK' ? 'Темна' : 'Тёмная')}</button>)}</div></section>}
       {user?.role === 'TEACHER' && canPreviewBoard(user.id) && <section className="panel teacher-help-settings">
         <h2>{language === 'DE' ? 'Hilfe' : language === 'UK' ? 'Довідка' : 'Справка'}</h2>
         <p className="muted">{language === 'DE' ? 'Anleitungen zu Unterricht, Tafel und Hausaufgaben.' : language === 'UK' ? 'Інструкції щодо уроків, дошки та домашніх завдань.' : 'Инструкции по урокам, доске и домашним заданиям.'}</p>

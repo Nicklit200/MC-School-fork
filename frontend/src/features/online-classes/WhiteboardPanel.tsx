@@ -1,3 +1,4 @@
+import { useProductMode } from '../../product/productMode';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import '../../styles/floating-islands.css';
 import '../../styles/whiteboard-original-v3.css';
@@ -457,7 +458,8 @@ export function WhiteboardPanel({
 
   const hostUserId = useHostUserId(classId);
   // Pilot boards (the owner's lessons and the sandbox) use the forgiving pinch.
-  const lightTheme = lightBoardTheme(actorId, isHost ? null : hostUserId);
+  const stundoLook = useProductMode() === 'STUNDO';
+  const lightTheme = stundoLook || lightBoardTheme(actorId, isHost ? null : hostUserId);
   const boardPilot = useBoardPreview() || canPreviewBoard(actorId) || canPreviewBoard(hostUserId);
   useEffect(() => { setAdaptivePinch(boardPilot); }, [boardPilot]);
   const pupilView = useStudentView({

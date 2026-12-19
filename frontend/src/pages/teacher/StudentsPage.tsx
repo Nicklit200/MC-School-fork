@@ -1,3 +1,4 @@
+import { useProductMode } from '../../product/productMode';
 import { SkeletonTiles } from '../../components/Skeleton';
 import { useEffect, useState, type FormEvent } from 'react';
 import { PupilsGroupsTabs } from '../../components/PupilsGroupsTabs';
@@ -22,7 +23,8 @@ export function StudentsPage() {
   const { language, t } = useI18n();
   const navigate = useNavigate();
   // The owner's cabinet: one control line and pupils as tiles.
-  const tiles = canPreviewBoard(useOptionalUser()?.id);
+  const stundoLook = useProductMode() === 'STUNDO';
+  const tiles = canPreviewBoard(useOptionalUser()?.id) || stundoLook;
   const [students, setStudents] = useState<StudentListItem[]>([]);
   const [summaries, setSummaries] = useState<Record<string, CardSummary>>({});
   const [todayCompletion, setTodayCompletion] = useState<Record<string, TodayCompletion>>({});

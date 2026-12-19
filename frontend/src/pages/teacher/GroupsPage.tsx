@@ -1,3 +1,4 @@
+import { useProductMode } from '../../product/productMode';
 import { SkeletonTiles } from '../../components/Skeleton';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { PupilsGroupsTabs } from '../../components/PupilsGroupsTabs';
@@ -23,7 +24,8 @@ export function GroupsPage() {
   const [creating, setCreating] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   useAddRequest(() => setCreateOpen(true));
-  const oneLine = canPreviewBoard(useOptionalUser()?.id);
+  const stundoLook = useProductMode() === 'STUNDO';
+  const oneLine = canPreviewBoard(useOptionalUser()?.id) || stundoLook;
   const [showInactive, setShowInactive] = useState(false);
   const [query, setQuery] = useState('');
   // A group is inactive when none of its pupils is active any more.

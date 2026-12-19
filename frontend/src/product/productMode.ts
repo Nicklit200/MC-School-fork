@@ -39,6 +39,7 @@ export function useProductMode(): ProductMode {
 const STUNDO_ROUTES: RegExp[] = [
   /^\/$/,
   /^\/login\/?$/,
+  /^\/register\/?$/,
   /^\/activate\/?$/,
   /^\/for-teachers\/?$/,
   /^\/students\/?$/,

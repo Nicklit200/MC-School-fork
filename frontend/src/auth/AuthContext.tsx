@@ -10,6 +10,8 @@ interface AuthValue {
   initializing: boolean;
   login: (email: string, password: string) => Promise<User>;
   activate: (invitationToken: string, email: string, password: string) => Promise<User>;
+  /** Stundo only: a teacher creates their own account. */
+  register: (fullName: string, email: string, password: string, language: string) => Promise<User>;
   logout: () => void;
   setUser: (user: User) => void;
 }
@@ -93,6 +95,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applyUser],
   );
 
+  const register = useCallback(
+    async (fullName: string, email: string, password: string, language: string) => {
+      const auth = await api.auth.register(fullName, email, password, language);
+      setAccessToken(auth.accessToken);
+      applyUser(auth.user);
+      return auth.user;
+    },
+    [applyUser],
+  );
+
   const logout = useCallback(() => {
     rememberGroup(null, "");
     clearRecentClassroom();
@@ -107,8 +119,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthValue>(
-    () => ({ user, initializing, login, activate, logout, setUser: applyUser }),
-    [user, initializing, login, activate, logout, applyUser],
+    () => ({ user, initializing, login, activate, register, logout, setUser: applyUser }),
+    [user, initializing, login, activate, register, logout, applyUser],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

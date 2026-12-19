@@ -1,3 +1,4 @@
+import { useProductMode } from '../../product/productMode';
 import { OverviewSkeleton } from '../../components/Skeleton';
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -21,6 +22,8 @@ export function StudentProfilePage() {
   const base = `/students/${studentId}`;
   // Lesson and homework figures replace the three cards on the owner's account while they are tried out.
   const lessonStats = canPreviewBoard(useOptionalUser()?.id);
+  // Stundo is the base mode: no cards, month plan or Google Drive on a pupil's page.
+  const stundo = useProductMode() === 'STUNDO';
   const [settingsOpen, setSettingsOpen] = useState(false);
   const overview = location.pathname.replace(/\/$/, '') === base;
   const [editingUsername, setEditingUsername] = useState(false);
@@ -136,7 +139,7 @@ export function StudentProfilePage() {
 
   const pdfs = homeworks.filter(h => h.hasWorksheet).sort((a, b) => b.startDate.localeCompare(a.startDate));
   const next = lessons.filter(e => new Date(e.startsAt).getTime() > Date.now()).sort((a,b) => a.startsAt.localeCompare(b.startsAt))[0];
-  const tabs = [['', tr('Обзор', 'Übersicht', 'Огляд')], ...(lessonStats ? [] : [['homeworks', tr('Уроки и домашка', 'Unterricht und Hausaufgaben', 'Уроки та домашнє завдання')], ['cards', tr('Карточки', 'Karten', 'Картки')], ['month-plan', tr('План на месяц', 'Monatsplan', 'План на місяць')], ['drive', 'Google Drive']])];
+  const tabs = [['', tr('Обзор', 'Übersicht', 'Огляд')], ...(lessonStats ? [] : [['homeworks', tr('Уроки и домашка', 'Unterricht und Hausaufgaben', 'Уроки та домашнє завдання')], ...(stundo ? [] : [['cards', tr('Карточки', 'Karten', 'Картки')], ['month-plan', tr('План на месяц', 'Monatsplan', 'План на місяць')], ['drive', 'Google Drive']])])];
   // On the owner's overview the buttons sit in the overview's own top line, so the heading and tabs go.
   const oneLine = lessonStats && overview;
   const createHomework = <CreateHomeworkButton lessons={lessons} de={language === 'DE'} onDone={() => setRevision(n => n + 1)} />;
@@ -146,12 +149,12 @@ export function StudentProfilePage() {
   const date = (value: string) => new Intl.DateTimeFormat(language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' }).format(new Date(value.length === 10 ? `${value}T12:00:00` : value));
   return <div className="group-detail-dashboard">
     <Link className="group-detail-back" to="/students">← {tr('К ученикам', 'Schüler', 'До учнів')}</Link>
-    {!oneLine && <div className="group-detail-heading">{lessonStats ? <span /> : <div><h1>{student?.fullName ?? tr('Ученик', 'Schüler', 'Учень')}</h1><p>{tr('Логин', 'Login', 'Логін')}: {student?.username ?? '—'} · {tr('Родитель', 'Elternteil', 'Батьки')}: {student?.parentFullName ?? '—'}</p></div>}<div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+    {!oneLine && <div className="group-detail-heading">{lessonStats ? <span /> : <div><h1>{student?.fullName ?? tr('Ученик', 'Schüler', 'Учень')}</h1><p>{tr('Логин', 'Login', 'Логін')}: {student?.username ?? '—'}{!stundo && <> · {tr('Родитель', 'Elternteil', 'Батьки')}: {student?.parentFullName ?? '—'}</>}</p></div>}<div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
       {!lessonStats && <>
       <button className="btn btn--secondary" type="button" disabled={!student || loading || editingUsername} onClick={() => void renameUsername()}>{tr('Изменить логин', 'Login ändern', 'Змінити логін')}</button>
-      <button className="btn" type="button" onClick={() => void copyParentProgressLink()} disabled={!student || sharingParentLink}>
+      {!stundo && <button className="btn" type="button" onClick={() => void copyParentProgressLink()} disabled={!student || sharingParentLink}>
         {sharingParentLink ? tr('Создаём ссылку…', 'Link wird erstellt…', 'Створюємо посилання…') : tr('🔗 Скопировать ссылку для родителя', '🔗 Eltern-Link kopieren', '🔗 Скопіювати посилання для батьків')}
-      </button>
+      </button>}
       </>}
       {lessonStats
         ? createHomework
@@ -200,11 +203,11 @@ export function StudentProfilePage() {
     </section>}
     {error && <div className="banner banner--error">{error} <button className="btn btn--secondary" onClick={() => setRevision(n => n + 1)}>{tr('Повторить', 'Erneut versuchen', 'Повторити')}</button></div>}
     {!lessonStats && <div className="group-summary-grid">
-      <button className="group-summary-card" onClick={() => navigate(`${base}/cards`)}><div className="group-summary-card__icon group-summary-card__icon--orange">▤</div><div><strong>{loading || error ? '—' : summary?.total ?? 0}</strong><span>{tr('карточек', 'Karten', 'карток')}</span></div><small>{tr('Перейти к карточкам', 'Karten öffnen', 'Перейти до карток')} →</small></button>
+      {!stundo && <button className="group-summary-card" onClick={() => navigate(`${base}/cards`)}><div className="group-summary-card__icon group-summary-card__icon--orange">▤</div><div><strong>{loading || error ? '—' : summary?.total ?? 0}</strong><span>{tr('карточек', 'Karten', 'карток')}</span></div><small>{tr('Перейти к карточкам', 'Karten öffnen', 'Перейти до карток')} →</small></button>}
       <button className="group-summary-card" onClick={() => navigate(`${base}/homeworks`)}><div className="group-summary-card__icon group-summary-card__icon--yellow">▤</div><div><strong>{loading || error ? '—' : pdfs.filter(h => !h.submitted).length}</strong><span>{tr('ДЗ ожидают сдачи', 'offene Hausaufgaben', 'ДЗ очікують здачі')}</span></div><small>{tr('Открыть календарь', 'Kalender öffnen', 'Відкрити календар')} →</small></button>
       <div className="group-summary-card group-summary-card--lesson"><div className="group-summary-card__icon group-summary-card__icon--green">▣</div><div><span>{tr('Следующий урок', 'Nächster Unterricht', 'Наступний урок')}</span><strong className="group-summary-card__lesson">{loading || error || !next ? '—' : date(next.startsAt)}</strong></div><small>{next && !loading && !error ? <Link to={`/teacher/lessons/${encodeURIComponent(next.eventId)}`}>{next.title} →</Link> : loading ? tr('Загрузка…', 'Laden…', 'Завантаження…') : error ? '—' : tr('Ближайших уроков нет', 'Kein Unterricht geplant', 'Найближчих уроків немає')}</small></div>
     </div>}
-    {!lessonStats && timeReport && <div className="panel row" style={{gap:24,justifyContent:'space-around',flexWrap:'wrap',marginBottom:16}}>
+    {!lessonStats && !stundo && timeReport?.summary && <div className="panel row" style={{gap:24,justifyContent:'space-around',flexWrap:'wrap',marginBottom:16}}>
       <div><strong>{Math.round(timeReport.summary.cardSeconds/60)} {language === 'UK' ? 'хв' : 'мин'}</strong><div className="muted">{tr('Карточки за 30 дней','Karten, letzte 30 Tage', 'Картки за 30 днів')}</div></div>
       <div><strong>{Math.round(timeReport.summary.homeworkSeconds/60)} {language === 'UK' ? 'хв' : 'мин'}</strong><div className="muted">{tr('Домашка за 30 дней','Hausaufgaben, letzte 30 Tage', 'Домашні завдання за 30 днів')}</div></div>
       <div><strong>{timeReport.summary.activeDays}</strong><div className="muted">{tr('Активных дней','Aktive Tage', 'Активних днів')}</div></div>
@@ -215,7 +218,7 @@ export function StudentProfilePage() {
     {overview ? !student && !error ? <OverviewSkeleton label={tr('Загружаем данные ученика…', 'Laden…', 'Завантажуємо дані учня…')} /> : !error && student && <>
       {lessonStats && <SkillsOverviewPage fixedStudentId={student.id} onOpenTree={() => navigate('/skills')}
         leading={createHomework} trailing={settingsToggle} />}
-      {!lessonStats && <>
+      {!lessonStats && !stundo && <>
         <MorningWorkbookSwitch studentId={student.id} language={language} />
         <LearningProfileCard student={student} language={language} onSaved={setStudent} />
       </>}

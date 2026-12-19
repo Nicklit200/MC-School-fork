@@ -1,3 +1,4 @@
+import { useProductMode } from '../product/productMode';
 import { NavLink } from 'react-router-dom';
 import { useI18n } from '../i18n/I18nContext';
 import { useOptionalUser } from '../auth/AuthContext';
@@ -12,12 +13,14 @@ import './pupils-groups-tabs.css';
 export function PupilsGroupsTabs() {
   const { language } = useI18n();
   const user = useOptionalUser();
-  if (!canPreviewBoard(user?.id)) return null;
+  const stundo = useProductMode() === 'STUNDO';
+  if (!canPreviewBoard(user?.id) && !stundo) return null;
   const de = language === 'DE';
   const uk = language === 'UK';
   return <nav className="pupils-groups-tabs" aria-label={de ? 'Schüler, Gruppen und Eltern' : uk ? 'Учні, групи та батьки' : 'Ученики, группы и родители'}>
     <NavLink to="/students" end>{de ? 'Schüler' : uk ? 'Учні' : 'Ученики'}</NavLink>
     <NavLink to="/groups" end>{de ? 'Gruppen' : uk ? 'Групи' : 'Группы'}</NavLink>
-    <NavLink to="/parents" end>{de ? 'Eltern' : uk ? 'Батьки' : 'Родители'}</NavLink>
+    {/* Stundo has no parent accounts. */}
+    {!stundo && <NavLink to="/parents" end>{de ? 'Eltern' : uk ? 'Батьки' : 'Родители'}</NavLink>}
   </nav>;
 }

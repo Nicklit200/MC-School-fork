@@ -55,4 +55,27 @@ class StundoApiPolicyTest {
     void removedFeaturesAreClosed(String path) {
         assertFalse(StundoApiPolicy.allows(path), path);
     }
+
+    /** Stundo is the base mode: nothing that spends AI tokens is reachable. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/api/v1/mcp",
+            "/api/v1/ai-pilot/run",
+            "/api/v1/workbook-drafts/d1",
+            "/api/v1/morning-workbook/students/s1",
+            "/api/v1/online-classes/42/kolin/voice",
+            "/api/v1/online-classes/42/kolin/apps/versions/1/review",
+            "/api/v1/online-classes/42/kolin/page-analyses",
+            "/api/v1/online-classes/42/post-lesson-homework",
+            "/api/v1/online-classes/42/skill-review",
+            "/api/v1/lesson-preparations/ev1/page-solutions",
+            "/api/v1/lesson-preparations/ev1/homework-series",
+            "/api/v1/homeworks/h1/check",
+            "/api/v1/skill-boards/students",
+            "/api/v1/school-assessments",
+            "/api/v1/parents",
+            "/api/v1/teacher-help/articles"})
+    void nothingThatSpendsTokensIsOpen(String path) {
+        assertFalse(StundoApiPolicy.allows(path), path);
+    }
 }
