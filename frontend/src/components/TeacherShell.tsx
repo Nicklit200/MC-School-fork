@@ -6,7 +6,6 @@ import { NavLink, useLocation } from 'react-router-dom';
 import type { User } from '../api/types';
 import { useI18n } from '../i18n/I18nContext';
 import { stundoRouteAllowed, useProductMode } from '../product/productMode';
-import { StundoTrialNote } from '../product/StundoTrialNote';
 import { TeacherIcon, type TeacherIconName } from './TeacherIcon';
 
 export const RACER_OWNER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
@@ -131,7 +130,6 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
           <div className="teacher-topbar-avatar" title={user.fullName}>{nameInitials}</div>
         </div>
       </header>
-      {product === 'STUNDO' && <StundoTrialNote />}
       <main id="teacher-main" tabIndex={-1} className="content teacher-content"><Suspense fallback={<PageLoading />}>{children}</Suspense></main>
     </section>
     <nav className="teacher-mobile-nav" data-games={gameLinks.length > 0 ? 'true' : undefined}

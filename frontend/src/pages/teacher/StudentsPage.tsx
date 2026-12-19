@@ -82,7 +82,7 @@ export function StudentsPage() {
     setError(null);
     try {
       const created = await api.students.create(fullName.trim(), '');
-      await api.students.updateLearningProfile(created.student.id, { grade: Number(grade), schoolType: school, learningPace: null, learningStrengths: '', learningDifficulties: '', explanationStyle: '', learningNotes: '' }).catch(e => setError(toErrorMessage(e, t)));
+      if (!stundoLook) await api.students.updateLearningProfile(created.student.id, { grade: Number(grade), schoolType: school, learningPace: null, learningStrengths: '', learningDifficulties: '', explanationStyle: '', learningNotes: '' }).catch(e => setError(toErrorMessage(e, t)));
       setCreatedStudent(created);
       setFullName('');
       setCreateOpen(false);
@@ -243,11 +243,13 @@ export function StudentsPage() {
         <form onSubmit={onCreate}>
           <div className="teacher-create-grid">
             <label className="field">
-              <span className="field__label">{language === 'DE' ? 'Name des Schülers' : language === 'UK' ? 'Ім\'я учня' : 'Имя ученика'}</span>
+              <span className="field__label">{stundoLook
+                ? (language === 'DE' ? 'Vor- und Nachname' : language === 'UK' ? 'Ім\'я та прізвище' : 'Имя и фамилия')
+                : (language === 'DE' ? 'Name des Schülers' : language === 'UK' ? 'Ім\'я учня' : 'Имя ученика')}</span>
               <input className="input" autoFocus disabled={creating} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={language === 'DE' ? 'Name eingeben' : language === 'UK' ? 'Введіть ім\'я учня' : 'Введите имя ученика'} required />
             </label>
           </div>
-          <div className="teacher-create-grid"><label className="field"><span>{language === 'UK' ? 'Клас / Klasse' : 'Класс / Klasse'}</span><select className="input" value={grade} onChange={e => setGrade(e.target.value)}>{Array.from({length:13},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}</select></label><label className="field"><span>Школа / Schule</span><select className="input" value={school} onChange={e => setSchool(e.target.value as SchoolType)}>{(['GYMNASIUM','REALSCHULE','MITTELSCHULE','WIRTSCHAFTSSCHULE','FACHOBERSCHULE','GESAMTSCHULE','WERKREALSCHULE','OTHER'] as SchoolType[]).map(value=><option key={value} value={value}>{schoolTypeLabel(value,language)}</option>)}</select></label></div><button type="button" className="teacher-popover-close teacher-icon-button" aria-label={language === 'UK' ? 'Закрити' : 'Закрыть'} onClick={()=>setCreateOpen(false)}>×</button>
+          {!stundoLook && <div className="teacher-create-grid"><label className="field"><span>{language === 'UK' ? 'Клас / Klasse' : 'Класс / Klasse'}</span><select className="input" value={grade} onChange={e => setGrade(e.target.value)}>{Array.from({length:13},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}</select></label><label className="field"><span>Школа / Schule</span><select className="input" value={school} onChange={e => setSchool(e.target.value as SchoolType)}>{(['GYMNASIUM','REALSCHULE','MITTELSCHULE','WIRTSCHAFTSSCHULE','FACHOBERSCHULE','GESAMTSCHULE','WERKREALSCHULE','OTHER'] as SchoolType[]).map(value=><option key={value} value={value}>{schoolTypeLabel(value,language)}</option>)}</select></label></div>}<button type="button" className="teacher-popover-close teacher-icon-button" aria-label={language === 'UK' ? 'Закрити' : 'Закрыть'} onClick={()=>setCreateOpen(false)}>×</button>
           <p className="teacher-form-hint"><span>ⓘ</span>{language === 'DE' ? 'Der Schüler ist sofort vollständig im System verfügbar. Login und Passwort können später weitergegeben werden.' : language === 'UK' ? 'Учень одразу повністю доступний у системі. Логін і пароль можна передати йому пізніше.' : 'Ученик сразу полностью доступен в системе. Логин и пароль можно передать ему позже.'}</p>
           <button className="btn teacher-primary-btn" type="submit" disabled={creating}>{language === 'DE' ? 'Schüler hinzufügen' : language === 'UK' ? 'Додати учня' : 'Добавить ученика'}</button>
         </form>
@@ -282,8 +284,10 @@ export function StudentsPage() {
                     )}
                   </div>
                   <div className="teacher-student-meta">
+                    {stundoLook ? (student.username ? `${language === 'DE' ? 'Login' : language === 'UK' ? 'Логін' : 'Логин'}: ${student.username}` : '') : <>
                     {student.grade ? `${student.grade} ${language === 'DE' ? 'Klasse' : language === 'UK' ? 'клас' : 'класс'}` : (language === 'DE' ? 'Klasse nicht angegeben' : language === 'UK' ? 'Клас не вказано' : 'Класс не указан')}
                     {student.schoolType && <> · {schoolTypeLabel(student.schoolType, language)}</>}
+                    </>}
                   </div>
                 </div>
 

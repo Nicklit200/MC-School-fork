@@ -2,6 +2,7 @@ package com.mcschool.flashcard.drive;
 
 import com.mcschool.flashcard.drive.dto.DriveItemResponse;
 import com.mcschool.flashcard.groups.StudentGroup;
+import com.mcschool.flashcard.product.ProductProperties;
 import com.mcschool.flashcard.users.User;
 import com.mcschool.flashcard.users.UserRepository;
 import java.util.HashSet;
@@ -58,20 +59,35 @@ public class GoogleDriveStructureService {
 
     private final GoogleDriveService googleDriveService;
     private final UserRepository userRepository;
+    // The service for independent teachers has no Google Drive: nothing is provisioned there.
+    private final boolean enabled;
 
     // Kept for tests/direct construction. Spring uses the annotated constructor.
     public GoogleDriveStructureService(GoogleDriveService googleDriveService) {
-        this(googleDriveService, null);
+        this(googleDriveService, null, null);
+    }
+
+    public GoogleDriveStructureService(GoogleDriveService googleDriveService,
+                                       UserRepository userRepository) {
+        this(googleDriveService, userRepository, null);
     }
 
     @Autowired
     public GoogleDriveStructureService(GoogleDriveService googleDriveService,
-                                       UserRepository userRepository) {
+                                       UserRepository userRepository,
+                                       ProductProperties product) {
         this.googleDriveService = googleDriveService;
         this.userRepository = userRepository;
+        this.enabled = product == null || !product.stundo();
+    }
+
+    /** False in the service for independent teachers: pupils and groups get no Drive folders there. */
+    public boolean enabled() {
+        return enabled;
     }
 
     public synchronized void provisionIndividualStudent(User teacher, User student) {
+        if (!enabled) return;
         FolderContext teacherRoot = teacherRoot(teacher);
         DriveItemResponse studentRoot = ensureNamedEntityFolder(
                 teacherRoot.driveId(), teacherRoot.folderId(), student.getFullName());
@@ -84,11 +100,13 @@ public class GoogleDriveStructureService {
     }
 
     public synchronized void provisionGroup(User teacher, StudentGroup group) {
+        if (!enabled) return;
         GroupFolders folders = ensureGroup(teacher, group.getName());
         group.updateTranscriptFolder(folders.folders().get("Транскрипции").id());
     }
 
     public synchronized void provisionGroupMember(User teacher, StudentGroup group, User student) {
+        if (!enabled) return;
         GroupFolders groupFolders = ensureGroup(teacher, group.getName());
         group.updateTranscriptFolder(groupFolders.folders().get("Транскрипции").id());
 

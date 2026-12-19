@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useI18n } from '../i18n/I18nContext';
+import { useProductMode } from '../product/productMode';
 import { PupilsGroupsTabs } from './PupilsGroupsTabs';
 import { TeacherIcon } from './TeacherIcon';
 import '../pages/teacher/student-tiles.css';
@@ -18,6 +19,8 @@ export function PupilsToolbar({ showInactive, onShowInactive, activeCount, inact
   const { language } = useI18n();
   const de = language === 'DE';
   const uk = language === 'UK';
+  // The service for independent teachers has no parents and no school classes.
+  const service = useProductMode() === 'STUNDO';
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -38,7 +41,9 @@ export function PupilsToolbar({ showInactive, onShowInactive, activeCount, inact
     </div>
     <label className="teacher-student-search"><TeacherIcon name="search" />
       <input type="search" value={query} onChange={event => onQuery(event.target.value)} aria-label={de ? 'Suchen' : uk ? 'Пошук' : 'Поиск'}
-        placeholder={de ? 'Nach Name oder Klasse suchen' : uk ? 'Пошук за ім’ям або класом' : 'Поиск по имени или классу'} />
+        placeholder={service
+          ? (de ? 'Nach Name suchen' : uk ? 'Пошук за ім’ям' : 'Поиск по имени')
+          : (de ? 'Nach Name oder Klasse suchen' : uk ? 'Пошук за ім’ям або класом' : 'Поиск по имени или классу')} />
     </label>
     <div className="pupils-add" ref={wrap}>
       <button className="btn" type="button" aria-haspopup="menu" aria-expanded={open} aria-label={de ? 'Hinzufügen' : uk ? 'Додати' : 'Добавить'} onClick={() => setOpen(value => !value)}>
@@ -46,7 +51,7 @@ export function PupilsToolbar({ showInactive, onShowInactive, activeCount, inact
       </button>
       {open && <div className="pupils-add__menu" role="menu">
         <button type="button" role="menuitem" onClick={() => add('/students')}>{de ? 'Schüler' : uk ? 'Учня' : 'Ученика'}</button>
-        <button type="button" role="menuitem" onClick={() => add('/parents')}>{de ? 'Elternteil' : uk ? 'Батьків' : 'Родителя'}</button>
+        {!service && <button type="button" role="menuitem" onClick={() => add('/parents')}>{de ? 'Elternteil' : uk ? 'Батьків' : 'Родителя'}</button>}
         <button type="button" role="menuitem" onClick={() => add('/groups')}>{de ? 'Gruppe' : uk ? 'Групу' : 'Группу'}</button>
       </div>}
     </div>

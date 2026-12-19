@@ -54,7 +54,7 @@ export default function RegisterPage() {
       <form className="login-card" onSubmit={onSubmit}>
         <h1 className="login-card__title">{tr('Регистрация', 'Registrierung', 'Реєстрація')}</h1>
         <p className="login-card__subtitle">
-          {tr('Первый месяц бесплатно. Карта не нужна.', 'Der erste Monat ist kostenlos. Keine Karte nötig.', 'Перший місяць безкоштовно. Картка не потрібна.')}
+          {tr('Создайте аккаунт преподавателя.', 'Legen Sie Ihr Konto als Lehrkraft an.', 'Створіть акаунт вчителя.')}
         </p>
 
         {error && <div className="banner banner--error" role="alert">{error}</div>}
@@ -73,7 +73,7 @@ export default function RegisterPage() {
         </label>
 
         <button className="login-submit" type="submit" disabled={submitting}>
-          {submitting ? tr('Создаём аккаунт…', 'Konto wird angelegt…', 'Створюємо акаунт…') : tr('Начать бесплатно', 'Kostenlos starten', 'Почати безкоштовно')}
+          {submitting ? tr('Создаём аккаунт…', 'Konto wird angelegt…', 'Створюємо акаунт…') : tr('Создать аккаунт', 'Konto anlegen', 'Створити акаунт')}
         </button>
 
         <div className="login-activate-link">
