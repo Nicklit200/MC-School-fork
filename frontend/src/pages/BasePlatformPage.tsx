@@ -10,7 +10,7 @@ type Text = { ru: string; de: string; uk: string };
 const T = (ru: string, de: string, uk: string): Text => ({ ru, de, uk });
 
 /** Price of the one plan, in euro a month. */
-const PRICE = '9,90';
+const PRICE = '19,90';
 
 const FEATURES: { icon: string; title: Text; text: Text }[] = [
   { icon: '✎', title: T('Интерактивная доска', 'Interaktives Whiteboard', 'Інтерактивна дошка'),
