@@ -57,7 +57,8 @@ export function StudentShell({ name, children, variant = 'student', isImpersonat
   const links = product === 'STUNDO' ? menuLinks.filter(link => stundoRouteAllowed(link.to)) : menuLinks;
   const current = links.find(link => link.active)?.label ?? t('app.name');
   const initial = (name.trim().charAt(0) || 'M').toLocaleUpperCase();
-  const brand = <><img src="/brand/Mindcrafti_Logo_M_OFFICIAL.webp" alt="Mindcrafti School" /><span>Mindcrafti<small>SCHOOL</small></span></>;
+  // The service for independent teachers has no name yet: pupils see no school brand there.
+  const brand = product === 'STUNDO' ? null : <><img src="/brand/Mindcrafti_Logo_M_OFFICIAL.webp" alt="Mindcrafti School" /><span>Mindcrafti<small>SCHOOL</small></span></>;
 
   return (
     <div className={`student-shell${isParent ? ' student-shell--parent' : ''}`} data-variant={variant}>
@@ -86,7 +87,7 @@ export function StudentShell({ name, children, variant = 'student', isImpersonat
         </div>}
         <header className="student-shell__topbar">
           <NavLink className="student-shell__brand student-shell__mobile-brand" to={homePath}>{brand}</NavLink>
-          <div className="student-shell__breadcrumb">Mindcrafti <span>/ {current}</span></div>
+          <div className="student-shell__breadcrumb">{product === 'STUNDO' ? <span>{current}</span> : <>Mindcrafti <span>/ {current}</span></>}</div>
           <NavLink to={settingsPath} className="student-shell__avatar" aria-label={de ? 'Kontoeinstellungen öffnen' : uk ? 'Відкрити налаштування акаунта' : 'Открыть настройки аккаунта'}>{initial}</NavLink>
         </header>
         <main className="content student-shell__main" id="student-main" tabIndex={-1}>{children}</main>

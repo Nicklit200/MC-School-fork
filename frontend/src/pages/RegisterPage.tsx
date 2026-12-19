@@ -5,7 +5,6 @@ import { useAuth } from '../auth/AuthContext';
 import { homePathForRole } from '../auth/roleRoutes';
 import { useI18n } from '../i18n/I18nContext';
 import { LanguageToggle } from '../components/LanguageToggle';
-import { PLATFORM_NAME } from './ForTeachersPage';
 import '../login-page.css';
 
 /** Stundo: a teacher creates their own account and starts the free month. */
@@ -51,11 +50,6 @@ export default function RegisterPage() {
     <div className="login-screen">
       <div className="login-decor-dots login-decor-dots--top" />
       <div className="login-decor-dots login-decor-dots--bottom" />
-
-      <div className="login-brand" aria-label={PLATFORM_NAME}>
-        <div className="login-brand__mark">S</div>
-        <div className="login-brand__name"><span>{PLATFORM_NAME}</span></div>
-      </div>
 
       <form className="login-card" onSubmit={onSubmit}>
         <h1 className="login-card__title">{tr('Регистрация', 'Registrierung', 'Реєстрація')}</h1>
