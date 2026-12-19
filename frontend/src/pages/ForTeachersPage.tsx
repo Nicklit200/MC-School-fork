@@ -11,7 +11,8 @@ type Text = { ru: string; de: string; uk: string };
 const T = (ru: string, de: string, uk: string): Text => ({ ru, de, uk });
 
 /** Name of the teacher platform (separate from the Mindcrafti School brand). */
-export const PLATFORM_NAME = 'Stundo';
+/** The service has no name yet, so the page speaks of "the platform". */
+const NAME = { ru: 'Платформа', de: 'Die Plattform', uk: 'Платформа' };
 
 const FEATURES: { icon: string; title: Text; text: Text }[] = [
   { icon: '✎', title: T('Интерактивная доска', 'Interaktives Whiteboard', 'Інтерактивна дошка'),
@@ -103,7 +104,7 @@ const PARENT_GETS: Text[] = [
 
 const FAQ: { q: Text; a: Text }[] = [
   { q: T('Нужно ли что-то устанавливать?', 'Muss ich etwas installieren?', 'Чи потрібно щось встановлювати?'),
-    a: T(`Нет. ${PLATFORM_NAME} открывается в браузере на iPad и компьютере. Ученик заходит по ссылке.`, `Nein. ${PLATFORM_NAME} läuft im Browser auf iPad und Computer. Schüler kommen per Link dazu.`, `Ні. ${PLATFORM_NAME} відкривається в браузері на iPad і комп'ютері. Учень заходить за посиланням.`) },
+    a: T(`Нет. ${NAME.ru} открывается в браузере на iPad и компьютере. Ученик заходит по ссылке.`, `Nein. ${NAME.de} läuft im Browser auf iPad und Computer. Schüler kommen per Link dazu.`, `Ні. ${NAME.uk} відкривається в браузері на iPad і комп'ютері. Учень заходить за посиланням.`) },
   { q: T('Кто проверяет домашку: ИИ или я?', 'Wer korrigiert: die KI oder ich?', 'Хто перевіряє домашку: ШІ чи я?'),
     a: T('ИИ проверяет сразу после сдачи и считает процент правильных ответов. Вы видите все ошибки и можете исправить результат вручную.', 'Die KI korrigiert direkt nach der Abgabe und berechnet die Trefferquote. Sie sehen alle Fehler und können das Ergebnis von Hand ändern.', 'ШІ перевіряє одразу після здачі й рахує відсоток правильних відповідей. Ви бачите всі помилки й можете виправити результат вручну.') },
   { q: T('Можно ли отредактировать отчёт перед отправкой родителям?', 'Kann ich den Bericht vor dem Versand bearbeiten?', 'Чи можна відредагувати звіт перед надсиланням батькам?'),
@@ -132,7 +133,7 @@ export default function ForTeachersPage() {
 
   useEffect(() => {
     const title = document.title;
-    document.title = tr(`${PLATFORM_NAME} для преподавателей`, `${PLATFORM_NAME} für Lehrkräfte`, `${PLATFORM_NAME} для вчителів`);
+    document.title = tr('Платформа для преподавателей', 'Plattform für Lehrkräfte', 'Платформа для вчителів');
     // Prices are still being tested: keep the page out of search engines for now.
     const robots = document.createElement('meta');
     robots.name = 'robots';
@@ -143,7 +144,7 @@ export default function ForTeachersPage() {
 
   return <div className="ft">
     <header className="ft-nav">
-      <a className="ft-brand" href="#top"><span className="ft-logo" aria-hidden="true">S</span><span>{PLATFORM_NAME}</span></a>
+      <a className="ft-brand" href="#top"><span>{tr('Для преподавателей', 'Für Lehrkräfte', 'Для вчителів')}</span></a>
       <nav aria-label={tr('Разделы', 'Bereiche', 'Розділи')}>
         <a href="#features">{tr('Возможности', 'Funktionen', 'Можливості')}</a>
         <a href="#how">{tr('Как это работает', 'So funktioniert es', 'Як це працює')}</a>
@@ -170,9 +171,9 @@ export default function ForTeachersPage() {
         <div className="ft-hero__text">
           <p className="ft-kicker">{tr('Для репетиторов и преподавателей', 'Für Nachhilfe- und Lehrkräfte', 'Для репетиторів і вчителів')}</p>
           <h1>{tr('Урок, домашка и отчёт родителям. В одном месте.', 'Stunde, Hausaufgaben und Elternbericht. An einem Ort.', 'Урок, домашка та звіт батькам. В одному місці.')}</h1>
-          <p className="ft-lead">{tr(`${PLATFORM_NAME} берёт на себя всё, что вокруг урока: доску, домашние задания, проверку, рабочие тетради и отчёты. А вы просто учите.`,
-            `${PLATFORM_NAME} übernimmt alles rund um die Stunde: Board, Hausaufgaben, Korrektur, Arbeitshefte und Berichte. Sie unterrichten einfach.`,
-            `${PLATFORM_NAME} бере на себе все, що навколо уроку: дошку, домашні завдання, перевірку, робочі зошити та звіти. А ви просто навчаєте.`)}</p>
+          <p className="ft-lead">{tr(`${NAME.ru} берёт на себя всё, что вокруг урока: доску, домашние задания, проверку, рабочие тетради и отчёты. А вы просто учите.`,
+            `${NAME.de} übernimmt alles rund um die Stunde: Board, Hausaufgaben, Korrektur, Arbeitshefte und Berichte. Sie unterrichten einfach.`,
+            `${NAME.uk} бере на себе все, що навколо уроку: дошку, домашні завдання, перевірку, робочі зошити та звіти. А ви просто навчаєте.`)}</p>
           <div className="ft-actions">
             {cabinet
               ? <Link className="ft-btn ft-btn--primary" to={cabinet}>{cabinetLabel}</Link>
@@ -202,9 +203,9 @@ export default function ForTeachersPage() {
         <h2>{tr('До, во время и после урока', 'Vor, während und nach der Stunde', 'До, під час і після уроку')}</h2>
         <div className="ft-steps">
           <Step n="1" title={tr('До урока', 'Vor der Stunde', 'До уроку')}>
-            {tr(`${PLATFORM_NAME} собирает ошибки ученика из домашки и готовит личную рабочую тетрадь к уроку. Вы открываете урок, и всё уже на месте.`,
-              `${PLATFORM_NAME} sammelt die Fehler aus den Hausaufgaben und bereitet ein persönliches Arbeitsheft vor. Sie öffnen die Stunde, alles ist da.`,
-              `${PLATFORM_NAME} збирає помилки учня з домашки й готує особистий робочий зошит до уроку. Ви відкриваєте урок, і все вже на місці.`)}
+            {tr(`${NAME.ru} собирает ошибки ученика из домашки и готовит личную рабочую тетрадь к уроку. Вы открываете урок, и всё уже на месте.`,
+              `${NAME.de} sammelt die Fehler aus den Hausaufgaben und bereitet ein persönliches Arbeitsheft vor. Sie öffnen die Stunde, alles ist da.`,
+              `${NAME.uk} збирає помилки учня з домашки й готує особистий робочий зошит до уроку. Ви відкриваєте урок, і все вже на місці.`)}
           </Step>
           <Step n="2" title={tr('На уроке', 'In der Stunde', 'На уроці')}>
             {tr('Общая доска, тетрадь каждого ученика и статистика группы на одном экране. Урок записывается в текст.',
@@ -285,14 +286,14 @@ export default function ForTeachersPage() {
       </section>
 
       <section className="ft-cta" id="contact">
-        <h2>{tr(`Попробуйте ${PLATFORM_NAME} на своих учениках`, `Testen Sie ${PLATFORM_NAME} mit Ihren Schülern`, `Спробуйте ${PLATFORM_NAME} на своїх учнях`)}</h2>
+        <h2>{tr('Попробуйте платформу на своих учениках', 'Testen Sie die Plattform mit Ihren Schülern', 'Спробуйте платформу на своїх учнях')}</h2>
         <p>{tr('Покажем платформу на живом примере и поможем перенести ваших учеников.', 'Wir zeigen die Plattform an einem echten Beispiel und helfen beim Umzug Ihrer Schüler.', 'Покажемо платформу на живому прикладі й допоможемо перенести ваших учнів.')}</p>
         <a className="ft-btn ft-btn--light" href={CONTACT_URL}>{tr('Записаться на демо', 'Demo vereinbaren', 'Записатися на демо')}</a>
       </section>
     </main>
 
     <footer className="ft-footer">
-      <span>© {new Date().getFullYear()} {PLATFORM_NAME}</span>
+      <span>© {new Date().getFullYear()}</span>
       <Link to="/login">{tr('Вход для преподавателей', 'Login für Lehrkräfte', 'Вхід для вчителів')}</Link>
     </footer>
   </div>;

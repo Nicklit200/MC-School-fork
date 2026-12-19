@@ -85,12 +85,17 @@ const RegisterPage = lazy(() => loadRouteModule(() => import('./pages/RegisterPa
 const ForTeachersPage = lazy(() => loadRouteModule(() => import('./pages/ForTeachersPage')));
 const GamesPage = lazy(() => loadRouteModule(() => import('./racer/GamesPage')));
 
-/** The start address for a visitor: the sales page on Stundo, the sign-in page on the school site. */
-function VisitorStart() {
+/**
+ * Pages only the service for independent teachers has: its sales page at the start address
+ * and sign-up. They wait for the product mode, so a direct link works; the school site sends
+ * both to sign-in.
+ */
+function VisitorStart({ signup = false }: { signup?: boolean }) {
   const [mode, setMode] = useState<ProductMode | null>(null);
   useEffect(() => { let live = true; void loadProductMode().then(m => { if (live) setMode(m); }); return () => { live = false; }; }, []);
   if (!mode) return <PageLoading />;
-  return mode === 'STUNDO' ? <ForTeachersPage /> : <Navigate to="/login" replace />;
+  if (mode !== 'STUNDO') return <Navigate to="/login" replace />;
+  return signup ? <RegisterPage /> : <ForTeachersPage />;
 }
 
 export function App() {
@@ -98,6 +103,8 @@ export function App() {
   const location = useLocation();
   const uk = useIsUkrainian();
   const product = useProductMode();
+  // The service for independent teachers has no name yet: its browser tab carries no school name.
+  useEffect(() => { if (product === 'STUNDO' && /mindcrafti/i.test(document.title)) document.title = uk ? 'Платформа для вчителів' : 'Платформа для преподавателей'; }, [product, uk, location.pathname]);
   const classroom = useNativeClassroomResume(initializing, user);
   const group = useNativeGroup(initializing, user?.role === 'TEACHER' ? user.id : null);
   if (classroom.direct) return <Navigate to={classroom.direct} replace />;
@@ -192,7 +199,7 @@ export function App() {
 
       {/* Stundo: a visitor who is not signed in lands on the sales page; a signed-in one goes to the cabinet. */}
       {!user && <Route path="/" element={<VisitorStart />} />}
-      {product === 'STUNDO' && <Route path="/register" element={<RegisterPage />} />}
+      <Route path="/register" element={<VisitorStart signup />} />
       <Route path="*" element={<Navigate to={user ? homePathForRole(user.role) : '/login'} replace />} />
     </Routes></Suspense></RouteErrorBoundary>
   );

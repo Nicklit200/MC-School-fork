@@ -24,11 +24,8 @@ type Props = {
 };
 
 function Brand({ stundo }: { stundo: boolean }) {
-  // Stundo is its own product: no school name or logo in its cabinet.
-  if (stundo) return <div className="teacher-brand">
-    <span className="teacher-brand__logo teacher-brand__logo--stundo" aria-hidden="true">S</span>
-    <div className="teacher-brand__text"><span>Stundo</span></div>
-  </div>;
+  // The service for independent teachers has no name yet: its cabinet carries no brand at all.
+  if (stundo) return null;
   return <div className="teacher-brand">
     <img className="teacher-brand__logo" src="/brand/Mindcrafti_Logo_M_OFFICIAL.webp" alt="Mindcrafti School" />
     <div className="teacher-brand__text"><span>Mindcrafti</span><small>School</small></div>
@@ -125,7 +122,7 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
     </aside>
     <section className="teacher-workspace">
       <header className="teacher-topbar">
-        <div className="teacher-breadcrumb">{product === 'STUNDO' ? 'Stundo' : 'Mindcrafti'} <span>/</span> {de ? 'Lehrkraft' : uk ? 'Вчитель' : 'Преподаватель'}</div>
+        <div className="teacher-breadcrumb">{product !== 'STUNDO' && <>Mindcrafti <span>/</span> </>}{de ? 'Lehrkraft' : uk ? 'Вчитель' : 'Преподаватель'}</div>
         <div className="teacher-mobile-brand"><Brand stundo={product === 'STUNDO'} /><span>{de ? 'Lehrkraft' : uk ? 'Вчитель' : 'Преподаватель'}</span></div>
         <div className="teacher-topbar-actions">
           {isImpersonating && <button type="button" className="teacher-admin-return" disabled={returningToAdmin} onClick={onReturnToAdmin}>

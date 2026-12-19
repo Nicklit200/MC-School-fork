@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { useProductMode } from '../product/productMode';
 import { homePathForRole } from '../auth/roleRoutes';
 import { useI18n } from '../i18n/I18nContext';
 import { LanguageToggle } from '../components/LanguageToggle';
@@ -8,6 +9,8 @@ import '../login-page.css';
 
 export function LoginPage() {
   const { user, login } = useAuth();
+  // The service for independent teachers has no name yet: its sign-in page shows no school brand.
+  const unnamed = useProductMode() === 'STUNDO';
   const { language, t } = useI18n();
   const navigate = useNavigate();
   const [identifier, setIdentifier] = useState('');
@@ -39,10 +42,12 @@ export function LoginPage() {
       <div className="login-decor-dots login-decor-dots--top" />
       <div className="login-decor-dots login-decor-dots--bottom" />
 
+      {!unnamed && <>
       <div className="login-brand" aria-label="MindCrafti School">
         <div className="login-brand__mark">M</div>
         <div className="login-brand__name"><span>MindCrafti</span> School</div>
       </div>
+      </>}
 
       <form className="login-card" onSubmit={onSubmit}>
         <h1 className="login-card__title">{language === 'DE' ? 'Anmeldung' : language === 'UK' ? 'Вхід' : 'Вход'}</h1>
