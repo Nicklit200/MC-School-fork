@@ -150,3 +150,5 @@
 }
 
 .ft-btn--nav { padding: 8px 16px; font-size: 14px; }
+.ft-plans--single { grid-template-columns: minmax(0, 420px); justify-content: center; }
+@media (max-width: 640px) { .ft-btn--nav { display: none; } }
