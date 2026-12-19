@@ -102,6 +102,10 @@ export function LoginPage() {
             : t('login.submit')}
         </button>
 
+        {unnamed && <div className="login-activate-link">
+          <Link to="/register">{language === 'DE' ? 'Noch kein Konto? Registrieren' : language === 'UK' ? 'Немає акаунта? Зареєструватися' : 'Нет аккаунта? Зарегистрироваться'}</Link>
+        </div>}
+
         <div className="login-activate-link">
           <Link to="/activate">{t('activate.title')}</Link>
         </div>

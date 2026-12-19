@@ -58,6 +58,9 @@ public class HomeworkDriveExportService {
     @Async
     @Transactional
     public void exportSubmittedHomework(UUID studentId, UUID homeworkId) {
+        if (googleDriveStructureService != null && !googleDriveStructureService.enabled()) {
+            return; // the service for independent teachers keeps submissions on the site only
+        }
         Homework homework = homeworkRepository.findByIdAndStudentId(homeworkId, studentId).orElse(null);
         if (homework == null || !homework.isSubmitted()) {
             return;

@@ -43,7 +43,7 @@ const PROS: Text[] = [
   T('Всё для урока в одном месте: доска, видео, тетрадь, домашка и расписание.', 'Alles für die Stunde an einem Ort: Board, Video, Heft, Hausaufgaben und Stundenplan.', 'Усе для уроку в одному місці: дошка, відео, зошит, домашка й розклад.'),
   T('Ничего не нужно устанавливать ни вам, ни ученику.', 'Weder Sie noch Ihre Schüler müssen etwas installieren.', 'Нічого не потрібно встановлювати ні вам, ні учневі.'),
   T('Одна понятная цена без доплат за учеников и уроки.', 'Ein klarer Preis ohne Aufschläge für Schüler oder Stunden.', 'Одна зрозуміла ціна без доплат за учнів та уроки.'),
-  T('Первый месяц бесплатно и без карты: можно спокойно попробовать на своих учениках.', 'Der erste Monat ist kostenlos und ohne Karte: in Ruhe mit den eigenen Schülern testen.', 'Перший місяць безкоштовно й без картки: можна спокійно спробувати на своїх учнях.'),
+  T('Ученику не нужен email: вы создаёте его сами и передаёте логин.', 'Schüler brauchen keine E-Mail: Sie legen sie selbst an und geben den Login weiter.', 'Учневі не потрібен email: ви створюєте його самі й передаєте логін.'),
 ];
 const CONS: Text[] = [
   T('Уроки ведутся с iPad или компьютера. С телефона вести урок неудобно, и мы это не поддерживаем.', 'Unterrichtet wird am iPad oder Computer. Am Handy ist das unpraktisch und wird nicht unterstützt.', 'Уроки проводяться з iPad або комп\'ютера. З телефона вести урок незручно, і ми це не підтримуємо.'),
@@ -62,8 +62,8 @@ const PLAN_POINTS: Text[] = [
 const FAQ: { q: Text; a: Text }[] = [
   { q: T('Нужно ли что-то устанавливать?', 'Muss ich etwas installieren?', 'Чи потрібно щось встановлювати?'),
     a: T('Нет. Платформа открывается в браузере на iPad и компьютере. Ученик заходит по ссылке.', 'Nein. Die Plattform läuft im Browser auf iPad und Computer. Schüler kommen per Link dazu.', 'Ні. Платформа відкривається в браузері на iPad і комп\'ютері. Учень заходить за посиланням.') },
-  { q: T('Что будет после бесплатного месяца?', 'Was passiert nach dem kostenlosen Monat?', 'Що буде після безкоштовного місяця?'),
-    a: T(`Подписка стоит ${PRICE} € в месяц. Карту при регистрации мы не просим, так что сама по себе оплата не спишется.`, `Das Abo kostet ${PRICE} € im Monat. Bei der Registrierung fragen wir nicht nach einer Karte, es wird also nichts von selbst abgebucht.`, `Підписка коштує ${PRICE} € на місяць. Картку під час реєстрації ми не просимо, тож сама по собі оплата не спишеться.`) },
+  { q: T('Сколько это стоит?', 'Was kostet das?', 'Скільки це коштує?'),
+    a: T(`Подписка стоит ${PRICE} € в месяц за одного преподавателя. Учеников, групп и уроков можно сколько угодно.`, `Das Abo kostet ${PRICE} € im Monat pro Lehrkraft. Schüler, Gruppen und Stunden sind unbegrenzt.`, `Підписка коштує ${PRICE} € на місяць за одного вчителя. Учнів, груп і уроків можна скільки завгодно.`) },
   { q: T('Подходит для групповых занятий?', 'Geht das auch mit Gruppen?', 'Чи підходить для групових занять?'),
     a: T('Да. В группе все работают на общей доске, а домашка у каждого ученика своя.', 'Ja. In der Gruppe arbeiten alle am gemeinsamen Board, und jeder Schüler hat eigene Hausaufgaben.', 'Так. У групі всі працюють на спільній дошці, а домашка в кожного учня своя.') },
   { q: T('Могу ли я использовать свои материалы?', 'Kann ich eigene Materialien nutzen?', 'Чи можу я використовувати свої матеріали?'),
@@ -84,10 +84,10 @@ export default function BasePlatformPage() {
   const cabinetLabel = user?.role === 'TEACHER'
     ? tr('К ученикам', 'Zu den Schülern', 'До учнів')
     : tr('Открыть платформу', 'Plattform öffnen', 'Відкрити платформу');
-  const tryFree = tr('Попробовать бесплатно', 'Kostenlos testen', 'Спробувати безкоштовно');
+  const signUp = tr('Зарегистрироваться', 'Registrieren', 'Зареєструватися');
   const action = (className: string) => cabinet
     ? <Link className={className} to={cabinet}>{cabinetLabel}</Link>
-    : <Link className={className} to="/register">{tryFree}</Link>;
+    : <Link className={className} to="/register">{signUp}</Link>;
 
   useEffect(() => {
     const title = document.title;
@@ -132,7 +132,7 @@ export default function BasePlatformPage() {
             {action('ft-btn ft-btn--primary')}
             <a className="ft-btn" href="#how">{tr('Как это работает', 'So funktioniert es', 'Як це працює')}</a>
           </div>
-          <p className="ft-note">{tr('Первый месяц бесплатно, карта не нужна. Работает в браузере на iPad и компьютере.', 'Der erste Monat ist kostenlos, keine Karte nötig. Läuft im Browser auf iPad und Computer.', 'Перший місяць безкоштовно, картка не потрібна. Працює в браузері на iPad і комп\'ютері.')}</p>
+          <p className="ft-note">{tr('Работает в браузере на iPad и компьютере.', 'Läuft im Browser auf iPad und Computer.', 'Працює в браузері на iPad і комп\'ютері.')}</p>
         </div>
         <HeroMockup tr={tr} />
       </section>
@@ -186,7 +186,7 @@ export default function BasePlatformPage() {
 
       <section className="ft-section ft-section--soft" id="pricing">
         <h2>{tr('Одна цена', 'Ein Preis', 'Одна ціна')}</h2>
-        <p className="ft-sub">{tr('Цена в месяц за одного преподавателя. Первый месяц бесплатно.', 'Preis pro Monat und Lehrkraft. Der erste Monat ist kostenlos.', 'Ціна на місяць за одного вчителя. Перший місяць безкоштовно.')}</p>
+        <p className="ft-sub">{tr('Цена в месяц за одного преподавателя.', 'Preis pro Monat und Lehrkraft.', 'Ціна на місяць за одного вчителя.')}</p>
         <div className="ft-plans ft-plans--single">
           <article className="ft-plan ft-plan--featured">
             <h3>{tr('Базовый', 'Basis', 'Базовий')}</h3>
@@ -205,7 +205,7 @@ export default function BasePlatformPage() {
 
       <section className="ft-cta">
         <h2>{tr('Попробуйте платформу на своих учениках', 'Testen Sie die Plattform mit Ihren Schülern', 'Спробуйте платформу на своїх учнях')}</h2>
-        <p>{tr('Регистрация занимает минуту. Первый месяц бесплатно, карта не нужна.', 'Die Registrierung dauert eine Minute. Der erste Monat ist kostenlos, keine Karte nötig.', 'Реєстрація займає хвилину. Перший місяць безкоштовно, картка не потрібна.')}</p>
+        <p>{tr('Регистрация занимает минуту.', 'Die Registrierung dauert eine Minute.', 'Реєстрація займає хвилину.')}</p>
         {action('ft-btn ft-btn--light')}
       </section>
     </main>
