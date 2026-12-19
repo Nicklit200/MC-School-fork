@@ -82,6 +82,7 @@ const NotebookCameraPage = lazy(() => loadRouteModule(() => import('./features/n
 
 import { RACER_OWNER_ID } from './components/TeacherShell';
 const RegisterPage = lazy(() => loadRouteModule(() => import('./pages/RegisterPage')));
+const BasePlatformPage = lazy(() => loadRouteModule(() => import('./pages/BasePlatformPage')));
 const ForTeachersPage = lazy(() => loadRouteModule(() => import('./pages/ForTeachersPage')));
 const GamesPage = lazy(() => loadRouteModule(() => import('./racer/GamesPage')));
 
@@ -95,7 +96,7 @@ function VisitorStart({ signup = false }: { signup?: boolean }) {
   useEffect(() => { let live = true; void loadProductMode().then(m => { if (live) setMode(m); }); return () => { live = false; }; }, []);
   if (!mode) return <PageLoading />;
   if (mode !== 'STUNDO') return <Navigate to="/login" replace />;
-  return signup ? <RegisterPage /> : <ForTeachersPage />;
+  return signup ? <RegisterPage /> : <BasePlatformPage />;
 }
 
 export function App() {
@@ -122,7 +123,7 @@ export function App() {
       <Route path="/skills" element={<ProtectedRoute><Layout><SkillsPage /></Layout></ProtectedRoute>} />
       <Route path="/skill-progress" element={<PublicSkillProgressPage />} />
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/for-teachers" element={<ForTeachersPage />} />
+      <Route path="/for-teachers" element={product === 'STUNDO' ? <BasePlatformPage /> : <ForTeachersPage />} />
       <Route path="/activate" element={<ActivatePage />} />
       <Route path="/trial/join/:token" element={<TrialGuestJoinPage />} />
       <Route path="/phone-camera/:cameraId?" element={<Suspense fallback={<p>{uk ? 'Відкриваємо камеру…' : 'Открываем камеру…'}</p>}><PhoneCameraPage /></Suspense>} />
