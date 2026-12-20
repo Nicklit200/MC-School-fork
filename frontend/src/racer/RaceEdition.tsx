@@ -5,6 +5,33 @@ import './edition.css'
 
 export default function RaceEdition({ uk }: { uk: boolean }) {
   const [open, setOpen] = useState(false)
+  const [roster, setRoster] = useState<{id:string;fullName:string}[] | null>(null)
+  const [pupil, setPupil] = useState('')
+  const [submitted, setSubmitted] = useState<string[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function loadRoster() {
+    setBusy(true)
+    setError('')
+    try {
+      const { api } = await import('../api/client')
+      const list = await api.students.list()
+      setRoster(list.map(({id,fullName})=>({id,fullName})))
+    } catch { setError(uk ? 'Не вдалося завантажити учнів' : 'Не удалось загрузить учеников') }
+    finally { setBusy(false) }
+  }
+  async function launch() {
+    if (!pupil) { setSubmitted([]); setOpen(true); return }
+    setBusy(true)
+    setError('')
+    try {
+      const { api } = await import('../api/client')
+      const list = await api.homeworks.listForStudent(pupil)
+      setSubmitted([...new Set(list.filter(h => h.studentId === pupil && h.hasWorksheet && h.submitted === true).map(h => h.id))])
+      setOpen(true)
+    } catch { setError(uk ? 'Не вдалося перевірити роботи' : 'Не удалось проверить домашние работы') }
+    finally { setBusy(false) }
+  }
   const frame = useRef<HTMLIFrameElement>(null)
   useEffect(() => {
     if (!open) return
@@ -16,12 +43,20 @@ export default function RaceEdition({ uk }: { uk: boolean }) {
     <div className="racer-entry">
       <div><strong>Mindcrafti Racer 3D</strong>
         <small>{uk ? '12 авто · 11 босів · Прогрес у цьому браузері' : '12 машин · 11 боссов · Прогресс в этом браузере'}</small>
+        <div className="racer-check">
+          {roster === null ? <button type="button" disabled={busy} onClick={loadRoster}>{uk ? 'Перевірити домашні роботи' : 'Проверить домашку'}</button> :
+            <select aria-label={uk ? 'Учень' : 'Ученик'} disabled={busy} value={pupil} onChange={e=>{setPupil(e.target.value); setError('')}}>
+              <option value="">{uk ? 'Без учня' : 'Без ученика'}</option>
+              {roster.map(s=><option key={s.id} value={s.id}>{s.fullName}</option>)}
+            </select>}
+          <small>{error || (uk ? '150 C за здану роботу · тест у цьому браузері' : '150 C за сданную работу · проверка в этом браузере')}</small>
+        </div>
       </div>
-      <button type="button" onClick={() => setOpen(true)}>{uk ? 'Грати' : 'Играть'} ›</button>
+      <button type="button" disabled={busy} onClick={launch}>{uk ? 'Грати' : 'Играть'} ›</button>
     </div>
     {open && createPortal(<div className="racer-view" role="dialog" aria-modal="true" aria-label="Mindcrafti Racer">
       <button type="button" onClick={() => setOpen(false)}>‹ {uk ? 'Ігри' : 'Игры'}</button>
-      <iframe ref={frame} title="Mindcrafti Racer 3D" srcDoc={garage} onLoad={() => frame.current?.contentWindow?.focus()} allow="fullscreen; accelerometer; gyroscope" />
+      <iframe data-pupil={pupil} data-submitted={JSON.stringify(submitted)} ref={frame} title="Mindcrafti Racer 3D" srcDoc={garage} onLoad={() => frame.current?.contentWindow?.focus()} allow="fullscreen; accelerometer; gyroscope" />
     </div>, document.body)}
   </>
 }

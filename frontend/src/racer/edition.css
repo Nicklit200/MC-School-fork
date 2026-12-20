@@ -8,3 +8,8 @@
 @media (orientation:portrait) and (pointer:coarse) and (hover:none){
 .racer-view{inset:0 auto auto 0;width:100dvh;height:100vw;transform-origin:top left;transform:translateX(100vw) rotate(90deg)}
 }
+.racer-check{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.racer-check select,.racer-entry .racer-check button{background:#242936;color:#fff;border:1px solid #687082;font:14px system-ui;padding:7px 10px;border-radius:7px;max-width:100%}
+.racer-entry>div{min-width:0}
+.racer-check small{margin:0}
+@media(max-width:600px){.racer-entry{flex-wrap:wrap}}
