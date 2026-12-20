@@ -1,3 +1,4 @@
+import { SkeletonText } from '../../components/Skeleton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -175,7 +176,12 @@ export function GroupHomeworkDetailPage() {
   }
 
   if (loading && !representative) {
-    return <p className="muted">{t('common.loading')}</p>;
+    // While loading: the way back, the title and the file line on their places.
+    return <div className="mc-skeleton-real" role="status" aria-label={t('common.loading')}>
+      <p><SkeletonText width={130} /></p>
+      <h1><SkeletonText width={300} /></h1>
+      <div className="banner banner--info"><SkeletonText width="40%" /></div>
+    </div>;
   }
 
   if (!representative) {

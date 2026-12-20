@@ -1,3 +1,4 @@
+import { SkeletonText } from '../../components/Skeleton';
 import { useProductMode } from '../../product/productMode';
 import './lesson-agenda.css';
 import { useLessonPdf } from './useLessonPdf';
@@ -226,7 +227,24 @@ export function LessonWorkspacePage() {
     if(prep.transcriptFilename){open('transcript');return;}const url=URL.createObjectURL(new Blob([prep.sonioxTranscriptText || prep.transcriptText || ''],{type:'text/plain;charset=utf-8'}));window.open(url,'_blank','noopener,noreferrer');window.setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
 
-  if (loading) return <p className="muted">{t('common.loading')}</p>;
+  // While loading: the page's own heading and cards on their places, only empty and shimmering.
+  if (loading) return <div className={(newPage ? 'lesson-workspace lesson-workspace--v2' : 'lesson-workspace') + ' mc-skeleton-real'} role="status" aria-label={t('common.loading')}>
+    {!newPage && <span className="workspace-back"><SkeletonText width={150} /></span>}
+    <div className={newPage ? 'workspace-heading-row lesson-topbar' : 'workspace-heading-row'}>
+      <div className="teacher-page-heading"><h1><SkeletonText width={240} /></h1><p><SkeletonText width={170} /></p></div>
+    </div>
+    {!newPage && <section className="workspace-summary panel"><div><span><SkeletonText width={80} /></span><strong><SkeletonText width={140} /></strong></div><div><span><SkeletonText width={60} /></span><strong><SkeletonText width={120} /></strong></div></section>}
+    <div className="workspace-columns">
+      {!newPage && <div className="workspace-info-grid"><section className="panel workspace-card workspace-homework-card">
+        <div className="workspace-card-heading"><span className="mc-skeleton" aria-hidden="true">&nbsp;</span><h2><SkeletonText width={170} /></h2></div>
+        <span className="btn btn--secondary mc-skeleton" aria-hidden="true" style={{ color: 'transparent' }}>{de ? 'Hausaufgaben vergeben' : uk ? 'Задати домашнє завдання' : 'Выдать домашку'}</span>
+      </section></div>}
+      <div className="workspace-materials"><section className="panel workspace-card">
+        <div className="workspace-card-heading"><span className="mc-skeleton" aria-hidden="true">&nbsp;</span><h2><SkeletonText width={210} /></h2></div>
+        <div className="workspace-pupil-halves"><div><strong><SkeletonText width={130} /></strong><p className="muted workspace-filename"><SkeletonText width={150} /></p><div className="workspace-actions"><span className="btn btn--secondary mc-skeleton" aria-hidden="true" style={{ color: 'transparent' }}><TeacherIcon name="upload"/>{de ? 'Arbeitsheft hinzufügen' : uk ? 'Додати зошит' : 'Добавить тетрадь'}</span></div></div><div><strong><SkeletonText width={90} /></strong><p className="muted workspace-filename"><SkeletonText width={150} /></p><div className="workspace-actions"><span className="btn btn--secondary mc-skeleton" aria-hidden="true" style={{ color: 'transparent' }}><TeacherIcon name="upload"/>{de ? 'Arbeitsheft hinzufügen' : uk ? 'Додати зошит' : 'Добавить тетрадь'}</span></div></div></div>
+      </section></div>
+    </div>
+  </div>;
   function openCompleted(id: string) {
     if (pdf.open(signal => lessonPreparationApi.preview(eventId, 'completed-documents', signal, id))) return;
     void perform(() => completedLessonApi.open(eventId, id));

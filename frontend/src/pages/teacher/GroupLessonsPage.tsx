@@ -9,6 +9,7 @@ import { TrialAgendaCopyButton } from './TrialAgendaCopyButton';
 import { trialInvitationsApi } from '../../api/trialInvitations';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
+import { SkeletonText, rememberCount, rememberedCount } from '../../components/Skeleton';
 import { ApiRequestError } from '../../api/client';
 import { driveApi, type DriveItem } from '../../api/drive';
 import { lessonPreparationApi } from '../../api/lessonPreparation';
@@ -49,7 +50,8 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
   const { language, t } = useI18n();
   // Owner's cabinet: one "Add" button for lessons and school assessments.
   const stundoLook = useProductMode() === 'STUNDO';
-  const ownerLook = canPreviewBoard(useOptionalUser()?.id) || stundoLook;
+  const teacherIdForCounts = useOptionalUser()?.id;
+  const ownerLook = canPreviewBoard(teacherIdForCounts) || stundoLook;
   const [assessmentRequest, setAssessmentRequest] = useState(0);
   const [calendarView, setCalendarView] = useState<'week' | 'month'>(() => localStorage.getItem('mindcrafti.calendarView') === 'month' ? 'month' : 'week');
   const [readiness, setReadiness] = useState<Record<string, boolean>>({});
@@ -268,6 +270,10 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
     return Array.from({length:count},(_,offset)=>{const date=addDays(start,offset);const key=localDateKey(date);return {key,date,lessons:lessonsByDay.get(key)??[]};});
   }, [weekCursor, lessonsByDay, calendarView, selectedDayKey]);
   const selectedLessons = lessonsByDay.get(selectedDayKey) ?? [];
+  // Loading shows as many lesson cards as today had the last time the schedule was open.
+  const expectedToday = rememberedCount('lessonsToday', teacherIdForCounts);
+  const todayLessonCount = (lessonsByDay.get(berlinDateKey(new Date().toISOString())) ?? []).length;
+  useEffect(() => { if (!loading) rememberCount('lessonsToday', teacherIdForCounts, todayLessonCount); }, [loading, todayLessonCount, teacherIdForCounts]);
   const selectedRegularLessons = selectedLessons.flatMap(entry=>entry.kind==='regular'?[entry.item]:[]);
   const visibleLessonsKey = selectedRegularLessons.map(item =>
     [item.eventId, item.studentId ?? '', item.groupId ?? ''].join(':')).join('|');
@@ -717,7 +723,18 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
         {!stundoLook && <SchoolAssessmentAgenda language={language} students={students} selectedDate={selectedDayKey} onDemand={ownerLook} openRequest={assessmentRequest}
           events={schoolAssessments} onChanged={async()=>{setSchoolAssessments(await schoolAssessmentsApi.list());}} />}
          {refreshing && !loading && <p className="muted" role="status">{language === 'DE' ? 'Stundenplan wird aktualisiert…' : language === 'UK' ? 'Оновлюємо розклад…' : 'Обновляем расписание…'}</p>}
-        {loading ? <p className="muted">{t('common.loading')}</p>
+        {loading ? (expectedToday === 0
+            // No lessons on this day last time: the empty block's own shape.
+            ? <div className="lesson-agenda-empty mc-skeleton-real" role="status" aria-label={t('common.loading')}><strong><SkeletonText width={210} /></strong><p><SkeletonText width={300} /></p></div>
+            // The real lesson cards, only empty and shimmering.
+            : <div className="lesson-agenda-list mc-skeleton-real" role="status" aria-label={t('common.loading')}>
+                {Array.from({ length: expectedToday }, (_, index) => <article key={index} className="lesson-agenda-card" aria-hidden="true">
+                  <div className="lesson-agenda-card__row"><div className="lesson-agenda-card__link">
+                    <div className="lesson-agenda-card__when"><strong><SkeletonText width={46} /></strong><span><SkeletonText width={36} /></span></div>
+                    <div className="lesson-agenda-card__info"><h3><SkeletonText width={`${150 + ((index * 37) % 90)}px`} /></h3><p><SkeletonText width={170} /></p></div>
+                  </div></div>
+                </article>)}
+              </div>)
            : selectedLessons.length ? <div className="lesson-agenda-list">{selectedLessons.map(renderAgendaEntry)}</div>
           : error ? <div className="teacher-empty-state"><button className="btn btn--secondary" type="button" onClick={() => void loadAll()}>{language === 'DE' ? 'Erneut versuchen' : language === 'UK' ? 'Повторити завантаження' : 'Повторить загрузку'}</button></div>
            : <div className="lesson-agenda-empty"><strong>{language === 'DE' ? 'Kein Unterricht geplant' : language === 'UK' ? 'На цей день уроків немає' : 'На этот день уроков нет'}</strong><p>{language === 'DE' ? 'Wähle einen anderen Tag oder plane einen neuen Unterricht.' : language === 'UK' ? 'Виберіть інший день або заплануйте нове заняття.' : 'Выберите другой день или запланируйте новое занятие.'}</p></div>}

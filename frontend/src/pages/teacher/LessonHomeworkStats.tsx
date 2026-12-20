@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, type LessonHomeworkStats as Stats } from '../../api/client';
-import { OverviewSkeleton } from '../../components/Skeleton';
-import { SkillsOverviewPage } from './SkillsOverviewPage';
+import { SkillsOverviewPage, SkillsOverviewSkeleton } from './SkillsOverviewPage';
 import { useI18n } from '../../i18n/I18nContext';
 import './morning-lesson-digest.css';
 import './lesson-homework.css';
@@ -36,7 +35,7 @@ export function LessonHomeworkStats({ eventId, de, month, actions, below, pupilS
   const shownMonth = month ?? new Date().toISOString().slice(0, 7);
   return <div className="lesson-stats">
     {state.failed && <p className="muted" role="alert">{de ? 'Statistik konnte nicht geladen werden.' : uk ? 'Не вдалося завантажити статистику.' : 'Не удалось загрузить статистику.'}</p>}
-    {!state.failed && !stats && <OverviewSkeleton label={de ? 'Wird geladen…' : uk ? 'Завантаження…' : 'Загрузка…'} />}
+    {!state.failed && !stats && <SkillsOverviewSkeleton lesson label={de ? 'Wird geladen…' : uk ? 'Завантаження…' : 'Загрузка…'} />}
     {stats && !pupils.length && <p className="muted">{de ? 'Dieser Stunde sind noch keine Schüler zugeordnet.' : uk ? 'До цього уроку ще не прив\'язано учнів.' : 'К этому уроку ещё не привязаны ученики.'}</p>}
     {pupils.length > 0 && <SkillsOverviewPage key={eventId} lesson={{ pupils, month: shownMonth, slot: pupilSlot ?? null }} trailing={actions} below={below} />}
     {!pupils.length && (typeof below === 'function' ? below(null) : below)}

@@ -1,4 +1,4 @@
-import { SkeletonTiles } from '../../components/Skeleton';
+import { SkeletonPupilTiles, SkeletonText, SkeletonTiles, rememberCount, rememberedCount } from '../../components/Skeleton';
 import { PupilsGroupsTabs } from '../../components/PupilsGroupsTabs';
 import { PupilsToolbar, useAddRequest } from '../../components/PupilsToolbar';
 import { useOptionalUser } from '../../auth/AuthContext';
@@ -23,7 +23,10 @@ export function TeacherParentsPage() {
   const [creating, setCreating] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   useAddRequest(() => setCreateOpen(true));
-  const oneLine = canPreviewBoard(useOptionalUser()?.id);
+  const userId = useOptionalUser()?.id;
+  const oneLine = canPreviewBoard(userId);
+  // As many placeholders while loading as there were parents last time.
+  const expectedParents = rememberedCount('parents', userId);
   const [showInactive, setShowInactive] = useState(false);
   const [query, setQuery] = useState('');
   const activeParents = parents.filter(parent => parent.status === 'ACTIVE');
@@ -35,6 +38,7 @@ export function TeacherParentsPage() {
         .filter(Boolean).join(' ').toLocaleLowerCase().includes(needle))
     : parents;
   const [loading, setLoading] = useState(true);
+  useEffect(() => { if (!loading) rememberCount('parents', userId, parents.length); }, [loading, parents.length, userId]);
   const [error, setError] = useState<string | null>(null);
 
   async function reload() {
@@ -233,7 +237,10 @@ export function TeacherParentsPage() {
 
       {!oneLine && <h2 style={{ marginTop: 28 }}>{language === 'DE' ? 'Elternkonten' : language === 'UK' ? 'Акаунти батьків' : 'Аккаунты родителей'}</h2>}
       {loading ? (
-        <SkeletonTiles count={8} label={language === 'DE' ? 'Laden…' : language === 'UK' ? 'Завантаження…' : 'Загрузка…'} />
+        expectedParents === 0
+          ? <div className="teacher-empty-state mc-skeleton-real" role="status"><SkeletonText width={170} /></div>
+          : oneLine ? <SkeletonPupilTiles count={expectedParents} className="teacher-student-list teacher-student-tiles teacher-parent-tiles" />
+            : <SkeletonTiles count={expectedParents} />
       ) : shownParents.length === 0 ? (
         <div className="teacher-empty-state">
           {oneLine && parents.length > 0 ? (needle ? (language === 'DE' ? 'Keine Eltern gefunden.' : language === 'UK' ? 'Батьків не знайдено.' : 'Родители не найдены.') : (language === 'DE' ? 'Keine Eltern in dieser Liste.' : language === 'UK' ? 'У цьому списку батьків немає.' : 'В этом списке родителей нет.'))
