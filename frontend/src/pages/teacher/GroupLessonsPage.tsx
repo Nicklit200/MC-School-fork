@@ -166,7 +166,8 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
       if (live()) { setError(toErrorMessage(failure, t)); setLoading(false); }
     }).finally(() => { if (live()) setRefreshing(false); });
     const options = Promise.all([
-      api.lessons.googleCalendarConnection().catch(() => ({ connected: false, authorizationUrl: null })),
+      // The base service has no Google Calendar: nothing to ask the server for.
+      stundoLook ? Promise.resolve({ connected: false, authorizationUrl: null }) : api.lessons.googleCalendarConnection().catch(() => ({ connected: false, authorizationUrl: null })),
       api.auth.me(), api.students.list(), api.groups.list(),
     ]).then(([googleConnection, currentTeacher, studentList, groupList]) => {
       if (!live()) return;
@@ -176,7 +177,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
     // Stundo has no school assessments: nothing to load and no error about them.
     const exams=stundoLook?Promise.resolve():schoolAssessmentsApi.list().then(items=>{if(live())setSchoolAssessments(items);})
       .catch(()=>{if(live())setError(previous=>previous||(language==='UK'?'Не вдалося завантажити контрольні. Перевірте з’єднання.':'Не удалось загрузить контрольные. Проверьте соединение.'));});
-    const invitations = trialInvitationsApi.listMine().then(ids => {
+    const invitations = (stundoLook ? Promise.resolve<string[]>([]) : trialInvitationsApi.listMine()).then(ids => {
       if (live()) setInvitedTrialIds(ids);
     }).catch(() => { /* Native unassigned trials remain shareable even when history is unavailable. */ });
     await Promise.all([saved, refresh, options, invitations, exams]);
@@ -202,7 +203,10 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
       const members = [...new Map(group.students.map(student => [student.id, student])).values()];
       const entries = await Promise.all(members.map(async student => {
         const [homeworks, history, summary] = await Promise.all([
-          api.homeworks.listForStudent(student.id), api.students.reviewHistory(student.id), api.cards.summaryForStudent(student.id),
+          api.homeworks.listForStudent(student.id),
+          // The base service has no cards: no review history and no card counts to load.
+          stundoLook ? Promise.resolve([] as DailyReviewHistoryItem[]) : api.students.reviewHistory(student.id),
+          stundoLook ? Promise.resolve({ dueNow: 0, awaitingRepetition: 0 }) : api.cards.summaryForStudent(student.id),
         ]);
         return { homeworks, brief: buildStudentBrief(student.id, student.fullName, homeworks, history, summary.dueNow + summary.awaitingRepetition, language === 'UK') };
       }));
@@ -635,9 +639,9 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
 
         </div>}
 
-        {finished && !returnedLessonId && linkedGroup && lesson.groupId && <TranscriptUpload eventId={lesson.eventId} target={{ kind: 'group', id: lesson.groupId, initialFolderId: brief?.group.googleDriveTranscriptFolderId ?? groups.find((group) => group.id === lesson.groupId)?.googleDriveTranscriptFolderId ?? null }} language={language} />}
-        {finished && !returnedLessonId && !linkedGroup && lesson.studentId && <TranscriptUpload eventId={lesson.eventId} target={{ kind: 'student', id: lesson.studentId, initialFolderId: students.find((student) => student.id === lesson.studentId)?.googleDriveTranscriptFolderId ?? null }} language={language} />}
-        {finished && !returnedLessonId && !linkedGroup && !lesson.studentId && teacher && <TranscriptUpload eventId={lesson.eventId} target={{ kind: 'trial', id: teacher.id, initialFolderId: teacher.googleDriveTrialTranscriptFolderId ?? null }} language={language} />}
+        {!stundoLook && finished && !returnedLessonId && linkedGroup && lesson.groupId && <TranscriptUpload eventId={lesson.eventId} target={{ kind: 'group', id: lesson.groupId, initialFolderId: brief?.group.googleDriveTranscriptFolderId ?? groups.find((group) => group.id === lesson.groupId)?.googleDriveTranscriptFolderId ?? null }} language={language} />}
+        {!stundoLook && finished && !returnedLessonId && !linkedGroup && lesson.studentId && <TranscriptUpload eventId={lesson.eventId} target={{ kind: 'student', id: lesson.studentId, initialFolderId: students.find((student) => student.id === lesson.studentId)?.googleDriveTranscriptFolderId ?? null }} language={language} />}
+        {!stundoLook && finished && !returnedLessonId && !linkedGroup && !lesson.studentId && teacher && <TranscriptUpload eventId={lesson.eventId} target={{ kind: 'trial', id: teacher.id, initialFolderId: teacher.googleDriveTrialTranscriptFolderId ?? null }} language={language} />}
       </article>
     );
   }
@@ -718,7 +722,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
           : error ? <div className="teacher-empty-state"><button className="btn btn--secondary" type="button" onClick={() => void loadAll()}>{language === 'DE' ? 'Erneut versuchen' : language === 'UK' ? 'Повторити завантаження' : 'Повторить загрузку'}</button></div>
            : <div className="lesson-agenda-empty"><strong>{language === 'DE' ? 'Kein Unterricht geplant' : language === 'UK' ? 'На цей день уроків немає' : 'На этот день уроков нет'}</strong><p>{language === 'DE' ? 'Wähle einen anderen Tag oder plane einen neuen Unterricht.' : language === 'UK' ? 'Виберіть інший день або заплануйте нове заняття.' : 'Выберите другой день или запланируйте новое занятие.'}</p></div>}
       </section>
-      <div className="lesson-agenda-integration">
+      {!stundoLook && <div className="lesson-agenda-integration">
       {connection?.connected !== true ? (
         <details className="lesson-calendar-option">
           <summary>{language === 'DE' ? 'Google Calendar verbinden (optional)' : language === 'UK' ? 'Підключити Google Calendar (необов’язково)' : 'Подключить Google Calendar (необязательно)'}</summary>
@@ -731,7 +735,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
           <button className="btn btn--ghost" type="button" onClick={() => void disconnectCalendar()}>{language === 'DE' ? 'Trennen' : language === 'UK' ? 'Відключити календар' : 'Отключить календарь'}</button>
         </div>
       )}
-      </div>
+      </div>}
 
       {startReminderLesson && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(15,23,42,.55)', display: 'grid', placeItems: 'center', padding: 20 }}>

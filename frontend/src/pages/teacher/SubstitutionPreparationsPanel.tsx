@@ -1,3 +1,4 @@
+import { useProductMode } from '../../product/productMode';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -14,14 +15,17 @@ function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { 
 export function useSubstitutionPreparations() {
   const [outgoing,setOutgoing] = useState<SubstitutionPreparation[]>([]);
   const [incoming,setIncoming] = useState<SubstitutionPreparation[]>([]);
+  const service = useProductMode() === 'STUNDO';
   useEffect(()=>{
+    // The base service has no substitutions between teachers.
+    if (service) return;
     let active=true;
     const load=()=>api.substitutionPreparation.list().then(data=>{if(active)setIncoming(data);}).catch(()=>{if(active)setIncoming([]);});
     const loadOutgoing=()=>api.substitutionPreparation.outgoing().then(data=>{if(active)setOutgoing(data);}).catch(()=>{});
     void load();void loadOutgoing();
     window.addEventListener('focus',load);window.addEventListener('focus',loadOutgoing);
     return ()=>{active=false;window.removeEventListener('focus',load);window.removeEventListener('focus',loadOutgoing);};
-  },[]);
+  },[service]);
   return {incoming,outgoing};
 }
 

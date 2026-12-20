@@ -7,6 +7,7 @@ import { toErrorMessage } from '../../lib/errors';
 import { getSchoolDateString, homeworkHistoryText, resolveHomeworkHistoryStatus } from '../../lib/homeworkHistory';
 import { buildStudentCalendarLessons } from '../../lib/studentCalendar';
 import { HomeworkHistoryCalendar } from '../../components/HomeworkHistoryCalendar';
+import { useProductMode } from '../../product/productMode';
 import { GoogleDrivePdfPicker } from './GoogleDrivePdfPicker';
 import { GoogleDriveMultiPdfPicker } from './GoogleDriveMultiPdfPicker';
 
@@ -17,6 +18,7 @@ export function StudentHomeworksPage() {
 
 function StudentHomeworksContent({ studentId }: { studentId: string }) {
   const { language, t } = useI18n();
+  const service = useProductMode() === 'STUNDO';
   const [student, setStudent] = useState<StudentListItem | null>(null);
   const [homeworks, setHomeworks] = useState<Homework[]>([]);
   const [lessons, setLessons] = useState<GroupLesson[]>([]);
@@ -207,8 +209,9 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
 
   return (
     <div>
-      <p><Link to="/students" className="muted">← {t('common.back')}</Link></p>
-      <h1>{language === 'DE' ? 'Unterricht und Hausaufgaben' : language === 'UK' ? 'Уроки й домашка' : 'Уроки и домашка'}{student ? ` · ${student.fullName}` : ''}</h1>
+      {/* In the base service this sits inside the pupil's page, which already has the name and the way back. */}
+      {!service && <p><Link to="/students" className="muted">← {t('common.back')}</Link></p>}
+      {!service && <h1>{language === 'DE' ? 'Unterricht und Hausaufgaben' : language === 'UK' ? 'Уроки й домашка' : 'Уроки и домашка'}{student ? ` · ${student.fullName}` : ''}</h1>}
       {error && <div className="banner banner--error">{error}</div>}
       {message && <div className="banner banner--success">{message}</div>}
 
@@ -233,7 +236,7 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
                 ? 'Jede Zeile gehört zu einem Datum. Dateien können ersetzt, gelöscht oder nach oben/unten verschoben werden.'
                 : language === 'UK' ? 'Кожен рядок прив’язаний до своєї дати. Файл можна замінити, видалити або пересунути вище/нижче на іншу дату.' : 'Каждая строка привязана к своей дате. Файл можно заменить, удалить или передвинуть выше/ниже на другую дату.'}
             </p>
-            <div className="panel" style={{ padding: 12, margin: '0 0 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+            {!service && <div className="panel" style={{ padding: 12, margin: '0 0 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
               <div style={{ flex: '1 1 360px' }}>
                 <strong>{language === 'DE' ? 'Mehrere Tage schnell ausfüllen' : language === 'UK' ? 'Швидко заповнити кілька днів' : 'Быстро заполнить несколько дней'}</strong>
                 <p className="muted" style={{ margin: '5px 0 0', fontSize: 13 }}>
@@ -243,7 +246,7 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
                 </p>
               </div>
               <GoogleDriveMultiPdfPicker disabled={creating} maxFiles={31} buttonLabel={language === 'DE' ? 'Mehrere PDFs aus Google Drive' : language === 'UK' ? 'Вибрати кілька PDF з Google Drive' : 'Выбрать несколько PDF из Google Drive'} onSelect={applyPdfBatch} />
-            </div>
+            </div>}
 
             <div style={{ display: 'grid', gap: 12 }}>
               {plannedDates.map((date, index) => {
@@ -276,7 +279,7 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
             </div>
           </div>
 
-          {!allFilesSelected && <div className="banner banner--info">{language === 'DE' ? `Bitte für alle ${daysCount} Tage eine PDF vom Computer oder aus Google Drive auswählen.` : language === 'UK' ? `Потрібно вибрати PDF для кожного з днів (${daysCount}): з комп'ютера або з Google Drive.` : `Нужно выбрать PDF для каждого из ${daysCount} дней — с компьютера или из Google Drive.`}</div>}
+          {!allFilesSelected && <div className="banner banner--info">{service ? (language === 'DE' ? `Bitte für alle ${daysCount} Tage eine PDF auswählen.` : language === 'UK' ? `Потрібно вибрати PDF для кожного з днів (${daysCount}).` : `Нужно выбрать PDF для каждого из ${daysCount} дней.`) : language === 'DE' ? `Bitte für alle ${daysCount} Tage eine PDF vom Computer oder aus Google Drive auswählen.` : language === 'UK' ? `Потрібно вибрати PDF для кожного з днів (${daysCount}): з комп'ютера або з Google Drive.` : `Нужно выбрать PDF для каждого из ${daysCount} дней — с компьютера или из Google Drive.`}</div>}
           <button className="btn" type="submit" disabled={!allFilesSelected || creating} style={{ minWidth: 220, alignSelf: 'flex-start' }}>
             {creating ? (language === 'DE' ? 'Wird erstellt…' : language === 'UK' ? 'Створюємо домашки…' : 'Создаём домашки…') : (language === 'DE' ? `${daysCount} Hausaufgaben erstellen` : language === 'UK' ? `Створити на ${daysCount} дн.` : `Создать на ${daysCount} дн.`)}
           </button>
