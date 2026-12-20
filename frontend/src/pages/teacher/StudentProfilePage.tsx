@@ -64,6 +64,18 @@ export function StudentProfilePage() {
     setParentShareError(null);
   }, [studentId]);
 
+  async function changePassword() {
+    if (!student || student.id !== studentId) return;
+    const password = window.prompt(tr(`Новый пароль для ${student.fullName} (минимум 6 символов)`, `Neues Passwort für ${student.fullName} (mindestens 6 Zeichen)`, `Новий пароль для ${student.fullName} (щонайменше 6 символів)`), '');
+    if (password == null) return;
+    setUsernameMessage(null); setUsernameError(null);
+    if (password.length < 6) { setUsernameError(tr('Пароль должен содержать минимум 6 символов.', 'Das Passwort muss mindestens 6 Zeichen haben.', 'Пароль має містити щонайменше 6 символів.')); return; }
+    try {
+      await api.students.resetPassword(student.id, password);
+      setUsernameMessage(tr('Пароль изменён. Логин: ', 'Passwort geändert. Login: ', 'Пароль змінено. Логін: ') + (student.username ?? ''));
+    } catch (e) { setUsernameError(e instanceof Error ? e.message : String(e)); }
+  }
+
   async function renameUsername() {
     if (!student || editingUsername || student.id !== studentId) return;
     const username = askStudentUsername(student.username, language);
@@ -215,9 +227,10 @@ export function StudentProfilePage() {
     {!oneLine && <nav className="group-detail-tabs" aria-label={tr('Разделы ученика', 'Schülerbereiche', 'Розділи учня')}>
       {tabs.map(([path, label]) => { const url = `${base}${path ? `/${path}` : ''}`; const active = location.pathname.replace(/\/$/, '') === url; return <button key={path} type="button" className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => navigate(url)}><span>{label}</span></button>; })}
     </nav>}
-    {overview && stundo ? <PupilBasePage studentId={studentId}
-        leading={<Link to={`${base}/homeworks?create=1`} className="btn">{tr('Создать домашку', 'Hausaufgabe erstellen', 'Створити домашку')}</Link>}
-        trailing={<button className="btn btn--secondary" type="button" disabled={!student || loading || editingUsername} onClick={() => void renameUsername()}>{tr('Изменить логин', 'Login ändern', 'Змінити логін')}</button>} />
+    {overview && stundo ? <PupilBasePage studentId={studentId} menu={[
+        { label: tr('Изменить логин', 'Login ändern', 'Змінити логін'), onSelect: () => void renameUsername(), disabled: !student || loading || editingUsername },
+        { label: tr('Изменить пароль', 'Passwort ändern', 'Змінити пароль'), onSelect: () => void changePassword(), disabled: !student || loading },
+      ]} />
       : overview ? !student && !error ? (lessonStats ? <SkillsOverviewSkeleton label={tr('Загружаем данные ученика…', 'Laden…', 'Завантажуємо дані учня…')} /> : null) : !error && student && <>
       {lessonStats && <SkillsOverviewPage fixedStudentId={student.id} onOpenTree={() => navigate('/skills')}
         leading={createHomework} trailing={settingsToggle} />}

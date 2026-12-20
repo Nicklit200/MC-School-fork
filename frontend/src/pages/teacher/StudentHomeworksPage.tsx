@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import type { GroupLesson, Homework, StudentLessonHistoryItem, StudentListItem } from '../../api/types';
 import { useI18n } from '../../i18n/I18nContext';
@@ -13,6 +13,9 @@ import { GoogleDriveMultiPdfPicker } from './GoogleDriveMultiPdfPicker';
 
 export function StudentHomeworksPage() {
   const { studentId = '' } = useParams();
+  // In the base service this page is gone: homework is created and seen on the pupil's own page.
+  const service = useProductMode() === 'STUNDO';
+  if (service) return <Navigate to={`/students/${studentId}`} replace />;
   return <StudentHomeworksContent key={studentId} studentId={studentId} />;
 }
 
