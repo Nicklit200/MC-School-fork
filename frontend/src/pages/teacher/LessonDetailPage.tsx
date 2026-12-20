@@ -10,6 +10,7 @@ import { toErrorMessage } from '../../lib/errors';
 import { useI18n } from '../../i18n/I18nContext';
 import { StartOnlineClassButton } from '../../features/online-classes/StartOnlineClassButton';
 import { LessonClassArtifacts } from '../../features/online-classes/LessonClassArtifacts';
+import { useProductMode } from '../../product/productMode';
 import { GoogleDrivePdfPicker } from './GoogleDrivePdfPicker';
 import { PersonalWorkbooksPanel } from './PersonalWorkbooksPanel';
 
@@ -91,6 +92,7 @@ export function LessonDetailPage() {
     setSearchParams(next, { replace: true });
   };
   const { language, t } = useI18n();
+  const service = useProductMode() === 'STUNDO';
   const uk = language === 'UK';
   const { user } = useAuth();
   const isNickAiPilot = user?.id === NICK_AI_PILOT_TEACHER_ID;
@@ -518,7 +520,7 @@ export function LessonDetailPage() {
           )}
         </div>
         <div className="lesson-detail-actions">
-          {(preparation?.hasWorkbook || preparation?.hasAnswers) && (
+          {!service && (preparation?.hasWorkbook || preparation?.hasAnswers) && (
             <button className="btn btn--ghost" type="button" onClick={() => void archiveToDrive()} disabled={archivingDrive}>
               {archivingDrive ? (uk ? 'Зберігаємо в Drive…' : 'Сохраняем в Drive…') : (uk ? 'Зберегти в Google Drive' : 'Сохранить в Google Drive')}
             </button>
@@ -680,7 +682,7 @@ export function LessonDetailPage() {
           onUpload={(file) => void uploadPdf('answers', file)}
           onEditInChatGpt={() => void editPdfInChatGpt('answers', answersUrl, preparation?.answersFilename)}
         />
-        <MaterialPanel
+        {!service && <MaterialPanel
           title={uk ? 'Транскрипція уроку' : 'Транскрипция урока'}
           subtitle={uk ? 'Текст і PDF транскрипції цього уроку' : 'Текст и PDF транскрипции этого урока'}
           filename={preparation?.transcriptFilename}
@@ -691,7 +693,7 @@ export function LessonDetailPage() {
           editingInChatGpt={openingChatGpt === 'transcript'}
           onUpload={(file) => void uploadPdf('transcript', file)}
           onEditInChatGpt={() => void editPdfInChatGpt('transcript', transcriptUrl, preparation?.transcriptFilename)}
-        />
+        />}
         <section className="panel" style={{padding:20,margin:0,border:'1px solid #ffdfca'}}>
           <div style={{display:'flex',gap:12,alignItems:'flex-start',justifyContent:'space-between'}}>
             <div style={{display:'flex',gap:12,alignItems:'center'}}>
@@ -872,6 +874,7 @@ function MaterialPanel({ title, subtitle, filename, url, automaticTranscriptFile
   onEditInChatGpt: () => void;
 }) {
   const uk = useI18n().language === 'UK';
+  const service = useProductMode() === 'STUNDO';
   const hasPdf = Boolean(url);
   const hasText = Boolean(automaticTranscriptFile);
   const uploadLabel = hasPdf ? (uk ? 'Замінити PDF' : 'Заменить PDF') : (uk ? 'Завантажити PDF' : 'Загрузить PDF');
@@ -899,7 +902,7 @@ function MaterialPanel({ title, subtitle, filename, url, automaticTranscriptFile
               <a className="btn btn--secondary" href={automaticTranscriptFile.url} download={automaticTranscriptFile.filename}>{uk ? 'Завантажити TXT' : 'Скачать TXT'}</a>
             </>}
             {hasPdf && <a className="btn" href={url ?? undefined} target="_blank" rel="noopener noreferrer">{uk ? 'Відкрити PDF ↗' : 'Открыть PDF ↗'}</a>}
-            {hasPdf && <button className="btn btn--secondary" type="button" onClick={onEditInChatGpt} disabled={editingInChatGpt}>
+            {hasPdf && !service && <button className="btn btn--secondary" type="button" onClick={onEditInChatGpt} disabled={editingInChatGpt}>
               {editingInChatGpt ? (uk ? 'Відкриваємо…' : 'Открываем…') : (uk ? 'Редагувати в ChatGPT' : 'Редактировать в ChatGPT')}
             </button>}
           </div>
@@ -907,7 +910,7 @@ function MaterialPanel({ title, subtitle, filename, url, automaticTranscriptFile
       ) : (
         <div style={{ marginTop: 16, border: '2px dashed var(--teacher-selected-border, #f0c7ad)', borderRadius: 14, padding: 20, background: 'var(--teacher-selected, #fffaf7)' }}>
           <strong>{emptyText}</strong>
-          <div className="muted" style={{ marginTop: 5, fontSize: 12 }}>{uk ? 'Виберіть PDF з комп’ютера або з Google Drive.' : 'Выберите PDF с компьютера или из Google Drive.'}</div>
+          <div className="muted" style={{ marginTop: 5, fontSize: 12 }}>{service ? (uk ? 'Виберіть PDF з комп’ютера.' : 'Выберите PDF с компьютера.') : uk ? 'Виберіть PDF з комп’ютера або з Google Drive.' : 'Выберите PDF с компьютера или из Google Drive.'}</div>
         </div>
       )}
 

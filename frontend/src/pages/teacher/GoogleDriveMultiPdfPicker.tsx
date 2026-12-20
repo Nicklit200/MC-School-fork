@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useProductMode } from '../../product/productMode';
 import { driveApi, type DriveItem } from '../../api/drive';
 import { useI18n } from '../../i18n/I18nContext';
 
@@ -11,7 +12,13 @@ type Props = {
   onSelect: (files: File[]) => void;
 };
 
-export function GoogleDriveMultiPdfPicker({
+/** The base service has no Google Drive, so the picker is not shown there at all. */
+export function GoogleDriveMultiPdfPicker(props: Props) {
+  if (useProductMode() === 'STUNDO') return null;
+  return <DriveMultiPdfPicker {...props} />;
+}
+
+function DriveMultiPdfPicker({
   disabled = false,
   maxFiles = 31,
   buttonLabel,

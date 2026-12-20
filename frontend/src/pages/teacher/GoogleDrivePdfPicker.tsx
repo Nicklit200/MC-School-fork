@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useProductMode } from '../../product/productMode';
 import { driveApi, type DriveItem } from '../../api/drive';
 import { useI18n } from '../../i18n/I18nContext';
 
@@ -12,7 +13,13 @@ type Props = {
   maxFiles?: number;
 };
 
-export function GoogleDrivePdfPicker({ disabled = false, onSelect, onSelectMany, maxFiles = 31 }: Props) {
+/** The base service has no Google Drive, so the picker is not shown there at all. */
+export function GoogleDrivePdfPicker(props: Props) {
+  if (useProductMode() === 'STUNDO') return null;
+  return <DrivePdfPicker {...props} />;
+}
+
+function DrivePdfPicker({ disabled = false, onSelect, onSelectMany, maxFiles = 31 }: Props) {
   const uk = useIsUkrainian();
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);

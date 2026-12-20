@@ -4,6 +4,7 @@ import { api } from '../../api/client';
 import type { DailyReviewHistoryItem, GroupLesson, Homework, ImportPreview, StudentGroup } from '../../api/types';
 import { useI18n } from '../../i18n/I18nContext';
 import { toErrorMessage } from '../../lib/errors';
+import { useProductMode } from '../../product/productMode';
 import { GoogleDrivePdfPicker } from './GoogleDrivePdfPicker';
 import { GroupStudentPicker } from './GroupStudentPicker';
 import { isNativeLesson, lessonDateLabel, lessonDurationLabel } from '../../lib/lessonSchedule';
@@ -30,6 +31,7 @@ export function GroupDetailPage() {
   const { groupId } = useParams<{ groupId: string }>();
   const navigate = useNavigate();
   const { t, language } = useI18n();
+  const service = useProductMode() === 'STUNDO';
   const uk = language === 'UK';
   const [group, setGroup] = useState<StudentGroup | null>(null);
   const [groupLessons, setGroupLessons] = useState<GroupLesson[]>([]);
@@ -90,7 +92,8 @@ export function GroupDetailPage() {
         currentGroup.students.map(async (student) => {
           const [homeworks, reviewHistory] = await Promise.all([
             api.homeworks.listForStudent(student.id),
-            api.students.reviewHistory(student.id),
+            // The base service has no cards, so there is no review history to ask for.
+            service ? Promise.resolve([] as DailyReviewHistoryItem[]) : api.students.reviewHistory(student.id),
           ]);
           return [student.id, homeworks, reviewHistory] as const;
         }),
@@ -335,7 +338,7 @@ export function GroupDetailPage() {
       <div className="group-detail-heading">
         <div>
           <h1>{group?.name ?? (uk ? 'Група' : 'Группа')}</h1>
-          <p>{uk ? 'Керуйте учнями, домашніми завданнями та картками для всієї групи.' : 'Управляйте учениками, домашними заданиями и карточками для всей группы.'}</p>
+          <p>{service ? (uk ? 'Керуйте учнями та домашніми завданнями для всієї групи.' : 'Управляйте учениками и домашними заданиями для всей группы.') : uk ? 'Керуйте учнями, домашніми завданнями та картками для всієї групи.' : 'Управляйте учениками, домашними заданиями и карточками для всей группы.'}</p>
         </div>
       </div>
 
@@ -372,10 +375,10 @@ export function GroupDetailPage() {
         <button className={pageTab === 'students' ? 'active' : ''} onClick={() => setPageTab('students')}><span>{uk ? 'Учні' : 'Ученики'}</span></button>
         <button className={pageTab === 'lessons' ? 'active' : ''} onClick={() => setPageTab('lessons')}><span>Уроки</span></button>
         <button className={pageTab === 'homework' ? 'active' : ''} onClick={() => setPageTab('homework')}><span>{uk ? 'Домашні завдання' : 'Домашние задания'}</span></button>
-        <button className={pageTab === 'cards' ? 'active' : ''} onClick={() => setPageTab('cards')}><span>{uk ? 'Картки' : 'Карточки'}</span></button>
-        <button type="button" onClick={() => navigate(`/groups/${groupId}/month-plan`)}><span>{uk ? 'План на місяць' : 'План на месяц'}</span></button>
+        {!service && <button className={pageTab === 'cards' ? 'active' : ''} onClick={() => setPageTab('cards')}><span>{uk ? 'Картки' : 'Карточки'}</span></button>}
+        {!service && <button type="button" onClick={() => navigate(`/groups/${groupId}/month-plan`)}><span>{uk ? 'План на місяць' : 'План на месяц'}</span></button>}
         <div className="group-detail-tabs__spacer" />
-        <button className="group-message-btn" type="button" disabled>✉ <span>{uk ? 'Написати групі' : 'Написать группе'}</span></button>
+        {!service && <button className="group-message-btn" type="button" disabled>✉ <span>{uk ? 'Написати групі' : 'Написать группе'}</span></button>}
         <div className="group-actions-menu">
           <button className="teacher-more-btn" type="button" aria-label={uk ? 'Дії з групою' : 'Действия с группой'}
             aria-expanded={actionsOpen} aria-haspopup="menu" title={uk ? 'Додатково' : 'Дополнительно'}
@@ -501,7 +504,7 @@ export function GroupDetailPage() {
               )}
             </section>
 
-            <section className="group-overview-card">
+            {!service && <section className="group-overview-card">
               <div className="group-overview-card__header">
                 <div>
                   <h2>{uk ? 'Огляд карток' : 'Обзор карточек'}</h2>
@@ -565,10 +568,10 @@ export function GroupDetailPage() {
                   </table>
                 </div>
               )}
-            </section>
+            </section>}
           </div>
 
-          <div className="group-tip">💡 <strong>{uk ? 'Порада:' : 'Совет:'}</strong>&nbsp; {uk ? 'використовуйте вкладки вище, щоб окремо керувати учнями, домашніми завданнями та картками.' : 'используйте вкладки выше, чтобы управлять учениками, домашними заданиями и карточками отдельно.'}</div>
+          {!service && <div className="group-tip">💡 <strong>{uk ? 'Порада:' : 'Совет:'}</strong>&nbsp; {uk ? 'використовуйте вкладки вище, щоб окремо керувати учнями, домашніми завданнями та картками.' : 'используйте вкладки выше, чтобы управлять учениками, домашними заданиями и карточками отдельно.'}</div>}
         </>
       )}
 
@@ -586,7 +589,7 @@ export function GroupDetailPage() {
               <div className="group-member-row" key={student.id}>
                 <span className={`teacher-member-avatar teacher-member-avatar--${index % 4}`}>{student.fullName.charAt(0).toUpperCase()}</span>
                 <div><strong>{student.fullName}</strong><span>{student.email ?? (uk ? 'Email не вказано' : 'Email не указан')}</span></div>
-                <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}><Link to={`/students/${student.id}/month-plan`} className="teacher-action-chip">{uk ? 'План на місяць' : 'План на месяц'}</Link><Link to={`/students/${student.id}`} className="group-member-open">{uk ? 'Відкрити учня' : 'Открыть ученика'}</Link></div>
+                <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>{!service && <Link to={`/students/${student.id}/month-plan`} className="teacher-action-chip">{uk ? 'План на місяць' : 'План на месяц'}</Link>}<Link to={`/students/${student.id}`} className="group-member-open">{uk ? 'Відкрити учня' : 'Открыть ученика'}</Link></div>
               </div>
             ))}
           </div>
@@ -599,7 +602,7 @@ export function GroupDetailPage() {
           <div className="group-members-card__header">
             <div>
               <h2>{uk ? 'Уроки групи' : 'Уроки группы'}</h2>
-              <p>{uk ? 'Усі заняття цієї групи. Відкрийте урок, щоб побачити транскрипцію, робочий аркуш, відповіді, домашні завдання та нотатки.' : 'Все занятия этой группы. Откройте урок, чтобы увидеть транскрипцию, рабочий лист, ответы, домашние задания и заметки.'}</p>
+              <p>{service ? (uk ? 'Усі заняття цієї групи. Відкрийте урок, щоб побачити робочий зошит, відповіді та домашні завдання.' : 'Все занятия этой группы. Откройте урок, чтобы увидеть рабочую тетрадь, ответы и домашние задания.') : uk ? 'Усі заняття цієї групи. Відкрийте урок, щоб побачити транскрипцію, робочий аркуш, відповіді, домашні завдання та нотатки.' : 'Все занятия этой группы. Откройте урок, чтобы увидеть транскрипцию, рабочий лист, ответы, домашние задания и заметки.'}</p>
             </div>
             <span>{groupLessons.filter((lesson) => lesson.groupId === groupId).length} {uk ? 'уроків' : 'уроков'}</span>
           </div>
@@ -690,7 +693,7 @@ export function GroupDetailPage() {
                 );
               })}
             </div>
-            {!allHomeworkFilesSelected && <div className="banner banner--info">{uk ? 'Потрібно вибрати PDF для кожного дня: з комп’ютера або з Google Drive.' : 'Нужно выбрать PDF для каждого дня — с компьютера или из Google Drive.'}</div>}
+            {!allHomeworkFilesSelected && <div className="banner banner--info">{service ? (uk ? 'Потрібно вибрати PDF для кожного дня.' : 'Нужно выбрать PDF для каждого дня.') : uk ? 'Потрібно вибрати PDF для кожного дня: з комп’ютера або з Google Drive.' : 'Нужно выбрать PDF для каждого дня — с компьютера или из Google Drive.'}</div>}
             <button className="btn group-submit-btn" type="submit" disabled={!group || group.students.length === 0 || !allHomeworkFilesSelected || creatingHomework}>{creatingHomework ? (uk ? 'Створюємо домашні завдання…' : 'Создаём домашки…') : (uk ? `Задати групі на ${homeworkDays} дн.` : `Задать группе на ${homeworkDays} дн.`)}</button>
           </form>
         </section>

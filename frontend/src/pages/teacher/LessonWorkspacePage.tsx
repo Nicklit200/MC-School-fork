@@ -84,11 +84,13 @@ export function LessonWorkspacePage() {
   useEffect(() => {
     let active = true;
     setPreviousTrialInvite(false);
+    // The base service has no trial lessons with guest links.
+    if (stundo) return;
     void trialInvitationsApi.listMine().then(ids => {
       if (active) setPreviousTrialInvite(ids.includes(eventId));
     }).catch(() => {});
     return () => { active = false; };
-  }, [eventId]);
+  }, [eventId, stundo]);
 
   useEffect(() => {
     const epoch = ++generation.current;

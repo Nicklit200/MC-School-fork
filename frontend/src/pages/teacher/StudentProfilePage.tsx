@@ -10,6 +10,7 @@ import { useOptionalUser } from '../../auth/AuthContext';
 import { canPreviewBoard } from '../../features/online-classes/boardPreview';
 import { SkillsOverviewPage } from './SkillsOverviewPage';
 import { StudentDrivePage } from './StudentDrivePage';
+import { StudentHomeworksPage } from './StudentHomeworksPage';
 import { CreateHomeworkButton } from './CreateHomeworkButton';
 import { MorningWorkbookSwitch } from '../../features/morning-workbook/MorningWorkbookSwitch';
 
@@ -55,7 +56,7 @@ export function StudentProfilePage() {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [studentId, revision, overview]);
-  useEffect(() => { let live = true; api.learningTime.student(studentId,30).then(r => { if(live) setTimeReport(r); }).catch(()=>{}); return () => { live = false; }; }, [studentId]);
+  useEffect(() => { if (stundo) return; let live = true; api.learningTime.student(studentId,30).then(r => { if(live) setTimeReport(r); }).catch(()=>{}); return () => { live = false; }; }, [studentId, stundo]);
   useEffect(() => {
     setUsernameMessage(null);
     setUsernameError(null);
@@ -199,7 +200,7 @@ export function StudentProfilePage() {
       </div>
       <MorningWorkbookSwitch studentId={student.id} language={language} />
       <LearningProfileCard student={student} language={language} onSaved={setStudent} />
-      <div className="student-settings__drive"><StudentDrivePage /></div>
+      {!stundo && <div className="student-settings__drive"><StudentDrivePage /></div>}
     </section>}
     {error && <div className="banner banner--error">{error} <button className="btn btn--secondary" onClick={() => setRevision(n => n + 1)}>{tr('Повторить', 'Erneut versuchen', 'Повторити')}</button></div>}
     {!lessonStats && <div className="group-summary-grid">
@@ -212,10 +213,11 @@ export function StudentProfilePage() {
       <div><strong>{Math.round(timeReport.summary.homeworkSeconds/60)} {language === 'UK' ? 'хв' : 'мин'}</strong><div className="muted">{tr('Домашка за 30 дней','Hausaufgaben, letzte 30 Tage', 'Домашні завдання за 30 днів')}</div></div>
       <div><strong>{timeReport.summary.activeDays}</strong><div className="muted">{tr('Активных дней','Aktive Tage', 'Активних днів')}</div></div>
     </div>}
-    {!oneLine && <nav className="group-detail-tabs" aria-label={tr('Разделы ученика', 'Schülerbereiche', 'Розділи учня')}>
+    {/* The base service has one screen per pupil: lessons and homework, so no tabs. */}
+    {!oneLine && !stundo && <nav className="group-detail-tabs" aria-label={tr('Разделы ученика', 'Schülerbereiche', 'Розділи учня')}>
       {tabs.map(([path, label]) => { const url = `${base}${path ? `/${path}` : ''}`; const active = location.pathname.replace(/\/$/, '') === url; return <button key={path} type="button" className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => navigate(url)}><span>{label}</span></button>; })}
     </nav>}
-    {overview ? !student && !error ? <OverviewSkeleton label={tr('Загружаем данные ученика…', 'Laden…', 'Завантажуємо дані учня…')} /> : !error && student && <>
+    {overview && stundo ? <StudentHomeworksPage /> : overview ? !student && !error ? <OverviewSkeleton label={tr('Загружаем данные ученика…', 'Laden…', 'Завантажуємо дані учня…')} /> : !error && student && <>
       {lessonStats && <SkillsOverviewPage fixedStudentId={student.id} onOpenTree={() => navigate('/skills')}
         leading={createHomework} trailing={settingsToggle} />}
       {!lessonStats && !stundo && <>

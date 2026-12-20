@@ -120,7 +120,8 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
       </div>
     </aside>
     <section className="teacher-workspace">
-      <header className="teacher-topbar">
+      {/* The base service has no top bar: it only repeated the role and the initials. */}
+      {(product !== 'STUNDO' || isImpersonating) && <header className="teacher-topbar">
         <div className="teacher-breadcrumb">{product !== 'STUNDO' && <>Mindcrafti <span>/</span> </>}{de ? 'Lehrkraft' : uk ? 'Вчитель' : 'Преподаватель'}</div>
         <div className="teacher-mobile-brand"><Brand stundo={product === 'STUNDO'} /><span>{de ? 'Lehrkraft' : uk ? 'Вчитель' : 'Преподаватель'}</span></div>
         <div className="teacher-topbar-actions">
@@ -129,7 +130,7 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
           </button>}
           <div className="teacher-topbar-avatar" title={user.fullName}>{nameInitials}</div>
         </div>
-      </header>
+      </header>}
       <main id="teacher-main" tabIndex={-1} className="content teacher-content"><Suspense fallback={<PageLoading />}>{children}</Suspense></main>
     </section>
     <nav className="teacher-mobile-nav" data-games={gameLinks.length > 0 ? 'true' : undefined}

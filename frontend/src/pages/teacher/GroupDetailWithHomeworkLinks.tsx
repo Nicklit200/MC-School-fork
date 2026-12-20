@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { GroupDetailPage } from './GroupDetailPage';
 import { GroupTranscriptFolderPicker } from './GroupTranscriptFolderPicker';
+import { useProductMode } from '../../product/productMode';
 import { useI18n } from '../../i18n/I18nContext';
 
 function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
@@ -10,6 +11,7 @@ function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { 
 /** Makes group homework and card-set titles open their group-level editors. */
 export function GroupDetailWithHomeworkLinks() {
   const { groupId = '' } = useParams();
+  const service = useProductMode() === 'STUNDO';
   const navigate = useNavigate();
   const uk = useIsUkrainian();
 
@@ -173,7 +175,7 @@ export function GroupDetailWithHomeworkLinks() {
   return (
     <>
       <GroupDetailPage />
-      {groupId && <GroupTranscriptFolderPicker groupId={groupId} />}
+      {groupId && !service && <GroupTranscriptFolderPicker groupId={groupId} />}
     </>
   );
 }
