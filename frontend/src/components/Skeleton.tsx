@@ -28,28 +28,14 @@ export function SkeletonTiles({ count = 8, label }: { count?: number; label?: st
 }
 
 /**
- * Whole-page placeholder while a page's code arrives. Only the lists of pupils and groups are
- * known before their code is: there the toolbar and the remembered tiles are drawn. Any other
- * page stays empty for that moment, because drawing some other page's blocks would be wrong.
+ * Whole-page placeholder for the moment before a page's code or the sign-in state is known.
+ * At that moment nothing about the page is known yet (not even the menu around it), so it draws
+ * nothing of its own: any toolbar or panel here would be a guess that then jumps. The page shows
+ * its own placeholders, on its own places, as soon as it is there.
  */
 export function PageSkeleton({ label }: { label?: string }) {
   const uk = useIsUkrainian();
-  const text = label ?? (uk ? 'Завантаження…' : 'Загрузка…');
-  const path = typeof window === 'undefined' ? '' : window.location.pathname.replace(/\/$/, '');
-  const list = path === '/students' ? 'pupils' : path === '/groups' ? 'groups' : null;
-  if (!list) return <div className="mc-skeleton-page" data-mindcrafti-state="loading" role="status"><span className="mc-visually-hidden">{text}</span></div>;
-  const count = rememberedCount(list, null);
-  return (
-    <div className="mc-skeleton-page" data-mindcrafti-state="loading">
-      <div className="mc-skeleton-bar">
-        <Skeleton width={212} height={40} radius={14} />
-        <Skeleton width={222} height={40} radius={14} />
-        <Skeleton width="100%" height={40} radius={14} style={{ flex: 1 }} />
-      </div>
-      {count === 0 ? <div className="teacher-empty-state mc-skeleton-real" role="status" aria-label={text}><SkeletonText width={170} /></div>
-        : <SkeletonPupilTiles count={count} label={text} />}
-    </div>
-  );
+  return <div className="mc-skeleton-page" data-mindcrafti-state="loading" role="status"><span className="mc-visually-hidden">{label ?? (uk ? 'Завантаження…' : 'Загрузка…')}</span></div>;
 }
 
 /** The pupil tiles themselves, only empty and shimmering: the real grid and the real card. */
@@ -81,5 +67,5 @@ export function rememberedCount(list: string, userId: string | null | undefined)
   catch { return 0; }
 }
 export function rememberCount(list: string, userId: string | null | undefined, count: number): void {
-  try { localStorage.setItem(`${COUNT_PREFIX}${list}.${userId ?? ''}`, String(count)); localStorage.setItem(`${COUNT_PREFIX}${list}.`, String(count)); } catch { /* Private mode: the next load simply shows the empty panel. */ }
+  try { localStorage.setItem(`${COUNT_PREFIX}${list}.${userId ?? ''}`, String(count)); } catch { /* Private mode: the next load simply shows the empty panel. */ }
 }
