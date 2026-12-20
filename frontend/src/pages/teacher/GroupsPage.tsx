@@ -1,5 +1,5 @@
 import { useProductMode } from '../../product/productMode';
-import { SkeletonTiles } from '../../components/Skeleton';
+import { SkeletonText, rememberCount, rememberedCount } from '../../components/Skeleton';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { PupilsGroupsTabs } from '../../components/PupilsGroupsTabs';
 import { PupilsToolbar, useAddRequest } from '../../components/PupilsToolbar';
@@ -25,13 +25,18 @@ export function GroupsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   useAddRequest(() => setCreateOpen(true));
   const stundoLook = useProductMode() === 'STUNDO';
-  const oneLine = canPreviewBoard(useOptionalUser()?.id) || stundoLook;
+  const userId = useOptionalUser()?.id;
+  const oneLine = canPreviewBoard(userId) || stundoLook;
+  // The number of groups seen last time decides how many placeholders loading shows.
+  const expectedCount = rememberedCount('groups', userId);
   const [showInactive, setShowInactive] = useState(false);
   const [query, setQuery] = useState('');
   // A group is inactive when none of its pupils is active any more.
   const groupActive = (group: StudentGroup) => group.students.length === 0 || group.students.some(student => student.status === 'ACTIVE');
   const activeGroups = groups.filter(groupActive);
   const inactiveGroups = groups.filter(group => !groupActive(group));
+  const listedGroups = oneLine ? activeGroups.length : groups.length;
+  useEffect(() => { if (!loading) rememberCount('groups', userId, listedGroups); }, [loading, listedGroups, userId]);
   const needle = query.trim().toLocaleLowerCase();
   const shownGroups = oneLine
     ? (showInactive ? inactiveGroups : activeGroups).filter(group => !needle
@@ -184,7 +189,16 @@ export function GroupsPage() {
       </section>}
 
       {loading ? (
-        <SkeletonTiles count={8} label={t('common.loading')} />
+        expectedCount === 0
+          ? <div className="teacher-empty-state mc-skeleton-real" role="status" aria-label={t('common.loading')}><SkeletonText width={170} /></div>
+          // The real grid and the real tiles, only empty and shimmering, so nothing moves when the groups arrive.
+          : <section className="teacher-groups-list mc-skeleton-real" role="status" aria-label={t('common.loading')}>
+              {Array.from({ length: expectedCount }, (_, index) => <div key={index} className="teacher-group-tile" aria-hidden="true">
+                <div className="teacher-group-tile-top"><span className="teacher-group-tile-icon mc-skeleton">&nbsp;</span><span className="teacher-group-tile-badge" style={{ visibility: 'hidden' }}>&nbsp;</span></div>
+                <div className="teacher-group-tile-title"><h2><SkeletonText width={`${50 + ((index * 17) % 35)}%`} /></h2><p><SkeletonText width="70%" /></p></div>
+                <div className="teacher-group-tile-footer"><div className="teacher-group-tile-avatars"><span className="mc-skeleton">&nbsp;</span></div><span><SkeletonText width={90} /></span><span className="teacher-group-tile-arrow" style={{ visibility: 'hidden' }}>↗</span></div>
+              </div>)}
+            </section>
       ) : shownGroups.length === 0 ? (
         <div className="teacher-empty-state">{oneLine && groups.length > 0 ? (needle ? (uk ? 'Групи не знайдено.' : 'Группы не найдены.') : showInactive ? (uk ? 'Неактивних груп немає.' : 'Неактивных групп нет.') : (uk ? 'Активних груп немає.' : 'Активных групп нет.')) : (uk ? 'Груп поки немає. Натисніть «Створити групу», щоб додати першу.' : 'Групп пока нет. Нажмите «Создать группу», чтобы добавить первую.')}</div>
       ) : (

@@ -19,6 +19,8 @@ export function StudentHomeworksPage() {
 function StudentHomeworksContent({ studentId }: { studentId: string }) {
   const { language, t } = useI18n();
   const service = useProductMode() === 'STUNDO';
+  // The pupil page's "create homework" button lands here with the form already open.
+  const openCreate = new URLSearchParams(window.location.search).get('create') === '1';
   const [student, setStudent] = useState<StudentListItem | null>(null);
   const [homeworks, setHomeworks] = useState<Homework[]>([]);
   const [lessons, setLessons] = useState<GroupLesson[]>([]);
@@ -215,7 +217,7 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
       {error && <div className="banner banner--error">{error}</div>}
       {message && <div className="banner banner--success">{message}</div>}
 
-      <details className="panel student-calendar-create">
+      <details className="panel student-calendar-create" open={openCreate || undefined}>
         <summary>{language === 'DE' ? 'Hausaufgabe erstellen' : language === 'UK' ? 'Створити домашку' : 'Создать домашку'}</summary>
         <form className="stack" onSubmit={createHomework}>
           <div className="row" style={{ alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>

@@ -35,8 +35,10 @@ export function loadHomeworkChecks(studentId: string): Promise<HomeworkChecks> {
     .catch(() => ({ enabled: false, checks: [] }));
 }
 
-export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de, checks }: {
+export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de, checks, withoutScore }: {
   month: string; lessonStarts: string[]; homeworks: Homework[]; studentId: string | null; de: boolean; checks?: HomeworkChecks;
+  /** The base service does not check answers, so the preview has no score line. */
+  withoutScore?: boolean;
 }) {
   const uk = useIsUkrainian();
   const t = (ru: string, german: string, ukrainian: string) => de ? german : uk ? ukrainian : ru;
@@ -85,7 +87,7 @@ export function HomeworkCalendar({ month, lessonStarts, homeworks, studentId, de
       </div>)}
     </div>
     {shownHomework && studentId
-      ? <HomeworkPeek key={shownHomework.id} homework={shownHomework} de={de} uk={uk} studentId={studentId}
+      ? <HomeworkPeek key={shownHomework.id} homework={shownHomework} de={de} uk={uk} studentId={studentId} withoutScore={withoutScore}
           checksEnabled={Boolean(checks?.enabled)} check={checks?.checks.find(item => item.homeworkId === shownHomework.id) ?? null}
           onOpen={() => navigate(`/teacher/students/${studentId}/homeworks/${shownHomework.id}?section=preview`)} />
       : <p className="skills-ov__peek-empty">{t('В этом месяце домашек нет.', 'In diesem Monat gibt es keine Hausaufgaben.', 'Цього місяця домашок немає.')}</p>}
@@ -112,8 +114,9 @@ function weekdayName(date: string, de: boolean, uk = false) {
  * Page images of one homework, one page at a time with arrows to leaf through:
  * the pupil's handed-in pages when there are any, else the worksheet. Each page loads when it is shown.
  */
-function HomeworkPeek({ homework, de, uk, onOpen, studentId, check: initialCheck, checksEnabled }: {
+function HomeworkPeek({ homework, de, uk, onOpen, studentId, check: initialCheck, checksEnabled, withoutScore }: {
   homework: Homework; de: boolean; uk: boolean; onOpen: () => void; studentId: string; check: HomeworkCheck | null; checksEnabled: boolean;
+  withoutScore?: boolean;
 }) {
   const t = (ru: string, german: string, ukrainian: string) => de ? german : uk ? ukrainian : ru;
   const [check, setCheck] = useState<HomeworkCheck | null>(initialCheck);
@@ -190,7 +193,7 @@ function HomeworkPeek({ homework, de, uk, onOpen, studentId, check: initialCheck
       <p><strong>{date}</strong><span data-mark={mark}>{state}</span></p>
       <button type="button" onClick={onOpen}>{t('Открыть', 'Öffnen', 'Відкрити')}</button>
     </div>
-    <div className="skills-ov__peek-score" data-tone={percent == null ? undefined : percent >= 80 ? 'good' : percent >= 50 ? 'mid' : 'low'}>
+    {!withoutScore && <div className="skills-ov__peek-score" data-tone={percent == null ? undefined : percent >= 80 ? 'good' : percent >= 50 ? 'mid' : 'low'}>
       <span>{t('Правильные ответы', 'Richtige Antworten', 'Правильні відповіді')}</span>
       <strong>{percent == null ? '—' : `${percent}%`}</strong>
       <small>{!homework.submitted ? t('ещё не сдана', 'noch nicht abgegeben', 'ще не здана')
@@ -212,7 +215,7 @@ function HomeworkPeek({ homework, de, uk, onOpen, studentId, check: initialCheck
         : <button type="button" className="skills-ov__manual-open"
             onClick={() => setManual({ correct: check?.correct != null ? String(check.correct) : '', total: check?.total ? String(check.total) : '' })}>
             {check?.source === 'MANUAL' ? t('Вписано вручную · изменить', 'Von Hand · ändern', 'Вписано вручну · змінити') : t('Вписать вручную', 'Von Hand eintragen', 'Вписати вручну')}</button>)}
-    </div>
+    </div>}
     {count > 1 && <div className="skills-ov__pager">
       <button type="button" aria-label={t('Предыдущая страница', 'Vorherige Seite', 'Попередня сторінка')} disabled={at === 0} onClick={() => setAt(at - 1)}>‹</button>
       <span>{t(`Страница ${at + 1} из ${count}`, `Seite ${at + 1} von ${count}`, `Сторінка ${at + 1} з ${count}`)}</span>

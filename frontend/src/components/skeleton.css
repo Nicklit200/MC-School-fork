@@ -18,3 +18,7 @@
 .mc-skeleton-kpis { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:12px; }
 .mc-skeleton-panels { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:12px; }
 @media (max-width: 800px) { .mc-skeleton-kpis { grid-template-columns:repeat(2, minmax(0,1fr)); } .mc-skeleton-panels { grid-template-columns:1fr; } }
+/* Placeholders drawn inside the real tiles: same grid, same card, same line heights. */
+.mc-skeleton--text { display:inline-block; max-width:100%; vertical-align:top; color:transparent; user-select:none; border-radius:8px; }
+.mc-skeleton-real { pointer-events:none; }
+.mc-skeleton-real .teacher-student-avatar.mc-skeleton, .mc-skeleton-real .teacher-group-tile-icon.mc-skeleton { color:transparent; }

@@ -10,7 +10,7 @@ import { useOptionalUser } from '../../auth/AuthContext';
 import { canPreviewBoard } from '../../features/online-classes/boardPreview';
 import { SkillsOverviewPage } from './SkillsOverviewPage';
 import { StudentDrivePage } from './StudentDrivePage';
-import { StudentHomeworksPage } from './StudentHomeworksPage';
+import { PupilBasePage } from './PupilBasePage';
 import { CreateHomeworkButton } from './CreateHomeworkButton';
 import { MorningWorkbookSwitch } from '../../features/morning-workbook/MorningWorkbookSwitch';
 
@@ -142,7 +142,7 @@ export function StudentProfilePage() {
   const next = lessons.filter(e => new Date(e.startsAt).getTime() > Date.now()).sort((a,b) => a.startsAt.localeCompare(b.startsAt))[0];
   const tabs = [['', tr('Обзор', 'Übersicht', 'Огляд')], ...(lessonStats ? [] : [['homeworks', tr('Уроки и домашка', 'Unterricht und Hausaufgaben', 'Уроки та домашнє завдання')], ...(stundo ? [] : [['cards', tr('Карточки', 'Karten', 'Картки')], ['month-plan', tr('План на месяц', 'Monatsplan', 'План на місяць')], ['drive', 'Google Drive']])])];
   // On the owner's overview the buttons sit in the overview's own top line, so the heading and tabs go.
-  const oneLine = lessonStats && overview;
+  const oneLine = (lessonStats || stundo) && overview;
   const createHomework = <CreateHomeworkButton lessons={lessons} de={language === 'DE'} onDone={() => setRevision(n => n + 1)} />;
   const settingsToggle = <button className="btn btn--secondary student-settings-toggle" type="button" aria-expanded={settingsOpen}
     aria-label={tr('Настройки ученика', 'Einstellungen des Schülers', 'Налаштування учня')} title={tr('Настройки ученика', 'Einstellungen des Schülers', 'Налаштування учня')}
@@ -203,7 +203,7 @@ export function StudentProfilePage() {
       {!stundo && <div className="student-settings__drive"><StudentDrivePage /></div>}
     </section>}
     {error && <div className="banner banner--error">{error} <button className="btn btn--secondary" onClick={() => setRevision(n => n + 1)}>{tr('Повторить', 'Erneut versuchen', 'Повторити')}</button></div>}
-    {!lessonStats && <div className="group-summary-grid">
+    {!lessonStats && !(stundo && overview) && <div className="group-summary-grid">
       {!stundo && <button className="group-summary-card" onClick={() => navigate(`${base}/cards`)}><div className="group-summary-card__icon group-summary-card__icon--orange">▤</div><div><strong>{loading || error ? '—' : summary?.total ?? 0}</strong><span>{tr('карточек', 'Karten', 'карток')}</span></div><small>{tr('Перейти к карточкам', 'Karten öffnen', 'Перейти до карток')} →</small></button>}
       <button className="group-summary-card" onClick={() => navigate(`${base}/homeworks`)}><div className="group-summary-card__icon group-summary-card__icon--yellow">▤</div><div><strong>{loading || error ? '—' : pdfs.filter(h => !h.submitted).length}</strong><span>{tr('ДЗ ожидают сдачи', 'offene Hausaufgaben', 'ДЗ очікують здачі')}</span></div><small>{tr('Открыть календарь', 'Kalender öffnen', 'Відкрити календар')} →</small></button>
       <div className="group-summary-card group-summary-card--lesson"><div className="group-summary-card__icon group-summary-card__icon--green">▣</div><div><span>{tr('Следующий урок', 'Nächster Unterricht', 'Наступний урок')}</span><strong className="group-summary-card__lesson">{loading || error || !next ? '—' : date(next.startsAt)}</strong></div><small>{next && !loading && !error ? <Link to={`/teacher/lessons/${encodeURIComponent(next.eventId)}`}>{next.title} →</Link> : loading ? tr('Загрузка…', 'Laden…', 'Завантаження…') : error ? '—' : tr('Ближайших уроков нет', 'Kein Unterricht geplant', 'Найближчих уроків немає')}</small></div>
@@ -213,11 +213,13 @@ export function StudentProfilePage() {
       <div><strong>{Math.round(timeReport.summary.homeworkSeconds/60)} {language === 'UK' ? 'хв' : 'мин'}</strong><div className="muted">{tr('Домашка за 30 дней','Hausaufgaben, letzte 30 Tage', 'Домашні завдання за 30 днів')}</div></div>
       <div><strong>{timeReport.summary.activeDays}</strong><div className="muted">{tr('Активных дней','Aktive Tage', 'Активних днів')}</div></div>
     </div>}
-    {/* The base service has one screen per pupil: lessons and homework, so no tabs. */}
-    {!oneLine && !stundo && <nav className="group-detail-tabs" aria-label={tr('Разделы ученика', 'Schülerbereiche', 'Розділи учня')}>
+    {!oneLine && <nav className="group-detail-tabs" aria-label={tr('Разделы ученика', 'Schülerbereiche', 'Розділи учня')}>
       {tabs.map(([path, label]) => { const url = `${base}${path ? `/${path}` : ''}`; const active = location.pathname.replace(/\/$/, '') === url; return <button key={path} type="button" className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => navigate(url)}><span>{label}</span></button>; })}
     </nav>}
-    {overview && stundo ? <StudentHomeworksPage /> : overview ? !student && !error ? <OverviewSkeleton label={tr('Загружаем данные ученика…', 'Laden…', 'Завантажуємо дані учня…')} /> : !error && student && <>
+    {overview && stundo ? <PupilBasePage studentId={studentId}
+        leading={<Link to={`${base}/homeworks?create=1`} className="btn">{tr('Создать домашку', 'Hausaufgabe erstellen', 'Створити домашку')}</Link>}
+        trailing={<button className="btn btn--secondary" type="button" disabled={!student || loading || editingUsername} onClick={() => void renameUsername()}>{tr('Изменить логин', 'Login ändern', 'Змінити логін')}</button>} />
+      : overview ? !student && !error ? <OverviewSkeleton label={tr('Загружаем данные ученика…', 'Laden…', 'Завантажуємо дані учня…')} /> : !error && student && <>
       {lessonStats && <SkillsOverviewPage fixedStudentId={student.id} onOpenTree={() => navigate('/skills')}
         leading={createHomework} trailing={settingsToggle} />}
       {!lessonStats && !stundo && <>

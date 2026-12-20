@@ -66,3 +66,22 @@ export function OverviewSkeleton({ label }: { label?: string }) {
     </div>
   );
 }
+
+/** A shimmering line that takes exactly the height of the text line it stands in for. */
+export function SkeletonText({ width = '60%' }: { width?: number | string }) {
+  return <span className="mc-skeleton mc-skeleton--text" aria-hidden="true" style={{ width }}>&nbsp;</span>;
+}
+
+const COUNT_PREFIX = 'mindcrafti.listCount.';
+/**
+ * How many entries a list had the last time this person opened it. Loading then shows exactly
+ * that many placeholders, so a teacher without pupils never sees tiles for pupils that do not exist.
+ * Unknown counts as none.
+ */
+export function rememberedCount(list: string, userId: string | null | undefined): number {
+  try { const value = Number(localStorage.getItem(`${COUNT_PREFIX}${list}.${userId ?? ''}`)); return Number.isFinite(value) && value > 0 ? Math.min(Math.floor(value), 60) : 0; }
+  catch { return 0; }
+}
+export function rememberCount(list: string, userId: string | null | undefined, count: number): void {
+  try { localStorage.setItem(`${COUNT_PREFIX}${list}.${userId ?? ''}`, String(count)); } catch { /* Private mode: the next load simply shows the empty panel. */ }
+}
