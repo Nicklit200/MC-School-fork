@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import './skeleton.css';
+import '../pages/teacher/student-tiles.css';
 import { useI18n } from '../i18n/I18nContext';
 
 function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
@@ -26,45 +27,42 @@ export function SkeletonTiles({ count = 8, label }: { count?: number; label?: st
   );
 }
 
-/** Whole-page placeholder while a page's code or data arrives. */
+/**
+ * Whole-page placeholder while a page's code arrives. Only the lists of pupils and groups are
+ * known before their code is: there the toolbar and the remembered tiles are drawn. Any other
+ * page stays empty for that moment, because drawing some other page's blocks would be wrong.
+ */
 export function PageSkeleton({ label }: { label?: string }) {
   const uk = useIsUkrainian();
+  const text = label ?? (uk ? 'Завантаження…' : 'Загрузка…');
+  const path = typeof window === 'undefined' ? '' : window.location.pathname.replace(/\/$/, '');
+  const list = path === '/students' ? 'pupils' : path === '/groups' ? 'groups' : null;
+  if (!list) return <div className="mc-skeleton-page" data-mindcrafti-state="loading" role="status"><span className="mc-visually-hidden">{text}</span></div>;
+  const count = rememberedCount(list, null);
   return (
     <div className="mc-skeleton-page" data-mindcrafti-state="loading">
       <div className="mc-skeleton-bar">
-        <Skeleton width={280} height={38} radius={14} />
-        <Skeleton width={200} height={38} radius={14} />
-        <Skeleton width="100%" height={38} radius={14} style={{ flex: 1 }} />
+        <Skeleton width={212} height={40} radius={14} />
+        <Skeleton width={222} height={40} radius={14} />
+        <Skeleton width="100%" height={40} radius={14} style={{ flex: 1 }} />
       </div>
-      <SkeletonTiles count={8} label={label ?? (uk ? 'Завантаження…' : 'Загрузка…')} />
+      {count === 0 ? <div className="teacher-empty-state mc-skeleton-real" role="status" aria-label={text}><SkeletonText width={170} /></div>
+        : <SkeletonPupilTiles count={count} label={text} />}
     </div>
   );
 }
 
-/** Pupil overview: a row of key figures and the two large panels below. */
-export function OverviewSkeleton({ label }: { label?: string }) {
-  const uk = useIsUkrainian();
-  return (
-    <div className="mc-skeleton-overview" role="status" aria-live="polite">
-      <span className="mc-visually-hidden">{label ?? (uk ? 'Завантаження…' : 'Загрузка…')}</span>
-      <div className="mc-skeleton-kpis">
-        {[0, 1, 2, 3].map(i => (
-          <div key={i} className="mc-skeleton-tile">
-            <Skeleton width="55%" height={12} />
-            <Skeleton width="35%" height={28} />
-            <Skeleton width="70%" height={10} />
-          </div>
-        ))}
+/** The pupil tiles themselves, only empty and shimmering: the real grid and the real card. */
+export function SkeletonPupilTiles({ count, label, className = 'teacher-student-list teacher-student-tiles' }: { count: number; label?: string; className?: string }) {
+  return <div className={`${className} mc-skeleton-real`} role="status" aria-label={label}>
+    {Array.from({ length: count }, (_, index) => <article key={index} className="teacher-student-card" aria-hidden="true">
+      <div className="teacher-student-avatar mc-skeleton">&nbsp;</div>
+      <div className="teacher-student-main">
+        <div className="teacher-student-name"><SkeletonText width={`${55 + ((index * 13) % 35)}%`} /></div>
+        <div className="teacher-student-meta"><SkeletonText width="45%" /></div>
       </div>
-      <div className="mc-skeleton-panels">
-        <div className="mc-skeleton-tile">
-          <Skeleton width="30%" height={16} />
-          {[0, 1, 2, 3, 4].map(i => <Skeleton key={i} width={`${90 - i * 9}%`} height={12} />)}
-        </div>
-        <div className="mc-skeleton-tile"><Skeleton width="40%" height={16} /><Skeleton height={150} /></div>
-      </div>
-    </div>
-  );
+    </article>)}
+  </div>;
 }
 
 /** A shimmering line that takes exactly the height of the text line it stands in for. */
@@ -83,5 +81,5 @@ export function rememberedCount(list: string, userId: string | null | undefined)
   catch { return 0; }
 }
 export function rememberCount(list: string, userId: string | null | undefined, count: number): void {
-  try { localStorage.setItem(`${COUNT_PREFIX}${list}.${userId ?? ''}`, String(count)); } catch { /* Private mode: the next load simply shows the empty panel. */ }
+  try { localStorage.setItem(`${COUNT_PREFIX}${list}.${userId ?? ''}`, String(count)); localStorage.setItem(`${COUNT_PREFIX}${list}.`, String(count)); } catch { /* Private mode: the next load simply shows the empty panel. */ }
 }

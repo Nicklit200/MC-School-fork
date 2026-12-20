@@ -1,4 +1,4 @@
-import { OverviewSkeleton } from '../../components/Skeleton';
+import { SkeletonText } from '../../components/Skeleton';
 import { createPortal } from 'react-dom';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -255,7 +255,7 @@ export function SkillsOverviewPage({ onOpenTree, fixedStudentId, leading, traili
         ? t('У ученика не указан класс. Укажите класс в профиле ученика.', 'Für den Schüler ist keine Klasse angegeben.', 'В учня не вказано клас. Вкажіть клас у профілі учня.')
         : t(`Для ${student.grade} класса нет карты навыков.`, `Für Klasse ${student.grade} gibt es keine Kompetenzkarte.`, `Для ${student.grade} класу немає карти навичок.`)}
     </p>}
-    {!error && !view && !(students && !lesson && (students.length === 0 || (student && !boardId))) && <OverviewSkeleton label={t('Загрузка…', 'Lädt…', 'Завантаження…')} />}
+    {!error && !view && !(students && !lesson && (students.length === 0 || (student && !boardId))) && <SkillsOverviewGridSkeleton label={t('Загрузка…', 'Lädt…', 'Завантаження…')} lesson={Boolean(lesson)} />}
 
     {/* The lesson's own cards stay even when this pupil has no statistics. */}
     {lesson && !view && belowNode}
@@ -403,4 +403,41 @@ function LessonChart({ points, carry, month, selected, onSelect, locale }: {
       </g>;
     })}
   </svg>;
+}
+
+/**
+ * The overview before its data: the same three figures, chart card, two lists and calendar card
+ * on the same places, only empty and shimmering.
+ */
+export function SkillsOverviewGridSkeleton({ label, lesson }: { label: string; lesson?: boolean }) {
+  return <div className="skills-ov__grid mc-skeleton-real" role="status" aria-label={label}>
+    <div className="skills-ov__main">
+      <div className="skills-ov__kpis">
+        {[0, 1, 2].map(i => <div key={i} className="skills-ov__card skills-ov__kpi" data-tone="none">
+          <span><SkeletonText width="60%" /></span>
+          <p><strong><SkeletonText width={58} /></strong><small><SkeletonText width={96} /></small></p>
+          <div className="skills-ov__bar-track"><div style={{ width: 0 }} /></div>
+        </div>)}
+      </div>
+      <section className="skills-ov__card skills-ov__chart">
+        <div className="skills-ov__card-head"><h2><SkeletonText width={170} /></h2></div>
+        <span className="mc-skeleton mc-skeleton-block" style={{ height: 146 }} />
+      </section>
+      {!lesson && <div className="skills-ov__pair">
+        {[0, 1].map(i => <section key={i} className="skills-ov__card">
+          <h2><SkeletonText width={150} /></h2>
+          {[0, 1, 2].map(row => <p key={row}><SkeletonText width={`${80 - row * 14}%`} /></p>)}
+        </section>)}
+      </div>}
+    </div>
+    <aside className="skills-ov__card skills-ov__calendar"><span className="mc-skeleton mc-skeleton-block" style={{ height: 230 }} /></aside>
+  </div>;
+}
+
+/** The whole overview block before its data, for places that do not have the page itself yet. */
+export function SkillsOverviewSkeleton({ label, lesson }: { label: string; lesson?: boolean }) {
+  return <div className={lesson ? 'skills-ov skills-ov--embedded skills-ov--lesson' : 'skills-ov skills-ov--embedded'}>
+    {!lesson && <header className="skills-ov__bar"><span className="mc-skeleton" style={{ width: 200, height: 44, borderRadius: 999 }} /></header>}
+    <SkillsOverviewGridSkeleton label={label} lesson={lesson} />
+  </div>;
 }

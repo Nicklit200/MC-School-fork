@@ -289,7 +289,8 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
       </details>
 
       <h2>{language === 'DE' ? 'Kalender' : language === 'UK' ? 'Календар занять і домашок' : 'Календарь занятий и домашки'}</h2>
-      {loading ? <p className="muted">{t('common.loading')}</p> : (
+      {/* One calendar from the first moment: while the data loads it is empty and pulses, and a day picked meanwhile stays picked. */}
+      <div className={loading ? 'mc-skeleton-busy mc-skeleton-busy--live' : undefined} aria-busy={loading || undefined}>{(
         <HomeworkHistoryCalendar key={studentId} homeworks={worksheetHomeworks} language={language}
           lessons={calendarLessons} lessonsLoading={lessonsLoading} lessonsError={lessonsError}
           onSelectionChange={() => setOpenMenuId(null)} renderHomework={(homework) => {
@@ -336,7 +337,7 @@ function StudentHomeworksContent({ studentId }: { studentId: string }) {
               </div>
             );
           }} />
-      )}
+      )}</div>
 
       {pendingDelete && (
         <div className="homework-history-dialog-backdrop"

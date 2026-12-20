@@ -239,3 +239,4 @@ button.skills-ov__cal-day { border-radius:50%; aspect-ratio:1; width:auto; margi
 .skills-ov__manual button { border:0; border-radius:999px; padding:3px 10px; background:#fff1e6; color:#c24e00; font:inherit; font-weight:600; cursor:pointer; }
 .skills-ov__manual button[type=button] { background:none; color:#8a8f98; font-weight:500; }
 .skills-ov__manual em { color:#e5484d; font-style:normal; }
+.skills-ov__peek-loading { display:block; width:100%; aspect-ratio:210 / 297; border-radius:10px; }

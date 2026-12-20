@@ -6,6 +6,7 @@ import { dayKey, homeworkMark, monthCalendar } from './skillsOverview';
 import { usePhoneLayout } from './usePhoneLayout';
 import { useI18n } from '../../i18n/I18nContext';
 import './skills-overview.css';
+import '../../components/skeleton.css';
 
 /** Ukrainian UI flag; false outside an I18nProvider (isolated component tests). */
 function useIsUkrainian(): boolean {
@@ -223,12 +224,12 @@ function HomeworkPeek({ homework, de, uk, onOpen, studentId, check: initialCheck
     </div>}
     <div className="skills-ov__peek-pages">
       {failed ? <p>{t('Не удалось загрузить страницы.', 'Seiten konnten nicht geladen werden.', 'Не вдалося завантажити сторінки.')}</p>
-        : source == null ? <p>{t('Загружаем…', 'Laden…', 'Завантажуємо…')}</p>
+        : source == null ? <span className="mc-skeleton skills-ov__peek-loading" role="status" aria-label={t('Загружаем…', 'Laden…', 'Завантажуємо…')} />
         : count === 0 ? <p>{homework.totalCards > 0
             ? t(`В этой домашке только карточки: ${homework.totalCards}.`, `Diese Hausaufgabe besteht nur aus Karten: ${homework.totalCards}.`, `У цій домашці лише картки: ${homework.totalCards}.`)
             : t('У этой домашки нет страниц для просмотра.', 'Diese Hausaufgabe hat keine Seiten zur Ansicht.', 'У цієї домашки немає сторінок для перегляду.')}</p>
         : urls[at] ? <img src={urls[at]} alt={t(`Страница ${at + 1}`, `Seite ${at + 1}`, `Сторінка ${at + 1}`)} />
-        : <p>{t('Загружаем…', 'Laden…', 'Завантажуємо…')}</p>}
+        : <span className="mc-skeleton skills-ov__peek-loading" role="status" aria-label={t('Загружаем…', 'Laden…', 'Завантажуємо…')} />}
     </div>
   </section>;
 }

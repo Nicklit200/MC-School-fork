@@ -1,5 +1,5 @@
 import { useProductMode } from '../../product/productMode';
-import { SkeletonText, SkeletonTiles, rememberCount, rememberedCount } from '../../components/Skeleton';
+import { SkeletonPupilTiles, SkeletonText, SkeletonTiles, rememberCount, rememberedCount } from '../../components/Skeleton';
 import { useEffect, useState, type FormEvent } from 'react';
 import { PupilsGroupsTabs } from '../../components/PupilsGroupsTabs';
 import { PupilsToolbar, useAddRequest } from '../../components/PupilsToolbar';
@@ -269,15 +269,7 @@ export function StudentsPage() {
         ? <div className="teacher-empty-state mc-skeleton-real" role="status" aria-label={t('common.loading')}><SkeletonText width={170} /></div>
         : tiles
           // The real grid and the real tiles, only empty and shimmering, so nothing moves when the pupils arrive.
-          ? <div className="teacher-student-list teacher-student-tiles mc-skeleton-real" role="status" aria-label={t('common.loading')}>
-              {Array.from({ length: expectedCount }, (_, index) => <article key={index} className="teacher-student-card" aria-hidden="true">
-                <div className="teacher-student-avatar mc-skeleton">&nbsp;</div>
-                <div className="teacher-student-main">
-                  <div className="teacher-student-name"><SkeletonText width={`${55 + ((index * 13) % 35)}%`} /></div>
-                  <div className="teacher-student-meta"><SkeletonText width="45%" /></div>
-                </div>
-              </article>)}
-            </div>
+          ? <SkeletonPupilTiles count={expectedCount} label={t('common.loading')} />
           : <SkeletonTiles count={expectedCount} label={t('common.loading')} />) : visibleStudents.length === 0 ? (
         <div className="teacher-empty-state">
           {query.trim() ? (language === 'DE' ? 'Keine Schüler gefunden.' : language === 'UK' ? 'Учнів не знайдено.' : 'Ученики не найдены.') : showInactive

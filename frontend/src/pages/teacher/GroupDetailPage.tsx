@@ -1,3 +1,4 @@
+import { SkeletonText } from '../../components/Skeleton';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -360,9 +361,9 @@ export function GroupDetailPage() {
           <div className="group-summary-card__icon group-summary-card__icon--green">▣</div>
           <div>
             <span>{uk ? 'Наступний урок' : 'Следующий урок'}</span>
-            <strong className="group-summary-card__lesson">{nextLesson ? (isNativeLesson(nextLesson) ? lessonDateLabel(nextLesson, uk ? 'UK' : 'RU') : formatNextLesson(nextLesson.startsAt, uk)) : '—'}</strong>
+            <strong className="group-summary-card__lesson">{!group ? <SkeletonText width={110} /> : nextLesson ? (isNativeLesson(nextLesson) ? lessonDateLabel(nextLesson, uk ? 'UK' : 'RU') : formatNextLesson(nextLesson.startsAt, uk)) : '—'}</strong>
           </div>
-          {nextLesson ? (
+          {!group ? <small><span className="mc-skeleton" aria-hidden="true" style={{ color: 'transparent', display: 'inline-block' }}>{uk ? 'відкрити урок →' : 'открыть урок →'}</span></small> : nextLesson ? (
             <small><Link to={`/teacher/lessons/${encodeURIComponent(nextLesson.eventId)}`}>{nextLesson.title} · {uk ? 'відкрити урок →' : 'открыть урок →'}</Link></small>
           ) : (
             <small>{uk ? 'Найближчих уроків групи в календарі немає' : 'Ближайших уроков группы в календаре нет'}</small>
@@ -435,7 +436,7 @@ export function GroupDetailPage() {
               </div>
 
               {!group || loadingHomeworkStatus ? (
-                <p className="muted">{t('common.loading')}</p>
+                <div className="teacher-empty-state mc-skeleton-real" role="status" aria-label={t('common.loading')}><SkeletonText width={230} /></div>
               ) : groupHomeworkRows.length === 0 ? (
                 <div className="teacher-empty-state">{uk ? 'Групових PDF-домашніх завдань поки немає.' : 'Групповых PDF-домашек пока нет.'}</div>
               ) : (
@@ -513,7 +514,7 @@ export function GroupDetailPage() {
               </div>
 
               {!group || loadingHomeworkStatus ? (
-                <p className="muted">{t('common.loading')}</p>
+                <div className="teacher-empty-state mc-skeleton-real" role="status" aria-label={t('common.loading')}><SkeletonText width={230} /></div>
               ) : groupCardRows.length === 0 ? (
                 <div className="teacher-empty-state">{uk ? 'Групових карток поки немає.' : 'Групповых карточек пока нет.'}</div>
               ) : (

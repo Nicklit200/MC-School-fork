@@ -1,5 +1,4 @@
 import { useProductMode } from '../../product/productMode';
-import { OverviewSkeleton } from '../../components/Skeleton';
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, request } from '../../api/client';
@@ -8,7 +7,7 @@ import { useI18n } from '../../i18n/I18nContext';
 import { askStudentUsername, studentUsernameError } from '../../lib/studentUsername';
 import { useOptionalUser } from '../../auth/AuthContext';
 import { canPreviewBoard } from '../../features/online-classes/boardPreview';
-import { SkillsOverviewPage } from './SkillsOverviewPage';
+import { SkillsOverviewPage, SkillsOverviewSkeleton } from './SkillsOverviewPage';
 import { StudentDrivePage } from './StudentDrivePage';
 import { PupilBasePage } from './PupilBasePage';
 import { CreateHomeworkButton } from './CreateHomeworkButton';
@@ -219,7 +218,7 @@ export function StudentProfilePage() {
     {overview && stundo ? <PupilBasePage studentId={studentId}
         leading={<Link to={`${base}/homeworks?create=1`} className="btn">{tr('Создать домашку', 'Hausaufgabe erstellen', 'Створити домашку')}</Link>}
         trailing={<button className="btn btn--secondary" type="button" disabled={!student || loading || editingUsername} onClick={() => void renameUsername()}>{tr('Изменить логин', 'Login ändern', 'Змінити логін')}</button>} />
-      : overview ? !student && !error ? <OverviewSkeleton label={tr('Загружаем данные ученика…', 'Laden…', 'Завантажуємо дані учня…')} /> : !error && student && <>
+      : overview ? !student && !error ? (lessonStats ? <SkillsOverviewSkeleton label={tr('Загружаем данные ученика…', 'Laden…', 'Завантажуємо дані учня…')} /> : null) : !error && student && <>
       {lessonStats && <SkillsOverviewPage fixedStudentId={student.id} onOpenTree={() => navigate('/skills')}
         leading={createHomework} trailing={settingsToggle} />}
       {!lessonStats && !stundo && <>

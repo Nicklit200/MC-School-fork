@@ -1,3 +1,4 @@
+import { SkeletonText } from '../../components/Skeleton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, getAccessToken } from '../../api/client';
@@ -245,7 +246,16 @@ export function HomeworkDetailPage() {
     }
   }
 
-  if (loading && !homework) return <p className="muted">{t('common.loading')}</p>;
+  // While loading: the way back, the title and the first panel on their places.
+  if (loading && !homework) return <div className="mc-skeleton-real" role="status" aria-label={t('common.loading')}>
+    <p>
+      <Link to={`/students/${studentId}/homeworks`} className="muted">
+        ← {language === 'DE' ? 'Zu den Hausaufgaben' : language === 'UK' ? 'Назад до домашніх завдань' : 'Назад к домашкам'}
+      </Link>
+    </p>
+    <h1><SkeletonText width={180} /></h1>
+    <div className="panel row"><div><div className="muted" style={{ fontSize: 13 }}><SkeletonText width={60} /></div><strong><SkeletonText width={170} /></strong></div></div>
+  </div>;
 
   const toggleSection = (section: Exclude<OpenSection, null>) => {
     setOpenSection((current) => current === section ? null : section);
