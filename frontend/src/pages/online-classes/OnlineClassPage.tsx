@@ -1,3 +1,5 @@
+import { PupilHomeworkDialog } from '../teacher/PupilHomeworkDialog';
+import { useProductMode } from '../../product/productMode';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
@@ -33,6 +35,7 @@ export function OnlineClassPage() {
   const { t, language } = useI18n();
   const { user } = useAuth();
   const canCreateHomework = user?.role === 'TEACHER';
+  const service = useProductMode() === 'STUNDO';
   const navigate = useNavigate();
   const location = useLocation();
   const guestState = location.state as { trialMedia?: PrejoinChoice; trialClassId?: string } | null;
@@ -60,7 +63,7 @@ export function OnlineClassPage() {
       document.removeEventListener('visibilitychange', save);
     };
   }, [teacherId, classId, activeTeacherRoom, terminalRoom]);
-  const [postLessonHomework, setPostLessonHomework] = useState<{ id: string; title: string } | null>(null);
+  const [postLessonHomework, setPostLessonHomework] = useState<{ id: string; title: string; studentId?: string | null; groupId?: string | null } | null>(null);
   const [hasDisconnected, setHasDisconnected] = useState(false);
   const [disconnectReason, setDisconnectReason] = useState<string | null>(null);
   const [mediaApiStatus, setMediaApiStatus] = useState<MediaApiStatus>('idle');
@@ -179,6 +182,19 @@ export function OnlineClassPage() {
     </section>;
   }
 
+  // In the base service there is no generated homework: the teacher adds PDFs by hand or skips.
+  if (postLessonHomework && service) {
+    const done = () => { setPostLessonHomework(null); navigate(-1); };
+    const lessonTitle = postLessonHomework.title;
+    return <div className="pupil-hw-after-lesson">
+      <PupilHomeworkDialog open studentId={postLessonHomework.studentId} groupId={postLessonHomework.groupId}
+        heading={language === 'DE' ? 'Hausaufgabe nach dem Unterricht' : language === 'UK' ? 'Домашка після уроку' : 'Домашка после урока'}
+        note={language === 'DE' ? `Unterricht „${lessonTitle}“ ist beendet. Füge PDFs hinzu oder überspringe diesen Schritt.` : language === 'UK' ? `Урок «${lessonTitle}» завершено. Додайте PDF або пропустіть цей крок.` : `Урок «${lessonTitle}» завершён. Добавьте PDF или пропустите этот шаг.`}
+        cancelLabel={language === 'DE' ? 'Überspringen' : language === 'UK' ? 'Пропустити' : 'Пропустить'}
+        onCreated={() => undefined} onClose={done} />
+    </div>;
+  }
+
   if (postLessonHomework) {
     return <PostLessonHomeworkDialog classId={postLessonHomework.id} title={postLessonHomework.title}
       language={language} onDone={() => {
@@ -211,7 +227,7 @@ export function OnlineClassPage() {
         ? 'Урок завершено.' + (user ? ' Зараз повернемо на головну.' : '')
         : 'Урок завершён.' + (user ? ' Сейчас вернём на главную.' : '')}</p>}
       <LessonEntryAction room={session.onlineClass} startsAt={session.onlineClass.scheduledStartAt} language={language} now={now} />
-      {session.onlineClass.status === 'ENDED' && session.onlineClass.viewerIsHost && canCreateHomework
+      {session.onlineClass.status === 'ENDED' && session.onlineClass.viewerIsHost && canCreateHomework && !service
         && Boolean(session.onlineClass.studentId || session.onlineClass.groupId) &&
         <PostLessonHomeworkStatus eventId={session.onlineClass.eventId} de={language === 'DE'} room={session.onlineClass} />}
       {session.onlineClass.viewerIsHost && <Link className="btn" to={`/teacher/lessons/${encodeURIComponent(session.onlineClass.eventId)}`}>
@@ -279,7 +295,7 @@ export function OnlineClassPage() {
                   const title = session.onlineClass?.title || (language === 'DE' ? 'Unterricht' : language === 'UK' ? 'Урок' : 'Урок');
                   if (inSchoolApp()) clearRecentClassroom();
                   session.release();
-                  if (isRegularLesson) setPostLessonHomework({ id: classId, title });
+                  if (isRegularLesson) setPostLessonHomework({ id: classId, title, studentId: session.onlineClass?.studentId, groupId: session.onlineClass?.groupId });
                   else navigate(-1);
                 });
               }

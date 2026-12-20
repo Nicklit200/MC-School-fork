@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, request } from '../../api/client';
 import type { GroupLesson, Homework, StudentListItem } from '../../api/types';
@@ -30,14 +31,23 @@ export function homeworkHandedIn(homeworks: readonly Homework[], key: string): {
  */
 /** One action of the three-dots menu at the end of the pupil's top bar. */
 export type PupilMenuItem = { label: string; onSelect: () => void; disabled?: boolean };
-export function PupilBasePage({ studentId, menu = [] }: { studentId: string; menu?: PupilMenuItem[] }) {
+/**
+ * On a lesson's page the same blocks show the lesson's pupils: a switch between them goes into
+ * `slot` (the lesson's top line), the month is the lesson's, and `below` (the lesson's workbooks)
+ * stands where the pupil's own page lists lessons and homework. `refreshKey` reloads the homework.
+ */
+export type PupilBaseLesson = { pupils: { id: string; name: string }[]; month: string; slot?: HTMLElement | null; below?: ReactNode; refreshKey?: number };
+export function PupilBasePage({ studentId: ownStudentId = '', menu = [], lesson: lessonView }: { studentId?: string; menu?: PupilMenuItem[]; lesson?: PupilBaseLesson }) {
+  const [picked, setPicked] = useState('');
+  const studentId = lessonView ? (lessonView.pupils.find(pupil => pupil.id === picked) ?? lessonView.pupils[0])?.id ?? '' : ownStudentId;
   const { language } = useI18n();
   const de = language === 'DE';
   const t = (ru: string, german: string, ukrainian: string) => de ? german : language === 'UK' ? ukrainian : ru;
   const locale = de ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU';
   const navigate = useNavigate();
   const year = useMemo(() => schoolYearMonths(new Date()), []);
-  const [month, setMonth] = useState(year.current);
+  const [ownMonth, setMonth] = useState(year.current);
+  const month = lessonView?.month ?? ownMonth;
   const [pupils, setPupils] = useState<StudentListItem[]>([]);
   const [homeworks, setHomeworks] = useState<Homework[] | null>(null);
   const [lessons, setLessons] = useState<GroupLesson[]>([]);
@@ -65,13 +75,15 @@ export function PupilBasePage({ studentId, menu = [] }: { studentId: string; men
   }, []);
 
   useEffect(() => {
+    if (lessonView) return;
     let alive = true;
     api.students.list().then(list => { if (alive) setPupils(list); }).catch(() => { /* The switch simply stays with this pupil. */ });
     return () => { alive = false; };
-  }, []);
+  }, [Boolean(lessonView)]);
 
   useEffect(() => {
     let alive = true;
+    if (!studentId) { setHomeworks([]); setLessons([]); return; }
     // Another pupil starts empty; after creating homework the lists refresh in place.
     if (loadedFor.current !== studentId) { setHomeworks(null); setLessons([]); }
     setError('');
@@ -85,7 +97,7 @@ export function PupilBasePage({ studentId, menu = [] }: { studentId: string; men
       setLessons(events.filter(event => event.studentId === studentId || (event.participantStudentIds ?? []).includes(studentId)));
     }).catch(e => { if (alive) { setHomeworks([]); setError(e instanceof Error ? e.message : String(e)); } });
     return () => { alive = false; };
-  }, [studentId, revision]);
+  }, [studentId, revision, lessonView?.refreshKey]);
 
   const loading = homeworks === null;
   const list = homeworks ?? [];
@@ -107,8 +119,12 @@ export function PupilBasePage({ studentId, menu = [] }: { studentId: string; men
     missed: t('не сдана', 'nicht abgegeben', 'не здана'), pending: t('задана', 'offen', 'задана'),
   };
 
-  return <div ref={root} className="skills-ov skills-ov--embedded pupil-base">
-    <header className="skills-ov__bar">
+  const pupilSwitch = lessonView && lessonView.pupils.length > 1 && <div className="skills-ov__switch skills-ov__pupils" role="group" aria-label={t('Ученик', 'Schüler', 'Учень')}>
+    {lessonView.pupils.map(pupil => <button key={pupil.id} type="button" aria-pressed={pupil.id === studentId}
+      className={pupil.id === studentId ? 'is-active' : ''} onClick={() => setPicked(pupil.id)}>{pupil.name.trim().split(/\s+/)[0]}</button>)}
+  </div>;
+  return <div ref={root} className={lessonView ? 'skills-ov skills-ov--embedded skills-ov--lesson pupil-base' : 'skills-ov skills-ov--embedded pupil-base'}>
+    {lessonView ? pupilSwitch && (lessonView.slot ? createPortal(pupilSwitch, lessonView.slot) : <header className="skills-ov__bar">{pupilSwitch}</header>) : <header className="skills-ov__bar">
       <select className="skills-ov__pupil" aria-label={t('Ученик', 'Schüler', 'Учень')} value={studentId}
         onChange={event => navigate(`/students/${event.target.value}`)}>
         {!pupils.some(pupil => pupil.id === studentId) && <option value={studentId}>…</option>}
@@ -128,7 +144,7 @@ export function PupilBasePage({ studentId, menu = [] }: { studentId: string; men
         </div>}
       </div>
       <PupilHomeworkDialog studentId={studentId} open={creating} onClose={() => setCreating(false)} onCreated={() => setRevision(value => value + 1)} />
-    </header>
+    </header>}
     {error && <p className="skills-ov__note" role="alert">{error}</p>}
     <div className="skills-ov__grid">
       <div className="skills-ov__main">
@@ -137,10 +153,10 @@ export function PupilBasePage({ studentId, menu = [] }: { studentId: string; men
             hint={onTime.percent == null ? t('нет сданных или просроченных', 'keine fälligen Aufgaben', 'немає зданих або прострочених') : `${onTime.onTime} ${t('из', 'von', 'з')} ${onTime.total}`} />
           <Stat loading={loading} label={t('Домашка сдана', 'Hausaufgaben abgegeben', 'Домашку здано')} percent={handedIn.percent}
             hint={handedIn.percent == null ? t('нет сданных или просроченных', 'keine fälligen Aufgaben', 'немає зданих або прострочених') : `${handedIn.done} ${t('из', 'von', 'з')} ${handedIn.total}`} />
-          <Stat loading={loading} label={t('Уроки в этом месяце', 'Unterricht in diesem Monat', 'Уроки цього місяця')} count={monthLessons.length}
-            hint={monthLessons.length ? `${t('прошло', 'gehalten', 'проведено')} ${held}` : t('пока не запланированы', 'noch nicht geplant', 'ще не заплановано')} />
+          {!lessonView && <Stat loading={loading} label={t('Уроки в этом месяце', 'Unterricht in diesem Monat', 'Уроки цього місяця')} count={monthLessons.length}
+            hint={monthLessons.length ? `${t('прошло', 'gehalten', 'проведено')} ${held}` : t('пока не запланированы', 'noch nicht geplant', 'ще не заплановано')} />}
         </div>
-        <div className="skills-ov__pair">
+        {lessonView ? lessonView.below : <div className="skills-ov__pair">
           <section className="skills-ov__card">
             <h2>{t('Уроки', 'Unterricht', 'Уроки')}</h2>
             {loading ? rows : monthLessons.length === 0
@@ -172,7 +188,7 @@ export function PupilBasePage({ studentId, menu = [] }: { studentId: string; men
                   </li>; })}
                 </ul>}
           </section>
-        </div>
+        </div>}
       </div>
       <HomeworkCalendar month={month} lessonStarts={lessons.map(lesson => lesson.startsAt)} homeworks={list} studentId={studentId} de={de} withoutScore />
     </div>

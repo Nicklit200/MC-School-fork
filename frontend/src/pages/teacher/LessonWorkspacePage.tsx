@@ -1,3 +1,5 @@
+import { PupilBasePage } from './PupilBasePage';
+import { PupilHomeworkDialog } from './PupilHomeworkDialog';
 import { SkeletonText } from '../../components/Skeleton';
 import { useProductMode } from '../../product/productMode';
 import './lesson-agenda.css';
@@ -43,9 +45,10 @@ export function LessonWorkspacePage() {
   const { user } = useAuth();
   const [substitution, setSubstitution] = useState<SubstitutionPreparation | null>(null);
   const fixedRoster = useMemo(() => substitution?.pupils.map(p => ({studentId:p.studentId,studentName:p.name})), [substitution]);
-  const newPage = canPreviewBoard(user?.id) && !substitution;
-  // Stundo is the base mode: the board, the workbook and homework. No cards, transcripts or AI summaries.
   const stundo = useProductMode() === 'STUNDO';
+  // The owner's lesson page; in the base service every teacher has it, without the generated parts.
+  const newPage = (canPreviewBoard(user?.id) || stundo) && !substitution;
+  // Stundo is the base mode: the board, the workbook and homework. No cards, transcripts or AI summaries.
   const [lesson, setLesson] = useState<GroupLesson | null>(null);
   const [lessons, setLessons] = useState<GroupLesson[]>([]);
   const [students, setStudents] = useState<StudentListItem[]>([]);
@@ -61,6 +64,8 @@ export function LessonWorkspacePage() {
   const homeworkDialog = useRef<HTMLDialogElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pupilSlot, setPupilSlot] = useState<HTMLDivElement | null>(null);
+  const [serviceHomework, setServiceHomework] = useState(false);
+  const [homeworkRevision, setHomeworkRevision] = useState(0);
   const [addPupilRequest, setAddPupilRequest] = useState(0);
   const [cardsRequest, setCardsRequest] = useState(0);
   const [workbooksKey, setWorkbooksKey] = useState(0);
@@ -126,7 +131,7 @@ export function LessonWorkspacePage() {
       }
       const [preparation, docs, studentList] = await Promise.all([
         lessonPreparationApi.get(eventId),
-        completedLessonApi.list(eventId).catch(() => [] as CompletedLessonDocument[]),
+        stundo ? Promise.resolve([] as CompletedLessonDocument[]) : completedLessonApi.list(eventId).catch(() => [] as CompletedLessonDocument[]),
         assignment ? Promise.resolve([] as StudentListItem[]) : api.students.list().catch(() => [] as StudentListItem[]),
       ]);
       if (epoch === generation.current) {
@@ -250,6 +255,8 @@ export function LessonWorkspacePage() {
     void perform(() => completedLessonApi.open(eventId, id));
   }
   const minutes = lesson ? Math.round((Date.parse(lesson.endsAt) - Date.parse(lesson.startsAt)) / 60000) : 60;
+  const lessonPupilIds = lesson ? [...new Set([lesson.studentId, ...(lesson.participantStudentIds ?? [])].filter((id): id is string => Boolean(id)))] : [];
+  const lessonPupils = lessonPupilIds.map(id => ({ id, name: students.find(student => student.id === id)?.fullName ?? (id === lesson?.studentId ? lesson?.studentName ?? '' : '') })).filter(pupil => pupil.name);
   const startButton = lesson && (substitution ? <StartOnlineClassButton eventId={eventId} existingClassId={substitution.classId} /> : import.meta.env.VITE_MINDCRAFTI_LIVEKIT_ENABLED === 'true' ? <StartOnlineClassButton eventId={lesson.eventId} /> : lesson.meetUrl ? <a className="btn" href={lesson.meetUrl} target="_blank" rel="noreferrer">{de ? 'Online-Unterricht starten' : uk ? 'Почати онлайн-урок' : 'Начать онлайн-урок'}</a> : <Link className="btn" to={`/lesson-board/${encodeURIComponent(eventId)}`}>{de ? 'Tafel öffnen' : uk ? 'Відкрити дошку уроку' : 'Открыть доску урока'}</Link>);
   const when = lesson && new Intl.DateTimeFormat(de ? 'de-DE' : uk ? 'uk-UA' : 'ru-RU', newPage
     ? { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }
@@ -303,8 +310,8 @@ export function LessonWorkspacePage() {
       {newPage && <Link className="lesson-topbar__back" to="/teacher/lessons" aria-label={de ? 'Zum Stundenplan' : uk ? 'Назад до розкладу' : 'Назад к расписанию'} title={de ? 'Zum Stundenplan' : uk ? 'Назад до розкладу' : 'Назад к расписанию'}>←</Link>}
       <div className="teacher-page-heading"><h1>{lesson?.title || (de ? 'Unterricht' : uk ? 'Урок' : 'Урок')} {substitution && <span className="lesson-substitution-label">{de?'Vertretung':uk?'Заміна':'Замена'}</span>}</h1><p>{newPage && lesson ? `${when} · ${de ? 'Online' : uk ? 'Онлайн' : 'Онлайн'} · ${minutes} ${de ? 'Minuten' : uk ? 'хвилин' : 'минут'}` : when}</p></div>
       {newPage && <div className="lesson-topbar__pupils" ref={setPupilSlot} />}
-      {prep && newPage && <button type="button" className="btn btn--secondary lesson-topbar__homework" onClick={() => homeworkDialog.current?.showModal()}>{de ? 'Hausaufgaben vergeben' : uk ? 'Задати домашнє завдання' : 'Выдать домашку'}</button>}
-      {newPage && <div className="lesson-topbar__generator" ref={generatorRef}><WorkbookGeneratorButton eventId={eventId} de={de} onReady={() => setWorkbooksKey(k => k + 1)}
+      {prep && newPage && <button type="button" className="btn btn--secondary lesson-topbar__homework" onClick={() => stundo ? setServiceHomework(true) : homeworkDialog.current?.showModal()}>{de ? 'Hausaufgaben vergeben' : uk ? 'Задати домашнє завдання' : 'Выдать домашку'}</button>}
+      {newPage && !stundo && <div className="lesson-topbar__generator" ref={generatorRef}><WorkbookGeneratorButton eventId={eventId} de={de} onReady={() => setWorkbooksKey(k => k + 1)}
         onStarted={() => setWorkbooksKey(k => k + 1)} /></div>}
       {newPage && <div className="workspace-heading-start" ref={startRef}>{startButton}</div>}
       {prep && newPage && <div className="workspace-more" ref={menuRef}>
@@ -312,13 +319,13 @@ export function LessonWorkspacePage() {
           aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}>⋯</button>
         {menuOpen && <div className="workspace-more__menu" role="menu">
           {phone && startButton && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); startRef.current?.querySelector<HTMLElement>('a, button')?.click(); }}>{de ? 'Unterricht starten' : uk ? 'Почати урок' : 'Начать урок'}</button>}
-          {phone && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); generatorRef.current?.querySelector<HTMLButtonElement>('.workbook-generator > button')?.click(); }}>{de ? 'Arbeitshefte erstellen' : uk ? 'Згенерувати зошити' : 'Сгенерировать тетради'}</button>}
-          {phone && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); homeworkDialog.current?.showModal(); }}>{de ? 'Hausaufgaben vergeben' : uk ? 'Задати домашнє завдання' : 'Выдать домашку'}</button>}
+          {phone && !stundo && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); generatorRef.current?.querySelector<HTMLButtonElement>('.workbook-generator > button')?.click(); }}>{de ? 'Arbeitshefte erstellen' : uk ? 'Згенерувати зошити' : 'Сгенерировать тетради'}</button>}
+          {phone && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); if (stundo) setServiceHomework(true); else homeworkDialog.current?.showModal(); }}>{de ? 'Hausaufgaben vergeben' : uk ? 'Задати домашнє завдання' : 'Выдать домашку'}</button>}
           <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setAddPupilRequest(value => value + 1); }}>{de ? 'Schüler hinzufügen' : uk ? 'Додати учня' : 'Добавить ученика'}</button>
-          <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setCardsRequest(value => value + 1); }}>{de ? 'Karten aufgeben' : uk ? 'Задати картки' : 'Задать карточки'}</button>
-          <button type="button" role="menuitem" disabled={busy || !(prep.transcriptFilename || (prep.sonioxTranscriptText || prep.transcriptText || '').trim())} onClick={() => { setMenuOpen(false); openTranscript(); }}>{de ? 'Transkription der Stunde' : uk ? 'Транскрипція уроку' : 'Транскрипция урока'}</button>
-          <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setReportEventId(eventId); }}>{de ? 'Dokument der vergangenen Stunde erstellen' : uk ? 'Створити документ проведеного уроку' : 'Создать документ пройденного урока'}</button>
-          <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); documentsDialog.current?.showModal(); }}>{de ? 'Alle Dokumente' : uk ? 'Усі документи' : 'Все документы'}</button>
+          {!stundo && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setCardsRequest(value => value + 1); }}>{de ? 'Karten aufgeben' : uk ? 'Задати картки' : 'Задать карточки'}</button>}
+          {!stundo && <button type="button" role="menuitem" disabled={busy || !(prep.transcriptFilename || (prep.sonioxTranscriptText || prep.transcriptText || '').trim())} onClick={() => { setMenuOpen(false); openTranscript(); }}>{de ? 'Transkription der Stunde' : uk ? 'Транскрипція уроку' : 'Транскрипция урока'}</button>}
+          {!stundo && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setReportEventId(eventId); }}>{de ? 'Dokument der vergangenen Stunde erstellen' : uk ? 'Створити документ проведеного уроку' : 'Создать документ пройденного урока'}</button>}
+          {!stundo && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); documentsDialog.current?.showModal(); }}>{de ? 'Alle Dokumente' : uk ? 'Усі документи' : 'Все документы'}</button>}
         </div>}
       </div>}
     </div>
@@ -328,7 +335,12 @@ export function LessonWorkspacePage() {
       {startButton}
     </section>}
     {lesson && !substitution && !lesson.groupId && (!lesson.studentId || previousTrialInvite) && <TrialInvitationPanel eventId={eventId} de={de} />}
-    {prep && newPage && <section className="workspace-stats" aria-label={de ? 'Statistik der Schüler' : uk ? 'Статистика учнів' : 'Статистика учеников'}>
+    {prep && newPage && stundo && <section className="workspace-stats">
+      <PupilBasePage lesson={{ pupils: lessonPupils, month: lesson ? berlinDay(lesson.startsAt).slice(0, 7) : new Date().toISOString().slice(0, 7), slot: pupilSlot, below: columnsFor(null), refreshKey: homeworkRevision }} />
+      <PupilHomeworkDialog open={serviceHomework} studentId={lesson?.groupId ? null : lessonPupils[0]?.id} groupId={lesson?.groupId}
+        onClose={() => setServiceHomework(false)} onCreated={() => setHomeworkRevision(value => value + 1)} />
+    </section>}
+    {prep && newPage && !stundo && <section className="workspace-stats" aria-label={de ? 'Statistik der Schüler' : uk ? 'Статистика учнів' : 'Статистика учеников'}>
       <LessonHomeworkStats eventId={eventId} de={de} month={lesson ? berlinDay(lesson.startsAt).slice(0, 7) : undefined} below={columnsFor}
         pupilSlot={pupilSlot}>
         <PostLessonHomeworkStatus eventId={eventId} de={de} />
