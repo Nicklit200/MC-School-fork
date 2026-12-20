@@ -15,3 +15,23 @@
 .pupil-base .pupil-base__list strong { color:#1c1c1e; }
 .pupil-base .pupil-base__list em[data-mark="pending"] { background:#ececf0; color:#48484d; }
 .pupil-base .pupil-base__list em.mc-skeleton { background:linear-gradient(90deg, #ececf2 25%, #f7f7fa 45%, #ececf2 65%); background-size:250% 100%; color:transparent; }
+/* "Create homework" window over the pupil's page. */
+.teacher-shell dialog.workspace-homework-dialog.pupil-hw-dialog { width:min(560px, calc(100% - 30px)); }
+.pupil-hw-dialog__form { display:flex; flex-direction:column; gap:14px; }
+.pupil-hw-dialog__form h2 { margin:0; }
+.pupil-hw-dialog__row { display:flex; gap:12px; flex-wrap:wrap; }
+.pupil-hw-dialog__row .field { flex:1 1 180px; margin:0; }
+.pupil-hw-dialog__rhythm { align-self:flex-start; max-width:100%; }
+.pupil-hw-dialog__many { align-self:flex-start; }
+.pupil-hw-dialog__days { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; max-height:38dvh; overflow:auto; }
+.pupil-hw-dialog__days li { display:flex; align-items:center; gap:8px; padding:8px 0; }
+.pupil-hw-dialog__days li + li { border-top:1px solid #ececf0; }
+.pupil-hw-dialog__days li > span { flex:1; min-width:0; }
+.pupil-hw-dialog__days strong { display:block; font-size:14px; }
+.pupil-hw-dialog__days small { display:block; font-size:12px; color:#6b6b70; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pupil-hw-dialog__days .btn { flex:none; width:auto; }
+.pupil-hw-dialog__actions { display:flex; justify-content:flex-end; gap:8px; }
+.pupil-hw-dialog__actions .btn { width:auto; }
+/* The three dots at the end of the pupil's top bar. */
+.pupil-base__more { position:relative; }
+.pupil-base__more .teacher-student-menu { position:absolute; top:calc(100% + 6px); right:0; left:auto; z-index:20; }

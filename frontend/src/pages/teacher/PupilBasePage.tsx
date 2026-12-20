@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, request } from '../../api/client';
 import type { GroupLesson, Homework, StudentListItem } from '../../api/types';
@@ -8,6 +8,7 @@ import { HomeworkCalendar } from './HomeworkCalendar';
 import { dayKey, homeworkMark, homeworkOnTime, monthKey, schoolYearMonths, tone, type HomeworkMark } from './skillsOverview';
 import './skills-overview.css';
 import './pupil-base.css';
+import { PupilHomeworkDialog } from './PupilHomeworkDialog';
 
 const MONTHS: Record<'RU' | 'DE' | 'UK', string[]> = {
   RU: ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'],
@@ -27,7 +28,9 @@ export function homeworkHandedIn(homeworks: readonly Homework[], key: string): {
  * lessons and homework, and the small calendar with a preview of the chosen day's homework.
  * It needs neither the skill map nor any checking by AI.
  */
-export function PupilBasePage({ studentId, leading, trailing }: { studentId: string; leading?: ReactNode; trailing?: ReactNode }) {
+/** One action of the three-dots menu at the end of the pupil's top bar. */
+export type PupilMenuItem = { label: string; onSelect: () => void; disabled?: boolean };
+export function PupilBasePage({ studentId, menu = [] }: { studentId: string; menu?: PupilMenuItem[] }) {
   const { language } = useI18n();
   const de = language === 'DE';
   const t = (ru: string, german: string, ukrainian: string) => de ? german : language === 'UK' ? ukrainian : ru;
@@ -39,6 +42,10 @@ export function PupilBasePage({ studentId, leading, trailing }: { studentId: str
   const [homeworks, setHomeworks] = useState<Homework[] | null>(null);
   const [lessons, setLessons] = useState<GroupLesson[]>([]);
   const [error, setError] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const loadedFor = useRef('');
   const root = useRef<HTMLDivElement>(null);
   // The page fills exactly the height left under whatever stands above it, so nothing scrolls.
   useLayoutEffect(() => {
@@ -65,17 +72,20 @@ export function PupilBasePage({ studentId, leading, trailing }: { studentId: str
 
   useEffect(() => {
     let alive = true;
-    setHomeworks(null); setLessons([]); setError('');
+    // Another pupil starts empty; after creating homework the lists refresh in place.
+    if (loadedFor.current !== studentId) { setHomeworks(null); setLessons([]); }
+    setError('');
     Promise.all([
       request<Homework[]>('GET', `/students/${studentId}/homeworks`),
       api.lessons.savedGroupLessons().catch(() => [] as GroupLesson[]),
     ]).then(([list, events]) => {
       if (!alive) return;
+      loadedFor.current = studentId;
       setHomeworks(list);
       setLessons(events.filter(event => event.studentId === studentId || (event.participantStudentIds ?? []).includes(studentId)));
     }).catch(e => { if (alive) { setHomeworks([]); setError(e instanceof Error ? e.message : String(e)); } });
     return () => { alive = false; };
-  }, [studentId]);
+  }, [studentId, revision]);
 
   const loading = homeworks === null;
   const list = homeworks ?? [];
@@ -104,12 +114,20 @@ export function PupilBasePage({ studentId, leading, trailing }: { studentId: str
         {!pupils.some(pupil => pupil.id === studentId) && <option value={studentId}>…</option>}
         {pupils.map(pupil => <option key={pupil.id} value={pupil.id}>{pupil.fullName}</option>)}
       </select>
-      {leading && <div className="skills-ov__actions">{leading}</div>}
       <div className="skills-ov__switch skills-ov__months" role="group" aria-label={t('Месяц', 'Monat', 'Місяць')}>
         {year.keys.map(key => <button key={key} type="button" aria-pressed={key === month}
           className={key === month ? 'is-active' : ''} onClick={() => setMonth(key)}>{MONTHS[language][Number(key.slice(5)) - 1]}</button>)}
       </div>
-      {trailing && <div className="skills-ov__actions">{trailing}</div>}
+      <div className="skills-ov__actions">
+        <button type="button" className="btn" onClick={() => setCreating(true)}>{t('Создать домашку', 'Hausaufgabe erstellen', 'Створити домашку')}</button>
+        {menu.length > 0 && <div className="pupil-base__more" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}>
+          <button type="button" className="teacher-more-btn" aria-label={t('Дополнительные действия', 'Weitere Aktionen', 'Додаткові дії')} aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>⋮</button>
+          {menuOpen && <div className="teacher-student-menu">
+            {menu.map(item => <button key={item.label} type="button" disabled={item.disabled} onClick={() => { setMenuOpen(false); item.onSelect(); }}>{item.label}</button>)}
+          </div>}
+        </div>}
+      </div>
+      <PupilHomeworkDialog studentId={studentId} open={creating} onClose={() => setCreating(false)} onCreated={() => setRevision(value => value + 1)} />
     </header>
     {error && <p className="skills-ov__note" role="alert">{error}</p>}
     <div className="skills-ov__grid">
