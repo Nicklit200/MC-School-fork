@@ -18,8 +18,9 @@ const MONTHS: Record<'RU' | 'DE' | 'UK', string[]> = {
 };
 
 /** How much of the month's due homework was handed in at all, on time or late. */
-export function homeworkHandedIn(homeworks: readonly Homework[], key: string): { done: number; total: number; percent: number | null } {
-  const due = homeworks.filter(hw => monthKey(hw.deadlineAt) === key && (hw.submitted || hw.overdue));
+export function homeworkHandedIn(homeworks: readonly Homework[], key?: string): { done: number; total: number; percent: number | null } {
+  // Without a month: every homework the pupil ever had to hand in.
+  const due = homeworks.filter(hw => (key == null || monthKey(hw.deadlineAt) === key) && (hw.submitted || hw.overdue));
   const done = due.filter(hw => hw.submitted).length;
   return { done, total: due.length, percent: due.length ? Math.round(done / due.length * 100) : null };
 }
@@ -36,7 +37,8 @@ export type PupilMenuItem = { label: string; onSelect: () => void; disabled?: bo
  * `slot` (the lesson's top line), the month is the lesson's, and `below` (the lesson's workbooks)
  * stands where the pupil's own page lists lessons and homework. `refreshKey` reloads the homework.
  */
-export type PupilBaseLesson = { pupils: { id: string; name: string }[]; month: string; slot?: HTMLElement | null; below?: ReactNode; refreshKey?: number };
+export type PupilBaseLesson = { pupils: { id: string; name: string }[]; month: string; slot?: HTMLElement | null; below?: ReactNode; refreshKey?: number;
+  /** Stands at the top beside the pupil's share of handed-in homework: the lesson's recording. */ media?: ReactNode };
 export function PupilBasePage({ studentId: ownStudentId = '', menu = [], lesson: lessonView }: { studentId?: string; menu?: PupilMenuItem[]; lesson?: PupilBaseLesson }) {
   const [picked, setPicked] = useState('');
   const studentId = lessonView ? (lessonView.pupils.find(pupil => pupil.id === picked) ?? lessonView.pupils[0])?.id ?? '' : ownStudentId;
@@ -107,6 +109,7 @@ export function PupilBasePage({ studentId: ownStudentId = '', menu = [], lesson:
   </a></li>)}</ul>;
   const onTime = homeworkOnTime(list, month);
   const handedIn = homeworkHandedIn(list, month);
+  const allHandedIn = homeworkHandedIn(list);
   const monthLessons = lessons.filter(lesson => monthKey(lesson.startsAt) === month).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const monthHomeworks = list.filter(hw => hw.startDate.slice(0, 7) === month).sort((a, b) => a.startDate.localeCompare(b.startDate));
   const now = Date.now();
@@ -148,7 +151,16 @@ export function PupilBasePage({ studentId: ownStudentId = '', menu = [], lesson:
     {error && <p className="skills-ov__note" role="alert">{error}</p>}
     <div className="skills-ov__grid">
       <div className="skills-ov__main">
-        {lessonView ? null : <div className="skills-ov__kpis">
+        {lessonView ? <div className="pupil-base__lesson-top">
+          {lessonView.media}
+          <section className="skills-ov__card skills-ov__kpi pupil-base__share" data-tone={loading || allHandedIn.percent == null ? 'none' : tone(allHandedIn.percent)}>
+            <span>{t('Домашка сдана', 'Hausaufgaben abgegeben', 'Домашку здано')}</span>
+            <p>{loading ? <strong><SkeletonText width={70} /></strong> : <strong>{allHandedIn.percent == null ? '—' : `${allHandedIn.percent}%`}</strong>}</p>
+            <small>{loading ? <SkeletonText width={110} /> : allHandedIn.percent == null ? t('пока нечего сдавать', 'noch nichts fällig', 'поки нічого здавати')
+              : `${allHandedIn.done} ${t('из', 'von', 'з')} ${allHandedIn.total} ${t('за всё время', 'insgesamt', 'за весь час')}`}</small>
+            <div className="skills-ov__bar-track"><div style={{ width: `${loading ? 0 : allHandedIn.percent ?? 0}%` }} /></div>
+          </section>
+        </div> : <div className="skills-ov__kpis">
           <Stat loading={loading} label={t('Домашка вовремя', 'Hausaufgaben pünktlich', 'Домашка вчасно')} percent={onTime.percent}
             hint={onTime.percent == null ? t('нет сданных или просроченных', 'keine fälligen Aufgaben', 'немає зданих або прострочених') : `${onTime.onTime} ${t('из', 'von', 'з')} ${onTime.total}`} />
           <Stat loading={loading} label={t('Домашка сдана', 'Hausaufgaben abgegeben', 'Домашку здано')} percent={handedIn.percent}

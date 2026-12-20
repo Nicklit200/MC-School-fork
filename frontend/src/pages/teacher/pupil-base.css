@@ -52,3 +52,15 @@ dialog.pupil-hw-dialog::backdrop { background:rgba(0,0,0,.45); }
 .pupil-hw-after-lesson .skills-ov__switch button.is-active { background:#fff; color:#1c1c1e; font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.12); }
 /* The lesson page in the base service: the workbooks alone take the whole width under the figures. */
 @media (min-width:701px) { .teacher-shell .lesson-workspace--v2 .pupil-base .workspace-columns { grid-template-columns:minmax(0,1fr); } }
+/* The lesson page: the recording as a rectangle, beside it the pupil's share of handed-in homework. */
+.pupil-base__lesson-top { display:grid; grid-template-columns:minmax(0, 1.7fr) minmax(170px, 1fr); gap:12px; flex:none; height:clamp(190px, 34dvh, 300px); }
+.skills-ov .lesson-recording { display:flex; flex-direction:column; gap:8px; min-height:0; padding:14px 16px; }
+.skills-ov .lesson-recording h2 { margin:0; font-size:15px; }
+.lesson-recording__screen { flex:1 1 auto; min-height:0; display:grid; place-items:center; border-radius:14px; background:#f2f2f7; overflow:hidden; }
+.lesson-recording__screen p { margin:0; padding:0 16px; text-align:center; font-size:13px; color:#6b6b70; }
+.lesson-recording__screen video { width:100%; height:100%; object-fit:contain; background:#000; }
+.skills-ov .pupil-base__share { display:flex; flex-direction:column; justify-content:center; gap:6px; min-height:0; }
+.skills-ov .pupil-base__share p { margin:0; }
+.skills-ov .pupil-base__share strong { font-size:40px; line-height:1; }
+.skills-ov .pupil-base__share small { font-size:12px; font-weight:600; color:#48484d; }
+@media (max-width:700px) { .pupil-base__lesson-top { grid-template-columns:1fr; height:auto; } .lesson-recording__screen { aspect-ratio:16 / 9; } }
