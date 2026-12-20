@@ -1,3 +1,4 @@
+import RaceEdition from './RaceEdition'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { request } from '../api/client'
@@ -124,6 +125,7 @@ export default function GamesPage(){
  </div>,document.body)
  return <section className="rg">
  <header><h1>{uk ? 'Ігри' : 'Игры'}</h1><div>{uk?'Рів.':'Ур.'} {level} · {p.xp}{level<6?' / '+thresholds[level]:''} XP</div><div>🪙 {p.coins}</div><div>{uk?'Заїзди':'Заезды'} · {left}</div></header>
+ <RaceEdition uk={uk} />
  {warning}
  <div className="rg-panel">
  <div className="rg-stage">
