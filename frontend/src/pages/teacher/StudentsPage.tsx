@@ -1,5 +1,5 @@
 import { useProductMode } from '../../product/productMode';
-import { SkeletonTiles } from '../../components/Skeleton';
+import { SkeletonText, SkeletonTiles, rememberCount, rememberedCount } from '../../components/Skeleton';
 import { useEffect, useState, type FormEvent } from 'react';
 import { PupilsGroupsTabs } from '../../components/PupilsGroupsTabs';
 import { PupilsToolbar, useAddRequest } from '../../components/PupilsToolbar';
@@ -24,7 +24,8 @@ export function StudentsPage() {
   const navigate = useNavigate();
   // The owner's cabinet: one control line and pupils as tiles.
   const stundoLook = useProductMode() === 'STUNDO';
-  const tiles = canPreviewBoard(useOptionalUser()?.id) || stundoLook;
+  const userId = useOptionalUser()?.id;
+  const tiles = canPreviewBoard(userId) || stundoLook;
   const [students, setStudents] = useState<StudentListItem[]>([]);
   const [summaries, setSummaries] = useState<Record<string, CardSummary>>({});
   const [todayCompletion, setTodayCompletion] = useState<Record<string, TodayCompletion>>({});
@@ -207,6 +208,9 @@ export function StudentsPage() {
   const activeStudents = students.filter((student) => student.status !== 'INACTIVE');
   const inactiveStudents = students.filter((student) => student.status === 'INACTIVE');
   const normalizedQuery = query.trim().toLocaleLowerCase();
+  // The number of active pupils seen last time decides how many placeholders loading shows.
+  const expectedCount = rememberedCount('pupils', userId);
+  useEffect(() => { if (!loading) rememberCount('pupils', userId, activeStudents.length); }, [loading, activeStudents.length, userId]);
   const visibleStudents = (showInactive ? inactiveStudents : activeStudents).filter((student) =>
     [student.fullName, student.username, student.grade, schoolTypeLabel(student.schoolType, language)]
       .filter(Boolean).join(' ').toLocaleLowerCase().includes(normalizedQuery),
@@ -260,7 +264,21 @@ export function StudentsPage() {
       </div>}
       {!tiles && <div className="teacher-section-label"><span>{visibleStudents.length} {language === 'DE' ? 'Schüler' : language === 'UK' ? studentCountWordUk(visibleStudents.length) : studentCountWord(visibleStudents.length)}</span></div>}
 
-      {loading ? <SkeletonTiles count={8} label={t('common.loading')} /> : visibleStudents.length === 0 ? (
+      {loading ? (expectedCount === 0
+        // Nobody here last time: the empty panel's own shape, not tiles of pupils that do not exist.
+        ? <div className="teacher-empty-state mc-skeleton-real" role="status" aria-label={t('common.loading')}><SkeletonText width={170} /></div>
+        : tiles
+          // The real grid and the real tiles, only empty and shimmering, so nothing moves when the pupils arrive.
+          ? <div className="teacher-student-list teacher-student-tiles mc-skeleton-real" role="status" aria-label={t('common.loading')}>
+              {Array.from({ length: expectedCount }, (_, index) => <article key={index} className="teacher-student-card" aria-hidden="true">
+                <div className="teacher-student-avatar mc-skeleton">&nbsp;</div>
+                <div className="teacher-student-main">
+                  <div className="teacher-student-name"><SkeletonText width={`${55 + ((index * 13) % 35)}%`} /></div>
+                  <div className="teacher-student-meta"><SkeletonText width="45%" /></div>
+                </div>
+              </article>)}
+            </div>
+          : <SkeletonTiles count={expectedCount} label={t('common.loading')} />) : visibleStudents.length === 0 ? (
         <div className="teacher-empty-state">
           {query.trim() ? (language === 'DE' ? 'Keine Schüler gefunden.' : language === 'UK' ? 'Учнів не знайдено.' : 'Ученики не найдены.') : showInactive
             ? (language === 'DE' ? 'Keine inaktiven Schüler.' : language === 'UK' ? 'Неактивних учнів немає.' : 'Неактивных учеников нет.')
