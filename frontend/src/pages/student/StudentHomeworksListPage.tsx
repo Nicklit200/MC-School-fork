@@ -1,3 +1,5 @@
+import { SkeletonText, rememberedCount, rememberCount } from '../../components/Skeleton';
+import { useOptionalUser } from '../../auth/AuthContext';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -18,6 +20,8 @@ export function StudentHomeworksListPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const userId = useOptionalUser()?.id;
+  const expected = rememberedCount('pupilHomeworks', userId);
   const today = localDateString(new Date());
   const homeworks = useMemo(
     () => (items ?? [])
@@ -28,8 +32,18 @@ export function StudentHomeworksListPage() {
     [items, today],
   );
 
+  useEffect(() => { if (items) rememberCount('pupilHomeworks', userId, homeworks.length); }, [items, homeworks.length, userId]);
   if (error) return <div className="banner banner--error">{error}</div>;
-  if (!items) return <p className="muted">{t('common.loading')}</p>;
+  // While loading: the title and as many rows as there were last time; with none, the line of the empty list.
+  if (!items) return <div className="mc-skeleton-real" role="status" aria-label={t('common.loading')}>
+    <h1>{language === 'DE' ? 'Hausaufgaben' : language === 'UK' ? 'Домашні завдання' : 'Домашние задания'}</h1>
+    {expected === 0 ? <p className="muted"><SkeletonText width={220} /></p> : <div className="panel stack">
+      {Array.from({ length: expected }).map((_, i) => <div key={i} className="list-row">
+        <div><div className="list-row__title"><SkeletonText width={110} /></div><div className="muted"><SkeletonText width={190} /></div></div>
+        <span className="pill mc-skeleton" aria-hidden="true" style={{ color: 'transparent' }}>{language === 'DE' ? 'Heute bis 19:00' : language === 'UK' ? 'Здати сьогодні до 19:00' : 'Сдать сегодня до 19:00'}</span>
+      </div>)}
+    </div>}
+  </div>;
 
   return (
     <div>

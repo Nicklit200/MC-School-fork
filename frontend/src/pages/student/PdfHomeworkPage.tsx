@@ -1,3 +1,4 @@
+import { SkeletonText } from '../../components/Skeleton';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -180,7 +181,14 @@ export function PdfHomeworkPage({ onSubmitted }: { onSubmitted?: () => void } = 
   }
 
   if (!homework) {
-    return <div>{error ? <div className="banner banner--error">{error}</div> : t('common.loading')}</div>;
+    if (error) return <div><div className="banner banner--error">{error}</div></div>;
+    return <div className="pdf-homework-page mc-skeleton-real" role="status" aria-label={t('common.loading')}>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}><div style={{ minWidth: 0 }}>
+        <span className="muted">← {t('common.back')}</span>
+        <h1 style={{ margin: '8px 0 2px' }}>{language === 'DE' ? 'Hausaufgabe' : language === 'UK' ? 'Домашка' : 'Домашка'}</h1>
+        <div className="muted"><SkeletonText width={200} /></div>
+      </div></div>
+    </div>;
   }
 
   if (!homework.hasWorksheet) {

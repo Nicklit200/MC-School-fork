@@ -1,3 +1,4 @@
+import { SkeletonText } from '../../components/Skeleton';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -53,9 +54,24 @@ export function TodayPage() {
     }
   }
 
-  if (!today) {
-    return <p className="muted">{error ?? t('common.loading')}</p>;
-  }
+  if (!today && error) return <p className="muted">{error}</p>;
+  // While loading: the same two panels with their headings, values empty and shimmering.
+  if (!today) return <div className="student-today mc-skeleton-real" role="status" aria-label={t('common.loading')}>
+    <h1>{t('today.title')}</h1>
+    <div className="student-today__grid">
+      <section className="panel student-today__review">
+        <h2>{language === 'DE' ? 'Karten heute' : language === 'UK' ? 'Картки сьогодні' : 'Карточки сегодня'}</h2>
+        <div className="result__stat"><SkeletonText width={48} /></div>
+        <div className="muted">{t('today.due')}</div>
+        <div className="student-today__actions"><span className="btn btn--block mc-skeleton" aria-hidden="true" style={{ color: 'transparent' }}>{t('today.start')}</span></div>
+        <p className="muted">{t('today.learned')}: <SkeletonText width={24} /></p>
+      </section>
+      <section className="panel student-today__homework">
+        <h2>{language === 'DE' ? 'Hausaufgabe heute' : language === 'UK' ? 'Домашка сьогодні' : 'Домашка сегодня'}</h2>
+        <div className="banner mc-skeleton" aria-hidden="true" style={{ color: 'transparent' }}>{language === 'DE' ? 'Keine offene Hausaufgabe' : language === 'UK' ? 'Невиконаної домашки немає' : 'Невыполненной домашки нет'}</div>
+      </section>
+    </div>
+  </div>;
 
   const notEnoughCards = today.totalCards < today.minCardsToStart;
 

@@ -1,3 +1,5 @@
+import { SkeletonText, rememberedCount, rememberCount } from '../../components/Skeleton';
+import { useOptionalUser } from '../../auth/AuthContext';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { onlineClassesApi, type OnlineClass } from '../../api/onlineClasses';
@@ -210,10 +212,13 @@ export function StudentLessonsCalendarPage() {
   }
 
   const selectedWeekDay = scheduleDays.find(day => day.key === selectedWeekDayKey) ?? scheduleDays[0];
+  const pupilId = useOptionalUser()?.id;
+  const expectedToday = rememberedCount('pupilLessonsToday', pupilId);
+  const todayLessonCount = scheduleDays.find(day => day.key === todayKey)?.lessons.length ?? 0;
+  useEffect(() => { if (!loading) rememberCount('pupilLessonsToday', pupilId, todayLessonCount); }, [loading, todayLessonCount, pupilId]);
 
-  if (loading) return <p className="muted">{t('common.loading')}</p>;
-
-  return <div className="student-calendar">
+  // One calendar from the first moment: while the lessons load it is empty and pulses, and a picked day stays picked.
+  return <div className={loading ? 'student-calendar mc-skeleton-busy mc-skeleton-busy--live' : 'student-calendar'} aria-busy={loading || undefined}>
     <div className="student-calendar__heading"><div>
       <h1>{language === 'DE' ? 'Mein Unterricht' : language === 'UK' ? 'Мої уроки' : 'Мои уроки'}</h1>
       <p>{viewMode === 'week' ? (language === 'DE' ? 'Wähle einen Tag in den nächsten 7 Tagen.' : language === 'UK' ? 'Обери день найближчого тижня.' : 'Выбери день на ближайшей неделе.') : (language === 'DE' ? 'Monatsübersicht: Unterrichtstage sind orange markiert.' : language === 'UK' ? 'Календар на місяць: дні з уроками позначені помаранчевим.' : 'Календарь на месяц: дни с уроками отмечены оранжевым.')}</p>
@@ -252,7 +257,13 @@ export function StudentLessonsCalendarPage() {
         </button>)}
       </div>
       <div className="student-calendar__agenda-title"><h2>{formatSelectedDayTitle(selectedWeekDay.key, language)}</h2><span>{selectedWeekDay.lessons.length} {language === 'DE' ? 'Unterricht' : language === 'UK' ? 'занять' : 'занятий'}</span></div>
-      <div className="student-calendar__lessons" aria-live="polite">{selectedWeekDay.lessons.length ? selectedWeekDay.lessons.map(renderLessonCard) : <div className="student-calendar__empty">{language === 'DE' ? 'Kein Unterricht' : language === 'UK' ? 'Цього дня уроків немає' : 'В этот день уроков нет'}</div>}</div>
+      <div className="student-calendar__lessons" aria-live="polite">{selectedWeekDay.lessons.length ? selectedWeekDay.lessons.map(renderLessonCard) : loading ? (expectedToday > 0 && selectedWeekDay.key === todayKey
+        ? Array.from({ length: expectedToday }).map((_, i) => <article className="panel student-lesson mc-skeleton-real" key={i}>
+          <div className="student-lesson__time"><strong><SkeletonText width={56} /></strong><small><SkeletonText width={70} /></small></div>
+          <div className="student-lesson__body"><h3><SkeletonText width={150} /></h3></div>
+          <div className="student-lesson__actions">{[0, 1, 2].map(n => <span key={n} className="btn btn--secondary mc-skeleton" aria-hidden="true" style={{ color: 'transparent' }}>{language === 'DE' ? 'Heftkamera' : language === 'UK' ? 'Камера зошита' : 'Камера тетради'}</span>)}</div>
+        </article>)
+        : <div className="student-calendar__empty"><SkeletonText width={160} /></div>) : <div className="student-calendar__empty">{language === 'DE' ? 'Kein Unterricht' : language === 'UK' ? 'Цього дня уроків немає' : 'В этот день уроков нет'}</div>}</div>
     </> : <div className="student-calendar__month">
       <aside className="panel student-calendar__selected"><div className="student-calendar__selected-label">{language === 'DE' ? 'Unterricht an diesem Tag' : language === 'UK' ? 'Уроки цього дня' : 'Уроки в этот день'}</div>
         <h2>{selectedMonthDayKey ? formatSelectedDayTitle(selectedMonthDayKey, language) : (language === 'DE' ? 'Wähle einen Tag' : language === 'UK' ? 'Обери день' : 'Выбери день')}</h2>

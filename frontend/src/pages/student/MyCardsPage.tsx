@@ -1,3 +1,5 @@
+import { SkeletonText, rememberedCount, rememberCount } from '../../components/Skeleton';
+import { useOptionalUser } from '../../auth/AuthContext';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -19,10 +21,23 @@ export function MyCardsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const userId = useOptionalUser()?.id;
+  const expected = rememberedCount('pupilCardBatches', userId);
   const cardBatches = useMemo(() => (items ?? []).filter((item) => item.totalCards > 0), [items]);
 
+  useEffect(() => { if (items) rememberCount('pupilCardBatches', userId, cardBatches.length); }, [items, cardBatches.length, userId]);
   if (error) return <div className="banner banner--error">{error}</div>;
-  if (!items) return <p className="muted">{t('common.loading')}</p>;
+  if (!items) return <div className="mc-skeleton-real" role="status" aria-label={t('common.loading')}><h1>{t('nav.myCards')}</h1>
+    {expected === 0 ? <p className="muted"><SkeletonText width={220} /></p> : <div className="student-batches">
+      {Array.from({ length: expected }).map((_, i) => <div key={i} className="panel student-batch">
+        <h2><SkeletonText width={110} /></h2>
+        <div className="student-batch__stats">
+          {[t('homeworks.total'), t('homeworks.notStarted'), t('homeworks.inProgress'), t('homeworks.learned')].map(label => <div key={label}><strong><SkeletonText width={22} /></strong><small>{label}</small></div>)}
+        </div>
+        <span className="student-batch__open" aria-hidden="true" style={{ visibility: 'hidden' }}>→</span>
+      </div>)}
+    </div>}
+  </div>;
 
   return (
     <div><h1>{t('nav.myCards')}</h1>

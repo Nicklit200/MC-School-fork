@@ -1,3 +1,4 @@
+import { SkeletonText } from '../../components/Skeleton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -94,7 +95,7 @@ export function StudentHomeworkDetailPage() {
 
       <h2>{t('cards.title')}</h2>
       {loading ? (
-        <p className="muted">{t('common.loading')}</p>
+        <p className="muted mc-skeleton-real" role="status" aria-label={t('common.loading')}><SkeletonText width={220} /></p>
       ) : cards.length === 0 ? (
         <p className="muted">{t('cards.empty')}</p>
       ) : (

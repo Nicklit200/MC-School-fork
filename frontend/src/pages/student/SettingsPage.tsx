@@ -1,3 +1,4 @@
+import { SkeletonText } from '../../components/Skeleton';
 import { useProductMode } from '../../product/productMode';
 import { canPreviewBoard } from '../../features/online-classes/boardPreview';
 import { useEffect, useState } from 'react';
@@ -296,7 +297,9 @@ export function SettingsPage() {
           </div>
 
           {!aiSettingsLoaded ? (
-            <div className="muted">{uk ? 'Завантажуємо налаштування...' : 'Загружаем настройки...'}</div>
+            <div className="row mc-skeleton-real" role="status" aria-label={uk ? 'Завантаження' : 'Загрузка'} style={{ justifyContent: 'space-between', gap: 16 }}>
+              <span><strong><SkeletonText width={210} /></strong><span className="muted" style={{ display: 'block', fontSize: 12 }}><SkeletonText width={300} /></span></span>
+            </div>
           ) : (
             <>
               <label className="row" style={{ justifyContent: 'space-between', gap: 16 }}>

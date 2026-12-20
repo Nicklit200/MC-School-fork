@@ -25,3 +25,5 @@
 .mc-skeleton-busy { pointer-events:none; animation:mc-skeleton-pulse 1.4s ease-in-out infinite; }
 .mc-skeleton-busy--live { pointer-events:auto; }
 @media (prefers-reduced-motion: reduce) { .mc-skeleton-busy { animation:none; } }
+/* The pupil's and parent's dark cabinet: placeholders in its own greys, not light ones. */
+.student-shell .mc-skeleton { background:linear-gradient(90deg, #2a2e32 25%, #353a3f 45%, #2a2e32 65%); background-size:250% 100%; }

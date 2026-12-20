@@ -1,3 +1,4 @@
+import { SkeletonText } from '../../components/Skeleton';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ApiRequestError, api } from '../../api/client';
@@ -149,7 +150,13 @@ export function SessionPage() {
     return <div className="banner banner--error">{error}</div>;
   }
   if (!question) {
-    return <p className="muted">{t('common.loading')}</p>;
+    return <div className="stack mc-skeleton-real" role="status" aria-label={t('common.loading')}>
+      <div>
+        <div className="progressbar"><div className="progressbar__fill" style={{ width: 0 }} /></div>
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}><span className="muted" style={{ fontSize: 14 }}><SkeletonText width={120} /></span></div>
+      </div>
+      <div className="question"><SkeletonText width="70%" /></div>
+    </div>;
   }
 
   const progress = Math.round((question.answeredCount / question.totalCards) * 100);

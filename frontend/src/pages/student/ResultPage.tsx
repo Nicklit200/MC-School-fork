@@ -1,3 +1,4 @@
+import { SkeletonText } from '../../components/Skeleton';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -25,7 +26,12 @@ export function ResultPage() {
     return <div className="banner banner--error">{error}</div>;
   }
   if (!result) {
-    return <p className="muted">{t('common.loading')}</p>;
+    return <div className="stack result mc-skeleton-real" role="status" aria-label={t('common.loading')}>
+      <h1>{t('result.title')}</h1>
+      <div className="panel"><div className="muted">{t('result.correctFirstTry')}</div><div className="result__stat"><SkeletonText width={90} /></div></div>
+      <div className="panel"><div className="muted">{t('result.nextReview')}</div><div style={{ fontSize: 20, fontWeight: 600, marginTop: 6 }}><SkeletonText width={160} /></div></div>
+      <div className="panel result-review"><h2>{t('result.reviewTitle')}</h2></div>
+    </div>;
   }
 
   return (
