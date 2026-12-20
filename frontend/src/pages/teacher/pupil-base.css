@@ -52,9 +52,3 @@ dialog.pupil-hw-dialog::backdrop { background:rgba(0,0,0,.45); }
 .pupil-hw-after-lesson .skills-ov__switch button.is-active { background:#fff; color:#1c1c1e; font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.12); }
 /* The lesson page in the base service: the workbooks alone take the whole width under the figures. */
 @media (min-width:701px) { .teacher-shell .lesson-workspace--v2 .pupil-base .workspace-columns { grid-template-columns:minmax(0,1fr); } }
-/* On a lesson's page: homework handed in as one slim line above the workbooks. */
-.skills-ov .pupil-base__strip { display:flex; align-items:center; gap:12px; min-height:0; padding:9px 16px; }
-.skills-ov .pupil-base__strip > span { flex:none; margin:0; font-size:13px; color:#6b6b70; }
-.skills-ov .pupil-base__strip .skills-ov__bar-track { flex:1 1 auto; min-width:40px; margin:0; }
-.skills-ov .pupil-base__strip strong { flex:none; font-size:16px; line-height:1; }
-.skills-ov .pupil-base__strip small { flex:none; font-size:12px; font-weight:600; color:#48484d; }

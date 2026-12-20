@@ -148,13 +148,7 @@ export function PupilBasePage({ studentId: ownStudentId = '', menu = [], lesson:
     {error && <p className="skills-ov__note" role="alert">{error}</p>}
     <div className="skills-ov__grid">
       <div className="skills-ov__main">
-        {lessonView ? <div className="skills-ov__card skills-ov__kpi pupil-base__strip" data-tone={loading || handedIn.percent == null ? 'none' : tone(handedIn.percent)}>
-          <span>{t('Домашка сдана', 'Hausaufgaben abgegeben', 'Домашку здано')}</span>
-          <div className="skills-ov__bar-track"><div style={{ width: `${loading ? 0 : handedIn.percent ?? 0}%` }} /></div>
-          {loading ? <strong><SkeletonText width={70} /></strong> : handedIn.percent == null
-            ? <small>{t('пока нечего сдавать', 'noch nichts fällig', 'поки нічого здавати')}</small>
-            : <><strong>{handedIn.percent}%</strong><small>{handedIn.done} {t('из', 'von', 'з')} {handedIn.total}</small></>}
-        </div> : <div className="skills-ov__kpis">
+        {lessonView ? null : <div className="skills-ov__kpis">
           <Stat loading={loading} label={t('Домашка вовремя', 'Hausaufgaben pünktlich', 'Домашка вчасно')} percent={onTime.percent}
             hint={onTime.percent == null ? t('нет сданных или просроченных', 'keine fälligen Aufgaben', 'немає зданих або прострочених') : `${onTime.onTime} ${t('из', 'von', 'з')} ${onTime.total}`} />
           <Stat loading={loading} label={t('Домашка сдана', 'Hausaufgaben abgegeben', 'Домашку здано')} percent={handedIn.percent}
