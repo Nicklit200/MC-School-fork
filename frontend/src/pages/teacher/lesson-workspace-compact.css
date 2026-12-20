@@ -825,3 +825,6 @@
 /* Answer boxes: caption on top, result, then the short "how" note in small text. */
 .teacher-shell .lesson-workspace .morning-error-answer-box { align-content:start; }
 .teacher-shell .lesson-workspace .morning-error-answer-note { font-size:12px; font-weight:500; line-height:1.35; color:#3d6b52; }
+/* In a tight top line the date gives way first, so the lesson's name stays readable. */
+.teacher-shell .lesson-workspace--v2 .lesson-topbar > .teacher-page-heading h1 { flex:0 0 auto; max-width:60%; }
+.teacher-shell .lesson-workspace--v2 .lesson-topbar > .teacher-page-heading p { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }

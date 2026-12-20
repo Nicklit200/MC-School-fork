@@ -19,10 +19,15 @@ export function plannedHomeworkDates(firstDay: string, rhythm: HomeworkRhythm, c
 }
 
 /**
- * "Create homework" as a window over the pupil's page: the first day, the rhythm
+ * "Create homework" as a window over the page: the first day, the rhythm
  * (one day, every day, every other day) and one PDF for each of the days.
+ * It is for one pupil or, with groupId, for a whole group. After a lesson it
+ * opens by itself with its own heading and a "skip" button.
  */
-export function PupilHomeworkDialog({ studentId, open, onClose, onCreated }: { studentId: string; open: boolean; onClose: () => void; onCreated: () => void }) {
+export function PupilHomeworkDialog({ studentId, groupId, open, onClose, onCreated, heading, note, cancelLabel }: {
+  studentId?: string | null; groupId?: string | null; open: boolean; onClose: () => void; onCreated: () => void;
+  heading?: string; note?: string; cancelLabel?: string;
+}) {
   const { language } = useI18n();
   const t = (ru: string, de: string, uk: string) => language === 'DE' ? de : language === 'UK' ? uk : ru;
   const locale = language === 'DE' ? 'de-DE' : language === 'UK' ? 'uk-UA' : 'ru-RU';
@@ -58,7 +63,7 @@ export function PupilHomeworkDialog({ studentId, open, onClose, onCreated }: { s
     setBusy(true); setError('');
     let done = 0;
     try {
-      for (let index = 0; index < dates.length; index += 1) { await api.homeworks.createPdf(studentId, dates[index], files[index]!); done += 1; }
+      for (let index = 0; index < dates.length; index += 1) { if (groupId) await api.groups.createPdfHomework(groupId, dates[index], files[index]!); else if (studentId) await api.homeworks.createPdf(studentId, dates[index], files[index]!); else throw new Error('No pupil'); done += 1; }
       onCreated(); onClose();
     } catch (e) {
       const reason = e instanceof Error ? e.message : String(e);
@@ -72,7 +77,8 @@ export function PupilHomeworkDialog({ studentId, open, onClose, onCreated }: { s
 
   return <dialog ref={dialog} className="workspace-homework-dialog pupil-hw-dialog" onClose={onClose} onCancel={event => { if (busy) event.preventDefault(); }}>
     <form className="pupil-hw-dialog__form" onSubmit={submit}>
-      <h2>{t('Создать домашку', 'Hausaufgabe erstellen', 'Створити домашку')}</h2>
+      <h2>{heading ?? t('Создать домашку', 'Hausaufgabe erstellen', 'Створити домашку')}</h2>
+      {note && <p className="pupil-hw-dialog__note">{note}</p>}
       <div className="pupil-hw-dialog__row">
         <label className="field"><span className="field__label">{rhythm === 'once' ? t('День', 'Tag', 'День') : t('Первый день', 'Erster Tag', 'Перший день')}</span>
           <input className="input" type="date" value={firstDay} onChange={event => setFirstDay(event.target.value)} disabled={busy} required /></label>
@@ -94,7 +100,7 @@ export function PupilHomeworkDialog({ studentId, open, onClose, onCreated }: { s
       </ul>
       {error && <div className="banner banner--error" role="alert">{error}</div>}
       <div className="pupil-hw-dialog__actions">
-        <button type="button" className="btn btn--secondary" disabled={busy} onClick={onClose}>{t('Отмена', 'Abbrechen', 'Скасувати')}</button>
+        <button type="button" className="btn btn--secondary" disabled={busy} onClick={onClose}>{cancelLabel ?? t('Отмена', 'Abbrechen', 'Скасувати')}</button>
         <button type="submit" className="btn" disabled={!ready || busy}>{busy ? t('Создаём…', 'Wird erstellt…', 'Створюємо…') : dates.length > 1 ? t(`Задать ${dates.length} домашек`, `${dates.length} Hausaufgaben vergeben`, `Задати домашок: ${dates.length}`) : t('Задать домашку', 'Hausaufgabe vergeben', 'Задати домашку')}</button>
       </div>
     </form>
