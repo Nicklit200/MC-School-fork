@@ -5,9 +5,12 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent} :root{--accent:#ffdb16;--muted:#a9adb9;--pad:clamp(23px,3.55vw,88px);--panel:clamp(154px,21.5vh,217px);--ink:#0c0e12;--head:clamp(76px,10.8vh,118px);color-scheme:dark;font:500 clamp(13px,1vw,18px) Text,Arial,sans-serif}
 html,body{width:100%;height:100%;margin:0;background:#0f1115;color:#f6f7fb;overflow:hidden;touch-action:none;user-select:none} [hidden]{display:none!important}
 #location,#wash,main,canvas,#overlay,#startup,#speedLines{position:absolute;inset:0}
-#location{background:url(garage.png) center 80%/cover no-repeat;bottom:calc(var(--panel)*.12);filter:brightness(.77) saturate(.8)}
+#location{background:#11151a;bottom:calc(var(--panel)*.12);filter:brightness(.77) saturate(.8)}
 #wash{background:linear-gradient(90deg,rgba(6,8,12,.94),rgba(8,10,14,.67) 17%,transparent 40%),linear-gradient(180deg,rgba(3,5,10,.89),rgba(4,6,9,.16) 19%,transparent 45%,rgba(4,6,10,.13) 62%,#090a0d 85%)}
-#render{display:block;cursor:grab;outline:0} #render:active{cursor:grabbing}
+#wash{z-index:1;pointer-events:none}#garage,#back{z-index:2}#render{display:block;cursor:grab;outline:0} #render:active{cursor:grabbing}
+#viewAngles{position:absolute;z-index:3;bottom:max(2.4vh,env(safe-area-inset-bottom));display:flex;gap:.45em;left:50%;transform:translateX(-50%);white-space:nowrap;padding:.45em;border-radius:12px;background:#090c12d9}
+#viewAngles button{padding:.75em 1.08em;border-radius:7px;background:#ffffff0c;font-weight:650}
+#viewAngles button:hover{background:var(--accent);color:black}
 main{pointer-events:none}button,input,nav,#panel{pointer-events:auto}
 button{color:inherit;cursor:pointer;background:none;font:inherit;border:0;display:inline-flex;align-items:center;justify-content:center;gap:.56em;margin:0;padding:0;transition:background .16s, color .16s,box-shadow .16s,transform .15s,filter .16s}
 button:active{transform:scale(.965)}button:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:3px}button:hover{color:var(--accent)}
@@ -337,7 +340,7 @@ body:has(#overlay:not([hidden])) #toast{opacity:0}
 
 
 .trying #garage{visibility:hidden;pointer-events:none}
-#showroom{position:absolute;inset:0;pointer-events:none}
+#showroom{z-index:3;position:absolute;inset:0;pointer-events:none}
 #showroom button,.lookBar{pointer-events:auto}
 .lookInfo{position:absolute;top:11%;left:var(--pad);width:23%;text-shadow:0 2px 6px black}
 .lookInfo small,.lookInfo b{color:var(--accent);font-weight:750}
