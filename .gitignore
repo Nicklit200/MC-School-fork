@@ -26,3 +26,6 @@ node_modules/
 __pycache__/
 *.pyc
 backend/src/main/resources/owner-workbook-generator/out/
+
+# graphify knowledge graph (rebuilt locally with `graphify update .`)
+/graphify-out/
