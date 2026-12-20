@@ -193,6 +193,16 @@ kbd{font:650 .96em Text;border:1px solid #fff6;padding:.33em .6em;border-radius:
  .choices .chip{flex-basis:3em}.trim .chip{flex-basis:6em}.axleLine{gap:.61em}.fenders .chip{flex-basis:10em}
 }
 
+.axleGrid:has(>.axleLine:only-child){grid-template-rows:1fr;height:62%}
+.carbonGrid:not(:has(>:nth-child(8))){grid-template-columns:repeat(auto-fit,minmax(8em,1fr));grid-template-rows:1fr;height:64%}
+#tabs:not(:has(.tab:nth-child(11):not([hidden]))) .tab:not([hidden]){flex:1 0 auto;min-width:5.25em}
+#modal.workshop .powerList:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+
+
+#tabs .earned{position:relative}
+#tabs .earned::before{content:'✓';position:absolute;top:12%;left:calc(50% + 15px);font:bold 13px/1.3 sans-serif;color:#83f3c7}
+#options .levelBuy{flex:0 0 auto;padding:0 1em;color:var(--accent);white-space:nowrap;align-self:center}
+
 .fleetBtn,#miniFleet{font-weight:655;background:#11141bd0;border:1px solid #ffffff36;backdrop-filter:blur(8px);border-radius:8px;white-space:nowrap;transition:border-color .15s,background .15s}
 .fleetBtn{height:3.06em;gap:.77em;padding:0 1.08em;margin-left:.72em;margin-right:auto}
 .brand{margin-right:0}
