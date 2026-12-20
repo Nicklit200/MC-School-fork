@@ -1,3 +1,4 @@
+import { LessonRecordingCard } from './LessonRecordingCard';
 import { PupilBasePage } from './PupilBasePage';
 import { PupilHomeworkDialog } from './PupilHomeworkDialog';
 import { SkeletonText } from '../../components/Skeleton';
@@ -336,7 +337,7 @@ export function LessonWorkspacePage() {
     </section>}
     {lesson && !substitution && !lesson.groupId && (!lesson.studentId || previousTrialInvite) && <TrialInvitationPanel eventId={eventId} de={de} />}
     {prep && newPage && stundo && <section className="workspace-stats">
-      <PupilBasePage lesson={{ pupils: lessonPupils, month: lesson ? berlinDay(lesson.startsAt).slice(0, 7) : new Date().toISOString().slice(0, 7), slot: pupilSlot, below: columnsFor(null), refreshKey: homeworkRevision }} />
+      <PupilBasePage lesson={{ pupils: lessonPupils, month: lesson ? berlinDay(lesson.startsAt).slice(0, 7) : new Date().toISOString().slice(0, 7), slot: pupilSlot, below: columnsFor(null), refreshKey: homeworkRevision, media: <LessonRecordingCard eventId={eventId} /> }} />
       <PupilHomeworkDialog open={serviceHomework} studentId={lesson?.groupId ? null : lessonPupils[0]?.id} groupId={lesson?.groupId}
         onClose={() => setServiceHomework(false)} onCreated={() => setHomeworkRevision(value => value + 1)} />
     </section>}
