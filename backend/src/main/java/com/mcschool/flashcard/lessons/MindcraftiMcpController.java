@@ -203,6 +203,14 @@ public class MindcraftiMcpController {
         this.workbookContentService = service;
     }
 
+    private OwnerSameDayWorkbookService serverWorkbooks;
+
+    /** The same generator as the lesson page's button and the morning run: the server writes and attaches the workbook. */
+    @Autowired(required = false)
+    public void setServerWorkbooks(OwnerSameDayWorkbookService service) {
+        this.serverWorkbooks = service;
+    }
+
     @Autowired
     public void setWorkbookJobs(WorkbookGenerationJobService service) {
         this.workbookJobs=service;
@@ -348,7 +356,7 @@ public class MindcraftiMcpController {
     }
 
     private String workbookInstructions() {
-        return " MANDATORY for TEACHER and ADMIN: ChatGPT itself writes the lesson content, the server ONLY verifies/renders PDFs. ALWAYS call prepare_workbook_context for the exact lesson BEFORE generate_lesson_workbook_draft; read its rendererContract and prepare complete lessonJson with workbookPages, teacherPages, and qa.algebra. ALWAYS call generate_lesson_workbook_draft with lessonJson AND the fresh contextToken, eventId and stable idempotencyKey. NEVER call generation with only eventId/instruction, never ask teachers for Railway/GitHub or an OpenAI API key, and never use server-side AI to author exercises. Server workbook generation returns a durable jobId. Poll get_lesson_workbook_job after retryAfterSeconds; never duplicate a generation after a timeout. For several pupils, wait for all jobs and refresh get_lesson_draft for every PDF just before presenting its five-minute signed link. After explicit approval, ALWAYS distinguish APPEND from REPLACE for personal server-generated materials. Use append_personal_lesson_draft only for additional pages, and replace_personal_lesson_draft for a final full workbook, regenerated material or exact total. Read list_personal_lesson_workbooks immediately before publication and supply expectedWorkbookVersion (0 if no private PDF). Legacy publish_personal_lesson_draft APPENDS if mode omitted; do not use it to replace. It also supports explicit mode APPEND or REPLACE with expectedWorkbookVersion. When the connector catalog has not refreshed, inspect personal_workbooks.publishDraft with get_site_function and use execute_site_function, with its explicit mode, exact draft, version and publicationKey. Read back publicationComplete, mode, workbookVersion and workbookPages; never silently add old PDF pages to a requested exact total. No file download, re-upload or widget is needed. Use publish_lesson_draft only for common lesson materials. For seven-day homework, if direct new commands are invisible in this ChatGPT connection, use list_site_functions(domain=homework_generator) and the four homework_generator.* functionIds through EXISTING read_site_function and execute_site_function; first inspect each get_site_function. This requires ONLY MCH3. Never claim a file was published without successful write and readback. PAGE SOLUTIONS (school owner account only): the server now prepares page solutions from the FINAL checked source of generated lesson drafts and automatically stores them with the personal or common PDFs on publication. Use explicit pageSolutions only for reviewed corrections or missing draft pages (1..N); it overrides automatic notes. If publication returns pageSolutionsComplete=false or missingPageSolutions, or for a legacy/manual upload without coverage metadata, read the attached PDF page by page and save the missing teacher-only solutions using execute_site_function functionId workbook_solutions.save: arguments {eventId, body:{studentId for a personal workbook or omitted for the common workbook, pages:[{pageNumber, text}]}}, pageNumber being the page of the final attached PDF (for an appended personal draft: existing page count + draft page). Each text: one block per task with a heading line '## Задание N', numbered solution steps, and a final line starting with ✅ Ответ:. ALL math MUST be LaTeX inside $...$ (inline) or $$...$$ (own line) so the panel renders it like the answer key: fractions \\frac{a}{b} (never a/b), roots \\sqrt{x} and \\sqrt[3]{x}, powers x^{2}, multiplication \\cdot, \\le \\ge \\ne, degrees 30^\\circ. Never write plain-text math such as 3/4, sqrt(2) or x^2 outside $. In Russian, concise, no repetition of the task text. A save replaces the given pages and keeps the other pages of the same upload. Read back with workbook_solutions.get and verify that the workbookVersion matches the published workbook and every page is present. Never report a complete publication when publicationComplete is false. The lesson shows them beside each page and the page check compares the pupil's work with them.";
+        return " SIMPLEST WORKBOOK PATH: when create_workbook_on_server is in the tool list and the teacher asks for a lesson workbook, call it with eventId (plus the teacher's wishes as instruction) and poll get_server_workbook_status; the server writes, checks and attaches everything and no lessonJson is needed. Use the lessonJson path below only when the teacher asks you to write the tasks yourself or wants an unpublished draft to review. LESSONJSON PATH for TEACHER and ADMIN: there ChatGPT itself writes the lesson content, the server ONLY verifies/renders PDFs. ALWAYS call prepare_workbook_context for the exact lesson BEFORE generate_lesson_workbook_draft; read its rendererContract and prepare complete lessonJson with workbookPages, teacherPages, and qa.algebra. ALWAYS call generate_lesson_workbook_draft with lessonJson AND the fresh contextToken, eventId and stable idempotencyKey. NEVER call generation with only eventId/instruction, never ask teachers for Railway/GitHub or an OpenAI API key, and on this path never expect the server to author exercises. Server workbook generation returns a durable jobId. Poll get_lesson_workbook_job after retryAfterSeconds; never duplicate a generation after a timeout. For several pupils, wait for all jobs and refresh get_lesson_draft for every PDF just before presenting its five-minute signed link. After explicit approval, ALWAYS distinguish APPEND from REPLACE for personal server-generated materials. Use append_personal_lesson_draft only for additional pages, and replace_personal_lesson_draft for a final full workbook, regenerated material or exact total. Read list_personal_lesson_workbooks immediately before publication and supply expectedWorkbookVersion (0 if no private PDF). Legacy publish_personal_lesson_draft APPENDS if mode omitted; do not use it to replace. It also supports explicit mode APPEND or REPLACE with expectedWorkbookVersion. When the connector catalog has not refreshed, inspect personal_workbooks.publishDraft with get_site_function and use execute_site_function, with its explicit mode, exact draft, version and publicationKey. Read back publicationComplete, mode, workbookVersion and workbookPages; never silently add old PDF pages to a requested exact total. No file download, re-upload or widget is needed. Use publish_lesson_draft only for common lesson materials. For seven-day homework, if direct new commands are invisible in this ChatGPT connection, use list_site_functions(domain=homework_generator) and the four homework_generator.* functionIds through EXISTING read_site_function and execute_site_function; first inspect each get_site_function. This requires ONLY MCH3. Never claim a file was published without successful write and readback. PAGE SOLUTIONS (school owner account only): the server now prepares page solutions from the FINAL checked source of generated lesson drafts and automatically stores them with the personal or common PDFs on publication. Use explicit pageSolutions only for reviewed corrections or missing draft pages (1..N); it overrides automatic notes. If publication returns pageSolutionsComplete=false or missingPageSolutions, or for a legacy/manual upload without coverage metadata, read the attached PDF page by page and save the missing teacher-only solutions using execute_site_function functionId workbook_solutions.save: arguments {eventId, body:{studentId for a personal workbook or omitted for the common workbook, pages:[{pageNumber, text}]}}, pageNumber being the page of the final attached PDF (for an appended personal draft: existing page count + draft page). Each text: one block per task with a heading line '## Задание N', numbered solution steps, and a final line starting with ✅ Ответ:. ALL math MUST be LaTeX inside $...$ (inline) or $$...$$ (own line) so the panel renders it like the answer key: fractions \\frac{a}{b} (never a/b), roots \\sqrt{x} and \\sqrt[3]{x}, powers x^{2}, multiplication \\cdot, \\le \\ge \\ne, degrees 30^\\circ. Never write plain-text math such as 3/4, sqrt(2) or x^2 outside $. In Russian, concise, no repetition of the task text. A save replaces the given pages and keeps the other pages of the same upload. Read back with workbook_solutions.get and verify that the workbookVersion matches the published workbook and every page is present. Never report a complete publication when publicationComplete is false. The lesson shows them beside each page and the page check compares the pupil's work with them.";
     }
 
     private boolean fileTransferActorAllowed(AuthContext auth) {
@@ -967,6 +975,20 @@ public class MindcraftiMcpController {
                             "contextToken", property("string", "REQUIRED. Fresh exact token from prepare_workbook_context for this lesson. Never use a remembered or stale token."),
                             "idempotencyKey", property("string", "Stable unique key for this generation; reuse unchanged on identical retries")),
                             List.of("eventId", "idempotencyKey", "lessonJson", "contextToken")), writeAnnotations()));
+            if(serverWorkbooks!=null) {
+                tools.add(tool("create_workbook_on_server",
+                        "SIMPLEST WAY to make a lesson workbook: ONE call, no lessonJson, no contextToken, no qa.algebra. The school server itself writes the tasks from the pupil's recent lessons, homework and mistakes, checks the mathematics, renders the PDFs and attaches a personal workbook with teacher answers to the lesson for every pupil who has none yet. Use this whenever the teacher simply asks for a workbook for a lesson, and always when you cannot author lessonJson reliably. Pass the teacher's wishes in instruction. Then poll get_server_workbook_status. Pupils who already have a workbook are left untouched.",
+                        schema(Map.of("teacherId", property("string", "ADMIN selects teacher UUID; teachers may omit it for themselves"),
+                                "eventId", property("string", "Exact lesson eventId from find_lessons"),
+                                "instruction", property("string", "Optional wishes of the teacher for this workbook (topics, difficulty, mistakes to practise), at most 4000 characters"),
+                                "tasks", property("integer", "Optional number of tasks, 18 to 40; default 18"),
+                                "studentIds", Map.of("type","array","items",Map.of("type","string"),"description","Optional pupil UUIDs of this lesson; omit for every pupil")),
+                                List.of("eventId")), writeAnnotations()));
+                tools.add(tool("get_server_workbook_status",
+                        "Progress of create_workbook_on_server for one lesson: overall state and one row per pupil (QUEUED, RUNNING with phase, READY, FAILED, SKIPPED). Poll every 20 seconds until no pupil is QUEUED or RUNNING; a workbook usually takes two to five minutes. READY means the workbook is attached to the lesson. Never start another generation while one is QUEUED or RUNNING.",
+                        schema(Map.of("teacherId", property("string", "ADMIN selects teacher UUID; teachers may omit it for themselves"),
+                                "eventId", property("string", "Exact lesson eventId")), List.of("eventId")), readOnlyAnnotations()));
+            }
             if(workbookJobs!=null)tools.add(tool("get_lesson_workbook_job",
                     "Read your workbook generation job without regenerating anything. QUEUED/RUNNING means wait retryAfterSeconds and poll again. SUCCEEDED returns a saved draft with freshly signed PDF links. FAILED is terminal; explain errorCode and do not automatically spend another generation. Rechecks current account and exact lesson ownership. Never publishes.",
                     schema(Map.of("jobId",property("string","Exact jobId from generate_lesson_workbook_draft")),List.of("jobId")),readOnlyAnnotations()));
@@ -1377,6 +1399,7 @@ public class MindcraftiMcpController {
             }
             case "generate_lesson_workbook_draft" -> toolResult(generateLessonWorkbookDraft(arguments, auth));
             case "get_lesson_workbook_job" -> toolResult(workbookJobStatus(arguments,auth));
+            case "create_workbook_on_server", "get_server_workbook_status" -> toolResult(serverWorkbook(name,arguments,auth));
             case "publish_personal_lesson_draft", "append_personal_lesson_draft", "replace_personal_lesson_draft" ->
                     toolResult(publishPersonalDraft(name,arguments,auth));
             case "generate_workbook" -> {
@@ -2276,6 +2299,42 @@ public class MindcraftiMcpController {
                     "reason","Personal group workbook uses the entire calendar lesson duration; exercises are unchanged."));
         }
         return response;
+    }
+
+    /** One call: the server's own generator writes, checks and attaches the workbook, as the lesson page's button does. */
+    private Map<String,Object> serverWorkbook(String name,Map<String,Object> args,AuthContext auth) {
+        requireWorkbookStaff(auth);
+        if(serverWorkbooks==null||personalWorkbookAccess==null)throw new IllegalStateException("Server workbook generation is unavailable");
+        boolean create="create_workbook_on_server".equals(name);
+        if(!(create?Set.of("teacherId","eventId","instruction","tasks","studentIds"):Set.of("teacherId","eventId")).containsAll(args.keySet()))
+            throw new IllegalArgumentException("Unsupported server workbook arguments");
+        AuthenticatedUser actor=personalWorkbookAccess.requireActor(auth.user());
+        UUID selected=args.containsKey("teacherId")?uuid(required(args,"teacherId"),"teacherId"):null;
+        AuthenticatedUser teacher=personalWorkbookAccess.requireTeacher(actor,selected);
+        // A substitute may prepare the one lesson by hand, but may not spend the owner's server generation.
+        if(actor.role()==Role.TEACHER&&!actor.id().equals(teacher.id()))
+            throw new org.springframework.security.access.AccessDeniedException("Server generation belongs to the lesson's own teacher");
+        String eventId=required(args,"eventId");
+        Map<String,Object> result;
+        if(!create) result=new LinkedHashMap<>(personalWorkbookAccess.asTeacher(actor,teacher,()->serverWorkbooks.status(teacher,eventId)));
+        else {
+            String instruction=string(args.get("instruction"));
+            if(instruction.length()>OwnerSameDayWorkbookService.MAX_PROMPT)throw new IllegalArgumentException("instruction is too long");
+            Integer tasks=args.get("tasks")==null?null:integer(args.get("tasks"),"tasks");
+            List<UUID> pupils=new ArrayList<>();
+            if(args.get("studentIds") instanceof List<?> ids)for(Object id:ids)pupils.add(uuid(String.valueOf(id),"studentIds"));
+            result=new LinkedHashMap<>(personalWorkbookAccess.asTeacher(actor,teacher,
+                    ()->serverWorkbooks.createNow(teacher,eventId,instruction.isBlank()?null:instruction,tasks,pupils)));
+        }
+        result.put("teacherId",teacher.id().toString());
+        String state=String.valueOf(result.get("state"));
+        result.put("nextStep",switch(state) {
+            case "NOT_ELIGIBLE" -> "Nothing was started: this lesson has no pupils assigned. Assign the pupil or group to the lesson first.";
+            default -> create
+                    ? "Generation runs on the server. Call get_server_workbook_status with this eventId every 20 seconds until no pupil is QUEUED or RUNNING. Do not write lessonJson and do not start another generation."
+                    : "While any pupil is QUEUED or RUNNING, poll again in 20 seconds. READY: the workbook and teacher answers are attached to the lesson; tell the teacher it is on the lesson page. FAILED or SKIPPED: report the state and errorCode as they are; do not retry automatically.";
+        });
+        return result;
     }
 
     private Map<String,Object> workbookJobStatus(Map<String,Object> args,AuthContext auth)throws Exception {
