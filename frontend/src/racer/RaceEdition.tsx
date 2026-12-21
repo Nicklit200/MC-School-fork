@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import garage from './garage.html?raw'
 import './edition.css'
 
 export default function RaceEdition({ uk }: { uk: boolean }) {
@@ -56,7 +55,7 @@ export default function RaceEdition({ uk }: { uk: boolean }) {
     </div>
     {open && createPortal(<div className="racer-view" role="dialog" aria-modal="true" aria-label="Mindcrafti Racer">
       <button type="button" onClick={() => setOpen(false)}>‹ {uk ? 'Ігри' : 'Игры'}</button>
-      <iframe data-pupil={pupil} data-submitted={JSON.stringify(submitted)} ref={frame} title="Mindcrafti Racer 3D" srcDoc={garage} onLoad={() => frame.current?.contentWindow?.focus()} allow="fullscreen; accelerometer; gyroscope" />
+      <iframe data-pupil={pupil} data-submitted={JSON.stringify(submitted)} ref={frame} title="Mindcrafti Racer 3D" src="/racer-v6/garage.html" onLoad={() => frame.current?.contentWindow?.focus()} allow="fullscreen; accelerometer; gyroscope" />
     </div>, document.body)}
   </>
 }
