@@ -44,7 +44,7 @@ public class WorkbookGenerationJobService {
         Map<String,Object> generate(AuthenticatedUser actor, Map<String,Object> arguments) throws Exception;
     }
     record Job(UUID id, UUID actorId, Role actorRole, UUID teacherId, String eventId, String hash,
-               String request, String state, UUID draftId, String failure, Instant createdAt) {}
+               String request, String state, UUID draftId, String failure, String failureDetail, Instant createdAt) {}
 
     /**
      * Production runs at most three background jobs in parallel. The renderer has
@@ -193,12 +193,44 @@ public class WorkbookGenerationJobService {
         } finally { SecurityContextHolder.clearContext(); running.remove(job.id()); }
     }
     private void fail(Job job,String code,Exception ex,long duration) {
-        jdbc.update("UPDATE workbook_generation_jobs SET state='FAILED',failure_code=?,completed_at=CURRENT_TIMESTAMP,request_json=NULL WHERE id=? AND state='RUNNING' AND worker_id=?",code,job.id(),workerId);
+        String math="MATH_QA_FAILED".equals(code)?mathDiagnostic(ex):null;
+        jdbc.update("UPDATE workbook_generation_jobs SET state='FAILED',failure_code=?,failure_detail=?,completed_at=CURRENT_TIMESTAMP,request_json=NULL WHERE id=? AND state='RUNNING' AND worker_id=?",code,math,job.id(),workerId);
         // Exception text can contain task content, model responses or a signed URL. Never log it.
         // Only fixed codes and numeric metadata may be logged; never raw exception content.
         String layout=layoutDiagnostic(ex);
-        LOG.warn("MCH3 workbook job={} state=FAILED code={} errorType={} durationMs={} layout={} validation={}",
-                job.id(),code,ex.getClass().getSimpleName(),duration,layout,validationDiagnostic(ex));
+        LOG.warn("MCH3 workbook job={} state=FAILED code={} errorType={} durationMs={} layout={} validation={} math={}",
+                job.id(),code,ex.getClass().getSimpleName(),duration,layout,validationDiagnostic(ex),math==null?"none":math);
+    }
+    private static final java.util.regex.Pattern MATH_FAILURES=java.util.regex.Pattern.compile("MATH_QA_FAILURES=(\\[.*\\])");
+    private static final java.util.regex.Pattern MATH_CHAIN=java.util.regex.Pattern.compile("Incorrect math in [^:\\n]{0,80}: ([-0-9/+=<> ]{1,200})");
+    /** Which checks failed and why: positions, assertion kinds and the checker's fixed reasons.
+     * Free text is reduced to a small character set and never includes task wording. */
+    static String mathDiagnostic(Throwable error) {
+        for(Throwable ex=error;ex!=null;ex=ex.getCause()) {
+            String message=Objects.toString(ex.getMessage(),"");
+            var listed=MATH_FAILURES.matcher(message);
+            if(listed.find()) {
+                try {
+                    var parts=new java.util.ArrayList<String>();
+                    for(var item:new ObjectMapper().readTree(listed.group(1))) {
+                        String kind=item.path("kind").asText("");
+                        parts.add(safeMath(item.path("where").asText("unknown position"),40)
+                                +(kind.isBlank()?"":" ("+safeMath(kind,30)+")")+": "+safeMath(item.path("error").asText("failed"),140));
+                    }
+                    if(!parts.isEmpty()) {
+                        String joined=String.join("; ",parts);
+                        return joined.length()>1500?joined.substring(0,1500):joined;
+                    }
+                } catch(Exception unreadable) { /* fall through to the generic answer */ }
+            }
+            var chain=MATH_CHAIN.matcher(message);
+            if(chain.find())return "teacher answer chain is arithmetically wrong: "+chain.group(1).trim();
+        }
+        return null;
+    }
+    private static String safeMath(String text,int limit) {
+        String clean=text.replaceAll("[^A-Za-z0-9 .,:!=<>()\\[\\]#'_/+*^-]","?").trim();
+        return clean.length()>limit?clean.substring(0,limit):clean;
     }
     static String layoutDiagnostic(Throwable error) {
         var pattern=java.util.regex.Pattern.compile("WORKBOOK_LAYOUT_A4 page=(\\d{1,3}) heightMm=(\\d{1,5}) limitMm=(\\d{1,4})");
@@ -244,7 +276,7 @@ public class WorkbookGenerationJobService {
     private Job row(ResultSet rs,int ignored)throws SQLException {
         return new Job(rs.getObject("id",UUID.class),rs.getObject("actor_id",UUID.class),Role.valueOf(rs.getString("actor_role")),
                 rs.getObject("teacher_id",UUID.class),rs.getString("event_id"),rs.getString("payload_hash"),rs.getString("request_json"),
-                rs.getString("state"),rs.getObject("draft_id",UUID.class),rs.getString("failure_code"),rs.getTimestamp("created_at").toInstant());
+                rs.getString("state"),rs.getObject("draft_id",UUID.class),rs.getString("failure_code"),rs.getString("failure_detail"),rs.getTimestamp("created_at").toInstant());
     }
     private Map<String,Object> info(Job job) {
         Map<String,Object> result=new LinkedHashMap<>();
@@ -253,6 +285,7 @@ public class WorkbookGenerationJobService {
         if(job.draftId()!=null)result.put("draftId",job.draftId().toString());
         if(job.failure()!=null) {
             result.put("errorCode",job.failure());
+            if(job.failureDetail()!=null)result.put("errorDetail","Failed checks: "+job.failureDetail());
             result.put("errorMessage",switch(job.failure()) {
                 case "ACCESS_CHANGED" -> "The school account or lesson access changed before generation finished.";
                 case "TIMEOUT" -> "The content model or PDF renderer exceeded its time limit.";
@@ -271,7 +304,7 @@ public class WorkbookGenerationJobService {
                 default -> "Workbook generation failed. The job ID identifies the server diagnostic without exposing pupil data.";
             });
             result.put("nextStep",switch(job.failure()) {
-                case "MATH_QA_FAILED" -> "No workbook was published. Recheck the exact mathematical results and qa.algebra assertions in your local lessonJson; regenerate only after correcting the content, using a fresh key for the changed request.";
+                case "MATH_QA_FAILED" -> "No workbook was published. errorDetail, when present, names each failed check and the reason: correct exactly those tasks, answers or qa.algebra assertions in your local lessonJson (an unsupported syntax or kind must be rewritten in the supported form from rendererContract), then call generate_lesson_workbook_draft again with the same contextToken and a new idempotencyKey. Do this yourself without asking the teacher; stop after three corrected attempts.";
                 case "LAYOUT_QA_FAILED" -> "No workbook was published. Give each exercise enough A4 space, put large graphics or multiline work on separate pages, then request a new draft. Never shrink the required handwriting space.";
                 case "CONTEXT_STALE" -> "No workbook was published. Refresh prepare_workbook_context for the same event, reconcile any changed prompts/lesson/plan, and submit the corrected request with a new key.";
                 case "DURATION_MISMATCH", "WORKBOOK_DURATION_INVALID" -> "No workbook was published. Set meta.durationMinutes to the full calendarDurationMinutes from fresh context, never the portion per pupil in a group, then submit with a new key.";

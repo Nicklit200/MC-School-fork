@@ -46,9 +46,9 @@ class WorkbookGenerationJobServiceTest {
         when(access.requireTeacher(any(AuthenticatedUser.class),eq(teacher.id()))).thenReturn(teacher);
 
         var jobs=List.of(
-                new WorkbookGenerationJobService.Job(UUID.randomUUID(),actor.id(),actor.role(),teacher.id(),"lesson-1","h1","{}","QUEUED",null,null,Instant.now()),
-                new WorkbookGenerationJobService.Job(UUID.randomUUID(),actor.id(),actor.role(),teacher.id(),"lesson-2","h2","{}","QUEUED",null,null,Instant.now()),
-                new WorkbookGenerationJobService.Job(UUID.randomUUID(),actor.id(),actor.role(),teacher.id(),"lesson-3","h3","{}","QUEUED",null,null,Instant.now()));
+                new WorkbookGenerationJobService.Job(UUID.randomUUID(),actor.id(),actor.role(),teacher.id(),"lesson-1","h1","{}","QUEUED",null,null,null,Instant.now()),
+                new WorkbookGenerationJobService.Job(UUID.randomUUID(),actor.id(),actor.role(),teacher.id(),"lesson-2","h2","{}","QUEUED",null,null,null,Instant.now()),
+                new WorkbookGenerationJobService.Job(UUID.randomUUID(),actor.id(),actor.role(),teacher.id(),"lesson-3","h3","{}","QUEUED",null,null,null,Instant.now()));
         AtomicInteger claim=new AtomicInteger();
         when(jdbc.query(contains("WHERE state='QUEUED'"),any(RowMapper.class))).thenAnswer(call->{
             int index=claim.getAndIncrement();
