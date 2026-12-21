@@ -449,12 +449,19 @@ def verify_document(document):
     walk(document)
     if len(assertions) > 120:
         raise ValueError('At most 120 algebra assertions are allowed')
+    explicit = len(list(document.get('qa', {}).get('algebra', [])))
     results = []
     for index, assertion in enumerate(assertions):
+        # Tell the author where the assertion lives: the qa.algebra list comes
+        # first, inline "validation" objects follow in document order.
+        where = f'qa.algebra[{index}]' if index < explicit else f'inline validation #{index - explicit + 1}'
         try:
-            results.append({'index': index, **validate(assertion)})
+            results.append({'index': index, 'where': where, **validate(assertion)})
         except (ValueError, KeyError, TypeError, NotImplementedError) as error:
-            results.append({'index': index, 'passed': False, 'error': str(error)})
+            kind = assertion.get('kind') if isinstance(assertion, dict) else None
+            reason = f'Missing field {error}' if isinstance(error, KeyError) else str(error)
+            results.append({'index': index, 'where': where, 'kind': kind if isinstance(kind, str) else None,
+                            'passed': False, 'error': reason})
     numeric = verify_teacher_numeric_solutions(document)
     return {'passed': all(item['passed'] for item in results) and not numeric['failed'],
             'checked': len(results), 'teacherNumericSolutions': numeric,
@@ -469,4 +476,14 @@ if __name__ == '__main__':
     except Exception as error:
         result = {'passed': False, 'checked': 0, 'error': str(error)}
     print(json.dumps(result, ensure_ascii=True))
+    if not result['passed']:
+        # One short line that survives log truncation: which checks failed and why.
+        # It holds positions and fixed reasons only, never task text.
+        failures = [{'where': item.get('where'), 'kind': item.get('kind'), 'error': item.get('error')}
+                    for item in result.get('results', []) if not item.get('passed')]
+        failures += [{'where': f"teacher solutions item {item.get('position')}", 'kind': None, 'error': item.get('error')}
+                     for item in result.get('teacherNumericSolutions', {}).get('failed', [])]
+        if not failures and result.get('error'):
+            failures = [{'where': 'document', 'kind': None, 'error': result['error']}]
+        print('MATH_QA_FAILURES=' + json.dumps(failures[:12], ensure_ascii=True), file=sys.stderr)
     sys.exit(0 if result['passed'] else 1)

@@ -524,7 +524,7 @@ public class OwnerWorkbookPdfRenderService {
             if (job.exitValue() != 0) {
                 String fullLog = Files.readString(logs, StandardCharsets.UTF_8);
                 throw new IllegalArgumentException("Workbook generation/QA failed: " +
-                        fullLog.substring(Math.max(0, fullLog.length() - 1800)));
+                        fullLog.substring(Math.max(0, fullLog.length() - 6000)));
             }
             long renderedNanos = System.nanoTime();
             Path workbookPath=output.resolve(basename + "_Arbeitsheft_" + duration + "min.pdf");
