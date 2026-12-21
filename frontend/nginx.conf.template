@@ -32,7 +32,7 @@ server {
     # Online classes need camera, microphone and screen capture, granted to this
     # origin only — never to embedded third parties. Everything else stays
     # denied outright. `display-capture` is the feature behind getDisplayMedia.
-    add_header Permissions-Policy "geolocation=(), camera=(self), microphone=(self), display-capture=(self), payment=(), usb=(), serial=(), bluetooth=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()" always;
+    add_header Permissions-Policy "geolocation=(), camera=(self), microphone=(self), display-capture=(self), payment=(), usb=(), serial=(), bluetooth=(), midi=(), accelerometer=(self), gyroscope=(self), magnetometer=(), interest-cohort=()" always;
 
     # Legacy header; disabled because a real CSP is in force.
     add_header X-XSS-Protection "0" always;
@@ -65,6 +65,19 @@ server {
         add_header Permissions-Policy "geolocation=(), camera=(self), microphone=(self), display-capture=(self), payment=(), usb=(), serial=(), bluetooth=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()" always;
         add_header X-XSS-Protection "0" always;
         add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    }
+
+    # The racing game runs in a frame of this same origin. It needs the tilt
+    # sensors for steering, so they are allowed for this origin only.
+    location ^~ /racer-v6/ {
+        try_files $uri =404;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "geolocation=(), camera=(), microphone=(), display-capture=(), payment=(), usb=(), serial=(), bluetooth=(), midi=(), accelerometer=(self), gyroscope=(self), magnetometer=(), interest-cohort=()" always;
+        add_header X-XSS-Protection "0" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'none'" always;
         add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     }
 
