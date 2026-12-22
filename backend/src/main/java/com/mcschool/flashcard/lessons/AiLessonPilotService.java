@@ -309,6 +309,29 @@ public class AiLessonPilotService {
         result.put("monthlyPlanPriority", "Follow the student's individual plan first; group plan supplements it only when compatible. If neither exists, use this student's verified learning evidence.");
         // A group transcript may mention several pupils. Do not present their errors as this pupil's.
         result.put("previousLessonTranscript", emptyFallback(previousTranscript(teacher, previous), NO_PREVIOUS_TRANSCRIPT));
+        // Fallbacks for a pupil with no plan this month and no transcript: the plan the teacher
+        // prepared for the previous lesson, and last month's plan. Topics only, never proof of mastery.
+        String previousPlan = previous == null ? "" : preparationRepository
+                .findByTeacherIdAndEventId(teacher.id(), previous.eventId())
+                .map(LessonPreparation::getLessonPlan).map(value -> value == null ? "" : truncate(value.trim(), 12000))
+                .orElse("");
+        result.put("previousLessonPlan", previousPlan);
+        String earlierPlan = "";
+        if (individualPlan.isBlank() && groupPlan.isBlank()) {
+            String earlierMonth = lesson.startsAt().atZone(SCHOOL_ZONE).minusMonths(1)
+                    .format(DateTimeFormatter.ofPattern("yyyy-MM"));
+            try {
+                earlierPlan = morningPlanText(teacher, monthlyPlanService.get(teacher, "STUDENT", studentId, earlierMonth));
+                if (earlierPlan.isBlank() && lesson.groupId() != null)
+                    earlierPlan = morningPlanText(teacher, monthlyPlanService.get(teacher, "GROUP", lesson.groupId(), earlierMonth));
+            } catch (IllegalStateException unreadable) {
+                earlierPlan = "";
+            }
+        }
+        result.put("previousMonthPlan", earlierPlan);
+        result.put("fallbackRule", "previousLessonPlan and previousMonthPlan show which topics were planned earlier. "
+                + "Use them to choose and continue topics when this month's plan and the transcript are missing. "
+                + "They are not evidence of what the pupil has mastered or of any mistake.");
         result.put("completedHomeworkSummary", homework.summary());
         List<Map<String, Object>> submitted = new java.util.ArrayList<>();
         for (HomeworkFile file : homework.files()) {
@@ -326,7 +349,7 @@ public class AiLessonPilotService {
 
     /**
      * True when the personal workbook context holds something about this pupil: an individual or
-     * group monthly plan, a previous lesson transcript or submitted homework. Without any of it the
+     * group monthly plan, a previous lesson transcript or plan, last month's plan or submitted homework. Without any of it the
      * AI would only guess, so the automatic morning job does not spend tokens on it.
      */
     static boolean hasPupilLearningContext(Map<String, Object> context) {
@@ -334,6 +357,7 @@ public class AiLessonPilotService {
         if (hasText(context.get("individualMonthlyPlan")) || hasText(context.get("groupMonthlyPlan"))) return true;
         Object transcript = context.get("previousLessonTranscript");
         if (hasText(transcript) && !NO_PREVIOUS_TRANSCRIPT.equals(String.valueOf(transcript).trim())) return true;
+        if (hasText(context.get("previousLessonPlan")) || hasText(context.get("previousMonthPlan"))) return true;
         return context.get("submittedHomeworkEvidence") instanceof java.util.Collection<?> files && !files.isEmpty();
     }
 

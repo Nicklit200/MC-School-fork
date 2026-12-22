@@ -106,6 +106,10 @@ class OwnerSameDayWorkbookServiceTest {
         assertThat(AiLessonPilotService.hasPupilLearningContext(base.apply(
                 java.util.Map.of("previousLessonTranscript", "Wir haben Brüche addiert.")))).isTrue();
         assertThat(AiLessonPilotService.hasPupilLearningContext(base.apply(
+                java.util.Map.of("previousLessonPlan", "Scheitelpunktform")))).isTrue();
+        assertThat(AiLessonPilotService.hasPupilLearningContext(base.apply(
+                java.util.Map.of("previousMonthPlan", "Quadratische Funktionen")))).isTrue();
+        assertThat(AiLessonPilotService.hasPupilLearningContext(base.apply(
                 java.util.Map.of("submittedHomeworkEvidence", java.util.List.of(java.util.Map.of("date", "2026-12-09")))))).isTrue();
     }
 
