@@ -4,9 +4,12 @@
 .racer-entry button,.racer-view button{border:0;border-radius:8px;cursor:pointer;background:#ffde22;color:#15161a;font:bold 16px system-ui;padding:12px 20px;white-space:nowrap}
 .racer-view{position:fixed;inset:0;z-index:2147483640;background:#101115;display:flex;flex-direction:column;align-items:flex-start}
 .racer-view button{padding:5px 16px;color:#ffde22;background:#101115;font-size:14px}
-.racer-view iframe{border:0;display:block;width:100%;flex:1;min-height:0}
+.racer-view{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.racer-loading{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#ced1d9;font:16px system-ui;pointer-events:none}
+.racer-view iframe{position:relative;border:0;display:block;width:100%;flex:1;min-height:0}
 @media (orientation:portrait) and (pointer:coarse) and (hover:none){
 .racer-view{inset:0 auto auto 0;width:100dvh;height:100vw;transform-origin:top left;transform:translateX(100vw) rotate(90deg)}
+.racer-view.racer-flip{transform:translateY(100dvh) rotate(-90deg)}
 }
 .racer-check{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .racer-check select,.racer-entry .racer-check button{background:#242936;color:#fff;border:1px solid #687082;font:14px system-ui;padding:7px 10px;border-radius:7px;max-width:100%}
