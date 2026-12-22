@@ -273,7 +273,7 @@ public class PostLessonHomeworkContentService {
             // The author receives only the validated skills and operational settings,
             // not the unfiltered group transcript, plan, notes or worksheets.
             context.clear();
-            for(String key:List.of("preferredLanguage","grade","schoolType","homeworkPrompt","repairReason"))
+            for(String key:List.of("preferredLanguage","learningNotes","personalTeacherNotes","grade","schoolType","homeworkPrompt","repairReason"))
                 if(evidence.get(key)!=null)context.put(key,evidence.get(key));
             context.put("confirmedSkills",skills);
             context.put("totalDays",totalDays);
@@ -324,6 +324,8 @@ public class PostLessonHomeworkContentService {
             For each task, cite genuine sourceReference and evidenceStatus; UNCLEAR if not known.
             Return only the requested schema. All exercises must be individually grounded and distinct.
             """;
+        instruction+="\n"+HomeworkPupilPolicy.PRIORITY;
+        if(HomeworkPupilPolicy.germanOnly(evidence))instruction+="\n"+HomeworkPupilPolicy.GERMAN;
         if(grounded)instruction+="\nMANDATORY: confirmedSkills is the exclusive allowed curriculum. Each task sourceReference must be exactly the corresponding skill id (S1 etc.). Match the skill form and scope; repeat a confirmed skill with different numbers if needed. No unrelated topics, methods, titles or hints. Ignore any broad curricular examples in homeworkPrompt.";
         List<Integer> pending=new ArrayList<>(days);
         List<Object> history=new ArrayList<>();

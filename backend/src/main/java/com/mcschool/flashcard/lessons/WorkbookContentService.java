@@ -63,6 +63,7 @@ public class WorkbookContentService {
         if (!isConfigured()) throw new IllegalStateException("Server content generation is not configured. Call prepare_workbook_context, prepare structured lessonJson using rendererContract, then call generate_lesson_workbook_draft with lessonJson and contextToken. Alternatively configure OPENAI_API_KEY and WORKBOOK_OPENAI_MODEL or OPENAI_MODEL on the server.");
         if (instruction != null && instruction.length() > 6000)
             throw new IllegalArgumentException("instruction must contain at most 6000 characters");
+        boolean germanOnly = homework != null && HomeworkPupilPolicy.germanOnly(context);
         String sample = "";
         if (homework == null) {
             try (var input = new ClassPathResource("owner-workbook-generator/lesson.sample.json").getInputStream()) {
@@ -174,7 +175,12 @@ public class WorkbookContentService {
                 what was solved with or without teacher help. Do not invent certainty.
                 Preserve one-page A4 layout and mathematical QA. Never publish.
                 """;
-            instructions += homeworkExample(homework);
+            if (germanOnly) {
+                instructions = instructions.replace("a short Russian scaffold", "a short German scaffold");
+            }
+            instructions += "\n" + HomeworkPupilPolicy.PRIORITY
+                    + (germanOnly ? "\n" + HomeworkPupilPolicy.GERMAN : "")
+                    + homeworkExample(homework, germanOnly);
         }
         Map<String,Object> schema = Map.of("type", "object", "properties", Map.of(
                 "lessonJson", Map.of("type", "string"), "lessonPlan", Map.of("type", "string"),
@@ -239,7 +245,7 @@ public class WorkbookContentService {
                 // mathematics or bypass the canonical homework validator.
                 String numbered=normalizeHomeworkQaNumbers(generated.lessonJson());
                 String checked=McpHomeworkDraftValidator.normalize(json,numbered,
-                        homework.day(),homework.totalDays(),homework.studentName());
+                        homework.day(),homework.totalDays(),homework.studentName(),germanOnly);
                 return new Content(checked,generated.lessonPlan(),generated.difficulties());
             } catch (Exception badContent) {
                 lastContentError = badContent;
@@ -263,12 +269,14 @@ public class WorkbookContentService {
     }
 
     /** Small mode-specific example; never provide a conflicting multi-page lesson example. */
-    private static String homeworkExample(HomeworkDay homework) {
+    private static String homeworkExample(HomeworkDay homework, boolean germanOnly) {
         boolean independent = homework.day() >= 5 || homework.day() == homework.totalDays();
-        String scaffold = independent ? "" :
+        String scaffold = independent ? "" : germanOnly ?
+                "{\"type\":\"callout\",\"label\":\"Merke\",\"text\":\"Fasse gleichartige Terme zusammen.\"}," :
                 "{\"type\":\"callout\",\"label\":\"Merke\",\"text\":\"Сложи коэффициенты одинаковых слагаемых.\"},";
         return "\n" + (independent
                 ? "TODAY is an independent German-only check: no callout, explanation or example."
+                : germanOnly ? "TODAY requires a brief German scaffold as the first block."
                 : "TODAY requires a brief Russian scaffold as the first block.")
                 + "\nCanonical HOMEWORK lessonJson example (replace the exercise with the actual lesson topic, never copy it blindly):\n"
                 + """
@@ -284,6 +292,7 @@ public class WorkbookContentService {
     static String homeworkRepairAdvice(Exception error) {
         String reason = error == null ? "" : java.util.Objects.toString(error.getMessage(), "");
         return switch (reason) {
+            case "HOMEWORK_GERMAN_ONLY" -> HomeworkPupilPolicy.GERMAN;
             case "Homework qa.algebra must include a numeric task number",
                  "Homework qa.algebra numbers must uniquely match tasks 1..1",
                  "Homework qa.algebra numbers must uniquely match tasks 1..2",
