@@ -49,7 +49,16 @@ export default function RaceEdition({ uk }: { uk: boolean }) {
     if (!open) return
     const saved = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = saved }
+    // The phone app paints the strips around the page in the shell's background colour.
+    const shell = document.querySelector<HTMLElement>('.student-shell, .teacher-shell')
+    const color = shell?.style.backgroundColor ?? ''
+    shell?.style.setProperty('background-color', '#101115', 'important')
+    return () => {
+      document.body.style.overflow = saved
+      if (!shell) return
+      shell.style.removeProperty('background-color')
+      if (color) shell.style.backgroundColor = color
+    }
   }, [open])
   return <>
     <div className="racer-entry">
