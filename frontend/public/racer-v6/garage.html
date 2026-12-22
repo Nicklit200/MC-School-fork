@@ -3,11 +3,12 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101115">
 <title>Mindcrafti Racer — Гараж</title>
-<link rel="stylesheet" href="/racer-v6/game.css?v=2">
+<link rel="stylesheet" href="/racer-v6/game.css?v=3">
 </head><body>
 <div id="location"></div><div id="wash"></div><canvas id="render"></canvas>
 <main id="garage">
 <header>
+<button id="leave" class="sq" data-act="leave" title="Выйти из игры" aria-label="Выйти из игры" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg></button>
 <div class="brand"><svg viewBox="0 0 64 40" fill="currentColor"><path d="M1 37 15 3h12l3 18L47 3h15L48 37H36l8-18-17 18h-5l-3-18-7 18Z"/></svg><strong>MINDCRAFTI <em>RACER</em></strong></div>
 <button class="fleetBtn" data-act="fleet" id="fleetButton" aria-label="Все машины"></button>
 <button class="fleetBtn" data-act="career" id="careerBtn" aria-label="Карьера"></button>
@@ -42,4 +43,4 @@
 </main>
 <div id="overlay" hidden><section id="modal" role="dialog" aria-modal="true"></section></div><div id="toast" role="status"></div>
 <div id="startup"><b>MINDCRAFTI <em>RACER</em></b><small>Загрузка гаража…</small></div>
-<script src="/racer-v6/game.js?v=2"></script></body></html>
+<script src="/racer-v6/game.js?v=3"></script></body></html>
