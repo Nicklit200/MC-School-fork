@@ -253,7 +253,7 @@ public class KolinTaskService {
                         stage="MODEL_REPAIR";
                         content=mapper.readValue(ai.kolinStructuredReply(mapper.writeValueAsString(context),List.of(),
                             "Исправь invalidWorksheetDraft для запроса: "+question+"\n"
-                            +"Верни только worksheet-материал с прежним studentId и числом задач. Сохрани тему и сложность. Все условия геометрии задай через visual с числовыми размерами. В expression не должно быть знака равенства или готового ответа, equation содержит только линейное уравнение. instruction использует только разрешённую короткую команду, без условий, чисел, Unicode-дробей и формул. Проверь выражения, размеры и область определения. Ответы вычисляет сервер, ничего не добавляй на доску."),Content.class);
+                            +"Верни только worksheet-материал с прежним studentId и числом задач. Сохрани тему и сложность. Все условия геометрии задай через visual с числовыми размерами. В expression не должно быть знака равенства или готового ответа, equation содержит только линейное уравнение. Для Ausklammern используй kind=factor: сумма с общим множителем, без готового ответа. instruction использует только разрешённую короткую команду, без условий, чисел, Unicode-дробей и формул. Проверь выражения, размеры и область определения. Ответы вычисляет сервер, ничего не добавляй на доску."),Content.class);
                         stage="CONTENT";
                         if(content==null || !"worksheet".equals(content.kind()) || !Objects.equals(recipient,content.studentId())
                                 || content.text()==null || content.text().length()>4000 || content.tasks()==null
@@ -367,6 +367,10 @@ public class KolinTaskService {
                 if("expression".equals(task.kind())) {
                     if(task.expression().contains("=")) throw new IllegalArgumentException("Expression contains a hidden answer");
                     check=Map.of("kind","expressionValue","expression",task.expression(),"restrictions",task.restrictions());
+                } else if("factor".equals(task.kind())) {
+                    if(task.expression().contains("=")) throw new IllegalArgumentException("Expression contains a hidden answer");
+                    if(!task.restrictions().isEmpty()) throw new IllegalArgumentException("Invalid restrictions");
+                    check=Map.of("kind","factorValue","expression",task.expression());
                 } else if("equation".equals(task.kind()) && Set.of("x","y","z","a","b","c","m","n").contains(task.variable())) {
                     check=Map.of("kind","linearValue","equation",task.expression(),"variable",task.variable(),
                             "restrictions",task.restrictions());
@@ -396,6 +400,7 @@ public class KolinTaskService {
         return switch (instruction) {
             case "Вычислите", "Calculate", "Berechne" -> "Berechne.";
             case "Упростите", "Simplify", "Vereinfache" -> "Vereinfache.";
+            case "Вынесите общий множитель за скобки", "Factor out the common factor", "Klammere aus" -> "Klammere aus.";
             case "Решите уравнение", "Solve the equation", "Löse die Gleichung" -> "Löse die Gleichung.";
             default -> instruction;
         };

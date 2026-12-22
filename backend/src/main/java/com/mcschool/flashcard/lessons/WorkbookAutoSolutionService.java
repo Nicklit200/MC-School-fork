@@ -83,6 +83,8 @@ public class WorkbookAutoSolutionService {
             for (int i = 0; i < pages; i++) {
                 int pageNumber = i + 1;
                 if (target.coveredPages().contains(pageNumber)) continue;
+                // Blank pages (room for writing, pages that carry an interactive) have nothing to solve.
+                if (!pdf.getPage(i).hasContents()) continue;
                 images.add(Map.of("pageNumber", pageNumber, "imageDataUrl", png(renderer.renderImageWithDPI(i, DPI, ImageType.RGB))));
             }
         } catch (java.io.IOException ex) {

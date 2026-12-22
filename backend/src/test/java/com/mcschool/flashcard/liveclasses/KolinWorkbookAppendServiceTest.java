@@ -104,6 +104,34 @@ class KolinWorkbookAppendServiceTest {
         verifyNoInteractions(preparations);verify(documents,never()).flush();
     }
 
+    @Test void earlierSolutionsMoveToTheNewVersionAndOnlyThenTheNewPageIsAnalysed()throws Exception{
+        var solutions=mock(WorkbookPageSolutionService.class);var events=mock(org.springframework.context.ApplicationEventPublisher.class);
+        service.setSolutions(solutions);service.setEvents(events);
+        var stored=PersonalLessonWorkbook.create(teacher.getId(),"event",student.getId());stored.attach("mine.pdf",pdf("one","two"));
+        ReflectionTestUtils.setField(stored,"version",0L);
+        when(workbooks.findByTeacherIdAndEventIdAndStudentId(teacher.getId(),"event",student.getId())).thenReturn(Optional.of(stored));
+        var notes=List.of(new WorkbookPageSolutionService.PageSolution(1,"x=5"),new WorkbookPageSolutionService.PageSolution(2,"x=6"));
+        when(solutions.beforeAppend(teacher.getId(),"event",student.getId())).thenReturn(notes);
+        service.append(host,room,student.getId(),pdf("added"));
+        var order=inOrder(solutions,workbooks,events);
+        order.verify(solutions).beforeAppend(teacher.getId(),"event",student.getId());
+        order.verify(workbooks).saveAndFlush(stored);
+        order.verify(solutions).keepAfterAppend(teacher.getId(),"event",student.getId(),2,notes);
+        order.verify(events).publishEvent(new WorkbookAutoSolutionService.WorkbookAttached(teacher.getId(),"event",student.getId()));
+    }
+
+    @Test void commonWorkbookKeepsItsSolutionsToo()throws Exception{
+        var solutions=mock(WorkbookPageSolutionService.class);service.setSolutions(solutions);
+        var prep=LessonPreparation.create(teacher,"event");prep.attachWorkbook("shared.pdf",pdf("one"));
+        when(preparations.findByTeacherIdAndEventId(teacher.getId(),"event")).thenReturn(Optional.of(prep));
+        var notes=List.of(new WorkbookPageSolutionService.PageSolution(1,"x=5"));
+        when(solutions.beforeAppend(teacher.getId(),"event",null)).thenReturn(notes);
+        service.append(host,room,null,pdf("added"));
+        var order=inOrder(solutions,preparations);
+        order.verify(preparations).saveAndFlush(prep);
+        order.verify(solutions).keepAfterAppend(teacher.getId(),"event",null,1,notes);
+    }
+
     @Test void untouchedBoardStartsWithTheGeneratedTaskWithoutAnInventedBlankPage()throws Exception{
         assertThat(service.append(host,room,student.getId(),pdf("first task")).fromPage()).isEqualTo(1);
         try(var doc=Loader.loadPDF(savedPdf())){assertThat(doc.getNumberOfPages()).isEqualTo(1);}
