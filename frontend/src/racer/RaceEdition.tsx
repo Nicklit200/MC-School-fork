@@ -32,6 +32,19 @@ export default function RaceEdition({ uk }: { uk: boolean }) {
     finally { setBusy(false) }
   }
   const frame = useRef<HTMLIFrameElement>(null)
+  // The game always stays landscape: remember which side the phone was last held on.
+  const [flip, setFlip] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    function turned() {
+      if (window.innerWidth <= window.innerHeight) return
+      const angle = window.screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0
+      setFlip((angle + 360) % 360 === 270)
+    }
+    turned()
+    window.addEventListener('resize', turned)
+    return () => window.removeEventListener('resize', turned)
+  }, [open])
   useEffect(() => {
     if (!open) return
     const saved = document.body.style.overflow
@@ -53,9 +66,10 @@ export default function RaceEdition({ uk }: { uk: boolean }) {
       </div>
       <button type="button" disabled={busy} onClick={launch}>{uk ? 'Грати' : 'Играть'} ›</button>
     </div>
-    {open && createPortal(<div className="racer-view" role="dialog" aria-modal="true" aria-label="Mindcrafti Racer">
+    {open && createPortal(<div className={flip ? 'racer-view racer-flip' : 'racer-view'} role="dialog" aria-modal="true" aria-label="Mindcrafti Racer">
       <button type="button" onClick={() => setOpen(false)}>‹ {uk ? 'Ігри' : 'Игры'}</button>
-      <iframe data-pupil={pupil} data-submitted={JSON.stringify(submitted)} ref={frame} title="Mindcrafti Racer 3D" src="/racer-v6/garage.html" onLoad={() => frame.current?.contentWindow?.focus()} allow="fullscreen; accelerometer; gyroscope" />
+      <p className="racer-loading">{uk ? 'Завантаження гри…' : 'Загрузка игры…'}</p>
+      <iframe data-pupil={pupil} data-submitted={JSON.stringify(submitted)} ref={frame} title="Mindcrafti Racer 3D" src="/racer-v6/garage.html?v=2" onLoad={() => frame.current?.contentWindow?.focus()} allow="fullscreen; accelerometer; gyroscope; magnetometer" />
     </div>, document.body)}
   </>
 }
