@@ -9,6 +9,7 @@ import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 import { initialShellColor, parseShellColorMessage, statusBarStyleForColor, schoolThemeBridge } from './shellTheme';
 import { nativeFeelScript } from './nativeFeel';
+import { edgeOffsets, parseFullscreenMessage, type Box } from './fullscreen';
 
 import { isExplicitLogout, isInvalidSession, isTrustedOrigin, MAX_WEB_RETRIES,
   parseHealthMessage, retryRead, webHealthProbe, WEB_READY_TIMEOUT_MS, withDeadline,
@@ -58,6 +59,9 @@ export default function App() {
   const [working, setWorking] = useState(false);
   const [webError, setWebError] = useState(false);
   const [webShellColor, setWebShellColor] = useState<string | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [screenBox, setScreenBox] = useState<Box | null>(null);
+  const [safeBox, setSafeBox] = useState<Box | null>(null);
   const [language, setLanguage] = useState<'RU' | 'DE'>('RU');
   const [showPassword, setShowPassword] = useState(false);
   const { width, height } = useWindowDimensions();
@@ -500,9 +504,14 @@ export default function App() {
     </SafeAreaView>;
   }
 
-  return <SafeAreaView style={[styles.root, { backgroundColor: shellColor }]}>
-    <StatusBar barStyle={shellBarStyle} />
-    <View style={[styles.webContainer, { backgroundColor: shellColor }]}>
+  // The WebView keeps its place in the tree, so entering full screen never reloads the page.
+  const stretched = fullscreen && !webError && !webLoading;
+  return <SafeAreaView style={[styles.root, { backgroundColor: shellColor }]}
+    onLayout={event => setScreenBox(event.nativeEvent.layout)}>
+    <StatusBar barStyle={shellBarStyle} hidden={stretched} />
+    <View style={styles.webFrame} onLayout={event => setSafeBox(event.nativeEvent.layout)}>
+    <View style={[styles.webContainer, { backgroundColor: shellColor },
+      stretched ? edgeOffsets(screenBox, safeBox) : edgeOffsets(null, null)]}>
       {webError ? (
         <View style={[styles.center, { backgroundColor: shellColor }]}>
           <Text style={[styles.errorText, shellBarStyle === 'light-content' && { color: '#f0f3f2' }]}>{de ? 'Das Konto konnte nicht geladen werden. Deine Anmeldung bleibt erhalten.' : 'Не удалось открыть кабинет Mindcrafti. Ваш вход сохранён.'}</Text>
@@ -537,6 +546,8 @@ export default function App() {
               return;
             }
             if (health === 'error') { recoverWeb('WEB_RENDER_ERROR', webGeneration); return; }
+            const nextFullscreen = parseFullscreenMessage(url, data, SCHOOL_ORIGIN);
+            if (nextFullscreen !== null) { setFullscreen(nextFullscreen); return; }
             const nextColor = parseShellColorMessage(url, data, SCHOOL_ORIGIN);
             if (nextColor) setWebShellColor(nextColor);
           }}
@@ -549,7 +560,8 @@ export default function App() {
           mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
           allowsInlineMediaPlayback
           mediaPlaybackRequiresUserAction={false}
-          allowsBackForwardNavigationGestures
+          // In the game the left edge is under the steering thumb.
+          allowsBackForwardNavigationGestures={!stretched}
           automaticallyAdjustContentInsets={false}
           contentInsetAdjustmentBehavior="never"
           autoManageStatusBarEnabled={false}
@@ -569,6 +581,7 @@ export default function App() {
           onLoadStart={() => {
             if (webGeneration !== generationRef.current) return;
             webDeadline.current = Date.now() + WEB_READY_TIMEOUT_MS;
+            setFullscreen(false);
             setWebLoading(true);
           }}
           onLoadEnd={() => probeWeb(webGeneration)}
@@ -592,8 +605,7 @@ export default function App() {
         </View>}
       </>)}
     </View>
-
-
+    </View>
   </SafeAreaView>;
 }
 
@@ -690,6 +702,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', borderRadius: 12, marginTop: 5,
   },
   buttonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  webContainer: { flex: 1, backgroundColor: '#fff' },
+  webFrame: { flex: 1 },
+  webContainer: { position: 'absolute', backgroundColor: '#fff' },
   errorText: { color: '#192538', fontSize: 16, marginBottom: 20, textAlign: 'center' },
 });
