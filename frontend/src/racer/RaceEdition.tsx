@@ -2,6 +2,12 @@ import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import './edition.css'
 
+type PhoneApp = { ReactNativeWebView?: { postMessage(data: string): void } }
+/** Asks the phone app to give the page the whole screen, or to take it back. Browsers ignore it. */
+function fillScreen(on: boolean) {
+  (window as PhoneApp).ReactNativeWebView?.postMessage(JSON.stringify({ type: 'mindcrafti:fullscreen', on }))
+}
+
 export default function RaceEdition({ uk }: { uk: boolean }) {
   const [open, setOpen] = useState(false)
   const [roster, setRoster] = useState<{id:string;fullName:string}[] | null>(null)
@@ -32,6 +38,36 @@ export default function RaceEdition({ uk }: { uk: boolean }) {
     finally { setBusy(false) }
   }
   const frame = useRef<HTMLIFrameElement>(null)
+  const probe = useRef<HTMLDivElement>(null)
+  const [ready, setReady] = useState(false)
+  // Keeps the game's buttons clear of the camera cut-out and the home bar.
+  function passInsets() {
+    const page = frame.current?.contentDocument?.documentElement
+    if (!page || !probe.current) return
+    const css = getComputedStyle(probe.current)
+    page.style.setProperty('--st', css.paddingTop)
+    page.style.setProperty('--sr', css.paddingRight)
+    page.style.setProperty('--sb', css.paddingBottom)
+    page.style.setProperty('--sl', css.paddingLeft)
+    frame.current?.contentWindow?.dispatchEvent(new Event('resize'))
+  }
+  useEffect(() => {
+    if (!open) return
+    setReady(false)
+    fillScreen(true)
+    const game = frame.current, area = probe.current
+    const leave = () => setOpen(false), started = () => setReady(true)
+    game?.addEventListener('racer-leave', leave)
+    game?.addEventListener('racer-ready', started)
+    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(passInsets)
+    if (area) for (const part of [area, ...area.children]) sizes?.observe(part)
+    return () => {
+      fillScreen(false)
+      sizes?.disconnect()
+      game?.removeEventListener('racer-leave', leave)
+      game?.removeEventListener('racer-ready', started)
+    }
+  }, [open])
   // The game always stays landscape: remember which side the phone was last held on.
   const [flip, setFlip] = useState(false)
   useEffect(() => {
@@ -76,9 +112,10 @@ export default function RaceEdition({ uk }: { uk: boolean }) {
       <button type="button" disabled={busy} onClick={launch}>{uk ? 'Грати' : 'Играть'} ›</button>
     </div>
     {open && createPortal(<div className={flip ? 'racer-view racer-flip' : 'racer-view'} role="dialog" aria-modal="true" aria-label="Mindcrafti Racer">
-      <button type="button" onClick={() => setOpen(false)}>‹ {uk ? 'Ігри' : 'Игры'}</button>
+      <div ref={probe} className="racer-insets" aria-hidden="true"><i /><i /></div>
+      {!ready && <button type="button" onClick={() => setOpen(false)}>‹ {uk ? 'Ігри' : 'Игры'}</button>}
       <p className="racer-loading">{uk ? 'Завантаження гри…' : 'Загрузка игры…'}</p>
-      <iframe data-pupil={pupil} data-submitted={JSON.stringify(submitted)} ref={frame} title="Mindcrafti Racer 3D" src="/racer-v6/garage.html?v=2" onLoad={() => frame.current?.contentWindow?.focus()} allow="fullscreen; accelerometer; gyroscope; magnetometer" />
+      <iframe data-pupil={pupil} data-submitted={JSON.stringify(submitted)} ref={frame} title="Mindcrafti Racer 3D" src="/racer-v6/garage.html?v=3" onLoad={() => { passInsets(); frame.current?.contentWindow?.focus() }} allow="fullscreen; accelerometer; gyroscope; magnetometer" />
     </div>, document.body)}
   </>
 }
