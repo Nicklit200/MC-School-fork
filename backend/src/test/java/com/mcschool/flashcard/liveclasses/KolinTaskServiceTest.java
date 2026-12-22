@@ -453,6 +453,19 @@ class KolinTaskServiceTest {
         assertThat((List<?>)KolinTaskService.document(Collections.nCopies(5,task("1+2","3"))).get("workbookPages")).hasSize(1);
         assertThat((List<?>)KolinTaskService.document(Collections.nCopies(6,task("1+2","3"))).get("workbookPages")).hasSize(2);
     }
+    @Test void factoringIsPrintedAsKlammereAusAndCheckedAsAFactorisation() throws Exception {
+        var document=mapper.readTree(mapper.writeValueAsString(KolinTaskService.document(List.of(
+            new KolinTaskService.Task("factor","Klammere aus","12ab+18a",null,"",List.of())))));
+        var row=document.path("workbookPages").get(0).path("blocks").get(0).path("rows").get(0);
+        assertThat(row.path("text").asString()).isEqualTo("Klammere aus.");
+        assertThat(row.path("math").path("latex").asString()).isEqualTo("12ab+18a");
+        var check=document.path("qa").path("algebra").get(0);
+        assertThat(check.path("kind").asString()).isEqualTo("factorValue");
+        assertThat(check.path("expression").asString()).isEqualTo("12ab+18a");
+        assertThatThrownBy(()->KolinTaskService.document(List.of(
+            new KolinTaskService.Task("factor","Klammere aus","6x+9=3(2x+3)",null,"",List.of()))))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
     @Test void storedReferencesComeFromTheMathEngineRatherThanTheModel() {
         var content=new KolinTaskService.Content("worksheet","Дроби",pupil.getId().toString(),List.of(task("1/2+1/4","999")));
         var verified=KolinTaskService.withVerifiedAnswers(content,Map.of("results",List.of(Map.of("passed",true,"answer","3/4"))));

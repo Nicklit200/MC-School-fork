@@ -1271,7 +1271,7 @@ public class AiLessonPilotService {
         if (apiKey.isBlank()) throw new IllegalStateException("Kolyn is not configured");
         var staticTasks=new java.util.ArrayList<Map<String,Object>>();
         boolean repairVisualWorksheet=objectMapper.readTree(lessonContext).path("worksheetRequiresVisual").asBoolean(false);
-        for(String kind:repairVisualWorksheet?List.of("visual"):List.of("expression","equation","word_problem","visual")) {
+        for(String kind:repairVisualWorksheet?List.of("visual"):List.of("expression","equation","factor","word_problem","visual")) {
             var props=new LinkedHashMap<String,Object>();
             props.put("kind",Map.of("type","string","enum",List.of(kind)));
             boolean visual=kind.equals("visual");
@@ -1280,12 +1280,13 @@ public class AiLessonPilotService {
                 ? Map.of("type","string","minLength",35,"maxLength",1000)
                 : Map.of("type","string","enum",visual?List.of("")
                     :kind.equals("equation")?List.of("Решите уравнение","Löse die Gleichung","Solve the equation")
+                    :kind.equals("factor")?List.of("Вынесите общий множитель за скобки","Klammere aus","Factor out the common factor")
                     :List.of("Вычислите","Упростите","Berechne","Vereinfache","Calculate","Simplify")));
             props.put("expression",visual?Map.of("type","string","enum",List.of(""))
-                :wordProblem||kind.equals("expression")?Map.of("type","string","minLength",1,"maxLength",500,"pattern","^[^=]+$")
+                :wordProblem||kind.equals("expression")||kind.equals("factor")?Map.of("type","string","minLength",1,"maxLength",500,"pattern","^[^=]+$")
                 :Map.of("type","string","minLength",1,"maxLength",500));
             props.put("variable",Map.of("type","string","enum",kind.equals("equation")?List.of("x","y","z","a","b","c","m","n"):List.of("")));
-            props.put("restrictions",Map.of("type","array","items",Map.of("type","string","minLength",1,"maxLength",60),"maxItems",visual||wordProblem?0:4));
+            props.put("restrictions",Map.of("type","array","items",Map.of("type","string","minLength",1,"maxLength",60),"maxItems",visual||wordProblem||kind.equals("factor")?0:4));
             props.put("visual",visual?KolinVisualSchema.schema():Map.of("type","null"));
             staticTasks.add(Map.of("type","object","properties",props,"required",List.copyOf(props.keySet()),"additionalProperties",false));
         }
@@ -1366,6 +1367,12 @@ public class AiLessonPilotService {
                 vertices:[],parameters:[4],index:0}, например для ребра 4 см. Сервер вычислит 6*4^2.
                 Для обычной арифметики kind=expression, instruction краткая БЕЗ чисел и формул,
                 expression - проверяемое условие LaTeX, variable='', visual=null, restrictions - ограничения области.
+                Для Ausklammern / Faktorisieren / вынесения общего множителя за скобки ВСЕГДА kind=factor,
+                instruction='Klammere aus', variable='', visual=null, restrictions=[]. НЕ используй для этой темы
+                kind=expression и 'Vereinfache'. expression - сумма или разность с целыми коэффициентами, у ВСЕХ
+                слагаемых есть общий множитель: 6x+9, 12ab+18a, 3x^2y-6xy^2, -4m+8 или общая скобка x(a+b)-y(a+b).
+                Не давай 4x+9 (общего множителя нет), 3(2x+3) (уже разложено) и x^2-9 (биномиальная формула).
+                Ответ вычисляет сервер, не пиши его. Буквы в выражениях: a b c d h k m n p q r s t u v w x y z.
                 Для уравнения kind=equation: только линейное уравнение одной переменной с единственным решением,
                 ровно один знак '=', variable из x,y,z,a,b,c,m,n. Ответы вычисляет сервер. Не включай их в условие.
                 Для настоящих сюжетных текстовых задач (Textaufgaben, word problems, Sachaufgaben)

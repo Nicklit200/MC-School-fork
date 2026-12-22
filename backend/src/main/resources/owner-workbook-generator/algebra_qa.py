@@ -10,7 +10,8 @@ import sys
 from pathlib import Path
 import sympy as s
 
-SYMBOLS = {name: s.Symbol(name, real=True) for name in ('x', 'y', 'z', 'a', 'b', 'c', 'm', 'n')}
+SYMBOLS = {name: s.Symbol(name, real=True) for name in ('x', 'y', 'z', 'a', 'b', 'c', 'm', 'n',
+                                                      'd', 'h', 'k', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w')}
 FUNCTIONS = {'sqrt': s.sqrt, 'sin': s.sin, 'cos': s.cos, 'exp': s.exp, 'log': s.log, 'abs': s.Abs}
 TOKEN = re.compile(r'\s*(\d+(?:\.\d+)?|[A-Za-z]+|\*\*|[+\-*/^(),])')
 
@@ -104,12 +105,25 @@ class Parser:
             match = TOKEN.match(text, pos)
             if not match:
                 raise ValueError('Unsupported algebra syntax')
-            self.tokens.append(match[1])
+            self.append(match[1])
             pos = match.end()
         if len(self.tokens) > 400:
             raise ValueError('Algebra assertion is too complex')
         self.pos = 0
         self.depth = 0
+
+    def append(self, token):
+        """School products may be written without a sign: 12ab means 12*a*b."""
+        letters = (2 <= len(token) <= 4 and all(letter in SYMBOLS for letter in token)
+                   and not any(token.startswith(name) for name in FUNCTIONS))
+        if not letters:
+            self.tokens.append(token)
+            return
+        # 1/ab and 6ab/2ab can be read in two ways, so a fraction must be explicit.
+        before = self.tokens[-2:]
+        if before and (before[-1] == '/' or len(before) == 2 and before[0] == '/' and before[1][0].isdigit()):
+            raise ValueError('Ambiguous division: use a fraction or parentheses')
+        self.tokens.extend(token)
 
     def peek(self):
         return self.tokens[self.pos] if self.pos < len(self.tokens) else None
@@ -247,6 +261,61 @@ def canonical_answer(value):
     return answer
 
 
+def visible_terms(text):
+    """Split the printed task at its top-level plus and minus signs."""
+    terms, current, depth = [], [], 0
+    for token in Parser(text).tokens:
+        if token == '(':
+            depth += 1
+        elif token == ')':
+            depth -= 1
+        elif token in ('+', '-') and depth == 0 and current and current[-1] not in ('+', '-', '*', '/', '^', '**'):
+            terms.append(current)
+            current = []
+        current.append(token)
+    terms.append(current)
+    return [parse(' '.join(term))[0] for term in terms]
+
+
+def factored_answer(text):
+    """Take the greatest common factor out of a visible sum (Ausklammern)."""
+    value, denominators = parse(text)
+    terms = visible_terms(text)
+    if denominators or len(terms) < 2 or not value.free_symbols:
+        raise ValueError('Factoring requires a visible sum of polynomial terms')
+    symbols = sorted(value.free_symbols, key=str)
+    if not value.is_polynomial(*symbols):
+        raise ValueError('Factoring requires a polynomial')
+    polynomial = s.Poly(value, *symbols)
+    if not all(number.is_Integer for number in polynomial.coeffs()):
+        raise ValueError('Factoring requires integer coefficients')
+    if len(polynomial.terms()) < 2:
+        raise ValueError('Factoring requires at least two different terms')
+    common = s.Integer(s.gcd_list(polynomial.coeffs()))
+    for symbol, power in zip(symbols, map(min, zip(*polynomial.monoms()))):
+        common *= symbol ** power
+    brackets = []
+    # x(a+b)-y(a+b): a whole bracket is shared by every printed term. A bracket that only
+    # appears after a binomial formula, as in x^2-9, is a different exercise.
+    for factor, _ in s.factor_list(value)[1]:
+        if factor.is_Add and all(s.Poly(term, *symbols).rem(s.Poly(factor, *symbols)).is_zero for term in terms):
+            brackets.append(factor)
+    if common == 1 and not brackets:
+        raise ValueError('The terms have no common factor')
+    if common != 1 and Parser(text).tokens[0] == '-':
+        common = -common
+    rest = s.expand(s.cancel(value / s.Mul(common, *brackets)))
+    if not rest.is_Add:
+        raise ValueError('Factoring requires a visible sum of polynomial terms')
+    # Joined as text: SymPy would multiply 2*(a + b) out again.
+    parts = [f'({s.sstr(factor)})' for factor in (*brackets, rest)]
+    answer = '*'.join(([] if common == 1 else [s.sstr(common)]) + parts)
+    parsed, _ = parse(answer)
+    if s.expand(parsed - value) != 0:
+        raise ValueError('Derived factorisation cannot be represented exactly')
+    return answer
+
+
 def validate(assertion):
     if not isinstance(assertion, dict):
         raise ValueError('Algebra assertion must be an object')
@@ -260,6 +329,10 @@ def validate(assertion):
         validate({'kind': 'equivalence', 'expression': assertion['expression'],
                   'answer': answer, 'restrictions': assertion.get('restrictions', [])})
         return {'kind': kind, 'passed': True, 'answer': answer}
+    elif kind == 'factorValue':
+        if excluded:
+            raise ValueError('Factoring a polynomial needs no restrictions')
+        return {'kind': kind, 'passed': True, 'answer': factored_answer(assertion['expression'])}
     elif kind == 'equationValue':
         # Server-derived exact solutions for bounded, single-variable
         # polynomial/rational equations, including genuine quadratic tasks.

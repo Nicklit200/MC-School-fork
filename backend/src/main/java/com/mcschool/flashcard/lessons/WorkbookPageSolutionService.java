@@ -110,6 +110,24 @@ public class WorkbookPageSolutionService {
         write(teacherId, eventId, new Source(studentId.toString(), "PERSONAL", version), validate(pages));
     }
 
+    /** Read before pages are added behind a workbook: the notes of the pages that stay in front. */
+    public List<PageSolution> beforeAppend(UUID teacherId, String eventId, UUID studentId) {
+        return studentId == null ? forCommonLesson(teacherId, eventId) : forLesson(teacherId, eventId, studentId);
+    }
+
+    /**
+     * Pages were added behind the first {@code previousPages} pages, which made a new workbook version.
+     * Called in the same transaction after the new PDF is stored: the earlier notes move to that version.
+     */
+    public void keepAfterAppend(UUID teacherId, String eventId, UUID studentId, int previousPages, List<PageSolution> before) {
+        if (!enabledFor(teacherId) || before == null) return;
+        List<PageSolution> kept = before.stream().filter(page -> page.pageNumber() <= previousPages).toList();
+        if (kept.isEmpty()) return;
+        if (studentId != null) { writePersonalCurrent(teacherId, eventId, studentId, kept); return; }
+        write(teacherId, eventId, common(teacherId, eventId)
+                .orElseThrow(() -> new IllegalStateException("Common workbook missing after append")), validate(kept));
+    }
+
     private void write(UUID teacherId, String eventId, Source source, List<PageSolution> pages) {
         // Rows of an older upload can never show again; drop them. Same-upload pages are upserted.
         db.update("""

@@ -145,6 +145,32 @@ class AlgebraTests(unittest.TestCase):
             with self.subTest(expression=expression), self.assertRaises(ValueError):
                 validate({'kind': 'expressionValue', 'expression': expression})
 
+    def test_products_of_letters_without_a_sign(self):
+        for expression, same in [('12ab+18a', '12*a*b+18*a'), ('3x^2y-6xy^2', '3*x^2*y-6*x*y^2'),
+                                 ('6st', '6*s*t'), (r'\frac{uv}{2}', 'u*v/2')]:
+            with self.subTest(expression=expression):
+                self.assertEqual(parse(expression)[0], parse(same)[0])
+        self.assertEqual(str(parse('exp(0)')[0]), '1')
+        for expression in ['sinx', '9e+3', 'os', '__import__', 'expx', '1/ab', '6ab/2ab', r'6ab \div 2ab']:
+            with self.subTest(expression=expression), self.assertRaises(ValueError):
+                parse(expression)
+
+    def test_factoring_takes_out_the_greatest_common_factor(self):
+        for expression, answer in [('6x+9', '3*(2*x + 3)'), ('12ab+18a', '6*a*(2*b + 3)'),
+                                   ('3x^2y-6xy^2', '3*x*y*(x - 2*y)'), ('-4m+8', '-4*(m - 2)'),
+                                   ('28-4x', '4*(7 - x)'), ('x(a+b)-y(a+b)', '(a + b)*(x - y)'),
+                                   ('5(x+2)+a(x+2)', '(x + 2)*(a + 5)')]:
+            with self.subTest(expression=expression):
+                self.assertEqual(validate({'kind': 'factorValue', 'expression': expression})['answer'], answer)
+        both = validate({'kind': 'factorValue', 'expression': '2x(a+b)+4y(a+b)'})['answer']
+        self.assertEqual(parse(both)[0].expand(), parse('2x(a+b)+4y(a+b)')[0].expand())
+        self.assertIn('(a + b)', both)
+
+    def test_factoring_rejects_tasks_without_a_common_factor(self):
+        for expression in ['4x+9', '3(2x+3)', 'x^2-9', '3x+6x', '6+9', 'x/2+3x', '6x+9=3(2x+3)', 'x^2+2x+1']:
+            with self.subTest(expression=expression), self.assertRaises(ValueError):
+                validate({'kind': 'factorValue', 'expression': expression})
+
     def test_linear_values_derive_the_unique_root_without_a_proposed_answer(self):
         for equation, answer in [('2x-1=5-x', '2'), ('x/2+1=2', '2'), ('3x=1', '1/3')]:
             with self.subTest(equation=equation):

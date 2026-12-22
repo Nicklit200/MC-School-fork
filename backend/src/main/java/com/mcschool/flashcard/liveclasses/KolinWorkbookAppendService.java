@@ -7,6 +7,8 @@ import com.mcschool.flashcard.lessons.LessonPreparationRepository;
 import com.mcschool.flashcard.lessons.PersonalLessonWorkbook;
 import com.mcschool.flashcard.lessons.PersonalLessonWorkbookRepository;
 import com.mcschool.flashcard.lessons.PersonalLessonWorkbookService;
+import com.mcschool.flashcard.lessons.WorkbookAutoSolutionService;
+import com.mcschool.flashcard.lessons.WorkbookPageSolutionService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.io.ByteArrayOutputStream;
@@ -18,6 +20,8 @@ import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
@@ -35,6 +39,14 @@ public class KolinWorkbookAppendService {
     private final LessonPreparationRepository preparations;
     private final OnlineClassAnnotationDocumentRepository documents;
     private final EntityManager entities;
+    private WorkbookPageSolutionService solutions;
+    private ApplicationEventPublisher events;
+
+    @Autowired(required = false)
+    void setSolutions(WorkbookPageSolutionService solutions) { this.solutions = solutions; }
+
+    @Autowired(required = false)
+    void setEvents(ApplicationEventPublisher events) { this.events = events; }
 
     public KolinWorkbookAppendService(OnlineClassAccessService access, PersonalLessonWorkbookService personal,
             PersonalLessonWorkbookRepository workbooks, LessonPreparationRepository preparations,
@@ -104,10 +116,14 @@ public class KolinWorkbookAppendService {
             merged.save(output);
             byte[] bytes = output.toByteArray();
             requireBytes(bytes);
+            // "How to solve" notes belong to one workbook version. Read them before the version changes.
+            var notes = solutions == null ? List.<WorkbookPageSolutionService.PageSolution>of()
+                    : solutions.beforeAppend(room.getTeacher().getId(), room.getEventId(), studentId);
 
             if(group) {
                 shared.attachWorkbook("lesson-workbook.pdf",bytes);
                 preparations.saveAndFlush(shared);
+                keepNotes(room, null, previousPages, notes);
                 return new Result(previousPages+1,total,shared.getWorkbookVersion());
             }
             if (current == null) {
@@ -119,12 +135,20 @@ public class KolinWorkbookAppendService {
             String filename = current.getFilename() == null ? "personal-workbook.pdf" : current.getFilename();
             current.attach(filename, bytes);
             PersonalLessonWorkbook saved = workbooks.saveAndFlush(current);
+            keepNotes(room, studentId, previousPages, notes);
             return new Result(previousPages + 1, total, saved.documentVersion());
         } catch (ObjectOptimisticLockingFailureException | DataIntegrityViolationException ex) {
             throw new ConflictException("The student's workbook changed; reload before confirming again");
         } catch (IOException ex) {
             throw new ConflictException("The existing or generated PDF could not be read");
         }
+    }
+
+    /** Earlier notes stay visible; after the commit only pages without notes are solved automatically. */
+    private void keepNotes(OnlineClass room, UUID studentId, int previousPages, List<WorkbookPageSolutionService.PageSolution> notes) {
+        UUID teacherId = room.getTeacher().getId();
+        if (solutions != null) solutions.keepAfterAppend(teacherId, room.getEventId(), studentId, previousPages, notes);
+        if (events != null) events.publishEvent(new WorkbookAutoSolutionService.WorkbookAttached(teacherId, room.getEventId(), studentId));
     }
 
     private static List<OnlineClassAnnotationDocument> pages(List<OnlineClassAnnotationDocument> all, String target) {
