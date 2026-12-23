@@ -101,6 +101,23 @@ public class User {
     @Column(name = "learning_notes", columnDefinition = "text")
     private String learningNotes;
 
+    @Column(name = "student_homework_prompt", columnDefinition = "text")
+    private String studentHomeworkPrompt;
+
+    public void updateHomeworkSettings(String prompt) {
+        if (role != Role.STUDENT) throw new IllegalStateException("Only students have homework settings");
+        studentHomeworkPrompt = normalizeOptionalValue(prompt);
+    }
+
+    public boolean isHomeworkGermanOnly() {
+        if (studentHomeworkPrompt == null) return false;
+        // A clear all-days directive also enables the strict PDF language check.
+        // Ordinary mentions of German terminology must not change the default.
+        return studentHomeworkPrompt.lines().map(String::strip).anyMatch(line ->
+                line.matches("(?iu)^(?:все (?:7 |семь )?дн(?:и|ей)|вся домаш(?:ка|няя работа))\\s+(?:только |полностью )?на немецком(?: языке)?[.!]?$")
+                || line.matches("(?iu)^(?:alle (?:7 |sieben )?tage (?:nur |komplett )?auf deutsch|german only|nur deutsch)[.!]?$"));
+    }
+
     @Column(name = "ai_lesson_pilot_enabled", nullable = false)
     private boolean aiLessonPilotEnabled;
 

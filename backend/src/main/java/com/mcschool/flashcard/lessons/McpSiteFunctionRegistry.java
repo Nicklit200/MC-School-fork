@@ -70,7 +70,7 @@ final class McpSiteFunctionRegistry {
     private static List<Function> build() {
         List<Function> functions = new ArrayList<>();
         add(functions, "students", StudentController.class, Scope.TEACHER,
-                "createStudent listStudents getStudent updateStudentName updateLearningProfile updateDriveFolder updateHomeworkDriveFolder updateTranscriptDriveFolder reviewHistory deleteStudent");
+                "createStudent listStudents getStudent updateStudentName updateLearningProfile homeworkSettings updateHomeworkSettings updateDriveFolder updateHomeworkDriveFolder updateTranscriptDriveFolder reviewHistory deleteStudent");
         add(functions, "students", StudentStatusController.class, Scope.TEACHER, "deactivate reactivate");
         add(functions, "students", StudentChatGptProjectController.class, Scope.TEACHER, "updateChatGptProject");
         add(functions, "groups", StudentGroupController.class, Scope.TEACHER,

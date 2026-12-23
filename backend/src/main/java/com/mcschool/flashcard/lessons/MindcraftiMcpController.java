@@ -1779,7 +1779,8 @@ public class MindcraftiMcpController {
             "Optional schoolCalendarReference is illustrative unless SCHOOL_CONFIRMED. Do not assume the class taught a topic or has a test from the plan. Use documented school work and teacher announcements first.",
             "Seven DIFFERENT one-page branded A4 student PDF drafts (plus seven separate private teacher-answer PDFs). Maximum TWO tasks and 10 minutes daily, including reading.",
             "meta.homeworkEstimatedMinutes must be 1..10. Provide 6+ full-width handwriting lines under EACH task with >=8mm spacing.",
-            "Days 1..4: a short scaffold at TOP, in Russian using only already taught German math words. Days 5..7: German ONLY, no hints or examples.",
+            "Apply each recipient's studentHomeworkPrompt only to their own homework. Never print instructions or apply one pupil's preferences to a group. For differing preferences use individual sheets.",
+            "Days 1..4: a short scaffold at TOP, by default in Russian using taught German math words. With homeworkGermanOnly=true all visible text including hints must be German from day one. Days 5..7: German ONLY, no hints or examples.",
             "Each task needs its own numeric number and matching qa.algebra assertion with that number (visualValue for graph/geometry). No hidden a/b/c tasks.",
             "Student PDFs must not contain student/group names, dates, day/Tag labels or teacher solutions; date and pupil remain in assignment metadata only.",
             "Call generate_homework_day_draft seven times with fresh contextToken, SAME seriesKey and unique day idempotencyKeys. The queue accepts up to 24 active jobs per account and processes up to three at once. You may submit all seven daily jobs; poll their existing jobIds instead of creating duplicates.",
@@ -1802,7 +1803,7 @@ public class MindcraftiMcpController {
         Map<String,Object> ctx=prepareWorkbookContext(Map.of("teacherId",teacher.id().toString(),"eventId",eventId),auth,true);
         requireFreshWorkbookToken(ctx,required(args,"contextToken"));
         String verified=McpHomeworkDraftValidator.normalize(objectMapper,required(args,"lessonJson"),
-                day,String.valueOf(ctx.get("targetName")));
+                day,7,String.valueOf(ctx.get("targetName")),isIndividualGermanHomework(ctx));
         Map<String,Object> forward=new LinkedHashMap<>();
         forward.put("teacherId",teacher.id().toString());
         forward.put("eventId",eventId);
@@ -1920,6 +1921,14 @@ public class MindcraftiMcpController {
     }
 
     @SuppressWarnings("unchecked")
+    private static boolean isIndividualGermanHomework(Map<String,Object> context) {
+        return "student".equals(context.get("targetType"))
+                && context.get("students") instanceof List<?> students && students.size()==1
+                && students.get(0) instanceof Map<?,?> student
+                && String.valueOf(context.get("targetId")).equals(String.valueOf(student.get("id")))
+                && Boolean.TRUE.equals(student.get("homeworkGermanOnly"));
+    }
+
     private Map<String, Object> prepareWorkbookContext(Map<String, Object> arguments, AuthContext auth)
             throws Exception {
         return prepareWorkbookContext(arguments, auth, false);
@@ -2076,6 +2085,10 @@ public class MindcraftiMcpController {
                         item.put("learningStrengths", u.getLearningStrengths());
                         item.put("learningDifficulties", u.getLearningDifficulties());
                         item.put("learningNotes", u.getLearningNotes());
+                        if (completedReferenceForHomework) {
+                            item.put("studentHomeworkPrompt", java.util.Objects.toString(u.getStudentHomeworkPrompt(),""));
+                            item.put("homeworkGermanOnly", u.isHomeworkGermanOnly());
+                        }
                     });
             Map<String,Object> activity = analyticsService.studentActivity(evidenceActor, auth.apiKey(),
                     studentId, activityStart, activityEnd);
@@ -2412,7 +2425,7 @@ public class MindcraftiMcpController {
                         int homeworkDay=homework?integer(args.get("homeworkDay"),"homeworkDay"):0;
                         String seriesKey=homework?required(args,"homeworkSeriesKey"):"";
                         String verifiedJson=homework ? McpHomeworkDraftValidator.normalize(objectMapper,suppliedJson,
-                                homeworkDay,String.valueOf(context.get("targetName"))) : suppliedJson;
+                                homeworkDay,7,String.valueOf(context.get("targetName")),isIndividualGermanHomework(context)) : suppliedJson;
                         WorkbookContentService.Content content=new WorkbookContentService.Content(verifiedJson,"","");
                         Map<String,Object> generation = new LinkedHashMap<>(scoped);
                         generation.put("contextToken", context.get("contextToken"));

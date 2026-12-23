@@ -32,6 +32,10 @@ import type {
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1';
 
+export type StudentHomeworkSettings = {
+  prompt: string;
+};
+
 export class ApiRequestError extends Error {
   constructor(public readonly status: number, public readonly errorCode: string, message: string) {
     super(message);
@@ -285,6 +289,10 @@ export const api = {
   },
   students: {
     renameUsername: (studentId: string, username: string) => request<StudentListItem>('PUT', `/students/${encodeURIComponent(studentId)}/username`, { username }),
+    getHomeworkSettings: (studentId: string) =>
+      request<StudentHomeworkSettings>('GET', `/students/${encodeURIComponent(studentId)}/homework-settings`),
+    updateHomeworkSettings: (studentId: string, { prompt }: StudentHomeworkSettings) =>
+      request<StudentHomeworkSettings>('PUT', `/students/${encodeURIComponent(studentId)}/homework-settings`, { prompt }),
     list: () => request<StudentListItem[]>('GET', '/students'), get: (studentId: string) => request<StudentListItem>('GET', `/students/${studentId}`), create: (fullName: string, email: string) => request<StudentInvitation>('POST', '/students', { fullName, email: email.trim() || null }), rename: (studentId: string, fullName: string) => request<StudentListItem>('PUT', `/students/${studentId}/name`, { fullName }), updateLearningProfile: (studentId: string, profile: StudentLearningProfileUpdate) => request<StudentListItem>('PUT', `/students/${studentId}/learning-profile`, profile), resetPassword: (studentId: string, password: string) => request<void>('PUT', `/students/${studentId}/password`, { password }), updateDriveFolder: (studentId: string, googleDriveFolderUrl: string) => request<StudentListItem>('PUT', `/students/${studentId}/drive-folder`, { googleDriveFolderUrl }), updateHomeworkDriveFolder: (studentId: string, googleDriveHomeworkFolderId: string) => request<StudentListItem>('PUT', `/students/${studentId}/homework-drive-folder`, { googleDriveHomeworkFolderId }), updateTranscriptDriveFolder: (studentId: string, googleDriveTranscriptFolderId: string) => request<StudentListItem>('PUT', `/students/${studentId}/transcript-drive-folder`, { googleDriveTranscriptFolderId }), updateChatGptProjectUrl: (studentId: string, chatGptProjectUrl: string) => request<StudentListItem>('PUT', `/students/${studentId}/chatgpt-project`, { chatGptProjectUrl }), testDriveFolder: (studentId: string) => request<{ status: string; fileName?: string; fileUrl?: string; message?: string }>('POST', `/students/${studentId}/drive-folder/test`), testHomeworkDriveFolder: (studentId: string) => request<{ status: string; fileName?: string; fileUrl?: string; message?: string }>('POST', `/students/${studentId}/homework-drive-folder/test`), testTranscriptDriveFolder: (studentId: string) => request<{ status: string; fileName?: string; fileUrl?: string; message?: string }>('POST', `/students/${studentId}/transcript-drive-folder/test`), testAutomaticExport: (studentId: string) => request<{ status: string; fileName?: string; fileUrl?: string; message?: string }>('POST', `/students/${studentId}/drive-folder/test-export`), reviewHistory: (studentId: string) => request<DailyReviewHistoryItem[]>('GET', `/students/${studentId}/review-history`),
     lessonHistory: (studentId: string) => request<import('./types').StudentLessonHistoryItem[]>('GET', `/teacher/students/${encodeURIComponent(studentId)}/lesson-history`),
     lessonHistoryDetail: (studentId: string, sourceTeacherId: string, eventId: string) => request<import('./types').StudentLessonHistoryDetail>('GET', `/teacher/students/${encodeURIComponent(studentId)}/lesson-history/${encodeURIComponent(sourceTeacherId)}/${encodeURIComponent(eventId)}`),

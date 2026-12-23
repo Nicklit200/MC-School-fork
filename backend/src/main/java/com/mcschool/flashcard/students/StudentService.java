@@ -235,6 +235,19 @@ public class StudentService {
         student.archive();
     }
 
+    @Transactional(readOnly = true)
+    public StudentHomeworkSettings homeworkSettings(AuthenticatedUser teacher, UUID studentId) {
+        return StudentHomeworkSettings.from(requireOwnedStudent(teacher.id(), studentId));
+    }
+
+    @Transactional
+    public StudentHomeworkSettings updateHomeworkSettings(AuthenticatedUser teacher, UUID studentId,
+                                                          StudentHomeworkSettings settings) {
+        User student = requireOwnedStudent(teacher.id(), studentId);
+        student.updateHomeworkSettings(settings.prompt());
+        return StudentHomeworkSettings.from(student);
+    }
+
     private User requireOwnedStudent(UUID teacherId, UUID studentId) {
         return userRepository.findById(studentId)
                 .filter(u -> u.getRole() == Role.STUDENT)

@@ -15,6 +15,42 @@ class WorkbookContentServiceTest {
     private final ObjectMapper json=new ObjectMapper();
 
     @Test
+    @SuppressWarnings("unchecked")
+    void groupHomeworkSendsOnlyCurrentPupilsSettingsToProvider() throws Exception {
+        HttpClient http=mock(HttpClient.class);
+        HttpResponse<String> unavailable=mock(HttpResponse.class);
+        when(unavailable.statusCode()).thenReturn(503);
+        when(http.send(any(HttpRequest.class),any(HttpResponse.BodyHandler.class))).thenReturn(unavailable);
+        var service=new WorkbookContentService("test","test",json,http);
+        var prompts=List.of("Use apples","Use distances","");
+        for(String prompt:prompts){
+            var data=new java.util.LinkedHashMap<String,Object>();
+            data.put("homeworkPrompt","School rules");
+            PostLessonHomeworkJobService.applyHomeworkSettings(data,prompt,prompt.equals("Use apples"));
+            assertThrows(IllegalStateException.class,()->service.generateHomework(data,"Group request",1,7,"Student"));
+        }
+        var captor=org.mockito.ArgumentCaptor.forClass(HttpRequest.class);
+        verify(http,times(3)).send(captor.capture(),any(HttpResponse.BodyHandler.class));
+        int index=0;
+        for(var request:captor.getAllValues()){
+            var bytes=new java.io.ByteArrayOutputStream();
+            request.bodyPublisher().orElseThrow().subscribe(new java.util.concurrent.Flow.Subscriber<java.nio.ByteBuffer>() {
+                public void onSubscribe(java.util.concurrent.Flow.Subscription subscription){subscription.request(Long.MAX_VALUE);}
+                public void onNext(java.nio.ByteBuffer b){while(b.hasRemaining())bytes.write(b.get());}
+                public void onError(Throwable error){fail(error);}
+                public void onComplete(){}
+            });
+            String body=bytes.toString(java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(body.contains("School rules") && body.contains("Group request"));
+            assertEquals(index==0,body.contains("Use apples"));
+            assertEquals(index==1,body.contains("Use distances"));
+            assertEquals(index<2,body.contains("studentHomeworkPrompt"));
+            assertEquals(index==0,body.contains("TODAY requires a brief German scaffold"));
+            index++;
+        }
+    }
+
+    @Test
     void missingConfigurationFailsWithoutCallingProvider() {
         HttpClient http=mock(HttpClient.class);
         var service=new WorkbookContentService("","configured-model",json,http);

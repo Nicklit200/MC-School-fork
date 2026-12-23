@@ -17,6 +17,30 @@ class PostLessonHomeworkDraftStorageIntegrationTest {
         }
     }
 
+    @Test void migratesOnlyExplicitGermanPreferenceAndKeepsUnrelatedNotes() throws Exception {
+        try(var pg=new PostgreSQLContainer<>("postgres:17-alpine")){
+            pg.start();
+            try(var conn=DriverManager.getConnection(pg.getJdbcUrl(),pg.getUsername(),pg.getPassword());
+                    var sql=conn.createStatement()){
+                sql.execute("CREATE TABLE users(id int, role text, learning_notes text)");
+                sql.execute("INSERT INTO users VALUES (1,'STUDENT',E'[HOMEWORK_DE_ALL]\\nOther notes'),"
+                        +"(2,'STUDENT','ordinary'),(3,'STUDENT',null),"
+                        +"(4,'STUDENT',E'[HOMEWORK_DE_ALL]\\nДомашняя работа ученика, в том числе автоматически созданная после урока, все 7 дней полностью на немецком языке. Заголовки, условия, инструкции, объяснения, примеры и подсказки для ученика — только по-немецки, без русского перевода. Сохранить обычную структуру и объём каждого дня.')");
+                sql.execute(migration("V157__student_homework_preferences.sql"));
+                try(var rows=sql.executeQuery("SELECT * FROM users ORDER BY id")){
+                    assertTrue(rows.next()); assertEquals("Все 7 дней полностью на немецком языке.",rows.getString("student_homework_prompt"));
+                    assertEquals("Other notes",rows.getString("learning_notes"));
+                    assertTrue(rows.next()); assertNull(rows.getString("student_homework_prompt"));
+                    assertEquals("ordinary",rows.getString("learning_notes"));
+                    assertTrue(rows.next()); assertNull(rows.getString("student_homework_prompt"));
+                    assertTrue(rows.next()); assertTrue(rows.getString("student_homework_prompt").contains("без русского перевода"));
+                    assertNull(rows.getString("learning_notes"));
+                    assertNotNull(rows.getString("student_homework_prompt"));
+                }
+            }
+        }
+    }
+
     @Test void newMigrationAcceptsEmptyTeacherPdfButPreservesStudentPdfRequirement() throws Exception {
         try(var postgres=new PostgreSQLContainer<>("postgres:17-alpine")){
             postgres.start();

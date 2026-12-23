@@ -12,6 +12,7 @@ import { StudentDrivePage } from './StudentDrivePage';
 import { PupilBasePage } from './PupilBasePage';
 import { CreateHomeworkButton } from './CreateHomeworkButton';
 import { MorningWorkbookSwitch } from '../../features/morning-workbook/MorningWorkbookSwitch';
+import { HomeworkSettingsCard } from './HomeworkSettingsCard';
 
 export function StudentProfilePage() {
   const { studentId = '' } = useParams();
@@ -57,6 +58,7 @@ export function StudentProfilePage() {
   }, [studentId, revision, overview]);
   useEffect(() => { if (stundo) return; let live = true; api.learningTime.student(studentId,30).then(r => { if(live) setTimeReport(r); }).catch(()=>{}); return () => { live = false; }; }, [studentId, stundo]);
   useEffect(() => {
+    setSettingsOpen(false);
     setUsernameMessage(null);
     setUsernameError(null);
     setParentShareUrl(null);
@@ -155,6 +157,9 @@ export function StudentProfilePage() {
   // On the owner's overview the buttons sit in the overview's own top line, so the heading and tabs go.
   const oneLine = (lessonStats || stundo) && overview;
   const createHomework = <CreateHomeworkButton lessons={lessons} de={language === 'DE'} onDone={() => setRevision(n => n + 1)} />;
+  const homeworkSettings = student?.id === studentId
+    ? <HomeworkSettingsCard key={studentId} studentId={studentId} language={language} /> : null;
+  const settingsStudent = settingsOpen && student?.id === studentId ? student : null;
   const settingsToggle = <button className="btn btn--secondary student-settings-toggle" type="button" aria-expanded={settingsOpen}
     aria-label={tr('Настройки ученика', 'Einstellungen des Schülers', 'Налаштування учня')} title={tr('Настройки ученика', 'Einstellungen des Schülers', 'Налаштування учня')}
     onClick={() => setSettingsOpen(open => !open)}>⋯</button>;
@@ -197,21 +202,22 @@ export function StudentProfilePage() {
         </p>
       </div>
     )}
-    {lessonStats && settingsOpen && student && <div className="student-settings-backdrop" onClick={() => setSettingsOpen(false)} />}
-    {lessonStats && settingsOpen && student && <section className="student-settings" role="dialog" aria-modal="true" aria-label={tr('Настройки ученика', 'Einstellungen des Schülers', 'Налаштування учня')}>
+    {settingsStudent && <div className="student-settings-backdrop" onClick={() => setSettingsOpen(false)} />}
+    {settingsStudent && <section className="student-settings" role="dialog" aria-modal="true" aria-label={tr('Настройки ученика', 'Einstellungen des Schülers', 'Налаштування учня')}>
       <div className="student-settings__head">
         <h2>{tr('Настройки ученика', 'Einstellungen des Schülers', 'Налаштування учня')}</h2>
         <button className="btn btn--secondary" type="button" onClick={() => setSettingsOpen(false)}>{tr('Закрыть', 'Schließen', 'Закрити')}</button>
       </div>
-      <div className="student-settings__actions">
+      {!stundo && <div className="student-settings__actions">
       <button className="btn btn--secondary" type="button" disabled={!student || loading || editingUsername} onClick={() => void renameUsername()}>{tr('Изменить логин', 'Login ändern', 'Змінити логін')}</button>
       <button className="btn" type="button" onClick={() => void copyParentProgressLink()} disabled={!student || sharingParentLink}>
         {sharingParentLink ? tr('Создаём ссылку…', 'Link wird erstellt…', 'Створюємо посилання…') : tr('🔗 Скопировать ссылку для родителя', '🔗 Eltern-Link kopieren', '🔗 Скопіювати посилання для батьків')}
       </button>
-      </div>
-      <MorningWorkbookSwitch studentId={student.id} language={language} />
-      <LearningProfileCard student={student} language={language} onSaved={setStudent} />
+      </div>}
+      <MorningWorkbookSwitch studentId={settingsStudent.id} language={language} />
+      <LearningProfileCard student={settingsStudent} language={language} onSaved={setStudent} />
       {!stundo && <div className="student-settings__drive"><StudentDrivePage /></div>}
+      {homeworkSettings}
     </section>}
     {error && <div className="banner banner--error">{error} <button className="btn btn--secondary" onClick={() => setRevision(n => n + 1)}>{tr('Повторить', 'Erneut versuchen', 'Повторити')}</button></div>}
     {!lessonStats && !(stundo && overview) && <div className="group-summary-grid">
@@ -228,6 +234,7 @@ export function StudentProfilePage() {
       {tabs.map(([path, label]) => { const url = `${base}${path ? `/${path}` : ''}`; const active = location.pathname.replace(/\/$/, '') === url; return <button key={path} type="button" className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => navigate(url)}><span>{label}</span></button>; })}
     </nav>}
     {overview && stundo ? <PupilBasePage studentId={studentId} menu={[
+        { label: tr('Настройки ученика', 'Einstellungen des Schülers', 'Налаштування учня'), onSelect: () => setSettingsOpen(true), disabled: student?.id !== studentId },
         { label: tr('Изменить логин', 'Login ändern', 'Змінити логін'), onSelect: () => void renameUsername(), disabled: !student || loading || editingUsername },
         { label: tr('Изменить пароль', 'Passwort ändern', 'Змінити пароль'), onSelect: () => void changePassword(), disabled: !student || loading },
       ]} />
@@ -237,6 +244,7 @@ export function StudentProfilePage() {
       {!lessonStats && !stundo && <>
         <MorningWorkbookSwitch studentId={student.id} language={language} />
         <LearningProfileCard student={student} language={language} onSaved={setStudent} />
+        {homeworkSettings}
       </>}
     </> : <Outlet />}
   </div>;

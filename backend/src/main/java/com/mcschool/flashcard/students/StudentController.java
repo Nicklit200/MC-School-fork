@@ -103,6 +103,19 @@ public class StudentController {
         return studentService.updateStudentUsername(caller, studentId, request);
     }
 
+    @GetMapping("/{studentId}/homework-settings")
+    public StudentHomeworkSettings homeworkSettings(@AuthenticationPrincipal AuthenticatedUser caller,
+                                                    @PathVariable UUID studentId) {
+        return studentService.homeworkSettings(caller, studentId);
+    }
+
+    @PutMapping("/{studentId}/homework-settings")
+    public StudentHomeworkSettings updateHomeworkSettings(@AuthenticationPrincipal AuthenticatedUser caller,
+                                                          @PathVariable UUID studentId,
+                                                          @Valid @RequestBody StudentHomeworkSettings request) {
+        return studentService.updateHomeworkSettings(caller, studentId, request);
+    }
+
     @PutMapping("/{studentId}/learning-profile")
     public StudentListResponse updateLearningProfile(@AuthenticationPrincipal AuthenticatedUser caller,
                                                      @PathVariable UUID studentId,

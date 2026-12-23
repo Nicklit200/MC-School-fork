@@ -622,9 +622,9 @@ public class PostLessonHomeworkJobService {
         return count!=null&&count>0;
     }
 
-    static void applyHomeworkLanguage(Map<String,Object> data) {
-        if (Objects.toString(data.get("learningNotes"), "").lines()
-                .map(String::strip).anyMatch("[HOMEWORK_DE_ALL]"::equals)) {
+    static void applyHomeworkSettings(Map<String,Object> data, String prompt, boolean germanOnly) {
+        if (prompt != null && !prompt.isBlank()) data.put("studentHomeworkPrompt", prompt.strip());
+        if (germanOnly) {
             data.put("homeworkGermanOnly", true);
             data.put("preferredLanguage", "DE");
             data.put("homeworkPrompt", "For this recipient all pupil content must be German on every day, including hints and diagram labels. Override mixed-language rules.\n"
@@ -645,7 +645,7 @@ public class PostLessonHomeworkJobService {
         data.put("learningNotes",student.getLearningNotes());
         data.put("teacherNotes",job.instructions());data.put("personalTeacherNotes",note);
         data.put("homeworkPrompt",prompts.readForMcp().homeworkPrompt());
-        applyHomeworkLanguage(data);
+        applyHomeworkSettings(data,student.getStudentHomeworkPrompt(),student.isHomeworkGermanOnly());
         data.put("dayNumber",day);data.put("totalDays",job.days());
         data.put("date",job.dateOf(day).toString());
         data.put("lessonTitle",job.eventId());

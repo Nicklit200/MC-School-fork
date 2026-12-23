@@ -13,8 +13,10 @@ class McpHomeworkDraftValidatorTest {
                 "homeworkPrompt","Shared [HOMEWORK_DE_ALL] rule","learningNotes",""));
         Map<String,Object> marked=new HashMap<>(ordinary);
         marked.put("learningNotes","[HOMEWORK_DE_ALL]\nPersonal notes");
-        PostLessonHomeworkJobService.applyHomeworkLanguage(marked);
-        PostLessonHomeworkJobService.applyHomeworkLanguage(ordinary);
+        PostLessonHomeworkJobService.applyHomeworkSettings(marked,"  Use sports examples.  ",true);
+        PostLessonHomeworkJobService.applyHomeworkSettings(ordinary,"",false);
+        assertEquals("Use sports examples.",marked.get("studentHomeworkPrompt"));
+        assertFalse(ordinary.containsKey("studentHomeworkPrompt"));
         assertEquals("DE",marked.get("preferredLanguage"));
         assertEquals(true,marked.get("homeworkGermanOnly"));
         assertEquals("RU",ordinary.get("preferredLanguage"));
