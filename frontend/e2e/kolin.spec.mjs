@@ -986,3 +986,49 @@ test('a Kolyn Quick scene is usable right inside the message, stays private, and
   await expect(card.getByRole('button', { name: 'Добавлено ✓', exact: true })).toBeVisible();
   expect(state.app.placements).toEqual([expect.objectContaining({ targetType: 'group' })]);
 });
+
+for (const owner of [true, false]) test(`cameras stand beside "Chat and participants", never over it (${owner ? 'light' : 'dark'} room)`, async ({ page }, testInfo) => {
+  const OWNER = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const state = await setup(page);
+  if (owner) {
+    state.teacherId = OWNER;
+    await page.evaluate(teacherId => window.kolinFixture.setSession({ teacherId }), OWNER);
+    await expect(page.locator('.online-class-room--light')).toHaveCount(1);
+  }
+  await page.locator('.online-class-room__videos-toggle').click();
+  const cameras = page.locator('#online-class-videos'), chat = page.locator('#online-class-drawer');
+  await expect(cameras).toHaveClass(/is-open/);
+  await expect(page.locator('.camera-card').first()).toBeVisible();
+  // They slide in; measure once they rest at the edge of the lesson.
+  const rightEdge = async () => { const box = await cameras.boundingBox(); return Math.round(box.x + box.width); };
+  await expect.poll(rightEdge).toBe(1428);
+  await page.locator('button[aria-controls="online-class-drawer"]').click();
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }, { width: 768, height: 1024 }]) {
+    await page.setViewportSize(viewport);
+    await expect.poll(async () => {
+      const video = await cameras.boundingBox(), panel = await chat.boundingBox();
+      const gap = panel.x - (video.x + video.width);
+      return video.x >= 0 && gap >= 4 && gap <= 24;
+    }).toBe(true);
+    await expect(page.getByRole('button', { name: 'Попросить показать экран София' })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`cameras-beside-chat-${viewport.width}.png`) });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('button[aria-controls="online-class-drawer"]').click();
+  await expect.poll(rightEdge).toBe(1428);
+  expect(state.errors).toEqual([]);
+});
+
+test('a pupil sees the request to show the screen and can refuse', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const state = await setup(page, 'student');
+  await page.evaluate(userId => window.kolinServerPacket({ v: 1, type: 'screen-share-request',
+    classId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', userId }), SOPHIA);
+  const dialog = page.getByRole('alertdialog', { name: 'Учитель просит показать экран' });
+  await expect(dialog.getByRole('button', { name: 'Показать экран' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('screen-share-request.png') });
+  await dialog.getByRole('button', { name: 'Не сейчас' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.errors).toEqual([]);
+});

@@ -439,6 +439,9 @@ export const onlineClassesApi = {
   requestUnmute: (classId: string, userId: string) =>
     request<void>('POST', `/online-classes/${classId}/participants/${userId}/unmute-request`),
 
+  requestScreenShare: (classId: string, userId: string) =>
+    request<void>('POST', `/online-classes/${classId}/participants/${userId}/screen-share-request`),
+
   removeParticipant: (classId: string, userId: string) =>
     request<ClassParticipant>('POST', `/online-classes/${classId}/participants/${userId}/remove`),
 

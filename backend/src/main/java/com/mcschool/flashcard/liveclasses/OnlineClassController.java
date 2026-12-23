@@ -246,6 +246,15 @@ public class OnlineClassController {
         hostControlService.requestUnmute(caller, classId, userId);
     }
 
+    /** Asks one pupil to show their screen; the pupil accepts or declines. */
+    @PostMapping("/{classId}/participants/{userId}/screen-share-request")
+    @PreAuthorize("hasRole('TEACHER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void requestScreenShare(@AuthenticationPrincipal AuthenticatedUser caller,
+                                   @PathVariable UUID classId, @PathVariable UUID userId) {
+        hostControlService.requestScreenShare(caller, classId, userId);
+    }
+
     @PostMapping("/{classId}/participants/{userId}/remove")
     @PreAuthorize("hasRole('TEACHER')")
     public ClassParticipantResponse removeParticipant(@AuthenticationPrincipal AuthenticatedUser caller,

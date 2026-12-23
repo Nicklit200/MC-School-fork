@@ -76,6 +76,17 @@ Server-authored only. Clients render these but never send them.
 An unmute request is a **request**: browsers require local consent to publish
 audio, so the recipient sees a prompt. Nothing force-unmutes a microphone.
 
+`{ "v": 1, "type": "screen-share-request", "classId", "userId" }` asks one pupil
+to show their screen. The server first gives only that connection the right to
+publish a screen; the class setting stays as it was. The pupil confirms in the
+room and in the browser's picker.
+
+### `mc.class.share-reply.v1`
+
+`{ "v": 1, "type": "share-reply", "classId", "id", "at", "status" }`, from the
+pupil to the teacher: `accepted`, `declined`, `unsupported` (tablets and phones
+have no screen capture in the browser) or `failed`. A status line only.
+
 ### `mc.class.chat.v1` (P4)
 
 ```jsonc

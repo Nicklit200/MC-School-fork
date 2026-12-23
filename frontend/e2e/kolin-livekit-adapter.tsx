@@ -22,6 +22,10 @@ export function LiveKitRoom({ children, token, className }: PropsWithChildren<{ 
         { boardId, page, pageCount: 3, zoom: 1, panX: 0, panY: 0, follow: false })),
         result.remoteParticipants.get(pupilId + '|test'), undefined, VIEW_TOPIC);
     } });
+    // A packet from the server has no sender.
+    Object.assign(window, { kolinServerPacket: (event: object) => {
+      result.emit(RoomEvent.DataReceived, new TextEncoder().encode(JSON.stringify(event)), undefined, undefined, 'mc.class.control.v1');
+    } });
     return result;
   }, [token]);
   return <RoomContext.Provider value={room}><div className={`${className} lk-room-container`} data-lk-theme="default">{children}</div></RoomContext.Provider>;

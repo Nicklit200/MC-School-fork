@@ -15,7 +15,7 @@ export const LESSON_CONTROL_LABELS: Record<'RU' | 'DE' | 'UK', LessonControlLabe
   UK: { microphone: 'Мікрофон', camera: 'Камера', shareScreen: 'Показати екран', stopScreenShare: 'Зупинити показ' },
 };
 
-const supportsScreenSharing = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia;
+export const supportsScreenSharing = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia;
 
 // LiveKit numbers the sources a participant may publish like this.
 const SOURCE_NUMBER: Partial<Record<Track.Source, number>> = {

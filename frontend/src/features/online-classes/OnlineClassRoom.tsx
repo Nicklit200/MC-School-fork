@@ -51,7 +51,7 @@ const ROOM_OPTIONS = { adaptiveStream: true, dynacast: true } as const;
 import { CaptionsPanel } from './CaptionsPanel';
 import { RecordingControls } from './RecordingControls';
 import { TranscriptionControls } from './TranscriptionControls';
-import { ParticipantListPanel } from './ParticipantListPanel';
+import { ParticipantListPanel, type ShareRequestStatus } from './ParticipantListPanel';
 import { rememberVideosOpen, videosOpenOnEntry } from './videoDock';
 import { VideoDockDrawer } from './VideoDockDrawer';
 import { WaitingRoomPanel } from './WaitingRoomPanel';
@@ -67,7 +67,8 @@ import { useBoardDocument } from './useBoardDocument';
 import { useHostUserId } from './useHostUserId';
 import { useClassAudioFocus } from './useClassAudioFocus';
 import { useClassEvents } from './useClassEvents';
-import { DOCUMENT_TOPIC, documentEvent, VIEW_TOPIC } from './events';
+import { DOCUMENT_TOPIC, documentEvent, SHARE_REPLY_TOPIC, VIEW_TOPIC } from './events';
+import { ScreenShareRequest } from './ScreenShareRequest';
 import type { TranslationKey } from '../../i18n/translations';
 
 /** Report only a fixed diagnostic category, never raw LiveKit errors or signed media URLs. */
@@ -265,6 +266,12 @@ function RoomBody({
     };
   }, [classId, connection.host, connectionState, transcriptionAvailable, transcriptionStopping]);
   const [panelsOpen, setPanelsOpen] = useState(false);
+  const [shareStatus, setShareStatus] = useState<Record<string, ShareRequestStatus>>({});
+  useClassEvents(classId, SHARE_REPLY_TOPIC, ({ event, senderIdentity }) => {
+    const pupil = senderIdentity?.split('|')[0];
+    if (!pupil || event.type !== 'share-reply') return;
+    setShareStatus(current => ({ ...current, [pupil]: event.status }));
+  }, connection.host);
   // Cameras are on screen from the start; hiding them is remembered.
   const [videosOpen, setVideosOpen] = useState(videosOpenOnEntry);
   const materialInput = useRef<HTMLInputElement>(null);
@@ -823,7 +830,7 @@ function RoomBody({
         disabled={materialBusy} hidden
         onChange={(event) => { const files = Array.from(event.target.files ?? []); if (files.length) void uploadMaterial(files, materialTarget.current); event.target.value = ''; }} />}
 
-      <div className={`online-class-room__stage${videosOpen ? " online-class-room__stage--videos-open" : ""}${showStudentWorkspaces ? ' online-class-room__stage--student-workspaces' : ''}`}>
+      <div className={`online-class-room__stage${videosOpen ? " online-class-room__stage--videos-open" : ""}${panelsOpen ? ' online-class-room__stage--panels-open' : ''}${showStudentWorkspaces ? ' online-class-room__stage--student-workspaces' : ''}`}>
           {/* Teacher-only answer PDF has its own column. It must not cover the shared
               canvas: the sibling board reflows to the remaining available width. */}
           {connection.host && answers.open && !kolin.open && (<>
@@ -1004,7 +1011,8 @@ function RoomBody({
             {/* The waiting room is host-only; the server rejects it for students
                 regardless of what is rendered here. */}
             {connection.host && <WaitingRoomPanel classId={classId} onPendingChange={setWaiting} />}
-            <ParticipantListPanel classId={classId} isHost={connection.host} currentUserId={currentUserId} />
+            <ParticipantListPanel classId={classId} isHost={connection.host} currentUserId={currentUserId} shareStatus={shareStatus}
+              onShareRequested={userId => setShareStatus(current => ({ ...current, [userId]: 'requested' }))} />
             <ChatPanel classId={classId} currentUserId={currentUserId} isHost={connection.host} />
           </aside>
         </div>
@@ -1014,6 +1022,7 @@ function RoomBody({
         </VideoDockDrawer>
       </div>
 
+      {!connection.host && <ScreenShareRequest classId={classId} currentUserId={currentUserId} hostUserId={hostUserId} />}
       <CaptionsPanel enabled={transcriptionState === 'ACTIVE'} />
       <StartAudio className="classroom-start-audio" label={language === 'DE'
         ? 'Tippen, um den Ton einzuschalten'

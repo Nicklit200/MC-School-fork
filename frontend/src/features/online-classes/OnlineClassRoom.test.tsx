@@ -85,6 +85,7 @@ vi.mock('../notebook-camera/NotebookCameraPanel', () => ({
   },
 }));
 vi.mock('./ChatPanel', () => ({ ChatPanel: () => null }));
+vi.mock('./ScreenShareRequest', () => ({ ScreenShareRequest: () => null }));
 vi.mock('./CaptionsPanel', () => ({ CaptionsPanel: () => null }));
 const recordingProps: Record<string, any>[] = [];
 vi.mock('./RecordingControls', () => ({
