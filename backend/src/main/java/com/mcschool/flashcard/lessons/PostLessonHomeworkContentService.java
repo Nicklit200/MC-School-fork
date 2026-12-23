@@ -273,7 +273,7 @@ public class PostLessonHomeworkContentService {
             // The author receives only the validated skills and operational settings,
             // not the unfiltered group transcript, plan, notes or worksheets.
             context.clear();
-            for(String key:List.of("preferredLanguage","grade","schoolType","homeworkPrompt","repairReason"))
+            for(String key:List.of("preferredLanguage","homeworkGermanOnly","grade","schoolType","homeworkPrompt","repairReason"))
                 if(evidence.get(key)!=null)context.put(key,evidence.get(key));
             context.put("confirmedSkills",skills);
             context.put("totalDays",totalDays);

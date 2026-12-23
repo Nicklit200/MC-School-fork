@@ -20,6 +20,11 @@ final class McpHomeworkDraftValidator {
 
     @SuppressWarnings("unchecked")
     static String normalize(ObjectMapper mapper, String source, int day, int totalDays, String targetName) throws Exception {
+        return normalize(mapper,source,day,totalDays,targetName,false);
+    }
+
+    @SuppressWarnings("unchecked")
+    static String normalize(ObjectMapper mapper, String source, int day, int totalDays, String targetName, boolean germanOnly) throws Exception {
         if (totalDays < 1 || totalDays > 7 || day > totalDays)
             throw new IllegalArgumentException("Homework series must have 1..7 days");
         // For shorter series, the last day is the independent German-only check.
@@ -50,6 +55,7 @@ final class McpHomeworkDraftValidator {
         if (!independent && day <= 4 && (blocks.isEmpty() || !(blocks.get(0) instanceof Map<?,?> first)
                 || !Set.of("callout","explanation","example","text").contains(String.valueOf(first.get("type")))))
             throw new IllegalArgumentException("Days 1..4 require a short explanation at the TOP of the page");
+        if (germanOnly) requireGerman(page);
         if (independent && containsCyrillic(page))
             throw new IllegalArgumentException("Days 5..7 must be fully in German, without Russian text");
         if (containsStudentIdentifier(page, targetName))
@@ -122,6 +128,16 @@ final class McpHomeworkDraftValidator {
             if (b.get("right") instanceof List<?> right) lines += countResponseAreas(right,depth+1);
         }
         return lines;
+    }
+
+    static void requireGerman(Object value) {
+        if (value instanceof String && containsCyrillic(value))
+            throw new IllegalArgumentException("HOMEWORK_GERMAN_REQUIRED");
+        if (value instanceof Map<?,?> map) {
+            if (map.get("language") instanceof String language && !language.equalsIgnoreCase("de"))
+                throw new IllegalArgumentException("HOMEWORK_GERMAN_REQUIRED");
+            map.values().forEach(McpHomeworkDraftValidator::requireGerman);
+        } else if (value instanceof List<?> list) list.forEach(McpHomeworkDraftValidator::requireGerman);
     }
 
     private static boolean containsCyrillic(Object value) {

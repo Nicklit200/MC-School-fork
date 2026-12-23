@@ -8,6 +8,30 @@ import tools.jackson.databind.ObjectMapper;
 class McpHomeworkDraftValidatorTest {
     private final ObjectMapper mapper=new ObjectMapper();
 
+    @Test void onlyMarkedRecipientGetsGermanFromDayOne() throws Exception {
+        Map<String,Object> ordinary=new HashMap<>(Map.of("preferredLanguage","RU",
+                "homeworkPrompt","Shared [HOMEWORK_DE_ALL] rule","learningNotes",""));
+        Map<String,Object> marked=new HashMap<>(ordinary);
+        marked.put("learningNotes","[HOMEWORK_DE_ALL]\nPersonal notes");
+        PostLessonHomeworkJobService.applyHomeworkLanguage(marked);
+        PostLessonHomeworkJobService.applyHomeworkLanguage(ordinary);
+        assertEquals("DE",marked.get("preferredLanguage"));
+        assertEquals(true,marked.get("homeworkGermanOnly"));
+        assertEquals("RU",ordinary.get("preferredLanguage"));
+        assertFalse(ordinary.containsKey("homeworkGermanOnly"));
+        for(int day=1;day<=7;day++){
+            String mixed=document(day,1,5,day<=4);
+            String german=mixed.replace("Умножай верх и низ на одно число (Zähler, Nenner).",
+                    "Multipliziere Zähler und Nenner mit derselben Zahl.");
+            McpHomeworkDraftValidator.normalize(mapper,german,day,7,"Pupil",true);
+            McpHomeworkDraftValidator.normalize(mapper,mixed,day,7,"Pupil",false);
+            int current=day;
+            assertEquals("HOMEWORK_GERMAN_REQUIRED",assertThrows(IllegalArgumentException.class,()->
+                McpHomeworkDraftValidator.normalize(mapper,mixed.replace("Berechne.","Вычисли."),current,7,"Pupil",true)).getMessage());
+        }
+        assertThrows(IllegalArgumentException.class,()->McpHomeworkDraftValidator.requireGerman(Map.of("language","ru")));
+    }
+
     private String document(int day,int tasks,int minutes,boolean hint) {
         List<Map<String,Object>> blocks=new ArrayList<>();
         if(hint)blocks.add(Map.of("type","callout","label","Merke","text","Умножай верх и низ на одно число (Zähler, Nenner)."));

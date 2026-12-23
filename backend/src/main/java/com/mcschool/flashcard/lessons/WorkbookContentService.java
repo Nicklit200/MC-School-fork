@@ -102,6 +102,7 @@ public class WorkbookContentService {
                     + " Its math uses old token arrays such as [\"3/8\",\"+\",\"2/8\"]; do NOT copy that slash notation into LaTeX:"
                     + " write {\"latex\":\"\\\\frac{3}{8}+\\\\frac{2}{8}\"} instead.\n" + sample;
         }
+        boolean germanOnly = homework != null && Boolean.TRUE.equals(context.get("homeworkGermanOnly"));
         if(homework!=null) {
             // Do not maintain an independent simplified homework generator.
             // Reuse the same mathematical author and full MCH3 visual blocks
@@ -110,7 +111,8 @@ public class WorkbookContentService {
                 .replace("teachingPrompt, workbookPrompt and Brand Guide",
                         "homeworkPrompt and Brand Guide")
                 .replace("Use German student-facing text.",
-                        "Use lesson-language rules from homeworkPrompt: Russian explanations only on days 1..4, German only on days 5..7.")
+                        germanOnly ? "All pupil text and diagram labels must be German on every day. Set visual language to de."
+                            : "Use lesson-language rules from homeworkPrompt: Russian explanations only on days 1..4, German only on days 5..7.")
                 .replace("Every page must have title, subtitle, blocks. Keep each A4 page comfortably within one page, 2-3 tasks maximum.",
                         "Use exactly ONE student A4 page for this day, ONE or TWO short independent tasks, under TEN minutes including reading.")
                 .replace("Keep student and teacher answers strictly separate.", "For homework return teacherPages: []; do not author teacher solutions. Keep exact answers only in internal qa.algebra.")
@@ -136,7 +138,7 @@ public class WorkbookContentService {
                 teacherPages and qa.algebra as the normal lesson-workbook author, but teacherPages MUST be [].
                 Student workbookPages must have exactly one page, with exactly 1..2
                 numbered independent tasks (1 if graph/geometry occupies the page).
-                For days 1..4 put a short Russian scaffold at the very top while
+                For days 1..4 put a short scaffold at the very top while
                 preserving familiar German mathematics terminology. For days 5..7
                 all visible student strings must be German with NO examples or hints.
                 Every numbered task needs at least six full-width handwriting lines
@@ -174,7 +176,7 @@ public class WorkbookContentService {
                 what was solved with or without teacher help. Do not invent certainty.
                 Preserve one-page A4 layout and mathematical QA. Never publish.
                 """;
-            instructions += homeworkExample(homework);
+            instructions += homeworkExample(homework, germanOnly);
         }
         Map<String,Object> schema = Map.of("type", "object", "properties", Map.of(
                 "lessonJson", Map.of("type", "string"), "lessonPlan", Map.of("type", "string"),
@@ -239,7 +241,7 @@ public class WorkbookContentService {
                 // mathematics or bypass the canonical homework validator.
                 String numbered=normalizeHomeworkQaNumbers(generated.lessonJson());
                 String checked=McpHomeworkDraftValidator.normalize(json,numbered,
-                        homework.day(),homework.totalDays(),homework.studentName());
+                        homework.day(),homework.totalDays(),homework.studentName(),germanOnly);
                 return new Content(checked,generated.lessonPlan(),generated.difficulties());
             } catch (Exception badContent) {
                 lastContentError = badContent;
@@ -263,12 +265,14 @@ public class WorkbookContentService {
     }
 
     /** Small mode-specific example; never provide a conflicting multi-page lesson example. */
-    private static String homeworkExample(HomeworkDay homework) {
+    private static String homeworkExample(HomeworkDay homework, boolean germanOnly) {
         boolean independent = homework.day() >= 5 || homework.day() == homework.totalDays();
-        String scaffold = independent ? "" :
+        String scaffold = independent ? "" : germanOnly ?
+                "{\"type\":\"callout\",\"label\":\"Merke\",\"text\":\"Addiere die Koeffizienten gleichartiger Terme.\"}," :
                 "{\"type\":\"callout\",\"label\":\"Merke\",\"text\":\"Сложи коэффициенты одинаковых слагаемых.\"},";
         return "\n" + (independent
                 ? "TODAY is an independent German-only check: no callout, explanation or example."
+                : germanOnly ? "TODAY requires a brief German scaffold as the first block."
                 : "TODAY requires a brief Russian scaffold as the first block.")
                 + "\nCanonical HOMEWORK lessonJson example (replace the exercise with the actual lesson topic, never copy it blindly):\n"
                 + """

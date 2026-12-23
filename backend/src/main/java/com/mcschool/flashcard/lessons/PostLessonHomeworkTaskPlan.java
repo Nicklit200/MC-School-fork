@@ -247,6 +247,9 @@ final class PostLessonHomeworkTaskPlan {
         boolean independent=day==totalDays||day>=5;
         String topic=text(content,"topic",88,true),subtitle=text(content,"subtitle",120,false);
         String hint=text(content,"hint",200,!independent);
+        if (Boolean.TRUE.equals(evidence.get("homeworkGermanOnly"))) {
+            McpHomeworkDraftValidator.requireGerman(List.of(topic, subtitle, hint));
+        }
         List<Map<String,Object>> blocks=new ArrayList<>(),checks=new ArrayList<>();
         List<String> sources=new ArrayList<>();
         if(!independent)blocks.add(Map.of("type","callout","label","Merke","text",hint));
@@ -255,6 +258,8 @@ final class PostLessonHomeworkTaskPlan {
             int n=i+1;
             String kind=text(task,"kind",20,true),title=text(task,"title",100,true);
             String description=text(task,"description",160,false);
+            if (Boolean.TRUE.equals(evidence.get("homeworkGermanOnly")))
+                McpHomeworkDraftValidator.requireGerman(List.of(title, description));
             String expression=text(task,"expression",200,false),variable=text(task,"variable",8,false);
             String source=sourceReference(task),status=text(task,"evidenceStatus",30,true);
             if(!Set.of("SOLVED_INDEPENDENT","SOLVED_WITH_HELP","STARTED","UNCLEAR").contains(status))

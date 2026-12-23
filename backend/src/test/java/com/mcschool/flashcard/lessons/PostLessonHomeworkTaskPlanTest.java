@@ -137,6 +137,26 @@ class PostLessonHomeworkTaskPlanTest {
         assertEquals(1,series(List.of(day(1,arithmetic))).size());
     }
 
+    @Test void germanOnlyHomeworkRejectsRussianHintsForTheSelectedStudent() throws Exception {
+        var germanDay=day(1,expression("2/3+5/6"));
+        var russianHintDay=new LinkedHashMap<>(germanDay);
+        russianHintDay.put("hint","Сначала приведи дроби к общему знаменателю.");
+        var germanEvidence=Map.<String,Object>of("preferredLanguage","DE","homeworkGermanOnly",true);
+
+        var rejected=PostLessonHomeworkTaskPlan.compilePartial(json,Map.of("days",List.of(russianHintDay)),
+                List.of(1),7,"",germanEvidence);
+        assertTrue(rejected.accepted().isEmpty());
+        assertEquals(Map.of(1,"HOMEWORK_GERMAN_REQUIRED"),rejected.rejected());
+
+        var german=PostLessonHomeworkTaskPlan.compilePartial(json,Map.of("days",List.of(germanDay)),
+                List.of(1),7,"",germanEvidence);
+        assertEquals(1,german.accepted().size());
+
+        var russian=PostLessonHomeworkTaskPlan.compilePartial(json,Map.of("days",List.of(russianHintDay)),
+                List.of(1),7,"",Map.of("preferredLanguage","RU"));
+        assertEquals(1,russian.accepted().size());
+    }
+
     @Test void visualDuplicateAcrossSeparateRequestsIsRejected() throws Exception {
         var graph=Map.of("type","graph","objective","zeros",
                 "series",List.of(Map.of("kind","quadratic","parameters",List.of(1,0,-4),"denominator",List.of())),
