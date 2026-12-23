@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 
@@ -1030,5 +1030,45 @@ test('a pupil sees the request to show the screen and can refuse', async ({ page
   await page.screenshot({ path: testInfo.outputPath('screen-share-request.png') });
   await dialog.getByRole('button', { name: 'Не сейчас' }).click();
   await expect(dialog).toHaveCount(0);
+  expect(state.errors).toEqual([]);
+});
+
+test('a pupil on a tablet shows the real lesson page, with ink while writing', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.addInitScript(() => { delete MediaDevices.prototype.getDisplayMedia; });
+  const state = await setup(page, 'student');
+  await page.evaluate(userId => window.kolinServerPacket({ v: 1, type: 'screen-share-request',
+    classId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', userId }), SOPHIA);
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Показать экран' }).click();
+  await expect(page.getByText('Учитель видит эту страницу')).toBeVisible();
+  // The note must not lie over the tools the teacher is explaining.
+  const note = await page.locator('.screen-share-request--active').boundingBox(), tools = await page.locator('.whiteboard__topline').first().boundingBox();
+  expect(note.y).toBeGreaterThan(tools.y + tools.height);
+  await page.evaluate(async () => {
+    const video = Object.assign(document.createElement('video'), { muted: true, srcObject: new MediaStream([window.kolinPublishedScreen]) });
+    window.teacherVideo = video; await video.play();
+  });
+  // Dark pixels of the received picture inside a part of the page.
+  const ink = box => page.evaluate(box => {
+    const video = window.teacherVideo, canvas = Object.assign(document.createElement('canvas'), { width: innerWidth, height: innerHeight });
+    const context = canvas.getContext('2d'); context.drawImage(video, 0, 0, innerWidth, innerHeight);
+    const data = context.getImageData(box.x, box.y, box.width, box.height).data;
+    let dark = 0; for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] < 500) dark++;
+    return dark;
+  }, box);
+  const sheet = await page.locator('.whiteboard__page:visible').first().boundingBox();
+  const area = { x: Math.round(sheet.x + 100), y: Math.round(sheet.y + 150), width: 230, height: 120 };
+  expect(await ink(area)).toBe(0);
+  await page.mouse.move(area.x + 20, area.y + 60);
+  await page.mouse.down();
+  for (let i = 0; i < 20; i++) await page.mouse.move(area.x + 20 + i * 10, area.y + 60 + Math.sin(i) * 35);
+  await expect.poll(() => ink(area), { timeout: 3000 }).toBeGreaterThan(100);
+  const picture = await page.evaluate(() => { const v = window.teacherVideo, c = Object.assign(document.createElement('canvas'), { width: v.videoWidth, height: v.videoHeight });
+    c.getContext('2d').drawImage(v, 0, 0); return c.toDataURL('image/png').split(',')[1]; });
+  await writeFile(testInfo.outputPath('teacher-sees-tablet.png'), Buffer.from(picture, 'base64'));
+  await page.screenshot({ path: testInfo.outputPath('pupil-tablet.png') });
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Остановить' }).click();
+  await expect(page.getByText('Учитель видит эту страницу')).toHaveCount(0);
   expect(state.errors).toEqual([]);
 });

@@ -12,6 +12,12 @@ export function LiveKitRoom({ children, token, className }: PropsWithChildren<{ 
     result.localParticipant.identity = token.replace(/^fixture:/, '') + '|test';
     result.localParticipant.name = 'Учитель';
     result.localParticipant.publishData = async () => {};
+    // What the teacher would receive as this participant's screen.
+    result.localParticipant.publishTrack = async track => {
+      Object.assign(window, { kolinPublishedScreen: track });
+      return { trackName: 'fixture' } as never;
+    };
+    result.localParticipant.unpublishTrack = async () => undefined;
     result.state = ConnectionState.Connected;
     for (const [id, name] of [
       ['11111111-1111-4111-8111-111111111111', 'София'],

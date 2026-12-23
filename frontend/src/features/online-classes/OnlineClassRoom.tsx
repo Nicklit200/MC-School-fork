@@ -18,11 +18,10 @@ import {
   StartAudio,
   useConnectionState,
   useRoomContext,
-  useTracks,
 } from '@livekit/components-react';
 import { LESSON_CONTROL_LABELS, LessonControlBar } from './LessonControlBar';
 import '@livekit/components-styles';
-import { ConnectionState, Track, type DisconnectReason } from 'livekit-client';
+import { ConnectionState, type DisconnectReason } from 'livekit-client';
 import { useI18n } from '../../i18n/I18nContext';
 import type { ClassFeatureState, OnlineClassConnection } from '../../api/onlineClasses';
 import { ChatPanel } from './ChatPanel';
@@ -69,6 +68,7 @@ import { useClassAudioFocus } from './useClassAudioFocus';
 import { useClassEvents } from './useClassEvents';
 import { DOCUMENT_TOPIC, documentEvent, SHARE_REPLY_TOPIC, VIEW_TOPIC } from './events';
 import { ScreenShareRequest } from './ScreenShareRequest';
+import { useSharedScreens } from './sharedScreens';
 import type { TranslationKey } from '../../i18n/translations';
 
 /** Report only a fixed diagnostic category, never raw LiveKit errors or signed media URLs. */
@@ -93,25 +93,14 @@ const WhiteboardPanel = lazy(() =>
  * The shared screen, when someone is presenting. Cameras are not drawn here:
  * they live in the permanent column on the right.
  */
-function ScreenShareView() {
-  const tracks = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }], {
-    onlySubscribed: false,
-  });
-  const share = tracks[0];
+function ScreenShareView({ isHost }: { isHost: boolean }) {
+  const share = useSharedScreens(isHost)[0];
   if (!share) return null;
   return (
     <FocusLayoutContainer>
       <FocusLayout trackRef={share} />
     </FocusLayoutContainer>
   );
-}
-
-/** True while anyone is sharing their screen. */
-function useScreenShareActive(): boolean {
-  const tracks = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }], {
-    onlySubscribed: false,
-  });
-  return tracks.length > 0;
 }
 
 function statusKeyFor(state: ConnectionState): TranslationKey {
@@ -429,7 +418,7 @@ function RoomBody({
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
   }, [notebookSettingsOpen, closeNotebookSettings]);
-  const sharing = useScreenShareActive();
+  const sharing = useSharedScreens(connection.host).length > 0;
   const wasSharing = useRef(false);
   const audioFocus = useClassAudioFocus(classId, hostUserId, connection.host);
   useEffect(() => {
@@ -964,7 +953,7 @@ function RoomBody({
           />}
           {showScreen && (
             <div className="online-class-room__screen">
-              <ScreenShareView />
+              <ScreenShareView isHost={connection.host} />
             </div>
           )}
 

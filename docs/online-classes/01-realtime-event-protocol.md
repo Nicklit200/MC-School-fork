@@ -84,8 +84,11 @@ room and in the browser's picker.
 ### `mc.class.share-reply.v1`
 
 `{ "v": 1, "type": "share-reply", "classId", "id", "at", "status" }`, from the
-pupil to the teacher: `accepted`, `declined`, `unsupported` (tablets and phones
-have no screen capture in the browser) or `failed`. A status line only.
+pupil to the teacher: `accepted`, `photos`, `stopped`, `declined`,
+`unsupported` or `failed`. Tablets and phones have no screen capture in the
+browser: with `photos` the lesson page draws itself into a canvas about once
+a second and publishes that as the screen share track `mc-help-screen`, which
+only the teacher's client shows. A status line only.
 
 ### `mc.class.chat.v1` (P4)
 

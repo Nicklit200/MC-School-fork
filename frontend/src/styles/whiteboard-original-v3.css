@@ -515,3 +515,6 @@ body > .board-toolbar__color-popover[role='dialog'] input { width:32px; height:2
 .screen-share-request button.screen-share-request__accept { background:#0071e3; color:#fff; }
 .screen-share-request button:disabled { opacity:.6; cursor:default; }
 .participants__share-status { flex-basis:100%; font-size:12px; opacity:.75; }
+/* Below the page, clear of the tools the pupil is being helped with. */
+.screen-share-request--active { top:auto; bottom:calc(var(--classroom-dock-height,64px) + 12px); display:flex; align-items:center; gap:12px; width:max-content; max-width:calc(100% - 24px); padding:6px 6px 6px 16px; border-radius:26px; font-size:14px; }
+.screen-share-request--active button { flex:none; }

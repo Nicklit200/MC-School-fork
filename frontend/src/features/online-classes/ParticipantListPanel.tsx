@@ -158,9 +158,9 @@ export function ParticipantListPanel({
                   >
                     {t(ownerDisconnectOnly ? 'onlineClass.disconnectParticipant' : 'onlineClass.removeParticipant')}
                   </button>
-                  {shareStatus?.[participant.userId] && shareStatus[participant.userId] !== 'accepted' && (
+                  {shareStatus?.[participant.userId] && !['accepted', 'stopped'].includes(shareStatus[participant.userId]) && (
                     <span role="status" className="participants__share-status">
-                      {t(`onlineClass.shareStatus.${shareStatus[participant.userId] as Exclude<ShareRequestStatus, 'accepted'>}`)}
+                      {t(`onlineClass.shareStatus.${shareStatus[participant.userId] as Exclude<ShareRequestStatus, 'accepted' | 'stopped'>}`)}
                     </span>
                   )}
                 </>

@@ -179,7 +179,7 @@ export interface StrokeEvent extends BaseEvent {
   revision?: number;
 }
 
-export const SHARE_REPLIES = ['accepted', 'declined', 'unsupported', 'failed'] as const;
+export const SHARE_REPLIES = ['accepted', 'photos', 'stopped', 'declined', 'unsupported', 'failed'] as const;
 export type ShareReply = (typeof SHARE_REPLIES)[number];
 
 /** Only a status line for the teacher; it grants and changes nothing. */
