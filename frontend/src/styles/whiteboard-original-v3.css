@@ -482,3 +482,39 @@ body > .board-toolbar__color-popover[role='dialog'] input { width:32px; height:2
   background: #ffb47c;
   white-space: normal;
 }
+
+/* "Chat and participants" and the cameras are open together: cameras docked on
+   the right move beside the panel instead of covering it. Kolyn has its own offset. */
+.online-class-room--original-v3 .online-class-room__stage { --class-panels-width:340px; }
+.online-class-room.online-class-room--original-v3 .online-class-room__stage.online-class-room__stage--panels-open:not(:has(> .kolin-panel)) > .online-class-room__videos-drawer.is-open[data-dock$='right'] {
+  right:calc(var(--class-panels-width) + 12px);
+  max-width:min(50%,calc(100% - var(--class-panels-width) - 24px));
+}
+/* The dark room puts Kolyn in a column of its own, right of this panel. */
+.online-class-room.online-class-room--original-v3:not(.online-class-room--light) .online-class-room__stage.online-class-room__stage--panels-open:has(> .kolin-panel) > .online-class-room__videos-drawer.is-open[data-dock$='right'] {
+  right:calc(var(--answers-panel-width,360px) + var(--class-panels-width) + 24px);
+}
+@media (pointer:coarse) and (max-height:500px) {
+  .online-class-room--original-v3 .online-class-room__stage { --class-panels-width:420px; }
+}
+/* On a phone the panel takes the whole width: cameras come back when it closes. */
+@media (max-width:600px) {
+  .online-class-room.online-class-room--original-v3 .online-class-room__stage.online-class-room__stage--panels-open > .online-class-room__videos-drawer.is-open { visibility:hidden; }
+}
+
+/* The teacher asks a pupil to show their screen. */
+.screen-share-request {
+  position:absolute; z-index:60; left:50%; top:calc(var(--classroom-header-height,64px) + 16px); transform:translateX(-50%);
+  box-sizing:border-box; width:min(400px,calc(100% - 24px)); padding:18px; border-radius:20px;
+  background:#fff; color:#1d1d1f; box-shadow:0 0 0 .5px rgba(0,0,0,.10),0 12px 40px rgba(0,0,0,.24);
+}
+.screen-share-request strong { font-size:17px; }
+.screen-share-request p { margin:8px 0 14px; font-size:14px; line-height:1.45; color:#48484a; }
+.screen-share-request__actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+.screen-share-request button { min-height:44px; padding:0 16px; border:0; border-radius:12px; background:#f2f2f7; color:#1d1d1f; font:inherit; font-size:15px; cursor:pointer; }
+.screen-share-request button.screen-share-request__accept { background:#0071e3; color:#fff; }
+.screen-share-request button:disabled { opacity:.6; cursor:default; }
+.participants__share-status { flex-basis:100%; font-size:12px; opacity:.75; }
+/* Below the page, clear of the tools the pupil is being helped with. */
+.screen-share-request--active { top:auto; bottom:calc(var(--classroom-dock-height,64px) + 12px); display:flex; align-items:center; gap:12px; width:max-content; max-width:calc(100% - 24px); padding:6px 6px 6px 16px; border-radius:26px; font-size:14px; }
+.screen-share-request--active button { flex:none; }

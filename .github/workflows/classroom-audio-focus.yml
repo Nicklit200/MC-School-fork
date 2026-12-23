@@ -45,6 +45,8 @@ jobs:
       - name: Start isolated local SFU
         run: docker run -d --rm --name audio-focus-sfu --network host -v "$PWD/e2e/livekit-audio.yaml:/etc/livekit-audio.yaml:ro" livekit/livekit-server:v1.13.11 --dev --config /etc/livekit-audio.yaml --node-ip 127.0.0.1
       - run: npx playwright test --config=playwright.audio-focus.config.mjs
+      # A tablet pupil shows the lesson page to the teacher through the same SFU.
+      - run: npx playwright test --config=playwright.page-photos.config.mjs
       # Real-SFU evidence: two-way audio across resume/full reconnect. The control
       # runs must pass; the runs that repeat room.connect() document the old defect.
       - run: npx playwright test --config=playwright.reconnect-race.config.mjs

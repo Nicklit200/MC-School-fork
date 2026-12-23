@@ -38,6 +38,9 @@ public class OnlineClassHostControlService {
     private final LiveClassMediaProvider mediaProvider;
     private final Clock clock;
     private final NotebookCameraService notebookCameras;
+    /** Teachers who may ask a pupil for their screen; for now only the school owner. */
+    @org.springframework.beans.factory.annotation.Value("${CLASS_SCREEN_REQUEST_TEACHER_IDS:14e3c7c1-1fc8-41bd-858a-6c20efdd957a}")
+    private java.util.Set<UUID> screenRequestTeachers = java.util.Set.of();
 
     public OnlineClassHostControlService(OnlineClassRepository classRepository,
                                          OnlineClassParticipantRepository participantRepository,
@@ -126,6 +129,43 @@ public class OnlineClassHostControlService {
 
         String payload = "{\"type\":\"unmute-request\",\"classId\":\"" + classId
                 + "\",\"userId\":\"" + userId + "\",\"version\":1}";
+        mediaProvider.sendControlPacket(onlineClass.getRoomName(), CONTROL_TOPIC,
+                payload.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Asks one pupil to show their screen, so the teacher can help with the interface.
+     *
+     * <p>Only the connected pupil receives the right to publish a screen, and only
+     * for this connection: the class setting is unchanged, so nobody else may share
+     * and a new token starts without it. The pupil still decides, both here and in
+     * the browser's own screen picker.
+     */
+    @Transactional(readOnly = true)
+    public void requestScreenShare(AuthenticatedUser caller, UUID classId, UUID userId) {
+        OnlineClass onlineClass = accessService.requireHost(caller, classId);
+        if (!screenRequestTeachers.contains(caller.id())) {
+            throw new ResourceNotFoundException("Screen requests are not available");
+        }
+        OnlineClassParticipant participant = requireParticipant(classId, userId);
+        requireNotSelf(caller, userId, "request a screen from");
+        if (!participant.isAdmitted()) {
+            throw new ConflictException("The participant is not in this class");
+        }
+
+        List<String> identities = mediaProvider.listParticipantIdentities(onlineClass.getRoomName()).stream()
+                .filter(identity -> ParticipantIdentity.userId(identity).map(userId::equals).orElse(false))
+                .toList();
+        if (identities.isEmpty()) {
+            throw new ConflictException("The participant is not connected");
+        }
+        MediaGrant grant = new MediaGrant(participant.isCameraEnabled(), participant.isMicrophoneEnabled(),
+                true, true, true);
+        identities.forEach(identity ->
+                mediaProvider.updatePublishPermissions(onlineClass.getRoomName(), identity, grant));
+
+        String payload = "{\"type\":\"screen-share-request\",\"classId\":\"" + classId
+                + "\",\"userId\":\"" + userId + "\",\"v\":1}";
         mediaProvider.sendControlPacket(onlineClass.getRoomName(), CONTROL_TOPIC,
                 payload.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }

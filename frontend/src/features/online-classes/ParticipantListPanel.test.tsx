@@ -16,6 +16,7 @@ vi.mock('../../api/onlineClasses', async () => {
       listParticipants: vi.fn(),
       muteParticipant: vi.fn(),
       requestUnmute: vi.fn(),
+      requestScreenShare: vi.fn(),
       removeParticipant: vi.fn(),
       muteAllStudents: vi.fn(),
       listJoinRequests: vi.fn(),
@@ -68,6 +69,37 @@ describe('ParticipantListPanel', () => {
     api.requestUnmute.mockResolvedValue(undefined);
     api.removeParticipant.mockResolvedValue(student);
     api.muteAllStudents.mockResolvedValue([student]);
+  });
+
+  it('asks one pupil to show the screen and shows how it ended', async () => {
+    const user = userEvent.setup(), asked = vi.fn();
+    api.requestScreenShare.mockResolvedValue(undefined);
+    const view = (status?: 'requested' | 'unsupported') => <I18nProvider>
+      <ParticipantListPanel classId="class-1" isHost currentUserId={OWNER_ID} onShareRequested={asked}
+        shareStatus={status ? { 'student-1': status } : {}} />
+    </I18nProvider>;
+    const { rerender } = render(view());
+    const buttons = await screen.findAllByRole('button', { name: /Попросить показать экран/ });
+    expect(buttons).toHaveLength(1);
+    await user.click(buttons[0]);
+    await waitFor(() => expect(asked).toHaveBeenCalledWith('student-1'));
+    expect(api.requestScreenShare).toHaveBeenCalledWith('class-1', 'student-1');
+    rerender(view('unsupported'));
+    expect(screen.getByRole('status')).toHaveTextContent('нужен компьютер');
+  });
+
+  it('offers the screen request to the school owner only', async () => {
+    renderRoster(true);
+    await screen.findByText('Student');
+    expect(screen.queryByRole('button', { name: /Попросить показать экран/ })).toBeNull();
+  });
+
+  it('tells the teacher when the request could not be sent', async () => {
+    const user = userEvent.setup();
+    api.requestScreenShare.mockRejectedValue(new Error('offline'));
+    render(<I18nProvider><ParticipantListPanel classId="class-1" isHost currentUserId={OWNER_ID} /></I18nProvider>);
+    await user.click(await screen.findByRole('button', { name: /Попросить показать экран/ }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
   it('shows the roster to everyone', async () => {

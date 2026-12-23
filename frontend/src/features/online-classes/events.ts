@@ -25,6 +25,9 @@ export const DOCUMENT_TOPIC = 'mc.class.document.v1';
 /** A durable page was opened; peers re-read their authorized page metadata. */
 export const BOARD_PAGES_TOPIC = 'mc.class.pages.v1';
 
+/** A pupil's answer to the teacher's request to show their screen. */
+export const SHARE_REPLY_TOPIC = 'mc.class.share-reply.v1';
+
 /** Hard cap per packet; annotation batches are chunked below this. */
 export const MAX_PACKET_BYTES = 8192;
 
@@ -176,13 +179,22 @@ export interface StrokeEvent extends BaseEvent {
   revision?: number;
 }
 
+export const SHARE_REPLIES = ['accepted', 'photos', 'stopped', 'declined', 'unsupported', 'failed'] as const;
+export type ShareReply = (typeof SHARE_REPLIES)[number];
+
+/** Only a status line for the teacher; it grants and changes nothing. */
+export interface ShareReplyEvent extends BaseEvent {
+  type: 'share-reply';
+  status: ShareReply;
+}
+
 /** Server-authored. Clients render these but never send them. */
 export interface ControlEvent {
   v: 1;
-  type: 'unmute-request';
+  type: 'unmute-request' | 'screen-share-request';
   classId: string;
   userId: string;
-  version: number;
+  version?: number;
 }
 
 export type ClassEvent =
@@ -195,6 +207,7 @@ export type ClassEvent =
   | ViewEvent
   | StudentViewEvent
   | AnnotationEvent
+  | ShareReplyEvent
   | StrokeEvent;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -264,6 +277,8 @@ export function parseClassEvent(raw: Uint8Array, classId: string): ClassEvent | 
     }
     case 'document':
       return isInt(parsed.version, 1, Number.MAX_SAFE_INTEGER) ? (parsed as unknown as DocumentEvent) : null;
+    case 'share-reply':
+      return SHARE_REPLIES.includes(parsed.status as ShareReply) ? (parsed as unknown as ShareReplyEvent) : null;
     case 'hand':
       return typeof parsed.raised === 'boolean' ? (parsed as unknown as HandEvent) : null;
     case 'reaction':
@@ -382,7 +397,7 @@ export function parseControlEvent(raw: Uint8Array, classId: string): ControlEven
     return null;
   }
   if (!isRecord(parsed) || parsed.v !== 1 || parsed.classId !== classId) return null;
-  if (parsed.type !== 'unmute-request' || typeof parsed.userId !== 'string') return null;
+  if ((parsed.type !== 'unmute-request' && parsed.type !== 'screen-share-request') || typeof parsed.userId !== 'string') return null;
   return parsed as unknown as ControlEvent;
 }
 
@@ -402,6 +417,10 @@ export function documentEvent(classId: string, version: number): DocumentEvent {
 
 export function boardPagesEvent(classId: string, targetType: BoardPagesEvent['targetType'], targetId: string): BoardPagesEvent {
   return { v: 1, type: 'pages', classId, id: newId(), at: Date.now(), targetType, targetId };
+}
+
+export function shareReplyEvent(classId: string, status: ShareReply): ShareReplyEvent {
+  return { v: 1, type: 'share-reply', classId, id: newId(), at: Date.now(), status };
 }
 
 export function handEvent(classId: string, raised: boolean): HandEvent {

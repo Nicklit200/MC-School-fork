@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { onlineClassesApi, type ClassParticipant } from '../../api/onlineClasses';
 import { useI18n } from '../../i18n/I18nContext';
+import type { ShareReply } from './events';
+import { SCREEN_HELP_OWNER_ID } from './sharedScreens';
+
+/** How far a request to show the screen has got, per pupil. */
+export type ShareRequestStatus = 'requested' | ShareReply;
 
 // Owner-only pilot: do not change the released roster for other teachers.
 const DISCONNECT_ONLY_OWNER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
@@ -17,12 +22,16 @@ export function ParticipantListPanel({
   isHost,
   currentUserId,
   raisedHands,
+  shareStatus,
+  onShareRequested,
   pollIntervalMs = 5000,
 }: {
   classId: string;
   isHost: boolean;
   currentUserId?: string;
   raisedHands?: ReadonlySet<string>;
+  shareStatus?: Readonly<Record<string, ShareRequestStatus>>;
+  onShareRequested?: (userId: string) => void;
   pollIntervalMs?: number;
 }) {
   const { t } = useI18n();
@@ -45,14 +54,14 @@ export function ParticipantListPanel({
     return () => window.clearInterval(timer);
   }, [refresh, pollIntervalMs]);
 
-  const act = async (userId: string, action: () => Promise<unknown>) => {
+  const act = async (userId: string, action: () => Promise<unknown>, reportFailure = ownerDisconnectOnly) => {
     if (busyId) return;
     setBusyId(userId);
     setActionFailed(false);
     try {
       await action();
     } catch (error) {
-      if (!ownerDisconnectOnly) throw error;
+      if (!reportFailure) throw error;
       setActionFailed(true);
     } finally {
       setBusyId(null);
@@ -64,7 +73,7 @@ export function ParticipantListPanel({
     <section className="participants" aria-labelledby="participants-title">
       <h3 id="participants-title">{t('onlineClass.participants')}</h3>
 
-      {ownerDisconnectOnly && actionFailed && <p role="alert">{t('onlineClass.participantActionFailed')}</p>}
+      {actionFailed && <p role="alert">{t('onlineClass.participantActionFailed')}</p>}
       <ul>
         {participants
           .filter((participant) => participant.admissionState !== 'REMOVED')
@@ -122,6 +131,21 @@ export function ParticipantListPanel({
                     </>
                   )}
 
+                  {/* A request too: the pupil accepts it and picks the screen. */}
+                  {currentUserId === SCREEN_HELP_OWNER_ID && <button
+                    type="button"
+                    onClick={() =>
+                      void act(participant.userId, async () => {
+                        await onlineClassesApi.requestScreenShare(classId, participant.userId);
+                        onShareRequested?.(participant.userId);
+                      }, true)
+                    }
+                    disabled={busyId !== null}
+                    aria-label={`${t('onlineClass.askScreenShare')} ${participant.displayName}`}
+                  >
+                    {t('onlineClass.askScreenShare')}
+                  </button>}
+
                   <button
                     type="button"
                     onClick={() =>
@@ -135,6 +159,11 @@ export function ParticipantListPanel({
                   >
                     {t(ownerDisconnectOnly ? 'onlineClass.disconnectParticipant' : 'onlineClass.removeParticipant')}
                   </button>
+                  {shareStatus?.[participant.userId] && !['accepted', 'stopped'].includes(shareStatus[participant.userId]) && (
+                    <span role="status" className="participants__share-status">
+                      {t(`onlineClass.shareStatus.${shareStatus[participant.userId] as Exclude<ShareRequestStatus, 'accepted' | 'stopped'>}`)}
+                    </span>
+                  )}
                 </>
               )}
             </li>

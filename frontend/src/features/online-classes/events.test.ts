@@ -139,5 +139,13 @@ describe('class event protocol', () => {
 
     expect(parseControlEvent(control, CLASS_ID)).toMatchObject({ type: 'unmute-request' });
     expect(parseControlEvent(control, OTHER_CLASS)).toBeNull();
+    expect(parseControlEvent(pack({ v: 1, type: 'screen-share-request', classId: CLASS_ID, userId: 'user-1' }), CLASS_ID))
+      .toMatchObject({ type: 'screen-share-request' });
+  });
+
+  it('accepts only known screen share replies', () => {
+    const base = { v: 1, type: 'share-reply', classId: CLASS_ID, id: 'x', at: 1 };
+    expect(parseClassEvent(pack({ ...base, status: 'declined' }), CLASS_ID)).toMatchObject({ status: 'declined' });
+    expect(parseClassEvent(pack({ ...base, status: '<b>' }), CLASS_ID)).toBeNull();
   });
 });

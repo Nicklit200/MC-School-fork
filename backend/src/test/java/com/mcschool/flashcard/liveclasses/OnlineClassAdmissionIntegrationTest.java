@@ -362,6 +362,72 @@ class OnlineClassAdmissionIntegrationTest extends AbstractIntegrationTest {
                 org.mockito.ArgumentMatchers.any(byte[].class));
     }
 
+    private void allowScreenRequests(java.util.Set<UUID> teachers) {
+        // Typed as Object: the generic result would otherwise pick setField(Class, ...).
+        Object target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(hostControlService);
+        org.springframework.test.util.ReflectionTestUtils.setField(target, "screenRequestTeachers", teachers);
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void screenRequestsForTheOwnerOnlyAgain() {
+        allowScreenRequests(java.util.Set.of(UUID.fromString("14e3c7c1-1fc8-41bd-858a-6c20efdd957a")));
+    }
+
+    @Test
+    void otherTeachersCannotAskForAScreen() {
+        onlineClass.setWaitingRoomEnabled(false);
+        classRepository.save(onlineClass);
+        admissionService.knock(studentPrincipal, onlineClass.getId());
+
+        // The configured default: this teacher hosts the class but is not the school owner.
+        assertThatThrownBy(() -> hostControlService.requestScreenShare(
+                teacherPrincipal, onlineClass.getId(), student.getId())).isInstanceOf(ResourceNotFoundException.class);
+        org.mockito.Mockito.verify(mediaProvider, org.mockito.Mockito.never()).updatePublishPermissions(
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.verify(mediaProvider, org.mockito.Mockito.never()).sendControlPacket(
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void askingForAScreenLetsOnlyThatConnectionShareAndTellsThePupil() {
+        allowScreenRequests(java.util.Set.of(teacher.getId()));
+        onlineClass.setWaitingRoomEnabled(false);
+        classRepository.save(onlineClass);
+        admissionService.knock(studentPrincipal, onlineClass.getId());
+
+        hostControlService.requestScreenShare(teacherPrincipal, onlineClass.getId(), student.getId());
+
+        var order = org.mockito.Mockito.inOrder(mediaProvider);
+        order.verify(mediaProvider).updatePublishPermissions(onlineClass.getRoomName(),
+                ParticipantIdentity.of(student.getId(), "tab-1"),
+                new com.mcschool.flashcard.liveclasses.provider.MediaGrant(true, true, true, true, true));
+        var payload = org.mockito.ArgumentCaptor.forClass(byte[].class);
+        order.verify(mediaProvider).sendControlPacket(org.mockito.ArgumentMatchers.eq(onlineClass.getRoomName()),
+                org.mockito.ArgumentMatchers.eq("mc.class.control.v1"), payload.capture());
+        assertThat(new String(payload.getValue(), java.nio.charset.StandardCharsets.UTF_8))
+                .contains("\"type\":\"screen-share-request\"", "\"v\":1", student.getId().toString());
+        // The rest of the class still may not share.
+        assertThat(classRepository.findById(onlineClass.getId()).orElseThrow().isStudentScreenShareEnabled()).isFalse();
+    }
+
+    @Test
+    void askingForAScreenNeedsTheTeacherAndAConnectedPupil() {
+        allowScreenRequests(java.util.Set.of(teacher.getId()));
+        onlineClass.setWaitingRoomEnabled(false);
+        classRepository.save(onlineClass);
+        admissionService.knock(studentPrincipal, onlineClass.getId());
+
+        assertThatThrownBy(() -> hostControlService.requestScreenShare(
+                studentPrincipal, onlineClass.getId(), student.getId())).isInstanceOf(RuntimeException.class);
+
+        when(mediaProvider.listParticipantIdentities(anyString()))
+                .thenReturn(List.of(ParticipantIdentity.of(teacher.getId(), "teacher-tab")));
+        assertThatThrownBy(() -> hostControlService.requestScreenShare(
+                teacherPrincipal, onlineClass.getId(), student.getId())).isInstanceOf(ConflictException.class);
+        org.mockito.Mockito.verify(mediaProvider, org.mockito.Mockito.never()).updatePublishPermissions(
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
     @Test
     void knockingOnAClassThatIsNotOpenIsRejected() {
         OnlineClass scheduled = classRepository.save(OnlineClass.forStudent(teacher, "event-2",
