@@ -363,9 +363,9 @@ class OnlineClassAdmissionIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void allowScreenRequests(java.util.Set<UUID> teachers) {
-        org.springframework.test.util.ReflectionTestUtils.setField(
-                org.springframework.test.util.AopTestUtils.getUltimateTargetObject(hostControlService),
-                "screenRequestTeachers", teachers);
+        // Typed as Object: the generic result would otherwise pick setField(Class, ...).
+        Object target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(hostControlService);
+        org.springframework.test.util.ReflectionTestUtils.setField(target, "screenRequestTeachers", teachers);
     }
 
     @org.junit.jupiter.api.AfterEach
