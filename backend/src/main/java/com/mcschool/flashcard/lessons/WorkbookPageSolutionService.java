@@ -128,6 +128,40 @@ public class WorkbookPageSolutionService {
                 .orElseThrow(() -> new IllegalStateException("Common workbook missing after append")), validate(kept));
     }
 
+    /**
+     * A workbook was uploaded again. Pages at the front that look exactly the same as before keep
+     * their notes, so "the same workbook plus new tasks" loses nothing. From the first changed page
+     * on, the tasks differ and old notes would be wrong. Same transaction, after the new PDF is stored.
+     */
+    public void keepAfterUpload(UUID teacherId, String eventId, UUID studentId, byte[] oldPdf, byte[] newPdf,
+                                List<PageSolution> before) {
+        if (oldPdf == null || !enabledFor(teacherId) || before == null || before.isEmpty()) return;
+        int lastNoted = before.stream().mapToInt(PageSolution::pageNumber).max().orElse(0);
+        keepAfterAppend(teacherId, eventId, studentId, unchangedFrontPages(oldPdf, newPdf, lastNoted), before);
+    }
+
+    /** Compares rendered pages: fractions are drawings, so page text alone would call different tasks equal. */
+    static int unchangedFrontPages(byte[] oldPdf, byte[] newPdf, int limit) {
+        if (java.util.Arrays.equals(oldPdf, newPdf)) return limit;
+        int same = 0;
+        try (var old = org.apache.pdfbox.Loader.loadPDF(oldPdf); var next = org.apache.pdfbox.Loader.loadPDF(newPdf)) {
+            var oldPages = new org.apache.pdfbox.rendering.PDFRenderer(old);
+            var newPages = new org.apache.pdfbox.rendering.PDFRenderer(next);
+            int pages = Math.min(limit, Math.min(old.getNumberOfPages(), next.getNumberOfPages()));
+            while (same < pages && sameImage(oldPages.renderImage(same), newPages.renderImage(same))) same++;
+        } catch (java.io.IOException | RuntimeException ex) {
+            // Unreadable for the comparison: keep only what was proven equal, the upload itself goes on.
+            return same;
+        }
+        return same;
+    }
+
+    private static boolean sameImage(java.awt.image.BufferedImage a, java.awt.image.BufferedImage b) {
+        int width = a.getWidth(), height = a.getHeight();
+        return width == b.getWidth() && height == b.getHeight() && java.util.Arrays.equals(
+                a.getRGB(0, 0, width, height, null, 0, width), b.getRGB(0, 0, width, height, null, 0, width));
+    }
+
     private void write(UUID teacherId, String eventId, Source source, List<PageSolution> pages) {
         // Rows of an older upload can never show again; drop them. Same-upload pages are upserted.
         db.update("""

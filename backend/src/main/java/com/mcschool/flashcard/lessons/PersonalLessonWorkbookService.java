@@ -35,6 +35,18 @@ public class PersonalLessonWorkbookService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setEvents(org.springframework.context.ApplicationEventPublisher events) { this.events = events; }
 
+    /** Lazy: the solutions service itself depends on the workbook services. */
+    private org.springframework.beans.factory.ObjectProvider<WorkbookPageSolutionService> pageSolutions;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setPageSolutions(org.springframework.beans.factory.ObjectProvider<WorkbookPageSolutionService> pageSolutions) {
+        this.pageSolutions = pageSolutions;
+    }
+
+    private WorkbookPageSolutionService solutions() {
+        return pageSolutions == null ? null : pageSolutions.getIfAvailable();
+    }
+
     private void attached(java.util.UUID teacherId, String eventId, java.util.UUID studentId) {
         if (events != null) events.publishEvent(new WorkbookAutoSolutionService.WorkbookAttached(teacherId, eventId, studentId));
     }
@@ -142,9 +154,14 @@ public class PersonalLessonWorkbookService {
         }
         boolean shortened = workbook.getWorkbookPdf() != null
                 && LessonPdfUpload.pageCount(workbook.getWorkbookPdf()) > newPageCount;
+        byte[] previousPdf = workbook.getWorkbookPdf();
+        var solutions = previousPdf == null ? null : solutions();
+        // Read before the version changes: the notes belong to one version of the workbook.
+        var notes = solutions == null ? null : solutions.forLesson(teacher.id(), eventId, studentId);
         workbook.attach(storedFilename, pdf);
         try {
             PersonalLessonWorkbook saved = repository.saveAndFlush(workbook);
+            if (solutions != null) solutions.keepAfterUpload(teacher.id(), eventId, studentId, previousPdf, pdf, notes);
             attached(teacher.id(), eventId, studentId);
             if (shortened) repository.trimEmptyAnnotationTail(teacher.id(), eventId,
                     PersonalBoard.workbookTargetIdFor(studentId), newPageCount);

@@ -29,6 +29,18 @@ public class LessonPreparationService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setEvents(org.springframework.context.ApplicationEventPublisher events) { this.events = events; }
 
+    /** Lazy: the solutions service itself depends on the workbook services. */
+    private org.springframework.beans.factory.ObjectProvider<WorkbookPageSolutionService> pageSolutions;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setPageSolutions(org.springframework.beans.factory.ObjectProvider<WorkbookPageSolutionService> pageSolutions) {
+        this.pageSolutions = pageSolutions;
+    }
+
+    private WorkbookPageSolutionService solutions() {
+        return pageSolutions == null ? null : pageSolutions.getIfAvailable();
+    }
+
     private void attached(java.util.UUID teacherId, String eventId, java.util.UUID studentId) {
         if (events != null) events.publishEvent(new WorkbookAutoSolutionService.WorkbookAttached(teacherId, eventId, studentId));
     }
@@ -103,10 +115,9 @@ public class LessonPreparationService {
         if (answersCompatibility) {
             preparation.attachAnswers(storedFilename, pdf);
         } else {
-            preparation.attachWorkbook(storedFilename, pdf);
+            return response(replaceWorkbook(teacher.id(), eventId, preparation, storedFilename, pdf));
         }
         LessonPreparation saved = repository.saveAndFlush(preparation);
-        if (!answersCompatibility) attached(teacher.id(), eventId, null);
         // Live classroom uploads must respond immediately after database persistence.
         // Drive archiving is available separately via the explicit archive endpoint;
         // do not block the upload HTTP request on remote Drive calls.
@@ -144,6 +155,7 @@ public class LessonPreparationService {
         }
         LessonPreparation preparation = getOrCreateEntity(teacher, eventId);
         byte[] merged;
+        int existingPages = 0;
         try {
             // Parse both files before merging: a PDF header alone does not
             // mean it is safe or even readable by the PDF viewer.
@@ -152,7 +164,6 @@ public class LessonPreparationService {
                     throw new IOException("PDF contains no pages");
                 }
             }
-            int existingPages = 0;
             if (preparation.hasWorkbook()) {
                 try (var existing = Loader.loadPDF(preparation.getWorkbookPdf())) {
                     existingPages = existing.getNumberOfPages();
@@ -191,8 +202,27 @@ public class LessonPreparationService {
         String storedFilename = preparation.hasWorkbook() || afterPages > 0
                 ? "lesson-workbook-combined.pdf"
                 : (filename == null || filename.isBlank() ? "lesson-workbook.pdf" : filename);
+        var solutions = solutions();
+        var notes = solutions == null ? null : solutions.beforeAppend(teacher.id(), eventId, null);
         preparation.attachWorkbook(storedFilename, merged);
-        return response(repository.saveAndFlush(preparation));
+        LessonPreparation saved = repository.saveAndFlush(preparation);
+        // The old pages stay in front, so do their notes; new pages are solved after the commit.
+        if (solutions != null) solutions.keepAfterAppend(teacher.id(), eventId, null, existingPages, notes);
+        attached(teacher.id(), eventId, null);
+        return response(saved);
+    }
+
+    /** Stores a newly uploaded common workbook; unchanged front pages keep their notes. */
+    private LessonPreparation replaceWorkbook(java.util.UUID teacherId, String eventId, LessonPreparation preparation,
+                                              String filename, byte[] pdf) {
+        byte[] previousPdf = preparation.hasWorkbook() ? preparation.getWorkbookPdf() : null;
+        var solutions = previousPdf == null ? null : solutions();
+        var notes = solutions == null ? null : solutions.forCommonLesson(teacherId, eventId);
+        preparation.attachWorkbook(filename, pdf);
+        LessonPreparation saved = repository.saveAndFlush(preparation);
+        if (solutions != null) solutions.keepAfterUpload(teacherId, eventId, null, previousPdf, pdf, notes);
+        attached(teacherId, eventId, null);
+        return saved;
     }
 
     @Transactional
@@ -234,10 +264,7 @@ public class LessonPreparationService {
                     legacyAnswers ? cleanAnswersFilename(workbookFilename) : workbookFilename,
                     legacyAnswers ? "lesson-answers.pdf" : "lesson-workbook.pdf");
             if (legacyAnswers) preparation.attachAnswers(filename, workbookPdf);
-            else {
-                preparation.attachWorkbook(filename, workbookPdf);
-                attached(teacher.id(), eventId, null);
-            }
+            else preparation = replaceWorkbook(teacher.id(), eventId, preparation, filename, workbookPdf);
         }
         if (answersPdf != null) {
             preparation.attachAnswers(LessonPdfUpload.filename(answersFilename, "lesson-answers.pdf"), answersPdf);
