@@ -40,6 +40,27 @@ class McpHomeworkDraftValidatorTest {
         }
     }
 
+    @Test void pupilLanguageOverridesEarlyDefaultButPreservesGermanHints() throws Exception {
+        var defaultPupil = Map.of("preferredLanguage", "RU");
+        var explicitPupil = Map.of("preferredLanguage", "RU", "learningNotes", "Только немецкий.");
+        var germanProfile = Map.of("preferredLanguage", "DE");
+        assertFalse(HomeworkPupilPolicy.germanOnly(defaultPupil));
+        assertTrue(HomeworkPupilPolicy.germanOnly(explicitPupil));
+        assertTrue(HomeworkPupilPolicy.germanOnly(germanProfile));
+        assertTrue(HomeworkPupilPolicy.germanOnlyForRecipients(List.of(defaultPupil, germanProfile)));
+
+        String russian = document(1,1,6,true);
+        assertDoesNotThrow(() -> McpHomeworkDraftValidator.normalize(mapper,russian,1,7,"Sofia",false));
+        var rejection = assertThrows(IllegalArgumentException.class, () ->
+                McpHomeworkDraftValidator.normalize(mapper,russian,1,7,"Sofia",true));
+        assertEquals("HOMEWORK_GERMAN_ONLY",rejection.getMessage());
+        String german = russian.replace("Умножай верх и низ на одно число (Zähler, Nenner).",
+                "Multipliziere Zähler und Nenner mit derselben Zahl.");
+        assertDoesNotThrow(() -> McpHomeworkDraftValidator.normalize(mapper,german,1,7,"Sofia",true));
+        assertThrows(IllegalArgumentException.class, () -> McpHomeworkDraftValidator.normalize(
+                mapper,german.replace("Berechne.", "Вычисли."),1,7,"Sofia",true));
+    }
+
     @Test void validatesLastThreeDaysWithoutRussianHelp()throws Exception {
         for(int day=5;day<=7;day++){
             final int currentDay=day;
