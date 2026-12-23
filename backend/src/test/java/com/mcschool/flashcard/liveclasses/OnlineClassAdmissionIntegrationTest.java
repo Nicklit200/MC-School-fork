@@ -362,8 +362,35 @@ class OnlineClassAdmissionIntegrationTest extends AbstractIntegrationTest {
                 org.mockito.ArgumentMatchers.any(byte[].class));
     }
 
+    private void allowScreenRequests(java.util.Set<UUID> teachers) {
+        org.springframework.test.util.ReflectionTestUtils.setField(
+                org.springframework.test.util.AopTestUtils.getUltimateTargetObject(hostControlService),
+                "screenRequestTeachers", teachers);
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void screenRequestsForTheOwnerOnlyAgain() {
+        allowScreenRequests(java.util.Set.of(UUID.fromString("14e3c7c1-1fc8-41bd-858a-6c20efdd957a")));
+    }
+
+    @Test
+    void otherTeachersCannotAskForAScreen() {
+        onlineClass.setWaitingRoomEnabled(false);
+        classRepository.save(onlineClass);
+        admissionService.knock(studentPrincipal, onlineClass.getId());
+
+        // The configured default: this teacher hosts the class but is not the school owner.
+        assertThatThrownBy(() -> hostControlService.requestScreenShare(
+                teacherPrincipal, onlineClass.getId(), student.getId())).isInstanceOf(ResourceNotFoundException.class);
+        org.mockito.Mockito.verify(mediaProvider, org.mockito.Mockito.never()).updatePublishPermissions(
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.verify(mediaProvider, org.mockito.Mockito.never()).sendControlPacket(
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
     @Test
     void askingForAScreenLetsOnlyThatConnectionShareAndTellsThePupil() {
+        allowScreenRequests(java.util.Set.of(teacher.getId()));
         onlineClass.setWaitingRoomEnabled(false);
         classRepository.save(onlineClass);
         admissionService.knock(studentPrincipal, onlineClass.getId());
@@ -385,6 +412,7 @@ class OnlineClassAdmissionIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void askingForAScreenNeedsTheTeacherAndAConnectedPupil() {
+        allowScreenRequests(java.util.Set.of(teacher.getId()));
         onlineClass.setWaitingRoomEnabled(false);
         classRepository.save(onlineClass);
         admissionService.knock(studentPrincipal, onlineClass.getId());

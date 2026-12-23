@@ -68,7 +68,7 @@ import { useClassAudioFocus } from './useClassAudioFocus';
 import { useClassEvents } from './useClassEvents';
 import { DOCUMENT_TOPIC, documentEvent, SHARE_REPLY_TOPIC, VIEW_TOPIC } from './events';
 import { ScreenShareRequest } from './ScreenShareRequest';
-import { useSharedScreens } from './sharedScreens';
+import { SCREEN_HELP_OWNER_ID, useSharedScreens } from './sharedScreens';
 import type { TranslationKey } from '../../i18n/translations';
 
 /** Report only a fixed diagnostic category, never raw LiveKit errors or signed media URLs. */
@@ -819,7 +819,7 @@ function RoomBody({
         disabled={materialBusy} hidden
         onChange={(event) => { const files = Array.from(event.target.files ?? []); if (files.length) void uploadMaterial(files, materialTarget.current); event.target.value = ''; }} />}
 
-      <div className={`online-class-room__stage${videosOpen ? " online-class-room__stage--videos-open" : ""}${panelsOpen ? ' online-class-room__stage--panels-open' : ''}${showStudentWorkspaces ? ' online-class-room__stage--student-workspaces' : ''}`}>
+      <div className={`online-class-room__stage${videosOpen ? " online-class-room__stage--videos-open" : ""}${panelsOpen && connection.host && currentUserId === SCREEN_HELP_OWNER_ID ? ' online-class-room__stage--panels-open' : ''}${showStudentWorkspaces ? ' online-class-room__stage--student-workspaces' : ''}`}>
           {/* Teacher-only answer PDF has its own column. It must not cover the shared
               canvas: the sibling board reflows to the remaining available width. */}
           {connection.host && answers.open && !kolin.open && (<>

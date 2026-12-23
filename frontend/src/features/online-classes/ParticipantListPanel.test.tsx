@@ -88,10 +88,16 @@ describe('ParticipantListPanel', () => {
     expect(screen.getByRole('status')).toHaveTextContent('нужен компьютер');
   });
 
-  it('tells any teacher when the request could not be sent', async () => {
+  it('offers the screen request to the school owner only', async () => {
+    renderRoster(true);
+    await screen.findByText('Student');
+    expect(screen.queryByRole('button', { name: /Попросить показать экран/ })).toBeNull();
+  });
+
+  it('tells the teacher when the request could not be sent', async () => {
     const user = userEvent.setup();
     api.requestScreenShare.mockRejectedValue(new Error('offline'));
-    renderRoster(true);
+    render(<I18nProvider><ParticipantListPanel classId="class-1" isHost currentUserId={OWNER_ID} /></I18nProvider>);
     await user.click(await screen.findByRole('button', { name: /Попросить показать экран/ }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });

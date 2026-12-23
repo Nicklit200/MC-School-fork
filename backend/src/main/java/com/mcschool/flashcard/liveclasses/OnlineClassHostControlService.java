@@ -38,6 +38,9 @@ public class OnlineClassHostControlService {
     private final LiveClassMediaProvider mediaProvider;
     private final Clock clock;
     private final NotebookCameraService notebookCameras;
+    /** Teachers who may ask a pupil for their screen; for now only the school owner. */
+    @org.springframework.beans.factory.annotation.Value("${CLASS_SCREEN_REQUEST_TEACHER_IDS:14e3c7c1-1fc8-41bd-858a-6c20efdd957a}")
+    private java.util.Set<UUID> screenRequestTeachers = java.util.Set.of();
 
     public OnlineClassHostControlService(OnlineClassRepository classRepository,
                                          OnlineClassParticipantRepository participantRepository,
@@ -141,6 +144,9 @@ public class OnlineClassHostControlService {
     @Transactional(readOnly = true)
     public void requestScreenShare(AuthenticatedUser caller, UUID classId, UUID userId) {
         OnlineClass onlineClass = accessService.requireHost(caller, classId);
+        if (!screenRequestTeachers.contains(caller.id())) {
+            throw new ResourceNotFoundException("Screen requests are not available");
+        }
         OnlineClassParticipant participant = requireParticipant(classId, userId);
         requireNotSelf(caller, userId, "request a screen from");
         if (!participant.isAdmitted()) {

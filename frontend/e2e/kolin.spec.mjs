@@ -987,15 +987,13 @@ test('a Kolyn Quick scene is usable right inside the message, stays private, and
   expect(state.app.placements).toEqual([expect.objectContaining({ targetType: 'group' })]);
 });
 
-for (const owner of [true, false]) test(`cameras stand beside "Chat and participants", never over it (${owner ? 'light' : 'dark'} room)`, async ({ page }, testInfo) => {
+test('for the school owner cameras stand beside "Chat and participants", never over it', async ({ page }, testInfo) => {
   const OWNER = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
   await page.setViewportSize({ width: 1440, height: 900 });
   const state = await setup(page);
-  if (owner) {
-    state.teacherId = OWNER;
-    await page.evaluate(teacherId => window.kolinFixture.setSession({ teacherId }), OWNER);
-    await expect(page.locator('.online-class-room--light')).toHaveCount(1);
-  }
+  state.teacherId = OWNER;
+  await page.evaluate(teacherId => window.kolinFixture.setSession({ teacherId }), OWNER);
+  await expect(page.locator('.online-class-room--light')).toHaveCount(1);
   await page.locator('.online-class-room__videos-toggle').click();
   const cameras = page.locator('#online-class-videos'), chat = page.locator('#online-class-drawer');
   await expect(cameras).toHaveClass(/is-open/);
@@ -1030,6 +1028,21 @@ test('a pupil sees the request to show the screen and can refuse', async ({ page
   await page.screenshot({ path: testInfo.outputPath('screen-share-request.png') });
   await dialog.getByRole('button', { name: 'Не сейчас' }).click();
   await expect(dialog).toHaveCount(0);
+  expect(state.errors).toEqual([]);
+});
+
+test('other teachers keep the room as it was: no screen request, cameras stay at the edge', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const state = await setup(page);
+  await page.locator('.online-class-room__videos-toggle').click();
+  const cameras = page.locator('#online-class-videos');
+  const rightEdge = async () => { const box = await cameras.boundingBox(); return Math.round(box.x + box.width); };
+  await expect.poll(rightEdge).toBe(1428);
+  await page.locator('button[aria-controls="online-class-drawer"]').click();
+  await expect(page.locator('#online-class-drawer').getByText('София').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /Попросить показать экран/ })).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(await rightEdge()).toBe(1428);
   expect(state.errors).toEqual([]);
 });
 

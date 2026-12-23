@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { onlineClassesApi, type ClassParticipant } from '../../api/onlineClasses';
 import { useI18n } from '../../i18n/I18nContext';
 import type { ShareReply } from './events';
+import { SCREEN_HELP_OWNER_ID } from './sharedScreens';
 
 /** How far a request to show the screen has got, per pupil. */
 export type ShareRequestStatus = 'requested' | ShareReply;
@@ -131,7 +132,7 @@ export function ParticipantListPanel({
                   )}
 
                   {/* A request too: the pupil accepts it and picks the screen. */}
-                  <button
+                  {currentUserId === SCREEN_HELP_OWNER_ID && <button
                     type="button"
                     onClick={() =>
                       void act(participant.userId, async () => {
@@ -143,7 +144,7 @@ export function ParticipantListPanel({
                     aria-label={`${t('onlineClass.askScreenShare')} ${participant.displayName}`}
                   >
                     {t('onlineClass.askScreenShare')}
-                  </button>
+                  </button>}
 
                   <button
                     type="button"
