@@ -37,6 +37,7 @@ class PostLessonHomeworkPushServiceTest {
     @BeforeEach void setup() {
         when(webPush.isConfigured()).thenReturn(true);
         when(pilot.teacherId()).thenReturn(teacher);
+        when(pilot.teacherIds()).thenReturn(teacher.toString());
         when(pilot.enabled()).thenReturn(true);
         when(pilot.allowed(teacher)).thenReturn(true);
     }
@@ -47,7 +48,8 @@ class PostLessonHomeworkPushServiceTest {
                         && sql.contains("push_subscriptions")
                         && sql.contains("u.id = j.teacher_id")
                         && sql.contains("u.role = 'TEACHER'")
-                        && sql.contains("u.archived = false")),eq(job),eq(teacher));
+                        && sql.contains("j.teacher_id::text = ANY")
+                        && sql.contains("u.archived = false")),eq(job),eq(teacher.toString()));
         verifyNoInteractions(webPush);
     }
 
@@ -56,7 +58,7 @@ class PostLessonHomeworkPushServiceTest {
         when(pilot.teacherId()).thenReturn(null);
         service.captureTerminal(job);
         verify(db).update(argThat(sql -> sql.contains("j.id = ?")
-                        && !sql.contains("j.teacher_id = ?")
+                        && !sql.contains("j.teacher_id::text = ANY")
                         && sql.contains("u.id = j.teacher_id")
                         && sql.contains("u.role = 'TEACHER'")), eq(admin), eq(job));
         verifyNoInteractions(webPush);

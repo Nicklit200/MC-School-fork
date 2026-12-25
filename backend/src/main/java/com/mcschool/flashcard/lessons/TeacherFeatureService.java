@@ -1,5 +1,6 @@
 package com.mcschool.flashcard.lessons;
 
+import com.mcschool.flashcard.common.FullVersionTeachers;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -52,9 +53,9 @@ public class TeacherFeatureService {
         return on;
     }
 
-    /** Without a row: the pilot runs for the school owner account only. */
+    /** Without a row: on for the teachers with the full version, off for everyone else. */
     static boolean defaultOn(UUID teacherId, String feature) {
-        return KNOWN.contains(feature) && WorkbookPageSolutionService.OWNER_ID.equals(teacherId);
+        return KNOWN.contains(feature) && FullVersionTeachers.includes(teacherId);
     }
 
     /** Turns a feature on or off for one teacher account. Returns false when the id is not a teacher. */

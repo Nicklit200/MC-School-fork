@@ -1,9 +1,6 @@
 import { useTracks, type TrackReference } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 
-/** The school owner: asking for a pupil's screen and cameras beside the chat are theirs alone for now. */
-export const SCREEN_HELP_OWNER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
-
 /** Track name of a screen a pupil shows because the teacher asked, to get help. */
 export const HELP_SCREEN_NAME = 'mc-help-screen';
 

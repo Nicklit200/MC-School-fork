@@ -126,10 +126,12 @@ class KolinGeneratedAppSpecTest {
         ReflectionTestUtils.setField(service, "enabledTeachers", owner.toString());
         assertThat(service.enabledFor(ownerUser)).isTrue();
         assertThat(service.enabledFor(otherUser)).isFalse();
+        var matvei = new AuthenticatedUser(com.mcschool.flashcard.common.FullVersionTeachers.MATVEI, null, Role.TEACHER);
+        assertThat(service.enabledFor(matvei)).isTrue();
         assertThat(service.enabledFor(new AuthenticatedUser(owner, null, Role.STUDENT))).isFalse();
         assertThat(service.enabledFor(null)).isFalse();
         for (String off : List.of("", "off", "  "))
-            { ReflectionTestUtils.setField(service, "enabledTeachers", off); assertThat(service.enabledFor(ownerUser)).isFalse(); }
+            { ReflectionTestUtils.setField(service, "enabledTeachers", off); assertThat(service.enabledFor(ownerUser)).isFalse(); assertThat(service.enabledFor(matvei)).isFalse(); }
         ReflectionTestUtils.setField(service, "enabledTeachers", owner + ", " + other);
         assertThat(service.enabledFor(otherUser)).isTrue();
         ReflectionTestUtils.setField(service, "enabledTeachers", "*");

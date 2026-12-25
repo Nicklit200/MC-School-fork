@@ -44,7 +44,6 @@ const NO_SUBSTITUTIONS: SubstitutionPreparation[] = [];
 const STARTED_LESSON_KEY = 'mindcrafti.startedGroupLesson';
 const STARTED_LESSON_AT_KEY = 'mindcrafti.startedGroupLessonOpenedAt';
 const SONIOX_NOTIFICATION_PREFIX = 'mindcrafti.sonioxStopNotification.';
-const OWNER_WORKBOOK_TEACHER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
 
 export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstitutions=NO_SUBSTITUTIONS}: {substitutions?: SubstitutionPreparation[];incomingSubstitutions?: SubstitutionPreparation[]} = {}) {
   const { language, t } = useI18n();
@@ -309,7 +308,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
   useEffect(() => {
     setOwnerWorkbookStatus(null);
     setOwnerWorkbookError(null);
-    if (teacher?.id !== OWNER_WORKBOOK_TEACHER_ID || !expandedLessonId || incomingSubstitutions.some(item=>item.eventId===expandedLessonId)) return;
+    if (!canPreviewBoard(teacher?.id) || !expandedLessonId || incomingSubstitutions.some(item=>item.eventId===expandedLessonId)) return;
     const eventId = expandedLessonId;
     let cancelled = false;
     const refresh = async () => {
@@ -335,7 +334,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
   }, [expandedLessonId, teacher?.id, t, incomingSubstitutions]);
 
   async function createOwnerWorkbook(lesson: GroupLesson) {
-    if (teacher?.id !== OWNER_WORKBOOK_TEACHER_ID || ownerWorkbookBusyId) return;
+    if (!canPreviewBoard(teacher?.id) || ownerWorkbookBusyId) return;
     setOwnerWorkbookBusyId(lesson.eventId);
     setOwnerWorkbookError(null);
     try {
@@ -566,7 +565,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
             {students.length > 0 && <optgroup label={language === 'DE' ? 'Schüler' : language === 'UK' ? 'Учні' : 'Ученики'}>{students.map((student) => <option key={student.id} value={`student:${student.id}`}>{student.fullName}</option>)}</optgroup>}
           </select>
         </label>
-          {teacher?.id === OWNER_WORKBOOK_TEACHER_ID && (
+          {canPreviewBoard(teacher?.id) && (
             <div style={{ marginTop: 14, marginBottom: 10, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8 }}>
               <button className="btn" type="button"
                 style={{ backgroundColor: '#ff6a00', borderColor: '#ff6a00', color: '#fff', fontWeight: 800, minHeight: 44, paddingInline: 22 }}
@@ -583,7 +582,7 @@ export function GroupLessonsPage({substitutions=NO_SUBSTITUTIONS,incomingSubstit
                         : (language === 'DE' ? 'Arbeitsheft erstellen' : language === 'UK' ? 'Створити зошит' : 'Создать тетрадь')}
               </button>
               {workbookReady ? (
-                <Link to={`/lesson-workbook-preview/${OWNER_WORKBOOK_TEACHER_ID}/${encodeURIComponent(lesson.eventId)}`}>
+                <Link to={`/lesson-workbook-preview/${teacher?.id}/${encodeURIComponent(lesson.eventId)}`}>
                   {language === 'DE' ? 'Arbeitsheft und Lösungen öffnen' : language === 'UK' ? 'Відкрити зошит і відповіді' : 'Открыть тетрадь и ответы'}
                 </Link>
               ) : workbookInProgress ? (

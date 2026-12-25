@@ -1,5 +1,6 @@
 package com.mcschool.flashcard.liveclasses;
 
+import com.mcschool.flashcard.common.FullVersionTeachers;
 import com.mcschool.flashcard.auth.AuthenticatedUser;
 import com.mcschool.flashcard.common.ConflictException;
 import com.mcschool.flashcard.common.ResourceNotFoundException;
@@ -109,7 +110,7 @@ public class KolinGeneratedAppService {
 
     /**
      * Fail-closed rollout. One teacher UUID, a comma/semicolon/space separated allowlist, or "*".
-     * The default is the school owner's account only. "off" or an empty value disables the feature.
+     * A list with the school owner also covers the teachers who have the owner's full version. "off" or an empty value disables the feature.
      */
     public boolean enabledFor(AuthenticatedUser teacher) { return allowed(teacher, enabledTeachers); }
     /** Quick scenes and the three generation tiers. Never wider than the generated app feature itself. */
@@ -123,9 +124,9 @@ public class KolinGeneratedAppService {
         String configured = list == null ? "" : list.trim();
         if (configured.isEmpty() || "off".equalsIgnoreCase(configured)) return false;
         if ("*".equals(configured)) return true;
-        String id = teacherId.toString();
-        for (String allowed : configured.split("[,;\\s]+")) if (id.equalsIgnoreCase(allowed.trim())) return true;
-        return false;
+        List<String> ids = java.util.Arrays.stream(configured.split("[,;\\s]+")).map(id -> id.toLowerCase(java.util.Locale.ROOT)).toList();
+        return ids.contains(teacherId.toString())
+                || FullVersionTeachers.coveredBy(ids.contains(FullVersionTeachers.OWNER.toString()), teacherId);
     }
     public boolean enabled(AuthenticatedUser teacher, UUID classId) {
         access.requireHost(teacher, classId);

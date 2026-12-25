@@ -1,5 +1,6 @@
 package com.mcschool.flashcard.lessons;
 
+import com.mcschool.flashcard.common.FullVersionTeachers;
 import com.mcschool.flashcard.auth.AuthenticatedUser;
 import com.mcschool.flashcard.common.ResourceNotFoundException;
 import com.mcschool.flashcard.liveclasses.OnlineClassService;
@@ -69,7 +70,7 @@ public class ManualLessonService {
         history.save(LessonHistoryEntry.create(teacher, lesson));
         // The listener runs only after successful commit. It filters to the
         // owner's upcoming lessons on today's Berlin date after 09:00.
-        if (AiLessonPilotService.PILOT_TEACHER_ID.equals(caller.id())) {
+        if (FullVersionTeachers.includes(caller.id())) {
             events.publishEvent(new OwnerWorkbookLessonCreated(caller.id(), eventId));
         }
         return lesson;
