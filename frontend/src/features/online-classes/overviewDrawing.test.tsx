@@ -32,11 +32,13 @@ function workspaces(props: { drawInOverview?: boolean; overview?: boolean; undo?
     renderCameraBoard={() => null} /></I18nProvider>;
 }
 
-describe('the light look and drawing in "All students" are the owner\'s only', () => {
-  it('is on for the owner and off for every other account', () => {
-    expect(lightBoardTheme(OWNER)).toBe(true);
-    expect(overviewDrawingEnabled(OWNER)).toBe(true);
-    for (const other of ['9c263c24-fbfe-44bf-bb22-950609070b5e', '', null, undefined]) {
+describe('the light look and drawing in "All students" are for full version teachers only', () => {
+  it('is on for the owner and Matvei and off for every other account', () => {
+    for (const full of [OWNER, '9c263c24-fbfe-44bf-bb22-950609070b5e']) {
+      expect(lightBoardTheme(full)).toBe(true);
+      expect(overviewDrawingEnabled(full)).toBe(true);
+    }
+    for (const other of ['956688de-5022-438d-a86e-c780ee30921d', '', null, undefined]) {
       expect(lightBoardTheme(other)).toBe(false);
       expect(overviewDrawingEnabled(other)).toBe(false);
     }

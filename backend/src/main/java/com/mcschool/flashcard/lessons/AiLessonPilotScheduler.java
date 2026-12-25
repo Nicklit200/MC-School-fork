@@ -1,5 +1,6 @@
 package com.mcschool.flashcard.lessons;
 
+import com.mcschool.flashcard.common.FullVersionTeachers;
 import com.mcschool.flashcard.auth.AuthenticatedUser;
 import com.mcschool.flashcard.lessons.dto.GroupLessonResponse;
 import com.mcschool.flashcard.notifications.PushSubscription;
@@ -17,6 +18,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -75,11 +77,27 @@ public class AiLessonPilotScheduler {
     }
 
     @Scheduled(cron = "0 * * * * *", zone = "Europe/Berlin")
-    public void prepareNickLessons() {
+    public void prepareLessons() {
         if (!schedulerEnabled && !ownerMorningWorkbookEnabled) return;
         if (!aiService.isConfigured()) return;
 
-        User teacher = userRepository.findById(AiLessonPilotService.PILOT_TEACHER_ID)
+        // All retries are scoped by school-local day so a failed lesson cannot
+        // accumulate unlimited LLM calls from the one-minute scheduler.
+        String prefix = LocalDate.now(SCHOOL_ZONE) + "|";
+        failedAttempts.keySet().removeIf(key -> !key.startsWith(prefix) && !inflight.contains(key));
+        nextRetry.keySet().removeIf(key -> !key.startsWith(prefix) && !inflight.contains(key));
+        for (UUID teacherId : FullVersionTeachers.ALL) {
+            try {
+                prepareLessons(teacherId, prefix);
+            } catch (RuntimeException failure) {
+                // One teacher's calendar must not stop the preparation for the others.
+                LOG.warn("Morning lesson scan failed teacher={} errorType={}", teacherId, failure.getClass().getSimpleName());
+            }
+        }
+    }
+
+    private void prepareLessons(UUID teacherId, String prefix) {
+        User teacher = userRepository.findById(teacherId)
                 .filter(user -> user.getRole() == Role.TEACHER)
                 .filter(user -> !user.isArchived())
                 .orElse(null);
@@ -93,11 +111,6 @@ public class AiLessonPilotScheduler {
         AuthenticatedUser caller = new AuthenticatedUser(teacher.getId(), teacher.getEmail(), teacher.getRole());
         Instant now = Instant.now();
         LocalDate today = LocalDate.now(SCHOOL_ZONE);
-        // All retries are scoped by school-local day so a failed lesson cannot
-        // accumulate unlimited LLM calls from the one-minute scheduler.
-        String prefix = today + "|";
-        failedAttempts.keySet().removeIf(key -> !key.startsWith(prefix) && !inflight.contains(key));
-        nextRetry.keySet().removeIf(key -> !key.startsWith(prefix) && !inflight.contains(key));
         List<GroupLessonResponse> lessons = lessonService.listGroupLessons(caller);
 
         for (GroupLessonResponse lesson : lessons) {
@@ -106,7 +119,7 @@ public class AiLessonPilotScheduler {
             if (lesson.groupId() == null && lesson.studentId() == null) continue;
             if (alreadyPrepared(teacher, lesson.eventId())) continue;
 
-            String key = prefix + lesson.eventId();
+            String key = prefix + teacher.getId() + "|" + lesson.eventId();
             if (failedAttempts.getOrDefault(key, 0) >= MAX_DAILY_ATTEMPTS) continue;
             Instant retryAt = nextRetry.get(key);
             if (retryAt != null && retryAt.isAfter(now)) continue;

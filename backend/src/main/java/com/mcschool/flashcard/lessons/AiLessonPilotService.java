@@ -1,5 +1,6 @@
 package com.mcschool.flashcard.lessons;
 
+import com.mcschool.flashcard.common.FullVersionTeachers;
 import com.mcschool.flashcard.auth.AuthenticatedUser;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -1497,8 +1498,8 @@ public class AiLessonPilotService {
     }
 
     private void requirePilotTeacher(AuthenticatedUser teacher) {
-        if (teacher == null || !PILOT_TEACHER_ID.equals(teacher.id())) {
-            throw new IllegalArgumentException("AI pilot is enabled only for Nick.");
+        if (teacher == null || !FullVersionTeachers.includes(teacher.id())) {
+            throw new IllegalArgumentException("AI pilot is not enabled for this teacher.");
         }
     }
 
