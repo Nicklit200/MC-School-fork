@@ -87,6 +87,7 @@ services:
       # Leave empty when online classes are disabled — the CSP then stays
       # exactly as strict as before the feature existed.
       LIVEKIT_CSP_ORIGINS: ${LIVEKIT_CSP_ORIGINS:-}
+      RECORDING_CSP_ORIGINS: ${RECORDING_CSP_ORIGINS:-}
       API_PROXY_SCHEME: http
       API_PROXY_HOST: backend
       API_PROXY_PORT: "8080"

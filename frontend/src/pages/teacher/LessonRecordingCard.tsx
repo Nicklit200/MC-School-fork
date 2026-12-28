@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { onlineClassesApi, type Recording } from '../../api/onlineClasses';
 import { useI18n } from '../../i18n/I18nContext';
+import { TeacherRecordings, type RoomRecording } from '../../features/online-classes/recording/TeacherRecordings';
 import './pupil-base.css';
 
 export type RecordingView = { state: 'none' | 'processing' | 'ready' | 'failed'; url: string | null };
@@ -24,15 +25,29 @@ export function LessonRecordingCard({ eventId }: { eventId: string }) {
   const { language } = useI18n();
   const t = (ru: string, de: string, uk: string) => language === 'DE' ? de : language === 'UK' ? uk : ru;
   const [view, setView] = useState<RecordingView>({ state: 'none', url: null });
+  const [own, setOwn] = useState<RoomRecording[]>([]);
+  const [revision, setRevision] = useState(0);
+  const reload = useCallback(() => setRevision(value => value + 1), []);
+  useEffect(() => { setView({ state: 'none', url: null }); setOwn([]); }, [eventId]);
   useEffect(() => {
     let alive = true;
-    setView({ state: 'none', url: null });
     onlineClassesApi.findByEvent(eventId)
-      .then(rooms => Promise.all(rooms.map(room => onlineClassesApi.listRecordings(room.id).catch(() => [] as Recording[]))))
-      .then(lists => { if (alive) setView(recordingView(lists.flat())); })
+      .then(rooms => Promise.all(rooms.map(room => onlineClassesApi.listRecordings(room.id).catch(() => [] as Recording[])
+        .then(items => items.map(item => ({ ...item, classId: room.id }))))))
+      .then(lists => {
+        if (!alive) return;
+        const all = lists.flat();
+        setView(recordingView(all.filter(item => item.source !== 'BROWSER')));
+        setOwn(all.filter(item => item.source === 'BROWSER' && item.status !== 'DELETED').sort((a, b) => a.requestedAt.localeCompare(b.requestedAt)));
+      })
       .catch(() => { /* Online lessons are off or nothing was held: the card keeps its first text. */ });
     return () => { alive = false; };
-  }, [eventId]);
+  }, [eventId, revision]);
+
+  if (own.length) return <section className="skills-ov__card lesson-recording lesson-recording--list" aria-label={t('Запись урока', 'Aufzeichnung', 'Запис уроку')}>
+    <h2>{t('Запись урока', 'Aufzeichnung', 'Запис уроку')}</h2>
+    <TeacherRecordings recordings={own} onChanged={reload} />
+  </section>;
 
   return <section className="skills-ov__card lesson-recording" aria-label={t('Запись урока', 'Aufzeichnung', 'Запис уроку')}>
     <h2>{t('Запись урока', 'Aufzeichnung', 'Запис уроку')}</h2>

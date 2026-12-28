@@ -22,7 +22,10 @@ public record RecordingResponse(
         Long durationSeconds,
         String failureReason,
         Instant deleteAfter,
-        String downloadUrl
+        String downloadUrl,
+        String source,
+        boolean sharedWithPupils,
+        boolean incomplete
 ) {
 
     public static RecordingResponse from(OnlineClassRecording source, String downloadUrl) {
@@ -36,6 +39,9 @@ public record RecordingResponse(
                 source.getDurationSeconds(),
                 source.getFailureReason(),
                 source.getDeleteAfter(),
-                downloadUrl);
+                downloadUrl,
+                source.getSource(),
+                source.isSharedWithPupils(),
+                source.isIncomplete());
     }
 }

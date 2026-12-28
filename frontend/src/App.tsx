@@ -1,3 +1,4 @@
+import { RecordingUploads } from './features/online-classes/recording/RecordingUploads';
 import { useNativeGroup } from './lib/useNativeGroup';
 import { AdminClassroomResume, useNativeClassroomResume } from './lib/nativeClassroomResume';
 import { Suspense, lazy, useEffect, useState } from 'react';
@@ -119,6 +120,7 @@ export function App() {
   }
 
   return (
+    <>{product === 'STUNDO' && user?.role === 'TEACHER' && <RecordingUploads ownerId={user.id} />}
     <RouteErrorBoundary routeKey={location.key}><Suspense fallback={<PageLoading />}><Routes>
       <Route path="/skills" element={<ProtectedRoute><Layout><SkillsPage /></Layout></ProtectedRoute>} />
       <Route path="/skill-progress" element={<PublicSkillProgressPage />} />
@@ -202,6 +204,6 @@ export function App() {
       {!user && <Route path="/" element={<VisitorStart />} />}
       <Route path="/register" element={<VisitorStart signup />} />
       <Route path="*" element={<Navigate to={user ? homePathForRole(user.role) : '/login'} replace />} />
-    </Routes></Suspense></RouteErrorBoundary>
+    </Routes></Suspense></RouteErrorBoundary></>
   );
 }

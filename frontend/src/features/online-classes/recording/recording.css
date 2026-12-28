@@ -1,0 +1,18 @@
+.lesson-rec { position:relative; display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:13px; }
+.lesson-rec button, .recording-note button { min-height:32px; padding:4px 12px; border:0; border-radius:999px; background:#fff; color:#1d1d1f; font:600 13px/1.2 inherit; font-family:inherit; cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.12); }
+.lesson-rec button:disabled { opacity:.5; cursor:default; }
+.lesson-rec__live { display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:0 12px; border-radius:999px; background:#ff3b30; color:#fff; font-weight:600; font-variant-numeric:tabular-nums; }
+.lesson-rec__live::before { content:''; width:8px; height:8px; border-radius:50%; background:#fff; }
+.lesson-rec__problem { display:inline-flex; align-items:center; gap:6px; max-width:360px; padding:4px 6px 4px 12px; border-radius:14px; background:#fff; color:#c4271c; }
+.recording-settings { display:grid; gap:10px; }
+.recording-settings label { display:flex; align-items:flex-start; gap:10px; font-weight:500; }
+.recording-settings input { flex:none; width:20px; height:20px; margin:0; accent-color:#0071e3; }
+.recording-settings p { margin:0; color:#6b6b70; font-size:13px; }
+.recording-note { position:fixed; z-index:1200; left:50%; bottom:calc(16px + env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; align-items:center; gap:10px; max-width:calc(100vw - 24px); padding:10px 16px; border-radius:18px; background:#1d1d1f; color:#fff; font-size:14px; box-shadow:0 8px 30px rgba(0,0,0,.3); }
+.recording-list { display:grid; gap:12px; overflow:auto; min-height:0; }
+.recording-item { display:grid; gap:8px; }
+.recording-item video { width:100%; max-height:60vh; border-radius:12px; background:#000; }
+.recording-item__row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:13px; }
+.recording-item__row label { display:inline-flex; align-items:center; gap:6px; }
+.recording-settings-panel:empty { display:none; }
+.recording-settings h2 { margin:0; }

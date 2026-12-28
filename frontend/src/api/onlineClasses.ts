@@ -136,6 +136,10 @@ export interface Recording {
   deleteAfter: string | null;
   /** Short-lived signed URL; present only when ready. Never persist it. */
   downloadUrl: string | null;
+  /** BROWSER recordings are made on the teacher's device; the server says so since V159. */
+  source?: 'EGRESS' | 'BROWSER';
+  sharedWithPupils?: boolean;
+  incomplete?: boolean;
 }
 
 
