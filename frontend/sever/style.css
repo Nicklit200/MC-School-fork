@@ -404,3 +404,666 @@ article p {
     font-size: 12px;
   }
 }
+
+/* Field kit. Use a single viewport for both thumbs in landscape. */
+#quest {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: min(330px, 36vw);
+  border: 0;
+  border-left: 3px solid #ffc160;
+  border-radius: 0 6px 6px 0;
+  padding: 10px 22px 10px 12px;
+  background: linear-gradient(90deg, #0f2325f2, #102624c2);
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.28;
+}
+#quest b {
+  letter-spacing: 0.06em;
+  font-size: 0.88em;
+}
+#quest:hover {
+  background: #0e2326;
+}
+#stats,
+#tip,
+#zone {
+  pointer-events: none;
+}
+#markers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+.enemy,
+.float {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #000;
+}
+.enemy {
+  text-align: center;
+  min-width: 52px;
+  font-size: 11px;
+  background: linear-gradient(transparent 77%, #421919 77%);
+}
+.enemy i {
+  display: block;
+  background: #ff6551;
+  height: 4px;
+  margin-top: 3px;
+}
+.enemy.boss {
+  color: #ffd27c;
+  min-width: 112px;
+  font-size: 13px;
+}
+.enemy.boss i {
+  background: #ff9938;
+}
+.float {
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffd583;
+  animation: rise 0.85s both;
+  text-shadow:
+    0 1px 2px #111,
+    0 1px 7px #141f1b;
+}
+.float.hit {
+  color: #fff;
+  font-size: 20px;
+}
+.float.hurt {
+  color: #ff735d;
+  font-size: 20px;
+}
+@keyframes rise {
+  to {
+    transform: translate(-50%, -230%);
+    opacity: 0;
+  }
+}
+#overlay {
+  background: #08191cb3;
+  backdrop-filter: blur(6px);
+}
+article.console {
+  --line: #b8d5c423;
+  --amber: #ffc065;
+  --faint: #a5bbb5;
+  --pad: clamp(10px, 2.4vh, 24px);
+  --gap: clamp(4px, 0.9vh, 10px);
+  width: min(1130px, 96vw);
+  height: min(576px, 92dvh);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(120deg, #203739, #12272b 72%) !important;
+  border: 1px solid #b1c7bb4d;
+  box-shadow: 0 16px 70px #03090985;
+  font-size: clamp(13px, 1.8vh, 16px);
+  color: #f1f3eb;
+}
+.console small,
+.console p {
+  font-weight: 500;
+  line-height: 1.42;
+  letter-spacing: normal;
+  color: var(--faint);
+  font-size: 0.94em;
+  margin: 0;
+}
+.console button {
+  background: #334b4b73;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 0.7em 0.8em;
+  min-height: 0;
+  box-shadow: none;
+}
+.console button:hover:not(:disabled) {
+  background-color: #46615c;
+}
+.console button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.console nav {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  background: #0e2024a6;
+  border-bottom: 1px solid var(--line);
+  padding-left: var(--pad);
+  height: clamp(46px, 8.5vh, 68px);
+}
+.console nav button {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  border-radius: 0;
+  color: var(--faint);
+  letter-spacing: 0.05em;
+  padding: 0 clamp(14px, 2.6vw, 36px);
+  text-transform: uppercase;
+  font-size: 0.93em;
+  font-weight: 700;
+}
+.console nav button.active {
+  border-color: var(--amber);
+  background: linear-gradient(transparent, #f4c36814);
+  color: var(--amber);
+}
+.console nav .exit {
+  margin-left: auto;
+  font-size: 1.4em;
+  padding: 0 1em;
+  color: white;
+}
+.console .pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.console .art {
+  display: block;
+  flex: none;
+  width: 3em;
+  height: 3em;
+  background: url("./items.webp") no-repeat;
+  background-size: 400% 400%;
+  filter: drop-shadow(0 3px 3px #07171880);
+}
+.console .pack {
+  display: grid;
+  grid-template-columns: 24% 46% 30%;
+  height: 100%;
+}
+.console .pack > *,
+.console .blueprint,
+.console .recipe-list {
+  padding: var(--pad);
+  min-height: 0;
+  min-width: 0;
+}
+.console .fighter {
+  display: flex;
+  flex-direction: column;
+  background: #1e3334;
+  border-right: 1px solid var(--line);
+}
+.fighter .row span {
+  color: #ade4be;
+}
+.model {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: radial-gradient(ellipse, #49605b7a, transparent 65%);
+}
+.model canvas {
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  mask-image: radial-gradient(ellipse, #000 52%, transparent 78%);
+}
+.combat,
+.storage header,
+.storage footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.combat,
+.storage footer {
+  font-size: 0.87em;
+  color: var(--faint);
+}
+.equipment {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--gap);
+  margin-top: var(--pad);
+}
+.equipment > div {
+  min-width: 0;
+  text-align: center;
+}
+.equipment small {
+  margin-top: 5px;
+  font-size: 0.8em;
+}
+.console .cell {
+  position: relative;
+  background: linear-gradient(145deg, #33494b, #263d3f);
+  border: 1px solid #97bfba3d;
+  box-shadow: inset 0 0 6px #0001;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
+.console .equipment .cell {
+  height: auto;
+  aspect-ratio: 1/1;
+}
+.console .cell .art {
+  width: 77cqmin;
+  height: 77cqmin;
+}
+.console .cell:empty {
+  background: #0b1c214d;
+  border-color: #94b1ac22;
+}
+.console .cell.chosen {
+  border-color: #ffca78;
+  background: radial-gradient(#765c39aa, #504539);
+  box-shadow: inset 0 0 0 1px #ffca78;
+}
+.console .qty {
+  position: absolute;
+  bottom: 2px;
+  right: 4px;
+  color: #fff;
+  line-height: 1;
+  font-size: 0.94em;
+  text-shadow: 0 1px 4px #000;
+  background: #132123a8;
+  border-radius: 3px;
+  padding: 2px 3px;
+}
+.equipped {
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  line-height: 1;
+  background: #86d3ac;
+  color: #132d25;
+  font-size: 0.8em;
+  border-radius: 3px;
+  padding: 1px 3px;
+}
+.life {
+  position: absolute;
+  bottom: 4%;
+  left: 8%;
+  width: 84%;
+  height: 4px;
+  background: #0a1c16;
+}
+.life i {
+  height: 100%;
+  display: block;
+  background: #8dd3ac;
+}
+.storage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--pad);
+}
+.storage header strong {
+  font-size: 1.03em;
+}
+.console .thin {
+  background: transparent;
+  padding: 0.42em 0.55em;
+  font-size: 0.83em;
+  color: #d4ded7;
+}
+.cells {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+  width: 100%;
+  aspect-ratio: 5/3;
+  min-height: 0;
+}
+.detail,
+.blueprint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pad);
+  background: #0c1e2147;
+  border-left: 1px solid var(--line);
+  overflow: auto;
+}
+.detail-title,
+.recipe-top {
+  display: flex;
+  align-items: center;
+  gap: var(--pad);
+}
+.detail-title {
+  flex-direction: column;
+  padding-top: var(--pad);
+  text-align: center;
+}
+.console .detail-title .art {
+  width: min(14vh, 130px);
+  height: min(14vh, 130px);
+}
+.console h2 {
+  font-size: 1.55em;
+  line-height: 1.2;
+  font-weight: 700;
+  margin: 0 0 0.25em;
+}
+.detail p {
+  text-align: center;
+}
+.actions,
+.sub {
+  display: flex;
+  gap: var(--gap);
+}
+.actions {
+  margin-top: auto;
+  flex-direction: column;
+}
+.sub button {
+  flex: 1;
+  font-size: 0.85em;
+}
+.console button.cta {
+  background: #ffc36a;
+  color: #20291e;
+  font-weight: 800;
+  padding: 0.85em 1em;
+  flex: none;
+}
+.console button.cta:hover:not(:disabled) {
+  background: #ffcf80;
+}
+.crafting {
+  display: grid;
+  grid-template-columns: 39% 61%;
+  height: 100%;
+  min-height: 0;
+}
+.recipe-list {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  gap: var(--gap);
+}
+.recipe-list button {
+  flex: 1;
+  min-height: 3.3em;
+  justify-content: flex-start;
+  gap: 0.8em;
+  text-align: left;
+}
+.recipe-list small {
+  margin-left: auto;
+  font-size: 0.8em;
+}
+.recipe-list button.active {
+  background: #42504a;
+  border-color: #f6c575b3;
+  color: var(--amber);
+}
+.recipe-list button b {
+  font-weight: 800;
+  margin-right: 0.5em;
+}
+.console .recipe-list .art {
+  width: 2.6em;
+  height: 2.6em;
+}
+.console .recipe-top .art {
+  width: clamp(64px, 12vh, 130px);
+  height: clamp(64px, 12vh, 130px);
+}
+.console .blueprint {
+  padding: clamp(20px, 4.4vh, 46px) clamp(20px, 4vw, 48px);
+}
+.materials,
+.tasks {
+  display: grid;
+  gap: var(--gap);
+}
+.mat,
+.tasks > div {
+  border-top: 1px solid var(--line);
+  padding-top: var(--gap);
+}
+.mat {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+}
+.mat strong {
+  margin-left: auto;
+  color: #a8eab9;
+}
+.mat strong.missing {
+  color: #ffab86;
+}
+.console .mat .art {
+  width: 2.2em;
+  height: 2.2em;
+}
+.blueprint .cta {
+  margin-top: auto;
+}
+.journal .blueprint small {
+  letter-spacing: 0.14em;
+  color: var(--amber);
+  font-weight: 700;
+}
+.tasks .ok {
+  color: #88c9a9;
+}
+.district {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--pad);
+  padding: var(--pad);
+  flex: 1;
+  min-height: 0;
+}
+.district button {
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1.5em 0.75em;
+  background: linear-gradient(155deg, #38524a, #193536);
+}
+.district .here {
+  border-color: #f3be6c;
+}
+.district strong {
+  font-size: 1.2em;
+}
+.district small {
+  color: #b4e1b5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.district button:nth-child(3) small {
+  color: #ffcf8b;
+}
+.district button:last-child small {
+  color: #ffa286;
+}
+.district span {
+  color: #c4d2cc;
+  font-weight: 500;
+}
+.district .art {
+  width: min(14vh, 11vw);
+  height: min(14vh, 11vw);
+}
+.console .map-note {
+  text-align: center;
+  padding: 0 var(--pad) var(--pad);
+}
+@media (max-height: 550px), (max-width: 860px) {
+  #quest {
+    top: 97px;
+    max-width: 33vw;
+    padding: 6px 8px;
+    gap: 2px;
+    font-size: 11px;
+  }
+  #markers .enemy {
+    font-size: 10px;
+  }
+  article.console {
+    height: 96dvh;
+    width: 97vw;
+    font-size: clamp(11px, 1.55vw, 14px);
+    --pad: clamp(8px, 2.9vh, 14px);
+    --gap: clamp(4px, 1.55vh, 8px);
+  }
+  .console nav {
+    height: clamp(37px, 11vh, 48px);
+    padding-left: 0;
+  }
+  .console nav button {
+    padding: 0 2.4vw;
+  }
+  .console .detail-title {
+    flex-direction: row;
+    text-align: left;
+    gap: 8px;
+    padding: 0;
+  }
+  .console .detail-title .art {
+    width: 6.5vw;
+    height: 6.5vw;
+  }
+  .detail p {
+    text-align: left;
+  }
+  .console .detail h2,
+  .console .blueprint h2 {
+    font-size: 1.34em;
+  }
+  .console .blueprint {
+    padding: var(--pad) calc(var(--pad) * 1.5);
+  }
+  .console .sub button {
+    padding: 0.75em 0.28em;
+  }
+  .console .recipe-top .art {
+    width: 16vh;
+    height: 16vh;
+  }
+  .console .recipe-list button {
+    padding: 0.32em 0.6em;
+    min-height: 3em;
+  }
+  .console .recipe-list small {
+    font-size: 0.8em;
+  }
+  .console .mat .art {
+    width: 1.92em;
+    height: 1.92em;
+  }
+  .console .equipment small {
+    font-size: 0.75em;
+  }
+  .console .equipment {
+    gap: 4px;
+  }
+  .console .qty {
+    font-size: 11px;
+    bottom: 1px;
+    right: 1px;
+  }
+  #toast {
+    top: 7%;
+    font-size: 12px;
+  }
+}
+@media (max-height: 360px) {
+  #quest {
+    top: 87px;
+  }
+  #stick {
+    width: 86px;
+    height: 86px;
+  }
+  .console .equipment .cell {
+    height: 13vh;
+    aspect-ratio: auto;
+  }
+  .console .actions button,
+  .console .blueprint .cta {
+    padding: 0.6em 0.4em;
+  }
+  .console .detail-title .art {
+    width: 5.5vw;
+    height: 5.5vw;
+  }
+  .console .fighter,
+  .console .detail,
+  .console .storage {
+    padding: 8px;
+  }
+  .console .recipe-list button {
+    min-height: 2.85em;
+  }
+}
+
+#waypoint {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -100%) rotate(45deg);
+  width: 15px;
+  height: 15px;
+  background: #ffe291;
+  border: 2px solid #fff0c1;
+  box-shadow:
+    0 0 0 2px #442e15a0,
+    0 0 14px #ffb13e;
+  z-index: -1;
+}
+#waypoint:after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  background: #815328;
+}
+.console .cells,
+.console .cells * {
+  touch-action: none;
+}
+.console .dragging {
+  position: fixed;
+  pointer-events: none;
+  z-index: 20;
+  transform: translate(-50%, -70%);
+  filter: drop-shadow(0 5px 5px #050b10b0);
+}
+.console .dragging .art {
+  width: min(12vh, 88px);
+  height: min(12vh, 88px);
+}
+@media (max-height: 550px) {
+  #waypoint {
+    width: 12px;
+    height: 12px;
+  }
+  #waypoint:after {
+    inset: 2px;
+  }
+}

@@ -1,5 +1,18 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import {
+  upgrade,
+  chapters,
+  enemies,
+  syncSlots,
+  damage,
+  hits,
+  tools,
+  durability,
+  recipes,
+  yields,
+} from "./survival.js";
+import { createPanel } from "./panel.js";
 const $ = (id) => document.getElementById(id),
   R = new T.WebGLRenderer({ antialias: true }),
   scene = new T.Scene(),
@@ -72,9 +85,9 @@ function tex(src) {
   m.anisotropy = 4;
   return m;
 }
-const soil = tex(new URL('./soil.webp', import.meta.url).href),
-  atlas = tex(new URL('./atlas.webp', import.meta.url).href),
-  spruce = tex(new URL('./branch.webp', import.meta.url).href);
+const soil = tex(new URL("./soil.webp", import.meta.url).href),
+  atlas = tex(new URL("./atlas.webp", import.meta.url).href),
+  spruce = tex(new URL("./branch.webp", import.meta.url).href);
 soil.wrapS = soil.wrapT = T.MirroredRepeatWrapping;
 soil.repeat.set(10, 10);
 const cloth = new T.MeshStandardMaterial({
@@ -227,6 +240,32 @@ function person(bad) {
   );
   shape(body, 0x263336, 0, 1.575, 0.15, 0.34, 0.23, 0.22, roundG);
   if (!bad) {
+    for (let i of [-1, 1]) {
+      shape(
+        body,
+        0x151a19,
+        i * 0.082,
+        1.697,
+        0.222,
+        0.049,
+        0.022,
+        0.037,
+        roundG,
+      );
+      shape(
+        body,
+        0x232c2e,
+        i * 0.21,
+        1.658,
+        0.008,
+        0.074,
+        0.164,
+        0.152,
+        roundG,
+      );
+    }
+    shape(body, 0x434a46, 0, 1.835, 0.185, 0.17, 0.097, 0.075);
+    shape(body, 0xf6c781, 0, 1.835, 0.23, 0.104, 0.058, 0.03);
     shape(body, 0x2b3536, 0, 1.787, 0, 0.475, 0.335, 0.51, roundG);
     shape(body, 0x424a43, 0, 1.745, 0.165, 0.45, 0.07, 0.37, roundG);
     shape(body, 0x494e35, 0, 1.16, -0.25, 0.573, 0.72, 0.345, roundG);
@@ -307,11 +346,34 @@ function model(g, t) {
       b(0xdb3428, x, 0.67, z, 0.14, 0.13, 0.14, rockG);
     }
   }
-  if (t === "scrap" || t === "cache") {
-    b(t === "cache" ? 0xb03724 : 0x526561, 0, 0.43, 0, 1.38, 0.86, 0.92);
+  if (t === "scrap") {
+    b(0x44484d, -0.07, 0.39, 0, 1.54, 1.12, 1.29, rockG).rotation.y = 0.42;
+    b(0x535658, -0.44, 0.23, -0.22, 0.84, 0.67, 0.81, rockG).rotation.z = 0.24;
+    b(0x333a3e, 0.52, 0.15, 0.26, 0.63, 0.46, 0.74, rockG).rotation.y = 0.61;
+    for (let i = 0; i < 6; i++) {
+      const x = -0.48 + i * 0.17;
+      const y = 0.66 + Math.sin(i * 0.68) * 0.22;
+      const z = 0.26 + Math.cos(i * 0.72) * 0.13;
+      b(
+        i % 2 ? 0xb96832 : 0x9c492c,
+        x,
+        y,
+        z,
+        0.3,
+        0.16,
+        0.28,
+        rockG,
+      ).rotation.y = i * 0.73;
+      if (i % 2)
+        b(0xcfb59b, x + 0.025, y + 0.06, z + 0.06, 0.11, 0.065, 0.1, rockG);
+    }
+  }
+  if (t === "cache") {
+    b(0xb03724, 0, 0.43, 0, 1.38, 0.86, 0.92);
     for (let x of [-0.51, 0.51]) b(0x273335, x, 0.44, 0, 0.115, 0.9, 0.95);
     b(0xf4ba50, 0, 0.5, 0.471, 0.28, 0.19, 0.04);
     b(0x9ca698, 0, 0.88, 0, 1.41, 0.08, 0.96);
+    for (let x of [-0.51, 0.51]) b(0xde9b37, x, 0.77, 0.497, 0.13, 0.2, 0.075);
   }
   if (t === "tent") {
     for (let side of [-1, 1]) {
@@ -399,8 +461,9 @@ const zones = ["Тихая бухта", "Сосновый бор", "Старый
     tree: "Дерево",
     stone: "Камень",
     berry: "Ягоды",
-    scrap: "Металл",
-    cache: "Детали",
+    scrap: "Железо",
+    pick: "Кирка",
+    cache: "Плата",
     floor: "Настил",
     bench: "Верстак",
     wall: "Стена",
@@ -432,12 +495,14 @@ try {
 } catch {
   saved = false;
 }
+upgrade(s);
 const inv = s.inv,
   level = () => 1 + Math.floor(s.xp / 60),
   max = () => 90 + 10 * level(),
   has = (t) => s.built.some((o) => o.t === t),
   dist = (a, b = s) => Math.hypot(a.x - b.x, a.z - b.z);
 function save() {
+  syncSlots(s);
   try {
     localStorage.setItem(key, JSON.stringify(s));
   } catch {
@@ -510,6 +575,9 @@ function add(t, x, z, rot = 0) {
 }
 function load() {
   if (world) {
+    $("markers").replaceChildren();
+    cd = 0;
+    swing = 0;
     world.traverse((o) => {
       if (
         o.geometry?.attributes.color ||
@@ -521,6 +589,7 @@ function load() {
     });
     scene.remove(world);
   }
+  mining = null;
   world = group(scene);
   objects = [];
   foes = [];
@@ -654,24 +723,17 @@ function load() {
   if (!n) s.built.forEach((o) => add(o.t, o.x, o.z, o.rot));
   else {
     if (n > 1) for (let x of [-10, 6, 14]) add("ruin", x, -3);
-    for (let i = 0; i < n * 4; i++) {
-      let { g, body, legs, arms } = person(true);
-      world.add(g);
-      let a = i * 2.4,
+    for (let i = 0; i < 5 + n * 2; i++) {
+      const angle = i * 2.4,
         r = i === 0 ? 5.8 : 8 + rand() * 11;
-      foes.push({
-        g,
-        body,
-        legs,
-        arms,
-        t: "bad",
-        x: Math.sin(a) * r,
-        z: -Math.cos(a) * r,
-        hp: 25 + 10 * n,
-        wait: 0,
-      });
+      const kind =
+        n >= 2 && i % 4 === 2 ? "heavy" : i % 3 === 1 ? "runner" : "walker";
+      spawn(kind, Math.sin(angle) * r, -Math.cos(angle) * r, i);
     }
+    if (n === 3 && !s.story.boss) spawn("boss", 0, -9, 99);
   }
+  if (!n && s.wave) spawnWave();
+  $("waypoint").hidden = true;
   $("zone").textContent = zones[n];
   $("mapname").textContent = "Карта  ·  M";
   refresh();
@@ -692,6 +754,8 @@ function gain(v) {
   }
 }
 const icons = {
+  axe: "M4 21L17 4M12 5Q17 5 21 10L16 15L11 9Z",
+  pick: "M4 21L17 4M6 4Q16 3 21 16Q15 9 6 4Z",
   bag: "M5 10Q5 5 12 5T19 10V21H5Z M9 5V2H15V5 M8 18V13H16V18Z",
   craft: "M3 19L16 6M13 3L21 11M4 5L8 4L20 18L17 21L4 8Z",
   build: "M2 11L12 3L22 11M5 10V21H19V10M10 21V14H14V21",
@@ -706,70 +770,196 @@ const icon = (k) =>
 const tool = group(hero.arms[1], 0, -0.52, 0.04);
 shape(tool, wood, 0, 0, 0.32, 0.07, 0.07, 1.1);
 const blade = shape(tool, 0xb7c7c9, 0, 0, 0.8, 0.12, 0.43, 0.23);
+const pointHead = shape(tool, 0xd5d3c9, 0, 0, 0.94, 0.15, 0.3, 0.15, coneG);
+pointHead.rotation.x = Math.PI / 2;
+const pickHead = group(tool, 0, 0, 0.76);
+for (let i = -2; i <= 2; i++)
+  shape(
+    pickHead,
+    iron,
+    0,
+    i * 0.17,
+    -i * i * 0.031,
+    0.11,
+    0.21,
+    0.16 - 0.037 * Math.abs(i),
+  ).rotation.x = -i * 0.29;
+const chest = group(hero.body);
+shape(chest, 0x40513b, 0, 1.19, 0.03, 0.64, 0.61, 0.48, roundG);
+for (let i = -1; i <= 1; i++)
+  shape(chest, 0x5b674d, i * 0.16, 1.08, 0.24, 0.145, 0.19, 0.1);
+function held(k) {
+  tool.visible = !!k;
+  tool.scale.z = k === "spear" ? 1.8 : 1;
+  blade.visible = k === "axe";
+  pointHead.visible = k === "spear";
+  pickHead.visible = k === "pick";
+  chest.visible = s.vest;
+}
+
+// Render the equipped 3D survivor on the existing WebGL context once per loadout.
+const portraitCanvas = document.createElement("canvas");
+let lastKit;
+function portrait(host) {
+  const kit = [s.hand, s.vest, innerWidth, innerHeight].join("|");
+  if (lastKit !== kit) {
+    held(s.hand);
+    const showroom = new T.Scene(),
+      copy = hero.g.clone(),
+      lamp = new T.DirectionalLight(0xffdfb8, 2.4);
+    lamp.position.set(3, 5, 4);
+    copy.position.set(0, 0, 0);
+    copy.rotation.set(0, -0.36, 0);
+    copy.children[0].position.y = 0;
+    for (const limb of [
+      ...copy.children.slice(1),
+      ...copy.children[0].children.slice(0, 2),
+    ])
+      limb.rotation.x = 0;
+    const c = new T.OrthographicCamera(
+      (-innerWidth / innerHeight) * 1.22,
+      (innerWidth / innerHeight) * 1.22,
+      1.22,
+      -1.22,
+      0.1,
+      20,
+    );
+    c.position.set(0, 1.7, 5);
+    c.lookAt(0, 1, 0);
+    showroom.add(copy, lamp, new T.HemisphereLight(0xe4f6ff, 0xaec8d4, 1.9));
+    const clear = R.getClearColor(new T.Color());
+    R.setClearColor(0x1e3334, 1);
+    R.render(showroom, c);
+    const h = R.domElement.height;
+    portraitCanvas.height = h;
+    portraitCanvas.width = h * 0.88;
+    portraitCanvas
+      .getContext("2d")
+      .drawImage(
+        R.domElement,
+        -(R.domElement.width - portraitCanvas.width) / 2,
+        0,
+      );
+    R.setClearColor(clear, 1);
+    R.render(scene, cam);
+    lastKit = kit;
+  }
+  host.append(portraitCanvas);
+}
 function refresh() {
-  tool.visible = !!(inv.axe || inv.spear);
-  tool.scale.z = inv.spear ? 1.8 : 1;
-  blade.scale.y = inv.spear ? 0.12 : 0.43;
+  held(s.hand);
   $("stats").innerHTML =
     '<div class="row"><b>УР. ' +
     level() +
     "</b><span>♥ " +
-    Math.ceil(s.hp) +
+    Math.max(0, Math.ceil(s.hp)) +
     " / " +
     max() +
     '</span></div><div class="bar"><i style="width:' +
-    (100 * s.hp) / max() +
+    (100 * Math.max(0, s.hp)) / max() +
     '%"></i></div><small>Опыт　' +
     (s.xp % 60) +
     ' / 60</small><div class="bar"><i id="xp" style="width:' +
     (100 * (s.xp % 60)) / 60 +
     '%"></i></div>';
+  const all = chapters(s);
+  const at = all.findIndex((ch) => ch.tasks.some((t) => !t.done));
+  const task = all[at]?.tasks.find((t) => !t.done);
   $("quest").innerHTML =
-    "<b>СЕВЕРНЫЙ РУБЕЖ</b><br>" +
-    (!inv.axe
-      ? "Создайте топор · 3 дерева, 2 камня"
-      : !has("bench")
-        ? "Постройте верстак в лагере"
-        : !inv.spear
-          ? "Изготовьте копьё"
-          : !has("radio")
-            ? "Соберите радиостанцию · " + Math.min(3, inv.cache) + "/3 детали"
-            : "Связь восстановлена ✓");
+    "<b>" +
+    (at < 0
+      ? "СИГНАЛ ПРИНЯТ"
+      : at + 1 + " / 5　" + all[at].title.toUpperCase()) +
+    "　›</b><span>" +
+    (task?.hint || "Свободная игра") +
+    "</span>";
   $("heal").innerHTML = icon("heal") + inv.med;
 }
-const recipes = {
-  axe: [{ tree: 3, stone: 2 }, "Удваивает добычу дерева и камня"],
-  spear: [{ tree: 4, stone: 3 }, "Дальний удар · 24 урона"],
-  med: [{ berry: 3 }, "Восстанавливает 45 здоровья"],
-  armor: [{ scrap: 6, tree: 3 }, "Снижает урон вдвое · нужен верстак"],
-  floor: [{ tree: 2 }, "Деревянный пол"],
-  wall: [{ tree: 3 }, "Перегородка · R для поворота"],
-  bench: [{ tree: 6, stone: 4 }, "Открывает броню и радиостанцию"],
-  radio: [
-    { scrap: 8, cache: 3, tree: 5 },
-    "Нужен верстак · детали в красных ящиках депо",
-  ],
-};
-const cost = (t) => Object.entries(recipes[t][0]),
-  price = (t) =>
-    cost(t)
-      .map(([k, v]) => names[k] + " " + inv[k] + "/" + v)
-      .join(" · ");
+const cost = (t) => Object.entries(recipes[t][0]);
 function pay(t) {
-  for (let [k, v] of cost(t)) inv[k] -= v;
+  for (const [k, n] of cost(t)) inv[k] -= n;
   gain(10);
   refresh();
   save();
 }
-function close() {
-  $("overlay").hidden = true;
-  auto = false;
-}
-function menu(title, desc, items) {
+function pause() {
   placing = null;
+  mining = null;
   dock();
   auto = false;
   goal = target = null;
+  keys.clear();
+}
+function close() {
+  $("overlay").hidden = true;
+  $("panel").classList.remove("console");
+  $("panel").onclick = null;
+  auto = false;
+  keys.clear();
+}
+function craft(t) {
+  const build = ["bench", "radio", "floor", "wall"].includes(t);
+  if (!["med", "wall", "floor"].includes(t) && (inv[t] || has(t))) return false;
+  if (["armor", "radio"].includes(t) && !has("bench"))
+    return msg("Сначала постройте верстак");
+  const missing = cost(t).filter(([k, n]) => n > inv[k]);
+  if (missing.length)
+    return msg(
+      "Нужно ещё · " +
+        missing.map(([k, n]) => names[k] + " × " + (n - inv[k])).join(", "),
+    );
+  if (build) {
+    if (s.zone || s.wave) return msg("Стройка доступна в спокойном лагере");
+    close();
+    placing = t;
+    rotation = 0;
+    dock();
+    return false;
+  }
+  inv[t]++;
+  if (durability[t]) s.wear[t] = durability[t];
+  if (t === "pick") s.story.pick = true;
+  if (t === "spear" || (!s.hand && damage[t])) s.hand = t;
+  if (t === "armor") s.vest = true;
+  pay(t);
+  msg("Создано · " + names[t]);
+  return true;
+}
+const openPanel = createPanel({
+  s,
+  names,
+  zones,
+  has,
+  level,
+  max,
+  save,
+  refresh,
+  close,
+  pause,
+  craft,
+  travel,
+  portrait,
+  heal,
+});
+const bag = () => openPanel("bag"),
+  book = (build = false) => openPanel(build ? "build" : "craft"),
+  map = () => openPanel("map"),
+  journal = () => openPanel("journal");
+$("quest").onclick = journal;
+function tent() {
+  if (!inv.axe) {
+    inv.axe = 1;
+    s.wear.axe = durability.axe;
+    s.hand ||= "axe";
+    refresh();
+    save();
+    msg("В палатке найден запасной топор");
+  } else bag();
+}
+function menu(title, desc, items) {
+  pause();
+  $("panel").onclick = null;
+  $("panel").classList.remove("console");
   $("overlay").hidden = false;
   $("panel").innerHTML =
     '<div class="row"><h2>' +
@@ -794,45 +984,6 @@ function menu(title, desc, items) {
   }
   $("panel").scrollTop = 0;
 }
-function book(build = false) {
-  if (build && s.zone) return msg("Строительство доступно в лагере");
-  menu(
-    build ? "Строительство" : "Мастерская",
-    build
-      ? "Выберите постройку и нажмите на свободное место в лагере."
-      : "Снаряжение надевается автоматически.",
-    (build
-      ? ["floor", "wall", "bench", "radio"]
-      : ["axe", "spear", "med", "armor"]
-    ).map((t) => {
-      let done =
-        t !== "med" && (inv[t] || (["bench", "radio"].includes(t) && has(t)));
-      return [
-        names[t],
-        recipes[t][1] + "<br>" + price(t),
-        done ? "✓" : build ? "Выбрать" : "Создать",
-        () => {
-          if (done) return;
-          if (["armor", "radio"].includes(t) && !has("bench"))
-            return msg("Сначала постройте верстак");
-          if (cost(t).some(([k, v]) => inv[k] < v))
-            return msg("Не хватает ресурсов");
-          if (build) {
-            close();
-            placing = t;
-            rotation = 0;
-            dock();
-            return;
-          }
-          inv[t] = (inv[t] || 0) + 1;
-          pay(t);
-          book();
-          msg("Создано · " + names[t]);
-        },
-      ];
-    }),
-  );
-}
 function heal() {
   if (s.hp >= max()) return msg("Здоровье полное");
   if (!inv.med) return msg("Для аптечки нужны 3 ягоды");
@@ -841,53 +992,13 @@ function heal() {
   refresh();
   save();
 }
-function bag() {
-  menu(
-    "Рюкзак",
-    "Побеждено заражённых · " +
-      s.kills +
-      "<br>Снаряжение · " +
-      (["axe", "spear", "armor"]
-        .filter((k) => inv[k])
-        .map((k) => names[k])
-        .join(", ") || "кулаки"),
-    [
-      [
-        "Запасы",
-        ["tree", "stone", "berry", "scrap", "cache"]
-          .map((k) => names[k] + " × " + inv[k])
-          .join("<br>"),
-        "Крафт",
-        () => book(),
-      ],
-      [
-        "Ягоды × " + inv.berry,
-        "+10 здоровья",
-        "Съесть",
-        () => {
-          if (inv.berry && s.hp < max()) {
-            inv.berry--;
-            s.hp = Math.min(max(), s.hp + 10);
-            refresh();
-            save();
-            bag();
-          }
-        },
-      ],
-      [
-        "Аптечка × " + inv.med,
-        "+45 здоровья",
-        "Лечиться",
-        () => {
-          heal();
-          bag();
-        },
-      ],
-    ],
-  );
-}
 function travel(i) {
+  if (s.wave) return msg("Сначала отбейте атаку");
   if (i === s.zone) return close();
+  enterZone(i);
+}
+function enterZone(i) {
+  s.dead = [];
   s.zone = i;
   s.x = s.z = 0;
   if (!i) {
@@ -900,27 +1011,10 @@ function travel(i) {
   load();
   msg(zones[i]);
 }
-function map() {
-  menu(
-    "Карта района",
-    "Переход бесплатный. При возвращении ресурсы и противники обновляются. Постройки сохраняются.",
-    zones.map((z, i) => [
-      z,
-      [
-        "Безопасно · база и костёр",
-        "Легко · древесина, ягоды",
-        "Средне · камень, металл",
-        "Опасно · металл, детали",
-      ][i],
-      s.zone === i ? "Вы здесь" : "Перейти",
-      () => travel(i),
-    ]),
-  );
-}
 function help() {
   menu(
     "Как играть",
-    "Двигайтесь джойстиком, клавишами WASD или нажатием на землю. Нажмите на ресурс, чтобы подойти и собрать его. Удерживайте золотую кнопку или пробел для боя и сбора.<br><br>B — стройка, C — крафт, I — рюкзак, M — карта, H — аптечка. Esc — закрыть. У костра можно бесплатно вылечиться.<br><br>При гибели вы вернётесь домой и потеряете половину обычных материалов. Снаряжение и детали останутся.<br><br>" +
+    "Нажмите на дерево, валун или жилу, чтобы подойти и добыть ресурс. Топор и кирка берутся из рюкзака автоматически. Сломался топор? Подойдите к палатке и нажмите на неё.<br><br>Золотая метка указывает на цель текущего задания. Нажмите на задание, чтобы открыть журнал. В рюкзаке предметы можно перетаскивать или переносить кнопкой.<br><br>Движение — джойстик, WASD или нажатие на землю. Удерживайте золотую кнопку, E или пробел для атаки. У костра можно бесплатно вылечиться.<br><br>J — задания, I — рюкзак, C — крафт, B — стройка, M — карта, H — аптечка, Esc — закрыть.<br><br>После гибели вы вернётесь в лагерь. Сохраните снаряжение и платы, но потеряете половину материалов.<br><br>" +
       (saved
         ? "Прогресс сохраняется в этом браузере."
         : "Хранилище браузера недоступно."),
@@ -995,7 +1089,7 @@ window.onkeydown = (e) => {
   let k = e.code;
   keys.add(k);
   if (innerWidth <= innerHeight) return;
-  if (k === "Space") e.preventDefault();
+  if (k === "Space" && $("overlay").hidden) e.preventDefault();
   if (e.repeat) return;
   if (k === "Escape") {
     close();
@@ -1003,12 +1097,29 @@ window.onkeydown = (e) => {
     dock();
     return;
   }
-  if (!$("overlay").hidden) return;
+  if (!$("overlay").hidden) {
+    if ($("panel").classList.contains("console")) {
+      const tab = {
+        KeyJ: "journal",
+        KeyI: "bag",
+        KeyB: "build",
+        KeyC: "craft",
+        KeyM: "map",
+      }[k];
+      if (tab) {
+        const b = $("panel").querySelector('[data-do="tab-' + tab + '"]');
+        if (b.classList.contains("active")) close();
+        else b.click();
+      }
+    }
+    return;
+  }
   if (placing) {
     if (k === "KeyR") rotation += Math.PI / 2;
     return;
   }
   ({
+    KeyJ: journal,
     KeyM: map,
     KeyI: bag,
     KeyB: () => book(true),
@@ -1035,6 +1146,16 @@ preview.material.transparent = true;
 preview.material.opacity = 0.65;
 preview.visible = false;
 preview.castShadow = false;
+function canPlace({ x, z }) {
+  return (
+    Math.max(Math.abs(x), Math.abs(z)) <= 20 &&
+    dist({ x, z }) >= 1.15 &&
+    !objects.some(
+      (o) =>
+        dist(o, { x, z }) < 1.95 && !(o.t === "floor" && placing !== "floor"),
+    )
+  );
+}
 function project(e) {
   ray.setFromCamera(
     {
@@ -1053,15 +1174,8 @@ R.domElement.onpointerdown = (e) => {
   project(e);
   if (placing) {
     let { x, z } = preview.position;
-    if (
-      Math.max(Math.abs(x), Math.abs(z)) > 20 ||
-      dist({ x, z }) < 1.15 ||
-      objects.some(
-        (o) =>
-          dist(o, { x, z }) < 1.95 && !(o.t === "floor" && placing !== "floor"),
-      )
-    )
-      return msg("Место занято");
+    if (!canPlace(preview.position))
+      return msg("Место занято · выберите свободный участок");
     s.built.push({ t: placing, x, z, rot: rotation });
     add(placing, x, z, rotation);
     let t = placing;
@@ -1070,7 +1184,7 @@ R.domElement.onpointerdown = (e) => {
     pay(t);
     msg(
       t === "radio"
-        ? "Сигнал отправлен! Связь восстановлена."
+        ? "Радиостанция готова · подойдите для связи"
         : "Построено · " + names[t],
     );
     return;
@@ -1081,6 +1195,7 @@ R.domElement.onpointerdown = (e) => {
     ),
     obj = hits[0]?.object;
   while (obj && obj.parent !== world) obj = obj.parent;
+  mining = null;
   target = [...objects, ...foes].find(
     (o) => o.g === obj && names[o.t] && !["wall", "floor"].includes(o.t),
   );
@@ -1097,64 +1212,302 @@ function nearest() {
 }
 function reach(o) {
   return o.t === "bad"
-    ? inv.spear
+    ? s.hand === "spear"
       ? 2.85
       : 1.75
     : o.t === "tent"
       ? 2.65
       : 2.55;
 }
-let swing = 0;
-function action(o = nearest()) {
-  if (cd > 0 || placing) return;
-  if (!o) {
-    msg("Подойдите ближе к цели");
+let swing = 0,
+  mining = null;
+function spawn(kind, x, z, id) {
+  if (s.dead.includes(id)) return;
+  const f = person(true),
+    spec = enemies[kind];
+  world.add(f.g);
+  if (kind === "runner") {
+    shape(f.body, 0xd78b28, 0, 1.31, 0, 0.65, 0.24, 0.49, roundG);
+    f.body.rotation.x = 0.25;
+  } else if (kind === "heavy" || kind === "boss") {
+    const tint = kind === "boss" ? 0xc87e2f : 0x475358;
+    shape(f.body, tint, 0, 1.24, 0, 0.86, 0.6, 0.58, roundG);
+    for (const sign of [-1, 1]) {
+      shape(f.body, 0x293535, sign * 0.39, 1.38, 0, 0.33, 0.31, 0.57, roundG);
+      shape(f.body, 0xf5c465, sign * 0.21, 1.25, 0.25, 0.055, 0.36, 0.05);
+    }
+    if (kind === "boss") {
+      shape(f.body, 0xe68c23, 0, 1.86, 0, 0.54, 0.26, 0.5, roundG);
+      shape(f.body, 0x593e27, 0, 1.79, 0.11, 0.58, 0.065, 0.55);
+    }
+  }
+  // Merge static parts within each moving limb to keep mobile draw calls low.
+  const torso = group(f.body);
+  for (const part of [...f.body.children]) if (part.isMesh) torso.add(part);
+  [torso, ...f.legs, ...f.arms].forEach(bake);
+  f.g.scale.setScalar(spec.size);
+  f.g.position.set(x, 0, z);
+  const marker = document.createElement("div");
+  marker.className = "enemy " + kind;
+  marker.innerHTML = "<span>" + spec.name + "</span><i></i>";
+  $("markers").append(marker);
+  foes.push({
+    ...f,
+    kind,
+    spec,
+    id,
+    marker,
+    t: "bad",
+    x,
+    z,
+    hp: spec.hp,
+    wait: 0.6,
+  });
+}
+function spawnWave() {
+  const wave =
+    s.wave === 1
+      ? ["walker", "runner", "walker", "walker"]
+      : ["runner", "heavy", "walker", "runner", "heavy"];
+  wave.forEach((kind, i) => {
+    const a = (2 * Math.PI * i) / wave.length + s.wave * 0.75;
+    spawn(kind, Math.cos(a) * (9 + i), Math.sin(a) * (9 + i), 100 * s.wave + i);
+  });
+}
+function radio() {
+  if (s.story.won) return journal();
+  if (s.wave) return msg("Сигнал передаётся · защитите лагерь");
+  if (
+    chapters(s)
+      .slice(0, 4)
+      .some((ch) => ch.tasks.some((t) => !t.done))
+  )
+    return journal();
+  menu(
+    "Последний сеанс",
+    "Передадим координаты на береговую станцию. К сигналу сбегутся две волны зомби. До конца боя костёр и переходы будут недоступны.",
+    [
+      [
+        "Начать передачу",
+        "Проверьте оружие и запас аптечек",
+        "В эфир",
+        () => {
+          close();
+          s.wave = 1;
+          s.dead = [];
+          spawnWave();
+          refresh();
+          save();
+          msg("Оборона лагеря · волна 1 / 2");
+        },
+      ],
+      ["Подготовиться", "Вернуться в лагерь", "Позже", close],
+    ],
+  );
+}
+function victory() {
+  s.story.won = true;
+  s.wave = 0;
+  s.dead = [];
+  gain(100);
+  refresh();
+  save();
+  menu(
+    "Сигнал принят",
+    "«Тихая бухта, слышим вас! Идём к берегу». Катер нашёл лагерь по сигналу. Выжившие в безопасности.<br><br>Все пять глав пройдены. Убито зомби · " +
+      s.kills +
+      ". Награда · 100 опыта.",
+    [
+      [
+        "Свободная игра",
+        "Сохраните лагерь и продолжайте вылазки",
+        "Играть",
+        close,
+      ],
+    ],
+  );
+}
+const screenPoint = new T.Vector3();
+function placeMarker(el, o, height) {
+  screenPoint.set(o.x, height, o.z).project(cam);
+  el.style.left = (screenPoint.x + 1) * 50 + "%";
+  el.style.top = (1 - screenPoint.y) * 50 + "%";
+}
+function feedback(o, text, style = "") {
+  const el = document.createElement("span");
+  el.textContent = text;
+  el.className = "float " + style;
+  $("markers").append(el);
+  placeMarker(el, o, o.spec ? o.spec.size * 2.35 : 1.55);
+  setTimeout(() => el.remove(), 850);
+}
+function removeObject(o) {
+  world.remove(o.g);
+  o.g.traverse((m) => {
+    if (!m.isMesh) return;
+    if (m.geometry.attributes.color) m.geometry.dispose();
+    if (![mat, cloth, leaf].includes(m.material)) m.material.dispose();
+  });
+}
+function strike(f) {
+  const n = damage[s.hand] || 9;
+  f.hp -= n;
+  f.g.scale.y = f.spec.size * 0.81;
+  f.marker.lastChild.style.width = Math.max(0, (100 * f.hp) / f.spec.hp) + "%";
+  if (f.hp > 0) {
+    feedback(f, "−" + n, "hit");
     return;
+  }
+  foes.splice(foes.indexOf(f), 1);
+  f.marker.remove();
+  removeObject(f);
+  s.dead.push(f.id);
+  s.kills++;
+  if (s.zone === 1) s.story.forest++;
+  gain(f.spec.xp);
+  if (f.kind === "boss") {
+    s.story.boss = true;
+    inv.med += 2;
+    msg("Смотритель повержен · +2 аптечки");
+  } else if (s.kills % 4 === 0) {
+    inv.med++;
+    msg("У зомби найдена аптечка");
+  }
+  feedback(f, "+" + f.spec.xp + " опыта");
+  if (s.wave && !foes.length) {
+    if (s.wave === 2) return victory();
+    s.wave++;
+    s.dead = [];
+    spawnWave();
+    msg("Вторая волна · держитесь!");
+  }
+}
+function harvest(o) {
+  const k = tools[o.t];
+  if (k && !inv[k]) {
+    auto = false;
+    goal = target = null;
+    return msg(
+      k === "axe"
+        ? "Нужен топор · запасной в палатке"
+        : "Нужна кирка · крафт из 4 брёвен",
+    );
+  }
+  if (k) {
+    held(k);
+    o.left = (o.left ?? hits[o.t]) - 1;
+    if (o.left > 0) {
+      mining = o;
+      feedback(o, names[k] + " · " + (hits[o.t] - o.left) + " / " + hits[o.t]);
+      return;
+    }
+  }
+  const n = yields[o.t];
+  inv[o.t] += n;
+  if (o.t === "scrap" && s.zone === 2) s.story.ore += n;
+  s.taken.push(o.id);
+  objects.splice(objects.indexOf(o), 1);
+  removeObject(o);
+  feedback(o, "+" + n + " " + names[o.t]);
+  gain(5);
+  if (k && --s.wear[k] === 0) {
+    inv[k] = 0;
+    if (s.hand === k) s.hand = inv.spear ? "spear" : null;
+    msg(
+      k === "axe"
+        ? "Топор сломан · возьмите другой в палатке"
+        : "Кирка сломана · сделайте новую",
+    );
+  }
+}
+function action(o = nearest()) {
+  if (cd > 0 || placing || !$("overlay").hidden) return;
+  if (!o) return msg("Подойдите ближе к цели");
+  if (s.wave && o.t !== "bad") {
+    goal = target = null;
+    return msg("Оборона · подождите, пока зомби подойдёт");
   }
   cd = 0.42;
   swing = 0.3;
+  mining = null;
   hero.g.rotation.y = Math.atan2(o.x - s.x, o.z - s.z);
   if (o.t === "bad") {
-    o.hp -= inv.spear ? 24 : inv.axe ? 15 : 9;
-    o.g.scale.y = 0.74;
+    held(s.hand);
+    strike(o);
     if (o.hp > 0) return;
-    foes.splice(foes.indexOf(o), 1);
-    world.remove(o.g);
-    s.kills++;
-    inv.scrap++;
-    gain(14);
-    msg("Заражённый повержен · +1 металл");
   } else if (o.id !== undefined) {
-    let t = o.t,
-      v =
-        t === "cache"
-          ? 1
-          : t === "scrap"
-            ? 2
-            : t === "berry"
-              ? 2
-              : inv.axe
-                ? 4
-                : 2;
-    inv[t] += v;
-    s.taken.push(o.id);
-    objects.splice(objects.indexOf(o), 1);
-    world.remove(o.g);
-    o.g.children.forEach((m) => {
-      m.geometry.dispose();
-      if (![mat, cloth, leaf].includes(m.material)) m.material.dispose();
-    });
-    msg(names[t] + " +" + v);
-    gain(5);
+    harvest(o);
+    if (mining) return;
   } else if (o.t === "fire") {
     s.hp = max();
     msg("Вы согрелись · здоровье восстановлено");
-  } else if (o.t === "tent") bag();
+  } else if (o.t === "tent") tent();
   else if (o.t === "bench") book();
-  else map();
+  else if (o.t === "radio") radio();
   if (o === target) goal = target = null;
   refresh();
   save();
+}
+function enemyTurn(f, dt) {
+  const spec = f.spec,
+    d = dist(f);
+  f.wait -= dt;
+  f.g.scale.y = Math.min(spec.size, f.g.scale.y + dt * 2);
+  const alert = s.wave || d < spec.range;
+  const moving = alert && d > 1.15 * spec.size;
+  if (alert) {
+    f.g.rotation.y = Math.atan2(s.x - f.x, s.z - f.z);
+    if (moving) {
+      const step = spec.speed * dt,
+        dx = (s.x - f.x) / d,
+        dz = (s.z - f.z) / d;
+      let nx = f.x + dx * step,
+        nz = f.z + dz * step;
+      // Slide around barricades. A horde can break through a sealed perimeter.
+      const wall = objects.find(
+        (o) =>
+          o.t === "wall" &&
+          dist(o, { x: nx, z: nz }) < 1.12 &&
+          dist(o, f) > dist(o, { x: nx, z: nz }),
+      );
+      if (wall) {
+        f.blocked = (f.blocked || 0) + dt;
+        if (f.blocked < 1.2) {
+          nx = f.x - dz * step;
+          nz = f.z + dx * step;
+        }
+      } else f.blocked = 0;
+      f.x = nx;
+      f.z = nz;
+    } else if (f.wait <= 0) {
+      const n = Math.ceil(spec.hit * (s.vest ? 0.5 : 1));
+      s.hp -= n;
+      f.wait = spec.delay;
+      hurt = 0.22;
+      feedback(s, "−" + n, "hurt");
+      if (s.hp <= 0) {
+        for (const k of ["tree", "stone", "scrap", "berry"])
+          inv[k] = Math.floor(inv[k] / 2);
+        s.hp = max();
+        s.wave = 0;
+        enterZone(0);
+        dock();
+        msg("Вы погибли · потеряна половина материалов");
+        return true;
+      }
+      refresh();
+    }
+  }
+  walk(f, moving);
+  f.arms[0].rotation.x =
+    -1.24 +
+    0.12 * Math.sin(clock * 6 + f.id) -
+    (f.wait > spec.delay - 0.25 ? 0.62 : 0);
+  f.arms[1].rotation.x = -1.34 - 0.1 * Math.sin(clock * 6 + f.id);
+  f.g.position.set(f.x, 0, f.z);
+  f.marker.hidden = d > 9.6;
+  if (!f.marker.hidden) placeMarker(f.marker, f, spec.size * 2.16);
+  return false;
 }
 function walk(p, moving) {
   let a = moving ? Math.sin(clock * 12) * 0.57 : 0;
@@ -1191,11 +1544,22 @@ function update(dt) {
       joy.z +
       (keys.has("KeyS") || keys.has("ArrowDown")) -
       (keys.has("KeyW") || keys.has("ArrowUp"));
-  if (x || z) goal = target = null;
+  if (x || z) {
+    goal = target = mining = null;
+  }
+  if (swing <= 0) held(s.hand);
+  if (mining && cd <= 0) {
+    const node = mining;
+    mining = null;
+    if (dist(node) <= reach(node))
+      action(nearest()?.t === "bad" ? nearest() : node);
+  }
   if (goal) {
     if (target && dist(target) <= reach(target)) {
-      action(target);
-      if (target?.t !== "bad") goal = target = null;
+      if (cd <= 0) {
+        action(target);
+        if (target?.t !== "bad") goal = target = null;
+      }
     } else if (dist(goal) < 0.15) goal = target = null;
     else {
       x = goal.x - s.x;
@@ -1227,70 +1591,139 @@ function update(dt) {
   }
   hero.g.position.set(s.x, 0, s.z);
   walk(hero, l > 0);
-  for (let f of foes) {
-    let d = dist(f);
-    f.wait -= dt;
-    f.g.scale.y = Math.min(1, f.g.scale.y + dt * 2);
-    let moving = d < 7.6 && d > 1.17;
-    if (d < 7.6) {
-      f.g.rotation.y = Math.atan2(s.x - f.x, s.z - f.z);
-      if (moving) {
-        f.x += ((s.x - f.x) / d) * dt * (1.15 + 0.27 * s.zone);
-        f.z += ((s.z - f.z) / d) * dt * (1.15 + 0.27 * s.zone);
-      } else if (f.wait <= 0) {
-        s.hp -= inv.armor ? 5 : 10;
-        f.wait = 1.2;
-        hurt = 0.22;
-        refresh();
-        if (s.hp <= 0) {
-          for (let k of ["tree", "stone", "scrap", "berry"])
-            inv[k] = Math.floor(inv[k] / 2);
-          s.hp = max();
-          travel(0);
-          msg("Вы погибли · потеряна половина материалов");
-          return;
-        }
-      }
-    }
-    walk(f, moving);
-    f.g.position.set(f.x, 0, f.z);
-  }
+  cam.position.set(s.x, 18, s.z + 14);
+  cam.lookAt(s.x, 0, s.z);
+  cam.updateMatrixWorld();
+  for (let f of foes) if (enemyTurn(f, dt)) return;
   let o = nearest();
-  if ((auto || keys.has("Space") || keys.has("KeyE")) && o && cd <= 0)
+  if (
+    (auto || keys.has("Space") || keys.has("KeyE")) &&
+    o &&
+    cd <= 0 &&
+    (o.t === "bad" ||
+      (!s.wave && o.id !== undefined && (!tools[o.t] || inv[tools[o.t]])))
+  )
     action(o);
   let label =
-    o?.t === "bad"
+    s.wave || o?.t === "bad"
       ? "Удар"
-      : o?.id !== undefined
-        ? "Собрать"
-        : o
-          ? "Открыть"
-          : "Действие";
+      : o?.t === "tree"
+        ? "Рубить"
+        : tools[o?.t]
+          ? "Добыть"
+          : o?.t === "fire"
+            ? "Отдых"
+            : o?.t === "radio"
+              ? "Связь"
+              : o?.id !== undefined
+                ? "Собрать"
+                : o
+                  ? "Открыть"
+                  : "Действие";
   if (old !== label) {
     old = label;
-    $("act").innerHTML = icon(label === "Удар" ? "hit" : "hand") + label;
+    $("act").innerHTML =
+      icon(label === "Удар" ? "hit" : tools[o?.t] || "hand") + label;
   }
   preview.visible = !!placing;
+  if (placing) {
+    preview.material.color.setHex(
+      canPlace(preview.position) ? 0x88ffb2 : 0xff554b,
+    );
+    preview.rotation.y = rotation;
+    preview.scale.z = placing === "wall" ? 0.34 : 2;
+  }
   $("hud").style.boxShadow = hurt > 0 ? "inset 0 0 80px #ff392f99" : "";
   if (clock > hudtime) {
     hudtime = clock + 0.09;
     radar();
     $("tip").textContent = placing
       ? names[placing] + " · укажите место"
-      : o
-        ? names[o.t] +
-          (o.hp ? "  ♥ " + o.hp : o.t === "fire" ? " · отдохнуть" : "") +
-          "  [E]"
-        : Math.max(Math.abs(s.x), Math.abs(s.z)) > 19
-          ? "Карта района · M"
-          : "";
+      : s.wave && o?.t !== "bad"
+        ? "Осталось зомби · " + foes.length
+        : o
+          ? (o.spec
+              ? o.spec.name + " · ♥ " + o.hp
+              : tools[o.t]
+                ? names[o.t] +
+                  " · " +
+                  (inv[tools[o.t]]
+                    ? names[tools[o.t]] +
+                      " " +
+                      s.wear[tools[o.t]] +
+                      "/" +
+                      durability[tools[o.t]]
+                    : o.t === "tree"
+                      ? "нужен топор"
+                      : "нужна кирка")
+                : names[o.t] + (o.t === "fire" ? " · отдохнуть" : "")) + "  [E]"
+          : Math.max(Math.abs(s.x), Math.abs(s.z)) > 19
+            ? "Карта района · M"
+            : "";
   }
   for (let o of objects)
     if (o.t === "tree")
       o.g.children.at(-1).material.opacity =
         Math.abs(s.x - o.x) < 1.36 && o.z > s.z && o.z - s.z < 4 ? 0.27 : 1;
-  cam.position.set(s.x, 18, s.z + 14);
-  cam.lookAt(s.x, 0, s.z);
+}
+// Guide the next task without moving the survivor or revealing future chapters.
+function objective() {
+  const q = s.story;
+  const resource = (t) => objects.filter((o) => o.t === t);
+  const closest = (list) =>
+    list.reduce((best, o) => (!best || dist(o) < dist(best) ? o : best), null);
+  if (q.won || placing) return;
+  if (s.wave) return closest(foes);
+  let t;
+  if (!inv.axe && !s.zone) t = "tent";
+  else if (!q.pick || (!inv.pick && q.ore < 6))
+    t = inv.tree < 4 ? "tree" : null;
+  else if (!inv.spear)
+    t = inv.stone < 3 ? "stone" : inv.tree < 4 ? "tree" : null;
+  else if (q.forest < 3) return s.zone === 1 ? closest(foes) : null;
+  else if (q.ore < 6) return s.zone === 2 ? closest(resource("scrap")) : null;
+  else if (!has("bench"))
+    t = inv.tree < 6 ? "tree" : inv.stone < 4 ? "stone" : null;
+  else if (!q.boss)
+    return s.zone === 3 ? foes.find((f) => f.kind === "boss") : null;
+  else if (!has("radio"))
+    t =
+      inv.cache < 3
+        ? "cache"
+        : inv.scrap < 8
+          ? "scrap"
+          : inv.tree < 5
+            ? "tree"
+            : null;
+  else t = "radio";
+  return t ? closest(resource(t)) : null;
+}
+function showObjective(c) {
+  const next = objective(),
+    el = $("waypoint");
+  el.hidden = !next;
+  if (!next) return;
+  c.beginPath();
+  c.arc(
+    150 + next.x * 6.8,
+    150 + next.z * 6.8,
+    15 + 2 * Math.sin(clock * 4),
+    0,
+    Math.PI * 2,
+  );
+  c.lineWidth = 5;
+  c.strokeStyle = "#ffcf60";
+  c.stroke();
+  const x = next.x,
+    z = next.z;
+  const h = next.spec
+    ? next.spec.size * 2.2 + 0.9
+    : next.t === "tree"
+      ? 2.45
+      : next.t === "tent"
+        ? 2.75
+        : 1.55;
+  placeMarker(el, { x, z }, h + Math.sin(clock * 3) * 0.065);
 }
 function radar() {
   let c = $("radar").getContext("2d");
@@ -1311,18 +1744,28 @@ function radar() {
             berry: "#e2a35a",
             bad: "#ff5f52",
             cache: "#ffe368",
-            scrap: "#72c5ce",
+            scrap: "#ff914c",
+            radio: "#8affee",
           }[o.t] || "#eeb45b";
     c.beginPath();
     c.arc(
       150 + o.x * 6.8,
       150 + o.z * 6.8,
-      o === s ? 9 : o.t === "bad" ? 6 : 4,
+      o === s
+        ? 9
+        : o.kind === "boss"
+          ? 11
+          : o.t === "bad"
+            ? 6
+            : o.t === "cache"
+              ? 8
+              : 4,
       0,
       7,
     );
     c.fill();
   }
+  showObjective(c);
 }
 load();
 dock();
