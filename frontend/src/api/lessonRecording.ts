@@ -5,6 +5,7 @@ export interface RecordingRoomState {
   available: boolean;
   /** The teacher set recording up, so pupils are asked. */
   enabled: boolean;
+  /** On unless the teacher switched it off; it acts only once `enabled`. */
   autoRecord: boolean;
   viewerConsent: RecordingConsent;
   /** Filled for the teacher only. */

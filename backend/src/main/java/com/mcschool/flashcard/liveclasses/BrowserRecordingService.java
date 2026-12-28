@@ -88,9 +88,6 @@ public class BrowserRecordingService {
     @Transactional
     public Settings saveSettings(AuthenticatedUser caller, SettingsRequest request) {
         accessService.requireActiveUser(caller.id());
-        if (request.autoRecord() && !request.guardianConsentConfirmed()) {
-            throw new ConflictException("GUARDIAN_CONSENT_REQUIRED", "Confirm the parents' consent first");
-        }
         Timestamp confirmed = request.guardianConsentConfirmed() ? Timestamp.from(now()) : null;
         db.update("""
             INSERT INTO lesson_recording_settings(teacher_id, auto_record, guardian_consent_at) VALUES (?, ?, ?)
@@ -379,10 +376,10 @@ public class BrowserRecordingService {
                 FROM lesson_recording_settings WHERE teacher_id = ?""", (row, index) -> {
                     Integer days = row.getObject("retention_days", Integer.class);
                     Long quota = row.getObject("quota_bytes", Long.class);
-                    return new TeacherSettings(row.getBoolean("auto_record") && row.getBoolean("confirmed"), row.getBoolean("confirmed"),
+                    return new TeacherSettings(row.getBoolean("auto_record"), row.getBoolean("confirmed"),
                             days == null ? properties.retentionDays() : days, quota == null ? properties.teacherLimitBytes() : quota);
                 }, teacherId).stream().findFirst()
-                .orElseGet(() -> new TeacherSettings(false, false, properties.retentionDays(), properties.teacherLimitBytes()));
+                .orElseGet(() -> new TeacherSettings(true, false, properties.retentionDays(), properties.teacherLimitBytes()));
     }
 
     /** Saved videos plus the parts of open uploads. {@code teacherId} null counts the whole platform. */

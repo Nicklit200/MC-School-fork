@@ -110,7 +110,10 @@ class BrowserRecordingIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void nothingIsRecordedBeforeEveryoneAgreed() {
-        assertThatThrownBy(() -> service.saveSettings(teacher, new SettingsRequest(true, false))).isInstanceOf(ConflictException.class);
+        assertThat(service.settings(teacher).autoRecord()).as("automatic unless switched off").isTrue();
+        service.saveSettings(teacher, new SettingsRequest(false, false));
+        assertThat(service.settings(teacher).autoRecord()).isFalse();
+        service.saveSettings(teacher, new SettingsRequest(true, false));
         assertThatThrownBy(() -> service.start(teacher, classId, "video/webm")).isInstanceOf(ConflictException.class);
         assertThat(service.state(pupil, classId).enabled()).isFalse();
 

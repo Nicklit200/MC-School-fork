@@ -15,6 +15,8 @@ describe('when a lesson is recorded', () => {
     expect(recordingStep(state([['a', 'GRANTED'], ['b', 'DENIED', false]]), ['a'], 'idle', false)).toBe('start');
     expect(recordingStep(state([['a', 'GRANTED']], false), ['a'], 'idle', false)).toBeNull();
     expect(recordingStep(state([['a', 'GRANTED']]), ['a'], 'idle', true)).toBeNull();
+    // The parents' consent is not confirmed yet.
+    expect(recordingStep({ ...state([['a', 'GRANTED']]), enabled: false }, ['a'], 'idle', false)).toBeNull();
   });
   it('waits for a newcomer and ends after a no', () => {
     expect(recordingStep(state([['a', 'GRANTED']]), ['a', 'new'], 'recording', false)).toBe('pause');

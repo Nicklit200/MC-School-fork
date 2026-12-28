@@ -16,7 +16,7 @@ export function recordingStep(state: RecordingRoomState, inRoom: string[], phase
     if (present.some(pupil => pupil.consent === 'DENIED')) return 'stop';
     return agreed ? phase === 'paused' ? 'resume' : null : phase === 'recording' ? 'pause' : null;
   }
-  return phase === 'idle' && state.autoRecord && !stoppedByTeacher && agreed && present.length > 0 ? 'start' : null;
+  return phase === 'idle' && state.enabled && state.autoRecord && !stoppedByTeacher && agreed && present.length > 0 ? 'start' : null;
 }
 
 /**
@@ -36,9 +36,11 @@ export function LessonRecordingBar({ classId, ownerId, isHost, recordingActive, 
   // After "stop" the lesson is not recorded again until the teacher says so.
   const stopped = useRef(false);
   const alive = useRef(true);
+  const reminded = useRef(false);
 
   const start = useCallback((from: RecordingRoomState) => {
     stopped.current = false;
+    setOpen(false);
     return startRecording({ classId, ownerId, room, fps: from.fps, videoKbps: from.videoKbps, minPartBytes: from.minPartBytes, stage: () => document.querySelector('.online-class-room__main') });
   }, [classId, ownerId, room]);
 
@@ -47,6 +49,8 @@ export function LessonRecordingBar({ classId, ownerId, isHost, recordingActive, 
     if (!next || !alive.current) return;
     setState(next);
     onAvailable(next.available);
+    // Automatic recording still needs one confirmation from the teacher: show it once per lesson instead of silently not recording.
+    if (isHost && next.available && next.autoRecord && !next.enabled && !reminded.current) { reminded.current = true; setOpen(true); }
     if (!isHost || !next.available || room.state !== 'connected') return;
     const now = recorderView();
     if (now.phase !== 'idle' && now.classId !== classId) return;
@@ -117,7 +121,7 @@ export function LessonRecordingBar({ classId, ownerId, isHost, recordingActive, 
       <RecordingSettings onChange={() => void refresh()} />
       {state.enabled && names && <p role="status">{t('Ждём согласия', 'Warten auf Zustimmung', 'Чекаємо на згоду')}: {names}</p>}
       <button type="button" className="lesson-rec__main" disabled={!state.enabled || waiting.length > 0}
-        onClick={() => { setOpen(false); void start(state); }}>{t('Начать запись', 'Aufnahme starten', 'Почати запис')}</button>
+        onClick={() => void start(state)}>{t('Начать запись', 'Aufnahme starten', 'Почати запис')}</button>
     </div>}
   </div>;
 }
