@@ -5,8 +5,8 @@ import './recording.css';
 
 const gigabytes = (bytes: number) => (bytes / 1024 ** 3).toLocaleString(undefined, { maximumFractionDigits: 1 });
 
-/** Automatic recording on or off, in the settings and in the lesson room. Shows nothing while recording is not available. */
-export function RecordingSettings({ onChange, title }: { onChange?: () => void; title?: string }) {
+/** Automatic recording on or off, in the settings only. Shows nothing while recording is not available. */
+export function RecordingSettings({ title }: { title: string }) {
   const t = useSay();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [busy, setBusy] = useState(false);
@@ -19,16 +19,16 @@ export function RecordingSettings({ onChange, title }: { onChange?: () => void; 
   if (!settings?.available) return null;
   const save = async (autoRecord: boolean) => {
     setBusy(true); setFailed(false);
-    try { setSettings(await recordingApi.saveSettings(autoRecord)); onChange?.(); } catch { setFailed(true); } finally { setBusy(false); }
+    try { setSettings(await recordingApi.saveSettings(autoRecord)); } catch { setFailed(true); } finally { setBusy(false); }
   };
   return <div className="recording-settings">
-    {title && <h2>{title}</h2>}
+    <h2>{title}</h2>
     <label><input type="checkbox" checked={settings.autoRecord} disabled={busy}
       onChange={event => void save(event.target.checked)} />
     <span>{t('Записывать уроки автоматически', 'Unterricht automatisch aufnehmen', 'Записувати уроки автоматично')}</span></label>
-    <p>{settings.autoRecord ? t('Запись начинается сама, когда все в уроке согласны.', 'Die Aufnahme startet von selbst, sobald alle zugestimmt haben.', 'Запис починається сам, коли всі на уроці згодні.')
+    <p>{settings.autoRecord ? t('Запись начинается сама, как только в урок входит ученик.', 'Die Aufnahme startet von selbst, sobald ein Schüler im Unterricht ist.', 'Запис починається сам, щойно учень заходить на урок.')
       : t('Запись начинается только по кнопке «Начать запись».', 'Die Aufnahme startet nur mit „Aufnahme starten“.', 'Запис починається лише кнопкою «Почати запис».')}</p>
-    <p>{t(`Каждый ученик один раз соглашается сам. Записи хранятся ${settings.retentionDays} дн., потом удаляются.`, `Jeder Schüler stimmt einmal selbst zu. Aufnahmen werden nach ${settings.retentionDays} Tagen gelöscht.`, `Кожен учень один раз погоджується сам. Записи зберігаються ${settings.retentionDays} дн., потім видаляються.`)}
+    <p>{t(`Записи хранятся ${settings.retentionDays} дн., потом удаляются.`, `Aufnahmen werden nach ${settings.retentionDays} Tagen gelöscht.`, `Записи зберігаються ${settings.retentionDays} дн., потім видаляються.`)}
       {' '}{t('Занято', 'Belegt', 'Зайнято')}: {gigabytes(settings.usedBytes)} / {gigabytes(settings.limitBytes)} GB.</p>
     {failed && <p role="alert">{t('Не удалось сохранить. Попробуйте ещё раз.', 'Speichern fehlgeschlagen. Bitte erneut versuchen.', 'Не вдалося зберегти. Спробуйте ще раз.')}</p>}
   </div>;

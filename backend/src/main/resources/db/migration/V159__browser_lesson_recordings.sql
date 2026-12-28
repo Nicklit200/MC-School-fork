@@ -24,11 +24,3 @@ CREATE TABLE lesson_recording_settings (
     quota_bytes BIGINT CHECK (quota_bytes >= 0),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-
-CREATE TABLE lesson_recording_consents (
-    teacher_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    student_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    granted BOOLEAN NOT NULL,
-    decided_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (teacher_id, student_id)
-);

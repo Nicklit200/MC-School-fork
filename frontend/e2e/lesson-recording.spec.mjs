@@ -12,13 +12,12 @@ function token(identity, video) {
 
 /** The parts of the server that matter here, with the storage's rule that parts are only joined when all are there. */
 class Server {
-  consents = {}; connected = new Set(); recordings = []; storageDown = false; refused = 0;
-  state(identity) {
-    return { available: true, autoRecord: true, viewerConsent: this.consents[identity] ?? 'UNKNOWN',
-      pupils: identity === 'teacher' ? [...this.connected].map(id => ({ studentId: id, name: id, consent: this.consents[id] ?? 'UNKNOWN', connected: true })) : [],
+  auto = true; recordings = []; storageDown = false; refused = 0;
+  state() {
+    return { available: true, autoRecord: this.auto,
       videoKbps: 900, fps: 12, minPartBytes: 60_000 };
   }
-  async attach(context, identity) {
+  async attach(context) {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-methods': '*', 'access-control-allow-headers': '*' };
     await context.route('https://storage.test/**', async route => {
       if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
@@ -34,10 +33,8 @@ class Server {
       const match = path.match(/browser-recording(?:\/([^/]+))?(?:\/([^/]+))?$/);
       if (!match) return json({});
       const [, id, action] = match, recording = this.recordings[id];
-      if (id === 'consent') { this.consents[identity] = body.granted ? 'GRANTED' : 'DENIED'; return json(undefined); }
-      if (!id && method === 'GET') return json(this.state(identity));
+      if (!id && method === 'GET') return json(this.state());
       if (!id) {
-        if ([...this.connected].some(pupil => this.consents[pupil] !== 'GRANTED')) return route.fulfill({ status: 409, contentType: 'application/json', body: '{"errorCode":"RECORDING_CONSENT_MISSING"}' });
         this.recordings.push({ mimeType: body.mimeType, parts: {}, saved: null });
         return json({ recordingId: String(this.recordings.length - 1), startedAt: new Date().toISOString() });
       }
@@ -81,7 +78,7 @@ async function lesson(browser, webmOnly = false) {
   const room = 'recording-qa-' + Date.now(), server = new Server();
   const join = async (identity, camera) => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['camera', 'microphone'] });
-    await server.attach(context, identity);
+    await server.attach(context);
     await context.addInitScript(config => { window.lessonConfig = config; }, { identity, camera,
       token: token(identity + '|tab', { roomJoin: true, room, canPublish: true, canSubscribe: true, canPublishData: true }) });
     // Firefox and older browsers record WebM only.
@@ -90,23 +87,21 @@ async function lesson(browser, webmOnly = false) {
     page.on('dialog', dialog => void dialog.accept());
     await page.goto('http://127.0.0.1:4185/e2e/fixtures/lesson-recording.html');
     await expect(page.getByTestId('ready')).toHaveText('ready', { timeout: 20000 });
-    if (identity !== 'teacher') server.connected.add(identity);
     return page;
   };
   return { server, join };
 }
 
-test('a lesson is recorded with consent only, survives a lost storage and a reload, and plays with seeking', async ({ browser }) => {
+test('a lesson is recorded by itself, survives a lost storage and a reload, and plays with seeking', async ({ browser }) => {
   const { server, join } = await lesson(browser);
-  const teacher = await join('teacher', true), anna = await join('anna', true);
-  const timer = teacher.getByRole('timer');
+  const teacher = await join('teacher', true), timer = teacher.getByRole('timer');
 
-  // Automatic, but never before the pupil said yes.
-  await expect(anna.getByRole('alertdialog')).toContainText('Можно записывать уроки?');
+  // Automatic, but not in an empty room; nobody is asked anything.
   await teacher.waitForTimeout(6000);
   expect(server.recordings).toHaveLength(0);
-  await anna.getByRole('button', { name: 'Да, можно' }).click();
+  const anna = await join('anna', true);
   await expect(timer).toBeVisible({ timeout: 8000 });
+  await expect(anna.getByRole('alertdialog')).toHaveCount(0);
 
   // The storage disappears; the recording goes on and catches up later.
   await teacher.waitForTimeout(5000);
@@ -115,14 +110,9 @@ test('a lesson is recorded with consent only, survives a lost storage and a relo
   await expect(teacher.getByText('Нет связи, запись продолжается')).toBeVisible();
   server.storageDown = false;
 
-  // Somebody new who has not answered is not recorded.
+  // Somebody who joins later is in the picture and in the sound as well.
   const boris = await join('boris', false);
-  await expect(timer).toContainText('Пауза', { timeout: 8000 });
-  await teacher.evaluate(() => window.paint('#0000ff'));
-  await teacher.waitForTimeout(2000);
-  await boris.getByRole('button', { name: 'Да, можно' }).click();
   await teacher.evaluate(() => window.paint('#00c000'));
-  await expect(timer).not.toContainText('Пауза', { timeout: 8000 });
   await teacher.waitForTimeout(6000);
   if (process.env.RECORDING_OUT) await teacher.screenshot({ path: process.env.RECORDING_OUT + '/teacher.png' });
 
@@ -139,7 +129,6 @@ test('a lesson is recorded with consent only, survives a lost storage and a relo
   expect(server.recordings).toHaveLength(1);
 
   // A reload in the middle: what was recorded is saved by the next page, and recording starts anew.
-  await teacher.getByRole('button', { name: 'Запись', exact: true }).click();
   await teacher.getByRole('button', { name: 'Начать запись' }).click();
   await expect(timer).toBeVisible();
   await teacher.waitForTimeout(9000);
@@ -158,14 +147,17 @@ test('a lesson is recorded with consent only, survives a lost storage and a relo
 
 test('a browser without MP4 makes a WebM that has a length and can be searched', async ({ browser }) => {
   const { server, join } = await lesson(browser, true);
+  server.auto = false;
   const teacher = await join('teacher', true), anna = await join('anna', true);
-  await anna.getByRole('button', { name: 'Да, можно' }).click();
+  // Switched off in the settings: only the button starts it.
+  await teacher.waitForTimeout(6000);
+  expect(server.recordings).toHaveLength(0);
+  await teacher.getByRole('button', { name: 'Начать запись' }).click();
   await expect(teacher.getByRole('timer')).toBeVisible({ timeout: 8000 });
   await teacher.waitForTimeout(6000);
   await teacher.evaluate(() => window.paint('#0000ff'));
   await teacher.waitForTimeout(6000);
-  // Saying no ends the recording at once; what was allowed until then is saved.
-  await anna.getByRole('button', { name: 'Не записывать меня' }).click();
+  await teacher.getByRole('button', { name: 'Остановить' }).click();
   await expect(teacher.getByText('Запись сохранена')).toBeVisible({ timeout: 20000 });
   expect(server.recordings[0].mimeType).toContain('webm');
   const seen = await watch(anna, server.recordings[0], [0.1, 0.85]);

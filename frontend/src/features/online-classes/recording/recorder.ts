@@ -9,9 +9,9 @@ import { RecordingUpload, type UploadResult } from './uploader';
  * The one recording this page can make, and the uploads that go on after it. It lives outside
  * React on purpose: leaving the lesson room must not lose the last minutes of a lesson.
  */
-export type RecordingProblem = 'unsupported' | 'consent' | 'teacherLimit' | 'platformLimit' | 'storage' | 'browser';
+export type RecordingProblem = 'unsupported' | 'teacherLimit' | 'platformLimit' | 'storage' | 'browser';
 export interface RecorderView {
-  phase: 'idle' | 'starting' | 'recording' | 'paused';
+  phase: 'idle' | 'starting' | 'recording';
   classId: string | null;
   seconds: number;
   /** Uploads of finished recordings that still run. */
@@ -44,7 +44,7 @@ export const dismissRecordingNote = () => set({ result: null, problem: null });
 
 interface Running {
   classId: string; id: string; recorder: MediaRecorder; composer: LessonComposer; upload: RecordingUpload;
-  release: () => void; timer: number; beat: number; before: number; since: number | null; closing?: Promise<void>;
+  release: () => void; timer: number; beat: number; since: number; closing?: Promise<void>;
 }
 let running: Running | null = null;
 
@@ -66,7 +66,7 @@ onRecorder(() => {
 
 const problemOf = (error: unknown): RecordingProblem => {
   const code = error instanceof ApiRequestError ? error.errorCode : '';
-  return code === 'RECORDING_CONSENT_MISSING' ? 'consent' : code === 'RECORDING_TEACHER_LIMIT' ? 'teacherLimit'
+  return code === 'RECORDING_TEACHER_LIMIT' ? 'teacherLimit'
     : code === 'RECORDING_PLATFORM_LIMIT' ? 'platformLimit' : error instanceof ApiRequestError ? 'storage' : 'browser';
 };
 
@@ -88,13 +88,12 @@ export async function startRecording(options: { classId: string; ownerId: string
       onProgress: () => set({ offline: upload.offline }),
       onStopped: why => { if (running?.id === upload.id) { set({ problem: why === 'limit' ? 'teacherLimit' : 'storage' }); void stopRecording(); } },
     });
-    const now: Running = { classId: options.classId, id, recorder, composer, upload, release: hold(id), before: 0, since: null, timer: 0, beat: 0 };
+    const now: Running = { classId: options.classId, id, recorder, composer, upload, release: hold(id), since: performance.now(), timer: 0, beat: 0 };
     recorder.ondataavailable = event => { if (event.data.size) void upload.add(event.data); };
     recorder.onerror = () => { set({ problem: 'browser' }); void stopRecording(); };
     recorder.start(2000);
     // A screen that is switched off or a closed codec can end the recorder without a word.
     recorder.addEventListener('stop', () => { if (running === now && !now.closing) { set({ problem: 'browser' }); void stopRecording(); } });
-    now.since = performance.now();
     now.timer = window.setInterval(() => set({ seconds: elapsed(now) }), 1000);
     now.beat = window.setInterval(() => beat(now), 15_000);
     running = now;
@@ -106,23 +105,13 @@ export async function startRecording(options: { classId: string; ownerId: string
   }
 }
 
-const elapsed = (now: Running) => Math.floor((now.before + (now.since === null ? 0 : performance.now() - now.since)) / 1000);
+const elapsed = (now: Running) => Math.floor((performance.now() - now.since) / 1000);
 
 function beat(now: Running) {
-  recordingApi.heartbeat(now.classId, now.id, now.since === null).then(answer => {
+  recordingApi.heartbeat(now.classId, now.id).then(answer => {
     // Deleted or replaced elsewhere, for example by the same teacher on another device.
     if (!answer.running && running === now) void stopRecording();
   }).catch(() => undefined);
-}
-
-export function pauseRecording(pause: boolean) {
-  const now = running;
-  if (!now || now.closing || pause === (now.since === null)) return;
-  try { if (pause) now.recorder.pause(); else now.recorder.resume(); } catch { return; }
-  if (now.since !== null) now.before += performance.now() - now.since;
-  now.since = pause ? null : performance.now();
-  set({ phase: pause ? 'paused' : 'recording', seconds: elapsed(now) });
-  beat(now);
 }
 
 /** Ends the recorder and waits for its last piece. */

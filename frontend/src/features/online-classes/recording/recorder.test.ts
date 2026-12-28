@@ -1,26 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import type { RecordingConsent, RecordingRoomState } from '../../../api/lessonRecording';
+import type { RecordingRoomState } from '../../../api/lessonRecording';
 import { contain, nextFps, overlap } from './composer';
-import { recordingStep } from './LessonRecordingBar';
+import { startsByItself } from './LessonRecordingBar';
 import { recordingFormat } from './recorder';
 import { clock } from './recordingText';
 
-const state = (pupils: [string, RecordingConsent, boolean?][], autoRecord = true): RecordingRoomState => ({ available: true, autoRecord, viewerConsent: 'GRANTED',
-  pupils: pupils.map(([studentId, consent, connected = true]) => ({ studentId, name: studentId, consent, connected })), videoKbps: 900, fps: 12, minPartBytes: 1 });
-
-describe('when a lesson is recorded', () => {
-  it('starts by itself only with pupils who all agreed', () => {
-    expect(recordingStep(state([]), [], 'idle', false)).toBeNull();
-    expect(recordingStep(state([['a', 'GRANTED'], ['b', 'UNKNOWN']]), ['a', 'b'], 'idle', false)).toBeNull();
-    expect(recordingStep(state([['a', 'GRANTED'], ['b', 'DENIED', false]]), ['a'], 'idle', false)).toBe('start');
-    expect(recordingStep(state([['a', 'GRANTED']], false), ['a'], 'idle', false)).toBeNull();
-    expect(recordingStep(state([['a', 'GRANTED']]), ['a'], 'idle', true)).toBeNull();
-  });
-  it('waits for a newcomer and ends after a no', () => {
-    expect(recordingStep(state([['a', 'GRANTED']]), ['a', 'new'], 'recording', false)).toBe('pause');
-    expect(recordingStep(state([['a', 'GRANTED'], ['b', 'UNKNOWN']]), ['a', 'b'], 'recording', false)).toBe('pause');
-    expect(recordingStep(state([['a', 'GRANTED'], ['b', 'GRANTED']]), ['a', 'b'], 'paused', false)).toBe('resume');
-    expect(recordingStep(state([['a', 'DENIED']]), ['a'], 'recording', false)).toBe('stop');
+describe('automatic recording', () => {
+  const state = (autoRecord: boolean): RecordingRoomState => ({ available: true, autoRecord, videoKbps: 900, fps: 12, minPartBytes: 1 });
+  it('starts with the first pupil unless it is switched off or was stopped', () => {
+    expect(startsByItself(state(true), 1, 'idle', false)).toBe(true);
+    expect(startsByItself(state(true), 0, 'idle', false)).toBe(false);
+    expect(startsByItself(state(false), 1, 'idle', false)).toBe(false);
+    expect(startsByItself(state(true), 1, 'idle', true)).toBe(false);
+    expect(startsByItself(state(true), 1, 'recording', false)).toBe(false);
   });
 });
 

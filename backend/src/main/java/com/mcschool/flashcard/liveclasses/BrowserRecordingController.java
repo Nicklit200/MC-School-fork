@@ -53,14 +53,6 @@ public class BrowserRecordingController {
         return service.state(caller, classId);
     }
 
-    @PutMapping("/{classId}/browser-recording/consent")
-    @PreAuthorize("hasRole('STUDENT')")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void consent(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID classId,
-                        @Valid @RequestBody ConsentRequest request) {
-        service.decide(caller, classId, request.granted());
-    }
-
     @PostMapping("/{classId}/browser-recording")
     @PreAuthorize("hasRole('TEACHER')")
     public Started start(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID classId,
@@ -78,8 +70,8 @@ public class BrowserRecordingController {
     @PostMapping("/{classId}/browser-recording/{recordingId}/heartbeat")
     @PreAuthorize("hasRole('TEACHER')")
     public Heartbeat heartbeat(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID classId,
-                               @PathVariable UUID recordingId, @Valid @RequestBody HeartbeatRequest request) {
-        return service.heartbeat(caller, classId, recordingId, request.paused());
+                               @PathVariable UUID recordingId) {
+        return service.heartbeat(caller, classId, recordingId);
     }
 
     @PostMapping("/{classId}/browser-recording/{recordingId}/stop")

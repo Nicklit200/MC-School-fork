@@ -17,7 +17,6 @@ export const clock = (seconds: number) => {
 export function problemText(problem: RecordingProblem, t: Say): string {
   switch (problem) {
     case 'unsupported': return t('Этот браузер не умеет записывать видео. Откройте урок в новом Chrome, Edge, Firefox или Safari.', 'Dieser Browser kann kein Video aufnehmen. Öffnen Sie den Unterricht in einem aktuellen Chrome, Edge, Firefox oder Safari.', 'Цей браузер не вміє записувати відео. Відкрийте урок у новому Chrome, Edge, Firefox або Safari.');
-    case 'consent': return t('Запись не началась: не все ученики согласились.', 'Die Aufnahme hat nicht begonnen: Es haben noch nicht alle zugestimmt.', 'Запис не почався: не всі учні погодилися.');
     case 'teacherLimit': return t('Место для записей закончилось. Удалите старые записи, чтобы записывать дальше.', 'Der Speicher für Aufnahmen ist voll. Löschen Sie alte Aufnahmen, um weiter aufzunehmen.', 'Місце для записів закінчилося. Видаліть старі записи, щоб записувати далі.');
     case 'platformLimit': return t('Хранилище записей сейчас заполнено. Попробуйте позже.', 'Der Aufnahme-Speicher ist gerade voll. Versuchen Sie es später.', 'Сховище записів зараз заповнене. Спробуйте пізніше.');
     case 'storage': return t('Хранилище записей не отвечает. Урок продолжается, попробуйте начать запись ещё раз.', 'Der Aufnahme-Speicher antwortet nicht. Der Unterricht läuft weiter, starten Sie die Aufnahme noch einmal.', 'Сховище записів не відповідає. Урок триває, спробуйте почати запис ще раз.');

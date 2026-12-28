@@ -1,16 +1,9 @@
 .lesson-rec { position:relative; display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:13px; }
 .lesson-rec button, .recording-note button { min-height:32px; padding:4px 12px; border:0; border-radius:999px; background:#fff; color:#1d1d1f; font:600 13px/1.2 inherit; font-family:inherit; cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.12); }
 .lesson-rec button:disabled { opacity:.5; cursor:default; }
-/* The room colours every button of its top bar. */
-.lesson-rec .lesson-rec__panel .lesson-rec__main { background:#0071e3 !important; color:#fff !important; min-height:40px; padding:0 20px; }
 .lesson-rec__live { display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:0 12px; border-radius:999px; background:#ff3b30; color:#fff; font-weight:600; font-variant-numeric:tabular-nums; }
 .lesson-rec__live::before { content:''; width:8px; height:8px; border-radius:50%; background:#fff; }
-.lesson-rec__live--paused { background:#8e8e93; }
 .lesson-rec__problem { display:inline-flex; align-items:center; gap:6px; max-width:360px; padding:4px 6px 4px 12px; border-radius:14px; background:#fff; color:#c4271c; }
-.lesson-rec__panel { position:absolute; z-index:60; top:calc(100% + 8px); left:0; width:min(320px, calc(100vw - 24px)); padding:16px; border-radius:18px; background:#fff; color:#1d1d1f; box-shadow:0 12px 40px rgba(0,0,0,.22); display:grid; gap:12px; text-align:left; }
-.lesson-rec__panel p { margin:0; }
-.lesson-rec__panel--ask { position:fixed; top:72px; left:auto; right:12px; }
-.lesson-rec__panel--ask > div { display:flex; gap:8px; }
 .recording-settings { display:grid; gap:10px; }
 .recording-settings label { display:flex; align-items:flex-start; gap:10px; font-weight:500; }
 .recording-settings input { flex:none; width:20px; height:20px; margin:0; accent-color:#0071e3; }

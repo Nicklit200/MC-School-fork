@@ -32,7 +32,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-/** Consent, limits, upload and access of recordings that the teacher's browser makes. */
+/** Settings, limits, upload and access of recordings that the teacher's browser makes. */
 @TestPropertySource(properties = {
         "app.online-classes.enabled=true",
         "app.product.mode=STUNDO",
@@ -75,7 +75,6 @@ class BrowserRecordingIntegrationTest extends AbstractIntegrationTest {
         created.start(START);
         classId = classes.save(created).getId();
         ClassTestSupport.admit(participants, created, child);
-        connect(true);
 
         when(storage.isConfigured()).thenReturn(true);
         when(storage.buildObjectKey(anyString(), anyString())).thenAnswer(call -> "classes/" + UUID.randomUUID() + "/" + call.getArgument(1));
@@ -89,13 +88,7 @@ class BrowserRecordingIntegrationTest extends AbstractIntegrationTest {
         return new AuthenticatedUser(user.getId(), user.getEmail(), user.getRole());
     }
 
-    private void connect(boolean connected) {
-        db.update("UPDATE online_class_participants SET last_joined_at = now(), last_left_at = CASE WHEN ? THEN NULL ELSE now() END "
-                + "WHERE user_id = ?", connected, pupil.id());
-    }
-
     private Started begin() {
-        service.decide(pupil, classId, true);
         return service.start(teacher, classId, "video/webm;codecs=vp9,opus");
     }
 
@@ -108,24 +101,17 @@ class BrowserRecordingIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void nothingIsRecordedBeforeEveryoneAgreed() {
-        assertThat(service.settings(teacher).autoRecord()).as("automatic unless switched off").isTrue();
+    void isAutomaticUnlessTheTeacherSwitchesItOffAndEveryoneSeesTheNotice() {
+        assertThat(service.settings(teacher).autoRecord()).isTrue();
+        assertThat(service.state(teacher, classId).autoRecord()).isTrue();
         service.saveSettings(teacher, new SettingsRequest(false));
-        assertThat(service.settings(teacher).autoRecord()).isFalse();
-        service.saveSettings(teacher, new SettingsRequest(true));
-        assertThatThrownBy(() -> service.start(teacher, classId, "video/webm")).isInstanceOf(ConflictException.class);
+        assertThat(service.state(teacher, classId).autoRecord()).isFalse();
+        assertThat(service.settings(otherTeacher).autoRecord()).as("only this teacher").isTrue();
 
-        assertThat(service.state(pupil, classId).viewerConsent()).isEqualTo(Consent.UNKNOWN);
-        assertThat(service.state(pupil, classId).pupils()).as("a pupil learns nothing about others").isEmpty();
-        assertThatThrownBy(() -> service.start(teacher, classId, "video/webm")).hasMessageContaining("not agreed");
-        service.decide(pupil, classId, false);
-        assertThatThrownBy(() -> service.start(teacher, classId, "video/webm")).hasMessageContaining("not agreed");
-
-        service.decide(pupil, classId, true);
-        assertThat(service.state(teacher, classId).pupils()).singleElement()
-                .satisfies(item -> assertThat(item.consent()).isEqualTo(Consent.GRANTED));
+        // Off means by button, not never.
         service.start(teacher, classId, "video/webm");
         assertThat(notice()).isEqualTo(ClassFeatureState.ACTIVE);
+        assertThatThrownBy(() -> service.start(pupil, classId, "video/webm")).isInstanceOf(RuntimeException.class);
         verify(paidRecording, never()).startRoomRecording(anyString(), anyString());
     }
 
@@ -193,10 +179,8 @@ class BrowserRecordingIntegrationTest extends AbstractIntegrationTest {
     void aReloadedPageLeavesAnUploadThatCanStillBeFinished() {
         Started first = begin();
         Started second = service.start(teacher, classId, "video/mp4;codecs=avc1.42E01F,mp4a.40.2");
-        assertThat(service.heartbeat(teacher, classId, first.recordingId(), false).running()).isFalse();
-        assertThat(service.heartbeat(teacher, classId, second.recordingId(), true).running()).isTrue();
-        assertThat(notice()).isEqualTo(ClassFeatureState.INACTIVE);
-        service.heartbeat(teacher, classId, second.recordingId(), false);
+        assertThat(service.heartbeat(teacher, classId, first.recordingId()).running()).isFalse();
+        assertThat(service.heartbeat(teacher, classId, second.recordingId()).running()).isTrue();
         stored(new StoredPart(1, "a", MB));
         service.complete(teacher, classId, first.recordingId(), new CompleteRequest(1, MB, 60));
         assertThat(notice()).as("the second one still runs").isEqualTo(ClassFeatureState.ACTIVE);

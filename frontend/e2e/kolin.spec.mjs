@@ -1131,12 +1131,9 @@ test('the service records the real boards of the room, without panels, and stops
   await page.addInitScript(() => localStorage.setItem('mindcrafti.productMode', 'STUNDO'));
   await setup(page);
   await page.route('**/api/v1/public/product', route => route.fulfill({ json: { mode: 'STUNDO' } }));
-  const pupils = [['11111111-1111-4111-8111-111111111111', 'София'], ['22222222-2222-4222-8222-222222222222', 'Мелисса']]
-    .map(([studentId, name]) => ({ studentId, name, consent: 'GRANTED', connected: true }));
   const parts = [], asked = [];
-  await page.route('**/api/v1/online-classes/recording-settings', route => route.fulfill({ json: { available: true, autoRecord: false, retentionDays: 7, usedBytes: 0, limitBytes: 1e10 } }));
   await page.route('**/browser-recording**', route => route.request().method() === 'GET'
-    ? route.fulfill({ json: { available: true, autoRecord: false, viewerConsent: 'GRANTED', pupils, videoKbps: 900, fps: 12, minPartBytes: 5242880 } })
+    ? route.fulfill({ json: { available: true, autoRecord: false, videoKbps: 900, fps: 12, minPartBytes: 5242880 } })
     : route.fulfill({ json: { recordingId: 'one', startedAt: new Date().toISOString() } }));
   await page.route('**/browser-recording/one/*', async route => {
     const action = route.request().url().split('/').pop();
@@ -1146,16 +1143,13 @@ test('the service records the real boards of the room, without panels, and stops
   await page.route('**/fixture-storage', route => { parts.push(route.request().postDataBuffer()); return route.fulfill({ status: 200 }); });
   await page.goto('/e2e/kolin-room.html?role=TEACHER');
   await page.getByRole('button', { name: /^Все/ }).first().click();
-  await page.getByRole('button', { name: 'Запись', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Запись урока' })).toBeVisible();
-  if (process.env.RECORDING_OUT) await page.screenshot({ path: process.env.RECORDING_OUT + '/room-panel.png' });
   await page.getByRole('button', { name: 'Начать запись' }).click();
   await expect(page.locator('.lesson-rec__live')).toBeVisible();
   await page.waitForTimeout(6000);
   if (process.env.RECORDING_OUT) await page.screenshot({ path: process.env.RECORDING_OUT + '/room.png' });
   await page.getByRole('button', { name: 'Остановить', exact: true }).click();
   await expect.poll(() => asked.includes('complete'), { timeout: 15000 }).toBe(true);
-  await expect(page.getByRole('button', { name: 'Запись', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Начать запись' })).toBeVisible();
   const picture = await page.evaluate(async data => {
     const video = document.createElement('video'); video.muted = true;
     video.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(data), letter => letter.charCodeAt(0))]));

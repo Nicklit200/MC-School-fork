@@ -5,7 +5,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 /** Requests and answers of the browser-made lesson recording. */
@@ -14,16 +13,10 @@ public final class BrowserRecordingDtos {
     private BrowserRecordingDtos() {
     }
 
-    public enum Consent { UNKNOWN, GRANTED, DENIED }
-
-    public record PupilConsent(UUID studentId, String name, Consent consent, boolean connected) {
-    }
-
-    /** {@code autoRecord}: on unless the teacher switched it off. {@code pupils} is filled for the teacher only. */
-    public record State(boolean available, boolean autoRecord, Consent viewerConsent, List<PupilConsent> pupils,
-                        int videoKbps, int fps, int minPartBytes) {
+    /** {@code autoRecord}: on unless the teacher switched it off. */
+    public record State(boolean available, boolean autoRecord, int videoKbps, int fps, int minPartBytes) {
         public static State unavailable() {
-            return new State(false, false, Consent.UNKNOWN, List.of(), 0, 0, 0);
+            return new State(false, false, 0, 0, 0);
         }
     }
 
@@ -32,9 +25,6 @@ public final class BrowserRecordingDtos {
     }
 
     public record SettingsRequest(boolean autoRecord) {
-    }
-
-    public record ConsentRequest(@NotNull Boolean granted) {
     }
 
     public record StartRequest(@NotBlank String mimeType) {
@@ -48,9 +38,6 @@ public final class BrowserRecordingDtos {
 
     /** The URL is a credential: never log or keep it. */
     public record PartTarget(String url) {
-    }
-
-    public record HeartbeatRequest(boolean paused) {
     }
 
     /** False tells the browser that this recording is no longer the running one. */

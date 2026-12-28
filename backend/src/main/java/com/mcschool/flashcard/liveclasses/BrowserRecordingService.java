@@ -13,9 +13,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -45,7 +43,6 @@ public class BrowserRecordingService {
     private static final Pattern MIME = Pattern.compile("video/(mp4|webm)(;codecs=[A-Za-z0-9.,\"_ -]{1,80})?");
 
     private final OnlineClassRecordingRepository recordings;
-    private final OnlineClassParticipantRepository participants;
     private final OnlineClassAccessService accessService;
     private final ClassArtifactStorage storage;
     private final BrowserRecordingProperties properties;
@@ -54,7 +51,6 @@ public class BrowserRecordingService {
     private final Clock clock;
 
     public BrowserRecordingService(OnlineClassRecordingRepository recordings,
-                                   OnlineClassParticipantRepository participants,
                                    OnlineClassAccessService accessService,
                                    ClassArtifactStorage storage,
                                    BrowserRecordingProperties properties,
@@ -62,7 +58,6 @@ public class BrowserRecordingService {
                                    JdbcTemplate db,
                                    Clock clock) {
         this.recordings = recordings;
-        this.participants = participants;
         this.accessService = accessService;
         this.storage = storage;
         this.properties = properties;
@@ -75,7 +70,7 @@ public class BrowserRecordingService {
         return properties.enabled() && product.stundo() && storage.isConfigured();
     }
 
-    // --- Settings and consent --------------------------------------------------
+    // --- Settings --------------------------------------------------
 
     @Transactional(readOnly = true)
     public Settings settings(AuthenticatedUser caller) {
@@ -100,25 +95,8 @@ public class BrowserRecordingService {
     public State state(AuthenticatedUser caller, UUID classId) {
         OnlineClass onlineClass = accessService.requireAdmitted(caller, classId);
         if (!available()) return State.unavailable();
-        boolean host = accessService.isHost(caller, onlineClass);
-        UUID teacherId = onlineClass.getEffectiveInstructor().getId();
-        Map<UUID, Boolean> decisions = decisions(teacherId);
-        TeacherSettings settings = settingsOf(teacherId);
-        return new State(true, settings.autoRecord(),
-                host ? Consent.GRANTED : consent(decisions.get(caller.id())),
-                host ? pupils(classId, decisions) : List.of(),
+        return new State(true, settingsOf(onlineClass.getEffectiveInstructor().getId()).autoRecord(),
                 properties.videoKbps(), properties.fps(), MIN_PART_BYTES);
-    }
-
-    /** The pupil's own answer. It stays valid for this teacher's lessons until the pupil changes it. */
-    @Transactional
-    public void decide(AuthenticatedUser caller, UUID classId, boolean granted) {
-        OnlineClass onlineClass = accessService.requireAdmitted(caller, classId);
-        if (caller.role() != Role.STUDENT || !available()) throw notFound();
-        db.update("""
-            INSERT INTO lesson_recording_consents(teacher_id, student_id, granted, decided_at) VALUES (?, ?, ?, ?)
-            ON CONFLICT (teacher_id, student_id) DO UPDATE SET granted = EXCLUDED.granted, decided_at = EXCLUDED.decided_at
-            """, onlineClass.getEffectiveInstructor().getId(), caller.id(), granted, Timestamp.from(now()));
     }
 
     // --- Making a recording ----------------------------------------------------
@@ -131,10 +109,6 @@ public class BrowserRecordingService {
             throw new ConflictException("Only a live class can be recorded");
         }
         if (!MIME.matcher(mimeType).matches()) throw new IllegalArgumentException("Unsupported video format");
-        if (pupils(classId, decisions(caller.id())).stream()
-                .anyMatch(pupil -> pupil.connected() && pupil.consent() != Consent.GRANTED)) {
-            throw new ConflictException("RECORDING_CONSENT_MISSING", "A participant has not agreed to the recording");
-        }
         requireRoom(caller.id(), 0);
         // An older one belongs to a page that was reloaded: its upload may still be finished, it just no longer runs.
         recordings.findAllByOnlineClassIdAndStatusIn(classId, List.of(RecordingStatus.ACTIVE)).stream()
@@ -172,14 +146,14 @@ public class BrowserRecordingService {
         }
     }
 
-    /** Keeps the notice for all participants truthful while the browser records or pauses. */
+    /** Keeps the notice for all participants truthful while the browser records. */
     @Transactional
-    public Heartbeat heartbeat(AuthenticatedUser caller, UUID classId, UUID recordingId, boolean paused) {
+    public Heartbeat heartbeat(AuthenticatedUser caller, UUID classId, UUID recordingId) {
         OnlineClass onlineClass = accessService.requireHostForUpdate(caller, classId);
         OnlineClassRecording recording = require(classId, recordingId);
         if (recording.getStatus() != RecordingStatus.ACTIVE || !recording.isUploading()) return new Heartbeat(false);
         recording.touch(now());
-        onlineClass.setRecordingState(paused ? ClassFeatureState.INACTIVE : ClassFeatureState.ACTIVE);
+        onlineClass.setRecordingState(ClassFeatureState.ACTIVE);
         return new Heartbeat(true);
     }
 
@@ -340,25 +314,6 @@ public class BrowserRecordingService {
         int count = 0;
         while (count < parts.size() && parts.get(count).number() == count + 1) count++;
         return parts.subList(0, count);
-    }
-
-    private List<PupilConsent> pupils(UUID classId, Map<UUID, Boolean> decisions) {
-        return participants.findAllByOnlineClassIdOrderByCreatedAtAsc(classId).stream()
-                .filter(participant -> !participant.isHost() && participant.isAdmitted())
-                .map(participant -> new PupilConsent(participant.getUser().getId(), participant.getUser().getFullName(),
-                        consent(decisions.get(participant.getUser().getId())), participant.isConnected()))
-                .toList();
-    }
-
-    private Map<UUID, Boolean> decisions(UUID teacherId) {
-        Map<UUID, Boolean> result = new HashMap<>();
-        db.query("SELECT student_id, granted FROM lesson_recording_consents WHERE teacher_id = ?",
-                row -> { result.put(row.getObject("student_id", UUID.class), row.getBoolean("granted")); }, teacherId);
-        return result;
-    }
-
-    private static Consent consent(Boolean granted) {
-        return granted == null ? Consent.UNKNOWN : granted ? Consent.GRANTED : Consent.DENIED;
     }
 
     private record TeacherSettings(boolean autoRecord, int retentionDays, long limitBytes) {

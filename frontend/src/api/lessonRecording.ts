@@ -1,13 +1,9 @@
 import { request } from './client';
 
-export type RecordingConsent = 'UNKNOWN' | 'GRANTED' | 'DENIED';
 export interface RecordingRoomState {
   available: boolean;
   /** On unless the teacher switched it off. */
   autoRecord: boolean;
-  viewerConsent: RecordingConsent;
-  /** Filled for the teacher only. */
-  pupils: { studentId: string; name: string; consent: RecordingConsent; connected: boolean }[];
   videoKbps: number;
   fps: number;
   minPartBytes: number;
@@ -30,12 +26,11 @@ export const recordingApi = {
     request<RecordingSettings>('PUT', '/online-classes/recording-settings', { autoRecord }),
   shared: () => request<SharedRecording[]>('GET', '/online-classes/shared-recordings'),
   state: (classId: string) => request<RecordingRoomState>('GET', room(classId)),
-  consent: (classId: string, granted: boolean) => request<void>('PUT', room(classId) + '/consent', { granted }),
   start: (classId: string, mimeType: string) => request<{ recordingId: string; startedAt: string }>('POST', room(classId), { mimeType }),
   part: (classId: string, recordingId: string, partNumber: number, size: number) =>
     request<{ url: string }>('POST', room(classId, recordingId) + '/parts', { partNumber, size }, 20000),
-  heartbeat: (classId: string, recordingId: string, paused: boolean) =>
-    request<{ running: boolean }>('POST', room(classId, recordingId) + '/heartbeat', { paused }, 10000),
+  heartbeat: (classId: string, recordingId: string) =>
+    request<{ running: boolean }>('POST', room(classId, recordingId) + '/heartbeat', undefined, 10000),
   stop: (classId: string, recordingId: string) => request<void>('POST', room(classId, recordingId) + '/stop'),
   complete: (classId: string, recordingId: string, body: { partCount: number; totalBytes: number; durationSeconds: number }) =>
     request<void>('POST', room(classId, recordingId) + '/complete', body, 60000),
