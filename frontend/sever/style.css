@@ -1,0 +1,406 @@
+* {
+  box-sizing: border-box;
+  touch-action: none;
+  user-select: none;
+}
+body {
+  margin: 0;
+  background: #24332f;
+  color: #fffbee;
+  font:
+    600 14px "Segoe UI",
+    sans-serif;
+  overflow: hidden;
+}
+canvas {
+  display: block;
+}
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse, transparent 52%, #10242752);
+}
+button,
+.glass,
+#stick {
+  pointer-events: auto;
+  background: #112424df;
+  border: 1px solid #fff4;
+  color: inherit;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px #17231e26;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+button:hover {
+  background: #324a43;
+}
+button:active {
+  transform: scale(0.96);
+}
+svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+#stats {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  padding: 13px 16px;
+  width: 232px;
+}
+small {
+  display: block;
+  color: #cad5c9;
+  font-weight: 500;
+  line-height: 1.55;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bar {
+  height: 7px;
+  background: #ffffff24;
+  border-radius: 5px;
+  margin: 7px 0;
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  background: #84da91;
+  height: 100%;
+}
+#xp {
+  background: #ffbf58;
+}
+#quest {
+  position: absolute;
+  left: 21px;
+  top: 146px;
+  text-shadow: 0 1px 5px #000;
+  background: linear-gradient(90deg, #112421d9, transparent);
+  padding: 9px 36px 10px 12px;
+  border-left: 3px solid #ffc561;
+}
+b,
+.gold {
+  color: #ffcb70;
+}
+#zone {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 20px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+#map {
+  position: absolute;
+  right: 20px;
+  top: 20px;
+  display: grid;
+  padding: 7px;
+  border-radius: 20px;
+  font-size: 12px;
+}
+#radar {
+  width: 142px;
+  height: 142px;
+  border-radius: 14px;
+}
+#dock {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 7px;
+}
+#dock button {
+  flex-direction: column;
+  font-size: 12px;
+  width: 85px;
+}
+#stick,
+#nub,
+.round {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+#stick {
+  width: 136px;
+  height: 136px;
+  position: absolute;
+  bottom: 36px;
+  left: 42px;
+  background: #10232155;
+  border: 2px solid #fff6;
+}
+#nub {
+  background: #fff5;
+  border: 2px solid #fffa;
+  width: 56px;
+  height: 56px;
+}
+#act {
+  position: absolute;
+  bottom: 42px;
+  right: 38px;
+  width: 98px;
+  height: 98px;
+  background: #ffc365;
+  color: #23322c;
+  border: 4px double #533a1d;
+  gap: 0;
+  font-size: 12px;
+}
+#act svg {
+  width: 36px;
+  height: 36px;
+}
+#heal {
+  position: absolute;
+  right: 147px;
+  bottom: 30px;
+  width: 62px;
+  height: 62px;
+  gap: 0;
+  padding: 7px;
+  color: #a6efb6;
+}
+#tip,
+#toast {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #102120de;
+  padding: 8px 14px;
+  border-radius: 8px;
+  text-align: center;
+  max-width: 85vw;
+  width: max-content;
+}
+#tip {
+  bottom: 24%;
+}
+#toast {
+  top: 26%;
+  z-index: 5;
+  pointer-events: none;
+  color: #ffd583;
+}
+#toast:empty,
+#tip:empty,
+[hidden] {
+  display: none !important;
+}
+#overlay {
+  position: fixed;
+  inset: 0;
+  background: #09191588;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(4px);
+}
+article {
+  width: min(510px, 95vw);
+  max-height: 92dvh;
+  overflow: auto;
+  padding: 20px;
+  background: #142725fa !important;
+  touch-action: pan-y;
+}
+article * {
+  touch-action: pan-y;
+}
+h2 {
+  margin: 0;
+}
+article button.item {
+  width: 100%;
+  margin-top: 9px;
+  justify-content: space-between;
+  text-align: left;
+  background: #ffffff0b;
+  padding: 14px;
+}
+article button.item:hover {
+  background: #ffffff19;
+}
+article p {
+  color: #d1dbd0;
+  line-height: 1.6;
+}
+#help {
+  position: absolute;
+  right: 20px;
+  top: 215px;
+  width: 41px;
+  height: 41px;
+}
+@media (max-width: 760px), (max-height: 550px) {
+  #stats {
+    top: 9px;
+    left: 9px;
+    width: 169px;
+    padding: 8px;
+    font-size: 12px;
+  }
+  #quest {
+    left: 10px;
+    top: 112px;
+    font-size: 12px;
+  }
+  #zone {
+    display: none;
+  }
+  #radar {
+    width: 88px;
+    height: 88px;
+  }
+  #map {
+    right: 9px;
+    top: 9px;
+    padding: 4px;
+    gap: 3px;
+    font-size: 10px;
+  }
+  #help {
+    top: 130px;
+    right: 10px;
+    width: 33px;
+    height: 33px;
+  }
+  #dock {
+    bottom: 9px;
+    gap: 3px;
+  }
+  #dock button {
+    width: 62px;
+    font-size: 10px;
+    padding: 7px;
+    gap: 3px;
+  }
+  #stick {
+    left: 14px;
+    bottom: 80px;
+    width: 105px;
+    height: 105px;
+  }
+  #act {
+    right: 13px;
+    bottom: 86px;
+    width: 80px;
+    height: 80px;
+    padding: 8px;
+  }
+  #heal {
+    right: 97px;
+    bottom: 73px;
+    width: 50px;
+    height: 50px;
+  }
+  #tip {
+    bottom: 32%;
+    font-size: 12px;
+  }
+}
+@media (max-height: 550px) {
+  #stick,
+  #act {
+    bottom: 12px;
+  }
+  #heal {
+    bottom: 6px;
+  }
+  #tip {
+    bottom: 22%;
+  }
+  #quest {
+    top: 104px;
+  }
+}
+
+#full {
+  position: absolute;
+  top: 215px;
+  right: 68px;
+  width: 41px;
+  height: 41px;
+  font-size: 21px;
+}
+#rotate {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: #11201e;
+  z-index: 10;
+  text-align: center;
+  align-content: center;
+}
+@media (max-height: 550px), (max-width: 760px) {
+  #full {
+    top: 130px;
+    right: 50px;
+    width: 33px;
+    height: 33px;
+  }
+  #tip {
+    bottom: 23%;
+  }
+  #stats {
+    padding: 6px 10px;
+  }
+  #quest {
+    top: 98px;
+  }
+}
+@media (orientation: portrait) {
+  #rotate {
+    display: grid;
+  }
+}
+
+#leave {
+  position: absolute;
+  top: 215px;
+  right: 116px;
+  height: 41px;
+  padding: 8px 13px;
+}
+#boot {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  text-align: center;
+  padding: 20px;
+  background: #132522;
+  z-index: 11;
+}
+@media (max-height: 550px), (max-width: 760px) {
+  #leave {
+    top: 170px;
+    right: 9px;
+    height: 33px;
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+}

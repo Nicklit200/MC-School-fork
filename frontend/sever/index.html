@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>Северный рубеж</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="boot">
+      <b>Северный рубеж</b><span role="status">Загрузка игры…</span
+      ><button id="cancel">Вернуться к играм</button>
+    </div>
+
+    <div id="rotate">
+      <h2>Поверните устройство</h2>
+      <p>Игра на паузе. Для продолжения нужен горизонтальный экран.</p>
+    </div>
+    <div id="hud">
+      <button id="leave">‹ Игры</button
+      ><button id="full" title="На весь экран">⛶</button>
+      <div class="glass" id="stats"></div>
+      <div id="quest"></div>
+      <div id="zone" class="glass"></div>
+      <button id="map">
+        <canvas id="radar" width="300" height="300"></canvas
+        ><span id="mapname"></span></button
+      ><button id="help">?</button>
+      <div id="stick"><div id="nub"></div></div>
+      <div id="dock"></div>
+      <button class="round" id="heal"></button
+      ><button class="round" id="act"></button>
+      <div id="tip"></div>
+    </div>
+    <div id="overlay" hidden><article class="glass" id="panel"></article></div>
+    <div id="toast"></div>
+    <script type="module" src="./start.js"></script>
+  </body>
+</html>
