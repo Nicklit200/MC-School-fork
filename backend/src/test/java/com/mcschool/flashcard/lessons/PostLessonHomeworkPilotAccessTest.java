@@ -11,7 +11,7 @@ class PostLessonHomeworkPilotAccessTest {
     static final UUID NICK=UUID.fromString("14e3c7c1-1fc8-41bd-858a-6c20efdd957a");
     static final UUID OTHER=UUID.fromString("956688de-5022-438d-a86e-c780ee30921d");
 
-    @Test void privatePilotIsAvailableForExactlyOneAccount() {
+    @Test void privatePilotIsClosedForOtherAccounts() {
         var access=new PostLessonHomeworkPilotAccess(NICK.toString());
         assertTrue(access.allowed(NICK));
         assertFalse(access.allowed(OTHER));
@@ -19,6 +19,15 @@ class PostLessonHomeworkPilotAccessTest {
         assertThrows(ResponseStatusException.class,
                 ()->access.require(new AuthenticatedUser(OTHER,null,Role.TEACHER)));
         assertThrows(ResponseStatusException.class,()->access.require(OTHER));
+    }
+
+    @Test void ownersPilotCoversTheTeachersWithTheFullVersion() {
+        UUID matvei=com.mcschool.flashcard.common.FullVersionTeachers.MATVEI;
+        assertTrue(new PostLessonHomeworkPilotAccess(NICK.toString()).allowed(matvei));
+        assertEquals(NICK+","+matvei,new PostLessonHomeworkPilotAccess(NICK.toString()).teacherIds());
+        assertFalse(new PostLessonHomeworkPilotAccess(OTHER.toString()).allowed(matvei));
+        assertEquals(OTHER.toString(),new PostLessonHomeworkPilotAccess(OTHER.toString()).teacherIds());
+        assertFalse(new PostLessonHomeworkPilotAccess("").allowed(matvei));
     }
 
     @Test void allTeachersRolloutAllowsOnlyTeacherRoles() {

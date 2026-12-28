@@ -90,13 +90,13 @@ public class PostLessonHomeworkPushService {
                FROM post_lesson_homework_jobs j
                JOIN users u ON u.id = j.teacher_id AND u.role = 'TEACHER'
                JOIN push_subscriptions s ON s.user_id = u.id
-              WHERE j.id = ? AND j.teacher_id = ?
+              WHERE j.id = ? AND j.teacher_id::text = ANY(string_to_array(?, ','))
                 AND j.state IN ('PUBLISHED', 'FAILED')
                 AND j.finished_at IS NOT NULL
                 AND u.status = 'ACTIVE'
                 AND u.archived = false
              ON CONFLICT (job_id, subscription_id, event_state, event_finished_at) DO NOTHING
-            """, jobId, pilot.teacherId());
+            """, jobId, pilot.teacherIds());
     }
 
     @Scheduled(fixedDelayString = "${app.post-lesson-homework.push.poll-ms:5000}",
@@ -116,10 +116,10 @@ public class PostLessonHomeworkPushService {
                     : jdbc.query("""
                         SELECT id FROM post_lesson_homework_jobs
                          WHERE state IN ('PUBLISHED', 'FAILED')
-                           AND teacher_id = ?
+                           AND teacher_id::text = ANY(string_to_array(?, ','))
                            AND finished_at >= now() - INTERVAL '24 hours'
                          ORDER BY finished_at DESC LIMIT 80
-                        """, (rs, i) -> rs.getObject("id", UUID.class), pilot.teacherId());
+                        """, (rs, i) -> rs.getObject("id", UUID.class), pilot.teacherIds());
             for (UUID jobId : recent) captureTerminal(jobId);
             jdbc.update("""
                     UPDATE post_lesson_homework_push_outbox

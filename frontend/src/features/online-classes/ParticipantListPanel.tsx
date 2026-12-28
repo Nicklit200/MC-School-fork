@@ -2,13 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { onlineClassesApi, type ClassParticipant } from '../../api/onlineClasses';
 import { useI18n } from '../../i18n/I18nContext';
 import type { ShareReply } from './events';
-import { SCREEN_HELP_OWNER_ID } from './sharedScreens';
+import { canPreviewBoard } from './boardPreview';
 
 /** How far a request to show the screen has got, per pupil. */
 export type ShareRequestStatus = 'requested' | ShareReply;
-
-// Owner-only pilot: do not change the released roster for other teachers.
-const DISCONNECT_ONLY_OWNER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
 
 /**
  * Roster with host-only moderation.
@@ -35,7 +32,7 @@ export function ParticipantListPanel({
   pollIntervalMs?: number;
 }) {
   const { t } = useI18n();
-  const ownerDisconnectOnly = isHost && currentUserId === DISCONNECT_ONLY_OWNER_ID;
+  const ownerDisconnectOnly = isHost && canPreviewBoard(currentUserId);
   const [participants, setParticipants] = useState<ClassParticipant[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionFailed, setActionFailed] = useState(false);
@@ -132,7 +129,7 @@ export function ParticipantListPanel({
                   )}
 
                   {/* A request too: the pupil accepts it and picks the screen. */}
-                  {currentUserId === SCREEN_HELP_OWNER_ID && <button
+                  {canPreviewBoard(currentUserId) && <button
                     type="button"
                     onClick={() =>
                       void act(participant.userId, async () => {

@@ -1,3 +1,4 @@
+import { canPreviewBoard } from '../../features/online-classes/boardPreview';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -39,7 +40,6 @@ type NoteGroup = {
   student: boolean;
 };
 
-const NICK_AI_PILOT_TEACHER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
 const NO_CONTEXT_HINT = 'У ученика пока нет плана на месяц, прошлого урока и сданной домашки, поэтому тетрадь не создавалась автоматически и токены не тратились. Загрузите тетрадь вручную или добавьте план на месяц.';
 const SKIPPED_HINT = 'Тетрадь не создавалась для учеников без плана и прошлых уроков, а также для учеников, у которых автогенерация остановлена в обзоре ученика. «Создать сейчас» запускает генерацию вручную.';
 const AUTO_DISABLED_HINT = 'Автогенерация остановлена в обзоре ученика. Включите её там или нажмите «Создать сейчас».';
@@ -95,7 +95,7 @@ export function LessonDetailPage() {
   const service = useProductMode() === 'STUNDO';
   const uk = language === 'UK';
   const { user } = useAuth();
-  const isNickAiPilot = user?.id === NICK_AI_PILOT_TEACHER_ID;
+  const isNickAiPilot = canPreviewBoard(user?.id);
   const [lesson, setLesson] = useState<GroupLesson | null>(null);
   const [allLessons, setAllLessons] = useState<GroupLesson[]>([]);
   const [allStudents, setAllStudents] = useState<StudentListItem[]>([]);

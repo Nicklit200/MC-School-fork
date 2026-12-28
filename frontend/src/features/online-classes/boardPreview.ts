@@ -1,12 +1,14 @@
 import { createContext, useContext } from 'react';
 
 /**
- * "Новая доска": board changes that are still being checked ship behind this
- * switch. It is on in the board sandbox (/board-lab) and, if the owner turns it
- * on there, in the owner's own lessons. Everyone else keeps the released board.
+ * Teachers who get the school owner's full version: the light cabinet and lesson
+ * room, the board changes tried out first, AI lesson preparation, the screen
+ * request and the game. The server keeps the same list in FullVersionTeachers.java.
+ * Everyone else keeps the released site.
  */
 export const BOARD_PREVIEW_OWNER_IDS: readonly string[] = [
   '14e3c7c1-1fc8-41bd-858a-6c20efdd957a', // Nick, school owner
+  '9c263c24-fbfe-44bf-bb22-950609070b5e', // Matvei
 ];
 const LESSON_PREVIEW_KEY = 'mc.board.previewInLessons';
 

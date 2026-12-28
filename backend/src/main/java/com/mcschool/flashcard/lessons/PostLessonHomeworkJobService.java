@@ -248,7 +248,7 @@ public class PostLessonHomeworkJobService {
                     String query="SELECT q.* FROM post_lesson_homework_jobs q WHERE q.state='QUEUED' ";
                     List<Job> list=pilot.allTeachersEnabled()
                             ? db.query(query+"ORDER BY q.created_at FOR UPDATE OF q SKIP LOCKED LIMIT 1",this::row)
-                            : db.query(query+"AND q.teacher_id=? ORDER BY q.created_at FOR UPDATE OF q SKIP LOCKED LIMIT 1",this::row,pilot.teacherId());
+                            : db.query(query+"AND q.teacher_id::text = ANY(string_to_array(?, ',')) ORDER BY q.created_at FOR UPDATE OF q SKIP LOCKED LIMIT 1",this::row,pilot.teacherIds());
                     if(list.isEmpty())return null;
                     Job item=list.get(0);
                     db.update("UPDATE post_lesson_homework_jobs SET state='RUNNING',worker_id=?,lease_until=now()+INTERVAL '90 seconds',updated_at=now() WHERE id=?",workerId,item.id());

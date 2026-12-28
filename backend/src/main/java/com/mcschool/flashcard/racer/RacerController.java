@@ -1,5 +1,6 @@
 package com.mcschool.flashcard.racer;
 
+import com.mcschool.flashcard.common.FullVersionTeachers;
 import com.mcschool.flashcard.auth.AuthenticatedUser;
 import com.mcschool.flashcard.users.Role;
 import java.time.*;
@@ -15,7 +16,6 @@ import tools.jackson.databind.ObjectMapper;
 @RestController
 @RequestMapping("/api/v1/racer")
 public class RacerController {
-    private static final UUID OWNER = UUID.fromString("14e3c7c1-1fc8-41bd-858a-6c20efdd957a");
     private final JdbcTemplate db;
     private final ObjectMapper json;
 
@@ -42,7 +42,7 @@ public class RacerController {
                          int meters, int near, int speed, boolean won) {}
 
     static void authorize(AuthenticatedUser user) {
-        if (user == null || !OWNER.equals(user.id()) || user.role() != Role.TEACHER)
+        if (user == null || !FullVersionTeachers.includes(user.id()) || user.role() != Role.TEACHER)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 
@@ -50,8 +50,8 @@ public class RacerController {
     @Transactional
     public Progress play(@AuthenticationPrincipal AuthenticatedUser user, @RequestBody Action a) {
         authorize(user);
-        db.update("INSERT INTO private_racer VALUES (?, ?) ON CONFLICT DO NOTHING", OWNER, json.writeValueAsString(new Progress()));
-        Progress p = json.readValue(db.queryForObject("SELECT progress FROM private_racer WHERE owner_id=? FOR UPDATE", String.class, OWNER), Progress.class);
+        db.update("INSERT INTO private_racer VALUES (?, ?) ON CONFLICT DO NOTHING", user.id(), json.writeValueAsString(new Progress()));
+        Progress p = json.readValue(db.queryForObject("SELECT progress FROM private_racer WHERE owner_id=? FOR UPDATE", String.class, user.id()), Progress.class);
         p.now = System.currentTimeMillis();
         String today = LocalDate.now(ZoneId.of("Europe/Berlin")).toString();
         if (!today.equals(p.day)) {
@@ -59,7 +59,7 @@ public class RacerController {
             p.day = today;
         }
         apply(p, a);
-        db.update("UPDATE private_racer SET progress=? WHERE owner_id=?", json.writeValueAsString(p), OWNER);
+        db.update("UPDATE private_racer SET progress=? WHERE owner_id=?", json.writeValueAsString(p), user.id());
         return p;
     }
 
@@ -72,7 +72,7 @@ public class RacerController {
         require(a.action() != null && p.cars.contains(c));
         switch (a.action()) {
             case "load" -> {}
-            // Owner-only simulation. No queries or writes to pupil homework.
+            // Teacher-only simulation. No queries or writes to pupil homework.
             case "practiceBonus" -> {
                 require(!p.day.equals(p.bonusDay));
                 p.streak = p.bonusDay.equals(LocalDate.parse(p.day).minusDays(1).toString()) ? p.streak + 1 : 1;

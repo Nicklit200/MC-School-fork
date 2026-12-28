@@ -12,7 +12,6 @@ import { toErrorMessage } from '../../lib/errors';
 import { ParentNotifications } from '../parent/ParentNotifications';
 
 /** Shared account settings: language, password for students, push notifications and logout. */
-const NICK_AI_PILOT_TEACHER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
 
 export function SettingsPage() {
   const { t, language, setLanguage } = useI18n();
@@ -55,7 +54,7 @@ export function SettingsPage() {
   }, [user?.role]);
 
   useEffect(() => {
-    if (user?.id !== NICK_AI_PILOT_TEACHER_ID) return;
+    if (!canPreviewBoard(user?.id)) return;
     let cancelled = false;
     aiPilotApi.settings()
       .then((settings) => {
@@ -287,7 +286,7 @@ export function SettingsPage() {
         </div>
       </div>
 
-      {user?.id === NICK_AI_PILOT_TEACHER_ID && (
+      {canPreviewBoard(user?.id) && (
         <div className="panel stack">
           <div>
             <h2 style={{ marginTop: 0 }}>{uk ? 'AI-підготовка уроків' : 'AI подготовка уроков'}</h2>

@@ -8,7 +8,6 @@ import { useI18n } from '../i18n/I18nContext';
 import { stundoRouteAllowed, useProductMode } from '../product/productMode';
 import { TeacherIcon, type TeacherIconName } from './TeacherIcon';
 
-export const RACER_OWNER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a';
 
 type TeacherLink = { to: string; label: string; icon: TeacherIconName; end?: boolean };
 
@@ -43,7 +42,7 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
   const moreButton = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  const gameLinks: TeacherLink[] = user.id === RACER_OWNER_ID
+  const gameLinks: TeacherLink[] = canPreviewBoard(user.id)
     ? [{ to: '/teacher/games', label: de ? 'Spiele' : uk ? 'Ігри' : 'Игры', icon: 'games' }]
     : [];
   const menuLinks: TeacherLink[] = [

@@ -80,7 +80,7 @@ const BoardLabPage = lazy(() => loadRouteModule(() => import('./pages/board-lab/
 const PhoneCameraPage = lazy(() => loadRouteModule(() => import('./features/notebook-camera/PhoneCameraPage')).then(m => ({ default: m.PhoneCameraPage })));
 const NotebookCameraPage = lazy(() => loadRouteModule(() => import('./features/notebook-camera/NotebookCameraPage')).then(m => ({ default: m.NotebookCameraPage })));
 
-import { RACER_OWNER_ID } from './components/TeacherShell';
+import { canPreviewBoard } from './features/online-classes/boardPreview';
 const RegisterPage = lazy(() => loadRouteModule(() => import('./pages/RegisterPage')));
 const BasePlatformPage = lazy(() => loadRouteModule(() => import('./pages/BasePlatformPage')));
 const ForTeachersPage = lazy(() => loadRouteModule(() => import('./pages/ForTeachersPage')));
@@ -164,7 +164,7 @@ export function App() {
       <Route path="/groups/:groupId/lessons" element={<ProtectedRoute role="TEACHER"><Layout><GroupLessonHistoryPage /></Layout></ProtectedRoute>} />
       <Route path="/groups/:groupId/homeworks/:homeworkId" element={<ProtectedRoute role="TEACHER"><Layout><GroupHomeworkDetailPage /></Layout></ProtectedRoute>} />
       <Route path="/groups/:groupId/cards/:startDate" element={<ProtectedRoute role="TEACHER"><Layout><GroupCardsDetailPage /></Layout></ProtectedRoute>} />
-      <Route path="/teacher/games" element={<ProtectedRoute role="TEACHER">{user?.id === RACER_OWNER_ID ? <Layout><Suspense fallback={<PageLoading />}><GamesPage /></Suspense></Layout> : <Navigate to="/students" replace />}</ProtectedRoute>} />
+      <Route path="/teacher/games" element={<ProtectedRoute role="TEACHER">{canPreviewBoard(user?.id) ? <Layout><Suspense fallback={<PageLoading />}><GamesPage /></Suspense></Layout> : <Navigate to="/students" replace />}</ProtectedRoute>} />
       <Route path="/teacher/lessons" element={<ProtectedRoute role="TEACHER"><Layout><GroupLessonsWithDetailLinks /></Layout></ProtectedRoute>} />
       <Route path="/teacher/lessons/:eventId" element={<ProtectedRoute role="TEACHER"><Layout><LessonDetailWithHomeworkSeries /></Layout></ProtectedRoute>} />
       <Route path="/teacher/post-homework-review/:classId" element={<ProtectedRoute role="TEACHER"><PostLessonHomeworkReviewPage /></ProtectedRoute>} />

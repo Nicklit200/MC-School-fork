@@ -10,9 +10,10 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 
 class RacerControllerTest {
-    @Test void ownerOnly() {
+    @Test void fullVersionTeachersOnly() {
         var nick = UUID.fromString("14e3c7c1-1fc8-41bd-858a-6c20efdd957a");
         authorize(new AuthenticatedUser(nick,"",Role.TEACHER));
+        authorize(new AuthenticatedUser(com.mcschool.flashcard.common.FullVersionTeachers.MATVEI,"",Role.TEACHER));
         assertThrows(ResponseStatusException.class, () -> authorize(null));
         for (Role r : Role.values()) {
             assertThrows(ResponseStatusException.class, () -> authorize(new AuthenticatedUser(UUID.randomUUID(),"",r)));
