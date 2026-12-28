@@ -1,4 +1,5 @@
 import { useProductMode } from '../../product/productMode';
+import { LessonRecordingBar } from './recording/LessonRecordingBar';
 import { lessonPreparationApi, completedLessonApi, type PersonalWorkbooks } from '../../api/lessonPreparation';
 import { BoardPreviewContext, canPreviewBoard, lessonBoardPreview, lightBoardTheme, overviewDrawingEnabled } from './boardPreview';
 import { exportBoardPdf } from './boardExport';
@@ -444,6 +445,7 @@ function RoomBody({
     connection.host && Boolean(personalBoardOwner(activeBoard)) && !personalWorkbookData);
   // The service for independent teachers has the full lesson room, but no AI.
   const service = useProductMode() === 'STUNDO';
+  const [browserRecording, setBrowserRecording] = useState(false);
   const fullVersion = service || canPreviewBoard(currentUserId);
   const automaticPageAnalysisEnabled = useAutomaticPageAnalysis(classId, currentUserId, !service && connection.host && connectionState === ConnectionState.Connected);
   const prepareKolinReview = useKolinBoardReview(classId, currentUserId, connection.host, automaticPageAnalysisEnabled);
@@ -788,13 +790,15 @@ function RoomBody({
 {!archiving && !exitPending && <button type="button" onClick={() => setArchiveNotice(null)}
             aria-label={language === 'DE' ? 'Speicherhinweis schließen' : language === 'UK' ? 'Закрити сповіщення про збереження' : 'Закрыть уведомление о сохранении'}>×</button>}
         </div>}
-        <RecordingControls
+        {service && <LessonRecordingBar classId={classId} ownerId={currentUserId} isHost={connection.host} recordingActive={recordingState === 'ACTIVE'}
+          onAvailable={setBrowserRecording} />}
+        {!browserRecording && <RecordingControls
           classId={classId}
           isHost={connection.host}
           recordingState={recordingState}
           available={recordingAvailable}
           onChanged={onStateChanged}
-        />
+        />}
         {transcriptionAutoError && <span role="alert" className="transcription__unavailable">{uk ? 'Не вдалося автоматично запустити транскрипцію. Запустіть її вручну.' : 'Не удалось автоматически запустить транскрипцию. Запустите её вручную.'}</span>}
         {!lightRoom && transcriptionControls}
         </div>

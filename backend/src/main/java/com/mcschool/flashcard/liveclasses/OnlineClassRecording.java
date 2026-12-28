@@ -80,6 +80,25 @@ public class OnlineClassRecording {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    /** EGRESS: made by the media provider. BROWSER: made on the teacher's device. */
+    @Column(nullable = false, length = 10)
+    private String source = "EGRESS";
+
+    @Column(name = "upload_id", length = 1024)
+    private String uploadId;
+
+    @Column(name = "uploaded_bytes", nullable = false)
+    private long uploadedBytes;
+
+    @Column(name = "last_activity_at")
+    private Instant lastActivityAt;
+
+    @Column(name = "shared_with_pupils", nullable = false)
+    private boolean sharedWithPupils;
+
+    @Column(nullable = false)
+    private boolean incomplete;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -102,6 +121,46 @@ public class OnlineClassRecording {
 
     public static OnlineClassRecording request(OnlineClass onlineClass, User requestedBy, Instant now) {
         return new OnlineClassRecording(onlineClass, requestedBy, now);
+    }
+
+    /** A recording that is being made in the teacher's browser right now. */
+    public static OnlineClassRecording browser(OnlineClass onlineClass, User requestedBy, String objectKey,
+                                               String uploadId, String mimeType, Instant now) {
+        OnlineClassRecording recording = new OnlineClassRecording(onlineClass, requestedBy, now);
+        recording.source = "BROWSER";
+        recording.storageObjectKey = objectKey;
+        recording.uploadId = uploadId;
+        recording.mimeType = mimeType;
+        recording.status = RecordingStatus.ACTIVE;
+        recording.startedAt = now;
+        recording.lastActivityAt = now;
+        return recording;
+    }
+
+    public boolean isBrowserMade() {
+        return "BROWSER".equals(source);
+    }
+
+    public boolean isUploading() {
+        return isBrowserMade() && uploadId != null && !isTerminal();
+    }
+
+    public void noteUpload(long uploadedBytes, Instant now) {
+        this.uploadedBytes = uploadedBytes;
+        this.lastActivityAt = now;
+    }
+
+    public void touch(Instant now) {
+        this.lastActivityAt = now;
+    }
+
+    public void closeUpload(boolean incomplete) {
+        this.uploadId = null;
+        this.incomplete = incomplete;
+    }
+
+    public void shareWithPupils(boolean shared) {
+        this.sharedWithPupils = shared;
     }
 
     /** True once the provider can no longer change this recording's outcome. */

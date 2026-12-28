@@ -64,14 +64,15 @@ jobs:
         run: mvn -B -Dtest='SkillBoard*Test' test
       - name: Check actual nginx embedding boundaries
         env:
-          NGINX_ENVSUBST_FILTER: 'LIVEKIT_|API_PROXY_'
+          NGINX_ENVSUBST_FILTER: 'LIVEKIT_|API_PROXY_|RECORDING_CSP_'
           API_PROXY_SCHEME: http
           API_PROXY_HOST: '127.0.0.1'
           API_PROXY_PORT: '8080'
           LIVEKIT_CSP_ORIGINS: ''
+          RECORDING_CSP_ORIGINS: ''
         run: |
-          docker run --rm --env NGINX_ENVSUBST_FILTER --env API_PROXY_SCHEME --env API_PROXY_HOST --env API_PROXY_PORT --env LIVEKIT_CSP_ORIGINS -v "$PWD/frontend/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro" nginx:1.29-alpine nginx -t
-          docker run -d --name skills-nginx -p 8098:80 --env NGINX_ENVSUBST_FILTER --env API_PROXY_SCHEME --env API_PROXY_HOST --env API_PROXY_PORT --env LIVEKIT_CSP_ORIGINS -v "$PWD/frontend/dist:/usr/share/nginx/html:ro" -v "$PWD/frontend/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro" nginx:1.29-alpine
+          docker run --rm --env NGINX_ENVSUBST_FILTER --env API_PROXY_SCHEME --env API_PROXY_HOST --env API_PROXY_PORT --env LIVEKIT_CSP_ORIGINS --env RECORDING_CSP_ORIGINS -v "$PWD/frontend/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro" nginx:1.29-alpine nginx -t
+          docker run -d --name skills-nginx -p 8098:80 --env NGINX_ENVSUBST_FILTER --env API_PROXY_SCHEME --env API_PROXY_HOST --env API_PROXY_PORT --env LIVEKIT_CSP_ORIGINS --env RECORDING_CSP_ORIGINS -v "$PWD/frontend/dist:/usr/share/nginx/html:ro" -v "$PWD/frontend/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro" nginx:1.29-alpine
           trap 'docker rm -f skills-nginx' EXIT
           sleep 3
           curl -fsSI http://localhost:8098/skills-board/index.html | tee /tmp/skills-headers

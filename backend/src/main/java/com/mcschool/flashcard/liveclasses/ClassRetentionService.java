@@ -147,6 +147,10 @@ public class ClassRetentionService {
                 continue;
             }
             try {
+                if (recording.getUploadId() != null) {
+                    storage.abortUpload(recording.getStorageObjectKey(), recording.getUploadId());
+                    recording.closeUpload(true);
+                }
                 if (recording.getStorageObjectKey() != null) {
                     storage.delete(recording.getStorageObjectKey());
                 }

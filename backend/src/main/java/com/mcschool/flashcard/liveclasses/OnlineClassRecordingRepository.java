@@ -19,6 +19,8 @@ public interface OnlineClassRecordingRepository extends JpaRepository<OnlineClas
             UUID classId, List<RecordingStatus> statuses);
 
     /** Retention sweep: ready recordings whose retention window has elapsed. */
+    List<OnlineClassRecording> findTop50ByUploadIdIsNotNullAndLastActivityAtBefore(Instant cutoff);
+
     List<OnlineClassRecording> findAllByStatusAndDeleteAfterBeforeAndDeletedAtIsNull(
             RecordingStatus status, Instant cutoff);
 }

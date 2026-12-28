@@ -1125,3 +1125,49 @@ test('independent teachers get the full lesson room without Kolyn, a lone pupil 
   expect(state.requests.filter(request => request.path.includes('/kolin/'))).toEqual([]);
   expect(state.errors).toEqual([]);
 });
+
+test('the service records the real boards of the room, without panels, and stops without touching the lesson', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem('mindcrafti.productMode', 'STUNDO'));
+  await setup(page);
+  await page.route('**/api/v1/public/product', route => route.fulfill({ json: { mode: 'STUNDO' } }));
+  const pupils = [['11111111-1111-4111-8111-111111111111', 'София'], ['22222222-2222-4222-8222-222222222222', 'Мелисса']]
+    .map(([studentId, name]) => ({ studentId, name, consent: 'GRANTED', connected: true }));
+  const parts = [], asked = [];
+  await page.route('**/api/v1/online-classes/recording-settings', route => route.fulfill({ json: { available: true, autoRecord: false, guardianConsentConfirmed: true, retentionDays: 7, usedBytes: 0, limitBytes: 1e10 } }));
+  await page.route('**/browser-recording**', route => route.request().method() === 'GET'
+    ? route.fulfill({ json: { available: true, enabled: true, autoRecord: false, viewerConsent: 'GRANTED', pupils, videoKbps: 900, fps: 12, minPartBytes: 5242880 } })
+    : route.fulfill({ json: { recordingId: 'one', startedAt: new Date().toISOString() } }));
+  await page.route('**/browser-recording/one/*', async route => {
+    const action = route.request().url().split('/').pop();
+    asked.push(action);
+    await route.fulfill(action === 'parts' ? { json: { url: '/fixture-storage' } } : action === 'heartbeat' ? { json: { running: true } } : { status: 204 });
+  });
+  await page.route('**/fixture-storage', route => { parts.push(route.request().postDataBuffer()); return route.fulfill({ status: 200 }); });
+  await page.goto('/e2e/kolin-room.html?role=TEACHER');
+  await page.getByRole('button', { name: /^Все/ }).first().click();
+  await page.getByRole('button', { name: 'Запись', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Запись урока' })).toBeVisible();
+  if (process.env.RECORDING_OUT) await page.screenshot({ path: process.env.RECORDING_OUT + '/room-panel.png' });
+  await page.getByRole('button', { name: 'Начать запись' }).click();
+  await expect(page.locator('.lesson-rec__live')).toBeVisible();
+  await page.waitForTimeout(6000);
+  if (process.env.RECORDING_OUT) await page.screenshot({ path: process.env.RECORDING_OUT + '/room.png' });
+  await page.getByRole('button', { name: 'Остановить', exact: true }).click();
+  await expect.poll(() => asked.includes('complete'), { timeout: 15000 }).toBe(true);
+  await expect(page.getByRole('button', { name: 'Запись', exact: true })).toBeVisible();
+  const picture = await page.evaluate(async data => {
+    const video = document.createElement('video'); video.muted = true;
+    video.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(data), letter => letter.charCodeAt(0))]));
+    await new Promise((resolve, reject) => { video.onloadeddata = resolve; video.onerror = reject; });
+    await new Promise(resolve => { video.onseeked = resolve; video.currentTime = video.duration - 1; });
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }), pen = canvas.getContext('2d');
+    pen.drawImage(video, 0, 0);
+    const white = x => { const all = pen.getImageData(x, 0, 200, 720).data; let count = 0; for (let i = 0; i < all.length; i += 4) if (all[i] > 247 && all[i + 1] > 247) count++; return count / (all.length / 4); };
+    return { left: white(200), right: white(750), image: canvas.toDataURL('image/png') };
+  }, Buffer.concat(parts).toString('base64'));
+  if (process.env.RECORDING_OUT) (await import('node:fs')).writeFileSync(process.env.RECORDING_OUT + '/room-frame.png', Buffer.from(picture.image.split(',')[1], 'base64'));
+  // Both pupils' white sheets are in the picture.
+  expect(picture.left).toBeGreaterThan(0.3);
+  expect(picture.right).toBeGreaterThan(0.3);
+});

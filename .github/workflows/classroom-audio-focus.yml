@@ -47,6 +47,8 @@ jobs:
       - run: npx playwright test --config=playwright.audio-focus.config.mjs
       # A tablet pupil shows the lesson page to the teacher through the same SFU.
       - run: npx playwright test --config=playwright.page-photos.config.mjs
+      # The teacher's browser records a lesson, loses the storage, is reloaded; the file must play and seek.
+      - run: npx playwright test --config=playwright.lesson-recording.config.mjs
       # Real-SFU evidence: two-way audio across resume/full reconnect. The control
       # runs must pass; the runs that repeat room.connect() document the old defect.
       - run: npx playwright test --config=playwright.reconnect-race.config.mjs
