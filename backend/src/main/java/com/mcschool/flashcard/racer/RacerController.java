@@ -42,7 +42,7 @@ public class RacerController {
                          int meters, int near, int speed, boolean won) {}
 
     static void authorize(AuthenticatedUser user) {
-        if (user == null || !FullVersionTeachers.includes(user.id()) || user.role() != Role.TEACHER)
+        if (user == null || !FullVersionTeachers.OWNER.equals(user.id()) || user.role() != Role.TEACHER)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 

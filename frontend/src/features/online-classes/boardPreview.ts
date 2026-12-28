@@ -1,13 +1,15 @@
 import { createContext, useContext } from 'react';
 
+const SCHOOL_OWNER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a'; // Nick
+
 /**
  * Teachers who get the school owner's full version: the light cabinet and lesson
  * room, the board changes tried out first, AI lesson preparation, the screen
- * request and the game. The server keeps the same list in FullVersionTeachers.java.
+ * request. The server keeps the same list in FullVersionTeachers.java.
  * Everyone else keeps the released site.
  */
 export const BOARD_PREVIEW_OWNER_IDS: readonly string[] = [
-  '14e3c7c1-1fc8-41bd-858a-6c20efdd957a', // Nick, school owner
+  SCHOOL_OWNER_ID,
   '9c263c24-fbfe-44bf-bb22-950609070b5e', // Matvei
 ];
 const LESSON_PREVIEW_KEY = 'mc.board.previewInLessons';
@@ -21,6 +23,11 @@ export function useBoardPreview(): boolean {
 
 export function canPreviewBoard(userId: string | null | undefined): boolean {
   return Boolean(userId && BOARD_PREVIEW_OWNER_IDS.includes(userId));
+}
+
+/** The games section exists for the school owner alone. The server checks the same in RacerController. */
+export function canPlayGames(userId: string | null | undefined): boolean {
+  return userId === SCHOOL_OWNER_ID;
 }
 
 /** Visual-only rollout: the owner and pupils in the owner's lessons use the

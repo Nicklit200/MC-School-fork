@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { PageLoading } from './RouteRecovery';
-import { canPreviewBoard } from '../features/online-classes/boardPreview';
+import { canPreviewBoard, canPlayGames } from '../features/online-classes/boardPreview';
 import { useEffect, useRef, useState, type ReactNode, type KeyboardEvent } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import type { User } from '../api/types';
@@ -42,7 +42,7 @@ export function TeacherShell({ children, user, isImpersonating, returningToAdmin
   const moreButton = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  const gameLinks: TeacherLink[] = canPreviewBoard(user.id)
+  const gameLinks: TeacherLink[] = canPlayGames(user.id)
     ? [{ to: '/teacher/games', label: de ? 'Spiele' : uk ? 'Ігри' : 'Игры', icon: 'games' }]
     : [];
   const menuLinks: TeacherLink[] = [
