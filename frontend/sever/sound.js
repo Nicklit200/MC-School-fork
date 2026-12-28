@@ -1,0 +1,235 @@
+// Every sound is synthesised here, so there are no audio files to load.
+let ac, master, music, sfx, echo, noise, wind, tension, volume = { music: 0.7, sfx: 0.9 };
+let mood = 0, danger = false, nextNote = 0, nextCrow = 0, timer;
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+function impulse(seconds, decay) {
+  const b = ac.createBuffer(2, ac.sampleRate * seconds, ac.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** decay;
+  }
+  return b;
+}
+export function wake() {
+  if (ac) {
+    if (ac.state !== "running" && !document.hidden) ac.resume();
+    return;
+  }
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  ac = new Ctx();
+  const squash = ac.createDynamicsCompressor();
+  squash.threshold.value = -16;
+  master = ac.createGain();
+  master.connect(squash).connect(ac.destination);
+  music = ac.createGain();
+  sfx = ac.createGain();
+  echo = ac.createConvolver();
+  echo.buffer = impulse(3.2, 2.6);
+  const wet = ac.createGain();
+  wet.gain.value = 0.5;
+  music.connect(master);
+  sfx.connect(master);
+  echo.connect(wet).connect(master);
+  noise = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate);
+  const d = noise.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  // Wind: slow filtered noise with two drifting gusts.
+  const src = ac.createBufferSource(), low = ac.createBiquadFilter();
+  wind = ac.createGain();
+  src.buffer = noise;
+  src.loop = true;
+  low.type = "bandpass";
+  low.frequency.value = 340;
+  low.Q.value = 0.55;
+  wind.gain.value = 0.05;
+  src.connect(low).connect(wind).connect(music);
+  src.start();
+  for (const [rate, depth, target] of [[0.07, 150, low.frequency], [0.11, 0.024, wind.gain]]) {
+    const lfo = ac.createOscillator(), g = ac.createGain();
+    lfo.frequency.value = rate;
+    g.gain.value = depth;
+    lfo.connect(g).connect(target);
+    lfo.start();
+  }
+  // A low pulse that fades in when something hunts the hero.
+  tension = ac.createGain();
+  tension.gain.value = 0;
+  const saw = ac.createOscillator(), dark = ac.createBiquadFilter(), beat = ac.createOscillator(), beatGain = ac.createGain(), pulse = ac.createGain();
+  saw.type = "sawtooth";
+  saw.frequency.value = 55;
+  dark.type = "lowpass";
+  dark.frequency.value = 190;
+  beat.frequency.value = 1.9;
+  beatGain.gain.value = 0.5;
+  pulse.gain.value = 0.5;
+  beat.connect(beatGain).connect(pulse.gain);
+  saw.connect(dark).connect(pulse).connect(tension).connect(music);
+  saw.start();
+  beat.start();
+  setVolume(volume);
+  nextNote = ac.currentTime + 0.5;
+  nextCrow = ac.currentTime + 7;
+  timer ??= setInterval(score, 400);
+}
+export function setVolume(v) {
+  volume = v;
+  if (!ac) return;
+  music.gain.setTargetAtTime(v.music, ac.currentTime, 0.05);
+  sfx.gain.setTargetAtTime(v.sfx, ac.currentTime, 0.05);
+}
+document.addEventListener("visibilitychange", () => ac && (document.hidden ? ac.suspend() : ac.resume()));
+export function setMood(zone) { mood = zone; }
+export function setDanger(on) {
+  if (!ac || danger === on) return;
+  danger = on;
+  tension.gain.setTargetAtTime(on ? 0.2 : 0, ac.currentTime, on ? 0.5 : 1.8);
+}
+
+function tone(freq, at, len, vol, type = "sine", to = music, attack = 0.02, bend = 1) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, at);
+  if (bend !== 1) o.frequency.exponentialRampToValueAtTime(freq * bend, at + len);
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(vol, at + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+  o.connect(g).connect(to);
+  o.start(at);
+  o.stop(at + len + 0.05);
+  return g;
+}
+function hiss(at, len, freq, vol, { q = 0.8, type = "bandpass", to = sfx, bend = 1, attack = 0.004, wet = 0 } = {}) {
+  const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  n.buffer = noise;
+  f.type = type;
+  f.Q.value = q;
+  f.frequency.setValueAtTime(freq, at);
+  if (bend !== 1) f.frequency.exponentialRampToValueAtTime(freq * bend, at + len);
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(vol, at + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+  n.connect(f).connect(g).connect(to);
+  if (wet) {
+    const w = ac.createGain();
+    w.gain.value = wet;
+    g.connect(w).connect(echo);
+  }
+  n.start(at, Math.random() * 2.4, len + 0.1);
+}
+const KEYS = [
+  [110, [1, 1.2, 1.5, 1.8]], [98, [1, 1.2, 1.5, 2]],
+  [92.5, [1, 1.189, 1.5, 1.782]], [82.4, [1, 1.06, 1.5, 1.6]],
+];
+// Slow pads and a few distant piano-like notes. Never the same twice.
+function score() {
+  if (!ac || ac.state !== "running") return;
+  const now = ac.currentTime, [root, steps] = KEYS[mood] || KEYS[0];
+  if (now > nextNote) {
+    const base = root * [1, 1, 0.75, 1.2][Math.floor(rnd(0, 4))];
+    for (const r of [1, steps[1], steps[2]]) for (const det of [-1, 1]) {
+      const g = tone(base * r * (1 + det * 0.0025), now, 11, 0.026, "triangle", music, 4);
+      g.connect(echo);
+    }
+    for (let i = 0, at = now + rnd(1, 3); i < Math.floor(rnd(1, 4)); i++, at += rnd(1.1, 2.6)) {
+      const f = root * 4 * steps[Math.floor(rnd(0, 4))];
+      tone(f, at, 3.4, 0.028, "sine", music, 0.012).connect(echo);
+      tone(f * 2.01, at, 1.1, 0.007, "sine", music, 0.006);
+    }
+    nextNote = now + rnd(7, 10);
+  }
+  if (now > nextCrow) {
+    if (mood < 2) crow(now);
+    else if (mood === 3) tone(rnd(70, 95), now, 3.5, 0.05, "sawtooth", echo, 1.4, 0.7);
+    else hiss(now, 2.2, 700, 0.03, { to: echo, attack: 0.9, bend: 0.4 });
+    nextCrow = now + rnd(13, 30);
+  }
+}
+function crow(at) {
+  const pan = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain();
+  if (pan.pan) pan.pan.value = rnd(-0.8, 0.8);
+  const f = ac.createBiquadFilter();
+  f.type = "bandpass";
+  f.frequency.value = 1500;
+  f.Q.value = 1.6;
+  f.connect(pan).connect(music);
+  pan.connect(echo);
+  const base = rnd(430, 540);
+  for (let i = 0; i < Math.floor(rnd(2, 5)); i++) {
+    const t = at + i * rnd(0.36, 0.44);
+    tone(base, t, 0.26, 0.085, "sawtooth", f, 0.03, 0.74);
+    hiss(t, 0.22, 1700, 0.05, { to: f, attack: 0.03 });
+  }
+}
+function growl(at, base, len, vol, bend = 0.75) {
+  const f = ac.createBiquadFilter(), f2 = ac.createBiquadFilter(), out = ac.createGain();
+  f.type = f2.type = "bandpass";
+  f.frequency.setValueAtTime(rnd(420, 600), at);
+  f.frequency.linearRampToValueAtTime(rnd(260, 380), at + len);
+  f.Q.value = 3;
+  f2.frequency.value = rnd(950, 1250);
+  f2.Q.value = 5;
+  out.gain.value = vol;
+  f.connect(out);
+  f2.connect(out);
+  out.connect(sfx);
+  out.connect(echo);
+  const lfo = ac.createOscillator(), depth = ac.createGain(), o = ac.createOscillator(), env = ac.createGain();
+  o.type = "sawtooth";
+  o.frequency.setValueAtTime(base, at);
+  o.frequency.exponentialRampToValueAtTime(base * bend, at + len);
+  lfo.frequency.value = rnd(22, 31);
+  depth.gain.value = base * 0.16;
+  lfo.connect(depth).connect(o.frequency);
+  env.gain.setValueAtTime(0, at);
+  env.gain.linearRampToValueAtTime(1, at + len * 0.3);
+  env.gain.exponentialRampToValueAtTime(0.001, at + len);
+  o.connect(env);
+  env.connect(f);
+  env.connect(f2);
+  for (const n of [o, lfo]) { n.start(at); n.stop(at + len + 0.05); }
+}
+const bell = (at, notes, gap, vol = 0.09) => notes.forEach((f, i) => tone(f, at + i * gap, 0.9, vol, "triangle", sfx, 0.008).connect(echo));
+const SOUNDS = {
+  step(t, v, floor) {
+    if (floor) { tone(rnd(105, 130), t, 0.09, 0.16 * v, "sine", sfx, 0.003, 0.6); hiss(t, 0.05, 1100, 0.07 * v); }
+    else { hiss(t, 0.1, rnd(420, 620), 0.13 * v, { q: 0.6 }); hiss(t + 0.03, 0.09, rnd(2400, 3400), 0.028 * v); }
+  },
+  swing(t) { hiss(t, 0.2, 620, 0.22, { bend: 2.8, attack: 0.07, q: 1.6 }); },
+  hit(t) { tone(150, t, 0.16, 0.5, "sine", sfx, 0.002, 0.35); hiss(t, 0.09, 850, 0.42); hiss(t, 0.16, 260, 0.35, { type: "lowpass" }); },
+  chop(t) { hiss(t, 0.07, 1500, 0.5, { wet: 0.25 }); tone(230, t, 0.13, 0.4, "triangle", sfx, 0.002, 0.55); tone(118, t, 0.17, 0.3, "sine", sfx, 0.002, 0.7); },
+  mine(t) { for (const f of [1730, 2590, 3840]) tone(f * rnd(0.97, 1.03), t, 0.24, 0.085, "sine", sfx, 0.001); hiss(t, 0.09, 2300, 0.42, { wet: 0.3 }); tone(170, t, 0.09, 0.3, "sine", sfx, 0.002, 0.5); },
+  fall(t) { for (let i = 0; i < 9; i++) hiss(t + i * 0.075 + rnd(0, 0.04), 0.05, rnd(900, 2300), 0.2); hiss(t + 0.35, 0.8, 1500, 0.2, { attack: 0.4 }); tone(72, t + 1, 0.4, 0.6, "sine", sfx, 0.004, 0.5); hiss(t + 1, 0.5, 480, 0.45, { wet: 0.4 }); },
+  crumble(t) { for (let i = 0; i < 8; i++) hiss(t + i * 0.045, 0.09, rnd(400, 1500), 0.24); },
+  pick(t) { hiss(t, 0.1, 2600, 0.14, { q: 1.2 }); hiss(t + 0.07, 0.09, 1500, 0.14); tone(520, t + 0.05, 0.12, 0.06, "sine", sfx, 0.004, 1.4); },
+  click(t) { tone(880, t, 0.04, 0.08, "square", sfx, 0.002, 0.7); hiss(t, 0.02, 3800, 0.1); },
+  open(t) { hiss(t, 0.24, 1100, 0.17, { bend: 3, attack: 0.09, q: 2.2 }); tone(300, t + 0.17, 0.06, 0.09, "triangle", sfx, 0.002); },
+  crate(t) { for (let i = 0; i < 4; i++) tone(rnd(300, 360) + i * 40, t + i * 0.06, 0.09, 0.05, "sawtooth", sfx, 0.01); tone(120, t + 0.26, 0.16, 0.3, "sine", sfx, 0.003, 0.6); },
+  drop(t) { tone(190, t, 0.08, 0.17, "triangle", sfx, 0.002, 0.6); hiss(t, 0.05, 1300, 0.12); },
+  equip(t) { hiss(t, 0.1, 1900, 0.2, { bend: 0.5 }); tone(640, t + 0.06, 0.1, 0.1, "triangle", sfx, 0.002, 1.3); },
+  eat(t) { for (let i = 0; i < 3; i++) hiss(t + i * 0.19, 0.09, rnd(1100, 1700), 0.3, { q: 1.5 }); },
+  drink(t) { for (let i = 0; i < 3; i++) tone(rnd(230, 270), t + i * 0.2, 0.13, 0.22, "sine", sfx, 0.02, 1.9); },
+  bandage(t) { hiss(t, 0.3, 3100, 0.22, { attack: 0.03, bend: 1.7, q: 0.9 }); hiss(t + 0.34, 0.16, 1500, 0.12); },
+  craft(t) { for (let i = 0; i < 3; i++) { hiss(t + i * 0.16, 0.05, 2100, 0.28); tone(420 + i * 45, t + i * 0.16, 0.09, 0.17, "triangle", sfx, 0.002, 0.7); } bell(t + 0.5, [659, 988], 0.09, 0.06); },
+  build(t) { for (let i = 0; i < 4; i++) { tone(170, t + i * 0.13, 0.1, 0.35, "triangle", sfx, 0.002, 0.6); hiss(t + i * 0.13, 0.04, 1700, 0.3); } },
+  break(t) { hiss(t, 0.18, 1900, 0.5, { bend: 0.4 }); tone(330, t, 0.18, 0.3, "square", sfx, 0.002, 0.3); },
+  fire(t) { hiss(t, 0.9, 1500, 0.26, { attack: 0.14, bend: 0.5 }); for (let i = 0; i < 5; i++) hiss(t + rnd(0.1, 0.8), 0.02, 3400, 0.3); },
+  hurt(t) { tone(168, t, 0.24, 0.25, "sawtooth", sfx, 0.012, 0.6); hiss(t, 0.11, 500, 0.4); },
+  groan(t, v) { growl(t, rnd(68, 96), rnd(0.8, 1.4), 0.34 * v); },
+  attack(t, v) { growl(t, rnd(115, 145), 0.42, 0.5 * v, 1.25); },
+  die(t) { growl(t, 104, 0.95, 0.5, 0.42); tone(66, t + 0.6, 0.24, 0.4, "sine", sfx, 0.004, 0.6); },
+  wolf(t, v) { growl(t, 178, 0.55, 0.34 * v, 1.12); },
+  roar(t) { growl(t, 58, 1.9, 1, 0.62); growl(t + 0.05, 87, 1.7, 0.7, 0.6); },
+  task(t) { bell(t, [523, 659, 784], 0.1); },
+  chapter(t) { bell(t, [392, 523, 659, 784, 1047], 0.12, 0.1); },
+  level(t) { bell(t, [440, 554, 659, 880], 0.08); },
+  full(t) { tone(210, t, 0.12, 0.17, "square", sfx, 0.004, 0.8); tone(168, t + 0.13, 0.16, 0.15, "square", sfx, 0.004, 0.8); },
+  alarm(t) { for (let i = 0; i < 3; i++) tone(390, t + i * 1.15, 1.1, 0.13, "sawtooth", sfx, 0.4, 1.7).connect(echo); },
+  death(t) { tone(196, t, 2.6, 0.2, "sawtooth", echo, 0.05, 0.3); tone(98, t, 2.2, 0.35, "sine", sfx, 0.02, 0.5); },
+};
+export function play(name, v = 1, extra) {
+  if (!ac || ac.state !== "running" || v < 0.03) return;
+  SOUNDS[name]?.(ac.currentTime + 0.005, v, extra);
+}
+export const soundNames = Object.keys(SOUNDS);

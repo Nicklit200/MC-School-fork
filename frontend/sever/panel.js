@@ -1,563 +1,267 @@
-import {
-  notes,
-  damage,
-  durability,
-  recipes,
-  chapters,
-  organize,
-  syncSlots,
-  move,
-  split,
-} from "./survival.js";
+// Full screen windows: inventory, boxes, crafting, journal, map, settings.
+import { ITEMS, SLOTS, RECIPES, BUILDS, ZONES, CHAPTERS, STEPS, LOOKS, SHEET } from "./data.js";
+import { POCKETS, PACK, slotCount, shift, split, tidy, pour, equip, unequip, slotOf, defence, level, maxHp, count, missing, progress, note, sumOf } from "./inventory.js";
+import { glyph, mark, MARKS } from "./icons.js";
+import { play, setVolume } from "./sound.js";
 
-const images = [
-  "axe",
-  "pick",
-  "spear",
-  "armor",
-  "tree",
-  "stone",
-  "scrap",
-  "berry",
-  "med",
-  "cache",
-  "bench",
-  "radio",
-  "floor",
-  "wall",
-  "bandage",
-  "bag",
-];
-const art = (k) => {
-  const n = images.indexOf(k);
-  return (
-    '<i class="art" style="background-position:' +
-    ((n % 4) * 100) / 3 +
-    "% " +
-    (Math.floor(n / 4) * 100) / 3 +
-    '%"></i>'
-  );
-};
-const $ = (id) => document.getElementById(id);
-const tabs = {
-  bag: "Рюкзак",
-  craft: "Крафт",
-  build: "Стройка",
-  journal: "Журнал",
-  map: "Карта",
-};
-const action = (id, label, style = "", disabled = false) =>
-  '<button data-do="' +
-  id +
-  '" class="' +
-  style +
-  '" ' +
-  (disabled ? "disabled" : "") +
-  ">" +
-  label +
-  "</button>";
+const cap = (t) => t.replace(/[&<>"]/g, (c) => "&#" + c.charCodeAt(0) + ";");
+export function createPanel(g) {
+  const { s } = g, root = document.getElementById("overlay");
+  let mode = null, sel = null, store = null, recipe = "axe", tab = "items", place = 0, page = 0, trash = false, tapped = null, onClose = null, look = null;
+  const btn = (op, label, cls = "", off = false) => '<button data-op="' + op + '" class="' + cls + '"' + (off ? " disabled" : "") + ">" + label + "</button>";
+  const art = (k, extra = "") => {
+    const n = SHEET.indexOf(k);
+    return n < 0 ? '<i class="art" style="background-image:url(' + g.icon(k) + ')' + extra + '"></i>'
+      : '<i class="art sheet" style="background-position:' + ((n % 4) * 100) / 3 + "% " + (Math.floor(n / 4) * 100) / 3 + "%" + extra + '"></i>';
+  };
+  const listOf = (where) => (where === "bag" ? s.bag : store?.list);
+  const at = (ref) => ref && (ref[0] === "gear" ? s.gear[ref[1]] : listOf(ref[0])?.[ref[1]]);
+  const same = (a, b) => a && b && a[0] === b[0] && String(a[1]) === String(b[1]);
+  function cell(where, i, o, locked, hint) {
+    const it = o && ITEMS[o.k], chosen = same(sel, [where, i]);
+    return '<button class="cell' + (locked ? " locked" : "") + (chosen ? " chosen" : "") + '" data-slot="' + where + ":" + i + '" aria-label="' + (it ? it.name + (o.n > 1 ? ", " + o.n : "") : locked ? "Нужен рюкзак" : "Пусто") + '"' + (locked ? " disabled" : "") + ">" +
+      (o ? art(o.k) + (it.max ? "<b>" + o.n + "</b>" : "") + (it.wear ? '<em><i style="width:' + (100 * o.w) / it.wear + '%"></i></em>' : "") : hint || "") + "</button>";
+  }
+  const grid = (where, list, from, n, lock) => '<div class="cells">' + Array.from({ length: n }, (_, i) => cell(where, from + i, list[from + i], lock)).join("") + "</div>";
 
-export function createPanel({
-  s,
-  names,
-  zones,
-  has,
-  level,
-  max,
-  save,
-  refresh,
-  close,
-  pause,
-  craft,
-  travel,
-  portrait,
-  heal,
-}) {
-  let mode,
-    selected = 0,
-    blueprint,
-    inspected = 0,
-    moving = false;
-  const panel = $("panel"),
-    inv = s.inv;
-  const cell = (content, label, op, on = false) =>
-    '<button aria-label="' +
-    label +
-    '" class="cell ' +
-    (on ? "chosen" : "") +
-    '" data-do="' +
-    op +
-    '">' +
-    content +
-    "</button>";
-  function durabilityBar(k) {
-    return durability[k]
-      ? '<em class="life"><i style="width:' +
-          (100 * s.wear[k]) / durability[k] +
-          '%"></i></em>'
-      : "";
+  function inventory() {
+    const o = at(sel), it = o && ITEMS[o.k], usable = it && (it.food || it.water || it.hp || it.slot), name = !it ? "Применить" : it.slot ? (sel[0] === "gear" ? "Снять" : "Надеть") : it.quick ? "Лечиться" : it.water && !it.food ? "Выпить" : it.food ? "Съесть" : "Применить";
+    return '<section class="mine"><header>' + glyph("pack") + "<h2>Инвентарь</h2><span>" + (it ? it.name : "") + "</span></header>" +
+      '<div class="shelf"><label>Карманы</label>' + grid("bag", s.bag, 0, POCKETS) + "</div>" +
+      '<div class="shelf"><label>Рюкзак</label>' + grid("bag", s.bag, POCKETS, PACK, !s.gear.back) + "</div>" +
+      '<footer>' + btn("use", name, "gold", !usable) + btn("split", "Разделить", "", !(o?.n > 1 && sel[0] !== "gear")) + btn("sort", glyph("sort"), "square teal") + btn("trash", trash ? "Точно?" : glyph("trash"), "square" + (trash ? " red" : ""), !o) + "</footer></section>";
   }
-  function gear(k) {
-    return k === "armor" ? s.vest : s.hand === k;
+  function hero() {
+    const l = level(s), w = ITEMS[s.gear.weapon?.k], bare = (slot, g2) => cell("gear", slot, s.gear[slot], false, '<span class="ghost">' + glyph(g2) + "</span>");
+    const o = at(sel);
+    return '<section class="hero"><header><h1>' + String(l.l).padStart(2, "0") + "</h1><div><span>" + cap(s.look.name) + "<small>" + Math.ceil(s.hp) + " / " + maxHp(s) + '</small></span><i class="line"><i style="width:' + (100 * s.hp) / maxHp(s) + '%"></i></i></div></header>' +
+      '<div class="vital"><span>' + glyph("food") + Math.round(s.food) + "</span><span>" + glyph("drop") + Math.round(s.water) + "</span><span>" + glyph("sword") + (w?.dmg || 8) + "</span><span>" + glyph("shield") + defence(s) + "%</span></div>" +
+      '<div class="doll"><div class="gears">' + bare("weapon", "sword") + bare("back", "pack") + bare("quick", "heart") + '</div><div class="figure"></div><div class="gears">' + bare("head", "hair") + bare("body", "shield") + bare("legs", "craft") + bare("feet", "sneak") + "</div></div>" +
+      '<p class="note">' + (o ? ITEMS[o.k].note : "Перетащите вещь в ячейку или коснитесь её дважды.") + "</p></section>";
   }
-  function backpack() {
-    syncSlots(s);
-    const slots = s.slots,
-      entry = slots[selected],
-      k = entry?.k;
-    const equipped = [
-      [s.hand, "Оружие"],
-      [s.vest ? "armor" : null, "Броня"],
-      [inv.med ? "med" : null, "Лечение"],
-    ];
-    const gearSlots = equipped
-      .map(
-        ([t, label]) =>
-          "<div>" +
-          cell(
-            t ? art(t) + durabilityBar(t) : "<span>＋</span>",
-            label,
-            "gear-" + (t || label),
-          ) +
-          "<small>" +
-          label +
-          "</small></div>",
-      )
-      .join("");
-    const cells = slots
-      .map((item, i) => {
-        if (!item) return cell("", "Свободно", "slot-" + i);
-        const { k, n } = item;
-        return cell(
-          art(k) +
-            (gear(k) ? '<span class="equipped">✓</span>' : "") +
-            (durability[k]
-              ? durabilityBar(k)
-              : damage[k] || k === "armor"
-                ? ""
-                : '<b class="qty">' + n + "</b>"),
-          names[k] + " × " + n,
-          "slot-" + i,
-          i === selected,
-        );
-      })
-      .join("");
-    let detail = "";
-    if (k) {
-      let button = "";
-      if (damage[k] || k === "armor")
-        button = action(
-          "equip",
-          gear(k) ? "Снять" : k === "armor" ? "Надеть" : "Взять в руки",
-          "cta",
-        );
-      else if (k === "med" || k === "berry")
-        button = action(
-          "use",
-          k === "med" ? "Лечиться" : "Съесть",
-          "cta",
-          s.hp >= max(),
-        );
-      else button = action("make", "К рецептам", "cta");
-      const stats = [
-        damage[k] ? damage[k] + " урона" : "",
-        durability[k] ? "Ресурс " + s.wear[k] + " / " + durability[k] : "",
-        k === "armor" ? "Защита 50%" : "",
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      detail =
-        '<div class="detail-title">' +
-        art(k) +
-        "<div><h2>" +
-        names[k] +
-        "</h2><small>" +
-        (stats || "В рюкзаке × " + inv[k]) +
-        "</small></div></div>" +
-        "<p>" +
-        (moving
-          ? "Выберите ячейку для переноса или объедините две стопки."
-          : notes[k]) +
-        "</p>" +
-        '<div class="actions">' +
-        (moving
-          ? action("move", "Отменить перенос", "cta")
-          : button +
-            '<div class="sub">' +
-            action("move", "Перенести") +
-            action(
-              "split",
-              "Разделить",
-              "",
-              entry.n < 2 || !slots.includes(null),
-            ) +
-            "</div>") +
-        "</div>";
-    }
-    const stats =
-      '<div class="fighter"><div class="row"><strong>УР. ' +
-      level() +
-      "</strong><span>♥ " +
-      Math.ceil(s.hp) +
-      " / " +
-      max() +
-      '</span></div><div class="model"></div><div class="combat"><span>Урон <b>' +
-      (damage[s.hand] || 9) +
-      "</b></span><span>Броня <b>" +
-      (s.vest ? 50 : 0) +
-      '%</b></span></div><div class="equipment">' +
-      gearSlots +
-      "</div></div>";
-    return (
-      '<div class="pack">' +
-      stats +
-      '<section class="storage"><header><strong>Содержимое · ' +
-      slots.filter(Boolean).length +
-      " / " +
-      slots.length +
-      "</strong>" +
-      action("sort", "Собрать стопки", "thin") +
-      '</header><div class="cells">' +
-      cells +
-      "</div><footer><span>Убито зомби · " +
-      s.kills +
-      "</span><span>Опыт · " +
-      (s.xp % 60) +
-      ' / 60</span></footer></section><aside class="detail">' +
-      (detail ||
-        "<h2>Выберите предмет</h2><p>Коснитесь значка, чтобы осмотреть вещь.</p>") +
-      "</aside></div>"
-    );
+  function container() {
+    const n = store.list.length;
+    return '<section class="store"><header>' + art("box") + "<h2>" + store.name + "</h2><span>" + store.list.filter(Boolean).length + " / " + n + '</span></header><div class="bin">' + grid("store", store.list, 0, n) + "</div>" +
+      '<p class="note">' + (at(sel) ? ITEMS[at(sel).k].note : "Коснитесь вещи дважды, чтобы переложить её.") + "</p><footer>" + btn("takeall", "Взять всё", "teal wide", !store.list.some(Boolean)) + btn("sortstore", glyph("sort"), "square teal") + btn("putall", "Сложить всё", "teal wide", !s.bag.some(Boolean)) + "</footer></section>";
   }
-  function blueprints() {
-    const build = mode === "build";
-    const list = build
-      ? ["bench", "radio", "wall", "floor"]
-      : ["pick", "spear", "armor", "med", "axe"];
-    if (!list.includes(blueprint)) blueprint = list[0];
-    const done = (t) =>
-      !["med", "wall", "floor"].includes(t) && (inv[t] || has(t));
-    const lock = (t) => ["armor", "radio"].includes(t) && !has("bench");
-    const rows = list
-      .map((t) =>
-        action(
-          "recipe-" + t,
-          art(t) +
-            "<span>" +
-            names[t] +
-            "</span><small>" +
-            (done(t)
-              ? "Готово"
-              : lock(t)
-                ? "Верстак"
-                : Object.entries(recipes[t][0]).every(([k, n]) => n <= inv[k])
-                  ? "Доступно"
-                  : "") +
-            "</small>",
-          blueprint === t ? "active" : "",
-        ),
-      )
-      .join("");
-    const t = blueprint,
-      [cost, note] = recipes[t];
-    const mats = Object.entries(cost)
-      .map(
-        ([k, n]) =>
-          '<div class="mat">' +
-          art(k) +
-          "<span>" +
-          names[k] +
-          '</span><strong class="' +
-          (n > inv[k] ? "missing" : "") +
-          '">' +
-          inv[k] +
-          " / " +
-          n +
-          "</strong></div>",
-      )
-      .join("");
-    const inCamp = build && s.zone;
-    return (
-      '<div class="crafting"><section class="recipe-list">' +
-      rows +
-      '</section><section class="blueprint"><div class="recipe-top">' +
-      art(t) +
-      "<div><h2>" +
-      names[t] +
-      "</h2><p>" +
-      note +
-      '</p></div></div><div class="materials">' +
-      mats +
-      "</div>" +
-      (inCamp
-        ? action("tab-map", "Вернуться на базу через карту", "cta")
-        : action(
-            "create",
-            done(t)
-              ? "Уже есть"
-              : lock(t)
-                ? "Нужен верстак"
-                : build
-                  ? "Разместить"
-                  : "Создать",
-            "cta",
-            done(t) || lock(t),
-          )) +
-      "</section></div>"
-    );
+  function crafting() {
+    const build = tab === "build", all = build ? BUILDS : RECIPES;
+    if (!all[recipe]) recipe = Object.keys(all)[0];
+    const r = all[recipe], it = build ? r : ITEMS[recipe], bench = s.built.some((b) => b.t === "bench"), miss = Object.fromEntries(missing(s, r.cost)), done = r.once && s.built.some((b) => b.t === recipe), locked = r.bench && !bench;
+    const stats = [it.dmg && it.dmg + " урона", it.wear && "прочность " + it.wear, it.def && "защита " + it.def + "%", it.hp > 0 && "+" + it.hp + " здоровья"].filter(Boolean).join(" · ");
+    return '<section class="recipes"><header>' + glyph("craft") + '<h2>Крафт</h2></header><div class="tabs">' + btn("tab:items", "Вещи", build ? "" : "on") + btn("tab:build", "Стройка", build ? "on" : "") + '</div><div class="list">' +
+      Object.entries(all).map(([k, v]) => '<button data-op="recipe:' + k + '" class="card' + (k === recipe ? " on" : "") + (!missing(s, v.cost).length && !(v.bench && !bench) ? " ready" : "") + '">' + art(k) + "<span>" + (build ? v.name : ITEMS[k].name) + "</span>" + (v.bench && !bench ? '<u>' + glyph("lock") + "</u>" : "") + "</button>").join("") + "</div></section>" +
+      '<section class="plan"><div class="blue">' + art(recipe) + "<h2>" + it.name + "</h2><small>" + stats + "</small></div><p>" + it.note + '</p><div class="mats">' +
+      Object.entries(r.cost).map(([k, n]) => '<div class="' + (miss[k] ? "short" : "") + '">' + art(k) + "<span>" + ITEMS[k].name + "</span><b>" + count(s, k) + " / " + n + "</b></div>").join("") + "</div>" +
+      (locked ? '<p class="warn">Сначала постройте верстак дома.</p>' : build && s.zone ? '<p class="warn">Строить можно только дома.</p>' : s.zone ? "" : '<p class="note">Дома материалы берутся и из ящиков.</p>') +
+      "<footer>" + btn("make", done ? "Уже построено" : build ? "Разместить" : "Создать", "gold wide", !!Object.keys(miss).length || locked || done || (build && (s.zone || s.wave))) + "</footer></section>";
   }
   function journal() {
-    const all = chapters(s);
-    let at = all.findIndex((ch) => ch.tasks.some((task) => !task.done));
-    if (at < 0) at = all.length;
-    const ch = all[inspected],
-      current = ch.tasks.find((t) => !t.done);
-    const list = all
-      .map((c, i) =>
-        action(
-          "chapter-" + i,
-          "<b>" +
-            (c.tasks.every((t) => t.done) ? "✓" : "0" + (i + 1)) +
-            "</b>" +
-            c.title +
-            (at === i ? "<small>Сейчас</small>" : ""),
-          i === inspected ? "active" : "",
-        ),
-      )
-      .join("");
-    const desc =
-      s.story.won && inspected === 4
-        ? "«Бухта, слышим вас! Идём к берегу». Катер нашёл лагерь по сигналу. Выжившие в безопасности. Теперь можно свободно исследовать район."
-        : ch.story;
-    return (
-      '<div class="crafting journal"><section class="recipe-list">' +
-      list +
-      '</section><section class="blueprint"><small>' +
-      (s.story.won
-        ? "КАМПАНИЯ ПРОЙДЕНА"
-        : "ГЛАВА 0" + (inspected + 1) + " / 05") +
-      "</small><h2>" +
-      ch.title +
-      "</h2><p>" +
-      desc +
-      '</p><div class="tasks">' +
-      ch.tasks
-        .map(
-          (t) =>
-            '<div class="' +
-            (t.done ? "ok" : "") +
-            '">' +
-            (t.done ? "✓" : "◇") +
-            "　" +
-            t.text +
-            "</div>",
-        )
-        .join("") +
-      "</div>" +
-      action(
-        "next",
-        current?.link === "map"
-          ? "Открыть карту"
-          : current?.link
-            ? "К рецепту"
-            : "Продолжить",
-        "cta",
-      ) +
-      "</section></div>"
-    );
+    const now = s.step >= STEPS.length ? CHAPTERS.length : STEPS[s.step].chapter, c = CHAPTERS[page];
+    let first = STEPS.findIndex((x) => x.chapter === page);
+    return '<section class="recipes"><header>' + glyph("journal") + '<h2>Журнал</h2></header><div class="chapters">' + CHAPTERS.map((v, i) => btn("page:" + i, "<b>" + (i < now ? glyph("check") : i + 1) + "</b>" + (i > now ? "Скоро" : v.title), (i === page ? "on" : "") + (i < now ? " done" : ""), i > now)).join("") + "</div></section>" +
+      '<section class="plan story"><small>Глава ' + (page + 1) + " из " + CHAPTERS.length + "</small><h1>" + c.title + "</h1><p>" + c.story + "</p><ul>" +
+      c.steps.flatMap((step, i) => { const n = first + i; return n > s.step ? [] : step.tasks.map((t) => { const p = n < s.step ? t.n : Math.max(0, progress(s, t)); return '<li class="' + (p >= t.n ? "ok" : "") + '">' + glyph(p >= t.n ? "check" : "next") + t.text + (t.n > 1 ? "<b>" + p + " / " + t.n + "</b>" : "") + "</li>"; }); }).join("") + "</ul>" +
+      '<p class="note">Побеждено врагов: ' + s.kills + ". Опыт: " + s.xp + "." + (s.won ? " Кампания пройдена." : "") + "</p></section>";
   }
   function district() {
-    const places = [
-      ["База", "Костёр, палатка и верстак", "bag"],
-      ["Легко", "Сосны и ягоды", "tree"],
-      ["Средне", "Камень и железные жилы", "scrap"],
-      ["Опасно", "Платы и Смотритель", "cache"],
-    ];
-    return (
-      '<div class="district">' +
-      places
-        .map(([risk, desc, pic], i) =>
-          action(
-            "zone-" + i,
-            "<small>" +
-              risk +
-              "</small>" +
-              art(pic) +
-              "<strong>" +
-              zones[i] +
-              "</strong><span>" +
-              desc +
-              "</span><b>" +
-              (i === s.zone ? "Вы здесь" : "Перейти →") +
-              "</b>",
-            i === s.zone ? "here" : "",
-          ),
-        )
-        .join("") +
-      '</div><p class="map-note">' +
-      (s.wave
-        ? "Сначала защитите лагерь."
-        : "Переход бесплатный. При возвращении ресурсы и зомби появятся снова. База сохранится.") +
-      "</p>"
-    );
+    const z = ZONES[place];
+    return '<section class="atlas"><svg viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true"><rect width="160" height="90" fill="#26352f"/><path d="M0 60Q20 50 24 72T60 82L56 90H0Z" fill="#1d3942"/><path d="M0 63Q18 54 22 75T58 86" fill="none" stroke="#6d9aa055" stroke-width=".7"/><g fill="none" stroke="#c9d8b51c" stroke-width=".5">' +
+      [9, 14, 19, 25].map((r) => '<ellipse cx="74" cy="28" rx="' + r * 1.5 + '" ry="' + r + '"/><ellipse cx="108" cy="58" rx="' + r * 1.3 + '" ry="' + r * 0.8 + '"/>').join("") + '</g><g fill="#3d5a43">' +
+      Array.from({ length: 70 }, (_, i) => { const x = 46 + ((i * 37) % 60) + (i % 3), y = 10 + ((i * 23) % 34); return '<path d="M' + x + " " + y + 'l1.700 4h-3.400Z"/>'; }).join("") + '</g><path d="M43 59Q50 40 73 30T131 24M43 59Q76 72 105 57T131 24" fill="none" stroke="#d3b37a88" stroke-width=".8" stroke-dasharray="2.500 1.500"/><path d="M118 14h26v20h-26Z" fill="#5d666a55"/></svg>' +
+      ZONES.map((v, i) => '<button data-op="place:' + i + '" style="left:' + v.at[0] + "%;top:" + v.at[1] + '%" class="pin risk' + i + (i === place ? " on" : "") + '"><i></i><span>' + v.name + "</span>" + (i === s.zone ? "<small>Вы здесь</small>" : "") + "</button>").join("") + "</section>" +
+      '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + '.</p><div class="legend">' + z.marks.map((k) => "<span>" + mark(k) + MARKS[k][0] + "</span>").join("") + '</div><p class="note">Когда вы возвращаетесь, ресурсы и враги появляются снова. Дом и ящики не меняются.</p><footer>' + btn("go", place === s.zone ? "Остаться здесь" : "Отправиться", "gold wide", !!s.wave && place !== s.zone) + "</footer></section>";
   }
+  function settings() {
+    const bar = (k, label) => '<label class="slide">' + label + '<input type="range" min="0" max="1" step="0.05" value="' + s.sound[k] + '" data-volume="' + k + '" /></label>';
+    return '<section class="plan narrow"><header>' + glyph("gear") + "<h2>Настройки</h2></header>" + bar("music", "Музыка и природа") + bar("sfx", "Звуки") +
+      '<div class="stack">' + btn("help", "Как играть") + btn("face", "Изменить внешность") + btn("full", "На весь экран") + btn("leave", "Выйти к играм") + btn("reset", trash ? "Точно начать заново?" : "Новая игра", trash ? "red" : "") + '</div><p class="note">' + (g.saved() ? "Прогресс сохраняется в этом браузере." : "Хранилище браузера недоступно: прогресс не сохранится.") + "</p></section>";
+  }
+  const HELP = [["Движение", "Джойстик, WASD или нажатие на землю"], ["Удар", "Круглая кнопка с оружием, пробел. Удерживайте, чтобы бить подряд"], ["Действие", "Кнопка с рукой, E: собрать, обыскать, открыть"], ["Пригнуться", "Кнопка с фигурой, Ctrl или X. Вас хуже замечают, первый удар сильнее"], ["Авто", "F: герой сам собирает всё вокруг и защищается"], ["Инструменты", "Ветки, камни и траву берут руками. Для сосен нужен топор, для валунов и руды кирка"], ["Еда и вода", "Если они на нуле, здоровье тает. Сытый герой лечится сам"], ["Зелёный край", "Выход на карту района"], ["Клавиши", "I рюкзак, C крафт, B стройка, J журнал, M карта, H лечение, Esc закрыть"]];
+  function creator() {
+    const row = (k, label, icon, n) => '<div class="pickrow"><span>' + label + "</span>" + btn("look:" + k + ":-1:" + n, glyph("prev")) + "<b>" + glyph(icon) + "</b>" + btn("look:" + k + ":1:" + n, glyph("next")) + "</div>";
+    return '<section class="creator"><div class="sex">' + btn("sex:0", "Мужчина", look.sex ? "" : "on") + btn("sex:1", "Женщина", look.sex ? "on" : "") + '</div><div class="side">' + row("skin", "Цвет кожи", "hand", LOOKS.skin.length) + row("tone", "Цвет волос", "brush", LOOKS.tone.length) + '</div><div class="figure"></div><div class="side">' + row("hair", "Причёска", "hair", LOOKS.hair.length) + (look.sex ? "" : row("beard", "Борода", "beard", LOOKS.beard.length)) + '</div><div class="sign"><input id="nick" maxlength="14" aria-label="Имя героя" value="' + cap(look.name) + '" />' + btn("accept", "Принять", "gold") + "</div></section>";
+  }
+  function dialog() {
+    const d = store;
+    return '<section class="plan narrow dialog"><h1>' + d.title + "</h1><p>" + d.text + '</p><div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";
+  }
+  const VIEWS = { bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b + "</dd>").join("") + "</dl></section>" };
   function render() {
-    panel.classList.add("console");
-    const nav = Object.entries(tabs)
-      .map(([id, title]) =>
-        action("tab-" + id, title, id === mode ? "active" : ""),
-      )
-      .join("");
-    panel.innerHTML =
-      "<nav>" +
-      nav +
-      action("close", "✕", "exit") +
-      '</nav><div class="pane">' +
-      (mode === "bag"
-        ? backpack()
-        : mode === "journal"
-          ? journal()
-          : mode === "map"
-            ? district()
-            : blueprints()) +
-      "</div>";
-    if (mode === "bag") portrait(panel.querySelector(".model"));
-    panel.onclick = handle;
-    panel.scrollTop = 0;
+    const scroll = root.querySelector(".list,.bin")?.scrollTop;
+    const lockedOpen = mode === "look" || mode === "dialog";
+    root.className = "view-" + mode;
+    root.innerHTML = '<div class="window">' + VIEWS[mode]() + "</div>" + (lockedOpen ? "" : '<button id="close" data-op="close">' + glyph("close") + "<span>Закрыть</span></button>");
+    const list = root.querySelector(".list,.bin");
+    if (list && scroll) list.scrollTop = scroll;
+    const figure = root.querySelector(".figure");
+    if (figure) g.figure(figure, mode === "look" ? look : null);
   }
-  function open(id, choice) {
-    pause();
-    $("overlay").hidden = false;
+  function open(id, o = {}) {
+    g.pause();
+    if (!mode && id !== "dialog") play(id === "store" ? "crate" : "open");
     mode = id;
-    moving = false;
-    if (id === "journal") {
-      const all = chapters(s),
-        i = all.findIndex((c) => c.tasks.some((t) => !t.done));
-      inspected = i < 0 ? 4 : i;
-    }
-    if (id === "bag") {
-      syncSlots(s);
-      selected = s.slots.findIndex((o) => o?.k === s.hand && o);
-      if (selected < 0) selected = s.slots.findIndex(Boolean);
-    }
-    blueprint = choice;
+    sel = tapped = null;
+    trash = false;
+    onClose = o.onClose || null;
+    if (id === "store" || id === "dialog") store = o;
+    if (id === "craft") { if (o.tab) tab = o.tab; if (o.recipe) recipe = o.recipe; }
+    if (id === "journal") page = s.step >= STEPS.length ? CHAPTERS.length - 1 : STEPS[s.step].chapter;
+    if (id === "map") place = o.place ?? s.zone;
+    if (id === "look") look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: "Выживший", ...s.look };
+    root.hidden = false;
     render();
   }
-  function handle(e) {
-    const op = e.target.closest("[data-do]")?.dataset.do;
-    if (!op) return;
-    const [cmd, arg] = op.split("-");
-    const k = s.slots[selected]?.k;
+  function close(force) {
+    if (!mode || (!force && (mode === "look" || mode === "dialog"))) return;
+    const done = onClose, was = mode;
+    mode = store = onClose = null;
+    root.hidden = true;
+    root.innerHTML = "";
+    g.figure(null);
+    if (was !== "dialog") play("drop");
+    done?.();
+    g.resume();
+  }
+  // Finding loot counts for the campaign, moving things at home does not.
+  function tracked(fn) {
+    const mine = () => { const m = {}; for (const o of [...s.bag, ...Object.values(s.gear)]) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m; };
+    const before = mine(), armed = s.gear.weapon, r = fn();
+    if (mode === "store" && store.loot) for (const [k, n] of Object.entries(mine())) if (n > (before[k] || 0)) note(s, "get:" + k, n - (before[k] || 0));
+    if (s.gear.weapon && s.gear.weapon !== armed) note(s, "equip:weapon");
+    g.changed();
+    return r;
+  }
+  function transfer(a, b) {
+    const o = at(a);
+    if (!o || same(a, b)) return false;
+    let ok = false;
+    tracked(() => {
+      if (b[0] === "gear") {
+        if (a[0] !== "gear" && slotOf(o.k) === b[1]) ok = equip(s, listOf(a[0]), +a[1]);
+      } else if (a[0] === "gear") {
+        const to = listOf(b[0]), t = to[b[1]];
+        ok = t ? (slotOf(t.k) === a[1] ? equip(s, to, +b[1]) : false) : unequip(s, a[1], to, +b[1]);
+        if (!ok && a[1] === "back") g.say("Сначала освободите рюкзак");
+      } else ok = shift(listOf(a[0]), +a[1], listOf(b[0]), +b[1]);
+    });
+    if (ok) play(b[0] === "gear" ? "equip" : "drop");
+    return ok;
+  }
+  function quick(ref) {
+    const o = at(ref);
+    if (!o) return;
+    if (mode === "store") {
+      const from = listOf(ref[0]), to = ref[0] === "store" ? s.bag : store.list, limit = ref[0] === "store" ? slotCount(s) : store.list.length, one = [o];
+      tracked(() => { if (!pour(one, 1, to, limit)) g.say(ref[0] === "store" ? "Ваш инвентарь полон" : "Ящик полон"); from[ref[1]] = one[0]; });
+      play("drop");
+    } else useItem(ref);
+    sel = null;
+  }
+  function useItem(ref) {
+    const o = at(ref), it = ITEMS[o.k];
+    if (ref[0] === "gear" && it.slot) {
+      if (tracked(() => unequip(s, ref[1]))) play("equip");
+      else g.say(ref[1] === "back" ? "Сначала освободите рюкзак" : "Ваш инвентарь полон");
+      sel = null;
+    } else if (it.slot) {
+      if (tracked(() => equip(s, listOf(ref[0]), +ref[1]))) play("equip");
+      sel = ["gear", it.slot];
+    } else if (it.food || it.water || it.hp) {
+      g.consume(ref[0] === "gear" ? s.gear : listOf(ref[0]), ref[1]);
+      if (!at(ref)) sel = null;
+    }
+  }
+  function run(op) {
+    const [cmd, a, b, n] = op.split(":");
+    if (cmd !== "trash" && cmd !== "reset") trash = false;
     if (cmd === "close") return close();
-    if (cmd === "tab") return open(arg);
-    if (cmd === "zone") return travel(Number(arg));
-    if (cmd === "chapter") inspected = Number(arg);
-    if (cmd === "next") {
-      const link = chapters(s)[inspected].tasks.find((t) => !t.done)?.link;
-      if (!link) return close();
-      return link === "map"
-        ? open("map")
-        : open(["radio", "bench"].includes(link) ? "build" : "craft", link);
-    }
-    if (cmd === "recipe") blueprint = arg;
-    if (cmd === "create") {
-      if (!craft(blueprint)) return;
-    }
-    if (cmd === "gear") {
-      if (arg === "Броня") return open("craft", "armor");
-      if (arg === "Лечение") return open("craft", "med");
-      if (arg === "Оружие") return open("craft", "spear");
-      selected = s.slots.findIndex((o) => o?.k === arg);
-      moving = false;
-    }
-    if (cmd === "move") moving = !moving;
-    if (cmd === "sort") {
-      organize(s);
-      selected = 0;
-      moving = false;
-    }
-    if (cmd === "slot") {
-      const i = Number(arg);
-      if (moving && k) move(s, selected, i);
-      if (s.slots[i]) selected = i;
-      moving = false;
-    }
-    if (cmd === "equip") {
-      if (k === "armor") s.vest = !s.vest;
-      else s.hand = s.hand === k ? null : k;
-    }
-    if (cmd === "use") {
-      if (k === "berry" && inv.berry > 0 && s.hp < max()) {
-        --inv.berry;
-        s.hp = Math.min(max(), s.hp + 10);
-      } else if (k === "med") heal();
-    }
-    if (cmd === "make") {
-      const choice = Object.keys(recipes).find(
-        (t) => recipes[t][0][k] && (!inv[t] || t === "med") && !has(t),
-      );
-      const build =
-        ["bench", "radio", "floor", "wall"].includes(choice) || k === "cache";
-      return open(build ? "build" : "craft", choice);
-    }
-    if (cmd === "split") split(s, selected);
-    refresh();
-    save();
-    if (mode === "bag" && !s.slots[selected])
-      selected = s.slots.findIndex(Boolean);
-    render();
+    if (cmd === "use") useItem(sel);
+    else if (cmd === "split") { if (split(listOf(sel[0]), sel[0] === "bag" ? slotCount(s) : store.list.length, +sel[1])) play("drop"); else g.say("Нет свободной ячейки"); }
+    else if (cmd === "sort") { tidy(s.bag, slotCount(s)); sel = null; play("drop"); }
+    else if (cmd === "sortstore") { tidy(store.list, store.list.length); sel = null; play("drop"); }
+    else if (cmd === "trash") {
+      if (!trash) trash = true;
+      else {
+        trash = false;
+        if (sel[0] === "gear") { if (sel[1] === "back" && s.bag.slice(POCKETS).some(Boolean)) g.say("Сначала освободите рюкзак"); else s.gear[sel[1]] = null; }
+        else listOf(sel[0])[sel[1]] = null;
+        sel = null;
+        play("drop");
+        g.changed();
+      }
+    } else if (cmd === "takeall") { const all = tracked(() => pour(store.list, store.list.length, s.bag, slotCount(s))); play("pick"); if (all && store.loot) return close(); if (!all) g.say("Ваш инвентарь полон"); }
+    else if (cmd === "putall") { if (!tracked(() => pour(s.bag, slotCount(s), store.list, store.list.length, (o) => ITEMS[o.k].slot === "weapon"))) g.say("Ящик полон"); play("drop"); }
+    else if (cmd === "tab") tab = a;
+    else if (cmd === "recipe") recipe = a;
+    else if (cmd === "make") { if (tab === "build") { const t = recipe; close(); return g.place(t); } g.craft(recipe); }
+    else if (cmd === "page") page = +a;
+    else if (cmd === "place") place = +a;
+    else if (cmd === "go") { const to = place; close(); if (to !== s.zone) g.travel(to); return; }
+    else if (cmd === "help") mode = "help";
+    else if (cmd === "face") return open("look");
+    else if (cmd === "full") return g.fullscreen();
+    else if (cmd === "leave") return g.leave();
+    else if (cmd === "reset") { if (trash) return g.reset(); trash = true; }
+    else if (cmd === "sex") { look.sex = +a; look.hair = look.sex ? 4 : 0; }
+    else if (cmd === "look") look[a] = (look[a] + +b + +n) % n;
+    else if (cmd === "accept") { s.look = { ...look, name: root.querySelector("#nick").value.trim() || "Выживший" }; play("task"); g.changed(true); return close(true); }
+    else if (cmd === "choose") { const fn = store.actions[+a][1]; close(true); return fn?.(); }
+    if (cmd !== "make" && !["use", "split", "sort", "trash"].includes(cmd)) play("click");
+    g.changed();
+    if (mode) render();
   }
-  let drag;
-  function endDrag(event) {
-    if (!drag || drag.id !== event.pointerId) return;
-    const { ghost, from } = drag;
-    drag = null;
-    if (!ghost) return;
-    ghost.remove();
-    if (event.type !== "pointerup") return;
-    const drop = document
-      .elementFromPoint(event.clientX, event.clientY)
-      ?.closest("[data-do]");
-    const [where, arg] = drop?.dataset.do?.split("-") || [];
-    const item = s.slots[from];
-    if (!item || mode !== "bag") return;
-    if (where === "slot") {
-      move(s, from, Number(arg));
-      selected = Number(arg);
-    } else if (where === "gear") {
-      if (damage[item.k]) s.hand = item.k;
-      if (item.k === "armor") s.vest = true;
-      selected = from;
-    }
-    moving = false;
-    save();
-    refresh();
-    render();
-  }
-  panel.addEventListener("pointerdown", (e) => {
-    if (mode !== "bag" || e.button !== 0 || drag || moving) return;
-    const cell = e.target.closest(".cells .cell");
-    if (!cell) return;
-    const from = Number(cell.dataset.do.split("-")[1]);
-    if (!s.slots[from]) return;
-    cell.setPointerCapture(e.pointerId);
-    drag = { from, id: e.pointerId, x: e.clientX, y: e.clientY };
+  root.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-op]");
+    if (!b || b.disabled) return;
+    if (mode === "look") look.name = root.querySelector("#nick").value;
+    run(b.dataset.op);
   });
-  panel.addEventListener("pointermove", (e) => {
-    if (!drag || drag.id !== e.pointerId) return;
+  root.addEventListener("input", (e) => {
+    const k = e.target.dataset.volume;
+    if (!k) return;
+    s.sound[k] = +e.target.value;
+    setVolume(s.sound);
+  });
+  // Tap selects, a second tap acts, dragging moves.
+  let drag = null;
+  root.addEventListener("pointerdown", (e) => {
+    const c = e.target.closest("[data-slot]");
+    if (!c || drag || e.button) return;
+    const ref = c.dataset.slot.split(":");
+    drag = { ref, id: e.pointerId, x: e.clientX, y: e.clientY, has: !!at(ref) };
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!drag || drag.id !== e.pointerId || !drag.has) return;
     if (!drag.ghost) {
-      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
-      const item = s.slots[drag.from];
-      if (!item) return;
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
       drag.ghost = document.createElement("div");
-      drag.ghost.className = "dragging";
-      drag.ghost.innerHTML = art(item.k);
-      panel.append(drag.ghost);
+      drag.ghost.className = "drag";
+      drag.ghost.innerHTML = art(at(drag.ref).k);
+      root.append(drag.ghost);
+      root.querySelector('[data-slot="' + drag.ref.join(":") + '"]')?.classList.add("away");
     }
-    drag.ghost.style.left = e.clientX + "px";
-    drag.ghost.style.top = e.clientY + "px";
+    drag.ghost.style.transform = "translate(" + e.clientX + "px," + e.clientY + "px) translate(-50%,-60%)";
   });
-  for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
-    panel.addEventListener(name, endDrag);
-  return open;
+  function drop(e) {
+    if (!drag || drag.id !== e.pointerId) return;
+    const { ref, ghost, has } = drag;
+    drag = null;
+    if (!mode) return;
+    if (ghost) {
+      ghost.remove();
+      const to = e.type === "pointerup" && document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-slot]:not([disabled])");
+      if (to) { const b = to.dataset.slot.split(":"); if (transfer(ref, b)) sel = b; }
+      return render();
+    }
+    if (e.type !== "pointerup") return;
+    const now = performance.now();
+    trash = false;
+    if (has && tapped && same(tapped.ref, ref) && now - tapped.at < 380) { tapped = null; quick(ref); }
+    else { tapped = { ref, at: now }; sel = has ? ref : null; play("click"); }
+    render();
+  }
+  window.addEventListener("pointerup", drop);
+  window.addEventListener("pointercancel", drop);
+  return { open, close, art, get mode() { return mode; }, refresh: () => mode && render(), sumOf };
 }

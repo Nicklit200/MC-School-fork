@@ -1,0 +1,524 @@
+// Procedural models. Static parts are merged per material to keep draw calls low.
+import * as T from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { LOOKS } from "./data.js";
+
+const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
+// Resolves even when a texture fails: the game is playable without it.
+export const textures = new Promise((done) => (manager.onLoad = done));
+export function tex(url) {
+  const m = loader.load(url);
+  m.colorSpace = T.SRGBColorSpace;
+  m.anisotropy = 4;
+  return m;
+}
+let seed = 17;
+export const reseed = (n) => (seed = n);
+export function rand() {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+}
+const pick = (a) => a[Math.floor(rand() * a.length)];
+
+function paint(size, draw) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  draw(c.getContext("2d"), size);
+  const m = new T.CanvasTexture(c);
+  m.colorSpace = T.SRGBColorSpace;
+  m.wrapS = m.wrapT = T.RepeatWrapping;
+  m.anisotropy = 4;
+  return m;
+}
+function speckle(c, n, count, colors, a, b) {
+  for (let i = 0; i < count; i++) {
+    c.fillStyle = pick(colors);
+    const r = a + rand() * (b - a);
+    c.beginPath();
+    c.ellipse(rand() * n, rand() * n, r, r * (0.4 + rand()), rand() * 3, 0, 7);
+    c.fill();
+  }
+}
+const brickTex = paint(256, (c, n) => {
+  c.fillStyle = "#6f6163";
+  c.fillRect(0, 0, n, n);
+  for (let y = 0; y < 8; y++) for (let x = -1; x < 4; x++) {
+    const v = 150 + rand() * 50;
+    c.fillStyle = "rgb(" + v + "," + v * 0.8 + "," + v * 0.8 + ")";
+    c.fillRect(x * 64 + (y % 2) * 32 + 2, y * 32 + 2, 60, 28);
+    c.fillStyle = "#ffffff16";
+    c.fillRect(x * 64 + (y % 2) * 32 + 2, y * 32 + 2, 60, 4);
+  }
+  speckle(c, n, 260, ["#0000000f", "#ffffff0d"], 2, 9);
+});
+export const tileTex = paint(256, (c, n) => {
+  c.fillStyle = "#5c5054";
+  c.fillRect(0, 0, n, n);
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+    const v = 142 + rand() * 34;
+    c.fillStyle = "rgb(" + v + "," + v * 0.88 + "," + v * 0.92 + ")";
+    c.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
+  }
+  speckle(c, n, 340, ["#0000000d", "#ffffff0b", "#4430200f"], 2, 14);
+});
+const metalTex = paint(256, (c, n) => {
+  c.fillStyle = "#cfd5d8";
+  c.fillRect(0, 0, n, n);
+  speckle(c, n, 240, ["#ffffff20", "#46586018"], 3, 26);
+  speckle(c, n, 90, ["#8f553030", "#6b3a2538", "#a9683a28"], 2, 11);
+  speckle(c, n, 420, ["#6b3a2560", "#45302855"], 0.4, 1.8);
+});
+export const crackTex = paint(384, (c, n) => {
+  const pts = Array.from({ length: 58 }, () => [rand() * n, rand() * n, 0.84 + rand() * 0.3]);
+  const img = c.createImageData(n, n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let a = 1e9, b = 1e9, tone = 1;
+    for (const p of pts) {
+      let dx = Math.abs(p[0] - x), dy = Math.abs(p[1] - y);
+      if (dx > n / 2) dx = n - dx;
+      if (dy > n / 2) dy = n - dy;
+      const d = dx * dx + dy * dy;
+      if (d < a) { b = a; a = d; tone = p[2]; } else if (d < b) b = d;
+    }
+    const gap = Math.min(1, Math.max(0, (Math.sqrt(b) - Math.sqrt(a) - 1.4) / 3.4));
+    const v = (0.5 + 0.5 * gap) * (0.6 + tone * 0.4) * (0.9 + rand() * 0.2), i = 4 * (y * n + x);
+    img.data[i] = 156 * v;
+    img.data[i + 1] = 150 * v;
+    img.data[i + 2] = 152 * v;
+    img.data[i + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+});
+
+const atlas = tex(new URL("./atlas.webp", import.meta.url).href);
+export const soil = tex(new URL("./soil.webp", import.meta.url).href);
+const spruce = tex(new URL("./branch.webp", import.meta.url).href);
+soil.wrapS = soil.wrapT = T.MirroredRepeatWrapping;
+const std = (o) => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, ...o });
+export const M = {
+  plain: std({}),
+  shiny: std({ roughness: 0.38, metalness: 0.35 }),
+  atlas: std({ map: atlas, bumpMap: atlas, bumpScale: 0.2 }),
+  brick: std({ map: brickTex }),
+  tile: std({ map: tileTex, roughness: 0.75 }),
+  metal: std({ map: metalTex, roughness: 0.62, metalness: 0.15 }),
+  leaf: std({ map: spruce, side: T.DoubleSide, alphaTest: 0.32, roughness: 0.95 }),
+  glow: new T.MeshBasicMaterial({ vertexColors: true }),
+};
+export const leafFade = M.leaf.clone();
+Object.assign(leafFade, { transparent: true, opacity: 0.24, alphaTest: 0.05, forceSinglePass: true, depthWrite: false });
+const QUAD = { bark: [0, 1, 1.5], rock: [1, 1, 1.35], wood: [0, 0, 1.75], canvas: [1, 0, 1.9] };
+
+export const box = new T.BoxGeometry(), ball = new T.SphereGeometry(0.5, 14, 10), cyl = new T.CylinderGeometry(0.5, 0.5, 1, 12), cone = new T.ConeGeometry(0.5, 1, 9), torus = new T.TorusGeometry(0.5, 0.13, 7, 18);
+const trunk = new T.CylinderGeometry(0.24, 0.5, 1, 9);
+const twig = new T.PlaneGeometry(1, 1, 2, 3).translate(0, 0.5, 0);
+for (let i = 0, p = twig.attributes.position; i < p.count; i++) p.setZ(i, 0.15 * Math.sin(p.getY(i) * 3.14) - 0.48 * p.getX(i) ** 2);
+const blade = new T.PlaneGeometry(1, 1, 1, 3).translate(0, 0.5, 0);
+for (let i = 0, p = blade.attributes.position; i < p.count; i++) {
+  const y = p.getY(i);
+  p.setX(i, p.getX(i) * (1 - y * 0.96));
+  p.setZ(i, y * y * 0.42);
+}
+function stoneGeo(n) {
+  seed = n;
+  const g = new T.IcosahedronGeometry(0.5, 1), p = g.attributes.position, seen = {};
+  for (let i = 0; i < p.count; i++) {
+    const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(3)).join();
+    const f = (seen[key] ??= 0.8 + rand() * 0.38);
+    p.setXYZ(i, p.getX(i) * f, p.getY(i) * f, p.getZ(i) * f);
+  }
+  g.computeVertexNormals();
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, Math.min(1, Math.max(0, uv.getX(i))), Math.min(1, Math.max(0, uv.getY(i))));
+  return g;
+}
+const stones = [3, 41, 95, 377].map(stoneGeo);
+const caps = {};
+const capsule = (r, l) => (caps[r + "/" + l] ??= new T.CapsuleGeometry(r, l, 4, 10));
+
+const color = new T.Color(), mat4 = new T.Matrix4(), quat = new T.Quaternion(), euler = new T.Euler();
+export class Kit {
+  parts = {};
+  add(kind, geo, hex, at = [0, 0, 0], size = [1, 1, 1], turn = [0, 0, 0], uv = 1) {
+    const a = geo.index ? geo.toNonIndexed() : geo.clone(), quad = QUAD[kind];
+    a.applyMatrix4(mat4.compose(new T.Vector3(...at), quat.setFromEuler(euler.set(...turn, "YXZ")), new T.Vector3(...size)));
+    color.setHex(hex);
+    if (quad) color.multiplyScalar(quad[2]);
+    else if (kind === "leaf") color.multiplyScalar(2.1);
+    const n = a.attributes.position.count, co = new Float32Array(n * 3), t = a.attributes.uv;
+    for (let i = 0; i < n; i++) {
+      color.toArray(co, i * 3);
+      if (quad) t.setXY(i, 0.012 + quad[0] * 0.5 + t.getX(i) * 0.476, 0.012 + quad[1] * 0.5 + t.getY(i) * 0.476);
+      else if (uv !== 1) t.setXY(i, t.getX(i) * (uv[0] || uv), t.getY(i) * (uv[1] || uv));
+    }
+    a.setAttribute("color", new T.BufferAttribute(co, 3));
+    for (const name of Object.keys(a.attributes)) if (!["position", "normal", "uv", "color"].includes(name)) a.deleteAttribute(name);
+    (this.parts[quad ? "atlas" : kind] ??= []).push(a);
+    return this;
+  }
+  mesh(parent) {
+    const g = new T.Group();
+    for (const [kind, list] of Object.entries(this.parts)) {
+      const m = new T.Mesh(mergeGeometries(list), M[kind]);
+      list.forEach((o) => o.dispose());
+      m.castShadow = kind !== "glow";
+      m.receiveShadow = kind !== "glow";
+      g.add(m);
+    }
+    parent?.add(g);
+    return g;
+  }
+}
+const joint = (parent, x = 0, y = 0, z = 0) => {
+  const g = new T.Group();
+  g.position.set(x, y, z);
+  parent.add(g);
+  return g;
+};
+const lathe = (pts) => new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(r, y)), 14);
+const chestGeo = lathe([[0.001, -0.06], [0.17, -0.05], [0.178, 0.06], [0.172, 0.2], [0.2, 0.34], [0.208, 0.43], [0.172, 0.5], [0.08, 0.56], [0.001, 0.57]]);
+
+// People face +z. Limbs are joints so that knees and elbows can bend.
+export function human(o) {
+  const g = new T.Group(), hips = joint(g, 0, 0.92), torso = joint(hips), head = joint(torso, 0, 0.6, 0.015);
+  const w = o.wide || (o.female ? 0.9 : 1), skin = o.skin, top = o.top, dark = o.dark ?? 0x24211f;
+  new Kit().add("plain", ball, o.pants, [0, -0.02, 0], [0.37 * (o.female ? 1.03 : w), 0.29, 0.27]).mesh(hips);
+  const b = new Kit().add("plain", chestGeo, top, [0, 0, 0], [w, 1, 0.66 * (o.wide ? 1.15 : 1)]);
+  if (o.jacket) {
+    b.add("plain", torus, o.trim, [0, 0.5, 0.01], [0.29, 0.25, 0.55], [Math.PI / 2, 0, 0]);
+    b.add("plain", torus, o.trim, [0, -0.03, 0], [0.36 * w, 0.26, 0.5], [Math.PI / 2, 0, 0]);
+    b.add("plain", box, dark, [0, 0.22, 0.128], [0.02, 0.44, 0.018], [0.06, 0, 0]);
+    for (const i of [-1, 1]) b.add("plain", box, o.trim, [i * 0.09, 0.12, 0.112], [0.09, 0.08, 0.025], [0, i * 0.35, 0]);
+  } else b.add("plain", box, dark, [0, -0.035, 0], [0.34 * w, 0.05, 0.235]);
+  if (o.vest) {
+    b.add("canvas", chestGeo, 0xffffff, [0, 0.03, 0], [1.09 * w, 0.88, 0.8]);
+    for (const i of [-1, 0, 1]) b.add("canvas", box, 0xd8dcc8, [i * 0.1, 0.12, 0.155], [0.085, 0.11, 0.045]);
+    b.add("shiny", box, 0x7d8688, [0, 0.33, 0.152], [0.2, 0.15, 0.03]);
+  }
+  if (o.torn) for (let i = 0; i < 4; i++) b.add("plain", box, i % 2 ? skin : 0x4a1512, [rand() * 0.24 - 0.12, 0.05 + rand() * 0.36, 0.122], [0.07, 0.05 + rand() * 0.06, 0.02], [0, 0, rand()]);
+  if (o.hivis) for (const y of [0.12, 0.3]) b.add("glow", chestGeo, 0xd7c85a, [0, y, 0], [1.03 * w, 0.075, 0.71]);
+  if (o.pack) {
+    b.add("canvas", ball, 0xffffff, [0, 0.27, -0.21], [0.36, 0.5, 0.26]).add("canvas", box, 0xd9d2b4, [0, 0.16, -0.32], [0.22, 0.17, 0.09]);
+    b.add("plain", cyl, 0x5b6046, [0, 0.52, -0.2], [0.13, 0.4, 0.13], [0, 0, Math.PI / 2]);
+    for (const i of [-1, 1]) b.add("plain", box, 0x3b2b1d, [i * 0.115, 0.27, 0.11], [0.04, 0.42, 0.045], [0.06, 0, 0]);
+  }
+  b.mesh(torso);
+  // Head.
+  const h = new Kit();
+  h.add("plain", cyl, skin, [0, -0.03, -0.01], [0.12, 0.14, 0.12]);
+  h.add("plain", ball, skin, [0, 0.14, 0], [0.215, 0.27, 0.245]).add("plain", ball, skin, [0, 0.07, 0.03], [0.165, 0.15, 0.17]);
+  h.add("plain", cone, skin, [0, 0.122, 0.128], [0.045, 0.075, 0.05], [0.35, 0, 0]);
+  for (const i of [-1, 1]) {
+    h.add("plain", ball, skin, [i * 0.108, 0.13, -0.005], [0.03, 0.07, 0.05]);
+    if (o.eyes) h.add("glow", ball, o.eyes, [i * 0.045, 0.158, 0.108], [0.034, 0.024, 0.02]);
+    else h.add("plain", ball, 0xf0ebe2, [i * 0.045, 0.158, 0.106], [0.036, 0.021, 0.02]).add("plain", ball, 0x1e1712, [i * 0.045, 0.158, 0.113], [0.016, 0.02, 0.012]);
+    h.add("plain", box, o.hairColor ?? 0x2a211b, [i * 0.047, 0.187, 0.112], [0.05, 0.011, 0.02], [0, i * 0.25, i * -0.1]);
+  }
+  h.add("plain", box, o.eyes ? 0x2f0c0a : 0x7c4034, [0, 0.062, 0.108], [o.eyes ? 0.07 : 0.055, o.eyes ? 0.03 : 0.011, 0.02]);
+  const c = o.hairColor ?? 0x2a211b, style = o.hair ?? 0;
+  if (o.cap) h.add("plain", ball, o.cap, [0, 0.2, -0.008], [0.255, 0.23, 0.275]).add("plain", torus, o.capTrim ?? o.cap, [0, 0.185, -0.004], [0.23, 0.25, 0.26], [Math.PI / 2 - 0.1, 0, 0]);
+  else if (o.helmet) h.add("shiny", ball, o.helmet, [0, 0.2, -0.005], [0.29, 0.25, 0.32]).add("shiny", cyl, o.helmet, [0, 0.185, 0.05], [0.31, 0.02, 0.36]);
+  else if (style === 1) h.add("plain", ball, c, [0, 0.178, -0.017], [0.225, 0.225, 0.245]);
+  else if (style === 2) for (let i = 0; i < 7; i++) h.add("plain", box, c, [0, 0.285 - Math.abs(i - 2.4) * 0.018, 0.09 - i * 0.036], [0.035, 0.1, 0.05], [0.3 - i * 0.2, 0, 0]);
+  else if (style < 5) {
+    h.add("plain", ball, c, [0, 0.188, -0.022], [0.24, 0.235, 0.26]);
+    h.add("plain", ball, c, [0.02, 0.265, 0.045], [0.19, 0.08, 0.15], [0.25, 0, -0.15]);
+    if (style === 3) h.add("plain", ball, c, [0, 0.2, -0.15], [0.09, 0.09, 0.09]).add("plain", capsule(0.036, 0.16), c, [0, 0.08, -0.175], [1, 1, 1], [0.18, 0, 0]);
+    if (style === 4) h.add("plain", ball, c, [0, 0.06, -0.075], [0.25, 0.34, 0.15]);
+  }
+  if (o.cap && (style === 3 || style === 4)) h.add("plain", ball, c, [0, 0.05, -0.08], [0.22, 0.28, 0.13]);
+  if (o.beard === 1) h.add("plain", ball, color.setHex(skin).lerp(new T.Color(c), 0.45).getHex(), [0, 0.058, 0.035], [0.17, 0.13, 0.175]);
+  if (o.beard === 2) h.add("plain", ball, c, [0, 0.04, 0.045], [0.18, 0.16, 0.18]);
+  if (o.beard > 1) h.add("plain", box, c, [0, 0.084, 0.118], [0.082, 0.02, 0.022]);
+  h.mesh(head);
+  const arms = [], legs = [];
+  for (const i of [-1, 1]) {
+    const up = joint(torso, i * 0.212 * w, 0.435), low = joint(up, 0, -0.27), hand = joint(low, 0, -0.27, 0.01);
+    const fat = o.jacket ? 1.18 : o.wide ? 1.25 : 1;
+    new Kit().add("plain", capsule(0.062, 0.2), top, [0, -0.13, 0], [fat, 1.12, fat]).add("plain", ball, top, [0, -0.005, 0], [0.135 * fat, 0.15, 0.15 * fat]).mesh(up);
+    const bare = o.bare || (o.torn && i > 0);
+    const l = new Kit().add("plain", capsule(0.05, 0.19), bare ? skin : top, [0, -0.11, 0], [bare ? 0.92 : fat, 1, bare ? 0.92 : fat]);
+    if (o.jacket) l.add("plain", cyl, o.trim, [0, -0.22, 0], [0.12, 0.045, 0.12]);
+    l.mesh(low);
+    new Kit().add("plain", ball, o.gloves ?? skin, [0, -0.02, 0.01], [0.075, 0.115, 0.095]).add("plain", ball, o.gloves ?? skin, [i * -0.03, -0.005, 0.045], [0.032, 0.075, 0.035]).mesh(hand);
+    arms.push({ up, low, hand });
+    const thigh = joint(hips, i * 0.095 * (o.wide || 1), -0.03), shin = joint(thigh, 0, -0.43);
+    new Kit().add("plain", capsule(0.082, 0.3), o.pants, [0, -0.2, 0], [1.12 * (o.wide || 1), 1.06, 1.2]).add("plain", ball, o.pants, [0, -0.42, 0.002], [0.158, 0.17, 0.175]).mesh(thigh);
+    const s = new Kit().add("plain", capsule(0.062, 0.28), o.shorts ? skin : o.pants, [0, -0.17, -0.005], [1.2, 1.1, 1.3]);
+    s.add("plain", ball, o.boots, [0, -0.415, 0.05], [0.122, 0.12, 0.27]).add("plain", box, 0x15120f, [0, -0.448, 0.055], [0.11, 0.035, 0.265]);
+    if (!o.shorts) s.add("plain", cyl, o.boots, [0, -0.33, 0], [0.145, 0.15, 0.155]);
+    s.mesh(shin);
+    legs.push({ up: thigh, low: shin });
+  }
+  const hold = joint(arms[1].hand, 0, -0.03, 0.03);
+  return { g, hips, torso, head, arms, legs, hold };
+}
+export function survivor(s) {
+  const l = s.look || { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2 }, gear = s.gear;
+  const body = gear.body?.k;
+  return human({
+    female: !!l.sex, skin: LOOKS.skin[l.skin], hairColor: LOOKS.tone[l.tone], hair: l.hair, beard: l.sex ? 0 : l.beard,
+    top: body === "jacket" ? 0x5a6142 : body === "vest" ? 0x4a5257 : 0xb9b4a4, trim: 0x8a7656, jacket: body === "jacket", vest: body === "vest", bare: !body,
+    pants: gear.legs ? 0x3d4e63 : 0x7e3b34, shorts: !gear.legs, boots: gear.feet ? 0x5e4028 : LOOKS.skin[l.skin],
+    cap: gear.head ? 0x7d4231 : 0, capTrim: 0x9c5a40, pack: !!gear.back,
+  });
+}
+export function infected(kind) {
+  const skin = pick([0x8b9a78, 0x7e8f7c, 0x9aa083, 0x838b80]);
+  const base = { skin, torn: true, eyes: 0xffa04a, dark: 0x1c1816, boots: 0x2a2320, pants: pick([0x39404a, 0x4a4035, 0x32372f]), hair: pick([0, 1, 5, 4]), hairColor: pick([0x2a2320, 0x55504a, 0x4b3524]) };
+  if (kind === "runner") return human({ ...base, top: 0x8a4a2a, cap: 0x70391f, eyes: 0xff6a3a, jacket: false });
+  if (kind === "heavy") return human({ ...base, top: 0x46525a, wide: 1.32, hair: 1, eyes: 0xffc04a });
+  if (kind === "boss") return human({ ...base, top: 0xb8642a, wide: 1.34, hivis: true, helmet: 0xd99a2c, torn: true, eyes: 0xff3b22, pants: 0x3a3d3c });
+  return human({ ...base, top: pick([0x6a4a44, 0x4f5a4c, 0x5a5548, 0x475566, 0x74624c]) });
+}
+export function beast(kind) {
+  const deer = kind === "deer", g = new T.Group(), body = joint(g, 0, deer ? 0.95 : 0.62), fur = deer ? 0x8d5f3c : 0x5d5f62, pale = deer ? 0xcdb393 : 0x8f8f8c;
+  const k = new Kit();
+  k.add("plain", ball, fur, [0, 0, 0], deer ? [0.38, 0.45, 1.05] : [0.32, 0.38, 0.95]).add("plain", ball, fur, [0, 0.04, deer ? 0.3 : 0.26], deer ? [0.36, 0.47, 0.5] : [0.36, 0.44, 0.48]);
+  k.add("plain", ball, pale, [0, -0.09, 0], deer ? [0.31, 0.34, 0.86] : [0.25, 0.28, 0.75]);
+  k.add("plain", deer ? ball : cone, deer ? 0xe8dcc8 : fur, [0, deer ? 0.1 : 0.02, deer ? -0.53 : -0.62], deer ? [0.1, 0.17, 0.1] : [0.15, 0.55, 0.15], [deer ? 0.4 : -2, 0, 0]);
+  k.mesh(body);
+  const head = joint(body, 0, deer ? 0.13 : 0.1, deer ? 0.44 : 0.42), n = new Kit();
+  if (deer) n.add("plain", capsule(0.09, 0.4), fur, [0, 0.2, 0.11], [1, 1, 1.15], [0.5, 0, 0]);
+  const hy = deer ? 0.47 : 0.12, hz = deer ? 0.28 : 0.13;
+  n.add("plain", ball, fur, [0, hy, hz], [0.2, 0.21, 0.27]).add("plain", ball, pale, [0, hy - 0.04, hz + 0.16], [0.11, 0.11, 0.24]).add("plain", ball, 0x15110f, [0, hy - 0.02, hz + 0.27], [0.055, 0.045, 0.04]);
+  for (const i of [-1, 1]) {
+    n.add("plain", cone, fur, [i * (deer ? 0.13 : 0.07), hy + 0.13, hz - 0.05], [0.08, 0.17, 0.05], [0, 0, i * (deer ? -0.95 : -0.15)]);
+    n.add(deer ? "plain" : "glow", ball, deer ? 0x120e0c : 0xffc65a, [i * 0.082, hy + 0.03, hz + 0.075], [0.03, 0.03, 0.03]);
+    if (deer) for (const [x, y, z, l, r] of [[0.1, 0.25, -0.03, 0.34, -0.35], [0.19, 0.4, -0.01, 0.2, 0.25], [0.2, 0.42, -0.06, 0.24, -0.85]]) n.add("plain", cyl, 0xb59d79, [i * x, hy + y, hz + z], [0.028, l, 0.028], [0, 0, i * r]);
+  }
+  n.mesh(head);
+  const legs = [];
+  for (const z of [0.33, -0.35]) for (const i of [-1, 1]) {
+    const up = joint(body, i * 0.12, -0.08, z), low = joint(up, 0, deer ? -0.42 : -0.26), len = deer ? 0.42 : 0.26;
+    new Kit().add("plain", capsule(0.055, len * 0.7), fur, [0, -len / 2, 0], [1, 1, 1.35]).mesh(up);
+    new Kit().add("plain", capsule(0.03, len * 0.8), fur, [0, -len / 2, 0]).add("plain", ball, 0x1f1915, [0, -len, 0.015], [0.075, 0.07, 0.1]).mesh(low);
+    legs.push({ up, low });
+  }
+  return { g, hips: body, torso: body, head, arms: [], legs, beast: true };
+}
+
+// Walk cycle, crouch, swing. act runs 0..1 through one attack.
+export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, idle = 0, undead = false, chop = false }) {
+  const s = Math.sin(phase), breath = Math.sin(idle * 1.7) * 0.02;
+  if (r.beast) {
+    r.legs.forEach((l, i) => {
+      const a = Math.sin(phase + (i % 3 ? Math.PI : 0)) * 0.72 * move;
+      l.up.rotation.x = a;
+      l.low.rotation.x = Math.max(0, -a) * 1.1 + 0.05;
+    });
+    r.head.rotation.x = move > 0.1 ? 0.1 : 0.35 + Math.sin(idle * 0.6) * 0.45;
+    r.hips.position.y = (r.y0 ??= r.hips.position.y) + Math.abs(Math.cos(phase)) * 0.09 * move;
+    if (act) r.hips.position.z = Math.sin(act * Math.PI) * 0.4;
+    return;
+  }
+  const swing = 0.62 * move * (1 - crouch * 0.25);
+  r.legs.forEach((l, i) => {
+    const a = (i ? -s : s) * swing, lift = Math.max(0, (i ? 1 : -1) * Math.cos(phase)) * move;
+    l.up.rotation.x = -a - crouch * 0.98 - lift * 0.25;
+    l.low.rotation.x = 0.06 + lift * 0.95 + crouch * 1.45;
+    l.up.rotation.z = (i ? 1 : -1) * (0.03 + crouch * 0.08);
+  });
+  r.hips.position.y = 0.92 - crouch * 0.29 + Math.abs(s) * 0.035 * move - 0.02 * move;
+  let twist = s * 0.12 * move, lean = 0.05 + 0.09 * move + crouch * 0.55 + breath;
+  r.arms.forEach((a, i) => {
+    a.up.rotation.set((i ? s : -s) * 0.55 * move + 0.05 - crouch * 0.35, 0, (i ? 1 : -1) * (0.13 + breath));
+    a.low.rotation.set(-0.32 - 0.42 * move - crouch * 0.4, 0, 0);
+  });
+  if (undead) {
+    lean += 0.16;
+    r.arms[0].up.rotation.set(-1.15 + Math.sin(idle * 2.1) * 0.1, 0, -0.12);
+    r.arms[1].up.rotation.set(-1.32 + Math.cos(idle * 1.8) * 0.1, 0, 0.1);
+    r.head.rotation.z = Math.sin(idle * 1.3) * 0.16 + 0.1;
+  }
+  if (act > 0) {
+    // Wind up, strike, recover.
+    const up = act < 0.38 ? act / 0.38 : act < 0.56 ? 1 - (act - 0.38) / 0.18 * 1.75 : -0.75 * (1 - (act - 0.56) / 0.44);
+    const v = up * (undead ? 0.8 : 1);
+    r.arms[1].up.rotation.set(-1.25 - v * 1.05, 0, 0.1 - v * 0.2);
+    r.arms[1].low.rotation.set(-0.5 - Math.max(0, v) * 0.8, 0, 0);
+    if (chop || undead) {
+      r.arms[0].up.rotation.set(-1.2 - v * 0.95, 0, 0.32);
+      r.arms[0].low.rotation.set(-0.6 - Math.max(0, v) * 0.7, 0, 0);
+    }
+    twist += v * 0.55;
+    lean -= v * 0.2;
+  }
+  r.torso.rotation.set(lean, twist, 0);
+  r.head.rotation.x = -lean * 0.55;
+}
+
+// Items double as icons and as things in the hero's hand. Handles point up.
+export function item(k) {
+  const g = new Kit(), P = Math.PI;
+  const handle = (l, r = 0.045) => g.add("wood", cyl, 0xffffff, [0, l / 2 - 0.12, 0], [r * 1.6, l, r * 1.6]);
+  if (k === "bat") g.add("wood", lathe([[0.001, -0.12], [0.05, -0.115], [0.05, -0.085], [0.028, -0.07], [0.03, 0.15], [0.058, 0.5], [0.062, 0.72], [0.04, 0.78], [0.001, 0.79]]), 0xffd9a4).add("plain", cyl, 0x40251a, [0, 0.03, 0], [0.066, 0.2, 0.066]);
+  if (k === "axe") handle(0.85).add("shiny", box, 0x8f9aa0, [0, 0.64, 0.09], [0.05, 0.15, 0.17]).add("shiny", box, 0xc5ced0, [0, 0.64, 0.2], [0.025, 0.26, 0.09]);
+  if (k === "pick") { handle(0.9); for (let i = -3; i <= 3; i++) g.add("shiny", box, 0x7f8a90, [0, 0.72 - i * i * 0.016, i * 0.1], [0.06 - Math.abs(i) * 0.008, 0.08 - Math.abs(i) * 0.012, 0.115], [i * 0.2, 0, 0]); }
+  if (k === "spear") { handle(1.7, 0.03); g.add("shiny", cone, 0xc4cbca, [0, 1.68, 0], [0.11, 0.3, 0.05]).add("plain", cyl, 0xb39a68, [0, 1.5, 0], [0.075, 0.12, 0.075]); }
+  if (k === "machete") g.add("plain", box, 0x33241b, [0, 0, 0], [0.045, 0.2, 0.06]).add("shiny", box, 0xc2ccd0, [0, 0.36, 0.015], [0.018, 0.54, 0.1]).add("shiny", box, 0xc2ccd0, [0, 0.63, 0.03], [0.018, 0.13, 0.1], [0.5, 0, 0]);
+  if (k === "fiber") for (let i = 0; i < 16; i++) g.add("plain", blade, [0xb79a4e, 0x9d8a3f, 0xcdb465][i % 3], [Math.sin(i * 2) * 0.03, 0, Math.cos(i * 2) * 0.03], [0.05, 0.7 + (i % 4) * 0.09, 0.55], [-0.08, i * 2.4, 0]).add("plain", torus, 0x7a6330, [0, 0.12, 0], [0.13, 0.13, 0.18], [P / 2, 0, 0]);
+  if (k === "rope") { for (let i = 0; i < 5; i++) g.add("plain", torus, i % 2 ? 0xcaa768 : 0xb08c50, [Math.sin(i * 2) * 0.03, i * 0.06, Math.cos(i * 2) * 0.03], [0.62, 0.62, 0.5], [P / 2, 0, 0]); g.add("plain", cyl, 0xcaa768, [0.32, 0.03, 0.15], [0.07, 0.4, 0.07], [P / 2, 0.6, 0]); }
+  if (k === "cloth") for (let i = 0; i < 4; i++) g.add("canvas", box, [0xe9e0c0, 0xffffff, 0xd8d0b0, 0xf4efd8][i], [0, i * 0.08, 0], [0.62 - i * 0.02, 0.07, 0.5], [0, i * 0.09 - 0.1, 0]);
+  if (k === "hide") { const s = new T.Shape([[0, 0.44], [0.16, 0.3], [0.38, 0.4], [0.27, 0.12], [0.28, -0.14], [0.4, -0.38], [0.14, -0.3], [0, -0.42], [-0.14, -0.3], [-0.4, -0.38], [-0.28, -0.14], [-0.27, 0.12], [-0.38, 0.4], [-0.16, 0.3]].map((p) => new T.Vector2(...p))); const e = new T.ExtrudeGeometry(s, { depth: 0.03, bevelSize: 0.03, bevelThickness: 0.02, bevelSegments: 2 }); g.add("plain", e, 0x9a673f).add("plain", e, 0xc99f70, [0, 0.01, 0.03], [0.74, 0.74, 1]); }
+  if (k === "nails") for (let i = 0; i < 7; i++) { const a = i * 1.3, x = Math.sin(i * 5) * 0.14, z = Math.cos(i * 3) * 0.14; g.add("shiny", cyl, 0xa9b2b6, [x, 0.05 + i * 0.03, z], [0.04, 0.55, 0.04], [P / 2, a, 0]).add("shiny", cyl, 0xc4cccf, [x + Math.sin(a) * 0.28, 0.05 + i * 0.03, z + Math.cos(a) * 0.28], [0.12, 0.025, 0.12], [P / 2, a, 0]); }
+  if (k === "bolts") for (const [x, z, a] of [[-0.12, 0.05, 0.5], [0.17, -0.1, 2], [0.05, 0.22, 3.6]]) g.add("shiny", new T.CylinderGeometry(0.13, 0.13, 0.1, 6), 0x8b9499, [x, 0.13, z], [1, 1, 1], [P / 2 - 0.3, a, 0]).add("shiny", cyl, 0xb4bcbf, [x - Math.sin(a) * 0.16, 0.12, z - Math.cos(a) * 0.16], [0.12, 0.28, 0.12], [P / 2 - 0.3, a, 0]);
+  if (k === "tape") g.add("shiny", new T.TorusGeometry(0.27, 0.1, 4, 26), 0x2f6fb0, [0, 0, 0], [1, 1, 1.5], [0.2, 0.5, 0]).add("plain", new T.TorusGeometry(0.19, 0.03, 4, 26), 0xc8a873, [0, 0, 0], [1, 1, 4], [0.2, 0.5, 0]);
+  if (k === "meat" || k === "roast") { const raw = k === "meat"; g.add("plain", ball, raw ? 0xb13233 : 0x7a4320, [0, 0, 0], [0.8, 0.2, 0.55]).add("plain", torus, raw ? 0xeed3bd : 0x5a2e15, [0, 0.01, 0], [0.76, 0.52, 0.55], [P / 2, 0, 0]).add("plain", ball, 0xf0e6d2, [0.16, 0.08, 0.04], [0.16, 0.07, 0.13]); for (let i = 0; i < 3; i++) g.add("plain", box, raw ? 0xe2a294 : 0x3d1e0e, [-0.2 + i * 0.12, 0.1, 0], [0.025, 0.02, 0.3], [0, 0.5, 0]); }
+  if (k === "can") g.add("shiny", cyl, 0xb9c0c2, [0, 0.3, 0], [0.42, 0.62, 0.42]).add("plain", cyl, 0xb8512a, [0, 0.3, 0], [0.43, 0.44, 0.43]).add("plain", cyl, 0xe7c16a, [0, 0.3, 0], [0.435, 0.17, 0.435]).add("shiny", torus, 0xd6dbdc, [0, 0.61, 0], [0.37, 0.37, 0.2], [P / 2, 0, 0]);
+  if (k === "water") g.add("shiny", lathe([[0.001, 0], [0.15, 0.01], [0.16, 0.12], [0.145, 0.2], [0.16, 0.28], [0.16, 0.5], [0.06, 0.68], [0.055, 0.74], [0.001, 0.75]]), 0x5fb4d6).add("plain", cyl, 0x2b63a8, [0, 0.76, 0], [0.14, 0.08, 0.14]).add("plain", cyl, 0xe4eef2, [0, 0.38, 0], [0.327, 0.17, 0.327]);
+  if (k === "cap") g.add("plain", ball, 0x8a4a36, [0, 0.12, 0], [0.62, 0.62, 0.62]).add("plain", torus, 0xb06a4b, [0, 0.02, 0], [0.6, 0.6, 1.1], [P / 2, 0, 0]).add("plain", ball, 0xd9b48b, [0, 0.46, 0], [0.17, 0.17, 0.17]);
+  if (k === "jacket") { g.add("plain", chestGeo, 0x6a7250, [0, 0, 0], [1.25, 1.1, 0.8]).add("plain", torus, 0xb59b72, [0, 0.55, 0.02], [0.32, 0.28, 0.8], [P / 2, 0, 0]).add("plain", box, 0x2a2a20, [0, 0.25, 0.165], [0.025, 0.48, 0.02]); for (const i of [-1, 1]) g.add("plain", capsule(0.085, 0.42), 0x5d6547, [i * 0.32, 0.23, 0], [1, 1, 1], [0, 0, i * 0.3]).add("plain", box, 0x515840, [i * 0.12, 0.13, 0.15], [0.12, 0.11, 0.03]); }
+  if (k === "jeans") { g.add("plain", box, 0x4c6382, [0, 0.62, 0], [0.42, 0.2, 0.24]).add("plain", box, 0x4a3120, [0, 0.71, 0], [0.43, 0.05, 0.25]); for (const i of [-1, 1]) g.add("plain", capsule(0.11, 0.5), 0x4c6382, [i * 0.115, 0.28, 0]).add("plain", ball, 0x71869f, [i * 0.115, 0.32, 0.08], [0.13, 0.2, 0.08]); }
+  if (k === "boots") for (const i of [-1, 1]) g.add("plain", ball, 0x744d30, [i * 0.17, 0.08, 0.1 + i * 0.05], [0.24, 0.2, 0.56]).add("plain", cyl, 0x744d30, [i * 0.17, 0.25, -0.03 + i * 0.05], [0.22, 0.36, 0.25]).add("plain", box, 0x1f1712, [i * 0.17, 0, 0.08 + i * 0.05], [0.21, 0.06, 0.54]).add("plain", cyl, 0xc4a274, [i * 0.17, 0.42, -0.03 + i * 0.05], [0.24, 0.05, 0.27]);
+  if (k === "box") { chestBox(g); }
+  return g;
+}
+
+function planks(g, w, d, y, tint, n = Math.round(w / 0.4)) {
+  for (let i = 0; i < n; i++) {
+    const v = 0.82 + rand() * 0.3, c = new T.Color(tint).multiplyScalar(Math.min(1, v)).getHex();
+    g.add("wood", box, c, [-w / 2 + (i + 0.5) * (w / n), y, (rand() - 0.5) * 0.03], [w / n - 0.022, 0.08, d - 0.02]);
+  }
+}
+function chestBox(g) {
+  g.add("wood", box, 0x9b9484, [0, 0.27, 0], [1.05, 0.52, 0.66]).add("wood", box, 0xb7ae9a, [0, 0.57, 0], [1.1, 0.12, 0.7]);
+  for (const x of [-0.4, 0.4]) g.add("shiny", box, 0x4d565a, [x, 0.33, 0], [0.09, 0.62, 0.72]);
+  g.add("shiny", box, 0xc39c4c, [0, 0.45, 0.35], [0.14, 0.14, 0.05]);
+}
+const treeCache = [];
+export function tree(i) {
+  const v = (i %= 4);
+  if (!treeCache[v]) {
+    reseed(90 + v * 31);
+    const g = new Kit(), tall = 5.7 + v * 0.45, total = 52;
+    g.add("bark", trunk, 0xd8926e, [0, tall * 0.46, 0], [0.62, tall * 0.92, 0.62]);
+    for (let j = 0; j < 5; j++) g.add("bark", cone, 0xb87a5e, [Math.sin(j * 1.26) * 0.24, 0.1, Math.cos(j * 1.26) * 0.24], [0.26, 0.55, 0.26], [Math.cos(j * 1.26) * 0.7, 0, -Math.sin(j * 1.26) * 0.7]);
+    for (let j = 0; j < total; j++) {
+      const u = j / total, len = (2.25 - 1.55 * u) * (0.85 + rand() * 0.3), shade = [0x7fa39a, 0x6d938c, 0x94b39c, 0x5f857f][j % 4];
+      g.add("leaf", twig, shade, [0, 1.35 + u * (tall - 1.85), 0], [len, len, len], [-(1.98 - u * 0.95) - rand() * 0.18 + 0, j * 2.399 + rand() * 0.3, 0]);
+    }
+    for (let j = 0; j < 4; j++) g.add("leaf", twig, 0xa6c4a8, [0, tall - 0.75, 0], [0.62, 1.05, 0.8], [-0.35, j * 1.57, 0]);
+    treeCache[v] = g.mesh();
+    treeCache[v].traverse((o) => (o.userData.shared = true));
+  }
+  return treeCache[v].clone();
+}
+
+export function scenery(t) {
+  const g = new Kit(), P = Math.PI;
+  const rock = (tint, at, size, r = rand() * 6) => g.add("rock", pick(stones), tint, at, size, [0, r, 0]);
+  if (t === "rock") { rock(0xc9c3cc, [0, 0.42, 0], [1.5, 1.35, 1.3]); rock(0xb1aeb8, [0.68, 0.22, 0.24], [0.8, 0.7, 0.8]); rock(0xa5a3ab, [-0.55, 0.16, 0.45], [0.66, 0.55, 0.7]); rock(0xd6d0d2, [-0.2, 0.95, -0.1], [0.72, 0.5, 0.66]); }
+  if (t === "ore") {
+    rock(0x77757e, [0, 0.42, 0], [1.4, 1.25, 1.25]);
+    rock(0x66656e, [-0.6, 0.2, 0.25], [0.75, 0.66, 0.8]);
+    for (let i = 0; i < 9; i++) { const a = i * 0.7, y = 0.25 + (i % 3) * 0.3; g.add("plain", stones[i % 4], [0xd8682a, 0xa9451f, 0xe28c43][i % 3], [Math.cos(a) * (0.66 - y * 0.24), y, Math.sin(a) * (0.6 - y * 0.2)], [0.27, 0.2, 0.27], [a, a, 0]); }
+  }
+  if (t === "pebble") { rock(0xe0d2d4, [0, 0.13, 0], [0.46, 0.36, 0.42]); rock(0xc2b6bb, [0.22, 0.07, 0.1], [0.22, 0.18, 0.2]); }
+  if (t === "stick") { g.add("bark", cyl, 0xffc6a0, [0, 0.09, 0], [0.13, 1.15, 0.13], [P / 2, 0, 0]).add("bark", cyl, 0xf0b48e, [0.16, 0.12, 0.2], [0.07, 0.5, 0.07], [P / 2, 0.8, 0]).add("wood", cyl, 0xffe0ad, [0, 0.09, 0.58], [0.115, 0.012, 0.115], [P / 2, 0, 0]); }
+  if (t === "grass") for (let i = 0; i < 26; i++) g.add("plain", blade, [0xb3933f, 0x8d8238, 0xcfae57, 0x74702f][i % 4], [Math.sin(i * 2.4) * 0.09, 0, Math.cos(i * 2.4) * 0.09], [0.095, 0.62 + rand() * 0.5, 0.75], [-0.12 - rand() * 0.3, i * 2.4, 0]);
+  if (t === "bush") {
+    for (let i = 0; i < 22; i++) g.add("leaf", twig, [0x9fb27a, 0x7d9a66, 0xb5c08a][i % 3], [0, 0.1, 0], [0.75, 0.95 - (i % 3) * 0.14, 0.75], [-0.35 - (i / 22) * 1.15, i * 2.4, 0]);
+    for (let i = 0; i < 15; i++) { const a = i * 2.4, r = 0.2 + (i % 4) * 0.13; g.add("shiny", ball, 0xd8262a, [Math.cos(a) * r, 0.72 - r * 0.5, Math.sin(a) * r], [0.105, 0.105, 0.105]); }
+  }
+  if (t === "crate") { g.add("wood", box, 0xd8c9a8, [0, 0.4, 0], [1.05, 0.78, 0.85]); for (const y of [0.1, 0.7]) g.add("wood", box, 0x8d8068, [0, y, 0], [1.13, 0.13, 0.93]); for (const x of [-0.5, 0.5]) g.add("wood", box, 0x8d8068, [x, 0.4, 0], [0.12, 0.8, 0.94]); }
+  if (t === "cache") { g.add("metal", box, 0xc23a28, [0, 0.42, 0], [1.25, 0.76, 0.8]).add("metal", box, 0xd8543c, [0, 0.83, 0], [1.3, 0.1, 0.85]); for (const x of [-0.45, 0.45]) g.add("shiny", box, 0x2b3133, [x, 0.44, 0], [0.1, 0.86, 0.88]); g.add("glow", box, 0xffcf5a, [0, 0.6, 0.41], [0.24, 0.09, 0.03]); }
+  if (t === "chest" || t === "box") chestBox(g);
+  if (t === "barrel") g.add("metal", cyl, 0x5f7d86, [0, 0.5, 0], [0.72, 1, 0.72]).add("metal", torus, 0x4c666e, [0, 0.33, 0], [0.72, 0.72, 0.5], [P / 2, 0, 0]).add("metal", torus, 0x4c666e, [0, 0.68, 0], [0.72, 0.72, 0.5], [P / 2, 0, 0]);
+  if (t === "fire") {
+    g.add("plain", cyl, 0x1c1613, [0, 0.02, 0], [1.3, 0.04, 1.3]);
+    for (let i = 0; i < 9; i++) rock(0xaaa6a8, [Math.cos(i * 0.7) * 0.62, 0.13, Math.sin(i * 0.7) * 0.62], [0.42, 0.36, 0.38]);
+    for (let i = 0; i < 4; i++) g.add("bark", cyl, 0x8a6650, [0, 0.2 + i * 0.05, 0], [0.13, 0.95, 0.13], [P / 2 - 0.12, i * 0.85, 0]);
+  }
+  if (t === "well") {
+    for (let y = 0; y < 3; y++) for (let i = 0; i < 9; i++) { const a = i * 0.698 + y * 0.35; rock([0xc4bdc2, 0xaaa5ac, 0xd4cccf][(i + y) % 3], [Math.cos(a) * 0.72, 0.16 + y * 0.25, Math.sin(a) * 0.72], [0.55, 0.34, 0.42], -a + P / 2); }
+    g.add("shiny", cyl, 0x1b3a46, [0, 0.42, 0], [1.2, 0.03, 1.2]);
+    for (const x of [-0.8, 0.8]) g.add("wood", box, 0xa08a68, [x, 1, 0], [0.13, 2, 0.13]);
+    g.add("wood", cyl, 0xa08a68, [0, 1.75, 0], [0.12, 1.75, 0.12], [0, 0, P / 2]).add("plain", cyl, 0xb89c66, [0.1, 1.35, 0], [0.03, 0.8, 0.03]).add("metal", cyl, 0x88949a, [0.1, 0.9, 0], [0.3, 0.28, 0.3]);
+  }
+  if (t === "bench") {
+    for (const x of [-0.85, 0.85]) for (const z of [-0.35, 0.35]) g.add("wood", box, 0x9b8767, [x, 0.42, z], [0.14, 0.84, 0.14]);
+    g.add("wood", box, 0xe2cfa4, [0, 0.88, 0], [2, 0.13, 0.95]).add("wood", box, 0x9b8767, [0, 0.25, 0], [1.7, 0.07, 0.7]);
+    g.add("shiny", box, 0x33535f, [0.6, 1.05, 0.1], [0.24, 0.24, 0.36]).add("shiny", box, 0x9aa5a8, [-0.35, 0.97, 0.1], [0.5, 0.03, 0.1], [0, 0.5, 0]).add("plain", box, 0xc56a2c, [-0.7, 1.05, -0.2], [0.36, 0.2, 0.22]).add("wood", box, 0xc8b48c, [0, 1.35, -0.45], [1.9, 0.75, 0.05]);
+    for (let i = 0; i < 4; i++) g.add("shiny", box, 0x889398, [-0.6 + i * 0.36, 1.38, -0.4], [0.05, 0.38 - (i % 2) * 0.12, 0.03], [0, 0, i * 0.2 - 0.3]);
+  }
+  if (t === "radio") {
+    g.add("wood", box, 0xa08d6c, [0, 0.35, 0], [1.3, 0.7, 0.8]).add("canvas", box, 0xf0f0d8, [0, 0.95, 0], [1.05, 0.52, 0.5]).add("glow", box, 0x67e0c8, [-0.2, 1.02, 0.26], [0.46, 0.18, 0.02]);
+    for (const x of [0.2, 0.38]) g.add("shiny", cyl, 0x2c3130, [x, 1, 0.27], [0.13, 0.05, 0.13], [P / 2, 0, 0]);
+    g.add("shiny", cyl, 0xaeb6b8, [0.45, 2.3, -0.15], [0.05, 2.6, 0.05]);
+    for (let i = 0; i < 4; i++) g.add("shiny", cyl, 0xaeb6b8, [0.45, 3.35 - i * 0.3, -0.15], [0.035, 0.6 + i * 0.2, 0.035], [0, 0, P / 2]);
+    g.add("glow", ball, 0xff5a3c, [0.45, 3.64, -0.15], [0.1, 0.1, 0.1]);
+  }
+  if (t === "wall") wallPiece(g, "wood");
+  if (t === "floor") planks(g, 2, 2, 0.03, 0xd8c2a0);
+  if (t === "sofa") { g.add("plain", box, 0x4b5148, [0, 0.28, 0], [1.7, 0.4, 0.8]).add("plain", box, 0x434941, [0, 0.62, -0.33], [1.7, 0.7, 0.22]); for (const x of [-0.8, 0.8]) g.add("plain", box, 0x3e443d, [x, 0.45, 0], [0.22, 0.56, 0.84]); for (const x of [-0.36, 0.36]) g.add("plain", box, 0x5b6256, [x, 0.5, 0.05], [0.68, 0.14, 0.62], [0, x * 0.1, 0]); }
+  if (t === "table") { g.add("wood", cyl, 0xb08c66, [0, 0.72, 0], [1.35, 0.08, 1.35]).add("wood", cyl, 0x86694c, [0, 0.36, 0], [0.16, 0.7, 0.16]).add("wood", cyl, 0x86694c, [0, 0.04, 0], [0.7, 0.07, 0.7]).add("plain", cyl, 0xd8d8d2, [0.25, 0.78, 0.2], [0.32, 0.03, 0.32]).add("shiny", cyl, 0x7fa1a5, [-0.2, 0.88, -0.1], [0.12, 0.26, 0.12]); }
+  if (t === "chair") { g.add("wood", box, 0x96775a, [0, 0.44, 0], [0.46, 0.06, 0.46]).add("wood", box, 0x96775a, [0, 0.8, -0.21], [0.44, 0.42, 0.04]); for (const x of [-0.19, 0.19]) for (const z of [-0.19, 0.19]) g.add("wood", box, 0x7a6048, [x, 0.22, z], [0.055, 0.44, 0.055]); }
+  if (t === "cabinet") { g.add("wood", box, 0x71808e, [0, 0.95, 0], [1.05, 1.9, 0.55]).add("wood", box, 0x5b6876, [0, 1.93, 0], [1.14, 0.08, 0.62]); for (const x of [-0.25, 0.25]) g.add("wood", box, 0x8494a2, [x, 0.98, 0.285], [0.46, 1.68, 0.03]).add("shiny", ball, 0xc9b06a, [x * 0.22, 0.95, 0.32], [0.06, 0.06, 0.06]); }
+  if (t === "stove") g.add("metal", box, 0x7d8a90, [0, 0.45, 0], [0.8, 0.9, 0.7]).add("shiny", box, 0x24292b, [0, 0.42, 0.355], [0.56, 0.42, 0.02]).add("shiny", cyl, 0x1d2122, [-0.18, 0.91, -0.1], [0.26, 0.03, 0.26]).add("shiny", cyl, 0x1d2122, [0.18, 0.91, 0.1], [0.26, 0.03, 0.26]).add("metal", cyl, 0xa54e35, [0.18, 1, 0.1], [0.25, 0.2, 0.25]);
+  if (t === "rug") g.add("canvas", box, 0xd8745c, [0, 0.085, 0], [2.3, 0.025, 1.5]).add("canvas", box, 0xf0d9b0, [0, 0.095, 0], [1.9, 0.02, 1.1]).add("canvas", box, 0xb95a48, [0, 0.105, 0], [1.6, 0.02, 0.82]);
+  if (t === "board") { for (const x of [-0.75, 0.75]) g.add("wood", box, 0xb58a5a, [x, 0.8, 0], [0.1, 1.6, 0.1]); g.add("wood", box, 0xcfa46c, [0, 1.15, 0], [1.6, 0.9, 0.07]).add("plain", box, 0x3666a0, [0, 1.15, 0.04], [1.44, 0.74, 0.02]); for (let i = 0; i < 5; i++) g.add("plain", box, 0xdfe7e6, [-0.5 + (i % 3) * 0.45, 1.3 - (i % 2) * 0.32, 0.056], [0.28, 0.2, 0.01], [0, 0, i * 0.1 - 0.2]); }
+  if (t === "junk") { for (let i = 0; i < 6; i++) g.add("wood", box, 0xcf9d6e, [rand() - 0.5, 0.07 + i * 0.05, rand() - 0.5], [0.14, 0.05, 1.2 + rand() * 0.5], [0, rand() * 3, rand() * 0.2]); g.add("metal", torus, 0x474b4c, [0.6, 0.12, 0.4], [0.75, 0.75, 1.3], [P / 2, 0, 0]); }
+  if (t === "tire") for (let i = 0; i < 2; i++) g.add("plain", torus, 0x25262a, [i * 0.1, 0.13 + i * 0.22, 0], [0.82, 0.82, 1.2], [P / 2, 0, 0]);
+  if (t === "container") { g.add("metal", box, pick([0x9c4a34, 0x43727c, 0x6d7a55]), [0, 1.3, 0], [2.5, 2.6, 5.6], [0, 0, 0], 2); for (let i = 0; i < 13; i++) for (const x of [-1.27, 1.27]) g.add("metal", box, 0x7d6257, [x, 1.3, -2.6 + i * 0.43], [0.07, 2.4, 0.16]); for (const z of [-2.8, 2.8]) for (const x of [-1.2, 1.2]) g.add("metal", box, 0x5a4a44, [x, 1.3, z], [0.16, 2.62, 0.16]); }
+  if (t === "ruin") { for (let i = 0; i < 4; i++) g.add("brick", box, 0xc9aeb0, [i - 1.5, 0.35 + [0.5, 0.85, 0.3, 0.1][i], 0], [1, 0.7 + [1, 1.7, 0.6, 0.2][i], 0.34], [0, 0, 0], [1, 1]); for (let i = 0; i < 6; i++) g.add("brick", box, 0xb99a9c, [rand() * 4 - 2, 0.1, 0.4 + rand() * 0.9], [0.4, 0.2, 0.25], [rand(), rand() * 3, 0], 0.3); }
+  if (t === "lamp") g.add("metal", cyl, 0x59666a, [0, 2.4, 0], [0.13, 4.8, 0.13]).add("metal", box, 0x59666a, [0, 4.7, 0.5], [0.1, 0.1, 1.1]).add("glow", box, 0xffe7ae, [0, 4.6, 0.95], [0.3, 0.08, 0.5]);
+  if (t === "fence") { for (const x of [-1, 1]) g.add("metal", cyl, 0x76838a, [x, 0.9, 0], [0.08, 1.8, 0.08]); for (let i = 0; i < 7; i++) g.add("metal", box, 0x8b979c, [0, 0.25 + i * 0.24, 0], [2, 0.022, 0.022]); for (let i = 0; i < 9; i++) g.add("metal", box, 0x8b979c, [-0.9 + i * 0.225, 0.9, 0], [0.02, 1.7, 0.02]); }
+  if (t === "sign") g.add("wood", box, 0xab8a62, [0, 0.8, 0], [0.12, 1.6, 0.12]).add("wood", box, 0xe2bc84, [0.12, 1.35, 0.07], [1.2, 0.36, 0.06], [0, 0, 0.06]);
+  if (t === "stump") g.add("bark", cyl, 0xe0a080, [0, 0.14, 0], [0.62, 0.3, 0.62]).add("wood", cyl, 0xffdca8, [0, 0.3, 0], [0.56, 0.02, 0.56]);
+  if (t === "truck") truck(g);
+  return g.mesh();
+}
+// Wall along x, 2 units wide, centred.
+export function wallPiece(g, type, brick) {
+  const H = 1.95, kind = brick ? "brick" : "wood", tint = brick ? 0xd9b8bb : 0xe8b78e, back = brick ? 0xb39aa2 : 0xa98f78;
+  const slab = (x, y, w, h) => {
+    if (brick) return g.add("brick", box, tint, [x, y, 0], [w, h, 0.26], [0, 0, 0], [w / 1.4, h / 1.4]);
+    const n = Math.max(1, Math.round(h / 0.32));
+    for (let i = 0; i < n; i++) g.add("wood", box, new T.Color(tint).multiplyScalar(0.84 + rand() * 0.16).getHex(), [x, y - h / 2 + (i + 0.5) * (h / n), 0.04], [w, h / n - 0.018, 0.12]).add("wood", box, back, [x, y - h / 2 + (i + 0.5) * (h / n), -0.05], [w, h / n - 0.018, 0.07]);
+  };
+  const post = (x) => g.add(kind, box, brick ? 0xc9a3aa : 0xd89a6c, [x, H / 2, 0], [0.16, H, 0.27], [0, 0, 0], 0.4);
+  const top = (x, w) => g.add("wood", box, 0xf8c490, [x, H + 0.03, 0], [w, 0.09, 0.3]);
+  if (type === "wood") { slab(0, H / 2, 2, H); post(-0.96); post(0.96); top(0, 2.06); }
+  if (type === "window") { slab(0, 0.4, 2, 0.8); slab(0, 1.78, 2, 0.34); slab(-0.8, 1.2, 0.4, 0.8); slab(0.8, 1.2, 0.4, 0.8); post(-0.96); post(0.96); top(0, 2.06); g.add("wood", box, 0xffcf98, [0, 0.82, 0], [1.3, 0.07, 0.34]).add("wood", box, 0xd89a6c, [0, 1.2, 0.02], [0.06, 0.8, 0.08], [0, 0, 0.3]); }
+  if (type === "door") { post(-0.96); post(-0.62); post(0.62); post(0.96); slab(-0.8, H / 2, 0.3, H); slab(0.8, H / 2, 0.3, H); top(0, 2.06); g.add("wood", box, 0xa77c58, [-0.6, 0.95, 0.6], [0.07, 1.85, 1.15], [0, -0.35, 0]); }
+  if (type === "broken") {
+    post(-0.96);
+    if (brick) for (let i = 0; i < 4; i++) { const h = [1.5, 1.05, 0.7, 0.35][i]; slab(-0.75 + i * 0.5, h / 2, 0.5, h); }
+    else for (let i = 0; i < 13; i++) { const h = 0.35 + rand() * 0.55 + Math.max(0, (4 - i) * 0.2), x = -0.88 + i * 0.147; g.add("wood", box, new T.Color(0xffb27c).multiplyScalar(0.8 + rand() * 0.2).getHex(), [x, h / 2, rand() * 0.08], [0.12, h, 0.09], [rand() * 0.3 - 0.1, 0, rand() * 0.4 - 0.2]).add("wood", cone, 0xffd0a0, [x + rand() * 0.06, h + 0.08, 0.04], [0.11, 0.3, 0.07], [0, 0, rand() * 0.5 - 0.25]); }
+  }
+  return g;
+}
+export const houseWall = (type, brick) => wallPiece(new Kit(), type, brick).mesh();
+export function floorPiece(w, d, tile) {
+  const g = new Kit();
+  if (tile) g.add("tile", box, 0xc9b3b9, [0, 0.02, 0], [w, 0.1, d], [0, 0, 0], [w / 2.4, d / 2.4]);
+  else {
+    // Long boards, staggered like a real floor.
+    const n = Math.round(d / 0.36);
+    for (let i = 0; i < n; i++) for (let x = -w / 2 - (i % 3) * 0.6; x < w / 2; x += 2) {
+      const a = Math.max(-w / 2, x), b = Math.min(w / 2, x + 2);
+      if (b - a > 0.05) g.add("wood", box, new T.Color(0xb9a999).multiplyScalar(0.72 + rand() * 0.28).getHex(), [(a + b) / 2, 0.03, -d / 2 + (i + 0.5) * (d / n)], [b - a - 0.025, 0.08, d / n - 0.022]);
+    }
+  }
+  return g.mesh();
+}
+function truck(g) {
+  const paint = 0x9fbccb, P = Math.PI;
+  const side = (pts, w, x = 0) => new T.ExtrudeGeometry(new T.Shape(pts.map((p) => new T.Vector2(...p))), { depth: w - 0.1, bevelSize: 0.06, bevelThickness: 0.05, bevelSegments: 2, steps: 1 }).translate(0, 0, -(w - 0.1) / 2 + x).rotateY(-P / 2);
+  // Side profile: +z is the nose.
+  g.add("metal", side([[2.55, 0.55], [2.6, 1.02], [2.45, 1.16], [1.05, 1.26], [0.95, 1.3], [-0.75, 1.3], [-0.75, 0.5], [2.4, 0.45]], 1.95), paint, [0, 0, 0], [1, 1, 1], [0, 0, 0], 0.4);
+  g.add("metal", side([[1, 1.28], [0.42, 1.96], [-0.62, 2], [-0.72, 1.28]], 1.68), paint, [0, 0, 0], [1, 1, 1], [0, 0, 0], 0.4);
+  for (const x of [-0.87, 0.87]) g.add("shiny", side([[0.78, 1.36], [0.36, 1.86], [-0.52, 1.88], [-0.6, 1.36]], 0.12, 0), 0x1b2830, [x, 0, 0]);
+  g.add("shiny", box, 0x24353e, [0, 1.63, 0.77], [1.45, 0.82, 0.05], [-0.7, 0, 0]).add("shiny", box, 0x1b2830, [0, 1.62, -0.72], [1.35, 0.5, 0.05]);
+  g.add("metal", box, 0x5c6a71, [0, 0.62, -1.9], [1.9, 0.14, 2.3], [0, 0, 0], 0.5);
+  for (const x of [-0.95, 0.95]) g.add("metal", box, paint, [x, 0.93, -1.9], [0.12, 0.62, 2.35], [0, 0, x > 0 ? -0.05 : 0.02], 0.5);
+  g.add("metal", box, paint, [0, 0.93, -3.03], [1.85, 0.6, 0.1], [0, 0, 0], 0.5).add("canvas", box, 0x565a4a, [0.12, 1.05, -1.95], [1.6, 0.5, 1.9], [0.05, 0.08, 0.04]);
+  g.add("shiny", box, 0x31393c, [0, 0.8, 2.6], [1.45, 0.3, 0.08]).add("shiny", box, 0x8d979a, [0, 0.52, 2.66], [2, 0.17, 0.16], [0, 0, 0.04]);
+  for (const x of [-0.78, 0.78]) g.add("shiny", cyl, 0xe9e2c4, [x, 0.84, 2.62], [0.26, 0.09, 0.26], [P / 2, 0, 0]);
+  for (const [x, z] of [[-0.92, 1.72], [0.92, 1.72], [-0.92, -2.05], [0.92, -2.05]]) g.add("plain", cyl, 0x1a1b1d, [x, 0.38, z], [0.8, 0.27, 0.8], [0, 0, P / 2]).add("metal", cyl, 0x9a7a62, [x * 1.03, 0.38, z], [0.42, 0.26, 0.42], [0, 0, P / 2]).add("plain", cyl, 0x14181a, [x, 0.52, z], [1, 0.2, 1], [0, 0, P / 2]);
+  g.add("metal", box, paint, [1.35, 0.98, 0.35], [0.08, 0.72, 1.05], [0, 0.75, 0], 0.4);
+}
+export function dispose(o) {
+  o.traverse((m) => m.isMesh && !m.userData.shared && m.geometry.dispose());
+}
