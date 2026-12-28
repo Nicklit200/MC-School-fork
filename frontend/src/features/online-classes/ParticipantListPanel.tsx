@@ -3,6 +3,7 @@ import { onlineClassesApi, type ClassParticipant } from '../../api/onlineClasses
 import { useI18n } from '../../i18n/I18nContext';
 import type { ShareReply } from './events';
 import { canPreviewBoard } from './boardPreview';
+import { useProductMode } from '../../product/productMode';
 
 /** How far a request to show the screen has got, per pupil. */
 export type ShareRequestStatus = 'requested' | ShareReply;
@@ -32,7 +33,10 @@ export function ParticipantListPanel({
   pollIntervalMs?: number;
 }) {
   const { t } = useI18n();
-  const ownerDisconnectOnly = isHost && canPreviewBoard(currentUserId);
+  // Every teacher of the service for independent teachers has the owner's lesson room.
+  const service = useProductMode() === 'STUNDO';
+  const fullVersion = service || canPreviewBoard(currentUserId);
+  const ownerDisconnectOnly = isHost && fullVersion;
   const [participants, setParticipants] = useState<ClassParticipant[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionFailed, setActionFailed] = useState(false);
@@ -129,7 +133,7 @@ export function ParticipantListPanel({
                   )}
 
                   {/* A request too: the pupil accepts it and picks the screen. */}
-                  {canPreviewBoard(currentUserId) && <button
+                  {fullVersion && <button
                     type="button"
                     onClick={() =>
                       void act(participant.userId, async () => {

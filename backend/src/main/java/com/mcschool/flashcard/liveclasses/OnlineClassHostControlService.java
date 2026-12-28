@@ -42,6 +42,9 @@ public class OnlineClassHostControlService {
     /** Teachers who may ask a pupil for their screen; the owner in this list covers every full version teacher. */
     @org.springframework.beans.factory.annotation.Value("${CLASS_SCREEN_REQUEST_TEACHER_IDS:14e3c7c1-1fc8-41bd-858a-6c20efdd957a}")
     private java.util.Set<UUID> screenRequestTeachers = java.util.Set.of();
+    /** On the service for independent teachers every teacher has the full lesson room. */
+    @org.springframework.beans.factory.annotation.Value("${app.product.mode:SCHOOL}")
+    private String productMode = "SCHOOL";
 
     public OnlineClassHostControlService(OnlineClassRepository classRepository,
                                          OnlineClassParticipantRepository participantRepository,
@@ -145,7 +148,8 @@ public class OnlineClassHostControlService {
     @Transactional(readOnly = true)
     public void requestScreenShare(AuthenticatedUser caller, UUID classId, UUID userId) {
         OnlineClass onlineClass = accessService.requireHost(caller, classId);
-        if (!screenRequestTeachers.contains(caller.id()) && !FullVersionTeachers.coveredBy(
+        if (!"STUNDO".equalsIgnoreCase(productMode)
+                && !screenRequestTeachers.contains(caller.id()) && !FullVersionTeachers.coveredBy(
                 screenRequestTeachers.contains(FullVersionTeachers.OWNER), caller.id())) {
             throw new ResourceNotFoundException("Screen requests are not available");
         }

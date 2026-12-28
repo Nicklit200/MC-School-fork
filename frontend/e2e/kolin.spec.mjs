@@ -1085,3 +1085,43 @@ test('a pupil on a tablet shows the real lesson page, with ink while writing', a
   await expect(page.getByText('Учитель видит эту страницу')).toHaveCount(0);
   expect(state.errors).toEqual([]);
 });
+
+test('independent teachers get the full lesson room without Kolyn, a lone pupil keeps half of "All"', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem('mindcrafti.productMode', 'STUNDO'));
+  const state = await setup(page);
+  await page.route('**/api/v1/public/product', route => route.fulfill({ json: { mode: 'STUNDO' } }));
+  await page.route('**/participants', route => route.fulfill({ json: [
+    { userId: TEACHER, displayName: 'Учитель', classRole: 'HOST', admissionState: 'ADMITTED', connected: true },
+    { userId: SOPHIA, displayName: 'София', classRole: 'STUDENT', admissionState: 'ADMITTED', connected: true }] }));
+  state.requests.length = 0;
+  await page.reload();
+  await expect(page.locator('.online-class-room--light')).toHaveCount(1);
+  await page.getByRole('button', { name: /^Все/ }).first().click();
+  const waiting = page.locator('.student-workspace--waiting');
+  await expect(waiting).toContainText('Второй ученик не подключён');
+  await expect.poll(async () => {
+    const pupil = await page.locator('.student-workspace:not(.student-workspace--waiting):visible').first().boundingBox(), other = await waiting.boundingBox();
+    return Math.abs(pupil.width - other.width) < 4 && other.x >= pupil.x + pupil.width;
+  }).toBe(true);
+  await expect(page.getByRole('toolbar', { name: 'Инструменты для досок всех учеников' })).toBeVisible();
+  // The tools stand in the middle, and never on the board tabs or the boards.
+  for (const width of [1920, 1440, 1280, 1120]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(async () => {
+      const island = await page.locator('.student-workspaces__tools .board-toolbar__island').boundingBox();
+      const tabs = await page.locator('.online-class-room__board-controls').boundingBox(), tile = await waiting.boundingBox();
+      return Math.abs(island.x + island.width / 2 - width / 2) < 3 && island.y + island.height <= tile.y
+        && (island.x + island.width <= tabs.x || island.y >= tabs.y + tabs.height - 1);
+    }, { message: `tools at ${width}` }).toBe(true);
+    if (process.env.SERVICE_SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: `${process.env.SERVICE_SHOTS}/all-${width}.png` }); }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByText('Kolyn AI')).toHaveCount(0);
+  await page.waitForTimeout(900); // the tiles fade in
+  await page.screenshot({ path: testInfo.outputPath('service-all.png') });
+  await page.locator('button[aria-controls="online-class-drawer"]').click();
+  await expect(page.getByRole('button', { name: 'Попросить показать экран София' })).toBeVisible();
+  expect(state.requests.filter(request => request.path.includes('/kolin/'))).toEqual([]);
+  expect(state.errors).toEqual([]);
+});

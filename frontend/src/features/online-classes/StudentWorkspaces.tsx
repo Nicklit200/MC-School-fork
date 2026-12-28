@@ -131,7 +131,7 @@ function StudentSurface({ student, camera, visible, compact, onOpen, onOverview,
   </section>;
 }
 
-export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overview, visible, onSelect, onOverview, onCheck, checkDisabled = false, canAddPage = false, drawInOverview = false, reserveSecondTile = false, renderBoard, renderCameraBoard }: {
+export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overview, visible, onSelect, onOverview, onCheck, checkDisabled = false, canAddPage = false, drawInOverview = false, reserveSecondTile = false, centreTools = false, renderBoard, renderCameraBoard }: {
   students: RosterStudent[];
   camerasByOwner: Map<string, NotebookCamera>;
   activeBoard: string;
@@ -146,6 +146,8 @@ export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overv
   drawInOverview?: boolean;
   /** A lone pupil keeps half of the overview; the other half says the second one has not joined. */
   reserveSecondTile?: boolean;
+  /** The tool island of the overview stands in the middle of the screen. */
+  centreTools?: boolean;
   renderBoard: StudentSurfaceProps['renderBoard'];
   renderCameraBoard: StudentSurfaceProps['renderCameraBoard'];
 }) {
@@ -176,7 +178,7 @@ export function StudentWorkspaces({ students, camerasByOwner, activeBoard, overv
   return <OverviewDrawingProvider enabled={drawing}><div ref={rootRef} className={`student-workspaces${overview ? ' student-workspaces--overview' : ''}${drawing ? ' student-workspaces--drawing' : ''}`}
     data-overview-count={overview ? waitingTile ? 2 : Math.min(students.length, 4) : undefined}
     hidden={!visible} aria-label={overview ? (uk ? 'Дошки та зошити всіх учнів' : 'Доски и тетради всех учеников') : (uk ? 'Робота вибраного учня' : 'Работа выбранного ученика')}>
-    {drawing && <OverviewToolbar />}
+    {drawing && <OverviewToolbar centred={centreTools} />}
     {students.filter(student => visited.has(student.userId) || shown.has(student.userId) || camerasByOwner.has(student.userId)).map(student =>
       <StudentSurface key={student.userId}
         student={student} camera={camerasByOwner.get(student.userId)}

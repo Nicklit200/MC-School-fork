@@ -442,7 +442,10 @@ function RoomBody({
   const answerStudentName = answerStudentId ? personalWorkbookData?.students.find(student => student.studentId === answerStudentId)?.studentName : undefined;
   const answers = useAnswersPanel(eventId, connection.host, answerStudentId, currentUserId,
     connection.host && Boolean(personalBoardOwner(activeBoard)) && !personalWorkbookData);
-  const automaticPageAnalysisEnabled = useAutomaticPageAnalysis(classId, currentUserId, connection.host && connectionState === ConnectionState.Connected);
+  // The service for independent teachers has the full lesson room, but no AI.
+  const service = useProductMode() === 'STUNDO';
+  const fullVersion = service || canPreviewBoard(currentUserId);
+  const automaticPageAnalysisEnabled = useAutomaticPageAnalysis(classId, currentUserId, !service && connection.host && connectionState === ConnectionState.Connected);
   const prepareKolinReview = useKolinBoardReview(classId, currentUserId, connection.host, automaticPageAnalysisEnabled);
   const kolin = useKolinChat(classId, currentUserId, connection.host, prepareKolinReview);
   const mediaRoom = useRoomContext();
@@ -462,7 +465,7 @@ function RoomBody({
   const exitFlight = useRef<string | null>(null);
   const [exitPending, setExitPending] = useState(false);
   const boardsFrozen = exitPending || (connection.host && Boolean(eventId) && archiving);
-  const drawInOverview = connection.host && overviewDrawingEnabled(currentUserId);
+  const drawInOverview = connection.host && (service || overviewDrawingEnabled(currentUserId));
   const transcriptionControls = <TranscriptionControls
     classId={classId}
     isHost={connection.host}
@@ -470,7 +473,7 @@ function RoomBody({
     available={transcriptionAvailable}
     onChanged={onStateChanged}
   />;
-  const kolinButton = <button type="button" className="online-class-room__kolyn-toggle" aria-expanded={kolin.open} aria-controls="kolin-panel"
+  const kolinButton = service ? undefined : <button type="button" className="online-class-room__kolyn-toggle" aria-expanded={kolin.open} aria-controls="kolin-panel"
     onClick={() => { if (!kolin.open) answers.close(); kolin.toggle(); }}>Kolyn AI</button>;
   const archiveScope = JSON.stringify([classId, eventId, currentUserId, connection.host]);
   const currentArchiveScope = useRef(archiveScope);
@@ -819,7 +822,7 @@ function RoomBody({
         disabled={materialBusy} hidden
         onChange={(event) => { const files = Array.from(event.target.files ?? []); if (files.length) void uploadMaterial(files, materialTarget.current); event.target.value = ''; }} />}
 
-      <div className={`online-class-room__stage${videosOpen ? " online-class-room__stage--videos-open" : ""}${panelsOpen && connection.host && canPreviewBoard(currentUserId) ? ' online-class-room__stage--panels-open' : ''}${showStudentWorkspaces ? ' online-class-room__stage--student-workspaces' : ''}`}>
+      <div className={`online-class-room__stage${videosOpen ? " online-class-room__stage--videos-open" : ""}${panelsOpen && connection.host && fullVersion ? ' online-class-room__stage--panels-open' : ''}${showStudentWorkspaces ? ' online-class-room__stage--student-workspaces' : ''}`}>
           {/* Teacher-only answer PDF has its own column. It must not cover the shared
               canvas: the sibling board reflows to the remaining available width. */}
           {connection.host && answers.open && !kolin.open && (<>
@@ -899,6 +902,7 @@ function RoomBody({
             key={classId}
             drawInOverview={drawInOverview}
             reserveSecondTile={drawInOverview}
+            centreTools={service}
             canAddPage={lightRoom && connection.host && !boardsFrozen}
             students={students}
             camerasByOwner={camerasByOwner}
@@ -1193,7 +1197,7 @@ export function OnlineClassRoom({
   const stundoLook = useProductMode() === 'STUNDO';
   const lightRoom = stundoLook || lightBoardTheme(currentUserId, connection.host ? null : hostUserId);
   return (
-    <BoardPreviewContext.Provider value={boardPreview}>
+    <BoardPreviewContext.Provider value={boardPreview || stundoLook}>
     <LiveKitRoom
       serverUrl={connection.serverUrl}
       token={connection.token}
