@@ -3,9 +3,7 @@ import { request } from './client';
 export type RecordingConsent = 'UNKNOWN' | 'GRANTED' | 'DENIED';
 export interface RecordingRoomState {
   available: boolean;
-  /** The teacher set recording up, so pupils are asked. */
-  enabled: boolean;
-  /** On unless the teacher switched it off; it acts only once `enabled`. */
+  /** On unless the teacher switched it off. */
   autoRecord: boolean;
   viewerConsent: RecordingConsent;
   /** Filled for the teacher only. */
@@ -17,7 +15,6 @@ export interface RecordingRoomState {
 export interface RecordingSettings {
   available: boolean;
   autoRecord: boolean;
-  guardianConsentConfirmed: boolean;
   retentionDays: number;
   usedBytes: number;
   limitBytes: number;
@@ -29,8 +26,8 @@ const room = (classId: string, recordingId?: string) => `/online-classes/${class
 /** Lesson recording made in the teacher's browser. The video itself never goes through the server. */
 export const recordingApi = {
   settings: () => request<RecordingSettings>('GET', '/online-classes/recording-settings'),
-  saveSettings: (autoRecord: boolean, guardianConsentConfirmed: boolean) =>
-    request<RecordingSettings>('PUT', '/online-classes/recording-settings', { autoRecord, guardianConsentConfirmed }),
+  saveSettings: (autoRecord: boolean) =>
+    request<RecordingSettings>('PUT', '/online-classes/recording-settings', { autoRecord }),
   shared: () => request<SharedRecording[]>('GET', '/online-classes/shared-recordings'),
   state: (classId: string) => request<RecordingRoomState>('GET', room(classId)),
   consent: (classId: string, granted: boolean) => request<void>('PUT', room(classId) + '/consent', { granted }),

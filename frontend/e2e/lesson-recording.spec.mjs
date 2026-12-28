@@ -14,7 +14,7 @@ function token(identity, video) {
 class Server {
   consents = {}; connected = new Set(); recordings = []; storageDown = false; refused = 0;
   state(identity) {
-    return { available: true, enabled: true, autoRecord: true, viewerConsent: this.consents[identity] ?? 'UNKNOWN',
+    return { available: true, autoRecord: true, viewerConsent: this.consents[identity] ?? 'UNKNOWN',
       pupils: identity === 'teacher' ? [...this.connected].map(id => ({ studentId: id, name: id, consent: this.consents[id] ?? 'UNKNOWN', connected: true })) : [],
       videoKbps: 900, fps: 12, minPartBytes: 60_000 };
   }
@@ -30,7 +30,7 @@ class Server {
     await context.route('**/api/v1/**', async route => {
       const path = new URL(route.request().url()).pathname, method = route.request().method(), body = route.request().postDataJSON?.() ?? {};
       const json = value => route.fulfill({ status: value === undefined ? 204 : 200, contentType: 'application/json', body: value === undefined ? '' : JSON.stringify(value) });
-      if (path.endsWith('/recording-settings')) return json({ available: true, autoRecord: true, guardianConsentConfirmed: true, retentionDays: 7, usedBytes: 0, limitBytes: 1e10 });
+      if (path.endsWith('/recording-settings')) return json({ available: true, autoRecord: true, retentionDays: 7, usedBytes: 0, limitBytes: 1e10 });
       const match = path.match(/browser-recording(?:\/([^/]+))?(?:\/([^/]+))?$/);
       if (!match) return json({});
       const [, id, action] = match, recording = this.recordings[id];

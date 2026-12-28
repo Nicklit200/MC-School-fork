@@ -81,20 +81,17 @@ public class BrowserRecordingService {
     public Settings settings(AuthenticatedUser caller) {
         accessService.requireActiveUser(caller.id());
         TeacherSettings settings = settingsOf(caller.id());
-        return new Settings(available(), settings.autoRecord(), settings.guardianConsent(), settings.retentionDays(),
+        return new Settings(available(), settings.autoRecord(), settings.retentionDays(),
                 usedBytes(caller.id()), settings.limitBytes());
     }
 
     @Transactional
     public Settings saveSettings(AuthenticatedUser caller, SettingsRequest request) {
         accessService.requireActiveUser(caller.id());
-        Timestamp confirmed = request.guardianConsentConfirmed() ? Timestamp.from(now()) : null;
         db.update("""
-            INSERT INTO lesson_recording_settings(teacher_id, auto_record, guardian_consent_at) VALUES (?, ?, ?)
-            ON CONFLICT (teacher_id) DO UPDATE SET auto_record = EXCLUDED.auto_record, updated_at = now(),
-              guardian_consent_at = CASE WHEN EXCLUDED.guardian_consent_at IS NULL THEN NULL
-                ELSE COALESCE(lesson_recording_settings.guardian_consent_at, EXCLUDED.guardian_consent_at) END
-            """, caller.id(), request.autoRecord(), confirmed);
+            INSERT INTO lesson_recording_settings(teacher_id, auto_record) VALUES (?, ?)
+            ON CONFLICT (teacher_id) DO UPDATE SET auto_record = EXCLUDED.auto_record, updated_at = now()
+            """, caller.id(), request.autoRecord());
         return settings(caller);
     }
 
@@ -107,7 +104,7 @@ public class BrowserRecordingService {
         UUID teacherId = onlineClass.getEffectiveInstructor().getId();
         Map<UUID, Boolean> decisions = decisions(teacherId);
         TeacherSettings settings = settingsOf(teacherId);
-        return new State(true, settings.guardianConsent(), settings.autoRecord(),
+        return new State(true, settings.autoRecord(),
                 host ? Consent.GRANTED : consent(decisions.get(caller.id())),
                 host ? pupils(classId, decisions) : List.of(),
                 properties.videoKbps(), properties.fps(), MIN_PART_BYTES);
@@ -134,9 +131,6 @@ public class BrowserRecordingService {
             throw new ConflictException("Only a live class can be recorded");
         }
         if (!MIME.matcher(mimeType).matches()) throw new IllegalArgumentException("Unsupported video format");
-        if (!settingsOf(caller.id()).guardianConsent()) {
-            throw new ConflictException("GUARDIAN_CONSENT_REQUIRED", "Confirm the parents' consent first");
-        }
         if (pupils(classId, decisions(caller.id())).stream()
                 .anyMatch(pupil -> pupil.connected() && pupil.consent() != Consent.GRANTED)) {
             throw new ConflictException("RECORDING_CONSENT_MISSING", "A participant has not agreed to the recording");
@@ -367,19 +361,19 @@ public class BrowserRecordingService {
         return granted == null ? Consent.UNKNOWN : granted ? Consent.GRANTED : Consent.DENIED;
     }
 
-    private record TeacherSettings(boolean autoRecord, boolean guardianConsent, int retentionDays, long limitBytes) {
+    private record TeacherSettings(boolean autoRecord, int retentionDays, long limitBytes) {
     }
 
     private TeacherSettings settingsOf(UUID teacherId) {
         return db.query("""
-                SELECT auto_record, guardian_consent_at IS NOT NULL AS confirmed, retention_days, quota_bytes
+                SELECT auto_record, retention_days, quota_bytes
                 FROM lesson_recording_settings WHERE teacher_id = ?""", (row, index) -> {
                     Integer days = row.getObject("retention_days", Integer.class);
                     Long quota = row.getObject("quota_bytes", Long.class);
-                    return new TeacherSettings(row.getBoolean("auto_record"), row.getBoolean("confirmed"),
+                    return new TeacherSettings(row.getBoolean("auto_record"),
                             days == null ? properties.retentionDays() : days, quota == null ? properties.teacherLimitBytes() : quota);
                 }, teacherId).stream().findFirst()
-                .orElseGet(() -> new TeacherSettings(true, false, properties.retentionDays(), properties.teacherLimitBytes()));
+                .orElseGet(() -> new TeacherSettings(true, properties.retentionDays(), properties.teacherLimitBytes()));
     }
 
     /** Saved videos plus the parts of open uploads. {@code teacherId} null counts the whole platform. */

@@ -19,19 +19,19 @@ public final class BrowserRecordingDtos {
     public record PupilConsent(UUID studentId, String name, Consent consent, boolean connected) {
     }
 
-    /** {@code autoRecord}: on unless the teacher switched it off; it acts only once {@code enabled}. {@code enabled}: the teacher set recording up, so pupils are asked. {@code pupils} is filled for the teacher only. */
-    public record State(boolean available, boolean enabled, boolean autoRecord, Consent viewerConsent, List<PupilConsent> pupils,
+    /** {@code autoRecord}: on unless the teacher switched it off. {@code pupils} is filled for the teacher only. */
+    public record State(boolean available, boolean autoRecord, Consent viewerConsent, List<PupilConsent> pupils,
                         int videoKbps, int fps, int minPartBytes) {
         public static State unavailable() {
-            return new State(false, false, false, Consent.UNKNOWN, List.of(), 0, 0, 0);
+            return new State(false, false, Consent.UNKNOWN, List.of(), 0, 0, 0);
         }
     }
 
-    public record Settings(boolean available, boolean autoRecord, boolean guardianConsentConfirmed, int retentionDays,
+    public record Settings(boolean available, boolean autoRecord, int retentionDays,
                            long usedBytes, long limitBytes) {
     }
 
-    public record SettingsRequest(boolean autoRecord, boolean guardianConsentConfirmed) {
+    public record SettingsRequest(boolean autoRecord) {
     }
 
     public record ConsentRequest(@NotNull Boolean granted) {

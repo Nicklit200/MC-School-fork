@@ -16,7 +16,7 @@ export function recordingStep(state: RecordingRoomState, inRoom: string[], phase
     if (present.some(pupil => pupil.consent === 'DENIED')) return 'stop';
     return agreed ? phase === 'paused' ? 'resume' : null : phase === 'recording' ? 'pause' : null;
   }
-  return phase === 'idle' && state.enabled && state.autoRecord && !stoppedByTeacher && agreed && present.length > 0 ? 'start' : null;
+  return phase === 'idle' && state.autoRecord && !stoppedByTeacher && agreed && present.length > 0 ? 'start' : null;
 }
 
 /**
@@ -36,7 +36,6 @@ export function LessonRecordingBar({ classId, ownerId, isHost, recordingActive, 
   // After "stop" the lesson is not recorded again until the teacher says so.
   const stopped = useRef(false);
   const alive = useRef(true);
-  const reminded = useRef(false);
 
   const start = useCallback((from: RecordingRoomState) => {
     stopped.current = false;
@@ -49,8 +48,6 @@ export function LessonRecordingBar({ classId, ownerId, isHost, recordingActive, 
     if (!next || !alive.current) return;
     setState(next);
     onAvailable(next.available);
-    // Automatic recording still needs one confirmation from the teacher: show it once per lesson instead of silently not recording.
-    if (isHost && next.available && next.autoRecord && !next.enabled && !reminded.current) { reminded.current = true; setOpen(true); }
     if (!isHost || !next.available || room.state !== 'connected') return;
     const now = recorderView();
     if (now.phase !== 'idle' && now.classId !== classId) return;
@@ -85,7 +82,6 @@ export function LessonRecordingBar({ classId, ownerId, isHost, recordingActive, 
       setBusy(true); setAnswerFailed(false);
       try { await recordingApi.consent(classId, granted); await refresh(); } catch { setAnswerFailed(true); } finally { setBusy(false); }
     };
-    if (!state.enabled) return null;
     return <div className="lesson-rec">
       {recordingActive && <span className="lesson-rec__live" role="status">{t('Урок записывается', 'Der Unterricht wird aufgenommen', 'Урок записується')}</span>}
       {state.viewerConsent === 'GRANTED' && <button type="button" disabled={busy} onClick={() => void answer(false)}>{t('Не записывать меня', 'Nicht aufnehmen', 'Не записувати мене')}</button>}
@@ -119,8 +115,8 @@ export function LessonRecordingBar({ classId, ownerId, isHost, recordingActive, 
       <button type="button" onClick={dismissRecordingNote} aria-label={t('Закрыть', 'Schließen', 'Закрити')}>×</button></span>}
     {open && !mine && <div className="lesson-rec__panel" role="dialog" aria-label={t('Запись урока', 'Unterricht aufnehmen', 'Запис уроку')}>
       <RecordingSettings onChange={() => void refresh()} />
-      {state.enabled && names && <p role="status">{t('Ждём согласия', 'Warten auf Zustimmung', 'Чекаємо на згоду')}: {names}</p>}
-      <button type="button" className="lesson-rec__main" disabled={!state.enabled || waiting.length > 0}
+      {names && <p role="status">{t('Ждём согласия', 'Warten auf Zustimmung', 'Чекаємо на згоду')}: {names}</p>}
+      <button type="button" className="lesson-rec__main" disabled={waiting.length > 0}
         onClick={() => void start(state)}>{t('Начать запись', 'Aufnahme starten', 'Почати запис')}</button>
     </div>}
   </div>;

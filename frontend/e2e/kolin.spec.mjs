@@ -1134,9 +1134,9 @@ test('the service records the real boards of the room, without panels, and stops
   const pupils = [['11111111-1111-4111-8111-111111111111', 'София'], ['22222222-2222-4222-8222-222222222222', 'Мелисса']]
     .map(([studentId, name]) => ({ studentId, name, consent: 'GRANTED', connected: true }));
   const parts = [], asked = [];
-  await page.route('**/api/v1/online-classes/recording-settings', route => route.fulfill({ json: { available: true, autoRecord: false, guardianConsentConfirmed: true, retentionDays: 7, usedBytes: 0, limitBytes: 1e10 } }));
+  await page.route('**/api/v1/online-classes/recording-settings', route => route.fulfill({ json: { available: true, autoRecord: false, retentionDays: 7, usedBytes: 0, limitBytes: 1e10 } }));
   await page.route('**/browser-recording**', route => route.request().method() === 'GET'
-    ? route.fulfill({ json: { available: true, enabled: true, autoRecord: false, viewerConsent: 'GRANTED', pupils, videoKbps: 900, fps: 12, minPartBytes: 5242880 } })
+    ? route.fulfill({ json: { available: true, autoRecord: false, viewerConsent: 'GRANTED', pupils, videoKbps: 900, fps: 12, minPartBytes: 5242880 } })
     : route.fulfill({ json: { recordingId: 'one', startedAt: new Date().toISOString() } }));
   await page.route('**/browser-recording/one/*', async route => {
     const action = route.request().url().split('/').pop();

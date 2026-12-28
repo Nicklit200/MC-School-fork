@@ -95,7 +95,6 @@ class BrowserRecordingIntegrationTest extends AbstractIntegrationTest {
     }
 
     private Started begin() {
-        service.saveSettings(teacher, new SettingsRequest(true, true));
         service.decide(pupil, classId, true);
         return service.start(teacher, classId, "video/webm;codecs=vp9,opus");
     }
@@ -111,13 +110,11 @@ class BrowserRecordingIntegrationTest extends AbstractIntegrationTest {
     @Test
     void nothingIsRecordedBeforeEveryoneAgreed() {
         assertThat(service.settings(teacher).autoRecord()).as("automatic unless switched off").isTrue();
-        service.saveSettings(teacher, new SettingsRequest(false, false));
+        service.saveSettings(teacher, new SettingsRequest(false));
         assertThat(service.settings(teacher).autoRecord()).isFalse();
-        service.saveSettings(teacher, new SettingsRequest(true, false));
+        service.saveSettings(teacher, new SettingsRequest(true));
         assertThatThrownBy(() -> service.start(teacher, classId, "video/webm")).isInstanceOf(ConflictException.class);
-        assertThat(service.state(pupil, classId).enabled()).isFalse();
 
-        service.saveSettings(teacher, new SettingsRequest(true, true));
         assertThat(service.state(pupil, classId).viewerConsent()).isEqualTo(Consent.UNKNOWN);
         assertThat(service.state(pupil, classId).pupils()).as("a pupil learns nothing about others").isEmpty();
         assertThatThrownBy(() -> service.start(teacher, classId, "video/webm")).hasMessageContaining("not agreed");

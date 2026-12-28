@@ -19,8 +19,6 @@ CREATE TABLE lesson_recording_settings (
     teacher_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     -- Recording is automatic unless the teacher prefers to press the button.
     auto_record BOOLEAN NOT NULL DEFAULT TRUE,
-    -- The teacher confirmed having the parents' consent for minors.
-    guardian_consent_at TIMESTAMPTZ,
     -- NULL means the platform default; a tariff can set its own values.
     retention_days INTEGER CHECK (retention_days BETWEEN 1 AND 365),
     quota_bytes BIGINT CHECK (quota_bytes >= 0),

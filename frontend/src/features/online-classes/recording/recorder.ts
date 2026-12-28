@@ -9,7 +9,7 @@ import { RecordingUpload, type UploadResult } from './uploader';
  * The one recording this page can make, and the uploads that go on after it. It lives outside
  * React on purpose: leaving the lesson room must not lose the last minutes of a lesson.
  */
-export type RecordingProblem = 'unsupported' | 'consent' | 'guardian' | 'teacherLimit' | 'platformLimit' | 'storage' | 'browser';
+export type RecordingProblem = 'unsupported' | 'consent' | 'teacherLimit' | 'platformLimit' | 'storage' | 'browser';
 export interface RecorderView {
   phase: 'idle' | 'starting' | 'recording' | 'paused';
   classId: string | null;
@@ -66,7 +66,7 @@ onRecorder(() => {
 
 const problemOf = (error: unknown): RecordingProblem => {
   const code = error instanceof ApiRequestError ? error.errorCode : '';
-  return code === 'RECORDING_CONSENT_MISSING' ? 'consent' : code === 'GUARDIAN_CONSENT_REQUIRED' ? 'guardian' : code === 'RECORDING_TEACHER_LIMIT' ? 'teacherLimit'
+  return code === 'RECORDING_CONSENT_MISSING' ? 'consent' : code === 'RECORDING_TEACHER_LIMIT' ? 'teacherLimit'
     : code === 'RECORDING_PLATFORM_LIMIT' ? 'platformLimit' : error instanceof ApiRequestError ? 'storage' : 'browser';
 };
 

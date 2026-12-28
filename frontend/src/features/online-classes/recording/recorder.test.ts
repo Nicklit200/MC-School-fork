@@ -5,7 +5,7 @@ import { recordingStep } from './LessonRecordingBar';
 import { recordingFormat } from './recorder';
 import { clock } from './recordingText';
 
-const state = (pupils: [string, RecordingConsent, boolean?][], autoRecord = true): RecordingRoomState => ({ available: true, enabled: true, autoRecord, viewerConsent: 'GRANTED',
+const state = (pupils: [string, RecordingConsent, boolean?][], autoRecord = true): RecordingRoomState => ({ available: true, autoRecord, viewerConsent: 'GRANTED',
   pupils: pupils.map(([studentId, consent, connected = true]) => ({ studentId, name: studentId, consent, connected })), videoKbps: 900, fps: 12, minPartBytes: 1 });
 
 describe('when a lesson is recorded', () => {
@@ -15,8 +15,6 @@ describe('when a lesson is recorded', () => {
     expect(recordingStep(state([['a', 'GRANTED'], ['b', 'DENIED', false]]), ['a'], 'idle', false)).toBe('start');
     expect(recordingStep(state([['a', 'GRANTED']], false), ['a'], 'idle', false)).toBeNull();
     expect(recordingStep(state([['a', 'GRANTED']]), ['a'], 'idle', true)).toBeNull();
-    // The parents' consent is not confirmed yet.
-    expect(recordingStep({ ...state([['a', 'GRANTED']]), enabled: false }, ['a'], 'idle', false)).toBeNull();
   });
   it('waits for a newcomer and ends after a no', () => {
     expect(recordingStep(state([['a', 'GRANTED']]), ['a', 'new'], 'recording', false)).toBe('pause');

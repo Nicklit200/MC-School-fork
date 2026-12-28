@@ -30,8 +30,8 @@ Switching off: `BROWSER_RECORDING_ENABLED=false`. Expired videos are then still 
 
 ## Behaviour worth knowing
 
-- Automatic by default. Each teacher can switch that off in the settings or in the room and then presses "Начать запись".
-  Either way the teacher confirms the parents' consent once.
+- Automatic by default. Each teacher can switch that off in the settings or in the room and then presses "Начать запись". The teacher is
+  responsible for any further consent (for example parents); the site does not ask the teacher to confirm it.
 - Nothing is recorded until every pupil in the lesson agreed. A newcomer pauses it, a "no" ends and saves it.
 - Unsent parts and the last seconds wait in IndexedDB; after a reload the next page finishes them ("part 1, part 2").
   If the browser never returns, the server closes the upload after 12 hours with what arrived.
