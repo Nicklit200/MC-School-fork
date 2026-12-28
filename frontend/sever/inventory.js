@@ -1,5 +1,5 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
-import { ITEMS, STEPS, RECIPES, BUILDS } from "./data.js";
+import { ITEMS, STEPS, RECIPES, BUILDS, FORT, GRADES } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const STORE = 15;
@@ -9,17 +9,17 @@ export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : 
 
 export function fresh() {
   return {
-    v: 2, look: null, zone: 0, x: -7.2, z: 9.4, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    v: 2, story: 2, look: null, zone: 0, x: -7.2, z: 9.4, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     bag: Array(POCKETS + PACK).fill(null),
-    gear: { weapon: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
+    gear: { weapon: null, gun: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
     truck: [make("bat"), make("bandage", 3), make("water", 2), ...Array(STORE - 3).fill(null)],
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("tape", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
-    built: [], taken: {}, dead: [], trips: 0, wave: 0, won: false,
+    built: [], taken: {}, dead: [], trips: 0, wave: 0, raid: null, hordes: 0, won: false,
     count: {}, base: {}, step: 0, sound: { music: 0.7, sfx: 0.9 },
   };
 }
 // Returns how many did not fit.
-export function put(list, limit, k, n = 1, w) {
+export function put(list, limit, k, n = 1, w, m2) {
   const m = max(k);
   if (m > 1)
     for (let i = 0; i < limit && n; i++) {
@@ -34,6 +34,7 @@ export function put(list, limit, k, n = 1, w) {
     const add = Math.min(n, m);
     list[i] = make(k, add);
     if (w !== undefined) list[i].w = w;
+    if (m2) list[i].m = m2;
     n -= add;
   }
   return n;
@@ -82,7 +83,7 @@ export function tidy(list, limit) {
   const order = Object.keys(ITEMS), old = list.slice(0, limit).filter(Boolean);
   old.sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k));
   for (let i = 0; i < limit; i++) list[i] = null;
-  for (const o of old) put(list, limit, o.k, o.n, o.w);
+  for (const o of old) put(list, limit, o.k, o.n, o.w, o.m);
 }
 // Moves everything that fits. True when the source is empty afterwards.
 export function pour(from, fromLimit, to, toLimit, keep) {
@@ -90,7 +91,7 @@ export function pour(from, fromLimit, to, toLimit, keep) {
   for (let i = 0; i < fromLimit; i++) {
     const o = from[i];
     if (!o || keep?.(o)) continue;
-    const rest = put(to, toLimit, o.k, o.n, o.w);
+    const rest = put(to, toLimit, o.k, o.n, o.w, o.m);
     from[i] = rest ? { ...o, n: rest } : null;
     if (rest) clean = false;
   }
@@ -159,7 +160,7 @@ export function advance(s) {
 
 export function afterDeath(s) {
   for (const list of [s.bag]) list.forEach((o, i) => {
-    if (!o || o.k === "chip" || ITEMS[o.k].slot) return;
+    if (!o || o.k === "chip" || ITEMS[o.k].slot || ITEMS[o.k].keep) return;
     o.n = Math.floor(o.n / 2);
     if (!o.n) list[i] = null;
   });
@@ -167,6 +168,78 @@ export function afterDeath(s) {
   s.food = Math.max(s.food, 45);
   s.water = Math.max(s.water, 45);
   s.wave = 0;
+  s.raid = null;
+}
+
+// The furnace: a line of batches, only the first one is hot.
+export const LINE = 6;
+export const built = (s, t) => s.built.find((b) => b.t === t) || null;
+export function smelt(s, k) {
+  const f = built(s, "furnace"), r = RECIPES[k];
+  if (!f || r?.at !== "furnace") return false;
+  f.line ??= [];
+  if (f.line.length >= LINE || !canMake(s, k)) return false;
+  for (const [i, n] of Object.entries(r.cost)) take(s, i, n);
+  f.line.push({ k, n: r.n || 1, left: r.sec });
+  return true;
+}
+// Returns true at the moment a batch is done.
+export function heat(s, dt) {
+  const b = built(s, "furnace")?.line?.find((o) => o.left > 0);
+  if (!b) return false;
+  b.left = Math.max(0, b.left - dt);
+  return !b.left;
+}
+export const readyOf = (s) => built(s, "furnace")?.line?.filter((o) => !o.left) || [];
+// Hands over finished castings, returns what was taken.
+export function unload(s) {
+  const f = built(s, "furnace"), got = {};
+  for (const b of readyOf(s)) {
+    const rest = give(s, b.k, b.n);
+    if (b.n > rest) got[b.k] = (got[b.k] || 0) + b.n - rest;
+    b.n = rest;
+  }
+  if (f?.line) f.line = f.line.filter((b) => b.n);
+  return got;
+}
+
+// Fortifications.
+export const isFort = (b) => !!b && FORT.includes(b.t);
+export const fortHp = (b) => GRADES[b.grade || 0].hp;
+export function upgrade(s, b) {
+  const next = GRADES[(b.grade || 0) + 1];
+  if (!next || missing(s, next.cost).length) return false;
+  for (const [k, n] of Object.entries(next.cost)) take(s, k, n);
+  b.grade = (b.grade || 0) + 1;
+  b.hp = next.hp;
+  return true;
+}
+export function repair(s, b) {
+  const { fix } = GRADES[b.grade || 0];
+  if (b.hp >= fortHp(b) || missing(s, fix).length) return false;
+  for (const [k, n] of Object.entries(fix)) take(s, k, n);
+  b.hp = fortHp(b);
+  return true;
+}
+// Loads the magazine from the bag. Returns how many rounds went in.
+export function reload(s) {
+  const g = s.gear.gun, it = ITEMS[g?.k];
+  if (!it) return 0;
+  const n = Math.min(it.mag - (g.m || 0), sumOf(s.bag, it.ammo));
+  if (n > 0) { take({ ...s, zone: 9 }, it.ammo, n); g.m = (g.m || 0) + n; }
+  return Math.max(0, n);
+}
+// Saves from before the furnace: their step numbers point into the old story.
+function retell(s) {
+  if (s.story === 2) return s;
+  s.story = 2;
+  s.raid = null;
+  s.wave = 0;
+  if (s.step >= 21) { s.step = 23; s.won = false; s.base = {}; }
+  else if (s.step === 20) s.step = 22;
+  for (const b of s.built) if (isFort(b)) { b.grade = 0; b.hp = GRADES[0].hp; }
+  for (const task of STEPS[s.step]?.tasks || []) if (task.fresh && s.base[task.key] === undefined) s.base[task.key] = s.count[task.key] || 0;
+  return s;
 }
 
 // The first edition kept totals in inv. Its loot moves into the home box.
@@ -188,7 +261,7 @@ export function restore(raw, oldRaw) {
     const s = JSON.parse(raw);
     if (s?.v === 2 && Array.isArray(s.bag)) {
       const base = fresh();
-      return { ...base, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } };
+      return retell({ ...base, story: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } });
     }
   } catch { /* A damaged save starts a new game. */ }
   try {

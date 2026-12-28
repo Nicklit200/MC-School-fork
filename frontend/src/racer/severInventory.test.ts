@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
-import { BUILDS, ITEMS, NODES, RECIPES, STEPS } from '../../sever/data.js'
+import { BUILDS, FROM, GRADES, ITEMS, NODES, RECIPES, STEPS } from '../../sever/data.js'
 
 describe('Sever inventory', () => {
   it('keeps the pack closed until a backpack is worn', () => {
@@ -67,6 +67,59 @@ describe('Sever inventory', () => {
     expect(inv.sumOf(s.bag, 'chip')).toBe(2)
     expect(inv.findTool(s, 'axe')).toBeTruthy()
     expect(inv.sumOf(s.bag, 'log')).toBeLessThan(10)
+  })
+
+  it('makes every item reachable from raw things found in the world', () => {
+    const have = new Set(Object.keys(FROM).filter(k => !RECIPES[k]))
+    for (const k of ['truck', 'rag', 'bat']) if (ITEMS[k]) have.add(k)
+    for (let i = 0; i < 12; i++)
+      for (const [k, r] of Object.entries(RECIPES) as [string, { cost: object }][])
+        if (Object.keys(r.cost).every(c => have.has(c))) have.add(k)
+    for (const k of Object.keys(RECIPES)) expect(have.has(k), k).toBe(true)
+    for (const b of Object.values(BUILDS) as { cost: object }[]) for (const k of Object.keys(b.cost)) expect(have.has(k), k).toBe(true)
+  })
+
+  it('melts batches one after another and hands them over once', () => {
+    const s = inv.fresh()
+    expect(inv.smelt(s, 'ingot')).toBe(false)
+    s.built.push({ t: 'furnace', line: [] })
+    inv.give(s, 'iron', 4)
+    inv.give(s, 'log', 2)
+    expect([inv.smelt(s, 'ingot'), inv.smelt(s, 'ingot'), inv.smelt(s, 'ingot')]).toEqual([true, true, false])
+    expect(inv.heat(s, 7.9)).toBe(false)
+    expect(inv.heat(s, 0.2)).toBe(true)
+    expect(inv.unload(s)).toEqual({ ingot: 1 })
+    expect(inv.unload(s)).toEqual({})
+    expect(s.built[0].line).toHaveLength(1)
+  })
+
+  it('upgrades and repairs walls only for the full price', () => {
+    const s = inv.fresh(), wall = { t: 'loop', grade: 0, hp: 10 }
+    expect(inv.upgrade(s, wall)).toBe(false)
+    expect(inv.repair(s, wall)).toBe(false)
+    inv.give(s, 'log', 1)
+    expect(inv.repair(s, wall)).toBe(true)
+    expect(wall.hp).toBe(GRADES[0].hp)
+    inv.give(s, 'stone', 4)
+    expect(inv.upgrade(s, wall)).toBe(true)
+    expect([wall.grade, wall.hp, inv.count(s, 'stone')]).toEqual([1, GRADES[1].hp, 0])
+  })
+
+  it('loads the gun from the bag and never invents rounds', () => {
+    const s = inv.fresh()
+    expect(inv.reload(s)).toBe(0)
+    s.gear.gun = inv.make('pistol')
+    inv.give(s, 'ammo', 5)
+    expect([inv.reload(s), s.gear.gun.m, inv.sumOf(s.bag, 'ammo'), inv.reload(s)]).toEqual([5, 5, 0, 0])
+  })
+
+  it('carries a save from before the furnace into the new story', () => {
+    const old = { v: 2, look: {}, step: 8, xp: 420, count: {}, base: {}, bag: inv.fresh().bag, gear: { weapon: { k: 'bat', n: 1, w: 20 } }, built: [{ t: 'wall', x: 1, z: 1, rot: 0, hp: 5 }] }
+    const s = inv.restore(JSON.stringify(old), null)
+    expect([s.step, s.xp, s.gear.weapon.k, s.gear.gun, s.built[0].hp]).toEqual([8, 420, 'bat', null, GRADES[0].hp])
+    const late = inv.restore(JSON.stringify({ ...old, step: 23, won: true }), null)
+    expect(STEPS[late.step].tasks[0].key).toBe('get:coal')
+    expect(inv.restore(JSON.stringify(s), null).step).toBe(8)
   })
 
   it('moves loot from a first edition save and survives damaged data', () => {
