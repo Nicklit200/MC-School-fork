@@ -712,3 +712,11 @@ body > .board-toolbar__color-popover.board-toolbar__color-popover--light[role='d
     left:0; transform:none; flex-wrap:wrap; max-width:calc(100vw - 24px);
   }
 }
+
+/* ---- Service for independent teachers: the tools of "All" stand in the middle of the
+   screen, one row lower when the board tabs reach that far (see useCentredTools). ---- */
+@media (min-width:1100px) {
+  .online-class-room--original-v3.online-class-room--light .student-workspaces[data-tools-centre] .student-workspaces__tools.whiteboard--original-v3.school-islands-board { justify-content:center; padding-left:0; }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces[data-tools-centre='below'] .student-workspaces__tools.whiteboard--original-v3.school-islands-board { top:calc(var(--classroom-header-height,64px) + 2px); z-index:9; }
+  .online-class-room--original-v3.online-class-room--light .student-workspaces--overview.student-workspaces--drawing[data-tools-centre='below'] { padding-top:calc(var(--classroom-header-height,64px) + 64px); }
+}

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BoardToolbar } from './BoardToolbar';
 import { DEFAULT_TOOL_SETTINGS, type ToolSettings } from './boardTools';
 import type { InputMode } from './inputPolicy';
@@ -64,12 +64,37 @@ export function OverviewDrawingProvider({ enabled, children }: { enabled: boolea
 /** The tool island above the pupils' boards. */
 function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
 
-export function OverviewToolbar() {
+/**
+ * Keeps the island in the middle of the screen: in the top row while it clears the board
+ * tabs, otherwise in the row below them (long names, several pupils, a narrower window).
+ */
+function useCentredTools(enabled: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const tools = ref.current, root = tools?.parentElement;
+    const island = tools?.querySelector<HTMLElement>('.board-toolbar__island');
+    const tabs = tools?.closest('.online-class-room')?.querySelector<HTMLElement>('.online-class-room__board-controls');
+    if (!enabled || !tools || !root || !island) return undefined;
+    const place = () => {
+      const row = tools.getBoundingClientRect();
+      const right = row.left + (row.width + island.getBoundingClientRect().width) / 2;
+      root.dataset.toolsCentre = tabs && right + 12 > tabs.getBoundingClientRect().left ? 'below' : 'top';
+    };
+    place();
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(place);
+    [tools, island, tabs].forEach(element => { if (element) observer?.observe(element); });
+    return () => { observer?.disconnect(); delete root.dataset.toolsCentre; };
+  }, [enabled]);
+  return ref;
+}
+
+export function OverviewToolbar({ centred = false }: { centred?: boolean }) {
   const uk = useIsUkrainian();
   const drawing = useOverviewDrawing();
+  const ref = useCentredTools(centred && Boolean(drawing));
   if (!drawing) return null;
   const history = drawing.current;
-  return <div className="student-workspaces__tools whiteboard school-islands-board whiteboard--original-v3 whiteboard--light">
+  return <div ref={ref} className="student-workspaces__tools whiteboard school-islands-board whiteboard--original-v3 whiteboard--light">
     <BoardToolbar
       settingsStay
       tool={drawing.tool}

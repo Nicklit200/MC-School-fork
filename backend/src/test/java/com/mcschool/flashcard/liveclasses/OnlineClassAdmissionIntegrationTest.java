@@ -389,6 +389,23 @@ class OnlineClassAdmissionIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void everyTeacherOfTheServiceForIndependentTeachersMayAskForAScreen() {
+        onlineClass.setWaitingRoomEnabled(false);
+        classRepository.save(onlineClass);
+        admissionService.knock(studentPrincipal, onlineClass.getId());
+        Object target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(hostControlService);
+        org.springframework.test.util.ReflectionTestUtils.setField(target, "productMode", "STUNDO");
+        try {
+            hostControlService.requestScreenShare(teacherPrincipal, onlineClass.getId(), student.getId());
+        } finally {
+            org.springframework.test.util.ReflectionTestUtils.setField(target, "productMode", "SCHOOL");
+        }
+        org.mockito.Mockito.verify(mediaProvider).updatePublishPermissions(onlineClass.getRoomName(),
+                ParticipantIdentity.of(student.getId(), "tab-1"),
+                new com.mcschool.flashcard.liveclasses.provider.MediaGrant(true, true, true, true, true));
+    }
+
+    @Test
     void askingForAScreenLetsOnlyThatConnectionShareAndTellsThePupil() {
         allowScreenRequests(java.util.Set.of(teacher.getId()));
         onlineClass.setWaitingRoomEnabled(false);
