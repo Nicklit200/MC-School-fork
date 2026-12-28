@@ -17,11 +17,9 @@ async function start() {
     status.textContent = 'Игра недоступна для этого аккаунта.'
     return
   }
-  const { save } = await import('./game.js')
-  document.getElementById('leave').onclick = () => {
-    save()
-    leave()
-  }
+  const { onLeave, ready } = await import('./game.js')
+  await ready
+  onLeave(leave)
   boot.remove()
   window.focus()
 }

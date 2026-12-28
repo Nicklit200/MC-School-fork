@@ -1,0 +1,200 @@
+// Pure state logic without the DOM or WebGL, so unit tests can cover it.
+import { ITEMS, STEPS, RECIPES, BUILDS } from "./data.js";
+export const POCKETS = 10;
+export const PACK = 15;
+export const STORE = 15;
+export const slotCount = (s) => POCKETS + (s.gear.back ? PACK : 0);
+const max = (k) => ITEMS[k].max || 1;
+export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : { k, n });
+
+export function fresh() {
+  return {
+    v: 2, look: null, zone: 0, x: -7.2, z: 9.4, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    bag: Array(POCKETS + PACK).fill(null),
+    gear: { weapon: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
+    truck: [make("bat"), make("bandage", 3), make("water", 2), ...Array(STORE - 3).fill(null)],
+    chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("tape", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
+    built: [], taken: {}, dead: [], trips: 0, wave: 0, won: false,
+    count: {}, base: {}, step: 0, sound: { music: 0.7, sfx: 0.9 },
+  };
+}
+// Returns how many did not fit.
+export function put(list, limit, k, n = 1, w) {
+  const m = max(k);
+  if (m > 1)
+    for (let i = 0; i < limit && n; i++) {
+      const o = list[i];
+      if (o?.k !== k || o.n >= m) continue;
+      const add = Math.min(n, m - o.n);
+      o.n += add;
+      n -= add;
+    }
+  for (let i = 0; i < limit && n; i++) {
+    if (list[i]) continue;
+    const add = Math.min(n, m);
+    list[i] = make(k, add);
+    if (w !== undefined) list[i].w = w;
+    n -= add;
+  }
+  return n;
+}
+export const give = (s, k, n = 1, w) => put(s.bag, slotCount(s), k, n, w);
+export const sumOf = (list, k) => list.reduce((a, o) => a + (o?.k === k ? o.n : 0), 0);
+// At home, crafting also reaches into the boxes.
+export function stores(s) {
+  return s.zone ? [s.bag] : [s.bag, s.chest, ...s.built.filter((o) => o.store).map((o) => o.store)];
+}
+export const count = (s, k) => stores(s).reduce((a, l) => a + sumOf(l, k), 0);
+export function take(s, k, n) {
+  if (count(s, k) < n) return false;
+  for (const list of stores(s))
+    for (let i = list.length - 1; i >= 0 && n; i--) {
+      if (list[i]?.k !== k) continue;
+      const cut = Math.min(n, list[i].n);
+      list[i].n -= cut;
+      n -= cut;
+      if (!list[i].n) list[i] = null;
+    }
+  return true;
+}
+export const missing = (s, cost) => Object.entries(cost).filter(([k, n]) => count(s, k) < n).map(([k, n]) => [k, n - count(s, k)]);
+export function shift(from, i, to, j) {
+  const a = from[i], b = to[j];
+  if (!a || (from === to && i === j)) return false;
+  if (b && b.k === a.k && max(a.k) > 1) {
+    const add = Math.min(a.n, max(a.k) - b.n);
+    if (!add) return false;
+    b.n += add;
+    a.n -= add;
+    if (!a.n) from[i] = null;
+  } else [from[i], to[j]] = [b || null, a];
+  return true;
+}
+export function split(list, limit, i) {
+  const at = list.findIndex((o, j) => !o && j < limit);
+  if (!list[i] || list[i].n < 2 || at < 0) return false;
+  const n = Math.floor(list[i].n / 2);
+  list[i].n -= n;
+  list[at] = make(list[i].k, n);
+  return true;
+}
+export function tidy(list, limit) {
+  const order = Object.keys(ITEMS), old = list.slice(0, limit).filter(Boolean);
+  old.sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k));
+  for (let i = 0; i < limit; i++) list[i] = null;
+  for (const o of old) put(list, limit, o.k, o.n, o.w);
+}
+// Moves everything that fits. True when the source is empty afterwards.
+export function pour(from, fromLimit, to, toLimit, keep) {
+  let clean = true;
+  for (let i = 0; i < fromLimit; i++) {
+    const o = from[i];
+    if (!o || keep?.(o)) continue;
+    const rest = put(to, toLimit, o.k, o.n, o.w);
+    from[i] = rest ? { ...o, n: rest } : null;
+    if (rest) clean = false;
+  }
+  return clean;
+}
+export const slotOf = (k) => ITEMS[k].slot || (ITEMS[k].quick ? "quick" : null);
+export function equip(s, list, i) {
+  const o = list[i], slot = o && slotOf(o.k);
+  if (!slot) return false;
+  const old = s.gear[slot];
+  if (slot === "quick" && old?.k === o.k) {
+    const add = Math.min(o.n, max(o.k) - old.n);
+    old.n += add;
+    o.n -= add;
+    if (!o.n) list[i] = null;
+    return add > 0;
+  }
+  s.gear[slot] = o;
+  list[i] = old || null;
+  return true;
+}
+export function unequip(s, slot, list = s.bag, j) {
+  const o = s.gear[slot];
+  if (!o) return false;
+  if (slot === "back" && s.bag.slice(POCKETS).some(Boolean)) return false;
+  const limit = list !== s.bag ? list.length : slot === "back" ? POCKETS : slotCount(s);
+  const at = j !== undefined && j < limit && !list[j] ? j : list.findIndex((v, i) => !v && i < limit);
+  if (at < 0) return false;
+  list[at] = o;
+  s.gear[slot] = null;
+  return true;
+}
+export const defence = (s) => Object.values(s.gear).reduce((a, o) => a + (ITEMS[o?.k]?.def || 0), 0);
+export const level = (s) => {
+  let l = 1, need = 80, xp = s.xp;
+  while (xp >= need) { xp -= need; l++; need += 35; }
+  return { l, xp, need };
+};
+export const maxHp = (s) => 95 + 5 * level(s).l;
+export function findTool(s, k) {
+  if (s.gear.weapon?.k === k) return s.gear.weapon;
+  return s.bag.slice(0, slotCount(s)).find((o) => o?.k === k) || null;
+}
+// Uses the tool once and removes it when it breaks. Returns true on a break.
+export function wearOut(s, item) {
+  if (!item || --item.w > 0) return false;
+  if (s.gear.weapon === item) s.gear.weapon = null;
+  else s.bag[s.bag.indexOf(item)] = null;
+  return true;
+}
+
+// Campaign.
+export const progress = (s, task) => Math.min(task.n, (s.count[task.key] || 0) - (task.fresh ? s.base[task.key] || 0 : 0));
+export const current = (s) => STEPS[s.step] || null;
+export function note(s, key, n = 1) {
+  s.count[key] = (s.count[key] || 0) + n;
+}
+export function advance(s) {
+  const step = current(s);
+  if (!step || step.tasks.some((task) => progress(s, task) < task.n)) return false;
+  s.step++;
+  s.base = {};
+  for (const task of current(s)?.tasks || []) if (task.fresh) s.base[task.key] = s.count[task.key] || 0;
+  return true;
+}
+
+export function afterDeath(s) {
+  for (const list of [s.bag]) list.forEach((o, i) => {
+    if (!o || o.k === "chip" || ITEMS[o.k].slot) return;
+    o.n = Math.floor(o.n / 2);
+    if (!o.n) list[i] = null;
+  });
+  s.hp = Math.round(maxHp(s) * 0.7);
+  s.food = Math.max(s.food, 45);
+  s.water = Math.max(s.water, 45);
+  s.wave = 0;
+}
+
+// The first edition kept totals in inv. Its loot moves into the home box.
+export function migrate(old) {
+  const s = fresh(), names = { tree: "log", stone: "stone", berry: "berry", scrap: "iron", cache: "chip", med: "med", axe: "axe", pick: "pick", spear: "spear", armor: "vest" };
+  s.xp = old.xp || 0;
+  s.kills = old.kills || 0;
+  s.hp = maxHp(s);
+  const refund = { bench: { log: 6, stone: 4 }, radio: { iron: 8, chip: 3, log: 5 }, wall: { log: 3 }, floor: { log: 2 } };
+  const drop = (k, n) => {
+    while ((n = put(s.chest, s.chest.length, k, n))) s.chest.push(null, null, null, null, null);
+  };
+  for (const [k, n] of Object.entries(old.inv || {})) if (names[k] && n > 0) drop(names[k], n);
+  for (const o of old.built || []) for (const [k, n] of Object.entries(refund[o.t] || {})) drop(k, n);
+  return s;
+}
+export function restore(raw, oldRaw) {
+  try {
+    const s = JSON.parse(raw);
+    if (s?.v === 2 && Array.isArray(s.bag)) {
+      const base = fresh();
+      return { ...base, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } };
+    }
+  } catch { /* A damaged save starts a new game. */ }
+  try {
+    const old = JSON.parse(oldRaw);
+    if (old?.inv) return migrate(old);
+  } catch { /* Same here. */ }
+  return fresh();
+}
+export const canMake = (s, k) => !missing(s, (RECIPES[k] || BUILDS[k]).cost).length;

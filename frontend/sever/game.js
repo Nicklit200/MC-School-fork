@@ -1,1799 +1,1265 @@
 import * as T from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import {
-  upgrade,
-  chapters,
-  enemies,
-  syncSlots,
-  damage,
-  hits,
-  tools,
-  durability,
-  recipes,
-  yields,
-} from "./survival.js";
+import { ITEMS, RECIPES, BUILDS, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET } from "./data.js";
+import { restore, fresh, give, count, take, missing, defence, level, maxHp, findTool, wearOut, progress, current, note, advance, afterDeath, slotCount, pour, make } from "./inventory.js";
+import { survivor, infected, beast, pose, item, dispose, textures } from "./models.js";
+import { createWorld, lootFor, EDGE } from "./world.js";
 import { createPanel } from "./panel.js";
-const $ = (id) => document.getElementById(id),
-  R = new T.WebGLRenderer({ antialias: true }),
-  scene = new T.Scene(),
-  cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
+import { glyph, MARKS } from "./icons.js";
+import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
+
+const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1";
+const YAW = 0.62, COS = Math.cos(YAW), SIN = Math.sin(YAW);
+let storage = true, s;
+try { s = restore(localStorage.getItem(KEY), localStorage.getItem(OLD)); } catch { storage = false; s = fresh(); }
+let wiped = false;
+export function save() {
+  if (wiped) return;
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { storage = false; }
+}
+setVolume(s.sound);
+
+// Renderer, camera and light.
+const R = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
 document.body.prepend(R.domElement);
 R.shadowMap.enabled = true;
 R.shadowMap.type = T.PCFSoftShadowMap;
-const sun = new T.DirectionalLight(0xffdfae, 2.48);
-sun.position.set(-14, 21, 10);
+R.toneMapping = T.ACESFilmicToneMapping;
+R.toneMappingExposure = 1.05;
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 1, 90), sun = new T.DirectionalLight(0xffffff, 3), sky = new T.HemisphereLight(0xffffff, 0x888888, 1);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, {
-  left: -32,
-  right: 32,
-  top: 32,
-  bottom: -32,
-  far: 85,
-});
-sun.shadow.normalBias = 0.025;
-scene.add(sun, new T.HemisphereLight(0xe0edff, 0x938577, 1.42));
-let scale;
+Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 70 });
+sun.shadow.normalBias = 0.035;
+sun.shadow.bias = -0.0006;
+scene.add(sun, sun.target, sky);
+scene.fog = new T.Fog(0, 20, 40);
+let ratio = Math.min(1.75, devicePixelRatio || 1);
 function resize() {
-  let w = innerWidth,
-    h = innerHeight;
-  scale = Math.max(w / 32, h / 20, Math.min(w / 14, h / 12));
-  Object.assign(cam, {
-    left: -w / scale / 2,
-    right: w / scale / 2,
-    top: h / scale / 2,
-    bottom: -h / scale / 2,
-  });
+  cam.aspect = innerWidth / innerHeight;
   cam.updateProjectionMatrix();
-  R.setPixelRatio(Math.min(1.7, devicePixelRatio));
-  R.setSize(w, h);
+  R.setPixelRatio(ratio);
+  R.setSize(innerWidth, innerHeight);
 }
+window.addEventListener("resize", resize);
 resize();
-window.onresize = resize;
-let seed = 17;
-function rand() {
-  seed = (seed * 16807) % 2147483647;
-  return seed / 2147483647;
+
+// Icons and portraits are rendered from the same models as the world.
+const studio = new T.Scene(), studioCam = new T.PerspectiveCamera(24, 1, 0.1, 30), key = new T.DirectionalLight(0xfff0dc, 3.4), rimLight = new T.DirectionalLight(0x7fd6cc, 2.2);
+key.position.set(-3, 4, 5);
+rimLight.position.set(4, 2, -4);
+studio.add(key, rimLight, new T.HemisphereLight(0xdfe8f5, 0x6b6257, 1.7));
+function shoot(object, canvas, w, h, frame) {
+  studio.add(object);
+  studioCam.aspect = w / h;
+  frame();
+  studioCam.updateProjectionMatrix();
+  const old = R.getPixelRatio(), H = innerHeight;
+  // Large requests shrink to what the drawing buffer can hold.
+  const k = Math.min(1, innerWidth * old / w, H * old / h), pw = Math.floor(w * k), ph = Math.floor(h * k);
+  R.setViewport(0, 0, pw / old, ph / old);
+  R.setScissor(0, 0, pw / old, ph / old);
+  R.setScissorTest(true);
+  R.setClearColor(0, 0);
+  R.shadowMap.autoUpdate = false;
+  R.clear();
+  R.render(studio, studioCam);
+  R.shadowMap.autoUpdate = true;
+  canvas.width = pw;
+  canvas.height = ph;
+  canvas.getContext("2d").drawImage(R.domElement, 0, R.domElement.height - ph, pw, ph, 0, 0, pw, ph);
+  R.setScissorTest(false);
+  R.setViewport(0, 0, innerWidth, innerHeight);
+  studio.remove(object);
 }
-const group = (parent, x = 0, y = 0, z = 0) => {
-  let g = new T.Group();
-  parent.add(g);
-  g.position.set(x, y, z);
-  return g;
-};
-const boxG = new T.BoxGeometry().toNonIndexed(),
-  rockG = new T.DodecahedronGeometry(0.5, 1),
-  coneG = new T.ConeGeometry(0.5, 1, 8).toNonIndexed(),
-  mats = {},
-  mat = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true });
-function shape(g, c, x, y, z, w, h, d, geo = boxG) {
-  let o = new T.Mesh(
-    geo,
-    (mats[c] ??= new T.MeshStandardMaterial({ color: c, flatShading: true })),
-  );
-  o.position.set(x, y, z);
-  o.scale.set(w, h, d);
-  o.castShadow = o.receiveShadow = true;
-  g.add(o);
-  return o;
+const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, water: 0.3, fiber: 0.15, nails: 0, box: 0 };
+function icon(k) {
+  if (iconCache[k]) return iconCache[k];
+  const holder = new T.Group(), m = item(k).mesh(holder);
+  if (k === "bat" || k === "machete") m.rotation.set(0, 0.9, 0);
+  holder.rotation.set(0.42, ["box", "cloth"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
+  if (["hide", "jacket", "jeans"].includes(k)) holder.rotation.x = 0.1;
+  if (["meat", "roast"].includes(k)) holder.rotation.x = 0.95;
+  const bounds = new T.Box3().setFromObject(holder, true), size = bounds.getSize(new T.Vector3()), mid = bounds.getCenter(new T.Vector3()), c = document.createElement("canvas");
+  shoot(holder, c, 160, 160, () => {
+    studioCam.position.set(mid.x, mid.y, mid.z + size.z / 2 + (Math.max(size.x, size.y) * 0.56) / Math.tan(0.21));
+    studioCam.lookAt(mid);
+  });
+  dispose(holder);
+  return (iconCache[k] = c.toDataURL());
+}
+let figure = null;
+function setFigure(host, look) {
+  if (figure) dispose(figure.rig.g);
+  figure = null;
+  if (!host) return;
+  const rig = survivor(look ? { look, gear: { ...s.gear, back: null, head: null } } : s), k = !look && s.gear.weapon?.k, canvas = document.createElement("canvas");
+  if (k) { const w = item(k).mesh(rig.hold); w.rotation.x = Math.PI / 2; }
+  host.append(canvas);
+  figure = { rig, canvas, host, spin: !!look, t: 0 };
+}
+function drawFigure(dt) {
+  const f = figure, b = f.host.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+  if (b.width < 20 || b.height < 20) return;
+  f.t += dt;
+  pose(f.rig, { idle: f.t });
+  if (s.gear.weapon && !f.spin) { f.rig.arms[1].up.rotation.x = 0.1; f.rig.arms[1].low.rotation.x = -0.9; }
+  f.rig.g.rotation.y = 0.25 + Math.sin(f.t * 0.5) * (f.spin ? 0.9 : 0.35);
+  shoot(f.rig.g, f.canvas, b.width * d, b.height * d, () => { studioCam.position.set(0, 1.25, 5.3); studioCam.lookAt(0, 0.93, 0); });
 }
 
-const loader = new T.TextureLoader();
-function tex(src) {
-  let m = loader.load(src);
-  m.colorSpace = T.SRGBColorSpace;
-  m.anisotropy = 4;
+let hero, world, foes = [], corpses = [], held, clock = 0, paused = false, placing = null, joy = { x: 0, z: 0 }, facing = 2.4, sneaking = false, crouch = 0, auto = false, hitting = false, using = false;
+let swing = 0, swingLen = 0.6, struck = true, swingAt = null, job = null, way = null, cd = 0, stepAt = 0, phase = 0, shake = 0, hurt = 0, combat = 0, atEdge = false, regen = 0, talk = 0, drain = 0;
+const dist = (a, b = s) => Math.hypot(a.x - b.x, a.z - b.z), inv = () => slotCount(s);
+
+function dressHero() {
+  const old = hero;
+  hero = survivor(s);
+  scene.add(hero.g);
+  if (old) { scene.remove(old.g); dispose(old.g); }
+  held = null;
+  hold(s.gear.weapon?.k);
+}
+function hold(k = null) {
+  if (held?.k === k) return;
+  if (held?.m) { hero.hold.remove(held.m); dispose(held.m); }
+  held = { k, m: k ? item(k).mesh(hero.hold) : null };
+  if (held.m) held.m.rotation.x = Math.PI / 2 - 0.25;
+}
+let outfit = "";
+function changed(force) {
+  const now = JSON.stringify([s.look, s.gear.head?.k, s.gear.body?.k, s.gear.legs?.k, s.gear.feet?.k, !!s.gear.back]);
+  if (force || now !== outfit) { outfit = now; dressHero(); }
+  if (swing <= 0) hold(s.gear.weapon?.k);
+  s.hp = Math.min(s.hp, maxHp(s));
+  hudAt = 0;
+  quests();
+  save();
+}
+
+// Small debris: chips, stone dust, leaves, blood.
+const bits = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ roughness: 0.9 }), 110), bitData = [], bm = new T.Matrix4(), bq = new T.Quaternion(), be = new T.Euler(), bc = new T.Color();
+bits.frustumCulled = false;
+bits.count = 0;
+bits.setColorAt(0, bc);
+scene.add(bits);
+function burst(x, y, z, colors, n = 8, power = 1, size = 0.09) {
+  for (let i = 0; i < n; i++) {
+    if (bitData.length > 105) bitData.shift();
+    const a = Math.random() * 7, v = (0.6 + Math.random() * 1.6) * power;
+    bitData.push({ x, y, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 1.2 + Math.random() * 2.4 * power, r: a, c: colors[i % colors.length], s: size * (0.5 + Math.random()), t: 0.9 + Math.random() * 0.7 });
+  }
+}
+function moveBits(dt) {
+  for (let i = bitData.length - 1; i >= 0; i--) {
+    const b = bitData[i];
+    b.t -= dt;
+    if (b.t <= 0) { bitData.splice(i, 1); continue; }
+    b.vy -= 9 * dt;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    if (b.y < 0.03) { b.y = 0.03; b.vx *= 0.7; b.vz *= 0.7; b.vy = Math.abs(b.vy) * 0.25; }
+  }
+  bits.count = bitData.length;
+  bitData.forEach((b, i) => {
+    const k = b.s * Math.min(1, b.t * 3);
+    bits.setMatrixAt(i, bm.compose(new T.Vector3(b.x, b.y, b.z), bq.setFromEuler(be.set(b.r + b.t * 5, b.r, b.t * 4)), new T.Vector3(k, k * 0.7, k)));
+    bits.setColorAt(i, bc.setHex(b.c));
+  });
+  bits.instanceMatrix.needsUpdate = true;
+  bits.instanceColor.needsUpdate = true;
+}
+function sprite(stops) {
+  const c = document.createElement("canvas"), x = c.getContext("2d");
+  c.width = c.height = 64;
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  stops.forEach(([p, v]) => g.addColorStop(p, v));
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  return new T.CanvasTexture(c);
+}
+const flameTex = sprite([[0, "#fff6c8"], [0.25, "#ffb545cc"], [0.6, "#ff5a1440"], [1, "#ff400000"]]), stain = sprite([[0, "#3d0606d0"], [0.6, "#320505a0"], [1, "#32050500"]]), blob = sprite([[0, "#000000a0"], [1, "#00000000"]]);
+const flames = [], fireLight = new T.PointLight(0xff8a3a, 0, 9, 1.6);
+scene.add(fireLight);
+for (let i = 0; i < 12; i++) {
+  const f = new T.Sprite(new T.SpriteMaterial({ map: flameTex, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+  flames.push(f);
+  scene.add(f);
+}
+// Ground marks: ring around the target, facing arrow, enemy ring.
+const flat = (geo, color, opacity) => {
+  const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false, toneMapped: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.renderOrder = 2;
+  m.visible = false;
+  scene.add(m);
   return m;
-}
-const soil = tex(new URL("./soil.webp", import.meta.url).href),
-  atlas = tex(new URL("./atlas.webp", import.meta.url).href),
-  spruce = tex(new URL("./branch.webp", import.meta.url).href);
-soil.wrapS = soil.wrapT = T.MirroredRepeatWrapping;
-soil.repeat.set(10, 10);
-const cloth = new T.MeshStandardMaterial({
-  map: atlas,
-  vertexColors: true,
-  bumpMap: atlas,
-  bumpScale: 0.026,
-  roughness: 0.93,
-});
-const leaf = new T.MeshStandardMaterial({
-  map: spruce,
-  vertexColors: true,
-  side: T.DoubleSide,
-  alphaTest: 0.32,
-  roughness: 0.96,
-});
-const twig = new T.PlaneGeometry(1, 1, 2, 3)
-    .translate(0, 0.5, 0)
-    .toNonIndexed(),
-  logG = new T.CylinderGeometry(0.28, 0.5, 1, 10).toNonIndexed(),
-  roundG = new T.SphereGeometry(0.5, 12, 9).toNonIndexed();
-for (let i = 0; i < twig.attributes.position.count; i++) {
-  let p = twig.attributes.position;
-  p.setZ(i, 0.15 * Math.sin(p.getY(i) * 3.14) - 0.48 * p.getX(i) ** 2);
-}
-function bake(g) {
-  g.updateWorldMatrix(true, true);
-  let inv = g.matrixWorld.clone().invert(),
-    arr = [[], [], []];
-  g.traverse((o) => {
-    if (!o.isMesh) return;
-    let a = o.geometry
-        .clone()
-        .applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld)),
-      n = a.attributes.position.count,
-      co = new Float32Array(n * 3),
-      color = o.material.color.clone(),
-      c = color.getHex(),
-      index = 0;
-    let q =
-      o.geometry === logG
-        ? 0
-        : [0x727d80, 0xa0aaa4, 0x626e73, 0x858f91, 0x656361].includes(c)
-          ? 1
-          : [0x875032, 0xc68749, 0xae7143, 0x594434, 0x49392f].includes(c)
-            ? 2
-            : [0xd0a04d, 0x887044].includes(c)
-              ? 3
-              : -1;
-    if (o.geometry === twig) index = 2;
-    else if (q !== -1) {
-      index = 1;
-      color.setHex(
-        q === 3 ? 0xffdc9e : q === 1 ? 0xcad3dc : q === 2 ? 0xeed4b4 : 0xffffff,
-      );
-      let uv = a.attributes.uv;
-      for (let i = 0; i < n; i++)
-        uv.setXY(
-          i,
-          0.012 + (q % 2) * 0.5 + uv.getX(i) * 0.476,
-          0.012 + (q < 2 ? 0.5 : 0) + uv.getY(i) * 0.476,
-        );
-    }
-    for (let j = 0; j < n; j++) color.toArray(co, j * 3);
-    a.setAttribute("color", new T.BufferAttribute(co, 3));
-    arr[index].push(a);
-  });
-  g.clear();
-  arr.forEach((list, i) => {
-    if (!list.length) return;
-    let mesh = new T.Mesh(mergeGeometries(list), [mat, cloth, leaf][i]);
-    g.add(mesh);
-    mesh.castShadow = mesh.receiveShadow = true;
-  });
-  return g;
-}
-function person(bad) {
-  let g = group(scene),
-    body = group(g),
-    legs = [],
-    arms = [];
-  for (let i of [-1, 1]) {
-    let l = group(g, i * 0.14, 0.83);
-    legs.push(l);
-    shape(l, bad ? 0x483638 : 0x384343, 0, -0.2, 0, 0.265, 0.55, 0.31, roundG);
-    shape(l, 0x303935, 0, -0.52, 0, 0.225, 0.54, 0.265, roundG);
-    shape(l, 0x262524, 0, -0.69, 0.048, 0.25, 0.28, 0.435, roundG);
-    shape(l, 0x24231f, 0, -0.79, 0.05, 0.235, 0.072, 0.38);
-    shape(l, 0x565746, i * 0.108, -0.26, 0, 0.09, 0.19, 0.22);
-    let a = group(body, i * 0.327, 1.35);
-    arms.push(a);
-    shape(
-      a,
-      bad ? 0x713832 : 0xbc5c22,
-      0,
-      -0.145,
-      0,
-      0.245,
-      0.425,
-      0.29,
-      roundG,
-    );
-    shape(
-      a,
-      bad ? 0x869471 : 0x804222,
-      0,
-      -0.405,
-      0.058,
-      0.19,
-      0.355,
-      0.235,
-      roundG,
-    ).rotation.x = -0.35;
-    shape(
-      a,
-      bad ? 0x88936b : 0x292824,
-      0,
-      -0.57,
-      0.14,
-      0.175,
-      0.21,
-      0.21,
-      roundG,
-    );
-    if (bad) a.rotation.x = -1.35;
-  }
-
-  shape(
-    body,
-    bad ? 0x744141 : 0xbd622b,
-    0,
-    1.113,
-    0,
-    0.635,
-    0.86,
-    0.46,
-    roundG,
-  );
-  shape(body, 0x352c2a, 0, 0.873, 0, 0.57, 0.11, 0.44);
-  shape(
-    body,
-    bad ? 0x97ac7d : 0xcc9166,
-    0,
-    1.65,
-    0.02,
-    0.395,
-    0.49,
-    0.43,
-    roundG,
-  );
-  shape(body, 0x263336, 0, 1.575, 0.15, 0.34, 0.23, 0.22, roundG);
-  if (!bad) {
-    for (let i of [-1, 1]) {
-      shape(
-        body,
-        0x151a19,
-        i * 0.082,
-        1.697,
-        0.222,
-        0.049,
-        0.022,
-        0.037,
-        roundG,
-      );
-      shape(
-        body,
-        0x232c2e,
-        i * 0.21,
-        1.658,
-        0.008,
-        0.074,
-        0.164,
-        0.152,
-        roundG,
-      );
-    }
-    shape(body, 0x434a46, 0, 1.835, 0.185, 0.17, 0.097, 0.075);
-    shape(body, 0xf6c781, 0, 1.835, 0.23, 0.104, 0.058, 0.03);
-    shape(body, 0x2b3536, 0, 1.787, 0, 0.475, 0.335, 0.51, roundG);
-    shape(body, 0x424a43, 0, 1.745, 0.165, 0.45, 0.07, 0.37, roundG);
-    shape(body, 0x494e35, 0, 1.16, -0.25, 0.573, 0.72, 0.345, roundG);
-    shape(body, 0x646446, 0, 1.1, -0.401, 0.41, 0.32, 0.12);
-    shape(body, 0x333632, 0, 1.41, -0.321, 0.67, 0.193, 0.21, roundG);
-    for (let i of [-1, 1]) {
-      shape(body, 0x2b332d, i * 0.175, 1.21, 0.016, 0.072, 0.556, 0.47);
-      shape(body, 0x333528, i * 0.16, 1.14, -0.459, 0.049, 0.4, 0.045);
-      shape(body, 0xaca181, i * 0.16, 1.13, -0.49, 0.067, 0.067, 0.02);
-    }
-    shape(body, 0xd58432, 0, 1.42, 0, 0.526, 0.18, 0.51, roundG);
-  } else
-    for (let i of [-1, 1])
-      shape(body, 0xff582b, i * 0.1, 1.68, 0.22, 0.07, 0.055, 0.05);
-  return { g, body, legs, arms };
-}
-let hero = person(false),
-  world,
-  flame,
-  light = new T.PointLight(0xff8024, 8, 5);
-scene.add(light);
-const wood = 0x875032,
-  iron = 0x3b4949,
-  plank = 0xc68749;
-function model(g, t) {
-  let b = (...a) => shape(g, ...a);
-  if (t === "tree") {
-    b(wood, 0, 1.9, 0, 0.46, 3.8, 0.46, logG);
-    for (let i = 0; i < 5; i++) {
-      let top = b(0xacc5a4, 0, 3.62, 0, 0.54, 1.04, 0.7, twig);
-      top.rotation.order = "YXZ";
-      top.rotation.y = i * 1.257;
-      top.rotation.x = -0.44;
-    }
-    let total = g.parent === world ? 33 : 10;
-    for (let i = 0; i < total; i++) {
-      let u = i / total,
-        angle = i * 2.399 + Math.sin(i) * 0.32,
-        len = (1.74 - 1.09 * u) * (0.9 + 0.15 * Math.sin(i * 9)),
-        o = b(
-          [0x92b5a8, 0x819d89, 0xb4c6a9, 0x6d958d][i % 4],
-          0,
-          1.08 + u * 3.1,
-          0,
-          len * 0.96,
-          len,
-          len,
-          twig,
-        );
-      o.rotation.order = "YXZ";
-      o.rotation.y = angle;
-      o.rotation.x = -1.99 + u * 0.9 + 0.17 * Math.sin(i * 3.7);
-    }
-  }
-  if (t === "stone")
-    for (let i = 0; i < 4; i++)
-      b(
-        [0x727d80, 0xa0aaa4, 0x626e73, 0x858f91][i],
-        rand() - 0.5,
-        0.24,
-        rand() - 0.5,
-        1.2,
-        1.45 - i * 0.29,
-        1.16,
-        rockG,
-      ).rotation.y = i;
-  if (t === "berry") {
-    for (let i = 0; i < 20; i++) {
-      let o = b(0xb4bf70, 0, 0.13, 0, 0.77, 0.94, 0.71, twig);
-      o.rotation.order = "YXZ";
-      o.rotation.y = i * 2.4;
-      o.rotation.x = -0.65 - i * 0.048;
-    }
-    for (let i = 0; i < 7; i++) {
-      let x = rand() * 1.25 - 0.62,
-        z = rand() - 0.5;
-      b(0x567235, x, 0.22, z, 0.56, 0.58, 0.53, rockG);
-      b(0xdb3428, x, 0.67, z, 0.14, 0.13, 0.14, rockG);
-    }
-  }
-  if (t === "scrap") {
-    b(0x44484d, -0.07, 0.39, 0, 1.54, 1.12, 1.29, rockG).rotation.y = 0.42;
-    b(0x535658, -0.44, 0.23, -0.22, 0.84, 0.67, 0.81, rockG).rotation.z = 0.24;
-    b(0x333a3e, 0.52, 0.15, 0.26, 0.63, 0.46, 0.74, rockG).rotation.y = 0.61;
-    for (let i = 0; i < 6; i++) {
-      const x = -0.48 + i * 0.17;
-      const y = 0.66 + Math.sin(i * 0.68) * 0.22;
-      const z = 0.26 + Math.cos(i * 0.72) * 0.13;
-      b(
-        i % 2 ? 0xb96832 : 0x9c492c,
-        x,
-        y,
-        z,
-        0.3,
-        0.16,
-        0.28,
-        rockG,
-      ).rotation.y = i * 0.73;
-      if (i % 2)
-        b(0xcfb59b, x + 0.025, y + 0.06, z + 0.06, 0.11, 0.065, 0.1, rockG);
-    }
-  }
-  if (t === "cache") {
-    b(0xb03724, 0, 0.43, 0, 1.38, 0.86, 0.92);
-    for (let x of [-0.51, 0.51]) b(0x273335, x, 0.44, 0, 0.115, 0.9, 0.95);
-    b(0xf4ba50, 0, 0.5, 0.471, 0.28, 0.19, 0.04);
-    b(0x9ca698, 0, 0.88, 0, 1.41, 0.08, 0.96);
-    for (let x of [-0.51, 0.51]) b(0xde9b37, x, 0.77, 0.497, 0.13, 0.2, 0.075);
-  }
-  if (t === "tent") {
-    for (let side of [-1, 1]) {
-      for (let end of [-1, 1]) {
-        let rope = b(
-          0xb49968,
-          side * 1.53,
-          0.61,
-          end * 2.12,
-          0.025,
-          1.85,
-          0.025,
-        );
-        rope.rotation.z = side * 0.79;
-        rope.rotation.x = -end * 0.38;
-        b(iron, side * 2.16, 0.135, end * 2.35, 0.065, 0.37, 0.065);
-      }
-      for (let j = -1; j < 2; j++)
-        b(0x484234, side * 0.85, 1.05, j * 1.8, 0.156, 2.71, 0.056).rotation.z =
-          side * 0.67;
-    }
-    for (let i of [-1, 1]) {
-      b(0xd0a04d, i * 0.81, 1.03, 0, 0.14, 2.68, 3.8).rotation.z = i * 0.67;
-      b(wood, 0, 1, i * 1.93, 0.11, 2.1, 0.11);
-    }
-    b(wood, 0, 2.07, 0, 0.14, 0.14, 4.2);
-    b(0x49392f, 0, 0.09, 0, 3.25, 0.16, 3.7);
-    b(0x887044, 0, 0.22, 0.5, 1.1, 0.21, 2.4);
-  }
-  if (t === "fire") {
-    b(0x27201b, 0, 0.015, 0, 1.65, 0.093, 1.65, rockG);
-    for (let i = 0; i < 9; i++)
-      b(
-        0x656361,
-        Math.cos(i * 0.7) * 0.78,
-        0.13,
-        Math.sin(i * 0.7) * 0.78,
-        0.52,
-        0.45,
-        0.5,
-        rockG,
-      );
-    for (let i = 0; i < 4; i++)
-      b(wood, 0, 0.24 + i * 0.08, 0, 1.35, 0.17, 0.19).rotation.y = i * 1.83;
-  }
-  if (t === "bench") {
-    for (let x of [-0.8, 0.8])
-      for (let z of [-0.4, 0.4]) b(wood, x, 0.52, z, 0.17, 1, 0.17);
-    b(plank, 0, 1, 0, 2.1, 0.2, 1.2);
-    b(iron, 0.54, 1.26, 0, 0.57, 0.32, 0.52);
-    b(wood, -0.43, 1.17, 0, 0.14, 0.1, 0.79);
-  }
-  if (t === "wall") {
-    for (let i = -2; i <= 2; i++)
-      b(i % 2 ? wood : plank, i * 0.4, 0.83, 0, 0.38, 1.7, 0.3);
-    b(0x594434, 0, 1, 0.16, 2, 0.2, 0.1);
-  }
-  if (t === "floor")
-    for (let i = -2; i <= 2; i++)
-      b(i % 2 ? plank : 0xae7143, i * 0.4, 0.055, 0, 0.382, 0.11, 1.97);
-  if (t === "radio") {
-    b(iron, 0, 0.65, 0, 1.6, 1.3, 1.1);
-    b(0x6aede2, 0, 0.8, 0.56, 1, 0.4, 0.05);
-    b(iron, 0, 2, 0, 0.1, 3.9, 0.1);
-    for (let i = 0; i < 4; i++)
-      b(0xcccabb, 0, 3.6 - i * 0.38, 0, 1.1 + i * 0.36, 0.08, 0.09);
-  }
-  if (t === "ruin") {
-    for (let i of [-1, 1]) b(0x665c52, i * 1.35, 1.4, 0, 0.35, 2.8, 0.35);
-    for (let i = 0; i < 5; i++)
-      b(
-        i % 2 ? 0x93492d : 0x793e30,
-        0,
-        2.7,
-        i * 0.4 - 1,
-        3.7,
-        0.16,
-        0.39,
-      ).rotation.z = 0.09;
-    b(0x646e6a, 0, 0.6, -0.3, 3, 1.2, 0.25);
-  }
-}
-const zones = ["Тихая бухта", "Сосновый бор", "Старый карьер", "Грузовое депо"],
-  names = {
-    tree: "Дерево",
-    stone: "Камень",
-    berry: "Ягоды",
-    scrap: "Железо",
-    pick: "Кирка",
-    cache: "Плата",
-    floor: "Настил",
-    bench: "Верстак",
-    wall: "Стена",
-    radio: "Радиостанция",
-    axe: "Топор",
-    spear: "Копьё",
-    armor: "Бронежилет",
-    med: "Аптечка",
-    fire: "Костёр",
-    tent: "Палатка",
-    bad: "Заражённый",
-  };
-let key = "mindcrafti.sever.v1",
-  s = {
-    zone: 0,
-    x: 0,
-    z: 0,
-    xp: 0,
-    hp: 100,
-    inv: { tree: 0, stone: 0, berry: 0, scrap: 0, cache: 0, med: 1 },
-    built: [],
-    taken: [],
-    trips: 0,
-    kills: 0,
-  },
-  saved = true;
-try {
-  Object.assign(s, JSON.parse(localStorage.getItem(key)) || {});
-} catch {
-  saved = false;
-}
-upgrade(s);
-const inv = s.inv,
-  level = () => 1 + Math.floor(s.xp / 60),
-  max = () => 90 + 10 * level(),
-  has = (t) => s.built.some((o) => o.t === t),
-  dist = (a, b = s) => Math.hypot(a.x - b.x, a.z - b.z);
-function save() {
-  syncSlots(s);
-  try {
-    localStorage.setItem(key, JSON.stringify(s));
-  } catch {
-    saved = false;
-  }
-}
-
-let glowCanvas = document.createElement("canvas");
-glowCanvas.width = glowCanvas.height = 128;
-let ctx = glowCanvas.getContext("2d"),
-  grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-grad.addColorStop(0, "#fffacf");
-grad.addColorStop(0.24, "#ffb64599");
-grad.addColorStop(0.55, "#ff770035");
-grad.addColorStop(1, "#ff790000");
-ctx.fillStyle = grad;
-ctx.fillRect(0, 0, 128, 128);
-let glow = new T.Sprite(
-  new T.SpriteMaterial({
-    map: new T.CanvasTexture(glowCanvas),
-    blending: T.AdditiveBlending,
-    depthWrite: false,
-  }),
-);
-scene.add(glow);
-glow.position.set(-1.6, 1.05, -1.69);
-glow.scale.setScalar(3.2);
-let objects = [],
-  foes = [],
-  target,
-  goal,
-  placing,
-  rotation = 0,
-  clock = 0,
-  cd = 0,
-  hurt = 0,
-  auto = false;
-function add(t, x, z, rot = 0) {
-  let g = group(world, x, 0, z);
-  model(g, t);
-  g.rotation.y = rot;
-  if (t === "tree") g.scale.setScalar(0.78 + rand() * 0.45);
-  bake(g);
-  if (t === "tree") {
-    let m = g.children.at(-1);
-    m.material = leaf.clone();
-    m.material.transparent = true;
-    m.material.alphaTest = 0.09;
-    m.material.forceSinglePass = true;
-  }
-  objects.push({
-    g,
-    t,
-    x,
-    z,
-    r:
-      {
-        tree: 0.46,
-        stone: 0.66,
-        wall: 0.52,
-        bench: 0.75,
-        radio: 0.7,
-        tent: 1.35,
-        ruin: 1,
-        fire: 0.56,
-        scrap: 0.52,
-        cache: 0.52,
-      }[t] || 0,
-  });
-}
-function load() {
-  if (world) {
-    $("markers").replaceChildren();
-    cd = 0;
-    swing = 0;
-    world.traverse((o) => {
-      if (
-        o.geometry?.attributes.color ||
-        o.geometry?.type === "PlaneGeometry"
-      ) {
-        o.geometry.dispose();
-        if (![mat, cloth, leaf].includes(o.material)) o.material.dispose();
-      }
-    });
-    scene.remove(world);
-  }
-  mining = null;
-  world = group(scene);
-  objects = [];
-  foes = [];
-  goal = target = null;
-  placing = null;
-  auto = false;
-  let n = s.zone;
-  seed = 712 + n * 627 + (n ? s.trips * 37 : 0);
-
-  let ground = new T.Mesh(
-    new T.PlaneGeometry(110, 110),
-    new T.MeshStandardMaterial({
-      map: soil,
-      color: [0xe3e6dc, 0xaecfbc, 0xe5ccab, 0xb7bdc2][n],
-      roughness: 1,
-      bumpMap: soil,
-      bumpScale: 0.018,
-    }),
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.01;
-  ground.receiveShadow = true;
-  world.add(ground);
-  let decor = group(world);
-  for (let i = 0; i < 1650; i++) {
-    let x = rand() * 54 - 27,
-      z = rand() * 54 - 27,
-      w = rand();
-    if (i < 1100) {
-      for (let k = -2; k <= 2; k++)
-        shape(
-          decor,
-          [0xa69855, 0x778242, 0x61693a][i % 3],
-          x + k * 0.059,
-          0.082,
-          z + Math.sin(k) * 0.06,
-          0.046,
-          0.16 + w * 0.24,
-          0.039,
-          coneG,
-        ).rotation.z = -k * 0.37;
-    } else
-      shape(
-        decor,
-        i % 3 ? 0xb7aa83 : 0xde8f37,
-        x,
-        0.03,
-        z,
-        0.06 + w * 0.22,
-        0.12,
-        0.19,
-        rockG,
-      );
-  }
-  for (let i = -21; i <= 21; i += 2)
-    for (let k of [-1, 1])
-      for (let f of [0, 1]) {
-        let x = f ? i : k * 21,
-          z = f ? k * 21 : i;
-        shape(decor, 0xf4cf81, x, 0.04, z, f ? 1 : 0.1, 0.08, f ? 0.1 : 1);
-        let g = group(decor, x + (f ? 0 : k * 3), 0, z + (f ? k * 3 : 0));
-        model(g, "tree");
-      }
-  bake(decor);
-  if (!n) {
-    add("tent", -4, -3, 0.43);
-    add("fire", -1.6, -2);
-    flame = group(world, -1.6, 0.33, -2);
-    for (let i = 0; i < 6; i++)
-      shape(
-        flame,
-        i % 2 ? 0xffba24 : 0xff6216,
-        Math.cos(i) * 0.27,
-        0.39,
-        Math.sin(i) * 0.27,
-        0.47,
-        0.8 + rand() * 0.6,
-        0.5,
-        coneG,
-      );
-    flame.children.forEach((o, i) => {
-      o.material = new T.MeshBasicMaterial({
-        color: i % 2 ? 0xffea83 : 0xff7817,
-        transparent: true,
-        opacity: 0.83,
-      });
-      o.rotation.z = Math.sin(i) * 0.32;
-    });
-    light.position.set(-1.6, 1.3, -2);
-  }
-  glow.visible = light.visible = !n;
-  let list = n
-    ? []
-    : [
-        ["tree", 2.2, -1],
-        ["tree", -4, 2.4],
-        ["berry", 1, 3],
-        ["stone", 3.6, 1.65],
-        ["tree", 5, -5],
-        ["tree", -7, -3],
-        ["stone", -0.2, -5],
-      ];
-  for (let i = 0; i < 120; i++) {
-    let x = rand() * 40 - 20,
-      z = rand() * 40 - 20;
-    if (
-      Math.hypot(x, z) < (n ? 3 : 6) ||
-      list.some(([, a, b]) => Math.hypot(x - a, z - b) < 2.35)
-    )
-      continue;
-    let t = ["ttttssb", "tttttbsmm", "sssssmtmb", "mmmsmtb"][n];
-    list.push([
-      { t: "tree", s: "stone", b: "berry", m: "scrap" }[
-        t[Math.floor(rand() * t.length)]
-      ],
-      x,
-      z,
-    ]);
-  }
-  if (n === 3)
-    list.unshift(["cache", 0, -5], ["cache", 8, 7], ["cache", -8, -9]);
-  list.forEach(([t, x, z], i) => {
-    if (
-      !s.taken.includes(i) &&
-      !(!n && s.built.some((o) => dist(o, { x, z }) < 1.95))
-    ) {
-      add(t, x, z);
-      objects.at(-1).id = i;
-    }
-  });
-  if (!n) s.built.forEach((o) => add(o.t, o.x, o.z, o.rot));
-  else {
-    if (n > 1) for (let x of [-10, 6, 14]) add("ruin", x, -3);
-    for (let i = 0; i < 5 + n * 2; i++) {
-      const angle = i * 2.4,
-        r = i === 0 ? 5.8 : 8 + rand() * 11;
-      const kind =
-        n >= 2 && i % 4 === 2 ? "heavy" : i % 3 === 1 ? "runner" : "walker";
-      spawn(kind, Math.sin(angle) * r, -Math.cos(angle) * r, i);
-    }
-    if (n === 3 && !s.story.boss) spawn("boss", 0, -9, 99);
-  }
-  if (!n && s.wave) spawnWave();
-  $("waypoint").hidden = true;
-  $("zone").textContent = zones[n];
-  $("mapname").textContent = "Карта  ·  M";
-  refresh();
-  save();
-}
-let timer;
-function msg(t) {
-  $("toast").textContent = t;
-  clearTimeout(timer);
-  timer = setTimeout(() => ($("toast").textContent = ""), 2400);
-}
-function gain(v) {
-  let l = level();
-  s.xp += v;
-  if (level() > l) {
-    s.hp = max();
-    msg("Уровень " + level() + "  ·  +10 здоровья");
-  }
-}
-const icons = {
-  axe: "M4 21L17 4M12 5Q17 5 21 10L16 15L11 9Z",
-  pick: "M4 21L17 4M6 4Q16 3 21 16Q15 9 6 4Z",
-  bag: "M5 10Q5 5 12 5T19 10V21H5Z M9 5V2H15V5 M8 18V13H16V18Z",
-  craft: "M3 19L16 6M13 3L21 11M4 5L8 4L20 18L17 21L4 8Z",
-  build: "M2 11L12 3L22 11M5 10V21H19V10M10 21V14H14V21",
-  hand: "M3 12L9 18L21 5",
-  hit: "M4 20L9 15M4 12L12 20M8 14L18 3L21 3L21 7L10 17",
-  heal: "M9 3H15V9H21V15H15V21H9V15H3V9H9Z",
 };
-const icon = (k) =>
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' +
-  icons[k] +
-  '"/></svg>';
-const tool = group(hero.arms[1], 0, -0.52, 0.04);
-shape(tool, wood, 0, 0, 0.32, 0.07, 0.07, 1.1);
-const blade = shape(tool, 0xb7c7c9, 0, 0, 0.8, 0.12, 0.43, 0.23);
-const pointHead = shape(tool, 0xd5d3c9, 0, 0, 0.94, 0.15, 0.3, 0.15, coneG);
-pointHead.rotation.x = Math.PI / 2;
-const pickHead = group(tool, 0, 0, 0.76);
-for (let i = -2; i <= 2; i++)
-  shape(
-    pickHead,
-    iron,
-    0,
-    i * 0.17,
-    -i * i * 0.031,
-    0.11,
-    0.21,
-    0.16 - 0.037 * Math.abs(i),
-  ).rotation.x = -i * 0.29;
-const chest = group(hero.body);
-shape(chest, 0x40513b, 0, 1.19, 0.03, 0.64, 0.61, 0.48, roundG);
-for (let i = -1; i <= 1; i++)
-  shape(chest, 0x5b674d, i * 0.16, 1.08, 0.24, 0.145, 0.19, 0.1);
-function held(k) {
-  tool.visible = !!k;
-  tool.scale.z = k === "spear" ? 1.8 : 1;
-  blade.visible = k === "axe";
-  pointHead.visible = k === "spear";
-  pickHead.visible = k === "pick";
-  chest.visible = s.vest;
-}
+const ring = flat(new T.RingGeometry(0.93, 1, 40), 0x55e0c8, 0.85), foeRing = flat(new T.RingGeometry(0.88, 1, 3), 0xff4a38, 0.9), arrow = flat(new T.ShapeGeometry(new T.Shape([[0, 0.3], [0.2, -0.12], [0, -0.02], [-0.2, -0.12]].map((p) => new T.Vector2(...p)))), 0xffffff, 0.85), ghost = flat(new T.PlaneGeometry(1, 1), 0x5cf0b0, 0.4);
+const shadow = flat(new T.PlaneGeometry(1.2, 1.2), 0xffffff, 0.55);
+shadow.material.map = blob;
+shadow.visible = true;
+shadow.renderOrder = 0;
 
-// Render the equipped 3D survivor on the existing WebGL context once per loadout.
-const portraitCanvas = document.createElement("canvas");
-let lastKit;
-function portrait(host) {
-  const kit = [s.hand, s.vest, innerWidth, innerHeight].join("|");
-  if (lastKit !== kit) {
-    held(s.hand);
-    const showroom = new T.Scene(),
-      copy = hero.g.clone(),
-      lamp = new T.DirectionalLight(0xffdfb8, 2.4);
-    lamp.position.set(3, 5, 4);
-    copy.position.set(0, 0, 0);
-    copy.rotation.set(0, -0.36, 0);
-    copy.children[0].position.y = 0;
-    for (const limb of [
-      ...copy.children.slice(1),
-      ...copy.children[0].children.slice(0, 2),
-    ])
-      limb.rotation.x = 0;
-    const c = new T.OrthographicCamera(
-      (-innerWidth / innerHeight) * 1.22,
-      (innerWidth / innerHeight) * 1.22,
-      1.22,
-      -1.22,
-      0.1,
-      20,
-    );
-    c.position.set(0, 1.7, 5);
-    c.lookAt(0, 1, 0);
-    showroom.add(copy, lamp, new T.HemisphereLight(0xe4f6ff, 0xaec8d4, 1.9));
-    const clear = R.getClearColor(new T.Color());
-    R.setClearColor(0x1e3334, 1);
-    R.render(showroom, c);
-    const h = R.domElement.height;
-    portraitCanvas.height = h;
-    portraitCanvas.width = h * 0.88;
-    portraitCanvas
-      .getContext("2d")
-      .drawImage(
-        R.domElement,
-        -(R.domElement.width - portraitCanvas.width) / 2,
-        0,
-      );
-    R.setClearColor(clear, 1);
-    R.render(scene, cam);
-    lastKit = kit;
+// Messages.
+const floats = $("floats"), v3 = new T.Vector3();
+function project(el, x, y, z) {
+  v3.set(x, y, z).project(cam);
+  el.style.transform = "translate(" + ((v3.x + 1) * innerWidth) / 2 + "px," + ((1 - v3.y) * innerHeight) / 2 + "px) translate(-50%,-50%)";
+}
+const live = [];
+function float(at, text, cls = "") {
+  const el = document.createElement("span");
+  el.className = cls;
+  el.textContent = text;
+  floats.append(el);
+  const same = live.filter((l) => l.at === at && l.t < 0.45).length;
+  live.push({ el, at, x: at.x, z: at.z, t: 0, y: (at.spec ? 2.1 * at.spec.size : 1.5) + same * 0.42 });
+}
+let toastTimer;
+function say(text) {
+  $("toast").textContent = text;
+  $("toast").className = "on";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($("toast").className = ""), 2300);
+}
+function speak(text) {
+  $("speech").textContent = text;
+  $("speech").hidden = false;
+  talk = 4.5;
+}
+let bannerTimer;
+function banner(small, big) {
+  $("banner").innerHTML = "<small>" + small + "</small><b>" + big + "</b>";
+  $("banner").className = "on";
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => ($("banner").className = ""), 3400);
+}
+const fail = (text) => { float(s, text, "warn"); play("full"); };
+
+function gainXp(n) {
+  const before = level(s).l;
+  s.xp += n;
+  if (level(s).l > before) {
+    s.hp = maxHp(s);
+    play("level");
+    banner("Новый уровень", "Уровень " + level(s).l);
   }
-  host.append(portraitCanvas);
 }
-function refresh() {
-  held(s.hand);
-  $("stats").innerHTML =
-    '<div class="row"><b>УР. ' +
-    level() +
-    "</b><span>♥ " +
-    Math.max(0, Math.ceil(s.hp)) +
-    " / " +
-    max() +
-    '</span></div><div class="bar"><i style="width:' +
-    (100 * Math.max(0, s.hp)) / max() +
-    '%"></i></div><small>Опыт　' +
-    (s.xp % 60) +
-    ' / 60</small><div class="bar"><i id="xp" style="width:' +
-    (100 * (s.xp % 60)) / 60 +
-    '%"></i></div>';
-  const all = chapters(s);
-  const at = all.findIndex((ch) => ch.tasks.some((t) => !t.done));
-  const task = all[at]?.tasks.find((t) => !t.done);
-  $("quest").innerHTML =
-    "<b>" +
-    (at < 0
-      ? "СИГНАЛ ПРИНЯТ"
-      : at + 1 + " / 5　" + all[at].title.toUpperCase()) +
-    "　›</b><span>" +
-    (task?.hint || "Свободная игра") +
-    "</span>";
-  $("heal").innerHTML = icon("heal") + inv.med;
+let doneAt = -9, doneCount = 0, lastProgress = {};
+function quests() {
+  const step = current(s);
+  if (!step) return;
+  for (const task of step.tasks) {
+    const p = progress(s, task), id = s.step + task.key;
+    if (p >= task.n && lastProgress[id] !== undefined && lastProgress[id] < task.n) { doneAt = clock; doneCount++; play("task"); gainXp(10); }
+    lastProgress[id] = p;
+  }
+  const chapter = step.chapter;
+  if (!advance(s)) return;
+  gainXp(15);
+  const next = current(s);
+  if (next) for (const task of next.tasks) lastProgress[s.step + task.key] = progress(s, task);
+  if (next && next.chapter !== chapter) { play("chapter"); banner("Глава " + (next.chapter + 1), CHAPTERS[next.chapter].title); }
+  if (next?.say) setTimeout(() => speak(next.say), 900);
+  save();
+  quests();
 }
-const cost = (t) => Object.entries(recipes[t][0]);
-function pay(t) {
-  for (const [k, n] of cost(t)) inv[k] -= n;
-  gain(10);
-  refresh();
+const event = (k, n) => { note(s, k, n); quests(); hudAt = 0; };
+
+// Travelling and spawning.
+function load() {
+  world?.clear();
+  foes.forEach((f) => { scene.remove(f.g); dispose(f.g); });
+  corpses.forEach((c) => removeCorpse(c));
+  foes = [];
+  corpses = [];
+  job = way = swingAt = null;
+  swing = 0;
+  world = createWorld(scene, s);
+  const m = world.mood;
+  sun.color.setHex(m.sun);
+  sun.intensity = m.power;
+  sky.color.setHex(m.sky);
+  sky.groundColor.setHex(m.earth);
+  sky.intensity = m.fill;
+  scene.fog.color.setHex(m.fog);
+  scene.fog.near = m.near;
+  scene.fog.far = m.far;
+  setMood(s.zone);
+  for (const p of world.spawns) if (!s.dead.includes(p.id)) spawn(p.kind, p.x, p.z, p);
+  if (s.wave) spawnWave();
+  unstick(s);
   save();
 }
-function pause() {
-  placing = null;
-  mining = null;
-  dock();
-  auto = false;
-  goal = target = null;
-  keys.clear();
-}
-function close() {
-  $("overlay").hidden = true;
-  $("panel").classList.remove("console");
-  $("panel").onclick = null;
-  auto = false;
-  keys.clear();
-}
-function craft(t) {
-  const build = ["bench", "radio", "floor", "wall"].includes(t);
-  if (!["med", "wall", "floor"].includes(t) && (inv[t] || has(t))) return false;
-  if (["armor", "radio"].includes(t) && !has("bench"))
-    return msg("Сначала постройте верстак");
-  const missing = cost(t).filter(([k, n]) => n > inv[k]);
-  if (missing.length)
-    return msg(
-      "Нужно ещё · " +
-        missing.map(([k, n]) => names[k] + " × " + (n - inv[k])).join(", "),
-    );
-  if (build) {
-    if (s.zone || s.wave) return msg("Стройка доступна в спокойном лагере");
-    close();
-    placing = t;
-    rotation = 0;
-    dock();
-    return false;
+function unstick(o) {
+  for (let r = 0; r < 8 && world.blocked(o.x, o.z, 0.28); r += 0.4) for (let a = 0; a < 6.2; a += 0.5) {
+    const x = o.x + Math.cos(a) * r, z = o.z + Math.sin(a) * r;
+    if (!world.blocked(x, z, 0.3)) { o.x = x; o.z = z; return; }
   }
-  inv[t]++;
-  if (durability[t]) s.wear[t] = durability[t];
-  if (t === "pick") s.story.pick = true;
-  if (t === "spear" || (!s.hand && damage[t])) s.hand = t;
-  if (t === "armor") s.vest = true;
-  pay(t);
-  msg("Создано · " + names[t]);
-  return true;
-}
-const openPanel = createPanel({
-  s,
-  names,
-  zones,
-  has,
-  level,
-  max,
-  save,
-  refresh,
-  close,
-  pause,
-  craft,
-  travel,
-  portrait,
-  heal,
-});
-const bag = () => openPanel("bag"),
-  book = (build = false) => openPanel(build ? "build" : "craft"),
-  map = () => openPanel("map"),
-  journal = () => openPanel("journal");
-$("quest").onclick = journal;
-function tent() {
-  if (!inv.axe) {
-    inv.axe = 1;
-    s.wear.axe = durability.axe;
-    s.hand ||= "axe";
-    refresh();
-    save();
-    msg("В палатке найден запасной топор");
-  } else bag();
-}
-function menu(title, desc, items) {
-  pause();
-  $("panel").onclick = null;
-  $("panel").classList.remove("console");
-  $("overlay").hidden = false;
-  $("panel").innerHTML =
-    '<div class="row"><h2>' +
-    title +
-    "</h2><button>✕</button></div><p>" +
-    desc +
-    "</p>";
-  $("panel").querySelector("button").onclick = close;
-  for (let [name, info, label, fn] of items) {
-    let b = document.createElement("button");
-    b.className = "item";
-    b.innerHTML =
-      "<span>" +
-      name +
-      "<small>" +
-      info +
-      "</small></span><b>" +
-      label +
-      "</b>";
-    b.onclick = fn;
-    $("panel").append(b);
-  }
-  $("panel").scrollTop = 0;
-}
-function heal() {
-  if (s.hp >= max()) return msg("Здоровье полное");
-  if (!inv.med) return msg("Для аптечки нужны 3 ягоды");
-  inv.med--;
-  s.hp = Math.min(max(), s.hp + 45);
-  refresh();
-  save();
 }
 function travel(i) {
-  if (s.wave) return msg("Сначала отбейте атаку");
-  if (i === s.zone) return close();
-  enterZone(i);
+  if (s.wave) return say("Сначала отбейте атаку");
+  $("fade").className = "on";
+  paused = true;
+  play("open");
+  setTimeout(() => {
+    s.zone = i;
+    s.trips++;
+    s.dead = [];
+    for (const k of Object.keys(s.taken)) if (!k.startsWith("0:")) delete s.taken[k];
+    load();
+    [s.x, s.z] = i ? world.start : [4.6, 4.4];
+    unstick(s);
+    camAt.set(s.x, 0, s.z);
+    atEdge = false;
+    $("fade").className = "";
+    paused = false;
+    banner(ZONES[i].risk, ZONES[i].name);
+    event("zone:" + i);
+    save();
+  }, 420);
 }
-function enterZone(i) {
-  s.dead = [];
-  s.zone = i;
-  s.x = s.z = 0;
-  if (!i) {
-    while (s.built.some((o) => o.t !== "floor" && dist(o) < 1.17) && s.x < 20)
-      s.x++;
-  }
-  s.trips++;
-  s.taken = [];
-  close();
-  load();
-  msg(zones[i]);
+function spawn(kind, x, z, o = {}) {
+  const spec = FOES[kind], r = spec.animal ? beast(kind) : infected(kind), at = { x, z };
+  unstick(at);
+  scene.add(r.g);
+  r.g.scale.setScalar(spec.size);
+  r.g.position.set(at.x, 0, at.z);
+  const f = { ...r, rig: r, kind, spec, ...at, home: { ...at }, hp: spec.hp, id: o.id, sleep: o.sleep, guard: o.guard, alert: !!o.alert, wait: 0.5, act: 0, phase: Math.random() * 6, idle: Math.random() * 20, dir: Math.random() * 6, think: Math.random() * 2, push: { x: 0, z: 0 }, crouch: 0 };
+  foes.push(f);
+  return f;
 }
-function help() {
-  menu(
-    "Как играть",
-    "Нажмите на дерево, валун или жилу, чтобы подойти и добыть ресурс. Топор и кирка берутся из рюкзака автоматически. Сломался топор? Подойдите к палатке и нажмите на неё.<br><br>Золотая метка указывает на цель текущего задания. Нажмите на задание, чтобы открыть журнал. В рюкзаке предметы можно перетаскивать или переносить кнопкой.<br><br>Движение — джойстик, WASD или нажатие на землю. Удерживайте золотую кнопку, E или пробел для атаки. У костра можно бесплатно вылечиться.<br><br>J — задания, I — рюкзак, C — крафт, B — стройка, M — карта, H — аптечка, Esc — закрыть.<br><br>После гибели вы вернётесь в лагерь. Сохраните снаряжение и платы, но потеряете половину материалов.<br><br>" +
-      (saved
-        ? "Прогресс сохраняется в этом браузере."
-        : "Хранилище браузера недоступно."),
-    [["Продолжить", "", "→", close]],
-  );
-}
-function dock() {
-  let d = $("dock");
-  d.innerHTML = "";
-  for (let [k, t, f] of placing
-    ? [
-        ["build", "Повернуть", () => (rotation += Math.PI / 2)],
-        [
-          "hand",
-          "Отмена",
-          () => {
-            placing = null;
-            dock();
-          },
-        ],
-      ]
-    : [
-        ["bag", "Рюкзак", bag],
-        ["craft", "Крафт", () => book()],
-        ["build", "Стройка", () => book(true)],
-      ]) {
-    let b = document.createElement("button");
-    b.innerHTML = icon(k) + t;
-    b.onclick = f;
-    d.append(b);
-  }
-}
-$("map").onclick = map;
-$("help").onclick = help;
-$("heal").onclick = heal;
-$("overlay").onclick = (e) => {
-  if (e.target === $("overlay")) close();
-};
-
-const keys = new Set(),
-  stick = $("stick"),
-  nub = $("nub");
-let joy = { x: 0, z: 0 },
-  finger;
-function drag(e) {
-  if (e.pointerId !== finger) return;
-  let r = stick.getBoundingClientRect(),
-    x = e.clientX - r.left - r.width / 2,
-    z = e.clientY - r.top - r.height / 2,
-    l = Math.max(32, Math.hypot(x, z));
-  joy = { x: x / l, z: z / l };
-  nub.style.transform = "translate(" + joy.x * 32 + "px," + joy.z * 32 + "px)";
-}
-stick.onpointerdown = (e) => {
-  finger = e.pointerId;
-  stick.setPointerCapture(finger);
-  drag(e);
-};
-stick.onpointermove = drag;
-stick.onlostpointercapture = () => {
-  finger = null;
-  joy = { x: 0, z: 0 };
-  nub.style.transform = "";
-};
-$("act").onpointerdown = (e) => {
-  e.currentTarget.setPointerCapture(e.pointerId);
-  auto = true;
-  action();
-};
-$("act").onlostpointercapture = () => (auto = false);
-window.onkeydown = (e) => {
-  let k = e.code;
-  keys.add(k);
-  if (innerWidth <= innerHeight) return;
-  if (k === "Space" && $("overlay").hidden) e.preventDefault();
-  if (e.repeat) return;
-  if (k === "Escape") {
-    close();
-    placing = null;
-    dock();
-    return;
-  }
-  if (!$("overlay").hidden) {
-    if ($("panel").classList.contains("console")) {
-      const tab = {
-        KeyJ: "journal",
-        KeyI: "bag",
-        KeyB: "build",
-        KeyC: "craft",
-        KeyM: "map",
-      }[k];
-      if (tab) {
-        const b = $("panel").querySelector('[data-do="tab-' + tab + '"]');
-        if (b.classList.contains("active")) close();
-        else b.click();
-      }
-    }
-    return;
-  }
-  if (placing) {
-    if (k === "KeyR") rotation += Math.PI / 2;
-    return;
-  }
-  ({
-    KeyJ: journal,
-    KeyM: map,
-    KeyI: bag,
-    KeyB: () => book(true),
-    KeyC: () => book(),
-    KeyH: heal,
-    Space: action,
-    KeyE: action,
-  })[k]?.();
-};
-window.onkeyup = (e) => keys.delete(e.code);
-window.onblur = () => {
-  keys.clear();
-  auto = false;
-  save();
-};
-window.onpagehide = save;
-export { save };
-const ray = new T.Raycaster(),
-  plane = new T.Plane(new T.Vector3(0, 1, 0), 0),
-  point = new T.Vector3();
-let preview = shape(scene, 0x88ffb2, 0, 0, 0, 2, 0.15, 2);
-preview.material = preview.material.clone();
-preview.material.transparent = true;
-preview.material.opacity = 0.65;
-preview.visible = false;
-preview.castShadow = false;
-function canPlace({ x, z }) {
-  return (
-    Math.max(Math.abs(x), Math.abs(z)) <= 20 &&
-    dist({ x, z }) >= 1.15 &&
-    !objects.some(
-      (o) =>
-        dist(o, { x, z }) < 1.95 && !(o.t === "floor" && placing !== "floor"),
-    )
-  );
-}
-function project(e) {
-  ray.setFromCamera(
-    {
-      x: (e.clientX / innerWidth) * 2 - 1,
-      y: 1 - (e.clientY / innerHeight) * 2,
-    },
-    cam,
-  );
-  ray.ray.intersectPlane(plane, point);
-  preview.position.set(Math.round(point.x), 0.25, Math.round(point.z));
-  preview.scale.z = placing === "wall" ? 0.34 : 2;
-  preview.rotation.y = rotation;
-}
-R.domElement.onpointermove = project;
-R.domElement.onpointerdown = (e) => {
-  project(e);
-  if (placing) {
-    let { x, z } = preview.position;
-    if (!canPlace(preview.position))
-      return msg("Место занято · выберите свободный участок");
-    s.built.push({ t: placing, x, z, rot: rotation });
-    add(placing, x, z, rotation);
-    let t = placing;
-    placing = null;
-    dock();
-    pay(t);
-    msg(
-      t === "radio"
-        ? "Радиостанция готова · подойдите для связи"
-        : "Построено · " + names[t],
-    );
-    return;
-  }
-  let hits = ray.intersectObjects(
-      [...objects, ...foes].filter((o) => names[o.t]).map((o) => o.g),
-      true,
-    ),
-    obj = hits[0]?.object;
-  while (obj && obj.parent !== world) obj = obj.parent;
-  mining = null;
-  target = [...objects, ...foes].find(
-    (o) => o.g === obj && names[o.t] && !["wall", "floor"].includes(o.t),
-  );
-  goal = target || { x: point.x, z: point.z };
-};
-function nearest() {
-  let list = [...foes, ...objects].filter(
-    (o) =>
-      names[o.t] && !["wall", "floor"].includes(o.t) && dist(o) <= reach(o),
-  );
-  return list.sort(
-    (a, b) => (b.t === "bad") - (a.t === "bad") || dist(a) - dist(b),
-  )[0];
-}
-function reach(o) {
-  return o.t === "bad"
-    ? s.hand === "spear"
-      ? 2.85
-      : 1.75
-    : o.t === "tent"
-      ? 2.65
-      : 2.55;
-}
-let swing = 0,
-  mining = null;
-function spawn(kind, x, z, id) {
-  if (s.dead.includes(id)) return;
-  const f = person(true),
-    spec = enemies[kind];
-  world.add(f.g);
-  if (kind === "runner") {
-    shape(f.body, 0xd78b28, 0, 1.31, 0, 0.65, 0.24, 0.49, roundG);
-    f.body.rotation.x = 0.25;
-  } else if (kind === "heavy" || kind === "boss") {
-    const tint = kind === "boss" ? 0xc87e2f : 0x475358;
-    shape(f.body, tint, 0, 1.24, 0, 0.86, 0.6, 0.58, roundG);
-    for (const sign of [-1, 1]) {
-      shape(f.body, 0x293535, sign * 0.39, 1.38, 0, 0.33, 0.31, 0.57, roundG);
-      shape(f.body, 0xf5c465, sign * 0.21, 1.25, 0.25, 0.055, 0.36, 0.05);
-    }
-    if (kind === "boss") {
-      shape(f.body, 0xe68c23, 0, 1.86, 0, 0.54, 0.26, 0.5, roundG);
-      shape(f.body, 0x593e27, 0, 1.79, 0.11, 0.58, 0.065, 0.55);
-    }
-  }
-  // Merge static parts within each moving limb to keep mobile draw calls low.
-  const torso = group(f.body);
-  for (const part of [...f.body.children]) if (part.isMesh) torso.add(part);
-  [torso, ...f.legs, ...f.arms].forEach(bake);
-  f.g.scale.setScalar(spec.size);
-  f.g.position.set(x, 0, z);
-  const marker = document.createElement("div");
-  marker.className = "enemy " + kind;
-  marker.innerHTML = "<span>" + spec.name + "</span><i></i>";
-  $("markers").append(marker);
-  foes.push({
-    ...f,
-    kind,
-    spec,
-    id,
-    marker,
-    t: "bad",
-    x,
-    z,
-    hp: spec.hp,
-    wait: 0.6,
-  });
-}
+const isWave = (f) => String(f.id).startsWith("wave");
 function spawnWave() {
-  const wave =
-    s.wave === 1
-      ? ["walker", "runner", "walker", "walker"]
-      : ["runner", "heavy", "walker", "runner", "heavy"];
-  wave.forEach((kind, i) => {
-    const a = (2 * Math.PI * i) / wave.length + s.wave * 0.75;
-    spawn(kind, Math.cos(a) * (9 + i), Math.sin(a) * (9 + i), 100 * s.wave + i);
+  const team = [[], ["walker", "walker", "runner", "walker"], ["runner", "runner", "walker", "heavy", "walker"], ["heavy", "runner", "walker", "runner", "heavy", "walker", "walker"]][s.wave];
+  team.forEach((k, i) => {
+    const a = (i / team.length) * 6.28 + s.wave;
+    spawn(k, Math.max(-19, Math.min(19, s.x + Math.cos(a) * 14)), Math.max(-19, Math.min(19, s.z + Math.sin(a) * 14)), { id: "wave" + s.wave + i, alert: true });
   });
 }
-function radio() {
-  if (s.story.won) return journal();
-  if (s.wave) return msg("Сигнал передаётся · защитите лагерь");
-  if (
-    chapters(s)
-      .slice(0, 4)
-      .some((ch) => ch.tasks.some((t) => !t.done))
-  )
-    return journal();
-  menu(
-    "Последний сеанс",
-    "Передадим координаты на береговую станцию. К сигналу сбегутся две волны зомби. До конца боя костёр и переходы будут недоступны.",
-    [
-      [
-        "Начать передачу",
-        "Проверьте оружие и запас аптечек",
-        "В эфир",
-        () => {
-          close();
-          s.wave = 1;
-          s.dead = [];
-          spawnWave();
-          refresh();
-          save();
-          msg("Оборона лагеря · волна 1 / 2");
-        },
-      ],
-      ["Подготовиться", "Вернуться в лагерь", "Позже", close],
-    ],
-  );
+function removeCorpse(c) {
+  scene.remove(c.g);
+  dispose(c.g);
+  if (c.stain) { scene.remove(c.stain); c.stain.geometry.dispose(); c.stain.material.dispose(); }
+}
+
+// Fighting.
+const weapon = () => ITEMS[s.gear.weapon?.k] || { dmg: 8, rate: 0.5, reach: 1.45 };
+function closestFoe(range) {
+  let best = null, bd = range;
+  for (const f of foes) {
+    if (f.sleep) continue;
+    const d = dist(f) - f.spec.size * 0.25 - (f === swingAt ? 0.4 : 0) + (f.spec.timid ? 0.8 : 0);
+    if (d < bd) { bd = d; best = f; }
+  }
+  return best;
+}
+function attack() {
+  if (swing > 0 || paused || placing) return;
+  const w = weapon(), f = closestFoe(w.reach + 0.5);
+  job = null;
+  swing = swingLen = w.rate;
+  struck = false;
+  swingAt = f;
+  hold(s.gear.weapon?.k);
+  if (f) facing = Math.atan2(f.x - s.x, f.z - s.z);
+  play("swing");
+}
+function strike() {
+  const w = weapon(), f = swingAt && foes.includes(swingAt) ? swingAt : closestFoe(w.reach);
+  if (!f || dist(f) > w.reach + f.spec.size * 0.45) return;
+  const stealth = !f.alert && sneaking && !f.act, n = Math.round(w.dmg * (stealth ? 2.5 : 1) * (0.92 + Math.random() * 0.16));
+  f.hp -= n;
+  f.alert = true;
+  f.calm = 0;
+  f.flash = 0.16;
+  const d = Math.max(0.2, dist(f)), k = f.kind === "boss" ? 0.8 : f.kind === "heavy" ? 1.4 : 3.6;
+  f.push = { x: ((f.x - s.x) / d) * k, z: ((f.z - s.z) / d) * k };
+  if (f.act && f.kind !== "boss" && f.kind !== "heavy") { f.act = 0; f.wait = 0.55; }
+  play("hit");
+  shake = 0.13;
+  combat = 6;
+  burst(f.x, 1.15 * f.spec.size, f.z, [0x6b1010, 0x861a14, 0x450a0a], 6, 0.8, 0.075);
+  float(f, stealth ? n + " скрытно" : String(n), stealth ? "crit" : "hit");
+  if (wearOut(s, s.gear.weapon)) { play("break"); fail("Оружие сломалось"); changed(); }
+  for (const other of foes) if (!other.spec.animal && dist(other, f) < 5) other.alert = true;
+  if (f.hp <= 0) kill(f);
+}
+function kill(f) {
+  foes.splice(foes.indexOf(f), 1);
+  s.dead.push(f.id);
+  play(f.spec.animal ? "wolf" : "die");
+  gainXp(f.spec.xp);
+  if (!f.spec.animal) s.kills++;
+  float(f, "+" + f.spec.xp + " опыта", "xp");
+  const c = { t: "corpse", g: f.g, rig: f.rig, beast: f.spec.animal, x: f.x, z: f.z, r: 0, fall: 0, name: f.spec.name, age: 0, store: { list: lootFor(f.spec.loot) }, size: f.spec.size };
+  c.stain = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ map: stain, transparent: true, depthWrite: false, opacity: 0 }));
+  c.stain.rotation.x = -Math.PI / 2;
+  c.stain.position.set(f.x, world.inHouse(f.x, f.z) ? 0.1 : 0.04, f.z);
+  scene.add(c.stain);
+  corpses.push(c);
+  if (corpses.length > 10) removeCorpse(corpses.shift());
+  if (!f.spec.animal) event("kill");
+  if (!f.spec.animal) event("kill:" + s.zone);
+  if (f.guard && !s.zone) event("kill:home");
+  event("kill:" + f.kind);
+  if (f.kind === "boss") banner("Депо свободно", "Смотритель повержен");
+  if (s.wave && isWave(f) && !foes.some(isWave)) {
+    event("wave");
+    if (s.wave >= 3) { s.wave = 0; s.won = true; setTimeout(victory, 1800); }
+    else { s.wave++; banner("Они идут на сигнал", "Волна " + s.wave + " из 3"); play("alarm"); setTimeout(() => { if (s.wave) spawnWave(); save(); }, 3500); }
+  }
+  save();
+}
+function damage(n, from) {
+  const d = Math.max(1, Math.round(n * (1 - defence(s) / 100)));
+  s.hp -= d;
+  hurt = 0.35;
+  shake = 0.22;
+  combat = 6;
+  regen = 0;
+  play("hurt");
+  float(s, "−" + d, "hurt");
+  burst(s.x, 1.2, s.z, [0x7a1512], 4, 0.6, 0.06);
+  if (job && !job.o.spec) job = null;
+  if (s.hp <= 0) die(from);
+}
+function die(from) {
+  s.hp = 0;
+  auto = hitting = false;
+  paused = true;
+  setDanger(false);
+  play("death");
+  const lost = s.wave;
+  afterDeath(s);
+  s.zone = 0;
+  s.dead = [];
+  s.trips++;
+  save();
+  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (lost ? " Сигнал прервался, передачу придётся начать заново." : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = [6, -7]; unstick(s); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
 }
 function victory() {
-  s.story.won = true;
-  s.wave = 0;
-  s.dead = [];
-  gain(100);
-  refresh();
+  if (current(s)) quests();
+  gainXp(150);
   save();
-  menu(
-    "Сигнал принят",
-    "«Тихая бухта, слышим вас! Идём к берегу». Катер нашёл лагерь по сигналу. Выжившие в безопасности.<br><br>Все пять глав пройдены. Убито зомби · " +
-      s.kills +
-      ". Награда · 100 опыта.",
-    [
-      [
-        "Свободная игра",
-        "Сохраните лагерь и продолжайте вылазки",
-        "Играть",
-        close,
-      ],
-    ],
-  );
+  play("chapter");
+  panel.open("dialog", { title: "Сигнал принят", text: "«Старый дом, слышим вас. Колонна выходит на рассвете, держите свет в окне». Вы выстояли. Побеждено врагов: " + s.kills + ". Можно остаться и исследовать район дальше.", actions: [["Продолжить игру", null]] });
 }
-const screenPoint = new T.Vector3();
-function placeMarker(el, o, height) {
-  screenPoint.set(o.x, height, o.z).project(cam);
-  el.style.left = (screenPoint.x + 1) * 50 + "%";
-  el.style.top = (1 - screenPoint.y) * 50 + "%";
+function signal() {
+  if (s.wave) return say("Сигнал передаётся. Держитесь!");
+  if (s.won) return speak("Помощь уже в пути.");
+  if (!["signal", "wave"].includes(current(s)?.tasks[0].key)) return say("Сначала закончите текущее задание");
+  panel.open("dialog", { title: "Последний сеанс", text: "На сигнал сбегутся три волны заражённых. Проверьте оружие, бинты и воду. Уйти из дома до конца боя не получится.", actions: [["Начать передачу", () => { event("signal"); s.base.wave = s.count.wave || 0; s.wave = 1; play("alarm"); banner("Они идут на сигнал", "Волна 1 из 3"); spawnWave(); save(); }], ["Подготовиться", null]] });
 }
-function feedback(o, text, style = "") {
-  const el = document.createElement("span");
-  el.textContent = text;
-  el.className = "float " + style;
-  $("markers").append(el);
-  placeMarker(el, o, o.spec ? o.spec.size * 2.35 : 1.55);
-  setTimeout(() => el.remove(), 850);
+
+// Interacting.
+const actionable = (o) => o.node || o.store || ["fire", "well", "bench", "radio", "corpse"].includes(o.t);
+const reachOf = (o) => (o.node && !o.node.tool && !o.loot ? 1.35 : (o.hw ? Math.max(o.hw, o.hd) : o.r * (o.size || 1)) + 1.15);
+const gap = (o) => (o.hw ? Math.hypot(Math.max(0, Math.abs(s.x - o.x) - o.hw), Math.max(0, Math.abs(s.z - o.z) - o.hd)) + Math.max(o.hw, o.hd) : dist(o));
+const things = () => [...world.objects, ...corpses];
+function nearest() {
+  let best = null, bd = 9;
+  for (const o of things()) {
+    if (!actionable(o) || (o.t === "corpse" && o.fall < 1)) continue;
+    const g = gap(o);
+    if (g > reachOf(o)) continue;
+    const ahead = Math.cos(Math.atan2(o.x - s.x, o.z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" && !count(s, "meat") ? 0.6 : 0);
+    if (d < bd) { bd = d; best = o; }
+  }
+  return best;
 }
-function removeObject(o) {
-  world.remove(o.g);
-  o.g.traverse((m) => {
-    if (!m.isMesh) return;
-    if (m.geometry.attributes.color) m.geometry.dispose();
-    if (![mat, cloth, leaf].includes(m.material)) m.material.dispose();
-  });
-}
-function strike(f) {
-  const n = damage[s.hand] || 9;
-  f.hp -= n;
-  f.g.scale.y = f.spec.size * 0.81;
-  f.marker.lastChild.style.width = Math.max(0, (100 * f.hp) / f.spec.hp) + "%";
-  if (f.hp > 0) {
-    feedback(f, "−" + n, "hit");
+function use(o = nearest()) {
+  if (paused || placing || job || swing > 0) return;
+  if (!o) return;
+  facing = Math.atan2(o.x - s.x, o.z - s.z);
+  if (o.t === "corpse" || o.store || o.loot) return openStore(o);
+  if (o.node) {
+    if (o.node.tool && !findTool(s, o.node.tool)) return fail(o.node.tool === "axe" ? "Нужен топор" : "Нужна кирка");
+    job = { o, t: 0 };
     return;
   }
-  foes.splice(foes.indexOf(f), 1);
-  f.marker.remove();
-  removeObject(f);
-  s.dead.push(f.id);
-  s.kills++;
-  if (s.zone === 1) s.story.forest++;
-  gain(f.spec.xp);
-  if (f.kind === "boss") {
-    s.story.boss = true;
-    inv.med += 2;
-    msg("Смотритель повержен · +2 аптечки");
-  } else if (s.kills % 4 === 0) {
-    inv.med++;
-    msg("У зомби найдена аптечка");
-  }
-  feedback(f, "+" + f.spec.xp + " опыта");
-  if (s.wave && !foes.length) {
-    if (s.wave === 2) return victory();
-    s.wave++;
-    s.dead = [];
-    spawnWave();
-    msg("Вторая волна · держитесь!");
-  }
+  if (o.t === "fire") {
+    if (!s.bag.some((b) => b?.k === "meat")) return speak(s.hp < maxHp(s) ? "Тепло. Посижу у огня, пока не отпустит." : "Сюда бы кусок мяса...");
+    job = { o, t: 0, cook: true };
+  } else if (o.t === "well") {
+    if (cd > 0) return;
+    cd = 0.9;
+    if (s.water >= 99) return speak("Больше не хочется.");
+    s.water = Math.min(100, s.water + 30);
+    play("drink");
+    float(s, "+30 воды", "good");
+  } else if (o.t === "bench") panel.open("craft", { tab: "items", recipe: "machete" });
+  else if (o.t === "radio") signal();
 }
-function harvest(o) {
-  const k = tools[o.t];
-  if (k && !inv[k]) {
-    auto = false;
-    goal = target = null;
-    return msg(
-      k === "axe"
-        ? "Нужен топор · запасной в палатке"
-        : "Нужна кирка · крафт из 4 брёвен",
-    );
+function openStore(o) {
+  const list = o.loot || (o.built ? o.built.store : typeof o.store === "string" ? s[o.store] : o.store.list), key = o.node ? "open:" + o.t : o.t === "corpse" ? null : "open:" + o.t;
+  if (o.loot && !o.seen) o.seen = true;
+  if (auto && (o.loot || o.t === "corpse")) {
+    // Auto mode empties pockets without opening a window.
+    const before = list.map((v) => v && { ...v }), all = pour(list, list.length, s.bag, inv());
+    before.forEach((v, i) => { const n = v ? v.n - (list[i]?.n || 0) : 0; if (n) { float(s, "+" + n + " " + ITEMS[v.k].name); note(s, "get:" + v.k, n); } });
+    play("pick");
+    if (!all) { fail("Ваш инвентарь полон"); setAuto(false); }
+    else finish(o);
+    if (key) event(key);
+    changed();
+    return;
   }
-  if (k) {
-    held(k);
-    o.left = (o.left ?? hits[o.t]) - 1;
-    if (o.left > 0) {
-      mining = o;
-      feedback(o, names[k] + " · " + (hits[o.t] - o.left) + " / " + hits[o.t]);
-      return;
-    }
-  }
-  const n = yields[o.t];
-  inv[o.t] += n;
-  if (o.t === "scrap" && s.zone === 2) s.story.ore += n;
-  s.taken.push(o.id);
-  objects.splice(objects.indexOf(o), 1);
-  removeObject(o);
-  feedback(o, "+" + n + " " + names[o.t]);
-  gain(5);
-  if (k && --s.wear[k] === 0) {
-    inv[k] = 0;
-    if (s.hand === k) s.hand = inv.spear ? "spear" : null;
-    msg(
-      k === "axe"
-        ? "Топор сломан · возьмите другой в палатке"
-        : "Кирка сломана · сделайте новую",
-    );
-  }
+  panel.open("store", { name: o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", onClose: () => { if ((o.loot || o.t === "corpse") && !list.some(Boolean)) finish(o); if (key) event(key); changed(); } });
 }
-function action(o = nearest()) {
-  if (cd > 0 || placing || !$("overlay").hidden) return;
-  if (!o) return msg("Подойдите ближе к цели");
-  if (s.wave && o.t !== "bad") {
-    goal = target = null;
-    return msg("Оборона · подождите, пока зомби подойдёт");
+function finish(o) {
+  if (o.t === "corpse") { o.empty = true; o.age = 1e3; return; }
+  s.taken[o.id] = s.time;
+  o.gone = 0;
+  world.remove(o);
+  fading.push(o);
+}
+const fading = [];
+const JUNK = { tree: [0xc08a5a, 0x8c5f3c, 0x476a50], rock: [0xa9a4ad, 0x8b8790], ore: [0xc7622c, 0x6e6a70], stick: [0x9a6d4a], pebble: [0xb4adb2], grass: [0xb7993f, 0x8f8440], bush: [0x5f7f45, 0xc02428] };
+function work(dt) {
+  const { o } = job, n = o.node;
+  job.t += dt;
+  if (job.cook) {
+    if (job.t < 1.1) return;
+    job.t = 0;
+    if (!take({ ...s, zone: 9 }, "meat", 1)) return (job = null);
+    if (give(s, "roast", 1)) { give(s, "meat", 1); job = null; return fail("Ваш инвентарь полон"); }
+    play("fire");
+    float(s, "+1 Жареное мясо");
+    event("roast");
+    if (!s.bag.some((b) => b?.k === "meat")) job = null;
+    return;
   }
-  cd = 0.42;
-  swing = 0.3;
-  mining = null;
-  hero.g.rotation.y = Math.atan2(o.x - s.x, o.z - s.z);
-  if (o.t === "bad") {
-    held(s.hand);
-    strike(o);
-    if (o.hp > 0) return;
-  } else if (o.id !== undefined) {
-    harvest(o);
-    if (mining) return;
-  } else if (o.t === "fire") {
-    s.hp = max();
-    msg("Вы согрелись · здоровье восстановлено");
-  } else if (o.t === "tent") tent();
-  else if (o.t === "bench") book();
-  else if (o.t === "radio") radio();
-  if (o === target) goal = target = null;
-  refresh();
+  if (!n.tool) {
+    if (job.t < 0.42) return;
+    job = null;
+    const rest = give(s, n.gives[0], n.gives[1]);
+    if (rest === n.gives[1]) { setAuto(false); return fail("Ваш инвентарь полон"); }
+    collect(o, n.gives[1] - rest);
+    return;
+  }
+  if (swing > 0) return;
+  const tool = findTool(s, n.tool);
+  if (!tool) return (job = null);
+  hold(n.tool);
+  swing = swingLen = 0.62;
+  struck = false;
+  swingAt = o;
+  play("swing");
+}
+function chop(o) {
+  const n = o.node, tool = findTool(s, n.tool);
+  if (!tool || !world.objects.includes(o)) return;
+  o.left = (o.left ?? n.hits) - 1;
+  o.shake = 0.3;
+  shake = 0.06;
+  play(o.t === "tree" ? "chop" : "mine");
+  burst(o.x + (s.x - o.x) * 0.3, 0.9, o.z + (s.z - o.z) * 0.3, JUNK[o.t], 7, 0.9);
+  if (o.left > 0) return;
+  job = null;
+  const [k, amount] = n.gives, rest = give(s, k, amount);
+  if (rest === amount) { o.left = 1; setAuto(false); return fail("Ваш инвентарь полон"); }
+  if (o.t === "tree") { play("fall"); o.fell = Math.atan2(o.x - s.x, o.z - s.z); } else { play("crumble"); burst(o.x, 0.5, o.z, JUNK[o.t], 16, 1.3, 0.17); }
+  event("cut:" + o.t);
+  collect(o, amount - rest);
+  if (wearOut(s, tool)) { play("break"); fail(n.tool === "axe" ? "Топор сломался" : "Кирка сломалась"); changed(); }
+}
+function collect(o, amount) {
+  const [k] = o.node.gives;
+  if (!o.node.tool) { play("pick"); burst(o.x, 0.35, o.z, JUNK[o.t], 5, 0.6, 0.06); }
+  float(s, "+" + amount + " " + ITEMS[k].name);
+  gainXp(o.node.xp);
+  finish(o);
+  event("get:" + k, amount);
   save();
 }
-function enemyTurn(f, dt) {
-  const spec = f.spec,
-    d = dist(f);
-  f.wait -= dt;
-  f.g.scale.y = Math.min(spec.size, f.g.scale.y + dt * 2);
-  const alert = s.wave || d < spec.range;
-  const moving = alert && d > 1.15 * spec.size;
-  if (alert) {
-    f.g.rotation.y = Math.atan2(s.x - f.x, s.z - f.z);
-    if (moving) {
-      const step = spec.speed * dt,
-        dx = (s.x - f.x) / d,
-        dz = (s.z - f.z) / d;
-      let nx = f.x + dx * step,
-        nz = f.z + dz * step;
-      // Slide around barricades. A horde can break through a sealed perimeter.
-      const wall = objects.find(
-        (o) =>
-          o.t === "wall" &&
-          dist(o, { x: nx, z: nz }) < 1.12 &&
-          dist(o, f) > dist(o, { x: nx, z: nz }),
-      );
-      if (wall) {
-        f.blocked = (f.blocked || 0) + dt;
-        if (f.blocked < 1.2) {
-          nx = f.x - dz * step;
-          nz = f.z + dx * step;
-        }
-      } else f.blocked = 0;
-      f.x = nx;
-      f.z = nz;
-    } else if (f.wait <= 0) {
-      const n = Math.ceil(spec.hit * (s.vest ? 0.5 : 1));
-      s.hp -= n;
-      f.wait = spec.delay;
-      hurt = 0.22;
-      feedback(s, "−" + n, "hurt");
-      if (s.hp <= 0) {
-        for (const k of ["tree", "stone", "scrap", "berry"])
-          inv[k] = Math.floor(inv[k] / 2);
-        s.hp = max();
-        s.wave = 0;
-        enterZone(0);
-        dock();
-        msg("Вы погибли · потеряна половина материалов");
-        return true;
+function consume(list, i) {
+  const o = list[i], it = ITEMS[o.k];
+  if (it.quick && s.hp >= maxHp(s)) return say("Здоровье полное");
+  if (it.water && !it.food && s.water > 98) return say("Пить не хочется");
+  if (it.food && s.food > 98 && s.hp >= maxHp(s)) return say("Есть не хочется");
+  s.food = Math.min(100, s.food + (it.food || 0));
+  s.water = Math.min(100, s.water + (it.water || 0));
+  s.hp = Math.max(1, Math.min(maxHp(s), s.hp + (it.hp || 0)));
+  if (!--o.n) list[i] = null;
+  play(it.sound);
+  if (it.hp > 0) float(s, "+" + it.hp, "good");
+  if (it.food) event("eat");
+  changed();
+}
+function heal() {
+  if (cd > 0) return;
+  let list = s.gear, i = "quick";
+  if (!list[i]) {
+    list = s.bag;
+    i = s.bag.findIndex((o) => o && ITEMS[o.k].quick);
+    if (i < 0) return fail("Нет бинтов");
+  }
+  cd = 0.7;
+  consume(list, i);
+}
+function craft(k) {
+  const r = RECIPES[k];
+  if (missing(s, r.cost).length) return play("full");
+  const undo = JSON.stringify([s.bag, s.chest, s.built]);
+  for (const [i, n] of Object.entries(r.cost)) take(s, i, n);
+  if (give(s, k, 1)) {
+    // Not enough room: put every material back.
+    const [bag, chest, built] = JSON.parse(undo);
+    s.bag.splice(0, s.bag.length, ...bag);
+    s.chest.splice(0, s.chest.length, ...chest);
+    s.built.forEach((b, i) => { if (b.store) b.store.splice(0, b.store.length, ...built[i].store); });
+    play("full");
+    return say("Ваш инвентарь полон");
+  }
+  play("craft");
+  say("Создано: " + ITEMS[k].name);
+  gainXp(8);
+  event("craft:" + k);
+  save();
+}
+
+// Building.
+function place(t) {
+  placing = { t, x: Math.round(s.x + Math.sin(facing) * 3), z: Math.round(s.z + Math.cos(facing) * 3), rot: 0 };
+  setAuto(false);
+  $("placing").hidden = false;
+  $("placing").innerHTML = "<span>" + BUILDS[t].name + '</span><button data-p="turn">' + glyph("turn") + 'Повернуть</button><button data-p="ok" class="gold">' + glyph("check") + 'Поставить</button><button data-p="no">' + glyph("close") + "Отмена</button>";
+}
+function canPlace() {
+  const { x, z, t, rot } = placing, side = Math.abs(Math.sin(rot)) > 0.5;
+  if (Math.max(Math.abs(x), Math.abs(z)) > 19 || s.zone) return false;
+  if (t === "floor") return !world.inHouse(x, z) && !s.built.some((b) => b.t === "floor" && Math.abs(b.x - x) < 2 && Math.abs(b.z - z) < 2) && world.free(x, z, 0.5);
+  if (dist(placing) < 0.9) return false;
+  const pts = t === "wall" ? [-0.8, 0, 0.8] : [0];
+  return pts.every((d) => !world.blocked(x + (side ? 0 : d), z + (side ? d : 0), t === "wall" ? 0.1 : 0.55));
+}
+function endPlacing() { placing = null; ghost.visible = false; $("placing").hidden = true; }
+function confirmPlace() {
+  if (!canPlace()) return fail("Здесь занято");
+  const { t, x, z, rot } = placing, cost = BUILDS[t].cost;
+  if (missing(s, cost).length) return endPlacing();
+  for (const [k, n] of Object.entries(cost)) take(s, k, n);
+  const b = { t, x, z, rot, ...(t === "box" ? { store: Array(15).fill(null) } : {}), ...(t === "wall" ? { hp: 5 } : {}) };
+  s.built.push(b);
+  world.add(t, x, z, rot, { built: b, store: b.store ? b : null, name: b.store ? "Ящик" : undefined });
+  world.changed();
+  unstick(s);
+  play("build");
+  burst(x, 0.4, z, [0xc79a6a, 0x9c7650], 12, 1);
+  gainXp(8);
+  event("build:" + t);
+  save();
+  // Walls and floors are laid in series.
+  if (["wall", "floor"].includes(t) && !missing(s, cost).length) placing = { t, rot, x: x + (Math.abs(Math.sin(rot)) > 0.5 ? 0 : 2), z: z + (Math.abs(Math.sin(rot)) > 0.5 ? 2 : 0) };
+  else endPlacing();
+}
+$("placing").onclick = (e) => {
+  const k = e.target.closest("[data-p]")?.dataset.p;
+  if (!k || !placing) return;
+  play("click");
+  if (k === "turn") placing.rot = (placing.rot + Math.PI / 2) % Math.PI;
+  if (k === "ok") confirmPlace();
+  if (k === "no") endPlacing();
+};
+
+const panel = createPanel({
+  s, icon, figure: setFigure, say, changed, consume, craft, place, travel,
+  saved: () => storage,
+  pause() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = false; job = way = null; if (placing) endPlacing(); },
+  resume() { paused = false; hudAt = 0; if (!s.look) panel.open("look"); },
+  leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
+  reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
+  async fullscreen() {
+    try {
+      if (document.fullscreenElement) return await document.exitFullscreen();
+      await document.documentElement.requestFullscreen();
+      await screen.orientation?.lock?.("landscape");
+    } catch { if (!document.fullscreenElement) say("Полный экран недоступен в этом браузере"); }
+  },
+});
+export const onLeave = (fn) => $("overlay").addEventListener("leave", fn);
+
+// Controls.
+const keys = new Set(), stick = $("stick"), nub = $("nub");
+let finger = null;
+function drag(e) {
+  if (e.pointerId !== finger) return;
+  const b = stick.getBoundingClientRect(), R2 = b.width * 0.34, x = e.clientX - b.left - b.width / 2, z = e.clientY - b.top - b.height / 2, l = Math.max(R2, Math.hypot(x, z));
+  joy = { x: x / l, z: z / l };
+  if (Math.hypot(joy.x, joy.z) < 0.16) joy = { x: 0, z: 0 };
+  nub.style.transform = "translate(" + (x / l) * R2 + "px," + (z / l) * R2 + "px)";
+}
+stick.onpointerdown = (e) => { finger = e.pointerId; stick.setPointerCapture(finger); drag(e); };
+stick.onpointermove = drag;
+stick.onlostpointercapture = () => { finger = null; joy = { x: 0, z: 0 }; nub.style.transform = ""; };
+function press(id, down, up) {
+  const b = $(id);
+  b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); b.classList.add("down"); down(); };
+  b.onlostpointercapture = () => { b.classList.remove("down"); up?.(); };
+}
+function setAuto(on) {
+  if (auto === on) return;
+  auto = on;
+  job = way = null;
+  $("auto").classList.toggle("on", on);
+  $("auto").setAttribute("aria-pressed", on);
+}
+function setSneak(on) {
+  sneaking = on;
+  $("sneak").classList.toggle("on", on);
+  $("sneak").setAttribute("aria-pressed", on);
+}
+press("hit", () => { hitting = true; attack(); }, () => (hitting = false));
+press("use", () => { using = true; use(); }, () => (using = false));
+press("sneak", () => { setSneak(!sneaking); play("click"); });
+press("auto", () => { setAuto(!auto); play("click"); });
+press("quick", heal);
+const openBuild = () => panel.open("craft", { tab: "build", recipe: "bench" }), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", { tab: "items" }), journal: () => panel.open("journal"), map: () => panel.open("map") };
+$("dock").innerHTML = [["map", "Карта"], ["journal", "Журнал"], ["craft", "Крафт"], ["pack", "Рюкзак"]].map(([k, t]) => '<button data-k="' + k + '" aria-label="' + t + '">' + glyph(k) + "</button>").join("");
+$("dock").onclick = (e) => OPEN[e.target.closest("[data-k]")?.dataset.k]?.();
+$("quest").onclick = OPEN.journal;
+$("map").onclick = OPEN.map;
+$("gear").innerHTML = glyph("gear");
+$("gear").onclick = () => panel.open("settings");
+$("build").innerHTML = glyph("craft");
+$("build").onclick = openBuild;
+$("sneak").innerHTML = glyph("sneak");
+$("auto").innerHTML = glyph("auto") + "<small>Авто</small>";
+window.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  const k = e.code;
+  wake();
+  if (["Space", "ArrowUp", "ArrowDown"].includes(k)) e.preventDefault();
+  if (k === "Escape") return placing ? endPlacing() : panel.mode ? panel.close() : undefined;
+  const views = { KeyI: ["bag", OPEN.pack], Tab: ["bag", OPEN.pack], KeyC: ["craft", OPEN.craft], KeyJ: ["journal", OPEN.journal], KeyM: ["map", OPEN.map] }[k];
+  if (views && !e.repeat && !["look", "dialog"].includes(panel.mode)) { e.preventDefault(); return panel.mode === views[0] ? panel.close() : views[1](); }
+  if (paused || e.repeat || innerWidth <= innerHeight) return;
+  if (placing) { if (k === "KeyR") placing.rot = (placing.rot + Math.PI / 2) % Math.PI; if (k === "Enter" || k === "KeyE") confirmPlace(); }
+  keys.add(k);
+  if (k === "Space") attack();
+  if (k === "KeyE" && !placing) use();
+  if (k === "KeyH") heal();
+  if (k === "KeyB") openBuild();
+  if (k === "KeyF") setAuto(!auto);
+  if (k === "KeyX" || k === "ControlLeft") setSneak(!sneaking);
+});
+window.addEventListener("keyup", (e) => keys.delete(e.code));
+window.addEventListener("blur", () => { keys.clear(); hitting = using = false; save(); });
+window.addEventListener("pagehide", save);
+for (const t of ["pointerdown", "pointerup", "touchend"]) window.addEventListener(t, wake);
+const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), 0), point = new T.Vector3();
+function ground(e) {
+  ray.setFromCamera({ x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 }, cam);
+  return ray.ray.intersectPlane(plane, point);
+}
+R.domElement.addEventListener("pointermove", (e) => { if (placing && (e.pointerType === "mouse" || e.buttons) && ground(e)) { placing.x = Math.round(point.x); placing.z = Math.round(point.z); } });
+R.domElement.addEventListener("pointerdown", (e) => {
+  if (paused || !ground(e)) return;
+  const x = point.x, z = point.z;
+  if (placing) { placing.x = Math.round(x); placing.z = Math.round(z); if (e.pointerType === "mouse") confirmPlace(); return; }
+  setAuto(false);
+  const near = (list, r) => list.reduce((b, o) => { const d = Math.hypot(o.x - x, o.z - z) - (o.r || 0) * 0.6 - (o.hw || 0) * 0.7; return d < (b ? b.d : r) ? { o, d } : b; }, null)?.o;
+  const foe = near(foes.filter((f) => !f.sleep), 1.1), o = foe || near(things().filter(actionable), 0.8);
+  job = null;
+  walkTo(o || { x, z }, o);
+});
+// Snagged on a corner: step back to the middle of the free cell and look for the way again.
+function unjam() {
+  const { o, to, tries = 0 } = way, c = world.centre(s);
+  if (tries > 3) { if (o && !o.spec) o.skip = clock + 25; way = null; return; }
+  walkTo(to, o);
+  way.tries = tries + 1;
+  if (!world.blocked(c.x, c.z, 0.27)) way.list.unshift(c);
+}
+function walkTo(p, o = null) { way = { list: world.path(s, p), o, to: { x: p.x, z: p.z }, age: 0 }; }
+
+function advanceAuto() {
+  // Danger first, then loot, then whatever the bag and tools allow.
+  const f = closestFoe(4.2);
+  if (f && !f.spec.timid && (f.alert || dist(f) < 2.4)) {
+    if (s.hp < maxHp(s) * 0.4) heal();
+    if (dist(f) <= weapon().reach + 0.3) { way = null; return attack(); }
+    return walkTo(f, f);
+  }
+  if (job || swing > 0 || way) return;
+  if (s.hp < maxHp(s) * 0.35) { setAuto(false); return fail("Мало здоровья"); }
+  const wanted = current(s)?.tasks.filter((t) => progress(s, t) < t.n).map((t) => t.goal.split(":")[0]) || [];
+  const fits = (k) => s.bag.slice(0, inv()).some((o) => !o || (o.k === k && o.n < ITEMS[k].max));
+  let best = null, bd = 17;
+  for (const o of things()) {
+    if (o.skip > clock || o.empty || !(o.node || o.t === "corpse") || (o.node?.tool && !findTool(s, o.node.tool)) || (o.node?.gives && !fits(o.node.gives[0]))) continue;
+    if (Math.max(Math.abs(o.x), Math.abs(o.z)) > EDGE - 0.6) continue;
+    const d = dist(o) - (wanted.includes(o.t) ? 6 : 0) + (foes.some((e) => !e.spec.timid && !e.sleep && dist(e, o) < 5) ? 9 : 0) + (o.node?.tool ? 2 : 0);
+    if (d < bd) { bd = d; best = o; }
+  }
+  if (!best) { setAuto(false); return say(s.bag.slice(0, inv()).every(Boolean) ? "Ваш инвентарь полон" : "Рядом больше нечего собирать"); }
+  walkTo(best, best);
+}
+function moveHero(dt) {
+  let jx = joy.x + (keys.has("KeyD") || keys.has("ArrowRight")) - (keys.has("KeyA") || keys.has("ArrowLeft")), jz = joy.z + (keys.has("KeyS") || keys.has("ArrowDown")) - (keys.has("KeyW") || keys.has("ArrowUp"));
+  const l = Math.hypot(jx, jz);
+  let dx = 0, dz = 0, pace = 1;
+  if (l > 0.05) {
+    if (auto) setAuto(false);
+    job = way = null;
+    pace = Math.min(1, Math.max(0.45, l));
+    dx = (jx * COS + jz * SIN) / l;
+    dz = (-jx * SIN + jz * COS) / l;
+  } else if (hitting || keys.has("Space")) {
+    const f = closestFoe(5), r = weapon().reach;
+    if (f && dist(f) > r * 0.9 + f.spec.size * 0.2 && swing <= 0) { const d = dist(f); dx = (f.x - s.x) / d; dz = (f.z - s.z) / d; }
+    else if (swing <= 0) attack();
+  } else if (way) {
+    const o = way.o;
+    way.age += dt;
+    if (o?.spec) {
+      if (!foes.includes(o)) way = null;
+      else if (dist(o) <= weapon().reach) { attack(); if (!auto) way.age = 0; }
+      else if (way.age > 0.5) walkTo(o, o);
+    } else if (o && gap(o) <= reachOf(o) - 0.12) { way = null; use(o); }
+    if (way && !(o?.spec && dist(o) <= weapon().reach)) {
+      const n = way.list[0] || (Math.hypot(way.to.x - s.x, way.to.z - s.z) > 0.2 && !world.blocked(way.to.x, way.to.z, 0.2) ? way.to : null);
+      if (!n || way.age > 14) { if (o) o.skip = clock + 25; way = null; }
+      else {
+        const d = Math.hypot(n.x - s.x, n.z - s.z);
+        if (d < 0.14) way.list.shift();
+        else { pace = Math.min(1, d / (4.5 * dt)); dx = (n.x - s.x) / d; dz = (n.z - s.z) / d; }
       }
-      refresh();
     }
   }
-  walk(f, moving);
-  f.arms[0].rotation.x =
-    -1.24 +
-    0.12 * Math.sin(clock * 6 + f.id) -
-    (f.wait > spec.delay - 0.25 ? 0.62 : 0);
-  f.arms[1].rotation.x = -1.34 - 0.1 * Math.sin(clock * 6 + f.id);
-  f.g.position.set(f.x, 0, f.z);
-  f.marker.hidden = d > 9.6;
-  if (!f.marker.hidden) placeMarker(f.marker, f, spec.size * 2.16);
-  return false;
-}
-function walk(p, moving) {
-  let a = moving ? Math.sin(clock * 12) * 0.57 : 0;
-  p.legs[0].rotation.x = a;
-  p.legs[1].rotation.x = -a;
-  p.body.position.y = Math.abs(a) * 0.11;
-  if (p === hero) {
-    p.arms[0].rotation.x = -a;
-    p.arms[1].rotation.x = swing > 0 ? -Math.sin(swing * 10) * 2.1 : a;
+  const moving = !!(dx || dz), speed = (sneaking ? 2 : 4.5) * pace * (swing > 0 ? 0.42 : 1) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1);
+  if (moving) {
+    const turn = Math.atan2(dx, dz) - facing;
+    if (swing <= 0) facing += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 13);
+    const px = s.x, pz = s.z;
+    slide(s, dx * speed * dt, dz * speed * dt, 0.27);
+    if (way && Math.hypot(s.x - px, s.z - pz) < speed * dt * 0.15) { way.stuck = (way.stuck || 0) + dt; if (way.stuck > 0.3) unjam();  }
+    phase += dt * speed * 2.35;
+    stepAt -= dt * speed;
+    if (stepAt < 0) { stepAt = 1.33; play("step", sneaking ? 0.3 : 0.9, world.inHouse(s.x, s.z)); }
   }
+  hero.move = (hero.move || 0) + ((moving ? Math.min(1, speed / 4) : 0) - (hero.move || 0)) * Math.min(1, dt * 12);
+  const limit = EDGE + 1.2;
+  s.x = Math.max(-limit, Math.min(limit, s.x));
+  s.z = Math.max(-limit, Math.min(limit, s.z));
+  const out = Math.max(Math.abs(s.x), Math.abs(s.z)) > EDGE + 0.6;
+  if (out && !atEdge && !s.wave) { atEdge = true; panel.open("map", { place: goalZone() ?? (s.zone ? 0 : 1) }); }
+  if (!out && Math.max(Math.abs(s.x), Math.abs(s.z)) < EDGE) atEdge = false;
 }
-let old = "",
-  hudtime = 0;
+function slide(o, dx, dz, r) {
+  const inside = world.blocked(o.x, o.z, r * 0.9);
+  if (inside || !world.blocked(o.x + dx, o.z, r)) o.x += dx;
+  if (inside || !world.blocked(o.x, o.z + dz, r)) o.z += dz;
+}
+
+function moveFoe(f, dt) {
+  const { spec } = f, d = dist(f), rad = 0.26 * spec.size;
+  f.idle += dt;
+  f.wait -= dt;
+  if (f.flash > 0) f.flash -= dt;
+  const kick = Math.hypot(f.push.x, f.push.z);
+  if (kick > 0.05) { slide(f, f.push.x * dt, f.push.z * dt, rad); f.push.x *= 1 - Math.min(1, dt * 7); f.push.z *= 1 - Math.min(1, dt * 7); }
+  if (f.sleep) {
+    pose(f.rig, { idle: 0, crouch: 0 });
+    f.g.rotation.set(-1.45, 0.9, 0, "YXZ");
+    f.g.position.set(f.x, 0.16, f.z);
+    if ((s.count["equip:weapon"] || 0) > 0 && (f.rise = (f.rise || 0) + dt) > 1.4) { f.sleep = false; f.stand = 0; play("groan", 0.9); f.wait = 1.2; }
+    return;
+  }
+  if (f.stand !== undefined && f.stand < 1) {
+    f.stand = Math.min(1, f.stand + dt * 0.9);
+    f.g.rotation.set(-1.45 * (1 - f.stand), 0.9, 0, "YXZ");
+    f.g.position.y = 0.16 * (1 - f.stand);
+    pose(f.rig, { idle: f.idle, undead: true, crouch: 1 - f.stand });
+    if (f.stand === 1) { f.dir = 0.9; f.alert = true; }
+    return;
+  }
+  // Noticing the hero: crouching helps, and helps more from behind.
+  if (!f.alert) {
+    const behind = Math.cos(Math.atan2(s.x - f.x, s.z - f.z) - f.dir) < -0.15, range = spec.sight * (sneaking ? (behind ? 0.2 : 0.45) : behind ? 0.7 : 1);
+    if (d < range && (!world.inHouse(f.x, f.z) || d < 4.6 || world.inHouse(s.x, s.z))) {
+      f.alert = true;
+      if (!spec.timid) { play(f.kind === "boss" ? "roar" : spec.animal ? "wolf" : "attack", 1); float(f, "!", "spot"); }
+    }
+  } else if (!s.wave) {
+    f.calm = d > spec.sight * (spec.timid ? 1.9 : 1.9) ? (f.calm || 0) + dt : 0;
+    if (f.calm > (spec.timid ? 1.2 : 3)) { f.alert = false; f.home = { x: f.x, z: f.z }; f.calm = 0; }
+  }
+  if (Math.random() < dt * 0.07 && !spec.timid) play(spec.animal ? "wolf" : "groan", Math.max(0, 1 - d / 15) * 0.8);
+  let go = null, speed = spec.speed;
+  if (f.act > 0) {
+    f.act += dt / (f.kind === "runner" || spec.animal ? 0.6 : 0.95);
+    if (!f.done && f.act > 0.5) {
+      f.done = true;
+      if (f.at) { f.at.hp--; play("chop"); burst(f.at.x, 0.8, f.at.z, [0xb98a5c], 7); if (f.at.hp <= 0) smash(f.at); }
+      else if (d < 1.5 * spec.size + 0.25) { damage(spec.hit, spec.name.toLowerCase()); if (paused) return; }
+      else play("swing");
+    }
+    if (f.act >= 1) f.act = 0;
+  } else if (f.alert && spec.timid) {
+    const a = Math.atan2(f.x - s.x, f.z - s.z);
+    f.flee ??= a;
+    if ((f.think -= dt) < 0 || world.blocked(f.x + Math.sin(f.flee), f.z + Math.cos(f.flee), 0.4)) { f.flee = a + (Math.random() - 0.5) * 2.2; f.think = 0.7; }
+    if (Math.max(Math.abs(f.x), Math.abs(f.z)) > EDGE - 1.5) f.flee = Math.atan2(-f.x, -f.z) + (Math.random() - 0.5) * 1.6;
+    go = [Math.sin(f.flee), Math.cos(f.flee)];
+    if (d > 12) go = null;
+  } else if (f.alert) {
+    combat = Math.max(combat, d < 11 ? 1.5 : 0);
+    if (d < 1.12 * spec.size + 0.2 && f.wait <= 0) { f.act = 0.01; f.done = false; f.at = null; f.wait = spec.delay; f.dir = Math.atan2(s.x - f.x, s.z - f.z); play(spec.animal ? "wolf" : "attack", 0.7); }
+    else if (d > 0.95 * spec.size) {
+      f.think -= dt;
+      if (f.think < 0) {
+        f.think = 0.55 + Math.random() * 0.3;
+        let clear = true;
+        for (let i = 0.4; i < d - 0.5 && clear; i += 0.4) clear = !world.blocked(f.x + ((s.x - f.x) / d) * i, f.z + ((s.z - f.z) / d) * i, rad);
+        f.way = clear ? null : world.path(f, s, 2600);
+        // Barricaded in: go for the nearest wall the player built.
+        f.shut = !clear && (!f.way.length || Math.hypot(f.way.at(-1).x - s.x, f.way.at(-1).z - s.z) > 1.8);
+      }
+      while (f.way?.length && Math.hypot(f.way[0].x - f.x, f.way[0].z - f.z) < 0.3) f.way.shift();
+      const n = f.way?.[0] || s, l = Math.max(0.01, Math.hypot(n.x - f.x, n.z - f.z));
+      go = [(n.x - f.x) / l, (n.z - f.z) / l];
+      if (f.shut && f.wait <= 0) {
+        const b = world.objects.find((o) => o.built?.t === "wall" && dist(o, f) < 1.7);
+        if (b) { b.built.hp ??= 5; f.at = b.built; f.act = 0.01; f.done = false; f.wait = 1.6; f.dir = Math.atan2(b.x - f.x, b.z - f.z); go = null; }
+      }
+    }
+  } else {
+    speed *= spec.animal ? 0.22 : 0.42;
+    if ((f.think -= dt) < 0) {
+      f.think = 2 + Math.random() * 4;
+      const a = Math.random() * 7, r = f.guard ? 1.2 : 3.5;
+      f.goal = Math.random() < 0.55 ? { x: f.home.x + Math.cos(a) * r, z: f.home.z + Math.sin(a) * r } : null;
+    }
+    if (f.goal) { const l = Math.hypot(f.goal.x - f.x, f.goal.z - f.z); if (l > 0.3) go = [(f.goal.x - f.x) / l, (f.goal.z - f.z) / l]; else f.goal = null; }
+  }
+  if (go) {
+    const turn = Math.atan2(go[0], go[1]) - f.dir;
+    f.dir += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 7);
+    for (const o of foes) if (o !== f && !o.sleep) { const q = dist(o, f); if (q < 0.75 && q > 0.01) { go[0] += ((f.x - o.x) / q) * 0.7; go[1] += ((f.z - o.z) / q) * 0.7; } }
+    const k = Math.min(1, 1 / Math.hypot(go[0], go[1]));
+    slide(f, go[0] * k * speed * dt, go[1] * k * speed * dt, rad);
+    f.phase += dt * speed * (spec.animal ? 2.6 : 2.9) / spec.size;
+  }
+  f.move = (f.move || 0) + ((go ? Math.min(1, 0.35 + speed / 4) : 0) - (f.move || 0)) * Math.min(1, dt * 9);
+  pose(f.rig, { phase: f.phase, move: f.move, idle: f.idle, act: f.act, undead: true });
+  f.g.position.set(f.x, 0, f.z);
+  f.g.rotation.set(f.flash > 0 ? -f.flash * 1.1 : 0, f.dir, 0, "YXZ");
+}
+function smash(b) {
+  const o = world.objects.find((v) => v.built === b);
+  s.built.splice(s.built.indexOf(b), 1);
+  if (!o) return;
+  world.remove(o);
+  world.root.remove(o.g);
+  dispose(o.g);
+  play("break");
+  burst(b.x, 0.8, b.z, [0xb98a5c, 0x8f6843], 18, 1.4, 0.16);
+}
+
+// What the campaign asks for, translated into a place on the map or a button.
+const HOME = ["truck", "house", "chest", "fire", "radio"], SOURCE = { log: ["stick", "tree"], stone: ["pebble", "rock"], iron: ["ore:2"], fiber: ["grass"], hide: ["deer:1"], meat: ["deer:1"], nails: ["crate:1"], tape: ["crate:1"], bolts: ["crate:1"], chip: ["cache:3"], berry: ["bush"] };
+const RAW = { rope: "fiber", cloth: "fiber" };
+function goal() {
+  const task = current(s)?.tasks.find((t) => progress(s, t) < t.n);
+  if (!task) return {};
+  let [g, z] = task.goal.split(":");
+  if (g === "bag") return { button: "pack" };
+  if (g === "craft" || g === "build") {
+    const cost = (g === "craft" ? RECIPES : BUILDS)[z].cost, need = missing(s, cost)[0];
+    if (!need) return g === "build" && s.zone ? { zone: 0 } : { button: g };
+    if (RAW[need[0]] && !missing(s, RECIPES[need[0]].cost).length) return { button: "craft" };
+    const src = SOURCE[RAW[need[0]] || need[0]] || [];
+    [g, z] = (src[findTool(s, src[1] === "tree" ? "axe" : "pick") && src[1] ? 1 : 0] || "").split(":");
+  }
+  if (g === "deer") z = 1;
+  if (g === "zone") return { zone: +z };
+  if (task.key === "wave" && !s.wave) g = "radio";
+  if (HOME.includes(g) || (g === "foe" && (task.key === "kill:home" || task.key === "wave"))) z = 0;
+  if (z !== undefined && +z !== s.zone) return { zone: +z };
+  const pickOf = (list) => list.reduce((b, o) => (!b || dist(o) < dist(b) ? o : b), null);
+  if (g === "house") return { at: { x: 6, z: -3.6 } };
+  if (["foe", "deer", "boss"].includes(g)) return { at: pickOf(foes.filter((f) => (g === "foe" ? !f.spec.animal : f.kind === g))) };
+  if (g === "fire" && !count(s, "meat")) return s.zone === 1 ? { at: pickOf(foes.filter((f) => f.kind === "deer")) } : { zone: 1 };
+  return { at: pickOf(world.objects.filter((o) => o.t === g)) };
+}
+const goalZone = () => goal().zone;
+
+// HUD.
+let hudAt = 0, questHtml = "", aim = {};
+const set = (el, html) => { if (el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; } };
+const RING = 2 * Math.PI * 46;
+function hud() {
+  const m = maxHp(s), l = level(s), w = s.gear.weapon, near = nearest();
+  $("name").textContent = s.look?.name || "";
+  $("hp").textContent = Math.max(0, Math.ceil(s.hp));
+  $("hpbar").style.width = (100 * Math.max(0, s.hp)) / m + "%";
+  $("me").classList.toggle("low", s.hp < m * 0.3);
+  set($("needs"), '<span class="' + (s.food < 20 ? "bad" : "") + '">' + glyph("food") + Math.ceil(s.food) + '</span><span class="' + (s.water < 20 ? "bad" : "") + '">' + glyph("drop") + Math.ceil(s.water) + "</span>");
+  $("xp").firstChild.textContent = "Ур. " + l.l;
+  $("xp").querySelector("i i").style.width = (100 * l.xp) / l.need + "%";
+  const f = closestFoe(6.5) || foes.find((o) => o.kind === "boss" && o.alert), box2 = $("foe"), show = f && (f.alert || dist(f) < 4);
+  box2.hidden = !show;
+  if (show) {
+    box2.children[0].textContent = f.spec.name;
+    box2.children[1].textContent = Math.max(0, Math.ceil(f.hp));
+    box2.querySelector("i i").style.width = (100 * Math.max(0, f.hp)) / f.spec.hp + "%";
+  }
+  set($("hit"), '<svg class="wear" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46" stroke-dasharray="' + (w ? (RING * w.w) / ITEMS[w.k].wear : 0).toFixed(0) + ' 999"/></svg>' + (w ? panel.art(w.k) : glyph("fist")));
+  const q = s.gear.quick || s.bag.find((o) => o && ITEMS[o.k].quick);
+  set($("quick"), q ? panel.art(q.k) + "<b>" + q.n + "</b>" : glyph("heart"));
+  $("quick").classList.toggle("dim", !q);
+  const usable = near && !(near.empty), needs = near?.node?.tool && !findTool(s, near.node.tool);
+  set($("use"), glyph(near && ["bench", "radio", "chest", "box", "truck", "crate", "cache"].includes(near.t) ? "gears" : near?.t === "well" ? "drop" : "hand"));
+  $("use").classList.toggle("dim", !usable);
+  $("use").classList.toggle("on", !!usable && !needs);
+  aim = goal();
+  for (const [id, k] of [["map", "map"], ["journal", "journal"], ["craft", "craft"], ["pack", "pack"]]) $("dock").querySelector('[data-k="' + id + '"]').classList.toggle("glow", aim.button === k || (k === "map" && aim.zone !== undefined));
+  $("build").classList.toggle("glow", aim.button === "build");
+  const label = !near || job ? "" : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store ? near.name : { fire: s.bag.some((b) => b?.k === "meat") ? "Пожарить мясо" : "Костёр", well: "Напиться из колодца", bench: "Верстак", radio: "Радиостанция" }[near.t] || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
+  $("tip").textContent = placing ? "Укажите место на земле" : label;
+  const step = current(s), chapter = step ? CHAPTERS[step.chapter] : null;
+  let html = step ? "<b>" + chapter.title + "</b>" + step.tasks.map((t) => { const p = Math.max(0, progress(s, t)); return p >= t.n ? '<span class="ok">' + glyph("check") + t.text + "</span>" : "<span><i></i>" + t.text + (t.n > 1 ? "<em>" + p + "/" + t.n + "</em>" : "") + "</span>"; }).join("") : "<b>Свободная игра</b><span><i></i>Исследуйте район</span>";
+  if (clock - doneAt < 3) html += '<span class="ok">' + glyph("check") + "Задание выполнено</span>";
+  if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? "Идите к зелёному краю: " : "Вернитесь домой: ") + ZONES[aim.zone].name + "</span>";
+  if (s.wave) html += '<span class="hint">Волна ' + s.wave + " из 3, врагов: " + foes.filter(isWave).length + "</span>";
+  set($("quest"), html);
+  radar();
+}
+const SYMBOL = Object.fromEntries(Object.entries(MARKS).map(([k, v]) => [k, { color: v[1], path: new Path2D(v[2]) }])), KIND = { tree: "tree", rock: "rock", ore: "ore", crate: "crate", cache: "crate", chest: "crate", box: "crate" };
+function radar() {
+  const c = $("radar").getContext("2d"), k = 9.6;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, 300, 300);
+  c.save();
+  c.beginPath();
+  c.arc(150, 150, 143, 0, 7);
+  c.fillStyle = "#1c2a26b8";
+  c.fill();
+  c.clip();
+  const spot = (o) => { const x = o.x - s.x, z = o.z - s.z; return [150 + (x * COS - z * SIN) * k, 150 + (x * SIN + z * COS) * k]; };
+  const poly = (pts, color) => { c.fillStyle = color; c.beginPath(); pts.forEach((p, i) => c[i ? "lineTo" : "moveTo"](...spot({ x: p[0], z: p[1] }))); c.fill(); };
+  const E = EDGE, F = 60;
+  for (const p of [[[-F, -F], [F, -F], [F, -E], [-F, -E]], [[-F, E], [F, E], [F, F], [-F, F]], [[-F, -E], [-E, -E], [-E, E], [-F, E]], [[E, -E], [F, -E], [F, E], [E, E]]]) poly(p, "#35a53ca8");
+  if (!s.zone) { poly([[3, -12], [11, -12], [11, -4], [3, -4]], "#9a6a48c0"); poly([[11, -8], [17, -8], [17, -2], [11, -2]], "#8a6f86c0"); }
+  c.strokeStyle = "#cfe5dc30";
+  c.lineWidth = 2;
+  for (const r of [50, 97]) { c.beginPath(); c.arc(150, 150, r, 0, 7); c.stroke(); }
+  c.beginPath();
+  for (const a of [0.785, 2.356, 3.927, 5.498]) { c.moveTo(150 + Math.cos(a) * 50, 150 + Math.sin(a) * 50); c.lineTo(150 + Math.cos(a) * 143, 150 + Math.sin(a) * 143); }
+  c.stroke();
+  for (const w of world.walls) { const [x, y] = spot(w); c.fillStyle = "#e9b98c"; c.fillRect(x - 3, y - 3, 6, 6); }
+  const stamp = (x, y, k, size, color) => {
+    if (Math.hypot(x - 150, y - 150) > 152) return;
+    c.save();
+    c.translate(x - size / 2, y - size / 2);
+    c.scale(size / 24, size / 24);
+    c.lineWidth = 4;
+    c.strokeStyle = "#0c1512d0";
+    c.stroke(SYMBOL[k].path);
+    c.fillStyle = color || SYMBOL[k].color;
+    c.fill(SYMBOL[k].path, "evenodd");
+    c.restore();
+  };
+  // Only main resources get a symbol. Twigs, grass and berries stay off the map.
+  for (const o of world.objects) {
+    const k = KIND[o.t], [x, y] = spot(o);
+    if (k) stamp(x, y, k, k === "tree" ? 27 : k === "crate" ? 34 : 30, o.t === "cache" ? "#ff6a4a" : null);
+    else if (o.t === "container" || o.t === "truck") { c.fillStyle = "#8296a0a0"; c.fillRect(x - 11, y - 11, 22, 22); }
+  }
+  for (const f of foes) { const [x, y] = spot(f); stamp(x, y, f.spec.animal ? f.kind : "zombie", f.kind === "boss" ? 44 : 34, !f.spec.animal && !f.alert ? "#e0705f" : null); }
+  if (aim.at) {
+    let [x, y] = spot(aim.at);
+    const d = Math.hypot(x - 150, y - 150), q = Math.min(1, 130 / Math.max(1, d));
+    x = 150 + (x - 150) * q;
+    y = 150 + (y - 150) * q;
+    c.strokeStyle = "#ffc94f";
+    c.lineWidth = 5;
+    c.beginPath();
+    c.arc(x, y, 12 + Math.sin(clock * 5) * 2, 0, 7);
+    c.stroke();
+  }
+  // Sight cone and hero.
+  const a = Math.atan2(Math.sin(facing) * SIN + Math.cos(facing) * COS, Math.sin(facing) * COS - Math.cos(facing) * SIN);
+  c.fillStyle = "#ffffff1c";
+  c.beginPath();
+  c.moveTo(150, 150);
+  c.arc(150, 150, 97, a - 0.5, a + 0.5);
+  c.fill();
+  c.translate(150, 150);
+  c.rotate(a);
+  c.fillStyle = "#fff";
+  c.beginPath();
+  c.moveTo(13, 0); c.lineTo(-9, -9); c.lineTo(-4, 0); c.lineTo(-9, 9);
+  c.fill();
+  c.restore();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.strokeStyle = "#dfeee6c0";
+  c.lineWidth = 4;
+  c.beginPath();
+  c.arc(150, 150, 145, 0, 7);
+  c.stroke();
+}
+
+const camAt = new T.Vector3(s.x, 0, s.z);
 function update(dt) {
   clock += dt;
+  s.time += dt;
   cd -= dt;
-  swing -= dt;
+  combat -= dt;
   hurt -= dt;
-  if (!s.zone) {
-    light.intensity = 15 + Math.sin(clock * 17);
-    flame.scale.y = 1 + 0.14 * Math.sin(clock * 13);
-    flame.rotation.y = clock;
-    glow.material.opacity = 0.86 + 0.14 * Math.sin(clock * 10);
-    flame.children.forEach((v, i) => {
-      v.scale.y = 0.74 + 0.39 * Math.sin(i + clock * 9);
-      v.scale.x = 0.32 + 0.14 * Math.cos(clock * 7 + i);
-    });
+  shake = Math.max(0, shake - dt);
+  if (auto) advanceAuto();
+  if (paused) return;
+  if (job && !way) {
+    if (gap(job.o) > reachOf(job.o) + 0.4) job = null;
+    else { work(dt); if (paused) return; }
   }
-  let x =
-      joy.x +
-      (keys.has("KeyD") || keys.has("ArrowRight")) -
-      (keys.has("KeyA") || keys.has("ArrowLeft")),
-    z =
-      joy.z +
-      (keys.has("KeyS") || keys.has("ArrowDown")) -
-      (keys.has("KeyW") || keys.has("ArrowUp"));
-  if (x || z) {
-    goal = target = mining = null;
-  }
-  if (swing <= 0) held(s.hand);
-  if (mining && cd <= 0) {
-    const node = mining;
-    mining = null;
-    if (dist(node) <= reach(node))
-      action(nearest()?.t === "bad" ? nearest() : node);
-  }
-  if (goal) {
-    if (target && dist(target) <= reach(target)) {
-      if (cd <= 0) {
-        action(target);
-        if (target?.t !== "bad") goal = target = null;
-      }
-    } else if (dist(goal) < 0.15) goal = target = null;
-    else {
-      x = goal.x - s.x;
-      z = goal.z - s.z;
-    }
-  }
-  let l = Math.hypot(x, z),
-    speed = (dt * 5.25) / Math.max(0.15, l);
-  if (l) {
-    hero.g.rotation.y = Math.atan2(x, z);
-    for (let k of ["x", "z"]) {
-      let next = { x: s.x, z: s.z };
-      next[k] += speed * (k === "x" ? x : z);
-      if (
-        Math.abs(next[k]) < 21 &&
-        !objects.some(
-          (o) =>
-            o.r &&
-            (o.t === "wall"
-              ? Math.abs(o.x - next.x) <
-                  (Math.abs(Math.cos(o.g.rotation.y)) > 0.5 ? 1.22 : 0.39) &&
-                Math.abs(o.z - next.z) <
-                  (Math.abs(Math.cos(o.g.rotation.y)) > 0.5 ? 0.39 : 1.22)
-              : dist(o, next) < o.r + 0.31 && dist(o, next) < dist(o)),
-        )
-      )
-        s[k] = next[k];
-    }
-  }
-  hero.g.position.set(s.x, 0, s.z);
-  walk(hero, l > 0);
-  cam.position.set(s.x, 18, s.z + 14);
-  cam.lookAt(s.x, 0, s.z);
+  if (using || keys.has("KeyE")) { if (!job && swing <= 0 && !placing) { const o = nearest(); if (o?.node && !o.loot && (!o.node.tool || findTool(s, o.node.tool))) use(o); } }
+  if (swing > 0) {
+    swing -= dt;
+    if (!struck && swing < swingLen * 0.52) { struck = true; if (swingAt?.node) chop(swingAt); else strike(); }
+    if (swing <= 0 && !(job && job.o.node?.tool)) hold(s.gear.weapon?.k);
+  } else if (!job) hold(s.gear.weapon?.k);
+  moveHero(dt);
+  if (paused) return;
+  // Needs. A fed and watered hero heals slowly outside of a fight.
+  s.food = Math.max(0, s.food - dt / 13);
+  s.water = Math.max(0, s.water - dt / 10);
+  drain += dt;
+  if (drain > 4) { drain = 0; if (!s.food || !s.water) { s.hp -= 2; float(s, "−2", "hurt"); if (s.hp <= 0) return die(s.water ? "голод" : "жажда"); } }
+  const fire = world.objects.find((o) => o.t === "fire"), warm = fire && dist(fire) < 2.6;
+  regen += dt * (combat > 0 ? 0 : warm ? 3 : s.food > 40 && s.water > 40 ? 0.45 : 0);
+  if (regen > 1) { regen = 0; if (s.hp < maxHp(s)) s.hp = Math.min(maxHp(s), s.hp + 1); }
+  if (!s.count.house && world.inHouse(s.x, s.z)) event("house");
+  crouch += ((sneaking || (job && !job.o.node?.tool && !job.cook) ? 1 : 0) - crouch) * Math.min(1, dt * 11);
+  pose(hero, { phase, move: hero.move, crouch: job && !job.o.node?.tool && !job.cook ? Math.max(crouch, 0.4) * 1.05 : crouch, act: swing > 0 ? 1 - swing / swingLen : 0, idle: clock, chop: !!s.gear.weapon || !!swingAt?.node });
+  const floorY = world.inHouse(s.x, s.z) ? 0.07 : 0;
+  hero.g.position.set(s.x, floorY, s.z);
+  hero.g.rotation.y = facing;
+  for (const f of [...foes]) { moveFoe(f, dt); if (paused) return; }
+  setDanger(combat > 0 && foes.some((f) => f.alert && !f.spec.timid));
+  if (clock > hudAt) { hudAt = clock + 0.12; hud(); }
+}
+function animate(dt) {
+  const m = world.mood;
+  world.wind.value = clock;
+  camAt.x += (s.x - camAt.x) * Math.min(1, dt * 7);
+  camAt.z += (s.z - camAt.z) * Math.min(1, dt * 7);
+  const far = cam.aspect < 1.6 ? 19.5 : 17, k = shake * 0.55, H = far * 0.8, D = far * 0.6;
+  cam.position.set(camAt.x + SIN * D + (Math.random() - 0.5) * k, H + (Math.random() - 0.5) * k, camAt.z + COS * D);
+  cam.lookAt(camAt.x, 0.7, camAt.z);
   cam.updateMatrixWorld();
-  for (let f of foes) if (enemyTurn(f, dt)) return;
-  let o = nearest();
-  if (
-    (auto || keys.has("Space") || keys.has("KeyE")) &&
-    o &&
-    cd <= 0 &&
-    (o.t === "bad" ||
-      (!s.wave && o.id !== undefined && (!tools[o.t] || inv[tools[o.t]])))
-  )
-    action(o);
-  let label =
-    s.wave || o?.t === "bad"
-      ? "Удар"
-      : o?.t === "tree"
-        ? "Рубить"
-        : tools[o?.t]
-          ? "Добыть"
-          : o?.t === "fire"
-            ? "Отдых"
-            : o?.t === "radio"
-              ? "Связь"
-              : o?.id !== undefined
-                ? "Собрать"
-                : o
-                  ? "Открыть"
-                  : "Действие";
-  if (old !== label) {
-    old = label;
-    $("act").innerHTML =
-      icon(label === "Удар" ? "hit" : tools[o?.t] || "hand") + label;
-  }
-  preview.visible = !!placing;
+  // Snap the shadow frame to whole texels, otherwise edges crawl.
+  const grid = 38 / 2048 * 8, gx = Math.round((camAt.x - SIN * 2) / grid) * grid, gz = Math.round((camAt.z - COS * 2) / grid) * grid;
+  sun.target.position.set(gx, 0, gz);
+  sun.position.set(gx + m.dir[0] * 1.9, m.dir[1] * 1.9, gz + m.dir[2] * 1.9);
+  shadow.position.set(s.x, 0.05 + hero.g.position.y, s.z);
+  const near = !placing && !job && nearest();
+  ring.visible = !!near && !near.empty;
+  if (ring.visible) { ring.position.set(near.x, 0.09, near.z); ring.scale.setScalar(Math.max(0.55, (near.hw ? Math.max(near.hw, near.hd) : near.r * (near.size || 1)) + 0.25) + Math.sin(clock * 4) * 0.03); }
+  const f = closestFoe(6.5);
+  foeRing.visible = !!f && (f.alert || dist(f) < 4);
+  if (foeRing.visible) { foeRing.position.set(f.x, 0.1, f.z); foeRing.rotation.z = clock * 1.4; foeRing.scale.setScalar(0.62 * f.spec.size); }
+  arrow.visible = !placing;
+  arrow.position.set(s.x + Math.sin(facing) * 0.85, 0.12 + hero.g.position.y, s.z + Math.cos(facing) * 0.85);
+  arrow.rotation.set(-Math.PI / 2, 0, facing + Math.PI);
   if (placing) {
-    preview.material.color.setHex(
-      canPlace(preview.position) ? 0x88ffb2 : 0xff554b,
-    );
-    preview.rotation.y = rotation;
-    preview.scale.z = placing === "wall" ? 0.34 : 2;
+    ghost.visible = true;
+    ghost.material.color.setHex(canPlace() ? 0x5cf0b0 : 0xff5a48);
+    ghost.position.set(placing.x, 0.14, placing.z);
+    ghost.scale.set(...(placing.t === "wall" ? (placing.rot > 1 ? [0.35, 2] : [2, 0.35]) : placing.t === "floor" ? [2, 2] : [1.5, 1.2]), 1);
   }
-  $("hud").style.boxShadow = hurt > 0 ? "inset 0 0 80px #ff392f99" : "";
-  if (clock > hudtime) {
-    hudtime = clock + 0.09;
-    radar();
-    $("tip").textContent = placing
-      ? names[placing] + " · укажите место"
-      : s.wave && o?.t !== "bad"
-        ? "Осталось зомби · " + foes.length
-        : o
-          ? (o.spec
-              ? o.spec.name + " · ♥ " + o.hp
-              : tools[o.t]
-                ? names[o.t] +
-                  " · " +
-                  (inv[tools[o.t]]
-                    ? names[tools[o.t]] +
-                      " " +
-                      s.wear[tools[o.t]] +
-                      "/" +
-                      durability[tools[o.t]]
-                    : o.t === "tree"
-                      ? "нужен топор"
-                      : "нужна кирка")
-                : names[o.t] + (o.t === "fire" ? " · отдохнуть" : "")) + "  [E]"
-          : Math.max(Math.abs(s.x), Math.abs(s.z)) > 19
-            ? "Карта района · M"
-            : "";
+  const fire = world.objects.find((o) => o.t === "fire");
+  fireLight.intensity = fire ? 26 + Math.sin(clock * 13) * 4 + Math.sin(clock * 7.3) * 4 : 0;
+  if (fire) fireLight.position.set(fire.x, 1.1, fire.z);
+  flames.forEach((p, i) => {
+    p.visible = !!fire;
+    if (!fire) return;
+    const t = (clock * 0.95 + i / 12) % 1, a = i * 2.4;
+    p.position.set(fire.x + Math.cos(a) * 0.22 * (1 - t), 0.25 + t * 1.15, fire.z + Math.sin(a) * 0.22 * (1 - t));
+    p.scale.setScalar((0.95 - t * 0.75) * 0.95);
+    p.material.opacity = (1 - t) * 0.75;
+  });
+  for (const o of world.objects) {
+    if (o.t === "tree") {
+      const x = o.x - s.x, z = o.z - s.z, along = x * SIN + z * COS, side = Math.abs(x * COS - z * SIN);
+      world.fade(o, along > 0.3 && along < 5.2 && side < 1.7);
+    }
+    if (o.shake > 0) { o.shake -= dt; o.g.rotation.z = Math.sin(o.shake * 50) * o.shake * 0.12; if (o.shake <= 0) o.g.rotation.z = 0; }
   }
-  for (let o of objects)
-    if (o.t === "tree")
-      o.g.children.at(-1).material.opacity =
-        Math.abs(s.x - o.x) < 1.36 && o.z > s.z && o.z - s.z < 4 ? 0.27 : 1;
-}
-// Guide the next task without moving the survivor or revealing future chapters.
-function objective() {
-  const q = s.story;
-  const resource = (t) => objects.filter((o) => o.t === t);
-  const closest = (list) =>
-    list.reduce((best, o) => (!best || dist(o) < dist(best) ? o : best), null);
-  if (q.won || placing) return;
-  if (s.wave) return closest(foes);
-  let t;
-  if (!inv.axe && !s.zone) t = "tent";
-  else if (!q.pick || (!inv.pick && q.ore < 6))
-    t = inv.tree < 4 ? "tree" : null;
-  else if (!inv.spear)
-    t = inv.stone < 3 ? "stone" : inv.tree < 4 ? "tree" : null;
-  else if (q.forest < 3) return s.zone === 1 ? closest(foes) : null;
-  else if (q.ore < 6) return s.zone === 2 ? closest(resource("scrap")) : null;
-  else if (!has("bench"))
-    t = inv.tree < 6 ? "tree" : inv.stone < 4 ? "stone" : null;
-  else if (!q.boss)
-    return s.zone === 3 ? foes.find((f) => f.kind === "boss") : null;
-  else if (!has("radio"))
-    t =
-      inv.cache < 3
-        ? "cache"
-        : inv.scrap < 8
-          ? "scrap"
-          : inv.tree < 5
-            ? "tree"
-            : null;
-  else t = "radio";
-  return t ? closest(resource(t)) : null;
-}
-function showObjective(c) {
-  const next = objective(),
-    el = $("waypoint");
-  el.hidden = !next;
-  if (!next) return;
-  c.beginPath();
-  c.arc(
-    150 + next.x * 6.8,
-    150 + next.z * 6.8,
-    15 + 2 * Math.sin(clock * 4),
-    0,
-    Math.PI * 2,
-  );
-  c.lineWidth = 5;
-  c.strokeStyle = "#ffcf60";
-  c.stroke();
-  const x = next.x,
-    z = next.z;
-  const h = next.spec
-    ? next.spec.size * 2.2 + 0.9
-    : next.t === "tree"
-      ? 2.45
-      : next.t === "tent"
-        ? 2.75
-        : 1.55;
-  placeMarker(el, { x, z }, h + Math.sin(clock * 3) * 0.065);
-}
-function radar() {
-  let c = $("radar").getContext("2d");
-  c.fillStyle = "#243b36";
-  c.fillRect(0, 0, 300, 300);
-  c.fillStyle = "#ffffff0f";
-  for (let i = 0; i < 300; i += 30) {
-    c.fillRect(i, 0, 1, 300);
-    c.fillRect(0, i, 300, 1);
+  for (let i = fading.length - 1; i >= 0; i--) {
+    const o = fading[i];
+    o.gone += dt;
+    if (o.fell !== undefined) {
+      // Trees topple away from the hero, then sink.
+      const t = Math.min(1, o.gone / 1.05), a = 1.5 * t * t;
+      o.g.quaternion.setFromAxisAngle(v3.set(Math.cos(o.fell), 0, -Math.sin(o.fell)), a);
+      if (o.gone > 1.05 && !o.boom) { o.boom = true; shake = 0.2; burst(o.x + Math.sin(o.fell) * 3, 0.3, o.z + Math.cos(o.fell) * 3, JUNK.tree, 18, 1.5); }
+      o.g.position.y = -Math.max(0, o.gone - 1.7) * 1.3;
+    } else o.g.scale.setScalar(Math.max(0.01, (o.size || 1) * (1 - o.gone * 5)));
+    if (o.gone > (o.fell !== undefined ? 2.8 : 0.2)) { world.root.remove(o.g); dispose(o.g); fading.splice(i, 1); }
   }
-  for (let o of [...objects, ...foes, s]) {
-    c.fillStyle =
-      o === s
-        ? "#fff"
-        : {
-            tree: "#659975",
-            stone: "#b0b8b2",
-            berry: "#e2a35a",
-            bad: "#ff5f52",
-            cache: "#ffe368",
-            scrap: "#ff914c",
-            radio: "#8affee",
-          }[o.t] || "#eeb45b";
-    c.beginPath();
-    c.arc(
-      150 + o.x * 6.8,
-      150 + o.z * 6.8,
-      o === s
-        ? 9
-        : o.kind === "boss"
-          ? 11
-          : o.t === "bad"
-            ? 6
-            : o.t === "cache"
-              ? 8
-              : 4,
-      0,
-      7,
-    );
-    c.fill();
+  for (let i = corpses.length - 1; i >= 0; i--) {
+    const c = corpses[i];
+    c.fall = Math.min(1, c.fall + dt * 1.7);
+    c.age += dt;
+    const e = c.fall * c.fall;
+    if (c.beast) { c.g.rotation.z = e * 1.5; c.g.position.y = -e * 0.12; }
+    else { c.g.rotation.x = -e * 1.5; c.g.position.y = e * 0.17; }
+    c.stain.material.opacity = e * 0.8;
+    c.stain.scale.setScalar(0.4 + Math.min(1, c.age / 3) * 0.7);
+    if (c.age > 1000) { c.sink = (c.sink || 0) + dt; c.g.position.y -= Math.max(0, c.sink - 3) * 0.3; if (c.sink > 5) { removeCorpse(c); corpses.splice(i, 1); } }
   }
-  showObjective(c);
-}
-load();
-dock();
-let last = performance.now();
-function loop(now) {
-  let dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  if (!document.hidden && innerWidth > innerHeight && $("overlay").hidden) {
-    update(dt);
-    R.render(scene, cam);
+  moveBits(dt);
+  for (let i = live.length - 1; i >= 0; i--) {
+    const l = live[i];
+    l.t += dt;
+    if (l.t > 1.35) { l.el.remove(); live.splice(i, 1); continue; }
+    project(l.el, l.at === s ? s.x : l.x, l.y + l.t * 0.75, l.at === s ? s.z : l.z);
+    l.el.style.opacity = Math.min(1, (1.35 - l.t) * 2.4);
   }
-  requestAnimationFrame(loop);
+  if (talk > 0) { talk -= dt; project($("speech"), s.x, 2.6, s.z); if (talk <= 0) $("speech").hidden = true; }
+  const way2 = $("waypoint"), g = aim.at && dist(aim.at) > 1.5 && !placing ? aim.at : null;
+  way2.hidden = !g;
+  if (g) {
+    project(way2, g.x, (g.spec ? 2.3 * g.spec.size : g.t === "tree" ? 3 : 1.5) + Math.sin(clock * 3) * 0.08, g.z);
+    // Off screen goals become an arrow on the border.
+    const x = Math.max(-0.86, Math.min(0.86, v3.x)), y = Math.max(-0.62, Math.min(0.72, v3.y)), off = x !== v3.x || y !== v3.y;
+    way2.className = off ? "off" : "";
+    way2.innerHTML = off ? '<i style="transform:rotate(' + Math.atan2(v3.x - x, v3.y - y) + 'rad)"></i>' : "";
+    if (off) way2.style.transform = "translate(" + ((x + 1) * innerWidth) / 2 + "px," + ((1 - y) * innerHeight) / 2 + "px) translate(-50%,-50%)";
+  }
+  $("shade").style.setProperty("--hurt", Math.max(0, hurt) * 2.2 + (s.hp < maxHp(s) * 0.25 ? 0.3 + Math.sin(clock * 4) * 0.12 : 0));
 }
-requestAnimationFrame(loop);
-setInterval(save, 3000);
 
-$("full").onclick = async () => {
-  if (document.fullscreenElement) {
-    await document.exitFullscreen();
-    return;
-  }
-  try {
-    await document.documentElement.requestFullscreen();
-  } catch {
-    msg("Полный экран недоступен в этом браузере");
-    return;
-  }
-  try {
-    await screen.orientation.lock("landscape");
-  } catch {}
-};
+let last = performance.now(), slow = 0, seen = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const real = (now - last) / 1000, dt = Math.min(0.05, real);
+  last = now;
+  if (document.hidden || innerWidth <= innerHeight) return;
+  if (panel.mode) { if (figure) drawFigure(dt); return; }
+  if (!paused) update(dt);
+  if (panel.mode) return;
+  animate(dt);
+  R.setClearColor(world.mood.fog, 1);
+  R.render(scene, cam);
+  // Weak devices trade sharpness for a steady frame rate.
+  if (real < 0.5) { slow += real; seen++; }
+  if (seen === 90) { if (slow / 90 > 0.027 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); resize(); } slow = seen = 0; }
+}
+// Icons need the textures, so the first frame waits for them.
+export const ready = textures.then(() => {
+  load();
+  changed(true);
+  for (const k of Object.keys(ITEMS)) if (!SHEET.includes(k)) icon(k);
+  hud();
+  if (!s.look) panel.open("look");
+  else if (current(s)?.say) speak(current(s).say);
+  document.body.classList.add("ready");
+  last = performance.now();
+  requestAnimationFrame(loop);
+});
+setInterval(() => { if (world && !paused) save(); }, 4000);
+if (import.meta.env.DEV) window.sever = { s, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, confirmPlace, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => R.info.render, get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, unstick, nearest, face: (a) => (facing = a) };
