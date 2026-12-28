@@ -1,6 +1,6 @@
 import * as T from "three";
-import { ITEMS, RECIPES, BUILDS, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET } from "./data.js";
-import { restore, fresh, give, count, take, missing, defence, level, maxHp, findTool, wearOut, progress, current, note, advance, afterDeath, slotCount, pour, make } from "./inventory.js";
+import { ITEMS, RECIPES, BUILDS, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FORT } from "./data.js";
+import { restore, fresh, give, count, take, missing, defence, level, maxHp, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, smelt, heat, readyOf, unload, isFort, fortHp, upgrade, repair, reload } from "./inventory.js";
 import { survivor, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, lootFor, EDGE } from "./world.js";
 import { createPanel } from "./panel.js";
@@ -76,9 +76,12 @@ function icon(k) {
   if (iconCache[k]) return iconCache[k];
   const holder = new T.Group(), m = item(k).mesh(holder);
   if (k === "bat" || k === "machete") m.rotation.set(0, 0.9, 0);
-  holder.rotation.set(0.42, ["box", "cloth"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
+  holder.rotation.set(0.42, ["box", "cloth", "furnace", "gunbench", "loop", "gate", "siren"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
   if (["hide", "jacket", "jeans"].includes(k)) holder.rotation.x = 0.1;
   if (["meat", "roast"].includes(k)) holder.rotation.x = 0.95;
+  // Guns lie on their side with the muzzle to the right.
+  if (ITEMS[k]?.slot === "gun") { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); holder.rotation.set(0.3, -0.35, 0.42); }
+  if (k === "nailbat") holder.rotation.set(0.3, 0.4, -0.75);
   const bounds = new T.Box3().setFromObject(holder, true), size = bounds.getSize(new T.Vector3()), mid = bounds.getCenter(new T.Vector3()), c = document.createElement("canvas");
   shoot(holder, c, 160, 160, () => {
     studioCam.position.set(mid.x, mid.y, mid.z + size.z / 2 + (Math.max(size.x, size.y) * 0.56) / Math.tan(0.21));
@@ -108,7 +111,7 @@ function drawFigure(dt) {
 }
 
 let hero, world, foes = [], corpses = [], held, clock = 0, paused = false, placing = null, joy = { x: 0, z: 0 }, facing = 2.4, sneaking = false, crouch = 0, auto = false, hitting = false, using = false;
-let swing = 0, swingLen = 0.6, struck = true, swingAt = null, job = null, way = null, cd = 0, stepAt = 0, phase = 0, shake = 0, hurt = 0, combat = 0, atEdge = false, regen = 0, talk = 0, drain = 0;
+let swing = 0, swingLen = 0.6, struck = true, swingAt = null, job = null, way = null, cd = 0, stepAt = 0, phase = 0, shake = 0, hurt = 0, combat = 0, atEdge = false, regen = 0, talk = 0, drain = 0, gunAt = 0, gunCd = 0, loading = 0, recoil = 0, firing = false, reserve = [], reserveAt = 0;
 const dist = (a, b = s) => Math.hypot(a.x - b.x, a.z - b.z), inv = () => slotCount(s);
 
 function dressHero() {
@@ -123,13 +126,14 @@ function hold(k = null) {
   if (held?.k === k) return;
   if (held?.m) { hero.hold.remove(held.m); dispose(held.m); }
   held = { k, m: k ? item(k).mesh(hero.hold) : null };
-  if (held.m) held.m.rotation.x = Math.PI / 2 - 0.25;
+  if (held.m) held.m.rotation.x = ITEMS[k].slot === "gun" ? Math.PI : Math.PI / 2 - 0.25;
 }
+const inHand = () => (gunAt > 0 && s.gear.gun ? s.gear.gun.k : s.gear.weapon?.k);
 let outfit = "";
 function changed(force) {
   const now = JSON.stringify([s.look, s.gear.head?.k, s.gear.body?.k, s.gear.legs?.k, s.gear.feet?.k, !!s.gear.back]);
   if (force || now !== outfit) { outfit = now; dressHero(); }
-  if (swing <= 0) hold(s.gear.weapon?.k);
+  if (swing <= 0) hold(inHand());
   s.hp = Math.min(s.hp, maxHp(s));
   hudAt = 0;
   quests();
@@ -329,12 +333,56 @@ function spawn(kind, x, z, o = {}) {
   return f;
 }
 const isWave = (f) => String(f.id).startsWith("wave");
+const SIDES = [["севера", 0, -1], ["востока", 1, 0], ["юга", 0, 1], ["запада", -1, 0]];
+// The horde comes from one side, the radio signal draws them from everywhere.
+function teamOf() {
+  if (s.raid !== "horde") return [[], ["walker", "walker", "runner", "walker", "walker", "runner"], ["runner", "runner", "walker", "heavy", "walker", "walker", "heavy", "walker"], ["heavy", "runner", "walker", "runner", "heavy", "walker", "walker", "boss", "walker", "runner", "walker"]][s.wave];
+  const lv = s.hordes, n = Math.min(34, 6 + lv * 3 + s.wave * 3);
+  const team = Array.from({ length: n }, (_, i) => (i % 5 === 4 && (lv || s.wave > 1) ? "heavy" : i % 3 === 2 ? "runner" : "walker"));
+  if (s.wave === 3 && lv && lv % 2 === 0) team.push("boss");
+  return team;
+}
+const side = () => (s.hordes * 3 + s.wave) % 4;
 function spawnWave() {
-  const team = [[], ["walker", "walker", "runner", "walker"], ["runner", "runner", "walker", "heavy", "walker"], ["heavy", "runner", "walker", "runner", "heavy", "walker", "walker"]][s.wave];
-  team.forEach((k, i) => {
-    const a = (i / team.length) * 6.28 + s.wave;
-    spawn(k, Math.max(-19, Math.min(19, s.x + Math.cos(a) * 14)), Math.max(-19, Math.min(19, s.z + Math.sin(a) * 14)), { id: "wave" + s.wave + i, alert: true });
-  });
+  reserve = teamOf().map((k, i) => ({ k, i }));
+  reserveAt = 0;
+}
+// Only a dozen are on the field at once, the rest press from behind.
+function reinforce(dt) {
+  if (!reserve.length || (reserveAt -= dt) > 0 || foes.filter(isWave).length >= 14) return;
+  reserveAt = 0.35;
+  const { k, i } = reserve.shift();
+  let x, z;
+  if (s.raid === "horde") {
+    const [, nx, nz] = SIDES[side()], across = (Math.random() - 0.5) * 24;
+    [x, z] = nx ? [nx * 20, across] : [across, nz * 20];
+  } else { const a = i * 2.4 + s.wave; [x, z] = [s.x + Math.cos(a) * 14, s.z + Math.sin(a) * 14]; }
+  spawn(k, Math.max(-20, Math.min(20, x)), Math.max(-20, Math.min(20, z)), { id: "wave" + s.wave + i, alert: true });
+}
+function announce() {
+  play("alarm");
+  if (s.raid === "horde") banner("Орда идёт с " + SIDES[side()][0], "Волна " + s.wave + " из 3");
+  else banner("Они идут на сигнал", "Волна " + s.wave + " из 3");
+}
+function startRaid(kind) {
+  s.raid = kind;
+  s.wave = 1;
+  if (kind !== "horde") s.base.wave = s.count.wave || 0;
+  announce();
+  spawnWave();
+  save();
+}
+function hordeWon() {
+  s.hordes++;
+  s.wave = 0;
+  s.raid = null;
+  const lv = s.hordes, prize = { ammo: 10 + lv * 2, powder: 3 + lv, steel: 1 + Math.floor(lv / 2), bandage: 3, bolts: 4 };
+  for (const [k, n] of Object.entries(prize)) { const rest = give(s, k, n); if (rest) put(s.chest, s.chest.length, k, rest); }
+  gainXp(60 + lv * 30);
+  event("horde");
+  play("chapter");
+  save();
+  setTimeout(() => panel.open("dialog", { title: "Орда отбита", text: "Побед над Ордой: " + lv + ". Награда: " + Object.entries(prize).map(([k, n]) => ITEMS[k].name.toLowerCase() + " " + n).join(", ") + ". Что не влезло в рюкзак, лежит в ящике дома. Следующая Орда будет больше, почините стены.", actions: [["Продолжить", null]] }), 1500);
 }
 function removeCorpse(c) {
   scene.remove(c.g);
@@ -360,6 +408,7 @@ function attack() {
   swing = swingLen = w.rate;
   struck = false;
   swingAt = f;
+  gunAt = 0;
   hold(s.gear.weapon?.k);
   if (f) facing = Math.atan2(f.x - s.x, f.z - s.z);
   play("swing");
@@ -367,6 +416,8 @@ function attack() {
 function strike() {
   const w = weapon(), f = swingAt && foes.includes(swingAt) ? swingAt : closestFoe(w.reach);
   if (!f || dist(f) > w.reach + f.spec.size * 0.45) return;
+  // A spear fits through a slit, everything else stops at the wall.
+  if (world.between(s, f, s.gear.weapon?.k === "spear")) return play("clang");
   const stealth = !f.alert && sneaking && !f.act, n = Math.round(w.dmg * (stealth ? 2.5 : 1) * (0.92 + Math.random() * 0.16));
   f.hp -= n;
   f.alert = true;
@@ -383,6 +434,85 @@ function strike() {
   if (wearOut(s, s.gear.weapon)) { play("break"); fail("Оружие сломалось"); changed(); }
   for (const other of foes) if (!other.spec.animal && dist(other, f) < 5) other.alert = true;
   if (f.hp <= 0) kill(f);
+}
+// Firearms. The gun has its own slot and button, so the melee weapon stays at hand.
+const gun = () => ITEMS[s.gear.gun?.k];
+const sparks = Array.from({ length: 6 }, () => { const m = new T.Mesh(new T.BoxGeometry(0.035, 0.035, 1), new T.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, depthWrite: false, fog: false, toneMapped: false })); m.visible = false; m.life = 0; scene.add(m); return m; });
+const flash = new T.Sprite(new T.SpriteMaterial({ map: flameTex, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+flash.visible = false;
+scene.add(flash);
+function tracer(x, z) {
+  const m = sparks.reduce((a, b) => (b.life < a.life ? b : a)), ox = s.x + Math.sin(facing) * 0.95, oz = s.z + Math.cos(facing) * 0.95, l = Math.hypot(x - ox, z - oz);
+  m.position.set((x + ox) / 2, 1.3, (z + oz) / 2);
+  m.rotation.y = Math.atan2(x - ox, z - oz);
+  m.scale.z = l;
+  m.life = 0.07;
+  m.visible = true;
+}
+function aimAt(range) {
+  let best = null, bd = range;
+  for (const f of foes) {
+    if (f.sleep || (f.spec.timid && dist(f) > range * 0.8)) continue;
+    const turn = Math.abs(Math.atan2(Math.sin(Math.atan2(f.x - s.x, f.z - s.z) - facing), Math.cos(Math.atan2(f.x - s.x, f.z - s.z) - facing)));
+    const d = dist(f), score = d + turn * 1.2 + (f.spec.animal ? 2 : 0);
+    if (d <= range && score < bd + 3 && (!best || score < bd) && !world.between(s, f, true)) { bd = score; best = f; }
+  }
+  return best;
+}
+function reloadGun() {
+  const g = s.gear.gun, it = gun();
+  if (!g || loading > 0 || (g.m || 0) >= it.mag) return;
+  if (!sumOf(s.bag, it.ammo)) { if (gunCd <= 0) { gunCd = 0.8; play("empty"); fail(it.ammo === "ammo" ? "Нет патронов" : "Нет дроби"); } return; }
+  loading = it.load;
+  gunAt = Math.max(gunAt, it.load + 1);
+  play("reload");
+}
+function fire() {
+  const g = s.gear.gun, it = gun();
+  if (!g || gunCd > 0 || loading > 0 || swing > 0 || paused || placing) return;
+  if (!g.m) return reloadGun();
+  const f = aimAt(it.range);
+  job = null;
+  if (!f) { if (!firing) return; firing = false; return say("Цели не видно. Стреляйте через бойницу или окно"); }
+  facing = Math.atan2(f.x - s.x, f.z - s.z);
+  g.m--;
+  gunCd = it.rate;
+  gunAt = 2.5;
+  recoil = 1;
+  shake = it.spread ? 0.22 : 0.12;
+  play(it.spread ? "blast" : "shot");
+  hold(g.k);
+  flash.position.set(s.x + Math.sin(facing), 1.32, s.z + Math.cos(facing));
+  flash.scale.setScalar(it.spread ? 1.5 : 1);
+  flash.life = 0.06;
+  // Everyone in line or in the cone gets a share.
+  const all = [f, ...foes.filter((o) => { if (o === f || o.sleep || dist(o) > it.range || o.spec.timid) return false; const a = Math.atan2(o.x - s.x, o.z - s.z) - facing, off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); return off < (it.spread || (it.pierce ? 0.09 : 0)) && !world.between(s, o, true); }).sort((a, b) => dist(a) - dist(b))].slice(0, it.spread ? 4 : it.pierce || 1);
+  for (const o of all) {
+    const far = it.spread ? Math.max(0.35, 1 - dist(o) / (it.range * 1.35)) : 1, n = Math.round(it.dmg * far * (0.92 + Math.random() * 0.16)), d = Math.max(0.2, dist(o)), k = o.kind === "boss" ? 0.5 : it.spread ? 5 : 1.6;
+    tracer(o.x, o.z);
+    o.hp -= n;
+    o.flash = 0.16;
+    o.push = { x: ((o.x - s.x) / d) * k, z: ((o.z - s.z) / d) * k };
+    burst(o.x, 1.2 * o.spec.size, o.z, [0x6b1010, 0x861a14, 0x450a0a], 6, 0.9, 0.07);
+    float(o, String(n), "hit");
+    if (o.hp <= 0) kill(o);
+  }
+  combat = 6;
+  // The shot is heard far away.
+  for (const o of foes) if (!o.sleep && dist(o) < 15) { o.alert = true; o.calm = 0; }
+  if (--g.w <= 0) { s.gear.gun = null; gunAt = 0; play("break"); fail("Оружие сломалось"); changed(); }
+  else if (!g.m) reloadGun();
+}
+function gunTick(dt) {
+  gunCd -= dt;
+  gunAt -= dt;
+  recoil = Math.max(0, recoil - dt * 6);
+  if (loading > 0) {
+    if (!s.gear.gun) return (loading = 0);
+    loading -= dt;
+    if (loading <= 0) { reload(s); hudAt = 0; save(); }
+  }
+  if (firing || keys.has("KeyQ")) fire();
 }
 function kill(f) {
   foes.splice(foes.indexOf(f), 1);
@@ -403,10 +533,10 @@ function kill(f) {
   if (f.guard && !s.zone) event("kill:home");
   event("kill:" + f.kind);
   if (f.kind === "boss") banner("Депо свободно", "Смотритель повержен");
-  if (s.wave && isWave(f) && !foes.some(isWave)) {
-    event("wave");
-    if (s.wave >= 3) { s.wave = 0; s.won = true; setTimeout(victory, 1800); }
-    else { s.wave++; banner("Они идут на сигнал", "Волна " + s.wave + " из 3"); play("alarm"); setTimeout(() => { if (s.wave) spawnWave(); save(); }, 3500); }
+  if (s.wave && isWave(f) && !reserve.length && !foes.some(isWave)) {
+    if (s.raid !== "horde") event("wave");
+    if (s.wave >= 3) { if (s.raid === "horde") hordeWon(); else { s.wave = 0; s.raid = null; s.won = true; setTimeout(victory, 1800); } }
+    else { s.wave++; announce(); spawnWave(); reserveAt = 5; }
   }
   save();
 }
@@ -425,17 +555,19 @@ function damage(n, from) {
 }
 function die(from) {
   s.hp = 0;
-  auto = hitting = false;
+  auto = hitting = firing = false;
+  loading = gunAt = 0;
   paused = true;
   setDanger(false);
   play("death");
-  const lost = s.wave;
+  const lost = s.wave, horde = s.raid === "horde";
+  reserve = [];
   afterDeath(s);
   s.zone = 0;
   s.dead = [];
   s.trips++;
   save();
-  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (lost ? " Сигнал прервался, передачу придётся начать заново." : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = [6, -7]; unstick(s); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
+  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (horde ? " Орда ушла, но стены остались побитыми." : lost ? " Сигнал прервался, передачу придётся начать заново." : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = [6, -7]; unstick(s); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
 }
 function victory() {
   if (current(s)) quests();
@@ -448,11 +580,17 @@ function signal() {
   if (s.wave) return say("Сигнал передаётся. Держитесь!");
   if (s.won) return speak("Помощь уже в пути.");
   if (!["signal", "wave"].includes(current(s)?.tasks[0].key)) return say("Сначала закончите текущее задание");
-  panel.open("dialog", { title: "Последний сеанс", text: "На сигнал сбегутся три волны заражённых. Проверьте оружие, бинты и воду. Уйти из дома до конца боя не получится.", actions: [["Начать передачу", () => { event("signal"); s.base.wave = s.count.wave || 0; s.wave = 1; play("alarm"); banner("Они идут на сигнал", "Волна 1 из 3"); spawnWave(); save(); }], ["Подготовиться", null]] });
+  panel.open("dialog", { title: "Последний сеанс", text: "На сигнал сбегутся три волны заражённых. Проверьте оружие, бинты и воду. Уйти из дома до конца боя не получится.", actions: [["Начать передачу", () => { event("signal"); startRaid("signal"); }], ["Подготовиться", null]] });
 }
 
-// Interacting.
-const actionable = (o) => o.node || o.store || ["fire", "well", "bench", "radio", "corpse"].includes(o.t);
+function siren() {
+  if (s.wave) return say("Орда уже здесь. Держитесь!");
+  const forts = s.built.filter(isFort), weak = forts.filter((b) => b.hp < fortHp(b)).length, g = s.gear.gun, shots = g ? (g.m || 0) + sumOf(s.bag, gun().ammo) : 0;
+  panel.open("dialog", { title: "Орда " + (s.hordes + 1), text: "Три волны придут к дому и будут ломать стены. Стен: " + forts.length + (weak ? ", из них повреждено " + weak : "") + ". Патронов с собой: " + shots + ". Бинтов: " + (count(s, "bandage") + (s.gear.quick?.n || 0)) + ". Уйти из дома до конца боя не получится.", actions: [["Созвать Орду", () => startRaid("horde")], ["Подготовиться", null]] });
+}
+
+// Interacting. Boxes with loot count too, emptied ones and bare corpses do not.
+const actionable = (o) => !o.empty && (o.node || o.store || o.loot || isFort(o.built) || ["fire", "well", "bench", "radio", "corpse", "furnace", "gunbench", "siren"].includes(o.t));
 const reachOf = (o) => (o.node && !o.node.tool && !o.loot ? 1.35 : (o.hw ? Math.max(o.hw, o.hd) : o.r * (o.size || 1)) + 1.15);
 const gap = (o) => (o.hw ? Math.hypot(Math.max(0, Math.abs(s.x - o.x) - o.hw), Math.max(0, Math.abs(s.z - o.z) - o.hd)) + Math.max(o.hw, o.hd) : dist(o));
 const things = () => [...world.objects, ...corpses];
@@ -462,7 +600,7 @@ function nearest() {
     if (!actionable(o) || (o.t === "corpse" && o.fall < 1)) continue;
     const g = gap(o);
     if (g > reachOf(o)) continue;
-    const ahead = Math.cos(Math.atan2(o.x - s.x, o.z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" && !count(s, "meat") ? 0.6 : 0);
+    const ahead = Math.cos(Math.atan2(o.x - s.x, o.z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" && !count(s, "meat") ? 0.6 : 0) + (isFort(o.built) ? 1.1 : o.t === "corpse" ? 0.25 : 0);
     if (d < bd) { bd = d; best = o; }
   }
   return best;
@@ -472,6 +610,7 @@ function use(o = nearest()) {
   if (!o) return;
   facing = Math.atan2(o.x - s.x, o.z - s.z);
   if (o.t === "corpse" || o.store || o.loot) return openStore(o);
+  if (isFort(o.built)) return panel.open("wall", { wall: o.built, obj: o });
   if (o.node) {
     if (o.node.tool && !findTool(s, o.node.tool)) return fail(o.node.tool === "axe" ? "Нужен топор" : "Нужна кирка");
     job = { o, t: 0 };
@@ -489,6 +628,26 @@ function use(o = nearest()) {
     float(s, "+30 воды", "good");
   } else if (o.t === "bench") panel.open("craft", { tab: "items", recipe: "machete" });
   else if (o.t === "radio") signal();
+  else if (o.t === "siren") siren();
+  else if (o.t === "gunbench") panel.open("craft", { tab: "gunbench", recipe: aim.k && RECIPES[aim.k]?.at === "gunbench" ? aim.k : "pistol" });
+  else if (o.t === "furnace") {
+    if (!collectCast()) panel.open("craft", { tab: "furnace", recipe: aim.k && RECIPES[aim.k]?.at === "furnace" ? aim.k : "ingot" });
+  }
+}
+function collectCast() {
+  const waiting = readyOf(s).length, got = unload(s), all = Object.entries(got);
+  if (!all.length) { if (waiting) fail("Ваш инвентарь полон"); return !!waiting; }
+  play("clang");
+  all.forEach(([k, n]) => { float(s, "+" + n + " " + ITEMS[k].name); event("craft:" + k, n); });
+  gainXp(all.length * 4);
+  changed();
+  return true;
+}
+function improve(b, fn) {
+  if (!fn(s, b)) return false;
+  const o = world.objects.find((v) => v.built === b);
+  if (o) { world.restyle(o); burst(o.x, 0.6, o.z, [0xc79a6a, 0x9c8f90], 10, 1); }
+  return true;
 }
 function openStore(o) {
   const list = o.loot || (o.built ? o.built.store : typeof o.store === "string" ? s[o.store] : o.store.list), key = o.node ? "open:" + o.t : o.t === "corpse" ? null : "open:" + o.t;
@@ -514,7 +673,7 @@ function finish(o) {
   fading.push(o);
 }
 const fading = [];
-const JUNK = { tree: [0xc08a5a, 0x8c5f3c, 0x476a50], rock: [0xa9a4ad, 0x8b8790], ore: [0xc7622c, 0x6e6a70], stick: [0x9a6d4a], pebble: [0xb4adb2], grass: [0xb7993f, 0x8f8440], bush: [0x5f7f45, 0xc02428] };
+const JUNK = { copper: [0x3fae8c, 0x6e6a70], coal: [0x1c1d21, 0x44454c], tree: [0xc08a5a, 0x8c5f3c, 0x476a50], rock: [0xa9a4ad, 0x8b8790], ore: [0xc7622c, 0x6e6a70], stick: [0x9a6d4a], pebble: [0xb4adb2], grass: [0xb7993f, 0x8f8440], bush: [0x5f7f45, 0xc02428] };
 function work(dt) {
   const { o } = job, n = o.node;
   job.t += dt;
@@ -599,10 +758,16 @@ function heal() {
 }
 function craft(k) {
   const r = RECIPES[k];
-  if (missing(s, r.cost).length) return play("full");
+  if (missing(s, r.cost).length || (r.at && !built(s, r.at))) return play("full");
+  if (r.at === "furnace") {
+    if (!smelt(s, k)) { play("full"); return say("Печь загружена полностью"); }
+    play("smelt");
+    say("В печи: " + ITEMS[k].name);
+    return save();
+  }
   const undo = JSON.stringify([s.bag, s.chest, s.built]);
   for (const [i, n] of Object.entries(r.cost)) take(s, i, n);
-  if (give(s, k, 1)) {
+  if (give(s, k, r.n || 1)) {
     // Not enough room: put every material back.
     const [bag, chest, built] = JSON.parse(undo);
     s.bag.splice(0, s.bag.length, ...bag);
@@ -613,8 +778,8 @@ function craft(k) {
   }
   play("craft");
   say("Создано: " + ITEMS[k].name);
-  gainXp(8);
-  event("craft:" + k);
+  gainXp(r.at === "gunbench" ? 20 : 8);
+  event("craft:" + k, r.n || 1);
   save();
 }
 
@@ -630,27 +795,47 @@ function canPlace() {
   if (Math.max(Math.abs(x), Math.abs(z)) > 19 || s.zone) return false;
   if (t === "floor") return !world.inHouse(x, z) && !s.built.some((b) => b.t === "floor" && Math.abs(b.x - x) < 2 && Math.abs(b.z - z) < 2) && world.free(x, z, 0.5);
   if (dist(placing) < 0.9) return false;
-  const pts = t === "wall" ? [-0.8, 0, 0.8] : [0];
-  return pts.every((d) => !world.blocked(x + (side ? 0 : d), z + (side ? d : 0), t === "wall" ? 0.1 : 0.55));
+  // Doors and holes of the house take a barrier exactly in the gap.
+  if (FORT.includes(t) && world.openings.some((o) => o.x === x && o.z === z && o.along === !side)) return !s.built.some((b) => isFort(b) && b.x === x && b.z === z);
+  const pts = FORT.includes(t) ? [-0.6, 0, 0.6] : [0];
+  return pts.every((d) => !world.blocked(x + (side ? 0 : d), z + (side ? d : 0), FORT.includes(t) ? 0.05 : 0.55)) && !s.built.some((b) => isFort(b) && FORT.includes(t) && b.x === x && b.z === z);
+}
+// Barriers click into the gaps of the house.
+function aimPlacing(x, z) {
+  Object.assign(placing, { x: Math.round(x), z: Math.round(z) });
+  if (!FORT.includes(placing.t) || s.zone) return;
+  const o = world.openings.find((v) => Math.hypot(v.x - x, v.z - z) < 1.1 && !s.built.some((b) => b.x === v.x && b.z === v.z));
+  if (o) Object.assign(placing, { x: o.x, z: o.z, rot: o.along ? 0 : Math.PI / 2 });
 }
 function endPlacing() { placing = null; ghost.visible = false; $("placing").hidden = true; }
 function confirmPlace() {
   if (!canPlace()) return fail("Здесь занято");
   const { t, x, z, rot } = placing, cost = BUILDS[t].cost;
   if (missing(s, cost).length) return endPlacing();
-  for (const [k, n] of Object.entries(cost)) take(s, k, n);
-  const b = { t, x, z, rot, ...(t === "box" ? { store: Array(15).fill(null) } : {}), ...(t === "wall" ? { hp: 5 } : {}) };
+  const open = FORT.includes(t) ? 0 : world.outside();
+  const b = { t, x, z, rot, ...(t === "box" ? { store: Array(15).fill(null) } : {}), ...(FORT.includes(t) ? { grade: 0, hp: fortHp({}) } : {}), ...(t === "furnace" ? { line: [] } : {}) };
   s.built.push(b);
   world.add(t, x, z, rot, { built: b, store: b.store ? b : null, name: b.store ? "Ящик" : undefined });
   world.changed();
+  // Furniture must not seal a doorway: only walls do that, and walls can be broken.
+  if (open - world.outside() > 60) {
+    s.built.pop();
+    const o = world.objects.find((v) => v.built === b);
+    world.remove(o);
+    o.g.removeFromParent();
+    world.changed();
+    return fail("Так вы загородите проход");
+  }
+  for (const [k, n] of Object.entries(cost)) take(s, k, n);
   unstick(s);
   play("build");
   burst(x, 0.4, z, [0xc79a6a, 0x9c7650], 12, 1);
   gainXp(8);
   event("build:" + t);
+  if (FORT.includes(t)) event("build:fort");
   save();
   // Walls and floors are laid in series.
-  if (["wall", "floor"].includes(t) && !missing(s, cost).length) placing = { t, rot, x: x + (Math.abs(Math.sin(rot)) > 0.5 ? 0 : 2), z: z + (Math.abs(Math.sin(rot)) > 0.5 ? 2 : 0) };
+  if (["wall", "loop", "floor"].includes(t) && !missing(s, cost).length) placing = { t, rot, x: x + (Math.abs(Math.sin(rot)) > 0.5 ? 0 : 2), z: z + (Math.abs(Math.sin(rot)) > 0.5 ? 2 : 0) };
   else endPlacing();
 }
 $("placing").onclick = (e) => {
@@ -664,8 +849,10 @@ $("placing").onclick = (e) => {
 
 const panel = createPanel({
   s, icon, figure: setFigure, say, changed, consume, craft, place, travel,
+  improve, demolish(b) { const back = Math.ceil((BUILDS[b.t].cost.log || 0) / 2); smash(b); if (back) give(s, "log", back); world.changed(); save(); },
+  graded() { event("up"); },
   saved: () => storage,
-  pause() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = false; job = way = null; if (placing) endPlacing(); },
+  pause() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; job = way = null; if (placing) endPlacing(); },
   resume() { paused = false; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
   reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
@@ -714,7 +901,8 @@ press("use", () => { using = true; use(); }, () => (using = false));
 press("sneak", () => { setSneak(!sneaking); play("click"); });
 press("auto", () => { setAuto(!auto); play("click"); });
 press("quick", heal);
-const openBuild = () => panel.open("craft", { tab: "build", recipe: "bench" }), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", { tab: "items" }), journal: () => panel.open("journal"), map: () => panel.open("map") };
+press("fire", () => { firing = true; fire(); }, () => (firing = false));
+const openBuild = () => panel.open("craft", { tab: "build", recipe: aim.button === "build" ? aim.k : "wall" }), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: aim.tab, recipe: aim.k } : { tab: "items" }), journal: () => panel.open("journal"), map: () => panel.open("map") };
 $("dock").innerHTML = [["map", "Карта"], ["journal", "Журнал"], ["craft", "Крафт"], ["pack", "Рюкзак"]].map(([k, t]) => '<button data-k="' + k + '" aria-label="' + t + '">' + glyph(k) + "</button>").join("");
 $("dock").onclick = (e) => OPEN[e.target.closest("[data-k]")?.dataset.k]?.();
 $("quest").onclick = OPEN.journal;
@@ -739,6 +927,8 @@ window.addEventListener("keydown", (e) => {
   if (k === "Space") attack();
   if (k === "KeyE" && !placing) use();
   if (k === "KeyH") heal();
+  if (k === "KeyR" && !placing) reloadGun();
+  if (k === "KeyQ") { firing = true; fire(); firing = false; }
   if (k === "KeyB") openBuild();
   if (k === "KeyF") setAuto(!auto);
   if (k === "KeyX" || k === "ControlLeft") setSneak(!sneaking);
@@ -752,11 +942,11 @@ function ground(e) {
   ray.setFromCamera({ x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 }, cam);
   return ray.ray.intersectPlane(plane, point);
 }
-R.domElement.addEventListener("pointermove", (e) => { if (placing && (e.pointerType === "mouse" || e.buttons) && ground(e)) { placing.x = Math.round(point.x); placing.z = Math.round(point.z); } });
+R.domElement.addEventListener("pointermove", (e) => { if (placing && (e.pointerType === "mouse" || e.buttons) && ground(e)) aimPlacing(point.x, point.z); });
 R.domElement.addEventListener("pointerdown", (e) => {
   if (paused || !ground(e)) return;
   const x = point.x, z = point.z;
-  if (placing) { placing.x = Math.round(x); placing.z = Math.round(z); if (e.pointerType === "mouse") confirmPlace(); return; }
+  if (placing) { aimPlacing(x, z); if (e.pointerType === "mouse") confirmPlace(); return; }
   setAuto(false);
   const near = (list, r) => list.reduce((b, o) => { const d = Math.hypot(o.x - x, o.z - z) - (o.r || 0) * 0.6 - (o.hw || 0) * 0.7; return d < (b ? b.d : r) ? { o, d } : b; }, null)?.o;
   const foe = near(foes.filter((f) => !f.sleep), 1.1), o = foe || near(things().filter(actionable), 0.8);
@@ -787,7 +977,7 @@ function advanceAuto() {
   const fits = (k) => s.bag.slice(0, inv()).some((o) => !o || (o.k === k && o.n < ITEMS[k].max));
   let best = null, bd = 17;
   for (const o of things()) {
-    if (o.skip > clock || o.empty || !(o.node || o.t === "corpse") || (o.node?.tool && !findTool(s, o.node.tool)) || (o.node?.gives && !fits(o.node.gives[0]))) continue;
+    if (o.skip > clock || o.empty || !(o.node || o.loot || o.t === "corpse") || (o.node?.tool && !findTool(s, o.node.tool)) || (o.node?.gives && !fits(o.node.gives[0]))) continue;
     if (Math.max(Math.abs(o.x), Math.abs(o.z)) > EDGE - 0.6) continue;
     const d = dist(o) - (wanted.includes(o.t) ? 6 : 0) + (foes.some((e) => !e.spec.timid && !e.sleep && dist(e, o) < 5) ? 9 : 0) + (o.node?.tool ? 2 : 0);
     if (d < bd) { bd = d; best = o; }
@@ -827,12 +1017,12 @@ function moveHero(dt) {
       }
     }
   }
-  const moving = !!(dx || dz), speed = (sneaking ? 2 : 4.5) * pace * (swing > 0 ? 0.42 : 1) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1);
+  const moving = !!(dx || dz), speed = (sneaking ? 2 : 4.5) * pace * (swing > 0 ? 0.42 : gunAt > 2 || loading > 0 ? 0.6 : 1) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1);
   if (moving) {
     const turn = Math.atan2(dx, dz) - facing;
     if (swing <= 0) facing += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 13);
     const px = s.x, pz = s.z;
-    slide(s, dx * speed * dt, dz * speed * dt, 0.27);
+    slide(s, dx * speed * dt, dz * speed * dt, 0.27, "hero");
     if (way && Math.hypot(s.x - px, s.z - pz) < speed * dt * 0.15) { way.stuck = (way.stuck || 0) + dt; if (way.stuck > 0.3) unjam();  }
     phase += dt * speed * 2.35;
     stepAt -= dt * speed;
@@ -846,16 +1036,17 @@ function moveHero(dt) {
   if (out && !atEdge && !s.wave) { atEdge = true; panel.open("map", { place: goalZone() ?? (s.zone ? 0 : 1) }); }
   if (!out && Math.max(Math.abs(s.x), Math.abs(s.z)) < EDGE) atEdge = false;
 }
-function slide(o, dx, dz, r) {
-  const inside = world.blocked(o.x, o.z, r * 0.9);
-  if (inside || !world.blocked(o.x + dx, o.z, r)) o.x += dx;
-  if (inside || !world.blocked(o.x, o.z + dz, r)) o.z += dz;
+function slide(o, dx, dz, r, who) {
+  const inside = world.blocked(o.x, o.z, r * 0.9, who);
+  if (inside || !world.blocked(o.x + dx, o.z, r, who)) o.x += dx;
+  if (inside || !world.blocked(o.x, o.z + dz, r, who)) o.z += dz;
 }
 
 function moveFoe(f, dt) {
-  const { spec } = f, d = dist(f), rad = 0.26 * spec.size;
+  const { spec } = f, d = dist(f), rad = Math.min(0.27, 0.26 * spec.size) * (f.squeeze > 0 ? 0.3 : 1);
   f.idle += dt;
   f.wait -= dt;
+  f.squeeze -= dt;
   if (f.flash > 0) f.flash -= dt;
   const kick = Math.hypot(f.push.x, f.push.z);
   if (kick > 0.05) { slide(f, f.push.x * dt, f.push.z * dt, rad); f.push.x *= 1 - Math.min(1, dt * 7); f.push.z *= 1 - Math.min(1, dt * 7); }
@@ -891,7 +1082,7 @@ function moveFoe(f, dt) {
     f.act += dt / (f.kind === "runner" || spec.animal ? 0.6 : 0.95);
     if (!f.done && f.act > 0.5) {
       f.done = true;
-      if (f.at) { f.at.hp--; play("chop"); burst(f.at.x, 0.8, f.at.z, [0xb98a5c], 7); if (f.at.hp <= 0) smash(f.at); }
+      if (f.at) { if (s.built.includes(f.at)) hitWall(f.at, spec.hit); }
       else if (d < 1.5 * spec.size + 0.25) { damage(spec.hit, spec.name.toLowerCase()); if (paused) return; }
       else play("swing");
     }
@@ -905,23 +1096,36 @@ function moveFoe(f, dt) {
     if (d > 12) go = null;
   } else if (f.alert) {
     combat = Math.max(combat, d < 11 ? 1.5 : 0);
-    if (d < 1.12 * spec.size + 0.2 && f.wait <= 0) { f.act = 0.01; f.done = false; f.at = null; f.wait = spec.delay; f.dir = Math.atan2(s.x - f.x, s.z - f.z); play(spec.animal ? "wolf" : "attack", 0.7); }
-    else if (d > 0.95 * spec.size) {
+    const near = d < 1.12 * spec.size + 0.2, cut = near && !!world.between(f, s);
+    if (near && !cut && f.wait <= 0) { f.act = 0.01; f.done = false; f.at = null; f.wait = spec.delay; f.dir = Math.atan2(s.x - f.x, s.z - f.z); play(spec.animal ? "wolf" : "attack", 0.7); }
+    else if (cut || d > 0.95 * spec.size) {
       f.think -= dt;
       if (f.think < 0) {
         f.think = 0.55 + Math.random() * 0.3;
         let clear = true;
         for (let i = 0.4; i < d - 0.5 && clear; i += 0.4) clear = !world.blocked(f.x + ((s.x - f.x) / d) * i, f.z + ((s.z - f.z) / d) * i, rad);
-        f.way = clear ? null : world.path(f, s, 2600);
+        const cutOff = !clear && !world.joined(f, s);
+        f.way = clear || cutOff ? null : world.path(f, s, 30000, "foe");
         // Barricaded in: go for the nearest wall the player built.
-        f.shut = !clear && (!f.way.length || Math.hypot(f.way.at(-1).x - s.x, f.way.at(-1).z - s.z) > 1.8);
+        f.shut = cutOff;
+        // Walls in the way are torn down rather than walked around for long.
+        f.wall = null;
+        if (!clear) {
+          const b = world.between(f, s), long = f.way?.length > d * 3.2 + 10;
+          if (isFort(b?.built) && (f.shut || (isWave(f) && long))) f.wall = b;
+          else if (f.shut) f.wall = world.objects.filter((o) => isFort(o.built)).reduce((a, o) => (!a || dist(o, f) + dist(o) < dist(a, f) + dist(a) ? o : a), null);
+          if (f.wall) f.way = world.path(f, f.wall, 6000, "foe");
+        }
       }
       while (f.way?.length && Math.hypot(f.way[0].x - f.x, f.way[0].z - f.z) < 0.3) f.way.shift();
-      const n = f.way?.[0] || s, l = Math.max(0.01, Math.hypot(n.x - f.x, n.z - f.z));
+      const n = f.way?.[0] || f.wall || s, l = Math.max(0.01, Math.hypot(n.x - f.x, n.z - f.z));
       go = [(n.x - f.x) / l, (n.z - f.z) / l];
-      if (f.shut && f.wait <= 0) {
-        const b = world.objects.find((o) => o.built?.t === "wall" && dist(o, f) < 1.7);
-        if (b) { b.built.hp ??= 5; f.at = b.built; f.act = 0.01; f.done = false; f.wait = 1.6; f.dir = Math.atan2(b.x - f.x, b.z - f.z); go = null; }
+      if (f.wall) {
+        const b = f.wall, wx = Math.max(b.x - b.hw, Math.min(b.x + b.hw, f.x)), wz = Math.max(b.z - b.hd, Math.min(b.z + b.hd, f.z));
+        if (Math.hypot(wx - f.x, wz - f.z) < 0.42 * spec.size + 0.25) {
+          go = null;
+          if (f.wait <= 0) { f.at = b.built; f.act = 0.01; f.done = false; f.wait = spec.delay; f.dir = Math.atan2(wx - f.x, wz - f.z); }
+        }
       }
     }
   } else {
@@ -938,13 +1142,25 @@ function moveFoe(f, dt) {
     f.dir += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 7);
     for (const o of foes) if (o !== f && !o.sleep) { const q = dist(o, f); if (q < 0.75 && q > 0.01) { go[0] += ((f.x - o.x) / q) * 0.7; go[1] += ((f.z - o.z) / q) * 0.7; } }
     const k = Math.min(1, 1 / Math.hypot(go[0], go[1]));
+    const fx = f.x, fz = f.z;
     slide(f, go[0] * k * speed * dt, go[1] * k * speed * dt, rad);
+    // Caught on a corner: slip through as a thinner body for a moment.
+    f.still = Math.hypot(f.x - fx, f.z - fz) < speed * dt * 0.15 ? (f.still || 0) + dt : 0;
+    if (f.still > 0.8) { f.squeeze = 1.2; f.still = 0; }
     f.phase += dt * speed * (spec.animal ? 2.6 : 2.9) / spec.size;
   }
   f.move = (f.move || 0) + ((go ? Math.min(1, 0.35 + speed / 4) : 0) - (f.move || 0)) * Math.min(1, dt * 9);
   pose(f.rig, { phase: f.phase, move: f.move, idle: f.idle, act: f.act, undead: true });
   f.g.position.set(f.x, 0, f.z);
   f.g.rotation.set(f.flash > 0 ? -f.flash * 1.1 : 0, f.dir, 0, "YXZ");
+}
+function hitWall(b, n) {
+  const o = world.objects.find((v) => v.built === b);
+  b.hp -= n;
+  play(b.grade === 2 ? "clang" : "chop");
+  burst(b.x, 0.8, b.z, [[0xb98a5c, 0x8f6843], [0xa98a90, 0x7f6a70], [0xffd27a, 0x8a9aa2]][b.grade || 0], 6, 0.8);
+  if (o) o.shake = 0.25;
+  if (b.hp <= 0) { smash(b); say(BUILDS[b.t].name + ": разрушено"); }
 }
 function smash(b) {
   const o = world.objects.find((v) => v.built === b);
@@ -958,19 +1174,30 @@ function smash(b) {
 }
 
 // What the campaign asks for, translated into a place on the map or a button.
-const HOME = ["truck", "house", "chest", "fire", "radio"], SOURCE = { log: ["stick", "tree"], stone: ["pebble", "rock"], iron: ["ore:2"], fiber: ["grass"], hide: ["deer:1"], meat: ["deer:1"], nails: ["crate:1"], tape: ["crate:1"], bolts: ["crate:1"], chip: ["cache:3"], berry: ["bush"] };
-const RAW = { rope: "fiber", cloth: "fiber" };
+const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort"], SOURCE = { log: ["stick", "tree"], stone: ["pebble", "rock"], iron: ["ore:2"], copper: ["copper:2"], coal: ["coal:2"], powder: ["crate:2"], fiber: ["grass"], hide: ["deer:1"], meat: ["deer:1"], nails: ["crate:1"], tape: ["crate:1"], bolts: ["crate:1"], chip: ["cache:3"], berry: ["bush"] };
+// Walks down the recipe tree to the first thing the hero can do right now.
+function want(k, build) {
+  const r = (build ? BUILDS : RECIPES)[k], here = (tab) => (s.zone && (build || ["furnace", "gunbench"].includes(tab)) ? { zone: 0 } : { button: build ? "build" : "craft", tab: build ? "build" : tab, k });
+  if (r.at && !built(s, r.at)) return want(r.at, true);
+  const need = missing(s, r.cost)[0];
+  if (!need) return here(["furnace", "gunbench"].includes(r.at) ? r.at : "items");
+  const line = built(s, "furnace")?.line?.find((b) => b.k === need[0]);
+  if (line) return s.zone ? { zone: 0 } : { at: world.objects.find((o) => o.t === "furnace"), k: need[0] };
+  if (RECIPES[need[0]]) return want(need[0]);
+  const src = SOURCE[need[0]] || [];
+  return { src: src[src[1] && findTool(s, src[1] === "tree" ? "axe" : "pick") ? 1 : 0] || "" };
+}
 function goal() {
   const task = current(s)?.tasks.find((t) => progress(s, t) < t.n);
   if (!task) return {};
   let [g, z] = task.goal.split(":");
   if (g === "bag") return { button: "pack" };
   if (g === "craft" || g === "build") {
-    const cost = (g === "craft" ? RECIPES : BUILDS)[z].cost, need = missing(s, cost)[0];
-    if (!need) return g === "build" && s.zone ? { zone: 0 } : { button: g };
-    if (RAW[need[0]] && !missing(s, RECIPES[need[0]].cost).length) return { button: "craft" };
-    const src = SOURCE[RAW[need[0]] || need[0]] || [];
-    [g, z] = (src[findTool(s, src[1] === "tree" ? "axe" : "pick") && src[1] ? 1 : 0] || "").split(":");
+    // The furnace may already hold what the task asks for.
+    if (g === "craft" && built(s, "furnace")?.line?.some((b) => b.k === z)) return s.zone ? { zone: 0 } : { at: world.objects.find((o) => o.t === "furnace"), k: z };
+    const w = want(z, g === "build");
+    if (w.src === undefined) return w;
+    [g, z] = w.src.split(":");
   }
   if (g === "deer") z = 1;
   if (g === "zone") return { zone: +z };
@@ -978,6 +1205,7 @@ function goal() {
   if (HOME.includes(g) || (g === "foe" && (task.key === "kill:home" || task.key === "wave"))) z = 0;
   if (z !== undefined && +z !== s.zone) return { zone: +z };
   const pickOf = (list) => list.reduce((b, o) => (!b || dist(o) < dist(b) ? o : b), null);
+  if (g === "fort") { const b = pickOf(world.objects.filter((o) => isFort(o.built) && !o.built.grade)); return b ? { at: b } : { button: "build", tab: "build", k: "wall" }; }
   if (g === "house") return { at: { x: 6, z: -3.6 } };
   if (["foe", "deer", "boss"].includes(g)) return { at: pickOf(foes.filter((f) => (g === "foe" ? !f.spec.animal : f.kind === g))) };
   if (g === "fire" && !count(s, "meat")) return s.zone === 1 ? { at: pickOf(foes.filter((f) => f.kind === "deer")) } : { zone: 1 };
@@ -1009,24 +1237,30 @@ function hud() {
   const q = s.gear.quick || s.bag.find((o) => o && ITEMS[o.k].quick);
   set($("quick"), q ? panel.art(q.k) + "<b>" + q.n + "</b>" : glyph("heart"));
   $("quick").classList.toggle("dim", !q);
+  const g = s.gear.gun, it = gun();
+  $("fire").hidden = !g;
+  if (g) {
+    set($("fire"), panel.art(g.k) + "<b>" + (loading > 0 ? "..." : (g.m || 0) + "/" + sumOf(s.bag, it.ammo)) + "</b>");
+    $("fire").classList.toggle("dim", !g.m && !sumOf(s.bag, it.ammo));
+  }
   const usable = near && !(near.empty), needs = near?.node?.tool && !findTool(s, near.node.tool);
-  set($("use"), glyph(near && ["bench", "radio", "chest", "box", "truck", "crate", "cache"].includes(near.t) ? "gears" : near?.t === "well" ? "drop" : "hand"));
+  set($("use"), glyph(near && near.t === "furnace" ? "fire" : near && near.t === "gunbench" ? "gun" : near && isFort(near.built) ? "wall" : near && ["bench", "radio", "siren", "chest", "box", "truck", "crate", "cache"].includes(near.t) ? "gears" : near?.t === "well" ? "drop" : "hand"));
   $("use").classList.toggle("dim", !usable);
   $("use").classList.toggle("on", !!usable && !needs);
   aim = goal();
   for (const [id, k] of [["map", "map"], ["journal", "journal"], ["craft", "craft"], ["pack", "pack"]]) $("dock").querySelector('[data-k="' + id + '"]').classList.toggle("glow", aim.button === k || (k === "map" && aim.zone !== undefined));
   $("build").classList.toggle("glow", aim.button === "build");
-  const label = !near || job ? "" : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store ? near.name : { fire: s.bag.some((b) => b?.k === "meat") ? "Пожарить мясо" : "Костёр", well: "Напиться из колодца", bench: "Верстак", radio: "Радиостанция" }[near.t] || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
+  const label = !near || job ? "" : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store ? near.name : { fire: s.bag.some((b) => b?.k === "meat") ? "Пожарить мясо" : "Костёр", well: "Напиться из колодца", bench: "Верстак", gunbench: "Оружейный верстак", siren: "Сирена: позвать Орду", furnace: readyOf(s).length ? "Печь: забрать готовое" : built(s, "furnace")?.line?.length ? "Печь работает" : "Плавильная печь", radio: "Радиостанция" }[near.t] || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
   $("tip").textContent = placing ? "Укажите место на земле" : label;
   const step = current(s), chapter = step ? CHAPTERS[step.chapter] : null;
   let html = step ? "<b>" + chapter.title + "</b>" + step.tasks.map((t) => { const p = Math.max(0, progress(s, t)); return p >= t.n ? '<span class="ok">' + glyph("check") + t.text + "</span>" : "<span><i></i>" + t.text + (t.n > 1 ? "<em>" + p + "/" + t.n + "</em>" : "") + "</span>"; }).join("") : "<b>Свободная игра</b><span><i></i>Исследуйте район</span>";
   if (clock - doneAt < 3) html += '<span class="ok">' + glyph("check") + "Задание выполнено</span>";
   if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? "Идите к зелёному краю: " : "Вернитесь домой: ") + ZONES[aim.zone].name + "</span>";
-  if (s.wave) html += '<span class="hint">Волна ' + s.wave + " из 3, врагов: " + foes.filter(isWave).length + "</span>";
+  if (s.wave) html += '<span class="hint">Волна ' + s.wave + " из 3, врагов: " + (foes.filter(isWave).length + reserve.length) + "</span>";
   set($("quest"), html);
   radar();
 }
-const SYMBOL = Object.fromEntries(Object.entries(MARKS).map(([k, v]) => [k, { color: v[1], path: new Path2D(v[2]) }])), KIND = { tree: "tree", rock: "rock", ore: "ore", crate: "crate", cache: "crate", chest: "crate", box: "crate" };
+const SYMBOL = Object.fromEntries(Object.entries(MARKS).map(([k, v]) => [k, { color: v[1], path: new Path2D(v[2]) }])), KIND = { tree: "tree", rock: "rock", ore: "ore", copper: "copper", coal: "coal", crate: "crate", cache: "crate", chest: "crate", box: "crate" };
 function radar() {
   const c = $("radar").getContext("2d"), k = 9.6;
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -1067,6 +1301,7 @@ function radar() {
     if (k) stamp(x, y, k, k === "tree" ? 27 : k === "crate" ? 34 : 30, o.t === "cache" ? "#ff6a4a" : null);
     else if (o.t === "container" || o.t === "truck") { c.fillStyle = "#8296a0a0"; c.fillRect(x - 11, y - 11, 22, 22); }
   }
+  for (const o of world.objects) if (isFort(o.built)) { const q = o.built.hp / fortHp(o.built), a = o.hw > o.hd ? [1, 0] : [0, 1]; c.strokeStyle = q > 0.6 ? "#e8d9b0" : q > 0.3 ? "#ffb03a" : "#ff5140"; c.lineWidth = 6; c.beginPath(); c.moveTo(...spot({ x: o.x - a[0], z: o.z - a[1] })); c.lineTo(...spot({ x: o.x + a[0], z: o.z + a[1] })); c.stroke(); }
   for (const f of foes) { const [x, y] = spot(f); stamp(x, y, f.spec.animal ? f.kind : "zombie", f.kind === "boss" ? 44 : 34, !f.spec.animal && !f.alert ? "#e0705f" : null); }
   if (aim.at) {
     let [x, y] = spot(aim.at);
@@ -1111,6 +1346,9 @@ function update(dt) {
   shake = Math.max(0, shake - dt);
   if (auto) advanceAuto();
   if (paused) return;
+  gunTick(dt);
+  reinforce(dt);
+  if (heat(s, dt)) { play("clang"); say("Печь: готово, можно забирать"); }
   if (job && !way) {
     if (gap(job.o) > reachOf(job.o) + 0.4) job = null;
     else { work(dt); if (paused) return; }
@@ -1119,8 +1357,8 @@ function update(dt) {
   if (swing > 0) {
     swing -= dt;
     if (!struck && swing < swingLen * 0.52) { struck = true; if (swingAt?.node) chop(swingAt); else strike(); }
-    if (swing <= 0 && !(job && job.o.node?.tool)) hold(s.gear.weapon?.k);
-  } else if (!job) hold(s.gear.weapon?.k);
+    if (swing <= 0 && !(job && job.o.node?.tool)) hold(inHand());
+  } else if (!job) hold(inHand());
   moveHero(dt);
   if (paused) return;
   // Needs. A fed and watered hero heals slowly outside of a fight.
@@ -1133,7 +1371,7 @@ function update(dt) {
   if (regen > 1) { regen = 0; if (s.hp < maxHp(s)) s.hp = Math.min(maxHp(s), s.hp + 1); }
   if (!s.count.house && world.inHouse(s.x, s.z)) event("house");
   crouch += ((sneaking || (job && !job.o.node?.tool && !job.cook) ? 1 : 0) - crouch) * Math.min(1, dt * 11);
-  pose(hero, { phase, move: hero.move, crouch: job && !job.o.node?.tool && !job.cook ? Math.max(crouch, 0.4) * 1.05 : crouch, act: swing > 0 ? 1 - swing / swingLen : 0, idle: clock, chop: !!s.gear.weapon || !!swingAt?.node });
+  pose(hero, { phase, move: hero.move, crouch: job && !job.o.node?.tool && !job.cook ? Math.max(crouch, 0.4) * 1.05 : crouch, act: swing > 0 ? 1 - swing / swingLen : 0, idle: clock, aim: gunAt > 0 && swing <= 0 && !job ? 1 + recoil : 0, chop: !!s.gear.weapon || !!swingAt?.node });
   const floorY = world.inHouse(s.x, s.z) ? 0.07 : 0;
   hero.g.position.set(s.x, floorY, s.z);
   hero.g.rotation.y = facing;
@@ -1168,7 +1406,7 @@ function animate(dt) {
     ghost.visible = true;
     ghost.material.color.setHex(canPlace() ? 0x5cf0b0 : 0xff5a48);
     ghost.position.set(placing.x, 0.14, placing.z);
-    ghost.scale.set(...(placing.t === "wall" ? (placing.rot > 1 ? [0.35, 2] : [2, 0.35]) : placing.t === "floor" ? [2, 2] : [1.5, 1.2]), 1);
+    ghost.scale.set(...(FORT.includes(placing.t) ? (placing.rot > 1 ? [0.35, 2] : [2, 0.35]) : placing.t === "floor" ? [2, 2] : [1.5, 1.2]), 1);
   }
   const fire = world.objects.find((o) => o.t === "fire");
   fireLight.intensity = fire ? 26 + Math.sin(clock * 13) * 4 + Math.sin(clock * 7.3) * 4 : 0;
@@ -1181,10 +1419,26 @@ function animate(dt) {
     p.scale.setScalar((0.95 - t * 0.75) * 0.95);
     p.material.opacity = (1 - t) * 0.75;
   });
+  flash.visible = flash.life > 0;
+  if (flash.life > 0) flash.life -= dt;
+  for (const m of sparks) if (m.life > 0) { m.life -= dt; m.visible = m.life > 0; m.material.opacity = Math.min(1, m.life / 0.05); }
+  // Trees never hide the hero, an enemy or a box nearby.
+  const seen = [s, ...foes.filter((o) => dist(o) < 10), ...world.objects.filter((o) => o.loot && dist(o) < 7), ...corpses.filter((o) => !o.empty && dist(o) < 5)];
   for (const o of world.objects) {
-    if (o.t === "tree") {
-      const x = o.x - s.x, z = o.z - s.z, along = x * SIN + z * COS, side = Math.abs(x * COS - z * SIN);
-      world.fade(o, along > 0.3 && along < 5.2 && side < 1.7);
+    if (o.t === "tree") world.fade(o, dist(o) < 15 && seen.some((v, i) => { const x = o.x - v.x, z = o.z - v.z, along = x * SIN + z * COS, side = Math.abs(x * COS - z * SIN); return along > (i ? 0.2 : -0.4) && along < 5.6 && side < (i ? 1.3 : 2.1); }));
+    if (o.t === "gate") { const leaf = o.g.userData.leaf, open = dist(o) < 1.5 ? -1.45 : 0; if (leaf) leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 9); }
+    if (o.t === "furnace") {
+      const hot = o.built.line?.some((b) => b.left > 0);
+      o.flame ??= o.g.add(new T.Sprite(flames[0].material.clone())).children.at(-1);
+      o.flame.visible = !!hot;
+      o.flame.position.set(0, 0.55, 0.72);
+      o.flame.material.opacity = 0.9;
+      o.flame.scale.setScalar(0.75 + Math.sin(clock * 11) * 0.1);
+    }
+    if (isFort(o.built)) {
+      const q = o.built.hp / fortHp(o.built);
+      if (q < 1 && !o.bar) { o.bar = new T.Sprite(new T.SpriteMaterial({ depthTest: false, fog: false, toneMapped: false })); o.bar.renderOrder = 5; o.bar.position.y = 2.3; o.g.add(o.bar); }
+      if (o.bar) { o.bar.visible = q < 1; o.bar.scale.set(1.5 * Math.max(0.02, q), 0.11, 1); o.bar.material.color.setHex(q > 0.6 ? 0x5cd062 : q > 0.3 ? 0xf0a93a : 0xee4a35); }
     }
     if (o.shake > 0) { o.shake -= dt; o.g.rotation.z = Math.sin(o.shake * 50) * o.shake * 0.12; if (o.shake <= 0) o.g.rotation.z = 0; }
   }
@@ -1262,4 +1516,4 @@ export const ready = textures.then(() => {
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
-if (import.meta.env.DEV) window.sever = { s, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, confirmPlace, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => R.info.render, get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, unstick, nearest, face: (a) => (facing = a) };
+if (import.meta.env.DEV) window.sever = { s, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, confirmPlace, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => R.info.render, get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, get loading() { return loading; }, fire, reloadGun, startRaid, smash, canPlace, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };

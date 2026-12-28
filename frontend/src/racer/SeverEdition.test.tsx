@@ -44,10 +44,13 @@ it('opens the game only for the owner and restores scrolling when the game close
     const frame = within(dialog).getByTitle('Северный рубеж')
     expect(frame).toHaveAttribute('src', '/sever/index.html')
     expect(document.body.style.overflow).toBe('hidden')
+    // Strips around the page turn dark while the game is open.
+    expect(document.body.style.backgroundColor).toBe('rgb(19, 28, 26)')
 
     fireEvent(frame, new CustomEvent('sever-leave'))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.body.style.overflow).toBe('auto')
+    expect(document.body.style.backgroundColor).toBe('')
   } finally {
     view.unmount()
     document.body.style.overflow = previousOverflow

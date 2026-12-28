@@ -10,8 +10,14 @@
   position: fixed;
   inset: 0;
   z-index: 2147483640;
-  background: #132522;
+  background: #131c1a;
+}
+/* Measures the safe area; the game keeps its buttons inside, the picture goes edge to edge. */
+.sever-insets {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
            env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
-.sever-player iframe { display: block; width: 100%; height: 100%; border: 0; }
+.sever-player iframe { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; }
