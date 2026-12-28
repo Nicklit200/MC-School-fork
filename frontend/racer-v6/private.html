@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#101115">
+<title>Mindcrafti Racer — Гараж</title>
+<link rel="stylesheet" href="/racer-v6/game.css?v=3">
+</head><body>
+<div id="location"></div><div id="wash"></div><canvas id="render"></canvas>
+<main id="garage">
+<header>
+<button id="leave" class="sq" data-act="leave" title="Выйти из игры" aria-label="Выйти из игры" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg></button>
+<div class="brand"><svg viewBox="0 0 64 40" fill="currentColor"><path d="M1 37 15 3h12l3 18L47 3h15L48 37H36l8-18-17 18h-5l-3-18-7 18Z"/></svg><strong>MINDCRAFTI <em>RACER</em></strong></div>
+<button class="fleetBtn" data-act="fleet" id="fleetButton" aria-label="Все машины"></button>
+<button class="fleetBtn" data-act="career" id="careerBtn" aria-label="Карьера"></button>
+<div class="wallet"><button id="xp" data-act="profile" aria-label="Прогресс"></button><button id="cash" data-act="profile" aria-label="Кредиты"></button></div>
+<div id="sound" class="tools"></div>
+</header>
+<section id="overview">
+ <div class="select"><button data-act="prev" aria-label="Предыдущая машина"></button><span id="num"></span><button data-act="next" aria-label="Следующая машина"></button></div>
+ <button id="miniFleet" data-act="fleet" aria-label="Все машины"></button>
+ <h1 id="name"></h1><div id="type"></div>
+ <div id="stats"></div>
+</section>
+
+<div id="cameraTools"><button data-act="demo" id="testDrive">Тест-драйв</button><button data-act="rotate" id="rotate"></button><span></span><button data-act="photo" id="photo"></button><span></span><button data-act="reset" id="reset"></button></div>
+<section id="panel">
+<nav id="tabs"></nav>
+<div class="bottom"><div id="options"></div><button id="race" class="primary" data-act="races">НА СТАРТ <i>❯❯</i></button></div>
+</section>
+</main>
+<button id="back" class="sq" data-act="photo" hidden></button>
+<section id="showroom" hidden></section>
+<nav id="viewAngles" hidden><button data-angle="0">Спереди</button><button data-angle="1">Сбоку</button><button data-angle="2">Сзади</button><button data-angle="3">Сверху</button><button data-angle="4">360°</button></nav>
+<main id="hud" hidden>
+ <div id="raceTop"><div><strong id="rank"></strong><small id="raceType"></small></div>
+ <div class="track"><div><b id="metres"></b><span id="clock"></span></div><div class="progress"><div id="distance"></div><i id="other"></i></div></div>
+ <div class="tools" id="raceButtons"></div></div>
+ <div id="speedLines"></div><div id="combo"></div><div id="count"></div>
+ <div id="speed"><div><span id="gear"></span><strong id="kmh"></strong> КМ/Ч</div><div class="passBonus"><b id="passLabel">Обгон</b><div class="progress"><div id="passMeter"></div></div></div></div>
+ <div class="touch left"><button data-key="ArrowLeft" aria-label="Дрифт влево">❮ <span>Дрифт</span></button></div>
+ <div class="touch right"><button data-key="ArrowRight" aria-label="Дрифт вправо"><span>Дрифт</span> ❯</button></div>
+ <div id="hints"><kbd>A</kbd><kbd>D</kbd> или <kbd>←</kbd><kbd>→</kbd> Дрифт &nbsp; · &nbsp; Чистый обгон даёт скорость &nbsp; <kbd>C</kbd> Камера</div>
+</main>
+<div id="overlay" hidden><section id="modal" role="dialog" aria-modal="true"></section></div><div id="toast" role="status"></div>
+<div id="startup"><b>MINDCRAFTI <em>RACER</em></b><small>Загрузка гаража…</small></div>
+<script type="module" src="./start.js"></script></body></html>

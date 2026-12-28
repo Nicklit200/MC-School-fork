@@ -99,7 +99,7 @@ export default function RaceEdition({ uk }: { uk: boolean }) {
   return <>
     <div className="racer-entry">
       <div><strong>Mindcrafti Racer 3D</strong>
-        <small>{uk ? '12 авто · 11 босів · Прогрес у цьому браузері' : '12 машин · 11 боссов · Прогресс в этом браузере'}</small>
+        <small>{uk ? '11 босів · Прогрес у цьому браузері' : '11 боссов · Прогресс в этом браузере'}</small>
         <div className="racer-check">
           {roster === null ? <button type="button" disabled={busy} onClick={loadRoster}>{uk ? 'Перевірити домашні роботи' : 'Проверить домашку'}</button> :
             <select aria-label={uk ? 'Учень' : 'Ученик'} disabled={busy} value={pupil} onChange={e=>{setPupil(e.target.value); setError('')}}>
@@ -115,7 +115,7 @@ export default function RaceEdition({ uk }: { uk: boolean }) {
       <div ref={probe} className="racer-insets" aria-hidden="true"><i /><i /></div>
       {!ready && <button type="button" onClick={() => setOpen(false)}>‹ {uk ? 'Ігри' : 'Игры'}</button>}
       <p className="racer-loading">{uk ? 'Завантаження гри…' : 'Загрузка игры…'}</p>
-      <iframe data-pupil={pupil} data-submitted={JSON.stringify(submitted)} ref={frame} title="Mindcrafti Racer 3D" src="/racer-v6/garage.html?v=3" onLoad={() => { passInsets(); frame.current?.contentWindow?.focus() }} allow="fullscreen; accelerometer; gyroscope; magnetometer" />
+      <iframe data-pupil={pupil} data-submitted={JSON.stringify(submitted)} ref={frame} title="Mindcrafti Racer 3D" src="/racer-v6/private.html?v=4" onLoad={() => { passInsets(); frame.current?.contentWindow?.focus() }} allow="fullscreen; accelerometer; gyroscope; magnetometer" />
     </div>, document.body)}
   </>
 }
