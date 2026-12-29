@@ -189,6 +189,23 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   flash.scale.setScalar(0.5);
   flash.position.set(0.2, -0.15, -0.95);
   flash.renderOrder = 7;
+  // The way of a bullet, and the dust where one goes into the ground.
+  const streak = new T.Mesh(new T.BoxGeometry(0.022, 0.022, 1), new T.MeshBasicMaterial({ color: 0xffe6ae, transparent: true, opacity: 0, depthWrite: false, fog: false })), dust = Array.from({ length: 4 }, (_, i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: soft, color: i % 2 ? 0xa8977a : 0xdccfb2, transparent: true, opacity: 0, depthWrite: false })); s.renderOrder = 3; scene.add(s); return s; });
+  let trail = 0, cloud = 0;
+  streak.renderOrder = 5;
+  scene.add(streak);
+  function bullet(f, hit, run) {
+    // A miss goes past him, on the side of the gun, and into the road behind.
+    A.set(cam.position.x + 0.17, EYE - 0.17, -run.m - 0.95);
+    if (hit) B.set(f.x, 1.2, -f.z); else B.set(f.x + (A.x < f.x ? -0.9 : 0.9), 0.05, -f.z - 2.6);
+    streak.position.copy(A).lerp(B, 0.5);
+    streak.scale.z = A.distanceTo(B);
+    streak.lookAt(B);
+    trail = 1;
+    if (hit) return;
+    cloud = 1;
+    dust.forEach((s, i) => s.userData = { x: B.x + (i - 1.5) * 0.13, z: B.z, up: 0.5 + i * 0.22, side: (i - 1.5) * 0.35 });
+  }
   const blade = hand("knife");
   blade.scale.x = -1;
   blade.visible = false;
@@ -267,6 +284,11 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
       right.rotation.set(0.18 - a * 0.22 * on, 0.42 - sway * 0.08, -0.1);
     }
     flash.material.opacity = kick > 0.72 && !quiet ? 1 : 0;
+    trail = Math.max(0, trail - dt * 11);
+    streak.material.opacity = trail * (quiet ? 0.35 : 0.9);
+    streak.visible = trail > 0;
+    cloud = Math.max(0, cloud - dt * 1.7);
+    for (const s of dust) { const u = s.userData, t = 1 - cloud; s.visible = cloud > 0; if (s.visible) { s.position.set(u.x + u.side * t, 0.15 + u.up * t * (1.7 - t), u.z); s.scale.setScalar(0.65 + t * 1.5); s.material.opacity = 0.95 * cloud; } }
     // The knife is in his hand while he is held, and strikes once.
     thrust = Math.max(0, thrust - dt * 3.2);
     blade.visible = (!!run.held && run.knife > 0) || thrust > 0;
@@ -345,7 +367,11 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   }
   return {
     scene, cam, faces, meet, move, pick: pickAt,
-    shot() { kick = 1; },
+    // run and f: the one he aimed at. The last shot of a gun is the end of it.
+    shot(run, f, hit) { kick = 1; bullet(f, hit, run); },
+    disarm() { gun = null; right.userData.gun.visible = false; },
+    // Where the head of a zombie is on the screen.
+    spot(f, w, h) { A.setFromMatrixPosition(bodies.get(f.id).r.head.matrixWorld).y += 0.3; A.project(cam); return [((A.x + 1) * w) / 2, ((1 - A.y) * h) / 2]; },
     stab() { thrust = 1; },
     hurt() { shake = 1; },
     // Where a zombie is on the picture, from -1 to 1. Outside of that he needs an arrow.

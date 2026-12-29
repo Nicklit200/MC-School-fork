@@ -252,7 +252,10 @@ const SOUNDS = {
   burst(t) { hiss(t, 0.05, 2100, 0.7, { wet: 0.25, q: 0.5 }); tone(190, t, 0.07, 0.45, "sine", sfx, 0.001, 0.35); },
   bow(t) { tone(210, t, 0.16, 0.35, "triangle", sfx, 0.001, 0.5); hiss(t, 0.16, 2600, 0.22, { bend: 0.4 }); tone(95, t, 0.06, 0.3, "sine", sfx, 0.001, 0.6); },
   blast(t) { hiss(t, 0.12, 1100, 1.3, { wet: 0.6, q: 0.4 }); hiss(t, 0.5, 260, 1.2, { type: "lowpass", wet: 0.7 }); tone(110, t, 0.26, 0.9, "sine", sfx, 0.001, 0.3); },
-  reload(t) { for (const [d, f] of [[0, 2200], [0.3, 1500], [0.62, 2700]]) { hiss(t + d, 0.05, f, 0.4); tone(f / 6, t + d, 0.05, 0.12, "square", sfx, 0.001, 0.7); } },
+  // A home made gun coughs, a bullet that misses whistles into the ground, a gun that breaks falls to pieces.
+  pop(t) { hiss(t, 0.06, 1250, 1, { wet: 0.45, q: 0.5 }); hiss(t + 0.02, 0.24, 620, 0.6, { type: "lowpass", wet: 0.4 }); tone(230, t, 0.11, 0.6, "triangle", sfx, 0.001, 0.35); tone(1650, t + 0.1, 0.05, 0.05, "square", sfx, 0.001, 0.8); },
+  miss(t) { hiss(t, 0.2, 5200, 0.2, { q: 3, bend: 0.35, attack: 0.015 }); tone(2300, t, 0.18, 0.035, "sine", sfx, 0.01, 0.45); hiss(t + 0.1, 0.12, 520, 0.34, { type: "lowpass" }); },
+  snap(t) { for (const f of [880, 1470, 2350]) tone(f * rnd(0.97, 1.03), t, 0.17, 0.1, "triangle", sfx, 0.001, 0.7); hiss(t, 0.07, 2500, 0.55); for (let i = 0; i < 4; i++) tone(rnd(1200, 2500), t + 0.17 + i * 0.08 + rnd(0, 0.03), 0.06, 0.07, "triangle", sfx, 0.001, 0.8); },
   empty(t) { tone(1300, t, 0.03, 0.14, "square", sfx, 0.001, 0.6); hiss(t, 0.02, 3600, 0.2); },
   clang(t) { for (const f of [410, 987, 1520]) tone(f * rnd(0.96, 1.04), t, 0.4, 0.09, "triangle", sfx, 0.001); hiss(t, 0.1, 900, 0.4); },
   smelt(t) { hiss(t, 1.1, 700, 0.4, { attack: 0.2, bend: 1.6 }); for (let i = 0; i < 6; i++) hiss(t + rnd(0.1, 0.9), 0.03, 3000, 0.25); },

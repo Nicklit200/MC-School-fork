@@ -9,7 +9,7 @@ import { roll, hash, AGAIN } from "./loot.js";
 const P = Math.PI, E = P / 2, { goods, bottle, wob } = kit;
 
 // ---------- piles ----------
-const STRIP = { can: "tins", stew: "tins", crackers: "packs", choco: "packs", water: "bottles", soda: "bottles", jam: "jars", honey: "jars", berry: "jars", bandage: "medicine", med: "medicine", kit: "medicine", nails: "parts", bolts: "parts", tape: "parts", spring: "parts", casing: "parts" };
+const STRIP = { can: "tins", stew: "tins", crackers: "packs", choco: "packs", water: "bottles", soda: "bottles", jam: "jars", honey: "jars", berry: "jars", bandage: "medicine", med: "medicine", kit: "medicine", nails: "parts", bolts: "parts", tape: "parts", spring: "parts" };
 const SPREAD = [[0, 0], [0.13, 0.05], [-0.13, 0.04], [0.05, -0.12], [-0.09, -0.11]];
 const tin = (b, x, z, hex) => b.cyl("*metal", 0xb8bec0, x, 0, z, 0.052, 0.13, 9).cyl("*plain", hex, x, 0.018, z, 0.054, 0.094, 9);
 const some = (b, m, fn) => SPREAD.slice(0, m).forEach(([x, z], i) => fn(x, z, i));
@@ -46,10 +46,8 @@ const LOOSE = {
   iron: (b, m) => some(b, m, (x, z) => b.ball("rock", 0xa9552f, x, 0.05, z, 0.07, 0.055, 0.065, 6, 4)),
   copper: (b, m) => some(b, m, (x, z) => b.ball("rock", 0x5aa890, x, 0.05, z, 0.07, 0.055, 0.065, 6, 4)),
   sulfur: (b, m) => some(b, m, (x, z) => b.ball("rock", 0xe8cc3a, x, 0.05, z, 0.07, 0.055, 0.065, 6, 4)),
+  lead: (b, m) => some(b, m, (x, z) => b.ball("rock", 0x7c8794, x, 0.05, z, 0.07, 0.055, 0.065, 6, 4)),
   powder: (b) => b.lathe("wood", 0xb8946c, [[0.08, 0], [0.1, 0.1], [0.08, 0.2], [0, 0.2]], 0, 0, 0, 11).ring("*metal", 0x3a3e40, 0, 0.05, 0, 0.093, 0.008, 0, 0, 0, 12, 4).ring("*metal", 0x3a3e40, 0, 0.15, 0, 0.093, 0.008, 0, 0, 0, 12, 4),
-  ammo: (b, m) => some(b, Math.ceil(m / 2), (x, z) => b.box("*plain", 0x55643c, x, 0, z, 0.2, 0.1, 0.12, 0, wob(0.3)).box("*plain", 0xe0c050, x, 0.03, z + 0.062, 0.1, 0.035, 0.003)),
-  shell: (b, m) => some(b, Math.ceil(m / 2), (x, z) => b.box("*plain", 0xa8342a, x, 0, z, 0.18, 0.09, 0.12, 0, wob(0.3)).box("*metal", 0xd2a044, x, 0.088, z, 0.14, 0.01, 0.08)),
-  rounds: (b, m) => { for (let i = 0; i < Math.min(2, m); i++) b.box("*metal", 0x4a5a3a, 0, i * 0.17, 0, 0.32, 0.17, 0.17).box("*plain", 0xe8e0c0, 0, i * 0.17 + 0.05, 0.087, 0.16, 0.04, 0.003).box("*metal", 0x2c302a, 0, i * 0.17 + 0.165, 0, 0.12, 0.015, 0.03); },
   chip: (b) => b.box("*plain", 0x2f7a4a, 0, 0, 0, 0.18, 0.015, 0.13).box("plain", 0x14181a, 0.03, 0.015, 0, 0.06, 0.014, 0.05).box("*metal", 0xd8b050, -0.06, 0.015, 0.02, 0.03, 0.01, 0.07),
   battery: (b) => { b.soft("*plain", 0x2a2e32, 0, 0, 0, 0.3, 0.2, 0.18, 0.015).box("*plain", 0xc8342a, 0, 0.09, 0.092, 0.22, 0.06, 0.003); for (const [x, c] of [[-0.09, 0xc8342a], [0.09, 0x3a4a5a]]) b.cyl("*metal", c, x, 0.2, 0.03, 0.025, 0.035, 8); },
   motor: (b) => { b.cyl("*metal", 0x4a7a94, 0, 0.02, 0, 0.11, 0.26, 14, 0.11, 0, 0, E).box("*metal", 0x3a4246, 0, 0, 0, 0.24, 0.03, 0.2).cyl("*metal", 0xc8ced0, 0.17, 0.115, 0, 0.022, 0.1, 8, 0.022, 0, 0, E); for (let i = 0; i < 4; i++) b.ring("*metal", 0x3a5a6a, -0.09 + i * 0.05, 0.13, 0, 0.113, 0.008, 0, 0, E, 14, 4); },
@@ -66,6 +64,8 @@ const LOOSE = {
   berets: (b) => { for (const s of [-1, 1]) b.soft("plain", 0x2a2a28, s * 0.07, 0, 0, 0.1, 0.09, 0.27, 0.03).soft("plain", 0x2a2a28, s * 0.07, 0.06, -0.07, 0.1, 0.24, 0.12, 0.03); },
   pistol: (b) => b.box("*metal", 0x2c3236, 0, 0.02, 0, 0.24, 0.045, 0.035).box("grain", 0x6a4a34, -0.08, 0.01, 0.05, 0.05, 0.035, 0.1, 0, 0.3),
   shotgun: (b) => b.rod("*metal", 0x3c464c, -0.05, 0.03, 0, 0.5, 0.03, 0, 0.018, 7).box("grain", 0x8a6240, -0.24, 0.0, 0, 0.34, 0.06, 0.05).box("grain", 0x9b7048, 0.2, 0.0, 0, 0.18, 0.045, 0.045),
+  zipgun: (b) => b.rod("*metal", 0x6f655c, -0.02, 0.045, 0, 0.2, 0.045, 0, 0.022, 8).box("grain", 0x9b7048, -0.07, 0.01, 0, 0.2, 0.04, 0.045).box("grain", 0x7d5a3c, -0.14, 0.01, 0.05, 0.045, 0.035, 0.09, 0, 0.3).box("*plain", 0x2f6fb0, -0.02, 0.008, 0, 0.035, 0.062, 0.052).box("*plain", 0x2f6fb0, 0.05, 0.008, 0, 0.03, 0.062, 0.052),
+  smg: (b) => b.box("*metal", 0x3c464c, -0.02, 0.02, 0, 0.26, 0.05, 0.05).rod("*metal", 0x75838a, 0.1, 0.05, 0, 0.32, 0.05, 0, 0.014, 7).box("grain", 0x9b7048, 0.13, 0.015, 0, 0.12, 0.035, 0.045).box("grain", 0x8a6240, -0.25, 0.01, 0.01, 0.2, 0.05, 0.05).box("*metal", 0x20272b, 0.03, 0.012, 0.075, 0.05, 0.03, 0.12, 0, 0.2),
   tube: (b, m) => some(b, m, (x, z) => b.rod("*metal", 0x59666e, x - 0.02, 0.03, z - 0.16, x + 0.02, 0.03, z + 0.16, 0.022, 7)),
   receiver: (b) => b.box("*metal", 0x6b7880, 0, 0, 0, 0.26, 0.08, 0.07).box("*metal", 0x2a3236, 0.03, 0.08, 0, 0.12, 0.03, 0.05),
   spring: (b, m) => some(b, m, (x, z) => b.cyl("*metal", 0x9aa6ac, x, 0, z, 0.03, 0.12, 8)),
@@ -193,7 +193,7 @@ const tierOf = (f) => Math.max(f.kind.tier ?? 0, f.R?.tier || 0, f.kind.lock ===
 export function fill(W, f) {
   if (f.list) return f.list;
   const old = W.state.places[W.zone]?.loot?.[f.id], list = Array(f.spots.length).fill(null);
-  if (old) (old.s || []).forEach(([k, n, c, w, m], i) => { if (!ITEMS[k] || i >= list.length) return; list[i] = { k, n, ...(w ? { w } : {}), ...(m ? { m } : {}) }; f.at.set(list[i], c); });
+  if (old) (old.s || []).forEach(([k, n, c, w], i) => { if (!ITEMS[k] || i >= list.length) return; list[i] = { k, n, ...(w ? { w } : {}) }; f.at.set(list[i], c); });
   else {
     const seed = hash(W.zone + f.id + Math.floor(W.state.time / AGAIN[tierOf(f)])), got = roll(f.pool, tierOf(f), seed, list.length, f.once && W.state.count["once:" + f.once] ? {} : f.sure);
     // Few things lie scattered, but on the side that can be seen.
@@ -238,7 +238,7 @@ export const redraw = (W, f) => render(W, f.view);
 export function remember(W, f, mine) {
   if (f.list) settle(f);
   const place = (W.state.places[W.zone] ??= {}), old = (place.loot ??= {})[f.id], left = (f.list || []).filter(Boolean);
-  place.loot[f.id] = { t: old?.t ?? W.state.time, g: tierOf(f), ...(left.length ? { s: left.map((o) => [o.k, o.n, f.at.get(o) ?? 0, ...(o.w || o.m ? [o.w || 0] : []), ...(o.m ? [o.m] : [])]) } : {}), ...(f.kind.lock || f.o.lock ? { u: 1 } : {}), ...((mine ?? old?.k) && left.length ? { k: 1 } : {}) };
+  place.loot[f.id] = { t: old?.t ?? W.state.time, g: tierOf(f), ...(left.length ? { s: left.map((o) => [o.k, o.n, f.at.get(o) ?? 0, ...(o.w ? [o.w] : [])]) } : {}), ...(f.kind.lock || f.o.lock ? { u: 1 } : {}), ...((mine ?? old?.k) && left.length ? { k: 1 } : {}) };
   f.empty = !left.length;
   // A gift is given once. It counts as given when its first thing is no longer there.
   if (f.once && !left.some((o) => o.k === Object.keys(f.sure)[0])) W.state.count["once:" + f.once] = 1;
