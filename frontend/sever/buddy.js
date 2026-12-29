@@ -716,7 +716,7 @@ export function createBuddy(g) {
     connect(v) { brain = v.think || null; voice = v.voice || (v.hear ? createEar({
       clip: (blob) => { v.hear(blob).then((text) => hear(text), () => { /* Noise or no signal. */ }); },
       talking: (on) => $("b-mic").classList.toggle("hot", on),
-    }) : null); if (v.voice) v.voice.onText = hear; },
+    }) : null); if (v.voice) Object.assign(v.voice, { onText: hear, onEnd: stopMic }); },
     key(code) {
       if (!me.met) return false;
       if (code === "KeyT") { showTalk(true); return true; }
