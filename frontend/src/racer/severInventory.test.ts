@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest'
 // @ts-ignore: plain JS game module
+import { ROADS } from '../../sever/roads.js'
+// @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import { LEVELS, BRANCHES, BUILDS, FIXES, FROM, GRADES, ITEMS, NODES, madeAt, RECIPES, SKILLS, STEPS } from '../../sever/data.js'
+
+// Roads nobody waits on any more.
+const freed = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { dead: ROADS[id].groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) }]))
 
 describe('Sever inventory', () => {
   it('keeps the pack closed until a backpack is worn', () => {
@@ -52,7 +57,10 @@ describe('Sever inventory', () => {
     const s = inv.fresh()
     for (const step of STEPS) {
       expect(inv.advance(s)).toBe(false)
-      for (const task of step.tasks) inv.note(s, task.key, task.n)
+      for (const task of step.tasks) {
+        if (task.key === 'clear:bor') s.roads = freed('bor')
+        inv.note(s, task.key, task.n)
+      }
       expect(inv.advance(s)).toBe(true)
     }
     expect(inv.current(s)).toBeNull()
@@ -219,6 +227,24 @@ describe('Sever inventory', () => {
     expect(inv.fresh().gift.filter(Boolean).map((o: any) => [o.k, o.n])).toEqual([['pistol', 1], ['ammo', 6]])
   })
 
+  it('asks to clear the first road before the quarry, also in a game that has begun', () => {
+    const key = (i: number) => STEPS[i].tasks[0].key, clear = STEPS.findIndex((v: any) => v.tasks[0].key === 'clear:bor')
+    expect([key(clear - 1), key(clear), key(clear + 1)]).toEqual(['kill:1', 'clear:bor', 'get:iron'])
+    const s = inv.fresh(), task = STEPS[clear].tasks[0]
+    expect(inv.progress(s, task)).toBe(0)
+    s.roads = { bor: { dead: ['fence1', 'hay2', 'logs3'] } }
+    expect(inv.progress(s, task)).toBe(3)
+    s.roads.bor.dead = ['fence', 'hay', 'logs', 'tower'].flatMap((g) => [1, 2, 3].map((i) => g + i))
+    expect(inv.progress(s, task)).toBe(task.n)
+    // Nobody is thrown back, nobody has to begin again, and nobody jumps over a task.
+    const at = (step: number) => { const r = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, cleared: undefined, step }), null); expect([r.story, r.cleared]).toEqual([3, 1]); return key(r.step) ?? 'end' }
+    expect([12, 18, 19, 24].map(at)).toEqual(['craft:knife', 'kill:1', 'get:iron', 'kill:boss'])
+    expect(inv.outdated(JSON.stringify({ v: 2, story: 3, step: 20 }))).toBe(false)
+    // Loaded once more it stays where it is.
+    const now = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, cleared: undefined, step: 24 }), null)
+    expect(inv.restore(JSON.stringify(now), null).step).toBe(now.step)
+  })
+
   it('counts what he gathered before the lesson came, so an empty yard is no dead end', () => {
     const s = inv.fresh(), step = (key: string) => STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === key))
     for (const [k, n] of [['berry', 3], ['stone', 3], ['log', 3], ['fiber', 4]] as const) inv.note(s, 'get:' + k, n)
@@ -227,9 +253,9 @@ describe('Sever inventory', () => {
       s.base = { ...s.count }
       expect(STEPS[s.step].tasks.every((t: any) => inv.progress(s, t) === t.n), key).toBe(true)
     }
-    // Digging iron still counts from the moment the task is given.
-    inv.note(s, 'get:iron', 9)
-    s.step = step('get:iron')
+    // Killing the first ones of the forest still counts from the moment the task is given.
+    inv.note(s, 'kill:1', 6)
+    s.step = step('kill:1')
     s.base = { ...s.count }
     expect(inv.progress(s, STEPS[s.step].tasks[0])).toBe(0)
   })
@@ -284,12 +310,18 @@ describe('Sever inventory', () => {
   })
 
   it('leads to the crowbar, the saw and the training for heavy doors', () => {
-    const s = inv.fresh(), line = () => inv.errands(s).find((e: { line: string }) => e.line === 'town')?.id
+    const s = inv.fresh(), task = () => inv.errands(s).find((e: { line: string }) => e.line === 'town'), line = () => task()?.id
     expect(line()).toBeUndefined()
     s.built.push({ t: 'furnace' })
+    // No closed door can be reached yet.
+    expect(line()).toBeUndefined()
+    s.roads = freed('bor', 'quarry')
     expect(line()).toBe('crowbar')
     inv.give(s, 'crowbar')
-    expect(line()).toBe('pry')
+    // As long as the town is closed, a door of the farm will do.
+    expect([line(), task().goal, task().text]).toEqual(['pry', 'door:4', 'Вскрыть ломом дверь на ферме'])
+    s.roads = freed('bor', 'quarry', 'farm', 'hospital')
+    expect([line(), task().goal]).toEqual(['pry', 'door:5'])
     s.count.pry = 1
     expect(line()).toBe('cutter')
     inv.give(s, 'cutter')

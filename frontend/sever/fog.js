@@ -125,6 +125,8 @@ function hand(gun) {
 }
 
 // mild: fewer leaves and rags of fog for a weak device. steady: the camera does not nod with the steps.
+// How far he sees at all, and how near the end is when its shape in the fog is as large as the real thing.
+const BLIND = 70, SAME = 41;
 export function createFog({ road, back = false, gun = null, quiet = false, mild = false, steady = false }) {
   const side = SIDES[road.id], FOG = side.air ?? AIR;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(65, 1, 0.06, 130), root = new T.Group(), length = road.length, fog = new T.Color(FOG), junk = [];
@@ -141,10 +143,23 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   ground(root, length, side.ground);
   // Everything beside the road, and what stands at both ends of it.
   const tools = kit(road, root), goalAt = ENDS[back ? road.from : road.to];
-  raise(tools, road.to, true);
-  raise(tools, road.from, false);
+  // The place he runs to comes first and on its own. For what stands behind the end of the road the shape in the fog
+  // is there, until both are of one size.
+  const ends = [() => raise(tools, road.to, true), () => raise(tools, road.from, false)], soil = root.children.length;
+  ends[back ? 1 : 0]();
+  let faces = tools.build();
+  const goals = new Set(root.children.slice(soil));
+  ends[back ? 0 : 1]();
   side.build(tools);
-  const faces = tools.build();
+  faces += tools.build();
+  // Everything else is lost in the fog when it is far away, but would still be drawn as a flat shape before the sky.
+  root.updateMatrixWorld(true);
+  const sights = [];
+  root.traverse((o) => { if (o.isMesh) { const edge = new T.Box3().setFromObject(o).max.z; sights.push({ o, edge, goal: (goals.has(o) || o.material.blending === T.AdditiveBlending) && edge < 1 - length }); } });
+  // Trunk and crown of a tree are two meshes: what stands on one piece of ground comes into sight together.
+  const nearest = new Map();
+  for (const { o, edge } of sights) { const k = o.userData.square; if (k) nearest.set(k, Math.max(nearest.get(k) ?? -1e9, edge)); }
+  for (const v of sights) v.edge = nearest.get(v.o.userData.square) ?? v.edge;
 
   // Sky, distant trees and the light at the end move with the hero.
   const far = new T.Group(), sunAt = new T.Vector3(-0.2, 0.17, -1).normalize();
@@ -155,8 +170,10 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   dome.renderOrder = -10;
   far.add(dome);
   const layer = (tex, w, h, z, dark, y = 0) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).translate(0, h / 2, 0), new T.MeshBasicMaterial({ alphaMap: tex, transparent: true, depthWrite: false, fog: false, color: fog.clone().lerp(new T.Color(0x48584f), dark) })); m.position.set(0, y, z); m.renderOrder = -9 + (100 + z) / 100; far.add(m); junk.push(tex); return m; };
-  const [row2, row1] = typeof side.sky === "function" ? side.sky(paint) : SKY[side.sky](), back2 = layer(row2, 236, 30, -78, 0.13, -1.6), back1 = layer(row1, 180, 20, -58, 0.24, -1.2);
+  const [row2, row1] = typeof side.sky === "function" ? side.sky(paint, back) : SKY[side.sky](), back2 = layer(row2, 236, 30, -78, 0.13, -1.6), back1 = layer(row1, 180, 20, -58, 0.24, -1.2);
   const fine = goalAt.wide > 40 ? 2 : 1, goalTex = canvas(512 * fine, 256 * fine, shape(goalAt)), goal = layer(goalTex, 26, 13, -54, 0.34, -0.8), soft = puff();
+  // Things that stand in full fog are not tone mapped. The shape has to match them, or the building jumps when it comes out.
+  goal.material.toneMapped = false;
   const glow = (size, hex, k) => { const s = new T.Sprite(new T.SpriteMaterial({ map: soft, color: hex, transparent: true, opacity: k, depthWrite: false, fog: false, blending: T.AdditiveBlending })); s.scale.setScalar(size); s.renderOrder = -7; far.add(s); return s; };
   const lamp = glow(1.5, 0xff9a3c, 1), halo = glow(8, 0xff8a30, 0.5);
 
@@ -178,10 +195,10 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   cam.add(left, right, flash, blade);
 
   // Whoever waits in the fog is there from the start, but nobody sees him.
-  const LOOK = Object.fromEntries(road.groups.map((g) => [g.id, g.look])), bodies = new Map();
+  const bodies = new Map();
   function meet(run) {
     for (const f of run.foes) {
-      const n = +f.id.replace(/\D/g, "") - 1, r = infected(LOOK[f.group]?.[n % 3] || "farmer"), mats = [];
+      const r = infected(f.look), mats = [];
       r.g.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0; o.frustumCulled = false; o.castShadow = false; mats.push(o.material); } });
       const spot = new T.Mesh(new T.CircleGeometry(0.5, 18).rotateX(-P / 2), new T.MeshBasicMaterial({ color: 0x1c1612, transparent: true, opacity: 0, depthWrite: false, map: soft }));
       r.g.add(spot);
@@ -206,6 +223,7 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     cam.position.set(x + Math.sin(clock * 53) * shake * 0.05, EYE + bob + Math.sin(clock * 47) * shake * 0.04, z);
     cam.rotation.set(-0.055 + kick * 0.018, 0, 0);
     U.focus.value[0].set(x, 0, z, 0);
+    for (const v of sights) v.o.visible = v.goal ? length - m < SAME : z - v.edge < BLIND;
     far.position.set(x * 0.94, 0, z);
     dome.position.set(x * 0.06, EYE, 0);
     // The lights of the place he runs to come closer, everything behind them hardly moves.
@@ -214,6 +232,8 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     const end = goalAt, near = 46 / (rest + 6), size = Math.max(0.55 + 0.6 * k, near);
     goal.position.set(end.at * size - x * near * 1.174 + x * 0.06, 1.65 - 2.25 * size, -54);
     goal.scale.setScalar((size * end.wide) / 26);
+    // Most shapes fade behind the real thing. A wide front is simply replaced by it.
+    goal.visible = !(end.swap && rest < SAME);
     goal.material.opacity = rest < 26 ? Math.max(0, (rest - 12) / 14) : 1;
     goal.material.color.copy(fog).lerp(C.set(0x44524a), 0.36 * Math.max(0, Math.min(1, (rest - 48) / 30)));
     // The light ends in the lantern beside the road.

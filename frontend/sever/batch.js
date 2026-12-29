@@ -85,6 +85,7 @@ const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 export class Batch {
   squares = new Map();
+  built = 0;
   frames = [];
   R = ID; X = 0; Y = 0; Z = 0; K = 1;
   part = 0; hung = 0; dark = 1; vary = 0; name = ""; tall = false; over = 0;
@@ -375,7 +376,7 @@ export class Batch {
   build(root, deep = root) {
     const groups = new Map();
     let faces = 0;
-    for (const s of this.squares.values()) for (const type of ["solid", "tall", "cut", "decal", "glass"]) {
+    for (const [key, s] of this.squares) for (const type of ["solid", "tall", "cut", "decal", "glass"]) {
       if (!s[type]) continue;
       const m = new T.Mesh(s[type].geometry(), MAT[type]);
       faces += s[type].i / 3;
@@ -385,10 +386,12 @@ export class Batch {
       if (type !== "decal" && type !== "glass") m.customDepthMaterial = type === "cut" ? DEPTH.cut : DEPTH.solid;
       m.matrixAutoUpdate = false;
       m.userData.type = type;
+      m.userData.square = this.built + "/" + key;
       (s.name.endsWith(":-1") ? deep : root).add(m);
       if (s.name) (groups.get(s.name) || groups.set(s.name, []).get(s.name)).push(m);
     }
     this.squares.clear();
+    this.built++;
     return { groups, faces };
   }
   // A single thing that moves by itself: a door, a wheel, a boat.

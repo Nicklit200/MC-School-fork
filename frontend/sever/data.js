@@ -53,6 +53,13 @@ export const ITEMS = {
   apple: { name: "Яблоко", max: 20, note: "Сад на ферме всё ещё плодоносит.", food: 9, water: 7, sound: "eat" },
   corn: { name: "Кукуруза", max: 20, note: "Растёт на поле у фермы.", food: 11, water: 2, sound: "eat" },
   gourd: { name: "Тыква", max: 5, note: "Тяжёлая, но сытная.", food: 26, water: 10, sound: "eat" },
+  // From the stove in the house. buff: what it does, long: for how many seconds.
+  skewer: { name: "Мясо с ягодами", max: 5, note: "Горячее мясо в ягодном соусе. После него легко бежать.", food: 48, hp: 15, sound: "eat", buff: "swift", long: 480 },
+  broth: { name: "Наваристый бульон", max: 5, note: "Согревает и поднимает на ноги.", food: 34, water: 25, hp: 40, sound: "eat", buff: "tough", long: 480 },
+  ragout: { name: "Рагу охотника", max: 5, note: "Мясо с тыквой. После него рука тяжелее.", food: 60, hp: 20, sound: "eat", buff: "fierce", long: 600 },
+  porridge: { name: "Каша с мёдом", max: 5, note: "Кукуруза и мёд. С ней легче терпеть удары.", food: 66, hp: 25, sound: "eat", buff: "hard", long: 600 },
+  pie: { name: "Яблочный пирог", max: 5, note: "Пахнет домом. Всё в руки само идёт.", food: 80, hp: 15, sound: "eat", buff: "keen", long: 720 },
+  soup: { name: "Тыквенный суп", max: 5, note: "Густой, держит сытость до вечера.", food: 78, water: 40, hp: 15, sound: "eat", buff: "full", long: 900 },
   soda: { name: "Лимонад", max: 10, note: "Выдохся, но пить можно.", water: 32, sound: "drink" },
   water: { name: "Бутылка воды", max: 10, note: "Чистая вода. Дома пить можно из колодца.", water: 40, sound: "drink" },
   bandage: { name: "Бинт", max: 10, note: "Восстанавливает 25 здоровья.", hp: 25, quick: true, sound: "bandage" },
@@ -91,6 +98,17 @@ export const ITEMS = {
   pack: { name: "Рюкзак", slot: "back", cells: 15, note: "Открывает ещё 15 ячеек." },
   bigpack: { name: "Большой рюкзак", slot: "back", cells: 25, note: "Открывает ещё 25 ячеек. Для полных полок." },
 };
+// What a good dish does. Only one works at a time, the next one takes its place.
+export const BUFFS = {
+  swift: { name: "Лёгкие ноги", icon: "sneak", note: "бег на 15% быстрее, в забеге уклоняетесь проворнее" },
+  tough: { name: "Крепкое тело", icon: "heart", note: "на 30 больше здоровья" },
+  fierce: { name: "Тяжёлая рука", icon: "sword", note: "удары на четверть сильнее" },
+  hard: { name: "Толстая кожа", icon: "shield", note: "раны на пятую часть меньше, и в забеге тоже" },
+  keen: { name: "Зоркий глаз", icon: "search", note: "чаще попадается ещё одно бревно, ягода или кусок руды" },
+  full: { name: "Сытость", icon: "food", note: "голод и жажда вдвое медленнее" },
+};
+// Clothes and armour: what the wardrobe in the house takes.
+export const WEARS = ["head", "body", "legs", "feet", "back"];
 export const SLOTS = {
   weapon: "Оружие", gun: "Огнестрел", knife: "Нож", back: "Рюкзак", quick: "Быстрый слот",
   head: "Голова", body: "Тело", legs: "Ноги", feet: "Обувь",
@@ -134,6 +152,14 @@ export const RECIPES = {
   bat: { cost: { log: 5, nails: 2 } },
   med: { cost: { bandage: 2, berry: 3, tape: 1 } },
   nailbat: { cost: { bat: 1, nails: 6 } },
+  // On the stove in the house.
+  skewer: { cost: { meat: 2, berry: 3, log: 1 }, at: "stove" },
+  // The water comes from the well in the yard.
+  broth: { cost: { meat: 3, log: 1 }, at: "stove" },
+  ragout: { cost: { meat: 3, gourd: 1, log: 1 }, at: "stove" },
+  porridge: { cost: { corn: 4, honey: 1, log: 1 }, at: "stove" },
+  pie: { cost: { apple: 4, corn: 2, honey: 1, log: 1 }, at: "stove" },
+  soup: { cost: { gourd: 2, corn: 2, log: 1 }, at: "stove" },
   machete: { cost: { ingot: 3, log: 2, tape: 1 }, at: "bench" },
   vest: { cost: { ingot: 5, hide: 2, tape: 2 }, at: "bench" },
   crowbar: { cost: { ingot: 3, tape: 1 }, at: "bench" },
@@ -234,7 +260,7 @@ export const FROM = {
   fiber: "сухая трава", hide: "олени и волки в бору", meat: "олени и волки в бору", nails: "ящики, карманы зомби", tape: "ящики в бору, карьере и депо", bolts: "ящики, громилы", powder: "ящики карьера и депо, громилы", lead: "серые глыбы в карьере, кирка", sulfur: "жёлтые глыбы в карьере, кирка", plastic: "ящики депо и карьера",
   jeans: "шкафы и чемоданы", boots: "шкафы и чемоданы", stew: "магазины, склады и подвалы городка", crackers: "магазины и кухни", choco: "магазины, столы, шкафчики", jam: "погреба и кухни", honey: "ульи на ферме", apple: "яблони на ферме", corn: "поле на ферме", gourd: "огород на ферме", soda: "магазины, холодильники", kit: "карантин больницы, сейфы, солдаты",
   kevlar: "полиция, карантин больницы, полицейские и солдаты", motor: "запчасти автосервиса в городке, сарай на ферме", battery: "багажники, гаражи, автосервис", disc: "гаражи, котельная больницы, печь", wheel: "старые шины, багажники, гаражи", helmet: "полиция, солдаты", pads: "шкафы за закрытыми дверями", berets: "полиция, армейские грузовики",
-  chip: "красные ящики в депо", berry: "ягодные кусты", roast: "мясо на костре", can: "ящики, карманы зомби", water: "колодец дома, ящики", spring: "изредка ящики депо", ammo: "ящики в бору и депо, награда за Орду",
+  chip: "красные ящики в депо", berry: "ягодные кусты", roast: "мясо на костре", can: "ящики, карманы зомби", water: "ящики и полки, дома пьют прямо из колодца", spring: "изредка ящики депо", ammo: "ящики в бору и депо, награда за Орду",
 };
 // Walls, embrasures and gates share these grades.
 export const FORT = ["wall", "loop", "gate"];
@@ -264,17 +290,19 @@ export const FOES = {
 };
 
 export const ZONES = [
-  { name: "Старый дом", to: "До дома", here: "Туман позади", risk: "Дом", info: "Крыша над головой, колодец и костёр", at: [27, 66], marks: ["tree", "rock", "crate"] },
-  { name: "Сосновый бор", to: "До бора", here: "Вы в Сосновом бору", risk: "Легко", info: "Берёзы, сосны и олени", at: [46, 33], marks: ["birch", "tree", "deer", "wolf", "zombie", "crate", "rock"] },
-  { name: "Ржавый карьер", to: "До карьера", here: "Вы в карьере", risk: "Средне", info: "Железо, медь, уголь, свинец, сера и громилы", at: [66, 63], marks: ["ore", "copper", "coal", "lead", "sulfur", "rock", "zombie", "wolf", "crate", "tree"] },
-  { name: "Грузовое депо", to: "До депо", here: "Вы в депо", risk: "Опасно", info: "Платы для рации и Смотритель", at: [82, 27], marks: ["crate", "zombie", "friend", "tree"] },
-  { name: "Тихая ферма", to: "До фермы", here: "Вы на ферме", risk: "Средне", info: "Дубы, кукуруза, яблоки, мёд, детали и погреб с припасами", at: [21, 24], marks: ["oak", "zombie", "wolf", "locked", "stairs", "tree", "rock"] },
-  { name: "Пустой городок", to: "До городка", here: "Вы в городке", risk: "Смертельно", info: "Толпы сильных зомби. Без брони не выжить, а лом и пила открывают лучшие места", at: [84, 84], marks: ["maple", "zombie", "locked", "stairs", "crate"] },
-  { name: "Старая больница", to: "До больницы", here: "Вы у больницы", risk: "Смертельно", info: "Лекарства, броня военных и тот, с кого всё началось", at: [46, 88], marks: ["maple", "zombie", "locked", "stairs", "crate", "tree", "rock"] },
+  { name: "Старый дом", to: "До дома", here: "Туман позади", risk: "Дом", info: "Крыша над головой, колодец и костёр", at: [50, 51], marks: ["tree", "rock", "crate"] },
+  { name: "Сосновый бор", to: "До бора", here: "Вы в Сосновом бору", risk: "Легко", info: "Берёзы, сосны и олени", at: [32, 29], marks: ["birch", "tree", "deer", "wolf", "zombie", "crate", "rock"] },
+  { name: "Ржавый карьер", to: "До карьера", here: "Вы в карьере", risk: "Средне", info: "Железо, медь, уголь, свинец, сера и громилы", at: [70, 26], marks: ["ore", "copper", "coal", "lead", "sulfur", "rock", "zombie", "wolf", "crate", "tree"] },
+  { name: "Грузовое депо", to: "До депо", here: "Вы в депо", risk: "Опасно", info: "Платы для рации и Смотритель", at: [15, 12], marks: ["crate", "zombie", "friend", "tree"] },
+  { name: "Тихая ферма", to: "До фермы", here: "Вы на ферме", risk: "Средне", info: "Дубы, кукуруза, яблоки, мёд, детали и погреб с припасами", at: [29, 71], marks: ["oak", "zombie", "wolf", "locked", "stairs", "tree", "rock"] },
+  { name: "Пустой городок", to: "До городка", here: "Вы в городке", risk: "Смертельно", info: "Толпы сильных зомби. Без брони не выжить, а лом и пила открывают лучшие места", at: [85, 85], marks: ["maple", "zombie", "locked", "stairs", "crate"] },
+  { name: "Старая больница", to: "До больницы", here: "Вы у больницы", risk: "Смертельно", info: "Лекарства, броня военных и тот, с кого всё началось", at: [67, 69], marks: ["maple", "zombie", "locked", "stairs", "crate", "tree", "rock"] },
 ];
 
 export const LOOT = {
   crate: { nails: [2, 4, 0.75], rope: [1, 2, 0.4], cloth: [1, 2, 0.4], tape: [1, 1, 0.45], bolts: [1, 2, 0.45], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.3], ammo: [2, 4, 0.45] },
+  // The same boxes as long as the first road is not free: he needs rounds, so they lie on top.
+  field: { ammo: [2, 3, 0.8], nails: [2, 4, 0.75], rope: [1, 2, 0.4], cloth: [1, 2, 0.4], tape: [1, 1, 0.45], bolts: [1, 2, 0.45], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.3] },
   // Quarry and depot.
   army: { nails: [2, 4, 0.6], bolts: [1, 3, 0.65], tape: [1, 1, 0.6], powder: [2, 3, 0.8], plastic: [1, 3, 0.65], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.45], spring: [1, 1, 0.12], ammo: [2, 5, 0.25] },
 };
@@ -313,9 +341,11 @@ export const CHAPTERS = [
   { title: "Шорох в бору", story: "Ночью из бора доносились шаги. Много шагов.", steps: [
     { tasks: [t("craft:spear", 1, "Сделать копьё", "craft:spear")] },
     { tasks: [t("kill:1", 6, "Убить заражённых в бору", "foe:1", { fresh: true }), t("open:crate", 2, "Обыскать ящики", "crate:1", { fresh: true })] },
+    { say: "Если перебить всех, кто бродит в тумане, путь станет свободным. И дальше бора тоже.", tasks: [t("clear:bor", 12, "Очистить дорогу до Соснового бора", "road:bor")] },
   ] },
   { title: "Ржавая жила", story: "Для брони и рации нужно железо. Его много в старом карьере.", steps: [
-    { tasks: [t("get:iron", 9, "Добыть железо в карьере", "ore:2", { fresh: true })] },
+    // The furnace, the saw and the first three bars take eleven of them.
+    { tasks: [t("get:iron", 12, "Добыть железо в карьере", "ore:2")] },
     { tasks: [t("build:bench", 1, "Построить верстак дома", "build:bench")] },
   ] },
   { title: "Огонь и металл", story: "Руда сама по себе бесполезна. Её нужно расплавить.", steps: [
@@ -333,7 +363,7 @@ export const CHAPTERS = [
     { say: "Ствол, затвор, пружина. Соберу как конструктор.", tasks: [t("craft:pistol", 1, "Собрать пистолет из частей", "craft:pistol"), t("craft:ammo", 6, "Снарядить патроны", "craft:ammo")] },
   ] },
   { title: "Крепость", story: "Орда уже близко. Стены решат всё.", steps: [
-    { say: "В дом ведут три прохода: дверь, пролом и коридор. Закрою их, и будет крепость.", tasks: [t("build:fort", 3, "Закрыть проходы стенами и воротами", "build:gate"), t("build:loop", 1, "Поставить стену с бойницей", "build:loop")] },
+    { say: "В дом ведут три прохода: дверь, пролом и коридор. Закрою их, и будет крепость.", tasks: [t("build:fort", 3, "Закрыть проходы стенами и воротами", "build:wall"), t("build:loop", 1, "Поставить стену с бойницей", "build:loop")] },
     { say: "Дерево долго не простоит.", tasks: [t("up", 3, "Укрепить стены кирпичом", "fort")] },
     { tasks: [t("build:siren", 1, "Построить сирену", "build:siren")] },
     { say: "Патроны, бинты, стены. Можно звать.", tasks: [t("horde", 1, "Отбить Орду", "siren")] },

@@ -1,5 +1,6 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
-import { ITEMS, ZONES, STEPS, RECIPES, BUILDS, MACHINES, FORT, GRADES, SKILLS, BRANCHES, LEVELS, PRINTS, GATE, RANKS, TOP, FIXES, HEAVY } from "./data.js";
+import { ROADS, left, lockOf, total } from "./roads.js";
+import { ITEMS, REGROW, ZONES, STEPS, RECIPES, BUILDS, MACHINES, FORT, GRADES, SKILLS, BRANCHES, LEVELS, PRINTS, GATE, RANKS, TOP, FIXES, HEAVY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const BIGPACK = 25;
@@ -26,7 +27,7 @@ export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : 
 
 export function fresh() {
   return {
-    v: 2, story: 3, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    v: 2, story: 3, cleared: 1, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
     gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
@@ -34,7 +35,7 @@ export function fresh() {
     gift: [{ ...make("pistol"), w: 86 }, make("ammo", 6), ...Array(STORE - 2).fill(null)],
     truck: [make("bat"), make("bandage", 3), make("water", 2), ...Array(STORE - 3).fill(null)],
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("tape", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
-    built: [], taken: {}, dead: [], trips: 0, pace: 2, wave: 0, raid: null, hordes: 0, won: false,
+    built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
     folk: {}, follow: null, prints: [], track: "main",
     // What was broken open and emptied in the big places, and the doors opened on this trip.
     places: {}, open: {},
@@ -66,7 +67,7 @@ export const give = (s, k, n = 1, w) => put(s.bag, slotCount(s), k, n, w);
 export const sumOf = (list, k) => list.reduce((a, o) => a + (o?.k === k ? o.n : 0), 0);
 // At home, crafting also reaches into the boxes.
 export function stores(s) {
-  return s.zone ? [s.bag] : [s.bag, s.chest, ...s.built.filter((o) => o.store).map((o) => o.store)];
+  return s.zone ? [s.bag] : [s.bag, s.chest, s.closet, ...s.built.filter((o) => o.store).map((o) => o.store)];
 }
 export const count = (s, k) => stores(s).reduce((a, l) => a + sumOf(l, k), 0);
 export function take(s, k, n) {
@@ -138,6 +139,17 @@ export function equip(s, list, i) {
   list[i] = old || null;
   return true;
 }
+// Puts on the best of what hangs in the wardrobe or lies in the backpack. What he wore before takes its place there.
+export function dress(s) {
+  const def = (o) => ITEMS[o?.k]?.def || 0;
+  let n = 0;
+  for (const slot of ["head", "body", "legs", "feet"]) {
+    let from = null, best = -1;
+    for (const list of [s.closet, s.bag]) list.forEach((o, i) => { if (o && ITEMS[o.k].slot === slot && def(o) > def(from ? from[best] : s.gear[slot])) { from = list; best = i; } });
+    if (from && equip(s, from, best)) n++;
+  }
+  return n;
+}
 export function unequip(s, slot, list = s.bag, j) {
   const o = s.gear[slot];
   if (!o) return false;
@@ -149,6 +161,16 @@ export function unequip(s, slot, list = s.bag, j) {
   s.gear[slot] = null;
   return true;
 }
+// A dish that still works, or null.
+export const buffed = (s, k) => (s.buff && s.buff.until > s.time && (!k || s.buff.k === k) ? s.buff : null);
+// How long it still works, in words.
+export const lasts = (s) => { const t = Math.max(0, s.buff.until - s.time); return t > 59 ? Math.ceil(t / 60) + " мин" : Math.ceil(t) + " с"; };
+export function feast(s, k) {
+  const it = ITEMS[k];
+  if (it.buff) s.buff = { k: it.buff, from: k, until: s.time + it.long };
+}
+// Out of a hundred, so much of a wound never arrives: clothes, armour and a good meal.
+export const guard = (s) => Math.round(100 - (100 - defence(s)) * (buffed(s, "hard") ? 0.8 : 1));
 export const defence = (s) => Math.min(70, Object.values(s.gear).reduce((a, o) => a + (ITEMS[o?.k]?.def || 0), 0));
 // What a level costs. Every next one costs more: 80 on the first, 300 on the fifth, 800 on the tenth, 2550 on the twentieth.
 export const needOf = (l) => 80 + 35 * (l - 1) + 5 * (l - 1) ** 2;
@@ -157,7 +179,9 @@ export const level = (s) => {
   while (l < TOP && xp >= needOf(l)) xp -= needOf(l++);
   return { l, xp: Math.min(xp, needOf(l)), need: needOf(l) };
 };
-export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health")));
+// What a thing heals. A healthy hero gets more out of bandages.
+export const cureOf = (s, k) => Math.round((ITEMS[k].hp || 0) * (ITEMS[k].quick && rank(s, "health") >= 5 ? 1.25 : 1));
+export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health"))) + (buffed(s, "tough") ? 30 : 0);
 export function findTool(s, k) {
   if (s.gear.weapon?.k === k) return s.gear.weapon;
   return s.bag.slice(0, slotCount(s)).find((o) => o?.k === k) || null;
@@ -180,7 +204,12 @@ export function wearOut(s, item) {
 }
 
 // Campaign.
-export const progress = (s, task) => Math.min(task.n, (s.count[task.key] || 0) - (task.fresh ? s.base[task.key] || 0 : 0));
+export const progress = (s, task) => {
+  const road = task.key.startsWith("clear:") && ROADS[task.key.slice(6)];
+  // How many of those on a road are gone.
+  if (road) return total(road) - left(s, road).reduce((a, b) => a + b, 0);
+  return Math.min(task.n, (s.count[task.key] || 0) - (task.fresh ? s.base[task.key] || 0 : 0));
+};
 export const current = (s) => STEPS[s.step] || null;
 export function note(s, key, n = 1) {
   s.count[key] = (s.count[key] || 0) + n;
@@ -223,21 +252,25 @@ export function raise(s, b) {
   return true;
 }
 // Is the station for this recipe there and good enough?
-export const staffed = (s, r) => !r.at || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1));
+// The stove belongs to the house, everything else has to be built.
+export const staffed = (s, r) => !r.at || r.at === "stove" || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1));
 // Both side lines run beside the campaign and are read from the state, so any save can join.
 export const errands = (s) => { const list = [gunsmithLine(s), burglarLine(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };
 // The one that is followed: a tap on the list goes through all of them.
-export function errand(s) { const all = errands(s); return all.find((e) => e.line === s.track) || all[0] || null; }
+// Whoever walks at his side comes first: until he is home, there is no way to any other place.
+export function errand(s) { const all = errands(s); return (s.follow && all.find((e) => e.line === "side")) || all.find((e) => e.line === s.track) || all[0] || null; }
 // How to get behind boards and grilles.
 function burglarLine(s) {
   // What lies at home counts wherever he is.
   const line = "town", title = "Закрытые двери", made = (k) => s.count["craft:" + k], have = (k) => count({ ...s, zone: 0 }, k);
-  if (!built(s, "furnace")) return null;
+  // As long as the town is closed, the doors of the farm have to do. Before that there are none.
+  if (!built(s, "furnace") || lockOf(s, 4)) return null;
+  const near = !!lockOf(s, 5), door = near ? "door:4" : "door:5", where = near ? "на ферме" : "в городке";
   if (!made("crowbar") && !s.count.pry && !findTool(s, "crowbar") && !have("crowbar")) return { line, title, id: "crowbar", text: "Выковать лом на верстаке", goal: "craft:crowbar" };
-  if (!s.count.pry) return { line, title, id: "pry", text: "Вскрыть ломом дверь в городке", goal: "door:5" };
+  if (!s.count.pry) return { line, title, id: "pry", text: "Вскрыть ломом дверь " + where, goal: door };
   if (!made("cutter") && !have("cutter")) { const p = ["motor", "battery", "disc"].filter((k) => have(k) >= RECIPES.cutter.cost[k]).length; return { line, title, id: "cutter", text: "Собрать дисковую пилу, найти детали", p, n: 3, goal: "craft:cutter" }; }
   if (rank(s, "lock") < HEAVY) return { line, title, id: "train", text: "Прокачать навык «Взломщик»", p: rank(s, "lock"), n: HEAVY, goal: "skill:lock" };
-  return s.count.saw ? null : { line, title, id: "saw", text: "Распилить решётку в городке", goal: "door:5" };
+  return s.count.saw ? null : { line, title, id: "saw", text: "Распилить решётку " + where, goal: door };
 }
 export function gunsmithLine(s) {
   const e = rescue(s);
@@ -375,14 +408,31 @@ function repace(s) {
   s.pace = 2;
   return s;
 }
+// What he cut and picked is away for a while. Boxes are full again on the next trip.
+export function gone(s, id, grows) {
+  s.taken[id] = grows || !s.zone ? s.time : -1e9;
+  delete s.rests[id];
+}
+// A box he looked into keeps what he leaves there: neither a run that is broken off nor a new start fills it again.
+export function leaves(s, id, list) { s.rests[id] = list; }
+// On arrival enemies and boxes are back. Of what grows half is back by luck, the rest takes its time. The luck of a
+// tree is settled when it falls, so going in and out again does not help.
+export function regrow(s, zone) {
+  const lucky = (k, at) => Math.sin(at * 999 + k.slice(2) * 77) > 0;
+  for (const k of Object.keys(s.rests)) if (k.startsWith(zone + ":")) delete s.rests[k];
+  if (zone) for (const [k, at] of Object.entries(s.taken)) if (k.startsWith(zone + ":") && (s.time - at > REGROW || lucky(k, at))) delete s.taken[k];
+}
 // Saves from before the furnace: their step numbers point into the old story.
 function retell(s) {
-  if (s.story === 3) return s;
-  if (s.story !== 2) first(s);
-  s.story = 3;
+  const from = s.story, clear = STEPS.findIndex((v) => v.tasks[0].key === "clear:bor");
+  if (from === 3 && s.cleared) return s;
+  if (from !== 2 && from !== 3) first(s);
+  // The number stays what the version before knows, so that it could still open this game.
+  Object.assign(s, { story: 3, cleared: 1 });
   // The knife and the box behind the field came in between.
-  if (s.step >= 13) s.step += 2;
-  else if (s.step === 12) s.step = 13;
+  if (from !== 3) { if (s.step >= 13) s.step += 2; else if (s.step === 12) s.step = 13; }
+  // And later the task to clear the first road.
+  if (s.step >= clear) s.step++;
   for (const task of STEPS[s.step]?.tasks || []) if (task.fresh && s.base[task.key] === undefined) s.base[task.key] = s.count[task.key] || 0;
   return s;
 }
@@ -416,7 +466,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return refit(repace(retell({ ...base, story: 1, pace: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })));
+      return refit(repace(retell({ ...base, story: 1, cleared: 0, pace: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {
