@@ -191,7 +191,9 @@ function storey(W, o, l, y, H) {
       if (!R?.id) continue;
       b.at(X + (flat ? mid : r.line), Z + (flat ? r.line : mid));
       const P = (t, y) => (flat ? [t, y, n * (th + DARK)] : [n * (th + DARK), y, t]), k = (r.to - r.from) / 2, go = (flat ? n > 0 : n < 0) ? 1 : -1;
-      b.on({ room: R.id, veil: 1, part: id }, () => b.face("plain", 0, [P(-k * go, FLOOR), P(k * go, FLOOR), P(k * go, H), P(-k * go, H)], flat ? 0 : 2, 1));
+      b.on({ room: R.id, veil: 1, part: id }, () => b.face("plain", 0, [P(-k * go, FLOOR), P(k * go, FLOOR), P(k * go, H), P(-k * go, H)], flat ? 0 : 2, 1)
+        // The gap between the wall and its dark is closed on top.
+        .face("plain", 0, (flat ? [[-k, 1], [k, 1], [k, 0], [-k, 0]] : [[k, 0], [k, 1], [-k, 1], [-k, 0]]).map(([t, far]) => { const q = (far === (n > 0 ? 1 : 0) ? th + DARK : th - 0.01) * n; return flat ? [t, H + 0.004, q] : [q, H + 0.004, t]; }), 0, 2));
     }
   }
   for (const [r, R] of own) if (R.id) {

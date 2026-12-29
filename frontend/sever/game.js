@@ -1333,9 +1333,9 @@ function advanceAuto() {
   const fits = (k) => s.bag.slice(0, inv()).some((o) => !o || (o.k === k && o.n < ITEMS[k].max));
   let best = null, bd = 17;
   for (const o of around(14)) {
-    if (o.skip > clock || o.empty || (o.l || 0) !== (s.l || 0) || !(o.node || o.loot || o.t === "corpse" || (o.t === "find" && !(o.lock && refusal(o.lock)))) || (o.node?.tool && !findTool(s, o.node.tool)) || (o.node?.gives && !fits(o.node.gives[0]))) continue;
+    if (o.skip > clock || o.empty || (o.l || 0) !== (s.l || 0) || !(o.node || o.loot || o.t === "corpse" || (o.t === "find" && !o.lock)) || (o.node?.tool && !findTool(s, o.node.tool)) || (o.node?.gives && !fits(o.node.gives[0]))) continue;
     if (Math.max(Math.abs(o.x), Math.abs(o.z)) > world.edge - 0.6) continue;
-    const d = dist(o) + (o.lock ? 6 : 0) - (wanted.includes(o.t) ? 6 : 0) + (foes.some((e) => !e.spec.timid && !e.sleep && dist(e, o) < 5) ? 9 : 0) + (o.node?.tool ? 2 : 0);
+    const d = dist(o) - (wanted.includes(o.t) ? 6 : 0) + (foes.some((e) => !e.spec.timid && !e.sleep && dist(e, o) < 5) ? 9 : 0) + (o.node?.tool ? 2 : 0);
     if (d < bd) { bd = d; best = o; }
   }
   if (!best) { setAuto(false); return say(s.bag.slice(0, inv()).every(Boolean) ? "Ваш инвентарь полон" : "Рядом больше нечего собирать"); }

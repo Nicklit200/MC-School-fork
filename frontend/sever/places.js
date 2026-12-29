@@ -204,8 +204,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state })
   for (const d of W.doors) if (memory.cut?.[d.id] || state.open?.[d.id]) W.openDoor(d, state.open?.[d.id] || 1, true);
   grade(W, "sealed");
   for (const f of W.finds) recall(W, f);
-  const here = state.zone === zone && W.roomAt(state.x, state.z, state.l || 0);
-  if (here) W.openRoom(here, true);
+  const home = state.zone === zone && W.roomAt(state.x, state.z, state.l || 0);
+  if (home) W.openRoom(home, true);
   for (const R of [null, ...W.rooms.filter((q) => q.bare || q.open)]) show(W, R);
 
   return {
@@ -250,6 +250,9 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state })
     update(t, dt, who) {
       U.wind.value = t;
       U.focus.value.forEach((v, i) => { const p = who[i]; if (p) v.set(p.x, 0.95 + (p.y || 0), p.z, i ? 1.2 : 1.75); else v.w = 0; });
+      // Stairs have no door: the storey he comes to opens around him.
+      const here = W.roomAt(who[0].x, who[0].z, who[0].l || 0);
+      if (here && !here.open) W.openRoom(here);
       reveal(W, who, dt);
       shine(t, dt, who[0]);
       if ((who[0].l || 0) >= 0) for (const m of movers) m(t, dt, who[0]);
