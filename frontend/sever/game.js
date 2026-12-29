@@ -99,12 +99,12 @@ function shoot(object, canvas, w, h, frame) {
   R.setViewport(0, 0, innerWidth, innerHeight);
   studio.remove(object);
 }
-const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, crowbar: 0.7, water: 0.3, fiber: 0.15, nails: 0, box: 0, smallbox: 0, wardrobe: 0 };
+const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, crowbar: 0.7, water: 0.3, fiber: 0.15 };
 function icon(k) {
   if (iconCache[k]) return iconCache[k];
   const holder = new T.Group(), m = item(k).mesh(holder);
   if (k === "bat" || k === "machete") m.rotation.set(0, 0.9, 0);
-  holder.rotation.set(0.42, ["box", "smallbox", "plank", "birchplank", "oakplank", "mapleplank", "wardrobe", "cloth", "furnace", "saw", "gunbench", "loop", "gate", "siren"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
+  holder.rotation.set(0.42, ["box", "smallbox", "chest", "crate", "plank", "birchplank", "oakplank", "mapleplank", "wardrobe", "cloth", "furnace", "saw", "gunbench", "loop", "gate", "siren"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
   if (["hide", "jacket", "jeans"].includes(k)) holder.rotation.x = 0.1;
   if (["meat", "roast"].includes(k)) holder.rotation.x = 0.95;
   // Guns lie on their side with the muzzle to the right.
@@ -169,7 +169,7 @@ function changed(force) {
   // The wardrobe shows what hangs in it, also after a recipe took something out.
   const rail = world?.objects.find((o) => o.store === "closet"), hung = s.closet.filter(Boolean).map((v) => v.k);
   if (rail && String(rail.fill) !== String(hung)) { rail.fill = hung; world.restyle(rail); }
-  if (world && !s.zone) for (const o of world.objects) if (o.store === "chest") { const n = fillOf(s, o.built || null); if (n !== o.fill) { o.fill = n; world.restyle(o); } }
+  if (world && !s.zone) for (const o of world.objects) if (o.store === "chest") { const n = fillOf(s, o.built || null), was = o.fill || 0; if (n !== was) { o.fill = n; world.restyle(o, was); } }
   hudAt = 0;
   quests();
   save();
@@ -2181,6 +2181,7 @@ function animate(dt) {
   sun.position.set(gx + m.dir[0] * 1.9, m.dir[1] * 1.9, gz + m.dir[2] * 1.9);
   // While he builds everything is seen from above.
   builder.look(dt);
+  if (world.settle(dt)) R.shadowMap.needsUpdate = true;
   shadow.position.set(s.x, 0.05 + floorY, s.z);
   const near = !placing && !job && nearest();
   ring.visible = !!near && !near.empty;

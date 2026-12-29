@@ -37,6 +37,7 @@ const D = 0.4, GOODS = {
     const n = Math.max(2, Math.floor((q - 0.02) / 0.145)), hexes = mix([0xc23a24, 0xd8902c, 0x8a2f22, 0xc23a24, 0x4a6a3f]);
     b.box("*plain", 0xb08655, 0, 0, 0, n * 0.145 + 0.02, 0.05, 0.32);
     for (let i = 0; i < n * 2; i++) { const x = ((i % n) - (n - 1) / 2) * 0.145, z = i < n ? 0.075 : -0.075; b.cyl("*plain", hexes[(i + (i >= n)) % 5], x, 0.02, z, 0.066, 0.15, 9).cyl("*plain", STEEL, x, 0.17, z, 0.06, 0.02, 9); }
+    return 0.19;
   },
   // The cardboard boxes of the town.
   carton(b, q) {
@@ -49,6 +50,7 @@ const D = 0.4, GOODS = {
     const r = Math.min(0.17, q * 0.46), hex = pick([RUST, RUST, RED]);
     b.cyl("*plain", hex, 0, 0, 0, r, 0.37, 13).cyl("*plain", 0x5e3524, 0, 0.37, 0, r * 0.86, 0.008, 13).cyl("*plain", STEEL, r * 0.4, 0.37, 0, 0.03, 0.03, 7);
     for (const y of [0.11, 0.24]) b.cyl("*plain", 0x6e3a22, 0, y, 0, r * 1.06, 0.022, 13, r * 1.06);
+    return 0.4;
   },
   // The red box for tools with a black handle.
   tools(b, q) {
@@ -64,45 +66,68 @@ const D = 0.4, GOODS = {
     for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 0.22, z = wob(0.1); b.lathe("*plain", i % 2 ? 0x3a6a8a : RED, [[0.098, 0], [0.1, 0.24], [0.07, 0.31], [0.03, 0.34], [0, 0.34]], x, 0, z, 11).cyl("*plain", BLACK, x, 0.33, z, 0.036, 0.07, 7); }
   },
 };
-// Black and red ones come most often, so that he sees them on the wood at once.
-const DECK = ["case", "can", "case", "ammo", "tins", "case", "drum", "carton", "can", "tools", "gas", "case", "carton", "tins"];
+// Black and red ones come most often, so that he sees them on the wood at once, and the first thing of all is one of them.
+const DECK = ["case", "can", "case", "ammo", "tins", "case", "drum", "carton", "can", "tools", "gas", "case", "carton", "tins"], LOUD = ["case", "can", "tools", "drum"];
 
 // ---------- the shelves themselves ----------
-// boards: height, width that can be used, how many places beside each other, and how much air is above it.
-const rows = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)), HIGH = 9;
-const rack = (w, n) => ({ draw: (b) => PROPS.rack[3](b, { w }), boards: rows(4, (i) => [0.21 + i * 0.56, w - 0.1, n, i < 3 ? 0.45 : HIGH]), order: [3, 1, 2, 0] });
-const low = (w, n, old) => ({ boards: rows(3, (i) => [0.065 + i * 0.42 - (i ? 0.03 : 0), w - 0.1, n, i < 2 ? 0.37 : HIGH]), order: [2, 1, 0], draw(b) {
-  PROPS.bookshelf[3](b, { w, n: 2, step: 0.42, d: 0.44, hex: old ? 0x8f8676 : 0xc89a64, open: true, goods: [] });
+// boards, from below: height, width that can be used, how many places beside each other, and how much air is above it.
+const HIGH = 9, rows = (n, fn) => Array.from({ length: n }, (_, i) => fn(i));
+const rack = (w, n) => ({ draw: (b) => PROPS.rack[3](b, { w }), boards: rows(4, (i) => [0.21 + i * 0.56, w - 0.1, n, i < 3 ? 0.45 : HIGH]) });
+const low = (w, n, top, old) => ({ boards: rows(3, (i) => [i ? i * 0.42 + 0.035 : 0.065, w - 0.1, i < 2 ? n : top, i < 2 ? 0.37 : HIGH]), draw(b) {
+  PROPS.bookshelf[3](b, { w, n: 2, step: 0.42, d: 0.44, hex: old ? 0xa89c88 : 0xd8b48c, open: true, goods: [] });
   // The one that came with the house was mended by somebody before him.
-  if (old) b.box("wood", 0xd8b888, w * 0.1, 0.62, -0.23, w * 0.84, 0.1, 0.022, 0, 0, 0.08).box("wood", 0xd8b888, w / 2 + 0.01, 0.2, 0.06, 0.026, 0.4, 0.12);
+  if (old) b.box("wood", 0xf0d8b0, w * 0.1, 0.62, -0.23, w * 0.84, 0.1, 0.022, 0, 0, 0.08).box("wood", 0xf0d8b0, w / 2 + 0.01, 0.2, 0.06, 0.026, 0.4, 0.12);
 } });
-export const SHELVES = { smallbox: low(0.74, 2), chest: low(1.04, 3, true), box: rack(1.04, 2), wardrobe: rack(1.7, 4) };
+export const SHELVES = { smallbox: low(0.74, 2, 3), chest: low(1.04, 3, 3, true), box: rack(1.04, 3), wardrobe: rack(1.7, 4) };
 
-// Everything that stands on a full shelf, in the order in which it fills: one round over all boards after the other, the
-// one on top first, because that is what he sees from above. At last a second layer wherever there is air above.
-function load({ boards, order }) {
-  const cols = boards.map(([, , n]) => mix(rows(n, (i) => i))), deck = mix(DECK), list = [], all = boards.reduce((a, v) => a + v[2], 0);
-  for (let r = 0; list.length < all; r++) for (const i of order) {
-    const [y, w, n, air] = boards[i];
-    if (r < n) list.push({ draw: GOODS[deck[list.length % deck.length]], x: -w / 2 + (w * (cols[i][r] + 0.5)) / n, y, z: wob(0.05), q: w / n - 0.02, air, turn: wob(0.16), dice: 1 + Math.floor(rand() * 1e6) });
-  }
-  return list;
+// Everything that stands on a full shelf, in the order in which it comes. All boards fill together, the one on top always a
+// little ahead: from above he sees that one best, so with every stage something is added there.
+function load({ boards }) {
+  const list = boards.flatMap(([y, w, n, air], i) => mix(rows(n, (j) => j)).map((j, r) => ({ x: -w / 2 + (w * (j + 0.5)) / n, y, air, q: w / n - 0.02, when: (r + (air === HIGH ? 0 : [0.7, 0.3, 0.5][i])) / n }))).sort((a, b) => a.when - b.when), deck = mix(DECK);
+  while (!LOUD.includes(deck[0])) deck.push(deck.shift());
+  return list.map((o, i) => ({ ...o, draw: GOODS[deck[i % deck.length]], z: wob(0.05), turn: wob(0.16), dice: 1 + Math.floor(rand() * 1e6) }));
 }
-// Draws a shelf. stage: 0 bare, then a quarter, half, three quarters and crammed full. seed: the same one always gives the
-// same shelf, and a higher stage only adds something. ends: up to which corner of the drawing each thing reaches.
+// So many things stand there at a stage: 0 none, then a quarter, half, three quarters and all of them.
+export const things = (t, stage) => Math.ceil((SHELVES[t].boards.reduce((a, v) => a + v[2], 0) * Math.min(4, stage)) / 4);
+// Draws a shelf. At stage 4 it is crammed: a second layer lies wherever there is air. seed: the same one always gives the
+// same shelf, and a higher stage only adds something. ends: up to which corner the shelf reaches, and then every thing.
 export function shelf(t, stage = 0, seed = 1) {
   const b = new Batch(), ends = [], type = SHELVES[t], done = () => ends.push(b.squares.get("shelf").solid.v);
   Object.assign(b, { name: "shelf", bare: true });
-  // Things that do not fit under the next board are a little smaller there. Each has its own dice.
+  // What does not fit under the next board is a little smaller there. Each thing has dice of its own.
   const put = ({ draw, x, y, z, q, air, turn, dice }) => apart(dice, () => { const k = Math.min(1, air / 0.42), h = draw(b.at(x, z, turn, y, k), q / k) * k; done(); return h; });
   apart(1 + (seed % 2147483646), () => {
     // Seeds that lie close together begin alike.
     for (let i = 0; i < 3; i++) rand();
     type.draw(b);
     done();
-    const list = load(type), flat = [];
-    list.slice(0, Math.ceil((list.length * Math.min(4, stage)) / 4)).forEach((o) => { const h = put(o); if (h && o.air - h > 0.2) flat.push({ ...o, y: o.y + h, air: o.air - h, turn: o.turn + 0.12, dice: o.dice + 1, draw: GOODS.lid }); });
+    const flat = [];
+    load(type).slice(0, things(t, stage)).forEach((o) => { const h = put(o); if (h && o.air - h > 0.2) flat.push({ ...o, y: o.y + h, air: o.air - h, turn: o.turn + 0.12, dice: o.dice + 1, draw: GOODS.lid }); });
     if (stage > 3) flat.forEach(put);
   });
   return { b, ends };
+}
+
+// ---------- new things ----------
+const FALL = 0.2, SPRING = 0.14, HEIGHT = 0.45;
+const height = (t) => (t < 0 ? -9 : t < FALL ? HEIGHT * (1 - (t / FALL) ** 2) : t < FALL + SPRING ? 0.24 * ((t - FALL) / SPRING) * (1 - (t - FALL) / SPRING) : 0);
+// They fall onto their boards one after the other, and each springs up once. Until then they wait under the ground. g: the
+// shelf as it looks in the end, first: the first of them. Returns what has to be called in every frame, true when all lie
+// still. The corners are moved themselves, so it costs no other model.
+export function tumble(g, first) {
+  const parts = g.children.map((m) => ({ at: m.geometry.attributes.position, ends: m.geometry.userData.ends })), n = parts[0].ends.length - 1 - first, now = Array(n).fill(0), gap = Math.min(0.07, 0.6 / n);
+  let t = 0;
+  for (const m of g.children) m.geometry.computeBoundingSphere();
+  const move = (dt) => {
+    t += dt;
+    for (let i = 0; i < n; i++) {
+      const y = height(t - i * gap), by = y - now[i];
+      now[i] = y;
+      if (by) for (const { at, ends } of parts) for (let c = ends[first + i]; c < ends[first + i + 1]; c++) at.array[c * 3 + 1] += by;
+    }
+    for (const { at } of parts) at.needsUpdate = true;
+    return t > (n - 1) * gap + FALL + SPRING;
+  };
+  move(0);
+  return move;
 }

@@ -8,6 +8,7 @@ import { worn } from "./guns.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
 import { mist } from "./mist.js";
+import { things, tumble } from "./shelves.js";
 import { M, soil, crackTex, tileTex, tree, scenery, human, FACES, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
 
 export const SETTLE = 240;
@@ -137,6 +138,7 @@ export function createWorld(scene, s, arrive) {
   scene.add(root);
   let next = 0, grids = {}, rooms = {};
   const plan = [], holes = [];
+  let falling = [];
   let kept = null;
   const free = (x, z, d) => !(kept && Math.hypot(kept[0] - x, kept[1] - z) < d + RADIUS.print) && !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.r || (o.hw ? Math.max(o.hw, o.hd) : 0))) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
   function add(t, x, z, rot = 0, extra = {}) {
@@ -481,8 +483,8 @@ export function createWorld(scene, s, arrive) {
       return Math.max(...sizes) - Math.max(...number(g).sizes);
     },
     changed() { grids = {}; for (const r of Object.values(routes)) r.forget(); },
-    // A new grade swaps the model, everything else stays.
-    restyle(o) {
+    // A new grade swaps the model, everything else stays. was: how full a shelf was before, what is new falls onto it.
+    restyle(o, was) {
       // The same seed grows the same tree.
       if (o.seed) reseed(o.seed);
       const g = place?.model(o.t, o.empty) || scenery(o.t, o.fill || o.built?.grade, o.seed);
@@ -494,7 +496,12 @@ export function createWorld(scene, s, arrive) {
       o.g.traverse((m) => m.isMesh && !m.userData.shared && m.geometry.dispose());
       o.bar = null;
       o.g = g;
+      if (was === undefined) return;
+      const i = falling.findIndex((q) => q.o === o), from = Math.min(was, i < 0 ? 4 : falling.splice(i, 1)[0].from);
+      if (from < o.fill) falling.push({ o, from, move: tumble(g, things(o.t, from)) });
     },
+    // In every frame: true when something came to lie just now.
+    settle: (dt) => falling.length > (falling = falling.filter((q) => !q.move(dt))).length,
     remove(o) {
       const i = objects.indexOf(o);
       if (i >= 0) objects.splice(i, 1);
