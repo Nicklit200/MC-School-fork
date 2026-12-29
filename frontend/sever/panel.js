@@ -108,7 +108,7 @@ export function createPanel(g) {
     if (!all[recipe] && !(recipe === "up" && next)) recipe = Object.keys(all)[0];
     const cards = (next ? '<button data-op="recipe:up" class="card up' + (recipe === "up" ? " on" : "") + (canRaise(s, bench) ? " ready" : "") + '">' + art(tab) + "<span>Улучшить до " + (levelOf(s, tab) + 1) + " уровня</span></button>" : "") +
       Object.entries(all).map(([k, v]) => '<button data-op="recipe:' + k + '" class="card' + (k === recipe ? " on" : "") + (!missing(s, v.cost).length && staffed(s, v) && !hasOne(s, k) ? " ready" : "") + '">' + art(k) + "<span>" + (BUILDS[k] || ITEMS[k]).name + "</span>" + (!staffed(s, v) ? "<u>" + glyph("lock") + (v.lvl > 1 ? "<b>" + v.lvl + "</b>" : "") + "</u>" : "") + "</button>").join("");
-    const shelf = '<section class="recipes"><header>' + glyph({ gunbench: "gun", build: "wall", stove: "fire" }[tab] || "craft") + "<h2>" + { items: "Сделать руками", bench: "Верстак", gunbench: "Оружейный верстак", build: "Стройка", stove: "Кухонная плита" }[tab] + "</h2>" + (bench ? "<span>Уровень " + levelOf(s, tab) + "</span>" : "") + '</header><div class="list">' + cards + "</div></section>";
+    const shelf = '<section class="recipes"><header>' + glyph({ gunbench: "gun", build: "wall", stove: "fire" }[tab] || "craft") + "<h2>" + { items: "Сделать руками", bench: "Верстак", gunbench: "Оружейный верстак", build: "Стройка", stove: "Кухонная плита" }[tab] + "</h2>" + (bench ? "<span>Уровень " + levelOf(s, tab) + "</span>" : "") + '</header><div class="list">' + cards + "</div>" + (tab === "build" ? "<footer>" + btn("arrange", glyph("move") + "Переставить вещи", "teal wide", !!s.zone) + "</footer>" : "") + "</section>";
     const mats = (cost) => '<div class="mats">' + Object.entries(cost).map(([k, n]) => { const have = count(s, k), low = have < n; return '<div class="' + (low ? "short" : "") + '">' + art(k) + "<span>" + ITEMS[k].name + (low && source(k) ? "<small>" + source(k) + "</small>" : "") + "</span><b>" + have + " / " + n + "</b></div>"; }).join("") + "</div>";
     if (recipe === "up") {
       const who = FOLK[next.who], home = !!s.folk[next.who], need = (ok, text) => '<li class="' + (ok ? "ok" : "") + '">' + glyph(ok ? "check" : "lock") + text + "</li>";
@@ -404,6 +404,7 @@ export function createPanel(g) {
     else if (cmd === "skill") skill = a;
     else if (cmd === "learn") { if (learn(s, skill)) play(rank(s, skill) % 5 ? "task" : "level"); }
     else if (cmd === "mend") play(mend(s, at(sel)) ? "craft" : "full");
+    else if (cmd === "arrange") { close(); return g.place(); }
     else if (cmd === "make") { if (BUILDS[recipe]) { const t = recipe; close(); return g.place(t); } g.craft(recipe); }
     else if (cmd === "grade") { if (g.improve(store.wall, upgrade)) { play("build"); g.graded(); } }
     else if (cmd === "fix") { if (g.improve(store.wall, repair)) play("build"); }
