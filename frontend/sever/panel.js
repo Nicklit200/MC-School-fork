@@ -1,5 +1,5 @@
 // Full screen windows: inventory, boxes, crafting, journal, map, settings.
-import { ITEMS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, SKILLS, BRANCHES, GATE, RANKS, FIXES, FOLK } from "./data.js";
+import { ITEMS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, SKILLS, BRANCHES, GATE, RANKS, TOP, FIXES, FOLK } from "./data.js";
 import { POCKETS, hasOne, slotCount, shift, split, tidy, pour, equip, unequip, slotOf, defence, level, maxHp, count, missing, progress, note, sumOf, built, fortHp, upgrade, repair, isFort, secondsOf, loaded, running, choose, load, suits, fill, batches, packSize, rank, points, learn, barrier, canMend, mend, staffed, levelOf, nextLevel, canRaise, raise } from "./inventory.js";
 import { glyph, mark, MARKS } from "./icons.js";
 import { play, setVolume } from "./sound.js";
@@ -112,14 +112,14 @@ export function createPanel(g) {
   }
   function skills() {
     const free = points(s), l = level(s), v = SKILLS[skill], n = rank(s, skill), wall = barrier(s, skill), pic = (o) => (o.art ? art(o.art) : glyph(o.icon));
-    return '<section class="recipes tree"><header>' + glyph("skills") + "<h2>Навыки</h2><span>Уровень " + l.l + " · опыт " + l.xp + " из " + l.need + (free ? " · <b>Очков: " + free + "</b>" : "") + '</span></header><div class="branches">' +
+    return '<section class="recipes tree"><header>' + glyph("skills") + "<h2>Навыки</h2><span>Уровень " + l.l + (free ? " · <b>Очков: " + free + "</b>" : "") + '</span></header><div class="branches">' +
       BRANCHES.map(([name, list]) => "<div><small>" + name + "</small>" + list.map((k) => {
         const r = rank(s, k), shut = barrier(s, k);
         return '<button data-op="skill:' + k + '" class="node' + (k === skill ? " on" : "") + (shut ? " shut" : free && r < RANKS ? " open" : "") + (r >= RANKS ? " full" : "") + '" aria-label="' + SKILLS[k].name + '"><i class="disc" style="--p:' + r * 10 + '%">' + "<s>" + pic(SKILLS[k]) + "</s></i><span>" + SKILLS[k].name + "</span><b>" + (shut ? glyph("lock") : r + " / " + RANKS) + "</b></button>";
       }).join("") + "</div>").join("") + "</div></section>" +
       '<section class="plan skill"><small>' + BRANCHES.find((b) => b[1].includes(skill))[0] + "</small><h1>" + v.name + '</h1><div class="pips">' + Array.from({ length: RANKS }, (_, i) => '<i class="' + (i < n ? "on" : "") + (i === 4 || i === 9 || (i === 2 && v.three) ? " big" : "") + '"></i>').join("") + "</div>" +
       "<p>" + v.step + ": <b>+" + n * 2 + "%</b>" + (n < RANKS ? ", дальше +" + (n + 1) * 2 + "%" : "") + '</p><ul class="perks">' + (v.three ? '<li class="' + (n >= 3 ? "ok" : "") + '"><b>3</b>' + v.three + "</li>" : "") + '<li class="' + (n >= 5 ? "ok" : "") + '"><b>5</b>' + v.five + '</li><li class="' + (n >= 10 ? "ok" : "") + '"><b>10</b>' + v.ten + "</li></ul>" +
-      '<p class="note">' + (wall ? "Сначала " + GATE + " очка в навык «" + SKILLS[wall].name + "»." : n >= RANKS ? "Навык прокачан полностью." : free ? "Одно очко, одна ступень. Забрать очко назад нельзя." : "Очко даётся за каждый новый уровень. До следующего: " + (l.need - l.xp) + " опыта.") + "</p><footer>" + btn("learn", n >= RANKS ? "Максимум" : "Вложить очко", "gold wide", !!wall || n >= RANKS || free < 1) + "</footer></section>";
+      '<p class="note">' + (wall ? "Сначала " + GATE + " очка в навык «" + SKILLS[wall].name + "»." : n >= RANKS ? "Навык прокачан полностью." : free ? "Одно очко, одна ступень. Забрать очко назад нельзя." : "Очко даётся за каждый новый уровень.") + (l.l < TOP ? " До уровня " + (l.l + 1) + " ещё " + (l.need - l.xp) + " опыта." : "") + "</p><footer>" + btn("learn", n >= RANKS ? "Максимум" : "Вложить очко", "gold wide", !!wall || n >= RANKS || free < 1) + "</footer></section>";
   }
   function journal() {
     const now = s.step >= STEPS.length ? CHAPTERS.length : STEPS[s.step].chapter, c = CHAPTERS[page];

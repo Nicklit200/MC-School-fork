@@ -8,7 +8,7 @@ export const ROW = 5;
 // Skills: two percent per rank, something new at rank five and ten.
 export const rank = (s, k) => s.skills?.[k] || 0;
 export const bonus = (s, k) => rank(s, k) * 0.02;
-export const points = (s) => level(s).l - Object.keys(SKILLS).reduce((a, k) => a + rank(s, k), 0);
+export const points = (s) => Math.max(0, level(s).l - Object.keys(SKILLS).reduce((a, k) => a + rank(s, k), 0));
 // The skill that has to be trained first, if it still blocks this one.
 export function barrier(s, k) {
   const branch = BRANCHES.find((b) => b[1].includes(k))[1], above = branch[branch.indexOf(k) - 1];
