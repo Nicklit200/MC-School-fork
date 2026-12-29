@@ -544,7 +544,8 @@ export function createBuilder(g) {
     }
     hint();
   }
-  function take(t) {
+  // at: where it appears, otherwise in the middle of what he sees.
+  function take(t, at) {
     scroll = root.querySelector(".strip")?.scrollLeft || 0;
     if (yard.stands(s, t)) {
       // There is only one of it: show him where.
@@ -557,10 +558,10 @@ export function createBuilder(g) {
     if (yard.lacks(s, t) || missing(s, BUILDS[t].cost).length) { asked = asked === t ? null : t; play("full"); return draw(); }
     play("click");
     last = null;
-    hold(t);
+    hold(t, null, at);
   }
   const back = () => { const o = hand?.o; drop(); play("drop"); choose(o || null); draw(); };
-  const OPS = { done: () => close(), take, back, turn, put, move: () => { play("click"); hold(picked.t, picked); }, grade: () => improve(picked.built, upgrade), mend: () => improve(picked.built, repair), scrap, fix };
+  const OPS = { done: () => close(), take: (t) => take(t), back, turn, put, move: () => { play("click"); hold(picked.t, picked); }, grade: () => improve(picked.built, upgrade), mend: () => improve(picked.built, repair), scrap, fix };
   root.addEventListener("click", (e) => {
     const [op, a] = e.target.closest("[data-b]")?.dataset.b.split(":") || [];
     if (op) OPS[op](a);
@@ -584,7 +585,7 @@ export function createBuilder(g) {
     root.hidden = false;
     play("open");
     post();
-    if (t) hold(t, null, FORT.includes(t) ? null : yard.nearby(g.world, s, { t, rot: 0 }, ...g.ahead()));
+    if (t) take(t, FORT.includes(t) ? null : yard.nearby(g.world, s, { t, rot: 0 }, ...g.ahead()));
     else draw();
   }
   function close() {
