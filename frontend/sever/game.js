@@ -1028,6 +1028,8 @@ $("placing").onclick = (e) => {
 };
 
 const panel = createPanel({
+  // A big place starts to load as soon as it is picked on the map.
+  warm: (i) => prepare(i, sharp()).catch(() => {}),
   s, icon, figure: setFigure, say, changed, consume, craft, place, travel,
   improve, demolish(b) { const back = Math.ceil((BUILDS[b.t].cost.log || 0) / 2); smash(b); if (back) give(s, "log", back); world.changed(); save(); },
   graded() { event("up"); },
@@ -1196,12 +1198,15 @@ function moveHero(dt) {
       else if (way.age > 0.5) walkTo(o, o);
     } else if (o && gap(o) <= reachOf(o) - 0.12) { way = null; use(o); }
     if (way && !(o?.spec && dist(o) <= weapon().reach)) {
+      const close = world.place ? 0.06 : 0.14;
+      while (way.list.length && Math.hypot(way.list[0].x - s.x, way.list[0].z - s.z) < close) way.list.shift();
       const n = way.list[0] || (Math.hypot(way.to.x - s.x, way.to.z - s.z) > 0.2 && !world.blocked(way.to.x, way.to.z, 0.2) ? way.to : null);
-      if (!n || way.age > 14) { if (o) o.skip = clock + 25; way = null; }
+      if (!n || way.age > (world.place ? 40 : 14)) { if (o) o.skip = clock + 25; way = null; }
       else {
         const d = Math.hypot(n.x - s.x, n.z - s.z);
-        if (d < 0.14) way.list.shift();
-        else { pace = Math.min(1, d / (4.5 * dt)); dx = (n.x - s.x) / d; dz = (n.z - s.z) / d; }
+        pace = Math.min(1, d / (4.5 * dt));
+        dx = (n.x - s.x) / d;
+        dz = (n.z - s.z) / d;
       }
     }
   }
@@ -1214,7 +1219,7 @@ function moveHero(dt) {
     if (way && Math.hypot(s.x - px, s.z - pz) < speed * dt * 0.15) { way.stuck = (way.stuck || 0) + dt; if (way.stuck > 0.3) unjam();  }
     phase += dt * speed * 2.35;
     stepAt -= dt * speed;
-    if (stepAt < 0) { stepAt = 1.33; play("step", sneaking ? 0.3 : 0.9, world.inHouse(s.x, s.z)); }
+    if (stepAt < 0) { stepAt = 1.33; play("step", sneaking ? 0.3 : 0.9, world.hard(s.x, s.z)); }
   }
   hero.move = (hero.move || 0) + ((moving ? Math.min(1, speed / 4) : 0) - (hero.move || 0)) * Math.min(1, dt * 12);
   const limit = world.edge + 1.2;
@@ -1341,7 +1346,7 @@ function moveFoe(f, dt) {
   }
   f.move = (f.move || 0) + ((go ? Math.min(1, 0.35 + speed / 4) : 0) - (f.move || 0)) * Math.min(1, dt * 9);
   pose(f.rig, { phase: f.phase, move: f.move, idle: f.idle, act: f.act, undead: true });
-  f.g.position.set(f.x, 0, f.z);
+  f.g.position.set(f.x, world.floor(f.x, f.z), f.z);
   f.g.rotation.set(f.flash > 0 ? -f.flash * 1.1 : 0, f.dir, 0, "YXZ");
 }
 function hitWall(b, n) {
@@ -1403,7 +1408,8 @@ function goal() {
   if (g === "house") return { at: { x: 6, z: -3.6 } };
   if (["foe", "deer", "boss"].includes(g)) return { at: pickOf(foes.filter((f) => (g === "foe" ? !f.spec.animal : f.kind === g))) };
   if (g === "fire" && !count(s, "meat")) return s.zone === 1 ? { at: pickOf(foes.filter((f) => f.kind === "deer")) } : { zone: 1 };
-  return { at: pickOf(world.objects.filter((o) => o.t === g)) };
+  const at = pickOf(world.objects.filter((o) => o.t === g));
+  return at || !world.place ? { at } : { zone: 0 };
 }
 const goalZone = () => goal().zone;
 
@@ -1754,4 +1760,4 @@ export const ready = textures.then(async () => {
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
-if (import.meta.env.DEV) window.sever = { s, scene, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, confirmPlace, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => R.info.render, get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, get loading() { return loading; }, fire, reloadGun, startRaid, smash, canPlace, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
+if (import.meta.env.DEV) window.sever = { s, scene, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, confirmPlace, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, get loading() { return loading; }, fire, reloadGun, startRaid, smash, canPlace, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };

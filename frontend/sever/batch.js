@@ -473,11 +473,11 @@ const picture = (url) => new Promise((done, fail) => { const i = new Image(); i.
 // Loads the pictures once. Small screens get half the size, which is all they can show.
 export function loadArt(sharp) {
   return (art ??= (async () => {
-    const n = tiles.names.length, size = sharp ? tiles.size : tiles.size / 2, [sheet, atlas] = await Promise.all([new URL("./tiles.webp", import.meta.url).href, new URL("./decor.webp", import.meta.url).href].map((u) => picture(u).catch(() => null)));
+    const n = tiles.names.length, size = sharp ? tiles.size : tiles.size / 2, [sheet, atlas] = await Promise.all([new URL("./tiles.webp", import.meta.url).href, new URL("./decor.webp", import.meta.url).href].map(picture));
     const data = new Uint8Array(size * size * 4 * n).fill(200), c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true });
     c.width = c.height = size;
     x.imageSmoothingQuality = "high";
-    if (sheet) for (let i = 0; i < n; i++) {
+    for (let i = 0; i < n; i++) {
       x.drawImage(sheet, (i % tiles.cols) * tiles.size, Math.floor(i / tiles.cols) * tiles.size, tiles.size, tiles.size, 0, 0, size, size);
       // Canvas rows run downwards, texture rows upwards.
       const rows = x.getImageData(0, 0, size, size).data, line = size * 4;
@@ -486,9 +486,8 @@ export function loadArt(sharp) {
     const a = new T.DataArrayTexture(data, size, size, n);
     Object.assign(a, { colorSpace: T.SRGBColorSpace, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
     U.tilesMap.value = a;
-    const d = new T.Texture(atlas || document.createElement("canvas"));
-    if (!atlas) d.image.width = d.image.height = 4;
+    const d = new T.Texture(atlas);
     Object.assign(d, { colorSpace: T.SRGBColorSpace, anisotropy: 4, needsUpdate: true });
     U.decorMap.value = d;
-  })());
+  })().catch((e) => { art = null; throw e; }));
 }

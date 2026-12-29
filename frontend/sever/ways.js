@@ -1,0 +1,118 @@
+// Finds ways through the big places. Doors are narrow and rooms are full there, so every half-unit
+// cell keeps the point where a body fits, and a step counts only if the body fits all along it.
+const BODY = 0.28, WIDE = 0.64;
+const SHIFT = [0, 0.13, -0.13, 0.24, -0.24], SPOTS = SHIFT.flatMap((x) => SHIFT.map((z) => [x, z])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+// The second half are the same directions backwards.
+const STEPS = [[1, 0], [0, 1], [1, 1], [-1, 1], [-1, 0], [0, -1], [-1, -1], [1, -1]];
+
+export function push(heap, item) {
+  heap.push(item);
+  for (let i = heap.length - 1; i > 0;) {
+    const p = (i - 1) >> 1;
+    if (heap[p][0] <= heap[i][0]) break;
+    [heap[p], heap[i]] = [heap[i], heap[p]];
+    i = p;
+  }
+}
+export function pop(heap) {
+  const top = heap[0], last = heap.pop();
+  if (heap.length) {
+    heap[0] = last;
+    for (let i = 0; ;) {
+      let l = 2 * i + 1;
+      if (l >= heap.length) break;
+      if (l + 1 < heap.length && heap[l + 1][0] < heap[l][0]) l++;
+      if (heap[l][0] >= heap[i][0]) break;
+      [heap[l], heap[i]] = [heap[i], heap[l]];
+      i = l;
+    }
+  }
+  return top;
+}
+
+// `blocked(x, z, r, who)` says whether a body of radius r touches something. The field reaches from -half to half.
+export function ways(half, blocked) {
+  const N = half * 4, cell = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + half) * 2))), mid = (i) => i / 2 - half + 0.25;
+  let maps = {};
+  // Cells are looked at only when a way comes near them. Rooms: 0 closed, 1 tight, 2 wide, 3 not looked at yet.
+  function map(who) {
+    if (maps[who]) return maps[who];
+    const X = new Float32Array(N * N), Z = new Float32Array(N * N), room = new Uint8Array(N * N).fill(3), link = new Uint8Array(N * N * 4);
+    const look = (n) => {
+      if (room[n] < 3) return room[n];
+      const x = (X[n] = mid(n % N)), z = (Z[n] = mid(Math.floor(n / N)));
+      if (!blocked(x, z, WIDE, who)) return (room[n] = 2);
+      if (blocked(x, z, 0.04, who)) return (room[n] = 0);
+      // The roomiest point of the cell. In a doorway that is its middle.
+      let list = SPOTS.filter(([a, b]) => !blocked(x + a, z + b, BODY, who));
+      for (const r of [0.34, 0.42, 0.52]) {
+        const more = list.filter(([a, b]) => !blocked(x + a, z + b, r, who));
+        if (!more.length) break;
+        list = more;
+      }
+      if (!list.length) return (room[n] = 0);
+      X[n] += list[0][0];
+      Z[n] += list[0][1];
+      return (room[n] = 1);
+    };
+    return (maps[who] = { X, Z, link, look });
+  }
+  function clear(ax, az, bx, bz, who, r = BODY) {
+    const l = Math.hypot(bx - ax, bz - az), n = Math.ceil(l / 0.1);
+    for (let i = 1; i <= n; i++) if (blocked(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, r, who)) return false;
+    return true;
+  }
+  // The free cell closest to a point. A tap on a table leads to the table.
+  function nearest(p, { X, Z, look }) {
+    const ex = cell(p.x), ez = cell(p.z);
+    let best = ez * N + ex, bd = 1e9;
+    if (look(best)) return best;
+    for (let j = Math.max(0, ez - 5); j <= Math.min(N - 1, ez + 5); j++) for (let i = Math.max(0, ex - 5); i <= Math.min(N - 1, ex + 5); i++) {
+      const n = j * N + i, d = look(n) ? Math.hypot(X[n] - p.x, Z[n] - p.z) : 1e9;
+      if (d < bd) { bd = d; best = n; }
+    }
+    return best;
+  }
+  function path(from, to, who = "hero") {
+    const m = map(who), { X, Z, link, look } = m, start = cell(from.z) * N + cell(from.x), end = nearest(to, m);
+    look(start);
+    if (start === end) return [{ x: X[end], z: Z[end] }];
+    const open = (a, b, d) => {
+      if (a === start) return clear(from.x, from.z, X[b], Z[b], who, BODY - 0.02);
+      if (look(a) === 2 && look(b) === 2) return true;
+      const key = d < 4 ? a * 4 + d : b * 4 + d - 4;
+      return (link[key] ||= clear(X[a], Z[a], X[b], Z[b], who) ? 1 : 2) === 1;
+    };
+    const g = new Float32Array(N * N).fill(1e9), back = new Int32Array(N * N).fill(-1), heap = [[0, start]], h = (n) => Math.hypot(X[n] - X[end], Z[n] - Z[end]);
+    let best = start, bestH = h(start);
+    g[start] = 0;
+    while (heap.length) {
+      const [f, top] = pop(heap), left = h(top);
+      if (f > g[top] + left + 0.001) continue;
+      if (left < bestH) { best = top; bestH = left; }
+      if (top === end) break;
+      const x = top % N, z = Math.floor(top / N);
+      for (let d = 0; d < 8; d++) {
+        const i = x + STEPS[d][0], j = z + STEPS[d][1], n = j * N + i;
+        if (i < 0 || j < 0 || i >= N || j >= N || !look(n)) continue;
+        const cost = g[top] + Math.hypot(X[n] - X[top], Z[n] - Z[top]);
+        if (cost >= g[n] || !open(top, n, d)) continue;
+        g[n] = cost;
+        back[n] = top;
+        push(heap, [cost + h(n), n]);
+      }
+    }
+    const list = [];
+    for (let i = best; i !== start && i >= 0; i = back[i]) list.unshift({ x: X[i], z: Z[i] });
+    // Straightens the way: corners stay, everything between them goes.
+    const way = [];
+    let at = from;
+    for (let i = 0; i < list.length; i++) {
+      const q = list[i + 1];
+      if (q && Math.hypot(q.x - at.x, q.z - at.z) < 14 && clear(at.x, at.z, q.x, q.z, who, at === from ? BODY - 0.02 : BODY)) continue;
+      way.push((at = list[i]));
+    }
+    return way;
+  }
+  return { path, forget: () => (maps = {}), spot: (p) => { const { X, Z, look } = map("hero"), n = cell(p.z) * N + cell(p.x); look(n); return { x: X[n], z: Z[n] }; } };
+}

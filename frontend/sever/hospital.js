@@ -235,7 +235,7 @@ export const hospital = {
       v: { 0: [["high", 5, 2.4]], 6.6: [["door", 7.4, 1.2, { leaf: "metal", hex: 0x8a9a9c }]], 11: [["window", 3, 1.6, { metal: true }], ["window", 6.8, 1.6, { metal: true }]] },
       inside(p) {
         p("car", 2.6, 4.4, 0, { kind: "van", hex: 0xf0f2ee, side: "ambulance", bar: 0x2a5ad8, bare: 1, leaves: 0 }); p("workbench", 1.3, 0.55, 0); p("toolwall", 1.3, 0, 0, { w: 2 }); p("oxygen", 4.1, 0.4, 0); p("oxygen", 5.2, 0.4, 0); p("tires", 6, 1.7, 0.4); p("lockers", 6.3, 4.4, -E, { n: 4, hex: 0xb8483c }); p("gurney", 5.4, 8.2, 0); p("spill", 2.7, 7.6, 0); p("poster", 0, 7.6, E, { art: "redcross", w: 0.9, h: 0.9, y: 1.1 }); p("barrel", 0.5, 8.9, 0, { hex: 0x4a7a9a });
-        for (let i = 0; i < 4; i++) p("washer", 7.2 + i * 0.95, 0.46, 0); p("linen", 10.6, 4.9, -E); p("sheets", 8.6, 3.4, 0.05); p("basket", 7.4, 1.6, 0.4); p("basket", 9.4, 2, 1, { hex: 0xd88a4a }); p("ironing", 8.4, 5.6, 0.5); p("basket", 9.6, 6.6, 0.2); p("rack", 7.02, 5, E, { goods: "jars", w: 1.4 }); p("mess", 9, 7.8, 0, { n: 2, r: 0.6 });
+        for (let i = 0; i < 4; i++) p("washer", 7.2 + i * 0.95, 0.46, 0); p("linen", 10.6, 4.9, -E); p("sheets", 8.25, 3.4, 0.03); p("basket", 7.4, 1.6, 0.4); p("basket", 9, 1.7, 1, { hex: 0xd88a4a }); p("ironing", 8.4, 5.6, 0.5); p("basket", 9.6, 6.6, 0.2); p("rack", 7.02, 5, E, { goods: "jars", w: 1.4 }); p("mess", 9, 7.8, 0, { n: 2, r: 0.6 });
       },
     });
     b.at(17.5, -14.72).sign("redcross", -2.9, 1.9, 0, 0.9, 0.9); put("dumpster", 26.6, -16.4, E, { hex: 0x4a7a76 }); put("trash", 26.8, -18.6); put("tires", 13.4, -15.6, 0.4); put("generator", 27, -21.6, 0); put("lamp", 13.4, -9, E); put("cone", 14.4, -12.4); put("cone", 20.6, -11.2);
@@ -264,7 +264,7 @@ export const hospital = {
     for (const [x, z, t, o] of [[7.5, 16.2, 0, { hex: 0x7a3a34 }], [10.2, 16.3, 0.04, { hex: 0xb8c0c0, kind: "hatch", flat: true }], [15.3, 16.2, P, { hex: 0x3f5a78, open: true }], [20.6, 16.1, 0, { hex: 0xc8b088, kind: "hatch" }], [7.6, 22.4, P, { burnt: true }], [12.8, 22.3, P + 0.05, { hex: 0x55735c, roof: true }], [18, 22.4, 0.02, { hex: 0xe0e0d8, kind: "pickup" }], [11, 19.4, E + 0.5, { hex: 0x9a6a50, hood: true, flat: true }]]) put("car", x, z, t, o);
     for (const [x, z] of [[5.6, 12.6], [12.4, 12.6], [12.4, 25.8], [22, 25.8]]) W.tree(x, z, { kind: "pine", tone: "dark", k: 0.95 }); put("lamp", 8.8, 13.2, 0); put("lamp", 21.6, 13.2, 0, { off: true }); put("cart", 14, 19, 0.4); put("overturned", 5.6, 24.2, 0.4);
     W.house({
-      id: "guard", at: [-1.9, 22], high: 2.6, skin: ["metal", 0xe0e0d4], trim: 0x5a7a86, base: ["concrete", 0xa0a4a4], map: "#7a96a0", metal: true, post: ["metal", 0x5a7a86, 0.24],
+      id: "guard", at: [-1.9, 20.7], high: 2.6, skin: ["metal", 0xe0e0d4], trim: 0x5a7a86, base: ["concrete", 0xa0a4a4], map: "#7a96a0", metal: true, post: ["metal", 0x5a7a86, 0.24],
       roof: { type: "flat", deck: "sheet", deckHex: 0x9aa4a8, wall: 0.2, top(q) { q.rod("*metal", STEEL, 1.4, 0, -1.2, 1.4, 2.2, -1.2, 0.025, 5).ball("!plain", 0xff4a30, 1.4, 2.25, -1.2, 0.06); onRoof.vent(q, -1, -1, 0.4); q.mark("leavesA", 0xffffff, 0, 0.4, 2, 2, 1, 0.9, 0.02); } },
       rooms: [{ name: "Проходная", r: [0, 0, 4.4, 3.9], floor: ["floor", 0xa89880], wall: ["plank", 0xc8b8a0] }],
       h: { 0: [["window", 2.2, 1.6, { metal: true }]], 3.9: [["window", 3.1, 1.5, { metal: true }], ["door", 1.1, 1.2, { leaf: "metal", hex: 0x5a7a86, light: true }]] }, v: { 0: [["window", 1.7, 1.7, { metal: true, sill: 0.95 }]], 4.4: [["window", 1.8, 1.4, { metal: true }]] },

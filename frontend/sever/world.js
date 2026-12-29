@@ -2,6 +2,7 @@
 import * as T from "three";
 import { LOOT, NODES, FOLK, FORT, BUILDS, isTree } from "./data.js";
 import { put } from "./inventory.js";
+import { ways, push, pop } from "./ways.js";
 import { M, soil, crackTex, tileTex, tree, scenery, human, FACES, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
 
 export const SETTLE = 240;
@@ -336,19 +337,7 @@ export function createWorld(scene, s) {
     let best = start, bestH = h(start);
     g[start] = 0;
     while (heap.length && limit--) {
-      // Binary heap pop.
-      const top = heap[0][1], last = heap.pop();
-      if (heap.length) {
-        heap[0] = last;
-        for (let i = 0; ;) {
-          let l = 2 * i + 1;
-          if (l >= heap.length) break;
-          if (l + 1 < heap.length && heap[l + 1][0] < heap[l][0]) l++;
-          if (heap[l][0] >= heap[i][0]) break;
-          [heap[l], heap[i]] = [heap[i], heap[l]];
-          i = l;
-        }
-      }
+      const top = pop(heap)[1];
       if (h(top) < bestH) { best = top; bestH = h(top); }
       if (top === end || bestH < 1.5) break;
       const x = top % N, z = Math.floor(top / N);
@@ -360,23 +349,17 @@ export function createWorld(scene, s) {
         if (cost >= g[n]) continue;
         g[n] = cost;
         back[n] = top;
-        heap.push([cost + h(n), n]);
-        for (let i = heap.length - 1; i > 0;) {
-          const p = (i - 1) >> 1;
-          if (heap[p][0] <= heap[i][0]) break;
-          [heap[p], heap[i]] = [heap[i], heap[p]];
-          i = p;
-        }
+        push(heap, [cost + h(n), n]);
       }
     }
     const way = [];
     for (let i = best; i !== start && i >= 0; i = back[i]) way.unshift({ x: pos(i % N), z: pos(Math.floor(i / N)) });
     return way;
   }
-  const centre = (o) => ({ x: pos(cell(o.x)), z: pos(cell(o.z)) });
+  const route = place && ways(half, blocked), centre = (o) => (route ? route.spot(o) : { x: pos(cell(o.x)), z: pos(cell(o.z)) });
   return {
-    root, objects, walls, spawns, mood, lights, wind, blocked, between, joined, openings, outside: () => Math.max(...areas().sizes), path, centre, add, free, start: spots[0], edge, place,
-    changed: () => (grids = {}),
+    root, objects, walls, spawns, mood, lights, wind, blocked, between, joined, openings, outside: () => Math.max(...areas().sizes), path: route ? (from, to, limit, who) => route.path(from, to, who) : path, centre, add, free, start: spots[0], edge, place,
+    changed() { grids = {}; route?.forget(); },
     // A new grade swaps the model, everything else stays.
     restyle(o) {
       const g = scenery(o.t, o.built?.grade);
@@ -407,6 +390,8 @@ export function createWorld(scene, s) {
     },
     // How high somebody stands.
     floor(x, z) { return place ? place.floor(x, z) : this.inHouse(x, z) ? 0.07 : 0; },
+    // What the feet hear: 0 soil, 1 a floor, 2 stone or asphalt.
+    hard(x, z) { return this.inHouse(x, z) ? 1 : place?.hard(x, z) ? 2 : 0; },
     inHouse: (x, z) => place ? place.inHouse(x, z) : !zone && ((x > 3 && x < 11 && z > -12 && z < -4) || (x > 11 && x < 17 && z > -8 && z < -2)),
   };
 }

@@ -151,7 +151,7 @@ export function createPlace(zone, { root, walls, openings, lights, mood }) {
       for (const m of movers) m(t, dt, who[0]);
       return swing(W, who, dt);
     },
-    clear() { junk.forEach((m) => { m.material.map2?.dispose(); m.material.dispose(); m.dispose?.(); }); W.houses.forEach((h) => h.tops.forEach((q) => q.mat?.dispose())); paint.tex?.dispose(); },
+    clear() { junk.forEach((m) => { m.material.dispose(); m.dispose?.(); }); W.houses.forEach((h) => h.tops.forEach((q) => q.mat?.dispose())); paint.tex?.dispose(); },
   };
 }
 
@@ -161,7 +161,7 @@ function grid(W) {
   for (const o of list) {
     o.c = Math.cos(o.turn || 0);
     o.s = Math.sin(o.turn || 0);
-    const X = Math.abs(o.hw * o.c) + Math.abs(o.hd * o.s) + 0.6, Z = Math.abs(o.hw * o.s) + Math.abs(o.hd * o.c) + 0.6;
+    const X = Math.abs(o.hw * o.c) + Math.abs(o.hd * o.s) + 0.66, Z = Math.abs(o.hw * o.s) + Math.abs(o.hd * o.c) + 0.66;
     for (let x = Math.floor((o.x - X) / 2); x <= Math.floor((o.x + X) / 2); x++) for (let z = Math.floor((o.z - Z) / 2); z <= Math.floor((o.z + Z) / 2); z++) { const k = x * 512 + z; (cells.get(k) || cells.set(k, []).get(k)).push(o); }
   }
   const inside = (o, x, z, r) => { if (o.test) return o.test(x, z, r); const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.c - dz * o.s) < o.hw + r && Math.abs(dx * o.s + dz * o.c) < o.hd + r; };
@@ -319,4 +319,3 @@ function chart(W, paint) {
   }
   return { canvas: c, half };
 }
-export { crops, pumpkin, kit, MAT, setCut };
