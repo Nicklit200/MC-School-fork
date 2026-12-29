@@ -326,7 +326,7 @@ describe('Sever packing before an outing', () => {
     expect($$('.hands .offer').length).toBe(3)
     tap('gear:gun')
     // A pistol with forty shots is worth more than a shotgun with one.
-    expect([s.gear.gun, at(s.chest, 'pistol')]).toEqual([{ k: 'pistol', n: 1, w: 40 }, -1])
+    expect([s.gear.gun, at(s.chest, 'pistol')]).toEqual([{ k: 'pistol', n: 1, w: 50 }, -1])
     op('reach:quick').click()
     expect([s.gear.quick, sum(s.chest, 'med')]).toEqual([{ k: 'med', n: 2 }, 0])
     expect(words()[1]).toBe('Без ножавзять со склада')

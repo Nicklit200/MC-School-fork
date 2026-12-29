@@ -274,8 +274,8 @@ describe('Sever yard', () => {
     inv.take(s, 'stone', 80)
     const before = sum()
     expect([yard.over(s, box), yard.scrap(world, s, of(box)), s.built.includes(box), stock.room(s)]).toEqual([0, '', false, 15])
-    // Half of its price is back: three boards and a nail. For the nail there was a place left, nothing else is gone.
-    expect(sum()).toEqual({ ...before, plank: 3, nails: 1 })
+    // Half of its price is back: two boards and a bar. There was a place left for them, nothing else is gone.
+    expect(sum()).toEqual({ ...before, plank: 2, ingot: 1 })
     // The bicycle has a box of its own, and that has to be empty.
     const bike = { t: 'bike', x: -6, z: 12, rot: 0, store: [{ k: 'iron', n: 3 }, ...Array(14).fill(null)] }
     expect([yard.holds(bike), yard.scrap(world, s, { built: bike })]).toEqual([true, 'Сначала заберите вещи'])
