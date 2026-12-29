@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+// @ts-ignore: plain JS game module
+import { GUEST, keyFor, MAIN } from '../../sever/saves.js'
 
 const { me, onLeave } = vi.hoisted(() => ({ me: vi.fn(), onLeave: vi.fn() }))
 vi.mock('../api/client', () => ({ api: { auth: { me } } }))
@@ -33,6 +35,19 @@ describe('Sever for friends', () => {
     expect(onLeave).toHaveBeenCalledOnce()
     // Nobody asked the site who he is.
     expect(me).not.toHaveBeenCalled()
+  })
+
+  it('is a game of its own, also on the phone of the owner', () => {
+    const phone = (data: Record<string, string>) => ({ data, getItem: (k: string) => data[k] ?? null, setItem: (k: string, v: string) => { data[k] = v } })
+    const owner = phone({ accessToken: 'x', [MAIN]: 'his game' })
+    expect([keyFor(false, owner), keyFor(true, owner), owner.data[GUEST], owner.data[MAIN]]).toEqual([MAIN, GUEST, undefined, 'his game'])
+    // A friend who began in the first hour goes on where he was, once.
+    const friend = phone({ [MAIN]: 'first steps' })
+    expect([keyFor(true, friend), friend.data[GUEST]]).toEqual([GUEST, 'first steps'])
+    friend.data[GUEST] = 'further on'
+    keyFor(true, friend)
+    expect(friend.data[GUEST]).toBe('further on')
+    expect(keyFor(true, phone({}))).toBe(GUEST)
   })
 
   it('stays closed without the word in the link', async () => {

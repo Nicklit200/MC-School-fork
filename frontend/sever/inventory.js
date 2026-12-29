@@ -1,4 +1,5 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
+import { ROADS, left, lockOf, total } from "./roads.js";
 import { ITEMS, REGROW, ZONES, STEPS, RECIPES, BUILDS, MACHINES, FORT, GRADES, SKILLS, BRANCHES, LEVELS, PRINTS, GATE, RANKS, TOP, FIXES, HEAVY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
@@ -26,7 +27,7 @@ export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : 
 
 export function fresh() {
   return {
-    v: 2, story: 3, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    v: 2, story: 4, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
     gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
@@ -203,7 +204,12 @@ export function wearOut(s, item) {
 }
 
 // Campaign.
-export const progress = (s, task) => Math.min(task.n, (s.count[task.key] || 0) - (task.fresh ? s.base[task.key] || 0 : 0));
+export const progress = (s, task) => {
+  const road = task.key.startsWith("clear:") && ROADS[task.key.slice(6)];
+  // How many of those on a road are gone.
+  if (road) return total(road) - left(s, road).reduce((a, b) => a + b, 0);
+  return Math.min(task.n, (s.count[task.key] || 0) - (task.fresh ? s.base[task.key] || 0 : 0));
+};
 export const current = (s) => STEPS[s.step] || null;
 export function note(s, key, n = 1) {
   s.count[key] = (s.count[key] || 0) + n;
@@ -256,12 +262,14 @@ export function errand(s) { const all = errands(s); return all.find((e) => e.lin
 function burglarLine(s) {
   // What lies at home counts wherever he is.
   const line = "town", title = "Закрытые двери", made = (k) => s.count["craft:" + k], have = (k) => count({ ...s, zone: 0 }, k);
-  if (!built(s, "furnace")) return null;
+  // As long as the town is closed, the doors of the farm have to do. Before that there are none.
+  if (!built(s, "furnace") || lockOf(s, 4)) return null;
+  const near = !!lockOf(s, 5), door = near ? "door:4" : "door:5", where = near ? "на ферме" : "в городке";
   if (!made("crowbar") && !s.count.pry && !findTool(s, "crowbar") && !have("crowbar")) return { line, title, id: "crowbar", text: "Выковать лом на верстаке", goal: "craft:crowbar" };
-  if (!s.count.pry) return { line, title, id: "pry", text: "Вскрыть ломом дверь в городке", goal: "door:5" };
+  if (!s.count.pry) return { line, title, id: "pry", text: "Вскрыть ломом дверь " + where, goal: door };
   if (!made("cutter") && !have("cutter")) { const p = ["motor", "battery", "disc"].filter((k) => have(k) >= RECIPES.cutter.cost[k]).length; return { line, title, id: "cutter", text: "Собрать дисковую пилу, найти детали", p, n: 3, goal: "craft:cutter" }; }
   if (rank(s, "lock") < HEAVY) return { line, title, id: "train", text: "Прокачать навык «Взломщик»", p: rank(s, "lock"), n: HEAVY, goal: "skill:lock" };
-  return s.count.saw ? null : { line, title, id: "saw", text: "Распилить решётку в городке", goal: "door:5" };
+  return s.count.saw ? null : { line, title, id: "saw", text: "Распилить решётку " + where, goal: door };
 }
 export function gunsmithLine(s) {
   const e = rescue(s);
@@ -411,12 +419,14 @@ export function regrow(s, zone) {
 }
 // Saves from before the furnace: their step numbers point into the old story.
 function retell(s) {
-  if (s.story === 3) return s;
-  if (s.story !== 2) first(s);
-  s.story = 3;
+  const from = s.story, clear = STEPS.findIndex((v) => v.tasks[0].key === "clear:bor");
+  if (from === 4) return s;
+  if (from !== 2 && from !== 3) first(s);
+  s.story = 4;
   // The knife and the box behind the field came in between.
-  if (s.step >= 13) s.step += 2;
-  else if (s.step === 12) s.step = 13;
+  if (from !== 3) { if (s.step >= 13) s.step += 2; else if (s.step === 12) s.step = 13; }
+  // And later the task to clear the first road.
+  if (s.step >= clear) s.step++;
   for (const task of STEPS[s.step]?.tasks || []) if (task.fresh && s.base[task.key] === undefined) s.base[task.key] = s.count[task.key] || 0;
   return s;
 }
@@ -460,7 +470,7 @@ export function restore(raw, oldRaw) {
   return fresh();
 }
 // The player asked to begin again when the road through the field came into the story. Saves from before are put aside once.
-export const outdated = (raw) => { try { const s = JSON.parse(raw); return !!s && s.story !== 3; } catch { return false; } };
+export const outdated = (raw) => { try { const s = JSON.parse(raw); return !!s && !(s.story >= 3); } catch { return false; } };
 // Of some things one is enough.
 export const hasOne = (s, k) => !!ITEMS[k]?.one && (count({ ...s, zone: 0 }, k) > 0 || Object.values(s.gear).some((o) => o?.k === k));
 export const canMake = (s, k) => !hasOne(s, k) && !missing(s, (RECIPES[k] || BUILDS[k]).cost).length;

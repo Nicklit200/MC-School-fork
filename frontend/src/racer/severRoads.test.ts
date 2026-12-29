@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 // @ts-ignore: plain JS game module
-import { BITE, ROADS, RUN, fair, finishRun, isClear, left, progressOf, startRun, stepRun, total, trip } from '../../sever/roads.js'
+import { BITE, ROADS, RUN, fair, finishRun, firstLock, isClear, lockOf, opensWith, left, progressOf, startRun, stepRun, total, trip } from '../../sever/roads.js'
 
 type Input = { dir?: number; shoot?: string | null; armed?: number }
 const farm = ROADS.farm, sum = (l: number[]) => l.reduce((a, b) => a + b, 0)
@@ -245,6 +245,31 @@ describe('Sever road to the farm', () => {
     expect(trip(s, 1, 4)).toMatchObject({ road: farm, back: false, stop: 4 })
     clear(quarry, depot, farm, hospital, town)
     for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) expect(trip(s, a, b).road).toBeNull()
+  })
+
+  it('opens the places one after the other, each with a road that is free', () => {
+    const s = {}, { bor, quarry, hospital } = ROADS as any, open = () => [0, 1, 2, 3, 4, 5, 6].filter((i) => !lockOf(s, i))
+    const clear = (r: any) => Object.assign(s, { roads: { ...(s as any).roads, [r.id]: { dead: r.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) } } })
+    // In the beginning there is only the forest.
+    expect(open()).toEqual([0, 1])
+    expect([lockOf(s, 3), firstLock(s, 3), firstLock(s, 5), firstLock(s, 1)]).toEqual([bor, bor, bor, null])
+    // One zombie left on the road keeps everything closed.
+    clear(bor)
+    ;(s as any).roads.bor.dead.pop()
+    expect(open()).toEqual([0, 1])
+    clear(bor)
+    expect(open()).toEqual([0, 1, 2, 3])
+    expect([opensWith(bor), lockOf(s, 5), firstLock(s, 5)]).toEqual([[2, 3], hospital, quarry])
+    clear(quarry)
+    expect(open()).toEqual([0, 1, 2, 3, 4])
+    clear(farm)
+    expect(open()).toEqual([0, 1, 2, 3, 4, 6])
+    clear(hospital)
+    expect(open()).toEqual([0, 1, 2, 3, 4, 5, 6])
+    // Every place is opened by exactly one road, and no road waits for itself.
+    const all = Object.values(ROADS).filter((r: any) => r.by === 'foot') as any[]
+    expect(all.flatMap((r) => opensWith(r)).sort()).toEqual([2, 3, 4, 5, 6])
+    for (const r of all) { const seen = new Set(); for (let q = r; q?.after; q = (ROADS as any)[q.after]) { expect(seen.has(q.id)).toBe(false); seen.add(q.id) } }
   })
 
   it('survives a damaged save and does not know a road beyond the motorcycle', () => {

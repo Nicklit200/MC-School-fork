@@ -5,12 +5,16 @@ import { survivor, human, FACES, infected, beast, pose, item, dispose, textures 
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
 import { createPanel } from "./panel.js";
 import { glyph, MARKS } from "./icons.js";
-import { ROADS, RUN, trip } from "./roads.js";
+import { ROADS, RUN, firstLock, left, lockOf, opensWith, trip } from "./roads.js";
 import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
+import { MAIN, keyFor } from "./saves.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 
-const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
+const $ = (id) => document.getElementById(id), OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
+const guest = document.documentElement.classList.contains("guest");
+let KEY = MAIN;
+try { KEY = keyFor(guest, localStorage); } catch { /* Storage may be blocked. */ }
 const YAW = 0.62, COS = Math.cos(YAW), SIN = Math.sin(YAW);
 let storage = true, s, anew = false;
 // He asked to begin again: the game he had is kept beside the new one, and this happens only once.
@@ -19,11 +23,11 @@ try {
   if (outdated(raw)) {
     try { localStorage.setItem(BEFORE, raw); } catch { /* No room for a copy. */ }
     localStorage.removeItem(KEY);
-    localStorage.removeItem(OLD);
+    if (!guest) localStorage.removeItem(OLD);
     anew = true;
   }
 } catch { /* Storage may be blocked. */ }
-try { s = restore(localStorage.getItem(KEY), localStorage.getItem(OLD)); } catch { storage = false; s = fresh(); }
+try { s = restore(localStorage.getItem(KEY), guest ? null : localStorage.getItem(OLD)); } catch { storage = false; s = fresh(); }
 let wiped = false;
 export // The shelf that is open belongs to the save as well: the page may go away at any time.
 let shelf = null;
@@ -350,6 +354,11 @@ export const hands = () => {
   const g = s.gear.gun, it = ITEMS[g?.k], m = g?.m || 0, more = it ? sumOf(s.bag, it.ammo) : 0, q = it?.quiver;
   return { gun: g?.k || null, rounds: q ? Math.min(q, m + more) : m, mag: q || it?.mag || 0, more: q ? 0 : more, knife: !!s.gear.knife, balm: s.gear.quick, hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), spare: s.bag.find((o) => o && ITEMS[o.k].slot === "gun")?.k || null };
 };
+// The places a free road opens, in words.
+const opened = (road) => {
+  const list = opensWith(road).filter((i) => lockOf(s, i) === road).map((i) => ZONES[i].name);
+  return list.length ? " Открылось дальше: " + list.join(" и ") + "." : "";
+};
 // i: where he comes out, back: he starts at the far end.
 // trial: only a try with things that are lent, nothing of it is kept.
 async function runRoad(i, road, { back = false, trial = null } = {}) {
@@ -378,7 +387,7 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
     ammo: () => rounds, knife: trial ? trial.knife : has.knife,
     balm: cure ? { art: panel.art(cure.k), hp: cureOf(s, cure.k), left: () => cures } : null,
     ...(trial ? { retry: true } : { hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), rise: rank(s, "health") >= 10 && !s.risen, quick: buffed(s, "swift") ? 1.25 : 1 }),
-    names: { to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, advice: trial || back || has.gun ? "" : has.spare ? "Возьмите оружие в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик " + (i === 1 ? "у тропы." : "у ворот.") },
+    names: { to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link + opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Возьмите оружие в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик " + (i === 1 ? "у тропы." : "у ворот.") },
     onShot() { rounds--; if (trial) return; if (g.m > 0) g.m--; else take({ ...s, zone: 9 }, it.ammo, 1); note(s, "shot"); save(); },
     onHurt(hp, up) { if (trial) return; s.hp = Math.max(1, hp); if (up) s.risen = true; save(); },
     onLost() { if (!trial) { s.hp = Math.max(1, Math.round(maxHp(s) * 0.2)); save(); } },
@@ -1316,7 +1325,7 @@ const panel = createPanel({
   pause() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; job = way = null; if (placing) endPlacing(); },
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
-  reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
+  reset() { wiped = true; try { localStorage.removeItem(KEY); if (!guest) localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
   journey, hands, load() { const n = reload(s); if (n) { play("reload"); changed(); } return n; },
   // The road without a journey: for a quick look at it, with things that are lent.
   trial() {
@@ -1764,7 +1773,12 @@ function want(k, build) {
 }
 // Which of the two task lists the marker follows.
 const sideways = () => !!errand(s) && (s.track !== "main" || !!s.follow || !current(s));
+// A place that is still closed: the mark leads to the road that has to be cleared first.
 function goal() {
+  const g = target(), lock = g.zone ? firstLock(s, g.zone) : g.clear || null;
+  return lock ? { zone: s.zone === lock.to ? lock.from : lock.to, clear: lock } : g;
+}
+function target() {
   const task = sideways() ? errand(s) : current(s)?.tasks.find((t) => progress(s, t) < t.n);
   if (!task) return {};
   let [g, z] = task.goal.split(":");
@@ -1779,6 +1793,7 @@ function goal() {
     [g, z] = w.src.split(":");
   }
   if (g === "deer") z = 1;
+  if (g === "road") return { clear: ROADS[z] };
   if (g === "zone") return { zone: +z };
   if (task.key === "wave" && !s.wave) g = "radio";
   if (HOME.includes(g) || (g === "foe" && (task.key === "kill:home" || task.key === "wave"))) z = 0;
@@ -1862,6 +1877,7 @@ function hud() {
   if (e) html = '<div class="' + (side ? "off" : "") + '">' + (step || !side ? html : "") + '</div><div class="' + (side ? "" : "off") + '"><b>' + e.title + "</b><span><i></i>" + e.text + (e.n ? "<em>" + e.p + "/" + e.n + "</em>" : "") + "</span></div>";
   $("quest").classList.toggle("two", !!e && !!step);
   if (clock - doneAt < 3) html += '<span class="ok">' + glyph("check") + "Задание выполнено</span>";
+  if (aim.clear && !s.wave) html += '<span class="hint">' + "Дорога туда закрыта туманом. " + ZONES[aim.clear.to].name + ": в тумане осталось " + left(s, aim.clear).reduce((a, b) => a + b, 0) + "</span>";
   if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? "Перейдите зелёную границу: " : "Домой через зелёную границу: ") + ZONES[aim.zone].name + "</span>";
   if (s.wave) html += '<span class="hint">Волна ' + s.wave + " из 3, врагов: " + (foes.filter(isWave).length + reserve.length) + "</span>";
   set($("quest"), html);

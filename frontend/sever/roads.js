@@ -15,6 +15,7 @@ export const RUN = {
 export const BITE = { sprinter: 32, patient: 34, walker: 36, citizen: 36, farmer: 36, medic: 42, cop: 42, soldier: 48, heavy: 52 };
 // `at` counts from the near end. from: middle walks to the middle of the road, right and left cut the
 // hero off from that side, hunt comes for him from either side. A road back is the same road.
+// after: the road that has to be free before this one opens. In the beginning only the forest can be reached.
 export const ROADS = {
   // The first one of the game: over the field to the edge of the pines.
   bor: {
@@ -27,7 +28,7 @@ export const ROADS = {
     ],
   },
   farm: {
-    id: "farm", from: 0, to: 4, by: "foot", length: 150, link: "Ферма связана с домом.",
+    id: "farm", from: 0, to: 4, by: "foot", after: "quarry", length: 150, link: "Ферма связана с домом.",
     groups: [
       { id: "fence", name: "Изгородь", at: 35, n: 3, from: "middle", look: ["citizen", "farmer", "walker"] },
       { id: "hay", name: "Сено", at: 65, n: 3, from: "right", look: ["farmer", "farmer", "citizen"] },
@@ -36,7 +37,7 @@ export const ROADS = {
     ],
   },
   quarry: {
-    id: "quarry", from: 0, to: 2, by: "foot", length: 170, link: "Карьер связан с домом.",
+    id: "quarry", from: 0, to: 2, by: "foot", after: "bor", length: 170, link: "Карьер связан с домом.",
     groups: [
       { id: "rocks", name: "Валуны", at: 38, n: 3, from: "left", look: ["walker", "citizen", "walker"] },
       { id: "poles", name: "Столбы", at: 72, n: 3, from: "right", look: ["citizen", "walker", "farmer"] },
@@ -45,7 +46,7 @@ export const ROADS = {
     ],
   },
   depot: {
-    id: "depot", from: 1, to: 3, by: "foot", length: 180, link: "Депо связано с бором.",
+    id: "depot", from: 1, to: 3, by: "foot", after: "bor", length: 180, link: "Депо связано с бором.",
     groups: [
       { id: "timber", name: "Лесовоз", at: 40, n: 3, from: "right", look: ["walker", "farmer", "citizen"] },
       { id: "bar", name: "Шлагбаум", at: 77, n: 3, from: "left", look: ["cop", "walker", "citizen"] },
@@ -54,7 +55,7 @@ export const ROADS = {
     ],
   },
   hospital: {
-    id: "hospital", from: 0, to: 6, by: "foot", length: 190, link: "Больница связана с домом.",
+    id: "hospital", from: 0, to: 6, by: "foot", after: "farm", length: 190, link: "Больница связана с домом.",
     groups: [
       { id: "ambulance", name: "Скорая", at: 42, n: 3, from: "right", look: ["medic", "patient", "citizen"] },
       { id: "stop", name: "Остановка", at: 82, n: 4, from: "hunt", look: ["citizen", "patient", "citizen", "sprinter"] },
@@ -63,7 +64,7 @@ export const ROADS = {
     ],
   },
   town: {
-    id: "town", from: 6, to: 5, by: "foot", length: 200, link: "Городок связан с больницей.",
+    id: "town", from: 6, to: 5, by: "foot", after: "hospital", length: 200, link: "Городок связан с больницей.",
     groups: [
       { id: "crash", name: "Авария", at: 45, n: 4, from: "left", look: ["citizen", "sprinter", "citizen", "cop"] },
       { id: "board", name: "Щит", at: 87, n: 4, from: "hunt", look: ["citizen", "walker", "sprinter", "citizen"] },
@@ -114,6 +115,19 @@ export function progressOf(s, road) {
 export const left = (s, road) => { const p = progressOf(s, road); return road.groups.map((g) => p.queue[g.id].length); };
 export const total = (road) => road.groups.reduce((a, g) => a + g.n, 0);
 export const isClear = (s, road) => left(s, road).every((n) => !n);
+// The road that still keeps a place closed, or null. Home is always open.
+export function lockOf(s, place) {
+  const road = Object.values(ROADS).find((r) => r.by === "foot" && r.to === place), key = road?.after && ROADS[road.after];
+  return key && !isClear(s, key) ? key : null;
+}
+// The same for a place far out: the first road on the way there that he can do something about now.
+export function firstLock(s, place) {
+  let lock = lockOf(s, place);
+  while (lock && lockOf(s, lock.to)) lock = lockOf(s, lock.to);
+  return lock;
+}
+// What opens as soon as this road is free.
+export const opensWith = (road) => Object.values(ROADS).filter((r) => r.by === "foot" && r.after === road.id).map((r) => r.to);
 
 // How far from the middle a hunter comes out of the fog.
 const HUNT = 2.7;
