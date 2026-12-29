@@ -37,10 +37,14 @@ export function fresh() {
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("tape", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
     folk: {}, follow: null, prints: [], track: "main",
+    // The campfire in the yard, see campfire.js.
+    fire: { t: "fire", in: [null, null], out: [null, null, null], burnt: 0 },
     // What was broken open and emptied in the big places, and the doors opened on this trip.
     places: {}, open: {},
     // The campfire in the yard, see campfire.js.
     fire: { t: "fire", in: [null, null], out: [null, null, null], burnt: 0 },
+    // At home: where he put the things of the old house, which of its walls he mended, what is left of his own ones.
+    spots: {}, mended: [], ruins: [],
     count: {}, base: {}, step: 0, sound: { music: 0.7, sfx: 0.9 },
   };
 }
@@ -219,7 +223,8 @@ export const progress = (s, task) => {
   const road = task.key.startsWith("clear:") && ROADS[task.key.slice(6)];
   // How many of those on a road are gone.
   if (road) return total(road) - left(s, road).reduce((a, b) => a + b, 0);
-  return Math.min(task.n, (s.count[task.key] || 0) - (task.fresh ? s.base[task.key] || 0 : 0));
+  // A mended wall of the house is as strong as it gets.
+  return Math.min(task.n, (s.count[task.key] || 0) - (task.fresh ? s.base[task.key] || 0 : 0) + (task.key === "up" ? s.mended?.length || 0 : 0));
 };
 export const current = (s) => STEPS[s.step] || null;
 export function note(s, key, n = 1) {
@@ -409,6 +414,14 @@ function refit(s) {
   }
   return s;
 }
+// Whatever a save says about the yard, only what makes sense is used.
+function yard(s) {
+  const fine = (...v) => v.every(Number.isFinite), list = (v) => (Array.isArray(v) ? v : []);
+  s.spots = Object.fromEntries(Object.entries(s.spots || {}).filter(([, v]) => list(v).length === 3 && fine(...v) && Math.max(Math.abs(v[0]), Math.abs(v[1])) < 21));
+  s.mended = list(s.mended).filter((k) => typeof k === "string");
+  s.ruins = list(s.ruins).filter((q) => FORT.includes(q?.t) && fine(q.x, q.z, q.rot));
+  return s;
+}
 // Levels were cheaper once. A game from then keeps its level and how far it had come in it.
 function repace(s) {
   if (s.pace === 2) return s;
@@ -477,7 +490,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return refit(repace(retell({ ...base, story: 1, cleared: 0, pace: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })));
+      return refit(yard(repace(retell({ ...base, story: 1, cleared: 0, pace: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {

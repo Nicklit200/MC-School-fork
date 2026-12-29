@@ -1,4 +1,4 @@
-// What is seen of the campfire: how high it burns, the spit with its meat, finished pieces on a flat stone.
+// What is seen of the campfire besides its flames: the spit with the meat, and finished pieces on a flat stone.
 import * as T from "three";
 import { Kit, ball, box, cyl } from "./models.js";
 

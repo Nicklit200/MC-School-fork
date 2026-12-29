@@ -198,7 +198,7 @@ export const RECIPES = {
 };
 export const BUILDS = {
   floor: { name: "Настил", cost: { log: 2 }, note: "Пол для новой комнаты." },
-  wall: { name: "Стена", cost: { log: 3 }, note: "Задерживает заражённых. Подойдите к стене, чтобы улучшить или починить её." },
+  wall: { name: "Стена", cost: { log: 3 }, note: "Задерживает заражённых. Стену можно улучшить и починить, а сломанную собрать заново." },
   loop: { name: "Стена с бойницей", cost: { log: 2, plank: 2, nails: 2 }, note: "Через щель можно стрелять и бить копьём, а враг вас не достанет." },
   gate: { name: "Ворота", cost: { oakplank: 2, log: 2, nails: 2, bolts: 1 }, note: "Пропускают только вас. Через щель в створке тоже можно стрелять." },
   bench: { name: "Верстак", cost: { log: 6, stone: 4, nails: 4 }, hand: true, note: "Делается руками и ставится на базе. На нём создают печь, оружейный верстак, мачете и бронежилет.", once: true },
@@ -213,6 +213,10 @@ export const BUILDS = {
   bike: { name: "Велосипед с багажником", cost: { wheel: 2, ingot: 4, bolts: 4, tape: 1 }, note: "Едет с вами на вылазку и ждёт у границы. 15 ячеек багажника возвращаются домой вместе с вами.", cells: 15, once: true, at: "bench" },
   radio: { name: "Радиостанция", cost: { chip: 3, ingot: 4, bolts: 4, tape: 2 }, note: "Передайте координаты спасателям.", once: true, at: "bench" },
 };
+// What it takes to put a broken wall of the old house together again.
+export const MEND = { log: 4, nails: 2 };
+// What came with the house. He may put it elsewhere and turn it, but it cannot be taken apart.
+export const LOOSE = { chest: "Маленький ящик", fire: "Костёр", sofa: "Диван", stove: "Кухонная плита", cabinet: "Шкаф для одежды", table: "Стол", chair: "Стул", rug: "Ковёр", board: "Доска с планами", junk: "Куча хлама", tire: "Старые шины", barrel: "Бочка", stump: "Пенёк" };
 // Level two takes a rescued specialist, level three also a full blueprint.
 export const PRINTS = 3;
 export const LEVELS = {
@@ -221,7 +225,7 @@ export const LEVELS = {
     { who: "gunsmith", prints: PRINTS, cost: { steel: 8, plastic: 8, lead: 6, chip: 1 }, gives: ["minigun"] },
   ],
 };
-export const FOLK = { gunsmith: { name: "Семён", job: "оружейник", place: "депо" } };
+export const FOLK = { gunsmith: { name: "Семён", job: "оружейник", place: "депо", home: ["Палатка Семёна", "Дом Семёна"] } };
 // Stations that turn what lies inside into something else, one batch at a time.
 export const MACHINES = ["saw", "furnace"];
 export const isTree = (t) => t === "tree" || t === "birch" || t === "oak" || t === "maple";
@@ -318,7 +322,7 @@ export const CHAPTERS = [
     { tasks: [t("get:berry", 3, "Собрать ягоды", "bush")] },
     { tasks: [t("eat", 1, "Съесть ягоды", "bag", { fresh: true })] },
   ] },
-  { title: "Порядок дома", story: "За деревьями стоит брошенный дом. Стены ещё держатся.", steps: [
+  { title: "Порядок дома", story: "За деревьями стоит брошенный дом. Стены ещё держатся, но две из них сломаны.", steps: [
     { tasks: [t("house", 1, "Осмотреть дом", "house"), t("kill:home", 1, "Зачистить дом", "foe")] },
     { say: "Тут можно жить. Но сперва порядок.", tasks: [t("open:chest", 1, "Осмотреть ящик", "chest")] },
     { tasks: [t("get:stone", 3, "Собрать известняк", "pebble"), t("get:log", 3, "Собрать брёвна", "stick"), t("get:fiber", 4, "Собрать волокно", "grass")] },
@@ -334,7 +338,7 @@ export const CHAPTERS = [
     { say: "До бора через поле. Бежать и не останавливаться.", tasks: [t("zone:1", 1, "Пробежать поле до Соснового бора", "zone:1")] },
     { say: "Добежал. А это что за ящик?", tasks: [t("once:gate", 1, "Осмотреть ящик у тропы", "gift:1")] },
   ] },
-  { title: "Тихая охота", story: "Олени пугливы. Подкрадывайтесь пригнувшись.", steps: [
+  { title: "Тихая охота", story: "Олени пугливы. Подкрадывайтесь пригнувшись. Мясо потом жарят на костре у дома.", steps: [
     { say: "Пригнусь, чтобы не спугнуть.", tasks: [t("kill:deer", 2, "Добыть оленей", "deer")] },
     { say: "Сырым есть нельзя, скрутит. Дома брошу мясо и бревно в костёр.", tasks: [t("roast", 2, "Пожарить мясо на костре", "fire"), t("craft:pack", 1, "Сшить рюкзак", "craft:pack")] },
   ] },
@@ -363,7 +367,7 @@ export const CHAPTERS = [
     { say: "Ствол, затвор, пружина. Соберу как конструктор.", tasks: [t("craft:pistol", 1, "Собрать пистолет из частей", "craft:pistol"), t("craft:ammo", 6, "Снарядить патроны", "craft:ammo")] },
   ] },
   { title: "Крепость", story: "Орда уже близко. Стены решат всё.", steps: [
-    { say: "В дом ведут три прохода: дверь, пролом и коридор. Закрою их, и будет крепость.", tasks: [t("build:fort", 3, "Закрыть проходы стенами и воротами", "build:wall"), t("build:loop", 1, "Поставить стену с бойницей", "build:loop")] },
+    { say: "В дом ведут три прохода: дверь, пролом и коридор. Пролом заделаю, остальное закрою, и будет крепость.", tasks: [t("build:fort", 3, "Закрыть проходы в дом", "build:wall"), t("build:loop", 1, "Поставить стену с бойницей", "build:loop")] },
     { say: "Дерево долго не простоит.", tasks: [t("up", 3, "Укрепить стены кирпичом", "fort")] },
     { tasks: [t("build:siren", 1, "Построить сирену", "build:siren")] },
     { say: "Патроны, бинты, стены. Можно звать.", tasks: [t("horde", 1, "Отбить Орду", "siren")] },
