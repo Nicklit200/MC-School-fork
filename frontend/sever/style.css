@@ -238,8 +238,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .pin small { color: var(--teal); }
 .pin.on i { outline: 3px solid var(--teal); outline-offset: 3px; }
 .pin:after { content: ""; position: absolute; inset: -14px; }
-.risk0 { color: #47b4dd !important; } .risk1 { color: #5fcf62 !important; } .risk2 { color: #f0a93a !important; } .risk3 { color: #ee5540 !important; }
-.risk4, .risk5, .risk6 { color: #c3b0ff !important; }
+.risk0 { color: #47b4dd !important; } .risk1 { color: #5fcf62 !important; } .risk2, .risk4 { color: #f0a93a !important; } .risk3 { color: #ee5540 !important; }
+.risk5, .risk6 { color: #c79bff !important; }
 .view-map .plan { width: calc(var(--u) * 27); padding-top: calc(var(--u) * 4); }
 .narrow { width: calc(var(--u) * 46); justify-content: center; }
 .stack { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 0.8); }

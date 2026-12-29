@@ -1851,7 +1851,7 @@ function animate(dt) {
   // Under the ground there is no sky, only lamps and the torch of the hero.
   dark = big ? Math.max(0, Math.min(1, -camAt.y / 2)) : 0;
   sun.intensity = m.power * (1 - dark);
-  sky.intensity = m.fill * (1 - dark) + 0.75 * dark;
+  sky.intensity = m.fill * (1 - dark) + 0.95 * dark;
   scene.fog.color.setHex(m.fog).lerp(BLACK, dark);
   scene.fog.near = m.near + (13 - m.near) * dark;
   scene.fog.far = m.far + (27 - m.far) * dark;
@@ -1879,7 +1879,7 @@ function animate(dt) {
     ghost.scale.set(...(FORT.includes(placing.t) ? (placing.rot > 1 ? [0.35, 2] : [2, 0.35]) : placing.t === "floor" ? [2, 2] : [1.5, 1.2]), 1);
   }
   const fire = world.objects.find((o) => o.t === "fire");
-  fireLight.intensity = fire ? 26 + Math.sin(clock * 13) * 4 + Math.sin(clock * 7.3) * 4 : dark * 15;
+  fireLight.intensity = fire ? 26 + Math.sin(clock * 13) * 4 + Math.sin(clock * 7.3) * 4 : dark * 24;
   if (fire) fireLight.position.set(fire.x, 1.1, fire.z);
   else if (dark) fireLight.position.set(s.x + Math.sin(facing) * 0.7, floorY + 2, s.z + Math.cos(facing) * 0.7);
   flames.forEach((p, i) => {

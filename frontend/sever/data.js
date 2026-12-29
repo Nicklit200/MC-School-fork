@@ -257,9 +257,9 @@ export const ZONES = [
   { name: "Сосновый бор", risk: "Легко", info: "Сосны, берёзы, дубы и олени", at: [46, 33], marks: ["tree", "birch", "oak", "deer", "wolf", "zombie", "crate", "rock"] },
   { name: "Ржавый карьер", risk: "Средне", info: "Железо, медь, уголь, свинец, сера и громилы", at: [66, 63], marks: ["ore", "copper", "coal", "lead", "sulfur", "rock", "zombie", "wolf", "crate", "tree"] },
   { name: "Грузовое депо", risk: "Опасно", info: "Платы для рации и Смотритель", at: [82, 27], marks: ["crate", "zombie", "friend", "tree"] },
-  { name: "Тихая ферма", risk: "Средне", info: "Кукуруза, яблоки и мёд, сарай с деталями и погреб с припасами", at: [21, 24], marks: ["zombie", "wolf", "locked", "stairs", "tree", "birch", "oak", "rock"] },
-  { name: "Пустой городок", risk: "Смертельно", info: "Толпы сильных зомби, магазины, квартиры и подвалы. Без брони и оружия здесь не выжить, лом и пила откроют лучшие места", at: [84, 84], marks: ["zombie", "locked", "stairs", "crate", "tree", "birch"] },
-  { name: "Старая больница", risk: "Смертельно", info: "Палаты на двух этажах, карантин военных и морг. Лекарства, броня и тот, с кого всё началось", at: [46, 88], marks: ["zombie", "locked", "stairs", "crate", "tree", "rock"] },
+  { name: "Тихая ферма", risk: "Средне", info: "Кукуруза, яблоки, мёд, детали и погреб с припасами", at: [21, 24], marks: ["zombie", "wolf", "locked", "stairs", "tree", "birch", "oak", "rock"] },
+  { name: "Пустой городок", risk: "Смертельно", info: "Толпы сильных зомби. Без брони не выжить, а лом и пила открывают лучшие места", at: [84, 84], marks: ["zombie", "locked", "stairs", "crate", "tree", "birch"] },
+  { name: "Старая больница", risk: "Смертельно", info: "Лекарства, броня военных и тот, с кого всё началось", at: [46, 88], marks: ["zombie", "locked", "stairs", "crate", "tree", "rock"] },
 ];
 
 export const LOOT = {

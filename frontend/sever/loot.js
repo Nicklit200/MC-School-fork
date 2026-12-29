@@ -20,7 +20,7 @@ export const POOLS = {
   // Drinks behind glass, frozen food, preserves.
   drinks: { shelf: true, items: [["water", 1, 3, 5], ["soda", 1, 3, 6]] },
   frozen: { shelf: true, items: [["meat", 1, 2, 2], ["stew", 1, 2, 3], ["berry", 1, 4, 3]] },
-  preserves: { shelf: true, items: [["jam", 1, 3, 6], ["can", 1, 3, 4], ["stew", 1, 2, 3], ["honey", 1, 2, 1], ["apple", 2, 5, 2]] },
+  preserves: { shelf: true, items: [["jam", 1, 3, 4], ["can", 1, 3, 4], ["stew", 1, 2, 4], ["honey", 1, 2, 1], ["apple", 2, 5, 2]] },
   store: { shelf: true, items: [["can", 1, 3, 5], ["stew", 1, 2, 5], ["water", 1, 3, 4], ["crackers", 2, 5, 4], ["choco", 1, 3, 2], ["soda", 1, 3, 3], ["jam", 1, 2, 3]] },
   medicine: { shelf: true, items: [["bandage", 1, 2, 6], ["med", 1, 1, 2], ["cloth", 1, 3, 2], ["kit", 1, 1, 0.6, 1]] },
   parts: { shelf: true, items: TOOLS },
