@@ -89,7 +89,7 @@ describe('Sever yard', () => {
     expect(spots(now.world)).toEqual({ ...from, ...to })
     // The box still holds what was in it, and it is found where it stands now.
     const chest = find(now.world, 'chest')
-    expect([chest.store, now.s.chest.filter(Boolean).length]).toEqual(['chest', 7])
+    expect([chest.store, now.s.chest.filter(Boolean).length]).toEqual(['chest', inv.fresh().chest.filter(Boolean).length])
     expect([now.world.blocked(-2, 9, 0.1), now.world.blocked(3.8, -6.2, 0.1)]).toEqual([true, false])
     // Everything can be turned where it stands, and nothing of the house can be left without a name.
     for (const o of now.world.objects.filter((v: any) => v.spot)) expect(yard.titleOf(o), o.spot).toBeTruthy()

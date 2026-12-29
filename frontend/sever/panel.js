@@ -31,7 +31,7 @@ export function createPanel(g) {
   // Every item says where it comes from and what it is good for.
   const uses = (k) => [...Object.entries(RECIPES).filter(([, r]) => r.cost[k]).map(([i]) => ITEMS[i].name), ...Object.values(BUILDS).filter((b) => b.cost[k]).map((b) => b.name), ...(GRADES.some((v) => v.cost?.[k]) ? ["улучшение стен"] : [])];
   const PLACE = { bench: "верстак", saw: "столярный стол", furnace: "печь", gunbench: "оружейный верстак" };
-  const source = (k) => (RECIPES[k] ? (RECIPES[k].at === "stove" ? "готовят на плите в доме" : RECIPES[k].at ? "делает " + PLACE[RECIPES[k].at] : "крафт") + (FROM[k] ? ", " + FROM[k] : "") : FROM[k]);
+  const source = (k) => (RECIPES[k] ? (RECIPES[k].at === "stove" ? "готовят на плите в доме" : RECIPES[k].at ? PLACE[RECIPES[k].at] : "крафт") + (FROM[k] ? ", " + FROM[k] : "") : FROM[k]);
   function about(k, crafting) {
     const from = !crafting && source(k), to = uses(k), gain = !crafting && BUFFS[ITEMS[k].buff];
     return ITEMS[k].note + (gain ? "<br><b>" + gain.name + ", " + ITEMS[k].long / 60 + " минут:</b> " + gain.note + "." : "") + (from ? "<br><b>Где взять:</b> " + from + "." : "") + (to.length ? "<br><b>Для чего:</b> " + to.slice(0, 5).join(", ") + (to.length > 5 ? " и другое" : "") + "." : "");
@@ -85,7 +85,8 @@ export function createPanel(g) {
     const cards = (next ? '<button data-op="recipe:up" class="card up' + (recipe === "up" ? " on" : "") + (canRaise(s, bench) ? " ready" : "") + '">' + art(tab) + "<span>Улучшить до " + (levelOf(s, tab) + 1) + " уровня</span></button>" : "") +
       Object.entries(all).map(([k, v]) => '<button data-op="recipe:' + k + '" class="card' + (k === recipe ? " on" : "") + (!missing(s, v.cost).length && staffed(s, v) && !hasOne(s, k) ? " ready" : "") + '">' + art(k) + "<span>" + (BUILDS[k] || ITEMS[k]).name + "</span>" + (!staffed(s, v) ? "<u>" + glyph("lock") + (v.lvl > 1 ? "<b>" + v.lvl + "</b>" : "") + "</u>" : "") + "</button>").join("");
     const shelf = '<section class="recipes"><header>' + glyph({ gunbench: "gun", build: "wall", stove: "fire", furnace: "fire" }[tab] || "craft") + "<h2>" + { items: "Сделать руками", bench: "Верстак", gunbench: "Оружейный верстак", build: "Стройка", stove: "Кухонная плита", saw: "Столярный стол", furnace: "Плавильная печь" }[tab] + "</h2>" + (bench ? "<span>Уровень " + levelOf(s, tab) + "</span>" : "") + '</header><div class="list">' + cards + "</div>" + (tab === "build" ? "<footer>" + btn("arrange", glyph("move") + "Переставить вещи", "teal wide", !!(s.zone || s.wave)) + "</footer>" : "") + "</section>";
-    const mats = (cost, x = 1) => '<div class="mats">' + Object.entries(cost).map(([k, one]) => { const n = one * x; const have = count(s, k), low = have < n; return '<div class="' + (low ? "short" : "") + '">' + art(k) + "<span>" + ITEMS[k].name + (low && source(k) ? "<small>" + source(k) + "</small>" : "") + "</span><b>" + have + " / " + n + "</b></div>"; }).join("") + "</div>";
+    // What is missing comes first, so that he sees at once why the button does nothing.
+    const mats = (cost, x = 1) => '<div class="mats">' + Object.entries(cost).map(([k, one]) => [k, one * x]).sort(([a, n], [b, m]) => (count(s, a) >= n) - (count(s, b) >= m)).map(([k, n]) => { const have = count(s, k), low = have < n; return '<div class="' + (low ? "short" : "") + '">' + art(k) + "<span>" + ITEMS[k].name + (low && source(k) ? "<small>" + source(k) + "</small>" : "") + "</span><b>" + have + " / " + n + "</b></div>"; }).join("") + "</div>";
     if (recipe === "up") {
       const who = FOLK[next.who], home = !!s.folk[next.who], need = (ok, text) => '<li class="' + (ok ? "ok" : "") + '">' + glyph(ok ? "check" : "lock") + text + "</li>";
       return shelf + '<section class="plan"><h1>Уровень ' + (levelOf(s, tab) + 1) + "</h1><p>Откроется: " + next.gives.map((k) => ITEMS[k].name.toLowerCase()).join(", ") + '.</p><ul class="needs">' + need(home, home ? who.name + ", " + who.job + ", живёт у вас" : "Нужен " + who.job + ": спасите его в месте «Грузовое депо»") +
@@ -214,19 +215,20 @@ export function createPanel(g) {
     const row = (k, label, icon, n) => '<div class="pickrow"><span>' + label + "</span>" + btn("look:" + k + ":-1:" + n, glyph("prev")) + "<b>" + glyph(icon) + "</b>" + btn("look:" + k + ":1:" + n, glyph("next")) + "</div>";
     return '<section class="creator"><div class="sex">' + btn("sex:0", "Мужчина", look.sex ? "" : "on") + btn("sex:1", "Женщина", look.sex ? "on" : "") + '</div><div class="side">' + row("skin", "Цвет кожи", "hand", LOOKS.skin.length) + row("tone", "Цвет волос", "brush", LOOKS.tone.length) + '</div><div class="figure"></div><div class="side">' + row("hair", "Причёска", "hair", LOOKS.hair.length) + (look.sex ? "" : row("beard", "Борода", "beard", LOOKS.beard.length)) + '</div><div class="sign"><input id="nick" maxlength="14" aria-label="Имя героя" value="' + cap(look.name) + '" />' + btn("accept", "Принять", "gold") + "</div></section>";
   }
-  HELP.unshift(["Кувырок", "Быстро нажмите «Пригнуться» два раза (X или Ctrl): герой катится туда, куда тянет джойстик, и удар проходит мимо. Когда враг замахивается, вокруг него растёт красный круг. Успейте, пока он не заполнился. Кувырок стоит немного воды и еды: сейчас " + rollCost(s).water + " и " + rollCost(s).food + ". Без сил не получится, поэтому ешьте и пейте"], ["Костёр", "Подойдите и нажмите кнопку с огнём. Кладите сырое мясо и любое бревно, одного хватает на три куска. Мясо жарится само, даже без вас, и не сгорает. Жареное сытно и лечит, от сырого плохо"]);
+  HELP.unshift(["Кувырок", "Быстро нажмите «Пригнуться» два раза (X или Ctrl): герой катится туда, куда тянет джойстик, и удар проходит мимо. Когда враг замахивается, вокруг него растёт красный круг. Успейте, пока он не заполнился. Кувырок стоит немного воды и еды: сейчас %WATER и %FOOD. Без сил не получится, поэтому ешьте и пейте"], ["Костёр", "Подойдите и нажмите кнопку с огнём. Кладите сырое мясо и любое бревно, одного хватает на три куска. Мясо жарится само, даже без вас, и не сгорает. Жареное сытно и лечит, от сырого плохо"]);
   function dialog() {
     const d = store;
     return '<section class="plan narrow dialog"><h1>' + d.title + "</h1><p>" + d.text + '</p><div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";
   }
-  const VIEWS = { packing: () => inventory() + packing(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, stock: () => inventory() + stock(), fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b + "</dd>").join("") + "</dl></section>" };
+  const VIEWS = { packing: () => inventory() + packing(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, stock: () => inventory() + stock(), fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", rollCost(s).water).replace("%FOOD", rollCost(s).food) + "</dd>").join("") + "</dl></section>" };
   function render() {
     const scroll = root.querySelector(".list,.bin")?.scrollTop;
     const lockedOpen = mode === "look" || mode === "dialog";
     root.className = "view-" + mode;
     root.innerHTML = '<div class="window">' + VIEWS[mode]() + "</div>" + (lockedOpen ? "" : '<button id="close" data-op="close">' + glyph("close") + "<span>Закрыть</span></button>");
-    const list = root.querySelector(".list,.bin");
+    const list = root.querySelector(".list,.bin"), mats = root.querySelector(".plan .mats");
     if (list && scroll) list.scrollTop = scroll;
+    if (mats) (mats.onscroll = () => mats.classList.toggle("below", mats.scrollHeight - mats.clientHeight - mats.scrollTop > 6))();
     const figure = root.querySelector(".figure");
     if (figure) g.figure(figure, mode === "look" ? look : null);
   }

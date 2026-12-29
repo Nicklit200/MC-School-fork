@@ -151,7 +151,7 @@ export function startRun(s, road, back = false, seed = 1, { knife = false, hp = 
     const flip = back ? -1 : 1, side = from === "right" ? flip : from === "left" ? -flip : rand() < 0.5 ? -1 : 1;
     foes.push({ id, group: g.id, from, side, z: back ? road.length - g.at : g.at, x: side * (from === "middle" ? 1.7 : from === "hunt" ? HUNT : 4.5), aim: from === "middle" ? 0 : null, state: "hidden", hit: false, look: g.look?.[(+id.slice(g.id.length) || 1) - 1] || "walker" });
   }
-  return { id: "run" + seed, road: road.id, back, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, t: 0, wait: 0, shots: 0, aim, rate: Math.max(RUN.rate, rate), calm, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: knife ? 1 : 0, held: null, foes, killed: [], state: "run" };
+  return { id: "run" + seed, road: road.id, back, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, t: 0, wait: 0, shots: 0, aim, rate: rate || RUN.rate, calm, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: knife ? 1 : 0, held: null, foes, killed: [], state: "run" };
 }
 
 // Is there always a gap wide enough that he can still reach? Tells whether a meeting is fair.

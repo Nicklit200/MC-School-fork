@@ -275,7 +275,7 @@ export function createWorld(scene, s, arrive) {
     patches.push([0, 14, 3], [-8, -6, 3]);
     add("sign", 2.2, 17.4, -0.4);
     // Where he comes out of the fog for the first time. Whoever found the pistol at the farm finds nothing more.
-    if (s.count["once:gate"]) s.gift.forEach((o, i) => { if (o?.k === "pistol") s.gift[i] = null; });
+    if (s.count["once:gate"] && !s.count["open:gift"]) s.gift.forEach((o, i) => { if (o?.k === "pistol") s.gift[i] = null; });
     add("gift", -2.1, 16.2, 0.45, { store: "gift", name: "Ящик у тропы" });
     for (const [x, z] of [[-9, -7], [10, 3], [2, -14], [-14, 9]]) node("crate", x, z, rand());
     add("ruin", -8, -9.6, 0); add("stump", 3, 8); add("stump", -4, 4);
@@ -414,7 +414,8 @@ export function createWorld(scene, s, arrive) {
       for (let dz = -1; dz < 2; dz++) for (let dx = -1; dx < 2; dx++) {
         const nx = x + dx, nz = z + dz, n = nz * N + nx;
         if ((!dx && !dz) || nx < 0 || nz < 0 || nx >= N || nz >= N || (grid[n] && n !== end)) continue;
-        if (dx && dz && (grid[z * N + nx] || grid[nz * N + x])) continue;
+        // Whoever stands squeezed against a stone may leave his own cell between two corners, or he would never get away.
+        if (dx && dz && !(top === start && grid[start]) && (grid[z * N + nx] || grid[nz * N + x])) continue;
         const cost = g[top] + (dx && dz ? 1.414 : 1);
         if (cost >= g[n]) continue;
         g[n] = cost;

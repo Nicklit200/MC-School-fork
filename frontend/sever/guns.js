@@ -13,7 +13,8 @@ export const within = (v) => Math.max(LEAST, Math.min(MOST, Math.round(v)));
 export const slope = (k, part) => 8 - (8 + (ITEMS[k].fade ?? 14)) * Math.max(0, Math.min(1, (part - 0.2) / 0.8));
 export const sureOf = (s, k, part = null, moves = false, crouched = false) => within(ITEMS[k].aim + bonus(s, "shoot") + (part === null ? 0 : slope(k, part)) + (moves ? -8 : 0) + (crouched ? 8 : 0));
 // A trained shooter fires faster, and after a pause his first shot always hits.
-export const rateOf = (s, k) => ITEMS[k].rate * (rank(s, "shoot") >= 5 ? 0.8 : 1);
+// least: nobody aims quicker than that while he runs. The skill counts on top of it.
+export const rateOf = (s, k, least = 0) => Math.max(least, ITEMS[k].rate) * (rank(s, "shoot") >= 5 ? 0.8 : 1);
 export const PAUSE = 4;
 export const calm = (s, pause) => rank(s, "shoot") >= 10 && pause >= PAUSE;
 // A gun that he makes himself: a smith gets more shots out of it.
