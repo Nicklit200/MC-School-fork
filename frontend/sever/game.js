@@ -320,12 +320,12 @@ const sharp = () => Math.max(innerWidth, innerHeight) * devicePixelRatio > 1500;
 let away = false, renewed = false;
 // The files of a place may be gone after a release, and some phones never ask again for a file that
 // failed once. If the site answers, a new page helps.
-async function renew(i) {
+async function renew(i, trial = null) {
   if (renewed) return false;
   try {
     if (!(await fetch(location.href, { cache: "no-store" })).ok) return false;
     save();
-    sessionStorage.setItem("sever.go", i);
+    sessionStorage.setItem("sever.go", JSON.stringify([i, trial]));
   } catch { return false; }
   location.reload();
   return true;
@@ -334,9 +334,10 @@ async function renew(i) {
 let runner = null;
 // What the hero has with him for the road: his gun, the rounds in it and in the backpack, a knife.
 // `spare`: a gun that he has not put on. For trying the road he can borrow rounds, they are only for this run.
+let loan = 0;
 export const pocket = () => {
   const g = s.gear.gun, on = { ...s, zone: 9 }, own = g ? (g.m || 0) + count(on, ITEMS[g.k].ammo) : 0;
-  return { gun: g?.k || null, own, rounds: g && s.lent ? Math.max(own, RUN.refill) : own, knife: count(on, "knife") > 0, spare: s.bag.some((o) => o && ITEMS[o.k].slot === "gun") };
+  return { gun: g?.k || null, own, rounds: g ? own + Math.max(0, Math.min(loan, RUN.refill - own)) : 0, knife: count(on, "knife") > 0, spare: s.bag.some((o) => o && ITEMS[o.k].slot === "gun") };
 };
 // trial: only a try with things that are lent, nothing of it is kept.
 async function runRoad(i, road, trial = null) {
@@ -346,12 +347,13 @@ async function runRoad(i, road, trial = null) {
   veil.className = "on";
   play("open");
   try { await Promise.all([Promise.race([loadArt(sharp()), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 60000))]), new Promise((go) => setTimeout(go, 420))]); } catch {
-    if (!trial && (await renew(i))) return;
+    if (await renew(i, trial)) return;
     veil.className = "";
     away = paused = false;
     return fail("Нет связи. Попробуйте ещё раз");
   }
-  const back = !trial && s.zone === road.to, g = s.gear.gun, it = ITEMS[trial ? trial.gun : g?.k], has = pocket(), lent = trial ? { ...trial } : { rounds: has.rounds - has.own }, bag = { ...s, zone: 9 };
+  const back = !trial && s.zone === road.to, g = s.gear.gun, it = ITEMS[trial ? trial.gun : g?.k], has = pocket(), lent = trial && { ...trial }, bag = { ...s, zone: 9 };
+  if (!trial) loan = has.rounds - has.own;
   // Both pictures at once are too much for a phone: the place he leaves is put away.
   world.clear();
   $("tip").textContent = "";
@@ -361,13 +363,12 @@ async function runRoad(i, road, trial = null) {
     // The arrival is written down together with the finish: the page may be gone before he taps on.
     keep: () => { if (!trial) { s.due = i; save(); } return !!trial || storage; },
     gun: trial ? trial.gun : g?.k || null, sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet,
-    ammo: () => lent.rounds + (!trial && g ? (g.m || 0) + count(bag, it.ammo) : 0), knife: trial ? trial.knife : has.knife,
-    names: { to: back ? (i ? "До конца дороги" : "До дома") : "До фермы", here: trial ? "Проба окончена" : back ? "Туман позади" : "Вы на ферме", link: "Ферма связана с домом.", advice: trial || back || has.gun ? "" : has.spare ? "Наденьте оружие: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик у ворот." },
-    onShot() { if (lent.rounds > 0) return void lent.rounds--; if (g.m > 0) g.m--; else take(bag, it.ammo, 1); note(s, "shot"); save(); },
+    ammo: () => (trial ? lent.rounds : g ? loan + (g.m || 0) + count(bag, it.ammo) : 0), knife: trial ? trial.knife : has.knife,
+    names: { to: back ? "До дома" : "До фермы", here: trial ? "Проба окончена" : back ? "Туман позади" : "Вы на ферме", link: "Ферма связана с домом.", advice: trial || back || has.gun ? "" : has.spare ? "Наденьте оружие: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик у ворот." },
+    onShot() { if (trial) return void lent.rounds--; if (loan > 0) loan--; else if (g.m > 0) g.m--; else take(bag, it.ammo, 1); note(s, "shot"); save(); },
     onStab() { if (!trial) { take(bag, "knife", 1); save(); } },
     onEnd(done, how) {
       runner = null;
-      if (!trial) delete s.lent;
       // Once more: dark at once, the place behind is put away.
       if (how === "again") { veil.style.transition = "none"; veil.className = "on"; void veil.offsetWidth; veil.style.transition = ""; }
       document.body.classList.remove("running");
@@ -1275,7 +1276,7 @@ const panel = createPanel({
     panel.open("dialog", { title: "Проба забега", text: "150 метров сквозь туман. Ничего не сохраняется, вещи дают на время.", actions: [["Без оружия", go({ gun: null, rounds: 0, knife: false })], ["Пистолет и 6 патронов", go({ gun: "pistol", rounds: 6, knife: false })], ["Только нож", go({ gun: null, rounds: 0, knife: true })], ["Отмена"]] });
   },
   // For trying the road: rounds up to what one run needs. They are lent, nothing piles up.
-  refill() { if (s.gear.gun && pocket().rounds < RUN.refill) { s.lent = true; changed(); } },
+  refill() { const p = pocket(); if (p.gun && p.rounds < RUN.refill) { loan = RUN.refill - p.own; changed(); } },
   async fullscreen() {
     try {
       if (document.fullscreenElement) return await document.exitFullscreen();
@@ -2123,7 +2124,7 @@ export const ready = textures.then(async () => {
   if (!s.look) panel.open("look");
   else if (current(s)?.say) speak(current(s).say);
   document.body.classList.add("ready");
-  try { const go = sessionStorage.getItem("sever.go"); sessionStorage.removeItem("sever.go"); if (go !== null) { renewed = true; travel(+go); } } catch { /* A private window without storage. */ }
+  try { const go = sessionStorage.getItem("sever.go"); sessionStorage.removeItem("sever.go"); if (go !== null) { const [i, trial] = [].concat(JSON.parse(go)); renewed = true; if (trial) runRoad(i, ROADS.farm, trial); else travel(i); } } catch { /* A private window without storage. */ }
   last = performance.now();
   requestAnimationFrame(loop);
 });
