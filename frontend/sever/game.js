@@ -437,7 +437,9 @@ function arrive(i) {
   s.trips++;
   s.dead = [];
   // Enemies are back on every trip. What he cut and picked is not: half of it by luck, the rest takes its time.
-  if (i) for (const [k, at] of Object.entries(s.taken)) if (k.startsWith(i + ":") && (s.time - at > REGROW || Math.random() < 0.5)) delete s.taken[k];
+  // The luck of a tree is settled when it falls, so going in and out again does not help.
+  const lucky = (k, at) => Math.sin(at * 999 + k.slice(2) * 77) > 0;
+  if (i) for (const [k, at] of Object.entries(s.taken)) if (k.startsWith(i + ":") && (s.time - at > REGROW || lucky(k, at))) delete s.taken[k];
   load(true);
   [s.x, s.z] = i ? world.start : [4.6, 4.4];
   if (mate && !i) settle();
@@ -1771,7 +1773,13 @@ function goal() {
   if (["foe", "deer", "boss"].includes(g)) return { at: pickOf(foes.filter((f) => (g === "foe" ? !f.spec.animal : f.kind === g))) };
   if (g === "fire" && !count(s, "meat")) return s.zone === 1 ? { at: pickOf(foes.filter((f) => f.kind === "deer")) } : { zone: 1 };
   const at = pickOf(world.objects.filter((o) => o.t === g));
-  return at || !world.place ? { at } : { zone: 0 };
+  if (at) return { at };
+  if (world.place) return { zone: 0 };
+  // Everything of this kind is gone here: a smaller source will do, and if there is none, another place.
+  const base = (v) => v.split(":")[0], kin = Object.values(SOURCE).find((l) => l.some((v) => base(v) === g));
+  if (!kin) return { at };
+  const other = pickOf(world.objects.filter((o) => kin.some((v) => base(v) === o.t)));
+  return other ? { at: other } : { zone: s.zone ? 0 : 1 };
 }
 const goalZone = () => goal().zone;
 
@@ -1966,6 +1974,7 @@ function update(dt) {
   regen += dt * (combat > 0 ? 0 : warm ? 3 : s.food > 40 && s.water > 40 ? 0.45 : 0);
   if (regen > 1) { regen = 0; if (s.hp < maxHp(s)) s.hp = Math.min(maxHp(s), s.hp + 1); }
   if (!s.count.house && !s.zone && world.inHouse(s.x, s.z)) event("house");
+  if (!s.zone && Math.floor(clock / 5) !== Math.floor((clock - dt) / 5)) world.sprout();
   if (world.place) {
     // The map for the crowd is drawn a little in every frame, faster while somebody hunts.
     if ((tideAt -= dt) < 0 && !hunt) { tideAt = 0.4; hunt = world.chase({ x: s.x, z: s.z, l: s.l || 0 }); tide ||= hunt.maps; }
