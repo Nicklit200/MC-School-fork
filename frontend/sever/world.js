@@ -1,8 +1,8 @@
 // Lays out each place: ground, scenery, resources and who waits there.
 import * as T from "three";
-import { LOOT, NODES, FORT, BUILDS } from "./data.js";
+import { LOOT, NODES, FORT, BUILDS, isTree } from "./data.js";
 import { put } from "./inventory.js";
-import { M, soil, crackTex, tileTex, tree, scenery, houseWall, floorPiece, rand, reseed, leafFade, barkFade } from "./models.js";
+import { M, soil, crackTex, tileTex, tree, scenery, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
 
 export const EDGE = 21.5;
 export const SIZE = 24;
@@ -13,7 +13,7 @@ export const MOODS = [
   { sun: 0xffc08a, power: 4.2, dir: [-12, 11, 2], sky: 0xcfc6d6, earth: 0x82705f, fill: 2.3, fog: 0x33271f, near: 20, far: 40, grass: 0xbfab90, stone: 0xb8a698, crack: 0.78 },
   { sun: 0xa9c4ff, power: 2.5, dir: [-8, 14, 7], sky: 0x93abd8, earth: 0x4a545e, fill: 2.3, fog: 0x10191f, near: 19, far: 37, grass: 0x809a92, stone: 0x8b9298, crack: 0.92 },
 ];
-const RADIUS = { tree: 0.36, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15 };
+const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, saw: 0.7, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15 };
 const BOXES = { sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1] };
 
 export function lootFor(table) {
@@ -26,6 +26,7 @@ export function lootFor(table) {
   return list;
 }
 
+const fades = [[M.atlas, barkFade], [M.leaf, leafFade], [M.broad, broadFade]];
 export function createWorld(scene, s) {
   const zone = s.zone, mood = MOODS[zone], root = new T.Group(), objects = [], walls = [], spawns = [], lights = [], spots = [];
   scene.add(root);
@@ -33,7 +34,7 @@ export function createWorld(scene, s) {
   const plan = [];
   const free = (x, z, d) => !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.r || 0) + (o.hw ? Math.max(o.hw, o.hd) : 0)) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
   function add(t, x, z, rot = 0, extra = {}) {
-    const g = t === "tree" ? tree(Math.floor(rand() * 4)) : scenery(t, extra.built?.grade), size = t === "tree" ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal"].includes(t) ? 0.9 + rand() * 0.3 : 1;
+    const g = isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.built?.grade), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal"].includes(t) ? 0.9 + rand() * 0.3 : 1;
     g.scale.setScalar(size);
     g.rotation.y = rot;
     g.position.set(x, 0, z);
@@ -56,6 +57,9 @@ export function createWorld(scene, s) {
     const at = s.taken[id];
     if (at !== undefined && (zone || s.time - at < 420)) return;
     if (!zone && s.built.some((b) => Math.hypot(b.x - x, b.z - z) < 1.5)) return;
+    // Some of the pines are birches and, in the forest, oaks. Places and ids stay as they were.
+    const dice = (i * 37 + 11) % 20;
+    if (t === "tree" && zone < 2) t = dice < 5 ? "birch" : zone && dice < 9 ? "oak" : t;
     reseed(1000 + i * 77);
     add(t, x, z, rot, { id, node: NODES[t], loot: t === "crate" ? lootFor(zone > 1 ? LOOT.army : LOOT.crate) : t === "cache" ? lootFor({ chip: [1, 1, 1], bolts: [1, 3, 0.8], tape: [1, 2, 0.6], bandage: [1, 2, 0.6] }) : null });
   }
@@ -359,7 +363,9 @@ export function createWorld(scene, s) {
     fade(o, on) {
       if (o.faded === on) return;
       o.faded = on;
-      o.g.traverse((m) => { if (m.isMesh && (m.material === M.atlas || m.material === barkFade)) m.material = on ? barkFade : M.atlas; if (m.isMesh && (m.material === M.leaf || m.material === leafFade)) { m.material = on ? leafFade : M.leaf; m.castShadow = true; } });
+      o.g.traverse((m) => {
+        for (const [solid, clear] of fades) if (m.isMesh && (m.material === solid || m.material === clear)) { m.material = on ? clear : solid; if (solid !== M.atlas) m.castShadow = true; }
+      });
     },
     clear() {
       scene.remove(root);

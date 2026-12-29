@@ -79,18 +79,51 @@ describe('Sever inventory', () => {
     for (const b of Object.values(BUILDS) as { cost: object }[]) for (const k of Object.keys(b.cost)) expect(have.has(k), k).toBe(true)
   })
 
-  it('melts batches one after another and hands them over once', () => {
-    const s = inv.fresh()
-    expect(inv.smelt(s, 'ingot')).toBe(false)
-    s.built.push({ t: 'furnace', line: [] })
+  it('works batch by batch and keeps finished things inside', () => {
+    const s = inv.fresh(), b = { t: 'furnace', ...inv.machine() }
+    s.built.push(b)
     inv.give(s, 'iron', 4)
     inv.give(s, 'log', 2)
-    expect([inv.smelt(s, 'ingot'), inv.smelt(s, 'ingot'), inv.smelt(s, 'ingot')]).toEqual([true, true, false])
-    expect(inv.heat(s, 7.9)).toBe(false)
-    expect(inv.heat(s, 0.2)).toBe(true)
-    expect(inv.unload(s)).toEqual({ ingot: 1 })
-    expect(inv.unload(s)).toEqual({})
-    expect(s.built[0].line).toHaveLength(1)
+    expect(inv.choose(s, b, 'ingot')).toBe(true)
+    expect([inv.fill(s, b), inv.fill(s, b), inv.count(s, 'iron')]).toEqual([2, 0, 0])
+    expect(inv.heat(s, 7.9)).toEqual([])
+    expect(inv.secondsOf(s, b)).toBe(1)
+    expect(inv.heat(s, 0.2)[0]).toMatchObject({ k: 'ingot', n: 1 })
+    // The casting waits in the furnace, the bag does not have it yet.
+    expect([b.out[0], inv.count(s, 'ingot'), inv.loaded(b)]).toEqual([{ k: 'ingot', n: 1 }, 0, 1])
+    // Taking the raw things out stops the work.
+    expect(inv.pour(b.in, 2, s.bag, 10)).toBe(true)
+    expect([inv.running(b), inv.heat(s, 99), inv.count(s, 'iron')]).toEqual([false, [], 2])
+  })
+
+  it('cuts the board that belongs to the log', () => {
+    const s = inv.fresh(), b = { t: 'saw', ...inv.machine() }
+    s.built.push(b)
+    for (const [log, n, board] of [['log', 1, 'plank'], ['birchlog', 1, 'birchplank'], ['oaklog', 2, 'oakplank']] as const) {
+      s.bag[0] = { k: log, n }
+      expect(inv.load(s, b, s.bag, 0)).toBe(true)
+      expect([b.k, s.bag[0]]).toEqual([board, null])
+      inv.heat(s, 99)
+      expect(inv.sumOf(b.out, board)).toBe(1)
+    }
+    // Three kinds of boards fill the table, a fourth thing does not belong here.
+    s.bag[0] = { k: 'stone', n: 1 }
+    expect(inv.load(s, b, s.bag, 0)).toBe(false)
+    // A new kind of log returns the old ones.
+    s.bag = s.bag.map(() => null)
+    s.bag[0] = { k: 'log', n: 20 }
+    inv.load(s, b, s.bag, 0)
+    expect([b.in[0].n, s.bag[0].n]).toEqual([10, 10])
+    s.bag[1] = { k: 'birchlog', n: 2 }
+    expect(inv.load(s, b, s.bag, 1)).toBe(true)
+    expect([inv.sumOf(s.bag, 'log'), b.in[0].k]).toEqual([20, 'birchlog'])
+  })
+
+  it('keeps what an older furnace was melting', () => {
+    const old = { ...inv.fresh(), built: [{ t: 'furnace', x: 0, z: 0, rot: 0, line: [{ k: 'ingot', n: 1, left: 0 }, { k: 'ingot', n: 1, left: 5 }, { k: 'steel', n: 1, left: 14 }] }] }
+    const s = inv.restore(JSON.stringify(old), null), b = s.built[0]
+    expect([inv.sumOf(b.out, 'ingot'), inv.sumOf(b.out, 'steel'), b.line, s.count['craft:ingot']]).toEqual([2, 1, undefined, 2])
+    expect(inv.restore(JSON.stringify(s), null).built[0].out).toEqual(b.out)
   })
 
   it('upgrades and repairs walls only for the full price', () => {
@@ -148,24 +181,21 @@ describe('Sever inventory', () => {
     expect(inv.mend(s, gun)).toBe(true)
   })
 
-  it('shows real furnace seconds and speeds them up with the skill', () => {
-    const s = inv.fresh()
-    s.built.push({ t: 'furnace', x: 0, z: 0, rot: 0, line: [{ k: 'ingot', n: 1, left: 12 }] })
-    const b = s.built[0].line[0]
-    expect(inv.secondsOf(s, b)).toBe(12)
+  it('works faster and takes more with the smelter skill', () => {
+    const s = inv.fresh(), b = { t: 'saw', ...inv.machine() }
+    s.built.push(b)
+    inv.choose(s, b, 'oakplank')
+    expect([inv.secondsOf(s, b), inv.batches(s)]).toEqual([12, 10])
     s.skills.smelt = 10
-    expect(inv.secondsOf(s, b)).toBe(10)
-    inv.heat(s, 5)
-    expect(inv.secondsOf(s, b)).toBe(5)
-    expect(inv.heat(s, 5.1)).toBe(true)
+    expect([inv.secondsOf(s, b), inv.batches(s)]).toEqual([10, 15])
   })
 
   it('starts the base with a handmade bench that makes the other stations', () => {
     for (const k of ['bench', 'smallbox']) expect(madeAt(k)).toBe('items')
-    for (const k of ['furnace', 'gunbench', 'siren', 'radio', 'machete']) expect(madeAt(k)).toBe('bench')
+    for (const k of ['furnace', 'saw', 'gunbench', 'siren', 'radio', 'machete']) expect(madeAt(k)).toBe('bench')
     for (const k of ['wall', 'loop', 'gate', 'floor', 'box']) expect(madeAt(k)).toBe('build')
     // Nothing the bench or the first furnace needs may come out of a furnace.
-    for (const k of ['bench', 'furnace']) for (const i of Object.keys(BUILDS[k].cost)) expect(RECIPES[i]?.at, i).not.toBe('furnace')
+    for (const k of ['bench', 'saw', 'furnace']) for (const i of Object.keys(BUILDS[k].cost)) expect(RECIPES[i]?.at, i).toBeUndefined()
     for (const k of Object.keys(BUILDS)) expect(RECIPES[k], k).toBeUndefined()
   })
 

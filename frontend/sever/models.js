@@ -94,6 +94,17 @@ const atlas = tex(new URL("./atlas.webp", import.meta.url).href);
 export const soil = tex(new URL("./soil.webp", import.meta.url).href);
 const spruce = tex(new URL("./branch.webp", import.meta.url).href);
 soil.wrapS = soil.wrapT = T.MirroredRepeatWrapping;
+// Round leaves for birches and oaks, drawn pale so every tree brings its own tint.
+const foliage = paint(256, (c, n) => {
+  c.clearRect(0, 0, n, n);
+  for (let i = 0; i < 230; i++) {
+    const a = rand() * 6.3, r = Math.sqrt(rand()) * n * 0.44, v = 150 + rand() * 105;
+    c.fillStyle = "rgb(" + v + "," + v + "," + v * 0.92 + ")";
+    c.beginPath();
+    c.ellipse(n / 2 + Math.cos(a) * r, n / 2 + Math.sin(a) * r, 7 + rand() * 6, 4 + rand() * 3, rand() * 3.1, 0, 7);
+    c.fill();
+  }
+});
 const std = (o) => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, ...o });
 export const M = {
   plain: std({}),
@@ -103,12 +114,14 @@ export const M = {
   tile: std({ map: tileTex, roughness: 0.75 }),
   metal: std({ map: metalTex, roughness: 0.62, metalness: 0.15 }),
   leaf: std({ map: spruce, side: T.DoubleSide, alphaTest: 0.32, roughness: 0.95 }),
+  broad: std({ map: foliage, side: T.DoubleSide, alphaTest: 0.4, roughness: 0.95 }),
   glow: new T.MeshBasicMaterial({ vertexColors: true }),
 };
 export const leafFade = M.leaf.clone();
+export const broadFade = M.broad.clone();
 export const barkFade = M.atlas.clone();
 Object.assign(barkFade, { transparent: true, opacity: 0.22, depthWrite: false });
-Object.assign(leafFade, { transparent: true, opacity: 0.13, alphaTest: 0.05, forceSinglePass: true, depthWrite: false });
+for (const m of [leafFade, broadFade]) Object.assign(m, { transparent: true, opacity: 0.13, alphaTest: 0.05, forceSinglePass: true, depthWrite: false });
 const QUAD = { bark: [0, 1, 1.5], rock: [1, 1, 1.35], wood: [0, 0, 1.75], canvas: [1, 0, 1.9] };
 
 export const box = new T.BoxGeometry(), ball = new T.SphereGeometry(0.5, 14, 10), cyl = new T.CylinderGeometry(0.5, 0.5, 1, 12), cone = new T.ConeGeometry(0.5, 1, 9), torus = new T.TorusGeometry(0.5, 0.13, 7, 18);
@@ -384,6 +397,13 @@ export function item(k) {
   if (k === "jeans") { g.add("plain", box, 0x4c6382, [0, 0.62, 0], [0.42, 0.2, 0.24]).add("plain", box, 0x4a3120, [0, 0.71, 0], [0.43, 0.05, 0.25]); for (const i of [-1, 1]) g.add("plain", capsule(0.11, 0.5), 0x4c6382, [i * 0.115, 0.28, 0]).add("plain", ball, 0x71869f, [i * 0.115, 0.32, 0.08], [0.13, 0.2, 0.08]); }
   if (k === "boots") for (const i of [-1, 1]) g.add("plain", ball, 0x744d30, [i * 0.17, 0.08, 0.1 + i * 0.05], [0.24, 0.2, 0.56]).add("plain", cyl, 0x744d30, [i * 0.17, 0.25, -0.03 + i * 0.05], [0.22, 0.36, 0.25]).add("plain", box, 0x1f1712, [i * 0.17, 0, 0.08 + i * 0.05], [0.21, 0.06, 0.54]).add("plain", cyl, 0xc4a274, [i * 0.17, 0.42, -0.03 + i * 0.05], [0.24, 0.05, 0.27]);
   if (k === "box" || k === "smallbox") { chestBox(g, k === "box" ? 1 : 0.7); }
+  if (LOGS[k]) for (const [x, y] of [[-0.17, 0], [0.17, 0], [0, 0.29]]) {
+    const [bark, cut] = LOGS[k];
+    g.add(k === "oaklog" ? "bark" : "plain", cyl, bark, [x, y, 0], [0.32, 0.95, 0.32], [P / 2, 0, 0]);
+    for (const e of [-1, 1]) g.add("plain", cyl, cut, [x, y, e * 0.478], [0.27, 0.012, 0.27], [P / 2, 0, 0]).add("plain", cyl, 0x9a744a, [x, y, e * 0.485], [0.1, 0.012, 0.1], [P / 2, 0, 0]);
+    if (k === "birchlog") for (let i = 0; i < 9; i++) g.add("plain", box, 0x2a2725, [x + Math.sin(i * 2.4) * 0.155, y + Math.cos(i * 2.4) * 0.155, -0.4 + i * 0.1], [0.1, 0.02, 0.03], [0, 0, -i * 2.4]);
+  }
+  if (PLANKS[k]) for (let i = 0; i < 3; i++) g.add(k === "birchplank" ? "plain" : "wood", box, PLANKS[k][i], [i === 2 ? 0.02 : i * 0.38 - 0.19, i === 2 ? 0.12 : 0, i * -0.03], [0.34, 0.1, 1.05], [0, i === 2 ? 0.12 : 0, 0]);
   if (k === "copper" || k === "coal") for (let i = 0; i < 6; i++) { const a = i * 1.05, r = i ? 0.24 : 0; g.add("rock", stones[i % 4], k === "coal" ? 0x2b2c31 : i % 2 ? 0x3f8f78 : 0x9a6a4c, [Math.cos(a) * r, i ? 0.12 : 0.26, Math.sin(a) * r], [0.36, 0.3, 0.34], [a, a, 0]); }
   if (INGOT[k]) for (const [x, y, z] of [[-0.17, 0.08, 0], [0.17, 0.08, 0], [0, 0.23, 0]]) g.add("shiny", bar, INGOT[k], [x, y, z], [0.2, 0.15, 0.62]);
   if (k === "spring") for (let i = 0; i < 8; i++) g.add("shiny", torus, i % 2 ? 0xb9c6cc : 0x8b9aa2, [0, i * 0.085, 0], [0.42, 0.42, 0.42], [P / 2 + 0.12, 0, 0]);
@@ -403,7 +423,7 @@ export function item(k) {
     for (const x of long ? [0] : [-0.026, 0.026]) g.add("shiny", cyl, pale, [x, long ? 0.66 : 0.55, -0.01], [0.045, long ? 0.86 : 0.68, 0.045]);
     if (long) g.add("shiny", cyl, 0x20272b, [0, 0.2, -0.105], [0.06, 0.3, 0.06]).add("shiny", box, 0x20272b, [0, 0.2, 0.1], [0.05, 0.11, 0.17]);
   }
-  if (["furnace", "gunbench", "loop", "gate", "siren"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
+  if (["furnace", "saw", "gunbench", "loop", "gate", "siren"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
   return g;
 }
 
@@ -420,8 +440,30 @@ function chestBox(g, k = 1) {
   for (const x of [-0.4, 0.4]) part("shiny", 0x4d565a, [x, 0.33, 0], [0.09, 0.62, 0.72]);
   part("shiny", 0xc39c4c, [0, 0.45, 0.35], [0.14, 0.14, 0.05]);
 }
-const treeCache = [];
-export function tree(i) {
+const treeCache = {};
+function broadleaf(kind, v) {
+  const g = new Kit(), oak = kind === "oak", tall = oak ? 4.5 + v * 0.25 : 5.2 + v * 0.35;
+  g.add(oak ? "bark" : "plain", trunk, oak ? 0x9a7860 : 0xe9e4d8, [0, tall * 0.4, 0], [oak ? 0.95 : 0.4, tall * 0.8, oak ? 0.95 : 0.4]);
+  if (!oak) for (let j = 0; j < 16; j++) { const a = j * 2.4, y = 0.25 + j * tall * 0.042, r = 0.15 - y * 0.012; g.add("plain", box, 0x2a2725, [Math.sin(a) * r, y, Math.cos(a) * r], [0.17, 0.05 + (j % 3) * 0.025, 0.09], [0, a, 0]); }
+  for (let j = 0; j < (oak ? 6 : 4); j++) g.add(oak ? "bark" : "plain", cyl, oak ? 0x8a6a54 : 0xd8d2c4, [Math.sin(j * 2.1) * 0.45, tall * (0.5 + j * 0.05), Math.cos(j * 2.1) * 0.45], [oak ? 0.2 : 0.09, 1.3, oak ? 0.2 : 0.09], [0.8, j * 2.1, 0]);
+  const clumps = oak ? 9 : 8, tint = oak ? [0x6f7a34, 0x86803a, 0x5b6a30, 0x9a7a34] : [0xd8a83a, 0xe6bf52, 0xc4922e, 0xb9b048];
+  for (let j = 0; j < clumps; j++) {
+    const a = j * 2.4, u = j / (clumps - 1), wide = oak ? 1.25 * Math.sin(0.7 + u * 2.1) : 0.75 * Math.sin(0.8 + u * 2), x = Math.sin(a) * wide, z = Math.cos(a) * wide, y = tall * (oak ? 0.55 + u * 0.42 : 0.42 + u * 0.56), size = (oak ? 2 : 1.45) * (0.85 + rand() * 0.3);
+    for (let q = 0; q < 6; q++) g.add("broad", card, tint[(j + q) % 4], [x, y, z], [size, size, size], [rand() * 3 - 1.5, rand() * 6.3, rand() * 3]);
+  }
+  return g.mesh();
+}
+const card = new T.PlaneGeometry(1, 1);
+export function tree(i, kind = "tree") {
+  if (kind !== "tree") {
+    const key = kind + (i % 3);
+    if (!treeCache[key]) {
+      reseed(700 + (i % 3) * 17);
+      treeCache[key] = broadleaf(kind, i % 3);
+      treeCache[key].traverse((o) => (o.userData.shared = true));
+    }
+    return treeCache[key].clone();
+  }
   const v = (i %= 4);
   if (!treeCache[v]) {
     reseed(90 + v * 31);
@@ -439,6 +481,7 @@ export function tree(i) {
   return treeCache[v].clone();
 }
 
+const LOGS = { birchlog: [0xe9e4d8, 0xe3c896], oaklog: [0x9a7860, 0xc79a62] }, PLANKS = { plank: [0xd9a868, 0xe6ba7c, 0xf0c88c], birchplank: [0xe0d6bc, 0xeae2cc, 0xf6f0de], oakplank: [0x6a4a34, 0x76543c, 0x866248] };
 const INGOT = { ingot: 0xaab6bd, copperbar: 0xc9703c, steel: 0x5f7f9c };
 const bar = new T.CylinderGeometry(0.5, 0.71, 1, 4).rotateY(Math.PI / 4).toNonIndexed();
 // Player built barriers: 2 units wide, three grades, solid, with a slit or a door.
@@ -524,6 +567,14 @@ export function scenery(t, grade = 0) {
   if (t === "furnace") {
     for (let y = 0; y < 4; y++) for (let i = 0; i < 8; i++) { const a = i * 0.785 + y * 0.39; if (y === 1 && Math.sin(a) > 0.8) continue; rock([0xb8aeb0, 0xa39a9e, 0xc8bdbd][(i + y) % 3], [Math.cos(a) * (0.62 - y * 0.07), 0.2 + y * 0.32, Math.sin(a) * (0.62 - y * 0.07)], [0.52, 0.42, 0.42], -a + P / 2); }
     g.add("brick", cyl, 0xc0a0a0, [0, 1.75, 0], [0.55, 1.2, 0.55]).add("plain", cyl, 0x171311, [0, 2.36, 0], [0.4, 0.02, 0.4]).add("plain", box, 0x140e0b, [0, 0.52, 0.5], [0.5, 0.46, 0.3]).add("shiny", box, 0x4d565a, [0, 0.8, 0.7], [0.66, 0.09, 0.14]);
+  }
+  if (t === "saw") {
+    for (const x of [-0.8, 0.8]) for (const z of [-0.35, 0.35]) g.add("wood", box, 0x9b8767, [x, 0.4, z], [0.13, 0.8, 0.13], [0, 0, x > 0 ? 0.1 : -0.1]);
+    g.add("wood", box, 0xe8cf9c, [0, 0.84, 0], [1.95, 0.12, 0.95]).add("shiny", new T.CylinderGeometry(0.5, 0.5, 0.03, 18), 0xb4bfc4, [0.1, 0.95, 0.05], [0.75, 1, 0.75], [0, 0, P / 2]);
+    for (let i = 0; i < 12; i++) g.add("shiny", cone, 0xd3dade, [0.1, 0.95 + Math.sin(i * 0.524) * 0.385, 0.05 + Math.cos(i * 0.524) * 0.385], [0.03, 0.09, 0.07], [P / 2 - i * 0.524, 0, 0]);
+    g.add("wood", cyl, 0xc98a58, [-0.45, 1.03, 0.05], [0.26, 0.85, 0.26], [0, 0, P / 2]).add("plain", cyl, 0xf0cf98, [-0.88, 1.03, 0.05], [0.22, 0.012, 0.22], [0, 0, P / 2]);
+    for (let i = 0; i < 3; i++) g.add("wood", box, 0xf0cd90, [0.65, 0.93 + i * 0.06, i * 0.03], [0.5, 0.05, 0.6], [0, i * 0.12, 0]);
+    g.add("plain", cone, 0xe2c188, [0.15, 0.06, 0.62], [0.7, 0.16, 0.4]);
   }
   if (t === "gunbench") {
     for (const x of [-0.85, 0.85]) for (const z of [-0.35, 0.35]) g.add("metal", box, 0x6d7d86, [x, 0.42, z], [0.12, 0.84, 0.12]);
