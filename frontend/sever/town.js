@@ -474,7 +474,7 @@ export const town = {
       roof: { draw(q, w, d) { q.soft("*plain", 0xf0ead8, 0, 2.42, 0, w * 2 + 0.3, 0.26, d * 2 + 0.26, 0.1).box("*metal", 0xd8d4c8, -2.4, 2.66, 0, 1, 0.09, 0.9).box("*metal", 0xd8d4c8, 2.2, 2.66, 0, 1, 0.09, 0.9).mark("leavesA", 0xffffff, 0, 0, 2.2, 2.2, 1, 0.95, 2.69).mark("leavesB", 0xffffff, -4, 0, 1.8, 1.8, 2, 0.95, 2.69); return 2.7; } },
       rooms: [{ name: "Автобус № 7", r: [0, 0, 10.4, 2.5], floor: ["metal", 0x6a7070], wall: ["*plain", 0xe8e2d0], skirt: 0 }],
       h: { 0: [1.3, 3.1, 4.9, 6.7, 8.5].map((x, i) => ["window", x, 1.5, { sill: 1.05, top: 2.02, bars: 1, broken: i === 3 }]), 2.5: [["window", 1.3, 1.5, { sill: 1.05, top: 2.02, bars: 1 }], ["window", 3, 1.3, { sill: 1.05, top: 2.02, bars: 1 }], ["arch", 5, 1.3, { top: 2.1 }], ["window", 6.9, 1.5, { sill: 1.05, top: 2.02, bars: 1 }], ["arch", 9.1, 1.25, { top: 2.1 }]] },
-      v: { 0: [["window", 1.25, 1.8, { sill: 1.1, top: 2.02, bars: 1 }]], 10.4: [["window", 1.25, 2.1, { sill: 0.95, top: 2.1, bars: 2 }]] },
+      v: { 0: [["window", 1.25, 1.8, { sill: 1.1, top: 2.02, bars: 1 }]], 10.4: [["window", 1.25, 2.1, { sill: 0.88, top: 2.1, bars: 2 }]] },
       inside(p) { for (let i = 0; i < 7; i++) p("busseat", 1.65 + i * 0.98, 0.62, E, { hex: i % 2 ? 0x8a4a3c : 0x3f6a8a }); p("busseat", 0.5, 0.62, E); p("busseat", 0.5, 1.5, E); p("buscab", 9.5, 0.74, E); for (const x of [4.2, 5.8, 8.3]) p("buspole", x, 2.2, 0); p("mess", 3, 1.8, 0, { n: 4, r: 0.5 }); },
     });
     b.at(12.6, 6.1);

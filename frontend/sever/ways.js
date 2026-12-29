@@ -1,6 +1,6 @@
 // Finds ways through the big places. Doors are narrow and rooms are full there, so every half-unit
 // cell keeps the point where a body fits, and a step counts only if the body fits all along it.
-const BODY = 0.28, WIDE = 0.64;
+const BODY = 0.26, WIDE = 0.64;
 const SHIFT = [0, 0.13, -0.13, 0.24, -0.24], SPOTS = SHIFT.flatMap((x) => SHIFT.map((z) => [x, z])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 // The second half are the same directions backwards.
 const STEPS = [[1, 0], [0, 1], [1, 1], [-1, 1], [-1, 0], [0, -1], [-1, -1], [1, -1]];
