@@ -161,6 +161,39 @@ describe('Sever yard', () => {
     expect(world.path(yardside, inside, 30000, 'foe').length).toBeGreaterThan(9)
   })
 
+  it('clears what is left of the old wall under one that is moved there', () => {
+    const { s, world } = home()
+    rich(s)
+    const b = wall(world, s, 'wall', -8, 13), other = wall(world, s, 'wall', -4, 13)
+    s.built.splice(s.built.indexOf(b), 1)
+    world.remove(world.objects.find((o: any) => o.built === b))
+    yard.crumble(world, s, b)
+    expect(yard.move(world, s, world.objects.find((o: any) => o.built === other), { x: -8, z: 13, rot: 0 })).toBe(true)
+    expect([s.ruins, world.objects.filter((o: any) => o.ruin), yard.repairs(world, s, { x: -8, z: 13 })]).toEqual([[], [], []])
+  })
+
+  it('puts a fallen wall up again only where there is room by now', () => {
+    const { s, world } = home()
+    rich(s)
+    const b = wall(world, s, 'wall', -8, 13)
+    s.built.splice(s.built.indexOf(b), 1)
+    world.remove(world.objects.find((o: any) => o.built === b))
+    const o = yard.crumble(world, s, b), job = { k: 'rebuild', o }
+    expect(yard.barred(world, s, job)).toBe('')
+    wall(world, s, 'wall', -7, 13)
+    expect([yard.barred(world, s, job), yard.rebuild(world, s, o), s.ruins.length]).toEqual(['Мешает: стена', null, 1])
+  })
+
+  it('counts a mended wall of the house as a strengthened one', () => {
+    const { s, world } = home(), task = { key: 'up', n: 3 }
+    rich(s)
+    expect(inv.progress(s, task)).toBe(0)
+    yard.mend(world, s, hole(world)); yard.mend(world, s, hole(world, '17:-3'))
+    expect(inv.progress(s, task)).toBe(2)
+    inv.note(s, 'up')
+    expect(inv.progress(s, task)).toBe(3)
+  })
+
   it('puts nobody into the wall he mends', () => {
     const { s, world } = home()
     rich(s)

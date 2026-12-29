@@ -221,7 +221,8 @@ export const progress = (s, task) => {
   const road = task.key.startsWith("clear:") && ROADS[task.key.slice(6)];
   // How many of those on a road are gone.
   if (road) return total(road) - left(s, road).reduce((a, b) => a + b, 0);
-  return Math.min(task.n, (s.count[task.key] || 0) - (task.fresh ? s.base[task.key] || 0 : 0));
+  // A mended wall of the house is as strong as it gets.
+  return Math.min(task.n, (s.count[task.key] || 0) - (task.fresh ? s.base[task.key] || 0 : 0) + (task.key === "up" ? s.mended?.length || 0 : 0));
 };
 export const current = (s) => STEPS[s.step] || null;
 export function note(s, key, n = 1) {

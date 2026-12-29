@@ -9,7 +9,7 @@ import { play } from "./sound.js";
 import { footprint } from "./world.js";
 import * as yard from "./yard.js";
 
-const YAW = 0.62, SIN = Math.sin(YAW), COS = Math.cos(YAW), Q = Math.PI / 2, GLIDE = 0.5, NEAR = 14, CLOSE = 23;
+const YAW = 0.62, SIN = Math.sin(YAW), COS = Math.cos(YAW), Q = Math.PI / 2, GLIDE = 0.5, NEAR = 14, CLOSE = 23, OVER = 42;
 const GREEN = 0x5cf0a0, RED = 0xff5a48, TEAL = 0x6ff0d8, GOLD = 0xffc94f;
 // These are laid one after the other as long as there is material.
 const SERIES = ["wall", "loop", "floor"];
@@ -18,7 +18,7 @@ const low = (t) => t[0].toLowerCase() + t.slice(1), list = (cost) => Object.entr
 
 export function createBuilder(g) {
   const { s, R, cam, sun, scene } = g, el = R.domElement, root = document.getElementById("builder");
-  let on = false, k = 0, view = { x: 0, z: 0, d: 58 }, hand = null, picked = null, sure = false, last = null, fresh = false, wide = false, want = 0;
+  let on = false, k = 0, view = { x: 0, z: 0, d: 58 }, hand = null, picked = null, sure = false, last = null, fresh = false, wide = false, want = 0, trail = false;
 
   // ---------- the camera ----------
   // From here almost the whole base fits on the screen, on a narrow one a little further away.
@@ -28,9 +28,12 @@ export function createBuilder(g) {
   function clamp() {
     const most = far();
     view.d = Math.max(NEAR, Math.min(most, view.d));
-    const reach = 12 + 8 * ((most - view.d) / (most - NEAR));
-    view.x = Math.max(-reach, Math.min(reach, view.x));
-    view.z = Math.max(-reach, Math.min(reach, view.z));
+    view.x = within(view.x);
+    view.z = within(view.z);
+  }
+  function within(v) {
+    const reach = 12 + 8 * ((far() - view.d) / (far() - NEAR));
+    return Math.max(-reach, Math.min(reach, v));
   }
   const stand = () => { cam.position.set(view.x + SIN * view.d * 0.6, view.d * 0.8, view.z + COS * view.d * 0.6); cam.lookAt(view.x, 0, view.z); cam.updateMatrixWorld(); };
   // The point on the ground under a point of the screen, and the other way round.
@@ -39,12 +42,19 @@ export function createBuilder(g) {
     return ray.ray.intersectPlane(ground, new T.Vector3()) || new T.Vector3(view.x, 0, view.z);
   }
   const onScreen = (x, y, z) => { v.set(x, y, z).project(cam); return [((v.x + 1) * innerWidth) / 2, ((1 - v.y) * innerHeight) / 2]; };
+  // Out of the picture, or behind the line on top, the tools below and the buttons on the right, although it could be seen.
+  function away({ x, z }) {
+    const [a, b] = onScreen(x, 0, z);
+    return (a < 60 || a > innerWidth - 110 || b < 90 || b > innerHeight - 84) && Math.hypot(within(x) - view.x, within(z) - view.z) > 1;
+  }
   // Metres to a point of the screen, so that lines and marks keep their size.
   const pixel = () => (view.d * 0.536) / innerHeight;
   // Drags the ground from one point of the screen to another, closer or further away on the way.
-  const nearer = (f) => { want = Math.max(NEAR, Math.min(far(), (want || view.d) * f)); play("click"); };
+  // Closer to what he has in his hand or has chosen, not to the middle of the yard.
+  const nearer = (f) => { want = Math.max(NEAR, Math.min(far(), (want || view.d) * f)); trail = f < 1; play("click"); };
   function pull(x0, y0, x1, y1, zoom = 1) {
     want = 0;
+    trail = false;
     const a = under(x0, y0);
     view.d *= zoom;
     clamp();
@@ -72,6 +82,14 @@ export function createBuilder(g) {
   // Called when the usual picture is set: glides from there to the view from above and back.
   function look(dt) {
     if (!on && !k) return;
+    const goal = trail && !grab && (hand || picked);
+    if (goal) {
+      const { x, z } = view, m = Math.min(1, dt * 7);
+      view.x += (goal.x - x) * m;
+      view.z += (goal.z - z) * m;
+      clamp();
+      trail = !!want || Math.hypot(view.x - x, view.z - z) > 0.01;
+    } else trail = false;
     if (want) { view.d += (want - view.d) * Math.min(1, dt * 7); if (Math.abs(want - view.d) < 0.2) want = 0; clamp(); }
     k = Math.max(0, Math.min(1, k + (on ? dt : -dt) / GLIDE));
     frame(k > 0);
@@ -228,8 +246,8 @@ export function createBuilder(g) {
       const c = focus(), gap = FORT.includes(t) && yard.gaps(g.world, s).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z)).find((q) => !yard.hindrance(g.world, s, { t, x: q.x, z: q.z, rot: q.along ? 0 : Q }));
       Object.assign(hand, gap ? { x: gap.x, z: gap.z, rot: gap.along ? 0 : Q } : yard.nearby(g.world, s, hand, c.x, c.z));
     }
-    // px, pz, spin: where it is drawn, a moment behind.
-    Object.assign(hand, { spin: hand.rot, px: hand.x, pz: hand.z });
+    // px, pz, spin: where it is drawn, a moment behind. mid: half its height.
+    Object.assign(hand, { spin: hand.rot, px: hand.x, pz: hand.z, mid: Math.min(2.2, new T.Box3().setFromObject(ghost).max.y) / 2 });
     ghost.position.set(hand.x, 0, hand.z);
     ghost.rotation.y = hand.spin;
     judge();
@@ -258,6 +276,7 @@ export function createBuilder(g) {
       const rot = yard.turned(hand.t, hand.rot);
       hand.spin += onwards(hand.t, hand.rot, rot);
       hand.rot = rot;
+      hand.aimed = true;
       play("click");
       return judge();
     }
@@ -273,6 +292,7 @@ export function createBuilder(g) {
     hold(o.t, o);
     hand.spin += by;
     hand.rot = rot;
+    hand.aimed = true;
     judge();
     deny();
   }
@@ -287,6 +307,8 @@ export function createBuilder(g) {
   }
   function put() {
     if (!hand) return;
+    // Nothing is built where he does not see it: the first press only shows him the place.
+    if (away(hand)) { trail = true; return play("click"); }
     if (hand.no) return deny();
     const { t, o, x, z, rot } = hand;
     if (o) {
@@ -312,6 +334,7 @@ export function createBuilder(g) {
     const [dx, dz] = yard.quarter(rot) % 2 ? [0, 2] : [2, 0], way = before?.t === t && before.x - x === dx && before.z - z === dz ? -1 : 1;
     const next = [...(gap ? yard.gaps(g.world, s).sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z)).map((q) => ({ x: q.x, z: q.z, rot: q.along ? 0 : Q })) : []), { x: x + dx * way, z: z + dz * way, rot }, { x: x - dx * way, z: z - dz * way, rot }];
     hold(t, null, next.find((q) => !yard.hindrance(g.world, s, { t, ...q })) || yard.nearby(g.world, s, { t, rot }, x, z));
+    trail = away(hand);
   }
 
   // ---------- what stands already ----------
@@ -363,7 +386,7 @@ export function createBuilder(g) {
   function fix(how) {
     const job = picked && yard.repairs(g.world, s, picked).find((q) => q.k === how);
     if (!job) return;
-    const no = how === "mend" && yard.closing(g.world, job.o);
+    const no = yard.barred(g.world, s, job);
     if (no) return deny(no);
     if (missing(s, job.cost).length) return deny("Не хватает: " + list(Object.fromEntries(missing(s, job.cost))));
     choose(null);
@@ -414,9 +437,18 @@ export function createBuilder(g) {
     if (!on || e.button) return;
     try { el.setPointerCapture(e.pointerId); } catch { /* A finger that is gone already. */ }
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (fingers.size > 1) { act = null; grab = null; return; }
-    const [a, b] = hand || picked ? onScreen((hand || picked).x, 0, (hand || picked).z) : [];
-    act = { x: e.clientX, y: e.clientY, mouse: e.pointerType === "mouse", mine: hand ? Math.hypot(a - e.clientX, b - e.clientY) < Math.max(44, lift() - 20) : !!picked && yard.movable(picked) && hit(e.clientX, e.clientY) === picked, how: "" };
+    if (fingers.size > 1) {
+      // He wanted to zoom, but the first finger was down a moment earlier and has pushed the thing already.
+      if (grab && e.timeStamp - act.at < 350) {
+        const { o, lifted, ...was } = grab.was;
+        if (lifted) { drop(); choose(o); draw(); } else { Object.assign(hand, was); judge(); }
+      }
+      act = grab = null;
+      return;
+    }
+    // Close to its foot or to its middle: a wall is grabbed at any of its corners.
+    const to = (h) => { const [a, b] = onScreen(hand.x, h, hand.z); return Math.hypot(a - e.clientX, b - e.clientY); };
+    act = { x: e.clientX, y: e.clientY, at: e.timeStamp, mouse: e.pointerType === "mouse", mine: hand ? Math.min(to(0), to(hand.mid)) < Math.max(44, lift() - 20) : !!picked && yard.movable(picked) && hit(e.clientX, e.clientY) === picked, how: "" };
   });
   el.addEventListener("pointermove", (e) => {
     const f = fingers.get(e.pointerId);
@@ -429,10 +461,12 @@ export function createBuilder(g) {
     if (!act.how && Math.hypot(f.x - act.x, f.y - act.y) > (act.mouse ? 4 : 9)) {
       act.how = act.mine ? "drag" : "pan";
       if (act.mine) {
-        if (!hand) hold(picked.t, picked);
+        const lifted = !hand;
+        if (lifted) hold(picked.t, picked);
+        const { o, x, z, rot, spin, aimed } = hand, was = { o, x, z, rot, spin, aimed, lifted };
         hand.aimed = true;
         const [a, b] = onScreen(hand.x, 0, hand.z);
-        grab = { f, dx: a - act.x, dy: b - act.y, mouse: act.mouse, side: act.x > innerWidth / 2 ? -1 : 1 };
+        grab = { f, was, dx: a - act.x, dy: b - act.y, mouse: act.mouse, side: act.x > innerWidth / 2 ? -1 : 1 };
       }
     }
     if (act.how === "pan") pull(x, y, f.x, f.y);
@@ -511,10 +545,10 @@ export function createBuilder(g) {
       return '<div class="tray">' + tool("back", glyph("close"), "Отмена") + what(picture(o || { t }), o ? yard.titleOf(o) : BUILDS[t].name, o ? "<small>Новое место</small>" : chips(BUILDS[t].cost, true) + '<small class="note">' + BUILDS[t].note + "</small>") + tool("put", glyph("check"), "Поставить", "gold") + tool("turn", glyph("turn"), "Повернуть") + "</div>";
     }
     const o = picked, b = o.built, jobs = o.hole || o.ruin ? yard.repairs(g.world, s, o) : [], next = isFort(b) && GRADES[(b.grade || 0) + 1], hurt = isFort(b) && b.hp < fortHp(b), short = (cost) => (missing(s, cost).length ? "dim" : "");
-    const more = sure ? "Вернётся: " + list(yard.refund(b)) : jobs.length ? (o.hole && !o.ruin ? "Через неё в дом заходят зомби" : "Часть материала уцелела") : isFort(b) ? GRADES[b.grade || 0].name + ", " + Math.ceil(b.hp) + " из " + fortHp(b) : b?.store ? "Занято ячеек: " + b.store.filter(Boolean).length + " из " + b.store.length : b && yard.holds(b) ? "Внутри есть вещи" : b ? "" : o.folk ? "" : "Из старого дома";
+    const more = sure ? "Вернётся: " + list(yard.refund(b)) : jobs.length ? (o.hole && !o.ruin ? "Через неё в дом заходят зомби" : "Часть материала уцелела") : isFort(b) ? GRADES[b.grade || 0].name + ", " + Math.ceil(b.hp) + " из " + fortHp(b) : b?.store ? "Занято ячеек: " + b.store.filter(Boolean).length + " из " + b.store.length : b && yard.holds(b) ? "Внутри есть вещи" : b || o.folk ? "" : o.t === "fire" ? "Стоит во дворе" : "Из старого дома";
     // Turning stays in the same corner, whether the thing stands or is in his hand.
     return '<div class="tray">' + what(picture(o), yard.titleOf(o), more && "<small>" + more + "</small>") + (b ? tool("scrap", glyph("trash"), sure ? "Точно?" : "Убрать", sure ? "red" : "") : "") +
-      jobs.map((q) => tool("fix:" + q.k, q.k === "sweep" ? glyph("trash") : chips(q.cost), jobs.length > 2 && q.k === "mend" ? "Стена дома" : REPAIR[q.k], q.k === "sweep" ? "" : "gold " + (q.k === "mend" && yard.closing(g.world, q.o) ? "dim" : short(q.cost)))).join("") +
+      jobs.map((q) => tool("fix:" + q.k, q.k === "sweep" ? glyph("trash") : chips(q.cost), jobs.length > 2 && q.k === "mend" ? "Стена дома" : REPAIR[q.k], q.k === "sweep" ? "" : "gold " + (yard.barred(g.world, s, q) ? "dim" : short(q.cost)))).join("") +
       (next ? tool("grade", chips(next.cost), "Улучшить", short(next.cost)) : "") + (isFort(b) ? tool("mend", chips(GRADES[b.grade || 0].fix), "Починить", hurt ? short(GRADES[b.grade || 0].fix) : "dim") : "") +
       (yard.movable(o) ? tool("move", glyph("move"), "Переместить") + tool("turn", glyph("turn"), "Повернуть") : "") + "</div>";
   }
@@ -553,7 +587,9 @@ export function createBuilder(g) {
     want = 0;
     fingers.clear();
     keys.clear();
-    Object.assign(view, { x: 1, z: 1.4, d: far() });
+    // Almost the whole yard, but close enough to hit a chair with a finger.
+    Object.assign(view, { x: 2, z: 0.6, d: Math.min(OVER, far()) });
+    trail = false;
     g.still(true);
     document.body.classList.add("building");
     root.innerHTML = "";

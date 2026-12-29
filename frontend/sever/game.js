@@ -5,7 +5,7 @@ import { survivor, human, FACES, infected, beast, pose, item, dispose, textures 
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
 import { createPanel } from "./panel.js";
 import { createBuilder } from "./builder.js";
-import { aside, closing, crumble, repairs, scrap, titleOf } from "./yard.js";
+import { aside, barred, crumble, repairs, scrap, titleOf } from "./yard.js";
 import { glyph, MARKS } from "./icons.js";
 import { ROADS, RUN, firstLock, left, lockOf, opensWith, trip } from "./roads.js";
 import { createRunner } from "./runner.js";
@@ -627,7 +627,7 @@ function settle() {
       if ((x > 0.5 && x < 19.5 && z > -14.5 && z < -0.5) || Math.hypot(x - 4.6, z - 4.4) < 3) continue;
       const d = Math.hypot(x - b.x, z - b.z);
       if (d >= bd || d < 3) continue;
-      if (world.objects.some((o) => (o.r || o.hw) && Math.hypot(o.x - x, o.z - z - 0.5) < room + (o.r || Math.max(o.hw, o.hd)) * 0.6)) continue;
+      if (world.objects.some((o) => (o.r || o.hw || o.ruin) && Math.hypot(o.x - x, o.z - z - 0.5) < room + (o.ruin ? 1 : o.r || Math.max(o.hw, o.hd)) * 0.6)) continue;
       bd = d;
       best = { x, z };
     }
@@ -944,7 +944,7 @@ function use(o = nearest()) {
   if (o.t === "find") return search(o);
   if (o.t === "corpse" || o.store || o.loot) return openStore(o);
   if (isFort(o.built)) return panel.open("wall", { wall: o.built, obj: o });
-  if (o.hole || o.ruin) return hunted(6) ? fail("Сначала отбейтесь от зомби") : panel.open("mend", { title: titleOf(o), jobs: repairs(world, s, o).map((q) => ({ ...q, no: q.k === "mend" ? closing(world, q.o) : "" })), run: builder.restore });
+  if (o.hole || o.ruin) return hunted(6) ? fail("Сначала отбейтесь от зомби") : panel.open("mend", { title: titleOf(o), jobs: repairs(world, s, o).map((q) => ({ ...q, no: barred(world, s, q) })), run: builder.restore });
   if (o.node) {
     if (o.node.tool && !findTool(s, o.node.tool)) return fail(o.node.tool === "axe" ? "Нужен топор" : "Нужна кирка");
     job = { o, t: 0 };

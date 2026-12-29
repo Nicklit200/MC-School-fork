@@ -99,7 +99,7 @@ const drop = (world, o) => { world.remove(o); o.g.removeFromParent(); dispose(o.
 const clear = (world, x, z) => { for (const v of [...world.objects]) if (v.node && !v.r && Math.hypot(v.x - x, v.z - z) < 1.5) drop(world, v); };
 function raise(world, s, { t, x, z, rot = 0 }) {
   const { cells, name } = BUILDS[t], b = { t, x, z, rot, ...(cells ? { store: Array(cells).fill(null) } : {}), ...(FORT.includes(t) ? { grade: 0, hp: fortHp({}) } : {}), ...(isMachine({ t }) ? machine() : {}) };
-  if (FORT.includes(t)) for (const v of world.objects.filter((v) => v.ruin && v.x === x && v.z === z)) sweep(world, s, v);
+  if (FORT.includes(t)) sweepAt(world, s, x, z);
   clear(world, x, z);
   s.built.push(b);
   world.add(t, x, z, rot, { built: b, store: cells ? b : null, name: cells ? name : undefined });
@@ -122,6 +122,8 @@ export function move(world, s, o, { x, z, rot }) {
   world.remove(o);
   if (hindrance(world, s, { t: o.t, x, z, rot, o, folk: o.folk })) { world.set(o, ...old); return false; }
   clear(world, x, z);
+  // A wall that closes a breach stands on what is left of the old one.
+  if (FORT.includes(o.t)) sweepAt(world, s, x, z);
   if (o.built) Object.assign(o.built, { x, z, rot });
   else if (o.spot) s.spots[o.spot] = [x, z, rot];
   else {
@@ -172,10 +174,11 @@ export function sweep(world, s, o) {
   s.ruins.splice(s.ruins.indexOf(o.ruin), 1);
   drop(world, o);
 }
+const sweepAt = (world, s, x, z) => { for (const v of world.objects.filter((v) => v.ruin && v.x === x && v.z === z)) sweep(world, s, v); };
 // A fallen wall stands again as a plain one, whatever it was before.
 export function rebuild(world, s, o) {
   const { t, x, z, rot } = o.ruin, cost = half(t);
-  if (missing(s, cost).length || fortAt(s, o)) return null;
+  if (missing(s, cost).length || hindrance(world, s, o.ruin)) return null;
   pay(s, cost);
   sweep(world, s, o);
   return raise(world, s, { t, x, z, rot });
@@ -193,11 +196,13 @@ export function mend(world, s, o) {
   pay(s, MEND);
   note(s, "build:fort");
   s.mended.push(o.hole);
-  for (const v of world.objects.filter((v) => v.ruin && v.x === o.x && v.z === o.z)) sweep(world, s, v);
+  sweepAt(world, s, o.x, o.z);
   world.mend(o);
   world.changed();
   return true;
 }
+// Why one of these repairs is not possible just now, or nothing.
+export const barred = (world, s, { k, o }) => (k === "mend" ? closing(world, o) : k === "rebuild" ? hindrance(world, s, o.ruin) : "");
 // What can be done where a wall is missing: in a hole of the house lies sometimes what was left of a barrier as well.
 // A barrier that stands in the hole hides it.
 export function repairs(world, s, { x, z }) {

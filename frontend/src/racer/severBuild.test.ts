@@ -33,6 +33,8 @@ const frames = (n = 12, dt = 0.05) => { for (let i = 0; i < n; i++) { cam.positi
 const finger = (type: string, x: number, y: number, id = 1, kind = 'touch') => canvas.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y }), { pointerId: id, pointerType: kind }))
 const tap = (x: number, z: number, kind = 'touch') => { const [a, b] = B.onScreen(x, 0, z); finger('pointerdown', a, b, 1, kind); finger('pointerup', a, b, 1, kind) }
 const drag = (from: number[], to: number[], kind = 'touch', wait = 30) => { finger('pointerdown', from[0], from[1], 1, kind); for (let i = 1; i < 9; i++) { finger('pointermove', from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8, 1, kind); frames(1) } frames(wait); finger('pointerup', to[0], to[1], 1, kind) }
+// Puts it down as he does: if the picture has to move first, he presses once more.
+const lay = () => { const n = s.built.length; for (let i = 0; i < 3 && B.hand && s.built.length === n; i++) { press('put'); frames(20) } }
 const name = (o: any) => o && (o.spot || o.hole || (o.ruin && 'ruin') || o.t)
 const of = (k: string) => world.objects.find((o: any) => o.spot === k || (o.built && o.t === k))
 const begin = (more: object = {}) => {
@@ -54,10 +56,12 @@ describe('Sever build mode', () => {
     B.open()
     expect([still, document.body.className, root().hidden, root().querySelector('h2')!.textContent, btn('done')!.textContent]).toEqual([[true], 'building', false, 'Переставить вещи', 'Готово'])
     frames(14)
-    // Of the ground from -20 to 20 nine tenths are on the screen, also as things of two metres.
-    let seen = 0
-    for (let x = -20; x <= 20; x++) for (let z = -20; z <= 20; z++) { const [a, b] = B.onScreen(x, 0, z); if (a > 0 && a < 844 && b > 0 && b < 390) seen++ }
-    expect(seen / 41 ** 2).toBeGreaterThan(0.88)
+    // Of the ground from -20 to 20 most is on the screen, and nine tenths from as far away as he can go.
+    const seen = () => { let n = 0; for (let x = -20; x <= 20; x++) for (let z = -20; z <= 20; z++) { const [a, b] = B.onScreen(x, 0, z); if (a > 0 && a < 844 && b > 0 && b < 390) n++ } return n / 41 ** 2 }
+    expect(seen()).toBeGreaterThan(0.7)
+    for (let i = 0; i < 3; i++) press('far')
+    frames(20)
+    expect(seen()).toBeGreaterThan(0.88)
     expect(scene.fog.near).toBeGreaterThan(60)
     press('done')
     expect([still, B.on, document.body.className, root().hidden, root().innerHTML]).toEqual([[true, false], false, '', true, ''])
@@ -72,9 +76,9 @@ describe('Sever build mode', () => {
     const early = cam.position.y
     frames(1, 0.1)
     expect(cam.position.y).toBeGreaterThan(early)
-    expect(cam.position.y).toBeLessThan(46)
+    expect(cam.position.y).toBeLessThan(33)
     frames(4, 0.1)
-    expect(cam.position.y).toBeCloseTo(58 * 0.8)
+    expect(cam.position.y).toBeCloseTo(42 * 0.8)
     // One finger pans, but not away from the base.
     for (let i = 0; i < 12; i++) drag([700, 100], [100, 300], 'touch', 1)
     expect([Math.abs(B.view.x), Math.abs(B.view.z)].every((v) => v <= 20)).toBe(true)
@@ -89,7 +93,7 @@ describe('Sever build mode', () => {
     finger('pointerdown', x0 - 40, y0, 1); finger('pointerdown', x0 + 40, y0, 2)
     for (let i = 1; i < 9; i++) { finger('pointermove', x0 - 40 - i * 5, y0, 1); finger('pointermove', x0 + 40 + i * 5, y0, 2) }
     finger('pointerup', x0 - 80, y0, 1); finger('pointerup', x0 + 80, y0, 2)
-    expect(B.view.d).toBeCloseTo(29, 0)
+    expect(B.view.d).toBeCloseTo(21, 0)
     frames(1)
     expect(Math.hypot(B.onScreen(3, 0, 3)[0] - x0, B.onScreen(3, 0, 3)[1] - y0)).toBeLessThan(6)
     for (let i = 0; i < 40; i++) canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: 400, clientY: 200 }))
@@ -164,7 +168,7 @@ describe('Sever build mode', () => {
     rich()
     B.open({ t: 'wall' }); frames()
     const laid = [] as number[][]
-    for (let i = 0; i < 6; i++) { laid.push([B.hand.x, B.hand.z]); expect(B.hand.no).toBe(''); press('put') }
+    for (let i = 0; i < 6; i++) { laid.push([B.hand.x, B.hand.z]); expect(B.hand.no).toBe(''); lay() }
     expect(laid.slice(0, 4).map(String).sort()).toEqual(['11,-7', '17,-3', '6,-4', '8,-4'])
     expect(Math.hypot(laid[5][0] - laid[4][0], laid[5][1] - laid[4][1])).toBe(2)
     expect([s.built.every(inv.isFort), s.count['build:fort']]).toEqual([true, 6])
@@ -172,8 +176,60 @@ describe('Sever build mode', () => {
     expect(btn('done')!.textContent).toBe('Готово')
     s.chest = [{ k: 'log', n: 3 }]
     B.aim(-10, 12)
-    press('put')
+    lay()
     expect([B.hand, s.built.length, B.on]).toEqual([null, 7, false])
+  })
+
+  it('builds nothing he does not see: the picture goes to the next wall, the first press only shows it', () => {
+    rich()
+    B.open({ t: 'wall' }); frames()
+    B.aim(-3, 12); frames()
+    const clear = () => { const [a, b] = B.onScreen(B.hand.x, 0, B.hand.z); return a >= 60 && a <= 734 && b >= 90 && b <= 306 }
+    for (let i = 0; i < 7; i++) { lay(); expect(clear(), 'wall ' + i + ' at ' + B.hand.x + ':' + B.hand.z).toBe(true) }
+    expect(s.built).toHaveLength(7)
+    // He drags the ground until the wall is gone, and presses: it comes back, and only then it is built.
+    const [a, b] = B.onScreen(B.hand.x, 0, B.hand.z)
+    B.view.d = 14
+    drag([a > 422 ? a - 200 : a + 200, 60], [a > 422 ? 780 : 60, b > 195 ? 380 : 60], 'touch', 1)
+    for (let i = 0; i < 4; i++) drag([700, 60], [100, 300], 'touch', 1)
+    frames()
+    if (!clear()) { press('put'); expect(s.built).toHaveLength(7); frames(20); expect(clear()).toBe(true) }
+    press('put')
+    expect(s.built).toHaveLength(8)
+  })
+
+  it('comes closer to what he has chosen, not to the middle of the yard', () => {
+    B.open(); frames()
+    tap(4.6, -11.2)
+    for (let i = 0; i < 4; i++) { press('near'); frames(20) }
+    const [a, b] = B.onScreen(B.picked.x, 0, B.picked.z)
+    expect([B.view.d < 16, Math.abs(a - 422) < 60, Math.abs(b - 195) < 60]).toEqual([true, true, true])
+    // Then the ground is his again.
+    drag([300, 200], [420, 200], 'touch', 1)
+    frames(10)
+    expect(Math.abs(B.onScreen(B.picked.x, 0, B.picked.z)[0] - a)).toBeGreaterThan(80)
+  })
+
+  it('keeps a turn that was made in the hand, and takes back a slip before two fingers', () => {
+    B.open(); frames()
+    const chair = of('chair'), from = chair.rot
+    tap(chair.x, chair.z)
+    press('move'); B.aim(-6, 12)
+    for (let i = 0; i < 3 && B.hand; i++) { press('put'); frames(20) }
+    const now = chair.rot
+    press('move'); press('turn')
+    press('done')
+    expect([chair.x, chair.z, chair.rot === now, inv.fresh && s.spots.chair?.[2] === chair.rot]).toEqual([-6, 12, false, true])
+    expect(from).toBeDefined()
+    // Two fingers want to come closer. The first one lands on the chair a moment earlier and slips.
+    frames(14); B.open(); frames()
+    tap(-6, 12)
+    const [x, y] = B.onScreen(-6, 0, 12), before = JSON.stringify([chair.x, chair.z, chair.rot, s.spots])
+    finger('pointerdown', x, y, 1); finger('pointermove', x + 30, y + 4, 1)
+    frames(1)
+    finger('pointerdown', x + 120, y, 2)
+    expect([B.hand, name(B.picked), JSON.stringify([chair.x, chair.z, chair.rot, s.spots]) === before]).toEqual([null, 'chair', true])
+    finger('pointerup', x + 30, y + 4, 1); finger('pointerup', x + 120, y, 2)
   })
 
   it('selects what stands, moves it, turns it and keeps the way back', () => {
