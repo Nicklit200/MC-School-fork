@@ -1277,7 +1277,7 @@ function place(t) {
 // Whatever his hands and feet were doing stops.
 function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; job = way = null; }
 const builder = createBuilder({
-  s, R, cam, sun, scene, say, burst, gainXp, changed, improve, art: (k) => panel.art(k), source: (k) => panel.source(k), eye: () => camAt, graded: () => event("up"),
+  s, R, cam, sun, scene, say, burst, gainXp, changed, improve, art: (k) => panel.art(k), eye: () => camAt, graded: () => event("up"),
   get world() { return world; },
   ahead: () => [s.x + Math.sin(facing) * 3, s.z + Math.cos(facing) * 3],
   // As long as he builds the world stands still.
