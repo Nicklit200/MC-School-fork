@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 // @ts-ignore: plain JS game module
-import { ROADS, RUN, fair, finishRun, heartsOf, isClear, left, progressOf, startRun, stepRun, total, trip } from '../../sever/roads.js'
+import { BITE, ROADS, RUN, fair, finishRun, isClear, left, progressOf, startRun, stepRun, total, trip } from '../../sever/roads.js'
 
 type Input = { dir?: number; shoot?: string | null; armed?: number }
 const farm = ROADS.farm, sum = (l: number[]) => l.reduce((a, b) => a + b, 0)
@@ -26,7 +26,7 @@ describe('Sever road to the farm', () => {
     for (const [i, back] of [false, true, false].entries()) {
       const { run } = play(s, back, i + 1)
       expect(run.state).toBe('done')
-      expect(run.hp).toBe(RUN.hearts)
+      expect(run.hp).toBe(100)
       expect(run.t).toBeCloseTo(farm.length / RUN.speed, 0)
       expect(left(s, farm)).toEqual([3, 3, 3, 3])
     }
@@ -110,7 +110,7 @@ describe('Sever road to the farm', () => {
     expect(JSON.stringify(s)).toBe(state)
   })
 
-  it('is lost when the last heart goes on the very last step', () => {
+  it('is lost when the last bit of health goes on the very last step', () => {
     const run = startRun({}, farm, false, 7), f = run.foes.at(-1)
     Object.assign(run, { m: farm.length - 0.05, hp: 1 })
     run.foes.slice(0, -1).forEach((o: any) => { o.state = 'past' })
@@ -119,12 +119,30 @@ describe('Sever road to the farm', () => {
     expect(run.state).toBe('lost')
   })
 
-  it('takes a heart when he runs into somebody, then leaves him a second', () => {
-    const run = startRun({}, farm, false, 7)
-    let hurt = 0
-    while (run.state === 'run' && run.m < 40) hurt += stepRun(run, { dir: Math.sign(run.foes[0].x - run.x) * (Math.abs(run.foes[0].x - run.x) > 0.1 ? 1 : 0) }).filter((e: any) => e.t === 'hurt').length
-    expect(hurt).toBe(1)
-    expect(run.hp).toBe(RUN.hearts - 1)
+  it('takes health when he runs into somebody, less through armour, then leaves him a second', () => {
+    const meet = (hero: object) => {
+      const run = startRun({}, farm, false, 7, hero)
+      let hurt = 0
+      while (run.state === 'run' && run.m < 40) hurt += stepRun(run, { dir: Math.sign(run.foes[0].x - run.x) * (Math.abs(run.foes[0].x - run.x) > 0.1 ? 1 : 0) }).filter((e: any) => e.t === 'hurt').length
+      expect(hurt).toBe(1)
+      return { hp: run.hp, bite: BITE[run.foes[0].look] }
+    }
+    const bare = meet({ hp: 80, max: 120 })
+    expect(bare.hp).toBe(80 - bare.bite)
+    expect(meet({ hp: 80, max: 120, armor: 50 }).hp).toBe(80 - bare.bite / 2)
+    // Whoever bites on these roads is known, and nobody kills a healthy hero with one bite.
+    for (const r of Object.values(ROADS) as any[]) for (const g of r.groups) for (const k of g.look) { expect(BITE[k], k).toBeGreaterThan(20); expect(BITE[k], k).toBeLessThan(60) }
+  })
+
+  it('lets a hero of iron health get up once', () => {
+    const run = startRun({}, farm, false, 7, { hp: 5, max: 120, rise: true }), f = run.foes[0], log: string[] = []
+    const bitten = () => { run.held = { id: f.id, t: RUN.hold }; log.push(...stepRun(run).map((e: any) => e.t)) }
+    bitten()
+    expect([run.hp, run.state]).toEqual([60, 'run'])
+    run.hp = 5
+    bitten()
+    expect([run.hp, run.state]).toEqual([0, 'lost'])
+    expect(log).toEqual(['hurt', 'rise', 'hurt', 'lost'])
   })
 
   it('saves him once with the knife, and only if he uses it in time', () => {
@@ -138,35 +156,34 @@ describe('Sever road to the farm', () => {
     }
     const saved = startRun({}, farm, false, 7, { knife: true })
     expect(into(saved, true, 40)).toEqual(['held', 'stab'])
-    expect([saved.hp, saved.knife, saved.killed]).toEqual([RUN.hearts, 0, [saved.foes[0].id]])
+    expect([saved.hp, saved.knife, saved.killed]).toEqual([100, 0, [saved.foes[0].id]])
     // The next one finds him without a knife.
     expect(into(saved, true, 70)).toEqual(['hurt'])
-    expect(saved.hp).toBe(RUN.hearts - 1)
+    expect(saved.hp).toBe(100 - BITE[saved.foes[1].look])
 
     const slow = startRun({}, farm, false, 7, { knife: true })
     expect(into(slow, false, 40)).toEqual(['held', 'hurt'])
-    expect([slow.hp, slow.knife, slow.killed.length]).toEqual([RUN.hearts - 1, 1, 0])
+    expect([slow.hp, slow.knife, slow.killed.length]).toEqual([100 - BITE[slow.foes[0].look], 1, 0])
     expect(into(startRun({}, farm, false, 7), true, 40)).toEqual(['hurt'])
   })
 
-  it('gives hearts back for a bandage, one at a time and never more than he has room for', () => {
-    expect([25, 60, 120].map(heartsOf)).toEqual([1, 2, 3])
+  it('heals with a bandage, one at a time and never more than he has room for', () => {
     const run = startRun({}, farm, false, 5), step = (input: object) => stepRun(run, input).map((e: any) => e.t)
-    expect(step({ heal: 1 })).toEqual([])
-    run.hp = 1
-    expect(step({ heal: 1 })).toEqual(['heal'])
-    expect(run.hp).toBe(2)
+    expect(step({ heal: 25 })).toEqual([])
+    run.hp = 40
+    expect(step({ heal: 25 })).toEqual(['heal'])
+    expect(run.hp).toBe(65)
     // The next one has to wait a moment, so a nervous finger does not waste it.
-    expect(step({ heal: 1 })).toEqual([])
+    expect(step({ heal: 25 })).toEqual([])
     for (let t = 0; t < RUN.salve + 0.1; t += RUN.step) step({})
-    expect(step({ heal: 3 })).toEqual(['heal'])
-    expect(run.hp).toBe(RUN.hearts)
+    expect(step({ heal: 60 })).toEqual(['heal'])
+    expect(run.hp).toBe(100)
     // In the grip only the knife helps.
-    run.hp = 1
+    run.hp = 10
     run.balm = 0
     run.held = { id: run.foes[0].id, t: 0 }
-    expect(step({ heal: 3 })).toEqual([])
-    expect(run.hp).toBe(1)
+    expect(step({ heal: 60 })).toEqual([])
+    expect(run.hp).toBe(10)
   })
 
   it('stands still in the grip, whatever he presses', () => {
@@ -202,7 +219,7 @@ describe('Sever road to the farm', () => {
         const before = run.foes.filter((f: any) => f.state === 'seen')
         stepRun(run, { dir: [-1, 0, 1][Math.floor(run.t / 0.7 + seed) % 3] })
         for (const f of before) if (f.state === 'grab') expect(fair(run.x, [{ x: f.x + Math.max(-1.56, Math.min(1.56, f.aim - f.x)) }], (f.z - run.m) / RUN.speed), `seed ${seed} ${f.group}`).toBe(true)
-        if (run.hp < RUN.hearts) run.hp = RUN.hearts
+        run.hp = run.max
       }
     }
   })

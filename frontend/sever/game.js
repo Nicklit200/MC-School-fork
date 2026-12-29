@@ -1,11 +1,11 @@
 import * as T from "three";
 import { ITEMS, RECIPES, BUILDS, madeAt, isTree, FOES, ZONES, NODES, REGROW, CHAPTERS, STEPS, SHEET, FORT, FOLK, PRINTS, HEAVY, SAFES } from "./data.js";
-import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, defence, level, maxHp, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, reload, rank, bonus, points, spared, errand, errands, staffed, nextLevel } from "./inventory.js";
+import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, defence, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, reload, rank, bonus, points, spared, errand, errands, staffed, nextLevel } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
 import { createPanel } from "./panel.js";
 import { glyph, MARKS } from "./icons.js";
-import { ROADS, RUN, heartsOf, trip } from "./roads.js";
+import { ROADS, RUN, trip } from "./roads.js";
 import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
@@ -348,7 +348,7 @@ let runner = null;
 // arrow only, the next ones hang on its quiver.
 export const hands = () => {
   const g = s.gear.gun, it = ITEMS[g?.k], m = g?.m || 0, more = it ? sumOf(s.bag, it.ammo) : 0, q = it?.quiver;
-  return { gun: g?.k || null, rounds: q ? Math.min(q, m + more) : m, mag: q || it?.mag || 0, more: q ? 0 : more, knife: !!s.gear.knife, balm: s.gear.quick, spare: s.bag.find((o) => o && ITEMS[o.k].slot === "gun")?.k || null };
+  return { gun: g?.k || null, rounds: q ? Math.min(q, m + more) : m, mag: q || it?.mag || 0, more: q ? 0 : more, knife: !!s.gear.knife, balm: s.gear.quick, hp: Math.ceil(s.hp), max: maxHp(s), armor: defence(s), spare: s.bag.find((o) => o && ITEMS[o.k].slot === "gun")?.k || null };
 };
 // i: where he comes out, back: he starts at the far end.
 // trial: only a try with things that are lent, nothing of it is kept.
@@ -376,10 +376,13 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
     keep: () => { if (!trial) { s.due = i; save(); } return !!trial || storage; },
     gun: trial ? trial.gun : g?.k || null, art: (trial ? trial.gun : g) ? panel.art(trial ? trial.gun : g.k) : "", sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet,
     ammo: () => rounds, knife: trial ? trial.knife : has.knife,
-    balm: cure ? { art: panel.art(cure.k), hearts: heartsOf(ITEMS[cure.k].hp), left: () => cures } : null,
+    balm: cure ? { art: panel.art(cure.k), hp: cureOf(s, cure.k), left: () => cures } : null,
+    ...(trial ? { retry: true } : { hp: Math.ceil(s.hp), max: maxHp(s), armor: defence(s), rise: rank(s, "health") >= 10 && !s.risen }),
     names: { to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, advice: trial || back || has.gun ? "" : has.spare ? "Возьмите оружие в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик " + (i === 1 ? "у тропы." : "у ворот.") },
     onShot() { rounds--; if (trial) return; if (g.m > 0) g.m--; else take({ ...s, zone: 9 }, it.ammo, 1); note(s, "shot"); save(); },
-    onHeal() { cures--; if (trial) return; if (!--s.gear.quick.n) s.gear.quick = null; save(); },
+    onHurt(hp, up) { if (trial) return; s.hp = Math.max(1, hp); if (up) s.risen = true; save(); },
+    onLost() { if (!trial) { s.hp = Math.max(1, Math.round(maxHp(s) * 0.2)); save(); } },
+    onHeal(hp) { cures--; if (trial) return; s.hp = hp; if (!--s.gear.quick.n) s.gear.quick = null; save(); },
     onStab() { if (!trial) { s.gear.knife = null; save(); } },
     onEnd(done, how) {
       runner = null;
@@ -1179,7 +1182,7 @@ function consume(list, i) {
   if (it.quick && s.hp >= maxHp(s)) return say("Здоровье полное");
   if (it.water && !it.food && s.water > 98) return say("Пить не хочется");
   if (it.food && s.food > 98 && s.hp >= maxHp(s)) return say("Есть не хочется");
-  const meal = rank(s, "live") >= 5 ? 1.25 : 1, cure = Math.round((it.hp || 0) * (it.quick && rank(s, "health") >= 5 ? 1.25 : 1));
+  const meal = rank(s, "live") >= 5 ? 1.25 : 1, cure = cureOf(s, o.k);
   s.food = Math.min(100, s.food + (it.food || 0) * meal);
   s.water = Math.min(100, s.water + (it.water || 0) * (it.water > 0 ? meal : 1));
   s.hp = Math.max(1, Math.min(maxHp(s), s.hp + cure));

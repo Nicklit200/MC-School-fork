@@ -157,6 +157,8 @@ export const level = (s) => {
   while (l < TOP && xp >= needOf(l)) xp -= needOf(l++);
   return { l, xp: Math.min(xp, needOf(l)), need: needOf(l) };
 };
+// What a thing heals. A healthy hero gets more out of bandages.
+export const cureOf = (s, k) => Math.round((ITEMS[k].hp || 0) * (ITEMS[k].quick && rank(s, "health") >= 5 ? 1.25 : 1));
 export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health")));
 export function findTool(s, k) {
   if (s.gear.weapon?.k === k) return s.gear.weapon;
