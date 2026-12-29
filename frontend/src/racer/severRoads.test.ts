@@ -83,6 +83,36 @@ describe('Sever road to the farm', () => {
     expect(run.hp).toBe(RUN.hearts - 1)
   })
 
+  it('saves him once with the knife, and only if he uses it in time', () => {
+    const into = (run: any, stab: boolean, to: number) => {
+      const log: string[] = []
+      while (run.state === 'run' && run.m < to) {
+        const f = run.foes.find((o: any) => o.state === 'seen' || o.state === 'grab')
+        for (const e of stepRun(run, { dir: f && Math.abs(f.x - run.x) > 0.15 ? Math.sign(f.x - run.x) : 0, stab: stab && run.held?.t > 0.4 })) log.push(e.t)
+      }
+      return log.filter((t) => ['held', 'stab', 'hurt'].includes(t))
+    }
+    const saved = startRun({}, farm, false, 7, { knife: true })
+    expect(into(saved, true, 40)).toEqual(['held', 'stab'])
+    expect([saved.hp, saved.knife, saved.killed]).toEqual([RUN.hearts, 0, [saved.foes[0].id]])
+    // The next one finds him without a knife.
+    expect(into(saved, true, 70)).toEqual(['hurt'])
+    expect(saved.hp).toBe(RUN.hearts - 1)
+
+    const slow = startRun({}, farm, false, 7, { knife: true })
+    expect(into(slow, false, 40)).toEqual(['held', 'hurt'])
+    expect([slow.hp, slow.knife, slow.killed.length]).toEqual([RUN.hearts - 1, 1, 0])
+    expect(into(startRun({}, farm, false, 7), true, 40)).toEqual(['hurt'])
+  })
+
+  it('stands still in the grip, whatever he presses', () => {
+    const run = startRun({}, farm, false, 7, { knife: true })
+    while (!run.held) stepRun(run, { dir: Math.abs(run.foes[0].x - run.x) > 0.15 ? Math.sign(run.foes[0].x - run.x) : 0 })
+    const at = [run.m, run.x]
+    for (let i = 0; i < 30; i++) stepRun(run, { dir: 1, shoot: run.foes[0].id, armed: 6 })
+    expect([run.m, run.x, run.shots]).toEqual([...at, 0])
+  })
+
   it('never lets him run through a zombie between two pictures', () => {
     const run = startRun({}, farm, false, 7)
     let hurt = 0

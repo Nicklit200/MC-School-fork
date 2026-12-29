@@ -6,6 +6,8 @@ export const RUN = {
   speed: 5, side: 3.6, strafe: 4, ease: 0.1,
   appear: 15, clear: 12, grab: 6, touch: 0.8, walk: 1.3, room: 1.6,
   hearts: 3, mercy: 1, range: 12, rate: 0.35, refill: 6, step: 1 / 60,
+  // How long a zombie holds the hero before it bites. Enough time to draw the knife, if there is one.
+  hold: 1.4,
 };
 // `at` counts from the near end. from: middle walks to the middle of the road, right and left cut the
 // hero off from that side, hunt comes for him from either side. A road back is the same road.
@@ -45,7 +47,8 @@ export const isClear = (s, road) => left(s, road).every((n) => !n);
 const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 // A new attempt. One living zombie of every group comes out on the road, the first of its queue.
-export function startRun(s, road, back = false, seed = 1) {
+// Bare hands do nothing. A knife is good for one grip, then it is gone.
+export function startRun(s, road, back = false, seed = 1, { knife = false } = {}) {
   const p = progressOf(s, road), rand = dice(seed), foes = [];
   for (const g of back ? [...road.groups].reverse() : road.groups) {
     const id = p.queue[g.id][0];
@@ -54,7 +57,7 @@ export function startRun(s, road, back = false, seed = 1) {
     const flip = back ? -1 : 1, side = g.from === "right" ? flip : g.from === "left" ? -flip : rand() < 0.5 ? -1 : 1;
     foes.push({ id, group: g.id, from: g.from, side, z: back ? road.length - g.at : g.at, x: side * (g.from === "middle" ? 1.7 : g.from === "hunt" ? 2.7 : 4.5), aim: g.from === "middle" ? 0 : null, state: "hidden", hit: false });
   }
-  return { id: "run" + seed, road: road.id, back, m: 0, x: 0, vx: 0, hp: RUN.hearts, mercy: 0, t: 0, wait: 0, shots: 0, foes, killed: [], state: "run" };
+  return { id: "run" + seed, road: road.id, back, m: 0, x: 0, vx: 0, hp: RUN.hearts, mercy: 0, t: 0, wait: 0, shots: 0, knife: knife ? 1 : 0, held: null, foes, killed: [], state: "run" };
 }
 
 // Is there always a gap wide enough that he can still reach? Tells whether a meeting is fair.
@@ -67,11 +70,23 @@ export function fair(x, foes, time) {
 }
 
 const say = (run, list, t, f) => list.push({ t, id: f?.id, side: f ? Math.sign(f.x - run.x) || 1 : 0 });
-// One step of the clock. input: dir -1, 0 or 1, and shoot with the id of a zombie. Returns what happened.
-export function stepRun(run, { dir = 0, shoot = null, armed = 0 } = {}, dt = RUN.step) {
+// One step of the clock. input: dir -1, 0 or 1, shoot with the id of a zombie, stab while one of them
+// holds the hero. Returns what happened.
+export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false } = {}, dt = RUN.step) {
   const out = [];
   if (run.state !== "run") return out;
   run.t += dt;
+  // In his grip nothing else moves: the knife, or a bite.
+  if (run.held) {
+    const f = run.foes.find((o) => o.id === run.held.id);
+    if (stab && run.knife) { run.knife = 0; f.state = "down"; run.killed.push(f.id); say(run, out, "stab", f); }
+    else if ((run.held.t += dt) >= RUN.hold) bite(run, out, f);
+    else return out;
+    run.held = null;
+    run.mercy = RUN.mercy;
+    if (run.hp <= 0) { run.state = "lost"; say(run, out, "lost"); }
+    return out;
+  }
   run.wait -= dt;
   run.mercy -= dt;
   // One accepted shot is one round and one zombie.
@@ -100,15 +115,16 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0 } = {}, dt = RUN
     if (!f.hit && gap(x0 - fx, f.z - m0, run.x - f.x, f.z - run.m) <= RUN.touch) {
       f.hit = true;
       if (run.mercy > 0) continue;
-      run.hp--;
+      if (run.knife) { run.held = { id: f.id, t: 0 }; run.vx = 0; say(run, out, "held", f); return out; }
+      bite(run, out, f);
       run.mercy = RUN.mercy;
-      say(run, out, "hurt", f);
     }
   }
   if (run.hp <= 0) { run.state = "lost"; say(run, out, "lost"); }
   else if (run.m >= ROADS[run.road].length) { run.m = ROADS[run.road].length; run.state = "done"; say(run, out, "done"); }
   return out;
 }
+const bite = (run, out, f) => { run.hp--; say(run, out, "hurt", f); };
 // The shortest way of the origin to the straight line between two points.
 function gap(ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, -(ax * dx + az * dz) / l)) : 0;
