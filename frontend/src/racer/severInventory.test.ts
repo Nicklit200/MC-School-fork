@@ -148,6 +148,18 @@ describe('Sever inventory', () => {
     expect(inv.mend(s, gun)).toBe(true)
   })
 
+  it('shows real furnace seconds and speeds them up with the skill', () => {
+    const s = inv.fresh()
+    s.built.push({ t: 'furnace', x: 0, z: 0, rot: 0, line: [{ k: 'ingot', n: 1, left: 12 }] })
+    const b = s.built[0].line[0]
+    expect(inv.secondsOf(s, b)).toBe(12)
+    s.skills.smelt = 10
+    expect(inv.secondsOf(s, b)).toBe(10)
+    inv.heat(s, 5)
+    expect(inv.secondsOf(s, b)).toBe(5)
+    expect(inv.heat(s, 5.1)).toBe(true)
+  })
+
   it('moves loot from a first edition save and survives damaged data', () => {
     const s = inv.restore(null, JSON.stringify({ xp: 300, inv: { tree: 30 }, built: [{ t: 'bench' }] }))
     expect(s.xp).toBe(300)

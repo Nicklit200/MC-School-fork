@@ -217,6 +217,8 @@ export function heat(s, dt) {
   if (!b.left && rank(s, "smelt") >= 10 && Math.random() < 0.15) b.n *= 2;
   return !b.left;
 }
+// Seconds a batch still needs, with the smelter's skill counted in.
+export const secondsOf = (s, b) => Math.ceil(b.left / (1 + bonus(s, "smelt")));
 export const readyOf = (s) => built(s, "furnace")?.line?.filter((o) => !o.left) || [];
 // Hands over finished castings, returns what was taken.
 export function unload(s) {

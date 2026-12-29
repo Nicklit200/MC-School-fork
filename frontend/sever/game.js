@@ -1533,7 +1533,15 @@ function loop(now) {
   const real = (now - last) / 1000, dt = Math.min(0.05, real);
   last = now;
   if (document.hidden || innerWidth <= innerHeight) return;
-  if (panel.mode) { if (figure) drawFigure(dt); return; }
+  if (panel.mode) {
+    if (figure) drawFigure(dt);
+    if (panel.station === "furnace") {
+      // The furnace burns on while the hero stands at its open door.
+      if (heat(s, dt)) { collectCast(); panel.refresh(); }
+      panel.tick();
+    }
+    return;
+  }
   if (!paused) update(dt);
   if (panel.mode) return;
   animate(dt);

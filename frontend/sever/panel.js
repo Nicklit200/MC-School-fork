@@ -1,6 +1,6 @@
 // Full screen windows: inventory, boxes, crafting, journal, map, settings.
 import { ITEMS, SLOTS, RECIPES, BUILDS, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, SKILLS, BRANCHES, GATE, RANKS, FIXES } from "./data.js";
-import { POCKETS, slotCount, shift, split, tidy, pour, equip, unequip, slotOf, defence, level, maxHp, count, missing, progress, note, sumOf, built, fortHp, upgrade, repair, isFort, lineOf, packSize, rank, points, learn, barrier, canMend, mend } from "./inventory.js";
+import { POCKETS, slotCount, shift, split, tidy, pour, equip, unequip, slotOf, defence, level, maxHp, count, missing, progress, note, sumOf, built, fortHp, upgrade, repair, isFort, lineOf, secondsOf, packSize, rank, points, learn, barrier, canMend, mend } from "./inventory.js";
 import { glyph, mark, MARKS } from "./icons.js";
 import { play, setVolume } from "./sound.js";
 
@@ -52,6 +52,12 @@ export function createPanel(g) {
     return '<section class="store"><header>' + art("box") + "<h2>" + store.name + "</h2><span>" + store.list.filter(Boolean).length + " / " + n + '</span></header><div class="bin">' + grid("store", store.list, 0, n) + "</div>" +
       '<p class="note">' + (at(sel) ? about(at(sel).k) : "Коснитесь вещи дважды, чтобы переложить её.") + "</p><footer>" + btn("takeall", "Взять всё", "teal wide", !store.list.some(Boolean)) + btn("sortstore", glyph("sort"), "square teal") + btn("putall", "Сложить всё", "teal wide", !s.bag.some(Boolean)) + "</footer></section>";
   }
+  const timeOf = (b) => (b.left > 0 ? secondsOf(s, b) + " с" : "Готово");
+  // Only the numbers change, so buttons and scrolling stay untouched.
+  function tick() {
+    const line = built(s, "furnace")?.line || [];
+    root.querySelectorAll(".oven b").forEach((el, i) => { const text = line[i] ? timeOf(line[i]) : ""; if (el.textContent !== text) el.textContent = text; });
+  }
   function crafting() {
     const build = tab === "build", all = build ? BUILDS : Object.fromEntries(Object.entries(RECIPES).filter(([, r]) => (r.at || "items") === tab)), line = built(s, "furnace")?.line || [];
     if (!all[recipe]) recipe = Object.keys(all)[0];
@@ -59,7 +65,7 @@ export function createPanel(g) {
     const stats = [r.n > 1 && r.n + " штук за раз", r.sec && r.sec + " секунд", it.dmg && it.dmg + " урона", it.mag && "магазин " + it.mag, it.range && "дальность " + it.range, it.wear && "ресурс " + it.wear, it.def && "защита " + it.def + "%", it.hp > 0 && "+" + it.hp + " здоровья"].filter(Boolean).join(" · ");
     return '<section class="recipes"><header>' + glyph({ furnace: "fire", gunbench: "gun", build: "wall" }[tab] || "craft") + "<h2>" + { items: "Сделать руками", bench: "Верстак", furnace: "Плавильная печь", gunbench: "Оружейный верстак", build: "Стройка" }[tab] + '</h2></header><div class="list">' +
       Object.entries(all).map(([k, v]) => '<button data-op="recipe:' + k + '" class="card' + (k === recipe ? " on" : "") + (!missing(s, v.cost).length && ok(v) ? " ready" : "") + '">' + art(k) + "<span>" + (build ? v.name : ITEMS[k].name) + "</span>" + (!ok(v) ? '<u>' + glyph("lock") + "</u>" : "") + "</button>").join("") + "</div></section>" +
-      '<section class="plan"><div class="blue">' + art(recipe) + "<h2>" + it.name + "</h2><small>" + stats + "</small></div><p>" + (build ? it.note : about(recipe, true)) + "</p>" + (tab === "furnace" && line.length ? '<div class="oven">' + glyph("fire") + line.map((b) => "<span>" + art(b.k) + "<b>" + (b.left > 0 ? Math.ceil(b.left) + " с" : "Готово") + "</b></span>").join("") + "</div>" : "") + '<div class="mats">' +
+      '<section class="plan"><div class="blue">' + art(recipe) + "<h2>" + it.name + "</h2><small>" + stats + "</small></div><p>" + (build ? it.note : about(recipe, true)) + "</p>" + (tab === "furnace" && line.length ? '<div class="oven">' + glyph("fire") + line.map((b) => "<span>" + art(b.k) + "<b>" + timeOf(b) + "</b></span>").join("") + "</div>" : "") + '<div class="mats">' +
       Object.entries(r.cost).map(([k, n]) => '<div class="' + (miss[k] ? "short" : "") + '">' + art(k) + "<span>" + ITEMS[k].name + (miss[k] && source(k) ? "<small>" + source(k) + "</small>" : "") + "</span><b>" + count(s, k) + " / " + n + "</b></div>").join("") + "</div>" +
       (locked ? '<p class="warn">Сначала постройте дома: ' + BUILDS[r.at].name.toLowerCase() + ".</p>" : full ? '<p class="warn">Печь загружена. Заберите готовое.</p>' : build && s.zone ? '<p class="warn">Строить можно только дома.</p>' : s.zone ? "" : '<p class="note">Дома материалы берутся и из ящиков.</p>') +
       "<footer>" + btn("make", done ? "Уже построено" : build ? "Разместить" : tab === "furnace" ? "В печь" : tab === "gunbench" ? "Собрать" : "Создать", "gold wide", !!Object.keys(miss).length || locked || done || full || (build && (s.zone || s.wave))) + "</footer></section>";
@@ -297,5 +303,5 @@ export function createPanel(g) {
   }
   window.addEventListener("pointerup", drop);
   window.addEventListener("pointercancel", drop);
-  return { open, close, art, get mode() { return mode; }, refresh: () => mode && render(), sumOf };
+  return { open, close, art, get mode() { return mode; }, get station() { return mode === "craft" ? tab : null; }, tick, refresh: () => mode && render(), sumOf };
 }
