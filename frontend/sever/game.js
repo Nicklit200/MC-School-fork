@@ -5,7 +5,7 @@ import { survivor, human, FACES, infected, beast, pose, item, dispose, textures 
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
 import { createPanel } from "./panel.js";
 import { createBuilder } from "./builder.js";
-import { aside, crumble, repairs, scrap, titleOf } from "./yard.js";
+import { aside, closing, crumble, repairs, scrap, titleOf } from "./yard.js";
 import { glyph, MARKS } from "./icons.js";
 import { ROADS, RUN, firstLock, left, lockOf, opensWith, trip } from "./roads.js";
 import { createRunner } from "./runner.js";
@@ -944,7 +944,7 @@ function use(o = nearest()) {
   if (o.t === "find") return search(o);
   if (o.t === "corpse" || o.store || o.loot) return openStore(o);
   if (isFort(o.built)) return panel.open("wall", { wall: o.built, obj: o });
-  if (o.hole || o.ruin) return hunted(6) ? fail("Сначала отбейтесь от зомби") : panel.open("mend", { title: titleOf(o), jobs: repairs(world, s, o), run: builder.restore });
+  if (o.hole || o.ruin) return hunted(6) ? fail("Сначала отбейтесь от зомби") : panel.open("mend", { title: titleOf(o), jobs: repairs(world, s, o).map((q) => ({ ...q, no: q.k === "mend" ? closing(world, q.o) : "" })), run: builder.restore });
   if (o.node) {
     if (o.node.tool && !findTool(s, o.node.tool)) return fail(o.node.tool === "axe" ? "Нужен топор" : "Нужна кирка");
     job = { o, t: 0 };

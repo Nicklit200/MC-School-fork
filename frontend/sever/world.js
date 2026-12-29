@@ -205,7 +205,8 @@ export function createWorld(scene, s, arrive) {
     if (type === "door" || type === "broken") openings.push({ x, z, along });
     const put2 = (dx, len) => walls.push({ see: type === "window" || type === "broken", ...(along ? { x: x + dx, z, hw: len, hd: 0.15 } : { x, z: z - dx, hw: 0.15, hd: len }) });
     if (type === "door") { put2(-0.82, 0.18); put2(0.82, 0.18); }
-    else if (type === "broken") { put2(-0.45, 0.55); holes.push({ t: "breach", hole: x + ":" + z, g, x, z, l: 0, rot: g.rotation.y, r: 0, size: 1, along, brick, part: walls.at(-1) }); }
+    // Wide enough for the ways, which keep to the middle of half metre cells: whoever wants in comes through here too.
+    else if (type === "broken") { put2(-0.53, 0.47); holes.push({ t: "breach", hole: x + ":" + z, g, x, z, l: 0, rot: g.rotation.y, r: 0, size: 1, along, brick, part: walls.at(-1) }); }
     else put2(0, 1);
   };
   for (let i = 0; i < 4; i++) tree(i);
@@ -329,15 +330,15 @@ export function createWorld(scene, s, arrive) {
   plan.length = 0;
   if (zone && !place) { const bike = s.built.find((b) => b.t === "bike"); if (bike) add("bike", spots[0][0] + 1.6, spots[0][1] + 0.4, 0.6, { built: bike, store: bike, name: BUILDS.bike.name }); }
   const wind = { value: 0 }, land = place ? null : ground(root, zone, mood, patches, wind), thin = mist(place?.root || root, edge, scene.fog?.color || new T.Color(mood.fog), wind);
-  const blocked = (x, z, r, skip, l = 0) => objects.some((o) => o.l === l && o !== skip && !(skip === "hero" && o.t === "gate") && (o.hw ? Math.abs(o.x - x) < o.hw + r && Math.abs(o.z - z) < o.hd + r : o.r && Math.hypot(o.x - x, o.z - z) < o.r * o.size + r)) || (place ? !!place.hits(x, z, r, skip, l) : walls.some((w) => Math.abs(w.x - x) < w.hw + r && Math.abs(w.z - z) < w.hd + r));
+  const blocked = (x, z, r, skip, l = 0) => objects.some((o) => o.l === l && o !== skip && !(skip === "hero" && o.t === "gate") && !(skip === "any" && FORT.includes(o.t)) && (o.hw ? Math.abs(o.x - x) < o.hw + r && Math.abs(o.z - z) < o.hd + r : o.r && Math.hypot(o.x - x, o.z - z) < o.r * o.size + r)) || (place ? !!place.hits(x, z, r, skip, l) : walls.some((w) => Math.abs(w.x - x) < w.hw + r && Math.abs(w.z - z) < w.hd + r));
 
   // Path grid with half-unit cells.
   const half = place ? Math.ceil(edge + 2) : SIZE, N = half * 4, cell = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + half) * 2))), pos = (i) => i / 2 - half + 0.25;
-  // Gates are open for the hero only, so there are two grids. A third one, "bare", knows none of the walls he put up.
+  // Gates are open for the hero only, so there are two grids. A third one, "any", knows none of the walls he put up.
   const bake = (who) => {
     const grid = new Uint8Array(N * N);
     if (place) for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) grid[z * N + x] = blocked(pos(x), pos(z), 0.3, who) ? 1 : 0;
-    else for (const o of [...objects, ...walls]) if ((o.hw || o.r) && !(who === "hero" && o.t === "gate") && !(who === "bare" && FORT.includes(o.t))) stamp(grid, o);
+    else for (const o of [...objects, ...walls]) if ((o.hw || o.r) && !(who === "hero" && o.t === "gate") && !(who === "any" && FORT.includes(o.t))) stamp(grid, o);
     return grid;
   };
   // Marks the cells where nobody fits beside a thing. The same as asking blocked() for every cell, only much quicker.

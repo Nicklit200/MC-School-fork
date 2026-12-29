@@ -132,7 +132,7 @@ export function createPanel(g) {
   const WHOLE = { mend: ["Собрать стену", "Будет целая стена дома, зомби её не сломают"], rebuild: ["Собрать заново", "Половина материала уцелела, стена будет деревянной"] };
   function broken() {
     const jobs = store.jobs.filter((v) => WHOLE[v.k]);
-    return '<section class="plan narrow fort"><small>' + (store.jobs.length > 1 ? "Разрушено" : "Старый дом") + "</small><h1>" + store.title + '</h1><div class="' + (jobs.length > 1 ? "pair" : "one") + '">' + jobs.map((v) => "<div><p>" + WHOLE[v.k][1] + "</p>" + bill(v.cost) + btn("job:" + v.k, WHOLE[v.k][0], "gold", !!missing(s, v.cost).length) + "</div>").join("") + "</div>" +
+    return '<section class="plan narrow fort"><small>' + (store.jobs.length > 1 ? "Разрушено" : "Старый дом") + "</small><h1>" + store.title + '</h1><div class="' + (jobs.length > 1 ? "pair" : "one") + '">' + jobs.map((v) => "<div><p" + (v.no ? ' class="bad">' + v.no : ">" + WHOLE[v.k][1]) + "</p>" + bill(v.cost) + btn("job:" + v.k, WHOLE[v.k][0], "gold", !!v.no || !!missing(s, v.cost).length) + "</div>").join("") + "</div>" +
       (store.jobs.some((v) => v.k === "sweep") ? '<div class="stack">' + btn("job:sweep", "Убрать обломки") + "</div>" : "") + "</section>";
   }
   function skills() {

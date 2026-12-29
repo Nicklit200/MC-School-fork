@@ -117,18 +117,60 @@ describe('Sever yard', () => {
     expect(yard.hindrance(world, s, { t: 'wall', x: 17, z: -3, rot: Q })).toBe('')
   })
 
-  it('keeps one way into the house free of furniture, also behind walls of his own', () => {
+  it('never closes the last way out of the house for good', () => {
     const { s, world } = home()
     rich(s)
-    for (const [k, x, z] of [['table', 5, -9.5], ['chair', 6.5, -9.5], ['chair2', 5, -8]] as const) expect(yard.move(world, s, world.objects.find((o: any) => o.spot === k), { x, z, rot: 0 }), k).toBe(true)
-    // Before the door he may put something as long as the corridor is open, but then not there as well.
-    expect(yard.build(world, s, { t: 'wardrobe', x: 6, z: -5, rot: 0 })).toBeTruthy()
-    expect(yard.hindrance(world, s, { t: 'box', x: 10.2, z: -7, rot: Q })).toBe('Так вы загородите проход')
-    // Walls in both of them change nothing: once they are broken there has to be a way.
+    // Boxes in the door and in the corridor are fine as long as there is a hole in the wall. Then it has to stay.
+    const door = yard.build(world, s, { t: 'smallbox', x: 6, z: -4, rot: 0 }), corridor = yard.build(world, s, { t: 'smallbox', x: 11, z: -7, rot: 0 }), before = JSON.stringify(s)
+    expect([!!door, !!corridor]).toEqual([true, true])
+    expect(yard.closing(world, hole(world))).toBe('Сначала освободите дверь или коридор, иначе из дома не выйти')
+    expect([yard.mend(world, s, hole(world)), JSON.stringify(s) === before, world.openings.length]).toEqual([false, true, 4])
+    // One of them away, and the wall can be closed. The way that is left stays a way.
+    expect(yard.move(world, s, find(world, 'smallbox'), { x: -6, z: 12, rot: 0 })).toBe(true)
+    expect([yard.closing(world, hole(world)), yard.mend(world, s, hole(world))]).toEqual(['', true])
+    expect(yard.hindrance(world, s, { t: 'smallbox', x: 6, z: -4, rot: 0 })).toBe('Так вы загородите проход')
+  })
+
+  it('counts his own walls as ways, because they can be broken', () => {
+    const { s, world } = home()
+    rich(s)
+    // All three passages walled up: that is what the story asks for.
+    wall(world, s, 'wall', 6, -4); wall(world, s, 'wall', 11, -7, Q); wall(world, s, 'wall', 8, -4)
+    expect(!!yard.build(world, s, { t: 'smallbox', x: 6, z: -4.5, rot: 0 })).toBe(true)
+    expect(!!yard.build(world, s, { t: 'smallbox', x: 10.5, z: -5.5, rot: 0 })).toBe(true)
+    // Behind the third one nothing may stand, or whoever breaks it would still not get in.
+    expect([[8, -4.5], [8, -5], [7.5, -4.5], [8.5, -4.5]].map(([x, z]) => yard.hindrance(world, s, { t: 'box', x, z, rot: 0 }))).toContain('Так вы загородите проход')
+    // With a barrier in the hole the wall of the house cannot be mended, and once it is gone the boxes are in the way.
+    const [barrier] = s.built.filter((b: any) => b.t === 'wall' && b.x === 8)
+    expect(yard.scrap(world, s, world.objects.find((o: any) => o.built === barrier))).toBe('')
+    expect(yard.closing(world, hole(world))).toBe('Сначала освободите дверь или коридор, иначе из дома не выйти')
+  })
+
+  it('lets the infected in through a broken wall until it is mended', () => {
+    const { s, world } = home(), way = () => world.path({ x: 9, z: 0 }, { x: 8.5, z: -7 }, 30000, 'foe'), near = (x: number, z: number) => way().some((p: any) => Math.hypot(p.x - x, p.z - z) < 0.8)
+    rich(s)
     wall(world, s, 'wall', 6, -4); wall(world, s, 'wall', 11, -7, Q)
-    expect(world.joined({ x: 6, z: -8 }, { x: 0, z: 5 })).toBe(false)
-    expect(yard.hindrance(world, s, { t: 'box', x: 10.2, z: -7, rot: Q })).toBe('Так вы загородите проход')
-    expect(yard.hindrance(world, s, { t: 'box', x: 7.5, z: -10, rot: 0 })).toBe('')
+    // Door and corridor are closed, and still they come: through the hole.
+    expect([near(8.4, -4), world.joined({ x: 9, z: 0 }, { x: 8.5, z: -7 }, 'foe')]).toEqual([true, true])
+    expect(yard.mend(world, s, hole(world))).toBe(true)
+    expect(world.joined({ x: 9, z: 0 }, { x: 8.5, z: -7 }, 'foe')).toBe(false)
+    // The one in the workshop as well.
+    const yardside = { x: 18.5, z: -3.5 }, inside = { x: 15.5, z: -3.5 }
+    expect(world.path(yardside, inside, 30000, 'foe').length).toBeLessThan(9)
+    expect(yard.mend(world, s, hole(world, '17:-3'))).toBe(true)
+    expect(world.path(yardside, inside, 30000, 'foe').length).toBeGreaterThan(9)
+  })
+
+  it('puts nobody into the wall he mends', () => {
+    const { s, world } = home()
+    rich(s)
+    const o = hole(world), man = { x: o.x + 0.55, z: o.z }
+    expect(world.blocked(man.x, man.z, 0.25, 'hero')).toBe(false)
+    expect(yard.mend(world, s, o)).toBe(true)
+    expect(world.blocked(man.x, man.z, 0.25, 'hero')).toBe(true)
+    const to = yard.aside(world, man, o.part)
+    expect([world.blocked(to.x, to.z, 0.3, 'hero'), Math.hypot(to.x - man.x, to.z - man.z) < 1]).toEqual([false, true])
+    expect(yard.aside(world, { x: o.x, z: o.z + 2 }, o.part)).toBeNull()
   })
 
   it('says what is in the way', () => {
