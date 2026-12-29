@@ -14,12 +14,12 @@ const legsOf = (b, hex, x, z, h, w = 0.16) => { for (const s of [-1, 1]) for (co
 const THINGS = {
   applebox: [0.6, 0.46, 0.4, (b) => { for (const s of [-1, 1]) for (const y of [0.02, 0.16]) b.box("wood", pick([0xd8b48c, 0xc8a078]), 0, y, s * 0.2, 0.58, 0.12, 0.025).box("wood", 0xc8a078, s * 0.28, y, 0, 0.025, 0.12, 0.4); b.box("wood", 0x9a7a5c, 0, 0.05, 0, 0.54, 0.1, 0.38); if (!b.bare) for (let i = 0; i < 15; i++) b.ball("*plain", pick([0xb8342a, 0xc84a30, 0xd8a83c]), -0.2 + (i % 5) * 0.1 + wob(0.02), 0.22 + (i % 2) * 0.03, -0.11 + Math.floor(i / 5) * 0.11, 0.055, 0.052, 0.055, 7, 5); }],
   arch: [0, 0, 0, (b, o, W) => { for (const s of [-1, 1]) { b.box("wood", 0xc0a080, s * 2.2, 0, 0, 0.24, 3.5, 0.24).geo("rock", 0xc0b8b0, stone(), s * 2.2, 0.12, 0.05, [0.34, 0.24, 0.34], 0, s); W.post(s * 2.2, 0, 0.14); } b.on({ tall: true }, () => { b.box("wood", 0xb89878, 0, 3.4, 0, 5.2, 0.22, 0.26); for (const s of [-1, 1]) { b.bar("wood", 0xb89878, s * 2.2, 2.7, 0, s * 1.55, 3.42, 0, 0.12).rod("*metal", 0x5a5450, s * 1.05, 3.4, 0, s * 1.05, 3.08, 0, 0.014, 4); } b.box("wood", 0xe0c09a, 0, 2.5, 0, 2.6, 0.58, 0.07).sign("farm", 0, 2.55, 0.04, 2.4, 0.48).sign("farm", 0, 2.55, -0.04, 2.4, 0.48, P); }); }],
-  // The old boiler under the house.
-  boiler: [1.3, 1.1, 2, (b) => {
+  // The old boiler under the house. Its pipe goes straight up to the chimney.
+  boiler: [1.3, 1.1, 2, (b) => b.on({ tall: true }, () => {
     b.box("brick", 0xb8a498, 0, 0, 0, 1.3, 0.28, 1.1).cyl("*metal", 0x6a5a50, 0, 0.28, 0, 0.5, 1.35, 18).lathe("*metal", 0x5e5048, [[0.5, 0], [0.36, 0.2], [0.14, 0.28], [0, 0.28]], 0, 1.63, 0, 18); for (const y of [0.42, 0.98, 1.52]) b.ring("*metal", 0x3a3230, 0, y, 0, 0.505, 0.022, 0, 0, 0, 18, 4);
     b.box("*metal", 0x2a2624, 0, 0.48, 0.47, 0.46, 0.42, 0.1).box("!plain", 0xff7a2a, 0, 0.58, 0.522, 0.3, 0.12, 0.012).rod("*metal", 0xa89888, 0.15, 0.82, 0.55, 0.25, 0.82, 0.55, 0.014, 5).cyl("*plain", 0xf0ece0, 0, 1.18, 0.5, 0.09, 0.03, 12, 0.09, P / 2).rod("plain", 0xb8342a, 0, 1.225, 0.52, 0.05, 1.26, 0.52, 0.007, 3);
-    b.rod("*metal", 0x7a6a5e, 0, 1.86, 0, 0, 2.36, 0, 0.1, 9).rod("*metal", 0x7a6a5e, -0.04, 2.3, 0, 1.6, 2.3, 0, 0.1, 9).rod("*metal", 0x8a5a44, -0.46, 1.2, -0.1, -0.8, 1.2, -0.1, 0.04, 7).rod("*metal", 0x8a5a44, -0.78, 1.2, -0.1, -0.78, 0, -0.1, 0.04, 7);
-  }],
+    b.rod("*metal", 0x7a6a5e, 0, 1.86, 0, 0, 2.56, 0, 0.1, 9).ring("*metal", 0x3a3230, 0, 2.2, 0, 0.105, 0.02, 0, 0, 0, 12, 4).rod("*metal", 0x8a5a44, -0.46, 1.2, -0.1, -0.8, 1.2, -0.1, 0.04, 7).rod("*metal", 0x8a5a44, -0.78, 1.2, -0.1, -0.78, 0, -0.1, 0.04, 7);
+  })],
   bed2: [1.2, 3, 0.5, (b, o) => {
     const w = o.w, d = o.d;
     for (const s of [-1, 1]) for (const y of [0, 0.16]) b.box("wood", pick([0xd8b890, 0xc4a27c]), s * (w / 2 - 0.03), y, 0, 0.06, 0.15, d).box("wood", pick([0xd8b890, 0xc4a27c]), 0, y, s * (d / 2 - 0.03), w, 0.15, 0.06);
@@ -61,9 +61,12 @@ const THINGS = {
   hose: [0, 0, 0, (b) => { for (let i = 0; i < 4; i++) b.ring("*plain", 0x3f7a4a, wob(0.05), 0.02 + i * 0.028, wob(0.05), 0.24 + wob(0.05), 0.018, 0, 0, 0, 16, 5); b.rod("*plain", 0x3f7a4a, 0.24, 0.02, 0, 0.75, 0.02, 0.5, 0.018, 5).rod("*metal", 0xc8a050, 0.75, 0.02, 0.5, 0.86, 0.03, 0.6, 0.026, 6); }],
   jerry: [0.36, 0.2, 0.5, (b, o) => { const c = o.hex ?? 0xa83a2c; b.soft("*metal", c, 0, 0, 0, 0.34, 0.42, 0.17, 0.04).box("*metal", c, -0.03, 0.44, 0, 0.18, 0.025, 0.03).cyl("*metal", 0x2a2c2e, 0.12, 0.41, 0, 0.032, 0.06, 7); for (const s of [-1, 1]) b.bar("*metal", c, -0.12, 0.06, s * 0.09, 0.12, 0.34, s * 0.09, 0.025).bar("*metal", c, 0.12, 0.06, s * 0.09, -0.12, 0.34, s * 0.09, 0.025); }],
   ladder2: [0.7, 0.9, 1.9, (b) => { for (const s of [-1, 1]) b.bar("wood", 0xd8b48c, s * 0.3, 0, 0.42, s * 0.18, 1.9, 0, 0.07, 0.04).bar("wood", 0xc8a078, s * 0.26, 0, -0.42, s * 0.16, 1.86, -0.03, 0.05, 0.04); for (let i = 1; i < 7; i++) { const t = i / 7; b.box("wood", 0xd8b48c, 0, t * 1.9, 0.42 * (1 - t), 0.6 - t * 0.22, 0.03, 0.1); } b.lathe("wood", 0xb8946c, [[0.12, 0], [0.16, 0.2], [0.14, 0.2], [0, 0.14]], 0.02, 1.92, -0.02, 10); for (let i = 0; i < 5; i++) b.ball("*plain", 0xb8342a, 0.02 + Math.cos(i * 1.26) * 0.07, 2.1, -0.02 + Math.sin(i * 1.26) * 0.07, 0.05, 0.05, 0.05, 7, 4); }],
+  // Whoever comes up the stairs behind this rail stays visible.
+  loftrail: [0.12, 3.72, 1.3, (b, o, W) => b.on({ tall: true }, () => W.draw("stall", b, { l: 3.72 }))],
   pier: [0, 0, 0, (b) => { for (let i = 0; i < 24; i++) b.box("wood", pick([0xc8b49c, 0xb09a82, 0xd8c4aa]), wob(0.05), 0.19, -2.45 + i * 0.213, 1.62 + wob(0.08), 0.05, 0.19, 0, wob(0.02)); for (const s of [-1, 1]) { b.box("wood", 0x9a8470, s * 0.62, 0.08, 0, 0.1, 0.12, 5); for (const z of [-0.9, 0.8, 2.36]) { b.cyl("bark", 0xc8b09c, s * 0.8, 0, z, 0.085, z > 2 ? 0.86 : 0.62, 8).cyl("grain", 0xd8bc94, s * 0.8, z > 2 ? 0.86 : 0.62, z, 0.078, 0.01, 8); } b.rod("plain", 0xc8b890, s * 0.8, 0.52, 0.8, s * 0.8, 0.42, 1.6, 0.018, 4).rod("plain", 0xc8b890, s * 0.8, 0.42, 1.6, s * 0.8, 0.62, 2.36, 0.018, 4); } b.shade(1.6, 5, 0.6); }],
   pipe: [0, 0, 0, (b) => b.on({ tall: true }, () => { b.rod("*metal", 0xa8b4b8, 0, 6.9, -2.2, 0, 6.9, 2.1, 0.09, 8).rod("*metal", 0xa8b4b8, 0, 6.9, 0, -2.6, 0.4, 0.4, 0.1, 8).box("*metal", 0x7e8a8e, -2.6, 0, 0.4, 0.7, 0.6, 0.7); })],
-  potatoes: [1.5, 1, 0.6, (b) => { for (const s of [-1, 1]) for (const y of [0, 0.2]) b.box("wood", pick([0xc8a880, 0xb89470]), 0, y, s * 0.46, 1.5, 0.18, 0.05).box("wood", pick([0xc8a880, 0xb89470]), s * 0.72, y, 0, 0.05, 0.18, 0.88); b.lathe("dirt", 0xb09070, [[0.68, 0], [0.5, 0.13], [0.22, 0.22], [0, 0.24]], 0, 0.26, 0, 12, 0, 0, 0, 1, 0.62); for (let i = 0; i < 17; i++) { const a = i * 2.4, r = Math.sqrt(i / 17); b.ball("plain", pick([0x9a7044, 0x8a6038, 0xa87e50]), Math.cos(a) * r * 0.62, 0.5 - r * r * 0.18, Math.sin(a) * r * 0.38, 0.08, 0.06, 0.066, 7, 4); } }],
+  // Potatoes, or coal for the boiler.
+  potatoes: [1.5, 1, 0.6, (b, o) => { const [heap, ...tones] = o.coal ? [0x34302e, 0x1c1c1e, 0x2a2a2c, 0x3a3838] : [0xb09070, 0x9a7044, 0x8a6038, 0xa87e50]; for (const s of [-1, 1]) for (const y of [0, 0.2]) b.box("wood", pick([0xc8a880, 0xb89470]), 0, y, s * 0.46, 1.5, 0.18, 0.05).box("wood", pick([0xc8a880, 0xb89470]), s * 0.72, y, 0, 0.05, 0.18, 0.88); b.lathe("dirt", heap, [[0.68, 0], [0.5, 0.13], [0.22, 0.22], [0, 0.24]], 0, 0.26, 0, 12, 0, 0, 0, 1, 0.62); for (let i = 0; i < 17; i++) { const a = i * 2.4, r = Math.sqrt(i / 17); b.ball("plain", pick(tones), Math.cos(a) * r * 0.62, 0.5 - r * r * 0.18, Math.sin(a) * r * 0.38, 0.08, 0.06, 0.066, 7, 4); } }],
   pots: [0.9, 0.9, 0.5, (b) => { for (const [x, z, r, n] of [[-0.25, -0.2, 0.17, 3], [0.2, -0.26, 0.14, 4], [0, 0.18, 0.19, 1], [0.34, 0.2, 0.12, 2]]) for (let i = 0; i < n; i++) { b.lathe("claytile", 0xe8b090, [[r * 0.68, 0], [r * 0.95, r * 1.25], [r * 1.08, r * 1.25], [r * 1.08, r * 1.55], [r * 0.9, r * 1.55], [0, r * 1.2]], x, i * r * 0.42, z, 11); if (i === n - 1 && n < 3) b.plant("fern", 0xf0f8d8, x, z, r * 3, r * 2.7, rand() * 3, 2, 0.1, i * r * 0.42 + r * 1.2); } }],
   potting: [1.7, 0.7, 0.9, (b) => { legs(b, "wood", 0xc8a880, 1.7, 0.66, 0.82, 0.08); b.box("wood", 0xd8b890, 0, 0.82, 0, 1.74, 0.05, 0.7).box("wood", 0xc4a27c, 0, 0.3, 0, 1.6, 0.04, 0.6).box("wood", 0xc4a27c, 0, 0.87, -0.33, 1.74, 0.42, 0.03); for (let i = 0; i < 5; i++) { const x = -0.66 + i * 0.26; b.lathe("claytile", 0xe8b090, [[0.05, 0], [0.075, 0.1], [0.085, 0.1], [0.085, 0.13], [0, 0.1]], x, 0.87, -0.12 + wob(0.1), 9).plant("vineleaf", 0xf0f8d8, x, -0.12, 0.2, 0.18, rand() * 3, 2, 0.05, 0.97); } b.lathe("dirt", 0xb09a84, [[0.24, 0], [0.15, 0.09], [0, 0.13]], 0.56, 0.87, 0.02, 9).box("*metal", 0xa8b0b2, 0.38, 0.88, 0.18, 0.07, 0.015, 0.16, 0, 0.7).rod("grain", 0xc87a4a, 0.44, 0.895, 0.24, 0.53, 0.895, 0.32, 0.016, 5); b.soft("canvas", 0xd0b890, -0.4, 0.34, 0, 0.5, 0.3, 0.4, 0.1).soft("canvas", 0xc8b088, 0.3, 0.34, 0.02, 0.46, 0.24, 0.4, 0.1); }],
   pumpkins: [0.9, 0.7, 0.5, (b) => { for (const [x, z, r] of [[-0.24, -0.08, 0.24], [0.24, -0.14, 0.19], [0.06, 0.2, 0.16], [0.42, 0.14, 0.12]]) pumpkin(b, x, z, r); }],
@@ -98,6 +101,8 @@ export const farm = {
   edge: 30,
   things: THINGS,
   start: [2, 28],
+  // Only the gravel sounds like stone.
+  hard: [0],
   paint: [["gravel", 0xc8b8a4], ["straw", 0xd8c090], ["dirt", 0xc9bda6]],
   turf: 9500,
   tufts: 1500,
@@ -147,19 +152,19 @@ export const farm = {
         p("fridge", 0.55, 4.72, 0); p("counter", 1.98, 4.68, 0, { w: 1.9, sink: -0.3 }); p("cupboard", 1.98, 4.2, 0, { w: 1.9 });
         p("stove", 0.5, 8.4, E); p("counter", 0.46, 6.5, E, { w: 1.7, loot: 0 }); p("table", 3.5, 7.3, E, { w: 1.5, cloth: "plaid", d: 0.95, loot: 0 });
         p("chair", 2.7, 6.9, E, { pad: 0xb85a44 }); p("chair", 2.7, 7.7, E, { pad: 0xb85a44 }); p("chair", 4.35, 6.95, -E, { pad: 0xb85a44 }); p("chair", 4.3, 7.75, -E - 0.3, { pad: 0xb85a44 });
-        p("shelf", 0, 8.4, E, { w: 1, y: 1.66, goods: "jars" }); p("picture", 5.0, 4.2, 0, { art: "kitchen", w: 0.4, h: 0.54, frame: 0 }); p("picture", 3.02, 4.2, 0, { art: "clock", w: 0.4, h: 0.4, y: 1.72, frame: 0 });
+        p("shelf", 0, 8.74, E, { w: 1, y: 1.66, goods: "jars" }); p("picture", 5.0, 4.2, 0, { art: "kitchen", w: 0.4, h: 0.54, frame: 0 }); p("picture", 0, 5.54, E, { art: "clock", w: 0.4, h: 0.4, y: 1.55, frame: 0 });
         p("mat", 1.8, 5.35, 0, { w: 1.3, hex: 0xb87a5a }); p("bucket", 4.95, 9, 0, { hex: 0x7a9aa8 }); p("sacks", 0.75, 9.1, 0.2, { n: 2, solid: 0, loot: 0 });
         // Living room.
         p("fireplace", 9, 4.6, 0); p("rug", 8.7, 6.4, 0, { w: 3, d: 2 }); p("sofa", 8.7, 7.9, P, { hex: 0x6f8a78, throw: true }); p("coffee", 8.7, 6.5, 0); p("armchair", 7.05, 6.35, 0.95, { hex: 0xa8643c });
-        p("tv", 5.78, 5.2, E); p("ficus", 5.85, 8.95, 0); p("hooks", 5.4, 8.6, E); p("boots", 5.75, 8.35, E);
-        p("picture", 11.75, 4.2, 0, { art: "still", w: 0.5 }); p("picture", 5.4, 5.2, E, { art: "family", w: 0.5, h: 0.4, y: 1.62 });
+        p("tv", 5.78, 5.2, E); p("ficus", 6.02, 8.92, 0); p("hooks", 5.4, 8.6, E); p("boots", 5.75, 8.35, E);
+        p("picture", 10.04, 4.2, 0, { art: "still", w: 0.4 }); p("picture", 5.4, 5.2, E, { art: "family", w: 0.5, h: 0.4, y: 1.62 });
         p("mat", 7.2, 8.85, 0, { w: 1.1, d: 0.6, hex: 0x8a5a44 });
         // Pantry.
-        p("rack", 3.2, 0.48, 0, { w: 2.5, goods: "jars" }); p("cask", 1.62, 0.52, 0); p("sacks", 4.05, 1.5, -E, { n: 3, loot: 0 }); p("crates", 4.05, 2.6, 0.1, { n: 1 }); p("web", 4.5, 0, 0, { flip: true });
+        p("rack", 3.2, 0.48, 0, { w: 2.5, goods: "jars" }); p("cask", 1.62, 0.52, 0); p("sacks", 4.05, 1.5, -E, { n: 3, loot: 0 }); p("crates", 3.9, 2.6, 0.1, { n: 1 }); p("web", 4.5, 0, 0, { flip: true });
         // Bedroom.
-        p("bed", 6.3, 1.2, 0, { hex: 0xf0d8c8, high: 1.2 }); p("nightstand", 5.12, 0.42, 0, { loot: 0 }); p("nightstand", 7.4, 0.42, 0); p("wardrobe", 4.98, 3.3, E, { top: true }); p("dresser", 8.42, 2.2, -E, { mirror: true }); p("rug", 7.3, 2.6, 0, { w: 1.6, d: 1.1, hex: 0xe8c8c0 }); p("picture", 6.3, 0, 0, { art: "still", w: 0.7, y: 1.62 });
+        p("bed", 6.3, 1.2, 0, { hex: 0xf0d8c8, high: 1.2 }); p("nightstand", 5.12, 0.42, 0, { loot: 0 }); p("nightstand", 7.4, 0.42, 0); p("wardrobe", 4.98, 3.3, E, { top: true }); p("dresser", 8.29, 0.43, 0); p("mirror", 4.6, 1.75, E, { hex: 0x7a5236 }); p("rug", 7.3, 2.6, 0, { w: 1.6, d: 1.1, hex: 0xe8c8c0 }); p("picture", 6.3, 0, 0, { art: "still", w: 0.7, y: 1.62 });
         // Bathroom.
-        p("bath", 10.4, 0.52, 0, { curtain: 0xa8ccd0 }); p("toilet", 9.42, 2, E); p("basin", 9.34, 3.1, E); p("mirror", 9, 3.1, E); p("washer", 11.6, 2.4, -E); p("mat", 10.5, 1.4, 0, { w: 0.9, d: 0.55, hex: 0x8ab8c0 }); p("bucket", 11.55, 1.5, 0); p("shelf", 9, 2, E, { w: 0.8, y: 1.52, goods: "medicine" });
+        p("bath", 10.34, 0.52, 0, { curtain: 0xa8ccd0 }); p("toilet", 9.42, 2, E); p("basin", 9.34, 3.1, E); p("mirror", 9, 3.1, E); p("washer", 11.54, 0.45, 0); p("mat", 10.5, 1.4, 0, { w: 0.9, d: 0.55, hex: 0x8ab8c0 }); p("bucket", 11.6, 2.6, 0); p("shelf", 9, 2, E, { w: 0.8, y: 1.52, goods: "medicine" });
         // A lamp over the way down from the yard.
         p("hanglamp", 12, 5.1, E, { y: 1.9 }); W.lamp(-16 + 12.6, 1.9, -14 + 5.4, 0xffb868, 10, 6);
         f("farmer", 9.6, 5.6); f("farmer", 2.2, 6.1); f("citizen", 7.6, 3.4); f("farmer", 2.5, 2.2);
@@ -199,8 +204,8 @@ export const farm = {
         h: { "-1.2": [], 3.4: [["door", 8.6, 1.2, { leaf: "metal", hex: 0x5a6a5e, lock: "saw" }]], 4: [], 5.4: [], 8.5: [], 9.4: [] },
         v: { 0: [], 5.2: [["arch", 4.6, 1.3], ["door", 7.6, 1.15, { leaf: "plank", hex: 0xa88464 }]], 12: [["arch", 4.7, 1.1]], 13.66: [] },
         inside(p, f) {
-          for (const x of [2.3, 3.1, 3.9]) p("cask", x, -0.7, 0); p("shelf", 3.1, -1.2, 0, { w: 2.4, y: 1.4, goods: "jars" }); p("crates", 4.6, 1.2, 0.1); p("potatoes", 1.1, 4.7, 0); p("sacks", 2.6, 4.9, 0.1, { loot: 0 }); p("hanglamp", 1.5, -1.2, 0, { y: 1.9 });
-          p("boiler", 10.3, 4.02, 0); p("woodpile", 7.7, 8.9, P, { solid: 1 }); p("barrel", 11.45, 8.9, 0, { hex: 0xa8543c }); p("barrel", 10.75, 8.95, 0, { hex: 0x5a7a5a }); p("toolbox", 6.9, 3.8, 0.2); p("tools", 7.5, 3.75, 0); p("chair", 8.9, 6.9, 2.4); p("lantern", 9.4, 7.3, 0, { lift: FLOOR }); p("hanglamp", 5.2, 6.1, E, { y: 1.9 });
+          for (const x of [2.3, 3.1, 3.9]) p("cask", x, -0.7, 0); p("shelf", 3.1, -1.2, 0, { w: 2.4, y: 1.4, goods: "jars" }); p("crates", 4.38, 1.2, 0.1); p("potatoes", 1.1, 4.7, 0); p("sacks", 2.6, 4.9, 0.1, { loot: 0 }); p("hanglamp", 1.5, -1.2, 0, { y: 1.9 });
+          p("boiler", 10.3, 4.02, 0); p("woodpile", 7.7, 8.88, 0); p("potatoes", 11.32, 6.7, E, { coal: true }); p("barrel", 11.45, 8.9, 0, { hex: 0xa8543c }); p("barrel", 10.75, 8.95, 0, { hex: 0x5a7a5a }); p("toolbox", 6.9, 3.8, 0.2); p("tools", 7.5, 3.75, 0); p("chair", 8.9, 6.9, 2.4); p("lantern", 9.4, 7.3, 0, { lift: FLOOR }); p("hanglamp", 5.2, 6.1, E, { y: 1.9 });
           p("potatoes", 1.1, 6, 0); p("potatoes", 2.8, 6, 0); p("applebox", 4.3, 5.8, 0.1); p("sacks", 0.75, 8.6, E, { n: 3 }); p("boxes", 1.9, 8.9, P, { loot: 0 }); p("hanglamp", 3.7, 5.4, 0, { y: 1.9 });
           // Behind the grille: what one family put by for ten winters.
           p("rack", 7.05, -0.72, 0, { w: 3.4, goods: "jars", sure: { honey: 8 } }); p("rack", 10.34, -0.72, 0, { w: 2.9, goods: "tins" }); p("rack", 5.66, 1.7, E, { w: 3, goods: "jars" });
@@ -212,12 +217,12 @@ export const farm = {
       },
     });
     // On the porch and around the house.
-    put("rocker", -9.9, -3.4, 0.25); put("barrel", -4.6, -4, 0, { hex: 0x6a8a90 }); put("pumpkins", -5.4, -2.55, 0); put("milkcan", -11, -3.9); put("boots", -7.7, -3.85, 0.3);
+    put("rocker", -9.9, -3.4, 0.25); put("barrel", -4.6, -4, 0, { hex: 0x6a8a90 }); put("pumpkins", -5.5, -2.98, 0); put("milkcan", -11, -3.9); put("boots", -7.7, -3.85, 0.3);
     for (const [x, n] of [[-15.4, 7], [-12.9, 5]]) W.batch.at(x + 1, -4.05).on({ vary: 0.15 }, () => { for (let i = 0; i < n * 3; i++) b.plant("bloom", pick([0xe88aa0, 0xf4ecd8, 0xe8c050, 0xc87ac0]), wob(2.6), wob(0.5), 0.52, 0.48, rand() * 3, 2, 0.3); });
     W.hedge(-16.3, -3.4, -11.7, -3.4, { h: 0.55, w: 0.4 }); W.bush(-3.4, -12.8, { k: 1.2, flowers: 0xe8a0b0 }); W.bush(-3.3, -10.9, { flowers: 0xf0e0e8 }); W.bush(-16.9, -8, { k: 1.1 });
-    put("laundry", -11.5, -17.4, 0.06); put("woodpile", -16.9, -11.4, -E); put("stump", -18.2, -9.6, 0, { axe: true }); put("chips", -18, -9.2); put("doghouse", -0.9, -5.6, 0.35); put("hatch", -3.15, -7.15, 0, { lift: 0 }); W.floor(-4, -8.9, -1.45, -5.24, 0.09); put("bench", -5.6, -15.1, P);
+    put("laundry", -11.5, -17.4, 0.06); put("woodpile", -16.9, -11.4, -E); put("stump", -18.2, -9.6, 0, { axe: true }); put("chips", -18, -9.2); put("doghouse", -0.6, -5.1, 0.35); put("hatch", -3.15, -7.15, 0, { lift: 0 }); W.floor(-4, -8.9, -1.45, -5.24, 0.09, false); put("bench", -5.6, -15.1, P);
     put("well", 4.6, -6.4, 0.2); put("bucket", 5.7, -5.4, 0, { full: 0x54747c });
-    W.tree(-19.5, -4.2, { k: 1.5, tone: "gold", r: 1.35 }); put("tireswing", -18.4, -3.2, 0.3);
+    W.tree(-17.9, -2.2, { k: 1.25, tone: "gold", r: 1.35 }); put("tireswing", -17, -1.3, 0.3);
     W.tree(-0.9, -12.3, { k: 1.3, tone: "red" }); W.tree(5.6, 2.2, { k: 1.25, tone: "gold" });
 
     // ---------- the red barn ----------
@@ -237,12 +242,12 @@ export const farm = {
         for (const z of [6.4, 9.2]) p("stall", 1.75, z, E, { l: 3.2, w: 0.12, d: 3.2 });
         for (const z of [7.8, 10.6]) { p("strawbed", 1.7, z, 0); p("trough", 0.5, z, E, { hay: z < 9 }); p("stallgate", 3.35, z - 0.85, 0); }
         p("cow", 2.05, 7.7, 1.9); p("milkcan", 0.5, 4.2, 0); p("milkcan", 0.95, 4.05, 0); p("stool", 2.6, 10.2, 0); p("bucket", 2.35, 9.8, 0, { full: 0xf4f0e4 }); p("trough", 0.5, 5.4, E);
-        p("wagon", 8.1, 8, 0.12, { load: "pumpkins" }); p("bale", 6.7, 5.3, 0, { two: true }); p("bale", 7.9, 5.32, 0.1); p("workbench", 10.88, 6.6, -E); p("haypile", 9.7, 10.95, 0); p("crates", 4.2, 11.2, 0.1); p("sacks", 7.7, 11.3, 0.1, { loot: 0 }); p("tools", 9.2, 3.95, 0);
+        p("wagon", 8.1, 8, 0.12, { load: "pumpkins" }); p("bale", 6.7, 5.3, 0, { two: true }); p("bale", 7.9, 5.32, 0.1); p("workbench", 10.88, 6.6, -E); p("haypile", 9.7, 10.95, 0); p("crates", 4.05, 10.8, 0.1); p("sacks", 7.7, 11.3, 0.1, { loot: 0 }); p("tools", 9.2, 3.95, 0);
         p("hanglamp", 4.9, 3.6, 0, { y: 2 }); p("hanglamp", 11.4, 7.9, -E, { y: 2 }); p("web", 11.3, 3.6, 0, { flip: true });
         // Tack room.
         p("saddle", 1.1, 0.95, 0.2); p("saddle", 2.3, 0.85, -0.1); p("hooks", 3.6, 0, 0); p("boots", 3.6, 0.4, 0); p("wardrobe", 0.46, 2.4, E, { hex: 0x7a5a42, loot: "locker", title: "Шкаф конюха" }); p("bucket", 4.1, 2.9, 0);
         // The feed store: grain, tins and sackcloth.
-        p("rack", 6.5, 0.48, 0, { w: 3.2 }); p("rack", 9.75, 0.48, 0, { w: 2.6, loot: "linen", title: "Стеллаж с мешковиной" }); p("sacks", 5.3, 2.3, E, { n: 4 }); p("sacks", 6.6, 3.0, 0.1, { n: 3, loot: 0 }); p("crates", 8, 2.9, 0.15); p("barrel", 8.9, 3.1, 0, { hex: 0x5a7a5a });
+        p("rack", 6.5, 0.48, 0, { w: 3.2 }); p("rack", 9.75, 0.48, 0, { w: 2.6, loot: "linen", title: "Стеллаж с мешковиной" }); p("sacks", 5.3, 2.3, E, { n: 4 }); p("sacks", 6.4, 3.0, 0.1, { n: 3, loot: 0 }); p("barrel", 7.4, 3.12, 0, { hex: 0x5a7a5a }); p("crates", 8.3, 2.92, E);
         W.lamp(7 + 8.2, 2.3, -17.5 + 1.9, 0xffc880, 14, 8, 0.2);
         f("brute", 6.4, 8.4); f("brute", 9.4, 2.1);
       },
@@ -251,16 +256,16 @@ export const farm = {
         rooms: [{ name: "Сеновал", r: [0, 0, 11.4, 4.96], floor: ["plank", 0xc0a684], wall: ["plank", 0xc8a88c], skirt: 0 }],
         h: { 0: [["window", 5.7, 1.2]], 4.96: [["arch", 5.7, 11, { top: 2.3, trim: 0xb89474 }]] }, v: { 0: [["high", 2.4, 1]], 11.4: [["high", 2.4, 1]] },
         inside(p, f) {
-          for (const x of [1.98, 5.7, 9.42]) p("stall", x, 4.9, E, { l: 3.72, w: 0.12, d: 3.72 });
+          for (const x of [1.98, 5.7, 9.42]) p("loftrail", x, 4.9, E);
           p("bale", 0.8, 0.5, 0, { two: true }); p("bale", 1.95, 0.5, 0, { two: true }); p("bale", 1.4, 1.15, 0.06); p("haypile", 3.9, 1.05, 0); p("bale", 10.7, 1.4, E, { two: true }); p("bale", 10.7, 2.6, E); p("bale", 10, 0.5, 0);
-          p("strawbed", 9.6, 3, 0); p("strawbed", 3, 3.2, 0); p("fieldbed", 7.2, 1.15, E); p("lantern", 8.5, 0.6, 0, { lift: FLOOR }); p("crates", 8.9, 1, 0.1); p("suitcase", 5.7, 0.45, 0.1); p("sacks", 0.7, 3.9, E, { n: 3, loot: 0 });
+          p("strawbed", 9.6, 3, 0); p("strawbed", 3, 3.2, 0); p("fieldbed", 7.2, 1.15, E); p("lantern", 8.5, 0.6, 0, { lift: FLOOR }); p("crates", 8.9, 1, 0.1); p("suitcase", 5.7, 0.52, 0.1); p("sacks", 0.7, 3.9, E, { n: 3, loot: 0 });
           W.lamp(7 + 6.4, 2.1, -17.5 + 2.2, 0xffc070, 15, 9, 0.25);
           f("farmer", 3, 3);
         },
       }],
     });
     put("vane", 12.7, -11.5, 0.5, { lift: 7.35, solid: 0, shade: 0 });
-    put("barrow", 9.6, -3.6, 2.4, { load: "straw" }); put("bale", 16.6, -4.6, 0.3); put("bale", 17.4, -3.8, 1.3); put("trough", 6.2, -3.9, 0.1); put("wagon", 3.6, -13.6, 0.35, { hay: true }); put("plough", 20.6, -4, 0.7);
+    put("barrow", 9.2, -3.3, 2.4, { load: "straw" }); put("bale", 16.6, -4.6, 0.3); put("bale", 17.4, -3.8, 1.3); put("trough", 6.2, -3.9, 0.1); put("wagon", 3.6, -13.6, 0.35, { hay: true }); put("plough", 20.6, -4, 0.7);
     put("silo", 21.6, -15.2, -0.3); put("silo", 21.6, -10.9, -0.3); put("pipe", 21.6, -13);
 
     // ---------- machines ----------
@@ -271,7 +276,7 @@ export const farm = {
       h: { 0: [["high", 2.2, 1.4], ["high", 6.8, 1.4]], 6.6: [["arch", 2.35, 4, { top: 2.5 }], ["arch", 6.65, 4, { top: 2.5 }]] },
       v: { 0: [["window", 4.6, 1.2, { broken: true }]], 9: [["high", 3.2, 1.4]] },
       inside(p) {
-        p("tractor", 2.4, 3.3, 0.08); p("workbench", 7.2, 0.6, 0); p("toolwall", 7.2, 0, 0, { w: 2.2 }); p("rack", 0.5, 1.2, E, { w: 1.6, goods: "parts" }); p("barrel", 8.5, 2.2, 0, { hex: 0xa8543c }); p("barrel", 8.5, 2.9, 0); p("tires", 8.3, 4.1, 0.4, { loot: 0 }); p("toolbox", 6.2, 1.6, 0.4); p("bike", 5.0, 0.55, E, { solid: 1 }); p("spill", 6.4, 3.8, 0); p("spill", 2.6, 5.2, 1); p("jerry", 8.45, 5.2, 0.3); p("picture", 4.1, 0, 0, { art: "plateA", w: 0.5, h: 0.12, y: 1.5, frame: 0 });
+        p("tractor", 2.4, 3.3, 0.08); p("workbench", 7.2, 0.6, 0); p("toolwall", 7.2, 0, 0, { w: 2.2 }); p("rack", 3.62, 0.48, 0, { w: 1.6, goods: "parts" }); p("barrel", 8.5, 2.2, 0, { hex: 0xa8543c }); p("barrel", 8.5, 2.9, 0); p("tires", 8.3, 4.1, 0.4, { loot: 0 }); p("toolbox", 6.2, 1.6, 0.4); p("bike", 5.3, 0.55, E, { solid: 1 }); p("spill", 6.4, 3.8, 0); p("spill", 2.6, 5.2, 1); p("jerry", 8.45, 5.2, 0.3); p("picture", 5.35, 0, 0, { art: "plateA", w: 0.5, h: 0.12, y: 1.5, frame: 0 });
       },
     });
     put("tank", 27.6, 3.4, 0.05); put("car", 24.4, 11.4, 0.5, { hex: 0x7f9a92, kind: "pickup", flat: true, bare: -1, tilt: 0.02 }); put("tires", 27, 8.6, 1); put("roundbale", 8.4, 9.2, 0.5); put("crates", 27.6, 6.3, 0.2); put("barrel", 28.4, 7.4, 0, { hex: 0x5a7a5a }); put("barrel", 20.4, 12.4, 0, { hex: 0xa8543c });
@@ -286,7 +291,7 @@ export const farm = {
       v: { 0: [], 4.8: [["high", 2, 1]] },
       inside(p, f) {
         p("rack", 1.45, 0.48, 0, { w: 2.5, goods: "parts", sure: { motor: 1 } }); p("rack", 3.75, 0.48, 0, { w: 1.7, goods: "parts" }); p("workbench", 0.55, 2.3, E, { loot: "parts" }); p("toolwall", 0, 2.3, E, { w: 1.8 });
-        p("tires", 4.1, 1.6, 0.4, { n: 3, loot: 0 }); p("crates", 4.1, 3.6, 0.1); p("toolbox", 1.5, 3.6, 0.5, { loot: 0 }); p("spill", 2.4, 2.2, 0); p("hanglamp", 2.7, 0, 0, { y: 2.02 });
+        p("tires", 4.1, 1.6, 0.4, { n: 3, loot: 0 }); p("crates", 3.96, 2.86, 0.1); p("toolbox", 1.5, 3.6, 0.5, { loot: 0 }); p("spill", 2.4, 2.2, 0); p("hanglamp", 2.7, 0, 0, { y: 2.02 });
         W.lamp(10.4 + 2.5, 2.1, 0.1 + 1.9, 0xffd8a0, 13, 7); f("farmer", 3, 2.4);
       },
     });
@@ -302,7 +307,7 @@ export const farm = {
       inside(p, f) {
         f("farmer", 4.35, 6.4);
         for (const x of [0.95, 5.45]) p("bed2", x, 4.7, 0, { w: 1.2, d: 7.6, crop: "tomato" });
-        p("bed2", 3.2, 3.9, 0, { w: 1.3, d: 6, crop: "herbs" }); p("potting", 5.2, 9.9, -E); p("pots", 1.0, 9.8, 0); p("can", 2.2, 9.3, 0.6); p("bucket", 2.1, 0.5, 0); p("hose", 3.9, 8.8, 0); p("applebox", 1.9, 10.4, 0.2, { title: "Ящик с овощами", loot: "sack" }); p("crates", 3.2, 0.5, 0, { n: 1, d: 0.7 });
+        p("bed2", 3.2, 3.9, 0, { w: 1.3, d: 6, crop: "herbs" }); p("potting", 5.2, 9.9, -E); p("pots", 1.0, 9.8, 0); p("can", 2.2, 9.3, 0.6); p("bucket", 2.1, 0.5, 0); p("hose", 3.9, 8.8, 0); p("applebox", 1.9, 10.4, 0.2, { title: "Ящик с овощами", loot: "sack" }); p("crates", 4.35, 0.54, 0, { n: 1, d: 0.7 });
       },
     });
 
@@ -318,7 +323,7 @@ export const farm = {
     fence(-10.6, 3.2, -4.6, 3.2, "mesh"); fence(-4.6, 3.2, -4.6, 6.6, "mesh"); fence(-4.6, 8, -4.6, 10.4, "mesh"); fence(-4.6, 10.4, -14.6, 10.4, "mesh"); fence(-14.6, 10.4, -14.6, 6.8, "mesh");
     W.openings.push({ x: -4.6, z: 7.3, along: false });
     put("trough", -8, 9.7, 0); put("bucket", -6, 4.1, 0); put("stump", -11.6, 8.6, 0);
-    for (let i = 0; i < 6; i++) hen(W, -9 + wob(6), 6.6 + wob(4), [0xb8683c, 0xe8e0d0, 0x8a5a3a, 0x3a3430, 0xc87a44, 0xe8e0d0][i]);
+    for (const [x, z, hex] of [[-9.4, 5.2, 0xb8683c], [-6.2, 5.6, 0xe8e0d0], [-8.6, 8, 0x8a5a3a], [-6.4, 8.8, 0x3a3430], [-9.8, 7, 0xc87a44], [-12.9, 8.6, 0xe8e0d0]]) hen(W, x, z, hex);
 
     // ---------- fields ----------
     // Lanes lead through the corn to a hidden clearing, with ripe cobs on both sides.
@@ -336,13 +341,13 @@ export const farm = {
       put("ridge", -7.8, z, 0, { l: 8.4 });
       for (let x = -11.8; x < -3.8; x += [0.72, 0.42, 0.62, 0.5, 0.74, 0.42][r]) { const q = x + wob(0.1); [crops.cabbage, crops.tops, crops.tomato, crops.tops, crops.cabbage, crops.tops][r](b, q, z); }
     }
-    put("scarecrow", -7.6, 15.75, 0.35); put("barrow", -2.6, 13.4, 0.5); put("can", -2.8, 15.2, 1); put("tools", -12.9, 12.6, E); put("applebox", -3.4, 19.6, 0.3, { title: "Ящик с овощами", loot: "sack" });
+    put("scarecrow", -7.6, 15.75, 0.35); put("barrow", -2.95, 13.4, 0.5); put("can", -2.8, 15.2, 1); put("tools", -12.9, 12.6, E); put("applebox", -3.4, 19.6, 0.3, { title: "Ящик с овощами", loot: "sack" });
     for (let i = 0; i < 26; i++) { const x = -8 + wob(9.4), z = 23.8 + wob(4.2); b.at(x, z).on({ vary: 0.16 }, () => { b.tuft("vineleaf", 0xf0f4d8, wob(0.8), 0.16, wob(0.8), 0.62, 0.62, 5, 0.1); }); if (i % 3 === 1) pumpkin(b, 0.2, 0.3, 0.11, 0, 0x8a9a4e); }
     for (const [x, z] of [[-12.2, 22.5], [-10.6, 24.7], [-9, 22.7], [-7.4, 25.2], [-6.2, 23], [-4.6, 25], [-12, 25.8], [-4, 22.4]]) W.node("patch", x, z);
     fence(-13.4, 11.2, -13.4, 20.9, "picket"); fence(-13.4, 20.9, -2, 20.9, "picket"); fence(-2, 20.9, -2, 17.4, "picket"); fence(-2, 15.9, -2, 11.2, "picket"); W.openings.push({ x: -2, z: 16.6, along: false });
 
     // ---------- orchard ----------
-    for (const [i, x] of [-12.6, -8.4, -4.2, 3.2, 7.2].entries()) for (const [j, z] of [-27, -23.2, -19.4].entries()) if (!(x > 0 && j === 2) && (i + j * 2) % 7 !== 5) { W.tree(x + wob(0.8), z + wob(0.8), { h: 1.55, r: 1.15, k: 0.95 + rand() * 0.2, tone: j % 2 ? "green" : "olive", fruit: i % 2 ? 0xc83a2c : 0xe0b040 }); b.at(x, z); for (let k = 0; k < 6; k++) { const px = wob(2.2), pz = wob(2.2); b.ball("*plain", i % 2 ? 0xb8382c : 0xd8a83c, px, 0.06, pz, 0.06, 0.06, 0.06, 7, 5); } if ((i + j) % 3 !== 2) W.node("fruit", x + 1, z + 1.1); }
+    for (const [i, x] of [-12.6, -8.4, -4.2, 3.2, 7.2].entries()) for (const [j, z] of [-27, -23.2, -19.4].entries()) if (!(x > 0 && j === 2) && (i + j * 2) % 7 !== 5) { W.tree(x + wob(0.8), z + wob(0.8), { h: 1.55, r: 1.15, k: 0.95 + rand() * 0.2, tone: j % 2 ? "green" : "olive", fruit: i % 2 ? 0xc83a2c : 0xe0b040 }); b.at(x, z); for (let k = 0; k < 6; k++) { const px = wob(2.2), pz = wob(2.2); b.ball("*plain", i % 2 ? 0xb8382c : 0xd8a83c, px, 0.06, pz, 0.06, 0.06, 0.06, 7, 5); } if ((i + j) % 3 !== 2) W.node("fruit", x + (i === 2 ? -1.5 : 1), z + 1.1); }
     put("ladder2", -8, -21.9, 0.4); put("applebox", -6.6, -21.6, 0.3); put("applebox", -7.4, -20.9, 1.2); put("applebox", -10.6, -25.4, 0.6); put("applebox", 5.2, -25.2, -0.3); put("picnic", 11.6, -23.6, 0.25);
     for (const [x, z] of [[21.4, -24.4], [23, -25.4], [24.6, -24], [22.6, -22.8], [26, -25.6]]) put("hive", x, z, wob(0.6));
     fence(19.4, -21, 28.4, -21, "ranch"); fence(19.4, -21, 19.4, -28, "ranch");
@@ -371,7 +376,7 @@ export const farm = {
     W.foe(S, 13.4, 23.2); W.foe(F, 20.6, 19.4);
     for (const [x, z] of [[26.6, -27.8], [28.2, -26.6], [-27.4, 27.2], [-25.6, 28.4], [28.6, 27.6]]) W.foe("wolf", x, z);
     for (const [t, x, z] of [["tree", -28.6, -1.8], ["tree", -27.4, 9.6], ["tree", 28.4, -9.4], ["tree", 27.6, -17.6], ["birch", 17.6, -28.2], ["birch", -15.4, -28.6], ["birch", -6.6, 28.6], ["oak", -28.6, 4], ["oak", 28.6, -0.8], ["oak", -18.4, 28.4], ["rock", -28.4, -11.6], ["rock", 28.4, -13.4], ["rock", -10.6, 28.6], ["rock", 15.6, -21.4],
-      ["stick", 9.4, 11.6], ["stick", -16.8, 9.8], ["stick", 3.4, -17.4], ["stick", -9.6, -18.4], ["pebble", 7.6, 0.6], ["pebble", -2.6, 9.4], ["pebble", 23.4, -6.4], ["pebble", -18.6, -7.4], ["bush", -26.6, 11.6], ["bush", 9.4, -20.2], ["bush", -14.6, -16.4]]) W.node(t, x, z);
+      ["stick", 9.4, 11.6], ["stick", -19.4, 9.2], ["stick", 3.4, -17.4], ["stick", -9.6, -18.4], ["pebble", 8.2, 2.7], ["pebble", -2.6, 9.4], ["pebble", 23.4, -6.4], ["pebble", -18.6, -7.4], ["bush", -26.6, 11.6], ["bush", 9.4, -20.2], ["bush", -14.6, -16.4]]) W.node(t, x, z);
     W.lamp(-7, 2.1, -3.6, 0xffc27a, 9, 7); W.lamp(12.6, 2.4, -6.2, 0xffb868, 16, 9); W.lamp(21, 2.5, 3.4, 0xffd8a0, 9, 8);
     return house;
   },
@@ -384,7 +389,7 @@ function hen(W, x, z, hex) {
     const away = Math.hypot(hero.x - s.x, hero.z - s.z) < 1.5;
     if ((s.t -= dt) < 0 || (away && !s.run)) { s.go = away || !s.go; s.run = away; s.t = away ? 0.6 : 0.6 + Math.random() * 2.4; s.a = away ? Math.atan2(s.x - hero.x, s.z - hero.z) + Math.random() - 0.5 : s.a + (Math.random() - 0.5) * 3; }
     if (s.go) { const v = dt * (s.run ? 2.6 : 0.6), nx = s.x + Math.sin(s.a) * v, nz = s.z + Math.cos(s.a) * v; if (nx > -14.2 && nx < -5 && nz > 3.7 && nz < 10 && !W.hits(nx, nz, 0.14)) { s.x = nx; s.z = nz; } else s.a += 2.2; }
-    g.position.set(s.x, s.go ? Math.abs(Math.sin(t * (s.run ? 22 : 11))) * 0.03 : 0, s.z);
+    g.position.set(s.x, W.floorAt(s.x, s.z) + (s.go ? Math.abs(Math.sin(t * (s.run ? 22 : 11))) * 0.03 : 0), s.z);
     g.rotation.set(!s.go && Math.sin(t * 2.3 + x * 9) > 0.35 ? 0.65 : 0, s.a, 0, "YXZ");
   });
 }
