@@ -250,9 +250,9 @@ describe('Sever games from before', () => {
       places: { 5: { loot: { a: { t: 0, g: 1, k: 1, s: [['ammo', 24, 0], ['can', 2, 3], ['pistol', 1, 4, 220, 8]] }, b: { t: 0, g: 0 } } } },
     })
     expect([s.bag, s.chest, s.truck, s.gift].map((l) => [has(l, 'powder'), has(l, 'lead')])).toEqual([[3, 3], [10, 10 + 4 + 2], [1, 1], [1, 1]])
-    expect(['copperbar', 'plank', 'nails'].map((k) => has(s.built[0].store, k))).toEqual([3, 2, 2])
-    // The furnace gives back what was in it and can be used for something else.
-    expect([s.built[1].k, has(s.built[1].out, 'copperbar'), inv.running(s.built[1]), inv.choose(s, s.built[1], 'steel')]).toEqual([null, 5, false, true])
+    // What lay in the box and in the furnace is in the storehouse now: three bars out of the cases, one finished, four that waited.
+    expect(['copperbar', 'plank', 'nails'].map((k) => has(s.chest, k))).toEqual([3 + 1 + 4, 2, 2])
+    expect(s.built).toEqual([{ t: 'box', x: 1, z: 1, rot: 0 }, { t: 'furnace', x: 4, z: 1, rot: 0 }])
     expect(['powder', 'lead', 'nails'].map((k) => has(s.rests['1:3'], k))).toEqual([1, 1, 2])
     // On a shelf only the place of the rounds is free: the powder lies there now, the lead went home.
     expect(s.places[5].loot.a.s).toEqual([['can', 2, 3], ['pistol', 1, 4, 50], ['powder', 6, 0]])
