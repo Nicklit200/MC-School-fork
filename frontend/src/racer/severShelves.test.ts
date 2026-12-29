@@ -44,15 +44,17 @@ describe('Sever shelves', () => {
     for (const t of KINDS) for (const seed of SEEDS) {
       let before = drawn(t, 0, seed)
       expect(before.ends.length, t).toBe(1)
+      const y = before.pos.reduce((m: number, v: number, i: number) => (i % 3 === 1 ? Math.max(m, v) : m), 0) - 0.02
       for (const stage of STAGES.slice(1)) {
         const now = drawn(t, stage, seed), all = things(t, 4)
         // A quarter, half, three quarters, and in the end some more on top of the others.
         expect(now.ends.length - 1).toBeGreaterThanOrEqual(things(t, stage))
         if (stage < 4) expect(now.ends.length - 1).toBe(Math.ceil((all * stage) / 4))
         else expect(now.ends.length - 1).toBeGreaterThan(all)
-        expect(now.pos.slice(0, before.pos.length)).toEqual(before.pos)
+        // Number by number: comparing whole lists of this length takes the test library seconds.
+        expect(before.pos.every((v: number, i: number) => v === now.pos[i]), t + ' ' + stage).toBe(true)
         // From above he sees the board on top best: something is added there every time.
-        const top = (v: any) => { const y = Math.max(...drawn(t, 0, seed).pos.filter((_: number, i: number) => i % 3 === 1)) - 0.02, high = v.ends.slice(1).filter((e: number, i: number) => { const p = v.pos.slice(v.ends[i] * 3, e * 3); return Math.min(...p.filter((_: number, j: number) => j % 3 === 1)) > y - 0.02 }); return high.length }
+        const top = (v: any) => { const high = v.ends.slice(1).filter((e: number, i: number) => { const p = v.pos.slice(v.ends[i] * 3, e * 3); return Math.min(...p.filter((_: number, j: number) => j % 3 === 1)) > y - 0.02 }); return high.length }
         expect(top(now), t + ' ' + stage + ' ' + seed).toBeGreaterThan(top(before))
         before = now
       }
