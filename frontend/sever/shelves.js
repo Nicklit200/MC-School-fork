@@ -34,7 +34,7 @@ const D = 0.4, GOODS = {
   },
   // Tins on a tray of cardboard.
   tins(b, q) {
-    const n = Math.max(2, Math.floor((q - 0.02) / 0.145)), hexes = mix([0xc23a24, 0xd8902c, 0x8a2f22, 0xc23a24, 0x4a6a3f]);
+    const n = Math.max(1, Math.floor((q - 0.02) / 0.145)), hexes = mix([0xc23a24, 0xd8902c, 0x8a2f22, 0xc23a24, 0x4a6a3f]);
     b.box("*plain", 0xb08655, 0, 0, 0, n * 0.145 + 0.02, 0.05, 0.32);
     for (let i = 0; i < n * 2; i++) { const x = ((i % n) - (n - 1) / 2) * 0.145, z = i < n ? 0.075 : -0.075; b.cyl("*plain", hexes[(i + (i >= n)) % 5], x, 0.02, z, 0.066, 0.15, 9).cyl("*plain", STEEL, x, 0.17, z, 0.06, 0.02, 9); }
     return 0.19;
@@ -58,8 +58,9 @@ const D = 0.4, GOODS = {
     b.box("*plain", RED, 0, 0, 0, w, 0.17, D * 0.6).box("*plain", 0x8a1d14, 0, 0.17, 0, w * 1.02, 0.03, D * 0.64).bar("*plain", BLACK, -w * 0.3, 0.27, 0, w * 0.3, 0.27, 0, 0.035);
     for (const x of [-1, 1]) b.box("*plain", BLACK, x * w * 0.3, 0.2, 0, 0.03, 0.08, 0.03).box("*plain", STEEL, x * w * 0.26, 0.1, 0, 0.04, 0.07, D * 0.62);
   },
-  // Something flat that still fits on top of the others.
+  // What still fits on top of the others: under the next board something flat, in the open anything that stands well.
   lid(b, q) { return GOODS.case(b, q * 0.85, pick([BLACK, RED, OLIVE]), 0.16); },
+  more(b, q) { return GOODS[pick(["lid", "lid", "ammo", "tins"])](b, q * 0.9); },
   // Two bottles of gas.
   gas(b, q) {
     const n = Math.max(1, Math.floor(q / 0.21));
@@ -67,7 +68,8 @@ const D = 0.4, GOODS = {
   },
 };
 // Black and red ones come most often, so that he sees them on the wood at once, and the first thing of all is one of them.
-const DECK = ["case", "can", "case", "ammo", "tins", "case", "drum", "carton", "can", "tools", "gas", "case", "carton", "tins"], LOUD = ["case", "can", "tools", "drum"];
+// On the board on top stand such as can carry another one.
+const DECK = ["case", "can", "case", "ammo", "tins", "case", "drum", "carton", "can", "tools", "gas", "case", "carton", "tins"], LOUD = ["case", "can", "tools", "drum"], FLAT = ["case", "case", "case", "tins", "carton", "ammo", "drum"];
 
 // ---------- the shelves themselves ----------
 // boards, from below: height, width that can be used, how many places beside each other, and how much air is above it.
@@ -83,9 +85,9 @@ export const SHELVES = { smallbox: low(0.74, 2, 3), chest: low(1.04, 3, 3, true)
 // Everything that stands on a full shelf, in the order in which it comes. All boards fill together, the one on top always a
 // little ahead: from above he sees that one best, so with every stage something is added there.
 function load({ boards }) {
-  const list = boards.flatMap(([y, w, n, air], i) => mix(rows(n, (j) => j)).map((j, r) => ({ x: -w / 2 + (w * (j + 0.5)) / n, y, air, q: w / n - 0.02, when: (r + (air === HIGH ? 0 : [0.7, 0.3, 0.5][i])) / n }))).sort((a, b) => a.when - b.when), deck = mix(DECK);
+  const list = boards.flatMap(([y, w, n, air], i) => mix(rows(n, (j) => j)).map((j, r) => ({ x: -w / 2 + (w * (j + 0.5)) / n, y, air, q: w / n - 0.02, when: (r + (air === HIGH ? 0 : [0.7, 0.3, 0.5][i])) / n }))).sort((a, b) => a.when - b.when), deck = mix(DECK), flat = mix(FLAT);
   while (!LOUD.includes(deck[0])) deck.push(deck.shift());
-  return list.map((o, i) => ({ ...o, draw: GOODS[deck[i % deck.length]], z: wob(0.05), turn: wob(0.16), dice: 1 + Math.floor(rand() * 1e6) }));
+  return list.map((o, i) => ({ ...o, draw: GOODS[i && o.air === HIGH ? flat.pop() : deck[i % deck.length]], z: wob(0.05), turn: wob(0.16), dice: 1 + Math.floor(rand() * 1e6) }));
 }
 // So many things stand there at a stage: 0 none, then a quarter, half, three quarters and all of them.
 export const things = (t, stage) => Math.ceil((SHELVES[t].boards.reduce((a, v) => a + v[2], 0) * Math.min(4, stage)) / 4);
@@ -102,7 +104,7 @@ export function shelf(t, stage = 0, seed = 1) {
     type.draw(b);
     done();
     const flat = [];
-    load(type).slice(0, things(t, stage)).forEach((o) => { const h = put(o); if (h && o.air - h > 0.2) flat.push({ ...o, y: o.y + h, air: o.air - h, turn: o.turn + 0.12, dice: o.dice + 1, draw: GOODS.lid }); });
+    load(type).slice(0, things(t, stage)).forEach((o) => { const h = put(o); if (h && o.air - h > 0.2) flat.push({ ...o, y: o.y + h, air: o.air - h, turn: o.turn + 0.12, dice: o.dice + 1, draw: o.air === HIGH ? GOODS.more : GOODS.lid }); });
     if (stage > 3) flat.forEach(put);
   });
   return { b, ends };
