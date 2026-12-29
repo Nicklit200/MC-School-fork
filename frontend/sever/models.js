@@ -557,7 +557,8 @@ export function item(k) {
   if (k === "pads") { g.add("plain", box, 0x55604a, [0, 0.62, 0], [0.42, 0.2, 0.24]).add("plain", box, 0x2a2a24, [0, 0.71, 0], [0.43, 0.05, 0.25]); for (const i of [-1, 1]) g.add("plain", capsule(0.11, 0.5), 0x55604a, [i * 0.115, 0.28, 0]).add("shiny", ball, 0x1f2326, [i * 0.115, 0.26, 0.09], [0.18, 0.22, 0.12]); }
   if (k === "berets") for (const i of [-1, 1]) g.add("plain", ball, 0x2c2a26, [i * 0.17, 0.08, 0.1 + i * 0.05], [0.24, 0.2, 0.56]).add("plain", cyl, 0x2c2a26, [i * 0.17, 0.32, -0.03 + i * 0.05], [0.23, 0.52, 0.26]).add("plain", box, 0x14130f, [i * 0.17, 0, 0.08 + i * 0.05], [0.21, 0.06, 0.54]).add("plain", box, 0x6a6658, [i * 0.17, 0.32, 0.1 + i * 0.05], [0.05, 0.4, 0.02]);
   if (k === "bigpack") g.add("canvas", ball, 0xb8c4a0, [0, 0.42, 0], [0.86, 1.1, 0.6]).add("canvas", box, 0x98a484, [0, 0.24, 0.3], [0.5, 0.36, 0.16]).add("plain", cyl, 0x4a5c4a, [0, 0.98, 0.02], [0.24, 0.86, 0.24], [0, 0, P / 2]).add("plain", box, 0x3b2b1d, [-0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x3b2b1d, [0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("canvas", box, 0x98a484, [0.44, 0.3, 0], [0.16, 0.4, 0.34]).add("canvas", box, 0x98a484, [-0.44, 0.3, 0], [0.16, 0.4, 0.34]);
-  if (["furnace", "saw", "gunbench", "loop", "gate", "siren", "bike"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
+  // Pictures of what stands at home are taken from the thing itself.
+  if (["furnace", "saw", "gunbench", "loop", "gate", "siren", "bike", "sofa", "table", "chair", "stove", "cabinet", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
   return g;
 }
 
@@ -795,6 +796,14 @@ export function scenery(t, grade = 0) {
     g.add("plain", ball, 0x241c18, [0, 0.99, -0.26], [0.18, 0.1, 0.32]).add("wood", box, 0xc9a878, [0, 0.98, -0.72], [0.56, 0.34, 0.5]).add("wood", box, 0xe0c294, [0, 1.17, -0.72], [0.6, 0.05, 0.54]).add("shiny", box, 0x4d565a, [0, 0.98, -0.72], [0.58, 0.06, 0.52]);
     for (const x of [-1, 1]) g.add("canvas", box, 0xa8a878, [x * 0.24, 0.58, -0.66], [0.14, 0.36, 0.42]);
     rod(0.06, 0.4, -0.1, 0.26, 0.02, -0.14, 0.025, 0x3a3e40);
+  }
+  // What zombies leave of a wall: two stumps and a low heap, easy to step over.
+  if (t === "rubble") {
+    const level = grade.g || 0, far = (i, k) => Math.sin(i * 12.9 + k * 7.3), stub = (x, h, lean) => g.add(["wood", "brick", "metal"][level], box, [0xd89a6c, 0xb99aa0, 0x5f7079][level], [x, h / 2, 0], [0.16, h, 0.3], [lean, 0, x * 0.2], 0.4);
+    stub(-0.92, 0.62, 0.12); stub(0.92, 0.4, -0.2);
+    for (let i = 0; i < (level ? 4 : 9); i++) g.add("bark", cyl, [0xffc79a, 0xc98f66, 0xf5bb8e][i % 3], [far(i, 1) * 0.6, 0.1 + (i % 3) * 0.09, far(i, 2) * 0.34], [0.17, 0.75 + (i % 4) * 0.18, 0.17], [P / 2 + far(i, 3) * 0.16, far(i, 4) * 3, 0]);
+    if (level) for (let i = 0; i < 15; i++) g.add(level > 1 && i % 3 ? "metal" : "brick", box, level > 1 && i % 3 ? 0x8fa3ad : 0xd0b0b4, [far(i, 1) * 0.8, 0.08 + (i % 3) * 0.1, far(i, 2) * 0.42], level > 1 && i % 3 ? [0.5, 0.03, 0.34] : [0.34, 0.16, 0.2], [far(i, 3) * 0.3, far(i, 4) * 3, far(i, 5) * 0.3], 0.3);
+    for (let i = 0; i < 7; i++) g.add("wood", cone, 0xffd0a0, [far(i, 6) * 0.75, 0.12 + (i % 2) * 0.16, far(i, 7) * 0.3], [0.09, 0.42, 0.06], [far(i, 8), i, 0.9 + far(i, 9) * 0.5]);
   }
   if (t === "floor") planks(g, 2, 2, 0.03, 0xd8c2a0);
   if (t === "sofa") { g.add("plain", box, 0x4b5148, [0, 0.28, 0], [1.7, 0.4, 0.8]).add("plain", box, 0x434941, [0, 0.62, -0.33], [1.7, 0.7, 0.22]); for (const x of [-0.8, 0.8]) g.add("plain", box, 0x3e443d, [x, 0.45, 0], [0.22, 0.56, 0.84]); for (const x of [-0.36, 0.36]) g.add("plain", box, 0x5b6256, [x, 0.5, 0.05], [0.68, 0.14, 0.62], [0, x * 0.1, 0]); }

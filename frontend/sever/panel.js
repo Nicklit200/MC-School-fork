@@ -122,11 +122,18 @@ export function createPanel(g) {
       (locked ? '<p class="warn">' + (built(s, r.at) ? "Нужен верстак " + r.lvl + " уровня." : "Сначала постройте дома: " + BUILDS[r.at].name.toLowerCase() + ".") + "</p>" : build && s.zone ? '<p class="warn">Поставить можно только дома.</p>' : s.zone || tab === "stove" ? "" : '<p class="note">Дома материалы берутся и из ящиков.</p>') +
       "<footer>" + btn("make", done ? "Уже построено" : hasOne(s, recipe) ? (sumOf(s.bag, recipe) ? "Уже есть" : "Уже есть, лежит дома") : build ? "Разместить" : tab === "gunbench" ? "Собрать" : tab === "stove" ? "Приготовить" : "Создать", "gold wide", !!Object.keys(miss).length || locked || done || hasOne(s, recipe) || (build && (s.zone || s.wave))) + "</footer></section>";
   }
+  const bill = (cost) => '<div class="mats">' + Object.entries(cost).map(([k, n]) => '<div class="' + (count(s, k) < n ? "short" : "") + '">' + art(k) + "<span>" + ITEMS[k].name + "</span><b>" + count(s, k) + " / " + n + "</b></div>").join("") + "</div>";
   function fortress() {
     const b = store.wall, g = b.grade || 0, next = GRADES[g + 1], hp = fortHp(b), { fix } = GRADES[g], hurt = b.hp < hp, all = s.built.filter(isFort);
-    const mats = (cost) => '<div class="mats">' + Object.entries(cost).map(([k, n]) => '<div class="' + (count(s, k) < n ? "short" : "") + '">' + art(k) + "<span>" + ITEMS[k].name + "</span><b>" + count(s, k) + " / " + n + "</b></div>").join("") + "</div>";
     return '<section class="plan narrow fort"><small>' + GRADES[g].name + "</small><h1>" + BUILDS[b.t].name + '</h1><div class="hold"><i class="line"><i style="width:' + (100 * b.hp) / hp + '%"></i></i><b>' + Math.ceil(b.hp) + " / " + hp + "</b></div>" +
-      '<div class="pair"><div><p>' + (next ? "Улучшить: " + next.name.toLowerCase() + ", прочность " + next.hp : "Это самая прочная стена") + "</p>" + (next ? mats(next.cost) + btn("grade", "Улучшить", "gold", !!missing(s, next.cost).length) : "") + "</div><div><p>" + (hurt ? "Починить полностью" : "Стена цела") + "</p>" + mats(fix) + btn("fix", "Починить", "teal", !hurt || !!missing(s, fix).length) + '</div></div><div class="stack">' + btn("fixall", "Починить все стены", "", !all.some((v) => v.hp < fortHp(v))) + btn("demolish", trash ? "Точно разобрать?" : "Разобрать", trash ? "red" : "", !!s.wave) + "</div></section>";
+      '<div class="pair"><div><p>' + (next ? "Улучшить: " + next.name.toLowerCase() + ", прочность " + next.hp : "Это самая прочная стена") + "</p>" + (next ? bill(next.cost) + btn("grade", "Улучшить", "gold", !!missing(s, next.cost).length) : "") + "</div><div><p>" + (hurt ? "Починить полностью" : "Стена цела") + "</p>" + bill(fix) + btn("fix", "Починить", "teal", !hurt || !!missing(s, fix).length) + '</div></div><div class="stack">' + btn("fixall", "Починить все стены", "", !all.some((v) => v.hp < fortHp(v))) + btn("demolish", trash ? "Точно разобрать?" : "Разобрать", trash ? "red" : "", !!s.wave) + "</div></section>";
+  }
+  // A broken wall of the house, or what is left of one of his own: what it takes to have a whole one again.
+  const WHOLE = { mend: ["Собрать стену", "Стена дома, зомби её не сломают"], rebuild: ["Собрать заново", "Половина материала уцелела"] };
+  function broken() {
+    const jobs = store.jobs.filter((v) => WHOLE[v.k]);
+    return '<section class="plan narrow fort"><small>Стена сломана</small><h1>' + store.title + '</h1><div class="' + (jobs.length > 1 ? "pair" : "one") + '">' + jobs.map((v) => "<div><p>" + WHOLE[v.k][1] + "</p>" + bill(v.cost) + btn("job:" + v.k, WHOLE[v.k][0], "gold", !!missing(s, v.cost).length) + "</div>").join("") + "</div>" +
+      (store.jobs.some((v) => v.k === "sweep") ? '<div class="stack">' + btn("job:sweep", "Убрать обломки") + "</div>" : "") + "</section>";
   }
   function skills() {
     const free = points(s), l = level(s), v = SKILLS[skill], n = rank(s, skill), wall = barrier(s, skill), pic = (o) => (o.art ? art(o.art) : glyph(o.icon));
@@ -232,7 +239,7 @@ export function createPanel(g) {
     const d = store;
     return '<section class="plan narrow dialog"><h1>' + d.title + "</h1><p>" + d.text + '</p><div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";
   }
-  const VIEWS = { packing: () => inventory() + packing(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, station, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b + "</dd>").join("") + "</dl></section>" };
+  const VIEWS = { packing: () => inventory() + packing(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, station, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b + "</dd>").join("") + "</dl></section>" };
   function render() {
     const scroll = root.querySelector(".list,.bin")?.scrollTop;
     const lockedOpen = mode === "look" || mode === "dialog";
@@ -254,7 +261,7 @@ export function createPanel(g) {
     sel = tapped = null;
     trash = false;
     onClose = o.onClose || null;
-    if (["store", "dialog", "wall", "station"].includes(id)) store = o;
+    if (["store", "dialog", "wall", "mend", "station"].includes(id)) store = o;
     book = false;
     if (id === "craft") { if (o.tab) tab = o.tab; if (o.recipe) recipe = o.recipe; }
     if (id === "journal") page = s.step >= STEPS.length ? CHAPTERS.length - 1 : STEPS[s.step].chapter;
@@ -405,6 +412,7 @@ export function createPanel(g) {
       play(n ? "build" : "full");
       g.say(n === hurt.length ? "Все стены починены" : "Починено " + n + " из " + hurt.length + ", не хватает материалов");
     } else if (cmd === "demolish") { if (!trash) trash = true; else { const b = store.wall; close(); return g.demolish(b); } }
+    else if (cmd === "job") { const { jobs, run: fn } = store, job = jobs.find((v) => v.k === a); close(); return fn(a, job.o); }
     else if (cmd === "page") page = +a;
     else if (cmd === "place") { place = +a; if (!closed(place)) g.warm(place); }
     else if (cmd === "far") place = -1;
@@ -484,5 +492,5 @@ export function createPanel(g) {
   }
   window.addEventListener("pointerup", drop);
   window.addEventListener("pointercancel", drop);
-  return { open, close, art, get mode() { return mode; }, tick, refresh: () => mode && render(), sumOf };
+  return { open, close, art, source, get mode() { return mode; }, tick, refresh: () => mode && render(), sumOf };
 }

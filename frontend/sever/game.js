@@ -4,6 +4,8 @@ import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, de
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
 import { createPanel } from "./panel.js";
+import { createBuilder } from "./builder.js";
+import { aside, crumble, repairs, scrap, titleOf } from "./yard.js";
 import { glyph, MARKS } from "./icons.js";
 import { ROADS, RUN, firstLock, left, lockOf, opensWith, trip } from "./roads.js";
 import { createRunner } from "./runner.js";
@@ -131,7 +133,7 @@ function drawFigure(dt) {
   shoot(f.rig.g, f.canvas, b.width * d, b.height * d, () => { studioCam.position.set(0, 1.25, 5.3); studioCam.lookAt(0, 0.93, 0); });
 }
 
-let hero, world, foes = [], corpses = [], held, clock = 0, paused = false, placing = null, joy = { x: 0, z: 0 }, facing = 2.4, sneaking = false, crouch = 0, auto = false, hitting = false, using = false;
+let hero, world, foes = [], corpses = [], held, clock = 0, paused = false, placing = false, joy = { x: 0, z: 0 }, facing = 2.4, sneaking = false, crouch = 0, auto = false, hitting = false, using = false;
 let spun = 0, swing = 0, swingLen = 0.6, struck = true, swingAt = null, job = null, way = null, cd = 0, stepAt = 0, phase = 0, shake = 0, hurt = 0, combat = 0, atEdge = false, regen = 0, talk = 0, drain = 0, gunAt = 0, gunCd = 0, loading = 0, recoil = 0, firing = false, combo = 0, shotAt = -9, reserve = [], reserveAt = 0;
 // Another storey is always far away.
 const apart = (a, b) => ((a.l || 0) === (b.l || 0) ? 0 : 40), dist = (a, b = s) => Math.hypot(a.x - b.x, a.z - b.z) + apart(a, b), inv = () => slotCount(s), foot = (o) => world.floor(o.x, o.z, o.l || 0);
@@ -225,7 +227,7 @@ const flat = (geo, color, opacity) => {
   scene.add(m);
   return m;
 };
-const ring = flat(new T.RingGeometry(0.93, 1, 40), 0x55e0c8, 0.85), foeRing = flat(new T.RingGeometry(0.88, 1, 3), 0xff4a38, 0.9), arrow = flat(new T.ShapeGeometry(new T.Shape([[0, 0.3], [0.2, -0.12], [0, -0.02], [-0.2, -0.12]].map((p) => new T.Vector2(...p)))), 0xffffff, 0.85), ghost = flat(new T.PlaneGeometry(1, 1), 0x5cf0b0, 0.4);
+const ring = flat(new T.RingGeometry(0.93, 1, 40), 0x55e0c8, 0.85), foeRing = flat(new T.RingGeometry(0.88, 1, 3), 0xff4a38, 0.9), arrow = flat(new T.ShapeGeometry(new T.Shape([[0, 0.3], [0.2, -0.12], [0, -0.02], [-0.2, -0.12]].map((p) => new T.Vector2(...p)))), 0xffffff, 0.85);
 const shadow = flat(new T.PlaneGeometry(1.2, 1.2), 0xffffff, 0.55);
 shadow.material.map = blob;
 shadow.visible = true;
@@ -909,8 +911,8 @@ function siren() {
 }
 
 // Interacting. Boxes with loot count too, emptied ones and bare corpses do not.
-const actionable = (o) => !o.empty && (o.t === "door" || o.t === "find" || o.node || o.store || o.loot || isFort(o.built) || ["fire", "well", "bench", "radio", "corpse", "furnace", "saw", "gunbench", "siren", "cell", "print", "friend", "stove", "sofa", "board"].includes(o.t) || (o.t === "mate" && o.down));
-const reachOf = (o) => (o.t === "fire" ? 2.2 : o.node && !o.node.tool && !o.loot ? 1.35 : (o.hw ? Math.max(o.hw, o.hd) : o.r * (o.size || 1)) + 1.15);
+const actionable = (o) => !o.empty && (o.t === "door" || o.t === "find" || o.node || o.store || o.loot || isFort(o.built) || ((o.hole || o.ruin) && repairs(world, s, o)[0]?.o === o) || ["fire", "well", "bench", "radio", "corpse", "furnace", "saw", "gunbench", "siren", "cell", "print", "friend", "stove", "sofa", "board"].includes(o.t) || (o.t === "mate" && o.down));
+const reachOf = (o) => (o.hole || o.ruin ? 1.7 : o.t === "fire" ? 2.2 : o.node && !o.node.tool && !o.loot ? 1.35 : (o.hw ? Math.max(o.hw, o.hd) : o.r * (o.size || 1)) + 1.15);
 const gap = (o) => apart(o, s) + (o.hw ? Math.hypot(Math.max(0, Math.abs(s.x - o.x) - o.hw), Math.max(0, Math.abs(s.z - o.z) - o.hd)) + Math.max(o.hw, o.hd) : dist(o));
 const things = () => (mate ? [...world.objects, ...corpses, mate] : [...world.objects, ...corpses]);
 // Shelves and locks around the hero, but none behind a wall.
@@ -928,7 +930,7 @@ function nearest() {
     if (!actionable(o) || (o.t === "corpse" && o.fall < 1)) continue;
     const g = gap(o);
     if (g > reachOf(o)) continue;
-    const ahead = Math.cos(Math.atan2(o.x - s.x, o.z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (count(s, "meat") || pit.ready(s.fire) ? 0.45 : 1.05) : 0) + (isFort(o.built) ? 1.1 : o.t === "corpse" ? 0.25 : 0);
+    const ahead = Math.cos(Math.atan2(o.x - s.x, o.z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (count(s, "meat") || pit.ready(s.fire) ? 0.45 : 1.05) : 0) + (isFort(o.built) || o.hole || o.ruin ? 1.1 : o.t === "corpse" ? 0.25 : 0);
     if (d < bd) { bd = d; best = o; }
   }
   return best;
@@ -941,6 +943,7 @@ function use(o = nearest()) {
   if (o.t === "find") return search(o);
   if (o.t === "corpse" || o.store || o.loot) return openStore(o);
   if (isFort(o.built)) return panel.open("wall", { wall: o.built, obj: o });
+  if (o.hole || o.ruin) return hunted(6) ? fail("Сначала отбейтесь от зомби") : panel.open("mend", { title: titleOf(o), jobs: repairs(world, s, o), run: builder.restore });
   if (o.node) {
     if (o.node.tool && !findTool(s, o.node.tool)) return fail(o.node.tool === "axe" ? "Нужен топор" : "Нужна кирка");
     job = { o, t: 0 };
@@ -1262,78 +1265,35 @@ function craft(k) {
   save();
 }
 
-// Building.
+// Building has a screen of its own, see builder.js. t: begins with this thing in his hand.
+const hunted = (far) => foes.some((f) => f.alert && !f.sleep && !hidden(f) && !f.spec.timid && dist(f) < far);
 function place(t) {
-  placing = { t, x: Math.round(s.x + Math.sin(facing) * 3), z: Math.round(s.z + Math.cos(facing) * 3), rot: 0 };
-  setAuto(false);
-  $("placing").hidden = false;
-  $("placing").innerHTML = "<span>" + BUILDS[t].name + '</span><button data-p="turn">' + glyph("turn") + 'Повернуть</button><button data-p="ok" class="gold">' + glyph("check") + 'Поставить</button><button data-p="no">' + glyph("close") + "Отмена</button>";
+  if (paused || away) return;
+  if (s.zone) return fail("Строить можно только на базе");
+  if (s.wave) return fail("Сначала отбейте атаку");
+  if (hunted(10)) return fail("Сначала отбейтесь от зомби");
+  builder.open({ t, want: aim.button === "build" ? aim.k : null });
 }
-function canPlace() {
-  const { x, z, t, rot } = placing, side = Math.abs(Math.sin(rot)) > 0.5;
-  if (Math.max(Math.abs(x), Math.abs(z)) > 19 || s.zone) return false;
-  if (t === "floor") return !world.inHouse(x, z) && !s.built.some((b) => b.t === "floor" && Math.abs(b.x - x) < 2 && Math.abs(b.z - z) < 2) && world.free(x, z, 0.5);
-  if (dist(placing) < 0.9) return false;
-  // Doors and holes of the house take a barrier exactly in the gap.
-  if (FORT.includes(t) && world.openings.some((o) => o.x === x && o.z === z && o.along === !side)) return !s.built.some((b) => isFort(b) && b.x === x && b.z === z);
-  const pts = FORT.includes(t) ? [-0.6, 0, 0.6] : [0];
-  return pts.every((d) => !world.blocked(x + (side ? 0 : d), z + (side ? d : 0), FORT.includes(t) ? 0.05 : 0.55)) && !s.built.some((b) => isFort(b) && FORT.includes(t) && b.x === x && b.z === z);
-}
-// Barriers click into the gaps of the house.
-function aimPlacing(x, z) {
-  Object.assign(placing, { x: Math.round(x), z: Math.round(z) });
-  if (!FORT.includes(placing.t) || s.zone) return;
-  const o = world.openings.find((v) => Math.hypot(v.x - x, v.z - z) < 1.1 && !s.built.some((b) => b.x === v.x && b.z === v.z));
-  if (o) Object.assign(placing, { x: o.x, z: o.z, rot: o.along ? 0 : Math.PI / 2 });
-}
-function endPlacing() { placing = null; ghost.visible = false; $("placing").hidden = true; }
-function confirmPlace() {
-  if (!canPlace()) return fail("Здесь занято");
-  const { t, x, z, rot } = placing, cost = BUILDS[t].cost;
-  if (missing(s, cost).length) return endPlacing();
-  const open = FORT.includes(t) ? 0 : world.outside();
-  const b = { t, x, z, rot, ...(BUILDS[t].cells ? { store: Array(BUILDS[t].cells).fill(null) } : {}), ...(FORT.includes(t) ? { grade: 0, hp: fortHp({}) } : {}), ...(isMachine({ t }) ? machine() : {}) };
-  s.built.push(b);
-  world.add(t, x, z, rot, { built: b, store: b.store ? b : null, name: b.store ? BUILDS[t].name : undefined });
-  world.changed();
-  // Furniture must not seal a doorway: only walls do that, and walls can be broken.
-  if (open - world.outside() > 60) {
-    s.built.pop();
-    const o = world.objects.find((v) => v.built === b);
-    world.remove(o);
-    o.g.removeFromParent();
-    world.changed();
-    return fail("Так вы загородите проход");
-  }
-  for (const [k, n] of Object.entries(cost)) take(s, k, n);
-  unstick(s);
-  play("build");
-  burst(x, 0.4, z, [0xc79a6a, 0x9c7650], 12, 1);
-  gainXp(8);
-  event("build:" + t);
-  if (FORT.includes(t)) event("build:fort");
-  save();
-  // Walls and floors are laid in series.
-  if (["wall", "loop", "floor"].includes(t) && !missing(s, cost).length) placing = { t, rot, x: x + (Math.abs(Math.sin(rot)) > 0.5 ? 0 : 2), z: z + (Math.abs(Math.sin(rot)) > 0.5 ? 2 : 0) };
-  else endPlacing();
-}
-$("placing").onclick = (e) => {
-  const k = e.target.closest("[data-p]")?.dataset.p;
-  if (!k || !placing) return;
-  play("click");
-  if (k === "turn") placing.rot = (placing.rot + Math.PI / 2) % Math.PI;
-  if (k === "ok") confirmPlace();
-  if (k === "no") endPlacing();
-};
+// Whatever his hands and feet were doing stops.
+function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; job = way = null; }
+const builder = createBuilder({
+  s, R, cam, sun, scene, say, burst, gainXp, changed, improve, art: (k) => panel.art(k), source: (k) => panel.source(k), eye: () => camAt, graded: () => event("up"),
+  get world() { return world; },
+  ahead: () => [s.x + Math.sin(facing) * 3, s.z + Math.cos(facing) * 3],
+  // As long as he builds the world stands still.
+  still(on) { setAuto(false); rest(); placing = on; paused = on || away; hudAt = 0; },
+  // Whoever stands where something was put down steps aside, on his own side of every wall.
+  shove(but) { for (const o of [s, ...foes]) { const to = aside(world, o, but); if (to) (o === s ? hero : o).g.position.set((o.x = to.x), foot(o), (o.z = to.z)); } },
+});
 
 const panel = createPanel({
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
   s, icon, figure: setFigure, say, changed, consume, craft, place, travel,
-  improve, demolish(b) { const back = Math.ceil((BUILDS[b.t].cost.log || 0) / 2); smash(b); if (back) give(s, "log", back); world.changed(); save(); },
+  improve, demolish(b) { const o = world.objects.find((v) => v.built === b), no = scrap(world, s, o); if (no) return fail(no); play("crumble"); burst(b.x, 0.8, b.z, [0xb98a5c, 0x8f6843], 14, 1.2, 0.14); save(); },
   graded() { event("up"); },
   saved: () => storage,
-  pause() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; job = way = null; if (placing) endPlacing(); },
+  pause() { if (placing) builder.close(); rest(); },
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
   reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
@@ -1391,7 +1351,7 @@ press("sneak", () => { setSneak(!sneaking); play("click"); });
 press("auto", () => { setAuto(!auto); play("click"); });
 press("quick", heal);
 press("fire", () => { firing = true; fire(); }, () => (firing = false));
-const openBuild = () => s.zone ? fail("Строить можно только на базе") : panel.open("craft", { tab: "build", recipe: aim.button === "build" ? aim.k : "wall" }), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: "items", recipe: aim.k } : { tab: "items" }), journal: () => panel.open("journal"), skills: () => panel.open("skills") };
+const openBuild = () => place(), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: "items", recipe: aim.k } : { tab: "items" }), journal: () => panel.open("journal"), skills: () => panel.open("skills") };
 $("dock").innerHTML = [["skills", "Навыки"], ["journal", "Журнал"], ["craft", "Крафт"], ["pack", "Рюкзак"]].map(([k, t]) => '<button data-k="' + k + '" aria-label="' + t + '">' + glyph(k) + "</button>").join("");
 $("dock").onclick = (e) => OPEN[e.target.closest("[data-k]")?.dataset.k]?.();
 // With two task lists a tap picks the one to follow, otherwise it opens the journal.
@@ -1422,17 +1382,16 @@ window.addEventListener("keydown", (e) => {
   if (away) return;
   wake();
   if (["Space", "ArrowUp", "ArrowDown"].includes(k)) e.preventDefault();
-  if (k === "Escape") return placing ? endPlacing() : panel.mode ? panel.close() : undefined;
+  if (placing) return builder.key(e);
+  if (k === "Escape") return panel.mode ? panel.close() : undefined;
   const views = { KeyI: ["bag", OPEN.pack], Tab: ["bag", OPEN.pack], KeyC: ["craft", OPEN.craft], KeyJ: ["journal", OPEN.journal], KeyK: ["skills", OPEN.skills] }[k];
   if (views && !e.repeat && !["look", "dialog"].includes(panel.mode)) { e.preventDefault(); return panel.mode === views[0] ? panel.close() : views[1](); }
   if (paused || e.repeat || innerWidth <= innerHeight) return;
-  if (placing) { if (k === "KeyR") placing.rot = (placing.rot + Math.PI / 2) % Math.PI; if (k === "Enter" || k === "KeyE") confirmPlace(); }
   keys.add(k);
   if (k === "Space") attack();
-  if (k === "KeyE" && !placing) use();
+  if (k === "KeyE") use();
   if (k === "KeyH") heal();
-  if (k === "KeyB" && !placing) openBuild();
-  if (k === "KeyR" && !placing) reloadGun();
+  if (k === "KeyR") reloadGun();
   if (k === "KeyQ") { firing = true; fire(); firing = false; }
   if (k === "KeyB") openBuild();
   if (k === "KeyF") setAuto(!auto);
@@ -1477,11 +1436,9 @@ function aimed() {
   }
   return last;
 }
-R.domElement.addEventListener("pointermove", (e) => { if (placing && (e.pointerType === "mouse" || e.buttons) && ground(e)) aimPlacing(point.x, point.z); });
 R.domElement.addEventListener("pointerdown", (e) => {
   if (paused || !ground(e)) return;
-  const { x, z } = world.place && !placing ? aimed() : point;
-  if (placing) { aimPlacing(x, z); if (e.pointerType === "mouse") confirmPlace(); return; }
+  const { x, z } = world.place ? aimed() : point;
   setAuto(false);
   const at = { x, z, l: s.l || 0 }, near = (list, r) => list.reduce((b, o) => { const d = dist(o, at) - (o.r || 0) * 0.6 - (o.hw || 0) * 0.7; return d < (b ? b.d : r) ? { o, d } : b; }, null)?.o;
   const p = world.place, seen = p ? [...things(), ...p.finds.filter((f) => !f.R || f.R.open), ...locks.filter((q) => !q.door.free)] : things();
@@ -1754,7 +1711,7 @@ function hitWall(b, n) {
   play(b.grade === 2 ? "clang" : "chop");
   burst(b.x, 0.8, b.z, [[0xb98a5c, 0x8f6843], [0xa98a90, 0x7f6a70], [0xffd27a, 0x8a9aa2]][b.grade || 0], 6, 0.8);
   if (o) o.shake = 0.25;
-  if (b.hp <= 0) { smash(b); say(BUILDS[b.t].name + ": разрушено"); }
+  if (b.hp <= 0) { smash(b); crumble(world, s, b); say(BUILDS[b.t].name + ": разрушено"); }
 }
 function smash(b) {
   const o = world.objects.find((v) => v.built === b);
@@ -1889,7 +1846,7 @@ function hud() {
     $("fire").classList.toggle("dim", !g.m && !sumOf(s.bag, it.ammo));
   }
   const shut = near?.door?.lock || near?.lock, bar = shut && refusal(shut), usable = near && !(near.empty), needs = (near?.node?.tool && !findTool(s, near.node.tool)) || !!bar;
-  set($("use"), glyph(shut ? "lock" : near?.t === "find" ? (near.seen ? "hand" : "search") : near && ["fire", "furnace", "stove"].includes(near.t) ? "fire" : near && near.t === "gunbench" ? "gun" : near && isFort(near.built) ? "wall" : near && ["bench", "saw", "radio", "siren", "chest", "box", "smallbox", "wardrobe", "truck", "crate", "cache", "gift"].includes(near.t) ? "gears" : near?.t === "well" ? "drop" : "hand"));
+  set($("use"), glyph(shut ? "lock" : near?.t === "find" ? (near.seen ? "hand" : "search") : near && ["fire", "furnace", "stove"].includes(near.t) ? "fire" : near && near.t === "gunbench" ? "gun" : near && (isFort(near.built) || near.hole || near.ruin) ? "wall" : near && ["bench", "saw", "radio", "siren", "chest", "box", "smallbox", "wardrobe", "truck", "crate", "cache", "gift"].includes(near.t) ? "gears" : near?.t === "well" ? "drop" : "hand"));
   $("use").classList.toggle("dim", !usable);
   $("use").classList.toggle("on", !!usable && !needs);
   chores();
@@ -1908,8 +1865,8 @@ function hud() {
   $("build").classList.toggle("glow", aim.button === "build");
   const boards = (o) => o?.t === "door" || o?.kind?.boards;
   const toil = { pry: boards(job?.o) ? "Отрываю доски" : "Вскрываю ломом", grind: "Пилю решётку", dial: "Вскрываю сейф", rummage: "Обыскиваю" }[job?.sound], opens = { bar: boards(near) ? "Оторвать доски ломом" : "Вскрыть ломом", saw: "Распилить решётку", safe: "Вскрыть сейф" };
-  const label = job ? toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store ? near.name : { cell: "Сбить замок", print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.ready(s.fire) ? ": забрать мясо" : pit.roasting(s.fire) ? ": мясо жарится" : s.fire.in[0] ? ": нужны дрова" : count(s, "meat") ? ": пожарить мясо" : ""), well: "Напиться из колодца", stove: "Плита: готовить", sofa: "Отдохнуть на диване", board: "Доска с планами", bench: "Верстак", gunbench: "Оружейный верстак", siren: "Сирена: позвать Орду",  radio: "Радиостанция" }[near.t] || (isMachine(near.built) ? BUILDS[near.t].name + (running(near.built) ? ": работает" : near.built.out.some(Boolean) ? ": забрать готовое" : "") : "") || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
-  $("tip").textContent = placing ? "Укажите место на земле" : label;
+  const label = job ? toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : near.hole ? "Стена сломана: собрать" : near.ruin ? titleOf(near) + ": собрать заново" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store ? near.name : { cell: "Сбить замок", print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.ready(s.fire) ? ": забрать мясо" : pit.roasting(s.fire) ? ": мясо жарится" : s.fire.in[0] ? ": нужны дрова" : count(s, "meat") ? ": пожарить мясо" : ""), well: "Напиться из колодца", stove: "Плита: готовить", sofa: "Отдохнуть на диване", board: "Доска с планами", bench: "Верстак", gunbench: "Оружейный верстак", siren: "Сирена: позвать Орду",  radio: "Радиостанция" }[near.t] || (isMachine(near.built) ? BUILDS[near.t].name + (running(near.built) ? ": работает" : near.built.out.some(Boolean) ? ": забрать готовое" : "") : "") || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
+  $("tip").textContent = label;
   $("tip").classList.toggle("busy", !!toil);
   if (toil) $("tip").style.setProperty("--p", Math.min(100, (100 * job.t) / job.long).toFixed(0) + "%");
   $("tip").classList.toggle("shut", !!bar && !job);
@@ -1981,7 +1938,7 @@ function radar() {
     if (k && !(o.t === "cell" && o.empty)) stamp(x, y, k, isTree(k) ? 27 : k === "crate" ? 34 : 30, o.t === "cache" ? "#ff6a4a" : null);
     else if (o.t === "container" || o.t === "truck") { c.fillStyle = "#8296a0a0"; c.fillRect(x - 11, y - 11, 22, 22); }
   }
-  for (const o of world.objects) if (isFort(o.built)) { const q = o.built.hp / fortHp(o.built), a = o.hw > o.hd ? [1, 0] : [0, 1]; c.strokeStyle = q > 0.6 ? "#e8d9b0" : q > 0.3 ? "#ffb03a" : "#ff5140"; c.lineWidth = 6; c.beginPath(); c.moveTo(...spot({ x: o.x - a[0], z: o.z - a[1] })); c.lineTo(...spot({ x: o.x + a[0], z: o.z + a[1] })); c.stroke(); }
+  for (const o of world.objects) if (isFort(o.built) || o.ruin) { const q = o.ruin ? 0 : o.built.hp / fortHp(o.built), a = Math.abs(Math.cos(o.rot)) > 0.5 ? (o.ruin ? [0.4, 0] : [1, 0]) : o.ruin ? [0, 0.4] : [0, 1]; c.strokeStyle = q > 0.6 ? "#e8d9b0" : q > 0.3 ? "#ffb03a" : "#ff5140"; c.lineWidth = 6; c.beginPath(); c.moveTo(...spot({ x: o.x - a[0], z: o.z - a[1] })); c.lineTo(...spot({ x: o.x + a[0], z: o.z + a[1] })); c.stroke(); }
   for (const f of foes) { if (hidden(f) || (f.l || 0) !== L) continue; const [x, y] = spot(f); stamp(x, y, f.spec.animal ? f.kind : "zombie", isBoss(f) ? 44 : big ? 30 : 34, !f.spec.animal && !f.alert ? "#e0705f" : null); }
   if (mate) { const [x, y] = spot(mate); stamp(x, y, "friend", 34); }
   if (aim.at) {
@@ -2068,8 +2025,8 @@ function update(dt) {
   floorY += (foot(s) - floorY) * Math.min(1, dt * 14);
   hero.g.position.set(s.x, floorY, s.z);
   // He rests on the sofa, not in front of it.
-  if (job?.rest) { hero.g.position.set(job.o.x - 0.36, floorY - 0.02, job.o.z + 0.1); hero.g.rotation.y = job.o.g.rotation.y; }
   hero.g.rotation.y = facing;
+  if (job?.rest) { const { x, z, rot } = job.o, c = Math.cos(rot), n = Math.sin(rot); hero.g.position.set(x - 0.36 * c + 0.1 * n, floorY - 0.02, z + 0.1 * c + 0.36 * n); hero.g.rotation.y = rot; }
   for (const f of [...foes]) { moveFoe(f, dt); if (paused) return; }
   if (mate) moveMate(dt);
   setDanger(combat > 0 && foes.some((f) => f.alert && !f.spec.timid));
@@ -2102,6 +2059,8 @@ function animate(dt) {
   const grid = 38 / 2048 * 8, gx = Math.round((camAt.x - SIN * 2) / grid) * grid, gz = Math.round((camAt.z - COS * 2) / grid) * grid;
   sun.target.position.set(gx, 0, gz);
   sun.position.set(gx + m.dir[0] * 1.9, m.dir[1] * 1.9, gz + m.dir[2] * 1.9);
+  // While he builds everything is seen from above.
+  builder.look(dt);
   shadow.position.set(s.x, 0.05 + floorY, s.z);
   const near = !placing && !job && nearest();
   ring.visible = !!near && !near.empty;
@@ -2114,12 +2073,6 @@ function animate(dt) {
   arrow.visible = !placing;
   arrow.position.set(s.x + Math.sin(facing) * 0.85, 0.12 + hero.g.position.y, s.z + Math.cos(facing) * 0.85);
   arrow.rotation.set(-Math.PI / 2, 0, facing + Math.PI);
-  if (placing) {
-    ghost.visible = true;
-    ghost.material.color.setHex(canPlace() ? 0x5cf0b0 : 0xff5a48);
-    ghost.position.set(placing.x, 0.14, placing.z);
-    ghost.scale.set(...(FORT.includes(placing.t) ? (placing.rot > 1 ? [0.35, 2] : [2, 0.35]) : placing.t === "floor" ? [2, 2] : [1.5, 1.2]), 1);
-  }
   const fire = world.objects.find((o) => o.t === "fire");
   fireLight.intensity = fire ? 26 + Math.sin(clock * 13) * 4 + Math.sin(clock * 7.3) * 4 : dark * 24;
   if (fire) fireLight.position.set(fire.x, 1.1, fire.z);
@@ -2145,7 +2098,7 @@ function animate(dt) {
   // Trees never hide the hero, an enemy or a box nearby.
   const seen = [s, ...(mate ? [mate] : []), ...foes.filter((o) => dist(o) < 10), ...world.objects.filter((o) => o.loot && dist(o) < 7), ...corpses.filter((o) => !o.empty && dist(o) < 5)];
   for (const o of world.objects) {
-    if (isTree(o.t)) world.fade(o, dist(o) < 15 && seen.some((v, i) => { const x = o.x - v.x, z = o.z - v.z, along = x * SIN + z * COS, side = Math.abs(x * COS - z * SIN); return along > (i ? 0.2 : -0.4) && along < 5.6 && side < (i ? 1.3 : 2.1); }));
+    if (isTree(o.t)) world.fade(o, placing || dist(o) < 15 && seen.some((v, i) => { const x = o.x - v.x, z = o.z - v.z, along = x * SIN + z * COS, side = Math.abs(x * COS - z * SIN); return along > (i ? 0.2 : -0.4) && along < 5.6 && side < (i ? 1.3 : 2.1); }));
     if (o.rig) {
       if (dist(o) < 4) { const turn = Math.atan2(s.x - o.x, s.z - o.z) - o.g.rotation.y; o.g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 4); }
       pose(o.rig, { idle: clock });
@@ -2231,7 +2184,9 @@ function loop(now) {
     }
     return;
   }
-  if (!paused) update(dt);
+  // The machines work on while he builds.
+  if (placing) { clock += dt; worked(heat(s, dt)); }
+  else if (!paused) update(dt);
   if (panel.mode) return;
   animate(dt);
   R.setClearColor(scene.fog.color, 1);
@@ -2257,4 +2212,4 @@ export const ready = textures.then(async () => {
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
-if (import.meta.env.DEV) window.sever = { s, scene, tend: (dt) => roasted(pit.tend(s.fire, dt)), get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, confirmPlace, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, get loading() { return loading; }, fire, reloadGun, startRaid, smash, canPlace, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
+if (import.meta.env.DEV) window.sever = { s, scene, tend: (dt) => roasted(pit.tend(s.fire, dt)), get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, get loading() { return loading; }, fire, reloadGun, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
