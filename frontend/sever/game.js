@@ -11,6 +11,7 @@ import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 import * as pit from "./campfire.js";
 import { createSpit } from "./flames.js";
+import { touched } from "./finger.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
 const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
@@ -1478,6 +1479,17 @@ function aimed() {
   return last;
 }
 R.domElement.addEventListener("pointermove", (e) => { if (placing && (e.pointerType === "mouse" || e.buttons) && ground(e)) aimPlacing(point.x, point.z); });
+// Of a tree only the trunk counts, its crown hides too much.
+const tallOf = (o) => (o.tall ??= isTree(o.t) ? 1.5 : o.spec ? 1.7 * o.spec.size : Math.min(2.2, new T.Box3().setFromObject(o.g).max.y - floorY));
+function pointed(e, list, at) {
+  const shown = (o, y) => { v3.set(o.x, y, o.z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; };
+  return touched(e.clientX, e.clientY, list.filter((o) => Math.hypot(o.x - at.x, o.z - at.z) < 3.4).map((o) => {
+    const y = foot(o), [x0, y0] = shown(o, y), [x1, y1] = shown(o, y + tallOf(o));
+    // Pixels for one metre at that distance.
+    const metre = innerHeight / (2 * Math.tan((cam.fov * Math.PI) / 360) * Math.hypot(cam.position.x - o.x, cam.position.y - y, cam.position.z - o.z));
+    return { o, x0, y0, x1, y1, r: (o.hw ? (o.hw + o.hd) / 2 : (o.r || 0.3) * (o.size || 1)) * metre * 0.8 };
+  }));
+}
 R.domElement.addEventListener("pointerdown", (e) => {
   if (paused || !ground(e)) return;
   const { x, z } = world.place && !placing ? aimed() : point;
@@ -1485,7 +1497,8 @@ R.domElement.addEventListener("pointerdown", (e) => {
   setAuto(false);
   const at = { x, z, l: s.l || 0 }, near = (list, r) => list.reduce((b, o) => { const d = dist(o, at) - (o.r || 0) * 0.6 - (o.hw || 0) * 0.7; return d < (b ? b.d : r) ? { o, d } : b; }, null)?.o;
   const p = world.place, seen = p ? [...things(), ...p.finds.filter((f) => !f.R || f.R.open), ...locks.filter((q) => !q.door.free)] : things();
-  const foe = near(foes.filter((f) => !f.sleep && !hidden(f)), 1.1), o = foe || near(seen.filter(actionable), p ? 0.45 : 0.8);
+  const awake = foes.filter((f) => !f.sleep && !hidden(f)), useful = seen.filter(actionable), under = (list) => (p ? null : pointed(e, list, at));
+  const foe = under(awake) || near(awake, 1.1), o = foe || under(useful) || near(useful, p ? 0.45 : 0.8);
   const flight = !o && onFlight();
   job = null;
   if (flight) way = { list: flight, o: null, to: flight.at(-1), age: 0 };
