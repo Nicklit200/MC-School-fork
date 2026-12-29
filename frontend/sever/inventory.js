@@ -1,5 +1,5 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
-import { ITEMS, STEPS, RECIPES, BUILDS, FORT, GRADES, SKILLS, BRANCHES, GATE, RANKS, TOP, FIXES } from "./data.js";
+import { ITEMS, STEPS, RECIPES, BUILDS, MACHINES, FORT, GRADES, SKILLS, BRANCHES, GATE, RANKS, TOP, FIXES } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const STORE = 15;
@@ -197,40 +197,76 @@ export function afterDeath(s) {
   s.raid = null;
 }
 
-// The furnace: a line of batches, only the first one is hot.
-export const lineOf = (s) => (rank(s, "smelt") >= 5 ? 9 : 6);
+// Machines: raw things lie in "in", finished ones stay in "out" until the hero takes them.
 export const built = (s, t) => s.built.find((b) => b.t === t) || null;
-export function smelt(s, k) {
-  const f = built(s, "furnace"), r = RECIPES[k];
-  if (!f || r?.at !== "furnace") return false;
-  f.line ??= [];
-  if (f.line.length >= lineOf(s) || !canMake(s, k)) return false;
-  for (const [i, n] of Object.entries(r.cost)) take(s, i, n);
-  f.line.push({ k, n: r.n || 1, left: r.sec });
+export const isMachine = (b) => !!b && MACHINES.includes(b.t);
+export const OUT = 3;
+export const machine = () => ({ k: null, in: [], out: Array(OUT).fill(null) });
+export const batches = (s) => (rank(s, "smelt") >= 5 ? 15 : 10);
+const needs = (b) => (b.k ? Object.entries(RECIPES[b.k].cost) : []);
+const space = (list, k) => list.reduce((a, o) => a + (!o ? max(k) : o.k === k ? max(k) - o.n : 0), 0);
+export const loaded = (b) => (b.k ? Math.min(...needs(b).map(([, n], i) => Math.floor((b.in[i]?.n || 0) / n))) : 0);
+export const running = (b) => loaded(b) > 0 && space(b.out, b.k) >= (RECIPES[b.k].n || 1);
+// Another recipe first hands the old raw things back.
+export function choose(s, b, k) {
+  if (b.k === k) return true;
+  if (RECIPES[k]?.at !== b.t) return false;
+  const bag = s.bag.map((o) => o && { ...o });
+  if (!pour(b.in, b.in.length, bag, slotCount(s))) return false;
+  s.bag.splice(0, s.bag.length, ...bag);
+  b.k = k;
+  b.in = Object.keys(RECIPES[k].cost).map(() => null);
+  delete b.left;
   return true;
 }
-// Returns true at the moment a batch is done.
+// What the machine would make of this thing. The recipe at work goes first.
+export function suits(b, k) {
+  if (b.k && RECIPES[b.k].cost[k]) return b.k;
+  return Object.keys(RECIPES).find((r) => RECIPES[r].at === b.t && RECIPES[r].cost[k]) || null;
+}
+export function load(s, b, list, i) {
+  const k = list[i] && suits(b, list[i].k);
+  if (!k || (b.k !== k && !choose(s, b, k))) return false;
+  // Changing the recipe may have rebuilt the bag, so look the thing up only now.
+  const o = list[i];
+  const at = needs(b).findIndex(([n]) => n === o.k), have = b.in[at]?.n || 0, add = Math.min(o.n, needs(b)[at][1] * batches(s) - have);
+  if (add < 1) return false;
+  b.in[at] = { k: o.k, n: have + add };
+  o.n -= add;
+  if (!o.n) list[i] = null;
+  return true;
+}
+// Loads as many whole batches as the stores allow. Returns how many went in.
+export function fill(s, b, limit = 99) {
+  if (!b.k) return 0;
+  const before = loaded(b), goal = Math.min(batches(s), before + limit, ...needs(b).map(([k, n], i) => Math.floor(((b.in[i]?.n || 0) + count(s, k)) / n)));
+  needs(b).forEach(([k, n], i) => {
+    const more = goal * n - (b.in[i]?.n || 0);
+    if (more > 0 && take(s, k, more)) b.in[i] = { k, n: goal * n };
+  });
+  return loaded(b) - before;
+}
+// Lets every machine work. Returns what was finished in this moment.
 export function heat(s, dt) {
-  const b = built(s, "furnace")?.line?.find((o) => o.left > 0);
-  if (!b) return false;
-  b.left = Math.max(0, b.left - dt * (1 + bonus(s, "smelt")));
-  if (!b.left && rank(s, "smelt") >= 10 && Math.random() < 0.15) b.n *= 2;
-  return !b.left;
-}
-// Seconds a batch still needs, with the smelter's skill counted in.
-export const secondsOf = (s, b) => Math.ceil(b.left / (1 + bonus(s, "smelt")));
-export const readyOf = (s) => built(s, "furnace")?.line?.filter((o) => !o.left) || [];
-// Hands over finished castings, returns what was taken.
-export function unload(s) {
-  const f = built(s, "furnace"), got = {};
-  for (const b of readyOf(s)) {
-    const rest = give(s, b.k, b.n);
-    if (b.n > rest) got[b.k] = (got[b.k] || 0) + b.n - rest;
-    b.n = rest;
+  const done = [];
+  for (const b of s.built) {
+    if (!isMachine(b)) continue;
+    if (!running(b)) { delete b.left; continue; }
+    const r = RECIPES[b.k];
+    b.left = (b.left ?? r.sec) - dt * (1 + bonus(s, "smelt"));
+    if (b.left > 0) continue;
+    delete b.left;
+    needs(b).forEach(([, n], i) => { if (!(b.in[i].n -= n)) b.in[i] = null; });
+    const twice = rank(s, "smelt") >= 10 && Math.random() < 0.15 && space(b.out, b.k) >= 2 * (r.n || 1), n = (r.n || 1) * (twice ? 2 : 1);
+    put(b.out, b.out.length, b.k, n);
+    done.push({ b, k: b.k, n });
   }
-  if (f?.line) f.line = f.line.filter((b) => b.n);
-  return got;
+  return done;
 }
+// Seconds the present batch still needs, with the skill counted in.
+export const secondsOf = (s, b) => Math.ceil((b.left ?? RECIPES[b.k].sec) / (1 + bonus(s, "smelt")));
+// The machine that holds or is making this thing.
+export const holder = (s, k) => s.built.find((b) => isMachine(b) && (b.out.some((o) => o?.k === k) || (b.k === k && running(b)))) || null;
 
 // Fortifications.
 export const isFort = (b) => !!b && FORT.includes(b.t);
@@ -258,6 +294,21 @@ export function reload(s) {
   const n = Math.min(it.mag - (g.m || 0), sumOf(s.bag, it.ammo));
   if (n > 0) { take({ ...s, zone: 9 }, it.ammo, n); g.m = (g.m || 0) + n; }
   return Math.max(0, n);
+}
+// The first furnace kept a line of batches. They all come out finished.
+function refit(s) {
+  for (const b of s.built) {
+    if (!isMachine(b) || b.out) continue;
+    const { line = [] } = b;
+    delete b.line;
+    Object.assign(b, machine());
+    for (const o of line) {
+      let n = o.n;
+      while ((n = put(b.out, b.out.length, o.k, n))) b.out.push(null);
+      note(s, "craft:" + o.k, o.n);
+    }
+  }
+  return s;
 }
 // Saves from before the furnace: their step numbers point into the old story.
 function retell(s) {
@@ -292,7 +343,7 @@ export function restore(raw, oldRaw) {
     if (s?.v === 2 && Array.isArray(s.bag)) {
       const base = fresh();
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return retell({ ...base, story: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } });
+      return refit(retell({ ...base, story: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {

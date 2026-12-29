@@ -6,6 +6,11 @@ export const SHEET = [
 
 export const ITEMS = {
   log: { name: "Сосновое бревно", max: 20, note: "Ветки можно поднять с земли. Чтобы свалить сосну, нужен топор." },
+  birchlog: { name: "Берёзовое бревно", max: 20, note: "Светлое дерево. На столярном столе становится берёзовой доской." },
+  oaklog: { name: "Дубовое бревно", max: 20, note: "Тяжёлое и прочное. На столярном столе становится дубовой доской." },
+  plank: { name: "Сосновая доска", max: 20, keep: true, note: "Обычная доска для стройки и верстаков." },
+  birchplank: { name: "Берёзовая доска", max: 20, keep: true, note: "Гладкая и лёгкая. Из неё режут рукояти оружия." },
+  oakplank: { name: "Дубовая доска", max: 20, keep: true, note: "Самая прочная доска. Для ворот и приклада винтовки." },
   stone: { name: "Известняк", max: 20, note: "Мелкие камни собирают руками. Валуны разбивают киркой." },
   iron: { name: "Железная руда", max: 20, note: "Рыжие жилы в карьере. В печи превращается в слитки." },
   copper: { name: "Медная руда", max: 20, note: "Зелёные жилы в карьере. Из меди делают гильзы и сирену." },
@@ -60,6 +65,8 @@ export const SLOTS = {
 // Standing scenery needs the right tool. Everything else is picked by hand.
 export const NODES = {
   tree: { name: "Сосна", tool: "axe", hits: 4, gives: ["log", 4], xp: 8 },
+  birch: { name: "Берёза", tool: "axe", hits: 4, gives: ["birchlog", 4], xp: 9 },
+  oak: { name: "Дуб", tool: "axe", hits: 6, gives: ["oaklog", 4], xp: 12 },
   rock: { name: "Валун", tool: "pick", hits: 4, gives: ["stone", 4], xp: 8 },
   ore: { name: "Железная жила", tool: "pick", hits: 4, gives: ["iron", 3], xp: 10 },
   copper: { name: "Медная жила", tool: "pick", hits: 4, gives: ["copper", 3], xp: 10 },
@@ -84,7 +91,10 @@ export const RECIPES = {
   nailbat: { cost: { bat: 1, nails: 6 } },
   machete: { cost: { ingot: 3, log: 2, tape: 1 }, at: "bench" },
   vest: { cost: { ingot: 5, hide: 2, tape: 2 }, at: "bench" },
-  // The furnace works while the hero is busy elsewhere. "sec" is per batch.
+  // Machines work while the hero is busy elsewhere. "sec" is per batch.
+  plank: { cost: { log: 1 }, at: "saw", sec: 5 },
+  birchplank: { cost: { birchlog: 1 }, at: "saw", sec: 7 },
+  oakplank: { cost: { oaklog: 2 }, at: "saw", sec: 12 },
   ingot: { cost: { iron: 2, log: 1 }, at: "furnace", sec: 8 },
   copperbar: { cost: { copper: 2, log: 1 }, at: "furnace", sec: 8 },
   steel: { cost: { ingot: 2, coal: 2 }, at: "furnace", sec: 14 },
@@ -95,24 +105,28 @@ export const RECIPES = {
   casing: { cost: { copperbar: 1 }, at: "furnace", sec: 6, n: 12 },
   ammo: { cost: { casing: 6, powder: 1 }, at: "gunbench", n: 6 },
   shell: { cost: { casing: 4, powder: 1, nails: 2 }, at: "gunbench", n: 4 },
-  pistol: { cost: { tube: 1, receiver: 1, spring: 1, log: 1, tape: 1 }, at: "gunbench" },
-  shotgun: { cost: { tube: 2, receiver: 1, spring: 1, log: 4, bolts: 2 }, at: "gunbench" },
-  rifle: { cost: { tube: 2, receiver: 2, spring: 2, log: 4, bolts: 4 }, at: "gunbench" },
+  pistol: { cost: { tube: 1, receiver: 1, spring: 1, birchplank: 1, tape: 1 }, at: "gunbench" },
+  shotgun: { cost: { tube: 2, receiver: 1, spring: 1, birchplank: 3, bolts: 2 }, at: "gunbench" },
+  rifle: { cost: { tube: 2, receiver: 2, spring: 2, oakplank: 3, bolts: 4 }, at: "gunbench" },
 };
 export const BUILDS = {
   floor: { name: "Настил", cost: { log: 2 }, note: "Пол для новой комнаты." },
   wall: { name: "Стена", cost: { log: 3 }, note: "Задерживает заражённых. Подойдите к стене, чтобы улучшить или починить её." },
-  loop: { name: "Стена с бойницей", cost: { log: 4, nails: 2 }, note: "Через щель можно стрелять и бить копьём, а враг вас не достанет." },
-  gate: { name: "Ворота", cost: { log: 6, nails: 2, bolts: 1 }, note: "Пропускают только вас. Через щель в створке тоже можно стрелять." },
+  loop: { name: "Стена с бойницей", cost: { log: 2, plank: 2, nails: 2 }, note: "Через щель можно стрелять и бить копьём, а враг вас не достанет." },
+  gate: { name: "Ворота", cost: { oakplank: 2, log: 2, nails: 2, bolts: 1 }, note: "Пропускают только вас. Через щель в створке тоже можно стрелять." },
   bench: { name: "Верстак", cost: { log: 6, stone: 4, nails: 4 }, hand: true, note: "Делается руками и ставится на базе. На нём создают печь, оружейный верстак, мачете и бронежилет.", once: true },
   // Knocked together by hand: listed with the things the hero makes alone.
   smallbox: { name: "Маленький ящик", cost: { log: 4 }, cells: 10, hand: true, note: "10 ячеек для хранения. Делается руками и ставится на базе.", once: false },
-  box: { name: "Ящик", cost: { log: 6, nails: 2 }, note: "Ещё 15 ячеек для хранения.", cells: 15, once: false },
+  box: { name: "Ящик", cost: { plank: 5, nails: 2 }, note: "Ещё 15 ячеек для хранения.", cells: 15, once: false },
+  saw: { name: "Столярный стол", cost: { log: 8, iron: 2, nails: 4 }, note: "Распиливает брёвна на доски. Какое дерево положите, такая доска и выйдет.", once: true, at: "bench" },
   furnace: { name: "Плавильная печь", cost: { stone: 12, iron: 3 }, note: "Плавит руду в слитки, варит сталь и отливает части оружия.", once: true, at: "bench" },
-  gunbench: { name: "Оружейный верстак", cost: { ingot: 4, log: 8, bolts: 4 }, note: "Здесь собирают оружие из частей и снаряжают патроны.", once: true, at: "bench" },
+  gunbench: { name: "Оружейный верстак", cost: { ingot: 4, plank: 6, bolts: 4 }, note: "Здесь собирают оружие из частей и снаряжают патроны.", once: true, at: "bench" },
   siren: { name: "Сирена", cost: { ingot: 2, copperbar: 1, tape: 1 }, note: "Созывает Орду, когда вы готовы. За победу есть награда.", once: true, at: "bench" },
   radio: { name: "Радиостанция", cost: { chip: 3, ingot: 4, bolts: 4, tape: 2 }, note: "Передайте координаты спасателям.", once: true, at: "bench" },
 };
+// Stations that turn what lies inside into something else, one batch at a time.
+export const MACHINES = ["saw", "furnace"];
+export const isTree = (t) => t === "tree" || t === "birch" || t === "oak";
 // Where a thing is made: by hand, at a station, or with the wall button.
 export const madeAt = (k) => (RECIPES[k] ? RECIPES[k].at || "items" : BUILDS[k].hand ? "items" : BUILDS[k].at || "build");
 // One point per level, ten ranks each: a hundred levels fill everything.
@@ -122,10 +136,10 @@ export const GATE = 3;
 export const RANKS = 10;
 export const TOP = 100;
 export const SKILLS = {
-  wood: { name: "Дровосек", art: "axe", step: "Дерево рубится быстрее", five: "Иногда с сосны падает ещё одно бревно", ten: "Каждая сосна даёт на бревно больше" },
+  wood: { name: "Дровосек", art: "axe", step: "Дерево рубится быстрее", five: "Иногда с дерева падает ещё одно бревно", ten: "Каждое дерево даёт на бревно больше" },
   mine: { name: "Рудокоп", art: "pick", step: "Камень и руда добываются быстрее", five: "Иногда жила даёт на один кусок больше", ten: "В породе изредка попадается готовый слиток" },
   craft: { name: "Мастер", icon: "gears", step: "Инструменты и оружие изнашиваются медленнее", five: "Можно чинить инструменты и оружие ближнего боя", ten: "Можно чинить огнестрел" },
-  smelt: { name: "Плавильщик", icon: "fire", step: "Печь работает быстрее", five: "В печь входит 9 загрузок вместо 6", ten: "Иногда отливка выходит двойной" },
+  smelt: { name: "Плавильщик", icon: "fire", step: "Печь и столярный стол работают быстрее", five: "В станок входит сырьё на 15 вещей вместо 10", ten: "Иногда из станка выходит вдвое больше" },
   build: { name: "Строитель", icon: "wall", step: "Стены лучше держат удары", five: "Каждый второй ремонт бесплатный", ten: "Враги ранят себя о ваши стены" },
   health: { name: "Здоровье", icon: "heart", step: "Больше здоровья", five: "Бинты и аптечки лечат на четверть сильнее", ten: "Раз за вылазку вы поднимаетесь после смертельного удара" },
   live: { name: "Выживание", icon: "food", step: "Голод и жажда наступают медленнее", five: "Еда и вода дают на четверть больше", ten: "В рюкзаке появляется ещё один ряд" },
@@ -140,7 +154,7 @@ export const FIXES = {
 };
 // Where raw things come from. Recipes add their own workplace.
 export const FROM = {
-  log: "ветки на земле, сосны топором", stone: "камни на земле, валуны киркой", iron: "рыжие жилы в карьере, кирка", copper: "зелёные жилы в карьере, кирка", coal: "чёрные глыбы в карьере, кирка",
+  log: "ветки на земле, сосны топором", birchlog: "берёзы дома и в бору, топор", oaklog: "дубы в бору, топор", stone: "камни на земле, валуны киркой", iron: "рыжие жилы в карьере, кирка", copper: "зелёные жилы в карьере, кирка", coal: "чёрные глыбы в карьере, кирка",
   fiber: "сухая трава", hide: "олени и волки в бору", meat: "олени и волки в бору", nails: "ящики, карманы зомби", tape: "ящики в бору, карьере и депо", bolts: "ящики, громилы", powder: "ящики карьера и депо, громилы",
   chip: "красные ящики в депо", berry: "ягодные кусты", roast: "мясо на костре", can: "ящики, карманы зомби", water: "колодец дома, ящики", spring: "изредка ящики депо", ammo: "изредка ящики депо, награда за Орду",
 };
@@ -162,8 +176,8 @@ export const FOES = {
 };
 
 export const ZONES = [
-  { name: "Старый дом", risk: "Дом", info: "Крыша над головой, колодец и костёр", at: [27, 66], marks: ["tree", "rock", "crate"] },
-  { name: "Сосновый бор", risk: "Легко", info: "Сосны, олени, первые стаи", at: [46, 33], marks: ["tree", "deer", "wolf", "zombie", "crate", "rock"] },
+  { name: "Старый дом", risk: "Дом", info: "Крыша над головой, колодец и костёр", at: [27, 66], marks: ["tree", "birch", "rock", "crate"] },
+  { name: "Сосновый бор", risk: "Легко", info: "Сосны, берёзы, дубы и олени", at: [46, 33], marks: ["tree", "birch", "oak", "deer", "wolf", "zombie", "crate", "rock"] },
   { name: "Ржавый карьер", risk: "Средне", info: "Железо, медь, уголь и громилы", at: [66, 63], marks: ["ore", "copper", "coal", "rock", "zombie", "wolf", "crate", "tree"] },
   { name: "Грузовое депо", risk: "Опасно", info: "Платы для рации и Смотритель", at: [82, 27], marks: ["crate", "zombie", "tree"] },
 ];
@@ -209,8 +223,8 @@ export const CHAPTERS = [
     { tasks: [t("build:bench", 1, "Построить верстак дома", "build:bench")] },
   ] },
   { title: "Огонь и металл", story: "Руда сама по себе бесполезна. Её нужно расплавить.", steps: [
-    { tasks: [t("build:furnace", 1, "Построить плавильную печь", "build:furnace")] },
-    { say: "Загружу руду и займусь делами, печь справится сама.", tasks: [t("craft:ingot", 3, "Выплавить слитки железа", "craft:ingot")] },
+    { tasks: [t("build:furnace", 1, "Построить плавильную печь", "build:furnace"), t("build:saw", 1, "Построить столярный стол", "build:saw")] },
+    { say: "Загружу руду и брёвна, станки справятся сами.", tasks: [t("craft:ingot", 3, "Выплавить слитки железа", "craft:ingot"), t("craft:plank", 6, "Распилить сосну на доски", "craft:plank")] },
     { tasks: [t("craft:machete", 1, "Выковать мачете", "craft:machete")] },
   ] },
   { title: "Хозяин депо", story: "Смотритель до сих пор охраняет склад. В красных ящиках лежат платы.", steps: [
