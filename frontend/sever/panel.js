@@ -16,7 +16,7 @@ const SPOTS = { chest: ["shelf", "на складе"], bag: ["pack", "в рюк�
 const cap = (t) => t.replace(/[&<>"]/g, (c) => "&#" + c.charCodeAt(0) + ";");
 export function createPanel(g) {
   const { s } = g, root = document.getElementById("overlay");
-  let times = 1, mode = null, sel = null, store = null, recipe = "axe", tab = "items", place = 0, page = 0, trash = false, tapped = null, onClose = null, look = null, sift = "all", word = "", made = null;
+  let times = 1, mode = null, sel = null, store = null, recipe = "axe", tab = "items", place = 0, page = 0, trash = false, tapped = null, onClose = null, look = null, sift = "all", word = "", made = null, lately = -1e3;
   const btn = (op, label, cls = "", off = false) => '<button data-op="' + op + '" class="' + cls + '"' + (off ? " disabled" : "") + ">" + label + "</button>";
   const art = (k, extra = "") => {
     const n = SHEET.indexOf(k);
@@ -276,11 +276,10 @@ export function createPanel(g) {
   }
   const VIEWS = { packing: () => inventory() + packing(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, stock: () => inventory() + stock(), fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b + "</dd>").join("") + "</dl></section>" };
   // Makes what the gold button says. Two quick taps are one.
-  let last = 0;
   function make() {
-    const now = performance.now(), was = spots(recipe), n = now - last < 260 ? 0 : g.craft(recipe, many(recipe) ? Math.max(1, Math.min(times, most(s, recipe) || 1)) : 1);
+    const now = performance.now(), was = spots(recipe), n = now - lately < 260 ? 0 : g.craft(recipe, many(recipe) ? Math.max(1, Math.min(times, most(s, recipe) || 1)) : 1);
     if (!n) return;
-    last = now;
+    lately = now;
     times = 1;
     finished(recipe, n, was);
   }
@@ -334,9 +333,11 @@ export function createPanel(g) {
     trash = false;
     sift = "all";
     word = "";
+    lately = -1e3;
     onClose = o.onClose || null;
     if (["store", "dialog", "wall", "mend"].includes(id)) store = o;
-    times = 1;
+    // The story may ask for several at once.
+    times = Math.max(1, o.times || 1);
     if (id === "craft") { if (o.tab) tab = o.tab; if (o.recipe) recipe = o.recipe; }
     if (id === "journal") page = s.step >= STEPS.length ? CHAPTERS.length - 1 : STEPS[s.step].chapter;
     if (id === "map") g.warm(place = o.place ?? s.zone);
@@ -443,6 +444,7 @@ export function createPanel(g) {
     const [cmd, a, b, n] = op.split(":");
     if (!["trash", "reset", "demolish"].includes(cmd)) trash = false;
     word = "";
+    tapped = null;
     if (cmd === "close") return close();
     if (cmd === "use") {
       const o = mode === "packing" && at(sel);
