@@ -133,7 +133,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .window header > span { margin-left: auto; color: var(--dim); }
 .window .note { color: var(--dim); min-height: 2.7em; }
 .window footer { display: flex; gap: calc(var(--u) * 0.6); margin-top: calc(var(--u) * 0.9); flex: none; }
-.window footer button, .stack button, .tabs button, .sex button, .sign button, .gold { text-transform: uppercase; border: 1px solid #ffffff30; background: #0d161475; padding: 0 1em; height: max(calc(var(--u) * 3.7), 34px); }
+.window footer button, .stack button, .sex button, .sign button, .gold { text-transform: uppercase; border: 1px solid #ffffff30; background: #0d161475; padding: 0 1em; height: max(calc(var(--u) * 3.7), 34px); }
 .window footer button:hover:not(:disabled), .stack button:hover { background: #24453faa; }
 .window button:disabled { opacity: 0.38; cursor: default; }
 .window footer button:first-child { flex: 1.25; }
@@ -184,9 +184,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #close svg { width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4); min-width: 22px; min-height: 22px; }
 #close span { writing-mode: vertical-rl; transform: rotate(180deg); }
 .recipes { width: calc(var(--u) * 40); }
-.tabs { display: flex; gap: 2px; flex: none; margin-bottom: calc(var(--u) * 0.8); }
-.tabs button { flex: 1; }
-.tabs .on, .sex .on { background: #1f7268c0; border-color: #3fd0bb80; }
+.sex .on { background: #1f7268c0; border-color: #3fd0bb80; }
 .list { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: calc(var(--u) * 0.5); }
 .card { position: relative; flex-direction: column; background: #0c151399; border: 1px solid #ffffff12; padding: 0.35em 0.2em 0.5em; opacity: 0.68; }
 .card.ready { opacity: 1; border-bottom: 2px solid #3fd0bb90; }
@@ -300,11 +298,10 @@ h1, h2, p { margin: 0; font-weight: 500; }
   .list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .list button { font-size: 0.86em; overflow-wrap: anywhere; hyphens: auto; }
   .plan > p { font-size: 1em !important; line-height: 1.3 !important; }
-  .tabs button { padding: 0 0.3em; }
   .mats .art { width: calc(var(--u) * 2.7); height: calc(var(--u) * 2.7); }
   .mats span { font-size: 0.93em; line-height: 1.12; }
   .window footer button { padding: 0 0.5em; white-space: nowrap; }
-  .window footer button, .stack button, .tabs button, .sex button, .sign button, .gold { height: 40px; }
+  .window footer button, .stack button, .sex button, .sign button, .gold { height: 40px; }
   .window footer .square { width: 46px; }
   .window .note { min-height: 0; }
 }

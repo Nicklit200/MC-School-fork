@@ -626,12 +626,13 @@ function use(o = nearest()) {
     s.water = Math.min(100, s.water + 30);
     play("drink");
     float(s, "+30 воды", "good");
-  } else if (o.t === "bench") panel.open("craft", { tab: "items", recipe: "machete" });
+  } else if (o.t === "bench") panel.open("craft", { tab: "bench", recipe: RECIPES[aim.k]?.at === "bench" ? aim.k : "machete" });
   else if (o.t === "radio") signal();
   else if (o.t === "siren") siren();
   else if (o.t === "gunbench") panel.open("craft", { tab: "gunbench", recipe: aim.k && RECIPES[aim.k]?.at === "gunbench" ? aim.k : "pistol" });
   else if (o.t === "furnace") {
-    if (!collectCast()) panel.open("craft", { tab: "furnace", recipe: aim.k && RECIPES[aim.k]?.at === "furnace" ? aim.k : "ingot" });
+    collectCast();
+    panel.open("craft", { tab: "furnace", recipe: aim.k && RECIPES[aim.k]?.at === "furnace" ? aim.k : "ingot" });
   }
 }
 function collectCast() {
@@ -639,6 +640,7 @@ function collectCast() {
   if (!all.length) { if (waiting) fail("Ваш инвентарь полон"); return !!waiting; }
   play("clang");
   all.forEach(([k, n]) => { float(s, "+" + n + " " + ITEMS[k].name); event("craft:" + k, n); });
+  say("Забрали: " + all.map(([k, n]) => ITEMS[k].name.toLowerCase() + " " + n).join(", "));
   gainXp(all.length * 4);
   changed();
   return true;
@@ -902,14 +904,14 @@ press("sneak", () => { setSneak(!sneaking); play("click"); });
 press("auto", () => { setAuto(!auto); play("click"); });
 press("quick", heal);
 press("fire", () => { firing = true; fire(); }, () => (firing = false));
-const openBuild = () => panel.open("craft", { tab: "build", recipe: aim.button === "build" ? aim.k : "wall" }), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: aim.tab, recipe: aim.k } : { tab: "items" }), journal: () => panel.open("journal"), map: () => panel.open("map") };
+const openBuild = () => s.zone ? fail("Строить можно только на базе") : panel.open("craft", { tab: "build", recipe: aim.button === "build" ? aim.k : "wall" }), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: "items", recipe: aim.k } : { tab: "items" }), journal: () => panel.open("journal"), map: () => panel.open("map") };
 $("dock").innerHTML = [["map", "Карта"], ["journal", "Журнал"], ["craft", "Крафт"], ["pack", "Рюкзак"]].map(([k, t]) => '<button data-k="' + k + '" aria-label="' + t + '">' + glyph(k) + "</button>").join("");
 $("dock").onclick = (e) => OPEN[e.target.closest("[data-k]")?.dataset.k]?.();
 $("quest").onclick = OPEN.journal;
 $("map").onclick = OPEN.map;
 $("gear").innerHTML = glyph("gear");
 $("gear").onclick = () => panel.open("settings");
-$("build").innerHTML = glyph("craft");
+$("build").innerHTML = glyph("wall");
 $("build").onclick = openBuild;
 $("sneak").innerHTML = glyph("sneak");
 $("auto").innerHTML = glyph("auto") + "<small>Авто</small>";
@@ -927,6 +929,7 @@ window.addEventListener("keydown", (e) => {
   if (k === "Space") attack();
   if (k === "KeyE" && !placing) use();
   if (k === "KeyH") heal();
+  if (k === "KeyB" && !placing) openBuild();
   if (k === "KeyR" && !placing) reloadGun();
   if (k === "KeyQ") { firing = true; fire(); firing = false; }
   if (k === "KeyB") openBuild();
@@ -1177,10 +1180,10 @@ function smash(b) {
 const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort"], SOURCE = { log: ["stick", "tree"], stone: ["pebble", "rock"], iron: ["ore:2"], copper: ["copper:2"], coal: ["coal:2"], powder: ["crate:2"], fiber: ["grass"], hide: ["deer:1"], meat: ["deer:1"], nails: ["crate:1"], tape: ["crate:1"], bolts: ["crate:1"], chip: ["cache:3"], berry: ["bush"] };
 // Walks down the recipe tree to the first thing the hero can do right now.
 function want(k, build) {
-  const r = (build ? BUILDS : RECIPES)[k], here = (tab) => (s.zone && (build || ["furnace", "gunbench"].includes(tab)) ? { zone: 0 } : { button: build ? "build" : "craft", tab: build ? "build" : tab, k });
+  const r = (build ? BUILDS : RECIPES)[k], here = () => (s.zone && (build || r.at) ? { zone: 0 } : build || !r.at ? { button: build ? "build" : "craft", k } : { at: world.objects.find((o) => o.t === r.at), k });
   if (r.at && !built(s, r.at)) return want(r.at, true);
   const need = missing(s, r.cost)[0];
-  if (!need) return here(["furnace", "gunbench"].includes(r.at) ? r.at : "items");
+  if (!need) return here();
   const line = built(s, "furnace")?.line?.find((b) => b.k === need[0]);
   if (line) return s.zone ? { zone: 0 } : { at: world.objects.find((o) => o.t === "furnace"), k: need[0] };
   if (RECIPES[need[0]]) return want(need[0]);
@@ -1205,7 +1208,7 @@ function goal() {
   if (HOME.includes(g) || (g === "foe" && (task.key === "kill:home" || task.key === "wave"))) z = 0;
   if (z !== undefined && +z !== s.zone) return { zone: +z };
   const pickOf = (list) => list.reduce((b, o) => (!b || dist(o) < dist(b) ? o : b), null);
-  if (g === "fort") { const b = pickOf(world.objects.filter((o) => isFort(o.built) && !o.built.grade)); return b ? { at: b } : { button: "build", tab: "build", k: "wall" }; }
+  if (g === "fort") { const b = pickOf(world.objects.filter((o) => isFort(o.built) && !o.built.grade)); return b ? { at: b } : { button: "build", k: "wall" }; }
   if (g === "house") return { at: { x: 6, z: -3.6 } };
   if (["foe", "deer", "boss"].includes(g)) return { at: pickOf(foes.filter((f) => (g === "foe" ? !f.spec.animal : f.kind === g))) };
   if (g === "fire" && !count(s, "meat")) return s.zone === 1 ? { at: pickOf(foes.filter((f) => f.kind === "deer")) } : { zone: 1 };
@@ -1249,6 +1252,7 @@ function hud() {
   $("use").classList.toggle("on", !!usable && !needs);
   aim = goal();
   for (const [id, k] of [["map", "map"], ["journal", "journal"], ["craft", "craft"], ["pack", "pack"]]) $("dock").querySelector('[data-k="' + id + '"]').classList.toggle("glow", aim.button === k || (k === "map" && aim.zone !== undefined));
+  $("build").hidden = !!s.zone;
   $("build").classList.toggle("glow", aim.button === "build");
   const label = !near || job ? "" : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store ? near.name : { fire: s.bag.some((b) => b?.k === "meat") ? "Пожарить мясо" : "Костёр", well: "Напиться из колодца", bench: "Верстак", gunbench: "Оружейный верстак", siren: "Сирена: позвать Орду", furnace: readyOf(s).length ? "Печь: забрать готовое" : built(s, "furnace")?.line?.length ? "Печь работает" : "Плавильная печь", radio: "Радиостанция" }[near.t] || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
   $("tip").textContent = placing ? "Укажите место на земле" : label;
