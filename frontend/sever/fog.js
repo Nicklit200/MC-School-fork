@@ -318,7 +318,7 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
       r.g.updateWorldMatrix(true, true);
       A.setFromMatrixPosition(r.head.matrixWorld).y += 0.35;
       A.project(cam); B.setFromMatrixPosition(r.g.matrixWorld).project(cam);
-      const top = ((1 - A.y) * h) / 2, foot = ((1 - B.y) * h) / 2, ax = ((A.x + 1) * w) / 2, bx = ((B.x + 1) * w) / 2, half = Math.max(22, (foot - top) * 0.24), tall = Math.max(22, (foot - top) / 2), cy = (top + foot) / 2;
+      const top = ((1 - A.y) * h) / 2, foot = ((1 - B.y) * h) / 2, ax = ((A.x + 1) * w) / 2, bx = ((B.x + 1) * w) / 2, half = Math.max(32, (foot - top) * 0.24), tall = Math.max(26, (foot - top) / 2), cy = (top + foot) / 2;
       if (px >= Math.min(ax, bx) - half && px <= Math.max(ax, bx) + half && Math.abs(py - cy) <= tall + 6 && away < bz) { best = f; bz = away; }
     }
     return best;

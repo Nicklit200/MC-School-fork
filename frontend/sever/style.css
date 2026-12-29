@@ -429,8 +429,14 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .arrow.r { right: calc(6px + var(--sr)); }
 #run .kit { position: absolute; left: 50%; bottom: calc(14px + var(--sb)); transform: translateX(-50%); display: flex; gap: 1.1em; align-items: center; font-size: 1.35em; }
 #run .kit span { display: flex; align-items: center; gap: 0.25em; }
-#run .ammo b { font-weight: 500; }
-#run .ammo.empty { color: #ff7a5e; }
+#run .fire { position: absolute; right: calc(var(--side) + var(--sr) + 6px); bottom: calc(var(--top) + var(--sb) + 6px); width: 88px; height: 88px; border-radius: 50%; background: #18222099; border: 2px solid #ffffff3d; display: grid; place-items: center; transition: border-color 0.12s, box-shadow 0.12s, transform 0.08s; }
+#run .fire[hidden] { display: none; }
+#run .fire > :first-child { width: 58px; height: 58px; margin-top: -12px; }
+#run .fire b { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 1.25em; font-weight: 500; line-height: 1; }
+#run .fire.on { border-color: #ffc94f; box-shadow: 0 0 0 4px #ffc94f33, 0 0 22px #ffc94f66; }
+#run .fire.empty { opacity: 0.6; }
+#run .fire.empty b { color: #ff7a5e; }
+#run .fire:active { transform: scale(0.93); }
 #run .blade { color: #dfe9ec; }
 #run .tip { position: absolute; left: 50%; top: 27%; transform: translateX(-50%); width: max-content; max-width: 78vw; padding: 0.35em 0.9em; background: #101a1799; text-align: center; }
 #run .tip:empty { display: none; }

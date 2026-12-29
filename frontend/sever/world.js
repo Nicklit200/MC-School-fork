@@ -4,6 +4,7 @@ import { LOOT, NODES, FOLK, FORT, BUILDS, isTree } from "./data.js";
 import { put } from "./inventory.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
+import { mist } from "./mist.js";
 import { M, soil, crackTex, tileTex, tree, scenery, human, FACES, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
 
 export const SETTLE = 240;
@@ -22,8 +23,8 @@ export const MOODS = [
   { sun: 0xffe0bc, power: 3.7, dir: [-10, 10, 7], sky: 0xb8cce4, earth: 0x68645e, fill: 2.7, fog: 0x2e363c, near: 26, far: 46, grass: 0x9aa680, air: 0.8 },
   { sun: 0xffc8a8, power: 3.5, dir: [-10, 9.5, 8], sky: 0xa8c0e4, earth: 0x5c646c, fill: 3, fog: 0x1d2a34, near: 25, far: 45, grass: 0x84a08c, air: 0.6 },
 ];
-const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, saw: 0.7, bike: 0.35, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
-const BOXES = { cell: [1.1, 1.1], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1] };
+const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
+const BOXES = { cell: [1.1, 1.1], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wardrobe: [0.78, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1] };
 
 export function lootFor(table) {
   const list = Array(10).fill(null);
@@ -35,17 +36,8 @@ export function lootFor(table) {
   return list;
 }
 
-// Soil, grass and the forest that closes around a place.
+// Soil and grass. Nothing grows beyond the green border: what cannot be reached is not shown.
 function ground(root, zone, mood, patches, wind) {
-  for (let i = 0; i < 74; i++) {
-    const a = (i / 74) * Math.PI * 2, far = 25.2 + rand() * 6, c = Math.cos(a), n = Math.sin(a), k = far / Math.max(Math.abs(c), Math.abs(n));
-    const g = zone === 2 && i % 3 ? scenery("rock") : tree(i);
-    g.position.set(c * k, 0, n * k);
-    g.scale.setScalar(zone === 2 && i % 3 ? 2 + rand() * 2 : 0.95 + rand() * 0.4);
-    g.rotation.y = rand() * 6;
-    root.add(g);
-  }
-
   const mask = document.createElement("canvas");
   mask.width = mask.height = 256;
   const c = mask.getContext("2d"), px = (v) => ((v + 35) / 70) * 256;
@@ -124,7 +116,7 @@ export function createWorld(scene, s, arrive) {
   const plan = [];
   const free = (x, z, d) => !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.r || 0) + (o.hw ? Math.max(o.hw, o.hd) : 0)) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
   function add(t, x, z, rot = 0, extra = {}) {
-    const g = extra.rig ? extra.rig.g : place?.model(t) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.built?.grade)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
+    const g = extra.rig ? extra.rig.g : place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.built?.grade)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
     g.scale.setScalar(size);
     g.rotation.y = rot;
     g.position.set(x, 0, z);
@@ -145,13 +137,12 @@ export function createWorld(scene, s, arrive) {
   }
   function grow({ t, x, z, rot, id }, i) {
     const at = s.taken[id];
-    if (at !== undefined && (zone || s.time - at < 420)) return;
+    const bare = at !== undefined && t === "fruit";
+    if (at !== undefined && !bare && (zone || s.time - at < 420)) return;
+    if (bare) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], empty: true }); }
     if (place) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t] }); }
     if (!zone && s.built.some((b) => Math.hypot(b.x - x, b.z - z) < 1.5)) return;
     if (!zone && Object.values(s.folk).some((h) => Math.hypot(h.x - x, h.z - z) < 2.8)) return;
-    // Some of the pines are birches and, in the forest, oaks. Places and ids stay as they were.
-    const dice = (i * 37 + 11) % 20;
-    if (t === "tree" && zone < 2) t = dice < 5 ? "birch" : zone && dice < 9 ? "oak" : t;
     if (t === "rock" && zone === 2) t = [t, "lead", "sulfur", t][i % 4];
     reseed(1000 + i * 77);
     add(t, x, z, rot, { id, node: NODES[t], loot: t === "crate" ? lootFor(zone > 1 ? LOOT.army : LOOT.crate) : t === "cache" ? lootFor({ chip: [1, 1, 1], bolts: [1, 3, 0.8], tape: [1, 2, 0.6], bandage: [1, 2, 0.6] }) : null });
@@ -229,7 +220,8 @@ export function createWorld(scene, s, arrive) {
     add("stump", -4.5, 1.6);
     // A guaranteed trail of supplies from the wreck to the house.
     for (const [t, x, z] of [["bush", -3.4, 5.6], ["bush", -1.6, 7.6], ["bush", 1.6, -3.6], ["stick", 1.2, 3.4], ["stick", 4.4, 1.6], ["stick", -3.2, -2.2], ["stick", 9.2, 1.4], ["stick", 0.6, -12.4], ["pebble", 3.4, 3.8], ["pebble", -1.8, 2.8], ["pebble", 6.8, 2.6], ["pebble", -4.6, -5], ["pebble", 12.4, 1], ["grass", 2, -2], ["grass", -2.6, 0.4], ["grass", 5.4, -1.8], ["grass", -5.4, 4.4], ["grass", 11.6, -0.6], ["grass", -4, -9]]) node(t, x, z);
-    scatter("tree", 24, (x, z) => Math.hypot(x + 3, z) > 8, 6, 1.7);
+    // Only pines at home. For every other wood he has to go further.
+    scatter("tree", 12, (x, z) => Math.hypot(x + 3, z) > 8, 6, 3.1);
     scatter("rock", 8, null, 6, 1.4);
     scatter("stick", 9); scatter("pebble", 9); scatter("grass", 14); scatter("bush", 6);
     if (!s.count["kill"]) foe("walker", -9, 7.4, { sleep: true });
@@ -243,7 +235,7 @@ export function createWorld(scene, s, arrive) {
     add("gift", -2.1, 16.2, 0.45, { store: "gift", name: "Ящик у тропы" });
     for (const [x, z] of [[-9, -7], [10, 3], [2, -14], [-14, 9]]) node("crate", x, z, rand());
     add("ruin", -8, -9.6, 0); add("stump", 3, 8); add("stump", -4, 4);
-    scatter("tree", 62, null, 4, 1.45);
+    scatter("birch", 13, null, 5, 2.6); scatter("tree", 17, null, 5, 2.4);
     scatter("rock", 7, null, 4, 1.4); scatter("stick", 16); scatter("grass", 18); scatter("bush", 11); scatter("pebble", 7);
     for (const [x, z] of [[-6, 9], [8, 11], [13, -6], [-15, 0], [-3, -3]]) foe("deer", x, z);
     for (const [k, x, z] of [["walker", 5, 5], ["walker", -11, -5], ["runner", 9, -2], ["walker", -4, -11], ["walker", 12, -12], ["runner", -15, -14], ["wolf", 17, 9], ["wolf", 0, -8], ["walker", -16, 7]]) foe(k, x, z);
@@ -255,7 +247,7 @@ export function createWorld(scene, s, arrive) {
     add("truck", 5, 13, 2.2, { name: "Старый грузовик", dead: true });
     add("tire", 2, 10); add("barrel", 6, -6); add("barrel", 6.8, -5.4); add("lamp", -14, 11, 0.7);
     scatter("ore", 14, null, 6, 1.5); scatter("copper", 8, null, 6, 1.5); scatter("coal", 9, null, 5, 1.5); scatter("rock", 11, null, 5, 1.4);
-    scatter("tree", 9, (x, z) => Math.hypot(x, z) > 14, 5, 1.6); scatter("pebble", 14); scatter("stick", 7); scatter("grass", 8); scatter("bush", 4);
+    scatter("tree", 5, (x, z) => Math.hypot(x, z) > 13, 5, 3); scatter("pebble", 14); scatter("stick", 7); scatter("grass", 8); scatter("bush", 4);
     for (const [k, x, z] of [["walker", -8, 6], ["runner", -2, -4], ["heavy", 5, 2], ["walker", 9, 6], ["runner", 13, -4], ["heavy", -10, -13], ["walker", 3, -13], ["walker", 16, 14], ["wolf", -16, -8], ["wolf", -14, -9.5]]) foe(k, x, z);
   } else {
     spots.push([0, 18]);
@@ -273,7 +265,7 @@ export function createWorld(scene, s, arrive) {
     for (const [x, z] of [[0, -15], [-10.5, 12.5], [15.5, 1], [-16, -9]]) node("cache", x, z, 0);
     for (const [x, z] of [[5.5, 12], [-15, 3], [10.5, -13], [2, -2]]) node("crate", x, z, rand());
     add("barrel", 5, 6.5); add("barrel", 5.8, 7); add("tire", -4.6, 7); add("junk", 3, -7); add("truck", 15, 13, -0.4, { name: "Грузовик", dead: true });
-    scatter("tree", 6, (x, z) => Math.abs(x) > 16, 5, 1.6); scatter("pebble", 7); scatter("grass", 9); scatter("stick", 6); scatter("bush", 3);
+    scatter("tree", 4, (x, z) => Math.abs(x) > 15, 5, 3); scatter("pebble", 7); scatter("grass", 9); scatter("stick", 6); scatter("bush", 3);
     for (const [k, x, z] of [["walker", 0, 7], ["runner", -4.6, 1], ["walker", 5, 1.8], ["heavy", -15, 9], ["runner", 15, -2], ["walker", 10.5, 7], ["heavy", 8, -8], ["walker", -9.5, -9], ["runner", -14, -13]]) foe(k, x, z);
     if (!s.count["kill:boss"]) foe("boss", 0, -11.5, { guard: true });
   }
@@ -286,7 +278,7 @@ export function createWorld(scene, s, arrive) {
   }
   plan.length = 0;
   if (zone && !place) { const bike = s.built.find((b) => b.t === "bike"); if (bike) add("bike", spots[0][0] + 1.6, spots[0][1] + 0.4, 0.6, { built: bike, store: bike, name: BUILDS.bike.name }); }
-  const wind = { value: 0 }, land = place ? null : ground(root, zone, mood, patches, wind);
+  const wind = { value: 0 }, land = place ? null : ground(root, zone, mood, patches, wind), thin = mist(place?.root || root, edge, scene.fog?.color || new T.Color(mood.fog), wind);
   const blocked = (x, z, r, skip, l = 0) => objects.some((o) => o.l === l && o !== skip && !(skip === "hero" && o.t === "gate") && (o.hw ? Math.abs(o.x - x) < o.hw + r && Math.abs(o.z - z) < o.hd + r : o.r && Math.hypot(o.x - x, o.z - z) < o.r * o.size + r)) || (place ? !!place.hits(x, z, r, skip, l) : walls.some((w) => Math.abs(w.x - x) < w.hw + r && Math.abs(w.z - z) < w.hd + r));
 
   // Path grid with half-unit cells.
@@ -406,13 +398,15 @@ export function createWorld(scene, s, arrive) {
     changed() { grids = {}; for (const r of Object.values(routes)) r.forget(); },
     // A new grade swaps the model, everything else stays.
     restyle(o) {
-      const g = scenery(o.t, o.built?.grade);
+      const g = place?.model(o.t, o.empty) || scenery(o.t, o.built?.grade);
       g.position.copy(o.g.position);
       g.rotation.copy(o.g.rotation);
-      root.remove(o.g);
-      o.g.traverse((m) => m.isMesh && m.geometry.dispose());
+      g.scale.copy(o.g.scale);
+      o.g.parent.add(g);
+      o.g.removeFromParent();
+      o.g.traverse((m) => m.isMesh && !m.userData.shared && m.geometry.dispose());
       o.bar = null;
-      root.add((o.g = g));
+      o.g = g;
     },
     remove(o) {
       const i = objects.indexOf(o);
@@ -430,6 +424,7 @@ export function createWorld(scene, s, arrive) {
       scene.remove(root);
       root.traverse((m) => { if (m.isMesh && !m.userData.shared) m.geometry.dispose(); });
       land?.();
+      thin();
       place?.clear();
     },
     // How high somebody stands.
