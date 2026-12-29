@@ -711,6 +711,8 @@ function kill(f) {
   gainXp(f.spec.xp);
   if (!f.spec.animal) s.kills++;
   float(f, "+" + f.spec.xp + " опыта", "xp");
+  scene.add(f.g);
+  f.g.visible = true;
   const c = { t: "corpse", g: f.g, rig: f.rig, beast: f.spec.animal, x: f.x, z: f.z, l: f.l || 0, y: foot(f), r: 0, fall: 0, name: f.spec.name, age: 0, store: { list: lootFor(f.spec.loot) }, size: f.spec.size };
   if (f.stuck) put(c.store.list, 10, "arrow", Math.ceil(f.stuck * 0.7));
   c.stain = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ map: stain, transparent: true, depthWrite: false, opacity: 0 }));
@@ -1424,7 +1426,9 @@ const onScreen = (f) => { v3.set(f.x, foot(f) + 1, f.z).project(cam); return Mat
 // In the big places a wall hides the hero, and only what is near and in sight costs time.
 function watch(f, dt) {
   const L = s.l || 0, l = f.l || 0, away = Math.hypot(f.x - s.x, f.z - s.z), den = hidden(f);
-  f.g.visible = !den && away < 24 && (L < 0 ? l === L : l >= 0 && l <= L) && onScreen(f);
+  const show = (f.g.visible = !den && away < 24 && (L < 0 ? l === L : l >= 0 && l <= L) && onScreen(f));
+  // Out of sight means out of the scene: a hundred skeletons cost time even when nobody sees them.
+  if (show !== !!f.g.parent) { if (show) scene.add(f.g); else scene.remove(f.g); }
   if (den) {
     if (f.knock > 0 && (f.knock -= dt) <= 0) { const d = f.den.doors.find((q) => !q.free); f.knock = 0; if (d && away < 16) { d.rattle = 0.7; play("bang", 1 - away / 17); } }
     return false;
