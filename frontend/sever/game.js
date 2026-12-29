@@ -360,9 +360,9 @@ async function runRoad(i, road, trial = null) {
     R, s: trial ? {} : s, road, back, mild: ratio < 1.3, steady: !!s.steady, 
     // The arrival is written down together with the finish: the page may be gone before he taps on.
     keep: () => { if (!trial) { s.due = i; save(); } return !!trial || storage; },
-    gun: trial ? trial.gun : g?.k || null, sound: it?.sound || (it?.spread ? "blast" : "shot"),
+    gun: trial ? trial.gun : g?.k || null, sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet,
     ammo: () => lent.rounds + (!trial && g ? (g.m || 0) + count(bag, it.ammo) : 0), knife: trial ? trial.knife : has.knife,
-    names: { to: back ? (i ? "До конца дороги" : "До дома") : "До фермы", here: trial ? "Проба окончена" : back ? "Туман позади" : "Вы на ферме", link: "Ферма связана с домом.", advice: trial || back || has.gun || has.spare || s.count["once:gate"] ? "" : "Пистолет поможет расчистить обратный путь. Осмотрите ящик у ворот." },
+    names: { to: back ? (i ? "До конца дороги" : "До дома") : "До фермы", here: trial ? "Проба окончена" : back ? "Туман позади" : "Вы на ферме", link: "Ферма связана с домом.", advice: trial || back || has.gun ? "" : has.spare ? "Наденьте оружие: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик у ворот." },
     onShot() { if (lent.rounds > 0) return void lent.rounds--; if (g.m > 0) g.m--; else take(bag, it.ammo, 1); note(s, "shot"); save(); },
     onStab() { if (!trial) { take(bag, "knife", 1); save(); } },
     onEnd(done, how) {

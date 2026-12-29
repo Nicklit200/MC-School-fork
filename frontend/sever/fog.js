@@ -7,7 +7,7 @@ import { YARD, fence } from "./outdoor.js";
 import { farm } from "./farm.js";
 import { RUN } from "./roads.js";
 
-const P = Math.PI, FOG = 0xaebcb4, WARM = new T.Color(0xffc77a), EYE = 1.65, SEE = 46;
+const P = Math.PI, FOG = 0xaebcb4, WARM = new T.Color(0xffc77a), EYE = 1.65;
 const pick = (l) => l[Math.floor(rand() * l.length)], wob = (n) => (rand() - 0.5) * n;
 const canvas = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
 const puff = () => canvas(128, 128, (c, n) => { const g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.35, "rgba(255,255,255,.45)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, n, n); });
@@ -72,7 +72,7 @@ function ground(root, length) {
       col = mix(col, mix(dry, turf, .45), max(field, mid * .75) * (.8 + .2 * n2));
       diffuseColor.rgb *= mix(col, col * .3, wet);`)
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(normalize(mix(tilt, vec3(0., 1., 0.), smoothstep(0., .35, wet))), 0.)).xyz);")
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(1., .3, smoothstep(.3, 1., wet));")
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(1., .62, smoothstep(.3, 1., wet));")
       .replace("#include <emissivemap_fragment>", "{ float f = pow(1. - max(0., dot(normal, normalize(vViewPosition))), 2.4); totalEmissiveRadiance += mix(air, warm, .35 * exp(-vG.x * vG.x * .4)) * wet * f * .62; }");
   };
   m.customProgramCacheKey = () => "road";
@@ -90,7 +90,14 @@ function scenery(root, length) {
   const put = (name, x, m, turn = 0, o = {}) => { b.at(x, -m, turn, o.lift || 0, o.k || 1); if (o.shade !== 0 && ALL[name][0]) b.shade(ALL[name][0] * (o.k || 1), ALL[name][1] * (o.k || 1), 0.55); ALL[name][3](b, o, W); };
   reseed(4711);
   // The near end: a sign, a barrier that somebody pushed aside.
-  put("barrier", -3.9, 2, 0.5); put("cone", 3.7, 3.2, 0); put("tires", 5.4, 4, 0);
+  put("barrier", -5.4, 2, 0.5); put("cone", 4.7, 3.2, 0);
+  // Whoever comes home runs in between houses.
+  for (const [x, z, w, d, h, hex] of [[8.8, 9.5, 6.6, 7, 3.2, 0x8a7560], [16.5, 15, 6.4, 7, 3, 0x7c6a58], [-9.5, 15, 6.4, 7, 3.4, 0x85705c]]) {
+    b.at(x, z).box("plank", hex, 0, 0, 0, w, h, d).box("*plain", 0xffc870, -1.6, 1.1, -d / 2 - 0.02, 1, 1.1, 0.05).box("grain", 0x6a5442, 1.2, 0, -d / 2 - 0.02, 1, 2.1, 0.05);
+    for (const s of [-1, 1]) b.box("shingle", 0x6a5a50, s * w * 0.27, h + 0.5, 0, w * 0.64, 0.14, d + 0.8, 0, 0, -s * 0.5);
+  }
+  b.at(5.2, 2.5).rod("wood", 0x9a8068, 0, 0, 0, 0, 3.1, 0, 0.06, 7).rod("wood", 0x9a8068, 0, 3, 0, -0.6, 3.05, 0, 0.04, 6);
+  b.frame(-0.58, 2.62, 0, 0, 0, 0, () => ALL.lantern[3](b, {}, W), 1.6); put("tires", 5.4, 4, 0);
   // 35 m: the broken fence. It runs along the left side and gives way.
   fence(W, -4.7, -6, -4.6, -31, "ranch"); fence(W, -4.6, -39, -4.8, -56, "ranch");
   for (let i = 0; i < 5; i++) b.at(-4.7 - rand() * 0.9, -32 - i * 1.5, wob(1.6)).box("wood", pick([0xb89c80, 0xa08870]), 0, 0.03 + i * 0.02, 0, 1.7, 0.05, 0.14, 0, 0, wob(0.2));
@@ -123,7 +130,6 @@ function scenery(root, length) {
   // Leaves on the road, a pile here and there.
   for (let i = 0; i < 230; i++) b.at(wob(9), -rand() * length).mark("maples", pick([0xe09038, 0xc86a30, 0xb84a28, 0xe0b050]), 0, 0, 0.5 + rand() * 0.5, undefined, rand() * 6, 0.95, 0.014 + rand() * 0.01);
   for (const [x, m] of [[-3, 11], [2.8, 47], [-2.7, 93], [-1.4, 97], [2.9, 100], [-3.2, 61]]) b.at(x, -m).mark(rand() < 0.5 ? "leavesA" : "leavesB", 0xffffff, 0, 0, 2.6, 2.2, rand() * 6, 0.95, 0.02);
-  for (const m of [28, 58, 83, 117]) b.at(wob(1), -m).mark("tyres", 0xffffff, 0, 0, 2.6, 2.6, 0, 0.35, 0.011);
   const { faces } = b.build(root), parts = [...root.children].filter((o) => o.geometry?.attributes.part);
   for (const o of parts) { o.geometry.computeBoundingSphere(); o.castShadow = o.receiveShadow = false; }
   return { faces, parts };
@@ -140,13 +146,13 @@ function hand(gun) {
   b.soft("plain", leather, 0.036, -0.052, -0.062, 0.034, 0.036, 0.086, 0.014, 0, 0.62);
   const g = b.mesh(), all = new T.Group();
   all.add(g);
-  if (gun) { const i = item(gun).mesh(), a = new T.Group(); i.rotation.x = -P / 2; a.rotation.z = P; a.add(i); a.scale.setScalar(0.5); a.position.set(0, 0.052, -0.05); all.add(a); all.userData.gun = a; }
+  if (gun) { const i = item(gun).mesh(), a = new T.Group(); i.rotation.x = -P / 2; a.rotation.z = P; a.add(i); a.scale.setScalar(gun === "minigun" ? 0.3 : 0.5); a.position.set(0, gun === "minigun" ? 0.03 : 0.052, -0.05); all.add(a); all.userData.gun = a; }
   all.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.renderOrder = 6; } });
   return all;
 }
 
 // mild: fewer leaves and rags of fog for a weak device. steady: the camera does not nod with the steps.
-export function createFog({ road, back = false, gun = null, mild = false, steady = false }) {
+export function createFog({ road, back = false, gun = null, quiet = false, mild = false, steady = false }) {
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(65, 1, 0.06, 130), root = new T.Group(), length = road.length, fog = new T.Color(FOG), junk = [];
   U.cuts.value.forEach((v) => v.set(99, 99, 99, 99));
   U.focus.value.forEach((v) => v.set(0, -99, 0, 0));
@@ -170,14 +176,14 @@ export function createFog({ road, back = false, gun = null, mild = false, steady
   dome.renderOrder = -10;
   far.add(dome);
   const layer = (tex, w, h, z, dark, y = 0) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).translate(0, h / 2, 0), new T.MeshBasicMaterial({ alphaMap: tex, transparent: true, depthWrite: false, fog: false, color: fog.clone().lerp(new T.Color(0x48584f), dark) })); m.position.set(0, y, z); m.renderOrder = -9 + (100 + z) / 100; far.add(m); junk.push(tex); return m; };
-  const back2 = layer(treeline(5, 0.5, 0.35), 190, 30, -78, 0.13, -1.6), back1 = layer(treeline(9, 0.42, 0.6), 150, 20, -58, 0.24, -1.2);
+  const back2 = layer(treeline(5, 0.5, 0.35), 236, 30, -78, 0.13, -1.6), back1 = layer(treeline(9, 0.42, 0.6), 180, 20, -58, 0.24, -1.2);
   const goalTex = canvas(512, 256, HOMES[back ? "home" : "farm"]), goal = layer(goalTex, 26, 13, -54, 0.34, -0.8), soft = puff();
   const glow = (size, hex, k) => { const s = new T.Sprite(new T.SpriteMaterial({ map: soft, color: hex, transparent: true, opacity: k, depthWrite: false, fog: false, blending: T.AdditiveBlending })); s.scale.setScalar(size); s.renderOrder = -7; far.add(s); return s; };
   const lamp = glow(1.5, 0xff9a3c, 1), halo = glow(8, 0xff8a30, 0.5);
 
   // Rags of fog that drift past, and leaves in the wind.
   const rags = Array.from({ length: mild ? 8 : 16 }, (_, i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: soft, color: FOG, transparent: true, opacity: 0.16, depthWrite: false, fog: false })); s.scale.set(9 + rand() * 7, 2.6 + rand() * 2.4, 1); s.userData = { x: wob(20), z: i * 2.4 + rand() * 2, y: 0.6 + rand() * 1.4, v: 0.3 + rand() * 0.5 }; s.renderOrder = 4; scene.add(s); return s; });
-  const N = mild ? 14 : 26, leaf = new T.InstancedMesh(mapleLeaf(), new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 }), N), drift = [], M4 = new T.Matrix4(), Q = new T.Quaternion(), EU = new T.Euler(), V = new T.Vector3(), ONE = new T.Vector3(1, 1, 1), C = new T.Color();
+  const N = mild ? 14 : 26, leaf = new T.InstancedMesh(mapleLeaf(), new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 }), N), drift = [], M4 = new T.Matrix4(), Q = new T.Quaternion(), EU = new T.Euler(), V = new T.Vector3(), SIZE = new T.Vector3(), C = new T.Color();
   for (let i = 0; i < N; i++) { drift.push({ x: wob(12), y: rand() * 4, z: rand() * 16, a: rand() * 6, v: 0.5 + rand() * 0.5 }); leaf.setColorAt(i, C.setHex(pick([0xd8942e, 0xc8602a, 0xb8482a, 0xe0b048]))); }
   leaf.frustumCulled = false;
   scene.add(leaf);
@@ -187,7 +193,10 @@ export function createFog({ road, back = false, gun = null, mild = false, steady
   flash.scale.setScalar(0.5);
   flash.position.set(0.2, -0.15, -0.95);
   flash.renderOrder = 7;
-  cam.add(left, right, flash);
+  const blade = hand("knife");
+  blade.scale.x = -1;
+  blade.visible = false;
+  cam.add(left, right, flash, blade);
 
   // Whoever waits in the fog is there from the start, but nobody sees him.
   const LOOK = { fence: ["citizen", "farmer", "walker"], hay: ["farmer", "farmer", "citizen"], tree: ["farmer", "walker", "citizen"], cart: ["farmer", "citizen", "farmer"] }, bodies = new Map();
@@ -204,7 +213,7 @@ export function createFog({ road, back = false, gun = null, mild = false, steady
       bodies.set(f.id, { r, mats, spot, seen: 0, phase: rand() * 6, idle: rand() * 20, act: 0, fall: 0, turn: 0, x: f.x });
     }
   }
-  let kick = 0, step = 0, sway = 0, clock = 0, shake = 0;
+  let kick = 0, thrust = 0, step = 0, sway = 0, clock = 0, shake = 0;
   // ahead: metres run, x: sideways, from the rules. Draws nothing, only moves things.
   function move(run, dt) {
     clock += dt;
@@ -224,20 +233,29 @@ export function createFog({ road, back = false, gun = null, mild = false, steady
     const rest = Math.max(4, length - m), k = Math.min(1, 40 / (rest + 14)), side = back ? -1 : 1, gx = side * (7 - 2 * k) - x * k * 0.7;
     goal.position.set(gx + side * 3, -0.6 - k, -54); goal.scale.setScalar(0.42 + k * 1.15);
     goal.material.opacity = rest < 26 ? Math.max(0, (rest - 12) / 14) : 1;
+    // On the way out the shape slides onto the real barn, and the light onto the lantern at the gate.
+    const near = back ? 0 : Math.max(0, Math.min(1, (100 - rest) / 60)), glide = (o, k, v) => (o[k] += (v - o[k]) * near);
+    if (near) {
+      const q = 54 / (rest + 9);
+      goal.scale.setScalar(goal.scale.x + (0.5 * q - goal.scale.x) * near);
+      glide(goal.position, "x", (8.2 - x) * q); glide(goal.position, "y", -1.65 * (q - 1));
+      goal.material.opacity = Math.max(0, Math.min(1, (rest - 32) / 14));
+    }
     goal.material.color.copy(fog).lerp(C.set(0x44524a), 0.2 + k * 0.34);
     const flicker = 0.9 + Math.sin(clock * 9) * 0.04 + Math.sin(clock * 23) * 0.03;
-    lamp.position.set(gx - side * 1.6, 2.6 + k * 2.2, -53); halo.position.copy(lamp.position);
+    lamp.position.set(gx - side * 1.6, 2.6 + k * 2.2, -53);
+    if (near) { const q = 53 / (rest + 1); glide(lamp.position, "x", (4.75 - x) * q); glide(lamp.position, "y", 1.65 + 1.15 * q); }
+    halo.position.copy(lamp.position);
     lamp.scale.setScalar((0.8 + k * 1.4) * flicker); halo.scale.setScalar((5 + k * 8) * flicker);
     lamp.material.opacity = Math.min(1, rest / 14); halo.material.opacity = 0.5 * Math.min(1, rest / 14);
     back1.position.x = -x * 0.12; back2.position.x = -x * 0.05;
     sun.position.set(x - 6, 9, z - 20); sun.target.position.set(x, 0, z);
-    for (const o of parts) { const c = o.geometry.boundingSphere.center, d = back ? c.z + length + z * -1 - length : 0; o.visible = Math.abs(back ? -length - c.z - z : c.z - z) < SEE + 14; void d; }
     for (const s of rags) { const u = s.userData; u.x += dt * u.v; const q = (((u.z - m) % 38) + 38) % 38; s.position.set(x + ((((u.x - x) % 24) + 24) % 24) - 12, u.y, z - q - 1.5); s.material.opacity = 0.17 * Math.min(1, q / 5) * Math.min(1, (38 - q) / 8); }
     drift.forEach((l, i) => {
       l.y -= dt * l.v * 0.8; l.x += dt * (0.6 + Math.sin(clock * 0.9 + l.a) * 0.6);
       if (l.y < 0.03) l.y = 4.2;
       const q = (((l.z - m) % 16) + 16) % 16;
-      leaf.setMatrixAt(i, M4.compose(V.set(x + ((((l.x - x) % 12) + 12) % 12) - 6, l.y, z - q + 1), Q.setFromEuler(EU.set(clock * 1.7 * l.v + l.a, clock * l.v + l.a, Math.sin(clock + l.a))), ONE));
+      leaf.setMatrixAt(i, M4.compose(V.set(x + ((((l.x - x) % 12) + 12) % 12) - 6, l.y, z - q + 1), Q.setFromEuler(EU.set(clock * 1.7 * l.v + l.a, clock * l.v + l.a, Math.sin(clock + l.a))), SIZE.setScalar(Math.max(0.001, Math.min(1, (q - 2) / 1.5)))));
     });
     leaf.instanceMatrix.needsUpdate = true;
     // Fists go with the steps, the pistol hardly moves.
@@ -252,13 +270,23 @@ export function createFog({ road, back = false, gun = null, mild = false, steady
       right.position.set(0.3 * wide + 0.02 + c * 0.012 + sway * 0.02, -0.285 + Math.max(0, -a) * 0.075 * on - (1 - on) * 0.1, -0.56 + a * 0.1 * on);
       right.rotation.set(0.18 - a * 0.22 * on, 0.42 - sway * 0.08, -0.1);
     }
-    flash.material.opacity = kick > 0.72 ? 1 : 0;
+    flash.material.opacity = kick > 0.72 && !quiet ? 1 : 0;
+    // The knife is in his hand while he is held, and strikes once.
+    thrust = Math.max(0, thrust - dt * 3.2);
+    blade.visible = (!!run.held && run.knife > 0) || thrust > 0;
+    right.visible = !blade.visible;
+    const hit = thrust > 0 ? Math.sin(Math.min(1, (1 - thrust) * 2.2) * P) : 0;
+    blade.position.set(0.27 * wide - hit * 0.2, -0.17 + hit * 0.05 + Math.sin(clock * 9) * 0.006, -0.5 - hit * 0.24);
+    blade.rotation.set(0.5 - hit * 0.35, 0.35 + hit * 0.2, 0);
     for (const f of run.foes) body(f, run, dt);
   }
   function body(f, run, dt) {
     const o = bodies.get(f.id), g = o.r.g, away = f.z - run.m;
-    g.visible = f.state !== "hidden" && (away > -1.2 || run.held?.id === f.id) && !(f.state === "past" && away < -1);
+    // Who was stabbed lies where he fell.
+    if (o.near && f.state === "down") o.fell ??= run.m;
+    g.visible = f.state !== "hidden" && (away > -1.2 || o.fell > run.m - 2.4 || run.held?.id === f.id) && !(f.state === "past" && away < -1);
     if (!g.visible) return;
+    if (!o.seen) o.x = f.x;
     const dx = run.x - f.x, speed = Math.abs(f.x - o.x) / Math.max(dt, 1e-4), down = f.state === "down";
     o.x = f.x;
     o.seen = Math.min(1, Math.max(o.seen, (RUN.appear - away) / (RUN.appear - RUN.clear)));
@@ -273,17 +301,29 @@ export function createFog({ road, back = false, gun = null, mild = false, steady
     if (down) o.fall = Math.min(1, o.fall + dt * 2.6);
     const lunge = held ? 1 : f.state === "grab" ? Math.max(0, Math.min(1, (RUN.grab - away) / 4.2)) : 0;
     pose(o.r, { phase: o.phase, move: down ? 0 : Math.min(1, 0.25 + speed * 0.6), idle: o.idle, undead: true, act: 0 });
+    // The arms hang until he has chosen his spot. That is the sign to step aside: from now on he does not follow.
+    o.up = held || f.state === "grab" ? Math.min(1, (o.up || 0) + dt * 5) : o.up || 0;
     // Reaching out: both arms to the hero, the body after them.
     const [l, r] = o.r.arms, claw = Math.sin(o.idle * 8) * 0.12 * lunge, near = dx > 0 ? 1 : -1;
     // The arm on the side of the hero reaches further.
-    l.up.rotation.set(-1.45 - 0.62 * lunge - (near > 0 ? 0.16 * lunge : 0) + claw, 0, -0.1 - 0.12 * lunge); l.low.rotation.set(-0.62 + 0.5 * lunge, 0, 0);
-    r.up.rotation.set(-1.6 - 0.5 * lunge - (near < 0 ? 0.16 * lunge : 0) - claw, 0, 0.1 + 0.12 * lunge); r.low.rotation.set(-0.5 + 0.4 * lunge, 0, 0);
+    l.up.rotation.set(-0.35 - 1.1 * o.up - 0.62 * lunge - (near > 0 ? 0.16 * lunge : 0) + claw, 0, -0.1 - 0.12 * lunge); l.low.rotation.set(-0.62 + 0.5 * lunge, 0, 0);
+    r.up.rotation.set(-0.5 - 1.1 * o.up - 0.5 * lunge - (near < 0 ? 0.16 * lunge : 0) - claw, 0, 0.1 + 0.12 * lunge); r.low.rotation.set(-0.5 + 0.4 * lunge, 0, 0);
     const e = o.fall * o.fall;
+    if (lunge) {
+      // Eyes and hands stay on the hero although the body leans.
+      const a = Math.max(-0.9, Math.min(0.9, Math.atan2(dx, Math.max(0.4, away)) - o.turn));
+      o.r.head.rotation.x = -(0.12 + lunge * 0.2) - o.r.torso.rotation.x - 0.1 * lunge;
+      o.r.head.rotation.y = a;
+      if (!held) { l.up.rotation.z = -0.06 + lunge * (a + (near > 0 ? 0.35 : 0)); r.up.rotation.z = 0.06 + lunge * (a - (near < 0 ? 0.35 : 0)); }
+    }
+    if (down) for (const [arm, k] of [[l, -1], [r, 1]]) { arm.up.rotation.x *= 1 - e * 0.94; arm.up.rotation.z += k * e * 0.75; arm.low.rotation.x *= 1 - e * 0.8; }
     // In his grip they stand face to face, and he shakes the hero.
     if (held) { shake = Math.max(shake, 0.45); o.near = 1; }
     else if (o.near && !down) o.near = 0;
-    if (o.near) { g.position.set(run.x + Math.sin(clock * 31) * 0.02 * (held ? 1 : 0), 0.12 * e, -run.m - 0.98 - e * 0.5); g.rotation.set(down ? -1.5 * e : 0.06 + Math.sin(clock * 23) * 0.03, down ? o.turn : 0, 0, "YXZ"); return; }
-    g.position.set(f.x, down ? 0.12 * e : 0, -f.z + lunge * 0.25);
+    if (o.near) { g.position.set(run.x + Math.sin(clock * 31) * 0.02 * (held ? 1 : 0), 0.12 * e, -(o.fell ?? run.m) - 0.98 - e * 0.5); g.rotation.set(down ? -1.5 * e : 0.06 + Math.sin(clock * 23) * 0.03, down ? o.turn : 0, 0, "YXZ"); return; }
+    // Whoever is run into stays in front of the eyes and is pushed aside.
+    const shove = !down && Math.abs(dx) < RUN.touch + 0.1 ? Math.max(0, 1.25 - away) : 0;
+    g.position.set(f.x + (dx > 0 ? -1 : dx < 0 ? 1 : f.side) * Math.max(0, shove - 0.4) * 1.5, down ? 0.12 * e : 0, -f.z + lunge * 0.25 - shove);
     g.rotation.set(down ? -1.5 * e : 0.12 + lunge * 0.2, o.turn, down ? 0.25 * e * f.side : 0, "YXZ");
   }
   // The zombie under a finger: a box around his body, never narrower than a fingertip.
@@ -294,15 +334,18 @@ export function createFog({ road, back = false, gun = null, mild = false, steady
       if (f.state !== "seen" && f.state !== "grab") continue;
       const away = f.z - run.m;
       if (away <= 0.3 || away > RUN.range) continue;
-      A.set(f.x, 1.86, -f.z).project(cam); B.set(f.x, 0, -f.z).project(cam);
-      const top = ((1 - A.y) * h) / 2, foot = ((1 - B.y) * h) / 2, mid = ((A.x + 1) * w) / 2, half = Math.max(22, (foot - top) * 0.24), tall = Math.max(22, (foot - top) / 2), cy = (top + foot) / 2;
-      if (Math.abs(px - mid) <= half && Math.abs(py - cy) <= tall + 6 && away < bz) { best = f; bz = away; }
+      // The box leans with the body.
+      const lean = f.state === "grab" ? 0.6 * Math.max(0, Math.min(1, (RUN.grab - away) / 4.2)) : 0;
+      A.set(f.x, 1.86, -f.z + Math.min(lean, away - 0.35)).project(cam); B.set(f.x, 0, -f.z).project(cam);
+      const top = ((1 - A.y) * h) / 2, foot = ((1 - B.y) * h) / 2, ax = ((A.x + 1) * w) / 2, bx = ((B.x + 1) * w) / 2, half = Math.max(22, (foot - top) * 0.24), tall = Math.max(22, (foot - top) / 2), cy = (top + foot) / 2;
+      if (px >= Math.min(ax, bx) - half && px <= Math.max(ax, bx) + half && Math.abs(py - cy) <= tall + 6 && away < bz) { best = f; bz = away; }
     }
     return best;
   }
   return {
     scene, cam, faces, meet, move, pick: pickAt,
     shot() { kick = 1; },
+    stab() { thrust = 1; },
     hurt() { shake = 1; },
     // Where a zombie is on the picture, from -1 to 1. Outside of that he needs an arrow.
     side(f) { A.set(f.x, 1.1, -f.z).project(cam); return A.x; },

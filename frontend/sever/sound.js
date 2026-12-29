@@ -239,6 +239,7 @@ const SOUNDS = {
   dial(t) { for (let i = 0; i < 4; i++) { tone(1900, t + i * 0.09, 0.02, 0.09, "square", sfx, 0.001, 0.6); hiss(t + i * 0.09, 0.015, 4200, 0.12); } },
   rummage(t) { for (let i = 0; i < 4; i++) hiss(t + i * 0.12 + rnd(0, 0.04), 0.09, rnd(1500, 3000), 0.16, { attack: 0.02 }); tone(240, t + 0.3, 0.05, 0.09, "triangle", sfx, 0.002, 0.7); },
   bang(t, v) { for (let i = 0; i < 3; i++) { const a = t + i * 0.27 + rnd(0, 0.05); tone(rnd(78, 96), a, 0.16, 0.34 * v, "sine", sfx, 0.002, 0.6); hiss(a, 0.07, 420, 0.24 * v, { wet: 0.3 }); } growl(t + 0.2, 92, 0.7, 0.13 * v); },
+  rustle(t) { for (let i = 0; i < 6; i++) hiss(t + i * 0.085 + rnd(0, 0.04), 0.12, rnd(2100, 4300), 0.24, { attack: 0.035, q: 0.8 }); },
   drop(t) { tone(190, t, 0.08, 0.17, "triangle", sfx, 0.002, 0.6); hiss(t, 0.05, 1300, 0.12); },
   equip(t) { hiss(t, 0.1, 1900, 0.2, { bend: 0.5 }); tone(640, t + 0.06, 0.1, 0.1, "triangle", sfx, 0.002, 1.3); },
   eat(t) { for (let i = 0; i < 3; i++) hiss(t + i * 0.19, 0.09, rnd(1100, 1700), 0.3, { q: 1.5 }); },

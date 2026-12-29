@@ -45,6 +45,8 @@ export const left = (s, road) => { const p = progressOf(s, road); return road.gr
 export const total = (road) => road.groups.reduce((a, g) => a + g.n, 0);
 export const isClear = (s, road) => left(s, road).every((n) => !n);
 
+// How far from the middle a hunter comes out of the fog.
+const HUNT = 2.7;
 // Numbers that look random and are the same for the same run.
 const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
@@ -55,9 +57,11 @@ export function startRun(s, road, back = false, seed = 1, { knife = false } = {}
   for (const g of back ? [...road.groups].reverse() : road.groups) {
     const id = p.queue[g.id][0];
     if (!id) continue;
+    // The one who only walks to the middle is there to learn on. Once the farm is known he hunts like the last one.
+    const from = g.from === "middle" && p.been ? "hunt" : g.from;
     // Right and left are seen by somebody who runs to the far end.
-    const flip = back ? -1 : 1, side = g.from === "right" ? flip : g.from === "left" ? -flip : rand() < 0.5 ? -1 : 1;
-    foes.push({ id, group: g.id, from: g.from, side, z: back ? road.length - g.at : g.at, x: side * (g.from === "middle" ? 1.7 : g.from === "hunt" ? 2.7 : 4.5), aim: g.from === "middle" ? 0 : null, state: "hidden", hit: false });
+    const flip = back ? -1 : 1, side = from === "right" ? flip : from === "left" ? -flip : rand() < 0.5 ? -1 : 1;
+    foes.push({ id, group: g.id, from, side, z: back ? road.length - g.at : g.at, x: side * (from === "middle" ? 1.7 : from === "hunt" ? HUNT : 4.5), aim: from === "middle" ? 0 : null, state: "hidden", hit: false });
   }
   return { id: "run" + seed, road: road.id, back, m: 0, x: 0, vx: 0, hp: RUN.hearts, mercy: 0, t: 0, wait: 0, shots: 0, knife: knife ? 1 : 0, held: null, foes, killed: [], state: "run" };
 }
@@ -106,7 +110,12 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false } 
     if (f.state === "down" || f.state === "past") continue;
     const away = f.z - run.m, fx = f.x;
     if (away < -RUN.touch) { f.state = "past"; say(run, out, "past", f); continue; }
-    if (f.state === "hidden" && away <= RUN.appear) { f.state = "seen"; say(run, out, "seen", f); }
+    if (f.state === "hidden" && away <= RUN.appear) {
+      f.state = "seen";
+      // A hunter comes out on the side where the hero runs: hugging one edge all the way is no way through.
+      if (f.from === "hunt" && Math.abs(run.x) > 1) { f.side = Math.sign(run.x); f.x = f.side * HUNT; }
+      say(run, out, "seen", f);
+    }
     if (f.state === "hidden") continue;
     if (f.state === "seen") {
       if (f.from !== "middle") f.aim = run.x;

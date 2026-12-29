@@ -34,6 +34,14 @@ describe('Sever road to the farm', () => {
     expect(isClear(s, farm)).toBe(false)
   })
 
+  it('teaches on the first trip only, afterwards a finger that never moves is no way through', () => {
+    const hold = (s: object, back: boolean, dir: number, seed: number) => { const run = startRun(s, farm, back, seed); while (run.state === 'run') stepRun(run, { dir }); return run.state }
+    const s: any = {}
+    expect(startRun(s, farm, false, 1).foes.find((f: any) => f.group === 'fence').aim).toBe(0)
+    play(s, false, 1)
+    for (let seed = 1; seed <= 40; seed++) for (const back of [false, true]) for (const dir of [-1, 1]) expect(hold(s, back, dir, seed)).toBe('lost')
+  })
+
   it('is free after three exact runs with a weapon', () => {
     const s = {}, all = farm.groups.map((g: any) => g.id), counts = [true, false, true].map((back, i) => { play(s, back, 10 + i, all); return sum(left(s, farm)) })
     expect(counts).toEqual([8, 4, 0])
