@@ -471,6 +471,8 @@ function arrive(i) {
   banner(ZONES[i].risk, ZONES[i].name);
   event("zone:" + i);
   if (arrived) { const k = arrived; arrived = null; setTimeout(() => meet(k), 1300); }
+  // The pistol broke in the fog.
+  if (s.count["once:gate"]) improvise();
   save();
 }
 function spawn(kind, x, z, o = {}) {
@@ -751,6 +753,12 @@ function aimAt(range) {
   }
   return best;
 }
+// Once he hears what to do with nothing to shoot and no workbench for guns.
+function improvise() {
+  if (s.count["once:zipgun"] || s.gear.gun || spareGun(s) >= 0 || built(s, "gunbench")) return;
+  s.count["once:zipgun"] = 1;
+  setTimeout(() => speak("Соберу хотя бы самопал: бревно, гвозди, болт и изолента."), 1200);
+}
 // The gun in his hand is used up. If another one is in the backpack, he takes that.
 function snapped(k) {
   const part = salvage(s, k), i = spareGun(s);
@@ -760,11 +768,7 @@ function snapped(k) {
   play("snap");
   burst(s.x + Math.sin(facing) * 0.7, 1.25, s.z + Math.cos(facing) * 0.7, [0x3c464c, 0x75838a, 0x7d5a3c], 12, 1.1, 0.08);
   if (i >= 0 && equip(s, s.bag, i)) { gunCd = 0.8; float(s, broke(k) + ". В руках " + (s.gear.gun.k !== k ? gun().name.toLowerCase() : gun().she ? "следующая" : "следующий"), "warn"); }
-  else {
-    float(s, wanted(k), "warn");
-    // Once he hears what to do without a workbench for guns.
-    if (!s.count["once:zipgun"] && !built(s, "gunbench")) { s.count["once:zipgun"] = 1; setTimeout(() => speak("Соберу хотя бы самопал: бревно, гвозди, болт и изолента."), 1200); }
-  }
+  else { float(s, wanted(k), "warn"); improvise(); }
   if (part) float(s, "+1 " + ITEMS[part].name, "good");
   changed();
 }
