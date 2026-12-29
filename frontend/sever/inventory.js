@@ -34,7 +34,7 @@ export function fresh() {
     gift: [{ ...make("pistol"), w: 86 }, make("ammo", 6), ...Array(STORE - 2).fill(null)],
     truck: [make("bat"), make("bandage", 3), make("water", 2), ...Array(STORE - 3).fill(null)],
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("tape", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
-    built: [], taken: {}, dead: [], trips: 0, wave: 0, raid: null, hordes: 0, won: false,
+    built: [], taken: {}, dead: [], trips: 0, pace: 2, wave: 0, raid: null, hordes: 0, won: false,
     folk: {}, follow: null, prints: [], track: "main",
     // What was broken open and emptied in the big places, and the doors opened on this trip.
     places: {}, open: {},
@@ -150,10 +150,12 @@ export function unequip(s, slot, list = s.bag, j) {
   return true;
 }
 export const defence = (s) => Math.min(70, Object.values(s.gear).reduce((a, o) => a + (ITEMS[o?.k]?.def || 0), 0));
+// What a level costs. Every next one costs more: 80 on the first, 300 on the fifth, 800 on the tenth, 2550 on the twentieth.
+export const needOf = (l) => 80 + 35 * (l - 1) + 5 * (l - 1) ** 2;
 export const level = (s) => {
-  let l = 1, need = 80, xp = s.xp;
-  while (xp >= need && l < TOP) { xp -= need; l++; need += 35; }
-  return { l, xp: Math.min(xp, need), need };
+  let l = 1, xp = s.xp;
+  while (l < TOP && xp >= needOf(l)) xp -= needOf(l++);
+  return { l, xp: Math.min(xp, needOf(l)), need: needOf(l) };
 };
 export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health")));
 export function findTool(s, k) {
@@ -363,6 +365,16 @@ function refit(s) {
   }
   return s;
 }
+// Levels were cheaper once. A game from then keeps its level and how far it had come in it.
+function repace(s) {
+  if (s.pace === 2) return s;
+  let l = 1, need = 80, xp = Math.max(0, +s.xp || 0);
+  while (xp >= need && l < TOP) { xp -= need; l++; need += 35; }
+  s.xp = Math.floor(Math.min(1, xp / need) * (needOf(l) - 1));
+  for (let i = 1; i < l; i++) s.xp += needOf(i);
+  s.pace = 2;
+  return s;
+}
 // Saves from before the furnace: their step numbers point into the old story.
 function retell(s) {
   if (s.story === 3) return s;
@@ -404,7 +416,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return refit(retell({ ...base, story: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }));
+      return refit(repace(retell({ ...base, story: 1, pace: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {

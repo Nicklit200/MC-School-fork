@@ -36,7 +36,22 @@ describe('Sever trees', () => {
     for (const zone of [0, 1, 2, 3, 5, 6]) expect(trees(zone).count.oak, 'oak in ' + zone).toBeUndefined()
     for (const zone of [0, 2, 3, 4, 5, 6]) expect(trees(zone).count.birch, 'birch in ' + zone).toBeUndefined()
     for (const zone of [0, 1, 2, 3, 4]) expect(trees(zone).count.maple, 'maple in ' + zone).toBeUndefined()
-  })
+  }, 30000)
+
+  it('and bushes give little, and grow again only after a while', () => {
+    for (const [k, n] of Object.entries(NODES) as [string, { tool?: string; gives: [string, number, number?] }][]) {
+      expect(n.gives[1], k).toBeLessThanOrEqual(2)
+      if (!n.tool && k !== 'fruit') expect(n.gives[1], k).toBe(1)
+      expect(n.gives[2] ?? 0, k).toBeLessThan(0.5)
+    }
+    // One bush of the yard, picked just now, ten minutes ago and a quarter of an hour ago.
+    const yard = (ago: number | null) => {
+      const s = Object.assign(fresh(), { time: 5000 }), first = trees(0).world.objects.find((o: any) => o.t === 'bush')
+      if (ago !== null) s.taken[first.id] = s.time - ago
+      return createWorld(new Group(), s, true).objects.some((o: any) => o.id === first.id)
+    }
+    expect([null, 1, 600, 900].map(yard)).toEqual([true, false, false, true])
+  }, 30000)
 
   it('leave room to walk and to see', () => {
     expect([0, 1, 2, 3, 4, 5, 6].map((zone) => trees(zone).all)).toEqual([12, 30, 5, 4, 10, 13, 10])

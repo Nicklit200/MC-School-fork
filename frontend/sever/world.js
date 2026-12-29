@@ -1,6 +1,6 @@
 // Lays out each place: ground, scenery, resources and who waits there.
 import * as T from "three";
-import { LOOT, NODES, FOLK, FORT, BUILDS, isTree } from "./data.js";
+import { LOOT, NODES, REGROW, FOLK, FORT, BUILDS, isTree } from "./data.js";
 import { put } from "./inventory.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
@@ -138,7 +138,7 @@ export function createWorld(scene, s, arrive) {
   function grow({ t, x, z, rot, id }, i) {
     const at = s.taken[id];
     const bare = at !== undefined && t === "fruit";
-    if (at !== undefined && !bare && (zone || s.time - at < 420)) return;
+    if (at !== undefined && !bare && (zone || s.time - at < REGROW)) return;
     if (bare) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77, empty: true }); }
     if (place) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77 }); }
     if (!zone && s.built.some((b) => Math.hypot(b.x - x, b.z - z) < 1.5)) return;

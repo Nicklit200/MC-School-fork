@@ -96,26 +96,29 @@ export const SLOTS = {
   head: "Голова", body: "Тело", legs: "Ноги", feet: "Обувь",
 };
 
+// So long it takes until something that was picked or cut has grown again, in seconds of play.
+export const REGROW = 720;
 // Standing scenery needs the right tool. Everything else is picked by hand.
+// gives: what, how much, and how often one more comes with it.
 export const NODES = {
-  tree: { name: "Сосна", tool: "axe", hits: 4, gives: ["log", 4], xp: 8 },
-  birch: { name: "Берёза", tool: "axe", hits: 4, gives: ["birchlog", 4], xp: 9 },
-  oak: { name: "Дуб", tool: "axe", hits: 6, gives: ["oaklog", 4], xp: 12 },
-  maple: { name: "Клён", tool: "axe", hits: 7, gives: ["maplelog", 4], xp: 16 },
-  rock: { name: "Валун", tool: "pick", hits: 4, gives: ["stone", 4], xp: 8 },
-  ore: { name: "Железная жила", tool: "pick", hits: 4, gives: ["iron", 3], xp: 10 },
-  copper: { name: "Медная жила", tool: "pick", hits: 4, gives: ["copper", 3], xp: 10 },
-  coal: { name: "Угольная глыба", tool: "pick", hits: 3, gives: ["coal", 3], xp: 9 },
-  lead: { name: "Свинцовая глыба", tool: "pick", hits: 4, gives: ["lead", 3], xp: 10 },
-  sulfur: { name: "Серная глыба", tool: "pick", hits: 3, gives: ["sulfur", 3], xp: 10 },
+  tree: { name: "Сосна", tool: "axe", hits: 4, gives: ["log", 2, 0.3], xp: 8 },
+  birch: { name: "Берёза", tool: "axe", hits: 4, gives: ["birchlog", 2, 0.3], xp: 9 },
+  oak: { name: "Дуб", tool: "axe", hits: 6, gives: ["oaklog", 2, 0.3], xp: 12 },
+  maple: { name: "Клён", tool: "axe", hits: 7, gives: ["maplelog", 2, 0.3], xp: 16 },
+  rock: { name: "Валун", tool: "pick", hits: 4, gives: ["stone", 2, 0.3], xp: 8 },
+  ore: { name: "Железная жила", tool: "pick", hits: 4, gives: ["iron", 2], xp: 10 },
+  copper: { name: "Медная жила", tool: "pick", hits: 4, gives: ["copper", 2], xp: 10 },
+  coal: { name: "Угольная глыба", tool: "pick", hits: 3, gives: ["coal", 2], xp: 9 },
+  lead: { name: "Свинцовая глыба", tool: "pick", hits: 4, gives: ["lead", 2], xp: 10 },
+  sulfur: { name: "Серная глыба", tool: "pick", hits: 3, gives: ["sulfur", 2], xp: 10 },
   stick: { name: "Ветка", gives: ["log", 1], xp: 2 },
   pebble: { name: "Известняк", gives: ["stone", 1], xp: 2 },
-  grass: { name: "Сухая трава", gives: ["fiber", 2], xp: 2 },
-  bush: { name: "Ягодный куст", gives: ["berry", 3], xp: 2 },
+  grass: { name: "Сухая трава", gives: ["fiber", 1, 0.3], xp: 2 },
+  bush: { name: "Ягодный куст", gives: ["berry", 1, 0.3], xp: 2 },
   // On the farm.
-  maize: { name: "Кукуруза", gives: ["corn", 2], xp: 2 },
+  maize: { name: "Кукуруза", gives: ["corn", 1, 0.3], xp: 2 },
   patch: { name: "Тыква", gives: ["gourd", 1], xp: 3 },
-  fruit: { name: "Яблоня", gives: ["apple", 4], xp: 3 },
+  fruit: { name: "Яблоня", gives: ["apple", 2], xp: 3 },
 };
 
 export const RECIPES = {
@@ -271,9 +274,9 @@ export const ZONES = [
 ];
 
 export const LOOT = {
-  crate: { nails: [2, 5, 0.8], rope: [1, 3, 0.5], cloth: [1, 3, 0.5], tape: [1, 2, 0.45], bolts: [1, 3, 0.45], can: [1, 2, 0.4], water: [1, 2, 0.4], bandage: [1, 2, 0.35], ammo: [2, 4, 0.45] },
+  crate: { nails: [2, 4, 0.75], rope: [1, 2, 0.4], cloth: [1, 2, 0.4], tape: [1, 1, 0.45], bolts: [1, 2, 0.45], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.3], ammo: [2, 4, 0.45] },
   // Quarry and depot.
-  army: { nails: [2, 5, 0.7], bolts: [2, 4, 0.7], tape: [1, 2, 0.6], powder: [2, 4, 0.85], plastic: [2, 4, 0.65], can: [1, 2, 0.4], water: [1, 2, 0.4], bandage: [1, 2, 0.5], spring: [1, 1, 0.12], ammo: [3, 6, 0.2] },
+  army: { nails: [2, 4, 0.6], bolts: [1, 3, 0.65], tape: [1, 1, 0.6], powder: [2, 3, 0.8], plastic: [1, 3, 0.65], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.45], spring: [1, 1, 0.12], ammo: [2, 5, 0.25] },
 };
 
 // Chapters. A task counts an event; "fresh" tasks start counting with the step.
