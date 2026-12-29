@@ -1,5 +1,5 @@
 import * as T from "three";
-import { ITEMS, RECIPES, BUILDS, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FORT } from "./data.js";
+import { ITEMS, RECIPES, BUILDS, madeAt, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FORT } from "./data.js";
 import { restore, fresh, give, count, take, missing, defence, level, maxHp, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, smelt, heat, readyOf, unload, isFort, fortHp, upgrade, repair, reload, rank, bonus, points, spared } from "./inventory.js";
 import { survivor, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, lootFor, EDGE } from "./world.js";
@@ -71,12 +71,12 @@ function shoot(object, canvas, w, h, frame) {
   R.setViewport(0, 0, innerWidth, innerHeight);
   studio.remove(object);
 }
-const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, water: 0.3, fiber: 0.15, nails: 0, box: 0 };
+const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, water: 0.3, fiber: 0.15, nails: 0, box: 0, smallbox: 0 };
 function icon(k) {
   if (iconCache[k]) return iconCache[k];
   const holder = new T.Group(), m = item(k).mesh(holder);
   if (k === "bat" || k === "machete") m.rotation.set(0, 0.9, 0);
-  holder.rotation.set(0.42, ["box", "cloth", "furnace", "gunbench", "loop", "gate", "siren"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
+  holder.rotation.set(0.42, ["box", "smallbox", "cloth", "furnace", "gunbench", "loop", "gate", "siren"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
   if (["hide", "jacket", "jeans"].includes(k)) holder.rotation.x = 0.1;
   if (["meat", "roast"].includes(k)) holder.rotation.x = 0.95;
   // Guns lie on their side with the muzzle to the right.
@@ -645,7 +645,7 @@ function use(o = nearest()) {
     s.water = Math.min(100, s.water + 30);
     play("drink");
     float(s, "+30 воды", "good");
-  } else if (o.t === "bench") panel.open("craft", { tab: "bench", recipe: RECIPES[aim.k]?.at === "bench" ? aim.k : "machete" });
+  } else if (o.t === "bench") panel.open("craft", { tab: "bench", recipe: aim.k && (RECIPES[aim.k] || BUILDS[aim.k]) && madeAt(aim.k) === "bench" ? aim.k : built(s, "furnace") ? "machete" : "furnace" });
   else if (o.t === "radio") signal();
   else if (o.t === "siren") siren();
   else if (o.t === "gunbench") panel.open("craft", { tab: "gunbench", recipe: aim.k && RECIPES[aim.k]?.at === "gunbench" ? aim.k : "pistol" });
@@ -841,9 +841,9 @@ function confirmPlace() {
   const { t, x, z, rot } = placing, cost = BUILDS[t].cost;
   if (missing(s, cost).length) return endPlacing();
   const open = FORT.includes(t) ? 0 : world.outside();
-  const b = { t, x, z, rot, ...(t === "box" ? { store: Array(15).fill(null) } : {}), ...(FORT.includes(t) ? { grade: 0, hp: fortHp({}) } : {}), ...(t === "furnace" ? { line: [] } : {}) };
+  const b = { t, x, z, rot, ...(BUILDS[t].cells ? { store: Array(BUILDS[t].cells).fill(null) } : {}), ...(FORT.includes(t) ? { grade: 0, hp: fortHp({}) } : {}), ...(t === "furnace" ? { line: [] } : {}) };
   s.built.push(b);
-  world.add(t, x, z, rot, { built: b, store: b.store ? b : null, name: b.store ? "Ящик" : undefined });
+  world.add(t, x, z, rot, { built: b, store: b.store ? b : null, name: b.store ? BUILDS[t].name : undefined });
   world.changed();
   // Furniture must not seal a doorway: only walls do that, and walls can be broken.
   if (open - world.outside() > 60) {
@@ -1208,7 +1208,7 @@ function smash(b) {
 const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort"], SOURCE = { log: ["stick", "tree"], stone: ["pebble", "rock"], iron: ["ore:2"], copper: ["copper:2"], coal: ["coal:2"], powder: ["crate:2"], fiber: ["grass"], hide: ["deer:1"], meat: ["deer:1"], nails: ["crate:1"], tape: ["crate:1"], bolts: ["crate:1"], chip: ["cache:3"], berry: ["bush"] };
 // Walks down the recipe tree to the first thing the hero can do right now.
 function want(k, build) {
-  const r = (build ? BUILDS : RECIPES)[k], here = () => (s.zone && (build || r.at) ? { zone: 0 } : build || !r.at ? { button: build ? "build" : "craft", k } : { at: world.objects.find((o) => o.t === r.at), k });
+  const r = (build ? BUILDS : RECIPES)[k], spot = madeAt(k), here = () => (s.zone && (build || r.at) ? { zone: 0 } : spot === "items" || spot === "build" ? { button: spot === "build" ? "build" : "craft", k } : { at: world.objects.find((o) => o.t === spot), k });
   if (r.at && !built(s, r.at)) return want(r.at, true);
   const need = missing(s, r.cost)[0];
   if (!need) return here();
@@ -1275,7 +1275,7 @@ function hud() {
     $("fire").classList.toggle("dim", !g.m && !sumOf(s.bag, it.ammo));
   }
   const usable = near && !(near.empty), needs = near?.node?.tool && !findTool(s, near.node.tool);
-  set($("use"), glyph(near && near.t === "furnace" ? "fire" : near && near.t === "gunbench" ? "gun" : near && isFort(near.built) ? "wall" : near && ["bench", "radio", "siren", "chest", "box", "truck", "crate", "cache"].includes(near.t) ? "gears" : near?.t === "well" ? "drop" : "hand"));
+  set($("use"), glyph(near && near.t === "furnace" ? "fire" : near && near.t === "gunbench" ? "gun" : near && isFort(near.built) ? "wall" : near && ["bench", "radio", "siren", "chest", "box", "smallbox", "truck", "crate", "cache"].includes(near.t) ? "gears" : near?.t === "well" ? "drop" : "hand"));
   $("use").classList.toggle("dim", !usable);
   $("use").classList.toggle("on", !!usable && !needs);
   aim = goal();
@@ -1300,7 +1300,7 @@ function hud() {
   set($("quest"), html);
   radar();
 }
-const SYMBOL = Object.fromEntries(Object.entries(MARKS).map(([k, v]) => [k, { color: v[1], path: new Path2D(v[2]) }])), KIND = { tree: "tree", rock: "rock", ore: "ore", copper: "copper", coal: "coal", crate: "crate", cache: "crate", chest: "crate", box: "crate" };
+const SYMBOL = Object.fromEntries(Object.entries(MARKS).map(([k, v]) => [k, { color: v[1], path: new Path2D(v[2]) }])), KIND = { tree: "tree", rock: "rock", ore: "ore", copper: "copper", coal: "coal", crate: "crate", cache: "crate", chest: "crate", box: "crate", smallbox: "crate" };
 function radar() {
   const c = $("radar").getContext("2d"), k = 9.6;
   c.setTransform(1, 0, 0, 1, 0, 0);

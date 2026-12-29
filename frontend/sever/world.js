@@ -1,6 +1,6 @@
 // Lays out each place: ground, scenery, resources and who waits there.
 import * as T from "three";
-import { LOOT, NODES, FORT } from "./data.js";
+import { LOOT, NODES, FORT, BUILDS } from "./data.js";
 import { put } from "./inventory.js";
 import { M, soil, crackTex, tileTex, tree, scenery, houseWall, floorPiece, rand, reseed, leafFade, barkFade } from "./models.js";
 
@@ -13,7 +13,7 @@ export const MOODS = [
   { sun: 0xffc08a, power: 4.2, dir: [-12, 11, 2], sky: 0xcfc6d6, earth: 0x82705f, fill: 2.3, fog: 0x33271f, near: 20, far: 40, grass: 0xbfab90, stone: 0xb8a698, crack: 0.78 },
   { sun: 0xa9c4ff, power: 2.5, dir: [-8, 14, 7], sky: 0x93abd8, earth: 0x4a545e, fill: 2.3, fog: 0x10191f, near: 19, far: 37, grass: 0x809a92, stone: 0x8b9298, crack: 0.92 },
 ];
-const RADIUS = { tree: 0.36, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15 };
+const RADIUS = { tree: 0.36, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15 };
 const BOXES = { sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1] };
 
 export function lootFor(table) {
@@ -163,7 +163,7 @@ export function createWorld(scene, s) {
     if (!s.count["kill:boss"]) foe("boss", 0, -11.5, { guard: true });
   }
   plan.forEach(grow);
-  if (!zone) for (const b of s.built) add(b.t, b.x, b.z, b.rot, { built: b, store: b.store ? b : null, name: b.store ? "Ящик" : undefined });
+  if (!zone) for (const b of s.built) add(b.t, b.x, b.z, b.rot, { built: b, store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined });
   plan.length = 0;
   // The forest closes around every place.
   for (let i = 0; i < 74; i++) {
