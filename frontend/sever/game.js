@@ -1,5 +1,5 @@
 import * as T from "three";
-import { ITEMS, RECIPES, BUILDS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FORT, FOLK, PRINTS, HEAVY, SAFES } from "./data.js";
+import { ITEMS, RECIPES, BUILDS, madeAt, isTree, FOES, ZONES, NODES, REGROW, CHAPTERS, STEPS, SHEET, FORT, FOLK, PRINTS, HEAVY, SAFES } from "./data.js";
 import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, defence, level, maxHp, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, reload, rank, bonus, points, spared, errand, errands, staffed, nextLevel } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
@@ -436,7 +436,10 @@ function arrive(i) {
   s.open = {};
   s.trips++;
   s.dead = [];
-  for (const k of Object.keys(s.taken)) if (!k.startsWith("0:")) delete s.taken[k];
+  // Enemies are back on every trip. What he cut and picked is not: half of it by luck, the rest takes its time.
+  // The luck of a tree is settled when it falls, so going in and out again does not help.
+  const lucky = (k, at) => Math.sin(at * 999 + k.slice(2) * 77) > 0;
+  if (i) for (const [k, at] of Object.entries(s.taken)) if (k.startsWith(i + ":") && (s.time - at > REGROW || lucky(k, at))) delete s.taken[k];
   load(true);
   [s.x, s.z] = i ? world.start : [4.6, 4.4];
   if (mate && !i) settle();
@@ -1087,7 +1090,8 @@ function openStore(o) {
 }
 function finish(o) {
   if (o.t === "corpse") { o.empty = true; o.age = 1e3; return; }
-  if (o.id) s.taken[o.id] = s.time;
+  // Boxes are full again on the next trip, only what grows takes longer.
+  if (o.id) s.taken[o.id] = o.node || !s.zone ? s.time : -1e9;
   o.gone = 0;
   world.remove(o);
   fading.push(o);
@@ -1118,9 +1122,9 @@ function work(dt) {
   if (!n.tool) {
     if (job.t < 0.42) return;
     job = null;
-    const rest = give(s, n.gives[0], n.gives[1]);
-    if (rest === n.gives[1]) { setAuto(false); return fail("Ваш инвентарь полон"); }
-    collect(o, n.gives[1] - rest);
+    const amount = yieldOf(n), rest = give(s, n.gives[0], amount);
+    if (rest === amount) { setAuto(false); return fail("Ваш инвентарь полон"); }
+    collect(o, amount - rest);
     return;
   }
   if (swing > 0) return;
@@ -1140,6 +1144,7 @@ function labour() {
   if (sound === "pry") burst(o.x + (s.x - o.x) * k, 1.1, o.z + (s.z - o.z) * k, [0xe6cfae, 0xb8946c], 3, 0.7, 0.06);
   if (sound === "grind") { burst(o.x + (s.x - o.x) * k, 1.05, o.z + (s.z - o.z) * k, [0xffd060, 0xff9030, 0xfff0b0], 7, 1.5, 0.035); shake = 0.05; }
 }
+const yieldOf = ({ gives: [, n, more = 0] }) => n + (Math.random() < more ? 1 : 0);
 function chop(o) {
   const n = o.node, tool = findTool(s, n.tool);
   if (!tool || !world.objects.includes(o)) return;
@@ -1150,8 +1155,8 @@ function chop(o) {
   burst(o.x + (s.x - o.x) * 0.3, 0.9, o.z + (s.z - o.z) * 0.3, JUNK[o.t], 7, 0.9);
   if (o.left > 0) return;
   job = null;
-  const lore = rank(s, isTree(o.t) ? "wood" : "mine"), [k, base] = n.gives;
-  const amount = base + (lore >= 5 && Math.random() < 0.25 ? 1 : 0) + (lore >= 10 && isTree(o.t) ? 1 : 0), rest = give(s, k, amount);
+  const lore = rank(s, isTree(o.t) ? "wood" : "mine"), [k] = n.gives;
+  const amount = yieldOf(n) + (lore >= 5 && Math.random() < 0.25 ? 1 : 0) + (lore >= 10 && isTree(o.t) ? 1 : 0), rest = give(s, k, amount);
   if (rest === amount) { o.left = 1; setAuto(false); return fail("Ваш инвентарь полон"); }
   if (isTree(o.t)) { play("fall"); o.fell = Math.atan2(o.x - s.x, o.z - s.z); } else { play("crumble"); burst(o.x, 0.5, o.z, JUNK[o.t], 16, 1.3, 0.17); }
   event("cut:" + o.t);
@@ -1768,7 +1773,13 @@ function goal() {
   if (["foe", "deer", "boss"].includes(g)) return { at: pickOf(foes.filter((f) => (g === "foe" ? !f.spec.animal : f.kind === g))) };
   if (g === "fire" && !count(s, "meat")) return s.zone === 1 ? { at: pickOf(foes.filter((f) => f.kind === "deer")) } : { zone: 1 };
   const at = pickOf(world.objects.filter((o) => o.t === g));
-  return at || !world.place ? { at } : { zone: 0 };
+  if (at) return { at };
+  if (world.place) return { zone: 0 };
+  // Everything of this kind is gone here: a smaller source will do, and if there is none, another place.
+  const base = (v) => v.split(":")[0], kin = Object.values(SOURCE).find((l) => l.some((v) => base(v) === g));
+  if (!kin) return { at };
+  const other = pickOf(world.objects.filter((o) => kin.some((v) => base(v) === o.t)));
+  return other ? { at: other } : { zone: s.zone ? 0 : 1 };
 }
 const goalZone = () => goal().zone;
 
@@ -1963,6 +1974,7 @@ function update(dt) {
   regen += dt * (combat > 0 ? 0 : warm ? 3 : s.food > 40 && s.water > 40 ? 0.45 : 0);
   if (regen > 1) { regen = 0; if (s.hp < maxHp(s)) s.hp = Math.min(maxHp(s), s.hp + 1); }
   if (!s.count.house && !s.zone && world.inHouse(s.x, s.z)) event("house");
+  if (!s.zone && Math.floor(clock / 5) !== Math.floor((clock - dt) / 5)) world.sprout();
   if (world.place) {
     // The map for the crowd is drawn a little in every frame, faster while somebody hunts.
     if ((tideAt -= dt) < 0 && !hunt) { tideAt = 0.4; hunt = world.chase({ x: s.x, z: s.z, l: s.l || 0 }); tide ||= hunt.maps; }

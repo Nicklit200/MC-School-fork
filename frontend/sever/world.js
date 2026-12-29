@@ -1,6 +1,6 @@
 // Lays out each place: ground, scenery, resources and who waits there.
 import * as T from "three";
-import { LOOT, NODES, FOLK, FORT, BUILDS, isTree } from "./data.js";
+import { LOOT, NODES, REGROW, FOLK, FORT, BUILDS, isTree } from "./data.js";
 import { put } from "./inventory.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
@@ -114,7 +114,8 @@ export function createWorld(scene, s, arrive) {
   scene.add(root);
   let next = 0;
   const plan = [];
-  const free = (x, z, d) => !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.r || 0) + (o.hw ? Math.max(o.hw, o.hd) : 0)) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
+  let kept = null;
+  const free = (x, z, d) => !(kept && Math.hypot(kept[0] - x, kept[1] - z) < d + RADIUS.print) && !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.r || 0) + (o.hw ? Math.max(o.hw, o.hd) : 0)) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
   function add(t, x, z, rot = 0, extra = {}) {
     const g = extra.rig ? extra.rig.g : place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.built?.grade)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
     g.scale.setScalar(size);
@@ -138,7 +139,7 @@ export function createWorld(scene, s, arrive) {
   function grow({ t, x, z, rot, id }, i) {
     const at = s.taken[id];
     const bare = at !== undefined && t === "fruit";
-    if (at !== undefined && !bare && (zone || s.time - at < 420)) return;
+    if (at !== undefined && !bare && (zone || s.time - at < REGROW)) return;
     if (bare) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77, empty: true }); }
     if (place) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77 }); }
     if (!zone && s.built.some((b) => Math.hypot(b.x - x, b.z - z) < 1.5)) return;
@@ -174,9 +175,11 @@ export function createWorld(scene, s, arrive) {
   const patches = [];
 
   const place = zone > 3 ? places.createPlace(zone, { root, walls, openings, mood, state: s, arrive }) : null, edge = place?.edge ?? EDGE;
-  if (zone && !place && s.folk.gunsmith && !s.prints.includes(zone)) {
-    // One part of the blueprint lies in every place, well guarded.
-    const [x, z] = [0, [-17, -16.5], [16.5, -17], [-17, 15]][zone];
+  // One part of the blueprint lies in every place, well guarded. Its spot stays free when it is gone, so that
+  // nothing else moves when the page is loaded again.
+  if (zone && !place && s.folk.gunsmith) kept = [0, [-17, -16.5], [16.5, -17], [-17, 15]][zone];
+  if (kept && !s.prints.includes(zone)) {
+    const [x, z] = kept;
     add("print", x, z);
     foe("heavy", x + 1.6, z + (z > 0 ? -1.4 : 1.4), { guard: true }); foe("walker", x + (x > 0 ? -2.2 : 2.6), z, { guard: true }); foe("runner", x, z + (z > 0 ? -2.6 : 2.6), { guard: true });
   }
@@ -270,6 +273,7 @@ export function createWorld(scene, s, arrive) {
     if (!s.count["kill:boss"]) foe("boss", 0, -11.5, { guard: true });
   }
   plan.forEach(grow);
+  const yard = zone ? [] : [...plan];
   if (!zone) for (const b of s.built) add(b.t, b.x, b.z, b.rot, { built: b, store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined });
   if (!zone) for (const [k, h] of Object.entries(s.folk)) {
     // First a tent and a heap of boards, later a house of their own.
@@ -395,6 +399,15 @@ export function createWorld(scene, s, arrive) {
   }
   return {
     root, objects, walls, spawns, mood, wind, blocked, between, joined, openings, outside: () => Math.max(...areas().sizes), path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, chase, ends, centre, add, free, start: spots[0], edge, place,
+    // At home things come up again while he is there, but not before his eyes.
+    sprout() {
+      yard.forEach((q, i) => {
+        if (!(s.time - s.taken[q.id] >= REGROW) || Math.hypot(q.x - s.x, q.z - s.z) < 14) return;
+        delete s.taken[q.id];
+        grow(q, i);
+        grids = {};
+      });
+    },
     changed() { grids = {}; for (const r of Object.values(routes)) r.forget(); },
     // A new grade swaps the model, everything else stays.
     restyle(o) {

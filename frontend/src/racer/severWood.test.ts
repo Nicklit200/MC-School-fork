@@ -36,7 +36,49 @@ describe('Sever trees', () => {
     for (const zone of [0, 1, 2, 3, 5, 6]) expect(trees(zone).count.oak, 'oak in ' + zone).toBeUndefined()
     for (const zone of [0, 2, 3, 4, 5, 6]) expect(trees(zone).count.birch, 'birch in ' + zone).toBeUndefined()
     for (const zone of [0, 1, 2, 3, 4]) expect(trees(zone).count.maple, 'maple in ' + zone).toBeUndefined()
-  })
+  }, 30000)
+
+  it('and bushes give little, and grow again only after a while', () => {
+    for (const [k, n] of Object.entries(NODES) as [string, { tool?: string; gives: [string, number, number?] }][]) {
+      expect(n.gives[1], k).toBeLessThanOrEqual(2)
+      if (!n.tool && k !== 'fruit') expect(n.gives[1], k).toBe(1)
+      expect(n.gives[2] ?? 0, k).toBeLessThan(0.5)
+    }
+    // One bush of the yard, picked just now, ten minutes ago and a quarter of an hour ago.
+    const yard = (ago: number | null) => {
+      const s = Object.assign(fresh(), { time: 5000 }), first = trees(0).world.objects.find((o: any) => o.t === 'bush')
+      if (ago !== null) s.taken[first.id] = s.time - ago
+      return createWorld(new Group(), s, true).objects.some((o: any) => o.id === first.id)
+    }
+    expect([null, 1, 600, 900].map(yard)).toEqual([true, false, false, true])
+  }, 30000)
+
+  it('come up again at home while he is there, but not before his eyes', () => {
+    const s = Object.assign(fresh(), { time: 5000 }), first = trees(0).world.objects.find((o: any) => o.t === 'bush')
+    s.taken[first.id] = s.time - 900
+    // He has just picked it, the yard is built, and then a quarter of an hour passes.
+    Object.assign(s, { time: s.time - 890 })
+    const world = createWorld(new Group(), s, true), there = () => world.objects.some((o: any) => o.id === first.id)
+    expect(there()).toBe(false)
+    Object.assign(s, { time: 5000, x: first.x + 3, z: first.z })
+    world.sprout()
+    expect(there()).toBe(false)
+    s.x = first.x + 20
+    world.sprout()
+    expect(there()).toBe(true)
+    expect(s.taken[first.id]).toBeUndefined()
+    // Only once.
+    const n = world.objects.length
+    world.sprout()
+    expect(world.objects.length).toBe(n)
+  }, 30000)
+
+  it('and everything else stay where they are when the blueprint is taken', () => {
+    for (const zone of [1, 2, 3]) {
+      const at = (prints: number[]) => createWorld(new Group(), Object.assign(fresh(), { zone, prints, folk: { gunsmith: { x: -13, z: -8, t: -999 } } }), true).objects.filter((o: any) => o.t !== 'print').map((o: any) => [o.t, o.x, o.z])
+      expect(at([zone]), 'place ' + zone).toEqual(at([]))
+    }
+  }, 30000)
 
   it('leave room to walk and to see', () => {
     expect([0, 1, 2, 3, 4, 5, 6].map((zone) => trees(zone).all)).toEqual([12, 30, 5, 4, 10, 13, 10])

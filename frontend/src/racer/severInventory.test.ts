@@ -181,7 +181,7 @@ describe('Sever inventory', () => {
   it('carries a save from before the furnace into the new story', () => {
     const old = { v: 2, look: {}, step: 8, xp: 420, count: {}, base: {}, bag: inv.fresh().bag, gear: { weapon: { k: 'bat', n: 1, w: 20 } }, built: [{ t: 'wall', x: 1, z: 1, rot: 0, hp: 5 }] }
     const s = inv.restore(JSON.stringify(old), null)
-    expect([s.step, s.xp, s.gear.weapon.k, s.gear.gun, s.built[0].hp]).toEqual([8, 420, 'bat', null, GRADES[0].hp])
+    expect([s.step, inv.level(s).l, s.gear.weapon.k, s.gear.gun, s.built[0].hp]).toEqual([8, 4, 'bat', null, GRADES[0].hp])
     const late = inv.restore(JSON.stringify({ ...old, step: 23, won: true }), null)
     expect(STEPS[late.step].tasks[0].key).toBe('get:coal')
     expect(inv.restore(JSON.stringify(s), null).step).toBe(8)
@@ -217,6 +217,36 @@ describe('Sever inventory', () => {
     const keys = STEPS.map((step: any) => step.tasks.map((t: any) => t.key)).flat(), i = keys.indexOf('zone:1')
     expect(keys.slice(i - 1, i + 2)).toEqual(['craft:knife', 'zone:1', 'once:gate'])
     expect(inv.fresh().gift.filter(Boolean).map((o: any) => [o.k, o.n])).toEqual([['pistol', 1], ['ammo', 6]])
+  })
+
+  it('counts what he gathered before the lesson came, so an empty yard is no dead end', () => {
+    const s = inv.fresh(), step = (key: string) => STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === key))
+    for (const [k, n] of [['berry', 3], ['stone', 3], ['log', 3], ['fiber', 4]] as const) inv.note(s, 'get:' + k, n)
+    for (const key of ['get:berry', 'get:stone']) {
+      s.step = step(key)
+      s.base = { ...s.count }
+      expect(STEPS[s.step].tasks.every((t: any) => inv.progress(s, t) === t.n), key).toBe(true)
+    }
+    // Digging iron still counts from the moment the task is given.
+    inv.note(s, 'get:iron', 9)
+    s.step = step('get:iron')
+    s.base = { ...s.count }
+    expect(inv.progress(s, STEPS[s.step].tasks[0])).toBe(0)
+  })
+
+  it('asks for more experience with every level and takes no level away from a game that has begun', () => {
+    const need = Array.from({ length: 100 }, (_, i) => inv.needOf(i + 1))
+    expect([need[0], need[4], need[9], need[19]]).toEqual([80, 300, 800, 2550])
+    // Not only more every time, the steps themselves grow.
+    for (let i = 2; i < 100; i++) expect(need[i] - need[i - 1]).toBeGreaterThan(need[i - 1] - need[i - 2])
+    const once = (xp: number) => { let l = 1, n = 80; while (xp >= n && l < 100) { xp -= n; l++; n += 35 } return { l, part: Math.min(1, xp / n) } }
+    for (const xp of [0, 79, 80, 700, 1295, 5000, 50000, 1e9]) {
+      const { pace: _, ...old } = { ...inv.fresh(), xp }, s = inv.restore(JSON.stringify(old), null), now = inv.level(s)
+      expect(now.l, xp + ' experience').toBe(once(xp).l)
+      expect(Math.abs(now.xp / now.need - once(xp).part)).toBeLessThan(0.02)
+      // Only once: the next start leaves it alone.
+      expect(inv.restore(JSON.stringify(s), null).xp).toBe(s.xp)
+    }
   })
 
   it('gives one skill point per level and leaves something to choose at level 100', () => {

@@ -96,26 +96,29 @@ export const SLOTS = {
   head: "Голова", body: "Тело", legs: "Ноги", feet: "Обувь",
 };
 
+// So long it takes until something that was picked or cut has grown again, in seconds of play.
+export const REGROW = 720;
 // Standing scenery needs the right tool. Everything else is picked by hand.
+// gives: what, how much, and how often one more comes with it.
 export const NODES = {
-  tree: { name: "Сосна", tool: "axe", hits: 4, gives: ["log", 4], xp: 8 },
-  birch: { name: "Берёза", tool: "axe", hits: 4, gives: ["birchlog", 4], xp: 9 },
-  oak: { name: "Дуб", tool: "axe", hits: 6, gives: ["oaklog", 4], xp: 12 },
-  maple: { name: "Клён", tool: "axe", hits: 7, gives: ["maplelog", 4], xp: 16 },
-  rock: { name: "Валун", tool: "pick", hits: 4, gives: ["stone", 4], xp: 8 },
-  ore: { name: "Железная жила", tool: "pick", hits: 4, gives: ["iron", 3], xp: 10 },
-  copper: { name: "Медная жила", tool: "pick", hits: 4, gives: ["copper", 3], xp: 10 },
-  coal: { name: "Угольная глыба", tool: "pick", hits: 3, gives: ["coal", 3], xp: 9 },
-  lead: { name: "Свинцовая глыба", tool: "pick", hits: 4, gives: ["lead", 3], xp: 10 },
-  sulfur: { name: "Серная глыба", tool: "pick", hits: 3, gives: ["sulfur", 3], xp: 10 },
+  tree: { name: "Сосна", tool: "axe", hits: 4, gives: ["log", 2, 0.3], xp: 8 },
+  birch: { name: "Берёза", tool: "axe", hits: 4, gives: ["birchlog", 2, 0.3], xp: 9 },
+  oak: { name: "Дуб", tool: "axe", hits: 6, gives: ["oaklog", 2, 0.3], xp: 12 },
+  maple: { name: "Клён", tool: "axe", hits: 7, gives: ["maplelog", 2, 0.3], xp: 16 },
+  rock: { name: "Валун", tool: "pick", hits: 4, gives: ["stone", 2, 0.3], xp: 8 },
+  ore: { name: "Железная жила", tool: "pick", hits: 4, gives: ["iron", 2], xp: 10 },
+  copper: { name: "Медная жила", tool: "pick", hits: 4, gives: ["copper", 2], xp: 10 },
+  coal: { name: "Угольная глыба", tool: "pick", hits: 3, gives: ["coal", 2], xp: 9 },
+  lead: { name: "Свинцовая глыба", tool: "pick", hits: 4, gives: ["lead", 2], xp: 10 },
+  sulfur: { name: "Серная глыба", tool: "pick", hits: 3, gives: ["sulfur", 2], xp: 10 },
   stick: { name: "Ветка", gives: ["log", 1], xp: 2 },
   pebble: { name: "Известняк", gives: ["stone", 1], xp: 2 },
-  grass: { name: "Сухая трава", gives: ["fiber", 2], xp: 2 },
-  bush: { name: "Ягодный куст", gives: ["berry", 3], xp: 2 },
+  grass: { name: "Сухая трава", gives: ["fiber", 1, 0.3], xp: 2 },
+  bush: { name: "Ягодный куст", gives: ["berry", 1, 0.3], xp: 2 },
   // On the farm.
-  maize: { name: "Кукуруза", gives: ["corn", 2], xp: 2 },
+  maize: { name: "Кукуруза", gives: ["corn", 1, 0.3], xp: 2 },
   patch: { name: "Тыква", gives: ["gourd", 1], xp: 3 },
-  fruit: { name: "Яблоня", gives: ["apple", 4], xp: 3 },
+  fruit: { name: "Яблоня", gives: ["apple", 2], xp: 3 },
 };
 
 export const RECIPES = {
@@ -242,18 +245,18 @@ export const GRADES = [
 ];
 
 export const FOES = {
-  walker: { name: "Зомби", hp: 40, speed: 1.35, hit: 8, sight: 6.5, delay: 1.5, size: 1, xp: 14, loot: { cloth: 0.5, nails: 0.5, rope: 0.3, water: 0.2, can: 0.2 } },
-  runner: { name: "Бегун", hp: 30, speed: 3.7, hit: 6, sight: 8.5, delay: 1.1, size: 0.96, xp: 18, loot: { cloth: 0.6, bandage: 0.45, tape: 0.3 } },
-  heavy: { name: "Громила", hp: 110, speed: 1.1, hit: 19, sight: 6.5, delay: 1.9, size: 1.24, xp: 32, loot: { bolts: 0.8, nails: 0.8, tape: 0.5, can: 0.5, powder: 0.5 } },
+  walker: { name: "Зомби", hp: 40, speed: 1.35, hit: 8, sight: 6.5, delay: 1.5, size: 1, xp: 14, loot: { cloth: 0.35, nails: 0.3, rope: 0.2, water: 0.14, can: 0.14 } },
+  runner: { name: "Бегун", hp: 30, speed: 3.7, hit: 6, sight: 8.5, delay: 1.1, size: 0.96, xp: 18, loot: { cloth: 0.4, bandage: 0.45, tape: 0.2 } },
+  heavy: { name: "Громила", hp: 110, speed: 1.1, hit: 19, sight: 6.5, delay: 1.9, size: 1.24, xp: 32, loot: { bolts: 0.5, nails: 0.5, tape: 0.35, can: 0.35, powder: 0.4 } },
   boss: { name: "Смотритель", hp: 320, speed: 1.75, hit: 24, sight: 9, delay: 1.7, size: 1.45, xp: 90, loot: { med: 1, tape: 1, bolts: 1, can: 1 } },
   wolf: { name: "Волк", hp: 34, speed: 4, hit: 7, sight: 7, delay: 1.2, size: 1, xp: 16, animal: true, loot: { meat: 1, hide: 1 } },
   // The big places. Without armour a few blows are enough.
-  farmer: { name: "Фермер", hp: 60, speed: 1.6, hit: 14, sight: 7, delay: 1.35, size: 1, xp: 20, loot: { nails: 0.4, rope: 0.4, apple: [1, 2, 0.4], corn: [1, 2, 0.3], cloth: 0.3 } },
-  citizen: { name: "Горожанин", hp: 75, speed: 1.9, hit: 19, sight: 8, delay: 1.25, size: 1, xp: 24, loot: { cloth: 0.4, tape: [1, 1, 0.25], nails: 0.25, can: [1, 1, 0.18], choco: [1, 1, 0.12], bandage: [1, 1, 0.15] } },
+  farmer: { name: "Фермер", hp: 60, speed: 1.6, hit: 14, sight: 7, delay: 1.35, size: 1, xp: 20, loot: { nails: 0.3, rope: 0.25, apple: [1, 1, 0.3], corn: [1, 1, 0.25], cloth: 0.25 } },
+  citizen: { name: "Горожанин", hp: 75, speed: 1.9, hit: 19, sight: 8, delay: 1.25, size: 1, xp: 24, loot: { cloth: 0.3, tape: [1, 1, 0.18], nails: 0.2, can: [1, 1, 0.14], choco: [1, 1, 0.12], bandage: [1, 1, 0.15] } },
   sprinter: { name: "Спринтер", hp: 55, speed: 4.05, hit: 14, sight: 10, delay: 1, size: 0.97, xp: 30, quick: true, loot: { cloth: 0.4, bandage: [1, 2, 0.35], soda: [1, 1, 0.3], tape: [1, 1, 0.25] } },
   cop: { name: "Полицейский", hp: 150, speed: 1.75, hit: 24, sight: 8.5, delay: 1.35, size: 1.06, xp: 55, armor: 0.25, loot: { ammo: [3, 8, 0.8], bandage: [1, 1, 0.35], kevlar: [1, 1, 0.35], tape: [1, 1, 0.3] } },
   brute: { name: "Мясник", hp: 280, speed: 1.45, hit: 36, sight: 7.5, delay: 1.8, size: 1.34, xp: 90, big: true, loot: { stew: [1, 3, 0.7], bolts: [1, 3, 0.6], steel: [1, 2, 0.4], med: [1, 1, 0.3], powder: [2, 4, 0.5] } },
-  patient: { name: "Пациент", hp: 65, speed: 2.5, hit: 17, sight: 7, delay: 1.1, size: 0.97, xp: 26, loot: { bandage: [1, 2, 0.45], cloth: 0.5 } },
+  patient: { name: "Пациент", hp: 65, speed: 2.5, hit: 17, sight: 7, delay: 1.1, size: 0.97, xp: 26, loot: { bandage: [1, 2, 0.45], cloth: 0.35 } },
   medic: { name: "Санитар", hp: 130, speed: 1.9, hit: 24, sight: 8, delay: 1.3, size: 1.06, xp: 48, loot: { bandage: [1, 3, 0.7], med: [1, 1, 0.3], tape: [1, 1, 0.3] } },
   soldier: { name: "Солдат", hp: 190, speed: 1.8, hit: 28, sight: 9, delay: 1.35, size: 1.08, xp: 75, armor: 0.3, loot: { rounds: [6, 18, 0.8], ammo: [3, 8, 0.5], kevlar: [1, 1, 0.45], kit: [1, 1, 0.08], stew: [1, 1, 0.4] } },
   zero: { name: "Нулевой пациент", hp: 900, speed: 2.1, hit: 42, sight: 11, delay: 1.5, size: 1.55, xp: 320, big: true, boss: true, loot: { kit: [1, 2, 1], chip: [2, 3, 1], kevlar: [2, 4, 1], rounds: [20, 40, 1], motor: [1, 1, 0.6] } },
@@ -271,9 +274,9 @@ export const ZONES = [
 ];
 
 export const LOOT = {
-  crate: { nails: [2, 5, 0.8], rope: [1, 3, 0.5], cloth: [1, 3, 0.5], tape: [1, 2, 0.45], bolts: [1, 3, 0.45], can: [1, 2, 0.4], water: [1, 2, 0.4], bandage: [1, 2, 0.35], ammo: [2, 4, 0.45] },
+  crate: { nails: [2, 4, 0.75], rope: [1, 2, 0.4], cloth: [1, 2, 0.4], tape: [1, 1, 0.45], bolts: [1, 2, 0.45], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.3], ammo: [2, 4, 0.45] },
   // Quarry and depot.
-  army: { nails: [2, 5, 0.7], bolts: [2, 4, 0.7], tape: [1, 2, 0.6], powder: [2, 4, 0.85], plastic: [2, 4, 0.65], can: [1, 2, 0.4], water: [1, 2, 0.4], bandage: [1, 2, 0.5], spring: [1, 1, 0.12], ammo: [3, 6, 0.2] },
+  army: { nails: [2, 4, 0.6], bolts: [1, 3, 0.65], tape: [1, 1, 0.6], powder: [2, 3, 0.8], plastic: [1, 3, 0.65], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.45], spring: [1, 1, 0.12], ammo: [2, 5, 0.25] },
 };
 
 // Chapters. A task counts an event; "fresh" tasks start counting with the step.
@@ -283,13 +286,14 @@ export const CHAPTERS = [
     { say: "Как же болит голова... Где я?", tasks: [t("open:truck", 1, "Осмотреть пикап", "truck")] },
     { say: "Бита! Уже спокойнее.", tasks: [t("equip:weapon", 1, "Вооружиться битой", "bag")] },
     { say: "Он поднимается... Надо бить первым.", tasks: [t("kill", 1, "Убить зомби", "foe", { fresh: true })] },
-    { tasks: [t("get:berry", 3, "Собрать ягоды", "bush", { fresh: true })] },
+    // Whatever he gathered before counts too: with the automatic mode the yard can be empty when the task comes.
+    { tasks: [t("get:berry", 3, "Собрать ягоды", "bush")] },
     { tasks: [t("eat", 1, "Съесть ягоды", "bag", { fresh: true })] },
   ] },
   { title: "Порядок дома", story: "За деревьями стоит брошенный дом. Стены ещё держатся.", steps: [
     { tasks: [t("house", 1, "Осмотреть дом", "house"), t("kill:home", 1, "Зачистить дом", "foe")] },
     { say: "Тут можно жить. Но сперва порядок.", tasks: [t("open:chest", 1, "Осмотреть ящик", "chest")] },
-    { tasks: [t("get:stone", 3, "Собрать известняк", "pebble", { fresh: true }), t("get:log", 3, "Собрать брёвна", "stick", { fresh: true }), t("get:fiber", 4, "Собрать волокно", "grass", { fresh: true })] },
+    { tasks: [t("get:stone", 3, "Собрать известняк", "pebble"), t("get:log", 3, "Собрать брёвна", "stick"), t("get:fiber", 4, "Собрать волокно", "grass")] },
   ] },
   { title: "Свои руки", story: "Голыми руками сосну не свалить. Нужны инструменты.", steps: [
     { tasks: [t("craft:axe", 1, "Сделать топор", "craft:axe")] },
