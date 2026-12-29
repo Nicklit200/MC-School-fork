@@ -117,7 +117,7 @@ function ground(root, zone, mood, patches, wind) {
 }
 
 const fades = [[M.atlas, barkFade], [M.leaf, leafFade], [M.broad, broadFade]];
-export function createWorld(scene, s) {
+export function createWorld(scene, s, arrive) {
   const zone = s.zone, mood = MOODS[zone], root = new T.Group(), objects = [], walls = [], spawns = [], spots = [];
   scene.add(root);
   let next = 0;
@@ -182,7 +182,7 @@ export function createWorld(scene, s) {
   reseed(712 + zone * 627 + (zone ? s.trips * 37 : 0));
   const patches = [];
 
-  const place = zone > 3 ? places.createPlace(zone, { root, walls, openings, mood, state: s }) : null, edge = place?.edge ?? EDGE;
+  const place = zone > 3 ? places.createPlace(zone, { root, walls, openings, mood, state: s, arrive }) : null, edge = place?.edge ?? EDGE;
   if (zone && !place && s.folk.gunsmith && !s.prints.includes(zone)) {
     // One part of the blueprint lies in every place, well guarded.
     const [x, z] = [0, [-17, -16.5], [16.5, -17], [-17, 15]][zone];

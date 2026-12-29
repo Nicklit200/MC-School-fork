@@ -97,7 +97,8 @@ const drawer = (b, x, y, z, w, d, hex, m = "grain") => b.box(m, hex, x, y, z + d
 const lid = (b, m, hex, w, y, z, d, a) => b.frame(0, y, z, a, 0, 0, () => b.box(m, hex, 0, 0, d / 2, w, 0.035, d));
 
 // pool: what may lie there. cells: where piles stand. open: the piles are in plain sight, otherwise
-// `lid` shows the thing after somebody opened it. loose: small models instead of rows of goods.
+// `lid` shows the thing after somebody opened it. boards: width, depth and height of the boards in front
+// of a nailed up window. loose: small models instead of rows of goods.
 const KINDS = {
   gondola: { name: "Полка магазина", pool: "shop", open: true, cells: (o) => [0, P].flatMap((t) => rows(4, (i) => cols((o.w || 2) - 0.1, 0.13 + i * 0.36, 0.4 - i * 0.05, 0.27, 0.28 - i * 0.03, t))) },
   wallshelf: { name: "Полка магазина", pool: "shop", open: true, cells: (o) => rows(5, (i) => cols((o.w || 2) - 0.12, 0.15 + i * 0.38, 0.17, 0.28, 0.3)) },
@@ -132,8 +133,8 @@ const KINDS = {
   lockers: { name: "Шкафчики", pool: "locker", cells: (o) => cols((o.n || 4) * 0.4, 0.1, 0.32, 0.3, 0.14, 0, 0.4).concat(cols((o.n || 4) * 0.4, 0.95, 0.32, 0.3, 0.14, 0, 0.4)), lid(b, o) { const n = o.n || 4; for (let i = 0; i < n; i++) if (i % 3 !== 2) b.frame((i - (n - 1) / 2) * 0.4, 0, 0, 0, 0, 0, () => { hollow(b, 0, 0.1, 0.25, 0.35, 1.7, o.hex ?? 0x5e7a86, "*metal"); b.box("*metal", 0x4a5a62, 0, 0.93, 0.27, 0.33, 0.02, 0.06); }); } },
   safe: { prize: true, name: "Сейф", pool: "safe", lock: "safe", cells: () => [[-0.13, 0.12, 0.38, 0.26, 0.25, 0.1], [0.13, 0.12, 0.38, 0.26, 0.25, 0.1], [-0.13, 0.5, 0.38, 0.26, 0.25, 0.1], [0.13, 0.5, 0.38, 0.26, 0.25, 0.1], [0, 0.86, 0.1, 0.3, 0.25, 0.2]], lid(b) { hollow(b, 0, 0.08, 0.335, 0.56, 0.76, 0x4e5c54, "*metal"); b.box("*metal", 0x8a9294, 0, 0.46, 0.35, 0.54, 0.02, 0.08); } },
   toolbox: { name: "Ящик с инструментами", pool: "toolbox", cells: () => [[-0.1, 0.24, 0.1, 0.26, 0.2, 0.2], [0.13, 0.24, 0.1, 0.24, 0.2, 0.2]], lid(b) { b.box("plain", 0x1c1412, 0, 0.225, 0, 0.44, 0.03, 0.2); b.frame(0, 0.24, -0.13, -1.3, 0, 0, () => b.box("*metal", 0x8a2c22, 0, 0, 0.12, 0.5, 0.05, 0.24)); } },
-  vending: { name: "Автомат с едой", pool: "drinks", lock: "bar", tier: 1, open: true, cells: () => rows(4, (i) => cols(0.52, 0.54 + i * 0.28, 0.395, 0.22, 0.02, 0, 0.26).map((c) => [c[0] - 0.12, ...c.slice(1)])) },
-  kiosk: { prize: true, name: "Киоск", pool: "shop", lock: "bar", tier: 1, open: true, cells: () => rows(2, (i) => cols(1.6, 1.02 + i * 0.34, 0.93, 0.28, 0.1, 0, 0.4)) },
+  vending: { name: "Автомат с едой", pool: "drinks", lock: "bar", tier: 1, open: true, boards: [1.08, 0.46, 0.8], cells: () => rows(4, (i) => cols(0.52, 0.54 + i * 0.28, 0.395, 0.22, 0.02, 0, 0.26).map((c) => [c[0] - 0.12, ...c.slice(1)])) },
+  kiosk: { prize: true, name: "Киоск", pool: "shop", lock: "bar", tier: 1, open: true, boards: [2, 1.03, 1.08], cells: () => rows(2, (i) => cols(1.6, 1.02 + i * 0.34, 0.93, 0.28, 0.1, 0, 0.4)) },
   car: { name: "Багажник", pool: "car", outer: 0.25, cells: () => [[-0.4, 0.97, -1.42, 0.4, 0.3, 0.3], [0.05, 0.97, -1.42, 0.4, 0.3, 0.3], [0.45, 0.97, -1.42, 0.36, 0.3, 0.3], [-0.2, 0.97, -1.72, 0.4, 0.3, 0.26], [0.3, 0.97, -1.72, 0.4, 0.3, 0.26]], lid(b, o) {
     const c = o.hex ?? 0x7f9aa6, L = o.kind === "van" ? 2.55 : 2.12, low = o.flat ? -0.12 : 0;
     if (o.kind === "van" || o.kind === "hatch") {
@@ -220,7 +221,7 @@ function render(W, view) {
     if (f.seen) { fill(W, f); settle(f); }
     b.at(f.x, f.z, f.turn, f.y).on(f.line ? { part: f.line, hung: 1 } : {}, () => {
       if (f.seen && !f.kind.open) f.kind.lid?.(b, f.o);
-      if (f.lock === "bar" && f.kind.open) for (const [y, r] of [[1.1, 0.12], [1.42, -0.1]]) b.box("wood", 0xdcc09a, 0, y, 0.5, 1.9, 0.18, 0.04, 0, 0, r);
+      if (f.lock === "bar" && f.kind.boards) { const [w, z, low] = f.kind.boards; for (const [y, r] of [[low, 0.12], [low + 0.42, -0.1]]) b.box("wood", 0xdcc09a, 0, y, z, w, 0.18, 0.04, 0, 0, r); }
       if (f.seen) for (const o of f.list) if (o && f.at.has(o)) pile(b, o, f.spots[f.at.get(o)], f.kind.loose || !f.kind.open);
     });
   }
@@ -235,8 +236,9 @@ export function show(W, R) { for (const [key, v] of W.views || []) if (R ? key =
 export const redraw = (W, f) => render(W, f.view);
 // Remembers what is left. Boxes the hero uses for his own things are never filled again.
 export function remember(W, f, mine) {
+  if (f.list) settle(f);
   const place = (W.state.places[W.zone] ??= {}), old = (place.loot ??= {})[f.id], left = (f.list || []).filter(Boolean);
-  place.loot[f.id] = { t: old?.t ?? W.state.time, g: tierOf(f), ...(left.length ? { s: left.map((o) => [o.k, o.n, f.at.get(o) ?? 0, ...(o.w || o.m ? [o.w || 0] : []), ...(o.m ? [o.m] : [])]) } : {}), ...(f.kind.lock || f.o.lock ? { u: 1 } : {}), ...((mine || old?.k) && left.length ? { k: 1 } : {}) };
+  place.loot[f.id] = { t: old?.t ?? W.state.time, g: tierOf(f), ...(left.length ? { s: left.map((o) => [o.k, o.n, f.at.get(o) ?? 0, ...(o.w || o.m ? [o.w || 0] : []), ...(o.m ? [o.m] : [])]) } : {}), ...(f.kind.lock || f.o.lock ? { u: 1 } : {}), ...((mine ?? old?.k) && left.length ? { k: 1 } : {}) };
   f.empty = !left.length;
 }
 // Forgets what is so long ago that the place has filled up again. Locks hang there again as well.

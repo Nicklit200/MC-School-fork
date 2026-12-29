@@ -170,7 +170,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .bin .cell { touch-action: none; }
 .deep .bin .cell, .huge .cell { touch-action: pan-y; }
 .bags { flex: 1; min-height: 0; }
-.huge .bags { overflow-y: auto; touch-action: pan-y; margin-left: calc(var(--u) * -1.6); padding-left: calc(var(--u) * 1.6); }
+.huge .bags { overflow-y: auto; touch-action: pan-y; margin-left: -1.4em; padding-left: 1.4em; }
 .huge .cell { aspect-ratio: 1.42; }
 .huge .cell .art { height: 96%; width: 72%; }
 .hero header h1 { font-size: 2.1em; font-weight: 400; }
@@ -311,7 +311,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .row small { color: var(--dim); }
 .tree header b { color: var(--gold); font-weight: 500; }
 .tree { width: calc(var(--u) * 50); }
-.branches { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: calc(var(--u) * 0.6); overflow: auto; }
+.branches { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(var(--u) * 0.6); overflow: auto; }
 .branches > div { display: flex; flex-direction: column; align-items: stretch; background: #0c151366; border: 1px solid #ffffff0d; }
 .branches small { text-align: center; color: var(--gold); padding: 0.3em 0; }
 .node { position: relative; flex-direction: column; gap: 0.1em; padding: 0.3em 0 calc(var(--u) * 1.8); text-align: center; line-height: 1.1; }
@@ -398,3 +398,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .recipes header span { white-space: nowrap; margin-left: auto; color: var(--dim); }
 .recipes header h2 { white-space: nowrap; }
 @media (max-width: 1000px) { .recipes header h2 { font-size: 1.3em; } }
+/* The smallest phones. */
+@media (max-width: 800px) {
+  .node span { font-size: 0.78em; overflow-wrap: anywhere; }
+  .view-map .plan { padding-top: 0; gap: calc(var(--u) * 0.6); }
+}

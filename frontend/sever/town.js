@@ -177,8 +177,8 @@ export const town = {
         for (const z of [5.5, 7.7]) p("gondola", 3.7, z, 0, { w: 3.2, gap: z > 6 ? 3 : 5 });
         p("gondola", 8.4, 5.5, 0, { w: 3.2, gap: 4, goods: ["tins", "jars", "packs", "bottles"] }); p("toppled", 8.5, 7.3, 0.08);
         p("wallshelf", 2.4, 3.55, 0, { w: 3.4, hex: 0xd8dcd4, goods: ["packs", "tins", "jars", null, "packs"] }); p("wallshelf", 8.1, 3.55, 0, { w: 2.8, hex: 0xd8dcd4, goods: ["bottles", "packs", null, "tins", "jars"] });
-        p("cooler", 0.5, 7.1, E, { w: 3.2 }); p("freezer", 11.85, 6.6, E); p("checkout", 4.4, 9.6, E); p("checkout", 8.1, 9.6, E); p("atm", 0.42, 4.3, E); p("vending", 12, 9.9, -E, { hex: 0x2f6ea0 });
-        p("cart", 1.1, 10.1, 0.15); p("cart", 1.95, 10.15, 0.05); p("cart", 10.9, 8.8, 1.3); p("crates", 10.6, 10.3, 0); p("mess", 6.1, 6.6, 0, { n: 12 }); p("mess", 2.8, 9.2, 0); p("mess", 11, 4.4, 0, { r: 0.6 });
+        p("cooler", 0.5, 7.1, E, { w: 3.2 }); p("freezer", 11.85, 6.6, E); p("checkout", 4.4, 9.6, E); p("checkout", 8.1, 9.6, E); p("atm", 0.42, 4.3, E); p("vending", 0.52, 9.3, E, { hex: 0x2f6ea0 });
+        p("cart", 1.75, 10.25, 0.15); p("cart", 2.6, 10.3, 0.05); p("cart", 10.9, 8.8, 1.3); p("crates", 10.6, 10.3, 0); p("mess", 6.1, 6.6, 0, { n: 12 }); p("mess", 2.8, 9.2, 0); p("mess", 11, 4.4, 0, { r: 0.6 });
         p("picture", 1, 3.2, 0, { art: "arrow", w: 0.2, h: 0.5, frame: 0 }); p("picture", 12.5, 4.6, -E, { art: "travel", w: 0.6, h: 0.8, frame: 0, y: 1.1 });
         // Behind the grille nobody was before: full shelves up to the ceiling.
         p("rack", 1.98, 0.5, 0, { w: 3.5 }); p("rack", 5.62, 0.5, 0, { w: 3.5, goods: "tins" }); p("aid", 0.85, 2.3, 0); p("crates", 2.2, 2.6, 0.2); p("sacks", 3.6, 2.65, 0); p("handcart", 7.1, 2.3, -0.6);
@@ -299,7 +299,7 @@ export const town = {
       v: { 0: [["shop", 2.9, 2.6, { broken: true }]], 6: [["door", 3.4, 1.15, { leaf: "metal", hex: 0x8a9aa4, lock: "bar" }]], 8.6: [["high", 1.4, 0.8]] },
       inside(p, f) {
         f("citizen", 2.2, 4.8); f("citizen", 4.6, 1.6); f("sprinter", 5, 3.6); f("citizen", 7.2, 3);
-        p("cooler", 1.9, 0.45, 0, { w: 3.2 }); p("wallshelf", 4.9, 0.36, 0, { w: 1.7, goods: ["parts", "bottles", "parts", null, "parts"] }); p("gondola", 3.3, 2.9, 0, { w: 2.4, gap: 3 }); p("checkout", 0.78, 3.9, E); p("vending", 5.5, 5.1, -E); p("mess", 2.6, 4.7, 0, { n: 7 });
+        p("cooler", 1.45, 0.45, 0, { w: 2.4 }); p("vending", 3.3, 0.48, 0); p("wallshelf", 4.9, 0.36, 0, { w: 1.7, goods: ["parts", "bottles", "parts", null, "parts"] }); p("gondola", 3.3, 2.9, 0, { w: 2.4, gap: 3 }); p("checkout", 0.78, 3.9, E); p("mess", 2.6, 4.7, 0, { n: 7 });
         p("rack", 7.35, 0.45, 0, { goods: "parts", w: 2.2, sure: { battery: 1 } }); p("ladder", 8.45, 2.4, -E, { h: 2.2 }); p("boxes", 6.6, 5.1, 0.2); p("bucket", 8.1, 5.2, 0);
       },
     });

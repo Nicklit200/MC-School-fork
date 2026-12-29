@@ -226,11 +226,12 @@ export const errands = (s) => { const list = [gunsmithLine(s), burglarLine(s)].f
 export function errand(s) { const all = errands(s); return all.find((e) => e.line === s.track) || all[0] || null; }
 // How to get behind boards and grilles.
 function burglarLine(s) {
-  const line = "town", title = "Закрытые двери", made = (k) => s.count["craft:" + k];
+  // What lies at home counts wherever he is.
+  const line = "town", title = "Закрытые двери", made = (k) => s.count["craft:" + k], have = (k) => count({ ...s, zone: 0 }, k);
   if (!built(s, "furnace")) return null;
-  if (!made("crowbar") && !s.count.pry && !findTool(s, "crowbar") && !count(s, "crowbar")) return { line, title, id: "crowbar", text: "Выковать лом на верстаке", goal: "craft:crowbar" };
+  if (!made("crowbar") && !s.count.pry && !findTool(s, "crowbar") && !have("crowbar")) return { line, title, id: "crowbar", text: "Выковать лом на верстаке", goal: "craft:crowbar" };
   if (!s.count.pry) return { line, title, id: "pry", text: "Вскрыть ломом дверь в городке", goal: "door:5" };
-  if (!made("cutter") && !count(s, "cutter")) { const p = ["motor", "battery", "disc"].filter((k) => count(s, k)).length; return { line, title, id: "cutter", text: "Собрать дисковую пилу, найти детали", p, n: 3, goal: "craft:cutter" }; }
+  if (!made("cutter") && !have("cutter")) { const p = ["motor", "battery", "disc"].filter((k) => have(k) >= RECIPES.cutter.cost[k]).length; return { line, title, id: "cutter", text: "Собрать дисковую пилу, найти детали", p, n: 3, goal: "craft:cutter" }; }
   if (rank(s, "lock") < HEAVY) return { line, title, id: "train", text: "Прокачать навык «Взломщик»", p: rank(s, "lock"), n: HEAVY, goal: "skill:lock" };
   return s.count.saw ? null : { line, title, id: "saw", text: "Распилить решётку в городке", goal: "door:5" };
 }

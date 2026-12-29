@@ -12,8 +12,11 @@ const YAW = 0.62, COS = Math.cos(YAW), SIN = Math.sin(YAW);
 let storage = true, s;
 try { s = restore(localStorage.getItem(KEY), localStorage.getItem(OLD)); } catch { storage = false; s = fresh(); }
 let wiped = false;
-export function save() {
+export // The shelf that is open belongs to the save as well: the page may go away at any time.
+let shelf = null;
+function save() {
   if (wiped) return;
+  if (shelf) world.place.remember(shelf.f, shelf.mine());
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { storage = false; }
 }
 setVolume(s.sound);
@@ -134,7 +137,7 @@ function hold(k = null) {
 const inHand = () => (gunAt > 0 && s.gear.gun ? s.gear.gun.k : s.gear.weapon?.k);
 let outfit = "";
 function changed(force) {
-  const now = JSON.stringify([s.look, s.gear.head?.k, s.gear.body?.k, s.gear.legs?.k, s.gear.feet?.k, !!s.gear.back]);
+  const now = JSON.stringify([s.look, s.gear.head?.k, s.gear.body?.k, s.gear.legs?.k, s.gear.feet?.k, s.gear.back?.k]);
   if (force || now !== outfit) { outfit = now; dressHero(); }
   if (swing <= 0) hold(inHand());
   s.hp = Math.min(s.hp, maxHp(s));
@@ -273,7 +276,7 @@ function quests() {
 const event = (k, n) => { note(s, k, n); quests(); hudAt = 0; };
 
 // Travelling and spawning.
-function load() {
+function load(arrive) {
   world?.clear();
   foes.forEach((f) => { scene.remove(f.g); dispose(f.g); });
   corpses.forEach((c) => removeCorpse(c));
@@ -281,7 +284,7 @@ function load() {
   corpses = [];
   job = way = swingAt = null;
   swing = 0;
-  world = createWorld(scene, s);
+  world = createWorld(scene, s, arrive);
   tide = hunt = null;
   tideAt = 0;
   locks = (world.place?.doors || []).filter((d) => d.lock).map((d) => { const along = Math.abs(Math.cos(d.turn)) > 0.5; return { t: "door", door: d, x: d.x, z: d.z, l: d.l, r: 0, hw: along ? d.w / 2 : 0.15, hd: along ? 0.15 : d.w / 2 }; });
@@ -350,7 +353,7 @@ function travel(i) {
     s.trips++;
     s.dead = [];
     for (const k of Object.keys(s.taken)) if (!k.startsWith("0:")) delete s.taken[k];
-    load();
+    load(true);
     [s.x, s.z] = i ? world.start : [4.6, 4.4];
     if (mate && !i) settle();
     unstick(s);
@@ -382,7 +385,7 @@ const hidden = (f) => !!f.den && !f.den.open;
 // Noise wakes everybody who can come. Those behind closed doors only bang against them.
 function noise(r, at = s) {
   for (const f of foes) {
-    if (f.sleep || f.alert || f.spec.timid || dist(f, at) > r) continue;
+    if (f.sleep || f.alert || dist(f, at) > r) continue;
     if (hidden(f)) { f.knock ||= 0.3 + Math.random() * 1.2; continue; }
     f.alert = true;
     f.calm = 0;
@@ -576,7 +579,8 @@ function closestFoe(range) {
   for (const f of foes) {
     if (f.sleep || hidden(f)) continue;
     const d = dist(f) - f.spec.size * 0.25 - (f === swingAt ? 0.4 : 0) + (f.spec.timid ? 0.8 : 0);
-    if (d < bd) { bd = d; best = f; }
+    // In rooms the nearest one is often behind a wall while another stands right here.
+    if (d < bd && !(world.place && world.between(s, f, s.gear.weapon?.k === "spear"))) { bd = d; best = f; }
   }
   return best;
 }
@@ -930,11 +934,14 @@ function inspect(f) {
 const tally = (list) => { const m = {}; for (const o of list) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m; };
 function openFind(f) {
   const list = world.place.fill(f), before = tally(list), close = () => {
-    const now = tally(list), mine = Object.keys(now).some((k) => now[k] > (before[k] || 0));
-    world.place.remember(f, mine);
+    world.place.remember(f, shelf?.mine());
+    shelf = null;
     world.place.redraw(f);
     changed();
   };
+  // Does something of his own lie in it now?
+  const kept = !!s.places[s.zone]?.loot?.[f.id]?.k;
+  shelf = { f, mine: () => kept || Object.entries(tally(list)).some(([k, n]) => n > (before[k] || 0)) };
   if (auto) {
     const old = list.map((v) => v && { ...v }), all = pour(list, list.length, s.bag, inv());
     for (const [k, n] of Object.entries(tally(old))) { const got = n - (tally(list)[k] || 0); if (got) { float(s, "+" + got + " " + ITEMS[k].name); note(s, "get:" + k, got); } }
@@ -1284,6 +1291,21 @@ function ground(e) {
   ray.setFromCamera({ x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 }, cam);
   return ray.ray.intersectPlane(plane, point);
 }
+// On a flight of stairs a finger on its steps, or on the floor that shows through the opening, means up or down.
+function onFlight() {
+  const p = world.place, l = s.l || 0, q = p?.stairAt(s.x, s.z, l);
+  if (!q) return null;
+  const { origin: o, direction: d } = ray.ray, along = (x, z) => (x - q.x0) * q.dx + (z - q.z0) * q.dz, mine = along(s.x, s.z);
+  const at = (y) => { const t = (y - o.y) / d.y; return { x: o.x + d.x * t, z: o.z + d.z * t }; }, end = (e) => world.ends(q, e)[0], top = at(q.y1);
+  if (l === q.b && p.stairAt(top.x, top.z, l) !== q) return null;
+  for (let y = q.y1; y > q.y0; y -= 0.05) {
+    const c = at(y), u = along(c.x, c.z);
+    if (p.stairAt(c.x, c.z, l) === q && q.y0 + ((q.y1 - q.y0) * u) / q.run >= y) return [end(u < mine ? q.a : q.b)];
+  }
+  if (l !== q.b) return null;
+  const foot = end(q.a), low = { ...at(q.y0), l: q.a };
+  return [foot, ...(world.blocked(low.x, low.z, 0.2, "hero", q.a) ? [] : world.path(foot, low))];
+}
 // In the big places the finger stops at the first wall or piece of furniture under it.
 function aimed() {
   const { origin: o, direction: d } = ray.ray;
@@ -1304,8 +1326,10 @@ R.domElement.addEventListener("pointerdown", (e) => {
   const at = { x, z, l: s.l || 0 }, near = (list, r) => list.reduce((b, o) => { const d = dist(o, at) - (o.r || 0) * 0.6 - (o.hw || 0) * 0.7; return d < (b ? b.d : r) ? { o, d } : b; }, null)?.o;
   const p = world.place, seen = p ? [...things(), ...p.finds.filter((f) => !f.R || f.R.open), ...locks.filter((q) => !q.door.free)] : things();
   const foe = near(foes.filter((f) => !f.sleep && !hidden(f)), 1.1), o = foe || near(seen.filter(actionable), p ? 0.45 : 0.8);
+  const flight = !o && onFlight();
   job = null;
-  walkTo(o || at, o);
+  if (flight) way = { list: flight, o: null, to: flight.at(-1), age: 0 };
+  else walkTo(o || at, o);
 });
 // A little slimmer where rooms are full, or corners would catch him.
 const girth = () => (world.place ? 0.25 : 0.27);
@@ -1362,7 +1386,7 @@ function moveHero(dt) {
       if (!foes.includes(o)) way = null;
       else if (dist(o) <= weapon().reach) { attack(); if (!auto) way.age = 0; }
       else if (way.age > 0.5) walkTo(o, o);
-    } else if (o && gap(o) <= reachOf(o) - 0.12) { way = null; use(o); }
+    } else if (o && gap(o) <= reachOf(o) - 0.12 && (!["find", "door"].includes(o.t) || around().includes(o))) { way = null; use(o); }
     if (way && !(o?.spec && dist(o) <= weapon().reach)) {
       const close = world.place ? 0.06 : 0.14;
       while (way.list.length && Math.hypot(way.list[0].x - s.x, way.list[0].z - s.z) < close) way.list.shift();
@@ -1446,7 +1470,8 @@ function moveFoe(f, dt) {
   const { spec } = f, prey = f.alert && mate && !mate.down && !spec.timid && dist(f, mate) + 0.8 < dist(f) ? mate : s, d = dist(f, prey), rad = Math.min(0.27, 0.26 * spec.size) * (f.squeeze > 0 ? 0.3 : 1);
   f.idle += dt;
   f.wait -= dt;
-  f.squeeze -= dt;
+  // Thin until the whole body fits again: whoever is inside a wall would just walk on through it.
+  if (f.squeeze > 0 && (f.squeeze -= dt) <= 0 && world.blocked(f.x, f.z, Math.min(0.27, 0.26 * spec.size) * 0.9, "foe", f.l || 0)) f.squeeze = 0.2;
   if (f.flash > 0) f.flash -= dt;
   const kick = Math.hypot(f.push.x, f.push.z);
   if (kick > 0.05) { slide(f, f.push.x * dt, f.push.z * dt, rad, "foe"); f.push.x *= 1 - Math.min(1, dt * 7); f.push.z *= 1 - Math.min(1, dt * 7); }
@@ -1486,7 +1511,7 @@ function moveFoe(f, dt) {
     if (!f.done && f.act > 0.5) {
       f.done = true;
       if (f.at) { if (s.built.includes(f.at)) { hitWall(f.at, spec.hit); if (rank(s, "build") >= 10) { f.hp -= 6; f.flash = 0.16; float(f, "6", "hit"); if (f.hp <= 0) return kill(f); } } }
-      else if (d < 1.5 * spec.size + 0.25) { if (prey === s) damage(spec.hit, spec.name.toLowerCase()); else hurtMate(spec.hit); if (paused) return; }
+      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { if (prey === s) damage(spec.hit, spec.name.toLowerCase()); else hurtMate(spec.hit); if (paused) return; }
       else play("swing");
     }
     if (f.act >= 1) f.act = 0;
@@ -1678,7 +1703,8 @@ function hud() {
   star.dataset.n = spare || "";
   $("build").hidden = !!s.zone;
   $("build").classList.toggle("glow", aim.button === "build");
-  const toil = { pry: "Отрываю доски", grind: "Пилю решётку", dial: "Вскрываю сейф", rummage: "Обыскиваю" }[job?.sound], opens = { bar: "Оторвать доски ломом", saw: "Распилить решётку", safe: "Вскрыть сейф" };
+  const boards = (o) => o?.t === "door" || o?.kind?.boards;
+  const toil = { pry: boards(job?.o) ? "Отрываю доски" : "Вскрываю ломом", grind: "Пилю решётку", dial: "Вскрываю сейф", rummage: "Обыскиваю" }[job?.sound], opens = { bar: boards(near) ? "Оторвать доски ломом" : "Вскрыть ломом", saw: "Распилить решётку", safe: "Вскрыть сейф" };
   const label = job ? toil || "" : !near ? "" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store ? near.name : { cell: "Сбить замок", print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: s.bag.some((b) => b?.k === "meat") ? "Пожарить мясо" : "Костёр", well: "Напиться из колодца", bench: "Верстак", gunbench: "Оружейный верстак", siren: "Сирена: позвать Орду",  radio: "Радиостанция" }[near.t] || (isMachine(near.built) ? BUILDS[near.t].name + (running(near.built) ? ": работает" : near.built.out.some(Boolean) ? ": забрать готовое" : "") : "") || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
   $("tip").textContent = placing ? "Укажите место на земле" : label;
   $("tip").classList.toggle("busy", !!toil);

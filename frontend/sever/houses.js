@@ -211,7 +211,8 @@ function storey(W, o, l, y, H) {
   // Stairs that start here, and the holes of those that end here.
   for (const f of o.flights) {
     // Left and right as seen by somebody who looks up the stairs.
-    const near = (v, k) => rooms.some((r) => Math.abs((k ? Z : X) + r.r[k] - v) < 0.24 || Math.abs((k ? Z : X) + r.r[k + 2] - v) < 0.24), side = f.dz ? 0 : 1, lo = near(f.box[side], side), hi = near(f.box[side + 2], side), plain = f.dz < 0 || f.dx > 0;
+    const beside = (r, k) => (k ? X : Z) + r.r[1 - k] < f.box[3 - k] - 0.1 && (k ? X : Z) + r.r[3 - k] > f.box[1 - k] + 0.1;
+    const near = (v, k) => rooms.some((r) => beside(r, k) && (Math.abs((k ? Z : X) + r.r[k] - v) < 0.24 || Math.abs((k ? Z : X) + r.r[k + 2] - v) < 0.24)), side = f.dz ? 0 : 1, lo = near(f.box[side], side), hi = near(f.box[side + 2], side), plain = f.dz < 0 || f.dx > 0;
     const walls = { left: plain ? lo : hi, right: plain ? hi : lo, foot: f.dz ? near(f.z0, 1) : near(f.x0, 0) }, R = W.roomAt(f.x0 + f.dx * f.run * 0.5, f.z0 + f.dz * f.run * 0.5);
     if (f.a === l) b.on({ room: R?.id || 0 }, () => steps(W, f, true, walls));
     if (f.b === l) b.on({ room: R?.id || 0 }, () => {

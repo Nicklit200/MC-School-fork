@@ -33,7 +33,7 @@ waterMat.onBeforeCompile = (sh) => {
 const LIGHTS = 6, TIER = { bar: 1, saw: 2 };
 // Everything pushed into such a list remembers the storey it was built in.
 const storeyed = (W) => { const list = []; list.push = (...more) => Array.prototype.push.apply(list, more.map((o) => ({ l: W.l, ...o }))); return list; };
-export function createPlace(zone, { root: scene, walls, openings, mood, state }) {
+export function createPlace(zone, { root: scene, walls, openings, mood, state, arrive }) {
   const plan = PLACES[zone], ALL = { ...PROPS, ...YARD, ...plan.things }, E = plan.edge, half = E + 16, batch = new Batch(), movers = [], junk = [];
   reseed(4000 + zone * 77);
   U.cuts.value.forEach((v) => v.set(99, 99, 99, 99));
@@ -70,7 +70,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state })
         if (find) stock(W, find, name, c ? x : at, c ? at : z, turn, o, R, [w || o.w || 1, 0.4], o.y0 ?? FLOOR, line.id);
         return;
       }
-      const lift = o.lift ?? floorAt(x, z, W.l) - batch.base, hw = (o.w || w) / 2, hd = (o.d || d) / 2;
+      const each = o.n && { lockers: 0.4, files: 0.5, seats: 0.5 }[name];
+      const lift = o.lift ?? floorAt(x, z, W.l) - batch.base, hw = (o.w || (each ? each * o.n : w)) / 2, hd = (o.d || d) / 2;
       batch.at(x, z, turn, lift).on({ room: R?.id || 0 }, () => {
         if (w && o.shade !== 0) batch.shade(hw * 2, hd * 2, o.shade ?? 0.5);
         draw(batch, o, W);
@@ -204,8 +205,10 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state })
   for (const d of W.doors) if (memory.cut?.[d.id] || state.open?.[d.id]) W.openDoor(d, state.open?.[d.id] || 1, true);
   grade(W, "sealed");
   for (const f of W.finds) recall(W, f);
-  const home = state.zone === zone && W.roomAt(state.x, state.z, state.l || 0);
-  if (home) W.openRoom(home, true);
+  const home = !arrive && state.zone === zone && W.roomAt(state.x, state.z, state.l || 0);
+  // Who comes from elsewhere starts at the entrance. So does a save of an earlier version that stands
+  // behind a lock that was not there.
+  if (arrive || home?.sealed) { [state.x, state.z] = plan.start; state.l = 0; } else if (home) W.openRoom(home, true);
   for (const R of [null, ...W.rooms.filter((q) => q.bare || q.open)]) show(W, R);
 
   return {

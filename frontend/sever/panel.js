@@ -164,6 +164,10 @@ export function createPanel(g) {
   function open(id, o = {}) {
     g.pause();
     if (!mode && id !== "dialog") play(id === "store" ? "crate" : "open");
+    // One window may follow another: the first one still has to finish.
+    const done = onClose;
+    onClose = null;
+    done?.();
     mode = id;
     sel = tapped = null;
     trash = false;
