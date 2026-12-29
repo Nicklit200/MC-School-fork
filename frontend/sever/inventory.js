@@ -1,55 +1,59 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
 import { ROADS, left, lockOf, total } from "./roads.js";
-import { ITEMS, REGROW, ZONES, STEPS, RECIPES, BUILDS, MACHINES, FORT, GRADES, SKILLS, BRANCHES, LEVELS, PRINTS, GATE, RANKS, TOP, FIXES, HEAVY } from "./data.js";
+import { rearm } from "./rearm.js";
+import { ITEMS, REGROW, ZONES, STEPS, RECIPES, BUILDS, MACHINES, FORT, GRADES, SKILLS, LEVELS, PRINTS, RANKS, TOP, FIXES, HEAVY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const BIGPACK = 25;
 export const STORE = 15;
+// So many shots are left in the first pistol of the game: enough for the first road, if he aims a little.
+export const GIFT = 20;
 export const ROW = 5;
-// Skills: two percent per rank, something new at rank five and ten.
-export const rank = (s, k) => s.skills?.[k] || 0;
-export const bonus = (s, k) => rank(s, k) * 0.02;
-export const points = (s) => Math.max(0, level(s).l - Object.keys(SKILLS).reduce((a, k) => a + rank(s, k), 0));
-// The skill that has to be trained first, if it still blocks this one.
-export function barrier(s, k) {
-  const branch = BRANCHES.find((b) => b[1].includes(k))[1], above = branch[branch.indexOf(k) - 1];
-  return above && rank(s, above) < GATE ? above : null;
-}
+// Skills: every rank adds a step, something new comes at rank five and ten.
+export const rank = (s, k) => (SKILLS[k] && s.skills?.[k]) || 0;
+export const bonus = (s, k) => rank(s, k) * (SKILLS[k]?.step || 0);
+// What the next rank costs, and what he has spent so far. The upper five cost twice as much.
+export const price = (s, k) => (rank(s, k) < RANKS / 2 ? 1 : 2);
+export const spent = (s) => Object.keys(SKILLS).reduce((a, k) => a + rank(s, k) + Math.max(0, rank(s, k) - RANKS / 2), 0);
+export const points = (s) => Math.max(0, level(s).l - spent(s));
+export const canLearn = (s, k) => !!SKILLS[k] && rank(s, k) < RANKS && points(s) >= price(s, k);
 export function learn(s, k) {
-  if (!SKILLS[k] || barrier(s, k) || rank(s, k) >= RANKS || points(s) < 1) return false;
+  if (!canLearn(s, k)) return false;
   s.skills[k] = rank(s, k) + 1;
   return true;
 }
-export const packSize = (s, back = s.gear.back) => (ITEMS[back?.k]?.cells || PACK) + (rank(s, "live") >= 10 ? ROW : 0);
+// Who has stamina needs less food and water: this part of it is left. From rank five on a dodge costs half.
+export const effort = (s) => 1 - bonus(s, "stamina");
+export const rollPrice = (s) => (rank(s, "stamina") >= 5 ? 0.5 : 1);
+export const packSize = (s, back = s.gear.back) => (ITEMS[back?.k]?.cells || PACK) + (rank(s, "stamina") >= 10 ? ROW : 0);
 export const slotCount = (s) => POCKETS + (s.gear.back ? packSize(s) : 0);
 const max = (k) => ITEMS[k].max || 1;
 export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : { k, n });
 
 export function fresh() {
   return {
-    v: 2, story: 3, cleared: 1, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    v: 2, story: 3, cleared: 1, arms: 2, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
     gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
-    // The box where the path comes out of the fog for the first time: a pistol that somebody left behind.
-    gift: [{ ...make("pistol"), w: 86 }, make("ammo", 6), ...Array(STORE - 2).fill(null)],
+    // The box where the path comes out of the fog for the first time: an old pistol that somebody left behind.
+    gift: [{ ...make("pistol"), w: GIFT }, ...Array(STORE - 1).fill(null)],
     truck: [make("bat"), make("bandage", 3), make("water", 2), ...Array(STORE - 3).fill(null)],
-    chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("tape", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
+    // No more than his ten pockets can take together with what he has to gather next. And no tape: the first way through the fog is meant to be run with empty hands, a home made gun comes after it.
+    chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("water", 2), make("bolts", 3), ...Array(STORE - 5).fill(null)],
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
     folk: {}, follow: null, prints: [], track: "main",
     // The campfire in the yard, see campfire.js.
     fire: { t: "fire", in: [null, null], out: [null, null, null], burnt: 0 },
     // What was broken open and emptied in the big places, and the doors opened on this trip.
     places: {}, open: {},
-    // The campfire in the yard, see campfire.js.
-    fire: { t: "fire", in: [null, null], out: [null, null, null], burnt: 0 },
     // At home: where he put the things of the old house, which of its walls he mended, what is left of his own ones.
     spots: {}, mended: [], ruins: [],
     count: {}, base: {}, step: 0, sound: { music: 0.7, sfx: 0.9 },
   };
 }
 // Returns how many did not fit.
-export function put(list, limit, k, n = 1, w, m2) {
+export function put(list, limit, k, n = 1, w) {
   const m = max(k);
   if (m > 1)
     for (let i = 0; i < limit && n; i++) {
@@ -64,7 +68,6 @@ export function put(list, limit, k, n = 1, w, m2) {
     const add = Math.min(n, m);
     list[i] = make(k, add);
     if (w !== undefined) list[i].w = w;
-    if (m2) list[i].m = m2;
     n -= add;
   }
   return n;
@@ -113,7 +116,7 @@ export function tidy(list, limit) {
   const order = Object.keys(ITEMS), old = list.slice(0, limit).filter(Boolean);
   old.sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k));
   for (let i = 0; i < limit; i++) list[i] = null;
-  for (const o of old) put(list, limit, o.k, o.n, o.w, o.m);
+  for (const o of old) put(list, limit, o.k, o.n, o.w);
 }
 // Moves everything that fits. True when the source is empty afterwards.
 export function pour(from, fromLimit, to, toLimit, keep) {
@@ -121,7 +124,7 @@ export function pour(from, fromLimit, to, toLimit, keep) {
   for (let i = 0; i < fromLimit; i++) {
     const o = from[i];
     if (!o || keep?.(o)) continue;
-    const rest = put(to, toLimit, o.k, o.n, o.w, o.m);
+    const rest = put(to, toLimit, o.k, o.n, o.w);
     from[i] = rest ? { ...o, n: rest } : null;
     if (rest) clean = false;
   }
@@ -176,7 +179,7 @@ export function feast(s, k) {
   if (it.buff) s.buff = { k: it.buff, from: k, until: s.time + it.long };
 }
 // Food and water are his strength. A roll takes some of both, a little more of the water.
-export const rollCost = (s) => ({ water: 4, food: 2 });
+export const rollCost = (s) => { const k = rollPrice(s); return { water: 4 * k, food: 2 * k }; };
 // What he has too little of for a roll. He sees whole numbers, rounded up, so the last sip counts as well.
 export const weak = (s) => Object.entries(rollCost(s)).filter(([k, n]) => Math.ceil(s[k]) < n).map(([k]) => k);
 export function tire(s) {
@@ -201,9 +204,9 @@ export function findTool(s, k) {
   if (s.gear.weapon?.k === k) return s.gear.weapon;
   return s.bag.slice(0, slotCount(s)).find((o) => o?.k === k) || null;
 }
-// A master's things sometimes take no wear at all.
-export const spared = (s) => Math.random() < bonus(s, "craft");
-export const canMend = (s, o) => !!FIXES[o?.k] && rank(s, "craft") >= (ITEMS[o.k].slot === "gun" ? 10 : 5);
+// The tools and blades of a smith sometimes take no wear at all.
+export const spared = (s) => Math.random() < bonus(s, "smith");
+export const canMend = (s, o) => !!FIXES[o?.k] && rank(s, "smith") >= 5;
 export function mend(s, o) {
   if (!canMend(s, o) || o.w >= ITEMS[o.k].wear || missing(s, FIXES[o.k]).length) return false;
   for (const [k, n] of Object.entries(FIXES[o.k])) take(s, k, n);
@@ -306,7 +309,7 @@ function rescue(s) {
 export const isMachine = (b) => !!b && MACHINES.includes(b.t);
 export const OUT = 3;
 export const machine = () => ({ k: null, in: [], out: Array(OUT).fill(null) });
-export const batches = (s) => (rank(s, "smelt") >= 5 ? 15 : 10);
+export const batches = () => 10;
 const needs = (b) => (b.k ? Object.entries(RECIPES[b.k].cost) : []);
 const space = (list, k) => list.reduce((a, o) => a + (!o ? max(k) : o.k === k ? max(k) - o.n : 0), 0);
 export const loaded = (b) => (b.k ? Math.min(...needs(b).map(([, n], i) => Math.floor((b.in[i]?.n || 0) / n))) : 0);
@@ -357,18 +360,18 @@ export function heat(s, dt) {
     if (!isMachine(b)) continue;
     if (!running(b)) { delete b.left; continue; }
     const r = RECIPES[b.k];
-    b.left = (b.left ?? r.sec) - dt * (1 + bonus(s, "smelt"));
+    b.left = (b.left ?? r.sec) - dt;
     if (b.left > 0) continue;
     delete b.left;
     needs(b).forEach(([, n], i) => { if (!(b.in[i].n -= n)) b.in[i] = null; });
-    const twice = rank(s, "smelt") >= 10 && Math.random() < 0.15 && space(b.out, b.k) >= 2 * (r.n || 1), n = (r.n || 1) * (twice ? 2 : 1);
+    const n = r.n || 1;
     put(b.out, b.out.length, b.k, n);
     done.push({ b, k: b.k, n });
   }
   return done;
 }
-// Seconds the present batch still needs, with the skill counted in.
-export const secondsOf = (s, b) => Math.ceil((b.left ?? RECIPES[b.k].sec) / (1 + bonus(s, "smelt")));
+// Seconds the present batch still needs.
+export const secondsOf = (s, b) => Math.ceil(b.left ?? RECIPES[b.k].sec);
 // The machine that holds or is making this thing.
 export const holder = (s, k) => s.built.find((b) => isMachine(b) && (b.out.some((o) => o?.k === k) || (b.k === k && running(b)))) || null;
 
@@ -386,18 +389,16 @@ export function upgrade(s, b) {
 export function repair(s, b) {
   const { fix } = GRADES[b.grade || 0];
   if (b.hp >= fortHp(b) || missing(s, fix).length) return false;
-  s.count.fix = (s.count.fix || 0) + 1;
-  if (rank(s, "build") < 5 || s.count.fix % 2) for (const [k, n] of Object.entries(fix)) take(s, k, n);
+  for (const [k, n] of Object.entries(fix)) take(s, k, n);
   b.hp = fortHp(b);
   return true;
 }
-// Loads the magazine from the bag. Returns how many rounds went in.
-export function reload(s) {
-  const g = s.gear.gun, it = ITEMS[g?.k];
-  if (!it) return 0;
-  const n = Math.min(it.mag - (g.m || 0), sumOf(s.bag, it.ammo));
-  if (n > 0) { take({ ...s, zone: 9 }, it.ammo, n); g.m = (g.m || 0) + n; }
-  return Math.max(0, n);
+// Every shot takes one from the gun in his hand, a miss too. True when that was the last one: then the gun is gone.
+export function spend(s) {
+  const g = s.gear.gun;
+  if (!g || --g.w > 0) return false;
+  s.gear.gun = null;
+  return true;
 }
 // The first furnace kept a line of batches. They all come out finished.
 function refit(s) {
@@ -490,7 +491,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return refit(yard(repace(retell({ ...base, story: 1, cleared: 0, pace: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))));
+      return refit(yard(rearm(repace(retell({ ...base, story: 1, cleared: 0, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })), { put, slotCount, points })));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {
