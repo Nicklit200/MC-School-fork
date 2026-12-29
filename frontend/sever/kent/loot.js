@@ -1,0 +1,73 @@
+// What lies in cupboards, shelves and boots. Pure logic without WebGL, so unit tests can cover it.
+import { ITEMS } from "./data.js";
+
+export function random(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+export const hash = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return h >>> 0; };
+
+// thing, least, most, weight, and how well the room has to be locked: 0 open, 1 crowbar, 2 saw.
+const SHOP = [["can", 1, 3, 5], ["crackers", 2, 5, 5], ["water", 1, 3, 4], ["soda", 1, 3, 4], ["stew", 1, 2, 2], ["choco", 1, 3, 2], ["jam", 1, 2, 2], ["tape", 1, 1, 1], ["cloth", 1, 2, 1]];
+const TOOLS = [["bolts", 1, 4, 5], ["nails", 2, 6, 5], ["tape", 1, 2, 4], ["plastic", 1, 3, 3], ["ingot", 1, 2, 2], ["wheel", 1, 1, 0.8], ["disc", 1, 1, 1.2], ["battery", 1, 1, 0.5], ["crowbar", 1, 1, 0.5], ["steel", 1, 2, 1, 1], ["motor", 1, 1, 0.6, 1]];
+export const POOLS = {
+  shop: { shelf: true, items: SHOP },
+  // Drinks behind glass, frozen food, preserves.
+  drinks: { shelf: true, items: [["water", 1, 3, 5], ["soda", 1, 3, 6]] },
+  frozen: { shelf: true, items: [["meat", 1, 2, 2], ["stew", 1, 2, 3], ["berry", 1, 4, 3]] },
+  preserves: { shelf: true, items: [["jam", 1, 3, 4], ["can", 1, 3, 4], ["stew", 1, 2, 4], ["honey", 1, 2, 1], ["apple", 2, 5, 2]] },
+  store: { shelf: true, items: [["can", 1, 3, 5], ["stew", 1, 2, 5], ["water", 1, 3, 4], ["crackers", 2, 5, 4], ["choco", 1, 3, 2], ["soda", 1, 3, 3], ["jam", 1, 2, 3]] },
+  medicine: { shelf: true, items: [["bandage", 1, 2, 6], ["med", 1, 1, 2], ["cloth", 1, 3, 2], ["kit", 1, 1, 0.6, 1]] },
+  parts: { shelf: true, items: TOOLS },
+  linen: { shelf: true, items: [["cloth", 1, 3, 8], ["rope", 1, 2, 1]] },
+  armoury: { shelf: true, items: [["ammo", 4, 10, 5], ["shell", 2, 6, 3], ["rounds", 8, 20, 3], ["powder", 2, 5, 2], ["kevlar", 1, 2, 2], ["bandage", 1, 3, 2], ["helmet", 1, 1, 0.7, 1], ["armor", 1, 1, 0.5, 2], ["berets", 1, 1, 0.7, 1]] },
+  guns: { items: [["pistol", 1, 1, 3], ["shotgun", 1, 1, 2, 1], ["rifle", 1, 1, 1, 2], ["ammo", 4, 10, 3]] },
+
+  kitchen: { items: [["can", 1, 2, 5], ["crackers", 1, 4, 4], ["water", 1, 1, 3], ["jam", 1, 1, 2], ["choco", 1, 1, 1], ["cloth", 1, 2, 1], ["stew", 1, 2, 1, 1]] },
+  fridge: { items: [["soda", 1, 2, 4], ["water", 1, 2, 4], ["apple", 1, 3, 3], ["jam", 1, 1, 2], ["stew", 1, 1, 2], ["meat", 1, 1, 1]] },
+  table: { items: [["can", 1, 1, 3], ["water", 1, 1, 3], ["crackers", 1, 3, 3], ["apple", 1, 2, 2], ["soda", 1, 1, 2]] },
+  clothes: { items: [["cloth", 1, 3, 7], ["rope", 1, 1, 2], ["hide", 1, 1, 1], ["cap", 1, 1, 0.8], ["jeans", 1, 1, 0.7], ["boots", 1, 1, 0.6], ["pads", 1, 1, 0.4, 1], ["berets", 1, 1, 0.4, 1]] },
+  drawer: { items: [["tape", 1, 1, 3], ["nails", 2, 4, 3], ["bandage", 1, 1, 3], ["cloth", 1, 1, 2], ["bolts", 1, 2, 2], ["ammo", 2, 4, 1], ["choco", 1, 1, 1], ["battery", 1, 1, 0.25]] },
+  desk: { items: [["tape", 1, 2, 4], ["nails", 1, 4, 2], ["bandage", 1, 1, 2], ["ammo", 2, 5, 1.4], ["choco", 1, 2, 2], ["chip", 1, 1, 0.3, 1], ["battery", 1, 1, 0.5]] },
+  toolbox: { items: TOOLS },
+  car: { items: [["water", 1, 2, 3], ["can", 1, 1, 2], ["tape", 1, 1, 3], ["cloth", 1, 2, 3], ["bandage", 1, 1, 2], ["rope", 1, 1, 2], ["plastic", 1, 2, 2], ["wheel", 1, 1, 1], ["battery", 1, 1, 0.5], ["crowbar", 1, 1, 0.5], ["ammo", 2, 5, 0.7]] },
+  wreck: { items: [["iron", 2, 4, 5], ["plastic", 1, 2, 3], ["bolts", 1, 3, 3], ["ingot", 1, 2, 2], ["copper", 1, 3, 2]] },
+  suitcase: { items: [["cloth", 1, 3, 5], ["choco", 1, 2, 2], ["bandage", 1, 1, 2], ["water", 1, 1, 2], ["cap", 1, 1, 0.7], ["jeans", 1, 1, 0.7], ["boots", 1, 1, 0.5], ["tape", 1, 1, 1]] },
+  trash: { items: [["cloth", 1, 1, 4], ["plastic", 1, 2, 4], ["nails", 1, 3, 2], ["can", 1, 1, 1.5], ["rope", 1, 1, 1]] },
+  box: { items: [["can", 1, 2, 3], ["cloth", 1, 2, 3], ["nails", 2, 5, 3], ["tape", 1, 2, 2], ["plastic", 1, 3, 2], ["bandage", 1, 1, 1.5], ["crackers", 1, 4, 2]] },
+  crate: { items: [["nails", 2, 5, 4], ["bolts", 1, 3, 3], ["can", 1, 2, 2], ["powder", 1, 3, 1.5], ["plastic", 1, 3, 2], ["rope", 1, 2, 2], ["stew", 1, 2, 1, 1]] },
+  sack: { items: [["apple", 2, 5, 3], ["corn", 2, 5, 4], ["cloth", 1, 1, 2]] },
+  locker: { items: [["cloth", 1, 2, 4], ["bandage", 1, 2, 3], ["tape", 1, 1, 3], ["choco", 1, 1, 2], ["boots", 1, 1, 0.8], ["ammo", 2, 6, 1.4], ["pads", 1, 1, 0.5, 1]] },
+  police: { items: [["ammo", 3, 8, 5], ["shell", 2, 4, 2], ["bandage", 1, 2, 3], ["kevlar", 1, 1, 1.6], ["berets", 1, 1, 0.8], ["helmet", 1, 1, 0.7], ["pads", 1, 1, 0.6], ["tape", 1, 1, 2]] },
+  safe: { items: [["rounds", 15, 40, 4], ["ammo", 10, 25, 4], ["chip", 1, 2, 2], ["kit", 1, 1, 2], ["steel", 2, 4, 3], ["kevlar", 1, 3, 2], ["receiver", 1, 1, 1.5], ["tube", 1, 1, 1.5], ["motor", 1, 1, 1], ["pistol", 1, 1, 0.8]] },
+  lab: { items: [["med", 1, 1, 3], ["bandage", 1, 2, 3], ["plastic", 1, 2, 3], ["sulfur", 1, 3, 2], ["battery", 1, 1, 0.7], ["chip", 1, 1, 0.4, 1], ["kit", 1, 1, 0.5, 1]] },
+  aid: { shelf: true, full: 0.45, items: [["water", 2, 5, 4], ["crackers", 3, 8, 4], ["stew", 1, 3, 3], ["bandage", 1, 3, 4], ["med", 1, 1, 2], ["kit", 1, 1, 0.5]] },
+  army: { shelf: true, full: 0.5, items: [["rounds", 10, 25, 3], ["ammo", 5, 12, 4], ["stew", 1, 3, 4], ["water", 2, 4, 3], ["kit", 1, 1, 1], ["kevlar", 1, 2, 2], ["powder", 2, 5, 2], ["helmet", 1, 1, 0.7]] },
+  apples: { shelf: true, full: 0.9, items: [["apple", 3, 7, 1]] },
+  honey: { items: [["honey", 1, 2, 1]] },
+  tires: { items: [["wheel", 1, 1, 1]] },
+};
+const EMPTY = [0.36, 0.12, 0], FULL = [0.07, 0.38, 1];
+// Fills a box with `room` cells. The same seed always gives the same things.
+export function roll(name, tier, seed, room, sure = {}) {
+  const pool = POOLS[name], r = random(seed), list = Object.entries(sure).map(([k, n]) => ({ k, n })), fits = pool.items.filter((v) => tier >= (v[4] || 0)), total = fits.reduce((a, v) => a + v[3], 0);
+  const pick = () => { let v = r() * total; return fits.find((q) => (v -= q[3]) < 0) || fits[0]; };
+  let want;
+  if (pool.shelf) want = Math.round(room * (tier ? FULL[tier] : pool.full ?? FULL[0]) * (tier === 2 ? 1 : 0.7 + r() * 0.6) + (tier || pool.full ? 0 : r() * 0.6));
+  else want = r() < EMPTY[tier] ? 0 : [1 + (r() < 0.35 ? 1 : 0), 2 + Math.floor(r() * 2), Math.ceil(room * 0.8)][tier];
+  for (let i = 0; i < want && list.length < room; i++) {
+    const [k, a, b] = pick(), it = ITEMS[k], max = it.max || 1;
+    // Behind a grille the stacks are full, behind boards they are fair.
+    const n = max === 1 ? 1 : Math.min(max, tier === 2 ? Math.ceil(max * (0.6 + r() * 0.4)) : Math.round((a + Math.floor(r() * (b - a + 1))) * (tier ? 1.6 : 1)));
+    list.push({ k, n: Math.max(1, n) });
+  }
+  for (const o of list) if (ITEMS[o.k].wear) o.w = Math.ceil(ITEMS[o.k].wear * (tier ? 0.6 + r() * 0.4 : 0.35 + r() * 0.3));
+  return list;
+}
+// Seconds of play until a place fills up again, by lock.
+export const AGAIN = [1800, 2700, 5400];
