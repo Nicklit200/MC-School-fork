@@ -367,7 +367,7 @@ export function createPanel(g) {
       }
     } else if (cmd === "takeall") { const all = tracked(() => pour(store.list, store.list.length, s.bag, slotCount(s))); play("pick"); if (all && store.loot) return close(); if (!all) g.say("Ваш инвентарь полон"); }
     else if (cmd === "putall") { if (!tracked(() => pour(s.bag, slotCount(s), store.list, store.list.length, (o) => (store.only ? !store.only.includes(ITEMS[o.k].slot) : ITEMS[o.k].slot === "weapon" || ITEMS[o.k].slot === "gun" || ["ammo", "shell", "rounds", "arrow"].includes(o.k))))) g.say("Ящик полон"); play("drop"); }
-    else if (cmd === "dress") { if (tracked(() => dress(s))) { play("equip"); g.say("Надето лучшее из шкафа"); } else g.say("На вас уже лучшее"); }
+    else if (cmd === "dress") { if (tracked(() => dress(s))) { play("equip"); g.say("Надето лучшее из того, что есть"); } else g.say("На вас уже лучшее"); }
     else if (cmd === "recipe") recipe = a;
     else if (cmd === "raise") { if (g.improve(built(s, tab), raise)) { play("level"); g.say(BUILDS[tab].name + ": уровень " + levelOf(s, tab)); } }
     else if (cmd === "book") book = !book;

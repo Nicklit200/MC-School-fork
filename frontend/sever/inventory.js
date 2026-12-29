@@ -139,14 +139,14 @@ export function equip(s, list, i) {
   list[i] = old || null;
   return true;
 }
-// Puts on the best of what hangs in the wardrobe. What he wore before takes its place there.
+// Puts on the best of what hangs in the wardrobe or lies in the backpack. What he wore before takes its place there.
 export function dress(s) {
   const def = (o) => ITEMS[o?.k]?.def || 0;
   let n = 0;
   for (const slot of ["head", "body", "legs", "feet"]) {
-    let best = -1;
-    s.closet.forEach((o, i) => { if (o && ITEMS[o.k].slot === slot && def(o) > def(best < 0 ? s.gear[slot] : s.closet[best])) best = i; });
-    if (best >= 0 && equip(s, s.closet, best)) n++;
+    let from = null, best = -1;
+    for (const list of [s.closet, s.bag]) list.forEach((o, i) => { if (o && ITEMS[o.k].slot === slot && def(o) > def(from ? from[best] : s.gear[slot])) { from = list; best = i; } });
+    if (from && equip(s, from, best)) n++;
   }
   return n;
 }

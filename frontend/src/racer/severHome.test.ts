@@ -59,6 +59,9 @@ describe('Sever house', () => {
     expect(inv.dress(s)).toBe(2)
     expect([s.gear.head.k, s.gear.body.k, s.closet.filter(Boolean).map((o: any) => o.k).sort()]).toEqual(['helmet', 'vest', ['cap', 'jacket']])
     expect(inv.dress(s)).toBe(0)
+    // A better piece in the backpack counts as well, what he wore goes there.
+    s.bag[4] = inv.make('armor')
+    expect([inv.dress(s), s.gear.body.k, s.bag[4].k]).toEqual([1, 'armor', 'vest'])
     // A game from before the wardrobe gets one.
     const { closet: _, buff: __, ...old } = s
     const now = inv.restore(JSON.stringify(old), null)

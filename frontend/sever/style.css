@@ -407,6 +407,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
   .window footer button, .stack button, .sex button, .sign button, .gold { height: 40px; }
   .window footer .square { width: 46px; }
   .window .note { min-height: 0; }
+  .window h2 { font-size: 1.25em; white-space: nowrap; }
 }
 /* A phone with the bars of the browser: only what he has to know stays. */
 @media (max-height: 350px) {

@@ -157,6 +157,9 @@ function changed(force) {
   if (force || now !== outfit) { outfit = now; dressHero(); }
   if (swing <= 0) hold(inHand());
   s.hp = Math.min(s.hp, maxHp(s));
+  // The wardrobe shows what hangs in it, also after a recipe took something out.
+  const rail = world?.objects.find((o) => o.fill), hung = s.closet.filter(Boolean).map((v) => v.k);
+  if (rail && String(rail.fill) !== String(hung)) { rail.fill = hung; world.restyle(rail); }
   hudAt = 0;
   quests();
   save();
@@ -424,6 +427,8 @@ function travel(i) {
   const { road, back, stop, wait } = journey(i);
   if (wait) return say("Сначала отведите домой: " + wait);
   if (i && i !== s.zone && lockOf(s, i)) return say("Сначала очистите дорогу " + ZONES[lockOf(s, i).to].to.toLowerCase());
+  // A new outing begins at his own door, also after a run that went wrong.
+  if (!s.zone) s.risen = false;
   if (road) return void runRoad(stop, road, { back });
   const veil = $("fade"), text = (t) => (veil.firstElementChild.textContent = t);
   away = paused = true;
@@ -1104,7 +1109,6 @@ function openStore(o) {
     return;
   }
   panel.open("store", { name: o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", only: o.store === "closet" ? WEARS : null, onClose: () => {
-    if (o.fill) { o.fill = s.closet.filter(Boolean).map((v) => v.k); world.restyle(o); }
     if ((o.loot || o.t === "corpse") && !list.some(Boolean)) finish(o);
     if (key) event(key);
     // The pistol behind the field is given once, here or at the farm.
