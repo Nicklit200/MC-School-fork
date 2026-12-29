@@ -28,6 +28,13 @@ describe('TeacherShell board look', () => {
     localStorage.removeItem('mindcrafti.teacherTheme');
   });
 
+  it('gives another teacher with the full version the same cabinet without games', () => {
+    const el = shell(BOARD_PREVIEW_OWNER_IDS[1]);
+    expect(el.dataset.look).toBe('board');
+    expect(el.querySelector('a[href="/teacher/games"]')).toBeNull();
+    expect([...el.querySelectorAll('.teacher-mobile-nav a')].map(a => a.getAttribute('href'))).toEqual(['/students', '/teacher/lessons', '/teacher/settings']);
+  });
+
   it('leaves every other teacher on the released cabinet', () => {
     const el = shell('another-teacher');
     expect(el.dataset.look).toBeUndefined();
