@@ -14,6 +14,10 @@ import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 import * as pit from "./campfire.js";
 import { createSpit } from "./flames.js";
 import { touched } from "./finger.js";
+import { ROLL, covered, pairs, somersault, upright } from "./roll.js";
+import { rollCost, tire, weak } from "./inventory.js";
+import { createPuffs } from "./puffs.js";
+import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten } from "./blows.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
 const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
@@ -217,7 +221,8 @@ for (let i = 0; i < 12; i++) {
   flames.push(f);
   scene.add(f);
 }
-const spit = createSpit(YAW);
+const spit = createSpit(YAW), puffs = createPuffs(scene, sprite([[0, "#ffffffc0"], [0.45, "#ffffff70"], [1, "#ffffff00"]]));
+const signs = createSigns(scene);
 let blaze = 0;
 // Ground marks: ring around the target, facing arrow, enemy ring.
 const flat = (geo, color, opacity) => {
@@ -310,6 +315,7 @@ function load(arrive) {
   corpses = [];
   job = way = swingAt = null;
   swing = 0;
+  getUp();
   world = createWorld(scene, s, arrive);
   tide = hunt = null;
   tideAt = 0;
@@ -1331,7 +1337,7 @@ stick.onpointermove = drag;
 stick.onlostpointercapture = () => { finger = null; joy = { x: 0, z: 0 }; nub.style.transform = ""; };
 function press(id, down, up) {
   const b = $(id);
-  b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); b.classList.add("down"); down(); };
+  b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); b.classList.add("down"); down(e); };
   b.onlostpointercapture = () => { b.classList.remove("down"); up?.(); };
 }
 function setAuto(on) {
@@ -1348,7 +1354,7 @@ function setSneak(on) {
 }
 press("hit", () => { hitting = true; attack(); }, () => (hitting = false));
 press("use", () => { using = true; use(); }, () => (using = false));
-press("sneak", () => { setSneak(!sneaking); play("click"); });
+press("sneak", (e) => duck(e.timeStamp));
 press("auto", () => { setAuto(!auto); play("click"); });
 press("quick", heal);
 press("fire", () => { firing = true; fire(); }, () => (firing = false));
@@ -1396,7 +1402,7 @@ window.addEventListener("keydown", (e) => {
   if (k === "KeyQ") { firing = true; fire(); firing = false; }
   if (k === "KeyB") openBuild();
   if (k === "KeyF") setAuto(!auto);
-  if (k === "KeyX" || k === "ControlLeft") setSneak(!sneaking);
+  if (k === "KeyX" || k === "ControlLeft") duck(e.timeStamp);
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("blur", () => { keys.clear(); hitting = using = false; save(); });
@@ -1495,8 +1501,93 @@ function advanceAuto() {
   if (!best) { setAuto(false); return say(s.bag.slice(0, inv()).every(Boolean) ? "Ваш инвентарь полон" : "Рядом больше нечего собирать"); }
   walkTo(best, best);
 }
+// Where joystick and keys pull, as he sees it on the screen.
+const pull = () => [joy.x + (keys.has("KeyD") || keys.has("ArrowRight")) - (keys.has("KeyA") || keys.has("ArrowLeft")), joy.z + (keys.has("KeyS") || keys.has("ArrowDown")) - (keys.has("KeyW") || keys.has("ArrowUp"))];
+
+// ---------- the roll ----------
+let roll = null, rolledAt = -9, winded = 0, eager = 0;
+const twice = pairs();
+// Two quick taps on this button are for him and not for the browser, which likes to enlarge the page.
+$("sneak").addEventListener("touchend", (e) => e.preventDefault());
+// The first press crouches at once. A second one right after it takes that back, and he rolls.
+function duck(at) {
+  setSneak(!sneaking);
+  if (twice(at) && !placing) dive();
+  else play("click");
+}
+function dive() {
+  // A little too early: he rolls as soon as he has his breath back.
+  if (roll || winded > 0) return void (eager = ROLL.wait);
+  if (paused || placing) return;
+  const lack = weak(s);
+  if (!tire(s)) {
+    play("full");
+    strain("weak");
+    return speak("Сил нет. Надо " + (lack.length > 1 ? "попить и поесть." : lack[0] === "water" ? "попить." : "поесть."));
+  }
+  const [jx, jz] = pull();
+  if (Math.hypot(jx, jz) > 0.05) facing = Math.atan2(jx * COS + jz * SIN, jz * COS - jx * SIN);
+  roll = { t: 0, x: Math.sin(facing), z: Math.cos(facing), dust: 0 };
+  rolledAt = clock;
+  // Until he is up again his hands are as busy as in the middle of a blow, and whatever he worked on has to wait.
+  job = way = swingAt = null;
+  struck = true;
+  swing = swingLen = ROLL.time;
+  note(s, "roll");
+  play("roll");
+  $("sneak").classList.remove("glow");
+  strain("spent");
+  for (const side of [-0.25, 0, 0.25]) dust(-0.1, side);
+  // Whoever was taking aim at him strikes now, at the place where he was.
+  for (const f of foes) if (f.aim > 0 && f.alert && f.prey === s) lunge(f);
+  hudAt = 0;
+}
+// Food and water in the corner show what a roll has taken, or that they do not suffice for one.
+function strain(how) {
+  const box = $("needs");
+  box.className = "";
+  void box.offsetWidth;
+  box.className = how;
+}
+// The numbers are drawn anew whenever they change, so they must not go on blinking.
+$("needs").onanimationend = () => { $("needs").className = ""; };
+const dust = (far, side = 0) => puffs.add(s.x + roll.x * far + roll.z * side, floorY + 0.16, s.z + roll.z * far - roll.x * side, world.hard(s.x, s.z, s.l || 0) ? 0xd8d0c4 : 0xc8b48a, 1.15, 0.6);
+function tumble(dt) {
+  const from = covered(roll.t), far = covered((roll.t += dt)) - from, n = Math.ceil(far / 0.12), { x, z } = roll;
+  going = [x, z];
+  // In short steps, so that he never jumps over a wall.
+  for (let i = 0; i < n; i++) { slide(s, (x * far) / n, (z * far) / n, girth(), "hero"); if (world.place?.step(s)) { tideAt = 0; hunt = null; } }
+  if ((roll.dust -= dt) < 0) { roll.dust = 0.07; dust(-0.3); }
+  hero.move = 0.7;
+  rim();
+  if (roll.t < ROLL.time && !paused) return;
+  getUp();
+  winded = ROLL.rest;
+}
+// Does he get away from this blow by rolling? In the middle of a roll nothing reaches him. If he rolled earlier, after
+// the enemy took aim, he has to be out of its reach by now, or at its side.
+const slipped = (f, d) => (roll && roll.t < ROLL.safe) || (rolledAt >= f.sign && (d >= reach(f.spec) || flank(f, s)));
+// The blow begins: from here on it stands still and strikes at what it looks at.
+function lunge(f) {
+  Object.assign(f, { act: Math.max(0.01, stage(f)), done: false, at: null, wait: f.spec.delay + leadOf(f) - f.aim, sign: clock - f.aim, dir: Math.atan2(f.prey.x - f.x, f.prey.z - f.z), aim: 0 });
+}
+// The first heavy blow of his life: before it comes he hears how to get away from it. Then he may try at once, and the
+// button glows until he has.
+function lesson(f) {
+  if (s.count["once:roll"] || roll || !heavy(f) || weak(s).length) return false;
+  s.count["once:roll"] = 1;
+  f.wait = leadOf(f) + 1;
+  const { water, food } = rollCost(s), mouse = window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
+  panel.open("dialog", { title: "Сейчас ударит!", text: f.spec.name + " замахивается: вокруг него растёт красный круг. Пока он не заполнился, быстро нажмите " + (mouse ? "клавишу X" : glyph("sneak")) + " два раза. Герой перекатится туда, куда " + (mouse ? "вы его ведёте" : "тянет джойстик") + ", и удар пройдёт мимо. Один кувырок стоит " + water + " воды и " + food + " еды.", actions: [["Понятно", () => { $("sneak").classList.add("glow"); setTimeout(() => $("sneak").classList.remove("glow"), 12000); }]] });
+  return true;
+}
+function getUp() {
+  if (roll) upright(hero);
+  roll = null;
+}
+
 function moveHero(dt) {
-  let jx = joy.x + (keys.has("KeyD") || keys.has("ArrowRight")) - (keys.has("KeyA") || keys.has("ArrowLeft")), jz = joy.z + (keys.has("KeyS") || keys.has("ArrowDown")) - (keys.has("KeyW") || keys.has("ArrowUp"));
+  const [jx, jz] = pull();
   const l = Math.hypot(jx, jz);
   let dx = 0, dz = 0, pace = 1;
   if (l > 0.05) {
@@ -1544,6 +1635,10 @@ function moveHero(dt) {
     if (stepAt < 0) { stepAt = 1.33; play("step", sneaking ? 0.3 : 0.9, world.hard(s.x, s.z, s.l || 0)); }
   }
   hero.move = (hero.move || 0) + ((moving ? Math.min(1, speed / 4) : 0) - (hero.move || 0)) * Math.min(1, dt * 12);
+  rim();
+}
+// The border of a place: behind it begins the map.
+function rim() {
   const limit = world.edge + 1.2;
   s.x = Math.max(-limit, Math.min(limit, s.x));
   s.z = Math.max(-limit, Math.min(limit, s.z));
@@ -1635,9 +1730,10 @@ function moveFoe(f, dt) {
   }
   if (Math.random() < dt * (place ? 0.03 : 0.07) && !spec.timid) play(spec.animal ? "wolf" : "groan", Math.max(0, 1 - d / 15) * 0.8);
   let go = null, speed = spec.speed;
-  if (f.stun > 0) f.stun -= dt;
+  if (f.stun > 0) { f.stun -= dt; f.aim = 0; }
   else if (f.act > 0) {
-    f.act += dt / (f.kind === "runner" || spec.quick || spec.animal ? 0.6 : 0.95);
+    f.act += dt * tempo(f);
+    if (!f.done && f.act > 0.5 && !f.at && prey === s && slipped(f, d)) { f.done = true; play("swing"); float(s, "Мимо", "dodge"); note(s, "dodge"); }
     if (!f.done && f.act > 0.5) {
       f.done = true;
       if (f.at) { if (s.built.includes(f.at)) { hitWall(f.at, spec.hit); if (rank(s, "build") >= 10) { f.hp -= 6; f.flash = 0.16; float(f, "6", "hit"); if (f.hp <= 0) return kill(f); } } }
@@ -1654,8 +1750,14 @@ function moveFoe(f, dt) {
     if (d > 12) go = null;
   } else if (f.alert) {
     combat = Math.max(combat, d < 11 ? 1.5 : 0);
-    const near = d < 1.12 * spec.size + 0.2, cut = near && !!world.between(f, prey);
-    if (near && !cut && f.wait <= 0) { f.act = 0.01; f.done = false; f.at = null; f.wait = spec.delay; f.dir = Math.atan2(prey.x - f.x, prey.z - f.z); play(spec.animal ? "wolf" : "attack", 0.7); }
+    const lead = leadOf(f), near = d < 1.12 * spec.size + 0.2, close = d < 1.12 * spec.size + 0.2 + spec.speed * lead, cut = close && !!world.between(f, prey);
+    // The first sign of a blow: it takes aim on its last steps. The heavy ones growl already now.
+    if (close && !cut && f.wait <= lead) {
+      if (!f.aim) { if (prey === s && lesson(f)) return; if (heavy(f)) play("attack", 0.7); }
+      f.aim = Math.min(lead, (f.aim || 0) + dt);
+      f.prey = prey;
+    } else f.aim = Math.max(0, (f.aim || 0) - dt * 3);
+    if (near && !cut && f.wait <= 0 && f.aim >= lead) { lunge(f); if (!heavy(f)) play(spec.animal ? "wolf" : "attack", 0.7); }
     else if (place && (cut || d > 0.95 * spec.size)) {
       if ((f.think -= dt) < 0) { f.think = 0.25 + Math.random() * 0.2; f.clear = d < 10 && straight(f, prey, rad); f.next = f.clear ? null : stalk(f); }
       else if (f.next && Math.hypot(f.next.x - f.x, f.next.z - f.z) < 0.3) f.next = stalk(f);
@@ -1715,6 +1817,7 @@ function moveFoe(f, dt) {
   }
   f.move = (f.move || 0) + ((go ? Math.min(1, 0.35 + speed / 4) : 0) - (f.move || 0)) * Math.min(1, dt * 9);
   pose(f.rig, { phase: f.phase, move: f.move, idle: f.idle, act: f.act, undead: true });
+  threaten(f.rig, stage(f));
   f.g.position.set(f.x, foot(f), f.z);
   f.g.rotation.set(f.flash > 0 ? -f.flash * 1.1 : 0, f.dir, 0, "YXZ");
 }
@@ -1891,7 +1994,7 @@ function hud() {
   if (clock - doneAt < 3) html += '<span class="ok">' + glyph("check") + "Задание выполнено</span>";
   if (aim.clear && !s.wave) html += '<span class="hint">' + "Сначала очистить дорогу " + ZONES[aim.clear.to].to.toLowerCase() + ": осталось " + left(s, aim.clear).reduce((a, b) => a + b, 0) + "</span>";
   if (aim.empty && !s.wave) html += '<span class="hint">Здесь больше никого. Они вернутся к следующей вылазке</span>';
-  if (aim.tip && !s.wave) html += '<span class="hint">' + aim.tip + "</span>";
+  if (aim.tip && !s.wave) html += '<span class="hint tip">' + aim.tip + "</span>";
   if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? "Перейдите зелёную границу: " : "Домой через зелёную границу: ") + ZONES[aim.zone].name + "</span>";
   if (s.wave) html += '<span class="hint">Волна ' + s.wave + " из 3, врагов: " + (foes.filter(isWave).length + reserve.length) + "</span>";
   set($("quest"), html);
@@ -1995,6 +2098,7 @@ function update(dt) {
   cd -= dt;
   combat -= dt;
   hurt -= dt;
+  winded -= dt;
   shake = Math.max(0, shake - dt);
   if (auto) advanceAuto();
   if (paused) return;
@@ -2012,7 +2116,8 @@ function update(dt) {
     if (!struck && swing < swingLen * 0.52) { struck = true; if (swingAt?.node) chop(swingAt); else strike(); }
     if (swing <= 0 && !(job && job.o.node?.tool)) hold(inHand());
   } else if (!job) hold(inHand());
-  moveHero(dt);
+  if ((eager -= dt) > 0 && !roll && winded <= 0) { eager = 0; dive(); }
+  if (roll) tumble(dt); else moveHero(dt);
   if (paused) return;
   // Needs. A fed and watered hero heals slowly outside of a fight.
   const slow = (1 + bonus(s, "live")) * (buffed(s, "full") ? 2 : 1);
@@ -2042,6 +2147,7 @@ function update(dt) {
   if (job?.rest) { const { x, z, rot } = job.o, c = Math.cos(rot), n = Math.sin(rot); hero.g.position.set(x - 0.36 * c + 0.1 * n, floorY - 0.02, z + 0.1 * c + 0.36 * n); hero.g.rotation.y = rot; }
   for (const f of [...foes]) { moveFoe(f, dt); if (paused) return; }
   if (mate) moveMate(dt);
+  if (roll) somersault(hero, roll.t, facing);
   setDanger(combat > 0 && foes.some((f) => f.alert && !f.spec.timid));
   if (clock > hudAt) { hudAt = clock + 0.12; hud(); }
 }
@@ -2080,11 +2186,12 @@ function animate(dt) {
   // Wide shelves are marked where the hero would reach in.
   if (ring.visible && (near.find || near.door)) { ring.position.set(Math.max(near.x - near.hw, Math.min(near.x + near.hw, s.x)), 0.09 + foot(near), Math.max(near.z - near.hd, Math.min(near.z + near.hd, s.z))); ring.scale.setScalar(0.5 + Math.sin(clock * 4) * 0.03); }
   else if (ring.visible) { ring.position.set(near.x, 0.09 + (big ? foot(near) : 0), near.z); ring.scale.setScalar(Math.max(0.55, (near.hw ? Math.max(near.hw, near.hd) : near.r * (near.size || 1)) + 0.25) + Math.sin(clock * 4) * 0.03); }
+  signs.show(foes, foot);
   const f = closestFoe(6.5);
   foeRing.visible = !!f && (f.alert || dist(f) < 4);
   if (foeRing.visible) { foeRing.position.set(f.x, 0.1 + (big ? foot(f) : 0), f.z); foeRing.rotation.z = clock * 1.4; foeRing.scale.setScalar(0.62 * f.spec.size); }
   arrow.visible = !placing;
-  arrow.position.set(s.x + Math.sin(facing) * 0.85, 0.12 + hero.g.position.y, s.z + Math.cos(facing) * 0.85);
+  arrow.position.set(s.x + Math.sin(facing) * 0.85, 0.12 + floorY, s.z + Math.cos(facing) * 0.85);
   arrow.rotation.set(-Math.PI / 2, 0, facing + Math.PI);
   const fire = world.objects.find((o) => o.t === "fire");
   fireLight.intensity = fire ? 26 + Math.sin(clock * 13) * 4 + Math.sin(clock * 7.3) * 4 : dark * 24;
@@ -2160,6 +2267,7 @@ function animate(dt) {
     if (c.age > 1000) { c.sink = (c.sink || 0) + dt; c.g.position.y -= Math.max(0, c.sink - 3) * 0.3; if (c.sink > 5) { removeCorpse(c); corpses.splice(i, 1); } }
   }
   moveBits(dt);
+  puffs.move(dt);
   for (let i = live.length - 1; i >= 0; i--) {
     const l = live[i];
     l.t += dt;
@@ -2198,7 +2306,7 @@ function loop(now) {
     return;
   }
   // The machines work on while he builds.
-  if (placing) { clock += dt; worked(heat(s, dt)); }
+  if (placing) { clock += dt; worked(heat(s, dt)); roasted(pit.tend(s.fire, dt)); }
   else if (!paused) update(dt);
   if (panel.mode) return;
   animate(dt);

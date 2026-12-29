@@ -213,7 +213,7 @@ describe('Sever build mode', () => {
   it('keeps a turn that was made in the hand, and takes back a slip before two fingers', () => {
     B.open(); frames()
     const chair = of('chair'), from = chair.rot
-    tap(chair.x, chair.z)
+    B.choose(chair); B.redraw()
     press('move'); B.aim(-6, 12)
     for (let i = 0; i < 3 && B.hand; i++) { press('put'); frames(20) }
     const now = chair.rot

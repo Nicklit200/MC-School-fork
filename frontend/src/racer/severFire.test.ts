@@ -94,6 +94,7 @@ describe('Sever campfire', () => {
     expect(words([['meat', 2]])).toMatch(/Положите сырое мясо и бревно/)
     expect(words([['meat', 2]], true)).toMatch(/Не хватает дров/)
     expect(words([['meat', 2], ['oaklog', 1]], true)).toMatch(/Жарится само/)
+    expect(words([['meat', 5], ['oaklog', 1]], true)).toMatch(/дров хватит не на всё мясо/)
     expect(words([['meat', 2], ['oaklog', 1]], true, 30)).toMatch(/Заберите мясо/)
     const all = [words([]), words([['meat', 2]]), words([['meat', 2]], true), words([['meat', 2], ['log', 1]], true), words([['meat', 1], ['log', 1]], true, 30), fire.refusal('log'), fire.refusal('meat'), fire.refusal('stone')]
     for (const t of all) expect(t).not.toMatch(/[–—]/)

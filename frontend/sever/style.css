@@ -26,6 +26,12 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #needs span { display: flex; align-items: center; gap: 0.25em; }
 #needs svg { width: 1.05em; height: 1.05em; }
 #needs .bad { color: #ff7a5e; }
+/* A roll has taken some of both, or there is too little left for one. */
+#needs.spent span { animation: spent 0.55s ease-out; }
+#needs.weak span { animation: weak 0.34s ease-in-out 3; }
+@keyframes spent { 0%, 45% { color: #ffc04a; transform: scale(1.3); } 100% { transform: none; } }
+@keyframes weak { 0%, 100% { transform: none; } 50% { color: #ff4a30; transform: scale(1.3); } }
+#needs span { transform-origin: 0 50%; }
 #foe { left: 50%; transform: translateX(-50%); }
 #foe b { background: #8a2f22c0; }
 #foe .line i { background: #ea5138; }
@@ -38,6 +44,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #quest .ok { color: #46dd48; }
 #quest .ok svg { width: 0.95em; height: 0.95em; transform: translateY(0.12em); }
 #quest .hint { color: #aee9a4; }
+/* Under the task there is room for one more line on a low screen, not for two. */
+@media (max-height: 380px) { #quest .tip:has(+ .hint) { display: none; } }
 
 #map { position: absolute; top: calc(var(--top) * 0.8); right: calc(var(--side) + var(--u) * 3.6); border-radius: 50%; }
 #radar { width: calc(var(--u) * 13.2); height: calc(var(--u) * 13.2); }
@@ -271,6 +279,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .stack { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 0.8); }
 .dialog { text-align: center; }
 .dialog .stack { grid-template-columns: 1fr; width: 70%; align-self: center; }
+.dialog p svg { display: inline-block; width: 1.7em; height: 1.7em; vertical-align: -0.5em; color: var(--teal); }
 .slide { display: grid; grid-template-columns: 1fr 1.6fr; align-items: center; }
 .slide input { width: 100%; accent-color: var(--teal); height: 30px; touch-action: pan-x; }
 .help { width: calc(var(--u) * 78); }
@@ -548,6 +557,34 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .fields .ok b { color: #62d86c; }
 #run .fields svg { width: 1em; height: 1em; }
 @media (prefers-reduced-motion: reduce) { #run .grip { animation: none; } }
+/* The campfire: what roasting is good for, meat over the flames, finished pieces on the right. */
+.worth { list-style: none; margin: 0 0 calc(var(--u) * 0.6); padding: 0.15em 0; background: #0c151380; }
+.worth li { display: flex; align-items: center; gap: 0.5em; padding: 0 0.6em; font-size: 0.92em; line-height: 1.5; color: #c8d2cb; }
+.worth .art { flex: none; width: 1.7em; height: 1.5em; }
+.worth b { font-weight: 500; color: #8fe6a0; white-space: nowrap; }
+.worth li:nth-child(2) b { color: #ff8b6e; }
+.hearth .flow { gap: calc(var(--u) * 1); justify-content: space-evenly; }
+.hearth .outs .cell { width: calc(var(--u) * 8.4); }
+.hearth .outs .more .cell { width: calc(var(--u) * 4.6); }
+#overlay:has(.hearth) footer button { height: max(calc(var(--u) * 3.7), 44px); }
+.roaster { display: flex; flex-direction: column; align-items: center; width: calc(var(--u) * 10); }
+.turn { position: relative; width: calc(var(--u) * 8.4); height: calc(var(--u) * 5.8); opacity: 0.2; }
+.turn::before { content: ""; position: absolute; left: -11%; right: -11%; top: 48%; height: 3px; border-radius: 2px; background: #b98a5c; }
+.turn .art { position: absolute; inset: 0; }
+.turn .art + .art { opacity: var(--p); }
+.blaze { display: flex; justify-content: center; margin: 0 0 0.5em; color: #ff9838; }
+.blaze svg { width: calc(var(--u) * 3.2); height: calc(var(--u) * 3.8); margin: 0 -0.2em; opacity: 0.3; transform: scaleY(0.55); transform-origin: 50% 100%; }
+.blaze svg:nth-child(2) { color: #ffc04a; }
+.roaster.on .turn { opacity: 1; animation: turning 2.6s ease-in-out infinite; }
+.roaster.on .blaze svg { opacity: 1; animation: lick 0.42s ease-in-out infinite alternate; }
+.roaster.on .blaze svg:nth-child(2) { animation-duration: 0.33s; }
+.roaster.on .blaze svg:nth-child(3) { animation-duration: 0.5s; }
+.roaster .bar { width: calc(var(--u) * 8.4); }
+@keyframes turning { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.7); } }
+@keyframes lick { from { transform: scaleY(0.8); } to { transform: scaleY(1.2); } }
+@media (prefers-reduced-motion: reduce) { .roaster.on .turn, .roaster.on .blaze svg { animation: none; transform: none; } }
+/* A blow he has rolled away from. */
+#floats .dodge { background: none; font-size: 1.5em; font-weight: 600; color: #9ff0e2; text-shadow: 0 1px 3px #000; }
 /* The road on the map. */
 .trail { color: #ffcf8a; }
 .trail b { margin-right: 0.45em; font-weight: 500; font-size: 1.15em; color: var(--ink); }
