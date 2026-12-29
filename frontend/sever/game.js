@@ -1606,7 +1606,7 @@ function lesson(f) {
   s.count["once:roll"] = 1;
   f.wait = leadOf(f) + 0.6;
   const { water, food } = rollCost(s), mouse = window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
-  panel.open("dialog", { title: "Сейчас ударит!", text: f.spec.name + " замахивается: вокруг него растёт красный круг. Пока он не заполнился, быстро нажмите " + (mouse ? "клавишу X" : glyph("sneak")) + " два раза. Герой перекатится туда, куда " + (mouse ? "вы его ведёте" : "тянет джойстик") + ", и удар пройдёт мимо. Один кувырок стоит " + water + " воды и " + food + " еды.", actions: [["Понятно", () => { $("sneak").classList.add("glow"); setTimeout(() => $("sneak").classList.remove("glow"), 12000); }]] });
+  panel.open("dialog", { title: "Сейчас ударит!", text: f.spec.name + " замахивается: вокруг него растёт красный круг. Пока он не заполнился, быстро нажмите " + (mouse ? "клавишу X" : glyph("sneak")) + " два раза. Герой перекатится туда, куда " + (mouse ? "вы его ведёте" : "тянет джойстик") + ", и удар пройдёт мимо. Один перекат стоит " + water + " воды и " + food + " еды.", actions: [["Понятно", () => { $("sneak").classList.add("glow"); setTimeout(() => $("sneak").classList.remove("glow"), 12000); }]] });
   return true;
 }
 function getUp() {
