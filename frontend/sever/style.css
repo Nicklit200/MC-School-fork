@@ -400,6 +400,6 @@ h1, h2, p { margin: 0; font-weight: 500; }
 @media (max-width: 1000px) { .recipes header h2 { font-size: 1.3em; } }
 /* The smallest phones. */
 @media (max-width: 800px) {
-  .node span { font-size: 0.78em; overflow-wrap: anywhere; }
+  .node span { font-size: 0.7em; overflow-wrap: anywhere; }
   .view-map .plan { padding-top: 0; gap: calc(var(--u) * 0.6); }
 }

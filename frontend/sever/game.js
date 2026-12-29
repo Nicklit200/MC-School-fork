@@ -1297,6 +1297,9 @@ function onFlight() {
   if (!q) return null;
   const { origin: o, direction: d } = ray.ray, along = (x, z) => (x - q.x0) * q.dx + (z - q.z0) * q.dz, mine = along(s.x, s.z);
   const at = (y) => { const t = (y - o.y) / d.y; return { x: o.x + d.x * t, z: o.z + d.z * t }; }, end = (e) => world.ends(q, e)[0], top = at(q.y1);
+  // Close to the end he came from, as if its floor were still in the picture: turn back.
+  const far = end(l === q.b ? q.a : q.b), c = at(l === q.b ? q.y0 : q.y1);
+  if (Math.hypot(c.x - far.x, c.z - far.z) < 1.2) return [far];
   if (l === q.b && p.stairAt(top.x, top.z, l) !== q) return null;
   for (let y = q.y1; y > q.y0; y -= 0.05) {
     const c = at(y), u = along(c.x, c.z);
