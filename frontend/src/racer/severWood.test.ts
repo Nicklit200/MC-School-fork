@@ -1,0 +1,66 @@
+import { describe, expect, it, vi } from 'vitest'
+// @ts-ignore: three comes without types
+import { Group } from 'three'
+// @ts-ignore: plain JS game module
+import { createWorld } from '../../sever/world.js'
+// @ts-ignore: plain JS game module
+import { fresh } from '../../sever/inventory.js'
+// @ts-ignore: plain JS game module
+import { BUILDS, FROM, isTree, NODES, RECIPES, ZONES } from '../../sever/data.js'
+
+// There is no picture in these tests: a canvas that accepts everything is enough to build the places.
+vi.hoisted(() => {
+  const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
+  HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
+    get: (t, k: string) => (k === 'getImageData' || k === 'createImageData' ? blank : /Gradient|Pattern/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : k in t ? t[k] : () => undefined),
+    set: (t, k: string, v) => { t[k] = v; return true },
+  })) as never
+})
+
+// Every place is built once, that takes long enough.
+const seen = new Map<number, ReturnType<typeof look>>()
+const trees = (zone: number) => { if (!seen.has(zone)) seen.set(zone, look(zone)); return seen.get(zone)! }
+const look = (zone: number) => {
+  const world = createWorld(new Group(), Object.assign(fresh(), { zone }), true), count: Record<string, number> = {}
+  for (const o of world.objects) if (isTree(o.t)) count[o.t] = (count[o.t] || 0) + 1
+  return { world, count, sorts: Object.keys(count).sort(), all: Object.values(count).reduce((a, b) => a + b, 0) }
+}
+
+describe('Sever trees', () => {
+  it('grow only pines at home, every other wood lies further away', () => {
+    expect(trees(0).sorts).toEqual(['tree'])
+    expect(trees(1).sorts).toEqual(['birch', 'tree'])
+    expect(trees(4).count.oak).toBeGreaterThan(5)
+    expect(trees(5).sorts).toEqual(['maple'])
+    expect(trees(6).count.maple).toBeGreaterThan(2)
+    for (const zone of [0, 1, 2, 3, 5, 6]) expect(trees(zone).count.oak, 'oak in ' + zone).toBeUndefined()
+    for (const zone of [0, 2, 3, 4, 5, 6]) expect(trees(zone).count.birch, 'birch in ' + zone).toBeUndefined()
+    for (const zone of [0, 1, 2, 3, 4]) expect(trees(zone).count.maple, 'maple in ' + zone).toBeUndefined()
+  })
+
+  it('leave room to walk and to see', () => {
+    expect([0, 1, 2, 3, 4, 5, 6].map((zone) => trees(zone).all)).toEqual([12, 30, 5, 4, 10, 13, 10])
+  })
+
+  it('can all be cut, give their own wood and become their own board', () => {
+    for (let zone = 0; zone < 7; zone++) for (const o of trees(zone).world.objects) if (isTree(o.t)) { expect(o.node, o.t + ' in ' + zone).toBe(NODES[o.t]); expect(o.node.tool).toBe('axe') }
+    for (const t of ['birch', 'oak', 'maple']) {
+      const log = NODES[t].gives[0]
+      expect(FROM[log], log).toBeTruthy()
+      expect(RECIPES[t + 'plank'].cost[log]).toBeGreaterThan(0)
+      expect(Object.values({ ...RECIPES, ...BUILDS }).some((r: any) => r.cost?.[t + 'plank']), t + 'plank').toBe(true)
+    }
+  })
+
+  it('are named on the map where they grow', () => {
+    for (let zone = 0; zone < 7; zone++) for (const t of trees(zone).sorts) expect(ZONES[zone].marks, ZONES[zone].name).toContain(t)
+  })
+
+  it('keep the apple trees standing after the apples are picked', () => {
+    const { world } = trees(4), tree = world.objects.find((o: any) => o.t === 'fruit'), before = world.objects.length
+    tree.empty = true
+    world.restyle(tree)
+    expect(world.objects.length).toBe(before)
+    expect(tree.g.parent).toBeTruthy()
+  })
+})

@@ -8,9 +8,11 @@ export const ITEMS = {
   log: { name: "Сосновое бревно", max: 20, note: "Ветки можно поднять с земли. Чтобы свалить сосну, нужен топор." },
   birchlog: { name: "Берёзовое бревно", max: 20, note: "Светлое дерево. На столярном столе становится берёзовой доской." },
   oaklog: { name: "Дубовое бревно", max: 20, note: "Тяжёлое и прочное. На столярном столе становится дубовой доской." },
+  maplelog: { name: "Кленовое бревно", max: 20, note: "Твёрдое дерево из города. На столярном столе становится кленовой доской." },
   plank: { name: "Сосновая доска", max: 20, keep: true, note: "Обычная доска для стройки и верстаков." },
   birchplank: { name: "Берёзовая доска", max: 20, keep: true, note: "Гладкая и лёгкая. Из неё режут рукояти оружия." },
   oakplank: { name: "Дубовая доска", max: 20, keep: true, note: "Самая прочная доска. Для ворот и приклада винтовки." },
+  mapleplank: { name: "Кленовая доска", max: 20, keep: true, note: "Ровная и твёрдая. Из неё собирают большой шкаф." },
   stone: { name: "Известняк", max: 20, note: "Мелкие камни собирают руками. Валуны разбивают киркой." },
   iron: { name: "Железная руда", max: 20, note: "Рыжие жилы в карьере. В печи превращается в слитки." },
   copper: { name: "Медная руда", max: 20, note: "Зелёные жилы в карьере. Из меди делают гильзы и сирену." },
@@ -68,13 +70,13 @@ export const ITEMS = {
   pistol: { name: "Пистолет", slot: "gun", dmg: 30, rate: 0.4, range: 10, mag: 8, load: 1.3, ammo: "ammo", wear: 220, note: "Лёгкий и быстрый. Шум слышат все вокруг." },
   shotgun: { name: "Дробовик", slot: "gun", dmg: 62, rate: 0.95, range: 6.5, mag: 4, load: 2, ammo: "shell", spread: 0.42, wear: 160, note: "Бьёт сразу по нескольким врагам вблизи." },
   rifle: { name: "Винтовка", slot: "gun", dmg: 58, rate: 0.7, range: 13, mag: 10, load: 1.8, ammo: "ammo", pierce: 2, wear: 260, note: "Дальний бой. Пуля пробивает двоих." },
-  crossbow: { name: "Арбалет", slot: "gun", dmg: 55, rate: 0.5, range: 11, mag: 1, load: 1.2, ammo: "arrow", quiet: true, sound: "bow", wear: 140, note: "Стреляет почти бесшумно. По врагу, который вас не видит, бьёт вдвое сильнее." },
+  crossbow: { name: "Арбалет", slot: "gun", dmg: 55, rate: 0.5, range: 11, mag: 1, quiver: 5, load: 1.2, ammo: "arrow", quiet: true, sound: "bow", wear: 140, note: "Стреляет почти бесшумно. По врагу, который вас не видит, бьёт вдвое сильнее." },
   smg: { name: "Автомат", slot: "gun", dmg: 21, rate: 0.13, range: 11, mag: 30, load: 2, ammo: "rounds", auto: true, sound: "burst", wear: 900, note: "Стреляет очередью, пока держите кнопку." },
   minigun: { name: "Миниган", slot: "gun", dmg: 19, rate: 0.07, range: 11, mag: 120, load: 3.6, ammo: "rounds", auto: true, spin: 0.8, slow: 0.4, pierce: 2, sound: "burst", wear: 3000, note: "Раскручивается почти секунду и замедляет вас, зато косит толпу." },
-  axe: { name: "Топор", slot: "weapon", dmg: 16, rate: 0.7, reach: 1.7, wear: 45, note: "Рубит сосны. При добыче герой сам берёт его из рюкзака." },
+  axe: { name: "Топор", slot: "weapon", dmg: 16, rate: 0.7, reach: 1.7, wear: 45, note: "Рубит деревья. При добыче герой сам берёт его из рюкзака." },
   pick: { name: "Кирка", slot: "weapon", dmg: 15, rate: 0.75, reach: 1.7, wear: 45, note: "Разбивает валуны и железные жилы. При добыче герой сам берёт её из рюкзака." },
   // One at a time. It is no weapon: it saves the hero once from a zombie that holds him on the road.
-  knife: { name: "Нож", max: 1, one: true, note: "Спасает один раз, если зомби схватит вас на дороге через туман. После удара ломается, драться им нельзя." },
+  knife: { name: "Нож", slot: "knife", max: 1, one: true, note: "Носят на поясе. Спасает один раз, если зомби схватит вас на дороге через туман. После удара ломается, драться им нельзя." },
   spear: { name: "Копьё", slot: "weapon", dmg: 24, rate: 0.72, reach: 2.5, wear: 50, note: "Достаёт раньше, чем враг успеет ударить." },
   machete: { name: "Мачете", slot: "weapon", dmg: 34, rate: 0.52, reach: 1.8, wear: 80, note: "Лучшее оружие ближнего боя в этих краях." },
   cap: { name: "Шапка", slot: "head", def: 4, note: "Тёплая вязаная шапка." },
@@ -90,7 +92,7 @@ export const ITEMS = {
   bigpack: { name: "Большой рюкзак", slot: "back", cells: 25, note: "Открывает ещё 25 ячеек. Для полных полок." },
 };
 export const SLOTS = {
-  weapon: "Оружие", gun: "Огнестрел", back: "Рюкзак", quick: "Быстрый слот",
+  weapon: "Оружие", gun: "Огнестрел", knife: "Нож", back: "Рюкзак", quick: "Быстрый слот",
   head: "Голова", body: "Тело", legs: "Ноги", feet: "Обувь",
 };
 
@@ -99,6 +101,7 @@ export const NODES = {
   tree: { name: "Сосна", tool: "axe", hits: 4, gives: ["log", 4], xp: 8 },
   birch: { name: "Берёза", tool: "axe", hits: 4, gives: ["birchlog", 4], xp: 9 },
   oak: { name: "Дуб", tool: "axe", hits: 6, gives: ["oaklog", 4], xp: 12 },
+  maple: { name: "Клён", tool: "axe", hits: 7, gives: ["maplelog", 4], xp: 16 },
   rock: { name: "Валун", tool: "pick", hits: 4, gives: ["stone", 4], xp: 8 },
   ore: { name: "Железная жила", tool: "pick", hits: 4, gives: ["iron", 3], xp: 10 },
   copper: { name: "Медная жила", tool: "pick", hits: 4, gives: ["copper", 3], xp: 10 },
@@ -112,7 +115,7 @@ export const NODES = {
   // On the farm.
   maize: { name: "Кукуруза", gives: ["corn", 2], xp: 2 },
   patch: { name: "Тыква", gives: ["gourd", 1], xp: 3 },
-  fruit: { name: "Яблоки", gives: ["apple", 3], xp: 2 },
+  fruit: { name: "Яблоня", gives: ["apple", 4], xp: 3 },
 };
 
 export const RECIPES = {
@@ -141,6 +144,7 @@ export const RECIPES = {
   plank: { cost: { log: 1 }, at: "saw", sec: 5 },
   birchplank: { cost: { birchlog: 1 }, at: "saw", sec: 7 },
   oakplank: { cost: { oaklog: 2 }, at: "saw", sec: 12 },
+  mapleplank: { cost: { maplelog: 2 }, at: "saw", sec: 15 },
   ingot: { cost: { iron: 2, log: 1 }, at: "furnace", sec: 8 },
   copperbar: { cost: { copper: 2, log: 1 }, at: "furnace", sec: 8 },
   steel: { cost: { ingot: 2, coal: 2 }, at: "furnace", sec: 14 },
@@ -172,6 +176,7 @@ export const BUILDS = {
   // Knocked together by hand: listed with the things the hero makes alone.
   smallbox: { name: "Маленький ящик", cost: { log: 4 }, cells: 10, hand: true, note: "10 ячеек для хранения. Делается руками и ставится на базе.", once: false },
   box: { name: "Ящик", cost: { plank: 5, nails: 2 }, note: "Ещё 15 ячеек для хранения.", cells: 15, once: false },
+  wardrobe: { name: "Большой шкаф", cost: { mapleplank: 6, bolts: 4, nails: 4 }, note: "30 ячеек. Сюда поместится всё, что вы унесли из городка.", cells: 30, once: false },
   saw: { name: "Столярный стол", cost: { log: 8, iron: 2, nails: 4 }, note: "Распиливает брёвна на доски. Какое дерево положите, такая доска и выйдет.", once: true, at: "bench" },
   furnace: { name: "Плавильная печь", cost: { stone: 12, iron: 3 }, note: "Плавит руду в слитки, варит сталь и отливает части оружия.", once: true, at: "bench" },
   gunbench: { name: "Оружейный верстак", cost: { ingot: 4, plank: 6, bolts: 4 }, note: "Здесь собирают оружие из частей и снаряжают патроны.", once: true, at: "bench" },
@@ -190,7 +195,7 @@ export const LEVELS = {
 export const FOLK = { gunsmith: { name: "Семён", job: "оружейник", place: "депо" } };
 // Stations that turn what lies inside into something else, one batch at a time.
 export const MACHINES = ["saw", "furnace"];
-export const isTree = (t) => t === "tree" || t === "birch" || t === "oak";
+export const isTree = (t) => t === "tree" || t === "birch" || t === "oak" || t === "maple";
 // Where a thing is made: by hand, at a station, or with the wall button.
 export const madeAt = (k) => (RECIPES[k] ? RECIPES[k].at || "items" : BUILDS[k].hand ? "items" : BUILDS[k].at || "build");
 // One point per level, ten ranks each: even a hundred levels do not fill everything, so choose.
@@ -222,11 +227,11 @@ export const FIXES = {
 };
 // Where raw things come from. Recipes add their own workplace.
 export const FROM = {
-  log: "ветки на земле, сосны топором", birchlog: "берёзы дома и в бору, топор", oaklog: "дубы в бору, топор", stone: "камни на земле, валуны киркой", iron: "рыжие жилы в карьере, кирка", copper: "зелёные жилы в карьере, кирка", coal: "чёрные глыбы в карьере, кирка",
+  log: "ветки на земле, сосны топором", birchlog: "берёзы в Сосновом бору, топор", oaklog: "дубы на Тихой ферме, топор", maplelog: "клёны в городке и у больницы, топор", stone: "камни на земле, валуны киркой", iron: "рыжие жилы в карьере, кирка", copper: "зелёные жилы в карьере, кирка", coal: "чёрные глыбы в карьере, кирка",
   fiber: "сухая трава", hide: "олени и волки в бору", meat: "олени и волки в бору", nails: "ящики, карманы зомби", tape: "ящики в бору, карьере и депо", bolts: "ящики, громилы", powder: "ящики карьера и депо, громилы", lead: "серые глыбы в карьере, кирка", sulfur: "жёлтые глыбы в карьере, кирка", plastic: "ящики депо и карьера",
   jeans: "шкафы и чемоданы", boots: "шкафы и чемоданы", stew: "магазины, склады и подвалы городка", crackers: "магазины и кухни", choco: "магазины, столы, шкафчики", jam: "погреба и кухни", honey: "ульи на ферме", apple: "яблони на ферме", corn: "поле на ферме", gourd: "огород на ферме", soda: "магазины, холодильники", kit: "карантин больницы, сейфы, солдаты",
   kevlar: "полиция, карантин больницы, полицейские и солдаты", motor: "запчасти автосервиса в городке, сарай на ферме", battery: "багажники, гаражи, автосервис", disc: "гаражи, котельная больницы, печь", wheel: "старые шины, багажники, гаражи", helmet: "полиция, солдаты", pads: "шкафы за закрытыми дверями", berets: "полиция, армейские грузовики",
-  chip: "красные ящики в депо", berry: "ягодные кусты", roast: "мясо на костре", can: "ящики, карманы зомби", water: "колодец дома, ящики", spring: "изредка ящики депо", ammo: "изредка ящики депо, награда за Орду",
+  chip: "красные ящики в депо", berry: "ягодные кусты", roast: "мясо на костре", can: "ящики, карманы зомби", water: "колодец дома, ящики", spring: "изредка ящики депо", ammo: "ящики в бору и депо, награда за Орду",
 };
 // Walls, embrasures and gates share these grades.
 export const FORT = ["wall", "loop", "gate"];
@@ -256,17 +261,17 @@ export const FOES = {
 };
 
 export const ZONES = [
-  { name: "Старый дом", to: "До дома", here: "Туман позади", risk: "Дом", info: "Крыша над головой, колодец и костёр", at: [27, 66], marks: ["tree", "birch", "rock", "crate"] },
-  { name: "Сосновый бор", to: "До бора", here: "Вы в Сосновом бору", risk: "Легко", info: "Сосны, берёзы, дубы и олени", at: [46, 33], marks: ["tree", "birch", "oak", "deer", "wolf", "zombie", "crate", "rock"] },
+  { name: "Старый дом", to: "До дома", here: "Туман позади", risk: "Дом", info: "Крыша над головой, колодец и костёр", at: [27, 66], marks: ["tree", "rock", "crate"] },
+  { name: "Сосновый бор", to: "До бора", here: "Вы в Сосновом бору", risk: "Легко", info: "Берёзы, сосны и олени", at: [46, 33], marks: ["birch", "tree", "deer", "wolf", "zombie", "crate", "rock"] },
   { name: "Ржавый карьер", to: "До карьера", here: "Вы в карьере", risk: "Средне", info: "Железо, медь, уголь, свинец, сера и громилы", at: [66, 63], marks: ["ore", "copper", "coal", "lead", "sulfur", "rock", "zombie", "wolf", "crate", "tree"] },
   { name: "Грузовое депо", to: "До депо", here: "Вы в депо", risk: "Опасно", info: "Платы для рации и Смотритель", at: [82, 27], marks: ["crate", "zombie", "friend", "tree"] },
-  { name: "Тихая ферма", to: "До фермы", here: "Вы на ферме", risk: "Средне", info: "Кукуруза, яблоки, мёд, детали и погреб с припасами", at: [21, 24], marks: ["zombie", "wolf", "locked", "stairs", "tree", "birch", "oak", "rock"] },
-  { name: "Пустой городок", to: "До городка", here: "Вы в городке", risk: "Смертельно", info: "Толпы сильных зомби. Без брони не выжить, а лом и пила открывают лучшие места", at: [84, 84], marks: ["zombie", "locked", "stairs", "crate", "tree", "birch"] },
-  { name: "Старая больница", to: "До больницы", here: "Вы у больницы", risk: "Смертельно", info: "Лекарства, броня военных и тот, с кого всё началось", at: [46, 88], marks: ["zombie", "locked", "stairs", "crate", "tree", "rock"] },
+  { name: "Тихая ферма", to: "До фермы", here: "Вы на ферме", risk: "Средне", info: "Дубы, кукуруза, яблоки, мёд, детали и погреб с припасами", at: [21, 24], marks: ["oak", "zombie", "wolf", "locked", "stairs", "tree", "rock"] },
+  { name: "Пустой городок", to: "До городка", here: "Вы в городке", risk: "Смертельно", info: "Толпы сильных зомби. Без брони не выжить, а лом и пила открывают лучшие места", at: [84, 84], marks: ["maple", "zombie", "locked", "stairs", "crate"] },
+  { name: "Старая больница", to: "До больницы", here: "Вы у больницы", risk: "Смертельно", info: "Лекарства, броня военных и тот, с кого всё началось", at: [46, 88], marks: ["maple", "zombie", "locked", "stairs", "crate", "tree", "rock"] },
 ];
 
 export const LOOT = {
-  crate: { nails: [2, 5, 0.8], rope: [1, 3, 0.5], cloth: [1, 3, 0.5], tape: [1, 2, 0.45], bolts: [1, 3, 0.45], can: [1, 2, 0.4], water: [1, 2, 0.4], bandage: [1, 2, 0.35] },
+  crate: { nails: [2, 5, 0.8], rope: [1, 3, 0.5], cloth: [1, 3, 0.5], tape: [1, 2, 0.45], bolts: [1, 3, 0.45], can: [1, 2, 0.4], water: [1, 2, 0.4], bandage: [1, 2, 0.35], ammo: [2, 4, 0.45] },
   // Quarry and depot.
   army: { nails: [2, 5, 0.7], bolts: [2, 4, 0.7], tape: [1, 2, 0.6], powder: [2, 4, 0.85], plastic: [2, 4, 0.65], can: [1, 2, 0.4], water: [1, 2, 0.4], bandage: [1, 2, 0.5], spring: [1, 1, 0.12], ammo: [3, 6, 0.2] },
 };

@@ -186,6 +186,22 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .gears:last-child .cell { border-left: 1px solid #ffffff12; border-right: 2px solid #3fd0bb60; }
 .gears .cell .art { width: 88%; height: 88%; }
 .gears .cell.chosen { border-color: var(--teal); }
+/* Packing for the road: what he holds and wears, beside the backpack. */
+.packing { display: flex; flex-direction: column; gap: calc(var(--u) * 0.5); }
+.packing header { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6em; margin: 0; }
+.packing header small { color: var(--gold); white-space: nowrap; }
+.packing header h1 { font-size: 1.75em; font-weight: 400; line-height: 1.1; }
+.packing h3 { margin: 0; font-size: 0.92em; font-weight: 500; line-height: 1.2; color: var(--dim); }
+.packing .hands { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 1); }
+.packing .hands .cell { width: 100%; aspect-ratio: 1.35; border-bottom: 2px solid var(--teal); }
+.packing .hands .cell .art { width: 78%; height: 88%; }
+.packing .hands p { margin: 0.3em 0 0; min-height: 3.7em; line-height: 1.22; color: #c8d2cb; font-size: 0.92em; }
+.packing .hands p b { display: block; font-weight: 500; color: var(--ink); }
+.packing .hands p em { display: block; font-style: normal; color: #ffb45a; }
+.packing .worn { display: grid; grid-template-columns: repeat(6, 1fr); gap: calc(var(--u) * 0.6); }
+.packing .worn .cell { width: 100%; aspect-ratio: 1; }
+.packing .note { flex: 1; margin: 0; }
+.packing footer { display: flex; gap: calc(var(--u) * 0.8); }
 .figure { flex: 1; min-width: 0; min-height: 0; position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 96%, #0008, transparent 32%); }
 .figure canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .drag { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 40; }
@@ -429,8 +445,19 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .arrow.r { right: calc(6px + var(--sr)); }
 #run .kit { position: absolute; left: 50%; bottom: calc(14px + var(--sb)); transform: translateX(-50%); display: flex; gap: 1.1em; align-items: center; font-size: 1.35em; }
 #run .kit span { display: flex; align-items: center; gap: 0.25em; }
-#run .ammo b { font-weight: 500; }
-#run .ammo.empty { color: #ff7a5e; }
+#run .fire { position: absolute; right: calc(var(--side) + var(--sr) + 6px); bottom: calc(var(--top) + var(--sb) + 6px); width: 88px; height: 88px; border-radius: 50%; background: #18222099; border: 2px solid #ffffff3d; display: grid; place-items: center; transition: border-color 0.12s, box-shadow 0.12s, transform 0.08s; }
+#run .fire[hidden] { display: none; }
+#run .fire > :first-child { width: 58px; height: 58px; margin-top: -12px; }
+#run .fire b { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 1.25em; font-weight: 500; line-height: 1; }
+#run .fire.on { border-color: #ffc94f; box-shadow: 0 0 0 4px #ffc94f33, 0 0 22px #ffc94f66; }
+#run .fire.empty { opacity: 0.6; }
+#run .fire.empty b { color: #ff7a5e; }
+#run .balm { position: absolute; right: calc(var(--side) + var(--sr) + 19px); bottom: calc(var(--top) + var(--sb) + 108px); width: 62px; height: 62px; border-radius: 50%; background: #18222099; border: 2px solid #ffffff3d; display: grid; place-items: center; transition: border-color 0.12s, box-shadow 0.12s, transform 0.08s; }
+#run .balm[hidden] { display: none; }
+#run .balm > :first-child { width: 42px; height: 42px; }
+#run .balm b { position: absolute; right: 6px; bottom: 4px; font-size: 1.05em; font-weight: 500; line-height: 1; }
+#run .balm.on { border-color: #ff7a6a; box-shadow: 0 0 0 4px #ff7a6a33, 0 0 20px #ff7a6a66; }
+#run .fire:active, #run .balm:active { transform: scale(0.93); }
 #run .blade { color: #dfe9ec; }
 #run .tip { position: absolute; left: 50%; top: 27%; transform: translateX(-50%); width: max-content; max-width: 78vw; padding: 0.35em 0.9em; background: #101a1799; text-align: center; }
 #run .tip:empty { display: none; }
