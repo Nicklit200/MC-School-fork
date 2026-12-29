@@ -150,13 +150,27 @@ export function createPanel(g) {
   const beyond = () => '<section class="plan"><small>Далеко</small><h1>' + ROADS.air.name + '</h1><p class="trail">' + glyph("lock") + 'Нужен мотоцикл</p><p>Пешком туда не дойти: дорога длинная, и бродят по ней большие стаи.</p><ul class="needs"><li>' + glyph("next") + 'Механик, который соберёт мотоцикл</li><li>' + glyph("next") + 'Гараж 2 уровня</li><li>' + glyph("next") + 'Мотор, аккумулятор и два колеса</li></ul><p class="note">Эта дорога откроется в следующих обновлениях.</p></section>';
   // Before a run, and before every trip from home, he packs. On a safe way back nobody needs that.
   const packs = () => place !== s.zone && (!s.zone || !!g.journey(place).road);
+  // What he could take into an empty hand: the gun that has rounds, the strongest medicine.
+  const fitting = (slot) => {
+    const worth = (o) => (slot === "gun" ? +!!(o.m || sumOf(s.bag, ITEMS[o.k].ammo)) : ITEMS[o.k].hp || 0);
+    return s.bag.filter((o) => o && slotOf(o.k) === slot).sort((a, b) => worth(b) - worth(a))[0];
+  };
+  function reach(slot) {
+    const o = !s.gear[slot] && fitting(slot);
+    if (!o || !tracked(() => equip(s, s.bag, s.bag.indexOf(o)))) return false;
+    sel = tapped = null;
+    play("equip");
+    return true;
+  }
   // Packing: the backpack beside what he holds in his hands and wears. Only that goes with him through the fog.
   function packing() {
     const { road } = g.journey(place), h = g.hands(), it = ITEMS[h.gun], what = it?.ammo === "arrow" ? "стрел" : "патронов";
-    const slot = (k, icon) => cell("gear", k, s.gear[k], false, '<span class="ghost">' + glyph(icon) + "</span>"), warn = (t) => '<em class="warn">' + t + "</em>";
-    const gun = it ? "<b>" + it.name + "</b>" + h.rounds + " из " + h.mag + " " + what + (h.more && h.rounds < h.mag ? warn("в рюкзаке ещё " + h.more) : "") : "<b>Без оружия</b>" + (h.spare ? warn(ITEMS[h.spare].name.toLowerCase() + " в рюкзаке") : "только уклоняться");
-    const hearts = h.balm ? heartsOf(ITEMS[h.balm.k].hp) : 0, cure = h.balm ? "<b>" + ITEMS[h.balm.k].name + "</b>" + (hearts === 1 ? "вернёт сердце" : hearts === 2 ? "вернёт 2 сердца" : "вернёт все сердца") : "<b>Без аптечки</b>" + (s.bag.some((o) => o && ITEMS[o.k].quick) ? warn("лежит в рюкзаке") : "лечиться нечем");
-    const knife = h.knife ? "<b>Нож</b>спасёт от захвата" : "<b>Без ножа</b>" + (s.bag.some((o) => o?.k === "knife") ? warn("лежит в рюкзаке") : "захват отнимет сердце");
+    const slot = (k, icon) => cell("gear", k, s.gear[k], false, '<span class="ghost">' + glyph(icon) + "</span>");
+    // An empty hand says what is missing, one tap on the cell or on the words takes it out of the backpack.
+    const empty = (k, name, without) => "<b>" + name + "</b>" + (fitting(k) ? btn("reach:" + k, "взять из рюкзака") : without);
+    const gun = it ? "<b>" + it.name + "</b>" + h.rounds + " из " + h.mag + " " + what + (h.more && h.rounds < h.mag ? "<em>в рюкзаке ещё " + h.more + "</em>" : "") : empty("gun", "Без оружия", "только уклоняться");
+    const hearts = h.balm ? heartsOf(ITEMS[h.balm.k].hp) : 0, cure = h.balm ? "<b>" + ITEMS[h.balm.k].name + "</b>" + (hearts === 1 ? "вернёт сердце" : hearts === 2 ? "вернёт 2 сердца" : "вернёт все сердца") : empty("quick", "Без аптечки", "лечиться нечем");
+    const knife = h.knife ? "<b>Нож</b>спасёт от захвата" : empty("knife", "Без ножа", "захват отнимет сердце");
     return '<section class="hero packing"><header><h1>' + ZONES[place].name + "</h1><small>" + (road ? "Через туман, " + road.length + " м" : "Дорога свободна") + '</small></header><h3>В руках</h3><div class="hands">' +
       [[slot("gun", "gun"), gun], [slot("knife", "knife"), knife], [slot("quick", "heart"), cure]].map(([c, t]) => "<div>" + c + "<p>" + t + "</p></div>").join("") + '</div><h3>На себе</h3><div class="worn">' +
       [["weapon", "sword"], ["head", "hair"], ["body", "shield"], ["legs", "craft"], ["feet", "sneak"], ["back", "pack"]].map(([k, i]) => slot(k, i)).join("") + "</div>" +
@@ -352,6 +366,7 @@ export function createPanel(g) {
     else if (cmd === "page") page = +a;
     else if (cmd === "place") g.warm(place = +a);
     else if (cmd === "far") place = -1;
+    else if (cmd === "reach") reach(a);
     else if (cmd === "load") { if (!g.load()) g.say("Патронов в рюкзаке нет"); }
     else if (cmd === "tomap") { mode = "map"; sel = null; }
     else if (cmd === "depart") { const to = place; close(); g.travel(to); return; }
@@ -421,6 +436,7 @@ export function createPanel(g) {
     const now = performance.now();
     trash = false;
     if (has && tapped && same(tapped.ref, ref) && now - tapped.at < 380) { tapped = null; quick(ref); }
+    else if (mode === "packing" && !has && ref[0] === "gear" && reach(ref[1])) tapped = null;
     else { tapped = { ref, at: now }; sel = has ? ref : null; play("click"); }
     render();
   }

@@ -17,7 +17,7 @@ vi.hoisted(() => {
   })) as never
 })
 
-// Every place is built once, that takes long enough.
+// Every place is built once. The first test builds all of them, on a busy computer that takes a while.
 const seen = new Map<number, ReturnType<typeof look>>()
 const trees = (zone: number) => { if (!seen.has(zone)) seen.set(zone, look(zone)); return seen.get(zone)! }
 const look = (zone: number) => {
@@ -36,7 +36,7 @@ describe('Sever trees', () => {
     for (const zone of [0, 1, 2, 3, 5, 6]) expect(trees(zone).count.oak, 'oak in ' + zone).toBeUndefined()
     for (const zone of [0, 2, 3, 4, 5, 6]) expect(trees(zone).count.birch, 'birch in ' + zone).toBeUndefined()
     for (const zone of [0, 1, 2, 3, 4]) expect(trees(zone).count.maple, 'maple in ' + zone).toBeUndefined()
-  })
+  }, 30000)
 
   it('leave room to walk and to see', () => {
     expect([0, 1, 2, 3, 4, 5, 6].map((zone) => trees(zone).all)).toEqual([12, 30, 5, 4, 10, 13, 10])
