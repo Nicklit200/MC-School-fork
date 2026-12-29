@@ -155,8 +155,10 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   dome.renderOrder = -10;
   far.add(dome);
   const layer = (tex, w, h, z, dark, y = 0) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).translate(0, h / 2, 0), new T.MeshBasicMaterial({ alphaMap: tex, transparent: true, depthWrite: false, fog: false, color: fog.clone().lerp(new T.Color(0x48584f), dark) })); m.position.set(0, y, z); m.renderOrder = -9 + (100 + z) / 100; far.add(m); junk.push(tex); return m; };
-  const [row2, row1] = typeof side.sky === "function" ? side.sky(paint) : SKY[side.sky](), back2 = layer(row2, 236, 30, -78, 0.13, -1.6), back1 = layer(row1, 180, 20, -58, 0.24, -1.2);
+  const [row2, row1] = typeof side.sky === "function" ? side.sky(paint, back) : SKY[side.sky](), back2 = layer(row2, 236, 30, -78, 0.13, -1.6), back1 = layer(row1, 180, 20, -58, 0.24, -1.2);
   const fine = goalAt.wide > 40 ? 2 : 1, goalTex = canvas(512 * fine, 256 * fine, shape(goalAt)), goal = layer(goalTex, 26, 13, -54, 0.34, -0.8), soft = puff();
+  // Things that stand in full fog are not tone mapped. The shape has to match them, or the building jumps when it comes out.
+  goal.material.toneMapped = false;
   const glow = (size, hex, k) => { const s = new T.Sprite(new T.SpriteMaterial({ map: soft, color: hex, transparent: true, opacity: k, depthWrite: false, fog: false, blending: T.AdditiveBlending })); s.scale.setScalar(size); s.renderOrder = -7; far.add(s); return s; };
   const lamp = glow(1.5, 0xff9a3c, 1), halo = glow(8, 0xff8a30, 0.5);
 
