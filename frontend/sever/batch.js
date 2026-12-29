@@ -88,11 +88,14 @@ export class Batch {
   frames = [];
   R = ID; X = 0; Y = 0; Z = 0; K = 1;
   part = 0; hung = 0; dark = 1; vary = 0; name = ""; tall = false; over = 0;
+  // `room` hides a thing until its room is open, `veil` marks the dark that lies over closed rooms,
+  // `base` is the height of the storey that is being built.
+  room = 0; veil = 0; base = 0;
 
   // Where the next pieces go: position, turn, height, scale.
   at(x, z, turn = 0, y = 0, k = 1) {
     this.R = turn ? spin(0, turn, 0) : ID;
-    this.X = x; this.Y = y; this.Z = z; this.K = k;
+    this.X = x; this.Y = y + this.base; this.Z = z; this.K = k;
     return this;
   }
   // A frame inside the current one, for things that lean or hang.
@@ -107,14 +110,14 @@ export class Batch {
   }
   // Everything drawn inside belongs to a wall that can sink (`part`) or to a roof that can vanish (`name`).
   on(o, draw) {
-    const old = [this.part, this.hung, this.name, this.tall, this.dark, this.vary];
+    const old = [this.part, this.hung, this.name, this.tall, this.dark, this.vary, this.room, this.veil];
     Object.assign(this, o);
     draw(this);
-    [this.part, this.hung, this.name, this.tall, this.dark, this.vary] = old;
+    [this.part, this.hung, this.name, this.tall, this.dark, this.vary, this.room, this.veil] = old;
     return this;
   }
   buffer(type, low = 0) {
-    this.over = this.hung || (this.part && this.Y + low * this.K > LOW - 0.12) ? 1 : 0;
+    this.over = this.veil ? 2 : this.hung || (this.part && this.Y - this.base + low * this.K > LOW - 0.12) ? 1 : 0;
     if (type === "solid" && this.tall && !this.name) type = "tall";
     const key = this.name || Math.floor(this.X / SQUARE) + "," + Math.floor(this.Z / SQUARE);
     let s = this.squares.get(key);
@@ -142,13 +145,14 @@ export class Batch {
     q.part[w] = this.part;
     q.part[w + 1] = this.over;
     q.part[w + 2] = this.part ? Math.min(255, size * 32) : 0;
+    q.part[w + 3] = this.room;
     return n;
   }
   fan(q, a, n) { for (let i = 2; i < n; i++) { q.idx[q.i++] = a; q.idx[q.i++] = a + i - 1; q.idx[q.i++] = a + i; } }
 
   // Box standing on y, turned around its middle.
   box(m, hex, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0) {
-    const k = kind(m), q = this.buffer("solid", y), c = this.paint(hex), turned = rx || ry || rz, M = turned ? spin(rx, ry, rz) : ID, half = [w / 2, h / 2, d / 2], mid = [x, y + h / 2, z], low = this.Y + y * this.K < 0.35;
+    const k = kind(m), q = this.buffer("solid", y), c = this.paint(hex), turned = rx || ry || rz, M = turned ? spin(rx, ry, rz) : ID, half = [w / 2, h / 2, d / 2], mid = [x, y + h / 2, z], low = this.Y - this.base + y * this.K < 0.35;
     q.need(24, 36);
     for (let f = 0; f < 6; f++) {
       if (f === 3 && low && !turned) continue;
@@ -198,7 +202,7 @@ export class Batch {
   }
   // Round bodies: pairs of radius and height, turned around the upright axis.
   lathe(m, hex, pts, x, y, z, n = 12, rx = 0, ry = 0, rz = 0, sx = 1, sz = 1) {
-    const k = kind(m), q = this.buffer("solid", y), c = this.paint(hex), M = rx || ry || rz ? spin(rx, ry, rz) : ID, low = this.Y + y * this.K < 0.35;
+    const k = kind(m), q = this.buffer("solid", y), c = this.paint(hex), M = rx || ry || rz ? spin(rx, ry, rz) : ID, low = this.Y - this.base + y * this.K < 0.35;
     q.need((n + 1) * 2 * pts.length, n * 6 * pts.length);
     const wide = Math.max(...pts.map((p) => p[0])), turns = Math.max(1, Math.round((wide * 6.283) / k.size));
     let run = 0;
@@ -367,8 +371,8 @@ export class Batch {
     return this.pane(hex, alpha, [[x - c, y, z - s], [x + c, y, z + s], [x + c, y + h, z + s], [x - c, y + h, z - s]]);
   }
 
-  // Turns the buffers into meshes. Named groups come back separately.
-  build(root) {
+  // Turns the buffers into meshes. Named groups come back separately, what lies under the ground goes to `deep`.
+  build(root, deep = root) {
     const groups = new Map();
     let faces = 0;
     for (const s of this.squares.values()) for (const type of ["solid", "tall", "cut", "decal", "glass"]) {
@@ -381,7 +385,7 @@ export class Batch {
       if (type !== "decal" && type !== "glass") m.customDepthMaterial = type === "cut" ? DEPTH.cut : DEPTH.solid;
       m.matrixAutoUpdate = false;
       m.userData.type = type;
-      root.add(m);
+      (s.name.endsWith(":-1") ? deep : root).add(m);
       if (s.name) (groups.get(s.name) || groups.set(s.name, []).get(s.name)).push(m);
     }
     this.squares.clear();
@@ -397,18 +401,29 @@ export class Batch {
 }
 
 // Shared by all materials: heights of the walls, who has to stay visible, the wind.
-export const U = { tilesMap: { value: null }, decorMap: { value: null }, cuts: { value: Array.from({ length: 32 }, () => new T.Vector4(99, 99, 99, 99)) }, focus: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, wind: { value: 0 }, air: { value: new T.Color(0x9fb4c4) }, rough: { value: tiles.names.map((n) => LAYER[n][1]) } };
+export const U = { tilesMap: { value: null }, decorMap: { value: null }, cuts: { value: Array.from({ length: 64 }, () => new T.Vector4(99, 99, 99, 99)) }, focus: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, wind: { value: 0 }, air: { value: new T.Color(0x9fb4c4) }, rough: { value: tiles.names.map((n) => LAYER[n][1]) } };
+// Walls keep the height they are cut at, 99 is a whole wall. Closed rooms keep the height of the dark
+// that covers them, OPENING is added while it sinks, and BRIGHT rooms are open.
 export const setCut = (id, v) => U.cuts.value[id >> 2].setComponent(id & 3, v);
+export const OPENING = 1000, BRIGHT = 1e4, PARTS = 255;
 
-const VERTEX = `attribute vec4 tint, part; uniform vec4 cuts[32], focus[4]; uniform float wind; varying vec4 vTint; varying vec2 vArt; varying vec3 vAt;`;
+const VERTEX = `attribute vec4 tint, part; uniform vec4 cuts[64], focus[4]; uniform float wind; varying vec4 vTint; varying vec2 vArt; varying vec3 vAt;`;
 const PLACE = `
   vTint = tint; vArt = uv;
-  int id = int(part.x + .5);
-  if (id > 0) {
-    float top = cuts[id >> 2][id & 3];
-    if (part.y > .5) { if (top < 50.) transformed.y = -5.; }
-    else if (transformed.y > top) { if (part.z > 0.) vArt.y += (top - transformed.y) * 32. / part.z; transformed.y = top; }
+  int id = int(part.x + .5), room = int(part.w + .5);
+  bool gone = false, veil = part.y > 1.5;
+  if (room > 0) {
+    float q = cuts[room >> 2][room & 3];
+    if (!veil) gone = q < 500.;
+    else if (q > 5000.) gone = true;
+    else if (q > 500. || id == 0) transformed.y = min(transformed.y, q > 500. ? q - 1000. : q);
   }
+  if (id > 0) {
+    float top = cuts[id >> 2][id & 3], up = (modelMatrix * vec4(transformed, 1.)).y;
+    if (part.y > .5 && !veil) { if (top < 50.) gone = true; }
+    else if (up > top) { if (part.z > 0.) vArt.y += (top - up) * 32. / part.z; transformed.y -= up - top; }
+  }
+  if (gone) transformed.y = -60.;
   #ifdef PLANTS
   float sway = tint.a < .5 ? max(0., tint.a * 255. - 1.) / 120. : 0.;
   if (sway > 0.) {

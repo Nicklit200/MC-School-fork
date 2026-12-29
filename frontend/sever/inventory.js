@@ -1,7 +1,8 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
-import { ITEMS, ZONES, STEPS, RECIPES, BUILDS, MACHINES, FORT, GRADES, SKILLS, BRANCHES, LEVELS, PRINTS, GATE, RANKS, TOP, FIXES } from "./data.js";
+import { ITEMS, ZONES, STEPS, RECIPES, BUILDS, MACHINES, FORT, GRADES, SKILLS, BRANCHES, LEVELS, PRINTS, GATE, RANKS, TOP, FIXES, HEAVY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
+export const BIGPACK = 25;
 export const STORE = 15;
 export const ROW = 5;
 // Skills: two percent per rank, something new at rank five and ten.
@@ -18,21 +19,23 @@ export function learn(s, k) {
   s.skills[k] = rank(s, k) + 1;
   return true;
 }
-export const packSize = (s) => PACK + (rank(s, "live") >= 10 ? ROW : 0);
+export const packSize = (s, back = s.gear.back) => (ITEMS[back?.k]?.cells || PACK) + (rank(s, "live") >= 10 ? ROW : 0);
 export const slotCount = (s) => POCKETS + (s.gear.back ? packSize(s) : 0);
 const max = (k) => ITEMS[k].max || 1;
 export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : { k, n });
 
 export function fresh() {
   return {
-    v: 2, story: 2, look: null, zone: 0, x: -7.2, z: 9.4, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    v: 2, story: 2, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
-    bag: Array(POCKETS + PACK + ROW).fill(null),
+    bag: Array(POCKETS + BIGPACK + ROW).fill(null),
     gear: { weapon: null, gun: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
     truck: [make("bat"), make("bandage", 3), make("water", 2), ...Array(STORE - 3).fill(null)],
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("tape", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
     built: [], taken: {}, dead: [], trips: 0, wave: 0, raid: null, hordes: 0, won: false,
     folk: {}, follow: null, prints: [], track: "main",
+    // What was broken open and emptied in the big places, and the doors opened on this trip.
+    places: {}, open: {},
     count: {}, base: {}, step: 0, sound: { music: 0.7, sfx: 0.9 },
   };
 }
@@ -120,6 +123,8 @@ export function equip(s, list, i) {
   const o = list[i], slot = o && slotOf(o.k);
   if (!slot) return false;
   const old = s.gear[slot];
+  // A smaller backpack must not swallow what lies in the last rows.
+  if (slot === "back" && s.bag.slice(POCKETS + packSize(s, o)).some(Boolean)) return false;
   if (slot === "quick" && old?.k === o.k) {
     const add = Math.min(o.n, max(o.k) - old.n);
     old.n += add;
@@ -142,7 +147,7 @@ export function unequip(s, slot, list = s.bag, j) {
   s.gear[slot] = null;
   return true;
 }
-export const defence = (s) => Object.values(s.gear).reduce((a, o) => a + (ITEMS[o?.k]?.def || 0), 0);
+export const defence = (s) => Math.min(70, Object.values(s.gear).reduce((a, o) => a + (ITEMS[o?.k]?.def || 0), 0));
 export const level = (s) => {
   let l = 1, need = 80, xp = s.xp;
   while (xp >= need && l < TOP) { xp -= need; l++; need += 35; }
@@ -197,6 +202,8 @@ export function afterDeath(s) {
   s.wave = 0;
   s.raid = null;
   s.follow = null;
+  s.l = 0;
+  s.open = {};
 }
 
 // Machines: raw things lie in "in", finished ones stay in "out" until the hero takes them.
@@ -213,8 +220,25 @@ export function raise(s, b) {
 }
 // Is the station for this recipe there and good enough?
 export const staffed = (s, r) => !r.at || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1));
-// The rescue line runs beside the campaign and is read from the state, so any save can join.
-export function errand(s) {
+// Both side lines run beside the campaign and are read from the state, so any save can join.
+export const errands = (s) => { const list = [gunsmithLine(s), burglarLine(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };
+// The one that is followed: a tap on the list goes through all of them.
+export function errand(s) { const all = errands(s); return all.find((e) => e.line === s.track) || all[0] || null; }
+// How to get behind boards and grilles.
+function burglarLine(s) {
+  const line = "town", title = "Закрытые двери", made = (k) => s.count["craft:" + k];
+  if (!built(s, "furnace")) return null;
+  if (!made("crowbar") && !s.count.pry && !findTool(s, "crowbar") && !count(s, "crowbar")) return { line, title, id: "crowbar", text: "Выковать лом на верстаке", goal: "craft:crowbar" };
+  if (!s.count.pry) return { line, title, id: "pry", text: "Вскрыть ломом дверь в городке", goal: "door:5" };
+  if (!made("cutter") && !count(s, "cutter")) { const p = ["motor", "battery", "disc"].filter((k) => count(s, k)).length; return { line, title, id: "cutter", text: "Собрать дисковую пилу, найти детали", p, n: 3, goal: "craft:cutter" }; }
+  if (rank(s, "lock") < HEAVY) return { line, title, id: "train", text: "Прокачать навык «Взломщик»", p: rank(s, "lock"), n: HEAVY, goal: "skill:lock" };
+  return s.count.saw ? null : { line, title, id: "saw", text: "Распилить решётку в городке", goal: "door:5" };
+}
+export function gunsmithLine(s) {
+  const e = rescue(s);
+  return e && { line: "side", title: "Оружейник", ...e };
+}
+function rescue(s) {
   const home = s.folk.gunsmith, b = built(s, "gunbench"), made = (k) => s.count["craft:" + k];
   if (s.follow) return { id: "lead", text: "Довести Семёна домой", goal: "zone:0" };
   if (!home) return b ? { id: "find", text: "Освободить оружейника в депо", goal: "cell:3" } : null;
@@ -369,7 +393,7 @@ export function restore(raw, oldRaw) {
     if (s?.v === 2 && Array.isArray(s.bag)) {
       const base = fresh();
       // A place this version does not know: start at home.
-      if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z });
+      if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
       return refit(retell({ ...base, story: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }));
     }

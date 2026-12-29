@@ -149,13 +149,16 @@ function stoneGeo(n) {
 }
 const stones = [3, 41, 95, 377].map(stoneGeo);
 const caps = {};
-const capsule = (r, l) => (caps[r + "/" + l] ??= new T.CapsuleGeometry(r, l, 4, 10));
+// Bodies of a crowd are built from coarser pieces: there may be twenty of them in the picture.
+let rough = false;
+const capsule = (r, l) => (caps[r + "/" + l + rough] ??= rough ? new T.CapsuleGeometry(r, l, 2, 7) : new T.CapsuleGeometry(r, l, 4, 10));
 
 const color = new T.Color(), mat4 = new T.Matrix4(), quat = new T.Quaternion(), euler = new T.Euler();
 export class Kit {
   parts = {};
   add(kind, geo, hex, at = [0, 0, 0], size = [1, 1, 1], turn = [0, 0, 0], uv = 1) {
-    const a = geo.index ? geo.toNonIndexed() : geo.clone(), quad = QUAD[kind];
+    if (rough) geo = coarse.get(geo) || geo;
+    const a = geo.index && !rough ? geo.toNonIndexed() : geo.clone(), quad = QUAD[kind];
     a.applyMatrix4(mat4.compose(new T.Vector3(...at), quat.setFromEuler(euler.set(...turn, "YXZ")), new T.Vector3(...size)));
     color.setHex(hex);
     if (quad) color.multiplyScalar(quad[2]);
@@ -186,12 +189,13 @@ export class Kit {
 }
 const joint = (parent, x = 0, y = 0, z = 0) => {
   const g = new T.Group();
+  g.userData.joint = true;
   g.position.set(x, y, z);
   parent.add(g);
   return g;
 };
-const lathe = (pts) => new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(r, y)), 14);
-const chestGeo = lathe([[0.001, -0.06], [0.17, -0.05], [0.178, 0.06], [0.172, 0.2], [0.2, 0.34], [0.208, 0.43], [0.172, 0.5], [0.08, 0.56], [0.001, 0.57]]);
+const lathe = (pts, n = rough ? 9 : 14) => new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(r, y)), n), CHEST = [[0.001, -0.06], [0.17, -0.05], [0.178, 0.06], [0.172, 0.2], [0.2, 0.34], [0.208, 0.43], [0.172, 0.5], [0.08, 0.56], [0.001, 0.57]];
+const chestGeo = lathe(CHEST), coarse = new Map([[ball, new T.SphereGeometry(0.5, 9, 7)], [cyl, new T.CylinderGeometry(0.5, 0.5, 1, 8)], [cone, new T.ConeGeometry(0.5, 1, 7)], [torus, new T.TorusGeometry(0.5, 0.13, 5, 11)], [chestGeo, lathe(CHEST, 10)]]);
 
 // People face +z. Limbs are joints so that knees and elbows can bend.
 export function human(o) {
@@ -210,14 +214,24 @@ export function human(o) {
     for (const i of [-1, 0, 1]) b.add("canvas", box, 0xd8dcc8, [i * 0.1, 0.12, 0.155], [0.085, 0.11, 0.045]);
     b.add("shiny", box, 0x7d8688, [0, 0.33, 0.152], [0.2, 0.15, 0.03]);
   }
+  if (o.armor) {
+    b.add("plain", chestGeo, o.armor, [0, 0.03, 0], [1.12 * w, 0.88, 0.84 * (o.wide ? 1.12 : 1)]);
+    for (const i of [-1, 0, 1]) b.add("plain", box, o.pouch ?? dark, [i * 0.1, 0.11, 0.16], [0.085, 0.11, 0.05]);
+    for (const i of [-1, 1]) b.add("plain", ball, o.armor, [i * 0.2 * w, 0.44, 0], [0.16, 0.12, 0.2]);
+  }
+  if (o.apron) b.add("plain", box, o.apron, [0, 0.16, 0.135 * (o.wide ? 1.14 : 1)], [0.3 * w, 0.5, 0.025]).add("plain", box, 0x6a1c16, [0.04, 0.14, 0.15 * (o.wide ? 1.14 : 1)], [0.12, 0.2, 0.02], [0, 0, 0.3]);
   if (o.torn) for (let i = 0; i < 4; i++) b.add("plain", box, i % 2 ? skin : 0x4a1512, [rand() * 0.24 - 0.12, 0.05 + rand() * 0.36, 0.122], [0.07, 0.05 + rand() * 0.06, 0.02], [0, 0, rand()]);
   if (o.hivis) for (const y of [0.12, 0.3]) b.add("glow", chestGeo, 0xd7c85a, [0, y, 0], [1.03 * w, 0.075, 0.71]);
   if (o.pack) {
+    if (o.pack > 1) b.add("canvas", ball, 0xb8c0a0, [0, 0.42, -0.24], [0.44, 0.62, 0.34]).add("plain", cyl, 0x4a5c4a, [0, 0.76, -0.22], [0.16, 0.46, 0.16], [0, 0, Math.PI / 2]);
     b.add("canvas", ball, 0xffffff, [0, 0.27, -0.21], [0.36, 0.5, 0.26]).add("canvas", box, 0xd9d2b4, [0, 0.16, -0.32], [0.22, 0.17, 0.09]);
     b.add("plain", cyl, 0x5b6046, [0, 0.52, -0.2], [0.13, 0.4, 0.13], [0, 0, Math.PI / 2]);
     for (const i of [-1, 1]) b.add("plain", box, 0x3b2b1d, [i * 0.115, 0.27, 0.11], [0.04, 0.42, 0.045], [0.06, 0, 0]);
   }
   b.mesh(torso);
+  // Long coats and gowns hang from the hips.
+  if (o.coat) new Kit().add("plain", lathe([[0.17, 0.06], [0.19, -0.1], [0.225, -0.42], [0.235, -0.5], [0.001, -0.48]]), o.coat, [0, 0, 0], [w * 1.02, 1, 0.8]).mesh(hips);
+  if (o.apron) new Kit().add("plain", box, o.apron, [0, -0.2, 0.15], [0.3 * w, 0.42, 0.025], [-0.12, 0, 0]).mesh(hips);
   // Head.
   const h = new Kit();
   h.add("plain", cyl, skin, [0, -0.03, -0.01], [0.12, 0.14, 0.12]);
@@ -232,6 +246,7 @@ export function human(o) {
   h.add("plain", box, o.eyes ? 0x2f0c0a : 0x7c4034, [0, 0.062, 0.108], [o.eyes ? 0.07 : 0.055, o.eyes ? 0.03 : 0.011, 0.02]);
   const c = o.hairColor ?? 0x2a211b, style = o.hair ?? 0;
   if (o.cap) h.add("plain", ball, o.cap, [0, 0.2, -0.008], [0.255, 0.23, 0.275]).add("plain", torus, o.capTrim ?? o.cap, [0, 0.185, -0.004], [0.23, 0.25, 0.26], [Math.PI / 2 - 0.1, 0, 0]);
+  else if (o.hat) h.add("plain", cyl, o.hat, [0, 0.215, 0], [0.5, 0.02, 0.5]).add("plain", ball, o.hat, [0, 0.235, 0], [0.26, 0.22, 0.27]).add("plain", torus, 0x6a3a28, [0, 0.232, 0], [0.24, 0.24, 0.2], [Math.PI / 2, 0, 0]);
   else if (o.helmet) h.add("shiny", ball, o.helmet, [0, 0.2, -0.005], [0.29, 0.25, 0.32]).add("shiny", cyl, o.helmet, [0, 0.185, 0.05], [0.31, 0.02, 0.36]);
   else if (style === 1) h.add("plain", ball, c, [0, 0.178, -0.017], [0.225, 0.225, 0.245]);
   else if (style === 2) for (let i = 0; i < 7; i++) h.add("plain", box, c, [0, 0.285 - Math.abs(i - 2.4) * 0.018, 0.09 - i * 0.036], [0.035, 0.1, 0.05], [0.3 - i * 0.2, 0, 0]);
@@ -241,6 +256,7 @@ export function human(o) {
     if (style === 3) h.add("plain", ball, c, [0, 0.2, -0.15], [0.09, 0.09, 0.09]).add("plain", capsule(0.036, 0.16), c, [0, 0.08, -0.175], [1, 1, 1], [0.18, 0, 0]);
     if (style === 4) h.add("plain", ball, c, [0, 0.06, -0.075], [0.25, 0.34, 0.15]);
   }
+  if (o.mask) h.add("plain", box, o.mask, [0, 0.065, 0.1], [0.13, 0.075, 0.05]);
   if (o.cap && (style === 3 || style === 4)) h.add("plain", ball, c, [0, 0.05, -0.08], [0.22, 0.28, 0.13]);
   if (o.beard === 1) h.add("plain", ball, color.setHex(skin).lerp(new T.Color(c), 0.45).getHex(), [0, 0.058, 0.035], [0.17, 0.13, 0.175]);
   if (o.beard === 2) h.add("plain", ball, c, [0, 0.04, 0.045], [0.18, 0.16, 0.18]);
@@ -262,6 +278,7 @@ export function human(o) {
     const s = new Kit().add("plain", capsule(0.062, 0.28), o.shorts ? skin : o.pants, [0, -0.17, -0.005], [1.2, 1.1, 1.3]);
     s.add("plain", ball, o.boots, [0, -0.415, 0.05], [0.122, 0.12, 0.27]).add("plain", box, 0x15120f, [0, -0.448, 0.055], [0.11, 0.035, 0.265]);
     if (!o.shorts) s.add("plain", cyl, o.boots, [0, -0.33, 0], [0.145, 0.15, 0.155]);
+    if (o.pads) s.add("plain", ball, 0x22262a, [0, -0.02, 0.065], [0.15, 0.17, 0.08]);
     s.mesh(shin);
     legs.push({ up: thigh, low: shin });
   }
@@ -273,19 +290,80 @@ export function survivor(s) {
   const body = gear.body?.k;
   return human({
     female: !!l.sex, skin: LOOKS.skin[l.skin], hairColor: LOOKS.tone[l.tone], hair: l.hair, beard: l.sex ? 0 : l.beard,
-    top: body === "jacket" ? 0x5a6142 : body === "vest" ? 0x4a5257 : 0xb9b4a4, trim: 0x8a7656, jacket: body === "jacket", vest: body === "vest", bare: !body,
-    pants: gear.legs ? 0x3d4e63 : 0x7e3b34, shorts: !gear.legs, boots: gear.feet ? 0x5e4028 : LOOKS.skin[l.skin],
-    cap: gear.head ? 0x7d4231 : 0, capTrim: 0x9c5a40, pack: !!gear.back,
+    top: body === "jacket" ? 0x5a6142 : body === "vest" ? 0x4a5257 : body === "armor" ? 0x4b5648 : 0xb9b4a4, trim: 0x8a7656, jacket: body === "jacket", vest: body === "vest", armor: body === "armor" ? 0x2e3833 : 0, pouch: 0x4a5444, bare: !body,
+    pants: gear.legs?.k === "pads" ? 0x4a5240 : gear.legs ? 0x3d4e63 : 0x7e3b34, pads: gear.legs?.k === "pads", shorts: !gear.legs, boots: gear.feet?.k === "berets" ? 0x23221f : gear.feet ? 0x5e4028 : LOOKS.skin[l.skin],
+    cap: gear.head && gear.head.k !== "helmet" ? 0x7d4231 : 0, capTrim: 0x9c5a40, helmet: gear.head?.k === "helmet" ? 0x4d5c46 : 0, pack: gear.back?.k === "bigpack" ? 2 : gear.back ? 1 : 0,
   });
 }
 export const FACES = {
   gunsmith: { skin: 0xd39a78, hairColor: 0x8c8a86, hair: 0, beard: 2, top: 0x7a4a34, trim: 0x4a3324, jacket: true, vest: true, pants: 0x4a5058, boots: 0x3a2a20, cap: 0x3f4a44, capTrim: 0x59665c },
 };
+// A crowd is drawn with one mesh per head instead of fifteen: every corner follows exactly one joint.
+const SKIN = std({});
+SKIN.onBeforeCompile = (sh) => {
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float glow; varying float vGlow;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvGlow = glow;");
+  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vGlow;").replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += vColor * vGlow * 1.4;");
+};
+const bodies = {};
+function fuse(rig) {
+  const joints = [{ parent: -1, at: [0, 0, 0], o: rig.g }], pos = [], nor = [], col = [], own = [], glow = [], idx = [];
+  const walk = (o, j) => {
+    for (const c of o.children) {
+      if (c.isMesh) {
+        const { position: p, normal: n, color: k } = c.geometry.attributes;
+        const first = glow.length, order = c.geometry.index?.array || Array.from({ length: p.count }, (_, i) => i);
+        for (const i of order) idx.push(first + i);
+        pos.push(...p.array); nor.push(...n.array); col.push(...k.array);
+        for (let i = 0; i < p.count; i++) { own.push(j, 0, 0, 0); glow.push(c.material === M.glow ? 1 : 0); }
+      } else if (c.userData.joint) { joints.push({ parent: j, at: c.position.toArray(), o: c }); walk(c, joints.length - 1); } else walk(c, j);
+    }
+  };
+  walk(rig.g, 0);
+  const g = new T.BufferGeometry(), n = glow.length, of = (o) => joints.findIndex((q) => q.o === o), weight = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) weight[i * 4] = 1;
+  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
+  g.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+  g.setAttribute("skinIndex", new T.Uint8BufferAttribute(own, 4));
+  g.setAttribute("skinWeight", new T.BufferAttribute(weight, 4));
+  g.setAttribute("glow", new T.Float32BufferAttribute(glow, 1));
+  g.setIndex(idx);
+  const names = { hips: of(rig.hips), torso: of(rig.torso), head: of(rig.head), hold: of(rig.hold), arms: rig.arms.map((a) => [of(a.up), of(a.low), of(a.hand)]), legs: rig.legs.map((a) => [of(a.up), of(a.low)]) };
+  rig.g.traverse((m) => m.isMesh && m.geometry.dispose());
+  return { g, names, joints: joints.map(({ parent, at }) => ({ parent, at })) };
+}
+function clone({ g, names: q, joints }) {
+  const bones = joints.map(({ at }) => { const b = new T.Bone(); b.position.set(...at); return b; });
+  joints.forEach(({ parent }, i) => parent >= 0 && bones[parent].add(bones[i]));
+  const m = new T.SkinnedMesh(g, SKIN);
+  m.castShadow = m.receiveShadow = true;
+  m.frustumCulled = false;
+  m.userData.shared = true;
+  bones[0].add(m);
+  m.bind(new T.Skeleton(bones, bones.map(() => new T.Matrix4())), new T.Matrix4());
+  return { g: bones[0], hips: bones[q.hips], torso: bones[q.torso], head: bones[q.head], hold: bones[q.hold], arms: q.arms.map(([up, low, hand]) => ({ up: bones[up], low: bones[low], hand: bones[hand] })), legs: q.legs.map(([up, low]) => ({ up: bones[up], low: bones[low] })) };
+}
 export function infected(kind) {
+  const v = Math.floor(Math.random() * 5), key = kind + v;
+  if (!bodies[key]) { const old = seed; reseed(kind.length * 991 + kind.charCodeAt(0) * 37 + v * 4513); rough = true; bodies[key] = fuse(dead(kind, v)); rough = false; reseed(old); }
+  return clone(bodies[key]);
+}
+function dead(kind, v) {
   const skin = pick([0x8b9a78, 0x7e8f7c, 0x9aa083, 0x838b80]);
   const base = { skin, torn: true, eyes: 0xffa04a, dark: 0x1c1816, boots: 0x2a2320, pants: pick([0x39404a, 0x4a4035, 0x32372f]), hair: pick([0, 1, 5, 4]), hairColor: pick([0x2a2320, 0x55504a, 0x4b3524]) };
   if (kind === "runner") return human({ ...base, top: 0x8a4a2a, cap: 0x70391f, eyes: 0xff6a3a, jacket: false });
   if (kind === "heavy") return human({ ...base, top: 0x46525a, wide: 1.32, hair: 1, eyes: 0xffc04a });
+  // The dead of the farm, the town and the hospital.
+  const lady = v % 2 === 1;
+  if (kind === "farmer") return human({ ...base, top: [0xa8483a, 0x6a7a4a, 0x8a6a3a, 0xa8583a, 0x5a6a7a][v], apron: v % 2 ? 0 : 0x3f5a7a, pants: 0x3f5270, hat: v < 3 ? 0xd8b870 : 0, boots: 0x4a3626 });
+  if (kind === "citizen") return human({ ...base, female: lady, hair: lady ? [3, 4][v >> 2] ?? 4 : [0, 1, 5][v % 3], jacket: v === 2 || v === 4, trim: 0x3a3c40, top: [0xb8a890, 0x8a3c4c, 0x4a5c74, 0xc88a3c, 0x5c6a58][v], pants: [0x3a4656, 0x2e3036, 0x5a4a3c, 0x3c3a44, 0x46505a][v] });
+  if (kind === "sprinter") return human({ ...base, eyes: 0xff5a2a, top: [0xd8542a, 0x3a7a9a, 0xc8b83a, 0x9a3a5a, 0x4a8a4a][v], cap: [0xc84a24, 0x2f6a88, 0xb8a830, 0x8a3050, 0x3f7a40][v], pants: 0x24282e, boots: 0xd8d4c8 });
+  if (kind === "cop") return human({ ...base, torn: false, eyes: 0xffb04a, top: 0x34506e, armor: 0x1c242c, pants: 0x202c3a, boots: 0x15171a, ...(v % 2 ? { helmet: 0x24303c } : { cap: 0x1c2834, capTrim: 0x3a4c60 }) });
+  if (kind === "brute") return human({ ...base, wide: 1.46, hair: 5, eyes: 0xffc04a, top: [0x7a3a32, 0x54606a, 0x6a5a3a, 0x5a3a44, 0x4a5a4a][v], apron: 0xd0c4b0, pants: 0x34363a });
+  if (kind === "patient") return human({ ...base, female: lady, hair: lady ? 4 : [0, 5, 1][v % 3], top: 0x9cc6c2, coat: 0x9cc6c2, shorts: true, pants: 0x9cc6c2, boots: skin, bare: true, eyes: 0xe8f05a });
+  if (kind === "medic") return human({ ...base, female: lady, hair: lady ? 3 : 0, top: 0xe4e8e4, coat: 0xe4e8e4, pants: 0x3f7f7c, mask: 0x8ac0c4, boots: 0xe0e0da, eyes: 0xffd04a });
+  if (kind === "soldier") return human({ ...base, torn: false, eyes: 0xff7a3a, top: 0x5c6a48, armor: 0x3c4836, pouch: 0x55603f, helmet: 0x4a5a3c, pants: 0x545e42, boots: 0x1c1c18, mask: v % 2 ? 0x2a2e2a : 0 });
+  if (kind === "zero") return human({ ...base, skin: 0xb4bca8, wide: 1.5, hair: 5, top: 0xb4bca8, coat: 0x9ab4b0, shorts: true, pants: 0xa0aa98, boots: 0xb4bca8, hivis: true, eyes: 0x7aff5a });
   if (kind === "boss") return human({ ...base, top: 0xb8642a, wide: 1.34, hivis: true, helmet: 0xd99a2c, torn: true, eyes: 0xff3b22, pants: 0x3a3d3c });
   return human({ ...base, top: pick([0x6a4a44, 0x4f5a4c, 0x5a5548, 0x475566, 0x74624c]) });
 }
@@ -444,7 +522,31 @@ export function item(k) {
     for (let i = 0; i < 6; i++) g.add("shiny", cyl, pale, [Math.cos(i * 1.047) * 0.075, 0.62, Math.sin(i * 1.047) * 0.075], [0.045, 0.78, 0.045]);
     g.add("shiny", box, 0x4a5a3a, [0.2, 0, 0.05], [0.2, 0.26, 0.26]).add("plain", box, 0x2a2f33, [0, 0.1, 0.18], [0.05, 0.06, 0.18]).add("plain", box, 0x2a2f33, [0, -0.2, 0.08], [0.06, 0.16, 0.06]);
   }
-  if (["furnace", "saw", "gunbench", "loop", "gate", "siren"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
+  // What the farm, the town and the hospital have to offer.
+  const jar = (hex, top) => g.add("shiny", cyl, hex, [0, 0.27, 0], [0.42, 0.5, 0.42]).add("shiny", cyl, top, [0, 0.56, 0], [0.44, 0.1, 0.44]).add("plain", box, 0xf4ead0, [0, 0.27, 0.2], [0.26, 0.24, 0.04]);
+  if (k === "stew") g.add("shiny", cyl, 0xb9c0c2, [0, 0.24, 0], [0.56, 0.48, 0.56]).add("plain", cyl, 0x4a6a3f, [0, 0.24, 0], [0.57, 0.36, 0.57]).add("plain", cyl, 0xe8d8a8, [0, 0.24, 0], [0.575, 0.13, 0.575]).add("shiny", torus, 0xd6dbdc, [0, 0.48, 0], [0.5, 0.5, 0.2], [P / 2, 0, 0]);
+  if (k === "crackers") g.add("plain", box, 0xd89a3c, [0, 0.36, 0], [0.62, 0.72, 0.24]).add("plain", box, 0xf4e6c0, [0, 0.4, 0.121], [0.46, 0.34, 0.01]).add("plain", box, 0xb8683a, [0, 0.4, 0.13], [0.24, 0.24, 0.02], [0, 0, 0.2]).add("plain", box, 0x9a3c2a, [0, 0.12, 0.121], [0.62, 0.12, 0.01]);
+  if (k === "choco") g.add("plain", box, 0x8a2f3c, [0, 0.2, 0], [0.86, 0.1, 0.42], [0.3, 0, 0.12]).add("plain", box, 0xe8c050, [0.2, 0.235, 0.02], [0.3, 0.1, 0.43], [0.3, 0, 0.12]).add("plain", box, 0x4a2418, [-0.5, 0.13, 0], [0.24, 0.07, 0.36], [0.3, 0, 0.12]);
+  if (k === "jam") jar(0xb02c34, 0xd8c078);
+  if (k === "honey") jar(0xe8a428, 0xf0ead8);
+  if (k === "apple") for (const [x, y, z, c] of [[-0.2, 0.2, 0, 0xc23a2c], [0.2, 0.2, 0.05, 0xd8932c], [0, 0.42, -0.04, 0xb8302a]]) g.add("plain", ball, c, [x, y, z], [0.4, 0.37, 0.4]).add("plain", cyl, 0x5a3a24, [x, y + 0.2, z], [0.03, 0.1, 0.03]);
+  if (k === "corn") for (const [x, r] of [[-0.14, 0.25], [0.16, -0.2]]) g.add("plain", ball, 0xf0c03c, [x, 0.4, 0], [0.24, 0.72, 0.24], [0, 0, r]).add("plain", cone, 0x7a9a44, [x + r * 0.7, 0.12, 0.02], [0.26, 0.4, 0.2], [P, 0, r]);
+  if (k === "gourd") { for (let i = 0; i < 7; i++) g.add("plain", ball, i % 2 ? 0xe07a22 : 0xd06a1a, [Math.cos(i * 0.898) * 0.16, 0.26, Math.sin(i * 0.898) * 0.16], [0.42, 0.48, 0.42]); g.add("plain", cyl, 0x6a7a3a, [0.02, 0.54, 0], [0.08, 0.18, 0.08], [0, 0, -0.2]); }
+  if (k === "soda") g.add("shiny", lathe([[0.001, 0], [0.13, 0.01], [0.14, 0.42], [0.05, 0.62], [0.05, 0.74], [0.001, 0.75]]), 0xe07a2c).add("plain", cyl, 0xc8342a, [0, 0.76, 0], [0.12, 0.06, 0.12]).add("plain", cyl, 0xfff0d0, [0, 0.26, 0], [0.285, 0.18, 0.285]);
+  if (k === "kit") g.add("plain", box, 0xb8342a, [0, 0.26, 0], [0.86, 0.5, 0.34]).add("plain", box, 0xf6f2ea, [0, 0.27, 0.172], [0.32, 0.1, 0.02]).add("plain", box, 0xf6f2ea, [0, 0.27, 0.172], [0.1, 0.32, 0.02]).add("plain", torus, 0x2a2c2e, [0, 0.55, 0], [0.3, 0.24, 0.3]).add("shiny", box, 0xc8ced0, [-0.3, 0.42, 0.175], [0.08, 0.08, 0.02]).add("shiny", box, 0xc8ced0, [0.3, 0.42, 0.175], [0.08, 0.08, 0.02]);
+  if (k === "kevlar") { g.add("plain", cyl, 0x4a5644, [0, 0.16, 0], [0.32, 0.9, 0.32], [0, 0, P / 2]).add("plain", cyl, 0x2e362c, [0.452, 0.16, 0], [0.2, 0.01, 0.2], [0, 0, P / 2]).add("plain", box, 0x55624c, [0, 0.02, 0.26], [0.88, 0.03, 0.4]); }
+  if (k === "motor") { g.add("shiny", cyl, 0x3f7a9a, [0, 0.28, 0], [0.48, 0.62, 0.48], [0, 0, P / 2]).add("shiny", cyl, 0xc8d0d4, [0.42, 0.28, 0], [0.09, 0.3, 0.09], [0, 0, P / 2]).add("shiny", box, 0x2f3a40, [0, 0.03, 0], [0.5, 0.06, 0.46]).add("shiny", box, 0x2f5a74, [0, 0.55, 0], [0.24, 0.12, 0.2]); for (let i = 0; i < 5; i++) g.add("shiny", torus, 0x2f5a74, [-0.22 + i * 0.1, 0.28, 0], [0.5, 0.5, 0.2], [0, P / 2, 0]); }
+  if (k === "battery") { g.add("plain", box, 0x23272b, [0, 0.24, 0], [0.76, 0.46, 0.42]).add("plain", box, 0xc8342a, [0, 0.24, 0.212], [0.6, 0.16, 0.01]).add("plain", box, 0x33393e, [0, 0.49, 0], [0.8, 0.05, 0.46]); for (const [x, c] of [[-0.24, 0xc8342a], [0.24, 0x7a8a94]]) g.add("shiny", cyl, c, [x, 0.55, 0.06], [0.11, 0.09, 0.11]); }
+  if (k === "disc") { g.add("shiny", new T.CylinderGeometry(0.44, 0.44, 0.05, 26), 0xaeb8bd, [0, 0.42, 0], [1, 1, 1], [P / 2, 0, 0]).add("plain", new T.CylinderGeometry(0.17, 0.17, 0.06, 18), 0xc8342a, [0, 0.42, 0], [1, 1, 1], [P / 2, 0, 0]).add("plain", cyl, 0x15181a, [0, 0.42, 0.005], [0.09, 0.065, 0.09], [P / 2, 0, 0]); for (let i = 0; i < 14; i++) g.add("shiny", box, 0xd8e0e4, [Math.cos(i * 0.449) * 0.44, 0.42 + Math.sin(i * 0.449) * 0.44, 0], [0.08, 0.06, 0.045], [0, 0, i * 0.449]); }
+  if (k === "wheel") { g.add("plain", new T.TorusGeometry(0.36, 0.11, 9, 26), 0x1d1f22, [0, 0.46, 0]).add("shiny", new T.CylinderGeometry(0.26, 0.26, 0.09, 20), 0xaab4b8, [0, 0.46, 0], [1, 1, 1], [P / 2, 0, 0]).add("shiny", cyl, 0x5a6266, [0, 0.46, 0.05], [0.14, 0.05, 0.14], [P / 2, 0, 0]); for (let i = 0; i < 5; i++) g.add("plain", cyl, 0x2a3034, [Math.cos(i * 1.257) * 0.16, 0.46 + Math.sin(i * 1.257) * 0.16, 0.05], [0.07, 0.02, 0.07], [P / 2, 0, 0]); }
+  if (k === "crowbar") g.add("shiny", cyl, 0xb83a2c, [0, 0.3, 0], [0.055, 0.84, 0.055]).add("shiny", cyl, 0xb83a2c, [0, 0.75, 0.04], [0.055, 0.14, 0.055], [0.6, 0, 0]).add("shiny", box, 0xc8d0d4, [0, 0.79, 0.12], [0.07, 0.04, 0.13], [0.5, 0, 0]).add("shiny", box, 0xc8d0d4, [0, -0.16, 0.02], [0.075, 0.12, 0.025], [0.25, 0, 0]);
+  if (k === "cutter") g.add("shiny", box, 0xe0a030, [0, 0.2, 0.02], [0.24, 0.42, 0.3]).add("plain", box, 0x24282c, [0, -0.06, 0.1], [0.12, 0.26, 0.12], [0.3, 0, 0]).add("plain", torus, 0x24282c, [0, 0.36, -0.2], [0.3, 0.34, 0.3], [0, P / 2, 0]).add("shiny", box, 0x3c464c, [0, 0.5, 0.02], [0.12, 0.24, 0.12]).add("shiny", new T.CylinderGeometry(0.27, 0.27, 0.03, 24), 0xc2ccd2, [0.09, 0.72, 0.04], [1, 1, 1], [0, 0, P / 2]).add("shiny", new T.CylinderGeometry(0.29, 0.29, 0.07, 24, 1, false, 0, P), 0xb83a2c, [0.09, 0.72, 0.04], [1, 1, 1], [0, 0, P / 2]).add("plain", cyl, 0x24282c, [0.11, 0.72, 0.04], [0.12, 0.05, 0.12], [0, 0, P / 2]);
+  if (k === "helmet") g.add("plain", new T.SphereGeometry(0.44, 20, 10, 0, P * 2, 0, P * 0.56), 0x55654c, [0, 0.16, 0], [1, 0.94, 1.12]).add("plain", torus, 0x3c4836, [0, 0.1, 0], [0.86, 0.96, 0.3], [P / 2, 0, 0]).add("plain", box, 0x2a2e2a, [0.3, -0.06, 0.1], [0.03, 0.34, 0.05], [0, 0, 0.25]).add("plain", box, 0x2a2e2a, [-0.3, -0.06, 0.1], [0.03, 0.34, 0.05], [0, 0, -0.25]);
+  if (k === "armor") { g.add("plain", chestGeo, 0x34403a, [0, 0, 0], [1.6, 1.15, 1]).add("plain", box, 0x4a5648, [0, 0.36, 0.17], [0.36, 0.2, 0.05]); for (const x of [-0.17, 0, 0.17]) g.add("plain", box, 0x55624c, [x, 0.14, 0.18], [0.14, 0.18, 0.08]); for (const x of [-1, 1]) g.add("plain", ball, 0x3c4a42, [x * 0.29, 0.5, 0], [0.24, 0.18, 0.28]); }
+  if (k === "pads") { g.add("plain", box, 0x55604a, [0, 0.62, 0], [0.42, 0.2, 0.24]).add("plain", box, 0x2a2a24, [0, 0.71, 0], [0.43, 0.05, 0.25]); for (const i of [-1, 1]) g.add("plain", capsule(0.11, 0.5), 0x55604a, [i * 0.115, 0.28, 0]).add("shiny", ball, 0x1f2326, [i * 0.115, 0.26, 0.09], [0.18, 0.22, 0.12]); }
+  if (k === "berets") for (const i of [-1, 1]) g.add("plain", ball, 0x2c2a26, [i * 0.17, 0.08, 0.1 + i * 0.05], [0.24, 0.2, 0.56]).add("plain", cyl, 0x2c2a26, [i * 0.17, 0.32, -0.03 + i * 0.05], [0.23, 0.52, 0.26]).add("plain", box, 0x14130f, [i * 0.17, 0, 0.08 + i * 0.05], [0.21, 0.06, 0.54]).add("plain", box, 0x6a6658, [i * 0.17, 0.32, 0.1 + i * 0.05], [0.05, 0.4, 0.02]);
+  if (k === "bigpack") g.add("canvas", ball, 0xb8c4a0, [0, 0.42, 0], [0.86, 1.1, 0.6]).add("canvas", box, 0x98a484, [0, 0.24, 0.3], [0.5, 0.36, 0.16]).add("plain", cyl, 0x4a5c4a, [0, 0.98, 0.02], [0.24, 0.86, 0.24], [0, 0, P / 2]).add("plain", box, 0x3b2b1d, [-0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x3b2b1d, [0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("canvas", box, 0x98a484, [0.44, 0.3, 0], [0.16, 0.4, 0.34]).add("canvas", box, 0x98a484, [-0.44, 0.3, 0], [0.16, 0.4, 0.34]);
+  if (["furnace", "saw", "gunbench", "loop", "gate", "siren", "bike"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
   return g;
 }
 
@@ -646,6 +748,15 @@ export function scenery(t, grade = 0) {
     g.add("wood", box, 0xa08d6c, [0, 1.3, 0], [0.16, 2.6, 0.16]).add("metal", box, 0x6d7d86, [0, 0.75, 0.13], [0.34, 0.46, 0.14]).add("glow", ball, 0xff5a3c, [0, 0.85, 0.21], [0.12, 0.12, 0.06]).add("shiny", box, 0xc23a28, [0, 2.6, 0], [0.24, 0.24, 0.24]);
     for (const i of [-1, 1]) g.add("shiny", cone, 0xd8543c, [i * 0.32, 2.6, 0], [0.42, 0.5, 0.42], [0, 0, i * P / 2]).add("plain", cyl, 0x2a1512, [i * 0.575, 2.6, 0], [0.34, 0.01, 0.34], [0, 0, P / 2]);
   }
+  if (t === "bike") {
+    const rod = (x1, y1, z1, x2, y2, z2, r, hex) => { const a = new T.Vector3(x1, y1, z1), b = new T.Vector3(x2, y2, z2), d = b.clone().sub(a), l = d.length(), e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()), "YXZ"); g.add("shiny", cyl, hex, a.add(b).multiplyScalar(0.5).toArray(), [r, l, r], [e.x, e.y, e.z]); };
+    for (const z of [-0.62, 0.62]) { g.add("plain", new T.TorusGeometry(0.36, 0.035, 7, 24), 0x1a1b1d, [0, 0.4, z], [1, 1, 1], [0, P / 2, 0]).add("shiny", cyl, 0x8a9498, [0, 0.4, z], [0.09, 0.1, 0.09], [0, 0, P / 2]); for (let i = 0; i < 6; i++) rod(0, 0.4, z, 0, 0.4 + Math.sin(i * 1.047) * 0.35, z + Math.cos(i * 1.047) * 0.35, 0.012, 0xb0b8ba); }
+    for (const [a, b] of [[[0.4, -0.62], [0.42, -0.06]], [[0.42, -0.06], [0.86, 0.42]], [[0.42, -0.06], [0.96, -0.24]], [[0.88, -0.2], [0.9, 0.44]], [[0.4, -0.62], [0.88, -0.2]], [[0.4, 0.62], [1.08, 0.4]]]) rod(0, a[0], a[1], 0, b[0], b[1], 0.045, 0x3a7a6a);
+    rod(-0.28, 1.12, 0.32, 0.28, 1.12, 0.32, 0.03, 0x3a3e40);
+    g.add("plain", ball, 0x241c18, [0, 0.99, -0.26], [0.18, 0.1, 0.32]).add("wood", box, 0xc9a878, [0, 0.98, -0.72], [0.56, 0.34, 0.5]).add("wood", box, 0xe0c294, [0, 1.17, -0.72], [0.6, 0.05, 0.54]).add("shiny", box, 0x4d565a, [0, 0.98, -0.72], [0.58, 0.06, 0.52]);
+    for (const x of [-1, 1]) g.add("canvas", box, 0xa8a878, [x * 0.24, 0.58, -0.66], [0.14, 0.36, 0.42]);
+    rod(0.06, 0.4, -0.1, 0.26, 0.02, -0.14, 0.025, 0x3a3e40);
+  }
   if (t === "floor") planks(g, 2, 2, 0.03, 0xd8c2a0);
   if (t === "sofa") { g.add("plain", box, 0x4b5148, [0, 0.28, 0], [1.7, 0.4, 0.8]).add("plain", box, 0x434941, [0, 0.62, -0.33], [1.7, 0.7, 0.22]); for (const x of [-0.8, 0.8]) g.add("plain", box, 0x3e443d, [x, 0.45, 0], [0.22, 0.56, 0.84]); for (const x of [-0.36, 0.36]) g.add("plain", box, 0x5b6256, [x, 0.5, 0.05], [0.68, 0.14, 0.62], [0, x * 0.1, 0]); }
   if (t === "table") { g.add("wood", cyl, 0xb08c66, [0, 0.72, 0], [1.35, 0.08, 1.35]).add("wood", cyl, 0x86694c, [0, 0.36, 0], [0.16, 0.7, 0.16]).add("wood", cyl, 0x86694c, [0, 0.04, 0], [0.7, 0.07, 0.7]).add("plain", cyl, 0xd8d8d2, [0.25, 0.78, 0.2], [0.32, 0.03, 0.32]).add("shiny", cyl, 0x7fa1a5, [-0.2, 0.88, -0.1], [0.12, 0.26, 0.12]); }
@@ -716,5 +827,5 @@ function truck(g) {
   g.add("metal", box, paint, [1.35, 0.98, 0.35], [0.08, 0.72, 1.05], [0, 0.75, 0], 0.4);
 }
 export function dispose(o) {
-  o.traverse((m) => m.isMesh && !m.userData.shared && m.geometry.dispose());
+  o.traverse((m) => { if (m.isSkinnedMesh) m.skeleton.dispose(); if (m.isMesh && !m.userData.shared) m.geometry.dispose(); });
 }

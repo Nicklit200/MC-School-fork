@@ -25,7 +25,7 @@ export const MOODS = [
   { sun: 0xffe0bc, power: 3.7, dir: [-10, 10, 7], sky: 0xb8cce4, earth: 0x68645e, fill: 2.7, fog: 0x2e363c, near: 26, far: 46, grass: 0x9aa680, air: 0.8 },
   { sun: 0xffc8a8, power: 3.5, dir: [-10, 9.5, 8], sky: 0xa8c0e4, earth: 0x5c646c, fill: 3, fog: 0x1d2a34, near: 25, far: 45, grass: 0x84a08c, air: 0.6 },
 ];
-const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, saw: 0.7, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15 };
+const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, saw: 0.7, bike: 0.35, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15 };
 const BOXES = { cell: [1.1, 1.1], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1] };
 
 export function lootFor(table) {
@@ -121,18 +121,18 @@ function ground(root, zone, mood, patches, wind) {
 
 const fades = [[M.atlas, barkFade], [M.leaf, leafFade], [M.broad, broadFade]];
 export function createWorld(scene, s) {
-  const zone = s.zone, mood = MOODS[zone], root = new T.Group(), objects = [], walls = [], spawns = [], lights = [], spots = [];
+  const zone = s.zone, mood = MOODS[zone], root = new T.Group(), objects = [], walls = [], spawns = [], spots = [];
   scene.add(root);
   let next = 0;
   const plan = [];
   const free = (x, z, d) => !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.r || 0) + (o.hw ? Math.max(o.hw, o.hd) : 0)) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
   function add(t, x, z, rot = 0, extra = {}) {
-    const g = extra.rig ? extra.rig.g : isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.built?.grade), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
+    const g = extra.rig ? extra.rig.g : place?.model(t) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.built?.grade)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
     g.scale.setScalar(size);
     g.rotation.y = rot;
     g.position.set(x, 0, z);
-    root.add(g);
-    const o = { t, g, x, z, rot, r: RADIUS[t] || 0, size, ...extra }, b = BOXES[t];
+    (place?.root || root).add(g);
+    const o = { t, g, x, z, l: 0, rot, r: RADIUS[t] || 0, size, ...extra }, b = BOXES[t];
     if (b) {
       // Boxes are axis aligned; tilted ones get their bounding box.
       const c = Math.abs(Math.cos(rot)), n = Math.abs(Math.sin(rot));
@@ -149,6 +149,7 @@ export function createWorld(scene, s) {
   function grow({ t, x, z, rot, id }, i) {
     const at = s.taken[id];
     if (at !== undefined && (zone || s.time - at < 420)) return;
+    if (place) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t] }); }
     if (!zone && s.built.some((b) => Math.hypot(b.x - x, b.z - z) < 1.5)) return;
     if (!zone && Object.values(s.folk).some((h) => Math.hypot(h.x - x, h.z - z) < 2.8)) return;
     // Some of the pines are birches and, in the forest, oaks. Places and ids stay as they were.
@@ -184,15 +185,21 @@ export function createWorld(scene, s) {
   reseed(712 + zone * 627 + (zone ? s.trips * 37 : 0));
   const patches = [];
 
-  const place = zone > 3 ? places.createPlace(zone, { root, walls, openings, lights, mood }) : null, edge = place?.edge ?? EDGE;
+  const place = zone > 3 ? places.createPlace(zone, { root, walls, openings, mood, state: s }) : null, edge = place?.edge ?? EDGE;
   if (zone && !place && s.folk.gunsmith && !s.prints.includes(zone)) {
     // One part of the blueprint lies in every place, well guarded.
     const [x, z] = [0, [-17, -16.5], [16.5, -17], [-17, 15]][zone];
     add("print", x, z);
     foe("heavy", x + 1.6, z + (z > 0 ? -1.4 : 1.4), { guard: true }); foe("walker", x + (x > 0 ? -2.2 : 2.6), z, { guard: true }); foe("runner", x, z + (z > 0 ? -2.6 : 2.6), { guard: true });
   }
-  if (place) spots.push(place.start);
-  else if (zone === 0) {
+  if (place) {
+    spots.push(place.start);
+    spawns.push(...place.spawns);
+    for (const q of place.nodes) node(q.t, q.x, q.z);
+    // The bicycle waits where the hero came in, with everything that lies in its box.
+    const bike = s.built.find((b) => b.t === "bike");
+    if (bike) add("bike", place.start[0] + (place.bike?.[0] ?? 2), place.start[1] + (place.bike?.[1] ?? 0.6), 0.6, { built: bike, store: bike, name: BUILDS.bike.name });
+  } else if (zone === 0) {
     spots.push([-7.2, 9.4]);
     patches.push([-9, 7, 5.5], [1.5, 0, 3.4], [14, 3, 4], [-15, -8, 3]);
     // The house: a timber room and a tiled brick workshop.
@@ -259,7 +266,6 @@ export function createWorld(scene, s) {
       const o = add("lamp", x, z, r), l = new T.PointLight(0xffc27a, 30, 12, 1.7);
       l.position.set(x + Math.sin(r) * 0.95, 4.2, z + Math.cos(r) * 0.95);
       root.add(l);
-      lights.push(l);
       o.light = l;
     }
     add("cell", 16, -13.5, 0, { empty: !!s.folk.gunsmith || !!s.follow });
@@ -279,8 +285,9 @@ export function createWorld(scene, s) {
     add("friend", h.x + 0.9, h.z + 1.9, 0, { folk: k, rig: human(FACES[k]), name: FOLK[k].name });
   }
   plan.length = 0;
+  if (zone && !place) { const bike = s.built.find((b) => b.t === "bike"); if (bike) add("bike", spots[0][0] + 1.6, spots[0][1] + 0.4, 0.6, { built: bike, store: bike, name: BUILDS.bike.name }); }
   const wind = { value: 0 }, land = place ? null : ground(root, zone, mood, patches, wind);
-  const blocked = (x, z, r, skip) => objects.some((o) => o !== skip && !(skip === "hero" && o.t === "gate") && (o.hw ? Math.abs(o.x - x) < o.hw + r && Math.abs(o.z - z) < o.hd + r : o.r && Math.hypot(o.x - x, o.z - z) < o.r * o.size + r)) || (place ? !!place.hits(x, z, r) : walls.some((w) => Math.abs(w.x - x) < w.hw + r && Math.abs(w.z - z) < w.hd + r));
+  const blocked = (x, z, r, skip, l = 0) => objects.some((o) => o.l === l && o !== skip && !(skip === "hero" && o.t === "gate") && (o.hw ? Math.abs(o.x - x) < o.hw + r && Math.abs(o.z - z) < o.hd + r : o.r && Math.hypot(o.x - x, o.z - z) < o.r * o.size + r)) || (place ? !!place.hits(x, z, r, skip, l) : walls.some((w) => Math.abs(w.x - x) < w.hw + r && Math.abs(w.z - z) < w.hd + r));
 
   // Path grid with half-unit cells.
   const half = place ? Math.ceil(edge + 2) : SIZE, N = half * 4, cell = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + half) * 2))), pos = (i) => i / 2 - half + 0.25;
@@ -318,12 +325,15 @@ export function createWorld(scene, s) {
   }
   // First barrier on the straight line between two points. Shots pass windows and slits.
   const TALL = ["container", "truck", "ruin", "well"];
+  const AFAR = { t: "storey" };
   function between(a, b, shot) {
+    const floor = a.l || 0;
+    if (floor !== (b.l || 0)) return AFAR;
     const l = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(l / 0.15), dx = (b.x - a.x) / n, dz = (b.z - a.z) / n;
     const list = objects.filter((o) => (FORT.includes(o.t) && !(shot && o.t !== "wall")) || TALL.includes(o.t)), solid = place ? [] : walls.filter((w) => !(shot && w.see));
     const inside = (o, x, z) => (o.hw ? Math.abs(o.x - x) < o.hw && Math.abs(o.z - z) < o.hd : Math.hypot(o.x - x, o.z - z) < o.r);
     for (let i = 1; i < n; i++) {
-      const x = a.x + dx * i, z = a.z + dz * i, hit = list.find((o) => inside(o, x, z)) || (place ? place.near(x, z, shot) : solid.find((o) => inside(o, x, z)));
+      const x = a.x + dx * i, z = a.z + dz * i, hit = list.find((o) => inside(o, x, z)) || (place ? place.near(x, z, shot, floor) : solid.find((o) => inside(o, x, z)));
       if (hit) return hit;
     }
     return null;
@@ -356,10 +366,44 @@ export function createWorld(scene, s) {
     for (let i = best; i !== start && i >= 0; i = back[i]) way.unshift({ x: pos(i % N), z: pos(Math.floor(i / N)) });
     return way;
   }
-  const route = place && ways(half, blocked), centre = (o) => (route ? route.spot(o) : { x: pos(cell(o.x)), z: pos(cell(o.z)) });
+  // In the big places every storey has its own ways, and stairs join them.
+  const routes = {}, route = (l) => (routes[l] ??= ways(half, (x, z, r, who) => blocked(x, z, r, who, l))), centre = (o) => (place ? route(o.l || 0).spot(o) : { x: pos(cell(o.x)), z: pos(cell(o.z)) });
+  place?.onchange((x, z, l) => routes[l]?.forget({ x, z }));
+  // The end of a flight of stairs that belongs to a storey, and the other one.
+  const ends = (f, l) => { const low = { x: f.x0 - f.dx * 0.35, z: f.z0 - f.dz * 0.35, l: f.a }, top = { x: f.x1 + f.dx * 0.35, z: f.z1 + f.dz * 0.35, l: f.b }; return l === f.a ? [low, top] : [top, low]; };
+  function wayIn(from, to, who) {
+    const l = from.l || 0, stair = place.stairAt(to.x, to.z, l);
+    // A step onto the stairs means to go all the way.
+    if (stair && !place.stairAt(from.x, from.z, l)) { const [near, far] = ends(stair, l); return [...route(l).path(from, near, who), near, far]; }
+    return route(l).path(from, to, who);
+  }
+  // Where the crowd has to go: one map for the storey of the hero and those the stairs lead to. The
+  // caller gives it a little time in every frame until it is done.
+  let turn = 0;
+  function chase(hero, limit = 26) {
+    const maps = {}, home = hero.l || 0;
+    turn ^= 1;
+    function* work() {
+      maps[home] = route(home).flow(turn);
+      yield* maps[home].spread([{ x: hero.x, z: hero.z, c: 0 }], limit, "foe");
+      for (let again = true; again;) {
+        again = false;
+        const seeds = {};
+        for (const f of place.stairs) for (const l of [f.a, f.b]) {
+          const other = l === f.a ? f.b : f.a, [far, near] = ends(f, other);
+          if (maps[other] || !maps[l]) continue;
+          const c = maps[l].cost(near);
+          if (c < limit) (seeds[other] ??= []).push({ x: far.x, z: far.z, c: c + f.run });
+        }
+        for (const [l, list] of Object.entries(seeds)) { maps[l] = route(+l).flow(turn); yield* maps[l].spread(list, limit, "foe"); again = true; }
+      }
+    }
+    const job = work();
+    return { maps, work(ms) { for (const end = performance.now() + ms; ;) { if (job.next().done) return true; if (performance.now() > end) return false; } } };
+  }
   return {
-    root, objects, walls, spawns, mood, lights, wind, blocked, between, joined, openings, outside: () => Math.max(...areas().sizes), path: route ? (from, to, limit, who) => route.path(from, to, who) : path, centre, add, free, start: spots[0], edge, place,
-    changed() { grids = {}; route?.forget(); },
+    root, objects, walls, spawns, mood, wind, blocked, between, joined, openings, outside: () => Math.max(...areas().sizes), path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, chase, ends, centre, add, free, start: spots[0], edge, place,
+    changed() { grids = {}; for (const r of Object.values(routes)) r.forget(); },
     // A new grade swaps the model, everything else stays.
     restyle(o) {
       const g = scenery(o.t, o.built?.grade);
@@ -373,7 +417,7 @@ export function createWorld(scene, s) {
     remove(o) {
       const i = objects.indexOf(o);
       if (i >= 0) objects.splice(i, 1);
-      if (o.r || o.hw) grids = {};
+      if (o.r || o.hw) { grids = {}; routes[o.l || 0]?.forget(o); }
     },
     fade(o, on) {
       if (o.faded === on) return;
@@ -389,9 +433,9 @@ export function createWorld(scene, s) {
       place?.clear();
     },
     // How high somebody stands.
-    floor(x, z) { return place ? place.floor(x, z) : this.inHouse(x, z) ? 0.07 : 0; },
+    floor(x, z, l = 0) { return place ? place.floor(x, z, l) : this.inHouse(x, z) ? 0.07 : 0; },
     // What the feet hear: 0 soil, 1 a floor, 2 stone or asphalt.
-    hard(x, z) { return this.inHouse(x, z) ? 1 : place?.hard(x, z) ? 2 : 0; },
-    inHouse: (x, z) => place ? place.inHouse(x, z) : !zone && ((x > 3 && x < 11 && z > -12 && z < -4) || (x > 11 && x < 17 && z > -8 && z < -2)),
+    hard(x, z, l = 0) { return this.inHouse(x, z, l) ? 1 : place?.hard(x, z, l) ? 2 : 0; },
+    inHouse: (x, z, l = 0) => place ? place.inHouse(x, z, l) : !zone && ((x > 3 && x < 11 && z > -12 && z < -4) || (x > 11 && x < 17 && z > -8 && z < -2)),
   };
 }

@@ -1,10 +1,14 @@
-// Houses are built from a plan: rooms, openings in the wall lines, a roof. Every wall line can sink
-// and every roof can vanish, so the hero stays visible in any room.
-import { Batch, MAT, LOW, fading, setCut, shape } from "./batch.js";
+// Houses are built from a plan: rooms, openings in the wall lines, a roof. A house can have storeys
+// above and a cellar below, joined by stairs. Every wall line can sink and every roof can vanish, so the
+// hero stays visible in any room. A room stays dark until one of its doors opens.
+import { Batch, MAT, LOW, OPENING, BRIGHT, fading, setCut, shape } from "./batch.js";
 import { rand } from "./models.js";
 
-export const HIGH = 2.6, FLOOR = 0.1;
-const TOP = 0x40372f;
+export const HIGH = 2.6, FLOOR = 0.1, STOREY = 2.7;
+// How far in front of a wall the dark of a closed room hangs: just before the door frames.
+const DARK = 0.075;
+const TOP = 0x40372f, P2 = Math.PI / 2;
+const within = (p, [x0, z0, x1, z1], m = 0) => p.x > x0 - m && p.x < x1 + m && p.z > z0 - m && p.z < z1 + m;
 
 // Sorted runs of a wall line, each with the room on either side.
 function runs(rooms, dir) {
@@ -23,35 +27,120 @@ function runs(rooms, dir) {
   }
   return out;
 }
+// Takes the holes of the stairs out of a floor.
+function carve(rect, holes) {
+  let list = [rect];
+  for (const [a, c, d, e] of holes) list = list.flatMap(([x0, z0, x1, z1]) => {
+    if (a >= x1 || d <= x0 || c >= z1 || e <= z0) return [[x0, z0, x1, z1]];
+    const l = Math.max(a, x0), r = Math.min(d, x1), out = [];
+    if (l > x0) out.push([x0, z0, l, z1]);
+    if (r < x1) out.push([r, z0, x1, z1]);
+    if (c > z0) out.push([l, z0, r, c]);
+    if (e < z1) out.push([l, e, r, z1]);
+    return out;
+  });
+  return list;
+}
 
+// ---------- stairs ----------
+const GO = { n: [0, -1, 0], s: [0, 1, Math.PI], e: [1, 0, -P2], w: [-1, 0, P2] };
+// `at` is the middle of the lowest step, `go` the way up, `from` the lower storey.
+function flight(o, { from = 0, at: [x, z], go, run = 3.2, w = 1.1, look = "concrete", hex = 0xc8c2b8 }, yOf) {
+  const [dx, dz, turn] = GO[go], x0 = o.at[0] + x, z0 = o.at[1] + z, x1 = x0 + dx * run, z1 = z0 + dz * run, sx = (Math.abs(dz) * w) / 2, sz = (Math.abs(dx) * w) / 2;
+  return {
+    a: from, b: from + 1, tower: o.id, x0, z0, x1, z1, dx, dz, turn, run, w, look, hex, y0: yOf(from) + FLOOR, y1: yOf(from + 1) + FLOOR,
+    box: [Math.min(x0, x1) - sx, Math.min(z0, z1) - sz, Math.max(x0, x1) + sx, Math.max(z0, z1) + sz],
+    // 0 at the foot, 1 at the top, null beside the stairs.
+    along(px, pz) { const u = (px - x0) * dx + (pz - z0) * dz, v = Math.abs((px - x0) * dz - (pz - z0) * dx); return v > w / 2 + 0.03 || u < 0 || u > run ? null : u / run; },
+  };
+}
+// Steps and what keeps people from falling. `walls` tells on which sides a wall stands anyway.
+function steps(W, f, lower, walls) {
+  const b = W.batch, n = Math.round((f.y1 - f.y0) / 0.19), q = f.run / n, r = (f.y1 - f.y0) / n, y = f.y0 - b.base, wood = f.look === "grain";
+  b.at(f.x0, f.z0, f.turn);
+  for (let i = 0; i < n; i++) b.box(f.look, f.hex, 0, y + (i + 1) * r - 0.24, -(i + 0.5) * q, f.w - 0.02, 0.24, q + 0.015).box(wood ? "grain" : "*metal", wood ? 0x5a3e2a : 0x6a7276, 0, y + (i + 1) * r, -i * q - 0.025, f.w - 0.04, 0.012, 0.05);
+  if (!lower) return;
+  for (const s of [-1, 1]) {
+    if (walls[s < 0 ? "left" : "right"]) continue;
+    const x = s * (f.w / 2 - 0.03);
+    b.bar(wood ? "grain" : "*metal", wood ? 0x8a6244 : 0x4a5256, x, y + 0.95, 0, x, y + 0.95 + r * n, -f.run, 0.06, 0.07);
+    for (let i = 0; i < n; i += 2) b.box(wood ? "grain" : "*metal", wood ? 0x8a6244 : 0x5a6266, x, y + (i + 1) * r, -(i + 0.5) * q, 0.035, 0.84, 0.035);
+    W.post2(f, (s * f.w) / 2, f.run / 2, 0.05, f.run / 2);
+  }
+  W.post2(f, 0, f.run - 0.05, f.w / 2, 0.06);
+}
+// A rail around the hole, open at the top of the stairs.
+function guard(W, f, walls) {
+  const b = W.batch, wood = f.look === "grain", m = wood ? "grain" : "*metal", c = wood ? 0x8a6244 : 0x4a5256, rail = (x1, z1, x2, z2) => {
+    const l = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(l / 0.45));
+    for (const y of [0.5, 0.95]) b.bar(m, c, x1, FLOOR + y, z1, x2, FLOOR + y, z2, 0.045, 0.05);
+    for (let i = 0; i <= n; i++) b.box(m, c, x1 + ((x2 - x1) * i) / n, FLOOR, z1 + ((z2 - z1) * i) / n, 0.04, 0.95, 0.04);
+  };
+  b.at(f.x0, f.z0, f.turn);
+  for (const s of [-1, 1]) if (!walls[s < 0 ? "left" : "right"]) { rail((s * f.w) / 2, 0.02, (s * f.w) / 2, -f.run + 0.1); W.post2(f, (s * f.w) / 2, f.run / 2, 0.06, f.run / 2); }
+  if (!walls.foot) rail(-f.w / 2, 0.02, f.w / 2, 0.02);
+  W.post2(f, 0, 0, f.w / 2, 0.06);
+}
+
+// ---------- the house ----------
 export function house(W, o) {
-  const b = W.batch, [X, Z] = o.at, H = o.high || HIGH, rooms = o.rooms, trim = o.trim ?? 0xe9e2d2, skin = o.skin, base = o.base || ["rock", 0xb9b4b0];
+  const H = o.high || HIGH, deep = o.below?.deep || 2.9, yOf = (l) => (l < 0 ? -deep : l ? H + (l - 1) * STOREY : 0), flights = (o.stairs || []).map((q) => flight(o, q, yOf)), plan = { ...o, flights };
+  W.stairs.push(...flights);
+  for (const f of flights) if (f.a < 0) W.pits.push(f.box);
+  const main = storey(W, plan, 0, 0, H), more = (f) => ({ ...plan, roof: null, porches: null, h: {}, v: {}, inside: null, ...f });
+  (o.above || []).forEach((f, i) => storey(W, more(f), i + 1, yOf(i + 1), f.high || HIGH));
+  if (o.below) storey(W, more({ skin: ["rock", 0x6a6460], base: null, plinth: 0, ...o.below }), -1, -deep, o.below.high || 2.6);
+  return main;
+}
+function storey(W, o, l, y, H) {
+  const b = W.batch, [X, Z] = o.at, rooms = o.rooms, trim = o.trim ?? 0xe9e2d2, skin = o.skin, base = o.base || ["rock", 0xb9b4b0], old = [W.l, W.level, b.base, b.name];
   const x0 = Math.min(...rooms.map((r) => r.r[0])), z0 = Math.min(...rooms.map((r) => r.r[1])), x1 = Math.max(...rooms.map((r) => r.r[2])), z1 = Math.max(...rooms.map((r) => r.r[3]));
-  const h = { id: o.id, box: [X + x0, Z + z0, X + x1, Z + z1], rooms: rooms.map((r) => ({ name: r.name, r: [X + r.r[0], Z + r.r[1], X + r.r[2], Z + r.r[3]] })), high: H, lines: [], tops: [] };
+  const h = { id: l ? o.id + ":" + l : o.id, tower: o.id, l, y, name: l ? "lvl:" + o.id + ":" + l : "", box: [X + x0, Z + z0, X + x1, Z + z1], rooms: [], high: H, lines: [], tops: [], own: [], shown: !l };
+  W.l = l; W.level = h; b.base = y; b.name = h.name;
   W.houses.push(h);
-  const list = [...runs(rooms, "h"), ...runs(rooms, "v")], parts = new Map();
+  const own = new Map(rooms.map((r) => [r, { id: 0, name: r.name, l, h, y, r: [X + r.r[0], Z + r.r[1], X + r.r[2], Z + r.r[3]], open: false, bare: false, sink: 0, q: y + H + 0.012, sides: new Set(), next: new Set(), doors: [], tier: 9 }]));
+  h.rooms.push(...own.values());
+  W.rooms.push(...h.rooms);
+  const list = [...runs(rooms, "h"), ...runs(rooms, "v")], parts = new Map(), holesOf = (r) => (o[r.dir]?.[r.line] || []).filter((q) => q[1] > r.from && q[1] < r.to).sort((p, q) => p[1] - q[1]);
+  // Rooms joined by an arch open together, and what an arch joins with the yard is never dark.
+  for (const r of list) for (const [type, , , q = {}] of holesOf(r)) {
+    if ((q.sill ?? OPEN[type].sill) > 0.02 || !(type === "arch" || q.leaf === null || (type === "gate" && !q.lock))) continue;
+    const p = own.get(r.before), t = own.get(r.after);
+    if (p && t) { p.next.add(t); t.next.add(p); } else (p || t).bare = true;
+  }
+  const flood = (R) => { if (R.open) return; R.open = R.bare = true; R.next.forEach(flood); };
+  h.rooms.filter((R) => R.bare).forEach(flood);
+  for (const R of h.rooms) if (!R.open) R.id = W.part();
   const part = (r) => {
-    const key = r.dir + r.chain;
-    const go = r.dir === "h" ? X : Z;
-    let l = parts.get(key);
-    if (!l) { l = { id: W.parts++, dir: r.dir, at: (r.dir === "h" ? Z : X) + r.line, now: H, high: H, from: go + r.from, to: go + r.to, spans: [] }; if (l.id > 127) throw new Error("Too many walls"); parts.set(key, l); h.lines.push(l); }
-    l.to = go + r.to;
-    if (!l.spans.includes(r)) { l.spans.push(r); r.th = r.before && r.after ? 0.08 : 0.12; }
-    return l.id;
+    const key = r.dir + r.chain, go = r.dir === "h" ? X : Z;
+    let n = parts.get(key);
+    if (!n) { n = { id: W.part(), dir: r.dir, at: (r.dir === "h" ? Z : X) + r.line, now: y + H, high: y + H, from: go + r.from, to: go + r.to, spans: [] }; parts.set(key, n); h.lines.push(n); }
+    n.to = Math.max(n.to, go + r.to);
+    if (!n.spans.includes(r)) { n.spans.push(r); r.th = r.before && r.after ? 0.08 : 0.12; for (const t of [r.before, r.after]) if (t) own.get(t).sides.add(n); }
+    return n.id;
   };
   // Floors and the soft shadow along the walls.
+  const holes = o.flights.filter((f) => f.b === l).map(({ box: q }) => [q[0] - X, q[1] - Z, q[2] - X, q[3] - Z]);
   b.at(X, Z);
   for (const r of rooms) {
-    const [a, c, d, e] = r.r, [m, hex] = r.floor || ["floor", 0xffffff];
+    const [m, hex] = r.floor || ["floor", 0xffffff];
+    for (const [a, c, d, e] of carve(r.r, holes)) {
+      const w = (d - a) / 2, k = (e - c) / 2;
+      b.X = X + (a + d) / 2; b.Z = Z + (c + e) / 2;
+      b.face(m, hex, [[-w, FLOOR, k], [w, FLOOR, k], [w, FLOOR, -k], [-w, FLOOR, -k]], 0, 2);
+      if (l > 0) b.box("concrete", 0xb0aaa0, 0, -0.08, 0, w * 2, 0.17, k * 2);
+    }
+    const [a, c, d, e] = r.r, w = (d - a) / 2, k = (e - c) / 2;
     b.X = X + (a + d) / 2; b.Z = Z + (c + e) / 2;
-    const w = (d - a) / 2, l = (e - c) / 2;
-    b.face(m, hex, [[-w, FLOOR, l], [w, FLOOR, l], [w, FLOOR, -l], [-w, FLOOR, -l]], 0, 2);
-    for (const [x, z, len, turn] of [[0, -l, w, 0], [0, l, w, Math.PI], [-w, 0, l, Math.PI / 2], [w, 0, l, -Math.PI / 2]]) b.mark("edge", 0x000000, x - Math.sign(x) * 0.32, z - Math.sign(z) * 0.32, len * 2, 0.5, turn, 0.5, FLOOR + 0.012);
-    W.floors.push({ box: [X + a, Z + c, X + d, Z + e], y: FLOOR, inside: true });
+    for (const [x, z, len, turn] of [[0, -k, w, 0], [0, k, w, Math.PI], [-w, 0, k, P2], [w, 0, k, -P2]]) {
+      const q = [(a + d) / 2 + x - (z ? len : 0.5), (c + e) / 2 + z - (z ? 0.5 : len), (a + d) / 2 + x + (z ? len : 0.5), (c + e) / 2 + z + (z ? 0.5 : len)];
+      if (!holes.some((g) => g[0] < q[2] && g[2] > q[0] && g[1] < q[3] && g[3] > q[1])) b.mark("edge", 0x000000, x - Math.sign(x) * 0.32, z - Math.sign(z) * 0.32, len * 2, 0.5, turn, 0.5, FLOOR + 0.012);
+    }
+    W.floors.push({ box: [X + a, Z + c, X + d, Z + e], y: y + FLOOR, inside: true });
   }
 
   for (const r of list) {
-    const id = part(r), outer = !r.before || !r.after, th = r.th, flat = r.dir === "h", holes = (o[r.dir]?.[r.line] || []).filter((q) => q[1] > r.from && q[1] < r.to).sort((p, q) => p[1] - q[1]);
+    const id = part(r), outer = !r.before || !r.after, th = r.th, flat = r.dir === "h";
     const mat = (room) => (room ? room.wall || ["plaster", 0xffffff] : skin), out = r.before ? 1 : -1, mid = (r.from + r.to) / 2;
     // One skin: front, top and, over an opening, the lower side.
     const slab = (a, c, y0, y1, ends) => {
@@ -73,29 +162,41 @@ export function house(W, o) {
     // Plinth outside, skirting inside.
     const strip = (a, c) => {
       if (c - a < 0.05) return;
-      b.at(X + (flat ? (a + c) / 2 : r.line), Z + (flat ? r.line : (a + c) / 2), flat ? 0 : Math.PI / 2);
+      b.at(X + (flat ? (a + c) / 2 : r.line), Z + (flat ? r.line : (a + c) / 2), flat ? 0 : P2);
       for (const n of [-1, 1]) {
         const room = n < 0 ? r.before : r.after;
         if (room) { if (room.skirt !== 0) b.box("grain", room.skirt ?? trim, 0, FLOOR, n * (th + 0.015), c - a, 0.12, 0.03); }
-        else if (o.plinth !== 0) b.box(base[0], base[1], 0, 0, n * (th + 0.03), c - a + 0.1, o.plinth ?? 0.3, 0.07);
+        else if (o.plinth !== 0 && !l) b.box(base[0], base[1], 0, 0, n * (th + 0.03), c - a + 0.1, o.plinth ?? 0.3, 0.07);
       }
     };
-    const solid = (a, c, see) => { if (c - a > 0.02) W.walls.push({ see, house: h, ...(flat ? { x: X + (a + c) / 2, z: Z + r.line, hw: (c - a) / 2, hd: th } : { x: X + r.line, z: Z + (a + c) / 2, hw: th, hd: (c - a) / 2 }) }); };
+    const solid = (a, c, see) => { if (c - a > 0.02) W.walls.push({ see, l, house: h, ...(flat ? { x: X + (a + c) / 2, z: Z + r.line, hw: (c - a) / 2, hd: th } : { x: X + r.line, z: Z + (a + c) / 2, hw: th, hd: (c - a) / 2 }) }); };
     let at = r.from, low = r.from;
-    for (const [type, c, w, q = {}] of holes) {
-      const kind = OPEN[type], a = c - w / 2, e = c + w / 2, sill = q.sill ?? kind.sill, top = q.top ?? kind.top;
+    for (const [type, c, w, q = {}] of holesOf(r)) {
+      const kind = OPEN[type], a = c - w / 2, e = c + w / 2, sill = q.sill ?? kind.sill, top = Math.min(H - 0.04, q.top ?? kind.top);
       if (a > at) { slab(at, a, 0, H, true); solid(at, a, false); }
       if (sill > 0) { slab(a, e, 0, sill); solid(a, e, true); }
       if (top < H) slab(a, e, top, H);
       if (sill <= 0.02) { strip(low, a); low = e; }
-      const wx = X + (flat ? c : r.line), wz = Z + (flat ? r.line : c), turn = flat ? 0 : Math.PI / 2;
+      const wx = X + (flat ? c : r.line), wz = Z + (flat ? r.line : c), turn = flat ? 0 : P2;
       b.at(wx, wz, turn);
-      b.on({ part: id }, () => kind.draw(b, { W, w, sill, top, th, out, outer, trim, id, wx, wz, turn, H, ...q }));
-      if (sill <= 0.02) W.openings.push({ x: wx, z: wz, along: flat });
+      b.on({ part: id }, () => kind.draw(b, { W, w, sill, top, th, out, outer: outer && !l, trim, id, wx, wz, turn, H, a: own.get(r.before), b: own.get(r.after), ...q }));
+      if (sill <= 0.02 && !l) W.openings.push({ x: wx, z: wz, along: flat });
       at = e;
     }
     if (r.to > at) { slab(at, r.to, 0, H, true); solid(at, r.to, false); }
     strip(low, r.to);
+    // The dark hangs on the inside of every wall and sinks with it.
+    for (const n of [-1, 1]) {
+      const R = own.get(n < 0 ? r.before : r.after);
+      if (!R?.id) continue;
+      b.at(X + (flat ? mid : r.line), Z + (flat ? r.line : mid));
+      const P = (t, y) => (flat ? [t, y, n * (th + DARK)] : [n * (th + DARK), y, t]), k = (r.to - r.from) / 2, go = (flat ? n > 0 : n < 0) ? 1 : -1;
+      b.on({ room: R.id, veil: 1, part: id }, () => b.face("plain", 0, [P(-k * go, FLOOR), P(k * go, FLOOR), P(k * go, H), P(-k * go, H)], flat ? 0 : 2, 1));
+    }
+  }
+  for (const [r, R] of own) if (R.id) {
+    const [a, c, d, e] = r.r, w = (d - a) / 2, k = (e - c) / 2;
+    b.at(X + (a + d) / 2, Z + (c + e) / 2).on({ room: R.id, veil: 1, part: 0 }, () => { for (const t of [FLOOR + 0.03, H + 0.012]) b.face("plain", 0, [[-w, t, k], [w, t, k], [w, t, -k], [-w, t, -k]], 0, 2); });
   }
   // Posts close the corners. Each belongs to the wall that stays up longer.
   const has = (x, z) => rooms.some((r) => x > r.r[0] && x < r.r[2] && z > r.r[1] && z < r.r[3]);
@@ -105,11 +206,30 @@ export function house(W, o) {
     const west = q.length === 1 && q[0][0] === 1 && q[0][1] === -1, r = list.find((l) => (west ? l.dir === "v" && l.line === x && l.from <= z && l.to >= z : l.dir === "h" && l.line === z && l.from <= x && l.to >= x));
     b.at(X + x, Z + z).on({ part: part(r) }, () => b.box(o.post?.[0] || "grain", o.post?.[1] ?? trim, 0, 0, 0, o.post?.[2] || 0.32, H, o.post?.[2] || 0.32));
   }
-  const top = (name, box, draw) => { const q = { name: name + o.id, box, shown: 1, high: 0 }; h.tops.push(q); b.on({ name: q.name }, () => { b.at(X, Z); q.high = draw(); }); };
-  if (o.roof) top("roof:", h.box, () => H + roof(b, { x0, z0, x1, z1, H, skin, trim, ...o.roof }));
-  for (const [i, p] of (o.porches || []).entries()) porch(W, b, h, { X, Z, trim, ...p }, (box, draw) => top("porch" + i + ":", box, draw));
-  W.chart.push({ t: "house", house: h, hex: o.map || "#8a6f5c" });
-  o.inside?.((name, x, z, turn, q) => W.put(name, X + x, Z + z, turn, q));
+  // Stairs that start here, and the holes of those that end here.
+  for (const f of o.flights) {
+    // Left and right as seen by somebody who looks up the stairs.
+    const near = (v, k) => rooms.some((r) => Math.abs((k ? Z : X) + r.r[k] - v) < 0.24 || Math.abs((k ? Z : X) + r.r[k + 2] - v) < 0.24), side = f.dz ? 0 : 1, lo = near(f.box[side], side), hi = near(f.box[side + 2], side), plain = f.dz < 0 || f.dx > 0;
+    const walls = { left: plain ? lo : hi, right: plain ? hi : lo, foot: f.dz ? near(f.z0, 1) : near(f.x0, 0) }, R = W.roomAt(f.x0 + f.dx * f.run * 0.5, f.z0 + f.dz * f.run * 0.5);
+    if (f.a === l) b.on({ room: R?.id || 0 }, () => steps(W, f, true, walls));
+    if (f.b === l) b.on({ room: R?.id || 0 }, () => {
+      guard(W, f, walls);
+      if (f.a >= 0) return;
+      // Down into the cellar: a shaft with steps, seen from above.
+      steps(W, f, false, walls);
+      const w = (f.box[2] - f.box[0]) / 2, k = (f.box[3] - f.box[1]) / 2, d = f.y0;
+      b.at(f.box[0] + w, f.box[1] + k);
+      b.face("rock", 0x8a847c, [[-w, d, -k], [w, d, -k], [w, FLOOR, -k], [-w, FLOOR, -k]], 0, 1, 0.8).face("rock", 0x8a847c, [[-w, d, k], [-w, d, -k], [-w, FLOOR, -k], [-w, FLOOR, k]], 2, 1, 0.7).face("plain", 0x050505, [[-w, d, k], [w, d, k], [w, d, -k], [-w, d, -k]], 0, 2);
+    });
+  }
+  if (!l) {
+    const top = (name, box, draw) => { const q = { name: name + o.id, box, shown: 1, high: 0 }; h.tops.push(q); b.on({ name: q.name }, () => { b.at(X, Z); q.high = draw(); }); };
+    if (o.roof) top("roof:", h.box, () => H + roof(b, { x0, z0, x1, z1, H, skin, trim, ...o.roof }));
+    for (const [i, p] of (o.porches || []).entries()) porch(W, b, h, { X, Z, trim, ...p }, (box, draw) => top("porch" + i + ":", box, draw));
+  }
+  W.chart.push({ t: "house", l, house: h, hex: o.map || "#8a6f5c" });
+  o.inside?.((name, x, z, turn, q) => W.put(name, X + x, Z + z, turn, q), (kind, x, z, q) => W.foe(kind, X + x, Z + z, q));
+  [W.l, W.level, b.base, b.name] = old;
   return h;
 }
 
@@ -146,12 +266,13 @@ function windowIn(b, o) {
     b.box("wood", 0xd9b48c, 0, sill - 0.3, out * (o.th + 0.18), w + 0.1, 0.22, 0.26).box("dirt", 0x9a8a80, 0, sill - 0.1, out * (o.th + 0.18), w, 0.03, 0.18);
     for (let i = 0; i < w * 4; i++) b.plant("bloom", o.flowers[i % o.flowers.length], -w / 2 + (i + 0.5) / 4, out * (o.th + 0.18), 0.42, 0.34, rand() * 3, 2, 0.2, sill - 0.09);
   }
+  // Curtains hang in the room and are as dark as it is.
+  if (o.curtain !== undefined) b.on({ hung: 1, room: (out > 0 ? o.a : o.b)?.id || 0 }, () => {
+    const z = -out * (o.th + 0.09), y = Math.max(0.12, sill - 0.25);
+    b.rod("*metal", 0xa58f68, -w / 2 - 0.3, top + 0.12, z, w / 2 + 0.3, top + 0.12, z, 0.018, 5);
+    for (const s of [-1, 1]) b.soft("drape", o.curtain, s * (w / 2 - 0.02), y, z, 0.42, top + 0.1 - y, 0.09, 0.03);
+  });
   b.on({ hung: 1 }, () => {
-    if (o.curtain !== undefined) {
-      const z = -out * (o.th + 0.09), y = Math.max(0.12, sill - 0.25);
-      b.rod("*metal", 0xa58f68, -w / 2 - 0.3, top + 0.12, z, w / 2 + 0.3, top + 0.12, z, 0.018, 5);
-      for (const s of [-1, 1]) b.soft("drape", o.curtain, s * (w / 2 - 0.02), y, z, 0.42, top + 0.1 - y, 0.09, 0.03);
-    }
     if (o.awning) {
       const n = Math.round((w + 0.5) / 0.4), [c1, c2] = o.awning, y = top + 0.22;
       for (let i = 0; i < n; i++) { const x = -(w + 0.5) / 2 + ((i + 0.5) * (w + 0.5)) / n, q = (w + 0.5) / n; b.box("canvas", i % 2 ? c1 : c2, x, y - 0.27, out * (o.th + 0.44), q, 0.04, 0.98, out * 0.42).box("canvas", i % 2 ? c1 : c2, x, y - 0.61, out * (o.th + 0.88), q, 0.2, 0.03); }
@@ -189,18 +310,55 @@ const LEAF = {
     for (let i = 0; i <= 7; i++) b.rod("*metal", 0x6a7276, 0.03 + ((w - 0.06) * i) / 7, 0.05, 0, 0.03 + ((w - 0.06) * i) / 7, 2.05, 0, 0.022, 6);
     b.box("*metal", 0x3a3c3e, w - 0.14, 0.95, 0, 0.18, 0.22, 0.1);
   },
+  // Half of a garage gate, and a shutter that rolls up.
+  gate(b, w, hex, trim = 0x6a5a50) {
+    b.box("plank", hex, w / 2, 0.03, 0, w, 2.2, 0.07);
+    for (const y of [0.08, 1.98]) b.box("grain", trim, w / 2, y, 0, w, 0.18, 0.12);
+    for (const x of [0.09, w - 0.09]) b.box("grain", trim, x, 0.03, 0, 0.18, 2.2, 0.12);
+    b.bar("grain", trim, 0.12, 0.2, 0, w - 0.12, 2.05, 0, 0.11, 0.15);
+  },
+  roll(b, w, hex) {
+    for (let i = 0; i < 13; i++) b.box("metal", i % 2 ? hex : 0xc4c8ca, w / 2, 0.03 + i * 0.205, 0, w, 0.2, 0.05 + (i % 2) * 0.015);
+    b.box("*metal", 0x3a3e40, w / 2, 0.1, 0.06, 0.4, 0.06, 0.05);
+  },
 };
-export function hinge(W, x, z, turn, w, type, hex, id = 0, y = 0) {
+export function hinge(W, x, z, turn, w, type, hex, id = 0, y = W.batch.base) {
   const b = new Batch();
   b.at(0, 0).on({ part: id }, () => LEAF[type](b, w, hex));
-  const g = b.mesh();
-  g.position.set(x, y, z);
-  g.rotation.y = turn;
-  W.root.add(g);
-  return g;
+  return W.own(b.mesh(), x, y, z, turn);
+}
+const doorId = (W, x, z) => [W.l, Math.round(x * 4), Math.round(z * 4)].join(":");
+function hang(W, o, leaves, more = {}) {
+  const { wx, wz, turn, w, a, b, id } = o, d = { id: doorId(W, wx, wz), x: wx, z: wz, turn, leaves, w, a, b, h: W.level, l: W.l, y: W.batch.base, part: id, now: 0, to: 0, free: false, still: true, lock: o.lock || null, ...more };
+  W.doors.push(d);
+  for (const R of [a, b]) R?.doors.push(d);
+  return d;
+}
+// What keeps a door shut, on the side people come from: boards for the crowbar, a grille with a lock
+// for the saw.
+export function bolt(W, d) {
+  const b = new Batch(), w = d.w + 0.24, before = d.a?.tier || 0, after = d.b?.tier || 0, old = [W.l, W.level];
+  b.at(0, 0).on({ part: d.part, hung: 1 }, () => {
+    for (const s of [-1, 1]) {
+      if (s < 0 ? before > after : after > before) continue;
+      const z = s * 0.2;
+      if (d.lock === "saw") {
+        for (const x of [-w / 2 + 0.05, w / 2 - 0.05]) b.box("*metal", 0x3a4246, x, 0.05, z, 0.1, 2.15, 0.07);
+        for (const y of [0.25, 1.05, 1.9]) b.box("*metal", 0x4a5256, 0, y, z, w - 0.1, 0.09, 0.06);
+        const n = Math.round(w / 0.17);
+        for (let i = 1; i < n; i++) b.rod("*metal", 0x7a868a, -w / 2 + (w * i) / n, 0.08, z, -w / 2 + (w * i) / n, 2.16, z, 0.022, 6);
+        b.box("*plain", 0xb8382c, 0, 0.98, z + s * 0.06, 0.24, 0.26, 0.09).ring("*metal", 0xc8ced0, 0, 1.27, z + s * 0.06, 0.08, 0.022, P2, 0, 0, 12, 5).box("plain", 0x14181a, 0, 1.06, z + s * 0.108, 0.04, 0.09, 0.005);
+      } else {
+        for (const [y, r, k] of [[0.42, 0.1, 0], [1.02, -0.14, 1], [1.55, 0.07, 2]]) { b.box("wood", [0xe6cfae, 0xd0b088, 0xdcc09a][k], (rand() - 0.5) * 0.06, y, z, w + 0.1, 0.2, 0.05, 0, 0, r); for (const x of [-w / 2 + 0.06, w / 2 - 0.06]) for (const t of [0.05, 0.14]) b.cyl("*metal", 0x4a4e50, x, y + t + x * Math.sin(r), z + s * 0.028, 0.017, 0.012, 6, 0.017, P2); }
+      }
+    }
+  });
+  [W.l, W.level] = [d.l, d.h];
+  d.guard = W.own(b.mesh(), d.x, d.y, d.z, d.turn);
+  [W.l, W.level] = old;
 }
 function doorIn(b, o) {
-  const { W, w, out, wx, wz, turn, id } = o;
+  const { W, w, out, wx, wz, turn, id } = o, y = b.base;
   frame(b, o, 0, o.top);
   b.box(o.metal ? "metal" : "wood", 0xb09a80, 0, 0, 0, w, FLOOR + 0.014, o.th * 2 + 0.1);
   if (o.outer) {
@@ -216,15 +374,25 @@ function doorIn(b, o) {
   if (o.leaf === null) return;
   const type = o.leaf || "wood", hex = o.hex ?? 0xa9825c, both = w > 1.7, lw = both ? w / 2 - 0.01 : w - 0.02, c = Math.cos(turn), s = Math.sin(turn), leaves = [];
   for (const side of both ? [-1, 1] : [o.right ? 1 : -1]) {
-    const g = hinge(W, wx + side * (w / 2 - 0.01) * c, wz - side * (w / 2 - 0.01) * s, turn + (side > 0 ? Math.PI : 0), lw, type, hex, id);
+    const g = hinge(W, wx + side * (w / 2 - 0.01) * c, wz - side * (w / 2 - 0.01) * s, turn + (side > 0 ? Math.PI : 0), lw, type, hex, id, y);
     leaves.push({ g, home: g.rotation.y, side });
   }
-  W.doors.push({ x: wx, z: wz, turn, leaves, now: 0, to: 0, ajar: o.ajar || 0, w });
+  hang(W, o, leaves, { see: type === "glass" || type === "bars" });
 }
 function gateIn(b, o) {
-  const { w, top, out, W, wx, wz, turn } = o;
+  const { w, top, out, W, wx, wz, turn, id } = o;
   frame(b, o, 0, top);
   b.box("concrete", 0xb8b2a8, 0, 0, 0, w, FLOOR + 0.012, o.th * 2 + 0.1);
+  if (o.lock) {
+    // Shut: two leaves that swing out, or a shutter that slides up.
+    const c = Math.cos(turn), n = Math.sin(turn), leaves = [];
+    for (const side of o.roll ? [-1] : [-1, 1]) {
+      const g = hinge(W, wx + side * (w / 2 - 0.02) * c, wz - side * (w / 2 - 0.02) * n, turn + (side > 0 ? Math.PI : 0), o.roll ? w - 0.04 : w / 2 - 0.03, o.roll ? "roll" : "gate", o.roll ? 0x9aa4a8 : o.hex, id);
+      leaves.push({ g, home: g.rotation.y, side });
+    }
+    hang(W, o, leaves, { roll: !!o.roll, wide: 1.75, side: out });
+    return;
+  }
   if (o.roll) {
     b.on({ hung: 1 }, () => { b.cyl("sheet", 0xb8bec0, 0, top - 0.32, -out * 0.28, 0.17, w + 0.1, 10, 0.17, 0, 0, Math.PI / 2); for (let i = 0; i < 4; i++) b.box("metal", i % 2 ? 0xa8aeb0 : 0xc4c8ca, 0, top - 0.12 - i * 0.12, -out * 0.02, w - 0.06, 0.115, 0.05); });
     for (const s of [-1, 1]) b.box("metal", 0x6a7072, s * (w / 2 - 0.02), 0, -out * 0.14, 0.08, top, 0.1);
@@ -407,18 +575,27 @@ function porch(W, b, h, o, top) {
   });
 }
 
-// Roofs vanish and walls sink where they would hide someone. `who` starts with the hero.
+// Roofs vanish and walls sink where they would hide someone. `who` starts with the hero, everybody
+// brings the storey (l) and the height (y) of the own feet.
 const DX = 0.581, DZ = 0.814, UP = 4 / 3;
 export function reveal(W, who, dt) {
-  const ease = Math.min(1, dt * 10), hero = who[0], within = (p, [x0, z0, x1, z1], m = 0) => p.x > x0 - m && p.x < x1 + m && p.z > z0 - m && p.z < z1 + m;
+  const ease = Math.min(1, dt * 10), hero = who[0], L = hero.l || 0;
+  const at = W.houses.find((h) => h.l === L && within(hero, h.box, 0.1) && h.rooms.some(({ r }) => within(hero, r, 0.1))) || null, tower = at?.tower;
   // Does the line of sight to somebody cross this box below `high`?
-  const hides = (p, box, high) => { for (let t = 0; t < (high - 0.5) / UP; t += 0.35) if (within({ x: p.x + DX * t, z: p.z + DZ * t }, box, 0.3)) return true; return false; };
-  let inside = null;
+  const hides = (p, box, high) => { for (let t = 0; t < (high - 0.5 - (p.y || 0)) / UP; t += 0.35) if (within({ x: p.x + DX * t, z: p.z + DZ * t }, box, 0.3)) return true; return false; };
+  W.root.visible = L >= 0;
+  W.deep.visible = L < 0;
   for (const h of W.houses) {
-    const home = within(hero, h.box, 0.1) && h.rooms.some(({ r }) => within(hero, r, 0.1)), out = who.filter((p, i) => !i || !within(p, h.box));
-    if (home) inside = h;
+    const home = h.tower === tower, here = h === at;
+    if (h.l) {
+      // Storeys above and below are there only for somebody inside.
+      const show = home && (h.l < 0 ? L === h.l : L >= h.l);
+      if (h.shown !== show) { h.shown = show; for (const m of [...(W.groups.get(h.name) || []), ...h.own]) m.visible = show; }
+      if (!show) continue;
+    } else if (L < 0) continue;
+    const out = who.filter((p, i) => (p.l || 0) >= 0 && (!i || !within(p, h.box)));
     for (const q of h.tops) {
-      const want = home || (q.near && within(hero, q.near)) || out.some((p) => hides(p, q.box, q.high)) ? 0 : 1;
+      const want = home || (q.near && !L && within(hero, q.near)) || out.some((p) => hides(p, q.box, q.high)) ? 0 : 1;
       if (q.shown === want) continue;
       q.shown += (want - q.shown) * ease;
       if (Math.abs(q.shown - want) < 0.02) q.shown = want;
@@ -427,27 +604,44 @@ export function reveal(W, who, dt) {
       for (const o of W.groups.get(q.name) || []) { o.visible = q.shown > (o.userData.type === "solid" ? 0.02 : 0.6); if (o.userData.type === "solid") { o.material = m; o.castShadow = q.shown > 0.5; } }
     }
     for (const l of h.lines) {
-      const across = l.dir === "h", cut = home ? l.at > (across ? hero.z : hero.x) - 0.12 : out.some((p) => { const t = across ? (l.at - p.z) / DZ : (l.at - p.x) / DX, u = across ? p.x + DX * t : p.z + DZ * t; return t > -0.2 && t < (l.high - 0.4) / UP && u > l.from - 0.5 && u < l.to + 0.5; });
-      const goal = cut ? LOW : l.high;
+      const across = l.dir === "h", cut = here ? l.at > (across ? hero.z : hero.x) - 0.12 : !home && out.some((p) => { const t = across ? (l.at - p.z) / DZ : (l.at - p.x) / DX, u = across ? p.x + DX * t : p.z + DZ * t; return t > -0.2 && t < (l.high - 0.4 - (p.y || 0)) / UP && u > l.from - 0.5 && u < l.to + 0.5; });
+      const goal = cut ? h.y + LOW : l.high;
       if (l.now === goal) continue;
       l.now += (goal - l.now) * ease;
       if (Math.abs(l.now - goal) < 0.015) l.now = goal;
       setCut(l.id, l.now === l.high ? 99 : l.now);
     }
+    // The dark over closed rooms lies on the lowest wall around and runs off when a door opens.
+    for (const R of h.rooms) {
+      if (!R.id || R.done) continue;
+      if (R.open) {
+        R.sink += dt * 2.6;
+        R.done = R.sink >= 1;
+        setCut(R.id, R.done ? BRIGHT : OPENING + R.q + (h.y - R.q) * R.sink);
+        continue;
+      }
+      let q = h.y + h.high;
+      for (const l of R.sides) q = Math.min(q, l.now);
+      if (Math.abs(q + 0.012 - R.q) > 0.004 || !R.set) { R.set = true; setCut(R.id, (R.q = q + 0.012)); }
+    }
   }
-  return (W.inside = inside);
+  return (W.inside = at);
 }
-// Doors open for whoever comes near. Returns the ones that start to move.
+// A closed door opens when the hero walks into it, and stays open. Returns the ones that start to move.
 export function swing(W, who, dt) {
-  const moved = [];
+  const moved = [], hero = who[0];
   for (const d of W.doors) {
-    const c = Math.cos(d.turn), s = Math.sin(d.turn), p = who.find((q) => { const x = q.x - d.x, z = q.z - d.z; return Math.abs(x * c - z * s) < d.w / 2 + 0.45 && Math.abs(x * s + z * c) < 1.25; });
-    if (p && !d.to) { d.to = (p.x - d.x) * s + (p.z - d.z) * c > 0 ? 1 : -1; moved.push(d); }
-    else if (!p) d.to = 0;
-    const goal = d.to ? d.to * 1.5 : d.ajar;
-    if (Math.abs(d.now - goal) < 0.002) continue;
-    d.now += (goal - d.now) * Math.min(1, dt * (d.to ? 9 : 4));
-    for (const l of d.leaves) l.g.rotation.y = l.home + d.now * (l.side < 0 ? 1 : -1);
+    // Somebody bangs against it from inside.
+    if (d.rattle > 0) { d.rattle -= dt; for (const l of d.leaves) if (!d.roll) l.g.rotation.y = l.home + (d.free ? 0 : Math.sin(d.rattle * 70) * Math.max(0, d.rattle) * 0.07); }
+    if (!d.free && !d.lock && (hero.l || 0) === d.l) {
+      const c = Math.cos(d.turn), s = Math.sin(d.turn), x = hero.x - d.x, z = hero.z - d.z, u = Math.abs(x * c - z * s), v = x * s + z * c, push = -((hero.dx || 0) * s + (hero.dz || 0) * c) * Math.sign(v || 1);
+      if (u < d.w / 2 + 0.12 && (Math.abs(v) < 0.42 || (Math.abs(v) < 0.85 && push > 0.35))) { W.openDoor(d, v > 0 ? 1 : -1); moved.push(d); }
+    }
+    if (d.still) continue;
+    const goal = d.roll ? 1 : d.to * (d.wide || 1.5);
+    d.now += (goal - d.now) * Math.min(1, dt * (d.roll ? 2.4 : 8));
+    if (Math.abs(d.now - goal) < 0.004) { d.now = goal; d.still = true; }
+    for (const l of d.leaves) { if (d.roll) { l.g.position.y = d.y + d.now * 2.35; l.g.visible = d.now < 0.97; } else l.g.rotation.y = l.home + d.now * (l.side < 0 ? 1 : -1); }
   }
   return moved;
 }
