@@ -1,7 +1,9 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
 import { ROADS, left, lockOf, total } from "./roads.js";
 import { rearm } from "./rearm.js";
-import { ITEMS, REGROW, ZONES, STEPS, RECIPES, BUILDS, MACHINES, FORT, GRADES, SKILLS, LEVELS, PRINTS, RANKS, TOP, FIXES, HEAVY } from "./data.js";
+import { gather } from "./stock.js";
+import { rekindle } from "./campfire.js";
+import { ITEMS, REGROW, ZONES, STEPS, RECIPES, BUILDS, FORT, GRADES, SKILLS, LEVELS, PRINTS, RANKS, TOP, FIXES, HEAVY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const BIGPACK = 25;
@@ -40,15 +42,14 @@ export function fresh() {
     gift: [{ ...make("pistol"), w: GIFT }, ...Array(STORE - 1).fill(null)],
     truck: [make("bat"), make("bandage", 3), make("water", 2), ...Array(STORE - 3).fill(null)],
     // No tape: the first way through the fog is meant to be run with empty hands, a home made gun comes after it.
+    // The storehouse, see stock.js. It bears the name of the box that once was all of it.
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("crackers", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
     folk: {}, follow: null, prints: [], track: "main",
-    // The campfire in the yard, see campfire.js.
-    fire: { t: "fire", in: [null, null], out: [null, null, null], burnt: 0 },
+    // The campfire in the yard, see campfire.js: so many pieces the last log is still good for.
+    fire: { t: "fire", heat: 0 },
     // What was broken open and emptied in the big places, and the doors opened on this trip.
     places: {}, open: {},
-    // The campfire in the yard, see campfire.js.
-    fire: { t: "fire", in: [null, null], out: [null, null, null], burnt: 0 },
     // At home: where he put the things of the old house, which of its walls he mended, what is left of his own ones.
     spots: {}, mended: [], ruins: [],
     count: {}, base: {}, step: 0, sound: { music: 0.7, sfx: 0.9 },
@@ -76,9 +77,9 @@ export function put(list, limit, k, n = 1, w) {
 }
 export const give = (s, k, n = 1, w) => put(s.bag, slotCount(s), k, n, w);
 export const sumOf = (list, k) => list.reduce((a, o) => a + (o?.k === k ? o.n : 0), 0);
-// At home, crafting also reaches into the boxes.
+// At home everything is at hand: the storehouse first, then what he carries.
 export function stores(s) {
-  return s.zone ? [s.bag] : [s.bag, s.chest, s.closet, ...s.built.filter((o) => o.store).map((o) => o.store)];
+  return s.zone ? [s.bag] : [s.chest, s.bag, s.closet, ...s.built.filter((o) => o.store).map((o) => o.store)];
 }
 export const count = (s, k) => stores(s).reduce((a, l) => a + sumOf(l, k), 0);
 export function take(s, k, n) {
@@ -260,7 +261,6 @@ export function afterDeath(s) {
   s.open = {};
 }
 
-// Machines: raw things lie in "in", finished ones stay in "out" until the hero takes them.
 export const built = (s, t) => s.built.find((b) => b.t === t) || null;
 // Stations keep their level in "grade", like walls do.
 export const levelOf = (s, t) => (built(s, t)?.grade || 0) + 1;
@@ -308,75 +308,6 @@ function rescue(s) {
   if (levelOf(s, "gunbench") < 3) return { id: "up3", text: "Улучшить верстак до 3 уровня", goal: "up:gunbench" };
   return made("minigun") ? null : { id: "mini", text: "Собрать миниган", goal: "craft:minigun" };
 }
-export const isMachine = (b) => !!b && MACHINES.includes(b.t);
-export const OUT = 3;
-export const machine = () => ({ k: null, in: [], out: Array(OUT).fill(null) });
-export const batches = () => 10;
-const needs = (b) => (b.k ? Object.entries(RECIPES[b.k].cost) : []);
-const space = (list, k) => list.reduce((a, o) => a + (!o ? max(k) : o.k === k ? max(k) - o.n : 0), 0);
-export const loaded = (b) => (b.k ? Math.min(...needs(b).map(([, n], i) => Math.floor((b.in[i]?.n || 0) / n))) : 0);
-export const running = (b) => loaded(b) > 0 && space(b.out, b.k) >= (RECIPES[b.k].n || 1);
-// Another recipe first hands the old raw things back.
-export function choose(s, b, k) {
-  if (b.k === k) return true;
-  if (RECIPES[k]?.at !== b.t) return false;
-  const bag = s.bag.map((o) => o && { ...o });
-  if (!pour(b.in, b.in.length, bag, slotCount(s))) return false;
-  s.bag.splice(0, s.bag.length, ...bag);
-  b.k = k;
-  b.in = Object.keys(RECIPES[k].cost).map(() => null);
-  delete b.left;
-  return true;
-}
-// What the machine would make of this thing. The recipe at work goes first.
-export function suits(b, k) {
-  if (b.k && RECIPES[b.k].cost[k]) return b.k;
-  return Object.keys(RECIPES).find((r) => RECIPES[r].at === b.t && RECIPES[r].cost[k]) || null;
-}
-export function load(s, b, list, i) {
-  const k = list[i] && suits(b, list[i].k);
-  if (!k || (b.k !== k && !choose(s, b, k))) return false;
-  // Changing the recipe may have rebuilt the bag, so look the thing up only now.
-  const o = list[i];
-  const at = needs(b).findIndex(([n]) => n === o.k), have = b.in[at]?.n || 0, add = Math.min(o.n, needs(b)[at][1] * batches(s) - have);
-  if (add < 1) return false;
-  b.in[at] = { k: o.k, n: have + add };
-  o.n -= add;
-  if (!o.n) list[i] = null;
-  return true;
-}
-// Loads as many whole batches as the stores allow. Returns how many went in.
-export function fill(s, b, limit = 99) {
-  if (!b.k) return 0;
-  const before = loaded(b), goal = Math.min(batches(s), before + limit, ...needs(b).map(([k, n], i) => Math.floor(((b.in[i]?.n || 0) + count(s, k)) / n)));
-  needs(b).forEach(([k, n], i) => {
-    const more = goal * n - (b.in[i]?.n || 0);
-    if (more > 0 && take(s, k, more)) b.in[i] = { k, n: goal * n };
-  });
-  return loaded(b) - before;
-}
-// Lets every machine work. Returns what was finished in this moment.
-export function heat(s, dt) {
-  const done = [];
-  for (const b of s.built) {
-    if (!isMachine(b)) continue;
-    if (!running(b)) { delete b.left; continue; }
-    const r = RECIPES[b.k];
-    b.left = (b.left ?? r.sec) - dt;
-    if (b.left > 0) continue;
-    delete b.left;
-    needs(b).forEach(([, n], i) => { if (!(b.in[i].n -= n)) b.in[i] = null; });
-    const n = r.n || 1;
-    put(b.out, b.out.length, b.k, n);
-    done.push({ b, k: b.k, n });
-  }
-  return done;
-}
-// Seconds the present batch still needs.
-export const secondsOf = (s, b) => Math.ceil(b.left ?? RECIPES[b.k].sec);
-// The machine that holds or is making this thing.
-export const holder = (s, k) => s.built.find((b) => isMachine(b) && (b.out.some((o) => o?.k === k) || (b.k === k && running(b)))) || null;
-
 // Fortifications.
 export const isFort = (b) => !!b && FORT.includes(b.t);
 export const fortHp = (b) => GRADES[b.grade || 0].hp;
@@ -401,21 +332,6 @@ export function spend(s) {
   if (!g || --g.w > 0) return false;
   s.gear.gun = null;
   return true;
-}
-// The first furnace kept a line of batches. They all come out finished.
-function refit(s) {
-  for (const b of s.built) {
-    if (!isMachine(b) || b.out) continue;
-    const { line = [] } = b;
-    delete b.line;
-    Object.assign(b, machine());
-    for (const o of line) {
-      let n = o.n;
-      while ((n = put(b.out, b.out.length, o.k, n))) b.out.push(null);
-      note(s, "craft:" + o.k, o.n);
-    }
-  }
-  return s;
 }
 // Whatever a save says about the yard, only what makes sense is used.
 function yard(s) {
@@ -493,7 +409,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return refit(yard(rearm(repace(retell({ ...base, story: 1, cleared: 0, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })), { put, slotCount, points })));
+      return rekindle(gather(yard(rearm(repace(retell({ ...base, story: 1, cleared: 0, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })), { put, slotCount, points }))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {

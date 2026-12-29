@@ -1,6 +1,6 @@
 import * as T from "three";
 import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FORT, FOLK, PRINTS, HEAVY, SAFES, REGROW } from "./data.js";
-import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, defence, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, rank, bonus, points, canLearn, effort, spend, errand, errands, staffed, nextLevel, gone, leaves, regrow } from "./inventory.js";
+import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, defence, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, upgrade, repair, rank, bonus, points, canLearn, effort, spend, errand, errands, staffed, nextLevel, gone, leaves, regrow } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
 import { createPanel } from "./panel.js";
@@ -13,6 +13,7 @@ import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 import * as pit from "./campfire.js";
+import { bring, fillOf, isLoot, knows, pack, produce, room, stow, unload, used as taken } from "./stock.js";
 import { createSpit } from "./flames.js";
 import { touched } from "./finger.js";
 import { ROLL, covered, pairs, somersault, upright } from "./roll.js";
@@ -35,9 +36,8 @@ try {
   }
 } catch { /* Storage may be blocked. */ }
 try { s = restore(localStorage.getItem(KEY), localStorage.getItem(OLD)); } catch { storage = false; s = fresh(); }
-s.fire = pit.rekindle(s.fire);
 let wiped = false;
-export // The shelf that is open belongs to the save as well: the page may go away at any time.
+// The shelf that is open belongs to the save as well: the page may go away at any time.
 let shelf = null;
 function save() {
   if (wiped) return;
@@ -167,8 +167,9 @@ function changed(force) {
   if (swing <= 0) hold(inHand());
   s.hp = Math.min(s.hp, maxHp(s));
   // The wardrobe shows what hangs in it, also after a recipe took something out.
-  const rail = world?.objects.find((o) => o.fill), hung = s.closet.filter(Boolean).map((v) => v.k);
+  const rail = world?.objects.find((o) => o.store === "closet"), hung = s.closet.filter(Boolean).map((v) => v.k);
   if (rail && String(rail.fill) !== String(hung)) { rail.fill = hung; world.restyle(rail); }
+  if (world && !s.zone) for (const o of world.objects) if (o.store === "chest") { const n = fillOf(s, o.built || null); if (n !== o.fill) { o.fill = n; world.restyle(o); } }
   hudAt = 0;
   quests();
   save();
@@ -440,7 +441,7 @@ function travel(i) {
   if (wait) return say("Сначала отведите домой: " + wait);
   if (i && i !== s.zone && lockOf(s, i)) return say("Сначала очистите дорогу " + ZONES[lockOf(s, i).to].to.toLowerCase());
   // A new outing begins at his own door, also after a run that went wrong.
-  if (!s.zone) s.risen = false;
+  if (!s.zone) { s.risen = false; pack(s); }
   if (road) return void runRoad(stop, road, { back });
   const veil = $("fade"), text = (t) => (veil.firstElementChild.textContent = t);
   away = paused = true;
@@ -469,8 +470,9 @@ function arrive(i) {
   s.open = {};
   s.trips++;
   s.dead = [];
-  // Back home the outing is over.
+  // Back home the outing is over, and what he brought lies on the shelves.
   if (!i) s.risen = false;
+  const got = i || !s.count["open:chest"] ? null : unload(s);
   regrow(s, i);
   load(true);
   [s.x, s.z] = i ? world.start : [4.6, 4.4];
@@ -487,7 +489,13 @@ function arrive(i) {
   if (arrived) { const k = arrived; arrived = null; setTimeout(() => meet(k), 1300); }
   // The pistol broke in the fog.
   if (s.count["once:gate"]) improvise();
+  if (got) brought(got);
   save();
+}
+// What came home with him, on a card that goes away by itself. first: the shelves are new to him.
+function brought({ moved, lack }, first) {
+  if (moved.length) panel.brought(moved, first);
+  if (lack) setTimeout(() => fail("Склад полон: часть вещей осталась в рюкзаке. Поставьте ещё полку"), moved.length ? 2600 : 600);
 }
 function spawn(kind, x, z, o = {}) {
   const spec = FOES[kind], r = spec.animal ? beast(kind) : infected(kind), at = { x, z, l: o.l || 0 };
@@ -557,7 +565,7 @@ function hordeWon() {
   s.wave = 0;
   s.raid = null;
   const lv = s.hordes, prize = { receiver: 1, powder: 4 + lv, steel: 1 + Math.floor(lv / 2), bandage: 3, bolts: 4 };
-  for (const [k, n] of Object.entries(prize)) { const rest = give(s, k, n); if (rest) put(s.chest, s.chest.length, k, rest); }
+  for (const [k, n] of Object.entries(prize)) bring(s, k, n);
   gainXp(60 + lv * 30);
   event("horde");
   play("chapter");
@@ -663,7 +671,7 @@ function chat(k) {
   const actions = [["Понятно", null]];
   if (["up2", "up3"].includes(e?.id)) actions.unshift(["Что нужно для верстака", () => panel.open("craft", { tab: "gunbench", recipe: "up" })]);
   // Now and then he has made a part for the next gun.
-  if (ready) actions.unshift(["Взять деталь: " + ITEMS[part].name.toLowerCase(), () => { if (give(s, part, 1) && put(s.chest, s.chest.length, part, 1)) return fail("Ваш инвентарь полон"); Object.assign(s.count, { ["part:" + k]: s.time, ["parts:" + k]: made + 1 }); play("craft"); say("Получено: " + ITEMS[part].name.toLowerCase()); changed(); }]);
+  if (ready) actions.unshift(["Взять деталь: " + ITEMS[part].name.toLowerCase(), () => { if (bring(s, part, 1)) return fail("Нет места: ни на складе, ни в рюкзаке"); Object.assign(s.count, { ["part:" + k]: s.time, ["parts:" + k]: made + 1 }); play("craft"); say("Получено: " + ITEMS[part].name.toLowerCase()); changed(); }]);
   panel.open("dialog", { title: p.name + ", " + p.job, text: "«" + text + "»" + (ready ? " Он выточил деталь для вашего нового оружия." : " Следующая деталь для оружия ещё не готова, загляните позже."), actions });
 }
 function freed(o) {
@@ -911,6 +919,8 @@ function die(from) {
   s.risen = false;
   s.dead = [];
   s.trips++;
+  // What is left of the loot lies on the shelves as well.
+  if (s.count["open:chest"]) unload(s);
   save();
   panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (horde ? " Орда ушла, но стены остались побитыми." : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left ? " " + left + " снова спрятался в депо и ждёт вас." : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = [6, -7]; unstick(s); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
 }
@@ -954,7 +964,7 @@ function nearest() {
     if (!actionable(o) || (o.t === "corpse" && o.fall < 1)) continue;
     const g = gap(o);
     if (g > reachOf(o)) continue;
-    const ahead = Math.cos(Math.atan2(o.x - s.x, o.z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (count(s, "meat") || pit.ready(s.fire) ? 0.45 : 1.05) : 0) + (isFort(o.built) || o.hole || o.ruin ? 1.1 : o.t === "corpse" ? 0.25 : 0);
+    const ahead = Math.cos(Math.atan2(o.x - s.x, o.z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) + (isFort(o.built) || o.hole || o.ruin ? 1.1 : o.t === "corpse" ? 0.25 : 0);
     if (d < bd) { bd = d; best = o; }
   }
   return best;
@@ -987,7 +997,7 @@ function use(o = nearest()) {
     banner("Часть схемы минигана", s.prints.length + " из " + PRINTS);
     return save();
   }
-  if (o.t === "fire") panel.open("station", { b: s.fire });
+  if (o.t === "fire") panel.open("fire");
   else if (o.t === "well") {
     if (cd > 0) return;
     cd = 0.9;
@@ -1006,12 +1016,8 @@ function use(o = nearest()) {
   else if (o.t === "radio") signal();
   else if (o.t === "siren") siren();
   else if (o.t === "gunbench") panel.open("craft", { tab: "gunbench", recipe: sideways() && /^up/.test(errand(s).id) ? "up" : aim.k === "up" || RECIPES[aim.k]?.at === "gunbench" ? aim.k : "pistol" });
-  else if (isMachine(o.built)) {
-    const b = o.built;
-    // An idle machine is set to what the task asks for.
-    if (!b.in.some(Boolean)) choose(s, b, RECIPES[aim.k]?.at === b.t ? aim.k : b.k || (b.t === "saw" ? "plank" : "ingot"));
-    panel.open("station", { b });
-  }
+  // The furnace and the saw. What the story asks for is chosen already.
+  else if (o.t === "furnace" || o.t === "saw") panel.open("craft", { tab: o.t, recipe: RECIPES[aim.k]?.at === o.t ? aim.k : o.t === "saw" ? "plank" : "ingot" });
 }
 // ---------- breaking in and searching ----------
 const has = (k) => s.bag.slice(0, inv()).some((o) => o?.k === k) || s.gear.weapon?.k === k;
@@ -1100,28 +1106,20 @@ function openFind(f) {
   }
   panel.open("store", { name: f.name, list, loot: true, find: true, onClose: close });
 }
-// Finished things stay in the machine, but count for the story at once.
-function worked(done) {
-  for (const { b, k, n } of done) {
-    gainXp(3);
-    event("craft:" + k, n);
-    if (running(b)) continue;
-    play("clang");
-    say(BUILDS[b.t].name + ": готово, можно забирать");
-  }
-  if (done.length) save();
-  return done.length > 0;
-}
-// Roast meat counts for the story as soon as it is done, wherever he is.
-function roasted(n) {
-  if (!n) return false;
-  const b = s.fire;
+// Meat over the campfire: ready at once. For a moment the spit turns and the flames are high.
+let glow = 0, spitted = 0;
+function roast(times) {
+  const n = pit.roast(s, times);
+  if (n === "full") { play("full"); return say(nowhere()); }
+  if (!n) return play("full");
+  glow = 2.2;
+  spitted = n;
   gainXp(3 * n);
   play("fire");
+  say("Пожарено мяса: " + n);
   event("roast", n);
-  if (!pit.roasting(b)) say(b.in[0] ? "Костёр: " + (pit.burns(b) ? "готового слишком много, заберите его" : "нужно ещё одно бревно") : "Костёр: мясо готово, можно забирать");
   save();
-  return true;
+  return n;
 }
 function improve(b, fn) {
   if (!fn(s, b)) return false;
@@ -1148,9 +1146,12 @@ function openStore(o) {
     changed();
     return;
   }
+  if (o.store === "chest") return panel.open("stock", { onClose: () => { const first = !s.count["open:chest"]; event("open:chest"); if (first) brought(unload(s), true); changed(); } });
   panel.open("store", { name: o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", only: o.store === "closet" ? WEARS : null, onClose: () => {
     if ((o.loot || o.t === "corpse") && !list.some(Boolean)) finish(o);
     if (key) event(key);
+    // Raw things out of a box in his own yard are home already.
+    if ((o.loot || o.t === "corpse") && knows(s)) s.bag.forEach((v, i) => { if (v && isLoot(v.k)) { const rest = stow(s, v.k, v.n, v.w); s.bag[i] = rest ? { ...v, n: rest } : null; } });
     // The pistol behind the field is given once, here or at the farm.
     if (o.t === "gift" && !s.count["once:gate"] && !list.some((v) => v?.k === "pistol")) { event("once:gate"); firstGun(); }
     changed();
@@ -1184,8 +1185,8 @@ function work(dt) {
   if (!n.tool) {
     if (job.t < 0.42) return;
     job = null;
-    const amount = yieldOf(n), rest = give(s, n.gives[0], amount);
-    if (rest === amount) { setAuto(false); return fail("Ваш инвентарь полон"); }
+    const amount = yieldOf(n), rest = bring(s, n.gives[0], amount);
+    if (rest === amount) { setAuto(false); return fail(nowhere()); }
     collect(o, amount - rest);
     return;
   }
@@ -1207,6 +1208,7 @@ function labour() {
   if (sound === "grind") { burst(o.x + (s.x - o.x) * k, 1.05, o.z + (s.z - o.z) * k, [0xffd060, 0xff9030, 0xfff0b0], 7, 1.5, 0.035); shake = 0.05; }
 }
 const yieldOf = ({ gives: [, n, more = 0] }) => n + (Math.random() < more + (buffed(s, "keen") ? 0.35 : 0) ? 1 : 0);
+const nowhere = () => (knows(s) ? "Склад и рюкзак полны. Поставьте ещё полку" : "Ваш инвентарь полон");
 function chop(o) {
   const n = o.node, tool = findTool(s, n.tool);
   if (!tool || !world.objects.includes(o)) return;
@@ -1217,8 +1219,8 @@ function chop(o) {
   burst(o.x + (s.x - o.x) * 0.3, 0.9, o.z + (s.z - o.z) * 0.3, JUNK[o.t], 7, 0.9);
   if (o.left > 0) return;
   job = null;
-  const [k] = n.gives, amount = yieldOf(n), rest = give(s, k, amount);
-  if (rest === amount) { o.left = 1; setAuto(false); return fail("Ваш инвентарь полон"); }
+  const [k] = n.gives, amount = yieldOf(n), rest = bring(s, k, amount);
+  if (rest === amount) { o.left = 1; setAuto(false); return fail(nowhere()); }
   if (isTree(o.t)) { play("fall"); o.fell = Math.atan2(o.x - s.x, o.z - s.z); } else { play("crumble"); burst(o.x, 0.5, o.z, JUNK[o.t], 16, 1.3, 0.17); }
   event("cut:" + o.t);
   collect(o, amount - rest);
@@ -1262,31 +1264,21 @@ function heal() {
   cd = 0.7;
   consume(list, i);
 }
-function craft(k) {
-  const r = RECIPES[k];
-  if (hasOne(s, k)) { play("full"); return say(ITEMS[k].name + (sumOf(s.bag, k) ? " у вас уже есть" : s.gear.knife?.k === k ? " уже на поясе" : " уже лежит дома в ящике")); }
-  if (missing(s, r.cost).length || !staffed(s, r)) return play("full");
-  const armed = isGun(k) && !s.gear.gun;
-  const undo = JSON.stringify([s.bag, s.chest, s.built, s.closet]);
-  for (const [i, n] of Object.entries(r.cost)) take(s, i, n);
-  // The first knife goes to his belt and the first gun into his hand, there they are ready for the road.
-  if (ITEMS[k].slot === "knife" && !s.gear.knife) s.gear.knife = make(k);
-  else if (armed) s.gear.gun = { ...make(k), w: shotsOf(s, k) };
-  else if (give(s, k, r.n || 1, isGun(k) ? shotsOf(s, k) : undefined)) {
-    // Not enough room: put every material back.
-    const [bag, chest, built, closet] = JSON.parse(undo);
-    s.bag.splice(0, s.bag.length, ...bag);
-    s.chest.splice(0, s.chest.length, ...chest);
-    s.closet.splice(0, s.closet.length, ...closet);
-    s.built.forEach((b, i) => { if (b.store) b.store.splice(0, b.store.length, ...built[i].store); });
-    play("full");
-    return say("Ваш инвентарь полон");
-  }
-  play(r.at === "stove" ? "fire" : "craft");
-  say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name + (armed ? ", уже в руках" : ""));
-  gainXp(r.at === "gunbench" ? 20 : 8);
-  event("craft:" + k, r.n || 1);
+// Everything is made at once. times: how many of them.
+function craft(k, times = 1) {
+  const r = RECIPES[k], parts = (ITEMS[k].max || 1) > 1 && isLoot(k);
+  if (hasOne(s, k)) { play("full"); return say(ITEMS[k].name + (sumOf(s.bag, k) ? " у вас уже есть" : s.gear.knife?.k === k ? " уже на поясе" : " уже лежит на складе")); }
+  const got = produce(s, k, times, isGun(k) ? shotsOf(s, k) : undefined);
+  if (got === "full") { play("full"); return say(nowhere()); }
+  if (!got) return play("full");
+  const o = ["saw", "furnace"].includes(r.at) && world.objects.find((v) => v.t === r.at);
+  if (o) { o.hot = clock + 2.5; if (r.at === "saw") burst(o.x, 1, o.z, [0xe6cfae, 0xb8946c], 12, 0.9, 0.06); }
+  play(r.at === "stove" ? "fire" : r.at === "furnace" ? "smelt" : "craft");
+  say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name + (got.n > 1 ? ", " + got.n : "") + (got.hand && isGun(k) ? ", уже в руках" : ""));
+  gainXp(parts ? (3 * got.n) / (r.n || 1) : (r.at === "gunbench" ? 20 : 8) * (got.n / (r.n || 1)));
+  event("craft:" + k, got.n);
   save();
+  return got.n;
 }
 
 // The yard from above, see builder.js. t: what he chose in the window; without it he goes round what stands already.
@@ -1313,7 +1305,7 @@ const builder = createBuilder({
 const panel = createPanel({
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
-  s, icon, figure: setFigure, say, changed, consume, craft, place, travel,
+  s, icon, figure: setFigure, say, changed, consume, craft, roast, place, travel,
   improve, demolish(b) { const o = world.objects.find((v) => v.built === b), no = scrap(world, s, o); if (no) return fail(no); play("crumble"); burst(b.x, 0.8, b.z, [0xb98a5c, 0x8f6843], 14, 1.2, 0.14); save(); },
   graded() { event("up"); },
   saved: () => storage,
@@ -1865,8 +1857,6 @@ function want(k, build) {
   if (!up && !staffed(s, r)) return want(r.at, "up");
   const need = missing(s, r.cost)[0];
   if (!need) return here();
-  const m = holder(s, need[0]);
-  if (m) return s.zone ? { zone: 0 } : { at: world.objects.find((o) => o.built === m), k: need[0] };
   if (RECIPES[need[0]]) return want(need[0]);
   const src = SOURCE[need[0]] || [];
   return { src: src[src[1] && findTool(s, src[1] === "tree" ? "axe" : "pick") ? 1 : 0] || "" };
@@ -1882,16 +1872,12 @@ function goal() {
   return lock ? { zone: s.zone === lock.to ? lock.from : lock.to, clear: lock } : g;
 }
 function target() {
-  // Meat that roasts needs nobody: meanwhile the mark leads to what else there is to do.
-  const open = current(s)?.tasks.filter((t) => progress(s, t) < t.n) || [], task = sideways() ? errand(s) : open.find((t) => t.key !== "roast" || !pit.roasting(s.fire)) || open[0];
+  const open = current(s)?.tasks.filter((t) => progress(s, t) < t.n) || [], task = sideways() ? errand(s) : open[0];
   if (!task) return {};
   let [g, z] = task.goal.split(":");
   if (g === "bag") return { button: "pack" };
   if (g === "skill") return { button: "skills" };
   if (g === "craft" || g === "build" || g === "up") {
-    // A machine may already be making what the task asks for.
-    const m = g === "craft" && s.built.find((b) => isMachine(b) && b.k === z && running(b));
-    if (m) return s.zone ? { zone: 0 } : { at: world.objects.find((o) => o.built === m), k: z };
     const w = want(z, g === "up" ? "up" : g === "build");
     if (w.src === undefined) return w;
     [g, z] = w.src.split(":");
@@ -1934,19 +1920,18 @@ function target() {
 const goalZone = () => goal().zone;
 // What is still missing for the meat over the campfire: meat, wood, or only the way to it.
 function stoke() {
-  const b = s.fire, home = { ...s, zone: 0 }, closest = (list) => list.reduce((a, o) => (!a || dist(o) < dist(a) ? o : a), null);
-  if (pit.roasting(b)) return s.zone ? null : { at: world.objects.find((o) => o.t === "fire"), tip: "Мясо жарится, готовое не сгорит" };
-  if (!b.in[0] && !count(home, "meat")) {
+  const home = { ...s, zone: 0 }, closest = (list) => list.reduce((a, o) => (!a || dist(o) < dist(a) ? o : a), null);
+  if (!count(home, "meat")) {
     // Whoever has just shot a deer often forgets to look what it carries.
     const prey = closest(corpses.filter((c) => !c.empty && c.store.list.some((v) => v?.k === "meat")));
     if (prey) return { at: prey, tip: "Заберите мясо" };
     return s.zone === 1 ? { at: closest(foes.filter((f) => f.kind === "deer")) || closest(foes.filter((f) => f.kind === "wolf")), tip: "Нужно сырое мясо" } : { zone: 1, tip: "Сырое мясо дают олени и волки" };
   }
-  if (!b.in[1] && !pit.fuel(home)) {
+  if (!pit.most(home)) {
     const wood = closest(world.objects.filter((o) => o.t === "stick" || (isTree(o.t) && findTool(s, "axe"))));
     if (wood) return { at: wood, tip: "Для костра нужно бревно" };
   }
-  return s.zone ? null : { at: world.objects.find((o) => o.t === "fire"), tip: b.in[0] ? "Положите в костёр бревно" : "Положите мясо и бревно в костёр" };
+  return s.zone ? null : { at: world.objects.find((o) => o.t === "fire"), tip: "Пожарьте мясо на костре" };
 }
 
 // HUD.
@@ -1999,7 +1984,7 @@ function hud() {
   $("build").classList.toggle("glow", aim.button === "build");
   const boards = (o) => o?.t === "door" || o?.kind?.boards;
   const toil = { pry: boards(job?.o) ? "Отрываю доски" : "Вскрываю ломом", grind: "Пилю решётку", dial: "Вскрываю сейф", rummage: "Обыскиваю" }[job?.sound], opens = { bar: boards(near) ? "Оторвать доски ломом" : "Вскрыть ломом", saw: "Распилить решётку", safe: "Вскрыть сейф" };
-  const label = job ? toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : near.hole ? "Стена сломана: собрать" : near.ruin ? titleOf(near) + ": собрать заново" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store ? near.name : { cell: "Сбить замок", print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.ready(s.fire) ? ": забрать мясо" : pit.roasting(s.fire) ? ": мясо жарится" : s.fire.in[0] ? ": нужны дрова" : count(s, "meat") ? ": пожарить мясо" : ""), well: "Напиться из колодца", stove: "Плита: готовить", sofa: "Отдохнуть на диване", board: "Доска с планами", bench: "Верстак", gunbench: "Оружейный верстак", siren: "Сирена: позвать Орду",  radio: "Радиостанция" }[near.t] || (isMachine(near.built) ? BUILDS[near.t].name + (running(near.built) ? ": работает" : near.built.out.some(Boolean) ? ": забрать готовое" : "") : "") || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
+  const label = job ? toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : near.hole ? "Стена сломана: собрать" : near.ruin ? titleOf(near) + ": собрать заново" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store === "chest" ? "Склад" + (s.count["open:chest"] ? ": занято " + taken(s) + " из " + room(s) : "") : near.store ? near.name : { cell: "Сбить замок", print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.most(s) ? ": пожарить мясо" : count(s, "meat") ? ": нужны дрова" : ""), furnace: "Плавильная печь", saw: "Столярный стол", well: "Напиться из колодца", stove: "Плита: готовить", sofa: "Отдохнуть на диване", board: "Доска с планами", bench: "Верстак", gunbench: "Оружейный верстак", siren: "Сирена: позвать Орду",  radio: "Радиостанция" }[near.t] || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
   $("tip").textContent = label;
   $("tip").classList.toggle("busy", !!toil);
   if (toil) $("tip").style.setProperty("--p", Math.min(100, (100 * job.t) / job.long).toFixed(0) + "%");
@@ -2122,8 +2107,6 @@ function update(dt) {
   if (paused) return;
   gunTick(dt);
   reinforce(dt);
-  worked(heat(s, dt));
-  roasted(pit.tend(s.fire, dt));
   if (job && !way) {
     if (gap(job.o) > reachOf(job.o) + 0.4) job = null;
     else { work(dt); if (paused) return; }
@@ -2217,10 +2200,10 @@ function animate(dt) {
   else if (dark) fireLight.position.set(s.x + Math.sin(facing) * 0.7, floorY + 2, s.z + Math.cos(facing) * 0.7);
   if (fire) {
     // It burns low until there is something to roast.
-    const on = pit.roasting(s.fire);
-    blaze += (on - blaze) * Math.min(1, dt * 3);
+    glow = Math.max(0, glow - dt);
+    blaze += ((glow > 0) - blaze) * Math.min(1, dt * 3);
     if (spit.g.parent !== fire.g) fire.g.add(spit.g);
-    spit.show(s.fire.in[0]?.n || 0, pit.done(s.fire), pit.ready(s.fire), on ? dt : 0);
+    spit.show(glow > 0 ? spitted : 0, 1 - glow / 2.2, 0, glow > 0 ? dt : 0);
   }
   flames.forEach((p, i) => {
     p.visible = !!fire;
@@ -2246,7 +2229,7 @@ function animate(dt) {
     if (o.t === "camp" && s.time - s.folk[o.folk].t > SETTLE) { o.t = "hut"; world.restyle(o); play("build"); burst(o.x, 1, o.z, [0xc79a6a, 0x9c8f90], 16, 1.4); say(FOLK[o.folk].name + " достроил свой дом"); }
     if (o.t === "gate") { const leaf = o.g.userData.leaf, open = dist(o) < 1.5 ? -1.45 : 0; if (leaf) leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 9); }
     if (o.t === "furnace") {
-      const hot = running(o.built);
+      const hot = o.hot > clock;
       o.flame ??= o.g.add(new T.Sprite(flames[0].material.clone())).children.at(-1);
       o.flame.visible = !!hot;
       o.flame.position.set(0, 0.55, 0.72);
@@ -2316,15 +2299,9 @@ function loop(now) {
   if (runner) return runner.frame(Math.min(0.1, real));
   if (panel.mode) {
     if (figure) drawFigure(dt);
-    if (panel.mode === "station") {
-      // Machines work on while the hero stands in front of one.
-      if (worked(heat(s, dt)) | roasted(pit.tend(s.fire, dt))) panel.refresh();
-      else panel.tick();
-    }
     return;
   }
-  // The machines work on while he builds.
-  if (placing) { clock += dt; worked(heat(s, dt)); roasted(pit.tend(s.fire, dt)); }
+  if (placing) clock += dt;
   else if (!paused) update(dt);
   if (panel.mode) return;
   animate(dt);
@@ -2358,4 +2335,4 @@ export const ready = textures.then(async () => {
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
-if (import.meta.env.DEV) window.sever = { s, scene, tend: (dt) => roasted(pit.tend(s.fire, dt)), get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
+if (import.meta.env.DEV) window.sever = { s, scene, roast, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };

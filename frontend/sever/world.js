@@ -3,6 +3,7 @@ import * as T from "three";
 import { lockOf } from "./roads.js";
 import { LOOT, NODES, REGROW, FOLK, FORT, BUILDS, LOOSE, isTree } from "./data.js";
 import { put } from "./inventory.js";
+import { fillOf, isShelf } from "./stock.js";
 import { worn } from "./guns.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
@@ -251,7 +252,7 @@ export function createWorld(scene, s, arrive) {
     add("chair", 9.9, -7.6, 3.4);
     add("cabinet", 10.2, -11.5, 0, { store: "closet", name: "Шкаф для одежды", fill: s.closet.filter(Boolean).map((o) => o.k) });
     add("stove", 8.3, -11.4);
-    add("chest", 3.8, -6.2, Math.PI / 2, { store: "chest", name: "Маленький ящик" });
+    add("chest", 3.8, -6.2, Math.PI / 2, { store: "chest", fill: fillOf(s) });
     add("board", 16.2, -7.4, -0.35);
     add("junk", 13, -7);
     add("tire", 15.8, -5.4);
@@ -322,7 +323,7 @@ export function createWorld(scene, s, arrive) {
   }
   plan.forEach(grow);
   const yard = zone ? [] : [...plan];
-  if (!zone) for (const b of s.built) if (BUILDS[b.t]) add(b.t, b.x, b.z, b.rot, { built: b, store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined });
+  if (!zone) for (const b of s.built) if (BUILDS[b.t]) add(b.t, b.x, b.z, b.rot, { built: b, ...(isShelf(b) ? { store: "chest", fill: fillOf(s, b) } : { store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined }) });
   if (!zone) for (const [k, h] of Object.entries(s.folk)) {
     // First a tent and a heap of boards, later a house of their own.
     add(s.time - h.t > SETTLE ? "hut" : "camp", h.x, h.z, h.rot, { folk: k });

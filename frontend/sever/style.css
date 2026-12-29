@@ -666,3 +666,16 @@ h1, h2, p { margin: 0; font-weight: 500; }
 
 /* A page that was enlarged by accident: two fingers may make it small again. */
 .zoomed, .zoomed * { touch-action: manipulation !important; }
+
+/* How many at once, the storehouse, and the card of what came home. */
+.dial { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: auto; }
+.dial button { min-width: 44px; height: 44px; border: 1px solid #ffffff30; background: #0d161475; text-transform: uppercase; }
+.dial b { min-width: 2.2em; text-align: center; font-size: 1.5em; font-weight: 500; }
+.stock .full { color: #ff9a80; }
+.brought { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 6; padding: 0.8em 1.1em; background: #0d1614e0; border-top: 2px solid var(--teal); pointer-events: none; transition: opacity 0.6s; text-align: center; }
+.brought.gone { opacity: 0; }
+.brought h3 { font-size: 0.95em; font-weight: 500; text-transform: uppercase; margin: 0 0 0.5em; }
+.brought div { display: flex; gap: 0.5em; justify-content: center; }
+.brought i { position: relative; width: 3em; font-style: normal; }
+.brought i .art { display: block; width: 3em; height: 3em; }
+.brought p { margin: 0.6em 0 0; font-size: 0.9em; }
