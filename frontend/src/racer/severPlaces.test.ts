@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+// @ts-ignore: three comes without types
 import { Group } from 'three'
 // @ts-ignore: plain JS game module
 import { createWorld } from '../../sever/world.js'
