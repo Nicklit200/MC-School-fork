@@ -81,7 +81,8 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
       else say("Цель ещё далеко", 1);
     } else if (k === "heal") {
       if (paused || over || !balm?.left()) return;
-      if (run.hp >= RUN.hearts) say("Все сердца целы", 1);
+      if (run.held) wantStab = true;
+      else if (run.hp >= RUN.hearts) say("Все сердца целы", 1);
       else wantHeal = true;
     } else if (k === "pause") pause(true);
     else if (k === "on") pause(false);

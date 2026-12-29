@@ -70,7 +70,7 @@ export const ITEMS = {
   pistol: { name: "Пистолет", slot: "gun", dmg: 30, rate: 0.4, range: 10, mag: 8, load: 1.3, ammo: "ammo", wear: 220, note: "Лёгкий и быстрый. Шум слышат все вокруг." },
   shotgun: { name: "Дробовик", slot: "gun", dmg: 62, rate: 0.95, range: 6.5, mag: 4, load: 2, ammo: "shell", spread: 0.42, wear: 160, note: "Бьёт сразу по нескольким врагам вблизи." },
   rifle: { name: "Винтовка", slot: "gun", dmg: 58, rate: 0.7, range: 13, mag: 10, load: 1.8, ammo: "ammo", pierce: 2, wear: 260, note: "Дальний бой. Пуля пробивает двоих." },
-  crossbow: { name: "Арбалет", slot: "gun", dmg: 55, rate: 0.5, range: 11, mag: 1, load: 1.2, ammo: "arrow", quiet: true, sound: "bow", wear: 140, note: "Стреляет почти бесшумно. По врагу, который вас не видит, бьёт вдвое сильнее." },
+  crossbow: { name: "Арбалет", slot: "gun", dmg: 55, rate: 0.5, range: 11, mag: 1, quiver: 5, load: 1.2, ammo: "arrow", quiet: true, sound: "bow", wear: 140, note: "Стреляет почти бесшумно. По врагу, который вас не видит, бьёт вдвое сильнее." },
   smg: { name: "Автомат", slot: "gun", dmg: 21, rate: 0.13, range: 11, mag: 30, load: 2, ammo: "rounds", auto: true, sound: "burst", wear: 900, note: "Стреляет очередью, пока держите кнопку." },
   minigun: { name: "Миниган", slot: "gun", dmg: 19, rate: 0.07, range: 11, mag: 120, load: 3.6, ammo: "rounds", auto: true, spin: 0.8, slow: 0.4, pierce: 2, sound: "burst", wear: 3000, note: "Раскручивается почти секунду и замедляет вас, зато косит толпу." },
   axe: { name: "Топор", slot: "weapon", dmg: 16, rate: 0.7, reach: 1.7, wear: 45, note: "Рубит деревья. При добыче герой сам берёт его из рюкзака." },

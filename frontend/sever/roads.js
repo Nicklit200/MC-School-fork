@@ -5,7 +5,7 @@
 export const RUN = {
   speed: 5, side: 3.6, strafe: 4, ease: 0.1,
   appear: 15, clear: 12, grab: 6, touch: 0.8, walk: 1.3, room: 1.6,
-  hearts: 3, mercy: 1, range: 12, rate: 0.35, refill: 6, step: 1 / 60,
+  hearts: 3, mercy: 1, range: 12, rate: 0.35, step: 1 / 60,
   // How long a zombie holds the hero before it bites. Enough time to draw the knife, if there is one.
   hold: 1.4,
   // Between two bandages.

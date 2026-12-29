@@ -344,10 +344,11 @@ async function renew(i, how = null) {
 let runner = null;
 // What the hero has in his hands for the road: the gun with the rounds that are loaded, the knife on his belt and
 // what heals him.
-// The backpack stays closed while he runs. `more`: rounds in it, `spare`: a gun in it.
+// The backpack stays closed while he runs. `more`: rounds in it, `spare`: a gun in it. A crossbow has room for one
+// arrow only, the next ones hang on its quiver.
 export const hands = () => {
-  const g = s.gear.gun, it = ITEMS[g?.k];
-  return { gun: g?.k || null, rounds: g?.m || 0, mag: it?.mag || 0, more: it ? sumOf(s.bag, it.ammo) : 0, knife: !!s.gear.knife, balm: s.gear.quick, spare: s.bag.find((o) => o && ITEMS[o.k].slot === "gun")?.k || null };
+  const g = s.gear.gun, it = ITEMS[g?.k], m = g?.m || 0, more = it ? sumOf(s.bag, it.ammo) : 0, q = it?.quiver;
+  return { gun: g?.k || null, rounds: q ? Math.min(q, m + more) : m, mag: q || it?.mag || 0, more: q ? 0 : more, knife: !!s.gear.knife, balm: s.gear.quick, spare: s.bag.find((o) => o && ITEMS[o.k].slot === "gun")?.k || null };
 };
 // i: where he comes out, back: he starts at the far end.
 // trial: only a try with things that are lent, nothing of it is kept.
@@ -363,7 +364,8 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
     away = paused = false;
     return fail("Нет связи. Попробуйте ещё раз");
   }
-  const g = s.gear.gun, it = ITEMS[trial ? trial.gun : g?.k], has = hands(), lent = trial && { ...trial, balm: trial.balm && { ...trial.balm } }, cure = trial ? trial.balm : s.gear.quick;
+  const g = s.gear.gun, it = ITEMS[trial ? trial.gun : g?.k], has = hands(), cure = trial ? trial.balm : s.gear.quick;
+  let rounds = trial ? trial.rounds : has.rounds, cures = cure?.n || 0;
   // Both pictures at once are too much for a phone: the place he leaves is put away.
   world.clear();
   $("tip").textContent = "";
@@ -373,11 +375,11 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
     // The arrival is written down together with the finish: the page may be gone before he taps on.
     keep: () => { if (!trial) { s.due = i; save(); } return !!trial || storage; },
     gun: trial ? trial.gun : g?.k || null, art: (trial ? trial.gun : g) ? panel.art(trial ? trial.gun : g.k) : "", sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet,
-    ammo: () => (trial ? lent.rounds : g?.m || 0), knife: trial ? trial.knife : has.knife,
-    balm: cure ? { art: panel.art(cure.k), hearts: heartsOf(ITEMS[cure.k].hp), left: () => (trial ? lent.balm.n : s.gear.quick?.n || 0) } : null,
+    ammo: () => rounds, knife: trial ? trial.knife : has.knife,
+    balm: cure ? { art: panel.art(cure.k), hearts: heartsOf(ITEMS[cure.k].hp), left: () => cures } : null,
     names: { to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, advice: trial || back || has.gun ? "" : has.spare ? "Возьмите оружие в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик " + (i === 1 ? "у тропы." : "у ворот.") },
-    onShot() { if (trial) return void lent.rounds--; g.m--; note(s, "shot"); save(); },
-    onHeal() { if (trial) lent.balm.n--; else { if (!--s.gear.quick.n) s.gear.quick = null; save(); } },
+    onShot() { rounds--; if (trial) return; if (g.m > 0) g.m--; else take({ ...s, zone: 9 }, it.ammo, 1); note(s, "shot"); save(); },
+    onHeal() { cures--; if (trial) return; if (!--s.gear.quick.n) s.gear.quick = null; save(); },
     onStab() { if (!trial) { s.gear.knife = null; save(); } },
     onEnd(done, how) {
       runner = null;
