@@ -187,7 +187,8 @@ export class Kit {
 }
 // What was drawn with a Batch, as everything in the big places is, in the materials of the yard: home does without their
 // pictures. Which material, where its picture lies in the atlas, and how much brighter it has to be there.
-// ends: up to which corner every thing of the drawing reaches; each mesh remembers the same for its own corners.
+// ends: up to which corner every thing of the drawing reaches; each mesh remembers the same for its own corners, and frame:
+// how much of it is the first one, the shelf itself.
 const SURFACE = { wood: ["atlas", 0, 0, 2.1], grain: ["atlas", 0, 0, 3], bark: ["atlas", 0, 1, 1.5], rock: ["atlas", 1, 1, 1.35], canvas: ["atlas", 1, 0, 1.9], metal: ["metal", undefined, 0, 1.5] };
 function unpack(b, ends) {
   const root = new T.Group(), parts = {};
@@ -206,7 +207,7 @@ function unpack(b, ends) {
       for (let c = 0; c < 3; c++) { p.pos.push(q.pos[i * 3 + c]); p.nor.push(q.nor[i * 4 + c] / 127); p.color.push((q.tint[i * 4 + c] / 255) ** 2 * light); }
       for (const c of [0, 1]) { const v = uv[i * 2 + c], far = hi[h * 2 + c] - lo[h * 2 + c], k = (v - lo[h * 2 + c]) / Math.max(1, far) + ((h * 0.618) % 1) * Math.max(0, 1 - far); p.uv.push(x === undefined ? v : 0.012 + (c ? y : x) * 0.5 + 0.476 * ((h >> (3 + c)) % 2 ? 1 - k : k)); }
     }
-    for (let i = 0; i < m; i++) parts[surface(idx[i])[0]].idx.push(at[idx[i]]);
+    for (let i = 0; i < m; i++) { const p = parts[surface(idx[i])[0]]; p.idx.push(at[idx[i]]); if (idx[i] < ends[0]) p.frame = p.idx.length; }
   }
   for (const [kind, p] of Object.entries(parts)) {
     const g = new T.BufferGeometry(), mesh = new T.Mesh(g, M[kind]);
@@ -214,7 +215,7 @@ function unpack(b, ends) {
     g.setIndex(p.idx);
     // A thing without corners of this material ends where the one before it did.
     for (let i = 0; i < ends.length; i++) p.ends[i] ??= p.ends[i - 1] || 0;
-    g.userData.ends = p.ends;
+    Object.assign(g.userData, { ends: p.ends, frame: p.frame || 0 });
     mesh.castShadow = mesh.receiveShadow = true;
     root.add(mesh);
   }

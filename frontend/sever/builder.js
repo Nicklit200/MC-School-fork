@@ -188,6 +188,8 @@ export function createBuilder(g) {
       for (let i = 0; i < p.count; i++) { const a = sum[key(i)], l = Math.hypot(...a) || 1; for (const j of [0, 1, 2]) out[i * 3 + j] = a[j] / l; }
       const geo = new T.BufferGeometry().setAttribute("position", p).setAttribute("normal", new T.BufferAttribute(out, 3)), line = new T.Mesh(geo, rim);
       if (m.geometry.index) geo.setIndex(m.geometry.index);
+      // Around every small thing on a shelf the line would hide what it is: there only the shelf gets one.
+      if (m.geometry.userData.ends) geo.setDrawRange(0, m.geometry.userData.frame);
       line.position.copy(m.position);
       line.quaternion.copy(m.quaternion);
       line.scale.copy(m.scale);
