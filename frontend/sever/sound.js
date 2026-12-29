@@ -234,11 +234,11 @@ const SOUNDS = {
   crate(t) { for (let i = 0; i < 4; i++) tone(rnd(300, 360) + i * 40, t + i * 0.06, 0.09, 0.05, "sawtooth", sfx, 0.01); tone(120, t + 0.26, 0.16, 0.3, "sine", sfx, 0.003, 0.6); },
   door(t, v) { for (let i = 0; i < 3; i++) tone(rnd(190, 230) + i * 26, t + i * 0.07, 0.13, 0.05 * v, "sawtooth", sfx, 0.03, 1.12); hiss(t, 0.2, 900, 0.12 * v, { attack: 0.06, bend: 1.4 }); tone(120, t + 0.24, 0.09, 0.12 * v, "sine", sfx, 0.004, 0.7); },
   // Boards come off, a saw bites into steel, a dial clicks, somebody rummages, fists against a door.
-  pry(t) { for (let i = 0; i < 3; i++) tone(rnd(150, 210) + i * 45, t + i * 0.05, 0.12, 0.07, "sawtooth", sfx, 0.02, 1.25); hiss(t + 0.16, 0.06, 1400, 0.42, { wet: 0.2 }); tone(190, t + 0.16, 0.1, 0.3, "triangle", sfx, 0.002, 0.5); },
+  pry(t) { for (let i = 0; i < 3; i++) tone(rnd(150, 210) + i * 45, t + i * 0.05, 0.12, 0.07, "sawtooth", sfx, 0.02, 1.25); hiss(t + 0.16, 0.06, 1400, 0.36, { wet: 0.2 }); tone(190, t + 0.16, 0.1, 0.22, "triangle", sfx, 0.002, 0.5); },
   grind(t) { tone(rnd(205, 235), t, 0.36, 0.11, "sawtooth", sfx, 0.03, 0.88); tone(rnd(1640, 1820), t, 0.34, 0.035, "sawtooth", sfx, 0.02, 0.94); hiss(t, 0.36, 3600, 0.34, { q: 1.4, attack: 0.03, wet: 0.25 }); },
   dial(t) { for (let i = 0; i < 4; i++) { tone(1900, t + i * 0.09, 0.02, 0.09, "square", sfx, 0.001, 0.6); hiss(t + i * 0.09, 0.015, 4200, 0.12); } },
   rummage(t) { for (let i = 0; i < 4; i++) hiss(t + i * 0.12 + rnd(0, 0.04), 0.09, rnd(1500, 3000), 0.16, { attack: 0.02 }); tone(240, t + 0.3, 0.05, 0.09, "triangle", sfx, 0.002, 0.7); },
-  bang(t, v) { for (let i = 0; i < 3; i++) { const a = t + i * 0.27 + rnd(0, 0.05); tone(rnd(78, 96), a, 0.16, 0.55 * v, "sine", sfx, 0.002, 0.6); hiss(a, 0.07, 420, 0.4 * v, { wet: 0.3 }); } growl(t + 0.2, 92, 0.7, 0.2 * v); },
+  bang(t, v) { for (let i = 0; i < 3; i++) { const a = t + i * 0.27 + rnd(0, 0.05); tone(rnd(78, 96), a, 0.16, 0.34 * v, "sine", sfx, 0.002, 0.6); hiss(a, 0.07, 420, 0.24 * v, { wet: 0.3 }); } growl(t + 0.2, 92, 0.7, 0.13 * v); },
   drop(t) { tone(190, t, 0.08, 0.17, "triangle", sfx, 0.002, 0.6); hiss(t, 0.05, 1300, 0.12); },
   equip(t) { hiss(t, 0.1, 1900, 0.2, { bend: 0.5 }); tone(640, t + 0.06, 0.1, 0.1, "triangle", sfx, 0.002, 1.3); },
   eat(t) { for (let i = 0; i < 3; i++) hiss(t + i * 0.19, 0.09, rnd(1100, 1700), 0.3, { q: 1.5 }); },

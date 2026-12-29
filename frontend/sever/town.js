@@ -135,7 +135,7 @@ export const town = {
   shrub: { tone: "olive" },
   drift: { n: 24, tones: [0xd8942e, 0xc8702a, 0xb8502a, 0xe8e2d4] },
   wood: () => ({ kind: rand() < 0.2 ? "bare" : rand() < 0.25 ? "birch" : "round", tone: pick(["gold", "olive", "red", "olive"]), k: 1.05 + rand() * 0.45 }),
-  open: (x, z) => (Math.abs(z - 4) < 7 && Math.abs(x) > 30) || (Math.abs(x + 2) < 6 && Math.abs(z) > 30) || (z < -34 && x > -34 && x < 33) || (x < -34 && z > -20 && z < 9),
+  open: (x, z) => (Math.abs(z - 4) < 7 && Math.abs(x) > 30) || (Math.abs(x + 2) < 6 && Math.abs(z) > 30) || (z < -34 && x > -34 && x < 33) || (x < -34 && z > -20 && z < 9) || (x > 34 && x < 39 && z > -27 && z < -14),
   build(W, paint) {
     const { batch: b, put, fence } = W;
     // ---------- streets ----------
@@ -235,7 +235,7 @@ export const town = {
         p("frontdesk", 1.9, 7.5, 0); p("office", 1.9, 6.95, 0, { solid: 0 }); p("seats", 0.45, 10.3, E, { n: 3, hex: BLUE }); p("ficus", 4.5, 10.9, 0); p("board", 1.8, 6.6, 0, { w: 1.5 }); p("picture", 5, 7.6, -E, { art: "plan", w: 1, h: 0.72, frame: 0, y: 1.2 }); p("mess", 3.6, 9, 0, { n: 4 });
         p("cellfront", 1.25, 3.4, 0, { l: 2.5 }); p("cellfront", 3.75, 3.4, 0, { l: 2.5 }); p("cellfront", 2.5, 1.75, E, { l: 3.2, solid2: true });
         p("bunk", 0.56, 1.2, 0); p("bunk", 3.02, 1.2, 0); p("toilet", 1.95, 0.5, 0); p("toilet", 4.4, 0.5, 0); p("desk", 0.6, 5.3, E, { pc: 0, lamp: true }); p("chair", 1.35, 5.3, -E); p("tag", 0, 1.4, E, { art: "tagExit", w: 1.6, h: 0.59, y: 1.1 });
-        p("gunrack", 6.05, 0.3, 0); p("lockers", 7.92, 3, -E, { n: 4, hex: 0x5a6a5c, loot: "armoury" }); p("rack", 5.42, 3.4, E, { w: 3.2, loot: "armoury", sure: { armor: 1, helmet: 1 } }); p("crates", 7.5, 0.75, 0.1, { loot: "armoury" }); p("table", 6.7, 5, 0, { w: 1.1, d: 0.6, set: 0, loot: 0 });
+        p("gunrack", 6.05, 0.3, 0); p("lockers", 7.92, 3, -E, { n: 4, hex: 0x5a6a5c, loot: "armoury" }); p("rack", 5.42, 3.4, E, { w: 3.2, loot: "armoury", sure: { armor: 1, helmet: 1 } }); p("crates", 7.5, 0.75, 0.1, { loot: "armoury" }); p("table", 6.7, 5, 0, { w: 1.1, d: 0.6, set: 0, loot: 0 }); W.lamp(13.6, 2.4, -11.4, 0xffeacc, 15, 8);
         p("desk", 10.5, 2.4, 0, { hex: 0x8a5a3c, lamp: true, on: true }); p("office", 10.4, 3.2, P, { hex: 0x5a3a2c }); p("bookshelf", 8.95, 0.34, 0, { w: 1.2, goods: ["folders", "books", "folders", "books", null] }); p("board", 11.3, 0, 0, { w: 1 }); p("sofa", 8.75, 4.7, E, { hex: 0x6a4434 }); p("rug", 10.4, 4.4, 0, { w: 2, d: 1.5 }); p("ficus", 11.6, 6.1, 0); p("files", 11.65, 0.5, 0, { loot: 0 }); p("safe", 11.6, 1.5, -E);
         for (const x of [7.4, 10.4]) { p("desk", x, 8.2, 0, { on: x > 9 }); p("office", x + 0.1, 9, P + wob(0.6)); } p("files", 11.65, 10.6, -E, { n: 2, loot: 0 }); p("counter", 6.4, 11.05, P, { w: 1.6, loot: 0 }); p("lockers", 11.7, 7.4, -E, { n: 3, hex: 0x5a6a7c, loot: "police" }); p("mess", 8.8, 10.2, 0, { n: 3, r: 1.1 }); p("picture", 8.3, 6.6, 0, { art: "clock", w: 0.46, h: 0.46, y: 1.7, frame: 0 });
       },
@@ -300,7 +300,7 @@ export const town = {
       inside(p, f) {
         f("citizen", 2.2, 4.8); f("citizen", 4.6, 1.6); f("sprinter", 5, 3.6); f("citizen", 7.2, 3);
         p("cooler", 1.9, 0.45, 0, { w: 3.2 }); p("wallshelf", 4.9, 0.36, 0, { w: 1.7, goods: ["parts", "bottles", "parts", null, "parts"] }); p("gondola", 3.3, 2.9, 0, { w: 2.4, gap: 3 }); p("checkout", 0.78, 3.9, E); p("vending", 5.5, 5.1, -E); p("mess", 2.6, 4.7, 0, { n: 7 });
-        p("toilet", 8.15, 0.6, -E); p("basin", 6.36, 0.8, E); p("rack", 8.22, 3.6, -E, { goods: "parts", w: 2, sure: { battery: 1 } }); p("boxes", 6.6, 5.1, 0.2); p("bucket", 8.1, 5.2, 0);
+        p("rack", 7.35, 0.45, 0, { goods: "parts", w: 2.2, sure: { battery: 1 } }); p("ladder", 8.45, 2.4, -E, { h: 2.2 }); p("boxes", 6.6, 5.1, 0.2); p("bucket", 8.1, 5.2, 0);
       },
     });
     W.cover("canopy", [-22.6, 19.4, -10.4, 26], 4.9, (q) => {
@@ -328,7 +328,7 @@ export const town = {
         f("citizen", 2, 6.4); f("citizen", 5, 7.6); f("brute", 4.6, 2); f("citizen", 8.2, 6.8);
         p("lift", 3.2, 4.1, 0, { solid: 0, w: 3.2, d: 0.6 }); p("car", 3.2, 4.1, 0, { lift: 1.5, hex: 0x3f6a8a, leaves: 0, bare: 1 }); p("workbench", 1.5, 0.56, 0); p("toolwall", 1.5, 0, 0, { w: 2.2 }); p("tires", 5.7, 0.7, 0.3); p("tires", 0.62, 8.1, 2, { n: 5 }); p("barrel", 0.5, 2, 0, { hex: 0x3f6a9a }); p("barrel", 0.5, 2.7, 0, { hex: 0xa8543c }); p("hoist", 5.4, 5, -0.2); p("toolbox", 4.7, 7, 0.4); p("spill", 3.2, 4.6, 0); p("spill", 2.2, 7.4, 0);
         p("picture", 0, 6.8, E, { art: "stopsign", w: 0.9, h: 0.45, frame: 0, y: 1.2 });
-        p("rack", 7.4, 0.5, 0, { goods: "parts", sure: { motor: 1, disc: 2 } }); p("rack", 9.04, 2.1, -E, { goods: "parts" }); p("tires", 6.95, 3.5, 0, { n: 3, lean: 0 }); p("boxes", 8.9, 0.6, 0);
+        p("rack", 7.85, 0.48, 0, { goods: "parts", w: 2.6, sure: { motor: 1, disc: 2 } }); p("crates", 8.9, 2.4, 0.1); p("tires", 6.95, 3.5, 0, { n: 3, lean: 0 });
         p("desk", 6.95, 5.3, E, { on: true }); p("office", 7.8, 5.35, -E); p("files", 9.1, 6.3, -E, { loot: 0 }); p("seats", 6.9, 8.4, P, { n: 2, hex: 0xc89a38, solid: 1 }); p("picture", 7.1, 4, 0, { art: "price", w: 0.8, h: 0.61, frame: 0, y: 1.3 }); p("ficus", 9, 8.6, 0);
       },
     });
@@ -397,7 +397,7 @@ export const town = {
           const q = side(p, 0), r = side(p, 1);
           p("tag", 9.6, 6.4, -E, { art: "tagExit", w: 1.5, h: 0.55, y: 1.2 }); p("mess", 8.9, 1.6, 0, { r: 0.4, n: 4 }); p("ladder", 9.3, 8.7, P, { h: 2.4 });
           // A radio amateur kept his stock here.
-          q("desk", 1, 4.3, 0, { on: true, lamp: true }); q("office", 1, 5.1, P); q("workbench", 0.55, 7.4, E, { loot: "parts" }); q("toolwall", 0, 7.4, E, { w: 1.8 }); q("rack", 3.5, 8, -E, { w: 1.6, goods: "parts", sure: { battery: 1 } }); q("boxes", 1.4, 8.7, 0.1); q("drafts", 2.9, 3.8, 0);
+          q("desk", 1, 4.3, 0, { on: true, lamp: true }); q("office", 1, 5.1, P); q("workbench", 3.4, 7.8, -E, { loot: "parts" }); q("toolwall", 3.9, 7.8, -E, { w: 1.8 }); q("rack", 0.48, 7.7, E, { w: 2.2, goods: "parts", sure: { battery: 1 } }); q("boxes", 1.4, 8.7, 0.1); q("drafts", 0, 4.72, E);
           kitchen(q, { hex: 0x8a7a6a }); bedroom(q, { hex: 0x9aa0b0, drawers: true }); bathroom(q);
           // Half of the last flat fell down with the wall.
           r("rubble", 1.3, 7.6, 0.4, { k: 1 }); r("mess", 2.2, 5.4, 0, { n: 10, r: 1 }); r("mattress", 2.9, 8.2, 0.3); r("overturned", 1, 5, 1); r("tag", 3.9, 4.6, -E, { art: "tagAlive", w: 1, h: 0.42, y: 1.1 });
