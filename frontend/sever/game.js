@@ -333,7 +333,11 @@ async function renew(i) {
 // A run on foot that is going on, instead of the usual picture.
 let runner = null;
 // What the hero has with him for the road: his gun, the rounds in it and in the backpack, a knife.
-export const pocket = () => { const g = s.gear.gun, on = { ...s, zone: 9 }; return { gun: g?.k || null, rounds: g ? (g.m || 0) + count(on, ITEMS[g.k].ammo) : 0, knife: count(on, "knife") > 0 }; };
+// `spare`: a gun that he has not put on. For trying the road he can borrow rounds, they are only for this run.
+export const pocket = () => {
+  const g = s.gear.gun, on = { ...s, zone: 9 }, own = g ? (g.m || 0) + count(on, ITEMS[g.k].ammo) : 0;
+  return { gun: g?.k || null, own, rounds: g && s.lent ? Math.max(own, RUN.refill) : own, knife: count(on, "knife") > 0, spare: s.bag.some((o) => o && ITEMS[o.k].slot === "gun") };
+};
 // trial: only a try with things that are lent, nothing of it is kept.
 async function runRoad(i, road, trial = null) {
   const veil = $("fade");
@@ -342,25 +346,30 @@ async function runRoad(i, road, trial = null) {
   veil.className = "on";
   play("open");
   try { await Promise.all([Promise.race([loadArt(sharp()), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 60000))]), new Promise((go) => setTimeout(go, 420))]); } catch {
-    if (await renew(i)) return;
+    if (!trial && (await renew(i))) return;
     veil.className = "";
     away = paused = false;
     return fail("Нет связи. Попробуйте ещё раз");
   }
-  const back = !trial && s.zone === road.to, g = s.gear.gun, it = ITEMS[trial ? trial.gun : g?.k], lent = trial && { ...trial }, bag = { ...s, zone: 9 };
+  const back = !trial && s.zone === road.to, g = s.gear.gun, it = ITEMS[trial ? trial.gun : g?.k], has = pocket(), lent = trial ? { ...trial } : { rounds: has.rounds - has.own }, bag = { ...s, zone: 9 };
   // Both pictures at once are too much for a phone: the place he leaves is put away.
   world.clear();
   $("tip").textContent = "";
   document.body.classList.add("running");
   runner = createRunner({
-    R, s: trial ? {} : s, road, back, mild: ratio < 1.3, steady: !!s.steady, keep: () => { if (!trial) save(); return !!trial || storage; },
+    R, s: trial ? {} : s, road, back, mild: ratio < 1.3, steady: !!s.steady, 
+    // The arrival is written down together with the finish: the page may be gone before he taps on.
+    keep: () => { if (!trial) { s.due = i; save(); } return !!trial || storage; },
     gun: trial ? trial.gun : g?.k || null, sound: it?.sound || (it?.spread ? "blast" : "shot"),
-    ammo: () => (trial ? lent.rounds : g ? (g.m || 0) + count(bag, it.ammo) : 0), knife: trial ? trial.knife : pocket().knife,
-    names: { to: back ? "До дома" : "До фермы", here: back ? "Туман позади" : "Вы на ферме", link: "Ферма связана с домом.", advice: back || pocket().gun ? "" : "Пистолет поможет расчистить обратный путь. Осмотрите ящик у ворот." },
-    onShot() { if (trial) return void lent.rounds--; if (g.m > 0) g.m--; else take(bag, it.ammo, 1); note(s, "shot"); save(); },
+    ammo: () => lent.rounds + (!trial && g ? (g.m || 0) + count(bag, it.ammo) : 0), knife: trial ? trial.knife : has.knife,
+    names: { to: back ? (i ? "До конца дороги" : "До дома") : "До фермы", here: trial ? "Проба окончена" : back ? "Туман позади" : "Вы на ферме", link: "Ферма связана с домом.", advice: trial || back || has.gun || has.spare || s.count["once:gate"] ? "" : "Пистолет поможет расчистить обратный путь. Осмотрите ящик у ворот." },
+    onShot() { if (lent.rounds > 0) return void lent.rounds--; if (g.m > 0) g.m--; else take(bag, it.ammo, 1); note(s, "shot"); save(); },
     onStab() { if (!trial) { take(bag, "knife", 1); save(); } },
     onEnd(done, how) {
       runner = null;
+      if (!trial) delete s.lent;
+      // Once more: dark at once, the place behind is put away.
+      if (how === "again") { veil.style.transition = "none"; veil.className = "on"; void veil.offsetWidth; veil.style.transition = ""; }
       document.body.classList.remove("running");
       last = performance.now();
       if (how === "again") return void runRoad(i, road, trial);
@@ -405,6 +414,7 @@ function travel(i) {
   }, 420);
 }
 function arrive(i) {
+  delete s.due;
   away = false;
   s.zone = i;
   s.l = 0;
@@ -998,7 +1008,7 @@ function openFind(f) {
     changed();
     const i = f.once ? s.bag.findIndex((o) => o && ITEMS[o.k].slot === "gun") : -1;
     // Once this window is really closed.
-    if (i >= 0 && !s.gear.gun) setTimeout(() => panel.open("dialog", { title: ITEMS[s.bag[i].k].name, text: "Теперь в тумане можно стрелять на бегу: коснитесь зомби. С оружием обратную дорогу можно расчистить.", actions: [["Экипировать", () => { const at = s.bag.findIndex((o) => o && ITEMS[o.k].slot === "gun"); if (at >= 0 && equip(s, s.bag, at)) { if (!s.gear.gun.m) reload(s); play("equip"); changed(); } }], ["Позже"]] }), 120);
+    if (i >= 0 && !s.gear.gun) setTimeout(() => !panel.mode && s.bag[i] && panel.open("dialog", { title: ITEMS[s.bag[i].k].name, text: "Теперь в тумане можно стрелять на бегу: коснитесь зомби. С оружием обратную дорогу можно расчистить.", actions: [["Экипировать", () => { const at = s.bag.findIndex((o) => o && ITEMS[o.k].slot === "gun"); if (at >= 0 && equip(s, s.bag, at)) { if (!s.gear.gun.m) reload(s); play("equip"); changed(); } }], ["Позже"]] }), 120);
   };
   // Does something of his own lie in it now?
   const kept = !!s.places[s.zone]?.loot?.[f.id]?.k;
@@ -1161,7 +1171,7 @@ function heal() {
 }
 function craft(k) {
   const r = RECIPES[k];
-  if (hasOne(s, k)) return fail(ITEMS[k].name + " у вас уже есть");
+  if (hasOne(s, k)) { play("full"); return say(ITEMS[k].name + (sumOf(s.bag, k) ? " у вас уже есть" : " уже лежит дома в ящике")); }
   if (missing(s, r.cost).length || !staffed(s, r)) return play("full");
   const undo = JSON.stringify([s.bag, s.chest, s.built]);
   for (const [i, n] of Object.entries(r.cost)) take(s, i, n);
@@ -1259,12 +1269,13 @@ const panel = createPanel({
   pocket,
   // The road without a journey: for a quick look at it, with things that are lent.
   trial() {
-    if (s.zone || s.wave) return fail("Пробный забег запускается дома");
+    if (s.wave) return say("Сначала отбейте атаку");
+    if (s.zone) return say("Пробный забег запускается дома");
     const go = (t) => () => runRoad(4, ROADS.farm, t);
-    panel.open("dialog", { title: "Проба забега", text: "150 метров сквозь туман. Ничего не сохраняется, вещи дают на время.", actions: [["Без оружия", go({ gun: null, rounds: 0, knife: false })], ["Пистолет и 6 патронов", go({ gun: "pistol", rounds: 6, knife: false })], ["Только нож", go({ gun: null, rounds: 0, knife: true })]] });
+    panel.open("dialog", { title: "Проба забега", text: "150 метров сквозь туман. Ничего не сохраняется, вещи дают на время.", actions: [["Без оружия", go({ gun: null, rounds: 0, knife: false })], ["Пистолет и 6 патронов", go({ gun: "pistol", rounds: 6, knife: false })], ["Только нож", go({ gun: null, rounds: 0, knife: true })], ["Отмена"]] });
   },
-  // For trying the road: rounds up to what one run needs, never more.
-  refill() { const p = pocket(), k = s.gear.gun && ITEMS[s.gear.gun.k].ammo; if (k && p.rounds < RUN.refill) { put(s.bag, slotCount(s), k, RUN.refill - p.rounds); changed(); } },
+  // For trying the road: rounds up to what one run needs. They are lent, nothing piles up.
+  refill() { if (s.gear.gun && pocket().rounds < RUN.refill) { s.lent = true; changed(); } },
   async fullscreen() {
     try {
       if (document.fullscreenElement) return await document.exitFullscreen();
@@ -2097,8 +2108,9 @@ function loop(now) {
 }
 // Icons need the textures, so the first frame waits for them.
 export const ready = textures.then(async () => {
-  try { await prepare(s.zone, sharp()); } catch { s.zone = 0; [s.x, s.z] = [4.6, 4.4]; }
-  load();
+  try { await prepare(ZONES[s.due] ? s.due : s.zone, sharp()); } catch { delete s.due; s.zone = 0; [s.x, s.z] = [4.6, 4.4]; }
+  // He had reached the end of the road when the page went away.
+  if (ZONES[s.due]) arrive(s.due); else load();
   changed(true);
   for (const k of Object.keys(ITEMS)) if (!SHEET.includes(k)) icon(k);
   hud();

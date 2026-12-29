@@ -240,8 +240,8 @@ export function remember(W, f, mine) {
   const place = (W.state.places[W.zone] ??= {}), old = (place.loot ??= {})[f.id], left = (f.list || []).filter(Boolean);
   place.loot[f.id] = { t: old?.t ?? W.state.time, g: tierOf(f), ...(left.length ? { s: left.map((o) => [o.k, o.n, f.at.get(o) ?? 0, ...(o.w || o.m ? [o.w || 0] : []), ...(o.m ? [o.m] : [])]) } : {}), ...(f.kind.lock || f.o.lock ? { u: 1 } : {}), ...((mine ?? old?.k) && left.length ? { k: 1 } : {}) };
   f.empty = !left.length;
-  // A gift is given once. It counts as given when it is no longer there.
-  if (f.once && !left.some((o) => f.sure[o.k])) W.state.count["once:" + f.once] = 1;
+  // A gift is given once. It counts as given when its first thing is no longer there.
+  if (f.once && !left.some((o) => o.k === Object.keys(f.sure)[0])) W.state.count["once:" + f.once] = 1;
 }
 // Forgets what is so long ago that the place has filled up again. Locks hang there again as well.
 export function forget(place, now) {

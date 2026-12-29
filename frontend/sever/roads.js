@@ -30,12 +30,13 @@ export const roadTo = (a, b) => (a === b ? null : Object.values(ROADS).find((r) 
 
 // What the player has done on a road. Unknown or damaged entries are dropped, new groups join by themselves.
 export function progressOf(s, road) {
-  const all = (s.roads ??= {}), p = (all[road.id] ??= {}), known = new Set(road.groups.flatMap(foesOf));
+  const fine = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {}), all = (s.roads = fine(s.roads)), p = (all[road.id] = fine(all[road.id])), known = new Set(road.groups.flatMap(foesOf));
   p.v = 1;
-  p.dead = [...new Set((p.dead || []).filter((id) => known.has(id)))];
-  p.queue ??= {};
+  const list = (v) => (Array.isArray(v) ? v : []);
+  p.dead = [...new Set(list(p.dead).filter((id) => known.has(id)))];
+  if (!p.queue || typeof p.queue !== "object") p.queue = {};
   for (const g of road.groups) {
-    const ids = foesOf(g), old = (p.queue[g.id] || []).filter((id) => ids.includes(id));
+    const ids = foesOf(g), old = list(p.queue[g.id]).filter((id) => ids.includes(id));
     p.queue[g.id] = [...new Set([...old, ...ids])].filter((id) => !p.dead.includes(id));
   }
   return p;

@@ -156,6 +156,8 @@ describe('Sever road to the farm', () => {
     const s = { roads: { farm: { dead: ['fence1', 'nobody', 'fence1'], queue: { hay: ['hay3', 'x'], tree: null } } } }
     expect(left(s, farm)).toEqual([2, 3, 3, 3])
     expect(progressOf(s, farm).queue.hay[0]).toBe('hay3')
+    // Numbers and words where lists belong.
+    for (const roads of [5, 'x', [1], { farm: 7 }, { farm: 'x' }, { farm: { dead: 'fence1', queue: 'hay' } }, { farm: { dead: 3, queue: { hay: 'hay1', cart: 9 } } }]) expect(left({ roads }, farm)).toEqual([3, 3, 3, 3])
     expect(ROADS.air.by).toBe('bike')
     expect(ROADS.air.needs[0]).toBe('Мотоцикл')
   })

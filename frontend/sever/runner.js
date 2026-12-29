@@ -25,7 +25,9 @@ export function createRunner({ R, s, road, back = false, gun = null, sound = "sh
 
   // ---------- fingers and keys ----------
   function down(e) {
-    if (e.target.closest("button")) return;
+    const b = e.target.closest("[data-run]");
+    // The browser makes no click while another finger is down, so a second finger acts at once.
+    if (b) { if (!e.isPrimary) { e.preventDefault(); play("click"); act(b.dataset.run); } return; }
     e.preventDefault();
     if (paused || over) return;
     if (run.held) { wantStab = true; return; }
@@ -42,7 +44,8 @@ export function createRunner({ R, s, road, back = false, gun = null, sound = "sh
     if (["KeyA", "ArrowLeft", "KeyD", "ArrowRight"].includes(e.code)) { if (on && !paused) keys.add(e.code); else keys.delete(e.code); }
     else if (on && !e.repeat && ["Space", "KeyF", "KeyE"].includes(e.code)) { if (run.held) wantStab = true; }
     else if (on && !e.repeat && e.code === "Escape") { if (!over) pause(!paused); }
-    else return;
+    // The game behind the run hears nothing.
+    else return e.stopImmediatePropagation();
     e.preventDefault();
     e.stopImmediatePropagation();
   }
@@ -66,7 +69,8 @@ export function createRunner({ R, s, road, back = false, gun = null, sound = "sh
   window.addEventListener("keyup", key, true);
   window.addEventListener("blur", lost);
   document.addEventListener("visibilitychange", hide);
-  const fit = () => view.size(innerWidth, innerHeight);
+  // Upright the game rests, and afterwards he says when it goes on.
+  const fit = () => { if (innerWidth <= innerHeight) lost(); view.size(innerWidth, innerHeight); };
   window.addEventListener("resize", fit);
   fit();
 
