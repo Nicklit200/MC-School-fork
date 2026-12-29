@@ -1932,7 +1932,10 @@ function goal() {
 function unarmed() {
   if (s.gear.gun || spareGun(s) >= 0) return null;
   const w = want("zipgun");
-  return w.button ? { ...w, tip: "Сначала соберите самопал" } : { ...spot(...w.src.split(":")), tip: "Стрелять нечем. Для самопала нужно: " + ITEMS[w.k].name.toLowerCase() };
+  if (w.button) return { ...w, tip: "Сначала соберите самопал" };
+  // Everything for it lies at home already.
+  if (w.src === undefined) return { ...w, tip: "Стрелять нечем. Детали для самопала лежат дома" };
+  return { ...spot(...w.src.split(":")), tip: "Стрелять нечем. Для самопала нужно: " + ITEMS[w.k].name.toLowerCase() };
 }
 function target() {
   const open = current(s)?.tasks.filter((t) => progress(s, t) < t.n) || [], task = sideways() ? errand(s) : open[0];

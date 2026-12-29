@@ -362,6 +362,14 @@ describe('Sever marks', () => {
     expect([g.goal().at?.t, tip()]).toEqual(['stick', 'Стрелять нечем. Для самопала нужно: сосновое бревно'])
     s.bag[2] = { k: 'log', n: 1 }; s.bag[3] = { k: 'tape', n: 1 }
     expect([g.goal().button, g.goal().k, tip()]).toEqual(['craft', 'zipgun', 'Сначала соберите самопал'])
+    // In the wood, while the parts lie on his shelves at home: that is where the mark leads, and the game goes on.
+    Object.assign(s.chest, { 0: { k: 'nails', n: 3 }, 1: { k: 'bolts', n: 1 }, 2: { k: 'log', n: 1 }, 3: { k: 'tape', n: 1 } })
+    s.bag.fill(null)
+    s.zone = 1
+    expect([g.goal().zone, g.goal().tip]).toEqual([0, 'Стрелять нечем. Детали для самопала лежат дома'])
+    run(0.3)
+    s.zone = 0
+    s.chest.fill(null)
     // With a gun in the backpack it is the road again.
     s.bag[3] = { k: 'pistol', n: 1, w: 9 }
     expect([g.goal().clear?.id, g.goal().zone, tip()]).toEqual(['bor', 1, null])
