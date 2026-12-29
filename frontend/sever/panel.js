@@ -37,7 +37,7 @@ export function createPanel(g) {
   // How often a gun still fires, and how sure it is in his hands.
   const ready = (o) => (isGun(o.k) ? "<b>" + shots(o.w) + "</b>, точность " + sureOf(s, o.k) + "%.<br>" : "");
   function inventory() {
-    const o = ["in", "out"].includes(sel?.[0]) ? null : at(sel), it = o && ITEMS[o.k], usable = it && (it.food || it.water || it.hp || it.slot), name = !it ? "Применить" : ["weapon", "gun", "knife"].includes(it.slot) ? (sel[0] === "gear" ? "Убрать" : "Взять") : it.slot ? (sel[0] === "gear" ? "Снять" : "Надеть") : it.quick ? "Лечиться" : it.water && !it.food ? "Выпить" : it.food ? "Съесть" : "Применить";
+    const o = ["in", "out"].includes(sel?.[0]) ? null : at(sel), it = o && ITEMS[o.k], usable = it && (it.food || it.water || it.hp || it.slot), name = !it ? "Применить" : it.slot ? (sel[0] === "gear" ? "Снять" : "Надеть") : it.quick ? "Лечиться" : it.water && !it.food ? "Выпить" : it.food ? "Съесть" : "Применить";
     return '<section class="mine' + (packSize(s) > 20 ? " huge" : packSize(s) > 15 ? " roomy" : "") + '"><header>' + glyph("pack") + "<h2>Инвентарь</h2><span>" + (it ? it.name : "") + "</span></header>" +
       '<div class="bags"><div class="shelf"><label>Карманы</label>' + grid("bag", s.bag, 0, POCKETS) + "</div>" +
       '<div class="shelf"><label>Рюкзак</label>' + grid("bag", s.bag, POCKETS, packSize(s), !s.gear.back) + "</div></div>" +
@@ -124,7 +124,7 @@ export function createPanel(g) {
         "<div>" + v.gives.map(([name, tell, unit]) => "<p>" + name + "<span>" + tell(n * v.step) + (full ? unit : " <i>→</i> <b>" + tell((n + 1) * v.step) + unit + "</b>") + "</span></p>").join("") + "</div>" +
         "<ul>" + extra.map(([r, t]) => '<li class="' + (n >= r ? "ok" : "") + '"><i>' + (n >= r ? glyph("check") : r) + "</i>" + t + "</li>").join("") + "</ul></article>";
     };
-    return '<section class="skills"><header>' + glyph("skills") + "<h2>Навыки</h2><span>Уровень " + l.l + (l.l < TOP ? "<em>, до следующего " + (l.need - l.xp) + " опыта</em>" : "") + '</span><b class="purse' + (free ? " some" : "") + '">' + (free ? num(free, "свободное очко", "свободных очка", "свободных очков") : "Свободных очков нет") + '</b></header><div class="six">' + Object.entries(SKILLS).map(card).join("") + "</div></section>";
+    return '<section class="tree"><header>' + glyph("skills") + "<h2>Навыки</h2><span>Уровень " + l.l + (l.l < TOP ? "<em>, до следующего " + (l.need - l.xp) + " опыта</em>" : "") + '</span><b class="purse' + (free ? " some" : "") + '">' + (free ? num(free, "свободное очко", "свободных очка", "свободных очков") : "Свободных очков нет") + '</b></header><div class="six">' + Object.entries(SKILLS).map(card).join("") + "</div></section>";
   }
   function journal() {
     const now = s.step >= STEPS.length ? CHAPTERS.length : STEPS[s.step].chapter, c = CHAPTERS[page];

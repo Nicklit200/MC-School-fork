@@ -18,6 +18,8 @@ export const PAUSE = 4;
 export const calm = (s, pause) => rank(s, "shoot") >= 10 && pause >= PAUSE;
 // A gun that he makes himself: a smith gets more shots out of it.
 export const shotsOf = (s, k) => Math.round(ITEMS[k].wear * (1 + bonus(s, "smith")));
+// Whoever carried a gun before has used it: so many shots are left, from the worst to the best. Nothing for other things.
+export const worn = (k, worst = 0.15, best = 0.4) => (isGun(k) ? Math.max(1, Math.round(ITEMS[k].wear * (worst + Math.random() * (best - worst)))) : undefined);
 // Less than a fifth is left.
 export const low = (o) => !!o && o.w < ITEMS[o.k].wear / 5;
 export const broke = (k) => ITEMS[k].name + (ITEMS[k].she ? " сломалась" : " сломался");

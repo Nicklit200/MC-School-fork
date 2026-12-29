@@ -342,10 +342,11 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .row .bit b { position: absolute; right: 2px; bottom: 0; font-size: 0.82em; font-weight: 500; text-shadow: 0 1px 2px #000; }
 .row span { display: flex; flex-direction: column; margin-left: 0.3em; }
 .row small { color: var(--dim); }
+.tree header b { color: var(--gold); font-weight: 500; }
 /* Six skills, each a card with its own button. */
-.skills { width: 100%; max-width: calc(var(--u) * 116); }
-.skills .purse { margin-left: 1em; padding: 0.15em 0.7em; font-weight: 500; color: var(--dim); }
-.skills .purse.some { background: #846412; color: #ffe39a; }
+.tree { width: 100%; max-width: calc(var(--u) * 116); }
+.tree header .purse { margin-left: 1em; padding: 0.15em 0.7em; color: var(--dim); }
+.tree header .purse.some { background: #846412; color: #ffe39a; }
 .six { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: calc(var(--u) * 1); margin-top: calc(var(--u) * 0.6); }
 .skill { display: flex; flex-direction: column; justify-content: space-between; gap: 0.35em; min-width: 0; min-height: 0; padding: calc(var(--u) * 1.1) calc(var(--u) * 1.2); background: #0c1513a8; border: 1px solid #ffffff14; line-height: 1.22; }
 .skill.full { border-color: #e8b23c70; }
@@ -355,7 +356,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .skill h3 { margin: 0; font-size: 1.24em; font-weight: 500; line-height: 1.12; }
 .skill header small { color: var(--dim); }
 .skill header button { flex-direction: column; flex: none; min-width: max(calc(var(--u) * 7), 60px); height: max(calc(var(--u) * 5.2), 44px); background: #846412; border: 1px solid #e8b23c90; color: #ffe39a; line-height: 1; }
-.skill header button b { font-size: 1.5em; font-weight: 500; line-height: 0.9; }
+.tree .skill header button b { color: inherit; font-size: 1.5em; line-height: 0.9; }
 .skill header button small { color: inherit; line-height: 1.1; }
 .skill header button:disabled { background: #ffffff10; border-color: #ffffff20; color: var(--ink); }
 .skill .done { display: grid; place-items: center; height: 44px; color: var(--gold) !important; }
@@ -373,7 +374,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .skill li i { flex: none; display: grid; place-items: center; width: 1.5em; height: 1.2em; background: #ffffff14; font-style: normal; font-size: 0.88em; line-height: 1; }
 .skill li svg { width: 0.95em; height: 0.95em; color: #62d86c; }
 .skill .ok { color: var(--ink); }
-.skills > header em { font-style: normal; }
+.tree > header em { font-style: normal; }
 .skill .ok i { background: none; }
 .cell b.few { color: #ff7a5e; }
 #dock button { position: relative; }
@@ -468,7 +469,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
   .skill h3 { font-size: 1.1em; white-space: nowrap; }
   .skill header button { min-width: 46px; }
   .skill li { white-space: nowrap; }
-  .skills > header em { display: none; }
+  .tree > header em { display: none; }
   .blue small { font-size: 0.93em; white-space: nowrap; }
   .recipes header h2:not(:last-child) { font-size: 1.05em; }
 }

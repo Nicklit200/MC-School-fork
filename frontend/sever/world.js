@@ -1,8 +1,9 @@
 // Lays out each place: ground, scenery, resources and who waits there.
 import * as T from "three";
 import { lockOf } from "./roads.js";
-import { ITEMS, LOOT, NODES, REGROW, FOLK, FORT, BUILDS, isTree } from "./data.js";
+import { LOOT, NODES, REGROW, FOLK, FORT, BUILDS, isTree } from "./data.js";
 import { put } from "./inventory.js";
+import { worn } from "./guns.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
 import { mist } from "./mist.js";
@@ -30,8 +31,8 @@ const BOXES = { cell: [1.1, 1.1], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85
 export function lootFor(table) {
   const list = Array(10).fill(null);
   for (const [k, spec] of Object.entries(table)) {
-    const [a, b, chance, worst = 0.15, best = 0.4] = Array.isArray(spec) ? spec : [1, 2, spec], it = ITEMS[k];
-    if (Math.random() < chance) put(list, 10, k, a + Math.floor(Math.random() * (b - a + 1)), it.slot === "gun" ? Math.max(1, Math.round(it.wear * (worst + Math.random() * (best - worst)))) : undefined);
+    const [a, b, chance, ...left] = Array.isArray(spec) ? spec : [1, 2, spec];
+    if (Math.random() < chance) put(list, 10, k, a + Math.floor(Math.random() * (b - a + 1)), worn(k, ...left));
   }
   if (!list.some(Boolean)) put(list, 10, "cloth", 1);
   return list;
