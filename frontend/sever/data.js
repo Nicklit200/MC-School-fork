@@ -270,18 +270,18 @@ export const GRADES = [
 ];
 
 export const FOES = {
-  walker: { name: "Зомби", hp: 40, speed: 1.35, hit: 8, sight: 6.5, delay: 1.5, size: 1, xp: 14, loot: { cloth: 0.5, nails: 0.5, rope: 0.3, water: 0.2, can: 0.2 } },
-  runner: { name: "Бегун", hp: 30, speed: 3.7, hit: 6, sight: 8.5, delay: 1.1, size: 0.96, xp: 18, loot: { cloth: 0.6, bandage: 0.45, tape: 0.3 } },
-  heavy: { name: "Громила", hp: 110, speed: 1.1, hit: 19, sight: 6.5, delay: 1.9, size: 1.24, xp: 32, loot: { bolts: 0.8, nails: 0.8, tape: 0.5, can: 0.5, powder: 0.5 } },
+  walker: { name: "Зомби", hp: 40, speed: 1.35, hit: 8, sight: 6.5, delay: 1.5, size: 1, xp: 14, loot: { cloth: 0.35, nails: 0.3, rope: 0.2, water: 0.14, can: 0.14 } },
+  runner: { name: "Бегун", hp: 30, speed: 3.7, hit: 6, sight: 8.5, delay: 1.1, size: 0.96, xp: 18, loot: { cloth: 0.4, bandage: 0.45, tape: 0.2 } },
+  heavy: { name: "Громила", hp: 110, speed: 1.1, hit: 19, sight: 6.5, delay: 1.9, size: 1.24, xp: 32, loot: { bolts: 0.5, nails: 0.5, tape: 0.35, can: 0.35, powder: 0.4 } },
   boss: { name: "Смотритель", hp: 320, speed: 1.75, hit: 24, sight: 9, delay: 1.7, size: 1.45, xp: 90, loot: { med: 1, tape: 1, bolts: 1, can: 1 } },
   wolf: { name: "Волк", hp: 34, speed: 4, hit: 7, sight: 7, delay: 1.2, size: 1, xp: 16, animal: true, loot: { meat: 1, hide: 1 } },
   // The big places. Without armour a few blows are enough.
-  farmer: { name: "Фермер", hp: 60, speed: 1.6, hit: 14, sight: 7, delay: 1.35, size: 1, xp: 20, loot: { nails: 0.4, rope: 0.4, apple: [1, 2, 0.4], corn: [1, 2, 0.3], cloth: 0.3 } },
-  citizen: { name: "Горожанин", hp: 75, speed: 1.9, hit: 19, sight: 8, delay: 1.25, size: 1, xp: 24, loot: { cloth: 0.4, tape: [1, 1, 0.25], nails: 0.25, can: [1, 1, 0.18], choco: [1, 1, 0.12], bandage: [1, 1, 0.15] } },
+  farmer: { name: "Фермер", hp: 60, speed: 1.6, hit: 14, sight: 7, delay: 1.35, size: 1, xp: 20, loot: { nails: 0.3, rope: 0.25, apple: [1, 1, 0.3], corn: [1, 1, 0.25], cloth: 0.25 } },
+  citizen: { name: "Горожанин", hp: 75, speed: 1.9, hit: 19, sight: 8, delay: 1.25, size: 1, xp: 24, loot: { cloth: 0.3, tape: [1, 1, 0.18], nails: 0.2, can: [1, 1, 0.14], choco: [1, 1, 0.12], bandage: [1, 1, 0.15] } },
   sprinter: { name: "Спринтер", hp: 55, speed: 4.05, hit: 14, sight: 10, delay: 1, size: 0.97, xp: 30, quick: true, loot: { cloth: 0.4, bandage: [1, 2, 0.35], soda: [1, 1, 0.3], tape: [1, 1, 0.25] } },
   cop: { name: "Полицейский", hp: 150, speed: 1.75, hit: 24, sight: 8.5, delay: 1.35, size: 1.06, xp: 55, armor: 0.25, loot: { ammo: [3, 8, 0.8], bandage: [1, 1, 0.35], kevlar: [1, 1, 0.35], tape: [1, 1, 0.3] } },
   brute: { name: "Мясник", hp: 280, speed: 1.45, hit: 36, sight: 7.5, delay: 1.8, size: 1.34, xp: 90, big: true, loot: { stew: [1, 3, 0.7], bolts: [1, 3, 0.6], steel: [1, 2, 0.4], med: [1, 1, 0.3], powder: [2, 4, 0.5] } },
-  patient: { name: "Пациент", hp: 65, speed: 2.5, hit: 17, sight: 7, delay: 1.1, size: 0.97, xp: 26, loot: { bandage: [1, 2, 0.45], cloth: 0.5 } },
+  patient: { name: "Пациент", hp: 65, speed: 2.5, hit: 17, sight: 7, delay: 1.1, size: 0.97, xp: 26, loot: { bandage: [1, 2, 0.45], cloth: 0.35 } },
   medic: { name: "Санитар", hp: 130, speed: 1.9, hit: 24, sight: 8, delay: 1.3, size: 1.06, xp: 48, loot: { bandage: [1, 3, 0.7], med: [1, 1, 0.3], tape: [1, 1, 0.3] } },
   soldier: { name: "Солдат", hp: 190, speed: 1.8, hit: 28, sight: 9, delay: 1.35, size: 1.08, xp: 75, armor: 0.3, loot: { rounds: [6, 18, 0.8], ammo: [3, 8, 0.5], kevlar: [1, 1, 0.45], kit: [1, 1, 0.08], stew: [1, 1, 0.4] } },
   zero: { name: "Нулевой пациент", hp: 900, speed: 2.1, hit: 42, sight: 11, delay: 1.5, size: 1.55, xp: 320, big: true, boss: true, loot: { kit: [1, 2, 1], chip: [2, 3, 1], kevlar: [2, 4, 1], rounds: [20, 40, 1], motor: [1, 1, 0.6] } },
@@ -311,13 +311,14 @@ export const CHAPTERS = [
     { say: "Как же болит голова... Где я?", tasks: [t("open:truck", 1, "Осмотреть пикап", "truck")] },
     { say: "Бита! Уже спокойнее.", tasks: [t("equip:weapon", 1, "Вооружиться битой", "bag")] },
     { say: "Он поднимается... Надо бить первым.", tasks: [t("kill", 1, "Убить зомби", "foe", { fresh: true })] },
-    { tasks: [t("get:berry", 3, "Собрать ягоды", "bush", { fresh: true })] },
+    // Whatever he gathered before counts too: with the automatic mode the yard can be empty when the task comes.
+    { tasks: [t("get:berry", 3, "Собрать ягоды", "bush")] },
     { tasks: [t("eat", 1, "Съесть ягоды", "bag", { fresh: true })] },
   ] },
   { title: "Порядок дома", story: "За деревьями стоит брошенный дом. Стены ещё держатся.", steps: [
     { tasks: [t("house", 1, "Осмотреть дом", "house"), t("kill:home", 1, "Зачистить дом", "foe")] },
     { say: "Тут можно жить. Но сперва порядок.", tasks: [t("open:chest", 1, "Осмотреть ящик", "chest")] },
-    { tasks: [t("get:stone", 3, "Собрать известняк", "pebble", { fresh: true }), t("get:log", 3, "Собрать брёвна", "stick", { fresh: true }), t("get:fiber", 4, "Собрать волокно", "grass", { fresh: true })] },
+    { tasks: [t("get:stone", 3, "Собрать известняк", "pebble"), t("get:log", 3, "Собрать брёвна", "stick"), t("get:fiber", 4, "Собрать волокно", "grass")] },
   ] },
   { title: "Свои руки", story: "Голыми руками сосну не свалить. Нужны инструменты.", steps: [
     { tasks: [t("craft:axe", 1, "Сделать топор", "craft:axe")] },

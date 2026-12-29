@@ -53,6 +53,33 @@ describe('Sever trees', () => {
     expect([null, 1, 600, 900].map(yard)).toEqual([true, false, false, true])
   }, 30000)
 
+  it('come up again at home while he is there, but not before his eyes', () => {
+    const s = Object.assign(fresh(), { time: 5000 }), first = trees(0).world.objects.find((o: any) => o.t === 'bush')
+    s.taken[first.id] = s.time - 900
+    // He has just picked it, the yard is built, and then a quarter of an hour passes.
+    Object.assign(s, { time: s.time - 890 })
+    const world = createWorld(new Group(), s, true), there = () => world.objects.some((o: any) => o.id === first.id)
+    expect(there()).toBe(false)
+    Object.assign(s, { time: 5000, x: first.x + 3, z: first.z })
+    world.sprout()
+    expect(there()).toBe(false)
+    s.x = first.x + 20
+    world.sprout()
+    expect(there()).toBe(true)
+    expect(s.taken[first.id]).toBeUndefined()
+    // Only once.
+    const n = world.objects.length
+    world.sprout()
+    expect(world.objects.length).toBe(n)
+  }, 30000)
+
+  it('and everything else stay where they are when the blueprint is taken', () => {
+    for (const zone of [1, 2, 3]) {
+      const at = (prints: number[]) => createWorld(new Group(), Object.assign(fresh(), { zone, prints, folk: { gunsmith: { x: -13, z: -8, t: -999 } } }), true).objects.filter((o: any) => o.t !== 'print').map((o: any) => [o.t, o.x, o.z])
+      expect(at([zone]), 'place ' + zone).toEqual(at([]))
+    }
+  }, 30000)
+
   it('leave room to walk and to see', () => {
     expect([0, 1, 2, 3, 4, 5, 6].map((zone) => trees(zone).all)).toEqual([12, 30, 5, 4, 10, 13, 10])
   })

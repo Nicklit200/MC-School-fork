@@ -219,6 +219,21 @@ describe('Sever inventory', () => {
     expect(inv.fresh().gift.filter(Boolean).map((o: any) => [o.k, o.n])).toEqual([['pistol', 1], ['ammo', 6]])
   })
 
+  it('counts what he gathered before the lesson came, so an empty yard is no dead end', () => {
+    const s = inv.fresh(), step = (key: string) => STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === key))
+    for (const [k, n] of [['berry', 3], ['stone', 3], ['log', 3], ['fiber', 4]] as const) inv.note(s, 'get:' + k, n)
+    for (const key of ['get:berry', 'get:stone']) {
+      s.step = step(key)
+      s.base = { ...s.count }
+      expect(STEPS[s.step].tasks.every((t: any) => inv.progress(s, t) === t.n), key).toBe(true)
+    }
+    // Digging iron still counts from the moment the task is given.
+    inv.note(s, 'get:iron', 9)
+    s.step = step('get:iron')
+    s.base = { ...s.count }
+    expect(inv.progress(s, STEPS[s.step].tasks[0])).toBe(0)
+  })
+
   it('asks for more experience with every level and takes no level away from a game that has begun', () => {
     const need = Array.from({ length: 100 }, (_, i) => inv.needOf(i + 1))
     expect([need[0], need[4], need[9], need[19]]).toEqual([80, 300, 800, 2550])
