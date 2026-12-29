@@ -148,7 +148,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .window header > span { margin-left: auto; color: var(--dim); }
 .window .note { color: var(--dim); min-height: 2.7em; }
 .window footer { display: flex; gap: calc(var(--u) * 0.6); margin-top: calc(var(--u) * 0.9); flex: none; }
-.window footer button, .stack button, .sex button, .sign button, .gold { text-transform: uppercase; border: 1px solid #ffffff30; background: #0d161475; padding: 0 1em; height: max(calc(var(--u) * 3.7), 34px); }
+.window footer button, .stack button, .sex button, .sign button, .gold { text-transform: uppercase; border: 1px solid #ffffff30; background: #0d161475; padding: 0 1em; height: max(calc(var(--u) * 3.7), 44px); }
 /* Only for a mouse: on a phone the last touched button would keep that colour. */
 @media (hover: hover) { .window footer button:hover:not(:disabled, .gold), .stack button:hover:not(.gold) { background: #24453faa; } .window .gold:hover:not(:disabled) { background: #96731a; } }
 .window button:disabled { opacity: 0.38; cursor: default; }
@@ -232,7 +232,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .figure canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .drag { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 40; }
 .drag .art { width: calc(var(--u) * 7.6); height: calc(var(--u) * 7.6); filter: drop-shadow(0 8px 8px #000a); }
-#close { position: absolute; right: max(calc(var(--side) * 0.7), calc(var(--sr) - 14px)); top: calc(var(--u) * 1.8); flex-direction: column; gap: 0.9em; min-width: 40px; text-transform: uppercase; color: #dfe8e2; }
+#close { position: absolute; right: max(calc(var(--side) * 0.7), calc(var(--sr) - 14px)); top: calc(var(--u) * 1.8); flex-direction: column; gap: 0.9em; min-width: 44px; text-transform: uppercase; color: #dfe8e2; }
 #close svg { width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4); min-width: 22px; min-height: 22px; }
 #close span { writing-mode: vertical-rl; transform: rotate(180deg); }
 .recipes { width: calc(var(--u) * 40); }
@@ -626,7 +626,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 /* The stations: what can be made now carries a number, and the dial lies under the thumb. */
 .view-craft .recipes { flex: 1; max-width: calc(var(--u) * 58); }
 .view-craft .list { grid-template-columns: repeat(auto-fill, minmax(max(calc(var(--u) * 9), 70px), 1fr)); }
-.view-craft .card { opacity: 0.5; }
+.view-craft .card { opacity: 0.5; overflow-wrap: anywhere; hyphens: auto; }
 .view-craft .card.ready, .view-craft .card.on { opacity: 1; }
 .card em { position: absolute; left: 0.3em; top: 0.3em; display: grid; place-items: center; min-width: 1.7em; height: 1.55em; padding: 0 0.35em; border-radius: 0.8em; background: #1f7268; color: #eafff9; font-style: normal; font-weight: 600; line-height: 1; }
 .card em svg { width: 1em; height: 1em; }
@@ -635,6 +635,13 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .dial button:active:not(:disabled) { background: #2c6b61; }
 .dial b { text-align: center; font-size: 1.9em; line-height: 1; font-weight: 500; }
 .plan .dial + footer { margin-top: 0; }
+/* The button stays in sight at every size: the picture gives way first, then the list scrolls. */
+.make .mats { flex: 0 1 auto; min-height: calc(var(--u) * 6.4); overflow-y: auto; }
+.make .mats, .make .mats * { touch-action: pan-y; }
+.make .gain { margin: 0; }
+.make .blue { flex-shrink: 1000; }
+.make .blue .art { min-height: calc(var(--u) * 4); }
+@media (max-height: 700px) { .make .tale { display: none; } .make .blue { min-height: calc(var(--u) * 10); } }
 .mats .head { background: none; justify-content: space-between; padding: 0 0.8em 0.1em 0; color: var(--dim); font-size: 0.92em; }
 .mats .head b { color: inherit; font-weight: 400; }
 .have { display: flex; align-items: center; justify-content: center; gap: 0.7em; font-size: 1em; color: #a9c9e2; }
@@ -702,7 +709,6 @@ h1, h2, p { margin: 0; font-weight: 500; }
 /* Phones: every button is big enough for a thumb, what is left goes to the pictures. */
 @media (max-height: 520px) {
   .window footer button, .window .stack button { height: 44px; }
-  #close { min-width: 44px; }
   .window footer .square { flex: none; width: 46px; }
   .mine .cell { aspect-ratio: 1.08; }
   .stock .cell { aspect-ratio: 1.06; }
@@ -710,19 +716,19 @@ h1, h2, p { margin: 0; font-weight: 500; }
   .fill { margin-bottom: 5px; }
   .card em { font-size: 1.08em; }
   /* The picture stands beside its name and numbers. */
-  .make .blue { position: relative; align-items: flex-start; flex: 1 1 calc(var(--u) * 12); min-height: calc(var(--u) * 10); padding: 0.3em 0.6em 0.3em 36%; text-align: left; gap: 0.15em; }
+  .make .blue { position: relative; align-items: flex-start; flex: 1 1000 calc(var(--u) * 12); min-height: auto; padding: 0.3em 0.6em 0.3em 36%; text-align: left; gap: 0.15em; }
   .make .blue .art { position: absolute; left: 3%; top: 6%; bottom: 6%; width: 30%; max-width: none; min-height: 0; }
   .make .blue h2 { white-space: normal; line-height: 1.12; }
   .make .blue small { white-space: normal; min-height: 0; }
   .make .have { justify-content: flex-start; }
   .make { gap: calc(var(--u) * 0.8); }
   .dial button { height: 44px; }
-  .make .tale { display: none; }
-  .make .gain { margin: 0; padding: 0.35em 0.7em; line-height: 1.25; }
+  .make .gain { padding: 0.35em 0.7em; line-height: 1.25; }
 }
 /* There is more below. */
 .mats.rolls { mask-image: linear-gradient(#000 calc(100% - 22px), #0003); -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), #0003); }
 @media (max-height: 380px) {
   .mine .cell { aspect-ratio: 1.18; }
-  .mine footer button:not(.square) { flex: 1 1 0; min-width: 0; padding: 0; font-size: 0.88em; }
+  .mine footer button:not(.square), .store:not(.stock) footer button:not(.square) { flex: 1 1 0; min-width: 0; padding: 0; font-size: 0.88em; }
 }
+@media (max-height: 350px) { .view-settings .plan, .view-settings .stack { gap: 5px; } .view-settings .slide input { height: 26px; } }

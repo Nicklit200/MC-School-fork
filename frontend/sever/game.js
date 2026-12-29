@@ -496,7 +496,7 @@ function arrive(i) {
 }
 // What came home with him, on a card that goes away by itself. first: the shelves are new to him.
 function brought({ moved, lack }, first) {
-  if (moved.length || lack) panel.brought(moved, first, lack);
+  if (moved.length || first || lack) panel.brought(moved, first, lack);
 }
 function spawn(kind, x, z, o = {}) {
   const spec = FOES[kind], r = spec.animal ? beast(kind) : infected(kind), at = { x, z, l: o.l || 0 };
@@ -1117,6 +1117,8 @@ function roast(times) {
   spitted = n;
   gainXp(3 * n);
   play("fire");
+  // An open window tells it by itself.
+  if (!panel.mode) say("Пожарено мяса: " + n);
   event("roast", n);
   save();
   return n;
@@ -1274,6 +1276,7 @@ function craft(k, times = 1) {
   const o = ["saw", "furnace"].includes(r.at) && world.objects.find((v) => v.t === r.at);
   if (o) { o.hot = clock + 2.5; if (r.at === "saw") burst(o.x, 1, o.z, [0xe6cfae, 0xb8946c], 12, 0.9, 0.06); }
   play(r.at === "stove" ? "fire" : r.at === "furnace" ? "smelt" : "craft");
+  if (!panel.mode) say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name + (got.n > 1 ? ", " + got.n : "") + (got.hand && isGun(k) ? ", уже в руках" : ""));
   gainXp(parts ? (3 * got.n) / (r.n || 1) : (r.at === "gunbench" ? 20 : 8) * (got.n / (r.n || 1)));
   event("craft:" + k, got.n);
   save();

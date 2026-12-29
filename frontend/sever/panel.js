@@ -74,9 +74,9 @@ export function createPanel(g) {
   // wardrobe keeps the clothes: whoever looks for them finds them here as well.
   const lies = (kind) => kind === "all" || s.chest.some((o) => o && kindOf(o.k) === kind) || (kind === "wear" && s.closet.some(Boolean));
   const only = (where, list, kind) => '<div class="cells">' + list.map((o, i) => (o && (!kind || kindOf(o.k) === kind) ? cell(where, i, o) : "")).join("") + "</div>";
-  // One thing in three lines: its name and numbers, a word about it unless that only tells the numbers again, what it is
-  // needed for.
-  const brief = (o) => { const it = ITEMS[o.k], what = facts(o.k, o), to = it.dmg || it.def ? [] : uses(o.k); return "<b>" + it.name + "</b> " + what + (it.hp > 0 && /\d/.test(it.note) ? "" : "<br>" + it.note) + (to.length ? "<br><b>Для чего:</b> " + to.slice(0, 3).join(", ") + (to.length > 3 ? " и другое" : "") + "." : ""); };
+  // One thing in three lines: its name and numbers beside those of what he uses now, a word about it unless that only tells
+  // the numbers again, what it is needed for.
+  const brief = (o) => { const it = ITEMS[o.k], old = ITEMS[s.gear[it.slot]?.k], what = facts(o.k, o) + (!old ? "" : it.def ? ", на вас " + old.def + "%" : it.slot === "weapon" ? ", в руках " + old.dmg : ""), to = it.dmg || it.def ? [] : uses(o.k); return "<b>" + it.name + "</b> " + what + (it.hp > 0 && /\d/.test(it.note) ? "" : "<br>" + it.note) + (to.length ? "<br><b>Для чего:</b> " + to.slice(0, 3).join(", ") + (to.length > 3 ? " и другое" : "") + "." : ""); };
   function stock() {
     const { all, n, free, mark } = load(), mine = sel?.[0] === "bag", o = at(sel), it = o && ITEMS[o.k], kinds = Object.entries(KINDS).filter(([k]) => lies(k));
     if (!lies(sift)) sift = "all";
@@ -309,7 +309,7 @@ export function createPanel(g) {
     settle();
   }
   // A list of materials that is longer than its place shows that it goes on.
-  const settle = () => root.querySelectorAll(".mats").forEach((e) => e.classList.toggle("rolls", e.scrollHeight > e.clientHeight + 3));
+  const settle = () => root.querySelectorAll(".mats").forEach((e) => e.classList.toggle("rolls", e.scrollHeight > e.clientHeight + 10));
   function render() {
     const scroll = root.querySelector(".list,.bin")?.scrollTop;
     const lockedOpen = mode === "look" || mode === "dialog";
