@@ -227,9 +227,9 @@ describe('Sever inventory', () => {
       s.base = { ...s.count }
       expect(STEPS[s.step].tasks.every((t: any) => inv.progress(s, t) === t.n), key).toBe(true)
     }
-    // Digging iron still counts from the moment the task is given.
-    inv.note(s, 'get:iron', 9)
-    s.step = step('get:iron')
+    // Killing the first ones of the forest still counts from the moment the task is given.
+    inv.note(s, 'kill:1', 6)
+    s.step = step('kill:1')
     s.base = { ...s.count }
     expect(inv.progress(s, STEPS[s.step].tasks[0])).toBe(0)
   })

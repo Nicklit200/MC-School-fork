@@ -340,7 +340,8 @@ export const CHAPTERS = [
     { tasks: [t("kill:1", 6, "Убить заражённых в бору", "foe:1", { fresh: true }), t("open:crate", 2, "Обыскать ящики", "crate:1", { fresh: true })] },
   ] },
   { title: "Ржавая жила", story: "Для брони и рации нужно железо. Его много в старом карьере.", steps: [
-    { tasks: [t("get:iron", 9, "Добыть железо в карьере", "ore:2", { fresh: true })] },
+    // The furnace, the saw and the first three bars take eleven of them.
+    { tasks: [t("get:iron", 12, "Добыть железо в карьере", "ore:2")] },
     { tasks: [t("build:bench", 1, "Построить верстак дома", "build:bench")] },
   ] },
   { title: "Огонь и металл", story: "Руда сама по себе бесполезна. Её нужно расплавить.", steps: [

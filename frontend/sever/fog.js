@@ -125,6 +125,8 @@ function hand(gun) {
 }
 
 // mild: fewer leaves and rags of fog for a weak device. steady: the camera does not nod with the steps.
+// How far he sees at all, and how near the end is when its shape in the fog is as large as the real thing.
+const BLIND = 70, SAME = 41;
 export function createFog({ road, back = false, gun = null, quiet = false, mild = false, steady = false }) {
   const side = SIDES[road.id], FOG = side.air ?? AIR;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(65, 1, 0.06, 130), root = new T.Group(), length = road.length, fog = new T.Color(FOG), junk = [];
@@ -141,10 +143,19 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   ground(root, length, side.ground);
   // Everything beside the road, and what stands at both ends of it.
   const tools = kit(road, root), goalAt = ENDS[back ? road.from : road.to];
-  raise(tools, road.to, true);
-  raise(tools, road.from, false);
+  // The place he runs to comes first and on its own. For what stands behind the end of the road the shape in the fog
+  // is there, until both are of one size.
+  const ends = [() => raise(tools, road.to, true), () => raise(tools, road.from, false)], soil = root.children.length;
+  ends[back ? 1 : 0]();
+  let faces = tools.build();
+  const goals = new Set(root.children.slice(soil));
+  ends[back ? 0 : 1]();
   side.build(tools);
-  const faces = tools.build();
+  faces += tools.build();
+  // Everything else is lost in the fog when it is far away, but would still be drawn as a flat shape before the sky.
+  root.updateMatrixWorld(true);
+  const sights = [];
+  root.traverse((o) => { if (o.isMesh) { const edge = new T.Box3().setFromObject(o).max.z; sights.push({ o, edge, goal: goals.has(o) && edge < 1 - length }); } });
 
   // Sky, distant trees and the light at the end move with the hero.
   const far = new T.Group(), sunAt = new T.Vector3(-0.2, 0.17, -1).normalize();
@@ -208,6 +219,7 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     cam.position.set(x + Math.sin(clock * 53) * shake * 0.05, EYE + bob + Math.sin(clock * 47) * shake * 0.04, z);
     cam.rotation.set(-0.055 + kick * 0.018, 0, 0);
     U.focus.value[0].set(x, 0, z, 0);
+    for (const v of sights) v.o.visible = v.goal ? length - m < SAME : z - v.edge < BLIND;
     far.position.set(x * 0.94, 0, z);
     dome.position.set(x * 0.06, EYE, 0);
     // The lights of the place he runs to come closer, everything behind them hardly moves.
