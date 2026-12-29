@@ -95,7 +95,7 @@ describe('Sever shelves', () => {
     // Empty and full again.
     a.s.chest = []; refresh(a); expect(faces(left.g)).toBeLessThan(300)
     a.s.chest = logs(60); refresh(a); for (let i = 0; i < 60; i++) a.world.settle(0.05)
-    expect(corners(left.g).map((v: any) => v[1].map((n: number) => n.toFixed(4)))).toEqual(old.map((v: any) => v[1].map((n: number) => n.toFixed(4))))
+    expect(corners(left.g)).toEqual(old)
     // Also when he puts it elsewhere: the things on it go with it.
     a.world.set(left, 5, 12, Q); a.world.restyle(left)
     expect(corners(left.g)).toEqual(old)
@@ -128,7 +128,7 @@ describe('Sever shelves', () => {
     expect([box.fill, chest.g === still, low(box) < -1]).toEqual([2, true, true])
     let t = 0
     while (!g.world.settle(0.05)) expect((t += 0.05)).toBeLessThan(1.2)
-    expect([low(box) > -1e-4, g.world.settle(0.05)]).toEqual([true, false])
+    expect([low(box), g.world.settle(0.05)]).toEqual([0, false])
     // Two changes behind an open window: all that is new since then falls.
     g.s.chest = logs(27); refresh(g); g.s.chest = logs(30); refresh(g)
     const parts = box.g.children.map((m: any) => [m.geometry.attributes.position, m.geometry.userData.ends]), under = (i: number) => parts.every(([p, e]: any) => { for (let c = e[i - 1]; c < e[i]; c++) if (p.getY(c) > -1) return false; return true })

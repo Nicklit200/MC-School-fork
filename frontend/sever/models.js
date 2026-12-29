@@ -190,13 +190,13 @@ export class Kit {
 // ends: up to which corner every thing of the drawing reaches; each mesh remembers the same for its own corners, and frame:
 // how much of it is the first one, the shelf itself.
 const SURFACE = { wood: ["atlas", 0, 0, 2.1], grain: ["atlas", 0, 0, 3], bark: ["atlas", 0, 1, 1.5], rock: ["atlas", 1, 1, 1.35], canvas: ["atlas", 1, 0, 1.9], metal: ["metal", undefined, 0, 1.5] };
-function unpack(b, ends) {
+function unpack(b, ends, seed = 1) {
   const root = new T.Group(), parts = {};
   for (const { solid: q } of b.squares.values()) {
     const { v: n, i: m, idx, uv } = q, own = Int32Array.from({ length: n }, (_, i) => i), at = new Int32Array(n), lo = new Float32Array(n * 2).fill(1e9), hi = new Float32Array(n * 2).fill(-1e9);
     const head = (i) => { while (own[i] !== i) i = own[i]; return i; }, surface = (i) => { const c = q.tint[i * 4 + 3]; return SURFACE[tiles.names[c & 31]] || [c & 32 ? "shiny" : "plain"]; };
     // Corners of one face or one round body belong together: a picture in the atlas cannot be repeated, so the piece as a
-    // whole gets a spot of its own on it.
+    // whole gets a spot of its own on it, on every shelf another one.
     for (let i = 0; i < m; i += 3) for (const j of [1, 2]) own[head(idx[i + j])] = head(idx[i]);
     for (let i = 0; i < n * 2; i++) { const h = head(i >> 1) * 2 + (i & 1); lo[h] = Math.min(lo[h], uv[i]); hi[h] = Math.max(hi[h], uv[i]); }
     for (let i = 0, thing = 0; i < n; i++) {
@@ -205,7 +205,10 @@ function unpack(b, ends) {
       at[i] = p.color.length / 3;
       p.ends[thing] = at[i] + 1;
       for (let c = 0; c < 3; c++) { p.pos.push(q.pos[i * 3 + c]); p.nor.push(q.nor[i * 4 + c] / 127); p.color.push((q.tint[i * 4 + c] / 255) ** 2 * light); }
-      for (const c of [0, 1]) { const v = uv[i * 2 + c], far = hi[h * 2 + c] - lo[h * 2 + c], k = (v - lo[h * 2 + c]) / Math.max(1, far) + ((h * 0.618) % 1) * Math.max(0, 1 - far); p.uv.push(x === undefined ? v : 0.012 + (c ? y : x) * 0.5 + 0.476 * ((h >> (3 + c)) % 2 ? 1 - k : k)); }
+      for (const c of [0, 1]) {
+        const v = uv[i * 2 + c], far = hi[h * 2 + c] - lo[h * 2 + c], part = Math.min(0.8, far), k = part * ((v - lo[h * 2 + c]) / (far || 1)) + (1 - part) * ((h * 0.618 + seed * 0.37 + c * 0.5) % 1);
+        p.uv.push(x === undefined ? v : 0.012 + (c ? y : x) * 0.5 + 0.476 * (((h >> 3) + (seed >> c)) % 2 ? 1 - k : k));
+      }
     }
     for (let i = 0; i < m; i++) { const p = parts[surface(idx[i])[0]]; p.idx.push(at[idx[i]]); if (idx[i] < ends[0]) p.frame = p.idx.length; }
   }
@@ -704,7 +707,7 @@ function fort(t, grade) {
 // seed: which of the many shelves of its kind it is.
 export function scenery(t, grade = 0, seed) {
   if (["wall", "loop", "gate"].includes(t)) return fort(t, grade);
-  if (SHELVES[t]) { const { b, ends } = shelf(t, grade, seed); return unpack(b, ends); }
+  if (SHELVES[t]) { const { b, ends } = shelf(t, grade, seed); return unpack(b, ends, seed); }
   const g = new Kit(), P = Math.PI;
   const rock = (tint, at, size, r = rand() * 6) => g.add("rock", pick(stones), tint, at, size, [0, r, 0]);
   if (t === "rock") { rock(0xc9c3cc, [0, 0.42, 0], [1.5, 1.35, 1.3]); rock(0xb1aeb8, [0.68, 0.22, 0.24], [0.8, 0.7, 0.8]); rock(0xa5a3ab, [-0.55, 0.16, 0.45], [0.66, 0.55, 0.7]); rock(0xd6d0d2, [-0.2, 0.95, -0.1], [0.72, 0.5, 0.66]); }
