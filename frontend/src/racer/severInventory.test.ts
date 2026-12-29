@@ -197,6 +197,22 @@ describe('Sever inventory', () => {
     expect([11, 12, 13, 15].map(at)).toEqual(['cut:rock', 'zone:1', 'kill:deer', 'craft:spear'])
   })
 
+  it('takes only what he holds on the road: gun, knife and medicine have a place of their own', () => {
+    const s = inv.fresh()
+    s.bag[0] = inv.make('pistol'); s.bag[1] = { k: 'ammo', n: 12 }; s.bag[2] = inv.make('knife'); s.bag[3] = { k: 'med', n: 2 }
+    for (const i of [0, 2, 3]) expect(inv.equip(s, s.bag, i)).toBe(true)
+    expect([s.gear.gun.k, s.gear.knife.k, s.gear.quick.k]).toEqual(['pistol', 'knife', 'med'])
+    // Rounds count only when they are in the gun.
+    expect(s.gear.gun.m || 0).toBe(0)
+    expect(inv.reload(s)).toBe(8)
+    expect([s.gear.gun.m, s.bag[1].n]).toEqual([8, 4])
+    // One knife is enough, also when it hangs on the belt.
+    expect(inv.hasOne(s, 'knife')).toBe(true)
+    // A game from before the belt gets one.
+    const { knife: _, ...gear } = s.gear
+    expect(inv.restore(JSON.stringify({ ...s, gear }), null).gear.knife).toBeNull()
+  })
+
   it('leads over the field with a knife and to the pistol behind it', () => {
     const keys = STEPS.map((step: any) => step.tasks.map((t: any) => t.key)).flat(), i = keys.indexOf('zone:1')
     expect(keys.slice(i - 1, i + 2)).toEqual(['craft:knife', 'zone:1', 'once:gate'])

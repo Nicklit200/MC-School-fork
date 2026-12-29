@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 // @ts-ignore: plain JS game module
-import { ROADS, RUN, fair, finishRun, isClear, left, progressOf, startRun, stepRun, total, trip } from '../../sever/roads.js'
+import { ROADS, RUN, fair, finishRun, heartsOf, isClear, left, progressOf, startRun, stepRun, total, trip } from '../../sever/roads.js'
 
 type Input = { dir?: number; shoot?: string | null; armed?: number }
 const farm = ROADS.farm, sum = (l: number[]) => l.reduce((a, b) => a + b, 0)
@@ -147,6 +147,26 @@ describe('Sever road to the farm', () => {
     expect(into(slow, false, 40)).toEqual(['held', 'hurt'])
     expect([slow.hp, slow.knife, slow.killed.length]).toEqual([RUN.hearts - 1, 1, 0])
     expect(into(startRun({}, farm, false, 7), true, 40)).toEqual(['hurt'])
+  })
+
+  it('gives hearts back for a bandage, one at a time and never more than he has room for', () => {
+    expect([25, 60, 120].map(heartsOf)).toEqual([1, 2, 3])
+    const run = startRun({}, farm, false, 5), step = (input: object) => stepRun(run, input).map((e: any) => e.t)
+    expect(step({ heal: 1 })).toEqual([])
+    run.hp = 1
+    expect(step({ heal: 1 })).toEqual(['heal'])
+    expect(run.hp).toBe(2)
+    // The next one has to wait a moment, so a nervous finger does not waste it.
+    expect(step({ heal: 1 })).toEqual([])
+    for (let t = 0; t < RUN.salve + 0.1; t += RUN.step) step({})
+    expect(step({ heal: 3 })).toEqual(['heal'])
+    expect(run.hp).toBe(RUN.hearts)
+    // In the grip only the knife helps.
+    run.hp = 1
+    run.balm = 0
+    run.held = { id: run.foes[0].id, t: 0 }
+    expect(step({ heal: 3 })).toEqual([])
+    expect(run.hp).toBe(1)
   })
 
   it('stands still in the grip, whatever he presses', () => {

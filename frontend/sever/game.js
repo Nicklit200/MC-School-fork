@@ -5,7 +5,7 @@ import { survivor, human, FACES, infected, beast, pose, item, dispose, textures 
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
 import { createPanel } from "./panel.js";
 import { glyph, MARKS } from "./icons.js";
-import { ROADS, RUN, trip } from "./roads.js";
+import { ROADS, RUN, heartsOf, trip } from "./roads.js";
 import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
@@ -342,12 +342,12 @@ async function renew(i, how = null) {
 }
 // A run on foot that is going on, instead of the usual picture.
 let runner = null;
-// What the hero has with him for the road: his gun, the rounds in it and in the backpack, a knife.
-// `spare`: a gun that he has not put on. For trying the road he can borrow rounds, they are only for this run.
-let loan = 0;
-export const pocket = () => {
-  const g = s.gear.gun, on = { ...s, zone: 9 }, own = g ? (g.m || 0) + count(on, ITEMS[g.k].ammo) : 0;
-  return { gun: g?.k || null, own, rounds: g ? own + Math.max(0, Math.min(loan, RUN.refill - own)) : 0, knife: count(on, "knife") > 0, spare: s.bag.some((o) => o && ITEMS[o.k].slot === "gun") };
+// What the hero has in his hands for the road: the gun with the rounds that are loaded, the knife on his belt and
+// what heals him.
+// The backpack stays closed while he runs. `more`: rounds in it, `spare`: a gun in it.
+export const hands = () => {
+  const g = s.gear.gun, it = ITEMS[g?.k];
+  return { gun: g?.k || null, rounds: g?.m || 0, mag: it?.mag || 0, more: it ? sumOf(s.bag, it.ammo) : 0, knife: !!s.gear.knife, balm: s.gear.quick, spare: s.bag.find((o) => o && ITEMS[o.k].slot === "gun")?.k || null };
 };
 // i: where he comes out, back: he starts at the far end.
 // trial: only a try with things that are lent, nothing of it is kept.
@@ -363,8 +363,7 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
     away = paused = false;
     return fail("Нет связи. Попробуйте ещё раз");
   }
-  const g = s.gear.gun, it = ITEMS[trial ? trial.gun : g?.k], has = pocket(), lent = trial && { ...trial }, bag = { ...s, zone: 9 };
-  if (!trial) loan = has.rounds - has.own;
+  const g = s.gear.gun, it = ITEMS[trial ? trial.gun : g?.k], has = hands(), lent = trial && { ...trial, balm: trial.balm && { ...trial.balm } }, cure = trial ? trial.balm : s.gear.quick;
   // Both pictures at once are too much for a phone: the place he leaves is put away.
   world.clear();
   $("tip").textContent = "";
@@ -374,10 +373,12 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
     // The arrival is written down together with the finish: the page may be gone before he taps on.
     keep: () => { if (!trial) { s.due = i; save(); } return !!trial || storage; },
     gun: trial ? trial.gun : g?.k || null, art: (trial ? trial.gun : g) ? panel.art(trial ? trial.gun : g.k) : "", sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet,
-    ammo: () => (trial ? lent.rounds : g ? loan + (g.m || 0) + count(bag, it.ammo) : 0), knife: trial ? trial.knife : has.knife,
-    names: { to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, advice: trial || back || has.gun ? "" : has.spare ? "Наденьте оружие: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик " + (i === 1 ? "у тропы." : "у ворот.") },
-    onShot() { if (trial) return void lent.rounds--; if (loan > 0) loan--; else if (g.m > 0) g.m--; else take(bag, it.ammo, 1); note(s, "shot"); save(); },
-    onStab() { if (!trial) { take(bag, "knife", 1); save(); } },
+    ammo: () => (trial ? lent.rounds : g?.m || 0), knife: trial ? trial.knife : has.knife,
+    balm: cure ? { art: panel.art(cure.k), hearts: heartsOf(ITEMS[cure.k].hp), left: () => (trial ? lent.balm.n : s.gear.quick?.n || 0) } : null,
+    names: { to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, advice: trial || back || has.gun ? "" : has.spare ? "Возьмите оружие в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик " + (i === 1 ? "у тропы." : "у ворот.") },
+    onShot() { if (trial) return void lent.rounds--; g.m--; note(s, "shot"); save(); },
+    onHeal() { if (trial) lent.balm.n--; else { if (!--s.gear.quick.n) s.gear.quick = null; save(); } },
+    onStab() { if (!trial) { s.gear.knife = null; save(); } },
     onEnd(done, how) {
       runner = null;
       // Once more: dark at once, the place behind is put away.
@@ -1194,11 +1195,13 @@ function heal() {
 }
 function craft(k) {
   const r = RECIPES[k];
-  if (hasOne(s, k)) { play("full"); return say(ITEMS[k].name + (sumOf(s.bag, k) ? " у вас уже есть" : " уже лежит дома в ящике")); }
+  if (hasOne(s, k)) { play("full"); return say(ITEMS[k].name + (sumOf(s.bag, k) ? " у вас уже есть" : s.gear.knife?.k === k ? " уже на поясе" : " уже лежит дома в ящике")); }
   if (missing(s, r.cost).length || !staffed(s, r)) return play("full");
   const undo = JSON.stringify([s.bag, s.chest, s.built]);
   for (const [i, n] of Object.entries(r.cost)) take(s, i, n);
-  if (give(s, k, r.n || 1)) {
+  // The first knife goes to his belt, there it is ready for the road.
+  if (ITEMS[k].slot === "knife" && !s.gear.knife) s.gear.knife = make(k);
+  else if (give(s, k, r.n || 1)) {
     // Not enough room: put every material back.
     const [bag, chest, built] = JSON.parse(undo);
     s.bag.splice(0, s.bag.length, ...bag);
@@ -1289,16 +1292,14 @@ const panel = createPanel({
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
   reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
-  pocket,
+  hands, load() { const n = reload(s); if (n) { play("reload"); changed(); } return n; },
   // The road without a journey: for a quick look at it, with things that are lent.
   trial() {
     if (s.wave) return say("Сначала отбейте атаку");
     if (s.zone) return say("Пробный забег запускается дома");
-    const go = (road, trial) => () => runRoad(road.to, road, { trial }), kit = (road) => () => panel.open("dialog", { title: ZONES[road.to].name, text: road.length + " метров сквозь туман. Ничего не сохраняется, вещи дают на время.", actions: [["Без оружия", go(road, { gun: null, rounds: 0, knife: false })], ["Пистолет и 6 патронов", go(road, { gun: "pistol", rounds: 6, knife: false })], ["Только нож", go(road, { gun: null, rounds: 0, knife: true })], ["Отмена"]] });
+    const go = (road, trial) => () => runRoad(road.to, road, { trial }), kit = (road) => () => panel.open("dialog", { title: ZONES[road.to].name, text: road.length + " метров сквозь туман. Ничего не сохраняется, вещи дают на время.", actions: [["Без всего", go(road, { gun: null, rounds: 0, knife: false })], ["Пистолет, нож и аптечка", go(road, { gun: "pistol", rounds: 8, knife: true, balm: { k: "med", n: 1 } })], ["Только нож", go(road, { gun: null, rounds: 0, knife: true })], ["Отмена"]] });
     panel.open("dialog", { title: "Проба забега", text: "Какую дорогу посмотреть?", actions: [...Object.values(ROADS).filter((r) => r.by === "foot").map((r) => [ZONES[r.to].name, kit(r)]), ["Отмена"]] });
   },
-  // For trying the road: rounds up to what one run needs. They are lent, nothing piles up.
-  refill() { const p = pocket(); if (p.gun && p.rounds < RUN.refill) { loan = RUN.refill - p.own; changed(); } },
   async fullscreen() {
     try {
       if (document.fullscreenElement) return await document.exitFullscreen();

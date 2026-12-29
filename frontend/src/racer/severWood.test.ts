@@ -17,7 +17,10 @@ vi.hoisted(() => {
   })) as never
 })
 
-const trees = (zone: number) => {
+// Every place is built once, that takes long enough.
+const seen = new Map<number, ReturnType<typeof look>>()
+const trees = (zone: number) => { if (!seen.has(zone)) seen.set(zone, look(zone)); return seen.get(zone)! }
+const look = (zone: number) => {
   const world = createWorld(new Group(), Object.assign(fresh(), { zone }), true), count: Record<string, number> = {}
   for (const o of world.objects) if (isTree(o.t)) count[o.t] = (count[o.t] || 0) + 1
   return { world, count, sorts: Object.keys(count).sort(), all: Object.values(count).reduce((a, b) => a + b, 0) }

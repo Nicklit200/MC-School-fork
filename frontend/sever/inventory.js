@@ -29,7 +29,7 @@ export function fresh() {
     v: 2, story: 3, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
-    gear: { weapon: null, gun: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
+    gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
     // The box where the path comes out of the fog for the first time: a pistol that somebody left behind.
     gift: [{ ...make("pistol"), w: 86 }, make("ammo", 6), ...Array(STORE - 2).fill(null)],
     truck: [make("bat"), make("bandage", 3), make("water", 2), ...Array(STORE - 3).fill(null)],
@@ -416,5 +416,5 @@ export function restore(raw, oldRaw) {
 // The player asked to begin again when the road through the field came into the story. Saves from before are put aside once.
 export const outdated = (raw) => { try { const s = JSON.parse(raw); return !!s && s.story !== 3; } catch { return false; } };
 // Of some things one is enough.
-export const hasOne = (s, k) => !!ITEMS[k]?.one && count({ ...s, zone: 0 }, k) > 0;
+export const hasOne = (s, k) => !!ITEMS[k]?.one && (count({ ...s, zone: 0 }, k) > 0 || Object.values(s.gear).some((o) => o?.k === k));
 export const canMake = (s, k) => !hasOne(s, k) && !missing(s, (RECIPES[k] || BUILDS[k]).cost).length;
