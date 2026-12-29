@@ -1925,6 +1925,8 @@ function goal() {
   const lock = g.zone ? firstLock(s, g.zone) : g.clear || null;
   return lock ? { zone: s.zone === lock.to ? lock.from : lock.to, clear: lock } : g;
 }
+// All shelves are the same storehouse: the nearest one will do.
+const shelves = () => world.objects.filter((o) => o.store === "chest").reduce((a, o) => (!a || dist(o) < dist(a) ? o : a), null);
 function target() {
   const open = current(s)?.tasks.filter((t) => progress(s, t) < t.n) || [], task = sideways() ? errand(s) : open[0];
   if (!task) return {};
@@ -1943,7 +1945,7 @@ function target() {
   if (g === "deer") z = 1;
   // With nothing to shoot a home made gun comes first, as long as he finds what it takes right here.
   if (g === "road" && !s.gear.gun && spareGun(s) < 0) {
-    if (knows(s) && bestGun(s, s.chest) >= 0) return { at: world.objects.find((o) => o.t === "chest"), tip: "Возьмите со склада оружие" };
+    if (knows(s) && bestGun(s, s.chest) >= 0) return { at: shelves(), tip: "Возьмите со склада оружие" };
     const lack = missing(s, RECIPES.zipgun.cost).map(([k]) => sourceOf(k));
     if (!lack.length) return { button: "craft", k: "zipgun" };
     if (lack.every(isHere)) { [g, z] = lack[0].split(":"); tip = "Соберите детали для самопала"; }
@@ -1956,7 +1958,7 @@ function target() {
     tools = g === "door" ? (task.id === "saw" ? ["cutter", "disc"] : ["crowbar"]) : NODES[g]?.tool ? [NODES[g].tool] : [];
     const lack = tools.find((k) => !has(k)), name = lack && ITEMS[lack].name;
     if (!lack) break;
-    if (count({ ...s, zone: 0 }, lack)) return { tools, tip: name + (s.zone ? ": лежит на складе" : ": возьмите со склада"), ...(s.zone ? { zone: 0 } : { at: world.objects.find((o) => o.t === "chest") }) };
+    if (count({ ...s, zone: 0 }, lack)) return { tools, tip: name + (s.zone ? ": лежит на складе" : ": возьмите со склада"), ...(s.zone ? { zone: 0 } : { at: shelves() }) };
     const w = want(lack);
     tip = "Сначала сделайте: " + name.toLowerCase();
     if (w.src === undefined) return { tip, ...w };
