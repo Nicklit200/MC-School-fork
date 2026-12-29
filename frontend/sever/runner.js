@@ -99,14 +99,14 @@ export function createRunner({ R, s, road, back = false, gun = null, sound = "sh
     if (e.t === "seen" && f.group === "hay") play("rustle", 1, undefined, f.side * 0.85);
     if (e.t === "seen") play("groan", f.group === "hay" ? 0.6 : 0.9, undefined, f.from === "right" || f.from === "left" ? f.side * 0.85 : pan * 0.6);
     else if (e.t === "grab") play("attack", 0.85, undefined, pan * 0.6);
-    else if (e.t === "shot") { onShot?.(); view.shot(); play(sound); setTimeout(() => play("die", 1, undefined, pan * 0.5), 90); if (!armed()) { dry = true; say("Патроны закончились. Уклоняйтесь"); } }
+    else if (e.t === "shot") { onShot?.(); view.shot(); play(sound); setTimeout(() => play("die", 1, undefined, pan * 0.5), 90); if (!armed()) { dry = true; say((gun === "crossbow" ? "Стрелы" : "Патроны") + " закончились. Уклоняйтесь"); } }
     else if (e.t === "held") { letGo(); view.hurt(); play("attack", 1); }
     else if (e.t === "stab") { view.stab(); onStab?.(); play("hit"); play("die"); say("Нож сломался, зато вы живы"); }
     else if (e.t === "hurt") { view.hurt(); play("hurt"); box.classList.remove("bite"); void box.offsetWidth; box.classList.add("bite"); }
     else if (e.t === "lost") {
       over = true;
       play("death");
-      card("<h1>Вас повалили</h1><p>До цели оставалось " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + ". Зомби этого забега остались в поле" + (run.shots ? ", потраченные патроны не вернутся" : "") + ".</p>" + '<footer><button data-run="again" class="gold">Ещё раз</button><button data-run="quit">Вернуться</button></footer>');
+      card("<h1>Вас повалили</h1><p>До цели оставалось " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + ". Зомби этого забега остались в поле" + (run.shots ? ", потраченные " + (gun === "crossbow" ? "стрелы" : "патроны") + " не вернутся" : "") + ".</p>" + '<footer><button data-run="again" class="gold">Ещё раз</button><button data-run="quit">Вернуться</button></footer>');
     } else if (e.t === "done") finish();
   }
   let result = null;
@@ -179,12 +179,11 @@ export function createRunner({ R, s, road, back = false, gun = null, sound = "sh
     set($(".tip"), "textContent", tip);
     // Somebody close who is out of the picture and can still reach him.
     let l = false, r = false;
-    for (const f of run.foes) if ((f.state === "seen" || f.state === "grab") && !f.hit && f.z - run.m > 0 && f.z - run.m < RUN.range) {
-      const t = (f.z - run.m + RUN.touch) / RUN.speed;
-      if (Math.abs(f.x - run.x) - RUN.touch > RUN.strafe * (t - 0.05) + (f.state === "seen" ? RUN.walk * t : 0)) continue;
-      const q = view.side(f);
-      if (q < -0.97) l = true;
-      if (q > 0.97) r = true;
+    for (const f of run.foes) {
+      if ((f.state !== "seen" && f.state !== "grab") || f.hit || f.z <= run.m || f.z - run.m >= RUN.range) continue;
+      // Where he will stand when they meet: who is already reaching out keeps his spot.
+      const q = view.side(f), t = (f.z - run.m) / RUN.speed, x = f.x + Math.max(-RUN.walk * t, Math.min(RUN.walk * t, (f.state === "grab" ? f.aim : run.x) - f.x));
+      if (Math.abs(q) > 0.97 && Math.abs(x - run.x) < RUN.touch * 1.28 + RUN.strafe * (t - 0.05)) { if (q < 0) l = true; else r = true; }
     }
     $(".arrow.l").classList.toggle("on", l);
     $(".arrow.r").classList.toggle("on", r);

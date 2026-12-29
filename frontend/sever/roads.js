@@ -112,8 +112,8 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false } 
     if (away < -RUN.touch) { f.state = "past"; say(run, out, "past", f); continue; }
     if (f.state === "hidden" && away <= RUN.appear) {
       f.state = "seen";
-      // A hunter comes out on the side where the hero runs: hugging one edge all the way is no way through.
-      if (f.from === "hunt" && Math.abs(run.x) > 1) { f.side = Math.sign(run.x); f.x = f.side * HUNT; }
+      // Whoever hugs the edge finds the hunter on his side: one finger held down all the way is no way through.
+      if (f.from === "hunt" && Math.abs(run.x) > 3) { f.side = Math.sign(run.x); f.x = f.side * HUNT; }
       say(run, out, "seen", f);
     }
     if (f.state === "hidden") continue;

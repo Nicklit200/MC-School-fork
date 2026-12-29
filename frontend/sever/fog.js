@@ -316,9 +316,9 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     const e = o.fall * o.fall;
     if (lunge) {
       // Eyes and hands stay on the hero although the body leans.
-      const a = Math.max(-0.9, Math.min(0.9, Math.atan2(dx, Math.max(0.4, away)) - o.turn));
-      o.r.head.rotation.x = -(0.12 + lunge * 0.2) - o.r.torso.rotation.x - 0.1 * lunge;
-      o.r.head.rotation.y = a * lunge;
+      const a = Math.max(-0.9, Math.min(0.9, Math.atan2(dx, Math.max(0.4, away)) - o.turn)), look = Math.min(1, lunge * 3), h = o.r.head.rotation;
+      h.x += (-(0.12 + lunge * 0.3) - o.r.torso.rotation.x - h.x) * look;
+      h.y = a * look;
       if (!held) { l.up.rotation.z = -0.1 + lunge * (0.04 + a + (near > 0 ? 0.35 : 0)); r.up.rotation.z = 0.1 + lunge * (a - 0.04 - (near < 0 ? 0.35 : 0)); }
     }
     if (down) for (const [arm, k] of [[l, -1], [r, 1]]) { arm.up.rotation.x *= 1 - e * 0.94; arm.up.rotation.z += k * e * 0.75; arm.low.rotation.x *= 1 - e * 0.8; }
@@ -331,7 +331,7 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
       if (!(o.push > 0.4)) o.slip = Math.sign(-dx - run.vx * 0.2) || f.side;
       o.push = (f.hit ? 1 : Math.max(0, Math.min(1, (1.3 - Math.abs(dx)) / 0.5))) * Math.max(0, 1.25 - away);
     }
-    g.position.set(f.x + (o.slip || 0) * Math.max(0, (o.push || 0) - 0.4) * 1.5, down ? 0.12 * e : 0, -f.z + lunge * 0.25 - (o.push || 0));
+    g.position.set(f.x + (o.slip || 0) * Math.max(0, (o.push || 0) - 0.4) * 1.6, down ? 0.12 * e : 0, -f.z + lunge * 0.25 - (o.push || 0));
     g.rotation.set(down ? -1.5 * e : 0.12 + lunge * 0.2, o.turn, down ? 0.25 * e * f.side : 0, "YXZ");
   }
   // The zombie under a finger: a box around his body, never narrower than a fingertip.

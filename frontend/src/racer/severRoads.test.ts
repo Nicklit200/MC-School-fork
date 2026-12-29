@@ -42,6 +42,33 @@ describe('Sever road to the farm', () => {
     for (let seed = 1; seed <= 40; seed++) for (const back of [false, true]) for (const dir of [-1, 1]) expect(hold(s, back, dir, seed)).toBe('lost')
   })
 
+  it('lets a hasty player through who only taps once per zombie', () => {
+    const luck = (a: number) => () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff }
+    const arrives = (shortest: number, longest: number) => {
+      let ok = 0
+      for (let seed = 1; seed <= 400; seed++) {
+        const r = luck(seed * 7919), s = { roads: { farm: { been: true } } }, run = startRun(s, farm, seed % 2 === 0, seed), taps = new Map<string, any>()
+        while (run.state === 'run') {
+          let dir = 0
+          for (const f of run.foes) {
+            if (f.state !== 'seen' && f.state !== 'grab') continue
+            const tap = taps.get(f.id) ?? { at: run.t + 0.4 + r() * 0.4, len: shortest + r() * (longest - shortest), dir: 0 }
+            taps.set(f.id, tap)
+            if (run.t < tap.at) continue
+            // Away from him, unless the edge of the road is there.
+            tap.dir ||= run.x > 2.4 ? -1 : run.x < -2.4 ? 1 : f.x > run.x ? -1 : 1
+            if (run.t < tap.at + tap.len) dir = tap.dir
+          }
+          stepRun(run, { dir })
+        }
+        ok += run.state === 'done' ? 1 : 0
+      }
+      return ok / 400
+    }
+    expect(arrives(0.3, 0.9)).toBeGreaterThan(0.8)
+    expect(arrives(0.2, 0.5)).toBeGreaterThan(0.35)
+  })
+
   it('is free after three exact runs with a weapon', () => {
     const s = {}, all = farm.groups.map((g: any) => g.id), counts = [true, false, true].map((back, i) => { play(s, back, 10 + i, all); return sum(left(s, farm)) })
     expect(counts).toEqual([8, 4, 0])
