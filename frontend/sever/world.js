@@ -1,9 +1,10 @@
 // Lays out each place: ground, scenery, resources and who waits there.
 import * as T from "three";
-import { LOOT, NODES, FORT, BUILDS, isTree } from "./data.js";
+import { LOOT, NODES, FOLK, FORT, BUILDS, isTree } from "./data.js";
 import { put } from "./inventory.js";
-import { M, soil, crackTex, tileTex, tree, scenery, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
+import { M, soil, crackTex, tileTex, tree, scenery, human, FACES, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
 
+export const SETTLE = 240;
 export const EDGE = 21.5;
 export const SIZE = 24;
 // Light and colour of every place.
@@ -13,8 +14,8 @@ export const MOODS = [
   { sun: 0xffc08a, power: 4.2, dir: [-12, 11, 2], sky: 0xcfc6d6, earth: 0x82705f, fill: 2.3, fog: 0x33271f, near: 20, far: 40, grass: 0xbfab90, stone: 0xb8a698, crack: 0.78 },
   { sun: 0xa9c4ff, power: 2.5, dir: [-8, 14, 7], sky: 0x93abd8, earth: 0x4a545e, fill: 2.3, fog: 0x10191f, near: 19, far: 37, grass: 0x809a92, stone: 0x8b9298, crack: 0.92 },
 ];
-const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, saw: 0.7, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15 };
-const BOXES = { sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1] };
+const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, saw: 0.7, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15 };
+const BOXES = { cell: [1.1, 1.1], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1] };
 
 export function lootFor(table) {
   const list = Array(10).fill(null);
@@ -34,7 +35,7 @@ export function createWorld(scene, s) {
   const plan = [];
   const free = (x, z, d) => !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.r || 0) + (o.hw ? Math.max(o.hw, o.hd) : 0)) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
   function add(t, x, z, rot = 0, extra = {}) {
-    const g = isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.built?.grade), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal"].includes(t) ? 0.9 + rand() * 0.3 : 1;
+    const g = extra.rig ? extra.rig.g : isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.built?.grade), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
     g.scale.setScalar(size);
     g.rotation.y = rot;
     g.position.set(x, 0, z);
@@ -57,9 +58,11 @@ export function createWorld(scene, s) {
     const at = s.taken[id];
     if (at !== undefined && (zone || s.time - at < 420)) return;
     if (!zone && s.built.some((b) => Math.hypot(b.x - x, b.z - z) < 1.5)) return;
+    if (!zone && Object.values(s.folk).some((h) => Math.hypot(h.x - x, h.z - z) < 2.8)) return;
     // Some of the pines are birches and, in the forest, oaks. Places and ids stay as they were.
     const dice = (i * 37 + 11) % 20;
     if (t === "tree" && zone < 2) t = dice < 5 ? "birch" : zone && dice < 9 ? "oak" : t;
+    if (t === "rock" && zone === 2) t = [t, "lead", "sulfur", t][i % 4];
     reseed(1000 + i * 77);
     add(t, x, z, rot, { id, node: NODES[t], loot: t === "crate" ? lootFor(zone > 1 ? LOOT.army : LOOT.crate) : t === "cache" ? lootFor({ chip: [1, 1, 1], bolts: [1, 3, 0.8], tape: [1, 2, 0.6], bandage: [1, 2, 0.6] }) : null });
   }
@@ -89,6 +92,12 @@ export function createWorld(scene, s) {
   reseed(712 + zone * 627 + (zone ? s.trips * 37 : 0));
   const patches = [];
 
+  if (zone && s.folk.gunsmith && !s.prints.includes(zone)) {
+    // One part of the blueprint lies in every place, well guarded.
+    const [x, z] = [0, [-17, -16.5], [16.5, -17], [-17, 15]][zone];
+    add("print", x, z);
+    foe("heavy", x + 1.6, z + (z > 0 ? -1.4 : 1.4), { guard: true }); foe("walker", x + (x > 0 ? -2.2 : 2.6), z, { guard: true }); foe("runner", x, z + (z > 0 ? -2.6 : 2.6), { guard: true });
+  }
   if (zone === 0) {
     spots.push([-7.2, 9.4]);
     patches.push([-9, 7, 5.5], [1.5, 0, 3.4], [14, 3, 4], [-15, -8, 3]);
@@ -159,6 +168,8 @@ export function createWorld(scene, s) {
       lights.push(l);
       o.light = l;
     }
+    add("cell", 16, -13.5, 0, { empty: !!s.folk.gunsmith || !!s.follow });
+    if (!s.folk.gunsmith && !s.follow && s.built.some((b) => b.t === "gunbench")) { foe("walker", 14, -14.8, { guard: true }); foe("walker", 17, -11.2, { guard: true }); foe("runner", 14.4, -11.4, { guard: true }); }
     for (const [x, z] of [[0, -15], [-10.5, 12.5], [15.5, 1], [-16, -9]]) node("cache", x, z, 0);
     for (const [x, z] of [[5.5, 12], [-15, 3], [10.5, -13], [2, -2]]) node("crate", x, z, rand());
     add("barrel", 5, 6.5); add("barrel", 5.8, 7); add("tire", -4.6, 7); add("junk", 3, -7); add("truck", 15, 13, -0.4, { name: "Грузовик", dead: true });
@@ -168,6 +179,11 @@ export function createWorld(scene, s) {
   }
   plan.forEach(grow);
   if (!zone) for (const b of s.built) add(b.t, b.x, b.z, b.rot, { built: b, store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined });
+  if (!zone) for (const [k, h] of Object.entries(s.folk)) {
+    // First a tent and a heap of boards, later a house of their own.
+    add(s.time - h.t > SETTLE ? "hut" : "camp", h.x, h.z, 0, { folk: k });
+    add("friend", h.x + 0.9, h.z + 1.9, 0, { folk: k, rig: human(FACES[k]), name: FOLK[k].name });
+  }
   plan.length = 0;
   // The forest closes around every place.
   for (let i = 0; i < 74; i++) {
@@ -347,7 +363,7 @@ export function createWorld(scene, s) {
     changed: () => (grids = {}),
     // A new grade swaps the model, everything else stays.
     restyle(o) {
-      const g = scenery(o.t, o.built.grade);
+      const g = scenery(o.t, o.built?.grade);
       g.position.copy(o.g.position);
       g.rotation.copy(o.g.rotation);
       root.remove(o.g);
