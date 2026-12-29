@@ -76,9 +76,9 @@ const DECK = ["case", "can", "case", "ammo", "tins", "case", "drum", "carton", "
 const HIGH = 9, rows = (n, fn) => Array.from({ length: n }, (_, i) => fn(i));
 const rack = (w, n) => ({ draw: (b) => PROPS.rack[3](b, { w }), boards: rows(4, (i) => [0.21 + i * 0.56, w - 0.1, n, i < 3 ? 0.45 : HIGH]) });
 const low = (w, n, top, old) => ({ boards: rows(3, (i) => [i ? i * 0.42 + 0.035 : 0.065, w - 0.1, i < 2 ? n : top, i < 2 ? 0.37 : HIGH]), draw(b) {
-  PROPS.bookshelf[3](b, { w, n: 2, step: 0.42, d: 0.44, hex: old ? 0xa89c88 : 0xd8b48c, open: true, goods: [] });
-  // The one that came with the house was mended by somebody before him.
-  if (old) b.box("wood", 0xf0d8b0, w * 0.1, 0.62, -0.23, w * 0.84, 0.1, 0.022, 0, 0, 0.08).box("wood", 0xf0d8b0, w / 2 + 0.01, 0.2, 0.06, 0.026, 0.4, 0.12);
+  PROPS.bookshelf[3](b, { w, n: 2, step: 0.42, d: 0.44, hex: old ? 0x9c968c : 0xd8b48c, open: true, goods: [] });
+  // The one that came with the house has turned grey, and somebody mended it with fresh wood.
+  if (old) b.on({ dark: 1.25 }, () => b.box("wood", 0xffe8c0, w * 0.1, 0.62, -0.23, w * 0.84, 0.1, 0.022, 0, 0, 0.08).box("wood", 0xffe8c0, w / 2 + 0.01, 0.2, 0.06, 0.026, 0.4, 0.12).box("wood", 0xffe8c0, -w * 0.14, 0.375, 0.23, w * 0.56, 0.085, 0.022, 0, 0, -0.07));
 } });
 export const SHELVES = { smallbox: low(0.74, 2, 3), chest: low(1.04, 3, 3, true), box: rack(1.04, 3), wardrobe: rack(1.7, 4) };
 
