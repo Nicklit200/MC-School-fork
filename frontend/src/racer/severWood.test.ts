@@ -4,7 +4,7 @@ import { Group } from 'three'
 // @ts-ignore: plain JS game module
 import { createWorld } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
-import { fresh, gone, regrow } from '../../sever/inventory.js'
+import { fresh, gone, leaves, regrow } from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, FROM, isTree, NODES, RECIPES, ZONES } from '../../sever/data.js'
 
@@ -97,6 +97,25 @@ describe('Sever trees', () => {
     regrow(s, 0)
     expect(s.taken['0:3']).toBe(s.time)
   })
+
+  it('do not fill a box again that he has only looked into, a new trip does', () => {
+    const s = Object.assign(fresh(), { zone: 1 }), load = () => createWorld(new Group(), s, true).objects.filter((o: any) => o.loot), say = (list: any[]) => list.map((o) => [o.id, o.loot.filter(Boolean)])
+    const boxes = load()
+    expect(boxes.length).toBe(4)
+    // He takes all but the last thing out of three of them, and everything out of the fourth.
+    for (const o of boxes) { leaves(s, o.id, o.loot); let kept = false; o.loot.forEach((v: unknown, i: number) => { if (v && kept) o.loot[i] = null; kept ||= !!v }) }
+    boxes[3].loot.fill(null)
+    gone(s, boxes[3].id, false)
+    const left = say(boxes.slice(0, 3))
+    expect(say(load())).toEqual(left)
+    // The page was closed in between.
+    Object.assign(s, JSON.parse(JSON.stringify(s)))
+    expect(say(load())).toEqual(left)
+    regrow(s, 2)
+    expect(Object.keys(s.rests).length).toBe(3)
+    regrow(s, 1)
+    expect([Object.keys(s.rests), load().length]).toEqual([[], 4])
+  }, 30000)
 
   it('and everything else stay where they are when the blueprint is taken', () => {
     for (const zone of [1, 2, 3]) {

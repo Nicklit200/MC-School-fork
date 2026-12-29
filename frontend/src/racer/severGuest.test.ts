@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
-import { GUEST, keyFor, MAIN } from '../../sever/saves.js'
+import { forget, GUEST, keyFor, MAIN } from '../../sever/saves.js'
+// @ts-ignore: plain JS game module
+import { outdated, restore } from '../../sever/inventory.js'
 
 const { me, onLeave } = vi.hoisted(() => ({ me: vi.fn(), onLeave: vi.fn() }))
 vi.mock('../api/client', () => ({ api: { auth: { me } } }))
@@ -38,7 +40,7 @@ describe('Sever for friends', () => {
   })
 
   it('is a game of its own, also on the phone of the owner', () => {
-    const phone = (data: Record<string, string>) => ({ data, getItem: (k: string) => data[k] ?? null, setItem: (k: string, v: string) => { data[k] = v } })
+    const phone = (data: Record<string, string>) => ({ data, getItem: (k: string) => data[k] ?? null, setItem: (k: string, v: string) => { data[k] = v }, removeItem: (k: string) => { delete data[k] } })
     const owner = phone({ accessToken: 'x', [MAIN]: 'his game' })
     expect([keyFor(false, owner), keyFor(true, owner), owner.data[GUEST], owner.data[MAIN]]).toEqual([MAIN, GUEST, undefined, 'his game'])
     // A friend who began in the first hour goes on where he was, once.
@@ -48,6 +50,13 @@ describe('Sever for friends', () => {
     keyFor(true, friend)
     expect(friend.data[GUEST]).toBe('further on')
     expect(keyFor(true, phone({}))).toBe(GUEST)
+    // A new game of the friend is new, and the owner's button leaves the friend alone.
+    forget(GUEST, friend)
+    keyFor(true, friend)
+    expect([outdated(friend.data[GUEST]), restore(friend.data[GUEST], null).step, friend.data[MAIN]]).toEqual([false, 0, 'first steps'])
+    friend.data[GUEST] = 'second try'
+    forget(MAIN, friend)
+    expect([friend.data[GUEST], friend.data[MAIN]]).toEqual(['second try', undefined])
   })
 
   it('stays closed without the word in the link', async () => {
