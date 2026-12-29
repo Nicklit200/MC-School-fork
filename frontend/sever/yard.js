@@ -50,13 +50,27 @@ export function hindrance(world, s, { t, x, z, rot = 0, o = null, folk }) {
   const bad = world.objects.find((v) => minds(v) && meet(me, room(v)));
   if (bad) return bad.t === "rubble" ? "Сначала уберите обломки" : "Мешает: " + (bad.rig ? bad.name : low(titleOf(bad)));
   // Doors and holes of the house take a barrier exactly in the gap.
-  const gap = fort && world.openings.some((v) => v.x === x && v.z === z && v.along === !side);
+  const gap = fort && world.openings.find((v) => v.x === x && v.z === z);
+  if (gap && gap.along === side) return "Поверните, чтобы закрыть проход";
   if (t !== "floor" && !gap && world.walls.some((w) => meet(me, w))) return "Здесь стена дома";
   // Whoever lives there needs the place before his door as well.
   if (folk) { const [px, pz] = doorstep({ x, z, rot }), man = { x: px, z: pz, r: 0.3 }; if (world.walls.some((w) => meet(man, w)) || world.objects.some((v) => minds(v) && meet(man, room(v)))) return "Перед входом нет места"; }
   // Furniture must not seal a doorway: only walls do that, and walls can be broken. The own gates are open for him alone.
   if (!fort && !flat && !LOW.includes(t) && (world.lost({ x, z, ...size }) > 60 || world.lost({ x, z, ...size }, "hero") > 60)) return "Так вы загородите проход";
   return "";
+}
+// Where somebody goes who stands where this was put down: to the nearest free spot on his own side of every wall.
+export function aside(world, { x, z }, but) {
+  if (!(but?.r || but?.hw) || !meet({ x, z, r: 0.25 }, room(but))) return null;
+  const solid = [...world.walls, ...world.objects.filter((v) => isFort(v.built) && v !== but)];
+  for (let r = 0.3; r < 7; r += 0.3) for (let a = 0; a < 6.2; a += 0.39) {
+    const dx = Math.cos(a), dz = Math.sin(a), to = { x: x + dx * r, z: z + dz * r };
+    if (world.blocked(to.x, to.z, 0.3, "hero")) continue;
+    let clear = true;
+    for (let i = 0.1; i < r && clear; i += 0.1) clear = !solid.some((v) => meet({ x: x + dx * i, z: z + dz * i, r: 0.05 }, v));
+    if (clear) return to;
+  }
+  return null;
 }
 // The nearest place where it fits, looking around in rings.
 export function nearby(world, s, spot, x, z, far = 9) {
