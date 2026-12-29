@@ -137,11 +137,11 @@ export function createPanel(g) {
   }
   // What waits on the way and what the hero has with him.
   function way(road) {
-    const rest = left(s, road), n = rest.reduce((a, b) => a + b, 0), has = g.pocket(), been = progressOf(s, road).been;
+    const rest = left(s, road), n = rest.reduce((a, b) => a + b, 0), has = g.pocket(), been = progressOf(s, road).been, spare = s.bag.find((o) => o && ITEMS[o.k].slot === "gun");
     if (!n) return '<p class="trail free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>";
     return '<p class="trail"><b>' + road.length + " м</b>около " + Math.round(road.length / RUN.speed) + " с, опасно. " + (been || n < total(road) ? "В поле " + (n === 1 ? "остался " : "осталось ") + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" +
       (been || n < total(road) ? '<ul class="fields">' + road.groups.map((v, i) => '<li class="' + (rest[i] ? "" : "ok") + '">' + v.name + "<b>" + (rest[i] || glyph("check")) + "</b></li>").join("") + "</ul>" : "") +
-      '<p class="note">С собой: ' + (has.knife && (has.gun || has.spare) ? "нож, " : "") + (has.gun ? ITEMS[has.gun].name.toLowerCase() + ", патронов " + has.rounds + (has.rounds > has.own ? " (" + (has.rounds - has.own) + " даны на этот забег)" : "") : has.spare ? "оружие лежит в рюкзаке, наденьте его" : has.knife ? "только нож, он спасёт от одного захвата" : "оружия нет, можно только уклоняться") + ".</p>";
+      '<p class="note">С собой: ' + (has.knife && (has.gun || has.spare) ? "нож, " : "") + (has.gun ? ITEMS[has.gun].name.toLowerCase() + ", патронов " + has.rounds + (has.rounds > has.own ? ", из них " + (has.rounds - has.own) + " только на этот забег" : "") : spare ? ITEMS[spare.k].name.toLowerCase() + " в рюкзаке, возьмите в руки" : has.knife ? "только нож, он спасёт от одного захвата" : "оружия нет, можно только уклоняться") + ".</p>";
   }
   const beyond = () => '<section class="plan"><small>Далеко</small><h1>' + ROADS.air.name + '</h1><p class="trail">' + glyph("lock") + 'Нужен мотоцикл</p><p>Пешком туда не дойти: дорога длинная, и бродят по ней большие стаи.</p><ul class="needs"><li>' + glyph("next") + 'Механик, который соберёт мотоцикл</li><li>' + glyph("next") + 'Гараж 2 уровня</li><li>' + glyph("next") + 'Мотор, аккумулятор и два колеса</li></ul><p class="note">Эта дорога откроется в следующих обновлениях.</p></section>';
   function district() {
@@ -152,7 +152,7 @@ export function createPanel(g) {
       ZONES.map((v, i) => '<button data-op="place:' + i + '" style="left:' + v.at[0] + "%;top:" + v.at[1] + '%" class="pin risk' + i + (i === place ? " on" : "") + '"><i></i><span>' + v.name + "</span>" + (i === s.zone ? "<small>Вы здесь</small>" : "") + "</button>").join("") + '<button data-op="far" class="pin shut' + (place < 0 ? " on" : "") + '" style="left:16%;top:8%"><i>' + glyph("lock") + "</i><span>" + ROADS.air.name + "</span></button></section>" +
       (place < 0 ? beyond() : '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + ".</p>" + (road ? way(road) : "") + (run ? "" : '<div class="legend">' + z.marks.map((k) => "<span>" + mark(k) + MARKS[k][0] + "</span>").join("") + "</div>") +
       (road ? "" : '<p class="note">' + (place > 3 ? "Враги возвращаются к каждой вылазке, полки наполняются через полчаса игры." : "Когда вы возвращаетесь, ресурсы и враги появляются снова. Дом и ящики не меняются.") + "</p>") +
-      "<footer>" + btn("go", place === s.zone ? "Остаться здесь" : run ? "Бежать" : road ? "Перейти" : "Отправиться", "gold wide", !!s.wave && place !== s.zone) + (run && g.pocket().gun && g.pocket().rounds < RUN.refill ? btn("refill", "Патроны до " + RUN.refill, "teal") : "") + "</footer></section>");
+      "<footer>" + btn("go", place === s.zone ? "Остаться здесь" : run ? "Бежать" : road ? "Перейти" : "Отправиться", "gold wide", !!s.wave && place !== s.zone) + (run && g.pocket().gun && g.pocket().rounds < RUN.refill ? btn("refill", "Патроны до " + RUN.refill, "teal") : run && !g.pocket().gun && g.pocket().spare ? btn("arm", "Взять оружие", "teal") : "") + "</footer></section>");
   }
   function settings() {
     const bar = (k, label) => '<label class="slide">' + label + '<input type="range" min="0" max="1" step="0.05" value="' + s.sound[k] + '" data-volume="' + k + '" /></label>';
@@ -330,6 +330,7 @@ export function createPanel(g) {
     else if (cmd === "place") g.warm(place = +a);
     else if (cmd === "far") place = -1;
     else if (cmd === "refill") { g.refill(); play("reload"); }
+    else if (cmd === "arm") { if (tracked(() => equip(s, s.bag, s.bag.findIndex((o) => o && ITEMS[o.k].slot === "gun")))) play("equip"); }
     else if (cmd === "go") { const to = place; close(); if (to !== s.zone) g.travel(to); return; }
     else if (cmd === "help") mode = "help";
     else if (cmd === "face") return open("look");

@@ -42,10 +42,19 @@ function treeline(seedN, high, bare) {
     c.fillRect(0, h * 0.45, w, h);
   });
 }
-const HOMES = {
-  // The barn of the farm, and the roofs the hero comes from.
-  farm: (c, w, h) => { c.fillStyle = "#000"; c.fillRect(0, 0, w, h); c.fillStyle = "#fff"; c.beginPath(); c.moveTo(w * 0.18, h); c.lineTo(w * 0.18, h * 0.62); c.lineTo(w * 0.27, h * 0.4); c.lineTo(w * 0.42, h * 0.3); c.lineTo(w * 0.8, h * 0.34); c.lineTo(w * 0.93, h * 0.62); c.lineTo(w * 0.93, h); c.fill(); c.fillRect(w * 0.1, h * 0.52, w * 0.012, h); c.fillRect(w * 0.02, h * 0.8, w, h * 0.03); },
-  home: (c, w, h) => { c.fillStyle = "#000"; c.fillRect(0, 0, w, h); c.fillStyle = "#fff"; for (const [x, y, d, r] of [[0.08, 0.62, 0.26, 0.16], [0.4, 0.54, 0.24, 0.18], [0.7, 0.66, 0.24, 0.13]]) { c.fillRect(w * x, h * y, w * d, h); c.beginPath(); c.moveTo(w * (x - 0.03), h * y); c.lineTo(w * (x + d / 2), h * (y - r)); c.lineTo(w * (x + d + 0.03), h * y); c.fill(); c.fillRect(w * (x + d * 0.7), h * (y - r), w * 0.022, h * 0.16); } },
+// What stands at both ends: from the middle of the road, metres behind the end, width, depth, height of the walls, colour.
+// Right is positive for somebody who arrives. The shape in the fog is painted from the same numbers, 40 m before the end.
+const ENDS = {
+  farm: { wide: 19.5, at: 13.3, list: [[11.2, 13.2, 11.2, 14.4, 5.4, 0x9a5a48]] },
+  home: { wide: 37, at: -3.6, list: [[-9, 9.5, 6.6, 7, 3.2, 0x8a7560], [-17, 15, 6.4, 7, 3, 0x7c6a58], [9.6, 14, 6.6, 7, 3.4, 0x85705c]] },
+};
+const shape = ({ wide, at, list }) => (c, w, h) => {
+  const px = (x, y, d) => [((x * 54 / d - at) / wide + 0.5) * w, h - ((2.25 + (y - 1.65) * 54 / d) / wide) * 2 * h], fill = (p) => { c.beginPath(); p.forEach((q) => c.lineTo(...q)); c.fill(); };
+  c.fillStyle = "#000"; c.fillRect(0, 0, w, h); c.fillStyle = "#fff";
+  for (const [x, z, W, D, H] of list) {
+    const side = [[0.5, 0], [0.5, 0.9 * H], [0.577, H * 1.155 - W * 0.166], [0, H * 1.155 + W * 0.166]], line = [...side.map(([u, y]) => [-u * W, y]), ...side.reverse().map(([u, y]) => [u * W, y])], [a, b] = [-1, 1].map((k) => line.map(([u, y]) => px(x + u, y, 40 + z + k * D / 2)));
+    fill(a); fill(b); a.forEach((p, i) => i && fill([a[i - 1], p, b[i], b[i - 1]]));
+  }
 };
 
 // The ground: a wet road with ruts between two fields.
@@ -91,13 +100,7 @@ function scenery(root, length) {
   reseed(4711);
   // The near end: a sign, a barrier that somebody pushed aside.
   put("barrier", -5.4, 2, 0.5); put("cone", 4.7, 3.2, 0);
-  // Whoever comes home runs in between houses.
-  for (const [x, z, w, d, h, hex] of [[8.8, 9.5, 6.6, 7, 3.2, 0x8a7560], [16.5, 15, 6.4, 7, 3, 0x7c6a58], [-9.5, 15, 6.4, 7, 3.4, 0x85705c]]) {
-    b.at(x, z).box("plank", hex, 0, 0, 0, w, h, d).box("*plain", 0xffc870, -1.6, 1.1, -d / 2 - 0.02, 1, 1.1, 0.05).box("grain", 0x6a5442, 1.2, 0, -d / 2 - 0.02, 1, 2.1, 0.05);
-    for (const s of [-1, 1]) b.box("shingle", 0x6a5a50, s * w * 0.27, h + 0.5, 0, w * 0.64, 0.14, d + 0.8, 0, 0, -s * 0.5);
-  }
-  b.at(5.2, 2.5).rod("wood", 0x9a8068, 0, 0, 0, 0, 3.1, 0, 0.06, 7).rod("wood", 0x9a8068, 0, 3, 0, -0.6, 3.05, 0, 0.04, 6);
-  b.frame(-0.58, 2.62, 0, 0, 0, 0, () => ALL.lantern[3](b, {}, W), 1.6); put("tires", 5.4, 4, 0);
+  put("tires", 5.4, 4, 0);
   // 35 m: the broken fence. It runs along the left side and gives way.
   fence(W, -4.7, -6, -4.6, -31, "ranch"); fence(W, -4.6, -39, -4.8, -56, "ranch");
   for (let i = 0; i < 5; i++) b.at(-4.7 - rand() * 0.9, -32 - i * 1.5, wob(1.6)).box("wood", pick([0xb89c80, 0xa08870]), 0, 0.03 + i * 0.02, 0, 1.7, 0.05, 0.14, 0, 0, wob(0.2));
@@ -116,8 +119,13 @@ function scenery(root, length) {
   b.at(0, -length); for (const s of [-1, 1]) { b.box("wood", 0xc0a080, s * 4.4, 0, 0, 0.3, 4, 0.3).box("rock", 0xc0b8b0, s * 4.4, 0, 0, 0.55, 0.3, 0.55); b.bar("wood", 0xb89878, s * 4.4, 3, 0, s * 3.5, 3.92, 0, 0.15).rod("*metal", 0x5a5450, s * 1.25, 3.95, 0, s * 1.25, 3.5, 0, 0.016, 4); }
   b.box("wood", 0xb89878, 0, 3.9, 0, 9.9, 0.26, 0.3).box("wood", 0xe0c09a, 0, 2.86, 0, 3.1, 0.68, 0.08).sign("farm", 0, 2.92, 0.05, 2.9, 0.57).sign("farm", 0, 2.92, -0.05, 2.9, 0.57, P);
   put("mailbox", 5.3, length - 1.2, 0); put("pumpkins", -5.2, length - 1.6, 0.4);
-  b.at(8.6, -(length + 9)).box("plank", 0x9a5a48, 0, 0, 0, 7, 3.4, 9).box("grain", 0xe8e2d4, 0, 0, 4.52, 2.6, 2.7, 0.05); b.at(8.6, -(length + 9)); for (const s of [-1, 1]) b.box("shingle", 0x7a6a5e, s * 2, 3.9, 0, 4.7, 0.14, 9.8, 0, 0, -s * 0.52);
-  b.at(5.4, -(length + 1)).rod("wood", 0x9a8068, 0, 0, 0, 0, 3.1, 0, 0.06, 7).rod("wood", 0x9a8068, 0, 3, 0, -0.6, 3.05, 0, 0.04, 6); b.frame(-0.58, 2.62, 0, 0, 0, 0, () => ALL.lantern[3](b, {}, W), 1.6);
+  // Whoever arrives runs in between real buildings, on both sides.
+  for (const e of ["farm", "home"]) for (const [x, z, w, d, h, hex] of ENDS[e].list) {
+    if (e === "farm") b.at(x, -(length + z)).box("grain", 0xe8e2d4, 0, 0, d / 2 + 0.02, 3.8, 4, 0.05).box("grain", 0x4a3a30, 0, h - 0.3, d / 2 + 0.02, 1.5, 1.5, 0.05);
+    else b.at(-x, z, P).box("!plain", 0xff9a38, -1.5, 1.1, d / 2 + 0.02, 1, 1, 0.05).box("grain", 0x6a5442, 1.2, 0, d / 2 + 0.02, 1, 2.1, 0.05);
+    b.box("plank", hex, 0, 0, 0, w, h, d).face("plank", hex, [[-w / 2, h, d / 2], [w / 2, h, d / 2], [0, h * 1.155 + w * 0.15, d / 2]]); for (const s of [-1, 1]) b.box("shingle", 0x7a6a5e, s * w * 0.286, h * 1.155, 0, w * 0.67, 0.18, d + 1, 0, 0, -s * 0.52);
+  }
+  for (const m of [length + 1, -1]) { b.at(5.4, -m).rod("wood", 0x9a8068, 0, 0, 0, 0, 3.1, 0, 0.06, 7).rod("wood", 0x9a8068, 0, 3, 0, -0.6, 3.05, 0, 0.04, 6); b.frame(-0.58, 2.62, 0, 0, 0, 0, () => ALL.lantern[3](b, {}, W), 1.6); }
   for (const [x, m] of [[-6, 20], [6.6, 29], [-6.4, 43], [6.2, 52], [-6.2, 78], [6.9, 90], [-6.6, 104], [6.4, 110], [-6.2, 134], [7, 140]]) bush(b, x, -m, { tone: pick(["red", "gold", "olive"]), k: 0.9 + rand() * 0.6 });
   // High dry grass along both sides, thinner far from the road.
   b.on({ vary: 0.22 }, () => {
@@ -177,7 +185,7 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   far.add(dome);
   const layer = (tex, w, h, z, dark, y = 0) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).translate(0, h / 2, 0), new T.MeshBasicMaterial({ alphaMap: tex, transparent: true, depthWrite: false, fog: false, color: fog.clone().lerp(new T.Color(0x48584f), dark) })); m.position.set(0, y, z); m.renderOrder = -9 + (100 + z) / 100; far.add(m); junk.push(tex); return m; };
   const back2 = layer(treeline(5, 0.5, 0.35), 236, 30, -78, 0.13, -1.6), back1 = layer(treeline(9, 0.42, 0.6), 180, 20, -58, 0.24, -1.2);
-  const goalTex = canvas(512, 256, HOMES[back ? "home" : "farm"]), goal = layer(goalTex, 26, 13, -54, 0.34, -0.8), soft = puff();
+  const goalTex = canvas(512, 256, shape(ENDS[back ? "home" : "farm"])), goal = layer(goalTex, 26, 13, -54, 0.34, -0.8), soft = puff();
   const glow = (size, hex, k) => { const s = new T.Sprite(new T.SpriteMaterial({ map: soft, color: hex, transparent: true, opacity: k, depthWrite: false, fog: false, blending: T.AdditiveBlending })); s.scale.setScalar(size); s.renderOrder = -7; far.add(s); return s; };
   const lamp = glow(1.5, 0xff9a3c, 1), halo = glow(8, 0xff8a30, 0.5);
 
@@ -231,22 +239,19 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     dome.position.set(x * 0.06, EYE, 0);
     // The lights of the place he runs to come closer, everything behind them hardly moves.
     const rest = Math.max(4, length - m), k = Math.min(1, 40 / (rest + 14)), side = back ? -1 : 1, gx = side * (7 - 2 * k) - x * k * 0.7;
-    goal.position.set(gx + side * 3, -0.6 - k, -54); goal.scale.setScalar(0.42 + k * 1.15);
+    // The shape is as large and in the same place as the real thing as soon as that is near enough. Then it fades.
+    const end = ENDS[back ? "home" : "farm"], near = 46 / (rest + 6), size = Math.max(0.55 + 0.6 * k, near);
+    goal.position.set(end.at * size - x * near * 1.174 + x * 0.06, 1.65 - 2.25 * size, -54);
+    goal.scale.setScalar((size * end.wide) / 26);
     goal.material.opacity = rest < 26 ? Math.max(0, (rest - 12) / 14) : 1;
-    // On the way out the shape slides onto the real barn, and the light onto the lantern at the gate.
-    const near = back ? 0 : Math.max(0, Math.min(1, (100 - rest) / 60)), glide = (o, k, v) => (o[k] += (v - o[k]) * near);
-    if (near) {
-      const q = 54 / (rest + 9);
-      goal.scale.setScalar(goal.scale.x + (0.5 * q - goal.scale.x) * near);
-      glide(goal.position, "x", (8.2 - x) * q); glide(goal.position, "y", -1.65 * (q - 1));
-      goal.material.opacity = Math.max(0, Math.min(1, (rest - 32) / 14));
-    }
-    goal.material.color.copy(fog).lerp(C.set(0x44524a), 0.2 + k * 0.34);
-    const flicker = 0.9 + Math.sin(clock * 9) * 0.04 + Math.sin(clock * 23) * 0.03;
-    lamp.position.set(gx - side * 1.6, 2.6 + k * 2.2, -53);
-    if (near) { const q = 53 / (rest + 1); glide(lamp.position, "x", (4.75 - x) * q); glide(lamp.position, "y", 1.65 + 1.15 * q); }
-    halo.position.copy(lamp.position);
-    lamp.scale.setScalar((0.8 + k * 1.4) * flicker); halo.scale.setScalar((5 + k * 8) * flicker);
+    goal.material.color.copy(fog).lerp(C.set(0x44524a), 0.36 * Math.max(0, Math.min(1, (rest - 48) / 30)));
+    // The light ends in the lantern beside the road.
+    const flicker = 0.9 + Math.sin(clock * 9) * 0.04 + Math.sin(clock * 23) * 0.03, t = Math.max(0, Math.min(1, (110 - rest) / 60)), way = length - m, d = Math.min(53, way + 0.8), q = d / (way + 1), p = lamp.position, small = (d / 53) ** 0.7;
+    p.set(gx - side * 1.6, 2.6 + k * 2.2, -d);
+    p.x += ((side * 4.82 - x) * q + x * 0.06 - p.x) * t;
+    p.y += (1.65 + 1.2 * q - p.y) * t;
+    halo.position.copy(p);
+    lamp.scale.setScalar((0.8 + k * 1.4) * flicker * small); halo.scale.setScalar((5 + k * 8) * flicker * small);
     lamp.material.opacity = Math.min(1, rest / 14); halo.material.opacity = 0.5 * Math.min(1, rest / 14);
     back1.position.x = -x * 0.12; back2.position.x = -x * 0.05;
     sun.position.set(x - 6, 9, z - 20); sun.target.position.set(x, 0, z);
@@ -283,8 +288,8 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   function body(f, run, dt) {
     const o = bodies.get(f.id), g = o.r.g, away = f.z - run.m;
     // Who was stabbed lies where he fell.
-    if (o.near && f.state === "down") o.fell ??= run.m;
-    g.visible = f.state !== "hidden" && (away > -1.2 || o.fell > run.m - 2.4 || run.held?.id === f.id) && !(f.state === "past" && away < -1);
+    if (o.near && f.state === "down") o.fell ??= [run.x, run.m];
+    g.visible = f.state !== "hidden" && (away > -1.2 || o.fell?.[1] > run.m - 2.4 || run.held?.id === f.id) && !(f.state === "past" && away < -1);
     if (!g.visible) return;
     if (!o.seen) o.x = f.x;
     const dx = run.x - f.x, speed = Math.abs(f.x - o.x) / Math.max(dt, 1e-4), down = f.state === "down";
@@ -299,7 +304,7 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     const want = held ? 0 : Math.atan2(dx * (f.state === "grab" ? 1 : 0.6) + (f.state === "seen" ? Math.sign(f.aim - f.x || dx) * 1.4 : 0), Math.max(1.2, away)), turn = Math.atan2(Math.sin(want - o.turn), Math.cos(want - o.turn));
     o.turn += turn * Math.min(1, dt * 6);
     if (down) o.fall = Math.min(1, o.fall + dt * 2.6);
-    const lunge = held ? 1 : f.state === "grab" ? Math.max(0, Math.min(1, (RUN.grab - away) / 4.2)) : 0;
+    const lunge = held ? 1 : f.state === "grab" || f.state === "past" ? Math.max(0, Math.min(1, (RUN.grab - away) / 4.2)) : 0;
     pose(o.r, { phase: o.phase, move: down ? 0 : Math.min(1, 0.25 + speed * 0.6), idle: o.idle, undead: true, act: 0 });
     // The arms hang until he has chosen his spot. That is the sign to step aside: from now on he does not follow.
     o.up = held || f.state === "grab" ? Math.min(1, (o.up || 0) + dt * 5) : o.up || 0;
@@ -313,17 +318,20 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
       // Eyes and hands stay on the hero although the body leans.
       const a = Math.max(-0.9, Math.min(0.9, Math.atan2(dx, Math.max(0.4, away)) - o.turn));
       o.r.head.rotation.x = -(0.12 + lunge * 0.2) - o.r.torso.rotation.x - 0.1 * lunge;
-      o.r.head.rotation.y = a;
-      if (!held) { l.up.rotation.z = -0.06 + lunge * (a + (near > 0 ? 0.35 : 0)); r.up.rotation.z = 0.06 + lunge * (a - (near < 0 ? 0.35 : 0)); }
+      o.r.head.rotation.y = a * lunge;
+      if (!held) { l.up.rotation.z = -0.1 + lunge * (0.04 + a + (near > 0 ? 0.35 : 0)); r.up.rotation.z = 0.1 + lunge * (a - 0.04 - (near < 0 ? 0.35 : 0)); }
     }
     if (down) for (const [arm, k] of [[l, -1], [r, 1]]) { arm.up.rotation.x *= 1 - e * 0.94; arm.up.rotation.z += k * e * 0.75; arm.low.rotation.x *= 1 - e * 0.8; }
     // In his grip they stand face to face, and he shakes the hero.
     if (held) { shake = Math.max(shake, 0.45); o.near = 1; }
     else if (o.near && !down) o.near = 0;
-    if (o.near) { g.position.set(run.x + Math.sin(clock * 31) * 0.02 * (held ? 1 : 0), 0.12 * e, -(o.fell ?? run.m) - 0.98 - e * 0.5); g.rotation.set(down ? -1.5 * e : 0.06 + Math.sin(clock * 23) * 0.03, down ? o.turn : 0, 0, "YXZ"); return; }
-    // Whoever is run into stays in front of the eyes and is pushed aside.
-    const shove = !down && Math.abs(dx) < RUN.touch + 0.1 ? Math.max(0, 1.25 - away) : 0;
-    g.position.set(f.x + (dx > 0 ? -1 : dx < 0 ? 1 : f.side) * Math.max(0, shove - 0.4) * 1.5, down ? 0.12 * e : 0, -f.z + lunge * 0.25 - shove);
+    if (o.near) { const [ax, am] = o.fell || [run.x, run.m]; g.position.set(ax + Math.sin(clock * 31) * 0.02 * (held ? 1 : 0), 0.12 * e, -am - 0.98 - e * 0.5); g.rotation.set(down ? -1.5 * e : 0.06 + Math.sin(clock * 23) * 0.03, down ? o.turn : 0, 0, "YXZ"); return; }
+    // Whoever is run into stays in front of the eyes and is pushed aside, without a jump.
+    if (!down) {
+      if (!(o.push > 0.4)) o.slip = Math.sign(-dx - run.vx * 0.2) || f.side;
+      o.push = (f.hit ? 1 : Math.max(0, Math.min(1, (1.3 - Math.abs(dx)) / 0.5))) * Math.max(0, 1.25 - away);
+    }
+    g.position.set(f.x + (o.slip || 0) * Math.max(0, (o.push || 0) - 0.4) * 1.5, down ? 0.12 * e : 0, -f.z + lunge * 0.25 - (o.push || 0));
     g.rotation.set(down ? -1.5 * e : 0.12 + lunge * 0.2, o.turn, down ? 0.25 * e * f.side : 0, "YXZ");
   }
   // The zombie under a finger: a box around his body, never narrower than a fingertip.
@@ -334,9 +342,11 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
       if (f.state !== "seen" && f.state !== "grab") continue;
       const away = f.z - run.m;
       if (away <= 0.3 || away > RUN.range) continue;
-      // The box leans with the body.
-      const lean = f.state === "grab" ? 0.6 * Math.max(0, Math.min(1, (RUN.grab - away) / 4.2)) : 0;
-      A.set(f.x, 1.86, -f.z + Math.min(lean, away - 0.35)).project(cam); B.set(f.x, 0, -f.z).project(cam);
+      // The box follows the body that is drawn, whatever it does.
+      const r = bodies.get(f.id).r;
+      r.g.updateWorldMatrix(true, true);
+      A.setFromMatrixPosition(r.head.matrixWorld).y += 0.35;
+      A.project(cam); B.setFromMatrixPosition(r.g.matrixWorld).project(cam);
       const top = ((1 - A.y) * h) / 2, foot = ((1 - B.y) * h) / 2, ax = ((A.x + 1) * w) / 2, bx = ((B.x + 1) * w) / 2, half = Math.max(22, (foot - top) * 0.24), tall = Math.max(22, (foot - top) / 2), cy = (top + foot) / 2;
       if (px >= Math.min(ax, bx) - half && px <= Math.max(ax, bx) + half && Math.abs(py - cy) <= tall + 6 && away < bz) { best = f; bz = away; }
     }
