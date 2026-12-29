@@ -788,12 +788,12 @@ function fire() {
   flash.position.set(s.x + Math.sin(facing), 1.32 + floorY, s.z + Math.cos(facing));
   flash.scale.setScalar(it.spread ? 1.5 : 1);
   flash.life = it.quiet ? 0 : it.auto ? 0.04 : 0.06;
-  // Everyone in line or in the cone gets a share. A bullet hits or goes past, of the grains some always find somebody.
+  // Everyone in line or in the cone gets a share. A bullet hits or goes past, in the cone everybody has his own luck.
   const lucky = (o) => sure || Math.random() * 100 < sureOf(s, g.k, dist(o) / it.range, moves, sneaking);
   const all = [f, ...foes.filter((o) => { if (o === f || o.sleep || hidden(o) || dist(o) > it.range || o.spec.timid) return false; const a = Math.atan2(o.x - s.x, o.z - s.z) - facing, off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); return off < (it.spread || (it.pierce ? 0.09 : 0)) && !world.between(s, o, true); }).sort((a, b) => dist(a) - dist(b))].slice(0, it.spread ? 4 : it.pierce || 1);
-  const struck2 = it.spread ? all.filter(lucky) : lucky(f) ? all : [];
-  if (!struck2.length) wide(f, it);
-  for (const o of struck2) {
+  const hits = it.spread ? all.filter(lucky) : lucky(f) ? all : [];
+  if (!hits.length) wide(f, it);
+  for (const o of hits) {
     const far = it.spread ? Math.max(0.35, 1 - dist(o) / (it.range * 1.35)) : 1, sly = it.quiet && !o.alert ? 2 : 1, n = Math.round(it.dmg * far * fresh1 * sly * (it.pierce || sly > 1 ? 1 : 1 - (o.spec.armor || 0)) * (0.92 + Math.random() * 0.16)), d = Math.max(0.2, dist(o)), k = it.auto ? 0.6 : isBoss(o) ? 0.5 : it.spread ? 5 : 1.6;
     tracer(o.x, o.z);
     o.hp -= n;
@@ -1249,11 +1249,12 @@ function craft(k) {
   const r = RECIPES[k];
   if (hasOne(s, k)) { play("full"); return say(ITEMS[k].name + (sumOf(s.bag, k) ? " у вас уже есть" : s.gear.knife?.k === k ? " уже на поясе" : " уже лежит дома в ящике")); }
   if (missing(s, r.cost).length || !staffed(s, r)) return play("full");
+  const armed = isGun(k) && !s.gear.gun;
   const undo = JSON.stringify([s.bag, s.chest, s.built, s.closet]);
   for (const [i, n] of Object.entries(r.cost)) take(s, i, n);
   // The first knife goes to his belt and the first gun into his hand, there they are ready for the road.
   if (ITEMS[k].slot === "knife" && !s.gear.knife) s.gear.knife = make(k);
-  else if (isGun(k) && !s.gear.gun) s.gear.gun = { ...make(k), w: shotsOf(s, k) };
+  else if (armed) s.gear.gun = { ...make(k), w: shotsOf(s, k) };
   else if (give(s, k, r.n || 1, isGun(k) ? shotsOf(s, k) : undefined)) {
     // Not enough room: put every material back.
     const [bag, chest, built, closet] = JSON.parse(undo);
@@ -1265,7 +1266,7 @@ function craft(k) {
     return say("Ваш инвентарь полон");
   }
   play(r.at === "stove" ? "fire" : "craft");
-  say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name);
+  say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name + (armed ? ", уже в руках" : ""));
   gainXp(r.at === "gunbench" ? 20 : 8);
   event("craft:" + k, r.n || 1);
   save();
