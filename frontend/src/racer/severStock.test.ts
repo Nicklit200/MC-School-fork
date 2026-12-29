@@ -455,3 +455,78 @@ describe('Sever things that wander about', () => {
   }
   it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])('are never lost and never doubled, game %i', (seed) => { play(seed, 700) })
 })
+
+describe('Sever games with boxes and machines', () => {
+  const box = (...l: any[]) => [...l, ...Array(15 - l.length).fill(null)]
+  const old = (more: object) => ({ ...inv.fresh(), count: { 'open:chest': 1 }, fire: { t: 'fire', in: [null, null], out: [null, null, null], burnt: 0 }, ...more })
+  const open = (s: object) => inv.restore(JSON.stringify(s), null)
+  // Everything he had, wherever it lay. Written down without the code of the game.
+  const owned = (s: any) => { const m: Goods = {}; for (const l of [s.bag, s.chest, s.closet, s.truck, Object.values(s.gear), ...s.built.flatMap((b: any) => [b.store, b.in, b.out, b.line]), s.fire.in, s.fire.out]) for (const o of (Array.isArray(l) ? l : []) as any[]) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }
+
+  it('becomes one storehouse: what lay in boxes, in the furnace, on the saw and over the fire', () => {
+    const s = old({
+      chest: box({ k: 'log', n: 12 }, { k: 'nails', n: 3 }),
+      built: [
+        { t: 'smallbox', x: 1, z: 1, rot: 0, store: [{ k: 'log', n: 15 }, null, { k: 'pistol', n: 1, w: 7 }] }, { t: 'box', x: 3, z: 1, rot: 0, store: box({ k: 'steel', n: 4 }, { k: 'can', n: 10 }) }, { t: 'wardrobe', x: 5, z: 1, rot: 0, store: Array(30).fill({ k: 'stone', n: 20 }) },
+        { t: 'furnace', x: 7, z: 1, rot: 0, k: 'ingot', in: [{ k: 'iron', n: 8 }, { k: 'log', n: 4 }], out: [{ k: 'ingot', n: 3 }, null, null], left: 2.5 }, { t: 'saw', x: 9, z: 1, rot: 0, k: null, in: [], out: [null, null, null] },
+        { t: 'bike', x: 11, z: 1, rot: 0, store: box({ k: 'hide', n: 2 }) }, { t: 'wall', x: 13, z: 1, rot: 0, grade: 1, hp: 100 },
+      ],
+      fire: { t: 'fire', in: [{ k: 'meat', n: 3 }, { k: 'log', n: 2 }], out: [{ k: 'roast', n: 1 }, null, null], burnt: 1 },
+    }), now = open(s)
+    expect(stock.tally(now.chest)).toEqual({ log: 12 + 15 + 4 + 1, nails: 3, pistol: 1, steel: 4, can: 10, stone: 600, iron: 8, ingot: 3, meat: 3, roast: 1 })
+    expect([now.chest.find((o: any) => o?.k === 'pistol').w, now.fire, now.news]).toEqual([7, { t: 'fire', heat: 2 }, { store: true }])
+    // The shelves and the stations are bare, the bicycle keeps its box, walls stay as they were.
+    expect(now.built).toEqual([{ t: 'smallbox', x: 1, z: 1, rot: 0 }, { t: 'box', x: 3, z: 1, rot: 0 }, { t: 'wardrobe', x: 5, z: 1, rot: 0 }, { t: 'furnace', x: 7, z: 1, rot: 0 }, { t: 'saw', x: 9, z: 1, rot: 0 }, s.built[5], s.built[6]])
+    expect([stock.room(now), stock.used(now)]).toEqual([70, 40])
+    sound(now)
+    // Opened twice it stays the same, and it is told only once.
+    delete now.news
+    expect(JSON.stringify(open(now))).toBe(JSON.stringify(now))
+    // Nobody is told of boxes he has never seen.
+    expect(open(old({ count: {} })).news).toBeUndefined()
+  })
+
+  it('has more than the shelves can hold, if there was so much in the machines', () => {
+    const now = open(old({ chest: Array(15).fill({ k: 'stone', n: 20 }), built: [{ t: 'furnace', x: 1, z: 1, rot: 0, k: 'ingot', in: [{ k: 'iron', n: 20 }, { k: 'log', n: 10 }], out: [{ k: 'ingot', n: 20 }, { k: 'ingot', n: 5 }, null] }] }))
+    expect([stock.used(now), stock.room(now), stock.fillOf(now), stock.stow(now, 'hide', 1)]).toEqual([19, 15, 4, 1])
+    expect(stock.produce(now, 'ingot', 10)).toEqual({ n: 10, hand: false })
+  })
+
+  it.each([1, 2, 3, 4])('loses nothing, whatever it holds, lot %i', (lot) => {
+    const r = dice(lot * 77), pick = <T,>(l: T[]) => l[Math.floor(r() * l.length)], int = (a: number, b: number) => a + Math.floor(r() * (b - a + 1)), KEYS = Object.keys(ITEMS)
+    const pile = (k = pick(KEYS)) => ({ k, n: int(1, ITEMS[k].max || 1), ...(ITEMS[k].wear ? { w: int(1, ITEMS[k].wear) } : {}) }), some = (n: number, part: number) => Array.from({ length: n }, () => (r() < part ? pile() : null))
+    for (let i = 0; i < 60; i++) {
+      const part = pick([0.2, 0.7, 1]), s: any = old({}), at = { x: 1, z: 1, rot: 0 }
+      s.gear.back = pick([null, inv.make('pack'), inv.make('bigpack')])
+      s.bag = s.bag.map((_: unknown, j: number) => (j < inv.slotCount(s) && r() < part ? pile() : null))
+      s.chest = some(15, part)
+      for (const [t, n] of [['smallbox', 10], ['box', 15], ['wardrobe', 30], ['bike', 15]] as const) if (r() < 0.6) s.built.push({ t, ...at, store: some(n, part) })
+      for (const t of ['saw', 'furnace']) {
+        const k = pick([null, ...Object.keys(RECIPES).filter((q) => RECIPES[q].at === t)])
+        if (r() < 0.2) s.built.push({ t, ...at, line: [{ k: k || 'ingot', n: int(1, 5), left: 3 }] })
+        else if (r() < 0.8) s.built.push({ t, ...at, k, left: 1, in: k ? Object.entries(RECIPES[k].cost).map(([c, n]) => (r() < 0.8 ? { k: c, n: (n as number) * int(1, 10) } : null)) : [], out: [k && r() < 0.6 ? { k, n: int(1, ITEMS[k].max || 1) } : null, null, null] })
+      }
+      s.fire = { t: 'fire', in: [r() < 0.6 ? { k: 'meat', n: int(1, 10) } : null, r() < 0.7 ? { k: pick(fire.WOOD), n: int(1, 4) } : null], out: [r() < 0.6 ? { k: 'roast', n: int(1, 10) } : null, null, null], burnt: int(0, 2), left: 4 }
+      const had = owned(s), lit = s.fire.burnt && s.fire.in[1]
+      // The log that burns is no whole one any more, what is left of it is remembered.
+      if (lit && !--had[lit.k]) delete had[lit.k]
+      const now = open(s)
+      expect(owned(now), JSON.stringify(s)).toEqual(had)
+      expect(now.fire.heat).toBe(lit ? fire.LASTS - s.fire.burnt : 0)
+      sound(now)
+      expect(JSON.stringify(open(now))).toBe(JSON.stringify(now))
+    }
+  })
+
+  it('opens damaged ones: nonsense disappears, everything else is still there', () => {
+    const junk = [{ k: 'log', n: -4 }, { k: 'log', n: 'x' }, { k: 'log', n: null }, { k: 'unicorn', n: 3 }, { k: 'constructor', n: 2 }, 7, 'x', {}, [], { k: 'iron', n: 2.9 }, { k: 'coal', n: '6' }]
+    const now = open(old({ chest: [{ k: 'log', n: 5 }, ...junk], built: [null, 4, { t: 'castle', store: [{ k: 'steel', n: 2 }], in: [{ k: 'hide', n: 1 }] }, { t: 'box', x: 1, z: 1, rot: 0, store: junk }, { t: 'smallbox', x: 1, z: 1, rot: 0, store: 'full' }, { t: 'furnace', x: 1, z: 1, rot: 0, k: 'magic', in: junk, out: { 0: 1 }, left: 'soon' }, { t: 'saw', x: 1, z: 1, rot: 0, line: [null, 5, { k: 'plank', n: 2 }, { k: 'plank' }, { k: 'constructor', n: 1 }] }] }))
+    expect(stock.tally(now.chest)).toEqual({ log: 5, iron: 6, coal: 18, steel: 2, hide: 1, plank: 2 })
+    expect(now.built).toEqual(['box', 'smallbox', 'furnace', 'saw'].map((t) => ({ t, x: 1, z: 1, rot: 0 })))
+    sound(now)
+    // A number out of this world does not fill the memory of the phone.
+    const much = open(old({ chest: [{ k: 'log', n: 1e12 }, { k: 'ammo', n: 1e12 }], fire: { in: [{ k: 'meat', n: 1e12 }, { k: 'log', n: 1e12 }], out: [{ k: 'roast', n: 1e12 }] } }))
+    expect(much.chest.length).toBeLessThan(1000)
+    sound(much)
+  })
+})

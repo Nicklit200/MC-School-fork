@@ -31,7 +31,7 @@ export function advice(s) {
 }
 // Older games: what lay in the fire goes to the storehouse, and a log that had begun to burn goes on.
 export function rekindle(s) {
-  const v = s.fire && typeof s.fire === "object" ? s.fire : {}, list = (o) => (Array.isArray(o) ? o : []), whole = (x) => Math.max(0, Math.floor(+x) || 0);
+  const v = s.fire && typeof s.fire === "object" ? s.fire : {}, list = (o) => (Array.isArray(o) ? o : []), whole = (x) => Math.min(99, Math.max(0, Math.floor(+x) || 0));
   let heat = Math.min(LASTS - 1, whole(v.heat));
   const [meat, wood] = list(v.in), burnt = Math.min(LASTS - 1, whole(v.burnt)), logs = WOOD.includes(wood?.k) ? whole(wood.n) : 0, lit = !!burnt && logs > 0;
   if (lit) heat = LASTS - burnt;
