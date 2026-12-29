@@ -25,7 +25,8 @@ export const ROADS = {
   air: { id: "air", from: 4, to: null, by: "bike", length: 900, groups: [], name: "Старый аэродром", needs: ["Мотоцикл", "Его соберёт механик, когда вы его найдёте"] },
 };
 export const foesOf = (g) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1));
-export const roadTo = (a, b) => Object.values(ROADS).find((r) => r.by === "foot" && (r.to === b || r.to === a)) || null;
+// The farm lies at the end of its road: whoever goes there or comes from there has to take it.
+export const roadTo = (a, b) => (a === b ? null : Object.values(ROADS).find((r) => r.by === "foot" && (r.to === b || r.to === a)) || null);
 
 // What the player has done on a road. Unknown or damaged entries are dropped, new groups join by themselves.
 export function progressOf(s, road) {

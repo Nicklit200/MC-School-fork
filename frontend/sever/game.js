@@ -1,10 +1,13 @@
 import * as T from "three";
 import { ITEMS, RECIPES, BUILDS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FORT, FOLK, PRINTS, HEAVY, SAFES } from "./data.js";
-import { restore, fresh, give, count, take, missing, defence, level, maxHp, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, reload, rank, bonus, points, spared, errand, errands, staffed, nextLevel } from "./inventory.js";
+import { restore, fresh, hasOne, give, count, take, missing, defence, level, maxHp, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, reload, rank, bonus, points, spared, errand, errands, staffed, nextLevel } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
 import { createPanel } from "./panel.js";
 import { glyph, MARKS } from "./icons.js";
+import { ROADS, RUN, isClear, roadTo } from "./roads.js";
+import { createRunner } from "./runner.js";
+import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 
 const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1";
@@ -327,9 +330,61 @@ async function renew(i) {
   location.reload();
   return true;
 }
+// A run on foot that is going on, instead of the usual picture.
+let runner = null;
+// What the hero has with him for the road: his gun, the rounds in it and in the backpack, a knife.
+export const pocket = () => { const g = s.gear.gun, on = { ...s, zone: 9 }; return { gun: g?.k || null, rounds: g ? g.m + count(on, ITEMS[g.k].ammo) : 0, knife: count(on, "knife") > 0 }; };
+// trial: only a try with things that are lent, nothing of it is kept.
+async function runRoad(i, road, trial = null) {
+  const veil = $("fade");
+  away = paused = true;
+  veil.firstElementChild.textContent = "Сквозь туман";
+  veil.className = "on";
+  play("open");
+  try { await Promise.all([Promise.race([loadArt(sharp()), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 60000))]), new Promise((go) => setTimeout(go, 420))]); } catch {
+    if (await renew(i)) return;
+    veil.className = "";
+    away = paused = false;
+    return fail("Нет связи. Попробуйте ещё раз");
+  }
+  const back = !trial && s.zone === road.to, g = s.gear.gun, it = ITEMS[trial ? trial.gun : g?.k], lent = trial && { ...trial }, bag = { ...s, zone: 9 };
+  // Both pictures at once are too much for a phone: the place he leaves is put away.
+  world.clear();
+  $("tip").textContent = "";
+  document.body.classList.add("running");
+  runner = createRunner({
+    R, s: trial ? {} : s, road, back, mild: ratio < 1.3,
+    gun: trial ? trial.gun : g?.k || null, sound: it?.sound || (it?.spread ? "blast" : "shot"),
+    ammo: () => (trial ? lent.rounds : g ? g.m + count(bag, it.ammo) : 0), knife: trial ? trial.knife : pocket().knife,
+    names: { to: back ? "До дома" : "До фермы", here: back ? "Туман позади" : "Вы на ферме", link: "Ферма связана с домом.", advice: back || pocket().gun ? "" : "Пистолет поможет расчистить обратный путь. Осмотрите ящик у ворот." },
+    onShot() { if (trial) return void lent.rounds--; if (g.m > 0) g.m--; else take(bag, it.ammo, 1); note(s, "shot"); save(); },
+    onStab() { if (!trial) { take(bag, "knife", 1); save(); } },
+    onEnd(done, how) {
+      runner = null;
+      document.body.classList.remove("running");
+      last = performance.now();
+      if (how === "again") return void runRoad(i, road, trial);
+      if (done && !trial) { save(); return arrive(i); }
+      // Back to where he started from.
+      load(true);
+      [s.x, s.z] = s.zone ? world.start : [4.6, 4.4];
+      unstick(s);
+      beside();
+      camAt.set(s.x, 0, s.z);
+      atEdge = false;
+      paused = away = false;
+      changed(true);
+    },
+  });
+  away = false;
+  last = performance.now();
+  veil.className = "";
+}
 function travel(i) {
   if (s.wave) return say("Сначала отбейте атаку");
   if (away) return;
+  const road = roadTo(s.zone, i);
+  if (road && !isClear(s, road)) return void runRoad(i, road);
   const veil = $("fade"), text = (t) => (veil.firstElementChild.textContent = t);
   away = paused = true;
   text("В пути: " + ZONES[i].name);
@@ -346,28 +401,31 @@ function travel(i) {
       return fail("Нет связи. Попробуйте ещё раз");
     }
     clearTimeout(patience);
-    away = false;
-    s.zone = i;
-    s.l = 0;
-    s.open = {};
-    s.trips++;
-    s.dead = [];
-    for (const k of Object.keys(s.taken)) if (!k.startsWith("0:")) delete s.taken[k];
-    load(true);
-    [s.x, s.z] = i ? world.start : [4.6, 4.4];
-    if (mate && !i) settle();
-    unstick(s);
-    beside();
-    camAt.set(s.x, 0, s.z);
-    floorY = 0;
-    atEdge = false;
-    $("fade").className = "";
-    paused = false;
-    banner(ZONES[i].risk, ZONES[i].name);
-    event("zone:" + i);
-    if (arrived) { const k = arrived; arrived = null; setTimeout(() => meet(k), 1300); }
-    save();
+    arrive(i);
   }, 420);
+}
+function arrive(i) {
+  away = false;
+  s.zone = i;
+  s.l = 0;
+  s.open = {};
+  s.trips++;
+  s.dead = [];
+  for (const k of Object.keys(s.taken)) if (!k.startsWith("0:")) delete s.taken[k];
+  load(true);
+  [s.x, s.z] = i ? world.start : [4.6, 4.4];
+  if (mate && !i) settle();
+  unstick(s);
+  beside();
+  camAt.set(s.x, 0, s.z);
+  floorY = 0;
+  atEdge = false;
+  $("fade").className = "";
+  paused = false;
+  banner(ZONES[i].risk, ZONES[i].name);
+  event("zone:" + i);
+  if (arrived) { const k = arrived; arrived = null; setTimeout(() => meet(k), 1300); }
+  save();
 }
 function spawn(kind, x, z, o = {}) {
   const spec = FOES[kind], r = spec.animal ? beast(kind) : infected(kind), at = { x, z, l: o.l || 0 };
@@ -1100,6 +1158,7 @@ function heal() {
 }
 function craft(k) {
   const r = RECIPES[k];
+  if (hasOne(s, k)) return fail(ITEMS[k].name + " у вас уже есть");
   if (missing(s, r.cost).length || !staffed(s, r)) return play("full");
   const undo = JSON.stringify([s.bag, s.chest, s.built]);
   for (const [i, n] of Object.entries(r.cost)) take(s, i, n);
@@ -1194,6 +1253,9 @@ const panel = createPanel({
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
   reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
+  pocket,
+  // For trying the road: rounds up to what one run needs, never more.
+  refill() { const p = pocket(), k = s.gear.gun && ITEMS[s.gear.gun.k].ammo; if (k && p.rounds < RUN.refill) { put(s.bag, slotCount(s), k, RUN.refill - p.rounds); changed(); } },
   async fullscreen() {
     try {
       if (document.fullscreenElement) return await document.exitFullscreen();
@@ -2005,6 +2067,7 @@ function loop(now) {
   const real = (now - last) / 1000, dt = Math.min(0.05, real);
   last = now;
   if (document.hidden || innerWidth <= innerHeight) return;
+  if (runner) return runner.frame(Math.min(0.1, real));
   if (panel.mode) {
     if (figure) drawFigure(dt);
     if (panel.mode === "station") {
@@ -2038,4 +2101,4 @@ export const ready = textures.then(async () => {
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
-if (import.meta.env.DEV) window.sever = { s, scene, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, confirmPlace, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, get loading() { return loading; }, fire, reloadGun, startRaid, smash, canPlace, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
+if (import.meta.env.DEV) window.sever = { s, scene, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, confirmPlace, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, get loading() { return loading; }, fire, reloadGun, startRaid, smash, canPlace, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };

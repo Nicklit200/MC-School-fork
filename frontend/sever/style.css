@@ -405,6 +405,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 }
 
 /* The run through the fog. */
+.running #hud, .running #overlay { display: none; }
 #run { position: fixed; inset: 0; z-index: 30; touch-action: none; text-shadow: 0 1px 3px #0009; }
 #run > * { pointer-events: none; }
 #run button { pointer-events: auto; }
@@ -451,3 +452,16 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .fields .ok b { color: #62d86c; }
 #run .fields svg { width: 1em; height: 1em; }
 @media (prefers-reduced-motion: reduce) { #run .grip { animation: none; } }
+/* The road on the map. */
+.way { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; color: #ffcf8a; }
+.way b { font-weight: 500; font-size: 1.15em; color: var(--ink); }
+.way.free { color: #7fe08a; }
+.way svg { width: 1.2em; height: 1.2em; }
+.plan .fields { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35em; }
+.plan .fields li { display: grid; justify-items: center; padding: 0.35em 0.1em; background: #ffffff0d; color: var(--dim); font-size: 0.86em; }
+.plan .fields b { font-size: 1.3em; font-weight: 500; color: #ff8a6a; }
+.plan .fields .ok b { color: #62d86c; }
+.plan .fields svg { width: 1em; height: 1em; }
+.pin.shut { opacity: 0.8; }
+.pin.shut i { display: grid; place-items: center; background: #26352f; border-color: #9aa39c; color: #c9d2cb; }
+.pin.shut i svg { width: 0.85em; height: 0.85em; }
