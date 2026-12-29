@@ -1,5 +1,5 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
-import { ITEMS, ZONES, STEPS, RECIPES, BUILDS, MACHINES, FORT, GRADES, SKILLS, BRANCHES, LEVELS, PRINTS, GATE, RANKS, TOP, FIXES, HEAVY } from "./data.js";
+import { ITEMS, REGROW, ZONES, STEPS, RECIPES, BUILDS, MACHINES, FORT, GRADES, SKILLS, BRANCHES, LEVELS, PRINTS, GATE, RANKS, TOP, FIXES, HEAVY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const BIGPACK = 25;
@@ -398,6 +398,16 @@ function repace(s) {
   for (let i = 1; i < l; i++) s.xp += needOf(i);
   s.pace = 2;
   return s;
+}
+// What he cut and picked is away for a while. Boxes are full again on the next trip.
+export function gone(s, id, grows) {
+  s.taken[id] = grows || !s.zone ? s.time : -1e9;
+}
+// On arrival enemies and boxes are back. Of what grows half is back by luck, the rest takes its time. The luck of a
+// tree is settled when it falls, so going in and out again does not help.
+export function regrow(s, zone) {
+  const lucky = (k, at) => Math.sin(at * 999 + k.slice(2) * 77) > 0;
+  if (zone) for (const [k, at] of Object.entries(s.taken)) if (k.startsWith(zone + ":") && (s.time - at > REGROW || lucky(k, at))) delete s.taken[k];
 }
 // Saves from before the furnace: their step numbers point into the old story.
 function retell(s) {

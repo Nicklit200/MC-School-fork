@@ -1,6 +1,6 @@
 import * as T from "three";
-import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, madeAt, isTree, FOES, ZONES, NODES, REGROW, CHAPTERS, STEPS, SHEET, FORT, FOLK, PRINTS, HEAVY, SAFES } from "./data.js";
-import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, defence, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, reload, rank, bonus, points, spared, errand, errands, staffed, nextLevel } from "./inventory.js";
+import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FORT, FOLK, PRINTS, HEAVY, SAFES } from "./data.js";
+import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, defence, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, reload, rank, bonus, points, spared, errand, errands, staffed, nextLevel, gone, regrow } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
 import { createPanel } from "./panel.js";
@@ -441,10 +441,7 @@ function arrive(i) {
   s.open = {};
   s.trips++;
   s.dead = [];
-  // Enemies are back on every trip. What he cut and picked is not: half of it by luck, the rest takes its time.
-  // The luck of a tree is settled when it falls, so going in and out again does not help.
-  const lucky = (k, at) => Math.sin(at * 999 + k.slice(2) * 77) > 0;
-  if (i) for (const [k, at] of Object.entries(s.taken)) if (k.startsWith(i + ":") && (s.time - at > REGROW || lucky(k, at))) delete s.taken[k];
+  regrow(s, i);
   load(true);
   [s.x, s.z] = i ? world.start : [4.6, 4.4];
   if (mate && !i) settle();
@@ -1103,8 +1100,7 @@ function openStore(o) {
 }
 function finish(o) {
   if (o.t === "corpse") { o.empty = true; o.age = 1e3; return; }
-  // Boxes are full again on the next trip, only what grows takes longer.
-  if (o.id) s.taken[o.id] = o.node || !s.zone ? s.time : -1e9;
+  if (o.id) gone(s, o.id, !!o.node);
   o.gone = 0;
   world.remove(o);
   fading.push(o);
