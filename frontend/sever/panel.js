@@ -34,9 +34,9 @@ export function createPanel(g) {
   }
   function inventory() {
     const o = ["in", "out"].includes(sel?.[0]) ? null : at(sel), it = o && ITEMS[o.k], usable = it && (it.food || it.water || it.hp || it.slot), name = !it ? "Применить" : it.slot ? (sel[0] === "gear" ? "Снять" : "Надеть") : it.quick ? "Лечиться" : it.water && !it.food ? "Выпить" : it.food ? "Съесть" : "Применить";
-    return '<section class="mine' + (packSize(s) > 15 ? " roomy" : "") + '"><header>' + glyph("pack") + "<h2>Инвентарь</h2><span>" + (it ? it.name : "") + "</span></header>" +
-      '<div class="shelf"><label>Карманы</label>' + grid("bag", s.bag, 0, POCKETS) + "</div>" +
-      '<div class="shelf"><label>Рюкзак</label>' + grid("bag", s.bag, POCKETS, packSize(s), !s.gear.back) + "</div>" +
+    return '<section class="mine' + (packSize(s) > 20 ? " huge" : packSize(s) > 15 ? " roomy" : "") + '"><header>' + glyph("pack") + "<h2>Инвентарь</h2><span>" + (it ? it.name : "") + "</span></header>" +
+      '<div class="bags"><div class="shelf"><label>Карманы</label>' + grid("bag", s.bag, 0, POCKETS) + "</div>" +
+      '<div class="shelf"><label>Рюкзак</label>' + grid("bag", s.bag, POCKETS, packSize(s), !s.gear.back) + "</div></div>" +
       '<footer>' + btn("use", name, "gold", !usable) + (it?.wear && canMend(s, o) ? btn("mend", "Починить", "", o.w >= it.wear || !!missing(s, FIXES[o.k]).length) : btn("split", "Разделить", "", !(o?.n > 1 && sel[0] !== "gear"))) + btn("sort", glyph("sort"), "square teal") + btn("trash", trash ? "Точно?" : glyph("trash"), "square" + (trash ? " red" : ""), !o) + "</footer></section>";
   }
   function hero() {
@@ -49,8 +49,8 @@ export function createPanel(g) {
   }
   function container() {
     const n = store.list.length;
-    return '<section class="store"><header>' + art("box") + "<h2>" + store.name + "</h2><span>" + store.list.filter(Boolean).length + " / " + n + '</span></header><div class="bin">' + grid("store", store.list, 0, n) + "</div>" +
-      '<p class="note">' + (at(sel) ? about(at(sel).k) : "Коснитесь вещи дважды, чтобы переложить её.") + "</p><footer>" + btn("takeall", "Взять всё", "teal wide", !store.list.some(Boolean)) + btn("sortstore", glyph("sort"), "square teal") + btn("putall", "Сложить всё", "teal wide", !s.bag.some(Boolean)) + "</footer></section>";
+    return '<section class="store' + (n > 15 ? " deep" : "") + '"><header>' + art("box") + "<h2>" + store.name + "</h2><span>" + store.list.filter(Boolean).length + " / " + n + '</span></header><div class="bin">' + grid("store", store.list, 0, n) + "</div>" +
+      '<p class="note">' + (at(sel) ? about(at(sel).k) : "Коснитесь вещи дважды, чтобы переложить её.") + "</p><footer>" + btn("takeall", "Взять всё", "teal wide", !store.list.some(Boolean)) + btn("sortstore", glyph("sort"), "square teal") + (store.find ? "" : btn("putall", "Сложить всё", "teal wide", !s.bag.some(Boolean))) + "</footer></section>";
   }
   // A machine: raw things on the left turn into finished ones on the right and wait there.
   const share = (b) => (running(b) ? 100 * (1 - (b.left ?? RECIPES[b.k].sec) / RECIPES[b.k].sec) : 0);
@@ -116,8 +116,8 @@ export function createPanel(g) {
         const r = rank(s, k), shut = barrier(s, k);
         return '<button data-op="skill:' + k + '" class="node' + (k === skill ? " on" : "") + (shut ? " shut" : free && r < RANKS ? " open" : "") + (r >= RANKS ? " full" : "") + '" aria-label="' + SKILLS[k].name + '"><i class="disc" style="--p:' + r * 10 + '%">' + "<s>" + pic(SKILLS[k]) + "</s></i><span>" + SKILLS[k].name + "</span><b>" + (shut ? glyph("lock") : r + " / " + RANKS) + "</b></button>";
       }).join("") + "</div>").join("") + "</div></section>" +
-      '<section class="plan skill"><small>' + BRANCHES.find((b) => b[1].includes(skill))[0] + "</small><h1>" + v.name + '</h1><div class="pips">' + Array.from({ length: RANKS }, (_, i) => '<i class="' + (i < n ? "on" : "") + (i === 4 || i === 9 ? " big" : "") + '"></i>').join("") + "</div>" +
-      "<p>" + v.step + ": <b>+" + n * 2 + "%</b>" + (n < RANKS ? ", дальше +" + (n + 1) * 2 + "%" : "") + '</p><ul class="perks"><li class="' + (n >= 5 ? "ok" : "") + '"><b>5</b>' + v.five + '</li><li class="' + (n >= 10 ? "ok" : "") + '"><b>10</b>' + v.ten + "</li></ul>" +
+      '<section class="plan skill"><small>' + BRANCHES.find((b) => b[1].includes(skill))[0] + "</small><h1>" + v.name + '</h1><div class="pips">' + Array.from({ length: RANKS }, (_, i) => '<i class="' + (i < n ? "on" : "") + (i === 4 || i === 9 || (i === 2 && v.three) ? " big" : "") + '"></i>').join("") + "</div>" +
+      "<p>" + v.step + ": <b>+" + n * 2 + "%</b>" + (n < RANKS ? ", дальше +" + (n + 1) * 2 + "%" : "") + '</p><ul class="perks">' + (v.three ? '<li class="' + (n >= 3 ? "ok" : "") + '"><b>3</b>' + v.three + "</li>" : "") + '<li class="' + (n >= 5 ? "ok" : "") + '"><b>5</b>' + v.five + '</li><li class="' + (n >= 10 ? "ok" : "") + '"><b>10</b>' + v.ten + "</li></ul>" +
       '<p class="note">' + (wall ? "Сначала " + GATE + " очка в навык «" + SKILLS[wall].name + "»." : n >= RANKS ? "Навык прокачан полностью." : free ? "Одно очко, одна ступень. Забрать очко назад нельзя." : "Очко даётся за каждый новый уровень. До следующего: " + (l.need - l.xp) + " опыта.") + "</p><footer>" + btn("learn", n >= RANKS ? "Максимум" : "Вложить очко", "gold wide", !!wall || n >= RANKS || free < 1) + "</footer></section>";
   }
   function journal() {
@@ -134,14 +134,14 @@ export function createPanel(g) {
       [9, 14, 19, 25].map((r) => '<ellipse cx="74" cy="28" rx="' + r * 1.5 + '" ry="' + r + '"/><ellipse cx="108" cy="58" rx="' + r * 1.3 + '" ry="' + r * 0.8 + '"/>').join("") + '</g><g fill="#3d5a43">' +
       Array.from({ length: 70 }, (_, i) => { const x = 46 + ((i * 37) % 60) + (i % 3), y = 10 + ((i * 23) % 34); return '<path d="M' + x + " " + y + 'l1.700 4h-3.400Z"/>'; }).join("") + '</g><g fill="none" stroke-width="1.300" stroke="#d8b45a55"><path d="M13 27l13 4M12 30l13 4M11 33l13 4M10 36l13 4"/><path d="M14 11l10 3M13 14l10 3M12 17l10 3" stroke="#8fb35a55"/></g><path d="M118 65h9v6h-9ZM131 63h8v7h-8ZM144 67h8v6h-8ZM117 76h8v7h-8ZM143 78h10v6h-10Z" fill="#9a90825c"/><path d="M85 71h4v4h4v4h-4v4h-4v-4h-4v-4h4Z" fill="#d0686866"/><path d="M43 59Q50 40 73 30T131 24M43 59Q76 72 105 57T131 24M43 59Q31 42 34 22M43 59Q54 77 74 79T134 76M105 57Q126 60 134 76" fill="none" stroke="#d3b37a88" stroke-width=".8" stroke-dasharray="2.500 1.500"/><path d="M118 14h26v20h-26Z" fill="#5d666a55"/></svg>' +
       ZONES.map((v, i) => '<button data-op="place:' + i + '" style="left:' + v.at[0] + "%;top:" + v.at[1] + '%" class="pin risk' + i + (i === place ? " on" : "") + '"><i></i><span>' + v.name + "</span>" + (i === s.zone ? "<small>Вы здесь</small>" : "") + "</button>").join("") + "</section>" +
-      '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + '.</p><div class="legend">' + z.marks.map((k) => "<span>" + mark(k) + MARKS[k][0] + "</span>").join("") + '</div><p class="note">' + (z.marks.length ? "Когда вы возвращаетесь, ресурсы и враги появляются снова. Дом и ящики не меняются." : "Ресурсов и врагов здесь пока нет.") + "</p><footer>" + btn("go", place === s.zone ? "Остаться здесь" : "Отправиться", "gold wide", !!s.wave && place !== s.zone) + "</footer></section>";
+      '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + '.</p><div class="legend">' + z.marks.map((k) => "<span>" + mark(k) + MARKS[k][0] + "</span>").join("") + '</div><p class="note">' + (place > 3 ? "Враги возвращаются к каждой вылазке, полки наполняются через полчаса игры." : "Когда вы возвращаетесь, ресурсы и враги появляются снова. Дом и ящики не меняются.") + "</p><footer>" + btn("go", place === s.zone ? "Остаться здесь" : "Отправиться", "gold wide", !!s.wave && place !== s.zone) + "</footer></section>";
   }
   function settings() {
     const bar = (k, label) => '<label class="slide">' + label + '<input type="range" min="0" max="1" step="0.05" value="' + s.sound[k] + '" data-volume="' + k + '" /></label>';
     return '<section class="plan narrow"><header>' + glyph("gear") + "<h2>Настройки</h2></header>" + bar("music", "Музыка и природа") + bar("sfx", "Звуки") +
       '<div class="stack">' + btn("help", "Как играть") + btn("face", "Изменить внешность") + btn("full", "На весь экран") + btn("leave", "Выйти к играм") + btn("reset", trash ? "Точно начать заново?" : "Новая игра", trash ? "red" : "") + '</div><p class="note">' + (g.saved() ? "Прогресс сохраняется в этом браузере." : "Хранилище браузера недоступно: прогресс не сохранится.") + "</p></section>";
   }
-  const HELP = [["Навыки", "За каждый уровень даётся очко. Кнопка со звездой, K: выберите, что прокачать"], ["Крафт", "В своём крафте то, что делается руками, и верстак с маленьким ящиком. Печь, столярный и оружейный верстак, сирену и рацию создают на верстаке. Стены открывает кнопка со стеной"], ["Огнестрел", "Отдельная кнопка с оружием, Q. Герой сам целится в ближнего врага, R перезарядка"], ["Станки", "Положите сырьё в печь или на столярный стол и займитесь делами. Готовое ждёт внутри"], ["Стены", "Подойдите к стене, чтобы улучшить или починить её. Стреляют через бойницы и окна"], ["Орда", "Зовите её сиреной, когда готовы. Враги приходят с одной стороны и ломают стены"], ["Движение", "Джойстик, WASD или нажатие на землю"], ["Удар", "Круглая кнопка с оружием, пробел. Удерживайте, чтобы бить подряд"], ["Действие", "Кнопка с рукой, E: собрать, обыскать, открыть"], ["Обыск", "Ящик скрипит, и враги рядом могут услышать. Пригнитесь, чтобы открыть его тише"], ["Пригнуться", "Кнопка с фигурой, Ctrl или X. Вас хуже замечают, первый удар сильнее"], ["Авто", "F: герой сам собирает всё вокруг и защищается"], ["Инструменты", "Ветки, камни и траву берут руками. Для сосен нужен топор, для валунов и руды кирка"], ["Еда и вода", "Если они на нуле, здоровье тает. Сытый герой лечится сам"], ["Зелёная граница", "Дойдите до неё и перейдите, чтобы выбрать другое место. Других выходов нет"], ["Клавиши", "I рюкзак, C крафт, B стройка, J журнал, H лечение, Esc закрыть"]];
+  const HELP = [["Закрытые двери", "Доски отрывают ломом, решётки режут дисковой пилой с отрезным диском. Для решёток нужен «Взломщик» 3 ступени, для сейфов 5"], ["Обыск", "Кнопка с лупой: шкафы, холодильники, багажники, полки. Что видно на полке, то и лежит внутри"], ["Этажи", "По лестнице просто идите, вверх или вниз"], ["Городок и больница", "Без каски, бронежилета и оружия там долго не прожить. Шум собирает зомби со всей улицы"], ["Навыки", "За каждый уровень даётся очко. Кнопка со звездой, K: выберите, что прокачать"], ["Крафт", "В своём крафте то, что делается руками, и верстак с маленьким ящиком. Печь, столярный и оружейный верстак, сирену и рацию создают на верстаке. Стены открывает кнопка со стеной"], ["Огнестрел", "Отдельная кнопка с оружием, Q. Герой сам целится в ближнего врага, R перезарядка"], ["Станки", "Положите сырьё в печь или на столярный стол и займитесь делами. Готовое ждёт внутри"], ["Стены", "Подойдите к стене, чтобы улучшить или починить её. Стреляют через бойницы и окна"], ["Орда", "Зовите её сиреной, когда готовы. Враги приходят с одной стороны и ломают стены"], ["Движение", "Джойстик, WASD или нажатие на землю"], ["Удар", "Круглая кнопка с оружием, пробел. Удерживайте, чтобы бить подряд"], ["Действие", "Кнопка с рукой, E: собрать, обыскать, открыть"], ["Тише", "Ящик скрипит, и враги рядом могут услышать. Пригнитесь, чтобы открыть его тише"], ["Пригнуться", "Кнопка с фигурой, Ctrl или X. Вас хуже замечают, первый удар сильнее"], ["Авто", "F: герой сам собирает всё вокруг и защищается"], ["Инструменты", "Ветки, камни и траву берут руками. Для сосен нужен топор, для валунов и руды кирка"], ["Еда и вода", "Если они на нуле, здоровье тает. Сытый герой лечится сам"], ["Зелёная граница", "Дойдите до неё и перейдите, чтобы выбрать другое место. Других выходов нет"], ["Клавиши", "I рюкзак, C крафт, B стройка, J журнал, H лечение, Esc закрыть"]];
   function creator() {
     const row = (k, label, icon, n) => '<div class="pickrow"><span>' + label + "</span>" + btn("look:" + k + ":-1:" + n, glyph("prev")) + "<b>" + glyph(icon) + "</b>" + btn("look:" + k + ":1:" + n, glyph("next")) + "</div>";
     return '<section class="creator"><div class="sex">' + btn("sex:0", "Мужчина", look.sex ? "" : "on") + btn("sex:1", "Женщина", look.sex ? "on" : "") + '</div><div class="side">' + row("skin", "Цвет кожи", "hand", LOOKS.skin.length) + row("tone", "Цвет волос", "brush", LOOKS.tone.length) + '</div><div class="figure"></div><div class="side">' + row("hair", "Причёска", "hair", LOOKS.hair.length) + (look.sex ? "" : row("beard", "Борода", "beard", LOOKS.beard.length)) + '</div><div class="sign"><input id="nick" maxlength="14" aria-label="Имя героя" value="' + cap(look.name) + '" />' + btn("accept", "Принять", "gold") + "</div></section>";
@@ -164,6 +164,10 @@ export function createPanel(g) {
   function open(id, o = {}) {
     g.pause();
     if (!mode && id !== "dialog") play(id === "store" ? "crate" : "open");
+    // One window may follow another: the first one still has to finish.
+    const done = onClose;
+    onClose = null;
+    done?.();
     mode = id;
     sel = tapped = null;
     trash = false;
@@ -260,6 +264,7 @@ export function createPanel(g) {
       sel = null;
     } else if (it.slot) {
       if (tracked(() => equip(s, listOf(ref[0]), +ref[1]))) play("equip");
+      else if (it.slot === "back") return void g.say("Сначала освободите нижние ряды рюкзака");
       sel = ["gear", it.slot];
     } else if (it.food || it.water || it.hp) {
       g.consume(ref[0] === "gear" ? s.gear : listOf(ref[0]), ref[1]);

@@ -21,6 +21,28 @@ function walk(from: Point, way: Point[], blocked: ReturnType<typeof touching>) {
   return at
 }
 
+describe('Sever ways for a crowd', () => {
+  it('leads everybody through the door to the same goal, a little at a time', () => {
+    // A wall with a door at x = 5, and a closed box in the corner.
+    const blocked = touching([[-3.75, 0, 8.25, 0.1], [8.75, 0, 3.25, 0.1], [-9, -8, 2, 0.1], [-9, -10, 2, 0.1], [-7, -9, 0.1, 1.1], [-11, -9, 0.1, 1.1]])
+    const map = ways(12, blocked).flow(0), work = map.spread([{ x: 0, z: 6, c: 0 }], 60, 'foe')
+    let stops = 0
+    while (!work.next().done) stops++
+    expect(stops).toBeGreaterThan(10)
+    expect(map.cost({ x: 0, z: -6 })).toBeGreaterThan(15)
+    expect(map.cost({ x: -9, z: -9 })).toBe(Infinity)
+    let at: Point = { x: 0, z: -6 }
+    for (let i = 0; i < 400 && Math.hypot(at.x, at.z - 6) > 0.8; i++) {
+      const next = map.step(at)
+      const l = Math.hypot(next.x - at.x, next.z - at.z)
+      const q = { x: at.x + ((next.x - at.x) / l) * Math.min(l, 0.1), z: at.z + ((next.z - at.z) / l) * Math.min(l, 0.1) }
+      expect(blocked(q.x, q.z, 0.2)).toBe(false)
+      at = q
+    }
+    expect(Math.hypot(at.x, at.z - 6)).toBeLessThan(0.9)
+  })
+})
+
 describe('Sever ways through houses', () => {
   it.each([0, 0.07, 0.13, 0.21, 0.28, 0.36, 0.43])('passes a one-unit door wherever it stands (%s)', (shift) => {
     // A wall across the whole field with a door around x = 1 + shift.

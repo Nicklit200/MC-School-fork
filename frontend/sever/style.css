@@ -108,6 +108,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #waypoint i:before { content: ""; position: absolute; left: 50%; top: 0; margin-left: -0.6em; border: 0.6em solid transparent; border-bottom: 1.1em solid var(--gold); border-top: 0; filter: drop-shadow(0 0 5px #000); }
 #tip { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--u) * 9.5); max-width: 46vw; padding: 0.3em 1em; background: #0a1513a8; color: #d4f2ea; }
 #tip:empty { display: none; }
+#tip.shut { color: #ffc49a; }
+#tip.busy { --p: 0%; min-width: 14em; text-align: center; color: #fff; background: linear-gradient(90deg, #1f7268e0 var(--p), #0a1513c8 var(--p)); }
 #banner { position: absolute; top: 23%; left: 50%; transform: translate(-50%, -8px); text-align: center; opacity: 0; transition: 0.5s; padding: 0.7em 6em; background: linear-gradient(90deg, transparent, #0a1513c9 30%, #0a1513c9 70%, transparent); white-space: nowrap; }
 #banner.on { opacity: 1; transform: translate(-50%, 0); }
 #banner small { display: block; color: var(--gold); }
@@ -117,7 +119,10 @@ h1, h2, p { margin: 0; font-weight: 500; }
 /* Above an open window the message moves off its buttons. */
 #overlay:not([hidden]) ~ #toast { bottom: auto; top: max(6px, var(--st)); }
 #fade { position: fixed; inset: 0; background: #0a100f; opacity: 0; pointer-events: none; transition: opacity 0.4s; z-index: 25; }
-#fade.on { opacity: 1; }
+#fade.on { opacity: 1; pointer-events: auto; }
+#fade p { position: absolute; left: 0; right: 0; bottom: 18%; margin: 0; text-align: center; color: #dfe9e2; font-size: calc(var(--u) * 1.7); }
+#fade p::after { content: ""; display: block; width: calc(var(--u) * 14); height: 2px; margin: calc(var(--u) * 1.2) auto 0; background: linear-gradient(90deg, #0000 0 30%, #5bd6c0 50%, #0000 70%) 0 0 / 300% 100%; animation: road 1.6s linear infinite; }
+@keyframes road { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
 .art { display: block; background: center / contain no-repeat; filter: drop-shadow(0 2px 2px #0007); }
 .art.sheet { background-image: url("./items.webp"); background-size: 400% 400%; }
@@ -163,6 +168,11 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .bin { flex: 1; min-height: 0; overflow: auto; background: #0c15132e; }
 .bin, .bin * , .list, .list *, .chapters, .chapters *, .help dl, .help dl * { touch-action: pan-y; }
 .bin .cell { touch-action: none; }
+.deep .bin .cell, .huge .cell { touch-action: pan-y; }
+.bags { flex: 1; min-height: 0; }
+.huge .bags { overflow-y: auto; touch-action: pan-y; margin-left: -1.4em; padding-left: 1.4em; }
+.huge .cell { aspect-ratio: 1.42; }
+.huge .cell .art { height: 96%; width: 72%; }
 .hero header h1 { font-size: 2.1em; font-weight: 400; }
 .hero header div { flex: 1; }
 .hero header div > span { display: flex; justify-content: space-between; }
@@ -228,8 +238,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .pin small { color: var(--teal); }
 .pin.on i { outline: 3px solid var(--teal); outline-offset: 3px; }
 .pin:after { content: ""; position: absolute; inset: -14px; }
-.risk0 { color: #47b4dd !important; } .risk1 { color: #5fcf62 !important; } .risk2 { color: #f0a93a !important; } .risk3 { color: #ee5540 !important; }
-.risk4, .risk5, .risk6 { color: #c3b0ff !important; }
+.risk0 { color: #47b4dd !important; } .risk1 { color: #5fcf62 !important; } .risk2, .risk4 { color: #f0a93a !important; } .risk3 { color: #ee5540 !important; }
+.risk5, .risk6 { color: #c79bff !important; }
 .view-map .plan { width: calc(var(--u) * 27); padding-top: calc(var(--u) * 4); }
 .narrow { width: calc(var(--u) * 46); justify-content: center; }
 .stack { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 0.8); }
@@ -300,7 +310,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .row span { display: flex; flex-direction: column; margin-left: 0.3em; }
 .row small { color: var(--dim); }
 .tree header b { color: var(--gold); font-weight: 500; }
-.branches { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 0.6); overflow: auto; }
+.tree { width: calc(var(--u) * 50); }
+.branches { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(var(--u) * 0.6); overflow: auto; }
 .branches > div { display: flex; flex-direction: column; align-items: stretch; background: #0c151366; border: 1px solid #ffffff0d; }
 .branches small { text-align: center; color: var(--gold); padding: 0.3em 0; }
 .node { position: relative; flex-direction: column; gap: 0.1em; padding: 0.3em 0 calc(var(--u) * 1.8); text-align: center; line-height: 1.1; }
@@ -387,3 +398,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .recipes header span { white-space: nowrap; margin-left: auto; color: var(--dim); }
 .recipes header h2 { white-space: nowrap; }
 @media (max-width: 1000px) { .recipes header h2 { font-size: 1.3em; } }
+/* The smallest phones. */
+@media (max-width: 800px) {
+  .node span { font-size: 0.7em; overflow-wrap: anywhere; }
+  .view-map .plan { padding-top: 0; gap: calc(var(--u) * 0.6); }
+}

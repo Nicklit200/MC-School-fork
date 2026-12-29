@@ -187,7 +187,7 @@ describe('Sever inventory', () => {
     expect(inv.restore(JSON.stringify(s), null).step).toBe(8)
   })
 
-  it('gives one skill point per level and fills the tree at level 100', () => {
+  it('gives one skill point per level and leaves something to choose at level 100', () => {
     const s = inv.fresh()
     expect([inv.level(s).l, inv.points(s), inv.maxHp(s)]).toEqual([1, 1, 100])
     expect(inv.learn(s, 'mine')).toBe(false)
@@ -196,10 +196,46 @@ describe('Sever inventory', () => {
     s.xp = 1e9
     expect(inv.level(s).l).toBe(100)
     expect(BRANCHES.flatMap((b: [string, string[]]) => b[1]).sort()).toEqual(Object.keys(SKILLS).sort())
-    for (const [, list] of BRANCHES) for (const k of list) while (inv.rank(s, k) < 10) expect(inv.learn(s, k), k).toBe(true)
+    for (const [, list] of BRANCHES.slice(0, 4)) for (const k of list) while (inv.rank(s, k) < 10) expect(inv.learn(s, k), k).toBe(true)
     expect([inv.points(s), inv.maxHp(s), inv.bonus(s, 'melee')]).toEqual([0, 120, 0.2])
-    s.gear.back = inv.make('pack')
+    expect(inv.learn(s, 'lock')).toBe(false)
+    s.gear.back = inv.make('bigpack')
     expect(inv.slotCount(s)).toBe(s.bag.length)
+  })
+
+  it('carries more in the big backpack and does not swallow the lower rows', () => {
+    const s = inv.fresh()
+    s.gear.back = inv.make('bigpack')
+    expect(inv.slotCount(s)).toBe(inv.POCKETS + inv.BIGPACK)
+    s.bag[0] = inv.make('pack')
+    s.bag[inv.POCKETS + inv.PACK] = { k: 'log', n: 3 }
+    expect(inv.equip(s, s.bag, 0)).toBe(false)
+    s.bag[inv.POCKETS + inv.PACK] = null
+    expect(inv.equip(s, s.bag, 0)).toBe(true)
+    expect(inv.slotCount(s)).toBe(inv.POCKETS + inv.PACK)
+  })
+
+  it('protects well in full armour, but never completely', () => {
+    const s = inv.fresh()
+    for (const [slot, k] of [['head', 'helmet'], ['body', 'armor'], ['legs', 'pads'], ['feet', 'berets']]) s.gear[slot] = inv.make(k)
+    expect(inv.defence(s)).toBe(70)
+  })
+
+  it('leads to the crowbar, the saw and the training for heavy doors', () => {
+    const s = inv.fresh(), line = () => inv.errands(s).find((e: { line: string }) => e.line === 'town')?.id
+    expect(line()).toBeUndefined()
+    s.built.push({ t: 'furnace' })
+    expect(line()).toBe('crowbar')
+    inv.give(s, 'crowbar')
+    expect(line()).toBe('pry')
+    s.count.pry = 1
+    expect(line()).toBe('cutter')
+    inv.give(s, 'cutter')
+    expect(line()).toBe('train')
+    s.skills.lock = 3
+    expect(line()).toBe('saw')
+    s.count.saw = 1
+    expect(line()).toBeUndefined()
   })
 
   it('mends tools at rank five and guns at rank ten', () => {

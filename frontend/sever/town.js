@@ -49,7 +49,7 @@ const THINGS = {
     bars(-l / 2, l / 2 - gate); b.box("*metal", 0x4a5054, l / 2 - gate / 2, 2.1, 0, gate, 0.07, 0.06);
     b.frame(l / 2, 0, 0, 0, 1.75, 0, () => { for (const y of [0.05, 1.05, 2.02]) b.box("*metal", 0x4a5054, gate / 2, y, 0, gate, 0.07, 0.05); for (let i = 0; i <= 7; i++) b.rod("*metal", 0x6a7276, 0.04 + i * 0.152, 0.05, 0, 0.04 + i * 0.152, 2.05, 0, 0.02, 5); b.box("*metal", 0x3a3c3e, gate - 0.14, 0.95, 0, 0.18, 0.22, 0.1); });
   }],
-  gunrack: [1.5, 0.4, 1.9, (b) => { b.box("grain", 0x5a4030, 0, 0, -0.12, 1.5, 1.85, 0.1).box("grain", 0x6a4c38, 0, 0.1, 0.02, 1.5, 0.12, 0.3).box("grain", 0x6a4c38, 0, 1.1, -0.02, 1.5, 0.08, 0.16); for (let i = 0; i < 4; i++) { const x = -0.54 + i * 0.36; if (i === 2) continue; b.box("grain", 0x7a5238, x, 0.22, 0.06, 0.07, 0.42, 0.1, -0.06).box("*metal", 0x2c3032, x, 0.6, 0.03, 0.05, 0.34, 0.07).rod("*metal", 0x2c3032, x, 0.9, 0.02, x, 1.5, -0.01, 0.016, 5); } }],
+  gunrack: [1.5, 0.4, 1.9, (b) => { b.box("grain", 0x5a4030, 0, 0, -0.12, 1.5, 1.85, 0.1).box("grain", 0x6a4c38, 0, 0.1, 0.02, 1.5, 0.12, 0.3).box("grain", 0x6a4c38, 0, 1.1, -0.02, 1.5, 0.08, 0.16); for (let i = 0; i < 4; i++) { const x = -0.54 + i * 0.36; if (i === 2 || b.bare) continue; b.box("grain", 0x7a5238, x, 0.22, 0.06, 0.07, 0.42, 0.1, -0.06).box("*metal", 0x2c3032, x, 0.6, 0.03, 0.05, 0.34, 0.07).rod("*metal", 0x2c3032, x, 0.9, 0.02, x, 1.5, -0.01, 0.016, 5); } }],
   closed: [1.6, 0.4, 1.2, (b) => { for (const [x1, y1, x2, y2] of [[-0.8, 0.5, 0.8, 1.05], [-0.8, 1.3, 0.8, 0.8], [-0.82, 0.18, 0.8, 0.42]]) b.bar("wood", pick([0xd8b890, 0xc8a47c]), x1, y1, wob(0.04), x2, y2, wob(0.04), 0.05, 0.17); b.sign("noentry", 0.02, 0.76, 0.05, 0.84, 0.42, 0, { roll: 0.09 }); }],
   mailboxes: [0, 0, 0, (b) => { b.box("*metal", 0x5a7a8a, 0, 1.05, 0.07, 1.1, 0.72, 0.14); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) b.box("*metal", 0x7a9aa8, -0.405 + i * 0.27, 1.08 + j * 0.23, 0.145, 0.25, 0.2, 0.012, i === 1 && j === 2 ? -0.5 : 0).box("plain", 0x20282c, -0.405 + i * 0.27, 1.22 + j * 0.23, 0.153, 0.16, 0.02, 0.003); }, "wall"],
   mattress: [1, 2, 0.25, (b, o) => { b.soft("fabric", o.hex ?? 0xc8c0b0, 0, 0, 0, 0.95, 0.18, 1.95, 0.06, 0, wob(0.1)).soft("fabric", 0x5a7068, 0.08, 0.14, 0.3, 0.9, 0.12, 1.2, 0.05, 0, 0.16).soft("fabric", 0xe0dccc, 0, 0.17, -0.76, 0.5, 0.12, 0.3, 0.05, 0, 0.2); }],
@@ -57,6 +57,7 @@ const THINGS = {
   drafts: [0, 0, 0, (b) => { b.box("grain", 0xb08a64, 0, 0.98, 0.03, 1.5, 0.98, 0.04).box("plain", 0x2f5878, 0, 1.02, 0.053, 1.4, 0.9, 0.004); for (let i = 0; i < 7; i++) b.box("plain", 0xd8e8f0, -0.45 + i * 0.15, 1.2 + (i % 3) * 0.12, 0.057, 0.13, 0.006, 0.002).box("plain", 0xd8e8f0, -0.5 + i * 0.16, 1.12 + (i % 2) * 0.2, 0.057, 0.006, 0.3, 0.002); b.ring("plain", 0xd8e8f0, 0.36, 1.52, 0.057, 0.16, 0.005, E, 0, 0, 20, 3).ring("plain", 0xd8e8f0, 0.36, 1.52, 0.057, 0.08, 0.005, E, 0, 0, 16, 3).ring("plain", 0xd8e8f0, -0.36, 1.6, 0.057, 0.1, 0.005, E, 0, 0, 16, 3); }, "wall"],
   overturned: [0.5, 0.9, 0.5, (b) => b.frame(0, 0.24, 0, 0, 0, 1.5, () => PROPS.chair[3](b, {}))],
   handcart: [0.6, 0.9, 1.2, (b) => { for (const s of [-1, 1]) b.rod("*metal", 0xb03a2c, s * 0.22, 0.1, -0.1, s * 0.22, 1.2, -0.36, 0.018, 5); for (let i = 0; i < 4; i++) b.rod("*metal", 0xb03a2c, -0.22, 0.25 + i * 0.28, -0.14 - i * 0.06, 0.22, 0.25 + i * 0.28, -0.14 - i * 0.06, 0.014, 4); b.box("*metal", 0x5a6266, 0, 0.06, 0.1, 0.5, 0.02, 0.36); for (const s of [-1, 1]) wheel(b, s * 0.28, 0.12, -0.16, 0.12, 0.06, STEEL); b.box("grain", 0xc8a878, 0, 0.08, 0.08, 0.44, 0.34, 0.34).box("grain", 0xb89868, 0.02, 0.42, 0.04, 0.38, 0.26, 0.3, 0, 0.1); }],
+
 
   hoop: [0.3, 0.3, 3, (b) => { b.box("concrete", 0xb8b2a8, 0, 0, 0, 0.5, 0.12, 0.5).bar("*metal", 0x4a6a8a, 0, 0.1, 0, 0, 2.7, 0.12, 0.14).bar("*metal", 0x4a6a8a, 0, 2.6, 0.1, 0, 2.75, 0.75, 0.08).box("*plain", 0xf0ece0, 0, 2.25, 0.76, 1.5, 0.95, 0.05).box("plain", 0xc8483a, 0, 2.42, 0.79, 0.52, 0.03, 0.005).box("plain", 0xc8483a, 0, 2.8, 0.79, 0.52, 0.03, 0.005); for (const s of [-1, 1]) b.box("plain", 0xc8483a, s * 0.25, 2.42, 0.79, 0.03, 0.4, 0.005); b.ring("*metal", 0xd8582a, 0, 2.4, 1.04, 0.23, 0.02, 0, 0, 0, 16, 5); for (let i = 0; i < 9; i++) { const a = i * 0.7, c = Math.cos(a), s = Math.sin(a); b.rod("plain", 0xe8e4d8, c * 0.22, 2.39, 1.04 + s * 0.22, Math.cos(a + 0.35) * 0.13, 2.05, 1.04 + Math.sin(a + 0.35) * 0.13, 0.008, 3); } }],
   ball: [0, 0, 0, (b, o) => b.shade(0.2, 0.2).ball("*plain", o.hex ?? 0xc8682e, 0, 0.14, 0, 0.14, 0.14, 0.14, 12, 9)],
@@ -123,6 +124,7 @@ export const town = {
   edge: 34,
   things: { ...THINGS, ...tagged },
   start: [-2, 32],
+  bike: [-1.7, 0.3],
   paint: [["asphalt", 0xc4c8cc], ["paving", 0xd8d2c8], ["gravel", 0xb8ac9c]],
   wet: 1,
   turf: 5600,
@@ -132,7 +134,7 @@ export const town = {
   shrub: { tone: "olive" },
   drift: { n: 24, tones: [0xd8942e, 0xc8702a, 0xb8502a, 0xe8e2d4] },
   wood: () => ({ kind: rand() < 0.2 ? "bare" : rand() < 0.25 ? "birch" : "round", tone: pick(["gold", "olive", "red", "olive"]), k: 1.05 + rand() * 0.45 }),
-  open: (x, z) => (Math.abs(z - 4) < 7 && Math.abs(x) > 30) || (Math.abs(x + 2) < 6 && Math.abs(z) > 30) || (z < -34 && x > -34 && x < 33) || (x < -34 && z > -20 && z < 9),
+  open: (x, z) => (Math.abs(z - 4) < 7 && Math.abs(x) > 30) || (Math.abs(x + 2) < 6 && Math.abs(z) > 30) || (z < -34 && x > -34 && x < 33) || (x < -34 && z > -20 && z < 9) || (x > 34 && x < 39 && z > -27 && z < -14),
   build(W, paint) {
     const { batch: b, put, fence } = W;
     // ---------- streets ----------
@@ -166,19 +168,21 @@ export const town = {
       ],
       h: {
         0: [["high", 2, 1.2, { bars: 4 }], ["high", 10, 1.2, { bars: 4 }]],
-        3.2: [["door", 5.6, 1.4, { leaf: "metal", hex: 0x8a9a9c }], ["door", 10.6, 1.2, { hex: 0xd8cdb8 }]],
+        3.2: [["door", 5.6, 1.4, { leaf: "metal", hex: 0x8a9a9c, lock: "saw" }], ["door", 10.6, 1.2, { hex: 0xd8cdb8, lock: "bar" }]],
         11: [["shop", 2.5, 3.9, { awning: [RED, 0xf0e8d8] }], ["door", 6.25, 2, { leaf: "glass", hex: 0xc8ccc8, light: true, sign: "shop", signW: 5, signH: 0.976, signY: 2.5 }], ["shop", 10, 3.9, { awning: [RED, 0xf0e8d8], broken: true }]],
       },
-      v: { 0: [["high", 5, 2.2]], 7.6: [], 12.5: [["shop", 6.9, 3.2], ["door", 1.3, 1.2, { leaf: "metal", hex: 0x7a8a8c }]] },
-      inside(p) {
+      v: { 0: [["high", 5, 2.2]], 7.6: [], 12.5: [["shop", 6.9, 3.2], ["door", 1.3, 1.2, { leaf: "metal", hex: 0x7a8a8c, lock: "bar" }]] },
+      inside(p, f) {
         for (const z of [5.5, 7.7]) p("gondola", 3.7, z, 0, { w: 3.2, gap: z > 6 ? 3 : 5 });
         p("gondola", 8.4, 5.5, 0, { w: 3.2, gap: 4, goods: ["tins", "jars", "packs", "bottles"] }); p("toppled", 8.5, 7.3, 0.08);
         p("wallshelf", 2.4, 3.55, 0, { w: 3.4, hex: 0xd8dcd4, goods: ["packs", "tins", "jars", null, "packs"] }); p("wallshelf", 8.1, 3.55, 0, { w: 2.8, hex: 0xd8dcd4, goods: ["bottles", "packs", null, "tins", "jars"] });
-        p("cooler", 0.5, 7.1, E, { w: 3.2 }); p("freezer", 11.85, 6.6, E); p("checkout", 4.4, 9.6, E); p("checkout", 8.1, 9.6, E); p("atm", 0.42, 4.3, E); p("vending", 12, 9.9, -E, { hex: 0x2f6ea0 });
-        p("cart", 1.1, 10.1, 0.15); p("cart", 1.95, 10.15, 0.05); p("cart", 10.9, 8.8, 1.3); p("crates", 10.6, 10.3, 0); p("mess", 6.1, 6.6, 0, { n: 12 }); p("mess", 2.8, 9.2, 0); p("mess", 11, 4.4, 0, { r: 0.6 });
+        p("cooler", 0.5, 7.1, E, { w: 3.2 }); p("freezer", 11.85, 6.6, E); p("checkout", 4.4, 9.6, E); p("checkout", 8.1, 9.6, E); p("atm", 0.42, 4.3, E); p("vending", 0.52, 9.3, E, { hex: 0x2f6ea0 });
+        p("cart", 1.75, 10.25, 0.15); p("cart", 2.6, 10.3, 0.05); p("cart", 10.9, 8.8, 1.3); p("crates", 10.6, 10.3, 0); p("mess", 6.1, 6.6, 0, { n: 12 }); p("mess", 2.8, 9.2, 0); p("mess", 11, 4.4, 0, { r: 0.6 });
         p("picture", 1, 3.2, 0, { art: "arrow", w: 0.2, h: 0.5, frame: 0 }); p("picture", 12.5, 4.6, -E, { art: "travel", w: 0.6, h: 0.8, frame: 0, y: 1.1 });
-        p("rack", 1.2, 0.5, 0, { goods: "packs" }); p("rack", 3.2, 0.5, 0, { goods: "tins" }); p("boxes", 0.6, 2.5, 0.1); p("crates", 2.1, 2.6, 0.2); p("handcart", 7, 0.8, -0.6); p("sacks", 3.6, 2.65, 0);
-        p("desk", 9.3, 0.7, 0, { lamp: true }); p("office", 9.2, 1.5, P + 0.4); p("files", 11.9, 0.45, 0); p("safe", 8.1, 2.6, E); p("board", 11, 0, 0, { w: 1 }); p("mess", 10.4, 2.2, 0, { n: 3 });
+        // Behind the grille nobody was before: full shelves up to the ceiling.
+        p("rack", 1.98, 0.5, 0, { w: 3.5 }); p("rack", 5.62, 0.5, 0, { w: 3.5, goods: "tins" }); p("aid", 0.85, 2.3, 0); p("crates", 2.2, 2.6, 0.2); p("sacks", 3.6, 2.65, 0); p("handcart", 7.1, 2.3, -0.6);
+        p("desk", 9.3, 0.7, 0, { lamp: true }); p("office", 9.2, 1.5, P + 0.4); p("files", 11.9, 0.45, 0, { loot: 0 }); p("safe", 8.1, 2.6, E); p("board", 11, 0, 0, { w: 1 }); p("mess", 10.4, 2.2, 0, { n: 3 });
+        f("citizen", 2, 9.4); f("citizen", 6.2, 8.6); f("citizen", 11.2, 7.6); f("citizen", 5.9, 4.6); f("sprinter", 10.4, 4.4); f("brute", 1.6, 5.2);
       },
     });
     put("tag", -20.5, -5, -E, { art: "tagShelter", w: 2.6, h: 0.81, y: 0.9 });
@@ -187,18 +191,19 @@ export const town = {
     const MINT = 0x3a8a6a;
     W.house({
       id: "pharmacy", at: [-29.5, -12.4], high: 2.9, skin: ["plaster", 0xe4ece4], trim: 0xf0f0ea, base: ["tile", 0x6a9a86], map: "#5a9a7e", plinth: 0.45, post: ["plaster", 0xdce6dc],
-      roof: { type: "floors", floors: 1, bays: 3, lit: 1, balcony: (s, f, i) => s === "s" && i === 1, crown: { type: "hip", mat: ["claytile", 0xc87858], rise: 1.7, over: 0.45 } },
+      roof: { type: "floors", floors: 1, bays: 3, lit: 1, balcony: (s, f, i) => s === "s" && i === 0, crown: { type: "hip", mat: ["claytile", 0xc87858], rise: 1.7, over: 0.45 } },
       rooms: [
         { name: "Аптека", r: [0, 4, 7, 9.4], floor: ["checker", 0xe0f0e8], wall: ["tile", 0xe8f4ee] },
         { name: "Склад лекарств", r: [0, 0, 7, 4], floor: ["tile", 0xc8d4cc], wall: ["plaster", 0xd8e8dc] },
       ],
       h: {
         0: [["high", 3.5, 1.2]], 4: [["door", 6, 1.2, { leaf: "ward", hex: 0xdce8e4 }]],
-        9.4: [["door", 1.4, 1.25, { leaf: "glass", metal: true, hex: MINT, light: true }], ["shop", 4.7, 3.7, { metal: true, sign: "pharmacy", signW: 3.5 }]],
+        9.4: [["door", 1.4, 1.25, { leaf: "glass", metal: true, hex: MINT, light: true, lock: "bar" }], ["shop", 4.7, 3.7, { metal: true, sign: "pharmacy", signW: 3.5 }]],
       },
       v: { 0: [["window", 7.6, 1.3]], 7: [["shop", 7.4, 2.6, { metal: true }]] },
-      inside(p) {
-        p("pharmacy", 4.5, 6.2, 0, { w: 3.4 }); p("wallshelf", 3.3, 4.36, 0, { w: 3.5 }); p("medcab", 0.36, 5, E); p("medcab", 0.36, 6.1, E); p("seats", 6.6, 8, -E, { n: 3, hex: MINT }); p("ficus", 0.5, 8.9, 0);
+      inside(p, f) {
+        f("medic", 3, 7.6); f("citizen", 5.6, 8.4); f("citizen", 4.6, 2.2);
+        p("pharmacy", 4.5, 6.2, 0, { w: 3.4 }); p("wallshelf", 3.3, 4.36, 0, { w: 3.5, loot: "medicine", title: "Полка с лекарствами" }); p("medcab", 0.36, 5, E); p("medcab", 0.36, 6.1, E); p("seats", 6.6, 8, -E, { n: 3, hex: MINT }); p("ficus", 0.5, 8.9, 0);
         p("picture", 1, 4, 0, { art: "wash", w: 0.5, h: 0.68, frame: 0 }); p("picture", 7, 5.6, -E, { art: "eyes", w: 0.5, h: 0.68, frame: 0 }); p("mess", 2.2, 7.6, 0, { r: 0.8 });
         p("rack", 1.2, 0.5, 0, { goods: "medicine" }); p("rack", 3.3, 0.5, 0, { goods: "medicine" }); p("medcab", 5, 0.36, 0); p("boxes", 6.4, 0.6, 0.1); p("mattress", 1.2, 3.2, E); p("lantern", 2.7, 3.2, 0, { lift: FLOOR }); p("tag", 3.4, 4, P, { art: "tagAlive", w: 2.2, h: 0.9, y: 0.9 });
       },
@@ -220,17 +225,18 @@ export const town = {
       ],
       h: {
         0: [["high", 1.25, 0.8, { bars: 4 }], ["high", 3.75, 0.8, { bars: 4 }], ["window", 10.2, 1.5, { curtain: 0x7a4a3a }]],
-        6.6: [["door", 4.1, 1.25, { leaf: "bars" }], ["door", 6.6, 1.2, { leaf: "metal", hex: 0x5a6a78 }], ["door", 10, 1.2, { hex: 0x8a5a3c }]],
+        6.6: [["door", 4.1, 1.25, { leaf: "bars" }], ["door", 6.6, 1.2, { leaf: "metal", hex: 0x5a6a78, lock: "saw" }], ["door", 10, 1.2, { hex: 0x8a5a3c, lock: "bar" }]],
         11.5: [["door", 2.4, 1.9, { leaf: "glass", hex: BLUE, light: true, canopy: BLUE, sign: "police", signW: 3.6, signH: 0.7, signY: 2.66 }], ["window", 6.9, 1.6, { metal: true, bars: 5 }], ["window", 10, 1.6, { metal: true, bars: 5 }]],
       },
       v: { 0: [["window", 9, 1.4, { metal: true, bars: 4 }]], 5: [["arch", 9.4, 1.8]], 8.2: [], 12: [["window", 9, 1.5, { metal: true, bars: 5 }], ["window", 3.4, 1.5, { metal: true }]] },
-      inside(p) {
+      inside(p, f) {
+        f("cop", 3.4, 9.6); f("cop", 7.6, 10); f("cop", 10.8, 9.8); f("cop", 2.4, 5); f("citizen", 1.2, 2.4); f("cop", 10, 5);
         p("frontdesk", 1.9, 7.5, 0); p("office", 1.9, 6.95, 0, { solid: 0 }); p("seats", 0.45, 10.3, E, { n: 3, hex: BLUE }); p("ficus", 4.5, 10.9, 0); p("board", 1.8, 6.6, 0, { w: 1.5 }); p("picture", 5, 7.6, -E, { art: "plan", w: 1, h: 0.72, frame: 0, y: 1.2 }); p("mess", 3.6, 9, 0, { n: 4 });
         p("cellfront", 1.25, 3.4, 0, { l: 2.5 }); p("cellfront", 3.75, 3.4, 0, { l: 2.5 }); p("cellfront", 2.5, 1.75, E, { l: 3.2, solid2: true });
         p("bunk", 0.56, 1.2, 0); p("bunk", 3.02, 1.2, 0); p("toilet", 1.95, 0.5, 0); p("toilet", 4.4, 0.5, 0); p("desk", 0.6, 5.3, E, { pc: 0, lamp: true }); p("chair", 1.35, 5.3, -E); p("tag", 0, 1.4, E, { art: "tagExit", w: 1.6, h: 0.59, y: 1.1 });
-        p("gunrack", 6.2, 0.3, 0); p("lockers", 7.92, 2.7, -E, { n: 4, hex: 0x5a6a5c }); p("safe", 5.46, 1.6, E); p("rack", 5.42, 4, E, { goods: "folders" }); p("crates", 7.6, 0.75, 0.1); p("table", 6.62, 3.4, E, { w: 1.3, d: 0.7, set: 0 }); p("toolbox", 6.62, 3.6, 0.4, { lift: 0.78, solid: 0, shade: 0 });
-        p("desk", 10.5, 2.4, 0, { hex: 0x8a5a3c, lamp: true, on: true }); p("office", 10.4, 3.2, P, { hex: 0x5a3a2c }); p("bookshelf", 8.95, 0.34, 0, { w: 1.2, goods: ["folders", "books", "folders", "books", null] }); p("board", 11.3, 0, 0, { w: 1 }); p("sofa", 8.75, 4.7, E, { hex: 0x6a4434 }); p("rug", 10.4, 4.4, 0, { w: 2, d: 1.5 }); p("ficus", 11.6, 6.1, 0); p("files", 11.65, 0.5, 0);
-        for (const x of [7.4, 10.4]) { p("desk", x, 8.2, 0, { on: x > 9 }); p("office", x + 0.1, 9, P + wob(0.6)); } p("files", 11.65, 10.6, -E, { n: 2 }); p("counter", 6.4, 11.05, P, { w: 1.6 }); p("mess", 8.8, 10.2, 0, { n: 3, r: 1.1 }); p("picture", 8.3, 6.6, 0, { art: "clock", w: 0.46, h: 0.46, y: 1.7, frame: 0 });
+        p("gunrack", 6.05, 0.3, 0); p("lockers", 7.92, 3, -E, { n: 4, hex: 0x5a6a5c, loot: "armoury" }); p("rack", 5.42, 3.4, E, { w: 3.2, loot: "armoury", sure: { armor: 1, helmet: 1 } }); p("crates", 7.5, 0.75, 0.1, { loot: "armoury" }); p("table", 6.7, 5, 0, { w: 1.1, d: 0.6, set: 0, loot: 0 }); W.lamp(13.6, 2.4, -11.4, 0xffeacc, 15, 8);
+        p("desk", 10.5, 2.4, 0, { hex: 0x8a5a3c, lamp: true, on: true }); p("office", 10.4, 3.2, P, { hex: 0x5a3a2c }); p("bookshelf", 8.95, 0.34, 0, { w: 1.2, goods: ["folders", "books", "folders", "books", null] }); p("board", 11.3, 0, 0, { w: 1 }); p("sofa", 8.75, 4.7, E, { hex: 0x6a4434 }); p("rug", 10.4, 4.4, 0, { w: 2, d: 1.5 }); p("ficus", 11.6, 6.1, 0); p("files", 11.65, 0.5, 0, { loot: 0 }); p("safe", 11.6, 1.5, -E);
+        for (const x of [7.4, 10.4]) { p("desk", x, 8.2, 0, { on: x > 9 }); p("office", x + 0.1, 9, P + wob(0.6)); } p("files", 11.65, 10.6, -E, { n: 2, loot: 0 }); p("counter", 6.4, 11.05, P, { w: 1.6, loot: 0 }); p("lockers", 11.7, 7.4, -E, { n: 3, hex: 0x5a6a7c, loot: "police" }); p("mess", 8.8, 10.2, 0, { n: 3, r: 1.1 }); p("picture", 8.3, 6.6, 0, { art: "clock", w: 0.46, h: 0.46, y: 1.7, frame: 0 });
       },
     });
     put("flag", 5.6, -3.8, 0.4, { hex: 0x3f6a9a });
@@ -238,23 +244,42 @@ export const town = {
     // ---------- the café ----------
     W.house({
       id: "cafe", at: [22.6, -12.4], high: 2.8, skin: ["brick", 0xeccab4], trim: 0x5a4030, base: ["rock", 0xa89a90], map: "#a06a48", post: ["brick", 0xe0bca4],
-      roof: { type: "floors", floors: 1, bays: 3, trim: WHITE, balcony: (s, f, i) => s === "s" && i !== 1, crown: { type: "gable", mat: ["claytile", 0xb8684a], rise: 2.4, over: 0.45, attic: true, chimneys: [[2.2, 2, 0.7, 3.2]] } },
+      roof: { type: "floors", floors: 1, bays: 3, trim: WHITE, balcony: (s, f, i) => s === "s" && i === 0, crown: { type: "gable", mat: ["claytile", 0xb8684a], rise: 2.4, over: 0.45, attic: true, chimneys: [[2.2, 2, 0.7, 3.2]] } },
       rooms: [
         { name: "Кафе", r: [0, 3.1, 8.8, 8.8], floor: ["herring", 0xd8b088], wall: ["plank", 0xc8a888] },
         { name: "Кухня", r: [0, 0, 6, 3.1], floor: ["checker", 0xf0e8d8], wall: ["tile", 0xf0e8d0] },
         { name: "Туалет", r: [6, 0, 8.8, 3.1], floor: ["tile", 0xc8bca8], wall: ["tile", 0xd8e0d0] },
       ],
+      stairs: [{ from: 0, at: [8.1, 6.9], go: "n", run: 2.9, look: "grain", hex: 0xa87a50 }],
+      above: [{
+        rooms: [
+          { name: "Прихожая над кафе", r: [5.6, 3.1, 8.8, 8.8], floor: ["floor", 0xb08a68], wall: ["stripes", 0xd0c0a0] },
+          { name: "Гостиная хозяйки", r: [0, 3.1, 5.6, 8.8], floor: ["herring", 0xc89870], wall: ["damask", 0xb8a890] },
+          { name: "Спальня хозяйки", r: [0, 0, 4.6, 3.1], floor: ["floor", 0xb08a68], wall: ["stripes", 0xc8a8a0] },
+          { name: "Кухня хозяйки", r: [4.6, 0, 8.8, 3.1], floor: ["checker", 0xe8e0d0], wall: ["tile", 0xd8e0c8] },
+        ],
+        h: { 0: [["window", 2.2, 1.4, { curtain: 0xa85a4a }], ["window", 6.8, 1.4]], 3.1: [["door", 3.4, 1.15, { hex: 0xe8dcc4 }], ["door", 6.4, 1.1, { hex: 0xe8dcc4 }]], 8.8: [["window", 2.6, 2, { curtain: 0x8a6a4a }], ["window", 7, 1.4]] },
+        v: { 0: [["window", 6.2, 1.5]], 4.6: [], 5.6: [["door", 5.2, 1.15, { hex: 0x7a4a34, lock: "bar" }]], 8.8: [["window", 7.8, 1.2]] },
+        inside(p, f) {
+          p("hooks", 6.6, 8.8, P); p("boots", 6.2, 8.4, P); p("dresser", 6.5, 3.52, 0, { solid: 0, loot: 0 }); p("ficus", 5.95, 8.2, 0);
+          p("sofa", 0.62, 6.2, E, { hex: 0x6a7f5a, throw: true }); p("tv", 5.2, 7.4, -E); p("coffee", 2, 6.2, E); p("rug", 2, 6.2, E, { w: 2.6, d: 1.8 }); p("bookshelf", 1.2, 3.42, 0, { w: 1.5 }); p("armchair", 2.6, 7.9, P - 0.4, { hex: 0x9a5a44, solid: 1 }); p("safe", 5.1, 3.55, -E); p("floorlamp", 0.4, 8.3, 0); p("picture", 0, 4.4, E, { art: "family", w: 0.5 });
+          p("bed", 1.05, 1.25, 0, { hex: 0xd8b0a8 }); p("nightstand", 2.15, 0.4, 0); p("wardrobe", 3.7, 0.46, 0, { top: true }); p("dresser", 4.2, 2.1, -E, { solid: 1, mirror: true });
+          p("counter", 5.8, 0.42, 0, { w: 1.7, sink: 0.2, hex: 0x8a9a7a }); p("cupboard", 5.8, 0, 0, { w: 1.7, hex: 0x8a9a7a }); p("fridge", 7.5, 0.46, 0); p("stove", 8.38, 1.2, -E, { solid: 1 }); p("round", 5.2, 2.35, 0, { set: true, loot: 0 }); p("chair", 5.2, 1.55, 0);
+          f("sprinter", 3, 5); f("citizen", 4, 7.8); f("citizen", 2.6, 2.2); f("citizen", 7, 1.6);
+        },
+      }],
       h: {
-        0: [["window", 2.4, 1.3]], 3.1: [["arch", 1.15, 1.3], ["door", 7.3, 1.15, { hex: 0x7a5236 }]],
+        0: [["window", 2.4, 1.3]], 3.1: [["arch", 1.15, 1.3], ["door", 6.85, 1.1, { hex: 0x7a5236 }]],
         8.8: [["shop", 2.4, 3.2, { awning: [0x6a8a5a, 0xf0e8d6] }], ["door", 5.4, 1.25, { leaf: "glass", hex: 0x5a4030, light: true, step: 0, mat: 0, sign: "cafe", signW: 2.6, signH: 0.508, signY: 2.36 }], ["shop", 7.35, 1.9, { awning: [0x6a8a5a, 0xf0e8d6] }]],
       },
       v: { 0: [["window", 6.4, 1.6, { curtain: 0xb8603c }]], 6: [], 8.8: [["shop", 6.2, 3.2], ["high", 1.5, 0.7]] },
       porches: [{ r: [0, 8.92, 8.8, 11.1], high: 1, mat: null, rail: true, gaps: [1], step: 3, brace: 0, deck: ["wood", 0xc8ac8c] }],
-      inside(p) {
+      inside(p, f) {
+        f("citizen", 2.4, 6.2); f("citizen", 5.4, 7.6); f("citizen", 6.4, 5); f("sprinter", 3.4, 1.8);
         p("coffeebar", 3.5, 4.3, 0); for (const x of [2.7, 3.5, 4.3]) p("barstool", x, 5, 0); p("picture", 3.5, 3.1, 0, { art: "menu", w: 0.8, h: 0.8, y: 1.6, frame: 0 }); p("bookshelf", 5.6, 3.42, 0, { w: 1 });
-        for (const [x, z] of [[1.3, 7.3], [3.4, 7.4], [7.6, 7.4], [7.7, 5]]) { p("round", x, z, 0, { set: true, vase: true }); for (const s of [-1, 1]) if (!(x === 7.7 && s > 0)) p("chair", x, z + s * 0.78, s > 0 ? P + wob(0.4) : wob(0.4), { pad: 0xb8603c }); }
-        p("ficus", 8.3, 3.6, 0); p("ficus", 0.45, 8.35, 0); p("picture", 0, 4.8, E, { art: "still", w: 0.6 }); p("picture", 8.8, 4, -E, { art: "lake", w: 0.7 }); p("hanglamp", 2, 8.8, P, { y: 1.9 }); p("mess", 5.3, 6.2, 0, { n: 4, r: 0.7 }); p("piano", 0.42, 5.2, E, { solid: 1 });
-        p("stove", 0.7, 0.46, 0); p("counter", 2.4, 0.42, 0, { w: 2.2, sink: -0.5, hex: 0xc8ccc8 }); p("fridge", 4.1, 0.46, 0); p("counter", 5.2, 0.42, 0, { w: 1.3, hex: 0xc8ccc8 }); p("shelf", 0, 2, E, { w: 1.2, y: 1.5, goods: "jars" }); p("table", 4.4, 2.2, 0, { w: 1.4, d: 0.7 });
+        for (const [x, z] of [[1.3, 7.3], [3.4, 7.4]]) { p("round", x, z, 0, { set: true, vase: true, loot: x > 3 ? undefined : 0 }); for (const s of [-1, 1]) p("chair", x, z + s * 0.78, s > 0 ? P + wob(0.4) : wob(0.4), { pad: 0xb8603c }); }
+        p("ficus", 0.45, 8.35, 0); p("picture", 0, 4.8, E, { art: "still", w: 0.6 }); p("picture", 8.8, 4, -E, { art: "lake", w: 0.7 }); p("hanglamp", 2, 8.8, P, { y: 1.9 }); p("mess", 5.3, 6.2, 0, { n: 4, r: 0.7 }); p("piano", 0.42, 5.2, E, { solid: 1 });
+        p("stove", 0.7, 0.46, 0); p("counter", 2.4, 0.42, 0, { w: 2.2, sink: -0.5, hex: 0xc8ccc8 }); p("fridge", 4.1, 0.46, 0); p("counter", 5.2, 0.42, 0, { w: 1.3, hex: 0xc8ccc8, loot: 0 }); p("shelf", 0, 2, E, { w: 1.2, y: 1.5, goods: "jars" }); p("table", 4.4, 2.2, 0, { w: 1.4, d: 0.7, loot: 0 });
         p("toilet", 8.35, 0.7, -E); p("basin", 6.36, 0.9, E); p("mirror", 6, 0.9, E); p("bucket", 8.4, 2.5, 0);
       },
     });
@@ -270,10 +295,11 @@ export const town = {
         { name: "Подсобка", r: [6, 0, 8.6, 5.8], floor: ["concrete", 0xb0aca4], wall: ["tile", 0xc8d8dc] },
       ],
       h: { 0: [["high", 3, 1.6]], 5.8: [["shop", 1.6, 2.5], ["door", 4, 1.3, { leaf: "glass", hex: 0x3a6aa0, light: true }], ["window", 7.3, 1]] },
-      v: { 0: [["shop", 2.9, 2.6, { broken: true }]], 6: [["door", 3.4, 1.15, { leaf: "metal", hex: 0x8a9aa4 }]], 8.6: [["high", 1.4, 0.8]] },
-      inside(p) {
-        p("cooler", 1.9, 0.45, 0, { w: 3.2 }); p("wallshelf", 4.9, 0.36, 0, { w: 1.7, goods: ["parts", "bottles", "parts", null, "parts"] }); p("gondola", 3.3, 2.9, 0, { w: 2.4, gap: 3 }); p("checkout", 0.78, 3.9, E); p("vending", 5.5, 5.1, -E); p("mess", 2.6, 4.7, 0, { n: 7 });
-        p("toilet", 8.15, 0.6, -E); p("basin", 6.36, 0.8, E); p("rack", 8.22, 3.4, -E, { goods: "parts" }); p("boxes", 6.6, 5.1, 0.2); p("bucket", 8.1, 5.2, 0);
+      v: { 0: [["shop", 2.9, 2.6, { broken: true }]], 6: [["door", 3.4, 1.15, { leaf: "metal", hex: 0x8a9aa4, lock: "bar" }]], 8.6: [["high", 1.4, 0.8]] },
+      inside(p, f) {
+        f("citizen", 2.2, 4.8); f("citizen", 4.6, 1.6); f("sprinter", 5, 3.6); f("citizen", 7.2, 3);
+        p("cooler", 1.45, 0.45, 0, { w: 2.4 }); p("vending", 3.3, 0.48, 0); p("wallshelf", 4.9, 0.36, 0, { w: 1.7, goods: ["parts", "bottles", "parts", null, "parts"] }); p("gondola", 3.3, 2.9, 0, { w: 2.4, gap: 3 }); p("checkout", 0.78, 3.9, E); p("mess", 2.6, 4.7, 0, { n: 7 });
+        p("rack", 7.35, 0.45, 0, { goods: "parts", w: 2.2, sure: { battery: 1 } }); p("ladder", 8.45, 2.4, -E, { h: 2.2 }); p("boxes", 6.6, 5.1, 0.2); p("bucket", 8.1, 5.2, 0);
       },
     });
     W.cover("canopy", [-22.6, 19.4, -10.4, 26], 4.9, (q) => {
@@ -284,7 +310,7 @@ export const town = {
       put("island", x, 22.7, 0); for (const s of [-1, 1]) { put("pump", x + s * 0.8, 22.7, 0, { hex: s > 0 ? 0x2f6ea0 : 0xb8443a, lift: 0.14, shade: 0 }); b.at(x + s * 1.55, 22.7).box("*metal", 0xd8dcdc, 0, 0.1, 0, 0.26, 4.15, 0.26).box("*plain", 0x2a5a94, 0, 0.1, 0, 0.28, 1, 0.28); W.solids.push({ x: x + s * 1.55, z: 22.7, hw: 0.16, hd: 0.16, turn: 0 }); }
       b.at(x + 2.6, 22.2).cyl("*plain", 0xe0b838, 0, 0, 0, 0.09, 0.8, 9);
     }
-    put("car", -19.8, 20.8, E + 0.06, { hex: 0xb0483a, kind: "hatch", open: true }); put("car", -12.6, 24.7, -E - 0.1, { hex: 0xd8cfba, kind: "pickup" }); put("pricepole", -6.6, 17.6, E); put("tires", -23.6, 18.4, 0.4); put("trash", -11.8, 17.9); put("cone", -9, 20); put("cone", -9.3, 25.4); put("canister", -17.4, 21.4, 0.6);
+    put("car", -19.8, 20.8, E + 0.06, { hex: 0xb0483a, kind: "hatch", open: true }); put("car", -12.6, 24.7, -E - 0.1, { hex: 0xd8cfba, kind: "pickup" }); put("pricepole", -6.6, 17.6, E); put("tires", -22.8, 17, 0.4); put("trash", -11.8, 17.9); put("cone", -9, 20); put("cone", -9.3, 25.4); put("canister", -17.4, 21.4, 0.6);
 
     // ---------- the car workshop ----------
     W.house({
@@ -295,58 +321,114 @@ export const town = {
         { name: "Запчасти", r: [6.4, 0, 9.4, 4], floor: ["concrete", 0xb0aca4], wall: ["plaster", 0xc8ccc0], skirt: 0 },
         { name: "Приёмная", r: [6.4, 4, 9.4, 9], floor: ["checker", 0xe8e0d0], wall: ["plaster", 0xe0d0a0] },
       ],
-      h: { 0: [["high", 4.4, 2.6]], 4: [["door", 8.3, 1.15, { hex: 0x7a8a8c, leaf: "metal" }]], 9: [["gate", 3.2, 4.6, { roll: true, top: 2.8, sign: "garage" }], ["window", 7.9, 1.6]] },
-      v: { 0: [["high", 5, 2.6]], 6.4: [["door", 7, 1.2, { leaf: "metal", hex: 0xc89a38 }], ["door", 2.2, 1.2, { leaf: "metal", hex: 0x7a8a8c }]], 9.4: [["door", 7.4, 1.2, { leaf: "glass", hex: 0x4a5258, light: true }], ["window", 5.2, 1.3]] },
-      inside(p) {
+      h: { 0: [["high", 4.4, 2.6]], 4: [["door", 8.3, 1.15, { hex: 0x7a8a8c, leaf: "metal", lock: "bar" }]], 9: [["gate", 3.2, 4.6, { roll: true, top: 2.8, sign: "garage", signW: 4.4, signY: 3.24 }], ["window", 7.9, 1.6]] },
+      v: { 0: [["high", 5, 2.6]], 6.4: [["door", 7, 1.2, { leaf: "metal", hex: 0xc89a38 }], ["door", 2.2, 1.2, { leaf: "metal", hex: 0x7a8a8c, lock: "bar" }]], 9.4: [["door", 7.4, 1.2, { leaf: "glass", hex: 0x4a5258, light: true }], ["window", 5.2, 1.3]] },
+      inside(p, f) {
+        f("citizen", 2, 6.4); f("citizen", 5, 7.6); f("brute", 4.6, 2); f("citizen", 8.2, 6.8);
         p("lift", 3.2, 4.1, 0, { solid: 0, w: 3.2, d: 0.6 }); p("car", 3.2, 4.1, 0, { lift: 1.5, hex: 0x3f6a8a, leaves: 0, bare: 1 }); p("workbench", 1.5, 0.56, 0); p("toolwall", 1.5, 0, 0, { w: 2.2 }); p("tires", 5.7, 0.7, 0.3); p("tires", 0.62, 8.1, 2, { n: 5 }); p("barrel", 0.5, 2, 0, { hex: 0x3f6a9a }); p("barrel", 0.5, 2.7, 0, { hex: 0xa8543c }); p("hoist", 5.4, 5, -0.2); p("toolbox", 4.7, 7, 0.4); p("spill", 3.2, 4.6, 0); p("spill", 2.2, 7.4, 0);
         p("picture", 0, 6.8, E, { art: "stopsign", w: 0.9, h: 0.45, frame: 0, y: 1.2 });
-        p("rack", 7.4, 0.5, 0, { goods: "parts" }); p("rack", 9.04, 2.2, -E, { goods: "parts" }); p("tires", 6.95, 3.5, 0, { n: 3, lean: 0 }); p("boxes", 8.9, 0.6, 0);
-        p("desk", 7.6, 4.7, 0, { on: true }); p("office", 7.5, 5.5, P); p("files", 9.05, 4.5, 0); p("seats", 6.9, 8.4, P, { n: 2, hex: 0xc89a38, solid: 1 }); p("picture", 6.4, 5.4, E, { art: "price", w: 0.8, h: 0.61, frame: 0, y: 1.3 }); p("ficus", 9, 8.6, 0);
+        p("rack", 7.85, 0.48, 0, { goods: "parts", w: 2.6, sure: { motor: 1, disc: 2 } }); p("crates", 8.9, 2.4, 0.1); p("tires", 6.95, 3.5, 0, { n: 3, lean: 0 });
+        p("desk", 6.95, 5.3, E, { on: true }); p("office", 7.8, 5.35, -E); p("files", 9.1, 6.3, -E, { loot: 0 }); p("seats", 6.9, 8.4, P, { n: 2, hex: 0xc89a38, solid: 1 }); p("picture", 7.1, 4, 0, { art: "price", w: 0.8, h: 0.61, frame: 0, y: 1.3 }); p("ficus", 9, 8.6, 0);
       },
     });
-    b.at(-29.8, 20.36).on({ part: 0 }, () => b.box("metal", 0x3a3e40, 0, 3.22, 0, 4.7, 0.96, 0.08).sign("garage", 0, 3.27, 0.05, 4.4, 0.86));
     put("car", -30.4, 23.6, 0.2, { hex: 0x9a6a50, hood: true, flat: true }); put("tires", -25.4, 21.4, 1); put("tires", -24.6, 21.2, 0.2, { n: 3 }); put("car", -27, 25.4, 1.3, { burnt: true, kind: "van" }); put("barrel", -32.6, 21.4, 0, { hex: 0x5a7a5a });
 
     // ---------- the flats ----------
-    const flat = (x) => 16.5 - x;
+    // Three storeys with a flat on either side of the stairs, the east ones a mirror of the west ones, and
+    // store rooms below.
+    const wide = 16.5, flat = (x) => wide - x, side = (p, m) => (n, x, z, t = 0, o) => p(n, m ? flat(x) : x, z, m ? -t : t, o), climb = (from, z, go) => ({ from, at: [7.57, z], go, run: 2.9 });
+    const floorOf = (n, looks, h9, v, inside) => ({
+      rooms: [
+        { name: n > 1 ? "Площадка " + n + " этажа" : "Подъезд", r: [6.9, 0, 9.6, 9.1], floor: ["terrazzo", 0xb8b0a4], wall: ["plaster", 0x9ab4a0], skirt: 0 },
+        ...looks.flatMap(([f1, w1, f2, w2, f3, w3, f4, w4], m) => {
+          const name = "Квартира " + (n * 2 - 1 + m), q = (a, c, d, e) => (m ? [flat(d), c, flat(a), e] : [a, c, d, e]);
+          return [{ name: name + ", комната", r: q(0, 3.8, 3.9, 9.1), floor: f1, wall: w1 }, { name: name + ", кухня", r: q(3.9, 3.8, 6.9, 9.1), floor: f2, wall: w2 }, { name: name + ", спальня", r: q(0, 0, 4.2, 3.8), floor: f3, wall: w3 }, { name: name + ", ванная", r: q(4.2, 0, 6.9, 3.8), floor: ["tile", f4], wall: ["tile", w4] }];
+        }),
+      ],
+      h: { 0: [["window", 2.1, 1.4, v.a], ["high", 5.5, 0.8], ["window", 8.8, 0.9], ["high", 11, 0.8], ["window", 14.4, 1.4, v.b]], 3.8: [["door", 2.6, 1.15, { hex: 0xe8dcc4 }], ["door", 5.2, 1.1, { hex: 0xe8dcc4 }], ["door", flat(5.2), 1.1, { hex: 0xb8a890 }], ["door", flat(2.6), 1.15, { hex: 0xb8a890 }]], 9.1: h9 },
+      v: { 0: [["window", 6.4, 1.5]], 3.9: [["arch", 5.9, 1.4]], 4.2: [], 6.9: [["door", 4.55, 1.1, v.w]], 9.6: [["door", 4.55, 1.1, v.e]], 12.3: [], 12.6: [["arch", 5.9, 1.4]], 16.5: [["window", 6.4, 1.5, v.c], ["window", 1.9, 1.2, v.d]] },
+      inside,
+    });
+    const kitchen = (q, o = {}) => { q("counter", 6.5, 7.4, -E, { w: 1.7, sink: 0.2, hex: o.hex }); q("cupboard", 6.9, 7.4, -E, { w: 1.7, hex: o.hex }); q("stove", 6.48, 8.62, -E, { solid: 1 }); if (!o.bare) { q("fridge", 6.46, 6, -E, { hex: o.cold }); q("round", 4.75, 8, 0, { set: true, loot: o.set ? undefined : 0 }); q("chair", 4.7, 7.2, 0); q("chair", 4.8, 8.75, P); } };
+    const bedroom = (q, o = {}) => { q("bed", 1.05, 1.25, 0, { hex: o.hex ?? 0xb8c8e0 }); q("nightstand", 2.15, 0.4, 0, { loot: o.night ? undefined : 0 }); q("wardrobe", 3.4, 0.46, 0, { top: o.top, hex: o.wood }); if (o.drawers) q("dresser", 0.42, 3.1, E, { solid: 1, hex: o.wood }); };
+    const bathroom = (q, o = {}) => { q("bath", 5.6, 0.52, 0, { curtain: o.curtain }); q("toilet", 6.42, 1.9, -E); q("basin", 6.55, 2.9, -E); q("mirror", 6.9, 2.9, -E); if (o.washer) q("washer", 4.6, 2.2, E); };
+    const BOARD = { board: true, broken: true };
     W.house({
       id: "flats", at: [-21.5, -31.6], high: 2.8, skin: ["plaster", 0xecd08c], trim: 0xf0ece0, base: ["rock", 0xa09890], map: "#c09a58", plinth: 0.5, post: ["plaster", 0xe0c480],
       roof: { type: "floors", floors: 2, bays: 7, balcony: (s, f, i) => s === "s" && (i === 1 || i === 5), gone: (s, f, i) => f === 1 && ((s === "s" && i > 5) || (s === "e" && i > 1)), crown: { type: "flat", deck: "gravel", wall: 0.5, top(q) { onRoof.mast(q, -4, 0); onRoof.mast(q, 2, 1.4); onRoof.vent(q, -1, -2); onRoof.dish(q, -6, 2.6, 0.4); onRoof.duct(q, 4, -2.6, 2); } } },
-      rooms: [
-        { name: "Подъезд", r: [6.9, 0, 9.6, 9.1], floor: ["terrazzo", 0xb8b0a4], wall: ["plaster", 0x9ab4a0], skirt: 0 },
-        { name: "Квартира 1, комната", r: [0, 3.8, 3.9, 9.1], floor: ["herring", 0xd8b48c], wall: ["damask", 0xd8b8a0] },
-        { name: "Квартира 1, коридор", r: [3.9, 3.8, 6.9, 5.2], floor: ["floor", 0xc8a480], wall: ["stripes", 0xd8c8a0] },
-        { name: "Квартира 1, кухня", r: [3.9, 5.2, 6.9, 9.1], floor: ["checker", 0xf0dcc8], wall: ["tile", 0xe8e8d0] },
-        { name: "Квартира 1, спальня", r: [0, 0, 4.2, 3.8], floor: ["floor", 0xb89070], wall: ["stripes", 0xa8b8c8] },
-        { name: "Квартира 1, ванная", r: [4.2, 0, 6.9, 3.8], floor: ["tile", 0xb8ccd0], wall: ["tile", 0xc0dce0] },
-        { name: "Квартира 2, комната", r: [12.6, 3.8, 16.5, 9.1], floor: ["floor", 0xa08468], wall: ["damask", 0xa8b098] },
-        { name: "Квартира 2, коридор", r: [9.6, 3.8, 12.6, 5.2], floor: ["floor", 0xa88c70], wall: ["plaster", 0xc8c0a8] },
-        { name: "Квартира 2, кухня", r: [9.6, 5.2, 12.6, 9.1], floor: ["checker", 0xc8d0c0], wall: ["plaster", 0xb8c8a8] },
-        { name: "Квартира 2, спальня", r: [12.3, 0, 16.5, 3.8], floor: ["floor", 0xa08468], wall: ["stripes", 0xc8a8a0] },
-        { name: "Квартира 2, ванная", r: [9.6, 0, 12.3, 3.8], floor: ["tile", 0xc8bca8], wall: ["tile", 0xd8d0b8] },
-      ],
-      h: {
-        0: [["window", 2.1, 1.4, { curtain: 0x7a8ab0 }], ["high", 5.5, 0.8], ["window", 14.4, 1.4, { broken: true }], ["high", 11, 0.8]],
-        3.8: [["door", 2.6, 1.2, { hex: 0xe8dcc4 }], ["door", 5.2, 1.15, { hex: 0xe8dcc4 }], ["door", flat(2.6), 1.2, { hex: 0xb8a890, ajar: 0.8 }], ["door", flat(5.2), 1.15, { hex: 0xb8a890 }]],
-        5.2: [["door", 4.8, 1.2, { hex: 0xe8dcc4 }], ["door", flat(4.8), 1.2, { leaf: null }]],
-        9.1: [["window", 1.95, 2, { flowers: [0xe88aa0, 0xf0e4c0], curtain: 0xc88a5a }], ["window", 5.4, 1.4, { curtain: 0xe8e0c8 }], ["door", 8.25, 1.35, { leaf: "metal", hex: 0x6a5244, canopy: 0x6a7a7c, light: true, sign: "house12", signW: 0.8, signH: 0.48, signY: 2.62 }], ["window", 11.1, 1.4, { board: true }], ["window", 14.55, 2, { board: true, broken: true }]],
-      },
-      v: {
-        0: [["window", 6.4, 1.5]], 3.9: [["arch", 4.5, 1.2]], 4.2: [], 6.9: [["door", 4.5, 1.15, { hex: 0x7a4a34 }]], 9.6: [["door", 4.5, 1.15, { hex: 0x4a5a6a, ajar: 0.6 }]], 12.3: [], 12.6: [["arch", 4.5, 1.2]],
-        16.5: [["window", 6.4, 1.5, { broken: true }], ["window", 1.9, 1.2, { board: true }]],
-      },
-      inside(p) {
-        p("stairs", 8.25, 1.45, 0); p("closed", 8.25, 2.86, 0); p("mailboxes", 6.9, 7.2, E); p("bike", 9.25, 7.2, 0, { hex: 0xb8503c, solid: 1 }); p("mat", 8.25, 8.3, 0, { w: 1, d: 0.6, hex: 0x6a5a4a }); p("picture", 9.6, 6, -E, { art: "missing", w: 0.4, h: 0.54, frame: 0 }); p("mess", 8, 6, 0, { n: 3, r: 0.7 });
-        // The first flat is still tidy.
-        p("sofa", 0.62, 6.7, E, { hex: 0xa85a44, throw: true }); p("tv", 3.45, 7, -E); p("coffee", 1.95, 6.7, E); p("rug", 1.95, 6.7, E, { w: 2.4, d: 1.6 }); p("bookshelf", 1.05, 4.12, 0, { w: 1.3 }); p("floorlamp", 0.4, 8.6, 0); p("picture", 0, 4.9, E, { art: "family", w: 0.5 }); p("ficus", 3.4, 8.6, 0);
-        p("hooks", 6, 5.2, P); p("boots", 6.4, 4.9, P);
-        p("counter", 6.5, 7.4, -E, { w: 1.7, sink: 0.2 }); p("cupboard", 6.9, 7.4, -E, { w: 1.7 }); p("stove", 6.48, 8.62, -E, { solid: 1 }); p("fridge", 6.46, 6, -E); p("round", 4.75, 7.9, 0, { set: true }); p("chair", 4.7, 7.1, 0); p("chair", 4.8, 8.7, P); p("picture", 3.9, 6.6, E, { art: "kitchen", w: 0.4, h: 0.5, frame: 0 });
-        p("bed", 1.05, 1.25, 0, { hex: 0xb8c8e0 }); p("nightstand", 2.15, 0.4, 0); p("wardrobe", 3.4, 0.46, 0, { top: true }); p("dresser", 0.42, 3.1, E, { solid: 1 }); p("picture", 1.1, 0, 0, { art: "lake", w: 0.6, y: 1.6 });
-        p("bath", 5.6, 0.52, 0, { curtain: 0xa8ccd0 }); p("toilet", 6.42, 1.9, -E); p("basin", 6.55, 2.9, -E); p("mirror", 6.9, 2.9, -E); p("washer", 4.6, 2.2, E);
+      stairs: [climb(0, 3.85, "n"), climb(1, 5.25, "s"), climb(-1, 5.25, "s")],
+      ...floorOf(1, [
+        [["herring", 0xd8b48c], ["damask", 0xd8b8a0], ["checker", 0xf0dcc8], ["tile", 0xe8e8d0], ["floor", 0xb89070], ["stripes", 0xa8b8c8], 0xb8ccd0, 0xc0dce0],
+        [["floor", 0xa08468], ["damask", 0xa8b098], ["checker", 0xc8d0c0], ["plaster", 0xb8c8a8], ["floor", 0xa08468], ["stripes", 0xc8a8a0], 0xc8bca8, 0xd8d0b8],
+      ], [["window", 1.95, 2, { flowers: [0xe88aa0, 0xf0e4c0], curtain: 0xc88a5a }], ["window", 5.4, 1.4, { curtain: 0xe8e0c8 }], ["door", 8.55, 1.35, { leaf: "metal", hex: 0x6a5244, canopy: 0x6a7a7c, light: true, sign: "house12", signW: 0.8, signH: 0.48, signY: 2.62 }], ["window", 11.1, 1.4, { board: true }], ["window", 14.55, 2, BOARD]],
+      { a: { curtain: 0x7a8ab0 }, b: { broken: true }, c: { broken: true }, d: { board: true }, w: { hex: 0x7a4a34, lock: "bar" }, e: { hex: 0x4a5a6a } }, (p, f) => {
+        const q = side(p, 0), r = side(p, 1);
+        p("mailboxes", 9.6, 7, -E); p("mat", 8.6, 8.4, 0, { w: 1, d: 0.6, hex: 0x6a5a4a }); p("picture", 9.6, 2.4, -E, { art: "missing", w: 0.4, h: 0.54, frame: 0 }); p("mess", 8.8, 6, 0, { n: 3, r: 0.4 });
+        // The first flat is still tidy, somebody nailed it up from outside.
+        q("sofa", 0.62, 6.7, E, { hex: 0xa85a44, throw: true }); q("tv", 3.45, 7.5, -E); q("coffee", 1.95, 6.7, E); q("rug", 1.95, 6.7, E, { w: 2.4, d: 1.6 }); q("bookshelf", 1.05, 4.12, 0, { w: 1.3 }); q("floorlamp", 0.4, 8.6, 0); q("picture", 0, 4.9, E, { art: "family", w: 0.5 }); q("ficus", 3.4, 8.7, 0); q("hooks", 4.6, 3.8, 0);
+        kitchen(q, { set: true }); q("picture", 3.9, 7.4, E, { art: "kitchen", w: 0.4, h: 0.5, frame: 0 }); bedroom(q, { top: true, drawers: true, night: true }); q("picture", 1.1, 0, 0, { art: "lake", w: 0.6, y: 1.6 }); bathroom(q, { curtain: 0xa8ccd0, washer: true });
         // Somebody hid in the second one.
-        p("mattress", 15.6, 5.2, 0); p("lantern", 14.7, 5.6, 0, { lift: FLOOR }); p("bookpile", 14.4, 4.6, 0); p("overturned", 13.4, 7.6, 0.7); p("table", 15.4, 8, 0.2, { w: 1.4, d: 0.8 }); p("mess", 14.2, 7, 0, { n: 12, r: 1.1 }); p("tag", 16.5, 4.8, -E, { art: "tagStay", w: 1.5, h: 0.55, y: 1.2 }); p("boxes", 13.1, 8.6, 0.2);
-        p("counter", 10, 7.2, E, { w: 1.6 }); p("stove", 10, 8.5, E, { solid: 1 }); p("mess", 11.4, 7, 0); p("overturned", 11.8, 8.4, 2);
-        p("bed", 15.6, 1.3, 0, { hex: 0xb8a898, solid: 1 }); p("wardrobe", 13, 0.46, 0); p("mess", 13.8, 2.4, 0); p("bath", 10.6, 0.52, 0); p("toilet", 11.85, 2, -E); p("basin", 9.95, 2.6, E); p("mirror", 9.6, 2.6, E);
+        r("mattress", 0.9, 5.2, 0); r("lantern", 1.8, 5.6, 0, { lift: FLOOR }); r("bookpile", 2.1, 4.6, 0); r("overturned", 2.9, 7.8, 0.7); r("table", 1.1, 8, 0.2, { w: 1.4, d: 0.8, set: 0 }); r("mess", 2.3, 7, 0, { n: 12, r: 1.1 }); r("tag", 0, 4.8, E, { art: "tagStay", w: 1.5, h: 0.55, y: 1.2 }); r("boxes", 3.3, 8.7, 0.2);
+        kitchen(r, { bare: true, hex: 0x8a8a7a }); r("mess", 5.1, 7, 0, { r: 0.7 }); r("overturned", 4.7, 8.4, 2); r("bed", 0.9, 1.3, 0, { hex: 0xb8a898, solid: 1 }); r("wardrobe", 3.4, 0.46, 0); r("mess", 2.7, 2.4, 0, { r: 0.7 }); bathroom(r);
+        f("citizen", 8.8, 5.6); f("citizen", 2, 5.4); f("citizen", 13.6, 6.4); f("citizen", 11, 6.6); f("sprinter", 14.6, 2.6);
+      }),
+      above: [
+        floorOf(2, [
+          [["floor", 0xc09a78], ["stripes", 0xc8b8a8], ["checker", 0xd8e0d8], ["tile", 0xd8e4d8], ["floor", 0xb08a68], ["damask", 0xc0a8b0], 0xc8c0b0, 0xe0d8c8],
+          [["herring", 0xc8a478], ["plank", 0xc0a088], ["checker", 0xf0e0c0], ["tile", 0xf0e0c8], ["floor", 0xb89070], ["plaster", 0x9ab0b8], 0xb8c8c0, 0xc8dcd0],
+        ], [["window", 1.95, 2, { curtain: 0x8a9a7a }], ["window", 5.4, 1.4], ["window", 8.25, 1.2], ["window", 11.1, 1.4, { curtain: 0xd8b880 }], ["window", 14.55, 2, { curtain: 0x7a5a6a }]],
+        { a: { curtain: 0xb88a7a }, b: { curtain: 0x5a7a8a }, w: { hex: 0x5a6a4a }, e: { hex: 0x6a3a30, lock: "bar" } }, (p, f) => {
+          const q = side(p, 0), r = side(p, 1);
+          p("picture", 9.6, 6.6, -E, { art: "missing", w: 0.4, h: 0.54, frame: 0 }); p("boots", 8.7, 0.4, 0); p("ficus", 9.2, 8.6, 0);
+          // An old lady with a piano.
+          q("piano", 0.42, 6.6, E, { solid: 1 }); q("stool", 1.15, 6.6, 0, { pad: 0x8a3c34 }); q("armchair", 2.9, 7.6, -E - 0.3, { hex: 0x7a6a8a }); q("rug", 2, 6.6, E, { w: 2.2, d: 1.6 }); q("bookshelf", 1.05, 4.12, 0, { w: 1.4 }); q("dresser", 1.6, 8.7, P, { solid: 1 }); q("picture", 0, 4.9, E, { art: "still", w: 0.6 }); q("floorlamp", 3.5, 8.7, 0);
+          kitchen(q, { hex: 0x9a8a6a, cold: 0xc8d8d0 }); bedroom(q, { hex: 0xd8b0b8, wood: 0x7a5236, top: true }); q("picture", 1.1, 0, 0, { art: "family", w: 0.5, y: 1.6 }); bathroom(q, { curtain: 0xd8b8a0 });
+          // The hunter's flat behind boards.
+          r("sofa", 0.62, 6.6, E, { hex: 0x5f6a4a }); r("coffee", 1.95, 6.6, E); r("rug", 1.95, 6.6, E, { w: 2.2, d: 1.5 }); r("lockers", 1.1, 4.15, 0, { n: 3, hex: 0x4e5a48, title: "Оружейный шкаф", loot: "police" }); r("picture", 0, 6.6, E, { art: "lake", w: 0.7 }); r("crates", 3.2, 8.4, 0.2); r("tv", 3.45, 4.7, -E, { loot: 0 }); r("ficus", 0.5, 8.6, 0);
+          kitchen(r, { hex: 0x6a7f6a, set: true }); bedroom(r, { hex: 0x8a9a78, wood: 0x6a4a34, night: true, drawers: true }); bathroom(r, { washer: true });
+          f("citizen", 8.9, 7.2); f("citizen", 2.4, 5.2); f("sprinter", 5, 6.4); f("citizen", 2.6, 2.6); f("citizen", 14, 7.6); f("cop", 11.4, 6.6); f("citizen", 13.6, 2.4);
+        }),
+        floorOf(3, [
+          [["floor", 0xa88460], ["plaster", 0xb0a890], ["checker", 0xc8c0b0], ["plaster", 0xa8b098], ["floor", 0xa07c5c], ["stripes", 0x98a8a0], 0xb0b0a8, 0xc0c8c0],
+          [["floor", 0x8a7258], ["plaster", 0x9a9488], ["concrete", 0xa8a098], ["plaster", 0x9a9a88], ["floor", 0x8a7258], ["plaster", 0xa89a90], 0xa8a498, 0xb8b4a8],
+        ], [["window", 1.95, 2, { curtain: 0x5a6a7a }], ["window", 5.4, 1.4, { board: true }], ["window", 8.25, 1.2, { broken: true }], ["window", 11.1, 1.4, BOARD], ["window", 14.55, 2, { broken: true }]],
+        { b: BOARD, c: { broken: true }, d: { broken: true }, w: { hex: 0x4a4a52, lock: "bar" }, e: { hex: 0x7a6a5a } }, (p, f) => {
+          const q = side(p, 0), r = side(p, 1);
+          p("tag", 9.6, 6.4, -E, { art: "tagExit", w: 1.5, h: 0.55, y: 1.2 }); p("mess", 8.9, 1.6, 0, { r: 0.4, n: 4 }); p("ladder", 9.3, 8.7, P, { h: 2.4 });
+          // A radio amateur kept his stock here.
+          q("desk", 1, 4.3, 0, { on: true, lamp: true }); q("office", 1, 5.1, P); q("workbench", 3.4, 7.8, -E, { loot: "parts" }); q("toolwall", 3.9, 7.8, -E, { w: 1.8 }); q("rack", 0.48, 7.7, E, { w: 2.2, goods: "parts", sure: { battery: 1 } }); q("boxes", 1.4, 8.7, 0.1); q("drafts", 0, 4.72, E);
+          kitchen(q, { hex: 0x8a7a6a }); bedroom(q, { hex: 0x9aa0b0, drawers: true }); bathroom(q);
+          // Half of the last flat fell down with the wall.
+          r("rubble", 1.3, 7.6, 0.4, { k: 1 }); r("mess", 2.2, 5.4, 0, { n: 10, r: 1 }); r("mattress", 2.9, 8.2, 0.3); r("overturned", 1, 5, 1); r("tag", 3.9, 4.6, -E, { art: "tagAlive", w: 1, h: 0.42, y: 1.1 });
+          kitchen(r, { bare: true, hex: 0x7a766a }); r("mess", 5, 7.4, 0, { r: 0.6 }); r("bed", 0.95, 1.25, 0, { hex: 0x8a8478 }); r("wardrobe", 3.4, 0.46, 0); r("mess", 2.4, 2.6, 0, { r: 0.7 }); bathroom(r);
+          f("citizen", 8.9, 6.6); f("brute", 2.2, 6.2); f("citizen", 5, 5.4); f("citizen", 14.2, 5.4); f("sprinter", 11.2, 6); f("citizen", 13.8, 2.4);
+        }),
+      ],
+      below: {
+        rooms: [
+          { name: "Подвал", r: [0, 3.7, 16.5, 5.2], floor: ["concrete", 0x9a948a], wall: ["concrete", 0xa8a49a], skirt: 0 },
+          { name: "Лестница в подвал", r: [6.9, 5.2, 9.6, 9.1], floor: ["concrete", 0x9a948a], wall: ["concrete", 0xa8a49a], skirt: 0 },
+          { name: "Кладовая 1", r: [0, 0, 3.4, 3.7], floor: ["concrete", 0x8a847a], wall: ["brick", 0xb8a89c], skirt: 0 },
+          { name: "Кладовая 2", r: [3.4, 0, 6.8, 3.7], floor: ["concrete", 0x8a847a], wall: ["brick", 0xb8a89c], skirt: 0 },
+          { name: "Кладовая 3", r: [6.8, 0, 10.2, 3.7], floor: ["concrete", 0x8a847a], wall: ["brick", 0xb8a89c], skirt: 0 },
+          { name: "Котельная", r: [10.2, 0, 16.5, 3.7], floor: ["concrete", 0x86827a], wall: ["brick", 0xa89890], skirt: 0 },
+          { name: "Прачечная", r: [0, 5.2, 6.9, 9.1], floor: ["tile", 0xa8b0a8], wall: ["tile", 0xb8c4bc], skirt: 0 },
+          { name: "Бункер", r: [9.6, 5.2, 16.5, 9.1], floor: ["metal", 0x8a9290], wall: ["concrete", 0xa8b0a4], skirt: 0 },
+        ],
+        h: { 0: [], 3.7: [["door", 1.7, 1.1, { leaf: "plank", hex: 0xb89474 }], ["door", 5.1, 1.1, { leaf: "plank", hex: 0xa88464, lock: "bar" }], ["door", 8.9, 1.1, { leaf: "plank", hex: 0xb89474 }], ["door", 12.4, 1.2, { leaf: "metal", hex: 0x6a7276 }]], 5.2: [["door", 3.6, 1.2, { leaf: "metal", hex: 0x7a8a8c }], ["arch", 8.25, 2.3], ["door", 12.8, 1.2, { leaf: "metal", hex: 0x4a5a4a, lock: "saw" }]], 9.1: [] },
+        v: { 0: [], 3.4: [], 6.8: [], 6.9: [], 9.6: [], 10.2: [], 16.5: [] },
+        inside(p, f) {
+          p("shelf", 0, 1.8, E, { w: 2, goods: "jars" }); p("boxes", 0.7, 0.6, 0.2); p("bike", 2.7, 1, 0.1, { hex: 0xb8503c, solid: 1 }); p("cask", 1.8, 0.6, 0); p("sacks", 0.8, 3, 0, { n: 2 });
+          p("rack", 5.1, 0.5, 0, { goods: "jars", w: 2.6 }); p("crates", 6.2, 2, 0.1); p("tires", 4, 2.6, 0.3); p("lantern", 4.4, 1.6, 0, { lift: FLOOR });
+          p("boxes", 7.5, 0.6, 0.1); p("mattress", 9.5, 1.3, 0); p("mess", 8.4, 2, 0, { r: 0.7 }); p("sacks", 7.5, 2.8, 0, { n: 3 });
+          p("stove", 11.2, 0.5, 0); for (const x of [12.8, 14.2]) p("barrel", x, 0.5, 0, { hex: x > 13 ? 0xa8543c : 0x5a7a5a }); p("workbench", 15.9, 2, -E); p("toolwall", 16.5, 2, -E, { w: 1.8 }); p("toolbox", 14.6, 3.2, 0.3); p("woodpile", 13.4, 3.1, 0, { solid: 0 });
+          for (const x of [0.5, 1.3, 2.1]) p("washer", x, 8.6, P, { solid: 1 }); p("washer", 0.42, 6.4, E); p("basin", 6.5, 6.2, -E); p("boxes", 5.4, 8.5, 0.2); p("crates", 6.2, 7.7, 0); p("bench", 3.6, 8.4, P, { solid: 1 }); p("bucket", 4.6, 6.4, 0);
+          p("mess", 4.4, 4.5, 0, { r: 0.5, n: 4 }); p("bike", 9.1, 8.3, 0.2, { hex: 0x4a7aa0, solid: 1 }); p("tag", 0, 4.4, E, { art: "tagStay", w: 1.1, h: 0.4, y: 1.2 });
+          // The bunker: food for years.
+          p("rack", 10.1, 7.2, E, { w: 3.4, goods: "tins" }); p("rack", 14.95, 5.68, 0, { w: 2.8 }); p("bunk", 16, 7.3, 0, { solid: 1 }); p("table", 13.4, 8.3, 0, { w: 1.3, d: 0.7, set: 0, loot: "army" }); p("aid", 11.9, 8.4, 0); p("chair", 14.4, 8.2, -E); p("lantern", 13.9, 8.4, 0, { lift: 0.79 });
+          for (const [x, z, k, hex] of [[3, 4.4, 0.35, 0xffd8a0], [8.4, 4.4, 0.1, 0xffe4b8], [13.4, 4.4, 0.5, 0xffd8a0], [3.4, 7.2, 0.2, 0xe0f0ff], [13.4, 1.6, 0.4, 0xff9a50], [13.2, 7.2, 0, 0xffe0a8], [1.7, 1.8, 0.3, 0xffd8a0], [5, 1.8, 0, 0xffc880]]) W.lamp(-21.5 + x, 2.1, -31.6 + z, hex, 15, 8, k);
+          f("citizen", 2.4, 4.4); f("brute", 12, 4.5); f("citizen", 15, 4.4); f("sprinter", 8.6, 2.6); f("citizen", 2, 7); f("citizen", 5, 6.6); f("citizen", 13.2, 1.8); f("citizen", 1.6, 2.4);
+        },
       },
     });
     b.at(-6, -21.6).on({}, () => YARD.rubble[3](b, { k: 1.3 })); W.solids.push({ x: -6, z: -21.6, hw: 1, hd: 0.8, turn: 0 });
@@ -373,15 +455,16 @@ export const town = {
       id: "boxes", at: [22.5, -27.4], high: 2.8, skin: ["brick", 0xd8b8a8], trim: 0x6a5a50, base: ["concrete", 0xa8a49c], map: "#8a6a5a", post: ["brick", 0xc8a898],
       roof: { type: "flat", deck: "metal", deckHex: 0x4a4c4e, wall: 0.2, top(q) { for (const x of [-3.6, 0, 3.6]) onRoof.vent(q, x, -1.6); q.mark("moss", 0xffffff, 2, 1, 2.6, 2.6, 0, 0.8, 0.02).mark("leavesA", 0xffffff, -2, 1, 2.6, 2.6, 0, 0.95, 0.02); } },
       rooms: [0, 1, 2].map((i) => ({ name: "Гараж " + (i + 7), r: [i * 3.7, 0, i * 3.7 + 3.7, 6], floor: ["concrete", [0xb8b0a4, 0xa8a49c, 0xb0a898][i]], wall: ["brick", [0xc8b8ac, 0xb8b0a8, 0xc8b098][i]], skirt: 0 })),
-      h: { 0: [["high", 5.55, 1]], 6: [0, 1, 2].map((i) => ["gate", 1.85 + i * 3.7, 2.7, { hex: [0x5a7a5e, 0x4a6a8a, 0x9a5a40][i], swing: [1.75, 1.6, 1.9][i], top: 2.3 }]) },
+      h: { 0: [["high", 5.55, 1]], 6: [0, 1, 2].map((i) => ["gate", 1.85 + i * 3.7, 2.7, { hex: [0x5a7a5e, 0x4a6a8a, 0x9a5a40][i], swing: 1.75, top: 2.3, lock: [null, "bar", "saw"][i], ...(i ? {} : { sign: "library", signW: 1.7, signY: 2.34 }) }]) },
       v: { 0: [], 3.7: [], 7.4: [], 11.1: [["high", 3, 1]] },
-      inside(p) {
+      inside(p, f) {
         p("car", 1.3, 2.75, 0, { hex: 0xc8a868, flat: true, bare: 1, leaves: 0 }); p("shelf", 3.7, 2.6, -E, { w: 1.8, goods: "jars" }); p("tires", 3.2, 0.6, 0);
-        p("moto", 4.9, 2.8, 0.15); p("workbench", 6.1, 0.55, 0); p("drafts", 3.7, 1.8, E); p("barrel", 7, 2.4, 0); p("toolbox", 5.6, 3.6, 0.7); p("spill", 5, 3.2, 0);
-        p("rack", 8.7, 0.5, 0, { goods: "jars" }); p("rack", 10.7, 2.2, -E, { goods: "tins" }); p("armchair", 8.1, 3.4, E, { hex: 0x7a5a40 }); p("sacks", 10.4, 0.5, 0); p("cask", 7.95, 4.7, 0); p("rug", 9.2, 3.4, 0, { w: 1.5, d: 1.1 });
+        p("moto", 4.9, 2.8, 0.15); p("workbench", 6.1, 0.55, 0, { loot: "parts", sure: { battery: 1 } }); p("drafts", 3.7, 1.8, E); p("barrel", 7, 2.4, 0); p("toolbox", 5.6, 3.6, 0.7); p("tires", 6.9, 4.6, 0, { n: 3 }); p("spill", 5, 3.2, 0);
+        // Somebody turned the last one into a pantry.
+        p("rack", 9.25, 0.5, 0, { goods: "jars", w: 3.2 }); p("rack", 7.88, 3, E, { goods: "tins", w: 3 }); p("cask", 10.7, 2.2, 0); p("cask", 10.7, 3, 0.4); p("sacks", 10.4, 4.2, 0); p("lantern", 9.4, 2.4, 0, { lift: FLOOR }); W.lamp(22.5 + 9.3, 2, -27.4 + 2.6, 0xffd090, 14, 7);
+        f("citizen", 2.8, 4.4); f("citizen", 5.4, 4.4); f("citizen", 6.4, 2.6);
       },
     });
-    b.at(24.35, -21.24).sign("library", 0, 2.36, 0, 1.7, 0.33);
     put("tires", 21.6, -20.6, 0.3); put("car", 30.6, -17.4, E + 0.2, { burnt: true }); put("woodpile", 33, -23.4, -E); put("barrel", 21.4, -19.4, 0, { hex: 0x5a7a5a }); W.tree(21.2, -29.4, { kind: "bare", k: 1.4 });
 
     // ---------- the bus ----------
@@ -391,7 +474,7 @@ export const town = {
       roof: { draw(q, w, d) { q.soft("*plain", 0xf0ead8, 0, 2.42, 0, w * 2 + 0.3, 0.26, d * 2 + 0.26, 0.1).box("*metal", 0xd8d4c8, -2.4, 2.66, 0, 1, 0.09, 0.9).box("*metal", 0xd8d4c8, 2.2, 2.66, 0, 1, 0.09, 0.9).mark("leavesA", 0xffffff, 0, 0, 2.2, 2.2, 1, 0.95, 2.69).mark("leavesB", 0xffffff, -4, 0, 1.8, 1.8, 2, 0.95, 2.69); return 2.7; } },
       rooms: [{ name: "Автобус № 7", r: [0, 0, 10.4, 2.5], floor: ["metal", 0x6a7070], wall: ["*plain", 0xe8e2d0], skirt: 0 }],
       h: { 0: [1.3, 3.1, 4.9, 6.7, 8.5].map((x, i) => ["window", x, 1.5, { sill: 1.05, top: 2.02, bars: 1, broken: i === 3 }]), 2.5: [["window", 1.3, 1.5, { sill: 1.05, top: 2.02, bars: 1 }], ["window", 3, 1.3, { sill: 1.05, top: 2.02, bars: 1 }], ["arch", 5, 1.3, { top: 2.1 }], ["window", 6.9, 1.5, { sill: 1.05, top: 2.02, bars: 1 }], ["arch", 9.1, 1.25, { top: 2.1 }]] },
-      v: { 0: [["window", 1.25, 1.8, { sill: 1.1, top: 2.02, bars: 1 }]], 10.4: [["window", 1.25, 2.1, { sill: 0.95, top: 2.1, bars: 2 }]] },
+      v: { 0: [["window", 1.25, 1.8, { sill: 1.1, top: 2.02, bars: 1 }]], 10.4: [["window", 1.25, 2.1, { sill: 0.88, top: 2.1, bars: 2 }]] },
       inside(p) { for (let i = 0; i < 7; i++) p("busseat", 1.65 + i * 0.98, 0.62, E, { hex: i % 2 ? 0x8a4a3c : 0x3f6a8a }); p("busseat", 0.5, 0.62, E); p("busseat", 0.5, 1.5, E); p("buscab", 9.5, 0.74, E); for (const x of [4.2, 5.8, 8.3]) p("buspole", x, 2.2, 0); p("mess", 3, 1.8, 0, { n: 4, r: 0.5 }); },
     });
     b.at(12.6, 6.1);
@@ -409,21 +492,35 @@ export const town = {
         { name: "Гостиная", r: [0, 3.7, 9, 8.6], floor: ["herring", 0xd8b890], wall: ["stripes", 0xd8c8b0] },
         { name: "Спальня", r: [0, 0, 3.9, 3.7], floor: ["floor", 0xc8a080], wall: ["damask", 0xb8c8b8] },
         { name: "Мастерская инженера", r: [3.9, 0, 6.7, 3.7], floor: ["floor", 0xb09070], wall: ["plank", 0xb89878] },
-        { name: "Ванная", r: [6.7, 0, 9, 3.7], floor: ["tile", 0xb8c8cc], wall: ["tile", 0xe0e8e4] },
+        { name: "Кладовка", r: [6.7, 0, 9, 3.7], floor: ["floor", 0xb09070], wall: ["plank", 0xc8b498] },
       ],
+      stairs: [{ from: -1, at: [8.28, 0.3], go: "s", run: 2.65, look: "grain", hex: 0xa88058 }],
+      below: {
+        rooms: [
+          { name: "Подвал инженера", r: [3.9, -1.4, 9, 3.7], floor: ["concrete", 0xa8a298], wall: ["rock", 0xc0b8ac], skirt: 0 },
+          { name: "Склад инженера", r: [0, -1.4, 3.9, 3.7], floor: ["concrete", 0x9a958c], wall: ["brick", 0xb8a898], skirt: 0 },
+        ],
+        h: { "-1.4": [], 3.7: [] }, v: { 0: [], 3.9: [["door", 1.4, 1.15, { leaf: "metal", hex: 0x5a6a70, lock: "bar" }]], 9: [] },
+        inside(p, f) {
+          p("workbench", 5.6, 3.25, P, { loot: "parts" }); p("toolwall", 5.6, -1.4, 0, { w: 2 }); p("desk", 5.5, -0.95, 0, { lamp: true, on: true }); p("office", 5.4, -0.1, P); p("drafts", 3.9, -0.2, E); p("barrel", 6.9, -1, 0, { hex: 0x5a7a5a }); p("shelf", 3.9, 2.8, E, { w: 1.3, goods: "jars" }); p("bucket", 7.2, 3.2, 0);
+          p("rack", 0.5, 1.2, E, { goods: "parts", w: 3.2, sure: { motor: 1 } }); p("rack", 2.4, -0.9, 0, { goods: "parts", w: 2.2 }); p("crates", 3.2, 3, 0.1); p("tires", 0.7, 3.2, 0.2); p("safe", 1.7, 3.3, P);
+          W.lamp(23.6 + 6, 2, 13.4 + 1, 0xffd8a0, 16, 8); W.lamp(23.6 + 1.9, 2, 13.4 + 1, 0xffd8a0, 13, 7, 0.3); f("citizen", 5, 1.4); f("sprinter", 2, 1.4);
+        },
+      },
       h: {
-        0: [["window", 2, 1.4, { curtain: 0x8a9a7a }], ["window", 5.3, 1.3], ["high", 7.9, 0.7]],
-        3.7: [["door", 3.1, 1.15, { hex: 0xe8dcc4 }], ["door", 5.3, 1.2, { hex: 0xe8dcc4 }], ["door", 7.7, 1.15, { hex: 0xe8dcc4 }]],
-        8.6: [["window", 2, 1.8, { shutter: 0x4a6a7a, flowers: [0xe88aa0, 0xf0e4c0, 0xd86a50] }], ["door", 4.6, 1.3, { hex: 0x3f6a5a, light: true, canopy: 0x8a5a48 }], ["window", 7.2, 1.6, { shutter: 0x4a6a7a, flowers: [0xf0d070, 0xe88aa0] }]],
+        0: [["window", 2, 1.4, { curtain: 0x8a9a7a }], ["window", 5.3, 1.3], ["high", 7.4, 0.7]],
+        3.7: [["door", 3.1, 1.15, { hex: 0xe8dcc4 }], ["door", 5.3, 1.2, { hex: 0xe8dcc4 }], ["door", 7.5, 1.15, { hex: 0xe8dcc4 }]],
+        8.6: [["window", 2, 1.8, { shutter: 0x4a6a7a, flowers: [0xe88aa0, 0xf0e4c0, 0xd86a50] }], ["door", 4.6, 1.3, { hex: 0x3f6a5a, light: true, canopy: 0x8a5a48, lock: "bar" }], ["window", 7.2, 1.6, { shutter: 0x4a6a7a, flowers: [0xf0d070, 0xe88aa0] }]],
       },
       v: { 0: [["window", 6.2, 1.5, { shutter: 0x4a6a7a }]], 3.9: [], 6.7: [], 9: [["window", 6.4, 1.6, { shutter: 0x4a6a7a }]] },
-      inside(p) {
+      inside(p, f) {
+        f("citizen", 3.6, 5.6); f("citizen", 5.6, 7.9); f("citizen", 1.6, 2.8); f("sprinter", 5.4, 2.6);
         p("fireplace", 1.35, 4.1, 0); p("sofa", 0.65, 6.9, E, { hex: 0x5a7a8a, throw: true }); p("coffee", 2.1, 6.9, E); p("rug", 1.9, 6.8, E, { w: 2.6, d: 1.9 }); p("armchair", 2.4, 8, P - 0.3, { hex: 0x9a6a44, solid: 1 });
-        p("counter", 8.55, 5.4, -E, { w: 1.7, sink: -0.2 }); p("cupboard", 9, 5.1, -E, { w: 1 }); p("stove", 8.5, 7.9, -E); p("fridge", 8.5, 4.25, -E); p("table", 6.7, 6.7, 0, { w: 1.4, cloth: "plaid" }); for (const [x, z, t] of [[6.4, 6, 0], [7, 6, 0.1], [6.5, 7.4, P], [7.1, 7.45, P + 0.4]]) p("chair", x, z, t, { pad: 0x5a7a8a });
+        p("counter", 8.55, 5.4, -E, { w: 1.7, sink: -0.2 }); p("cupboard", 9, 5.1, -E, { w: 1 }); p("stove", 8.5, 7.9, -E); p("fridge", 8.5, 4.25, -E); p("table", 6.7, 6.7, 0, { w: 1.4, cloth: "plaid", loot: 0 }); for (const [x, z, t] of [[6.4, 6, 0], [7, 6, 0.1], [6.5, 7.4, P], [7.1, 7.45, P + 0.4]]) p("chair", x, z, t, { pad: 0x5a7a8a });
         p("picture", 4.2, 3.7, 0, { art: "clock", w: 0.4, h: 0.4, y: 1.7, frame: 0 }); p("picture", 6.5, 3.7, 0, { art: "lake", w: 0.7 }); p("boots", 5.5, 8.3, P); p("hooks", 5.7, 8.6, P);
         p("bed", 1.1, 1.25, 0, { hex: 0xd8c8a8 }); p("nightstand", 2.2, 0.4, 0); p("wardrobe", 3.5, 1.7, -E); p("picture", 1.1, 0, 0, { art: "family", w: 0.5, y: 1.6 });
         p("desk", 5.3, 0.6, 0, { lamp: true, on: true }); p("office", 5.2, 1.4, P); p("drafts", 6.7, 2.4, -E); p("bookshelf", 4.18, 2.4, E, { w: 1.2, goods: ["books", "folders", "parts", "books", "folders"] }); p("bookpile", 6.2, 3, 0);
-        p("bath", 7.85, 0.5, 0, { w: 1.7 }); p("toilet", 8.55, 1.9, -E); p("basin", 7, 2, E); p("mirror", 6.7, 2, E);
+        p("shelf", 6.7, 1.7, E, { w: 1.9, goods: "jars" }); p("sacks", 7.1, 0.5, E, { n: 2, solid: 0 }); p("bucket", 7, 2.4, 0);
       },
     });
     for (const [x1, z1, x2, z2] of [[22.6, 23.2, 22.6, 32.6], [33.2, 12.6, 33.2, 32.6], [22.6, 12.6, 33.2, 12.6], [22.6, 12.6, 22.6, 22.2], [22.6, 32.6, 33.2, 32.6]]) if (!(x1 === 22.6 && z1 === 23.2)) fence(x1, z1, x2, z2, "brick"); else { fence(22.6, 26.2, 22.6, 32.6, "brick"); }
@@ -448,7 +545,7 @@ export const town = {
     put("barricade", 27.6, 2.4, -E); put("barricade", 27.8, 6.6, -E + 0.2); put("tires", 26.8, 4.7, 0.4); put("rubble", 29.4, 0.9, 0.4); put("car", 30.8, 5.4, 0.5, { burnt: true });
 
     // ---------- street furniture ----------
-    for (const [x, z, t, o] of [[-28, 8.3, P, {}], [-13.6, 8.3, P, { basket: true }], [6, 8.3, P, { basket: true }], [18.3, 8.3, P, {}], [30.6, 8.3, P, { off: true }], [-5.6, -13, E, {}], [-5.6, -28, E, { off: true }], [1.7, 26, -E, {}], [-5.6, 15.6, E, { off: true }], [1.7, -6.4, -E, {}]]) put("lamp", x, z, t, o);
+    for (const [x, z, t, o] of [[-28, 8.3, P, {}], [-13.6, 8.3, P, { basket: true }], [6, 8.3, P, { basket: true }], [18.3, 8.3, P, {}], [30.6, 8.3, P, { off: true }], [-5.6, -13, E, {}], [1.7, -31, -E, { off: true }], [1.7, 26, -E, {}], [-5.6, 15.6, E, { off: true }], [1.7, -6.4, -E, {}]]) put("lamp", x, z, t, o);
     for (const [x, z, t, on] of [[-5.7, 8.2, 0, 1], [1.7, 8.2, E, 1], [1.7, -0.2, P, 1], [-5.7, -0.2, -E, 1]]) put("traffic", x, z, t, { on });
     for (const [x, tone] of [[-20.6, "gold"], [-9.6, "red"], [20, "gold"], [26.6, "red"]]) { put("treepit", x, 9.2); W.tree(x, 9.2, { tone, k: 1.05, h: 2.4 }); }
     for (const [x, z] of [[2.2, -10], [2.2, -28.6], [-6.2, 22.6]]) { put("treepit", x, z); W.tree(x, z, { tone: "olive", k: 1, h: 2.3 }); }
@@ -456,6 +553,17 @@ export const town = {
     put("townsign", -8, 31.2, 0.42, { solid: 1 }); put("billboard", 3.4, 33.2, 0.2, { art: "travel" }); put("post", -5.8, -21.2, 0, { art: "noentry", w: 0.9 }); put("cone", -4.4, -15); put("cone", 0.4, -16.2);
     W.lamp(26.6, 2.2, -6.4, 0xffb868, 13, 8); W.lamp(6, 3.9, 6.9, 0xffd49a, 20, 11); W.lamp(-14.6, 2.4, -6.4, 0xdcecff, 9, 9, 0.5);
     for (let i = 0; i < 7; i++) pigeon(W, 12.4 + Math.cos(i * 0.9 + 0.4) * 3.4, 19 + Math.sin(i * 0.9 + 0.4) * 3.2, [0x8a949c, 0xa8b0b4, 0x6a747c, 0xd8d8d4][i % 4]);
+
+    // ---------- who is left, and what grows between the houses ----------
+    const C = "citizen", R = "sprinter", O = "cop", B = "brute";
+    for (const [x, z, list, r] of [
+      [-2.4, 19.6, [C, C], 2], [-1, 9.6, [C, C], 2.2], [-2, 3.8, [C, C, R, C], 3.2], [-1.6, -5.4, [C, C], 2.2], [-2, -15, [C, R], 2.2], [-2, -27, [C, C], 2.2],
+      [-11, 4.4, [C, C], 2.4], [-19.6, 4, [C, R], 2.4], [-28.4, 3.4, [O, C], 2], [10, 1.6, [C, C], 2.4], [18, 4.6, [C, C, R], 2.8], [25, 4.6, [B, C], 2],
+      [-16.6, 24.6, [C, C, R], 3.2], [-28.6, 22.4, [C, C], 2.2], [-9, 12.6, [C], 0], [12.4, 15, [C, C, C], 3.2], [7, 24, [C], 0], [17.6, 27.6, [C, C], 2], [28.6, 26.4, [C, C], 2],
+      [-28.6, -26.6, [C, C], 2.4], [-15.6, -18.4, [C, B, C], 2.8], [-8.6, -13, [C], 0], [11.6, -19.6, [O, O, C], 3.2], [12, -30, [C, C, R], 3.2], [27.4, -17.6, [C, B], 2.2], [20.8, -8.6, [C, C], 2],
+    ]) W.pack(x, z, list, r);
+    for (const [t, x, z] of [["birch", -30.6, -12.6], ["birch", 32.4, -30.6], ["birch", 19.8, 31.6], ["oak", 20.6, 28.4], ["oak", -32.6, 28.6], ["oak", 4.8, 31.2], ["tree", 32.6, 9.6], ["tree", -24.6, 30.6], ["bush", 4.6, 16.4], ["bush", -32, -15.6], ["bush", 30.4, 11.4], ["stick", 6.4, 21.4], ["stick", -30.4, -20.6], ["stick", -12, 31.6], ["stick", 24.6, -31.8], ["pebble", 21, -12], ["pebble", -23.4, -15], ["pebble", 5, -34], ["pebble", 26.6, 31]]) W.node(t, x, z);
+    for (const [x, z, t, hex] of [[10, 9.4, 0.4, 0x8a4a34], [-24.2, 6.2, 1.2, 0x4a5a6a], [-4.6, 25, -0.6, 0x6a5a3a], [1.2, 5.2, 2, 0x7a3a4a], [-27.6, 5.9, 0.2, 0x5a6a4a], [30.4, 31, 0.8, 0x3f5a6a]]) W.put("suitcase", x, z, t, { hex });
 
     // ---------- greenery and ruins around ----------
     for (let i = 0; i < 46; i++) { const x = wob(64), z = wob(64); if (paint.at(x, z, 0) < 40 && paint.at(x, z, 1) < 40 && paint.at(x, z, 2) < 60 && !W.houses.some((h) => x > h.box[0] - 0.9 && x < h.box[2] + 0.9 && z > h.box[1] - 0.9 && z < h.box[3] + 1.6)) W.bush(x, z, { tone: pick(["olive", "dark", "gold", "red"]), k: 0.7 + rand() * 0.6 }); }
