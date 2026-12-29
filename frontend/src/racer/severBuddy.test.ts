@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 // @ts-expect-error The game is plain JavaScript.
 import { KINDS, clean, enemies, ensure, line, lines, parse, reluctant, spareOf, surplus, yesNo } from '../../sever/buddy-mind.js'
 // @ts-expect-error The game is plain JavaScript.
+import { book, consume, known, lacking, tally } from '../../sever/buddy-plan.js'
+// @ts-expect-error The game is plain JavaScript.
 import { phrases, wav } from '../../sever/ear.js'
 
 const foe = (kind: string, n = 1) => Array.from({ length: n }, () => ({ kind, hp: 40, spec: { hp: 40, hit: 8 } }))
@@ -13,6 +15,27 @@ describe('companion in Sever', () => {
     ['собери лут', 'loot', null], ['сходи к колодцу', 'goto', 'well'], ['дай бинт', 'give', 'bandage'], ['сделай себе копьё', 'craft', null],
   ])('understands "%s" without the server', (text, what, target) => {
     expect(parse(text)).toMatchObject({ do: what, what: target, short: true })
+  })
+  it.each([
+    ['нужна кирка', 'pick'], ['мне нужен топор', 'axe'], ['сделай мне копьё', 'spear'], ['найди кирку', 'pick'], ['не хватает верёвки', 'rope'],
+    ['нужна бита с гвоздями', 'nailbat'], ['нужен верстак', 'bench'], ['я голодный', 'food'], ['хочу пить', 'water'], ['холодно', 'warm'], ['пожарь мясо', 'roast'],
+  ])('hears the wish in "%s"', (text, what) => {
+    expect(parse(text)).toMatchObject({ do: 'need', what, short: true })
+    expect(known(what)).toBe(true)
+  })
+  it('does not take a question for a wish', () => {
+    expect(parse('что нужно для кирки')).toBeNull()
+    expect(parse('кирка не нужна')).toBeNull()
+    expect(parse('нужно дерево')).toMatchObject({ do: 'gather', what: 'log' })
+  })
+  it('breaks a wish down to what lies around and uses it up', () => {
+    expect(lacking({ log: 4, stone: 2, rope: 1 }, { log: 1 })).toEqual({ log: 3, stone: 2, fiber: 3 })
+    expect(lacking({ bat: 1, nails: 6 }, { nails: 7 })).toEqual({ log: 5, nails: 1 })
+    expect(lacking({ ingot: 3, log: 2, tape: 1 }, {})).toEqual({ ingot: 3, log: 2, tape: 1 })
+    const bag = [{ k: 'log', n: 5 }, { k: 'stone', n: 2 }, { k: 'fiber', n: 3 }, null]
+    consume({ log: 4, stone: 2, rope: 1 }, bag)
+    expect(tally(bag)).toEqual({ log: 1 })
+    expect(book().join()).toContain('pick кирка = ')
   })
   it('leaves questions, bans and small talk to the mind', () => {
     expect(parse('как думаешь, нам атаковать?')?.short).toBe(false)

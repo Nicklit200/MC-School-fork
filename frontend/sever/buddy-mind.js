@@ -30,6 +30,10 @@ const FOE = { heavy: "громил|здоров|больш|толст", runner: 
 const STUFF = { log: "дерев|ветк|веток|палк|палок|бревн|бревен|дров", stone: "камн|камен|камушк|известняк", berry: "ягод", fiber: "трав|волокн" };
 const ITEM = { bandage: "бинт", med: "аптечк", water: "вод|попить|пить", food: "ед|поесть|консерв|мяс|ягод|хавать|хавчик" };
 const SPOT = { well: "колод", fire: "костр|костер", house: "дом", cache: "красн", crate: "ящик", truck: "пикап|машин|грузовик", bench: "верстак", chest: "сундук", ahead: "вперед|туда|дальше|развед" };
+// Things he may be asked for. Longer names first: "бита с гвоздями" is not a bat.
+const THING = { nailbat: "бит\\S* с гвозд", pick: "кирк", axe: "топор", machete: "мачете", spear: "копь", bat: "бит(?:а|у|ы|ой) ", vest: "броник|бронежилет|броню |броня ", pack: "рюкзак", cap: "шапк", med: "аптечк", bandage: "бинт", rope: "верев", cloth: "ткан", roast: "жарен|пожар", smg: "автомат ", pistol: "пистолет", shotgun: "дробовик", rifle: "винтовк", crossbow: "арбалет", minigun: "миниган", arrow: "стрел[ыа] ", ammo: "патрон", nails: "гвозд", tape: "изолент", bolts: "болт", hide: "шкур", gunbench: "оружейн\\S* верстак", saw: "столярн", bench: "верстак", furnace: "печ", smallbox: "маленьк\\S* ящик", radio: "раци|радиостан", siren: "сирен", plank: "доск|досок", steel: "стали |сталь ", ingot: "слит", can: "консерв", meat: "мяс", water: "вод[аыу] " };
+const WISH = " (?:мне |нам |бы |тоже |еще |срочно |очень )*(?:нужен|нужн|надо |хочу |хотел|пожар|сдела|смастер|скрафт|изготов|крафт|свари|сшей|собери мне |найди|достань|добудь|принеси|где взять |не хватает )";
+const MAKE = " (?:еще |сдела|смастер|скрафт|изготов|крафт|сшей|пожар)";
 const NO = " (?:не|нельзя|хватит|перестань|прекрати) ";
 
 export function yesNo(text) {
@@ -48,6 +52,18 @@ export function parse(text) {
   const mark = (o, urgent) => o && { ...o, urgent: !!urgent && !ask, short: short && !ask };
   if (has(t, "не (?:отставай|отходи|уходи|бросай)")) return mark(order("follow"), true);
   if (has(t, "тихо |тише |не (?:шуми|нападай|трогай|бей|лезь|атакуй|дерись)|без шума|хватит драться")) return mark(order("quiet"), true);
+  // What he wants, not an order: how to get there is up to the companion.
+  if (!ask && !has(t, "что |чего |сколько |как |зачем |почему |какой |какая ")) {
+    if (has(t, "(?:я |очень )*(?:голод|проголод)|хочу (?:есть|жрать|кушать|хавать)|нужна еда|нужно поесть|надо поесть")) return mark(order("need", { what: "food" }));
+    if (has(t, "хочу пить|жажда|нужна вода|надо попить|нужно попить")) return mark(order("need", { what: "water" }));
+    if (has(t, "холодно |замерз|мерзну|погреться")) return mark(order("need", { what: "warm" }));
+    if (/ не хватает /.test(t) || !new RegExp(NO).test(t)) {
+      const what = pickOf(t, THING), self = has(t, "себе ") && what === "spear";
+      if (what && !self && new RegExp(WISH).test(t)) return mark(order("need", { what, ...(new RegExp(MAKE).test(t) ? { make: true } : {}) }));
+      const raw = !what && has(t, "нужен|нужн|надо ") && pickOf(t, STUFF);
+      if (raw) return mark(order("gather", { what: raw }));
+    }
+  }
   if (new RegExp(NO).test(t)) return null;
   if (has(t, "отходи|отступ|назад |убегай|беги |бежим|уходим|валим |отойди")) return mark(order("back"), true);
   if (has(t, "прикрой|прикрыва|охраня|защища|защити|стереги")) return mark(order("guard"), true);
@@ -68,7 +84,7 @@ export function parse(text) {
   return null;
 }
 // Everything he can be told to do. The server's answer is checked against this list.
-export const ORDERS = ["none", "follow", "wait", "guard", "attack", "back", "quiet", "heal", "healself", "loot", "gather", "goto", "craft", "give", "take"];
+export const ORDERS = ["none", "follow", "wait", "guard", "attack", "back", "quiet", "heal", "healself", "loot", "gather", "goto", "craft", "give", "take", "need"];
 export function clean(answer) {
   const a = answer && typeof answer === "object" ? answer : {};
   const say = String(a.say || "").replace(/\s*[\u2013\u2014]/g, ",").replace(/\s+/g, " ").trim().slice(0, 220);
@@ -82,7 +98,7 @@ export const threat = (foes) => foes.reduce((a, f) => a + (f.spec?.timid ? 0 : (
 export const power = (b) => (b.hp / 100) * (b.weapon ? clamp((ITEMS[b.weapon.k].dmg || 15) / 20, 0.7, 1.8) : 0.45) * (0.7 + b.brave);
 // Why he would rather not. Orders that keep him near the hero are never refused.
 export function reluctant(b, what, foes) {
-  if (!["attack", "loot", "gather", "goto"].includes(what)) return null;
+  if (!["attack", "loot", "gather", "goto", "need"].includes(what)) return null;
   const danger = threat(foes);
   if (!danger) return b.hp < 20 && what !== "attack" ? "hurt" : null;
   if (b.hp < 42 - b.brave * 25) return "hurt";
@@ -118,6 +134,7 @@ const LINES = {
   loot: { calm: ["Обыщу, что рядом."], joker: ["Шопинг! Обожаю."], grump: ["Опять мне по карманам лазить."], bold: ["Мигом всё соберу!"] },
   gather: { calm: ["Соберу и принесу."], joker: ["Пошёл по грибы. Почти."], grump: ["Нашёл грузчика. Ладно."], bold: ["Быстро сгоняю!"] },
   goto: { calm: ["Схожу, посмотрю."], joker: ["Если не вернусь, мои носки твои."], grump: ["Схожу. Не скучай."], bold: ["Я на разведку!"] },
+  make: { calm: ["Сделаю сам."], joker: ["Мастерская открыта!"], grump: ["Ладно, смастерю. Кто, если не я."], bold: ["Легко! Сейчас сделаю."] },
   craft: { calm: ["Сделаю себе копьё."], joker: ["Сейчас будет шедевр из палки."], grump: ["Всё сам, всё сам."], bold: ["Дай мне палку, и я переверну мир!"] },
   hurt: { calm: ["Я ранен, сейчас не вытяну."], joker: ["Из меня и так течёт, давай не сейчас."], grump: ["Ты меня видел? Я еле стою."], bold: ["Рад бы, но еле держусь."] },
   unarmed: { calm: ["Без оружия не полезу."], joker: ["Чем бить, харизмой?"], grump: ["С голыми руками? Сам иди."], bold: ["Дай хоть палку, и я пойду!"] },

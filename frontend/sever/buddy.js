@@ -2,9 +2,10 @@
 // weapon, writes when it matters and can be talked to. The game only calls the few
 // functions returned at the end. Every step works without the server: that one is
 // asked only when a phrase is more than a simple order.
-import { ITEMS, ZONES } from "./data.js";
-import { put, make, sumOf, slotCount, maxHp, current, progress } from "./inventory.js";
+import { ITEMS, ZONES, BUILDS } from "./data.js";
+import { put, make, sumOf, count, take, stores, slotCount, maxHp, current, progress } from "./inventory.js";
 import { KINDS, FOOD, ensure, parse, yesNo, clean, reluctant, threat, surplus, spareOf, line, enemies, clamp, BAG } from "./buddy-mind.js";
+import { recipe, HANDS, AT, known, title, listed, tally, lacking, spendFrom, consume, whereFrom, book } from "./buddy-plan.js";
 import { createEar } from "./ear.js";
 import { glyph } from "./icons.js";
 import "./buddy.css";
@@ -16,7 +17,7 @@ const PLACES = { well: "колодец", fire: "костёр", crate: "ящик"
 export function createBuddy(g) {
   const { s } = g, me = ensure(s), gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const foes = () => g.foes(), world = () => g.world(), near = (o) => gap(o, s);
-  let b = null, held = null, task = { k: "follow" }, clock = 0, offer = null, bubble = 0, quietUntil = 0, backUntil = 0, target = null, refused = null, brain = null, thinking = false, voice = null, listening = false, wanted = null, seenLow = false, lastSmall = 0, resting = null, open = false, picked = 0;
+  let b = null, held = null, task = { k: "follow" }, clock = 0, offer = null, bubble = 0, quietUntil = 0, backUntil = 0, target = null, refused = null, brain = null, thinking = false, voice = null, listening = false, wanted = null, seenLow = false, lastSmall = 0, resting = null, open = false, picked = 0, job = null, later = null;
   const cool = {}, ready = (id, sec) => { if ((cool[id] ?? -1e9) > clock) return false; cool[id] = clock + sec; return true; };
 
   // ---- Interface ----
@@ -69,7 +70,7 @@ export function createBuddy(g) {
     const o = offer;
     if (!o) return;
     closeOffer();
-    if (yes) o.yes(); else { cool["ask:" + o.id] = clock + 170; o.no?.(); }
+    if (yes) o.yes(); else { if (!["store", "first", "more"].includes(o.id)) cool["ask:" + o.id] = clock + 170; o.no?.(); }
   }
   function closeOffer() { offer = null; $("b-offer").hidden = true; }
   $("b-offer").onclick = (e) => { const a = e.target.closest("[data-a]")?.dataset.a; if (a) { g.play("click"); answer(a === "yes"); } };
@@ -81,7 +82,7 @@ export function createBuddy(g) {
     if (on) { drawLog(); g.still(); $("b-text").focus(); } else { $("b-text").blur(); window.focus(); }
   }
   $("b-chat").onclick = () => showTalk(!open);
-  $("b-talk").onsubmit = (e) => { e.preventDefault(); const v = $("b-text").value.trim(); $("b-text").value = ""; if (v) hear(v); };
+  $("b-talk").onsubmit = (e) => { e.preventDefault(); const v = $("b-text").value.trim(); $("b-text").value = ""; showTalk(false); if (v) hear(v); };
   $("b-talk").onclick = (e) => {
     const t = e.target.closest("[data-say]");
     if (t) { hear(t.dataset.say); showTalk(false); }
@@ -163,7 +164,7 @@ export function createBuddy(g) {
   function load() {
     drop();
     task = { k: "follow" };
-    target = resting = wanted = null;
+    target = resting = wanted = job = later = null;
     closeOffer();
     ui.hidden = !me.met;
     ui.classList.toggle("off", !me.on);
@@ -397,7 +398,7 @@ export function createBuddy(g) {
   }
   // Everything he does not need for wounds or hunger goes to the hero.
   function handOver() {
-    if (offer?.id.startsWith("find")) return;
+    if (job || offer?.id.startsWith("find")) return;
     const extra = surplus(me.bag);
     if (!extra.length || near(b) > 2.6) return;
     let got = 0, full = false;
@@ -421,8 +422,180 @@ export function createBuddy(g) {
     if (what === "house") return s.zone ? null : { x: 7, z: -7, name: "дом" };
     return nearestOf((o) => o.t === what, 60, s);
   };
+  // ---- Reaching a goal: is it there already, can it be made, where are the parts nearest ----
+  const source = (k) => nearestOf((v) => v.node && !v.node.tool && v.node.gives[0] === k, 45);
+  const station = (t) => nearestOf((v) => v.t === t, 90);
+  const boxes = () => stores(s).slice(1);
+  const inBoxes = (k) => boxes().reduce((n, l) => n + sumOf(l, k), 0);
+  const costOf = (j) => (j.build ? BUILDS[j.what].cost : recipe(j.what).cost);
+  const lackOf = (j) => lacking(costOf(j), j.build ? tally(me.bag, ...stores(s)) : tally(me.bag));
+  const begin = (j) => { job = { tries: 5, ...j }; later = null; task = { k: "follow" }; backUntil = 0; b.still = 0; };
+  // Returns what he says about it. "plan" marks words that the server may have said better.
+  function pursue(k, forced) {
+    if (offer) closeOffer();
+    if (job?.what === k) return { text: "Уже занимаюсь: " + title(k) + "." };
+    if (k === "warm") { const f = station("fire"); if (f) perform({ do: "goto", what: "fire" }, true); return { text: f ? "Пошли к костру, погреемся." : "Костёр у нас только дома. Пойдём туда?" }; }
+    if (k === "food") return feed();
+    if (k === "water" && !have(k) && !sumOf(s.bag, k) && station("well")) { perform({ do: "goto", what: "well" }, true); return { text: "Попить можно из колодца. Пошли, покажу." }; }
+    const name = title(k), item = !!ITEMS[k], r = recipe(k), can = r && HANDS.includes(r.at);
+    if (item && !forced) {
+      if (have(k)) { perform({ do: "give", what: k }, true); return { text: "Есть у меня. Держи: " + name + "." }; }
+      const worn = Object.values(s.gear).some((o) => o?.k === k), mine = sumOf(s.bag, k);
+      if (mine || worn) {
+        if (can) ask("more", "У тебя уже есть: " + name + (mine > 1 ? " " + mine : "") + ". Сделать ещё?", () => tryFor(k), () => {}, 1);
+        return { text: "У тебя это уже есть: " + name + "." };
+      }
+      if (inBoxes(k)) {
+        ask("more", "На складе есть: " + name + ". Принести?", () => begin({ what: k, fetch: true }), () => (can ? tryFor(k) : say("Хорошо, пусть лежит.")), 1);
+        return { text: "На складе есть: " + name + "." };
+      }
+      if (s.zone && sumOf(s.chest, k)) {
+        const a = can ? tryMake(k) : {};
+        return a.plan ? { ...a, text: "Дома такое есть, но идти далеко. " + a.text } : { text: "Дома на складе есть: " + name + ". Заберём, когда вернёмся." };
+      }
+    }
+    return tryMake(k);
+  }
+  const tryFor = (k) => say(tryMake(k).text);
+  function tryMake(k) {
+    const name = title(k), r = recipe(k);
+    if (BUILDS[k]) {
+      const j = { what: k, build: true }, lack = lackOf(j);
+      if (!Object.keys(lack).length) return { text: "На это всё есть: " + name + ". Ставь, где удобно." };
+      begin(j);
+      return { plan: true, text: line(me, "make").split(/[.!]/)[0] + ". Соберу: " + listed(lack) + ". А поставишь ты." };
+    }
+    if (SHORT[k]) {
+      if (!source(k)) return { text: "Рядом этого нет: " + SHORT[k] + "." };
+      perform({ do: "gather", what: k }, true);
+      return { plan: true, text: "Сейчас соберу." };
+    }
+    if (r && !HANDS.includes(r.at)) return { text: "Это делают " + AT[r.at] + ", станком управляешь ты. Нужно: " + listed(r.cost) + "." };
+    if (r) {
+      if (r.at && !station(r.at)) return { text: "Это делают " + AT[r.at] + ", а здесь такого нет. " + (s.zone ? "Вернёмся домой, там сделаю." : "Сперва нужен верстак.") };
+      const j = { what: k }, lack = lackOf(j), parts = Object.keys(lack);
+      begin(j);
+      return { plan: true, text: line(me, "make") + (parts.length ? " Найду: " + listed(lack) + ". Подожди." : " Всё есть, подожди.") };
+    }
+    // It cannot be made, so it has to be found.
+    if (!lootNear(26).length) return { text: "Сделать это нельзя, а искать рядом негде. Где берут: " + whereFrom({ [k]: 1 }) + "." };
+    begin({ what: k, find: true });
+    return { plan: true, text: "Сделать это нельзя. Поищу в ящиках рядом: " + name + "." };
+  }
+  function feed() {
+    const mine = food(), yours = FOOD.find((k) => sumOf(s.bag, k));
+    if (mine) { perform({ do: "give", what: "food" }, true); return { text: "Держи: " + nameOf(mine) + "." }; }
+    if (yours) return { text: "У тебя в рюкзаке есть " + nameOf(yours) + ". Поешь." };
+    const box = FOOD.find(inBoxes);
+    if (box) { ask("more", "На складе есть: " + nameOf(box) + ". Принести?", () => begin({ what: box, fetch: true }), () => {}, 1); return { text: "На складе есть еда." }; }
+    if (count(s, "meat") + have("meat") && station("fire")) { begin({ what: "roast" }); return { plan: true, text: "Есть сырое мясо. Пожарю на костре." }; }
+    if (source("berry")) { perform({ do: "gather", what: "berry" }, true); return { plan: true, text: "Рядом есть ягоды. Сейчас соберу." }; }
+    if (lootNear(26).length) { begin({ what: "can", find: true }); return { plan: true, text: "Поищу еду в ящиках." }; }
+    return { text: "Рядом еды нет. Мясо есть у оленей в бору, консервы в ящиках." };
+  }
+  const drop1 = (why) => { job = null; if (why) say(why); };
+  // One moment of work on the goal. Walks, gathers, asks, makes and brings.
+  function toil(dt) {
+    const j = job, k = j.what, idle = () => { if (near(b) > 2.4) go(s, 1.6, 4, dt); else look(s, dt); };
+    if (j.done) {
+      if (!go(s, 1.3, 4.7, dt)) { if (b.still > 2) join(); return; }
+      const n = Math.min(j.done, have(k)), o = me.bag.find((v) => v?.k === k);
+      job = null;
+      if (!o) return;
+      const left = put(s.bag, slotCount(s), k, n, o.w, o.m), gave = n - left;
+      spendFrom(me.bag, k, gave);
+      if (left) return say("Рюкзак полон. Освободи место, отдам: " + title(k) + ".");
+      if (ITEMS[k].slot === "weapon") cool["ask:arm"] = clock + 300;
+      g.float(s, "+" + gave + " " + ITEMS[k].name);
+      g.play("pick");
+      g.event("get:" + k, gave);
+      g.changed();
+      g.save();
+      return say("Готово. Держи: " + title(k) + ".");
+    }
+    if (j.fetch) {
+      const o = station("chest") || s;
+      if (!go(o, o === s ? 1.3 : 1.5, 4.7, dt) && b.still < 1.5) return;
+      const n = Math.min(inBoxes(k), ITEMS[k].slot ? 1 : 5);
+      return rest(0.8, () => {
+        for (const list of boxes()) {
+          const v = list.find((q) => q?.k === k);
+          if (!v) continue;
+          const cut = Math.min(n, v.n), left = put(me.bag, BAG, k, cut, v.w, v.m);
+          spendFrom(list, k, cut - left);
+          j.done = cut - left;
+          break;
+        }
+        g.changed();
+        if (!j.done) drop1("Не могу взять, у меня сумка полна.");
+      });
+    }
+    if (j.find && have(k)) return void (j.done = have(k));
+    const lack = j.find ? { [k]: 1 } : lackOf(j), parts = Object.keys(lack);
+    if (!parts.length) {
+      if (j.build) return drop1("Материалы собраны: " + title(k) + ". Держи и ставь, где удобно.");
+      const r = recipe(k), at = r.at ? station(r.at) : null;
+      if (r.at && !at) return drop1("Детали есть, а доделать нужно " + AT[r.at] + ".");
+      if (at && !go(at, Math.max(at.hw || 0, at.hd || 0, at.r || 0) + 0.9, 4.5, dt) && b.still < 1.5) return;
+      return rest(r.at ? 2.4 : 1.8, () => {
+        if (Object.keys(lackOf(j)).length) return;
+        const before = me.bag.map((v) => v && { ...v }), n = r.n || 1;
+        consume(r.cost, me.bag);
+        const fresh = make(k, n);
+        if (put(me.bag, BAG, k, n, fresh.w)) { me.bag.splice(0, BAG, ...before); return drop1("Сумка полна, некуда положить."); }
+        g.play(k === "roast" ? "fire" : "craft", 0.8);
+        g.event(k === "roast" ? "roast" : "craft:" + k, n);
+        j.done = n;
+        g.save();
+      });
+    }
+    // Only what does not lie around is worth a question about the stores.
+    const hard = parts.filter((p) => !source(p)), yours = j.build || j.no ? [] : hard.filter((p) => count(s, p));
+    if (yours.length && !offer) {
+      const want = Object.fromEntries(yours.map((p) => [p, Math.min(lack[p], count(s, p))]));
+      ask("store", "Для дела нужно: " + listed(want) + ". Взять " + (s.zone ? "из твоего рюкзака?" : "с твоего склада?"), () => {
+        for (const [p, n] of Object.entries(want)) if (take(s, p, n)) { const left = put(me.bag, BAG, p, n); if (left) put(s.bag, slotCount(s), p, left); }
+        g.changed();
+        say("Спасибо. Продолжаю.");
+      }, () => { j.no = true; say("Хорошо, твоё не трогаю. Поищу сам."); }, 0);
+    }
+    const easy = parts.map(source).filter(Boolean).sort((p, q) => gap(p, b) - gap(q, b))[0];
+    if (easy) {
+      if (!go(easy, 0.7, 4.5, dt)) { if (b.still > 2) { easy.lost = clock + 40; b.still = 0; } return; }
+      return rest(0.5, () => {
+        if (!world().objects.includes(easy)) return;
+        const [p, n] = easy.node.gives;
+        if (put(me.bag, BAG, p, n)) return drop1("Моя сумка полна. Забери лишнее, и я продолжу.");
+        g.finish(easy);
+        g.play("pick", 0.6);
+      });
+    }
+    if (yours.length) return idle();
+    const box = j.tries > 0 && lootNear(26)[0];
+    if (box) {
+      if (!j.told && !j.find) { j.told = true; say("Не хватает: " + listed(lack) + ". Посмотрю в ящиках."); }
+      if (!go(box, (box.hw ? Math.max(box.hw, box.hd) : box.r || 0) + 0.8, 4.6, dt)) { if (b.still > 2.5) { box.lost = clock + 30; b.still = 0; } return; }
+      return rest(0.9, () => { j.tries--; empty(box); });
+    }
+    drop1("Не вышло: " + title(k) + ". Не хватает: " + listed(lack) + ". Где берут: " + whereFrom(lack) + ".");
+  }
+  // Something matters more than the request: he says so, the hero decides.
+  function first(o) {
+    if (!["need", "gather", "loot", "goto"].includes(o.do) || ["bandage", "med", "food", "water"].includes(o.what)) return false;
+    const go2 = () => perform(o), wait = (fn) => () => { fn(); later = o; };
+    if (offer) closeOffer();
+    if (s.hp < maxHp(s) * 0.45) {
+      if (have("bandage") || have("med") || sumOf(s.bag, "bandage") || sumOf(s.bag, "med")) return ask("first", "Ты ранен. Давай сперва перевяжу, потом остальное?", wait(() => perform({ do: "heal" })), go2, 45);
+      const j = { what: "bandage" };
+      if (Object.keys(lackOf(j)).every(source)) return ask("first", "Ты ранен, а бинтов нет. Сперва сделаю бинт?", () => { begin(j); later = o; say("Делаю бинт. Подожди."); }, go2, 45);
+    }
+    if (s.water < 15 && have("water")) return ask("first", "Ты сейчас упадёшь от жажды. Сперва попей моей воды?", wait(() => perform({ do: "give", what: "water" })), go2, 45);
+    if (s.food < 15 && food()) return ask("first", "Ты еле стоишь от голода. Сперва поешь моей еды?", wait(() => perform({ do: "give", what: "food" })), go2, 45);
+    return false;
+  }
   // Facts that no courage helps against.
   function impossible(o) {
+    if (o.do === "need") return known(o.what) ? null : "Не знаю, что это такое. Объясни иначе?";
     if (o.do === "gather") return !SHORT[o.what] ? "Такое я собирать не умею. Могу ветки, камни, ягоды и траву." : nearestOf((v) => v.node && !v.node.tool && v.node.gives[0] === o.what, 40) ? null : "Рядом этого нет: " + SHORT[o.what] + ".";
     if (o.do === "loot") return lootNear(22).length ? null : "Рядом нечего обыскивать.";
     if (o.do === "goto") return o.at || spotOf(o.what) ? null : "Не вижу здесь такого места.";
@@ -441,9 +614,11 @@ export function createBuddy(g) {
   };
   // Does it. The words are his own when the server has not already chosen them.
   function perform(o, silent) {
-    const key = o.do === "take" || o.do === "give" || o.do === "none" || o.do === "heal" || o.do === "healself" ? null : o.do;
+    const key = o.do === "need" || o.do === "take" || o.do === "give" || o.do === "none" || o.do === "heal" || o.do === "healself" ? null : o.do;
     if (key && !silent) tell(key);
     if (b.down) return;
+    if (["follow", "guard", "wait"].includes(o.do)) job = later = null;
+    if (o.do === "need") { const a = pursue(o.what, o.make); if (!(silent && a.plan) && !(offer?.id === "more")) say(a.text); return; }
     if (["follow", "guard", "wait"].includes(o.do)) { task = { k: o.do }; target = null; backUntil = 0; if (o.do !== "wait") resting = null; }
     if (o.do === "back") { backUntil = clock + 9; target = null; task = { k: "follow" }; resting = null; }
     if (o.do === "quiet") { quietUntil = clock + 60; target = null; }
@@ -467,6 +642,9 @@ export function createBuddy(g) {
   // A refusal always comes with a reason and another way. Asking again persuades him.
   function obey(o) {
     if (b.down) return say("Дай отлежаться...");
+    // Not having it is no answer when it can be made or found.
+    if (o.do === "give" && o.what && !(o.what === "food" ? food() : have(o.what))) o = { ...o, do: "need" };
+    if (o.do === "craft" && me.weapon && !me.weapon.crude) o = { ...o, do: "need", what: "spear", make: true };
     const no = impossible(o);
     if (no) return say(no);
     const why = reluctant(me, o.do, crowd(o)), again = refused && refused.do === o.do && clock - refused.at < 25;
@@ -481,6 +659,7 @@ export function createBuddy(g) {
       return;
     }
     refused = null;
+    if (first(o)) return;
     if (why) { tell("persuaded"); return perform(o, true); }
     perform(o);
   }
@@ -517,13 +696,13 @@ export function createBuddy(g) {
       things.push(id + ": " + name + ", " + Math.round(near(o)) + " м");
     }
     const bag = (l) => l.filter(Boolean).map((o) => ITEMS[o.k].name + " " + o.n).join(", ") || "пусто", danger = {};
-    for (const k of ["attack", "loot", "goto", "gather"]) { const why = reluctant(me, k, crowd({ do: k, what: k === "goto" ? "ahead" : null })); if (why) danger[k] = { hurt: "я ранен", unarmed: "у меня нет оружия", many: "врагов слишком много" }[why]; }
+    for (const k of ["attack", "loot", "goto", "gather", "need"]) { const why = reluctant(me, k, crowd({ do: k, what: k === "goto" ? "ahead" : null })); if (why) danger[k] = { hurt: "я ранен", unarmed: "у меня нет оружия", many: "врагов слишком много" }[why]; }
     const step = current(s)?.tasks.find((t) => progress(s, t) < t.n);
     return { ids, facts: {
       место: ZONES[s.zone].name, задание: step?.text || null, врагов_рядом: list, предметы_рядом: things,
       игрок: { имя: s.look?.name, здоровье: Math.ceil(s.hp), еда: Math.round(s.food), вода: Math.round(s.water), оружие: s.gear.weapon ? ITEMS[s.gear.weapon.k].name : "нет", рюкзак: bag(s.bag), крадётся: g.sneaking() },
       я: { здоровье: Math.ceil(me.hp), сытость: Math.round(me.food), оружие: me.weapon ? (me.weapon.crude ? "самодельное копьё из палки" : ITEMS[me.weapon.k].name) : "нет", сумка: bag(me.bag), занят: { follow: "иду рядом", wait: "жду на месте", guard: "прикрываю", loot: "обыскиваю", gather: "собираю", goto: "иду на разведку", arm: "делаю оружие", heal: "лечу игрока" }[task.k], лежу_раненый: b.down },
-      опасно: danger, я_только_что_предложил: offer?.text || null, недавно_отказался: refused && clock - refused.at < 40 ? refused.do : null,
+      опасно: danger, склад_дома: s.zone ? undefined : bag(boxes().flat()), делаю_сейчас: job ? title(job.what) : null, рецепты: book(), я_только_что_предложил: offer?.text || null, недавно_отказался: refused && clock - refused.at < 40 ? refused.do : null,
     } };
   }
   async function think(text, fallback) {
@@ -545,6 +724,9 @@ export function createBuddy(g) {
     if (!a || (!a.say && a.do === "none")) { if (fallback) obey(fallback); else if (ready("offline", 20)) say("Связь барахлит. Скажи проще: за мной, прикрой, отходи, жди."); }
     else {
       const o = { do: a.do, what: ids[a.what] ? null : a.what, at: ids[a.what] || null };
+      // Searching for a thing that can be made is still a wish for that thing.
+      if (["gather", "loot"].includes(o.do) && known(o.what) && !SHORT[o.what]) o.do = "need";
+      if (o.do === "give" && o.what && !(o.what === "food" ? food() : have(o.what))) o.do = "need";
       if (o.at?.spec && o.do !== "attack") o.at = null;
       if (o.do === "goto" && !o.at && !PLACES[o.what]) o.what = "ahead";
       if (o.do === "attack" && !["walker", "runner", "heavy", "boss", "wolf"].includes(o.what)) o.what = null;
@@ -553,7 +735,7 @@ export function createBuddy(g) {
       else {
         say(a.say || line(me, "follow"));
         if (a.refuse) refused = { do: fallback?.do || "attack", at: clock };
-        if (o.do !== "none") { refused = null; closeOffer(); perform(o, true); }
+        if (o.do !== "none") { refused = null; closeOffer(); if (!first(o)) perform(o, true); }
       }
       g.save();
     }
@@ -566,11 +748,12 @@ export function createBuddy(g) {
     const low = s.hp < maxHp(s) * 0.45;
     if (low && !seenLow) seenLow = clock;
     if (!low) seenLow = false;
-    if (low && !battle && clock - seenLow > 1.5) {
+    if (low && !battle && task.k !== "heal" && clock - seenLow > 1.5) {
       const mine = have("bandage") || have("med"), yours = sumOf(s.bag, "bandage") || sumOf(s.bag, "med");
       if (mine || yours) return ask("heal", "У тебя " + Math.ceil(s.hp) + " здоровья. Перевязать" + (mine ? "? Бинт мой." : " твоим бинтом?"), () => obey({ do: "heal" }), null, 40);
       if (lootNear(20).length) return ask("search", "Бинтов нет. Поискать вокруг?", () => obey({ do: "loot" }), null, 90);
     }
+    if (job && !battle) return;
     if (!me.weapon && !lesson() && (battle || s.zone || s.step >= 6)) arm(battle);
     if (battle) {
       // Nobody searches crates in the middle of a fight.
@@ -638,6 +821,10 @@ export function createBuddy(g) {
       return rest(1.6, () => (task = { k: "follow" }));
     }
     if (task.k === "wait") return void (near(b) < 6 && look(s, dt));
+    if (task.k === "follow" && clock > backUntil) {
+      if (job) return toil(dt);
+      if (later) { const o = later; later = null; return perform(o); }
+    }
     if (betterSpear(dt)) return;
     const stop = b.move > 0.2 ? 1.5 : 2.2;
     if (near(b) > stop) {
@@ -656,7 +843,7 @@ export function createBuddy(g) {
     b.idle += dt;
     b.wait -= dt;
     b.going = 0;
-    if (offer && (offer.t -= dt) <= 0) { const o = offer; closeOffer(); if (o.id === "arm") o.no(); }
+    if (offer && (offer.t -= dt) <= 0) { const o = offer; closeOffer(); if (["arm", "store", "first", "more"].includes(o.id)) o.no(); }
     me.food = Math.max(0, me.food - dt / 16);
     if (b.down) {
       b.safe = angry(7).length && near(b) < 25 ? 0 : b.safe + dt;

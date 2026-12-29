@@ -77,7 +77,7 @@ public class SeverBuddyController {
     }
 
     static void check(SeverBuddyService.Ask a) {
-        boolean ok = fits(a.text(), 300) && fits(a.name(), 20) && fits(a.kind(), 10) && fits(a.facts(), 9000)
+        boolean ok = fits(a.text(), 300) && fits(a.name(), 20) && fits(a.kind(), 10) && fits(a.facts(), 14000)
                 && a.brave() >= 0 && a.brave() <= 10 && a.chatty() >= 0 && a.chatty() <= 10
                 && (a.log() == null || a.log().size() <= 10 && a.log().stream().allMatch(l -> l != null && fits(l.text(), 300)));
         if (!ok) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
