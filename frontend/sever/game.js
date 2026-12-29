@@ -1575,6 +1575,8 @@ function strain(how) {
   void box.offsetWidth;
   box.className = how;
 }
+// The numbers are drawn anew whenever they change, so they must not go on blinking.
+$("needs").onanimationend = () => { $("needs").className = ""; };
 const dust = (far, side = 0) => puffs.add(s.x + roll.x * far + roll.z * side, floorY + 0.16, s.z + roll.z * far - roll.x * side, world.hard(s.x, s.z, s.l || 0) ? 0xd8d0c4 : 0xc8b48a, 1.15, 0.6);
 function tumble(dt) {
   const from = covered(roll.t), far = covered((roll.t += dt)) - from, n = Math.ceil(far / 0.12), { x, z } = roll;
@@ -1774,13 +1776,13 @@ function moveFoe(f, dt) {
   } else if (f.alert) {
     combat = Math.max(combat, d < 11 ? 1.5 : 0);
     const lead = leadOf(f), near = d < 1.12 * spec.size + 0.2, close = d < 1.12 * spec.size + 0.2 + spec.speed * lead, cut = close && !!world.between(f, prey);
-    // The first sign of a blow: it takes aim on its last steps.
+    // The first sign of a blow: it takes aim on its last steps. The heavy ones growl already now.
     if (close && !cut && f.wait <= lead) {
-      if (!f.aim) { if (prey === s && lesson(f)) return; play(spec.animal ? "wolf" : "attack", 0.7); }
+      if (!f.aim) { if (prey === s && lesson(f)) return; if (heavy(f)) play("attack", 0.7); }
       f.aim = Math.min(lead, (f.aim || 0) + dt);
       f.prey = prey;
     } else f.aim = Math.max(0, (f.aim || 0) - dt * 3);
-    if (near && !cut && f.wait <= 0 && f.aim >= lead) lunge(f);
+    if (near && !cut && f.wait <= 0 && f.aim >= lead) { lunge(f); if (!heavy(f)) play(spec.animal ? "wolf" : "attack", 0.7); }
     else if (place && (cut || d > 0.95 * spec.size)) {
       if ((f.think -= dt) < 0) { f.think = 0.25 + Math.random() * 0.2; f.clear = d < 10 && straight(f, prey, rad); f.next = f.clear ? null : stalk(f); }
       else if (f.next && Math.hypot(f.next.x - f.x, f.next.z - f.z) < 0.3) f.next = stalk(f);

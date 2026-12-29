@@ -61,7 +61,7 @@ export function createSigns(scene) {
       void main() {
         float r = length(vAt), e = fwidth(r) * 1.2, fill = vState.x, edge = mix(.962, .925, vState.z);
         float rim = smoothstep(edge - e, edge, r) * (1. - smoothstep(1. - e, 1., r)), disc = (1. - smoothstep(fill * edge - e, fill * edge, r)) * (.16 + .3 * r / max(fill, .05));
-        gl_FragColor = vec4(mix(vec3(1., .34, .1), vec3(1., .07, .03), max(fill, vState.z * .5)), max(rim * mix(.72, .95, vState.z), disc) * vState.y);
+        gl_FragColor = vec4(mix(vec3(1., .17, .07), vec3(1., .035, .02), max(fill, vState.z * .5)), max(rim * mix(.72, .95, vState.z), disc) * vState.y);
         #include <colorspace_fragment>
       }`,
   }), MOST);
@@ -80,7 +80,7 @@ export function createSigns(scene) {
         // After the blow the circle flares up and is gone.
         const fill = Math.min(1, a / 0.5), r = reach(f.spec);
         m.setMatrixAt(n, m4.compose(at.set(f.x, high(f) + 0.07, f.z), q, size.set(r, 1, r)));
-        state.setXYZ(n++, fill, a < 0.5 ? Math.min(1, a / 0.05) : 1.5 * (1 - (a - 0.5) / 0.14), +heavy(f));
+        state.setXYZ(n++, fill, a < 0.5 ? Math.min(1, a / 0.09) : 1.5 * (1 - (a - 0.5) / 0.14), +heavy(f));
       }
       m.count = n;
       m.visible = n > 0;
