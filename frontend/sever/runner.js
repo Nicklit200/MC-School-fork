@@ -131,7 +131,9 @@ export function createRunner({ R, s, road, back = false, gun = null, sound = "sh
     if (closed) return;
     if (!paused && !over) {
       acc = Math.min(acc + dt, 0.12);
+      let stepped = false;
       while (acc >= RUN.step && run.state === "run") {
+        stepped = true;
         acc -= RUN.step;
         const at = run.m, events = stepRun(run, { dir: steer(), shoot: wantShot, armed: armed(), stab: wantStab });
         if (wantShot && events.some((e) => e.t === "shot")) wantShot = null;
@@ -140,8 +142,8 @@ export function createRunner({ R, s, road, back = false, gun = null, sound = "sh
         if (walked > 1.8) { walked -= 1.8; play("step", 0.8, 0); }
         events.forEach(event);
       }
-      // A tap that came too early is not kept for later.
-      wantShot = null;
+      // A tap that came too early is not kept for later. On a fast screen some pictures have no step at all.
+      if (stepped) wantShot = null;
     }
     if (closed) return;
     view.move(run, paused ? 0 : dt);

@@ -12,6 +12,15 @@ const pick = (l) => l[Math.floor(rand() * l.length)], wob = (n) => (rand() - 0.5
 const canvas = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
 const puff = () => canvas(128, 128, (c, n) => { const g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.35, "rgba(255,255,255,.45)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, n, n); });
 
+// A small maple leaf, slightly folded along the middle.
+function mapleLeaf() {
+  const s = new T.Shape(), at = [[0, -0.055], [0.012, -0.03], [0.045, -0.034], [0.036, -0.012], [0.062, 0.006], [0.036, 0.014], [0.03, 0.036], [0.013, 0.026], [0, 0.06], [-0.013, 0.026], [-0.03, 0.036], [-0.036, 0.014], [-0.062, 0.006], [-0.036, -0.012], [-0.045, -0.034], [-0.012, -0.03]];
+  at.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+  const g = new T.ShapeGeometry(s), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, Math.abs(p.getX(i)) * 0.45);
+  g.computeVertexNormals();
+  return g;
+}
 // Trees in the distance are only shapes.
 function treeline(seedN, high, bare) {
   reseed(seedN);
@@ -168,7 +177,7 @@ export function createFog({ road, back = false, gun = null, mild = false, steady
 
   // Rags of fog that drift past, and leaves in the wind.
   const rags = Array.from({ length: mild ? 8 : 16 }, (_, i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: soft, color: FOG, transparent: true, opacity: 0.16, depthWrite: false, fog: false })); s.scale.set(9 + rand() * 7, 2.6 + rand() * 2.4, 1); s.userData = { x: wob(20), z: i * 2.4 + rand() * 2, y: 0.6 + rand() * 1.4, v: 0.3 + rand() * 0.5 }; s.renderOrder = 4; scene.add(s); return s; });
-  const N = mild ? 14 : 26, leaf = new T.InstancedMesh(new T.PlaneGeometry(0.11, 0.09), new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 }), N), drift = [], M4 = new T.Matrix4(), Q = new T.Quaternion(), EU = new T.Euler(), V = new T.Vector3(), ONE = new T.Vector3(1, 1, 1), C = new T.Color();
+  const N = mild ? 14 : 26, leaf = new T.InstancedMesh(mapleLeaf(), new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 }), N), drift = [], M4 = new T.Matrix4(), Q = new T.Quaternion(), EU = new T.Euler(), V = new T.Vector3(), ONE = new T.Vector3(1, 1, 1), C = new T.Color();
   for (let i = 0; i < N; i++) { drift.push({ x: wob(12), y: rand() * 4, z: rand() * 16, a: rand() * 6, v: 0.5 + rand() * 0.5 }); leaf.setColorAt(i, C.setHex(pick([0xd8942e, 0xc8602a, 0xb8482a, 0xe0b048]))); }
   leaf.frustumCulled = false;
   scene.add(leaf);
