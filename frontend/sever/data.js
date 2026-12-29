@@ -104,13 +104,17 @@ export const BUILDS = {
   wall: { name: "Стена", cost: { log: 3 }, note: "Задерживает заражённых. Подойдите к стене, чтобы улучшить или починить её." },
   loop: { name: "Стена с бойницей", cost: { log: 4, nails: 2 }, note: "Через щель можно стрелять и бить копьём, а враг вас не достанет." },
   gate: { name: "Ворота", cost: { log: 6, nails: 2, bolts: 1 }, note: "Пропускают только вас. Через щель в створке тоже можно стрелять." },
-  box: { name: "Ящик", cost: { log: 6, nails: 2 }, note: "Ещё 15 ячеек для хранения.", once: false },
-  bench: { name: "Верстак", cost: { log: 6, stone: 4, nails: 4 }, note: "Открывает мачете, бронежилет, печь и рацию.", once: true },
+  bench: { name: "Верстак", cost: { log: 6, stone: 4, nails: 4 }, hand: true, note: "Делается руками и ставится на базе. На нём создают печь, оружейный верстак, мачете и бронежилет.", once: true },
+  // Knocked together by hand: listed with the things the hero makes alone.
+  smallbox: { name: "Маленький ящик", cost: { log: 4 }, cells: 10, hand: true, note: "10 ячеек для хранения. Делается руками и ставится на базе.", once: false },
+  box: { name: "Ящик", cost: { log: 6, nails: 2 }, note: "Ещё 15 ячеек для хранения.", cells: 15, once: false },
   furnace: { name: "Плавильная печь", cost: { stone: 12, iron: 3 }, note: "Плавит руду в слитки, варит сталь и отливает части оружия.", once: true, at: "bench" },
-  gunbench: { name: "Оружейный верстак", cost: { ingot: 4, log: 8, bolts: 4 }, note: "Здесь собирают оружие из частей и снаряжают патроны.", once: true, at: "furnace" },
-  siren: { name: "Сирена", cost: { ingot: 2, copperbar: 1, tape: 1 }, note: "Созывает Орду, когда вы готовы. За победу есть награда.", once: true, at: "furnace" },
+  gunbench: { name: "Оружейный верстак", cost: { ingot: 4, log: 8, bolts: 4 }, note: "Здесь собирают оружие из частей и снаряжают патроны.", once: true, at: "bench" },
+  siren: { name: "Сирена", cost: { ingot: 2, copperbar: 1, tape: 1 }, note: "Созывает Орду, когда вы готовы. За победу есть награда.", once: true, at: "bench" },
   radio: { name: "Радиостанция", cost: { chip: 3, ingot: 4, bolts: 4, tape: 2 }, note: "Передайте координаты спасателям.", once: true, at: "bench" },
 };
+// Where a thing is made: by hand, at a station, or with the wall button.
+export const madeAt = (k) => (RECIPES[k] ? RECIPES[k].at || "items" : BUILDS[k].hand ? "items" : BUILDS[k].at || "build");
 // One point per level, ten ranks each: a hundred levels fill everything.
 // The tree: a skill opens once the one above it has a few ranks.
 export const BRANCHES = [["Добыча", ["wood", "mine", "craft"]], ["База", ["smelt", "build"]], ["Тело", ["health", "live", "quiet"]], ["Бой", ["melee", "shoot"]]];

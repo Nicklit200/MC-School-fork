@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
-import { BRANCHES, BUILDS, FIXES, FROM, GRADES, ITEMS, NODES, RECIPES, SKILLS, STEPS } from '../../sever/data.js'
+import { BRANCHES, BUILDS, FIXES, FROM, GRADES, ITEMS, NODES, madeAt, RECIPES, SKILLS, STEPS } from '../../sever/data.js'
 
 describe('Sever inventory', () => {
   it('keeps the pack closed until a backpack is worn', () => {
@@ -146,6 +146,39 @@ describe('Sever inventory', () => {
     expect([inv.mend(s, axe), axe.w, inv.count(s, 'log'), inv.mend(s, gun)]).toEqual([true, ITEMS.axe.wear, 0, false])
     s.skills.craft = 10
     expect(inv.mend(s, gun)).toBe(true)
+  })
+
+  it('shows real furnace seconds and speeds them up with the skill', () => {
+    const s = inv.fresh()
+    s.built.push({ t: 'furnace', x: 0, z: 0, rot: 0, line: [{ k: 'ingot', n: 1, left: 12 }] })
+    const b = s.built[0].line[0]
+    expect(inv.secondsOf(s, b)).toBe(12)
+    s.skills.smelt = 10
+    expect(inv.secondsOf(s, b)).toBe(10)
+    inv.heat(s, 5)
+    expect(inv.secondsOf(s, b)).toBe(5)
+    expect(inv.heat(s, 5.1)).toBe(true)
+  })
+
+  it('starts the base with a handmade bench that makes the other stations', () => {
+    for (const k of ['bench', 'smallbox']) expect(madeAt(k)).toBe('items')
+    for (const k of ['furnace', 'gunbench', 'siren', 'radio', 'machete']) expect(madeAt(k)).toBe('bench')
+    for (const k of ['wall', 'loop', 'gate', 'floor', 'box']) expect(madeAt(k)).toBe('build')
+    // Nothing the bench or the first furnace needs may come out of a furnace.
+    for (const k of ['bench', 'furnace']) for (const i of Object.keys(BUILDS[k].cost)) expect(RECIPES[i]?.at, i).not.toBe('furnace')
+    for (const k of Object.keys(BUILDS)) expect(RECIPES[k], k).toBeUndefined()
+  })
+
+  it('lets the hero make a small box by hand', () => {
+    const s = inv.fresh(), b = BUILDS.smallbox
+    expect([b.hand, b.at, b.cells]).toEqual([true, undefined, 10])
+    expect(b.cells).toBeLessThan(BUILDS.box.cells)
+    inv.give(s, 'log', 4)
+    expect(inv.canMake(s, 'smallbox')).toBe(true)
+    // Its content counts for crafting at home.
+    s.built.push({ t: 'smallbox', x: 0, z: 0, rot: 0, store: Array(b.cells).fill(null) })
+    inv.put(s.built[0].store, b.cells, 'iron', 3)
+    expect(inv.count(s, 'iron')).toBe(3)
   })
 
   it('moves loot from a first edition save and survives damaged data', () => {
