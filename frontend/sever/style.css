@@ -608,7 +608,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #builder button { pointer-events: auto; min-width: 46px; min-height: 46px; }
 #builder header { position: absolute; inset: max(var(--top), 6px) var(--side) auto; display: flex; align-items: center; gap: 14px; }
 #builder header::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--top) * -1 - var(--st)) calc(var(--side) * -1 - var(--sr)) -14px calc(var(--side) * -1 - var(--sl)); background: linear-gradient(#0a1512c0, transparent); }
-#builder h2 { display: flex; align-items: center; gap: 0.45em; font-size: 1.45em; font-weight: 400; text-transform: uppercase; }
+#builder h2 { display: flex; align-items: center; gap: 0.45em; font-size: 1.45em; font-weight: 400; text-transform: uppercase; white-space: nowrap; }
 #builder header p { margin: 0 auto; padding: 0.35em 1em; background: #0a1512a8; text-align: center; line-height: 1.25; }
 #builder header p:empty { background: none; }
 #builder header .task { color: var(--gold); }
