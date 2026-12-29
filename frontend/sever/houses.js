@@ -89,7 +89,7 @@ export function house(W, o) {
   for (const f of flights) if (f.a < 0) W.pits.push(f.box);
   const main = storey(W, plan, 0, 0, H), more = (f) => ({ ...plan, roof: null, porches: null, h: {}, v: {}, inside: null, ...f });
   (o.above || []).forEach((f, i) => storey(W, more(f), i + 1, yOf(i + 1), f.high || HIGH));
-  if (o.below) storey(W, more({ skin: ["rock", 0x6a6460], base: null, plinth: 0, ...o.below }), -1, -deep, o.below.high || 2.6);
+  if (o.below) storey(W, more({ skin: ["rock", 0x6a6460], base: null, plinth: 0, trim: 0x8a7a68, post: ["rock", 0xa89e92], ...o.below }), -1, -deep, o.below.high || 2.6);
   return main;
 }
 function storey(W, o, l, y, H) {
@@ -98,7 +98,7 @@ function storey(W, o, l, y, H) {
   const h = { id: l ? o.id + ":" + l : o.id, tower: o.id, l, y, name: l ? "lvl:" + o.id + ":" + l : "", box: [X + x0, Z + z0, X + x1, Z + z1], rooms: [], high: H, lines: [], tops: [], own: [], shown: !l };
   W.l = l; W.level = h; b.base = y; b.name = h.name;
   W.houses.push(h);
-  const own = new Map(rooms.map((r) => [r, { id: 0, name: r.name, l, h, y, r: [X + r.r[0], Z + r.r[1], X + r.r[2], Z + r.r[3]], open: false, bare: false, sink: 0, q: y + H + 0.012, sides: new Set(), next: new Set(), doors: [], tier: 9 }]));
+  const own = new Map(rooms.map((r) => [r, { id: 0, name: r.name, l, h, y, r: [X + r.r[0], Z + r.r[1], X + r.r[2], Z + r.r[3]], open: false, bare: !!r.bare, sink: 0, q: y + H + 0.012, sides: new Set(), next: new Set(), doors: [], tier: 9 }]));
   h.rooms.push(...own.values());
   W.rooms.push(...h.rooms);
   const list = [...runs(rooms, "h"), ...runs(rooms, "v")], parts = new Map(), holesOf = (r) => (o[r.dir]?.[r.line] || []).filter((q) => q[1] > r.from && q[1] < r.to).sort((p, q) => p[1] - q[1]);
@@ -191,9 +191,11 @@ function storey(W, o, l, y, H) {
       if (!R?.id) continue;
       b.at(X + (flat ? mid : r.line), Z + (flat ? r.line : mid));
       const P = (t, y) => (flat ? [t, y, n * (th + DARK)] : [n * (th + DARK), y, t]), k = (r.to - r.from) / 2, go = (flat ? n > 0 : n < 0) ? 1 : -1;
-      b.on({ room: R.id, veil: 1, part: id }, () => b.face("plain", 0, [P(-k * go, FLOOR), P(k * go, FLOOR), P(k * go, H), P(-k * go, H)], flat ? 0 : 2, 1)
+      b.on({ room: R.id, veil: 1, part: id }, () => b.face("plain", 0, [P(-k * go, FLOOR), P(k * go, FLOOR), P(k * go, H + 0.006), P(-k * go, H + 0.006)], flat ? 0 : 2, 1)
         // The gap between the wall and its dark is closed on top.
-        .face("plain", 0, (flat ? [[-k, 1], [k, 1], [k, 0], [-k, 0]] : [[k, 0], [k, 1], [-k, 1], [-k, 0]]).map(([t, far]) => { const q = (far === (n > 0 ? 1 : 0) ? th + DARK : th - 0.01) * n; return flat ? [t, H + 0.004, q] : [q, H + 0.004, t]; }), 0, 2));
+        .face("plain", 0, (flat ? [[-k, 1], [k, 1], [k, 0], [-k, 0]] : [[k, 0], [k, 1], [-k, 1], [-k, 0]]).map(([t, far]) => { const q = (far === (n > 0 ? 1 : 0) ? th + DARK + 0.012 : th - 0.01) * n; return flat ? [t, H + 0.004, q] : [q, H + 0.004, t]; }), 0, 2)
+        // So is its open end, where the next wall was lowered. Only this end can face the camera.
+        .face("plain", 0, (flat ? [[1, 0], [0, 0], [0, 1], [1, 1]] : [[0, 0], [1, 0], [1, 1], [0, 1]]).map(([far, up]) => { const q = (far === (n > 0 ? 1 : 0) ? th + DARK + 0.012 : th - 0.01) * n, y = up ? H + 0.004 : FLOOR; return flat ? [k, y, q] : [q, y, k]; }), flat ? 2 : 0, 1));
     }
   }
   for (const [r, R] of own) if (R.id) {

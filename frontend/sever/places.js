@@ -274,7 +274,7 @@ function grade(W, key) {
     const pass = (a, b, lock) => { const t = Math.max(a ? a[key] : 0, lock); if (b && t < b[key]) { b[key] = t; again = true; } };
     for (const d of W.doors) { const k = TIER[d.lock] || 0; pass(d.a, d.b, k); pass(d.b, d.a, k); }
     for (const R of W.rooms) for (const q of R.next) pass(R, q, 0);
-    for (const f of W.stairs) { const a = W.roomAt(f.x0 + f.dx * f.run * 0.5, f.z0 + f.dz * f.run * 0.5, f.a), b = W.roomAt(f.x0 + f.dx * f.run * 0.5, f.z0 + f.dz * f.run * 0.5, f.b); if (a && b) { pass(a, b, 0); pass(b, a, 0); } }
+    for (const f of W.stairs) { const a = W.roomAt(f.x0 + f.dx * f.run * 0.5, f.z0 + f.dz * f.run * 0.5, f.a), b = W.roomAt(f.x0 + f.dx * f.run * 0.5, f.z0 + f.dz * f.run * 0.5, f.b); if (a && b) { pass(a, b, 0); pass(b, a, 0); } else if (a || b) pass(null, a || b, 0); }
   }
   for (const R of W.rooms) if (R[key] > 2) R[key] = 0;
 }

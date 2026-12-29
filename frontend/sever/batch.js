@@ -118,7 +118,7 @@ export class Batch {
   }
   buffer(type, low = 0) {
     this.over = this.veil ? 2 : this.hung || (this.part && this.Y - this.base + low * this.K > LOW - 0.12) ? 1 : 0;
-    if (type === "solid" && this.tall && !this.name) type = "tall";
+    if (type === "solid" && this.tall && (!this.name || this.name.startsWith("lvl:"))) type = "tall";
     const key = this.name || Math.floor(this.X / SQUARE) + "," + Math.floor(this.Z / SQUARE);
     let s = this.squares.get(key);
     if (!s) this.squares.set(key, (s = { name: this.name }));
