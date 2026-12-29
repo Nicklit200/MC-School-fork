@@ -31,7 +31,7 @@ function meet(a, b) {
   return !c.r ? dx < a.hw + b.hw && dz < a.hd + b.hd : q.r ? Math.hypot(dx, dz) < c.r + q.r : Math.hypot(Math.max(0, dx - q.hw), Math.max(0, dz - q.hd)) < c.r;
 }
 const LOW = ["junk", "stump", "rubble"], FLAT = ["floor", "rug"];
-const room = (o) => (o.hw ? o : o.r ? { x: o.x, z: o.z, r: o.r * o.size } : { x: o.x, z: o.z, ...footprint(o.t, o.rot) });
+const room = (o) => (o.hw ? { x: o.x, z: o.z, hw: o.hw, hd: o.hd } : o.r ? { x: o.x, z: o.z, r: o.r * o.size } : { x: o.x, z: o.z, ...footprint(o.t, o.rot) });
 // Why a thing may not stand there, or nothing. o: the thing itself when it stands already.
 export function hindrance(world, s, { t, x, z, rot = 0, o = null, folk }) {
   const fort = FORT.includes(t), flat = FLAT.includes(t), side = across(rot), size = footprint(t, rot);
