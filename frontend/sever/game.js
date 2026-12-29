@@ -404,10 +404,12 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
   last = performance.now();
   veil.className = "";
 }
+// Whoever he leads home knows a path around the fog, nobody has to run with him.
+const journey = (i) => (mate ? { road: null, back: false, stop: i, free: 1, guide: mate.name } : trip(s, s.zone, i));
 function travel(i) {
   if (s.wave) return say("Сначала отбейте атаку");
   if (away) return;
-  const { road, back, stop } = trip(s, s.zone, i);
+  const { road, back, stop } = journey(i);
   if (road) return void runRoad(stop, road, { back });
   const veil = $("fade"), text = (t) => (veil.firstElementChild.textContent = t);
   away = paused = true;
@@ -1294,7 +1296,7 @@ const panel = createPanel({
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
   reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
-  hands, load() { const n = reload(s); if (n) { play("reload"); changed(); } return n; },
+  journey, hands, load() { const n = reload(s); if (n) { play("reload"); changed(); } return n; },
   // The road without a journey: for a quick look at it, with things that are lent.
   trial() {
     if (s.wave) return say("Сначала отбейте атаку");

@@ -3,7 +3,7 @@ import { ITEMS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, S
 import { POCKETS, hasOne, slotCount, shift, split, tidy, pour, equip, unequip, slotOf, defence, level, maxHp, count, missing, progress, note, sumOf, built, fortHp, upgrade, repair, isFort, secondsOf, loaded, running, choose, load, suits, fill, batches, packSize, rank, points, learn, barrier, canMend, mend, staffed, levelOf, nextLevel, canRaise, raise } from "./inventory.js";
 import { glyph, mark, MARKS } from "./icons.js";
 import { play, setVolume } from "./sound.js";
-import { ROADS, RUN, heartsOf, isClear, left, progressOf, total, trip } from "./roads.js";
+import { ROADS, RUN, heartsOf, isClear, left, progressOf, total } from "./roads.js";
 
 const cap = (t) => t.replace(/[&<>"]/g, (c) => "&#" + c.charCodeAt(0) + ";");
 export function createPanel(g) {
@@ -131,7 +131,7 @@ export function createPanel(g) {
   }
   // The road to the farm: dashed with a mark for every group until it is free, then a plain line.
   // Every road that has to be run is drawn on the map: dashed and with a red point where somebody waits, green when it is free.
-  const CURVES = { bor: [43, 59, 50, 40, 73, 30], farm: [43, 59, 31, 42, 34, 22] };
+  const CURVES = { bor: [43, 59, 50, 40, 73, 30], farm: [43, 59, 31, 42, 34, 22], quarry: [43, 59, 76, 72, 105, 57], depot: [73, 30, 96, 20, 131, 24], hospital: [43, 59, 54, 77, 74, 79], town: [74, 79, 94, 81, 134, 76] };
   function roads() {
     return Object.entries(CURVES).map(([id, [x0, y0, cx, cy, x1, y1]]) => {
       const road = ROADS[id], free = isClear(s, road), rest = left(s, road), at = (t) => { const u = 1 - t; return [u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1]; };
@@ -140,18 +140,19 @@ export function createPanel(g) {
     }).join("") + '<path d="M34 22Q31 14 25.6 8" fill="none" stroke="#9aa39c66" stroke-width=".8" stroke-dasharray="1 2"/>';
   }
   // What waits on the way and what the hero has with him.
-  function way({ road, stop, free }) {
+  function way({ road, stop, free, guide }) {
+    if (guide && place !== s.zone) return '<p class="trail free">' + glyph("check") + guide + " знает тропу в обход тумана</p>";
     if (!road) return free ? '<p class="trail free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>" : "";
     const rest = left(s, road), n = rest.reduce((a, b) => a + b, 0), been = progressOf(s, road).been;
-    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail"><b>' + road.length + " м</b>около " + Math.round(road.length / RUN.speed) + " с, опасно. " + (been || n < total(road) ? "В поле " + (n === 1 ? "остался " : "осталось ") + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" +
+    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail"><b>' + road.length + " м</b>около " + Math.round(road.length / RUN.speed) + " с, опасно. " + (been || n < total(road) ? "В тумане " + (n === 1 ? "остался " : "осталось ") + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" +
       (been || n < total(road) ? '<ul class="fields">' + road.groups.map((v, i) => '<li class="' + (rest[i] ? "" : "ok") + '">' + v.name + "<b>" + (rest[i] || glyph("check")) + "</b></li>").join("") + "</ul>" : "");
   }
   const beyond = () => '<section class="plan"><small>Далеко</small><h1>' + ROADS.air.name + '</h1><p class="trail">' + glyph("lock") + 'Нужен мотоцикл</p><p>Пешком туда не дойти: дорога длинная, и бродят по ней большие стаи.</p><ul class="needs"><li>' + glyph("next") + 'Механик, который соберёт мотоцикл</li><li>' + glyph("next") + 'Гараж 2 уровня</li><li>' + glyph("next") + 'Мотор, аккумулятор и два колеса</li></ul><p class="note">Эта дорога откроется в следующих обновлениях.</p></section>';
   // Before a run, and before every trip from home, he packs. On a safe way back nobody needs that.
-  const packs = () => place !== s.zone && (!s.zone || !!trip(s, s.zone, place).road);
+  const packs = () => place !== s.zone && (!s.zone || !!g.journey(place).road);
   // Packing: the backpack beside what he holds in his hands and wears. Only that goes with him through the fog.
   function packing() {
-    const { road } = trip(s, s.zone, place), h = g.hands(), it = ITEMS[h.gun], what = it?.ammo === "arrow" ? "стрел" : "патронов";
+    const { road } = g.journey(place), h = g.hands(), it = ITEMS[h.gun], what = it?.ammo === "arrow" ? "стрел" : "патронов";
     const slot = (k, icon) => cell("gear", k, s.gear[k], false, '<span class="ghost">' + glyph(icon) + "</span>"), warn = (t) => '<em class="warn">' + t + "</em>";
     const gun = it ? "<b>" + it.name + "</b>" + h.rounds + " из " + h.mag + " " + what + (h.more && h.rounds < h.mag ? warn("в рюкзаке ещё " + h.more) : "") : "<b>Без оружия</b>" + (h.spare ? warn(ITEMS[h.spare].name.toLowerCase() + " в рюкзаке") : "только уклоняться");
     const hearts = h.balm ? heartsOf(ITEMS[h.balm.k].hp) : 0, cure = h.balm ? "<b>" + ITEMS[h.balm.k].name + "</b>" + (hearts === 1 ? "вернёт сердце" : hearts === 2 ? "вернёт 2 сердца" : "вернёт все сердца") : "<b>Без аптечки</b>" + (s.bag.some((o) => o && ITEMS[o.k].quick) ? warn("лежит в рюкзаке") : "лечиться нечем");
@@ -163,10 +164,10 @@ export function createPanel(g) {
       "<footer>" + btn("tomap", "Карта") + (h.more && h.rounds < h.mag ? btn("load", "Зарядить", "teal") : "") + btn("depart", road ? "Бежать" : "В путь", "gold wide") + "</footer></section>";
   }
   function district() {
-    const z = ZONES[place], t = place < 0 ? {} : trip(s, s.zone, place), run = !!t.road, road = run || t.free;
+    const z = ZONES[place], t = place < 0 ? {} : g.journey(place), run = !!t.road, road = run || t.free;
     return '<section class="atlas"><svg viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true"><rect width="160" height="90" fill="#26352f"/><path d="M0 60Q20 50 24 72T60 82L56 90H0Z" fill="#1d3942"/><path d="M0 63Q18 54 22 75T58 86" fill="none" stroke="#6d9aa055" stroke-width=".7"/><g fill="none" stroke="#c9d8b51c" stroke-width=".5">' +
       [9, 14, 19, 25].map((r) => '<ellipse cx="74" cy="28" rx="' + r * 1.5 + '" ry="' + r + '"/><ellipse cx="108" cy="58" rx="' + r * 1.3 + '" ry="' + r * 0.8 + '"/>').join("") + '</g><g fill="#3d5a43">' +
-      Array.from({ length: 70 }, (_, i) => { const x = 46 + ((i * 37) % 60) + (i % 3), y = 10 + ((i * 23) % 34); return '<path d="M' + x + " " + y + 'l1.700 4h-3.400Z"/>'; }).join("") + '</g><g fill="none" stroke-width="1.300" stroke="#d8b45a55"><path d="M13 27l13 4M12 30l13 4M11 33l13 4M10 36l13 4"/><path d="M14 11l10 3M13 14l10 3M12 17l10 3" stroke="#8fb35a55"/></g><path d="M118 65h9v6h-9ZM131 63h8v7h-8ZM144 67h8v6h-8ZM117 76h8v7h-8ZM143 78h10v6h-10Z" fill="#9a90825c"/><path d="M85 71h4v4h4v4h-4v4h-4v-4h-4v-4h4Z" fill="#d0686866"/><path d="M73 30Q96 20 131 24M43 59Q76 72 105 57T131 24M43 59Q54 77 74 79T134 76M105 57Q126 60 134 76" fill="none" stroke="#d3b37a88" stroke-width=".8" stroke-dasharray="2.500 1.500"/><path d="M118 14h26v20h-26Z" fill="#5d666a55"/>' + roads() + "</svg>" +
+      Array.from({ length: 70 }, (_, i) => { const x = 46 + ((i * 37) % 60) + (i % 3), y = 10 + ((i * 23) % 34); return '<path d="M' + x + " " + y + 'l1.700 4h-3.400Z"/>'; }).join("") + '</g><g fill="none" stroke-width="1.300" stroke="#d8b45a55"><path d="M13 27l13 4M12 30l13 4M11 33l13 4M10 36l13 4"/><path d="M14 11l10 3M13 14l10 3M12 17l10 3" stroke="#8fb35a55"/></g><path d="M118 65h9v6h-9ZM131 63h8v7h-8ZM144 67h8v6h-8ZM117 76h8v7h-8ZM143 78h10v6h-10Z" fill="#9a90825c"/><path d="M85 71h4v4h4v4h-4v4h-4v-4h-4v-4h4Z" fill="#d0686866"/><path d="M118 14h26v20h-26Z" fill="#5d666a55"/>' + roads() + "</svg>" +
       ZONES.map((v, i) => '<button data-op="place:' + i + '" style="left:' + v.at[0] + "%;top:" + v.at[1] + '%" class="pin risk' + i + (i === place ? " on" : "") + '"><i></i><span>' + v.name + "</span>" + (i === s.zone ? "<small>Вы здесь</small>" : "") + "</button>").join("") + '<button data-op="far" class="pin shut' + (place < 0 ? " on" : "") + '" style="left:16%;top:8%"><i>' + glyph("lock") + "</i><span>" + ROADS.air.name + "</span></button></section>" +
       (place < 0 ? beyond() : '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + ".</p>" + way(t) + (run ? "" : '<div class="legend">' + z.marks.map((k) => "<span>" + mark(k) + MARKS[k][0] + "</span>").join("") + "</div>") +
       (road ? "" : '<p class="note">' + (place > 3 ? "Враги возвращаются к каждой вылазке, полки наполняются через полчаса игры." : "Когда вы возвращаетесь, ресурсы и враги появляются снова. Дом и ящики не меняются.") + "</p>") +

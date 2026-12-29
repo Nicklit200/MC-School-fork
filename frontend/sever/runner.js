@@ -126,7 +126,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
     else if (e.t === "lost") {
       over = true;
       play("death");
-      card("<h1>Вас повалили</h1><p>До цели оставалось " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + ". Зомби этого забега остались в поле" + (run.shots ? ", потраченные " + (gun === "crossbow" ? "стрелы" : "патроны") + " не вернутся" : "") + ".</p>" + '<footer><button data-run="again" class="gold">Ещё раз</button><button data-run="quit">Вернуться</button></footer>');
+      card("<h1>Вас повалили</h1><p>До цели оставалось " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + ". Зомби этого забега остались в тумане" + (run.shots ? ", потраченные " + (gun === "crossbow" ? "стрелы" : "патроны") + " не вернутся" : "") + ".</p>" + '<footer><button data-run="again" class="gold">Ещё раз</button><button data-run="quit">Вернуться</button></footer>');
     } else if (e.t === "done") finish();
   }
   let result = null;
@@ -139,7 +139,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
   function report() {
     const rest = result.left.reduce((a, b) => a + b, 0);
     play(result.freed ? "chapter" : "task");
-    const text = result.freed ? "Дорога свободна. " + names.link + " Теперь туда и обратно можно пройти без забега." : result.killed ? "Убито зомби: " + result.killed + ". В поле " + (rest === 1 ? "остался " : "осталось ") + rest + " из " + total(road) + "." : "В поле " + (rest === 1 ? "остался 1 зомби." : "осталось " + rest + " зомби.") + (names.advice ? " " + names.advice : "");
+    const text = result.freed ? "Дорога свободна. " + names.link + " Теперь туда и обратно можно пройти без забега." : result.killed ? "Убито зомби: " + result.killed + ". В тумане " + (rest === 1 ? "остался " : "осталось ") + rest + " из " + total(road) + "." : "В тумане " + (rest === 1 ? "остался 1 зомби." : "осталось " + rest + " зомби.") + (names.advice ? " " + names.advice : "");
     card("<h1>" + names.here + "</h1><p>" + text + '</p><ul class="fields">' + road.groups.map((g, i) => '<li class="' + (result.left[i] ? "" : "ok") + '">' + g.name + "<b>" + (result.left[i] || glyph("check")) + "</b></li>").join("") + '</ul><footer><button data-run="next" class="gold">Дальше</button></footer>');
   }
   function end(done, how) {

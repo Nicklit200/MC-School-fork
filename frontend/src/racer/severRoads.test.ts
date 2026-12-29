@@ -207,19 +207,27 @@ describe('Sever road to the farm', () => {
     }
   })
 
-  it('leads to the first place only over the field, until the field is free', () => {
-    const s = {}, bor = ROADS.bor
-    expect(trip(s, 0, 1)).toMatchObject({ road: bor, back: false, stop: 1 })
-    expect(trip(s, 1, 0)).toMatchObject({ road: bor, back: true, stop: 0 })
-    // From the forest to another place he runs home first and walks on from there.
-    expect(trip(s, 1, 2)).toMatchObject({ road: bor, back: true, stop: 2 })
+  it('leads everywhere only through the fog, until a road is free', () => {
+    const s = {}, { bor, quarry, depot, hospital, town } = ROADS as any
+    const clear = (...list: any[]) => Object.assign(s, { roads: { ...(s as any).roads, ...Object.fromEntries(list.map((r) => [r.id, { dead: r.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) }])) } })
+    for (const [to, road] of [[1, bor], [2, quarry], [4, farm], [6, hospital]] as const) {
+      expect(trip(s, 0, to)).toMatchObject({ road, back: false, stop: to })
+      expect(trip(s, to, 0)).toMatchObject({ road, back: true, stop: 0 })
+    }
     // Two dangerous roads: he comes out in between.
+    expect(trip(s, 0, 3)).toMatchObject({ road: bor, back: false, stop: 1 })
+    expect(trip(s, 1, 3)).toMatchObject({ road: depot, back: false, stop: 3 })
+    expect(trip(s, 0, 5)).toMatchObject({ road: hospital, back: false, stop: 6 })
+    expect(trip(s, 6, 5)).toMatchObject({ road: town, back: false, stop: 5 })
     expect(trip(s, 4, 1)).toMatchObject({ road: farm, back: true, stop: 0 })
-    expect(trip(s, 0, 2).road).toBeNull()
-    Object.assign(s, { roads: { bor: { dead: bor.groups.flatMap((g: any) => [1, 2, 3].map((i) => g.id + i)) } } })
+    // Behind a free road the next one begins at once, and he comes out where he wanted to go.
+    clear(bor)
     expect(trip(s, 0, 1)).toEqual({ road: null, back: false, stop: 1, free: 1 })
+    expect(trip(s, 0, 3)).toMatchObject({ road: depot, back: false, stop: 3 })
+    expect(trip(s, 3, 0)).toMatchObject({ road: depot, back: true, stop: 0 })
     expect(trip(s, 1, 4)).toMatchObject({ road: farm, back: false, stop: 4 })
-    expect(trip(s, 1, 1).road).toBeNull()
+    clear(quarry, depot, farm, hospital, town)
+    for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) expect(trip(s, a, b).road).toBeNull()
   })
 
   it('survives a damaged save and does not know a road beyond the motorcycle', () => {
