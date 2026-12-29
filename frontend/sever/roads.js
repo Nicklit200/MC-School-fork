@@ -1,0 +1,132 @@
+// Roads that have to be run on foot, seen through the eyes of the hero: numbers, progress and rules.
+// The picture lives in fog.js, everything here works without a screen.
+
+// How a run on foot feels. Metres and seconds.
+export const RUN = {
+  speed: 5, side: 3.6, strafe: 4, ease: 0.1,
+  appear: 15, clear: 12, grab: 6, touch: 0.8, walk: 1.3, room: 1.6,
+  hearts: 3, mercy: 1, range: 12, rate: 0.35, refill: 6, step: 1 / 60,
+};
+// `at` counts from the near end. from: middle walks to the middle of the road, right and left cut the
+// hero off from that side, hunt comes for him from either side. A road back is the same road.
+export const ROADS = {
+  farm: {
+    id: "farm", from: 0, to: 4, by: "foot", length: 150,
+    groups: [
+      { id: "fence", name: "Изгородь", at: 35, n: 3, from: "middle" },
+      { id: "hay", name: "Сено", at: 65, n: 3, from: "right" },
+      { id: "tree", name: "Дерево", at: 95, n: 3, from: "left" },
+      { id: "cart", name: "Телега", at: 125, n: 3, from: "hunt" },
+    ],
+  },
+  // The next one. Nobody walks that far.
+  air: { id: "air", from: 4, to: null, by: "bike", length: 900, groups: [], name: "Старый аэродром", needs: ["Мотоцикл", "Его соберёт механик, когда вы его найдёте"] },
+};
+export const foesOf = (g) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1));
+export const roadTo = (a, b) => Object.values(ROADS).find((r) => r.by === "foot" && (r.to === b || r.to === a)) || null;
+
+// What the player has done on a road. Unknown or damaged entries are dropped, new groups join by themselves.
+export function progressOf(s, road) {
+  const all = (s.roads ??= {}), p = (all[road.id] ??= {}), known = new Set(road.groups.flatMap(foesOf));
+  p.v = 1;
+  p.dead = [...new Set((p.dead || []).filter((id) => known.has(id)))];
+  p.queue ??= {};
+  for (const g of road.groups) {
+    const ids = foesOf(g), old = (p.queue[g.id] || []).filter((id) => ids.includes(id));
+    p.queue[g.id] = [...new Set([...old, ...ids])].filter((id) => !p.dead.includes(id));
+  }
+  return p;
+}
+export const left = (s, road) => { const p = progressOf(s, road); return road.groups.map((g) => p.queue[g.id].length); };
+export const total = (road) => road.groups.reduce((a, g) => a + g.n, 0);
+export const isClear = (s, road) => left(s, road).every((n) => !n);
+
+// Numbers that look random and are the same for the same run.
+const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+// A new attempt. One living zombie of every group comes out on the road, the first of its queue.
+export function startRun(s, road, back = false, seed = 1) {
+  const p = progressOf(s, road), rand = dice(seed), foes = [];
+  for (const g of back ? [...road.groups].reverse() : road.groups) {
+    const id = p.queue[g.id][0];
+    if (!id) continue;
+    // Right and left are seen by somebody who runs to the far end.
+    const flip = back ? -1 : 1, side = g.from === "right" ? flip : g.from === "left" ? -flip : rand() < 0.5 ? -1 : 1;
+    foes.push({ id, group: g.id, from: g.from, side, z: back ? road.length - g.at : g.at, x: side * (g.from === "middle" ? 1.7 : g.from === "hunt" ? 2.7 : 4.5), aim: g.from === "middle" ? 0 : null, state: "hidden", hit: false });
+  }
+  return { id: "run" + seed, road: road.id, back, m: 0, x: 0, vx: 0, hp: RUN.hearts, mercy: 0, t: 0, wait: 0, shots: 0, foes, killed: [], state: "run" };
+}
+
+// Is there always a gap wide enough that he can still reach? Tells whether a meeting is fair.
+export function fair(x, foes, time) {
+  const free = [[-RUN.side, RUN.side]];
+  for (const f of foes) for (let i = free.length; i--;) { const [a, b] = free[i], l = f.x - RUN.touch, r = f.x + RUN.touch; if (r <= a || l >= b) continue; free.splice(i, 1, ...[[a, Math.min(b, l)], [Math.max(a, r), b]].filter(([p, q]) => q > p)); }
+  const reach = Math.max(0, time - RUN.ease) * RUN.strafe;
+  // The hero is a point here, his width is part of `touch`: a corridor of `room` leaves this much for the point.
+  return free.some(([a, b]) => b - a >= Math.min(RUN.room, 2 * RUN.side) - RUN.touch && (x >= a && x <= b ? 0 : Math.min(Math.abs(a - x), Math.abs(b - x))) <= reach);
+}
+
+const say = (run, list, t, f) => list.push({ t, id: f?.id, side: f ? Math.sign(f.x - run.x) || 1 : 0 });
+// One step of the clock. input: dir -1, 0 or 1, and shoot with the id of a zombie. Returns what happened.
+export function stepRun(run, { dir = 0, shoot = null, armed = 0 } = {}, dt = RUN.step) {
+  const out = [];
+  if (run.state !== "run") return out;
+  run.t += dt;
+  run.wait -= dt;
+  run.mercy -= dt;
+  // One accepted shot is one round and one zombie.
+  if (shoot && armed > 0 && run.wait <= 1e-9) {
+    const f = run.foes.find((o) => o.id === shoot);
+    if (f && canShoot(run, f)) { f.state = "down"; run.wait = RUN.rate; run.shots++; run.killed.push(f.id); say(run, out, "shot", f); }
+  }
+  // Sideways: a short push, then steady. The edge of the road stops him.
+  const want = dir * RUN.strafe, most = (RUN.strafe / RUN.ease) * dt, x0 = run.x, m0 = run.m;
+  run.vx += Math.max(-most, Math.min(most, want - run.vx));
+  run.x += run.vx * dt;
+  if (Math.abs(run.x) > RUN.side) { run.x = Math.sign(run.x) * RUN.side; run.vx = 0; }
+  run.m += RUN.speed * dt;
+  for (const f of run.foes) {
+    if (f.state === "down" || f.state === "past") continue;
+    const away = f.z - run.m, fx = f.x;
+    if (away < -RUN.touch) { f.state = "past"; say(run, out, "past", f); continue; }
+    if (f.state === "hidden" && away <= RUN.appear) { f.state = "seen"; say(run, out, "seen", f); }
+    if (f.state === "hidden") continue;
+    if (f.state === "seen") {
+      if (f.from !== "middle") f.aim = run.x;
+      if (away <= RUN.grab) { f.state = "grab"; f.aim ??= run.x; say(run, out, "grab", f); }
+    }
+    f.x += Math.max(-RUN.walk * dt, Math.min(RUN.walk * dt, f.aim - f.x));
+    // The whole stretch of this step counts, so nobody runs through a zombie between two pictures.
+    if (!f.hit && gap(x0 - fx, f.z - m0, run.x - f.x, f.z - run.m) <= RUN.touch) {
+      f.hit = true;
+      if (run.mercy > 0) continue;
+      run.hp--;
+      run.mercy = RUN.mercy;
+      say(run, out, "hurt", f);
+    }
+  }
+  if (run.hp <= 0) { run.state = "lost"; say(run, out, "lost"); }
+  else if (run.m >= ROADS[run.road].length) { run.m = ROADS[run.road].length; run.state = "done"; say(run, out, "done"); }
+  return out;
+}
+// The shortest way of the origin to the straight line between two points.
+function gap(ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, -(ax * dx + az * dz) / l)) : 0;
+  return Math.hypot(ax + dx * t, az + dz * t);
+}
+export const canShoot = (run, f) => (f.state === "seen" || f.state === "grab") && f.z - run.m > 0 && f.z - run.m <= RUN.range;
+
+// The end of an attempt. Only a run to the far end counts, and it counts once.
+export function finishRun(s, run) {
+  const road = ROADS[run.road], p = progressOf(s, road);
+  if (p.last?.id === run.id) return p.last;
+  if (run.state !== "done") return null;
+  const before = isClear(s, road);
+  p.dead = [...new Set([...p.dead, ...run.killed])];
+  // Whoever was left standing goes to the end of the queue, somebody else comes next time.
+  for (const f of run.foes) { const q = p.queue[f.group]; if (q[0] === f.id) q.push(q.shift()); }
+  progressOf(s, road);
+  p.been = true;
+  p.last = { id: run.id, killed: run.killed.length, left: left(s, road), freed: !before && isClear(s, road) };
+  return p.last;
+}
