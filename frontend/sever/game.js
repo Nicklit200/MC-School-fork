@@ -502,7 +502,8 @@ function arrive(i) {
   $("fade").className = "";
   paused = false;
   // The card of what he brought says that he is home.
-  if (!got?.moved.length && !got?.lack) banner(ZONES[i].risk, ZONES[i].name);
+  if (got?.moved.length || got?.lack) $("banner").className = "";
+  else banner(ZONES[i].risk, ZONES[i].name);
   event("zone:" + i);
   if (arrived) { const k = arrived; arrived = null; setTimeout(() => meet(k), 1300); }
   // The pistol broke in the fog.

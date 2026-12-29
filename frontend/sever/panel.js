@@ -74,8 +74,9 @@ export function createPanel(g) {
   // wardrobe keeps the clothes: whoever looks for them finds them here as well.
   const lies = (kind) => kind === "all" || s.chest.some((o) => o && kindOf(o.k) === kind) || (kind === "wear" && s.closet.some(Boolean));
   const only = (where, list, kind) => '<div class="cells">' + list.map((o, i) => (o && (!kind || kindOf(o.k) === kind) ? cell(where, i, o) : "")).join("") + "</div>";
-  // One thing in three lines: its name and numbers, a word about it, what it is needed for.
-  const brief = (o) => { const it = ITEMS[o.k], what = facts(o.k, o), to = what ? [] : uses(o.k); return "<b>" + it.name + "</b> " + what + "<br>" + it.note + (to.length ? "<br><b>Для чего:</b> " + to.slice(0, 3).join(", ") + (to.length > 3 ? " и другое" : "") + "." : ""); };
+  // One thing in three lines: its name and numbers, a word about it unless that only tells the numbers again, what it is
+  // needed for.
+  const brief = (o) => { const it = ITEMS[o.k], what = facts(o.k, o), to = it.dmg || it.def ? [] : uses(o.k); return "<b>" + it.name + "</b> " + what + (it.hp > 0 && /\d/.test(it.note) ? "" : "<br>" + it.note) + (to.length ? "<br><b>Для чего:</b> " + to.slice(0, 3).join(", ") + (to.length > 3 ? " и другое" : "") + "." : ""); };
   function stock() {
     const { all, n, free, mark } = load(), mine = sel?.[0] === "bag", o = at(sel), it = o && ITEMS[o.k], kinds = Object.entries(KINDS).filter(([k]) => lies(k));
     if (!lies(sift)) sift = "all";
@@ -97,11 +98,13 @@ export function createPanel(g) {
   // What it takes: how much of it there is, and how much is needed for so many.
   // What is missing comes first, so that he sees at once why the button does nothing.
   const mats = (cost, x = 1, where = source) => '<div class="mats"><div class="head"><span>' + (s.zone ? "Материалы из рюкзака" : "Материалы со склада") + "</span><b>есть / нужно</b></div>" + Object.entries(cost).map(([k, one]) => [k, one * x]).sort(([a, n], [b, m]) => (count(s, a) >= n) - (count(s, b) >= m)).map(([k, n]) => { const own = count(s, k), low = own < n; return '<div class="' + (low ? "short" : "") + '">' + art(k) + "<span>" + ITEMS[k].name + (low && where(k) ? "<small>" + where(k) + "</small>" : "") + "</span><b>" + own + " / " + n + "</b></div>"; }).join("") + "</div>";
+  // Three flames, one inside the other.
+  const FLAME = "M24 120C4 88 44 78 38 38C62 50 58 72 72 68C82 44 80 24 100 0C108 30 128 38 124 66C140 62 138 48 156 32C152 72 196 88 176 120Z", BLAZE = [["#d9481c", 1], ["#ff9030", 0.74], ["#ffd766", 0.46]].map(([color, k]) => '<g transform="translate(' + (100 - 100 * k) + " " + (120 - 120 * k) + ") scale(" + k + ')"><path d="' + FLAME + '" fill="' + color + '"/></g>').join("");
   // The campfire: the spit shows what he has chosen, the wood how much of it will burn. All of it is ready at once.
   function hearth() {
     const top = pit.most(s), n = Math.max(1, Math.min(times, top || 1)), logs = pit.logsFor(s, n), { roast, meat } = ITEMS, done = made?.k === "roast" ? made.n : 0, raw = Math.min(count(s, "meat"), n);
-    const line = (k, name, own, need) => '<div class="' + (own < need ? "short" : "") + '">' + art(k) + "<span>" + name + "</span><b>" + own + " / " + need + "</b></div>";
-    return '<section class="pit' + (top || done ? " lit" : "") + (done ? " done" : "") + '"><header>' + glyph("fire") + '<h2>Костёр</h2></header><div class="flames"><div class="spit">' + Array.from({ length: Math.min(5, done || raw) }, () => "<i>" + art("meat") + art("roast") + "</i>").join("") + '</div><div class="blaze">' + glyph("fire").repeat(5) + '</div><div class="wood">' + art("log").repeat(3) + "</div></div>" +
+    const line = (k, name, own, need) => '<div class="' + (own < need ? "short" : "") + '">' + art(k) + "<span>" + name + "</span><b>" + (need ? own + " / " + need : "хватает") + "</b></div>";
+    return '<section class="pit' + (top || done ? " lit" : "") + (done ? " done" : "") + '"><header>' + glyph("fire") + '<h2>Костёр</h2></header><div class="flames"><div class="spit">' + Array.from({ length: Math.min(5, done || raw) }, () => "<i>" + art("meat") + art("roast") + "</i>").join("") + '</div><svg class="blaze" viewBox="0 0 200 120" preserveAspectRatio="none" aria-hidden="true">' + BLAZE + '</svg><div class="wood">' + art("log").repeat(3) + "</div></div>" +
       '<ul class="worth"><li>' + art("roast") + "<span>Жареное мясо: <b>+" + roast.food + " еды, +" + roast.hp + " здоровья</b></span></li><li>" + art("meat") + "<span>От сырого плохо: <b>−" + -meat.hp + " здоровья</b></span></li></ul></section>" +
       '<section class="plan hearth"><h1>Жареное мясо</h1>' + (answer("roast") || have("roast") ? '<div class="got">' + answer("roast") + have("roast") + "</div>" : "") +
       '<div class="mats"><div class="head"><span>Со склада и из рюкзака</span><b>есть / нужно</b></div>' + line("meat", "Сырое мясо", count(s, "meat"), n) + line("log", logs ? "Любое бревно" : "Бревно ещё горит", pit.fuel(s), logs) + "</div>" + '<p class="note">' + pit.advice(s) + "</p>" + dial(top) +
@@ -237,14 +240,14 @@ export function createPanel(g) {
     const { road, stop } = g.journey(place), h = g.hands(), it = ITEMS[h.gun];
     // An empty place shows what it could be filled with: one tap on it takes that out of the backpack or from the shelves.
     const slot = (k, icon) => { const f = !s.gear[k] && fitting(k); return cell("gear", k, s.gear[k], false, f ? '<span class="ghost offer">' + art(f.o.k) + glyph("plus") + "</span>" : '<span class="ghost">' + glyph(icon) + "</span>"); };
-    const empty = (k, name, without) => { const f = fitting(k); return "<b>" + name + "</b>" + (f ? btn("reach:" + k, f.list === s.bag ? "взять из рюкзака" : "взять со склада") : without); }, more = READY.filter(offer);
+    const empty = (k, name, without) => { const f = fitting(k); return "<b>" + name + "</b>" + (f ? btn("reach:" + k, f.list === s.bag ? "взять из рюкзака" : "взять со склада") : without); }, more = READY.filter(offer), weary = road && h.hp < h.max * 0.5;
     const gun = it ? "<b>" + it.name + "</b>" + (h.few ? "<em>" + shots(h.shots) + "</em>" : shots(h.shots) + "<br>") + "точность " + h.sure + "%" : empty("gun", "Без оружия", "только уклоняться");
     const cure = h.balm ? "<b>" + ITEMS[h.balm.k].name + "</b>+" + cureOf(s, h.balm.k) + " здоровья" : empty("quick", "Без аптечки", "лечиться нечем");
     const knife = h.knife ? "<b>Нож</b>спасёт от захвата" : empty("knife", "Без ножа", "захват отнимет здоровье");
     return '<section class="hero packing"><header><h1>' + ZONES[road ? stop : place].name + "</h1><small>" + (road ? "Через туман, " + road.length + " м" : "Дорога свободна") + '</small></header><div class="life' + (h.hp < h.max * 0.5 ? " low" : "") + '"><span>Здоровье</span><i class="line"><i style="width:' + (100 * h.hp) / h.max + '%"></i></i><b>' + h.hp + " / " + h.max + '</b></div><h3>В руках</h3><div class="hands">' +
       [[slot("gun", "gun"), gun], [slot("knife", "knife"), knife], [slot("quick", "heart"), cure]].map(([c, t]) => "<div>" + c + "<p>" + t + "</p></div>").join("") + '</div><h3>На себе, защита ' + h.armor + '%' + (buffed(s) ? ". " + BUFFS[s.buff.k].name + ", ещё " + lasts(s) : "") + '</h3><div class="worn">' +
       [["weapon", "sword"], ["head", "hair"], ["body", "shield"], ["legs", "craft"], ["feet", "sneak"], ["back", "pack"]].map(([k, i]) => slot(k, i)).join("") + "</div>" +
-      '<p class="note' + (road && h.hp < h.max * 0.5 ? " bad" : "") + '">' + (road ? (h.hp < h.max * 0.5 ? "Здоровья мало, сначала подлечитесь." : "На бегу есть только то, что в руках.") : "Проверьте, всё ли нужное с вами.") + "</p>" + (more.length ? btn("ready", glyph("plus") + "Взять лучшее", "teal ready") : "") +
+      (more.length && !weary ? "" : '<p class="note' + (weary ? " bad" : "") + '">' + (road ? (weary ? "Здоровья мало, сначала подлечитесь." : "На бегу есть только то, что в руках.") : "Проверьте, всё ли нужное с вами.") + "</p>") + (more.length ? btn("ready", glyph("plus") + "Взять лучшее", "teal ready") : "") +
       "<footer>" + btn("tomap", "Карта") + btn("depart", road ? "Бежать" : "В путь", "gold wide") + "</footer></section>";
   }
   function district() {
@@ -305,7 +308,10 @@ export function createPanel(g) {
     const t = document.createElement("template");
     t.innerHTML = VIEWS[mode]();
     for (const q of [".plan", ".pit"]) { const old = root.querySelector(q), now = t.content.querySelector(q); if (old && now) old.replaceWith(now); }
+    settle();
   }
+  // A list of materials that is longer than its place shows that it goes on.
+  const settle = () => root.querySelectorAll(".mats").forEach((e) => e.classList.toggle("rolls", e.scrollHeight > e.clientHeight + 3));
   function render() {
     const scroll = root.querySelector(".list,.bin")?.scrollTop;
     const lockedOpen = mode === "look" || mode === "dialog";
@@ -314,6 +320,7 @@ export function createPanel(g) {
     const list = root.querySelector(".list,.bin"), mats = root.querySelector(".plan .mats");
     if (list && scroll) list.scrollTop = scroll;
     if (mats) (mats.onscroll = () => mats.classList.toggle("below", mats.scrollHeight - mats.clientHeight - mats.scrollTop > 6))();
+    settle();
     const figure = root.querySelector(".figure");
     if (figure) g.figure(figure, mode === "look" ? look : null);
   }
@@ -596,10 +603,10 @@ export function createPanel(g) {
   function brought(moved, first, lack) {
     card?.remove();
     const mine = (card = document.createElement("div")), side = (id, k) => document.getElementById(id)?.getBoundingClientRect()[k] || 0, em = parseFloat(getComputedStyle(document.body).fontSize) || 14;
-    const from = side("quest", "right") + 8, room = side("map", "left") - 8 - from, row = Math.max(5, Math.min(8, Math.floor((room - 2 * em) / (3.7 * em)))), fits = row * (first || lack ? 1 : 2);
+    const from = Math.max(side("quest", "right"), side("me", "right")) + 8, room = side("map", "left") - 8 - from, row = Math.max(5, Math.min(8, Math.floor((room - 2 * em) / (3.7 * em)))), fits = row * (first || lack ? 1 : 2);
     const list = [...moved].sort(([a], [b]) => (ITEMS[a].max || 1) - (ITEMS[b].max || 1)), shown = list.length > fits ? list.slice(0, fits - 1) : list;
     mine.className = "brought";
-    if (room > 0) mine.style.left = from + room / 2 + "px";
+    if (room > 0) Object.assign(mine.style, { left: from + room / 2 + "px", maxWidth: room + "px" });
     mine.innerHTML = "<h3>" + (first ? "Теперь это ваш склад" : moved.length ? "Принесли на склад" : "Склад полон") + '</h3><div style="--row:' + Math.min(row, list.length) + '">' + shown.map(([k, n], i) => '<i style="--i:' + i + '">' + art(k) + "<b>+" + n + "</b></i>").join("") + (shown.length < list.length ? '<i class="rest" style="--i:' + shown.length + '">ещё<b>' + (list.length - shown.length) + "</b></i>" : "") + "</div>" +
       (lack ? "<p>" + (moved.length ? "Склад полон, часть вещей осталась" : "Всё осталось") + " в рюкзаке. Поставьте ещё полку.</p>" : first ? "<p>Всё, что вы приносите домой, само ложится на полки.</p>" : "");
     document.body.append(mine);

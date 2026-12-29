@@ -151,7 +151,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .window .note { color: var(--dim); min-height: 2.7em; }
 .window footer { display: flex; gap: calc(var(--u) * 0.6); margin-top: calc(var(--u) * 0.9); flex: none; }
 .window footer button, .stack button, .sex button, .sign button, .gold { text-transform: uppercase; border: 1px solid #ffffff30; background: #0d161475; padding: 0 1em; height: max(calc(var(--u) * 3.7), 34px); }
-.window footer button:hover:not(:disabled), .stack button:hover { background: #24453faa; }
+/* Only for a mouse: on a phone the last touched button would keep that colour. */
+@media (hover: hover) { .window footer button:hover:not(:disabled, .gold), .stack button:hover:not(.gold) { background: #24453faa; } .window .gold:hover:not(:disabled) { background: #96731a; } }
 .window button:disabled { opacity: 0.38; cursor: default; }
 .window footer button:first-child { flex: 1.25; }
 .window footer button:nth-child(2):not(.square) { flex: 1; }
@@ -218,13 +219,16 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .packing .hands { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 1); }
 .packing .hands .cell { width: 100%; aspect-ratio: 1.35; border-bottom: 2px solid var(--teal); }
 .packing .hands .cell .art { width: 78%; height: 88%; }
-.packing .hands p { margin: 0.3em 0 0; min-height: 3.7em; line-height: 1.22; color: #c8d2cb; font-size: 0.92em; }
+.packing .hands p { position: relative; margin: 0.3em 0 0; min-height: 3.7em; line-height: 1.22; color: #c8d2cb; font-size: 0.92em; }
 .packing .hands p b { display: block; font-weight: 500; color: var(--ink); }
 .packing .hands p em { display: block; font-style: normal; color: #ffb45a; }
+.packing .hands p button::after { content: ""; position: absolute; inset: 0 0 -6px; }
 .packing .hands p button { justify-content: flex-start; padding: 0.1em 0 0.5em; line-height: 1.22; text-align: left; color: #ffb45a; text-decoration: underline; text-decoration-color: #ffb45a80; text-underline-offset: 0.2em; }
 .packing .worn { display: grid; grid-template-columns: repeat(6, 1fr); gap: calc(var(--u) * 0.6); }
 .packing .worn .cell { width: 100%; aspect-ratio: 1; }
 .packing .note { flex: 1; margin: 0; }
+.packing .note:has(+ .ready) { flex: none; }
+.packing .ready { margin-top: auto; }
 .packing footer { display: flex; gap: calc(var(--u) * 0.8); }
 .figure { flex: 1; min-width: 0; min-height: 0; position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 96%, #0008, transparent 32%); }
 .figure canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -650,31 +654,30 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .pit { flex: 1; max-width: calc(var(--u) * 46); }
 .pit .worth { margin: calc(var(--u) * 0.8) 0 0; }
 .flames { position: relative; flex: 1; min-height: 0; overflow: hidden; background: radial-gradient(ellipse at 50% 100%, #ff8a2a24, transparent 62%), #0c151366; border: 1px solid #ffffff0d; }
-.spit { position: absolute; left: 8%; right: 8%; top: 12%; height: 34%; display: flex; justify-content: center; align-items: center; gap: 1%; }
+.spit { position: absolute; z-index: 1; left: 6%; right: 6%; top: 12%; height: 32%; display: flex; justify-content: center; align-items: center; gap: 1%; }
 .spit::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 4px; border-radius: 2px; background: #b98a5c; }
 .spit i { position: relative; flex: 0 1 19%; height: 100%; }
 .spit .art { position: absolute; inset: 0; }
 .spit .art + .art { opacity: 0; }
-.blaze { position: absolute; left: 0; right: 0; bottom: 10%; height: 44%; display: flex; justify-content: center; align-items: flex-end; color: #ff8f2e; }
-.blaze svg { width: 13%; height: 60%; margin: 0 -1.5%; opacity: 0.25; transform: scaleY(0.4); transform-origin: 50% 100%; }
-.blaze svg:nth-child(2n) { color: #ffc04a; height: 78%; }
-.blaze svg:nth-child(3) { height: 100%; width: 16%; }
-.lit .blaze svg { opacity: 1; animation: lick 0.42s ease-in-out infinite alternate; }
-.lit .blaze svg:nth-child(2) { animation-duration: 0.33s; }
-.lit .blaze svg:nth-child(3) { animation-duration: 0.5s; }
-.lit .blaze svg:nth-child(4) { animation-duration: 0.37s; }
-.wood { position: absolute; left: 0; right: 0; bottom: 2%; height: 26%; display: flex; justify-content: center; }
-.wood .art { width: 15%; height: 100%; margin: 0 -1%; }
+.blaze { position: absolute; left: 22%; bottom: 13%; width: 56%; height: 56%; overflow: visible; }
+.blaze path { opacity: 0.3; transform: scaleY(0.3); transform-origin: 50% 100%; transform-box: fill-box; }
+.lit .blaze path { opacity: 1; animation: lick 0.46s ease-in-out infinite alternate; }
+.lit .blaze g:nth-child(2) path { animation-duration: 0.35s; }
+.lit .blaze g:nth-child(3) path { animation-duration: 0.55s; }
+.wood { position: absolute; left: 0; right: 0; bottom: 2%; height: 30%; display: flex; justify-content: center; }
+.wood .art { width: 20%; height: 100%; margin: 0 -1.500%; }
 .lit .spit { animation: turning 2.6s ease-in-out infinite; }
 .done .spit .art { opacity: 0; }
 .done .spit .art + .art { opacity: 1; animation: browned 0.5s ease-in; }
-.done .blaze svg { filter: brightness(1.25); }
+.done .blaze { filter: brightness(1.2); }
 @keyframes browned { from { opacity: 0; } }
 @keyframes turning { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.8); } }
-@keyframes lick { from { transform: scaleY(0.8); } to { transform: scaleY(1.15); } }
+@keyframes lick { from { transform: scale(1, 0.82); } to { transform: scale(0.94, 1.1); } }
 .hearth .got { display: flex; flex-wrap: wrap; gap: 0.2em 1em; }
 .hearth .have { justify-content: flex-start; }
-@media (prefers-reduced-motion: reduce) { .lit .spit, .lit .blaze svg, .have .new, .done .spit .art + .art { animation: none; transform: none; } }
+.window .plan.hearth h1 { font-size: 1.7em; line-height: 1.2; }
+.window .hearth footer .teal { flex: 0.6; }
+@media (prefers-reduced-motion: reduce) { .lit .spit, .lit .blaze path, .have .new, .done .spit .art + .art { animation: none; transform: none; } }
 
 /* What an empty hand could take, and everything at once. */
 .offer { position: relative; display: grid; place-items: center; width: 100%; height: 100%; }
@@ -685,7 +688,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .window .note.bad { color: #ff9a80; }
 
 /* What he brought home: between the tasks and the map, it lies on no button and goes by itself. */
-.brought { position: fixed; left: 50%; top: max(8px, var(--st)); transform: translateX(-50%); z-index: 6; padding: 0.6em 0.9em 0.7em; background: #0d1614e8; border-top: 2px solid var(--teal); pointer-events: none; transition: opacity 0.6s; text-align: center; animation: come 0.35s ease-out; }
+.brought { position: fixed; left: 50%; width: max-content; max-width: 92vw; top: max(8px, var(--st)); transform: translateX(-50%); z-index: 6; padding: 0.6em 0.9em 0.7em; background: #0d1614e8; border-top: 2px solid var(--teal); pointer-events: none; transition: opacity 0.6s; text-align: center; animation: come 0.35s ease-out; }
 @keyframes come { from { opacity: 0; transform: translate(-50%, -14px); } }
 .brought.gone { opacity: 0; }
 .running .brought, .building .brought { display: none; }
@@ -704,18 +707,26 @@ h1, h2, p { margin: 0; font-weight: 500; }
 @media (max-height: 520px) {
   .window footer button, .window .stack button { height: 44px; }
   #close { min-width: 44px; }
+  .window footer .square { flex: none; width: 46px; }
   .mine .cell { aspect-ratio: 1.08; }
   .stock .cell { aspect-ratio: 1.06; }
   .stock .note { line-height: 1.3; height: 3.9em; }
   .fill { margin-bottom: 5px; }
   .card em { font-size: 1.08em; }
   /* The picture stands beside its name and numbers. */
-  .make .blue { display: grid; grid-template-columns: 30% 1fr; grid-auto-rows: min-content; align-content: center; gap: 0.1em 0.8em; flex: 1 1 calc(var(--u) * 12); min-height: calc(var(--u) * 9.6); padding: 0.3em 0.6em; text-align: left; }
-  .make .blue .art { grid-row: 1 / 4; width: 100%; max-width: none; height: 100%; min-height: 0; align-self: stretch; }
-  .make .blue h2 { white-space: normal; line-height: 1.12; align-self: end; }
+  .make .blue { position: relative; align-items: flex-start; flex: 1 1 calc(var(--u) * 12); min-height: calc(var(--u) * 10); padding: 0.3em 0.6em 0.3em 36%; text-align: left; gap: 0.15em; }
+  .make .blue .art { position: absolute; left: 3%; top: 6%; bottom: 6%; width: 30%; max-width: none; min-height: 0; }
+  .make .blue h2 { white-space: normal; line-height: 1.12; }
   .make .blue small { white-space: normal; min-height: 0; }
   .make .have { justify-content: flex-start; }
   .make { gap: calc(var(--u) * 0.8); }
   .dial button { height: 44px; }
+  .make .tale { display: none; }
+  .make .gain { margin: 0; padding: 0.35em 0.7em; line-height: 1.25; }
 }
-@media (max-height: 380px) { .mine .cell { aspect-ratio: 1.18; } }
+/* There is more below. */
+.mats.rolls { mask-image: linear-gradient(#000 calc(100% - 22px), #0003); -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), #0003); }
+@media (max-height: 380px) {
+  .mine .cell { aspect-ratio: 1.18; }
+  .mine footer button:not(.square) { flex: 1 1 0; min-width: 0; padding: 0; font-size: 0.88em; }
+}
