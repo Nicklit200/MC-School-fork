@@ -165,7 +165,7 @@ export function createRunner({ R, s, road, back = false, gun = null, sound = "sh
     dots.forEach((d, i) => d.classList.toggle("off", marks[i].m < run.m || !run.foes.some((f) => f.group === marks[i].g.id && f.state !== "down")));
     $(".ammo").hidden = !gun;
     if (gun) { set($(".ammo b"), "textContent", String(n)); $(".ammo").classList.toggle("empty", !n); }
-    $(".blade").hidden = !run.knife;
+    $(".blade").hidden = !run.knife || !!run.held;
     const tip = run.t < noteUntil ? note : run.t < tipUntil && !run.held ? (mouse ? "A и D или стрелки, чтобы уклониться" : "Держите палец слева или справа, чтобы уклониться") + (gun && n && !dry ? (mouse ? ". Щёлкните по зомби, чтобы выстрелить" : ". Коснитесь зомби, чтобы выстрелить") : "") : "";
     set($(".tip"), "textContent", tip);
     // Somebody close who is out of the picture and can still reach him.
