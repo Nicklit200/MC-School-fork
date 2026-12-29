@@ -1262,7 +1262,7 @@ function craft(k) {
   save();
 }
 
-// Building has a screen of its own, see builder.js. t: begins with this thing in his hand.
+// Building has a screen of its own, see builder.js. t: only to put this down, otherwise for everything.
 const hunted = (far) => foes.some((f) => f.alert && !f.sleep && !hidden(f) && !f.spec.timid && dist(f) < far);
 function place(t) {
   if (paused || away) return;
@@ -1348,7 +1348,10 @@ press("sneak", () => { setSneak(!sneaking); play("click"); });
 press("auto", () => { setAuto(!auto); play("click"); });
 press("quick", heal);
 press("fire", () => { firing = true; fire(); }, () => (firing = false));
-const openBuild = () => place(), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: "items", recipe: aim.k } : { tab: "items" }), journal: () => panel.open("journal"), skills: () => panel.open("skills") };
+// What the button with the wall opens: the base from above with everything that can be built, or the window with the list
+// first, from which the view opens only to put something down or to rearrange things.
+const LIST_FIRST = false;
+const openBuild = () => LIST_FIRST && !s.zone ? panel.open("craft", { tab: "build", recipe: aim.button === "build" ? aim.k : "wall" }) : place(), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: "items", recipe: aim.k } : { tab: "items" }), journal: () => panel.open("journal"), skills: () => panel.open("skills") };
 $("dock").innerHTML = [["skills", "Навыки"], ["journal", "Журнал"], ["craft", "Крафт"], ["pack", "Рюкзак"]].map(([k, t]) => '<button data-k="' + k + '" aria-label="' + t + '">' + glyph(k) + "</button>").join("");
 $("dock").onclick = (e) => OPEN[e.target.closest("[data-k]")?.dataset.k]?.();
 // With two task lists a tap picks the one to follow, otherwise it opens the journal.

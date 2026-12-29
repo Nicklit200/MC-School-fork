@@ -10,7 +10,7 @@ import { footprint } from "./world.js";
 import * as yard from "./yard.js";
 
 const YAW = 0.62, SIN = Math.sin(YAW), COS = Math.cos(YAW), Q = Math.PI / 2, GLIDE = 0.5, NEAR = 14;
-const GREEN = 0x5cf0a0, RED = 0xff5a48, TEAL = 0x6ff0d8;
+const GREEN = 0x5cf0a0, RED = 0xff5a48, TEAL = 0x6ff0d8, GOLD = 0xffc94f;
 // Walls first: they are what he needs most often.
 const ORDER = ["wall", "loop", "gate", "floor", "smallbox", "box", "wardrobe", "bench", "saw", "furnace", "gunbench", "siren", "radio", "bike"];
 // These are laid one after the other as long as there is material.
@@ -20,7 +20,8 @@ const low = (t) => t[0].toLowerCase() + t.slice(1), list = (cost) => Object.entr
 
 export function createBuilder(g) {
   const { s, R, cam, sun, scene } = g, el = R.domElement, root = document.getElementById("builder");
-  let on = false, k = 0, view = { x: 0, z: 0, d: 58 }, hand = null, picked = null, asked = null, wish = null, sure = false, last = null, scroll = 0, wide = false;
+  // single: he came from a window with one thing to put down, the game goes on as soon as that is done.
+  let on = false, k = 0, view = { x: 0, z: 0, d: 58 }, hand = null, picked = null, asked = null, wish = null, sure = false, last = null, scroll = 0, wide = false, single = false;
 
   // ---------- the camera ----------
   // From here almost the whole base fits on the screen, on a narrow one a little further away.
@@ -91,7 +92,7 @@ export function createBuilder(g) {
     sun.target.position.set(0, 0, 0);
     sun.position.set(dir[0] * 1.9, dir[1] * 1.9, dir[2] * 1.9);
     R.shadowMap.autoUpdate = false;
-    R.shadowMap.needsUpdate = stirred;
+    R.shadowMap.needsUpdate = stirred || !on;
     stirred = false;
   }
 
@@ -110,19 +111,20 @@ export function createBuilder(g) {
       gl_FragColor = vec4(mix(tint, vec3(1.), .55), (1. - min(min(q.x, q.y) / 1.3, 1.)) * (1. - smoothstep(3., 11., length(p - at))) * .5);
     }`, 2);
   // The room it takes with a frame around it, and an arrow where its front is.
-  const pad = flat(new T.PlaneGeometry(12, 12), { size: { value: new T.Vector3() }, tint: { value: new T.Color() }, px: { value: 0.05 }, front: { value: 1 } }, `uniform vec3 size, tint; uniform float px, front; varying vec2 p;
+  const outlined = () => flat(new T.PlaneGeometry(12, 12), { size: { value: new T.Vector3() }, tint: { value: new T.Color() }, px: { value: 0.05 }, front: { value: 1 } }, `uniform vec3 size, tint; uniform float px, front; varying vec2 p;
     void main() {
       float d = size.z > 0. ? length(p) - size.z : max(abs(p.x) - size.x, abs(p.y) - size.y), t = max(.05, px * 2.2), k = clamp(px * 11., .55, 1.1);
       vec2 q = vec2(abs(p.x), p.y - (size.z > 0. ? size.z : size.y) - t - px * 3.);
       float arrow = front * smoothstep(px, -px, max(-q.y, q.x * 1.1 + q.y - k)), edge = smoothstep(px, -px, abs(d - t * .5) - t * .5);
       gl_FragColor = vec4(mix(tint, vec3(1.), arrow), max(max(edge, arrow), smoothstep(px, -px, d) * .3));
     }`, 3);
-  pad.material.depthTest = false;
-  function mark(t, x, z, spin, tint) {
-    const { r = 0, hw = r, hd = r } = footprint(t), u = pad.material.uniforms;
-    pad.visible = true;
-    pad.position.set(x, 0.13, z);
-    pad.rotation.y = spin;
+  const pad = outlined(), doors = [0, 1, 2, 3].map(outlined);
+  for (const m of [pad, ...doors]) m.material.depthTest = false;
+  function mark(t, x, z, spin, tint, pane = pad) {
+    const { r = 0, hw = r, hd = r } = footprint(t), u = pane.material.uniforms;
+    pane.visible = true;
+    pane.position.set(x, 0.13, z);
+    pane.rotation.y = spin;
     u.size.value.set(hw, hd, r);
     u.tint.value.setHex(tint);
     u.px.value = pixel();
@@ -149,7 +151,7 @@ export function createBuilder(g) {
   }
   function hide() {
     for (const m of [...ghost.children]) { m.removeFromParent(); if (ghost.userData.own) dispose(m); }
-    net.visible = pad.visible = ghost.visible = false;
+    for (const m of [net, ghost, pad, ...doors]) m.visible = false;
   }
   // A bright line around what is chosen: the same shape once more, a little thicker and seen from inside.
   const rim = new T.MeshBasicMaterial({ color: TEAL, side: T.BackSide, fog: false, toneMapped: false }), thick = { value: 0.05 };
@@ -306,7 +308,7 @@ export function createBuilder(g) {
     wish = null;
     drop();
     settle(g.world.objects.find((v) => v.built === b));
-    if (!SERIES.includes(t) || missing(s, BUILDS[t].cost).length) return draw();
+    if (!SERIES.includes(t) || missing(s, BUILDS[t].cost).length) return single ? close() : draw();
     // The next one: another gap of the house, or further on in the direction he builds.
     const [dx, dz] = yard.quarter(rot) % 2 ? [0, 2] : [2, 0], way = before?.t === t && before.x - x === dx && before.z - z === dz ? -1 : 1;
     const next = [...(gap ? yard.gaps(g.world, s).sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z)).map((q) => ({ x: q.x, z: q.z, rot: q.along ? 0 : Q })) : []), { x: x + dx * way, z: z + dz * way, rot }, { x: x - dx * way, z: z - dz * way, rot }];
@@ -483,6 +485,9 @@ export function createBuilder(g) {
       net.position.set(hand.x, 0.12, hand.z);
       net.material.uniforms.at.value.set(hand.px, hand.pz);
       net.material.uniforms.tint.value.setHex(tint);
+      // With a wall in his hand he sees where the house is still open.
+      const open = FORT.includes(hand.t) ? yard.gaps(g.world, s, hand.o?.built).filter((q) => q.x !== hand.x || q.z !== hand.z) : [];
+      doors.forEach((m, i) => { m.visible = !!open[i]; if (open[i]) mark("wall", open[i].x, open[i].z, open[i].along ? 0 : Q, GOLD, m); });
     } else if (picked && !picked.hole && !picked.ruin) mark(picked.t, picked.x, picked.z, picked.g.rotation.y, TEAL);
     thick.value = pixel() * 2.2;
     turning = turning.filter((q) => {
@@ -496,7 +501,8 @@ export function createBuilder(g) {
 
   // ---------- the screen ----------
   const chips = (cost) => '<em class="price">' + Object.entries(cost).map(([i, n]) => { const have = count(s, i); return '<i class="' + (have < n ? "short" : "") + '">' + g.art(i) + (have < n ? have + "/" : "") + n + "</i>"; }).join("") + "</em>";
-  const tool = (op, pic, text, cls = "") => '<button data-b="' + op + '" class="' + cls + '">' + pic + "<span>" + text + "</span></button>";
+  const KEYS = { turn: "R", put: "Enter", back: "Esc", done: "B" };
+  const tool = (op, pic, text, cls = "") => '<button data-b="' + op + '" class="' + cls + '"' + (KEYS[op] ? ' title="' + KEYS[op] + '"' : "") + ">" + pic + "<span>" + text + "</span></button>";
   function card(t) {
     const { name, cost } = BUILDS[t], stands = yard.stands(s, t), lack = !stands && yard.lacks(s, t), short = missing(s, cost).length;
     return '<button data-b="take:' + t + '" class="card ' + (stands ? "done" : lack || short ? "shut" : "ready") + (t === wish ? " glow" : "") + (t === asked ? " on" : "") + '" aria-label="' + name + (stands ? ", уже построено" : ": " + list(cost)) + '">' + g.art(t) + "<span><b>" + name + "</b>" +
@@ -560,21 +566,26 @@ export function createBuilder(g) {
     last = null;
     hold(t, null, at);
   }
-  const back = () => { const o = hand?.o; drop(); play("drop"); choose(o || null); draw(); };
+  const back = () => { const o = hand?.o; drop(); if (single) return close(); play("drop"); choose(o || null); draw(); };
   const OPS = { done: () => close(), take: (t) => take(t), back, turn, put, move: () => { play("click"); hold(picked.t, picked); }, grade: () => improve(picked.built, upgrade), mend: () => improve(picked.built, repair), scrap, fix };
   root.addEventListener("click", (e) => {
     const [op, a] = e.target.closest("[data-b]")?.dataset.b.split(":") || [];
     if (op) OPS[op](a);
   });
+  // The browser makes no click while another finger is down: with one thumb he holds the thing, with the other he turns it.
+  root.addEventListener("pointerdown", (e) => { const b = !e.isPrimary && e.pointerType !== "mouse" && e.target.closest("[data-b]"); if (b) { e.preventDefault(); b.click(); } });
   // A mouse without a wheel to the side scrolls the strip with the usual one.
   root.addEventListener("wheel", (e) => { const box = e.target.closest(".strip"); if (box && !e.deltaX) box.scrollLeft += e.deltaY; }, { passive: true });
 
-  // t: begins with this thing in the hand, want: the card the story asks for.
+  // What the story asks for has a glow in the strip.
+  const asks = () => { const [, t] = current(s)?.tasks.find((v) => v.key.startsWith("build:") && progress(s, v) < v.n)?.key.split(":") || []; return t === "fort" ? "wall" : t; };
+  // t: begins with this thing in his hand, want: the card the mark leads to.
   function open({ t = null, want = null } = {}) {
     if (on) return;
     on = true;
     hand = picked = asked = last = null;
-    wish = want;
+    single = !!t;
+    wish = want || asks();
     scroll = 0;
     fingers.clear();
     keys.clear();
@@ -608,5 +619,5 @@ export function createBuilder(g) {
     g.still(false);
     g.changed();
   }
-  return { open, close, look, key, restore, get on() { return on; }, get view() { return view; }, get hand() { return hand; }, get picked() { return picked; }, take, turn, put, aim, choose, hit, onScreen, redraw: draw };
+  return { open, close, look, key, restore, get on() { return on; }, get view() { return view; }, get hand() { return hand; }, get picked() { return picked; }, take, turn, put, aim, choose, hit, onScreen, redraw: draw, get grab() { return grab; }, get k() { return k; } };
 }

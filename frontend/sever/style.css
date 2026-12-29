@@ -536,6 +536,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 
 /* The build mode: the base from above, a line on top and the strip or the tools below. */
 .building #hud > :not(#banner, #floats, #speech) { display: none !important; }
+.building canvas { cursor: grab; }
 .building #toast { bottom: auto; top: calc(var(--st) + 66px); }
 #builder { position: fixed; inset: var(--st) var(--sr) calc(var(--sb) * 0.6) var(--sl); z-index: 5; pointer-events: none; text-shadow: 0 1px 2px #000b; animation: rise 0.3s ease-out; }
 @keyframes rise { from { opacity: 0; } }
@@ -552,7 +553,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #builder .price i { display: flex; align-items: center; gap: 0.15em; font-style: normal; white-space: nowrap; }
 #builder .price .art { width: 1.7em; height: 1.7em; }
 #builder .price .short { color: #ff8b6e; }
-.strip { position: absolute; left: calc(var(--sl) * -1); right: calc(var(--sr) * -1); bottom: calc(var(--sb) * -0.6); display: flex; gap: 6px; padding: 12px calc(var(--side) + var(--sr)) calc(8px + var(--sb) * 0.6) calc(var(--side) + var(--sl)); overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; background: linear-gradient(transparent, #0a1512d8 24%); }
+.strip { position: absolute; left: calc(var(--sl) * -1); right: calc(var(--sr) * -1); bottom: calc(var(--sb) * -0.6); display: flex; gap: 6px; padding: 12px calc(var(--side) + var(--sr)) calc(8px + var(--sb) * 0.6) calc(var(--side) + var(--sl)); overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; background: linear-gradient(transparent, #0a1512d8 24%); }
 .strip::-webkit-scrollbar { display: none; }
 .strip, .strip * { touch-action: pan-x; }
 .strip .card { flex: none; flex-direction: row; justify-content: flex-start; gap: 0.5em; min-height: 62px; padding: 0.3em 0.8em 0.3em 0.4em; text-align: left; border-bottom: 2px solid transparent; }

@@ -336,9 +336,18 @@ export function createWorld(scene, s, arrive) {
   // Gates are open for the hero only, so there are two grids.
   const bake = (who) => {
     const grid = new Uint8Array(N * N);
-    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) grid[z * N + x] = blocked(pos(x), pos(z), 0.3, who) ? 1 : 0;
+    if (place) for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) grid[z * N + x] = blocked(pos(x), pos(z), 0.3, who) ? 1 : 0;
+    else for (const o of [...objects, ...walls]) if ((o.hw || o.r) && !(who === "hero" && o.t === "gate")) stamp(grid, o);
     return grid;
   };
+  // Marks the cells where nobody fits beside a thing. The same as asking blocked() for every cell, only much quicker.
+  function stamp(grid, { x, z, r, size = 1, hw, hd }, m = 0.3) {
+    const R = hw ? 0 : r * size, w = (hw || R) + m, d = (hw ? hd : R) + m;
+    for (let j = cell(z - d); j <= cell(z + d); j++) for (let i = cell(x - w); i <= cell(x + w); i++) {
+      const dx = Math.abs(pos(i) - x), dz = Math.abs(pos(j) - z);
+      if (R ? Math.hypot(dx, dz) < R + m : dx < w && dz < d) grid[j * N + i] = 1;
+    }
+  }
   // Numbers every connected area, so nobody searches for a way that is not there.
   function areas(who = "foe") {
     if (grids[who] && rooms[who]?.grid === grids[who]) return rooms[who];
@@ -457,12 +466,9 @@ export function createWorld(scene, s, arrive) {
       });
     },
     // How much of the yard would be cut off if this stood there: furniture must not seal a doorway.
-    lost({ x, z, r, hw = r, hd = r }, who) {
-      const { grid, sizes } = areas(who), g = grid.slice(), m = 0.3;
-      for (let j = cell(z - hd - m); j <= cell(z + hd + m); j++) for (let i = cell(x - hw - m); i <= cell(x + hw + m); i++) {
-        const dx = Math.abs(pos(i) - x), dz = Math.abs(pos(j) - z);
-        if (r ? Math.hypot(dx, dz) < r + m : dx < hw + m && dz < hd + m) g[j * N + i] = 1;
-      }
+    lost(spot, who) {
+      const { grid, sizes } = areas(who), g = grid.slice();
+      stamp(g, spot);
       return Math.max(...sizes) - Math.max(...number(g).sizes);
     },
     changed() { grids = {}; for (const r of Object.values(routes)) r.forget(); },
