@@ -124,6 +124,12 @@ describe('Sever yard', () => {
     expect([why('bench', 3, -8), why('box', 19.5, 0), why('floor', 6, -8)]).toEqual(['Здесь стена дома', 'Слишком близко к границе', 'В доме пол уже есть'])
     // The whole length counts, not only the middle: a bench has no room across a corner.
     expect([why('bench', 4, -10), why('bench', 4, -8.5, Q)]).toEqual(['Здесь стена дома', ''])
+    // So does the length of what stands there already.
+    inv.give(s, 'log', 6); inv.give(s, 'stone', 4)
+    yard.build(world, s, { t: 'bench', x: -6, z: 12, rot: Q })
+    expect([why('smallbox', -6, 13), why('smallbox', -5, 12), why('stove', -6, 10.5, Q)]).toEqual(['Мешает: верстак', '', ''])
+    expect(yard.move(world, s, find(world, 'bench'), { x: -6, z: 12, rot: 0 })).toBe(true)
+    expect([why('smallbox', -6, 13), why('smallbox', -5, 12)]).toEqual(['', 'Мешает: верстак'])
     // A floor goes under furniture and walls, but not under a tree. A carpet does not go into the fire.
     expect(why('floor', Math.round(tree.x), Math.round(tree.z))).toBe('Мешает: сосна')
     wall(world, rich(s), 'wall', -10, 14)
