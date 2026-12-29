@@ -444,7 +444,7 @@ const HOLE = `
       if (t > .55 && smoothstep(focus[i].w * .5, focus[i].w, length(off - ray * t)) < grain) discard;
     } }
   #endif`;
-const inject = (m, { defines = {}, map, rough, normal, light }) => {
+const inject = (m, { defines = {}, map, rough, normal, light, end }) => {
   Object.assign((m.defines ??= {}), defines);
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
@@ -453,6 +453,7 @@ const inject = (m, { defines = {}, map, rough, normal, light }) => {
     if (rough) f = f.replace("#include <roughnessmap_fragment>", rough);
     if (normal) f = f.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n" + normal);
     if (light) f = f.replace("#include <emissivemap_fragment>", light);
+    if (end) f = f.replace("#include <opaque_fragment>", end + "\n#include <opaque_fragment>");
     sh.fragmentShader = f;
   };
   const key = JSON.stringify([m.type, Object.keys(defines), map.length]);
@@ -465,6 +466,8 @@ const SOLID = {
   diffuseColor.rgb = vTint.rgb * vTint.rgb * texture(tilesMap, vec3(vArt, code)).rgb;`,
   rough: "float roughnessFactor = mix(rough[int(code)], .3, shine);",
   light: "totalEmissiveRadiance += diffuseColor.rgb * glow * 1.8 + shine * air * (.03 + .5 * pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.));",
+  // The dark of closed rooms is pure black, no sun and no shadow falls on it.
+  end: "if (vTint.r + vTint.g + vTint.b < .002) outgoingLight = vec3(0.);",
 };
 const solid = (o = {}, defines = {}) => inject(new T.MeshStandardMaterial({ roughness: 0.9, ...o }), { ...SOLID, defines });
 const PICTURE = `
