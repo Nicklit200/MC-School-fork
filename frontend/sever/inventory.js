@@ -151,13 +151,14 @@ export function equip(s, list, i) {
   list[i] = old || null;
   return true;
 }
-// Puts on the best of what hangs in the wardrobe or lies in the backpack. What he wore before takes its place there.
+// Puts on the best of what hangs in the wardrobe, lies in the backpack or, when both are full, on the shelves. What he wore
+// before takes its place there.
 export function dress(s) {
   const def = (o) => ITEMS[o?.k]?.def || 0;
   let n = 0;
   for (const slot of ["head", "body", "legs", "feet"]) {
     let from = null, best = -1;
-    for (const list of [s.closet, s.bag]) list.forEach((o, i) => { if (o && ITEMS[o.k].slot === slot && def(o) > def(from ? from[best] : s.gear[slot])) { from = list; best = i; } });
+    for (const list of [s.closet, s.bag, s.chest]) list.forEach((o, i) => { if (o && ITEMS[o.k].slot === slot && def(o) > def(from ? from[best] : s.gear[slot])) { from = list; best = i; } });
     if (from && equip(s, from, best)) n++;
   }
   return n;
@@ -246,10 +247,10 @@ export function advance(s) {
 }
 
 export function afterDeath(s) {
-  for (const list of [s.bag]) list.forEach((o, i) => {
+  s.bag.forEach((o, i) => {
     if (!o || o.k === "chip" || ITEMS[o.k].slot || ITEMS[o.k].keep) return;
     o.n = Math.floor(o.n / 2);
-    if (!o.n) list[i] = null;
+    if (!o.n) s.bag[i] = null;
   });
   s.hp = Math.round(maxHp(s) * 0.7);
   s.food = Math.max(s.food, 45);
@@ -387,7 +388,7 @@ function first(s) {
   for (const b of s.built) if (isFort(b)) { b.grade = 0; b.hp = GRADES[0].hp; }
 }
 
-// The first edition kept totals in inv. Its loot moves into the home box.
+// The first edition kept totals in inv. Its loot moves into the storehouse.
 export function migrate(old) {
   const s = fresh(), names = { tree: "log", stone: "stone", berry: "berry", scrap: "iron", cache: "chip", med: "med", axe: "axe", pick: "pick", spear: "spear", armor: "vest" };
   s.xp = old.xp || 0;
@@ -409,7 +410,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return rekindle(gather(yard(rearm(repace(retell({ ...base, story: 1, cleared: 0, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })), { put, slotCount, points }))));
+      return gather(rekindle(yard(rearm(repace(retell({ ...base, story: 1, cleared: 0, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })), { put, slotCount, points }))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {

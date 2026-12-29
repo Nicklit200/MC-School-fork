@@ -68,7 +68,7 @@ export const ITEMS = {
   crowbar: { name: "Лом", slot: "weapon", dmg: 27, rate: 0.66, reach: 1.75, wear: 60, note: "Отрывает доски с заколоченных дверей. Герой сам берёт его из рюкзака. Годится и для драки." },
   cutter: { name: "Дисковая пила", keep: true, carry: true, note: "Режет решётки и засовы. На каждую дверь уходит один отрезной диск. Очень громкая." },
   bat: { name: "Бита", slot: "weapon", dmg: 20, rate: 0.62, reach: 1.75, wear: 60, note: "Надёжная, пока не треснет." },
-  nailbat: { name: "Бита с гвоздями", slot: "weapon", dmg: 31, rate: 0.66, reach: 1.75, wear: 70, note: "Для неё нужна целая бита в рюкзаке. Надетую сначала снимите." },
+  nailbat: { name: "Бита с гвоздями", slot: "weapon", dmg: 31, rate: 0.66, reach: 1.75, wear: 70, note: "Для неё нужна целая бита, в рюкзаке или на складе. Надетую сначала снимите." },
   // Guns need no rounds. wear: how often a new one can fire, then it breaks. aim: how many shots of a hundred hit,
   // fade: how many of those are lost at the far end of its range. she: for the grammar.
   zipgun: { name: "Самопал", slot: "gun", dmg: 36, rate: 1.1, range: 8, aim: 60, wear: 8, sound: "pop", note: "Деревяшка, болт и изолента. Бьёт куда попало и быстро разваливается, зато собирается руками где угодно." },
@@ -203,11 +203,11 @@ export const BUILDS = {
   smallbox: { name: "Малая полка", cost: { log: 4 }, cells: 10, shelf: true, hand: true, note: "Ещё 10 мест на складе. Делается руками и ставится на базе." },
   box: { name: "Полка", cost: { plank: 5, nails: 2 }, cells: 15, shelf: true, note: "Ещё 15 мест на складе. По вещам на полке видно, сколько занято." },
   wardrobe: { name: "Большой стеллаж", cost: { mapleplank: 6, bolts: 4, nails: 4 }, cells: 30, shelf: true, note: "Ещё 30 мест на складе. Сюда поместится всё, что вы унесли из городка." },
-  saw: { name: "Столярный стол", cost: { log: 8, iron: 2, nails: 4 }, note: "Распиливает брёвна на доски. Какое дерево положите, такая доска и выйдет.", once: true, at: "bench" },
+  saw: { name: "Столярный стол", cost: { log: 8, iron: 2, nails: 4 }, note: "Распиливает брёвна на доски. Из какого дерева бревно, из такого и доска.", once: true, at: "bench" },
   furnace: { name: "Плавильная печь", cost: { stone: 12, iron: 3 }, note: "Плавит руду в слитки, варит сталь и отливает части оружия.", once: true, at: "bench" },
   gunbench: { name: "Оружейный верстак", cost: { ingot: 4, plank: 6, bolts: 4 }, note: "Здесь смешивают порох и собирают огнестрел из частей.", once: true, at: "bench" },
   siren: { name: "Сирена", cost: { ingot: 2, copperbar: 1, tape: 1 }, note: "Созывает Орду, когда вы готовы. За победу есть награда.", once: true, at: "bench" },
-  bike: { name: "Велосипед с багажником", cost: { wheel: 2, ingot: 4, bolts: 4, tape: 1 }, note: "Едет с вами на вылазку и ждёт у границы. 15 ячеек багажника возвращаются домой вместе с вами.", cells: 15, once: true, at: "bench" },
+  bike: { name: "Велосипед с багажником", cost: { wheel: 2, ingot: 4, bolts: 4, tape: 1 }, note: "Едет с вами на вылазку и ждёт у границы. В багажнике 15 ячеек, дома всё из него само ложится на склад.", cells: 15, once: true, at: "bench" },
   radio: { name: "Радиостанция", cost: { chip: 3, ingot: 4, bolts: 4, tape: 2 }, note: "Передайте координаты спасателям.", once: true, at: "bench" },
 };
 // What it takes to put a broken wall of the old house together again.
@@ -330,7 +330,7 @@ export const CHAPTERS = [
   ] },
   { title: "Тихая охота", story: "Олени пугливы. Подкрадывайтесь пригнувшись. Мясо потом жарят на костре у дома.", steps: [
     { say: "Пригнусь, чтобы не спугнуть.", tasks: [t("kill:deer", 2, "Добыть оленей", "deer")] },
-    { say: "Сырым есть нельзя, скрутит. Дома брошу мясо и бревно в костёр.", tasks: [t("roast", 2, "Пожарить мясо на костре", "fire"), t("craft:pack", 1, "Сшить рюкзак", "craft:pack")] },
+    { say: "Сырым есть нельзя, скрутит. Дома пожарю мясо на костре, дров хватит любых.", tasks: [t("roast", 2, "Пожарить мясо на костре", "fire"), t("craft:pack", 1, "Сшить рюкзак", "craft:pack")] },
   ] },
   { title: "Шорох в бору", story: "Ночью из бора доносились шаги. Много шагов.", steps: [
     { tasks: [t("craft:spear", 1, "Сделать копьё", "craft:spear")] },
@@ -344,7 +344,7 @@ export const CHAPTERS = [
   ] },
   { title: "Огонь и металл", story: "Руда сама по себе бесполезна. Её нужно расплавить.", steps: [
     { tasks: [t("build:furnace", 1, "Построить плавильную печь", "build:furnace"), t("build:saw", 1, "Построить столярный стол", "build:saw")] },
-    { say: "Руду в печь, брёвна на столярный стол.", tasks: [t("craft:ingot", 3, "Выплавить слитки железа", "craft:ingot"), t("craft:plank", 6, "Распилить сосну на доски", "craft:plank")] },
+    { say: "Руда уже на складе. Осталось подойти к печи и к столярному столу.", tasks: [t("craft:ingot", 3, "Выплавить слитки железа", "craft:ingot"), t("craft:plank", 6, "Распилить сосну на доски", "craft:plank")] },
     { tasks: [t("craft:machete", 1, "Выковать мачете", "craft:machete")] },
   ] },
   { title: "Хозяин депо", story: "Смотритель до сих пор охраняет склад. В красных ящиках лежат платы.", steps: [

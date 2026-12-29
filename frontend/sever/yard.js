@@ -1,8 +1,8 @@
 // Everything that stands at home: where a thing fits, how it is built, moved, turned, taken away and put together again.
 // Rules without a screen, so that tests can cover them.
 import { BUILDS, FOLK, FORT, GRADES, LEVELS, LOOSE, MEND, NODES } from "./data.js";
-import { built, fortHp, isFort, missing, note, staffed, take } from "./inventory.js";
-import { arrange, attempt, bring, cellsOf, isShelf, room as places, used } from "./stock.js";
+import { built, fortHp, isFort, missing, note, staffed } from "./inventory.js";
+import { arrange, attempt, bring, cellsOf, isShelf, pay, room as places, used } from "./stock.js";
 import { dispose } from "./models.js";
 import { doorstep, footprint } from "./world.js";
 
@@ -94,7 +94,6 @@ export function lacks(s, t) {
   if (staffed(s, BUILDS[t])) return "";
   return built(s, at) ? "Нужен " + low(BUILDS[at].name) + " " + lvl + " уровня" : "Сначала " + low(BUILDS[at].name);
 }
-const pay = (s, cost) => { for (const [k, n] of Object.entries(cost)) take(s, k, n); };
 const drop = (world, o) => { world.remove(o); o.g.removeFromParent(); dispose(o.g); };
 // Twigs, stones and grass make room at once. They would be gone after the next start anyway.
 const clear = (world, x, z) => { for (const v of [...world.objects]) if (v.node && !v.r && Math.hypot(v.x - x, v.z - z) < 1.5) drop(world, v); };
@@ -157,9 +156,17 @@ export function scrap(world, s, o) {
   s.built.splice(i, 1);
   if (!attempt(s, () => Object.entries(refund(b)).every(([k, n]) => !bring(s, k, n)))) { s.built.splice(i, 0, b); return "Некуда сложить материалы"; }
   arrange(s);
+  note(s, "scrap:" + b.t);
   drop(world, o);
   world.changed();
   return "";
+}
+// Whoever takes a wall down and puts it up again learns nothing new. Asked once for everything that is built.
+export function novel(s, t) {
+  const k = "scrap:" + t;
+  if (!(s.count[k] > 0)) return true;
+  s.count[k]--;
+  return false;
 }
 
 // What is left of a wall that was torn down stays where it fell.
