@@ -26,10 +26,12 @@ export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : 
 
 export function fresh() {
   return {
-    v: 2, story: 2, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    v: 2, story: 3, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
     gear: { weapon: null, gun: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
+    // The box where the path comes out of the fog for the first time: a pistol that somebody left behind.
+    gift: [{ ...make("pistol"), w: 86 }, make("ammo", 6), ...Array(STORE - 2).fill(null)],
     truck: [make("bat"), make("bandage", 3), make("water", 2), ...Array(STORE - 3).fill(null)],
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("tape", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
     built: [], taken: {}, dead: [], trips: 0, wave: 0, raid: null, hordes: 0, won: false,
@@ -363,15 +365,21 @@ function refit(s) {
 }
 // Saves from before the furnace: their step numbers point into the old story.
 function retell(s) {
-  if (s.story === 2) return s;
-  s.story = 2;
+  if (s.story === 3) return s;
+  if (s.story !== 2) first(s);
+  s.story = 3;
+  // The knife and the box behind the field came in between.
+  if (s.step >= 13) s.step += 2;
+  else if (s.step === 12) s.step = 13;
+  for (const task of STEPS[s.step]?.tasks || []) if (task.fresh && s.base[task.key] === undefined) s.base[task.key] = s.count[task.key] || 0;
+  return s;
+}
+function first(s) {
   s.raid = null;
   s.wave = 0;
   if (s.step >= 21) { s.step = 23; s.won = false; s.base = {}; }
   else if (s.step === 20) s.step = 22;
   for (const b of s.built) if (isFort(b)) { b.grade = 0; b.hp = GRADES[0].hp; }
-  for (const task of STEPS[s.step]?.tasks || []) if (task.fresh && s.base[task.key] === undefined) s.base[task.key] = s.count[task.key] || 0;
-  return s;
 }
 
 // The first edition kept totals in inv. Its loot moves into the home box.
@@ -405,6 +413,8 @@ export function restore(raw, oldRaw) {
   } catch { /* Same here. */ }
   return fresh();
 }
+// The player asked to begin again when the road through the field came into the story. Saves from before are put aside once.
+export const outdated = (raw) => { try { const s = JSON.parse(raw); return !!s && s.story !== 3; } catch { return false; } };
 // Of some things one is enough.
 export const hasOne = (s, k) => !!ITEMS[k]?.one && count({ ...s, zone: 0 }, k) > 0;
 export const canMake = (s, k) => !hasOne(s, k) && !missing(s, (RECIPES[k] || BUILDS[k]).cost).length;

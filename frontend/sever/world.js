@@ -22,7 +22,7 @@ export const MOODS = [
   { sun: 0xffe0bc, power: 3.7, dir: [-10, 10, 7], sky: 0xb8cce4, earth: 0x68645e, fill: 2.7, fog: 0x2e363c, near: 26, far: 46, grass: 0x9aa680, air: 0.8 },
   { sun: 0xffc8a8, power: 3.5, dir: [-10, 9.5, 8], sky: 0xa8c0e4, earth: 0x5c646c, fill: 3, fog: 0x1d2a34, near: 25, far: 45, grass: 0x84a08c, air: 0.6 },
 ];
-const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, saw: 0.7, bike: 0.35, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15 };
+const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, saw: 0.7, bike: 0.35, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
 const BOXES = { cell: [1.1, 1.1], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1] };
 
 export function lootFor(table) {
@@ -238,6 +238,9 @@ export function createWorld(scene, s, arrive) {
     spots.push([0, 18]);
     patches.push([0, 14, 3], [-8, -6, 3]);
     add("sign", 2.2, 17.4, -0.4);
+    // Where he comes out of the fog for the first time. Whoever found the pistol at the farm finds only the rounds.
+    if (s.count["once:gate"]) s.gift.forEach((o, i) => { if (o?.k === "pistol") s.gift[i] = null; });
+    add("gift", -2.1, 16.2, 0.45, { store: "gift", name: "Ящик у тропы" });
     for (const [x, z] of [[-9, -7], [10, 3], [2, -14], [-14, 9]]) node("crate", x, z, rand());
     add("ruin", -8, -9.6, 0); add("stump", 3, 8); add("stump", -4, 4);
     scatter("tree", 62, null, 4, 1.45);

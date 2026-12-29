@@ -256,13 +256,13 @@ export const FOES = {
 };
 
 export const ZONES = [
-  { name: "Старый дом", risk: "Дом", info: "Крыша над головой, колодец и костёр", at: [27, 66], marks: ["tree", "birch", "rock", "crate"] },
-  { name: "Сосновый бор", risk: "Легко", info: "Сосны, берёзы, дубы и олени", at: [46, 33], marks: ["tree", "birch", "oak", "deer", "wolf", "zombie", "crate", "rock"] },
-  { name: "Ржавый карьер", risk: "Средне", info: "Железо, медь, уголь, свинец, сера и громилы", at: [66, 63], marks: ["ore", "copper", "coal", "lead", "sulfur", "rock", "zombie", "wolf", "crate", "tree"] },
-  { name: "Грузовое депо", risk: "Опасно", info: "Платы для рации и Смотритель", at: [82, 27], marks: ["crate", "zombie", "friend", "tree"] },
-  { name: "Тихая ферма", risk: "Средне", info: "Кукуруза, яблоки, мёд, детали и погреб с припасами", at: [21, 24], marks: ["zombie", "wolf", "locked", "stairs", "tree", "birch", "oak", "rock"] },
-  { name: "Пустой городок", risk: "Смертельно", info: "Толпы сильных зомби. Без брони не выжить, а лом и пила открывают лучшие места", at: [84, 84], marks: ["zombie", "locked", "stairs", "crate", "tree", "birch"] },
-  { name: "Старая больница", risk: "Смертельно", info: "Лекарства, броня военных и тот, с кого всё началось", at: [46, 88], marks: ["zombie", "locked", "stairs", "crate", "tree", "rock"] },
+  { name: "Старый дом", to: "До дома", here: "Туман позади", risk: "Дом", info: "Крыша над головой, колодец и костёр", at: [27, 66], marks: ["tree", "birch", "rock", "crate"] },
+  { name: "Сосновый бор", to: "До бора", here: "Вы в Сосновом бору", risk: "Легко", info: "Сосны, берёзы, дубы и олени", at: [46, 33], marks: ["tree", "birch", "oak", "deer", "wolf", "zombie", "crate", "rock"] },
+  { name: "Ржавый карьер", to: "До карьера", here: "Вы в карьере", risk: "Средне", info: "Железо, медь, уголь, свинец, сера и громилы", at: [66, 63], marks: ["ore", "copper", "coal", "lead", "sulfur", "rock", "zombie", "wolf", "crate", "tree"] },
+  { name: "Грузовое депо", to: "До депо", here: "Вы в депо", risk: "Опасно", info: "Платы для рации и Смотритель", at: [82, 27], marks: ["crate", "zombie", "friend", "tree"] },
+  { name: "Тихая ферма", to: "До фермы", here: "Вы на ферме", risk: "Средне", info: "Кукуруза, яблоки, мёд, детали и погреб с припасами", at: [21, 24], marks: ["zombie", "wolf", "locked", "stairs", "tree", "birch", "oak", "rock"] },
+  { name: "Пустой городок", to: "До городка", here: "Вы в городке", risk: "Смертельно", info: "Толпы сильных зомби. Без брони не выжить, а лом и пила открывают лучшие места", at: [84, 84], marks: ["zombie", "locked", "stairs", "crate", "tree", "birch"] },
+  { name: "Старая больница", to: "До больницы", here: "Вы у больницы", risk: "Смертельно", info: "Лекарства, броня военных и тот, с кого всё началось", at: [46, 88], marks: ["zombie", "locked", "stairs", "crate", "tree", "rock"] },
 ];
 
 export const LOOT = {
@@ -291,9 +291,13 @@ export const CHAPTERS = [
     { say: "Острый. То, что надо.", tasks: [t("cut:tree", 2, "Срубить сосны", "tree")] },
     { tasks: [t("craft:pick", 1, "Сделать кирку", "craft:pick")] },
     { tasks: [t("cut:rock", 2, "Разбить валуны", "rock")] },
+    { say: "За двором поле, и в тумане кто-то бродит. Нож спасёт, если схватят.", tasks: [t("craft:knife", 1, "Сделать нож", "craft:knife")] },
+  ] },
+  { title: "Сквозь туман", story: "Сосновый бор за полем. Там дичь, но в тумане ходят заражённые, а стрелять не из чего. Остаётся бежать.", steps: [
+    { say: "До бора через поле. Бежать и не останавливаться.", tasks: [t("zone:1", 1, "Пробежать поле до Соснового бора", "zone:1")] },
+    { say: "Добежал. А это что за ящик?", tasks: [t("once:gate", 1, "Осмотреть ящик у тропы", "gift:1")] },
   ] },
   { title: "Тихая охота", story: "Олени пугливы. Подкрадывайтесь пригнувшись.", steps: [
-    { say: "Сосновый бор рядом. Там должна быть дичь.", tasks: [t("zone:1", 1, "Дойти до Соснового бора", "zone:1")] },
     { say: "Пригнусь, чтобы не спугнуть.", tasks: [t("kill:deer", 2, "Добыть оленей", "deer")] },
     { tasks: [t("roast", 2, "Пожарить мясо на костре", "fire"), t("craft:pack", 1, "Сшить рюкзак", "craft:pack")] },
   ] },

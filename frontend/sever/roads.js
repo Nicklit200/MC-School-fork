@@ -12,21 +12,53 @@ export const RUN = {
 // `at` counts from the near end. from: middle walks to the middle of the road, right and left cut the
 // hero off from that side, hunt comes for him from either side. A road back is the same road.
 export const ROADS = {
-  farm: {
-    id: "farm", from: 0, to: 4, by: "foot", length: 150,
+  // The first one of the game: over the field to the edge of the pines.
+  bor: {
+    id: "bor", from: 0, to: 1, by: "foot", length: 150, link: "Сосновый бор связан с домом.",
     groups: [
-      { id: "fence", name: "Изгородь", at: 35, n: 3, from: "middle" },
-      { id: "hay", name: "Сено", at: 65, n: 3, from: "right" },
-      { id: "tree", name: "Дерево", at: 95, n: 3, from: "left" },
-      { id: "cart", name: "Телега", at: 125, n: 3, from: "hunt" },
+      { id: "fence", name: "Изгородь", at: 35, n: 3, from: "middle", look: ["citizen", "walker", "farmer"] },
+      { id: "hay", name: "Сено", at: 65, n: 3, from: "right", look: ["farmer", "citizen", "walker"] },
+      { id: "logs", name: "Бурелом", at: 95, n: 3, from: "left", look: ["walker", "citizen", "walker"] },
+      { id: "tower", name: "Вышка", at: 125, n: 3, from: "hunt", look: ["walker", "farmer", "citizen"] },
+    ],
+  },
+  farm: {
+    id: "farm", from: 0, to: 4, by: "foot", length: 150, link: "Ферма связана с домом.",
+    groups: [
+      { id: "fence", name: "Изгородь", at: 35, n: 3, from: "middle", look: ["citizen", "farmer", "walker"] },
+      { id: "hay", name: "Сено", at: 65, n: 3, from: "right", look: ["farmer", "farmer", "citizen"] },
+      { id: "tree", name: "Дерево", at: 95, n: 3, from: "left", look: ["farmer", "walker", "citizen"] },
+      { id: "cart", name: "Телега", at: 125, n: 3, from: "hunt", look: ["farmer", "citizen", "farmer"] },
     ],
   },
   // The next one. Nobody walks that far.
   air: { id: "air", from: 4, to: null, by: "bike", length: 900, groups: [], name: "Старый аэродром", needs: ["Мотоцикл", "Его соберёт механик, когда вы его найдёте"] },
 };
+// Places without a road of their own so far: nothing happens on the way from home.
+const OPEN = [[0, 2], [0, 3], [0, 5], [0, 6]];
 export const foesOf = (g) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1));
-// The farm lies at the end of its road: whoever goes there or comes from there has to take it.
-export const roadTo = (a, b) => (a === b ? null : Object.values(ROADS).find((r) => r.by === "foot" && (r.to === b || r.to === a)) || null);
+// The way from one place to another. All places hang together in one net, and roads that are free cost nothing.
+// If a dangerous one is on the way it has to be run: `back` tells from which end, `stop` where he comes out,
+// that is as far as nothing else is in the way. `free` counts the roads he has cleared and can simply walk.
+export function trip(s, a, b) {
+  const roads = Object.values(ROADS).filter((r) => r.by === "foot"), links = [...OPEN.map(([p, q]) => ({ p, q, w: 0 })), ...roads.map((road) => ({ p: road.from, q: road.to, w: isClear(s, road) ? 0 : 1, road }))];
+  const best = new Map([[a, { n: 0, way: [] }]]), open = [a];
+  while (open.length) {
+    open.sort((x, y) => best.get(x).n - best.get(y).n);
+    const at = open.shift(), { n, way } = best.get(at);
+    for (const l of links) {
+      const to = l.p === at ? l.q : l.q === at ? l.p : null;
+      if (to === null || (best.get(to)?.n ?? 1e9) <= n + l.w) continue;
+      best.set(to, { n: n + l.w, way: [...way, { ...l, to }] });
+      open.push(to);
+    }
+  }
+  const way = best.get(b)?.way || [], i = way.findIndex((l) => l.w), free = way.filter((l) => l.road && !l.w).length;
+  if (i < 0) return { road: null, back: false, stop: b, free };
+  let stop = way[i].to;
+  for (const l of way.slice(i + 1)) { if (l.w) break; stop = l.to; }
+  return { road: way[i].road, back: way[i].to === way[i].road.from, stop, free };
+}
 
 // What the player has done on a road. Unknown or damaged entries are dropped, new groups join by themselves.
 export function progressOf(s, road) {

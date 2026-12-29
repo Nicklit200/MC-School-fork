@@ -2,12 +2,12 @@
 import * as T from "three";
 import { Batch, U, tileOf } from "./batch.js";
 import { infected, pose, item, rand, reseed, dispose, soil } from "./models.js";
-import { PROPS, tree, bush } from "./props.js";
-import { YARD, fence } from "./outdoor.js";
-import { farm } from "./farm.js";
 import { RUN } from "./roads.js";
+import { kit } from "./roadside/kit.js";
+import { ENDS, raise, shape } from "./roadside/ends.js";
+import { SIDES } from "./roadside/index.js";
 
-const P = Math.PI, FOG = 0xaebcb4, WARM = new T.Color(0xffc77a), EYE = 1.65;
+const P = Math.PI, AIR = 0xaebcb4, WARM = new T.Color(0xffc77a), EYE = 1.65;
 const pick = (l) => l[Math.floor(rand() * l.length)], wob = (n) => (rand() - 0.5) * n;
 const canvas = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
 const puff = () => canvas(128, 128, (c, n) => { const g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.35, "rgba(255,255,255,.45)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, n, n); });
@@ -42,24 +42,39 @@ function treeline(seedN, high, bare) {
     c.fillRect(0, h * 0.45, w, h);
   });
 }
-// What stands at both ends: from the middle of the road, metres behind the end, width, depth, height of the walls, colour.
-// Right is positive for somebody who arrives. The shape in the fog is painted from the same numbers, 40 m before the end.
-const ENDS = {
-  farm: { wide: 19.5, at: 13.3, list: [[11.2, 13.2, 11.2, 14.4, 5.4, 0x9a5a48]] },
-  home: { wide: 37, at: -3.6, list: [[-9, 9.5, 6.6, 7, 3.2, 0x8a7560], [-17, 15, 6.4, 7, 3, 0x7c6a58], [9.6, 14, 6.6, 7, 3.4, 0x85705c]] },
+// The same for pines: tall and pointed, close together.
+function pineline(seedN, high) {
+  reseed(seedN);
+  return canvas(2048, 512, (c, w, h) => {
+    c.fillStyle = "#000"; c.fillRect(0, 0, w, h); c.fillStyle = "#fff";
+    for (let i = 0; i < 128; i++) {
+      const x = rand() * w, H = h * (high + rand() * 0.42), y = h * 0.96, r = H * (0.15 + rand() * 0.05), n = 7;
+      c.fillRect(x - 2, y - H, 4, H);
+      for (let k = 0; k < n; k++) { const u = 0.12 + (k / n) * 0.82, q = r * (1.08 - u), b = y - H * u; c.beginPath(); c.moveTo(x - q, b + wob(6)); c.lineTo(x - q * 0.5, b - H * 0.02); c.lineTo(x, b - H * 0.2); c.lineTo(x + q * 0.5, b - H * 0.02); c.lineTo(x + q, b + wob(6)); c.lineTo(x, b - H * 0.045); c.fill(); }
+    }
+    const g = c.createLinearGradient(0, h * 0.4, 0, h * 0.96);
+    g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,1)");
+    c.fillStyle = g;
+    c.fillRect(0, h * 0.4, w, h);
+  });
+}
+// A road may paint its own horizon with these: white is what stands there, and the fog swallows the lower part.
+const paint = {
+  row: (seedN, draw) => {
+    reseed(seedN);
+    return canvas(2048, 512, (c, w, h) => { c.fillStyle = "#000"; c.fillRect(0, 0, w, h); c.fillStyle = c.strokeStyle = "#fff"; draw(c, w, h); const g = c.createLinearGradient(0, h * 0.42, 0, h * 0.96); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,1)"); c.fillStyle = g; c.fillRect(0, h * 0.42, w, h); });
+  },
+  trees: treeline, pines: pineline, rand, wob, pick,
 };
-const shape = ({ wide, at, list }) => (c, w, h) => {
-  const px = (x, y, d) => [((x * 54 / d - at) / wide + 0.5) * w, h - ((2.25 + (y - 1.65) * 54 / d) / wide) * 2 * h], fill = (p) => { c.beginPath(); p.forEach((q) => c.lineTo(...q)); c.fill(); };
-  c.fillStyle = "#000"; c.fillRect(0, 0, w, h); c.fillStyle = "#fff";
-  for (const [x, z, W, D, H] of list) {
-    const side = [[0.5, 0], [0.5, 0.9 * H], [0.577, H * 1.155 - W * 0.166], [0, H * 1.155 + W * 0.166]], line = [...side.map(([u, y]) => [-u * W, y]), ...side.reverse().map(([u, y]) => [u * W, y])], [a, b] = [-1, 1].map((k) => line.map(([u, y]) => px(x + u, y, 40 + z + k * D / 2)));
-    fill(a); fill(b); a.forEach((p, i) => i && fill([a[i - 1], p, b[i], b[i - 1]]));
-  }
-};
+// What stands at the horizon: a texture for the far and one for the near row.
+const SKY = { trees: () => [treeline(5, 0.5, 0.35), treeline(9, 0.42, 0.6)], pines: () => [pineline(5, 0.42), pineline(9, 0.34)] };
 
-// The ground: a wet road with ruts between two fields.
-function ground(root, length) {
-  const m = new T.MeshStandardMaterial({ map: soil, roughness: 1 }), layers = ["dirt", "gravel", "straw"].map(tileOf);
+// The ground: a wet road with ruts between two fields. Each layer is a tile and how much of its red, green and blue stays.
+// ruts: how deep the wheels have dug in, middle: how much grass grows between them, edge: where the field begins.
+const GROUND = { lane: ["dirt", [0.62, 0.47, 0.36]], stones: ["gravel", [0.6, 0.52, 0.44]], field: ["straw", [0.62, 0.5, 0.3]], turf: [1.15, 1.05, 0.62], ruts: 1, middle: 1, edge: 3.2, mix: 0.45 };
+const f = (v) => v.toFixed(3), v3 = (l) => "vec3(" + l.map(f).join(", ") + ")";
+function ground(root, length, look = {}) {
+  const g0 = { ...GROUND, ...look }, m = new T.MeshStandardMaterial({ map: soil, roughness: 1 }), layers = [g0.lane, g0.stones, g0.field].map(([name]) => tileOf(name));
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { tilesMap: U.tilesMap, air: U.air, warm: { value: WARM } });
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vG;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvG = position.xy;");
@@ -68,79 +83,29 @@ function ground(root, length) {
       float dots(vec2 p) { p = fract(p * vec2(.1031, .1127)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.y * 17.); }
       float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(dots(i), dots(i + vec2(1, 0)), f.x), mix(dots(i + vec2(0, 1)), dots(i + 1.), f.x), f.y); }
       // Two ruts that wander a little, with clods beside them.
-      float dip(vec2 p) { float x = p.x + (soft(vec2(p.y * .21, 3.)) - .5) * .7, r = (abs(x) - 1.02) / .3; return -.1 * exp(-r * r) + .035 * exp(-x * x * 7.) + (soft(p * 2.1) - .5) * .07 + (soft(p * 6.3) - .5) * .028; }
+      float dip(vec2 p) { float x = p.x + (soft(vec2(p.y * .21, 3.)) - .5) * .7, r = (abs(x) - 1.02) / .3; return ${f(g0.ruts)} * (-.1 * exp(-r * r) + .035 * exp(-x * x * 7.)) + (soft(p * 2.1) - .5) * .07 + (soft(p * 6.3) - .5) * .028; }
       vec3 tileAt(float i, vec2 p) { return texture(tilesMap, vec3(p, i)).rgb; }`)
       .replace("#include <map_fragment>", `
-      float n1 = soft(vG * .8), n2 = soft(vG * 2.7 + 5.), edge = abs(vG.x) + (n1 - .5) * 1.5 + (n2 - .5) * .7, field = smoothstep(3.2, 4.5, edge);
+      float n1 = soft(vG * .8), n2 = soft(vG * 2.7 + 5.), edge = abs(vG.x) + (n1 - .5) * 1.5 + (n2 - .5) * .7, field = smoothstep(${f(g0.edge)}, ${f(g0.edge + 1.3)}, edge);
       float h = dip(vG); vec2 e = vec2(.05, 0.);
       tilt = vec3(-(dip(vG + e) - h) / e.x, 1., (dip(vG + e.yx) - h) / e.x) * vec3(1. - field, 1., 1. - field);
       wet = smoothstep(-.05, -.082, h + (soft(vG * vec2(.9, .3) + 9.) - .5) * .085) * (1. - field);
-      vec3 mud = tileAt(${layers[0].layer}., vG / 3.1) * vec3(.62, .47, .36), stones = tileAt(${layers[1].layer}., vG / 2.3 + .4) * vec3(.6, .52, .44), dry = tileAt(${layers[2].layer}., vG / 2.2) * vec3(.62, .5, .3), turf = texture2D(map, vG / 6.).rgb * vec3(1.15, 1.05, .62);
+      vec3 mud = tileAt(${layers[0].layer}., vG / 3.1) * ${v3(g0.lane[1])}, stones = tileAt(${layers[1].layer}., vG / 2.3 + .4) * ${v3(g0.stones[1])}, dry = tileAt(${layers[2].layer}., vG / 2.2) * ${v3(g0.field[1])}, turf = texture2D(map, vG / 6.).rgb * ${v3(g0.turf)};
       vec3 col = mix(mud, stones, smoothstep(.55, .8, n2) * .6) * (.74 + n1 * .42) * (1. + h * 3.2);
-      float mid = exp(-vG.x * vG.x * 5.) * smoothstep(.42, .66, soft(vG * 1.25 + 3.));
-      col = mix(col, mix(dry, turf, .45), max(field, mid * .75) * (.8 + .2 * n2));
+      float mid = exp(-vG.x * vG.x * 5.) * smoothstep(.42, .66, soft(vG * 1.25 + 3.)) * ${f(g0.middle)};
+      col = mix(col, mix(dry, turf, ${f(g0.mix)}), max(field, mid * .75) * (.8 + .2 * n2));
       diffuseColor.rgb *= mix(col, col * .3, wet);`)
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(normalize(mix(tilt, vec3(0., 1., 0.), smoothstep(0., .35, wet))), 0.)).xyz);")
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(1., .62, smoothstep(.3, 1., wet));")
       .replace("#include <emissivemap_fragment>", "{ float f = pow(1. - max(0., dot(normal, normalize(vViewPosition))), 2.4); totalEmissiveRadiance += mix(air, warm, .35 * exp(-vG.x * vG.x * .4)) * wet * f * .62; }");
   };
-  m.customProgramCacheKey = () => "road";
+  m.customProgramCacheKey = () => "road" + JSON.stringify(g0);
   const g = new T.Mesh(new T.PlaneGeometry(110, length + 160), m);
   g.rotation.x = -P / 2;
   g.position.z = -length / 2;
   // The shader wants metres along the road, not from the middle of the plane.
   g.geometry.translate(0, 0, 0);
   root.add(g);
-}
-
-// Everything that stands beside the road, in metres from the near end. Nothing stands on it.
-function scenery(root, length) {
-  const b = new Batch(), W = { batch: b, solids: [], post() {} }, ALL = { ...PROPS, ...YARD, ...farm.things };
-  const put = (name, x, m, turn = 0, o = {}) => { b.at(x, -m, turn, o.lift || 0, o.k || 1); if (o.shade !== 0 && ALL[name][0]) b.shade(ALL[name][0] * (o.k || 1), ALL[name][1] * (o.k || 1), 0.55); ALL[name][3](b, o, W); };
-  reseed(4711);
-  // The near end: a sign, a barrier that somebody pushed aside.
-  put("barrier", -5.4, 2, 0.5); put("cone", 4.7, 3.2, 0);
-  put("tires", 5.4, 4, 0);
-  // 35 m: the broken fence. It runs along the left side and gives way.
-  fence(W, -4.7, -6, -4.6, -31, "ranch"); fence(W, -4.6, -39, -4.8, -56, "ranch");
-  for (let i = 0; i < 5; i++) b.at(-4.7 - rand() * 0.9, -32 - i * 1.5, wob(1.6)).box("wood", pick([0xb89c80, 0xa08870]), 0, 0.03 + i * 0.02, 0, 1.7, 0.05, 0.14, 0, 0, wob(0.2));
-  fence(W, 5.1, -84, 5.3, -108, "ranch");
-  fence(W, -5.2, -128, -4.7, -149, "ranch"); fence(W, 4.7, -136, 4.7, -149, "ranch");
-  // 65 m: hay, some of it far out in the field.
-  for (const [x, m, t] of [[6.1, 60, 0.3], [5.7, 66.5, -0.25], [8.8, 63, 1.2], [9.6, 70, 0.4], [6.4, 73, 1.5], [-7.4, 71, 0.8], [7.6, 22, 0.9], [11, 34, 0.2], [-9.5, 48, 1.1], [-10, 112, 0.4], [9.5, 118, 0.9]]) put("roundbale", x, m, t, { k: 1.35 });
-  put("bale", 4.9, 57.5, 0.4); put("bale", 5, 69.4, -0.3, { two: true });
-  // 95 m: the lonely tree with its branches over the road.
-  tree(b, -5.6, -95, { tone: "gold", h: 3.6, r: 2.5, k: 1.15 }); tree(b, -6.6, -12, { tone: "red", h: 3.2, r: 2.1, k: 1 }); tree(b, 7.4, -46, { tone: "gold", k: 1.1, h: 2.8 }); tree(b, -8.6, -63, { kind: "bare", h: 3.4, k: 1.2 }); tree(b, 8.2, -99, { kind: "bare", h: 3, k: 1.3 }); tree(b, 8.8, -14, { kind: "birch", tone: "gold", k: 1.2 }); tree(b, -9, -120, { kind: "birch", tone: "gold", k: 1.2 }); tree(b, 9.6, -82, { tone: "red", k: 1.1 }); tree(b, -9.4, -36, { tone: "gold", k: 1.2 });
-  put("stump", -5.4, 88, 0.4);
-  // 125 m: the cart.
-  put("wagon", 5.5, 125, 0.5, { hay: true }); put("barrow", -5.2, 122, 2.1); put("milkcan", 4.7, 128.6, 0);
-  // The gate of the farm, a barn behind it, a lantern on a pole.
-  // Wide enough for everybody who runs along the edge.
-  b.at(0, -length); for (const s of [-1, 1]) { b.box("wood", 0xc0a080, s * 4.4, 0, 0, 0.3, 4, 0.3).box("rock", 0xc0b8b0, s * 4.4, 0, 0, 0.55, 0.3, 0.55); b.bar("wood", 0xb89878, s * 4.4, 3, 0, s * 3.5, 3.92, 0, 0.15).rod("*metal", 0x5a5450, s * 1.25, 3.95, 0, s * 1.25, 3.5, 0, 0.016, 4); }
-  b.box("wood", 0xb89878, 0, 3.9, 0, 9.9, 0.26, 0.3).box("wood", 0xe0c09a, 0, 2.86, 0, 3.1, 0.68, 0.08).sign("farm", 0, 2.92, 0.05, 2.9, 0.57).sign("farm", 0, 2.92, -0.05, 2.9, 0.57, P);
-  put("mailbox", 5.3, length - 1.2, 0); put("pumpkins", -5.2, length - 1.6, 0.4);
-  // Whoever arrives runs in between real buildings, on both sides.
-  for (const e of ["farm", "home"]) for (const [x, z, w, d, h, hex] of ENDS[e].list) {
-    if (e === "farm") b.at(x, -(length + z)).box("grain", 0xe8e2d4, 0, 0, d / 2 + 0.02, 3.8, 4, 0.05).box("grain", 0x4a3a30, 0, h - 0.3, d / 2 + 0.02, 1.5, 1.5, 0.05);
-    else b.at(-x, z, P).box("!plain", 0xff9a38, -1.5, 1.1, d / 2 + 0.02, 1, 1, 0.05).box("grain", 0x6a5442, 1.2, 0, d / 2 + 0.02, 1, 2.1, 0.05);
-    b.box("plank", hex, 0, 0, 0, w, h, d).face("plank", hex, [[-w / 2, h, d / 2], [w / 2, h, d / 2], [0, h * 1.155 + w * 0.15, d / 2]]); for (const s of [-1, 1]) b.box("shingle", 0x7a6a5e, s * w * 0.286, h * 1.155, 0, w * 0.67, 0.18, d + 1, 0, 0, -s * 0.52);
-  }
-  for (const m of [length + 1, -1]) { b.at(5.4, -m).rod("wood", 0x9a8068, 0, 0, 0, 0, 3.1, 0, 0.06, 7).rod("wood", 0x9a8068, 0, 3, 0, -0.6, 3.05, 0, 0.04, 6); b.frame(-0.58, 2.62, 0, 0, 0, 0, () => ALL.lantern[3](b, {}, W), 1.6); }
-  for (const [x, m] of [[-6, 20], [6.6, 29], [-6.4, 43], [6.2, 52], [-6.2, 78], [6.9, 90], [-6.6, 104], [6.4, 110], [-6.2, 134], [7, 140]]) bush(b, x, -m, { tone: pick(["red", "gold", "olive"]), k: 0.9 + rand() * 0.6 });
-  // High dry grass along both sides, thinner far from the road.
-  b.on({ vary: 0.22 }, () => {
-    for (let m = -14; m < length + 16; m += 0.085) {
-      const s = rand() < 0.5 ? -1 : 1, x = s * (3.75 + rand() ** 1.7 * 7.5), near = Math.abs(x) < 4.6, k = near ? 0.45 + rand() * 0.3 : 0.75 + rand() * 0.55;
-      b.at(x, -m).plant(pick(near ? ["grass", "hay", "meadow"] : ["hay", "wheat", "hay", "grass", "fern"]), pick([0xd8b878, 0xc89a58, 0xe0c890, 0xb88a4c, 0xc8a868, 0xa8925c]), 0, 0, k * 1.25, k, rand() * 3, 2, 0.4);
-    }
-    for (let i = 0; i < 70; i++) b.at(wob(0.7), -rand() * length).plant("grass", pick([0xb8a868, 0x98965a]), 0, 0, 0.36, 0.2, rand() * 3, 2, 0.15);
-  });
-  // Leaves on the road, a pile here and there.
-  for (let i = 0; i < 230; i++) b.at(wob(9), -rand() * length).mark("maples", pick([0xe09038, 0xc86a30, 0xb84a28, 0xe0b050]), 0, 0, 0.5 + rand() * 0.5, undefined, rand() * 6, 0.95, 0.014 + rand() * 0.01);
-  for (const [x, m] of [[-3, 11], [2.8, 47], [-2.7, 93], [-1.4, 97], [2.9, 100], [-3.2, 61]]) b.at(x, -m).mark(rand() < 0.5 ? "leavesA" : "leavesB", 0xffffff, 0, 0, 2.6, 2.2, rand() * 6, 0.95, 0.02);
-  const { faces } = b.build(root), parts = [...root.children].filter((o) => o.geometry?.attributes.part);
-  for (const o of parts) { o.geometry.computeBoundingSphere(); o.castShadow = o.receiveShadow = false; }
-  return { faces, parts };
 }
 
 // A gloved hand with a sleeve, looking away from the player. The left one, mirrored it is the right one.
@@ -161,6 +126,7 @@ function hand(gun) {
 
 // mild: fewer leaves and rags of fog for a weak device. steady: the camera does not nod with the steps.
 export function createFog({ road, back = false, gun = null, quiet = false, mild = false, steady = false }) {
+  const side = SIDES[road.id], FOG = side.air ?? AIR;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(65, 1, 0.06, 130), root = new T.Group(), length = road.length, fog = new T.Color(FOG), junk = [];
   U.cuts.value.forEach((v) => v.set(99, 99, 99, 99));
   U.focus.value.forEach((v) => v.set(0, -99, 0, 0));
@@ -172,8 +138,13 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   const sky = new T.HemisphereLight(0xdfe8e4, 0x6a5a48, 1.9), sun = new T.DirectionalLight(0xffd8a0, 2.3);
   sun.position.set(-6, 9, -20);
   scene.add(sky, sun, sun.target);
-  ground(root, length);
-  const { faces, parts } = scenery(root, length);
+  ground(root, length, side.ground);
+  // Everything beside the road, and what stands at both ends of it.
+  const tools = kit(road, root), goalAt = ENDS[back ? road.from : road.to];
+  raise(tools, road.to, true);
+  raise(tools, road.from, false);
+  side.build(tools);
+  const faces = tools.build();
 
   // Sky, distant trees and the light at the end move with the hero.
   const far = new T.Group(), sunAt = new T.Vector3(-0.2, 0.17, -1).normalize();
@@ -184,15 +155,15 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   dome.renderOrder = -10;
   far.add(dome);
   const layer = (tex, w, h, z, dark, y = 0) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).translate(0, h / 2, 0), new T.MeshBasicMaterial({ alphaMap: tex, transparent: true, depthWrite: false, fog: false, color: fog.clone().lerp(new T.Color(0x48584f), dark) })); m.position.set(0, y, z); m.renderOrder = -9 + (100 + z) / 100; far.add(m); junk.push(tex); return m; };
-  const back2 = layer(treeline(5, 0.5, 0.35), 236, 30, -78, 0.13, -1.6), back1 = layer(treeline(9, 0.42, 0.6), 180, 20, -58, 0.24, -1.2);
-  const goalTex = canvas(512, 256, shape(ENDS[back ? "home" : "farm"])), goal = layer(goalTex, 26, 13, -54, 0.34, -0.8), soft = puff();
+  const [row2, row1] = typeof side.sky === "function" ? side.sky(paint) : SKY[side.sky](), back2 = layer(row2, 236, 30, -78, 0.13, -1.6), back1 = layer(row1, 180, 20, -58, 0.24, -1.2);
+  const fine = goalAt.wide > 40 ? 2 : 1, goalTex = canvas(512 * fine, 256 * fine, shape(goalAt)), goal = layer(goalTex, 26, 13, -54, 0.34, -0.8), soft = puff();
   const glow = (size, hex, k) => { const s = new T.Sprite(new T.SpriteMaterial({ map: soft, color: hex, transparent: true, opacity: k, depthWrite: false, fog: false, blending: T.AdditiveBlending })); s.scale.setScalar(size); s.renderOrder = -7; far.add(s); return s; };
   const lamp = glow(1.5, 0xff9a3c, 1), halo = glow(8, 0xff8a30, 0.5);
 
   // Rags of fog that drift past, and leaves in the wind.
   const rags = Array.from({ length: mild ? 8 : 16 }, (_, i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: soft, color: FOG, transparent: true, opacity: 0.16, depthWrite: false, fog: false })); s.scale.set(9 + rand() * 7, 2.6 + rand() * 2.4, 1); s.userData = { x: wob(20), z: i * 2.4 + rand() * 2, y: 0.6 + rand() * 1.4, v: 0.3 + rand() * 0.5 }; s.renderOrder = 4; scene.add(s); return s; });
   const N = mild ? 14 : 26, leaf = new T.InstancedMesh(mapleLeaf(), new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 }), N), drift = [], M4 = new T.Matrix4(), Q = new T.Quaternion(), EU = new T.Euler(), V = new T.Vector3(), SIZE = new T.Vector3(), C = new T.Color();
-  for (let i = 0; i < N; i++) { drift.push({ x: wob(12), y: rand() * 4, z: rand() * 16, a: rand() * 6, v: 0.5 + rand() * 0.5 }); leaf.setColorAt(i, C.setHex(pick([0xd8942e, 0xc8602a, 0xb8482a, 0xe0b048]))); }
+  for (let i = 0; i < N; i++) { drift.push({ x: wob(12), y: rand() * 4, z: rand() * 16, a: rand() * 6, v: 0.5 + rand() * 0.5 }); leaf.setColorAt(i, C.setHex(pick(side.drift || [0xd8942e, 0xc8602a, 0xb8482a, 0xe0b048]))); }
   leaf.frustumCulled = false;
   scene.add(leaf);
 
@@ -207,7 +178,7 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   cam.add(left, right, flash, blade);
 
   // Whoever waits in the fog is there from the start, but nobody sees him.
-  const LOOK = { fence: ["citizen", "farmer", "walker"], hay: ["farmer", "farmer", "citizen"], tree: ["farmer", "walker", "citizen"], cart: ["farmer", "citizen", "farmer"] }, bodies = new Map();
+  const LOOK = Object.fromEntries(road.groups.map((g) => [g.id, g.look])), bodies = new Map();
   function meet(run) {
     for (const f of run.foes) {
       const n = +f.id.replace(/\D/g, "") - 1, r = infected(LOOK[f.group]?.[n % 3] || "farmer"), mats = [];
@@ -240,7 +211,7 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     // The lights of the place he runs to come closer, everything behind them hardly moves.
     const rest = Math.max(4, length - m), k = Math.min(1, 40 / (rest + 14)), side = back ? -1 : 1, gx = side * (7 - 2 * k) - x * k * 0.7;
     // The shape is as large and in the same place as the real thing as soon as that is near enough. Then it fades.
-    const end = ENDS[back ? "home" : "farm"], near = 46 / (rest + 6), size = Math.max(0.55 + 0.6 * k, near);
+    const end = goalAt, near = 46 / (rest + 6), size = Math.max(0.55 + 0.6 * k, near);
     goal.position.set(end.at * size - x * near * 1.174 + x * 0.06, 1.65 - 2.25 * size, -54);
     goal.scale.setScalar((size * end.wide) / 26);
     goal.material.opacity = rest < 26 ? Math.max(0, (rest - 12) / 14) : 1;

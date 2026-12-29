@@ -1,18 +1,28 @@
 import * as T from "three";
 import { ITEMS, RECIPES, BUILDS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FORT, FOLK, PRINTS, HEAVY, SAFES } from "./data.js";
-import { restore, fresh, hasOne, equip, give, count, take, missing, defence, level, maxHp, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, reload, rank, bonus, points, spared, errand, errands, staffed, nextLevel } from "./inventory.js";
+import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, defence, level, maxHp, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, reload, rank, bonus, points, spared, errand, errands, staffed, nextLevel } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
 import { createPanel } from "./panel.js";
 import { glyph, MARKS } from "./icons.js";
-import { ROADS, RUN, isClear, roadTo } from "./roads.js";
+import { ROADS, RUN, trip } from "./roads.js";
 import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 
-const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1";
+const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
 const YAW = 0.62, COS = Math.cos(YAW), SIN = Math.sin(YAW);
-let storage = true, s;
+let storage = true, s, anew = false;
+// He asked to begin again: the game he had is kept beside the new one, and this happens only once.
+try {
+  const raw = localStorage.getItem(KEY);
+  if (outdated(raw)) {
+    try { localStorage.setItem(BEFORE, raw); } catch { /* No room for a copy. */ }
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(OLD);
+    anew = true;
+  }
+} catch { /* Storage may be blocked. */ }
 try { s = restore(localStorage.getItem(KEY), localStorage.getItem(OLD)); } catch { storage = false; s = fresh(); }
 let wiped = false;
 export // The shelf that is open belongs to the save as well: the page may go away at any time.
@@ -320,12 +330,12 @@ const sharp = () => Math.max(innerWidth, innerHeight) * devicePixelRatio > 1500;
 let away = false, renewed = false;
 // The files of a place may be gone after a release, and some phones never ask again for a file that
 // failed once. If the site answers, a new page helps.
-async function renew(i, trial = null) {
+async function renew(i, how = null) {
   if (renewed) return false;
   try {
     if (!(await fetch(location.href, { cache: "no-store" })).ok) return false;
     save();
-    sessionStorage.setItem("sever.go", JSON.stringify([i, trial]));
+    sessionStorage.setItem("sever.go", JSON.stringify([i, how]));
   } catch { return false; }
   location.reload();
   return true;
@@ -339,20 +349,21 @@ export const pocket = () => {
   const g = s.gear.gun, on = { ...s, zone: 9 }, own = g ? (g.m || 0) + count(on, ITEMS[g.k].ammo) : 0;
   return { gun: g?.k || null, own, rounds: g ? own + Math.max(0, Math.min(loan, RUN.refill - own)) : 0, knife: count(on, "knife") > 0, spare: s.bag.some((o) => o && ITEMS[o.k].slot === "gun") };
 };
+// i: where he comes out, back: he starts at the far end.
 // trial: only a try with things that are lent, nothing of it is kept.
-async function runRoad(i, road, trial = null) {
+async function runRoad(i, road, { back = false, trial = null } = {}) {
   const veil = $("fade");
   away = paused = true;
   veil.firstElementChild.textContent = "Сквозь туман";
   veil.className = "on";
   play("open");
   try { await Promise.all([Promise.race([loadArt(sharp()), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 60000))]), new Promise((go) => setTimeout(go, 420))]); } catch {
-    if (await renew(i, trial)) return;
+    if (await renew(i, trial && { road: road.id, trial })) return;
     veil.className = "";
     away = paused = false;
     return fail("Нет связи. Попробуйте ещё раз");
   }
-  const back = !trial && s.zone === road.to, g = s.gear.gun, it = ITEMS[trial ? trial.gun : g?.k], has = pocket(), lent = trial && { ...trial }, bag = { ...s, zone: 9 };
+  const g = s.gear.gun, it = ITEMS[trial ? trial.gun : g?.k], has = pocket(), lent = trial && { ...trial }, bag = { ...s, zone: 9 };
   if (!trial) loan = has.rounds - has.own;
   // Both pictures at once are too much for a phone: the place he leaves is put away.
   world.clear();
@@ -364,7 +375,7 @@ async function runRoad(i, road, trial = null) {
     keep: () => { if (!trial) { s.due = i; save(); } return !!trial || storage; },
     gun: trial ? trial.gun : g?.k || null, sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet,
     ammo: () => (trial ? lent.rounds : g ? loan + (g.m || 0) + count(bag, it.ammo) : 0), knife: trial ? trial.knife : has.knife,
-    names: { to: back ? "До дома" : "До фермы", here: trial ? "Проба окончена" : back ? "Туман позади" : "Вы на ферме", link: "Ферма связана с домом.", advice: trial || back || has.gun ? "" : has.spare ? "Наденьте оружие: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик у ворот." },
+    names: { to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, advice: trial || back || has.gun ? "" : has.spare ? "Наденьте оружие: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик " + (i === 1 ? "у тропы." : "у ворот.") },
     onShot() { if (trial) return void lent.rounds--; if (loan > 0) loan--; else if (g.m > 0) g.m--; else take(bag, it.ammo, 1); note(s, "shot"); save(); },
     onStab() { if (!trial) { take(bag, "knife", 1); save(); } },
     onEnd(done, how) {
@@ -373,7 +384,7 @@ async function runRoad(i, road, trial = null) {
       if (how === "again") { veil.style.transition = "none"; veil.className = "on"; void veil.offsetWidth; veil.style.transition = ""; }
       document.body.classList.remove("running");
       last = performance.now();
-      if (how === "again") return void runRoad(i, road, trial);
+      if (how === "again") return void runRoad(i, road, { back, trial });
       if (done && !trial) { save(); return arrive(i); }
       // Back to where he started from. A trial leaves everything as it was.
       load(!trial);
@@ -393,8 +404,8 @@ async function runRoad(i, road, trial = null) {
 function travel(i) {
   if (s.wave) return say("Сначала отбейте атаку");
   if (away) return;
-  const road = roadTo(s.zone, i);
-  if (road && !isClear(s, road)) return void runRoad(i, road);
+  const { road, back, stop } = trip(s, s.zone, i);
+  if (road) return void runRoad(stop, road, { back });
   const veil = $("fade"), text = (t) => (veil.firstElementChild.textContent = t);
   away = paused = true;
   text("В пути: " + ZONES[i].name);
@@ -1001,15 +1012,19 @@ function inspect(f) {
   openFind(f);
 }
 const tally = (list) => { const m = {}; for (const o of list) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m; };
+// The first gun of the game: says what it is good for and puts it into his hand, once the other window is really closed.
+function firstGun() {
+  const find = () => s.bag.findIndex((o) => o && ITEMS[o.k].slot === "gun");
+  if (s.gear.gun || find() < 0) return;
+  setTimeout(() => !panel.mode && find() >= 0 && panel.open("dialog", { title: ITEMS[s.bag[find()].k].name, text: "Теперь в тумане можно стрелять на бегу: коснитесь зомби. С оружием обратную дорогу можно расчистить.", actions: [["Экипировать", () => { if (find() >= 0 && equip(s, s.bag, find())) { if (!s.gear.gun.m) reload(s); play("equip"); changed(); } }], ["Позже"]] }), 120);
+}
 function openFind(f) {
   const list = world.place.fill(f), before = tally(list), close = () => {
     world.place.remember(f, shelf?.mine());
     shelf = null;
     world.place.redraw(f);
     changed();
-    const i = f.once ? s.bag.findIndex((o) => o && ITEMS[o.k].slot === "gun") : -1;
-    // Once this window is really closed.
-    if (i >= 0 && !s.gear.gun) setTimeout(() => !panel.mode && s.bag[i] && panel.open("dialog", { title: ITEMS[s.bag[i].k].name, text: "Теперь в тумане можно стрелять на бегу: коснитесь зомби. С оружием обратную дорогу можно расчистить.", actions: [["Экипировать", () => { const at = s.bag.findIndex((o) => o && ITEMS[o.k].slot === "gun"); if (at >= 0 && equip(s, s.bag, at)) { if (!s.gear.gun.m) reload(s); play("equip"); changed(); } }], ["Позже"]] }), 120);
+    if (f.once) firstGun();
   };
   // Does something of his own lie in it now?
   const kept = !!s.places[s.zone]?.loot?.[f.id]?.k;
@@ -1059,7 +1074,13 @@ function openStore(o) {
     changed();
     return;
   }
-  panel.open("store", { name: o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", onClose: () => { if ((o.loot || o.t === "corpse") && !list.some(Boolean)) finish(o); if (key) event(key); changed(); } });
+  panel.open("store", { name: o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", onClose: () => {
+    if ((o.loot || o.t === "corpse") && !list.some(Boolean)) finish(o);
+    if (key) event(key);
+    // The pistol behind the field is given once, here or at the farm.
+    if (o.t === "gift" && !s.count["once:gate"] && !list.some((v) => v?.k === "pistol")) { event("once:gate"); firstGun(); }
+    changed();
+  } });
 }
 function finish(o) {
   if (o.t === "corpse") { o.empty = true; o.age = 1e3; return; }
@@ -1272,8 +1293,8 @@ const panel = createPanel({
   trial() {
     if (s.wave) return say("Сначала отбейте атаку");
     if (s.zone) return say("Пробный забег запускается дома");
-    const go = (t) => () => runRoad(4, ROADS.farm, t);
-    panel.open("dialog", { title: "Проба забега", text: "150 метров сквозь туман. Ничего не сохраняется, вещи дают на время.", actions: [["Без оружия", go({ gun: null, rounds: 0, knife: false })], ["Пистолет и 6 патронов", go({ gun: "pistol", rounds: 6, knife: false })], ["Только нож", go({ gun: null, rounds: 0, knife: true })], ["Отмена"]] });
+    const go = (road, trial) => () => runRoad(road.to, road, { trial }), kit = (road) => () => panel.open("dialog", { title: ZONES[road.to].name, text: road.length + " метров сквозь туман. Ничего не сохраняется, вещи дают на время.", actions: [["Без оружия", go(road, { gun: null, rounds: 0, knife: false })], ["Пистолет и 6 патронов", go(road, { gun: "pistol", rounds: 6, knife: false })], ["Только нож", go(road, { gun: null, rounds: 0, knife: true })], ["Отмена"]] });
+    panel.open("dialog", { title: "Проба забега", text: "Какую дорогу посмотреть?", actions: [...Object.values(ROADS).filter((r) => r.by === "foot").map((r) => [ZONES[r.to].name, kit(r)]), ["Отмена"]] });
   },
   // For trying the road: rounds up to what one run needs. They are lent, nothing piles up.
   refill() { const p = pocket(); if (p.gun && p.rounds < RUN.refill) { loan = RUN.refill - p.own; changed(); } },
@@ -1778,7 +1799,7 @@ function hud() {
     $("fire").classList.toggle("dim", !g.m && !sumOf(s.bag, it.ammo));
   }
   const shut = near?.door?.lock || near?.lock, bar = shut && refusal(shut), usable = near && !(near.empty), needs = (near?.node?.tool && !findTool(s, near.node.tool)) || !!bar;
-  set($("use"), glyph(shut ? "lock" : near?.t === "find" ? (near.seen ? "hand" : "search") : near && near.t === "furnace" ? "fire" : near && near.t === "gunbench" ? "gun" : near && isFort(near.built) ? "wall" : near && ["bench", "saw", "radio", "siren", "chest", "box", "smallbox", "truck", "crate", "cache"].includes(near.t) ? "gears" : near?.t === "well" ? "drop" : "hand"));
+  set($("use"), glyph(shut ? "lock" : near?.t === "find" ? (near.seen ? "hand" : "search") : near && near.t === "furnace" ? "fire" : near && near.t === "gunbench" ? "gun" : near && isFort(near.built) ? "wall" : near && ["bench", "saw", "radio", "siren", "chest", "box", "smallbox", "truck", "crate", "cache", "gift"].includes(near.t) ? "gears" : near?.t === "well" ? "drop" : "hand"));
   $("use").classList.toggle("dim", !usable);
   $("use").classList.toggle("on", !!usable && !needs);
   chores();
@@ -1813,7 +1834,7 @@ function hud() {
   set($("quest"), html);
   radar();
 }
-const SYMBOL = Object.fromEntries(Object.entries(MARKS).map(([k, v]) => [k, { color: v[1], path: new Path2D(v[2]) }])), KIND = { tree: "tree", birch: "birch", oak: "oak", rock: "rock", ore: "ore", copper: "copper", coal: "coal", lead: "lead", sulfur: "sulfur", cell: "friend", friend: "friend", print: "print", crate: "crate", cache: "crate", chest: "crate", box: "crate", smallbox: "crate", bike: "crate" };
+const SYMBOL = Object.fromEntries(Object.entries(MARKS).map(([k, v]) => [k, { color: v[1], path: new Path2D(v[2]) }])), KIND = { tree: "tree", birch: "birch", oak: "oak", rock: "rock", ore: "ore", copper: "copper", coal: "coal", lead: "lead", sulfur: "sulfur", cell: "friend", friend: "friend", print: "print", crate: "crate", gift: "crate", cache: "crate", chest: "crate", box: "crate", smallbox: "crate", bike: "crate" };
 function radar() {
   const c = $("radar").getContext("2d"), k = 9.6, L = s.l || 0, big = world.place;
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -2123,8 +2144,9 @@ export const ready = textures.then(async () => {
   hud();
   if (!s.look) panel.open("look");
   else if (current(s)?.say) speak(current(s).say);
+  if (anew) say("Прохождение сброшено, всё начинается заново");
   document.body.classList.add("ready");
-  try { const go = sessionStorage.getItem("sever.go"); sessionStorage.removeItem("sever.go"); if (go !== null) { const [i, trial] = [].concat(JSON.parse(go)); renewed = true; if (trial) runRoad(i, ROADS.farm, trial); else travel(i); } } catch { /* A private window without storage. */ }
+  try { const go = sessionStorage.getItem("sever.go"); sessionStorage.removeItem("sever.go"); if (go !== null) { const [i, how] = [].concat(JSON.parse(go)); renewed = true; if (how) runRoad(i, ROADS[how.road], how); else travel(i); } } catch { /* A private window without storage. */ }
   last = performance.now();
   requestAnimationFrame(loop);
 });
