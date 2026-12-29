@@ -148,7 +148,8 @@ function storey(W, o, l, y, H) {
       b.X = X + (flat ? mid : r.line); b.Z = Z + (flat ? r.line : mid);
       a -= mid; c -= mid;
       const P = (t, y, n) => (flat ? [t, y, n] : [n, y, t]), ax = flat ? 0 : 2;
-      b.on({ part: id }, () => {
+      // The top of a wall sinks with it, otherwise one looks into a hollow wall.
+      b.on({ part: id, sinks: y0 ? 0 : 1 }, () => {
         for (const n of [-1, 1]) {
           const [m, hex] = mat(n < 0 ? r.before : r.after), go = flat ? n > 0 : n < 0, s = go ? a : c, e = go ? c : a;
           b.face(m, hex, [P(s, y0, n * th), P(e, y0, n * th), P(e, y1, n * th), P(s, y1, n * th)], ax, 1);
@@ -216,7 +217,7 @@ function storey(W, o, l, y, H) {
     const beside = (r, k) => (k ? X : Z) + r.r[1 - k] < f.box[3 - k] - 0.1 && (k ? X : Z) + r.r[3 - k] > f.box[1 - k] + 0.1;
     const near = (v, k) => rooms.some((r) => beside(r, k) && (Math.abs((k ? Z : X) + r.r[k] - v) < 0.24 || Math.abs((k ? Z : X) + r.r[k + 2] - v) < 0.24)), side = f.dz ? 0 : 1, lo = near(f.box[side], side), hi = near(f.box[side + 2], side), plain = f.dz < 0 || f.dx > 0;
     const walls = { left: plain ? lo : hi, right: plain ? hi : lo, foot: f.dz ? near(f.z0, 1) : near(f.x0, 0) }, R = W.roomAt(f.x0 + f.dx * f.run * 0.5, f.z0 + f.dz * f.run * 0.5);
-    if (f.a === l) b.on({ room: R?.id || 0 }, () => steps(W, f, true, walls));
+    if (f.a === l) b.on({ room: R?.id || 0, tall: true }, () => steps(W, f, true, walls));
     if (f.b === l) b.on({ room: R?.id || 0 }, () => {
       guard(W, f, walls);
       if (f.a >= 0) return;
