@@ -1780,7 +1780,10 @@ function want(k, build) {
 const sideways = () => !!errand(s) && (s.track !== "main" || !!s.follow || !current(s));
 // A place that is still closed: the mark leads to the road that has to be cleared first.
 function goal() {
-  const g = target(), lock = g.zone ? firstLock(s, g.zone) : g.clear || null;
+  const g = target();
+  // With somebody to bring home there is no way to any other place.
+  if (mate && (g.zone || g.clear)) return { zone: 0 };
+  const lock = g.zone ? firstLock(s, g.zone) : g.clear || null;
   return lock ? { zone: s.zone === lock.to ? lock.from : lock.to, clear: lock } : g;
 }
 function target() {
