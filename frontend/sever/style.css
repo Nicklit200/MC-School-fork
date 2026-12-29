@@ -453,10 +453,10 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .fields svg { width: 1em; height: 1em; }
 @media (prefers-reduced-motion: reduce) { #run .grip { animation: none; } }
 /* The road on the map. */
-.way { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; color: #ffcf8a; }
-.way b { font-weight: 500; font-size: 1.15em; color: var(--ink); }
-.way.free { color: #7fe08a; }
-.way svg { width: 1.2em; height: 1.2em; }
+.trail { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; color: #ffcf8a; }
+.trail b { font-weight: 500; font-size: 1.15em; color: var(--ink); }
+.trail.free { color: #7fe08a; }
+.trail svg { width: 1.2em; height: 1.2em; }
 .plan .fields { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35em; }
 .plan .fields li { display: grid; justify-items: center; padding: 0.35em 0.1em; background: #ffffff0d; color: var(--dim); font-size: 0.86em; }
 .plan .fields b { font-size: 1.3em; font-weight: 500; color: #ff8a6a; }

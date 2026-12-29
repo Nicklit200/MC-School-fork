@@ -138,12 +138,12 @@ export function createPanel(g) {
   // What waits on the way and what the hero has with him.
   function way(road) {
     const rest = left(s, road), n = rest.reduce((a, b) => a + b, 0), has = g.pocket(), been = progressOf(s, road).been;
-    if (!n) return '<p class="way free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>";
-    return '<p class="way"><b>' + road.length + " м</b>около " + Math.round(road.length / RUN.speed) + " с, опасно. " + (been || n < total(road) ? "В поле осталось " + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" +
+    if (!n) return '<p class="trail free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>";
+    return '<p class="trail"><b>' + road.length + " м</b>около " + Math.round(road.length / RUN.speed) + " с, опасно. " + (been || n < total(road) ? "В поле осталось " + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" +
       (been || n < total(road) ? '<ul class="fields">' + road.groups.map((v, i) => '<li class="' + (rest[i] ? "" : "ok") + '">' + v.name + "<b>" + (rest[i] || glyph("check")) + "</b></li>").join("") + "</ul>" : "") +
       '<p class="note">С собой: ' + (has.gun ? ITEMS[has.gun].name.toLowerCase() + ", патронов " + has.rounds : "оружия нет, можно только уклоняться") + (has.knife ? ", нож" : "") + ".</p>";
   }
-  const beyond = () => '<section class="plan"><small>Далеко</small><h1>' + ROADS.air.name + '</h1><p class="way">' + glyph("lock") + 'Нужен мотоцикл</p><p>Пешком туда не дойти: дорога длинная, и бродят по ней большие стаи.</p><ul class="needs"><li>' + glyph("next") + 'Механик, который соберёт мотоцикл</li><li>' + glyph("next") + 'Гараж 2 уровня</li><li>' + glyph("next") + 'Мотор, аккумулятор и два колеса</li></ul><p class="note">Эта дорога откроется в следующих обновлениях.</p></section>';
+  const beyond = () => '<section class="plan"><small>Далеко</small><h1>' + ROADS.air.name + '</h1><p class="trail">' + glyph("lock") + 'Нужен мотоцикл</p><p>Пешком туда не дойти: дорога длинная, и бродят по ней большие стаи.</p><ul class="needs"><li>' + glyph("next") + 'Механик, который соберёт мотоцикл</li><li>' + glyph("next") + 'Гараж 2 уровня</li><li>' + glyph("next") + 'Мотор, аккумулятор и два колеса</li></ul><p class="note">Эта дорога откроется в следующих обновлениях.</p></section>';
   function district() {
     const z = ZONES[place], road = roadTo(s.zone, place), run = road && !isClear(s, road);
     return '<section class="atlas"><svg viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true"><rect width="160" height="90" fill="#26352f"/><path d="M0 60Q20 50 24 72T60 82L56 90H0Z" fill="#1d3942"/><path d="M0 63Q18 54 22 75T58 86" fill="none" stroke="#6d9aa055" stroke-width=".7"/><g fill="none" stroke="#c9d8b51c" stroke-width=".5">' +
