@@ -132,9 +132,9 @@ export function createPanel(g) {
     const z = ZONES[place];
     return '<section class="atlas"><svg viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true"><rect width="160" height="90" fill="#26352f"/><path d="M0 60Q20 50 24 72T60 82L56 90H0Z" fill="#1d3942"/><path d="M0 63Q18 54 22 75T58 86" fill="none" stroke="#6d9aa055" stroke-width=".7"/><g fill="none" stroke="#c9d8b51c" stroke-width=".5">' +
       [9, 14, 19, 25].map((r) => '<ellipse cx="74" cy="28" rx="' + r * 1.5 + '" ry="' + r + '"/><ellipse cx="108" cy="58" rx="' + r * 1.3 + '" ry="' + r * 0.8 + '"/>').join("") + '</g><g fill="#3d5a43">' +
-      Array.from({ length: 70 }, (_, i) => { const x = 46 + ((i * 37) % 60) + (i % 3), y = 10 + ((i * 23) % 34); return '<path d="M' + x + " " + y + 'l1.700 4h-3.400Z"/>'; }).join("") + '</g><path d="M43 59Q50 40 73 30T131 24M43 59Q76 72 105 57T131 24" fill="none" stroke="#d3b37a88" stroke-width=".8" stroke-dasharray="2.500 1.500"/><path d="M118 14h26v20h-26Z" fill="#5d666a55"/></svg>' +
+      Array.from({ length: 70 }, (_, i) => { const x = 46 + ((i * 37) % 60) + (i % 3), y = 10 + ((i * 23) % 34); return '<path d="M' + x + " " + y + 'l1.700 4h-3.400Z"/>'; }).join("") + '</g><g fill="none" stroke-width="1.300" stroke="#d8b45a55"><path d="M13 27l13 4M12 30l13 4M11 33l13 4M10 36l13 4"/><path d="M14 11l10 3M13 14l10 3M12 17l10 3" stroke="#8fb35a55"/></g><path d="M118 65h9v6h-9ZM131 63h8v7h-8ZM144 67h8v6h-8ZM117 76h8v7h-8ZM143 78h10v6h-10Z" fill="#9a90825c"/><path d="M85 71h4v4h4v4h-4v4h-4v-4h-4v-4h4Z" fill="#d0686866"/><path d="M43 59Q50 40 73 30T131 24M43 59Q76 72 105 57T131 24M43 59Q31 42 34 22M43 59Q54 77 74 79T134 76M105 57Q126 60 134 76" fill="none" stroke="#d3b37a88" stroke-width=".8" stroke-dasharray="2.500 1.500"/><path d="M118 14h26v20h-26Z" fill="#5d666a55"/></svg>' +
       ZONES.map((v, i) => '<button data-op="place:' + i + '" style="left:' + v.at[0] + "%;top:" + v.at[1] + '%" class="pin risk' + i + (i === place ? " on" : "") + '"><i></i><span>' + v.name + "</span>" + (i === s.zone ? "<small>Вы здесь</small>" : "") + "</button>").join("") + "</section>" +
-      '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + '.</p><div class="legend">' + z.marks.map((k) => "<span>" + mark(k) + MARKS[k][0] + "</span>").join("") + '</div><p class="note">Когда вы возвращаетесь, ресурсы и враги появляются снова. Дом и ящики не меняются.</p><footer>' + btn("go", place === s.zone ? "Остаться здесь" : "Отправиться", "gold wide", !!s.wave && place !== s.zone) + "</footer></section>";
+      '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + '.</p><div class="legend">' + z.marks.map((k) => "<span>" + mark(k) + MARKS[k][0] + "</span>").join("") + '</div><p class="note">' + (z.marks.length ? "Когда вы возвращаетесь, ресурсы и враги появляются снова. Дом и ящики не меняются." : "Ресурсов и врагов здесь пока нет.") + "</p><footer>" + btn("go", place === s.zone ? "Остаться здесь" : "Отправиться", "gold wide", !!s.wave && place !== s.zone) + "</footer></section>";
   }
   function settings() {
     const bar = (k, label) => '<label class="slide">' + label + '<input type="range" min="0" max="1" step="0.05" value="' + s.sound[k] + '" data-volume="' + k + '" /></label>';
@@ -172,7 +172,7 @@ export function createPanel(g) {
     book = false;
     if (id === "craft") { if (o.tab) tab = o.tab; if (o.recipe) recipe = o.recipe; }
     if (id === "journal") page = s.step >= STEPS.length ? CHAPTERS.length - 1 : STEPS[s.step].chapter;
-    if (id === "map") place = o.place ?? s.zone;
+    if (id === "map") g.warm(place = o.place ?? s.zone);
     if (id === "look") look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: "Выживший", ...s.look };
     root.hidden = false;
     render();
@@ -304,7 +304,7 @@ export function createPanel(g) {
       g.say(n === hurt.length ? "Все стены починены" : "Починено " + n + " из " + hurt.length + ", не хватает материалов");
     } else if (cmd === "demolish") { if (!trash) trash = true; else { const b = store.wall; close(); return g.demolish(b); } }
     else if (cmd === "page") page = +a;
-    else if (cmd === "place") place = +a;
+    else if (cmd === "place") g.warm(place = +a);
     else if (cmd === "go") { const to = place; close(); if (to !== s.zone) g.travel(to); return; }
     else if (cmd === "help") mode = "help";
     else if (cmd === "face") return open("look");

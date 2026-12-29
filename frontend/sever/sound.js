@@ -121,6 +121,8 @@ function hiss(at, len, freq, vol, { q = 0.8, type = "bandpass", to = sfx, bend =
 const KEYS = [
   [110, [1, 1.2, 1.5, 1.8]], [98, [1, 1.2, 1.5, 2]],
   [92.5, [1, 1.189, 1.5, 1.782]], [82.4, [1, 1.06, 1.5, 1.6]],
+  // Farm, town, hospital.
+  [98, [1, 1.26, 1.5, 1.682]], [87.3, [1, 1.189, 1.5, 1.782]], [77.8, [1, 1.122, 1.5, 1.587]],
 ];
 // Slow pads and a few distant piano-like notes. Never the same twice.
 function score() {
@@ -140,11 +142,34 @@ function score() {
     nextNote = now + rnd(7, 10);
   }
   if (now > nextCrow) {
-    if (mood < 2) crow(now);
+    if (mood < 2 || (mood === 5 && Math.random() < 0.6)) crow(now);
+    else if (mood === 4) (Math.random() < 0.2 ? crow : birds)(now);
+    else if (mood === 5) creak(now);
+    else if (mood === 6) drip(now);
     else if (mood === 3) tone(rnd(70, 95), now, 3.5, 0.05, "sawtooth", echo, 1.4, 0.7);
     else hiss(now, 2.2, 700, 0.03, { to: echo, attack: 0.9, bend: 0.4 });
-    nextCrow = now + rnd(13, 30);
+    nextCrow = now + (mood === 4 || mood === 6 ? rnd(5, 13) : rnd(13, 30));
   }
+}
+const aside = () => {
+  const pan = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain();
+  if (pan.pan) pan.pan.value = rnd(-0.8, 0.8);
+  pan.connect(music);
+  return pan;
+};
+function birds(at) {
+  const to = aside(), base = rnd(2500, 3600), up = Math.random() < 0.5 ? 1.25 : 0.8;
+  for (let i = 0, t = at; i < Math.floor(rnd(3, 8)); i++, t += rnd(0.1, 0.24)) tone(base * rnd(0.9, 1.15), t, rnd(0.07, 0.13), 0.028, "sine", to, 0.012, up);
+}
+// A sign that swings in the wind.
+function creak(at) {
+  const to = aside();
+  for (let i = 0; i < 3; i++) tone(rnd(310, 360), at + i * 0.9, 0.55, 0.014, "sawtooth", to, 0.2, i % 2 ? 0.78 : 1.3);
+}
+// Water somewhere behind a wall.
+function drip(at) {
+  const to = aside();
+  for (let i = 0; i < Math.floor(rnd(2, 5)); i++) tone(rnd(900, 1250), at + i * rnd(0.7, 1.1), 0.11, 0.05, "sine", to, 0.002, 1.7);
 }
 function crow(at) {
   const pan = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain();
@@ -193,7 +218,8 @@ function growl(at, base, len, vol, bend = 0.75) {
 const bell = (at, notes, gap, vol = 0.09) => notes.forEach((f, i) => tone(f, at + i * gap, 0.9, vol, "triangle", sfx, 0.008).connect(echo));
 const SOUNDS = {
   step(t, v, floor) {
-    if (floor) { tone(rnd(105, 130), t, 0.09, 0.16 * v, "sine", sfx, 0.003, 0.6); hiss(t, 0.05, 1100, 0.07 * v); }
+    if (floor === 2) { hiss(t, 0.05, rnd(1000, 1500), 0.11 * v, { q: 0.9 }); tone(rnd(140, 170), t, 0.05, 0.07 * v, "sine", sfx, 0.002, 0.6); }
+    else if (floor) { tone(rnd(105, 130), t, 0.09, 0.16 * v, "sine", sfx, 0.003, 0.6); hiss(t, 0.05, 1100, 0.07 * v); }
     else { hiss(t, 0.1, rnd(420, 620), 0.13 * v, { q: 0.6 }); hiss(t + 0.03, 0.09, rnd(2400, 3400), 0.028 * v); }
   },
   swing(t) { hiss(t, 0.2, 620, 0.22, { bend: 2.8, attack: 0.07, q: 1.6 }); },
@@ -206,6 +232,7 @@ const SOUNDS = {
   click(t) { tone(880, t, 0.04, 0.08, "square", sfx, 0.002, 0.7); hiss(t, 0.02, 3800, 0.1); },
   open(t) { hiss(t, 0.24, 1100, 0.17, { bend: 3, attack: 0.09, q: 2.2 }); tone(300, t + 0.17, 0.06, 0.09, "triangle", sfx, 0.002); },
   crate(t) { for (let i = 0; i < 4; i++) tone(rnd(300, 360) + i * 40, t + i * 0.06, 0.09, 0.05, "sawtooth", sfx, 0.01); tone(120, t + 0.26, 0.16, 0.3, "sine", sfx, 0.003, 0.6); },
+  door(t, v) { for (let i = 0; i < 3; i++) tone(rnd(190, 230) + i * 26, t + i * 0.07, 0.13, 0.05 * v, "sawtooth", sfx, 0.03, 1.12); hiss(t, 0.2, 900, 0.12 * v, { attack: 0.06, bend: 1.4 }); tone(120, t + 0.24, 0.09, 0.12 * v, "sine", sfx, 0.004, 0.7); },
   drop(t) { tone(190, t, 0.08, 0.17, "triangle", sfx, 0.002, 0.6); hiss(t, 0.05, 1300, 0.12); },
   equip(t) { hiss(t, 0.1, 1900, 0.2, { bend: 0.5 }); tone(640, t + 0.06, 0.1, 0.1, "triangle", sfx, 0.002, 1.3); },
   eat(t) { for (let i = 0; i < 3; i++) hiss(t + i * 0.19, 0.09, rnd(1100, 1700), 0.3, { q: 1.5 }); },

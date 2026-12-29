@@ -1,5 +1,5 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
-import { ITEMS, STEPS, RECIPES, BUILDS, MACHINES, FORT, GRADES, SKILLS, BRANCHES, LEVELS, PRINTS, GATE, RANKS, TOP, FIXES } from "./data.js";
+import { ITEMS, ZONES, STEPS, RECIPES, BUILDS, MACHINES, FORT, GRADES, SKILLS, BRANCHES, LEVELS, PRINTS, GATE, RANKS, TOP, FIXES } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const STORE = 15;
@@ -368,6 +368,8 @@ export function restore(raw, oldRaw) {
     const s = JSON.parse(raw);
     if (s?.v === 2 && Array.isArray(s.bag)) {
       const base = fresh();
+      // A place this version does not know: start at home.
+      if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z });
       while (s.bag.length < base.bag.length) s.bag.push(null);
       return refit(retell({ ...base, story: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }));
     }
