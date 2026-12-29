@@ -96,9 +96,12 @@ function scenery(root, length) {
   // 125 m: the cart.
   put("wagon", 5.5, 125, 0.5, { hay: true }); put("barrow", -5.2, 122, 2.1); put("milkcan", 4.7, 128.6, 0);
   // The gate of the farm, a barn behind it, a lantern on a pole.
-  put("arch", 0, length, 0, { shade: 0 }); put("mailbox", 3.6, length - 2.6, 0); put("pumpkins", -3.6, length - 1.6, 0.4);
+  // Wide enough for everybody who runs along the edge.
+  b.at(0, -length); for (const s of [-1, 1]) { b.box("wood", 0xc0a080, s * 4.4, 0, 0, 0.3, 4, 0.3).box("rock", 0xc0b8b0, s * 4.4, 0, 0, 0.55, 0.3, 0.55); b.bar("wood", 0xb89878, s * 4.4, 3, 0, s * 3.5, 3.92, 0, 0.15).rod("*metal", 0x5a5450, s * 1.25, 3.95, 0, s * 1.25, 3.5, 0, 0.016, 4); }
+  b.box("wood", 0xb89878, 0, 3.9, 0, 9.9, 0.26, 0.3).box("wood", 0xe0c09a, 0, 2.86, 0, 3.1, 0.68, 0.08).sign("farm", 0, 2.92, 0.05, 2.9, 0.57).sign("farm", 0, 2.92, -0.05, 2.9, 0.57, P);
+  put("mailbox", 5.3, length - 1.2, 0); put("pumpkins", -5.2, length - 1.6, 0.4);
   b.at(8.6, -(length + 9)).box("plank", 0x9a5a48, 0, 0, 0, 7, 3.4, 9).box("grain", 0xe8e2d4, 0, 0, 4.52, 2.6, 2.7, 0.05); b.at(8.6, -(length + 9)); for (const s of [-1, 1]) b.box("shingle", 0x7a6a5e, s * 2, 3.9, 0, 4.7, 0.14, 9.8, 0, 0, -s * 0.52);
-  b.at(2.9, -(length + 1)).rod("wood", 0x9a8068, 0, 0, 0, 0, 3.1, 0, 0.06, 7).rod("wood", 0x9a8068, 0, 3, 0, -0.6, 3.05, 0, 0.04, 6); b.frame(-0.58, 2.62, 0, 0, 0, 0, () => ALL.lantern[3](b, {}, W), 1.6);
+  b.at(5.4, -(length + 1)).rod("wood", 0x9a8068, 0, 0, 0, 0, 3.1, 0, 0.06, 7).rod("wood", 0x9a8068, 0, 3, 0, -0.6, 3.05, 0, 0.04, 6); b.frame(-0.58, 2.62, 0, 0, 0, 0, () => ALL.lantern[3](b, {}, W), 1.6);
   for (const [x, m] of [[-6, 20], [6.6, 29], [-6.4, 43], [6.2, 52], [-6.2, 78], [6.9, 90], [-6.6, 104], [6.4, 110], [-6.2, 134], [7, 140]]) bush(b, x, -m, { tone: pick(["red", "gold", "olive"]), k: 0.9 + rand() * 0.6 });
   // High dry grass along both sides, thinner far from the road.
   b.on({ vary: 0.22 }, () => {
@@ -244,7 +247,7 @@ export function createFog({ road, back = false, gun = null, mild = false }) {
   }
   function body(f, run, dt) {
     const o = bodies.get(f.id), g = o.r.g, away = f.z - run.m;
-    g.visible = f.state !== "hidden" && away > -1.2 && !(f.state === "past" && away < -1);
+    g.visible = f.state !== "hidden" && (away > -1.2 || run.held?.id === f.id) && !(f.state === "past" && away < -1);
     if (!g.visible) return;
     const dx = run.x - f.x, speed = Math.abs(f.x - o.x) / Math.max(dt, 1e-4), down = f.state === "down";
     o.x = f.x;
@@ -254,10 +257,11 @@ export function createFog({ road, back = false, gun = null, mild = false }) {
     o.idle += dt;
     o.phase += dt * (speed * 2.6 + 0.9);
     // Turns to the road first, then to the hero.
-    const want = Math.atan2(dx * (f.state === "grab" ? 1 : 0.6) + (f.state === "seen" ? Math.sign(f.aim - f.x || dx) * 1.4 : 0), Math.max(1.2, away)), turn = Math.atan2(Math.sin(want - o.turn), Math.cos(want - o.turn));
+    const held = run.held?.id === f.id;
+    const want = held ? 0 : Math.atan2(dx * (f.state === "grab" ? 1 : 0.6) + (f.state === "seen" ? Math.sign(f.aim - f.x || dx) * 1.4 : 0), Math.max(1.2, away)), turn = Math.atan2(Math.sin(want - o.turn), Math.cos(want - o.turn));
     o.turn += turn * Math.min(1, dt * 6);
     if (down) o.fall = Math.min(1, o.fall + dt * 2.6);
-    const lunge = f.state === "grab" ? Math.max(0, Math.min(1, (RUN.grab - away) / 4.2)) : 0;
+    const lunge = held ? 1 : f.state === "grab" ? Math.max(0, Math.min(1, (RUN.grab - away) / 4.2)) : 0;
     pose(o.r, { phase: o.phase, move: down ? 0 : Math.min(1, 0.25 + speed * 0.6), idle: o.idle, undead: true, act: 0 });
     // Reaching out: both arms to the hero, the body after them.
     const [l, r] = o.r.arms, claw = Math.sin(o.idle * 8) * 0.12 * lunge, near = dx > 0 ? 1 : -1;
@@ -265,6 +269,10 @@ export function createFog({ road, back = false, gun = null, mild = false }) {
     l.up.rotation.set(-1.45 - 0.62 * lunge - (near > 0 ? 0.16 * lunge : 0) + claw, 0, -0.1 - 0.12 * lunge); l.low.rotation.set(-0.62 + 0.5 * lunge, 0, 0);
     r.up.rotation.set(-1.6 - 0.5 * lunge - (near < 0 ? 0.16 * lunge : 0) - claw, 0, 0.1 + 0.12 * lunge); r.low.rotation.set(-0.5 + 0.4 * lunge, 0, 0);
     const e = o.fall * o.fall;
+    // In his grip they stand face to face, and he shakes the hero.
+    if (held) { shake = Math.max(shake, 0.45); o.near = 1; }
+    else if (o.near && !down) o.near = 0;
+    if (o.near) { g.position.set(run.x + Math.sin(clock * 31) * 0.02 * (held ? 1 : 0), 0.12 * e, -run.m - 0.98 - e * 0.5); g.rotation.set(down ? -1.5 * e : 0.06 + Math.sin(clock * 23) * 0.03, down ? o.turn : 0, 0, "YXZ"); return; }
     g.position.set(f.x, down ? 0.12 * e : 0, -f.z + lunge * 0.25);
     g.rotation.set(down ? -1.5 * e : 0.12 + lunge * 0.2, o.turn, down ? 0.25 * e * f.side : 0, "YXZ");
   }

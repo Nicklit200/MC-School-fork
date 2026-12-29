@@ -269,8 +269,11 @@ const SOUNDS = {
   alarm(t) { for (let i = 0; i < 3; i++) tone(390, t + i * 1.15, 1.1, 0.13, "sawtooth", sfx, 0.4, 1.7).connect(echo); },
   death(t) { tone(196, t, 2.6, 0.2, "sawtooth", echo, 0.05, 0.3); tone(98, t, 2.2, 0.35, "sine", sfx, 0.02, 0.5); },
 };
-export function play(name, v = 1, extra) {
+// pan: from -1, on the left, to 1, on the right.
+export function play(name, v = 1, extra, pan = 0) {
   if (!ac || ac.state !== "running" || v < 0.03) return;
-  SOUNDS[name]?.(ac.currentTime + 0.005, v, extra);
+  const out = sfx;
+  if (pan && ac.createStereoPanner) { sfx = ac.createStereoPanner(); sfx.pan.value = Math.max(-1, Math.min(1, pan)); sfx.connect(out); }
+  try { SOUNDS[name]?.(ac.currentTime + 0.005, v, extra); } finally { sfx = out; }
 }
 export const soundNames = Object.keys(SOUNDS);

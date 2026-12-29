@@ -1,0 +1,163 @@
+// The run itself: keeps the clock, reads fingers and keys and shows what the rules in roads.js say.
+import { createFog } from "./fog.js";
+import { RUN, foesOf, finishRun, left, startRun, stepRun, total } from "./roads.js";
+import { glyph } from "./icons.js";
+import { play } from "./sound.js";
+
+const num = (n, one, few, many) => n + " " + (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? few : many);
+// Half of the screen is a direction. A narrow strip in the middle means straight on.
+export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.03 ? 0 : Math.sign(u); };
+
+// gun: its key or null, ammo(): rounds that are left, sound: how it fires. onShot and onStab take a round
+// and the knife away, onEnd(done, result) is called once.
+export function createRunner({ R, s, road, back = false, gun = null, sound = "shot", ammo = () => 0, knife = false, names, seed = Date.now() % 1e9, mild = false, onShot, onStab, onEnd }) {
+  const view = createFog({ road, back, gun, mild }), run = startRun(s, road, back, seed, { knife }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
+  view.meet(run);
+  let acc = 0, wantShot = null, wantStab = false, paused = false, over = false, closed = false, walked = 0, dry = false, tipUntil = 4.5, note = "", noteUntil = 0;
+  const marks = (back ? [...road.groups].reverse() : road.groups).map((g) => ({ g, m: back ? road.length - g.at : g.at }));
+  box.id = "run";
+  box.innerHTML = '<div class="haze"></div><div class="hearts">' + Array.from({ length: RUN.hearts }, () => "<i>" + glyph("heart") + "</i>").join("") + '</div><div class="way"><b></b><div class="line"><i></i>' + marks.map((k) => '<u style="left:' + (100 * k.m) / road.length + '%"></u>').join("") + '</div></div><button class="hold" data-run="pause" aria-label="Пауза">' + glyph("pause") + '</button><div class="arrow l">' + glyph("prev") + '</div><div class="arrow r">' + glyph("next") + '</div><div class="kit"><span class="ammo">' + glyph("bullet") + '<b></b></span><span class="blade">' + glyph("knife") + '</span></div><p class="tip" role="status"></p><div class="grip" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("knife") + '<b>Бейте ножом!</b></div><div class="slip" hidden></div>';
+  document.body.append(box);
+  const $ = (q) => box.querySelector(q), hearts = [...box.querySelectorAll(".hearts i")], dots = [...box.querySelectorAll(".way u")];
+  const say = (t, sec = 2) => { note = t; noteUntil = run.t + sec; };
+  const armed = () => (gun ? ammo() : 0);
+
+  // ---------- fingers and keys ----------
+  function down(e) {
+    if (e.target.closest("button")) return;
+    e.preventDefault();
+    if (paused || over) return;
+    if (run.held) { wantStab = true; return; }
+    const f = armed() > 0 ? view.pick(e.clientX, e.clientY, run, innerWidth, innerHeight) : null;
+    // A finger that fired does not steer, and one that steers does not fire.
+    if (f) { wantShot = f.id; return; }
+    fingers.set(e.pointerId, sideOf(e.clientX, innerWidth));
+  }
+  const slide = (e) => { if (fingers.has(e.pointerId)) fingers.set(e.pointerId, sideOf(e.clientX, innerWidth)); };
+  const up = (e) => fingers.delete(e.pointerId);
+  const letGo = () => { fingers.clear(); keys.clear(); wantShot = null; wantStab = false; };
+  function key(e) {
+    const on = e.type === "keydown";
+    if (["KeyA", "ArrowLeft", "KeyD", "ArrowRight"].includes(e.code)) { if (on && !paused) keys.add(e.code); else keys.delete(e.code); }
+    else if (on && !e.repeat && ["Space", "KeyF", "KeyE"].includes(e.code)) { if (run.held) wantStab = true; }
+    else if (on && !e.repeat && e.code === "Escape") { if (!over) pause(!paused); }
+    else return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+  const lost = () => { letGo(); if (!over) pause(true); };
+  const hide = () => document.hidden && lost();
+  const click = (e) => { const b = e.target.closest("[data-run]"); if (!b) return; play("click"); act(b.dataset.run); };
+  function act(k) {
+    if (k === "pause") pause(true);
+    else if (k === "on") pause(false);
+    else if (k === "quit") end(false, "quit");
+    else if (k === "again") end(false, "again");
+    else if (k === "next") end(run.state === "done");
+  }
+  box.addEventListener("pointerdown", down);
+  box.addEventListener("pointermove", slide);
+  box.addEventListener("pointerup", up);
+  box.addEventListener("pointercancel", up);
+  box.addEventListener("click", click);
+  window.addEventListener("keydown", key, true);
+  window.addEventListener("keyup", key, true);
+  window.addEventListener("blur", lost);
+  document.addEventListener("visibilitychange", hide);
+  const fit = () => view.size(innerWidth, innerHeight);
+  window.addEventListener("resize", fit);
+  fit();
+
+  // ---------- what happens ----------
+  function pause(on) {
+    if (over) return;
+    paused = on;
+    letGo();
+    card(on ? "<h1>Пауза</h1><p>" + names.to + ": ещё " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + '.</p><footer><button data-run="on" class="gold">Продолжить</button><button data-run="quit">Вернуться</button></footer>' : null);
+  }
+  function card(html) { const c = $(".slip"); c.hidden = !html; c.innerHTML = html || ""; c.querySelector("button")?.focus({ preventScroll: true }); }
+  function event(e) {
+    const f = run.foes.find((o) => o.id === e.id), pan = e.side * 0.75;
+    if (e.t === "seen") play("groan", 0.9, undefined, f.from === "right" || f.from === "left" ? f.side * 0.85 : pan * 0.6);
+    else if (e.t === "grab") play("attack", 0.85, undefined, pan * 0.6);
+    else if (e.t === "shot") { onShot?.(); view.shot(); play(sound); setTimeout(() => play("die", 1, undefined, pan * 0.5), 90); if (!armed()) { dry = true; say("Патроны закончились. Уклоняйтесь"); } }
+    else if (e.t === "held") { letGo(); view.hurt(); play("attack", 1); }
+    else if (e.t === "stab") { onStab?.(); play("hit"); play("die"); say("Нож сломался, зато вы живы"); }
+    else if (e.t === "hurt") { view.hurt(); play("hurt"); box.classList.remove("bite"); void box.offsetWidth; box.classList.add("bite"); }
+    else if (e.t === "lost") {
+      over = true;
+      play("death");
+      card("<h1>Вас повалили</h1><p>До цели оставалось " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + ". Зомби этого забега остались в поле, потраченные патроны не вернутся.</p>" + '<footer><button data-run="again" class="gold">Ещё раз</button><button data-run="quit">Вернуться</button></footer>');
+    } else if (e.t === "done") finish();
+  }
+  let result = null;
+  function finish() {
+    over = true;
+    result = finishRun(s, run);
+    const rest = result.left.reduce((a, b) => a + b, 0);
+    play(result.freed ? "chapter" : "task");
+    const text = result.freed ? "Дорога свободна. " + names.link + " Теперь туда и обратно можно пройти без забега." : result.killed ? "Убито зомби: " + result.killed + ". В поле осталось " + rest + " из " + total(road) + "." : "В поле осталось " + rest + " зомби." + (names.advice ? " " + names.advice : "");
+    card("<h1>" + (back ? "Вы дома" : "Вы на месте") + "</h1><p>" + text + '</p><ul class="fields">' + road.groups.map((g, i) => '<li class="' + (result.left[i] ? "" : "ok") + '">' + g.name + "<b>" + (result.left[i] || glyph("check")) + "</b></li>").join("") + '</ul><footer><button data-run="next" class="gold">Дальше</button></footer>');
+  }
+  function end(done, how) {
+    if (closed) return;
+    closed = true;
+    for (const [n, f] of [["keydown", key], ["keyup", key]]) window.removeEventListener(n, f, true);
+    window.removeEventListener("blur", lost);
+    window.removeEventListener("resize", fit);
+    document.removeEventListener("visibilitychange", hide);
+    box.remove();
+    view.clear();
+    onEnd?.(done, how || "done", result);
+  }
+
+  // ---------- the clock ----------
+  function steer() {
+    let d = 0;
+    for (const v of fingers.values()) d = v;
+    return d || (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
+  }
+  function frame(dt) {
+    if (closed) return;
+    if (!paused && !over) {
+      acc = Math.min(acc + dt, 0.12);
+      while (acc >= RUN.step && run.state === "run") {
+        acc -= RUN.step;
+        const at = run.m, events = stepRun(run, { dir: steer(), shoot: wantShot, armed: armed(), stab: wantStab });
+        if (wantShot && events.some((e) => e.t === "shot")) wantShot = null;
+        wantStab = false;
+        walked += run.m - at;
+        if (walked > 1.8) { walked -= 1.8; play("step", 0.8, 0); }
+        events.forEach(event);
+      }
+      // A tap that came too early is not kept for later.
+      wantShot = null;
+    }
+    if (closed) return;
+    view.move(run, paused ? 0 : dt);
+    R.setClearColor(view.scene.fog.color, 1);
+    R.render(view.scene, view.cam);
+    hud();
+  }
+  const set = (el, k, v) => { if (el[k] !== v) el[k] = v; };
+  function hud() {
+    const n = armed(), p = run.m / road.length;
+    hearts.forEach((h, i) => h.classList.toggle("off", i >= run.hp));
+    set($(".way b"), "textContent", Math.ceil(road.length - run.m) + " м");
+    $(".way .line i").style.width = (p * 100).toFixed(1) + "%";
+    dots.forEach((d, i) => d.classList.toggle("off", marks[i].m < run.m));
+    $(".ammo").hidden = !gun;
+    if (gun) { set($(".ammo b"), "textContent", String(n)); $(".ammo").classList.toggle("empty", !n); }
+    $(".blade").hidden = !run.knife;
+    const tip = run.t < noteUntil ? note : run.t < tipUntil && !run.held ? (gun && n && !dry ? "Держите палец слева или справа, чтобы уклониться. Коснитесь зомби, чтобы выстрелить" : "Держите палец слева или справа, чтобы уклониться") : "";
+    set($(".tip"), "textContent", tip);
+    // Somebody close who is out of the picture and can still reach him.
+    let l = false, r = false;
+    for (const f of run.foes) if ((f.state === "seen" || f.state === "grab") && f.z - run.m > 0 && f.z - run.m < RUN.range) { const q = view.side(f); if (q < -0.97) l = true; if (q > 0.97) r = true; }
+    $(".arrow.l").classList.toggle("on", l);
+    $(".arrow.r").classList.toggle("on", r);
+    $(".grip").hidden = !run.held;
+    if (run.held) $(".grip .v").style.strokeDashoffset = String(289 * (run.held.t / RUN.hold));
+  }
+  return { run, view, frame, act, end, get paused() { return paused; }, get over() { return over; }, foesOf };
+}
