@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
-import { BUILDS, FROM, GRADES, ITEMS, NODES, RECIPES, STEPS } from '../../sever/data.js'
+import { BRANCHES, BUILDS, FIXES, FROM, GRADES, ITEMS, NODES, RECIPES, SKILLS, STEPS } from '../../sever/data.js'
 
 describe('Sever inventory', () => {
   it('keeps the pack closed until a backpack is worn', () => {
@@ -120,6 +120,32 @@ describe('Sever inventory', () => {
     const late = inv.restore(JSON.stringify({ ...old, step: 23, won: true }), null)
     expect(STEPS[late.step].tasks[0].key).toBe('get:coal')
     expect(inv.restore(JSON.stringify(s), null).step).toBe(8)
+  })
+
+  it('gives one skill point per level and fills the tree at level 100', () => {
+    const s = inv.fresh()
+    expect([inv.level(s).l, inv.points(s), inv.maxHp(s)]).toEqual([1, 1, 100])
+    expect(inv.learn(s, 'mine')).toBe(false)
+    expect(inv.learn(s, 'wood')).toBe(true)
+    expect(inv.learn(s, 'wood')).toBe(false)
+    s.xp = 1e9
+    expect(inv.level(s).l).toBe(100)
+    expect(BRANCHES.flatMap((b: [string, string[]]) => b[1]).sort()).toEqual(Object.keys(SKILLS).sort())
+    for (const [, list] of BRANCHES) for (const k of list) while (inv.rank(s, k) < 10) expect(inv.learn(s, k), k).toBe(true)
+    expect([inv.points(s), inv.maxHp(s), inv.bonus(s, 'melee')]).toEqual([0, 120, 0.2])
+    s.gear.back = inv.make('pack')
+    expect(inv.slotCount(s)).toBe(s.bag.length)
+  })
+
+  it('mends tools at rank five and guns at rank ten', () => {
+    const s = inv.fresh(), axe = { k: 'axe', n: 1, w: 3 }, gun = { k: 'pistol', n: 1, w: 3 }
+    for (const k of Object.keys(FIXES)) expect(ITEMS[k].wear, k).toBeGreaterThan(0)
+    for (const k of ['log', 'stone', 'steel']) inv.give(s, k, 1)
+    expect(inv.mend(s, axe)).toBe(false)
+    s.skills.craft = 5
+    expect([inv.mend(s, axe), axe.w, inv.count(s, 'log'), inv.mend(s, gun)]).toEqual([true, ITEMS.axe.wear, 0, false])
+    s.skills.craft = 10
+    expect(inv.mend(s, gun)).toBe(true)
   })
 
   it('moves loot from a first edition save and survives damaged data', () => {
