@@ -395,12 +395,16 @@ export function createWorld(scene, s, arrive) {
     const grid = (grids[who] ??= bake(who));
     const sx = cell(from.x), sz = cell(from.z), ex = cell(to.x), ez = cell(to.z), start = sz * N + sx, end = ez * N + ex;
     if (start === end) return [];
-    const g = new Float32Array(N * N).fill(1e9), back = new Int32Array(N * N).fill(-1), heap = [[0, start]];
+    const g = new Float32Array(N * N).fill(1e9), back = new Int32Array(N * N).fill(-1), seen = new Uint8Array(N * N), heap = [[0, start]];
     const h = (i) => Math.hypot((i % N) - ex, Math.floor(i / N) - ez);
     let best = start, bestH = h(start);
     g[start] = 0;
-    while (heap.length && limit--) {
+    while (heap.length && limit > 0) {
       const top = pop(heap)[1];
+      // One look at every cell is enough, otherwise a long way around the house uses up the limit.
+      if (seen[top]) continue;
+      seen[top] = 1;
+      limit--;
       if (h(top) < bestH) { best = top; bestH = h(top); }
       if (top === end || bestH < 1.5) break;
       const x = top % N, z = Math.floor(top / N);

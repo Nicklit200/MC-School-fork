@@ -21,7 +21,7 @@ const low = (t) => t[0].toLowerCase() + t.slice(1), list = (cost) => Object.entr
 export function createBuilder(g) {
   const { s, R, cam, sun, scene } = g, el = R.domElement, root = document.getElementById("builder");
   // single: he came from a window with one thing to put down, the game goes on as soon as that is done.
-  let on = false, k = 0, view = { x: 0, z: 0, d: 58 }, hand = null, picked = null, asked = null, wish = null, sure = false, last = null, scroll = 0, wide = false, single = false;
+  let on = false, k = 0, view = { x: 0, z: 0, d: 58 }, hand = null, picked = null, asked = null, wish = null, sure = false, last = null, scroll = 0, wide = false, single = false, seek = null;
 
   // ---------- the camera ----------
   // From here almost the whole base fits on the screen, on a narrow one a little further away.
@@ -31,7 +31,7 @@ export function createBuilder(g) {
   function clamp() {
     const most = far();
     view.d = Math.max(NEAR, Math.min(most, view.d));
-    const reach = 5 + 15 * ((most - view.d) / (most - NEAR));
+    const reach = 12 + 8 * ((most - view.d) / (most - NEAR));
     view.x = Math.max(-reach, Math.min(reach, view.x));
     view.z = Math.max(-reach, Math.min(reach, view.z));
   }
@@ -46,6 +46,7 @@ export function createBuilder(g) {
   const pixel = () => (view.d * 0.536) / innerHeight;
   // Drags the ground from one point of the screen to another, closer or further away on the way.
   function pull(x0, y0, x1, y1, zoom = 1) {
+    seek = null;
     const a = under(x0, y0);
     view.d *= zoom;
     clamp();
@@ -112,11 +113,12 @@ export function createBuilder(g) {
     }`, 2);
   // The room it takes with a frame around it, and an arrow where its front is.
   const outlined = () => flat(new T.PlaneGeometry(12, 12), { size: { value: new T.Vector3() }, tint: { value: new T.Color() }, px: { value: 0.05 }, front: { value: 1 } }, `uniform vec3 size, tint; uniform float px, front; varying vec2 p;
+    float inside(float d) { return 1. - smoothstep(-px, px, d); }
     void main() {
       float d = size.z > 0. ? length(p) - size.z : max(abs(p.x) - size.x, abs(p.y) - size.y), t = max(.05, px * 2.2), k = clamp(px * 11., .55, 1.1);
       vec2 q = vec2(abs(p.x), p.y - (size.z > 0. ? size.z : size.y) - t - px * 3.);
-      float arrow = front * smoothstep(px, -px, max(-q.y, q.x * 1.1 + q.y - k)), edge = smoothstep(px, -px, abs(d - t * .5) - t * .5);
-      gl_FragColor = vec4(mix(tint, vec3(1.), arrow), max(max(edge, arrow), smoothstep(px, -px, d) * .3));
+      float arrow = front * inside(max(-q.y, q.x * 1.1 + q.y - k)), edge = inside(abs(d - t * .5) - t * .5);
+      gl_FragColor = vec4(mix(tint, vec3(1.), arrow), max(max(edge, arrow), inside(d) * .3));
     }`, 3);
   const pad = outlined(), doors = [0, 1, 2, 3].map(outlined);
   for (const m of [pad, ...doors]) m.material.depthTest = false;
@@ -338,7 +340,7 @@ export function createBuilder(g) {
     for (const o of g.world.objects) {
       const known = yard.movable(o) || o.hole || o.ruin || ["well", "truck"].includes(o.t);
       if (!known || (o.hole && !yard.repairs(g.world, s, o).length)) continue;
-      const { r = 0, hw = r, hd = r } = o.hw ? { hw: o.hw, hd: o.hd } : footprint(o.t, o.rot), tall = o.t === "floor" || o.t === "rug" ? 0.1 : o.hole || o.ruin ? 1.2 : FORT.includes(o.t) || o.t === "wardrobe" ? 1.9 : 0.9;
+      const { r = 0, hw = r, hd = r } = o.hw ? { hw: o.hw, hd: o.hd } : footprint(o.t, o.rot), tall = (o.tall ??= Math.min(2.2, new T.Box3().setFromObject(o.g).max.y));
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       for (const i of [-1, 1]) for (const j of [-1, 1]) for (const h of [0, tall]) { const [a, b] = onScreen(o.x + i * hw, h, o.z + j * hd); x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); }
       const out = Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, y0 - y, y - y1)), d = out * 2 + Math.hypot((x0 + x1) / 2 - x, (y0 + y1) / 2 - y) * 0.3 + (o.t === "floor" ? 14 : o.t === "rug" ? 8 : 0);
@@ -408,6 +410,7 @@ export function createBuilder(g) {
   const fingers = new Map(), keys = new Set();
   let act = null, grab = null;
   const apart = ([a, b]) => Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), middle = ([a, b]) => [(a.x + b.x) / 2, (a.y + b.y) / 2];
+  const follow = () => { const { f, dx, dy } = grab, p = under(f.x + dx, Math.max(66, f.y + dy)); aim(p.x, p.z); };
   // How far from the finger a thing has to be, so that it can be seen.
   const lift = () => { const { r = 0, hw = r, hd = r } = footprint(hand.t); return Math.min(150, 50 + (Math.max(hw, hd) * 0.8) / pixel()); };
   el.addEventListener("pointerdown", (e) => {
@@ -440,6 +443,7 @@ export function createBuilder(g) {
   const up = (e) => {
     if (!fingers.delete(e.pointerId) || !on) return;
     if (e.type === "pointerup" && act && !act.how && !fingers.size) touch(e.clientX, e.clientY, act.mouse);
+    if (hand && grab) follow();
     grab = null;
     // After two fingers the one that is left goes on dragging the ground.
     const [rest] = fingers.values();
@@ -465,14 +469,18 @@ export function createBuilder(g) {
     jolt = Math.max(0, jolt - dt);
     const held = (a, b) => +(keys.has(a) || keys.has(b)), x = held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft"), y = held("KeyS", "ArrowDown") - held("KeyW", "ArrowUp"), zoom = held("Minus", "NumpadSubtract") - held("Equal", "NumpadAdd"), [cx, cy] = [innerWidth / 2, innerHeight / 2];
     if (x || y || zoom) pull(cx + x * dt * 500, cy + y * dt * 500, cx, cy, Math.exp(zoom * dt * 1.6));
+    if (seek) {
+      view.x += (seek.x - view.x) * Math.min(1, dt * 7);
+      view.z += (seek.z - view.z) * Math.min(1, dt * 7);
+      clamp();
+    }
     if (hand && grab) {
       // The thing comes out above the finger, or beside it where the screen ends. At the border the ground moves on.
       const { f } = grab, long = lift(), high = Math.max(0, Math.min(long, f.y - 66)), push = (v, a, b) => (v < a ? v - a : v > b ? v - b : 0) * dt * 9, mx = push(f.x, 48, innerWidth - 48), my = push(f.y, 50, innerHeight - 40);
       if (Math.abs(f.x - cx) > innerWidth * 0.15) grab.side = f.x > cx ? -1 : 1;
       if (!grab.mouse) { grab.dx += (Math.sqrt(long * long - high * high) * grab.side - grab.dx) * Math.min(1, dt * 9); grab.dy += (-high - grab.dy) * Math.min(1, dt * 9); }
       if (mx || my) pull(cx + mx, cy + my, cx, cy);
-      const p = under(f.x + grab.dx, Math.max(66, f.y + grab.dy));
-      aim(p.x, p.z);
+      follow();
     }
     if (hand) {
       const m = Math.min(1, dt * 22), tint = hand.no ? RED : GREEN;
@@ -500,7 +508,8 @@ export function createBuilder(g) {
   }
 
   // ---------- the screen ----------
-  const chips = (cost) => '<em class="price">' + Object.entries(cost).map(([i, n]) => { const have = count(s, i); return '<i class="' + (have < n ? "short" : "") + '">' + g.art(i) + (have < n ? have + "/" : "") + n + "</i>"; }).join("") + "</em>";
+  // What it costs, with what he has when that is not enough or when stock is set.
+  const chips = (cost, stock) => '<em class="price">' + Object.entries(cost).map(([i, n]) => { const have = count(s, i); return '<i class="' + (have < n ? "short" : "") + '">' + g.art(i) + (stock || have < n ? have + "/" : "") + n + "</i>"; }).join("") + "</em>";
   const KEYS = { turn: "R", put: "Enter", back: "Esc", done: "B" };
   const tool = (op, pic, text, cls = "") => '<button data-b="' + op + '" class="' + cls + '"' + (KEYS[op] ? ' title="' + KEYS[op] + '"' : "") + ">" + pic + "<span>" + text + "</span></button>";
   function card(t) {
@@ -518,7 +527,7 @@ export function createBuilder(g) {
   function tray() {
     if (hand) {
       const { t, o } = hand;
-      return '<div class="tray">' + tool("back", glyph("close"), "Отмена") + what(picture(o || { t }), o ? yard.titleOf(o) : BUILDS[t].name, o ? "<small>Новое место</small>" : chips(BUILDS[t].cost) + '<small class="note">' + BUILDS[t].note + "</small>") + tool("put", glyph("check"), "Поставить", "gold") + tool("turn", glyph("turn"), "Повернуть") + "</div>";
+      return '<div class="tray">' + tool("back", glyph("close"), "Отмена") + what(picture(o || { t }), o ? yard.titleOf(o) : BUILDS[t].name, o ? "<small>Новое место</small>" : chips(BUILDS[t].cost, true) + '<small class="note">' + BUILDS[t].note + "</small>") + tool("put", glyph("check"), "Поставить", "gold") + tool("turn", glyph("turn"), "Повернуть") + "</div>";
     }
     const o = picked, b = o.built, jobs = o.hole || o.ruin ? yard.repairs(g.world, s, o) : [], next = isFort(b) && GRADES[(b.grade || 0) + 1], hurt = isFort(b) && b.hp < fortHp(b), short = (cost) => (missing(s, cost).length ? "dim" : "");
     const more = sure ? "Вернётся: " + list(yard.refund(b)) : jobs.length ? (o.hole && !o.ruin ? "Через неё в дом заходят зомби" : "Часть материала уцелела") : isFort(b) ? GRADES[b.grade || 0].name + ", " + Math.ceil(b.hp) + " из " + fortHp(b) : b?.store ? "Занято ячеек: " + b.store.filter(Boolean).length + " из " + b.store.length : b && yard.holds(b) ? "Внутри есть вещи" : b ? "" : o.folk ? "" : "Из старого дома";
@@ -557,7 +566,7 @@ export function createBuilder(g) {
       // There is only one of it: show him where.
       const o = g.world.objects.find((v) => v.built?.t === t);
       play("click");
-      if (Math.max(Math.abs(o.x - view.x), Math.abs(o.z - view.z)) > view.d * 0.2) { view.x = o.x; view.z = o.z; clamp(); }
+      if (Math.max(Math.abs(o.x - view.x), Math.abs(o.z - view.z)) > view.d * 0.2) seek = { x: o.x, z: o.z };
       choose(o);
       return draw();
     }
@@ -573,12 +582,12 @@ export function createBuilder(g) {
     if (op) OPS[op](a);
   });
   // The browser makes no click while another finger is down: with one thumb he holds the thing, with the other he turns it.
-  root.addEventListener("pointerdown", (e) => { const b = !e.isPrimary && e.pointerType !== "mouse" && e.target.closest("[data-b]"); if (b) { e.preventDefault(); b.click(); } });
+  root.addEventListener("pointerdown", (e) => { const b = !e.isPrimary && e.pointerType !== "mouse" && e.target.closest("[data-b]:not(.card)"); if (b) { e.preventDefault(); b.click(); } });
   // A mouse without a wheel to the side scrolls the strip with the usual one.
   root.addEventListener("wheel", (e) => { const box = e.target.closest(".strip"); if (box && !e.deltaX) box.scrollLeft += e.deltaY; }, { passive: true });
 
   // What the story asks for has a glow in the strip.
-  const asks = () => { const [, t] = current(s)?.tasks.find((v) => v.key.startsWith("build:") && progress(s, v) < v.n)?.key.split(":") || []; return t === "fort" ? "wall" : t; };
+  const asks = () => { const [, t] = current(s)?.tasks.find((v) => v.key.startsWith("build:") && progress(s, v) < v.n)?.key.split(":") || []; return t === "fort" ? "wall" : BUILDS[t] && yard.lacks(s, t) ? BUILDS[t].at : t; };
   // t: begins with this thing in his hand, want: the card the mark leads to.
   function open({ t = null, want = null } = {}) {
     if (on) return;
@@ -587,6 +596,7 @@ export function createBuilder(g) {
     single = !!t;
     wish = want || asks();
     scroll = 0;
+    seek = null;
     fingers.clear();
     keys.clear();
     Object.assign(view, { x: 1, z: 1.4, d: far() });
