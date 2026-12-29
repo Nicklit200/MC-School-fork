@@ -1,6 +1,7 @@
 // Guns without rounds: how sure a shot is, how many a new one has, what is left of a broken one. Pure rules, no picture.
 import { ITEMS, RECIPES } from "./data.js";
-import { bonus, give, put, rank, slotCount } from "./inventory.js";
+import { bonus, rank, slotCount } from "./inventory.js";
+import { grant } from "./stock.js";
 
 export const isGun = (k) => ITEMS[k]?.slot === "gun";
 export const num = (n, one, few, many) => n + " " + (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? few : many);
@@ -35,6 +36,6 @@ export function salvage(s, k) {
   if (rank(s, "smith") < 10) return null;
   const cost = RECIPES[k]?.cost || {}, part = ["receiver", "spring", "bolts"].find((v) => cost[v]);
   if (!part) return null;
-  if (give(s, part, 1)) put(s.chest, s.chest.length, part, 1);
+  grant(s, part);
   return part;
 }

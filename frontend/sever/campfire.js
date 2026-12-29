@@ -1,6 +1,6 @@
 // The campfire in the yard: raw meat and any log, and the roast is ready at once.
-import { count, note, put, take } from "./inventory.js";
-import { attempt, bring } from "./stock.js";
+import { count, put, take } from "./inventory.js";
+import { attempt, bring, tell } from "./stock.js";
 
 // Any wood will do. The one that grows at home comes first.
 export const WOOD = ["log", "birchlog", "oaklog", "maplelog"];
@@ -13,7 +13,7 @@ export const most = (s) => Math.min(99, count(s, "meat"), s.fire.heat + fuel(s) 
 // Returns how many there are now, or "full" if there is no place for them.
 export function roast(s, times = 1) {
   const n = Math.min(times, most(s));
-  if (n < 1) return 0;
+  if (!(n >= 1)) return 0;
   const logs = logsFor(s, n);
   if (!attempt(s, () => {
     take(s, "meat", n);
@@ -22,7 +22,6 @@ export function roast(s, times = 1) {
     return !bring(s, "roast", n);
   })) return "full";
   s.fire.heat += logs * LASTS - n;
-  note(s, "roast", 0);
   return n;
 }
 // What to do next, in plain words.
@@ -34,9 +33,10 @@ export function advice(s) {
 export function rekindle(s) {
   const v = s.fire && typeof s.fire === "object" ? s.fire : {}, list = (o) => (Array.isArray(o) ? o : []), whole = (x) => Math.max(0, Math.floor(+x) || 0);
   let heat = Math.min(LASTS - 1, whole(v.heat));
-  const wood = list(v.in)[1], burnt = Math.min(LASTS - 1, whole(v.burnt));
-  if (burnt && WOOD.includes(wood?.k) && whole(wood.n)) { wood.n = whole(wood.n) - 1; heat = LASTS - burnt; }
-  for (const o of [...list(v.in), ...list(v.out)]) if (o && [...WOOD, "meat", "roast"].includes(o.k)) { let n = whole(o.n); while (n && (n = put(s.chest, s.chest.length, o.k, n)) > 0) s.chest.push(null); }
+  const [meat, wood] = list(v.in), burnt = Math.min(LASTS - 1, whole(v.burnt)), logs = WOOD.includes(wood?.k) ? whole(wood.n) : 0, lit = !!burnt && logs > 0;
+  if (lit) heat = LASTS - burnt;
+  for (const [o, n] of [[meat, whole(meat?.n)], [wood, logs - lit], ...list(v.out).map((o) => [o, whole(o?.n)])]) if ([...WOOD, "meat", "roast"].includes(o?.k)) { let rest = n; while (rest && (rest = put(s.chest, s.chest.length, o.k, rest)) > 0) s.chest.push(null); }
+  if (v.in || v.out) tell(s);
   s.fire = { t: "fire", heat };
   return s;
 }
