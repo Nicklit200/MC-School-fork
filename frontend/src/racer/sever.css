@@ -21,3 +21,9 @@
            env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 .sever-player iframe { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; }
+/* Two quick taps on "play" must not enlarge the page: in the game no gesture would make it small again. */
+.rg .sever-entry, .rg .sever-entry * { touch-action: manipulation; }
+.sever-player, .sever-player * { touch-action: none; }
+.sever-player.zoomed, .sever-player.zoomed * { touch-action: manipulation; }
+.sever-zoom { position: absolute; z-index: 1; margin: 0; padding: 0.7em 1em; text-align: center; color: #ffe39a; background: #11201ee6; pointer-events: none; }
+.sever-zoom[hidden] { display: none; }

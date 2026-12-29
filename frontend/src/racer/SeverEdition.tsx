@@ -6,9 +6,10 @@ import './sever.css'
 
 type PhoneApp = { ReactNativeWebView?: { postMessage(data: string): void } }
 
-function SeverPlayer({ close }: { close: () => void }) {
+function SeverPlayer({ close, uk }: { close: () => void; uk: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const probe = useRef<HTMLDivElement>(null)
+  const note = useRef<HTMLParagraphElement>(null)
   // Keeps the game's buttons clear of the camera cut-out and the home bar.
   const passInsets = useRef(() => {
     const page = frame.current?.contentDocument?.documentElement
@@ -20,6 +21,31 @@ function SeverPlayer({ close }: { close: () => void }) {
     page.style.setProperty('--sl', css.paddingLeft || '0px')
     frame.current?.contentWindow?.dispatchEvent(new Event('resize'))
   }).current
+  // Two quick taps enlarge a page in Safari. In the game every gesture belongs to the player, so as long as the page is
+  // larger than usual, two fingers may make it small again, and a line says so in the part he sees.
+  const watchZoom = useRef(() => {
+    const view = window.visualViewport, large = !!view && view.scale > 1.02
+    // The frame may still be empty.
+    frame.current?.contentDocument?.documentElement?.classList.toggle('zoomed', large)
+    if (!note.current) return
+    note.current.parentElement?.classList.toggle('zoomed', large)
+    note.current.hidden = !large
+    if (large) Object.assign(note.current.style, { left: `${view.offsetLeft}px`, top: `${view.offsetTop}px`, width: `${view.width}px`, fontSize: `${15 / view.scale}px` })
+  }).current
+  useEffect(() => {
+    // Browsers that listen to the page do not enlarge it at all while he plays.
+    const meta = document.querySelector<HTMLMetaElement>('meta[name=viewport]'), usual = meta?.content
+    if (meta) meta.content = `${usual}, maximum-scale=1, user-scalable=no`
+    const view = window.visualViewport
+    view?.addEventListener('resize', watchZoom)
+    view?.addEventListener('scroll', watchZoom)
+    watchZoom()
+    return () => {
+      if (meta && usual !== undefined) meta.content = usual
+      view?.removeEventListener('resize', watchZoom)
+      view?.removeEventListener('scroll', watchZoom)
+    }
+  }, [watchZoom])
   useEffect(() => {
     const webView = (window as PhoneApp).ReactNativeWebView
     const fullscreen = (on: boolean) => webView?.postMessage(JSON.stringify({ type: 'mindcrafti:fullscreen', on }))
@@ -47,7 +73,8 @@ function SeverPlayer({ close }: { close: () => void }) {
   return createPortal(
     <div className="sever-player" role="dialog" aria-modal="true" aria-label="Северный рубеж">
       <iframe ref={frame} data-sever="" title="Северный рубеж" src="/sever/index.html" allow="fullscreen"
-        onLoad={() => { passInsets(); frame.current?.contentWindow?.focus() }} />
+        onLoad={() => { passInsets(); watchZoom(); frame.current?.contentWindow?.focus() }} />
+      <p className="sever-zoom" ref={note} hidden>{uk ? 'Сторінку збільшено. Зведіть два пальці, щоб повернути розмір.' : 'Страница увеличена. Сведите два пальца, чтобы вернуть размер.'}</p>
       <div className="sever-insets" ref={probe} />
     </div>,
     document.body,
@@ -71,6 +98,6 @@ export default function SeverEdition({ uk }: { uk: boolean }) {
       </div>
       <button ref={play} type="button" onClick={() => setOpen(true)}>{uk ? 'Грати' : 'Играть'} ›</button>
     </div>
-    {open && <SeverPlayer close={close} />}
+    {open && <SeverPlayer close={close} uk={uk} />}
   </>
 }

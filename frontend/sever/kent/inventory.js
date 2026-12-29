@@ -1,0 +1,432 @@
+// Pure state logic without the DOM or WebGL, so unit tests can cover it.
+import { ITEMS, ZONES, STEPS, RECIPES, BUILDS, MACHINES, FORT, GRADES, SKILLS, BRANCHES, LEVELS, PRINTS, GATE, RANKS, TOP, FIXES, HEAVY } from "./data.js";
+export const POCKETS = 10;
+export const PACK = 15;
+export const BIGPACK = 25;
+export const STORE = 15;
+export const ROW = 5;
+// Skills: two percent per rank, something new at rank five and ten.
+export const rank = (s, k) => s.skills?.[k] || 0;
+export const bonus = (s, k) => rank(s, k) * 0.02;
+export const points = (s) => Math.max(0, level(s).l - Object.keys(SKILLS).reduce((a, k) => a + rank(s, k), 0));
+// The skill that has to be trained first, if it still blocks this one.
+export function barrier(s, k) {
+  const branch = BRANCHES.find((b) => b[1].includes(k))[1], above = branch[branch.indexOf(k) - 1];
+  return above && rank(s, above) < GATE ? above : null;
+}
+export function learn(s, k) {
+  if (!SKILLS[k] || barrier(s, k) || rank(s, k) >= RANKS || points(s) < 1) return false;
+  s.skills[k] = rank(s, k) + 1;
+  return true;
+}
+export const packSize = (s, back = s.gear.back) => (ITEMS[back?.k]?.cells || PACK) + (rank(s, "live") >= 10 ? ROW : 0);
+export const slotCount = (s) => POCKETS + (s.gear.back ? packSize(s) : 0);
+const max = (k) => ITEMS[k].max || 1;
+export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : { k, n });
+
+export function fresh() {
+  return {
+    v: 2, story: 3, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    skills: {}, risen: false,
+    bag: Array(POCKETS + BIGPACK + ROW).fill(null),
+    gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
+    // The box where the path comes out of the fog for the first time: a pistol that somebody left behind.
+    gift: [{ ...make("pistol"), w: 86 }, make("ammo", 6), ...Array(STORE - 2).fill(null)],
+    truck: [make("bat"), make("bandage", 3), make("water", 2), ...Array(STORE - 3).fill(null)],
+    chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("tape", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
+    built: [], taken: {}, dead: [], trips: 0, pace: 2, wave: 0, raid: null, hordes: 0, won: false,
+    folk: {}, follow: null, prints: [], track: "main",
+    // What was broken open and emptied in the big places, and the doors opened on this trip.
+    places: {}, open: {},
+    count: {}, base: {}, step: 0, sound: { music: 0.7, sfx: 0.9 },
+  };
+}
+// Returns how many did not fit.
+export function put(list, limit, k, n = 1, w, m2) {
+  const m = max(k);
+  if (m > 1)
+    for (let i = 0; i < limit && n; i++) {
+      const o = list[i];
+      if (o?.k !== k || o.n >= m) continue;
+      const add = Math.min(n, m - o.n);
+      o.n += add;
+      n -= add;
+    }
+  for (let i = 0; i < limit && n; i++) {
+    if (list[i]) continue;
+    const add = Math.min(n, m);
+    list[i] = make(k, add);
+    if (w !== undefined) list[i].w = w;
+    if (m2) list[i].m = m2;
+    n -= add;
+  }
+  return n;
+}
+export const give = (s, k, n = 1, w) => put(s.bag, slotCount(s), k, n, w);
+export const sumOf = (list, k) => list.reduce((a, o) => a + (o?.k === k ? o.n : 0), 0);
+// At home, crafting also reaches into the boxes.
+export function stores(s) {
+  return s.zone ? [s.bag] : [s.bag, s.chest, ...s.built.filter((o) => o.store).map((o) => o.store)];
+}
+export const count = (s, k) => stores(s).reduce((a, l) => a + sumOf(l, k), 0);
+export function take(s, k, n) {
+  if (count(s, k) < n) return false;
+  for (const list of stores(s))
+    for (let i = list.length - 1; i >= 0 && n; i--) {
+      if (list[i]?.k !== k) continue;
+      const cut = Math.min(n, list[i].n);
+      list[i].n -= cut;
+      n -= cut;
+      if (!list[i].n) list[i] = null;
+    }
+  return true;
+}
+export const missing = (s, cost) => Object.entries(cost).filter(([k, n]) => count(s, k) < n).map(([k, n]) => [k, n - count(s, k)]);
+export function shift(from, i, to, j) {
+  const a = from[i], b = to[j];
+  if (!a || (from === to && i === j)) return false;
+  if (b && b.k === a.k && max(a.k) > 1) {
+    const add = Math.min(a.n, max(a.k) - b.n);
+    if (!add) return false;
+    b.n += add;
+    a.n -= add;
+    if (!a.n) from[i] = null;
+  } else [from[i], to[j]] = [b || null, a];
+  return true;
+}
+export function split(list, limit, i) {
+  const at = list.findIndex((o, j) => !o && j < limit);
+  if (!list[i] || list[i].n < 2 || at < 0) return false;
+  const n = Math.floor(list[i].n / 2);
+  list[i].n -= n;
+  list[at] = make(list[i].k, n);
+  return true;
+}
+export function tidy(list, limit) {
+  const order = Object.keys(ITEMS), old = list.slice(0, limit).filter(Boolean);
+  old.sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k));
+  for (let i = 0; i < limit; i++) list[i] = null;
+  for (const o of old) put(list, limit, o.k, o.n, o.w, o.m);
+}
+// Moves everything that fits. True when the source is empty afterwards.
+export function pour(from, fromLimit, to, toLimit, keep) {
+  let clean = true;
+  for (let i = 0; i < fromLimit; i++) {
+    const o = from[i];
+    if (!o || keep?.(o)) continue;
+    const rest = put(to, toLimit, o.k, o.n, o.w, o.m);
+    from[i] = rest ? { ...o, n: rest } : null;
+    if (rest) clean = false;
+  }
+  return clean;
+}
+export const slotOf = (k) => ITEMS[k].slot || (ITEMS[k].quick ? "quick" : null);
+export function equip(s, list, i) {
+  const o = list[i], slot = o && slotOf(o.k);
+  if (!slot) return false;
+  const old = s.gear[slot];
+  // A smaller backpack must not swallow what lies in the last rows.
+  if (slot === "back" && s.bag.slice(POCKETS + packSize(s, o)).some(Boolean)) return false;
+  if (slot === "quick" && old?.k === o.k) {
+    const add = Math.min(o.n, max(o.k) - old.n);
+    old.n += add;
+    o.n -= add;
+    if (!o.n) list[i] = null;
+    return add > 0;
+  }
+  s.gear[slot] = o;
+  list[i] = old || null;
+  return true;
+}
+export function unequip(s, slot, list = s.bag, j) {
+  const o = s.gear[slot];
+  if (!o) return false;
+  if (slot === "back" && s.bag.slice(POCKETS).some(Boolean)) return false;
+  const limit = list !== s.bag ? list.length : slot === "back" ? POCKETS : slotCount(s);
+  const at = j !== undefined && j < limit && !list[j] ? j : list.findIndex((v, i) => !v && i < limit);
+  if (at < 0) return false;
+  list[at] = o;
+  s.gear[slot] = null;
+  return true;
+}
+export const defence = (s) => Math.min(70, Object.values(s.gear).reduce((a, o) => a + (ITEMS[o?.k]?.def || 0), 0));
+// What a level costs. Every next one costs more: 80 on the first, 300 on the fifth, 800 on the tenth, 2550 on the twentieth.
+export const needOf = (l) => 80 + 35 * (l - 1) + 5 * (l - 1) ** 2;
+export const level = (s) => {
+  let l = 1, xp = s.xp;
+  while (l < TOP && xp >= needOf(l)) xp -= needOf(l++);
+  return { l, xp: Math.min(xp, needOf(l)), need: needOf(l) };
+};
+export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health")));
+export function findTool(s, k) {
+  if (s.gear.weapon?.k === k) return s.gear.weapon;
+  return s.bag.slice(0, slotCount(s)).find((o) => o?.k === k) || null;
+}
+// A master's things sometimes take no wear at all.
+export const spared = (s) => Math.random() < bonus(s, "craft");
+export const canMend = (s, o) => !!FIXES[o?.k] && rank(s, "craft") >= (ITEMS[o.k].slot === "gun" ? 10 : 5);
+export function mend(s, o) {
+  if (!canMend(s, o) || o.w >= ITEMS[o.k].wear || missing(s, FIXES[o.k]).length) return false;
+  for (const [k, n] of Object.entries(FIXES[o.k])) take(s, k, n);
+  o.w = ITEMS[o.k].wear;
+  return true;
+}
+// Uses the tool once and removes it when it breaks. Returns true on a break.
+export function wearOut(s, item) {
+  if (!item || spared(s) || --item.w > 0) return false;
+  if (s.gear.weapon === item) s.gear.weapon = null;
+  else s.bag[s.bag.indexOf(item)] = null;
+  return true;
+}
+
+// Campaign.
+export const progress = (s, task) => Math.min(task.n, (s.count[task.key] || 0) - (task.fresh ? s.base[task.key] || 0 : 0));
+export const current = (s) => STEPS[s.step] || null;
+export function note(s, key, n = 1) {
+  s.count[key] = (s.count[key] || 0) + n;
+}
+export function advance(s) {
+  const step = current(s);
+  if (!step || step.tasks.some((task) => progress(s, task) < task.n)) return false;
+  s.step++;
+  s.base = {};
+  for (const task of current(s)?.tasks || []) if (task.fresh) s.base[task.key] = s.count[task.key] || 0;
+  return true;
+}
+
+export function afterDeath(s) {
+  for (const list of [s.bag]) list.forEach((o, i) => {
+    if (!o || o.k === "chip" || ITEMS[o.k].slot || ITEMS[o.k].keep) return;
+    o.n = Math.floor(o.n / 2);
+    if (!o.n) list[i] = null;
+  });
+  s.hp = Math.round(maxHp(s) * 0.7);
+  s.food = Math.max(s.food, 45);
+  s.water = Math.max(s.water, 45);
+  s.wave = 0;
+  s.raid = null;
+  s.follow = null;
+  s.l = 0;
+  s.open = {};
+}
+
+// Machines: raw things lie in "in", finished ones stay in "out" until the hero takes them.
+export const built = (s, t) => s.built.find((b) => b.t === t) || null;
+// Stations keep their level in "grade", like walls do.
+export const levelOf = (s, t) => (built(s, t)?.grade || 0) + 1;
+export const nextLevel = (b) => LEVELS[b?.t]?.[b.grade || 0] || null;
+export const canRaise = (s, b) => { const n = nextLevel(b); return !!n && !!s.folk[n.who] && s.prints.length >= (n.prints || 0) && !missing(s, n.cost).length; };
+export function raise(s, b) {
+  if (!canRaise(s, b)) return false;
+  for (const [k, n] of Object.entries(nextLevel(b).cost)) take(s, k, n);
+  b.grade = (b.grade || 0) + 1;
+  return true;
+}
+// Is the station for this recipe there and good enough?
+export const staffed = (s, r) => !r.at || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1));
+// Both side lines run beside the campaign and are read from the state, so any save can join.
+export const errands = (s) => { const list = [gunsmithLine(s), burglarLine(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };
+// The one that is followed: a tap on the list goes through all of them.
+export function errand(s) { const all = errands(s); return all.find((e) => e.line === s.track) || all[0] || null; }
+// How to get behind boards and grilles.
+function burglarLine(s) {
+  // What lies at home counts wherever he is.
+  const line = "town", title = "Закрытые двери", made = (k) => s.count["craft:" + k], have = (k) => count({ ...s, zone: 0 }, k);
+  if (!built(s, "furnace")) return null;
+  if (!made("crowbar") && !s.count.pry && !findTool(s, "crowbar") && !have("crowbar")) return { line, title, id: "crowbar", text: "Выковать лом на верстаке", goal: "craft:crowbar" };
+  if (!s.count.pry) return { line, title, id: "pry", text: "Вскрыть ломом дверь в городке", goal: "door:5" };
+  if (!made("cutter") && !have("cutter")) { const p = ["motor", "battery", "disc"].filter((k) => have(k) >= RECIPES.cutter.cost[k]).length; return { line, title, id: "cutter", text: "Собрать дисковую пилу, найти детали", p, n: 3, goal: "craft:cutter" }; }
+  if (rank(s, "lock") < HEAVY) return { line, title, id: "train", text: "Прокачать навык «Взломщик»", p: rank(s, "lock"), n: HEAVY, goal: "skill:lock" };
+  return s.count.saw ? null : { line, title, id: "saw", text: "Распилить решётку в городке", goal: "door:5" };
+}
+export function gunsmithLine(s) {
+  const e = rescue(s);
+  return e && { line: "side", title: "Оружейник", ...e };
+}
+function rescue(s) {
+  const home = s.folk.gunsmith, b = built(s, "gunbench"), made = (k) => s.count["craft:" + k];
+  if (s.follow) return { id: "lead", text: "Довести Семёна домой", goal: "zone:0" };
+  if (!home) return b ? { id: "find", text: "Освободить оружейника в депо", goal: "cell:3" } : null;
+  if (!b) return { id: "bench", text: "Построить оружейный верстак", goal: "build:gunbench" };
+  if (levelOf(s, "gunbench") < 2) return { id: "up2", text: "Улучшить оружейный верстак", goal: "up:gunbench" };
+  if (!made("crossbow") && !made("smg")) return { id: "arm", text: "Собрать арбалет или автомат", goal: "craft:crossbow" };
+  if (s.prints.length < PRINTS) return { id: "prints", text: "Найти части схемы минигана", p: s.prints.length, n: PRINTS, goal: "print:" + [1, 2, 3].find((z) => !s.prints.includes(z)) };
+  if (levelOf(s, "gunbench") < 3) return { id: "up3", text: "Улучшить верстак до 3 уровня", goal: "up:gunbench" };
+  return made("minigun") ? null : { id: "mini", text: "Собрать миниган", goal: "craft:minigun" };
+}
+export const isMachine = (b) => !!b && MACHINES.includes(b.t);
+export const OUT = 3;
+export const machine = () => ({ k: null, in: [], out: Array(OUT).fill(null) });
+export const batches = (s) => (rank(s, "smelt") >= 5 ? 15 : 10);
+const needs = (b) => (b.k ? Object.entries(RECIPES[b.k].cost) : []);
+const space = (list, k) => list.reduce((a, o) => a + (!o ? max(k) : o.k === k ? max(k) - o.n : 0), 0);
+export const loaded = (b) => (b.k ? Math.min(...needs(b).map(([, n], i) => Math.floor((b.in[i]?.n || 0) / n))) : 0);
+export const running = (b) => loaded(b) > 0 && space(b.out, b.k) >= (RECIPES[b.k].n || 1);
+// Another recipe first hands the old raw things back.
+export function choose(s, b, k) {
+  if (b.k === k) return true;
+  if (RECIPES[k]?.at !== b.t) return false;
+  const bag = s.bag.map((o) => o && { ...o });
+  if (!pour(b.in, b.in.length, bag, slotCount(s))) return false;
+  s.bag.splice(0, s.bag.length, ...bag);
+  b.k = k;
+  b.in = Object.keys(RECIPES[k].cost).map(() => null);
+  delete b.left;
+  return true;
+}
+// What the machine would make of this thing. The recipe at work goes first.
+export function suits(b, k) {
+  if (b.k && RECIPES[b.k].cost[k]) return b.k;
+  return Object.keys(RECIPES).find((r) => RECIPES[r].at === b.t && RECIPES[r].cost[k]) || null;
+}
+export function load(s, b, list, i) {
+  const k = list[i] && suits(b, list[i].k);
+  if (!k || (b.k !== k && !choose(s, b, k))) return false;
+  // Changing the recipe may have rebuilt the bag, so look the thing up only now.
+  const o = list[i];
+  const at = needs(b).findIndex(([n]) => n === o.k), have = b.in[at]?.n || 0, add = Math.min(o.n, needs(b)[at][1] * batches(s) - have);
+  if (add < 1) return false;
+  b.in[at] = { k: o.k, n: have + add };
+  o.n -= add;
+  if (!o.n) list[i] = null;
+  return true;
+}
+// Loads as many whole batches as the stores allow. Returns how many went in.
+export function fill(s, b, limit = 99) {
+  if (!b.k) return 0;
+  const before = loaded(b), goal = Math.min(batches(s), before + limit, ...needs(b).map(([k, n], i) => Math.floor(((b.in[i]?.n || 0) + count(s, k)) / n)));
+  needs(b).forEach(([k, n], i) => {
+    const more = goal * n - (b.in[i]?.n || 0);
+    if (more > 0 && take(s, k, more)) b.in[i] = { k, n: goal * n };
+  });
+  return loaded(b) - before;
+}
+// Lets every machine work. Returns what was finished in this moment.
+export function heat(s, dt) {
+  const done = [];
+  for (const b of s.built) {
+    if (!isMachine(b)) continue;
+    if (!running(b)) { delete b.left; continue; }
+    const r = RECIPES[b.k];
+    b.left = (b.left ?? r.sec) - dt * (1 + bonus(s, "smelt"));
+    if (b.left > 0) continue;
+    delete b.left;
+    needs(b).forEach(([, n], i) => { if (!(b.in[i].n -= n)) b.in[i] = null; });
+    const twice = rank(s, "smelt") >= 10 && Math.random() < 0.15 && space(b.out, b.k) >= 2 * (r.n || 1), n = (r.n || 1) * (twice ? 2 : 1);
+    put(b.out, b.out.length, b.k, n);
+    done.push({ b, k: b.k, n });
+  }
+  return done;
+}
+// Seconds the present batch still needs, with the skill counted in.
+export const secondsOf = (s, b) => Math.ceil((b.left ?? RECIPES[b.k].sec) / (1 + bonus(s, "smelt")));
+// The machine that holds or is making this thing.
+export const holder = (s, k) => s.built.find((b) => isMachine(b) && (b.out.some((o) => o?.k === k) || (b.k === k && running(b)))) || null;
+
+// Fortifications.
+export const isFort = (b) => !!b && FORT.includes(b.t);
+export const fortHp = (b) => GRADES[b.grade || 0].hp;
+export function upgrade(s, b) {
+  const next = GRADES[(b.grade || 0) + 1];
+  if (!next || missing(s, next.cost).length) return false;
+  for (const [k, n] of Object.entries(next.cost)) take(s, k, n);
+  b.grade = (b.grade || 0) + 1;
+  b.hp = next.hp;
+  return true;
+}
+export function repair(s, b) {
+  const { fix } = GRADES[b.grade || 0];
+  if (b.hp >= fortHp(b) || missing(s, fix).length) return false;
+  s.count.fix = (s.count.fix || 0) + 1;
+  if (rank(s, "build") < 5 || s.count.fix % 2) for (const [k, n] of Object.entries(fix)) take(s, k, n);
+  b.hp = fortHp(b);
+  return true;
+}
+// Loads the magazine from the bag. Returns how many rounds went in.
+export function reload(s) {
+  const g = s.gear.gun, it = ITEMS[g?.k];
+  if (!it) return 0;
+  const n = Math.min(it.mag - (g.m || 0), sumOf(s.bag, it.ammo));
+  if (n > 0) { take({ ...s, zone: 9 }, it.ammo, n); g.m = (g.m || 0) + n; }
+  return Math.max(0, n);
+}
+// The first furnace kept a line of batches. They all come out finished.
+function refit(s) {
+  for (const b of s.built) {
+    if (!isMachine(b) || b.out) continue;
+    const { line = [] } = b;
+    delete b.line;
+    Object.assign(b, machine());
+    for (const o of line) {
+      let n = o.n;
+      while ((n = put(b.out, b.out.length, o.k, n))) b.out.push(null);
+      note(s, "craft:" + o.k, o.n);
+    }
+  }
+  return s;
+}
+// Levels were cheaper once. A game from then keeps its level and how far it had come in it.
+function repace(s) {
+  if (s.pace === 2) return s;
+  let l = 1, need = 80, xp = Math.max(0, +s.xp || 0);
+  while (xp >= need && l < TOP) { xp -= need; l++; need += 35; }
+  s.xp = Math.floor(Math.min(1, xp / need) * (needOf(l) - 1));
+  for (let i = 1; i < l; i++) s.xp += needOf(i);
+  s.pace = 2;
+  return s;
+}
+// Saves from before the furnace: their step numbers point into the old story.
+function retell(s) {
+  if (s.story === 3) return s;
+  if (s.story !== 2) first(s);
+  s.story = 3;
+  // The knife and the box behind the field came in between.
+  if (s.step >= 13) s.step += 2;
+  else if (s.step === 12) s.step = 13;
+  for (const task of STEPS[s.step]?.tasks || []) if (task.fresh && s.base[task.key] === undefined) s.base[task.key] = s.count[task.key] || 0;
+  return s;
+}
+function first(s) {
+  s.raid = null;
+  s.wave = 0;
+  if (s.step >= 21) { s.step = 23; s.won = false; s.base = {}; }
+  else if (s.step === 20) s.step = 22;
+  for (const b of s.built) if (isFort(b)) { b.grade = 0; b.hp = GRADES[0].hp; }
+}
+
+// The first edition kept totals in inv. Its loot moves into the home box.
+export function migrate(old) {
+  const s = fresh(), names = { tree: "log", stone: "stone", berry: "berry", scrap: "iron", cache: "chip", med: "med", axe: "axe", pick: "pick", spear: "spear", armor: "vest" };
+  s.xp = old.xp || 0;
+  s.kills = old.kills || 0;
+  s.hp = maxHp(s);
+  const refund = { bench: { log: 6, stone: 4 }, radio: { iron: 8, chip: 3, log: 5 }, wall: { log: 3 }, floor: { log: 2 } };
+  const drop = (k, n) => {
+    while ((n = put(s.chest, s.chest.length, k, n))) s.chest.push(null, null, null, null, null);
+  };
+  for (const [k, n] of Object.entries(old.inv || {})) if (names[k] && n > 0) drop(names[k], n);
+  for (const o of old.built || []) for (const [k, n] of Object.entries(refund[o.t] || {})) drop(k, n);
+  return s;
+}
+export function restore(raw, oldRaw) {
+  try {
+    const s = JSON.parse(raw);
+    if (s?.v === 2 && Array.isArray(s.bag)) {
+      const base = fresh();
+      // A place this version does not know: start at home.
+      if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
+      while (s.bag.length < base.bag.length) s.bag.push(null);
+      return refit(repace(retell({ ...base, story: 1, pace: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })));
+    }
+  } catch { /* A damaged save starts a new game. */ }
+  try {
+    const old = JSON.parse(oldRaw);
+    if (old?.inv) return migrate(old);
+  } catch { /* Same here. */ }
+  return fresh();
+}
+// The player asked to begin again when the road through the field came into the story. Saves from before are put aside once.
+export const outdated = (raw) => { try { const s = JSON.parse(raw); return !!s && s.story !== 3; } catch { return false; } };
+// Of some things one is enough.
+export const hasOne = (s, k) => !!ITEMS[k]?.one && (count({ ...s, zone: 0 }, k) > 0 || Object.values(s.gear).some((o) => o?.k === k));
+export const canMake = (s, k) => !hasOne(s, k) && !missing(s, (RECIPES[k] || BUILDS[k]).cost).length;
