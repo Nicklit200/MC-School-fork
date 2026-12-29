@@ -213,6 +213,10 @@ export const BUILDS = {
   bike: { name: "Велосипед с багажником", cost: { wheel: 2, ingot: 4, bolts: 4, tape: 1 }, note: "Едет с вами на вылазку и ждёт у границы. 15 ячеек багажника возвращаются домой вместе с вами.", cells: 15, once: true, at: "bench" },
   radio: { name: "Радиостанция", cost: { chip: 3, ingot: 4, bolts: 4, tape: 2 }, note: "Передайте координаты спасателям.", once: true, at: "bench" },
 };
+// What it takes to put a broken wall of the old house together again.
+export const MEND = { log: 4, nails: 2 };
+// What came with the house. He may put it elsewhere and turn it, but it cannot be taken apart.
+export const LOOSE = { chest: "Маленький ящик", fire: "Костёр", sofa: "Диван", stove: "Кухонная плита", cabinet: "Шкаф для одежды", table: "Стол", chair: "Стул", rug: "Ковёр", board: "Доска с планами", junk: "Куча хлама", tire: "Старые шины", barrel: "Бочка", stump: "Пенёк" };
 // Level two takes a rescued specialist, level three also a full blueprint.
 export const PRINTS = 3;
 export const LEVELS = {
@@ -221,7 +225,7 @@ export const LEVELS = {
     { who: "gunsmith", prints: PRINTS, cost: { steel: 8, plastic: 8, lead: 6, chip: 1 }, gives: ["minigun"] },
   ],
 };
-export const FOLK = { gunsmith: { name: "Семён", job: "оружейник", place: "депо" } };
+export const FOLK = { gunsmith: { name: "Семён", job: "оружейник", place: "депо", home: ["Палатка Семёна", "Дом Семёна"] } };
 // Stations that turn what lies inside into something else, one batch at a time.
 export const MACHINES = ["saw", "furnace"];
 export const isTree = (t) => t === "tree" || t === "birch" || t === "oak" || t === "maple";

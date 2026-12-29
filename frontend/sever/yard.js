@@ -1,0 +1,183 @@
+// Everything that stands at home: where a thing fits, how it is built, moved, turned, taken away and put together again.
+// Rules without a screen, so that tests can cover them.
+import { BUILDS, FOLK, FORT, GRADES, LEVELS, LOOSE, MEND, NODES } from "./data.js";
+import { built, fortHp, isFort, isMachine, machine, missing, note, put, slotCount, staffed, take } from "./inventory.js";
+import { dispose } from "./models.js";
+import { doorstep, footprint } from "./world.js";
+
+const Q = Math.PI / 2, low = (t) => t[0].toLowerCase() + t.slice(1);
+const RUBBLE = { wall: "Обломки стены", loop: "Обломки бойницы", gate: "Обломки ворот" }, FIXED = { well: "Колодец", truck: "Разбитый пикап" };
+export const titleOf = (o) => (o.ruin ? RUBBLE[o.ruin.t] : o.hole ? "Сломанная стена" : o.built ? BUILDS[o.t].name : o.spot ? LOOSE[o.t] : o.folk ? (o.rig ? o.name : FOLK[o.folk].home[+(o.t === "hut")]) : FIXED[o.t] || NODES[o.t]?.name || "");
+// What can be put elsewhere: all he built, all that came with the house, and the homes of those who live with him.
+export const movable = (o) => !!(o.built || o.spot || (o.folk && !o.rig));
+
+// Turning goes in quarters. Walls, floors and the carpet look the same from both sides.
+export const quarter = (rot) => (((Math.round((rot || 0) / Q) % 4) + 4) % 4);
+export const turns = (t) => (FORT.includes(t) || t === "floor" || t === "rug" ? 2 : 4);
+export const turned = (t, rot) => ((quarter(rot) + 1) % turns(t)) * Q;
+const across = (rot) => quarter(rot) % 2 === 1;
+const fortAt = (s, { x, z }, but) => s.built.some((b) => b !== but && isFort(b) && b.x === x && b.z === z);
+// The gaps of the house nobody has closed yet.
+export const gaps = (world, s, but) => world.openings.filter((v) => !fortAt(s, v, but));
+
+// Walls click into the gaps of the house and stand on whole metres, everything else on half ones.
+export function snap(world, s, { t, rot, o = null }, x, z) {
+  const fort = FORT.includes(t), gap = fort && gaps(world, s, o?.built).find((v) => Math.hypot(v.x - x, v.z - z) < 1.1), step = fort || t === "floor" ? 1 : 2;
+  return gap ? { x: gap.x, z: gap.z, rot: gap.along ? 0 : Q } : { x: Math.round(x * step) / step, z: Math.round(z * step) / step, rot };
+}
+// Boxes and circles that lie over each other.
+function meet(a, b) {
+  const dx = Math.abs(a.x - b.x), dz = Math.abs(a.z - b.z), [c, q] = a.r ? [a, b] : [b, a];
+  return !c.r ? dx < a.hw + b.hw && dz < a.hd + b.hd : q.r ? Math.hypot(dx, dz) < c.r + q.r : Math.hypot(Math.max(0, dx - q.hw), Math.max(0, dz - q.hd)) < c.r;
+}
+const LOW = ["junk", "stump", "rubble"], FLAT = ["floor", "rug"];
+const room = (o) => (o.hw ? o : o.r ? { x: o.x, z: o.z, r: o.r * o.size } : { x: o.x, z: o.z, ...footprint(o.t, o.rot) });
+// Why a thing may not stand there, or nothing. o: the thing itself when it stands already.
+export function hindrance(world, s, { t, x, z, rot = 0, o = null, folk }) {
+  const fort = FORT.includes(t), flat = FLAT.includes(t), side = across(rot), size = footprint(t, rot);
+  if (Math.max(Math.abs(x), Math.abs(z)) > 19) return "Слишком близко к границе";
+  if (fort && fortAt(s, { x, z }, o?.built)) return "Здесь уже стоит стена";
+  if (t === "floor" && [-0.9, 0.9].some((i) => [-0.9, 0.9].some((j) => world.inHouse(x + i, z + j)))) return "В доме пол уже есть";
+  // Things may touch, and walls may meet at a corner or in the middle of another one.
+  const me = { x, z, ...(fort ? (side ? { hw: -0.02, hd: 0.65 } : { hw: 0.65, hd: -0.02 }) : size.r ? { r: size.r - 0.04 } : { hw: size.hw - 0.04, hd: size.hd - 0.04 }) };
+  const minds = (v) => {
+    if (v === o || v.hole || (folk && v.folk === folk)) return false;
+    // A floor lies under everything that can be lifted, a carpet under furniture. What has fallen down makes room for a new wall.
+    if (t === "floor") return v.t === "floor" || (!movable(v) && !!(v.r || v.hw));
+    if (flat) return !!(v.r || v.hw) && (!movable(v) || isFort(v.built) || v.t === "fire");
+    return !FLAT.includes(v.t) && (!!(v.r || v.hw) || (LOW.includes(v.t) && !(fort && v.t === "rubble")));
+  };
+  const bad = world.objects.find((v) => minds(v) && meet(me, room(v)));
+  if (bad) return bad.t === "rubble" ? "Сначала уберите обломки" : "Мешает: " + (bad.rig ? bad.name : low(titleOf(bad)));
+  // Doors and holes of the house take a barrier exactly in the gap.
+  const gap = fort && world.openings.some((v) => v.x === x && v.z === z && v.along === !side);
+  if (t !== "floor" && !gap && world.walls.some((w) => meet(me, w))) return "Здесь стена дома";
+  // Whoever lives there needs the place before his door as well.
+  if (folk) { const [px, pz] = doorstep({ x, z, rot }), man = { x: px, z: pz, r: 0.3 }; if (world.walls.some((w) => meet(man, w)) || world.objects.some((v) => minds(v) && meet(man, room(v)))) return "Перед входом нет места"; }
+  // Furniture must not seal a doorway: only walls do that, and walls can be broken. The own gates are open for him alone.
+  if (!fort && !flat && !LOW.includes(t) && (world.lost({ x, z, ...size }) > 60 || world.lost({ x, z, ...size }, "hero") > 60)) return "Так вы загородите проход";
+  return "";
+}
+// The nearest place where it fits, looking around in rings.
+export function nearby(world, s, spot, x, z, far = 9) {
+  for (let r = 0; r <= far; r++) for (let i = 0; i < Math.max(1, r * 6); i++) {
+    const a = (i / Math.max(1, r * 6)) * Math.PI * 2, at = snap(world, s, spot, x + Math.cos(a) * r, z + Math.sin(a) * r);
+    if (!hindrance(world, s, { ...spot, ...at })) return at;
+  }
+  return snap(world, s, spot, x, z);
+}
+
+// Something of which there is only one stands already.
+export const stands = (s, t) => !!BUILDS[t].once && !!built(s, t);
+// The station or the person that is missing for it, in words, or nothing.
+export function lacks(s, t) {
+  const { at, who, lvl } = BUILDS[t];
+  if (who && !s.folk[who]) return "Нужен " + FOLK[who].job;
+  if (staffed(s, BUILDS[t])) return "";
+  return built(s, at) ? "Нужен " + low(BUILDS[at].name) + " " + lvl + " уровня" : "Сначала " + low(BUILDS[at].name);
+}
+const pay = (s, cost) => { for (const [k, n] of Object.entries(cost)) take(s, k, n); };
+const drop = (world, o) => { world.remove(o); o.g.removeFromParent(); dispose(o.g); };
+// Twigs, stones and grass make room at once. They would be gone after the next start anyway.
+const clear = (world, x, z) => { for (const v of [...world.objects]) if (v.node && !v.r && Math.hypot(v.x - x, v.z - z) < 1.5) drop(world, v); };
+function raise(world, s, { t, x, z, rot = 0 }) {
+  const { cells, name } = BUILDS[t], b = { t, x, z, rot, ...(cells ? { store: Array(cells).fill(null) } : {}), ...(FORT.includes(t) ? { grade: 0, hp: fortHp({}) } : {}), ...(isMachine({ t }) ? machine() : {}) };
+  if (FORT.includes(t)) for (const v of world.objects.filter((v) => v.ruin && v.x === x && v.z === z)) sweep(world, s, v);
+  clear(world, x, z);
+  s.built.push(b);
+  world.add(t, x, z, rot, { built: b, store: cells ? b : null, name: cells ? name : undefined });
+  world.changed();
+  return b;
+}
+// Puts up something new for its full price. Returns it, or nothing if that is not possible.
+export function build(world, s, spot) {
+  const { t } = spot, { cost } = BUILDS[t];
+  if (stands(s, t) || lacks(s, t) || missing(s, cost).length || hindrance(world, s, spot)) return null;
+  pay(s, cost);
+  note(s, "build:" + t);
+  if (FORT.includes(t)) note(s, "build:fort");
+  return raise(world, s, spot);
+}
+// Puts something that stands already somewhere else, or turns it.
+export function move(world, s, o, { x, z, rot }) {
+  const old = [o.x, o.z, o.rot];
+  // Where it stands now it is not in its own way.
+  world.remove(o);
+  if (hindrance(world, s, { t: o.t, x, z, rot, o, folk: o.folk })) { world.set(o, ...old); return false; }
+  clear(world, x, z);
+  if (o.built) Object.assign(o.built, { x, z, rot });
+  else if (o.spot) s.spots[o.spot] = [x, z, rot];
+  else {
+    Object.assign(s.folk[o.folk], { x, z, rot });
+    const man = world.objects.find((v) => v.folk === o.folk && v.rig);
+    if (man) world.set(man, ...doorstep({ x, z, rot }), rot);
+  }
+  world.set(o, x, z, rot);
+  return true;
+}
+
+// Half of what it cost, and of what was spent on it later.
+export const half = (t) => Object.fromEntries(Object.entries(BUILDS[t].cost).map(([k, n]) => [k, Math.ceil(n / 2)]));
+export function refund(b) {
+  const back = half(b.t), later = (isFort(b) ? GRADES.slice(1) : LEVELS[b.t] || []).slice(0, b.grade || 0);
+  for (const { cost } of later) for (const [k, n] of Object.entries(cost)) if (n > 1) back[k] = (back[k] || 0) + Math.floor(n / 2);
+  return back;
+}
+// Does something lie in the box or in the machine?
+export const holds = (b) => [b.store, b.in, b.out].some((list) => list?.some(Boolean));
+// Into the backpack, and what does not fit there into the boxes at home. All of it or nothing.
+function stash(s, goods, but) {
+  const lists = [[s.bag, slotCount(s)], ...[s.chest, ...s.built.filter((b) => b.store && b !== but).map((b) => b.store)].map((l) => [l, l.length])], old = lists.map(([l]) => l.map((v) => v && { ...v }));
+  for (let [k, n] of Object.entries(goods)) {
+    for (const [l, limit] of lists) if (n) n = put(l, limit, k, n);
+    if (n) { lists.forEach(([l], i) => l.splice(0, l.length, ...old[i])); return false; }
+  }
+  return true;
+}
+// Takes something apart. Returns why not, or nothing.
+export function scrap(world, s, o) {
+  const b = o.built;
+  if (holds(b)) return "Сначала заберите вещи";
+  if (!stash(s, refund(b), b)) return "Некуда сложить материалы";
+  s.built.splice(s.built.indexOf(b), 1);
+  drop(world, o);
+  world.changed();
+  return "";
+}
+
+// What is left of a wall that was torn down stays where it fell.
+export function crumble(world, s, b) {
+  const q = { t: b.t, x: b.x, z: b.z, rot: b.rot || 0, g: b.grade || 0 };
+  s.ruins.push(q);
+  return world.add("rubble", q.x, q.z, q.rot, { ruin: q });
+}
+export function sweep(world, s, o) {
+  s.ruins.splice(s.ruins.indexOf(o.ruin), 1);
+  drop(world, o);
+}
+// A fallen wall stands again as a plain one, whatever it was before.
+export function rebuild(world, s, o) {
+  const { t, x, z, rot } = o.ruin, cost = half(t);
+  if (missing(s, cost).length || fortAt(s, o)) return null;
+  pay(s, cost);
+  sweep(world, s, o);
+  return raise(world, s, { t, x, z, rot });
+}
+// The broken walls of the house become whole ones, like all the others: nobody tears them down. For the story that
+// closes the passage as well as a barrier does.
+export function mend(world, s, o) {
+  if (missing(s, MEND).length || fortAt(s, o)) return false;
+  pay(s, MEND);
+  note(s, "build:fort");
+  s.mended.push(o.hole);
+  for (const v of world.objects.filter((v) => v.ruin && v.x === o.x && v.z === o.z)) sweep(world, s, v);
+  world.mend(o);
+  world.changed();
+  return true;
+}
+// What can be done where a wall is missing: in a hole of the house lies sometimes what was left of a barrier as well.
+// A barrier that stands in the hole hides it.
+export function repairs(world, s, { x, z }) {
+  const here = world.objects.filter((v) => (v.hole || v.ruin) && v.x === x && v.z === z), hole = !fortAt(s, { x, z }) && here.find((v) => v.hole), ruin = here.find((v) => v.ruin);
+  return [...(ruin ? [{ k: "rebuild", o: ruin, cost: half(ruin.ruin.t) }] : []), ...(hole ? [{ k: "mend", o: hole, cost: MEND }] : []), ...(ruin ? [{ k: "sweep", o: ruin, cost: {} }] : [])];
+}
