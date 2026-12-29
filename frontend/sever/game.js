@@ -1534,7 +1534,7 @@ function advanceAuto() {
 const pull = () => [joy.x + (keys.has("KeyD") || keys.has("ArrowRight")) - (keys.has("KeyA") || keys.has("ArrowLeft")), joy.z + (keys.has("KeyS") || keys.has("ArrowDown")) - (keys.has("KeyW") || keys.has("ArrowUp"))];
 
 // ---------- the roll ----------
-let roll = null, rolledAt = -9, winded = 0, eager = 0;
+let roll = null, rolledAt = -9, winded = 0, eager = 0, taught = -9;
 const twice = pairs();
 // The first press crouches at once. A second one right after it takes that back, and he rolls.
 function duck(at) {
@@ -1601,7 +1601,7 @@ function lesson(f) {
   s.count["once:roll"] = 1;
   f.wait = leadOf(f) + 0.6;
   const { water, food } = rollCost(s), mouse = window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
-  panel.open("dialog", { title: "Сейчас ударит!", text: f.spec.name + " замахивается: вокруг него растёт красный круг. Пока он не заполнился, быстро нажмите " + (mouse ? "клавишу X" : glyph("sneak")) + " два раза. Герой перекатится туда, куда " + (mouse ? "вы его ведёте" : "тянет джойстик") + ", и удар пройдёт мимо. Один кувырок стоит " + water + " воды и " + food + " еды.", actions: [["Понятно", null]] });
+  panel.open("dialog", { title: "Сейчас ударит!", text: f.spec.name + " замахивается: вокруг него растёт красный круг. Пока он не заполнился, быстро нажмите " + (mouse ? "клавишу X" : glyph("sneak")) + " два раза. Герой перекатится туда, куда " + (mouse ? "вы его ведёте" : "тянет джойстик") + ", и удар пройдёт мимо. Один кувырок стоит " + water + " воды и " + food + " еды.", actions: [["Понятно", () => { taught = clock; }]] });
   return true;
 }
 function getUp() {
@@ -1974,6 +1974,8 @@ function hud() {
   const q = s.gear.quick || s.bag.find((o) => o && ITEMS[o.k].quick);
   set($("quick"), q ? panel.art(q.k) + "<b>" + q.n + "</b>" : glyph("heart"));
   $("quick").classList.toggle("dim", !q);
+  // After the lesson the button glows until he has tried it.
+  $("sneak").classList.toggle("glow", clock - taught < 12 && rolledAt < taught);
   const g = s.gear.gun, it = gun();
   $("fire").hidden = !g;
   if (g) {

@@ -75,7 +75,7 @@ export function createSigns(scene) {
     show(list, high) {
       let n = 0;
       for (const f of list) {
-        const a = f.at ? 0 : stage(f);
+        const a = f.at || !f.g.visible ? 0 : stage(f);
         if (!a || a > 0.64 || n >= MOST) continue;
         // After the blow the circle flares up and is gone.
         const fill = Math.min(1, a / 0.5), r = reach(f.spec);
