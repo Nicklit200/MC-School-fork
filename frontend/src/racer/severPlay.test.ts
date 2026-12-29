@@ -378,3 +378,45 @@ describe('Sever campfire in the game', () => {
     expect(s.count.roast).toBe(2)
   })
 })
+
+describe('Sever marks', () => {
+  const at = (key: string) => { s.step = g.STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === key)); s.base = {}; s.track = 'main' }
+  const clear = () => { for (const l of [s.bag, s.chest]) l.fill(null); s.gear.gun = null }
+  const tip = () => { run(0.2); return $('#quest .tip')?.textContent ?? null }
+
+  it('counts what lies at home and asks for all that is needed, so nobody walks to and fro for one piece', () => {
+    at('craft:pistol')
+    clear()
+    s.built.push({ t: 'furnace', x: -12, z: 12, rot: 0, k: null, in: [], out: [null, null, null] }, { t: 'saw', x: -14, z: 12, rot: 0, k: null, in: [], out: [null, null, null] }, { t: 'gunbench', x: -16, z: 12, rot: 0 })
+    // Nearly enough for the first steel lies at home, the ore for the next bar is in the backpack. Only coal is missing.
+    s.chest[0] = { k: 'ingot', n: 2 }; s.chest[1] = { k: 'coal', n: 1 }
+    s.bag[0] = { k: 'iron', n: 2 }; s.bag[1] = { k: 'log', n: 1 }
+    const lumps = [g.world.add('coal', 6, 15), g.world.add('ore', 9, 15)], drop = (o: any) => { o.g.removeFromParent(); g.world.remove(o) }
+    s.zone = 2
+    s.bag[2] = { k: 'pick', n: 1, w: 9 }
+    // The nearest of all that is still missing, one after the other. Home only when there is nothing left to take along.
+    const first = g.goal().at
+    expect(lumps).toContain(first)
+    drop(first)
+    const second = g.goal().at
+    expect([lumps.includes(second), second !== first]).toEqual([true, true])
+    drop(second)
+    expect(g.goal().zone).toBe(0)
+    s.zone = 0
+    s.built.splice(-3)
+  })
+
+  it('leads him to a home made gun before he runs against a road with empty hands', () => {
+    at('clear:bor')
+    clear()
+    s.bag[0] = { k: 'nails', n: 3 }; s.bag[1] = { k: 'bolts', n: 1 }; s.bag[2] = { k: 'log', n: 1 }
+    expect([g.goal().zone, tip()]).toEqual([1, 'Стрелять нечем. Для самопала нужно: изолента'])
+    s.bag[2] = null
+    expect([g.goal().at?.t, tip()]).toEqual(['stick', 'Стрелять нечем. Для самопала нужно: сосновое бревно'])
+    s.bag[2] = { k: 'log', n: 1 }; s.bag[3] = { k: 'tape', n: 1 }
+    expect([g.goal().button, g.goal().k, tip()]).toEqual(['craft', 'zipgun', 'Сначала соберите самопал'])
+    // With a gun in the backpack it is the road again.
+    s.bag[3] = { k: 'pistol', n: 1, w: 9 }
+    expect([g.goal().clear?.id, g.goal().zone, tip()]).toEqual(['bor', 1, null])
+  })
+})

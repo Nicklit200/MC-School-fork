@@ -10,7 +10,9 @@ import { POOLS } from '../../sever/loot.js'
 // @ts-ignore: plain JS game module
 import { finishRun, isClear, ROADS, RUN, startRun, stepRun } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
-import { lootFor } from '../../sever/world.js'
+import { createWorld, lootFor } from '../../sever/world.js'
+// @ts-ignore: three comes without types
+import { Group } from 'three'
 
 // The game paints some of its textures while it loads: a canvas that accepts everything is enough.
 vi.hoisted(() => {
@@ -39,11 +41,11 @@ describe('Sever guns without rounds', () => {
   })
 
   it('fire so often and break', () => {
-    expect(Object.fromEntries(GUNS.map((k) => [k, ITEMS[k].wear]))).toEqual({ zipgun: 8, pistol: 40, shotgun: 24, rifle: 45, crossbow: 35, smg: 180, minigun: 500 })
+    expect(Object.fromEntries(GUNS.map((k) => [k, ITEMS[k].wear]))).toEqual({ zipgun: 8, pistol: 50, shotgun: 24, rifle: 45, crossbow: 35, smg: 180, minigun: 500 })
     expect([guns.wanted('pistol'), guns.wanted('rifle')]).toEqual(['Пистолет сломался. Нужен новый', 'Винтовка сломалась. Нужна новая'])
     expect([1, 2, 5, 11, 21, 34].map(guns.shots)).toEqual(['1 выстрел', '2 выстрела', '5 выстрелов', '11 выстрелов', '21 выстрел', '34 выстрела'])
     // Red below a fifth.
-    expect([8, 7].map((w) => guns.low({ k: 'pistol', w }))).toEqual([false, true])
+    expect([10, 9].map((w) => guns.low({ k: 'pistol', w }))).toEqual([false, true])
   })
 
   it('cost what a gun and its rounds used to cost, and a home made one next to nothing', () => {
@@ -81,11 +83,11 @@ describe('Sever guns without rounds', () => {
 
   it('grow with him: a faster hand, a calm first shot, more shots and a whole part out of a wreck', () => {
     const s = inv.fresh()
-    expect([guns.rateOf(s, 'rifle'), guns.calm(s, 99), guns.shotsOf(s, 'pistol'), guns.salvage(s, 'pistol')]).toEqual([ITEMS.rifle.rate, false, 40, null])
+    expect([guns.rateOf(s, 'rifle'), guns.calm(s, 99), guns.shotsOf(s, 'pistol'), guns.salvage(s, 'pistol')]).toEqual([ITEMS.rifle.rate, false, 50, null])
     s.skills = { shoot: 5, smith: 4 }
-    expect([guns.rateOf(s, 'rifle'), guns.shotsOf(s, 'pistol')]).toEqual([ITEMS.rifle.rate * 0.8, 48])
+    expect([guns.rateOf(s, 'rifle'), guns.shotsOf(s, 'pistol')]).toEqual([ITEMS.rifle.rate * 0.8, 60])
     s.skills = { shoot: 10, smith: 10 }
-    expect([guns.calm(s, 3), guns.calm(s, 4), guns.shotsOf(s, 'pistol'), guns.shotsOf(s, 'zipgun')]).toEqual([false, true, 60, 12])
+    expect([guns.calm(s, 3), guns.calm(s, 4), guns.shotsOf(s, 'pistol'), guns.shotsOf(s, 'zipgun')]).toEqual([false, true, 75, 12])
     expect(['pistol', 'crossbow', 'zipgun'].map((k) => guns.salvage(s, k))).toEqual(['receiver', 'spring', 'bolts'])
     expect(['receiver', 'spring', 'bolts'].map((k) => inv.sumOf(s.bag, k))).toEqual([1, 1, 1])
     // No room for it: it waits at home.
@@ -233,7 +235,7 @@ describe('Sever games from before', () => {
 
   it('keep every gun with its share of the shots, and the rounds in it are shots as well', () => {
     const s = open({ gear: { ...inv.fresh().gear, gun: { k: 'pistol', n: 1, w: 110, m: 8 } }, bag: bag({ k: 'rifle', n: 1, w: 260, m: 10 }, { k: 'smg', n: 1, w: 9, m: 0 }, { k: 'shotgun', n: 1, w: 80 }) })
-    expect(s.gear.gun).toEqual({ k: 'pistol', n: 1, w: 28 })
+    expect(s.gear.gun).toEqual({ k: 'pistol', n: 1, w: 33 })
     expect(s.bag.slice(0, 3)).toEqual([{ k: 'rifle', n: 1, w: 45 }, { k: 'smg', n: 1, w: 2 }, { k: 'shotgun', n: 1, w: 12 }])
     // The ten rounds of the rifle found no room: a new one is full.
     expect([has(s.bag, 'powder'), has(s.bag, 'lead')]).toEqual([2, 2])
@@ -253,7 +255,7 @@ describe('Sever games from before', () => {
     expect([s.built[1].k, has(s.built[1].out, 'copperbar'), inv.running(s.built[1]), inv.choose(s, s.built[1], 'steel')]).toEqual([null, 5, false, true])
     expect(['powder', 'lead', 'nails'].map((k) => has(s.rests['1:3'], k))).toEqual([1, 1, 2])
     // On a shelf only the place of the rounds is free: the powder lies there now, the lead went home.
-    expect(s.places[5].loot.a.s).toEqual([['can', 2, 3], ['pistol', 1, 4, 40], ['powder', 6, 0]])
+    expect(s.places[5].loot.a.s).toEqual([['can', 2, 3], ['pistol', 1, 4, 50], ['powder', 6, 0]])
     expect(JSON.stringify(s)).not.toMatch(/"(ammo|shell|rounds|arrow|casing)"/)
     // The next start changes nothing more.
     expect(JSON.stringify(inv.restore(JSON.stringify(s), null))).toBe(JSON.stringify(s))
@@ -269,7 +271,7 @@ describe('Sever games from before', () => {
 
   it('leave the first pistol in its box, with enough shots for the first road', () => {
     const s = open({ gift: [{ k: 'pistol', n: 1, w: 86 }, { k: 'ammo', n: 6 }, ...Array(13).fill(null)] })
-    expect(s.gift.filter(Boolean)).toEqual([{ k: 'pistol', n: 1, w: 22 }])
+    expect(s.gift.filter(Boolean)).toEqual([{ k: 'pistol', n: 1, w: 26 }])
     // Of a gun he has never seen nobody tells him.
     expect(s.news).toBeUndefined()
   })
@@ -326,5 +328,42 @@ describe('Sever skills', () => {
     const wear = (n: number) => { at('smith', n); const axe = { k: 'axe', n: 1, w: 1e6 }; for (let i = 0; i < 4000; i++) inv.wearOut(s, axe); return 1e6 - axe.w }
     expect(wear(0)).toBe(4000)
     expect(Math.abs(wear(10) - 2000)).toBeLessThan(200)
+  })
+
+  it('fires a quarter faster also in the fog, where nobody aims quicker than so', () => {
+    const s = inv.fresh(), gap = (n: number, k: string) => { s.skills = { shoot: n }; return guns.rateOf(s, k, RUN.rate) }
+    for (const k of GUNS) expect(gap(4, k) / gap(5, k), k).toBeCloseTo(1.25)
+    expect(gap(0, 'smg')).toBe(RUN.rate)
+  })
+})
+
+describe('Sever horde and boxes', () => {
+  it('lets nobody stand at a stone for ever: a way leads out of every corner he is squeezed into', () => {
+    const s = inv.fresh(), world = createWorld(new Group(), s, true)
+    let tight = 0
+    // All around the stones and trees of the yard, as close as a thin body gets.
+    for (const o of world.objects.filter((v: any) => v.node && v.r > 0.3 && Math.max(Math.abs(v.x), Math.abs(v.z)) < 19)) for (let a = 0; a < 6.28; a += 0.2) {
+      const r = o.r * o.size + 0.09, p = { x: o.x + Math.cos(a) * r, z: o.z + Math.sin(a) * r }
+      if (Math.max(Math.abs(p.x), Math.abs(p.z)) > 19 || world.blocked(p.x, p.z, 0.08) || Math.hypot(p.x - 4, p.z - 5) < 3) continue
+      // A nook without any free place beside it is another matter: there he has to turn round himself.
+      const c = world.centre(p)
+      if (![-0.5, 0, 0.5].some((i) => [-0.5, 0, 0.5].some((j) => (i || j) && !world.blocked(c.x + i, c.z + j, 0.3, 'foe')))) continue
+      tight++
+      expect(world.path(p, { x: 4, z: 5 }, 30000, 'foe').length, o.t + ' ' + p.x.toFixed(2) + ':' + p.z.toFixed(2)).toBeGreaterThan(0)
+    }
+    expect(tight).toBeGreaterThan(200)
+  })
+
+  it('keeps what he puts into the box at the path, pistols too', () => {
+    const s = inv.fresh()
+    s.zone = 1
+    s.count['once:gate'] = 1
+    // Somebody who got his pistol elsewhere finds no second one in a box he has never opened.
+    createWorld(new Group(), s, true)
+    expect(s.gift.some((o: any) => o?.k === 'pistol')).toBe(false)
+    s.count['open:gift'] = 1
+    s.gift[0] = { k: 'pistol', n: 1, w: 31 }
+    createWorld(new Group(), s, true)
+    expect(s.gift[0]).toEqual({ k: 'pistol', n: 1, w: 31 })
   })
 })

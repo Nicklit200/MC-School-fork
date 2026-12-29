@@ -39,16 +39,14 @@ export function fresh() {
     // The box where the path comes out of the fog for the first time: an old pistol that somebody left behind.
     gift: [{ ...make("pistol"), w: GIFT }, ...Array(STORE - 1).fill(null)],
     truck: [make("bat"), make("bandage", 3), make("water", 2), ...Array(STORE - 3).fill(null)],
-    // No tape: the first way through the fog is meant to be run with empty hands, a home made gun comes after it.
-    chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("crackers", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
+    // No more than his ten pockets can take together with what he has to gather next. And no tape: the first way through the fog is meant to be run with empty hands, a home made gun comes after it.
+    chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("water", 2), make("bolts", 3), ...Array(STORE - 5).fill(null)],
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
     folk: {}, follow: null, prints: [], track: "main",
     // The campfire in the yard, see campfire.js.
     fire: { t: "fire", in: [null, null], out: [null, null, null], burnt: 0 },
     // What was broken open and emptied in the big places, and the doors opened on this trip.
     places: {}, open: {},
-    // The campfire in the yard, see campfire.js.
-    fire: { t: "fire", in: [null, null], out: [null, null, null], burnt: 0 },
     // At home: where he put the things of the old house, which of its walls he mended, what is left of his own ones.
     spots: {}, mended: [], ruins: [],
     count: {}, base: {}, step: 0, sound: { music: 0.7, sfx: 0.9 },

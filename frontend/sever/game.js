@@ -399,7 +399,7 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
     // The arrival is written down together with the finish: the page may be gone before he taps on.
     keep: () => { if (!trial) { s.due = i; save(); } return !!trial || storage; },
     gun: k, art: k ? panel.art(k) : "", sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet,
-    shots: () => loads, few: it ? it.wear / 5 : 0, aim: k ? (part) => sureOf(s, k, part) : null, rate: k ? rateOf(s, k) : 0, calm: calm(s, PAUSE) ? PAUSE : 0, knife: trial ? trial.knife : has.knife,
+    shots: () => loads, few: it ? it.wear / 5 : 0, aim: k ? (part) => sureOf(s, k, part) : null, rate: k ? rateOf(s, k, RUN.rate) : 0, calm: calm(s, PAUSE) ? PAUSE : 0, knife: trial ? trial.knife : has.knife,
     balm: cure ? { art: panel.art(cure.k), hp: cureOf(s, cure.k), left: () => cures } : null,
     ...(trial ? { retry: true } : { hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), rise: rank(s, "health") >= 10 && !s.risen, quick: buffed(s, "swift") ? 1.25 : 1 }),
     names: { broke: k ? broke(k) : "", to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, opens: opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Возьмите оружие в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить. Самопал собирают руками." : "Пистолет поможет расчистить обратный путь. " + (i === 1 ? "Осмотрите ящик у тропы." : i === 4 ? "Осмотрите ящик у ворот." : "Он лежит в ящике у тропы в Сосновом бору.") },
@@ -723,7 +723,7 @@ function strike() {
   // A spear fits through a slit, everything else stops at the wall.
   if (world.between(s, f, s.gear.weapon?.k === "spear")) return play("clang");
   // A master of close combat: every fourth blow of a held button is a heavy one.
-  combo = hitting || keys.has("Space") ? combo + 1 : 0;
+  combo++;
   const mighty = rank(s, "melee") >= 10 && combo > 0 && combo % 4 === 0;
   const stealth = !f.alert && sneaking && !f.act, n = Math.round(w.dmg * (1 + bonus(s, "melee")) * (buffed(s, "fierce") ? 1.25 : 1) * (mighty ? 1.8 : 1) * (stealth ? 2.5 : 1 - (f.spec.armor || 0)) * (0.92 + Math.random() * 0.16));
   f.hp -= n;
@@ -868,7 +868,7 @@ function kill(f) {
   if (!f.spec.animal) event("kill:" + s.zone);
   if (f.guard && !s.zone) event("kill:home");
   event("kill:" + f.kind);
-  if (f.kind === "boss") banner("Депо свободно", "Смотритель повержен");
+  if (f.kind === "boss" && s.zone === 3) banner("Депо свободно", "Смотритель повержен");
   if (f.kind === "zero") banner("Больница свободна", "Нулевой пациент повержен");
   if (s.wave && isWave(f) && !reserve.length && !foes.some(isWave)) {
     if (s.raid !== "horde") event("wave");
@@ -1861,28 +1861,58 @@ function smash(b) {
 
 // What the campaign asks for, translated into a place on the map or a button.
 const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch:1"], oaklog: ["oak:4"], maplelog: ["maple:5"], stone: ["pebble", "rock"], iron: ["ore:2"], copper: ["copper:2"], coal: ["coal:2"], powder: ["crate:2"], fiber: ["grass"], hide: ["deer:1"], meat: ["deer:1"], nails: ["crate:1"], tape: ["crate:1"], bolts: ["crate:1"], chip: ["cache:3"], lead: ["lead:2"], sulfur: ["sulfur:2"], plastic: ["crate:3"], berry: ["bush"], motor: ["find:4"], battery: ["find:6"], wheel: ["find:5"], kevlar: ["find:5"] };
-// Walks down the recipe tree to the first thing the hero can do right now.
-function want(k, build) {
+// Walks down the recipe tree to the first thing the hero can do right now. n: how many of them are still asked for.
+function want(k, build, n = 1) {
   const up = build === "up", r = up ? { ...nextLevel(built(s, k)), at: k } : (build ? BUILDS : RECIPES)[k], spot = up ? k : madeAt(k), here = () => (s.zone && (build || r.at) ? { zone: 0 } : spot === "items" || spot === "build" ? { button: spot === "build" ? "build" : "craft", k } : { at: world.objects.find((o) => o.t === spot), k: up ? "up" : k });
   if (r.at && !built(s, r.at)) return want(r.at, true);
   if (!up && !staffed(s, r)) return want(r.at, "up");
-  const need = missing(s, r.cost)[0];
+  // Enough for all of them, and what lies at home counts as well where a station is needed. Otherwise the mark would send him
+  // to and fro for every single piece.
+  const times = up || build ? 1 : Math.ceil(n / (r.n || 1)), need = missing(r.at || build ? { ...s, zone: 0 } : s, Object.fromEntries(Object.entries(r.cost).map(([i, c]) => [i, c * times])))[0];
   if (!need) return here();
   const m = holder(s, need[0]);
   if (m) return s.zone ? { zone: 0 } : { at: world.objects.find((o) => o.built === m), k: need[0] };
-  if (RECIPES[need[0]]) return want(need[0]);
+  if (RECIPES[need[0]]) return want(need[0], false, need[1]);
   const src = SOURCE[need[0]] || [];
-  return { src: src[src[1] && findTool(s, src[1] === "tree" ? "axe" : "pick") ? 1 : 0] || "" };
+  return { src: src[src[1] && findTool(s, src[1] === "tree" ? "axe" : "pick") ? 1 : 0] || "", k: need[0] };
+}
+// Raw things that are still missing for so many of them, down the whole recipe tree. have: what there is, here and at home.
+function lacking(r, n, have, out = []) {
+  for (const [k, c] of Object.entries(r.cost)) {
+    have[k] ??= count({ ...s, zone: 0 }, k);
+    const got = Math.min(have[k], c * n), rest = c * n - got;
+    have[k] -= got;
+    if (rest && RECIPES[k]) lacking(RECIPES[k], Math.ceil(rest / (RECIPES[k].n || 1)), have, out);
+    else if (rest) out.push(k);
+  }
+  return out;
+}
+// Away from home: the nearest of all those things that can be had right here. So he comes back with everything at once.
+function alongTheWay(k, build, n) {
+  const r = build === "up" ? nextLevel(built(s, k)) : (build ? BUILDS : RECIPES)[k];
+  if (!s.zone || !r) return null;
+  const list = lacking(r, Math.ceil(n / (r.n || 1)), {});
+  const kinds = list.flatMap((v) => SOURCE[v] || []).filter((v) => +v.split(":")[1] === s.zone).map((v) => v.split(":")[0]);
+  return world.objects.filter((o) => kinds.includes(o.t) && !(o.node?.tool && !findTool(s, o.node.tool))).reduce((a, o) => (!a || dist(o) < dist(a) ? o : a), null);
 }
 // Which of the two task lists the marker follows.
 const sideways = () => !!errand(s) && (s.track !== "main" || !!s.follow || !current(s));
 // A place that is still closed: the mark leads to the road that has to be cleared first.
 function goal() {
-  const g = target();
+  const locked = (v) => (v.zone ? firstLock(s, v.zone) : v.clear || null);
+  let g = target(), lock = locked(g);
   // With somebody to bring home there is no way to any other place.
   if (mate && (g.zone || g.clear)) return { zone: 0 };
-  const lock = g.zone ? firstLock(s, g.zone) : g.clear || null;
-  return lock ? { zone: s.zone === lock.to ? lock.from : lock.to, clear: lock } : g;
+  // Nobody frees a road with empty hands.
+  const arm = lock && !g.tip && unarmed();
+  if (arm) lock = locked((g = arm));
+  return lock ? { zone: s.zone === lock.to ? lock.from : lock.to, clear: lock, ...(g.tip ? { tip: g.tip } : {}) } : g;
+}
+// With nothing to shoot: first the home made gun, or what is still missing for it. Nothing as long as he has a gun.
+function unarmed() {
+  if (s.gear.gun || spareGun(s) >= 0) return null;
+  const w = want("zipgun");
+  return w.button ? { ...w, tip: "Сначала соберите самопал" } : { ...spot(...w.src.split(":")), tip: "Стрелять нечем. Для самопала нужно: " + ITEMS[w.k].name.toLowerCase() };
 }
 function target() {
   // Meat that roasts needs nobody: meanwhile the mark leads to what else there is to do.
@@ -1895,7 +1925,8 @@ function target() {
     // A machine may already be making what the task asks for.
     const m = g === "craft" && s.built.find((b) => isMachine(b) && b.k === z && running(b));
     if (m) return s.zone ? { zone: 0 } : { at: world.objects.find((o) => o.built === m), k: z };
-    const w = want(z, g === "up" ? "up" : g === "build");
+    const how = g === "up" ? "up" : g === "build", n = task.key ? Math.max(1, task.n - progress(s, task)) : 1, w = want(z, how, n), here = alongTheWay(z, how, n);
+    if (here) return { at: here };
     if (w.src === undefined) return w;
     [g, z] = w.src.split(":");
   }
@@ -1903,10 +1934,12 @@ function target() {
     const at = stoke();
     if (at) return at;
   }
-  if (g === "deer") z = 1;
-  // With nothing to shoot, but with everything for a home made gun: that first.
-  if (g === "road" && !s.gear.gun && spareGun(s) < 0 && !missing(s, RECIPES.zipgun.cost).length) return { button: "craft", k: "zipgun", tip: "Сначала соберите самопал" };
   if (g === "road") return { clear: ROADS[z] };
+  return spot(g, z, task);
+}
+// Where something of this kind is: the nearest one here, or the place where it can be found.
+function spot(g, z, task = {}) {
+  if (g === "deer") z = 1;
   if (g === "zone") return { zone: +z };
   if (task.key === "wave" && !s.wave) g = "radio";
   if (HOME.includes(g) || (g === "foe" && (task.key === "kill:home" || task.key === "wave"))) z = 0;
