@@ -8,13 +8,10 @@ import { glyph, MARKS } from "./icons.js";
 import { ROADS, RUN, firstLock, left, lockOf, opensWith, trip } from "./roads.js";
 import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
-import { MAIN, OLD, forget, keyFor } from "./saves.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 
-const $ = (id) => document.getElementById(id), BEFORE = "mindcrafti.sever.before";
-const guest = document.documentElement.classList.contains("guest");
-let KEY = MAIN;
-try { KEY = keyFor(guest, localStorage); } catch { /* Storage may be blocked. */ }
+// The version of the friends keeps its game under names of its own, see kent/saves.js.
+const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
 const YAW = 0.62, COS = Math.cos(YAW), SIN = Math.sin(YAW);
 let storage = true, s, anew = false;
 // He asked to begin again: the game he had is kept beside the new one, and this happens only once.
@@ -22,11 +19,12 @@ try {
   const raw = localStorage.getItem(KEY);
   if (outdated(raw)) {
     try { localStorage.setItem(BEFORE, raw); } catch { /* No room for a copy. */ }
-    forget(KEY, localStorage);
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(OLD);
     anew = true;
   }
 } catch { /* Storage may be blocked. */ }
-try { s = restore(localStorage.getItem(KEY), guest ? null : localStorage.getItem(OLD)); } catch { storage = false; s = fresh(); }
+try { s = restore(localStorage.getItem(KEY), localStorage.getItem(OLD)); } catch { storage = false; s = fresh(); }
 let wiped = false;
 export // The shelf that is open belongs to the save as well: the page may go away at any time.
 let shelf = null;
@@ -1334,7 +1332,7 @@ const panel = createPanel({
   pause() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; job = way = null; if (placing) endPlacing(); },
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
-  reset() { wiped = true; try { forget(KEY, localStorage); } catch { /* Storage may be blocked. */ } location.reload(); },
+  reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
   journey, hands, load() { const n = reload(s); if (n) { play("reload"); changed(); } return n; },
   // The road without a journey: for a quick look at it, with things that are lent.
   trial() {

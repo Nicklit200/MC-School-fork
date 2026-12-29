@@ -46,22 +46,21 @@ function boilers(b) {
   b.box("brick", 0xf4dcd0, 0, 0, -3, 7, 3.4, 6).face("brick", 0xf4dcd0, [[-3.5, 3.4, 0], [3.5, 3.4, 0], [0, 5, 0]]).box("metal", 0xa8bcb8, 0, 0, 0.03, 1.2, 2.2, 0.08).cyl("*metal", 0xb8c2c2, 2, 4.4, -2, 0.16, 1.7, 7);
   for (const s of [-1, 1]) b.box("sheet", 0xd0d4d4, s * 1.85, 4.1, -3, 4.1, 0.12, 6.6, 0, 0, -s * 0.43).box("plain", 0xe8ece8, s * 1.9, 1.3, 0.02, 1.5, 1.2, 0.08).box("*plain", 0x6a7c80, s * 1.9, 1.38, 0.05, 1.34, 1.04, 0.06);
 }
-// The outline runs from its first corner to every bright window, around it and back.
-const front = (() => { const [a, ...r] = box(0, 0, WIDE, TOP); return [a, ...LIT.flatMap(([f, i]) => { const w = box(at(i), sill(f) + 0.08, 1.7, 1.36).reverse(); return [...w, w[0], a]; }), ...r]; })();
+// The whole front as one dark block: the windows light up when he sees the real house.
+const front = box(0, 0, WIDE, TOP);
 // The painted shape grows as if everything stood 6 m behind the end of the road. What stands deeper is painted a little
-// smaller, so that both are the same `rest` metres before the end: 17 is late enough for the shape of a wide thing to stay
-// hidden behind it while it fades. Narrow things would stick out: they are painted for the middle of that time.
-const own = (x, z, outline, draw, rest = 17) => { const s = ((40 + z) * (rest + 6)) / (rest + z) / 46; return { t: "own", x, z, draw, outline: outline.map((l) => l.map(([u, y]) => [(x + u) * s - x, (y - 1.65) * s + 1.65])) }; };
+// smaller, so that both are the same `rest` metres before the end, where the real house takes the place of the shape.
+const own = (x, z, outline, draw, rest = 41) => { const s = ((40 + z) * (rest + 6)) / (rest + z) / 46; return { t: "own", x, z, draw, outline: outline.map((l) => l.map(([u, y]) => [(x + u) * s - x, (y - 1.65) * s + 1.65])) }; };
 // A pine with a shape of its own: the one in ends.js would show a second edge so deep in the yard.
 const pine = (x, z, k) => {
   const H = 5.6 * k, arms = [0, 1, 2, 3, 4].map((i) => { const y = H * (0.2 + i * 0.155), r = (1.5 - i * 0.27) * k; return [[-r, y], [0, y + H * 0.24], [r, y], [0, y + H * 0.05]]; });
   return own(x, z, [box(0, 0, 0.3 * k, H), ...arms], (b, tools) => tools.pine(b.X, -b.Z, k));
 };
 export const end = {
-  wide: 56, at: 0,
+  wide: 56, at: 0, swap: true,
   list: [
     own(3, 11.5, [front], hospitalFront),
-    own(3, 11.5, [box(DOOR, TOP + 0.75, 0.86, 2.3), box(DOOR, TOP + 1.47, 2.3, 0.86), box(DOOR - 0.3, TOP - 0.6, 0.1, 1.4), box(DOOR + 0.3, TOP - 0.6, 0.1, 1.4), box(6, TOP - 0.6, 4.2, 2.5), box(7.4, TOP, 0.1, 4.9)], hospitalRoof, 24),
+    own(3, 11.5, [box(DOOR, TOP + 0.75, 0.86, 2.3), box(DOOR, TOP + 1.47, 2.3, 0.86), box(DOOR - 0.3, TOP - 0.6, 0.1, 1.4), box(DOOR + 0.3, TOP - 0.6, 0.1, 1.4), box(6, TOP - 0.6, 4.2, 2.5), box(7.4, TOP, 0.1, 4.9)], hospitalRoof),
     // Both stand right at the corner of the hospital. From far away the real ones are smaller than their shape and hide
     // behind it. A chimney that stands alone would be seen twice.
     own(-16, 10, [[[-3.5, 0], [-3.9, 3.3], [0, 5.1], [3.9, 3.3], [3.5, 0]]], boilers),

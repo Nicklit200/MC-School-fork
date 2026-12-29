@@ -232,6 +232,8 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     const end = goalAt, near = 46 / (rest + 6), size = Math.max(0.55 + 0.6 * k, near);
     goal.position.set(end.at * size - x * near * 1.174 + x * 0.06, 1.65 - 2.25 * size, -54);
     goal.scale.setScalar((size * end.wide) / 26);
+    // Most shapes fade behind the real thing. A wide front is simply replaced by it.
+    goal.visible = !(end.swap && rest < SAME);
     goal.material.opacity = rest < 26 ? Math.max(0, (rest - 12) / 14) : 1;
     goal.material.color.copy(fog).lerp(C.set(0x44524a), 0.36 * Math.max(0, Math.min(1, (rest - 48) / 30)));
     // The light ends in the lantern beside the road.

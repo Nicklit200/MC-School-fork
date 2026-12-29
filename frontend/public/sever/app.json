@@ -4,7 +4,7 @@
   "short_name": "Рубеж",
   "description": "Выживание против зомби прямо в браузере.",
   "lang": "ru",
-  "start_url": "/sever/?kent",
+  "start_url": "/sever/kent/",
   "scope": "/sever/",
   "display": "fullscreen",
   "orientation": "landscape",
