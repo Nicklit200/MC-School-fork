@@ -5,6 +5,7 @@ import { survivor, human, FACES, infected, beast, pose, item, dispose, textures 
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
 import { createPanel } from "./panel.js";
 import { glyph, MARKS } from "./icons.js";
+import { createBuddy } from "./buddy.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 
 const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1";
@@ -281,6 +282,7 @@ function load() {
   swing = 0;
   world = createWorld(scene, s);
   escort();
+  buddy.load();
   const m = world.mood;
   sun.color.setHex(m.sun);
   sun.intensity = m.power;
@@ -320,6 +322,8 @@ function travel(i) {
     if (mate && !i) settle();
     unstick(s);
     beside();
+    buddy.join();
+    buddy.arrived();
     camAt.set(s.x, 0, s.z);
     atEdge = false;
     $("fade").className = "";
@@ -719,7 +723,7 @@ function die(from) {
   s.dead = [];
   s.trips++;
   save();
-  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (horde ? " Орда ушла, но стены остались побитыми." : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left ? " " + left + " снова спрятался в депо и ждёт вас." : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = [6, -7]; unstick(s); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
+  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (horde ? " Орда ушла, но стены остались побитыми." : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left ? " " + left + " снова спрятался в депо и ждёт вас." : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = [6, -7]; unstick(s); buddy.join(); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
 }
 function victory() {
   if (current(s)) quests();
@@ -1046,6 +1050,26 @@ const panel = createPanel({
     } catch { if (!document.fullscreenElement) say("Полный экран недоступен в этом браузере"); }
   },
 });
+const buddy = createBuddy({
+  s, scene, human, pose, item, dispose, slide, unstick, float, play, say, changed, save, event, finish,
+  world: () => world, foes: () => foes, corpses: () => corpses, facing: () => facing, sneaking: () => sneaking,
+  burst: (x, y, z) => burst(x, y, z, [0x7a1512], 4, 0.6, 0.06),
+  strike(f, n) {
+    f.hp -= n;
+    f.alert = true;
+    f.calm = 0;
+    f.flash = 0.16;
+    combat = Math.max(combat, 3);
+    play("hit", 0.7);
+    burst(f.x, 1.15 * f.spec.size, f.z, [0x6b1010, 0x861a14, 0x450a0a], 5, 0.7, 0.07);
+    float(f, String(n), "hit");
+    if (f.hp <= 0) kill(f);
+  },
+  screen(x, y, z) { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; },
+  still() { joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; },
+  hold(on) { this.still(); if (on) job = way = null; paused = on; },
+});
+export const connect = (v) => buddy.connect(v);
 export const onLeave = (fn) => $("overlay").addEventListener("leave", fn);
 
 // Controls.
@@ -1112,6 +1136,7 @@ window.addEventListener("keydown", (e) => {
   if (views && !e.repeat && !["look", "dialog"].includes(panel.mode)) { e.preventDefault(); return panel.mode === views[0] ? panel.close() : views[1](); }
   if (paused || e.repeat || innerWidth <= innerHeight) return;
   if (placing) { if (k === "KeyR") placing.rot = (placing.rot + Math.PI / 2) % Math.PI; if (k === "Enter" || k === "KeyE") confirmPlace(); }
+  if (!placing && buddy.key(k)) return e.preventDefault();
   keys.add(k);
   if (k === "Space") attack();
   if (k === "KeyE" && !placing) use();
@@ -1236,8 +1261,14 @@ function slide(o, dx, dz, r, who) {
   if (inside || !world.blocked(o.x, o.z + dz, r, who)) o.z += dz;
 }
 
+// The nearest of the group. Only the hero is noticed first.
+function preyOf(f) {
+  let best = s;
+  if (f.alert && !f.spec.timid) for (const m of [mate && !mate.down && mate, buddy.prey]) if (m && dist(f, m) + 0.8 < dist(f, best)) best = m;
+  return best;
+}
 function moveFoe(f, dt) {
-  const { spec } = f, prey = f.alert && mate && !mate.down && !spec.timid && dist(f, mate) + 0.8 < dist(f) ? mate : s, d = dist(f, prey), rad = Math.min(0.27, 0.26 * spec.size) * (f.squeeze > 0 ? 0.3 : 1);
+  const { spec } = f, prey = preyOf(f), d = dist(f, prey), rad = Math.min(0.27, 0.26 * spec.size) * (f.squeeze > 0 ? 0.3 : 1);
   f.idle += dt;
   f.wait -= dt;
   f.squeeze -= dt;
@@ -1278,7 +1309,7 @@ function moveFoe(f, dt) {
     if (!f.done && f.act > 0.5) {
       f.done = true;
       if (f.at) { if (s.built.includes(f.at)) { hitWall(f.at, spec.hit); if (rank(s, "build") >= 10) { f.hp -= 6; f.flash = 0.16; float(f, "6", "hit"); if (f.hp <= 0) return kill(f); } } }
-      else if (d < 1.5 * spec.size + 0.25) { if (prey === s) damage(spec.hit, spec.name.toLowerCase()); else hurtMate(spec.hit); if (paused) return; }
+      else if (d < 1.5 * spec.size + 0.25) { if (prey === s) damage(spec.hit, spec.name.toLowerCase()); else if (prey === mate) hurtMate(spec.hit); else buddy.hurt(spec.hit); if (paused) return; }
       else play("swing");
     }
     if (f.act >= 1) f.act = 0;
@@ -1526,6 +1557,7 @@ function radar() {
   for (const o of world.objects) if (isFort(o.built)) { const q = o.built.hp / fortHp(o.built), a = o.hw > o.hd ? [1, 0] : [0, 1]; c.strokeStyle = q > 0.6 ? "#e8d9b0" : q > 0.3 ? "#ffb03a" : "#ff5140"; c.lineWidth = 6; c.beginPath(); c.moveTo(...spot({ x: o.x - a[0], z: o.z - a[1] })); c.lineTo(...spot({ x: o.x + a[0], z: o.z + a[1] })); c.stroke(); }
   for (const f of foes) { const [x, y] = spot(f); stamp(x, y, f.spec.animal ? f.kind : "zombie", f.kind === "boss" ? 44 : 34, !f.spec.animal && !f.alert ? "#e0705f" : null); }
   if (mate) { const [x, y] = spot(mate); stamp(x, y, "friend", 34); }
+  if (buddy.body) { const [x, y] = spot(buddy.body); stamp(x, y, "friend", 34, "#3fd0bb"); }
   if (aim.at) {
     let [x, y] = spot(aim.at);
     const d = Math.hypot(x - 150, y - 150), q = Math.min(1, 130 / Math.max(1, d));
@@ -1601,13 +1633,15 @@ function update(dt) {
   hero.g.rotation.y = facing;
   for (const f of [...foes]) { moveFoe(f, dt); if (paused) return; }
   if (mate) moveMate(dt);
+  buddy.update(dt);
+  if (paused) return;
   setDanger(combat > 0 && foes.some((f) => f.alert && !f.spec.timid));
   if (clock > hudAt) { hudAt = clock + 0.12; hud(); }
 }
 function animate(dt) {
   const m = world.mood, big = world.place;
   world.wind.value = clock;
-  if (big?.update(clock, dt, [s, ...(mate ? [mate] : []), ...foes.filter((f) => dist(f) < 9).sort((a, b) => dist(a) - dist(b))].slice(0, 4)).length) play("door", 0.5);
+  if (big?.update(clock, dt, [s, ...(mate ? [mate] : []), ...(buddy.body ? [buddy.body] : []), ...foes.filter((f) => dist(f) < 9).sort((a, b) => dist(a) - dist(b))].slice(0, 5)).length) play("door", 0.5);
   camAt.x += (s.x - camAt.x) * Math.min(1, dt * 7);
   camAt.z += (s.z - camAt.z) * Math.min(1, dt * 7);
   // The big places are seen from a little higher, their rooms from closer.
@@ -1651,7 +1685,7 @@ function animate(dt) {
   if (flash.life > 0) flash.life -= dt;
   for (const m of sparks) if (m.life > 0) { m.life -= dt; m.visible = m.life > 0; m.material.opacity = Math.min(1, m.life / 0.05); }
   // Trees never hide the hero, an enemy or a box nearby.
-  const seen = [s, ...(mate ? [mate] : []), ...foes.filter((o) => dist(o) < 10), ...world.objects.filter((o) => o.loot && dist(o) < 7), ...corpses.filter((o) => !o.empty && dist(o) < 5)];
+  const seen = [s, ...(mate ? [mate] : []), ...(buddy.body ? [buddy.body] : []), ...foes.filter((o) => dist(o) < 10), ...world.objects.filter((o) => o.loot && dist(o) < 7), ...corpses.filter((o) => !o.empty && dist(o) < 5)];
   for (const o of world.objects) {
     if (isTree(o.t)) world.fade(o, dist(o) < 15 && seen.some((v, i) => { const x = o.x - v.x, z = o.z - v.z, along = x * SIN + z * COS, side = Math.abs(x * COS - z * SIN); return along > (i ? 0.2 : -0.4) && along < 5.6 && side < (i ? 1.3 : 2.1); }));
     if (o.rig) {
@@ -1701,6 +1735,7 @@ function animate(dt) {
     if (c.age > 1000) { c.sink = (c.sink || 0) + dt; c.g.position.y -= Math.max(0, c.sink - 3) * 0.3; if (c.sink > 5) { removeCorpse(c); corpses.splice(i, 1); } }
   }
   moveBits(dt);
+  buddy.animate(dt);
   for (let i = live.length - 1; i >= 0; i--) {
     const l = live[i];
     l.t += dt;
@@ -1760,4 +1795,4 @@ export const ready = textures.then(async () => {
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
-if (import.meta.env.DEV) window.sever = { s, scene, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, confirmPlace, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, get loading() { return loading; }, fire, reloadGun, startRaid, smash, canPlace, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
+if (import.meta.env.DEV) window.sever = { s, scene, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, buddy, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, confirmPlace, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, get loading() { return loading; }, fire, reloadGun, startRaid, smash, canPlace, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };

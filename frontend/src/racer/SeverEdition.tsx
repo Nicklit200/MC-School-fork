@@ -46,7 +46,7 @@ function SeverPlayer({ close }: { close: () => void }) {
   }, [close, passInsets])
   return createPortal(
     <div className="sever-player" role="dialog" aria-modal="true" aria-label="Северный рубеж">
-      <iframe ref={frame} data-sever="" title="Северный рубеж" src="/sever/index.html" allow="fullscreen"
+      <iframe ref={frame} data-sever="" title="Северный рубеж" src="/sever/index.html" allow="fullscreen; microphone"
         onLoad={() => { passInsets(); frame.current?.contentWindow?.focus() }} />
       <div className="sever-insets" ref={probe} />
     </div>,
