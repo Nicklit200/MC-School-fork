@@ -1,16 +1,33 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
-import { ITEMS, STEPS, RECIPES, BUILDS, FORT, GRADES } from "./data.js";
+import { ITEMS, STEPS, RECIPES, BUILDS, FORT, GRADES, SKILLS, BRANCHES, GATE, RANKS, TOP, FIXES } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const STORE = 15;
-export const slotCount = (s) => POCKETS + (s.gear.back ? PACK : 0);
+export const ROW = 5;
+// Skills: two percent per rank, something new at rank five and ten.
+export const rank = (s, k) => s.skills?.[k] || 0;
+export const bonus = (s, k) => rank(s, k) * 0.02;
+export const points = (s) => level(s).l - Object.keys(SKILLS).reduce((a, k) => a + rank(s, k), 0);
+// The skill that has to be trained first, if it still blocks this one.
+export function barrier(s, k) {
+  const branch = BRANCHES.find((b) => b[1].includes(k))[1], above = branch[branch.indexOf(k) - 1];
+  return above && rank(s, above) < GATE ? above : null;
+}
+export function learn(s, k) {
+  if (!SKILLS[k] || barrier(s, k) || rank(s, k) >= RANKS || points(s) < 1) return false;
+  s.skills[k] = rank(s, k) + 1;
+  return true;
+}
+export const packSize = (s) => PACK + (rank(s, "live") >= 10 ? ROW : 0);
+export const slotCount = (s) => POCKETS + (s.gear.back ? packSize(s) : 0);
 const max = (k) => ITEMS[k].max || 1;
 export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : { k, n });
 
 export function fresh() {
   return {
     v: 2, story: 2, look: null, zone: 0, x: -7.2, z: 9.4, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
-    bag: Array(POCKETS + PACK).fill(null),
+    skills: {}, risen: false,
+    bag: Array(POCKETS + PACK + ROW).fill(null),
     gear: { weapon: null, gun: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
     truck: [make("bat"), make("bandage", 3), make("water", 2), ...Array(STORE - 3).fill(null)],
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("tape", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
@@ -127,17 +144,26 @@ export function unequip(s, slot, list = s.bag, j) {
 export const defence = (s) => Object.values(s.gear).reduce((a, o) => a + (ITEMS[o?.k]?.def || 0), 0);
 export const level = (s) => {
   let l = 1, need = 80, xp = s.xp;
-  while (xp >= need) { xp -= need; l++; need += 35; }
-  return { l, xp, need };
+  while (xp >= need && l < TOP) { xp -= need; l++; need += 35; }
+  return { l, xp: Math.min(xp, need), need };
 };
-export const maxHp = (s) => 95 + 5 * level(s).l;
+export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health")));
 export function findTool(s, k) {
   if (s.gear.weapon?.k === k) return s.gear.weapon;
   return s.bag.slice(0, slotCount(s)).find((o) => o?.k === k) || null;
 }
+// A master's things sometimes take no wear at all.
+export const spared = (s) => Math.random() < bonus(s, "craft");
+export const canMend = (s, o) => !!FIXES[o?.k] && rank(s, "craft") >= (ITEMS[o.k].slot === "gun" ? 10 : 5);
+export function mend(s, o) {
+  if (!canMend(s, o) || o.w >= ITEMS[o.k].wear || missing(s, FIXES[o.k]).length) return false;
+  for (const [k, n] of Object.entries(FIXES[o.k])) take(s, k, n);
+  o.w = ITEMS[o.k].wear;
+  return true;
+}
 // Uses the tool once and removes it when it breaks. Returns true on a break.
 export function wearOut(s, item) {
-  if (!item || --item.w > 0) return false;
+  if (!item || spared(s) || --item.w > 0) return false;
   if (s.gear.weapon === item) s.gear.weapon = null;
   else s.bag[s.bag.indexOf(item)] = null;
   return true;
@@ -172,13 +198,13 @@ export function afterDeath(s) {
 }
 
 // The furnace: a line of batches, only the first one is hot.
-export const LINE = 6;
+export const lineOf = (s) => (rank(s, "smelt") >= 5 ? 9 : 6);
 export const built = (s, t) => s.built.find((b) => b.t === t) || null;
 export function smelt(s, k) {
   const f = built(s, "furnace"), r = RECIPES[k];
   if (!f || r?.at !== "furnace") return false;
   f.line ??= [];
-  if (f.line.length >= LINE || !canMake(s, k)) return false;
+  if (f.line.length >= lineOf(s) || !canMake(s, k)) return false;
   for (const [i, n] of Object.entries(r.cost)) take(s, i, n);
   f.line.push({ k, n: r.n || 1, left: r.sec });
   return true;
@@ -187,7 +213,8 @@ export function smelt(s, k) {
 export function heat(s, dt) {
   const b = built(s, "furnace")?.line?.find((o) => o.left > 0);
   if (!b) return false;
-  b.left = Math.max(0, b.left - dt);
+  b.left = Math.max(0, b.left - dt * (1 + bonus(s, "smelt")));
+  if (!b.left && rank(s, "smelt") >= 10 && Math.random() < 0.15) b.n *= 2;
   return !b.left;
 }
 export const readyOf = (s) => built(s, "furnace")?.line?.filter((o) => !o.left) || [];
@@ -217,7 +244,8 @@ export function upgrade(s, b) {
 export function repair(s, b) {
   const { fix } = GRADES[b.grade || 0];
   if (b.hp >= fortHp(b) || missing(s, fix).length) return false;
-  for (const [k, n] of Object.entries(fix)) take(s, k, n);
+  s.count.fix = (s.count.fix || 0) + 1;
+  if (rank(s, "build") < 5 || s.count.fix % 2) for (const [k, n] of Object.entries(fix)) take(s, k, n);
   b.hp = fortHp(b);
   return true;
 }
@@ -261,6 +289,7 @@ export function restore(raw, oldRaw) {
     const s = JSON.parse(raw);
     if (s?.v === 2 && Array.isArray(s.bag)) {
       const base = fresh();
+      while (s.bag.length < base.bag.length) s.bag.push(null);
       return retell({ ...base, story: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } });
     }
   } catch { /* A damaged save starts a new game. */ }

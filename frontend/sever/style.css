@@ -270,6 +270,39 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .pair > div { display: flex; flex-direction: column; gap: 0.5em; }
 .pair > div > button { margin-top: auto; height: 40px; text-transform: uppercase; border: 1px solid #ffffff30; }
 
+/* The master survivor carries one more row. */
+.roomy .cell { aspect-ratio: 1.36; }
+.roomy .art { height: 96%; width: 72%; }
+.tree header b { color: var(--gold); font-weight: 500; }
+.branches { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 0.6); overflow: auto; }
+.branches > div { display: flex; flex-direction: column; align-items: stretch; background: #0c151366; border: 1px solid #ffffff0d; }
+.branches small { text-align: center; color: var(--gold); padding: 0.3em 0; }
+.node { position: relative; flex-direction: column; gap: 0.1em; padding: 0.3em 0 calc(var(--u) * 1.8); text-align: center; line-height: 1.1; }
+.node:not(:last-child)::after { content: ""; position: absolute; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; height: calc(var(--u) * 1.5); background: #3fd0bb90; }
+.node:has(+ .shut)::after { background: #ffffff28; }
+.disc { width: calc(var(--u) * 6.2); height: calc(var(--u) * 6.2); border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--teal) var(--p), #ffffff1c 0); }
+.disc s { width: 86%; height: 86%; border-radius: 50%; background: #14231f; display: grid; place-items: center; text-decoration: none; }
+.disc svg { width: 56%; height: 56%; }
+.disc .art { width: 82%; height: 82%; }
+.node b { font-weight: 500; color: var(--dim); font-size: 0.9em; min-height: 1.2em; }
+.node b svg { width: 1em; height: 1em; }
+.node.shut .disc, .node.shut span { opacity: 0.42; }
+.node.open .disc { box-shadow: 0 0 0 2px #ffc94f70; }
+.node.full .disc { background: var(--gold); }
+.node.on { background: #14403a90; }
+.pips { display: flex; gap: 3px; align-items: center; }
+.pips i { flex: 1; height: 7px; background: #ffffff20; }
+.pips .big { height: 13px; }
+.pips .on { background: var(--teal); }
+.skill p b { color: #8fe6a0; font-weight: 500; }
+.perks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4em; }
+.perks li { display: flex; gap: 0.7em; align-items: center; background: #0c151380; padding: 0.45em 0.7em; color: var(--dim); }
+.perks b { flex: none; width: 1.9em; height: 1.9em; border-radius: 50%; display: grid; place-items: center; border: 1px solid #ffffff30; font-weight: 500; }
+.perks .ok { color: var(--ink); }
+.perks .ok b { background: var(--teal); border-color: var(--teal); color: #0c1513; }
+#dock button { position: relative; }
+#dock [data-n]:not([data-n=""])::after { content: attr(data-n); position: absolute; right: -3px; top: -3px; min-width: 17px; height: 17px; padding: 0 3px; border-radius: 9px; background: #ffc94f; color: #1b1a12; font: 600 11px/17px system-ui; text-align: center; }
+
 /* Phones: the same layout with finger sized controls. */
 @media (max-height: 520px) {
   :root { --c: clamp(7.4px, 2.28vh, 11px); --side: 14px; }

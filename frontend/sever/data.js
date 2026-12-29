@@ -111,6 +111,29 @@ export const BUILDS = {
   siren: { name: "Сирена", cost: { ingot: 2, copperbar: 1, tape: 1 }, note: "Созывает Орду, когда вы готовы. За победу есть награда.", once: true, at: "furnace" },
   radio: { name: "Радиостанция", cost: { chip: 3, ingot: 4, bolts: 4, tape: 2 }, note: "Передайте координаты спасателям.", once: true, at: "bench" },
 };
+// One point per level, ten ranks each: a hundred levels fill everything.
+// The tree: a skill opens once the one above it has a few ranks.
+export const BRANCHES = [["Добыча", ["wood", "mine", "craft"]], ["База", ["smelt", "build"]], ["Тело", ["health", "live", "quiet"]], ["Бой", ["melee", "shoot"]]];
+export const GATE = 3;
+export const RANKS = 10;
+export const TOP = 100;
+export const SKILLS = {
+  wood: { name: "Дровосек", art: "axe", step: "Дерево рубится быстрее", five: "Иногда с сосны падает ещё одно бревно", ten: "Каждая сосна даёт на бревно больше" },
+  mine: { name: "Рудокоп", art: "pick", step: "Камень и руда добываются быстрее", five: "Иногда жила даёт на один кусок больше", ten: "В породе изредка попадается готовый слиток" },
+  craft: { name: "Мастер", icon: "gears", step: "Инструменты и оружие изнашиваются медленнее", five: "Можно чинить инструменты и оружие ближнего боя", ten: "Можно чинить огнестрел" },
+  smelt: { name: "Плавильщик", icon: "fire", step: "Печь работает быстрее", five: "В печь входит 9 загрузок вместо 6", ten: "Иногда отливка выходит двойной" },
+  build: { name: "Строитель", icon: "wall", step: "Стены лучше держат удары", five: "Каждый второй ремонт бесплатный", ten: "Враги ранят себя о ваши стены" },
+  health: { name: "Здоровье", icon: "heart", step: "Больше здоровья", five: "Бинты и аптечки лечат на четверть сильнее", ten: "Раз за вылазку вы поднимаетесь после смертельного удара" },
+  live: { name: "Выживание", icon: "food", step: "Голод и жажда наступают медленнее", five: "Еда и вода дают на четверть больше", ten: "В рюкзаке появляется ещё один ряд" },
+  melee: { name: "Ближний бой", icon: "sword", step: "Удары сильнее", five: "Удар может оглушить врага", ten: "Если держать кнопку удара, каждый четвёртый удар мощный" },
+  shoot: { name: "Стрелок", icon: "gun", step: "Перезарядка быстрее", five: "Выстрелы слышно не так далеко", ten: "Первый выстрел после паузы в полтора раза сильнее" },
+  quiet: { name: "Тихий шаг", icon: "sneak", step: "Враги замечают вас хуже", five: "Пригнувшись, вы идёте быстрее", ten: "Обыск ящиков никто не слышит" },
+};
+// What a worn thing needs to be as good as new.
+export const FIXES = {
+  axe: { log: 1, stone: 1 }, pick: { log: 1, stone: 1 }, spear: { log: 1, stone: 1 }, bat: { log: 1 }, nailbat: { log: 1, nails: 2 }, machete: { ingot: 1 },
+  pistol: { steel: 1 }, shotgun: { steel: 1, bolts: 1 }, rifle: { steel: 2 },
+};
 // Where raw things come from. Recipes add their own workplace.
 export const FROM = {
   log: "ветки на земле, сосны топором", stone: "камни на земле, валуны киркой", iron: "рыжие жилы в карьере, кирка", copper: "зелёные жилы в карьере, кирка", coal: "чёрные глыбы в карьере, кирка",
