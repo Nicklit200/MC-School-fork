@@ -6,7 +6,7 @@ import { BUFFS, BUILDS, ITEMS, RANKS, SKILLS } from "./data.js";
 const ONCE = { __proto__: null, pistol: [220, "ammo"], shotgun: [160, "shell"], rifle: [260, "ammo"], crossbow: [140, "arrow"], smg: [900, "rounds"], minigun: [3000, "rounds"] };
 // Things that are gone: so many of them give one of each of these.
 const GONE = { __proto__: null, ammo: [6, "powder", "lead"], shell: [6, "powder", "lead"], rounds: [6, "powder", "lead"], arrow: [6, "plank", "nails"], casing: [12, "copperbar"] };
-const whole = (v) => Math.max(0, Math.floor(+v) || 0);
+const whole = (v) => Math.min(9999, Math.max(0, Math.floor(+v) || 0));
 
 // A gun keeps its share, and the rounds that were in it are shots as well. Returns those that found no room.
 function gun(o, old) {
@@ -61,7 +61,7 @@ export function rearm(s, { put, slotCount, points }) {
   // Boxes, and machines with what lay in them: see gather in stock.js for what becomes of it.
   for (const b of s.built) for (const part of ["store", "in", "out"]) if (Array.isArray(b?.[part])) turn(b[part]);
   // The oldest furnaces had a line of things to do.
-  for (const b of s.built) if (Array.isArray(b?.line)) for (const o of b.line) if (GONE[o?.k]) { o.n = Math.ceil(whole(o.n) / GONE[o.k][0]); o.k = GONE[o.k][1]; }
+  for (const b of s.built) if (Array.isArray(b?.line)) for (const o of b.line) if (o && typeof o === "object") { o.n = whole(o.n); if (GONE[o.k]) { o.n = Math.ceil(o.n / GONE[o.k][0]); o.k = GONE[o.k][1]; } }
   for (const b of s.built.filter((b) => !Object.hasOwn(BUILDS, b?.t))) for (const o of [...lists(b?.store), ...lists(b?.in), ...lists(b?.out)]) if (o && ITEMS[o.k]) home(o.k, o.n, o.w);
   s.built = s.built.filter((b) => Object.hasOwn(BUILDS, b?.t));
   // Boxes he has looked into, and shelves in the big places: [thing, how many, where it stands, wear, rounds].
