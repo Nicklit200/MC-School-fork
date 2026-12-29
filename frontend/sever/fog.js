@@ -191,10 +191,10 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   cam.add(left, right, flash, blade);
 
   // Whoever waits in the fog is there from the start, but nobody sees him.
-  const LOOK = Object.fromEntries(road.groups.map((g) => [g.id, g.look])), bodies = new Map();
+  const bodies = new Map();
   function meet(run) {
     for (const f of run.foes) {
-      const n = +f.id.replace(/\D/g, "") - 1, r = infected(LOOK[f.group]?.[n % 3] || "farmer"), mats = [];
+      const r = infected(f.look), mats = [];
       r.g.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0; o.frustumCulled = false; o.castShadow = false; mats.push(o.material); } });
       const spot = new T.Mesh(new T.CircleGeometry(0.5, 18).rotateX(-P / 2), new T.MeshBasicMaterial({ color: 0x1c1612, transparent: true, opacity: 0, depthWrite: false, map: soft }));
       r.g.add(spot);

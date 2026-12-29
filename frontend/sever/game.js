@@ -357,7 +357,7 @@ export const hands = () => {
 // The places a free road opens, in words.
 const opened = (road) => {
   const list = opensWith(road).filter((i) => lockOf(s, i) === road).map((i) => ZONES[i].name);
-  return list.length ? " Открылось дальше: " + list.join(" и ") + "." : "";
+  return !list.length ? "" : (list.length > 1 ? " Открылись новые места: " : " Открылось новое место: ") + list.join(" и ") + ".";
 };
 // i: where he comes out, back: he starts at the far end.
 // trial: only a try with things that are lent, nothing of it is kept.
@@ -375,6 +375,7 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
   }
   const g = s.gear.gun, it = ITEMS[trial ? trial.gun : g?.k], has = hands(), cure = trial ? trial.balm : s.gear.quick;
   let rounds = trial ? trial.rounds : has.rounds, cures = cure?.n || 0;
+  const began = Math.ceil(s.hp);
   // Both pictures at once are too much for a phone: the place he leaves is put away.
   world.clear();
   $("tip").textContent = "";
@@ -387,10 +388,10 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
     ammo: () => rounds, knife: trial ? trial.knife : has.knife,
     balm: cure ? { art: panel.art(cure.k), hp: cureOf(s, cure.k), left: () => cures } : null,
     ...(trial ? { retry: true } : { hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), rise: rank(s, "health") >= 10 && !s.risen, quick: buffed(s, "swift") ? 1.25 : 1 }),
-    names: { to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link + opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Возьмите оружие в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик " + (i === 1 ? "у тропы." : "у ворот.") },
+    names: { to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, opens: opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Возьмите оружие в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик " + (i === 1 ? "у тропы." : "у ворот.") },
     onShot() { rounds--; if (trial) return; if (g.m > 0) g.m--; else take({ ...s, zone: 9 }, it.ammo, 1); note(s, "shot"); save(); },
     onHurt(hp, up) { if (trial) return; s.hp = Math.max(1, hp); if (up) s.risen = true; save(); },
-    onLost() { if (!trial) { s.hp = Math.max(1, Math.round(maxHp(s) * 0.2)); save(); } },
+    onLost() { if (!trial) { s.hp = Math.max(1, Math.min(began, Math.round(maxHp(s) * 0.2))); save(); } },
     onHeal(hp) { cures--; if (trial) return; s.hp = hp; if (!--s.gear.quick.n) s.gear.quick = null; save(); },
     onStab() { if (!trial) { s.gear.knife = null; save(); } },
     onEnd(done, how) {
@@ -416,12 +417,14 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
   last = performance.now();
   veil.className = "";
 }
-// Whoever he leads home knows a path around the fog, nobody has to run with him.
-const journey = (i) => (mate ? { road: null, back: false, stop: i, free: 1, guide: mate.name } : trip(s, s.zone, i));
+// Whoever he leads knows a path home around the fog, nobody has to run with him. All other trips have to wait.
+const journey = (i) => (mate && i !== s.zone ? { road: null, back: false, stop: i, free: 1, [i ? "wait" : "guide"]: mate.name } : trip(s, s.zone, i));
 function travel(i) {
   if (s.wave) return say("Сначала отбейте атаку");
   if (away) return;
-  const { road, back, stop } = journey(i);
+  const { road, back, stop, wait } = journey(i);
+  if (wait) return say("Сначала отведите домой: " + wait);
+  if (i && i !== s.zone && lockOf(s, i)) return say("Сначала очистите дорогу " + ZONES[lockOf(s, i).to].to.toLowerCase());
   if (road) return void runRoad(stop, road, { back });
   const veil = $("fade"), text = (t) => (veil.firstElementChild.textContent = t);
   away = paused = true;
@@ -450,6 +453,8 @@ function arrive(i) {
   s.open = {};
   s.trips++;
   s.dead = [];
+  // Back home the outing is over.
+  if (!i) s.risen = false;
   regrow(s, i);
   load(true);
   [s.x, s.z] = i ? world.start : [4.6, 4.4];
@@ -1877,7 +1882,7 @@ function hud() {
   if (e) html = '<div class="' + (side ? "off" : "") + '">' + (step || !side ? html : "") + '</div><div class="' + (side ? "" : "off") + '"><b>' + e.title + "</b><span><i></i>" + e.text + (e.n ? "<em>" + e.p + "/" + e.n + "</em>" : "") + "</span></div>";
   $("quest").classList.toggle("two", !!e && !!step);
   if (clock - doneAt < 3) html += '<span class="ok">' + glyph("check") + "Задание выполнено</span>";
-  if (aim.clear && !s.wave) html += '<span class="hint">' + "Дорога туда закрыта туманом. " + ZONES[aim.clear.to].name + ": в тумане осталось " + left(s, aim.clear).reduce((a, b) => a + b, 0) + "</span>";
+  if (aim.clear && !s.wave) html += '<span class="hint">' + "Сначала очистить дорогу " + ZONES[aim.clear.to].to.toLowerCase() + ": осталось " + left(s, aim.clear).reduce((a, b) => a + b, 0) + "</span>";
   if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? "Перейдите зелёную границу: " : "Домой через зелёную границу: ") + ZONES[aim.zone].name + "</span>";
   if (s.wave) html += '<span class="hint">Волна ' + s.wave + " из 3, врагов: " + (foes.filter(isWave).length + reserve.length) + "</span>";
   set($("quest"), html);

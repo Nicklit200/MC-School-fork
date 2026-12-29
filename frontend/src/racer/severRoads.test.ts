@@ -134,6 +134,20 @@ describe('Sever road to the farm', () => {
     for (const r of Object.values(ROADS) as any[]) for (const g of r.groups) for (const k of g.look) { expect(BITE[k], k).toBeGreaterThan(20); expect(BITE[k], k).toBeLessThan(60) }
   })
 
+  it('lets everybody bite as he looks, also the fourth one at a landmark', () => {
+    for (const road of Object.values(ROADS) as any[]) for (const g of road.groups) {
+      expect(g.look.length, road.id + ' ' + g.id).toBe(g.n)
+      const s = {}, seen: string[] = []
+      for (let i = 0; i < g.n; i++) {
+        const run = startRun(s, road, false, i + 1), f = run.foes.find((o: any) => o.group === g.id)
+        seen.push(f.look)
+        Object.assign(run, { state: 'done', killed: [f.id] })
+        finishRun(s, run)
+      }
+      expect(seen.sort()).toEqual([...g.look].sort())
+    }
+  })
+
   it('lets a hero of iron health get up once', () => {
     const run = startRun({}, farm, false, 7, { hp: 5, max: 120, rise: true }), f = run.foes[0], log: string[] = []
     const bitten = () => { run.held = { id: f.id, t: RUN.hold }; log.push(...stepRun(run).map((e: any) => e.t)) }

@@ -134,7 +134,7 @@ export function createPanel(g) {
   // The house stands in the middle, everything else lies around it.
   const CURVES = { bor: [80, 45.9, 70, 30, 51.2, 26.1], depot: [51.2, 26.1, 40, 10, 24, 10.8], quarry: [80, 45.9, 90, 27, 112, 23.4], farm: [80, 45.9, 68, 63, 46.4, 63.9], hospital: [80, 45.9, 90, 64, 110.4, 65.7], town: [110.4, 65.7, 124, 64, 136, 75.6] };
   // A place that cannot be reached yet: the road that has to be free first.
-  const closed = (i) => (i > 0 && i !== s.zone && !g.journey(i).guide ? lockOf(s, i) : null);
+  const closed = (i) => (i > 0 && i !== s.zone ? lockOf(s, i) : null);
   function roads() {
     return Object.entries(CURVES).map(([id, [x0, y0, cx, cy, x1, y1]]) => {
       const road = ROADS[id], shut = lockOf(s, road.to), free = !shut && isClear(s, road), rest = left(s, road), at = (t) => { const u = 1 - t; return [u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1]; };
@@ -145,7 +145,8 @@ export function createPanel(g) {
     }).join("") + '<path d="M46.4 63.9Q34 62 25.6 75.6" fill="none" stroke="#9aa39c5c" stroke-width=".7" stroke-dasharray="1 2"/>';
   }
   // What waits on the way and what the hero has with him.
-  function way({ road, stop, free, guide }) {
+  function way({ road, stop, free, guide, wait }) {
+    if (wait) return '<p class="trail">' + glyph("lock") + "Сначала отведите домой: " + wait + "</p>";
     if (guide && place !== s.zone) return '<p class="trail free">' + glyph("check") + guide + " знает тропу в обход тумана</p>";
     if (!road) return free ? '<p class="trail free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>" : "";
     const rest = left(s, road), n = rest.reduce((a, b) => a + b, 0), been = progressOf(s, road).been;
@@ -197,7 +198,7 @@ export function createPanel(g) {
       ZONES.map((v, i) => '<button data-op="place:' + i + '" style="left:' + v.at[0] + "%;top:" + v.at[1] + '%" class="pin ' + (closed(i) ? "shut" : "risk" + i) + (i === place ? " on" : "") + '"><i>' + (closed(i) ? glyph("lock") : "") + "</i><span>" + v.name + "</span>" + (i === s.zone ? "<small>Вы здесь</small>" : "") + "</button>").join("") + '<button data-op="far" class="pin shut' + (place < 0 ? " on" : "") + '" style="left:16%;top:84%"><i>' + glyph("lock") + "</i><span>" + ROADS.air.name + "</span></button></section>" +
       (place < 0 ? beyond() : lock ? barred(z, lock) : '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + ".</p>" + way(t) + (run ? "" : '<div class="legend">' + z.marks.map((k) => "<span>" + mark(k) + MARKS[k][0] + "</span>").join("") + "</div>") +
       (road ? "" : '<p class="note">' + (place > 3 ? "Враги возвращаются к каждой вылазке, полки наполняются через полчаса игры, за досками и решётками дольше." : "Враги и ящики с добычей возвращаются к каждой вылазке, а деревья, кусты и руда отрастают не сразу.") + "</p>") +
-      "<footer>" + btn("go", place === s.zone ? "Остаться здесь" : packs() ? "Собраться" : road ? "Перейти" : "Отправиться", "gold wide", !!s.wave && place !== s.zone) + "</footer></section>");
+      "<footer>" + btn("go", place === s.zone ? "Остаться здесь" : packs() ? "Собраться" : road ? "Перейти" : "Отправиться", "gold wide", (!!s.wave || !!t.wait) && place !== s.zone) + "</footer></section>");
   }
   function settings() {
     const bar = (k, label) => '<label class="slide">' + label + '<input type="range" min="0" max="1" step="0.05" value="' + s.sound[k] + '" data-volume="' + k + '" /></label>';

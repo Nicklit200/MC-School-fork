@@ -11,6 +11,8 @@ const dishes = Object.keys(RECIPES).filter((k) => RECIPES[k].at === 'stove')
 describe('Sever house', () => {
   it('cooks a dish for every strength, each from things that can be found', () => {
     expect(dishes.map((k) => ITEMS[k].buff).sort()).toEqual(Object.keys(BUFFS).sort())
+    // Bottles only lie in boxes: no dish may wait for one, there is a well in the yard.
+    for (const k of dishes) expect(RECIPES[k].cost.water, k).toBeUndefined()
     for (const k of dishes) {
       expect(madeAt(k), k).toBe('stove')
       expect(ITEMS[k].long, k).toBeGreaterThanOrEqual(480)
