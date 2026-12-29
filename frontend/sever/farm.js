@@ -367,6 +367,8 @@ export const farm = {
 
     // ---------- the road ----------
     for (const [x1, z1, x2, z2] of [[4.6, 29.4, 4.6, 14], [-0.8, 29.4, -0.8, 22], [4.6, 11.4, 4.6, 7.6], [12.6, -2.9, 19.4, -2.4]]) fence(x1, z1, x2, z2, "ranch");
+    // Whoever comes from the road finds his first pistol here.
+    put("crates", 5.2, 26.1, -0.35, { title: "Ящик у ворот", once: "gate", sure: { pistol: 1, ammo: 6 } }); put("lantern", 4.5, 25.6, 0);
     put("mailbox", -0.4, 27.6, E); put("arch", 1.9, 24.4, 0); for (const [x, z] of [[-1.7, 25], [-3.4, 5.2], [5.6, 11.6], [15, 9.8]]) put("pole", x, z, x > 0 ? E : 0.2, { lamp: x < -3 });
     W.tree(13.4, 10.6, { k: 1.35, tone: "red" }); W.tree(27.8, -5, { k: 1.4, tone: "gold" }); W.tree(-28.2, -7.4, { k: 1.3, tone: "red" }); W.tree(12.6, -27.4, { kind: "birch" }); W.tree(15.2, -26, { kind: "birch" });
     for (let i = 0; i < 26; i++) { const x = wob(56), z = wob(56); if (paint.at(x, z, 2) < 60 && paint.at(x, z, 0) < 60 && paint.at(x, z, 1) < 60 && !W.houses.some((h) => x > h.box[0] - 1.4 && x < h.box[2] + 1.4 && z > h.box[1] - 1.4 && z < h.box[3] + 2.6) && Math.hypot(x - px, z - pz) > 7.4 && !(x > 5 && z > 12)) W.bush(x, z, { tone: pick(["olive", "dark", "gold"]), k: 0.7 + rand() * 0.5 }); }

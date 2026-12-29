@@ -1,6 +1,6 @@
 import * as T from "three";
 import { ITEMS, RECIPES, BUILDS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FORT, FOLK, PRINTS, HEAVY, SAFES } from "./data.js";
-import { restore, fresh, hasOne, give, count, take, missing, defence, level, maxHp, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, reload, rank, bonus, points, spared, errand, errands, staffed, nextLevel } from "./inventory.js";
+import { restore, fresh, hasOne, equip, give, count, take, missing, defence, level, maxHp, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, reload, rank, bonus, points, spared, errand, errands, staffed, nextLevel } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
 import { createPanel } from "./panel.js";
@@ -333,7 +333,7 @@ async function renew(i) {
 // A run on foot that is going on, instead of the usual picture.
 let runner = null;
 // What the hero has with him for the road: his gun, the rounds in it and in the backpack, a knife.
-export const pocket = () => { const g = s.gear.gun, on = { ...s, zone: 9 }; return { gun: g?.k || null, rounds: g ? g.m + count(on, ITEMS[g.k].ammo) : 0, knife: count(on, "knife") > 0 }; };
+export const pocket = () => { const g = s.gear.gun, on = { ...s, zone: 9 }; return { gun: g?.k || null, rounds: g ? (g.m || 0) + count(on, ITEMS[g.k].ammo) : 0, knife: count(on, "knife") > 0 }; };
 // trial: only a try with things that are lent, nothing of it is kept.
 async function runRoad(i, road, trial = null) {
   const veil = $("fade");
@@ -355,7 +355,7 @@ async function runRoad(i, road, trial = null) {
   runner = createRunner({
     R, s: trial ? {} : s, road, back, mild: ratio < 1.3,
     gun: trial ? trial.gun : g?.k || null, sound: it?.sound || (it?.spread ? "blast" : "shot"),
-    ammo: () => (trial ? lent.rounds : g ? g.m + count(bag, it.ammo) : 0), knife: trial ? trial.knife : pocket().knife,
+    ammo: () => (trial ? lent.rounds : g ? (g.m || 0) + count(bag, it.ammo) : 0), knife: trial ? trial.knife : pocket().knife,
     names: { to: back ? "До дома" : "До фермы", here: back ? "Туман позади" : "Вы на ферме", link: "Ферма связана с домом.", advice: back || pocket().gun ? "" : "Пистолет поможет расчистить обратный путь. Осмотрите ящик у ворот." },
     onShot() { if (trial) return void lent.rounds--; if (g.m > 0) g.m--; else take(bag, it.ammo, 1); note(s, "shot"); save(); },
     onStab() { if (!trial) { take(bag, "knife", 1); save(); } },
@@ -365,9 +365,9 @@ async function runRoad(i, road, trial = null) {
       last = performance.now();
       if (how === "again") return void runRoad(i, road, trial);
       if (done && !trial) { save(); return arrive(i); }
-      // Back to where he started from.
-      load(true);
-      [s.x, s.z] = s.zone ? world.start : [4.6, 4.4];
+      // Back to where he started from. A trial leaves everything as it was.
+      load(!trial);
+      if (!trial) [s.x, s.z] = s.zone ? world.start : [4.6, 4.4];
       unstick(s);
       beside();
       camAt.set(s.x, 0, s.z);
@@ -996,6 +996,9 @@ function openFind(f) {
     shelf = null;
     world.place.redraw(f);
     changed();
+    const i = f.once ? s.bag.findIndex((o) => o && ITEMS[o.k].slot === "gun") : -1;
+    // Once this window is really closed.
+    if (i >= 0 && !s.gear.gun) setTimeout(() => panel.open("dialog", { title: ITEMS[s.bag[i].k].name, text: "Теперь в тумане можно стрелять на бегу: коснитесь зомби. С оружием обратную дорогу можно расчистить.", actions: [["Экипировать", () => { const at = s.bag.findIndex((o) => o && ITEMS[o.k].slot === "gun"); if (at >= 0 && equip(s, s.bag, at)) { if (!s.gear.gun.m) reload(s); play("equip"); changed(); } }], ["Позже"]] }), 120);
   };
   // Does something of his own lie in it now?
   const kept = !!s.places[s.zone]?.loot?.[f.id]?.k;
@@ -1254,6 +1257,12 @@ const panel = createPanel({
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
   reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
   pocket,
+  // The road without a journey: for a quick look at it, with things that are lent.
+  trial() {
+    if (s.zone || s.wave) return fail("Пробный забег запускается дома");
+    const go = (t) => () => runRoad(4, ROADS.farm, t);
+    panel.open("dialog", { title: "Проба забега", text: "150 метров сквозь туман. Ничего не сохраняется, вещи дают на время.", actions: [["Без оружия", go({ gun: null, rounds: 0, knife: false })], ["Пистолет и 6 патронов", go({ gun: "pistol", rounds: 6, knife: false })], ["Только нож", go({ gun: null, rounds: 0, knife: true })]] });
+  },
   // For trying the road: rounds up to what one run needs, never more.
   refill() { const p = pocket(), k = s.gear.gun && ITEMS[s.gear.gun.k].ammo; if (k && p.rounds < RUN.refill) { put(s.bag, slotCount(s), k, RUN.refill - p.rounds); changed(); } },
   async fullscreen() {
