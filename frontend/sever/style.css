@@ -109,7 +109,6 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #floats .xp { color: #7fe6d6; font-size: 1em; }
 #floats .good { color: #7fe57c; }
 #floats .warn { color: #f0a23a; }
-#floats .miss { background: none; font-size: 1.5em; font-weight: 600; color: #9ff0e2; text-shadow: 0 1px 3px #000; }
 #speech { background: #0c1412cc; padding: 0.55em 0.9em; max-width: 24em; white-space: normal; width: max-content; }
 #waypoint { width: 1em; height: 1em; }
 #waypoint:not(.off):before { content: ""; position: absolute; inset: 0; background: var(--gold); transform: rotate(45deg); box-shadow: 0 0 0 2px #2b1f0899, 0 0 12px #ffbe3c; }
@@ -348,32 +347,6 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .row .bit b { position: absolute; right: 2px; bottom: 0; font-size: 0.82em; font-weight: 500; text-shadow: 0 1px 2px #000; }
 .row span { display: flex; flex-direction: column; margin-left: 0.3em; }
 .row small { color: var(--dim); }
-/* The campfire: what roasting is good for, meat over the flames, finished pieces on the right. */
-.worth { list-style: none; margin: 0 0 calc(var(--u) * 0.6); padding: 0.15em 0; background: #0c151380; }
-.worth li { display: flex; align-items: center; gap: 0.5em; padding: 0 0.6em; font-size: 0.92em; line-height: 1.5; color: #c8d2cb; }
-.worth .art { flex: none; width: 1.7em; height: 1.5em; }
-.worth b { font-weight: 500; color: #8fe6a0; white-space: nowrap; }
-.worth li:nth-child(2) b { color: #ff8b6e; }
-.hearth .flow { gap: calc(var(--u) * 1); justify-content: space-evenly; }
-.hearth .outs .cell { width: calc(var(--u) * 8.4); }
-.hearth .outs .more .cell { width: calc(var(--u) * 4.6); }
-#overlay:has(.hearth) footer button { height: max(calc(var(--u) * 3.7), 44px); }
-.roaster { display: flex; flex-direction: column; align-items: center; width: calc(var(--u) * 10); }
-.turn { position: relative; width: calc(var(--u) * 8.4); height: calc(var(--u) * 5.8); opacity: 0.2; }
-.turn::before { content: ""; position: absolute; left: -11%; right: -11%; top: 48%; height: 3px; border-radius: 2px; background: #b98a5c; }
-.turn .art { position: absolute; inset: 0; }
-.turn .art + .art { opacity: var(--p); }
-.blaze { display: flex; justify-content: center; margin: 0 0 0.5em; color: #ff9838; }
-.blaze svg { width: calc(var(--u) * 3.2); height: calc(var(--u) * 3.8); margin: 0 -0.2em; opacity: 0.3; transform: scaleY(0.55); transform-origin: 50% 100%; }
-.blaze svg:nth-child(2) { color: #ffc04a; }
-.roaster.on .turn { opacity: 1; animation: turning 2.6s ease-in-out infinite; }
-.roaster.on .blaze svg { opacity: 1; animation: lick 0.42s ease-in-out infinite alternate; }
-.roaster.on .blaze svg:nth-child(2) { animation-duration: 0.33s; }
-.roaster.on .blaze svg:nth-child(3) { animation-duration: 0.5s; }
-.roaster .bar { width: calc(var(--u) * 8.4); }
-@keyframes turning { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.7); } }
-@keyframes lick { from { transform: scaleY(0.8); } to { transform: scaleY(1.2); } }
-@media (prefers-reduced-motion: reduce) { .roaster.on .turn, .roaster.on .blaze svg { animation: none; transform: none; } }
 .tree header b { color: var(--gold); font-weight: 500; }
 .tree { width: calc(var(--u) * 50); }
 .branches { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(var(--u) * 0.6); overflow: auto; }
@@ -558,6 +531,34 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .fields .ok b { color: #62d86c; }
 #run .fields svg { width: 1em; height: 1em; }
 @media (prefers-reduced-motion: reduce) { #run .grip { animation: none; } }
+/* The campfire: what roasting is good for, meat over the flames, finished pieces on the right. */
+.worth { list-style: none; margin: 0 0 calc(var(--u) * 0.6); padding: 0.15em 0; background: #0c151380; }
+.worth li { display: flex; align-items: center; gap: 0.5em; padding: 0 0.6em; font-size: 0.92em; line-height: 1.5; color: #c8d2cb; }
+.worth .art { flex: none; width: 1.7em; height: 1.5em; }
+.worth b { font-weight: 500; color: #8fe6a0; white-space: nowrap; }
+.worth li:nth-child(2) b { color: #ff8b6e; }
+.hearth .flow { gap: calc(var(--u) * 1); justify-content: space-evenly; }
+.hearth .outs .cell { width: calc(var(--u) * 8.4); }
+.hearth .outs .more .cell { width: calc(var(--u) * 4.6); }
+#overlay:has(.hearth) footer button { height: max(calc(var(--u) * 3.7), 44px); }
+.roaster { display: flex; flex-direction: column; align-items: center; width: calc(var(--u) * 10); }
+.turn { position: relative; width: calc(var(--u) * 8.4); height: calc(var(--u) * 5.8); opacity: 0.2; }
+.turn::before { content: ""; position: absolute; left: -11%; right: -11%; top: 48%; height: 3px; border-radius: 2px; background: #b98a5c; }
+.turn .art { position: absolute; inset: 0; }
+.turn .art + .art { opacity: var(--p); }
+.blaze { display: flex; justify-content: center; margin: 0 0 0.5em; color: #ff9838; }
+.blaze svg { width: calc(var(--u) * 3.2); height: calc(var(--u) * 3.8); margin: 0 -0.2em; opacity: 0.3; transform: scaleY(0.55); transform-origin: 50% 100%; }
+.blaze svg:nth-child(2) { color: #ffc04a; }
+.roaster.on .turn { opacity: 1; animation: turning 2.6s ease-in-out infinite; }
+.roaster.on .blaze svg { opacity: 1; animation: lick 0.42s ease-in-out infinite alternate; }
+.roaster.on .blaze svg:nth-child(2) { animation-duration: 0.33s; }
+.roaster.on .blaze svg:nth-child(3) { animation-duration: 0.5s; }
+.roaster .bar { width: calc(var(--u) * 8.4); }
+@keyframes turning { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.7); } }
+@keyframes lick { from { transform: scaleY(0.8); } to { transform: scaleY(1.2); } }
+@media (prefers-reduced-motion: reduce) { .roaster.on .turn, .roaster.on .blaze svg { animation: none; transform: none; } }
+/* A blow he has rolled away from. */
+#floats .dodge { background: none; font-size: 1.5em; font-weight: 600; color: #9ff0e2; text-shadow: 0 1px 3px #000; }
 /* The road on the map. */
 .trail { color: #ffcf8a; }
 .trail b { margin-right: 0.45em; font-weight: 500; font-size: 1.15em; color: var(--ink); }

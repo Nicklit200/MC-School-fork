@@ -12,8 +12,8 @@ vi.hoisted(() => {
   HTMLCanvasElement.prototype.toDataURL = () => 'data:,'
   Element.prototype.setPointerCapture = () => {}
   Object.assign(globalThis, { Path2D: class {} })
-  // Time passes only when the robot says so.
-  window.requestAnimationFrame = () => 0
+  // Time passes only when the robot says so. The loop of the game waits in "frame".
+  window.requestAnimationFrame = (f) => { Object.assign(globalThis, { frame: f }); return 0 }
 })
 vi.mock('three', async (load) => {
   const real = await load<Record<string, any>>()
@@ -208,7 +208,7 @@ describe('Sever blows in the game', () => {
       const t = blow(f, (t) => { if (!done && t >= react) { done = true; keys.forEach((k) => press(k)); crouch(); keys.forEach((k) => press(k, 'keyup')) } })
       expect([s.hp, t > 0.5], [kind, keys, react].join(' ')).toEqual([100, true])
       expect((s.count.dodge || 0) - dodged).toBe(1)
-      expect([...document.querySelectorAll('#floats .miss')].at(-1)?.textContent).toBe('Мимо')
+      expect([...document.querySelectorAll('#floats .dodge')].at(-1)?.textContent).toBe('Мимо')
     }
   })
 
@@ -323,7 +323,8 @@ describe('Sever campfire in the game', () => {
     // The window is open: the clock in it runs.
     const clock = () => $('.roaster .time').textContent
     const shown = [clock()]
-    for (let i = 0; i < 95; i++) { g.tend(DT); g.panel.tick() }
+    let time = performance.now() + 1000
+    for (let i = 0; i < 95; i++) (globalThis as any).frame((time += DT * 1000))
     shown.push(clock())
     expect(shown).toEqual(['12 с', '9 с'])
     expect(parseFloat($('.roaster .bar i').style.width)).toBeCloseTo(26.4, 0)

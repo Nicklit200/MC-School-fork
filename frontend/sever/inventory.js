@@ -37,10 +37,10 @@ export function fresh() {
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("tape", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
     folk: {}, follow: null, prints: [], track: "main",
-    // What was broken open and emptied in the big places, and the doors opened on this trip.
-    places: {}, open: {},
     // The campfire in the yard, see campfire.js.
     fire: { t: "fire", in: [null, null], out: [null, null, null], burnt: 0 },
+    // What was broken open and emptied in the big places, and the doors opened on this trip.
+    places: {}, open: {},
     count: {}, base: {}, step: 0, sound: { music: 0.7, sfx: 0.9 },
   };
 }
