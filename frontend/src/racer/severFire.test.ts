@@ -10,94 +10,74 @@ const camp = (bag: [string, number][] = []) => {
   const s = inv.fresh()
   s.chest.fill(null)
   s.truck.fill(null)
+  s.count['open:chest'] = 1
   for (const [k, n] of bag) inv.give(s, k, n)
-  return { s, b: s.fire }
+  return s
 }
-// Seconds that pass in the small steps of the game. Returns how many pieces were finished.
-const wait = (b: unknown, seconds: number, dt = 1 / 30) => { let n = 0; for (let t = 0; t < seconds - 1e-6; t += dt) n += fire.tend(b, dt); return n }
+const counts = (s: any) => [inv.count(s, 'meat'), fire.fuel(s), s.fire.heat, inv.count(s, 'roast')]
+// The first one of a list that is there.
+const first = (s: any, k: string) => [...s.bag, ...s.chest].find((o: any) => o?.k === k)
 
 describe('Sever campfire', () => {
-  it('roasts three pieces on one log, twelve seconds each, and nothing burns', () => {
-    const { s, b } = camp([['meat', 5], ['log', 4]])
-    expect([fire.hungry(s, b), fire.feed(s, b)]).toEqual([true, 7])
-    // As much wood as the meat needs and no more.
-    expect([b.in, inv.count(s, 'log'), fire.burns(b), fire.hungry(s, b)]).toEqual([[{ k: 'meat', n: 5 }, { k: 'log', n: 2 }], 2, 6, false])
-    expect([wait(b, 11.9), fire.seconds(b), fire.ready(b)]).toEqual([0, 1, 0])
-    expect([wait(b, 0.2), fire.ready(b), b.in[0].n]).toEqual([1, 1, 4])
-    // The log lies there until its third piece is done.
-    expect([wait(b, 12), b.in[1].n, wait(b, 12), b.in[1].n]).toEqual([1, 2, 1, 1])
-    expect([wait(b, 60), b.in, fire.roasting(b)]).toEqual([2, [null, { k: 'log', n: 1 }], false])
-    // He comes back after a long day: all five are still there.
-    expect([wait(b, 3600, 1), b.out[0]]).toEqual([0, { k: 'roast', n: 5 }])
-    expect([inv.pour(b.out, 3, s.bag, inv.slotCount(s)), inv.count(s, 'roast'), fire.ready(b)]).toEqual([true, 5, 0])
+  it('roasts three pieces on one log, at once, and nothing burns', () => {
+    const s = camp([['meat', 5], ['log', 4]])
+    expect([fire.most(s), fire.logsFor(s, 5)]).toEqual([5, 2])
+    // As much wood as the meat needs and no more. The second log is good for one more piece.
+    expect([fire.roast(s, 5), counts(s)]).toEqual([5, [0, 2, 1, 5]])
+    expect([fire.most(s), fire.roast(s, 1)]).toEqual([0, 0])
+    // He comes back after a long day: the glow is still there, and so is the roast.
+    s.time += 1e5
+    inv.give(s, 'meat', 2)
+    expect([fire.logsFor(s, 1), fire.roast(s, 1), counts(s)]).toEqual([0, 1, [1, 2, 0, 6]])
+    // One by one costs as much wood as all of it together.
+    const one = camp([['meat', 7], ['log', 9]]), all = camp([['meat', 7], ['log', 9]])
+    for (let i = 0; i < 7; i++) expect(fire.roast(one)).toBe(1)
+    expect([fire.roast(all, 7), counts(all)]).toEqual([7, counts(one)])
   })
 
   it('needs meat and wood, takes any wood, but nothing else', () => {
     for (const k of fire.WOOD) {
-      const { s, b } = camp([['meat', 1], [k, 1]])
-      expect([ITEMS[k].max, fire.feed(s, b), b.in[1].k, wait(b, 12.1)], k).toEqual([20, 2, k, 1])
+      const s = camp([['meat', 3], [k, 1]])
+      expect([ITEMS[k].max, fire.roast(s, 3), inv.count(s, k), counts(s)], k).toEqual([20, 3, 0, [0, 0, 0, 3]])
     }
-    // Pines grow at home, so they go first.
-    const both = camp([['oaklog', 5], ['log', 1], ['meat', 2]])
-    fire.feed(both.s, both.b)
-    expect([both.b.in[1].k, inv.count(both.s, 'oaklog')]).toEqual(['log', 5])
-    const { s, b } = camp([['meat', 2], ['stone', 1], ['roast', 1], ['berry', 3]])
-    expect([fire.feed(s, b), wait(b, 60), fire.roasting(b), b.in[0].n]).toEqual([2, 0, false, 2])
-    for (const k of ['stone', 'roast', 'berry']) expect([fire.lay(s, b, s.bag, s.bag.findIndex((o: any) => o?.k === k)), fire.cellOf(k)], k).toEqual([false, -1])
-    // Wood alone does nothing either, and the button does not take it.
+    // Pines grow at home, so they go first, and what is missing is taken from the next kind.
+    const both = camp([['oaklog', 5], ['log', 1], ['meat', 7]])
+    expect([fire.roast(both, 7), inv.count(both, 'log'), inv.count(both, 'oaklog')]).toEqual([7, 0, 3])
+    const s = camp([['meat', 2], ['stone', 9], ['plank', 3], ['berry', 3]])
+    expect([fire.most(s), fire.roast(s, 2), counts(s)]).toEqual([0, 0, [2, 0, 0, 0]])
+    // With wood for three of them he roasts three.
+    const few = camp([['meat', 9], ['log', 1]])
+    expect([fire.most(few), fire.roast(few, 99), counts(few)]).toEqual([3, 3, [6, 0, 0, 3]])
+    // Wood alone does nothing either, and none of it is lost.
     const wood = camp([['log', 3]])
-    expect([fire.hungry(wood.s, wood.b), fire.feed(wood.s, wood.b), fire.lay(wood.s, wood.b, wood.s.bag, 0), wait(wood.b, 60), wood.b.in[1].n]).toEqual([false, 0, true, 0, 3])
+    expect([fire.most(wood), fire.roast(wood, 1), counts(wood)]).toEqual([0, 0, [0, 3, 0, 0]])
+    for (const n of [0, -1, NaN]) expect([fire.roast(camp([['meat', 2], ['log', 2]]), n)], String(n)).toEqual([0])
   })
 
-  it('takes a stack by hand as far as there is room, and changes one wood for another', () => {
-    const { s, b } = camp([['meat', 10], ['log', 20], ['birchlog', 2]])
-    for (const i of [0, 1]) expect(fire.lay(s, b, s.bag, i)).toBe(true)
-    expect([b.in.map((o: any) => o.n), s.bag[0], s.bag[1].n]).toEqual([[10, 4], null, 16])
-    expect([fire.lay(s, b, s.bag, 1), fire.refusal('log')]).toEqual([false, 'Дров уже хватает'])
-    // The birch goes in, the pine comes back.
-    expect([fire.lay(s, b, s.bag, 2), b.in[1], inv.count(s, 'log'), inv.count(s, 'birchlog')]).toEqual([true, { k: 'birchlog', n: 2 }, 20, 0])
-    // Without room for the old wood nothing is lost and nothing moves.
-    s.bag.fill(null)
-    for (let i = 0; i < inv.POCKETS; i++) s.bag[i] = { k: i ? 'stone' : 'log', n: 20 }
-    expect([fire.lay(s, b, s.bag, 0), b.in[1], s.bag[0]]).toEqual([false, { k: 'birchlog', n: 2 }, { k: 'log', n: 20 }])
-    // A log that has roasted two pieces is no new one after he took it out.
-    const one = camp([['meat', 6], ['log', 1]])
-    fire.feed(one.s, one.b)
-    wait(one.b, 24.1)
-    inv.pour(one.b.in, 2, one.s.bag, 10)
-    for (let i = 0; i < 10; i++) fire.lay(one.s, one.b, one.s.bag, i)
-    expect([fire.burns(one.b), wait(one.b, 60), one.b.in[0].n, one.b.in[1]]).toEqual([1, 1, 3, null])
+  it('takes meat and wood from the shelves as well, and gives the roast into his hands', () => {
+    const s = camp()
+    s.chest[3] = { k: 'meat', n: 4 } as never
+    s.chest[5] = { k: 'birchlog', n: 2 } as never
+    expect([fire.roast(s, 4), counts(s), inv.sumOf(s.bag, 'roast')]).toEqual([4, [0, 0, 2, 4], 4])
+    // The backpack is full: then it lies on the shelves. Everything is full: then nothing happens at all.
+    s.bag.fill({ k: 'stone', n: 20 } as never)
+    s.chest[3] = { k: 'meat', n: 4 } as never
+    s.chest[5] = { k: 'birchlog', n: 2 } as never
+    expect([fire.roast(s, 2), inv.sumOf(s.chest, 'roast')]).toEqual([2, 2])
+    s.chest = s.chest.map((o: any) => o || { k: 'stone', n: 20 }) as never
+    first(s, 'roast').n = ITEMS.roast.max
+    const before = JSON.stringify(s)
+    expect([fire.roast(s, 1), JSON.stringify(s) === before]).toEqual(['full', true])
   })
 
-  it('stops when he takes the meat out and when the stone is full', () => {
-    const { s, b } = camp([['meat', 1], ['log', 1]])
-    fire.feed(s, b)
-    wait(b, 8)
-    expect(fire.done(b)).toBeCloseTo(8 / 12, 1)
-    inv.pour(b.in, 1, s.bag, 10)
-    expect([wait(b, 20), fire.done(b)]).toEqual([0, 0])
-    fire.feed(s, b)
-    expect([wait(b, 11.5), wait(b, 0.6)]).toEqual([0, 1])
-    b.out = b.out.map(() => ({ k: 'roast', n: 10 }))
-    b.in = [{ k: 'meat', n: 2 }, { k: 'log', n: 1 }]
-    expect([wait(b, 60), fire.advice(s, b)]).toEqual([0, 'Готового накопилось много. Сначала заберите его.'])
-    // What is finished comes into the first cell again as soon as that is free.
-    b.out[0] = b.out[1] = null
-    b.out[2].n = 4
-    wait(b, 12.1)
-    expect(b.out).toEqual([{ k: 'roast', n: 5 }, null, null])
-  })
-
-  it('says in every state what to do next', () => {
-    const words = (bag: [string, number][], put = false, then = 0) => { const { s, b } = camp(bag); if (put) fire.feed(s, b); wait(b, then); return fire.advice(s, b) }
-    expect(words([])).toMatch(/олени и волки/)
-    expect(words([['meat', 2]])).toMatch(/Положите сырое мясо и бревно/)
-    expect(words([['meat', 2]], true)).toMatch(/Не хватает дров/)
-    expect(words([['meat', 2], ['oaklog', 1]], true)).toMatch(/Жарится само/)
-    expect(words([['meat', 5], ['oaklog', 1]], true)).toMatch(/дров хватит не на всё мясо/)
-    expect(words([['meat', 2], ['oaklog', 1]], true, 30)).toMatch(/Заберите мясо/)
-    const all = [words([]), words([['meat', 2]]), words([['meat', 2]], true), words([['meat', 2], ['log', 1]], true), words([['meat', 1], ['log', 1]], true, 30), fire.refusal('log'), fire.refusal('meat'), fire.refusal('stone')]
-    for (const t of all) expect(t).not.toMatch(/[–—]/)
+  it('says in every state what is missing', () => {
+    const words = (...bag: [string, number][]) => fire.advice(camp(bag))
+    expect(words()).toMatch(/олени и волки/)
+    expect(words(['log', 3])).toMatch(/олени и волки/)
+    expect(words(['meat', 2])).toMatch(/Не хватает дров/)
+    expect(words(['meat', 2], ['oaklog', 1])).toMatch(/Одного бревна хватает на три куска/)
+    // Nobody has to wait or to load anything.
+    for (const t of [words(), words(['meat', 2]), words(['meat', 2], ['log', 1])]) expect(t).not.toMatch(/[–—]|жарится|полож|заберите/i)
   })
 
   it('makes meat worth more than it was raw, as the window says', () => {
@@ -106,31 +86,42 @@ describe('Sever campfire', () => {
     expect(ITEMS.roast.note).toContain('36 еды и 12 здоровья')
   })
 
-  it('leads a beginner: the hero says what to do, the task counts finished pieces', () => {
-    const step = STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === 'roast')), s = Object.assign(inv.fresh(), { step }), task = STEPS[step].tasks.find((t: any) => t.key === 'roast')
+  it('leads a beginner: the hero says what to do, and two deer and one log are enough', () => {
+    const step = STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === 'roast')), s = Object.assign(camp(), { step }), task = STEPS[step].tasks.find((t: any) => t.key === 'roast')
     expect([task.goal, task.text]).toEqual(['fire', 'Пожарить мясо на костре'])
-    expect(STEPS[step].say).toMatch(/мясо и бревно в костёр/)
+    expect(STEPS[step].say).toMatch(/пожарю мясо на костре/)
     inv.give(s, 'meat', 2)
     inv.give(s, 'log', 1)
-    fire.feed(s, s.fire)
-    for (let i = 0; i < 26; i++) for (let k = 0; k < fire.tend(s.fire, 1); k++) inv.note(s, 'roast')
-    expect([inv.progress(s, task), fire.ready(s.fire)]).toEqual([2, 2])
+    const n = fire.roast(s, fire.most(s))
+    inv.note(s, 'roast', n)
+    expect([n, inv.progress(s, task)]).toEqual([2, 2])
   })
 
   it('is there in a game that has begun, goes on after a new start and survives nonsense', () => {
     const { fire: _, ...old } = inv.fresh()
     const s = inv.restore(JSON.stringify({ ...old, step: 16, xp: 700 }), null)
-    expect([s.fire, s.step]).toEqual([{ t: 'fire', in: [null, null], out: [null, null, null], burnt: 0 }, 16])
+    expect([s.fire, s.step]).toEqual([{ t: 'fire', heat: 0 }, 16])
     inv.give(s, 'meat', 4)
     inv.give(s, 'log', 2)
-    fire.feed(s, s.fire)
-    wait(s.fire, 41.5)
-    // The page was closed in the middle of the fourth piece.
-    const now = fire.rekindle(inv.restore(JSON.stringify(s), null).fire)
-    expect(now).toEqual(s.fire)
-    expect([now.in, now.burnt, fire.ready(now), fire.seconds(now)]).toEqual([[{ k: 'meat', n: 1 }, { k: 'log', n: 1 }], 0, 3, 7])
-    const empty = { t: 'fire', in: [null, null], out: [null, null, null], burnt: 0 }
-    for (const v of [null, undefined, 7, 'x', [], {}, { in: null, out: 3 }, { in: [{ k: 'unicorn', n: 3 }, { k: 'meat', n: 2 }], out: [{ k: 'pie', n: 1 }], burnt: 'a', left: 'b' }, { in: [{ k: 'meat', n: -1 }, { k: 'log' }], burnt: -4, left: 99 }]) expect(fire.rekindle(v), JSON.stringify(v)).toEqual(empty)
-    expect(fire.rekindle({ in: [{ k: 'meat', n: 99 }, { k: 'oaklog', n: 99 }], out: [{ k: 'roast', n: 99 }], burnt: 9, left: 3 })).toEqual({ t: 'fire', in: [{ k: 'meat', n: 10 }, { k: 'oaklog', n: 4 }], out: [{ k: 'roast', n: 10 }, null, null], burnt: 2, left: 3 })
+    fire.roast(s, 4)
+    expect([s.fire, inv.restore(JSON.stringify(s), null).fire]).toEqual([{ t: 'fire', heat: 2 }, { t: 'fire', heat: 2 }])
+    const open = (v: any) => { const now = inv.restore(JSON.stringify({ ...camp(), fire: v }), null); return [now.fire.heat, inv.count(now, 'meat'), fire.fuel(now), inv.count(now, 'roast')] }
+    for (const v of [null, undefined, 7, 'x', [], {}, { in: null, out: 3 }, { in: [{ k: 'unicorn', n: 3 }, 4], out: ['pie', { k: 'pie', n: 1 }], burnt: 'a', left: 'b' }, { in: [{ k: 'meat', n: -1 }, { k: 'log' }], burnt: -4, left: 99 }, { heat: -7 }, { heat: 'much' }]) expect(open(v), JSON.stringify(v)).toEqual([0, 0, 0, 0])
+    expect(open({ heat: 99 })[0]).toBe(fire.LASTS - 1)
+  })
+
+  it('gives back what lay in the fire of an older game, and a log that had begun to burn goes on', () => {
+    const open = (v: any) => { const s = inv.restore(JSON.stringify({ ...camp(), fire: { t: 'fire', burnt: 0, ...v } }), null); return [counts(s), s] as const }
+    // Four pieces hang there, two are done, and the first of three logs has roasted one of them already.
+    const [now, s] = open({ in: [{ k: 'meat', n: 4 }, { k: 'oaklog', n: 3 }], out: [{ k: 'roast', n: 2 }, null, null], burnt: 1, left: 5 })
+    expect(now).toEqual([4, 2, 2, 2])
+    // It is enough for as many pieces as before: eight.
+    expect(fire.LASTS * 3 - 1).toBe(now[1] * fire.LASTS + now[2])
+    expect(inv.sumOf(s.chest, 'oaklog')).toBe(2)
+    expect(s.news).toEqual({ store: true })
+    // The whole spit and the whole stone beside it.
+    expect(open({ in: [{ k: 'meat', n: 10 }, { k: 'log', n: 4 }], out: Array(3).fill({ k: 'roast', n: 10 }), burnt: 2 })[0]).toEqual([10, 3, 1, 30])
+    // Opened twice it stays the same.
+    expect(JSON.stringify(inv.restore(JSON.stringify(s), null))).toBe(JSON.stringify(s))
   })
 })

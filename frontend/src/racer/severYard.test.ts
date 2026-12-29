@@ -8,6 +8,8 @@ import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as yard from '../../sever/yard.js'
 // @ts-ignore: plain JS game module
+import * as stock from '../../sever/stock.js'
+// @ts-ignore: plain JS game module
 import { BUILDS, CHAPTERS, FORT, GRADES, ITEMS, LEVELS, LOOSE, MEND, STEPS } from '../../sever/data.js'
 
 // There is no picture in these tests: a canvas that accepts everything is enough to build the places.
@@ -60,7 +62,7 @@ describe('Sever yard', () => {
       world.remove(o)
     }
     // A game from before has everything at 0, and walls also along the other side.
-    s.built.push({ t: 'bench', x: -6, z: 12, rot: 0 } as never, { t: 'wall', x: -10, z: 12, rot: Math.PI / 2, grade: 0, hp: 40 } as never, { t: 'saw', x: -6, z: 15, ...inv.machine() } as never)
+    s.built.push({ t: 'bench', x: -6, z: 12, rot: 0 } as never, { t: 'wall', x: -10, z: 12, rot: Math.PI / 2, grade: 0, hp: 40 } as never, { t: 'saw', x: -6, z: 15 } as never)
     const old = again(s).world
     expect([find(old, 'bench').hw, find(old, 'bench').hd, find(old, 'saw').rot].map((v) => +v.toFixed(2))).toEqual([1, 0.5, 0])
     expect([find(old, 'wall').hw, find(old, 'wall').hd].map((v) => +v.toFixed(2))).toEqual([0.15, 1])
@@ -87,7 +89,7 @@ describe('Sever yard', () => {
     }
     const now = again(s)
     expect(spots(now.world)).toEqual({ ...from, ...to })
-    // The box still holds what was in it, and it is found where it stands now.
+    // The old shelf still holds what was on it, and it is found where it stands now.
     const chest = find(now.world, 'chest')
     expect([chest.store, now.s.chest.filter(Boolean).length]).toEqual(['chest', 7])
     expect([now.world.blocked(-2, 9, 0.1), now.world.blocked(3.8, -6.2, 0.1)]).toEqual([true, false])
@@ -250,36 +252,60 @@ describe('Sever yard', () => {
     rich(s)
     expect(yard.build(world, s, { t: 'bench', x: -10, z: 12, rot: 0 })).toBeNull()
     const saw = yard.build(world, s, { t: 'saw', x: -9, z: 12, rot: 0 }), box = yard.build(world, s, { t: 'box', x: -12, z: 12, rot: 2 * Q })
-    expect([saw.out.length, box.store.length, find(world, 'box').store, find(world, 'box').name]).toEqual([3, 15, box, 'Ящик'])
+    // A shelf has nothing of its own: it is a part of the storehouse, like the old one in the house.
+    expect([saw, box]).toEqual([{ t: 'saw', x: -9, z: 12, rot: 0 }, { t: 'box', x: -12, z: 12, rot: 2 * Q }])
+    expect([find(world, 'box').store, find(world, 'chest').store, yard.titleOf(find(world, 'box'))]).toEqual(['chest', 'chest', 'Полка'])
     // What stands is where it was after a new start, turned the same way.
     const now = again(s)
     for (const b of s.built) { const o = now.world.objects.find((v: any) => v.built?.t === b.t); expect([o.x, o.z, o.rot], b.t).toEqual([b.x, b.z, b.rot]) }
   })
 
-  it('never loses what lies in a box or a machine', () => {
+  it('takes a shelf away only as long as the others can hold everything', () => {
+    const { s, world } = home(), of = (b: any) => world.objects.find((o: any) => o.built === b), sum = () => stock.tally([...s.bag, ...s.chest])
+    s.count['open:chest'] = 1
+    s.chest = [{ k: 'plank', n: 5 }, { k: 'nails', n: 2 }, ...Array(13).fill(null)] as never
+    const box = yard.build(world, s, { t: 'box', x: -12, z: 12, rot: 0 })
+    expect([stock.room(s), stock.used(s), s.chest.length]).toEqual([30, 0, 30])
+    for (let i = 0; i < 18; i++) stock.stow(s, 'stone', 20)
+    expect([yard.over(s, box), yard.scrap(world, s, of(box)), s.built.includes(box), !!of(box)]).toEqual([3, 'На складе слишком много вещей: освободите мест 3', true, true])
+    // Moving and turning it changes nothing on it.
+    expect(yard.move(world, s, of(box), { x: -12, z: 16, rot: Q })).toBe(true)
+    expect([box, stock.used(s)]).toEqual([{ t: 'box', x: -12, z: 16, rot: Q }, 18])
+    inv.take(s, 'stone', 80)
+    const before = sum()
+    expect([yard.over(s, box), yard.scrap(world, s, of(box)), s.built.includes(box), stock.room(s)]).toEqual([0, '', false, 15])
+    // Half of its price is back: three boards and a nail. For the nail there was a place left, nothing else is gone.
+    expect(sum()).toEqual({ ...before, plank: 3, nails: 1 })
+    // The bicycle has a box of its own, and that has to be empty.
+    const bike = { t: 'bike', x: -6, z: 12, rot: 0, store: [{ k: 'iron', n: 3 }, ...Array(14).fill(null)] }
+    expect([yard.holds(bike), yard.scrap(world, s, { built: bike })]).toEqual([true, 'Сначала заберите вещи'])
+  })
+
+  it('takes nothing apart when there is no room for what comes back', () => {
+    const { s, world } = home(), of = (b: any) => world.objects.find((o: any) => o.built === b)
+    s.count['open:chest'] = 1
+    s.chest = [{ k: 'log', n: 6 }, { k: 'stone', n: 4 }, { k: 'nails', n: 4 }] as never
+    const bench = yard.build(world, s, { t: 'bench', x: -6, z: 12, rot: 0 })
+    s.bag = s.bag.map(() => ({ k: 'hide', n: 20 })) as never
+    s.chest = Array.from({ length: 15 }, () => ({ k: 'hide', n: 20 })) as never
+    const before = JSON.stringify([s.bag, s.chest, s.built])
+    expect([yard.scrap(world, s, of(bench)), JSON.stringify([s.bag, s.chest, s.built]) === before]).toEqual(['Некуда сложить материалы', true])
+    // Two free places are too few for three kinds of material, a third one is enough.
+    s.chest[0] = s.chest[1] = null as never
+    expect([yard.scrap(world, s, of(bench)), inv.count(s, 'log')]).toEqual(['Некуда сложить материалы', 0])
+    s.chest[2] = null as never
+    expect([yard.scrap(world, s, of(bench)), inv.count(s, 'log'), inv.count(s, 'stone'), inv.count(s, 'nails')]).toEqual(['', 3, 2, 2])
+  })
+
+  it('teaches nothing by building the same thing again and again', () => {
     const { s, world } = home()
     rich(s)
-    const box = yard.build(world, s, { t: 'box', x: -12, z: 12, rot: 0 }), saw = yard.build(world, s, { t: 'bench', x: -6, z: 12, rot: 0 }) && yard.build(world, s, { t: 'saw', x: -9, z: 12, rot: 0 })
-    inv.put(box.store, 15, 'steel', 3)
-    saw.out[0] = { k: 'plank', n: 2 }
-    const of = (b: any) => world.objects.find((o: any) => o.built === b)
-    for (const b of [box, saw]) {
-      expect(yard.scrap(world, s, of(b)), b.t).toBe('Сначала заберите вещи')
-      expect([s.built.includes(b), !!of(b)]).toEqual([true, true])
-      // Moving and turning take everything along.
-      expect(yard.move(world, s, of(b), { x: b.x, z: 16, rot: Q }), b.t).toBe(true)
-    }
-    expect([inv.sumOf(box.store, 'steel'), box.x, box.z, box.rot, of(box).store, inv.sumOf(saw.out, 'plank')]).toEqual([3, -12, 16, Q, box, 2])
-    box.store.fill(null)
-    s.chest = Array(15).fill(null)
-    expect([yard.scrap(world, s, of(box)), s.built.includes(box), inv.sumOf(s.bag, 'plank'), inv.sumOf(s.bag, 'nails')]).toEqual(['', false, 3, 1])
-    // Half of it comes back into the backpack or the boxes. With no room at all nothing is taken apart.
-    saw.out.fill(null)
-    s.bag = s.bag.map(() => ({ k: 'stone', n: 20 }))
-    expect([yard.scrap(world, s, of(saw)), inv.sumOf(s.chest, 'log'), inv.sumOf(s.chest, 'iron')]).toEqual(['', 4, 1])
-    const bench = s.built.find((b: any) => b.t === 'bench')
-    s.chest = Array(15).fill({ k: 'stone', n: 20 })
-    expect([yard.scrap(world, s, of(bench)), s.built.includes(bench), inv.count(s, 'log')]).toEqual(['Некуда сложить материалы', true, 0])
+    const learnt = () => { const b = yard.build(world, s, { t: 'wall', x: -8, z: 12, rot: 0 }); return [b, yard.novel(s, 'wall')] }, away = (b: any) => yard.scrap(world, s, world.objects.find((o: any) => o.built === b))
+    let [b, first] = learnt()
+    expect(first).toBe(true)
+    for (let i = 0; i < 3; i++) { expect(away(b)).toBe(''); const [next, again] = learnt(); expect(again).toBe(false); b = next }
+    // A second one is new again, and so is one that the infected have torn down.
+    expect(yard.novel(s, 'wall')).toBe(true)
   })
 
   it('gives back half of the price and of what was spent later, never more than was paid', () => {
@@ -373,7 +399,9 @@ describe('Sever yard', () => {
   it('opens games from before and odd ones without losing or breaking anything', () => {
     const { spots: _, mended: __, ruins: ___, ...old } = { ...inv.fresh(), built: [{ t: 'wall', x: 6, z: -4, rot: 0, grade: 0, hp: 30 }, { t: 'smallbox', x: -5, z: 9, rot: 0, store: [{ k: 'log', n: 7 }, ...Array(9).fill(null)] }] }
     const now = again(old)
-    expect([now.s.spots, now.s.mended, now.s.ruins, now.s.built[0].hp, find(now.world, 'smallbox').store.store[0].n]).toEqual([{}, [], [], 30, 7])
+    expect([now.s.spots, now.s.mended, now.s.ruins, now.s.built[0].hp]).toEqual([{}, [], [], 30])
+    // What lay in the box lies in the storehouse, the box has become a shelf.
+    expect([inv.sumOf(now.s.chest, 'log'), now.s.built[1], find(now.world, 'smallbox').store, find(now.world, 'smallbox').fill]).toEqual([7, { t: 'smallbox', x: -5, z: 9, rot: 0 }, 'chest', 0])
     expect([find(now.world, 'fire').x, find(now.world, 'fire').z, find(now.world, 'chest').rot]).toEqual([1.4, 0.6, Q])
     const odd = again({ ...old, built: [...old.built, { t: 'tower', x: 1, z: 1, store: [] }], spots: { fire: [0, null, 1], sofa: 'x', nothing: [1, 2, 0], chest: [900, 0, 0], table: [5.5, -8, 0] }, mended: [4, '1:1', '8:-4'], ruins: [null, { t: 'tower', x: 1, z: 1, rot: 0 }, { t: 'wall', x: 'a', z: 1, rot: 0 }, { t: 'wall', x: 2, z: 12, rot: 0 }] })
     expect([find(odd.world, 'fire').x, find(odd.world, 'chest').x, find(odd.world, 'table').x, !!hole(odd.world), odd.s.ruins.length]).toEqual([1.4, 3.8, 5.5, false, 1])

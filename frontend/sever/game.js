@@ -13,7 +13,7 @@ import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 import * as pit from "./campfire.js";
-import { arrange, bring, carry, fillOf, forgot, grant, isLoot, knows, lacking, pack, produce, room, stow, tally, times as fold, unload, used as taken } from "./stock.js";
+import { arrange, bring, carry, fillOf, forgot, grant, isLoot, knows, lacking, pack, produce, room, stow, tally, taught, times as fold, unload, used as taken } from "./stock.js";
 import { createSpit } from "./flames.js";
 import { touched } from "./finger.js";
 import { ROLL, covered, pairs, somersault, upright } from "./roll.js";
@@ -492,6 +492,7 @@ function arrive(i) {
   const got = i || !s.count["open:chest"] ? null : unload(s);
   regrow(s, i);
   load(true);
+  survey();
   [s.x, s.z] = i ? world.start : [4.6, 4.4];
   if (mate && !i) settle();
   unstick(s);
@@ -1303,7 +1304,7 @@ function heal() {
 }
 // Everything is made at once. times: how many of them.
 function craft(k, times = 1) {
-  const r = RECIPES[k], parts = (ITEMS[k].max || 1) > 1 && isLoot(k);
+  const r = RECIPES[k];
   if (hasOne(s, k)) { play("full"); return say(ITEMS[k].name + (sumOf(s.bag, k) ? " у вас уже есть" : s.gear.knife?.k === k ? " уже на поясе" : " уже лежит на складе")); }
   const got = produce(s, k, times, isGun(k) ? shotsOf(s, k) : undefined);
   if (got === "full") { play("full"); return say(nowhere()); }
@@ -1312,7 +1313,7 @@ function craft(k, times = 1) {
   if (o) { o.hot = clock + 2.5; if (r.at === "saw") burst(o.x, 1, o.z, [0xe6cfae, 0xb8946c], 12, 0.9, 0.06); }
   play(r.at === "stove" ? "fire" : r.at === "furnace" ? "smelt" : "craft");
   say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name + (got.n > 1 ? ", " + got.n : "") + (got.hand && isGun(k) ? ", уже в руках" : ""));
-  gainXp(parts ? (3 * got.n) / (r.n || 1) : (r.at === "gunbench" ? 20 : 8) * (got.n / (r.n || 1)));
+  gainXp(taught(k, got.n));
   event("craft:" + k, got.n);
   save();
   return got.n;
@@ -1892,6 +1893,11 @@ const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "f
 const isHere = (v) => { const [t, z] = v.split(":"), tool = NODES[t]?.tool; return (z === undefined || +z === s.zone) && (!tool || !!findTool(s, tool)) && (world.objects.some((o) => o.t === t && !o.empty && !o.seen) || foes.some((f) => f.kind === t)); };
 // Where a raw thing comes from: here before anywhere else, and a big source before the twigs as soon as he has the tool.
 const sourceOf = (k) => (SOURCE[k] || []).filter(isHere).at(-1) || SOURCE[k]?.[0] || "";
+// What had not grown again yet when he came to a place. Until it has, everything else that is missing comes first.
+const bare = {}, dry = (v) => bare[v] !== undefined && s.time - bare[v] < REGROW;
+function survey() {
+  for (const v of new Set(Object.values(SOURCE).flat())) { const [t, z] = v.split(":"); if (NODES[t] && +z === s.zone) { if (world.objects.some((o) => o.t === t)) delete bare[v]; else bare[v] = s.time; } }
+}
 // The way to something he wants to make, so many times. First everything raw that is missing for all of it, what this
 // place has before what lies elsewhere, so that one trip is enough. Then from station to station. What lies on his
 // shelves counts wherever he is.
@@ -1899,7 +1905,7 @@ function want(k, build, times = 1) {
   const up = build === "up", r = up ? { ...nextLevel(built(s, k)), at: k } : (build ? BUILDS : RECIPES)[k], spot = up ? k : madeAt(k);
   if (!up && !staffed(s, r)) return want(r.at, built(s, r.at) ? "up" : true);
   const cost = fold(r.cost, times), from = Object.keys(lacking(s, cost)).map(sourceOf);
-  if (from.length) return { src: from.find(isHere) || from[0] };
+  if (from.length) return { src: from.find(isHere) || from.find((v) => !dry(v)) || from[0] };
   const [part] = missing({ ...s, zone: 0 }, cost);
   if (part) return want(part[0], false, Math.ceil(part[1] / (RECIPES[part[0]].n || 1)));
   // By hand he makes it on the spot, if he has all of it with him.
@@ -1953,6 +1959,7 @@ function target() {
     [g, z] = w.src.split(":");
   }
   const to = goalFor(g, z, task);
+  if (dry(g + ":" + z)) tip = "Там ещё не отросло, загляните немного позже";
   return { ...(to.zone !== undefined ? { tools } : {}), ...(tip ? { tip } : {}), ...to };
 }
 // The nearest one of what he is after, or the place where it is.
@@ -1982,7 +1989,7 @@ function goalFor(g, z, task) {
   const base = (v) => v.split(":")[0], kin = Object.values(SOURCE).find((l) => l.some((v) => base(v) === g));
   if (!kin) return { at };
   const other = pickOf(world.objects.filter((o) => kin.some((v) => base(v) === o.t) && full(o) && (!o.node?.tool || findTool(s, o.node.tool))));
-  return other ? { at: other } : { zone: s.zone ? 0 : 1 };
+  return other ? { at: other } : { zone: s.zone ? 0 : 1, tip: g === "crate" ? "Ящики здесь пусты. К новой вылазке они снова полны" : "Здесь всё собрано, новое отрастает не сразу" };
 }
 const goalZone = () => goal().zone;
 // What is still missing for the meat over the campfire: meat, wood, or only the way to it.
@@ -2402,4 +2409,4 @@ export const ready = textures.then(async () => {
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
-if (import.meta.env.DEV) window.sever = { s, scene, roast, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
+if (import.meta.env.DEV) window.sever = { s, scene, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };

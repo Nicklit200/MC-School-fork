@@ -162,6 +162,8 @@ export function produce(s, k, times = 1, w) {
   }
   return "full";
 }
+// What making it teaches: a little for every batch of parts, more for what he carries or eats, most for a gun.
+export const taught = (k, n) => (n / (RECIPES[k].n || 1)) * (many(k) && isLoot(k) ? 3 : RECIPES[k].at === "gunbench" ? 20 : 8);
 // Pays for something: materials only.
 export function pay(s, cost) {
   if (missing(s, cost).length) return false;

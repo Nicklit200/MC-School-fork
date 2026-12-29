@@ -263,7 +263,7 @@ describe('Sever build mode', () => {
     expect([B.picked, said.at(-1)]).toEqual([null, 'Колодец: останется на своём месте'])
   })
 
-  it('upgrades, mends and takes away, but nothing that holds something', () => {
+  it('upgrades, mends and takes away, but no shelf that is still needed', () => {
     rich()
     B.open(); frames()
     const w = yard.build(world, s, { t: 'wall', x: -8, z: 12, rot: 0 })
@@ -277,12 +277,16 @@ describe('Sever build mode', () => {
     press('scrap')
     expect([s.built.length, btn('scrap')!.textContent, root().querySelector('.what small')!.textContent]).toEqual([1, 'Точно?', 'Вернётся: сосновое бревно 2, известняк 2'])
     press('scrap'); expect([s.built.length, B.picked]).toEqual([0, null])
-    const box = yard.build(world, s, { t: 'smallbox', x: -5, z: 12, rot: 0 })
-    box.store[3] = { k: 'steel', n: 2 }
+    // More things than the other shelves can hold: this one has to stay until some of them are gone.
+    yard.build(world, s, { t: 'smallbox', x: -5, z: 12, rot: 0 })
+    s.chest = Array.from({ length: 17 }, () => ({ k: 'steel', n: 20 }))
     B.choose(of('smallbox')); B.redraw()
-    expect(root().querySelector('.what small')!.textContent).toBe('Занято ячеек: 1 из 10')
     press('scrap'); press('scrap')
-    expect([said.at(-1), s.built.length, inv.sumOf(box.store, 'steel')]).toEqual(['Сначала заберите вещи', 1, 2])
+    expect([said.at(-1), s.built.length, inv.sumOf(s.chest, 'steel')]).toEqual(['На складе слишком много вещей: освободите мест 2', 1, 340])
+    s.chest.length = 12
+    press('scrap'); press('scrap')
+    // Two logs of the wall and two of the shelf.
+    expect([s.built.length, inv.sumOf(s.chest, 'steel'), inv.count(s, 'log')]).toEqual([0, 240, 4])
   })
 
   it('puts broken walls together with a tap: those of the house and what is left of his own', () => {
@@ -322,7 +326,7 @@ describe('Sever build mode', () => {
     rich()
     B.open({ t: 'box' }); frames()
     tap(-5, 11); key('KeyB')
-    expect([B.on, s.built.length, said.at(-1)]).toEqual([false, 0, 'Не поставлено: ящик'])
+    expect([B.on, s.built.length, said.at(-1)]).toEqual([false, 0, 'Не поставлено: полка'])
     // Whoever presses the button for it knows that.
     said.length = 0
     B.open({ t: 'box' }); frames(); tap(-5, 11); press('back')
@@ -333,7 +337,7 @@ describe('Sever build mode', () => {
     expect([B.on, s.spots.chest]).toEqual([false, [-5, 11, Q]])
     B.open(); frames()
     B.choose(of('chest')); B.redraw(); press('move'); tap(1.4, 0.6); press('done')
-    expect([s.spots.chest, of('chest').x, said.at(-1)]).toEqual([[-5, 11, Q], -5, 'Маленький ящик: на старом месте'])
+    expect([s.spots.chest, of('chest').x, said.at(-1)]).toEqual([[-5, 11, Q], -5, 'Старая полка: на старом месте'])
   })
 
   it('has a picture, a name and four or two ways for everything that can be moved', () => {
