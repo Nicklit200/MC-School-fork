@@ -206,6 +206,7 @@ const SOUNDS = {
   click(t) { tone(880, t, 0.04, 0.08, "square", sfx, 0.002, 0.7); hiss(t, 0.02, 3800, 0.1); },
   open(t) { hiss(t, 0.24, 1100, 0.17, { bend: 3, attack: 0.09, q: 2.2 }); tone(300, t + 0.17, 0.06, 0.09, "triangle", sfx, 0.002); },
   crate(t) { for (let i = 0; i < 4; i++) tone(rnd(300, 360) + i * 40, t + i * 0.06, 0.09, 0.05, "sawtooth", sfx, 0.01); tone(120, t + 0.26, 0.16, 0.3, "sine", sfx, 0.003, 0.6); },
+  door(t, v) { for (let i = 0; i < 3; i++) tone(rnd(190, 230) + i * 26, t + i * 0.07, 0.13, 0.05 * v, "sawtooth", sfx, 0.03, 1.12); hiss(t, 0.2, 900, 0.12 * v, { attack: 0.06, bend: 1.4 }); tone(120, t + 0.24, 0.09, 0.12 * v, "sine", sfx, 0.004, 0.7); },
   drop(t) { tone(190, t, 0.08, 0.17, "triangle", sfx, 0.002, 0.6); hiss(t, 0.05, 1300, 0.12); },
   equip(t) { hiss(t, 0.1, 1900, 0.2, { bend: 0.5 }); tone(640, t + 0.06, 0.1, 0.1, "triangle", sfx, 0.002, 1.3); },
   eat(t) { for (let i = 0; i < 3; i++) hiss(t + i * 0.19, 0.09, rnd(1100, 1700), 0.3, { q: 1.5 }); },

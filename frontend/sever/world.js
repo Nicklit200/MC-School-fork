@@ -7,12 +7,22 @@ import { M, soil, crackTex, tileTex, tree, scenery, human, FACES, houseWall, flo
 export const SETTLE = 240;
 export const EDGE = 21.5;
 export const SIZE = 24;
+// The big places come in a file of their own, with their pictures, when somebody first goes there.
+let places = null;
+export async function prepare(zone, sharp) {
+  if (zone < 4) return;
+  places ??= await import("./places.js");
+  await places.prepare(sharp);
+}
 // Light and colour of every place.
 export const MOODS = [
   { sun: 0xffb27a, power: 4.1, dir: [-12, 10.5, 6], sky: 0xb9c4e6, earth: 0x6d7566, fill: 2.5, fog: 0x1b2622, near: 21, far: 40, grass: 0x9db894, stone: 0xa79fae, crack: 0.5 },
   { sun: 0xffd49c, power: 3.6, dir: [-9, 12, 8], sky: 0xb4d8d8, earth: 0x647564, fill: 2.5, fog: 0x1d302c, near: 19, far: 37, grass: 0x8fb394, stone: 0xa8aca0, crack: 0.2 },
   { sun: 0xffc08a, power: 4.2, dir: [-12, 11, 2], sky: 0xcfc6d6, earth: 0x82705f, fill: 2.3, fog: 0x33271f, near: 20, far: 40, grass: 0xbfab90, stone: 0xb8a698, crack: 0.78 },
   { sun: 0xa9c4ff, power: 2.5, dir: [-8, 14, 7], sky: 0x93abd8, earth: 0x4a545e, fill: 2.3, fog: 0x10191f, near: 19, far: 37, grass: 0x809a92, stone: 0x8b9298, crack: 0.92 },
+  { sun: 0xffc37e, power: 4.5, dir: [-10, 10.5, 7.5], sky: 0xc4d2e4, earth: 0x7a6c54, fill: 2.7, fog: 0x3a3a2c, near: 26, far: 46, grass: 0xb4b083, air: 0.9 },
+  { sun: 0xffe0bc, power: 3.7, dir: [-10, 10, 7], sky: 0xb8cce4, earth: 0x68645e, fill: 2.7, fog: 0x2e363c, near: 26, far: 46, grass: 0x9aa680, air: 0.8 },
+  { sun: 0xffc8a8, power: 3.5, dir: [-10, 9.5, 8], sky: 0xa8c0e4, earth: 0x5c646c, fill: 3, fog: 0x1d2a34, near: 25, far: 45, grass: 0x84a08c, air: 0.6 },
 ];
 const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, saw: 0.7, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15 };
 const BOXES = { cell: [1.1, 1.1], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1] };
@@ -25,6 +35,87 @@ export function lootFor(table) {
   }
   if (!list.some(Boolean)) put(list, 10, "cloth", 1);
   return list;
+}
+
+// Soil, grass and the forest that closes around a place.
+function ground(root, zone, mood, patches, wind) {
+  for (let i = 0; i < 74; i++) {
+    const a = (i / 74) * Math.PI * 2, far = 25.2 + rand() * 6, c = Math.cos(a), n = Math.sin(a), k = far / Math.max(Math.abs(c), Math.abs(n));
+    const g = zone === 2 && i % 3 ? scenery("rock") : tree(i);
+    g.position.set(c * k, 0, n * k);
+    g.scale.setScalar(zone === 2 && i % 3 ? 2 + rand() * 2 : 0.95 + rand() * 0.4);
+    g.rotation.y = rand() * 6;
+    root.add(g);
+  }
+
+  const mask = document.createElement("canvas");
+  mask.width = mask.height = 256;
+  const c = mask.getContext("2d"), px = (v) => ((v + 35) / 70) * 256;
+  c.fillStyle = "#000";
+  c.fillRect(0, 0, 256, 256);
+  for (const [x, z, r] of patches) for (let i = 0; i < 9; i++) {
+    const a = rand() * 7, d = i ? rand() * r * 0.75 : 0, q = (r * (i ? 0.3 + rand() * 0.45 : 0.9) * 256) / 70, X = px(x + Math.cos(a) * d), Y = px(z + Math.sin(a) * d);
+    const f = c.createRadialGradient(X, Y, 0, X, Y, q);
+    f.addColorStop(0, "#ffffffd0");
+    f.addColorStop(0.55, "#ffffff80");
+    f.addColorStop(1, "#ffffff00");
+    c.fillStyle = f;
+    c.fillRect(X - q, Y - q, q * 2, q * 2);
+  }
+  const maskTex = new T.CanvasTexture(mask);
+  maskTex.flipY = false;
+  const mat = new T.MeshStandardMaterial({ map: soil, roughness: 1 });
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { crackMap: { value: zone === 3 ? tileTex : crackTex }, maskMap: { value: maskTex }, grass: { value: new T.Color(mood.grass) }, stone: { value: new T.Color(mood.stone) } });
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vGround;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvGround = position.xy * vec2(1., -1.);");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D crackMap, maskMap; uniform vec3 grass, stone; varying vec2 vGround;")
+      .replace("#include <map_fragment>", `
+        vec3 a = texture2D(map, vGround / 7.).rgb, b = texture2D(map, vGround.yx / 17. + .37).rgb;
+        vec3 g = mix(a, b, .42); g = mix(vec3(dot(g, vec3(.33))), g, 1.25);
+        vec3 k = texture2D(crackMap, vGround / ${zone === 3 ? '11.' : '5.2'}).rgb;
+        float m = texture2D(maskMap, (vGround + 35.) / 70.).r;
+        m = smoothstep(.34, .6, m + (k.g - .3) * .5 - (g.g - .13) * 1.1);
+        diffuseColor.rgb *= mix(g * grass * 1.5, k * stone * .95, m);`);
+  };
+  const floor = new T.Mesh(new T.PlaneGeometry(90, 90), mat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  root.add(floor);
+
+  // Short grass, one draw call.
+  const blade = new T.PlaneGeometry(0.05, 1, 1, 2).translate(0, 0.5, 0), bp = blade.attributes.position;
+  for (let i = 0; i < bp.count; i++) { bp.setX(i, bp.getX(i) * (1 - bp.getY(i) * 0.9)); bp.setZ(i, bp.getY(i) ** 2 * 0.3); }
+  const grassMat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 });
+  grassMat.onBeforeCompile = (sh) => {
+    sh.uniforms.wind = wind;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float wind;").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.x += position.y * position.y * .22 * sin(wind * 1.6 + instanceMatrix[3].x * .5 + instanceMatrix[3].z * .3);");
+  };
+  const total = [5200, 6500, 2600, 2200][zone], turf = new T.InstancedMesh(blade, grassMat, total), m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), col = new T.Color();
+  const data = c.getImageData(0, 0, 256, 256).data;
+  let used = 0;
+  for (let i = 0, cx = 0, cz = 0; i < total; i++) {
+    if (i % 7 === 0) { cx = rand() * 52 - 26; cz = rand() * 52 - 26; }
+    const x = cx + rand() * 0.5 - 0.25, z = cz + rand() * 0.5 - 0.25;
+    if (data[4 * (Math.floor(px(z)) * 256 + Math.floor(px(x)))] > 95 && rand() < 0.93) continue;
+    if (!zone && x > 2.9 && x < 17.1 && z > -12.1 && z < (x < 11 ? -3.9 : -1.9)) continue;
+    m4.compose(new T.Vector3(x, 0, z), q.setFromEuler(e.set(-rand() * 0.3, rand() * 6.3, 0, "YXZ")), new T.Vector3(1, 0.16 + rand() * 0.3, 1));
+    turf.setMatrixAt(used, m4);
+    turf.setColorAt(used++, col.setHex(mood.grass).multiply(new T.Color([0x8a9452, 0x6f7f42, 0xa89a58, 0x5d7340][i % 4])).multiplyScalar(1.15));
+  }
+  turf.count = used;
+  turf.receiveShadow = true;
+  turf.frustumCulled = false;
+  root.add(turf);
+
+  // The green rim leads to the world map.
+  const rim = new T.MeshBasicMaterial({ color: 0x3fd44a, transparent: true, opacity: 0.2, depthWrite: false });
+  for (const [x, z, w, d] of [[0, -29.5, 90, 16], [0, 29.5, 90, 16], [-29.5, 0, 16, 43], [29.5, 0, 16, 43]]) {
+    const p = new T.Mesh(new T.PlaneGeometry(w, d), rim);
+    p.rotation.x = -Math.PI / 2;
+    p.position.set(x, 0.03, z);
+    root.add(p);
+  }
+  return () => { [mat, grassMat, rim, maskTex].forEach((d) => d.dispose()); turf.dispose(); };
 }
 
 const fades = [[M.atlas, barkFade], [M.leaf, leafFade], [M.broad, broadFade]];
@@ -92,13 +183,15 @@ export function createWorld(scene, s) {
   reseed(712 + zone * 627 + (zone ? s.trips * 37 : 0));
   const patches = [];
 
-  if (zone && s.folk.gunsmith && !s.prints.includes(zone)) {
+  const place = zone > 3 ? places.createPlace(zone, { root, walls, openings, lights, mood }) : null, edge = place?.edge ?? EDGE;
+  if (zone && !place && s.folk.gunsmith && !s.prints.includes(zone)) {
     // One part of the blueprint lies in every place, well guarded.
     const [x, z] = [0, [-17, -16.5], [16.5, -17], [-17, 15]][zone];
     add("print", x, z);
     foe("heavy", x + 1.6, z + (z > 0 ? -1.4 : 1.4), { guard: true }); foe("walker", x + (x > 0 ? -2.2 : 2.6), z, { guard: true }); foe("runner", x, z + (z > 0 ? -2.6 : 2.6), { guard: true });
   }
-  if (zone === 0) {
+  if (place) spots.push(place.start);
+  else if (zone === 0) {
     spots.push([-7.2, 9.4]);
     patches.push([-9, 7, 5.5], [1.5, 0, 3.4], [14, 3, 4], [-15, -8, 3]);
     // The house: a timber room and a tiled brick workshop.
@@ -185,88 +278,11 @@ export function createWorld(scene, s) {
     add("friend", h.x + 0.9, h.z + 1.9, 0, { folk: k, rig: human(FACES[k]), name: FOLK[k].name });
   }
   plan.length = 0;
-  // The forest closes around every place.
-  for (let i = 0; i < 74; i++) {
-    const a = (i / 74) * Math.PI * 2, far = 25.2 + rand() * 6, c = Math.cos(a), n = Math.sin(a), k = far / Math.max(Math.abs(c), Math.abs(n));
-    const g = zone === 2 && i % 3 ? scenery("rock") : tree(i);
-    g.position.set(c * k, 0, n * k);
-    g.scale.setScalar(zone === 2 && i % 3 ? 2 + rand() * 2 : 0.95 + rand() * 0.4);
-    g.rotation.y = rand() * 6;
-    root.add(g);
-  }
-
-  const mask = document.createElement("canvas");
-  mask.width = mask.height = 256;
-  const c = mask.getContext("2d"), px = (v) => ((v + 35) / 70) * 256;
-  c.fillStyle = "#000";
-  c.fillRect(0, 0, 256, 256);
-  for (const [x, z, r] of patches) for (let i = 0; i < 9; i++) {
-    const a = rand() * 7, d = i ? rand() * r * 0.75 : 0, q = (r * (i ? 0.3 + rand() * 0.45 : 0.9) * 256) / 70, X = px(x + Math.cos(a) * d), Y = px(z + Math.sin(a) * d);
-    const f = c.createRadialGradient(X, Y, 0, X, Y, q);
-    f.addColorStop(0, "#ffffffd0");
-    f.addColorStop(0.55, "#ffffff80");
-    f.addColorStop(1, "#ffffff00");
-    c.fillStyle = f;
-    c.fillRect(X - q, Y - q, q * 2, q * 2);
-  }
-  const maskTex = new T.CanvasTexture(mask);
-  maskTex.flipY = false;
-  const mat = new T.MeshStandardMaterial({ map: soil, roughness: 1 });
-  mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { crackMap: { value: zone === 3 ? tileTex : crackTex }, maskMap: { value: maskTex }, grass: { value: new T.Color(mood.grass) }, stone: { value: new T.Color(mood.stone) } });
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vGround;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvGround = position.xy * vec2(1., -1.);");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D crackMap, maskMap; uniform vec3 grass, stone; varying vec2 vGround;")
-      .replace("#include <map_fragment>", `
-        vec3 a = texture2D(map, vGround / 7.).rgb, b = texture2D(map, vGround.yx / 17. + .37).rgb;
-        vec3 g = mix(a, b, .42); g = mix(vec3(dot(g, vec3(.33))), g, 1.25);
-        vec3 k = texture2D(crackMap, vGround / ${zone === 3 ? '11.' : '5.2'}).rgb;
-        float m = texture2D(maskMap, (vGround + 35.) / 70.).r;
-        m = smoothstep(.34, .6, m + (k.g - .3) * .5 - (g.g - .13) * 1.1);
-        diffuseColor.rgb *= mix(g * grass * 1.5, k * stone * .95, m);`);
-  };
-  const ground = new T.Mesh(new T.PlaneGeometry(90, 90), mat);
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  root.add(ground);
-
-  // Short grass, one draw call.
-  const blade = new T.PlaneGeometry(0.05, 1, 1, 2).translate(0, 0.5, 0), bp = blade.attributes.position;
-  for (let i = 0; i < bp.count; i++) { bp.setX(i, bp.getX(i) * (1 - bp.getY(i) * 0.9)); bp.setZ(i, bp.getY(i) ** 2 * 0.3); }
-  const wind = { value: 0 }, grassMat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 });
-  grassMat.onBeforeCompile = (sh) => {
-    sh.uniforms.wind = wind;
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float wind;").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.x += position.y * position.y * .22 * sin(wind * 1.6 + instanceMatrix[3].x * .5 + instanceMatrix[3].z * .3);");
-  };
-  const total = [5200, 6500, 2600, 2200][zone], turf = new T.InstancedMesh(blade, grassMat, total), m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), col = new T.Color();
-  const data = c.getImageData(0, 0, 256, 256).data;
-  let used = 0;
-  for (let i = 0, cx = 0, cz = 0; i < total; i++) {
-    if (i % 7 === 0) { cx = rand() * 52 - 26; cz = rand() * 52 - 26; }
-    const x = cx + rand() * 0.5 - 0.25, z = cz + rand() * 0.5 - 0.25;
-    if (data[4 * (Math.floor(px(z)) * 256 + Math.floor(px(x)))] > 95 && rand() < 0.93) continue;
-    if (!zone && x > 2.9 && x < 17.1 && z > -12.1 && z < (x < 11 ? -3.9 : -1.9)) continue;
-    m4.compose(new T.Vector3(x, 0, z), q.setFromEuler(e.set(-rand() * 0.3, rand() * 6.3, 0, "YXZ")), new T.Vector3(1, 0.16 + rand() * 0.3, 1));
-    turf.setMatrixAt(used, m4);
-    turf.setColorAt(used++, col.setHex(mood.grass).multiply(new T.Color([0x8a9452, 0x6f7f42, 0xa89a58, 0x5d7340][i % 4])).multiplyScalar(1.15));
-  }
-  turf.count = used;
-  turf.receiveShadow = true;
-  turf.frustumCulled = false;
-  root.add(turf);
-
-  // The green rim leads to the world map.
-  const rim = new T.MeshBasicMaterial({ color: 0x3fd44a, transparent: true, opacity: 0.2, depthWrite: false });
-  for (const [x, z, w, d] of [[0, -29.5, 90, 16], [0, 29.5, 90, 16], [-29.5, 0, 16, 43], [29.5, 0, 16, 43]]) {
-    const p = new T.Mesh(new T.PlaneGeometry(w, d), rim);
-    p.rotation.x = -Math.PI / 2;
-    p.position.set(x, 0.03, z);
-    root.add(p);
-  }
-
-  const blocked = (x, z, r, skip) => objects.some((o) => o !== skip && !(skip === "hero" && o.t === "gate") && (o.hw ? Math.abs(o.x - x) < o.hw + r && Math.abs(o.z - z) < o.hd + r : o.r && Math.hypot(o.x - x, o.z - z) < o.r * o.size + r)) || walls.some((w) => Math.abs(w.x - x) < w.hw + r && Math.abs(w.z - z) < w.hd + r);
+  const wind = { value: 0 }, land = place ? null : ground(root, zone, mood, patches, wind);
+  const blocked = (x, z, r, skip) => objects.some((o) => o !== skip && !(skip === "hero" && o.t === "gate") && (o.hw ? Math.abs(o.x - x) < o.hw + r && Math.abs(o.z - z) < o.hd + r : o.r && Math.hypot(o.x - x, o.z - z) < o.r * o.size + r)) || (place ? !!place.hits(x, z, r) : walls.some((w) => Math.abs(w.x - x) < w.hw + r && Math.abs(w.z - z) < w.hd + r));
 
   // Path grid with half-unit cells.
-  const N = 96, cell = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + SIZE) * 2))), pos = (i) => i / 2 - SIZE + 0.25;
+  const half = place ? Math.ceil(edge + 2) : SIZE, N = half * 4, cell = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + half) * 2))), pos = (i) => i / 2 - half + 0.25;
   // Gates are open for the hero only, so there are two grids.
   let grids = {}, rooms = {};
   const bake = (who) => {
@@ -303,10 +319,10 @@ export function createWorld(scene, s) {
   const TALL = ["container", "truck", "ruin", "well"];
   function between(a, b, shot) {
     const l = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(l / 0.15), dx = (b.x - a.x) / n, dz = (b.z - a.z) / n;
-    const list = objects.filter((o) => (FORT.includes(o.t) && !(shot && o.t !== "wall")) || TALL.includes(o.t)), solid = walls.filter((w) => !(shot && w.see));
+    const list = objects.filter((o) => (FORT.includes(o.t) && !(shot && o.t !== "wall")) || TALL.includes(o.t)), solid = place ? [] : walls.filter((w) => !(shot && w.see));
     const inside = (o, x, z) => (o.hw ? Math.abs(o.x - x) < o.hw && Math.abs(o.z - z) < o.hd : Math.hypot(o.x - x, o.z - z) < o.r);
     for (let i = 1; i < n; i++) {
-      const x = a.x + dx * i, z = a.z + dz * i, hit = list.find((o) => inside(o, x, z)) || solid.find((o) => inside(o, x, z));
+      const x = a.x + dx * i, z = a.z + dz * i, hit = list.find((o) => inside(o, x, z)) || (place ? place.near(x, z, shot) : solid.find((o) => inside(o, x, z)));
       if (hit) return hit;
     }
     return null;
@@ -359,7 +375,7 @@ export function createWorld(scene, s) {
   }
   const centre = (o) => ({ x: pos(cell(o.x)), z: pos(cell(o.z)) });
   return {
-    root, objects, walls, spawns, mood, lights, wind, blocked, between, joined, openings, outside: () => Math.max(...areas().sizes), path, centre, add, free, start: spots[0],
+    root, objects, walls, spawns, mood, lights, wind, blocked, between, joined, openings, outside: () => Math.max(...areas().sizes), path, centre, add, free, start: spots[0], edge, place,
     changed: () => (grids = {}),
     // A new grade swaps the model, everything else stays.
     restyle(o) {
@@ -386,9 +402,11 @@ export function createWorld(scene, s) {
     clear() {
       scene.remove(root);
       root.traverse((m) => { if (m.isMesh && !m.userData.shared) m.geometry.dispose(); });
-      [ground.material, grassMat, rim, maskTex].forEach((d) => d.dispose());
-      turf.dispose();
+      land?.();
+      place?.clear();
     },
-    inHouse: (x, z) => !zone && ((x > 3 && x < 11 && z > -12 && z < -4) || (x > 11 && x < 17 && z > -8 && z < -2)),
+    // How high somebody stands.
+    floor(x, z) { return place ? place.floor(x, z) : this.inHouse(x, z) ? 0.07 : 0; },
+    inHouse: (x, z) => place ? place.inHouse(x, z) : !zone && ((x > 3 && x < 11 && z > -12 && z < -4) || (x > 11 && x < 17 && z > -8 && z < -2)),
   };
 }
