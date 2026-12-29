@@ -4,6 +4,7 @@ import { POCKETS, hasOne, slotCount, shift, split, tidy, pour, equip, unequip, d
 import { glyph, mark, MARKS } from "./icons.js";
 import { play, setVolume } from "./sound.js";
 import { ROADS, RUN, isClear, left, lockOf, opensWith, progressOf, total } from "./roads.js";
+import * as pit from "./campfire.js";
 
 const cap = (t) => t.replace(/[&<>"]/g, (c) => "&#" + c.charCodeAt(0) + ";");
 export function createPanel(g) {
@@ -35,10 +36,12 @@ export function createPanel(g) {
   }
   function inventory() {
     const o = ["in", "out"].includes(sel?.[0]) ? null : at(sel), it = o && ITEMS[o.k], usable = it && (it.food || it.water || it.hp || it.slot), name = !it ? "Применить" : it.slot ? (sel[0] === "gear" ? "Снять" : "Надеть") : it.quick ? "Лечиться" : it.water && !it.food ? "Выпить" : it.food ? "Съесть" : "Применить";
+    // At the campfire the button puts meat and wood into the fire, or a beginner eats the meat raw.
+    const burns = o && stoking(o.k);
     return '<section class="mine' + (packSize(s) > 20 ? " huge" : packSize(s) > 15 ? " roomy" : "") + '"><header>' + glyph("pack") + "<h2>Инвентарь</h2><span>" + (it ? it.name : "") + "</span></header>" +
       '<div class="bags"><div class="shelf"><label>Карманы</label>' + grid("bag", s.bag, 0, POCKETS) + "</div>" +
       '<div class="shelf"><label>Рюкзак</label>' + grid("bag", s.bag, POCKETS, packSize(s), !s.gear.back) + "</div></div>" +
-      '<footer>' + btn("use", name, "gold", !usable) + (it?.wear && canMend(s, o) ? btn("mend", "Починить", "", o.w >= it.wear || !!missing(s, FIXES[o.k]).length) : btn("split", "Разделить", "", !(o?.n > 1 && sel[0] !== "gear"))) + btn("sort", glyph("sort"), "square teal") + btn("trash", trash ? "Точно?" : glyph("trash"), "square" + (trash ? " red" : ""), !o) + "</footer></section>";
+      '<footer>' + (burns ? btn("lay", "В костёр", "gold") : btn("use", name, "gold", !usable)) + (it?.wear && canMend(s, o) ? btn("mend", "Починить", "", o.w >= it.wear || !!missing(s, FIXES[o.k]).length) : btn("split", "Разделить", "", !(o?.n > 1 && sel[0] !== "gear"))) + btn("sort", glyph("sort"), "square teal") + btn("trash", trash ? "Точно?" : glyph("trash"), "square" + (trash ? " red" : ""), !o) + "</footer></section>";
   }
   function hero() {
     const l = level(s), w = ITEMS[s.gear.weapon?.k], bare = (slot, g2) => cell("gear", slot, s.gear[slot], false, '<span class="ghost">' + glyph(g2) + "</span>");
@@ -54,8 +57,9 @@ export function createPanel(g) {
       '<p class="note">' + (at(sel) ? about(at(sel).k) : store.only ? "Сюда кладут одежду, броню и рюкзаки. Коснитесь вещи дважды, чтобы переложить её." : "Коснитесь вещи дважды, чтобы переложить её.") + "</p><footer>" + (store.only ? btn("dress", "Надеть лучшее", "teal wide", ![...store.list, ...s.bag].some((o) => o && ITEMS[o.k].def)) : btn("takeall", "Взять всё", "teal wide", !store.list.some(Boolean))) + btn("sortstore", glyph("sort"), "square teal") + (store.find ? "" : btn("putall", "Сложить всё", "teal wide", !s.bag.some((o) => o && (!store.only || store.only.includes(ITEMS[o.k].slot))))) + "</footer></section>";
   }
   // A machine: raw things on the left turn into finished ones on the right and wait there.
-  const share = (b) => (running(b) ? 100 * (1 - (b.left ?? RECIPES[b.k].sec) / RECIPES[b.k].sec) : 0);
+  const share = (b) => (b.t === "fire" ? 100 * pit.done(b) : running(b) ? 100 * (1 - (b.left ?? RECIPES[b.k].sec) / RECIPES[b.k].sec) : 0);
   function state(b) {
+    if (b.t === "fire") return pit.status(b);
     if (!b.k || !b.in.some(Boolean)) return b.out.some(Boolean) ? "Готово" : "Пусто";
     if (running(b)) return secondsOf(s, b) + " с";
     return loaded(b) ? "Нет места" : "Не хватает сырья";
@@ -67,8 +71,10 @@ export function createPanel(g) {
     const text = state(store.b);
     if (el.textContent !== text) el.textContent = text;
     root.querySelector(".flow .bar i").style.width = share(store.b) + "%";
+    root.querySelector(".roaster")?.style.setProperty("--p", pit.done(store.b));
   }
   function station() {
+    if (store.b.t === "fire") return hearth();
     const { b } = store, mine = Object.entries(RECIPES).filter(([, r]) => r.at === b.t), r = RECIPES[b.k], cost = Object.entries(r?.cost || {}), saw = b.t === "saw";
     const faint = (k) => '<span class="shade">' + art(k) + "</span>";
     const o = at(sel), head = '<section class="machine"><header>' + glyph(saw ? "craft" : "fire") + "<h2>" + BUILDS[b.t].name + "</h2></header>";
@@ -82,6 +88,18 @@ export function createPanel(g) {
       '<div class="flow"><div class="ins">' + cost.map(([k, n], i) => '<div>' + cell("in", i, b.in[i], false, faint(k)) + "<small>" + ITEMS[k].name + (n > 1 ? ", по " + n : "") + "</small></div>").join("") + "</div>" + glyph("next") +
       '<div class="outs">' + cell("out", 0, b.out[0], false, r ? faint(b.k) : "") + '<i class="bar"><i style="width:' + share(b) + '%"></i></i><span class="time">' + state(b) + "</span>" + (extra.length ? '<div class="more">' + extra.map(([v, i]) => cell("out", i, v)).join("") + "</div>" : "") + "</div></div>" +
       '<p class="note">' + (o && !cost.some(([k]) => k === o.k) && o.k !== b.k ? ITEMS[o.k].note : saw ? "Положите бревно: какое дерево, такая и доска. Готовое ждёт внутри, пока вы его не заберёте." : "Положите руду и топливо. Готовое ждёт внутри, пока вы его не заберёте.") + "</p><footer>" + btn("fill", "Заполнить", "teal wide", !b.k || !fillable(b)) + btn("empty", "Забрать готовое", "gold wide", !b.out.some(Boolean)) + "</footer></section>";
+  }
+  // The campfire: meat over the flames in the middle, what is finished waits on the right.
+  const stoking = (k) => mode === "station" && store.b.t === "fire" && pit.cellOf(k) >= 0;
+  function hearth() {
+    const { b } = store, n = pit.burns(b), ready = pit.ready(b), roast = ITEMS.roast, worth = (k, text) => "<li>" + art(k) + "<span>" + text + "</span></li>";
+    const side = (i, k, name) => "<div>" + cell("in", i, b.in[i], false, '<span class="shade">' + art(k) + "</span>") + "<small>" + name + "</small></div>";
+    return inventory() + '<section class="machine hearth"><header>' + glyph("fire") + "<h2>Костёр</h2></header>" +
+      '<ul class="worth">' + worth("roast", "Жареное мясо: <b>+" + roast.food + " еды, +" + roast.hp + " здоровья</b>") + worth("meat", "От сырого плохо: <b>−" + -ITEMS.meat.hp + " здоровья</b>") + worth("ragout", "На плите в доме из мяса готовят блюда") + "</ul>" +
+      '<div class="flow"><div class="ins">' + side(0, "meat", "Сырое мясо") + side(1, "log", n ? "Дрова, на " + n + (n < 2 ? " кусок" : n < 5 ? " куска" : " кусков") : "Любое бревно") + "</div>" +
+      '<div class="roaster' + (pit.roasting(b) ? " on" : "") + '" style="--p:' + pit.done(b) + '"><div class="turn">' + art("meat") + art("roast") + '</div><div class="blaze">' + glyph("fire").repeat(3) + '</div><i class="bar"><i style="width:' + share(b) + '%"></i></i><span class="time">' + state(b) + "</span></div>" +
+      '<div class="outs">' + cell("out", 0, b.out[0], false, '<span class="shade">' + art("roast") + "</span>") + "<small>Готовое</small>" + (b.out.slice(1).some(Boolean) ? '<div class="more">' + b.out.slice(1).map((v, i) => (v ? cell("out", i + 1, v) : "")).join("") + "</div>" : "") + "</div></div>" +
+      '<p class="note">' + pit.advice(s, b) + "</p><footer>" + btn("feed", b.in[0] ? "Добавить" : "Жарить", (ready ? "teal" : "gold") + " wide", !pit.hungry(s, b)) + btn("empty", "Забрать", (ready ? "gold" : "teal") + " wide", !ready) + "</footer></section>";
   }
   const fillable = (b) => { const cost = Object.entries(RECIPES[b.k].cost); return Math.min(batches(s), ...cost.map(([k, n], i) => Math.floor(((b.in[i]?.n || 0) + count(s, k)) / n))) > loaded(b); };
   function crafting() {
@@ -298,9 +316,9 @@ export function createPanel(g) {
     return ok;
   }
   function insert(ref) {
-    const ok = load(s, store.b, s.bag, +ref[1]);
+    const { k } = at(ref), fire = store.b.t === "fire", ok = (fire ? pit.lay : load)(s, store.b, s.bag, +ref[1]);
     if (ok) play("drop");
-    else { play("full"); g.say(suits(store.b, at(ref).k) ? "В станке больше нет места" : "Это сюда не подходит"); }
+    else { play("full"); g.say(fire ? pit.refusal(k) : suits(store.b, k) ? "В станке больше нет места" : "Это сюда не подходит"); }
     g.changed();
     return ok;
   }
@@ -316,7 +334,7 @@ export function createPanel(g) {
     const o = at(ref);
     if (!o) return;
     if (mode === "station" && ref[0] !== "bag") takeOut(ref);
-    else if (mode === "station" && suits(store.b, o.k)) insert(ref);
+    else if (stoking(o.k) || (mode === "station" && suits(store.b, o.k))) insert(ref);
     else if (mode === "store") {
       if (ref[0] !== "store" && !fitsIn(o)) return;
       const from = listOf(ref[0]), to = ref[0] === "store" ? s.bag : store.list, limit = ref[0] === "store" ? slotCount(s) : store.list.length, one = [o];
@@ -373,6 +391,8 @@ export function createPanel(g) {
     else if (cmd === "book") book = !book;
     else if (cmd === "pick") { if (!choose(s, store.b, a)) g.say("Ваш инвентарь полон"); }
     else if (cmd === "fill") { const n = fill(s, store.b); play(n ? "smelt" : "full"); if (n) book = false; }
+    else if (cmd === "lay") { insert(sel); if (!at(sel)) sel = null; }
+    else if (cmd === "feed") play(pit.feed(s, store.b) ? "fire" : "full");
     else if (cmd === "empty") { const all = store.b.out.map((o, i) => !o || takeOut(["out", i])).every(Boolean); if (all) sel = null; }
     else if (cmd === "skill") skill = a;
     else if (cmd === "learn") { if (learn(s, skill)) play(rank(s, skill) % 5 ? "task" : "level"); }
@@ -407,7 +427,7 @@ export function createPanel(g) {
     else if (cmd === "look") look[a] = (look[a] + +b + +n) % n;
     else if (cmd === "accept") { s.look = { ...look, name: root.querySelector("#nick").value.trim() || "Выживший" }; play("task"); g.changed(true); return close(true); }
     else if (cmd === "choose") { const fn = store.actions[+a][1]; close(true); return fn?.(); }
-    if (cmd !== "make" && !["use", "split", "sort", "trash", "learn", "mend", "fill", "empty", "raise"].includes(cmd)) play("click");
+    if (cmd !== "make" && !["use", "split", "sort", "trash", "learn", "mend", "fill", "empty", "raise", "lay", "feed"].includes(cmd)) play("click");
     g.changed();
     if (mode) render();
   }
