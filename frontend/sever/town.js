@@ -125,6 +125,7 @@ export const town = {
   edge: 34,
   things: { ...THINGS, ...tagged },
   start: [-2, 32],
+  bike: [-1.7, 0.3],
   paint: [["asphalt", 0xc4c8cc], ["paving", 0xd8d2c8], ["gravel", 0xb8ac9c]],
   wet: 1,
   turf: 5600,
@@ -191,7 +192,7 @@ export const town = {
     const MINT = 0x3a8a6a;
     W.house({
       id: "pharmacy", at: [-29.5, -12.4], high: 2.9, skin: ["plaster", 0xe4ece4], trim: 0xf0f0ea, base: ["tile", 0x6a9a86], map: "#5a9a7e", plinth: 0.45, post: ["plaster", 0xdce6dc],
-      roof: { type: "floors", floors: 1, bays: 3, lit: 1, balcony: (s, f, i) => s === "s" && i === 1, crown: { type: "hip", mat: ["claytile", 0xc87858], rise: 1.7, over: 0.45 } },
+      roof: { type: "floors", floors: 1, bays: 3, lit: 1, balcony: (s, f, i) => s === "s" && i === 0, crown: { type: "hip", mat: ["claytile", 0xc87858], rise: 1.7, over: 0.45 } },
       rooms: [
         { name: "Аптека", r: [0, 4, 7, 9.4], floor: ["checker", 0xe0f0e8], wall: ["tile", 0xe8f4ee] },
         { name: "Склад лекарств", r: [0, 0, 7, 4], floor: ["tile", 0xc8d4cc], wall: ["plaster", 0xd8e8dc] },
@@ -244,7 +245,7 @@ export const town = {
     // ---------- the café ----------
     W.house({
       id: "cafe", at: [22.6, -12.4], high: 2.8, skin: ["brick", 0xeccab4], trim: 0x5a4030, base: ["rock", 0xa89a90], map: "#a06a48", post: ["brick", 0xe0bca4],
-      roof: { type: "floors", floors: 1, bays: 3, trim: WHITE, balcony: (s, f, i) => s === "s" && i !== 1, crown: { type: "gable", mat: ["claytile", 0xb8684a], rise: 2.4, over: 0.45, attic: true, chimneys: [[2.2, 2, 0.7, 3.2]] } },
+      roof: { type: "floors", floors: 1, bays: 3, trim: WHITE, balcony: (s, f, i) => s === "s" && i === 0, crown: { type: "gable", mat: ["claytile", 0xb8684a], rise: 2.4, over: 0.45, attic: true, chimneys: [[2.2, 2, 0.7, 3.2]] } },
       rooms: [
         { name: "Кафе", r: [0, 3.1, 8.8, 8.8], floor: ["herring", 0xd8b088], wall: ["plank", 0xc8a888] },
         { name: "Кухня", r: [0, 0, 6, 3.1], floor: ["checker", 0xf0e8d8], wall: ["tile", 0xf0e8d0] },
@@ -310,7 +311,7 @@ export const town = {
       put("island", x, 22.7, 0); for (const s of [-1, 1]) { put("pump", x + s * 0.8, 22.7, 0, { hex: s > 0 ? 0x2f6ea0 : 0xb8443a, lift: 0.14, shade: 0 }); b.at(x + s * 1.55, 22.7).box("*metal", 0xd8dcdc, 0, 0.1, 0, 0.26, 4.15, 0.26).box("*plain", 0x2a5a94, 0, 0.1, 0, 0.28, 1, 0.28); W.solids.push({ x: x + s * 1.55, z: 22.7, hw: 0.16, hd: 0.16, turn: 0 }); }
       b.at(x + 2.6, 22.2).cyl("*plain", 0xe0b838, 0, 0, 0, 0.09, 0.8, 9);
     }
-    put("car", -19.8, 20.8, E + 0.06, { hex: 0xb0483a, kind: "hatch", open: true }); put("car", -12.6, 24.7, -E - 0.1, { hex: 0xd8cfba, kind: "pickup" }); put("pricepole", -6.6, 17.6, E); put("tires", -23.6, 18.4, 0.4); put("trash", -11.8, 17.9); put("cone", -9, 20); put("cone", -9.3, 25.4); put("canister", -17.4, 21.4, 0.6);
+    put("car", -19.8, 20.8, E + 0.06, { hex: 0xb0483a, kind: "hatch", open: true }); put("car", -12.6, 24.7, -E - 0.1, { hex: 0xd8cfba, kind: "pickup" }); put("pricepole", -6.6, 17.6, E); put("tires", -22.8, 17, 0.4); put("trash", -11.8, 17.9); put("cone", -9, 20); put("cone", -9.3, 25.4); put("canister", -17.4, 21.4, 0.6);
 
     // ---------- the car workshop ----------
     W.house({
@@ -321,17 +322,16 @@ export const town = {
         { name: "Запчасти", r: [6.4, 0, 9.4, 4], floor: ["concrete", 0xb0aca4], wall: ["plaster", 0xc8ccc0], skirt: 0 },
         { name: "Приёмная", r: [6.4, 4, 9.4, 9], floor: ["checker", 0xe8e0d0], wall: ["plaster", 0xe0d0a0] },
       ],
-      h: { 0: [["high", 4.4, 2.6]], 4: [["door", 8.3, 1.15, { hex: 0x7a8a8c, leaf: "metal", lock: "bar" }]], 9: [["gate", 3.2, 4.6, { roll: true, top: 2.8, sign: "garage" }], ["window", 7.9, 1.6]] },
+      h: { 0: [["high", 4.4, 2.6]], 4: [["door", 8.3, 1.15, { hex: 0x7a8a8c, leaf: "metal", lock: "bar" }]], 9: [["gate", 3.2, 4.6, { roll: true, top: 2.8, sign: "garage", signW: 4.4, signY: 3.24 }], ["window", 7.9, 1.6]] },
       v: { 0: [["high", 5, 2.6]], 6.4: [["door", 7, 1.2, { leaf: "metal", hex: 0xc89a38 }], ["door", 2.2, 1.2, { leaf: "metal", hex: 0x7a8a8c, lock: "bar" }]], 9.4: [["door", 7.4, 1.2, { leaf: "glass", hex: 0x4a5258, light: true }], ["window", 5.2, 1.3]] },
       inside(p, f) {
         f("citizen", 2, 6.4); f("citizen", 5, 7.6); f("brute", 4.6, 2); f("citizen", 8.2, 6.8);
         p("lift", 3.2, 4.1, 0, { solid: 0, w: 3.2, d: 0.6 }); p("car", 3.2, 4.1, 0, { lift: 1.5, hex: 0x3f6a8a, leaves: 0, bare: 1 }); p("workbench", 1.5, 0.56, 0); p("toolwall", 1.5, 0, 0, { w: 2.2 }); p("tires", 5.7, 0.7, 0.3); p("tires", 0.62, 8.1, 2, { n: 5 }); p("barrel", 0.5, 2, 0, { hex: 0x3f6a9a }); p("barrel", 0.5, 2.7, 0, { hex: 0xa8543c }); p("hoist", 5.4, 5, -0.2); p("toolbox", 4.7, 7, 0.4); p("spill", 3.2, 4.6, 0); p("spill", 2.2, 7.4, 0);
         p("picture", 0, 6.8, E, { art: "stopsign", w: 0.9, h: 0.45, frame: 0, y: 1.2 });
         p("rack", 7.4, 0.5, 0, { goods: "parts", sure: { motor: 1, disc: 2 } }); p("rack", 9.04, 2.1, -E, { goods: "parts" }); p("tires", 6.95, 3.5, 0, { n: 3, lean: 0 }); p("boxes", 8.9, 0.6, 0);
-        p("desk", 7.6, 4.7, 0, { on: true }); p("office", 7.5, 5.5, P); p("files", 9.05, 4.5, 0, { loot: 0 }); p("seats", 6.9, 8.4, P, { n: 2, hex: 0xc89a38, solid: 1 }); p("picture", 6.4, 5.4, E, { art: "price", w: 0.8, h: 0.61, frame: 0, y: 1.3 }); p("ficus", 9, 8.6, 0);
+        p("desk", 6.95, 5.3, E, { on: true }); p("office", 7.8, 5.35, -E); p("files", 9.1, 6.3, -E, { loot: 0 }); p("seats", 6.9, 8.4, P, { n: 2, hex: 0xc89a38, solid: 1 }); p("picture", 7.1, 4, 0, { art: "price", w: 0.8, h: 0.61, frame: 0, y: 1.3 }); p("ficus", 9, 8.6, 0);
       },
     });
-    b.at(-29.8, 20.36).on({ part: 0 }, () => b.box("metal", 0x3a3e40, 0, 3.22, 0, 4.7, 0.96, 0.08).sign("garage", 0, 3.27, 0.05, 4.4, 0.86));
     put("car", -30.4, 23.6, 0.2, { hex: 0x9a6a50, hood: true, flat: true }); put("tires", -25.4, 21.4, 1); put("tires", -24.6, 21.2, 0.2, { n: 3 }); put("car", -27, 25.4, 1.3, { burnt: true, kind: "van" }); put("barrel", -32.6, 21.4, 0, { hex: 0x5a7a5a });
 
     // ---------- the flats ----------
@@ -456,7 +456,7 @@ export const town = {
       id: "boxes", at: [22.5, -27.4], high: 2.8, skin: ["brick", 0xd8b8a8], trim: 0x6a5a50, base: ["concrete", 0xa8a49c], map: "#8a6a5a", post: ["brick", 0xc8a898],
       roof: { type: "flat", deck: "metal", deckHex: 0x4a4c4e, wall: 0.2, top(q) { for (const x of [-3.6, 0, 3.6]) onRoof.vent(q, x, -1.6); q.mark("moss", 0xffffff, 2, 1, 2.6, 2.6, 0, 0.8, 0.02).mark("leavesA", 0xffffff, -2, 1, 2.6, 2.6, 0, 0.95, 0.02); } },
       rooms: [0, 1, 2].map((i) => ({ name: "Гараж " + (i + 7), r: [i * 3.7, 0, i * 3.7 + 3.7, 6], floor: ["concrete", [0xb8b0a4, 0xa8a49c, 0xb0a898][i]], wall: ["brick", [0xc8b8ac, 0xb8b0a8, 0xc8b098][i]], skirt: 0 })),
-      h: { 0: [["high", 5.55, 1]], 6: [0, 1, 2].map((i) => ["gate", 1.85 + i * 3.7, 2.7, { hex: [0x5a7a5e, 0x4a6a8a, 0x9a5a40][i], swing: 1.75, top: 2.3, lock: [null, "bar", "saw"][i] }]) },
+      h: { 0: [["high", 5.55, 1]], 6: [0, 1, 2].map((i) => ["gate", 1.85 + i * 3.7, 2.7, { hex: [0x5a7a5e, 0x4a6a8a, 0x9a5a40][i], swing: 1.75, top: 2.3, lock: [null, "bar", "saw"][i], ...(i ? {} : { sign: "library", signW: 1.7, signY: 2.34 }) }]) },
       v: { 0: [], 3.7: [], 7.4: [], 11.1: [["high", 3, 1]] },
       inside(p, f) {
         p("car", 1.3, 2.75, 0, { hex: 0xc8a868, flat: true, bare: 1, leaves: 0 }); p("shelf", 3.7, 2.6, -E, { w: 1.8, goods: "jars" }); p("tires", 3.2, 0.6, 0);
@@ -466,7 +466,6 @@ export const town = {
         f("citizen", 2.8, 4.4); f("citizen", 5.4, 4.4); f("citizen", 6.4, 2.6);
       },
     });
-    b.at(24.35, -21.24).sign("library", 0, 2.36, 0, 1.7, 0.33);
     put("tires", 21.6, -20.6, 0.3); put("car", 30.6, -17.4, E + 0.2, { burnt: true }); put("woodpile", 33, -23.4, -E); put("barrel", 21.4, -19.4, 0, { hex: 0x5a7a5a }); W.tree(21.2, -29.4, { kind: "bare", k: 1.4 });
 
     // ---------- the bus ----------
@@ -547,7 +546,7 @@ export const town = {
     put("barricade", 27.6, 2.4, -E); put("barricade", 27.8, 6.6, -E + 0.2); put("tires", 26.8, 4.7, 0.4); put("rubble", 29.4, 0.9, 0.4); put("car", 30.8, 5.4, 0.5, { burnt: true });
 
     // ---------- street furniture ----------
-    for (const [x, z, t, o] of [[-28, 8.3, P, {}], [-13.6, 8.3, P, { basket: true }], [6, 8.3, P, { basket: true }], [18.3, 8.3, P, {}], [30.6, 8.3, P, { off: true }], [-5.6, -13, E, {}], [-5.6, -28, E, { off: true }], [1.7, 26, -E, {}], [-5.6, 15.6, E, { off: true }], [1.7, -6.4, -E, {}]]) put("lamp", x, z, t, o);
+    for (const [x, z, t, o] of [[-28, 8.3, P, {}], [-13.6, 8.3, P, { basket: true }], [6, 8.3, P, { basket: true }], [18.3, 8.3, P, {}], [30.6, 8.3, P, { off: true }], [-5.6, -13, E, {}], [1.7, -31, -E, { off: true }], [1.7, 26, -E, {}], [-5.6, 15.6, E, { off: true }], [1.7, -6.4, -E, {}]]) put("lamp", x, z, t, o);
     for (const [x, z, t, on] of [[-5.7, 8.2, 0, 1], [1.7, 8.2, E, 1], [1.7, -0.2, P, 1], [-5.7, -0.2, -E, 1]]) put("traffic", x, z, t, { on });
     for (const [x, tone] of [[-20.6, "gold"], [-9.6, "red"], [20, "gold"], [26.6, "red"]]) { put("treepit", x, 9.2); W.tree(x, 9.2, { tone, k: 1.05, h: 2.4 }); }
     for (const [x, z] of [[2.2, -10], [2.2, -28.6], [-6.2, 22.6]]) { put("treepit", x, z); W.tree(x, z, { tone: "olive", k: 1, h: 2.3 }); }
@@ -559,10 +558,10 @@ export const town = {
     // ---------- who is left, and what grows between the houses ----------
     const C = "citizen", R = "sprinter", O = "cop", B = "brute";
     for (const [x, z, list, r] of [
-      [-2.4, 19.6, [C, C], 2], [-1, 9.6, [C, C, C], 2.4], [-2, 3.8, [C, C, R, C, C], 3.4], [-1.6, -5.4, [C, C, C], 2.4], [-2, -15, [C, R, C], 2.6], [-2, -26, [C, C, C], 2.4], [-1.6, -32, [C, C], 2],
-      [-11, 4.4, [C, C, C], 2.6], [-19.6, 4, [C, C, R], 2.6], [-28.4, 3.4, [O, O, C], 2], [10, 1.6, [C, C, C], 2.6], [18, 4.6, [C, C, R, C], 3], [25, 4.6, [B, C, C], 2.2],
-      [-16.6, 24.6, [C, C, R, C], 3.4], [-28.6, 22.4, [C, C], 2.2], [-9, 12.6, [C, C], 2], [12.4, 15, [C, C, C, C], 3.4], [7, 24, [C, C], 2], [17.6, 27.6, [C, R], 2], [28.6, 26.4, [C, C], 2],
-      [-28.6, -26.6, [C, C, C], 2.6], [-15.6, -18.4, [C, C, B, C], 3], [-8.6, -13, [C, C], 2], [11.6, -19.6, [O, O, C, O], 3.4], [12, -30, [C, C, R, C], 3.4], [27.4, -17.6, [C, B, C], 2.4], [20.8, -8.6, [C, C], 2], [20.6, -1.6, [C, C], 2],
+      [-2.4, 19.6, [C, C], 2], [-1, 9.6, [C, C], 2.2], [-2, 3.8, [C, C, R, C], 3.2], [-1.6, -5.4, [C, C], 2.2], [-2, -15, [C, R], 2.2], [-2, -27, [C, C], 2.2],
+      [-11, 4.4, [C, C], 2.4], [-19.6, 4, [C, R], 2.4], [-28.4, 3.4, [O, C], 2], [10, 1.6, [C, C], 2.4], [18, 4.6, [C, C, R], 2.8], [25, 4.6, [B, C], 2],
+      [-16.6, 24.6, [C, C, R], 3.2], [-28.6, 22.4, [C, C], 2.2], [-9, 12.6, [C], 0], [12.4, 15, [C, C, C], 3.2], [7, 24, [C], 0], [17.6, 27.6, [C, C], 2], [28.6, 26.4, [C, C], 2],
+      [-28.6, -26.6, [C, C], 2.4], [-15.6, -18.4, [C, B, C], 2.8], [-8.6, -13, [C], 0], [11.6, -19.6, [O, O, C], 3.2], [12, -30, [C, C, R], 3.2], [27.4, -17.6, [C, B], 2.2], [20.8, -8.6, [C, C], 2],
     ]) W.pack(x, z, list, r);
     for (const [t, x, z] of [["birch", -30.6, -12.6], ["birch", 32.4, -30.6], ["birch", 19.8, 31.6], ["oak", 20.6, 28.4], ["oak", -32.6, 28.6], ["oak", 4.8, 31.2], ["tree", 32.6, 9.6], ["tree", -24.6, 30.6], ["bush", 4.6, 16.4], ["bush", -32, -15.6], ["bush", 30.4, 11.4], ["stick", 6.4, 21.4], ["stick", -30.4, -20.6], ["stick", -12, 31.6], ["stick", 24.6, -31.8], ["pebble", 21, -12], ["pebble", -23.4, -15], ["pebble", 5, -34], ["pebble", 26.6, 31]]) W.node(t, x, z);
     for (const [x, z, t, hex] of [[10, 9.4, 0.4, 0x8a4a34], [-24.2, 6.2, 1.2, 0x4a5a6a], [-4.6, 25, -0.6, 0x6a5a3a], [1.2, 5.2, 2, 0x7a3a4a], [-27.6, 5.9, 0.2, 0x5a6a4a], [30.4, 31, 0.8, 0x3f5a6a]]) W.put("suitcase", x, z, t, { hex });

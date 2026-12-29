@@ -3,18 +3,15 @@ import * as T from "three";
 import { LOOT, NODES, FOLK, FORT, BUILDS, isTree } from "./data.js";
 import { put } from "./inventory.js";
 import { ways, push, pop } from "./ways.js";
+import * as places from "./places.js";
 import { M, soil, crackTex, tileTex, tree, scenery, human, FACES, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
 
 export const SETTLE = 240;
 export const EDGE = 21.5;
 export const SIZE = 24;
-// The big places come in a file of their own, with their pictures, when somebody first goes there.
-let places = null;
-export async function prepare(zone, sharp) {
-  if (zone < 4) return;
-  places ??= await import("./places.js");
-  await places.prepare(sharp);
-}
+// The pictures of the big places come when somebody first goes there. Their code comes with the game: a
+// page that was open before a release would not find it any more.
+export const prepare = async (zone, sharp) => { if (zone > 3) await places.prepare(sharp); };
 // Light and colour of every place.
 export const MOODS = [
   { sun: 0xffb27a, power: 4.1, dir: [-12, 10.5, 6], sky: 0xb9c4e6, earth: 0x6d7566, fill: 2.5, fog: 0x1b2622, near: 21, far: 40, grass: 0x9db894, stone: 0xa79fae, crack: 0.5 },
@@ -367,7 +364,7 @@ export function createWorld(scene, s) {
     return way;
   }
   // In the big places every storey has its own ways, and stairs join them.
-  const routes = {}, route = (l) => (routes[l] ??= ways(half, (x, z, r, who) => blocked(x, z, r, who, l))), centre = (o) => (place ? route(o.l || 0).spot(o) : { x: pos(cell(o.x)), z: pos(cell(o.z)) });
+  const routes = {}, route = (l) => (routes[l] ??= ways(half, (x, z, r, who) => blocked(x, z, r, who, l), (a, b) => place.parted(a, b, l))), centre = (o) => (place ? route(o.l || 0).spot(o) : { x: pos(cell(o.x)), z: pos(cell(o.z)) });
   place?.onchange((x, z, l) => routes[l]?.forget({ x, z }));
   // The end of a flight of stairs that belongs to a storey, and the other one.
   const ends = (f, l) => { const low = { x: f.x0 - f.dx * 0.35, z: f.z0 - f.dz * 0.35, l: f.a }, top = { x: f.x1 + f.dx * 0.35, z: f.z1 + f.dz * 0.35, l: f.b }; return l === f.a ? [low, top] : [top, low]; };
@@ -380,7 +377,7 @@ export function createWorld(scene, s) {
   // Where the crowd has to go: one map for the storey of the hero and those the stairs lead to. The
   // caller gives it a little time in every frame until it is done.
   let turn = 0;
-  function chase(hero, limit = 26) {
+  function chase(hero, limit = 36) {
     const maps = {}, home = hero.l || 0;
     turn ^= 1;
     function* work() {
@@ -435,7 +432,8 @@ export function createWorld(scene, s) {
     // How high somebody stands.
     floor(x, z, l = 0) { return place ? place.floor(x, z, l) : this.inHouse(x, z) ? 0.07 : 0; },
     // What the feet hear: 0 soil, 1 a floor, 2 stone or asphalt.
-    hard(x, z, l = 0) { return this.inHouse(x, z, l) ? 1 : place?.hard(x, z, l) ? 2 : 0; },
+    // How a step sounds: 0 soft, 1 wood, 2 stone.
+    hard(x, z, l = 0) { return place ? place.hard(x, z, l) : this.inHouse(x, z, l) ? 1 : 0; },
     inHouse: (x, z, l = 0) => place ? place.inHouse(x, z, l) : !zone && ((x > 3 && x < 11 && z > -12 && z < -4) || (x > 11 && x < 17 && z > -8 && z < -2)),
   };
 }

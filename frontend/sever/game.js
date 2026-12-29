@@ -311,14 +311,39 @@ function unstick(o) {
   }
 }
 const sharp = () => Math.max(innerWidth, innerHeight) * devicePixelRatio > 1500;
+let away = false, renewed = false;
+// The files of a place may be gone after a release, and some phones never ask again for a file that
+// failed once. If the site answers, a new page helps.
+async function renew(i) {
+  if (renewed) return false;
+  try {
+    if (!(await fetch(location.href, { cache: "no-store" })).ok) return false;
+    save();
+    sessionStorage.setItem("sever.go", i);
+  } catch { return false; }
+  location.reload();
+  return true;
+}
 function travel(i) {
   if (s.wave) return say("Сначала отбейте атаку");
-  $("fade").className = "on";
-  paused = true;
+  if (away) return;
+  const veil = $("fade"), text = (t) => (veil.firstElementChild.textContent = t);
+  away = paused = true;
+  text("В пути: " + ZONES[i].name);
+  veil.className = "on";
   play("open");
-  const get = prepare(i, sharp());
+  const patience = setTimeout(() => text("Связь медленная, ещё немного"), 9000);
+  const get = Promise.race([prepare(i, sharp()), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 60000))]);
   setTimeout(async () => {
-    try { await get; } catch { $("fade").className = ""; paused = false; return fail("Нет связи. Попробуйте ещё раз"); }
+    try { await get; } catch {
+      clearTimeout(patience);
+      if (await renew(i)) return;
+      veil.className = "";
+      away = paused = false;
+      return fail("Нет связи. Попробуйте ещё раз");
+    }
+    clearTimeout(patience);
+    away = false;
     s.zone = i;
     s.l = 0;
     s.open = {};
@@ -1157,7 +1182,7 @@ const panel = createPanel({
   graded() { event("up"); },
   saved: () => storage,
   pause() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; job = way = null; if (placing) endPlacing(); },
-  resume() { paused = false; hudAt = 0; if (!s.look) panel.open("look"); },
+  resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
   reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
   async fullscreen() {
@@ -1228,6 +1253,7 @@ $("auto").innerHTML = glyph("auto") + "<small>Авто</small>";
 window.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
   const k = e.code;
+  if (away) return;
   wake();
   if (["Space", "ArrowUp", "ArrowDown"].includes(k)) e.preventDefault();
   if (k === "Escape") return placing ? endPlacing() : panel.mode ? panel.close() : undefined;
@@ -1256,10 +1282,21 @@ function ground(e) {
   ray.setFromCamera({ x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 }, cam);
   return ray.ray.intersectPlane(plane, point);
 }
+// In the big places the finger stops at the first wall or piece of furniture under it.
+function aimed() {
+  const { origin: o, direction: d } = ray.ray;
+  let last = null;
+  for (let y = 2.5; y > 0; y -= 0.05) {
+    const t = (floorY + y - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t, thing = world.place.thing(x, z, s.l || 0);
+    if (thing && y < thing.high) return last || { x, z };
+    last = { x, z };
+  }
+  return last;
+}
 R.domElement.addEventListener("pointermove", (e) => { if (placing && (e.pointerType === "mouse" || e.buttons) && ground(e)) aimPlacing(point.x, point.z); });
 R.domElement.addEventListener("pointerdown", (e) => {
   if (paused || !ground(e)) return;
-  const x = point.x, z = point.z;
+  const { x, z } = world.place && !placing ? aimed() : point;
   if (placing) { aimPlacing(x, z); if (e.pointerType === "mouse") confirmPlace(); return; }
   setAuto(false);
   const at = { x, z, l: s.l || 0 }, near = (list, r) => list.reduce((b, o) => { const d = dist(o, at) - (o.r || 0) * 0.6 - (o.hw || 0) * 0.7; return d < (b ? b.d : r) ? { o, d } : b; }, null)?.o;
@@ -1268,13 +1305,15 @@ R.domElement.addEventListener("pointerdown", (e) => {
   job = null;
   walkTo(o || at, o);
 });
+// A little slimmer where rooms are full, or corners would catch him.
+const girth = () => (world.place ? 0.25 : 0.27);
 // Snagged on a corner: step back to the middle of the free cell and look for the way again.
 function unjam() {
   const { o, to, tries = 0 } = way, c = world.centre(s);
   if (tries > 3) { if (o && !o.spec) o.skip = clock + 25; way = null; return; }
   walkTo(to, o);
   way.tries = tries + 1;
-  if (!world.blocked(c.x, c.z, 0.27, "hero", s.l || 0)) way.list.unshift(c);
+  if (!world.blocked(c.x, c.z, girth(), "hero", s.l || 0)) way.list.unshift(c);
 }
 function walkTo(p, o = null) { way = { list: world.path(s, p), o, to: { x: p.x, z: p.z, l: p.l || 0 }, age: 0 }; }
 
@@ -1341,7 +1380,7 @@ function moveHero(dt) {
     const turn = Math.atan2(dx, dz) - facing;
     if (swing <= 0) facing += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 13);
     const px = s.x, pz = s.z;
-    slide(s, dx * speed * dt, dz * speed * dt, 0.27, "hero");
+    slide(s, dx * speed * dt, dz * speed * dt, girth(), "hero");
     if (world.place?.step(s)) { tideAt = 0; hunt = null; }
     if (way && Math.hypot(s.x - px, s.z - pz) < speed * dt * 0.15) { way.stuck = (way.stuck || 0) + dt; if (way.stuck > 0.3) unjam();  }
     phase += dt * speed * 2.35;
@@ -1430,8 +1469,9 @@ function moveFoe(f, dt) {
       if (!spec.timid) { play(isBoss(f) ? "roar" : spec.animal ? "wolf" : "attack", 1); float(f, "!", "spot"); }
     }
   } else if (!s.wave) {
-    // They follow by ear as long as there is a short way.
-    f.calm = d > spec.sight * 1.9 && !(place && !spec.timid && tide?.[f.l || 0]?.cost(f) < 24) ? (f.calm || 0) + dt : 0;
+    // They follow by ear as long as there is a short way, and give up where there is none.
+    const lost = place ? (d > 1.6 && !f.clear && !f.next) || (d > spec.sight * 1.9 && !(!spec.timid && tide?.[f.l || 0]?.cost(f) < 24)) : d > spec.sight * 1.9;
+    f.calm = lost ? (f.calm || 0) + dt : 0;
     if (f.calm > (spec.timid ? 1.2 : 3)) { f.alert = false; f.home = { x: f.x, z: f.z }; f.calm = 0; }
   }
   if (Math.random() < dt * (place ? 0.03 : 0.07) && !spec.timid) play(spec.animal ? "wolf" : "groan", Math.max(0, 1 - d / 15) * 0.8);
@@ -1823,7 +1863,9 @@ function animate(dt) {
   shadow.position.set(s.x, 0.05 + floorY, s.z);
   const near = !placing && !job && nearest();
   ring.visible = !!near && !near.empty;
-  if (ring.visible) { ring.position.set(near.x, 0.09 + (big ? foot(near) : 0), near.z); ring.scale.setScalar(Math.max(0.55, (near.hw ? Math.max(near.hw, near.hd) : near.r * (near.size || 1)) + 0.25) + Math.sin(clock * 4) * 0.03); }
+  // Wide shelves are marked where the hero would reach in.
+  if (ring.visible && (near.find || near.door)) { ring.position.set(Math.max(near.x - near.hw, Math.min(near.x + near.hw, s.x)), 0.09 + foot(near), Math.max(near.z - near.hd, Math.min(near.z + near.hd, s.z))); ring.scale.setScalar(0.5 + Math.sin(clock * 4) * 0.03); }
+  else if (ring.visible) { ring.position.set(near.x, 0.09 + (big ? foot(near) : 0), near.z); ring.scale.setScalar(Math.max(0.55, (near.hw ? Math.max(near.hw, near.hd) : near.r * (near.size || 1)) + 0.25) + Math.sin(clock * 4) * 0.03); }
   const f = closestFoe(6.5);
   foeRing.visible = !!f && (f.alert || dist(f) < 4);
   if (foeRing.visible) { foeRing.position.set(f.x, 0.1 + (big ? foot(f) : 0), f.z); foeRing.rotation.z = clock * 1.4; foeRing.scale.setScalar(0.62 * f.spec.size); }
@@ -1958,6 +2000,7 @@ export const ready = textures.then(async () => {
   if (!s.look) panel.open("look");
   else if (current(s)?.say) speak(current(s).say);
   document.body.classList.add("ready");
+  try { const go = sessionStorage.getItem("sever.go"); sessionStorage.removeItem("sever.go"); if (go !== null) { renewed = true; travel(+go); } } catch { /* A private window without storage. */ }
   last = performance.now();
   requestAnimationFrame(loop);
 });

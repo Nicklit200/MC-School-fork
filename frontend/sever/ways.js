@@ -30,8 +30,9 @@ export function pop(heap) {
   return top;
 }
 
-// `blocked(x, z, r, who)` says whether a body of radius r touches something. The field reaches from -half to half.
-export function ways(half, blocked) {
+// `blocked(x, z, r, who)` says whether a body of radius r touches something, `parted(a, b)` whether a wall
+// stands between two points. The field reaches from -half to half.
+export function ways(half, blocked, parted) {
   const N = half * 4, cell = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + half) * 2))), mid = (i) => i / 2 - half + 0.25;
   let maps = {};
   // Cells are looked at only when a way comes near them. Rooms: 0 closed, 1 tight, 2 wide, 3 not looked at yet.
@@ -66,10 +67,15 @@ export function ways(half, blocked) {
   function nearest(p, { X, Z, look }) {
     const ex = cell(p.x), ez = cell(p.z);
     let best = ez * N + ex, bd = 1e9;
-    if (look(best)) return best;
-    for (let j = Math.max(0, ez - 5); j <= Math.min(N - 1, ez + 5); j++) for (let i = Math.max(0, ex - 5); i <= Math.min(N - 1, ex + 5); i++) {
-      const n = j * N + i, d = look(n) ? Math.hypot(X[n] - p.x, Z[n] - p.z) : 1e9;
-      if (d < bd) { bd = d; best = n; }
+    const here = (n) => !parted?.(p, { x: X[n], z: Z[n] });
+    if (look(best) && here(best)) return best;
+    // First without crossing a wall, then anywhere.
+    for (const strict of parted ? [true, false] : [false]) {
+      for (let j = Math.max(0, ez - 5); j <= Math.min(N - 1, ez + 5); j++) for (let i = Math.max(0, ex - 5); i <= Math.min(N - 1, ex + 5); i++) {
+        const n = j * N + i, d = look(n) ? Math.hypot(X[n] - p.x, Z[n] - p.z) : 1e9;
+        if (d < bd && (!strict || here(n))) { bd = d; best = n; }
+      }
+      if (bd < 1e9) break;
     }
     return best;
   }
@@ -100,6 +106,15 @@ export function ways(half, blocked) {
         g[n] = cost;
         back[n] = top;
         push(heap, [cost + h(n), n]);
+      }
+    }
+    // The goal stands behind furniture: as close as possible, but on the same side of the walls.
+    if (best !== end && parted) {
+      const ex = cell(to.x), ez = cell(to.z);
+      let bd = 1e9;
+      for (let j = Math.max(0, ez - 8); j <= Math.min(N - 1, ez + 8); j++) for (let i = Math.max(0, ex - 8); i <= Math.min(N - 1, ex + 8); i++) {
+        const n = j * N + i, d = g[n] < 1e8 ? Math.hypot(X[n] - to.x, Z[n] - to.z) : 1e9;
+        if (d < bd && !parted(to, { x: X[n], z: Z[n] })) { bd = d; best = n; }
       }
     }
     const list = [];

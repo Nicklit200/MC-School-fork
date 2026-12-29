@@ -76,7 +76,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state })
         draw(batch, o, W);
       });
       batch.bare = false;
-      if (w && o.solid !== 0) W.solids.push({ x, z, hw, hd, turn, tall: h > 1.3 });
+      if (w && o.solid !== 0) W.solids.push({ x, z, hw, hd, turn, h, tall: h > 1.3 });
       if (find) stock(W, find, name, x, z, turn, o, R, [hw * 2, hd * 2], lift, 0);
     },
     // Who waits here, and what grows here.
@@ -91,7 +91,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state })
     // A thin post inside the current frame.
     post(x, z, r = 0.07) { const [X, Z] = W.world(x, z); W.solids.push({ x: X, z: Z, hw: r, hd: r, turn: 0 }); },
     world: (x, z) => [batch.X + batch.R[0] * x + batch.R[2] * z, batch.Z + batch.R[6] * x + batch.R[8] * z],
-    floor(x0, z0, x1, z1, y) { W.floors.push({ box: [x0, z0, x1, z1], y: y + batch.base }); },
+    floor(x0, z0, x1, z1, y, wood = true) { W.floors.push({ box: [x0, z0, x1, z1], y: y + batch.base, wood }); },
     // The nearest lamps share a few real lights, so a place may have as many as it likes.
     lamp(x, y, z, hex, power = 18, far = 9, flicker = 0) { lamps.push({ x, y: y + batch.base, z, hex: new T.Color(hex), power, far, flicker, l: W.l, tower: W.level?.tower, R: W.roomAt(x, z) }); },
     // A roof on posts: it vanishes when somebody stands below or behind it.
@@ -213,7 +213,12 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state })
     chart: (l = 0) => (charts[l] ??= chart(W, paint, l)),
     hits: free.hits,
     inHouse: (x, z, l = 0) => !!W.roomAt(x, z, l),
-    hard: (x, z, l = 0) => l || floorAt(x, z, l) > 0 || paint.at(x, z, 0) > 110 || paint.at(x, z, 1) > 110,
+    hard(x, z, l = 0) {
+      if (W.stairs.some((f) => (l === f.a || l === f.b) && f.look === "grain" && f.along(x, z) !== null)) return 1;
+      const f = W.floors.findLast((q) => q.l === l && x > q.box[0] && x < q.box[2] && z > q.box[1] && z < q.box[3]);
+      return f ? (f.wood ? 1 : 2) : l || (plan.hard || [0, 1]).some((ch) => paint.at(x, z, ch) > 110) ? 2 : 0;
+    },
+    thing: free.thing, parted: free.parted,
     stairAt: (x, z, l = 0) => W.stairs.find((f) => (l === f.a || l === f.b) && f.along(x, z) !== null) || null,
     // Whoever is half way up the stairs belongs to the next storey.
     step(o) {
@@ -283,7 +288,14 @@ function grid(W) {
   const hits = (x, z, r, who, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && !(o.door && (o.door.free || (who === "hero" && !o.door.lock))) && inside(o, x, z, r)) return o; return null; };
   // What stands between two points and blocks the view.
   hits.near = (x, z, shot, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && (o.door ? !o.door.free && !(shot && o.door.see) : o.wall ? !(shot && o.see) : o.tall) && inside(o, x, z, 0)) return o; return null; };
-  return Object.assign(hits, { hits, near: hits.near });
+  // What a finger points at, with its present height, and whether two points lie on different sides of a wall.
+  const thing = (x, z, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && !(o.door && o.door.free) && inside(o, x, z, 0)) return { x: o.x, z: o.z, high: o.wall ? o.wall.line.now - o.wall.house.y : o.door ? 2.1 : o.h ?? (o.tall ? 1.8 : 0.9) }; return null; };
+  function parted(a, b, l = 0) {
+    const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / 0.1);
+    for (let i = 0; i <= n; i++) { const x = a.x + ((b.x - a.x) * i) / (n || 1), z = a.z + ((b.z - a.z) * i) / (n || 1); for (const o of cells.get(key(x, z)) || []) if (o.l === l && (o.wall || (o.door && !o.door.free && o.door.lock)) && inside(o, x, z, 0)) return true; }
+    return false;
+  }
+  return Object.assign(hits, { hits, near: hits.near, thing, parted });
 }
 
 // Paint for the ground: red, green and blue are three surfaces on top of the soil.

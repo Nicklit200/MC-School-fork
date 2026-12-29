@@ -123,7 +123,7 @@ function storey(W, o, l, y, H) {
   const holes = o.flights.filter((f) => f.b === l).map(({ box: q }) => [q[0] - X, q[1] - Z, q[2] - X, q[3] - Z]);
   b.at(X, Z);
   for (const r of rooms) {
-    const [m, hex] = r.floor || ["floor", 0xffffff];
+    const [m, hex] = r.floor || ["floor", 0xffffff], WOODEN = ["floor", "herring", "plank", "wood", "grain"];
     for (const [a, c, d, e] of carve(r.r, holes)) {
       const w = (d - a) / 2, k = (e - c) / 2;
       b.X = X + (a + d) / 2; b.Z = Z + (c + e) / 2;
@@ -136,7 +136,7 @@ function storey(W, o, l, y, H) {
       const q = [(a + d) / 2 + x - (z ? len : 0.5), (c + e) / 2 + z - (z ? 0.5 : len), (a + d) / 2 + x + (z ? len : 0.5), (c + e) / 2 + z + (z ? 0.5 : len)];
       if (!holes.some((g) => g[0] < q[2] && g[2] > q[0] && g[1] < q[3] && g[3] > q[1])) b.mark("edge", 0x000000, x - Math.sign(x) * 0.32, z - Math.sign(z) * 0.32, len * 2, 0.5, turn, 0.5, FLOOR + 0.012);
     }
-    W.floors.push({ box: [X + a, Z + c, X + d, Z + e], y: y + FLOOR, inside: true });
+    W.floors.push({ box: [X + a, Z + c, X + d, Z + e], y: y + FLOOR, inside: true, wood: WOODEN.includes(m) });
   }
 
   for (const r of list) {
@@ -169,7 +169,7 @@ function storey(W, o, l, y, H) {
         else if (o.plinth !== 0 && !l) b.box(base[0], base[1], 0, 0, n * (th + 0.03), c - a + 0.1, o.plinth ?? 0.3, 0.07);
       }
     };
-    const solid = (a, c, see) => { if (c - a > 0.02) W.walls.push({ see, l, house: h, ...(flat ? { x: X + (a + c) / 2, z: Z + r.line, hw: (c - a) / 2, hd: th } : { x: X + r.line, z: Z + (a + c) / 2, hw: th, hd: (c - a) / 2 }) }); };
+    const solid = (a, c, see) => { if (c - a > 0.02) W.walls.push({ see, l, house: h, line: parts.get(r.dir + r.chain), ...(flat ? { x: X + (a + c) / 2, z: Z + r.line, hw: (c - a) / 2, hd: th } : { x: X + r.line, z: Z + (a + c) / 2, hw: th, hd: (c - a) / 2 }) }); };
     let at = r.from, low = r.from;
     for (const [type, c, w, q = {}] of holesOf(r)) {
       const kind = OPEN[type], a = c - w / 2, e = c + w / 2, sill = q.sill ?? kind.sill, top = Math.min(H - 0.04, q.top ?? kind.top);
@@ -338,21 +338,21 @@ function hang(W, o, leaves, more = {}) {
 // for the saw.
 export function bolt(W, d) {
   const b = new Batch(), w = d.w + 0.24, before = d.a?.tier || 0, after = d.b?.tier || 0, old = [W.l, W.level];
-  b.at(0, 0).on({ part: d.part, hung: 1 }, () => {
-    for (const s of [-1, 1]) {
-      if (s < 0 ? before > after : after > before) continue;
-      const z = s * 0.2;
+  b.at(0, 0);
+  for (const s of [-1, 1]) {
+    if (s < 0 ? before > after : after > before) continue;
+    const z = s * 0.2;
+    // In a dark room they are dark as well.
+    b.on({ part: d.part, hung: 1, room: (s < 0 ? d.a : d.b)?.id || 0 }, () => {
       if (d.lock === "saw") {
         for (const x of [-w / 2 + 0.05, w / 2 - 0.05]) b.box("*metal", 0x3a4246, x, 0.05, z, 0.1, 2.15, 0.07);
         for (const y of [0.25, 1.05, 1.9]) b.box("*metal", 0x4a5256, 0, y, z, w - 0.1, 0.09, 0.06);
         const n = Math.round(w / 0.17);
         for (let i = 1; i < n; i++) b.rod("*metal", 0x7a868a, -w / 2 + (w * i) / n, 0.08, z, -w / 2 + (w * i) / n, 2.16, z, 0.022, 6);
         b.box("*plain", 0xb8382c, 0, 0.98, z + s * 0.06, 0.24, 0.26, 0.09).ring("*metal", 0xc8ced0, 0, 1.27, z + s * 0.06, 0.08, 0.022, P2, 0, 0, 12, 5).box("plain", 0x14181a, 0, 1.06, z + s * 0.108, 0.04, 0.09, 0.005);
-      } else {
-        for (const [y, r, k] of [[0.42, 0.1, 0], [1.02, -0.14, 1], [1.55, 0.07, 2]]) { b.box("wood", [0xe6cfae, 0xd0b088, 0xdcc09a][k], (rand() - 0.5) * 0.06, y, z, w + 0.1, 0.2, 0.05, 0, 0, r); for (const x of [-w / 2 + 0.06, w / 2 - 0.06]) for (const t of [0.05, 0.14]) b.cyl("*metal", 0x4a4e50, x, y + t + x * Math.sin(r), z + s * 0.028, 0.017, 0.012, 6, 0.017, P2); }
-      }
-    }
-  });
+      } else for (const [y, r, k] of [[0.42, 0.1, 0], [1.02, -0.14, 1], [1.55, 0.07, 2]]) { b.box("wood", [0xe6cfae, 0xd0b088, 0xdcc09a][k], (rand() - 0.5) * 0.06, y, z, w + 0.1, 0.2, 0.05, 0, 0, r); for (const x of [-w / 2 + 0.06, w / 2 - 0.06]) for (const t of [0.05, 0.14]) b.cyl("*metal", 0x4a4e50, x, y + t + x * Math.sin(r), z + s * 0.028, 0.017, 0.012, 6, 0.017, P2); }
+    });
+  }
   [W.l, W.level] = [d.l, d.h];
   d.guard = W.own(b.mesh(), d.x, d.y, d.z, d.turn);
   [W.l, W.level] = old;
@@ -383,6 +383,10 @@ function gateIn(b, o) {
   const { w, top, out, W, wx, wz, turn, id } = o;
   frame(b, o, 0, top);
   b.box("concrete", 0xb8b2a8, 0, 0, 0, w, FLOOR + 0.012, o.th * 2 + 0.1);
+  if (o.sign) {
+    const h = o.signH ?? o.signW / shape(o.sign), y = o.signY ?? top + 0.12;
+    b.on({ hung: 1 }, () => b.box("metal", 0x3a3e40, 0, y, out * (o.th + 0.06), o.signW + 0.2, h + 0.1, 0.08).sign(o.sign, 0, y + 0.05, out * (o.th + 0.11), o.signW, h, out > 0 ? 0 : Math.PI));
+  }
   if (o.lock) {
     // Shut: two leaves that swing out, or a shutter that slides up.
     const c = Math.cos(turn), n = Math.sin(turn), leaves = [];
@@ -546,7 +550,7 @@ function roof(b, o) {
 function porch(W, b, h, o, top) {
   const [x0, z0, x1, z1] = o.r, { X, Z, trim } = o, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, high = o.high ?? 2.35, south = o.side !== "east", y = o.y ?? FLOOR;
   b.at(X + cx, Z + cz);
-  if (o.deck !== null) { const [m, hex] = o.deck || ["wood", 0xc8b49c]; b.box(m, hex, 0, 0, 0, w, y, d); W.floors.push({ box: [X + x0, Z + z0, X + x1, Z + z1], y }); b.shade(w, d, 0.45); }
+  if (o.deck !== null) { const [m, hex] = o.deck || ["wood", 0xc8b49c]; b.box(m, hex, 0, 0, 0, w, y, d); W.floors.push({ box: [X + x0, Z + z0, X + x1, Z + z1], y, wood: m === "wood" || m === "plank" }); b.shade(w, d, 0.45); }
   const n = Math.max(1, Math.round((south ? w : d) / (o.step || 2.4)));
   for (let i = 0; i <= n; i++) {
     const [x, z] = south ? [-w / 2 + 0.1 + ((w - 0.2) * i) / n, d / 2 - 0.1] : [w / 2 - 0.1, -d / 2 + 0.1 + ((d - 0.2) * i) / n];

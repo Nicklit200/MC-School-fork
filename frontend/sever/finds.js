@@ -78,7 +78,7 @@ function pile(b, o, [x, y, z, w, h, d, turn = 0], loose) {
   b.frame(turn ? 0 : x, turn ? 0 : y, turn ? 0 : z, 0, turn, 0, () => {
     const at = turn ? [x, y, z] : [0, 0, 0];
     // Few pieces stand on their own, many fill the shelf.
-    if (strip && q > 0.55) return void goods(b, strip, at[0], at[1], at[2], w * q, Math.min(h, 0.29), d);
+    if (strip && (q > 0.55 || d < 0.1)) return void goods(b, strip, at[0], at[1], at[2], w * q, Math.min(h, 0.29), d);
     const m = max === 1 ? 1 : Math.max(1, Math.min(5, Math.round(q * 5))), draw = LOOSE[o.k] || cardboard, k = Math.min(1.25, Math.max(0.7, h / 0.3)), n = loose || max === 1 ? 1 : Math.max(1, Math.floor(w / 0.38));
     for (let i = 0; i < n; i++) b.frame(at[0] - w / 2 + (w * (i + 0.5)) / n, at[1], at[2] - d / 2, 0, wob(0.2), 0, () => draw(b, m), k);
   });
@@ -102,10 +102,10 @@ const KINDS = {
   gondola: { name: "Полка магазина", pool: "shop", open: true, cells: (o) => [0, P].flatMap((t) => rows(4, (i) => cols((o.w || 2) - 0.1, 0.13 + i * 0.36, 0.4 - i * 0.05, 0.27, 0.28 - i * 0.03, t))) },
   wallshelf: { name: "Полка магазина", pool: "shop", open: true, cells: (o) => rows(5, (i) => cols((o.w || 2) - 0.12, 0.15 + i * 0.38, 0.17, 0.28, 0.3)) },
   rack: { name: "Стеллаж", pool: "store", open: true, cells: (o) => rows(4, (i) => cols((o.w || 1.7) - 0.14, 0.21 + i * 0.56, 0.2, 0.36, 0.4)) },
-  cooler: { name: "Холодильник с напитками", pool: "drinks", open: true, cells: (o) => rows(4, (i) => cols((o.w || 1.6) - 0.2, 0.28 + i * 0.35, 0.29, 0.28, 0.08)) },
+  cooler: { name: "Холодильник с напитками", pool: "drinks", open: true, cells: (o) => rows(4, (i) => cols((o.w || 1.6) - 0.2, 0.268 + i * 0.35, 0.18, 0.27, 0.34)) },
   freezer: { name: "Морозильник", pool: "frozen", open: true, loose: true, cells: () => rows(2, (j) => cols(1.4, 0.85, 0.3 - j * 0.3, 0.12, 0.28, 0, 0.28)) },
   linen: { name: "Полка с бельём", pool: "linen", open: true, cells: () => rows(3, (i) => cols(1.5, 0.15 + i * 0.52, 0.18, 0.3, 0.36, 0, 0.38)) },
-  medcab: { name: "Аптечный шкаф", pool: "medicine", open: true, cells: () => rows(3, (i) => cols(0.8, 0.76 + i * 0.32, 0.2, 0.27, 0.06, 0, 0.4)) },
+  medcab: { name: "Аптечный шкаф", pool: "medicine", open: true, cells: () => rows(3, (i) => cols(0.8, 0.75 + i * 0.32, 0.12, 0.27, 0.26, 0, 0.4)) },
   pharmacy: { name: "Прилавок аптеки", pool: "medicine", open: true, loose: true, cells: (o) => cols((o.w || 2.6) * 0.62, 0.915, 0.12, 0.2, 0.26, 0, 0.4).map((c) => [c[0] - (o.w || 2.6) * 0.16, ...c.slice(1)]) },
   shelf: { name: "Полка", pool: "kitchen", open: true, cells: (o) => cols((o.w || 1) - 0.08, (o.y || 1.45) + 0.035, 0.22, 0.26, 0.2, 0, 0.45) },
   aid: { prize: true, name: "Гуманитарная помощь", pool: "aid", open: true, cells: () => rows(2, (i) => cols(1.05, 0.13 + i * 0.34, 0.5 - i * 0.02, 0.3, 0.44, 0, 0.5)).concat(rows(2, (i) => cols(1.05, 0.13 + i * 0.34, -0.02, 0.3, 0.44, 0, 0.5))) },
