@@ -1,6 +1,6 @@
 // Things that fill the big places. Every one is drawn around the origin with its front to the south.
 import * as T from "three";
-import { rand } from "./models.js";
+import { rand } from "./dice.js";
 
 const P = Math.PI, sheet = new T.PlaneGeometry(1, 1), pick = (a) => a[Math.floor(rand() * a.length)], wob = (v) => (rand() - 0.5) * v;
 const legs = (b, m, hex, w, d, h, t = 0.06) => { for (const x of [-1, 1]) for (const z of [-1, 1]) b.box(m, hex, x * (w / 2 - t / 2), 0, z * (d / 2 - t / 2), t, h, t); return b; };
@@ -120,11 +120,12 @@ export const PROPS = {
     for (const s of [-1, 1]) b.rod("*metal", 0xb8bcbe, -0.06, 1.08, -0.05, -0.06 + s * 0.28, 1.42, -0.12, 0.008, 4);
     b.box("*plain", 0x2a2c2e, 0.42, 0.51, 0, 0.2, 0.06, 0.24);
   }],
+  // n, step, d: how many boards, how far apart and how deep. open: without a back, as he builds it at home.
   bookshelf: [1.3, 0.38, 2.1, (b, o) => {
-    const c = o.hex ?? 0x7a5236, w = o.w || 1.25;
-    b.box("grain", c, 0, 0, -0.16, w, 2.05, 0.03); for (const s of [-1, 1]) b.box("grain", c, s * (w / 2 - 0.02), 0, 0, 0.045, 2.05, 0.34);
-    for (let i = 0; i < 6; i++) b.box("grain", c, 0, i * 0.4 + (i ? 0 : 0.03), 0, w - 0.05, 0.035, 0.34);
-    for (let i = 0; i < 5; i++) { const y = i * 0.4 + 0.045 + (i ? 0 : 0.02), k = (o.goods || ["books", "books", "folders", "books", "books"])[i]; if (!k) continue; const q = i % 2 ? w * 0.62 : w - 0.12; goods(b, k, i % 2 ? -(w - q) / 2 + 0.06 : 0, y, 0.12, q, 0.29); if (i % 2) vase(b, w * 0.3, y, 0.04, pick([0x4d7f8a, 0xb8683c, 0xd8c8a0]), 0xd8d0b0); }
+    const c = o.hex ?? 0x7a5236, w = o.w || 1.25, n = o.n || 5, e = o.step || 0.4, d = o.d || 0.34, h = n * e + 0.05;
+    if (!o.open) b.box("grain", c, 0, 0, -0.16, w, h, 0.03); for (const s of [-1, 1]) b.box("grain", c, s * (w / 2 - 0.02), 0, 0, 0.045, h, d);
+    for (let i = 0; i <= n; i++) b.box("grain", c, 0, i * e + (i ? 0 : 0.03), 0, w - 0.05, 0.035, d);
+    for (let i = 0; i < n; i++) { const y = i * 0.4 + 0.045 + (i ? 0 : 0.02), k = (o.goods || ["books", "books", "folders", "books", "books"])[i]; if (!k) continue; const q = i % 2 ? w * 0.62 : w - 0.12; goods(b, k, i % 2 ? -(w - q) / 2 + 0.06 : 0, y, 0.12, q, 0.29); if (i % 2) vase(b, w * 0.3, y, 0.04, pick([0x4d7f8a, 0xb8683c, 0xd8c8a0]), 0xd8d0b0); }
   }],
   piano: [1.5, 0.62, 1.2, (b) => {
     const c = 0x4a2e20;

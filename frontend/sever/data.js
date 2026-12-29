@@ -200,9 +200,9 @@ export const BUILDS = {
   bench: { name: "Верстак", cost: { log: 6, stone: 4, nails: 4 }, hand: true, note: "Делается руками и ставится на базе. На нём создают печь, оружейный верстак, мачете и бронежилет.", once: true },
   // Shelves: places in the one storehouse. The small one is knocked together by hand and listed with the things the hero
   // makes alone.
-  smallbox: { name: "Малая полка", cost: { log: 4 }, cells: 10, shelf: true, hand: true, note: "Ещё 10 мест на складе. Делается руками и ставится на базе." },
-  box: { name: "Полка", cost: { plank: 5, nails: 2 }, cells: 15, shelf: true, note: "Ещё 15 мест на складе. По вещам на полке видно, сколько занято." },
-  wardrobe: { name: "Большой стеллаж", cost: { mapleplank: 6, bolts: 4, nails: 4 }, cells: 30, shelf: true, note: "Ещё 30 мест на складе. Сюда поместится всё, что вы унесли из городка." },
+  smallbox: { name: "Малая полка", cost: { log: 4, nails: 2 }, cells: 10, shelf: true, hand: true, note: "Ещё 10 мест на складе. Делается руками и ставится на базе." },
+  box: { name: "Полка", cost: { plank: 4, ingot: 2 }, cells: 15, shelf: true, note: "Ещё 15 мест на складе. По вещам на полке видно, сколько занято." },
+  wardrobe: { name: "Большой стеллаж", cost: { ingot: 6, mapleplank: 4, bolts: 4 }, cells: 30, shelf: true, note: "Ещё 30 мест на складе. Сюда поместится всё, что вы унесли из городка." },
   saw: { name: "Столярный стол", cost: { log: 8, iron: 2, nails: 4 }, note: "Распиливает брёвна на доски. Какое дерево положите, такая доска и выйдет.", once: true, at: "bench" },
   furnace: { name: "Плавильная печь", cost: { stone: 12, iron: 3 }, note: "Плавит руду в слитки, варит сталь и отливает части оружия.", once: true, at: "bench" },
   gunbench: { name: "Оружейный верстак", cost: { ingot: 4, plank: 6, bolts: 4 }, note: "Здесь смешивают порох и собирают огнестрел из частей.", once: true, at: "bench" },

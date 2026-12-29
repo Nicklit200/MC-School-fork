@@ -1,7 +1,11 @@
 // Procedural models. Static parts are merged per material to keep draw calls low.
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import tiles from "./tiles.json";
 import { LOOKS } from "./data.js";
+import { apart, rand, reseed } from "./dice.js";
+import { SHELVES, shelf } from "./shelves.js";
+export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
 // Resolves even when a texture fails: the game is playable without it.
@@ -11,12 +15,6 @@ export function tex(url) {
   m.colorSpace = T.SRGBColorSpace;
   m.anisotropy = 4;
   return m;
-}
-let seed = 17;
-export const reseed = (n) => (seed = n);
-export function rand() {
-  seed = (seed * 16807) % 2147483647;
-  return seed / 2147483647;
 }
 const pick = (a) => a[Math.floor(rand() * a.length)];
 
@@ -135,7 +133,7 @@ for (let i = 0, p = blade.attributes.position; i < p.count; i++) {
   p.setZ(i, y * y * 0.42);
 }
 function stoneGeo(n) {
-  seed = n;
+  reseed(n);
   const g = new T.IcosahedronGeometry(0.5, 1), p = g.attributes.position, seen = {};
   for (let i = 0; i < p.count; i++) {
     const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(3)).join();
@@ -186,6 +184,41 @@ export class Kit {
     parent?.add(g);
     return g;
   }
+}
+// What was drawn with a Batch, as everything in the big places is, in the materials of the yard: home does without their
+// pictures. Which material, where its picture lies in the atlas, and how much brighter it has to be there.
+// ends: up to which corner every thing of the drawing reaches; each mesh remembers the same for its own corners.
+const SURFACE = { wood: ["atlas", 0, 0, 2.1], grain: ["atlas", 0, 0, 4], bark: ["atlas", 0, 1, 1.5], rock: ["atlas", 1, 1, 1.35], canvas: ["atlas", 1, 0, 1.9], metal: ["metal"] };
+function unpack(b, ends) {
+  const root = new T.Group(), parts = {};
+  for (const { solid: q } of b.squares.values()) {
+    const { v: n, i: m, idx, uv } = q, own = Int32Array.from({ length: n }, (_, i) => i), at = new Int32Array(n), lo = new Float32Array(n * 2).fill(1e9), hi = new Float32Array(n * 2).fill(-1e9);
+    const head = (i) => { while (own[i] !== i) i = own[i]; return i; }, surface = (i) => { const c = q.tint[i * 4 + 3]; return SURFACE[tiles.names[c & 31]] || [c & 32 ? "shiny" : "plain"]; };
+    // Corners of one face or one round body belong together: a picture in the atlas cannot be repeated, so the piece as a
+    // whole gets a spot of its own on it.
+    for (let i = 0; i < m; i += 3) for (const j of [1, 2]) own[head(idx[i + j])] = head(idx[i]);
+    for (let i = 0; i < n * 2; i++) { const h = head(i >> 1) * 2 + (i & 1); lo[h] = Math.min(lo[h], uv[i]); hi[h] = Math.max(hi[h], uv[i]); }
+    for (let i = 0, thing = 0; i < n; i++) {
+      const [kind, x, y, light = 1] = surface(i), p = (parts[kind] ??= { pos: [], nor: [], uv: [], color: [], idx: [], ends: [] }), h = head(i);
+      while (i >= ends[thing]) thing++;
+      at[i] = p.color.length / 3;
+      p.ends[thing] = at[i] + 1;
+      for (let c = 0; c < 3; c++) { p.pos.push(q.pos[i * 3 + c]); p.nor.push(q.nor[i * 4 + c] / 127); p.color.push((q.tint[i * 4 + c] / 255) ** 2 * light); }
+      for (const c of [0, 1]) { const v = uv[i * 2 + c], far = hi[h * 2 + c] - lo[h * 2 + c], k = (v - lo[h * 2 + c]) / Math.max(1, far); p.uv.push(x === undefined ? v : 0.012 + (c ? y : x) * 0.5 + 0.476 * (k + ((h * 0.618) % 1) * Math.max(0, 1 - far))); }
+    }
+    for (let i = 0; i < m; i++) parts[surface(idx[i])[0]].idx.push(at[idx[i]]);
+  }
+  for (const [kind, p] of Object.entries(parts)) {
+    const g = new T.BufferGeometry(), mesh = new T.Mesh(g, M[kind]);
+    for (const [name, size] of [["pos", 3], ["nor", 3], ["uv", 2], ["color", 3]]) g.setAttribute({ pos: "position", nor: "normal" }[name] || name, new T.Float32BufferAttribute(p[name], size));
+    g.setIndex(p.idx);
+    // A thing without corners of this material ends where the one before it did.
+    for (let i = 0; i < ends.length; i++) p.ends[i] ??= p.ends[i - 1] || 0;
+    g.userData.ends = p.ends;
+    mesh.castShadow = mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+  return root;
 }
 const joint = (parent, x = 0, y = 0, z = 0) => {
   const g = new T.Group();
@@ -345,7 +378,7 @@ function clone({ g, names: q, joints }) {
 }
 export function infected(kind) {
   const v = Math.floor(Math.random() * 5), key = kind + v;
-  if (!bodies[key]) { const old = seed; reseed(kind.length * 991 + kind.charCodeAt(0) * 37 + v * 4513); rough = true; bodies[key] = fuse(dead(kind, v)); rough = false; reseed(old); }
+  if (!bodies[key]) { rough = true; bodies[key] = apart(kind.length * 991 + kind.charCodeAt(0) * 37 + v * 4513, () => fuse(dead(kind, v))); rough = false; }
   return clone(bodies[key]);
 }
 function dead(kind, v) {
@@ -478,8 +511,7 @@ export function item(k) {
   if (k === "jacket") { g.add("plain", chestGeo, 0x6a7250, [0, 0, 0], [1.25, 1.1, 0.8]).add("plain", torus, 0xb59b72, [0, 0.55, 0.02], [0.32, 0.28, 0.8], [P / 2, 0, 0]).add("plain", box, 0x2a2a20, [0, 0.25, 0.165], [0.025, 0.48, 0.02]); for (const i of [-1, 1]) g.add("plain", capsule(0.085, 0.42), 0x5d6547, [i * 0.32, 0.23, 0], [1, 1, 1], [0, 0, i * 0.3]).add("plain", box, 0x515840, [i * 0.12, 0.13, 0.15], [0.12, 0.11, 0.03]); }
   if (k === "jeans") { g.add("plain", box, 0x4c6382, [0, 0.62, 0], [0.42, 0.2, 0.24]).add("plain", box, 0x4a3120, [0, 0.71, 0], [0.43, 0.05, 0.25]); for (const i of [-1, 1]) g.add("plain", capsule(0.11, 0.5), 0x4c6382, [i * 0.115, 0.28, 0]).add("plain", ball, 0x71869f, [i * 0.115, 0.32, 0.08], [0.13, 0.2, 0.08]); }
   if (k === "boots") for (const i of [-1, 1]) g.add("plain", ball, 0x744d30, [i * 0.17, 0.08, 0.1 + i * 0.05], [0.24, 0.2, 0.56]).add("plain", cyl, 0x744d30, [i * 0.17, 0.25, -0.03 + i * 0.05], [0.22, 0.36, 0.25]).add("plain", box, 0x1f1712, [i * 0.17, 0, 0.08 + i * 0.05], [0.21, 0.06, 0.54]).add("plain", cyl, 0xc4a274, [i * 0.17, 0.42, -0.03 + i * 0.05], [0.24, 0.05, 0.27]);
-  if (k === "box" || k === "smallbox") { chestBox(g, k === "box" ? 1 : 0.7); }
-  if (k === "wardrobe") { wardrobe(g, 0.5); }
+  if (k === "crate") chestBox(g);
   if (LOGS[k]) for (const [x, y] of [[-0.17, 0], [0.17, 0], [0, 0.29]]) {
     const [bark, cut] = LOGS[k];
     g.add(k === "birchlog" ? "plain" : "bark", cyl, bark, [x, y, 0], [0.32, 0.95, 0.32], [P / 2, 0, 0]);
@@ -559,6 +591,8 @@ export function item(k) {
   if (k === "bigpack") g.add("canvas", ball, 0xb8c4a0, [0, 0.42, 0], [0.86, 1.1, 0.6]).add("canvas", box, 0x98a484, [0, 0.24, 0.3], [0.5, 0.36, 0.16]).add("plain", cyl, 0x4a5c4a, [0, 0.98, 0.02], [0.24, 0.86, 0.24], [0, 0, P / 2]).add("plain", box, 0x3b2b1d, [-0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x3b2b1d, [0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("canvas", box, 0x98a484, [0.44, 0.3, 0], [0.16, 0.4, 0.34]).add("canvas", box, 0x98a484, [-0.44, 0.3, 0], [0.16, 0.4, 0.34]);
   // Pictures of what stands at home are taken from the thing itself.
   if (["furnace", "saw", "gunbench", "loop", "gate", "siren", "bike", "sofa", "table", "chair", "stove", "cabinet", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
+  // A shelf half full: so one sees at once what it is for.
+  if (SHELVES[k]) return { mesh: (at) => { const m = scenery(k, 2, 5); at?.add(m); return m; } };
   return g;
 }
 
@@ -568,7 +602,6 @@ function planks(g, w, d, y, tint, n = Math.round(w / 0.4)) {
     g.add("wood", box, c, [-w / 2 + (i + 0.5) * (w / n), y, (rand() - 0.5) * 0.03], [w / n - 0.022, 0.08, d - 0.02]);
   }
 }
-// A tall cupboard of maple with two doors.
 // The wardrobe in the house. With something inside, one door stands open and the clothes can be seen.
 const CLOTH = { jacket: 0x6a7250, vest: 0x4a5257, armor: 0x34403a, jeans: 0x4c6382, pads: 0x3f4a44, boots: 0x744d30, berets: 0x2e2a26, cap: 0x7d4231, helmet: 0x55654c, pack: 0x6a6a44, bigpack: 0x55603c };
 function closet(g, list) {
@@ -588,17 +621,10 @@ function closet(g, list) {
   low.slice(0, 4).forEach((k, i) => { const x = -0.38 + (i % 2) * 0.26, y = 0.19 + Math.floor(i / 2) * 0.16; g.add("plain", box, CLOTH[k], [x, y, 0.06], [0.22, 0.14, 0.34]); });
   high.slice(0, 2).forEach((k, i) => g.add("plain", ball, CLOTH[k], [-0.34 + i * 0.28, 1.66, 0.04], [0.24, 0.2, 0.26]));
 }
-function wardrobe(g, k = 1) {
-  const wood = 0xc87a4a, dark = 0x9a5834, pale = 0xd88e5c, at = (m, c, [x, y, z], [w, h, d]) => g.add(m, box, c, [x * k, y * k - (k < 1 ? 0.5 : 0), z * k], [w * k, h * k, d * k]);
-  at("wood", wood, [0, 1.02, 0], [1.5, 1.92, 0.62]); at("wood", dark, [0, 0.06, 0], [1.56, 0.12, 0.68]); at("wood", dark, [0, 2.02, 0], [1.64, 0.1, 0.74]);
-  for (const s of [-1, 1]) { at("wood", pale, [s * 0.37, 1.04, 0.325], [0.7, 1.76, 0.05]); for (const y of [0.62, 1.46]) at("wood", wood, [s * 0.37, y, 0.355], [0.5, 0.68, 0.03]); at("shiny", 0xd8c080, [s * 0.08, 1.04, 0.38], [0.04, 0.22, 0.04]); }
-}
-function chestBox(g, k = 1) {
-  const part = (kind, tint, at, size) => g.add(kind, box, tint, at.map((v) => v * k), size.map((v) => v * k));
-  part("wood", k < 1 ? 0xc9a878 : 0x9b9484, [0, 0.27, 0], [1.05, 0.52, 0.66]);
-  part("wood", k < 1 ? 0xe0c294 : 0xb7ae9a, [0, 0.57, 0], [1.1, 0.12, 0.7]);
-  for (const x of [-0.4, 0.4]) part("shiny", 0x4d565a, [x, 0.33, 0], [0.09, 0.62, 0.72]);
-  part("shiny", 0xc39c4c, [0, 0.45, 0.35], [0.14, 0.14, 0.05]);
+// The box in the picture of everything he searches.
+function chestBox(g) {
+  g.add("wood", box, 0x9b9484, [0, 0.27, 0], [1.05, 0.52, 0.66]).add("wood", box, 0xb7ae9a, [0, 0.57, 0], [1.1, 0.12, 0.7]).add("shiny", box, 0xc39c4c, [0, 0.45, 0.35], [0.14, 0.14, 0.05]);
+  for (const x of [-0.4, 0.4]) g.add("shiny", box, 0x4d565a, [x, 0.33, 0], [0.09, 0.62, 0.72]);
 }
 const treeCache = {};
 function broadleaf(kind, v) {
@@ -674,8 +700,10 @@ function fort(t, grade) {
   }
   return root;
 }
-export function scenery(t, grade = 0) {
+// seed: which of the many shelves of its kind it is.
+export function scenery(t, grade = 0, seed) {
   if (["wall", "loop", "gate"].includes(t)) return fort(t, grade);
+  if (SHELVES[t]) { const { b, ends } = shelf(t, grade, seed); return unpack(b, ends); }
   const g = new Kit(), P = Math.PI;
   const rock = (tint, at, size, r = rand() * 6) => g.add("rock", pick(stones), tint, at, size, [0, r, 0]);
   if (t === "rock") { rock(0xc9c3cc, [0, 0.42, 0], [1.5, 1.35, 1.3]); rock(0xb1aeb8, [0.68, 0.22, 0.24], [0.8, 0.7, 0.8]); rock(0xa5a3ab, [-0.55, 0.16, 0.45], [0.66, 0.55, 0.7]); rock(0xd6d0d2, [-0.2, 0.95, -0.1], [0.72, 0.5, 0.66]); }
@@ -695,8 +723,6 @@ export function scenery(t, grade = 0) {
   if (t === "gift") { g.add("shiny", box, 0x5f7050, [0, 0.36, 0], [1.1, 0.62, 0.7]).add("shiny", box, 0x4c5a40, [0, 0.7, 0], [1.16, 0.1, 0.76]).add("plain", box, 0xe8e2cc, [0, 0.4, 0.356], [0.34, 0.09, 0.01]).add("plain", box, 0xe8e2cc, [0, 0.4, 0.356], [0.09, 0.34, 0.01]); for (const x of [-0.4, 0.4]) g.add("shiny", box, 0xc8b070, [x, 0.62, 0.36], [0.1, 0.14, 0.04]).add("wood", box, 0x6a5038, [x, 0.03, 0], [0.12, 0.08, 0.72]); g.add("shiny", cyl, 0x3a3e40, [0.3, 0.79, -0.05], [0.2, 0.06, 0.2]).add("shiny", cyl, 0x3a3e40, [0.3, 1.04, -0.05], [0.16, 0.05, 0.16]).add("glow", cyl, 0xffb45a, [0.3, 0.91, -0.05], [0.13, 0.2, 0.13]); }
   if (t === "crate") { g.add("wood", box, 0xd8c9a8, [0, 0.4, 0], [1.05, 0.78, 0.85]); for (const y of [0.1, 0.7]) g.add("wood", box, 0x8d8068, [0, y, 0], [1.13, 0.13, 0.93]); for (const x of [-0.5, 0.5]) g.add("wood", box, 0x8d8068, [x, 0.4, 0], [0.12, 0.8, 0.94]); }
   if (t === "cache") { g.add("metal", box, 0xc23a28, [0, 0.42, 0], [1.25, 0.76, 0.8]).add("metal", box, 0xd8543c, [0, 0.83, 0], [1.3, 0.1, 0.85]); for (const x of [-0.45, 0.45]) g.add("shiny", box, 0x2b3133, [x, 0.44, 0], [0.1, 0.86, 0.88]); g.add("glow", box, 0xffcf5a, [0, 0.6, 0.41], [0.24, 0.09, 0.03]); }
-  if (t === "chest" || t === "box" || t === "smallbox") chestBox(g, t === "smallbox" ? 0.7 : 1);
-  if (t === "wardrobe") wardrobe(g);
   if (t === "barrel") g.add("metal", cyl, 0x5f7d86, [0, 0.5, 0], [0.72, 1, 0.72]).add("metal", torus, 0x4c666e, [0, 0.33, 0], [0.72, 0.72, 0.5], [P / 2, 0, 0]).add("metal", torus, 0x4c666e, [0, 0.68, 0], [0.72, 0.72, 0.5], [P / 2, 0, 0]);
   if (t === "fire") {
     g.add("plain", cyl, 0x1c1613, [0, 0.02, 0], [1.3, 0.04, 1.3]);
