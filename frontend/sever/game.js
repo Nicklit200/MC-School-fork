@@ -1818,7 +1818,11 @@ function target() {
     return { at: pickOf(shut.filter(({ door: d }) => !d.a || !d.b || d.a.open || d.b.open)) || pickOf(shut) };
   }
   if (g === "house") return { at: { x: 6, z: -3.6 } };
-  if (["foe", "deer", "boss"].includes(g)) return { at: pickOf(foes.filter((f) => (g === "foe" ? !f.spec.animal : f.kind === g))) };
+  if (["foe", "deer", "boss"].includes(g)) {
+    const at = pickOf(foes.filter((f) => (g === "foe" ? !f.spec.animal : f.kind === g)));
+    // Nobody is left here: they come back with his next trip.
+    return at || !s.zone ? { at } : { zone: 0, empty: true };
+  }
   if (g === "fire" && !count(s, "meat")) return s.zone === 1 ? { at: pickOf(foes.filter((f) => f.kind === "deer")) } : { zone: 1 };
   const at = pickOf(world.objects.filter((o) => o.t === g));
   if (at) return { at };
@@ -1893,6 +1897,7 @@ function hud() {
   $("quest").classList.toggle("two", !!e && !!step);
   if (clock - doneAt < 3) html += '<span class="ok">' + glyph("check") + "Задание выполнено</span>";
   if (aim.clear && !s.wave) html += '<span class="hint">' + "Сначала очистить дорогу " + ZONES[aim.clear.to].to.toLowerCase() + ": осталось " + left(s, aim.clear).reduce((a, b) => a + b, 0) + "</span>";
+  if (aim.empty && !s.wave) html += '<span class="hint">Здесь больше никого. Они вернутся к следующей вылазке</span>';
   if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? "Перейдите зелёную границу: " : "Домой через зелёную границу: ") + ZONES[aim.zone].name + "</span>";
   if (s.wave) html += '<span class="hint">Волна ' + s.wave + " из 3, врагов: " + (foes.filter(isWave).length + reserve.length) + "</span>";
   set($("quest"), html);
