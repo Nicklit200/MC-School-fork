@@ -774,6 +774,9 @@ function improvise() {
   setTimeout(() => speak("Соберу хотя бы самопал: бревно, гвозди, болт и изолента."), 1200);
 }
 // The gun in his hand is used up. If another one is in the backpack, he takes that.
+// The gun that has just broken stays on its button for a moment: the next tap of his thumb is still meant for it, and not
+// for the ground behind.
+let ruin = null;
 function snapped(k) {
   const part = salvage(s, k), i = spareGun(s);
   firing = false;
@@ -782,7 +785,7 @@ function snapped(k) {
   play("snap");
   burst(s.x + Math.sin(facing) * 0.7, 1.25, s.z + Math.cos(facing) * 0.7, [0x3c464c, 0x75838a, 0x7d5a3c], 12, 1.1, 0.08);
   if (i >= 0 && equip(s, s.bag, i)) { gunCd = 0.8; float(s, broke(k) + ". В руках " + (s.gear.gun.k !== k ? gun().name.toLowerCase() : gun().she ? "следующая" : "следующий"), "warn"); }
-  else { float(s, wanted(k), "warn"); improvise(); }
+  else { float(s, wanted(k), "warn"); improvise(); ruin = { k, at: clock }; }
   if (part) float(s, "+1 " + ITEMS[part].name, "good");
   changed();
 }
@@ -1902,7 +1905,7 @@ function target() {
   }
   if (g === "deer") z = 1;
   // With nothing to shoot, but with everything for a home made gun: that first.
-  if (g === "road" && !s.gear.gun && spareGun(s) < 0 && !missing(s, RECIPES.zipgun.cost).length) return { button: "craft", k: "zipgun" };
+  if (g === "road" && !s.gear.gun && spareGun(s) < 0 && !missing(s, RECIPES.zipgun.cost).length) return { button: "craft", k: "zipgun", tip: "Сначала соберите самопал" };
   if (g === "road") return { clear: ROADS[z] };
   if (g === "zone") return { zone: +z };
   if (task.key === "wave" && !s.wave) g = "radio";
@@ -1974,7 +1977,10 @@ function hud() {
   set($("quick"), q ? panel.art(q.k) + "<b>" + q.n + "</b>" : glyph("heart"));
   $("quick").classList.toggle("dim", !q);
   const g = s.gear.gun;
-  $("fire").hidden = !g;
+  if (g || clock - ruin?.at > 1.5) ruin = null;
+  $("fire").hidden = !g && !ruin;
+  $("fire").classList.toggle("spent", !g);
+  if (!g && ruin) set($("fire"), panel.art(ruin.k) + "<b>0</b>");
   if (g) {
     set($("fire"), wearRing(g) + panel.art(g.k) + "<b>" + g.w + "</b>");
     $("fire").classList.toggle("few", low(g));

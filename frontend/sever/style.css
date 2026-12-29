@@ -76,6 +76,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #fire b { position: absolute; left: 0; right: 0; bottom: -0.3em; text-align: center; font-size: 1.3em; font-weight: 600; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 #fire.few .wear .v { stroke: #ff6a4d; }
 #fire.few b { color: #ff7a5e; }
+#fire.spent { opacity: 0.5; border-color: #ffffff30; }
+#fire.spent b { color: #ff7a5e; }
 #use { right: calc(var(--side) + var(--u) * 8); bottom: calc(var(--u) * 3.4); }
 #use.on { background: #17302ca8; }
 #sneak { right: calc(var(--side) - var(--u) * 0.2); bottom: calc(var(--u) * 1.6); }
@@ -247,8 +249,10 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .blue small { color: #a9c9e2; font-size: 1em; min-height: 1.3em; }
 .mats { display: grid; gap: 2px; }
 .mats div { display: flex; align-items: center; gap: 0.7em; background: #0c151380; padding: 0.15em 0.8em 0.15em 0.4em; }
-.mats .art { width: calc(var(--u) * 3.3); height: calc(var(--u) * 3.3); }
-.mats b { margin-left: auto; font-weight: 500; color: #8fe6a0; }
+.mats .art { flex: none; width: calc(var(--u) * 3.3); height: calc(var(--u) * 3.3); }
+.mats b { flex: none; margin-left: auto; font-weight: 500; white-space: nowrap; color: #8fe6a0; }
+/* More below: the last visible row fades out. */
+.mats.below { mask-image: linear-gradient(#000 calc(100% - 2.2em), #0004); }
 .mats .short b, .warn { color: #ff8b6e; }
 .plan footer { margin-top: auto; }
 .chapters { display: flex; flex-direction: column; gap: 2px; overflow: auto; flex: 1; min-height: 0; }

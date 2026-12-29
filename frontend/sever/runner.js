@@ -56,9 +56,10 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
     const f = armed() > 0 ? view.pick(e.clientX, e.clientY, run, innerWidth, innerHeight) : null;
     // A finger that fired does not steer, and one that steers does not fire.
     if (f) { wantShot = f.id; return; }
-    const side = sideOf(e.clientX, innerWidth), near = fingers.size && armed() > 0 ? target() : null;
+    const side = sideOf(e.clientX, innerWidth), near = fingers.size && gun ? target() : null;
     // One finger steers, the other one shoots, wherever it lands.
-    if (near) { wantShot = near.id; late.set(e.pointerId, { side, at: performance.now() }); return; }
+    // With a broken gun as well: his thumb goes on tapping, and that must not turn the hero.
+    if (near) { if (armed() > 0) wantShot = near.id; else play("empty"); late.set(e.pointerId, { side, at: performance.now() }); return; }
     fingers.set(e.pointerId, side);
   }
   const slide = (e) => { const side = sideOf(e.clientX, innerWidth); if (fingers.has(e.pointerId)) fingers.set(e.pointerId, side); else if (late.has(e.pointerId)) late.get(e.pointerId).side = side; };
