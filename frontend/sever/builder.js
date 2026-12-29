@@ -361,6 +361,8 @@ export function createBuilder(g) {
   function fix(how) {
     const job = picked && yard.repairs(g.world, s, picked).find((q) => q.k === how);
     if (!job) return;
+    const no = how === "mend" && yard.closing(g.world, job.o);
+    if (no) return deny(no);
     if (missing(s, job.cost).length) return deny("Не хватает: " + list(Object.fromEntries(missing(s, job.cost))));
     choose(null);
     restore(how, job.o);
@@ -373,7 +375,7 @@ export function createBuilder(g) {
     play(how === "sweep" ? "crumble" : "build");
     g.burst(x, 0.6, z, how === "sweep" ? [0x9a8a68, 0x7d6f52] : [0xc79a6a, 0x9c7650], 14, 1.1);
     if (how !== "sweep") g.gainXp(8);
-    settle(g.world.objects.find((v) => v.built === done));
+    settle(how === "mend" ? o.part : g.world.objects.find((v) => v.built === done));
     return true;
   }
   function improve(b, fn) {
@@ -504,7 +506,7 @@ export function createBuilder(g) {
     const more = sure ? "Вернётся: " + list(yard.refund(b)) : jobs.length ? (o.hole && !o.ruin ? "Через неё в дом заходят зомби" : "Часть материала уцелела") : isFort(b) ? GRADES[b.grade || 0].name + ", " + Math.ceil(b.hp) + " из " + fortHp(b) : b?.store ? "Занято ячеек: " + b.store.filter(Boolean).length + " из " + b.store.length : b && yard.holds(b) ? "Внутри есть вещи" : b ? "" : o.folk ? "" : "Из старого дома";
     // Turning stays in the same corner, whether the thing stands or is in his hand.
     return '<div class="tray">' + what(picture(o), yard.titleOf(o), more && "<small>" + more + "</small>") + (b ? tool("scrap", glyph("trash"), sure ? "Точно?" : "Убрать", sure ? "red" : "") : "") +
-      jobs.map((q) => tool("fix:" + q.k, q.k === "sweep" ? glyph("trash") : chips(q.cost), jobs.length > 2 && q.k === "mend" ? "Стена дома" : REPAIR[q.k], q.k === "sweep" ? "" : "gold " + short(q.cost))).join("") +
+      jobs.map((q) => tool("fix:" + q.k, q.k === "sweep" ? glyph("trash") : chips(q.cost), jobs.length > 2 && q.k === "mend" ? "Стена дома" : REPAIR[q.k], q.k === "sweep" ? "" : "gold " + (q.k === "mend" && yard.closing(g.world, q.o) ? "dim" : short(q.cost)))).join("") +
       (next ? tool("grade", chips(next.cost), "Улучшить", short(next.cost)) : "") + (isFort(b) ? tool("mend", chips(GRADES[b.grade || 0].fix), "Починить", hurt ? short(GRADES[b.grade || 0].fix) : "dim") : "") +
       (yard.movable(o) ? tool("move", glyph("move"), "Переместить") + tool("turn", glyph("turn"), "Повернуть") : "") + "</div>";
   }

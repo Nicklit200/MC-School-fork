@@ -573,7 +573,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #builder header p { margin: 0 auto; padding: 0.35em 1em; background: #0a1512a8; text-align: center; line-height: 1.25; }
 #builder header p:empty { background: none; }
 #builder header .task { color: var(--gold); }
-#builder .bad { color: #ff9a80; }
+#builder .bad, .plan p.bad { color: #ff9a80; }
 #builder header button { flex: none; gap: 0.5em; padding: 0 1.3em; border: 1px solid; text-transform: uppercase; }
 #builder .price { display: flex; gap: 0.6em; font-style: normal; }
 #builder .price i { display: flex; align-items: center; gap: 0.15em; font-style: normal; white-space: nowrap; }
