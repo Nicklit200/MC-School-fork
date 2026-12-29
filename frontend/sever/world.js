@@ -147,7 +147,7 @@ export function createWorld(scene, s, arrive) {
     if (!zone && Object.values(s.folk).some((h) => Math.hypot(h.x - x, h.z - z) < 2.8)) return;
     if (t === "rock" && zone === 2) t = [t, "lead", "sulfur", t][i % 4];
     reseed(1000 + i * 77);
-    add(t, x, z, rot, { id, node: NODES[t], loot: t === "crate" ? lootFor(zone > 1 ? LOOT.army : lockOf(s, 2) ? { ...LOOT.crate, ammo: [2, 3, 0.8] } : LOOT.crate) : t === "cache" ? lootFor({ chip: [1, 1, 1], bolts: [1, 3, 0.8], tape: [1, 2, 0.6], bandage: [1, 2, 0.6] }) : null });
+    add(t, x, z, rot, { id, node: NODES[t], loot: s.rests[id] ? s.rests[id] : t === "crate" ? lootFor(zone > 1 ? LOOT.army : lockOf(s, 2) ? LOOT.field : LOOT.crate) : t === "cache" ? lootFor({ chip: [1, 1, 1], bolts: [1, 3, 0.8], tape: [1, 2, 0.6], bandage: [1, 2, 0.6] }) : null });
   }
   function scatter(t, n, near, ring = 3, gap = 1.2) {
     for (let i = 0, tries = 0; i < n && tries < n * 30; tries++) {

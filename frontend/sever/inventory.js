@@ -35,7 +35,7 @@ export function fresh() {
     gift: [{ ...make("pistol"), w: 86 }, make("ammo", 6), ...Array(STORE - 2).fill(null)],
     truck: [make("bat"), make("bandage", 3), make("water", 2), ...Array(STORE - 3).fill(null)],
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("tape", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
-    built: [], taken: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
+    built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
     folk: {}, follow: null, prints: [], track: "main",
     // What was broken open and emptied in the big places, and the doors opened on this trip.
     places: {}, open: {},
@@ -410,11 +410,15 @@ function repace(s) {
 // What he cut and picked is away for a while. Boxes are full again on the next trip.
 export function gone(s, id, grows) {
   s.taken[id] = grows || !s.zone ? s.time : -1e9;
+  delete s.rests[id];
 }
+// A box he looked into keeps what he leaves there: neither a run that is broken off nor a new start fills it again.
+export function leaves(s, id, list) { s.rests[id] = list; }
 // On arrival enemies and boxes are back. Of what grows half is back by luck, the rest takes its time. The luck of a
 // tree is settled when it falls, so going in and out again does not help.
 export function regrow(s, zone) {
   const lucky = (k, at) => Math.sin(at * 999 + k.slice(2) * 77) > 0;
+  for (const k of Object.keys(s.rests)) if (k.startsWith(zone + ":")) delete s.rests[k];
   if (zone) for (const [k, at] of Object.entries(s.taken)) if (k.startsWith(zone + ":") && (s.time - at > REGROW || lucky(k, at))) delete s.taken[k];
 }
 // Saves from before the furnace: their step numbers point into the old story.

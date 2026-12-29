@@ -396,12 +396,23 @@ h1, h2, p { margin: 0; font-weight: 500; }
   .list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .list button { font-size: 0.86em; overflow-wrap: anywhere; hyphens: auto; }
   .plan > p { font-size: 1em !important; line-height: 1.3 !important; }
+  /* The button stays in sight: the picture gives way first, then the list scrolls. */
+  .blue { flex-shrink: 1000; min-height: calc(var(--u) * 10.5); }
+  .blue .art { min-height: calc(var(--u) * 4); }
+  .plan .mats { flex: 0 1 auto; min-height: calc(var(--u) * 6.4); overflow-y: auto; }
+  .plan .mats, .plan .mats * { touch-action: pan-y; }
   .mats .art { width: calc(var(--u) * 2.7); height: calc(var(--u) * 2.7); }
   .mats span { font-size: 0.93em; line-height: 1.12; }
   .window footer button { padding: 0 0.5em; white-space: nowrap; }
   .window footer button, .stack button, .sex button, .sign button, .gold { height: 40px; }
   .window footer .square { width: 46px; }
   .window .note { min-height: 0; }
+}
+/* A phone with the bars of the browser: only what he has to know stays. */
+@media (max-height: 350px) {
+  .plan { gap: calc(var(--u) * 0.7); }
+  .plan .tale { display: none; }
+  .gain { margin: 0; padding: 0.3em 0.7em; }
 }
 #rotate { display: none; position: fixed; inset: 0; background: #11201e; z-index: 50; text-align: center; place-content: center; padding: 24px; font-size: 16px; }
 @media (orientation: portrait) { #rotate { display: grid; } }

@@ -301,6 +301,8 @@ export const ZONES = [
 
 export const LOOT = {
   crate: { nails: [2, 4, 0.75], rope: [1, 2, 0.4], cloth: [1, 2, 0.4], tape: [1, 1, 0.45], bolts: [1, 2, 0.45], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.3], ammo: [2, 4, 0.45] },
+  // The same boxes as long as the first road is not free: he needs rounds, so they lie on top.
+  field: { ammo: [2, 3, 0.8], nails: [2, 4, 0.75], rope: [1, 2, 0.4], cloth: [1, 2, 0.4], tape: [1, 1, 0.45], bolts: [1, 2, 0.45], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.3] },
   // Quarry and depot.
   army: { nails: [2, 4, 0.6], bolts: [1, 3, 0.65], tape: [1, 1, 0.6], powder: [2, 3, 0.8], plastic: [1, 3, 0.65], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.45], spring: [1, 1, 0.12], ammo: [2, 5, 0.25] },
 };
