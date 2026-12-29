@@ -1,5 +1,9 @@
 // The sides of every road that is run on foot, by the name of the road.
 import { bor } from "./bor.js";
+import { depot } from "./depot.js";
 import { farm } from "./farm.js";
+import { hospital } from "./hospital.js";
+import { quarry } from "./quarry.js";
+import { town } from "./town.js";
 
-export const SIDES = { bor, farm };
+export const SIDES = { bor, farm, quarry, depot, hospital, town };

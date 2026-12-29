@@ -31,17 +31,51 @@ export const ROADS = {
       { id: "cart", name: "Телега", at: 125, n: 3, from: "hunt", look: ["farmer", "citizen", "farmer"] },
     ],
   },
+  quarry: {
+    id: "quarry", from: 0, to: 2, by: "foot", length: 170, link: "Карьер связан с домом.",
+    groups: [
+      { id: "rocks", name: "Валуны", at: 38, n: 3, from: "left", look: ["walker", "citizen", "walker"] },
+      { id: "poles", name: "Столбы", at: 72, n: 3, from: "right", look: ["citizen", "walker", "farmer"] },
+      { id: "digger", name: "Экскаватор", at: 107, n: 3, from: "hunt", look: ["heavy", "walker", "citizen"] },
+      { id: "belt", name: "Конвейер", at: 142, n: 3, from: "left", look: ["walker", "heavy", "walker"] },
+    ],
+  },
+  depot: {
+    id: "depot", from: 1, to: 3, by: "foot", length: 180, link: "Депо связано с бором.",
+    groups: [
+      { id: "timber", name: "Лесовоз", at: 40, n: 3, from: "right", look: ["walker", "farmer", "citizen"] },
+      { id: "bar", name: "Шлагбаум", at: 77, n: 3, from: "left", look: ["cop", "walker", "citizen"] },
+      { id: "boxes", name: "Контейнеры", at: 115, n: 4, from: "hunt", look: ["walker", "heavy", "citizen", "walker"] },
+      { id: "crane", name: "Кран", at: 152, n: 3, from: "hunt", look: ["heavy", "walker", "cop"] },
+    ],
+  },
+  hospital: {
+    id: "hospital", from: 0, to: 6, by: "foot", length: 190, link: "Больница связана с домом.",
+    groups: [
+      { id: "ambulance", name: "Скорая", at: 42, n: 3, from: "right", look: ["medic", "patient", "citizen"] },
+      { id: "stop", name: "Остановка", at: 82, n: 4, from: "hunt", look: ["citizen", "patient", "citizen", "sprinter"] },
+      { id: "post", name: "Блокпост", at: 122, n: 4, from: "left", look: ["soldier", "medic", "soldier", "patient"] },
+      { id: "tents", name: "Палатки", at: 162, n: 4, from: "hunt", look: ["patient", "medic", "patient", "soldier"] },
+    ],
+  },
+  town: {
+    id: "town", from: 6, to: 5, by: "foot", length: 200, link: "Городок связан с больницей.",
+    groups: [
+      { id: "crash", name: "Авария", at: 45, n: 4, from: "left", look: ["citizen", "sprinter", "citizen", "cop"] },
+      { id: "board", name: "Щит", at: 87, n: 4, from: "hunt", look: ["citizen", "walker", "sprinter", "citizen"] },
+      { id: "bus", name: "Автобус", at: 130, n: 4, from: "right", look: ["citizen", "sprinter", "citizen", "walker"] },
+      { id: "wall", name: "Баррикада", at: 172, n: 4, from: "hunt", look: ["cop", "citizen", "cop", "sprinter"] },
+    ],
+  },
   // The next one. Nobody walks that far.
   air: { id: "air", from: 4, to: null, by: "bike", length: 900, groups: [], name: "Старый аэродром", needs: ["Мотоцикл", "Его соберёт механик, когда вы его найдёте"] },
 };
-// Places without a road of their own so far: nothing happens on the way from home.
-const OPEN = [[0, 2], [0, 3], [0, 5], [0, 6]];
 export const foesOf = (g) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1));
 // The way from one place to another. All places hang together in one net, and roads that are free cost nothing.
 // If a dangerous one is on the way it has to be run: `back` tells from which end, `stop` where he comes out,
 // that is as far as nothing else is in the way. `free` counts the roads he has cleared and can simply walk.
 export function trip(s, a, b) {
-  const roads = Object.values(ROADS).filter((r) => r.by === "foot"), links = [...OPEN.map(([p, q]) => ({ p, q, w: 0 })), ...roads.map((road) => ({ p: road.from, q: road.to, w: isClear(s, road) ? 0 : 1, road }))];
+  const roads = Object.values(ROADS).filter((r) => r.by === "foot"), links = roads.map((road) => ({ p: road.from, q: road.to, w: isClear(s, road) ? 0 : 1, road }));
   const best = new Map([[a, { n: 0, way: [] }]]), open = [a];
   while (open.length) {
     open.sort((x, y) => best.get(x).n - best.get(y).n);
