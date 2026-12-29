@@ -128,7 +128,7 @@ function hand(gun) {
   b.soft("plain", leather, 0.036, -0.052, -0.062, 0.034, 0.036, 0.086, 0.014, 0, 0.62);
   const g = b.mesh(), all = new T.Group();
   all.add(g);
-  if (gun) { const i = item(gun), a = new T.Group(); i.rotation.x = -P / 2; a.rotation.z = P; a.add(i); a.scale.setScalar(0.5); a.position.set(0, 0.052, -0.05); all.add(a); all.userData.gun = a; }
+  if (gun) { const i = item(gun).mesh(), a = new T.Group(); i.rotation.x = -P / 2; a.rotation.z = P; a.add(i); a.scale.setScalar(0.5); a.position.set(0, 0.052, -0.05); all.add(a); all.userData.gun = a; }
   all.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.renderOrder = 6; } });
   return all;
 }
