@@ -1,18 +1,28 @@
 import * as T from "three";
 import { ITEMS, RECIPES, BUILDS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FORT, FOLK, PRINTS, HEAVY, SAFES } from "./data.js";
-import { restore, fresh, hasOne, equip, give, count, take, missing, defence, level, maxHp, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, reload, rank, bonus, points, spared, errand, errands, staffed, nextLevel } from "./inventory.js";
+import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, defence, level, maxHp, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, reload, rank, bonus, points, spared, errand, errands, staffed, nextLevel } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
 import { createPanel } from "./panel.js";
 import { glyph, MARKS } from "./icons.js";
-import { ROADS, RUN, isClear, roadTo } from "./roads.js";
+import { ROADS, RUN, heartsOf, trip } from "./roads.js";
 import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 
-const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1";
+const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
 const YAW = 0.62, COS = Math.cos(YAW), SIN = Math.sin(YAW);
-let storage = true, s;
+let storage = true, s, anew = false;
+// He asked to begin again: the game he had is kept beside the new one, and this happens only once.
+try {
+  const raw = localStorage.getItem(KEY);
+  if (outdated(raw)) {
+    try { localStorage.setItem(BEFORE, raw); } catch { /* No room for a copy. */ }
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(OLD);
+    anew = true;
+  }
+} catch { /* Storage may be blocked. */ }
 try { s = restore(localStorage.getItem(KEY), localStorage.getItem(OLD)); } catch { storage = false; s = fresh(); }
 let wiped = false;
 export // The shelf that is open belongs to the save as well: the page may go away at any time.
@@ -77,12 +87,12 @@ function shoot(object, canvas, w, h, frame) {
   R.setViewport(0, 0, innerWidth, innerHeight);
   studio.remove(object);
 }
-const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, water: 0.3, fiber: 0.15, nails: 0, box: 0, smallbox: 0 };
+const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, water: 0.3, fiber: 0.15, nails: 0, box: 0, smallbox: 0, wardrobe: 0 };
 function icon(k) {
   if (iconCache[k]) return iconCache[k];
   const holder = new T.Group(), m = item(k).mesh(holder);
   if (k === "bat" || k === "machete") m.rotation.set(0, 0.9, 0);
-  holder.rotation.set(0.42, ["box", "smallbox", "plank", "birchplank", "oakplank", "cloth", "furnace", "saw", "gunbench", "loop", "gate", "siren"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
+  holder.rotation.set(0.42, ["box", "smallbox", "plank", "birchplank", "oakplank", "mapleplank", "wardrobe", "cloth", "furnace", "saw", "gunbench", "loop", "gate", "siren"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
   if (["hide", "jacket", "jeans"].includes(k)) holder.rotation.x = 0.1;
   if (["meat", "roast"].includes(k)) holder.rotation.x = 0.95;
   // Guns lie on their side with the muzzle to the right.
@@ -320,40 +330,42 @@ const sharp = () => Math.max(innerWidth, innerHeight) * devicePixelRatio > 1500;
 let away = false, renewed = false;
 // The files of a place may be gone after a release, and some phones never ask again for a file that
 // failed once. If the site answers, a new page helps.
-async function renew(i, trial = null) {
+async function renew(i, how = null) {
   if (renewed) return false;
   try {
     if (!(await fetch(location.href, { cache: "no-store" })).ok) return false;
     save();
-    sessionStorage.setItem("sever.go", JSON.stringify([i, trial]));
+    sessionStorage.setItem("sever.go", JSON.stringify([i, how]));
   } catch { return false; }
   location.reload();
   return true;
 }
 // A run on foot that is going on, instead of the usual picture.
 let runner = null;
-// What the hero has with him for the road: his gun, the rounds in it and in the backpack, a knife.
-// `spare`: a gun that he has not put on. For trying the road he can borrow rounds, they are only for this run.
-let loan = 0;
-export const pocket = () => {
-  const g = s.gear.gun, on = { ...s, zone: 9 }, own = g ? (g.m || 0) + count(on, ITEMS[g.k].ammo) : 0;
-  return { gun: g?.k || null, own, rounds: g ? own + Math.max(0, Math.min(loan, RUN.refill - own)) : 0, knife: count(on, "knife") > 0, spare: s.bag.some((o) => o && ITEMS[o.k].slot === "gun") };
+// What the hero has in his hands for the road: the gun with the rounds that are loaded, the knife on his belt and
+// what heals him.
+// The backpack stays closed while he runs. `more`: rounds in it, `spare`: a gun in it. A crossbow has room for one
+// arrow only, the next ones hang on its quiver.
+export const hands = () => {
+  const g = s.gear.gun, it = ITEMS[g?.k], m = g?.m || 0, more = it ? sumOf(s.bag, it.ammo) : 0, q = it?.quiver;
+  return { gun: g?.k || null, rounds: q ? Math.min(q, m + more) : m, mag: q || it?.mag || 0, more: q ? 0 : more, knife: !!s.gear.knife, balm: s.gear.quick, spare: s.bag.find((o) => o && ITEMS[o.k].slot === "gun")?.k || null };
 };
+// i: where he comes out, back: he starts at the far end.
 // trial: only a try with things that are lent, nothing of it is kept.
-async function runRoad(i, road, trial = null) {
+async function runRoad(i, road, { back = false, trial = null } = {}) {
   const veil = $("fade");
   away = paused = true;
   veil.firstElementChild.textContent = "Сквозь туман";
   veil.className = "on";
   play("open");
   try { await Promise.all([Promise.race([loadArt(sharp()), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 60000))]), new Promise((go) => setTimeout(go, 420))]); } catch {
-    if (await renew(i, trial)) return;
+    if (await renew(i, trial && { road: road.id, trial })) return;
     veil.className = "";
     away = paused = false;
     return fail("Нет связи. Попробуйте ещё раз");
   }
-  const back = !trial && s.zone === road.to, g = s.gear.gun, it = ITEMS[trial ? trial.gun : g?.k], has = pocket(), lent = trial && { ...trial }, bag = { ...s, zone: 9 };
-  if (!trial) loan = has.rounds - has.own;
+  const g = s.gear.gun, it = ITEMS[trial ? trial.gun : g?.k], has = hands(), cure = trial ? trial.balm : s.gear.quick;
+  let rounds = trial ? trial.rounds : has.rounds, cures = cure?.n || 0;
   // Both pictures at once are too much for a phone: the place he leaves is put away.
   world.clear();
   $("tip").textContent = "";
@@ -362,18 +374,20 @@ async function runRoad(i, road, trial = null) {
     R, s: trial ? {} : s, road, back, mild: ratio < 1.3, steady: !!s.steady, 
     // The arrival is written down together with the finish: the page may be gone before he taps on.
     keep: () => { if (!trial) { s.due = i; save(); } return !!trial || storage; },
-    gun: trial ? trial.gun : g?.k || null, sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet,
-    ammo: () => (trial ? lent.rounds : g ? loan + (g.m || 0) + count(bag, it.ammo) : 0), knife: trial ? trial.knife : has.knife,
-    names: { to: back ? "До дома" : "До фермы", here: trial ? "Проба окончена" : back ? "Туман позади" : "Вы на ферме", link: "Ферма связана с домом.", advice: trial || back || has.gun ? "" : has.spare ? "Наденьте оружие: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик у ворот." },
-    onShot() { if (trial) return void lent.rounds--; if (loan > 0) loan--; else if (g.m > 0) g.m--; else take(bag, it.ammo, 1); note(s, "shot"); save(); },
-    onStab() { if (!trial) { take(bag, "knife", 1); save(); } },
+    gun: trial ? trial.gun : g?.k || null, art: (trial ? trial.gun : g) ? panel.art(trial ? trial.gun : g.k) : "", sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet,
+    ammo: () => rounds, knife: trial ? trial.knife : has.knife,
+    balm: cure ? { art: panel.art(cure.k), hearts: heartsOf(ITEMS[cure.k].hp), left: () => cures } : null,
+    names: { to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, advice: trial || back || has.gun ? "" : has.spare ? "Возьмите оружие в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик " + (i === 1 ? "у тропы." : "у ворот.") },
+    onShot() { rounds--; if (trial) return; if (g.m > 0) g.m--; else take({ ...s, zone: 9 }, it.ammo, 1); note(s, "shot"); save(); },
+    onHeal() { cures--; if (trial) return; if (!--s.gear.quick.n) s.gear.quick = null; save(); },
+    onStab() { if (!trial) { s.gear.knife = null; save(); } },
     onEnd(done, how) {
       runner = null;
       // Once more: dark at once, the place behind is put away.
       if (how === "again") { veil.style.transition = "none"; veil.className = "on"; void veil.offsetWidth; veil.style.transition = ""; }
       document.body.classList.remove("running");
       last = performance.now();
-      if (how === "again") return void runRoad(i, road, trial);
+      if (how === "again") return void runRoad(i, road, { back, trial });
       if (done && !trial) { save(); return arrive(i); }
       // Back to where he started from. A trial leaves everything as it was.
       load(!trial);
@@ -393,8 +407,8 @@ async function runRoad(i, road, trial = null) {
 function travel(i) {
   if (s.wave) return say("Сначала отбейте атаку");
   if (away) return;
-  const road = roadTo(s.zone, i);
-  if (road && !isClear(s, road)) return void runRoad(i, road);
+  const { road, back, stop } = trip(s, s.zone, i);
+  if (road) return void runRoad(stop, road, { back });
   const veil = $("fade"), text = (t) => (veil.firstElementChild.textContent = t);
   away = paused = true;
   text("В пути: " + ZONES[i].name);
@@ -1001,15 +1015,19 @@ function inspect(f) {
   openFind(f);
 }
 const tally = (list) => { const m = {}; for (const o of list) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m; };
+// The first gun of the game: says what it is good for and puts it into his hand, once the other window is really closed.
+function firstGun() {
+  const find = () => s.bag.findIndex((o) => o && ITEMS[o.k].slot === "gun");
+  if (s.gear.gun || find() < 0) return;
+  setTimeout(() => !panel.mode && find() >= 0 && panel.open("dialog", { title: ITEMS[s.bag[find()].k].name, text: "Теперь в тумане можно стрелять на бегу: один палец ведёт, второй стреляет в ближайшего зомби. С оружием обратную дорогу можно расчистить.", actions: [["Экипировать", () => { if (find() >= 0 && equip(s, s.bag, find())) { if (!s.gear.gun.m) reload(s); play("equip"); changed(); } }], ["Позже"]] }), 120);
+}
 function openFind(f) {
   const list = world.place.fill(f), before = tally(list), close = () => {
     world.place.remember(f, shelf?.mine());
     shelf = null;
     world.place.redraw(f);
     changed();
-    const i = f.once ? s.bag.findIndex((o) => o && ITEMS[o.k].slot === "gun") : -1;
-    // Once this window is really closed.
-    if (i >= 0 && !s.gear.gun) setTimeout(() => !panel.mode && s.bag[i] && panel.open("dialog", { title: ITEMS[s.bag[i].k].name, text: "Теперь в тумане можно стрелять на бегу: коснитесь зомби. С оружием обратную дорогу можно расчистить.", actions: [["Экипировать", () => { const at = s.bag.findIndex((o) => o && ITEMS[o.k].slot === "gun"); if (at >= 0 && equip(s, s.bag, at)) { if (!s.gear.gun.m) reload(s); play("equip"); changed(); } }], ["Позже"]] }), 120);
+    if (f.once) firstGun();
   };
   // Does something of his own lie in it now?
   const kept = !!s.places[s.zone]?.loot?.[f.id]?.k;
@@ -1059,7 +1077,13 @@ function openStore(o) {
     changed();
     return;
   }
-  panel.open("store", { name: o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", onClose: () => { if ((o.loot || o.t === "corpse") && !list.some(Boolean)) finish(o); if (key) event(key); changed(); } });
+  panel.open("store", { name: o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", onClose: () => {
+    if ((o.loot || o.t === "corpse") && !list.some(Boolean)) finish(o);
+    if (key) event(key);
+    // The pistol behind the field is given once, here or at the farm.
+    if (o.t === "gift" && !s.count["once:gate"] && !list.some((v) => v?.k === "pistol")) { event("once:gate"); firstGun(); }
+    changed();
+  } });
 }
 function finish(o) {
   if (o.t === "corpse") { o.empty = true; o.age = 1e3; return; }
@@ -1069,7 +1093,7 @@ function finish(o) {
   fading.push(o);
 }
 const fading = [];
-const JUNK = { lead: [0x6f7884, 0x525a66], maize: [0xe8b83c, 0x7a9a44], patch: [0xe07a22, 0x5f7f45], fruit: [0xb8342a, 0xc8842c], sulfur: [0xe6c93a, 0x8d8a80], copper: [0x3fae8c, 0x6e6a70], coal: [0x1c1d21, 0x44454c], tree: [0xc08a5a, 0x8c5f3c, 0x476a50], birch: [0xe8e2d2, 0xc9a24a, 0x2e2b28], oak: [0x8a6240, 0x5d4a34, 0x7a5a2a], rock: [0xa9a4ad, 0x8b8790], ore: [0xc7622c, 0x6e6a70], stick: [0x9a6d4a], pebble: [0xb4adb2], grass: [0xb7993f, 0x8f8440], bush: [0x5f7f45, 0xc02428] };
+const JUNK = { lead: [0x6f7884, 0x525a66], maize: [0xe8b83c, 0x7a9a44], patch: [0xe07a22, 0x5f7f45], fruit: [0xb8342a, 0xc8842c], sulfur: [0xe6c93a, 0x8d8a80], copper: [0x3fae8c, 0x6e6a70], coal: [0x1c1d21, 0x44454c], tree: [0xc08a5a, 0x8c5f3c, 0x476a50], birch: [0xe8e2d2, 0xc9a24a, 0x2e2b28], oak: [0x8a6240, 0x5d4a34, 0x7a5a2a], maple: [0xb8562e, 0xd8903a, 0x8a7060], rock: [0xa9a4ad, 0x8b8790], ore: [0xc7622c, 0x6e6a70], stick: [0x9a6d4a], pebble: [0xb4adb2], grass: [0xb7993f, 0x8f8440], bush: [0x5f7f45, 0xc02428] };
 function work(dt) {
   const { o } = job, n = o.node;
   job.t += dt;
@@ -1140,7 +1164,8 @@ function collect(o, amount) {
   if (!o.node.tool) { play("pick"); burst(o.x, 0.35, o.z, JUNK[o.t], 5, 0.6, 0.06); }
   float(s, "+" + amount + " " + ITEMS[k].name);
   gainXp(o.node.xp);
-  finish(o);
+  // An apple tree stays where it is, only its apples are gone.
+  if (o.t === "fruit") { s.taken[o.id] = s.time; o.empty = true; world.restyle(o); } else finish(o);
   event("get:" + k, amount);
   save();
 }
@@ -1172,11 +1197,13 @@ function heal() {
 }
 function craft(k) {
   const r = RECIPES[k];
-  if (hasOne(s, k)) { play("full"); return say(ITEMS[k].name + (sumOf(s.bag, k) ? " у вас уже есть" : " уже лежит дома в ящике")); }
+  if (hasOne(s, k)) { play("full"); return say(ITEMS[k].name + (sumOf(s.bag, k) ? " у вас уже есть" : s.gear.knife?.k === k ? " уже на поясе" : " уже лежит дома в ящике")); }
   if (missing(s, r.cost).length || !staffed(s, r)) return play("full");
   const undo = JSON.stringify([s.bag, s.chest, s.built]);
   for (const [i, n] of Object.entries(r.cost)) take(s, i, n);
-  if (give(s, k, r.n || 1)) {
+  // The first knife goes to his belt, there it is ready for the road.
+  if (ITEMS[k].slot === "knife" && !s.gear.knife) s.gear.knife = make(k);
+  else if (give(s, k, r.n || 1)) {
     // Not enough room: put every material back.
     const [bag, chest, built] = JSON.parse(undo);
     s.bag.splice(0, s.bag.length, ...bag);
@@ -1267,16 +1294,14 @@ const panel = createPanel({
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
   reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
-  pocket,
+  hands, load() { const n = reload(s); if (n) { play("reload"); changed(); } return n; },
   // The road without a journey: for a quick look at it, with things that are lent.
   trial() {
     if (s.wave) return say("Сначала отбейте атаку");
     if (s.zone) return say("Пробный забег запускается дома");
-    const go = (t) => () => runRoad(4, ROADS.farm, t);
-    panel.open("dialog", { title: "Проба забега", text: "150 метров сквозь туман. Ничего не сохраняется, вещи дают на время.", actions: [["Без оружия", go({ gun: null, rounds: 0, knife: false })], ["Пистолет и 6 патронов", go({ gun: "pistol", rounds: 6, knife: false })], ["Только нож", go({ gun: null, rounds: 0, knife: true })], ["Отмена"]] });
+    const go = (road, trial) => () => runRoad(road.to, road, { trial }), kit = (road) => () => panel.open("dialog", { title: ZONES[road.to].name, text: road.length + " метров сквозь туман. Ничего не сохраняется, вещи дают на время.", actions: [["Без всего", go(road, { gun: null, rounds: 0, knife: false })], ["Пистолет, нож и аптечка", go(road, { gun: "pistol", rounds: 8, knife: true, balm: { k: "med", n: 1 } })], ["Только нож", go(road, { gun: null, rounds: 0, knife: true })], ["Отмена"]] });
+    panel.open("dialog", { title: "Проба забега", text: "Какую дорогу посмотреть?", actions: [...Object.values(ROADS).filter((r) => r.by === "foot").map((r) => [ZONES[r.to].name, kit(r)]), ["Отмена"]] });
   },
-  // For trying the road: rounds up to what one run needs. They are lent, nothing piles up.
-  refill() { const p = pocket(); if (p.gun && p.rounds < RUN.refill) { loan = RUN.refill - p.own; changed(); } },
   async fullscreen() {
     try {
       if (document.fullscreenElement) return await document.exitFullscreen();
@@ -1700,7 +1725,7 @@ function smash(b) {
 }
 
 // What the campaign asks for, translated into a place on the map or a button.
-const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch"], oaklog: ["oak:1"], stone: ["pebble", "rock"], iron: ["ore:2"], copper: ["copper:2"], coal: ["coal:2"], powder: ["crate:2"], fiber: ["grass"], hide: ["deer:1"], meat: ["deer:1"], nails: ["crate:1"], tape: ["crate:1"], bolts: ["crate:1"], chip: ["cache:3"], lead: ["lead:2"], sulfur: ["sulfur:2"], plastic: ["crate:3"], berry: ["bush"], motor: ["find:5"], battery: ["find:5"], wheel: ["find:5"], kevlar: ["find:5"] };
+const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch:1"], oaklog: ["oak:4"], maplelog: ["maple:5"], stone: ["pebble", "rock"], iron: ["ore:2"], copper: ["copper:2"], coal: ["coal:2"], powder: ["crate:2"], fiber: ["grass"], hide: ["deer:1"], meat: ["deer:1"], nails: ["crate:1"], tape: ["crate:1"], bolts: ["crate:1"], chip: ["cache:3"], lead: ["lead:2"], sulfur: ["sulfur:2"], plastic: ["crate:3"], berry: ["bush"], motor: ["find:5"], battery: ["find:5"], wheel: ["find:5"], kevlar: ["find:5"] };
 // Walks down the recipe tree to the first thing the hero can do right now.
 function want(k, build) {
   const up = build === "up", r = up ? { ...nextLevel(built(s, k)), at: k } : (build ? BUILDS : RECIPES)[k], spot = up ? k : madeAt(k), here = () => (s.zone && (build || r.at) ? { zone: 0 } : spot === "items" || spot === "build" ? { button: spot === "build" ? "build" : "craft", k } : { at: world.objects.find((o) => o.t === spot), k: up ? "up" : k });
@@ -1778,7 +1803,7 @@ function hud() {
     $("fire").classList.toggle("dim", !g.m && !sumOf(s.bag, it.ammo));
   }
   const shut = near?.door?.lock || near?.lock, bar = shut && refusal(shut), usable = near && !(near.empty), needs = (near?.node?.tool && !findTool(s, near.node.tool)) || !!bar;
-  set($("use"), glyph(shut ? "lock" : near?.t === "find" ? (near.seen ? "hand" : "search") : near && near.t === "furnace" ? "fire" : near && near.t === "gunbench" ? "gun" : near && isFort(near.built) ? "wall" : near && ["bench", "saw", "radio", "siren", "chest", "box", "smallbox", "truck", "crate", "cache"].includes(near.t) ? "gears" : near?.t === "well" ? "drop" : "hand"));
+  set($("use"), glyph(shut ? "lock" : near?.t === "find" ? (near.seen ? "hand" : "search") : near && near.t === "furnace" ? "fire" : near && near.t === "gunbench" ? "gun" : near && isFort(near.built) ? "wall" : near && ["bench", "saw", "radio", "siren", "chest", "box", "smallbox", "wardrobe", "truck", "crate", "cache", "gift"].includes(near.t) ? "gears" : near?.t === "well" ? "drop" : "hand"));
   $("use").classList.toggle("dim", !usable);
   $("use").classList.toggle("on", !!usable && !needs);
   chores();
@@ -1813,7 +1838,7 @@ function hud() {
   set($("quest"), html);
   radar();
 }
-const SYMBOL = Object.fromEntries(Object.entries(MARKS).map(([k, v]) => [k, { color: v[1], path: new Path2D(v[2]) }])), KIND = { tree: "tree", birch: "birch", oak: "oak", rock: "rock", ore: "ore", copper: "copper", coal: "coal", lead: "lead", sulfur: "sulfur", cell: "friend", friend: "friend", print: "print", crate: "crate", cache: "crate", chest: "crate", box: "crate", smallbox: "crate", bike: "crate" };
+const SYMBOL = Object.fromEntries(Object.entries(MARKS).map(([k, v]) => [k, { color: v[1], path: new Path2D(v[2]) }])), KIND = { tree: "tree", birch: "birch", oak: "oak", maple: "maple", rock: "rock", ore: "ore", copper: "copper", coal: "coal", lead: "lead", sulfur: "sulfur", cell: "friend", friend: "friend", print: "print", crate: "crate", gift: "crate", cache: "crate", chest: "crate", box: "crate", smallbox: "crate", bike: "crate" };
 function radar() {
   const c = $("radar").getContext("2d"), k = 9.6, L = s.l || 0, big = world.place;
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -2123,8 +2148,9 @@ export const ready = textures.then(async () => {
   hud();
   if (!s.look) panel.open("look");
   else if (current(s)?.say) speak(current(s).say);
+  if (anew) say("Прохождение сброшено, всё начинается заново");
   document.body.classList.add("ready");
-  try { const go = sessionStorage.getItem("sever.go"); sessionStorage.removeItem("sever.go"); if (go !== null) { const [i, trial] = [].concat(JSON.parse(go)); renewed = true; if (trial) runRoad(i, ROADS.farm, trial); else travel(i); } } catch { /* A private window without storage. */ }
+  try { const go = sessionStorage.getItem("sever.go"); sessionStorage.removeItem("sever.go"); if (go !== null) { const [i, how] = [].concat(JSON.parse(go)); renewed = true; if (how) runRoad(i, ROADS[how.road], how); else travel(i); } } catch { /* A private window without storage. */ }
   last = performance.now();
   requestAnimationFrame(loop);
 });

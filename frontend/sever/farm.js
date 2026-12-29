@@ -108,10 +108,7 @@ export const farm = {
   tufts: 1500,
   herbs: [["grass", 0xe8f0c8, 0.62, 0.42], ["meadow", 0xf4f0dc, 0.66, 0.5], ["hay", 0xf0e4c0, 0.6, 0.5], ["fern", 0xd8e8c0, 0.8, 0.5]],
   litter: 34,
-  shrub: { tone: "olive" },
   drift: { n: 26 },
-  wood: (x, z, row) => ({ kind: rand() < 0.3 ? "pine" : rand() < 0.2 ? "birch" : "round", tone: pick(["gold", "olive", "red", "green", "gold"]), k: 1.05 + rand() * 0.5 }),
-  open: (x, z) => x > -0.5 && x < 4.5 && z > 29,
   build(W, paint) {
     const { batch: b, put, fence } = W;
     // ---------- ground ----------
@@ -222,8 +219,6 @@ export const farm = {
     W.hedge(-16.3, -3.4, -11.7, -3.4, { h: 0.55, w: 0.4 }); W.bush(-3.4, -12.8, { k: 1.2, flowers: 0xe8a0b0 }); W.bush(-3.3, -10.9, { flowers: 0xf0e0e8 }); W.bush(-16.9, -8, { k: 1.1 });
     put("laundry", -11.5, -17.4, 0.06); put("woodpile", -16.9, -11.4, -E); put("stump", -18.2, -9.6, 0, { axe: true }); put("chips", -18, -9.2); put("doghouse", -0.6, -5.1, 0.35); put("hatch", -3.15, -7.15, 0, { lift: 0 }); W.floor(-4, -8.9, -1.45, -5.24, 0.09, false); put("bench", -5.6, -15.1, P);
     put("well", 4.6, -6.4, 0.2); put("bucket", 5.7, -5.4, 0, { full: 0x54747c });
-    W.tree(-17.9, -2.2, { k: 1.25, tone: "gold", r: 1.35 }); put("tireswing", -17, -1.3, 0.3);
-    W.tree(-0.9, -12.3, { k: 1.3, tone: "red" }); W.tree(5.6, 2.2, { k: 1.25, tone: "gold" });
 
     // ---------- the red barn ----------
     // A tack room, a feed store behind boards and a hayloft that looks down into the barn.
@@ -347,7 +342,8 @@ export const farm = {
     fence(-13.4, 11.2, -13.4, 20.9, "picket"); fence(-13.4, 20.9, -2, 20.9, "picket"); fence(-2, 20.9, -2, 17.4, "picket"); fence(-2, 15.9, -2, 11.2, "picket"); W.openings.push({ x: -2, z: 16.6, along: false });
 
     // ---------- orchard ----------
-    for (const [i, x] of [-12.6, -8.4, -4.2, 3.2, 7.2].entries()) for (const [j, z] of [-27, -23.2, -19.4].entries()) if (!(x > 0 && j === 2) && (i + j * 2) % 7 !== 5) { W.tree(x + wob(0.8), z + wob(0.8), { h: 1.55, r: 1.15, k: 0.95 + rand() * 0.2, tone: j % 2 ? "green" : "olive", fruit: i % 2 ? 0xc83a2c : 0xe0b040 }); b.at(x, z); for (let k = 0; k < 6; k++) { const px = wob(2.2), pz = wob(2.2); b.ball("*plain", i % 2 ? 0xb8382c : 0xd8a83c, px, 0.06, pz, 0.06, 0.06, 0.06, 7, 5); } if ((i + j) % 3 !== 2) W.node("fruit", x + (i === 2 ? -1.5 : 1), z + 1.1); }
+    // Every tree here bears apples that can be picked.
+    for (const [x, z] of [[-12.4, -26.8], [-12.8, -19.6], [-8.6, -23.4], [-4, -27.2], [-4.4, -19.2], [3.4, -22.8], [7, -26.6]]) W.node("fruit", x, z);
     put("ladder2", -8, -21.9, 0.4); put("applebox", -6.6, -21.6, 0.3); put("applebox", -7.4, -20.9, 1.2); put("applebox", -10.6, -25.4, 0.6); put("applebox", 5.2, -25.2, -0.3); put("picnic", 11.6, -23.6, 0.25);
     for (const [x, z] of [[21.4, -24.4], [23, -25.4], [24.6, -24], [22.6, -22.8], [26, -25.6]]) put("hive", x, z, wob(0.6));
     fence(19.4, -21, 28.4, -21, "ranch"); fence(19.4, -21, 19.4, -28, "ranch");
@@ -363,22 +359,20 @@ export const farm = {
     for (let i = 0; i < 44; i++) { const a = (i / 44) * 6.283 + wob(0.1), r = R(a) + wob(0.4), x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r; if (x > pier[0] - 0.3 && x < pier[2] + 0.3 && z < 18) continue; if (rand() < 0.62) W.rock(x, z, 0.22 + rand() * 0.34); if (rand() < 0.6) b.at(x + wob(0.7), z + wob(0.7)).on({ vary: 0.2 }, () => b.plant("reed", 0xffffff, 0, 0, 0.95, 1.55 + wob(0.5), rand() * 3, 2, 0.6)); }
     for (let i = 0; i < 9; i++) { const a = rand() * 6.283, r = R(a) * (0.35 + rand() * 0.45); b.at(px + Math.cos(a) * r, pz + Math.sin(a) * r).geo("plain", pick([0x4f7a44, 0x5e8a4e]), pad(), 0, 0.058, 0, [0.3, 1, 0.3], 0, rand() * 6, 0); if (i % 3 === 0) b.plant("bloom", 0xf8e8f0, 0.05, 0, 0.3, 0.2, 0, 2, 0, 0.06); }
     boat(W, -22.6, 18.4); put("bench", -16, 15.6, -1.2); put("bucket", -18.9, 14.9, 0); put("crates", -17.6, 14.2, 0.5, { n: 1, loot: "box", title: "Ящик рыбака" }); put("rod", -19.4, 18.9, 0);
-    W.tree(-28, 14.2, { k: 1.5, tone: "olive", r: 1.5 }); W.tree(-14.8, 26.4, { k: 1.3, tone: "gold" });
 
     // ---------- the road ----------
     for (const [x1, z1, x2, z2] of [[4.6, 29.4, 4.6, 14], [-0.8, 29.4, -0.8, 22], [4.6, 11.4, 4.6, 7.6], [12.6, -2.9, 19.4, -2.4]]) fence(x1, z1, x2, z2, "ranch");
     // Whoever comes from the road finds his first pistol here.
     put("crates", 5.2, 26.1, -0.35, { title: "Ящик у ворот", once: "gate", sure: { pistol: 1, ammo: 6 } }); put("lantern", 4.5, 25.6, 0);
     put("mailbox", -0.4, 27.6, E); put("arch", 1.9, 24.4, 0); for (const [x, z] of [[-1.7, 25], [-3.4, 5.2], [5.6, 11.6], [15, 9.8]]) put("pole", x, z, x > 0 ? E : 0.2, { lamp: x < -3 });
-    W.tree(13.4, 10.6, { k: 1.35, tone: "red" }); W.tree(27.8, -5, { k: 1.4, tone: "gold" }); W.tree(-28.2, -7.4, { k: 1.3, tone: "red" }); W.tree(12.6, -27.4, { kind: "birch" }); W.tree(15.2, -26, { kind: "birch" });
-    for (let i = 0; i < 26; i++) { const x = wob(56), z = wob(56); if (paint.at(x, z, 2) < 60 && paint.at(x, z, 0) < 60 && paint.at(x, z, 1) < 60 && !W.houses.some((h) => x > h.box[0] - 1.4 && x < h.box[2] + 1.4 && z > h.box[1] - 1.4 && z < h.box[3] + 2.6) && Math.hypot(x - px, z - pz) > 7.4 && !(x > 5 && z > 12)) W.bush(x, z, { tone: pick(["olive", "dark", "gold"]), k: 0.7 + rand() * 0.5 }); }
+
     // ---------- who is left, and what grows at the edges ----------
     const F = "farmer", C = "citizen", S = "sprinter";
     for (const [x, z, list, r] of [[0, -1.8, [F, F], 2.2], [20.6, 9.6, [F, C], 1.6], [-7.4, 14.4, [F, F], 3], [-7.6, -24.8, [F, F], 3.4], [8.6, -25.4, [C], 1], [-24.4, -23.4, [F], 1], [-18.4, 11.2, [C], 1]]) W.pack(x, z, list, r);
     W.foe(S, 13.4, 23.2); W.foe(F, 20.6, 19.4);
     for (const [x, z] of [[26.6, -27.8], [28.2, -26.6], [-27.4, 27.2], [-25.6, 28.4], [28.6, 27.6]]) W.foe("wolf", x, z);
-    for (const [t, x, z] of [["tree", -28.6, -1.8], ["tree", -27.4, 9.6], ["tree", 28.4, -9.4], ["tree", 27.6, -17.6], ["birch", 17.6, -28.2], ["birch", -15.4, -28.6], ["birch", -6.6, 28.6], ["oak", -28.6, 4], ["oak", 28.6, -0.8], ["oak", -18.4, 28.4], ["rock", -28.4, -11.6], ["rock", 28.4, -13.4], ["rock", -10.6, 28.6], ["rock", 15.6, -21.4],
-      ["stick", 9.4, 11.6], ["stick", -19.4, 9.2], ["stick", 3.4, -17.4], ["stick", -9.6, -18.4], ["pebble", 8.2, 2.7], ["pebble", -2.6, 9.4], ["pebble", 23.4, -6.4], ["pebble", -18.6, -7.4], ["bush", -26.6, 11.6], ["bush", 9.4, -20.2], ["bush", -14.6, -16.4]]) W.node(t, x, z);
+    for (const [t, x, z] of [["oak", -17.9, -2.2], ["oak", 5.6, 2.2], ["oak", -28, 14.2], ["oak", 13.4, 10.6], ["oak", 27.8, -5], ["oak", -28.2, -7.4], ["oak", -14.8, 26.4], ["oak", 15.4, -27], ["tree", -28.6, 4], ["tree", 28.4, -14.6], ["rock", -28.4, -11.6], ["rock", 28.4, -13.4], ["rock", -10.6, 28.6], ["rock", 15.6, -21.4],
+      ["stick", 9.4, 11.6], ["stick", -19.4, 9.2], ["stick", 3.4, -17.4], ["stick", -9.6, -18.4], ["pebble", 8.2, 2.7], ["pebble", -2.6, 9.4], ["pebble", 23.4, -6.4], ["pebble", -18.6, -7.4], ["bush", -26.6, 9.6], ["bush", 9.4, -20.2], ["bush", -14.6, -16.4], ["bush", 28.4, 2.6], ["bush", -6.6, 28.6]]) W.node(t, x, z);
     W.lamp(-7, 2.1, -3.6, 0xffc27a, 9, 7); W.lamp(12.6, 2.4, -6.2, 0xffb868, 16, 9); W.lamp(21, 2.5, 3.4, 0xffd8a0, 9, 8);
     return house;
   },

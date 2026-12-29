@@ -479,9 +479,10 @@ export function item(k) {
   if (k === "jeans") { g.add("plain", box, 0x4c6382, [0, 0.62, 0], [0.42, 0.2, 0.24]).add("plain", box, 0x4a3120, [0, 0.71, 0], [0.43, 0.05, 0.25]); for (const i of [-1, 1]) g.add("plain", capsule(0.11, 0.5), 0x4c6382, [i * 0.115, 0.28, 0]).add("plain", ball, 0x71869f, [i * 0.115, 0.32, 0.08], [0.13, 0.2, 0.08]); }
   if (k === "boots") for (const i of [-1, 1]) g.add("plain", ball, 0x744d30, [i * 0.17, 0.08, 0.1 + i * 0.05], [0.24, 0.2, 0.56]).add("plain", cyl, 0x744d30, [i * 0.17, 0.25, -0.03 + i * 0.05], [0.22, 0.36, 0.25]).add("plain", box, 0x1f1712, [i * 0.17, 0, 0.08 + i * 0.05], [0.21, 0.06, 0.54]).add("plain", cyl, 0xc4a274, [i * 0.17, 0.42, -0.03 + i * 0.05], [0.24, 0.05, 0.27]);
   if (k === "box" || k === "smallbox") { chestBox(g, k === "box" ? 1 : 0.7); }
+  if (k === "wardrobe") { wardrobe(g, 0.5); }
   if (LOGS[k]) for (const [x, y] of [[-0.17, 0], [0.17, 0], [0, 0.29]]) {
     const [bark, cut] = LOGS[k];
-    g.add(k === "oaklog" ? "bark" : "plain", cyl, bark, [x, y, 0], [0.32, 0.95, 0.32], [P / 2, 0, 0]);
+    g.add(k === "birchlog" ? "plain" : "bark", cyl, bark, [x, y, 0], [0.32, 0.95, 0.32], [P / 2, 0, 0]);
     for (const e of [-1, 1]) g.add("plain", cyl, cut, [x, y, e * 0.478], [0.27, 0.012, 0.27], [P / 2, 0, 0]).add("plain", cyl, 0x9a744a, [x, y, e * 0.485], [0.1, 0.012, 0.1], [P / 2, 0, 0]);
     if (k === "birchlog") for (let i = 0; i < 9; i++) g.add("plain", box, 0x2a2725, [x + Math.sin(i * 2.4) * 0.155, y + Math.cos(i * 2.4) * 0.155, -0.4 + i * 0.1], [0.1, 0.02, 0.03], [0, 0, -i * 2.4]);
   }
@@ -557,6 +558,12 @@ function planks(g, w, d, y, tint, n = Math.round(w / 0.4)) {
     g.add("wood", box, c, [-w / 2 + (i + 0.5) * (w / n), y, (rand() - 0.5) * 0.03], [w / n - 0.022, 0.08, d - 0.02]);
   }
 }
+// A tall cupboard of maple with two doors.
+function wardrobe(g, k = 1) {
+  const wood = 0xc87a4a, dark = 0x9a5834, pale = 0xd88e5c, at = (m, c, [x, y, z], [w, h, d]) => g.add(m, box, c, [x * k, y * k - (k < 1 ? 0.5 : 0), z * k], [w * k, h * k, d * k]);
+  at("wood", wood, [0, 1.02, 0], [1.5, 1.92, 0.62]); at("wood", dark, [0, 0.06, 0], [1.56, 0.12, 0.68]); at("wood", dark, [0, 2.02, 0], [1.64, 0.1, 0.74]);
+  for (const s of [-1, 1]) { at("wood", pale, [s * 0.37, 1.04, 0.325], [0.7, 1.76, 0.05]); for (const y of [0.62, 1.46]) at("wood", wood, [s * 0.37, y, 0.355], [0.5, 0.68, 0.03]); at("shiny", 0xd8c080, [s * 0.08, 1.04, 0.38], [0.04, 0.22, 0.04]); }
+}
 function chestBox(g, k = 1) {
   const part = (kind, tint, at, size) => g.add(kind, box, tint, at.map((v) => v * k), size.map((v) => v * k));
   part("wood", k < 1 ? 0xc9a878 : 0x9b9484, [0, 0.27, 0], [1.05, 0.52, 0.66]);
@@ -605,7 +612,7 @@ export function tree(i, kind = "tree") {
   return treeCache[v].clone();
 }
 
-const LOGS = { birchlog: [0xe9e4d8, 0xe3c896], oaklog: [0x9a7860, 0xc79a62] }, PLANKS = { plank: [0xd9a868, 0xe6ba7c, 0xf0c88c], birchplank: [0xe0d6bc, 0xeae2cc, 0xf6f0de], oakplank: [0x6a4a34, 0x76543c, 0x866248] };
+const LOGS = { birchlog: [0xe9e4d8, 0xe3c896], oaklog: [0x9a7860, 0xc79a62], maplelog: [0xb4a698, 0xf0d6ac] }, PLANKS = { plank: [0xd9a868, 0xe6ba7c, 0xf0c88c], birchplank: [0xe0d6bc, 0xeae2cc, 0xf6f0de], oakplank: [0x6a4a34, 0x76543c, 0x866248], mapleplank: [0xb8683c, 0xc87a4a, 0xd88e5c] };
 const ROCKS = { lead: [0x6f7884, 0x525a66], sulfur: [0xe6c93a, 0xc9a52a] };
 const INGOT = { ingot: 0xaab6bd, copperbar: 0xc9703c, steel: 0x5f7f9c };
 const bar = new T.CylinderGeometry(0.5, 0.71, 1, 4).rotateY(Math.PI / 4).toNonIndexed();
@@ -655,9 +662,12 @@ export function scenery(t, grade = 0) {
     for (let i = 0; i < 22; i++) g.add("leaf", twig, [0x9fb27a, 0x7d9a66, 0xb5c08a][i % 3], [0, 0.1, 0], [0.75, 0.95 - (i % 3) * 0.14, 0.75], [-0.35 - (i / 22) * 1.15, i * 2.4, 0]);
     for (let i = 0; i < 15; i++) { const a = i * 2.4, r = 0.2 + (i % 4) * 0.13; g.add("shiny", ball, 0xd8262a, [Math.cos(a) * r, 0.72 - r * 0.5, Math.sin(a) * r], [0.105, 0.105, 0.105]); }
   }
+  // An army box with a lantern on it: whoever comes out of the fog sees it at once.
+  if (t === "gift") { g.add("shiny", box, 0x5f7050, [0, 0.36, 0], [1.1, 0.62, 0.7]).add("shiny", box, 0x4c5a40, [0, 0.7, 0], [1.16, 0.1, 0.76]).add("plain", box, 0xe8e2cc, [0, 0.4, 0.356], [0.34, 0.09, 0.01]).add("plain", box, 0xe8e2cc, [0, 0.4, 0.356], [0.09, 0.34, 0.01]); for (const x of [-0.4, 0.4]) g.add("shiny", box, 0xc8b070, [x, 0.62, 0.36], [0.1, 0.14, 0.04]).add("wood", box, 0x6a5038, [x, 0.03, 0], [0.12, 0.08, 0.72]); g.add("shiny", cyl, 0x3a3e40, [0.3, 0.79, -0.05], [0.2, 0.06, 0.2]).add("shiny", cyl, 0x3a3e40, [0.3, 1.04, -0.05], [0.16, 0.05, 0.16]).add("glow", cyl, 0xffb45a, [0.3, 0.91, -0.05], [0.13, 0.2, 0.13]); }
   if (t === "crate") { g.add("wood", box, 0xd8c9a8, [0, 0.4, 0], [1.05, 0.78, 0.85]); for (const y of [0.1, 0.7]) g.add("wood", box, 0x8d8068, [0, y, 0], [1.13, 0.13, 0.93]); for (const x of [-0.5, 0.5]) g.add("wood", box, 0x8d8068, [x, 0.4, 0], [0.12, 0.8, 0.94]); }
   if (t === "cache") { g.add("metal", box, 0xc23a28, [0, 0.42, 0], [1.25, 0.76, 0.8]).add("metal", box, 0xd8543c, [0, 0.83, 0], [1.3, 0.1, 0.85]); for (const x of [-0.45, 0.45]) g.add("shiny", box, 0x2b3133, [x, 0.44, 0], [0.1, 0.86, 0.88]); g.add("glow", box, 0xffcf5a, [0, 0.6, 0.41], [0.24, 0.09, 0.03]); }
   if (t === "chest" || t === "box" || t === "smallbox") chestBox(g, t === "smallbox" ? 0.7 : 1);
+  if (t === "wardrobe") wardrobe(g);
   if (t === "barrel") g.add("metal", cyl, 0x5f7d86, [0, 0.5, 0], [0.72, 1, 0.72]).add("metal", torus, 0x4c666e, [0, 0.33, 0], [0.72, 0.72, 0.5], [P / 2, 0, 0]).add("metal", torus, 0x4c666e, [0, 0.68, 0], [0.72, 0.72, 0.5], [P / 2, 0, 0]);
   if (t === "fire") {
     g.add("plain", cyl, 0x1c1613, [0, 0.02, 0], [1.3, 0.04, 1.3]);

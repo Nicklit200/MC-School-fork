@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 // @ts-ignore: plain JS game module
-import { ROADS, RUN, fair, finishRun, isClear, left, progressOf, startRun, stepRun, total } from '../../sever/roads.js'
+import { ROADS, RUN, fair, finishRun, heartsOf, isClear, left, progressOf, startRun, stepRun, total, trip } from '../../sever/roads.js'
 
 type Input = { dir?: number; shoot?: string | null; armed?: number }
 const farm = ROADS.farm, sum = (l: number[]) => l.reduce((a, b) => a + b, 0)
@@ -40,6 +40,33 @@ describe('Sever road to the farm', () => {
     expect(startRun(s, farm, false, 1).foes.find((f: any) => f.group === 'fence').aim).toBe(0)
     play(s, false, 1)
     for (let seed = 1; seed <= 40; seed++) for (const back of [false, true]) for (const dir of [-1, 1]) expect(hold(s, back, dir, seed)).toBe('lost')
+  })
+
+  it('lets a hasty player through who only taps once per zombie', () => {
+    const luck = (a: number) => () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff }
+    const arrives = (shortest: number, longest: number) => {
+      let ok = 0
+      for (let seed = 1; seed <= 400; seed++) {
+        const r = luck(seed * 7919), s = { roads: { farm: { been: true } } }, run = startRun(s, farm, seed % 2 === 0, seed), taps = new Map<string, any>()
+        while (run.state === 'run') {
+          let dir = 0
+          for (const f of run.foes) {
+            if (f.state !== 'seen' && f.state !== 'grab') continue
+            const tap = taps.get(f.id) ?? { at: run.t + 0.4 + r() * 0.4, len: shortest + r() * (longest - shortest), dir: 0 }
+            taps.set(f.id, tap)
+            if (run.t < tap.at) continue
+            // Away from him, unless the edge of the road is there.
+            tap.dir ||= run.x > 2.4 ? -1 : run.x < -2.4 ? 1 : f.x > run.x ? -1 : 1
+            if (run.t < tap.at + tap.len) dir = tap.dir
+          }
+          stepRun(run, { dir })
+        }
+        ok += run.state === 'done' ? 1 : 0
+      }
+      return ok / 400
+    }
+    expect(arrives(0.3, 0.9)).toBeGreaterThan(0.8)
+    expect(arrives(0.2, 0.5)).toBeGreaterThan(0.35)
   })
 
   it('is free after three exact runs with a weapon', () => {
@@ -122,6 +149,26 @@ describe('Sever road to the farm', () => {
     expect(into(startRun({}, farm, false, 7), true, 40)).toEqual(['hurt'])
   })
 
+  it('gives hearts back for a bandage, one at a time and never more than he has room for', () => {
+    expect([25, 60, 120].map(heartsOf)).toEqual([1, 2, 3])
+    const run = startRun({}, farm, false, 5), step = (input: object) => stepRun(run, input).map((e: any) => e.t)
+    expect(step({ heal: 1 })).toEqual([])
+    run.hp = 1
+    expect(step({ heal: 1 })).toEqual(['heal'])
+    expect(run.hp).toBe(2)
+    // The next one has to wait a moment, so a nervous finger does not waste it.
+    expect(step({ heal: 1 })).toEqual([])
+    for (let t = 0; t < RUN.salve + 0.1; t += RUN.step) step({})
+    expect(step({ heal: 3 })).toEqual(['heal'])
+    expect(run.hp).toBe(RUN.hearts)
+    // In the grip only the knife helps.
+    run.hp = 1
+    run.balm = 0
+    run.held = { id: run.foes[0].id, t: 0 }
+    expect(step({ heal: 3 })).toEqual([])
+    expect(run.hp).toBe(1)
+  })
+
   it('stands still in the grip, whatever he presses', () => {
     const run = startRun({}, farm, false, 7, { knife: true })
     while (!run.held) stepRun(run, { dir: Math.abs(run.foes[0].x - run.x) > 0.15 ? Math.sign(run.foes[0].x - run.x) : 0 })
@@ -158,6 +205,21 @@ describe('Sever road to the farm', () => {
         if (run.hp < RUN.hearts) run.hp = RUN.hearts
       }
     }
+  })
+
+  it('leads to the first place only over the field, until the field is free', () => {
+    const s = {}, bor = ROADS.bor
+    expect(trip(s, 0, 1)).toMatchObject({ road: bor, back: false, stop: 1 })
+    expect(trip(s, 1, 0)).toMatchObject({ road: bor, back: true, stop: 0 })
+    // From the forest to another place he runs home first and walks on from there.
+    expect(trip(s, 1, 2)).toMatchObject({ road: bor, back: true, stop: 2 })
+    // Two dangerous roads: he comes out in between.
+    expect(trip(s, 4, 1)).toMatchObject({ road: farm, back: true, stop: 0 })
+    expect(trip(s, 0, 2).road).toBeNull()
+    Object.assign(s, { roads: { bor: { dead: bor.groups.flatMap((g: any) => [1, 2, 3].map((i) => g.id + i)) } } })
+    expect(trip(s, 0, 1)).toEqual({ road: null, back: false, stop: 1, free: 1 })
+    expect(trip(s, 1, 4)).toMatchObject({ road: farm, back: false, stop: 4 })
+    expect(trip(s, 1, 1).road).toBeNull()
   })
 
   it('survives a damaged save and does not know a road beyond the motorcycle', () => {

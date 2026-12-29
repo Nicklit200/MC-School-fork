@@ -187,6 +187,38 @@ describe('Sever inventory', () => {
     expect(inv.restore(JSON.stringify(s), null).step).toBe(8)
   })
 
+  it('puts every game from before the field aside, once', () => {
+    expect(inv.outdated(JSON.stringify({ v: 2, story: 2, step: 20 }))).toBe(true)
+    expect(inv.outdated(JSON.stringify({ v: 2, step: 3 }))).toBe(true)
+    expect(inv.outdated(JSON.stringify(inv.fresh()))).toBe(false)
+    for (const raw of [null, '', '{', 'null']) expect(inv.outdated(raw)).toBe(false)
+    // The copy can still be read: the steps that came in between are counted.
+    const at = (step: number) => STEPS[inv.restore(JSON.stringify({ ...inv.fresh(), story: 2, step }), null).step].tasks[0].key
+    expect([11, 12, 13, 15].map(at)).toEqual(['cut:rock', 'zone:1', 'kill:deer', 'craft:spear'])
+  })
+
+  it('takes only what he holds on the road: gun, knife and medicine have a place of their own', () => {
+    const s = inv.fresh()
+    s.bag[0] = inv.make('pistol'); s.bag[1] = { k: 'ammo', n: 12 }; s.bag[2] = inv.make('knife'); s.bag[3] = { k: 'med', n: 2 }
+    for (const i of [0, 2, 3]) expect(inv.equip(s, s.bag, i)).toBe(true)
+    expect([s.gear.gun.k, s.gear.knife.k, s.gear.quick.k]).toEqual(['pistol', 'knife', 'med'])
+    // Rounds count only when they are in the gun.
+    expect(s.gear.gun.m || 0).toBe(0)
+    expect(inv.reload(s)).toBe(8)
+    expect([s.gear.gun.m, s.bag[1].n]).toEqual([8, 4])
+    // One knife is enough, also when it hangs on the belt.
+    expect(inv.hasOne(s, 'knife')).toBe(true)
+    // A game from before the belt gets one.
+    const { knife: _, ...gear } = s.gear
+    expect(inv.restore(JSON.stringify({ ...s, gear }), null).gear.knife).toBeNull()
+  })
+
+  it('leads over the field with a knife and to the pistol behind it', () => {
+    const keys = STEPS.map((step: any) => step.tasks.map((t: any) => t.key)).flat(), i = keys.indexOf('zone:1')
+    expect(keys.slice(i - 1, i + 2)).toEqual(['craft:knife', 'zone:1', 'once:gate'])
+    expect(inv.fresh().gift.filter(Boolean).map((o: any) => [o.k, o.n])).toEqual([['pistol', 1], ['ammo', 6]])
+  })
+
   it('gives one skill point per level and leaves something to choose at level 100', () => {
     const s = inv.fresh()
     expect([inv.level(s).l, inv.points(s), inv.maxHp(s)]).toEqual([1, 1, 100])

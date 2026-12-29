@@ -3,7 +3,7 @@ import { ITEMS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, S
 import { POCKETS, hasOne, slotCount, shift, split, tidy, pour, equip, unequip, slotOf, defence, level, maxHp, count, missing, progress, note, sumOf, built, fortHp, upgrade, repair, isFort, secondsOf, loaded, running, choose, load, suits, fill, batches, packSize, rank, points, learn, barrier, canMend, mend, staffed, levelOf, nextLevel, canRaise, raise } from "./inventory.js";
 import { glyph, mark, MARKS } from "./icons.js";
 import { play, setVolume } from "./sound.js";
-import { ROADS, RUN, isClear, left, progressOf, roadTo, total } from "./roads.js";
+import { ROADS, RUN, heartsOf, isClear, left, progressOf, total, trip } from "./roads.js";
 
 const cap = (t) => t.replace(/[&<>"]/g, (c) => "&#" + c.charCodeAt(0) + ";");
 export function createPanel(g) {
@@ -21,7 +21,7 @@ export function createPanel(g) {
   function cell(where, i, o, locked, hint) {
     const it = o && ITEMS[o.k], chosen = same(sel, [where, i]);
     return '<button class="cell' + (locked ? " locked" : "") + (chosen ? " chosen" : "") + '" data-slot="' + where + ":" + i + '" aria-label="' + (it ? it.name + (o.n > 1 ? ", " + o.n : "") : locked ? "Нужен рюкзак" : "Пусто") + '"' + (locked ? " disabled" : "") + ">" +
-      (o ? art(o.k) + (it.max ? "<b>" + o.n + "</b>" : "") + (it.wear ? '<em><i style="width:' + (100 * o.w) / it.wear + '%"></i></em>' : "") : hint || "") + "</button>";
+      (o ? art(o.k) + (it.max > 1 ? "<b>" + o.n + "</b>" : "") + (it.wear ? '<em><i style="width:' + (100 * o.w) / it.wear + '%"></i></em>' : "") : hint || "") + "</button>";
   }
   const grid = (where, list, from, n, lock) => '<div class="cells">' + Array.from({ length: n }, (_, i) => cell(where, from + i, list[from + i], lock)).join("") + "</div>";
 
@@ -45,7 +45,7 @@ export function createPanel(g) {
     const o = at(sel);
     return '<section class="hero"><header><h1>' + String(l.l).padStart(2, "0") + "</h1><div><span>" + cap(s.look.name) + "<small>" + Math.ceil(s.hp) + " / " + maxHp(s) + '</small></span><i class="line"><i style="width:' + (100 * s.hp) / maxHp(s) + '%"></i></i></div></header>' +
       '<div class="vital"><span>' + glyph("food") + Math.round(s.food) + "</span><span>" + glyph("drop") + Math.round(s.water) + "</span><span>" + glyph("sword") + (w?.dmg || 8) + "</span><span>" + glyph("shield") + defence(s) + "%</span></div>" +
-      '<div class="doll"><div class="gears">' + bare("weapon", "sword") + bare("gun", "gun") + bare("back", "pack") + bare("quick", "heart") + '</div><div class="figure"></div><div class="gears">' + bare("head", "hair") + bare("body", "shield") + bare("legs", "craft") + bare("feet", "sneak") + "</div></div>" +
+      '<div class="doll"><div class="gears">' + bare("weapon", "sword") + bare("gun", "gun") + bare("knife", "knife") + bare("back", "pack") + bare("quick", "heart") + '</div><div class="figure"></div><div class="gears">' + bare("head", "hair") + bare("body", "shield") + bare("legs", "craft") + bare("feet", "sneak") + "</div></div>" +
       '<p class="note">' + (o ? (canMend(s, o) ? "<b>Починка:</b> " + Object.entries(FIXES[o.k]).map(([k, n]) => ITEMS[k].name.toLowerCase() + " " + n).join(", ") + ".<br>" : "") + about(o.k) : "Перетащите вещь в ячейку или коснитесь её дважды.") + "</p></section>";
   }
   function container() {
@@ -130,36 +130,68 @@ export function createPanel(g) {
       '<p class="note">Побеждено врагов: ' + s.kills + ". Опыт: " + s.xp + "." + (s.won ? " Кампания пройдена." : "") + "</p></section>";
   }
   // The road to the farm: dashed with a mark for every group until it is free, then a plain line.
+  // Every road that has to be run is drawn on the map: dashed and with a red point where somebody waits, green when it is free.
+  const CURVES = { bor: [43, 59, 50, 40, 73, 30], farm: [43, 59, 31, 42, 34, 22] };
   function roads() {
-    const road = ROADS.farm, free = isClear(s, road), rest = left(s, road), at = (t) => { const u = 1 - t; return [u * u * 43 + 2 * u * t * 31 + t * t * 34, u * u * 59 + 2 * u * t * 42 + t * t * 22]; };
-    return '<path d="M43 59Q31 42 34 22" fill="none" stroke-width="' + (free ? 1.3 : 0.8) + '" stroke="' + (free ? "#7fe08a" : "#ffb45a") + '"' + (free ? "" : ' stroke-dasharray="2 1.600"') + "/>" + '<path d="M34 22Q31 14 25.6 8" fill="none" stroke="#9aa39c66" stroke-width=".8" stroke-dasharray="1 2"/>' +
-      (free ? "" : road.groups.map((g, i) => { const [x, y] = at(g.at / road.length); return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="1.300" fill="' + (rest[i] ? "#e2503c" : "#7fe08a") + '"/>'; }).join(""));
+    return Object.entries(CURVES).map(([id, [x0, y0, cx, cy, x1, y1]]) => {
+      const road = ROADS[id], free = isClear(s, road), rest = left(s, road), at = (t) => { const u = 1 - t; return [u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1]; };
+      return '<path d="M' + x0 + " " + y0 + "Q" + cx + " " + cy + " " + x1 + " " + y1 + '" fill="none" stroke-width="' + (free ? 1.3 : 0.8) + '" stroke="' + (free ? "#7fe08a" : "#ffb45a") + '"' + (free ? "" : ' stroke-dasharray="2 1.600"') + "/>" +
+        (free ? "" : road.groups.map((g, i) => { const [x, y] = at(g.at / road.length); return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="1.300" fill="' + (rest[i] ? "#e2503c" : "#7fe08a") + '"/>'; }).join(""));
+    }).join("") + '<path d="M34 22Q31 14 25.6 8" fill="none" stroke="#9aa39c66" stroke-width=".8" stroke-dasharray="1 2"/>';
   }
   // What waits on the way and what the hero has with him.
-  function way(road) {
-    const rest = left(s, road), n = rest.reduce((a, b) => a + b, 0), has = g.pocket(), been = progressOf(s, road).been, spare = s.bag.find((o) => o && ITEMS[o.k].slot === "gun");
-    if (!n) return '<p class="trail free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>";
-    return '<p class="trail"><b>' + road.length + " м</b>около " + Math.round(road.length / RUN.speed) + " с, опасно. " + (been || n < total(road) ? "В поле " + (n === 1 ? "остался " : "осталось ") + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" +
-      (been || n < total(road) ? '<ul class="fields">' + road.groups.map((v, i) => '<li class="' + (rest[i] ? "" : "ok") + '">' + v.name + "<b>" + (rest[i] || glyph("check")) + "</b></li>").join("") + "</ul>" : "") +
-      '<p class="note">С собой: ' + (has.knife && (has.gun || has.spare) ? "нож, " : "") + (has.gun ? ITEMS[has.gun].name.toLowerCase() + ", патронов " + has.rounds + (has.rounds > has.own ? ", из них " + (has.rounds - has.own) + " только на этот забег" : "") : spare ? ITEMS[spare.k].name.toLowerCase() + " в рюкзаке, возьмите в руки" : has.knife ? "только нож, он спасёт от одного захвата" : "оружия нет, можно только уклоняться") + ".</p>";
+  function way({ road, stop, free }) {
+    if (!road) return free ? '<p class="trail free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>" : "";
+    const rest = left(s, road), n = rest.reduce((a, b) => a + b, 0), been = progressOf(s, road).been;
+    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail"><b>' + road.length + " м</b>около " + Math.round(road.length / RUN.speed) + " с, опасно. " + (been || n < total(road) ? "В поле " + (n === 1 ? "остался " : "осталось ") + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" +
+      (been || n < total(road) ? '<ul class="fields">' + road.groups.map((v, i) => '<li class="' + (rest[i] ? "" : "ok") + '">' + v.name + "<b>" + (rest[i] || glyph("check")) + "</b></li>").join("") + "</ul>" : "");
   }
   const beyond = () => '<section class="plan"><small>Далеко</small><h1>' + ROADS.air.name + '</h1><p class="trail">' + glyph("lock") + 'Нужен мотоцикл</p><p>Пешком туда не дойти: дорога длинная, и бродят по ней большие стаи.</p><ul class="needs"><li>' + glyph("next") + 'Механик, который соберёт мотоцикл</li><li>' + glyph("next") + 'Гараж 2 уровня</li><li>' + glyph("next") + 'Мотор, аккумулятор и два колеса</li></ul><p class="note">Эта дорога откроется в следующих обновлениях.</p></section>';
+  // Before a run, and before every trip from home, he packs. On a safe way back nobody needs that.
+  const packs = () => place !== s.zone && (!s.zone || !!trip(s, s.zone, place).road);
+  // What he could take into an empty hand: the gun that has rounds, the strongest medicine.
+  const fitting = (slot) => {
+    const worth = (o) => (slot === "gun" ? +!!(o.m || sumOf(s.bag, ITEMS[o.k].ammo)) : ITEMS[o.k].hp || 0);
+    return s.bag.filter((o) => o && slotOf(o.k) === slot).sort((a, b) => worth(b) - worth(a))[0];
+  };
+  function reach(slot) {
+    const o = !s.gear[slot] && fitting(slot);
+    if (!o || !tracked(() => equip(s, s.bag, s.bag.indexOf(o)))) return false;
+    sel = tapped = null;
+    play("equip");
+    return true;
+  }
+  // Packing: the backpack beside what he holds in his hands and wears. Only that goes with him through the fog.
+  function packing() {
+    const { road } = trip(s, s.zone, place), h = g.hands(), it = ITEMS[h.gun], what = it?.ammo === "arrow" ? "стрел" : "патронов";
+    const slot = (k, icon) => cell("gear", k, s.gear[k], false, '<span class="ghost">' + glyph(icon) + "</span>");
+    // An empty hand says what is missing, one tap on the cell or on the words takes it out of the backpack.
+    const empty = (k, name, without) => "<b>" + name + "</b>" + (fitting(k) ? btn("reach:" + k, "взять из рюкзака") : without);
+    const gun = it ? "<b>" + it.name + "</b>" + h.rounds + " из " + h.mag + " " + what + (h.more && h.rounds < h.mag ? "<em>в рюкзаке ещё " + h.more + "</em>" : "") : empty("gun", "Без оружия", "только уклоняться");
+    const hearts = h.balm ? heartsOf(ITEMS[h.balm.k].hp) : 0, cure = h.balm ? "<b>" + ITEMS[h.balm.k].name + "</b>" + (hearts === 1 ? "вернёт сердце" : hearts === 2 ? "вернёт 2 сердца" : "вернёт все сердца") : empty("quick", "Без аптечки", "лечиться нечем");
+    const knife = h.knife ? "<b>Нож</b>спасёт от захвата" : empty("knife", "Без ножа", "захват отнимет сердце");
+    return '<section class="hero packing"><header><h1>' + ZONES[place].name + "</h1><small>" + (road ? "Через туман, " + road.length + " м" : "Дорога свободна") + '</small></header><h3>В руках</h3><div class="hands">' +
+      [[slot("gun", "gun"), gun], [slot("knife", "knife"), knife], [slot("quick", "heart"), cure]].map(([c, t]) => "<div>" + c + "<p>" + t + "</p></div>").join("") + '</div><h3>На себе</h3><div class="worn">' +
+      [["weapon", "sword"], ["head", "hair"], ["body", "shield"], ["legs", "craft"], ["feet", "sneak"], ["back", "pack"]].map(([k, i]) => slot(k, i)).join("") + "</div>" +
+      '<p class="note">' + (road ? "На бегу есть только то, что в руках." : "Проверьте, всё ли нужное с вами.") + "</p>" +
+      "<footer>" + btn("tomap", "Карта") + (h.more && h.rounds < h.mag ? btn("load", "Зарядить", "teal") : "") + btn("depart", road ? "Бежать" : "В путь", "gold wide") + "</footer></section>";
+  }
   function district() {
-    const z = ZONES[place], road = roadTo(s.zone, place), run = road && !isClear(s, road);
+    const z = ZONES[place], t = place < 0 ? {} : trip(s, s.zone, place), run = !!t.road, road = run || t.free;
     return '<section class="atlas"><svg viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true"><rect width="160" height="90" fill="#26352f"/><path d="M0 60Q20 50 24 72T60 82L56 90H0Z" fill="#1d3942"/><path d="M0 63Q18 54 22 75T58 86" fill="none" stroke="#6d9aa055" stroke-width=".7"/><g fill="none" stroke="#c9d8b51c" stroke-width=".5">' +
       [9, 14, 19, 25].map((r) => '<ellipse cx="74" cy="28" rx="' + r * 1.5 + '" ry="' + r + '"/><ellipse cx="108" cy="58" rx="' + r * 1.3 + '" ry="' + r * 0.8 + '"/>').join("") + '</g><g fill="#3d5a43">' +
-      Array.from({ length: 70 }, (_, i) => { const x = 46 + ((i * 37) % 60) + (i % 3), y = 10 + ((i * 23) % 34); return '<path d="M' + x + " " + y + 'l1.700 4h-3.400Z"/>'; }).join("") + '</g><g fill="none" stroke-width="1.300" stroke="#d8b45a55"><path d="M13 27l13 4M12 30l13 4M11 33l13 4M10 36l13 4"/><path d="M14 11l10 3M13 14l10 3M12 17l10 3" stroke="#8fb35a55"/></g><path d="M118 65h9v6h-9ZM131 63h8v7h-8ZM144 67h8v6h-8ZM117 76h8v7h-8ZM143 78h10v6h-10Z" fill="#9a90825c"/><path d="M85 71h4v4h4v4h-4v4h-4v-4h-4v-4h4Z" fill="#d0686866"/><path d="M43 59Q50 40 73 30T131 24M43 59Q76 72 105 57T131 24M43 59Q54 77 74 79T134 76M105 57Q126 60 134 76" fill="none" stroke="#d3b37a88" stroke-width=".8" stroke-dasharray="2.500 1.500"/><path d="M118 14h26v20h-26Z" fill="#5d666a55"/>' + roads() + "</svg>" +
+      Array.from({ length: 70 }, (_, i) => { const x = 46 + ((i * 37) % 60) + (i % 3), y = 10 + ((i * 23) % 34); return '<path d="M' + x + " " + y + 'l1.700 4h-3.400Z"/>'; }).join("") + '</g><g fill="none" stroke-width="1.300" stroke="#d8b45a55"><path d="M13 27l13 4M12 30l13 4M11 33l13 4M10 36l13 4"/><path d="M14 11l10 3M13 14l10 3M12 17l10 3" stroke="#8fb35a55"/></g><path d="M118 65h9v6h-9ZM131 63h8v7h-8ZM144 67h8v6h-8ZM117 76h8v7h-8ZM143 78h10v6h-10Z" fill="#9a90825c"/><path d="M85 71h4v4h4v4h-4v4h-4v-4h-4v-4h4Z" fill="#d0686866"/><path d="M73 30Q96 20 131 24M43 59Q76 72 105 57T131 24M43 59Q54 77 74 79T134 76M105 57Q126 60 134 76" fill="none" stroke="#d3b37a88" stroke-width=".8" stroke-dasharray="2.500 1.500"/><path d="M118 14h26v20h-26Z" fill="#5d666a55"/>' + roads() + "</svg>" +
       ZONES.map((v, i) => '<button data-op="place:' + i + '" style="left:' + v.at[0] + "%;top:" + v.at[1] + '%" class="pin risk' + i + (i === place ? " on" : "") + '"><i></i><span>' + v.name + "</span>" + (i === s.zone ? "<small>Вы здесь</small>" : "") + "</button>").join("") + '<button data-op="far" class="pin shut' + (place < 0 ? " on" : "") + '" style="left:16%;top:8%"><i>' + glyph("lock") + "</i><span>" + ROADS.air.name + "</span></button></section>" +
-      (place < 0 ? beyond() : '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + ".</p>" + (road ? way(road) : "") + (run ? "" : '<div class="legend">' + z.marks.map((k) => "<span>" + mark(k) + MARKS[k][0] + "</span>").join("") + "</div>") +
+      (place < 0 ? beyond() : '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + ".</p>" + way(t) + (run ? "" : '<div class="legend">' + z.marks.map((k) => "<span>" + mark(k) + MARKS[k][0] + "</span>").join("") + "</div>") +
       (road ? "" : '<p class="note">' + (place > 3 ? "Враги возвращаются к каждой вылазке, полки наполняются через полчаса игры." : "Когда вы возвращаетесь, ресурсы и враги появляются снова. Дом и ящики не меняются.") + "</p>") +
-      "<footer>" + btn("go", place === s.zone ? "Остаться здесь" : run ? "Бежать" : road ? "Перейти" : "Отправиться", "gold wide", !!s.wave && place !== s.zone) + (run && g.pocket().gun && g.pocket().rounds < RUN.refill ? btn("refill", "Патроны до " + RUN.refill, "teal") : run && !g.pocket().gun && g.pocket().spare ? btn("arm", "Взять оружие", "teal") : "") + "</footer></section>");
+      "<footer>" + btn("go", place === s.zone ? "Остаться здесь" : packs() ? "Собраться" : road ? "Перейти" : "Отправиться", "gold wide", !!s.wave && place !== s.zone) + "</footer></section>");
   }
   function settings() {
     const bar = (k, label) => '<label class="slide">' + label + '<input type="range" min="0" max="1" step="0.05" value="' + s.sound[k] + '" data-volume="' + k + '" /></label>';
     return '<section class="plan narrow"><header>' + glyph("gear") + "<h2>Настройки</h2></header>" + bar("music", "Музыка и природа") + bar("sfx", "Звуки") +
       '<div class="stack">' + btn("help", "Как играть") + btn("trial", "Проба забега") + btn("steady", "Камера в забеге: " + (s.steady ? "ровно" : "покачивание")) + btn("face", "Изменить внешность") + btn("full", "На весь экран") + btn("leave", "Выйти к играм") + btn("reset", trash ? "Точно начать заново?" : "Новая игра", trash ? "red" : "") + '</div><p class="note">' + (g.saved() ? "Прогресс сохраняется в этом браузере." : "Хранилище браузера недоступно: прогресс не сохранится.") + "</p></section>";
   }
-  const HELP = [["Дорога на ферму", "Герой бежит сам. Палец слева или справа, A и D: уклониться. Коснитесь зомби, чтобы выстрелить. Нож спасает от одного захвата. Когда на дороге никого не останется, бежать больше не нужно"], ["Закрытые двери", "Доски отрывают ломом, решётки режут дисковой пилой с отрезным диском. Для решёток нужен «Взломщик» 3 ступени, для сейфов 5"], ["Обыск", "Кнопка с лупой: шкафы, холодильники, багажники, полки. Что видно на полке, то и лежит внутри"], ["Этажи", "По лестнице просто идите, вверх или вниз"], ["Городок и больница", "Без каски, бронежилета и оружия там долго не прожить. Шум собирает зомби со всей улицы"], ["Навыки", "За каждый уровень даётся очко. Кнопка со звездой, K: выберите, что прокачать"], ["Крафт", "В своём крафте то, что делается руками, и верстак с маленьким ящиком. Печь, столярный и оружейный верстак, сирену и рацию создают на верстаке. Стены открывает кнопка со стеной"], ["Огнестрел", "Отдельная кнопка с оружием, Q. Герой сам целится в ближнего врага, R перезарядка"], ["Станки", "Положите сырьё в печь или на столярный стол и займитесь делами. Готовое ждёт внутри"], ["Стены", "Подойдите к стене, чтобы улучшить или починить её. Стреляют через бойницы и окна"], ["Орда", "Зовите её сиреной, когда готовы. Враги приходят с одной стороны и ломают стены"], ["Движение", "Джойстик, WASD или нажатие на землю"], ["Удар", "Круглая кнопка с оружием, пробел. Удерживайте, чтобы бить подряд"], ["Действие", "Кнопка с рукой, E: собрать, обыскать, открыть"], ["Тише", "Ящик скрипит, и враги рядом могут услышать. Пригнитесь, чтобы открыть его тише"], ["Пригнуться", "Кнопка с фигурой, Ctrl или X. Вас хуже замечают, первый удар сильнее"], ["Авто", "F: герой сам собирает всё вокруг и защищается"], ["Инструменты", "Ветки, камни и траву берут руками. Для сосен нужен топор, для валунов и руды кирка"], ["Еда и вода", "Если они на нуле, здоровье тает. Сытый герой лечится сам"], ["Зелёная граница", "Дойдите до неё и перейдите, чтобы выбрать другое место. Других выходов нет"], ["Клавиши", "I рюкзак, C крафт, B стройка, J журнал, H лечение, Esc закрыть"]];
+  const HELP = [["Забег сквозь туман", "Между домом и другими местами герой бежит сам. Палец слева или справа, A и D: уклониться. Второй палец или круглая кнопка стреляют в ближайшего зомби. С собой только то, что в руках: оружие с заряженными патронами, нож и аптечка. Когда на дороге никого не останется, бежать больше не нужно"], ["Деревья", "Каждое дерево можно срубить топором. Дома растут только сосны. Берёзы ищите в Сосновом бору, дубы на Тихой ферме, клёны в городке и у больницы"], ["Закрытые двери", "Доски отрывают ломом, решётки режут дисковой пилой с отрезным диском. Для решёток нужен «Взломщик» 3 ступени, для сейфов 5"], ["Обыск", "Кнопка с лупой: шкафы, холодильники, багажники, полки. Что видно на полке, то и лежит внутри"], ["Этажи", "По лестнице просто идите, вверх или вниз"], ["Городок и больница", "Без каски, бронежилета и оружия там долго не прожить. Шум собирает зомби со всей улицы"], ["Навыки", "За каждый уровень даётся очко. Кнопка со звездой, K: выберите, что прокачать"], ["Крафт", "В своём крафте то, что делается руками, и верстак с маленьким ящиком. Печь, столярный и оружейный верстак, сирену и рацию создают на верстаке. Стены открывает кнопка со стеной"], ["Огнестрел", "Отдельная кнопка с оружием, Q. Герой сам целится в ближнего врага, R перезарядка"], ["Станки", "Положите сырьё в печь или на столярный стол и займитесь делами. Готовое ждёт внутри"], ["Стены", "Подойдите к стене, чтобы улучшить или починить её. Стреляют через бойницы и окна"], ["Орда", "Зовите её сиреной, когда готовы. Враги приходят с одной стороны и ломают стены"], ["Движение", "Джойстик, WASD или нажатие на землю"], ["Удар", "Круглая кнопка с оружием, пробел. Удерживайте, чтобы бить подряд"], ["Действие", "Кнопка с рукой, E: собрать, обыскать, открыть"], ["Тише", "Ящик скрипит, и враги рядом могут услышать. Пригнитесь, чтобы открыть его тише"], ["Пригнуться", "Кнопка с фигурой, Ctrl или X. Вас хуже замечают, первый удар сильнее"], ["Авто", "F: герой сам собирает всё вокруг и защищается"], ["Инструменты", "Ветки, камни и траву берут руками. Для сосен нужен топор, для валунов и руды кирка"], ["Еда и вода", "Если они на нуле, здоровье тает. Сытый герой лечится сам"], ["Зелёная граница", "Дойдите до неё и перейдите, чтобы выбрать другое место. Других выходов нет"], ["Клавиши", "I рюкзак, C крафт, B стройка, J журнал, H лечение, Esc закрыть"]];
   function creator() {
     const row = (k, label, icon, n) => '<div class="pickrow"><span>' + label + "</span>" + btn("look:" + k + ":-1:" + n, glyph("prev")) + "<b>" + glyph(icon) + "</b>" + btn("look:" + k + ":1:" + n, glyph("next")) + "</div>";
     return '<section class="creator"><div class="sex">' + btn("sex:0", "Мужчина", look.sex ? "" : "on") + btn("sex:1", "Женщина", look.sex ? "on" : "") + '</div><div class="side">' + row("skin", "Цвет кожи", "hand", LOOKS.skin.length) + row("tone", "Цвет волос", "brush", LOOKS.tone.length) + '</div><div class="figure"></div><div class="side">' + row("hair", "Причёска", "hair", LOOKS.hair.length) + (look.sex ? "" : row("beard", "Борода", "beard", LOOKS.beard.length)) + '</div><div class="sign"><input id="nick" maxlength="14" aria-label="Имя героя" value="' + cap(look.name) + '" />' + btn("accept", "Принять", "gold") + "</div></section>";
@@ -168,7 +200,7 @@ export function createPanel(g) {
     const d = store;
     return '<section class="plan narrow dialog"><h1>' + d.title + "</h1><p>" + d.text + '</p><div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";
   }
-  const VIEWS = { bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, station, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b + "</dd>").join("") + "</dl></section>" };
+  const VIEWS = { packing: () => inventory() + packing(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, station, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b + "</dd>").join("") + "</dl></section>" };
   function render() {
     const scroll = root.querySelector(".list,.bin")?.scrollTop;
     const lockedOpen = mode === "look" || mode === "dialog";
@@ -276,6 +308,10 @@ export function createPanel(g) {
   }
   function useItem(ref) {
     const o = at(ref), it = ITEMS[o.k];
+    // While he packs, everything that can be of use on the road goes into his hands, and rounds go into the gun.
+    if (mode === "packing" && ref[0] === "bag" && it.quick) { if (tracked(() => equip(s, s.bag, +ref[1]))) play("equip"); sel = null; return; }
+    if (mode === "packing" && ref[0] === "gear" && ref[1] === "quick") { if (tracked(() => unequip(s, "quick"))) play("equip"); else g.say("Ваш инвентарь полон"); sel = null; return; }
+    if (mode === "packing" && ref[0] === "bag" && o.k === ITEMS[s.gear.gun?.k]?.ammo) { g.load(); sel = null; return; }
     if (ref[0] === "gear" && it.slot) {
       if (tracked(() => unequip(s, ref[1]))) play("equip");
       else g.say(ref[1] === "back" ? "Сначала освободите рюкзак" : "Ваш инвентарь полон");
@@ -329,9 +365,14 @@ export function createPanel(g) {
     else if (cmd === "page") page = +a;
     else if (cmd === "place") g.warm(place = +a);
     else if (cmd === "far") place = -1;
-    else if (cmd === "refill") { g.refill(); play("reload"); }
-    else if (cmd === "arm") { if (tracked(() => equip(s, s.bag, s.bag.findIndex((o) => o && ITEMS[o.k].slot === "gun")))) play("equip"); }
-    else if (cmd === "go") { const to = place; close(); if (to !== s.zone) g.travel(to); return; }
+    else if (cmd === "reach") reach(a);
+    else if (cmd === "load") { if (!g.load()) g.say("Патронов в рюкзаке нет"); }
+    else if (cmd === "tomap") { mode = "map"; sel = null; }
+    else if (cmd === "depart") { const to = place; close(); g.travel(to); return; }
+    else if (cmd === "go") {
+      if (packs()) { mode = "packing"; sel = tapped = null; play("open"); }
+      else { const to = place; close(); if (to !== s.zone) g.travel(to); return; }
+    }
     else if (cmd === "help") mode = "help";
     else if (cmd === "face") return open("look");
     else if (cmd === "full") return g.fullscreen();
@@ -394,6 +435,7 @@ export function createPanel(g) {
     const now = performance.now();
     trash = false;
     if (has && tapped && same(tapped.ref, ref) && now - tapped.at < 380) { tapped = null; quick(ref); }
+    else if (mode === "packing" && !has && ref[0] === "gear" && reach(ref[1])) tapped = null;
     else { tapped = { ref, at: now }; sel = has ? ref : null; play("click"); }
     render();
   }

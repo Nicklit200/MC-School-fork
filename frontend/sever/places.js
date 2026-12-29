@@ -141,7 +141,6 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       for (const R of [d.a, d.b]) if (R) W.openRoom(R, now);
       W.changed?.(d.x, d.z, d.l);
     },
-    tree: (x, z, o) => { tree(batch, x, z, o); W.solids.push({ x, z, hw: 0.2, hd: 0.2, turn: 0 }); },
     bush: (x, z, o = {}) => { bush(batch, x, z, o); if (o.solid) W.solids.push({ x, z, hw: 0.3, hd: 0.3, turn: 0 }); },
     hedge: (x1, z1, x2, z2, o = {}) => { hedge(batch, x1, z1, x2, z2, o); W.solids.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, hw: Math.hypot(x2 - x1, z2 - z1) / 2, hd: (o.w || 0.6) / 2, turn: Math.atan2(z1 - z2, x2 - x1), tall: (o.h || 0.9) > 1.3 }); },
     fence: (...a) => fence(W, ...a),
@@ -157,16 +156,6 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   for (const d of W.doors) if (d.lock) bolt(W, d);
   const free = grid(W);
   W.hits = free;
-  // Trees close around the place.
-  for (let row = 0; row < 3; row++) {
-    const far = E + 2 + row * 2.6, n = Math.round((far * 8) / (2.5 + row * 0.25));
-    for (let i = 0; i < n; i++) {
-      const t = (i + rand() * 0.7 + row * 0.4) / n * 4, side = Math.floor(t) % 4, u = ((t % 1) * 2 - 1) * far, q = far + (rand() - 0.5) * 1.3, [x, z] = [[u, -q], [q, u], [-u, q], [-q, -u]][side];
-      if (plan.open?.(x, z)) continue;
-      tree(batch, x, z, { ...plan.wood(x, z, row), far: row > 0 });
-      if (rand() < 0.4 && !row) bush(batch, x + rand() * 1.6 - 0.8, z + rand() * 1.6 - 0.8, plan.shrub);
-    }
-  }
   const { ground, turf } = land(W, plan, paint, mood, free);
   const built = batch.build(root, deep);
   W.groups = built.groups;
@@ -236,15 +225,20 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     },
     bike: plan.bike, fill: (f) => fill(W, f), redraw: (f) => redraw(W, f), remember: (f, mine) => remember(W, f, mine),
     // Things that grow here look like the rest of the place.
-    model(t) {
+    model(t, bare) {
       const b = new Batch();
       b.name = "thing";
       if (t === "tree") tree(b, 0, 0, { kind: "pine", k: 0.86 });
       else if (t === "birch") tree(b, 0, 0, { kind: "birch", tone: "gold", k: 1 });
-      else if (t === "oak") tree(b, 0, 0, { kind: "round", tone: rand() < 0.5 ? "olive" : "red", k: 1.3 });
+      else if (t === "oak") tree(b, 0, 0, { kind: "round", tone: "olive", k: 1.3, r: 1.4 });
+      else if (t === "maple") tree(b, 0, 0, { kind: "round", tone: rand() < 0.6 ? "red" : "gold", h: 2.5, k: 1.15 });
       else if (t === "maize") { b.at(0, 0).shade(0.5, 0.5); for (let i = 0; i < 3; i++) b.plant("corn", 0xffffff, (i - 1) * 0.24, (i % 2) * 0.2, 0.9, 1.7, i * 1.1, 2, 0.4); for (const [x, y, z] of [[-0.2, 0.75, 0.18], [0.16, 0.9, 0.22], [0.02, 0.6, 0.26]]) b.rod("*plain", 0xf0c03c, x, y, z, x + 0.05, y + 0.24, z + 0.05, 0.05, 7, 0.02); }
       else if (t === "patch") { b.at(0, 0).shade(0.6, 0.6); for (let i = 0; i < 4; i++) b.tuft("vineleaf", 0xf0f4d8, Math.cos(i * 1.6) * 0.36, 0.14, Math.sin(i * 1.6) * 0.36, 0.5, 0.5, 2, 0.1); pumpkin(b, 0, 0, 0.3); }
-      else if (t === "fruit") { b.at(0, 0); for (let i = 0; i < 6; i++) b.ball("*plain", [0xb8342a, 0xc8842c, 0xa82c28][i % 3], Math.cos(i * 1.3) * 0.2 * (i ? 1 : 0), 0.06, Math.sin(i * 1.3) * 0.2 * (i ? 1 : 0), 0.066, 0.062, 0.066, 8, 6); b.mark("leavesA", 0xffffff, 0, 0, 0.9, 0.9, 1, 0.9); }
+      else if (t === "fruit") {
+        const hex = [0xb8342a, 0xd8a83c, 0xc84a2c][Math.floor(rand() * 3)];
+        tree(b, 0, 0, { h: 1.55, r: 1.15, k: 1.05, tone: rand() < 0.5 ? "green" : "olive", fruit: bare ? 0 : hex });
+        if (!bare) for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.5 + rand() * 0.9; b.ball("*plain", hex, Math.cos(a) * r, 0.06, Math.sin(a) * r, 0.066, 0.062, 0.066, 7, 5); }
+      }
       else return null;
       return b.mesh();
     },

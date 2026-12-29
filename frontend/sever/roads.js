@@ -5,28 +5,62 @@
 export const RUN = {
   speed: 5, side: 3.6, strafe: 4, ease: 0.1,
   appear: 15, clear: 12, grab: 6, touch: 0.8, walk: 1.3, room: 1.6,
-  hearts: 3, mercy: 1, range: 12, rate: 0.35, refill: 6, step: 1 / 60,
+  hearts: 3, mercy: 1, range: 12, rate: 0.35, step: 1 / 60,
   // How long a zombie holds the hero before it bites. Enough time to draw the knife, if there is one.
   hold: 1.4,
+  // Between two bandages.
+  salve: 1.2,
 };
 // `at` counts from the near end. from: middle walks to the middle of the road, right and left cut the
 // hero off from that side, hunt comes for him from either side. A road back is the same road.
 export const ROADS = {
-  farm: {
-    id: "farm", from: 0, to: 4, by: "foot", length: 150,
+  // The first one of the game: over the field to the edge of the pines.
+  bor: {
+    id: "bor", from: 0, to: 1, by: "foot", length: 150, link: "Сосновый бор связан с домом.",
     groups: [
-      { id: "fence", name: "Изгородь", at: 35, n: 3, from: "middle" },
-      { id: "hay", name: "Сено", at: 65, n: 3, from: "right" },
-      { id: "tree", name: "Дерево", at: 95, n: 3, from: "left" },
-      { id: "cart", name: "Телега", at: 125, n: 3, from: "hunt" },
+      { id: "fence", name: "Изгородь", at: 35, n: 3, from: "middle", look: ["citizen", "walker", "farmer"] },
+      { id: "hay", name: "Сено", at: 65, n: 3, from: "right", look: ["farmer", "citizen", "walker"] },
+      { id: "logs", name: "Бурелом", at: 95, n: 3, from: "left", look: ["walker", "citizen", "walker"] },
+      { id: "tower", name: "Вышка", at: 125, n: 3, from: "hunt", look: ["walker", "farmer", "citizen"] },
+    ],
+  },
+  farm: {
+    id: "farm", from: 0, to: 4, by: "foot", length: 150, link: "Ферма связана с домом.",
+    groups: [
+      { id: "fence", name: "Изгородь", at: 35, n: 3, from: "middle", look: ["citizen", "farmer", "walker"] },
+      { id: "hay", name: "Сено", at: 65, n: 3, from: "right", look: ["farmer", "farmer", "citizen"] },
+      { id: "tree", name: "Дерево", at: 95, n: 3, from: "left", look: ["farmer", "walker", "citizen"] },
+      { id: "cart", name: "Телега", at: 125, n: 3, from: "hunt", look: ["farmer", "citizen", "farmer"] },
     ],
   },
   // The next one. Nobody walks that far.
   air: { id: "air", from: 4, to: null, by: "bike", length: 900, groups: [], name: "Старый аэродром", needs: ["Мотоцикл", "Его соберёт механик, когда вы его найдёте"] },
 };
+// Places without a road of their own so far: nothing happens on the way from home.
+const OPEN = [[0, 2], [0, 3], [0, 5], [0, 6]];
 export const foesOf = (g) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1));
-// The farm lies at the end of its road: whoever goes there or comes from there has to take it.
-export const roadTo = (a, b) => (a === b ? null : Object.values(ROADS).find((r) => r.by === "foot" && (r.to === b || r.to === a)) || null);
+// The way from one place to another. All places hang together in one net, and roads that are free cost nothing.
+// If a dangerous one is on the way it has to be run: `back` tells from which end, `stop` where he comes out,
+// that is as far as nothing else is in the way. `free` counts the roads he has cleared and can simply walk.
+export function trip(s, a, b) {
+  const roads = Object.values(ROADS).filter((r) => r.by === "foot"), links = [...OPEN.map(([p, q]) => ({ p, q, w: 0 })), ...roads.map((road) => ({ p: road.from, q: road.to, w: isClear(s, road) ? 0 : 1, road }))];
+  const best = new Map([[a, { n: 0, way: [] }]]), open = [a];
+  while (open.length) {
+    open.sort((x, y) => best.get(x).n - best.get(y).n);
+    const at = open.shift(), { n, way } = best.get(at);
+    for (const l of links) {
+      const to = l.p === at ? l.q : l.q === at ? l.p : null;
+      if (to === null || (best.get(to)?.n ?? 1e9) <= n + l.w) continue;
+      best.set(to, { n: n + l.w, way: [...way, { ...l, to }] });
+      open.push(to);
+    }
+  }
+  const way = best.get(b)?.way || [], i = way.findIndex((l) => l.w), free = way.filter((l) => l.road && !l.w).length;
+  if (i < 0) return { road: null, back: false, stop: b, free };
+  let stop = way[i].to;
+  for (const l of way.slice(i + 1)) { if (l.w) break; stop = l.to; }
+  return { road: way[i].road, back: way[i].to === way[i].road.from, stop, free };
+}
 
 // What the player has done on a road. Unknown or damaged entries are dropped, new groups join by themselves.
 export function progressOf(s, road) {
@@ -63,7 +97,7 @@ export function startRun(s, road, back = false, seed = 1, { knife = false } = {}
     const flip = back ? -1 : 1, side = from === "right" ? flip : from === "left" ? -flip : rand() < 0.5 ? -1 : 1;
     foes.push({ id, group: g.id, from, side, z: back ? road.length - g.at : g.at, x: side * (from === "middle" ? 1.7 : from === "hunt" ? HUNT : 4.5), aim: from === "middle" ? 0 : null, state: "hidden", hit: false });
   }
-  return { id: "run" + seed, road: road.id, back, m: 0, x: 0, vx: 0, hp: RUN.hearts, mercy: 0, t: 0, wait: 0, shots: 0, knife: knife ? 1 : 0, held: null, foes, killed: [], state: "run" };
+  return { id: "run" + seed, road: road.id, back, m: 0, x: 0, vx: 0, hp: RUN.hearts, mercy: 0, balm: 0, t: 0, wait: 0, shots: 0, knife: knife ? 1 : 0, held: null, foes, killed: [], state: "run" };
 }
 
 // Is there always a gap wide enough that he can still reach? Tells whether a meeting is fair.
@@ -77,8 +111,8 @@ export function fair(x, foes, time) {
 
 const say = (run, list, t, f) => list.push({ t, id: f?.id, side: f ? Math.sign(f.x - run.x) || 1 : 0 });
 // One step of the clock. input: dir -1, 0 or 1, shoot with the id of a zombie, stab while one of them
-// holds the hero. Returns what happened.
-export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false } = {}, dt = RUN.step) {
+// holds the hero, heal with the number of hearts a bandage gives. Returns what happened.
+export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, heal = 0 } = {}, dt = RUN.step) {
   const out = [];
   if (run.state !== "run") return out;
   run.t += dt;
@@ -95,6 +129,8 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false } 
   }
   run.wait -= dt;
   run.mercy -= dt;
+  run.balm -= dt;
+  if (heal && run.hp < RUN.hearts && run.balm <= 0) { run.hp = Math.min(RUN.hearts, run.hp + heal); run.balm = RUN.salve; say(run, out, "heal"); }
   // One accepted shot is one round and one zombie.
   if (shoot && armed > 0 && run.wait <= 1e-9) {
     const f = run.foes.find((o) => o.id === shoot);
@@ -112,8 +148,8 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false } 
     if (away < -RUN.touch) { f.state = "past"; say(run, out, "past", f); continue; }
     if (f.state === "hidden" && away <= RUN.appear) {
       f.state = "seen";
-      // A hunter comes out on the side where the hero runs: hugging one edge all the way is no way through.
-      if (f.from === "hunt" && Math.abs(run.x) > 1) { f.side = Math.sign(run.x); f.x = f.side * HUNT; }
+      // Whoever hugs the edge finds the hunter on his side: one finger held down all the way is no way through.
+      if (f.from === "hunt" && Math.abs(run.x) > 3) { f.side = Math.sign(run.x); f.x = f.side * HUNT; }
       say(run, out, "seen", f);
     }
     if (f.state === "hidden") continue;
@@ -141,6 +177,8 @@ function gap(ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, -(ax * dx + az * dz) / l)) : 0;
   return Math.hypot(ax + dx * t, az + dz * t);
 }
+// How many hearts a thing from the medicine box gives back: a bandage one, a first aid kit two, the big one all.
+export const heartsOf = (hp) => Math.min(RUN.hearts, Math.ceil(hp / 40));
 export const canShoot = (run, f) => (f.state === "seen" || f.state === "grab") && f.z - run.m > 0 && f.z - run.m <= RUN.range;
 
 // The end of an attempt. Only a run to the far end counts, and it counts once.

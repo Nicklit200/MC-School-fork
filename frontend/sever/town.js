@@ -131,10 +131,7 @@ export const town = {
   tufts: 900,
   herbs: [["grass", 0xdce8c8, 0.62, 0.42], ["hay", 0xe8dcc0, 0.55, 0.45], ["meadow", 0xe8ecdc, 0.6, 0.46], ["fern", 0xc8dcb8, 0.75, 0.46]],
   litter: 70,
-  shrub: { tone: "olive" },
   drift: { n: 24, tones: [0xd8942e, 0xc8702a, 0xb8502a, 0xe8e2d4] },
-  wood: () => ({ kind: rand() < 0.2 ? "bare" : rand() < 0.25 ? "birch" : "round", tone: pick(["gold", "olive", "red", "olive"]), k: 1.05 + rand() * 0.45 }),
-  open: (x, z) => (Math.abs(z - 4) < 7 && Math.abs(x) > 30) || (Math.abs(x + 2) < 6 && Math.abs(z) > 30) || (z < -34 && x > -34 && x < 33) || (x < -34 && z > -20 && z < 9) || (x > 34 && x < 39 && z > -27 && z < -14),
   build(W, paint) {
     const { batch: b, put, fence } = W;
     // ---------- streets ----------
@@ -435,7 +432,6 @@ export const town = {
     for (const [x0, x1] of [[-21, -14.8], [-11.6, -6.6]]) W.hedge(x0, -21, x1, -21, { h: 0.6, w: 0.45 });
     put("bench", -16.4, -21.7, 0, { solid: 1 }); put("bench", -10.2, -21.7, 0); put("planter", -14.9, -20.2, 0, { w: 1.1 }); put("planter", -11.5, -20.2, 0, { w: 1.1 });
     put("car", -17.6, -19.2, E + 0.05, { hex: 0x55735c, roof: true, open: true }); put("car", -9.4, -18.2, -E, { hex: 0x8a8f92, flat: true }); put("dumpster", -7.8, -15.4, P); put("dumpster", -10, -15.4, P, { hex: 0x4a6a78 }); put("trash", -11.8, -15.3); put("laundry", -26.4, -21.6, 0.5);
-    W.tree(-23.4, -23.6, { k: 1.3, tone: "gold" }); W.tree(-19, -15.8, { k: 1.05, tone: "red" }); W.tree(-14, -15.7, { k: 1, tone: "olive" });
     // The playground.
     paint.blob(2, -28.6, -26.4, 5, 0.9); put("slide", -31.2, -24.8, 0.4); put("swing", -27, -28.6, 0.15); put("carousel", -27.8, -24.6); put("sandbox", -31, -29.4, 0.1); put("bench", -24.2, -27.4, -E); b.at(-23.8, -25).mark("hopscotch", 0xffffff, 0, 0, 1, 3, 0.2, 0.85, 0.012);
     fence(-33.4, -32, -23.4, -32, "picket"); fence(-33.4, -22, -33.4, -32, "picket"); W.bush(-24, -30.6); W.bush(-32.8, -22.6, { tone: "gold" });
@@ -448,7 +444,6 @@ export const town = {
     for (const [x, z, w, d] of [[11.9, -32.6, 13, 0.09], [11.9, -27, 13, 0.09], [5.4, -29.8, 0.09, 5.6], [18.4, -29.8, 0.09, 5.6], [11.9, -29.8, 0.09, 5.6], [8, -29.8, 0.09, 2.2], [15.8, -29.8, 0.09, 2.2], [6.7, -28.7, 2.6, 0.09], [6.7, -30.9, 2.6, 0.09], [17.1, -28.7, 2.6, 0.09], [17.1, -30.9, 2.6, 0.09]]) b.at(x, z).mark("stripe", 0xf0e8d8, 0, 0, w, d, 0, 0.75, 0.011);
     b.at(11.9, -29.8); for (let i = 0; i < 14; i++) { const a = (i * P) / 7; b.mark("stripe", 0xf0e8d8, Math.sin(a) * 1.1, Math.cos(a) * 1.1, 0.5, 0.09, a, 0.75, 0.011); }
     put("hoop", 5.2, -29.8, E); put("hoop", 18.6, -29.8, -E); put("bench", 9, -26, P); put("bench", 14.6, -26, P); put("ball", 13.4, -28.4); put("ball", 7, -26.4, 1, { hex: 0xe8e0d0 }); put("bike", 17, -25.9, 1.4, { hex: 0x4a7aa0, down: true }); fence(4.4, -33.6, 19.4, -33.6, "mesh");
-    W.tree(20.6, -32, { tone: "olive", k: 1.2 }); W.bush(4.2, -26.6, { tone: "gold" }); W.bush(19.6, -26.8, { tone: "olive" });
 
     // ---------- the garages ----------
     W.house({
@@ -465,7 +460,7 @@ export const town = {
         f("citizen", 2.8, 4.4); f("citizen", 5.4, 4.4); f("citizen", 6.4, 2.6);
       },
     });
-    put("tires", 21.6, -20.6, 0.3); put("car", 30.6, -17.4, E + 0.2, { burnt: true }); put("woodpile", 33, -23.4, -E); put("barrel", 21.4, -19.4, 0, { hex: 0x5a7a5a }); W.tree(21.2, -29.4, { kind: "bare", k: 1.4 });
+    put("tires", 21.6, -20.6, 0.3); put("car", 30.6, -17.4, E + 0.2, { burnt: true }); put("woodpile", 33, -23.4, -E); put("barrel", 21.4, -19.4, 0, { hex: 0x5a7a5a });
 
     // ---------- the bus ----------
     const YELLOW = 0xe0b030;
@@ -524,14 +519,14 @@ export const town = {
       },
     });
     for (const [x1, z1, x2, z2] of [[22.6, 23.2, 22.6, 32.6], [33.2, 12.6, 33.2, 32.6], [22.6, 12.6, 33.2, 12.6], [22.6, 12.6, 22.6, 22.2], [22.6, 32.6, 33.2, 32.6]]) if (!(x1 === 22.6 && z1 === 23.2)) fence(x1, z1, x2, z2, "brick"); else { fence(22.6, 26.2, 22.6, 32.6, "brick"); }
-    W.openings.push({ x: 22.6, z: 24.4, along: false }); put("mailbox", 22.1, 26.6, -E); put("car", 31.4, 26.8, 0.04, { hex: 0x3f5a78, kind: "sedan" }); W.tree(25.4, 29.4, { k: 1.25, tone: "red" }); W.bush(24, 23.4, { flowers: 0xe8a0b0 }); W.bush(32.3, 23.2, { flowers: 0xf0e0c0 }); put("picnic", 29.4, 29.8, 0.2); put("woodpile", 32.5, 20.4, -E, { solid: 1 }); W.hedge(24, 22.75, 27, 22.75, { h: 0.5, w: 0.4 }); put("bike", 30.6, 23, E - 0.1, { hex: 0xd8a030 });
+    W.openings.push({ x: 22.6, z: 24.4, along: false }); put("mailbox", 22.1, 26.6, -E); put("car", 31.4, 26.8, 0.04, { hex: 0x3f5a78, kind: "sedan" }); W.bush(24, 23.4, { flowers: 0xe8a0b0 }); W.bush(32.3, 23.2, { flowers: 0xf0e0c0 }); put("picnic", 29.4, 29.8, 0.2); put("woodpile", 32.5, 20.4, -E, { solid: 1 }); W.hedge(24, 22.75, 27, 22.75, { h: 0.5, w: 0.4 }); put("bike", 30.6, 23, E - 0.1, { hex: 0xd8a030 });
 
     // ---------- the park ----------
     paint.road(1, [[12.4, 9.6], [12.4, 32]], 2.2, 0.2); paint.road(1, [[2.4, 19], [21, 19]], 2, 0.2); paint.disc(1, 12.4, 19, 4.6);
     paint.road(2, [[4.4, 30], [7, 26], [12.4, 27.4], [18, 25.4], [20.6, 21]], 1.1, 0.7);
     put("fountain", 12.4, 19, 0); for (const [x, z, t] of [[8.7, 17, 0.9], [16.1, 17, -0.9], [8.7, 21.2, 2.3], [16.1, 21.2, -2.3]]) put("bench", x, z, t); put("statue", 12.4, 28.6, 0); W.hedge(10, 29.9, 14.8, 29.9, { h: 0.7, w: 0.5 });
     fence(3.4, 10.4, 11, 10.4, "iron"); fence(13.8, 10.4, 21, 10.4, "iron"); fence(3.4, 10.4, 3.4, 17.8, "iron"); fence(3.4, 20.2, 3.4, 33, "iron"); W.openings.push({ x: 12.4, z: 10.4, along: true }, { x: 3.4, z: 19, along: false });
-    for (const [x, z, o] of [[5.6, 13, { tone: "gold", k: 1.35 }], [9.4, 13.2, { tone: "red", k: 1.15 }], [16.4, 13.4, { tone: "gold", k: 1.25 }], [19.6, 14.6, { tone: "olive", k: 1.3 }], [5.4, 23.2, { tone: "red", k: 1.35 }], [18.6, 29, { tone: "gold", k: 1.4 }], [8, 31.4, { tone: "olive", k: 1.2 }], [15.6, 31.8, { kind: "birch" }], [17.2, 31, { kind: "birch" }], [19.8, 24.2, { kind: "bare", k: 1.2 }]]) W.tree(x, z, o);
+    
     for (const [x, z] of [[6.8, 14.4], [17.6, 15.4], [10.2, 24.6], [5.8, 27.6], [19.4, 27]]) put("heap", x, z); put("chess", 7.2, 24.6, 0.3); put("chess", 17.6, 22.6, -0.4); for (const [x, z] of [[10.7, 12], [14.1, 12], [10.7, 25.6], [14.1, 25.6]]) put("planter", x, z, E, { w: 1.4 });
     W.pavilion(7, 28.8, 0x7a9a8a); put("bench", 7, 27.7, 0, { lift: 0.14 });
 
@@ -547,8 +542,7 @@ export const town = {
     // ---------- street furniture ----------
     for (const [x, z, t, o] of [[-28, 8.3, P, {}], [-13.6, 8.3, P, { basket: true }], [6, 8.3, P, { basket: true }], [18.3, 8.3, P, {}], [30.6, 8.3, P, { off: true }], [-5.6, -13, E, {}], [1.7, -31, -E, { off: true }], [1.7, 26, -E, {}], [-5.6, 15.6, E, { off: true }], [1.7, -6.4, -E, {}]]) put("lamp", x, z, t, o);
     for (const [x, z, t, on] of [[-5.7, 8.2, 0, 1], [1.7, 8.2, E, 1], [1.7, -0.2, P, 1], [-5.7, -0.2, -E, 1]]) put("traffic", x, z, t, { on });
-    for (const [x, tone] of [[-20.6, "gold"], [-9.6, "red"], [20, "gold"], [26.6, "red"]]) { put("treepit", x, 9.2); W.tree(x, 9.2, { tone, k: 1.05, h: 2.4 }); }
-    for (const [x, z] of [[2.2, -10], [2.2, -28.6], [-6.2, 22.6]]) { put("treepit", x, z); W.tree(x, z, { tone: "olive", k: 1, h: 2.3 }); }
+    for (const [x, z] of [[-20.6, 9.2], [26.6, 9.2], [2.2, -10]]) { put("treepit", x, z); W.node("maple", x, z); }
     put("kiosk", -8.9, -1.4, 0.05); put("phone", 4.2, -1.3, 0.2); put("letterbox", 5.6, -0.6, 0); put("hydrant", -22.6, -0.5); put("hydrant", 16.6, 8.3, 0, { hex: 0xd8a030 }); put("bench", -17, 8.9, P); put("bench", 23.2, 9.1, P); put("bin", -18.4, 8.9); put("bin", 3.6, 8.4); put("planter", -11.2, -2.5, 0, { w: 1.6 }); put("planter", -17.9, -2.5, 0, { w: 1.6 }); put("bike", 6.4, -2.2, 0.4, { hex: 0x4a8a5c });
     put("townsign", -8, 31.2, 0.42, { solid: 1 }); put("billboard", 3.4, 33.2, 0.2, { art: "travel" }); put("post", -5.8, -21.2, 0, { art: "noentry", w: 0.9 }); put("cone", -4.4, -15); put("cone", 0.4, -16.2);
     W.lamp(26.6, 2.2, -6.4, 0xffb868, 13, 8); W.lamp(6, 3.9, 6.9, 0xffd49a, 20, 11); W.lamp(-14.6, 2.4, -6.4, 0xdcecff, 9, 9, 0.5);
@@ -562,12 +556,10 @@ export const town = {
       [-16.6, 24.6, [C, C, R], 3.2], [-28.6, 22.4, [C, C], 2.2], [-9, 12.6, [C], 0], [12.4, 15, [C, C, C], 3.2], [7, 24, [C], 0], [17.6, 27.6, [C, C], 2], [28.6, 26.4, [C, C], 2],
       [-28.6, -26.6, [C, C], 2.4], [-15.6, -18.4, [C, B, C], 2.8], [-8.6, -13, [C], 0], [11.6, -19.6, [O, O, C], 3.2], [12, -30, [C, C, R], 3.2], [27.4, -17.6, [C, B], 2.2], [20.8, -8.6, [C, C], 2],
     ]) W.pack(x, z, list, r);
-    for (const [t, x, z] of [["birch", -30.6, -12.6], ["birch", 32.4, -30.6], ["birch", 19.8, 31.6], ["oak", 20.6, 28.4], ["oak", -32.6, 28.6], ["oak", 4.8, 31.2], ["tree", 32.6, 9.6], ["tree", -24.6, 30.6], ["bush", 4.6, 16.4], ["bush", -32, -15.6], ["bush", 30.4, 11.4], ["stick", 6.4, 21.4], ["stick", -30.4, -20.6], ["stick", -12, 31.6], ["stick", 24.6, -31.8], ["pebble", 21, -12], ["pebble", -23.4, -15], ["pebble", 5, -34], ["pebble", 26.6, 31]]) W.node(t, x, z);
+    for (const [t, x, z] of [["maple", -23.4, -23.6], ["maple", 25.4, 29.4], ["maple", 5.6, 13], ["maple", 16.4, 13.4], ["maple", 5.4, 23.2], ["maple", 18.6, 29], ["maple", -15.6, 31], ["maple", -30.4, 30.6], ["maple", 33, -13], ["maple", -32.4, -10], ["bush", 4.6, 16.4], ["bush", -32, -15.6], ["bush", 30.4, 11.4], ["stick", 6.4, 21.4], ["stick", -30.4, -20.6], ["stick", -12, 31.6], ["stick", 24.6, -31.8], ["pebble", 21, -12], ["pebble", -23.4, -15], ["pebble", 5, -34], ["pebble", 26.6, 31]]) W.node(t, x, z);
     for (const [x, z, t, hex] of [[10, 9.4, 0.4, 0x8a4a34], [-24.2, 6.2, 1.2, 0x4a5a6a], [-4.6, 25, -0.6, 0x6a5a3a], [1.2, 5.2, 2, 0x7a3a4a], [-27.6, 5.9, 0.2, 0x5a6a4a], [30.4, 31, 0.8, 0x3f5a6a]]) W.put("suitcase", x, z, t, { hex });
 
     // ---------- greenery and ruins around ----------
-    for (let i = 0; i < 46; i++) { const x = wob(64), z = wob(64); if (paint.at(x, z, 0) < 40 && paint.at(x, z, 1) < 40 && paint.at(x, z, 2) < 60 && !W.houses.some((h) => x > h.box[0] - 0.9 && x < h.box[2] + 0.9 && z > h.box[1] - 0.9 && z < h.box[3] + 1.6)) W.bush(x, z, { tone: pick(["olive", "dark", "gold", "red"]), k: 0.7 + rand() * 0.6 }); }
-    for (const [x, z, k, tone] of [[-12.6, 29.6, 1.3, "gold"], [-15.6, 31, 1.4, "olive"], [-22, 30.4, 1.25, "red"], [-30.4, 30.6, 1.4, "gold"], [-26.4, 32, 1.1, "olive"], [33, -13, 1.3, "gold"], [-32.4, -10, 1.2, "olive"], [-32.6, -4.6, 1.1, "red"]]) W.tree(x, z, { k, tone });
     ruin(W, -14, -39.4, 18.2, 5, 0, 0xc8bca8, [5.5, 3]); ruin(W, 14, -39, 20.8, 6, 0, 0xb8c0bc, [1.5, 3.4]); ruin(W, -40, -6, 20.8, 5, E, 0xc8b4a0, [6, 2.6]);
   },
 };

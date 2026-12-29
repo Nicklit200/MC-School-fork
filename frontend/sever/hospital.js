@@ -127,10 +127,7 @@ export const hospital = {
   tufts: 950,
   herbs: [["grass", 0xc4dcc4, 0.64, 0.46], ["meadow", 0xd4e4dc, 0.62, 0.48], ["fern", 0xb4d0b4, 0.8, 0.5], ["hay", 0xd0d0b4, 0.5, 0.4]],
   litter: 60,
-  shrub: { tone: "dark" },
   drift: { n: 20, tones: [0xc87a3a, 0x9a8a4a, 0xe0e4e0, 0x8aa07a] },
-  wood: () => (rand() < 0.72 ? { kind: "pine", tone: "dark", k: 1.05 + rand() * 0.55 } : { kind: rand() < 0.5 ? "bare" : "round", tone: pick(["olive", "dark"]), k: 1.05 + rand() * 0.4 }),
-  open: (x, z) => Math.abs(x + 5.5) < 4.6 && z > 28,
   build(W, paint) {
     const { batch: b, put, fence } = W;
     // ---------- roads and paths ----------
@@ -355,7 +352,7 @@ export const hospital = {
 
     // ---------- the parking and the gate ----------
     for (const [x, z, t, o] of [[7.5, 16.2, P, { hex: 0x7a3a34 }], [10.2, 16.3, 0.04, { hex: 0xb8c0c0, kind: "hatch", flat: true }], [15.3, 16.2, P, { hex: 0x3f5a78, open: true }], [20.6, 16.1, P, { hex: 0xc8b088, kind: "hatch" }], [7.6, 22.4, 0, { burnt: true }], [12.8, 22.3, P + 0.05, { hex: 0x55735c, roof: true }], [18, 22.4, 0.02, { hex: 0xe0e0d8, kind: "pickup" }], [11, 19.4, E + 0.5, { hex: 0x9a6a50, hood: true, flat: true }]]) put("car", x, z, t, o);
-    for (const [x, z] of [[5.6, 12.6], [12.4, 12.6], [12.4, 25.8], [22, 25.8]]) W.tree(x, z, { kind: "pine", tone: "dark", k: 0.95 }); put("lamp", 8.8, 13.2, 0); put("lamp", 21.6, 13.2, 0, { off: true }); put("cart", 14, 19, 0.4); put("overturned", 5.6, 24.2, 0.4);
+    put("lamp", 8.8, 13.2, 0); put("lamp", 21.6, 13.2, 0, { off: true }); put("cart", 14, 19, 0.4); put("overturned", 5.6, 24.2, 0.4);
     W.house({
       id: "guard", at: [-1.9, 20.7], high: 2.6, skin: ["metal", 0xe0e0d4], trim: 0x5a7a86, base: ["concrete", 0xa0a4a4], map: "#7a96a0", metal: true, post: ["metal", 0x5a7a86, 0.24],
       roof: { type: "flat", deck: "sheet", deckHex: 0x9aa4a8, wall: 0.2, top(q) { q.rod("*metal", STEEL, 1.4, 0, -1.2, 1.4, 2.2, -1.2, 0.025, 5).ball("!plain", 0xff4a30, 1.4, 2.25, -1.2, 0.06); onRoof.vent(q, -1, -1, 0.4); q.mark("leavesA", 0xffffff, 0, 0.4, 2, 2, 1, 0.9, 0.02); } },
@@ -379,7 +376,7 @@ export const hospital = {
     for (let i = 0; i < 7; i++) { const a = rand() * 6.2832, r = R(a) * (0.3 + rand() * 0.45); b.at(px + Math.cos(a) * r, pz + Math.sin(a) * r).geo("plain", 0x4a7a58, pad(), 0, 0.058, 0, [0.28, 1, 0.28], 0, rand() * 6, 0); if (i % 2) b.plant("bloom", 0xf4e8f4, 0.05, 0, 0.3, 0.2, 0, 2, 0, 0.06); }
     W.pavilion(-28, 2, 0x5a8a86); put("bench", -28, 0.9, 0, { lift: 0.14 }); put("bench", -24.6, -7, E); put("bench", -24.6, -2.6, E); put("bench", -22, 3.4, -E); put("statue", -26.6, -13.6, 0.4); put("wheelchair", -23.6, -8.6, 2.2);
     W.hedge(-21.6, -10.8, -21.6, -2.4, { h: 0.7, w: 0.5 }); W.hedge(-30.6, -15.8, -24.6, -15.8, { h: 0.8, w: 0.5 }); for (const [x, z, c] of [[-24.8, -10.6, 0xf0e0f0], [-30.4, -2, 0xe8c0d0], [-25.4, 4.8, 0xf0f0e0], [-30.6, -11, 0xd8c0e8], [-22.2, 6.2, 0xf0e0f0]]) W.bush(x, z, { flowers: c });
-    for (const [x, z, o] of [[-30.6, -13.4, { tone: "olive", k: 1.2 }], [-24, -15, { kind: "bare", k: 1.2 }], [-30.8, 6.2, { tone: "olive", k: 1.3 }], [-15.8, 2.6, { tone: "olive", k: 1.15 }], [-13.2, 9.8, { kind: "bare", k: 1.1 }], [3.6, 9.4, { tone: "olive", k: 1.2 }], [8.4, 8.8, { tone: "gold", k: 1.1 }], [-14.6, 13.6, { tone: "gold", k: 1.1 }]]) W.tree(x, z, o); put("bench", 5.6, 8.6, P - 0.3); put("bench", -14, 1.2, 0.5);
+    put("bench", 5.6, 8.6, P - 0.3); put("bench", -14, 1.2, 0.5);
 
     // ---------- the boiler house ----------
     W.house({
@@ -399,11 +396,7 @@ export const hospital = {
       [0.6, 18.8, [O, O], 1.8], [4, 22.4, [O], 1], [-16.8, 20.6, [O, O], 1.6], [-19, 10.6, [O, "medic"], 1.8], [-24.6, 16, [O], 1], [-19.6, 18, [O], 1],
       [17.4, 4, [O, O], 1.8], [21.4, 8.4, [O, B], 1.8], [27.4, 3.4, [O], 1], [16.9, 14.4, [O], 1], [27.4, 18.8, [O, O, O], 2],
     ]) W.pack(x, z, list, r);
-    for (const [t, x, z] of [["tree", -10, -26.4], ["tree", 7.4, -27.2], ["tree", 27, -27.4], ["birch", -30.4, 10.6], ["birch", -12, 15.6], ["birch", 1.6, 13], ["oak", -27.6, 20.6], ["oak", 25.4, 24.4], ["rock", -17.4, -26.2], ["rock", 13.4, -27], ["rock", 2.8, 10.8], ["rock", -30.8, 17.6], ["bush", -17.2, 5.8], ["bush", 12.4, 9.6], ["bush", -26.6, 7], ["stick", -11.4, 11.8], ["stick", 3.8, 15.6], ["stick", -27.8, -12], ["stick", 23.8, -26.6], ["pebble", 6.4, -24.4], ["pebble", -17.6, 0.6], ["pebble", 19.6, -26.4], ["pebble", -30.4, 25.4]]) W.node(t, x, z);
+    for (const [t, x, z] of [["tree", -10, -26.4], ["tree", 7.4, -27.2], ["tree", 27, -27.4], ["tree", 12.4, 12.6], ["tree", 22, 25.8], ["tree", -27.6, 22.6], ["maple", -30.6, -13.4], ["maple", -30.4, 10.6], ["maple", 3.6, 9.4], ["maple", -14.6, 13.6], ["rock", -17.4, -26.2], ["rock", 13.4, -27], ["rock", 2.8, 10.8], ["rock", -30.8, 17.6], ["bush", -17.2, 5.8], ["bush", 12.4, 9.6], ["bush", -26.6, 7], ["stick", -11.4, 11.8], ["stick", 3.8, 15.6], ["stick", -27.8, -12], ["stick", 23.8, -26.6], ["pebble", 6.4, -24.4], ["pebble", -17.6, 0.6], ["pebble", 19.6, -26.4], ["pebble", -30.4, 25.4]]) W.node(t, x, z);
     for (const [x, z, t, hex] of [[-3.2, -1.7, 0.6, 0x7a4a30], [-8.2, 12.4, 1.3, 0x3f5a6a], [4.9, 20.6, -0.5, 0x8a4a34], [-3.6, 17, 0.3, 0x5a6a4a], [13.4, 13.2, 1.1, 0x6a5a3a], [-14.4, 7.4, -0.7, 0x7a3a4a]]) put("suitcase", x, z, t, { hex });
-
-    // ---------- greenery ----------
-    for (let i = 0; i < 44; i++) { const x = wob(60), z = wob(60); if (paint.at(x, z, 0) < 40 && paint.at(x, z, 1) < 40 && paint.at(x, z, 2) < 60 && Math.hypot(x + 21.5, z - 13.5) > 7 && Math.hypot(x - px, z - pz) > 4.4 && !W.finds.some((f) => !f.R && Math.abs(x - f.x) < f.hw + 0.5 && Math.abs(z - f.z) < f.hd + 0.5) && !W.houses.some((h) => x > h.box[0] - 0.9 && x < h.box[2] + 0.9 && z > h.box[1] - 0.9 && z < h.box[3] + 1.6)) W.bush(x, z, { tone: pick(["dark", "olive", "dark", "gold"]), k: 0.7 + rand() * 0.6 }); }
-    for (const [x, z, k] of [[-29.4, 23.6, 1.3], [-25, 24.4, 1.15], [-19.4, 23.2, 1.2], [30, 24, 1.3], [29.6, -12, 1.2], [30, -26, 1.35], [22, -28.6, 1.2], [10.4, -28.4, 1.3], [2, -28, 1.2], [-6, -29, 1.35], [-14, -27.6, 1.2], [-30.4, 14, 1.2]]) W.tree(x, z, { kind: "pine", tone: "dark", k });
   },
 };
