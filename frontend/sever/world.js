@@ -139,8 +139,8 @@ export function createWorld(scene, s, arrive) {
     const at = s.taken[id];
     const bare = at !== undefined && t === "fruit";
     if (at !== undefined && !bare && (zone || s.time - at < 420)) return;
-    if (bare) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], empty: true }); }
-    if (place) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t] }); }
+    if (bare) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77, empty: true }); }
+    if (place) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77 }); }
     if (!zone && s.built.some((b) => Math.hypot(b.x - x, b.z - z) < 1.5)) return;
     if (!zone && Object.values(s.folk).some((h) => Math.hypot(h.x - x, h.z - z) < 2.8)) return;
     if (t === "rock" && zone === 2) t = [t, "lead", "sulfur", t][i % 4];
@@ -398,6 +398,8 @@ export function createWorld(scene, s, arrive) {
     changed() { grids = {}; for (const r of Object.values(routes)) r.forget(); },
     // A new grade swaps the model, everything else stays.
     restyle(o) {
+      // The same seed grows the same tree.
+      if (o.seed) reseed(o.seed);
       const g = place?.model(o.t, o.empty) || scenery(o.t, o.built?.grade);
       g.position.copy(o.g.position);
       g.rotation.copy(o.g.rotation);

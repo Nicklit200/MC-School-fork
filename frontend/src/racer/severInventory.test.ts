@@ -187,6 +187,22 @@ describe('Sever inventory', () => {
     expect(inv.restore(JSON.stringify(s), null).step).toBe(8)
   })
 
+  it('puts every game from before the field aside, once', () => {
+    expect(inv.outdated(JSON.stringify({ v: 2, story: 2, step: 20 }))).toBe(true)
+    expect(inv.outdated(JSON.stringify({ v: 2, step: 3 }))).toBe(true)
+    expect(inv.outdated(JSON.stringify(inv.fresh()))).toBe(false)
+    for (const raw of [null, '', '{', 'null']) expect(inv.outdated(raw)).toBe(false)
+    // The copy can still be read: the steps that came in between are counted.
+    const at = (step: number) => STEPS[inv.restore(JSON.stringify({ ...inv.fresh(), story: 2, step }), null).step].tasks[0].key
+    expect([11, 12, 13, 15].map(at)).toEqual(['cut:rock', 'zone:1', 'kill:deer', 'craft:spear'])
+  })
+
+  it('leads over the field with a knife and to the pistol behind it', () => {
+    const keys = STEPS.map((step: any) => step.tasks.map((t: any) => t.key)).flat(), i = keys.indexOf('zone:1')
+    expect(keys.slice(i - 1, i + 2)).toEqual(['craft:knife', 'zone:1', 'once:gate'])
+    expect(inv.fresh().gift.filter(Boolean).map((o: any) => [o.k, o.n])).toEqual([['pistol', 1], ['ammo', 6]])
+  })
+
   it('gives one skill point per level and leaves something to choose at level 100', () => {
     const s = inv.fresh()
     expect([inv.level(s).l, inv.points(s), inv.maxHp(s)]).toEqual([1, 1, 100])
