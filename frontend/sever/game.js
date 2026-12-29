@@ -1537,6 +1537,8 @@ const pull = () => [joy.x + (keys.has("KeyD") || keys.has("ArrowRight")) - (keys
 // ---------- the roll ----------
 let roll = null, rolledAt = -9, winded = 0, eager = 0;
 const twice = pairs();
+// Two quick taps on this button are for him and not for the browser, which likes to enlarge the page.
+$("sneak").addEventListener("touchend", (e) => e.preventDefault());
 // The first press crouches at once. A second one right after it takes that back, and he rolls.
 function duck(at) {
   setSneak(!sneaking);
@@ -1602,9 +1604,9 @@ function lunge(f) {
 // The first heavy blow of his life: before it comes he hears how to get away from it. Then he may try at once, and the
 // button glows until he has.
 function lesson(f) {
-  if (s.count["once:roll"] || !heavy(f) || weak(s).length) return false;
+  if (s.count["once:roll"] || roll || !heavy(f) || weak(s).length) return false;
   s.count["once:roll"] = 1;
-  f.wait = leadOf(f) + 0.6;
+  f.wait = leadOf(f) + 1;
   const { water, food } = rollCost(s), mouse = window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
   panel.open("dialog", { title: "Сейчас ударит!", text: f.spec.name + " замахивается: вокруг него растёт красный круг. Пока он не заполнился, быстро нажмите " + (mouse ? "клавишу X" : glyph("sneak")) + " два раза. Герой перекатится туда, куда " + (mouse ? "вы его ведёте" : "тянет джойстик") + ", и удар пройдёт мимо. Один перекат стоит " + water + " воды и " + food + " еды.", actions: [["Понятно", () => { $("sneak").classList.add("glow"); setTimeout(() => $("sneak").classList.remove("glow"), 12000); }]] });
   return true;
