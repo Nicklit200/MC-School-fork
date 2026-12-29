@@ -6,6 +6,7 @@ import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
 import { createPanel } from "./panel.js";
 import { glyph, MARKS } from "./icons.js";
 import { createBuddy } from "./buddy.js";
+import { ENABLED } from "./buddy-mind.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 
 const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1";
@@ -1051,6 +1052,7 @@ const panel = createPanel({
   },
 });
 const buddy = createBuddy({
+  on: ENABLED || (import.meta.env.DEV && location.hash === "#buddy"),
   s, scene, human, pose, item, dispose, slide, unstick, float, play, say, changed, save, event, finish,
   world: () => world, foes: () => foes, corpses: () => corpses, facing: () => facing, sneaking: () => sneaking,
   burst: (x, y, z) => burst(x, y, z, [0x7a1512], 4, 0.6, 0.06),

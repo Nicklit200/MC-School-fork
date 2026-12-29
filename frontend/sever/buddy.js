@@ -10,11 +10,14 @@ import { createEar } from "./ear.js";
 import { glyph } from "./icons.js";
 import "./buddy.css";
 
+// Stands in for the companion while he is switched off.
+const none = () => {}, asleep = { load: none, join: none, update: none, animate: none, hurt: none, settings: none, hear: none, arrived: none, connect: none, key: () => false, body: null, prey: null };
 const HP = 100, CRUDE = 18, FISTS = { dmg: 7, rate: 0.6, reach: 1.4 };
 const SHORT = { log: "дерево", stone: "камни", berry: "ягоды", fiber: "траву" };
 const PLACES = { well: "колодец", fire: "костёр", crate: "ящик", cache: "красный ящик", truck: "пикап", bench: "верстак", chest: "сундук", house: "дом", ahead: "вперёд" };
 
 export function createBuddy(g) {
+  if (!g.on) return asleep;
   const { s } = g, me = ensure(s), gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const foes = () => g.foes(), world = () => g.world(), near = (o) => gap(o, s);
   let b = null, held = null, task = { k: "follow" }, clock = 0, offer = null, bubble = 0, quietUntil = 0, backUntil = 0, target = null, refused = null, brain = null, thinking = false, voice = null, listening = false, wanted = null, seenLow = false, lastSmall = 0, resting = null, open = false, picked = 0, job = null, later = null;

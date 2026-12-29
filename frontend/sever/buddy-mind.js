@@ -2,6 +2,9 @@
 import { ITEMS } from "./data.js";
 import { make } from "./inventory.js";
 
+// The companion rests for now: the game plays without him and s.buddy in the save stays as it was.
+// Set to true to bring him back.
+export const ENABLED = false;
 export const KINDS = {
   calm: { name: "Спокойный", icon: "shield", about: "Бывший спасатель. Осторожный, говорит мало и по делу.", brave: 0.45, chatty: 0.35, look: { skin: 0xd9a47e, hairColor: 0x3a2a1e, hair: 1, beard: 1, top: 0x35566b, trim: 0x9fb4bd, jacket: true, pants: 0x3a4148, boots: 0x2e2620 } },
   joker: { name: "Весельчак", icon: "food", about: "Шутит даже под носом у зомби. С ним не так страшно.", brave: 0.6, chatty: 0.8, look: { skin: 0xe2b08c, hairColor: 0x9a5a24, hair: 0, beard: 0, top: 0xb5782c, trim: 0x5d3c1c, jacket: true, pants: 0x40506a, boots: 0x4a3423 } },
