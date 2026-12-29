@@ -138,7 +138,9 @@ const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul
 // A new attempt. One living zombie of every group comes out on the road, the first of its queue.
 // Bare hands do nothing. A knife is good for one grip, then it is gone.
 // hp, max, armor: the hero as he is. rise: he gets up once after a deadly bite. quick: how fast he steps aside.
-export function startRun(s, road, back = false, seed = 1, { knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1 } = {}) {
+// aim: tells how sure a shot is, out of a hundred, for a distance from 0 to 1. Without it every shot hits. rate: seconds
+// between two shots. calm: after so many seconds without a shot the next one always hits.
+export function startRun(s, road, back = false, seed = 1, { knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0 } = {}) {
   const p = progressOf(s, road), rand = dice(seed), foes = [];
   for (const g of back ? [...road.groups].reverse() : road.groups) {
     const id = p.queue[g.id][0];
@@ -149,7 +151,7 @@ export function startRun(s, road, back = false, seed = 1, { knife = false, hp = 
     const flip = back ? -1 : 1, side = from === "right" ? flip : from === "left" ? -flip : rand() < 0.5 ? -1 : 1;
     foes.push({ id, group: g.id, from, side, z: back ? road.length - g.at : g.at, x: side * (from === "middle" ? 1.7 : from === "hunt" ? HUNT : 4.5), aim: from === "middle" ? 0 : null, state: "hidden", hit: false, look: g.look?.[(+id.slice(g.id.length) || 1) - 1] || "walker" });
   }
-  return { id: "run" + seed, road: road.id, back, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, t: 0, wait: 0, shots: 0, knife: knife ? 1 : 0, held: null, foes, killed: [], state: "run" };
+  return { id: "run" + seed, road: road.id, back, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, t: 0, wait: 0, shots: 0, aim, rate: Math.max(RUN.rate, rate), calm, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: knife ? 1 : 0, held: null, foes, killed: [], state: "run" };
 }
 
 // Is there always a gap wide enough that he can still reach? Tells whether a meeting is fair.
@@ -183,10 +185,17 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
   run.mercy -= dt;
   run.balm -= dt;
   if (heal && run.hp < run.max && run.balm <= 0) { run.hp = Math.min(run.max, run.hp + heal); run.balm = RUN.salve; say(run, out, "heal"); }
-  // One accepted shot is one round and one zombie.
+  // One accepted shot is one shot less in the gun. A hit is one zombie, and whoever was missed just keeps coming.
   if (shoot && armed > 0 && run.wait <= 1e-9) {
     const f = run.foes.find((o) => o.id === shoot);
-    if (f && canShoot(run, f)) { f.state = "down"; run.wait = RUN.rate; run.shots++; run.killed.push(f.id); say(run, out, "shot", f); }
+    if (f && canShoot(run, f)) {
+      const luck = run.luck() * 100, hit = !run.aim || (run.calm > 0 && run.t - run.last >= run.calm) || luck < run.aim((f.z - run.m) / RUN.range);
+      run.wait = run.rate;
+      run.last = run.t;
+      run.shots++;
+      if (hit) { f.state = "down"; run.killed.push(f.id); }
+      say(run, out, hit ? "shot" : "miss", f);
+    }
   }
   // Sideways: a short push, then steady. The edge of the road stops him.
   const want = dir * RUN.strafe * run.quick, most = ((RUN.strafe * run.quick) / RUN.ease) * dt, x0 = run.x, m0 = run.m;

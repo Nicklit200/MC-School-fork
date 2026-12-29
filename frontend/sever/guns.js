@@ -1,0 +1,38 @@
+// Guns without rounds: how sure a shot is, how many a new one has, what is left of a broken one. Pure rules, no picture.
+import { ITEMS, RECIPES } from "./data.js";
+import { bonus, give, put, rank, slotCount } from "./inventory.js";
+
+export const isGun = (k) => ITEMS[k]?.slot === "gun";
+export const num = (n, one, few, many) => n + " " + (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? few : many);
+export const shots = (n) => num(n, "выстрел", "выстрела", "выстрелов");
+// Nobody hits always, and nobody always misses.
+export const LEAST = 35, MOST = 97;
+export const within = (v) => Math.max(LEAST, Math.min(MOST, Math.round(v)));
+// How sure a shot is, out of a hundred. part: how far away, as a part of the range. Near is surer. On the move a little
+// less, crouched a little more. Without the last three it is the number that the windows show.
+export const sureOf = (s, k, part = null, moves = false, low = false) => within(ITEMS[k].aim + bonus(s, "shoot") + (part === null ? 0 : slope(k, part)) + (moves ? -8 : 0) + (low ? 8 : 0));
+export const slope = (k, part) => 8 - (8 + (ITEMS[k].fade ?? 14)) * Math.max(0, Math.min(1, part));
+// A trained shooter fires faster, and after a pause his first shot always hits.
+export const rateOf = (s, k) => ITEMS[k].rate * (rank(s, "shoot") >= 5 ? 0.8 : 1);
+export const PAUSE = 4;
+export const calm = (s, pause) => rank(s, "shoot") >= 10 && pause >= PAUSE;
+// A gun that he makes himself: a smith gets more shots out of it.
+export const shotsOf = (s, k) => Math.round(ITEMS[k].wear * (1 + bonus(s, "smith")));
+// Less than a fifth is left.
+export const low = (o) => !!o && o.w < ITEMS[o.k].wear / 5;
+export const broke = (k) => ITEMS[k].name + (ITEMS[k].she ? " сломалась" : " сломался");
+export const wanted = (k) => broke(k) + (ITEMS[k].she ? ". Нужна новая" : ". Нужен новый");
+// The next gun in his backpack: the one that is good for the most hits, a dozen is enough for a fight.
+export function spareGun(s) {
+  let at = -1, best = 0;
+  s.bag.slice(0, slotCount(s)).forEach((o, i) => { const v = isGun(o?.k) ? Math.min(12, o.w) * sureOf(s, o.k) : 0; if (v > best) { best = v; at = i; } });
+  return at;
+}
+// A master smith takes one whole part out of a broken gun. Returns what, or nothing.
+export function salvage(s, k) {
+  if (rank(s, "smith") < 10) return null;
+  const cost = RECIPES[k]?.cost || {}, part = ["receiver", "spring", "bolts"].find((v) => cost[v]);
+  if (!part) return null;
+  if (give(s, part, 1)) put(s.chest, s.chest.length, part, 1);
+  return part;
+}

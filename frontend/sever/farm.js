@@ -180,7 +180,7 @@ export const farm = {
           p("chimney", 9, 4.5, 0); p("wardrobe", 5.9, 0.46, 0, { hex: 0x6a4a34, top: true }); p("suitcase", 7.2, 0.5, 0.15); p("suitcase", 7.95, 0.62, -0.3, { hex: 0x4a5a68, loot: 0 }); p("dresser", 9.2, 0.42, 0, { hex: 0x7a5a44, mirror: true, loot: 0 }); p("boxes", 10.4, 0.5, 0.1, { loot: 0 }); p("boxes", 11.4, 1.2, -0.7, { n: 2, loot: 0 });
           p("rocker", 6, 4.3, 1.2); p("tv", 5.4, 5.6, E, { loot: 0 }); p("crates", 5.9, 8.6, 0.1, { loot: 0 }); p("bike", 7.9, 8.9, E, { solid: 1, hex: 0x9a5a48 }); p("boxes", 9.5, 8.8, P, { loot: 0 }); p("barrel", 10.25, 8.92, 0, { hex: 0x6a7a80 }); p("lantern", 8.35, 4.9, 0, { lift: FLOOR }); p("web", 5.1, 0, 0, { y: 1.5 }); p("web", 11.88, 0, 0, { flip: true, y: 1.5 });
           // Grandfather nailed up his study.
-          p("desk", 2.35, 0.6, 0, { hex: 0x7a4e34, pc: 0, lamp: true }); p("office", 2.3, 1.45, P, { hex: 0x5a3a2c }); p("safe", 0.56, 0.5, 0); p("lockers", 3.9, 0.4, 0, { n: 2, w: 0.84, hex: 0x5a4636, loot: "police", title: "Ружейный шкаф", sure: { shell: 6 } }); p("bookshelf", 0.32, 3.4, E, { w: 1.5 });
+          p("desk", 2.35, 0.6, 0, { hex: 0x7a4e34, pc: 0, lamp: true }); p("office", 2.3, 1.45, P, { hex: 0x5a3a2c }); p("safe", 0.56, 0.5, 0); p("lockers", 3.9, 0.4, 0, { n: 2, w: 0.84, hex: 0x5a4636, loot: "police", title: "Ружейный шкаф", once: "hunter", sure: { shotgun: 1 } }); p("bookshelf", 0.32, 3.4, E, { w: 1.5 });
           p("rug", 2.4, 2.9, 0, { w: 2, d: 1.5 }); p("armchair", 1.5, 4.0, 2.4, { hex: 0x6a4434 }); p("picture", 2.3, 0, 0, { art: "lake", w: 0.7, y: 1.55 });
           // Nursery.
           p("bed", 0.68, 5.88, 0, { w: 0.98, hex: 0xc8dcf0 }); p("dresser", 2.3, 5.08, 0, { hex: 0xe0d0b4 }); p("shelf", 3.7, 4.7, 0, { w: 0.9, y: 1.4, goods: "books" }); p("boxes", 4.4, 5.2, 0.1, { title: "Коробки с игрушками" }); p("rug", 2.7, 7.2, 0.1, { w: 1.7, d: 1.3, hex: 0xd8e8e8 }); p("toys", 2.7, 7.2, 0); p("horse", 3.9, 8.6, 0.7);
@@ -363,7 +363,7 @@ export const farm = {
     // ---------- the road ----------
     for (const [x1, z1, x2, z2] of [[4.6, 29.4, 4.6, 14], [-0.8, 29.4, -0.8, 22], [4.6, 11.4, 4.6, 7.6], [12.6, -2.9, 19.4, -2.4]]) fence(x1, z1, x2, z2, "ranch");
     // Whoever comes from the road finds his first pistol here.
-    put("crates", 5.2, 26.1, -0.35, { title: "Ящик у ворот", once: "gate", sure: { pistol: 1, ammo: 6 } }); put("lantern", 4.5, 25.6, 0);
+    put("crates", 5.2, 26.1, -0.35, { title: "Ящик у ворот", once: "gate", sure: { pistol: 1 } }); put("lantern", 4.5, 25.6, 0);
     put("mailbox", -0.4, 27.6, E); put("arch", 1.9, 24.4, 0); for (const [x, z] of [[-1.7, 25], [-3.4, 5.2], [5.6, 11.6], [15, 9.8]]) put("pole", x, z, x > 0 ? E : 0.2, { lamp: x < -3 });
 
     // ---------- who is left, and what grows at the edges ----------

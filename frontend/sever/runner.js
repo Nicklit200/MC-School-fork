@@ -3,17 +3,17 @@ import { createFog } from "./fog.js";
 import { RUN, canShoot, foesOf, finishRun, left, startRun, stepRun, total } from "./roads.js";
 import { glyph } from "./icons.js";
 import { play } from "./sound.js";
+import { num } from "./guns.js";
 
-const num = (n, one, few, many) => n + " " + (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? few : many);
 // Half of the screen is a direction. A narrow strip in the middle means straight on.
 export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.03 ? 0 : Math.sign(u); };
 
 // hp, max, armor, rise, quick: the hero as he is. retry: he may start again at once, for trying a road.
-// balm: what heals him, { art, hp, left() }. gun: its key or null, ammo(): rounds that are left, sound: how it fires. onShot and onStab take a round
-// and the knife away, keep() writes the progress down and tells whether that worked, onEnd(done, how, result)
-// is called once.
-export function createRunner({ R, s, road, back = false, gun = null, art = "", sound = "shot", quiet = false, ammo = () => 0, knife = false, balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, onShot, onStab, onHeal, onHurt, onLost, onEnd }) {
-  const view = createFog({ road, back, gun, quiet, mild, steady }), run = startRun(s, road, back, seed, { knife, hp, max, armor, rise, quick }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
+// balm: what heals him, { art, hp, left() }. gun: its key or null, shots(): how often it still fires, few: below that
+// the number turns red, aim, rate and calm: see startRun, sound: how it fires. onShot and onStab take a shot and the
+// knife away, keep() writes the progress down and tells whether that worked, onEnd(done, how, result) is called once.
+export function createRunner({ R, s, road, back = false, gun = null, art = "", sound = "shot", quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = false, balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, onShot, onStab, onHeal, onHurt, onLost, onEnd }) {
+  const view = createFog({ road, back, gun, quiet, mild, steady }), run = startRun(s, road, back, seed, { knife, hp, max, armor, rise, quick, aim, rate, calm }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
   view.meet(run);
   // Everything is prepared before the first step, so nothing jerks when somebody comes out of the fog.
   R.compile(view.scene, view.cam);
@@ -25,7 +25,9 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
   document.body.append(box);
   const $ = (q) => box.querySelector(q), dots = [...box.querySelectorAll(".way u")];
   const say = (t, sec = 2) => { note = t; noteUntil = run.t + sec; };
-  const armed = () => (gun ? ammo() : 0);
+  const armed = () => (gun ? shots() : 0);
+  // The word flies up where the bullet went past.
+  function miss(f) { const el = document.createElement("span"), [x, y] = view.spot(f, innerWidth, innerHeight); el.className = "miss"; el.textContent = "Мимо"; el.style.left = x + "px"; el.style.top = Math.max(60, y) + "px"; box.append(el); setTimeout(() => el.remove(), 900); }
 
   // ---------- fingers and keys ----------
   // The browser makes a click only of a tap with a single finger. So a touch counts at once, and the click behind it
@@ -119,7 +121,15 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
     if (e.t === "seen" && f.group === "hay") play("rustle", 1, undefined, f.side * 0.85);
     if (e.t === "seen") play("groan", f.group === "hay" ? 0.6 : 0.9, undefined, f.from === "right" || f.from === "left" ? f.side * 0.85 : pan * 0.6);
     else if (e.t === "grab") play("attack", 0.85, undefined, pan * 0.6);
-    else if (e.t === "shot") { onShot?.(); view.shot(); play(sound); setTimeout(() => play("die", 1, undefined, pan * 0.5), 90); if (!armed()) { dry = true; say((gun === "crossbow" ? "Стрелы" : "Патроны") + " закончились. Уклоняйтесь"); } }
+    else if (e.t === "shot" || e.t === "miss") {
+      const hit = e.t === "shot";
+      onShot?.();
+      view.shot(run, f, hit);
+      play(sound);
+      setTimeout(() => play(hit ? "die" : "miss", 1, undefined, pan * 0.5), hit ? 90 : 50);
+      if (!hit) miss(f);
+      if (!armed()) { dry = true; view.disarm(); setTimeout(() => play("snap"), 160); say(names.broke + ". Уклоняйтесь", 2.6); }
+    }
     else if (e.t === "heal") { onHeal?.(run.hp); play("bandage"); }
     else if (e.t === "rise") { onHurt?.(run.hp, true); play("level"); say("Ещё не конец: вы поднялись на ноги"); }
     else if (e.t === "held") { letGo(); view.hurt(); play("attack", 1); }
@@ -173,14 +183,15 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
         stepped = true;
         acc -= RUN.step;
         const at = run.m, events = stepRun(run, { dir: steer(), shoot: wantShot, armed: armed(), stab: wantStab, heal: wantHeal && balm?.left() ? balm.hp : 0 });
-        if (wantShot && events.some((e) => e.t === "shot")) wantShot = null;
+        if (wantShot && events.some((e) => e.t === "shot" || e.t === "miss")) wantShot = null;
         wantStab = wantHeal = false;
         walked += run.m - at;
         if (walked > 1.8) { walked -= 1.8; play("step", 0.8, 0); }
         events.forEach(event);
       }
-      // A tap that came too early is not kept for later. On a fast screen some pictures have no step at all.
-      if (stepped) wantShot = null;
+      // A tap that came too early is not kept for later, unless the gun is ready in a moment. On a fast screen some
+      // pictures have no step at all.
+      if (stepped && !(run.wait > 0 && run.wait < 0.3)) wantShot = null;
     }
     if (closed) return;
     view.move(run, paused ? 0 : dt);
@@ -202,7 +213,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
     const fire = $(".fire");
     fire.hidden = !gun || over;
     // The button lights up while somebody is near enough.
-    if (gun) { set($(".fire b"), "textContent", String(n)); fire.classList.toggle("empty", !n); fire.classList.toggle("on", !!n && !run.held && !!target()); }
+    if (gun) { set($(".fire b"), "textContent", String(n)); fire.classList.toggle("empty", !n); fire.classList.toggle("few", n < few); fire.classList.toggle("on", !!n && !run.held && run.wait <= 0 && !!target()); }
     const cure = $(".balm"), rest = balm?.left() || 0;
     cure.hidden = !rest || over;
     if (rest) { set($(".balm b"), "textContent", rest > 1 ? String(rest) : ""); cure.classList.toggle("on", run.max - run.hp >= Math.min(balm.hp, run.max / 2) && !run.held); }

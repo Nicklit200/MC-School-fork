@@ -1,7 +1,7 @@
 // Lays out each place: ground, scenery, resources and who waits there.
 import * as T from "three";
 import { lockOf } from "./roads.js";
-import { LOOT, NODES, REGROW, FOLK, FORT, BUILDS, isTree } from "./data.js";
+import { ITEMS, LOOT, NODES, REGROW, FOLK, FORT, BUILDS, isTree } from "./data.js";
 import { put } from "./inventory.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
@@ -30,8 +30,8 @@ const BOXES = { cell: [1.1, 1.1], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85
 export function lootFor(table) {
   const list = Array(10).fill(null);
   for (const [k, spec] of Object.entries(table)) {
-    const [a, b, chance] = Array.isArray(spec) ? spec : [1, 2, spec];
-    if (Math.random() < chance) put(list, 10, k, a + Math.floor(Math.random() * (b - a + 1)));
+    const [a, b, chance, worst = 0.15, best = 0.4] = Array.isArray(spec) ? spec : [1, 2, spec], it = ITEMS[k];
+    if (Math.random() < chance) put(list, 10, k, a + Math.floor(Math.random() * (b - a + 1)), it.slot === "gun" ? Math.max(1, Math.round(it.wear * (worst + Math.random() * (best - worst)))) : undefined);
   }
   if (!list.some(Boolean)) put(list, 10, "cloth", 1);
   return list;
@@ -234,7 +234,7 @@ export function createWorld(scene, s, arrive) {
     spots.push([0, 18]);
     patches.push([0, 14, 3], [-8, -6, 3]);
     add("sign", 2.2, 17.4, -0.4);
-    // Where he comes out of the fog for the first time. Whoever found the pistol at the farm finds only the rounds.
+    // Where he comes out of the fog for the first time. Whoever found the pistol at the farm finds nothing more.
     if (s.count["once:gate"]) s.gift.forEach((o, i) => { if (o?.k === "pistol") s.gift[i] = null; });
     add("gift", -2.1, 16.2, 0.45, { store: "gift", name: "Ящик у тропы" });
     for (const [x, z] of [[-9, -7], [10, 3], [2, -14], [-14, 9]]) node("crate", x, z, rand());
