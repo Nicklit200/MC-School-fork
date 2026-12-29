@@ -904,11 +904,12 @@ press("sneak", () => { setSneak(!sneaking); play("click"); });
 press("auto", () => { setAuto(!auto); play("click"); });
 press("quick", heal);
 press("fire", () => { firing = true; fire(); }, () => (firing = false));
-const openBuild = () => s.zone ? fail("Строить можно только на базе") : panel.open("craft", { tab: "build", recipe: aim.button === "build" ? aim.k : "wall" }), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: "items", recipe: aim.k } : { tab: "items" }), journal: () => panel.open("journal"), map: () => panel.open("map") };
-$("dock").innerHTML = [["map", "Карта"], ["journal", "Журнал"], ["craft", "Крафт"], ["pack", "Рюкзак"]].map(([k, t]) => '<button data-k="' + k + '" aria-label="' + t + '">' + glyph(k) + "</button>").join("");
+const openBuild = () => s.zone ? fail("Строить можно только на базе") : panel.open("craft", { tab: "build", recipe: aim.button === "build" ? aim.k : "wall" }), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: "items", recipe: aim.k } : { tab: "items" }), journal: () => panel.open("journal") };
+$("dock").innerHTML = [["journal", "Журнал"], ["craft", "Крафт"], ["pack", "Рюкзак"]].map(([k, t]) => '<button data-k="' + k + '" aria-label="' + t + '">' + glyph(k) + "</button>").join("");
 $("dock").onclick = (e) => OPEN[e.target.closest("[data-k]")?.dataset.k]?.();
 $("quest").onclick = OPEN.journal;
-$("map").onclick = OPEN.map;
+// Travelling starts at the green border only.
+$("map").onclick = () => say("Чтобы уйти отсюда, перейдите зелёную границу");
 $("gear").innerHTML = glyph("gear");
 $("gear").onclick = () => panel.open("settings");
 $("build").innerHTML = glyph("wall");
@@ -921,7 +922,7 @@ window.addEventListener("keydown", (e) => {
   wake();
   if (["Space", "ArrowUp", "ArrowDown"].includes(k)) e.preventDefault();
   if (k === "Escape") return placing ? endPlacing() : panel.mode ? panel.close() : undefined;
-  const views = { KeyI: ["bag", OPEN.pack], Tab: ["bag", OPEN.pack], KeyC: ["craft", OPEN.craft], KeyJ: ["journal", OPEN.journal], KeyM: ["map", OPEN.map] }[k];
+  const views = { KeyI: ["bag", OPEN.pack], Tab: ["bag", OPEN.pack], KeyC: ["craft", OPEN.craft], KeyJ: ["journal", OPEN.journal] }[k];
   if (views && !e.repeat && !["look", "dialog"].includes(panel.mode)) { e.preventDefault(); return panel.mode === views[0] ? panel.close() : views[1](); }
   if (paused || e.repeat || innerWidth <= innerHeight) return;
   if (placing) { if (k === "KeyR") placing.rot = (placing.rot + Math.PI / 2) % Math.PI; if (k === "Enter" || k === "KeyE") confirmPlace(); }
@@ -1251,7 +1252,12 @@ function hud() {
   $("use").classList.toggle("dim", !usable);
   $("use").classList.toggle("on", !!usable && !needs);
   aim = goal();
-  for (const [id, k] of [["map", "map"], ["journal", "journal"], ["craft", "craft"], ["pack", "pack"]]) $("dock").querySelector('[data-k="' + id + '"]').classList.toggle("glow", aim.button === k || (k === "map" && aim.zone !== undefined));
+  // The mark for another place stands on the nearest border.
+  if (aim.zone !== undefined && !aim.at && !s.wave) {
+    const wide = Math.abs(s.x) > Math.abs(s.z), far = EDGE + 0.9;
+    aim.at = wide ? { x: Math.sign(s.x || 1) * far, z: s.z } : { x: s.x, z: Math.sign(s.z || 1) * far };
+  }
+  for (const [id, k] of [["journal", "journal"], ["craft", "craft"], ["pack", "pack"]]) $("dock").querySelector('[data-k="' + id + '"]').classList.toggle("glow", aim.button === k);
   $("build").hidden = !!s.zone;
   $("build").classList.toggle("glow", aim.button === "build");
   const label = !near || job ? "" : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store ? near.name : { fire: s.bag.some((b) => b?.k === "meat") ? "Пожарить мясо" : "Костёр", well: "Напиться из колодца", bench: "Верстак", gunbench: "Оружейный верстак", siren: "Сирена: позвать Орду", furnace: readyOf(s).length ? "Печь: забрать готовое" : built(s, "furnace")?.line?.length ? "Печь работает" : "Плавильная печь", radio: "Радиостанция" }[near.t] || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
@@ -1259,7 +1265,7 @@ function hud() {
   const step = current(s), chapter = step ? CHAPTERS[step.chapter] : null;
   let html = step ? "<b>" + chapter.title + "</b>" + step.tasks.map((t) => { const p = Math.max(0, progress(s, t)); return p >= t.n ? '<span class="ok">' + glyph("check") + t.text + "</span>" : "<span><i></i>" + t.text + (t.n > 1 ? "<em>" + p + "/" + t.n + "</em>" : "") + "</span>"; }).join("") : "<b>Свободная игра</b><span><i></i>Исследуйте район</span>";
   if (clock - doneAt < 3) html += '<span class="ok">' + glyph("check") + "Задание выполнено</span>";
-  if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? "Идите к зелёному краю: " : "Вернитесь домой: ") + ZONES[aim.zone].name + "</span>";
+  if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? "Перейдите зелёную границу: " : "Домой через зелёную границу: ") + ZONES[aim.zone].name + "</span>";
   if (s.wave) html += '<span class="hint">Волна ' + s.wave + " из 3, врагов: " + (foes.filter(isWave).length + reserve.length) + "</span>";
   set($("quest"), html);
   radar();
