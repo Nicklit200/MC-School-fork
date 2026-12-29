@@ -1,5 +1,5 @@
 import * as T from "three";
-import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FORT, FOLK, PRINTS, HEAVY, SAFES } from "./data.js";
+import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FORT, FOLK, PRINTS, HEAVY, SAFES, REGROW } from "./data.js";
 import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, defence, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, rank, bonus, points, canLearn, effort, spend, errand, errands, staffed, nextLevel, gone, leaves, regrow } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
@@ -642,13 +642,13 @@ function call() {
   panel.open("dialog", { title: "Голос в эфире", text: "Из старого приёмника на верстаке хрипит голос: «Меня зовут Семён, я оружейник. Сижу под замком в грузовом депо, в клетке у восточного забора. Вокруг мертвецы. Если кто слышит, вытащите меня». Нажмите на задание слева, чтобы метка вела к нему.", actions: [["Пойду за ним", () => { s.track = "side"; hudAt = 0; }], ["Позже", null]] });
 }
 function chat(k) {
-  const p = FOLK[k], e = errand(s), part = ["spring", "tube", "receiver"][s.trips % 3], used = s.count["part:" + k] === s.trips + 1;
+  const p = FOLK[k], e = errand(s), made = s.count["parts:" + k] || 0, part = ["spring", "tube", "receiver"][made % 3], ready = s.time - (s.count["part:" + k] ?? -REGROW) >= REGROW;
   const text = { bench: "Поставь оружейный верстак, тогда и поговорим.", up2: "Для верстака нужны сталь, дубовые доски, пластик и болты. Пластик ищи в ящиках депо и карьера.", arm: "Верстак готов. Арбалет тихий, с ним хорошо подкрадываться. Автомат для тех, кто не прячется.", prints: "Когда-то я видел схему минигана. Её разорвали на три части: одна в бору, одна в карьере, одна в депо. Ищи синий тубус, рядом всегда стоит громила.", up3: "Схема целая! Неси материалы, поднимем верстак до 3 уровня.", mini: "Осталось собрать миниган. Тяжёлый будет, зверь.", }[e?.id] || "Лучше этого я уже ничего не соберу. Береги себя.";
   const actions = [["Понятно", null]];
   if (["up2", "up3"].includes(e?.id)) actions.unshift(["Что нужно для верстака", () => panel.open("craft", { tab: "gunbench", recipe: "up" })]);
-  // While the hero is away he makes a part for the next gun.
-  if (!used) actions.unshift(["Взять деталь: " + ITEMS[part].name.toLowerCase(), () => { if (give(s, part, 1) && put(s.chest, s.chest.length, part, 1)) return fail("Ваш инвентарь полон"); s.count["part:" + k] = s.trips + 1; play("craft"); say("Получено: " + ITEMS[part].name.toLowerCase()); changed(); }]);
-  panel.open("dialog", { title: p.name + ", " + p.job, text: "«" + text + "»" + (used ? " Следующую деталь для оружия он выточит, пока вы будете на вылазке." : " Пока вас не было, он выточил деталь для нового оружия."), actions });
+  // Now and then he has made a part for the next gun.
+  if (ready) actions.unshift(["Взять деталь: " + ITEMS[part].name.toLowerCase(), () => { if (give(s, part, 1) && put(s.chest, s.chest.length, part, 1)) return fail("Ваш инвентарь полон"); Object.assign(s.count, { ["part:" + k]: s.time, ["parts:" + k]: made + 1 }); play("craft"); say("Получено: " + ITEMS[part].name.toLowerCase()); changed(); }]);
+  panel.open("dialog", { title: p.name + ", " + p.job, text: "«" + text + "»" + (ready ? " Он выточил деталь для вашего нового оружия." : " Следующая деталь для оружия ещё не готова, загляните позже."), actions });
 }
 function freed(o) {
   o.empty = true;
@@ -2212,6 +2212,12 @@ function loop(now) {
   if (real < 0.5) { slow += real; seen++; }
   if (seen === 90) { if (slow / 90 > 0.027 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); resize(); } slow = seen = 0; }
 }
+// Said once to somebody who played before the guns without rounds and the six skills.
+function news() {
+  const { guns, points: n } = s.news;
+  delete s.news;
+  panel.open("dialog", { title: "Пока вас не было", text: (guns ? "Патронов больше нет. У каждого оружия свой запас выстрелов: число видно на кнопке. Когда он кончится, оружие сломается, и нужно будет сделать новое. Ваши патроны стали выстрелами, порохом и свинцом. " : "") + (n ? "Навыков теперь шесть. Все ваши очки вернулись, их " + n + ": раздайте их заново." : ""), actions: n ? [["Раздать очки", () => panel.open("skills")], ["Позже", null]] : [["Понятно", null]] });
+}
 // Icons need the textures, so the first frame waits for them.
 export const ready = textures.then(async () => {
   try { await prepare(ZONES[s.due] ? s.due : s.zone, sharp()); } catch { delete s.due; s.zone = 0; [s.x, s.z] = [4.6, 4.4]; }
@@ -2221,6 +2227,7 @@ export const ready = textures.then(async () => {
   for (const k of Object.keys(ITEMS)) if (!SHEET.includes(k)) icon(k);
   hud();
   if (!s.look) panel.open("look");
+  else if (s.news) news();
   else if (current(s)?.say) speak(current(s).say);
   if (anew) say("Прохождение сброшено, всё начинается заново");
   document.body.classList.add("ready");

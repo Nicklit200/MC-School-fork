@@ -138,7 +138,7 @@ const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul
 // A new attempt. One living zombie of every group comes out on the road, the first of its queue.
 // Bare hands do nothing. A knife is good for one grip, then it is gone.
 // hp, max, armor: the hero as he is. rise: he gets up once after a deadly bite. quick: how fast he steps aside.
-// aim: tells how sure a shot is, out of a hundred, for a distance from 0 to 1. Without it every shot hits. rate: seconds
+// aim: tells how sure a shot is, out of a hundred, for a distance as a part of what he can see. Without it every shot hits. rate: seconds
 // between two shots. calm: after so many seconds without a shot the next one always hits.
 export function startRun(s, road, back = false, seed = 1, { knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0 } = {}) {
   const p = progressOf(s, road), rand = dice(seed), foes = [];
@@ -189,7 +189,7 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
   if (shoot && armed > 0 && run.wait <= 1e-9) {
     const f = run.foes.find((o) => o.id === shoot);
     if (f && canShoot(run, f)) {
-      const luck = run.luck() * 100, hit = !run.aim || (run.calm > 0 && run.t - run.last >= run.calm) || luck < run.aim((f.z - run.m) / RUN.range);
+      const luck = run.luck() * 100, hit = !run.aim || (run.calm > 0 && run.t - run.last >= run.calm) || luck < run.aim((f.z - run.m) / RUN.appear);
       run.wait = run.rate;
       run.last = run.t;
       run.shots++;

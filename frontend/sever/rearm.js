@@ -3,9 +3,9 @@
 import { BUFFS, BUILDS, ITEMS, RANKS, RECIPES, SKILLS } from "./data.js";
 
 // How often a gun could be used before it was worn, and what was in it.
-const ONCE = { pistol: [220, "ammo"], shotgun: [160, "shell"], rifle: [260, "ammo"], crossbow: [140, "arrow"], smg: [900, "rounds"], minigun: [3000, "rounds"] };
+const ONCE = { __proto__: null, pistol: [220, "ammo"], shotgun: [160, "shell"], rifle: [260, "ammo"], crossbow: [140, "arrow"], smg: [900, "rounds"], minigun: [3000, "rounds"] };
 // Things that are gone: so many of them give one of each of these.
-const GONE = { ammo: [6, "powder", "lead"], shell: [6, "powder", "lead"], rounds: [6, "powder", "lead"], arrow: [6, "plank", "nails"], casing: [12, "copperbar"] };
+const GONE = { __proto__: null, ammo: [6, "powder", "lead"], shell: [6, "powder", "lead"], rounds: [6, "powder", "lead"], arrow: [6, "plank", "nails"], casing: [12, "copperbar"] };
 const whole = (v) => Math.max(0, Math.floor(+v) || 0);
 
 // A gun keeps its share, and the rounds that were in it are shots as well. Returns those that found no room.

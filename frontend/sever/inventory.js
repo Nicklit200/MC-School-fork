@@ -39,7 +39,8 @@ export function fresh() {
     // The box where the path comes out of the fog for the first time: an old pistol that somebody left behind.
     gift: [{ ...make("pistol"), w: GIFT }, ...Array(STORE - 1).fill(null)],
     truck: [make("bat"), make("bandage", 3), make("water", 2), ...Array(STORE - 3).fill(null)],
-    chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("tape", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
+    // No tape: the first way through the fog is meant to be run with empty hands, a home made gun comes after it.
+    chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("bolts", 3), ...Array(STORE - 6).fill(null)],
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
     folk: {}, follow: null, prints: [], track: "main",
     // What was broken open and emptied in the big places, and the doors opened on this trip.

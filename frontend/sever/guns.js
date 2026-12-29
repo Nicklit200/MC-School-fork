@@ -9,9 +9,9 @@ export const shots = (n) => num(n, "выстрел", "выстрела", "выс
 export const LEAST = 35, MOST = 97;
 export const within = (v) => Math.max(LEAST, Math.min(MOST, Math.round(v)));
 // How sure a shot is, out of a hundred. part: how far away, as a part of the range. Near is surer. On the move a little
-// less, crouched a little more. Without the last three it is the number that the windows show.
-export const sureOf = (s, k, part = null, moves = false, low = false) => within(ITEMS[k].aim + bonus(s, "shoot") + (part === null ? 0 : slope(k, part)) + (moves ? -8 : 0) + (low ? 8 : 0));
-export const slope = (k, part) => 8 - (8 + (ITEMS[k].fade ?? 14)) * Math.max(0, Math.min(1, part));
+// less, crouched a little more. Without the last three it is the number in the windows: that of half the range.
+export const slope = (k, part) => 8 - (8 + (ITEMS[k].fade ?? 14)) * Math.max(0, Math.min(1, (part - 0.2) / 0.8));
+export const sureOf = (s, k, part = null, moves = false, crouched = false) => within(ITEMS[k].aim + bonus(s, "shoot") + (part === null ? 0 : slope(k, part)) + (moves ? -8 : 0) + (crouched ? 8 : 0));
 // A trained shooter fires faster, and after a pause his first shot always hits.
 export const rateOf = (s, k) => ITEMS[k].rate * (rank(s, "shoot") >= 5 ? 0.8 : 1);
 export const PAUSE = 4;

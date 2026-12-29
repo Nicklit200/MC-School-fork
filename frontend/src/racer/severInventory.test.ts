@@ -4,7 +4,7 @@ import { ROADS } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
-import { LEVELS, BRANCHES, BUILDS, FIXES, FROM, GRADES, ITEMS, NODES, madeAt, RECIPES, SKILLS, STEPS } from '../../sever/data.js'
+import { LEVELS, BUILDS, FIXES, FROM, GRADES, ITEMS, NODES, madeAt, RECIPES, SKILLS, STEPS } from '../../sever/data.js'
 
 // Roads nobody waits on any more.
 const freed = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { dead: ROADS[id].groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) }]))
@@ -178,12 +178,12 @@ describe('Sever inventory', () => {
     expect([wall.grade, wall.hp, inv.count(s, 'stone')]).toEqual([1, GRADES[1].hp, 0])
   })
 
-  it('loads the gun from the bag and never invents rounds', () => {
+  it('takes one shot at a time from the gun in his hand, and the last one is its end', () => {
     const s = inv.fresh()
-    expect(inv.reload(s)).toBe(0)
-    s.gear.gun = inv.make('pistol')
-    inv.give(s, 'ammo', 5)
-    expect([inv.reload(s), s.gear.gun.m, inv.sumOf(s.bag, 'ammo'), inv.reload(s)]).toEqual([5, 5, 0, 0])
+    expect(inv.spend(s)).toBe(false)
+    s.gear.gun = { ...inv.make('pistol'), w: 2 }
+    expect([inv.spend(s), s.gear.gun?.w]).toEqual([false, 1])
+    expect([inv.spend(s), s.gear.gun]).toEqual([true, null])
   })
 
   it('carries a save from before the furnace into the new story', () => {
@@ -207,13 +207,9 @@ describe('Sever inventory', () => {
 
   it('takes only what he holds on the road: gun, knife and medicine have a place of their own', () => {
     const s = inv.fresh()
-    s.bag[0] = inv.make('pistol'); s.bag[1] = { k: 'ammo', n: 12 }; s.bag[2] = inv.make('knife'); s.bag[3] = { k: 'med', n: 2 }
+    s.bag[0] = inv.make('pistol'); s.bag[2] = inv.make('knife'); s.bag[3] = { k: 'med', n: 2 }
     for (const i of [0, 2, 3]) expect(inv.equip(s, s.bag, i)).toBe(true)
-    expect([s.gear.gun.k, s.gear.knife.k, s.gear.quick.k]).toEqual(['pistol', 'knife', 'med'])
-    // Rounds count only when they are in the gun.
-    expect(s.gear.gun.m || 0).toBe(0)
-    expect(inv.reload(s)).toBe(8)
-    expect([s.gear.gun.m, s.bag[1].n]).toEqual([8, 4])
+    expect([s.gear.gun.k, s.gear.gun.w, s.gear.knife.k, s.gear.quick.k]).toEqual(['pistol', ITEMS.pistol.wear, 'knife', 'med'])
     // One knife is enough, also when it hangs on the belt.
     expect(inv.hasOne(s, 'knife')).toBe(true)
     // A game from before the belt gets one.
@@ -224,7 +220,7 @@ describe('Sever inventory', () => {
   it('leads over the field with a knife and to the pistol behind it', () => {
     const keys = STEPS.map((step: any) => step.tasks.map((t: any) => t.key)).flat(), i = keys.indexOf('zone:1')
     expect(keys.slice(i - 1, i + 2)).toEqual(['craft:knife', 'zone:1', 'once:gate'])
-    expect(inv.fresh().gift.filter(Boolean).map((o: any) => [o.k, o.n])).toEqual([['pistol', 1], ['ammo', 6]])
+    expect(inv.fresh().gift.filter(Boolean)).toEqual([{ k: 'pistol', n: 1, w: inv.GIFT }])
   })
 
   it('asks to clear the first road before the quarry, also in a game that has begun', () => {
@@ -275,20 +271,31 @@ describe('Sever inventory', () => {
     }
   })
 
-  it('gives one skill point per level and leaves something to choose at level 100', () => {
-    const s = inv.fresh()
+  it('gives one point per level: five cheap ranks, five dear ones, and level 90 is enough for all', () => {
+    const s = inv.fresh(), all = Object.keys(SKILLS)
+    expect(all).toEqual(['melee', 'shoot', 'lock', 'stamina', 'health', 'smith'])
     expect([inv.level(s).l, inv.points(s), inv.maxHp(s)]).toEqual([1, 1, 100])
-    expect(inv.learn(s, 'mine')).toBe(false)
-    expect(inv.learn(s, 'wood')).toBe(true)
-    expect(inv.learn(s, 'wood')).toBe(false)
-    s.xp = 1e9
-    expect(inv.level(s).l).toBe(100)
-    expect(BRANCHES.flatMap((b: [string, string[]]) => b[1]).sort()).toEqual(Object.keys(SKILLS).sort())
-    for (const [, list] of BRANCHES.slice(0, 4)) for (const k of list) while (inv.rank(s, k) < 10) expect(inv.learn(s, k), k).toBe(true)
-    expect([inv.points(s), inv.maxHp(s), inv.bonus(s, 'melee')]).toEqual([0, 120, 0.2])
+    // Nothing has to be learnt before something else.
+    for (const k of all) expect(inv.canLearn(s, k), k).toBe(true)
+    expect([inv.learn(s, 'wood'), inv.learn(s, 'shoot'), inv.learn(s, 'melee')]).toEqual([false, true, false])
+    s.skills = {}
+    let xp = 0
+    for (let l = 1; l < 90; l++) xp += inv.needOf(l)
+    s.xp = xp
+    expect([inv.level(s).l, inv.points(s)]).toEqual([90, 90])
+    const paid: number[] = []
+    while (inv.canLearn(s, 'melee')) { const before = inv.points(s); inv.learn(s, 'melee'); paid.push(before - inv.points(s)) }
+    expect(paid).toEqual([1, 1, 1, 1, 1, 2, 2, 2, 2, 2])
+    for (const k of all) while (inv.rank(s, k) < 10) expect(inv.learn(s, k), k).toBe(true)
+    expect([inv.points(s), inv.spent(s), inv.maxHp(s)]).toEqual([0, 90, 130])
     expect(inv.learn(s, 'lock')).toBe(false)
     s.gear.back = inv.make('bigpack')
     expect(inv.slotCount(s)).toBe(s.bag.length)
+    // One point is not enough for a dear rank.
+    s.skills = { melee: 5, shoot: 5, lock: 5, stamina: 5, health: 5, smith: 5 }
+    s.xp = 0
+    for (let l = 1; l < 31; l++) s.xp += inv.needOf(l)
+    expect([inv.points(s), all.some((k) => inv.canLearn(s, k))]).toEqual([1, false])
   })
 
   it('carries more in the big backpack and does not swallow the lower rows', () => {
@@ -332,24 +339,15 @@ describe('Sever inventory', () => {
     expect(line()).toBeUndefined()
   })
 
-  it('mends tools at rank five and guns at rank ten', () => {
+  it('mends tools and blades at rank five, a gun never', () => {
     const s = inv.fresh(), axe = { k: 'axe', n: 1, w: 3 }, gun = { k: 'pistol', n: 1, w: 3 }
-    for (const k of Object.keys(FIXES)) expect(ITEMS[k].wear, k).toBeGreaterThan(0)
+    for (const k of Object.keys(FIXES)) expect([ITEMS[k].wear > 0, ITEMS[k].slot], k).toEqual([true, 'weapon'])
     for (const k of ['log', 'stone', 'steel']) inv.give(s, k, 1)
     expect(inv.mend(s, axe)).toBe(false)
-    s.skills.craft = 5
-    expect([inv.mend(s, axe), axe.w, inv.count(s, 'log'), inv.mend(s, gun)]).toEqual([true, ITEMS.axe.wear, 0, false])
-    s.skills.craft = 10
-    expect(inv.mend(s, gun)).toBe(true)
-  })
-
-  it('works faster and takes more with the smelter skill', () => {
-    const s = inv.fresh(), b = { t: 'saw', ...inv.machine() }
-    s.built.push(b)
-    inv.choose(s, b, 'oakplank')
-    expect([inv.secondsOf(s, b), inv.batches(s)]).toEqual([12, 10])
-    s.skills.smelt = 10
-    expect([inv.secondsOf(s, b), inv.batches(s)]).toEqual([10, 15])
+    s.skills.smith = 5
+    expect([inv.mend(s, axe), axe.w, inv.count(s, 'log')]).toEqual([true, ITEMS.axe.wear, 0])
+    s.skills.smith = 10
+    expect([inv.canMend(s, gun), inv.mend(s, gun)]).toEqual([false, false])
   })
 
   it('starts the base with a handmade bench that makes the other stations', () => {
