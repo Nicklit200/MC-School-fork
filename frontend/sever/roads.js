@@ -122,8 +122,8 @@ const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul
 
 // A new attempt. One living zombie of every group comes out on the road, the first of its queue.
 // Bare hands do nothing. A knife is good for one grip, then it is gone.
-// hp, max, armor: the hero as he is. rise: he gets up once after a deadly bite.
-export function startRun(s, road, back = false, seed = 1, { knife = false, hp = 100, max = 100, armor = 0, rise = false } = {}) {
+// hp, max, armor: the hero as he is. rise: he gets up once after a deadly bite. quick: how fast he steps aside.
+export function startRun(s, road, back = false, seed = 1, { knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1 } = {}) {
   const p = progressOf(s, road), rand = dice(seed), foes = [];
   for (const g of back ? [...road.groups].reverse() : road.groups) {
     const id = p.queue[g.id][0];
@@ -134,7 +134,7 @@ export function startRun(s, road, back = false, seed = 1, { knife = false, hp = 
     const flip = back ? -1 : 1, side = from === "right" ? flip : from === "left" ? -flip : rand() < 0.5 ? -1 : 1;
     foes.push({ id, group: g.id, from, side, z: back ? road.length - g.at : g.at, x: side * (from === "middle" ? 1.7 : from === "hunt" ? HUNT : 4.5), aim: from === "middle" ? 0 : null, state: "hidden", hit: false, look: g.look?.[(+id.slice(g.id.length) || 1) - 1] || "walker" });
   }
-  return { id: "run" + seed, road: road.id, back, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, mercy: 0, balm: 0, t: 0, wait: 0, shots: 0, knife: knife ? 1 : 0, held: null, foes, killed: [], state: "run" };
+  return { id: "run" + seed, road: road.id, back, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, t: 0, wait: 0, shots: 0, knife: knife ? 1 : 0, held: null, foes, killed: [], state: "run" };
 }
 
 // Is there always a gap wide enough that he can still reach? Tells whether a meeting is fair.
@@ -174,7 +174,7 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
     if (f && canShoot(run, f)) { f.state = "down"; run.wait = RUN.rate; run.shots++; run.killed.push(f.id); say(run, out, "shot", f); }
   }
   // Sideways: a short push, then steady. The edge of the road stops him.
-  const want = dir * RUN.strafe, most = (RUN.strafe / RUN.ease) * dt, x0 = run.x, m0 = run.m;
+  const want = dir * RUN.strafe * run.quick, most = ((RUN.strafe * run.quick) / RUN.ease) * dt, x0 = run.x, m0 = run.m;
   run.vx += Math.max(-most, Math.min(most, want - run.vx));
   run.x += run.vx * dt;
   if (Math.abs(run.x) > RUN.side) { run.x = Math.sign(run.x) * RUN.side; run.vx = 0; }

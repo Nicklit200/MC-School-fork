@@ -8,12 +8,12 @@ const num = (n, one, few, many) => n + " " + (n % 10 === 1 && n % 100 !== 11 ? o
 // Half of the screen is a direction. A narrow strip in the middle means straight on.
 export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.03 ? 0 : Math.sign(u); };
 
-// hp, max, armor, rise: the hero as he is. retry: he may start again at once, for trying a road.
+// hp, max, armor, rise, quick: the hero as he is. retry: he may start again at once, for trying a road.
 // balm: what heals him, { art, hp, left() }. gun: its key or null, ammo(): rounds that are left, sound: how it fires. onShot and onStab take a round
 // and the knife away, keep() writes the progress down and tells whether that worked, onEnd(done, how, result)
 // is called once.
-export function createRunner({ R, s, road, back = false, gun = null, art = "", sound = "shot", quiet = false, ammo = () => 0, knife = false, balm = null, hp = 100, max = 100, armor = 0, rise = false, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, onShot, onStab, onHeal, onHurt, onLost, onEnd }) {
-  const view = createFog({ road, back, gun, quiet, mild, steady }), run = startRun(s, road, back, seed, { knife, hp, max, armor, rise }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
+export function createRunner({ R, s, road, back = false, gun = null, art = "", sound = "shot", quiet = false, ammo = () => 0, knife = false, balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, onShot, onStab, onHeal, onHurt, onLost, onEnd }) {
+  const view = createFog({ road, back, gun, quiet, mild, steady }), run = startRun(s, road, back, seed, { knife, hp, max, armor, rise, quick }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
   view.meet(run);
   // Everything is prepared before the first step, so nothing jerks when somebody comes out of the fog.
   R.compile(view.scene, view.cam);

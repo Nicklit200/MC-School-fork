@@ -116,7 +116,7 @@ export function createWorld(scene, s, arrive) {
   const plan = [];
   const free = (x, z, d) => !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.r || 0) + (o.hw ? Math.max(o.hw, o.hd) : 0)) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
   function add(t, x, z, rot = 0, extra = {}) {
-    const g = extra.rig ? extra.rig.g : place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.built?.grade)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
+    const g = extra.rig ? extra.rig.g : place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.fill || extra.built?.grade)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
     g.scale.setScalar(size);
     g.rotation.y = rot;
     g.position.set(x, 0, z);
@@ -206,7 +206,7 @@ export function createWorld(scene, s, arrive) {
     add("table", 9.3, -6.6);
     add("chair", 8.3, -6.2, 1.8);
     add("chair", 9.9, -7.6, 3.4);
-    add("cabinet", 10.2, -11.5);
+    add("cabinet", 10.2, -11.5, 0, { store: "closet", name: "Шкаф для одежды", fill: s.closet.filter(Boolean).map((o) => o.k) });
     add("stove", 8.3, -11.4);
     add("chest", 3.8, -6.2, Math.PI / 2, { store: "chest", name: "Маленький ящик" });
     add("board", 16.2, -7.4, -0.35);
@@ -400,7 +400,7 @@ export function createWorld(scene, s, arrive) {
     restyle(o) {
       // The same seed grows the same tree.
       if (o.seed) reseed(o.seed);
-      const g = place?.model(o.t, o.empty) || scenery(o.t, o.built?.grade);
+      const g = place?.model(o.t, o.empty) || scenery(o.t, o.fill || o.built?.grade);
       g.position.copy(o.g.position);
       g.rotation.copy(o.g.rotation);
       g.scale.copy(o.g.scale);

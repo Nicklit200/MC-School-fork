@@ -34,7 +34,7 @@ export function fresh() {
     gift: [{ ...make("pistol"), w: 86 }, make("ammo", 6), ...Array(STORE - 2).fill(null)],
     truck: [make("bat"), make("bandage", 3), make("water", 2), ...Array(STORE - 3).fill(null)],
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("tape", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
-    built: [], taken: {}, dead: [], trips: 0, pace: 2, wave: 0, raid: null, hordes: 0, won: false,
+    built: [], taken: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
     folk: {}, follow: null, prints: [], track: "main",
     // What was broken open and emptied in the big places, and the doors opened on this trip.
     places: {}, open: {},
@@ -66,7 +66,7 @@ export const give = (s, k, n = 1, w) => put(s.bag, slotCount(s), k, n, w);
 export const sumOf = (list, k) => list.reduce((a, o) => a + (o?.k === k ? o.n : 0), 0);
 // At home, crafting also reaches into the boxes.
 export function stores(s) {
-  return s.zone ? [s.bag] : [s.bag, s.chest, ...s.built.filter((o) => o.store).map((o) => o.store)];
+  return s.zone ? [s.bag] : [s.bag, s.chest, s.closet, ...s.built.filter((o) => o.store).map((o) => o.store)];
 }
 export const count = (s, k) => stores(s).reduce((a, l) => a + sumOf(l, k), 0);
 export function take(s, k, n) {
@@ -138,6 +138,17 @@ export function equip(s, list, i) {
   list[i] = old || null;
   return true;
 }
+// Puts on the best of what hangs in the wardrobe. What he wore before takes its place there.
+export function dress(s) {
+  const def = (o) => ITEMS[o?.k]?.def || 0;
+  let n = 0;
+  for (const slot of ["head", "body", "legs", "feet"]) {
+    let best = -1;
+    s.closet.forEach((o, i) => { if (o && ITEMS[o.k].slot === slot && def(o) > def(best < 0 ? s.gear[slot] : s.closet[best])) best = i; });
+    if (best >= 0 && equip(s, s.closet, best)) n++;
+  }
+  return n;
+}
 export function unequip(s, slot, list = s.bag, j) {
   const o = s.gear[slot];
   if (!o) return false;
@@ -149,6 +160,16 @@ export function unequip(s, slot, list = s.bag, j) {
   s.gear[slot] = null;
   return true;
 }
+// A dish that still works, or null.
+export const buffed = (s, k) => (s.buff && s.buff.until > s.time && (!k || s.buff.k === k) ? s.buff : null);
+// How long it still works, in words.
+export const lasts = (s) => { const t = Math.max(0, s.buff.until - s.time); return t > 59 ? Math.ceil(t / 60) + " мин" : Math.ceil(t) + " с"; };
+export function feast(s, k) {
+  const it = ITEMS[k];
+  if (it.buff) s.buff = { k: it.buff, from: k, until: s.time + it.long };
+}
+// Out of a hundred, so much of a wound never arrives: clothes, armour and a good meal.
+export const guard = (s) => Math.round(100 - (100 - defence(s)) * (buffed(s, "hard") ? 0.8 : 1));
 export const defence = (s) => Math.min(70, Object.values(s.gear).reduce((a, o) => a + (ITEMS[o?.k]?.def || 0), 0));
 // What a level costs. Every next one costs more: 80 on the first, 300 on the fifth, 800 on the tenth, 2550 on the twentieth.
 export const needOf = (l) => 80 + 35 * (l - 1) + 5 * (l - 1) ** 2;
@@ -159,7 +180,7 @@ export const level = (s) => {
 };
 // What a thing heals. A healthy hero gets more out of bandages.
 export const cureOf = (s, k) => Math.round((ITEMS[k].hp || 0) * (ITEMS[k].quick && rank(s, "health") >= 5 ? 1.25 : 1));
-export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health")));
+export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health"))) + (buffed(s, "tough") ? 30 : 0);
 export function findTool(s, k) {
   if (s.gear.weapon?.k === k) return s.gear.weapon;
   return s.bag.slice(0, slotCount(s)).find((o) => o?.k === k) || null;
@@ -225,7 +246,8 @@ export function raise(s, b) {
   return true;
 }
 // Is the station for this recipe there and good enough?
-export const staffed = (s, r) => !r.at || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1));
+// The stove belongs to the house, everything else has to be built.
+export const staffed = (s, r) => !r.at || r.at === "stove" || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1));
 // Both side lines run beside the campaign and are read from the state, so any save can join.
 export const errands = (s) => { const list = [gunsmithLine(s), burglarLine(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };
 // The one that is followed: a tap on the list goes through all of them.

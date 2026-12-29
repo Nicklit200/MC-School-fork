@@ -53,6 +53,13 @@ export const ITEMS = {
   apple: { name: "Яблоко", max: 20, note: "Сад на ферме всё ещё плодоносит.", food: 9, water: 7, sound: "eat" },
   corn: { name: "Кукуруза", max: 20, note: "Растёт на поле у фермы.", food: 11, water: 2, sound: "eat" },
   gourd: { name: "Тыква", max: 5, note: "Тяжёлая, но сытная.", food: 26, water: 10, sound: "eat" },
+  // From the stove in the house. buff: what it does, long: for how many seconds.
+  skewer: { name: "Мясо с ягодами", max: 5, note: "Горячее мясо в ягодном соусе. С него легко бежать.", food: 40, hp: 15, sound: "eat", buff: "swift", long: 480 },
+  broth: { name: "Наваристый бульон", max: 5, note: "Согревает и поднимает на ноги.", food: 34, water: 25, hp: 40, sound: "eat", buff: "tough", long: 480 },
+  ragout: { name: "Рагу охотника", max: 5, note: "Мясо с тыквой. После него рука тяжелее.", food: 60, hp: 20, sound: "eat", buff: "fierce", long: 600 },
+  porridge: { name: "Каша с мёдом", max: 5, note: "Кукуруза и мёд. С ней легче терпеть удары.", food: 50, hp: 25, sound: "eat", buff: "hard", long: 600 },
+  pie: { name: "Яблочный пирог", max: 5, note: "Пахнет домом. Всё в руки само идёт.", food: 55, hp: 15, sound: "eat", buff: "keen", long: 720 },
+  soup: { name: "Тыквенный суп", max: 5, note: "Густой, держит сытость до вечера.", food: 50, water: 40, hp: 15, sound: "eat", buff: "full", long: 900 },
   soda: { name: "Лимонад", max: 10, note: "Выдохся, но пить можно.", water: 32, sound: "drink" },
   water: { name: "Бутылка воды", max: 10, note: "Чистая вода. Дома пить можно из колодца.", water: 40, sound: "drink" },
   bandage: { name: "Бинт", max: 10, note: "Восстанавливает 25 здоровья.", hp: 25, quick: true, sound: "bandage" },
@@ -91,6 +98,17 @@ export const ITEMS = {
   pack: { name: "Рюкзак", slot: "back", cells: 15, note: "Открывает ещё 15 ячеек." },
   bigpack: { name: "Большой рюкзак", slot: "back", cells: 25, note: "Открывает ещё 25 ячеек. Для полных полок." },
 };
+// What a good dish does. Only one works at a time, the next one takes its place.
+export const BUFFS = {
+  swift: { name: "Лёгкие ноги", icon: "sneak", note: "бег на 15% быстрее, в забеге уклоняетесь проворнее" },
+  tough: { name: "Крепкое тело", icon: "heart", note: "на 30 больше здоровья" },
+  fierce: { name: "Тяжёлая рука", icon: "sword", note: "удары на четверть сильнее" },
+  hard: { name: "Толстая кожа", icon: "shield", note: "раны на пятую часть меньше, и в забеге тоже" },
+  keen: { name: "Зоркий глаз", icon: "search", note: "чаще попадается лишнее бревно, ягода или кусок руды" },
+  full: { name: "Сытость", icon: "food", note: "голод и жажда вдвое медленнее" },
+};
+// Clothes and armour: what the wardrobe in the house takes.
+export const WEARS = ["head", "body", "legs", "feet", "back"];
 export const SLOTS = {
   weapon: "Оружие", gun: "Огнестрел", knife: "Нож", back: "Рюкзак", quick: "Быстрый слот",
   head: "Голова", body: "Тело", legs: "Ноги", feet: "Обувь",
@@ -134,6 +152,13 @@ export const RECIPES = {
   bat: { cost: { log: 5, nails: 2 } },
   med: { cost: { bandage: 2, berry: 3, tape: 1 } },
   nailbat: { cost: { bat: 1, nails: 6 } },
+  // On the stove in the house.
+  skewer: { cost: { meat: 2, berry: 3, log: 1 }, at: "stove" },
+  broth: { cost: { meat: 2, water: 1, log: 1 }, at: "stove" },
+  ragout: { cost: { meat: 3, gourd: 1, log: 1 }, at: "stove" },
+  porridge: { cost: { corn: 4, honey: 1, log: 1 }, at: "stove" },
+  pie: { cost: { apple: 4, corn: 2, honey: 1, log: 1 }, at: "stove" },
+  soup: { cost: { gourd: 2, corn: 2, water: 1, log: 1 }, at: "stove" },
   machete: { cost: { ingot: 3, log: 2, tape: 1 }, at: "bench" },
   vest: { cost: { ingot: 5, hide: 2, tape: 2 }, at: "bench" },
   crowbar: { cost: { ingot: 3, tape: 1 }, at: "bench" },

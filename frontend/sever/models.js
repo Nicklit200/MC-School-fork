@@ -529,6 +529,15 @@ export function item(k) {
   if (k === "stew") g.add("shiny", cyl, 0xb9c0c2, [0, 0.24, 0], [0.56, 0.48, 0.56]).add("plain", cyl, 0x4a6a3f, [0, 0.24, 0], [0.57, 0.36, 0.57]).add("plain", cyl, 0xe8d8a8, [0, 0.24, 0], [0.575, 0.13, 0.575]).add("shiny", torus, 0xd6dbdc, [0, 0.48, 0], [0.5, 0.5, 0.2], [P / 2, 0, 0]);
   if (k === "crackers") g.add("plain", box, 0xd89a3c, [0, 0.36, 0], [0.62, 0.72, 0.24]).add("plain", box, 0xf4e6c0, [0, 0.4, 0.121], [0.46, 0.34, 0.01]).add("plain", box, 0xb8683a, [0, 0.4, 0.13], [0.24, 0.24, 0.02], [0, 0, 0.2]).add("plain", box, 0x9a3c2a, [0, 0.12, 0.121], [0.62, 0.12, 0.01]);
   if (k === "choco") g.add("plain", box, 0x8a2f3c, [0, 0.2, 0], [0.86, 0.1, 0.42], [0.3, 0, 0.12]).add("plain", box, 0xe8c050, [0.2, 0.235, 0.02], [0.3, 0.1, 0.43], [0.3, 0, 0.12]).add("plain", box, 0x4a2418, [-0.5, 0.13, 0], [0.24, 0.07, 0.36], [0.3, 0, 0.12]);
+  // From the stove: a bowl or a plate, and what lies on it.
+  const bowl = (hex, food, r = 0.42) => g.add("shiny", lathe([[0.001, 0], [r * 0.55, 0.01], [r * 0.95, 0.16], [r * 1.04, 0.27], [r * 0.98, 0.27], [r * 0.86, 0.17], [0.001, 0.12]]), hex).add("plain", cyl, food, [0, 0.215, 0], [r * 1.86, 0.03, r * 1.86]);
+  const plate = (hex) => g.add("shiny", cyl, hex, [0, 0.03, 0], [1.02, 0.05, 1.02]).add("shiny", torus, hex, [0, 0.06, 0], [1.02, 1.02, 0.35], [P / 2, 0, 0]);
+  if (k === "skewer") { plate(0xe6e2d6); for (const [x, z, r] of [[-0.18, 0, 0.3], [0.16, 0.05, -0.25]]) g.add("plain", ball, 0x7a4320, [x, 0.17, z], [0.42, 0.2, 0.3], [0, r, 0]).add("plain", ball, 0x5a2e15, [x + 0.04, 0.22, z - 0.03], [0.26, 0.12, 0.18], [0, r, 0]); for (let i = 0; i < 9; i++) g.add("plain", ball, i % 3 ? 0xb32222 : 0xd8382c, [Math.cos(i * 2.3) * (0.16 + (i % 4) * 0.07), 0.15 + (i % 2) * 0.12, 0.12 + Math.sin(i * 2.3) * 0.22], [0.09, 0.09, 0.09]); g.add("plain", ball, 0x5f8f45, [0.3, 0.12, -0.2], [0.2, 0.05, 0.1], [0, 0.6, 0]); }
+  if (k === "broth") { bowl(0x4a6a7a, 0xb9772e); for (const [x, z, c] of [[-0.14, 0.06, 0x7a4320], [0.12, -0.1, 0x7a4320], [0.05, 0.16, 0xe09a3a], [-0.06, -0.16, 0x6f9a4a]]) g.add("plain", ball, c, [x, 0.235, z], [0.16, 0.08, 0.13]); }
+  if (k === "ragout") { bowl(0x8a4a34, 0x8a4a1e); for (let i = 0; i < 8; i++) g.add("plain", box, i % 2 ? 0xe07a22 : 0x6a3818, [Math.cos(i * 2.1) * 0.2, 0.25, Math.sin(i * 2.1) * 0.2], [0.15, 0.12, 0.15], [i, i * 1.3, 0]); g.add("plain", ball, 0x5f8f45, [0, 0.31, 0], [0.12, 0.05, 0.1]); }
+  if (k === "porridge") { bowl(0xd8cfb8, 0xf0d27a); g.add("plain", ball, 0xe8a428, [0.02, 0.24, 0], [0.34, 0.05, 0.3]); for (let i = 0; i < 6; i++) g.add("plain", ball, 0xf6e08a, [Math.cos(i * 1.4) * 0.24, 0.24, Math.sin(i * 1.4) * 0.24], [0.09, 0.05, 0.09]); g.add("wood", cyl, 0xb08a5e, [0.34, 0.36, 0.05], [0.05, 0.5, 0.05], [0, 0, -0.9]); }
+  if (k === "pie") { plate(0xd6dde0); g.add("plain", cyl, 0xc98a42, [0, 0.14, 0], [0.86, 0.18, 0.86]).add("plain", torus, 0xb0722f, [0, 0.23, 0], [0.84, 0.84, 0.5], [P / 2, 0, 0]).add("plain", cyl, 0xe0a640, [0, 0.225, 0], [0.74, 0.02, 0.74]); for (const r of [0, P / 2]) for (const x of [-0.2, 0, 0.2]) g.add("plain", box, 0xd89a4c, [r ? 0 : x, 0.245, r ? x : 0], [0.07, 0.025, 0.72], [0, r, 0]); }
+  if (k === "soup") { bowl(0xe07a22, 0xf0922c, 0.44); g.add("plain", ball, 0xf6ead0, [0.04, 0.235, 0.02], [0.26, 0.03, 0.2]); for (let i = 0; i < 5; i++) g.add("plain", ball, 0x6f8a3a, [Math.cos(i * 1.9) * 0.2, 0.24, Math.sin(i * 1.9) * 0.2], [0.07, 0.03, 0.05], [0, i, 0]); }
   if (k === "jam") jar(0xb02c34, 0xd8c078);
   if (k === "honey") jar(0xe8a428, 0xf0ead8);
   if (k === "apple") for (const [x, y, z, c] of [[-0.2, 0.2, 0, 0xc23a2c], [0.2, 0.2, 0.05, 0xd8932c], [0, 0.42, -0.04, 0xb8302a]]) g.add("plain", ball, c, [x, y, z], [0.4, 0.37, 0.4]).add("plain", cyl, 0x5a3a24, [x, y + 0.2, z], [0.03, 0.1, 0.03]);
@@ -559,6 +568,25 @@ function planks(g, w, d, y, tint, n = Math.round(w / 0.4)) {
   }
 }
 // A tall cupboard of maple with two doors.
+// The wardrobe in the house. With something inside, one door stands open and the clothes can be seen.
+const CLOTH = { jacket: 0x6a7250, vest: 0x4a5257, armor: 0x34403a, jeans: 0x4c6382, pads: 0x3f4a44, boots: 0x744d30, berets: 0x2e2a26, cap: 0x7d4231, helmet: 0x55654c, pack: 0x6a6a44, bigpack: 0x55603c };
+function closet(g, list) {
+  const wood = 0x8a5f3e, dark = 0x3a2a1e, edge = 0x6f4a30, front = 0x9c7048, open = list.length > 0;
+  for (const x of [-0.53, 0.53]) g.add("wood", box, wood, [x, 0.98, 0], [0.05, 1.96, 0.56]);
+  g.add("wood", box, dark, [0, 0.98, -0.26], [1.06, 1.92, 0.03]).add("wood", box, wood, [0, 0.06, 0], [1.06, 0.12, 0.56]).add("wood", box, edge, [0, 1.99, 0], [1.18, 0.08, 0.64]).add("wood", box, wood, [0, 1.56, -0.02], [1.02, 0.03, 0.48]);
+  const door = (x, turn) => {
+    const c = Math.cos(turn), n = Math.sin(turn), side = Math.sign(x), at = (d, y, out) => [x * 1.04 - side * d * c + out * n * side, y, 0.29 + d * n + out * c];
+    g.add("wood", box, front, at(0.255, 0.98, 0), [0.5, 1.78, 0.035], [0, side * turn, 0]).add("wood", box, 0xae8258, at(0.255, 1.36, 0.02), [0.36, 0.72, 0.02], [0, side * turn, 0]).add("wood", box, 0xae8258, at(0.255, 0.52, 0.02), [0.36, 0.66, 0.02], [0, side * turn, 0]).add("shiny", ball, 0xd8b45a, at(0.45, 0.98, 0.04), [0.055, 0.055, 0.055]);
+  };
+  door(0.5, 0);
+  door(-0.5, open ? 1.9 : 0);
+  if (!open) return;
+  g.add("shiny", cyl, 0xaab2b5, [0, 1.47, 0], [0.025, 1.02, 0.025], [0, 0, Math.PI / 2]);
+  const hung = list.filter((k) => ["jacket", "vest", "armor"].includes(k)), low = list.filter((k) => ["jeans", "pads", "boots", "berets", "pack", "bigpack"].includes(k)), high = list.filter((k) => ["cap", "helmet"].includes(k));
+  hung.slice(0, 4).forEach((k, i) => { const x = -0.42 + i * 0.16; g.add("plain", box, CLOTH[k], [x, 1.08, 0.02], [0.11, 0.62, 0.42]).add("plain", box, CLOTH[k], [x, 1.36, 0.02], [0.1, 0.1, 0.3]).add("shiny", torus, 0xaab2b5, [x, 1.45, 0.02], [0.06, 0.08, 0.06]); });
+  low.slice(0, 4).forEach((k, i) => { const x = -0.38 + (i % 2) * 0.26, y = 0.19 + Math.floor(i / 2) * 0.16; g.add("plain", box, CLOTH[k], [x, y, 0.06], [0.22, 0.14, 0.34]); });
+  high.slice(0, 2).forEach((k, i) => g.add("plain", ball, CLOTH[k], [-0.34 + i * 0.28, 1.66, 0.04], [0.24, 0.2, 0.26]));
+}
 function wardrobe(g, k = 1) {
   const wood = 0xc87a4a, dark = 0x9a5834, pale = 0xd88e5c, at = (m, c, [x, y, z], [w, h, d]) => g.add(m, box, c, [x * k, y * k - (k < 1 ? 0.5 : 0), z * k], [w * k, h * k, d * k]);
   at("wood", wood, [0, 1.02, 0], [1.5, 1.92, 0.62]); at("wood", dark, [0, 0.06, 0], [1.56, 0.12, 0.68]); at("wood", dark, [0, 2.02, 0], [1.64, 0.1, 0.74]);
@@ -772,8 +800,18 @@ export function scenery(t, grade = 0) {
   if (t === "sofa") { g.add("plain", box, 0x4b5148, [0, 0.28, 0], [1.7, 0.4, 0.8]).add("plain", box, 0x434941, [0, 0.62, -0.33], [1.7, 0.7, 0.22]); for (const x of [-0.8, 0.8]) g.add("plain", box, 0x3e443d, [x, 0.45, 0], [0.22, 0.56, 0.84]); for (const x of [-0.36, 0.36]) g.add("plain", box, 0x5b6256, [x, 0.5, 0.05], [0.68, 0.14, 0.62], [0, x * 0.1, 0]); }
   if (t === "table") { g.add("wood", cyl, 0xb08c66, [0, 0.72, 0], [1.35, 0.08, 1.35]).add("wood", cyl, 0x86694c, [0, 0.36, 0], [0.16, 0.7, 0.16]).add("wood", cyl, 0x86694c, [0, 0.04, 0], [0.7, 0.07, 0.7]).add("plain", cyl, 0xd8d8d2, [0.25, 0.78, 0.2], [0.32, 0.03, 0.32]).add("shiny", cyl, 0x7fa1a5, [-0.2, 0.88, -0.1], [0.12, 0.26, 0.12]); }
   if (t === "chair") { g.add("wood", box, 0x96775a, [0, 0.44, 0], [0.46, 0.06, 0.46]).add("wood", box, 0x96775a, [0, 0.8, -0.21], [0.44, 0.42, 0.04]); for (const x of [-0.19, 0.19]) for (const z of [-0.19, 0.19]) g.add("wood", box, 0x7a6048, [x, 0.22, z], [0.055, 0.44, 0.055]); }
-  if (t === "cabinet") { g.add("wood", box, 0x71808e, [0, 0.95, 0], [1.05, 1.9, 0.55]).add("wood", box, 0x5b6876, [0, 1.93, 0], [1.14, 0.08, 0.62]); for (const x of [-0.25, 0.25]) g.add("wood", box, 0x8494a2, [x, 0.98, 0.285], [0.46, 1.68, 0.03]).add("shiny", ball, 0xc9b06a, [x * 0.22, 0.95, 0.32], [0.06, 0.06, 0.06]); }
-  if (t === "stove") g.add("metal", box, 0x7d8a90, [0, 0.45, 0], [0.8, 0.9, 0.7]).add("shiny", box, 0x24292b, [0, 0.42, 0.355], [0.56, 0.42, 0.02]).add("shiny", cyl, 0x1d2122, [-0.18, 0.91, -0.1], [0.26, 0.03, 0.26]).add("shiny", cyl, 0x1d2122, [0.18, 0.91, 0.1], [0.26, 0.03, 0.26]).add("metal", cyl, 0xa54e35, [0.18, 1, 0.1], [0.25, 0.2, 0.25]);
+  if (t === "cabinet") closet(g, Array.isArray(grade) ? grade : []);
+  if (t === "stove") {
+    // Enamel, a glowing oven, a pipe up the wall and a pot that never gets cold.
+    g.add("metal", box, 0xc9cfc9, [0, 0.46, 0], [0.86, 0.84, 0.68]).add("shiny", box, 0x2a2f31, [0, 0.9, 0], [0.92, 0.05, 0.74]).add("metal", box, 0x3a4043, [0, 0.05, 0], [0.8, 0.1, 0.62]);
+    g.add("shiny", box, 0x1b1f20, [0, 0.42, 0.345], [0.62, 0.42, 0.03]).add("glow", box, 0xff9a3c, [0, 0.42, 0.362], [0.46, 0.22, 0.01]).add("shiny", box, 0xb9c0c2, [0, 0.68, 0.38], [0.56, 0.035, 0.035]);
+    for (const x of [-0.3, -0.1, 0.1, 0.3]) g.add("plain", cyl, 0x33383a, [x, 0.79, 0.35], [0.075, 0.05, 0.075], [P / 2, 0, 0]);
+    g.add("shiny", cyl, 0x15191a, [-0.2, 0.935, -0.08], [0.3, 0.02, 0.3]).add("shiny", cyl, 0x15191a, [0.2, 0.935, 0.1], [0.3, 0.02, 0.3]);
+    g.add("metal", cyl, 0x9a4a34, [0.2, 1.05, 0.1], [0.3, 0.22, 0.3]).add("metal", cyl, 0xb35c42, [0.2, 1.17, 0.1], [0.31, 0.03, 0.31]).add("plain", ball, 0x26211e, [0.2, 1.21, 0.1], [0.06, 0.06, 0.06]);
+    for (const x of [-1, 1]) g.add("metal", box, 0x9a4a34, [0.2 + x * 0.18, 1.1, 0.1], [0.08, 0.03, 0.06]);
+    g.add("shiny", cyl, 0x3b4145, [-0.2, 0.97, -0.08], [0.32, 0.05, 0.32]).add("plain", box, 0x2c2520, [-0.2, 0.98, 0.17], [0.05, 0.03, 0.26]);
+    g.add("metal", cyl, 0x5a6266, [-0.3, 1.6, -0.24], [0.15, 1.4, 0.15]).add("metal", cyl, 0x4a5255, [-0.3, 1.02, -0.24], [0.2, 0.06, 0.2]);
+  }
   if (t === "rug") g.add("canvas", box, 0xd8745c, [0, 0.085, 0], [2.3, 0.025, 1.5]).add("canvas", box, 0xf0d9b0, [0, 0.095, 0], [1.9, 0.02, 1.1]).add("canvas", box, 0xb95a48, [0, 0.105, 0], [1.6, 0.02, 0.82]);
   if (t === "board") { for (const x of [-0.75, 0.75]) g.add("wood", box, 0xb58a5a, [x, 0.8, 0], [0.1, 1.6, 0.1]); g.add("wood", box, 0xcfa46c, [0, 1.15, 0], [1.6, 0.9, 0.07]).add("plain", box, 0x3666a0, [0, 1.15, 0.04], [1.44, 0.74, 0.02]); for (let i = 0; i < 5; i++) g.add("plain", box, 0xdfe7e6, [-0.5 + (i % 3) * 0.45, 1.3 - (i % 2) * 0.32, 0.056], [0.28, 0.2, 0.01], [0, 0, i * 0.1 - 0.2]); }
   if (t === "junk") { for (let i = 0; i < 6; i++) g.add("wood", box, 0xcf9d6e, [rand() - 0.5, 0.07 + i * 0.05, rand() - 0.5], [0.14, 0.05, 1.2 + rand() * 0.5], [0, rand() * 3, rand() * 0.2]); g.add("metal", torus, 0x474b4c, [0.6, 0.12, 0.4], [0.75, 0.75, 1.3], [P / 2, 0, 0]); }

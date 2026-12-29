@@ -187,6 +187,11 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .gears .cell .art { width: 88%; height: 88%; }
 .gears .cell.chosen { border-color: var(--teal); }
 /* Packing for the road: what he holds and wears, beside the backpack. */
+.gain { display: grid; grid-template-columns: auto 1fr; gap: 0 0.6em; align-items: center; margin: 0.4em 0 0.7em; padding: 0.5em 0.7em; background: #3fd0bb1c; border-left: 2px solid var(--teal); }
+.gain .i, .gain svg { grid-row: 1 / 3; font-size: 1.7em; color: var(--teal); }
+.gain b { font-weight: 500; color: var(--ink); }
+.meal { color: var(--teal); }
+.hero p.meal { display: flex; align-items: center; gap: 0.4em; margin: 0; font-size: 0.95em; line-height: 1.2; }
 .packing { display: flex; flex-direction: column; gap: calc(var(--u) * 0.5); }
 .packing header { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6em; margin: 0; }
 .packing header small { color: var(--gold); white-space: nowrap; }
