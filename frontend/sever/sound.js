@@ -223,6 +223,7 @@ const SOUNDS = {
     else { hiss(t, 0.1, rnd(420, 620), 0.13 * v, { q: 0.6 }); hiss(t + 0.03, 0.09, rnd(2400, 3400), 0.028 * v); }
   },
   swing(t) { hiss(t, 0.2, 620, 0.22, { bend: 2.8, attack: 0.07, q: 1.6 }); },
+  roll(t) { hiss(t, 0.3, 1500, 0.24, { bend: 0.4, attack: 0.05, q: 0.7 }); tone(92, t + 0.12, 0.15, 0.42, "sine", sfx, 0.004, 0.55); hiss(t + 0.12, 0.2, 420, 0.32, { q: 0.6, attack: 0.02 }); hiss(t + 0.3, 0.09, 520, 0.2, { q: 0.6 }); },
   hit(t) { tone(150, t, 0.16, 0.5, "sine", sfx, 0.002, 0.35); hiss(t, 0.09, 850, 0.42); hiss(t, 0.16, 260, 0.35, { type: "lowpass" }); },
   chop(t) { hiss(t, 0.07, 1500, 0.5, { wet: 0.25 }); tone(230, t, 0.13, 0.4, "triangle", sfx, 0.002, 0.55); tone(118, t, 0.17, 0.3, "sine", sfx, 0.002, 0.7); },
   mine(t) { for (const f of [1730, 2590, 3840]) tone(f * rnd(0.97, 1.03), t, 0.24, 0.085, "sine", sfx, 0.001); hiss(t, 0.09, 2300, 0.42, { wet: 0.3 }); tone(170, t, 0.09, 0.3, "sine", sfx, 0.002, 0.5); },
