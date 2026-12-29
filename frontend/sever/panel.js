@@ -1,6 +1,6 @@
 // Full screen windows: inventory, boxes, crafting, journal, map, settings.
 import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, SKILLS, RANKS, TOP, FIXES, FOLK } from "./data.js";
-import { POCKETS, hasOne, slotCount, shift, split, tidy, pour, equip, unequip, dress, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, note, sumOf, built, fortHp, upgrade, repair, isFort, secondsOf, loaded, running, choose, load, suits, fill, batches, packSize, rank, price, points, canLearn, learn, canMend, mend, staffed, levelOf, nextLevel, canRaise, raise } from "./inventory.js";
+import { POCKETS, hasOne, slotCount, shift, split, tidy, pour, equip, unequip, dress, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, note, sumOf, built, fortHp, upgrade, repair, isFort, secondsOf, loaded, running, choose, load, suits, fill, batches, packSize, rank, bonus, price, points, canLearn, learn, canMend, mend, staffed, levelOf, nextLevel, canRaise, raise } from "./inventory.js";
 import { glyph, mark, MARKS } from "./icons.js";
 import { play, setVolume } from "./sound.js";
 import { isGun, low, num, shots, shotsOf, sureOf } from "./guns.js";
@@ -47,7 +47,7 @@ export function createPanel(g) {
     const l = level(s), w = ITEMS[s.gear.weapon?.k], bare = (slot, g2) => cell("gear", slot, s.gear[slot], false, '<span class="ghost">' + glyph(g2) + "</span>");
     const o = at(sel);
     return '<section class="hero"><header><h1>' + String(l.l).padStart(2, "0") + "</h1><div><span>" + cap(s.look.name) + "<small>" + Math.ceil(s.hp) + " / " + maxHp(s) + '</small></span><i class="line"><i style="width:' + (100 * s.hp) / maxHp(s) + '%"></i></i></div></header>' +
-      '<div class="vital"><span>' + glyph("food") + Math.round(s.food) + "</span><span>" + glyph("drop") + Math.round(s.water) + "</span><span>" + glyph("sword") + (w?.dmg || 8) + "</span><span>" + glyph("shield") + guard(s) + "%</span></div>" + (buffed(s) ? '<p class="meal">' + glyph(BUFFS[s.buff.k].icon) + BUFFS[s.buff.k].name + ", ещё " + lasts(s) + "</p>" : "") +
+      '<div class="vital"><span>' + glyph("food") + Math.round(s.food) + "</span><span>" + glyph("drop") + Math.round(s.water) + "</span><span>" + glyph("sword") + Math.round((w?.dmg || 8) * (1 + bonus(s, "melee"))) + "</span><span>" + glyph("shield") + guard(s) + "%</span></div>" + (buffed(s) ? '<p class="meal">' + glyph(BUFFS[s.buff.k].icon) + BUFFS[s.buff.k].name + ", ещё " + lasts(s) + "</p>" : "") +
       '<div class="doll"><div class="gears">' + bare("weapon", "sword") + bare("gun", "gun") + bare("knife", "knife") + bare("back", "pack") + bare("quick", "heart") + '</div><div class="figure"></div><div class="gears">' + bare("head", "hair") + bare("body", "shield") + bare("legs", "craft") + bare("feet", "sneak") + "</div></div>" +
       '<p class="note">' + (o ? (canMend(s, o) ? "<b>Починка:</b> " + Object.entries(FIXES[o.k]).map(([k, n]) => ITEMS[k].name.toLowerCase() + " " + n).join(", ") + ".<br>" : "") + ready(o) + about(o.k) : "Перетащите вещь в ячейку или коснитесь её дважды.") + "</p></section>";
   }

@@ -36,8 +36,10 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
   const press = (b) => { if (!["fire", "heal"].includes(b.dataset.run)) play("click"); act(b.dataset.run); };
   // The nearest one who can be hit. Nobody can aim at a small figure while he runs, so everything but a tap on a zombie goes for him.
   const target = () => run.foes.filter((f) => canShoot(run, f)).sort((a, b) => a.z - b.z)[0];
-  // Second fingers that have fired. One that stays on the screen takes over the wheel.
+  // Second fingers that have fired. One that stays on the screen takes over the wheel. A finger that stays on the button
+  // goes on firing, whoever was missed gets the next one as soon as the gun is ready.
   const late = new Map();
+  let trigger = null;
   function down(e) {
     const b = e.target.closest("[data-run]");
     if (b) {
@@ -45,6 +47,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
       e.preventDefault();
       touched = performance.now();
       if (touched - shown > 300) press(b);
+      if (b.dataset.run === "fire") trigger = e.pointerId;
       return;
     }
     e.preventDefault();
@@ -59,10 +62,11 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
     fingers.set(e.pointerId, side);
   }
   const slide = (e) => { const side = sideOf(e.clientX, innerWidth); if (fingers.has(e.pointerId)) fingers.set(e.pointerId, side); else if (late.has(e.pointerId)) late.get(e.pointerId).side = side; };
-  const up = (e) => { fingers.delete(e.pointerId); late.delete(e.pointerId); };
-  const letGo = () => { fingers.clear(); late.clear(); keys.clear(); wantShot = null; wantStab = wantHeal = false; };
+  const up = (e) => { fingers.delete(e.pointerId); late.delete(e.pointerId); if (trigger === e.pointerId) trigger = null; };
+  const letGo = () => { fingers.clear(); late.clear(); keys.clear(); trigger = null; wantShot = null; wantStab = wantHeal = false; };
   function key(e) {
     const on = e.type === "keydown";
+    if (e.code === "Space") { if (on && !paused && !over) keys.add("Space"); else keys.delete("Space"); }
     if (["KeyA", "ArrowLeft", "KeyD", "ArrowRight"].includes(e.code)) { if (on && !paused) keys.add(e.code); else keys.delete(e.code); }
     else if (on && !e.repeat && ["Space", "KeyF", "KeyE"].includes(e.code)) { if (run.held) wantStab = true; else if (e.code === "Space") { if ($(".slip").hidden) act("fire"); else $(".slip button:focus")?.click(); } }
     else if (on && !e.repeat && e.code === "KeyH") act("heal");
@@ -179,6 +183,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
     if (!paused && !over) {
       acc = Math.min(acc + dt, 0.12);
       let stepped = false;
+      if ((trigger !== null || keys.has("Space")) && !run.held && run.wait <= 0 && armed()) wantShot = target()?.id || wantShot;
       while (acc >= RUN.step && run.state === "run") {
         stepped = true;
         acc -= RUN.step;
