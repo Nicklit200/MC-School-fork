@@ -39,6 +39,8 @@ export function fresh() {
     folk: {}, follow: null, prints: [], track: "main",
     // What was broken open and emptied in the big places, and the doors opened on this trip.
     places: {}, open: {},
+    // The campfire in the yard, see campfire.js.
+    fire: { t: "fire", in: [null, null], out: [null, null, null], burnt: 0 },
     // At home: where he put the things of the old house, which of its walls he mended, what is left of his own ones.
     spots: {}, mended: [], ruins: [],
     count: {}, base: {}, step: 0, sound: { music: 0.7, sfx: 0.9 },
@@ -170,6 +172,15 @@ export const lasts = (s) => { const t = Math.max(0, s.buff.until - s.time); retu
 export function feast(s, k) {
   const it = ITEMS[k];
   if (it.buff) s.buff = { k: it.buff, from: k, until: s.time + it.long };
+}
+// Food and water are his strength. A roll takes some of both, a little more of the water.
+export const rollCost = (s) => ({ water: 4, food: 2 });
+// What he has too little of for a roll. He sees whole numbers, rounded up, so the last sip counts as well.
+export const weak = (s) => Object.entries(rollCost(s)).filter(([k, n]) => Math.ceil(s[k]) < n).map(([k]) => k);
+export function tire(s) {
+  if (weak(s).length) return false;
+  for (const [k, n] of Object.entries(rollCost(s))) s[k] = Math.max(0, s[k] - n);
+  return true;
 }
 // Out of a hundred, so much of a wound never arrives: clothes, armour and a good meal.
 export const guard = (s) => Math.round(100 - (100 - defence(s)) * (buffed(s, "hard") ? 0.8 : 1));

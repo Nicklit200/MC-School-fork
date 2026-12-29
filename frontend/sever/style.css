@@ -336,6 +336,32 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .row .bit b { position: absolute; right: 2px; bottom: 0; font-size: 0.82em; font-weight: 500; text-shadow: 0 1px 2px #000; }
 .row span { display: flex; flex-direction: column; margin-left: 0.3em; }
 .row small { color: var(--dim); }
+/* The campfire: what roasting is good for, meat over the flames, finished pieces on the right. */
+.worth { list-style: none; margin: 0 0 calc(var(--u) * 0.6); padding: 0.15em 0; background: #0c151380; }
+.worth li { display: flex; align-items: center; gap: 0.5em; padding: 0 0.6em; font-size: 0.92em; line-height: 1.5; color: #c8d2cb; }
+.worth .art { flex: none; width: 1.7em; height: 1.5em; }
+.worth b { font-weight: 500; color: #8fe6a0; white-space: nowrap; }
+.worth li:nth-child(2) b { color: #ff8b6e; }
+.hearth .flow { gap: calc(var(--u) * 1); justify-content: space-evenly; }
+.hearth .outs .cell { width: calc(var(--u) * 8.4); }
+.hearth .outs .more .cell { width: calc(var(--u) * 4.6); }
+#overlay:has(.hearth) footer button { height: max(calc(var(--u) * 3.7), 44px); }
+.roaster { display: flex; flex-direction: column; align-items: center; width: calc(var(--u) * 10); }
+.turn { position: relative; width: calc(var(--u) * 8.4); height: calc(var(--u) * 5.8); opacity: 0.2; }
+.turn::before { content: ""; position: absolute; left: -11%; right: -11%; top: 48%; height: 3px; border-radius: 2px; background: #b98a5c; }
+.turn .art { position: absolute; inset: 0; }
+.turn .art + .art { opacity: var(--p); }
+.blaze { display: flex; justify-content: center; margin: 0 0 0.5em; color: #ff9838; }
+.blaze svg { width: calc(var(--u) * 3.2); height: calc(var(--u) * 3.8); margin: 0 -0.2em; opacity: 0.3; transform: scaleY(0.55); transform-origin: 50% 100%; }
+.blaze svg:nth-child(2) { color: #ffc04a; }
+.roaster.on .turn { opacity: 1; animation: turning 2.6s ease-in-out infinite; }
+.roaster.on .blaze svg { opacity: 1; animation: lick 0.42s ease-in-out infinite alternate; }
+.roaster.on .blaze svg:nth-child(2) { animation-duration: 0.33s; }
+.roaster.on .blaze svg:nth-child(3) { animation-duration: 0.5s; }
+.roaster .bar { width: calc(var(--u) * 8.4); }
+@keyframes turning { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.7); } }
+@keyframes lick { from { transform: scaleY(0.8); } to { transform: scaleY(1.2); } }
+@media (prefers-reduced-motion: reduce) { .roaster.on .turn, .roaster.on .blaze svg { animation: none; transform: none; } }
 .tree header b { color: var(--gold); font-weight: 500; }
 .tree { width: calc(var(--u) * 50); }
 .branches { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(var(--u) * 0.6); overflow: auto; }
@@ -445,6 +471,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .needs li { display: flex; gap: 0.5em; align-items: center; color: #ffb27a; }
 .needs li.ok { color: #7fe08a; }
 .needs svg { width: 1.1em; height: 1.1em; flex: none; }
+.recipes footer button { gap: 0.55em; }
 .recipes header span { white-space: nowrap; margin-left: auto; color: var(--dim); }
 .recipes header h2 { white-space: nowrap; }
 @media (max-width: 1000px) { .recipes header h2 { font-size: 1.3em; } }
@@ -534,7 +561,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .pin.shut i { display: grid; place-items: center; background: #26352f; border-color: #9aa39c; color: #c9d2cb; }
 .pin.shut i svg { width: 0.85em; height: 0.85em; }
 
-/* The build mode: the base from above, a line on top and the strip or the tools below. */
+/* The yard from above: a line on top, the tools below. */
 .building #hud > :not(#banner, #floats, #speech) { display: none !important; }
 .building canvas { cursor: grab; }
 .building #toast { bottom: auto; top: calc(var(--st) + 66px); }
@@ -553,22 +580,11 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #builder .price i { display: flex; align-items: center; gap: 0.15em; font-style: normal; white-space: nowrap; }
 #builder .price .art { width: 1.7em; height: 1.7em; }
 #builder .price .short { color: #ff8b6e; }
-.strip { position: absolute; left: calc(var(--sl) * -1); right: calc(var(--sr) * -1); bottom: calc(var(--sb) * -0.6); display: flex; gap: 6px; padding: 12px calc(var(--side) + var(--sr)) calc(8px + var(--sb) * 0.6) calc(var(--side) + var(--sl)); overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; background: linear-gradient(transparent, #0a1512d8 24%); }
-.strip::-webkit-scrollbar { display: none; }
-.strip, .strip * { touch-action: pan-x; }
-.strip .card { flex: none; flex-direction: row; justify-content: flex-start; gap: 0.5em; min-height: 62px; padding: 0.3em 0.8em 0.3em 0.4em; text-align: left; border-bottom: 2px solid transparent; }
-.strip .card.ready { border-bottom-color: #3fd0bb90; }
-.strip .card.on { border-color: var(--teal); }
-.strip .card.glow { border-radius: 0; }
-.strip .card > .art { width: 3.5em; height: 3.5em; flex: none; }
-.strip .card span { display: grid; gap: 0.15em; }
-.strip b, .what b { font-weight: 500; white-space: nowrap; }
-.strip small, .what small { display: flex; align-items: center; gap: 0.35em; color: #ffb27a; line-height: 1.2; font-size: 0.92em; }
-.strip small svg { width: 1em; height: 1em; }
-.strip .done small { color: #7fe08a; }
-.tale { position: absolute; left: var(--side); bottom: 92px; max-width: min(34em, 100% - var(--side) * 2); padding: 0.6em 0.9em; background: #0f1c19f0; border-left: 3px solid var(--gold); display: grid; gap: 0.25em; }
-.tale b { font-weight: 500; color: #ffe39a; }
-.tale svg { display: inline-block; vertical-align: -0.15em; margin-right: 0.35em; width: 1em; height: 1em; }
+.what b { font-weight: 500; white-space: nowrap; }
+.what small { display: flex; align-items: center; gap: 0.35em; color: #ffb27a; line-height: 1.2; font-size: 0.92em; }
+.lens { position: absolute; right: var(--side); top: 50%; transform: translateY(-62%); display: grid; gap: 8px; }
+#builder .lens button { width: 50px; height: 50px; border-radius: 50%; border: 1px solid #ffffff38; background: #14211ed0; }
+.lens span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tray { position: absolute; left: var(--side); right: var(--side); bottom: 8px; display: flex; align-items: stretch; gap: 6px; }
 #builder .tray button { flex: none; flex-direction: column; justify-content: center; gap: 0.2em; min-width: 6.4em; min-height: 58px; height: auto; padding: 0.2em 0.6em; background: #14211ee8; border: 1px solid #ffffff2b; line-height: 1.15; text-transform: none; }
 .tray button > svg { width: 1.75em; height: 1.75em; }

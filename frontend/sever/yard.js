@@ -55,8 +55,9 @@ export function hindrance(world, s, { t, x, z, rot = 0, o = null, folk }) {
   if (t !== "floor" && !gap && world.walls.some((w) => meet(me, w))) return "Здесь стена дома";
   // Whoever lives there needs the place before his door as well.
   if (folk) { const [px, pz] = doorstep({ x, z, rot }), man = { x: px, z: pz, r: 0.3 }; if (world.walls.some((w) => meet(man, w)) || world.objects.some((v) => minds(v) && meet(man, room(v)))) return "Перед входом нет места"; }
-  // Furniture must not seal a doorway: only walls do that, and walls can be broken. The own gates are open for him alone.
-  if (!fort && !flat && !LOW.includes(t) && (world.lost({ x, z, ...size }) > 60 || world.lost({ x, z, ...size }, "hero") > 60)) return "Так вы загородите проход";
+  // Furniture must not seal a doorway: only walls do that, and walls can be broken. So it does not stand behind the
+  // last of them either. The own gates are open for him alone.
+  if (!fort && !flat && !LOW.includes(t) && ["foe", "hero", "bare"].some((who) => world.lost({ x, z, ...size }, who) > 60)) return "Так вы загородите проход";
   return "";
 }
 // Where somebody goes who stands where this was put down: to the nearest free spot on his own side of every wall.

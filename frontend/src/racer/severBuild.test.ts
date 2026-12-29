@@ -10,7 +10,7 @@ import * as yard from '../../sever/yard.js'
 // @ts-ignore: plain JS game module
 import { createBuilder } from '../../sever/builder.js'
 // @ts-ignore: plain JS game module
-import { BUILDS, FORT, ITEMS, LOOSE, STEPS } from '../../sever/data.js'
+import { BUILDS, FORT, ITEMS, LOOSE } from '../../sever/data.js'
 
 // The screen without a picture: a canvas that accepts everything, a camera that really looks.
 vi.hoisted(() => {
@@ -52,7 +52,7 @@ describe('Sever build mode', () => {
 
   it('lets the world stand still, shows almost the whole base and gives everything back in the end', () => {
     B.open()
-    expect([still, document.body.className, root().hidden, root().querySelector('h2')!.textContent, btn('done')!.textContent]).toEqual([[true], 'building', false, 'Стройка', 'Готово'])
+    expect([still, document.body.className, root().hidden, root().querySelector('h2')!.textContent, btn('done')!.textContent]).toEqual([[true], 'building', false, 'Переставить вещи', 'Готово'])
     frames(14)
     // Of the ground from -20 to 20 nine tenths are on the screen, also as things of two metres.
     let seen = 0
@@ -98,33 +98,23 @@ describe('Sever build mode', () => {
     expect(B.view.d).toBe(58)
   })
 
-  it('has a card for everything that can be built: price, what is missing, what has to be there first', () => {
-    inv.give(s, 'log', 4)
-    B.open()
-    const cards = [...root().querySelectorAll('.strip .card')] as HTMLElement[]
-    expect(cards.map((c) => c.dataset.b!.slice(5)).sort()).toEqual(Object.keys(BUILDS).sort())
-    const card = (t: string) => root().querySelector<HTMLElement>('[data-b="take:' + t + '"]')!
-    expect([card('wall').className, card('wall').querySelector('b')!.textContent, card('wall').querySelector('.price')!.textContent, card('wall').querySelectorAll('.short').length]).toEqual(['card ready', 'Стена', '3', 0])
-    // Two of the planks are missing, the nails lie in the box at home.
-    expect([card('loop').querySelector('.price')!.textContent, card('loop').querySelector('.short')!.textContent]).toEqual(['20/22', '0/2'])
-    expect([card('furnace').querySelector('small')!.textContent, card('furnace').classList.contains('shut')]).toEqual(['Сначала верстак', true])
-    // A tap on a closed card says what it is for and where the rest comes from. Nothing gets into the hand.
-    press('take:furnace')
-    expect(B.hand).toBeNull()
-    expect(root().querySelector('.tale')!.textContent).toMatch(/Плавильная печь.*Сначала верстак.*известняк 12 \(где: stone\)/)
+  it('begins close to the thing he chose in the window, the whole base is a step away', () => {
     rich()
-    yard.build(world, s, { t: 'bench', x: -6, z: 12, rot: 0 })
-    B.redraw()
-    expect([card('bench').querySelector('small')!.textContent, card('furnace').querySelector('small')]).toEqual(['Уже построено', null])
-    // What stands only once is shown instead of built again.
-    press('take:bench')
-    expect([B.hand, name(B.picked)]).toEqual([null, 'bench'])
+    B.open({ t: 'box' }); frames(14)
+    expect([root().querySelector('h2')!.textContent, B.view.d, B.view.x, B.view.z]).toEqual(['Стройка', 23, B.hand.x, B.hand.z])
+    // There is nothing to be done with yet: he puts it down or lets it be.
+    expect([!!btn('done'), !!btn('back'), !!btn('put'), !!btn('turn')]).toEqual([false, true, true, true])
+    // What it costs, and what he has.
+    expect(root().querySelector('.price')!.textContent).toBe('60/560/2')
+    for (let i = 0; i < 4; i++) { press('far'); frames(20) }
+    expect(B.view.d).toBeCloseTo(58, 0)
+    press('near'); frames(20)
+    expect(B.view.d).toBeLessThan(45)
   })
 
   it('carries the real thing in green or red, turns it and puts it down where he taps', () => {
     rich()
-    B.open(); frames()
-    press('take:box')
+    B.open({ t: 'box' }); frames()
     const h = B.hand
     expect([h.t, h.no, root().querySelector('header p')!.textContent, btn('put')!.classList.contains('dim')]).toEqual(['box', '', 'Перетащите или коснитесь места', false])
     tap(-5, 11)
@@ -140,16 +130,16 @@ describe('Sever build mode', () => {
     tap(-5, 11)
     key('Enter')
     expect([B.hand, s.built.map((b: any) => [b.t, b.x, b.z, b.rot]), name(shoved.at(-1))]).toEqual([null, [['box', -5, 11, Q]], 'box'])
-    // It was paid for, and the strip is there again.
-    expect([inv.count(s, 'plank'), !!root().querySelector('.strip')]).toEqual([55, true])
+    // It was paid for, and the game goes on.
+    expect([inv.count(s, 'plank'), B.on, still]).toEqual([55, false, [true, false]])
     // Out of the hand nothing is left in the picture.
     expect(world.objects.filter((o: any) => o.t === 'box').length).toBe(1)
   })
 
   it('shows a thing beside the finger that drags it, and lets a second thumb turn it', () => {
     rich()
-    B.open(); frames()
-    press('take:bench')
+    B.open({ t: 'bench' }); frames()
+    Object.assign(B.view, { x: 0, z: 4, d: 40 }); frames(1)
     tap(-4, 9)
     const [x, y] = B.onScreen(-4, 0, 9)
     finger('pointerdown', x, y)
@@ -172,18 +162,18 @@ describe('Sever build mode', () => {
 
   it('closes the gaps of the house one after the other and goes on in a row', () => {
     rich()
-    B.open(); frames()
-    press('take:wall')
+    B.open({ t: 'wall' }); frames()
     const laid = [] as number[][]
     for (let i = 0; i < 6; i++) { laid.push([B.hand.x, B.hand.z]); expect(B.hand.no).toBe(''); press('put') }
     expect(laid.slice(0, 4).map(String).sort()).toEqual(['11,-7', '17,-3', '6,-4', '8,-4'])
     expect(Math.hypot(laid[5][0] - laid[4][0], laid[5][1] - laid[4][1])).toBe(2)
     expect([s.built.every(inv.isFort), s.count['build:fort']]).toEqual([true, 6])
-    // It ends with the material, or when he has enough.
+    // Now there is something to be done with. It ends then, or with the material.
+    expect(btn('done')!.textContent).toBe('Готово')
     s.chest = [{ k: 'log', n: 3 }]
     B.aim(-10, 12)
     press('put')
-    expect([B.hand, s.built.length]).toEqual([null, 7])
+    expect([B.hand, s.built.length, B.on]).toEqual([null, 7, false])
   })
 
   it('selects what stands, moves it, turns it and keeps the way back', () => {
@@ -259,6 +249,7 @@ describe('Sever build mode', () => {
   it('goes straight back to the game when he only came to put one thing down', () => {
     rich()
     B.open({ t: 'bench' }); frames()
+    // Before his feet.
     expect([B.hand.t, B.hand.x, Math.abs(B.hand.z - 7.4) < 1.5]).toEqual(['bench', 4.5, true])
     press('put')
     expect([B.on, still, s.built.length]).toEqual([false, [true, false], 1])
@@ -273,9 +264,13 @@ describe('Sever build mode', () => {
 
   it('says so when he leaves with something in his hand, and does not lose it', () => {
     rich()
-    B.open(); frames()
-    press('take:box'); tap(-5, 11); press('done')
+    B.open({ t: 'box' }); frames()
+    tap(-5, 11); key('KeyB')
     expect([B.on, s.built.length, said.at(-1)]).toEqual([false, 0, 'Не поставлено: ящик'])
+    // Whoever presses the button for it knows that.
+    said.length = 0
+    B.open({ t: 'box' }); frames(); tap(-5, 11); press('back')
+    expect([B.on, s.built.length, said]).toEqual([false, 0, []])
     // What he was moving stays where he left it when it fits, otherwise where it was.
     B.open(); frames()
     B.choose(of('chest')); B.redraw(); press('move'); tap(-5, 11); key('KeyB')
@@ -283,17 +278,6 @@ describe('Sever build mode', () => {
     B.open(); frames()
     B.choose(of('chest')); B.redraw(); press('move'); tap(1.4, 0.6); press('done')
     expect([s.spots.chest, of('chest').x, said.at(-1)]).toEqual([[-5, 11, Q], -5, 'Маленький ящик: на старом месте'])
-  })
-
-  it('helps with the story: the task on top and a glow on the card it asks for', () => {
-    const at = (k: string) => STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === k)), look = () => [root().querySelector('header p')!.textContent, root().querySelector<HTMLElement>('.glow')?.dataset.b]
-    begin({ step: at('build:fort'), count: { 'build:fort': 1 } })
-    B.open(); expect(look()).toEqual(['Закрыть проходы в дом 1/3', 'take:wall']); B.close()
-    // The furnace needs the bench first.
-    begin({ step: at('build:furnace') })
-    B.open(); expect(look()).toEqual(['Построить плавильную печь', 'take:bench']); B.close()
-    begin({ step: at('craft:axe') })
-    B.open(); expect(look()).toEqual(['Выберите, что построить, или коснитесь вещи', undefined])
   })
 
   it('has a picture, a name and four or two ways for everything that can be moved', () => {
@@ -308,6 +292,7 @@ describe('Sever build mode', () => {
       expect(seen.size, k).toBe(k === 'rug' ? 2 : 4)
       press('back')
     }
-    for (const t of Object.keys(BUILDS)) { B.choose(null); B.redraw(); if (yard.lacks(s, t)) continue; press('take:' + t); const seen = new Set<string>(); for (let i = 0; i < 4; i++) { press('turn'); seen.add(B.hand.rot.toFixed(2)) } expect(seen.size, t).toBe(FORT.includes(t) || t === 'floor' ? 2 : 4); press('back') }
+    B.close()
+    for (const t of Object.keys(BUILDS)) { B.open({ t }); expect(root().querySelector('.what b')!.textContent, t).toBe(BUILDS[t].name); const seen = new Set<string>(); for (let i = 0; i < 4; i++) { press('turn'); seen.add(B.hand.rot.toFixed(2)) } expect(seen.size, t).toBe(FORT.includes(t) || t === 'floor' ? 2 : 4); press('back') }
   })
 })

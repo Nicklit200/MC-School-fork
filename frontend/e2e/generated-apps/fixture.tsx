@@ -1,6 +1,7 @@
 /** Local acceptance fixture: no accounts, no production API, no model calls. Synthetic data only. */
 import { createRoot } from 'react-dom/client';
 import { useCallback, useRef, useState } from 'react';
+import { I18nProvider } from '../../src/i18n/I18nContext';
 import { WhiteboardCanvas } from '../../src/features/online-classes/WhiteboardCanvas';
 import { DEFAULT_VIEW } from '../../src/features/online-classes/boardView';
 import { foldOperations, type Operation, type Shape } from '../../src/features/online-classes/annotations';
@@ -130,4 +131,4 @@ function App() {
 const style = document.createElement('style');
 style.textContent = 'body{margin:0;background:#f2f4f6;color:#172033}article{background:#fff;border:1px solid #dce3e9;border-radius:14px;padding:10px}h2{font-size:14px;margin:0 0 6px;color:#586579}.whiteboard__surface{position:absolute;inset:0;width:100%;height:100%}';
 document.head.appendChild(style);
-void externalReady.then(() => createRoot(document.getElementById('root')!).render(<App />));
+void externalReady.then(() => createRoot(document.getElementById('root')!).render(<I18nProvider><App /></I18nProvider>));

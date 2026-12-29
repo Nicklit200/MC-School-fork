@@ -117,6 +117,20 @@ describe('Sever yard', () => {
     expect(yard.hindrance(world, s, { t: 'wall', x: 17, z: -3, rot: Q })).toBe('')
   })
 
+  it('keeps one way into the house free of furniture, also behind walls of his own', () => {
+    const { s, world } = home()
+    rich(s)
+    for (const [k, x, z] of [['table', 5, -9.5], ['chair', 6.5, -9.5], ['chair2', 5, -8]] as const) expect(yard.move(world, s, world.objects.find((o: any) => o.spot === k), { x, z, rot: 0 }), k).toBe(true)
+    // Before the door he may put something as long as the corridor is open, but then not there as well.
+    expect(yard.build(world, s, { t: 'wardrobe', x: 6, z: -5, rot: 0 })).toBeTruthy()
+    expect(yard.hindrance(world, s, { t: 'box', x: 10.2, z: -7, rot: Q })).toBe('Так вы загородите проход')
+    // Walls in both of them change nothing: once they are broken there has to be a way.
+    wall(world, s, 'wall', 6, -4); wall(world, s, 'wall', 11, -7, Q)
+    expect(world.joined({ x: 6, z: -8 }, { x: 0, z: 5 })).toBe(false)
+    expect(yard.hindrance(world, s, { t: 'box', x: 10.2, z: -7, rot: Q })).toBe('Так вы загородите проход')
+    expect(yard.hindrance(world, s, { t: 'box', x: 7.5, z: -10, rot: 0 })).toBe('')
+  })
+
   it('says what is in the way', () => {
     const { s, world } = home(), why = (t: string, x: number, z: number, rot = 0) => yard.hindrance(world, s, { t, x, z, rot })
     const tree = find(world, 'tree')

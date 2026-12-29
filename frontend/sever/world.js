@@ -333,11 +333,11 @@ export function createWorld(scene, s, arrive) {
 
   // Path grid with half-unit cells.
   const half = place ? Math.ceil(edge + 2) : SIZE, N = half * 4, cell = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + half) * 2))), pos = (i) => i / 2 - half + 0.25;
-  // Gates are open for the hero only, so there are two grids.
+  // Gates are open for the hero only, so there are two grids. A third one, "bare", knows none of the walls he put up.
   const bake = (who) => {
     const grid = new Uint8Array(N * N);
     if (place) for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) grid[z * N + x] = blocked(pos(x), pos(z), 0.3, who) ? 1 : 0;
-    else for (const o of [...objects, ...walls]) if ((o.hw || o.r) && !(who === "hero" && o.t === "gate")) stamp(grid, o);
+    else for (const o of [...objects, ...walls]) if ((o.hw || o.r) && !(who === "hero" && o.t === "gate") && !(who === "bare" && FORT.includes(o.t))) stamp(grid, o);
     return grid;
   };
   // Marks the cells where nobody fits beside a thing. The same as asking blocked() for every cell, only much quicker.
