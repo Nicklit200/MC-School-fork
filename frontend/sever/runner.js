@@ -27,10 +27,19 @@ export function createRunner({ R, s, road, back = false, gun = null, sound = "sh
   const armed = () => (gun ? ammo() : 0);
 
   // ---------- fingers and keys ----------
+  // The browser makes a click only of a tap with a single finger. So a touch counts at once, and the click behind it
+  // is left out. A card that has only just come up does not take a finger that was already on its way.
+  let touched = -1e9, shown = -1e9;
+  const press = (b) => { play("click"); act(b.dataset.run); };
   function down(e) {
     const b = e.target.closest("[data-run]");
-    // The browser makes no click while another finger is down, so a second finger acts at once.
-    if (b) { if (!e.isPrimary) { e.preventDefault(); play("click"); act(b.dataset.run); } return; }
+    if (b) {
+      if (e.pointerType === "mouse") return;
+      e.preventDefault();
+      touched = performance.now();
+      if (touched - shown > 300) press(b);
+      return;
+    }
     e.preventDefault();
     if (paused || over) return;
     if (run.held) { wantStab = true; return; }
@@ -54,7 +63,7 @@ export function createRunner({ R, s, road, back = false, gun = null, sound = "sh
   }
   const lost = () => { letGo(); if (!over) pause(true); };
   const hide = () => document.hidden && lost();
-  const click = (e) => { const b = e.target.closest("[data-run]"); if (!b) return; play("click"); act(b.dataset.run); };
+  const click = (e) => { const b = e.target.closest("[data-run]"); if (b && performance.now() - touched > 800) press(b); };
   function act(k) {
     if (k === "pause") pause(true);
     else if (k === "on") pause(false);
@@ -84,7 +93,7 @@ export function createRunner({ R, s, road, back = false, gun = null, sound = "sh
     letGo();
     card(on ? "<h1>Пауза</h1><p>" + names.to + ": ещё " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + '.</p><footer><button data-run="on" class="gold">Продолжить</button><button data-run="quit">Вернуться</button></footer>' : null);
   }
-  function card(html) { const c = $(".slip"); c.hidden = !html; c.innerHTML = html || ""; c.querySelector("button")?.focus({ preventScroll: true }); }
+  function card(html) { const c = $(".slip"); if (html && c.hidden) shown = performance.now(); c.hidden = !html; c.innerHTML = html || ""; c.querySelector("button")?.focus({ preventScroll: true }); }
   function event(e) {
     const f = run.foes.find((o) => o.id === e.id), pan = e.side * 0.75;
     if (e.t === "seen" && f.group === "hay") play("rustle", 1, undefined, f.side * 0.85);

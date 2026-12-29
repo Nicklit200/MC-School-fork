@@ -1339,6 +1339,12 @@ $("gear").innerHTML = glyph("gear");
 $("gear").onclick = () => panel.open("settings");
 $("build").innerHTML = glyph("wall");
 $("build").onclick = openBuild;
+// The browser makes no click while another finger is down. With the thumb on the joystick a second finger counts at once.
+for (const id of ["dock", "quest", "map", "gear", "build"]) $(id).addEventListener("pointerdown", (e) => {
+  if (e.isPrimary || e.pointerType === "mouse") return;
+  e.preventDefault();
+  (e.target.closest("button") || $(id)).click();
+});
 $("sneak").innerHTML = glyph("sneak");
 $("auto").innerHTML = glyph("auto") + "<small>Авто</small>";
 window.addEventListener("keydown", (e) => {
