@@ -758,7 +758,7 @@ function snapped(k) {
   gunAt = 0;
   play("snap");
   burst(s.x + Math.sin(facing) * 0.7, 1.25, s.z + Math.cos(facing) * 0.7, [0x3c464c, 0x75838a, 0x7d5a3c], 12, 1.1, 0.08);
-  if (i >= 0 && equip(s, s.bag, i)) { gunCd = 0.8; float(s, broke(k) + ". В руках " + gun().name.toLowerCase(), "warn"); }
+  if (i >= 0 && equip(s, s.bag, i)) { gunCd = 0.8; float(s, broke(k) + ". В руках " + (s.gear.gun.k !== k ? gun().name.toLowerCase() : gun().she ? "следующая" : "следующий"), "warn"); }
   else {
     float(s, wanted(k), "warn");
     // Once he hears what to do without a workbench for guns.
@@ -1843,7 +1843,7 @@ const goalZone = () => goal().zone;
 // HUD.
 let hudAt = 0, questHtml = "", aim = {};
 const set = (el, html) => { if (el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; } };
-const RING = 2 * Math.PI * 46;
+const RING = 2 * Math.PI * 46, wearRing = (o) => '<svg class="wear" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46" stroke-dasharray="' + (o ? RING * Math.min(1, o.w / ITEMS[o.k].wear) : 0).toFixed(0) + ' 999"/></svg>';
 function hud() {
   const m = maxHp(s), l = level(s), w = s.gear.weapon, near = nearest();
   $("name").textContent = s.look?.name || "";
@@ -1860,14 +1860,14 @@ function hud() {
     box2.children[1].textContent = Math.max(0, Math.ceil(f.hp));
     box2.querySelector("i i").style.width = (100 * Math.max(0, f.hp)) / f.spec.hp + "%";
   }
-  set($("hit"), '<svg class="wear" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46" stroke-dasharray="' + (w ? (RING * w.w) / ITEMS[w.k].wear : 0).toFixed(0) + ' 999"/></svg>' + (w ? panel.art(w.k) : glyph("fist")));
+  set($("hit"), wearRing(w) + (w ? panel.art(w.k) : glyph("fist")));
   const q = s.gear.quick || s.bag.find((o) => o && ITEMS[o.k].quick);
   set($("quick"), q ? panel.art(q.k) + "<b>" + q.n + "</b>" : glyph("heart"));
   $("quick").classList.toggle("dim", !q);
   const g = s.gear.gun;
   $("fire").hidden = !g;
   if (g) {
-    set($("fire"), panel.art(g.k) + "<b>" + g.w + "</b>");
+    set($("fire"), wearRing(g) + panel.art(g.k) + "<b>" + g.w + "</b>");
     $("fire").classList.toggle("few", low(g));
   }
   const shut = near?.door?.lock || near?.lock, bar = shut && refusal(shut), usable = near && !(near.empty), needs = (near?.node?.tool && !findTool(s, near.node.tool)) || !!bar;

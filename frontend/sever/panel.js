@@ -35,7 +35,7 @@ export function createPanel(g) {
     return ITEMS[k].note + (gain ? "<br><b>" + gain.name + ", " + ITEMS[k].long / 60 + " минут:</b> " + gain.note + "." : "") + (from ? "<br><b>Где взять:</b> " + from + "." : "") + (to.length ? "<br><b>Для чего:</b> " + to.slice(0, 5).join(", ") + (to.length > 5 ? " и другое" : "") + "." : "");
   }
   // How often a gun still fires, and how sure it is in his hands.
-  const ready = (o) => (isGun(o.k) ? "<b>" + shots(o.w) + "</b>, попадание " + sureOf(s, o.k) + "%.<br>" : "");
+  const ready = (o) => (isGun(o.k) ? "<b>" + shots(o.w) + "</b>, точность " + sureOf(s, o.k) + "%.<br>" : "");
   function inventory() {
     const o = ["in", "out"].includes(sel?.[0]) ? null : at(sel), it = o && ITEMS[o.k], usable = it && (it.food || it.water || it.hp || it.slot), name = !it ? "Применить" : it.slot ? (sel[0] === "gear" ? "Снять" : "Надеть") : it.quick ? "Лечиться" : it.water && !it.food ? "Выпить" : it.food ? "Съесть" : "Применить";
     return '<section class="mine' + (packSize(s) > 20 ? " huge" : packSize(s) > 15 ? " roomy" : "") + '"><header>' + glyph("pack") + "<h2>Инвентарь</h2><span>" + (it ? it.name : "") + "</span></header>" +
@@ -101,7 +101,7 @@ export function createPanel(g) {
         (next.prints ? need(s.prints.length >= next.prints, "Части схемы: " + s.prints.length + " из " + next.prints) : "") + "</ul>" + mats(next.cost) + "<footer>" + btn("raise", "Улучшить", "gold wide", !canRaise(s, bench)) + "</footer></section>";
     }
     const r = all[recipe], build = !!BUILDS[recipe], it = build ? r : ITEMS[recipe], miss = Object.fromEntries(missing(s, r.cost)), done = r.once && s.built.some((b) => b.t === recipe), locked = !staffed(s, r);
-    const stats = [r.n > 1 && r.n + " штук за раз", r.sec && r.sec + " секунд", it.dmg && it.dmg + " урона", it.aim && shots(shotsOf(s, recipe)), it.aim && "попадание " + sureOf(s, recipe) + "%", it.quiet && "тихий", it.range && "дальность " + it.range, it.wear && !it.aim && "ресурс " + it.wear, it.def && "защита " + it.def + "%", it.food && "+" + it.food + " еды", it.water > 0 && "+" + it.water + " воды", it.hp > 0 && "+" + it.hp + " здоровья"].filter(Boolean).join(" · ");
+    const stats = [r.n > 1 && r.n + " штук за раз", r.sec && r.sec + " секунд", it.dmg && it.dmg + " урона", it.aim && shots(shotsOf(s, recipe)), it.aim && "точность " + sureOf(s, recipe) + "%", it.wear && !it.aim && "ресурс " + it.wear, it.def && "защита " + it.def + "%", it.food && "+" + it.food + " еды", it.water > 0 && "+" + it.water + " воды", it.hp > 0 && "+" + it.hp + " здоровья"].filter(Boolean).join(" · ");
     return shelf +
       '<section class="plan"><div class="blue">' + art(recipe) + "<h2>" + it.name + "</h2><small>" + stats + "</small></div><p" + (it.buff ? ' class="tale"' : "") + ">" + (build ? it.note : about(recipe, true)) + "</p>" + (it.buff ? '<p class="gain">' + glyph(BUFFS[it.buff].icon) + "<b>" + BUFFS[it.buff].name + ", " + it.long / 60 + " минут</b>" + BUFFS[it.buff].note + "</p>" : "") + mats(r.cost) +
       (locked ? '<p class="warn">' + (built(s, r.at) ? "Нужен верстак " + r.lvl + " уровня." : "Сначала постройте дома: " + BUILDS[r.at].name.toLowerCase() + ".") + "</p>" : build && s.zone ? '<p class="warn">Поставить можно только дома.</p>' : s.zone || tab === "stove" ? "" : '<p class="note">Дома материалы берутся и из ящиков.</p>') +
@@ -186,7 +186,7 @@ export function createPanel(g) {
     const slot = (k, icon) => cell("gear", k, s.gear[k], false, '<span class="ghost">' + glyph(icon) + "</span>");
     // An empty hand says what is missing, one tap on the cell or on the words takes it out of the backpack.
     const empty = (k, name, without) => "<b>" + name + "</b>" + (fitting(k) ? btn("reach:" + k, "взять из рюкзака") : without);
-    const gun = it ? "<b>" + it.name + "</b>" + (h.few ? "<em>" + shots(h.shots) + "</em>" : shots(h.shots) + "<br>") + "попадание " + h.sure + "%" : empty("gun", "Без оружия", "только уклоняться");
+    const gun = it ? "<b>" + it.name + "</b>" + (h.few ? "<em>" + shots(h.shots) + "</em>" : shots(h.shots) + "<br>") + "точность " + h.sure + "%" : empty("gun", "Без оружия", "только уклоняться");
     const cure = h.balm ? "<b>" + ITEMS[h.balm.k].name + "</b>+" + cureOf(s, h.balm.k) + " здоровья" : empty("quick", "Без аптечки", "лечиться нечем");
     const knife = h.knife ? "<b>Нож</b>спасёт от захвата" : empty("knife", "Без ножа", "захват отнимет здоровье");
     return '<section class="hero packing"><header><h1>' + ZONES[road ? stop : place].name + "</h1><small>" + (road ? "Через туман, " + road.length + " м" : "Дорога свободна") + '</small></header><div class="life' + (h.hp < h.max * 0.5 ? " low" : "") + '"><span>Здоровье</span><i class="line"><i style="width:' + (100 * h.hp) / h.max + '%"></i></i><b>' + h.hp + " / " + h.max + '</b></div><h3>В руках</h3><div class="hands">' +

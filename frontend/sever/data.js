@@ -71,7 +71,7 @@ export const ITEMS = {
   nailbat: { name: "Бита с гвоздями", slot: "weapon", dmg: 31, rate: 0.66, reach: 1.75, wear: 70, note: "Для неё нужна целая бита в рюкзаке. Надетую сначала снимите." },
   // Guns need no rounds. wear: how often a new one can fire, then it breaks. aim: how many shots of a hundred hit,
   // fade: how many of those are lost at the far end of its range. she: for the grammar.
-  zipgun: { name: "Самопал", slot: "gun", dmg: 36, rate: 1.1, range: 8, aim: 60, wear: 8, sound: "pop", note: "Труба, гвоздь и изолента. Бьёт куда попало и быстро разваливается, зато собирается руками где угодно." },
+  zipgun: { name: "Самопал", slot: "gun", dmg: 36, rate: 1.1, range: 8, aim: 60, wear: 8, sound: "pop", note: "Деревяшка, болт и изолента. Бьёт куда попало и быстро разваливается, зато собирается руками где угодно." },
   pistol: { name: "Пистолет", slot: "gun", dmg: 40, rate: 0.4, range: 10, aim: 70, wear: 40, note: "Лёгкий и быстрый. Шум слышат все вокруг." },
   shotgun: { name: "Дробовик", slot: "gun", dmg: 62, rate: 1.1, range: 6.5, aim: 92, fade: 36, spread: 0.42, wear: 24, note: "Вблизи не промахнётся и заденет сразу нескольких. Издалека толку мало." },
   rifle: { name: "Винтовка", slot: "gun", dmg: 58, rate: 0.75, range: 13, aim: 84, fade: 8, pierce: 2, wear: 45, she: true, note: "Дальний бой. Пуля пробивает двоих." },
@@ -233,7 +233,7 @@ export const TOP = 100;
 const more = (v) => (v ? "+" : "") + Math.round(v * 100), less = (v) => (v ? "−" : "") + Math.round(v * 100);
 export const SKILLS = {
   melee: { name: "Ближний бой", art: "machete", step: 0.03, gives: [["Урон", more, "%"], ["Скорость удара", (v) => more(v / 2), "%"]], five: "Удар может оглушить", ten: "Каждый 4-й удар мощный" },
-  shoot: { name: "Стрелок", art: "pistol", step: 2.5, gives: [["Попадание", (v) => more(v / 100), "%"]], five: "Стрельба на 25% быстрее", ten: "Первый выстрел точный" },
+  shoot: { name: "Стрелок", art: "pistol", step: 2.5, gives: [["Точность", (v) => more(v / 100), "%"]], five: "Стрельба на 25% быстрее", ten: "Первый выстрел точный" },
   lock: { name: "Взломщик", art: "crowbar", step: 0.05, gives: [["Скорость взлома", more, "%"]], three: "Режете решётки пилой", five: "Вскрываете сейфы", ten: "Взлом почти бесшумный" },
   stamina: { name: "Выносливость", art: "water", step: 0.04, gives: [["Голод и жажда", less, "%"], ["Еда и вода дают", more, "%"]], five: "Перекат вдвое дешевле", ten: "Ещё один ряд в рюкзаке" },
   health: { name: "Здоровье", art: "med", step: 0.03, gives: [["Здоровье", (v) => Math.round(100 + v * 100), ""]], five: "Бинты и аптечки +25%", ten: "Второй шанс раз за вылазку" },
