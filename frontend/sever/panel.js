@@ -55,7 +55,7 @@ export function createPanel(g) {
   }
   function container() {
     const n = store.list.length;
-    return '<section class="store' + (n > 15 ? " deep" : "") + '"><header>' + art(store.only ? "jacket" : "box") + "<h2>" + store.name + "</h2><span>" + store.list.filter(Boolean).length + " / " + n + '</span></header><div class="bin">' + grid("store", store.list, 0, n) + "</div>" +
+    return '<section class="store' + (n > 15 ? " deep" : "") + '"><header>' + art(store.only ? "jacket" : "crate") + "<h2>" + store.name + "</h2><span>" + store.list.filter(Boolean).length + " / " + n + '</span></header><div class="bin">' + grid("store", store.list, 0, n) + "</div>" +
       '<p class="note">' + (at(sel) ? ready(at(sel)) + about(at(sel).k) : store.only ? "Сюда кладут одежду, броню и рюкзаки. Коснитесь вещи дважды, чтобы переложить её." : "Коснитесь вещи дважды, чтобы переложить её.") + "</p><footer>" + (store.only ? btn("dress", "Надеть лучшее", "teal wide", ![...store.list, ...s.bag].some((o) => o && ITEMS[o.k].def)) : btn("takeall", "Взять всё", "teal wide", !store.list.some(Boolean))) + btn("sortstore", glyph("sort"), "square teal") + (store.find ? "" : btn("putall", "Сложить всё", "teal wide", !s.bag.some((o) => o && (!store.only || store.only.includes(ITEMS[o.k].slot))))) + "</footer></section>";
   }
   // The storehouse: everything at home in one list, always in order.

@@ -4,7 +4,7 @@
 import * as T from "three";
 import tiles from "./tiles.json";
 import decor from "./decor.json";
-import { rand } from "./models.js";
+import { rand } from "./dice.js";
 
 const SQUARE = 16;
 // Size of one repeat in the world, roughness, and whether the grain follows the long side.
