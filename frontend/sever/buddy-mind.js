@@ -9,15 +9,18 @@ export const KINDS = {
   bold: { name: "Сорвиголова", icon: "sword", about: "Рвётся в бой первым. Иногда зря.", brave: 0.9, chatty: 0.6, look: { skin: 0x9a6544, hairColor: 0x1c1512, hair: 2, beard: 0, top: 0x8c2f2a, trim: 0x2a1c1a, bare: true, pants: 0x2f3338, boots: 0x3a2a20 } },
 };
 export const BAG = 10;
+// A backpack doubles what he can carry.
+export const cells = (b) => BAG + (b.gear?.back ? 10 : 0);
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 // Old saves simply get a companion who still has to introduce himself.
 export function ensure(s) {
   const b = s.buddy && typeof s.buddy === "object" ? s.buddy : {};
-  s.buddy = { on: true, met: false, name: "Кай", kind: "calm", brave: 0.45, chatty: 0.35, hp: 100, food: 90, weapon: null, mats: {}, log: [], ...b };
+  s.buddy = { on: true, met: false, name: "Кай", kind: "calm", brave: 0.45, chatty: 0.35, hp: 100, food: 90, weapon: null, mats: {}, log: [], ...b, gear: { back: null, head: null, body: null, ...b.gear }, keep: { ...b.keep } };
+  for (const [k, o] of Object.entries(s.buddy.gear)) if (o && !ITEMS[o.k]) s.buddy.gear[k] = null;
   if (!KINDS[s.buddy.kind]) s.buddy.kind = "calm";
   if (s.buddy.weapon && !ITEMS[s.buddy.weapon.k]) s.buddy.weapon = null;
-  s.buddy.bag = Array.from({ length: BAG }, (_, i) => (ITEMS[b.bag?.[i]?.k] ? b.bag[i] : null));
+  s.buddy.bag = Array.from({ length: cells(s.buddy) }, (_, i) => (ITEMS[b.bag?.[i]?.k] ? b.bag[i] : null));
   if (!b.bag) s.buddy.bag[0] = make("bandage", 2);
   return s.buddy;
 }
@@ -43,6 +46,8 @@ export function yesNo(text) {
   if (/^ (?:да|давай|ага|угу|хорошо|ладно|ок|окей|согласен|согласна|можно|конечно|бери|валяй|идет|yes) /.test(t)) return "yes";
   return null;
 }
+// Where a thing should be taken from, when he was told.
+export const fromOf = (text) => { const t = plain(text); return has(t, "у меня |мой |мою |мое ") ? "hero" : has(t, "ящик|сундук|склад|пикап|машин|коробк") ? "box" : null; };
 // The few orders that must work at once, without waiting for the server.
 // "urgent" ones are taken out of a long sentence too when there is a fight.
 export function parse(text) {
@@ -70,9 +75,13 @@ export function parse(text) {
   if (has(t, "бей |бейте|атак|убей|мочи |напад|нападай|добей|вали (?:его|их)|врежь|дерись|стреляй|в бой ")) return mark(order("attack", { what: pickOf(t, FOE) }), true);
   if (has(t, "лечись|подлечись|полечись|перевяжись|перебинтуйся")) return mark(order("healself"), true);
   if (has(t, "лечи |вылечи|подлечи|полечи|перевяжи|перебинтуй|помоги мне |спасай")) return mark(order("heal"), true);
-  if (has(t, "(?:возьми|бери|держи|забери|хватай) (?:себе |у меня |мою |мое |мой )*(?:бит|копь|мачет|оруж)")) return mark(order("take"));
+  if (has(t, "возьми|бери |забери|хватай|держи |надень|прими |подбери")) {
+    const what = pickOf(t, THING) || pickOf(t, ITEM) || pickOf(t, STUFF);
+    if (what && what !== "food") return mark(order("take", { what, from: fromOf(text) }));
+    if (has(t, "оруж")) return mark(order("take"));
+  }
   if (has(t, "сделай|смастери|скрафти") && has(t, "копь|оруж|палк")) return mark(order("craft"));
-  if (has(t, "дай |давай мне |подай|поделись|отдай|кинь ")) { const what = pickOf(t, ITEM); if (what) return mark(order("give", { what })); }
+  if (has(t, "дай |давай мне |подай|поделись|отдай|кинь ")) { const what = pickOf(t, ITEM) || pickOf(t, THING); if (what) return mark(order("give", { what })); }
   if (has(t, "собер|набер|принес|добуд|накоп|наруб|нарв|поищи|найди|собирай")) {
     const what = pickOf(t, STUFF);
     return what ? mark(order("gather", { what })) : has(t, "лут|вещ|труп|тел|ящик|все |добыч|карман|бинт|патрон|ед") ? mark(order("loot")) : null;
@@ -109,8 +118,11 @@ export function reluctant(b, what, foes) {
 // What stays in his own bag: only what heals and feeds him.
 const KEEP = { bandage: 3, med: 1, water: 1, can: 2, roast: 2, berry: 4 };
 export const FOOD = ["roast", "can", "berry"];
-export function surplus(bag) {
-  const left = { ...KEEP }, out = [];
+export function surplus(bag, own = {}) {
+  const left = { ...KEEP };
+  // What the hero gave him for himself stays with him.
+  for (const k in own) left[k] = (left[k] || 0) + own[k];
+  const out = [];
   bag.forEach((o, i) => {
     if (!o) return;
     const keep = Math.min(left[o.k] || 0, o.n);

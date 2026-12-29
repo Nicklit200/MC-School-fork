@@ -23,6 +23,19 @@ describe('companion in Sever', () => {
     expect(parse(text)).toMatchObject({ do: 'need', what, short: true })
     expect(known(what)).toBe(true)
   })
+  it.each([
+    ['возьми рюкзак в ящике', 'pack', 'box'], ['возьми у меня рюкзак', 'pack', 'hero'], ['возьми себе биту', 'bat', null], ['держи бинт', 'bandage', null],
+  ])('takes what it is told to in "%s"', (text, what, from) => {
+    expect(parse(text)).toMatchObject({ do: 'take', what, from, short: true })
+  })
+  it('gives the backpack back when told to', () => {
+    expect(parse('отдай рюкзак')).toMatchObject({ do: 'give', what: 'pack' })
+    expect(parse('дай шапку')).toMatchObject({ do: 'give', what: 'cap' })
+  })
+  it('keeps what was given to him and carries more with a backpack', () => {
+    expect(surplus([{ k: 'rope', n: 3 }], { rope: 2 })).toEqual([{ i: 0, k: 'rope', n: 1 }])
+    expect(ensure({ buddy: { gear: { back: { k: 'pack', n: 1 } } } }).bag).toHaveLength(20)
+  })
   it('does not take a question for a wish', () => {
     expect(parse('что нужно для кирки')).toBeNull()
     expect(parse('кирка не нужна')).toBeNull()
