@@ -286,7 +286,8 @@ function quests() {
   const next = current(s);
   if (next) for (const task of next.tasks) lastProgress[s.step + task.key] = progress(s, task);
   if (next && next.chapter !== chapter) { play("chapter"); banner("Глава " + (next.chapter + 1), CHAPTERS[next.chapter].title); }
-  if (next?.say) setTimeout(() => speak(next.say), 900);
+  // What he says is a plan: nothing to plan when it is done already.
+  if (next?.say && next.tasks.some((task) => progress(s, task) < task.n)) setTimeout(() => speak(next.say), 900);
   save();
   quests();
 }
@@ -1764,7 +1765,7 @@ function smash(b) {
 }
 
 // What the campaign asks for, translated into a place on the map or a button.
-const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch:1"], oaklog: ["oak:4"], maplelog: ["maple:5"], stone: ["pebble", "rock"], iron: ["ore:2"], copper: ["copper:2"], coal: ["coal:2"], powder: ["crate:2"], fiber: ["grass"], hide: ["deer:1"], meat: ["deer:1"], nails: ["crate:1"], tape: ["crate:1"], bolts: ["crate:1"], chip: ["cache:3"], lead: ["lead:2"], sulfur: ["sulfur:2"], plastic: ["crate:3"], berry: ["bush"], motor: ["find:5"], battery: ["find:5"], wheel: ["find:5"], kevlar: ["find:5"] };
+const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch:1"], oaklog: ["oak:4"], maplelog: ["maple:5"], stone: ["pebble", "rock"], iron: ["ore:2"], copper: ["copper:2"], coal: ["coal:2"], powder: ["crate:2"], fiber: ["grass"], hide: ["deer:1"], meat: ["deer:1"], nails: ["crate:1"], tape: ["crate:1"], bolts: ["crate:1"], chip: ["cache:3"], lead: ["lead:2"], sulfur: ["sulfur:2"], plastic: ["crate:3"], berry: ["bush"], motor: ["find:4"], battery: ["find:6"], wheel: ["find:5"], kevlar: ["find:5"] };
 // Walks down the recipe tree to the first thing the hero can do right now.
 function want(k, build) {
   const up = build === "up", r = up ? { ...nextLevel(built(s, k)), at: k } : (build ? BUILDS : RECIPES)[k], spot = up ? k : madeAt(k), here = () => (s.zone && (build || r.at) ? { zone: 0 } : spot === "items" || spot === "build" ? { button: spot === "build" ? "build" : "craft", k } : { at: world.objects.find((o) => o.t === spot), k: up ? "up" : k });
@@ -1811,7 +1812,11 @@ function target() {
   if (g === "find") return {};
   const pickOf = (list) => list.reduce((b, o) => (!b || dist(o) < dist(b) ? o : b), null);
   if (g === "fort") { const b = pickOf(world.objects.filter((o) => isFort(o.built) && !o.built.grade)); return b ? { at: b } : { button: "build", k: "wall" }; }
-  if (g === "door") return { at: pickOf(locks.filter(({ door: d }) => !d.free && d.lock === (task.id === "saw" ? "saw" : "bar") && (!d.a || !d.b || d.a.open || d.b.open))) };
+  if (g === "door") {
+    // The nearest one he can walk up to. If all of them are behind other rooms, the nearest at all.
+    const shut = locks.filter(({ door: d }) => !d.free && d.lock === (task.id === "saw" ? "saw" : "bar"));
+    return { at: pickOf(shut.filter(({ door: d }) => !d.a || !d.b || d.a.open || d.b.open)) || pickOf(shut) };
+  }
   if (g === "house") return { at: { x: 6, z: -3.6 } };
   if (["foe", "deer", "boss"].includes(g)) return { at: pickOf(foes.filter((f) => (g === "foe" ? !f.spec.animal : f.kind === g))) };
   if (g === "fire" && !count(s, "meat")) return s.zone === 1 ? { at: pickOf(foes.filter((f) => f.kind === "deer")) } : { zone: 1 };

@@ -282,6 +282,9 @@ describe('Sever road to the farm', () => {
     expect(open()).toEqual([0, 1, 2, 3, 4, 6])
     clear(hospital)
     expect(open()).toEqual([0, 1, 2, 3, 4, 5, 6])
+    // The road to the farm could be cleared before there were locks: it stays open and leads on.
+    const old = { roads: { farm: (s as any).roads.farm } }
+    expect([0, 1, 2, 3, 4, 5, 6].filter((i) => !lockOf(old, i))).toEqual([0, 1, 4, 6])
     // Every place is opened by exactly one road, and no road waits for itself.
     const all = Object.values(ROADS).filter((r: any) => r.by === 'foot') as any[]
     expect(all.flatMap((r) => opensWith(r)).sort()).toEqual([2, 3, 4, 5, 6])

@@ -118,7 +118,8 @@ export const isClear = (s, road) => left(s, road).every((n) => !n);
 // The road that still keeps a place closed, or null. Home is always open.
 export function lockOf(s, place) {
   const road = Object.values(ROADS).find((r) => r.by === "foot" && r.to === place), key = road?.after && ROADS[road.after];
-  return key && !isClear(s, key) ? key : null;
+  // Who has cleared a road before this rule came keeps it.
+  return key && !isClear(s, key) && !isClear(s, road) ? key : null;
 }
 // The same for a place far out: the first road on the way there that he can do something about now.
 export function firstLock(s, place) {

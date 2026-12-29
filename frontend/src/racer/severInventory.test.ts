@@ -237,9 +237,12 @@ describe('Sever inventory', () => {
     s.roads.bor.dead = ['fence', 'hay', 'logs', 'tower'].flatMap((g) => [1, 2, 3].map((i) => g + i))
     expect(inv.progress(s, task)).toBe(task.n)
     // Nobody is thrown back, nobody has to begin again, and nobody jumps over a task.
-    const at = (step: number) => { const r = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, step }), null); expect(r.story).toBe(4); return key(r.step) ?? 'end' }
+    const at = (step: number) => { const r = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, cleared: undefined, step }), null); expect([r.story, r.cleared]).toEqual([3, 1]); return key(r.step) ?? 'end' }
     expect([12, 18, 19, 24].map(at)).toEqual(['craft:knife', 'kill:1', 'get:iron', 'kill:boss'])
-    for (const story of [3, 4]) expect(inv.outdated(JSON.stringify({ v: 2, story, step: 20 }))).toBe(false)
+    expect(inv.outdated(JSON.stringify({ v: 2, story: 3, step: 20 }))).toBe(false)
+    // Loaded once more it stays where it is.
+    const now = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, cleared: undefined, step: 24 }), null)
+    expect(inv.restore(JSON.stringify(now), null).step).toBe(now.step)
   })
 
   it('counts what he gathered before the lesson came, so an empty yard is no dead end', () => {

@@ -27,7 +27,7 @@ export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : 
 
 export function fresh() {
   return {
-    v: 2, story: 4, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    v: 2, story: 3, cleared: 1, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
     gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
@@ -257,7 +257,8 @@ export const staffed = (s, r) => !r.at || r.at === "stove" || (!!built(s, r.at) 
 // Both side lines run beside the campaign and are read from the state, so any save can join.
 export const errands = (s) => { const list = [gunsmithLine(s), burglarLine(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };
 // The one that is followed: a tap on the list goes through all of them.
-export function errand(s) { const all = errands(s); return all.find((e) => e.line === s.track) || all[0] || null; }
+// Whoever walks at his side comes first: until he is home, there is no way to any other place.
+export function errand(s) { const all = errands(s); return (s.follow && all.find((e) => e.line === "side")) || all.find((e) => e.line === s.track) || all[0] || null; }
 // How to get behind boards and grilles.
 function burglarLine(s) {
   // What lies at home counts wherever he is.
@@ -424,9 +425,10 @@ export function regrow(s, zone) {
 // Saves from before the furnace: their step numbers point into the old story.
 function retell(s) {
   const from = s.story, clear = STEPS.findIndex((v) => v.tasks[0].key === "clear:bor");
-  if (from === 4) return s;
+  if (from === 3 && s.cleared) return s;
   if (from !== 2 && from !== 3) first(s);
-  s.story = 4;
+  // The number stays what the version before knows, so that it could still open this game.
+  Object.assign(s, { story: 3, cleared: 1 });
   // The knife and the box behind the field came in between.
   if (from !== 3) { if (s.step >= 13) s.step += 2; else if (s.step === 12) s.step = 13; }
   // And later the task to clear the first road.
@@ -464,7 +466,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return refit(repace(retell({ ...base, story: 1, pace: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })));
+      return refit(repace(retell({ ...base, story: 1, cleared: 0, pace: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {
@@ -474,7 +476,7 @@ export function restore(raw, oldRaw) {
   return fresh();
 }
 // The player asked to begin again when the road through the field came into the story. Saves from before are put aside once.
-export const outdated = (raw) => { try { const s = JSON.parse(raw); return !!s && !(s.story >= 3); } catch { return false; } };
+export const outdated = (raw) => { try { const s = JSON.parse(raw); return !!s && s.story !== 3; } catch { return false; } };
 // Of some things one is enough.
 export const hasOne = (s, k) => !!ITEMS[k]?.one && (count({ ...s, zone: 0 }, k) > 0 || Object.values(s.gear).some((o) => o?.k === k));
 export const canMake = (s, k) => !hasOne(s, k) && !missing(s, (RECIPES[k] || BUILDS[k]).cost).length;
