@@ -75,6 +75,15 @@ describe('Sever road to the farm', () => {
     expect(JSON.stringify(s)).toBe(state)
   })
 
+  it('is lost when the last heart goes on the very last step', () => {
+    const run = startRun({}, farm, false, 7), f = run.foes.at(-1)
+    Object.assign(run, { m: farm.length - 0.05, hp: 1 })
+    run.foes.slice(0, -1).forEach((o: any) => { o.state = 'past' })
+    Object.assign(f, { state: 'grab', z: farm.length, x: 0, aim: 0 })
+    expect(stepRun(run).map((e: any) => e.t)).toEqual(['hurt', 'lost'])
+    expect(run.state).toBe('lost')
+  })
+
   it('takes a heart when he runs into somebody, then leaves him a second', () => {
     const run = startRun({}, farm, false, 7)
     let hurt = 0

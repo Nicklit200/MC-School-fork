@@ -9,9 +9,10 @@ const num = (n, one, few, many) => n + " " + (n % 10 === 1 && n % 100 !== 11 ? o
 export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.03 ? 0 : Math.sign(u); };
 
 // gun: its key or null, ammo(): rounds that are left, sound: how it fires. onShot and onStab take a round
-// and the knife away, onEnd(done, result) is called once.
-export function createRunner({ R, s, road, back = false, gun = null, sound = "shot", ammo = () => 0, knife = false, names, seed = Date.now() % 1e9, mild = false, onShot, onStab, onEnd }) {
-  const view = createFog({ road, back, gun, mild }), run = startRun(s, road, back, seed, { knife }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
+// and the knife away, keep() writes the progress down and tells whether that worked, onEnd(done, how, result)
+// is called once.
+export function createRunner({ R, s, road, back = false, gun = null, sound = "shot", ammo = () => 0, knife = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, onShot, onStab, onEnd }) {
+  const view = createFog({ road, back, gun, mild, steady }), run = startRun(s, road, back, seed, { knife }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
   view.meet(run);
   let acc = 0, wantShot = null, wantStab = false, paused = false, over = false, closed = false, walked = 0, dry = false, tipUntil = 4.5, note = "", noteUntil = 0;
   const marks = (back ? [...road.groups].reverse() : road.groups).map((g) => ({ g, m: back ? road.length - g.at : g.at }));
@@ -53,6 +54,7 @@ export function createRunner({ R, s, road, back = false, gun = null, sound = "sh
     else if (k === "on") pause(false);
     else if (k === "quit") end(false, "quit");
     else if (k === "again") end(false, "again");
+    else if (k === "keep") finish();
     else if (k === "next") end(run.state === "done");
   }
   box.addEventListener("pointerdown", down);
@@ -94,6 +96,10 @@ export function createRunner({ R, s, road, back = false, gun = null, sound = "sh
   function finish() {
     over = true;
     result = finishRun(s, run);
+    if (!keep()) return card("<h1>Прогресс не записан</h1><p>Браузер не дал сохранить этот забег. Освободите место или разрешите хранение данных и попробуйте ещё раз.</p>" + '<footer><button data-run="keep" class="gold">Сохранить ещё раз</button><button data-run="next">Продолжить так</button></footer>');
+    report();
+  }
+  function report() {
     const rest = result.left.reduce((a, b) => a + b, 0);
     play(result.freed ? "chapter" : "task");
     const text = result.freed ? "Дорога свободна. " + names.link + " Теперь туда и обратно можно пройти без забега." : result.killed ? "Убито зомби: " + result.killed + ". В поле осталось " + rest + " из " + total(road) + "." : "В поле осталось " + rest + " зомби." + (names.advice ? " " + names.advice : "");

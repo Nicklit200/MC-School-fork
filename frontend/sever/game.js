@@ -20,7 +20,7 @@ let shelf = null;
 function save() {
   if (wiped) return;
   if (shelf) world.place.remember(shelf.f, shelf.mine());
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { storage = false; }
+  try { localStorage.setItem(KEY, JSON.stringify(s)); storage = true; } catch { storage = false; }
 }
 setVolume(s.sound);
 
@@ -353,7 +353,7 @@ async function runRoad(i, road, trial = null) {
   $("tip").textContent = "";
   document.body.classList.add("running");
   runner = createRunner({
-    R, s: trial ? {} : s, road, back, mild: ratio < 1.3,
+    R, s: trial ? {} : s, road, back, mild: ratio < 1.3, steady: !!s.steady, keep: () => { if (!trial) save(); return !!trial || storage; },
     gun: trial ? trial.gun : g?.k || null, sound: it?.sound || (it?.spread ? "blast" : "shot"),
     ammo: () => (trial ? lent.rounds : g ? (g.m || 0) + count(bag, it.ammo) : 0), knife: trial ? trial.knife : pocket().knife,
     names: { to: back ? "До дома" : "До фермы", here: back ? "Туман позади" : "Вы на ферме", link: "Ферма связана с домом.", advice: back || pocket().gun ? "" : "Пистолет поможет расчистить обратный путь. Осмотрите ящик у ворот." },

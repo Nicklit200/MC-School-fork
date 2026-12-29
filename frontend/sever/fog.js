@@ -136,7 +136,8 @@ function hand(gun) {
   return all;
 }
 
-export function createFog({ road, back = false, gun = null, mild = false }) {
+// mild: fewer leaves and rags of fog for a weak device. steady: the camera does not nod with the steps.
+export function createFog({ road, back = false, gun = null, mild = false, steady = false }) {
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(65, 1, 0.06, 130), root = new T.Group(), length = road.length, fog = new T.Color(FOG), junk = [];
   U.cuts.value.forEach((v) => v.set(99, 99, 99, 99));
   U.focus.value.forEach((v) => v.set(0, -99, 0, 0));
@@ -204,7 +205,7 @@ export function createFog({ road, back = false, gun = null, mild = false }) {
     kick = Math.max(0, kick - dt * 5);
     shake = Math.max(0, shake - dt * 2.6);
     sway += (vx / RUN.strafe - sway) * Math.min(1, dt * 9);
-    const bob = Math.abs(Math.sin(step)) * 0.02 * (mild ? 0 : 1);
+    const bob = Math.abs(Math.sin(step)) * 0.02 * (steady ? 0 : 1);
     cam.position.set(x + Math.sin(clock * 53) * shake * 0.05, EYE + bob + Math.sin(clock * 47) * shake * 0.04, z);
     cam.rotation.set(-0.055 + kick * 0.018, 0, 0);
     U.focus.value[0].set(x, 0, z, 0);
