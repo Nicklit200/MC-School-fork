@@ -1,14 +1,14 @@
 import * as T from "three";
-import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FORT, FOLK, PRINTS, HEAVY, SAFES, REGROW } from "./data.js";
-import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, defence, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, upgrade, repair, rank, bonus, points, canLearn, effort, spend, errand, errands, staffed, nextLevel, gone, leaves, regrow } from "./inventory.js";
+import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FOLK, PRINTS, HEAVY, SAFES, REGROW } from "./data.js";
+import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, bonus, points, canLearn, effort, spend, errand, errands, staffed, nextLevel, gone, leaves, regrow } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
 import { createPanel } from "./panel.js";
 import { createBuilder } from "./builder.js";
 import { aside, barred, crumble, novel, repairs, scrap, titleOf } from "./yard.js";
 import { glyph, MARKS } from "./icons.js";
-import { ROADS, RUN, firstLock, left, lockOf, opensWith, trip } from "./roads.js";
-import { PAUSE, broke, calm, isGun, low, rateOf, salvage, shots, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
+import { ROADS, firstLock, left, lockOf, opensWith, trip } from "./roads.js";
+import { PAUSE, bestGun, broke, calm, isGun, low, rateOf, salvage, shots, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
 import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
@@ -802,13 +802,14 @@ function improvise() {
 }
 // The gun in his hand is used up. If another one is in the backpack, he takes that.
 function snapped(k) {
-  const part = salvage(s, k), i = spareGun(s);
+  // At home the shelves are within reach as well.
+  const part = salvage(s, k), list = spareGun(s) < 0 && knows(s) ? s.chest : s.bag, i = bestGun(s, list);
   firing = false;
   keys.delete("KeyQ");
   gunAt = 0;
   play("snap");
   burst(s.x + Math.sin(facing) * 0.7, 1.25, s.z + Math.cos(facing) * 0.7, [0x3c464c, 0x75838a, 0x7d5a3c], 12, 1.1, 0.08);
-  if (i >= 0 && equip(s, s.bag, i)) { gunCd = 0.8; float(s, broke(k) + ". В руках " + (s.gear.gun.k !== k ? gun().name.toLowerCase() : gun().she ? "следующая" : "следующий"), "warn"); }
+  if (i >= 0 && equip(s, list, i)) { gunCd = 0.8; float(s, broke(k) + ". В руках " + (s.gear.gun.k !== k ? gun().name.toLowerCase() : gun().she ? "следующая" : "следующий"), "warn"); }
   else { float(s, wanted(k), "warn"); improvise(); }
   if (part) float(s, "+1 " + ITEMS[part].name, "good");
   changed();
@@ -959,8 +960,8 @@ function signal() {
 
 function siren() {
   if (s.wave) return say("Орда уже здесь. Держитесь!");
-  const forts = s.built.filter(isFort), weak = forts.filter((b) => b.hp < fortHp(b)).length, arms = [s.gear.gun, ...s.bag.slice(0, inv())].filter((o) => isGun(o?.k)), loads = arms.reduce((a, o) => a + o.w, 0);
-  panel.open("dialog", { title: "Орда " + (s.hordes + 1), text: "Три волны придут к дому и будут ломать стены. Стен: " + forts.length + (weak ? ", из них повреждено " + weak : "") + ". " + (loads ? "В вашем оружии " + shots(loads) : "Огнестрела с собой нет") + ". Бинтов: " + (count(s, "bandage") + (s.gear.quick?.n || 0)) + ". Уйти из дома до конца боя не получится.", actions: [["Созвать Орду", () => startRaid("horde")], ["Подготовиться", null]] });
+  const forts = s.built.filter(isFort), weak = forts.filter((b) => b.hp < fortHp(b)).length, arms = [s.gear.gun, ...s.bag.slice(0, inv()), ...(knows(s) ? s.chest : [])].filter((o) => isGun(o?.k)), loads = arms.reduce((a, o) => a + o.w, 0);
+  panel.open("dialog", { title: "Орда " + (s.hordes + 1), text: "Три волны придут к дому и будут ломать стены. Стен: " + forts.length + (weak ? ", из них повреждено " + weak : "") + ". " + (loads ? "В вашем оружии " + shots(loads) : "Огнестрела у вас нет") + ". Бинтов: " + (count(s, "bandage") + (s.gear.quick?.n || 0)) + ". Уйти из дома до конца боя не получится.", actions: [["Созвать Орду", () => startRaid("horde")], ["Подготовиться", null]] });
 }
 
 // Interacting. Boxes with loot count too, emptied ones and bare corpses do not.
@@ -1291,16 +1292,18 @@ function consume(list, i) {
   if (it.buff) say(BUFFS[it.buff].name + ": " + it.long / 60 + " минут");
   changed();
 }
+// What heals him: in his hand, in the backpack, and at home also what lies on the shelves.
+function cure() {
+  if (s.gear.quick) return [s.gear, "quick"];
+  for (const list of knows(s) ? [s.bag, s.chest] : [s.bag]) { const i = list.findIndex((o) => o && ITEMS[o.k].quick); if (i >= 0) return [list, i]; }
+  return null;
+}
 function heal() {
   if (cd > 0) return;
-  let list = s.gear, i = "quick";
-  if (!list[i]) {
-    list = s.bag;
-    i = s.bag.findIndex((o) => o && ITEMS[o.k].quick);
-    if (i < 0) return fail("Нет бинтов");
-  }
+  const at = cure();
+  if (!at) return fail("Нет бинтов");
   cd = 0.7;
-  consume(list, i);
+  consume(...at);
 }
 // Everything is made at once. times: how many of them.
 function craft(k, times = 1) {
@@ -1940,9 +1943,10 @@ function target() {
   if (g === "deer") z = 1;
   // With nothing to shoot a home made gun comes first, as long as he finds what it takes right here.
   if (g === "road" && !s.gear.gun && spareGun(s) < 0) {
-    const w = want("zipgun");
-    if (w.button) return w;
-    if (w.src && isHere(w.src)) { [g, z] = w.src.split(":"); tip = "Соберите детали для самопала"; }
+    if (knows(s) && bestGun(s, s.chest) >= 0) return { at: world.objects.find((o) => o.t === "chest"), tip: "Возьмите со склада оружие" };
+    const lack = missing(s, RECIPES.zipgun.cost).map(([k]) => sourceOf(k));
+    if (!lack.length) return { button: "craft", k: "zipgun" };
+    if (lack.every(isHere)) { [g, z] = lack[0].split(":"); tip = "Соберите детали для самопала"; }
   }
   if (g === "road") return { clear: ROADS[z] };
   if (g === "zone") return { zone: +z };
@@ -2029,7 +2033,7 @@ function hud() {
     box2.querySelector("i i").style.width = (100 * Math.max(0, f.hp)) / f.spec.hp + "%";
   }
   set($("hit"), wearRing(w) + (w ? panel.art(w.k) : glyph("fist")));
-  const q = s.gear.quick || s.bag.find((o) => o && ITEMS[o.k].quick);
+  const at = cure(), q = at && at[0][at[1]];
   set($("quick"), q ? panel.art(q.k) + "<b>" + q.n + "</b>" : glyph("heart"));
   $("quick").classList.toggle("dim", !q);
   const g = s.gear.gun;

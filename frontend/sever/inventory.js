@@ -3,7 +3,7 @@ import { ROADS, left, lockOf, total } from "./roads.js";
 import { rearm } from "./rearm.js";
 import { gather } from "./stock.js";
 import { rekindle } from "./campfire.js";
-import { ITEMS, REGROW, ZONES, STEPS, RECIPES, BUILDS, FORT, GRADES, SKILLS, LEVELS, PRINTS, RANKS, TOP, FIXES, HEAVY } from "./data.js";
+import { ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, PRINTS, RANKS, TOP, FIXES, HEAVY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const BIGPACK = 25;
@@ -423,4 +423,3 @@ export function restore(raw, oldRaw) {
 export const outdated = (raw) => { try { const s = JSON.parse(raw); return !!s && s.story !== 3; } catch { return false; } };
 // Of some things one is enough.
 export const hasOne = (s, k) => !!ITEMS[k]?.one && (count({ ...s, zone: 0 }, k) > 0 || Object.values(s.gear).some((o) => o?.k === k));
-export const canMake = (s, k) => !hasOne(s, k) && !missing(s, (RECIPES[k] || BUILDS[k]).cost).length;
