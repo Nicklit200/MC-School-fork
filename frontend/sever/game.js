@@ -14,7 +14,7 @@ import { createSpit } from "./flames.js";
 import { ROLL, covered, pairs, somersault, upright } from "./roll.js";
 import { rollCost, tire, weak } from "./inventory.js";
 import { createPuffs } from "./puffs.js";
-import { aside, createSigns, heavy, leadOf, reach, stage, tempo, threaten } from "./blows.js";
+import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten } from "./blows.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
 const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
@@ -1594,7 +1594,7 @@ function tumble(dt) {
 }
 // Does he get away from this blow by rolling? In the middle of a roll nothing reaches him. If he rolled earlier, after
 // the enemy took aim, he has to be out of its reach by now, or at its side.
-const slipped = (f, d) => (roll && roll.t < ROLL.safe) || (rolledAt >= f.sign && (d >= reach(f.spec) || aside(f, s)));
+const slipped = (f, d) => (roll && roll.t < ROLL.safe) || (rolledAt >= f.sign && (d >= reach(f.spec) || flank(f, s)));
 // The blow begins: from here on it stands still and strikes at what it looks at.
 function lunge(f) {
   Object.assign(f, { act: Math.max(0.01, stage(f)), done: false, at: null, wait: f.spec.delay + leadOf(f) - f.aim, sign: clock - f.aim, dir: Math.atan2(f.prey.x - f.x, f.prey.z - f.z), aim: 0 });

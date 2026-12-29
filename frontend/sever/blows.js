@@ -17,7 +17,7 @@ export const tempo = (f) => (f.act < 0.5 ? 0.5 / signOf(f) : 1 / long(f));
 // How far a blow reaches.
 export const reach = (spec) => 1.5 * spec.size + 0.25;
 // Is he at its side or behind its back? Both arms come down in front of it.
-export const aside = (f, o) => Math.cos(Math.atan2(o.x - f.x, o.z - f.z) - f.dir) < 0.5;
+export const flank = (f, o) => Math.cos(Math.atan2(o.x - f.x, o.z - f.z) - f.dir) < 0.5;
 
 const ease = (u) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
 // The posture, on top of the usual pose: up and back while it takes aim, then down with the whole weight. "act" is the

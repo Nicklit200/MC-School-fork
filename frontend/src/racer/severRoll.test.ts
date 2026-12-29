@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
 import { covered, pairs, ROLL, somersault, upright } from '../../sever/roll.js'
 // @ts-ignore: plain JS game module
-import { aside, heavy, leadOf, reach, signOf, stage, tempo } from '../../sever/blows.js'
+import { flank, heavy, leadOf, reach, signOf, stage, tempo } from '../../sever/blows.js'
 // @ts-ignore: plain JS game module
 import { fresh, rollCost, tire, weak } from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
@@ -105,6 +105,6 @@ describe('Sever blows', () => {
 
   it('hit only in front once he has rolled around them', () => {
     const f = { x: 0, z: 0, dir: 0 }
-    expect([aside(f, { x: 0, z: 1 }), aside(f, { x: 0.5, z: 1 }), aside(f, { x: 1, z: 0 }), aside(f, { x: 0, z: -1 })]).toEqual([false, false, true, true])
+    expect([flank(f, { x: 0, z: 1 }), flank(f, { x: 0.5, z: 1 }), flank(f, { x: 1, z: 0 }), flank(f, { x: 0, z: -1 })]).toEqual([false, false, true, true])
   })
 })
