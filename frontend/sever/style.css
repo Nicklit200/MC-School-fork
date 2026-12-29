@@ -293,8 +293,9 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .sign input { grid-column: 2; font: inherit; font-size: max(16px, 1.1em); text-align: center; color: #fff; background: #0d161499; border: 0; border-bottom: 2px solid var(--teal); padding: 0.5em; user-select: text; -webkit-user-select: text; min-width: 0; }
 .sign button { justify-self: center; padding: 0 2.6em; }
 
-.legend { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5em 1em; }
-.legend span { display: flex; align-items: center; gap: 0.5em; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.45em 1.1em; min-height: 0; overflow: hidden auto; }
+.legend, .legend * { touch-action: pan-y; }
+.legend span { display: flex; align-items: center; gap: 0.5em; min-width: 6.6em; }
 
 .window .note b, .plan > p b { color: var(--gold); font-weight: 500; }
 .mats span { display: flex; flex-direction: column; line-height: 1.2; }
@@ -409,7 +410,18 @@ h1, h2, p { margin: 0; font-weight: 500; }
   .window .note { min-height: 0; }
   .window h2 { font-size: 1.25em; white-space: nowrap; }
 }
-/* A phone with the bars of the browser: only what he has to know stays. */
+/* A phone with the bars of the browser: things move closer, then only what he has to know stays. */
+@media (max-height: 380px) {
+  .mine .cell { aspect-ratio: 1.18; }
+  .packing { gap: 3px; }
+  .packing header h1 { font-size: 1.4em; white-space: nowrap; }
+  .packing .hands .cell { aspect-ratio: 1.9; }
+  .packing .hands p { min-height: 0; line-height: 1.15; }
+  .packing .worn .cell { aspect-ratio: 1.35; }
+  .packing .note { line-height: 1.2; }
+  .view-map .plan { padding-top: 0; gap: calc(var(--u) * 0.7); }
+  .view-map .aside { display: none; }
+}
 @media (max-height: 350px) {
   .plan { gap: calc(var(--u) * 0.7); }
   .plan .tale { display: none; }
@@ -464,14 +476,14 @@ html.guest, .guest body { position: fixed; inset: 0; overflow: hidden; overscrol
 #run .haze::after { content: ""; position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse, transparent 40%, #a3130c 120%); }
 #run.bite .haze::after { animation: bite 0.9s ease-out; }
 @keyframes bite { from { opacity: 0.95; } to { opacity: 0; } }
-#run .life { position: absolute; left: calc(var(--side) + var(--sl)); top: calc(var(--top) + var(--st)); width: min(24vw, 190px); }
-#run .life b { font-size: 1.35em; font-weight: 500; line-height: 1.15; }
+#run .life { position: absolute; left: calc(var(--side) + var(--sl)); top: calc(var(--top) + var(--st)); width: min(18vw, 150px); }
+#run .life b { display: inline-block; padding: 0 0.4em; background: #2f7a32b0; font-size: 1.35em; font-weight: 500; line-height: 1.15; }
 #run .life .line { height: 5px; margin-top: 0.25em; background: #14201c80; }
 #run .life .line i { background: #6ccf5e; transition: width 0.25s; }
 #run .life[data-k="mid"] .line i { background: #f0a93a; }
 #run .life[data-k="low"] .line i { background: #ee4a35; }
-#run .life[data-k="low"] b { color: #ff8a78; }
-#run .life em { position: absolute; left: 2.6em; top: 0; font-size: 1.35em; font-style: normal; font-weight: 600; color: #ff6a55; opacity: 0; }
+#run .life[data-k="low"] b { background: #a02a1c; color: #fff; }
+#run .life em { position: absolute; left: 3.2em; top: 0; font-size: 1.35em; font-style: normal; font-weight: 600; color: #ff6a55; opacity: 0; }
 #run.bite .life em { animation: loss 1.1s ease-out; }
 @keyframes loss { 0% { opacity: 0; transform: translateY(0.4em); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-0.5em); } }
 #run .way { position: absolute; left: 50%; top: calc(var(--top) + var(--st)); width: min(42vw, 380px); transform: translateX(-50%); text-align: center; }

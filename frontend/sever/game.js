@@ -390,7 +390,7 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
     ammo: () => rounds, knife: trial ? trial.knife : has.knife,
     balm: cure ? { art: panel.art(cure.k), hp: cureOf(s, cure.k), left: () => cures } : null,
     ...(trial ? { retry: true } : { hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), rise: rank(s, "health") >= 10 && !s.risen, quick: buffed(s, "swift") ? 1.25 : 1 }),
-    names: { to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, opens: opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Возьмите оружие в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик " + (i === 1 ? "у тропы." : "у ворот.") },
+    names: { to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, opens: opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Возьмите оружие в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. " + (i === 1 ? "Осмотрите ящик у тропы." : i === 4 ? "Осмотрите ящик у ворот." : "Он лежит в ящике у тропы в Сосновом бору.") },
     onShot() { rounds--; if (trial) return; if (g.m > 0) g.m--; else take({ ...s, zone: 9 }, it.ammo, 1); note(s, "shot"); save(); },
     onHurt(hp, up) { if (trial) return; s.hp = Math.max(1, hp); if (up) s.risen = true; save(); },
     onLost() { if (!trial) { s.hp = Math.max(1, Math.min(began, Math.round(maxHp(s) * 0.2))); save(); } },
@@ -2015,7 +2015,7 @@ function update(dt) {
   const slow = (1 + bonus(s, "live")) * (buffed(s, "full") ? 2 : 1);
   s.food = Math.max(0, s.food - dt / 13 / slow);
   s.water = Math.max(0, s.water - dt / 10 / slow);
-  if (s.buff && !buffed(s)) { say("Прошло: " + BUFFS[s.buff.k].name.toLowerCase()); s.buff = null; changed(); }
+  if (s.buff && !buffed(s)) { say("Действие закончилось: " + BUFFS[s.buff.k].name.toLowerCase()); s.buff = null; changed(); }
   drain += dt;
   if (drain > 4) { drain = 0; if (!s.food || !s.water) { s.hp -= 2; float(s, "−2", "hurt"); if (s.hp <= 0) return die(s.water ? "голод" : "жажда"); } }
   const fire = world.objects.find((o) => o.t === "fire"), warm = fire && dist(fire) < 2.6;
@@ -2031,9 +2031,11 @@ function update(dt) {
   crouch += ((sneaking || (job && !job.o.node?.tool && !job.cook) ? 1 : 0) - crouch) * Math.min(1, dt * 11);
   const toil = job && ["pry", "grind"].includes(job.sound);
   if (toil) hold(job.sound === "pry" ? "crowbar" : "cutter");
-  pose(hero, { phase, move: hero.move, crouch: toil ? 0.12 : job && !job.o.node?.tool && !job.cook ? Math.max(crouch, 0.4) * 1.05 : crouch, act: swing > 0 ? 1 - swing / swingLen : toil && job.sound === "pry" ? 0.3 + Math.sin(clock * 7) * 0.16 : 0, idle: clock, aim: toil && job.sound === "grind" ? 1 + Math.random() * 0.12 : gunAt > 0 && swing <= 0 && !job ? 1 + recoil : 0, chop: !!s.gear.weapon || !!swingAt?.node });
+  pose(hero, { phase, move: hero.move, crouch: job?.rest ? 1 : toil ? 0.12 : job && !job.o.node?.tool && !job.cook ? Math.max(crouch, 0.4) * 1.05 : crouch, act: swing > 0 ? 1 - swing / swingLen : toil && job.sound === "pry" ? 0.3 + Math.sin(clock * 7) * 0.16 : 0, idle: clock, aim: toil && job.sound === "grind" ? 1 + Math.random() * 0.12 : gunAt > 0 && swing <= 0 && !job ? 1 + recoil : 0, chop: !!s.gear.weapon || !!swingAt?.node });
   floorY += (foot(s) - floorY) * Math.min(1, dt * 14);
   hero.g.position.set(s.x, floorY, s.z);
+  // He rests on the sofa, not in front of it.
+  if (job?.rest) { hero.g.position.set(job.o.x - 0.36, floorY - 0.02, job.o.z + 0.1); hero.g.rotation.y = job.o.g.rotation.y; }
   hero.g.rotation.y = facing;
   for (const f of [...foes]) { moveFoe(f, dt); if (paused) return; }
   if (mate) moveMate(dt);

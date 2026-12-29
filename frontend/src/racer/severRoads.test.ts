@@ -35,11 +35,13 @@ describe('Sever road to the farm', () => {
   })
 
   it('teaches on the first trip only, afterwards a finger that never moves is no way through', () => {
-    const hold = (s: object, back: boolean, dir: number, seed: number) => { const run = startRun(s, farm, back, seed); while (run.state === 'run') stepRun(run, { dir }); return run.state }
+    // In the clothes he wakes up in, on every road.
+    const hold = (s: object, back: boolean, dir: number, seed: number, road = farm) => { const run = startRun(s, road, back, seed, { armor: 17 }); while (run.state === 'run') stepRun(run, { dir }); return run.state }
     const s: any = {}
     expect(startRun(s, farm, false, 1).foes.find((f: any) => f.group === 'fence').aim).toBe(0)
     play(s, false, 1)
     for (let seed = 1; seed <= 40; seed++) for (const back of [false, true]) for (const dir of [-1, 1]) expect(hold(s, back, dir, seed)).toBe('lost')
+    for (const road of (Object.values(ROADS) as any[]).filter((r) => r.by === 'foot')) for (let seed = 1; seed <= 12; seed++) for (const back of [false, true]) for (const dir of [-1, 1]) expect(hold({ roads: { [road.id]: { been: true } } }, back, dir, seed, road), road.id + back + dir).toBe('lost')
   })
 
   it('lets a hasty player through who only taps once per zombie', () => {

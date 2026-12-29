@@ -12,7 +12,7 @@ export const RUN = {
   salve: 1.2,
 };
 // What a bite takes, before the armour. The hero has the same health here as everywhere else.
-export const BITE = { sprinter: 32, patient: 34, walker: 36, citizen: 36, farmer: 36, medic: 42, cop: 42, soldier: 48, heavy: 52 };
+export const BITE = { sprinter: 38, patient: 40, walker: 44, citizen: 44, farmer: 44, medic: 50, cop: 50, soldier: 56, heavy: 58 };
 // `at` counts from the near end. from: middle walks to the middle of the road, right and left cut the
 // hero off from that side, hunt comes for him from either side. A road back is the same road.
 // after: the road that has to be free before this one opens. In the beginning only the forest can be reached.
@@ -42,7 +42,7 @@ export const ROADS = {
       { id: "rocks", name: "Валуны", at: 38, n: 3, from: "left", look: ["walker", "citizen", "walker"] },
       { id: "poles", name: "Столбы", at: 72, n: 3, from: "right", look: ["citizen", "walker", "farmer"] },
       { id: "digger", name: "Экскаватор", at: 107, n: 3, from: "hunt", look: ["heavy", "walker", "citizen"] },
-      { id: "belt", name: "Конвейер", at: 142, n: 3, from: "left", look: ["walker", "heavy", "walker"] },
+      { id: "belt", name: "Конвейер", at: 142, n: 3, from: "hunt", look: ["walker", "heavy", "walker"] },
     ],
   },
   depot: {

@@ -54,12 +54,12 @@ export const ITEMS = {
   corn: { name: "Кукуруза", max: 20, note: "Растёт на поле у фермы.", food: 11, water: 2, sound: "eat" },
   gourd: { name: "Тыква", max: 5, note: "Тяжёлая, но сытная.", food: 26, water: 10, sound: "eat" },
   // From the stove in the house. buff: what it does, long: for how many seconds.
-  skewer: { name: "Мясо с ягодами", max: 5, note: "Горячее мясо в ягодном соусе. С него легко бежать.", food: 40, hp: 15, sound: "eat", buff: "swift", long: 480 },
+  skewer: { name: "Мясо с ягодами", max: 5, note: "Горячее мясо в ягодном соусе. После него легко бежать.", food: 48, hp: 15, sound: "eat", buff: "swift", long: 480 },
   broth: { name: "Наваристый бульон", max: 5, note: "Согревает и поднимает на ноги.", food: 34, water: 25, hp: 40, sound: "eat", buff: "tough", long: 480 },
   ragout: { name: "Рагу охотника", max: 5, note: "Мясо с тыквой. После него рука тяжелее.", food: 60, hp: 20, sound: "eat", buff: "fierce", long: 600 },
-  porridge: { name: "Каша с мёдом", max: 5, note: "Кукуруза и мёд. С ней легче терпеть удары.", food: 50, hp: 25, sound: "eat", buff: "hard", long: 600 },
-  pie: { name: "Яблочный пирог", max: 5, note: "Пахнет домом. Всё в руки само идёт.", food: 55, hp: 15, sound: "eat", buff: "keen", long: 720 },
-  soup: { name: "Тыквенный суп", max: 5, note: "Густой, держит сытость до вечера.", food: 50, water: 40, hp: 15, sound: "eat", buff: "full", long: 900 },
+  porridge: { name: "Каша с мёдом", max: 5, note: "Кукуруза и мёд. С ней легче терпеть удары.", food: 66, hp: 25, sound: "eat", buff: "hard", long: 600 },
+  pie: { name: "Яблочный пирог", max: 5, note: "Пахнет домом. Всё в руки само идёт.", food: 80, hp: 15, sound: "eat", buff: "keen", long: 720 },
+  soup: { name: "Тыквенный суп", max: 5, note: "Густой, держит сытость до вечера.", food: 78, water: 40, hp: 15, sound: "eat", buff: "full", long: 900 },
   soda: { name: "Лимонад", max: 10, note: "Выдохся, но пить можно.", water: 32, sound: "drink" },
   water: { name: "Бутылка воды", max: 10, note: "Чистая вода. Дома пить можно из колодца.", water: 40, sound: "drink" },
   bandage: { name: "Бинт", max: 10, note: "Восстанавливает 25 здоровья.", hp: 25, quick: true, sound: "bandage" },
@@ -104,7 +104,7 @@ export const BUFFS = {
   tough: { name: "Крепкое тело", icon: "heart", note: "на 30 больше здоровья" },
   fierce: { name: "Тяжёлая рука", icon: "sword", note: "удары на четверть сильнее" },
   hard: { name: "Толстая кожа", icon: "shield", note: "раны на пятую часть меньше, и в забеге тоже" },
-  keen: { name: "Зоркий глаз", icon: "search", note: "чаще попадается лишнее бревно, ягода или кусок руды" },
+  keen: { name: "Зоркий глаз", icon: "search", note: "чаще попадается ещё одно бревно, ягода или кусок руды" },
   full: { name: "Сытость", icon: "food", note: "голод и жажда вдвое медленнее" },
 };
 // Clothes and armour: what the wardrobe in the house takes.
@@ -295,8 +295,8 @@ export const ZONES = [
   { name: "Ржавый карьер", to: "До карьера", here: "Вы в карьере", risk: "Средне", info: "Железо, медь, уголь, свинец, сера и громилы", at: [70, 26], marks: ["ore", "copper", "coal", "lead", "sulfur", "rock", "zombie", "wolf", "crate", "tree"] },
   { name: "Грузовое депо", to: "До депо", here: "Вы в депо", risk: "Опасно", info: "Платы для рации и Смотритель", at: [15, 12], marks: ["crate", "zombie", "friend", "tree"] },
   { name: "Тихая ферма", to: "До фермы", here: "Вы на ферме", risk: "Средне", info: "Дубы, кукуруза, яблоки, мёд, детали и погреб с припасами", at: [29, 71], marks: ["oak", "zombie", "wolf", "locked", "stairs", "tree", "rock"] },
-  { name: "Пустой городок", to: "До городка", here: "Вы в городке", risk: "Смертельно", info: "Толпы сильных зомби. Без брони не выжить, а лом и пила открывают лучшие места", at: [85, 84], marks: ["maple", "zombie", "locked", "stairs", "crate"] },
-  { name: "Старая больница", to: "До больницы", here: "Вы у больницы", risk: "Смертельно", info: "Лекарства, броня военных и тот, с кого всё началось", at: [69, 73], marks: ["maple", "zombie", "locked", "stairs", "crate", "tree", "rock"] },
+  { name: "Пустой городок", to: "До городка", here: "Вы в городке", risk: "Смертельно", info: "Толпы сильных зомби. Без брони не выжить, а лом и пила открывают лучшие места", at: [85, 85], marks: ["maple", "zombie", "locked", "stairs", "crate"] },
+  { name: "Старая больница", to: "До больницы", here: "Вы у больницы", risk: "Смертельно", info: "Лекарства, броня военных и тот, с кого всё началось", at: [67, 69], marks: ["maple", "zombie", "locked", "stairs", "crate", "tree", "rock"] },
 ];
 
 export const LOOT = {

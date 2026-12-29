@@ -17,7 +17,7 @@ describe('Sever house', () => {
       expect(madeAt(k), k).toBe('stove')
       expect(ITEMS[k].long, k).toBeGreaterThanOrEqual(480)
       // More filling than what goes into it is worth raw, or nobody would cook.
-      expect(ITEMS[k].food, k).toBeGreaterThan(30)
+      expect(ITEMS[k].food, k).toBeGreaterThan(Object.entries(RECIPES[k].cost).reduce((sum, [i, n]) => sum + (ITEMS[i].food || 0) * (n as number), 0))
       for (const i of Object.keys(RECIPES[k].cost)) expect(FROM[i] || ITEMS[i].note, i + ' for ' + k).toBeTruthy()
     }
     // The first one needs nothing from far away, and the stove is there from the beginning.

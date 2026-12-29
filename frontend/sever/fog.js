@@ -155,7 +155,11 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   // Everything else is lost in the fog when it is far away, but would still be drawn as a flat shape before the sky.
   root.updateMatrixWorld(true);
   const sights = [];
-  root.traverse((o) => { if (o.isMesh) { const edge = new T.Box3().setFromObject(o).max.z; sights.push({ o, edge, goal: goals.has(o) && edge < 1 - length }); } });
+  root.traverse((o) => { if (o.isMesh) { const edge = new T.Box3().setFromObject(o).max.z; sights.push({ o, edge, goal: (goals.has(o) || o.material.blending === T.AdditiveBlending) && edge < 1 - length }); } });
+  // Trunk and crown of a tree are two meshes: what stands on one piece of ground comes into sight together.
+  const nearest = new Map();
+  for (const { o, edge } of sights) { const k = o.userData.square; if (k) nearest.set(k, Math.max(nearest.get(k) ?? -1e9, edge)); }
+  for (const v of sights) v.edge = nearest.get(v.o.userData.square) ?? v.edge;
 
   // Sky, distant trees and the light at the end move with the hero.
   const far = new T.Group(), sunAt = new T.Vector3(-0.2, 0.17, -1).normalize();

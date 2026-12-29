@@ -205,7 +205,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
     if (gun) { set($(".fire b"), "textContent", String(n)); fire.classList.toggle("empty", !n); fire.classList.toggle("on", !!n && !run.held && !!target()); }
     const cure = $(".balm"), rest = balm?.left() || 0;
     cure.hidden = !rest || over;
-    if (rest) { set($(".balm b"), "textContent", rest > 1 ? String(rest) : ""); cure.classList.toggle("on", run.hp < run.max && !run.held); }
+    if (rest) { set($(".balm b"), "textContent", rest > 1 ? String(rest) : ""); cure.classList.toggle("on", run.max - run.hp >= Math.min(balm.hp, run.max / 2) && !run.held); }
     $(".blade").hidden = !run.knife || !!run.held;
     const tip = run.t < noteUntil ? note : run.t < tipUntil && !run.held ? (gun && n && !dry ? (mouse ? "A и D: уклониться, пробел: выстрел" : "Один палец уклоняется, второй стреляет в ближайшего") : mouse ? "A и D или стрелки, чтобы уклониться" : "Держите палец слева или справа, чтобы уклониться") : "";
     set($(".tip"), "textContent", tip);
