@@ -115,19 +115,19 @@ const FALL = 0.2, SPRING = 0.14, HEIGHT = 0.45;
 const height = (t) => (t < 0 ? -9 : t < FALL ? HEIGHT * (1 - (t / FALL) ** 2) : t < FALL + SPRING ? 0.24 * ((t - FALL) / SPRING) * (1 - (t - FALL) / SPRING) : 0);
 // They fall onto their boards one after the other, and each springs up once. Until then they wait under the ground. g: the
 // shelf as it looks in the end, first: the first of them. Returns what has to be called in every frame, true when all lie
-// still. The corners are moved themselves, so it costs no other model.
+// still. Their corners are moved where they are, so it takes no other model.
 export function tumble(g, first) {
-  const parts = g.children.map((m) => ({ at: m.geometry.attributes.position, ends: m.geometry.userData.ends })), n = parts[0].ends.length - 1 - first, now = Array(n).fill(0), gap = Math.min(0.07, 0.6 / n);
+  const parts = g.children.map(({ geometry }) => { geometry.computeBoundingSphere(); const { position } = geometry.attributes; return { position, own: position.array.slice(), ends: geometry.userData.ends }; }), n = parts[0].ends.length - 1 - first, now = [], gap = Math.min(0.07, 0.6 / n);
   let t = 0;
-  for (const m of g.children) m.geometry.computeBoundingSphere();
   const move = (dt) => {
     t += dt;
     for (let i = 0; i < n; i++) {
-      const y = height(t - i * gap), by = y - now[i];
+      const y = height(t - i * gap);
+      if (y === now[i]) continue;
       now[i] = y;
-      if (by) for (const { at, ends } of parts) for (let c = ends[first + i]; c < ends[first + i + 1]; c++) at.array[c * 3 + 1] += by;
+      for (const { position, own, ends } of parts) for (let c = ends[first + i] * 3 + 1; c < ends[first + i + 1] * 3; c += 3) position.array[c] = own[c] + y;
     }
-    for (const { at } of parts) at.needsUpdate = true;
+    for (const { position } of parts) position.needsUpdate = true;
     return t > (n - 1) * gap + FALL + SPRING;
   };
   move(0);
