@@ -755,6 +755,7 @@ function aimAt(range) {
 function snapped(k) {
   const part = salvage(s, k), i = spareGun(s);
   firing = false;
+  keys.delete("KeyQ");
   gunAt = 0;
   play("snap");
   burst(s.x + Math.sin(facing) * 0.7, 1.25, s.z + Math.cos(facing) * 0.7, [0x3c464c, 0x75838a, 0x7d5a3c], 12, 1.1, 0.08);
@@ -1250,8 +1251,9 @@ function craft(k) {
   if (missing(s, r.cost).length || !staffed(s, r)) return play("full");
   const undo = JSON.stringify([s.bag, s.chest, s.built, s.closet]);
   for (const [i, n] of Object.entries(r.cost)) take(s, i, n);
-  // The first knife goes to his belt, there it is ready for the road.
+  // The first knife goes to his belt and the first gun into his hand, there they are ready for the road.
   if (ITEMS[k].slot === "knife" && !s.gear.knife) s.gear.knife = make(k);
+  else if (isGun(k) && !s.gear.gun) s.gear.gun = { ...make(k), w: shotsOf(s, k) };
   else if (give(s, k, r.n || 1, isGun(k) ? shotsOf(s, k) : undefined)) {
     // Not enough room: put every material back.
     const [bag, chest, built, closet] = JSON.parse(undo);
@@ -1813,6 +1815,8 @@ function target() {
     [g, z] = w.src.split(":");
   }
   if (g === "deer") z = 1;
+  // With nothing to shoot, but with everything for a home made gun: that first.
+  if (g === "road" && !s.gear.gun && spareGun(s) < 0 && !missing(s, RECIPES.zipgun.cost).length) return { button: "craft", k: "zipgun" };
   if (g === "road") return { clear: ROADS[z] };
   if (g === "zone") return { zone: +z };
   if (task.key === "wave" && !s.wave) g = "radio";
