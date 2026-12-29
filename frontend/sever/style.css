@@ -370,3 +370,19 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #boot button { padding: 0.7em 1.2em; border: 1px solid #ffffff30; }
 @media (hover: hover) and (pointer: fine) { #stick { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .glow, #auto.on { animation: none; box-shadow: 0 0 0 3px var(--teal); } }
+
+/* Two task lists: a tap picks the one the marker follows. */
+#quest.two { pointer-events: auto; cursor: pointer; }
+#quest div { display: flex; flex-direction: column; gap: 0.22em; }
+#quest div:empty { display: none; }
+#quest .off { opacity: 0.55; font-size: 0.88em; }
+#quest .off i { background: #9aa39c; }
+.card.up { border-color: #ffd76a80; }
+.card u b { font-size: 0.8em; font-weight: 600; margin-left: 2px; }
+.needs { list-style: none; margin: 0 0 0.6em; padding: 0; display: grid; gap: 0.3em; }
+.needs li { display: flex; gap: 0.5em; align-items: center; color: #ffb27a; }
+.needs li.ok { color: #7fe08a; }
+.needs svg { width: 1.1em; height: 1.1em; flex: none; }
+.recipes header span { white-space: nowrap; margin-left: auto; color: var(--dim); }
+.recipes header h2 { white-space: nowrap; }
+@media (max-width: 1000px) { .recipes header h2 { font-size: 1.3em; } }

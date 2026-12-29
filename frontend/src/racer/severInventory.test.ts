@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
-import { BRANCHES, BUILDS, FIXES, FROM, GRADES, ITEMS, NODES, madeAt, RECIPES, SKILLS, STEPS } from '../../sever/data.js'
+import { LEVELS, BRANCHES, BUILDS, FIXES, FROM, GRADES, ITEMS, NODES, madeAt, RECIPES, SKILLS, STEPS } from '../../sever/data.js'
 
 describe('Sever inventory', () => {
   it('keeps the pack closed until a backpack is worn', () => {
@@ -117,6 +117,38 @@ describe('Sever inventory', () => {
     s.bag[1] = { k: 'birchlog', n: 2 }
     expect(inv.load(s, b, s.bag, 1)).toBe(true)
     expect([inv.sumOf(s.bag, 'log'), b.in[0].k]).toEqual([20, 'birchlog'])
+  })
+
+  it('opens station levels with a specialist and then a blueprint', () => {
+    const s = inv.fresh(), b: any = { t: 'gunbench' }
+    expect(inv.errand(s)).toBeNull()
+    s.built.push(b)
+    expect([inv.levelOf(s, 'gunbench'), inv.errand(s)?.id]).toEqual([1, 'find'])
+    expect([inv.staffed(s, RECIPES.pistol), inv.staffed(s, RECIPES.smg)]).toEqual([true, false])
+    s.chest = Object.keys({ ...LEVELS.gunbench[0].cost, ...LEVELS.gunbench[1].cost }).map((k) => ({ k, n: 20 }))
+    // Materials alone are not enough.
+    expect(inv.raise(s, b)).toBe(false)
+    s.follow = { k: 'gunsmith', hp: 100 } as any
+    expect(inv.errand(s)?.id).toBe('lead')
+    inv.afterDeath(s)
+    expect(inv.errand(s)?.id).toBe('find')
+    s.folk = { gunsmith: { x: 0, z: 0, t: 0 } } as any
+    expect(inv.raise(s, b)).toBe(true)
+    expect([inv.levelOf(s, 'gunbench'), inv.count(s, 'plastic'), inv.staffed(s, RECIPES.smg), inv.staffed(s, RECIPES.minigun)]).toEqual([2, 16, true, false])
+    s.count['craft:smg'] = 1
+    s.prints.push(1 as never, 3 as never)
+    expect(inv.errand(s)).toMatchObject({ id: 'prints', p: 2, goal: 'print:2' })
+    expect(inv.raise(s, b)).toBe(false)
+    s.prints.push(2 as never)
+    expect([inv.raise(s, b), inv.raise(s, b), inv.levelOf(s, 'gunbench')]).toEqual([true, false, 3])
+    s.count['craft:minigun'] = 1
+    expect(inv.errand(s)).toBeNull()
+  })
+
+  it('lets saves from before the survivors join', () => {
+    const { folk, follow, prints, track, ...old } = inv.fresh()
+    const s = inv.restore(JSON.stringify({ ...old, built: [{ t: 'gunbench', x: 1, z: 1, rot: 0 }] }), null)
+    expect([s.folk, s.follow, s.prints, inv.levelOf(s, 'gunbench')]).toEqual([{}, null, [], 1])
   })
 
   it('keeps what an older furnace was melting', () => {

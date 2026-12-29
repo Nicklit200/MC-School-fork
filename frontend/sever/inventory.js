@@ -1,5 +1,5 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
-import { ITEMS, STEPS, RECIPES, BUILDS, MACHINES, FORT, GRADES, SKILLS, BRANCHES, GATE, RANKS, TOP, FIXES } from "./data.js";
+import { ITEMS, STEPS, RECIPES, BUILDS, MACHINES, FORT, GRADES, SKILLS, BRANCHES, LEVELS, PRINTS, GATE, RANKS, TOP, FIXES } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const STORE = 15;
@@ -32,6 +32,7 @@ export function fresh() {
     truck: [make("bat"), make("bandage", 3), make("water", 2), ...Array(STORE - 3).fill(null)],
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("can", 2), make("water", 2), make("tape", 2), make("bolts", 3), ...Array(STORE - 7).fill(null)],
     built: [], taken: {}, dead: [], trips: 0, wave: 0, raid: null, hordes: 0, won: false,
+    folk: {}, follow: null, prints: [], track: "main",
     count: {}, base: {}, step: 0, sound: { music: 0.7, sfx: 0.9 },
   };
 }
@@ -195,10 +196,35 @@ export function afterDeath(s) {
   s.water = Math.max(s.water, 45);
   s.wave = 0;
   s.raid = null;
+  s.follow = null;
 }
 
 // Machines: raw things lie in "in", finished ones stay in "out" until the hero takes them.
 export const built = (s, t) => s.built.find((b) => b.t === t) || null;
+// Stations keep their level in "grade", like walls do.
+export const levelOf = (s, t) => (built(s, t)?.grade || 0) + 1;
+export const nextLevel = (b) => LEVELS[b?.t]?.[b.grade || 0] || null;
+export const canRaise = (s, b) => { const n = nextLevel(b); return !!n && !!s.folk[n.who] && s.prints.length >= (n.prints || 0) && !missing(s, n.cost).length; };
+export function raise(s, b) {
+  if (!canRaise(s, b)) return false;
+  for (const [k, n] of Object.entries(nextLevel(b).cost)) take(s, k, n);
+  b.grade = (b.grade || 0) + 1;
+  return true;
+}
+// Is the station for this recipe there and good enough?
+export const staffed = (s, r) => !r.at || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1));
+// The rescue line runs beside the campaign and is read from the state, so any save can join.
+export function errand(s) {
+  const home = s.folk.gunsmith, b = built(s, "gunbench"), made = (k) => s.count["craft:" + k];
+  if (s.follow) return { id: "lead", text: "Довести Семёна домой", goal: "zone:0" };
+  if (!home) return b ? { id: "find", text: "Освободить оружейника в депо", goal: "cell:3" } : null;
+  if (!b) return { id: "bench", text: "Построить оружейный верстак", goal: "build:gunbench" };
+  if (levelOf(s, "gunbench") < 2) return { id: "up2", text: "Улучшить оружейный верстак", goal: "up:gunbench" };
+  if (!made("crossbow") && !made("smg")) return { id: "arm", text: "Собрать арбалет или автомат", goal: "craft:crossbow" };
+  if (s.prints.length < PRINTS) return { id: "prints", text: "Найти части схемы минигана", p: s.prints.length, n: PRINTS, goal: "print:" + [1, 2, 3].find((z) => !s.prints.includes(z)) };
+  if (levelOf(s, "gunbench") < 3) return { id: "up3", text: "Улучшить верстак до 3 уровня", goal: "up:gunbench" };
+  return made("minigun") ? null : { id: "mini", text: "Собрать миниган", goal: "craft:minigun" };
+}
 export const isMachine = (b) => !!b && MACHINES.includes(b.t);
 export const OUT = 3;
 export const machine = () => ({ k: null, in: [], out: Array(OUT).fill(null) });

@@ -214,6 +214,8 @@ const SOUNDS = {
   craft(t) { for (let i = 0; i < 3; i++) { hiss(t + i * 0.16, 0.05, 2100, 0.28); tone(420 + i * 45, t + i * 0.16, 0.09, 0.17, "triangle", sfx, 0.002, 0.7); } bell(t + 0.5, [659, 988], 0.09, 0.06); },
   build(t) { for (let i = 0; i < 4; i++) { tone(170, t + i * 0.13, 0.1, 0.35, "triangle", sfx, 0.002, 0.6); hiss(t + i * 0.13, 0.04, 1700, 0.3); } },
   shot(t) { hiss(t, 0.07, 1900, 1.1, { wet: 0.5, q: 0.4 }); hiss(t, 0.3, 420, 0.8, { type: "lowpass", wet: 0.6 }); tone(170, t, 0.14, 0.7, "sine", sfx, 0.001, 0.3); },
+  burst(t) { hiss(t, 0.05, 2100, 0.7, { wet: 0.25, q: 0.5 }); tone(190, t, 0.07, 0.45, "sine", sfx, 0.001, 0.35); },
+  bow(t) { tone(210, t, 0.16, 0.35, "triangle", sfx, 0.001, 0.5); hiss(t, 0.16, 2600, 0.22, { bend: 0.4 }); tone(95, t, 0.06, 0.3, "sine", sfx, 0.001, 0.6); },
   blast(t) { hiss(t, 0.12, 1100, 1.3, { wet: 0.6, q: 0.4 }); hiss(t, 0.5, 260, 1.2, { type: "lowpass", wet: 0.7 }); tone(110, t, 0.26, 0.9, "sine", sfx, 0.001, 0.3); },
   reload(t) { for (const [d, f] of [[0, 2200], [0.3, 1500], [0.62, 2700]]) { hiss(t + d, 0.05, f, 0.4); tone(f / 6, t + d, 0.05, 0.12, "square", sfx, 0.001, 0.7); } },
   empty(t) { tone(1300, t, 0.03, 0.14, "square", sfx, 0.001, 0.6); hiss(t, 0.02, 3600, 0.2); },
