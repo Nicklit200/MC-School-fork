@@ -168,7 +168,7 @@ export function stock(W, kind, name, x, z, turn, o, R, [w, d], lift, line) {
   const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn)), l = W.l, id = [l, Math.round(x * 5), Math.round(z * 5)].join(":"), spots = kind.spots?.(o) || kind.cells(o);
   const f = {
     t: "find", find: true, kind, id, o, x, z, y: W.batch.base + lift, l, turn, R, line, name: o.title || (o.kind === "pickup" ? "Кузов пикапа" : kind.name), pool: typeof o.loot === "string" ? o.loot : (name === "rack" || name === "shelf" || name === "wallshelf") && POOL_OF[o.goods] || kind.pool,
-    hw: (w * c + d * s) / 2, hd: (w * s + d * c) / 2, r: 0, spots, list: null, at: new Map(), seen: !!kind.open || o.kind === "pickup", lock: o.lock ?? kind.lock ?? null, sure: o.sure || {}, empty: false,
+    hw: (w * c + d * s) / 2, hd: (w * s + d * c) / 2, r: 0, spots, list: null, at: new Map(), seen: !!kind.open || o.kind === "pickup", lock: o.lock ?? kind.lock ?? null, sure: o.sure || {}, once: o.once || null, empty: false,
   };
   // The side that looks at the camera fills first.
   const seen = ([, , , , , , t = 0]) => { const a = turn + t; return Math.cos(a) > 0.5 || Math.sin(a) > 0.5; };
@@ -195,7 +195,7 @@ export function fill(W, f) {
   const old = W.state.places[W.zone]?.loot?.[f.id], list = Array(f.spots.length).fill(null);
   if (old) (old.s || []).forEach(([k, n, c, w, m], i) => { if (!ITEMS[k] || i >= list.length) return; list[i] = { k, n, ...(w ? { w } : {}), ...(m ? { m } : {}) }; f.at.set(list[i], c); });
   else {
-    const seed = hash(W.zone + f.id + Math.floor(W.state.time / AGAIN[tierOf(f)])), got = roll(f.pool, tierOf(f), seed, list.length, f.sure);
+    const seed = hash(W.zone + f.id + Math.floor(W.state.time / AGAIN[tierOf(f)])), got = roll(f.pool, tierOf(f), seed, list.length, f.once && W.state.count["once:" + f.once] ? {} : f.sure);
     // Few things lie scattered, but on the side that can be seen.
     const front = f.order.slice(0, Math.max(got.length, Math.min(f.order.length, Math.ceil(f.order.length / (f.spots.some((c) => c[6]) ? 2 : 1)))));
     got.forEach((v, i) => { list[i] = v; f.at.set(v, front.splice((seed >>> (i % 13)) % front.length, 1)[0]); });
@@ -240,6 +240,8 @@ export function remember(W, f, mine) {
   const place = (W.state.places[W.zone] ??= {}), old = (place.loot ??= {})[f.id], left = (f.list || []).filter(Boolean);
   place.loot[f.id] = { t: old?.t ?? W.state.time, g: tierOf(f), ...(left.length ? { s: left.map((o) => [o.k, o.n, f.at.get(o) ?? 0, ...(o.w || o.m ? [o.w || 0] : []), ...(o.m ? [o.m] : [])]) } : {}), ...(f.kind.lock || f.o.lock ? { u: 1 } : {}), ...((mine ?? old?.k) && left.length ? { k: 1 } : {}) };
   f.empty = !left.length;
+  // A gift is given once. It counts as given when its first thing is no longer there.
+  if (f.once && !left.some((o) => o.k === Object.keys(f.sure)[0])) W.state.count["once:" + f.once] = 1;
 }
 // Forgets what is so long ago that the place has filled up again. Locks hang there again as well.
 export function forget(place, now) {

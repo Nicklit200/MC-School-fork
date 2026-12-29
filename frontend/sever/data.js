@@ -73,6 +73,8 @@ export const ITEMS = {
   minigun: { name: "Миниган", slot: "gun", dmg: 19, rate: 0.07, range: 11, mag: 120, load: 3.6, ammo: "rounds", auto: true, spin: 0.8, slow: 0.4, pierce: 2, sound: "burst", wear: 3000, note: "Раскручивается почти секунду и замедляет вас, зато косит толпу." },
   axe: { name: "Топор", slot: "weapon", dmg: 16, rate: 0.7, reach: 1.7, wear: 45, note: "Рубит сосны. При добыче герой сам берёт его из рюкзака." },
   pick: { name: "Кирка", slot: "weapon", dmg: 15, rate: 0.75, reach: 1.7, wear: 45, note: "Разбивает валуны и железные жилы. При добыче герой сам берёт её из рюкзака." },
+  // One at a time. It is no weapon: it saves the hero once from a zombie that holds him on the road.
+  knife: { name: "Нож", max: 1, one: true, note: "Спасает один раз, если зомби схватит вас на дороге через туман. После удара ломается, драться им нельзя." },
   spear: { name: "Копьё", slot: "weapon", dmg: 24, rate: 0.72, reach: 2.5, wear: 50, note: "Достаёт раньше, чем враг успеет ударить." },
   machete: { name: "Мачете", slot: "weapon", dmg: 34, rate: 0.52, reach: 1.8, wear: 80, note: "Лучшее оружие ближнего боя в этих краях." },
   cap: { name: "Шапка", slot: "head", def: 4, note: "Тёплая вязаная шапка." },
@@ -119,6 +121,7 @@ export const RECIPES = {
   rope: { cost: { fiber: 3 } },
   cloth: { cost: { fiber: 4 } },
   bandage: { cost: { cloth: 1, berry: 1 } },
+  knife: { cost: { stone: 2, log: 1, cloth: 1 } },
   spear: { cost: { log: 4, stone: 2, rope: 1 } },
   pack: { cost: { hide: 2, rope: 3, cloth: 2 } },
   cap: { cost: { cloth: 3, rope: 1 } },

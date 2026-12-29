@@ -1,10 +1,13 @@
 import * as T from "three";
 import { ITEMS, RECIPES, BUILDS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FORT, FOLK, PRINTS, HEAVY, SAFES } from "./data.js";
-import { restore, fresh, give, count, take, missing, defence, level, maxHp, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, reload, rank, bonus, points, spared, errand, errands, staffed, nextLevel } from "./inventory.js";
+import { restore, fresh, hasOne, equip, give, count, take, missing, defence, level, maxHp, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isMachine, machine, running, choose, holder, heat, isFort, fortHp, upgrade, repair, reload, rank, bonus, points, spared, errand, errands, staffed, nextLevel } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor, SETTLE } from "./world.js";
 import { createPanel } from "./panel.js";
 import { glyph, MARKS } from "./icons.js";
+import { ROADS, RUN, isClear, roadTo } from "./roads.js";
+import { createRunner } from "./runner.js";
+import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 
 const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1";
@@ -17,7 +20,7 @@ let shelf = null;
 function save() {
   if (wiped) return;
   if (shelf) world.place.remember(shelf.f, shelf.mine());
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { storage = false; }
+  try { localStorage.setItem(KEY, JSON.stringify(s)); storage = true; } catch { storage = false; }
 }
 setVolume(s.sound);
 
@@ -317,19 +320,81 @@ const sharp = () => Math.max(innerWidth, innerHeight) * devicePixelRatio > 1500;
 let away = false, renewed = false;
 // The files of a place may be gone after a release, and some phones never ask again for a file that
 // failed once. If the site answers, a new page helps.
-async function renew(i) {
+async function renew(i, trial = null) {
   if (renewed) return false;
   try {
     if (!(await fetch(location.href, { cache: "no-store" })).ok) return false;
     save();
-    sessionStorage.setItem("sever.go", i);
+    sessionStorage.setItem("sever.go", JSON.stringify([i, trial]));
   } catch { return false; }
   location.reload();
   return true;
 }
+// A run on foot that is going on, instead of the usual picture.
+let runner = null;
+// What the hero has with him for the road: his gun, the rounds in it and in the backpack, a knife.
+// `spare`: a gun that he has not put on. For trying the road he can borrow rounds, they are only for this run.
+let loan = 0;
+export const pocket = () => {
+  const g = s.gear.gun, on = { ...s, zone: 9 }, own = g ? (g.m || 0) + count(on, ITEMS[g.k].ammo) : 0;
+  return { gun: g?.k || null, own, rounds: g ? own + Math.max(0, Math.min(loan, RUN.refill - own)) : 0, knife: count(on, "knife") > 0, spare: s.bag.some((o) => o && ITEMS[o.k].slot === "gun") };
+};
+// trial: only a try with things that are lent, nothing of it is kept.
+async function runRoad(i, road, trial = null) {
+  const veil = $("fade");
+  away = paused = true;
+  veil.firstElementChild.textContent = "Сквозь туман";
+  veil.className = "on";
+  play("open");
+  try { await Promise.all([Promise.race([loadArt(sharp()), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 60000))]), new Promise((go) => setTimeout(go, 420))]); } catch {
+    if (await renew(i, trial)) return;
+    veil.className = "";
+    away = paused = false;
+    return fail("Нет связи. Попробуйте ещё раз");
+  }
+  const back = !trial && s.zone === road.to, g = s.gear.gun, it = ITEMS[trial ? trial.gun : g?.k], has = pocket(), lent = trial && { ...trial }, bag = { ...s, zone: 9 };
+  if (!trial) loan = has.rounds - has.own;
+  // Both pictures at once are too much for a phone: the place he leaves is put away.
+  world.clear();
+  $("tip").textContent = "";
+  document.body.classList.add("running");
+  runner = createRunner({
+    R, s: trial ? {} : s, road, back, mild: ratio < 1.3, steady: !!s.steady, 
+    // The arrival is written down together with the finish: the page may be gone before he taps on.
+    keep: () => { if (!trial) { s.due = i; save(); } return !!trial || storage; },
+    gun: trial ? trial.gun : g?.k || null, sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet,
+    ammo: () => (trial ? lent.rounds : g ? loan + (g.m || 0) + count(bag, it.ammo) : 0), knife: trial ? trial.knife : has.knife,
+    names: { to: back ? "До дома" : "До фермы", here: trial ? "Проба окончена" : back ? "Туман позади" : "Вы на ферме", link: "Ферма связана с домом.", advice: trial || back || has.gun ? "" : has.spare ? "Наденьте оружие: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить." : "Пистолет поможет расчистить обратный путь. Осмотрите ящик у ворот." },
+    onShot() { if (trial) return void lent.rounds--; if (loan > 0) loan--; else if (g.m > 0) g.m--; else take(bag, it.ammo, 1); note(s, "shot"); save(); },
+    onStab() { if (!trial) { take(bag, "knife", 1); save(); } },
+    onEnd(done, how) {
+      runner = null;
+      // Once more: dark at once, the place behind is put away.
+      if (how === "again") { veil.style.transition = "none"; veil.className = "on"; void veil.offsetWidth; veil.style.transition = ""; }
+      document.body.classList.remove("running");
+      last = performance.now();
+      if (how === "again") return void runRoad(i, road, trial);
+      if (done && !trial) { save(); return arrive(i); }
+      // Back to where he started from. A trial leaves everything as it was.
+      load(!trial);
+      if (!trial) [s.x, s.z] = s.zone ? world.start : [4.6, 4.4];
+      unstick(s);
+      beside();
+      camAt.set(s.x, 0, s.z);
+      atEdge = false;
+      paused = away = false;
+      changed(true);
+    },
+  });
+  away = false;
+  last = performance.now();
+  veil.className = "";
+}
 function travel(i) {
   if (s.wave) return say("Сначала отбейте атаку");
   if (away) return;
+  const road = roadTo(s.zone, i);
+  if (road && !isClear(s, road)) return void runRoad(i, road);
   const veil = $("fade"), text = (t) => (veil.firstElementChild.textContent = t);
   away = paused = true;
   text("В пути: " + ZONES[i].name);
@@ -346,28 +411,32 @@ function travel(i) {
       return fail("Нет связи. Попробуйте ещё раз");
     }
     clearTimeout(patience);
-    away = false;
-    s.zone = i;
-    s.l = 0;
-    s.open = {};
-    s.trips++;
-    s.dead = [];
-    for (const k of Object.keys(s.taken)) if (!k.startsWith("0:")) delete s.taken[k];
-    load(true);
-    [s.x, s.z] = i ? world.start : [4.6, 4.4];
-    if (mate && !i) settle();
-    unstick(s);
-    beside();
-    camAt.set(s.x, 0, s.z);
-    floorY = 0;
-    atEdge = false;
-    $("fade").className = "";
-    paused = false;
-    banner(ZONES[i].risk, ZONES[i].name);
-    event("zone:" + i);
-    if (arrived) { const k = arrived; arrived = null; setTimeout(() => meet(k), 1300); }
-    save();
+    arrive(i);
   }, 420);
+}
+function arrive(i) {
+  delete s.due;
+  away = false;
+  s.zone = i;
+  s.l = 0;
+  s.open = {};
+  s.trips++;
+  s.dead = [];
+  for (const k of Object.keys(s.taken)) if (!k.startsWith("0:")) delete s.taken[k];
+  load(true);
+  [s.x, s.z] = i ? world.start : [4.6, 4.4];
+  if (mate && !i) settle();
+  unstick(s);
+  beside();
+  camAt.set(s.x, 0, s.z);
+  floorY = 0;
+  atEdge = false;
+  $("fade").className = "";
+  paused = false;
+  banner(ZONES[i].risk, ZONES[i].name);
+  event("zone:" + i);
+  if (arrived) { const k = arrived; arrived = null; setTimeout(() => meet(k), 1300); }
+  save();
 }
 function spawn(kind, x, z, o = {}) {
   const spec = FOES[kind], r = spec.animal ? beast(kind) : infected(kind), at = { x, z, l: o.l || 0 };
@@ -938,6 +1007,9 @@ function openFind(f) {
     shelf = null;
     world.place.redraw(f);
     changed();
+    const i = f.once ? s.bag.findIndex((o) => o && ITEMS[o.k].slot === "gun") : -1;
+    // Once this window is really closed.
+    if (i >= 0 && !s.gear.gun) setTimeout(() => !panel.mode && s.bag[i] && panel.open("dialog", { title: ITEMS[s.bag[i].k].name, text: "Теперь в тумане можно стрелять на бегу: коснитесь зомби. С оружием обратную дорогу можно расчистить.", actions: [["Экипировать", () => { const at = s.bag.findIndex((o) => o && ITEMS[o.k].slot === "gun"); if (at >= 0 && equip(s, s.bag, at)) { if (!s.gear.gun.m) reload(s); play("equip"); changed(); } }], ["Позже"]] }), 120);
   };
   // Does something of his own lie in it now?
   const kept = !!s.places[s.zone]?.loot?.[f.id]?.k;
@@ -1100,6 +1172,7 @@ function heal() {
 }
 function craft(k) {
   const r = RECIPES[k];
+  if (hasOne(s, k)) { play("full"); return say(ITEMS[k].name + (sumOf(s.bag, k) ? " у вас уже есть" : " уже лежит дома в ящике")); }
   if (missing(s, r.cost).length || !staffed(s, r)) return play("full");
   const undo = JSON.stringify([s.bag, s.chest, s.built]);
   for (const [i, n] of Object.entries(r.cost)) take(s, i, n);
@@ -1194,6 +1267,16 @@ const panel = createPanel({
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
   reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
+  pocket,
+  // The road without a journey: for a quick look at it, with things that are lent.
+  trial() {
+    if (s.wave) return say("Сначала отбейте атаку");
+    if (s.zone) return say("Пробный забег запускается дома");
+    const go = (t) => () => runRoad(4, ROADS.farm, t);
+    panel.open("dialog", { title: "Проба забега", text: "150 метров сквозь туман. Ничего не сохраняется, вещи дают на время.", actions: [["Без оружия", go({ gun: null, rounds: 0, knife: false })], ["Пистолет и 6 патронов", go({ gun: "pistol", rounds: 6, knife: false })], ["Только нож", go({ gun: null, rounds: 0, knife: true })], ["Отмена"]] });
+  },
+  // For trying the road: rounds up to what one run needs. They are lent, nothing piles up.
+  refill() { const p = pocket(); if (p.gun && p.rounds < RUN.refill) { loan = RUN.refill - p.own; changed(); } },
   async fullscreen() {
     try {
       if (document.fullscreenElement) return await document.exitFullscreen();
@@ -1257,6 +1340,12 @@ $("gear").innerHTML = glyph("gear");
 $("gear").onclick = () => panel.open("settings");
 $("build").innerHTML = glyph("wall");
 $("build").onclick = openBuild;
+// The browser makes no click while another finger is down. With the thumb on the joystick a second finger counts at once.
+for (const id of ["dock", "quest", "map", "gear", "build"]) $(id).addEventListener("pointerdown", (e) => {
+  if (e.isPrimary || e.pointerType === "mouse") return;
+  e.preventDefault();
+  (e.target.closest("button") || $(id)).click();
+});
 $("sneak").innerHTML = glyph("sneak");
 $("auto").innerHTML = glyph("auto") + "<small>Авто</small>";
 window.addEventListener("keydown", (e) => {
@@ -2005,6 +2094,7 @@ function loop(now) {
   const real = (now - last) / 1000, dt = Math.min(0.05, real);
   last = now;
   if (document.hidden || innerWidth <= innerHeight) return;
+  if (runner) return runner.frame(Math.min(0.1, real));
   if (panel.mode) {
     if (figure) drawFigure(dt);
     if (panel.mode === "station") {
@@ -2025,17 +2115,18 @@ function loop(now) {
 }
 // Icons need the textures, so the first frame waits for them.
 export const ready = textures.then(async () => {
-  try { await prepare(s.zone, sharp()); } catch { s.zone = 0; [s.x, s.z] = [4.6, 4.4]; }
-  load();
+  try { await prepare(ZONES[s.due] ? s.due : s.zone, sharp()); } catch { delete s.due; s.zone = 0; [s.x, s.z] = [4.6, 4.4]; }
+  // He had reached the end of the road when the page went away.
+  if (ZONES[s.due]) arrive(s.due); else load();
   changed(true);
   for (const k of Object.keys(ITEMS)) if (!SHEET.includes(k)) icon(k);
   hud();
   if (!s.look) panel.open("look");
   else if (current(s)?.say) speak(current(s).say);
   document.body.classList.add("ready");
-  try { const go = sessionStorage.getItem("sever.go"); sessionStorage.removeItem("sever.go"); if (go !== null) { renewed = true; travel(+go); } } catch { /* A private window without storage. */ }
+  try { const go = sessionStorage.getItem("sever.go"); sessionStorage.removeItem("sever.go"); if (go !== null) { const [i, trial] = [].concat(JSON.parse(go)); renewed = true; if (trial) runRoad(i, ROADS.farm, trial); else travel(i); } } catch { /* A private window without storage. */ }
   last = performance.now();
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
-if (import.meta.env.DEV) window.sever = { s, scene, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, confirmPlace, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, get loading() { return loading; }, fire, reloadGun, startRaid, smash, canPlace, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
+if (import.meta.env.DEV) window.sever = { s, scene, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, confirmPlace, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, get loading() { return loading; }, fire, reloadGun, startRaid, smash, canPlace, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };

@@ -403,3 +403,65 @@ h1, h2, p { margin: 0; font-weight: 500; }
   .node span { font-size: 0.7em; overflow-wrap: anywhere; }
   .view-map .plan { padding-top: 0; gap: calc(var(--u) * 0.6); }
 }
+
+/* The run through the fog. */
+.running #hud, .running #overlay { display: none; }
+#run { position: fixed; inset: 0; z-index: 30; touch-action: none; text-shadow: 0 1px 3px #0009; }
+#run > * { pointer-events: none; }
+#run button { pointer-events: auto; }
+#run .haze { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 52%, #1a1f1a66 112%); }
+#run .haze::after { content: ""; position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse, transparent 40%, #a3130c 120%); }
+#run.bite .haze::after { animation: bite 0.9s ease-out; }
+@keyframes bite { from { opacity: 0.95; } to { opacity: 0; } }
+#run .hearts { position: absolute; left: calc(var(--side) + var(--sl)); top: calc(var(--top) + var(--st)); display: flex; gap: 0.3em; color: #e2503c; font-size: 1.25em; }
+#run .hearts i { transition: opacity 0.3s, transform 0.3s; }
+#run .hearts i.off { color: #e9efe9; opacity: 0.28; transform: scale(0.86); }
+#run .way { position: absolute; left: 50%; top: calc(var(--top) + var(--st)); width: min(42vw, 380px); transform: translateX(-50%); text-align: center; }
+#run .way b { font-size: 1.7em; font-weight: 500; line-height: 1.1; }
+#run .way .line { position: relative; height: 4px; margin-top: 0.35em; background: #14201c80; }
+#run .way .line i { background: var(--gold); transition: none; }
+#run .way u { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px; background: #e2503c; transform: rotate(45deg); }
+#run .way u.off { background: #dfe6df; opacity: 0.6; }
+#run .hold { position: absolute; right: calc(var(--side) + var(--sr)); top: calc(var(--top) + var(--st)); width: 46px; height: 46px; border-radius: 50%; background: #18222080; }
+#run .arrow { position: absolute; top: 50%; margin-top: -1.6em; color: #ff5a40; font-size: 2em; opacity: 0; transition: opacity 0.12s; }
+#run .arrow.on { opacity: 1; }
+#run .arrow.l { left: calc(6px + var(--sl)); }
+#run .arrow.r { right: calc(6px + var(--sr)); }
+#run .kit { position: absolute; left: 50%; bottom: calc(14px + var(--sb)); transform: translateX(-50%); display: flex; gap: 1.1em; align-items: center; font-size: 1.35em; }
+#run .kit span { display: flex; align-items: center; gap: 0.25em; }
+#run .ammo b { font-weight: 500; }
+#run .ammo.empty { color: #ff7a5e; }
+#run .blade { color: #dfe9ec; }
+#run .tip { position: absolute; left: 50%; top: 27%; transform: translateX(-50%); width: max-content; max-width: 78vw; padding: 0.35em 0.9em; background: #101a1799; text-align: center; }
+#run .tip:empty { display: none; }
+#run .grip { position: absolute; left: 50%; top: 76%; width: 132px; height: 132px; margin: -66px; display: grid; place-items: center; align-content: center; border-radius: 50%; background: #7a1a10b0; animation: grip 0.32s ease-in-out infinite alternate; }
+#run .grip > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke: #ffffff30; stroke-width: 6; }
+#run .grip .v { stroke: #fff; stroke-dasharray: 289; }
+#run .grip > svg:not(:first-child) { width: 44px; height: 44px; }
+#run .grip b { font-weight: 500; font-size: 1.02em; }
+@keyframes grip { to { transform: scale(1.09); } }
+#run .slip { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(88vw, 460px); max-height: 92vh; padding: 1.3em 1.5em; background: #15201dee; border: 1px solid #ffffff22; text-shadow: none; pointer-events: auto; display: grid; gap: 0.8em; }
+#run .slip h1 { font-size: 1.7em; }
+#run .slip p { color: #c8d2cb; }
+#run .slip footer { display: flex; gap: 0.7em; margin-top: 0.3em; }
+#run .slip button { flex: 1; min-height: 46px; padding: 0 1em; background: #ffffff14; }
+#run .slip button.gold { background: #a87a1e; }
+#run .fields { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4em; }
+#run .fields li { display: grid; justify-items: center; gap: 0.1em; padding: 0.45em 0.2em; background: #ffffff0d; color: var(--dim); font-size: 0.92em; }
+#run .fields b { font-size: 1.35em; font-weight: 500; color: #ff8a6a; }
+#run .fields .ok b { color: #62d86c; }
+#run .fields svg { width: 1em; height: 1em; }
+@media (prefers-reduced-motion: reduce) { #run .grip { animation: none; } }
+/* The road on the map. */
+.trail { color: #ffcf8a; }
+.trail b { margin-right: 0.45em; font-weight: 500; font-size: 1.15em; color: var(--ink); }
+.trail.free { color: #7fe08a; }
+.trail svg { display: inline-block; vertical-align: -0.22em; margin-right: 0.35em; width: 1.2em; height: 1.2em; }
+.plan .fields { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35em; }
+.plan .fields li { display: grid; justify-items: center; padding: 0.35em 0.1em; background: #ffffff0d; color: var(--dim); font-size: 0.86em; }
+.plan .fields b { font-size: 1.3em; font-weight: 500; color: #ff8a6a; }
+.plan .fields .ok b { color: #62d86c; }
+.plan .fields svg { width: 1em; height: 1em; }
+.pin.shut { opacity: 0.8; }
+.pin.shut i { display: grid; place-items: center; background: #26352f; border-color: #9aa39c; color: #c9d2cb; }
+.pin.shut i svg { width: 0.85em; height: 0.85em; }

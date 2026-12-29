@@ -90,7 +90,7 @@ export class Batch {
   part = 0; hung = 0; dark = 1; vary = 0; name = ""; tall = false; over = 0;
   // `room` hides a thing until its room is open, `veil` marks the dark that lies over closed rooms,
   // `base` is the height of the storey that is being built.
-  room = 0; veil = 0; base = 0;
+  room = 0; veil = 0; base = 0; sinks = 0;
 
   // Where the next pieces go: position, turn, height, scale.
   at(x, z, turn = 0, y = 0, k = 1) {
@@ -110,14 +110,14 @@ export class Batch {
   }
   // Everything drawn inside belongs to a wall that can sink (`part`) or to a roof that can vanish (`name`).
   on(o, draw) {
-    const old = [this.part, this.hung, this.name, this.tall, this.dark, this.vary, this.room, this.veil];
+    const old = [this.part, this.hung, this.name, this.tall, this.dark, this.vary, this.room, this.veil, this.sinks];
     Object.assign(this, o);
     draw(this);
-    [this.part, this.hung, this.name, this.tall, this.dark, this.vary, this.room, this.veil] = old;
+    [this.part, this.hung, this.name, this.tall, this.dark, this.vary, this.room, this.veil, this.sinks] = old;
     return this;
   }
   buffer(type, low = 0) {
-    this.over = this.veil ? 2 : this.hung || (this.part && this.Y - this.base + low * this.K > LOW - 0.12) ? 1 : 0;
+    this.over = this.veil ? 2 : this.hung || (this.part && !this.sinks && this.Y - this.base + low * this.K > LOW - 0.12) ? 1 : 0;
     if (type === "solid" && this.tall && (!this.name || this.name.startsWith("lvl:"))) type = "tall";
     const key = this.name || Math.floor(this.X / SQUARE) + "," + Math.floor(this.Z / SQUARE);
     let s = this.squares.get(key);

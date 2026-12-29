@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest'
+// @ts-ignore: plain JS game module
+import { ROADS, RUN, fair, finishRun, isClear, left, progressOf, startRun, stepRun, total } from '../../sever/roads.js'
+
+type Input = { dir?: number; shoot?: string | null; armed?: number }
+const farm = ROADS.farm, sum = (l: number[]) => l.reduce((a, b) => a + b, 0)
+
+// Steps aside from everybody, or shoots the groups it is told to.
+function play(s: object, back: boolean, seed: number, shots: string[] = [], ammo = 6) {
+  const run = startRun(s, farm, back, seed), log: string[] = []
+  for (let i = 0; i < 60 * 40 && run.state === 'run'; i++) {
+    const next = run.foes.find((f: any) => f.state === 'seen' || f.state === 'grab'), input: Input = { armed: ammo }
+    if (next) {
+      const free = next.aim ?? run.x
+      if (shots.includes(next.group) && next.z - run.m < RUN.range - 0.5) input.shoot = next.id
+      else if (Math.abs(next.x - run.x) < 1.3 || Math.abs(free - run.x) < 1.3) input.dir = run.x > 2.4 ? -1 : run.x < -2.4 ? 1 : next.x > run.x ? -1 : 1
+    }
+    for (const e of stepRun(run, input)) { log.push(e.t); if (e.t === 'shot') ammo-- }
+  }
+  return { run, log, ammo, result: finishRun(s, run) }
+}
+
+describe('Sever road to the farm', () => {
+  it('can be run without a weapon in half a minute, and nobody is gone afterwards', () => {
+    const s = {}
+    for (const [i, back] of [false, true, false].entries()) {
+      const { run } = play(s, back, i + 1)
+      expect(run.state).toBe('done')
+      expect(run.hp).toBe(RUN.hearts)
+      expect(run.t).toBeCloseTo(farm.length / RUN.speed, 0)
+      expect(left(s, farm)).toEqual([3, 3, 3, 3])
+    }
+    expect(progressOf(s, farm).been).toBe(true)
+    expect(isClear(s, farm)).toBe(false)
+  })
+
+  it('teaches on the first trip only, afterwards a finger that never moves is no way through', () => {
+    const hold = (s: object, back: boolean, dir: number, seed: number) => { const run = startRun(s, farm, back, seed); while (run.state === 'run') stepRun(run, { dir }); return run.state }
+    const s: any = {}
+    expect(startRun(s, farm, false, 1).foes.find((f: any) => f.group === 'fence').aim).toBe(0)
+    play(s, false, 1)
+    for (let seed = 1; seed <= 40; seed++) for (const back of [false, true]) for (const dir of [-1, 1]) expect(hold(s, back, dir, seed)).toBe('lost')
+  })
+
+  it('is free after three exact runs with a weapon', () => {
+    const s = {}, all = farm.groups.map((g: any) => g.id), counts = [true, false, true].map((back, i) => { play(s, back, 10 + i, all); return sum(left(s, farm)) })
+    expect(counts).toEqual([8, 4, 0])
+    expect(isClear(s, farm)).toBe(true)
+    expect(startRun(s, farm, false, 99).foes).toEqual([])
+  })
+
+  it('keeps the one who was passed at the hay, and only him', () => {
+    const s = {}
+    play(s, true, 1, ['fence', 'hay', 'tree', 'cart'])
+    play(s, false, 2, ['fence', 'tree', 'cart'])
+    expect(left(s, farm)).toEqual([1, 2, 1, 1])
+    play(s, true, 3, ['fence', 'hay', 'tree', 'cart'])
+    expect(left(s, farm)).toEqual([0, 1, 0, 0])
+    const last = startRun(s, farm, false, 4)
+    expect(last.foes.map((f: any) => f.group)).toEqual(['hay'])
+    expect(play(s, false, 4, ['hay']).result.freed).toBe(true)
+    expect(isClear(s, farm)).toBe(true)
+  })
+
+  it('sends somebody else after one was passed', () => {
+    const s = {}, first = startRun(s, farm, false, 1).foes.map((f: any) => f.id)
+    play(s, false, 1)
+    const second = startRun(s, farm, false, 2).foes.map((f: any) => f.id)
+    expect(second.some((id: string) => first.includes(id))).toBe(false)
+  })
+
+  it('counts nothing when the run is lost or left, and a finish only once', () => {
+    const s = {}, run = startRun(s, farm, false, 5)
+    while (run.state === 'run') { const f = run.foes.find((o: any) => o.state === 'grab'); stepRun(run, { dir: f ? Math.sign(f.x - run.x) : 0, shoot: run.foes[0].id, armed: 1 }) }
+    expect(run.state).toBe('lost')
+    expect(run.killed.length).toBe(1)
+    expect(finishRun(s, run)).toBeNull()
+    expect(sum(left(s, farm))).toBe(total(farm))
+
+    const won = play(s, false, 6, ['fence'])
+    const state = JSON.stringify(s)
+    expect(finishRun(s, won.run)).toEqual(won.result)
+    expect(JSON.stringify(s)).toBe(state)
+  })
+
+  it('is lost when the last heart goes on the very last step', () => {
+    const run = startRun({}, farm, false, 7), f = run.foes.at(-1)
+    Object.assign(run, { m: farm.length - 0.05, hp: 1 })
+    run.foes.slice(0, -1).forEach((o: any) => { o.state = 'past' })
+    Object.assign(f, { state: 'grab', z: farm.length, x: 0, aim: 0 })
+    expect(stepRun(run).map((e: any) => e.t)).toEqual(['hurt', 'lost'])
+    expect(run.state).toBe('lost')
+  })
+
+  it('takes a heart when he runs into somebody, then leaves him a second', () => {
+    const run = startRun({}, farm, false, 7)
+    let hurt = 0
+    while (run.state === 'run' && run.m < 40) hurt += stepRun(run, { dir: Math.sign(run.foes[0].x - run.x) * (Math.abs(run.foes[0].x - run.x) > 0.1 ? 1 : 0) }).filter((e: any) => e.t === 'hurt').length
+    expect(hurt).toBe(1)
+    expect(run.hp).toBe(RUN.hearts - 1)
+  })
+
+  it('saves him once with the knife, and only if he uses it in time', () => {
+    const into = (run: any, stab: boolean, to: number) => {
+      const log: string[] = []
+      while (run.state === 'run' && run.m < to) {
+        const f = run.foes.find((o: any) => o.state === 'seen' || o.state === 'grab')
+        for (const e of stepRun(run, { dir: f && Math.abs(f.x - run.x) > 0.15 ? Math.sign(f.x - run.x) : 0, stab: stab && run.held?.t > 0.4 })) log.push(e.t)
+      }
+      return log.filter((t) => ['held', 'stab', 'hurt'].includes(t))
+    }
+    const saved = startRun({}, farm, false, 7, { knife: true })
+    expect(into(saved, true, 40)).toEqual(['held', 'stab'])
+    expect([saved.hp, saved.knife, saved.killed]).toEqual([RUN.hearts, 0, [saved.foes[0].id]])
+    // The next one finds him without a knife.
+    expect(into(saved, true, 70)).toEqual(['hurt'])
+    expect(saved.hp).toBe(RUN.hearts - 1)
+
+    const slow = startRun({}, farm, false, 7, { knife: true })
+    expect(into(slow, false, 40)).toEqual(['held', 'hurt'])
+    expect([slow.hp, slow.knife, slow.killed.length]).toEqual([RUN.hearts - 1, 1, 0])
+    expect(into(startRun({}, farm, false, 7), true, 40)).toEqual(['hurt'])
+  })
+
+  it('stands still in the grip, whatever he presses', () => {
+    const run = startRun({}, farm, false, 7, { knife: true })
+    while (!run.held) stepRun(run, { dir: Math.abs(run.foes[0].x - run.x) > 0.15 ? Math.sign(run.foes[0].x - run.x) : 0 })
+    const at = [run.m, run.x]
+    for (let i = 0; i < 30; i++) stepRun(run, { dir: 1, shoot: run.foes[0].id, armed: 6 })
+    expect([run.m, run.x, run.shots]).toEqual([...at, 0])
+  })
+
+  it('never lets him run through a zombie between two pictures', () => {
+    const run = startRun({}, farm, false, 7)
+    let hurt = 0
+    // Ten pictures a second and slower still touch.
+    while (run.state === 'run' && run.m < 40) hurt += stepRun(run, { dir: Math.abs(run.foes[0].x - run.x) > 0.3 ? Math.sign(run.foes[0].x - run.x) : 0 }, 0.35).filter((e: any) => e.t === 'hurt').length
+    expect(hurt).toBe(1)
+  })
+
+  it('shoots only who can be seen, one round each and not too fast', () => {
+    const run = startRun({}, farm, true, 8), [a] = run.foes
+    expect(stepRun(run, { shoot: a.id, armed: 6 })).toEqual([])
+    while (a.z - run.m > RUN.range - 0.1) stepRun(run)
+    expect(stepRun(run, { shoot: a.id, armed: 0 }).some((e: any) => e.t === 'shot')).toBe(false)
+    expect(stepRun(run, { shoot: a.id, armed: 6 }).some((e: any) => e.t === 'shot')).toBe(true)
+    expect(stepRun(run, { shoot: a.id, armed: 5 })).toEqual([])
+    expect([run.shots, run.killed.length]).toEqual([1, 1])
+  })
+
+  it('always leaves a way around', () => {
+    for (let seed = 1; seed < 60; seed++) for (const back of [false, true]) {
+      const run = startRun({}, farm, back, seed)
+      while (run.state === 'run') {
+        const before = run.foes.filter((f: any) => f.state === 'seen')
+        stepRun(run, { dir: [-1, 0, 1][Math.floor(run.t / 0.7 + seed) % 3] })
+        for (const f of before) if (f.state === 'grab') expect(fair(run.x, [{ x: f.x + Math.max(-1.56, Math.min(1.56, f.aim - f.x)) }], (f.z - run.m) / RUN.speed), `seed ${seed} ${f.group}`).toBe(true)
+        if (run.hp < RUN.hearts) run.hp = RUN.hearts
+      }
+    }
+  })
+
+  it('survives a damaged save and does not know a road beyond the motorcycle', () => {
+    const s = { roads: { farm: { dead: ['fence1', 'nobody', 'fence1'], queue: { hay: ['hay3', 'x'], tree: null } } } }
+    expect(left(s, farm)).toEqual([2, 3, 3, 3])
+    expect(progressOf(s, farm).queue.hay[0]).toBe('hay3')
+    // Numbers and words where lists belong.
+    for (const roads of [5, 'x', [1], { farm: 7 }, { farm: 'x' }, { farm: { dead: 'fence1', queue: 'hay' } }, { farm: { dead: 3, queue: { hay: 'hay1', cart: 9 } } }]) expect(left({ roads }, farm)).toEqual([3, 3, 3, 3])
+    expect(ROADS.air.by).toBe('bike')
+    expect(ROADS.air.needs[0]).toBe('Мотоцикл')
+  })
+})

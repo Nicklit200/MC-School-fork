@@ -405,4 +405,6 @@ export function restore(raw, oldRaw) {
   } catch { /* Same here. */ }
   return fresh();
 }
-export const canMake = (s, k) => !missing(s, (RECIPES[k] || BUILDS[k]).cost).length;
+// Of some things one is enough.
+export const hasOne = (s, k) => !!ITEMS[k]?.one && count({ ...s, zone: 0 }, k) > 0;
+export const canMake = (s, k) => !hasOne(s, k) && !missing(s, (RECIPES[k] || BUILDS[k]).cost).length;
