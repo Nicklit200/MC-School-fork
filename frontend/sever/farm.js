@@ -276,7 +276,7 @@ export const farm = {
       h: { 0: [["high", 2.2, 1.4], ["high", 6.8, 1.4]], 6.6: [["arch", 2.35, 4, { top: 2.5 }], ["arch", 6.65, 4, { top: 2.5 }]] },
       v: { 0: [["window", 4.6, 1.2, { broken: true }]], 9: [["high", 3.2, 1.4]] },
       inside(p) {
-        p("tractor", 2.4, 3.3, 0.08); p("workbench", 7.2, 0.6, 0); p("toolwall", 7.2, 0, 0, { w: 2.2 }); p("rack", 3.8, 0.48, 0, { w: 1.6, goods: "parts" }); p("barrel", 8.5, 2.2, 0, { hex: 0xa8543c }); p("barrel", 8.5, 2.9, 0); p("tires", 8.3, 4.1, 0.4, { loot: 0 }); p("toolbox", 6.2, 1.6, 0.4); p("bike", 0.5, 1.45, 0); p("spill", 6.4, 3.8, 0); p("spill", 2.6, 5.2, 1); p("jerry", 8.45, 5.2, 0.3); p("picture", 5.35, 0, 0, { art: "plateA", w: 0.5, h: 0.12, y: 1.5, frame: 0 });
+        p("tractor", 2.4, 3.3, 0.08); p("workbench", 7.2, 0.6, 0); p("toolwall", 7.2, 0, 0, { w: 2.2 }); p("rack", 3.62, 0.48, 0, { w: 1.6, goods: "parts" }); p("barrel", 8.5, 2.2, 0, { hex: 0xa8543c }); p("barrel", 8.5, 2.9, 0); p("tires", 8.3, 4.1, 0.4, { loot: 0 }); p("toolbox", 6.2, 1.6, 0.4); p("bike", 5.3, 0.55, E, { solid: 1 }); p("spill", 6.4, 3.8, 0); p("spill", 2.6, 5.2, 1); p("jerry", 8.45, 5.2, 0.3); p("picture", 5.35, 0, 0, { art: "plateA", w: 0.5, h: 0.12, y: 1.5, frame: 0 });
       },
     });
     put("tank", 27.6, 3.4, 0.05); put("car", 24.4, 11.4, 0.5, { hex: 0x7f9a92, kind: "pickup", flat: true, bare: -1, tilt: 0.02 }); put("tires", 27, 8.6, 1); put("roundbale", 8.4, 9.2, 0.5); put("crates", 27.6, 6.3, 0.2); put("barrel", 28.4, 7.4, 0, { hex: 0x5a7a5a }); put("barrel", 20.4, 12.4, 0, { hex: 0xa8543c });
