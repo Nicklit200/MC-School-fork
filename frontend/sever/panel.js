@@ -492,7 +492,7 @@ export function createPanel(g) {
     else if (cmd === "recipe") { recipe = a; times = 1; made = null; }
     else if (cmd === "raise") { if (g.improve(built(s, tab), raise)) { play("level"); g.say(BUILDS[tab].name + ": уровень " + levelOf(s, tab)); } }
     else if (cmd === "strengthen") g.strengthen();
-    else if (cmd === "seek") { s.track = FOLK[a].line; close(); return g.changed(); }
+    else if (cmd === "seek") { s.track = a; close(); return g.changed(); }
     // Only the plan changes, the list stays where it is.
     else if (cmd === "times") { times = Math.max(1, +a); play("click"); return redraw(); }
     else if (cmd === "roast") { const was = spots("roast"), n = g.roast(Math.min(times, pit.most(s))); times = 1; if (n) finished("roast", n, was); }

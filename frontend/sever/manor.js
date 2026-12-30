@@ -30,6 +30,8 @@ class Site {
     for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i), a = along ? v : u, b = along ? u : v; uv.setXY(i, 0.012 + (((a - 0.012) / 0.476) * 0.4 + off * 0.6) * 0.476, b); }
     return this;
   }
+  // Whatever was drawn last, brighter than its picture.
+  bright(kind, light) { const { array } = this.kit.parts[kind].at(-1).attributes.color; for (let i = 0; i < array.length; i++) array[i] *= light; return this; }
   // Warm light: a soft spot, lying on the ground or standing upright.
   shine(hex, [x, y, z], w, h, flat) { const [px, pz] = this.spot(x, z); this.glow.push({ hex, x: px, y, z: pz, w, h, flat, turn: this.turn }); return this; }
 }
@@ -152,7 +154,7 @@ function boards(q, w, d, part, of) {
   if (part === of - 1) for (const s of [-1, 1]) q.wood(box, 0xb98052, [0, 0.032, (s * (d - edge)) / 2], [w, 0.08, edge - 0.02], undefined, 1.3).wood(box, 0xb98052, [(s * (w - edge)) / 2, 0.032, 0], [edge - 0.02, 0.08, d - 2 * edge], undefined, 1.3);
 }
 function slabs(q, w, d, part, of) {
-  for (let i = (w * part) / of; i < (w * (part + 1)) / of; i++) for (let j = 0; j < d; j++) q.add("tile", box, (i + j) % 2 ? 0xfff4ea : 0xd2c2ba, [i - w / 2 + 0.5, 0.02, j - d / 2 + 0.5], [0.99, 0.1, 0.99], [0, 0, 0], 0.5);
+  for (let i = (w * part) / of; i < (w * (part + 1)) / of; i++) for (let j = 0; j < d; j++) q.add("tile", box, (i + j) % 2 ? 0xe6fff6 : 0xb4c8c0, [i - w / 2 + 0.5, 0.02, j - d / 2 + 0.5], [0.99, 0.1, 0.99], [0, 0, 0], 0.5).bright("tile", 1.45);
   // An edge of stone where the yard begins.
   if (part === of - 1) for (let x = -w / 2, i = 0; x < w / 2 - 0.05; i++) { const l = Math.min(w / 2 - x, 0.5 + rand() * 0.3); q.add("rock", box, ROCK[i % 4], [x + l / 2, 0.035, d / 2 + 0.07], [l - 0.02, 0.1, 0.24]); x += l; }
 }

@@ -173,15 +173,16 @@ describe('Sever strong house in the game', () => {
     s.folk = {}
     open('board')
     expect([g.panel.mode, text('.who b')]).toEqual(['home', 'Нужен ' + FOLK[WHO].job])
-    expect(text('.who p').toLowerCase()).toContain(FOLK[WHO].seek.toLowerCase())
-    expect(op('strengthen')).toBeNull()
-    op('seek:' + WHO).click()
-    expect([g.panel.mode, s.track]).toEqual([null, FOLK[WHO].line])
-    // He walks beside him already.
+    // Somebody calls for help, and only at home it will be known who he is: no name, no trade of him.
+    const seek = $('[data-op^="seek:"]') as HTMLButtonElement
+    expect([text('.who p').includes('зовёт на помощь'), text('.who').includes(FOLK[WHO].name), op('strengthen'), seek.textContent]).toEqual([true, false, null, 'Показать дорогу'])
+    seek.click()
+    expect([g.panel.mode, s.track]).toEqual([null, seek.dataset.op!.slice(5)])
+    // Somebody walks beside him already.
     s.follow = { k: WHO, hp: 100 }
     open('board')
-    expect([op('strengthen').disabled, op('seek:' + WHO)]).toEqual([true, null])
-    expect(text('.who p')).toMatch(/до дома/)
+    expect([op('strengthen').disabled, $('[data-op^="seek:"]')]).toEqual([true, null])
+    expect(text('.who p')).toMatch(/ведёте/)
   })
 
   it('shows both houses, three gifts and the price, and one button that says why it waits', () => {
