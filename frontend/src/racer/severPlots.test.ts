@@ -237,6 +237,26 @@ describe('Sever beds in the game', () => {
     for (const o of mine) expect(w.joined({ x: w.start[0], z: w.start[1], l: 0 }, { x: o.x, z: o.z, l: 0 }, 'hero') !== false && !w.blocked(o.x, o.z, 0.2, 'hero'), o.t + ' ' + o.x).toBe(true)
   })
 
+  it('leave his hand to her as long as there is nothing to do for it, and lead him from one step of hers to the next', () => {
+    home([bed(4.5, 12.5, { crop: 'corn', grown: 0.3 })], { corn: 1, potato: 1 }, HER, [4.5, 14.2])
+    const p = g.life.list[0], o = things('field')[0]
+    Object.assign(p.o, { x: 5.3, z: 14.4 })
+    Object.assign(p, { way: null, aside: null, at: { id: 'wait', x: 5.3, z: 14.4 }, left: 9 })
+    expect(g.nearest()).toBe(p.o)
+    o.built.grown = 1
+    expect(g.nearest()).toBe(o)
+    s.track = 'land'
+    // Everything for the hens is missing, and corn grows on the farm only.
+    expect([g.errand().id, g.goal().zone !== undefined || !!g.goal().at || !!g.goal().button]).toEqual(['coop', true])
+    s.built = s.built.filter((b: any) => b.t !== 'field')
+    s.chest.splice(0, 2, { k: 'plank', n: 8 }, { k: 'stone', n: 8 })
+    expect([g.errand().id, g.goal().button, g.goal().k]).toEqual(['bench', 'build', 'field'])
+    home([bed(4.5, 12.5)], { potato: 1 }, HER, [-2, 16])
+    s.track = 'land'
+    expect([g.errand().id, g.goal().at]).toEqual(['sow', things('field')[0]])
+    s.track = 'main'
+  })
+
   it('leave a dish that heals, and a farmer whose words are short', () => {
     home([], { egg: 3, potato: 1, log: 2 })
     expect(g.craft('omelet')).toBe(1)

@@ -2,7 +2,7 @@
 // and ripe. Every crop has a shape and a colour of its own, so that one sees from above what it is and how far it is.
 // The hen house with its run is here as well. Only how they look; what they bring is a rule, see field.js.
 import * as T from "three";
-import { Kit, ball, box, cone, cyl, stones } from "./models.js";
+import { Kit, ball, box, cone, cyl } from "./models.js";
 import { apart, rand } from "./dice.js";
 
 const P = Math.PI, any = (a) => a[Math.floor(rand() * a.length)], wob = (v) => (rand() - 0.5) * v;

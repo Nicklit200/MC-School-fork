@@ -29,7 +29,7 @@ const over = (o, p) => Math.abs(p.x - o.x) < o.desk.hw && Math.abs(p.z - o.z) < 
 const turned = (o, x, z) => { const c = Math.cos(o.rot || 0), n = Math.sin(o.rot || 0); return { x: o.x + x * c + z * n, z: o.z + z * c - x * n }; };
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-// g: what the game lends it. open(id): a window. glyphs and pictures come from the panel.
+// g: what the game lends it. open(id): a window, speak(words): what the hero says, float, burst, play: what is seen and heard.
 export function createPlots(g) {
   const { s } = g, far = (o) => Math.hypot(o.x - s.x, o.z - s.z), loud = (o) => Math.max(0, 1 - far(o) / 12), speed = () => pace(s);
   // at: the bed the window is about. sure: a second tap digs over what grows there.
@@ -113,6 +113,8 @@ export function createPlots(g) {
       g.restyle(o);
       // One step further before his eyes: it stretches for a moment.
       if (now.crop && now.step > (was.step || 0) && dt && far(o) < 16) { o.pop = 1; g.burst(o.x, 0.3, o.z, now.step === 3 ? JUICE[now.crop] : [0x7fc055, 0x4f9a44], 9, 0.6, 0.06); }
+      // The first time nobody else will do it.
+      if (now.step === 3 && now.crop && !hers(s) && !s.count["once:ripe"] && dt) { s.count["once:ripe"] = 1; g.speak("Созрело! Пора собирать урожай."); }
     }
     o.pop = Math.max(0, (o.pop || 0) - dt * 1.6);
     const [from, to] = [[0, 0.12], [0.12, 0.5], [0.5, 1], [1, 2]][now.step];
@@ -188,6 +190,8 @@ export function createPlots(g) {
   return {
     use, open, view, run, show, tick, harvest, gather,
     said: (o) => label(s, o.built, speed()),
+    // Is there something for his hand to do? If not, whoever stands beside him comes first.
+    due: (o) => (o.t === "coop" ? !!o.built.eggs : !o.built.crop || ripe(o.built)),
     get at() { return at; },
     // For her, see farmwork.js: she brings it in before his eyes. Returns what and how many.
     take(o) {

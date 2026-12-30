@@ -201,6 +201,7 @@ export function scrap(world, s, o) {
   if (holds(b)) return "Сначала заберите вещи";
   if (much) return "На складе слишком много вещей: освободите мест " + much;
   const i = s.built.indexOf(b), back = refund(b), q = b.t === "mine" && s.income.mine;
+  if (b.t === "coop" && b.eggs) back.egg = b.eggs;
   // What still waits in the cart is his.
   for (let j = 0; j < (q ? q.wait : 0); j++) { const k = ORES[(q.n + j) % ORES.length]; back[k] = (back[k] || 0) + 1; }
   s.built.splice(i, 1);
