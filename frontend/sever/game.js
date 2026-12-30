@@ -2570,6 +2570,8 @@ function update(dt) {
   kinds.tick(dt);
   if (paused) return;
   // How he is stands over his head, or the hero would learn too late that he is in trouble.
+  // Nobody walks with a hero who has nobody with him: whatever ended it, his figure goes too.
+  if (mate && !s.follow) escort();
   // They have not talked yet, or the page was gone in the middle of it.
   if (mate && !mate.out && !s.follow.go && !moment.due) converse(spotOf(s, mate.k), mate.k, dt);
   invite.step(dt);
