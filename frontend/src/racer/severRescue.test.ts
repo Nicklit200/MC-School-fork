@@ -68,7 +68,7 @@ describe('Sever rescue in the game', () => {
     if (s.zone) { if (g.mate) s.follow ??= { k: g.mate.k, hp: 100, left: 0 }; await go(0) }
     Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { lodge: 'smelter', adit: 'gunsmith', cell: 'carpenter' } })
     for (const k of Object.keys(s.count)) if (/^(out|freed|craft|once|own|met|way):/.test(k)) delete s.count[k]
-    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'open:truck': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, 'zone:3': 1 })
+    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'once:zipgun': 1, 'open:chest': 1, 'open:truck': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, 'zone:3': 1 })
     s.gear = { weapon: inv.make('machete'), gun: null, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
     s.bag.fill(null)
     s.bag[0] = inv.make('axe'); s.bag[1] = inv.make('pick'); s.bag[2] = inv.make('crowbar')
