@@ -1069,7 +1069,7 @@ function die(from) {
   paused = true;
   setDanger(false);
   play("death");
-  const left = mate?.name, gone0 = mate?.k, lost = s.wave, horde = s.raid === "horde";
+  const left = mate?.name, lost = s.wave, horde = s.raid === "horde";
   reserve = [];
   afterDeath(s);
   s.zone = 0;
@@ -1079,7 +1079,7 @@ function die(from) {
   // What is left of the loot lies on the shelves as well.
   const home = s.count["open:chest"] ? unload(s) : null;
   save();
-  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (!home ? "" : home.lack ? " Склад полон, остальное осталось в рюкзаке. Поставьте ещё полку." : " Что уцелело, уже на складе.") + (horde ? " Орда ушла, но стены остались побитыми." : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left ? " " + left + " снова прячется " + FOLK[gone0].hid + " и ждёт вас." : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = [6, -7]; unstick(s); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
+  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (!home ? "" : home.lack ? " Склад полон, остальное осталось в рюкзаке. Поставьте ещё полку." : " Что уцелело, уже на складе.") + (horde ? " Орда ушла, но стены остались побитыми." : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left ? " " + left + " успел спрятаться там, где вы его нашли, и ждёт вас." : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = [6, -7]; unstick(s); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
 }
 function victory() {
   if (current(s)) quests();
