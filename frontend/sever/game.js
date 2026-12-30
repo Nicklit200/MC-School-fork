@@ -1929,6 +1929,8 @@ function moveHero(dt) {
     if (swing <= 0 && !power.busy) facing += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 13);
     const px = s.x, pz = s.z;
     slide(s, dx * speed * dt, dz * speed * dt, girth(), "hero");
+    // Something low is between him and the one he wants to strike: he does it from where he is.
+    if (l <= 0.05 && (hitting || keys.has("Space")) && swing <= 0 && Math.hypot(s.x - px, s.z - pz) < speed * dt * 0.15) attack();
     if (world.place?.step(s)) { tideAt = 0; hunt = null; }
     if (way && Math.hypot(s.x - px, s.z - pz) < speed * dt * 0.15) { way.stuck = (way.stuck || 0) + dt; if (way.stuck > 0.3) unjam();  }
     phase += dt * speed * 2.35;

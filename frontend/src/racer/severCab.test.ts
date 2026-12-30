@@ -367,6 +367,21 @@ describe('Sever combine in the game', () => {
     expect([g.mate.name, g.bubble.who === g.mate]).toEqual([(FOLK as any)[who].name, true])
   })
 
+  it('over the reaper a spear reaches whoever beats behind it: with the button held the hero does not just run against it', async () => {
+    await begin()
+    alone(true)
+    Object.assign(C().state, { sent: 9, queue: [] })
+    s.gear.weapon = g.make('spear')
+    const o = g.den.o, f = g.spawn('farmer', o.x + 1.9, o.z - 1.54), full = f.hp, key = (type: string) => window.dispatchEvent(new KeyboardEvent(type, { code: 'Space' }))
+    Object.assign(s, { x: o.x + 4.4, z: o.z - 1.54 })
+    key('keydown')
+    const t = run(3, () => { Object.assign(f, { x: o.x + 1.9, z: o.z - 1.54, alert: false, act: 0 }); return f.hp < full })
+    key('keyup')
+    expect(t, 'he strikes').toBeTruthy()
+    // He is still before it: it was in his way.
+    expect(s.x - o.x).toBeGreaterThan(4.1)
+  })
+
   it('he stays up there while one of them comes for the hero, but does not wait for ever for one who is wedged somewhere', async () => {
     await begin()
     alone(true)
