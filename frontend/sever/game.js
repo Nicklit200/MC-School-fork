@@ -2732,7 +2732,7 @@ function loop(now) {
 // Said once to somebody who played before something was changed: a card, one line for every thing. What there is to do about
 // it follows by itself: the star glows as long as there are points, and the new trace is the one he is after.
 function news() {
-  const { guns, points: n, store, folk, ride, back, full, fog, allies } = s.news, due = folk && calling(s, "lodge"), list = [];
+  const { guns, points: n, store, folk, ride, back, full, fog, allies, horn } = s.news, due = folk && calling(s, "lodge"), list = [];
   delete s.news;
   if (back) list.push(["home", full ? TIGHT : BACK]);
   if (fog) list.push(["zombie", "На дорогах снова толпы зомби. Открытые места открыты."]);
@@ -2744,6 +2744,8 @@ function news() {
   // Somebody new can be found. If it is time for his call, this is the call.
   if (folk) list.push(["friend", WORDS.lodge[due ? "news" : "soon"]]);
   if (due) { Object.assign(s.count, { [heard("lodge")]: 1, called: s.time }); s.track = "lodge"; hudAt = 0; }
+  // The same for the one in the combine, unless he is after somebody else already.
+  if (horn && !due && !s.count[heard("cab")] && calling(s, "cab")) { list.push(["friend", WORDS.cab.news]); Object.assign(s.count, { [heard("cab")]: 1, called: s.time }); if (s.track === "main" || !errand(s)) s.track = "cab"; hudAt = 0; }
   if (list.length) panel.tell("Пока вас не было", '<ul class="tell">' + list.map(([k, t]) => "<li>" + sign(k) + "<span>" + t + "</span></li>").join("") + "</ul>");
 }
 // Icons need the textures, so the first frame waits for them.

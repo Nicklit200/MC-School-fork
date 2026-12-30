@@ -9,8 +9,8 @@ const P = Math.PI, { min, max, hypot, sin, cos, sqrt, abs, random } = Math, clam
 // It looks along +x. In the measures of the farm.
 export const LANE = { from: -25.2, z: -23.1, far: 12.3, wheat: -14.9, bale: -13.8 };
 // What of it stands in the way, seen from its middle: how far ahead, how far to its right, half as long, half as wide. true:
-// nobody looks or shoots over it.
-export const HULL = [[-0.65, 0, 2.4, 0.98, true], [0.42, 0, 0.72, 1.34], [1.5, 1.1, 0.28, 0.44], [2.1, 0, 0.35, 0.52], [3.2, 0, 0.78, 1.98]];
+// nobody looks or shoots over it. Between the ladder and the header there is no corner in which somebody could be caught.
+export const HULL = [[-0.65, 0, 2.4, 0.98, true], [0.42, 0, 0.72, 1.34], [1.8, 0, 0.7, 1], [1.82, 1.25, 0.6, 0.3], [3.2, 0, 0.78, 1.98]];
 // Where they beat against it, and what they turn to: three on each side, two at its rear, two before the reel.
 export const POSTS = [[-1.5, 1.4, P], [1.5, 1.98, P], [-3.48, 0.38, P / 2], [4.42, 0.9, -P / 2], [-0.65, 1.4, P], [1.75, -1.36, 0], [-3.48, -0.4, P / 2], [4.42, -0.95, -P / 2], [-1.5, -1.4, 0], [-0.65, -1.4, 0]];
 // How far around it nothing stands any more, for whoever has to be out of its way.
@@ -29,9 +29,9 @@ export const work = (p, beat, dt) => (beat >= CROWDED ? max(third(p) / PARTS, p 
 const F = "farmer", S = "sprinter", H = "heavy";
 export const CROWD = [
   { go: [F, F, F, F], hunt: [] },
-  { go: [F, F], hunt: [F, S], from: ["south", "south", "west"] },
-  { go: [F, F, S], hunt: [F, F], from: ["orchard", "north"] },
-  { go: [F, H, F, F], hunt: [F, S], from: ["west", "orchard", "south", "north"] },
+  { go: [F, F, S], hunt: [F, F, S], from: ["south", "south", "west"] },
+  { go: [F, F, F, S], hunt: [F, F, S, S], from: ["orchard", "north"] },
+  { go: [F, H, H, F], hunt: [F, F, F, S, S], from: ["west", "orchard", "south", "north"] },
 ];
 // So many stand in its way when it drives at last. They are worth less: it is not he who gets them.
 export const MOWN = 9, CHEAP = { xp: 6, loot: { cloth: 0.3, nails: 0.2, apple: [1, 1, 0.2] } };
@@ -43,8 +43,9 @@ export const crowd = (s, again) => (again ? [[1.2, 4.6], [-3.6, 3.4], [-4.8, -2.
 
 // How near he has to be for the man to see him, and from where he is heard calling. AWAY: farther than that nobody works.
 export const NEAR = 7.6, HAIL = 20, AWAY = 24;
-// How far one sees who is after the combine, how fast they all come, and how fast somebody creeps through the wheat.
-const BLIND = 1.6, HURRY = 3.1, RUSH = 1.25, CREEP = 2.9;
+// How far one sees who is after the combine, how fast they all come, how fast somebody creeps through the wheat, and how
+// much harder they strike than somebody who strolls about on a farm: the noise has made them wild.
+const BLIND = 1.6, DAZED = 0, HURRY = 3.1, RUSH = 1.25, CREEP = 2.9, FURY = 1.3;
 // Its last way: seconds from the first stroke of the engine until it moves, how fast it gets, and how fast that comes.
 const ROAR = 2.5, TOP = 3.7, PULL = 2.5;
 
@@ -67,22 +68,24 @@ export function createCombine(g) {
 
   // ---------- who comes, and from where ----------
   const side = {
-    south: [-28.3, -19.4, -19.2, -14.6], north: [-27.4, -16, -28.5, -26.7], west: [-28.6, -26.8, -28.3, -17], ahead: [-19.6, -15.2, -25, -21.2], orchard: [-12.4, -7.6, -28.4, -18.2],
+    south: [-28.3, -19.4, -19.2, -14.6], north: [-27.4, -16, -28.5, -26.7], west: [-28.6, -26.8, -28.3, -17], orchard: [-12.4, -7.6, -28.4, -18.2],
+    // For its last way: before its nose, and beyond the wheat.
+    ahead: [-19.8, -15.2, -24.7, -21.5], beyond: [-14.4, -9.8, -25.4, -20.8],
   };
   // A free place on that side: in the wheat, where nobody sees him, or among the trees, out of the picture if that is possible.
   function spot(from) {
-    const [x0, x1, z0, z1] = side[from], wood = from === "orchard", list = [];
+    const [x0, x1, z0, z1] = side[from], wood = from === "orchard" || from === "beyond", last = from === "ahead" || from === "beyond", list = [];
     for (let i = 0; i < 60; i++) {
       const p = { x: x0 + random() * (x1 - x0), z: z0 + random() * (z1 - z0) }, d = gap(p, s);
-      if ((!wood && !site.wheat(p.x, p.z)) || d < 6 || g.world.blocked(p.x, p.z, 0.35, null, 0) || g.foes.some((f) => gap(f, p) < 1.1)) continue;
-      list.push({ ...p, worth: random() * 2 + (wood && inView(p.x - s.x, p.z - s.z, innerWidth / innerHeight) ? 6 : 0) + (from === "ahead" ? 0 : abs(d - 9) * 0.4) });
+      if ((!wood && !site.wheat(p.x, p.z)) || d < (last ? 3 : 6) || g.world.blocked(p.x, p.z, 0.35, null, 0) || g.foes.some((f) => gap(f, p) < 1.1)) continue;
+      list.push({ ...p, worth: random() * 2 + (wood && inView(p.x - s.x, p.z - s.z, innerWidth / innerHeight) ? 6 : 0) + (last ? 0 : abs(d - 9) * 0.4) });
     }
     return list.sort((a, b) => a.worth - b.worth)[0] || null;
   }
   // He goes for the combine, or for the hero.
-  function enlist(f, go) {
-    Object.assign(f, { cab: true, go, plain: f.spec, fist: 0.2 + random() * 0.6, blows: 3 + Math.floor(random() * 3), deaf: go });
-    if (go) f.spec = { ...f.spec, sight: BLIND };
+  function enlist(f, go, sight = BLIND) {
+    Object.assign(f, { cab: true, go, plain: f.spec, fist: 0.2 + random() * 0.6, blows: 3 + Math.floor(random() * 3), deaf: go, fury: FURY });
+    if (go) f.spec = { ...f.spec, sight };
     seat(f);
   }
   // The nearest place at its hull that nobody has taken.
@@ -92,14 +95,15 @@ export function createCombine(g) {
   }
   function send(dt) {
     if (!v.queue.length || (v.next -= dt) > 0) return;
-    v.next = 0.45 + random() * 0.6;
+    v.next = v.phase === "work" ? 0.45 + random() * 0.6 : 0.12;
     const q = v.queue.shift(), p = spot(q.from) || spot("south") || spot("orchard");
     if (!p) return void v.queue.push(q);
     const f = g.spawn(q.kind, p.x, p.z, { id: q.id, alert: false });
     if (q.cheap) f.spec = { ...f.spec, ...CHEAP };
-    enlist(f, q.go);
+    // On its last way nobody looks at the hero any more.
+    enlist(f, q.go, q.cheap ? DAZED : BLIND);
     // Out of the wheat they come on their bellies: only the ears move where they are. The others run out from under the trees.
-    if (q.from !== "orchard") Object.assign(f, { low: 1e-3, sleep: true, crept: 0, dir: Math.atan2(o.x - f.x, o.z - f.z) });
+    if (site.wheat(p.x, p.z)) Object.assign(f, { low: 1e-3, sleep: true, crept: 0, dir: Math.atan2(o.x - f.x, o.z - f.z) });
     else if (!q.go) f.alert = true;
   }
   // The next push.
@@ -159,7 +163,8 @@ export function createCombine(g) {
     // The starter turns as long as nobody disturbs him.
     if (!beat && !v.cough && (v.crank -= dt) < 0) { v.crank = 1.5 + random(); v.shiver = max(v.shiver, 0.4); play("starter"); smoke(0x8a8a8a, { wide: 0.7, thick: 0.35 }); }
     v.held = beat ? v.held + dt : 0;
-    if ((v.chat -= dt) < 0 && d < 16) { v.chat = 8 + random() * 5; say(w.amid[v.told++ % w.amid.length]); } else if (v.held > 2.2 && v.chat < 6.5 && d < 16) { v.chat = 9; v.held = -4; say(w.stuck[v.told++ % w.stuck.length]); }
+    // He has other things to do than to talk: a word now and then, sooner when they keep him from it.
+    if ((v.chat -= dt) < 0 && d < 16) { v.chat = 14 + random() * 6; say(w.amid[v.told++ % w.amid.length]); } else if (v.held > 2.6 && v.chat < 9 && d < 16) { v.chat = 16; v.held = -6; say(w.stuck[v.told++ % w.stuck.length]); }
   }
 
   // ---------- its last way ----------
@@ -170,12 +175,12 @@ export function createCombine(g) {
     play("starter");
     say(w.go);
     for (const f of crew()) lure(f);
-    for (let i = 0; i < MOWN; i++) v.queue.push({ id: id(9, i), kind: i % 4 === 3 ? S : F, go: true, cheap: true, from: i % 3 === 2 ? "orchard" : "ahead" });
+    for (let i = 0; i < MOWN; i++) v.queue.push({ id: id(9, i), kind: i % 4 === 3 ? S : F, go: true, cheap: true, from: i % 5 < 3 ? "ahead" : "beyond" });
     v.next = 0.1;
     g.save();
   }
   // From now on he has eyes only for what makes this noise.
-  function lure(f) { if (f.sleep) return; Object.assign(f, { go: true, alert: false, act: 0, aim: 0, deaf: true, calm: 0, spec: { ...(f.plain || f.spec), sight: 0.5 } }); }
+  function lure(f) { if (f.sleep) return; Object.assign(f, { go: true, alert: false, act: 0, aim: 0, deaf: true, calm: 0, spec: { ...(f.plain || f.spec), sight: DAZED } }); }
   function roaring() {
     const t = v.t, u = clamp((t - 0.55) / 1.4, 0, 1);
     if (t > 0.55 && !v.bang) { v.bang = true; play("ignite"); g.shake(0.3); }
@@ -257,7 +262,7 @@ export function createCombine(g) {
   function bale() { if (hay) g.world.remove(hay); hay = null; g.play("rustle"); play("thresh"); g.shake(0.3); chaff?.throw(LANE.bale, 0.9, o.z, 90, [2.2, 2.6, 0], 3.4); for (let i = 0; i < 7; i++) fog?.add(LANE.bale + random() * 1.4, 0.6 + random(), o.z + (random() - 0.5) * 2.4, 0xe0c080, { wide: 2.2, long: 1.3, thick: 0.55, way: [1.2, 0.7, (random() - 0.5) * 2] }); site.lane(g.world)?.burst(); }
   // An apple tree stops it, and that was all it had.
   function stop() {
-    Object.assign(v, { phase: "end", t: 0, speed: 0, spat: 0 });
+    Object.assign(v, { phase: "end", t: 0, speed: 0, spat: 0, queue: [] });
     play("bump");
     g.shake(0.4);
     const tree = g.world.objects.find((q) => q.t === "fruit" && abs(q.x - o.x - NOSE) < 1.2 && abs(q.z - o.z) < 1.5);
@@ -278,7 +283,10 @@ export function createCombine(g) {
     if (t > 1.5 && t < 5.5 && (v.steam = (v.steam || 0) - dt) < 0) { v.steam = 0.16; fog?.add(o.x - 1.8 + random() * 0.6, 2.4, o.z + (random() - 0.5) * 0.6, 0xdde4e6, { wide: 1.3, long: 1.7, thick: 0.4, way: [0.2, 1.1, 0] }); if (!v.hiss) { v.hiss = true; play("steam"); } }
     if (t > 2.1 && !v.bye) { v.bye = true; say(w.end); }
     if (t < 4.4) return false;
-    if (!calm) { if (!v.last && d < 14) { v.last = true; say(w.last); } return false; }
+    // Nobody of them is left, and whoever else has noticed the hero somewhere on the farm does not come any nearer: then he
+    // does not wait for ever.
+    const list = crew(), upon = !calm && (list.length > 0 || t < 9 || g.foes.some((f) => f.alert && !f.sleep && !f.spec.timid && gap(f, s) < 6));
+    if (upon) { if (!v.last && list.length && d < 14) { v.last = true; say(w.last); } return false; }
     return d < 8;
   }
   const PHASES = {
