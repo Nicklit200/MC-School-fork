@@ -64,4 +64,4 @@ export function createSmoke(root, clock, { pot, to }) {
   };
 }
 // Over the pin of the wood, as long as somebody makes smoke there.
-export const plume = '<em class="plume" aria-hidden="true"><b></b><b></b><b></b><b></b></em>';
+export const plume = '<em class="plume" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></em>';

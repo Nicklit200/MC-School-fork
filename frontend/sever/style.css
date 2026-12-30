@@ -306,8 +306,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .pin:after { content: ""; position: absolute; inset: -14px; }
 /* Smoke over the wood: somebody is alive there. */
 .plume { position: absolute; left: 50%; top: 0.2em; pointer-events: none; }
-.plume b { position: absolute; left: -0.45em; bottom: 0; width: 0.9em; height: 0.9em; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #e6e2d8, #a9aba8 55%, #8a908e00 72%); opacity: 0; animation: plume 4.8s linear infinite; }
-.plume b:nth-child(2) { animation-delay: -1.2s; } .plume b:nth-child(3) { animation-delay: -2.4s; } .plume b:nth-child(4) { animation-delay: -3.6s; }
+.plume b { position: absolute; left: -0.6em; bottom: 0; width: 1.2em; height: 1.2em; border-radius: 50%; background: radial-gradient(circle at 42% 38%, #ebe7ddd9, #b9bab6a8 38%, #8f949200 70%); opacity: 0; animation: plume 5s linear infinite; }
+.plume b:nth-child(2) { animation-delay: -1s; } .plume b:nth-child(3) { animation-delay: -2s; } .plume b:nth-child(4) { animation-delay: -3s; } .plume b:nth-child(5) { animation-delay: -4s; }
 @keyframes plume { 0% { opacity: 0; transform: translate(0, 0) scale(0.35); } 12% { opacity: 0.85; } 60% { opacity: 0.55; } 100% { opacity: 0; transform: translate(0.9em, -3.6em) scale(1.9); } }
 @media (prefers-reduced-motion: reduce) { .plume b { animation-play-state: paused; } }
 .afar { display: flex; align-items: center; gap: 0.5em; color: #9fe8b4; }

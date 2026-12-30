@@ -123,10 +123,10 @@ function cabin(g) {
   g.add("wood", box, 0x6f4f38, [DOOR.x, DOOR.high + 0.16, FRONT + 0.03], [DOOR.half * 2 + 0.36, 0.15, 0.34]);
   for (const [z, y, w] of [[FRONT + 0.34, 0.12, 1.25], [FRONT + 0.55, 0.115, 1.3]]) g.add("wood", box, 0xa98a68, [DOOR.x, y, z], [w, 0.06, 0.19]);
   for (const i of [-1, 1]) g.add("wood", box, 0x6f5a46, [DOOR.x + i * 0.5, 0.05, FRONT + 0.44], [0.12, 0.09, 0.44]);
-  g.add("plain", box, 0x1d1510, [DOOR.x, 0.09, FRONT - 0.5], [1.1, 0.03, 1.1]);
+  g.add("wood", box, 0x6a4c36, [MID, 0.085, cz], [wide - 0.2, 0.03, deep - 0.2]);
   // A fire burns in there. As long as the door is shut it shows only through the cracks.
   g.add("glow", box, 0xc98238, [DOOR.x, 0.11, FRONT - 0.36], [0.92, 0.02, 0.84]).add("glow", box, 0xf0b05a, [DOOR.x, 0.125, FRONT - 0.24], [0.66, 0.02, 0.56]);
-  g.add("glow", box, 0x9a5a28, [DOOR.x, 0.9, FRONT - 0.95], [1.1, 1.7, 0.03]).add("glow", box, 0xd88f42, [DOOR.x, 0.7, FRONT - 0.92], [0.7, 1.1, 0.03]);
+  g.add("glow", box, 0x8a5026, [DOOR.x - 0.35, 0.95, FRONT - 0.98], [1.8, 1.75, 0.03]).add("glow", box, 0xd88f42, [DOOR.x - 0.1, 0.7, FRONT - 0.95], [0.75, 1.1, 0.03]).add("glow", box, 0x6a3c1e, [LEFT + 0.2, 0.95, FRONT - 0.55], [0.03, 1.75, 0.9]);
   // Antlers on a shield above the door.
   const hy = DOOR.high + 0.62, hz = FRONT + 0.2;
   g.add("wood", cyl, 0x5b3c28, [DOOR.x, hy, hz], [0.3, 0.06, 0.36], [P / 2, 0, 0]).add("plain", ball, 0xd9ccb2, [DOOR.x, hy, hz + 0.07], [0.15, 0.2, 0.12]);
