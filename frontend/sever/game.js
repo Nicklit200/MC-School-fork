@@ -834,7 +834,7 @@ const STILL = { run: 0, load: 0, fell: 0, sway: 0, pull: 0, step: 0, move: 0, cr
 const power = createPower({
   s, burst, float, noise, kill, say, changed, play, hidden, isBoss, isBig, dist, chop, fail, gap: (o) => gap(o), reachOf: (o) => reachOf(o),
   get foes() { return foes; }, get world() { return world; }, get facing() { return facing; }, set facing(a) { facing = a; },
-  puff: (x, y, z, hex, wide, long) => puffs.add(x, y + floorY, z, hex, wide, long), shake: (v) => (shake = Math.max(shake, v)), fight: () => (combat = 6),
+  puff: (x, y, z, hex, wide, long) => puffs.add(x, y + floorY, z, hex, wide, long), shake: (v) => (shake = Math.max(shake, v)), fight: () => (combat = 6), shove: (dx, dz) => slide(s, dx, dz, girth(), "hero"),
 });
 // Firearms. The gun has its own slot and button, so the melee weapon stays at hand.
 const gun = () => ITEMS[s.gear.gun?.k];

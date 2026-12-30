@@ -288,7 +288,7 @@ function muffled(t) {
 }
 // ---------- a motor that goes on running ----------
 // Its strokes as two rough waves, one an octave below, the exhaust as noise in the same beat, the chain high above it, and
-// what the chain tears at. It lives only as long as somebody keeps asking for it: every call carries it a quarter of a
+// what the chain tears at. It lives only as long as somebody keeps asking for it: every call carries it a third of a
 // second further, then it fades away by itself. So it stops whatever becomes of the game.
 let motor = null;
 function engine() {
@@ -322,7 +322,7 @@ export function throttle(run, load = 0, wood = true) {
   const t = ac.currentTime;
   motor ??= engine();
   const m = motor;
-  m.until = t + 0.25;
+  m.until = t + 0.35;
   if (t < m.next && m.run === run) return;
   Object.assign(m, { next: t + 0.045, run });
   // Under load it goes down and its voice becomes even.
@@ -340,7 +340,7 @@ export function throttle(run, load = 0, wood = true) {
   to(m.chatter.gain, (wood ? 0.34 : 0.45) * load, 0.03);
   // Loud enough to be strong, and not louder than a shot.
   m.out.gain.cancelScheduledValues(t);
-  to(m.out.gain, run ? 0.19 : 0.15, 0.03);
+  to(m.out.gain, run ? 0.19 : 0.13, 0.03);
   m.out.gain.setTargetAtTime(0, m.until, 0.05);
 }
 // Quiet at once. down: it runs out by itself, the last strokes come slower.
