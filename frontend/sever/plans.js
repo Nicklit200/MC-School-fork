@@ -10,8 +10,6 @@ import { line } from "./people.js";
 const MORE = Math.round((STURDY - 1) * 100), big = (t) => t[0].toUpperCase() + t.slice(1), img = (url, cls = "") => '<i class="' + cls + '" style="background-image:url(' + url + ')"></i>';
 const minutes = (sec) => { const n = Math.max(1, Math.ceil(sec / 60)); return n + " " + (n % 10 === 1 && n % 100 !== 11 ? "минуту" : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? "минуты" : "минут"); };
 const bottles = (n) => num(n, "бутылка", "бутылки", "бутылок");
-// How to find the one it takes, in words he can follow.
-const TRACE = { carpenter: ": над сторожкой дым" };
 
 // Why nothing can be built just now, or nothing.
 export const hindered = (s) => (s.wave ? "Сначала отбейте атаку" : s.zone ? "Вернитесь домой: строить можно только там" : "");
@@ -38,7 +36,7 @@ export function plans(s, { art, btn, mats, views }) {
       '<i class="line drip' + (full ? " full" : "") + '"><i style="width:' + Math.round(100 * (full ? 1 : part)) + '%"></i></i>' + (full ? '<p class="note bad">На складе нет места. Поставьте ещё полку, и вода придёт сама.</p>' : '<p class="note">Бутылка воды приходит на склад каждые ' + minutes(every) + " игры. Пить у насоса можно всегда.</p>") + "</section>";
   }
   const leads = s.follow?.k === next.who, shut = hindered(s), short = missing(s, next.cost).length, seek = !here && !leads && line(s, next.who)?.id === "find";
-  const man = '<div class="who' + (here ? " ok" : "") + '">' + img(views.face(next.who), "face") + "<p><b>" + (here ? who.name + ", " + who.job : "Нужен " + who.job) + "</b>" + (here ? "Живёт у вас и готов строить" : leads ? "Он идёт с вами. Доведите его до дома" : big(who.seek) + (TRACE[next.who] || "")) + "</p>" + glyph(here ? "check" : "lock") + "</div>";
+  const man = '<div class="who' + (here ? " ok" : "") + '">' + img(views.face(next.who), "face") + "<p><b>" + (here ? who.name + ", " + who.job : "Нужен " + who.job) + "</b>" + (here ? "Живёт у вас и готов строить" : leads ? "Он идёт с вами. Доведите его до дома" : big(who.seek)) + "</p>" + glyph(here ? "check" : "lock") + "</div>";
   const why = shut || (!here ? "" : short ? "Не хватает материалов" : "");
   return left(paper(house(0, "Сейчас") + '<svg class="turns" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9h10V4l8 8-8 8v-5H3Z"/></svg>' + house(1, "После"))) + '<section class="plan house"><h1>Крепкий дом</h1>' + man + mats(next.cost) + (why ? '<p class="why">' + why + "</p>" : "") +
     "<footer>" + (seek && !shut ? btn("seek:" + next.who, "Показать дорогу", "gold wide") : btn("strengthen", "Построить", "gold wide", !!shut || !canRaise(s, s.home))) + "</footer></section>";
