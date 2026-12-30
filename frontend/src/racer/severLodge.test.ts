@@ -35,6 +35,7 @@ vi.mock('three', async (load) => {
 const KEY = 'mindcrafti.sever.v2', DT = 1 / 30, HALF = 5, ALL = 10
 let g: any, s: any, pages = 0
 const $ = (q: string) => document.querySelector(q) as HTMLElement
+const press = (code: string, type = 'keydown') => window.dispatchEvent(new KeyboardEvent(type, { code }))
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const lodge = () => g.world.objects.find((o: any) => o.t === 'lodge')
 const run = (seconds: number, each?: () => unknown) => { for (let t = 0; t < seconds - 1e-9; t += DT) { g.update(DT); if (each?.()) return t + DT } return null }
@@ -189,6 +190,17 @@ describe('Sever lodge', () => {
     run(9, () => { const more = g.foes.length > 0; if (!more) alone(); return more })
     expect(s.open.lodge).toBe(HALF)
     fine(g.foes, 2)
+    // Through the door he tells him so, and tells him as well when it is quiet again.
+    const voice = () => { g.animate(DT); return $('.voice').hidden ? '' : $('.voice').textContent }
+    expect(voice()).toBe('Слышишь? Из леса идут. Отбейся, дверь подождёт.')
+    press('KeyW')
+    run(0.1)
+    press('KeyW', 'keyup')
+    run(0.8, () => { voice() })
+    expect([g.job, voice()]).toEqual([null, 'Слышишь? Из леса идут. Отбейся, дверь подождёт.'])
+    alone()
+    run(1.4)
+    expect(voice()).toBe('Тихо. Руби дальше, немного осталось.')
     alone()
     work()
     run(6, () => { alone(); return title() })

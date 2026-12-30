@@ -230,9 +230,9 @@ const SOUNDS = {
   mine(t) { for (const f of [1730, 2590, 3840]) tone(f * rnd(0.97, 1.03), t, 0.24, 0.085, "sine", sfx, 0.001); hiss(t, 0.09, 2300, 0.42, { wet: 0.3 }); tone(170, t, 0.09, 0.3, "sine", sfx, 0.002, 0.5); },
   // The mine at home: the wheel creaks, the cart rattles over a joint of the rails, ore falls into the box, a knock from below.
   winch(t, v) { tone(rnd(250, 300), t, 0.34, 0.03 * v, "sawtooth", sfx, 0.1, rnd(0.8, 1.2)); hiss(t + 0.16, 0.03, 2400, 0.12 * v); },
-  wagon(t, v) { for (const d of [0, 0.1]) { tone(rnd(125, 150), t + d, 0.07, 0.17 * v, "triangle", sfx, 0.002, 0.7); hiss(t + d, 0.04, 2100, 0.13 * v); } hiss(t, 0.3, 240, 0.2 * v, { type: "lowpass", attack: 0.05 }); },
-  spill(t, v) { for (let i = 0; i < 8; i++) hiss(t + i * 0.05 + rnd(0, 0.03), 0.09, rnd(500, 1700), 0.24 * v); tone(140, t + 0.06, 0.14, 0.26 * v, "sine", sfx, 0.003, 0.6); },
-  knock(t, v) { for (let i = 0; i < 3; i++) { const a = t + i * 0.42 + rnd(0, 0.05); tone(rnd(88, 104), a, 0.16, 0.2 * v, "sine", sfx, 0.003, 0.7); hiss(a, 0.06, 520, 0.15 * v, { type: "lowpass", wet: 0.9 }); } },
+  wagon(t, v) { for (const d of [0, 0.1]) { tone(rnd(125, 150), t + d, 0.07, 0.1 * v, "triangle", sfx, 0.002, 0.7); hiss(t + d, 0.04, 2100, 0.09 * v); } hiss(t, 0.3, 240, 0.12 * v, { type: "lowpass", attack: 0.05 }); },
+  spill(t, v) { for (let i = 0; i < 8; i++) hiss(t + i * 0.05 + rnd(0, 0.03), 0.09, rnd(500, 1700), 0.13 * v); tone(140, t + 0.06, 0.14, 0.12 * v, "sine", sfx, 0.003, 0.6); },
+  knock(t, v) { for (let i = 0; i < 3; i++) { const a = t + i * 0.42 + rnd(0, 0.05); tone(rnd(88, 104), a, 0.16, 0.075 * v, "sine", sfx, 0.003, 0.7); hiss(a, 0.06, 520, 0.08 * v, { type: "lowpass", wet: 0.9 }); } },
   fall(t) { for (let i = 0; i < 9; i++) hiss(t + i * 0.075 + rnd(0, 0.04), 0.05, rnd(900, 2300), 0.2); hiss(t + 0.35, 0.8, 1500, 0.2, { attack: 0.4 }); tone(72, t + 1, 0.4, 0.6, "sine", sfx, 0.004, 0.5); hiss(t + 1, 0.5, 480, 0.45, { wet: 0.4 }); },
   crumble(t) { for (let i = 0; i < 8; i++) hiss(t + i * 0.045, 0.09, rnd(400, 1500), 0.24); },
   pick(t) { hiss(t, 0.1, 2600, 0.14, { q: 1.2 }); hiss(t + 0.07, 0.09, 1500, 0.14); tone(520, t + 0.05, 0.12, 0.06, "sine", sfx, 0.004, 1.4); },
@@ -254,6 +254,12 @@ const SOUNDS = {
   bandage(t) { hiss(t, 0.3, 3100, 0.22, { attack: 0.03, bend: 1.7, q: 0.9 }); hiss(t + 0.34, 0.16, 1500, 0.12); },
   craft(t) { for (let i = 0; i < 3; i++) { hiss(t + i * 0.16, 0.05, 2100, 0.28); tone(420 + i * 45, t + i * 0.16, 0.09, 0.17, "triangle", sfx, 0.002, 0.7); } bell(t + 0.5, [659, 988], 0.09, 0.06); },
   build(t) { for (let i = 0; i < 4; i++) { tone(170, t + i * 0.13, 0.1, 0.35, "triangle", sfx, 0.002, 0.6); hiss(t + i * 0.13, 0.04, 1700, 0.3); } },
+  // The people at their work, quietly and further away the quieter: a nail, a hand saw, a file, the anvil, a poker in the coals.
+  nail(t, v) { tone(rnd(290, 340), t, 0.07, 0.3 * v, "triangle", sfx, 0.001, 0.6); hiss(t, 0.035, 2100, 0.3 * v, { wet: 0.12 }); tone(1450, t, 0.05, 0.05 * v, "sine", sfx, 0.001, 0.9); },
+  handsaw(t, v) { hiss(t, 0.3, 1250, 0.24 * v, { q: 1.6, attack: 0.09, bend: 1.5 }); hiss(t + 0.4, 0.26, 1900, 0.15 * v, { q: 1.6, attack: 0.08, bend: 0.65 }); },
+  rasp(t, v) { hiss(t, 0.2, 3300, 0.17 * v, { q: 2.6, attack: 0.05, bend: 1.25 }); tone(rnd(1180, 1260), t, 0.18, 0.012 * v, "sawtooth", sfx, 0.05, 1.1); },
+  anvil(t, v) { for (const f of [1180, 2360, 3510]) tone(f * rnd(0.98, 1.02), t, 0.3, 0.05 * v, "sine", sfx, 0.001); hiss(t, 0.03, 2800, 0.2 * v, { wet: 0.15 }); },
+  poke(t, v) { hiss(t, 0.34, 900, 0.22 * v, { q: 0.9, attack: 0.1, bend: 0.7 }); for (let i = 0; i < 4; i++) hiss(t + rnd(0.05, 0.4), 0.02, 3400, 0.16 * v); },
   shot(t) { hiss(t, 0.07, 1900, 1.1, { wet: 0.5, q: 0.4 }); hiss(t, 0.3, 420, 0.8, { type: "lowpass", wet: 0.6 }); tone(170, t, 0.14, 0.7, "sine", sfx, 0.001, 0.3); },
   burst(t) { hiss(t, 0.05, 2100, 0.7, { wet: 0.25, q: 0.5 }); tone(190, t, 0.07, 0.45, "sine", sfx, 0.001, 0.35); },
   bow(t) { tone(210, t, 0.16, 0.35, "triangle", sfx, 0.001, 0.5); hiss(t, 0.16, 2600, 0.22, { bend: 0.4 }); tone(95, t, 0.06, 0.3, "sine", sfx, 0.001, 0.6); },
@@ -295,7 +301,7 @@ function muffled(t) {
 }
 // ---------- a motor that goes on running ----------
 // Its strokes as two rough waves, one an octave below, the exhaust as noise in the same beat, the chain high above it, and
-// what the chain tears at. It lives only as long as somebody keeps asking for it: every call carries it a quarter of a
+// what the chain tears at. It lives only as long as somebody keeps asking for it: every call carries it a third of a
 // second further, then it fades away by itself. So it stops whatever becomes of the game.
 let motor = null;
 function engine() {
@@ -329,7 +335,7 @@ export function throttle(run, load = 0, wood = true) {
   const t = ac.currentTime;
   motor ??= engine();
   const m = motor;
-  m.until = t + 0.25;
+  m.until = t + 0.35;
   if (t < m.next && m.run === run) return;
   Object.assign(m, { next: t + 0.045, run });
   // Under load it goes down and its voice becomes even.
@@ -347,7 +353,7 @@ export function throttle(run, load = 0, wood = true) {
   to(m.chatter.gain, (wood ? 0.34 : 0.45) * load, 0.03);
   // Loud enough to be strong, and not louder than a shot.
   m.out.gain.cancelScheduledValues(t);
-  to(m.out.gain, run ? 0.19 : 0.15, 0.03);
+  to(m.out.gain, run ? 0.19 : 0.13, 0.03);
   m.out.gain.setTargetAtTime(0, m.until, 0.05);
 }
 // Quiet at once. down: it runs out by itself, the last strokes come slower.

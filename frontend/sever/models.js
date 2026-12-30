@@ -9,6 +9,7 @@ import { lodge, pointer, woodsman } from "./lodge.js";
 import { chainsaw } from "./saw.js";
 import { mine } from "./mine.js";
 import { forge, isTitan, thing, vein } from "./titan.js";
+import { home } from "./homes.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -392,6 +393,7 @@ function clone({ g, names: q, joints }) {
   m.bind(new T.Skeleton(bones, bones.map(() => new T.Matrix4())), new T.Matrix4());
   return { g: bones[0], hips: bones[q.hips], torso: bones[q.torso], head: bones[q.head], hold: bones[q.hold], arms: q.arms.map(([up, low, hand]) => ({ up: bones[up], low: bones[low], hand: bones[hand] })), legs: q.legs.map(([up, low]) => ({ up: bones[up], low: bones[low] })) };
 }
+export { fuse, clone };
 export function infected(kind) {
   const v = Math.floor(Math.random() * 5), key = kind + v;
   if (!bodies[key]) { rough = true; bodies[key] = apart(kind.length * 991 + kind.charCodeAt(0) * 37 + v * 4513, () => fuse(dead(kind, v))); rough = false; }
@@ -732,6 +734,7 @@ export function scenery(t, grade = 0, seed) {
   // Stand-ins until these have a picture of their own.
   if (t === "adit" || t === "mine") return scenery("hut", grade, seed);
   if (["wall", "loop", "gate"].includes(t)) return fort(t, grade);
+  if (t === "camp" || t === "hut") return home(t, grade);
   if (SHELVES[t]) { const { b, ends } = shelf(t, grade, seed); return unpack(b, ends, seed); }
   const g = new Kit(), P = Math.PI;
   const rock = (tint, at, size, r = rand() * 6) => g.add("rock", pick(stones), tint, at, size, [0, r, 0]);
@@ -821,23 +824,6 @@ export function scenery(t, grade = 0, seed) {
   }
   if (t === "print") {
     g.add("wood", box, 0x9b8767, [0, 0.3, 0], [0.8, 0.6, 0.6]).add("shiny", cyl, 0x2f6fae, [0, 0.72, 0], [0.2, 0.9, 0.2], [0, 0.4, P / 2]).add("plain", box, 0x7fc4ff, [0, 0.62, 0.2], [0.55, 0.02, 0.3], [0.1, 0.3, 0]).add("glow", ball, 0x7fd0ff, [0, 1.15, 0], [0.12, 0.12, 0.12]);
-  }
-  if (t === "camp") {
-    for (const i of [-1, 1]) g.add("canvas", box, 0xa8a070, [-0.35, 0.72, i * 0.5], [1.7, 0.05, 1.5], [i * 0.98, 0, 0]);
-    g.add("wood", cyl, 0x8a6a4c, [-0.35, 1.32, 0], [0.07, 1.9, 0.07], [0, 0, P / 2]);
-    for (let i = 0; i < 6; i++) g.add("wood", box, i % 2 ? 0xe0c294 : 0xc9a878, [0.95, 0.06 + (i >> 1) * 0.1, (i % 2) * 0.28 - 0.14], [0.8, 0.08, 0.24], [0, 0.1 * i, 0]);
-  }
-  if (t === "hut") {
-    planks(g, 2.8, 2.4, 0.08, 0x9b8767);
-    for (let y = 0; y < 8; y++) {
-      const tone2 = y % 2 ? 0xb08a5e : 0x9c784f, h = 0.24 + y * 0.24;
-      g.add("wood", box, tone2, [0, h, -1.12], [2.7, 0.22, 0.12]);
-      for (const x of [-1.32, 1.32]) g.add("wood", box, tone2, [x, h, 0], [0.12, 0.22, 2.3]);
-      for (const x of [-0.92, 0.92]) g.add("wood", box, tone2, [x, h, 1.12], [0.86, 0.22, 0.12]);
-    }
-    g.add("wood", box, 0x6a4a34, [0, 0.95, 1.1], [0.92, 1.75, 0.07]).add("shiny", ball, 0xe0b040, [0.32, 0.95, 1.16], [0.07, 0.07, 0.07]).add("glow", box, 0xffc870, [0.92, 1.2, 1.19], [0.4, 0.4, 0.03]);
-    for (const i of [-1, 1]) g.add("metal", box, 0x7a4a38, [0, 2.4, i * 0.68], [3.1, 0.08, 1.65], [i * 0.5, 0, 0]);
-    g.add("brick", box, 0xc9aeb0, [-0.9, 2.75, -0.5], [0.34, 0.9, 0.34]);
   }
   if (t === "siren") {
     g.add("wood", box, 0xa08d6c, [0, 1.3, 0], [0.16, 2.6, 0.16]).add("metal", box, 0x6d7d86, [0, 0.75, 0.13], [0.34, 0.46, 0.14]).add("glow", ball, 0xff5a3c, [0, 0.85, 0.21], [0.12, 0.12, 0.06]).add("shiny", box, 0xc23a28, [0, 2.6, 0], [0.24, 0.24, 0.24]);
