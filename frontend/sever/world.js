@@ -1,17 +1,32 @@
 // Lays out each place: ground, scenery, resources and who waits there.
 import * as T from "three";
 import { lockOf } from "./roads.js";
-import { LOOT, NODES, REGROW, FOLK, FORT, BUILDS, LOOSE, isTree } from "./data.js";
+import { LOOT, NODES, REGROW, FORT, BUILDS, LOOSE, SPOT, isTree } from "./data.js";
 import { put } from "./inventory.js";
 import { fillOf, isShelf } from "./stock.js";
+import { calling, guest, nameOf, open, waits } from "./people.js";
+import { WRECK, lair } from "./cycle.js";
 import { worn } from "./guns.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
 import { mist } from "./mist.js";
 import { things, tumble } from "./shelves.js";
-import { M, soil, crackTex, tileTex, tree, scenery, human, FACES, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
+import { dwell, whole } from "./manor.js";
+import { AT, onTrack } from "./adit.js";
+import { villager } from "./homes.js";
+import { M, soil, crackTex, tileTex, tree, scenery, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
 
 export const SETTLE = 240;
+// Where people wait to be found: in which place, behind what, and who walks around it.
+export const WAITS = {
+  // Far from every border: nobody shall think that he only has to take a step to be out.
+  cell: { at: [9.3, -9.7, 0], glade: [10.4, -6.6, 2.6], guard: [["walker", 10, -7.8], ["walker", 10.8, -7.8], ["runner", 8.2, -6.8]] },
+  // glade: middle and size of the ground before the door on which nothing big grows, and where nobody walks about but those
+  // who have smelled him.
+  lodge: { at: [11, -13, 0], glade: [11.4, -8.7, 4.4], guard: [["walker", 10.4, -11], ["walker", 11.2, -11], ["runner", 8, -8.6]] },
+  // block: what stands before it and is in the way.
+  adit: { at: [...AT, 0], glade: [2, -13.4, 3.4], block: [[4.35, -13.85, 0.62]], guard: [["heavy", 2.8, -15], ["walker", 1.2, -15], ["runner", -1.6, -12.6]] },
+};
 export const EDGE = 21.5;
 export const SIZE = 24;
 // The pictures of the big places come when somebody first goes there. Their code comes with the game: a
@@ -27,8 +42,8 @@ export const MOODS = [
   { sun: 0xffe0bc, power: 3.7, dir: [-10, 10, 7], sky: 0xb8cce4, earth: 0x68645e, fill: 2.7, fog: 0x2e363c, near: 26, far: 46, grass: 0x9aa680, air: 0.8 },
   { sun: 0xffc8a8, power: 3.5, dir: [-10, 9.5, 8], sky: 0xa8c0e4, earth: 0x5c646c, fill: 3, fog: 0x1d2a34, near: 25, far: 45, grass: 0x84a08c, air: 0.6 },
 ];
-const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
-const BOXES = { cell: [1.1, 1.1], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1],
+const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, titan: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
+const BOXES = { cell: [2.7, 1.25], lodge: [1.9, 1.45], adit: [4.6, 2.5], mine: [1.4, 1.95], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1],
   // What is longer than deep, so that it matters which way it is turned.
   bench: [1, 0.5], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], cabinet: [0.59, 0.32], board: [0.8, 0.12], bike: [0.3, 1] };
 // Nobody runs into these, but they need their room when he puts something down.
@@ -140,11 +155,12 @@ export function createWorld(scene, s, arrive) {
   const plan = [], holes = [];
   let falling = [];
   let kept = null;
-  const free = (x, z, d) => !(kept && Math.hypot(kept[0] - x, kept[1] - z) < d + RADIUS.print) && !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.r || (o.hw ? Math.max(o.hw, o.hd) : 0))) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
+  const glade = Object.entries(WAITS).find(([p]) => SPOT[p].zone === zone)?.[1].glade;
+  const free = (x, z, d) => !(zone === 2 && onTrack(x, z, 0.75 + d * 0.5)) && !(glade && d > 1.25 && Math.hypot(glade[0] - x, glade[1] - z) < glade[2] + d * 0.3) && !(kept && Math.hypot(kept[0] - x, kept[1] - z) < d + RADIUS.print) && !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.r || (o.hw ? Math.max(o.hw, o.hd) : 0))) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
   function add(t, x, z, rot = 0, extra = {}) {
     // No two shelves carry the same things: which ones depends on the place.
     if (extra.store === "chest") extra.seed = 1 + Math.round(x * 2 + 60) * 211 + Math.round(z * 2 + 60);
-    const g = extra.rig ? extra.rig.g : place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.ruin || extra.fill || extra.built?.grade, extra.seed)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
+    const g = extra.rig ? extra.rig.g : place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.who ? +!!(extra.empty || extra.open) : extra.ruin || extra.fill || extra.built?.grade, extra.seed)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
     g.scale.setScalar(size);
     g.rotation.y = rot;
     g.position.set(x, 0, z);
@@ -165,11 +181,12 @@ export function createWorld(scene, s, arrive) {
   const scrub = (g) => { g.removeFromParent(); g.traverse((m) => m.isMesh && !m.userData.shared && m.geometry.dispose()); };
   // A broken wall of the house becomes a whole one.
   function mend(o) {
-    const { x, z, along, part } = o, g = houseWall("wood", o.brick);
+    const { x, z, along, part } = o, g = whole(s, o.brick);
     g.position.copy(o.g.position);
     g.rotation.copy(o.g.rotation);
     root.add(g);
     scrub(o.g);
+    Object.assign(o, { g, whole: true });
     Object.assign(part, { x, z, see: false, hw: along ? 1 : 0.15, hd: along ? 0.15 : 1 });
     openings.splice(openings.findIndex((v) => v.x === x && v.z === z), 1);
     objects.splice(objects.indexOf(o), 1);
@@ -188,6 +205,7 @@ export function createWorld(scene, s, arrive) {
     if (place) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77 }); }
     if (!zone && [...s.built, ...s.ruins, ...objects.filter((o) => s.spots[o.spot])].some((b) => Math.hypot(b.x - x, b.z - z) < 1.5)) return;
     if (!zone && Object.values(s.folk).some((h) => Math.hypot(h.x - x, h.z - z) < 2.8)) return;
+    if (!zone && s.built.some((b) => b.t === "mine" && Math.hypot(b.x - x, b.z - z) < 2.6)) return;
     if (t === "rock" && zone === 2) t = [t, "lead", "sulfur", t][i % 4];
     reseed(1000 + i * 77);
     add(t, x, z, rot, { id, node: NODES[t], loot: s.rests[id] ? s.rests[id] : t === "crate" ? lootFor(zone > 1 ? LOOT.army : lockOf(s, 2) ? LOOT.field : LOOT.crate) : t === "cache" ? lootFor({ chip: [1, 1, 1], bolts: [1, 3, 0.8], tape: [1, 2, 0.6], bandage: [1, 2, 0.6] }) : null });
@@ -203,11 +221,14 @@ export function createWorld(scene, s, arrive) {
   const foe = (kind, x, z, extra) => spawns.push({ kind, x, z, id: [zone, kind, x, z].join(":"), ...extra });
   // The inner passage of the house has no wall piece of its own.
   const openings = zone ? [] : [{ x: 11, z: -7, along: false }];
+  // The pictures of the house, piece by piece: a strong one looks different, see manor.js.
+  const shell = [];
   const wall = (x, z, along, type, brick) => {
     const g = houseWall(type, brick);
     g.position.set(x, 0, z);
     if (!along) g.rotation.y = Math.PI / 2;
     root.add(g);
+    shell.push({ g, x, z, type });
     if (type === "door" || type === "broken") openings.push({ x, z, along });
     const put2 = (dx, len) => walls.push({ see: type === "window" || type === "broken", ...(along ? { x: x + dx, z, hw: len, hd: 0.15 } : { x, z: z - dx, hw: 0.15, hd: len }) });
     if (type === "door") { put2(-0.82, 0.18); put2(0.82, 0.18); }
@@ -228,6 +249,13 @@ export function createWorld(scene, s, arrive) {
     add("print", x, z);
     foe("heavy", x + 1.6, z + (z > 0 ? -1.4 : 1.4), { guard: true }); foe("walker", x + (x > 0 ? -2.2 : 2.6), z, { guard: true }); foe("runner", x, z + (z > 0 ? -2.6 : 2.6), { guard: true });
   }
+  // Whoever has not been found yet, with those who have smelled him. The empty place stays.
+  for (const [p, w] of Object.entries(WAITS)) if (SPOT[p].zone === zone) {
+    const k = s.cast[p];
+    const o = add(p, ...w.at, { who: k, empty: !waits(s, k), open: open(s, k) });
+    for (const [x, z, r] of w.block || []) objects.push({ t: "block", g: o.g, x, z, l: 0, rot: 0, r, size: 1 });
+    if (waits(s, k) && !open(s, k) && (p === "lodge" || calling(s, p))) for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });
+  }
   if (place) {
     spots.push(place.start);
     spawns.push(...place.spawns);
@@ -243,6 +271,7 @@ export function createWorld(scene, s, arrive) {
     wood.position.set(7, 0, -8);
     tiles.position.set(14, 0, -5);
     root.add(wood, tiles);
+    shell.push({ g: wood, x: 7, z: -8 }, { g: tiles, x: 14, z: -5 });
     wall(4, -12, true, "wood"); wall(6, -12, true, "window"); wall(8, -12, true, "wood"); wall(10, -12, true, "wood");
     wall(3, -11, false, "wood"); wall(3, -9, false, "window"); wall(3, -7, false, "wood"); wall(3, -5, false, "wood");
     wall(4, -4, true, "wood"); wall(6, -4, true, "door"); wall(8, -4, true, "broken"); wall(10, -4, true, "window");
@@ -276,8 +305,9 @@ export function createWorld(scene, s, arrive) {
     if (!s.count["kill:home"]) foe("walker", 7.4, -9.2, { guard: true });
   } else if (zone === 1) {
     spots.push([0, 18]);
-    patches.push([0, 14, 3], [-8, -6, 3]);
-    add("sign", 2.2, 17.4, -0.4);
+    patches.push([0, 14, 3], [-8, -6, 3], [10.9, -10, 1.3], [10.7, -7.9, 0.8], [10, -6.1, 0.9], [9.6, -4.1, 0.7]);
+    // It points to the lodge.
+    add("arrow", 2.2, 17.4, Math.atan2(28.1, 8.7), { r: 0.15, leads: "lodge" });
     // Where he comes out of the fog for the first time. Whoever found the pistol at the farm finds nothing more.
     if (s.count["once:gate"] && !s.count["open:gift"]) s.gift.forEach((o, i) => { if (o?.k === "pistol") s.gift[i] = null; });
     add("gift", -2.1, 16.2, 0.45, { store: "gift", name: "Ящик у тропы" });
@@ -286,9 +316,11 @@ export function createWorld(scene, s, arrive) {
     scatter("birch", 13, null, 5, 2.6); scatter("tree", 17, null, 5, 2.4);
     scatter("rock", 7, null, 4, 1.4); scatter("stick", 16); scatter("grass", 18); scatter("bush", 11); scatter("pebble", 7);
     for (const [x, z] of [[-6, 9], [8, 11], [13, -6], [-15, 0], [-3, -3]]) foe("deer", x, z);
-    for (const [k, x, z] of [["walker", 5, 5], ["walker", -11, -5], ["runner", 9, -2], ["walker", -4, -11], ["walker", 12, -12], ["runner", -15, -14], ["wolf", 17, 9], ["wolf", 0, -8], ["walker", -16, 7]]) foe(k, x, z);
+    for (const [k, x, z] of [["walker", 5, 5], ["walker", -11, -5], ["runner", 9, -2], ["walker", -4, -11], ["walker", 12, -12], ["runner", -15, -14], ["wolf", 17, 9], ["wolf", 0, -8], ["walker", -16, 7]]) if (!waits(s, s.cast.lodge) || open(s, s.cast.lodge) || Math.hypot(x - glade[0], z - glade[1]) > 7.8) foe(k, x, z);
   } else if (zone === 2) {
     spots.push([-17, 14]);
+    // Where the rails end that lead to the old gallery.
+    add("rails", -14.7, 13.2, Math.atan2(28.8, 16.7), { r: 0.15, leads: "adit" });
     patches.push([0, 0, 5], [-12, 10, 5], [10, -10, 5], [9, 9, 4], [-12, -8, 4]);
     for (const [x, z] of [[-8, -12], [11, 9], [15, -14], [-1, 3]]) node("crate", x, z, rand());
     for (const [x, z, r] of [[-3, 9, 0.2], [8, -4, 1.5], [-12, -4, 0]]) add("ruin", x, z, r);
@@ -296,25 +328,25 @@ export function createWorld(scene, s, arrive) {
     add("tire", 2, 10); add("barrel", 6, -6); add("barrel", 6.8, -5.4); add("lamp", -14, 11, 0.7);
     scatter("ore", 14, null, 6, 1.5); scatter("copper", 8, null, 6, 1.5); scatter("coal", 9, null, 5, 1.5); scatter("rock", 11, null, 5, 1.4);
     scatter("tree", 5, (x, z) => Math.hypot(x, z) > 13, 5, 3); scatter("pebble", 14); scatter("stick", 7); scatter("grass", 8); scatter("bush", 4);
+    // Last, so that everything else keeps its number.
+    if (s.folk.smelter) scatter("titan", 3, null, 9, 1.8);
     for (const [k, x, z] of [["walker", -8, 6], ["runner", -2, -4], ["heavy", 5, 2], ["walker", 9, 6], ["runner", 13, -4], ["heavy", -10, -13], ["walker", 3, -13], ["walker", 16, 14], ["wolf", -16, -8], ["wolf", -14, -9.5]]) foe(k, x, z);
   } else {
     spots.push([0, 18]);
     patches.push([0, 4, 19], [0, -10, 16], [13, 8, 9], [-13, 8, 9]);
-    for (const [x, z, r] of [[-8, 10, 0], [-8, 3.6, 0], [-12, 8, 0], [8, 10, 0], [12, 4.5, 0], [8, 0, Math.PI / 2], [-13, -5, 0], [13.5, -7, 0], [-6, -4.5, Math.PI / 2]]) add("container", x, z, r);
+    for (const [x, z, r] of [[-8, 10, 0], [-8, 3.6, 0], [-12, 8, 0], [8, 10, 0], [12, 4.5, 0], [8, 0, Math.PI / 2], [-13, -5, 0], [13.7, -13.6, 0], [-6, -4.5, Math.PI / 2]]) add("container", x, z, r);
     for (let i = -9; i < 10; i++) if (Math.abs(i) > 1) add("fence", i * 2, -18.5);
-    for (const [x, z, r] of [[-3, 13, 0.7], [4, 4, -0.8], [-4, -9, 2.4], [6, -12, -2.2]]) {
+    for (const [x, z, r] of [[-3, 13, 0.7], [4, 4, -0.8], [-4, -9, 2.4], [6, -12, 0.75]]) {
       const o = add("lamp", x, z, r), l = new T.PointLight(0xffc27a, 30, 12, 1.7);
       l.position.set(x + Math.sin(r) * 0.95, 4.2, z + Math.cos(r) * 0.95);
       root.add(l);
       o.light = l;
     }
-    add("cell", 16, -13.5, 0, { empty: !!s.folk.gunsmith || !!s.follow });
-    if (!s.folk.gunsmith && !s.follow && s.built.some((b) => b.t === "gunbench")) { foe("walker", 14, -14.8, { guard: true }); foe("walker", 17, -11.2, { guard: true }); foe("runner", 14.4, -11.4, { guard: true }); }
     for (const [x, z] of [[0, -15], [-10.5, 12.5], [15.5, 1], [-16, -9]]) node("cache", x, z, 0);
-    for (const [x, z] of [[5.5, 12], [-15, 3], [10.5, -13], [2, -2]]) node("crate", x, z, rand());
+    for (const [x, z] of [[5.5, 12], [-15, 3], [16.8, -13.2], [2, -2]]) node("crate", x, z, rand());
     add("barrel", 5, 6.5); add("barrel", 5.8, 7); add("tire", -4.6, 7); add("junk", 3, -7); add("truck", 15, 13, -0.4, { name: "Грузовик", dead: true });
     scatter("tree", 4, (x, z) => Math.abs(x) > 15, 5, 3); scatter("pebble", 7); scatter("grass", 9); scatter("stick", 6); scatter("bush", 3);
-    for (const [k, x, z] of [["walker", 0, 7], ["runner", -4.6, 1], ["walker", 5, 1.8], ["heavy", -15, 9], ["runner", 15, -2], ["walker", 10.5, 7], ["heavy", 8, -8], ["walker", -9.5, -9], ["runner", -14, -13]]) foe(k, x, z);
+    for (const [k, x, z] of [["walker", 0, 7], ["runner", -4.6, 1], ["walker", 5, 1.8], ["heavy", -15, 9], ["runner", 15, -2], ["walker", 10.5, 7], ["heavy", 3.4, -4.6], ["walker", -9.5, -9], ["runner", -14, -13]]) foe(k, x, z);
     if (!s.count["kill:boss"]) foe("boss", 0, -11.5, { guard: true });
   }
   // What he changed at the house comes after the yard is laid out, so every tree stays where it was.
@@ -330,11 +362,15 @@ export function createWorld(scene, s, arrive) {
   if (!zone) for (const b of s.built) if (BUILDS[b.t]) add(b.t, b.x, b.z, b.rot, { built: b, ...(isShelf(b) ? { store: "chest", fill: fillOf(s, b) } : { store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined }) });
   if (!zone) for (const [k, h] of Object.entries(s.folk)) {
     // First a tent and a heap of boards, later a house of their own.
-    add(s.time - h.t > SETTLE ? "hut" : "camp", h.x, h.z, h.rot, { folk: k });
-    add("friend", ...doorstep(h), h.rot, { folk: k, rig: human(FACES[k]), name: FOLK[k].name });
+    add(s.time - h.t > SETTLE && !h.raw ? "hut" : "camp", h.x, h.z, h.rot, { folk: k, fill: k, guest: guest(s, k) });
+    add("friend", ...doorstep(h), h.rot, { folk: k, rig: villager(k), name: nameOf(s, k) });
   }
+  // Now and then something with a part for a bicycle rusts away in the grass. It keeps clear of everything, harvested or not.
+  const w = zone && s.cycle?.wreck?.zone === zone && s.cycle.wreck, at = w && lair(w, spots[0], free);
+  if (at) add("wreck", at.x, at.z, at.rot, { r: 0.7, fill: w, empty: !!w.got, name: WRECK[w.cart] });
   plan.length = 0;
-  if (zone && !place) { const bike = s.built.find((b) => b.t === "bike"); if (bike) add("bike", spots[0][0] + 1.6, spots[0][1] + 0.4, 0.6, { built: bike, store: bike, name: BUILDS.bike.name }); }
+  // To the wood and the quarry he walks: the bicycle comes along only when he has been further out on the same outing.
+  if (zone && !place) { const bike = s.cycle?.out && s.built.find((b) => b.t === "bike"); if (bike) add("bike", spots[0][0] + 1.6, spots[0][1] + 0.4, 0.6, { built: bike, store: bike, name: BUILDS.bike.name }); }
   const wind = { value: 0 }, land = place ? null : ground(root, zone, mood, patches, wind), thin = mist(place?.root || root, edge, scene.fog?.color || new T.Color(mood.fog), wind);
   const blocked = (x, z, r, skip, l = 0) => objects.some((o) => o.l === l && o !== skip && !(skip === "hero" && o.t === "gate") && !(skip === "any" && FORT.includes(o.t)) && (o.hw ? Math.abs(o.x - x) < o.hw + r && Math.abs(o.z - z) < o.hd + r : o.r && Math.hypot(o.x - x, o.z - z) < o.r * o.size + r)) || (place ? !!place.hits(x, z, r, skip, l) : walls.some((w) => Math.abs(w.x - x) < w.hw + r && Math.abs(w.z - z) < w.hd + r));
 
@@ -466,8 +502,10 @@ export function createWorld(scene, s, arrive) {
     const job = work();
     return { maps, work(ms) { for (const end = performance.now() + ms; ;) { if (job.next().done) return true; if (performance.now() > end) return false; } } };
   }
+  const house = zone ? null : dwell(root, shell, holes, objects);
+  if (s.home.grade) house?.wear();
   return {
-    root, objects, walls, spawns, mood, wind, blocked, between, joined, openings, outside: () => Math.max(...areas().sizes), set, mend, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, chase, ends, centre, add, free, start: spots[0], edge, place,
+    house, root, objects, walls, spawns, mood, wind, blocked, between, joined, openings, outside: () => Math.max(...areas().sizes), set, mend, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, chase, ends, centre, add, free, start: spots[0], edge, place,
     // At home things come up again while he is there, but not before his eyes.
     sprout() {
       yard.forEach((q, i) => {
@@ -488,14 +526,14 @@ export function createWorld(scene, s, arrive) {
     restyle(o, was) {
       // The same seed grows the same tree.
       if (o.seed) reseed(o.seed);
-      const g = place?.model(o.t, o.empty) || scenery(o.t, o.fill || o.built?.grade, o.seed);
+      const g = place?.model(o.t, o.empty) || scenery(o.t, o.who ? +!!(o.empty || o.open) : o.fill || o.built?.grade, o.seed);
       g.position.copy(o.g.position);
       g.rotation.copy(o.g.rotation);
       g.scale.copy(o.g.scale);
       o.g.parent.add(g);
       o.g.removeFromParent();
       o.g.traverse((m) => m.isMesh && !m.userData.shared && m.geometry.dispose());
-      o.bar = null;
+      o.bar = o.flame = null;
       o.g = g;
       if (was === undefined) return;
       const i = falling.findIndex((q) => q.o === o), from = Math.min(was, i < 0 ? 4 : falling.splice(i, 1)[0].from);

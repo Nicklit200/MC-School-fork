@@ -1,9 +1,12 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
-import { ROADS, left, lockOf, total } from "./roads.js";
+import { ROADS, left, lockOf, returned, total } from "./roads.js";
 import { rearm } from "./rearm.js";
 import { gather } from "./stock.js";
 import { rekindle } from "./campfire.js";
-import { ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, PRINTS, RANKS, TOP, FIXES, HEAVY } from "./data.js";
+import { line, lines, lives } from "./people.js";
+import { settled } from "./income.js";
+import { errand as ride, own, saddle } from "./cycle.js";
+import { ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STURDY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const BIGPACK = 25;
@@ -34,7 +37,7 @@ export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : 
 
 export function fresh() {
   return {
-    v: 2, story: 3, cleared: 1, arms: 2, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    v: 2, story: 3, cleared: 1, rides: 1, arms: 2, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
     gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
@@ -45,11 +48,21 @@ export function fresh() {
     // The storehouse, see stock.js. It bears the name of the box that once was all of it.
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("water", 2), make("bolts", 3), ...Array(STORE - 5).fill(null)],
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
-    folk: {}, follow: null, prints: [], track: "main",
+    // cast: who sits in the lodge, in the adit, in the cage, drawn when the game begins, see people.js.
+    folk: {}, follow: null, cast: {}, prints: [], track: "main",
+    // The fields between the places are as wide as they are since the second version of the fog.
+    fog: 2,
+    // The old house has a level like a station. What the base brings by itself is counted in income.
+    home: { t: "house", grade: 0 }, income: {},
+    // What he had in his hand before he took the saw, see power.js.
+    sheath: null,
     // The campfire in the yard, see campfire.js: so many pieces the last log is still good for.
     fire: { t: "fire", heat: 0 },
     // What was broken open and emptied in the big places, and the doors opened on this trip.
     places: {}, open: {},
+    // The bicycle, see cycle.js: boxes without a part of it since the last one, what he was told of, the wreck of this trip, and
+    // whether he rides it on this outing.
+    cycle: { dry: 0, had: { wheel: 0, chain: 0, bike: false }, wreck: null, out: false },
     // At home: where he put the things of the old house, which of its walls he mended, what is left of his own ones.
     spots: {}, mended: [], ruins: [],
     count: {}, base: {}, step: 0, sound: { music: 0.7, sfx: 0.9 },
@@ -203,10 +216,21 @@ export const level = (s) => {
 };
 // What a thing heals. A healthy hero gets more out of bandages.
 export const cureOf = (s, k) => Math.round((ITEMS[k].hp || 0) * (ITEMS[k].quick && rank(s, "health") >= 5 ? 1.25 : 1));
-export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health"))) + (buffed(s, "tough") ? 30 : 0);
+export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health"))) + (buffed(s, "tough") ? 30 : 0) + (s.home?.grade ? HEARTY : 0);
+// Better ones do the same work: the one in his hand, else the first of them in the backpack. The saw stands last: its cuts
+// are too good for a tree that the axe fells as well, so it goes into wood only when he holds it.
+export const KIN = { axe: ["axe", "chainsaw"], pick: ["titanpick", "pick"],
+  // What boards give way to.
+  boards: ["axe", "crowbar", "chainsaw"],
+  // And a rusty lock. A disc saw does as well, see below.
+  lock: ["crowbar"] };
 export function findTool(s, k) {
-  if (s.gear.weapon?.k === k) return s.gear.weapon;
-  return s.bag.slice(0, slotCount(s)).find((o) => o?.k === k) || null;
+  const kin = KIN[k] || [k], bag = s.bag.slice(0, slotCount(s));
+  if (kin.includes(s.gear.weapon?.k)) return s.gear.weapon;
+  for (const q of kin) { const o = bag.find((v) => v?.k === q); if (o) return o; }
+  // The saw is no weapon and is never in his hand. Without a disc it cuts nothing.
+  if (k === "lock" && bag.some((o) => o?.k === "disc")) return bag.find((o) => o?.k === "cutter") || null;
+  return null;
 }
 // The tools and blades of a smith sometimes take no wear at all.
 export const spared = (s) => Math.random() < bonus(s, "smith");
@@ -217,9 +241,9 @@ export function mend(s, o) {
   o.w = ITEMS[o.k].wear;
   return true;
 }
-// Uses the tool once and removes it when it breaks. Returns true on a break.
-export function wearOut(s, item) {
-  if (!item || spared(s) || --item.w > 0) return false;
+// Uses the tool once and removes it when it breaks. Returns true on a break. n: how much of it that takes.
+export function wearOut(s, item, n = 1) {
+  if (!item || spared(s) || (item.w -= n) > 0) return false;
   if (s.gear.weapon === item) s.gear.weapon = null;
   else s.bag[s.bag.indexOf(item)] = null;
   return true;
@@ -230,6 +254,8 @@ export const progress = (s, task) => {
   const road = task.key.startsWith("clear:") && ROADS[task.key.slice(6)];
   // How many of those on a road are gone.
   if (road) return total(road) - left(s, road).reduce((a, b) => a + b, 0);
+  // Parts of the bicycle count wherever they lie, and as soon as it stands he has them all.
+  if (task.key.startsWith("own:")) return built(s, "bike") ? task.n : Math.min(task.n, own(s, task.key.slice(4)));
   // A mended wall of the house is as strong as it gets.
   return Math.min(task.n, (s.count[task.key] || 0) - (task.fresh ? s.base[task.key] || 0 : 0) + (task.key === "up" ? s.mended?.length || 0 : 0));
 };
@@ -262,31 +288,34 @@ export function afterDeath(s) {
   s.open = {};
 }
 
-export const built = (s, t) => s.built.find((b) => b.t === t) || null;
+export const built = (s, t) => (t === "house" ? s.home : s.built.find((b) => b.t === t)) || null;
 // Stations keep their level in "grade", like walls do.
 export const levelOf = (s, t) => (built(s, t)?.grade || 0) + 1;
 export const nextLevel = (b) => LEVELS[b?.t]?.[b.grade || 0] || null;
-export const canRaise = (s, b) => { const n = nextLevel(b); return !!n && !!s.folk[n.who] && s.prints.length >= (n.prints || 0) && !missing(s, n.cost).length; };
+export const canRaise = (s, b) => { const n = nextLevel(b); return !!n && lives(s, n.who) && s.prints.length >= (n.prints || 0) && !missing(s, n.cost).length; };
 export function raise(s, b) {
   if (!canRaise(s, b)) return false;
   for (const [k, n] of Object.entries(nextLevel(b).cost)) take(s, k, n);
   b.grade = (b.grade || 0) + 1;
+  // His walls and gates profit from a strong house at once, and so does he.
+  if (b.t === "house" && b.grade === 1) { for (const v of s.built) if (isFort(v)) v.hp = Math.min(fortHp(v, s), +(v.hp * STURDY).toFixed(2)); s.hp += HEARTY; }
   return true;
 }
 // Is the station for this recipe there and good enough?
 // The stove belongs to the house, everything else has to be built.
-export const staffed = (s, r) => !r.at || r.at === "stove" || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1));
-// Both side lines run beside the campaign and are read from the state, so any save can join.
-export const errands = (s) => { const list = [gunsmithLine(s), burglarLine(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };
+export const staffed = (s, r) => (!r.who || lives(s, r.who)) && (!r.at || r.at === "stove" || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1)));
+// The side lines run beside the campaign and are read from the state, so any save can join: the people, see people.js,
+// and the closed doors.
+export const errands = (s) => { const list = [ride(s), ...lines(s), burglarLine(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };
 // The one that is followed: a tap on the list goes through all of them.
 // Whoever walks at his side comes first: until he is home, there is no way to any other place.
-export function errand(s) { const all = errands(s); return (s.follow && all.find((e) => e.line === "side")) || all.find((e) => e.line === s.track) || all[0] || null; }
+export function errand(s) { const all = errands(s); return (s.follow && all.find((e) => e.who === s.follow.k)) || all.find((e) => e.line === s.track) || all[0] || null; }
 // How to get behind boards and grilles.
 function burglarLine(s) {
   // What lies at home counts wherever he is.
   const line = "town", title = "Закрытые двери", made = (k) => s.count["craft:" + k], have = (k) => count({ ...s, zone: 0 }, k);
   // As long as the town is closed, the doors of the farm have to do. Before that there are none.
-  if (!built(s, "furnace") || lockOf(s, 4)) return null;
+  if (!built(s, "furnace") || !built(s, "bike") || lockOf(s, 4)) return null;
   const near = !!lockOf(s, 5), door = near ? "door:4" : "door:5", where = near ? "на ферме" : "в городке";
   if (!made("crowbar") && !s.count.pry && !findTool(s, "crowbar") && !have("crowbar")) return { line, title, id: "crowbar", text: "Выковать лом на верстаке", goal: "craft:crowbar" };
   if (!s.count.pry) return { line, title, id: "pry", text: "Вскрыть ломом дверь " + where, goal: door };
@@ -294,37 +323,23 @@ function burglarLine(s) {
   if (rank(s, "lock") < HEAVY) return { line, title, id: "train", text: "Прокачать навык «Взломщик»", p: rank(s, "lock"), n: HEAVY, goal: "skill:lock" };
   return s.count.saw ? null : { line, title, id: "saw", text: "Распилить решётку " + where, goal: door };
 }
-export function gunsmithLine(s) {
-  const e = rescue(s);
-  return e && { line: "side", title: "Оружейник", ...e };
-}
-function rescue(s) {
-  const home = s.folk.gunsmith, b = built(s, "gunbench"), made = (k) => s.count["craft:" + k];
-  if (s.follow) return { id: "lead", text: "Довести Семёна домой", goal: "zone:0" };
-  if (!home) return b ? { id: "find", text: "Освободить оружейника в депо", goal: "cell:3" } : null;
-  if (!b) return { id: "bench", text: "Построить оружейный верстак", goal: "build:gunbench" };
-  if (levelOf(s, "gunbench") < 2) return { id: "up2", text: "Улучшить оружейный верстак", goal: "up:gunbench" };
-  if (!made("crossbow") && !made("smg")) return { id: "arm", text: "Собрать арбалет или автомат", goal: "craft:crossbow" };
-  if (s.prints.length < PRINTS) return { id: "prints", text: "Найти части схемы минигана", p: s.prints.length, n: PRINTS, goal: "print:" + [1, 2, 3].find((z) => !s.prints.includes(z)) };
-  if (levelOf(s, "gunbench") < 3) return { id: "up3", text: "Улучшить верстак до 3 уровня", goal: "up:gunbench" };
-  return made("minigun") ? null : { id: "mini", text: "Собрать миниган", goal: "craft:minigun" };
-}
+export const gunsmithLine = (s) => line(s, "gunsmith");
 // Fortifications.
 export const isFort = (b) => !!b && FORT.includes(b.t);
-export const fortHp = (b) => GRADES[b.grade || 0].hp;
+export const fortHp = (b, s) => Math.round(GRADES[b.grade || 0].hp * (s.home?.grade ? STURDY : 1));
 export function upgrade(s, b) {
   const next = GRADES[(b.grade || 0) + 1];
   if (!next || missing(s, next.cost).length) return false;
   for (const [k, n] of Object.entries(next.cost)) take(s, k, n);
   b.grade = (b.grade || 0) + 1;
-  b.hp = next.hp;
+  b.hp = fortHp(b, s);
   return true;
 }
 export function repair(s, b) {
   const { fix } = GRADES[b.grade || 0];
-  if (b.hp >= fortHp(b) || missing(s, fix).length) return false;
+  if (b.hp >= fortHp(b, s) || missing(s, fix).length) return false;
   for (const [k, n] of Object.entries(fix)) take(s, k, n);
-  b.hp = fortHp(b);
+  b.hp = fortHp(b, s);
   return true;
 }
 // Every shot takes one from the gun in his hand, a miss too. True when that was the last one: then the gun is gone.
@@ -340,6 +355,8 @@ function yard(s) {
   s.spots = Object.fromEntries(Object.entries(s.spots || {}).filter(([, v]) => list(v).length === 3 && fine(...v) && Math.max(Math.abs(v[0]), Math.abs(v[1])) < 21));
   s.mended = list(s.mended).filter((k) => typeof k === "string");
   s.ruins = list(s.ruins).filter((q) => FORT.includes(q?.t) && fine(q.x, q.z, q.rot));
+  s.sheath = ITEMS[s.sheath]?.slot === "weapon" ? s.sheath : null;
+  s.home = { t: "house", grade: Math.min(LEVELS.house.length, Math.max(0, Math.floor(+s.home?.grade) || 0)) };
   return s;
 }
 // Levels were cheaper once. A game from then keeps its level and how far it had come in it.
@@ -353,8 +370,11 @@ function repace(s) {
   return s;
 }
 // What he cut and picked is away for a while. Boxes are full again on the next trip.
-export function gone(s, id, grows) {
+const lucky = (k, at) => Math.sin(at * 999 + k.slice(2) * 77) > 0;
+// slow: it takes its whole time, no luck helps.
+export function gone(s, id, grows, slow) {
   s.taken[id] = grows || !s.zone ? s.time : -1e9;
+  while (slow && lucky(id, s.taken[id])) s.taken[id] += 0.0007;
   delete s.rests[id];
 }
 // A box he looked into keeps what he leaves there: neither a run that is broken off nor a new start fills it again.
@@ -362,21 +382,23 @@ export function leaves(s, id, list) { s.rests[id] = list; }
 // On arrival enemies and boxes are back. Of what grows half is back by luck, the rest takes its time. The luck of a
 // tree is settled when it falls, so going in and out again does not help.
 export function regrow(s, zone) {
-  const lucky = (k, at) => Math.sin(at * 999 + k.slice(2) * 77) > 0;
   for (const k of Object.keys(s.rests)) if (k.startsWith(zone + ":")) delete s.rests[k];
   if (zone) for (const [k, at] of Object.entries(s.taken)) if (k.startsWith(zone + ":") && (s.time - at > REGROW || lucky(k, at))) delete s.taken[k];
 }
 // Saves from before the furnace: their step numbers point into the old story.
 function retell(s) {
-  const from = s.story, clear = STEPS.findIndex((v) => v.tasks[0].key === "clear:bor");
-  if (from === 3 && s.cleared) return s;
+  const from = s.story, clear = STEPS.findIndex((v) => v.tasks[0].key === "clear:bor"), wheels = STEPS.findIndex((v) => v.tasks[0].key === "own:wheel");
+  if (from === 3 && s.cleared && s.rides) return s;
   if (from !== 2 && from !== 3) first(s);
   // The number stays what the version before knows, so that it could still open this game.
-  Object.assign(s, { story: 3, cleared: 1 });
+  s.story = 3;
   // The knife and the box behind the field came in between.
   if (from !== 3) { if (s.step >= 13) s.step += 2; else if (s.step === 12) s.step = 13; }
   // And later the task to clear the first road.
-  if (s.step >= clear) s.step++;
+  if (!s.cleared && s.step >= clear) s.step++;
+  // And the chapter about the bicycle: two steps before the one about the depot.
+  if (s.step >= wheels) s.step += 2;
+  Object.assign(s, { cleared: 1, rides: 1 });
   for (const task of STEPS[s.step]?.tasks || []) if (task.fresh && s.base[task.key] === undefined) s.base[task.key] = s.count[task.key] || 0;
   return s;
 }
@@ -407,10 +429,14 @@ export function restore(raw, oldRaw) {
     const s = JSON.parse(raw);
     if (s?.v === 2 && Array.isArray(s.bag)) {
       const base = fresh();
+      // From before there was a carpenter: he is told once that somebody can be found.
+      if (!s.home && s.count?.["open:chest"]) s.news = { ...s.news, folk: true };
+      // From before the wide fields: once, everybody on the roads has come back.
+      if (s.fog !== 2 && returned(s)) s.news = { ...s.news, fog: true };
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return gather(rekindle(yard(rearm(repace(retell({ ...base, story: 1, cleared: 0, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })), { put, slotCount, points }))));
+      return saddle(settled(gather(rekindle(yard(rearm(repace(retell({ ...base, story: 1, cleared: 0, rides: 0, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })), { put, slotCount, points }))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {

@@ -492,8 +492,10 @@ export const depot = {
     // Its shadow goes to the other light things, or every barrel would make a drawing more.
     const drum = (x, m, hex) => { put("barrel", x, m, 0, { hex, shade: 0 }); shade(b, 0.6, 0.6); };
     // The ground of fog.js ends 55 m beside the road. Nothing hides that edge in an open yard, so the field goes on under it.
-    const field = new T.Mesh(new T.PlaneGeometry(420, length + 420).rotateX(-P / 2), new T.MeshBasicMaterial({ color: 0x8a8a78 }));
-    field.position.set(0, -0.12, -length / 2);
+    const field = new T.Mesh(new T.PlaneGeometry(420, k.road.length + 420).rotateX(-P / 2), new T.MeshBasicMaterial({ color: 0x8a8a78 }));
+    field.position.set(0, -0.12, -k.road.length / 2);
+    // A lamp moves with the thing it burns on.
+    const lit = ([x, y, m, ...o]) => { const [X, M] = k.moved(x, m); glow(k.root, X, y, M, ...o); };
     k.root.add(field);
     // The last pines. Most of the forest has been cut here.
     for (const [x, m, h] of [[8.8, 10, 1.5], [-9.4, 20.5, 1.5], [12.2, 18, 1.6], [9.4, 27, 1.3]]) k.pine(x, m, h, Math.abs(x) > 10);
@@ -523,10 +525,12 @@ export const depot = {
     put("car", 6.6, 167, 0.25, { kind: "van", hex: 0xd8dcd0, flat: true, open: true, leaves: 0 }); b.box("*plain", TEAL, 0, 0.62, -0.8, 1.88, 0.26, 3.4); at(-5.6, 161, 1.15, reel); at(-5.4, 168, 0.1, pallets, 4);
     at(0, length, 0, portal); at(8.6, length + 8.6, 0.3, pallets, 6); at(10, length + 9.3, 0.1, pallets, 3); drum(7.2, length + 12, 0xb8d0d0);
     // Lamps that burn: the beacon of the guardhouse and the crane shine to both sides, the others only to whoever comes from the forest.
-    for (const o of [[-5.9, 3.38, 73, 1.1, 0xff5020, 0.4, 0.2], [-5, 7.4, 152, 3, 0xffa850, 0.3, 0.9]]) glow(k.root, ...o);
-    if (!back) for (const o of [[-7.4, 1.65, 73.1, 2.4, 0xffa040, 0.24, 0.3, 1.2], [-6.6, 0.95, 105, 1.7, 0xff9a40, 0.5, 0.3, 1.2], [-6.4, 11, length + 7, 6.4, 0xff9a44, 0.26, 0.5], [12, 2.6, length + 13, 3.6, 0xffa048, 0.2, 0.3, 0.8]]) glow(k.root, ...o);
+    for (const o of [[-5.9, 3.38, 73, 1.1, 0xff5020, 0.4, 0.2], [-5, 7.4, 152, 3, 0xffa850, 0.3, 0.9]]) lit(o);
+    if (!back) for (const o of [[-7.4, 1.65, 73.1, 2.4, 0xffa040, 0.24, 0.3, 1.2], [-6.6, 0.95, 105, 1.7, 0xff9a40, 0.5, 0.3, 1.2], [-6.4, 11, length + 7, 6.4, 0xff9a44, 0.26, 0.5], [12, 2.6, length + 13, 3.6, 0xffa048, 0.2, 0.3, 0.8]]) lit(o);
     // Everything flat: slabs, water, paint, weeds.
-    const all = slabs(b, 30, length + 26), pools = [[-1.6, 52, 1.2], [1.9, 66, 0.9], [-0.6, 86, 1.4], [2.4, 101, 1.1], [1.2, 121.6, 1.2], [0.8, 131, 1.6], [-1.2, 146, 1], [1.7, 163, 1.4], [-2, 172, 0.9]];
+    b.still = true;
+    const all = slabs(b, 30, length + 26); b.still = false;
+    const pools = [[-1.6, 52, 1.2], [1.9, 66, 0.9], [-0.6, 86, 1.4], [2.4, 101, 1.1], [1.2, 121.6, 1.2], [0.8, 131, 1.6], [-1.2, 146, 1], [1.7, 163, 1.4], [-2, 172, 0.9]];
     for (let i = 0; i < 4; i++) light(b, () => {
       const from = i * 64, to = Math.min(from + 64, length + 20), here = ([, m]) => m >= from && m < to;
       wear(b, all.filter(here), pools); for (const [x, m, r] of pools.filter(here)) pool(b, x, m, r); weeds(b, Math.max(34, from), to);
@@ -548,3 +552,5 @@ export const depot = {
     }, 2);
   },
 };
+// One of them also stands in the field.
+export { container };

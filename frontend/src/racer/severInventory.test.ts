@@ -61,6 +61,7 @@ describe('Sever inventory', () => {
       expect(inv.advance(s)).toBe(false)
       for (const task of step.tasks) {
         if (task.key === 'clear:bor') s.roads = freed('bor')
+        if (task.key.startsWith('own:')) inv.give(s, task.key.slice(4), task.n)
         inv.note(s, task.key, task.n)
       }
       expect(inv.advance(s)).toBe(true)
@@ -99,7 +100,7 @@ describe('Sever inventory', () => {
       expect([produce(s, board, 3), inv.count(s, log), inv.sumOf(s.chest, board)], board).toEqual([{ n: 3, hand: false }, 0, 3])
     }
     // Nothing works on its own and nothing has to be waited for: a recipe is only a price and a place.
-    for (const [k, r] of Object.entries(RECIPES)) expect(Object.keys(r as object).filter((v) => !['cost', 'at', 'n', 'lvl'].includes(v)), k).toEqual([])
+    for (const [k, r] of Object.entries(RECIPES)) expect(Object.keys(r as object).filter((v) => !['cost', 'at', 'n', 'lvl', 'who'].includes(v)), k).toEqual([])
     inv.give(s, 'iron', 4)
     inv.give(s, 'log', 2)
     expect([produce(s, 'ingot', 5), inv.count(s, 'iron'), inv.count(s, 'log')]).toEqual([{ n: 2, hand: false }, 0, 0])
@@ -107,9 +108,11 @@ describe('Sever inventory', () => {
   })
 
   it('opens station levels with a specialist and then a blueprint', () => {
-    const s = inv.fresh(), b: any = { t: 'gunbench' }
+    const s = Object.assign(inv.fresh(), { cast: { cell: 'gunsmith' } }), b: any = { t: 'gunbench' }
     expect(inv.errand(s)).toBeNull()
-    s.built.push(b)
+    s.built.push(b, { t: 'bench' } as never)
+    s.roads = { bor: { v: 1, been: true, dead: ROADS.bor.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) } } as any
+    Object.assign(s.count, { 'zone:3': 1 })
     expect([inv.levelOf(s, 'gunbench'), inv.errand(s)?.id]).toEqual([1, 'find'])
     expect([inv.staffed(s, RECIPES.pistol), inv.staffed(s, RECIPES.smg)]).toEqual([true, false])
     s.chest = Object.keys({ ...LEVELS.gunbench[0].cost, ...LEVELS.gunbench[1].cost }).map((k) => ({ k, n: 20 }))
@@ -133,7 +136,7 @@ describe('Sever inventory', () => {
   })
 
   it('lets saves from before the survivors join', () => {
-    const { folk, follow, prints, track, ...old } = inv.fresh()
+    const { folk, follow, prints, track, cast, ...old } = inv.fresh()
     const s = inv.restore(JSON.stringify({ ...old, built: [{ t: 'gunbench', x: 1, z: 1, rot: 0 }] }), null)
     expect([s.folk, s.follow, s.prints, inv.levelOf(s, 'gunbench')]).toEqual([{}, null, [], 1])
   })
@@ -209,7 +212,7 @@ describe('Sever inventory', () => {
     expect(inv.progress(s, task)).toBe(0)
     s.roads = { bor: { dead: ['fence1', 'hay2', 'logs3'] } }
     expect(inv.progress(s, task)).toBe(3)
-    s.roads.bor.dead = ['fence', 'hay', 'logs', 'tower'].flatMap((g) => [1, 2, 3].map((i) => g + i))
+    s.roads = freed('bor')
     expect(inv.progress(s, task)).toBe(task.n)
     // Nobody is thrown back, nobody has to begin again, and nobody jumps over a task.
     const at = (step: number) => { const r = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, cleared: undefined, step }), null); expect([r.story, r.cleared]).toEqual([3, 1]); return key(r.step) ?? 'end' }
@@ -302,6 +305,8 @@ describe('Sever inventory', () => {
     // No closed door can be reached yet.
     expect(line()).toBeUndefined()
     s.roads = freed('bor', 'quarry')
+    expect(line()).toBeUndefined()
+    s.built.push({ t: 'bike' })
     expect(line()).toBe('crowbar')
     inv.give(s, 'crowbar')
     // As long as the town is closed, a door of the farm will do.

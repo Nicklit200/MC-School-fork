@@ -1,157 +1,209 @@
 import { describe, expect, it } from 'vitest'
 // @ts-ignore: plain JS game module
-import { BITE, ROADS, RUN, fair, finishRun, firstLock, isClear, lockOf, opensWith, left, progressOf, startRun, stepRun, total, trip } from '../../sever/roads.js'
+import { STEPS } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
+import { BITE, RIDE, ROADS, RUN, canShoot, fair, feelOf, finishRun, firstLock, foesOf, isClear, isRun, lockOf, opensWith, left, progressOf, returned, startRun, stepRun, total, trip } from '../../sever/roads.js'
+// @ts-ignore: plain JS game module
+import { NARROW, PATTERN_NAMES, THINGS, widthAt } from '../../sever/crowd.js'
+// @ts-ignore: plain JS game module
+import { go } from '../../sever/tools/robot.js'
 
-type Input = { dir?: number; shoot?: string | null; armed?: number }
-const farm = ROADS.farm, sum = (l: number[]) => l.reduce((a, b) => a + b, 0)
-
-// Steps aside from everybody, or shoots the groups it is told to.
-function play(s: object, back: boolean, seed: number, shots: string[] = [], ammo = 6) {
-  const run = startRun(s, farm, back, seed), log: string[] = []
-  for (let i = 0; i < 60 * 40 && run.state === 'run'; i++) {
-    const next = run.foes.find((f: any) => f.state === 'seen' || f.state === 'grab'), input: Input = { armed: ammo }
-    if (next) {
-      const free = next.aim ?? run.x
-      if (shots.includes(next.group) && next.z - run.m < RUN.range - 0.5) input.shoot = next.id
-      else if (Math.abs(next.x - run.x) < 1.3 || Math.abs(free - run.x) < 1.3) input.dir = run.x > 2.4 ? -1 : run.x < -2.4 ? 1 : next.x > run.x ? -1 : 1
-    }
-    for (const e of stepRun(run, input)) { log.push(e.t); if (e.t === 'shot') ammo-- }
-  }
-  return { run, log, ammo, result: finishRun(s, run) }
+const { bor, quarry, depot, farm, hospital, town } = ROADS as any, runs = (Object.values(ROADS) as any[]).filter(isRun), sum = (l: number[]) => l.reduce((a, b) => a + b, 0)
+// Hundreds of whole runs in one go: between them the one who counts the tests wants to be heard.
+const breathe = () => new Promise((done) => setTimeout(done))
+const everybody = (road: any) => road.groups.flatMap(foesOf), cleared = (...list: any[]) => Object.fromEntries(list.map((r) => [r.id, { dead: everybody(r) }]))
+// A run without a crowd: whoever is needed is put into the field by hand.
+function empty(road = bor, hero: object = {}, back = false) {
+  const run = startRun({}, road, back, 7, hero)
+  Object.assign(run, { next: Infinity, foes: [], near: [], things: [] })
+  return run
 }
+function add(run: any, how: string, x: number, away: number, more: object = {}) {
+  const n = run.foes.length, f = { id: 'f' + n, n, look: 'walker', do: how, x, z: run.m + away, side: 1, vx: 0, state: 'hidden', hit: false, aim: null, t: 0, r: RUN.touch, v: 1.5, wake: 10, deaf: false, turn: 0, closes: false, loud: false, close: false, gone: false, least: 9, fell: 0, from: 0, wide: 0, start: 0, ...more }
+  run.foes.push(f)
+  run.near.push(f)
+  return f as any
+}
+const steps = (run: any, sec: number, input: any = {}) => { const log: any[] = []; for (let t = 0; t < sec && run.state === 'run'; t += RUN.step) log.push(...stepRun(run, typeof input === 'function' ? input(run) : input)); return log }
 
-describe('Sever road to the farm', () => {
-  it('can be run without a weapon in half a minute, and nobody is gone afterwards', () => {
-    const s = {}
-    for (const [i, back] of [false, true, false].entries()) {
-      const { run } = play(s, back, i + 1)
-      expect(run.state).toBe('done')
-      expect(run.hp).toBe(100)
-      expect(run.t).toBeCloseTo(farm.length / RUN.speed, 0)
-      expect(left(s, farm)).toEqual([3, 3, 3, 3])
+describe('Sever fields in the fog', () => {
+  it('are wide open, long enough for a minute, and closed only by what grows at their edges', () => {
+    expect(RUN.side * 2).toBeGreaterThanOrEqual(32)
+    expect(runs.map((r) => r.by)).toEqual(['foot', 'cycle', 'foot', 'cycle', 'cycle', 'cycle'])
+    for (const r of runs) {
+      const sec = r.length / feelOf(r).speed
+      expect(sec, r.id).toBeGreaterThan(49)
+      expect(sec, r.id).toBeLessThan(70)
+      expect(widthAt(r, r.length / 2, RUN.side)).toBe(RUN.side)
+      // He starts and arrives between the posts of a gate.
+      expect(widthAt(r, r.length, RUN.side)).toBe(NARROW)
+      // The four landmarks lie along the way, and everybody of the crowd is known.
+      expect(r.groups.map((g: any) => g.at)).toEqual([...r.groups.map((g: any) => g.at)].sort((a, b) => a - b))
+      expect(r.groups.at(-1).at).toBeLessThan(r.length - 30)
+      for (const g of r.groups) for (const k of g.look) { expect(BITE[k], k).toBeGreaterThan(20); expect(BITE[k], k).toBeLessThan(60) }
+      for (const [, , , kinds] of r.field) for (const k of kinds) expect(THINGS[k], k).toBeTruthy()
     }
-    expect(progressOf(s, farm).been).toBe(true)
-    expect(isClear(s, farm)).toBe(false)
+    // The edge stops him softly, wherever he presses.
+    const run = empty()
+    steps(run, 8, { dir: 1 })
+    expect(run.x).toBeCloseTo(RUN.side, 5)
+    expect([run.hp, run.state]).toEqual([100, 'run'])
   })
 
-  it('teaches on the first trip only, afterwards a finger that never moves is no way through', () => {
-    // In the clothes he wakes up in, on every road.
-    const hold = (s: object, back: boolean, dir: number, seed: number, road = farm) => { const run = startRun(s, road, back, seed, { armor: 17 }); while (run.state === 'run') stepRun(run, { dir }); return run.state }
-    const s: any = {}
-    expect(startRun(s, farm, false, 1).foes.find((f: any) => f.group === 'fence').aim).toBe(0)
-    play(s, false, 1)
-    for (let seed = 1; seed <= 40; seed++) for (const back of [false, true]) for (const dir of [-1, 1]) expect(hold(s, back, dir, seed)).toBe('lost')
-    for (const road of (Object.values(ROADS) as any[]).filter((r) => r.by === 'foot')) for (let seed = 1; seed <= 12; seed++) for (const back of [false, true]) for (const dir of [-1, 1]) expect(hold({ roads: { [road.id]: { been: true } } }, back, dir, seed, road), road.id + back + dir).toBe('lost')
+  it('give him a little weight: half a second to get out of the way, and he slides on for a moment', () => {
+    const run = empty()
+    steps(run, 0.5, { dir: 1 })
+    expect(run.x).toBeGreaterThan(1.8)
+    expect(run.x).toBeLessThan(3)
+    const at = run.x
+    steps(run, 0.5)
+    expect(run.x - at).toBeGreaterThan(0.4)
+    expect(run.x - at).toBeLessThan(1.4)
+    expect(run.vx).toBe(0)
+    // A bicycle is faster and heavier.
+    const ride = empty(depot), first = startRun({}, bor, false, 3, { quick: 1.25 })
+    steps(ride, 0.4, { dir: 1 })
+    expect([ride.m > 4, RIDE.speed > RUN.speed * 1.7, ride.x < 1.8]).toEqual([true, true, true])
+    steps(first, 0.5, { dir: 1 })
+    expect(first.x).toBeGreaterThan(at * 1.2)
   })
 
-  it('lets a hasty player through who only taps once per zombie', () => {
-    const luck = (a: number) => () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff }
-    const arrives = (shortest: number, longest: number) => {
+  it('are full: sixty and more in a run, a dozen in sight, never the same twice and always the same for one seed', async () => {
+    const seen = new Set<string>(), names = new Set<string>()
+    for (let seed = 1; seed <= 12; seed++) {
+      await breathe()
+      const { run, most } = go(bor, { kind: 'good', seed, hp: 1e5, max: 1e5 })
+      expect(run.foes.length).toBeGreaterThanOrEqual(60)
+      expect(run.foes.length).toBeLessThanOrEqual(120)
+      expect(most).toBeGreaterThanOrEqual(8)
+      expect(most).toBeLessThanOrEqual(RUN.most)
+      seen.add(run.foes.map((f: any) => f.do[0] + f.z.toFixed(0)).join())
+      run.song.forEach((n: string) => names.add(n))
+      // Nobody waits in the last metres, and nobody stands beyond the edge.
+      for (const f of run.foes) { expect(f.n).toBe(run.foes.indexOf(f)); if (f.state === 'hidden') expect(f.z).toBeLessThanOrEqual(bor.length - RUN.quiet) }
+    }
+    expect(seen.size).toBe(12)
+    expect(names.size).toBeGreaterThanOrEqual(9)
+    const twice = [1, 2].map(() => { const { run } = go(quarry, { seed: 5 }); return [run.m, run.x, run.hp, run.foes.length] })
+    expect(twice[0]).toEqual(twice[1])
+    // All kinds of trouble come up somewhere.
+    for (const seed of [1, 2, 3, 4, 5, 6]) go(town, { seed, hp: 1e5, max: 1e5 }).run.song.forEach((n: string) => names.add(n))
+    expect([...names].sort()).toEqual([...PATTERN_NAMES].sort())
+  }, 60000)
+
+  it('catch everybody who only runs on or holds one finger down', () => {
+    for (const road of runs) for (const back of [false, true]) for (const dir of [0, -1, 1]) for (let seed = 1; seed <= 6; seed++) {
+      const { run, first } = go(road, { dir, seed, back, armor: 17 })
+      expect(run.state, `${road.id} ${back} ${dir} ${seed}`).toBe('lost')
+      expect(first, `${road.id} ${back} ${dir} ${seed}`).toBeLessThan(road.by === 'foot' ? 80 : 130)
+    }
+  })
+
+  it('are fair: who sees them all in time comes through', async () => {
+    for (const road of [bor, quarry]) {
       let ok = 0
-      for (let seed = 1; seed <= 400; seed++) {
-        const r = luck(seed * 7919), s = { roads: { farm: { been: true } } }, run = startRun(s, farm, seed % 2 === 0, seed), taps = new Map<string, any>()
-        while (run.state === 'run') {
-          let dir = 0
-          for (const f of run.foes) {
-            if (f.state !== 'seen' && f.state !== 'grab') continue
-            const tap = taps.get(f.id) ?? { at: run.t + 0.4 + r() * 0.4, len: shortest + r() * (longest - shortest), dir: 0 }
-            taps.set(f.id, tap)
-            if (run.t < tap.at) continue
-            // Away from him, unless the edge of the road is there.
-            tap.dir ||= run.x > 2.4 ? -1 : run.x < -2.4 ? 1 : f.x > run.x ? -1 : 1
-            if (run.t < tap.at + tap.len) dir = tap.dir
-          }
-          stepRun(run, { dir })
-        }
-        ok += run.state === 'done' ? 1 : 0
-      }
-      return ok / 400
+      for (let seed = 1; seed <= 25; seed++, await breathe()) ok += go(road, { seed, react: 0.1, sees: 27, err: 0, kind: 'best' }).run.state === 'done' ? 1 : 0
+      expect(ok, road.id).toBeGreaterThanOrEqual(23)
     }
-    expect(arrives(0.3, 0.9)).toBeGreaterThan(0.8)
-    expect(arrives(0.2, 0.5)).toBeGreaterThan(0.35)
+    // A gap has to be wide enough, and near enough for the time that is left.
+    const row = (from: number, to: number) => Array.from({ length: Math.round((to - from) / 1.2) + 1 }, (_, i) => ({ x: from + i * 1.2 }))
+    expect(fair(0, [{ x: 0 }], 1)).toBe(true)
+    expect(fair(0, row(-16, 16), 3)).toBe(false)
+    const door = [...row(-16, 6), ...row(9.6, 16.8)]
+    expect(fair(0, door, 2)).toBe(true)
+    expect(fair(-12, door, 2)).toBe(false)
+    expect(fair(-12, door, 3.2)).toBe(true)
+  }, 60000)
+
+  it('are as hard as they should be: a sleepy one hardly ever, a normal one more often than not, a good one nearly always', async () => {
+    const N = 40, share = async (road: any, o: object) => { let ok = 0; for (let seed = 1; seed <= N; seed++, await breathe()) ok += go(road, { seed, ...o }).run.state === 'done' ? 1 : 0; return ok / N }
+    const sleepy = await share(bor, { kind: 'sleepy' }), normal = await share(bor, { kind: 'normal' }), good = await share(bor, { kind: 'good' })
+    expect(sleepy).toBeLessThan(0.28)
+    expect(normal).toBeGreaterThan(0.45)
+    expect(normal).toBeLessThan(0.8)
+    expect(good).toBeGreaterThan(0.74)
+    expect(await share(quarry, { kind: 'normal' })).toBeLessThan(normal)
+    // With what he can carry it gets clearly better.
+    expect(await share(bor, { kind: 'normal', knife: true, armor: 35, shots: 14, aim: (p: number) => 75 - 20 * p, rate: 0.5 })).toBeGreaterThan(Math.min(0.86, normal + 0.12))
+  }, 120000)
+})
+
+describe('Sever crowd', () => {
+  it('turns round when it hears him, and comes', () => {
+    const run = empty(), f = add(run, 'stand', 3, 20), log = steps(run, 2.6)
+    expect(log.filter((e) => e.id === f.id).map((e) => e.t)).toEqual(['seen', 'wake', 'grab'])
+    expect(f.do).toBe('hunt')
+    expect(f.x).toBeLessThan(3)
+    // Who hears nothing stays where he is.
+    const deaf = empty(), g = add(deaf, 'stand', 3, 20, { deaf: true })
+    expect(steps(deaf, 3.4).map((e) => e.t)).toEqual(['seen'])
+    expect([g.x, deaf.hp]).toEqual([3, 100])
+    // Unless he brushes past him.
+    const near = empty(), h = add(near, 'stand', 1.1, 20, { deaf: true })
+    expect(steps(near, 4).map((e) => e.t)).toEqual(['seen', 'grab', 'hurt', 'past'])
+    expect(h.x).toBeLessThan(1.1)
   })
 
-  it('is free after three exact runs with a weapon', () => {
-    const s = {}, all = farm.groups.map((g: any) => g.id), counts = [true, false, true].map((back, i) => { play(s, back, 10 + i, all); return sum(left(s, farm)) })
-    expect(counts).toEqual([8, 4, 0])
-    expect(isClear(s, farm)).toBe(true)
-    expect(startRun(s, farm, false, 99).foes).toEqual([])
+  it('can be heard before it is seen when it runs, and runs past somebody who swerves in time', () => {
+    const run = empty(), f = add(run, 'charge', 4, 44, { v: 5, look: 'sprinter' }), log = steps(run, 1.4)
+    expect(log.map((e) => e.t)).toEqual(['howl'])
+    expect(f.state).toBe('hidden')
+    expect(steps(run, 4).map((e) => e.t)).toEqual(['seen', 'grab', 'hurt', 'past'])
+    const quick = empty()
+    add(quick, 'charge', 0.5, 44, { v: 5, look: 'sprinter' })
+    steps(quick, 6, (r: any) => ({ dir: r.foes[0].state === 'grab' ? 1 : 0 }))
+    expect(quick.hp).toBe(100)
   })
 
-  it('keeps the one who was passed at the hay, and only him', () => {
-    const s = {}
-    play(s, true, 1, ['fence', 'hay', 'tree', 'cart'])
-    play(s, false, 2, ['fence', 'tree', 'cart'])
-    expect(left(s, farm)).toEqual([1, 2, 1, 1])
-    play(s, true, 3, ['fence', 'hay', 'tree', 'cart'])
-    expect(left(s, farm)).toEqual([0, 1, 0, 0])
-    const last = startRun(s, farm, false, 4)
-    expect(last.foes.map((f: any) => f.group)).toEqual(['hay'])
-    expect(play(s, false, 4, ['hay']).result.freed).toBe(true)
-    expect(isClear(s, farm)).toBe(true)
+  it('lies in the grass: a hand for his legs, or one of the dead who gets up', () => {
+    const run = empty(), f = add(run, 'crawl', 0.4, 12)
+    const hurt = steps(run, 2.4).find((e) => e.t === 'hurt')
+    expect(hurt.n).toBe(Math.round(BITE.walker * 0.6))
+    expect(f.hit).toBe(true)
+    const next = empty(), g = add(next, 'lie', 6, 20, { wake: 12 })
+    steps(next, 1.1)
+    expect(g.do).toBe('lie')
+    steps(next, 0.5)
+    expect(g.do).toBe('rise')
+    steps(next, 1.2)
+    expect(g.do).toBe('hunt')
   })
 
-  it('sends somebody else after one was passed', () => {
-    const s = {}, first = startRun(s, farm, false, 1).foes.map((f: any) => f.id)
-    play(s, false, 1)
-    const second = startRun(s, farm, false, 2).foes.map((f: any) => f.id)
-    expect(second.some((id: string) => first.includes(id))).toBe(false)
-  })
-
-  it('counts nothing when the run is lost or left, and a finish only once', () => {
-    const s = {}, run = startRun(s, farm, false, 5)
-    while (run.state === 'run') { const f = run.foes.find((o: any) => o.state === 'grab'); stepRun(run, { dir: f ? Math.sign(f.x - run.x) : 0, shoot: run.foes[0].id, armed: 1 }) }
-    expect(run.state).toBe('lost')
-    expect(run.killed.length).toBe(1)
-    expect(finishRun(s, run)).toBeNull()
-    expect(sum(left(s, farm))).toBe(total(farm))
-
-    const won = play(s, false, 6, ['fence'])
-    const state = JSON.stringify(s)
-    expect(finishRun(s, won.run)).toEqual(won.result)
-    expect(JSON.stringify(s)).toBe(state)
+  it('takes health when he runs into somebody, less through armour, then leaves him a moment', () => {
+    const meet = (hero: object) => {
+      const run = empty(bor, hero)
+      add(run, 'stand', 0, 8, { deaf: true })
+      add(run, 'stand', 0, 9.5, { deaf: true })
+      expect(steps(run, 3).filter((e) => e.t === 'hurt').length).toBe(1)
+      return run.hp
+    }
+    expect(meet({ hp: 80, max: 120 })).toBe(80 - BITE.walker)
+    expect(meet({ hp: 80, max: 120, armor: 50 })).toBe(80 - BITE.walker / 2)
+    // Nobody is killed by two bites and two stumbles when he sets out healthy.
+    const two = Object.values(BITE).filter((v) => v !== Math.max(...(Object.values(BITE) as number[]))) as number[]
+    expect(BITE.walker * 2 + RUN.knock * 2).toBeLessThan(100)
+    expect(Math.max(...two) + BITE.walker).toBeLessThan(100)
   })
 
   it('is lost when the last bit of health goes on the very last step', () => {
-    const run = startRun({}, farm, false, 7), f = run.foes.at(-1)
-    Object.assign(run, { m: farm.length - 0.05, hp: 1 })
-    run.foes.slice(0, -1).forEach((o: any) => { o.state = 'past' })
-    Object.assign(f, { state: 'grab', z: farm.length, x: 0, aim: 0 })
+    const run = empty(bor, { hp: 1 })
+    run.m = bor.length - 0.05
+    add(run, 'hunt', 0, 0.05, { state: 'grab', aim: 0 })
     expect(stepRun(run).map((e: any) => e.t)).toEqual(['hurt', 'lost'])
     expect(run.state).toBe('lost')
   })
 
-  it('takes health when he runs into somebody, less through armour, then leaves him a second', () => {
-    const meet = (hero: object) => {
-      const run = startRun({}, farm, false, 7, hero)
-      let hurt = 0
-      while (run.state === 'run' && run.m < 40) hurt += stepRun(run, { dir: Math.sign(run.foes[0].x - run.x) * (Math.abs(run.foes[0].x - run.x) > 0.1 ? 1 : 0) }).filter((e: any) => e.t === 'hurt').length
-      expect(hurt).toBe(1)
-      return { hp: run.hp, bite: BITE[run.foes[0].look] }
-    }
-    const bare = meet({ hp: 80, max: 120 })
-    expect(bare.hp).toBe(80 - bare.bite)
-    expect(meet({ hp: 80, max: 120, armor: 50 }).hp).toBe(80 - bare.bite / 2)
-    // Whoever bites on these roads is known, and nobody kills a healthy hero with one bite.
-    for (const r of Object.values(ROADS) as any[]) for (const g of r.groups) for (const k of g.look) { expect(BITE[k], k).toBeGreaterThan(20); expect(BITE[k], k).toBeLessThan(60) }
-  })
-
-  it('lets everybody bite as he looks, also the fourth one at a landmark', () => {
-    for (const road of Object.values(ROADS) as any[]) for (const g of road.groups) {
-      expect(g.look.length, road.id + ' ' + g.id).toBe(g.n)
-      const s = {}, seen: string[] = []
-      for (let i = 0; i < g.n; i++) {
-        const run = startRun(s, road, false, i + 1), f = run.foes.find((o: any) => o.group === g.id)
-        seen.push(f.look)
-        Object.assign(run, { state: 'done', killed: [f.id] })
-        finishRun(s, run)
-      }
-      expect(seen.sort()).toEqual([...g.look].sort())
-    }
+  it('never lets him run through a zombie between two pictures', () => {
+    const run = empty()
+    add(run, 'stand', 0.1, 9, { deaf: true })
+    let hurt = 0
+    // Three pictures a second still touch.
+    while (run.state === 'run' && run.m < 14) hurt += stepRun(run, {}, 0.35).filter((e: any) => e.t === 'hurt').length
+    expect(hurt).toBe(1)
   })
 
   it('lets a hero of iron health get up once', () => {
-    const run = startRun({}, farm, false, 7, { hp: 5, max: 120, rise: true }), f = run.foes[0], log: string[] = []
+    const run = empty(bor, { hp: 5, max: 120, rise: true }), f = add(run, 'stand', 0, 3), log: string[] = []
     const bitten = () => { run.held = { id: f.id, t: RUN.hold }; log.push(...stepRun(run).map((e: any) => e.t)) }
     bitten()
     expect([run.hp, run.state]).toEqual([60, 'run'])
@@ -161,88 +213,191 @@ describe('Sever road to the farm', () => {
     expect(log).toEqual(['hurt', 'rise', 'hurt', 'lost'])
   })
 
-  it('saves him once with the knife, and only if he uses it in time', () => {
-    const into = (run: any, stab: boolean, to: number) => {
-      const log: string[] = []
-      while (run.state === 'run' && run.m < to) {
-        const f = run.foes.find((o: any) => o.state === 'seen' || o.state === 'grab')
-        for (const e of stepRun(run, { dir: f && Math.abs(f.x - run.x) > 0.15 ? Math.sign(f.x - run.x) : 0, stab: stab && run.held?.t > 0.4 })) log.push(e.t)
-      }
-      return log.filter((t) => ['held', 'stab', 'hurt'].includes(t))
+  it('is held off once with the knife, and only if he uses it in time', () => {
+    const into = (stab: boolean, knife = true) => {
+      const run = empty(bor, { knife }), log: string[] = []
+      add(run, 'stand', 0, 6, { deaf: true })
+      add(run, 'stand', 0, 26, { deaf: true, look: 'medic' })
+      log.push(...steps(run, 6.5, (r: any) => ({ stab: stab && r.held?.t > 0.4 })).map((e) => e.t))
+      return { run, log: log.filter((t) => ['held', 'stab', 'hurt'].includes(t)) }
     }
-    const saved = startRun({}, farm, false, 7, { knife: true })
-    expect(into(saved, true, 40)).toEqual(['held', 'stab'])
-    expect([saved.hp, saved.knife, saved.killed]).toEqual([100, 0, [saved.foes[0].id]])
+    const saved = into(true)
     // The next one finds him without a knife.
-    expect(into(saved, true, 70)).toEqual(['hurt'])
-    expect(saved.hp).toBe(100 - BITE[saved.foes[1].look])
-
-    const slow = startRun({}, farm, false, 7, { knife: true })
-    expect(into(slow, false, 40)).toEqual(['held', 'hurt'])
-    expect([slow.hp, slow.knife, slow.killed.length]).toEqual([100 - BITE[slow.foes[0].look], 1, 0])
-    expect(into(startRun({}, farm, false, 7), true, 40)).toEqual(['hurt'])
+    expect(saved.log).toEqual(['held', 'stab', 'hurt'])
+    expect([saved.run.hp, saved.run.knife, saved.run.killed]).toEqual([100 - BITE.medic, 0, ['f0']])
+    const slow = into(false)
+    expect(slow.log.slice(0, 2)).toEqual(['held', 'hurt'])
+    expect([slow.run.knife, slow.run.killed.length]).toEqual([1, 0])
+    expect(into(true, false).log).toEqual(['hurt', 'hurt'])
+    // In the grip nothing else moves, whatever he presses.
+    const run = empty(bor, { knife: true })
+    add(run, 'stand', 0, 5, { deaf: true })
+    while (!run.held) stepRun(run)
+    const at = [run.m, run.x]
+    for (let i = 0; i < 30; i++) stepRun(run, { dir: 1, shoot: 'f0', armed: 6 })
+    expect([run.m, run.x, run.shots]).toEqual([...at, 0])
   })
 
-  it('heals with a bandage, one at a time and never more than he has room for', () => {
-    const run = startRun({}, farm, false, 5), step = (input: object) => stepRun(run, input).map((e: any) => e.t)
+  it('leaves room for a bandage, one at a time and never more than he has room for', () => {
+    const run = empty(), step = (input: object) => stepRun(run, input).map((e: any) => e.t)
     expect(step({ heal: 25 })).toEqual([])
     run.hp = 40
     expect(step({ heal: 25 })).toEqual(['heal'])
     expect(run.hp).toBe(65)
     // The next one has to wait a moment, so a nervous finger does not waste it.
     expect(step({ heal: 25 })).toEqual([])
-    for (let t = 0; t < RUN.salve + 0.1; t += RUN.step) step({})
+    steps(run, RUN.salve + 0.1)
     expect(step({ heal: 60 })).toEqual(['heal'])
     expect(run.hp).toBe(100)
-    // In the grip only the knife helps.
-    run.hp = 10
-    run.balm = 0
-    run.held = { id: run.foes[0].id, t: 0 }
-    expect(step({ heal: 60 })).toEqual([])
-    expect(run.hp).toBe(10)
   })
 
-  it('stands still in the grip, whatever he presses', () => {
-    const run = startRun({}, farm, false, 7, { knife: true })
-    while (!run.held) stepRun(run, { dir: Math.abs(run.foes[0].x - run.x) > 0.15 ? Math.sign(run.foes[0].x - run.x) : 0 })
-    const at = [run.m, run.x]
-    for (let i = 0; i < 30; i++) stepRun(run, { dir: 1, shoot: run.foes[0].id, armed: 6 })
-    expect([run.m, run.x, run.shots]).toEqual([...at, 0])
-  })
-
-  it('never lets him run through a zombie between two pictures', () => {
-    const run = startRun({}, farm, false, 7)
-    let hurt = 0
-    // Ten pictures a second and slower still touch.
-    while (run.state === 'run' && run.m < 40) hurt += stepRun(run, { dir: Math.abs(run.foes[0].x - run.x) > 0.3 ? Math.sign(run.foes[0].x - run.x) : 0 }, 0.35).filter((e: any) => e.t === 'hurt').length
-    expect(hurt).toBe(1)
-  })
-
-  it('shoots only who can be seen, one round each and not too fast', () => {
-    const run = startRun({}, farm, true, 8), [a] = run.foes
-    expect(stepRun(run, { shoot: a.id, armed: 6 })).toEqual([])
-    while (a.z - run.m > RUN.range - 0.1) stepRun(run)
+  it('can be shot as long as it is seen, one round each, and the noise wakes the others', () => {
+    const run = empty(), a = add(run, 'stand', 0, RUN.range + 1, { deaf: true }), b = add(run, 'stand', 6, RUN.range + 3, { deaf: true }), far = add(run, 'stand', -15, RUN.range + 14, { deaf: true })
+    stepRun(run)
+    expect(canShoot(run, a)).toBe(false)
+    expect(stepRun(run, { shoot: a.id, armed: 6 }).some((e: any) => e.t === 'shot')).toBe(false)
+    steps(run, 0.3)
     expect(stepRun(run, { shoot: a.id, armed: 0 }).some((e: any) => e.t === 'shot')).toBe(false)
-    expect(stepRun(run, { shoot: a.id, armed: 6 }).some((e: any) => e.t === 'shot')).toBe(true)
-    expect(stepRun(run, { shoot: a.id, armed: 5 })).toEqual([])
+    const log = stepRun(run, { shoot: a.id, armed: 6 }).map((e: any) => e.t + e.id)
+    expect(log).toEqual(['shotf0', 'wakef1'])
+    expect([a.state, b.do, far.do]).toEqual(['down', 'turn', 'stand'])
+    // The gun has to get ready first.
+    expect(stepRun(run, { shoot: b.id, armed: 5 }).some((e: any) => e.t === 'shot')).toBe(false)
     expect([run.shots, run.killed.length]).toEqual([1, 1])
+    // A quiet one wakes nobody.
+    const calm = empty(bor, { noisy: 5 }), c = add(calm, 'stand', 0, 10, { deaf: true }), d = add(calm, 'stand', 6, 12, { deaf: true })
+    stepRun(calm)
+    stepRun(calm, { shoot: c.id, armed: 6 })
+    expect([c.state, d.do]).toEqual(['down', 'stand'])
   })
+})
 
-  it('always leaves a way around', () => {
-    for (let seed = 1; seed < 60; seed++) for (const back of [false, true]) {
-      const run = startRun({}, farm, back, seed)
-      while (run.state === 'run') {
-        const before = run.foes.filter((f: any) => f.state === 'seen')
-        stepRun(run, { dir: [-1, 0, 1][Math.floor(run.t / 0.7 + seed) % 3] })
-        for (const f of before) if (f.state === 'grab') expect(fair(run.x, [{ x: f.x + Math.max(-1.56, Math.min(1.56, f.aim - f.x)) }], (f.z - run.m) / RUN.speed), `seed ${seed} ${f.group}`).toBe(true)
-        run.hp = run.max
-      }
+describe('Sever things in the field', () => {
+  const put = (run: any, k: string, x: number, away: number) => { const o = { k, x, z: run.m + away, ...THINGS[k], high: THINGS[k].high || 0, hit: false, bumped: false, turn: 0, n: 0 }; run.things.push(o); return o }
+  it('cost him a little health and half a second, once', () => {
+    const free = empty(), run = empty()
+    put(run, 'log', 0.3, 6)
+    const log = steps(run, 3)
+    steps(free, 3)
+    expect(log.map((e) => [e.t, e.thing, e.high])).toEqual([['trip', 'log', false]])
+    expect(run.hp).toBe(100 - RUN.knock)
+    const lost = (free.m - run.m) / RUN.speed
+    expect(lost).toBeGreaterThan(0.2)
+    expect(lost).toBeLessThan(0.6)
+    // It hurts, but it does not kill.
+    const weak = empty(bor, { hp: 2 })
+    put(weak, 'log', 0, 4)
+    steps(weak, 2)
+    expect([weak.hp, weak.state]).toEqual([1, 'run'])
+  })
+  it('have to be passed when they are high, and nobody gets stuck there', () => {
+    for (const k of Object.keys(THINGS).filter((v) => THINGS[v].high)) for (const x of [-0.2, 0, 0.3]) for (const dir of [-1, 0, 1]) {
+      const run = empty(), o = put(run, k, x, 8)
+      let inside = false
+      steps(run, 4, (r: any) => { inside ||= Math.abs(r.x - o.x) < o.w && Math.abs(r.m - o.z) < o.d; return { dir } })
+      expect(inside, k).toBe(false)
+      expect(run.m, k).toBeGreaterThan(17)
     }
   })
+  it('never close the field, and turn round with him on the way back', () => {
+    for (const road of runs) for (let seed = 1; seed <= 5; seed++) {
+      const there = startRun({}, road, false, seed), back = startRun({}, road, true, seed)
+      expect(there.things.length).toBeGreaterThan(20)
+      for (const run of [there, back]) for (const o of run.things) { expect(Math.abs(o.x) + o.w).toBeLessThan(widthAt(road, o.z, RUN.side)); expect(o.z).toBeGreaterThan(14) }
+      expect(back.things.map((o: any) => [o.k, +(road.length - o.z).toFixed(3), +(-o.x).toFixed(3)]).reverse()).toEqual(there.things.map((o: any) => [o.k, +o.z.toFixed(3), +o.x.toFixed(3)]))
+    }
+  })
+})
 
-  it('leads everywhere only through the fog, until a road is free', () => {
-    const s = {}, { bor, quarry, depot, hospital, town } = ROADS as any
-    const clear = (...list: any[]) => Object.assign(s, { roads: { ...(s as any).roads, ...Object.fromEntries(list.map((r) => [r.id, { dead: r.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) }])) } })
+describe('Sever roads that get free', () => {
+  // A finished run on which he got so many, all of them somewhere on the way.
+  const got = (s: object, road: any, n: number, seed: number, back = false) => {
+    const run = startRun(s, road, back, seed)
+    run.killed = Array.from({ length: n }, (_, i) => { const id = 'k' + i; run.foes.push({ id, z: (road.length * (i + 0.5)) / Math.max(1, n) }); return id })
+    run.state = 'done'
+    return { run, result: finishRun(s, run) }
+  }
+  it('count everybody he gets, whoever it was, and only when he arrives', () => {
+    const s = {}
+    expect(runs.map(total)).toEqual([24, 52, 40, 56, 60, 72])
+    // The story asks for all of them on the first road, not for half.
+    expect(STEPS.flatMap((v: any) => v.tasks).find((v: any) => v.key === 'clear:bor').n).toBe(total(bor))
+    const lost = startRun(s, bor, false, 5)
+    Object.assign(lost, { killed: ['f0', 'f1'], state: 'lost' })
+    expect(finishRun(s, lost)).toBeNull()
+    expect(sum(left(s, bor))).toBe(24)
+    const { run, result } = got(s, bor, 7, 6)
+    expect([result.killed, sum(result.left), result.freed]).toEqual([7, 17, false])
+    // A finish counts once.
+    const state = JSON.stringify(s)
+    expect(finishRun(s, run)).toEqual(result)
+    expect(JSON.stringify(s)).toBe(state)
+    expect(progressOf(s, bor).been).toBe(true)
+    // They fall around the landmark where he got them, also on the way back.
+    const near = {}, one = startRun(near, bor, true, 9)
+    one.foes.push({ id: 'x', z: bor.length - bor.groups[0].at })
+    Object.assign(one, { killed: ['x'], state: 'done' })
+    expect(finishRun(near, one).left).toEqual([5, 6, 6, 6])
+  })
+
+  it('get thinner with everybody who is gone, but the crowd stays a crowd to the end', async () => {
+    const placed = async (dead: number) => { let n = 0; for (let seed = 1; seed <= 6; seed++, await breathe()) n += go(bor, { kind: 'good', seed, hp: 1e5, max: 1e5, s: { roads: { bor: { dead: everybody(bor).slice(0, dead) } } } }).run.foes.length; return n / 6 }
+    const all = await placed(0), half = await placed(12), one = await placed(23)
+    expect(half).toBeLessThan(all)
+    expect(one).toBeLessThan(half)
+    expect(one).toBeGreaterThan(all * 0.45)
+  }, 60000)
+
+  it('are free for ever with the last one, and from that moment nobody bites', () => {
+    const s: any = { roads: { bor: { dead: everybody(bor).slice(1) } } }
+    const run = startRun(s, bor, false, 3)
+    while (!run.near.some((f: any) => canShoot(run, f))) stepRun(run)
+    const f = run.near.find((v: any) => canShoot(run, v))
+    stepRun(run, { shoot: f.id, armed: 1 })
+    expect(run.free).toBe(true)
+    while (run.state === 'run') stepRun(run)
+    expect([run.state, run.hp >= 100 - 5 * RUN.knock]).toEqual(['done', true])
+    expect(finishRun(s, run)).toMatchObject({ killed: 1, freed: true })
+    expect(isClear(s, bor)).toBe(true)
+    expect(startRun(s, bor, false, 99).foes).toEqual([])
+    expect(trip(s, 0, 1)).toEqual({ road: null, back: false, stop: 1, free: 1 })
+  })
+
+  it('are filled again once for games from before, and places that were open stay open', () => {
+    // As the first version wrote it: three or four at each of four landmarks, and no word of how many there were in all.
+    const LIVED: Record<string, number[]> = { bor: [3, 3, 3, 3], farm: [3, 3, 3, 3], quarry: [3, 3, 3, 3], depot: [3, 3, 4, 3], hospital: [3, 4, 4, 4], town: [4, 4, 4, 4] }
+    const old = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { v: 1, been: true, dead: ROADS[id].groups.flatMap((g: any, q: number) => Array.from({ length: LIVED[id][q] }, (_, i) => g.id + (i + 1))), queue: {} }]))
+    // Whatever he had opened then is open now, on every way through the district.
+    for (const [ids, places] of [[['bor'], [1, 2, 3]], [['bor', 'depot'], [1, 2, 3]], [['bor', 'quarry'], [1, 2, 3, 4]], [['bor', 'quarry', 'farm'], [1, 2, 3, 4, 6]], [['bor', 'quarry', 'farm', 'hospital', 'depot'], [1, 2, 3, 4, 5, 6]]] as [string[], number[]][]) {
+      const q: any = { roads: old(...ids) }
+      expect(returned(q), ids.join()).toBe(true)
+      expect([1, 2, 3, 4, 5, 6].filter((i) => !lockOf(q, i)), ids.join()).toEqual(places)
+      for (const r of runs) expect(isClear(q, r), ids.join() + r.id).toBe(false)
+    }
+    // One was left on the first road: then nothing was open behind it.
+    const nearly: any = { roads: old('bor') }
+    nearly.roads.bor.dead.pop()
+    returned(nearly)
+    expect([1, 2, 3, 4, 5, 6].filter((i) => !lockOf(nearly, i))).toEqual([1])
+    const s: any = { roads: old('bor', 'quarry') }
+    expect(returned(s)).toBe(true)
+    expect(s.fog).toBe(2)
+    for (const r of runs) expect(isClear(s, r)).toBe(false)
+    expect([sum(left(s, bor)), sum(left(s, quarry))]).toEqual([24, 40])
+    expect([1, 2, 3, 4, 5, 6].filter((i) => !lockOf(s, i))).toEqual([1, 2, 3, 4])
+    expect(progressOf(s, bor).been).toBe(true)
+    // What was closed opens as before.
+    s.roads.farm.dead = everybody(farm)
+    expect(lockOf(s, 6)).toBeNull()
+    // Somebody who has never left his yard has nothing to be told.
+    expect([returned({}), returned({ roads: 'x' }), returned({ roads: { bor: {} } })]).toEqual([false, false, false])
+    // If one day more or fewer live on a road, the share he has got stays.
+    const more = { roads: { bor: { v: 2, of: 12, dead: ['fence1', 'fence2', 'hay1'] }, quarry: { v: 2, of: 12, dead: Array.from({ length: 12 }, (_, i) => 'x' + i) } } }
+    expect([sum(left(more, bor)), isClear(more, quarry)]).toEqual([18, true])
+  })
+
+  it('lead everywhere only through the fog, until they are free', () => {
+    const s: any = {}
     for (const [to, road] of [[1, bor], [2, quarry], [4, farm], [6, hospital]] as const) {
       expect(trip(s, 0, to)).toMatchObject({ road, back: false, stop: to })
       expect(trip(s, to, 0)).toMatchObject({ road, back: true, stop: 0 })
@@ -254,24 +409,23 @@ describe('Sever road to the farm', () => {
     expect(trip(s, 6, 5)).toMatchObject({ road: town, back: false, stop: 5 })
     expect(trip(s, 4, 1)).toMatchObject({ road: farm, back: true, stop: 0 })
     // Behind a free road the next one begins at once, and he comes out where he wanted to go.
-    clear(bor)
+    s.roads = cleared(bor)
     expect(trip(s, 0, 1)).toEqual({ road: null, back: false, stop: 1, free: 1 })
     expect(trip(s, 0, 3)).toMatchObject({ road: depot, back: false, stop: 3 })
     expect(trip(s, 3, 0)).toMatchObject({ road: depot, back: true, stop: 0 })
     expect(trip(s, 1, 4)).toMatchObject({ road: farm, back: false, stop: 4 })
-    clear(quarry, depot, farm, hospital, town)
+    s.roads = cleared(...runs)
     for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) expect(trip(s, a, b).road).toBeNull()
   })
 
-  it('opens the places one after the other, each with a road that is free', () => {
-    const s = {}, { bor, quarry, hospital } = ROADS as any, open = () => [0, 1, 2, 3, 4, 5, 6].filter((i) => !lockOf(s, i))
-    const clear = (r: any) => Object.assign(s, { roads: { ...(s as any).roads, [r.id]: { dead: r.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) } } })
+  it('open the places one after the other', () => {
+    const s: any = {}, open = () => [0, 1, 2, 3, 4, 5, 6].filter((i) => !lockOf(s, i)), clear = (r: any) => { s.roads = { ...s.roads, ...cleared(r) } }
     // In the beginning there is only the forest.
     expect(open()).toEqual([0, 1])
     expect([lockOf(s, 3), firstLock(s, 3), firstLock(s, 5), firstLock(s, 1)]).toEqual([bor, bor, bor, null])
     // One zombie left on the road keeps everything closed.
     clear(bor)
-    ;(s as any).roads.bor.dead.pop()
+    s.roads.bor.dead.pop()
     expect(open()).toEqual([0, 1])
     clear(bor)
     expect(open()).toEqual([0, 1, 2, 3])
@@ -283,21 +437,18 @@ describe('Sever road to the farm', () => {
     clear(hospital)
     expect(open()).toEqual([0, 1, 2, 3, 4, 5, 6])
     // The road to the farm could be cleared before there were locks: it stays open and leads on.
-    const old = { roads: { farm: (s as any).roads.farm } }
+    const old = { roads: { farm: s.roads.farm } }
     expect([0, 1, 2, 3, 4, 5, 6].filter((i) => !lockOf(old, i))).toEqual([0, 1, 4, 6])
     // Every place is opened by exactly one road, and no road waits for itself.
-    const all = Object.values(ROADS).filter((r: any) => r.by === 'foot') as any[]
-    expect(all.flatMap((r) => opensWith(r)).sort()).toEqual([2, 3, 4, 5, 6])
-    for (const r of all) { const seen = new Set(); for (let q = r; q?.after; q = (ROADS as any)[q.after]) { expect(seen.has(q.id)).toBe(false); seen.add(q.id) } }
+    expect(runs.flatMap((r) => opensWith(r)).sort()).toEqual([2, 3, 4, 5, 6])
+    for (const r of runs) { const seen = new Set(); for (let q = r; q?.after; q = (ROADS as any)[q.after]) { expect(seen.has(q.id)).toBe(false); seen.add(q.id) } }
   })
 
-  it('survives a damaged save and does not know a road beyond the motorcycle', () => {
-    const s = { roads: { farm: { dead: ['fence1', 'nobody', 'fence1'], queue: { hay: ['hay3', 'x'], tree: null } } } }
-    expect(left(s, farm)).toEqual([2, 3, 3, 3])
-    expect(progressOf(s, farm).queue.hay[0]).toBe('hay3')
+  it('survive a damaged save and do not lead beyond the motorcycle', () => {
+    const s = { roads: { bor: { dead: ['fence1', 'nobody', 'fence1', 7, null], queue: { hay: ['hay3', 'x'], tree: null } } } }
+    expect(left(s, bor)).toEqual([5, 6, 6, 6])
     // Numbers and words where lists belong.
-    for (const roads of [5, 'x', [1], { farm: 7 }, { farm: 'x' }, { farm: { dead: 'fence1', queue: 'hay' } }, { farm: { dead: 3, queue: { hay: 'hay1', cart: 9 } } }]) expect(left({ roads }, farm)).toEqual([3, 3, 3, 3])
-    expect(ROADS.air.by).toBe('bike')
-    expect(ROADS.air.needs[0]).toBe('Мотоцикл')
+    for (const roads of [5, 'x', [1], { bor: 7 }, { bor: 'x' }, { bor: { dead: 'fence1', of: 'many' } }, { bor: { dead: 3, of: -4 } }, { bor: null }]) expect(left({ roads }, bor)).toEqual([6, 6, 6, 6])
+    expect([ROADS.air.by, isRun(ROADS.air), ROADS.air.needs[0]]).toEqual(['bike', false, 'Мотоцикл'])
   })
 })

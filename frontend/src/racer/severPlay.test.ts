@@ -42,7 +42,8 @@ function stage(o = {}) {
   empty()
   for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space']) press(k, 'keyup')
   Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null }, o)
-  Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1 })
+  // Nobody calls for help in the middle of it.
+  Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'call:lodge': 1, 'call:adit': 1, call: 1 })
   s.gear = { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: null, legs: null, feet: null }
   g.setSneak(false)
   g.setAuto(false)
@@ -463,31 +464,29 @@ describe('Sever storehouse in the game', () => {
     expect(s.took).toBeUndefined()
   }, 30000)
 
-  it('asks at the door for the tool he will need and left on the shelf, but only once', async () => {
+  it('shows in the window before the outing the tool he will need and left on the shelf, and asks nothing after it', async () => {
     free('bor', 'quarry')
     Object.assign(s, { step: step('get:coal'), base: {} })
     s.count['get:coal'] = 0
     s.chest[0] = { k: 'pick', n: 1, w: 30 }
-    g.travel(2)
-    expect([g.panel.mode, $('.dialog').textContent]).toEqual(['dialog', expect.stringMatching(/Ничего не забыли\?.*кирка/)])
-    $('[data-op="choose:1"]').click()
-    await until(() => s.zone === 2 && !g.paused)
+    const packs = (place: number) => { g.panel.open('map', { place }); $('[data-op=go]').click() }, off = async (zone: number) => { $('[data-op=depart]').click(); expect(g.panel.mode).toBeNull(); await until(() => s.zone === zone && !g.paused) }
+    packs(2)
+    expect($('.errand').textContent).toBe('Кирка' + 'для вашего задания' + 'Взять')
+    // He may leave it there.
+    await off(2)
     expect(of(s.bag, 'pick')).toBe(0)
     await go(0)
-    // He knows it now.
-    g.travel(2)
-    expect(g.panel.mode).toBeNull()
-    await until(() => s.zone === 2 && !g.paused)
-    await go(0)
-    // Another time, another tool: one tap, and off he goes with it.
+    // Another time, another tool: one tap, and it is in the backpack.
     s.step = step('cut:tree')
     s.count['cut:tree'] = 0
     s.chest[1] = { k: 'axe', n: 1, w: 12 }
-    g.travel(1)
-    $('[data-op="choose:0"]').click()
-    expect(s.bag.find((o: any) => o?.k === 'axe')).toEqual({ k: 'axe', n: 1, w: 12 })
-    await until(() => s.zone === 1 && !g.paused)
+    packs(1)
+    $('.errand').click()
+    expect([$('.errand'), s.bag.find((o: any) => o?.k === 'axe')]).toEqual([null, { k: 'axe', n: 1, w: 12 }])
+    await off(1)
     await go(0)
+    // It is his own and stays with him.
+    expect(of(s.bag, 'axe')).toBe(1)
   }, 30000)
 
   it('counts for every mark, wherever he is: one trip for everything raw, then from station to station', async () => {

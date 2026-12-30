@@ -8,7 +8,7 @@ import * as fire from '../../sever/campfire.js'
 // @ts-ignore: plain JS game module
 import * as guns from '../../sever/guns.js'
 // @ts-ignore: plain JS game module
-import { BUILDS, ITEMS, NODES, RECIPES } from '../../sever/data.js'
+import { BUILDS, ITEMS, NODES, RECIPES, LEVELS } from '../../sever/data.js'
 
 type Stack = { k: string; n: number; w?: number }
 type Goods = Record<string, number>
@@ -140,7 +140,7 @@ describe('Sever coming home', () => {
     const before = all(s)
     s.zone = 0
     const { moved, lack } = stock.unload(s)
-    expect(lack).toBe(0)
+    expect(lack).toEqual([])
     expect(Object.fromEntries(moved)).toEqual({ log: 2, bandage: 1, can: 2, iron: 9, meat: 2, hide: 1, spear: 1, vest: 1 })
     // As many bandages as before, the medicine he used is there again, and the discs belong to the saw.
     expect(stock.tally(s.bag)).toEqual({ bandage: 3, water: 1, axe: 1, disc: 2, med: 1 })
@@ -220,11 +220,11 @@ describe('Sever coming home', () => {
     s.chest = [...filled(14), null] as never
     for (const [k, n] of [['iron', 20], ['coal', 5], ['hide', 2]] as const) inv.give(s, k, n)
     const before = all(s), { moved, lack } = stock.unload(s)
-    expect([moved, lack, stock.tally(s.bag)]).toEqual([[['iron', 20]], 2, { coal: 5, hide: 2 }])
+    expect([moved, lack, stock.tally(s.bag)]).toEqual([[['iron', 20]], ['bag'], { coal: 5, hide: 2 }])
     expect(all(s)).toEqual(before)
     // One more shelf, and it goes on.
     s.built.push(shelf('smallbox'))
-    expect([stock.unload(s).lack, s.bag.some(Boolean)]).toEqual([0, false])
+    expect([stock.unload(s).lack, s.bag.some(Boolean)]).toEqual([[], false])
   })
 
   it('empties the bicycle at home, as far as there is room', () => {
@@ -235,7 +235,7 @@ describe('Sever coming home', () => {
     expect([stock.unload(s).moved, bike.store.some(Boolean), of(s.chest, 'oaklog')]).toEqual([[['oaklog', 20], ['bandage', 4]], false, 20])
     s.chest = filled(15) as never
     bike.store[0] = { k: 'iron', n: 6 }
-    expect([stock.unload(s).lack, bike.store[0]]).toEqual([1, { k: 'iron', n: 6 }])
+    expect([stock.unload(s).lack, bike.store[0]]).toEqual([['trunk'], { k: 'iron', n: 6 }])
   })
 
   it('brings home what is left after he fell', () => {
@@ -307,7 +307,7 @@ describe('Sever leaving home', () => {
 })
 
 describe('Sever stations', () => {
-  const ready = (more: object = {}) => game({}, {}, { built: Object.keys(BUILDS).filter((t) => BUILDS[t].once).map((t) => ({ t, x: 0, z: 0, rot: 0, ...(t === 'gunbench' ? { grade: 2 } : {}) })), ...more })
+  const ready = (more: object = {}) => game({}, {}, { built: Object.keys(BUILDS).filter((t) => BUILDS[t].once).map((t) => ({ t, x: 0, z: 0, rot: 0, ...(LEVELS[t] ? { grade: LEVELS[t].length } : {}) })), folk: { gunsmith: { x: 0, z: 0, t: 0 }, carpenter: { x: 0, z: 0, t: 0 }, smelter: { x: 0, z: 0, t: 0 } }, ...more })
   const stocked = (k: string, times = 1) => { const s = ready(); s.built.push(shelf('wardrobe')); for (const [i, n] of Object.entries(stock.times(RECIPES[k].cost, times))) stock.stow(s, i, n as number); return s }
 
   it('make everything at once from what lies on the shelves, for the full price', () => {
