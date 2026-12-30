@@ -863,11 +863,6 @@ export function scenery(t, grade = 0, seed) {
     for (const x of [-1, 1]) g.add("canvas", box, 0xa8a878, [x * 0.24, 0.58, -0.66], [0.14, 0.36, 0.42]);
     rod(0.06, 0.4, -0.1, 0.26, 0.02, -0.14, 0.025, 0x3a3e40);
   }
-  // A stand-in until the motorcycle has its own picture.
-  if (t === "moto") {
-    for (const z of [-0.68, 0.7]) g.add("plain", new T.TorusGeometry(0.33, 0.09, 6, 16), 0x1a1b1d, [0, 0.42, z], [1, 1, 1], [0, P / 2, 0]).add("shiny", cyl, 0x8a9498, [0, 0.42, z], [0.2, 0.14, 0.2], [0, 0, P / 2]);
-    g.add("shiny", box, 0x7a868a, [0, 0.52, 0.02], [0.34, 0.36, 0.5]).add("shiny", ball, 0x9c3c2a, [0, 0.9, 0.16], [0.36, 0.3, 0.62]).add("plain", box, 0x241c18, [0, 0.86, -0.36], [0.3, 0.12, 0.6]).add("shiny", cyl, 0x3a3e40, [0, 1.14, 0.46], [0.04, 0.8, 0.04], [0, 0, P / 2]).add("glow", ball, 0xfff0c0, [0, 0.96, 0.62], [0.2, 0.2, 0.12]).add("canvas", box, 0x8a8a64, [0, 0.98, -0.8], [0.62, 0.4, 0.4]);
-  }
   if (t === "wreck") wreck(g, grade || {}, { cyl, box, ball, blade }, seed);
   // What zombies leave of a wall: two stumps and a low heap, easy to step over.
   if (t === "rubble") {
