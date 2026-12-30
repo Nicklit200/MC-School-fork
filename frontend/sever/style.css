@@ -797,7 +797,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 @media (max-height: 350px) { .view-settings .plan, .view-settings .stack { gap: 5px; } .view-settings .slide input { height: 26px; } }
 
 /* Whatever is said, by whom ever, see bubble.js: a plate over the head. --own is his colour, --tail where his head is. */
-.plate { --tail: 50%; --own: #d9a46a; position: fixed; left: 0; top: 0; z-index: 4; width: max-content; max-width: 15.5em; font-size: 1.14em; line-height: 1.22; color: var(--ink); pointer-events: none; text-shadow: 0 1px 2px #000b; animation: chatter 0.16s ease-out; }
+.plate { --tail: 50%; --own: #d9a46a; position: fixed; left: 0; top: 0; z-index: 7; width: max-content; max-width: 15.5em; font-size: 1.14em; line-height: 1.22; color: var(--ink); pointer-events: none; text-shadow: 0 1px 2px #000b; animation: chatter 0.16s ease-out; }
 .plate p { padding: 0.32em 0.7em 0.4em; background: #101a18e8; border-bottom: 2px solid var(--own); text-wrap: balance; }
 .plate b { display: block; font-size: 0.84em; font-weight: 500; line-height: 1.15; color: var(--own); }
 .plate::after { content: ""; position: absolute; left: var(--tail); top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--own); border-bottom: 0; }

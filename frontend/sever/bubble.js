@@ -19,9 +19,11 @@ function boxes(fresh) {
   const now = performance.now();
   if (!fresh && now - read < 220) return list;
   read = now;
-  const of = (id) => { const e = document.getElementById(id), b = e && !e.hidden && (!NOW.includes(id) || e.className === "on") && e.getBoundingClientRect(); return b && b.width > 0 && { left: b.left, top: b.top, right: b.right, bottom: b.bottom, soft: SOFT.includes(id) }; }, css = getComputedStyle(document.documentElement), pad = (k) => parseFloat(css.getPropertyValue(k)) || 0;
+  const area = (e, soft) => { const b = e.getBoundingClientRect(); return b.width > 0 && { left: b.left, top: b.top, right: b.right, bottom: b.bottom, soft }; };
+  const of = (id) => { const e = document.getElementById(id); return e && !e.hidden && (!NOW.includes(id) || e.className === "on") && area(e, SOFT.includes(id)); }, css = getComputedStyle(document.documentElement), pad = (k) => parseFloat(css.getPropertyValue(k)) || 0;
   field = [pad("--sl") + 3, pad("--st") + 3, innerWidth - pad("--sr") - 3, innerHeight - pad("--sb") * 0.6 - 3];
-  list = [...HUD, ...NOW].map(of).filter(Boolean);
+  // And the cards of what he has brought or found, which hang at the top for a while.
+  list = [...HUD, ...NOW].map(of).concat([...document.querySelectorAll(".brought")].map((e) => area(e, true))).filter(Boolean);
   return list;
 }
 const hits = (l, t, w, h, all) => all.some((b) => b.left < l + w + GAP && b.right > l - GAP && b.top < t + h + GAP && b.bottom > t - GAP);
