@@ -367,6 +367,24 @@ describe('Sever combine in the game', () => {
     expect([g.mate.name, g.bubble.who === g.mate]).toEqual([(FOLK as any)[who].name, true])
   })
 
+  it('he stays up there while one of them comes for the hero, but does not wait for ever for one who is wedged somewhere', async () => {
+    await begin()
+    alone(true)
+    Object.assign(C().state, { sent: 9, queue: [], p: 0.999 })
+    expect(run(20, () => C().phase === 'end')).toBeTruthy()
+    const v = C().state, o = g.den.o
+    alone(true)
+    // He walks up and down behind something and cannot get to him.
+    const f = g.spawn('farmer', o.x + 6, o.z + 6, { alert: true }), x = f.x, z = f.z, hold = (dx = 0) => { alone(); near(3.5, 4); Object.assign(f, { x: x + dx, z, act: 0, stun: 0, aim: 0, wait: 1, alert: true }); s.hp = 100 }
+    Object.assign(f, { cab: true, plain: f.spec })
+    expect(run(16, () => { hold(Math.sin(v.t * 2)); return g.mate }), 'as long as he moves').toBeNull()
+    expect(v.t).toBeGreaterThan(15)
+    const t = run(12, () => { hold(); return g.mate })!
+    expect(t, 'he has not moved any more').toBeGreaterThan(4)
+    expect(t).toBeLessThan(8)
+    expect(g.foes.includes(f)).toBe(true)
+  })
+
   it('the page is loaded again in the middle: he goes on where he was, and who has fallen stays away', async () => {
     await begin()
     run(90, () => { fell(); return C().share > 0.5 })
