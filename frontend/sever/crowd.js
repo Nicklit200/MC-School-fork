@@ -171,12 +171,16 @@ const PATTERNS = {
   },
   // Only for a motorcycle: shoulder to shoulder from edge to edge. There is no gap, he has to go through the small ones.
   wall(c) {
+    // From his side to the other one: should there be too many at once, the hole is where he is not.
+    const way = c.run.x > 0 ? -1 : 1;
     let last = 1;
-    for (let x = -c.W + c.rnd() * 0.8; x <= c.W; x += 1.52 + c.rnd() * 0.14) {
+    for (let x = -c.W, end = false; !end; x += 1.52 + c.rnd() * 0.14) {
+      // The last one stands right at the edge, or there would be a way past them.
+      end = x > c.W - 1.2;
       // Never two big ones side by side.
       const big = last < 1 && c.rnd() < c.feel.rows;
       last = big ? 2 : last - 1;
-      c.put("stand", x, c.z + 2 + c.rnd() * 1.4, { look: big ? "heavy" : c.small(), deaf: true, full: true });
+      c.put("stand", x * way, c.z + 2 + c.rnd() * 1.4, { look: big ? "heavy" : c.small(), deaf: true, full: true });
     }
     return 7;
   },
@@ -216,7 +220,8 @@ export function lay(run, road, feel) {
   run.song.push(name);
   const c = maker(run, road, feel, z);
   // Right where he is now somebody waits for him each time: who only runs on, or holds one finger down, runs into his arms.
-  c.put("stand", c.x, z + 2 + run.rnd() * 5, { x: clamp(run.x + (run.rnd() - 0.5) * 0.7, -c.W - 0.4, c.W + 0.4), deaf: false, wake: 6 });
+  // Whoever rides a motorcycle along the edge finds a big one there.
+  c.put("stand", c.x, z + 2 + run.rnd() * 5, { ...(feel.engine && abs(run.x) > c.W - 1.6 && { look: "heavy" }), x: clamp(run.x + (run.rnd() - 0.5) * 0.7, -c.W - 0.4, c.W + 0.4), deaf: false, wake: 6 });
   const l = PATTERNS[name](c) * c.long;
   settle(run, road, feel, c.laid, z + l, last);
   run.next = z + l + mix(6.5, 1.5, min(1, hard)) * air * (0.7 + run.rnd() * 0.6);

@@ -14,7 +14,7 @@ export const hash = (text) => { let h = 2166136261; for (let i = 0; i < text.len
 
 // thing, least, most, weight, and how well the room has to be locked: 0 open, 1 crowbar, 2 saw.
 const SHOP = [["can", 1, 3, 5], ["crackers", 2, 5, 5], ["water", 1, 3, 4], ["soda", 1, 3, 4], ["stew", 1, 2, 2], ["choco", 1, 3, 2], ["jam", 1, 2, 2], ["tape", 1, 1, 1], ["cloth", 1, 2, 1]];
-const TOOLS = [["bolts", 1, 4, 5], ["nails", 2, 6, 5], ["tape", 1, 2, 4], ["plastic", 1, 3, 3], ["ingot", 1, 2, 2], ["disc", 1, 1, 1.2], ["battery", 1, 1, 0.5], ["crowbar", 1, 1, 0.5], ["steel", 1, 2, 1, 1], ["motor", 1, 1, 0.6, 1]];
+const TOOLS = [["bolts", 1, 4, 5], ["nails", 2, 6, 5], ["tape", 1, 2, 4], ["plastic", 1, 3, 3], ["ingot", 1, 2, 2], ["disc", 1, 1, 1.2], ["battery", 1, 1, 0.5], ["crowbar", 1, 1, 0.5], ["steel", 1, 2, 1, 1], ["motor", 1, 1, 0.6, 1], ["fuel", 1, 1, 0.7]];
 export const POOLS = {
   shop: { shelf: true, items: SHOP },
   // Drinks behind glass, frozen food, preserves.
@@ -35,7 +35,7 @@ export const POOLS = {
   drawer: { items: [["tape", 1, 1, 3], ["nails", 2, 4, 3], ["bandage", 1, 1, 3], ["cloth", 1, 1, 2], ["bolts", 1, 2, 2], ["powder", 1, 2, 0.6], ["pistol", 1, 1, 0.12], ["choco", 1, 1, 1], ["battery", 1, 1, 0.25]] },
   desk: { items: [["tape", 1, 2, 4], ["nails", 1, 4, 2], ["bandage", 1, 1, 2], ["powder", 1, 2, 0.8], ["pistol", 1, 1, 0.18], ["choco", 1, 2, 2], ["chip", 1, 1, 0.3, 1], ["battery", 1, 1, 0.5]] },
   toolbox: { items: TOOLS },
-  car: { items: [["water", 1, 2, 3], ["can", 1, 1, 2], ["tape", 1, 1, 3], ["cloth", 1, 2, 3], ["bandage", 1, 1, 2], ["rope", 1, 1, 2], ["plastic", 1, 2, 2], ["battery", 1, 1, 0.5], ["crowbar", 1, 1, 0.5], ["pistol", 1, 1, 0.12], ["zipgun", 1, 1, 0.3], ["fuel", 1, 1, 1.6]] },
+  car: { items: [["water", 1, 2, 3], ["can", 1, 1, 2], ["tape", 1, 1, 3], ["cloth", 1, 2, 3], ["bandage", 1, 1, 2], ["rope", 1, 1, 2], ["plastic", 1, 2, 2], ["battery", 1, 1, 0.5], ["crowbar", 1, 1, 0.5], ["pistol", 1, 1, 0.12], ["zipgun", 1, 1, 0.3], ["fuel", 1, 1, 3]] },
   wreck: { items: [["iron", 2, 4, 5], ["plastic", 1, 2, 3], ["bolts", 1, 3, 3], ["ingot", 1, 2, 2], ["copper", 1, 3, 2]] },
   suitcase: { items: [["cloth", 1, 3, 5], ["choco", 1, 2, 2], ["bandage", 1, 1, 2], ["water", 1, 1, 2], ["cap", 1, 1, 0.7], ["jeans", 1, 1, 0.7], ["boots", 1, 1, 0.5], ["tape", 1, 1, 1]] },
   trash: { items: [["cloth", 1, 1, 4], ["plastic", 1, 2, 4], ["nails", 1, 3, 2], ["can", 1, 1, 1.5], ["rope", 1, 1, 1]] },
