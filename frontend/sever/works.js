@@ -290,7 +290,7 @@ export function due(s) {
 const NEXT = { barn: "Построить большой склад", smeltery: "Построить плавильню", smithy: "Построить кузницу", sawmill: "Построить лесопилку" };
 // The first of them who could take an order, before he has ever given one: that is how he learns that he need not do it all himself.
 const FIRST = { carpenter: "Заказать доски у Егора", smelter: "Заказать слитки у Тимура", gunsmith: "Заказать порох у Семёна", farmer: "Заказать обед у Галины", mechanic: "Заказать бензин у Михалыча" };
-const WANT = { carpenter: "plank", smelter: "ingot", gunsmith: "powder", farmer: "broth", mechanic: "fuel" };
+export const WANT = { carpenter: "plank", smelter: "ingot", gunsmith: "powder", farmer: "broth", mechanic: "fuel" };
 export const pupil = (s) => (s.count["once:order"] || s.town ? null : souls(s).find((w) => able(s, WANT[w])) || null);
 export function errand(s) {
   const w = pupil(s);

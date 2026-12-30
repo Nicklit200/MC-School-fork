@@ -20,7 +20,7 @@ import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 import * as pit from "./campfire.js";
 import { TALK, WORDS, calling, draw, form, guest, heard, line, met, nameOf, open as led, rested, signal as sounded, spotOf, waits } from "./people.js";
-import { PLANS, chance as printIn, learn, seek } from "./prints.js";
+import { PLANS, chance as printIn, knows as drawn, learn, seek } from "./prints.js";
 import { income, presents } from "./income.js";
 import { boxAt, haul } from "./mine.js";
 import { label as mineLine, tale, until } from "./cart.js";
@@ -54,7 +54,6 @@ import { stir } from "./hallview.js";
 import * as works from "./works.js";
 import * as labor from "./labor.js";
 import { HIGH, createToil } from "./toil.js";
-import { PLANS, knows as drawn, seek } from "./prints.js";
 import { createKinds, recruits } from "./kinds.js";
 import { createCars, spot as beside2 } from "./cars.js";
 import { car, twin } from "./car.js";
@@ -2534,7 +2533,7 @@ function survey() {
 function want(k, build, times = 1) {
   const up = build === "up", r = up ? { ...nextLevel(built(s, k)), at: k } : (build ? BUILDS : RECIPES)[k], spot = up ? k : madeAt(k);
   // First somebody has to know how it is built.
-  if (!up && !build && !drawn(s, k)) return { zone: PLANS[k].from.find((z) => ZONES[z] && !lockOf(s, z)) ?? PLANS[k].from[0], tip: seek(k) };
+  if (!up && !build && !drawn(s, k)) return toPrint(k);
   if (!up && !staffed(s, r)) return want(r.at, built(s, r.at) ? "up" : true);
   // What is on its way already, by order or over his fire, nobody has to fetch once more.
   const made = works.due(s), home = { ...s, zone: 0 }, cost = fold(r.cost, times), need = Object.keys(lacking(s, cost, Object.fromEntries(Object.entries(made).map(([q, v]) => [q, count(home, q) + v.n])))), from = need.map(sourceOf);
@@ -2607,11 +2606,11 @@ function target() {
   // The first human being: he has been heard, he wants to know where he may sleep, he has nothing to do yet.
   if (g === "voice") { const q = Object.keys(SPOT).map((p) => sounded(s, p)).find(Boolean); [g, z] = (q?.goal || "zone:3").split(":"); if (g === "zone") return { zone: +z }; }
   if (g === "guest") { const k = Object.keys(s.folk).find((v) => guest(s, v)); return s.zone ? { zone: 0 } : { at: k && !bubble.speaker ? resident(k) : null }; }
-  if (g === "order") { const k = Object.keys(s.folk).find((v) => !guest(s, v) && built(s, FOLK[v].at)), o = k && world.objects.find((v) => v.t === FOLK[k].at); return s.zone ? { zone: 0 } : { at: o, tip: k ? "Закажите работу: " + nameOf(s, k) + " сделает её, пока вас нет" : "" }; }
+  if (g === "order") { const k = Object.keys(s.folk).find((v) => !guest(s, v) && built(s, FOLK[v].at)), o = k && world.objects.find((v) => v.t === FOLK[k].at); return s.zone ? { zone: 0 } : { at: o, ...(k ? { k: works.WANT[k], n: 10 } : {}), tip: k ? "Закажите работу: " + nameOf(s, k) + " сделает её, пока вас нет" : "" }; }
   if (g === "bike" && !z) return s.zone ? { zone: 0 } : { at: world.objects.find((o) => o.t === "bike") };
   if (g === "mechanic") { const p = spotOf(s, "mechanic"), q = p && sounded(s, p); return q ? spot(...q.goal.split(":"), task) : { zone: SPOT[p]?.zone ?? 4 }; }
   // A blueprint: to the first place that may have it and that he can get to.
-  if (g === "print") { const from = PLANS[z].from; return { zone: from.find((i) => i !== s.zone && !grounded(s, i) && !lockOf(s, i)) ?? from[0], tip: seek(z) + ". Ящики, сейфы, запертые комнаты" }; }
+  if (g === "print") return toPrint(z);
   if (task.goal === "build:bike") return toBike();
   if (g === "craft" || g === "build" || g === "up") {
     const w = want(z, g === "up" ? "up" : g === "build", task.key === "craft:" + z ? Math.ceil((task.n - progress(s, task)) / (RECIPES[z].n || 1)) : 1);
@@ -2640,6 +2639,7 @@ function target() {
 }
 // The motor sits in the saw he was given and comes free when that one breaks. Who has neither gets it from the carpenter.
 const motor = () => (owns("chainsaw") ? { ...spot("tree"), tip: "Мотор стоит в старой пиле: допилите её" } : { ...(s.zone ? { zone: 0 } : { at: world.objects.find((o) => o.folk === "carpenter") }), tip: "Мотор даст " + nameOf(s, "carpenter") });
+const toPrint = (k) => { const { from } = PLANS[k]; return { zone: from.find((i) => i !== s.zone && !grounded(s, i) && !lockOf(s, i)) ?? from[0], tip: seek(k) + ". Ящики, сейфы, запертые комнаты" }; };
 // Where the next part of the motorcycle lies. Behind the gate of a garage he needs the crowbar first.
 function toPart(k) {
   const { zone, bar } = LIE[k], tip = whereabouts(k), at = s.zone === zone && (world.objects.find((o) => o.piece === k) || world.place?.finds.find((f) => f.piece === k)), way = bar && !(at && at.R?.open) ? spot("door", zone, { id: "pry" }) : {};
