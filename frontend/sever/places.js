@@ -10,10 +10,12 @@ import { YARD, crops, fence, pumpkin } from "./outdoor.js";
 import { farm } from "./farm.js";
 import { town } from "./town.js";
 import { hospital } from "./hospital.js";
+import { bunker } from "./bunker.js";
+import { createGrid } from "./grid.js";
 
 const P = Math.PI;
 export const prepare = (sharp) => loadArt(sharp);
-const PLACES = { 4: farm, 5: town, 6: hospital };
+const PLACES = { 4: farm, 5: town, 6: hospital, 7: bunker };
 
 const waterMat = new T.MeshStandardMaterial({ roughness: 0.1, transparent: true });
 waterMat.onBeforeCompile = (sh) => {
@@ -32,7 +34,8 @@ waterMat.onBeforeCompile = (sh) => {
 };
 
 // yard: stuffed up from inside, held: somebody sits behind it.
-const LIGHTS = 6, TIER = { bar: 1, saw: 2, yard: 1, held: 2 };
+// Cards count as well: blue is as good as a crowbar, red and the vault as good as a saw.
+const LIGHTS = 6, TIER = { bar: 1, saw: 2, yard: 1, held: 2, blue: 1, red: 2, vault: 2 };
 // Everything pushed into such a list remembers the storey it was built in.
 const storeyed = (W) => { const list = []; list.push = (...more) => Array.prototype.push.apply(list, more.map((o) => ({ l: W.l, ...o }))); return list; };
 export function createPlace(zone, { root: scene, walls, openings, mood, state, arrive }) {
@@ -41,7 +44,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   U.cuts.value.forEach((v) => v.set(99, 99, 99, 99));
   U.air.value.setHex(mood.sky).multiplyScalar(mood.air ?? 0.8);
   // Cellars hang under a node of their own: down there the yard is out of sight.
-  const root = new T.Group(), deep = new T.Group(), lamps = [];
+  // What moves down there is kept apart as well.
+  const root = new T.Group(), deep = new T.Group(), lamps = [], grid2 = createGrid(), stirs = [];
   scene.add(root, deep);
   deep.visible = false;
   const floorAt = (x, z, l = 0) => {
@@ -51,7 +55,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     return y ?? W.houses.find((h) => h.l === l)?.y ?? 0;
   };
   const W = {
-    zone, edge: E, half, batch, root, deep, walls, openings, movers, state, cars: [], houses: [], rooms: [], doors: [], stairs: [], pits: [], chart: [], finds: [], spawns: [], nodes: [], parts: 1, l: 0, level: null, inside: null, floorAt,
+    zone, edge: E, half, batch, root, deep, walls, openings, movers, stirs, junk, grid: grid2, state, cars: [], houses: [], rooms: [], doors: [], stairs: [], pits: [], chart: [], finds: [], spawns: [], nodes: [], parts: 1, l: 0, level: null, inside: null, floorAt,
     part() { if (W.parts > PARTS) throw new Error("Too many walls and rooms"); return W.parts++; },
     roomAt: (x, z, l = W.l) => W.rooms.find((R) => R.l === l && x > R.r[0] && x < R.r[2] && z > R.r[1] && z < R.r[3]) || null,
     // Places a thing: turn 0 looks south, a quarter turn looks east.
@@ -100,7 +104,10 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     world: (x, z) => [batch.X + batch.R[0] * x + batch.R[2] * z, batch.Z + batch.R[6] * x + batch.R[8] * z],
     floor(x0, z0, x1, z1, y, wood = true) { W.floors.push({ box: [x0, z0, x1, z1], y: y + batch.base, wood }); },
     // The nearest lamps share a few real lights, so a place may have as many as it likes.
-    lamp(x, y, z, hex, power = 18, far = 9, flicker = 0) { lamps.push({ x, y: y + batch.base, z, hex: new T.Color(hex), power, far, flicker, l: W.l, tower: W.level?.tower, R: W.roomAt(x, z) }); },
+    // live: it needs current, see grid.js.
+    lamp(x, y, z, hex, power = 18, far = 9, flicker = 0, live = false) { const R = W.roomAt(x, z); if (live) grid2.wire(R); lamps.push({ x, y: y + batch.base, z, hex: new T.Color(hex), power, far, flicker, live, l: W.l, tower: W.level?.tower, R }); },
+    // What shines only with current: everything drawn in here is dark until its room has got its light.
+    lit(x, z, draw) { const R = W.roomAt(x, z), id = grid2.wire(R, W); batch.on({ room: id }, draw); },
     // A roof on posts: it vanishes when somebody stands below or behind it.
     // `near` is a room in front of which it would stand in the way.
     cover(id, [x0, z0, x1, z1], high, draw, near) {
@@ -138,10 +145,10 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       return g;
     },
     // ---------- doors and rooms ----------
-    openRoom(R, now) { if (R.open) return; R.open = true; R.sink = now ? 1 : 0; show(W, R); R.next.forEach((q) => W.openRoom(q, now)); },
+    openRoom(R, now) { if (R.open) return; R.open = true; R.sink = now ? 1 : 0; show(W, R); grid2.look(R); R.next.forEach((q) => W.openRoom(q, now)); },
     openDoor(d, side = 1, now) {
       Object.assign(d, { free: true, lock: null, still: false, to: d.side ? -d.side : side });
-      if (now) d.now = d.roll ? 0.96 : d.to * (d.wide || 1.5) * 0.99;
+      if (now) d.now = d.roll ? 0.96 : d.slide ? 1 : d.to * (d.wide || 1.5) * 0.99;
       if (d.guard) { d.guard.removeFromParent(); dispose(d.guard); d.guard = null; }
       for (const R of [d.a, d.b]) if (R) W.openRoom(R, now);
       W.changed?.(d.x, d.z, d.l);
@@ -174,14 +181,14 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   function shine(t, dt, hero) {
     if ((look -= dt) < 0) {
       look = 0.25;
-      const L = hero.l || 0, near = lamps.filter((q) => (L < 0 ? q.l === L : q.l === 0 || (q.l > 0 && q.l <= L && q.tower === W.inside?.tower)) && (!q.R || q.R.open)).map((q) => [Math.hypot(q.x - hero.x, q.z - hero.z), q]).filter(([d]) => d < 30).sort((a, b) => a[0] - b[0]).slice(0, LIGHTS).map((q) => q[1]);
+      const L = hero.l || 0, near = lamps.filter((q) => (!q.live || q.R?.lit) && (L < 0 ? q.l === L : q.l === 0 || (q.l > 0 && q.l <= L && q.tower === W.inside?.tower)) && (!q.R || q.R.open)).map((q) => [Math.hypot(q.x - hero.x, q.z - hero.z), q]).filter(([d]) => d < 30).sort((a, b) => a[0] - b[0]).slice(0, LIGHTS).map((q) => q[1]);
       for (const p of pool) p.on = near.includes(p.lamp);
       for (const q of near) if (!pool.some((p) => p.lamp === q)) { const p = pool.find((v) => !v.on && v.k <= 0.02); if (p) { Object.assign(p, { lamp: q, on: true }); p.l.color.copy(q.hex); p.l.distance = q.far; p.l.position.set(q.x, q.y, q.z); } }
     }
     for (const p of pool) {
       p.k = Math.max(0, Math.min(1, p.k + (p.on ? dt : -dt) * 4));
       const q = p.lamp, f = q?.flicker || 0;
-      p.l.intensity = q ? p.k * q.power * (1 - f / 2 + f * (0.5 * Math.sin(t * 11) + 0.3 * Math.sin(t * 17.3) + 0.2 * Math.sin(t * 5.1))) : 0;
+      p.l.intensity = q ? p.k * q.power * (q.live ? grid2.stutter(q.R) : 1) * (1 - f / 2 + f * (0.5 * Math.sin(t * 11) + 0.3 * Math.sin(t * 17.3) + 0.2 * Math.sin(t * 5.1))) : 0;
     }
   }
 
@@ -215,6 +222,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     chart: (l = 0) => (charts[l] ??= chart(W, paint, l)),
     hits: free.hits,
     inHouse: (x, z, l = 0) => !!W.roomAt(x, z, l),
+    // How bright it is under the ground where he stands, and how far his torch shines there.
+    gloom: (o) => (plan.gloom ? grid2.gloom(W.roomAt(o.x, o.z, o.l || 0)) : 0.95), torch: plan.torch || null, power: (...a) => grid2.power(W, ...a), grid: grid2,
     hard(x, z, l = 0) {
       if (W.stairs.some((f) => (l === f.a || l === f.b) && f.look === "grain" && f.along(x, z) !== null)) return 1;
       const f = W.floors.findLast((q) => q.l === l && x > q.box[0] && x < q.box[2] && z > q.box[1] && z < q.box[3]);
@@ -266,7 +275,9 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       if (here && !here.open) W.openRoom(here);
       reveal(W, who, dt);
       shine(t, dt, who[0]);
-      if ((who[0].l || 0) >= 0) for (const m of movers) m(t, dt, who[0]);
+      grid2.step(t);
+      if (plan.gloom) grid2.feel(here, dt);
+      for (const m of (who[0].l || 0) >= 0 ? movers : stirs) m(t, dt, who[0]);
       return swing(W, who, dt);
     },
     clear() { junk.forEach((m) => { m.material.dispose(); m.dispose?.(); }); W.houses.forEach((h) => h.tops.forEach((q) => q.mat?.dispose())); paint.tex?.dispose(); },
@@ -346,9 +357,10 @@ function brush(half) {
 }
 
 function land(W, plan, paint, mood, hits) {
-  const H = W.half, tex = (paint.tex = new T.CanvasTexture(paint.canvas)), mat = new T.MeshStandardMaterial({ map: soil, roughness: 1 }), P3 = plan.paint.map(([n, hex, k]) => ({ ...tileOf(n), hex: new T.Color(hex), k }));
+  const H = W.half, tex = (paint.tex = new T.CanvasTexture(paint.canvas)), P3 = plan.paint.map(([n, hex, k]) => ({ ...tileOf(n), hex: new T.Color(hex), k }));
   tex.flipY = false;
   tex.anisotropy = 4;
+  const earth = (o) => { const mat = new T.MeshStandardMaterial({ map: soil, roughness: 1, ...o });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { pits: { value: Array.from({ length: 4 }, (_, i) => new T.Vector4(...(W.pits[i] || [0, 0, 0, 0]))) }, tilesMap: U.tilesMap, air: U.air, maskMap: { value: tex }, grass: { value: new T.Color(mood.grass) }, wet: { value: plan.wet || 0 }, tones: { value: P3.map((p) => p.hex) }, sizes: { value: P3.map((p) => new T.Vector3(p.layer, p.size * (p.k || 1), 0)) } });
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vGround;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvGround = position.xy * vec2(1., -1.);");
@@ -374,10 +386,22 @@ function land(W, plan, paint, mood, hits) {
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += air * pud * .11;");
   };
   mat.customProgramCacheKey = () => "land" + H;
-  const ground = new T.Mesh(new T.PlaneGeometry(H * 2, H * 2), mat);
+  return mat; };
+  const mat = earth(), ground = new T.Mesh(new T.PlaneGeometry(H * 2, H * 2), mat);
   ground.rotation.x = -P / 2;
   ground.receiveShadow = true;
   W.root.add(ground);
+  // A hill is made of the same soil, and grass grows on it as well. It vanishes together with the roof below it.
+  const lift = plan.mound?.high || (() => 0);
+  if (plan.mound) {
+    const hill = new T.Mesh(plan.mound.shape(), mat), roof = W.houses.find((h) => h.id === plan.mound.over)?.tops[0];
+    let soft = null;
+    hill.rotation.x = -P / 2;
+    hill.receiveShadow = hill.castShadow = true;
+    W.root.add(hill);
+    W.movers.push(() => { const v = roof?.shown ?? 1; hill.visible = v > 0.02; hill.castShadow = v > 0.5; hill.material = v < 1 ? (soft ??= earth({ transparent: true })) : mat; hill.material.opacity = v; if (W.lawn) W.lawn.visible = v > 0.6; });
+    W.junk.push({ material: { dispose() { hill.geometry.dispose(); soft?.dispose(); } } });
+  }
 
   // Blades of grass in one draw call, tufts and flowers between them.
   const open = (x, z, r = 0.1) => paint.at(x, z, 0) < 70 && paint.at(x, z, 1) < 70 && paint.at(x, z, 2) < 95 && !hits(x, z, r) && !W.pits.some((q) => x > q[0] - 0.05 && x < q[2] + 0.05 && z > q[1] - 0.05 && z < q[3] + 0.05) && !W.floors.some((f) => x > f.box[0] - 0.1 && x < f.box[2] + 0.1 && z > f.box[1] - 0.1 && z < f.box[3] + 0.1) && !plan.bare?.(x, z);
@@ -388,20 +412,31 @@ function land(W, plan, paint, mood, hits) {
     sh.uniforms.wind = U.wind;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float wind;").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.x += position.y * position.y * .22 * sin(wind * 1.6 + instanceMatrix[3].x * .5 + instanceMatrix[3].z * .3);");
   };
-  const total = plan.turf, turf = new T.InstancedMesh(blade, grassMat, total), m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), col = new T.Color(), R = W.edge + 5;
+  const total = plan.turf, turf = new T.InstancedMesh(blade, grassMat, total), high = [], m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), col = new T.Color(), R = W.edge + 5;
   let used = 0;
   for (let i = 0, cx = 0, cz = 0; i < total * 1.6 && used < total; i++) {
     if (i % 7 === 0) { cx = rand() * R * 2 - R; cz = rand() * R * 2 - R; }
     const x = cx + rand() * 0.5 - 0.25, z = cz + rand() * 0.5 - 0.25;
-    if (!open(x, z, 0)) continue;
-    m4.compose(new T.Vector3(x, 0, z), q.setFromEuler(e.set(-rand() * 0.3, rand() * 6.3, 0, "YXZ")), new T.Vector3(1, 0.16 + rand() * 0.3, 1));
+    const up = lift(x, z);
+    if (up > 0.02 ? up < 0 : !open(x, z, 0)) continue;
+    m4.compose(new T.Vector3(x, Math.max(0, up), z), q.setFromEuler(e.set(-rand() * 0.3, rand() * 6.3, 0, "YXZ")), new T.Vector3(1, 0.16 + rand() * 0.3, 1));
+    col.setHex(mood.grass).multiply(new T.Color((plan.blades || [0x8a9452, 0x6f7f42, 0xa89a58, 0x5d7340])[i % 4])).multiplyScalar(1.15);
+    if (up > 0.02) { high.push([m4.clone(), col.clone()]); continue; }
     turf.setMatrixAt(used, m4);
-    turf.setColorAt(used++, col.setHex(mood.grass).multiply(new T.Color((plan.blades || [0x8a9452, 0x6f7f42, 0xa89a58, 0x5d7340])[i % 4])).multiplyScalar(1.15));
+    turf.setColorAt(used++, col);
   }
   turf.count = used;
   turf.receiveShadow = true;
   turf.frustumCulled = false;
   W.root.add(turf);
+  if (high.length) {
+    const lawn = (W.lawn = new T.InstancedMesh(blade, grassMat, high.length));
+    high.forEach(([m, c], i) => { lawn.setMatrixAt(i, m); lawn.setColorAt(i, c); });
+    lawn.receiveShadow = true;
+    lawn.frustumCulled = false;
+    W.root.add(lawn);
+    W.junk.push(lawn);
+  }
   const b = W.batch;
   for (let i = 0; i < plan.tufts; i++) {
     const x = rand() * R * 2 - R, z = rand() * R * 2 - R, [name, hex, w, h] = plan.herbs[Math.floor(rand() ** 1.5 * plan.herbs.length)];

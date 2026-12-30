@@ -19,7 +19,8 @@ import { forge, isTitan, thing, vein } from "./titan.js";
 import { home } from "./homes.js";
 import { part, wreck } from "./wreck.js";
 import { Batch } from "./batch.js";
-import { ICONS, parked, wrecked } from "./moto.js";
+import { ICONS as RIDES, parked, wrecked } from "./moto.js";
+import { UPRIGHT } from "./papers.js";
 import { brood, known } from "./brood.js";
 import { bed, coop, fruit, isFruit } from "./beds.js";
 import { car } from "./car.js";
@@ -531,6 +532,7 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, idle = 0, un
 // The motorcycle and what belongs to it, see moto.js.
 const metalwork = (draw, seed) => { const b = new Batch(); b.at(0, 0); draw(b); return unpack(b, [Infinity], seed); };
 // Items double as icons and as things in the hero's hand. Handles point up.
+const ICONS = { ...RIDES, ...UPRIGHT };
 export function item(k) {
   if (ICONS[k]) return { mesh: (at) => { const m = metalwork(ICONS[k][0]), g = new T.Group(); m.rotation.y = ICONS[k][1]; g.add(m); at?.add(g); return g; } };
   if (isTitan(k)) return thing(k);

@@ -7,6 +7,7 @@ import { glyph } from "./icons.js";
 import { airway, canTrunk, hasTrunk, trunkNo } from "./bay.js";
 import { ROADS } from "./roads.js";
 import { hallOf, homed } from "./carbay.js";
+import { petrol } from "./cycle.js";
 
 // The cards that are neither a building nor a recipe: first the box, and at the very end the promise.
 export const EXTRA = ["trunk", "grom"];
@@ -42,6 +43,12 @@ export function plan(s, recipe, { art, btn, mats, answer, part }) {
   const rest = Object.fromEntries(Object.entries(cost).filter(([k]) => !FIVE.includes(k)));
   return '<section class="plan make moto"><div class="blue">' + art("moto") + "<h2>" + name + "</h2><small>" + (answer || "мест: " + cells) + '</small></div><div class="tiles">' + FIVE.map(tile).join("") + "</div>" +
     (done ? "<p>" + note + "</p>" : next ? '<p class="where"><b>' + ITEMS[next].name + ":</b> " + (count(s, next) >= cost[next] ? "уже на складе" : FROM[next]) + "</p>" : "") + (done ? "" : mats(rest)) + (why ? '<p class="warn">' + why + "</p>" : "") + "<footer>" + btn("make", done ? "Стоит в гараже" : "Собрать", "gold wide", done || !!short.length || !home || !lvl || !!s.zone || !!s.wave) + "</footer></section>";
+}
+
+// A place that only the motorcycle reaches, as long as it is closed: why, and what is there of what it takes.
+export function beyond(s, z, place, why, foot) {
+  const list = [...airway(s), [petrol(s) > 0 || s.cycle?.tank === 1, "Канистра бензина на дорогу"]];
+  return '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + '.</p><p class="trail">' + glyph("lock") + why + '</p><ul class="needs">' + list.map(([ok, text]) => '<li class="' + (ok ? "ok" : "") + '">' + glyph(ok ? "check" : "next") + text + "</li>").join("") + "</ul>" + foot + "</section>";
 }
 
 // The old airfield: what it takes to get there, with ticks for what is there already.

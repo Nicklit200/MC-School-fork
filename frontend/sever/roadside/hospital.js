@@ -373,3 +373,5 @@ export const hospital = {
     k.leaves(60, 0, length, [0xd0ac58, 0xb89048, 0xa87c44, 0xc8a860]);
   },
 };
+// Whatever the army has left on this road stands on the one to the bunker as well.
+export { bags, hedgehog, nest, wire };

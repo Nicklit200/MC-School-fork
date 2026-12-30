@@ -29,7 +29,7 @@ const steps = (run: any, sec: number, input: any = {}) => { const log: any[] = [
 describe('Sever fields in the fog', () => {
   it('are wide open, long enough for a minute, and closed only by what grows at their edges', () => {
     expect(RUN.side * 2).toBeGreaterThanOrEqual(32)
-    expect(runs.map((r) => r.by)).toEqual(['foot', 'cycle', 'foot', 'cycle', 'cycle', 'cycle'])
+    expect(runs.map((r) => r.by)).toEqual(['foot', 'cycle', 'foot', 'cycle', 'cycle', 'cycle', 'moto'])
     for (const r of runs) {
       const sec = r.length / feelOf(r).speed
       expect(sec, r.id).toBeGreaterThan(49)
@@ -97,7 +97,9 @@ describe('Sever fields in the fog', () => {
     for (const road of runs) for (const back of [false, true]) for (const dir of [0, -1, 1]) for (let seed = 1; seed <= 6; seed++) {
       const { run, first } = go(road, { dir, seed, back, armor: 17 })
       expect(run.state, `${road.id} ${back} ${dir} ${seed}`).toBe('lost')
-      expect(first, `${road.id} ${back} ${dir} ${seed}`).toBeLessThan(road.by === 'foot' ? 80 : 130)
+      // A motorcycle breaks through the first ones and falls later.
+      if (road.by === 'moto') expect(run.m, `${road.id} ${back} ${dir} ${seed}`).toBeLessThan(road.length * 0.9)
+      else expect(first, `${road.id} ${back} ${dir} ${seed}`).toBeLessThan(road.by === 'foot' ? 80 : 130)
     }
   })
 
@@ -321,7 +323,7 @@ describe('Sever roads that get free', () => {
   }
   it('count everybody he gets, whoever it was, and only when he arrives', () => {
     const s = {}
-    expect(runs.map(total)).toEqual([24, 52, 40, 56, 60, 72])
+    expect(runs.map(total)).toEqual([24, 52, 40, 56, 60, 72, 64])
     // The story asks for all of them on the first road, not for half.
     expect(STEPS.flatMap((v: any) => v.tasks).find((v: any) => v.key === 'clear:bor').n).toBe(total(bor))
     const lost = startRun(s, bor, false, 5)

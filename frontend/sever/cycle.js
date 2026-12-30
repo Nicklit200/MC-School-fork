@@ -7,15 +7,18 @@ import { hash, random } from "./loot.js";
 import { settle } from "./wheels.js";
 
 // ---------- how far he gets ----------
-export const isFar = (place) => Object.values(ROADS).some((r) => r.by === "cycle" && r.to === place);
+export const isFar = (place) => Object.values(ROADS).some((r) => (r.by === "cycle" || r.by === "moto") && r.to === place && place !== null);
+// So far that only the motorcycle gets there.
+export const isBeyond = (place) => Object.values(ROADS).some((r) => r.by === "moto" && r.to === place && place !== null);
 export const bike = (s) => s.built?.find((b) => b.t === "bike") || null;
 // In the garage the chain gets its oil: he rides so much faster, and steadier.
 export const oiled = (s) => (s.built?.some((b) => b.t === "garage") ? 1.08 : 1);
 export const moto = (s) => s.built?.find((b) => b.t === "moto") || null;
 // Why he cannot set out for a place now: "none", he has nothing to ride, "home", it stands in the yard and he is out on foot,
-// or "dry", all he has is a motorcycle without petrol.
-export const grounded = (s, place) => (!isFar(place) ? "" : !bike(s) && !moto(s) ? "none" : s.zone ? (!isFar(s.zone) && !s.cycle?.out ? "home" : "") : steed(s) ? "" : "dry");
-export const WHY = { none: "Пешком не дойти: зомби там слишком быстрые. Нужен велосипед", home: "Ваш транспорт стоит дома, вернитесь за ним", dry: "Мотоциклу нужна канистра бензина. Велосипед ездит и без неё" };
+// or "dry", all he has is a motorcycle without petrol. Of the places that only the motorcycle reaches: "beast", he has none,
+// "stable", it stands at home, "tank", there is no petrol for it.
+export const grounded = (s, place) => (isBeyond(place) ? (!moto(s) ? "beast" : s.zone ? (s.cycle?.out === "moto" ? "" : "stable") : fuelled(s) ? "" : "tank") : !isFar(place) ? "" : !bike(s) && !moto(s) ? "none" : s.zone ? (!isFar(s.zone) && !s.cycle?.out ? "home" : "") : steed(s) ? "" : "dry");
+export const WHY = { none: "Пешком не дойти: зомби там слишком быстрые. Нужен велосипед", home: "Ваш транспорт стоит дома, вернитесь за ним", dry: "Мотоциклу нужна канистра бензина. Велосипед ездит и без неё", beast: "Туда доедет только мотоцикл", stable: "Туда доедет только мотоцикл. Он стоит дома, вернитесь за ним", tank: "Мотоциклу нужна канистра бензина" };
 
 // ---------- the motorcycle ----------
 // s.cycle.out: what he rides on this outing, true for the bicycle, "moto" for the motorcycle. pick: what he chose last.
@@ -24,7 +27,7 @@ export const WHY = { none: "Пешком не дойти: зомби там сл
 export const petrol = (s) => own(s, "fuel");
 export const fuelled = (s) => s.cycle?.tank === 1 || petrol(s) > 0;
 // What he would take for a far place if he set out from home now: "moto", "bike", or "" when he has neither.
-export const steed = (s) => (moto(s) && fuelled(s) && (s.cycle?.pick !== "bike" || !bike(s)) ? "moto" : bike(s) ? "bike" : "");
+export const steed = (s, place = null) => (isBeyond(place) ? (moto(s) && fuelled(s) ? "moto" : "") : moto(s) && fuelled(s) && (s.cycle?.pick !== "bike" || !bike(s)) ? "moto" : bike(s) ? "bike" : "");
 // What he is with now: far from home what he came on, at home what he would take.
 export const rides = (s) => (!s.zone ? steed(s) : s.cycle?.out === "moto" ? "moto" : s.cycle?.out ? "bike" : "");
 // It waits at the border with its own box. Whoever is far out has come on something, also in games that do not say on what.
@@ -62,7 +65,7 @@ export function chance(s, list, dice = Math.random) {
 }
 // He leaves his yard for this place: what he rides comes along when it is a far one, also where the first road is run on foot.
 export function mount(s, place) {
-  const by = isFar(place) && steed(s);
+  const by = isFar(place) && steed(s, place);
   s.cycle.out = by === "moto" ? by : !!by;
   if (by === "moto" && s.cycle.tank !== 1) pour(s);
 }
