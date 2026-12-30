@@ -79,10 +79,11 @@ export function createSettle(g) {
       g.changed();
     }
     const st = village.status(s);
-    const low = st.tone === "low" && tone !== "low", wait = s.time - asked, due = !first && (st.idle ? wait > 70 : low && wait > 240);
-    if (due) { asked = s.time; g.tell((k) => village.word(st.idle ? "hungry" : "low", k), 40); }
-    // That there is little left waits until this has been read.
-    if (due || (!low && !first)) tone = st.tone;
+    const low = st.tone === "low" && tone !== "low", wait = s.time - asked, due = !first && !g.waits() && (st.idle ? wait > 70 : low && wait > 240);
+    // It counts only when it has been said. As long as nobody is near they try it again, and never with old news.
+    if (due) g.tell((k) => { const t = village.status(s); return t?.idle ? village.word("hungry", k) : t?.tone === "low" ? village.word("low", k) : ""; }, 40, () => { asked = s.time; tone = village.status(s)?.tone; });
+    // That there is little left waits until the first word has been read.
+    if (!low && !first) tone = st.tone;
     return e;
   }
   // He has just come home, and what he brought lies on the shelves. For the card that tells what was going on meanwhile.

@@ -178,6 +178,10 @@ describe('Sever beds', () => {
     expect([has(s, 'gourd'), b.left, b.crop, label(s, b)]).toEqual([5, 3, 'gourd', 'Склад полон, на грядке ждёт тыква, 3'])
     pass(s, RIPE * 2)
     expect([has(s, 'gourd'), b.left]).toEqual([5, 3])
+    // It makes nothing now, and what is missing is a shelf and not food.
+    expect(field.made(s).filter((p: any) => p.id === 'gourd')).toEqual([])
+    village.live(s)
+    expect(village.advice(s)[0].slice(0, 2)).toEqual(['shelf', 'Поставить ещё полку'])
     s.chest[0] = null
     pass(s, 4)
     expect([has(s, 'gourd'), b.left, b.crop, stepOf(b)]).toEqual([8, undefined, 'gourd', 0])
