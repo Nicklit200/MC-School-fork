@@ -434,3 +434,5 @@
 .parent-progress__observation:first-of-type { border-top:0; }
 .parent-progress__observation p { margin:8px 0 0; line-height:1.6; color:var(--muted); }
 @media(max-width:600px) { .parent-progress__observations { padding:16px; } }
+
+.parent-dashboard__homework > .homework-result { grid-column:2 / -1; }

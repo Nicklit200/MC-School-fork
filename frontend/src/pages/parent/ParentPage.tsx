@@ -4,6 +4,7 @@ import type { ParentChildStatus, ParentHomeworkStatus } from '../../api/types';
 import { HomeworkHistoryCalendar } from '../../components/HomeworkHistoryCalendar';
 import { useI18n } from '../../i18n/I18nContext';
 import { getSchoolDateString, homeworkHistoryText, resolveHomeworkHistoryStatus, type HomeworkHistoryStatus } from '../../lib/homeworkHistory';
+import { HomeworkResult } from '../../components/HomeworkResult';
 import './parent-dashboard.css';
 
 export function ParentPage() {
@@ -80,6 +81,7 @@ export function ParentPage() {
                     </div>
                   </div>
                   <span className="pill parent-dashboard__homework-status" data-status={status}>{homeworkHistoryText(status, language)}</span>
+                  {homework.check && <HomeworkResult homeworkId={homework.homeworkId} check={homework.check} language={language} />}
                 </div>;
               }} />
         </div>

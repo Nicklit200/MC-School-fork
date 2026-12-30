@@ -35,7 +35,11 @@ export interface AuthResponse { accessToken: string; tokenType: string; expiresA
 export interface TeacherInvitation { teacher: User; invitationToken: string; invitationExpiresAt: string; }
 export interface StudentInvitation { student: User; invitationToken: string; invitationExpiresAt: string; }
 export interface ParentInvitation { parent: User; invitationToken: string | null; invitationExpiresAt: string | null; }
-export interface ParentHomeworkStatus { homeworkId: string; startDate: string; hasWorksheet: boolean; filename: string | null; submitted: boolean; submittedAt: string | null; deadlineAt: string; overdue: boolean; submittedLate: boolean; totalCards: number; learnedCards: number; }
+/** A task of a checked homework that is wrong or has no answer. `task`, `note` and `noteDe` may be empty in older checks. */
+export interface HomeworkMistake { index: number; number: string; topic: string; task: string; missing: boolean; studentAnswer: string; correctAnswer: string; note: string; noteDe: string; disputed: boolean; }
+/** How well a handed-in homework was solved, for the pupil and the parents. */
+export interface HomeworkCheckResult { running: boolean; correct: number | null; total: number | null; mistakes: HomeworkMistake[]; }
+export interface ParentHomeworkStatus { check?: HomeworkCheckResult | null; homeworkId: string; startDate: string; hasWorksheet: boolean; filename: string | null; submitted: boolean; submittedAt: string | null; deadlineAt: string; overdue: boolean; submittedLate: boolean; totalCards: number; learnedCards: number; }
 export interface ParentChildStatus { studentId: string; studentName: string; homeworkAssignedToday: number; homeworkCompletedToday: number; homeworkOpenToday: number; cardsDueToday: number; homeworks: ParentHomeworkStatus[]; }
 export interface ParentAccountChild { id: string; fullName: string; }
 export interface ParentAccount { id: string; fullName: string; username: string | null; email: string | null; status: UserStatus; children: ParentAccountChild[]; }

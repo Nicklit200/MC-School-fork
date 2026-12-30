@@ -1,0 +1,31 @@
+/* Checked homework: share of right answers and the mistakes. */
+.homework-result { --tone:#93d6bd; min-width:0; }
+.homework-result[data-tone='mid'] { --tone:#f2d878; }
+.homework-result[data-tone='low'] { --tone:#f5a5a5; }
+.homework-result p { margin:0; }
+.homework-result__score { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; }
+.homework-result__score strong { font-size:22px; color:var(--tone); }
+.homework-result__track { height:6px; margin:8px 0; border-radius:3px; background:var(--border); overflow:hidden; }
+.homework-result__track > div { height:100%; border-radius:3px; background:var(--tone); }
+.homework-result summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600; }
+.homework-result summary::before { content:'›'; margin-right:8px; }
+.homework-result details[open] > summary::before { transform:rotate(90deg); }
+.homework-result ul { list-style:none; margin:0; padding:0; }
+.homework-result li { padding:10px 0; border-top:1px solid var(--border); overflow-wrap:anywhere; }
+.homework-result .katex { font-size:1.55em; }
+.homework-result .homework-result__note .katex { font-size:1.3em; }
+.homework-result .morning-error-katex { display:inline-block; max-width:100%; overflow-x:auto; overflow-y:hidden; vertical-align:middle; }
+.homework-result__task { margin:8px 0; font-size:17px; }
+.homework-result dl { display:flex; flex-wrap:wrap; gap:8px 28px; margin:8px 0; }
+.homework-result dt { font-size:13px; color:var(--muted); }
+.homework-result dd { margin:2px 0 0; min-height:32px; display:flex; align-items:center; font-weight:600; }
+.homework-result [data-kind='given'] dd { color:#f5a5a5; }
+.homework-result [data-kind='right'] dd { color:#93d6bd; }
+.homework-result .homework-result__note { margin:8px 0; line-height:1.7; }
+.homework-result__dispute { min-height:44px; }
+.homework-result .homework-result__disputed { margin:8px 0 0; color:#f2d878; }
+.homework-result form { display:grid; gap:10px; margin-top:8px; }
+.homework-result form textarea { display:block; width:100%; margin-top:6px; resize:vertical; }
+.homework-result form > div { display:flex; flex-wrap:wrap; gap:8px; }
+.homework-results__item { padding:16px 0; border-top:1px solid var(--border); }
+.homework-results__item:first-of-type { border-top:0; }
