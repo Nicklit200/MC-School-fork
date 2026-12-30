@@ -188,8 +188,8 @@ export function work(s) {
       delete job.now;
       job.done++;
       note(s, "craft:" + job.k, n);
-      // What he finds on the card when he comes home.
-      (b.made ??= {})[job.k] = (b.made[job.k] || 0) + n;
+      // What he has not seen he finds on the card when he comes home.
+      if (s.zone) (b.made ??= {})[job.k] = (b.made[job.k] || 0) + n;
       const all = job.done >= job.n;
       if (all) b.jobs.splice(b.jobs.indexOf(job), 1);
       got.push({ t: b.t, k: job.k, n, all, sum: job.n * n });

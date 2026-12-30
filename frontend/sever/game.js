@@ -541,6 +541,8 @@ function arrive(i) {
   away = false;
   depart(s, i);
   parts.hide();
+  // What the masters could do until now they have done with what was there: what he brings comes after that.
+  mastered(works.work(s));
   s.zone = i;
   s.l = 0;
   s.open = {};
@@ -548,8 +550,6 @@ function arrive(i) {
   s.dead = fell();
   // Back home the outing is over, and what he brought lies on the shelves.
   if (!i) s.risen = false;
-  // What the masters could do until now they have done with what was there: what he brings comes after that.
-  mastered(works.work(s));
   const got = i || !s.count["open:chest"] ? null : { ...unload(s), from: homeMade() };
   if (got?.lack.length && s.news) s.news.full = true;
   regrow(s, i);

@@ -125,22 +125,25 @@ export function createOrders(g) {
   }
 
   // ---------- what the masters have done ----------
-  // list: what works.work() says. home: he can see it.
+  // list: what works.work() says, every two seconds. What was made while he is out stands on the card at home. At home it can
+  // be read over the building: several pieces together, so that a row of boards does not fill the picture.
+  const PAUSE = 6;
+  let pile = {}, shown = {};
   function done(list) {
-    if (!list.length && s.zone) return;
-    const sums = {};
-    for (const { t, k, n } of list) (sums[t] ??= {})[k] = (sums[t][k] || 0) + n;
-    if (!s.zone) for (const [t, made] of Object.entries(sums)) {
+    if (s.zone) return void (pile = {});
+    for (const { t, k, n } of list) (pile[t] ??= {})[k] = (pile[t][k] || 0) + n;
+    for (const [t, made] of Object.entries(pile)) {
+      if (s.time - (shown[t] ?? -PAUSE) < PAUSE && !list.some((q) => q.t === t && q.all)) continue;
       const o = g.world.objects.find((v) => v.t === t && v.built);
       if (o) Object.entries(made).forEach(([k, n], i) => g.float({ x: o.x, z: o.z + i * 0.6 }, "+" + n + " " + ITEMS[k].name));
+      shown[t] = s.time;
+      delete pile[t];
     }
     for (const q of list) if (q.all) {
       const k = works.masterOf(q.t);
-      if (s.zone) continue;
       if (!g.tell(k, works.says("done", k, count2++))) g.say(FOLK[k].name + ": готово, " + low(ITEMS[q.k].name) + (q.sum > 1 ? ", " + q.sum : ""));
     }
     // Whoever has to stop says why, once each time.
-    if (s.zone) return;
     for (const b of works.halls(s)) { const { stuck } = works.stateOf(s, b.t), k = works.masterOf(b.t), now = stuck ? Object.keys(stuck).join() : ""; if (now && was[b.t] !== now && was[b.t] !== undefined) g.tell(k, works.says("lack", k, count2++)); was[b.t] = now; }
   }
   // For the card at home: [who, what in words].
