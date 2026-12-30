@@ -7,6 +7,7 @@ import { isGun, low, num, shots, sureOf } from "./guns.js";
 import { cuts, might, powered } from "./power.js";
 import { ROADS } from "./roads.js";
 import { bike, isBeyond, isFar, moto, petrol, steed } from "./cycle.js";
+import { stable } from "./gromview.js";
 import { glyph } from "./icons.js";
 import { play } from "./sound.js";
 
@@ -159,7 +160,7 @@ export function lacks(s, fog, engine) {
 // On foot, by bicycle or on the motorcycle, how far, and what kind of a way it is. The first one: see journey() in game.js.
 // on: what he rides, see rides() in cycle.js. goal: where all of it leads.
 export function route({ road, stop }, place, zone = 0, on = "") {
-  const to = road ? stop : place, { by } = road || Object.values(ROADS).find((r) => r.to === (place || zone)) || {}, ride = !!by && by !== "foot", engine = ride && (on === "moto" || by === "moto"), how = engine ? "На мотоцикле" : ride ? "На велосипеде" : "Пешком", more = { goal: place, ...(engine ? { engine } : {}) };
+  const to = road ? stop : place, { by } = road || Object.values(ROADS).find((r) => r.to === (place || zone)) || {}, ride = !!by && by !== "foot", engine = ride && (["moto", "grom"].includes(on) || by === "moto" || by === "car"), how = engine ? (on === "grom" || by === "car" ? "На «Громе»" : "На мотоцикле") : ride ? "На велосипеде" : "Пешком", more = { goal: place, ...(engine ? { engine } : {}) };
   return road ? { ...more, to, how, go: ride ? "Ехать" : "Бежать", fog: true, risk: to || 3, word: to ? ZONES[to].risk : "Опасно", more: " через туман", far: road.length + " м" } : { ...more, to, how, go: "В путь", fog: false, risk: to, word: ZONES[to].risk, far: "дорога свободна" };
 }
 
@@ -223,12 +224,11 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
     if (make && !lack.length) return '<button class="place forge knife' + pop("gear:knife") + '" data-op="kit:make:knife"><span>' + pic + "</span><p><b>Сделать нож</b>спасёт от захвата в тумане</p></button>";
     return '<button class="place ' + p + (o ? "" : f ? " can" : " none") + (fit === p ? " chosen" : "") + pop("gear:" + p) + '" data-slot="gear:' + p + '" aria-label="' + (o ? label(o) : bare[0] + (lack.length ? ", не хватает: " + lack.map(([k, n]) => small(k) + " " + n).join(", ") : "")) + '"><span>' + pic + "</span><p>" + text + "</p></button>";
   }
-  // Bicycle or motorcycle: one tap, and it is remembered for the next time.
+  // Bicycle, motorcycle or the car: one tap, and it is remembered for the next time.
   function steeds(way) {
-    const c = choice(s, way.goal);
-    if (!c) return "";
-    const one = (k, name, what, off) => '<button data-op="kit:steed:' + k + '" aria-pressed="' + (c.on === k) + '" class="' + (c.on === k ? "on" : "") + (off ? " dry" : "") + '">' + glyph(k) + "<span><b>" + name + "</b>" + what + "</span></button>";
-    return '<div class="steeds">' + one("bike", "Велосипед", way.fog ? way.far : "без бензина") + one("moto", "Мотоцикл", c.fuel, c.dry) + "</div>";
+    const list = stable(s, way.goal, way.far, way.fog);
+    if (!list) return "";
+    return '<div class="steeds' + (list.length > 2 ? " three" : "") + '">' + list.map(({ k, name, what, on, off }) => '<button data-op="kit:steed:' + k + '" aria-pressed="' + on + '" class="' + (on ? "on" : "") + (off ? " dry" : "") + '">' + glyph(k === "grom" ? "car" : k) + "<span><b>" + name + "</b>" + what + "</span></button>").join("") + "</div>";
   }
   function self() {
     const way = trip(), { to, fog } = way, lack = lacks(s, fog, way.engine), both = steeds(way), hurt = s.hp < maxHp(s), cure = hurt && remedy(), free = slotCount(s), bag = s.bag.slice(0, free), full = bag.filter(Boolean).length, more = PLACES.some((p) => offer(s, p));
@@ -319,9 +319,9 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
       const from = root.querySelector(".forge")?.getBoundingClientRect();
       if (g.craft(a, 1)) { said = "<b>" + ITEMS[a].name + "</b> готов и уже " + WORN[slotOf(a)] + ". В тумане он спасёт вас один раз."; moved.push({ k: a, from, to: "gear:" + slotOf(a) }); }
     } else if (what === "steed") {
-      const c = choice(s, trip().goal), dry = a === "moto" && c?.dry;
+      const c = stable(s, trip().goal, "", true)?.find((v) => v.k === a), dry = !c || c.off;
       if (!dry) s.cycle.pick = a;
-      said = dry ? "<b>Бензина нет.</b> Канистры попадаются в багажниках машин, в гаражах и в депо." : a === "moto" ? "<b>На мотоцикле.</b> Багажник на 30 ячеек. Канистры хватит туда и обратно." : "<b>На велосипеде.</b> Бензин останется дома, багажник вдвое меньше.";
+      said = a === "grom" ? (!dry ? "<b>На «Громе».</b> Багажник на " + s.truck.length + " ячеек. " + (trip().fog ? "На поездку уйдут две канистры." : "Дорога свободна, бензин не тратится.") : s.grom.hp > 0 ? "<b>Бензина мало.</b> «Грому» нужны две канистры: они попадаются в багажниках машин, в гаражах и в депо." : "<b>«Гром» разбит.</b> Почините его сталью в автобоксе.") : dry ? "<b>Бензина нет.</b> Канистры попадаются в багажниках машин, в гаражах и в депо." : a === "moto" ? "<b>На мотоцикле.</b> Багажник на 30 ячеек. Канистры хватит туда и обратно." : "<b>На велосипеде.</b> Бензин останется дома, багажник вдвое меньше.";
       play(dry ? "full" : "click");
       g.changed();
     } else if (what === "heal") {

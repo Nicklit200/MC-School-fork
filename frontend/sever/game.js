@@ -9,8 +9,9 @@ import { createAlly, seasoned } from "./ally.js";
 import { createMoment } from "./moment.js";
 import { aside, barred, build, cameBack, crumble, hindrance, novel, repairs, scrap, titleOf } from "./yard.js";
 import { glyph, MARKS, sign } from "./icons.js";
-import { ROADS, RUN, firstLock, isRun, left, lockOf, opensWith, trip } from "./roads.js";
-import { BACK, NEWS, TIGHT, WHY, depart, grounded, lack, mount, oiled, rides } from "./cycle.js";
+import { ROADS, RUN, firstLock, isRun, left, lockOf, opensWith, leg, trip } from "./roads.js";
+import { BACK, NEWS, TIGHT, WHY, depart, grounded, isBeyond, isFar, lack, mount, oiled } from "./cycle.js";
+import { PAINTS, ROAR, TITLE as LOUD, chore, dents, done as mounted, fit, hang, mend as steelIt, paint, runs, shape, towed } from "./grom.js";
 import { LIE, where as whereabouts } from "./wheels.js";
 import { createParts } from "./parts.js";
 import { PAUSE, bestGun, broke, calm, isGun, low, num, rateOf, salvage, shots, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
@@ -52,6 +53,7 @@ import { stir } from "./hallview.js";
 import * as works from "./works.js";
 import { createKinds, recruits } from "./kinds.js";
 import { createCars, spot as beside2 } from "./cars.js";
+import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuit } from "./circuit.js";
 
@@ -137,11 +139,22 @@ function shoot(object, canvas, w, h, frame) {
 }
 // The house, the pump and the faces, see manor.js.
 const views = createViews(shoot, studioCam);
+// How the car would look with one thing more on it, or in another colour.
+function dressed(how, k) {
+  const o = shape(s);
+  if (how === "tone") { const p = PAINTS[k]; return { ...o, hex: p.hex, ink: p.ink }; }
+  return { ...o, kit: { ...o.kit, ...(k === "rack" ? { rack: true, lamps: true } : k === "turbo" ? { pipes: true } : { [k]: true }) } };
+}
+// Its pictures are taken anew as soon as something has been done to it.
+const repose = () => { for (const k of Object.keys(iconCache)) if (/^(grom$|with-|tone-)/.test(k)) delete iconCache[k]; };
 const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, crowbar: 0.7, fork: 0.72, water: 0.3, fiber: 0.15 };
 function icon(k) {
   if (iconCache[k]) return iconCache[k];
   if (views[k]) return views[k]();
-  const holder = new T.Group(), m = item(k).mesh(holder);
+  // The car in the window is the one that stands in the yard, with everything that has been done to it. "with-ram", "tone-2": the
+  // same with what he could hang on it, or in another colour.
+  const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : item(k).mesh(holder);
+  if (auto && !m.parent) { m.position.set(0, 0, 0); m.scale.setScalar(1); holder.add(m); }
   if (k === "bat" || k === "machete") m.rotation.set(0, 0.9, 0);
   holder.rotation.set(0.42, ["box", "smallbox", "chest", "crate", "plank", "birchplank", "oakplank", "mapleplank", "wardrobe", "cloth", "furnace", "saw", "gunbench", "loop", "gate", "siren"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
   if (["hide", "jacket", "jeans"].includes(k)) holder.rotation.x = 0.1;
@@ -153,14 +166,15 @@ function icon(k) {
   if (k === "nailbat") holder.rotation.set(0.3, 0.4, -0.75);
   lie(k, holder, m);
   // The car in its best light, on a picture of its own shape.
-  const [w, h] = k === "grom" ? [440, 260] : [160, 160];
-  if (k === "grom") { m.rotation.set(0, -0.86, 0); holder.rotation.set(0.4, 0, 0); }
+  const [w, h] = auto ? [440, 260] : [160, 160];
+  if (auto) { m.rotation.set(0, -0.86, 0); holder.rotation.set(0.4, 0, 0); }
   const bounds = new T.Box3().setFromObject(holder, true), size = bounds.getSize(new T.Vector3()), mid = bounds.getCenter(new T.Vector3()), c = document.createElement("canvas");
   shoot(holder, c, w, h, () => {
-    studioCam.position.set(mid.x, mid.y, mid.z + size.z / 2 * (k === "grom" ? 0.4 : 1) + (Math.max((size.x * h) / w, size.y) * 0.56) / Math.tan(0.21));
+    studioCam.position.set(mid.x, mid.y, mid.z + size.z / 2 * (auto ? 0.4 : 1) + (Math.max((size.x * h) / w, size.y) * 0.56) / Math.tan(0.21));
     studioCam.lookAt(mid);
   });
-  dispose(holder);
+  // Its body belongs to the one in the yard.
+  if (!own) dispose(holder);
   return (iconCache[k] = c.toDataURL());
 }
 let figure = null;
@@ -452,7 +466,8 @@ const opened = (road) => {
 };
 // i: where he comes out, back: he starts at the far end.
 // trial: only a try with things that are lent, nothing of it is kept.
-async function runRoad(i, road, { back = false, trial = null } = {}) {
+// tour: the road is free, he only rides the last stretch of it.
+async function runRoad(i, road, { back = false, trial = null, tour = false } = {}) {
   const veil = $("fade");
   away = paused = true;
   veil.firstElementChild.textContent = "Сквозь туман";
@@ -464,21 +479,25 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
     away = paused = false;
     return fail("Нет связи. Попробуйте ещё раз");
   }
-  const by = road.by === "moto" ? "moto" : trial ? trial.by || "" : rides(s) === "moto" && s.cycle.out ? "moto" : "", has = hands(), k = trial ? trial.gun : has.gun, it = ITEMS[k], cure = trial ? trial.balm : s.gear.quick;
+  // On two wheels, or in the car; and where that has broken down he goes on foot.
+  const by = road.by === "moto" ? "moto" : trial ? trial.by || "" : ["moto", "grom"].includes(s.cycle.out) && !towed(s) ? s.cycle.out : "", has = hands(), k = trial ? trial.gun : has.gun, it = ITEMS[k], cure = trial ? trial.balm : s.gear.quick;
   let loads = trial ? trial.shots || 0 : has.shots, cures = cure?.n || 0;
   // Both pictures at once are too much for a phone: the place he leaves is put away.
   world.clear();
   $("tip").textContent = "";
   document.body.classList.add("running");
   runner = createRunner({
-    R, s: trial ? {} : s, road, by, back, mild: ratio < 1.3, steady: !!s.steady, 
+    R, s: trial ? {} : s, road, by, back, tour, mild: ratio < 1.3, steady: !!s.steady,
+    car: by !== "grom" ? null : trial ? { hp: 100, kit: trial.kit || {}, look: { ...shape(s), rust: 0, flat: false, gone: false, crack: false, drop: false, dent: false, door: 0, worn: 0, bay: { v8: true }, kit: { ram: !!trial.kit?.ram, plates: !!trial.kit?.plates, spikes: !!trial.kit?.spikes, rack: !!trial.kit?.rack, lamps: !!trial.kit?.rack, pipes: !!trial.kit?.turbo } } } : { hp: s.grom.hp, kit: s.grom.kit, look: shape(s) },
+    // What the car has lost is lost at once.
+    onDent(hp) { if (trial) return; dents(s, hp); save(); },
     // The arrival is written down together with the finish: the page may be gone before he taps on.
     keep: () => { if (!trial) { s.due = i; save(); } return !!trial || storage; },
     gun: k, art: k ? panel.art(k) : "", sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet,
     shots: () => loads, few: it ? it.wear / 5 : 0, aim: k ? (part) => sureOf(s, k, part) : null, rate: k ? rateOf(s, k, RUN.rate) : 0, calm: calm(s, PAUSE) ? PAUSE : 0, knife: trial ? trial.knife : has.knife,
     balm: cure ? { art: panel.art(cure.k), hp: cureOf(s, cure.k), left: () => cures } : null,
     ...(trial ? { retry: true } : { hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), rise: rank(s, "health") >= 10 && !s.risen, quick: buffed(s, "swift") ? 1.25 : 1, smooth: road.by === "cycle" && !by ? oiled(s) : 1 }),
-    names: { broke: k ? broke(k) : "", to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, opens: opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Возьмите оружие в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить. Самопал собирают руками." : "Пистолет поможет расчистить обратный путь. " + (i === 1 ? "Осмотрите ящик у тропы." : i === 4 ? "Осмотрите ящик у ворот." : "Он лежит в ящике у тропы в Сосновом бору.") },
+    names: { broke: k ? broke(k) : "", to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, stuck: trial ? "" : i ? "«Гром» остался на дороге. " + FOLK.mechanic.name + " заберёт его, когда вы поедете домой." : FOLK.mechanic.name + " уже тащит «Гром» домой. Понадобится сталь.", opens: opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Возьмите оружие в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить. Самопал собирают руками." : "Пистолет поможет расчистить обратный путь. " + (i === 1 ? "Осмотрите ящик у тропы." : i === 4 ? "Осмотрите ящик у ворот." : "Он лежит в ящике у тропы в Сосновом бору.") },
     onShot() { loads--; if (trial) return; if (spend(s)) salvage(s, k); note(s, "shot"); save(); },
     onHurt(hp, up) { if (trial) return; s.hp = Math.max(1, hp); if (up) s.risen = true; save(); },
     // Enough for one more bite: whoever starts again with less would only fall over the first one.
@@ -492,7 +511,9 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
       document.body.classList.remove("running");
       last = performance.now();
       if (how === "again") return void runRoad(i, road, { back, trial });
+      if (done && tour) { away = paused = true; veil.firstElementChild.textContent = "В пути: " + ZONES[i].name; veil.className = "on"; return void setTimeout(() => arrive(i), 420); }
       if (done && !trial) { save(); return arrive(i); }
+      if (tour) delete s.due;
       // Back to where he started from. A trial leaves everything as it was.
       if (!trial && !s.zone) delete s.took;
       load(!trial);
@@ -505,12 +526,15 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
       changed(true);
     },
   });
+  // On a free road he is as good as there: also when the page is loaded again on the way.
+  if (tour) { s.due = i; save(); }
   away = false;
   last = performance.now();
   veil.className = "";
 }
 // Whoever he leads knows a path home around the fog, nobody has to run with him. All other trips have to wait.
-const journey = (i) => (mate && i !== s.zone ? { road: null, back: false, stop: i, free: 1, [i ? "wait" : "guide"]: mate.name } : trip(s, s.zone, i));
+// The same when the car has broken down on the way: the mechanic comes for both of them.
+const journey = (i) => (mate && i !== s.zone ? { road: null, back: false, stop: i, free: 1, [i ? "wait" : "guide"]: mate.name } : towed(s) && !i ? { road: null, back: false, stop: 0, free: 1, tow: FOLK.mechanic.name } : trip(s, s.zone, i));
 function travel(i) {
   if (s.wave) return say("Сначала отбейте атаку");
   if (away) return;
@@ -521,12 +545,15 @@ function travel(i) {
   if (!s.zone && i) {
     // A new outing begins at his own door, also after a run that went wrong.
     s.risen = false;
-    mount(s, i, !!journey(i).road);
+    mount(s, i, !!journey(i).road || isBeyond(i));
     // In a strong house there is always water at hand.
     if (s.home.grade) s.water = 100;
     pack(s);
   }
   if (road) return void runRoad(stop, road, { back });
+  // All of it is free. On the motorcycle or in the car he rides the last stretch, one tap takes him there at once.
+  const lap = !mate && !towed(s) && ["moto", "grom"].includes(s.cycle.out) && leg(s, s.zone, i);
+  if (lap) return void runRoad(i, lap.road, { back: lap.back, tour: true });
   const veil = $("fade"), text = (t) => (veil.firstElementChild.textContent = t);
   away = paused = true;
   text("В пути: " + ZONES[i].name);
@@ -549,6 +576,7 @@ function travel(i) {
 function arrive(i) {
   delete s.due;
   away = false;
+  const tow = !i && (towed(s) || (s.cycle.out === "grom" && s.grom.hp <= 0));
   depart(s, i);
   parts.hide();
   // What the masters could do until now they have done with what was there: what he brings comes after that.
@@ -561,6 +589,7 @@ function arrive(i) {
   // Back home the outing is over, and what he brought lies on the shelves.
   if (!i) s.risen = false;
   const got = i || !s.count["open:chest"] ? null : { ...unload(s), from: homeMade() };
+  if (tow && got) got.from.unshift([FOLK.mechanic.name, "притащил «Гром» на тросе, нужна сталь"]);
   if (got?.lack.length && s.news) s.news.full = true;
   regrow(s, i);
   load(true);
@@ -1229,7 +1258,7 @@ function nearest() {
     if (!actionable(o) || (o.t === "corpse" && o.fall < 1)) continue;
     const g = gap(o);
     if (g > reachOf(o)) continue;
-    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece ? 0.8 : 0) - (o.t === "shop" && patrol.on ? 1.6 : 0) + (o.t === "car" ? { boot: 0.1, seat: 0.3, push: 1 }[o.what] : 0) + (isFort(o.built) || o.hole || o.ruin || o.leads || empty(o) ? 1.1 : o.t === "corpse" ? 0.25 : 0);
+    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece ? 0.8 : 0) - (o.t === "shop" && patrol.on ? 1.6 : 0) + (o.t === "car" ? { boot: 0.1, seat: 0.3, fix: 0.5, push: 1 }[o.what] : 0) + (isFort(o.built) || o.hole || o.ruin || o.leads || empty(o) ? 1.1 : o.t === "corpse" ? 0.25 : 0);
     if (d < bd) { bd = d; best = o; }
   }
   // At a bed where everything only grows he can talk to the one who hoes it.
@@ -1456,7 +1485,8 @@ function openStore(o) {
     // The first look makes a storehouse of it: what he carries goes onto the shelves, and he is told so.
     return panel.open("stock", { onClose: () => { const first = !s.count["open:chest"]; event("open:chest"); if (first) brought(unload(s), true); changed(); } });
   }
-  panel.open("store", { ...(o.t === "bike" || o.t === "moto" ? { art: o.t } : {}), name: o.t === "bike" ? "Багажник" : o.t === "moto" ? "Багажник мотоцикла" : o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", once: o.t === "truck" || o.t === "gift", only: o.store === "closet" ? WEARS : null, onClose: () => {
+  const grom = o.t === "truck" && runs(s);
+  panel.open("store", { ...(o.t === "bike" || o.t === "moto" ? { art: o.t } : grom ? { art: "grom" } : {}), name: o.t === "bike" ? "Багажник" : o.t === "moto" ? "Багажник мотоцикла" : grom ? "Багажник «Грома»" : o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", once: (o.t === "truck" && !grom) || o.t === "gift", only: o.store === "closet" ? WEARS : null, onClose: () => {
     if ((o.loot || o.t === "corpse") && !list.some(Boolean)) finish(o);
     if (key) event(key);
     if (o.store !== "closet") onwards(had);
@@ -1638,13 +1668,14 @@ const workshop = createWorkshop({
     if (o?.t === "carbay") return void (s.count["once:carbay"] || ((s.count["once:carbay"] = 1), speak("Места хватит. Осталось закатить сюда «Гром».")));
     if (what === "new") { if (!s.count["once:garage"]) { s.count["once:garage"] = 1; speak(built(s, "bike") ? "Теперь у велосипеда есть крыша. И у инструментов тоже." : "Крыша, верстак. Не хватает того, кто умеет чинить."); } return; }
     play("chapter");
+    if (o?.built.grade > 1) return banner(FOLK.mechanic.name + ": «Здесь и старый зверь оживёт»", "Гараж: уровень 3");
     banner(FOLK.mechanic.name + ": «Вот это мастерская. Неси железо»", "Гараж: уровень 2");
   },
 });
 // Whatever his hands and feet were doing stops.
 function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; job = way = null; power.stop(); }
 // The rare parts of the bicycle and the moment he finds one, see parts.js.
-const parts = createParts({ s, play, speak, changed, bring, burst, fail, art: (k) => panel.art(k), float: (text) => float(s, text), task: () => current(s)?.tasks[0].key, busy: () => !!panel.mode || placing || away || !!runner, get world() { return world; } });
+const parts = createParts({ s, play, speak, changed, bring, burst, fail, art: (k) => panel.art(k), float: (text) => float(s, text), marks: () => cars.grom, task: () => current(s)?.tasks[0].key, busy: () => !!panel.mode || placing || away || !!runner, get world() { return world; } });
 const builder = createBuilder({
   s, R, cam, sun, scene, say, burst, changed, improve,
   gainXp: (n) => { if (novel(s, s.built.at(-1)?.t)) gainXp(n); }, art: (k) => panel.art(k), eye: () => camAt, graded: () => event("up"),
@@ -1701,6 +1732,11 @@ const cars = createCars({
   s, play, burst, say, fail, changed, save, unstick, slide, noise, get world() { return world; }, get foes() { return foes; }, get mate() { return mate; }, get facing() { return facing; }, set facing(a) { facing = a; },
   float: (text, cls) => float(s, text, cls), shake: (v) => (shake = Math.max(shake, v)), hurt: (n) => damage(n, "зомби"), pull: () => Math.hypot(...pull()), free: (f) => !f.sleep && !hidden(f) && !f.spec.timid && !f.busy, shut: (f) => hidden(f) && !f.sleep && !f.alert,
   hush() { setAuto(false); job = way = swingAt = null; swing = gunAt = 0; hitting = firing = false; setSneak(false); hold(null); },
+  puff: puffs.add,
+  // His hand at the car in its room: he puts in what he has, or he sees what is still missing.
+  fix() { const { k } = chore(s); if (!k) return panel.open("craft", { tab: "carbay", recipe: "grom" }); garage(k === "mend" ? k : "fit:" + k); },
+  // He sits in it and wants to go.
+  drive() { if (s.wave) return say("Сначала отбейте атаку"); const to = goalZone(); panel.open("map", { place: s.zone ? 0 : isFar(to) ? to : Math.max(1, ZONES.findIndex((z, i) => isFar(i) && !lockOf(s, i))) }); },
   // Everybody can see how far the horn reaches, and who has heard it.
   rings: (c, r) => kinds.ring(c, foot(c), r, 0xffd257), heard: (f) => { if (!hidden(f) && dist(f) < 22) float(f, "!", "spot"); }, crowd: (c) => patrol.horn(c),
   ring: (at) => kinds.ring(at, floorY, 1, 0xff5a40, [0.5, 0.75]), nameOf: (o) => (isTree(o.t) ? "дерево" : o.wall ? "стена" : o.door ? "дверь" : (titleOf(o) || o.name || (o.car ? "машина" : "")).replace(/^[А-ЯЁ](?=[а-яё])/, (c) => c.toLowerCase()) ), known: () => hunted(10),
@@ -1709,6 +1745,30 @@ const cars = createCars({
   job: (j) => (job = j), busy: (c) => !!job && (job.o === c.hand || job.o === c.find), search: (f) => search(f), store: (o) => openStore(o), give: (k, n) => !give(s, k, n),
   reaches: (c) => { const n = Math.sin(c.rot), k = Math.cos(c.rot), dx = s.x - c.x, dz = s.z - c.z, u = Math.max(-c.m.hw, Math.min(c.m.hw, dx * k - dz * n)) * 0.9, v = Math.max(-c.m.hd, Math.min(c.m.hd, dx * n + dz * k)) * 0.95; return !world.place.parted(s, { x: c.x + u * k + v * n, z: c.z + v * k - u * n }, s.l || 0); },
 });
+// Something is done to «Гром»: "fit:v8", "kit:rack", "paint:2", "mend". First it is written down, then it can be seen, see
+// fitting.js. When the last part is in it, it runs.
+function garage(what) {
+  const [cmd, k] = what.split(":"), was = runs(s), ok = cmd === "fit" ? fit(s, k) : cmd === "kit" ? hang(s, k) : cmd === "paint" ? paint(s, +k) : steelIt(s);
+  if (!ok) return void play("full");
+  repose();
+  arrange(s);
+  const first = !was && runs(s), n = mounted(s);
+  // Should that be a new level, its title is gone before the one of the car.
+  if (cmd !== "mend") gainXp(first ? 155 : cmd === "paint" ? 10 : 35);
+  changed();
+  cars.work(cmd === "paint" || cmd === "mend" ? cmd : k, () => {
+    repose();
+    if (first) return cars.alive(() => {
+      play("chapter");
+      banner(FOLK.mechanic.name + ": «" + ROAR + "»", LOUD[0]);
+      const he = resident("mechanic");
+      if (he) bubble.say(he, ROAR, 2.6);
+      later.push({ t: TITLE + 0.4, then: () => speak("Вот теперь поедем.") });
+      changed();
+    });
+    float(cars.grom || s, cmd === "fit" ? n + " из 6" : cmd === "mend" ? "«Гром»: " + s.grom.hp + " из 100" : "Готово", "good");
+  });
+}
 const helpers = {
   // How much of a blow somebody feels: whoever strikes for the hero asks here as well, see kinds.js.
   takes: (...a) => kinds.takes(...a),
@@ -1774,7 +1834,7 @@ const town = createSettle({ works: orders, s, views, changed, puff: (...a) => pu
 const plots = createPlots({ s, play, burst, float, say, speak, fail, changed, event, gainXp, get world() { return world; }, get foes() { return foes; }, restyle: (o) => world.restyle(o), open: (id, o) => panel.open(id, o), close: () => panel.close() });
 
 const panel = createPanel({
-  views, settle: town, plots, orders,
+  views, settle: town, plots, orders, garage: (what) => garage(what),
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
   s, icon, figure: setFigure, say, changed, consume, begin: () => current(s)?.say && speak(current(s).say), craft, roast, place, travel,
@@ -1797,7 +1857,7 @@ const panel = createPanel({
   trial() {
     if (s.wave) return say("Сначала отбейте атаку");
     if (s.zone) return say("Пробный забег запускается дома");
-    const go = (road, trial) => () => runRoad(road.to, road, { trial }), kit = (road) => () => panel.open("dialog", { title: ZONES[road.to].name, text: road.length + " метров сквозь туман. Ничего не сохраняется, вещи дают на время.", actions: [["Без всего", go(road, { gun: null, knife: false })], ["Пистолет, нож и аптечка", go(road, { gun: "pistol", shots: 20, knife: true, balm: { k: "med", n: 1 } })], ["Только нож", go(road, { gun: null, knife: true })], ...(road.by === "cycle" ? [["На мотоцикле, с пистолетом", go(road, { by: "moto", gun: "pistol", shots: 20, knife: false, balm: { k: "med", n: 1 } })]] : []), ["Отмена"]] });
+    const go = (road, trial) => () => runRoad(road.to, road, { trial }), kit = (road) => () => panel.open("dialog", { title: ZONES[road.to].name, text: road.length + " метров сквозь туман. Ничего не сохраняется, вещи дают на время.", actions: [["Без всего", go(road, { gun: null, knife: false })], ["Пистолет, нож и аптечка", go(road, { gun: "pistol", shots: 20, knife: true, balm: { k: "med", n: 1 } })], ["Только нож", go(road, { gun: null, knife: true })], ...(road.by === "cycle" ? [["На мотоцикле, с пистолетом", go(road, { by: "moto", gun: "pistol", shots: 20, knife: false, balm: { k: "med", n: 1 } })], ["На «Громе», без обвеса", go(road, { by: "grom", gun: "pistol", shots: 20, knife: true, balm: { k: "med", n: 1 } })], ["На «Громе», полный обвес", go(road, { by: "grom", kit: { ram: 1, plates: 1, spikes: 1, rack: 1, turbo: 1 }, gun: "pistol", shots: 20, knife: true, balm: { k: "med", n: 1 } })]] : []), ["Отмена"]] });
     panel.open("dialog", { title: "Проба забега", text: "Какую дорогу посмотреть?", actions: [...Object.values(ROADS).filter(isRun).map((r) => [ZONES[r.to].name, kit(r)]), ["Отмена"]] });
   },
   async fullscreen() {
@@ -2422,7 +2482,14 @@ function target() {
     if (at) return at;
   }
   if (g === "road") return { clear: ROADS[z] };
-  if (g === "part") return toPart(z);
+  if (g === "part") return LIE[z] ? toPart(z) : { ...spot(...sourceOf(z).split(":")), tip: ITEMS[z].name + ": багажники, гаражи, автосервис" };
+  // The car itself: he pushes it to its room, he mounts what he has, or he needs the drawing.
+  if (g === "grom") {
+    if (z === "plan") return ZONES[7] ? { zone: 7, tip: "Схема лежит в бункере, на нижнем этаже" } : { tip: "Схема лежит в старом бункере. Дорога туда откроется позже" };
+    if (s.zone) return { zone: 0 };
+    const c = cars.grom, room = world.objects.find((o) => o.t === "carbay");
+    return cars.grip ? { at: room, tip: "Толкайте к воротам" } : { at: c && { ...beside2(c, 0, z === "mount" ? c.m.hd : -c.m.hd), high: 1.5 }, tip: z === "mount" ? "Детали уже дома" : "Толкайте «Гром» к воротам бокса" };
+  }
   if (g === "bunker") return circuit.goal(z);
   // Somebody at home waits for a word. While he can be read, no mark lies over him.
   if (g === "folk") return s.zone ? { zone: 0 } : { at: bubble.speaker ? null : resident(z) };
@@ -2609,7 +2676,7 @@ function hud() {
 const SYMBOL = Object.fromEntries(Object.entries(MARKS).map(([k, v]) => [k, { color: v[1], path: new Path2D(v[2]) }])), KIND = { tree: "tree", birch: "birch", oak: "oak", maple: "maple", rock: "rock", ore: "ore", copper: "copper", coal: "coal", lead: "lead", sulfur: "sulfur", titan: "titan", cell: "friend", lodge: "friend", adit: "friend", cab: "friend", friend: "friend", print: "print", crate: "crate", gift: "crate", cache: "crate", chest: "crate", box: "crate", smallbox: "crate", wardrobe: "crate", bike: "crate" };
 KIND.bike = KIND.wreck = "bike";
 KIND.moto = KIND.oldmoto = "moto";
-KIND.truck = KIND.pickup = "car";
+KIND.truck = KIND.pickup = KIND.v8stand = KIND.wheelstand = "car";
 function radar() {
   const c = $("radar").getContext("2d"), k = 9.6, L = s.l || 0, big = world.place;
   c.setTransform(1, 0, 0, 1, 0, 0);

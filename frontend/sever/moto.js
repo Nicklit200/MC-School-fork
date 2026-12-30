@@ -2,6 +2,7 @@
 // and the big spanner belong to it. All of it is drawn with a Batch, as everything in the big places is, and models.js takes
 // the same drawings for the yard and for the icons. The nose looks along +z, a wheel turns around x.
 import { rand } from "./dice.js";
+import * as big from "./gromparts.js";
 
 const P = Math.PI, E = P / 2, { sin, cos } = Math;
 export const OLIVE = 0x6c7743, RED = 0x9a4334;
@@ -136,9 +137,12 @@ export const STANDS = {
     size: [0.85, 2.1], around(b) { parked(b, { hex: RED, engine: false, load: false, dirt: 1 }); for (const [x, z] of [[0.52, 0.42], [-0.6, -0.3]]) b.cyl("*metal", 0x8a6a3a, x, 0, z, 0.11, 0.05, 10, 0.12); },
     part(b) { b.frame(0, 0.2, 0.02, 0, 0, 0.055, () => block(b)); },
   },
+  // And those of the car.
+  ...big.STANDS,
 };
 // In a cupboard or on a shelf they have to be small.
 export const small = {
+  ...big.small,
   frame: (b) => b.frame(0, 0, 0, 0, 1.25, 0, () => b.frame(0, -0.2, 0, 0, 0, 0, () => frame(b, 0x5a4a34, { guard: OLIVE })), 0.26),
   gastank: (b) => b.frame(0, 0, 0, 0, 1.1, 0, () => tank(b, OLIVE, { dent: true }), 0.55),
   tyre: (b, n = 1) => { b.frame(0, 0.06, 0, 0, 0, E, () => wheel(b), 0.45); if (n > 1) b.frame(-0.03, 0.1, 0.02, 0, 0, E, () => wheel(b), 0.45); },
@@ -149,4 +153,5 @@ export const small = {
 export const ICONS = {
   frame: [(b) => frame(b, 0x5a4a34, { guard: OLIVE }), 1.2], gastank: [(b) => tank(b, OLIVE, { dent: true }), 0.75], tyre: [(b) => wheel(b, { knobs: true }), 0.75], block: [(b) => block(b), 0.15],
   fuel: [(b) => canister(b), -0.25], wrench: [(b) => spanner(b), 0], moto: [(b) => motorcycle(b), 1.05],
+  ...big.ICONS,
 };

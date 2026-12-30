@@ -3,6 +3,7 @@
 // Rules without a screen, so that tests can cover them.
 import { BUILDS, ITEMS, LEVELS, RECIPES, WEARS } from "./data.js";
 import { STORE, count, give, hasOne, make, missing, note, put, slotCount, staffed, take, tidy } from "./inventory.js";
+import { runs } from "./grom.js";
 
 // ---------- the shelves ----------
 export const isShelf = (b) => !!BUILDS[b?.t]?.shelf;
@@ -102,10 +103,12 @@ export function unload(s, all = false) {
   }
   // Bicycle and motorcycle carry only what he put there on the way.
   for (const b of s.built) if (b.store) b.store.forEach((o, i) => { if (o) away(b.store, i, o.n, b.t === "moto" ? "moto" : "trunk"); });
+  // So does the car, since it runs. Before that its boot is a box in the yard like any other.
+  if (runs(s)) s.truck.forEach((o, i) => { if (o) away(s.truck, i, o.n, "grom"); });
   if (!all) delete s.took;
   return { moved: Object.entries(moved), lack: [...lack] };
 }
-export const where = (lack) => (lack.length > 1 ? "в рюкзаке и в багажнике" : lack[0] === "trunk" ? "в багажнике велосипеда" : lack[0] === "moto" ? "в багажнике мотоцикла" : "в рюкзаке");
+export const where = (lack) => (lack.length > 1 ? "в рюкзаке и в багажнике" : lack[0] === "trunk" ? "в багажнике велосипеда" : lack[0] === "moto" ? "в багажнике мотоцикла" : lack[0] === "grom" ? "в багажнике «Грома»" : "в рюкзаке");
 
 // ---------- before he leaves ----------
 // The tools for what he is after that lie on the shelves, and he has none of them with him.
@@ -130,7 +133,7 @@ export const most = (s, k) => (hasOne(s, k) || RECIPES[k].order ? 0 : Math.min(I
 export const many = (k) => (ITEMS[k].max || 1) > 1;
 // Tries something with his things and puts everything back if it does not work out.
 export function attempt(s, fn) {
-  const lists = [s.bag, s.chest, s.closet, ...s.built.filter((b) => b.store).map((b) => b.store)], old = lists.map((l) => l.map((o) => o && { ...o })), gear = { ...s.gear };
+  const lists = [s.bag, s.chest, s.closet, ...(s.truck ? [s.truck] : []), ...s.built.filter((b) => b.store).map((b) => b.store)], old = lists.map((l) => l.map((o) => o && { ...o })), gear = { ...s.gear };
   if (fn()) return true;
   lists.forEach((l, i) => l.splice(0, l.length, ...old[i]));
   Object.assign(s.gear, gear);

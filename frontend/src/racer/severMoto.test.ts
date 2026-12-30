@@ -240,7 +240,8 @@ describe('Sever parts of the motorcycle', () => {
     s.bag[2] = { k: 'tyre', n: 2 }; s.bag[3] = { k: 'block', n: 1 }
     expect(line(s, 'mechanic')).toMatchObject({ id: 'moto', goal: 'build:moto' })
     s.built.push(moto())
-    expect(line(s, 'mechanic')).toBe(null)
+    // It stands. What comes next is the car, see severGrom.test.ts.
+    expect(line(s, 'mechanic')).toMatchObject({ id: 'up3', goal: 'up:garage' })
   })
 })
 
@@ -366,7 +367,8 @@ describe('Sever motorcycle in the game', () => {
   const DT = 1 / 30, empty = () => { g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()) }, run = (seconds: number) => { for (let t = 0; t < seconds - 1e-9; t += DT) { empty(); g.update(DT) } }
   const text = (q: string) => document.querySelector(q)?.textContent?.replace(/\s+/g, ' ').trim(), of = (list: any[], k: string) => inv.sumOf(list, k)
   const until = async (fine: () => boolean) => { for (let i = 0; i < 900 && !fine(); i++) await new Promise((go) => setTimeout(go, 10)); expect(fine()).toBe(true) }
-  const travel = async (zone: number) => { g.travel(zone); await until(() => s.zone === zone && !g.paused); empty(); if (g.panel.mode) g.panel.close(true) }
+  // On a road that is free he rides a little, one tap takes him there at once.
+  const travel = async (zone: number) => { g.travel(zone); await until(() => !!g.runner || (s.zone === zone && !g.paused)); g.runner?.act('skip'); await until(() => s.zone === zone && !g.paused); empty(); if (g.panel.mode) g.panel.close(true) }
 
   beforeAll(async () => {
     document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
@@ -470,6 +472,30 @@ describe('Sever motorcycle in the game', () => {
     await travel(0)
     await travel(3)
     expect(g.world.objects.find((o: any) => o.piece).empty).toBe(true)
+  }, 60000)
+
+  it('is ridden for the joy of it where the road is free: a few stand about, nothing is lost, one tap skips it', async () => {
+    if (s.zone) await travel(0)
+    Object.assign(s, { hp: 61, roads: freed('bor', 'quarry', 'depot', 'farm', 'hospital', 'town') })
+    g.changed()
+    const now = () => JSON.stringify([Object.entries(s.roads).map(([k, v]: any) => [k, v.dead.length, v.been, v.last]), s.gear.gun, s.built[1].store]), was = now()
+    g.travel(4)
+    await until(() => !!g.runner)
+    const { run } = g.runner
+    g.runner.frame(0)
+    // The last twelve seconds of the road. What is written down already is that he will be there.
+    expect([run.by, run.tour, run.m, run.near.length > 5, run.things.length, s.due]).toEqual(['moto', true, 620 - 17 * 12, true, 0, 4])
+    expect([text('#run .skip'), text('#run .way small'), (document.querySelector('#run .fire') as HTMLElement).hidden]).toEqual(['Сразу на место', 'Дорога свободна', true])
+    for (let i = 0; i < 1200 && g.runner && run.state === 'run'; i++) { g.runner.act('fire'); g.runner.frame(1 / 30) }
+    expect([run.state, run.t > 11 && run.t < 15, run.rammed > 1, run.hp, run.off]).toEqual(['done', true, true, 61, null])
+    await until(() => s.zone === 4 && !g.paused)
+    expect([now() === was, s.hp, s.due, g.world.objects.some((o: any) => o.t === 'moto')]).toEqual([true, 61, undefined, true])
+    // And home again at once.
+    g.travel(0)
+    await until(() => !!g.runner)
+    ;(document.querySelector('[data-run=skip]') as HTMLElement).click()
+    await until(() => s.zone === 0 && !g.paused)
+    expect([s.hp, s.cycle.out]).toEqual([61, false])
   }, 60000)
 
   it('is ridden where the road is not free: lost once, ridden again, and only one canister gone', async () => {

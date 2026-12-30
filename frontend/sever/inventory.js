@@ -6,6 +6,7 @@ import { rekindle } from "./campfire.js";
 import { line, lines, lives } from "./people.js";
 import { settled } from "./income.js";
 import { errand as ride, own, saddle } from "./cycle.js";
+import { blank, revive, runs } from "./grom.js";
 import { errand as below } from "./vault.js";
 import { errand as works } from "./works.js";
 import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY } from "./data.js";
@@ -65,6 +66,8 @@ export function fresh() {
     // The bicycle, see cycle.js: boxes without a part of it since the last one, what he was told of, the wreck of this trip, and
     // whether he rides it on this outing, or the motorcycle: "moto". tank: a canister of petrol that is in it already.
     cycle: { dry: 0, had: { wheel: 0, chain: 0, bike: false }, wreck: null, out: false, tank: 0 },
+    // The car, see grom.js: what has been mounted on it, how whole it is, what hangs on it.
+    grom: blank(),
     // At home: where he put the things of the old house, which of its walls he mended, what is left of his own ones.
     spots: {}, mended: [], ruins: [],
     count: {}, base: {}, step: 0, sound: { music: 0.7, sfx: 0.9 },
@@ -94,7 +97,7 @@ export const give = (s, k, n = 1, w) => put(s.bag, slotCount(s), k, n, w);
 export const sumOf = (list, k) => list.reduce((a, o) => a + (o?.k === k ? o.n : 0), 0);
 // At home everything is at hand: the storehouse first, then what he carries.
 export function stores(s) {
-  return s.zone ? [s.bag] : [s.chest, s.bag, s.closet, ...s.built.filter((o) => o.store).map((o) => o.store)];
+  return s.zone ? [s.bag] : [s.chest, s.bag, s.closet, ...s.built.filter((o) => o.store).map((o) => o.store), ...(runs(s) ? [s.truck] : [])];
 }
 export const count = (s, k) => stores(s).reduce((a, l) => a + sumOf(l, k), 0);
 export function take(s, k, n) {
@@ -455,7 +458,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return saddle(settled(gather(rekindle(yard(rearm(repace(retell({ ...base, story: 1, cleared: 0, rides: 0, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })), { put, slotCount, points }))))));
+      return saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell({ ...base, story: 1, cleared: 0, rides: 0, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })), { put, slotCount, points })))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {

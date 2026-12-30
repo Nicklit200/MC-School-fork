@@ -8,6 +8,7 @@ import { WHOLE, got, next } from "./wheels.js";
 import { fallen, size } from "./siege.js";
 import { PARTS, part } from "./combine.js";
 import { howling, ready, spent } from "./lure.js";
+import { task as car } from "./grom.js";
 
 // ---------- who sits where ----------
 // Whoever is at home already, or is on his way, is no longer drawn. Those the player has been told about stay where they
@@ -93,7 +94,8 @@ const WAY = {
     if (!built(s, "garage")) return { id: "bench", text: "Построить гараж", goal: "build:garage" };
     if (levelOf(s, "garage") < 2) return { id: "up2", text: "Улучшить гараж", goal: "up:garage" };
     if (next(s)) return { id: "parts", text: "Найти части мотоцикла", p: got(s), n: WHOLE, goal: "part:" + next(s) };
-    return built(s, "moto") ? null : { id: "moto", text: "Собрать мотоцикл", goal: "build:moto" };
+    // Then there is only one left that he wants to hear.
+    return built(s, "moto") ? car(s) : { id: "moto", text: "Собрать мотоцикл", goal: "build:moto" };
   },
   farmer(s) {
     const beds = s.built.filter((b) => b.t === "field");
@@ -236,6 +238,12 @@ export const TALK = {
     up2: "Неси сталь, дуб, пластик, болты и изоленту.",
     parts: "Рама, бак, колёса, мотор. Найдёшь, соберу зверя.",
     moto: "Части на месте. Неси сталь, болты и аккумулятор.",
+    up3: "Теперь «Гром». Для него улучшим гараж ещё раз.",
+    carbay: "Построй бокс для «Грома». Там им и займусь.",
+    roll: "Закатывай «Гром» в бокс, посмотрю на него.",
+    hunt: "Ищи железо для «Грома», я подготовлю бокс.",
+    mount: "Детали есть. Неси их к машине.",
+    plan: "Без схемы мотор не соберу. Она в бункере.",
     last: "Мурлычет, слышишь? Не мотор, а кот.",
     gifts: { tape: "Изоленту нашёл. На ней полмира держится.", fuel: "Слил тебе канистру. Не спрашивай откуда.", "": "Болтов тебе насыпал. Лежат на полке." },
   },

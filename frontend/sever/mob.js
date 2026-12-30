@@ -53,7 +53,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     if (!b) return null;
     b.f = f;
     f.body = b;
-    b.up = b.fall = b.push = b.slip = b.lean = b.swing = b.fly = 0;
+    b.up = b.fall = b.push = b.slip = b.lean = b.swing = b.fly = b.still = b.lies = 0;
     b.seen = false;
     b.x = f.x;
     b.yaw = facing(f, null);
@@ -155,6 +155,15 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
       b.push = (f.hit ? 1 : clamp((1.2 - abs(dx)) / 0.5, 0, 1)) * max(0, 1.25 - away);
     }
     // Hit by a motorcycle: he is carried along for a moment, turns over in the air and comes down beside the way.
+    if (f.flung && down && f.speed !== undefined) {
+      // Hit by a car, see ramming.js: over its bonnet and the roof, or away to the side, turning over and over.
+      const t = (b.fly += dt), s1 = f.flung, v = 0.35 + 0.65 * min(1.3, f.speed), up = f.high, far2 = 17 * v * t * max(0.3, 1 - 0.42 * t), y = 0.45 + (6.3 * t - 7.6 * t * t) * up, low = y < 0.14 && t > 0.3;
+      if (low && !b.still) { b.still = t; b.lies = far2; }
+      const go = b.still ? b.lies + min(1.6, (t - b.still) * 3) : far2, spin = min(b.still || t, 2);
+      if (f.over) { g.position.set(f.x + s1 * 0.9 * spin, max(0.12, y), -f.z - go * 0.94); g.rotation.set(low || b.still ? -1.5 : 0.5 + spin * 6.4 / Math.sqrt(up), b.yaw * max(0, 1 - t * 5) + (b.still ? b.yaw : 0), s1 * spin * 1.3); }
+      else { g.position.set(f.x + s1 * (4.2 * v + 1.2) * (1 - Math.exp(-spin * 2.6)), max(0.12, 0.35 + (4.6 * t - 6.4 * t * t) * up), -f.z - go * 0.62); g.rotation.set(-1.5 * min(1, t * 2.6), b.yaw + s1 * spin * 4.6, b.still ? 0 : s1 * -0.7 * sin(min(1, t) * P)); }
+      return;
+    }
     if (f.flung && down) {
       b.fly += dt;
       const t = min(1, b.fly / 0.85), out = 1 - (1 - t) * (1 - t), s1 = f.flung;
@@ -213,6 +222,8 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     // Somebody has burst: of him only the skin is left.
     burst(f) { waves.push({ x: f.x, z: -f.z, t: 0 }); if (f.body?.r.more?.belly) f.body.r.more.belly.scale.setScalar(0.3); },
     show(on) { for (const b of all) if (!b.f) b.r.g.visible = on; },
+    // He sees less far than before: whoever gets out of a car stands in thicker fog.
+    reach(v) { far = v; gleam.uniforms.reach.value = v; },
     size(h) { gleam.uniforms.size.value = h; },
     // The head of somebody in the world, or null when he has no body.
     head(f, out) { return f.body ? out.setFromMatrixPosition(f.body.r.head.matrixWorld) : null; },

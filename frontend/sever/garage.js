@@ -1,5 +1,6 @@
 // The garage in the yard: how it looks. On the first level one bay with half a roof, a workbench and what lies about in
-// such a place, on the second one another bay with a lift, a jib with a lamp, a wall full of tools. Its front is open and the
+// such a place, on the second one another bay with a lift, a jib with a lamp, a wall full of tools, on the third one all that is
+// needed for a car: a bolt of light on the roof, bottles for welding, a chest with drawers, wide wheels. Its front is open and the
 // roof covers only the back, so that from above one sees what stands and who works in it. Measures and rules: bay.js.
 import * as T from "three";
 import { Kit, ball, box, cone, cyl, stones } from "./models.js";
@@ -153,11 +154,48 @@ function second(k, step) {
   step(0.5, 2, 0.9);
 }
 
+// For the car: nothing here stands where anybody could walk, it hangs, stands behind the lift and the bench, or is on the roof.
+function third(k, step) {
+  // Over the second bay a black disc with the bolt that is on the flanks of the car, in bulbs.
+  const at = (u, v, out) => [1.14 + u, 2.78 + v * Math.cos(0.42) + out * Math.sin(0.42), -0.66 - v * Math.sin(0.42) + out * Math.cos(0.42)], turn = (r = 0) => [-0.42, 0, r];
+  k.add("wood", box, 0x2a2523, at(0, 0, 0), [1.5, 0.66, 0.05], turn()).add("shiny", box, 0xe0641c, at(0, 0.34, 0.01), [1.56, 0.05, 0.07], turn()).add("shiny", box, 0xe0641c, at(0, -0.34, 0.01), [1.56, 0.05, 0.07], turn());
+  for (const x of [-0.6, 0.6]) bar(k, "shiny", IRON, at(x, -0.1, -0.04), [1.14 + x, 2.42, -1.1], 0.045);
+  step(1.1, 2.7, -0.6);
+  for (const [u, v, w, h, r] of [[-0.3, 0.1, 0.62, 0.11, 0.18], [0, 0, 0.3, 0.11, -0.95], [0.3, -0.1, 0.62, 0.11, 0.18]]) k.add("glow", box, 0xffd23c, at(u, v, 0.045), [w, h, 0.03], turn(r));
+  for (let i = 0; i < 12; i++) { const x = -0.66 + (i % 6) * 0.264, y = i < 6 ? 0.26 : -0.26; k.add("glow", bead, 0xffb04a, at(x, y, 0.05), [0.055, 0.055, 0.055]); }
+  step(1.1, 2.8, -0.5);
+  // A line of small flags along the front of the roof, as at a race.
+  const flag = (t) => [-2.2 + t * 4.42, 2.36 - Math.sin((t * P * 2) % P) * 0.2, 0.02 + Math.sin(t * P) * 0.05];
+  for (let i = 0; i < 12; i++) bar(k, "plain", 0xe8e2d2, flag(i / 12), flag((i + 1) / 12), 0.014);
+  for (let i = 0; i < 12; i++) { const [x, y, z] = flag((i + 0.5) / 12); k.add("canvas", box, i % 2 ? 0xf2ead8 : 0x201d1c, [x, y - 0.1, z], [0.2, 0.17, 0.012], [0.1, 0, (rand() - 0.5) * 0.2]); }
+  for (const x of [-2.2, 2.22]) bar(k, "metal", IRON, [x, 2.3, -0.74], [x, 2.38, 0.03], 0.045);
+  step(0, 2.3, 0);
+  // Two lamps that look at the ground before it.
+  for (const x of [-2.12, 2.14]) k.add("shiny", box, 0x24282b, [x, 2.5, -0.52], [0.26, 0.2, 0.14], [0.5, x > 0 ? -0.3 : 0.3, 0]).add("glow", box, 0xfff0c8, [x + (x > 0 ? -0.022 : 0.022), 2.465, -0.445], [0.21, 0.15, 0.02], [0.5, x > 0 ? -0.3 : 0.3, 0]);
+  step(2.1, 2.5, -0.5);
+  // Black and yellow along the edge of its floor.
+  for (let i = 0; i < 15; i++) k.add("plain", box, i % 2 ? DARK : SUN, [-2.17 + i * 0.31, 0.054, 1.7], [0.31, 0.008, 0.13]);
+  step(0, 0.1, 1.7);
+  // Behind the lift a red chest with drawers, and on it what the car can be painted with.
+  k.add("shiny", box, 0xb02a1e, [1.12, 0.45, -1.43], [0.86, 0.8, 0.42]).add("shiny", box, 0x2a2e30, [1.12, 0.87, -1.43], [0.9, 0.05, 0.46]);
+  for (let i = 0; i < 4; i++) k.add("shiny", box, 0xc83a2c, [1.12, 0.16 + i * 0.195, -1.215], [0.8, 0.17, 0.02]).add("shiny", box, 0xd3dadc, [1.12, 0.2 + i * 0.195, -1.2], [0.5, 0.025, 0.03]);
+  [0xd8501a, 0xa01a20, 0x2a62b8, 0x2c3034, 0x64842c].forEach((hex, i) => k.add("shiny", rod8, 0xc3ccd0, [0.82 + i * 0.15, 0.98, -1.46 + (i % 2) * 0.1], [0.12, 0.16, 0.12]).add("shiny", rod8, hex, [0.82 + i * 0.15, 1.065, -1.46 + (i % 2) * 0.1], [0.125, 0.02, 0.125]));
+  step(1.1, 0.8, -1.4);
+  // Wide wheels on the wall over it.
+  for (const x of [0.82, 1.46]) { tyre(k, x, 1.56, -1.58, 0.27, [0, 0, 0]); k.add("shiny", rod8, 0xaab2b6, [x, 1.56, -1.58], [0.32, 0.12, 0.32], [P / 2, 0, 0]).add("shiny", rod8, 0x33383b, [x, 1.56, -1.52], [0.13, 0.03, 0.13], [P / 2, 0, 0]); }
+  step(1.1, 1.5, -1.5);
+  // In the corner at the bench two bottles, one for the flame and one for what feeds it.
+  for (const [z, hex, cap] of [[-1.5, 0x2f6fa8, 0xe8e2d2], [-1.2, 0xb8342a, 0xf0c23e]]) k.add("shiny", rod8, hex, [-2.02, 0.62, z], [0.22, 1.1, 0.22]).add("shiny", ball, hex, [-2.02, 1.17, z], [0.22, 0.2, 0.22]).add("shiny", rod8, cap, [-2.02, 1.3, z], [0.09, 0.12, 0.09]);
+  bar(k, "plain", 0x1f2124, [-2.02, 1.3, -1.5], [-1.86, 1.02, -1.3], 0.03);
+  step(-2, 1, -1.3);
+}
+
 // ---------- the light ----------
 // Soft spots of warm light on the floor and around the bulbs, all of them in one mesh. [hex, x, y, z, wide, high, flat]
 const LIGHT = [
   [[0xff9a3c, -0.95, 0.075, -0.35, 2.5, 2, true], [0xffb45a, -0.95, 2.02, -0.72, 0.8, 0.8]],
   [[0xff9a3c, 0.95, 0.075, 0.35, 3.5, 3.3, true], [0xffc070, 0.75, 0.077, 0.5, 1.9, 1.8, true], [0xffc878, 0.5, 1.92, 1, 1.25, 1.25], ...Array.from({ length: 9 }, (_, i) => [0xffa040, -2 + i * 0.53, 2.2, -0.62, 0.36, 0.36])],
+  [[0xffb02c, 1.14, 2.82, -0.5, 2.4, 1.3], [0xffc070, -1.5, 0.076, 2.1, 2.6, 2.2, true], [0xffc070, 1.5, 0.076, 2.1, 2.6, 2.2, true], [0xffe0a0, -2.1, 2.46, -0.36, 0.7, 0.6], [0xffe0a0, 2.12, 2.46, -0.36, 0.7, 0.6]],
 ];
 let halo = null;
 export function shine(list) {
@@ -188,15 +226,16 @@ export function shine(list) {
 }
 
 // grade: 0 for the first level. grow(n): shows only its first pieces, steps: how many there are and where each of them is,
-// base: so many of them belong to the first level.
+// base: so many of them stood there before the newest level.
 export function garage(grade = 0) {
   return apart(8800, () => {
     const k = new Kit(), steps = [], count = () => Object.fromEntries(Object.entries(k.parts).map(([m, list]) => [m, list.reduce((a, o) => a + o.attributes.position.count, 0)]));
     const step = (x, y, z) => steps.push({ x, y, z, at: count() });
     first(k, step);
-    const base = steps.length;
+    let base = steps.length;
     if (grade) second(k, step);
-    const kinds = Object.keys(k.parts), root = k.mesh(), frame = [...root.children], light = shine(LIGHT.slice(0, grade ? 2 : 1).flat());
+    if (grade > 1) { base = steps.length; third(k, step); }
+    const kinds = Object.keys(k.parts), root = k.mesh(), frame = [...root.children], light = shine(LIGHT.slice(0, grade + 1).flat());
     root.name = "garage";
     root.add(light);
     Object.assign(root.userData, { steps, base, grow(n) {
