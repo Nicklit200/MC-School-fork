@@ -146,6 +146,28 @@ describe('the car on its way', () => {
   })
 })
 
+describe('a road that only the car can take', () => {
+  it('is told apart from the others: who has nothing for it, whose car is broken, dry or stands at home', () => {
+    const air = (ROADS as any).air, was = [air.to, air.by]
+    try {
+      Object.assign(air, { to: 8, by: 'car' })
+      const mine = (more: object = {}, hp = 100) => { const s = whole({ ...more }); s.built.push(moto()); s.grom.hp = hp; inv.put(s.chest, s.chest.length, 'fuel', 2); return s }
+      const no = game({ built: [moto()] })
+      inv.put(no.chest, no.chest.length, 'fuel', 2)
+      expect([cycle.farOf(8), cycle.grounded(no, 8), cycle.steed(no, 8)]).toEqual([3, 'car', ''])
+      expect([cycle.grounded(mine(), 8), cycle.steed(mine(), 8), cycle.grounded(mine({}, 0), 8)]).toEqual(['', 'grom', 'broken'])
+      const dry = mine(); dry.chest = dry.chest.map((o: any) => (o?.k === 'fuel' ? { k: 'fuel', n: 1 } : o))
+      expect([cycle.grounded(dry, 8), cycle.grounded(dry, 4)]).toEqual(['thirst', ''])
+      const out = Object.assign(mine(), { zone: 4 })
+      out.cycle.out = 'moto'
+      expect(cycle.grounded(out, 8)).toBe('boxed')
+      out.cycle.out = 'grom'
+      expect(cycle.grounded(out, 8)).toBe('')
+      for (const k of ['car', 'boxed', 'broken', 'thirst', 'tow']) expect((cycle.WHY as any)[k], k).toMatch(/Гром/)
+    } finally { Object.assign(air, { to: was[0], by: was[1] }) }
+  })
+})
+
 describe('what hangs on it', () => {
   it('waits for its drawing where it needs one, and the rack makes the boot bigger', () => {
     const s = whole()

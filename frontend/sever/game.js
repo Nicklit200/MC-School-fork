@@ -497,13 +497,14 @@ async function runRoad(i, road, { back = false, trial = null, tour = false } = {
     onHeal(hp) { cures--; if (trial) return; s.hp = hp; if (!--s.gear.quick.n) s.gear.quick = null; save(); },
     onStab() { if (!trial) { s.gear.knife = null; save(); } },
     onEnd(done, how) {
+      // After a short ride its last picture stays until it is dark: the place he comes from is put away already.
+      if (done && tour) { away = paused = true; veil.firstElementChild.textContent = "В пути: " + ZONES[i].name; veil.className = "on"; return void setTimeout(() => { runner = null; document.body.classList.remove("running"); last = performance.now(); arrive(i); }, 420); }
       runner = null;
       // Once more: dark at once, the place behind is put away.
       if (how === "again") { veil.style.transition = "none"; veil.className = "on"; void veil.offsetWidth; veil.style.transition = ""; }
       document.body.classList.remove("running");
       last = performance.now();
       if (how === "again") return void runRoad(i, road, { back, trial });
-      if (done && tour) { away = paused = true; veil.firstElementChild.textContent = "В пути: " + ZONES[i].name; veil.className = "on"; return void setTimeout(() => arrive(i), 420); }
       if (done && !trial) { save(); return arrive(i); }
       if (tour) delete s.due;
       // Back to where he started from. A trial leaves everything as it was.
