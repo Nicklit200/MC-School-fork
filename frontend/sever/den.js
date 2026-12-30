@@ -9,7 +9,7 @@ import { villager } from "./homes.js";
 import { LODGE } from "./lodge.js";
 import { ADIT } from "./adit.js";
 import { CAGE } from "./cage.js";
-import { RING, duty, fallen, reserve, turning, vacant } from "./siege.js";
+import { RING, RUSH, duty, fallen, reserve, turning, vacant, wild } from "./siege.js";
 
 // Every place says, in measures of its own picture:
 //   blows, force: how many it takes, and for how many a blow with this tool counts. tool: what it gives way to, see KIN.
@@ -62,7 +62,7 @@ export function createDen({ play, burst, spot, host, send, puff }) {
     told = left.length <= turning(s) ? 2 : fallen(s) ? 1 : 0;
     left.forEach((f, i) => {
       const { post, ring } = duty(s, f.id);
-      Object.assign(f, { siege: true, fist: 0.2 + i * 0.37, blows: 3 });
+      Object.assign(f, { siege: true, fist: 0.2 + i * 0.37, blows: 3, rage: wild(f.spec) });
       if (post) f.dir = (f.post = { ...here(post), look: post[2] }).look; else f.post = corner(ring + 1);
     });
   }
@@ -92,8 +92,8 @@ export function createDen({ play, burst, spot, host, send, puff }) {
   }
   // One blow: it is heard from where he stands, the wall gives a little, dust falls out of the roof, and the light flickers.
   function thump(f) {
-    const { look } = f.post, dx = Math.sin(look), dz = Math.cos(look), d = Math.hypot(s.x - f.x, s.z - f.z), door = dz < -0.5 && Math.abs(f.x - o.sill.x) < 0.95, k = f.spec.size > 1.2 ? 1.7 : 1;
-    if (idle - thumped > 0.055) { thumped = idle; play(door ? "slam" : "thump", Math.min(1, k * Math.max(0, 1 - d / 23) ** 1.4), 0, side(f.x, f.z)); }
+    const { look } = f.post, dx = Math.sin(look), dz = Math.cos(look), d = Math.hypot(s.x - f.x, s.z - f.z), door = dz < -0.5 && Math.abs(f.x - o.sill.x) < 0.95, k = f.spec.size > 1.2 ? 1.7 : 1, v = Math.min(1, k * Math.max(0, 1 - d / 23) ** 1.4);
+    if (v > 0.03 && idle - thumped > 0.055) { thumped = idle; play(door ? "slam" : "thump", v, 0, side(f.x, f.z)); }
     if (door) { jolt = Math.max(jolt, 0.045 * k); still = false; }
     sway = [Math.max(-0.05, Math.min(0.05, sway[0] + dx * 0.021 * k)), Math.max(-0.05, Math.min(0.05, sway[1] + dz * 0.021 * k))];
     dim = Math.min(1, dim + 0.4 * k);
@@ -198,7 +198,7 @@ export function createDen({ play, burst, spot, host, send, puff }) {
       if (v.called && v.later.length && (v.next -= dt) < 0) {
         v.next = 0.8;
         const free = vacant(s).map(([x, z, look]) => ({ ...here([x, z]), look })), taken = (p) => crew.some((f) => f.post && Math.hypot(f.post.x - p.x, f.post.z - p.z) < 0.5);
-        for (const f of send(v.later)) { v.later = v.later.filter((q) => q.id !== f.id); Object.assign(f, { siege: true, post: free.find((p) => !taken(p)) || corner(Math.floor(Math.random() * RING.length)) }); }
+        for (const f of send(v.later)) { v.later = v.later.filter((q) => q.id !== f.id); Object.assign(f, { siege: true, fist: 1, blows: 3, rage: wild(f.spec, RUSH), post: free.find((p) => !taken(p)) || corner(Math.floor(Math.random() * RING.length)) }); }
       }
       if (list.length || v.later.length || !v.called) {
         quiet = 0;

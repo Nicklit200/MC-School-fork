@@ -35,6 +35,7 @@ import { said } from "./plans.js";
 import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten } from "./blows.js";
 import { createPower, powered, handOver } from "./power.js";
 import { createDen } from "./den.js";
+import { EAR, HEED } from "./siege.js";
 import { lurk } from "./lurk.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
@@ -569,10 +570,10 @@ const isBoss = (f) => f.kind === "boss" || !!f.spec.boss, isBig = (f) => f.kind 
 // Whoever sits behind a closed door is neither seen nor aimed at.
 const hidden = (f) => !!f.den && !f.den.open;
 // Noise wakes everybody who can come. Those behind closed doors only bang against them. Whoever beats against the lodge hears
-// only half of it.
+// less of it.
 function noise(r, at = s) {
   for (const f of foes) {
-    if (f.sleep || f.alert || dist(f, at) > (f.busy ? r / 2 : r)) continue;
+    if (f.sleep || f.alert || dist(f, at) > (f.busy ? r * EAR : r)) continue;
     if (hidden(f)) { f.knock ||= 0.3 + Math.random() * 1.2; continue; }
     f.alert = true;
     f.calm = 0;
@@ -1935,8 +1936,6 @@ function spotted(f, d, range, dt) {
   f.look = 0.15 + Math.random() * 0.2;
   return !world.between(f, s, true) || (d < 1.8 && !sneaking);
 }
-// Whoever beats against a wall sees so much less of what goes on around him.
-const HEED = 0.62;
 function moveFoe(f, dt) {
   const place = world.place;
   if (place && !watch(f, dt)) return;
@@ -1965,7 +1964,8 @@ function moveFoe(f, dt) {
   }
   // Noticing the hero: crouching helps, and helps more from behind.
   if (!f.alert) {
-    const behind = Math.cos(Math.atan2(s.x - f.x, s.z - f.z) - f.dir) < -0.15, range = spec.sight * (f.busy ? HEED : 1) * (sneaking ? (behind ? 0.2 : 0.45) : behind ? 0.7 : 1);
+    // Whoever beats against a wall has eyes for nothing else.
+    const behind = f.busy || Math.cos(Math.atan2(s.x - f.x, s.z - f.z) - f.dir) < -0.15, range = spec.sight * (f.busy ? HEED : 1) * (sneaking ? (behind ? 0.2 : 0.45) : behind ? 0.7 : 1);
     if (place ? spotted(f, d, range, dt) : d < range && (!world.inHouse(f.x, f.z) || d < 4.6 || world.inHouse(s.x, s.z))) {
       f.alert = true;
       if (!spec.timid) { play(isBoss(f) ? "roar" : spec.animal ? "wolf" : "attack", 1); float(f, "!", "spot"); }
@@ -1977,7 +1977,7 @@ function moveFoe(f, dt) {
     if (f.calm > (spec.timid ? 1.2 : 3)) { f.alert = false; f.home = { x: f.x, z: f.z }; f.calm = 0; }
   }
   if (Math.random() < dt * (place ? 0.03 : 0.07) && !spec.timid) play(spec.animal ? "wolf" : "groan", Math.max(0, 1 - d / 15) * 0.8);
-  let go = null, speed = spec.speed;
+  let go = null, speed = spec.speed * (f.alert ? f.rage || 1 : 1);
   if (f.stun > 0) { f.stun -= dt; f.aim = 0; }
   else if (f.act > 0) {
     f.act += dt * tempo(f);
@@ -1997,6 +1997,7 @@ function moveFoe(f, dt) {
     go = [Math.sin(f.flee), Math.cos(f.flee)];
     if (d > 12) go = null;
   } else if (f.alert) {
+    f.busy = false;
     combat = Math.max(combat, d < 11 ? 1.5 : 0);
     const lead = leadOf(f), near = d < 1.12 * spec.size + 0.2, close = d < 1.12 * spec.size + 0.2 + spec.speed * lead, cut = close && !!world.between(f, prey);
     // The first sign of a blow: it takes aim on its last steps. The heavy ones growl already now.
