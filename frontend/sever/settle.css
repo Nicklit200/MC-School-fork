@@ -24,12 +24,13 @@
 #settle.none .food, #settle.none small, #settle.none .food svg { color: #ff6a52; }
 #settle.none .food { animation: starve 1.2s ease-in-out infinite alternate; }
 @keyframes starve { to { opacity: 0.5; } }
-/* The first time he sees it. */
-#settle.glow { border-radius: calc(var(--k) * 20); }
+/* The first time he sees it: the signs gleam, there is no frame around them. */
+#settle.glow { animation: none; border-radius: 0; box-shadow: none; }
+#settle.glow svg { animation: gleam 1.1s infinite alternate; }
 /* On a low screen the line of an enemy needs the place in the middle, and so does the card of what he has brought. */
 @media (max-height: 520px) { #foe:not([hidden]) ~ #settle { visibility: hidden; } }
 body:has(.brought:not(.gone)) #settle { opacity: 0; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { #settle.none .food { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #settle.none .food, #settle.glow svg { animation: none; } }
 
 /* ---------- the window ---------- */
 .window .folks, .window .larder { flex: 1 1 0; min-width: 0; max-width: calc(var(--u) * 58); }
@@ -63,7 +64,7 @@ body:has(.brought:not(.gone)) #settle { opacity: 0; pointer-events: none; }
 .tiles3 b { display: block; font-size: 1.7em; font-weight: 500; line-height: 1.05; color: var(--ink); }
 .tiles3 .low b { color: #ffb04a; }
 .tiles3 .none b { color: #ff7a62; }
-.window .strip { flex: 0 1 auto; min-height: 46px; max-height: 98px; margin-top: 6px; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; overflow: hidden auto; }
+.window .strip { flex: none; min-height: 46px; max-height: 98px; margin-top: 6px; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; overflow: hidden auto; }
 .strip .cell { aspect-ratio: auto; height: 46px; opacity: 1 !important; }
 .strip .cell .art { width: 34px; height: 34px; }
 .strip .cell b { right: 4px; bottom: 1px; }
@@ -98,7 +99,7 @@ body:has(.brought:not(.gone)) #settle { opacity: 0; pointer-events: none; }
 .dishes small { color: var(--dim); font-size: 0.95em; min-height: 2.45em; }
 .dishes .in { flex: 1; min-height: 44px; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 4px 8px; overflow: hidden; background: #ffffff08; padding: 4px; }
 .dishes .in i { display: grid; justify-items: center; font-style: normal; line-height: 1.1; }
-.dishes .in .art { width: 40px; height: 36px; }
+.dishes .in .art { width: max(calc(var(--u) * 5.6), 40px); height: max(calc(var(--u) * 5), 36px); }
 .dishes .in b { font-weight: 500; }
 .dishes .in p { color: #ff9a80; text-align: center; }
 .dishes .short h3, .dishes .short .gain { opacity: 0.6; }
@@ -121,6 +122,16 @@ body:has(.brought:not(.gone)) #settle { opacity: 0; pointer-events: none; }
   .folks li { min-height: 42px; }
   .folks .pic { width: 40px; }
   .folks .now, .wants span { font-size: 0.88em; }
-  .wants button, .wants div { min-height: 38px; }
+  .wants button, .wants div { min-height: 34px; padding-block: 0.15em; }
   .wants button { min-height: 44px; }
+}
+/* With the bars of the browser every line counts: the three numbers stand in one, everything else moves closer. */
+@media (max-height: 350px) {
+  .tiles3 li { display: flex; align-items: baseline; gap: 0.35em; padding: 0.15em 0.5em; white-space: nowrap; font-size: 0.88em; }
+  .tiles3 b { font-size: 1.45em; }
+  .window .strip { max-height: 92px; margin-top: 4px; }
+  .strip .cell { height: 44px; }
+  .window .larder .tip2 { margin-top: 2px; }
+  .larder h3 { margin: 4px 0 3px; }
+  .wants { gap: 3px; }
 }

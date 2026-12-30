@@ -317,7 +317,7 @@ export function createLife(g) {
       else stay(p, d, dt);
     }
     // Two of them on the same path: each keeps to his right.
-    if (v > 0.3 && !p.out && !p.at?.enter) for (const q of list) if (q !== p && !q.inside && far(q.o, o) < 0.62) shift(o, -Math.cos(p.dir) * dt * 0.9, Math.sin(p.dir) * dt * 0.9);
+    if (v > 0.3 && !p.out && !p.seat && !p.at?.enter) for (const q of list) if (q !== p && !q.inside && far(q.o, o) < 0.62) shift(o, -Math.cos(p.dir) * dt * 0.9, Math.sin(p.dir) * dt * 0.9);
     p.v += (v - p.v) * Math.min(1, dt * 10);
   }
   // To where he was before he made room, and on with what he did.

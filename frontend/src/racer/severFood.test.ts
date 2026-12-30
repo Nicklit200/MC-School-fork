@@ -10,7 +10,7 @@ import { SOURCES, everyOf, income, presents } from '../../sever/income.js'
 // @ts-ignore: plain JS game module
 import { label } from '../../sever/cart.js'
 // @ts-ignore: plain JS game module
-import { BUILDS, FOLK, ITEMS } from '../../sever/data.js'
+import { BUILDS, FOES, FOLK, ITEMS, LOOT } from '../../sever/data.js'
 
 // The food of the settlement: who eats what, how long it lasts, how they feel about it, and what that does. Only the rules.
 const { DAY, MEAL, EATS, TIMES, SPARE, live, status, moodOf, spirit, cook, dine } = village
@@ -100,6 +100,21 @@ describe('Sever settlement: what they eat', () => {
   it('does not count the time while the page is closed: only the clock of the game counts', () => {
     const s = later(yard(['carpenter'], { can: 9 })), again = inv.restore(JSON.stringify(s), null) as any
     expect([again.village, live(again).meals]).toEqual([s.village, 0])
+  })
+})
+
+describe('Sever settlement: the balance', () => {
+  // How much food somebody carries on the average, see lootFor() in world.js.
+  const mean = (table: object) => Object.entries(table).reduce((sum, [k, v]) => { const [a, b, chance] = Array.isArray(v) ? v : [1, 2, v]; return sum + (ITEMS[k].food ? chance * ((a + b) / 2) * village.unitOf(k) : 0) }, 0)
+
+  it('lets one hunting trip feed one person for more than a day and two for about one, and no trip feed anybody for ever', () => {
+    // Four of the five deer in the wood, a wolf, five zombies and three boxes.
+    const trip = 4 * mean(FOES.deer.loot) + mean(FOES.wolf.loot) + 5 * mean(FOES.walker.loot) + 3 * mean(LOOT.crate)
+    expect(trip / EATS).toBeGreaterThan(1.7)
+    expect(trip / EATS / 2).toBeGreaterThan(0.85)
+    expect(trip / EATS).toBeLessThan(4)
+    // A cooked day takes a fifth less, a feast half as much more.
+    expect([village.DISHES.soup.need / EATS, village.DISHES.feast.need / EATS]).toEqual([0.8, 1.5])
   })
 })
 

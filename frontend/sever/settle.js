@@ -60,10 +60,11 @@ export function createSettle(g) {
     const e = village.live(s);
     if (!e) return null;
     fresh -= 2;
-    if (e.first && !s.count["once:eats"]) {
+    // Said once, also in a game that is older than the settlement.
+    if (!s.count["once:eats"]) {
       s.count["once:eats"] = 1;
       fresh = 24;
-      g.tell((k) => village.word("eats", k), 90);
+      g.tell((k) => village.word("eats", k), 600);
     }
     if (e.meals) {
       if (e.fed) g.table(e.hot);
@@ -106,7 +107,7 @@ export function createSettle(g) {
     const made = village.madeOf(s), tile = (n, text, cls = "") => '<li class="' + cls + '"><b>' + n + "</b>" + text + "</li>", food = village.larder(s);
     const cell = ({ k, n, free }) => { const his = village.spared(k); return '<button data-op="town:lock:' + k + '" class="cell' + (free ? "" : his ? " his" : " locked2") + '" aria-label="' + ITEMS[k].name + ", " + n + (his ? ", только для вас" : free ? ", берут" : ", не трогают") + '" aria-pressed="' + !free + '"' + (his ? " disabled" : "") + ">" + art(k) + "<b>" + n + "</b><u>" + (free ? "" : glyph("lock")) + "</u></button>"; };
     const right = '<section class="larder"><header>' + sign("bowl") + '<h2>Еда</h2><span class="' + st.tone + '">' + (st.tone === "none" ? "Есть нечего" : st.days === Infinity ? "Всегда хватит" : st.days < 1 ? "Хватит меньше чем на день" : "Хватит " + village.lasting(st)) + "</span></header>" +
-      '<ul class="tiles3">' + tile(st.food, "на складе", st.tone) + tile(st.day, "едят в день") + tile(st.made, made.length ? made.map((p) => p.name.toLowerCase()).join(", ") + ", в день" : "делают в день") + "</ul>" +
+      '<ul class="tiles3">' + tile(st.food, "на складе", st.tone) + tile(st.day, "едят в день") + tile(st.made, made.length ? made.map((p) => p.name.toLowerCase()).join(", ") : "делают сами") + "</ul>" +
       (food.length ? '<div class="cells strip">' + food.map(cell).join("") + '</div><p class="note tip2">' + glyph("lock") + "Коснитесь еды, чтобы её не брали.</p>" : '<p class="note none">На складе нет никакой еды.</p>') +
       '<h3>Что их порадует</h3><ol class="wants">' + village.advice(s).map(([id, what, how, go]) => "<li>" + (go ? '<button data-op="town:go:' + go + '">' : "<div>") + "<span><b>" + what + "</b>" + how + "</span>" + (go ? glyph("next") + "</button>" : "</div>") + "</li>").join("") + "</ol></section>";
     return left + right;
@@ -119,7 +120,7 @@ export function createSettle(g) {
     const full = !village.roomy(s), what = v.pot.length ? village.DISHES[v.pot[0][0]].name : "", bowls = Array.from({ length: village.HOLDS }, (_, i) => sign("bowl", i < v.pot.length ? "on" : "")).join("");
     const card = ([id, d]) => {
       const { list, lack } = village.recipe(s, id), auto = v.auto === id;
-      return '<article class="' + (lack ? "short" : "") + (auto ? " auto" : "") + '"><h3>' + d.name + "</h3><small>" + d.note + '</small><div class="in">' + (lack ? '<p class="bad">Не хватает ' + lack + "</p>" : list.map(([k, m]) => "<i>" + art(k) + "<b>" + m + "</b></i>").join("")) + '</div><p class="gain">' + face(75).repeat(d.good - 2) + { soup: "Быстро приедается", dinner: "Долго не приедается", feast: "Настоящий праздник" }[id] + "</p><footer>" + btn("town:cook:" + id, "Сварить", "gold wide", !!lack || full || !!s.wave) + "</footer>" + btn("town:auto:" + id, "<u></u>Каждый день", "switch" + (auto ? " on" : "")) + "</article>";
+      return '<article class="' + (lack ? "short" : "") + (auto ? " auto" : "") + '"><h3>' + d.name + "</h3><small>" + d.note + '</small><div class="in">' + (lack ? '<p class="bad">Не хватает ' + lack + "</p>" : list.map(([k, m]) => "<i>" + art(k) + "<b>" + m + "</b></i>").join("")) + '</div><p class="gain">' + face(75).repeat(d.good - 2) + { soup: "Быстро приедается", dinner: "Долго не приедается", feast: "Праздник" }[id] + "</p><footer>" + btn("town:cook:" + id, "Сварить", "gold wide", !!lack || full || !!s.wave) + "</footer>" + btn("town:auto:" + id, "<u></u>Каждый день", "switch" + (auto ? " on" : "")) + "</article>";
     };
     return '<section class="kettle"><header>' + glyph("fire") + '<h2>Общий котёл</h2><span class="fill">' + (v.pot.length ? what + ", ещё на " + v.pot.length + (v.pot.length > 1 && v.pot.length < 5 ? " раза" : " раз") : "В котле пусто") + "</span><i>" + bowls + '</i></header><div class="dishes">' + Object.entries(village.DISHES).map(card).join("") + '</div><p class="note">' + (s.wave ? "Сначала отбейте атаку." : full ? "Котёл полон: этого хватит на два дня." : "Варят на " + heads(n) + " на целый день, продукты берут со склада." + (v.auto ? " Завтра котёл сварит сам." : "")) + "</p></section>";
   }

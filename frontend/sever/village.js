@@ -228,7 +228,8 @@ export function status(s, list = PRODUCE) {
 const num = (n, one, few, many) => n + " " + (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? few : many);
 export const lasting = ({ days, tone }) => (tone === "none" ? "пусто" : days === Infinity ? "всегда хватит" : days < 1 ? "меньше дня" : "на " + num(Math.min(99, Math.floor(days)), "день", "дня", "дней"));
 // For the card that tells what was going on at home meanwhile.
-export const report = (s, out) => (!out?.meals ? null : ["Посёлок", (out.ate ? "съели " + out.ate + " еды" : out.hot ? "ели из котла" : "есть было нечего") + (stock(s) ? ", осталось " + stock(s) : out.ate ? ", и на складе больше ничего нет" : "")]);
+export const TOWN = "Посёлок";
+export const report = (s, out) => (!out?.meals ? null : [TOWN, (out.ate ? "съели " + out.ate + " еды" : out.hot ? "ели из котла" : "есть было нечего") + (stock(s) ? ", осталось " + stock(s) : out.ate ? ", и на складе больше ничего нет" : "")]);
 
 // ---------- in words ----------
 // What each of them likes best. of and it: the food in "he wants" and in "bring", to and whom: his name in "let him" and "for".
@@ -249,7 +250,7 @@ export function wish(s, k) {
   if (!v.pot.length && !v.auto) return built(s, "pot") ? "Хочет горячего" : "Хочет горячего, а котла нет";
   return moodOf(s, k) >= GLAD ? "Всем доволен" : "Хочет чего-нибудь нового";
 }
-const SOURCE = { meat: "Дичь в Сосновом бору", stew: "Погреб на ферме, магазины городка", jam: "Погреба, кухни и магазины", choco: "Магазины и шкафчики в городке" };
+const SOURCE = { meat: "Дичь в Сосновом бору", stew: "Погреб на ферме, магазины", jam: "Погреба, кухни, магазины", choco: "Магазины и шкафчики" };
 // Three things that would make them happier now, the most important one first: [id, what, how, where a tap leads].
 export function advice(s) {
   const st = status(s), v = s.village, list = [], people = souls(s), pot = built(s, "pot"), open = larder(s), free = open.filter((o) => o.free), shut = open.filter((o) => locked(s, o.k) && !spared(o.k)), add = (...a) => list.push(a);
