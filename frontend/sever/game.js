@@ -695,6 +695,8 @@ function moveMate(dt) {
 }
 // They have heard everything. Small packs come for the two of them until they are out. How many are still on their way is
 // remembered in s.follow.left.
+// Past the chapter of the bicycle he is well armed: then more of them come, and big ones among them.
+const WHEELS = STEPS.findIndex((v) => v.tasks[0].key === "build:bike"), seasoned = () => s.step > WHEELS;
 let chaseAt = 3;
 function chase(dt) {
   if (!s.zone || !(s.follow.left > 0) || (chaseAt -= dt) > 0) return;
@@ -702,7 +704,7 @@ function chase(dt) {
   if (foes.filter((f) => f.alert && !f.spec.timid && dist(f, mate) < 14).length > 6) return;
   const n = Math.min(s.follow.left, 3 + Math.floor(Math.random() * 2));
   s.follow.left -= n;
-  ambush(mate, n, s.zone > 1);
+  ambush(mate, n, s.zone > 1 || seasoned());
 }
 // Finds a free spot for a home, the closer to the station he works at the better.
 function settle() {
@@ -802,7 +804,7 @@ function unbar(o, again) {
   const k = o.who, [own] = FOLK[k].own, { chase: many, last } = den.site;
   Object.assign(o, { empty: true, open: true, node: null });
   s.count["out:" + k] = 1;
-  s.follow = { k, hp: 100, left: again ? 5 : many, ...(again ? {} : { own: 1 }) };
+  s.follow = { k, hp: 100, left: again ? 5 : many + (seasoned() ? 6 : 0), ...(again ? {} : { own: 1 }) };
   // Those who come at once have their moment first, then the small packs begin.
   chaseAt = again ? 3 : 8;
   den.open();

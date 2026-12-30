@@ -100,6 +100,8 @@ describe('Sever rescue in the game', () => {
       const m = () => g.mate, start = far(m(), entrance()), here = { x: s.x, z: s.z }
       expect(start, 'deep in the place').toBeGreaterThan(24)
       const waves = s.follow.left
+      // He is far on in the story and well armed: more of them than for a beginner.
+      expect(waves).toBeGreaterThan(16)
       // The hero does not move at all.
       run(5)
       expect([s.x, s.z]).toEqual([here.x, here.z])
