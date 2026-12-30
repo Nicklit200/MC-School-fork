@@ -79,7 +79,7 @@ export function rearm(s, { put, slotCount, points }) {
   }
   if (s.buff && !Object.hasOwn(BUFFS, s.buff.k)) s.buff = null;
   // Said once, see game.js.
-  if (old && (swapped || learnt)) s.news = { guns: swapped, points: learnt ? points(s) : 0 };
+  if (old && (swapped || learnt)) s.news = { ...s.news, guns: swapped, points: learnt ? points(s) : 0 };
   s.arms = 2;
   return s;
 }

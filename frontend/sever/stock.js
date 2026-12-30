@@ -69,15 +69,16 @@ export function pack(s) {
 }
 // Home again: everything he brought goes to the shelves by itself. all: also what he had taken along, but never his
 // weapons and tools. Returns what was moved as [thing, how many] and how many places are missing for the rest.
+// lack: where something had to stay because the shelves are full, "bag" and "trunk".
 export function unload(s, all = false) {
-  const moved = {}, list = s.bag, keep = { ...s.took };
-  let lack = 0, gun = !!s.gear.gun;
+  const moved = {}, list = s.bag, keep = { ...s.took }, lack = new Set();
+  let gun = !!s.gear.gun;
   for (const o of held(s)) keep[o.k] = Math.max(0, (keep[o.k] || 0) - o.n);
   for (const k of WORK) if (s.gear.weapon?.k !== k) keep[k] = Math.max(1, keep[k] || 0);
   const away = (from, i, n) => {
     const o = from[i], rest = stow(s, o.k, n, o.w), gone = n - rest;
     if (gone) moved[o.k] = (moved[o.k] || 0) + gone;
-    if (rest) lack++;
+    if (rest) lack.add(from === list ? "bag" : "trunk");
     if (!(o.n -= gone)) from[i] = null;
   };
   // The better one of two tools stays in his hands.
@@ -98,8 +99,9 @@ export function unload(s, all = false) {
   // The bicycle carries only what he put there on the way.
   for (const b of s.built) if (b.store) b.store.forEach((o, i) => { if (o) away(b.store, i, o.n); });
   if (!all) delete s.took;
-  return { moved: Object.entries(moved), lack };
+  return { moved: Object.entries(moved), lack: [...lack] };
 }
+export const where = (lack) => (lack.length > 1 ? "в рюкзаке и в багажнике" : lack[0] === "trunk" ? "в багажнике велосипеда" : "в рюкзаке");
 
 // ---------- before he leaves ----------
 // The tools for what he is after that lie on the shelves, and he has none of them with him.

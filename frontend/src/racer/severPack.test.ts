@@ -178,7 +178,7 @@ describe('Sever things on both sides', () => {
         s.zone = 0
         const { lack } = stock.unload(s), now = stock.tally([...s.bag, ...Object.values(s.gear)]) as Goods
         // Clothes he changed on the way count as worn before and as taken along afterwards.
-        for (const [k, n] of mine) if (!WEARS.includes(ITEMS[k].slot)) expect(now[k] || 0, k + ' after ' + log.slice(-4)).toBeGreaterThanOrEqual(lack ? 0 : n)
+        for (const [k, n] of mine) if (!WEARS.includes(ITEMS[k].slot)) expect(now[k] || 0, k + ' after ' + log.slice(-4)).toBeGreaterThanOrEqual(lack.length ? 0 : n)
       }
       log.push(act + ' ' + JSON.stringify(got))
       if (JSON.stringify(Object.entries(all(s)).sort()) !== JSON.stringify(Object.entries(sum).sort())) expect({ after: log.slice(-4), have: all(s) }).toEqual({ after: log.slice(-4), have: sum })

@@ -64,7 +64,7 @@ export const ITEMS = {
   kit: { name: "Армейская аптечка", max: 3, note: "Восстанавливает 120 здоровья. Лежит в карантине, сейфах и у солдат.", hp: 120, quick: true, sound: "bandage" },
   kevlar: { name: "Кевларовая ткань", max: 10, keep: true, note: "Для брони, которая держит удары горожан." },
   motor: { name: "Электромотор", max: 5, keep: true, note: "Сердце дисковой пилы." },
-  engine: { name: "Бензомотор", max: 1, keep: true, note: "Из старой пилы Егора. Пила ломается, а он остаётся." },
+  engine: { name: "Бензомотор", max: 1, keep: true, note: "Из старой бензопилы. Пила ломается, а он остаётся." },
   battery: { name: "Аккумулятор", max: 5, keep: true, note: "Без него пила не заведётся." },
   disc: { name: "Отрезной диск", max: 10, keep: true, carry: true, note: "Одного диска хватает на одну решётку." },
   wheel: { name: "Велосипедное колесо", max: 4, keep: true, note: "На велосипед нужно два. Попадаются очень редко." },
@@ -90,9 +90,9 @@ export const ITEMS = {
   titanpick: { name: "Титановая кирка", slot: "weapon", she: true, dmg: 17, rate: 0.7, reach: 1.7, wear: 135, bite: 1.5, note: "Бьёт быстрее обычной и служит втрое дольше." },
   blade: { name: "Титановый клинок", slot: "weapon", dmg: 44, rate: 0.5, reach: 1.9, wear: 240, note: "Лёгкий и острый. Лучшее холодное оружие." },
   // One at a time. It is no weapon: it saves the hero once from a zombie that holds him on the road.
-  knife: { name: "Нож", slot: "knife", max: 1, one: true, note: "Носят на поясе. Спасает один раз, если зомби схватит вас на дороге через туман. После удара ломается, драться им нельзя." },
+  knife: { name: "Нож", slot: "knife", max: 1, one: true, note: "Спасает один раз, если зомби схватит вас в тумане. После удара ломается, драться им нельзя." },
   spear: { name: "Копьё", slot: "weapon", dmg: 24, rate: 0.72, reach: 2.5, wear: 50, note: "Достаёт раньше, чем враг успеет ударить." },
-  machete: { name: "Мачете", slot: "weapon", dmg: 34, rate: 0.52, reach: 1.8, wear: 80, note: "Лучшее оружие ближнего боя в этих краях." },
+  machete: { name: "Мачете", slot: "weapon", dmg: 34, rate: 0.52, reach: 1.8, wear: 80, note: "Надёжный клинок, быстрый и острый." },
   cap: { name: "Шапка", slot: "head", def: 4, note: "Тёплая вязаная шапка." },
   helmet: { name: "Каска", slot: "head", def: 12, note: "Стальная. Горожане бьют по голове." },
   jacket: { name: "Куртка", slot: "body", def: 8, note: "Старая куртка на меху." },
@@ -257,9 +257,9 @@ export const SPOT = {
 // Who can be found. at: the station he makes better. gifts: what he has ready now and then, pause: seconds until the next
 // one, brings: what he has with him. own: what he hands to the hero when he is free, and how much of it is left.
 export const FOLK = {
-  gunsmith: { name: "Семён", job: "оружейник", title: "Оружейник", line: "side", at: "gunbench", home: ["Палатка Семёна", "Дом Семёна"], gifts: [["spring", 1], ["tube", 1], ["receiver", 1]], pause: 1440, own: ["smg", 45] },
-  carpenter: { name: "Егор", job: "плотник", title: "Плотник", line: "wood", at: "saw", home: ["Палатка Егора", "Дом Егора"], gifts: [["birchplank", 2], ["oakplank", 1], ["nails", 4]], pause: 720, brings: [["engine", 1]], own: ["chainsaw", 40] },
-  smelter: { name: "Тимур", job: "плавильщик", title: "Плавильщик", line: "ore", at: "furnace", home: ["Палатка Тимура", "Дом Тимура"], gifts: [["ingot", 1], ["copperbar", 1], ["coal", 2]], pause: 720, own: ["blade", 40] },
+  gunsmith: { name: "Семён", job: "оружейник", title: "Семён", line: "side", at: "gunbench", home: ["Палатка Семёна", "Дом Семёна"], gifts: [["spring", 1], ["tube", 1], ["receiver", 1]], pause: 1440, own: ["smg", 45] },
+  carpenter: { name: "Егор", job: "плотник", title: "Егор", line: "wood", at: "saw", home: ["Палатка Егора", "Дом Егора"], gifts: [["birchplank", 2], ["oakplank", 1], ["nails", 4]], pause: 720, brings: [["engine", 1]], own: ["chainsaw", 40] },
+  smelter: { name: "Тимур", job: "плавильщик", title: "Тимур", line: "ore", at: "furnace", home: ["Палатка Тимура", "Дом Тимура"], gifts: [["ingot", 1], ["copperbar", 1], ["coal", 2]], pause: 720, own: ["blade", 40] },
 };
 export const isTree = (t) => t === "tree" || t === "birch" || t === "oak" || t === "maple";
 // Where a thing is made: by hand, at a station, or with the wall button.
@@ -291,7 +291,7 @@ export const FROM = {
   fiber: "сухая трава", hide: "олени и волки в бору", meat: "олени и волки в бору", nails: "ящики, карманы зомби", tape: "ящики в бору, карьере и депо", bolts: "ящики, громилы", powder: "ящики карьера и депо, громилы", lead: "серые глыбы в карьере, кирка", sulfur: "жёлтые глыбы в карьере, кирка", plastic: "ящики депо и карьера",
   jeans: "шкафы и чемоданы", boots: "шкафы и чемоданы", stew: "магазины, склады и подвалы городка", crackers: "магазины и кухни", choco: "магазины, столы, шкафчики", jam: "погреба и кухни", honey: "ульи на ферме", apple: "яблони на ферме", corn: "поле на ферме", gourd: "огород на ферме", soda: "магазины, холодильники", kit: "карантин больницы, сейфы, солдаты",
   kevlar: "полиция, карантин больницы, полицейские и солдаты", motor: "запчасти автосервиса в городке, сарай на ферме", battery: "багажники, гаражи, автосервис", disc: "гаражи, котельная больницы, печь", wheel: "ящики и старые велосипеды в бору и карьере, очень редко", chain: "ящики и старые велосипеды в бору и карьере, очень редко", helmet: "полиция, солдаты", pads: "шкафы за закрытыми дверями", berets: "полиция, армейские грузовики",
-  titan: "серебристые жилы в карьере, кирка", engine: "из старой пилы Егора",
+  titan: "серебристые жилы в карьере, кирка", engine: "из старой пилы плотника",
   chip: "красные ящики в депо", berry: "ягодные кусты", roast: "сырое мясо жарят на костре у дома", can: "ящики, карманы зомби", water: "ящики и полки, дома пьют прямо из колодца", spring: "изредка ящики депо", receiver: "награда за Орду", zipgun: "ящики в бору", pistol: "полиция, карманы полицейских", shotgun: "ружейный шкаф на ферме", rifle: "оружейные за решётками", smg: "солдаты, сейфы",
 };
 // Walls, embrasures and gates share these grades.
@@ -365,7 +365,7 @@ export const CHAPTERS = [
   ] },
   { title: "Сквозь туман", story: "Сосновый бор за полем. Там дичь, но в тумане ходят заражённые. Со всеми не справиться. Остаётся бежать.", steps: [
     { say: "До бора через поле. Бежать и не останавливаться.", tasks: [t("zone:1", 1, "Пробежать поле до Соснового бора", "zone:1")] },
-    { say: "Добежал. А это что за ящик?", tasks: [t("once:gate", 1, "Осмотреть ящик у тропы", "gift:1")] },
+    { say: "Наконец-то бор. А это что за ящик?", tasks: [t("once:gate", 1, "Осмотреть ящик у тропы", "gift:1")] },
   ] },
   { title: "Тихая охота", story: "Олени пугливы. Подкрадывайтесь пригнувшись. Мясо потом жарят на костре у дома.", steps: [
     { say: "Пригнусь, чтобы не спугнуть.", tasks: [t("kill:deer", 2, "Добыть оленей", "deer")] },

@@ -58,7 +58,7 @@ export function tale(s, art = () => "") {
   const q = s.income.mine, { trip, most } = SOURCES.mine, often = {};
   for (const k of ORES) often[k] = (often[k] || 0) + 1;
   const kinds = Object.keys(often).sort((a, b) => often[b] - often[a]).map(low);
-  const now = !q ? "" : q.wait ? "<b>Склад полон.</b> В вагонетке ждёт: " + q.wait + " из " + most + ". Поставьте ещё полку, и она разгрузится." : rests(s) ? "<b>Вагонетка полная.</b> Её разгрузят, когда вы вернётесь из следующей вылазки." : "<b>Сейчас поднимают:</b> " + low(next(s)) + ", будет через " + sec(s) + ".";
+  const now = !q ? "" : q.wait ? "<b>Склад полон.</b> В вагонетке ждёт: " + q.wait + " из " + most + ". Поставьте ещё полку, и она разгрузится." : rests(s) ? "<b>Вагонетка полная.</b> Её разгрузят, когда вы вернётесь из следующей вылазки." : "<b>На подъёме:</b> " + low(next(s)) + ", будет через " + sec(s) + ".";
   return "Сама поднимает руду и возит её на склад, до " + trip + " кусков между вылазками. Чаще всего " + kinds.slice(0, 2).join(" и ") + ", реже " + kinds.slice(2).join(", ") + "." +
     (q ? '<span class="belt' + (q.wait || rests(s) ? "" : " on") + '">' + nth(q.n, q.wait || FULL).map((k) => art(k)).join("") + "</span>" : "<br>") + now;
 }

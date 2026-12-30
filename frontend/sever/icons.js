@@ -74,3 +74,5 @@ export const MARKS = {
 };
 export const mark = (k) => '<svg viewBox="0 0 24 24" fill-rule="evenodd" style="fill:' + MARKS[k][1] + '"><path d="' + MARKS[k][2] + '"/></svg>';
 export const glyph = (k) => '<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="' + P[k] + '"/></svg>';
+// A sign from either list: the white ones of the buttons first, then the coloured ones of the small map.
+export const sign = (k) => (P[k] ? glyph(k) : mark(k));

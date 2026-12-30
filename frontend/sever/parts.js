@@ -59,8 +59,8 @@ export function createParts(g) {
     },
     // He has searched it. What he takes is gone from it, and without room for it he can come back.
     strip(o) {
-      const k = loot(s, o.fill), n = k === "bolts" ? 2 : 1;
-      if (g.bring(s, k, n) === n) return g.fail("Ваш инвентарь полон");
+      const k = loot(s, o.fill), most = k === "bolts" ? 2 : 1, n = most - g.bring(s, k, most);
+      if (!n) return g.fail("Ваш инвентарь полон");
       o.fill.got = k;
       o.empty = true;
       g.world.restyle(o);

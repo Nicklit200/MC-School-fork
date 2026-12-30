@@ -36,10 +36,13 @@ export function presents(s) {
   const got = [];
   for (const k of Object.keys(s.folk)) if (!guest(s, k)) {
     const { gifts, pause } = FOLK[k], made = s.count["parts:" + k] || 0, [part, n] = gifts[made % gifts.length];
-    if (!knows(s) || s.time - (s.count["part:" + k] ?? -pause) < pause || stow(s, part, n)) continue;
+    if (!knows(s) || s.time - (s.count["part:" + k] ?? -pause) < pause) continue;
+    // As much of it as there is room for on the shelves.
+    const rest = stow(s, part, n);
+    if (rest === n) continue;
     s.count["part:" + k] = s.time;
     s.count["parts:" + k] = made + 1;
-    got.push([k, part, n]);
+    got.push([k, part, n - rest]);
   }
   return got;
 }

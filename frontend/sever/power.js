@@ -142,7 +142,7 @@ export function createPower(g) {
     g.play("stall");
     g.burst(s.x + Math.sin(g.facing) * 0.7, 1, s.z + Math.cos(g.facing) * 0.7, WRECK, 14, 1.1, 0.085);
     if (i >= 0) equip(s, shelf || s.bag, i);
-    g.float(s, (whole ? "Пила кончилась, мотор цел" : broke(k)) + (i >= 0 ? ". В руках " + ITEMS[s.gear.weapon.k].name.toLowerCase() : ""), "warn");
+    g.float(s, (whole ? "Пила сломалась, мотор цел" : broke(k)) + (i >= 0 ? ". В руках " + ITEMS[s.gear.weapon.k].name.toLowerCase() : ""), "warn");
     if (whole) { grant(s, "engine", 1); g.float(s, "+1 " + ITEMS.engine.name, "good"); }
     known = s.gear.weapon;
     g.changed();
@@ -209,7 +209,7 @@ export function createPower(g) {
       if (own !== known) {
         known = own;
         // It comes into his hand: one pull, and it is ready.
-        if (own) { tool = own; m.wake(); if (!s.count["once:" + own.k]) { s.count["once:" + own.k] = 1; g.say("Держите кнопку удара, и пила работает"); } }
+        if (own) { tool = own; m.wake(); if (!s.count["once:" + own.k]) { s.count["once:" + own.k] = 1; g.say("Пила работает, пока держите кнопку удара"); } }
       }
       if (held && own) { press(own); job = null; }
       if (now - jobAt > 0.12) job = null;

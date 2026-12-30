@@ -46,7 +46,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #quest .ok svg { width: 0.95em; height: 0.95em; transform: translateY(0.12em); }
 #quest .hint { color: #aee9a4; }
 /* Under the task there is room for one more line on a low screen, not for two. */
-@media (max-height: 380px) { #quest .tip:has(+ .hint) { display: none; } }
+#quest.brief .tip, #quest.briefer .off { display: none; }
 
 #map { position: absolute; top: calc(var(--top) * 0.8); right: calc(var(--side) + var(--u) * 3.6); border-radius: 50%; }
 #radar { width: calc(var(--u) * 13.2); height: calc(var(--u) * 13.2); }
@@ -267,7 +267,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .folk li > span { flex: 1; display: grid; gap: 0.15em; line-height: 1.25; }
 .folk li b { margin: 0; color: var(--ink); }
 .folk li small { color: var(--dim); }
-.folk li button { flex: none; min-width: 8em; min-height: 44px; font-size: 0.86em; background: #16211eb0; }
+.folk li button { flex: none; min-width: 8em; min-height: 44px; font-size: max(11px, 0.86em); background: #16211eb0; }
 .folk li button.on { color: #ffe2a0; border: 1px solid var(--gold); }
 .atlas { position: relative; flex: 1; border: 1px solid #ffffff22; overflow: hidden; }
 .atlas > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -293,6 +293,13 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .stack { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 0.8); }
 .dialog { text-align: center; }
 .dialog .stack { grid-template-columns: 1fr; width: 70%; align-self: center; }
+/* A long message scrolls, its buttons stay in sight. */
+.dialog > h1, .dialog > .stack { flex: none; }
+.dialog > p, .tell { flex: 0 1 auto; min-height: 0; overflow-y: auto; touch-action: pan-y; }
+.tell { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; text-align: left; line-height: 1.32; }
+.tell li { display: flex; align-items: center; gap: 0.9em; padding: 0.5em 0.9em; background: #0c151380; }
+.tell svg { flex: none; width: 1.5em; height: 1.5em; color: var(--gold); }
+.told.dialog .stack:has(button + button), .dialog .stack:has(button:nth-child(5)) { grid-template-columns: 1fr 1fr; width: 100%; }
 .dialog p svg { display: inline-block; width: 1.7em; height: 1.7em; vertical-align: -0.5em; color: var(--teal); }
 .slide { display: grid; grid-template-columns: 1fr 1.6fr; align-items: center; }
 .slide input { width: 100%; accent-color: var(--teal); height: 30px; touch-action: pan-x; }
@@ -488,7 +495,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .way b { font-size: 1.7em; font-weight: 500; line-height: 1.1; }
 #run .way .line { position: relative; height: 4px; margin-top: 0.35em; background: #14201c80; }
 #run .way .line i { background: var(--gold); transition: none; }
-#run .way small { display: block; margin-top: 0.7em; font-size: 1em; line-height: 1.1; color: #eef2ec; transition: color 0.4s; }
+#run .way small { display: table; margin: 0.6em auto 0; padding: 0.22em 0.7em 0.28em; background: #0a1513a8; font-size: 1em; line-height: 1.1; color: #eef2ec; transition: color 0.4s; }
+#run .way small:empty { display: none; }
 #run .way small.hit { color: #ffc94f; transition: none; }
 #run .way u { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px; background: #e2503c; transform: rotate(45deg); }
 #run .way u.off { background: #dfe6df; opacity: 0.6; }
@@ -534,7 +542,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .fields li { display: grid; justify-items: center; gap: 0.1em; padding: 0.45em 0.2em; background: #ffffff0d; color: var(--dim); font-size: 0.92em; }
 #run .fields.three { grid-template-columns: repeat(3, 1fr); }
 #run .fields.three .far b { color: #e8ece6; }
-#run .fields b small { font-size: 0.62em; color: var(--dim); }
+#run .fields b small { font-size: max(11px, 0.62em); color: var(--dim); }
 #run .fields b { font-size: 1.35em; font-weight: 500; color: #ff8a6a; }
 #run .fields .ok b { color: #62d86c; }
 #run .fields svg { width: 1em; height: 1em; }

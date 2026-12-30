@@ -182,7 +182,7 @@ describe('Sever strong house in the game', () => {
     s.follow = { k: WHO, hp: 100 }
     open('board')
     expect([op('strengthen').disabled, $('[data-op^="seek:"]')]).toEqual([true, null])
-    expect(text('.who p')).toMatch(/ведёте/)
+    expect(text('.who p')).toMatch(/С вами идёт/)
     // At home, but he has not told yet who he is.
     Object.assign(s, { follow: null, folk: { [WHO]: { x: -8, z: 8, rot: 0, t: 0, raw: 1 } } })
     g.panel.refresh()

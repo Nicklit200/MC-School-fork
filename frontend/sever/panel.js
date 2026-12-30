@@ -1,14 +1,14 @@
 // Full screen windows: inventory, storehouse, stations, journal, map, settings.
 import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, SKILLS, RANKS, TOP, FIXES, FOLK, SPOT, WEARS, LEVELS } from "./data.js";
 import { POCKETS, hasOne, slotCount, shift, split, tidy, pour, equip, unequip, dress, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, note, sumOf, built, fortHp, upgrade, repair, isFort, packSize, rank, bonus, price, points, canLearn, learn, canMend, mend, staffed, levelOf, nextLevel, canRaise, raise, rollCost } from "./inventory.js";
-import { glyph, mark, MARKS } from "./icons.js";
+import { glyph, mark, MARKS, sign } from "./icons.js";
 import { play, setVolume } from "./sound.js";
 import { isGun, low, num, shots, shotsOf, sureOf } from "./guns.js";
 import { cuts, might, powered } from "./power.js";
 import { ROADS, feelOf, isClear, left, lockOf, opensWith, progressOf, total } from "./roads.js";
 import * as pit from "./campfire.js";
 import { plume } from "./smoke.js";
-import { arrange, many, most, room, stow, unload, used } from "./stock.js";
+import { arrange, many, most, room, stow, unload, used, where } from "./stock.js";
 import { WORDS, caller, guest, heard, lines } from "./people.js";
 import { plans } from "./plans.js";
 import { createPack, route } from "./pack.js";
@@ -114,7 +114,7 @@ export function createPanel(g) {
       '<ul class="worth"><li>' + art("roast") + "<span>Жареное мясо: <b>+" + roast.food + " еды, +" + roast.hp + " здоровья</b></span></li><li>" + art("meat") + "<span>От сырого плохо: <b>−" + -meat.hp + " здоровья</b></span></li></ul></section>" +
       '<section class="plan hearth"><h1>Жареное мясо</h1>' + (answer("roast") || have("roast") ? '<div class="got">' + answer("roast") + have("roast") + "</div>" : "") +
       '<div class="mats"><div class="head"><span>Со склада и из рюкзака</span><b>есть / нужно</b></div>' + line("meat", "Сырое мясо", count(s, "meat"), n) + line("log", logs ? "Любое бревно" : "Бревно ещё горит", pit.fuel(s), logs) + "</div>" + '<p class="note">' + pit.advice(s) + "</p>" + dial(top) +
-      "<footer>" + (count(s, "roast") ? btn("eat:roast", "Съесть", "teal") : "") + btn("roast", "Пожарить" + (n > 1 ? ", " + n : ""), "gold wide", !top) + "</footer></section>";
+      "<footer>" + (sumOf(s.bag, "roast") + (s.zone ? 0 : sumOf(s.chest, "roast")) ? btn("eat:roast", "Съесть", "teal") : "") + btn("roast", "Пожарить" + (n > 1 ? ", " + n : ""), "gold wide", !top) + "</footer></section>";
   }
   // How many at once. A finger that stays on minus or plus counts on, see below.
   function dial(top) {
@@ -142,7 +142,7 @@ export function createPanel(g) {
     const cards = (tab === "build" && nextLevel(s.home) ? '<button data-op="house" class="card up' + (canRaise(s, s.home) ? " ready" : "") + '">' + art("manor") + "<span>Крепкий дом</span></button>" : "") + (next ? '<button data-op="recipe:up" class="card up' + (recipe === "up" ? " on" : "") + (canRaise(s, bench) ? " ready" : "") + '">' + art(tab) + "<span>Улучшить до " + (levelOf(s, tab) + 1) + " уровня</span></button>" : "") +
       Object.entries(all).map(([k, v]) => { const n = able(k, v); return '<button data-op="recipe:' + k + '" class="card' + (k === recipe ? " on" : "") + (n ? " ready" : "") + '">' + art(k) + "<span>" + (BUILDS[k] || ITEMS[k]).name + "</span>" + (n ? "<em>" + (RECIPES[k] && many(k) ? n : glyph("check")) + "</em>" : "") + (!staffed(s, v) ? "<u>" + glyph("lock") + (v.lvl > 1 ? "<b>" + v.lvl + "</b>" : "") + "</u>" : "") + "</button>"; }).join("");
     const can = Object.entries(all).filter(([k, v]) => able(k, v)).length;
-    const shelf = '<section class="recipes"><header>' + glyph(STATION[tab][0]) + "<h2>" + STATION[tab][1] + "</h2><span>" + [bench && (next || bench.grade) && "Уровень " + levelOf(s, tab), can && "Можно сделать: " + can].filter(Boolean).join(". ") + '</span></header><div class="list">' + cards + "</div>" + (tab === "build" ? "<footer>" + btn("arrange", glyph("move") + "Переставить вещи", "teal wide", !!(s.zone || s.wave)) + "</footer>" : "") + "</section>";
+    const shelf = '<section class="recipes"><header>' + glyph(STATION[tab][0]) + "<h2>" + STATION[tab][1] + "</h2><span>" + [bench && (next || bench.grade) && "Ур. " + levelOf(s, tab), can && (bench && (next || bench.grade) ? "можно: " : "Можно сделать: ") + can].filter(Boolean).join(", ") + '</span></header><div class="list">' + cards + "</div>" + (tab === "build" ? "<footer>" + btn("arrange", glyph("move") + "Переставить вещи", "teal wide", !!(s.zone || s.wave)) + "</footer>" : "") + "</section>";
     if (recipe === "up") {
       return shelf + '<section class="plan"><h1>Уровень ' + (levelOf(s, tab) + 1) + "</h1><p>Откроется: " + next.gives.map((k) => ITEMS[k].name.toLowerCase()).join(", ") + ".</p>" + takes(next, bench) + "</section>";
     }
@@ -185,7 +185,7 @@ export function createPanel(g) {
     const all = lines(s), mark = (e) => (e ? btn("trace:" + e.line, s.track === e.line ? "Метка здесь" : "Метку сюда", s.track === e.line ? "on" : "") : ""), row = (cls, pic, name, text, more, e) => '<li class="' + cls + '">' + glyph(pic) + "<span><b>" + name + "</b>" + text + (more ? "<small>" + more + "</small>" : "") + "</span>" + mark(e) + "</li>";
     const home = Object.keys(s.folk).filter((k) => FOLK[k]).map((k) => {
       const p = FOLK[k], e = all.find((v) => v.who === k), good = LEVELS[p.at].flatMap((v) => v.gives).map((v) => ITEMS[v].name.toLowerCase());
-      return guest(s, k) ? row("ok", "check", "Незнакомец", "Ждёт, где ему поставить палатку") : row("ok", "check", p.name + ", " + p.job, e ? e.text : "Живёт у вас, все его дела сделаны", "Открывает: " + [...good, ...(p.at === "saw" ? ["крепкий дом"] : p.at === "furnace" ? ["шахта"] : [])].join(", "), e);
+      return guest(s, k) ? row("", "next", "Незнакомец", "Спрашивает, где ему поставить палатку") : row(e ? "" : "ok", e ? "next" : "check", p.name + ", " + p.job, e ? e.text : "Живёт у вас, все его дела сделаны", "С ним у вас будут: " + [...good, ...(p.at === "saw" ? ["крепкий дом"] : p.at === "furnace" ? ["шахта"] : [])].join(", "), e);
     });
     const out = Object.keys(SPOT).filter((v) => s.cast[v] && !s.folk[s.cast[v]]).map((v) => {
       const e = all.find((q) => q.spot === v);
@@ -220,7 +220,7 @@ export function createPanel(g) {
   }
   // What waits on the way and what the hero has with him.
   function way({ road, stop, free, guide, wait }) {
-    if (wait) return '<p class="trail">' + glyph("lock") + "Сначала отведите домой: " + wait + "</p>";
+    if (wait) return '<p class="trail">' + glyph("lock") + "Сначала проводите незнакомца домой</p>";
     if (guide && place !== s.zone) return '<p class="trail free">' + glyph("check") + guide + " знает тропу в обход тумана</p>";
     if (!road) return free ? '<p class="trail free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>" : "";
     const rest = left(s, road), n = rest.reduce((a, b) => a + b, 0), been = progressOf(s, road).been;
@@ -286,7 +286,9 @@ export function createPanel(g) {
   HELP.unshift(["Кувырок", "Быстро нажмите «Пригнуться» два раза (X или Ctrl): герой катится туда, куда тянет джойстик, и удар проходит мимо. Когда враг замахивается, вокруг него растёт красный круг. Успейте, пока он не заполнился. Кувырок стоит немного воды и еды: сейчас %WATER и %FOOD. Без сил не получится, поэтому ешьте и пейте"], ["Склад", "Всё, что вы приносите домой, само ложится на полки. То, что вы взяли с собой из дома, остаётся в рюкзаке. По полкам видно, сколько занято. Подойдите к любой: круглые кнопки покажут только материалы, оружие, еду или одежду. Чтобы взять вещь, коснитесь её дважды или перетащите. Нет места: поставьте ещё полку"], ["Костёр", "Подойдите и нажмите кнопку с огнём. Нужно сырое мясо и любое бревно, одного хватает на три куска. Мясо готово сразу. Жареное сытно и лечит, от сырого плохо"]);
   function dialog() {
     const d = store;
-    return '<section class="plan narrow dialog"><h1>' + d.title + "</h1><p>" + d.text + '</p><div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";
+    // list: several short pieces of news, each with its sign.
+    const told = d.list ? '<ul class="tell">' + d.list.map(([k, t]) => "<li>" + sign(k) + "<span>" + t + "</span></li>").join("") + "</ul>" : "<p>" + d.text + "</p>";
+    return '<section class="plan narrow dialog' + (d.list ? " told" : "") + '"><h1>' + d.title + "</h1>" + told + '<div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";
   }
   const VIEWS = { home: homely, packing: () => kit.view(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, stock: () => inventory() + stock(), fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", rollCost(s).water).replace("%FOOD", rollCost(s).food) + "</dd>").join("") + "</dl></section>" };
   // Makes what the gold button says. Two quick taps are one.
@@ -489,7 +491,7 @@ export function createPanel(g) {
     // Only the plan changes, the list stays where it is.
     else if (cmd === "times") { times = Math.max(1, +a); play("click"); return redraw(); }
     else if (cmd === "roast") { const was = spots("roast"), n = g.roast(Math.min(times, pit.most(s))); times = 1; if (n) finished("roast", n, was); }
-    else if (cmd === "unload") { const { lack } = tracked(() => unload(s, true)); play(lack ? "full" : "drop"); word = lack ? "<b>Склад полон.</b> Часть вещей осталась в рюкзаке. Поставьте ещё полку." : "<b>Всё на складе.</b> Оружие и инструменты остались при вас."; sel = null; }
+    else if (cmd === "unload") { const { lack } = tracked(() => unload(s, true)); play(lack.length ? "full" : "drop"); word = lack.length ? "<b>Склад полон.</b> Часть вещей осталась " + where(lack) + ". Поставьте ещё полку." : "<b>Всё на складе.</b> Оружие и инструменты остались при вас."; sel = null; }
     else if (cmd === "sift") { sift = a; if (sel && sel[0] !== "bag") sel = null; }
     else if (cmd === "fetch") { quick(sel); sel = null; }
     else if (cmd === "more") { const k = nextShelf(); play("click"); return open("craft", { tab: madeAt(k), recipe: k }); }
@@ -626,16 +628,16 @@ export function createPanel(g) {
   // The rare things come first, what finds no room on it is only counted. lack: something had to stay in the backpack.
   let card = null;
   // extra: what was made at home meanwhile, and by whom.
-  function brought(moved, first, lack, extra = []) {
+  function brought(moved, first, lack = [], extra = []) {
     card?.remove();
     const mine = (card = document.createElement("div")), side = (id, k) => document.getElementById(id)?.getBoundingClientRect()[k] || 0, em = parseFloat(getComputedStyle(document.body).fontSize) || 14;
-    const from = Math.max(side("quest", "right"), side("me", "right")) + 8, room = side("map", "left") - 8 - from, row = Math.max(5, Math.min(8, Math.floor((room - 2 * em) / (3.7 * em)))), fits = row * (first || lack || extra.length ? 1 : 2);
+    const from = Math.max(side("quest", "right"), side("me", "right")) + 8, room = side("map", "left") - 8 - from, row = Math.max(5, Math.min(8, Math.floor((room - 2 * em) / (3.7 * em)))), fits = row * (first || lack.length || extra.length ? 1 : 2);
     const list = [...moved].sort(([a], [b]) => (ITEMS[a].max || 1) - (ITEMS[b].max || 1)), shown = list.length > fits ? list.slice(0, fits - 1) : list;
     mine.className = "brought";
     if (room > 0) Object.assign(mine.style, { left: from + room / 2 + "px", maxWidth: room + "px" });
-    mine.innerHTML = "<h3>" + (first ? "Теперь это ваш склад" : moved.length ? "Принесли на склад" : lack ? "Склад полон" : "На складе прибавилось") + '</h3><div style="--row:' + Math.min(row, list.length) + '">' + shown.map(([k, n], i) => '<i style="--i:' + i + '">' + art(k) + "<b>+" + n + "</b></i>").join("") + (shown.length < list.length ? '<i class="rest" style="--i:' + shown.length + '">ещё<b>' + (list.length - shown.length) + "</b></i>" : "") + "</div>" +
-      (lack ? "<p>" + (moved.length ? "Склад полон, часть вещей осталась" : "Всё осталось") + " в рюкзаке. Поставьте ещё полку.</p>" : first ? "<p>Всё, что вы приносите домой, само ложится на полки.</p>" : "");
-    if (extra.length) mine.innerHTML += "<ul>" + extra.map(([who, what]) => "<li><b>" + who + "</b>" + what + "</li>").join("") + "</ul>";
+    mine.innerHTML = "<h3>" + (first ? "Теперь это ваш склад" : moved.length ? "Принесли на склад" : lack.length ? "Склад полон" : "На складе прибавилось") + '</h3><div style="--row:' + Math.min(row, list.length) + '">' + shown.map(([k, n], i) => '<i style="--i:' + i + '">' + art(k) + "<b>+" + n + "</b></i>").join("") + (shown.length < list.length ? '<i class="rest" style="--i:' + shown.length + '">ещё<b>' + (list.length - shown.length) + "</b></i>" : "") + "</div>" +
+      (lack.length ? "<p>" + (moved.length ? "Склад полон, часть вещей осталась " : "Всё осталось ") + where(lack) + ". Поставьте ещё полку.</p>" : first ? "<p>Всё, что вы приносите домой, само ложится на полки.</p>" : "");
+    if (extra.length) mine.innerHTML += "<ul>" + extra.map(([who, what]) => "<li><b>" + who + ":</b> " + what + "</li>").join("") + "</ul>";
     document.body.append(mine);
     const long = first || lack || extra.length ? 6500 : 3800 + 130 * shown.length;
     setTimeout(() => mine.classList.add("gone"), long);

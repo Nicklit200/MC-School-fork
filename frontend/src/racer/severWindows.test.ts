@@ -258,7 +258,7 @@ describe('Sever station windows', () => {
     g.panel.open('craft', { tab: 'furnace', recipe: 'ingot' })
     expect(['ingot', 'copperbar', 'steel', 'spring', 'plate', 'disc'].map(number)).toEqual(['3', null, null, '1', '2', '2'])
     for (const k of Object.keys(RECIPES).filter((v) => RECIPES[v].at === 'furnace')) expect(card(k).classList.contains('ready'), k).toBe(stock.most(s, k) > 0)
-    expect(text('.recipes header span')).toBe('Уровень 1. Можно сделать: 4')
+    expect(text('.recipes header span')).toBe('Ур. 1, можно: 4')
     expect(g.panel.station('furnace')).toBe('Плавильная печь: можно сделать 4 вещи')
     expect([g.panel.station('saw'), g.panel.station('well')]).toEqual(['Столярный стол: можно сделать 1 вещь', ''])
     // Things he needs only one of carry a tick.
@@ -391,7 +391,7 @@ describe('Sever packing before an outing', () => {
     expect(tiles()).toEqual(['Сосновое бревно|12'])
     // On the right the four big places, the knife first, then clothes and the backpack with its free cells.
     expect($$('.self [data-slot]').slice(0, 9).map((e) => e.dataset.slot)).toEqual(['gear:knife', 'gear:gun', 'gear:quick', 'gear:weapon', 'gear:head', 'gear:body', 'gear:legs', 'gear:feet', 'gear:back'])
-    expect([text('.load .sum'), $$('.load .cell').length]).toEqual(['25свободно', 25])
+    expect([text('.load .sum'), $$('.load .cell').length]).toEqual(['25место', 25])
   })
 
   it('takes a thing with one tap, more of a pile with the next one, and puts it back with a tap on the right', () => {
@@ -636,10 +636,10 @@ describe('Sever words about the storehouse', () => {
     expect([$$('.brought').length, card().length, text('.brought .rest')]).toEqual([1, 10, 'ещё21'])
     vi.advanceTimersByTime(8000)
     expect($('.brought')).toBeNull()
-    g.panel.brought([['log', 1]], false, 2)
+    g.panel.brought([['log', 1]], false, ['bag'])
     expect(text('.brought p')).toBe('Склад полон, часть вещей осталась в рюкзаке. Поставьте ещё полку.')
-    g.panel.brought([], false, 2)
-    expect([text('.brought h3'), text('.brought p')]).toEqual(['Склад полон', 'Всё осталось в рюкзаке. Поставьте ещё полку.'])
+    g.panel.brought([], false, ['trunk'])
+    expect([text('.brought h3'), text('.brought p')]).toEqual(['Склад полон', 'Всё осталось в багажнике велосипеда. Поставьте ещё полку.'])
   })
 
   it('has a label at the shelves that says how full they are', () => {

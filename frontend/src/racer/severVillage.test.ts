@@ -29,7 +29,9 @@ describe('Sever people', () => {
       const t = people.TALK[k]
       expect([p.name, p.job, p.title, p.line, p.home.length].every(Boolean), k).toBe(true)
       expect(BUILDS[p.at] && LEVELS[p.at][0].who, k).toBe(k)
-      expect([t.gives, t.who, t.opens, t.last, t.horde, t.ask, t.gift, t.bench].every((v) => typeof v === 'string' && v.length > 3), k).toBe(true)
+      expect([t.gives, t.who, t.opens, t.bare, t.last, t.horde, t.ask, t.gifts[''], t.bench].every((v) => typeof v === 'string' && v.length > 3), k).toBe(true)
+      // Whoever has no station yet is not told that it can be made better now.
+      expect(t.bare, k).not.toMatch(/Теперь|переделаем|переложу/)
       for (const [i, n] of [...p.gifts, ...(p.brings || [])]) expect([!!ITEMS[i], n > 0], k + i).toEqual([true, true])
       // What he gives away is a used one of what he can make later.
       expect([ITEMS[p.own[0]].wear > p.own[1], ['weapon', 'gun'].includes(ITEMS[p.own[0]].slot)], k).toEqual([true, true])
@@ -115,7 +117,7 @@ describe('Sever people', () => {
 
   it('each have a way of their own, wherever they come from', () => {
     const s = game({ cast: FIRST, folk: home('carpenter') }), id = (k: string) => people.line(s, k)?.id
-    expect(people.line(s, 'carpenter')).toMatchObject({ id: 'bench', goal: 'build:saw', line: 'wood', title: 'Плотник', who: 'carpenter' })
+    expect(people.line(s, 'carpenter')).toMatchObject({ id: 'bench', goal: 'build:saw', line: 'wood', title: 'Егор', who: 'carpenter' })
     s.built.push({ t: 'saw' })
     expect(id('carpenter')).toBe('up2')
     s.built[0].grade = 1

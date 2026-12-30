@@ -1,6 +1,6 @@
 // Everything that stands at home: where a thing fits, how it is built, moved, turned, taken away and put together again.
 // Rules without a screen, so that tests can cover them.
-import { BUILDS, FOLK, FORT, GRADES, LEVELS, LOOSE, MEND, NODES } from "./data.js";
+import { BUILDS, FOLK, FORT, GRADES, LEVELS, LOOSE, MEND, NODES, ORES } from "./data.js";
 import { built, fortHp, isFort, missing, note, staffed } from "./inventory.js";
 import { arrange, attempt, bring, cellsOf, isShelf, pay, room as places, used } from "./stock.js";
 import { dispose } from "./models.js";
@@ -160,9 +160,12 @@ export function scrap(world, s, o) {
   const b = o.built, much = over(s, b);
   if (holds(b)) return "Сначала заберите вещи";
   if (much) return "На складе слишком много вещей: освободите мест " + much;
-  const i = s.built.indexOf(b);
+  const i = s.built.indexOf(b), back = refund(b), q = b.t === "mine" && s.income.mine;
+  // What still waits in the cart is his.
+  for (let j = 0; j < (q ? q.wait : 0); j++) { const k = ORES[(q.n + j) % ORES.length]; back[k] = (back[k] || 0) + 1; }
   s.built.splice(i, 1);
-  if (!attempt(s, () => Object.entries(refund(b)).every(([k, n]) => !bring(s, k, n)))) { s.built.splice(i, 0, b); return "Некуда сложить материалы"; }
+  if (!attempt(s, () => Object.entries(back).every(([k, n]) => !bring(s, k, n)))) { s.built.splice(i, 0, b); return "Некуда сложить материалы"; }
+  if (q) delete s.income.mine;
   arrange(s);
   note(s, "scrap:" + b.t);
   drop(world, o);

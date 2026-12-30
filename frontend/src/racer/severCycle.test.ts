@@ -66,7 +66,8 @@ describe('Sever far places', () => {
   })
 
   it('wait for him to fetch it when he went out on foot, but he may take it from one far place to the next', () => {
-    const s = game({ built: [bike()] }), go = (i: number) => { cycle.depart(s, i); s.zone = i }
+    // goal: where he is heading from home, if the road there leads over another place.
+    const s = game({ built: [bike()] }), go = (i: number, goal = i) => { if (!s.zone && i) cycle.mount(s, goal); cycle.depart(s, i); s.zone = i }
     go(1)
     expect([s.cycle.out, cycle.grounded(s, 3), cycle.grounded(s, 2), cycle.grounded(s, 0)]).toEqual([false, 'home', '', ''])
     go(0)
@@ -78,6 +79,10 @@ describe('Sever far places', () => {
     go(0)
     go(2)
     expect([s.cycle.out, cycle.grounded(s, 4)]).toEqual([false, 'home'])
+    // The first road to the depot is full of them again: he runs it on foot, but the bicycle is with him in the wood.
+    go(0)
+    go(1, 3)
+    expect([s.cycle.out, cycle.grounded(s, 3)]).toEqual([true, ''])
     // Whoever is carried home from out there starts on foot again.
     Object.assign(s, { zone: 0 })
     s.cycle.out = true

@@ -8,7 +8,7 @@ import { createBuilder } from "./builder.js";
 import { aside, barred, crumble, hindrance, novel, repairs, scrap, titleOf } from "./yard.js";
 import { glyph, MARKS } from "./icons.js";
 import { ROADS, RUN, firstLock, isRun, left, lockOf, opensWith, trip } from "./roads.js";
-import { BACK, NEWS, WHY, depart, grounded, lack } from "./cycle.js";
+import { BACK, NEWS, TIGHT, WHY, depart, grounded, lack, mount } from "./cycle.js";
 import { createParts } from "./parts.js";
 import { PAUSE, bestGun, broke, calm, isGun, low, num, rateOf, salvage, shots, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
 import { createRunner } from "./runner.js";
@@ -20,7 +20,7 @@ import { income, presents } from "./income.js";
 import { boxAt, haul } from "./mine.js";
 import { label as mineLine, tale, until } from "./cart.js";
 import { blow, createGlints, lie } from "./titan.js";
-import { arrange, bring, fillOf, grant, isLoot, knows, lacking, pack, produce, room, stow, tally, taught, times as fold, unload, used as taken } from "./stock.js";
+import { arrange, bring, fillOf, grant, isLoot, knows, lacking, pack, produce, room, stow, tally, taught, times as fold, unload, used as taken, where as stayed } from "./stock.js";
 import { createSpit } from "./flames.js";
 import { createLife } from "./life.js";
 import { touched } from "./finger.js";
@@ -320,7 +320,7 @@ function quests() {
   if (!step) return;
   for (const task of step.tasks) {
     const p = progress(s, task), id = s.step + task.key;
-    if (p >= task.n && lastProgress[id] !== undefined && lastProgress[id] < task.n) { doneAt = clock; doneCount++; play("task"); gainXp(10); }
+    if (p >= task.n && lastProgress[id] !== undefined && lastProgress[id] < task.n && !s.count["done:" + id]) { s.count["done:" + id] = 1; doneAt = clock; doneCount++; play("task"); gainXp(10); }
     lastProgress[id] = p;
   }
   const chapter = step.chapter;
@@ -471,12 +471,13 @@ function travel(i) {
   if (s.wave) return say("Сначала отбейте атаку");
   if (away) return;
   const { road, back, stop, wait } = journey(i);
-  if (wait) return say("Сначала отведите домой: " + wait);
+  if (wait) return say("Сначала проводите незнакомца домой");
   if (i !== s.zone && grounded(s, i)) return say(WHY[grounded(s, i)]);
   if (i && i !== s.zone && lockOf(s, i)) return say("Сначала очистите дорогу " + ZONES[lockOf(s, i).to].to.toLowerCase());
   if (!s.zone && i) {
     // A new outing begins at his own door, also after a run that went wrong.
     s.risen = false;
+    mount(s, i);
     // In a strong house there is always water at hand.
     if (s.home.grade) s.water = 100;
     pack(s);
@@ -514,6 +515,7 @@ function arrive(i) {
   // Back home the outing is over, and what he brought lies on the shelves.
   if (!i) s.risen = false;
   const got = i || !s.count["open:chest"] ? null : { ...unload(s), from: homeMade() };
+  if (got?.lack.length && s.news) s.news.full = true;
   regrow(s, i);
   load(true);
   survey();
@@ -527,7 +529,7 @@ function arrive(i) {
   $("fade").className = "";
   paused = false;
   // The card of what he brought says that he is home.
-  if (got?.moved.length || got?.lack || got?.from.length) $("banner").className = "";
+  if (got?.moved.length || got?.lack.length || got?.from.length) $("banner").className = "";
   else banner(ZONES[i].risk, ZONES[i].name);
   event("zone:" + i);
   // The pistol broke in the fog.
@@ -550,7 +552,7 @@ function homeMade() {
 }
 // What came home with him, on a card that goes away by itself. first: the shelves are new to him.
 function brought({ moved, lack, from = [] }, first) {
-  if (moved.length || first || lack || from.length) panel.brought(moved, first, lack, from);
+  if (moved.length || first || lack.length || from.length) panel.brought(moved, first, lack, from);
 }
 function spawn(kind, x, z, o = {}) {
   const spec = FOES[kind], r = spec.animal ? beast(kind) : infected(kind), at = { x, z, l: o.l || 0 };
@@ -738,10 +740,10 @@ function housed(k) {
   play("chapter");
   bringOwn(k);
   changed(true);
-  panel.open("dialog", { title: FOLK[k].name + ", " + FOLK[k].job, text: t.who + " " + t.opens, actions: [["Договорились", null]] });
+  panel.open("dialog", { title: FOLK[k].name + ", " + FOLK[k].job, text: built(s, FOLK[k].at) ? t.who + " " + t.opens : t.bare, actions: [["Договорились", null]] });
 }
 // What only he has: without it his masterpiece could never be made again.
-const owns = (k) => count({ ...s, zone: 0 }, k) > 0 || Object.values(s.gear).some((o) => o?.k === k);
+const owns = (k) => count({ ...s, zone: 0 }, k) > 0 || [...Object.values(s.gear), ...s.truck, ...s.gift, ...Object.values(s.rests).flat()].some((o) => o?.k === k);
 function bringOwn(k) {
   for (const [t, n] of FOLK[k].brings || []) if (!owns(t) && !Object.keys(RECIPES).some((r) => RECIPES[r].cost[t] && owns(r))) { grant(s, t, n); return true; }
   return false;
@@ -756,12 +758,12 @@ function call(p) {
 }
 function chat(k) {
   if (guest(s, k)) return meet(k);
-  const p = FOLK[k], t = TALK[k], e = line(s, k), fresh1 = s.count["part:" + k] !== undefined && s.time - s.count["part:" + k] < 60;
+  const p = FOLK[k], t = TALK[k], e = line(s, k), fresh1 = s.count["part:" + k] !== undefined && s.time - s.count["part:" + k] < 60, [given] = p.gifts[((s.count["parts:" + k] || 1) - 1) % p.gifts.length];
   const actions = [["Понятно", null]];
   if (/^up/.test(e?.id)) actions.unshift([t.ask, () => panel.open("craft", { tab: p.at, recipe: "up" })]);
   if (e?.goal === "up:house") actions.unshift(["Что нужно для дома", () => panel.open("home")]);
   if (bringOwn(k)) changed();
-  panel.open("dialog", { title: p.name + ", " + p.job, text: "«" + (fresh1 ? t.gift + " " : "") + (t[e?.id] || t.last) + "»", actions });
+  panel.open("dialog", { title: p.name + ", " + p.job, text: "«" + ((fresh1 ? (t.gifts[given] || t.gifts[""]) + " " : "") + (t[e?.id] || t.last)).replace(/\.$/, "") + "».", actions });
 }
 // ---------- getting somebody out ----------
 // What the places look like, how many blows they take and who comes when it gets loud: den.js and the pictures it names.
@@ -1114,6 +1116,8 @@ function die(from) {
   play("death");
   const left = mate?.name, lost = s.wave, horde = s.raid === "horde";
   reserve = [];
+  // What the freed one was about to give him is not lost.
+  pass();
   afterDeath(s);
   s.zone = 0;
   s.risen = false;
@@ -1122,7 +1126,7 @@ function die(from) {
   // What is left of the loot lies on the shelves as well.
   const home = s.count["open:chest"] ? unload(s) : null;
   save();
-  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (!home ? "" : home.lack ? " Склад полон, остальное осталось в рюкзаке. Поставьте ещё полку." : " Что уцелело, уже на складе.") + (horde ? " Орда ушла, но стены остались побитыми." : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left ? " " + left + " успел спрятаться там, где вы его нашли, и ждёт вас." : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = [6, -7]; unstick(s); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
+  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (!home ? "" : home.lack.length ? " Склад полон, остальное осталось " + stayed(home.lack) + ". Поставьте ещё полку." : " Что уцелело, уже на складе.") + (horde ? " Орда ушла, но стены остались побитыми." : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left ? " " + left + " успел спрятаться там, где вы его нашли, и ждёт вас." : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = [6, -7]; unstick(s); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
 }
 function victory() {
   if (current(s)) quests();
@@ -1216,9 +1220,9 @@ function use(o = nearest()) {
   }
   else if (o.t === "radio") signal();
   else if (o.t === "siren") siren();
-  else if (o.t === "gunbench") panel.open("craft", { tab: "gunbench", recipe: raises(o.t) ? "up" : RECIPES[aim.k]?.at === "gunbench" ? aim.k : "pistol" });
+  else if (o.t === "gunbench") panel.open("craft", { tab: "gunbench", recipe: RECIPES[aim.k]?.at === "gunbench" ? aim.k : raises(o.t) ? "up" : "pistol" });
   // The furnace and the saw. What the story asks for is chosen already, and as much of it.
-  else if (o.t === "furnace" || o.t === "saw") panel.open("craft", { tab: o.t, ...(raises(o.t) ? { recipe: "up" } : RECIPES[aim.k]?.at === o.t ? { recipe: aim.k, times: aim.n } : { recipe: o.t === "saw" ? "plank" : "ingot" }) });
+  else if (o.t === "furnace" || o.t === "saw") panel.open("craft", { tab: o.t, ...(RECIPES[aim.k]?.at === o.t ? { recipe: aim.k, times: aim.n } : raises(o.t) ? { recipe: "up" } : { recipe: o.t === "saw" ? "plank" : "ingot" }) });
 }
 // The next thing to do at this station is to make it better.
 const raises = (t) => !!nextLevel(built(s, t)) && ((sideways() && errand(s).goal === "up:" + t) || (aim.k === "up" && aim.at?.t === t));
@@ -1346,7 +1350,8 @@ function openStore(o) {
   const had = tally(s.bag), list = o.loot || (o.built ? o.built.store : typeof o.store === "string" ? s[o.store] : o.store.list), key = o.node ? "open:" + o.t : o.t === "corpse" ? null : "open:" + o.t;
   if (o.loot && !o.seen) {
     o.seen = true;
-    parts.look(o);
+    // One he had looked into before a run that was broken off, or before a new start, is no new chance.
+    if (!s.rests[o.id]) parts.look(o);
     if (o.id) leaves(s, o.id, o.loot);
     // Lids creak: whoever stands close comes to look.
     for (const f of foes) if (!f.sleep && !f.alert && dist(f, o) < (sneaking ? 2.2 : 4.5)) f.alert = true;
@@ -1924,7 +1929,7 @@ function rim() {
   s.z = Math.max(-limit, Math.min(limit, s.z));
   const out = Math.max(Math.abs(s.x), Math.abs(s.z)) > world.edge + 0.6;
   // With somebody to bring home only the path by which they came leads out.
-  const path = mate && gateway(), stuck = mate && (mate.down ? "Он ранен. Вернитесь и поднимите его" : Math.hypot(s.x - path.x, s.z - path.z) > 8 ? "С ним домой только по тропе, где вы вошли" : dist(mate) > 7 ? "Дождитесь его: он ещё идёт к тропе" : "");
+  const path = mate && gateway(), stuck = mate && (mate.down ? "Он ранен. Вернитесь и поднимите его" : Math.hypot(s.x - path.x, s.z - path.z) > 8 ? "С ним домой только той же тропой, которой вы пришли" : dist(mate) > 7 ? "Дождитесь его: он ещё идёт к тропе" : "");
   if (out && !atEdge && stuck) { atEdge = true; say(stuck); }
   else if (out && !atEdge && !s.wave) { atEdge = true; panel.open("map", { place: goalZone() ?? (s.zone ? 0 : 1) }); }
   if (!out && Math.max(Math.abs(s.x), Math.abs(s.z)) < world.edge) atEdge = false;
@@ -2285,7 +2290,14 @@ function stoke() {
 
 // HUD.
 let hudAt = 0, questHtml = "", aim = {};
-const set = (el, html) => { if (el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; } };
+const set = (el, html) => { if (el.dataset.v === html) return false; el.dataset.v = html; el.innerHTML = html; return true; };
+// On a low screen the tasks must not lie over the stick: first the tip goes, then the task he is not after now.
+function trim() {
+  const q = $("quest"), { top, height } = $("stick").getBoundingClientRect();
+  q.classList.remove("brief", "briefer");
+  if (height) for (const c of ["brief", "briefer"]) if (q.getBoundingClientRect().bottom > top - 4) q.classList.add(c);
+}
+window.addEventListener("resize", () => setTimeout(trim, 60));
 // The shelves he stands at: how full the storehouse is, and what to do when nothing goes in any more.
 function shelfLine() {
   const all = room(s), n = taken(s), free = all - n;
@@ -2360,9 +2372,9 @@ function hud() {
   if (aim.clear && !s.wave) html += '<span class="hint">' + "Сначала очистить дорогу " + ZONES[aim.clear.to].to.toLowerCase() + ": осталось " + left(s, aim.clear).reduce((a, b) => a + b, 0) + "</span>";
   if (aim.empty && !s.wave) html += '<span class="hint">Здесь больше никого. Они вернутся к следующей вылазке</span>';
   if (aim.tip && !s.wave) html += '<span class="hint tip">' + aim.tip + "</span>";
-  if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? "Перейдите зелёную границу: " : "Домой через зелёную границу: ") + ZONES[aim.zone].name + "</span>";
+  if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? "К зелёной границе: " : "Домой через зелёную границу: ") + ZONES[aim.zone].name + "</span>";
   if (s.wave) html += '<span class="hint">Волна ' + s.wave + " из 3, врагов: " + (foes.filter(isWave).length + reserve.length) + "</span>";
-  set($("quest"), html);
+  if (set($("quest"), html)) trim();
   radar();
 }
 const SYMBOL = Object.fromEntries(Object.entries(MARKS).map(([k, v]) => [k, { color: v[1], path: new Path2D(v[2]) }])), KIND = { tree: "tree", birch: "birch", oak: "oak", maple: "maple", rock: "rock", ore: "ore", copper: "copper", coal: "coal", lead: "lead", sulfur: "sulfur", titan: "titan", cell: "friend", lodge: "friend", adit: "friend", friend: "friend", print: "print", crate: "crate", gift: "crate", cache: "crate", chest: "crate", box: "crate", smallbox: "crate", wardrobe: "crate", bike: "crate" };
@@ -2693,19 +2705,19 @@ function loop(now) {
 }
 // Said once to somebody who played before the guns without rounds and the six skills.
 function news() {
-  const { guns, points: n, store, folk, ride, back, fog } = s.news, due = folk && calling(s, "lodge"), list = [];
+  const { guns, points: n, store, folk, ride, back, full, fog } = s.news, due = folk && calling(s, "lodge"), list = [];
   delete s.news;
-  if (back) list.push(BACK);
-  if (fog) list.push("На дорогах снова зомби, и теперь их толпы. Открытые места остались открыты.");
-  if (ride) list.push(NEWS);
-  if (store) list.push("Ящики дома стали полками, и теперь это один большой склад: всё ваше лежит на нём, а новый лут ложится туда сам. Печь, столярный стол и костёр больше не нужно загружать, вещи готовы сразу.");
-  if (guns) list.push("Патронов больше нет. У каждого оружия свой запас выстрелов: число видно на кнопке. Когда он кончится, оружие сломается, и нужно будет сделать новое. Ваши патроны стали выстрелами, порохом и свинцом.");
-  if (n) list.push("Навыков теперь шесть. Все ваши очки вернулись, их " + n + ": раздайте их заново.");
+  if (back) list.push(["home", full ? TIGHT : BACK]);
+  if (fog) list.push(["zombie", "На дорогах снова зомби, и теперь их толпы. Открытые места остались открыты."]);
+  if (ride) list.push(["bike", NEWS]);
+  if (store) list.push(["shelf", "Ящики дома стали полками: теперь это один большой склад, и новый лут ложится туда сам. Печь, столярный стол и костёр делают вещи сразу."]);
+  if (guns) list.push(["gun", "Патронов больше нет: у каждого оружия свой запас выстрелов, потом оно ломается. Ваши патроны стали выстрелами, порохом и свинцом."]);
+  if (n) list.push(["skills", "Навыков теперь шесть. Все ваши очки вернулись, их " + n + ": раздайте их заново."]);
   // Somebody new can be found. If it is time for his call, this is the call.
-  if (folk) list.push(WORDS.lodge[due ? "news" : "soon"]);
+  if (folk) list.push(["friend", WORDS.lodge[due ? "news" : "soon"]]);
   if (due) Object.assign(s.count, { [heard("lodge")]: 1, called: s.time });
   if (!list.length) return;
-  panel.open("dialog", { title: "Пока вас не было", text: list.join("<br><br>"), actions: n ? [["Раздать очки", () => panel.open("skills")], ["Позже", null]] : due ? [["Показать дорогу", () => { s.track = "lodge"; hudAt = 0; }], ["Позже", null]] : [["Понятно", null]] });
+  panel.open("dialog", { title: "Пока вас не было", list, actions: n ? [["Раздать очки", () => panel.open("skills")], ["Позже", null]] : due ? [["Показать дорогу", () => { s.track = "lodge"; hudAt = 0; }], ["Позже", null]] : [["Понятно", null]] });
 }
 // Icons need the textures, so the first frame waits for them.
 export const ready = textures.then(async () => {

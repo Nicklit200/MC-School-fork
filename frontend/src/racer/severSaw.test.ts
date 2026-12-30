@@ -314,7 +314,7 @@ describe('Sever saw in the game', () => {
       run(1.5, () => !s.gear.weapon)
       free('Space')
       expect(inv.count(s, 'engine')).toBe(1)
-      expect([...document.querySelectorAll('#floats .warn')].at(-1)?.textContent).toBe('Пила кончилась, мотор цел')
+      expect([...document.querySelectorAll('#floats .warn')].at(-1)?.textContent).toBe('Пила сломалась, мотор цел')
     } finally { if (!real) delete ITEMS.engine }
   })
 

@@ -39,11 +39,13 @@ export function chance(s, list, dice = Math.random) {
   list[at] = { k, n: 1 };
   return k;
 }
+// He leaves his yard for this place: the bicycle comes along when it is a far one, also where the first road is run on foot.
+export const mount = (s, place) => { s.cycle.out = isFar(place) && !!bike(s); };
 // He sets out. Is there a wreck in the grass this time? What it looks like and where it lies follows from its number, so that
 // it is still there when the page is loaded again. A cart has no chain. Called while he is still where he came from.
 export function depart(s, place) {
   const q = s.cycle, r = random(hash([s.trips, place, s.time, s.xp].join())), miss = lack(s);
-  q.out = !!place && (isFar(place) || (!!s.zone && q.out));
+  q.out = !!place && (isFar(place) || q.out);
   q.wreck = NEAR.includes(place) && miss.length && s.count["zone:" + place] && r() < omen(q.dry) ? { zone: place, seed: Math.floor(r() * 1e9), cart: miss.includes("wheel") && r() < 0.45, got: "" } : null;
 }
 // Where it lies: far from where he comes in, near the edge, and with room around it.
@@ -91,7 +93,7 @@ export function errand(s) {
   if (!k) return { line, title, id: "bike", text: "Собрать велосипед", goal: "build:bike" };
   return { line, title, id: k, text: k === "wheel" ? "Найти колёса" : "Найти цепь", ...(needs(k) > 1 ? { p: own(s, k), n: needs(k) } : {}), goal: "own:" + k };
 }
-export const NEWS = "В депо, на ферму, в больницу и городок теперь ездят на велосипеде. Колёса и цепь для него изредка попадаются в бору и карьере.", BACK = "Вы снова дома, добыча на складе.";
+export const NEWS = "В депо, на ферму, в больницу и городок теперь ездят на велосипеде. Колёса и цепь для него изредка попадаются в бору и карьере.", BACK = "Вы снова дома, добыча на складе.", TIGHT = "Вы снова дома. Склад полон: что не поместилось, осталось в рюкзаке.";
 
 // ---------- older games ----------
 const whole = (v, top) => Math.min(top, Math.max(0, Math.floor(+v) || 0));

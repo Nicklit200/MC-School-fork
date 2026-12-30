@@ -180,7 +180,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
   function report() {
     const rest = result.left.reduce((a, b) => a + b, 0), cell = (name, v, k = "") => '<li class="' + k + '">' + name + "<b>" + v + "</b></li>";
     play(result.freed ? "chapter" : "task");
-    const text = result.freed ? "Дорога свободна. " + names.link + " Теперь туда и обратно можно пройти без забега." + (names.opens || "") : names.advice || (result.killed ? "С каждым убитым толпа в тумане редеет." : "");
+    const text = result.freed ? "Дорога свободна. " + names.link + " Теперь туда и обратно можно " + (road.by === "cycle" ? "ездить спокойно." : "ходить без забега.") + (names.opens || "") : names.advice || (result.killed ? "С каждым убитым толпа в тумане редеет." : "");
     card("<h1>" + names.here + "</h1>" + (text ? "<p>" + text + "</p>" : "") + '<ul class="fields three">' + cell(road.by === "cycle" ? "Проехали" : "Пробежали", road.length + " м", "far") + cell("Убито", result.killed, result.killed ? "ok" : "") + cell("Осталось", rest ? rest + "<small> из " + total(road) + "</small>" : glyph("check"), rest ? "" : "ok") + '</ul><footer><button data-run="next" class="gold">Дальше</button></footer>');
   }
   function end(done, how) {
@@ -257,7 +257,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
     set($(".way b"), "textContent", Math.ceil(road.length - run.m) + " м");
     // Everybody he gets is one less on this road.
     const more = Math.max(0, living - run.killed.length), few = $(".way small");
-    set(few, "textContent", living ? (more ? "Живых на дороге: " + more : "Больше никого") : "");
+    set(few, "textContent", living ? (more ? "Зомби на дороге: " + more : "Дорога пуста") : "");
     flash = Math.max(0, flash - 0.03);
     few.classList.toggle("hit", flash > 0);
     $(".way .line i").style.width = (p * 100).toFixed(1) + "%";

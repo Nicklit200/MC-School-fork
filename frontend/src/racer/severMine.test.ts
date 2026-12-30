@@ -384,7 +384,7 @@ describe('Sever mine in the game', () => {
     expect(text('#tip')).toMatch(/^Шахта: .+ через /)
     g.use(near())
     expect([g.panel.mode, text('.dialog h1')]).toEqual(['dialog', 'Шахта'])
-    expect(text('.dialog p')).toMatch(/Сейчас поднимают: .*будет через/)
+    expect(text('.dialog p')).toMatch(/На подъёме: .*будет через/)
     expect(document.querySelectorAll('.dialog .belt.on .art').length).toBe(6)
     g.panel.close(true)
     s.chest.fill({ k: 'cloth', n: 20 })

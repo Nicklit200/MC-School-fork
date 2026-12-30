@@ -11,7 +11,7 @@ import { play } from "./sound.js";
 
 // ---------- what there is ----------
 // The big buttons, in the order in which he needs them: the name, its glyph, a short name. He seldom takes materials.
-export const CLASSES = { arms: ["Оружие", "gun"], cure: ["Лечение", "heart"], tools: ["Инструменты", "craft"], wear: ["Броня и рюкзаки", "shirt", "Броня"], food: ["Еда и вода", "food", "Еда"], raw: ["Материалы", "logs"] };
+export const CLASSES = { arms: ["Оружие", "gun"], cure: ["Лечение", "heart"], tools: ["Инструменты", "craft", "Инструмент"], wear: ["Броня и рюкзаки", "shirt", "Броня"], food: ["Еда и вода", "food", "Еда"], raw: ["Материалы", "logs"] };
 // What cuts, digs or breaks something open. He takes it for a task, not for a fight.
 export const TOOLS = [...new Set([...Object.values(KIN).flat(), "crowbar"])];
 export const classOf = (k) => { const it = ITEMS[k]; return WEARS.includes(it.slot) ? "wear" : TOOLS.includes(k) || it.carry ? "tools" : it.slot ? "arms" : it.quick ? "cure" : it.food || it.water ? "food" : "raw"; };
@@ -223,7 +223,7 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
     const body = [["head", "hair"], ["body", "shirt"], ["legs", "craft"], ["feet", "sneak"], ["back", "pack"]].map(([p, icon]) => { const o = s.gear[p], f = !o && offer(s, p); return slot("gear:" + p, o, ghost(p, icon, f)).replace('class="cell', 'class="cell' + (f ? " can" : "") + (fit === p ? " chosen" : "")); }).join("");
     // What lies in the backpack when the window opens comes first, so that he sees all of it without rolling.
     if (order.length !== free) order = [...bag.keys()].sort((a, b) => !bag[a] - !bag[b]);
-    const cells = s.zone ? "" : '<div class="load"><p class="sum">' + glyph("pack") + "<b>" + (free - full) + "</b>свободно</p><div class=\"cells\">" + order.map((i) => slot("bag:" + i, bag[i])).join("") + "</div></div>";
+    const cells = s.zone ? "" : '<div class="load"><p class="sum">' + glyph("pack") + "<b>" + (free - full) + "</b>место</p><div class=\"cells\">" + order.map((i) => slot("bag:" + i, bag[i])).join("") + "</div></div>";
     return '<section class="self' + (s.zone ? " outside" : "") + '" data-drop="' + (s.zone ? "gear" : "bag") + '"><div class="hands">' + big + '</div><div class="worn"><p class="sum">' + glyph("shield") + "<b>" + guard(s) + "%</b>защита</p>" + body + "</div>" + cells +
       '<div class="leave"><h1>' + ZONES[to].name + '<small class="risk' + way.risk + '">' + way.word + "</small></h1><p>" + way.how + (way.more ? "<span>" + way.more + "</span>" : "") + ", " + way.far + (buffed(s) ? '<u>' + glyph(BUFFS[s.buff.k].icon) + lasts(s) + "</u>" : "") + '</p><p class="lack' + (lack ? "" : " ok") + '">' + (lack ? ALAS : glyph("check")) + (lack || "Всё нужное с вами") + "</p><footer>" + btn("tomap", glyph("map"), "square") +
       (hurt ? '<button data-op="kit:heal" class="square health' + (s.hp < maxHp(s) / 2 ? " low" : "") + '" aria-label="Здоровье ' + Math.ceil(s.hp) + " из " + maxHp(s) + (cure ? ". Подлечиться" : "") + '"' + (cure ? "" : " disabled") + ">" + glyph("heart") + "<b>" + Math.ceil(s.hp) + "</b>" + (cure ? "<i>" + glyph("plus") + "</i>" : "") + "</button>" : "") +

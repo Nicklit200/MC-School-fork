@@ -298,7 +298,7 @@ export function raise(s, b) {
   for (const [k, n] of Object.entries(nextLevel(b).cost)) take(s, k, n);
   b.grade = (b.grade || 0) + 1;
   // His walls and gates profit from a strong house at once, and so does he.
-  if (b.t === "house" && b.grade === 1) { for (const v of s.built) if (isFort(v)) v.hp *= STURDY; s.hp += HEARTY; }
+  if (b.t === "house" && b.grade === 1) { for (const v of s.built) if (isFort(v)) v.hp = Math.min(fortHp(v, s), +(v.hp * STURDY).toFixed(2)); s.hp += HEARTY; }
   return true;
 }
 // Is the station for this recipe there and good enough?
