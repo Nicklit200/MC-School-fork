@@ -347,7 +347,8 @@ function engine() {
   return { out, all, one, low, twin, sub, top, puff, whirr, tear, grain, chatter, shake, until: 0, next: 0, speed: 46 };
 }
 // run: from 0, idling, to 1, at full speed. load: how hard it works, from 0 to 1. wood: in a trunk, else in something soft.
-export function throttle(run, load = 0, wood = true) {
+// loud: how near it is, for somebody else's.
+export function throttle(run, load = 0, wood = true, loud = 1) {
   if (!ac || ac.state !== "running") return;
   const t = ac.currentTime;
   motor ??= engine();
@@ -370,7 +371,7 @@ export function throttle(run, load = 0, wood = true) {
   to(m.chatter.gain, (wood ? 0.34 : 0.45) * load, 0.03);
   // Loud enough to be strong, and not louder than a shot.
   m.out.gain.cancelScheduledValues(t);
-  to(m.out.gain, run ? 0.19 : 0.13, 0.03);
+  to(m.out.gain, (run ? 0.19 : 0.13) * loud, 0.03);
   m.out.gain.setTargetAtTime(0, m.until, 0.05);
 }
 // Quiet at once. down: it runs out by itself, the last strokes come slower.

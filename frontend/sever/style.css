@@ -1,4 +1,5 @@
 @import "./plans.css";
+@import "./ally.css";
 /* The page around the frame passes the safe area as --st, --sr, --sb and --sl. */
 :root { --st: 0px; --sr: 0px; --sb: 0px; --sl: 0px; --teal: #3fd0bb; --gold: #e8b23c; --ink: #e9efe9; --dim: #a9b7b0; --u: min(1vw, 1.95vh); --top: max(calc(var(--u) * 1.8), 8px); --side: max(calc(var(--u) * 3), 12px); }
 * { box-sizing: border-box; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
