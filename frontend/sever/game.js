@@ -1583,7 +1583,7 @@ const raising = createRaising({
 // Every car is a thing, see cars.js.
 const cars = createCars({
   s, play, burst, say, fail, changed, save, unstick, slide, noise, get world() { return world; }, get foes() { return foes; }, get mate() { return mate; }, get facing() { return facing; }, set facing(a) { facing = a; },
-  float: (text, cls) => float(s, text, cls), shake: (v) => (shake = Math.max(shake, v)), hurt: (n) => damage(n, "зомби"), pull: () => Math.hypot(...pull()), free: (f) => !f.sleep && !hidden(f) && !f.spec.timid && !f.busy,
+  float: (text, cls) => float(s, text, cls), shake: (v) => (shake = Math.max(shake, v)), hurt: (n) => damage(n, "зомби"), pull: () => Math.hypot(...pull()), free: (f) => !f.sleep && !hidden(f) && !f.spec.timid && !f.busy, shut: (f) => hidden(f) && !f.sleep && !f.alert,
   hush() { setAuto(false); job = way = swingAt = null; swing = gunAt = 0; hitting = firing = false; setSneak(false); hold(null); },
   // It stands in its room for the first time: the one thing he says about it.
   home() { shake = 0.1; speak("Вот теперь ты дома."); if (!s.count["once:grom"]) { s.count["once:grom"] = 1; gainXp(40); } changed(); },
@@ -2532,7 +2532,7 @@ function update(dt) {
   if (auto) advanceAuto();
   if (paused) return;
   gunTick(dt);
-  power.tick(dt, (hitting || keys.has("Space")) && swing <= 0 && !firing);
+  power.tick(dt, (hitting || keys.has("Space")) && swing <= 0 && !firing && !cars.busy);
   reinforce(dt);
   if (job && !way) {
     if (gap(job.o) > reachOf(job.o) + 0.4) job = null;

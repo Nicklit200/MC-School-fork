@@ -253,6 +253,13 @@ export function carry(W, f, body) {
   f.view = { R: null, l: f.l, h: null, finds: [f], mesh: null, at: body };
   render(W, f.view);
 }
+// The small models on their own, all in one drawing, for a boot at home, see unpack() in models.js: [stack, x, y, z] each.
+export const tiny = (k) => !!LOOSE[k];
+export function laid(list) {
+  const b = new Batch();
+  for (const [o, x, y, z] of list) b.at(x, z, 0, y).on({}, () => pile(b, o, [0, 0, 0.15, 0.3, 0.3, 0.3], true));
+  return b;
+}
 // Remembers what is left. Boxes the hero uses for his own things are never filled again.
 export function remember(W, f, mine) {
   if (f.list) settle(f);
