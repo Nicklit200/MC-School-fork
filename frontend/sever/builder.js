@@ -554,7 +554,7 @@ export function createBuilder(g) {
       (next ? tool("grade", chips(next.cost), "Улучшить", short(next.cost)) : "") + (isFort(b) ? tool("mend", chips(GRADES[b.grade || 0].fix), "Починить", hurt ? short(GRADES[b.grade || 0].fix) : "dim") : "") +
       (yard.movable(o) ? tool("move", glyph("move"), "Переместить") + tool("turn", glyph("turn"), "Повернуть") : "") + "</div>";
   }
-  const picture = (o) => g.art(o.hole || o.ruin ? o.ruin?.t || "wall" : o.folk ? o.t + ":" + o.folk : o.t);
+  const picture = (o) => g.art(o.hole || o.ruin ? o.ruin?.t || "wall" : o.folk ? o.t + ":" + (o.guest ? "guest" : o.folk) : o.t);
   // The line on top: why it does not fit, what to do, or what the story asks for.
   function hint() {
     const p = root.querySelector("header p");
