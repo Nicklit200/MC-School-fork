@@ -200,6 +200,8 @@ describe('Sever bunker: what works in it', () => {
     for (const k of ['boss', 'vault', 'plan', 'home']) delete s.count[(DID as any)[k]]
     expect(errand(s).id).toBe('arms')
     s.gear.gun = inv.make('shotgun')
+    expect(errand(s).id, 'against him a shotgun loses').toBe('arms')
+    s.gear.gun = inv.make('smg')
     expect(errand(s).id).toBe('boss')
     s.gear.gun.w = 3
     expect(errand(s).id).toBe('arms')

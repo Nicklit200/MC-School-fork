@@ -4,9 +4,9 @@
 import { ITEMS } from "./data.js";
 import { built } from "./inventory.js";
 
-// What is good enough for the one who waits at the bottom.
-export const STRONG = ["smg", "rifle", "shotgun", "minigun", "crossbow"];
-export const armed = (s) => [s.gear?.gun, ...(s.bag || [])].some((o) => o && STRONG.includes(o.k) && (o.w ?? ITEMS[o.k].wear) > ITEMS[o.k].wear * 0.35);
+// What is good enough for the way down, and what for the one who waits at the bottom: against him a shotgun loses.
+export const GOOD = ["smg", "rifle", "shotgun", "minigun", "crossbow"], STRONG = ["smg", "rifle", "minigun"];
+export const armed = (s, list = STRONG) => [s.gear?.gun, ...(s.bag || [])].some((o) => o && list.includes(o.k) && (o.w ?? ITEMS[o.k].wear) > ITEMS[o.k].wear * 0.35);
 
 export const OBJECT = 7;
 // The names under which it is written down in the counts of the game.

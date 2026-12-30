@@ -7,7 +7,7 @@ import { isGun, low, num, shots, sureOf } from "./guns.js";
 import { cuts, might, powered } from "./power.js";
 import { ROADS } from "./roads.js";
 import { bike, isBeyond, isFar, moto, petrol, steed } from "./cycle.js";
-import { OBJECT, armed } from "./vault.js";
+import { GOOD, OBJECT, armed } from "./vault.js";
 import { glyph } from "./icons.js";
 import { play } from "./sound.js";
 
@@ -155,7 +155,7 @@ export function lacks(s, fog, engine, to = 0) {
   if (s.hp < maxHp(s) / 2) return "Здоровья мало, сначала подлечитесь";
   if (fog && !knife) return "Без ножа захват отнимет здоровье";
   if (fog && !gun) return "Без оружия в тумане можно только уклоняться";
-  if (to === OBJECT && !armed(s)) return "Туда лучше с дробовиком или автоматом";
+  if (to === OBJECT && !armed(s, GOOD)) return "Туда лучше с дробовиком или автоматом";
   if (!quick) return "Лечиться в пути будет нечем";
   return weapon ? "" : "В руке пусто, вблизи драться нечем";
 }
