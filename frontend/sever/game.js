@@ -7,7 +7,7 @@ import { createPanel } from "./panel.js";
 import { createBuilder } from "./builder.js";
 import { aside, barred, crumble, novel, repairs, scrap, titleOf } from "./yard.js";
 import { glyph, MARKS } from "./icons.js";
-import { ROADS, RUN, firstLock, left, lockOf, opensWith, trip } from "./roads.js";
+import { ROADS, RUN, firstLock, isRun, left, lockOf, opensWith, trip } from "./roads.js";
 import { PAUSE, bestGun, broke, calm, isGun, low, num, rateOf, salvage, shots, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
 import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
@@ -1436,7 +1436,7 @@ const panel = createPanel({
     if (s.wave) return say("Сначала отбейте атаку");
     if (s.zone) return say("Пробный забег запускается дома");
     const go = (road, trial) => () => runRoad(road.to, road, { trial }), kit = (road) => () => panel.open("dialog", { title: ZONES[road.to].name, text: road.length + " метров сквозь туман. Ничего не сохраняется, вещи дают на время.", actions: [["Без всего", go(road, { gun: null, knife: false })], ["Пистолет, нож и аптечка", go(road, { gun: "pistol", shots: 20, knife: true, balm: { k: "med", n: 1 } })], ["Только нож", go(road, { gun: null, knife: true })], ["Отмена"]] });
-    panel.open("dialog", { title: "Проба забега", text: "Какую дорогу посмотреть?", actions: [...Object.values(ROADS).filter((r) => r.by === "foot").map((r) => [ZONES[r.to].name, kit(r)]), ["Отмена"]] });
+    panel.open("dialog", { title: "Проба забега", text: "Какую дорогу посмотреть?", actions: [...Object.values(ROADS).filter(isRun).map((r) => [ZONES[r.to].name, kit(r)]), ["Отмена"]] });
   },
   async fullscreen() {
     try {
@@ -2497,15 +2497,16 @@ function loop(now) {
 }
 // Said once to somebody who played before the guns without rounds and the six skills.
 function news() {
-  const { guns, points: n, store } = s.news;
+  const { guns, points: n, store, folk, fog } = s.news;
+  const mist = fog ? "Туман вернул зомби на дороги, и теперь их там целая толпа. Места, которые вы открыли, остались открыты. " : "";
   delete s.news;
   // Somebody new can be found. If it is time for his call, this is the call.
-  if (!guns && !n && !store) {
+  if (!guns && !n && !store && (folk || !fog)) {
     const due = line(s, "carpenter")?.id === "find", t = TALK.carpenter;
     if (due) Object.assign(s.count, { [heard("carpenter")]: 1, called: s.time });
-    return panel.open("dialog", { title: "Пока вас не было", text: due ? t.news : t.soon, actions: due ? [["Показать дорогу", () => { s.track = FOLK.carpenter.line; hudAt = 0; }], ["Позже", null]] : [["Понятно", null]] });
+    return panel.open("dialog", { title: "Пока вас не было", text: mist + (due ? t.news : t.soon), actions: due ? [["Показать дорогу", () => { s.track = FOLK.carpenter.line; hudAt = 0; }], ["Позже", null]] : [["Понятно", null]] });
   }
-  panel.open("dialog", { title: "Пока вас не было", text: (store ? "Ящики дома стали полками, и теперь это один большой склад: всё ваше лежит на нём, а новый лут ложится туда сам. Печь, столярный стол и костёр больше не нужно загружать, вещи готовы сразу. " : "") + (guns ? "Патронов больше нет. У каждого оружия свой запас выстрелов: число видно на кнопке. Когда он кончится, оружие сломается, и нужно будет сделать новое. Ваши патроны стали выстрелами, порохом и свинцом. " : "") + (n ? "Навыков теперь шесть. Все ваши очки вернулись, их " + n + ": раздайте их заново." : ""), actions: n ? [["Раздать очки", () => panel.open("skills")], ["Позже", null]] : [["Понятно", null]] });
+  panel.open("dialog", { title: "Пока вас не было", text: mist + (store ? "Ящики дома стали полками, и теперь это один большой склад: всё ваше лежит на нём, а новый лут ложится туда сам. Печь, столярный стол и костёр больше не нужно загружать, вещи готовы сразу. " : "") + (guns ? "Патронов больше нет. У каждого оружия свой запас выстрелов: число видно на кнопке. Когда он кончится, оружие сломается, и нужно будет сделать новое. Ваши патроны стали выстрелами, порохом и свинцом. " : "") + (n ? "Навыков теперь шесть. Все ваши очки вернулись, их " + n + ": раздайте их заново." : ""), actions: n ? [["Раздать очки", () => panel.open("skills")], ["Позже", null]] : [["Понятно", null]] });
 }
 // Icons need the textures, so the first frame waits for them.
 export const ready = textures.then(async () => {

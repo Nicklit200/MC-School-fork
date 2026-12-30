@@ -484,3 +484,5 @@ export const quarry = {
     times(80, () => { const m = far(8, length + 4), w = 0.12 + rand() ** 3 * 0.6, x = side() * (4.35 + w / 2 + rand() ** 2 * 3.4); if (abs(m - 123.2) > 1.6) { b.at(0, -m); rock(b, x, 0, 0, w, w * 0.7, w * 1.1, { n: 5 }); } });
   },
 };
+// Some of it also lies in the field between the edges.
+export { cart, drum, rock, RUST };

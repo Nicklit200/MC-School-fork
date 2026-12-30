@@ -282,3 +282,5 @@ export function play(name, v = 1, extra, pan = 0) {
   try { SOUNDS[name]?.(ac.currentTime + 0.005, v, extra); } finally { sfx = out; }
 }
 export const soundNames = Object.keys(SOUNDS);
+// Another file may bring sounds of its own, made with the same tools.
+export const more = (make) => Object.assign(SOUNDS, make({ tone, hiss, growl, rnd, sfx: () => sfx, echo: () => echo }));

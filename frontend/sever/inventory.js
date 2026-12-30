@@ -1,5 +1,5 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
-import { ROADS, left, lockOf, total } from "./roads.js";
+import { ROADS, left, lockOf, returned, total } from "./roads.js";
 import { rearm } from "./rearm.js";
 import { gather } from "./stock.js";
 import { rekindle } from "./campfire.js";
@@ -48,6 +48,8 @@ export function fresh() {
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("water", 2), make("bolts", 3), ...Array(STORE - 5).fill(null)],
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
     folk: {}, follow: null, prints: [], track: "main",
+    // The fields between the places are as wide as they are since the second version of the fog.
+    fog: 2,
     // The old house has a level like a station. What the base brings by itself is counted in income.
     home: { t: "house", grade: 0 }, income: {},
     // The campfire in the yard, see campfire.js: so many pieces the last log is still good for.
@@ -412,6 +414,8 @@ export function restore(raw, oldRaw) {
       const base = fresh();
       // From before there was a carpenter: he is told once that somebody can be found.
       if (!s.home && s.count?.["open:chest"]) s.news = { ...s.news, folk: true };
+      // From before the wide fields: once, everybody on the roads has come back.
+      if (s.fog !== 2 && returned(s)) s.news = { ...s.news, fog: true };
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
