@@ -73,7 +73,7 @@ const STROKE = {
   poke: { every: 2.03, at: 0.25, pause: (n) => (n * 2.03) % 7 > 4.8, sound: "poke", chips: [0xff9030, 0xffd060, 0xff5a20], n: 4, size: 0.03 },
   ...strokes,
 };
-// The mechanic is at his work all day.
+// The mechanic is at his work all day: so much more often than the others, and so much longer.
 const KEEN = { mechanic: 1.6 };
 
 // The smoke over the chimneys: one drawing for all of them, moved by the graphics chip.
@@ -187,7 +187,7 @@ export function createLife(g) {
     }
     const [, a, b] = ROUND[at.id] || [0, 4, 7];
     p.pal = null;
-    Object.assign(p, { at, way: [...way, at], speed, left: between(a, b), late: 5 + ((way.length + 1) * 2 + all.length * 0.6) / speed, stuck: 0, t: 0, n: 0 });
+    Object.assign(p, { at, way: [...way, at], speed, left: between(a, b) * (at.id === "work" ? KEEN[p.k] || 1 : 1), late: 5 + ((way.length + 1) * 2 + all.length * 0.6) / speed, stuck: 0, t: 0, n: 0 });
     // Whoever gets a visit does not run away meanwhile.
     if (at.pal) at.pal.left = Math.max(at.pal.left, p.late + 6);
   }

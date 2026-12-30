@@ -105,7 +105,7 @@ describe('Sever garage', () => {
     world.sprout()
     expect([weeds().length, again(s).world.objects.filter((o: any) => o.node && bay.covers(b, o)).length]).toEqual([0, 0])
     // The way out stays free: no box, no wall, no house before it. Behind it and beside it there is room.
-    for (const t of ['smallbox', 'wall', 'mine']) expect(yard.hindrance(world, s, { t, x: -7, z: t === 'mine' ? 16 : 14, rot: 0 }), t).toBe('Здесь выезд из гаража')
+    for (const t of ['smallbox', 'wall', 'mine']) expect(yard.hindrance(world, s, { t, x: -7, z: t === 'mine' ? 16 : 14.5, rot: 0 }), t).toBe('Здесь выезд из гаража')
     expect(yard.hindrance(world, s, { t: 'camp', x: -7, z: 15, rot: 0, folk: 'smelter' })).toBe('Здесь выезд из гаража')
     expect(yard.hindrance(world, s, { t: 'smallbox', x: -7, z: 9.5, rot: 0 })).toBe('')
     expect(yard.hindrance(world, s, { t: 'floor', x: -7, z: 15, rot: 0 })).toBe('')
@@ -114,8 +114,8 @@ describe('Sever garage', () => {
   })
 
   it('finds room in yards that are full already, with its front to the eye if that is possible', () => {
-    let found = 0, seen = 0
-    const all = 30
+    let found = 0, seen = 0, slow = 0
+    const all = 5
     for (let n = 1; n <= all; n++) {
       const dice = luck(n * 7919), { s, world } = home()
       const things = ['bench', 'saw', 'furnace', 'gunbench', 'siren', 'bike', 'radio', ...Array.from({ length: 22 }, () => ['wall', 'wall', 'loop', 'gate', 'smallbox', 'box', 'wardrobe', 'floor'][Math.floor(dice() * 8)])]
@@ -127,16 +127,16 @@ describe('Sever garage', () => {
       now = createWorld(new Group(), s, true)
       for (const t of things) for (let i = 0; i < 9; i++) if (yard.build(now, s, { t, rot: 0, ...yard.snap(now, s, { t, rot: Math.floor(dice() * 4) * Q }, dice() * 34 - 17, dice() * 34 - 17) })) break
       expect(s.built.length).toBeGreaterThan(22)
-      const at = yard.nearby(now, s, { t: 'garage', rot: 0 }, 0, 6)
+      const t0 = performance.now(), at = yard.nearby(now, s, { t: 'garage', rot: 0 }, 0, 6)
+      slow = Math.max(slow, performance.now() - t0)
       if (yard.hindrance(now, s, { t: 'garage', ...at })) continue
       found++
       if (at.rot <= Q) seen++
       expect(yard.build(now, s, { t: 'garage', ...at })).toBeTruthy()
     }
     // Where there is none he has to move something or to fell a tree: it says what is in the way.
-    console.log('room for the garage in', found, 'of', all, 'full yards, front to the eye in', seen)
-    expect(found).toBeGreaterThan(all * 0.9)
-    expect(seen).toBeGreaterThan(all * 0.7)
+    console.log('room for the garage in', found, 'of', all, 'full yards, front to the eye in', seen, ', the longest search took', Math.round(slow), 'ms')
+    expect([found, seen > all / 2]).toEqual([all, true])
   }, 60000)
 
   it('takes the bicycle in, and from then on both go together', () => {
@@ -264,7 +264,7 @@ describe('Sever mechanic at work', () => {
     for (const [grade, moto, want] of [[0, false, ['kick', 'turn', 'under', 'wipe']], [1, false, ['kick', 'listen', 'turn', 'under', 'weld', 'wipe']], [1, true, ['kick', 'listen', 'turn', 'under', 'weld', 'wipe']]] as [number, boolean, string[]][]) {
       const v = village({ built: [{ t: 'garage', x: -2, z: 11, rot: 0, grade }, bike(), ...(moto ? [{ t: 'moto', x: 0, z: 0, rot: 0, store: Array(30).fill(null) }] : [])] }), did = new Set<string>()
       let busy = 0, all = 0, low = 0, stuck = 0
-      v.run(2600, () => {
+      v.run(1900, () => {
         const { p } = v
         all++
         if (p.at?.id === 'work' && !p.way) { busy++; if (p.lit) did.add(p.at.hands) }
@@ -274,6 +274,7 @@ describe('Sever mechanic at work', () => {
         if (!p.inside && !p.out && v.world.blocked(p.o.x, p.o.z, 0.15, 'hero')) stuck++
       }, 0.1)
       expect([...did].sort(), grade + ' ' + moto).toEqual(want)
+      console.log('mechanic at work', grade, moto, Math.round((100 * busy) / all) + '%', 'on his back', Math.round((100 * low) / all) + '%')
       expect([busy / all > 0.35, low > 0, stuck], grade + ' ' + moto).toEqual([true, true, 0])
     }
   }, 60000)

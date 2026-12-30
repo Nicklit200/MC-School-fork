@@ -41,7 +41,7 @@ export const strokes = {
   turn: { every: 1.208, at: 0.5, pause: (n) => (n * 1.208) % 6 > 4.4, hit: (g, m) => g.play("ratchet", m.loud * 0.6) },
   under: { every: 1.16, at: 0.4, pause: (n) => outOf((n + 0.4) * 1.16) > 0.05, hit: (g, m) => g.play("ratchet", m.loud * 0.4) },
   kick: { every: KICK, at: 0.27, pause: () => false, hit(g, m) { g.play("boot", m.loud * 0.8); if (m.near) g.burst(m.x, 0.25, m.z, [0x9a8a68, 0x7d6f52], 4, 0.5, 0.05); } },
-  weld: { every: 0.4, at: 0.1, pause: (n) => !arc((n + 0.1) * 0.4), hit(g, m) { g.play("weld", m.loud * 0.5); if (m.near) g.burst(m.x, m.y, m.z, [0xfff2c0, 0xffb040, 0xffd880], 4, 0.75, 0.028); } },
+  weld: { every: 0.4, at: 0.1, pause: (n) => !arc((n + 0.1) * 0.4), hit(g, m) { g.play("weld", m.loud * 0.36); if (m.near) g.burst(m.x, m.y, m.z, [0xfff2c0, 0xffb040, 0xffd880], 4, 0.75, 0.028); } },
 };
 // Legs, back and head. w: how far he is into it, from 0 to 1. It is laid over the pose of somebody who just stands there.
 export function posture(p, t, w) {
