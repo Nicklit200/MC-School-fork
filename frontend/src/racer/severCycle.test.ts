@@ -60,7 +60,7 @@ describe('Sever far places', () => {
     expect([0, 1, 2, 3, 4, 5, 6].map((i) => cycle.grounded(s, i))).toEqual(['', '', '', 'none', 'none', 'none', 'none'])
     s.built.push(bike())
     expect([0, 1, 2, 3, 4, 5, 6, 7].map((i) => cycle.grounded(s, i))).toEqual(['', '', '', '', '', '', '', 'beast'])
-    expect(cycle.WHY.beast).toBe('Туда доедет только мотоцикл')
+    expect(cycle.WHY.beast).toBe('Туда доедет только мотоцикл или «Гром»')
     // Which road has to be free first is a question of its own, and the answer stays what it was.
     expect([3, 4, 5, 6].map((i) => lockOf(s, i).id)).toEqual(['bor', 'quarry', 'hospital', 'farm'])
     expect(cycle.WHY.none).toBe('Пешком не дойти: зомби там слишком быстрые. Нужен велосипед')
