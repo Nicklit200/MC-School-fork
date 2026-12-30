@@ -35,6 +35,8 @@ vi.mock('three', async (load) => {
   }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+// The pictures of the farm never come here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 
 const DT = 1 / 25
@@ -66,7 +68,7 @@ describe('Sever rescue in the game', () => {
     empty()
     // Whoever was on his way in the test before is brought home, so that nobody holds the hero up.
     if (s.zone) { if (g.mate) s.follow ??= { k: g.mate.k, hp: 100, left: 0 }; await go(0) }
-    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { lodge: 'smelter', adit: 'gunsmith', cell: 'carpenter' } })
+    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { lodge: 'smelter', adit: 'gunsmith', cell: 'carpenter', cab: 'mechanic' } })
     for (const k of Object.keys(s.count)) if (/^(out|freed|craft|once|own|met|way):/.test(k)) delete s.count[k]
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'once:zipgun': 1, 'open:chest': 1, 'open:truck': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, 'zone:3': 1 })
     s.gear = { weapon: inv.make('machete'), gun: null, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
@@ -79,7 +81,7 @@ describe('Sever rescue in the game', () => {
 
   const stop = () => { for (let i = 0; i < 5 && g.panel.mode; i++) g.panel.close(true) }
   // Who sits where: this one at this place, the others somewhere else.
-  const cast = (p: string, who: string) => { const rest = Object.keys(FOLK).filter((k) => k !== who), free = Object.keys(SPOT).filter((v) => v !== p); s.cast = { [p]: who, [free[0]]: rest[0], [free[1]]: rest[1] } }
+  const cast = (p: string, who: string) => { const rest = Object.keys(FOLK).filter((k) => k !== who), free = Object.keys(SPOT).filter((v) => v !== p); s.cast = { [p]: who, ...Object.fromEntries(free.map((v, i) => [v, rest[i]])) } }
   // The place is opened, whatever that takes elsewhere: he steps out. Up to the beginning of what comes then.
   async function open(p: string, who = s.cast[p]) {
     cast(p, who)

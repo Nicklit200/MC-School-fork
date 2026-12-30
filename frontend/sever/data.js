@@ -272,6 +272,8 @@ export const SPOT = {
   lodge: { zone: 1, title: "Дым над бором", text: "Найти, кто топит печь в бору", tool: [], first: "carpenter" },
   adit: { zone: 2, title: "Стук из карьера", text: "Откопать того, кто стучит", tool: ["pick"], first: "smelter" },
   cell: { zone: 3, title: "Голос в эфире", text: "Найти человека в депо", tool: ["crowbar", "cutter"], first: "gunsmith" },
+  // Nothing opens the cab: he needs time, and the hero has to give it to him, see combine.js.
+  cab: { zone: 4, title: "Гудки с фермы", text: "Найти, кто сигналит на ферме", tool: [], first: "mechanic" },
 };
 // Who can be found. at: the station he makes better. gifts: what he has ready now and then, pause: seconds until the next
 // one, brings: what he has with him. own: what he hands to the hero when he is free, and how much of it is left.

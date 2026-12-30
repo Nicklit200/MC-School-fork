@@ -8,6 +8,7 @@ import { SHELVES, shelf } from "./shelves.js";
 import { lodge, pointer, woodsman } from "./lodge.js";
 import { adit, signpost } from "./adit.js";
 import { cage } from "./cage.js";
+import { combine, signpost as ear } from "./cab.js";
 import { chainsaw } from "./saw.js";
 import { mine } from "./mine.js";
 import { garage, overall } from "./garage.js";
@@ -762,6 +763,8 @@ export function scenery(t, grade = 0, seed) {
   if (t === "moto") return metalwork(parked);
   if (t === "oldmoto") return metalwork((b) => wrecked(b, grade || {}));
   if (t === "cell") return cage(grade);
+  if (t === "cab") return combine();
+  if (t === "ear") return ear();
   if (["wall", "loop", "gate"].includes(t)) return fort(t, grade);
   if (t === "camp" || t === "hut") return home(t, grade);
   if (SHELVES[t]) { const { b, ends } = shelf(t, grade, seed); return unpack(b, ends, seed); }

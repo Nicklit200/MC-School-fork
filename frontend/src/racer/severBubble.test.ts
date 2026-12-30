@@ -324,6 +324,37 @@ describe('Sever talks in the game', () => {
     expect(windows).toEqual([])
   })
 
+  it('the mechanic too: he asks where he may sleep, gives away the spanner he has fought with, and says step by step what he needs', async () => {
+    s.cast = { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith', cab: 'mechanic' }
+    s.gear.weapon = inv.make('machete')
+    s.built = [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }]
+    Object.assign(s.count, { 'met:mechanic': 1, 'way:mechanic': 1, 'out:mechanic': 1 })
+    Object.assign(s, { follow: { k: 'mechanic', hp: 100, left: 0, met: 1, go: 1 }, track: 'cab', zone: 1, x: 0, z: 0 })
+    g.load()
+    expect([g.mate.name, g.ally && g.mate.k]).toEqual(['Михалыч', 'mechanic'])
+    // What he fights with is the very thing he is going to give away.
+    run(0.1)
+    expect([g.mate.tool.k, g.mate.tool.mesh.parent === g.mate.hold]).toEqual(['wrench', true])
+    await go(0)
+    windows = []
+    run(12, () => { empty(); return asked() })
+    expect([asked(), people.line(s, 'mechanic').text]).toEqual([people.TALK.mechanic.tent, 'Показать, где ставить палатку'])
+    await sleep(320)
+    button('yes').click()
+    const spot = [[-12, 10], [-14, 2], [-10, -8], [-15, 12], [8, 12], [-6, 14]].find(([x, z]) => { g.builder.aim(x, z); return !g.builder.hand.no })!
+    expect(spot, 'a free place').toBeTruthy()
+    for (let i = 0; i < 4 && g.builder.on; i++) { g.builder.put(); g.builder.look?.(1) }
+    expect([s.folk.mechanic.raw, s.gear.weapon, s.bag.some((o: any) => o?.k === 'machete'), $('#floats').textContent?.includes('+1 ' + ITEMS.wrench.name)]).toEqual([undefined, { k: 'wrench', n: 1, w: FOLK.mechanic.own[1] }, true, true])
+    const heard: string[] = []
+    run(6, () => { empty(); for (const t of plates()) if (t && !heard.includes(t)) heard.push(t) })
+    expect(heard).toEqual([people.TALK.mechanic.gives, people.TALK.mechanic.bench])
+    // The garage, its second level, the four parts, the motorcycle.
+    const man = () => g.life.list.find((v: any) => v.k === 'mechanic').o, hand = () => { Object.assign(s, { x: man().x + 1, z: man().z, track: people.line(s, 'mechanic')?.line || 'main' }); g.use(man()); run(0.1); return plates() }
+    const steps: [() => void, string][] = [[() => { s.built.push({ t: 'garage', x: -8, z: 6, rot: 0 }) }, 'up2'], [() => { s.built.at(-1).grade = 1 }, 'parts'], [() => { for (const k of ['frame', 'gastank', 'block']) s.chest[s.chest.indexOf(null)] = inv.make(k); s.chest[s.chest.indexOf(null)] = inv.make('tyre', 2) }, 'moto'], [() => { s.built.push({ t: 'moto', x: -8, z: 6, rot: 0, store: Array(30).fill(null) }) }, 'last']]
+    for (const [now, word] of steps) { now(); run(5, empty); expect(hand(), word).toEqual([(people.TALK.mechanic as any)[word]]); run(5, empty) }
+    expect(windows).toEqual([])
+  })
+
   it('a new trace, news of an older game, a beaten horde and the first gun open no window either', async () => {
     delete s.count['call:lodge']
     Object.assign(s, { x: 0, z: 8 })

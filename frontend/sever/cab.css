@@ -1,0 +1,13 @@
+/* The bar over the combine: how far he is with the starter, in three parts, see combine.js. */
+#crank { position: absolute; left: 0; top: 0; width: calc(var(--k) * 132); height: calc(var(--k) * 11); background: #0c1513d9; border: 1px solid #ffffff52; border-radius: 2px; box-shadow: 0 1px 6px #0009; }
+#crank i { position: absolute; left: 1px; top: 1px; bottom: 1px; width: var(--p); max-width: calc(100% - 2px); background: linear-gradient(#ffd977, #e8a62c); border-radius: 1px; }
+#crank b { position: absolute; top: -2px; bottom: -2px; left: 33.33%; width: 2px; margin-left: -1px; background: #0c1513; box-shadow: 0 0 0 0.5px #ffffff70; }
+#crank b + b { left: 66.66%; }
+#crank em { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding: 0 0.4em 1px; font-style: normal; font-size: max(11px, 0.92em); line-height: 1.25; white-space: nowrap; color: #ffe9c4; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
+/* They beat against it: nothing goes on. Three of them: it runs back. */
+#crank.held { border-color: #ff8a5a; animation: crank 0.5s infinite alternate; }
+#crank.held i { background: #9a9080; }
+#crank.back { border-color: #ff5140; animation: crank 0.26s infinite alternate; }
+#crank.back i { background: linear-gradient(#ff7a5a, #c8321f); }
+#crank.held em, #crank.back em { color: #ffb08a; font-weight: 700; }
+@keyframes crank { to { border-color: #ffffff40; box-shadow: 0 0 9px #ff5a3a; } }

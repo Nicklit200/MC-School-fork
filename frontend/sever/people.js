@@ -1,4 +1,4 @@
-// The people of the village. Places and persons are two things: who sits in the lodge, in the adit or in the cage is drawn
+// The people of the village. Places and persons are two things: who sits in the lodge, in the adit, in the cage or in the combine is drawn
 // anew in every game, and nobody knows his name and his trade before he has said it himself.
 // Only rules and words, no picture, so that tests can cover them.
 import { FOLK, PRINTS, SPOT, STEPS } from "./data.js";
@@ -6,6 +6,7 @@ import { built, levelOf } from "./inventory.js";
 import { lockOf } from "./roads.js";
 import { WHOLE, got, next } from "./wheels.js";
 import { fallen, size } from "./siege.js";
+import { PARTS, part } from "./combine.js";
 
 // ---------- who sits where ----------
 // Whoever is at home already, or is on his way, is no longer drawn. Those the player has been told about stay where they
@@ -47,6 +48,7 @@ const HEARD = {
   lodge: (s) => s.step >= SMOKE || !!built(s, "saw"),
   adit: (s) => !!built(s, "furnace") && !lockOf(s, 2) && !behind(s, "lodge"),
   cell: (s) => !!built(s, "bench") && !lockOf(s, 3) && (!!built(s, "bike") || !!s.count["zone:3"]) && !behind(s, "lodge"),
+  cab: (s) => !!built(s, "bike") && (!lockOf(s, 4) || !!s.count["zone:4"]) && !behind(s, "lodge"),
 };
 // Somebody waits there and can be heard. Who has been heard once does not fall silent.
 export const calling = (s, p) => waits(s, at(s, p)) && (!!s.count[heard(p)] || HEARD[p](s));
@@ -99,10 +101,16 @@ function fight(s) {
   const p = fallen(s), n = size(s);
   return s.zone !== SPOT.lodge.zone ? { text: WORDS.lodge.win } : p < n ? { text: WORDS.lodge.win, p, n } : { text: WORDS.lodge.won };
 }
+// Once he has heard what the man in the combine needs, he is told how far that is.
+function guard(s) {
+  if (!s.count["once:hold"] || open(s, at(s, "cab"))) return {};
+  const p = part(s);
+  return s.zone !== SPOT.cab.zone ? { text: WORDS.cab.again } : p < 1 ? { text: WORDS.cab.win, p: Math.floor(p * PARTS + 1e-6), n: PARTS } : { text: WORDS.cab.won };
+}
 // He is free, but he has not come along yet: he waits at his door.
 const freed = (s, p) => { const k = at(s, p); return open(s, k) ? { ...(met(s, k) ? { title: FOLK[k].name } : {}), text: "Позвать " + whom(s, k) + " в поселение" } : {}; };
 // Somebody out there, seen from here: nobody knows who it is.
-export const signal = (s, p) => (calling(s, p) ? { line: p, title: SPOT[p].title, spot: p, id: "find", text: SPOT[p].text, goal: p + ":" + SPOT[p].zone, ...(p === "lodge" ? fight(s) : {}), ...freed(s, p) } : null);
+export const signal = (s, p) => (calling(s, p) ? { line: p, title: SPOT[p].title, spot: p, id: "find", text: SPOT[p].text, goal: p + ":" + SPOT[p].zone, ...(p === "lodge" ? fight(s) : p === "cab" ? guard(s) : {}), ...freed(s, p) } : null);
 export const lines = (s) => [...Object.keys(FOLK).map((k) => line(s, k)), ...Object.keys(SPOT).map((p) => signal(s, p))].filter(Boolean);
 export const rested = calm;
 
@@ -137,6 +145,22 @@ export const WORDS = {
     cut: "Спилить замок", saw: "Пилю замок...", disc: "Для пилы нужен отрезной диск", lack: "Голыми руками не взять. Выкую лом на верстаке.",
     door: ["Живой! Бей по замку, он ржавый!", "Сзади! Они идут!", "Ещё немного. Дужка уже гнётся."],
   },
+  // He needs time, nothing else. win, won, again: the task on the farm, when it has driven, and from elsewhere. need, wait: what
+  // the hand says at the ladder. door: when he sees the hero, and at both coughs. wheat: the first push. stuck: they beat
+  // against it, amid: he is at work. go: it runs, end: it has run, last: somebody is still there. busy, held: over the bar.
+  cab: {
+    call: ["Гудки с фермы", "С фермы гудят. Три раза, и тихо. Там живые!"],
+    news: "С Тихой фермы слышны гудки: там живой человек.",
+    smell: "Три гудка, и тишина. Кто-то сигналит из поля.", post: "Указатель: комбайн в пшенице", afar: "С фермы слышны гудки. Там кто-то живой",
+    win: "Защитить комбайн", won: "Дождаться его у комбайна", again: "Отстоять комбайн на ферме", need: "Он заводит мотор, не подпускайте их", wait: "Сейчас он спустится", enter: "Позвать его",
+    hail: "Сюда! Я тут, в кабине!",
+    door: ["Мотор живой, стартёр сдох! Держи их, я заведу!", "Схватил! Эх, заглох... Гляди, лезут из сада!", "Почти! Ещё раз, и поедет! Они отовсюду!"],
+    wheat: "Пшеница шевелится! Сейчас полезут!",
+    stuck: ["Отгони их от борта! Не завести!", "Колотят! Контакт сбивают!", "Борт трещит! Убери их!"],
+    amid: ["Давай, родимая, давай!", "Искра есть! Ещё чуть!", "Кручу, кручу! Держись!", "Аккумулятор тянет! Ещё!"],
+    go: "Есть! Уйди с дороги!", end: "Всё. Отработала, старушка.", last: "Добей последних, и я спущусь!",
+    busy: "Заводит мотор", held: "Мешают!",
+  },
 };
 // What belongs to the person, never more than fits into a plate. tent: he asks for his place, who: whoever has not said it
 // on the way tells it when his tent stands. gives: when he gives the hero what he has fought with. Then what he needs, one
@@ -165,17 +189,13 @@ export const TALK = {
     gifts: { nails: "Надёргал тебе гвоздей. Лежат на полке.", "": "Напилил тебе досок. Лежат на полке." },
   },
   mechanic: {
-    gives: "«Держи ключ. Им я и гайки крутил, и черепа. Мне другой выкуешь».",
-    who: "«Ну, хозяйство вижу. Михалыч я, механик. Всё, что ездит, у меня поедет. Гараж есть, только тесный. Неси сталь, дубовые доски, пластик и болты, сделаем подъёмник».",
-    opens: "Теперь гараж можно улучшить, а потом собрать в нём мотоцикл.",
-    bare: "«Ну, хозяйство вижу. Михалыч я, механик. Всё, что ездит, у меня поедет. Поставь гараж, под открытым небом я гайки терять не буду». Когда гараж будет стоять, его можно будет улучшить и собрать в нём мотоцикл.",
-    bench: "Гараж нужен. Крыша, стены и чтобы ключи не ржавели.",
-    up2: "Подъёмник, лампа, верстак. Неси сталь, дубовые доски, пластик, болты и изоленту.",
-    parts: "Рама на ферме, бак в депо, колёса в больнице, двигатель в городке. Привезёшь, соберу зверя.",
-    moto: "Всё на месте, я уже примерил. Неси сталь, болты, изоленту и аккумулятор, и он зарычит.",
+    tent: "Где тут стоянка для палатки?", who: "Михалыч я, механик.", gives: "Держи ключ. Гайки и черепа берёт одинаково.",
+    bench: "Мне бы гараж. Под крышей ключи не ржавеют.",
+    up2: "Неси сталь, дуб, пластик, болты и изоленту.",
+    parts: "Рама, бак, колёса, мотор. Найдёшь, соберу зверя.",
+    moto: "Части на месте. Неси сталь, болты и аккумулятор.",
     last: "Мурлычет, слышишь? Не мотор, а кот.",
-    horde: "Отбились? А я под машиной лежал, думал, гроза.",
-    ask: "Что нужно для гаража", gifts: { tape: "Изоленту нашёл. На ней полмира держится.", fuel: "Слил тебе канистру. Не спрашивай откуда.", "": "Болтов тебе насыпал. Лежат на полке." },
+    gifts: { tape: "Изоленту нашёл. На ней полмира держится.", fuel: "Слил тебе канистру. Не спрашивай откуда.", "": "Болтов тебе насыпал. Лежат на полке." },
   },
   smelter: {
     tent: "Где тут место под палатку?", who: "Тимур я, плавильщик.", gives: "Держи клинок. Себе ещё накую.",
