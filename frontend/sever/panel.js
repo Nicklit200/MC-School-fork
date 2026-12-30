@@ -9,7 +9,7 @@ import { ROADS, feelOf, isClear, left, lockOf, opensWith, progressOf, total } fr
 import * as pit from "./campfire.js";
 import { plume } from "./smoke.js";
 import { arrange, many, most, room, stow, unload, used, where } from "./stock.js";
-import { WORDS, caller, guest, heard, lines, lives } from "./people.js";
+import { WORDS, caller, guest, heard, lines, lives, nameOf } from "./people.js";
 import { plans } from "./plans.js";
 import { createPack, route } from "./pack.js";
 import { NEAR, PARTS, WHY, afar, grounded, lack } from "./cycle.js";
@@ -189,7 +189,7 @@ export function createPanel(g) {
     });
     const out = Object.keys(SPOT).filter((v) => s.cast[v] && !s.folk[s.cast[v]]).map((v) => {
       const e = all.find((q) => q.spot === v);
-      return s.follow?.k === s.cast[v] ? row("", "next", "Незнакомец", "Идёт к выходу. Держите зомби подальше от него") : e && s.count[heard(v)] ? row("", "next", SPOT[v].title, "Там кто-то живой: " + ZONES[SPOT[v].zone].name, "", e) : null;
+      return s.follow?.k === s.cast[v] ? row("", "next", nameOf(s, s.cast[v]), "Пробивается с вами к выходу") : e && s.count[heard(v)] ? row("", "next", SPOT[v].title, "Там кто-то живой: " + ZONES[SPOT[v].zone].name, "", e) : null;
     }), hid = out.filter((v) => v === null).length;
     return '<section class="plan story folk"><small>Кого можно найти</small><h1>Выжившие</h1><ul>' + home.join("") + out.filter(Boolean).join("") + (hid ? row("", "lock", "Где-то ещё", "Есть и другие живые. Слушайте и смотрите по сторонам") : "") + "</ul></section>";
   }

@@ -28,8 +28,10 @@ export const heard = (p) => (p === "cell" ? "call" : "call:" + p);
 export const guest = (s, k) => !!s.folk[k]?.raw;
 // He has a place of his own and works for him.
 export const lives = (s, k) => !!s.folk[k] && !guest(s, k);
-export const nameOf = (s, k) => (s.folk[k] && !guest(s, k) ? FOLK[k].name : "Незнакомец");
-export const jobOf = (s, k) => (s.folk[k] && !guest(s, k) ? FOLK[k].job : "");
+// They have talked after he was free: since then his name and his trade are known.
+export const met = (s, k) => (s.follow?.k === k ? !!s.follow.met : !!s.folk[k] && (!guest(s, k) || !!s.folk[k].met));
+export const nameOf = (s, k) => (met(s, k) ? FOLK[k].name : "Незнакомец");
+export const jobOf = (s, k) => (met(s, k) ? FOLK[k].job : "");
 
 const SMOKE = STEPS.findIndex((v) => v.tasks.some((t) => t.key === "craft:spear")), at = (s, p) => s.cast[p], calm = (s) => Object.keys(FOLK).every((k) => !guest(s, k)) && !s.follow;
 // When somebody can be heard from there. One after the other: the next one only when the one before has a roof.
@@ -70,7 +72,7 @@ const WAY = {
 };
 // What this one is after now, or nothing.
 export function line(s, k) {
-  if (s.follow?.k === k) return { line: "lead", title: "Незнакомец", who: k, id: "lead", text: "Довести его домой", goal: "zone:0" };
+  if (s.follow?.k === k) return { line: "lead", title: nameOf(s, k), who: k, id: "lead", text: "Пробиться к тропе вместе", goal: "zone:0" };
   const p = FOLK[k], e = s.folk[k] && !guest(s, k) && WAY[k](s);
   return e ? { line: p.line, title: p.title, who: k, ...e } : null;
 }

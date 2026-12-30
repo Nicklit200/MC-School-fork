@@ -5,6 +5,8 @@ import { survivor, human, FACES, infected, beast, pose, item, dispose, textures 
 import { createWorld, prepare, lootFor } from "./world.js";
 import { createPanel } from "./panel.js";
 import { createBuilder } from "./builder.js";
+import { createAlly, seasoned } from "./ally.js";
+import { createMoment } from "./moment.js";
 import { aside, barred, crumble, hindrance, novel, repairs, scrap, titleOf } from "./yard.js";
 import { glyph, MARKS } from "./icons.js";
 import { ROADS, RUN, firstLock, isRun, left, lockOf, opensWith, trip } from "./roads.js";
@@ -364,7 +366,6 @@ function load(arrive) {
   setMood(s.zone);
   for (const p of world.spawns) if (!s.dead.includes(p.id)) spawn(p.kind, p.x, p.z, p);
   den.enter(world, s, foes, world.wind);
-  pass();
   floorY = world.floor(s.x, s.z, s.l || 0);
   if (s.wave) spawnWave();
   life.start();
@@ -653,65 +654,13 @@ function beside() {
   mate.way = null;
   unstick(mate);
 }
-function hurtMate(n) {
-  s.follow.hp -= n;
-  play("hurt");
-  float(mate, "−" + n, "hurt");
-  burst(mate.x, 1.2, mate.z, [0x7a1512], 4, 0.6, 0.06);
-  if (s.follow.hp > 0) return;
-  s.follow.hp = 0;
-  mate.down = true;
-  banner("Помогите ему подняться", mate.name + " ранен");
-}
-// He goes to the path by which they came in, on his own and slower than the hero, and does not wait for him. What he needs
-// is somebody who keeps them off his back. At the path he stands and waits.
-const PLOD = 1.25, gateway = () => ({ x: world.start[0], z: world.start[1] });
-// The point of the border behind it.
-const brink = () => { const { x, z } = gateway(), far = world.edge + 0.9; return Math.abs(x) > Math.abs(z) ? { x: Math.sign(x) * far, z } : { x, z: Math.sign(z || 1) * far }; };
-function moveMate(dt) {
-  const m = mate, to = gateway(), away = Math.hypot(to.x - m.x, to.z - m.z);
+// Over the threshold and one step aside, see den.js.
+function comeOut(m, dt) {
   m.idle = (m.idle || 0) + dt;
-  if (m.out) { if (den.step(m, dt)) m.then(); pose(m.rig, { phase: m.phase, move: m.move, idle: m.idle, crouch: den.site.bend?.(m.z - den.o.z) || 0 }); m.g.position.set(m.x, m.high, m.z); return void (m.g.rotation.y = m.dir); }
-  m.down = s.follow.hp <= 0;
-  m.lie = Math.max(0, Math.min(1, (m.lie || 0) + (m.down ? dt : -dt) * 2));
-  if (!m.down && combat <= 0) s.follow.hp = Math.min(100, s.follow.hp + dt);
-  let go = null;
-  // Somebody has him by the sleeve: he only gets on step by step.
-  const held = foes.some((f) => f.alert && !f.sleep && !f.spec.timid && Math.hypot(f.x - m.x, f.z - m.z) < 1.5), speed = held ? PLOD * 0.5 : PLOD;
-  if (!m.down && away > 1.3) {
-    m.there = false;
-    if ((m.think -= dt) < 0) { m.think = 0.7; m.way = world.path(m, to); }
-    while (m.way?.length && Math.hypot(m.way[0].x - m.x, m.way[0].z - m.z) < 0.35) m.way.shift();
-    const n = m.way?.[0] || to, l = Math.max(0.01, Math.hypot(n.x - m.x, n.z - m.z)), x = m.x, z = m.z;
-    go = [(n.x - m.x) / l, (n.z - m.z) / l];
-    const turn = Math.atan2(go[0], go[1]) - m.dir;
-    m.dir += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 7);
-    slide(m, go[0] * speed * dt, go[1] * speed * dt, 0.24, "hero");
-    world.place?.step(m);
-    m.phase += dt * speed * 2.6;
-    // Hopelessly stuck: a step further on, out of whatever holds him.
-    m.still = Math.hypot(m.x - x, m.z - z) < speed * dt * 0.15 ? m.still + dt : 0;
-    if (m.still > 1.5) { m.still = 0; m.x = n.x; m.z = n.z; unstick(m); }
-  } else if (!m.down && !m.there) { m.there = true; float(m, "Я у тропы, сюда!", "good"); }
-  if (!go && !m.down) { const turn = Math.atan2(s.x - m.x, s.z - m.z) - m.dir; m.dir += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 4); }
-  m.move += ((go ? Math.min(1, speed / 3) : 0) - m.move) * Math.min(1, dt * 10);
-  Object.assign(s.follow, { x: +m.x.toFixed(2), z: +m.z.toFixed(2) });
-  pose(m.rig, { phase: m.phase, move: m.move, idle: m.idle, crouch: 0 });
-  m.g.position.set(m.x, m.lie * 0.17 + foot(m), m.z);
-  m.g.rotation.set(-m.lie * 1.5, m.dir, 0, "YXZ");
-}
-// They have heard everything. Small packs come for the two of them until they are out. How many are still on their way is
-// remembered in s.follow.left.
-// Past the chapter of the bicycle he is well armed: then more of them come, and big ones among them.
-const WHEELS = STEPS.findIndex((v) => v.tasks[0].key === "build:bike"), seasoned = () => s.step > WHEELS;
-let chaseAt = 3;
-function chase(dt) {
-  if (!s.zone || !(s.follow.left > 0) || (chaseAt -= dt) > 0) return;
-  chaseAt = 3.6 + Math.random() * 1.6;
-  if (foes.filter((f) => f.alert && !f.spec.timid && dist(f, mate) < 14).length > 6) return;
-  const n = Math.min(s.follow.left, 3 + Math.floor(Math.random() * 2));
-  s.follow.left -= n;
-  ambush(mate, n, s.zone > 1 || seasoned());
+  if (den.step(m, dt)) m.then();
+  pose(m.rig, { phase: m.phase, move: m.move, idle: m.idle, crouch: den.site.bend?.(m.z - den.o.z) || 0 });
+  m.g.position.set(m.x, m.high, m.z);
+  m.g.rotation.y = m.dir;
 }
 // Finds a free spot for a home, the closer to the station he works at the better, and one where the tent may really stand.
 function settle() {
@@ -723,7 +672,7 @@ function settle() {
   }
   const at = list.sort((a, c) => a.d - c.d).find(({ x, z }) => !hindrance(world, s, { t: "camp", x, z, rot: 0, folk: k })) || { x: -15, z: 14 };
   // raw: the tent stands where there was room, the player has not said yet where he wants it.
-  s.folk[k] = { x: at.x, z: at.z, t: s.time, raw: 1 };
+  s.folk[k] = { x: at.x, z: at.z, t: s.time, raw: 1, met: 1 };
   s.follow = null;
   load();
 }
@@ -743,9 +692,12 @@ function housed(k) {
   for (const o of world.objects) if (o.folk === k) { if (o.rig) o.name = nameOf(s, k); else o.guest = false; }
   gainXp(60);
   play("chapter");
+  // What he has fought with is for the hero now, once.
+  const given = !s.count["own:" + k] && handOver(s, ...FOLK[k].own);
+  s.count["own:" + k] = 1;
   bringOwn(k);
   changed(true);
-  panel.open("dialog", { title: FOLK[k].name + ", " + FOLK[k].job, text: built(s, FOLK[k].at) ? t.who + " " + t.opens : t.bare, actions: [["Договорились", null]] });
+  panel.open("dialog", { title: FOLK[k].name + ", " + FOLK[k].job, text: (built(s, FOLK[k].at) ? t.who + " " + t.opens : t.bare) + (given ? " " + t.gives : ""), actions: [["Договорились", () => given && say(given)]] });
 }
 // What only he has: without it his masterpiece could never be made again.
 const owns = (k) => count({ ...s, zone: 0 }, k) > 0 || [...Object.values(s.gear), ...s.truck, ...s.gift, ...Object.values(s.rests).flat()].some((o) => o?.k === k);
@@ -814,12 +766,11 @@ function rally(kinds) {
 // The way is free: it flies open, he comes out, and what is his is in the hero's hand at once. again: it has been open since
 // the last time.
 function unbar(o, again) {
-  const k = o.who, [own] = FOLK[k].own, { chase: many, last } = den.site;
+  const k = o.who, { chase: many } = den.site;
   Object.assign(o, { empty: true, open: true, node: null });
   s.count["out:" + k] = 1;
-  s.follow = { k, hp: 100, left: again ? 5 : many + (seasoned() ? 6 : 0), ...(again ? {} : { own: 1 }) };
-  // Those who come at once have their moment first, then the small packs begin.
-  chaseAt = again ? 3 : 8;
+  // met: they have talked, go: they are on their way.
+  s.follow = { k, hp: 100, left: again ? 5 : many + (seasoned(s) ? 6 : 0), met: again ? 1 : 0, go: 0 };
   den.open();
   escort();
   play("door");
@@ -827,24 +778,15 @@ function unbar(o, again) {
     play("break");
     shake = 0.2;
     for (const f of foes) if (!f.sleep && !isBoss(f) && dist(f) < 13) f.alert = true;
-    // He carries it out himself.
-    mate.gift = item(own).mesh(mate.hold);
-    mate.gift.rotation.x = ITEMS[own].slot === "gun" ? Math.PI : Math.PI / 2 - 0.25;
   }
-  den.fetch(mate, () => {
-    const told = pass();
-    panel.open("dialog", { title: "Он свободен", text: lead(o.t, again) + (told ? " " + TALK[k].gives : ""), actions: [["Иди, я прикрою", () => { if (!again) rally(last); if (told) say(told); }]] });
-  });
+  // Out he comes, saves the hero, they talk, and then they fight their way out together. Who has been out before needs only a word.
+  den.fetch(mate, () => (again ? converse(o.t, k) : moment.start(mate, () => converse(o.t, k))));
   changed();
 }
-// He gives it away once, even if the page was gone in between.
-function pass() {
-  if (!s.follow?.own) return "";
-  delete s.follow.own;
-  const told = handOver(s, ...FOLK[s.follow.k].own);
-  if (mate?.gift) { mate.gift.removeFromParent(); dispose(mate.gift); mate.gift = null; }
-  if (hero) changed();
-  return told;
+// The talk after he is free: who he is, what we are, and whether he comes along. Then both set out.
+function converse(p, k) {
+  const again = !!s.follow.met;
+  panel.open("dialog", { title: "Он свободен", text: lead(p, again), actions: [["Пробиваемся вместе", () => { Object.assign(s.follow, { met: 1 }); ally.go(mate, again); changed(); }]] });
 }
 // hard: a big one comes with them now and then.
 function ambush(o, n, hard) {
@@ -1121,8 +1063,6 @@ function die(from) {
   play("death");
   const left = mate?.name, lost = s.wave, horde = s.raid === "horde";
   reserve = [];
-  // What the freed one was about to give him is not lost.
-  pass();
   afterDeath(s);
   s.zone = 0;
   s.risen = false;
@@ -1566,6 +1506,14 @@ const raising = createRaising({
   done() { play("chapter"); setTimeout(() => document.body.classList.remove("raising"), 4200); banner(FOLK.carpenter.name + ": «Вот теперь это дом. Пусть стучатся»", "Крепкий дом построен"); },
 });
 
+// Whoever has been freed fights beside the hero, see ally.js, and the moment he steps out, see moment.js.
+const helpers = {
+  s, scene, play, float, burst, banner, say, speak, kill, noise, slide, unstick, foot, spawn, ambush, dist, hidden, isBoss, isBig, tracer, save, changed, gainXp, project, item, dispose, den: () => den,
+  get world() { return world; }, get foes() { return foes; }, get mate() { return mate; }, get hero() { return hero; }, get cam() { return cam; }, get camAt() { return camAt; },
+  get combat() { return combat; }, set combat(v) { combat = v; }, get facing() { return facing; }, set facing(a) { facing = a; }, shake: (v) => (shake = Math.max(shake, v)),
+};
+const ally = createAlly(helpers), moment = createMoment(helpers);
+
 // The people at home live their own day, see life.js.
 const life = createLife({
   s, scene, play, burst, get world() { return world; }, get foes() { return foes; }, clock: () => clock, called: () => way?.o, usable: actionable,
@@ -1934,7 +1882,7 @@ function rim() {
   s.z = Math.max(-limit, Math.min(limit, s.z));
   const out = Math.max(Math.abs(s.x), Math.abs(s.z)) > world.edge + 0.6;
   // With somebody to bring home only the path by which they came leads out.
-  const path = mate && gateway(), stuck = mate && (mate.down ? "Он ранен. Вернитесь и поднимите его" : Math.hypot(s.x - path.x, s.z - path.z) > 8 ? "С ним домой только той же тропой, которой вы пришли" : dist(mate) > 7 ? "Дождитесь его: он ещё идёт к тропе" : "");
+  const path = mate && ally.gateway(), stuck = mate && (mate.down ? "Он ранен. Вернитесь и поднимите его" : Math.hypot(s.x - path.x, s.z - path.z) > 8 ? "С ним домой только той же тропой, которой вы пришли" : dist(mate) > 7 ? "Дождитесь его: он ещё идёт к тропе" : "");
   if (out && !atEdge && stuck) { atEdge = true; say(stuck); }
   else if (out && !atEdge && !s.wave) { atEdge = true; panel.open("map", { place: goalZone() ?? (s.zone ? 0 : 1) }); }
   if (!out && Math.max(Math.abs(s.x), Math.abs(s.z)) < world.edge) atEdge = false;
@@ -2029,7 +1977,7 @@ function moveFoe(f, dt) {
     if (!f.done && f.act > 0.5) {
       f.done = true;
       if (f.at) { if (s.built.includes(f.at)) hitWall(f.at, spec.hit); }
-      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { if (prey === s) damage(spec.hit, spec.name.toLowerCase()); else hurtMate(spec.hit); if (paused) return; }
+      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { if (prey === s) damage(spec.hit, spec.name.toLowerCase()); else ally.hurt(mate, spec.hit); if (paused) return; }
       else play("swing");
     }
     if (f.act >= 1) f.act = 0;
@@ -2181,7 +2129,7 @@ function goal() {
   if (far) g = toBike(far);
   let lock = locked(g);
   // With somebody to bring home there is no way to any other place.
-  if (mate && s.zone) return mate.down ? { at: mate, tip: "Поднимите его" } : { at: brink(), tip: mate.there ? "Выходите вместе" : "Не подпускайте к нему зомби" };
+  if (mate && s.zone) return mate.down ? { at: mate, tip: "Поднимите его" } : { at: ally.brink(), tip: mate.there ? "Выходите вместе" : "Пробивайтесь к тропе вдвоём" };
   // Nobody frees a road with empty hands.
   const arm = lock && !g.tip && unarmed();
   if (arm) lock = locked((g = arm));
@@ -2492,6 +2440,8 @@ let dark = 0;
 function update(dt) {
   clock += dt;
   s.time += dt;
+  // While somebody comes to his help nothing else moves.
+  if (moment.on) return moment.step(dt);
   if ((incomeAt -= dt) < 0) { earned(); incomeAt = Math.min(2, until(s) + 0.05); }
   cd -= dt;
   combat -= dt;
@@ -2545,7 +2495,9 @@ function update(dt) {
   if (job?.rest) { const { x, z, rot } = job.o, c = Math.cos(rot), n = Math.sin(rot); hero.g.position.set(x - 0.36 * c + 0.1 * n, floorY - 0.02, z + 0.1 * c + 0.36 * n); hero.g.rotation.y = rot; }
   for (const f of [...foes]) { moveFoe(f, dt); if (paused) return; }
   // How he is stands over his head, or the hero would learn too late that he is in trouble.
-  if (mate) { moveMate(dt); if (mate) { gauge(mate, s.follow.hp / 100, !mate.down && !mate.out, 1.2); chase(dt); } }
+  // The page was gone in the middle of it: they talk now, or set out.
+  if (mate && !mate.out && !s.follow.go && !panel.mode) { if (s.follow.met) ally.go(mate, true); else return converse(spotOf(s, mate.k), mate.k); }
+  if (mate) { if (mate.out) comeOut(mate, dt); else { ally.move(mate, dt); if (mate) ally.waves(mate, dt); } if (mate) gauge(mate, s.follow.hp / 100, !mate.down && !mate.out && !!s.follow.go, 1.2); }
   den.listen(dt, !!job || hunted(12));
   life.update(dt);
   if (roll) somersault(hero, roll.t, facing);
