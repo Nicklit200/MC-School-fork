@@ -45,7 +45,7 @@ const RUST = [0x9c5a34, 0x6a3a24, 0x8a8f92];
 // What kind of a car it is, by its number: the same for everybody who comes back. A locked one stays locked.
 export function nature(c, zone) {
   const n = hash("car" + zone + c.id), o = c.o, open = !!o.open || c.kind === "grom" || c.kind === "tractor" || zone < 4;
-  return { burnt: !!o.burnt, locked: !open && n % 10 < 3, lamps: !!o.lit || (c.kind !== "grom" && (n >> 4) % 10 < 4), weak: c.kind === "grom", pocket: POCKET[(n >> 7) % POCKET.length], hex: 1 + ((n >> 9) % 5) * 0.05 };
+  return { burnt: !!o.burnt, locked: !open && (n >>> 0) % 10 < 3, lamps: !!o.lit || (c.kind !== "grom" && (n >>> 4) % 10 < 4), weak: c.kind === "grom", pocket: POCKET[(n >>> 7) % POCKET.length], hex: 1 + ((n >>> 9) % 5) * 0.05 };
 }
 // Where it can go: points along its outline, so many of them touch something. A car that stands in a hedge already may leave it.
 export function touches(c, x, z, rot, blocked) {
@@ -71,7 +71,7 @@ export function steer(c, dir, dt, lean = 0) {
 // ---------- in the game ----------
 export function createCars(g) {
   const { s } = g;
-  let list = [], at = null, sat = null, grip = null, armed = null, dock = null, lean = 0, zoom = 1, thin = new Map(), beat = 0, bar = null, near = null;
+  let list = [], at = null, sat = null, grip = null, armed = null, dock = null, lean = 0, zoom = 1, thin = new Map(), beat = 0, bar = null;
   const idOf = (c) => [c.l, Math.round(c.x * 5), Math.round(c.z * 5)].join(":");
 
   // A new place: every car that stands in it.
@@ -93,7 +93,7 @@ export function createCars(g) {
   }
   // In its room it stands on concrete, and the lamps are on.
   function light(c) { const on = !!homed(s), room = g.world.objects.find((o) => o.t === "carbay"); c.y = on ? 0.05 : 0; c.model.position.y = c.y; room?.g.userData.lights(on); }
-  function leave() { grip = dock = null; if (sat) { manned(sat.c, false); sat = null; show(false); } at = near = null; zoom = 1; }
+  function leave() { grip = dock = null; if (sat) { manned(sat.c, false); sat = null; show(false); } at = null; zoom = 1; }
   // Doors and lids as they stand while nobody touches them.
   function rest(c) { const u = c.model.userData; c.door = u.door ? (u.door.rest ? 1 : 0) : 0; c.half = u.door?.rest ? u.door.rest / u.door.open : 0; c.door = c.half; c.lid = c.find?.seen && c.find.kind.lid ? 1 : 0; swing(c); }
   // It leaves the big drawing of the place and gets a body of its own.
@@ -140,7 +140,6 @@ export function createCars(g) {
     let best = null, bd = NEAR;
     for (const c of list) { if (abs(c.x - s.x) > 4.2 || abs(c.z - s.z) > 4.2) continue; const d = hull(c, s); if (d <= bd && (c.l || 0) === (s.l || 0)) { bd = d; best = c; } }
     if (best && g.world.place && !g.reaches(best)) best = null;
-    near = best;
     if (!best) return (at = null);
     const what = deed(best);
     if (!what) return (at = null);
@@ -252,7 +251,7 @@ export function createCars(g) {
     c.shake = 0.1;
     sat.horn = 0.7;
     g.play(c.is.weak ? "croak" : "honk", 1, c.is.hex);
-    horn(g.foes.filter((f) => g.free(f)), c, LOUD);
+    horn(g.foes.filter((f) => g.free(f)), c, LOUD, s.time);
   }
   function lamps() {
     const { c } = sat;
@@ -394,7 +393,7 @@ export function createCars(g) {
   }
   // Whoever is in its way is pushed aside, slowly.
   function shove(c, to) {
-    for (const f of g.foes) {
+    for (const f of g.mate ? [...g.foes, g.mate] : g.foes) {
       if (f.sleep || (f.l || 0) !== (c.l || 0) || abs(f.x - c.x) > 4 || abs(f.z - c.z) > 4) continue;
       const [u, v] = seen({ ...c, ...to }, f), { hw, hd } = c.m, r = 0.34;
       if (abs(u) > hw + r || abs(v) > hd + r) continue;
@@ -483,7 +482,6 @@ export function createCars(g) {
     beat += dt;
     if (sat) sitting(dt);
     if (dock) docking(dt);
-    if (near && !near.model && hull(near, s) < NEAR) wakeUp(near);
   }
   function animate(dt) {
     for (const c of list) {

@@ -66,7 +66,8 @@ const stuckIn = (world: any, p: any) => !doorway(p) && world.blocked(p.o.x, p.o.
 describe('Sever people at home', () => {
   it('have their round: work, fire, well, door and a word with each other, calmly and never through anything', () => {
     const v = village(), seen: Record<string, Set<string>> = Object.fromEntries(ALL.map((k) => [k, new Set()])), last: Record<string, [number, number]> = {}
-    v.run(1800, () => {
+    // Long enough for the mechanic too: he is so much at his work that he comes to the well only now and then.
+    v.run(3000, () => {
       for (const p of v.life.list) {
         expect(stuckIn(v.world, p), p.k + ' at ' + p.o.x + ':' + p.o.z).toBe(false)
         if (p.at && !p.way) seen[p.k].add(p.at.id)

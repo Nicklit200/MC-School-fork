@@ -260,7 +260,7 @@ describe('Sever mechanic at work', () => {
     return { s, g, life, run, world, p: life.list[0] }
   }
 
-  it('is busy all day: at the bench, at the tyres, at the engine, with the torch and under the old pickup', () => {
+  it('is busy all day: at the bench, at the tyres, at the engine, with the torch and under the old car', () => {
     for (const [grade, moto, want] of [[0, false, ['kick', 'turn', 'under', 'wipe']], [1, false, ['kick', 'listen', 'turn', 'under', 'weld', 'wipe']], [1, true, ['kick', 'listen', 'turn', 'under', 'weld', 'wipe']]] as [number, boolean, string[]][]) {
       const v = village({ built: [{ t: 'garage', x: -2, z: 11, rot: 0, grade }, bike(), ...(moto ? [{ t: 'moto', x: 0, z: 0, rot: 0, store: Array(30).fill(null) }] : [])] }), did = new Set<string>()
       let busy = 0, all = 0, low = 0, stuck = 0
@@ -340,9 +340,9 @@ describe('Sever garage in the game', () => {
     expect(g.nearest()?.t).not.toBe('garage')
   })
 
-  it('shows what is made there: the box, the motorcycle with its parts, the spanner, petrol, and the pickup as a promise', () => {
+  it('shows what is made there: the box, the motorcycle with its parts, the spanner, petrol, and the car as a promise', () => {
     g.use(near('garage'))
-    expect([g.panel.mode, cards()]).toEqual(['craft', ['recipe:up', 'recipe:trunk', 'recipe:moto', 'recipe:wrench', 'recipe:fuel', 'recipe:pickup']])
+    expect([g.panel.mode, cards()]).toEqual(['craft', ['recipe:up', 'recipe:trunk', 'recipe:moto', 'recipe:wrench', 'recipe:fuel', 'recipe:grom']])
     // The big box: it stays in the window, and the bicycle carries it at once.
     expect(text('.plan h2')).toBe('Большой короб')
     const own = near('bike'), was = own.g
@@ -358,8 +358,9 @@ describe('Sever garage in the game', () => {
     op('part:battery').click()
     expect(text('.plan .where')).toBe('Аккумулятор: уже на складе')
     expect([text('.plan .warn'), op('make').disabled]).toEqual(['Нужен механик. Ищите живых людей: кто-то из них это умеет.', true])
-    op('recipe:pickup').click()
-    expect([text('.plan h2'), /схема/.test(text('.plan')!), /аэродроме/.test(text('.plan')!), document.querySelector('.plan footer')]).toEqual(['Уровень 3: пикап', true, true, null])
+    op('recipe:grom').click()
+    // The car: what it takes, and where each of it will be found.
+    expect([text('.plan h2'), document.querySelectorAll('.plan .parts li').length, /дальними местами/.test(text('.plan')!), document.querySelector('.plan footer')]).toEqual(['«Гром»', 5, true, null])
     op('recipe:up').click()
     expect(text('.plan')).toMatch(/Откроется: мотоцикл, разводной ключ, канистра бензина/)
     expect(op('raise').disabled).toBe(true)

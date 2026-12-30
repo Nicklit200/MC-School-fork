@@ -1582,7 +1582,7 @@ const raising = createRaising({
 // Whoever has been freed fights beside the hero, see ally.js, and the moment he steps out, see moment.js.
 // Every car is a thing, see cars.js.
 const cars = createCars({
-  s, play, burst, say, fail, changed, save, unstick, slide, noise, get world() { return world; }, get foes() { return foes; }, get facing() { return facing; }, set facing(a) { facing = a; },
+  s, play, burst, say, fail, changed, save, unstick, slide, noise, get world() { return world; }, get foes() { return foes; }, get mate() { return mate; }, get facing() { return facing; }, set facing(a) { facing = a; },
   float: (text, cls) => float(s, text, cls), shake: (v) => (shake = Math.max(shake, v)), hurt: (n) => damage(n, "зомби"), pull: () => Math.hypot(...pull()), free: (f) => !f.sleep && !hidden(f) && !f.spec.timid && !f.busy,
   hush() { setAuto(false); job = way = swingAt = null; swing = gunAt = 0; hitting = firing = false; setSneak(false); hold(null); },
   // It stands in its room for the first time: the one thing he says about it.
@@ -1596,7 +1596,7 @@ const helpers = {
   get combat() { return combat; }, set combat(v) { combat = v; }, get facing() { return facing; }, set facing(a) { facing = a; }, shake: (v) => (shake = Math.max(shake, v)),
   get corpses() { return corpses; }, get motor() { return power.motor; }, host: floats, muzzle, spot: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, puff: (x, y, z, hex, wide, long) => puffs.add(x, y + floorY, z, hex, wide, long),
   // For a scene: the hero puts down whatever he was doing, and stands.
-  still() { rest(); getUp(); paused = false; swing = gunAt = 0; hold(inHand()); },
+  still() { cars.leave(); rest(); getUp(); paused = false; swing = gunAt = 0; hold(inHand()); },
   stance(more) { pose(hero, { phase, move: (hero.move = 0), idle: clock, ...more }); power.brace(hero, held?.k, held?.m, STILL); hero.g.position.set(s.x, floorY, s.z); hero.g.rotation.y = facing; },
 };
 const ally = createAlly(helpers), moment = createMoment(helpers);
@@ -2096,7 +2096,7 @@ function moveFoe(f, dt) {
   } else if (f.lure) {
     // The horn of a car: he goes there and beats against it, see parking.js.
     speed *= 0.85;
-    go = follow(f, dt, { hull: cars.hull, path: (a, c) => world.path(a, c, 30000, "foe"), strike: (q, c) => Object.assign(q, { at: c, act: 0.01, done: false, wait: spec.delay }) });
+    go = follow(f, s.time, dt, { hull: cars.hull, path: (a, c) => world.path(a, c, 30000, "foe"), strike: (q, c) => Object.assign(q, { at: c, act: 0.01, done: false, wait: spec.delay }) });
   } else if (f.post) {
     // He beats against the door of somebody who hides until he sees the hero.
     speed *= 0.42;
