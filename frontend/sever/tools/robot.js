@@ -19,7 +19,8 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
     for (const f of run.near) {
       const away = f.z - run.m;
       if (n >= N || (f.state !== "seen" && f.state !== "grab") || f.hit || away < (f.do === "chase" ? -4 : -0.6) || away > (f.do === "crawl" || f.do === "lie" ? Math.min(far, 14) : far)) continue;
-      X[n] = f.x + (rnd() + rnd() - 1) * err * 1.5; Z[n] = away; R[n] = f.r; A[n] = f.aim ?? f.x; S[n] = f.v;
+      // Of somebody who leaps he sees the line on the ground: there he will be.
+      X[n] = (f.mark ?? f.x) + (rnd() + rnd() - 1) * err * 1.5; Z[n] = away; R[n] = f.r; A[n] = f.aim ?? f.x; S[n] = f.v;
       // 0 stands, 1 goes his own way, 2 comes for him, 3 has chosen his spot, 4 draws level and cuts in.
       K[n] = f.do === "chase" ? 4 : f.do === "drift" || f.do === "charge" || f.do === "cut" ? 1 : f.state === "grab" ? 3 : f.do === "hunt" || f.do === "turn" || f.do === "step" || f.do === "rise" ? 2 : 0;
       V[n] = f.vx; when[n] = f.do === "charge" ? f.v : f.do === "hunt" ? f.v * 0.4 : 0;

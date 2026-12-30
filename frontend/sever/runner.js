@@ -4,6 +4,7 @@ import { RUN, canShoot, feelOf, finishRun, foesOf, left, startRun, stepRun, tota
 import { glyph } from "./icons.js";
 import { play } from "./sound.js";
 import "./fogsound.js";
+import "./cries.js";
 import { num } from "./guns.js";
 
 // Half of the screen is a direction. A narrow strip in the middle means straight on.
@@ -30,6 +31,8 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
   const $ = (q) => box.querySelector(q), dots = [...box.querySelectorAll(".way u")];
   const say = (t, sec = 2) => { note = t; noteUntil = run.t + sec; };
   const armed = () => (gun ? shots() : 0);
+  // A word about somebody new, once.
+  const teach = (k, text) => { const c = s?.count; if (!c || c["met:run:" + k]) return; c["met:run:" + k] = 1; say(text, 4); };
   // The word flies up where the bullet went past.
   function miss(f) { const el = document.createElement("span"), [x, y] = view.spot(f, innerWidth, innerHeight); el.className = "miss"; el.textContent = "Мимо"; el.style.left = x + "px"; el.style.top = Math.max(60, y) + "px"; box.append(el); setTimeout(() => el.remove(), 900); }
 
@@ -140,6 +143,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
   const voice = (name, v, pan, rest) => { if (run.t < hush) return; hush = run.t + rest; play(name, v, undefined, pan); };
   function event(e) {
     const f = e.id ? run.near.find((o) => o.id === e.id) || run.foes.find((o) => o.id === e.id) : null, pan = f ? Math.max(-0.95, Math.min(0.95, (f.x - run.x) / 7)) : 0;
+    if (e.t === "seen" && f.look === "bloater" && gun && armed()) teach("bloater", "Бурдюк: выстрел издали, и он снесёт всех рядом");
     if (e.t === "wake") voice("groan", 0.85, pan, 0.3);
     else if (e.t === "seen") { if (f.do === "drift" || f.do === "stand") voice("groan", 0.35, pan, 0.8); }
     // A runner is heard before he is seen, and from which side.
@@ -150,6 +154,9 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
       // Missed by a hand's breadth: the heart stops for a moment.
       if (run.t - slowAt > 7 && !steady) { slow = 0.34; slowAt = run.t; }
     }
+    else if (e.t === "coil") { play("coil", 1, undefined, pan); teach("leaper", "Прыгун: он прыгнет туда, куда ведёт линия. Уйдите с неё"); }
+    else if (e.t === "pounce") play("leap", 1, undefined, pan);
+    else if (e.t === "blast") { view.blast(f); play("splat", 0.9, undefined, pan * 0.6); }
     else if (e.t === "trip") { view.trip(e.high); play("thud"); onHurt?.(run.hp); }
     else if (e.t === "edge") play("rustle", 0.6, undefined, Math.sign(run.x) * 0.8);
     else if (e.t === "shot" || e.t === "miss") {

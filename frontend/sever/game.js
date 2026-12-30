@@ -35,7 +35,7 @@ import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten } from
 import { createPower, powered, handOver } from "./power.js";
 import { createDen } from "./den.js";
 import { lurk } from "./lurk.js";
-import { createKinds } from "./kinds.js";
+import { createKinds, recruits } from "./kinds.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
 const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
@@ -586,6 +586,8 @@ function teamOf() {
   if (s.raid !== "horde") return [[], ["walker", "walker", "runner", "walker", "walker", "runner"], ["runner", "runner", "walker", "heavy", "walker", "walker", "heavy", "walker"], ["heavy", "runner", "walker", "runner", "heavy", "walker", "walker", "boss", "walker", "runner", "walker"]][s.wave];
   const lv = s.hordes, n = Math.min(34, 6 + lv * 3 + s.wave * 3);
   const team = Array.from({ length: n }, (_, i) => (i % 5 === 4 && (lv || s.wave > 1) ? "heavy" : i % 3 === 2 ? "runner" : "walker"));
+  // From one horde to the next somebody new is among them, in the place of an ordinary one.
+  for (const [i, k] of recruits(lv, s.wave)) if (team[i] === "walker") team[i] = k;
   if (s.wave === 3 && lv && lv % 2 === 0) team.push("boss");
   return team;
 }

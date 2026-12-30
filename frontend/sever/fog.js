@@ -232,7 +232,7 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     faces += tools.build(field);
     field.updateMatrixWorld(true);
     for (const o of field.children) sights.push({ o, edge: new T.Box3().setFromObject(o).max.z, goal: false });
-    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, most: feel.most + 3, soft, far: feel.appear * 1.36 });
+    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: feel.most + 3, soft, far: feel.appear * 1.36 });
     mob.size(tall);
   }
   const lean = road.by === "cycle" ? 0.13 : 0;
@@ -344,6 +344,8 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     // run and f: the one he aimed at. The last shot of a gun is the end of it.
     shot(run, f, hit) { kick = 1; bullet(f, hit, run); },
     disarm() { gun = null; right.userData.gun.visible = false; },
+    // Somebody bursts over there: a cloud, and a wave over the ground.
+    blast(f) { mob.burst(f); cloud = 1; dust.forEach((s, i) => (s.userData = { x: f.x + (i - 1.5) * 0.7, z: -f.z + 0.6, up: 1 + (i % 2) * 0.8, side: (i - 1.5) * 1.1 })); shake = Math.max(shake, 0.5); },
     // Where the head of a zombie is on the screen.
     spot(f, w, h) { if (!mob.head(f, A)) A.set(f.x, 1.7, -f.z); A.y += 0.3; A.project(cam); return [((A.x + 1) * w) / 2, ((1 - A.y) * h) / 2]; },
     stab() { thrust = 1; },

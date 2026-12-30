@@ -42,6 +42,10 @@ export function scatter(road, side, rnd, back) {
 const BEATS = { q: ["strays", "cross"], p: ["turn", "clump", "crawl", "herd", "cross"], P: ["line", "slalom", "line"], s: ["charge", "rise", "ambush"], r: [] };
 const RIDE_BEATS = { q: ["strays", "cross"], p: ["clump", "cut", "herd", "strays"], P: ["line", "slalom", "line"], s: ["chase", "cut", "charge"], r: [] };
 const SONG = "qppPrspPrspPrsPprPsPrpPsPrsPP";
+// On some roads two special kinds are among them, see "wild" in roads.js. sign: so long the line of a leap is seen before it
+// comes, air: so long he flies, wide: how far beside the way he sits. blast: how far it goes when somebody bursts, clear: from here on
+// the hero gets nothing of it, plug: how often one of them stands in a row.
+export const WILD = { sign: 0.7, air: 0.4, wide: 5.2, blast: 3.1, clear: 5, plug: 0.6 };
 
 // Everything that a figure of the crowd needs to be put somewhere.
 function maker(run, road, feel, z) {
@@ -55,7 +59,7 @@ function maker(run, road, feel, z) {
     in: (v) => clamp(v, -W, W),
     put(how, px, pz, more) {
       if (run.alive + c.laid.length >= feel.most) return null;
-      const n = run.foes.length, kinds = run.kinds, look = more?.look || kinds[(n * 7 + Math.floor(rnd() * 3)) % kinds.length], big = look === "heavy";
+      const n = run.foes.length, kinds = run.kinds, look = more?.look || kinds[(n * 7 + Math.floor(rnd() * 3)) % kinds.length], big = look === "heavy" || look === "bloater";
       const f = {
         id: "f" + n, n, look, do: how, x: c.in(px), z: z + (pz - z) * long, side: rnd() < 0.5 ? -1 : 1, vx: 0, state: "hidden", hit: false, aim: null, t: 0, r: how === "crawl" ? feel.touch + 0.12 : feel.touch + (big ? 0.12 : 0),
         // How fast he comes, how near he has to be to notice, and whether he notices at all.
@@ -107,6 +111,12 @@ const PATTERNS = {
     if (abs(g) > c.W - 2.5) g = c.x - c.side * far;
     for (let x = g + gap, i = 0; x < c.W + 0.6; x += step * (0.9 + c.rnd() * 0.25), i++) c.put("stand", x, c.z + 2 + c.rnd() * 2.6, { deaf: i > 1 && c.rnd() < 0.6, wake: 9, v: 1.1 + 0.5 * c.hard, closes: !i });
     for (let x = g - gap, i = 0; x > -c.W - 0.6; x -= step * (0.9 + c.rnd() * 0.25), i++) c.put("stand", x, c.z + 2 + c.rnd() * 2.6, { deaf: i > 1 && c.rnd() < 0.6, wake: 9, v: 1.1 + 0.5 * c.hard, closes: !i });
+    // Right before him one stands among them who bursts: a shot from afar opens another way.
+    if (c.run.wild.includes("bloater") && c.rnd() < WILD.plug) {
+      const f = c.laid.filter((o) => o.do === "stand" && !o.closes && abs(o.x - c.x) < 5).sort((a, b) => abs(a.x - c.x) - abs(b.x - c.x))[0];
+      // Nobody stands before him, or the shot would get the wrong one.
+      if (f) Object.assign(f, { look: "bloater", deaf: true, z: c.z + 1.3 });
+    }
     return 13;
   },
   // Three rows, the way through swings from one side to the other.
@@ -150,6 +160,17 @@ const PATTERNS = {
     for (const x of c.spread(c.many(3))) c.put("stand", x, c.z + 2 + c.rnd() * 12);
     return 16;
   },
+  // Beside the way somebody sits on all fours. He leaps to where the hero will be, and the ground shows where that is.
+  pounce(c) {
+    const n = c.hard > 0.55 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      let s = i ? -c.side : c.side;
+      if (abs(c.x + s * WILD.wide) > c.W) s = -s;
+      c.put("perch", c.x + s * (WILD.wide + c.rnd()), c.z + 7 + i * 9, { look: "leaper", side: s });
+    }
+    for (const x of c.spread(c.many(6))) c.put("stand", x, c.z + c.rnd() * 17);
+    return 18;
+  },
   // A whole herd on its way: before the first one or behind the last.
   herd(c) {
     const n = c.many(8), v = 1 + 0.5 * c.hard, t = (c.z + 4 - c.run.m) / c.feel.speed, x = c.x + c.side * v * t;
@@ -177,7 +198,7 @@ export const PATTERN_NAMES = Object.keys(PATTERNS);
 export function lay(run, road, feel) {
   const z = run.next, last = road.length - feel.quiet;
   if (z >= last) { run.next = Infinity; return; }
-  const beat = SONG[run.beat++ % SONG.length], ride = feel.speed > 8, pool = (ride ? RIDE_BEATS : BEATS)[beat], hard = run.hard + 0.55 * (z / road.length);
+  const beat = SONG[run.beat++ % SONG.length], ride = feel.speed > 8, all = (ride ? RIDE_BEATS : BEATS)[beat], pool = beat === "s" && run.wild.includes("leaper") ? [...all, "pounce"] : all, hard = run.hard + 0.55 * (z / road.length);
   if (!pool.length) { run.next += mix(12, 5, min(1, hard)) * (feel.speed / 6); return; }
   let name = pool[Math.floor(run.rnd() * pool.length)];
   // Never the same twice in a row, if there is something else.
@@ -295,6 +316,28 @@ export function act(run, f, away, feel, dt, say) {
       if (abs(goal - f.x) < 0.1 || away < 5) f.do = "hunt";
       return;
     }
+    case "perch":
+      // It takes him as long to press himself down and to fly as the hero to get there.
+      if (away > feel.speed * (WILD.sign + WILD.air) || away < feel.speed * 0.7) return;
+      f.do = "aim";
+      f.t = 0;
+      f.mark = clamp(run.x + run.vx * 0.3, -feel.side + 0.6, feel.side - 0.6);
+      // He goes on a little behind that spot.
+      f.line = [f.x, f.mark + sign(f.mark - f.x) * 0.5];
+      say("coil", f);
+      return;
+    case "aim":
+      if (f.t < WILD.sign) return;
+      f.do = "pounce";
+      f.t = 0;
+      f.state = "grab";
+      f.vx = (f.line[1] - f.x) / WILD.air;
+      say("pounce", f);
+      return;
+    case "pounce":
+      f.x += f.vx * dt;
+      if (f.t >= WILD.air) { f.do = "sprawl"; f.t = f.vx = 0; }
+      return;
     case "charge": {
       if (away > feel.heard) return;
       if (!f.loud) { f.loud = true; say("howl", f); }

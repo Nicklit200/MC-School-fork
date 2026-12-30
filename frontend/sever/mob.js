@@ -2,10 +2,13 @@
 // back when he is far behind. One mesh for each body, one for all shadows under their feet and one for all eyes.
 import * as T from "three";
 import { infected } from "./models.js";
+import { HUES, stance } from "./brood.js";
+import { LINE, WAVE, createOmens } from "./omens.js";
+import { WILD } from "./crowd.js";
 
 const P = Math.PI, { sin, cos, abs, min, max, sign, atan2 } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t);
 // How near somebody has to be to be drawn at all: before that the fog has swallowed him.
-export function createMob(scene, { kinds, fast, most = 26, soft, far = 36, quick = null }) {
+export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far = 36, quick = null }) {
   const free = new Map(), all = [];
   function grow(look) {
     const r = infected(look), b = { r, look, f: null, idle: Math.random() * 20, phase: Math.random() * 6, up: 0, yaw: 0, lean: 0, fall: 0, push: 0, slip: 0, x: 0, limp: 0.7 + Math.random() * 0.6, seen: false, swing: 0 };
@@ -20,6 +23,9 @@ export function createMob(scene, { kinds, fast, most = 26, soft, far = 36, quick
   const each = Math.ceil((most * 1.25) / kinds.length);
   for (const k of kinds) for (let i = 0; i < each; i++) grow(k);
   for (let i = 0; i < 5; i++) grow(fast);
+  for (const k of wild) for (let i = 0; i < 3; i++) grow(k);
+  // The line of a leap on the ground, and the wave when somebody bursts.
+  const omens = createOmens(scene), waves = [];
   const top = all.length;
   const shade = new T.InstancedMesh(new T.CircleGeometry(0.5, 14).rotateX(-P / 2), new T.MeshBasicMaterial({ color: 0x14110d, transparent: true, opacity: 0.52, depthWrite: false, map: soft }), top);
   shade.frustumCulled = false;
@@ -52,6 +58,7 @@ export function createMob(scene, { kinds, fast, most = 26, soft, far = 36, quick
     b.x = f.x;
     b.yaw = facing(f, null);
     b.r.g.visible = true;
+    b.r.more?.belly?.scale.setScalar(1);
     return b;
   }
   function give(b) {
@@ -70,6 +77,8 @@ export function createMob(scene, { kinds, fast, most = 26, soft, far = 36, quick
       case "lie": case "rise": return f.do === "rise" && f.t > 0.4 ? atan2(dx, away) : f.turn;
       case "charge": return atan2(f.vx, f.v);
       case "cut": return atan2(f.vx, 1.6);
+      case "perch": case "aim": return atan2((f.mark ?? run?.x ?? 0) - f.x, 0.4);
+      case "pounce": case "sprawl": return f.side > 0 ? -P / 2 : P / 2;
       case "chase": return f.z - (run?.m || 0) > 0.6 && f.state === "grab" ? sign(dx || 1) * 1.9 : P - sign(dx || 1) * 0.4;
       default: return atan2(dx, away);
     }
@@ -92,6 +101,14 @@ export function createMob(scene, { kinds, fast, most = 26, soft, far = 36, quick
     const lunge = held ? 1 : grabs && !down ? clamp((5.4 - away) / 4, 0, 1) : 0;
     if (down) b.fall = min(1, b.fall + dt * 2.7);
     const e = b.fall * b.fall, s = sin(b.phase), c = cos(b.phase), w = b.swing, breath = sin(b.idle * 1.7) * 0.02, [L, R] = r.arms, [l1, l2] = r.legs;
+    if (f.look === "leaper" && b.look === "leaper") {
+      // On all fours, see brood.js. In the air he is as high as a man's chest.
+      const how = down ? "lie" : { aim: "coil", pounce: "leap", sprawl: "lie" }[did] || "", u = down ? 0.5 : did === "aim" ? min(1, f.t / WILD.sign) : did === "pounce" ? min(1, f.t / WILD.air) : 0.5;
+      stance("leaper", r, { do: how, u, idle: b.idle, phase: b.phase, move: 0 });
+      g.position.set(f.x, how === "leap" ? 0.75 * sin(P * u) : 0, -f.z);
+      g.rotation.set(0, b.yaw, down ? 1.3 * b.fall * b.fall * f.side : 0);
+      return;
+    }
     // ---------- legs ----------
     const stride = runs ? 1.02 : 0.5 * b.limp, knee = runs ? 1.5 : 0.75;
     if (did === "crawl" && !down) {
@@ -174,9 +191,19 @@ export function createMob(scene, { kinds, fast, most = 26, soft, far = 36, quick
           glow[i * 2 + k] = on * max(0, min(1, e[10] * 2));
         }
       }
+      omens.begin(dt);
+      for (const f of run.near) {
+        if (!f.line || f.do === "sprawl" || f.state === "down" || !f.body) continue;
+        const [a, z] = f.line, long = abs(z - a), sure = f.do === "pounce";
+        omens.put(LINE, HUES.leaper, (a + z) / 2, 0, -f.z, 0.62, { fill: sure ? 1 : min(1, f.t / WILD.sign), light: sure ? 1 - f.t / WILD.air : min(1, f.t * 8), long: long / 2, own: long, turn: z > a ? P / 2 : -P / 2 });
+      }
+      for (let i = waves.length; i--; ) { const w = waves[i]; if ((w.t += dt) > 0.5) waves.splice(i, 1); else omens.put(WAVE, HUES.bloater, w.x, 0, w.z, WILD.blast, { fill: w.t / 0.5, light: 1.3 * (1 - w.t * 2) }); }
+      omens.end();
       shade.instanceMatrix.needsUpdate = true;
       eyes.attributes.position.needsUpdate = eyes.attributes.glow.needsUpdate = true;
     },
+    // Somebody has burst: of him only the skin is left.
+    burst(f) { waves.push({ x: f.x, z: -f.z, t: 0 }); if (f.body?.r.more?.belly) f.body.r.more.belly.scale.setScalar(0.3); },
     show(on) { for (const b of all) if (!b.f) b.r.g.visible = on; },
     size(h) { gleam.uniforms.size.value = h; },
     // Head and feet of somebody in the world, or null when he has no body.

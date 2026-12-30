@@ -11,6 +11,12 @@ import { HUES } from '../../sever/brood.js'
 import { infected } from '../../sever/models.js'
 // @ts-ignore: plain JS game module
 import { inView } from '../../sever/lurk.js'
+// @ts-ignore: plain JS game module
+import { recruits } from '../../sever/kinds.js'
+// @ts-ignore: plain JS game module
+import { WILD } from '../../sever/crowd.js'
+// @ts-ignore: plain JS game module
+import { BITE, ROADS, RUNS, RUN, feelOf, startRun, stepRun } from '../../sever/roads.js'
 
 // The real game without a picture, as in severPlay.test.ts: a robot presses the keys and moves the clock.
 vi.hoisted(() => {
@@ -588,5 +594,83 @@ describe('Слухач', () => {
     run(1, () => !g.foes.includes(f))
     press('Space', 'keyup')
     expect([g.foes.includes(f), s.hp]).toEqual([false, 100])
+  })
+})
+
+describe('Where the new kinds live', () => {
+  const wild = Object.keys(OWN), of = (list: any[]) => list.filter((f) => wild.includes(f.kind)).map((f) => f.kind).sort()
+
+  it('one after the other, and in the place of an ordinary one each time', () => {
+    const live: Record<number, string[]> = {}, all: number[] = []
+    for (const zone of [0, 1, 2, 3]) {
+      Object.assign(s, { zone, x: 0, z: 0, follow: null, folk: {}, dead: [] })
+      g.load()
+      live[zone] = of(g.world.spawns)
+      all.push(g.world.spawns.filter((f: any) => !f.guard && !FOES[f.kind].animal).length)
+      // Nobody of them near those who wait to be got out.
+      for (const o of g.world.objects.filter((v: any) => v.who)) for (const f of g.world.spawns) if (wild.includes(f.kind)) expect(D(f.x - o.x, f.z - o.z), f.kind).toBeGreaterThan(9)
+    }
+    expect(live).toEqual({ 0: [], 1: [], 2: ['spitter'], 3: ['bloater', 'bloater'] })
+    expect(all.slice(2)).toEqual([8, 9])
+    s.zone = 0
+    g.load()
+  })
+
+  it('come with the horde from the second one on, and the horde stays as large as it was', () => {
+    const slots = (lv: number, wave: number) => Array.from({ length: Math.min(34, 6 + lv * 3 + wave * 3) }, (_, i) => (i % 5 === 4 && (lv || wave > 1) ? 'heavy' : i % 3 === 2 ? 'runner' : 'walker'))
+    const who = (lv: number) => [1, 2, 3].map((w) => { const team = slots(lv, w); for (const [, k] of recruits(lv, w)) expect(FOES[k]).toBeTruthy(); return recruits(lv, w).filter(([i]: any) => team[i] === 'walker').map(([, k]: any) => k).sort() })
+    expect(who(0)).toEqual([[], [], []])
+    expect(who(1)).toEqual([['bloater'], ['bloater'], ['bloater', 'bloater']])
+    expect(new Set(who(2).flat())).toEqual(new Set(['bloater', 'leaper', 'spitter']))
+    expect(new Set(who(3).flat())).toEqual(new Set(['bloater', 'leaper', 'spitter', 'screamer']))
+    // Most of them are still the ones he knows.
+    for (const lv of [1, 2, 3, 6]) for (const w of [1, 2, 3]) expect(who(lv)[w - 1].length / slots(lv, w).length).toBeLessThan(0.42)
+    stage({ hordes: 1 })
+    g.startRaid('horde')
+    const reserve = g.reserve.map((v: any) => v.k)
+    expect([reserve.length, reserve.filter((k: string) => k === 'bloater').length]).toEqual([12, 1])
+    Object.assign(s, { wave: 0, raid: null })
+    g.reserve.length = 0
+  })
+})
+
+describe('The new kinds in the run through the fog', () => {
+  // The hero alone on a road, with somebody so many metres ahead.
+  const alone = (road: any, hero = {}) => { const r = startRun({}, road, false, 3, hero); Object.assign(r, { next: Infinity, foes: [], near: [], things: [] }); return r }
+  const add = (r: any, how: string, away: number, x = 0, o = {}) => { const n = r.foes.length, f = { id: 'f' + n, n, look: 'walker', do: how, x, z: r.m + away, side: 1, vx: 0, state: 'seen', hit: false, aim: null, t: 0, r: RUN.touch, v: 1.5, wake: 1, deaf: true, turn: 0, closes: false, loud: false, close: false, gone: false, least: 9, fell: 0, from: 0, wide: 0, start: 0, ...o }; r.foes.push(f); r.near.push(f); return f }
+
+  it('are met only on roads that come later, and never the one before the other', () => {
+    expect(Object.fromEntries(RUNS.map((r: any) => [r.id, r.wild || []]))).toEqual({ bor: [], quarry: ['bloater'], depot: ['bloater'], farm: ['leaper'], hospital: ['leaper', 'bloater'], town: ['leaper', 'bloater'] })
+    for (const road of RUNS) {
+      const seen = new Set<string>()
+      for (let seed = 1; seed < 7; seed++) { const r = startRun({}, road, false, seed, { hp: 1e7, max: 1e7 }); while (r.state === 'run') stepRun(r); for (const f of r.foes) if (OWN[f.look]) seen.add(f.look) }
+      expect([...seen].sort(), road.id).toEqual([...(road.wild || [])].sort())
+      for (const k of road.wild || []) expect(BITE[k]).toBeGreaterThan(30)
+    }
+  })
+
+  it('somebody leaps from the side to where he will be, and the line shows it before', () => {
+    for (const road of [ROADS.farm, ROADS.hospital]) for (const dir of [0, 1, -1]) {
+      const r = alone(road), feel = feelOf(road), f = add(r, 'perch', 20, 6, { look: 'leaper' })
+      let sign = 0, coil = false
+      while (f.state !== 'past' && r.state === 'run' && r.t < 6) {
+        const heard = stepRun(r, { dir: coil ? dir : 0 }).map((e: any) => e.t)
+        if (heard.includes('coil')) { coil = true; expect(f.line[1]).toBeLessThan(0) }
+        if (f.do === 'aim') sign += RUN.step
+      }
+      expect(sign, road.id).toBeCloseTo(WILD.sign, 1)
+      expect(r.hp < 100, [road.id, dir, feel.speed].join()).toBe(dir === 0)
+    }
+  })
+
+  it('one shot from afar takes the bloater and everybody beside him, and too near it costs the hero something', () => {
+    const r = alone(ROADS.quarry), f = add(r, 'stand', 12, 0.3, { look: 'bloater' })
+    for (const x of [-1.6, 2.2]) add(r, 'stand', 13, x)
+    const far = add(r, 'stand', 12.5, 6)
+    expect(stepRun(r, { shoot: f.id, armed: 5 }).map((e: any) => e.t)).toEqual(expect.arrayContaining(['shot', 'blast', 'torn']))
+    expect([r.killed.length, far.state, r.hp, r.shots]).toEqual([3, 'seen', 100, 1])
+    const q = alone(ROADS.quarry), b = add(q, 'stand', 3.5, 0, { look: 'bloater' })
+    stepRun(q, { shoot: b.id, armed: 5 })
+    expect(q.hp).toBe(100 - BITE.bloater / 2)
   })
 })

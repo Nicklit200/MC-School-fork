@@ -42,6 +42,15 @@ export const TOLD = {
   riot: ["Щитоносец", "Спереди его закрывает щит. Перекатитесь ему за спину и бейте"],
   listener: ["Слухач", "Слепой, но слышит шаги и выстрелы. Пригнитесь и подойдите сзади"],
 };
+// Who comes with a horde, and in whose place: lv hordes have been beaten, wave: 1 to 3. The first one is as it always was, then
+// come those who burst, those who leap and spit, and at last the one who calls.
+export function recruits(lv, wave) {
+  const list = [];
+  if (lv > 0) list.push([3, "bloater"], ...(lv > 1 ? [[10, "bloater"]] : []), ...(wave > 1 ? [[15, "bloater"]] : []));
+  if (lv > 1) list.push([6, "leaper"], [7, "spitter"], ...(wave > 1 ? [[12, "leaper"]] : []), ...(wave > 2 ? [[13, "spitter"], [16, "leaper"]] : []));
+  if (lv > 2) list.push([1, "screamer"], ...(wave > 2 ? [[18, "screamer"]] : []));
+  return list;
+}
 const STAY = { go: null, speed: 0 };
 // How the hero sees it: to the right on the screen is this way in the world.
 const RIGHT = [cos(0.62), -sin(0.62)];

@@ -1,6 +1,6 @@
 // Roads that have to be run, seen through the eyes of the hero: numbers, progress and rules.
 // Who waits in the fog is in crowd.js, the picture in fog.js. Everything here works without a screen.
-import { act, cells, dice, lay, scatter, widthAt } from "./crowd.js";
+import { WILD, act, cells, dice, lay, scatter, widthAt } from "./crowd.js";
 
 // How a run on foot feels. Metres and seconds. side: how far he can go to each side of the middle, ease: until he is at full
 // speed sideways, brake: until he stands again. appear: a silhouette, clear: everything can be seen, heard: how far a
@@ -21,11 +21,12 @@ export const RUN = {
 export const RIDE = { ...RUN, speed: 11, strafe: 9, ease: 0.6, brake: 0.55, appear: 40, clear: 25, heard: 62, grab: 8.5, leap: 14, lunge: 1.9, range: 24, lay: 56, start: 40, quiet: 44, knock: 9, stumble: 0.6 };
 export const feelOf = (road) => (road.by === "cycle" ? RIDE : RUN);
 // What a bite takes, before the armour. The hero has the same health here as everywhere else.
-export const BITE = { sprinter: 38, patient: 40, walker: 44, citizen: 44, farmer: 44, medic: 50, cop: 50, soldier: 55, heavy: 54 };
+export const BITE = { sprinter: 38, patient: 40, walker: 44, citizen: 44, farmer: 44, medic: 50, cop: 50, soldier: 55, heavy: 54, leaper: 42, bloater: 50 };
 // Four landmarks on every road: `at` counts from the near end, n of those who live on this road roam around it, look tells
 // who they are. hard: how fast and how many from the start, it grows along the way. field: what lies about, from, to, one
 // every so many metres. A road back is the same road. by: foot is run, cycle needs a bicycle.
 // after: the road that has to be free before this one opens. In the beginning only the forest can be reached.
+// wild: who else is among them, see WILD in crowd.js.
 export const ROADS = {
   // The first one of the game: over the field to the edge of the pines.
   bor: {
@@ -39,7 +40,7 @@ export const ROADS = {
     field: [[34, 92, 8, ["rail", "rail", "stump", "bale"]], [92, 158, 7, ["bale", "bale", "log"]], [158, 214, 6, ["log", "log", "tree", "stump"]], [200, 286, 5.5, ["tree", "tree", "tree", "log", "stump"]]],
   },
   farm: {
-    id: "farm", from: 0, to: 4, by: "cycle", after: "quarry", length: 620, hard: 0.35, link: "Ферма связана с домом.",
+    id: "farm", from: 0, to: 4, by: "cycle", after: "quarry", length: 620, hard: 0.35, wild: ["leaper"], link: "Ферма связана с домом.",
     groups: [
       { id: "fence", name: "Изгородь", at: 130, n: 13, look: ["citizen", "farmer", "walker"] },
       { id: "hay", name: "Сено", at: 255, n: 13, look: ["farmer", "farmer", "citizen"] },
@@ -49,7 +50,7 @@ export const ROADS = {
     field: [[60, 190, 15, ["rail", "stump", "bale"]], [190, 330, 13, ["bale", "bale", "log"]], [330, 450, 14, ["tree", "log", "stump"]], [450, 590, 13, ["bale", "rail", "tub", "crates"]]],
   },
   quarry: {
-    id: "quarry", from: 0, to: 2, by: "foot", after: "bor", length: 360, hard: 0.07, link: "Карьер связан с домом.",
+    id: "quarry", from: 0, to: 2, by: "foot", after: "bor", length: 360, hard: 0.07, wild: ["bloater"], link: "Карьер связан с домом.",
     groups: [
       { id: "rocks", name: "Валуны", at: 78, n: 10, look: ["walker", "citizen", "walker"] },
       { id: "poles", name: "Столбы", at: 152, n: 10, look: ["citizen", "walker", "farmer"] },
@@ -59,7 +60,7 @@ export const ROADS = {
     field: [[34, 112, 6.5, ["rock", "rock", "stump", "rail"]], [112, 190, 7.5, ["drum", "pole", "rock", "pipe"]], [190, 266, 6.5, ["rock", "tyres", "pipe", "drum"]], [266, 340, 6.5, ["tub", "rock", "pipe", "crates"]]],
   },
   depot: {
-    id: "depot", from: 1, to: 3, by: "cycle", after: "bor", length: 600, hard: 0.3, link: "Депо связано с бором.",
+    id: "depot", from: 1, to: 3, by: "cycle", after: "bor", length: 600, hard: 0.3, wild: ["bloater"], link: "Депо связано с бором.",
     groups: [
       { id: "timber", name: "Лесовоз", at: 125, n: 14, look: ["walker", "farmer", "citizen"] },
       { id: "bar", name: "Шлагбаум", at: 250, n: 14, look: ["cop", "walker", "citizen"] },
@@ -69,7 +70,7 @@ export const ROADS = {
     field: [[60, 185, 13, ["log", "tree", "stump"]], [185, 310, 14, ["barrier", "pallets", "drum"]], [310, 440, 14, ["box", "crates", "pallets", "barrier"]], [440, 570, 13, ["drum", "pipe", "crates", "box"]]],
   },
   hospital: {
-    id: "hospital", from: 0, to: 6, by: "cycle", after: "farm", length: 680, hard: 0.5, link: "Больница связана с домом.",
+    id: "hospital", from: 0, to: 6, by: "cycle", after: "farm", length: 680, hard: 0.5, wild: ["leaper", "bloater"], link: "Больница связана с домом.",
     groups: [
       { id: "ambulance", name: "Скорая", at: 145, n: 15, look: ["medic", "patient", "citizen"] },
       { id: "stop", name: "Остановка", at: 285, n: 15, look: ["citizen", "patient", "citizen"] },
@@ -79,7 +80,7 @@ export const ROADS = {
     field: [[60, 210, 14, ["wreck", "tyres", "barrier"]], [210, 350, 14, ["wreck", "wreck", "crates"]], [350, 490, 12, ["barrier", "barrier", "wreck", "tyres"]], [490, 640, 13, ["crates", "barrier", "pallets"]]],
   },
   town: {
-    id: "town", from: 6, to: 5, by: "cycle", after: "hospital", length: 740, hard: 0.65, link: "Городок связан с больницей.",
+    id: "town", from: 6, to: 5, by: "cycle", after: "hospital", length: 740, hard: 0.65, wild: ["leaper", "bloater"], link: "Городок связан с больницей.",
     groups: [
       { id: "crash", name: "Авария", at: 155, n: 18, look: ["citizen", "walker", "citizen", "cop"] },
       { id: "board", name: "Щит", at: 310, n: 18, look: ["citizen", "walker", "citizen"] },
@@ -173,7 +174,7 @@ export function startRun(s, road, back = false, seed = 1, { knife = false, hp = 
     id: "run" + seed, road: road.id, back, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, slow: 0, t: 0, wait: 0, shots: 0, aim, rate: rate || RUN.rate, calm, noisy, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: knife ? 1 : 0, held: null, killed: [], state: "run", free: false,
     // living: so many are left on this road. With each of them the crowd gets a little thinner, but it stays a crowd.
     living, dense: living ? 0.6 + 0.4 * share : 0, hard: road.hard || 0, rnd, foes: [], near: [], things: scatter(road, feel.side, rnd, back), beat: 0, pattern: "", song: [], next: living ? feel.start : Infinity, sure: feel.start - 4, reach: cells(), alive: 0,
-    kinds: [...new Set((back ? [...road.groups].reverse() : road.groups).flatMap((g) => g.look))], fast: "sprinter",
+    kinds: [...new Set((back ? [...road.groups].reverse() : road.groups).flatMap((g) => g.look))], fast: "sprinter", wild: road.wild || [],
   };
   ahead(run, road, feel);
   return run;
@@ -244,6 +245,7 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
       run.last = run.t;
       run.shots++;
       if (hit) drop(run, f);
+      if (hit && f.look === "bloater") blast(run, out, f);
       say(run, out, hit ? "shot" : "miss", f);
       wake(run, f.x, f.z, run.noisy, tell);
     }
@@ -300,9 +302,17 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
   else if (run.m >= road.length) { run.m = road.length; run.state = "done"; say(run, out, "done"); }
   return out;
 }
-function bite(run, out, f) {
+// He bursts and takes everybody around him along. Too near, and the hero gets his share.
+function blast(run, out, f) {
+  say(run, out, "blast", f);
+  for (const o of run.near) if (o.state !== "down" && o.state !== "past" && o !== f && Math.hypot(o.x - f.x, o.z - f.z) < WILD.blast) { drop(run, o); say(run, out, "torn", o); }
+  if (f.z - run.m > WILD.clear || run.mercy > 0) return;
+  bite(run, out, f, 0.5);
+  run.mercy = RUN.mercy;
+}
+function bite(run, out, f, part = 1) {
   // Who lies in the grass only gets his leg.
-  const n = Math.max(1, Math.round((BITE[f.look] || BITE.walker) * (f.do === "crawl" ? 0.6 : 1) * (1 - run.armor / 100)));
+  const n = Math.max(1, Math.round((BITE[f.look] || BITE.walker) * (f.do === "crawl" ? 0.6 : part) * (1 - run.armor / 100)));
   run.hp = Math.max(0, run.hp - n);
   // For a moment he is thrown out of his step.
   run.slow = Math.max(run.slow, 0.35);
