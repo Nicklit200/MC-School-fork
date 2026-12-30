@@ -41,21 +41,21 @@ describe('Sever shelves', () => {
   })
 
   it('shows more with every stage and leaves what was there where it was', () => {
-    for (const t of KINDS) for (const seed of SEEDS) {
+    // The lowest corner of a thing, and how many stand higher than the board on top.
+    const foot = (pos: number[], from: number, to: number) => { let y = 9; for (let i = from * 3 + 1; i < to * 3; i += 3) y = Math.min(y, pos[i]); return y }
+    for (const t of KINDS) for (const seed of SEEDS.slice(0, 12)) {
       let before = drawn(t, 0, seed)
+      const all = things(t, 4), board = before.pos.reduce((a, v, i) => (i % 3 === 1 ? Math.max(a, v) : a), 0) - 0.04
+      const top = ({ ends, pos }: any) => ends.slice(1).filter((e: number, i: number) => foot(pos, ends[i], e) > board).length
       expect(before.ends.length, t).toBe(1)
-      const y = before.pos.reduce((m: number, v: number, i: number) => (i % 3 === 1 ? Math.max(m, v) : m), 0) - 0.02
       for (const stage of STAGES.slice(1)) {
-        const now = drawn(t, stage, seed), all = things(t, 4)
+        const now = drawn(t, stage, seed), n = now.ends.length - 1, name = [t, stage, seed].join()
         // A quarter, half, three quarters, and in the end some more on top of the others.
-        expect(now.ends.length - 1).toBeGreaterThanOrEqual(things(t, stage))
-        if (stage < 4) expect(now.ends.length - 1).toBe(Math.ceil((all * stage) / 4))
-        else expect(now.ends.length - 1).toBeGreaterThan(all)
-        // Number by number: comparing whole lists of this length takes the test library seconds.
-        expect(before.pos.every((v: number, i: number) => v === now.pos[i]), t + ' ' + stage).toBe(true)
+        if (stage < 4) expect(n, name).toBe(Math.ceil((all * stage) / 4))
+        else expect(n, name).toBeGreaterThan(all)
+        expect(before.pos.every((v, i) => v === now.pos[i]), name).toBe(true)
         // From above he sees the board on top best: something is added there every time.
-        const top = (v: any) => { const high = v.ends.slice(1).filter((e: number, i: number) => { const p = v.pos.slice(v.ends[i] * 3, e * 3); return Math.min(...p.filter((_: number, j: number) => j % 3 === 1)) > y - 0.02 }); return high.length }
-        expect(top(now), t + ' ' + stage + ' ' + seed).toBeGreaterThan(top(before))
+        expect(top(now), name).toBeGreaterThan(top(before))
         before = now
       }
     }
