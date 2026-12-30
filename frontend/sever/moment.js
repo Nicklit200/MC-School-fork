@@ -61,9 +61,11 @@ export function lane(world, s, m, taken = [], aspect = innerWidth / innerHeight)
 // g: what it needs of the game, see game.js.
 export function createMoment(g) {
   const { s } = g, camera = { x: 0, z: 0, k: 0 };
-  let on = null, rate = 1;
+  // seen: it has taken place since the hero came here, so he can speak of it.
+  let on = null, rate = 1, seen = false;
   const hero = () => ({ x: s.x, z: s.z }), body = () => document.body.classList;
-  const calm = () => !g.foes.some((f) => !f.sleep && f.alert && !f.spec.timid && !g.hidden(f) && g.dist(f) < QUIET);
+  // While he lies on the ground himself, the hero has to help him up first.
+  const calm = () => !on.m.down && !g.foes.some((f) => !f.sleep && f.alert && !f.spec.timid && !g.hidden(f) && g.dist(f) < QUIET);
   // Something happens once, as soon as the clock has come so far.
   const once = (name, at) => on.t >= at && !on.done[name] && (on.done[name] = true);
   const turn = (o, key, to, k) => { o[key] += turned(to - o[key]) * Math.min(1, k); };
@@ -227,6 +229,7 @@ export function createMoment(g) {
     if (on.t < hit + AFTER) return;
     const { then } = on;
     end();
+    seen = true;
     then();
   }
   function end() {
@@ -245,8 +248,9 @@ export function createMoment(g) {
     get due() { return !!on && !this.on; },
     // How fast everything else that moves by itself shall go.
     get pace() { return rate; },
+    get seen() { return seen; },
     // m: the companion, who stands outside now. then: called once when it is over.
-    start(m, then) { end(); on = { m, then, t: 0, head: 0, shots: 0, done: {} }; },
+    start(m, then) { end(); seen = false; on = { m, then, t: 0, head: 0, shots: 0, done: {} }; },
     // In every step of the clock as long as it lasts: nothing else moves then. In small steps, however long this one is.
     step(dt) { for (let left = dt; left > 1e-9 && on; left -= 1 / 60) tick(Math.min(left, 1 / 60)); },
     // Where the picture looks and how near it is, eased in and out. at: the hero.
@@ -256,6 +260,6 @@ export function createMoment(g) {
       const k = ease(camera.k);
       return { x: at.x + (camera.x - at.x) * k, z: at.z + (camera.z - at.z) * k, near: 1 - 0.36 * k };
     },
-    stop() { end(); camera.k = 0; },
+    stop() { end(); seen = false; camera.k = 0; },
   };
 }

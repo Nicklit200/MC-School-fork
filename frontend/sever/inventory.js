@@ -432,7 +432,7 @@ export function restore(raw, oldRaw) {
       // From before the freed ones talked and fought: who is on his way goes on, and tells who he is at home, as it was then.
       // What was his has been given away. Whoever has heard of somebody and has not got everybody home is told what is new.
       if (!s.allied) {
-        if (s.follow) Object.assign(s.follow, { met: 0, go: 1 });
+        if (s.follow) { Object.assign(s.follow, { met: 0, go: 1 }); s.count["way:" + s.follow.k] = 1; }
         for (const k of Object.keys(FOLK)) if ((s.count?.["out:" + k] || s.folk?.[k]) && !(s.follow?.k === k && s.follow.own)) s.count["own:" + k] = 1;
         // Who was lost on the way waits at his open door.
         for (const k of Object.keys(FOLK)) if (s.count?.["out:" + k] && !s.folk?.[k] && s.follow?.k !== k) s.count["way:" + k] = 1;

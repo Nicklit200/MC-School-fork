@@ -46,7 +46,8 @@ export function createInvite(g) {
     if (s.count["met:" + k]) return plea(m, w.again);
     s.count["met:" + k] = 1;
     m.name = FOLK[k].name;
-    bubble.say(m, w.who, FIRST);
+    // His first words are about what he has just done. If the page was gone in between, only his name is left of them.
+    bubble.say(m, g.scene() ? w.who : w.who.replace(/^.*?[.!?] /, ""), FIRST);
     then(FIRST, () => plea(m, w.take));
     g.changed();
   }

@@ -27,7 +27,7 @@ export const WAITS = {
   // glade: middle and size of the ground before the door on which nothing big grows, and where nobody walks about but those
   // who have smelled him. yard: the same all around it. siege: who stands there is told by siege.js.
   // block: what stands before it and is in the way, there the water butt they have pushed over.
-  lodge: { at: [11, -13, 0], glade: [11.4, -8.7, 4.6], yard: [11, -13, 4.3], block: [[8.66, -11.08, 0.36]], siege: true },
+  lodge: { at: [11, -13, 0], glade: [11.4, -8.7, 4.6], yard: [11, -13, 4.3], block: [[8.66, -11.08, 0.36], [8.88, -11.33, 0.2]], siege: true },
   adit: { at: [...AT, 0], glade: [2, -13.4, 3.4], block: [[4.35, -13.85, 0.62]], guard: [["heavy", 2.8, -15], ["walker", 1.2, -15], ["runner", -1.6, -12.6]] },
 };
 export const EDGE = 21.5;

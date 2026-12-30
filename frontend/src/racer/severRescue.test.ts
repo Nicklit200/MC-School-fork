@@ -103,7 +103,7 @@ describe('Sever rescue in the game', () => {
     empty()
     return said.join(' ')
   }
-  const stands = () => g.foes.filter((f: any) => f.stand)
+  const stands = () => g.foes.filter((f: any) => f.pack)
   // Both walk on together, nobody can do anything to the hero, and whoever stands in the way falls over after a while.
   const together = (sec: number, each?: () => unknown, hard = 0.7) => run(sec, false, () => {
     const m = g.mate, d = far(s, m), k = Math.min(1, (3.2 * DT) / Math.max(0.01, d))
