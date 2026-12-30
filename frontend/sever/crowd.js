@@ -43,9 +43,10 @@ const BEATS = { q: ["strays", "cross"], p: ["turn", "clump", "crawl", "herd", "c
 const RIDE_BEATS = { q: ["strays", "cross"], p: ["clump", "cut", "herd", "strays"], P: ["line", "slalom", "line"], s: ["chase", "cut", "charge"], r: [] };
 const SONG = "qppPrspPrspPrsPprPsPrpPsPrsPP";
 // On some roads two special kinds are among them, see "wild" in roads.js. sign: so long the line of a leap is seen before it
-// comes, air: so long he flies, wide: how far beside the way he sits. blast: how far it goes when somebody bursts, clear: from here on
-// the hero gets nothing of it, share: nearer than that so much of a bite, plug: how often one of them stands in a row.
-export const WILD = { sign: 0.7, air: 0.4, wide: 5.2, blast: 3.1, clear: 5, share: 0.3, plug: 0.6 };
+// comes, and on wheels, where everything is quicker, ride. air: so long he flies, wide: how far beside the way he sits.
+// blast: how far it goes when somebody bursts, clear: from here on the hero gets nothing of it, share: nearer than that so
+// much of a bite, plug: how often one of them stands in a row.
+export const WILD = { sign: 0.7, ride: 0.95, air: 0.4, wide: 5.2, blast: 3.1, clear: 5, share: 0.3, plug: 0.6 };
 
 // Everything that a figure of the crowd needs to be put somewhere.
 function maker(run, road, feel, z) {
@@ -318,7 +319,8 @@ export function act(run, f, away, feel, dt, say) {
     }
     case "perch":
       // It takes him as long to press himself down and to fly as the hero to get there.
-      if (away > feel.speed * (WILD.sign + WILD.air) || away < feel.speed * 0.7) return;
+      f.sign = feel.speed > 8 ? WILD.ride : WILD.sign;
+      if (away > feel.speed * (f.sign + WILD.air) || away < feel.speed * 0.7) return;
       f.do = "aim";
       f.t = 0;
       f.mark = clamp(run.x + run.vx * 0.3, -feel.side + 0.6, feel.side - 0.6);
@@ -327,7 +329,7 @@ export function act(run, f, away, feel, dt, say) {
       say("coil", f);
       return;
     case "aim":
-      if (f.t < WILD.sign) return;
+      if (f.t < f.sign) return;
       f.do = "pounce";
       f.t = 0;
       f.state = "grab";

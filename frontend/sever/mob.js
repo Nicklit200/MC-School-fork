@@ -103,7 +103,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     const e = b.fall * b.fall, s = sin(b.phase), c = cos(b.phase), w = b.swing, breath = sin(b.idle * 1.7) * 0.02, [L, R] = r.arms, [l1, l2] = r.legs;
     if (f.look === "leaper" && b.look === "leaper") {
       // On all fours, see brood.js. In the air he is as high as a man's chest.
-      const how = down ? "lie" : { aim: "coil", pounce: "leap", sprawl: "lie" }[did] || "", u = down ? 0.5 : did === "aim" ? min(1, f.t / WILD.sign) : did === "pounce" ? min(1, f.t / WILD.air) : 0.5;
+      const how = down ? "lie" : { aim: "coil", pounce: "leap", sprawl: "lie" }[did] || "", u = down ? 0.5 : did === "aim" ? min(1, f.t / f.sign) : did === "pounce" ? min(1, f.t / WILD.air) : 0.5;
       stance("leaper", r, { do: how, u, idle: b.idle, phase: b.phase, move: 0 });
       g.position.set(f.x, how === "leap" ? 0.75 * sin(P * u) : 0, -f.z);
       g.rotation.set(0, b.yaw, down ? 1.3 * b.fall * b.fall * f.side : 0);
@@ -195,7 +195,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
       for (const f of run.near) {
         if (!f.line || f.do === "sprawl" || f.state === "down" || !f.body) continue;
         const [a, z] = f.line, long = abs(z - a), sure = f.do === "pounce";
-        omens.put(LINE, HUES.leaper, (a + z) / 2, 0, -f.z, 0.62, { fill: sure ? 1 : min(1, f.t / WILD.sign), light: sure ? 1 - f.t / WILD.air : min(1, f.t * 8), long: long / 2, own: long, turn: z > a ? P / 2 : -P / 2 });
+        omens.put(LINE, HUES.leaper, (a + z) / 2, 0, -f.z, 0.62, { fill: sure ? 1 : min(1, f.t / f.sign), light: sure ? 1 - f.t / WILD.air : min(1, f.t * 8), long: long / 2, own: long, turn: z > a ? P / 2 : -P / 2 });
       }
       for (let i = waves.length; i--; ) { const w = waves[i]; if ((w.t += dt) > 0.5) waves.splice(i, 1); else omens.put(WAVE, HUES.bloater, w.x, 0, w.z, WILD.blast, { fill: w.t / 0.5, light: 1.3 * (1 - w.t * 2) }); }
       omens.end();

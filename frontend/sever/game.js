@@ -1515,6 +1515,8 @@ const raising = createRaising({
 
 // Whoever has been freed fights beside the hero, see ally.js, and the moment he steps out, see moment.js.
 const helpers = {
+  // How much of a blow somebody feels: whoever strikes for the hero asks here as well, see kinds.js.
+  takes: (...a) => kinds.takes(...a),
   s, scene, play, float, burst, banner, say, speak, kill, noise, slide, unstick, foot, spawn, ambush, dist, hidden, isBoss, isBig, tracer, save, changed, gainXp, project, item, dispose, den: () => den,
   get world() { return world; }, get foes() { return foes; }, get mate() { return mate; }, get hero() { return hero; }, get cam() { return cam; }, get camAt() { return camAt; },
   get combat() { return combat; }, set combat(v) { combat = v; }, get facing() { return facing; }, set facing(a) { facing = a; }, shake: (v) => (shake = Math.max(shake, v)),

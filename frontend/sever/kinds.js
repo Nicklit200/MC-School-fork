@@ -321,8 +321,8 @@ export function createKinds(g) {
     if (d < 2.1 && on < 0.6) return STAY;
   }
   // Something hits the shield.
-  function ward(f, k, mighty) {
-    const K = OWN.riot, x = f.x + sin(f.dir) * 0.5, z = f.z + cos(f.dir) * 0.5, w = k === "shotgun" && far(f, s) < K.blast ? 9 : (K.blunt[k] ?? K.light) + (mighty ? 1 : 0);
+  function ward(f, k, mighty, by) {
+    const K = OWN.riot, x = f.x + sin(f.dir) * 0.5, z = f.z + cos(f.dir) * 0.5, w = k === "shotgun" && far(f, by) < K.blast ? 9 : (K.blunt[k] ?? K.light) + (mighty ? 1 : 0);
     f.jar = 1;
     g.fight(3);
     f.alert = true;
@@ -420,16 +420,17 @@ export function createKinds(g) {
     },
     // Something loud: he hears it from everywhere and knows where it was.
     heard(r, at) { for (const f of g.foes) if (f.kind === "listener" && far(f, at) < r * 3 && !g.hidden(f)) { if (!f.alert) cry("clicks", f); f.ear = { x: at.x, z: at.z, l: flat(at) }; f.alert = true; f.calm = 0; f.vain = 0; if (far(at, s) < 1) f.since = 0; } },
-    // How much of a blow or a shot he feels, or nothing at all. k: with what, mighty: with the whole weight.
-    takes(f, n, k, mighty) {
+    // How much of a blow or a shot he feels, or nothing at all. k: with what, mighty: with the whole weight, by: who strikes, if
+    // that is not the hero.
+    takes(f, n, k, mighty = false, by = s) {
       if (f.do === "lie") { g.float(f, "×2", "crit"); return n * 2; }
       // Whoever is hit has to begin again.
       if (f.do === "coil" || f.do === "spit") { end(f); f.rest = f.kind === "leaper" ? 0.8 : 1.3; }
       if (f.do === "breath") { end(f); f.rest = OWN.screamer.choke; f.stun = 0.9; g.float(f, "Не крикнет", "good"); cry("choke", f); }
-      if (f.kind === "listener") { f.since = 0; f.ear = { x: s.x, z: s.z, l: flat(s) }; }
+      if (f.kind === "listener") { f.since = by === s ? 0 : 9; f.ear = { x: by.x, z: by.z, l: flat(by) }; }
       if (f.kind !== "riot" || f.bare) return n;
-      const on = before(f);
-      if (on > OWN.riot.front) return void ward(f, k, mighty);
+      const on = before(f, by);
+      if (on > OWN.riot.front) return void ward(f, k, mighty, by);
       // In the back twice as much, if it does not count for more already.
       if (on > OWN.riot.back || !f.alert) return n;
       g.float(f, "×2", "crit");

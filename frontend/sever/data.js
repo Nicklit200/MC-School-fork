@@ -339,7 +339,7 @@ export const FOES = {
   spitter: { name: "Плевун", hp: 45, speed: 1.7, hit: 5, sight: 9.5, delay: 1.5, size: 1, xp: 28, hue: "#86ff3c", loot: { sulfur: [1, 1, 0.8], cloth: 0.3 } },
   screamer: { name: "Крикун", hp: 40, speed: 1.6, hit: 0, sight: 10, delay: 1.5, size: 1.14, xp: 28, hue: "#ff3a78", loot: { tape: [1, 1, 0.75], cloth: 0.35 } },
   riot: { name: "Щитоносец", hp: 130, speed: 1.35, hit: 10, sight: 8, delay: 1.7, size: 1.1, xp: 62, hue: "#5fb0ff", loot: { kevlar: [1, 1, 0.6], plastic: [1, 2, 0.75], bandage: [1, 1, 0.2] } },
-  listener: { name: "Слухач", hp: 125, speed: 3.6, hit: 32, sight: 11, delay: 1.3, size: 1.08, xp: 58, big: true, hue: "#f6e9e2", loot: { bandage: [1, 2, 0.8], cloth: 0.3 } },
+  listener: { name: "Слухач", hp: 125, speed: 3.6, hit: 38, sight: 11, delay: 1.3, size: 1.08, xp: 58, big: true, hue: "#f6e9e2", loot: { bandage: [1, 2, 0.8], cloth: 0.3 } },
   deer: { name: "Олень", hp: 20, speed: 5.3, hit: 0, sight: 5.2, delay: 1, size: 1, xp: 10, animal: true, timid: true, loot: { meat: 1, hide: 1 } },
 };
 
