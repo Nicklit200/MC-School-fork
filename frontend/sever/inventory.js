@@ -49,15 +49,15 @@ export function fresh() {
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("water", 2), make("bolts", 3), ...Array(STORE - 5).fill(null)],
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
     folk: {}, follow: null, prints: [], track: "main",
-    // The bicycle, see cycle.js: boxes without a part of it since the last one, what he was told of, the wreck of this trip, and
-    // whether he rides it on this outing.
-    cycle: { dry: 0, had: { wheel: 0, chain: 0, bike: false }, wreck: null, out: false },
     // The old house has a level like a station. What the base brings by itself is counted in income.
     home: { t: "house", grade: 0 }, income: {},
     // The campfire in the yard, see campfire.js: so many pieces the last log is still good for.
     fire: { t: "fire", heat: 0 },
     // What was broken open and emptied in the big places, and the doors opened on this trip.
     places: {}, open: {},
+    // The bicycle, see cycle.js: boxes without a part of it since the last one, what he was told of, the wreck of this trip, and
+    // whether he rides it on this outing.
+    cycle: { dry: 0, had: { wheel: 0, chain: 0, bike: false }, wreck: null, out: false },
     // At home: where he put the things of the old house, which of its walls he mended, what is left of his own ones.
     spots: {}, mended: [], ruins: [],
     count: {}, base: {}, step: 0, sound: { music: 0.7, sfx: 0.9 },

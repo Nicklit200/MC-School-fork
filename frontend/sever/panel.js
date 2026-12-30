@@ -2,13 +2,13 @@
 import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, SKILLS, RANKS, TOP, FIXES, FOLK, WEARS, LEVELS, HEARTY, STURDY } from "./data.js";
 import { POCKETS, hasOne, slotCount, shift, split, tidy, pour, equip, unequip, dress, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, note, sumOf, built, fortHp, upgrade, repair, isFort, packSize, rank, bonus, price, points, canLearn, learn, canMend, mend, staffed, known, levelOf, nextLevel, canRaise, raise, rollCost } from "./inventory.js";
 import { glyph, mark, MARKS } from "./icons.js";
+import { NEAR, PARTS, WHY, afar, grounded, lack } from "./cycle.js";
 import { play, setVolume } from "./sound.js";
 import { isGun, low, num, shots, shotsOf, sureOf } from "./guns.js";
 import { ROADS, RUN, isClear, left, lockOf, opensWith, progressOf, total } from "./roads.js";
 import * as pit from "./campfire.js";
 import { arrange, many, most, room, stow, unload, used } from "./stock.js";
 import { lines } from "./people.js";
-import { NEAR, PARTS, WHY, afar, grounded, lack } from "./cycle.js";
 
 // What lies at home by its use: the round buttons beside the shelves.
 const KINDS = { all: ["Все вещи", "all"], raw: ["Материалы", "logs"], arms: ["Оружие и инструменты", "sword"], food: ["Еда и лекарства", "food"], wear: ["Одежда и броня", "shirt"] };
@@ -304,12 +304,12 @@ export function createPanel(g) {
     return '<section class="creator"><div class="sex">' + btn("sex:0", "Мужчина", look.sex ? "" : "on") + btn("sex:1", "Женщина", look.sex ? "on" : "") + '</div><div class="side">' + row("skin", "Цвет кожи", "hand", LOOKS.skin.length) + row("tone", "Цвет волос", "brush", LOOKS.tone.length) + '</div><div class="figure"></div><div class="side">' + row("hair", "Причёска", "hair", LOOKS.hair.length) + (look.sex ? "" : row("beard", "Борода", "beard", LOOKS.beard.length)) + '</div><div class="sign"><input id="nick" maxlength="14" aria-label="Имя героя" value="' + cap(look.name) + '" />' + btn("accept", "Принять", "gold") + "</div></section>";
   }
   HELP.unshift(["Кувырок", "Быстро нажмите «Пригнуться» два раза (X или Ctrl): герой катится туда, куда тянет джойстик, и удар проходит мимо. Когда враг замахивается, вокруг него растёт красный круг. Успейте, пока он не заполнился. Кувырок стоит немного воды и еды: сейчас %WATER и %FOOD. Без сил не получится, поэтому ешьте и пейте"], ["Склад", "Всё, что вы приносите домой, само ложится на полки. То, что вы взяли с собой из дома, остаётся в рюкзаке. По полкам видно, сколько занято. Подойдите к любой: круглые кнопки покажут только материалы, оружие, еду или одежду. Чтобы взять вещь, коснитесь её дважды или перетащите. Нет места: поставьте ещё полку"], ["Костёр", "Подойдите и нажмите кнопку с огнём. Нужно сырое мясо и любое бревно, одного хватает на три куска. Мясо готово сразу. Жареное сытно и лечит, от сырого плохо"]);
-  HELP.splice(1, 0, ["Велосипед", "До депо, фермы, больницы и городка пешком не дойти, туда едут на велосипеде. Два колеса и цепь очень редко попадаются в ящиках Соснового бора и карьера, а иногда в траве ржавеет старый велосипед или тележка. Собирают его на верстаке. Он стоит дома и ждёт у границы, когда вы на нём приехали. В багажнике 15 ячеек"]);
   function dialog() {
     const d = store;
     return '<section class="plan narrow dialog"><h1>' + d.title + "</h1><p>" + d.text + '</p><div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";
   }
   const VIEWS = { home: homely, packing: () => inventory() + packing(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, stock: () => inventory() + stock(), fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", rollCost(s).water).replace("%FOOD", rollCost(s).food) + "</dd>").join("") + "</dl></section>" };
+  HELP.splice(1, 0, ["Велосипед", "До депо, фермы, больницы и городка пешком не дойти, туда едут на велосипеде. Два колеса и цепь очень редко попадаются в ящиках Соснового бора и карьера, а иногда в траве ржавеет старый велосипед или тележка. Собирают его на верстаке. Он стоит дома и ждёт у границы, когда вы на нём приехали. В багажнике 15 ячеек"]);
   // Makes what the gold button says. Two quick taps are one.
   function make() {
     const now = performance.now(), was = spots(recipe), n = now - lately < 260 ? 0 : g.craft(recipe, many(recipe) ? Math.max(1, Math.min(times, most(s, recipe) || 1)) : 1);

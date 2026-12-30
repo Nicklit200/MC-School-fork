@@ -75,14 +75,14 @@ export const ROADS = {
   // The next one. Nobody walks that far.
   air: { id: "air", from: 4, to: null, by: "bike", length: 900, groups: [], name: "Старый аэродром", needs: ["Мотоцикл", "Его соберёт механик, когда вы его найдёте"] },
 };
-// The roads that lead somewhere today, by: "foot" or "cycle", see cycle.js. The other one waits for a motorcycle.
-export const RUNS = Object.values(ROADS).filter((r) => r.by !== "bike");
+// The roads that have to be run, whatever he runs them on.
+export const isRun = (road) => road.by === "foot" || road.by === "cycle";
 export const foesOf = (g) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1));
 // The way from one place to another. All places hang together in one net, and roads that are free cost nothing.
 // If a dangerous one is on the way it has to be run: `back` tells from which end, `stop` where he comes out,
 // that is as far as nothing else is in the way. `free` counts the roads he has cleared and can simply walk.
 export function trip(s, a, b) {
-  const roads = RUNS, links = roads.map((road) => ({ p: road.from, q: road.to, w: isClear(s, road) ? 0 : 1, road }));
+  const roads = Object.values(ROADS).filter(isRun), links = roads.map((road) => ({ p: road.from, q: road.to, w: isClear(s, road) ? 0 : 1, road }));
   const best = new Map([[a, { n: 0, way: [] }]]), open = [a];
   while (open.length) {
     open.sort((x, y) => best.get(x).n - best.get(y).n);
@@ -119,7 +119,7 @@ export const total = (road) => road.groups.reduce((a, g) => a + g.n, 0);
 export const isClear = (s, road) => left(s, road).every((n) => !n);
 // The road that still keeps a place closed, or null. Home is always open.
 export function lockOf(s, place) {
-  const road = RUNS.find((r) => r.to === place), key = road?.after && ROADS[road.after];
+  const road = Object.values(ROADS).find((r) => isRun(r) && r.to === place), key = road?.after && ROADS[road.after];
   // Who has cleared a road before this rule came keeps it.
   return key && !isClear(s, key) && !isClear(s, road) ? key : null;
 }
@@ -130,7 +130,7 @@ export function firstLock(s, place) {
   return lock;
 }
 // What opens as soon as this road is free.
-export const opensWith = (road) => RUNS.filter((r) => r.after === road.id).map((r) => r.to);
+export const opensWith = (road) => Object.values(ROADS).filter((r) => isRun(r) && r.after === road.id).map((r) => r.to);
 
 // How far from the middle a hunter comes out of the fog.
 const HUNT = 2.7;

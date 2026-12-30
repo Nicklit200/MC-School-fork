@@ -3,9 +3,9 @@ import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import tiles from "./tiles.json";
 import { LOOKS } from "./data.js";
+import { part, wreck } from "./wreck.js";
 import { apart, rand, reseed } from "./dice.js";
 import { SHELVES, shelf } from "./shelves.js";
-import { part, wreck } from "./wreck.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);

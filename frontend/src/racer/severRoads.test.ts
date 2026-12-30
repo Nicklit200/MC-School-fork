@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 // @ts-ignore: plain JS game module
-import { BITE, ROADS, RUN, RUNS, fair, finishRun, firstLock, isClear, lockOf, opensWith, left, progressOf, startRun, stepRun, total, trip } from '../../sever/roads.js'
+import { BITE, ROADS, RUN, fair, finishRun, firstLock, isClear, isRun, lockOf, opensWith, left, progressOf, startRun, stepRun, total, trip } from '../../sever/roads.js'
 
 type Input = { dir?: number; shoot?: string | null; armed?: number }
 const farm = ROADS.farm, sum = (l: number[]) => l.reduce((a, b) => a + b, 0)
@@ -41,7 +41,7 @@ describe('Sever road to the farm', () => {
     expect(startRun(s, farm, false, 1).foes.find((f: any) => f.group === 'fence').aim).toBe(0)
     play(s, false, 1)
     for (let seed = 1; seed <= 40; seed++) for (const back of [false, true]) for (const dir of [-1, 1]) expect(hold(s, back, dir, seed)).toBe('lost')
-    for (const road of RUNS as any[]) for (let seed = 1; seed <= 12; seed++) for (const back of [false, true]) for (const dir of [-1, 1]) expect(hold({ roads: { [road.id]: { been: true } } }, back, dir, seed, road), road.id + back + dir).toBe('lost')
+    for (const road of (Object.values(ROADS) as any[]).filter(isRun)) for (let seed = 1; seed <= 12; seed++) for (const back of [false, true]) for (const dir of [-1, 1]) expect(hold({ roads: { [road.id]: { been: true } } }, back, dir, seed, road), road.id + back + dir).toBe('lost')
   })
 
   it('lets a hasty player through who only taps once per zombie', () => {
@@ -286,7 +286,7 @@ describe('Sever road to the farm', () => {
     const old = { roads: { farm: (s as any).roads.farm } }
     expect([0, 1, 2, 3, 4, 5, 6].filter((i) => !lockOf(old, i))).toEqual([0, 1, 4, 6])
     // Every place is opened by exactly one road, and no road waits for itself.
-    const all = RUNS as any[]
+    const all = (Object.values(ROADS) as any[]).filter(isRun)
     expect(all.flatMap((r) => opensWith(r)).sort()).toEqual([2, 3, 4, 5, 6])
     for (const r of all) { const seen = new Set(); for (let q = r; q?.after; q = (ROADS as any)[q.after]) { expect(seen.has(q.id)).toBe(false); seen.add(q.id) } }
   })
