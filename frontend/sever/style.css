@@ -1,5 +1,6 @@
 @import "./plans.css";
 @import "./ally.css";
+@import "./cab.css";
 /* The page around the frame passes the safe area as --st, --sr, --sb and --sl. */
 :root { --st: 0px; --sr: 0px; --sb: 0px; --sl: 0px; --teal: #3fd0bb; --gold: #e8b23c; --ink: #e9efe9; --dim: #a9b7b0; --u: min(1vw, 1.95vh);
   /* The buttons: --k is one point on a phone that is 373 points high without its home bar, so all of them keep their

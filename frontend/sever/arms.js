@@ -1,6 +1,6 @@
 // What those who have been freed fight with, one line for each of them: how he carries it, how he strikes, and what can be
 // seen and heard of it. The first moment (moment.js) and the way out (ally.js) both use it.
-import { Kit, box, cyl, item, pose } from "./models.js";
+import { item, pose } from "./models.js";
 import { FOLK } from "./data.js";
 import { brace, spin } from "./saw.js";
 import { hush, more, throttle } from "./sound.js";
@@ -17,25 +17,17 @@ export const ARMS = {
   carpenter: { k: "chainsaw", way: "saw", reach: 1.95, arc: 1.15, most: 2, beat: 0.95, hits: [0.34, 0.62], harm: 12, rest: 0.55, push: 1.7, pace: 2.9, stop: 0.4, hide: 0.22, save: "Сзади!" },
   gunsmith: { k: "smg", way: "gun", reach: 9, arc: 0, most: 1, beat: 0.45, hits: [0.06, 0.38, 0.7], harm: 12, rest: 1.2, push: 1.3, pace: 2.7, near: 2.7, stop: 0.25, hide: 0.9, save: "Не дёргайся!" },
   smelter: { k: "blade", way: "cleave", reach: 2.05, arc: 0.75, most: 2, beat: 1.05, hits: [0.54], harm: 34, rest: 0.8, push: 6.5, pace: 2.6, stop: 1, hide: 0.36, save: "Сзади!" },
-  mechanic: { k: "spanner", way: "cleave", reach: 1.85, arc: 0.6, most: 1, beat: 0.8, hits: [0.54], harm: 22, rest: 0.55, push: 5, pace: 2.8, stop: 1, hide: 0.36, save: "Сзади гости!" },
+  mechanic: { k: "wrench", way: "cleave", reach: 1.85, arc: 0.6, most: 1, beat: 0.8, hits: [0.54], harm: 22, rest: 0.55, push: 5, pace: 2.8, stop: 1, hide: 0.36, save: "Сзади гости!" },
   farmer: { k: "fork", way: "thrust", reach: 2.5, arc: 0.34, most: 2, beat: 0.85, hits: [0.5], harm: 25, rest: 0.62, push: 4.4, pace: 2.8, stop: 1, hide: 0.36, save: "А ну, брысь!" },
 };
 // Somebody without a line of his own swings what he has brought.
 export const armsOf = (k) => ARMS[k] || { ...ARMS.mechanic, k: FOLK[k]?.own?.[0] || "crowbar" };
 export const BLOOD = [0x6b1010, 0x861a14, 0x450a0a], SPARK = [0xffd060, 0xff9030, 0xfff0b0];
 
-// A spanner as long as an arm, with an open jaw at each end.
-function spanner() {
-  const g = new Kit(), jaw = (y, s) => { for (const i of [-1, 1]) g.add("shiny", box, 0xc3ccd1, [0, y + s * 0.1, i * 0.062], [0.05, 0.15, 0.045], [i * s * 0.16, 0, 0]); g.add("shiny", cyl, 0xaab4ba, [0, y, 0], [0.17, 0.05, 0.17], [0, 0, P / 2]); };
-  g.add("shiny", box, 0xaab4ba, [0, 0.29, 0], [0.034, 0.72, 0.062]).add("plain", box, 0xb8432c, [0, 0.02, 0], [0.046, 0.24, 0.074]);
-  jaw(0.68, 1);
-  jaw(-0.12, -1);
-  return g;
-}
 // Puts it into his hand. Returns the line of his weapon, with everything that changes while he uses it.
 export function arm(m) {
   if (m.tool) return m.tool;
-  const a = armsOf(m.k), mesh = (a.k === "spanner" ? spanner() : item(a.k)).mesh(m.hold);
+  const a = armsOf(m.k), mesh = item(a.k).mesh(m.hold);
   mesh.rotation.x = a.way === "gun" ? P : P / 2 - 0.25;
   // up: how ready he is, from 0 to 1, kick: the recoil, on: what his motor does, look: how saw.js wants to hold it.
   return (m.tool = { ...a, mesh, up: 0, kick: 0, on: "off", t: 0, far: 0, smoke: 0, look: { run: 0, load: 0, fell: 0, sway: 0, pull: 0, step: 0, move: 0, crouch: 0 } });

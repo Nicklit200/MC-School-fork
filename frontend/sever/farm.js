@@ -6,6 +6,9 @@ import { FLOOR } from "./houses.js";
 import { crops, pumpkin } from "./outdoor.js";
 import { kit, stone, pad } from "./props.js";
 import { lies } from "./wheels.js";
+import { LANE } from "./combine.js";
+import { bale, field } from "./cab.js";
+import { open, waits } from "./people.js";
 
 const P = Math.PI, E = P / 2, { pick, wob, legs } = kit;
 const CREAM = 0xf2ead8, RED = 0xb8483a, WHITE = 0xf0ece2, GREEN = 0x5d7a62;
@@ -119,7 +122,7 @@ export const farm = {
     paint.road(2, [[0.4, 0], [-5, -1.6], [-10, -1.4], [-15, 1.4], [-18.4, 2]], 1.5, 1);
     paint.road(2, [[-15, 1], [-16, 8], [-17.4, 13.6]], 1.1, 0.9); paint.road(2, [[-0.4, -2.6], [-2.4, -3.8], [-3.15, -5.4]], 1, 0.8);
     paint.blob(0, 1.5, -0.6, 5.2); paint.blob(0, -6.5, -1.6, 2.6, 0.8); paint.blob(2, 12, -2.2, 5); paint.blob(2, 21, 11, 4.4); paint.blob(2, -9.6, 7, 3.4); paint.blob(2, 4, -7, 2.6, 0.7);
-    paint.area(1, -29, -29, -18, -13.5, 0.8); paint.area(2, 8, 13, 27, 27.6, 0.8); paint.area(2, -12.4, 11.4, -3.2, 20.6, 0.55);
+    paint.area(1, -29, -29, -18, -13.5, 0.8); paint.area(1, -18, -29, LANE.wheat + 0.4, -20.6, 0.8); paint.area(2, 8, 13, 27, 27.6, 0.8); paint.area(2, -12.4, 11.4, -3.2, 20.6, 0.55);
 
     // ---------- the farmhouse ----------
     // Down to the cellar from the pantry and from the yard, up to the attic from the living room.
@@ -333,9 +336,15 @@ export const farm = {
     for (const [x, z] of ripe) W.node("maize", x, z);
     put("campsite", 19, 20.4, 0.5); put("suitcase", 19.5, 19.1, 0.9, { hex: 0x4a6a58, title: "Вещи туриста", sure: { med: 1 } });
     for (let z = 13.6; z < 27.6; z += 0.72) for (const x of [6.2, 7.1]) if (rand() < 0.93) crops.sun(b, x + wob(0.2), z + wob(0.2), 0.5);
-    for (let z = -28.6; z < -14; z += 0.52) for (let x = -28.7; x < -18.4; x += 0.5) if (Math.hypot(x + 21.8, z + 18.4) > 2.1 && Math.hypot(x + 20.3, z + 19) > 1.35 && !(z > -17.6 && x > -24.6 && x < -22.8)) crops.wheat(b, x + wob(0.24), z + wob(0.24));
-    put("windmill", -21.8, -18.4, 0.5); put("toolbox", -20.4, -16.9, 0.4);
-    for (const [x, z, t] of [[-26.2, -11.6, 0.4], [-21.4, -11.2, 1.2], [-17.2, -20.6, 0.2], [-16.8, -25.4, 1]]) put("roundbale", x, z, t);
+    // The wheat, and in it the combine and the lane it is going to mow, see cab.js. It is drawn with dice of its own, but as many
+    // as ever are thrown here: everything behind it stays where it was.
+    const who = W.state.cast?.cab, done = !who || !waits(W.state, who) || open(W.state, who);
+    field(W, crops, done);
+    bale(W, done);
+    for (let z = -28.6; z < -14; z += 0.52) for (let x = -28.7; x < -18.4; x += 0.5) if (Math.hypot(x + 21.8, z + 18.4) > 2.1 && Math.hypot(x + 20.3, z + 19) > 1.35 && !(z > -17.6 && x > -24.6 && x < -22.8)) for (let i = 0; i < 8; i++) rand();
+    // It stands where it hides nothing of what goes on in the wheat.
+    put("windmill", -24.6, -9, 0.5); put("toolbox", -20.4, -16.9, 0.4);
+    for (const [x, z, t] of [[-26.2, -11.6, 0.4], [-21.4, -11.2, 1.2], [-16.4, -19.2, 0.2], [-11.2, -28, 1]]) put("roundbale", x, z, t);
     // The kitchen garden.
     for (let r = 0; r < 6; r++) {
       const z = 12.4 + r * 1.35;
@@ -374,7 +383,7 @@ export const farm = {
 
     // ---------- who is left, and what grows at the edges ----------
     const F = "farmer", C = "citizen", S = "sprinter", J = "leaper";
-    for (const [x, z, list, r] of [[0, -1.8, [F, "bloater"], 2.2], [20.6, 9.6, [F, C], 1.6], [-7.4, 14.4, [F, J], 3], [-7.6, -24.8, [J, F], 3.4], [8.6, -25.4, [C], 1], [-24.4, -23.4, [F], 1], [-18.4, 11.2, [C], 1]]) W.pack(x, z, list, r);
+    for (const [x, z, list, r] of [[0, -1.8, [F, "bloater"], 2.2], [20.6, 9.6, [F, C], 1.6], [-7.4, 14.4, [F, J], 3], [-7.6, -24.8, [J, F], 3.4], [8.6, -25.4, [C], 1], [-18.4, 11.2, [C], 1]]) W.pack(x, z, list, r);
     W.foe(S, 13.4, 23.2); W.foe(F, 20.6, 19.4);
     for (const [x, z] of [[26.6, -27.8], [28.2, -26.6], [-27.4, 27.2], [-25.6, 28.4], [28.6, 27.6]]) W.foe("wolf", x, z);
     for (const [t, x, z] of [["oak", -17.9, -2.2], ["oak", 5.6, 2.2], ["oak", -28, 14.2], ["oak", 13.4, 10.6], ["oak", 27.8, -5], ["oak", -28.2, -7.4], ["oak", -14.8, 26.4], ["oak", 15.4, -27], ["tree", -28.6, 4], ["tree", 28.4, -14.6], ["rock", -28.4, -11.6], ["rock", 28.4, -13.4], ["rock", -10.6, 28.6], ["rock", 15.6, -21.4],

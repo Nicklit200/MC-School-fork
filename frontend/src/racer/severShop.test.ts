@@ -284,7 +284,7 @@ describe('The shop in the game', () => {
       run(1.5)
       const done = s.open.shop
       expect(done).toBeGreaterThan(1)
-      g.walkTo({ x: s.x, z: s.z - 2 }); at(o.sill.x, o.sill.z - 3); run(0.2); at(o.sill.x, o.sill.z)
+      at(o.sill.x, o.sill.z - 3); run(0.2); at(o.sill.x, o.sill.z)
       expect([g.job, s.open.shop]).toEqual([null, done])
       g.use(o)
       const t = run(12, () => !!s.follow) as number, whole = 1.5 + t
@@ -312,7 +312,7 @@ describe('The shop in the game', () => {
     expect(agree()).toBe(true)
     expect(run(6, () => s.follow.go)).toBeTruthy()
     // It howls for as long as they need it.
-    const together = (sec: number, each: () => unknown) => run(sec, () => { const m = g.mate, d = far(s, m), k = Math.min(1, (3.4 * DT) / Math.max(0.01, d)); others(); if (d > 1.6) { s.x += (m.x - s.x) * k; s.z += (m.z - s.z) * k; g.unstick(s) } s.follow.hp = 100; for (const f of g.foes.filter((q: any) => q.stand)) if ((f.age = (f.age || 0) + DT) > 0.8) { f.hp = 0; g.kill(f) } return each() })
+    const together = (sec: number, each: () => unknown) => run(sec, () => { const m = g.mate; others(); if (far(s, m) > 1.6) { const n = g.world.path(s, m)[0] || m, k = Math.min(1, (3.4 * DT) / Math.max(0.01, far(s, n))); s.x += (n.x - s.x) * k; s.z += (n.z - s.z) * k; g.unstick(s) } s.follow.hp = 100; for (const f of g.foes.filter((q: any) => q.stand)) if ((f.age = (f.age || 0) + DT) > 0.8) { f.hp = 0; g.kill(f) } return each() })
     expect(together(60, () => s.follow.wave === 2)).toBeTruthy()
     run(0.1)
     expect(s.open.howl).toBe(0)
@@ -358,7 +358,7 @@ describe('The shop in the game', () => {
     expect(doors.find((d: any) => d.id === lure.YARD).free).toBe(true)
     expect(doors.find((d: any) => d.id === lure.SHUT[0]).lock).toBe(null)
     // Those who belong to the town are back between the shelves and on the street.
-    expect(g.foes.filter((q: any) => q.x > -20.5 && q.x < -8 && q.z > -14 && q.z < -3).length).toBe(6)
+    expect(g.foes.filter((q: any) => q.x > -20.5 && q.x < -8.8 && q.z > -14 && q.z < -3).length).toBe(6)
   }, 60000)
 
   it('before anybody knows of her the shop is a shop like every other', async () => {

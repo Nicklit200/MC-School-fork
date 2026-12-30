@@ -441,6 +441,8 @@ export function restore(raw, oldRaw) {
         if (Object.keys(s.count || {}).some((k) => /^call/.test(k)) && Object.keys(FOLK).some((k) => !s.folk?.[k] && s.follow?.k !== k)) s.news = { ...s.news, allies: true };
         s.allied = 1;
       }
+      // From before there was a combine on the farm: he is told once, as soon as somebody can be heard from there.
+      if (s.cast && Object.keys(s.cast).length > 2 && !s.cast.cab) s.news = { ...s.news, horn: true };
       // From before the wide fields: once, everybody on the roads has come back.
       if (s.fog !== 2 && returned(s)) s.news = { ...s.news, fog: true };
       // A place this version does not know: start at home.

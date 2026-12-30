@@ -32,14 +32,15 @@ export const SHUT = ["0:-57:-12", "0:-32:-51"], YARD = "0:-39:-56", INNER = "0:-
 // press on. x, z, where he looks, 1: he reaches the wall.
 const FRONT = [
   ["brute", -14.95, -2.42, 1], ["citizen", -16.7, -2.42, 1], ["cop", -13.9, -2.42, 1], ["citizen", -15.85, -2.4, 1], ["sprinter", -20.25, -2.42, 1], ["citizen", -13, -2.42, 1], ["citizen", -12.55, -1.95, 1],
-  ["citizen", -18.7, -1.86, 1], ["cop", -17.75, -1.86, 1], ["citizen", -19.65, -1.55], ["citizen", -16.85, -1.5], ["brute", -15.7, -1.35], ["citizen", -14.45, -1.5], ["sprinter", -13.45, -1.45],
+  ["citizen", -18.7, -1.72, 1], ["cop", -17.75, -1.72, 1], ["citizen", -19.65, -1.55], ["citizen", -16.85, -1.5], ["brute", -15.7, -1.35], ["citizen", -14.45, -1.5], ["sprinter", -13.45, -1.45],
   ["citizen", -18.6, -0.95], ["citizen", -17.5, -0.75], ["cop", -16.4, -0.5], ["citizen", -14.7, -0.55], ["citizen", -13.7, -0.55], ["citizen", -12.6, -1], ["sprinter", -11.9, -0.1],
 ];
 // Around the car: along both sides and at both ends, then a second row on the side from which they come.
 const ring = () => {
   const { x, z, hw, hd } = CAR, out = 0.58, list = [];
   for (const u of [-1.55, -0.62, 0.3, 1.2, 2.05]) list.push([x + u, z - hd - out, SOUTH]);
-  for (const v of [-0.45, 0.45]) list.push([x + hw + out, z + v, WEST], [x - hw - out, z + v, EAST]);
+  // Behind it somebody has left his suitcase.
+  for (const v of [-0.45, 0.45]) list.push([x + hw + out, z + v, WEST], [x - hw - out + 0.18, z + v * 2.5, EAST]);
   for (const u of [-1.7, -0.8, 0.1, 1, 1.85]) list.push([x + u, z + hd + out, NORTH]);
   for (const u of [-1.9, -1, -0.05, 0.9, 1.85, 2.7]) list.push([x + u, z - hd - out - 0.95, SOUTH]);
   list.push([x + hw + out + 0.75, z - 1.25, WEST]);
