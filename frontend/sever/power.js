@@ -3,7 +3,7 @@
 import { ITEMS } from "./data.js";
 import { bonus, buffed, equip, make, rank, slotCount, unequip, wearOut } from "./inventory.js";
 import { broke, num } from "./guns.js";
-import { grant } from "./stock.js";
+import { grant, knows } from "./stock.js";
 import { brace, loosen, spin } from "./saw.js";
 import { hush, throttle } from "./sound.js";
 
@@ -32,23 +32,23 @@ export function caught(s, foes, facing, reach, fine = () => true) {
 export const harm = (s, k, f, n = 1) => Math.max(1, Math.round(ITEMS[k].dmg * (1 + bonus(s, "melee")) * (buffed(s, "fierce") ? 1.25 : 1) * (rank(s, "melee") >= 10 && n % 4 === 0 ? 1.8 : 1) * (1 - (f.spec.armor || 0)) * (0.92 + Math.random() * 0.16)));
 
 // ---------- into the hand and away ----------
-// A place in the backpack: the best of those that fit, or -1.
-function pick(s, fine, worth) {
+// Where in the backpack, or in another list, the best of those lies that fit, or -1.
+function pick(s, fine, worth, list = s.bag.slice(0, slotCount(s))) {
   let at = -1, best = -Infinity;
-  s.bag.slice(0, slotCount(s)).forEach((o, i) => { if (o && ITEMS[o.k].slot === "weapon" && fine(o.k) && worth(o) > best) { best = worth(o); at = i; } });
+  list.forEach((o, i) => { if (o && ITEMS[o.k].slot === "weapon" && fine(o.k) && worth(o) > best) { best = worth(o); at = i; } });
   return at;
 }
 // Of two saws the used one comes first.
 export const sawIn = (s) => pick(s, powered, (o) => -o.w);
 // What he had in his hand before the saw, else the hardest blade.
-export const bladeIn = (s) => pick(s, (k) => !powered(k), (o) => (o.k === s.sheath ? 1e6 : ITEMS[o.k].dmg));
+export const bladeIn = (s, list) => pick(s, (k) => !powered(k), (o) => (o.k === s.sheath ? 1e6 : ITEMS[o.k].dmg), list);
 // One tap takes the saw into his hand, the next one puts it away again and gives him back what he had. Returns the key of
 // what he holds now, "" for his bare hands, or null when there is no room.
 export function toggle(s) {
   const w = s.gear.weapon, away = !!powered(w?.k), i = away ? bladeIn(s) : sawIn(s);
-  if (i < 0) { if (!away || !unequip(s, "weapon")) return null; s.sheath = null; return ""; }
+  if (i < 0) return away && unequip(s, "weapon") ? "" : null;
   equip(s, s.bag, i);
-  s.sheath = away ? null : w?.k || null;
+  if (!away && w) s.sheath = w.k;
   return s.gear.weapon.k;
 }
 // Somebody gives him his own old saw, right into the hand. What he had there goes into the backpack, or home when there is
@@ -128,13 +128,12 @@ export function createPower(g) {
   function wear(w) {
     const { k } = tool, own = s.gear.weapon === tool;
     if (!wearOut(s, tool, w)) return false;
-    // Used up. What he had before comes back into his hand, and the motor goes on into the next one.
-    const i = own ? bladeIn(s) : -1, whole = !!ITEMS.engine;
+    // Used up. What he had before comes back into his hand, at home also from the shelves, and the motor stays whole.
+    const shelf = own && bladeIn(s) < 0 && knows(s) ? s.chest : undefined, i = own ? bladeIn(s, shelf) : -1, whole = !!ITEMS.engine;
     stop();
     g.play("stall");
     g.burst(s.x + Math.sin(g.facing) * 0.7, 1, s.z + Math.cos(g.facing) * 0.7, WRECK, 14, 1.1, 0.085);
-    if (i >= 0) equip(s, s.bag, i);
-    s.sheath = null;
+    if (i >= 0) equip(s, shelf || s.bag, i);
     g.float(s, (whole ? "Пила кончилась, мотор цел" : broke(k)) + (i >= 0 ? ". В руках " + ITEMS[s.gear.weapon.k].name.toLowerCase() : ""), "warn");
     if (whole) { grant(s, "engine", 1); g.float(s, "+1 " + ITEMS.engine.name, "good"); }
     known = s.gear.weapon;
@@ -148,7 +147,7 @@ export function createPower(g) {
     wood = true;
     o.shake = 0.12;
     g.shake(0.035);
-    g.burst(o.x + dx * r, 0.92, o.z + dz * r, DUST, 7, 0.75, 0.055, { x: dx * 1.7 - dz * 1.5, z: dz * 1.7 + dx * 1.5 });
+    g.burst(o.x + dx * r, 0.92, o.z + dz * r, DUST, 8, 0.8, 0.06, { x: dx * 1.7 - dz * 1.5, z: dz * 1.7 + dx * 1.5 });
     if (o.node && g.chop(o) === false) { jam = 1.2; m.gas = 0; return; }
     if (tool) wear(it.ease);
   }
@@ -167,9 +166,10 @@ export function createPower(g) {
       // Nobody lifts his arms with a saw in his chest, except for the biggest.
       if (f.act && !g.isBoss(f) && !g.isBig(f)) { f.act = 0; f.wait = 0.45; }
       g.burst(f.x - dx * 0.2, 1.12 * size(f), f.z - dz * 0.2, BLOOD, 3, 0.75, 0.075, { x: dz * 1.5, z: -dx * 1.5 });
-      // One number for a few cuts: six in a second cannot be read.
+      // One number for a few cuts: six in a second cannot be read. Whoever falls says it with his experience.
       f.cut = (f.cut || 0) + hurt;
-      if (f.hp <= 0 || now - (f.told ?? -9) > 0.42) { g.float(f, String(f.cut), f.cut > 60 ? "crit" : "hit"); f.cut = 0; f.told = now; }
+      if (!f.told || now - f.told > 1) f.told = now;
+      if (f.hp > 0 && now - f.told > 0.42) { g.float(f, String(f.cut), f.cut > 60 ? "crit" : "hit"); f.cut = 0; f.told = now; }
     }
     g.shake(0.07);
     g.fight();
@@ -190,7 +190,8 @@ export function createPower(g) {
     tick(dt, held) {
       now += dt;
       jam -= dt;
-      const own = mine();
+      const was = m.on, own = mine(), plain = s.gear.weapon?.k;
+      if (plain && !own) s.sheath = plain;
       if (own !== known) {
         known = own;
         // It comes into his hand: one pull, and it is ready.
@@ -199,8 +200,10 @@ export function createPower(g) {
       if (held && own) { press(own); job = null; }
       if (now - jobAt > 0.12) job = null;
       if (tool && !has(tool)) stop();
-      const was = m.on, due = tool ? m.step(dt, paceOf(s, tool.k)) : 0;
+      const due = tool ? m.step(dt, paceOf(s, tool.k)) : 0;
       if (was === "off" && m.on === "cord") g.play("cord");
+      // Every new roar is heard at once.
+      if (was !== "run") loud = 0;
       if (m.on === "run") {
         const it = ITEMS[tool.k];
         prey = job ? null : seek(it.reach);
