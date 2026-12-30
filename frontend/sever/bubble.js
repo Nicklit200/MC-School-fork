@@ -24,8 +24,8 @@ function boxes(fresh) {
   field = [pad("--sl") + 3, pad("--st") + 3, innerWidth - pad("--sr") - 3, innerHeight - pad("--sb") * 0.6 - 3];
   // While somebody comes to his help there are black strips above and below, see ally.css, and nothing else is on the screen.
   if (document.body.classList.contains("scene")) { const strip = innerHeight * 0.115 + 3; field[1] = Math.max(field[1], strip); field[3] = Math.min(field[3], innerHeight - strip); return (list = []); }
-  // And the cards of what he has brought or found, which hang at the top for a while.
-  list = [...HUD, ...NOW].map(of).concat([...document.querySelectorAll(".brought")].map((e) => area(e, true))).filter(Boolean);
+  // And the cards of what he has brought or found, which hang at the top for a while, and the buttons he has in a car.
+  list = [...HUD, ...NOW].map(of).concat([...document.querySelectorAll(".brought")].map((e) => area(e, true)), [...document.querySelectorAll("#carbar:not([hidden]) button")].map((e) => area(e))).filter(Boolean);
   return list;
 }
 const hits = (l, t, w, h, all) => all.some((b) => b.left < l + w + GAP && b.right > l - GAP && b.top < t + h + GAP && b.bottom > t - GAP);

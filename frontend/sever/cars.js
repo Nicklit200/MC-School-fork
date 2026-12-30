@@ -306,7 +306,8 @@ export function createCars(g) {
     const { c, from } = grip;
     grip = null;
     c.v = 0;
-    g.unstick(s);
+    // Only if something really holds him: a narrow gap he has got into he leaves on his own feet.
+    if (g.world.blocked(s.x, s.z, 0.25, "hero", s.l || 0)) g.unstick(s);
     if (!c.moved) return;
     keep(c);
     g.world.parked(from, c);

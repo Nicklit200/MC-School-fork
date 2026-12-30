@@ -414,10 +414,11 @@ function load(arrive) {
 }
 function unstick(o) {
   // Nobody is pushed through a wall into another room.
-  const l = o.l || 0, room = world.place?.roomAt(o.x, o.z, l);
-  for (let r = 0; r < 8 && world.blocked(o.x, o.z, 0.28, null, l); r += 0.4) for (let a = 0; a < 6.2; a += 0.5) {
+  const l = o.l || 0, room = world.place?.roomAt(o.x, o.z, l), from = { x: o.x, z: o.z };
+  // First where no fence and no wall lies between, for outside both sides of it are the same room. Then anywhere.
+  for (const near of world.place ? [true, false] : [false]) for (let r = 0; r < (near ? 4 : 8) && world.blocked(o.x, o.z, 0.28, null, l); r += 0.4) for (let a = 0; a < 6.2; a += 0.5) {
     const x = o.x + Math.cos(a) * r, z = o.z + Math.sin(a) * r;
-    if (!world.blocked(x, z, 0.3, null, l) && (!world.place || world.place.roomAt(x, z, l) === room)) { o.x = x; o.z = z; return; }
+    if (!world.blocked(x, z, 0.3, null, l) && (!world.place || world.place.roomAt(x, z, l) === room) && !(near && world.place.parted(from, { x, z }, l))) { o.x = x; o.z = z; return; }
   }
 }
 const sharp = () => Math.max(innerWidth, innerHeight) * devicePixelRatio > 1500;
