@@ -714,7 +714,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .brought .rest b { font-size: 1.3em; color: var(--ink); }
 /* What the mine brings next, or what lies in its cart. */
 .belt { display: flex; justify-content: center; gap: 0.3em; margin: 0.7em 0 0.5em; }
-.belt .art { width: 2.9em; height: 2.6em; background-color: #0c151380; }
+.belt .art { width: 2.9em; height: 2.6em; background-color: #ffffff1c; }
 .belt.on .art:first-child { outline: 2px solid var(--teal); }
 .belt.on .art:not(:first-child) { opacity: 0.5; }
 .brought ul { list-style: none; margin: 0.5em 0 0; padding: 0; display: grid; gap: 0.15em; font-size: 0.95em; line-height: 1.25; }

@@ -227,7 +227,7 @@ export function mine() {
   root.userData.mine = p;
   p.load = ["iron"];
   lay(p, 0);
-  p.load = [];
+  Object.assign(p, { load: [], had: null });
   return root;
 }
 
@@ -238,6 +238,8 @@ function lay(p, u) {
   const { g, tub } = p.cart, { y, z, lean } = along(u), t = p.spill;
   g.position.set(0, y, z);
   g.rotation.x = lean;
+  // Right at the bottom it is too dark to see it.
+  g.visible = u < DEEP - 0.05;
   // Over its front wheels, a moment there, and back.
   tub.rotation.x = t < 0 ? 0 : 1.85 * part(t, 0.05, 0.45) * (1 - part(t, 0.85, SPILL - 0.05));
   g.updateMatrix();
@@ -279,7 +281,8 @@ export function haul(o, s, dt, far, play) {
   p.spin += by / WHEEL.r + dt * 0.3;
   p.u = u;
   p.wheel.rotation.x = p.spin;
-  lay(p, u);
+  // Most of the time only the wheel moves: then nothing else has to be put anywhere.
+  if (by || p.spill >= 0 || p.had !== p.load) { p.had = p.load; lay(p, u); }
   if (loud > 0.03 && dt > 0) {
     // It is heard only close by: the wheel, the wheels of the cart on every joint of the rails, and knocks from below.
     if (Math.abs(by) > dt * 0.05) {

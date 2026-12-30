@@ -272,6 +272,34 @@ describe('Sever mine: the picture', () => {
   })
 })
 
+describe('Sever mine: its place', () => {
+  const home = (more: object = {}) => { const s = old({ folk: { smelter: { x: -15, z: 14, t: 0 } }, ...more }); return { s, w: createWorld(new T.Group(), s, true) as any } }
+
+  it('is dug in the bare ground of the yard: not in the house, not through a floor, and nobody lays one over it', () => {
+    const { s, w } = home({ built: [{ t: 'floor', x: -9, z: 13, rot: 0 }] }), why = (x: number, z: number, rot = 0) => yard.hindrance(w, s, { t: 'mine', x, z, rot })
+    for (const o of w.objects.filter((v: any) => v.node)) w.remove(o)
+    expect([why(7, -8), why(14, -5)]).toEqual(['Шахту роют под открытым небом', 'Шахту роют под открытым небом'])
+    expect([why(-9, 13), why(-7.6, 13), why(-6, 13)]).toEqual(['Мешает: настил', 'Мешает: настил', ''])
+    const b = { t: 'mine', x: 0, z: 13, rot: 0 }
+    s.built.push(b)
+    w.add('mine', 0, 13, 0, { built: b })
+    expect([yard.hindrance(w, s, { t: 'floor', x: 1, z: 14, rot: 0 }), yard.hindrance(w, s, { t: 'rug', x: 0, z: 12, rot: 0 }), yard.hindrance(w, s, { t: 'floor', x: 4, z: 14, rot: 0 })]).toEqual(['Мешает: шахта', 'Мешает: шахта', ''])
+  })
+
+  it('makes room for itself: twigs and stones are gone from all of it, and nothing grows there again', () => {
+    const { s, w } = home(), small = (v: any, o: any, far: number) => v.node && Math.hypot(v.x - o.x, v.z - o.z) < far
+    const twig = w.objects.find((v: any) => v.t === 'stick' && !yard.hindrance(w, s, { t: 'mine', x: Math.round(v.x), z: Math.round(v.z) - 2, rot: 0 }))
+    expect(twig).toBeTruthy()
+    s.chest = Object.keys(BUILDS.mine.cost).map((k) => ({ k, n: 20 }))
+    const b = yard.build(w, s, { t: 'mine', x: Math.round(twig.x), z: Math.round(twig.z) - 2, rot: 0 })
+    expect(b).toBeTruthy()
+    expect([w.objects.includes(twig), w.objects.some((v: any) => small(v, b, 1.9))]).toEqual([false, false])
+    // Not after a new start either.
+    const t = again(s), n = createWorld(new T.Group(), t) as any
+    expect(n.objects.some((v: any) => small(v, b, 2.5))).toBe(false)
+  })
+})
+
 describe('Sever titanium', () => {
   const used = (g: any) => { const all = new Set<string>(); g.traverse((m: any) => m.isMesh && all.add(m.material.emissiveIntensity === 0.6 ? 'titan' : 'other')); return all }
   it('has a picture of its own everywhere, and nothing else looks like it', () => {

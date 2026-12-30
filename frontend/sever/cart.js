@@ -15,8 +15,8 @@ export const until = (s) => { const q = s.income.mine; return q ? Math.max(0, q.
 
 // What the picture remembers: seen: how many pieces it has shown, run: how far up the cart is, from 0 in the dark to 1 at
 // the end, spill: since when it tips, load: what lies in it.
-export const ready = () => ({ seen: null, run: 0, spill: -1, load: [], what: "" });
-const carry = (m, n, many) => { const what = n + ":" + many; if (m.what !== what) { m.what = what; m.load = nth(n, many); } };
+export const ready = () => ({ seen: null, run: 0, spill: -1, load: [], sort: -1 });
+const carry = (m, n, many) => { const sort = n * 100 + many; if (m.sort !== sort) { m.sort = sort; m.load = nth(n, many); } };
 // One step of the cart. Returns true at the moment when its load falls into the box.
 export function drive(s, m, dt) {
   const q = s.income.mine, wait = q && !s.zone ? q.wait : 0, rest = rests(s);
@@ -26,7 +26,7 @@ export function drive(s, m, dt) {
   if (m.spill >= 0) {
     const was = m.spill;
     m.spill += dt;
-    if (m.spill >= SPILL) { m.spill = -1; m.load = []; m.what = ""; }
+    if (m.spill >= SPILL) { m.spill = -1; m.load = []; m.sort = -1; }
     return was < LANDED && (m.spill < 0 || m.spill >= LANDED);
   }
   const left = until(s), late = q ? q.n - m.seen : 0;

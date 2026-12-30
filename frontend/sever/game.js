@@ -1088,7 +1088,7 @@ function use(o = nearest()) {
   if (o.t === "friend") return s.wave ? say("Сначала отбейте атаку") : chat(o.folk);
   if (o.t === "mate") return void (job = { o, t: 0, long: 2, done: () => { s.follow.hp = 60; say(mate.name + " снова на ногах"); play("bandage"); } });
   if (o.who) return breakIn(o);
-  if (o.t === "mine") return panel.open("dialog", { title: "Шахта", text: tale(s, panel.art), actions: [["Понятно", null]] });
+  if (o.t === "mine") return panel.open("dialog", { title: "Шахта", text: tale(s, panel.art), actions: [...(s.income.mine?.wait ? [["Ещё полка", () => panel.open("craft", { tab: "build", recipe: "box" })]] : []), ["Понятно", null]] });
   if (o.t === "print") {
     s.prints.push(s.zone);
     finish(o);
