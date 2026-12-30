@@ -349,6 +349,7 @@ export function survivor(s) {
 export const FACES = {
   gunsmith: { skin: 0xd39a78, hairColor: 0x8c8a86, hair: 0, beard: 2, top: 0x7a4a34, trim: 0x4a3324, jacket: true, vest: true, pants: 0x4a5058, boots: 0x3a2a20, cap: 0x3f4a44, capTrim: 0x59665c },
   carpenter: { skin: 0xe4b08c, hairColor: 0xb4541c, hair: 0, beard: 2, top: 0xb23a28, pants: 0x46536a, boots: 0x54391f, wide: 1.17, bare: true, more: woodsman },
+  mechanic: { skin: 0xd8a184, hairColor: 0x9a968e, hair: 1, beard: 3, top: 0x3a5a86, trim: 0x26384f, pants: 0x3a5a86, boots: 0x2a2624, cap: 0xd8702a, capTrim: 0xb8581c, wide: 1.1 },
   smelter: { skin: 0xa8714d, hairColor: 0x1d1a18, hair: 5, beard: 3, top: 0x5a5148, trim: 0x2e2a26, vest: true, pants: 0x35383c, boots: 0x26211e },
 };
 // A crowd is drawn with one mesh per head instead of fifteen: every corner follows exactly one joint.
@@ -516,7 +517,7 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, idle = 0, un
 export function item(k) {
   if (isTitan(k)) return thing(k);
   // Stand-ins until these have a picture of their own.
-  const like = { engine: "motor", titanpick: "pick", blade: "machete", titan: "lead" }[k];
+  const like = { frame: "wheel", block: "motor", gastank: "motor", tyre: "wheel", fuel: "motor", wrench: "crowbar", engine: "motor", titanpick: "pick", blade: "machete", titan: "lead" }[k];
   if (like) return item(like);
   // The home of one of the people: "hut:carpenter".
   if (k.includes(":")) return { mesh: (at) => { const m = home(...k.split(":")); at?.add(m); return m; } };

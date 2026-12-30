@@ -9,7 +9,8 @@ import { lockOf } from "./roads.js";
 // Whoever is at home already, or is on his way, is no longer drawn. Those the player has been told about stay where they
 // were said to be.
 export function draw(s, dice = Math.random) {
-  const cast = {}, all = Object.keys(FOLK), places = Object.keys(SPOT);
+  // The mechanic is drawn with the others as soon as there is a fourth place.
+  const cast = {}, places = Object.keys(SPOT), all = Object.keys(FOLK).filter((k) => k !== "mechanic" || places.length > 3 || s.folk?.[k]);
   for (const [p, k] of Object.entries(s.cast || {})) if (SPOT[p] && FOLK[k] && !Object.values(cast).includes(k)) cast[p] = k;
   // Before there was a draw everybody had his own place.
   for (const k of all) if (!Object.values(cast).includes(k) && (s.folk[k] || s.follow?.k === k || s.count["out:" + k] || (k === "gunsmith" && s.count.call))) { const p = places.find((v) => SPOT[v].first === k); if (!cast[p]) cast[p] = k; }
@@ -68,6 +69,11 @@ const WAY = {
     if (!made(s, "titanbar")) return { id: "titan", text: "Выплавить титан", goal: "craft:titanbar" };
     if (!made(s, "titanpick") && !made(s, "blade")) return { id: "tool", text: "Сделать титановую кирку", goal: "craft:titanpick" };
     return built(s, "mine") ? null : { id: "mine", text: "Построить шахту", goal: "build:mine" };
+  },
+  mechanic(s) {
+    if (!built(s, "garage")) return { id: "bench", text: "Построить гараж", goal: "build:garage" };
+    if (levelOf(s, "garage") < 2) return { id: "up2", text: "Улучшить гараж", goal: "up:garage" };
+    return built(s, "moto") ? null : { id: "moto", text: "Собрать мотоцикл", goal: "build:moto" };
   },
 };
 // What this one is after now, or nothing.
@@ -150,6 +156,18 @@ export const TALK = {
     last: "Стены не скрипят, вода сама идёт. Давно я так не спал.",
     horde: "Слышишь? Тишина. А стены стоят.",
     ask: "Что нужно для стола", gifts: { nails: "Гвоздей тебе надёргал. Лежат на полке.", "": "Напилил тебе досок. Лежат на полке." },
+  },
+  mechanic: {
+    gives: "«Держи ключ. Им я и гайки крутил, и черепа. Мне другой выкуешь».",
+    who: "«Ну, хозяйство вижу. Михалыч я, механик. Всё, что ездит, у меня поедет. Гараж есть, только тесный. Неси сталь, дубовые доски, пластик и болты, сделаем подъёмник».",
+    opens: "Теперь гараж можно улучшить, а потом собрать в нём мотоцикл.",
+    bare: "«Ну, хозяйство вижу. Михалыч я, механик. Всё, что ездит, у меня поедет. Поставь гараж, под открытым небом я гайки терять не буду». Когда гараж будет стоять, его можно будет улучшить и собрать в нём мотоцикл.",
+    bench: "Гараж нужен. Крыша, стены и чтобы ключи не ржавели.",
+    up2: "Подъёмник, лампа, верстак. Неси сталь, дубовые доски, пластик, болты и изоленту.",
+    moto: "Рама на ферме, бак в депо, колёса в больнице, двигатель в городке. Привезёшь, соберу зверя.",
+    last: "Мурлычет, слышишь? Не мотор, а кот.",
+    horde: "Отбились? А я под машиной лежал, думал, гроза.",
+    ask: "Что нужно для гаража", gifts: { tape: "Изоленту нашёл. На ней полмира держится.", fuel: "Слил тебе канистру. Не спрашивай откуда.", "": "Болтов тебе насыпал. Лежат на полке." },
   },
   smelter: {
     gives: "«Держи клинок. Титановый, сам выковал. Зазубрился, но режет».",

@@ -10,6 +10,8 @@ export const HOMES = {
   gunsmith: { door: 0, top: [-0.9, 3.25, -0.5] },
   carpenter: { door: -0.22, top: [-0.85, 3.3, -0.55] },
   smelter: { door: -0.2, top: [0.62, 3.2, -0.45] },
+  // A stand-in until he has a house of his own style.
+  mechanic: { door: 0, top: [-0.9, 3.25, -0.5] },
 };
 // Whoever lives here is drawn with one mesh instead of fifteen, like the crowd. The cloth of his vest has no picture then,
 // only the colour it has on the whole.
@@ -22,7 +24,7 @@ export function villager(k) {
   }
   return clone(bodies[k]);
 }
-const kindOf = (k) => (HOMES[k] ? k : "gunsmith");
+const kindOf = (k) => (FRAME[k] ? k : "gunsmith");
 
 function floor(g, w, x = 0) { for (let i = 0; i < 7; i++) g.add("wood", box, any([0x9b8767, 0x8a775a, 0xa8926e]), [x - w / 2 + ((i + 0.5) * w) / 7, 0.08, 0], [w / 7 - 0.02, 0.08, 2.36]); }
 

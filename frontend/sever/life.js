@@ -41,6 +41,7 @@ const ARMS = {
   // How each of them just stands there.
   gunsmith() { hold(-0.62, 0, 0.2, -1.5, 0, 0.95, -0.62, 0, -0.2, -1.38, 0, -0.95, 0, 0); },
   carpenter() { hold(0.32, 0, -0.62, -1.25, 0, 0.9, 0.32, 0, 0.62, -1.25, 0, -0.9, 0.02, 0); },
+  mechanic() { hold(-0.5, 0, 0.12, -1.02, 0, 0.12, -0.5, 0, -0.12, -1.02, 0, -0.12, 0.02, 0.05); },
   smelter() { hold(0.38, 0, -0.16, -0.6, 0, 0.75, 0.38, 0, 0.16, -0.6, 0, -0.75, 0, 0.03); },
 };
 // What he holds while he works. The handle points along the forearm or up from it.
@@ -57,7 +58,7 @@ const HANG = { nail: Math.PI / 2, saw: Math.PI * 0.86, file: Math.PI * 0.9, poke
 // What he carries to the house he builds.
 const loadOf = (p) => (p.k === "smelter" ? "stone" : "log");
 // What everybody does at his station, one after the other.
-const CRAFT = { gunsmith: ["file", "nail"], carpenter: ["saw", "nail"], smelter: ["poke", "poke"] };
+const CRAFT = { gunsmith: ["file", "nail"], carpenter: ["saw", "nail"], smelter: ["poke", "poke"], mechanic: ["nail", "file"] };
 // One stroke of it: seconds between two, the sound, what flies about, and how far in front of him.
 const STROKE = {
   nail: { every: 1 / 1.75, at: 0.76, pause: (n) => n % 9 > 4, sound: "nail", chips: [0xe6cfae, 0xb8946c], n: 2, size: 0.045, metal: [0xffd060, 0xffb040] },

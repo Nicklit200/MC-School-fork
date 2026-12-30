@@ -877,7 +877,7 @@ function strike() {
   const d = Math.max(0.2, dist(f)), k = isBoss(f) ? 0.8 : isBig(f) ? 1.4 : 3.6;
   f.push = { x: ((f.x - s.x) / d) * k, z: ((f.z - s.z) / d) * k };
   if (f.act && !isBoss(f) && !isBig(f)) { f.act = 0; f.wait = 0.55; }
-  if (rank(s, "melee") >= 5 && !isBoss(f) && Math.random() < 0.15) { f.stun = 1.4; f.act = 0; }
+  if (!isBoss(f) && ((rank(s, "melee") >= 5 && Math.random() < 0.15) || (w.stun && combo > 0 && combo % w.stun === 0))) { f.stun = 1.4; f.act = 0; }
   play("hit");
   shake = mighty ? 0.26 : 0.13;
   combat = 6;
