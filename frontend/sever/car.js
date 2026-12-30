@@ -664,7 +664,8 @@ export function car({ rust = 1, kit = {}, hex = ORANGE, flat = rust > 0.5, gone 
     w.mesh(root);
     // Without air in one wheel it hangs to that side.
     if (flat) { body.rotation.set(0.018, 0, -0.022); body.position.y = -0.03; }
-    Object.assign(root.userData, { body, door: dj, lid: bj, roof: lidOf.children, rims, look: l, ajar: -door });
+    // The handles for the rules, see cars.js.
+    Object.assign(root.userData, { kind: "grom", body, door: { j: dj, open: -1.12, rest: -door }, lids: [{ j: bj, axis: "x", shut: 0, open: 1.02 }], roof: lidOf.children.slice(), thin: l.thin, rims, seat: SEAT, lamps: [[-0.7, 0.65, 2.4], [-0.47, 0.65, 2.4], [0.47, 0.65, 2.4]], nose: 2.45, tub: TUB });
     return root;
   });
 }

@@ -203,7 +203,7 @@ export class Kit {
 // ends: up to which corner every thing of the drawing reaches; each mesh remembers the same for its own corners, and frame:
 // how much of it is the first one, the shelf itself.
 const SURFACE = { wood: ["atlas", 0, 0, 2.1], grain: ["atlas", 0, 0, 3], bark: ["atlas", 0, 1, 1.5], rock: ["atlas", 1, 1, 1.35], canvas: ["atlas", 1, 0, 1.9], metal: ["metal", undefined, 0, 1.5] };
-function unpack(b, ends, seed = 1) {
+export function unpack(b, ends, seed = 1) {
   const root = new T.Group(), parts = {};
   for (const { solid: q } of b.squares.values()) {
     const { v: n, i: m, idx, uv } = q, own = Int32Array.from({ length: n }, (_, i) => i), at = new Int32Array(n), lo = new Float32Array(n * 2).fill(1e9), hi = new Float32Array(n * 2).fill(-1e9);

@@ -1,0 +1,481 @@
+// Every car is a thing: its boot opens, he can sit in it, hide, sound the horn, and he can push it wherever there is room.
+// What the hand button means depends on where he stands: behind it the boot, at the driver's door the seat, everywhere else
+// he pushes. One that nobody touches is part of the big drawing and costs nothing; as soon as he stands beside it, it gets
+// a body of its own, see chassis.js.
+import "./car.css";
+import * as T from "three";
+import { MEASURES, chassis } from "./chassis.js";
+import { MAT, fading } from "./batch.js";
+import { glyph } from "./icons.js";
+import { hash } from "./loot.js";
+import { ITEMS } from "./data.js";
+import { item, dispose } from "./models.js";
+import { more } from "./sound.js";
+import { horn } from "./parking.js";
+
+const { sin, cos, abs, min, max, hypot, atan2, sign, PI: P } = Math;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, around = (a) => atan2(sin(a), cos(a));
+
+more(({ tone, hiss, rnd, sfx }) => ({
+  // A hinge nobody has oiled for years, a lock that falls shut, a hand at a locked door.
+  hinge(t, v) { tone(rnd(300, 360), t, 0.34, 0.035 * v, "sawtooth", sfx(), 0.05, rnd(1.25, 1.6)); tone(rnd(610, 700), t + 0.08, 0.26, 0.018 * v, "sawtooth", sfx(), 0.06, 0.7); hiss(t, 0.3, 1900, 0.05 * v, { q: 3, attack: 0.08 }); },
+  shut(t, v) { tone(92, t, 0.16, 0.42 * v, "sine", sfx(), 0.002, 0.5); hiss(t, 0.07, 900, 0.4 * v); hiss(t + 0.02, 0.12, 320, 0.3 * v, { type: "lowpass" }); },
+  latch(t, v) { for (const d of [0, 0.11, 0.2]) { hiss(t + d, 0.03, 2600, 0.24 * v, { q: 2 }); tone(rnd(420, 480), t + d, 0.03, 0.06 * v, "square", sfx(), 0.001, 0.8); } },
+  // Old springs and dry axles while it rolls.
+  groan(t, v) { tone(rnd(120, 165), t, 0.42, 0.05 * v, "sawtooth", sfx(), 0.12, rnd(0.8, 1.25)); tone(rnd(480, 620), t + rnd(0, 0.12), 0.24, 0.016 * v, "sawtooth", sfx(), 0.08, rnd(0.75, 1.3)); hiss(t, 0.45, 210, 0.13 * v, { type: "lowpass", attack: 0.12 }); },
+  // A fist against sheet metal.
+  dent(t, v) { tone(rnd(140, 175), t, 0.22, 0.4 * v, "triangle", sfx(), 0.002, 0.6); hiss(t, 0.1, 620, 0.42 * v); for (const f of [390, 710]) tone(f * rnd(0.96, 1.04), t, 0.3, 0.05 * v, "sine", sfx(), 0.002); },
+  honk(t, v, high = 1) { for (const f of [392, 494]) for (const q of [1, 2.01]) tone(f * high * q, t, 0.85, (q > 1 ? 0.05 : 0.13) * v, "sawtooth", sfx(), 0.02, 0.985); hiss(t, 0.8, 1400, 0.05 * v, { attack: 0.02 }); },
+  // The battery has only a croak left.
+  croak(t, v) { for (let i = 0; i < 3; i++) for (const f of [262, 330]) tone(f * (1 - i * 0.07), t + i * 0.26, 0.22 - i * 0.03, 0.12 * v * (1 - i * 0.2), "sawtooth", sfx(), 0.03, 0.82); },
+}));
+
+// ---------- the rules, without a picture ----------
+// Seen from the car: u to the side of the driver, v towards its nose.
+export const seen = (c, p) => { const n = sin(c.rot), k = cos(c.rot), dx = p.x - c.x, dz = p.z - c.z; return [dx * k - dz * n, dx * n + dz * k]; };
+export const spot = (c, u, v) => { const n = sin(c.rot), k = cos(c.rot); return { x: c.x + u * k + v * n, z: c.z + v * k - u * n }; };
+export const hull = (c, p) => { const [u, v] = seen(c, p), { hw, hd } = c.m; return hypot(max(0, abs(u) - hw), max(0, abs(v) - hd)); };
+// How far he may stand from it, and how much room his body needs beside it.
+export const NEAR = 0.92, BODY = 0.42;
+// The things a glove box may hold: one of them, once.
+const POCKET = [["tape", 1], ["bandage", 1], ["choco", 1], ["bolts", 2], ["crackers", 1], ["nails", 3], ["soda", 1], ["cloth", 2], ["rope", 1]];
+export const LOUD = 20, HOLD = 2.6, BLOWS = 3, PULL = 10;
+const RUST = [0x9c5a34, 0x6a3a24, 0x8a8f92];
+// What kind of a car it is, by its number: the same for everybody who comes back. A locked one stays locked.
+export function nature(c, zone) {
+  const n = hash("car" + zone + c.id), o = c.o, open = !!o.open || c.kind === "grom" || c.kind === "tractor" || zone < 4;
+  return { burnt: !!o.burnt, locked: !open && n % 10 < 3, lamps: !!o.lit || (c.kind !== "grom" && (n >> 4) % 10 < 4), weak: c.kind === "grom", pocket: POCKET[(n >> 7) % POCKET.length], hex: 1 + ((n >> 9) % 5) * 0.05 };
+}
+// Where it can go: points along its outline, so many of them touch something. A car that stands in a hedge already may leave it.
+export function touches(c, x, z, rot, blocked) {
+  const { hw, hd } = c.m, k = cos(rot), n = sin(rot), nu = Math.ceil((hw * 2) / 0.45), nv = Math.ceil((hd * 2) / 0.45);
+  let all = 0;
+  const ask = (u, v) => { if (blocked(x + u * k + v * n, z + v * k - u * n)) all++; };
+  for (let i = 0; i <= nv; i++) for (const s of [-1, 1]) ask(s * hw, -hd + (i / nv) * hd * 2);
+  for (let i = 1; i < nu; i++) for (const s of [-1, 1]) ask(-hw + (i / nu) * hw * 2, s * hd);
+  return all;
+}
+// One step of pushing. dir: where the stick pulls in the world. It rolls along its own axis and turns after the stick, the
+// more the faster it rolls. lean: he pushes at a corner, that turns it as well.
+export function steer(c, dir, dt, lean = 0) {
+  const ax = sin(c.rot), az = cos(c.rot), along = dir.x * ax + dir.z * az, side = dir.x * az - dir.z * ax, way = sign(along) || 1;
+  const want = abs(along) < 0.12 ? 0 : way * c.pace * clamp(0.35 + abs(along) * 0.75, 0, 1);
+  c.v += (want - c.v) * min(1, dt * 2.6);
+  const turn = clamp(side * way * 1.5 + lean * way * 0.24 * (1 - abs(side)), -1, 1) * 0.52 * min(1, abs(c.v) / c.pace), rot = c.rot + turn * dt;
+  // The front wheels lead, so it turns around the axle behind them.
+  const a = -c.m.axle, x = c.x + ax * a + sin(rot) * (c.v * dt - a), z = c.z + az * a + cos(rot) * (c.v * dt - a);
+  return { x, z, rot, turn };
+}
+
+// ---------- in the game ----------
+export function createCars(g) {
+  const { s } = g;
+  let list = [], at = null, sat = null, grip = null, armed = null, zoom = 1, thin = new Map(), beat = 0, bar = null, near = null;
+  const idOf = (c) => [c.l, Math.round(c.x * 5), Math.round(c.z * 5)].join(":");
+
+  // A new place: every car that stands in it.
+  function enter(world) {
+    leave();
+    list = world.cars;
+    for (const c of list) {
+      c.kind = c.name === "car" ? c.o.kind || "sedan" : c.name;
+      c.m = MEASURES[c.kind];
+      c.id ??= c.kind === "grom" ? "grom" : idOf(c);
+      c.is = nature(c, s.zone);
+      Object.assign(c, { v: 0, lid: 0, door: 0, spin: 0, shake: 0, lit: false, flat: !!c.o.flat || c.kind === "grom", moved: false, pace: c.m.pace * (c.o.flat ? 0.75 : c.kind === "grom" ? 0.85 : 1) });
+      if (c.thing) { c.model = c.thing.g; c.thing.car = c; rest(c); }
+      if (c.find) c.find.car = c;
+      const old = s.zone && s.open["car:" + c.id];
+      if (old) { wakeUp(c); place(c, ...old); world.parked(c); }
+    }
+  }
+  function leave() { grip = null; if (sat) { sat = null; show(false); } at = near = null; zoom = 1; }
+  // Doors and lids as they stand while nobody touches them.
+  function rest(c) { const u = c.model.userData; c.door = u.door ? (u.door.rest ? 1 : 0) : 0; c.half = u.door?.rest ? u.door.rest / u.door.open : 0; c.door = c.half; c.lid = c.find?.seen && c.find.kind.lid ? 1 : 0; swing(c); }
+  // It leaves the big drawing of the place and gets a body of its own.
+  function wakeUp(c) {
+    if (c.model) return;
+    const world = g.world, big = world.place, m = chassis(c.name, c.o, { seed: c.seed });
+    big.take(c);
+    m.position.set(c.x, c.y, c.z);
+    m.rotation.y = c.rot;
+    (c.l < 0 ? big.deep : big.root).add(m);
+    if (m.userData.soot) { const q = m.userData.soot; q.position.set(c.x, c.y, c.z); q.rotation.y = c.rot; big.root.add(q); }
+    c.model = m;
+    if (c.find) big.carry(c.find, m.userData.body);
+    rest(c);
+  }
+  function place(c, x, z, rot) {
+    g.world.roll(c, x, z, rot);
+    c.model.position.set(x, c.y + (c.thing?.lift || 0), z);
+    c.model.rotation.y = rot;
+    const f = c.find;
+    if (f) { const k = abs(cos(rot)), n = abs(sin(rot)); Object.assign(f, { x, z, turn: rot, hw: c.m.hw * k + c.m.hd * n, hd: c.m.hw * n + c.m.hd * k }); }
+  }
+  // Doors, lids and what shakes, each at its own pace.
+  function swing(c) {
+    const u = c.model.userData, d = u.door;
+    if (d) { d.j.rotation.y = d.open * c.door; if (d.gap) d.gap.visible = d.j.visible = c.door > 0.02; }
+    for (const q of u.lids) { const e = ease(c.lid); q.j.rotation[q.axis] = q.shut + (q.open - q.shut) * e; if (q.gap) q.gap.visible = e > 0.02; if (c.kind !== "grom") q.j.visible = e > 0.02; }
+  }
+
+  // ---------- what his hand means here ----------
+  const boot = (c) => (c.thing ? (c.thing.store ? 1 : 0) : c.find ? (c.find.kind.lid && !c.find.seen) || c.find.lock || !c.find.empty ? 1 : 0 : 0);
+  function deed(c) {
+    const [u, v] = seen(c, s), { hw, hd, door } = c.m, back = c.is.burnt ? v > hd - 0.3 : v < -hd + 0.3;
+    if (hull(c, s) > NEAR || (c.l || 0) !== (s.l || 0)) return null;
+    if (back && abs(u) < hw + 0.35 && boot(c)) return "boot";
+    if (u > hw - 0.15 && abs(v - door) < 0.66 && !c.is.burnt) return "seat";
+    return "push";
+  }
+  const pickup = (c) => c.kind === "pickup";
+  // The one he stands at, as a thing for the hand button.
+  function hand() {
+    if (sat || grip) return null;
+    let best = null, bd = NEAR;
+    for (const c of list) { if (abs(c.x - s.x) > 4.2 || abs(c.z - s.z) > 4.2) continue; const d = hull(c, s); if (d <= bd && (c.l || 0) === (s.l || 0)) { bd = d; best = c; } }
+    if (best && g.world.place && !g.reaches(best)) best = null;
+    near = best;
+    if (!best) return (at = null);
+    const what = deed(best), { hw, hd, door } = best.m, [u, v] = seen(best, s), burnt = best.is.burnt, f = best.find;
+    const q = what === "boot" ? spot(best, 0, burnt ? hd : -hd) : what === "seat" ? spot(best, hw, door) : spot(best, clamp(u, -hw, hw), clamp(v, -hd, hd));
+    const h = (best.hand ??= { t: "car", r: 0.3, size: 1, car: best });
+    Object.assign(h, q, { l: best.l, what, lock: what === "boot" ? f?.lock || null : null, name: f?.name, kind: f?.kind, seen: f?.seen });
+    h.label = what === "boot" ? (f ? (burnt ? (f.seen ? "Взять вещи" : "Сгоревшая машина") : pickup(best) ? "Осмотреть кузов" : f.seen ? "Багажник: взять вещи" : "Открыть багажник") : best.lid > 0.5 ? "Багажник" : "Открыть багажник") : what === "seat" ? (best.is.locked ? "Дверь заперта" : best.kind === "tractor" ? "Залезть на трактор" : best.kind === "grom" ? "Сесть в «Гром»" : "Сесть в машину") : best.kind === "grom" ? "Толкать «Гром»: держите и ведите" : "Толкать: держите и ведите";
+    h.sign = what === "boot" ? (h.lock ? "lock" : "hand") : what === "seat" ? (best.is.locked ? "lock" : "wheel") : "push";
+    return (at = h);
+  }
+  function use(h) {
+    const c = h.car;
+    armed = c;
+    if (h.what === "seat") return c.is.locked ? (g.play("latch"), g.float("Заперто"), (c.shake = 0.12)) : climb(c);
+    if (h.what === "push") return void g.play("latch", 0.4);
+    if (c.find) { if (!c.find.lock) unlatch(c); return g.search(c.find); }
+    unlatch(c);
+    g.job({ o: h, t: 0, long: 0.7, sound: "rummage", loud: 0, word: "Открываю багажник", done: () => { c.known = true; g.store(c.thing); } });
+  }
+  const unlatch = (c) => { if (!c.model) wakeUp(c); if (c.lid < 0.5 && c.model.userData.lids.length) { c.lifting = 1.2; g.play("hinge"); } };
+
+  // ---------- the seat ----------
+  const IN = 0.95, OUT = 0.6;
+  function climb(c) {
+    if (sat || grip) return;
+    wakeUp(c);
+    // What he came from, so that he glides over the sill.
+    sat = { c, way: "in", t: 0, from: { x: s.x, z: s.z }, still: false, hits: 0, since: 0, dir: g.facing };
+    g.hush();
+    g.play("hinge");
+  }
+  function out(by = null) {
+    if (!sat || sat.way === "out") return;
+    const { c } = sat, side = [[c.m.hw + BODY, c.m.door], [-c.m.hw - BODY, c.m.door], [0, -c.m.hd - BODY], [0, c.m.hd + BODY]].map(([u, v]) => spot(c, u, v)), l = s.l || 0;
+    if (by) side.sort((a, b) => hypot(a.x - by.x, a.z - by.z) - hypot(b.x - by.x, b.z - by.z));
+    const to = side.find((q) => !g.world.blocked(q.x, q.z, 0.27, null, l)) || side[0];
+    Object.assign(sat, { way: "out", t: by ? OUT * 0.55 : 0, from: { x: s.x, z: s.z }, to, by });
+    c.lit = false;
+    show(false);
+    g.play(by ? "dent" : "hinge");
+  }
+  // He sits, and nobody who has not seen him get in knows it.
+  function settle() {
+    const { c } = sat;
+    Object.assign(sat, { way: "sit", t: 0 });
+    g.play("shut");
+    show(true);
+    for (const f of g.foes) if (f.alert && !f.spec.timid && !String(f.id).startsWith("wave")) { const d = hypot(f.x - s.x, f.z - s.z); if (d > 11 || (d > 3 && c.thing ? false : !!g.world.between(f, s))) { f.alert = false; f.home = { x: f.x, z: f.z }; f.calm = 0; } }
+    if (!s.count["once:seat"]) { s.count["once:seat"] = 1; g.say("Кто не видел, как вы сели, тот вас не найдёт. Сигнал собирает толпу к машине", 5200); }
+  }
+  function sitting(dt) {
+    const { c } = sat, u = c.model.userData, [sx, sy, sz] = u.seat, chair = spot(c, sx, sz);
+    sat.t += dt;
+    if (sat.way === "in") {
+      const k = ease((sat.t - 0.28) / 0.5);
+      c.door += ((sat.t > 0.72 ? 0 : 1) - c.door) * min(1, dt * 9);
+      s.x = sat.from.x + (chair.x - sat.from.x) * k;
+      s.z = sat.from.z + (chair.z - sat.from.z) * k;
+      sat.deep = k;
+      g.facing = sat.dir + around(c.rot - sat.dir) * ease(sat.t / 0.7);
+      if (sat.t > IN) settle();
+    } else if (sat.way === "sit") {
+      c.door += (0 - c.door) * min(1, dt * 10);
+      s.x = chair.x; s.z = chair.z;
+      sat.deep = 1;
+      g.facing = c.rot;
+      // The stick that has brought him here does not take him out again at once.
+      const pull = g.pull();
+      if (pull < 0.1) sat.still = true;
+      else if (sat.still && pull > 0.55) out();
+    } else {
+      const k = ease(sat.t / OUT);
+      c.door += (1 - c.door) * min(1, dt * 12);
+      s.x = sat.from.x + (sat.to.x - sat.from.x) * k;
+      s.z = sat.from.z + (sat.to.z - sat.from.z) * k;
+      sat.deep = 1 - k;
+      if (sat.t < OUT) return;
+      const { by } = sat;
+      sat = null;
+      c.shutting = 0.3;
+      g.unstick(s);
+      if (by) { g.hurt(PULL); g.shake(0.4); for (const f of g.foes) if (f.alert && hypot(f.x - s.x, f.z - s.z) < 3) f.wait = max(f.wait, 0.7); }
+    }
+  }
+  // Somebody beats against it. After a few blows they have him by his collar.
+  function bang(f, c = sat?.c) {
+    if (!c) return;
+    c.shake = 0.38;
+    g.play("dent", max(0.15, 1 - hypot(f.x - s.x, f.z - s.z) / 18));
+    const [u, v] = seen(c, f), q = spot(c, clamp(u, -c.m.hw, c.m.hw), clamp(v, -c.m.hd, c.m.hd));
+    g.burst(q.x, 0.8, q.z, RUST, 5, 0.7, 0.05);
+    if (!sat || sat.c !== c || sat.way !== "sit") return;
+    g.shake(0.16);
+    sat.hits++;
+    sat.since ||= beat;
+    if (sat.hits >= BLOWS && beat - sat.since > HOLD) { g.say("Вас вытащили из машины"); out(f); }
+  }
+  // How far somebody who hunts him is from him: whoever stands at the car has him.
+  const reach = (f) => (sat && sat.way === "sit" ? hull(sat.c, f) + 0.4 : null);
+
+  // ---------- horn, lamps, glove box ----------
+  function honk() {
+    const { c } = sat;
+    c.shake = 0.1;
+    sat.horn = 0.7;
+    g.play(c.is.weak ? "croak" : "honk", 1, c.is.hex);
+    horn(g.foes.filter((f) => g.free(f)), c, LOUD);
+  }
+  function lamps() {
+    const { c } = sat;
+    g.play("click");
+    if (!c.is.lamps && !c.is.weak) return g.float("Фары разбиты");
+    c.lit = !c.lit;
+    // The old battery is good for a moment.
+    c.fade = c.is.weak && c.lit ? 2.2 : 0;
+    if (c.fade) g.float("Аккумулятор почти сел");
+  }
+  const pocketOf = (c) => (s.zone ? (s.places[s.zone]?.loot?.["glove:" + c.id] ? 1 : 0) : s.count["glove:" + c.id] || 0);
+  function pocket() {
+    const { c } = sat, [k, n] = c.is.pocket;
+    if (pocketOf(c)) return g.float("Бардачок пуст");
+    if (!g.give(k, n)) return g.fail("Рюкзак полон");
+    if (s.zone) ((s.places[s.zone] ??= {}).loot ??= {})["glove:" + c.id] = { t: s.time, g: 0 }; else s.count["glove:" + c.id] = 1;
+    g.play("rummage");
+    g.float("+" + n + " " + ITEMS[k].name, "good");
+    show(true);
+    g.changed();
+  }
+
+  // ---------- pushing ----------
+  function grab(c) {
+    wakeUp(c);
+    const [u, v] = seen(c, s), { hw, hd } = c.m, side = abs(u) - hw > abs(v) - hd;
+    grip = { c, u: side ? sign(u) * (hw + BODY) : clamp(u, -hw + 0.1, hw - 0.1), v: side ? clamp(v, -hd + 0.15, hd - 0.15) : sign(v) * (hd + BODY), side, from: { x: c.x, z: c.z, l: c.l }, t: 0, sound: 0, stuck: 0, step: 0 };
+    c.v = 0;
+    c.known = false;
+    g.hush();
+  }
+  function release() {
+    if (!grip) return;
+    const { c, from } = grip;
+    grip = null;
+    c.v = 0;
+    if (!c.moved) return;
+    if (c.kind === "grom" && !s.zone) s.spots.truck = [c.x, c.z, around(c.rot)].map((v) => Math.round(v * 1000) / 1000);
+    else if (s.zone) s.open["car:" + c.id] = [c.x, c.z, c.rot];
+    g.world.parked(from, c);
+    g.save();
+  }
+  // held: his thumb is on the hand button. dir: where the stick pulls in the world, or nothing.
+  function drag(dt, dir, held) {
+    const { c } = grip, l = c.l || 0;
+    grip.t += dt;
+    if (!held) return release(), false;
+    const go = steer(c, dir || { x: 0, z: 0 }, dt, !grip.side && abs(grip.u) > c.m.hw * 0.5 ? -grip.u / c.m.hw : 0), skip = c.thing || c.solid || c;
+    const blocked = (x, z) => g.world.blocked(x, z, 0.04, skip, l) || max(abs(x), abs(z)) > g.world.edge - 0.2, body = (q) => g.world.blocked(q.x, q.z, 0.2, skip, l);
+    if (abs(c.v) > 0.02 || abs(go.turn) > 0.01) {
+      shove(c, go);
+      const was = touches(c, c.x, c.z, c.rot, blocked), fits = (q) => touches(c, q.x, q.z, q.rot, blocked) <= (was ? was : 0) && !(body(spot({ ...c, ...q }, grip.u, grip.v)) && !body(spot(c, grip.u, grip.v)));
+      const plain = { x: c.x + sin(c.rot) * c.v * dt, z: c.z + cos(c.rot) * c.v * dt, rot: c.rot }, to = fits(go) ? go : fits(plain) ? plain : null;
+      if (to) {
+        c.moved = true;
+        c.spin += (c.v * dt) / 0.34;
+        place(c, to.x, to.z, to.rot);
+        g.moved?.(c);
+        grip.stuck = 0;
+        if ((grip.sound -= dt) < 0) { grip.sound = 0.62; g.play("groan", 0.5 + min(1, abs(c.v)) * 0.5); g.noise(4.5); }
+        if ((grip.path = (grip.path || 0) - dt) < 0) { grip.path = 0.5; g.world.parked(grip.from, c); Object.assign(grip.from, { x: c.x, z: c.z }); }
+      } else { if (abs(c.v) > 0.3) { g.play("dent", 0.5); c.shake = 0.1; } c.v = 0; grip.stuck += dt; }
+    }
+    if (!grip) return true;
+    const q = spot(c, grip.u, grip.v);
+    s.x += (q.x - s.x) * min(1, dt * 16);
+    s.z += (q.z - s.z) * min(1, dt * 16);
+    grip.step += abs(c.v) * dt;
+    // Behind and before it he leans against it, beside it he looks where it goes.
+    const look = grip.side ? c.rot + (c.v < -0.05 ? P : 0) - sign(grip.u) * 0.25 * (c.v < -0.05 ? -1 : 1) : atan2(c.x - s.x, c.z - s.z);
+    g.facing += around(look - g.facing) * min(1, dt * 12);
+    return true;
+  }
+  // Whoever is in its way is pushed aside, slowly.
+  function shove(c, to) {
+    for (const f of g.foes) {
+      if (f.sleep || (f.l || 0) !== (c.l || 0) || abs(f.x - c.x) > 4 || abs(f.z - c.z) > 4) continue;
+      const [u, v] = seen({ ...c, ...to }, f), { hw, hd } = c.m, r = 0.34;
+      if (abs(u) > hw + r || abs(v) > hd + r) continue;
+      const out = hw + r - abs(u) < hd + r - abs(v), q = spot({ ...c, ...to }, out ? sign(u || 1) * (hw + r) : u, out ? v : sign(v || 1) * (hd + r));
+      g.slide(f, q.x - f.x, q.z - f.z, 0.2, "foe");
+      f.stun = max(f.stun || 0, 0.25);
+    }
+  }
+  // Asked before he walks: true when his feet belong to the car now.
+  function hold(dt, dir, held) {
+    if (sat) return true;
+    if (grip) return drag(dt, dir, held);
+    if (!held) armed = null;
+    // Only when he laid his hand on this car: whoever walks past one with his thumb on the button goes on walking.
+    if (!dir || !armed || at?.car !== armed) return false;
+    grab(armed);
+    armed = null;
+    return drag(dt, dir, held);
+  }
+
+  // ---------- in every picture ----------
+  const roofs = (m) => { if (!thin.has(m)) thin.set(m, Object.assign(m === MAT.solid ? fading() : m.clone(), { transparent: true, depthWrite: false })); return thin.get(m); };
+  // The roof over his head: k 1 as it is, 0 only a shadow of it.
+  function veil(c, k) {
+    const u = c.model.userData;
+    for (const m of u.roof) {
+      m.userData.own ??= m.material;
+      const own = m.userData.own, whole = k > 0.98, plate = own === MAT.decal || own === MAT.cut;
+      if (plate) { m.visible = whole; continue; }
+      if (m.name === "parts" || own === MAT.glass) continue;
+      m.material = whole ? own : (m.name === "paint" && u.thin) || roofs(own);
+      if (!whole) m.material.opacity = 0.16 + 0.84 * k;
+      m.castShadow = true;
+    }
+  }
+  // What lies in the boot of «Гром», small, as it is.
+  function load(c) {
+    const u = c.model.userData;
+    if (!u.tub || !c.thing?.store) return;
+    const all = c.lid > 0.05 ? s[c.thing.store].filter(Boolean).slice(0, 6) : [], key = all.map((o) => o.k + o.n).join();
+    if (key === c.cargo) return;
+    c.cargo = key;
+    if (c.heap) { c.heap.removeFromParent(); dispose(c.heap); }
+    c.heap = new T.Group();
+    all.forEach((o, i) => { const m = item(o.k).mesh(c.heap), b = new T.Box3().setFromObject(m), size = b.getSize(new T.Vector3()), k = 0.36 / max(size.x, size.z, 0.2), long = ITEMS[o.k].slot === "weapon"; if (long) { m.rotation.set(P / 2, 0, i ? 0.4 : 1.1, "YXZ"); m.scale.setScalar(0.7 / max(size.x, size.y, size.z)); m.position.set(-0.2, 0.05, 0); } else { m.scale.setScalar(min(0.62, k)); m.position.set(-0.42 + (i % 4) * 0.28, -b.min.y * min(0.62, k), i > 3 ? 0.18 : -0.12); } });
+    c.heap.position.set(...u.tub);
+    u.body.add(c.heap);
+  }
+  // The light of its lamps on the ground.
+  let cone = null;
+  function shine() {
+    const c = sat?.c, on = !!c?.lit && sat.way === "sit";
+    if (!on) { if (cone) cone.visible = false; return; }
+    if (!cone) {
+      const q = document.createElement("canvas"), x = q.getContext("2d");
+      q.width = q.height = 128;
+      for (const [cx, w] of [[44, 40], [84, 40], [64, 60]]) { const h = x.createRadialGradient(cx, 118, 4, cx, 60, 74); h.addColorStop(0, "rgba(255,240,200,.5)"); h.addColorStop(0.5, "rgba(255,224,160,.24)"); h.addColorStop(1, "rgba(255,210,140,0)"); x.fillStyle = h; x.fillRect(cx - w, 0, w * 2, 128); }
+      const pos = [-0.9, 0, 0, 0.9, 0, 0, 3.4, 0, 9.5, -3.4, 0, 9.5], geo = new T.BufferGeometry();
+      geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+      geo.setAttribute("uv", new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+      geo.setIndex([0, 2, 1, 0, 3, 2]);
+      cone = new T.Mesh(geo, new T.MeshBasicMaterial({ map: new T.CanvasTexture(q), transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide }));
+      cone.renderOrder = 2;
+      cone.userData.shared = true;
+      const dot = document.createElement("canvas"), y = dot.getContext("2d");
+      dot.width = dot.height = 32;
+      const h = y.createRadialGradient(16, 16, 0, 16, 16, 16);
+      for (const [p, v] of [[0, "#fff"], [0.3, "#fff0c8b0"], [1, "#ffd08000"]]) h.addColorStop(p, v);
+      y.fillStyle = h;
+      y.fillRect(0, 0, 32, 32);
+      const map = new T.CanvasTexture(dot);
+      cone.userData.stars = [0, 1, 2].map(() => { const m = new T.Sprite(new T.SpriteMaterial({ map, blending: T.AdditiveBlending, depthWrite: false, fog: false })); m.scale.setScalar(0.7); cone.add(m); return m; });
+    }
+    const u = c.model.userData, k = c.is.weak ? max(0, c.fade / 2.2) * (0.5 + 0.5 * Math.random()) : 1;
+    if (cone.parent !== c.model) c.model.add(cone);
+    cone.visible = true;
+    cone.position.set(0, 0.07, u.nose + 0.05);
+    cone.material.opacity = 0.85 * k;
+    cone.userData.stars.forEach((m, i) => { const q = u.lamps[i]; m.visible = !!q; if (q) { m.position.set(q[0], q[1] - 0.07, 0.06); m.material.opacity = k; } });
+  }
+  function step(dt) {
+    beat += dt;
+    if (sat) sitting(dt);
+    if (near && !near.model && hull(near, s) < NEAR) wakeUp(near);
+  }
+  function animate(dt) {
+    for (const c of list) {
+      if (!c.model) continue;
+      const u = c.model.userData, mine = sat?.c === c, f = c.find;
+      // Of the boxes in a place it is remembered that they were searched, the boot at home falls shut behind him.
+      if (c.lifting > 0) c.lifting -= dt;
+      const open = c.lifting > 0 || g.busy(c) || (f ? f.seen && !!f.kind.lid : c.known && hypot(c.x - s.x, c.z - s.z) < 5.5) ? 1 : 0;
+      if (abs(open - c.lid) > 0.001) { c.lid = clamp(c.lid + sign(open - c.lid) * dt * 2.3, 0, 1); if (!c.lid && !open) g.play("shut", 0.5); swing(c); if (f && c.lid >= 1) swing(c); }
+      if (c.kind === "grom") load(c);
+      // Whoever has got out leaves the door as he found it.
+      if (!mine && abs(c.door - c.half) > 0.002) { if ((c.shutting = (c.shutting || 0) - dt) < 0) { c.door += clamp(c.half - c.door, -dt * 2.6, dt * 2.6); if (abs(c.door - c.half) <= 0.003) { c.door = c.half; if (!c.half) g.play("shut", 0.7); } } swing(c); } else if (mine) swing(c);
+      if (u.rims.length && c.turned !== c.spin) { c.turned = c.spin; for (const r of u.rims) r.rotation.x = (r.userData.from ??= r.rotation.x) + c.spin; }
+      const lean = (u.lean ??= [u.body.rotation.x, u.body.rotation.z]);
+      if (c.shake > 0) { c.shake = max(0, c.shake - dt); u.body.rotation.set(lean[0] + sin(c.shake * 46) * c.shake * 0.05, 0, lean[1] + sin(c.shake * 38) * c.shake * 0.12, "YXZ"); }
+      if (mine || c.veiled) { const k = mine ? 1 - ease(sat.deep || 0) : 1; c.veiled = k < 0.98; veil(c, k); }
+      if (c.fade > 0 && (c.fade -= dt) <= 0) c.lit = false;
+    }
+    shine();
+    zoom += ((sat && sat.way !== "out" ? 0.74 : grip ? 1.1 : 1) - zoom) * min(1, dt * 3);
+  }
+  // Called after the usual pose.
+  function posture(r) {
+    if (grip) {
+      const { c, side, step: far } = grip, w = min(1, abs(c.v) / 0.5), k = min(1, grip.t * 5), a = sin(far * 4.2), to = (o, axis, v) => { o[axis] += (v - o[axis]) * k; };
+      r.legs.forEach((leg, i) => { const q = (i ? -a : a) * 0.62 * w; to(leg.up.rotation, "x", -0.34 - q); to(leg.low.rotation, "x", 0.42 + max(0, i ? a : -a) * 0.5 * w); });
+      to(r.torso.rotation, "x", side ? 0.42 : 0.62);
+      to(r.torso.rotation, "y", 0);
+      to(r.head.rotation, "x", side ? -0.2 : -0.36);
+      r.hips.position.y -= 0.07 * k;
+      r.arms.forEach((arm, i) => { const inner = side && (i ? 1 : -1) * sign(grip.u) * (c.v < -0.05 ? -1 : 1) > 0; to(arm.up.rotation, "x", side && !inner ? -1.2 : -1.5); to(arm.up.rotation, "z", side ? (i ? -0.5 : 0.5) * (inner ? -1 : 1) : 0); to(arm.low.rotation, "x", side ? -0.5 : -0.42); });
+    }
+    if (!sat) return;
+    const k = sat.deep || 0, [, y] = sat.c.model.userData.seat, to = (o, axis, v) => { o[axis] += (v - o[axis]) * k; }, turn = sat.horn > 0 ? 0.25 : 0, bike = sat.c.kind === "tractor";
+    sat.horn = max(0, (sat.horn || 0) - 1 / 60);
+    r.legs.forEach((leg, i) => { to(leg.up.rotation, "x", -1.42); to(leg.low.rotation, "x", bike ? 1.3 : 0.95); to(leg.up.rotation, "z", (i ? 1 : -1) * 0.12); });
+    to(r.torso.rotation, "x", bike ? 0.1 : -0.12);
+    to(r.torso.rotation, "y", 0);
+    to(r.head.rotation, "x", sat.hits ? 0.35 : 0.05);
+    r.arms.forEach((arm, i) => { to(arm.up.rotation, "x", -1.0 - (i ? turn : 0)); to(arm.up.rotation, "z", (i ? -1 : 1) * 0.12); to(arm.low.rotation, "x", -0.55 + (i ? turn : 0)); });
+    r.hips.position.y += (0.92 - r.hips.position.y) * k;
+    r.g.position.y += (y + (sat.c.y || 0) - 0.88) * k;
+  }
+
+  // ---------- the four buttons while he sits ----------
+  function show(on) {
+    document.body.classList.toggle("seated", on);
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "carbar";
+      document.getElementById("hud").append(bar);
+      bar.addEventListener("pointerdown", (e) => { const b = e.target.closest("[data-c]"); if (!b || !sat) return; e.preventDefault(); e.stopPropagation(); ({ out: () => out(), horn: honk, lamps, pocket })[b.dataset.c](); b.classList.add("down"); setTimeout(() => b.classList.remove("down"), 160); });
+    }
+    bar.hidden = !on;
+    if (!on) return;
+    const { c } = sat, b = (k, pic, name, dim) => '<button class="round ' + k + (dim ? " dim" : "") + '" data-c="' + k + '" aria-label="' + name + '">' + glyph(pic) + "</button>";
+    bar.innerHTML = b("out", "exit", "Выйти") + b("horn", "horn", "Сигнал") + b("lamps", "lamps", "Фары", !c.is.lamps && !c.is.weak) + b("pocket", "glove", "Бардачок", pocketOf(c));
+  }
+  function key(k) {
+    if (!sat) return false;
+    if (sat.way !== "sit") return true;
+    ({ KeyE: () => out(), Space: honk, KeyQ: honk, KeyF: lamps, KeyG: pocket })[k]?.();
+    return true;
+  }
+
+  return {
+    enter, leave, hand, use, hold, step, animate, posture, bang, reach, key, release, hull, out, wakeUp, place, climb, grab,
+    // Whoever pushes wants to see where the other end goes.
+    gaze: (eye) => (grip ? { x: eye.x + (grip.c.x - eye.x) * 0.8, z: eye.z + (grip.c.z - eye.z) * 0.8 } : eye),
+    get list() { return list; }, get sat() { return sat; }, get grip() { return grip; }, get zoom() { return zoom; },
+    // Is he out of sight in it? And are his hands full?
+    get hides() { return sat?.way === "sit"; }, get busy() { return !!sat || !!grip; },
+    get line() { return !sat ? (grip ? (grip.stuck > 0.25 ? "Дальше не едет" : "Толкаю") : "") : sat.way !== "sit" ? "" : sat.hits ? "Вас сейчас вытащат!" : "Вас не видно"; },
+    // Where the light of its lamps falls, for a lamp the game has to spare.
+    get lamp() { const c = sat?.c; return c?.lit && sat.way === "sit" ? { ...spot(c, 0, c.m.hd + 3), y: 1.3 } : null; },
+  };
+}

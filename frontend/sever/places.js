@@ -1,9 +1,10 @@
 // The big places: a farm, a town and a hospital. All houses can be entered, some have storeys and cellars.
 import * as T from "three";
 import { soil, rand, reseed, dispose } from "./models.js";
+import { dice } from "./dice.js";
 import { Batch, MAT, U, PARTS, loadArt, tileOf } from "./batch.js";
 import { house, reveal, swing, bolt, FLOOR } from "./houses.js";
-import { findOf, stock, show, recall, forget, fill, redraw, remember } from "./finds.js";
+import { findOf, stock, show, recall, forget, fill, redraw, remember, carry } from "./finds.js";
 import { PROPS, kit, stone, tree, bush, hedge } from "./props.js";
 import { YARD, crops, fence, pumpkin } from "./outdoor.js";
 import { farm } from "./farm.js";
@@ -49,7 +50,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     return y ?? W.houses.find((h) => h.l === l)?.y ?? 0;
   };
   const W = {
-    zone, edge: E, half, batch, root, deep, walls, openings, movers, state, houses: [], rooms: [], doors: [], stairs: [], pits: [], chart: [], finds: [], spawns: [], nodes: [], parts: 1, l: 0, level: null, inside: null, floorAt,
+    zone, edge: E, half, batch, root, deep, walls, openings, movers, state, cars: [], houses: [], rooms: [], doors: [], stairs: [], pits: [], chart: [], finds: [], spawns: [], nodes: [], parts: 1, l: 0, level: null, inside: null, floorAt,
     part() { if (W.parts > PARTS) throw new Error("Too many walls and rooms"); return W.parts++; },
     roomAt: (x, z, l = W.l) => W.rooms.find((R) => R.l === l && x > R.r[0] && x < R.r[2] && z > R.r[1] && z < R.r[3]) || null,
     // Places a thing: turn 0 looks south, a quarter turn looks east.
@@ -72,6 +73,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       }
       const each = o.n && { lockers: 0.4, files: 0.5, seats: 0.5 }[name];
       const lift = o.lift ?? floorAt(x, z, W.l) - batch.base, hw = (o.w || (each ? each * o.n : w)) / 2, hd = (o.d || d) / 2;
+      const seed = dice(), drawn = (name === "car" || name === "tractor") && !o.lift ? traces(batch) : null;
       // What hangs above a head, like the car on its lift, may not hide the hero either.
       batch.at(x, z, turn, lift).on({ room: R?.id || 0, ...(o.lift > 1 && { tall: true }) }, () => {
         if (w && o.shade !== 0) batch.shade(hw * 2, hd * 2, o.shade ?? 0.5);
@@ -80,6 +82,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       batch.bare = false;
       if (w && o.solid !== 0) W.solids.push({ x, z, hw, hd, turn, h, tall: h > 1.3 });
       if (find) stock(W, find, name, x, z, turn, o, R, [hw * 2, hd * 2], lift, 0);
+      // A car can be moved: then it needs a body of its own.
+      if (drawn) W.cars.push({ name, o, x, z, rot: turn, l: W.l, y: batch.base + lift, seed, trace: drawn(), solid: W.solids.at(-1), find: find ? W.finds.at(-1) : null });
     },
     // Who waits here, and what grows here.
     foe(kind, x, z, o = {}) { W.spawns.push({ kind, x, z, l: W.l, id: [zone, kind, Math.round(x * 5), Math.round(z * 5), W.l].join(":"), ...o }); },
@@ -157,7 +161,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   const free = grid(W);
   W.hits = free;
   const { ground, turf } = land(W, plan, paint, mood, free);
-  const built = batch.build(root, deep);
+  const built = batch.build(root, deep), sheets = new Map();
+  for (const side of [root, deep]) for (const m of side.children) if (m.userData.square) sheets.set(m.userData.square.slice(2) + "|" + m.userData.type, m);
   W.groups = built.groups;
   for (const [name, list] of built.groups) if (name.startsWith("lvl:")) for (const m of list) m.visible = false;
   junk.push(ground, turf);
@@ -223,7 +228,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       }
       return false;
     },
-    bike: plan.bike, fill: (f) => fill(W, f), redraw: (f) => redraw(W, f), remember: (f, mine) => remember(W, f, mine),
+    bike: plan.bike, carry: (f, body) => carry(W, f, body), fill: (f) => fill(W, f), redraw: (f) => redraw(W, f), remember: (f, mine) => remember(W, f, mine),
     // Things that grow here look like the rest of the place.
     model(t, bare) {
       const b = new Batch();
@@ -243,6 +248,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       return b.mesh();
     },
     openDoor: W.openDoor,
+    // The cars that stand here, see cars.js. take: one of them leaves the big drawing, shift: what stops others goes along.
+    cars: W.cars, take(c) { for (const [k, a, b] of c.trace) { const i = sheets.get(k)?.geometry.index; if (!i) continue; i.array.fill(0, a, b); i.addUpdateRange?.(a, b - a); i.needsUpdate = true; } c.trace = []; }, shift: free.shift,
     onchange(fn) { W.changed = fn; },
     // Returns the doors that start to open.
     update(t, dt, who) {
@@ -258,6 +265,12 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     },
     clear() { junk.forEach((m) => { m.material.dispose(); m.dispose?.(); }); W.houses.forEach((h) => h.tops.forEach((q) => q.mat?.dispose())); paint.tex?.dispose(); },
   };
+}
+
+// Which corners of the big drawing were added since: all of one car.
+function traces(batch) {
+  const count = () => { const m = new Map(); for (const [key, q] of batch.squares) for (const type of ["solid", "tall", "cut", "decal", "glass"]) if (q[type]) m.set(key + "|" + type, q[type].i); return m; }, was = count();
+  return () => [...count()].filter(([k, n]) => n > (was.get(k) || 0)).map(([k, n]) => [k, was.get(k) || 0, n]);
 }
 
 // How well a room is locked: the easiest way in decides.
@@ -277,18 +290,21 @@ function grade(W, key) {
 function grid(W) {
   const cells = new Map(), key = (x, z) => Math.floor(x / 2) * 512 + Math.floor(z / 2);
   const doors = W.doors.map((d) => { const along = Math.abs(Math.cos(d.turn)) > 0.5; return { x: d.x, z: d.z, hw: along ? d.w / 2 : 0.09, hd: along ? 0.09 : d.w / 2, l: d.l, door: d }; });
-  for (const o of [...W.walls.map((w) => ({ ...w, turn: 0, wall: w })), ...doors, ...W.solids]) {
+  const lay = (o) => {
     o.l ??= 0;
     o.c = Math.cos(o.turn || 0);
     o.s = Math.sin(o.turn || 0);
     const X = Math.abs(o.hw * o.c) + Math.abs(o.hd * o.s) + 0.66, Z = Math.abs(o.hw * o.s) + Math.abs(o.hd * o.c) + 0.66;
     for (let x = Math.floor((o.x - X) / 2); x <= Math.floor((o.x + X) / 2); x++) for (let z = Math.floor((o.z - Z) / 2); z <= Math.floor((o.z + Z) / 2); z++) { const k = x * 512 + z; (cells.get(k) || cells.set(k, []).get(k)).push(o); }
-  }
+  };
+  for (const o of [...W.walls.map((w) => ({ ...w, turn: 0, wall: w })), ...doors, ...W.solids]) lay(o);
+  // Something was pushed to another place.
+  const shift = (o, x, z, turn) => { for (const list of cells.values()) { const i = list.indexOf(o); if (i >= 0) list.splice(i, 1); } lay(Object.assign(o, { x, z, turn })); };
   const inside = (o, x, z, r) => { if (o.test) return o.test(x, z, r); const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.c - dz * o.s) < o.hw + r && Math.abs(dx * o.s + dz * o.c) < o.hd + r; };
   // The hero opens unlocked doors by himself, everybody else stops at a closed one.
-  const hits = (x, z, r, who, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && !(o.door && (o.door.free || (who === "hero" && !o.door.lock))) && inside(o, x, z, r)) return o; return null; };
+  const hits = (x, z, r, who, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && o !== who && !(o.door && (o.door.free || (who === "hero" && !o.door.lock))) && inside(o, x, z, r)) return o; return null; };
   // What stands between two points and blocks the view.
-  hits.near = (x, z, shot, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && (o.door ? !o.door.free && !(shot && o.door.see) : o.wall ? !(shot && o.see) : o.tall) && inside(o, x, z, 0)) return o; return null; };
+  hits.near = (x, z, shot, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && (o.door ? !o.door.free && !(shot && o.door.see) : o.wall ? !(shot && o.see) : o.tall && !o.manned) && inside(o, x, z, 0)) return o; return null; };
   // What a finger points at, with its present height, and whether two points lie on different sides of a wall.
   const thing = (x, z, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && !(o.door && o.door.free) && inside(o, x, z, 0)) return { x: o.x, z: o.z, high: o.wall ? o.wall.line.now - o.wall.house.y : o.door ? 2.1 : o.h ?? (o.tall ? 1.8 : 0.9) }; return null; };
   function parted(a, b, l = 0) {
@@ -296,7 +312,7 @@ function grid(W) {
     for (let i = 0; i <= n; i++) { const x = a.x + ((b.x - a.x) * i) / (n || 1), z = a.z + ((b.z - a.z) * i) / (n || 1); for (const o of cells.get(key(x, z)) || []) if (o.l === l && (o.wall || (o.door && !o.door.free && o.door.lock)) && inside(o, x, z, 0)) return true; }
     return false;
   }
-  return Object.assign(hits, { hits, near: hits.near, thing, parted });
+  return Object.assign(hits, { hits, near: hits.near, thing, parted, shift });
 }
 
 // Paint for the ground: red, green and blue are three surfaces on top of the soil.

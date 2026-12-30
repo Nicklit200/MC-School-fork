@@ -1,6 +1,8 @@
 // The one stream of random numbers everything is grown from: the same seed draws the same thing.
 let seed = 17;
 export const reseed = (n) => (seed = n);
+// Where the stream is just now: whoever draws from here again draws the same.
+export const dice = () => seed;
 export function rand() {
   seed = (seed * 16807) % 2147483647;
   return seed / 2147483647;

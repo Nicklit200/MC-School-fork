@@ -1,0 +1,9 @@
+/* While he sits in a car: four buttons where his thumb is, and nothing else to press but the map and the settings. */
+#carbar[hidden] { display: none; }
+.seated #hit, .seated #fire, .seated #saw, .seated #quick, .seated #sneak, .seated #auto, .seated #build, .seated #use, .seated #dock { visibility: hidden; pointer-events: none; }
+#carbar .round { width: max(calc(var(--k) * 50), 46px); height: max(calc(var(--k) * 50), 46px); color: #eef6f1; }
+#carbar .round svg { width: 54%; height: 54%; }
+#carbar .out { right: calc(var(--er) + var(--k) * 55.1); bottom: calc(var(--eb) + var(--k) * 8); width: calc(var(--k) * 58.4); height: calc(var(--k) * 58.4); border-color: var(--teal); }
+#carbar .horn { right: calc(var(--er) - var(--k) * 0.6); bottom: calc(var(--eb) + var(--k) * 59.8); width: calc(var(--k) * 61.3); height: calc(var(--k) * 61.3); border-color: #ffc94fb0; color: #ffe2a0; }
+#carbar .lamps { right: calc(var(--er) + var(--k) * 4); bottom: calc(var(--eb) + var(--k) * 130); }
+#carbar .pocket { right: calc(var(--er) + var(--k) * 66); bottom: calc(var(--eb) + var(--k) * 74); }
