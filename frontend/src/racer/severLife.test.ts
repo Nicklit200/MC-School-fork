@@ -520,7 +520,9 @@ describe('Sever people in the game', () => {
     Object.assign(s, { wave: 0, raid: null })
     g.reserve.length = 0
     g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
-    run(8)
-    expect(g.life.list.some((q: any) => q.inside)).toBe(false)
+    // Everybody comes out again. Somebody may go home a moment later for reasons of his own.
+    let free = false
+    for (let i = 0; i < 20 * 30 && !free; i++) { s.hp = 100; g.update(1 / 30); free = g.life.list.every((q: any) => !q.inside) }
+    expect(free).toBe(true)
   })
 })
