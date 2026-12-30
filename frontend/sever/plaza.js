@@ -77,7 +77,8 @@ export const PLAZA = {
     b.box("*metal", 0x3a4246, 1.24, 0.9, 1.12, 0.26, 0.5, 0.14).box("*plain", 0xf0c030, 0, 0.12, 1.32, 2.3, 0.05, 0.1); W.sparks8(b, () => b.box("!plain", 0x40ff70, 1.24, 1.22, 1.195, 0.09, 0.09, 0.02).box("!plain", 0xffb040, 1.24, 1.02, 1.195, 0.09, 0.09, 0.02), () => b.box("!plain", 0xff3a20, 1.24, 1.12, 1.195, 0.09, 0.09, 0.02));
     write(b, "ГРУЗ", { y: 2.36, z: 1.2, h: 0.34, d: 0.03, m: "*plain", hex: 0xf0c848 });
   }],
-  // A lorry stands with its back to the ramp since that day.
+  // The gate of the lorries, seen from inside: one of them stands right behind it.
+  rollgate8: [0, 0, 0, (b) => { for (let i = 0; i < 13; i++) b.box("*metal", i % 2 ? 0x8a969a : 0x98a4a8, 0, i * 0.2, 0.04 + (i % 2) * 0.012, 3.7, 0.2, 0.05); both((s) => b.box("*metal", 0xe0b030, s * 1.94, 0, 0.07, 0.18, 2.72, 0.14).box("plain", 0x1c1e20, s * 1.5, 0, 0.14, 0.24, 0.7, 0.16)); b.box("*metal", 0x59656a, 0, 2.6, 0.12, 4.1, 0.3, 0.26).box("*plain", 0xe0b030, 0, 1.1, 0.075, 3.6, 0.1, 0.01); }, "wall"],
   bollard: [0.24, 0.24, 0.9, (b) => b.cyl("*plain", 0xf0c030, 0, 0, 0, 0.1, 0.9, 10).cyl("*plain", 0x1c1e20, 0, 0.36, 0, 0.103, 0.18, 10)],
 
   // ---------- on the roof ----------

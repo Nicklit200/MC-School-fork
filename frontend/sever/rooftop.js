@@ -22,7 +22,7 @@ export const DWELLERS = [
   { k: "washer", x: 35.4, z: 22.4, turn: -0.4, does: "stand" },
   { k: "gardener", x: 8.7, z: 11.6, turn: -2.6, does: "stoop" },
 ];
-export const DOG = [[21.4, 24.2], [16.4, 27.6], [24.6, 27.4], [28.6, 21.4], [23.6, 22.4]];
+export const DOG = [[22.6, 23.2], [16.2, 22.6], [15.4, 27.4], [22.4, 28.6], [23, 25.6]];
 
 export const roofplan = (dome) => ({
   high: 1.05, plinth: 0, wells: [dome],

@@ -307,7 +307,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .afar { display: flex; align-items: center; gap: 0.5em; color: #9fe8b4; }
 .afar svg { flex: none; width: 1.25em; height: 1.25em; }
 .risk0 { color: #47b4dd !important; } .risk1 { color: #5fcf62 !important; } .risk2, .risk4 { color: #f0a93a !important; } .risk3 { color: #ee5540 !important; }
-.risk5, .risk6 { color: #c79bff !important; } .risk7 { color: #ff6f91 !important; }
+.risk5, .risk6 { color: #c79bff !important; } .risk7 { color: #ff6f91 !important; } .risk8 { color: #ffb04a !important; }
 .view-map .plan { width: calc(var(--u) * 27); padding-top: calc(var(--u) * 4); }
 .narrow { width: calc(var(--u) * 46); justify-content: center; }
 .stack { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 0.8); }

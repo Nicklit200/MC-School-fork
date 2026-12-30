@@ -201,7 +201,7 @@ export function createWorks(g) {
       if (k === "power") return fuel() ? { at: lead(SPOTS8.lever), tip: "Залейте бензин в генератор" } : { at: lead(SPOTS8.fuel), tip: "Найдите канистру бензина" };
       if (k === "boss") { const f = g.foes.find((v) => v.kind === "storekeeper"); return { at: f && (f.l || 0) === L() && far(f) < 16 ? f : lead(SPOTS8.hall) }; }
       if (k === "roof") return { at: lit(s) && !W.inside ? SPOTS8.hoist : L() === 1 && !within() ? SPOTS8.knock : lead(SPOTS8.market) };
-      return { at: lead(SPOTS8[k]) };
+      return { at: lead(SPOTS8.safe) };
     },
     step(dt) {
       if (!here()) return;

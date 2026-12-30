@@ -43,7 +43,7 @@ export const TRADERS = {
     takes: ["gold", "gem"],
     // The first two: something for his hands and something to wear.
     sets: [["sabre", "carbine", "smg", "rifle"], ["visor", "suit", "armor", "berets"]],
-    gives: [["sabre", 1, 1, 3, 1], ["carbine", 1, 1, 3, 1], ["smg", 1, 1, 2, 1], ["rifle", 1, 1, 2, 1], ["visor", 1, 1, 3, 1], ["suit", 1, 1, 3, 1], ["armor", 1, 1, 2, 1], ["berets", 1, 1, 1, 1], ["kevlar", 2, 4, 3, 2], ["powder", 12, 20, 3, 3], ["lead", 12, 20, 2, 2], ["kit", 1, 1, 2, 1]],
+    gives: [["sabre", 1, 1, 3, 1], ["carbine", 1, 1, 3, 1], ["smg", 1, 1, 2, 1], ["rifle", 1, 1, 2, 1], ["visor", 1, 1, 3, 1], ["suit", 1, 1, 3, 1], ["armor", 1, 1, 2, 1], ["berets", 1, 1, 1, 1], ["kevlar", 2, 4, 3, 2], ["powder", 12, 20, 3, 3], ["lead", 12, 20, 2, 2], ["kit", 1, 1, 2, 1], ["spring", 2, 4, 1.5, 2]],
   },
   maps: {
     name: "Матвей", trade: "диковины", note: "Семена, гномы, старые чертежи. Берёт сладкое и блестящее.", hello: ["О, живая душа. Гляди.", "Тут каждой вещи сто лет."], done: ["Она вам обрадуется.", "Носите на здоровье."], idle: ["Семена! Сам собирал!", "Гном. Смотрит за огородом.", "Была карта. Куда я её дел?"],
@@ -56,10 +56,11 @@ export const ROWS = 4;
 // Which parts of the drawing he has not got yet: they lie in the first three places, see world.js.
 export const lackPrints = (s) => (s.folk?.gunsmith && (s.prints || []).length < PRINTS ? [1, 2, 3].filter((z) => !s.prints.includes(z)) : []);
 
-// So many of a stand for m of b, or nothing when that would be too many or when it would look silly.
+// So many of a stand for m of b, or nothing when that would be too many, or when it would be a bad joke: a ruby for a pumpkin.
+const FAIR = 0.62;
 export function amount(a, b, m) {
   const n = Math.ceil((worth(b) * m) / (SHARE * worth(a)) - 1e-9), max = Math.min(MOST, ITEMS[a]?.max || 1);
-  return n >= 1 && n <= max ? n : 0;
+  return n >= 1 && n <= max && worth(b) * m >= FAIR * worth(a) * n ? n : 0;
 }
 // What lies on a table on this outing: the same after a new start of the page, something else on the next one.
 // Every row: { take, n, give, m, left } and how many of it are still there.
@@ -68,12 +69,12 @@ export function offers(s, k) {
   const pick = (pool) => { const all = pool.filter((q) => can(q) && !used.has(q[0])), sum = all.reduce((a, q) => a + q[3], 0); let v = r() * sum; return all.find((q) => (v -= q[3]) < 0) || all[0]; };
   for (let i = 0; i < ROWS; i++) {
     const set = t.sets?.[i];
-    for (let tries = 0; tries < 30; tries++) {
-      const q = pick(set ? t.gives.filter((v) => set.includes(v[0])) : t.gives.filter((v) => !t.sets?.some((l) => l.includes(v[0]))));
-      if (!q) break;
-      const m = q[1] + Math.floor(r() * (q[2] - q[1] + 1)), pay = t.takes.filter((a) => a !== q[0] && amount(a, q[0], m) && (paid[a] || 0) < 2), a = pay[Math.floor(r() * pay.length)];
-      if (!a) { if (tries > 24) used.add(q[0]); continue; }
+    for (let q; (q = pick(set ? t.gives.filter((v) => set.includes(v[0])) : t.gives.filter((v) => !t.sets?.some((l) => l.includes(v[0]))))); ) {
       used.add(q[0]);
+      // Every fair way to pay for it, whatever number of them he puts down. Nobody asks for the same thing three times.
+      const ways = Array.from({ length: q[2] - q[1] + 1 }, (_, j) => q[1] + j).flatMap((m) => t.takes.filter((a) => a !== q[0] && amount(a, q[0], m) && (t.takes.length < 3 || (paid[a] || 0) < 2)).map((a) => [a, m]));
+      if (!ways.length) continue;
+      const [a, m] = ways[Math.floor(r() * ways.length)];
       paid[a] = (paid[a] || 0) + 1;
       list.push({ take: a, n: amount(a, q[0], m), give: q[0], m, stock: q[4] });
       break;
