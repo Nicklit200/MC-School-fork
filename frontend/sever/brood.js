@@ -102,11 +102,16 @@ const MAKE = {
       // Where the eyes were the skin has closed.
       k.add("plain", ball, 0xd8c6be, [0, 0.165, 0.045], [0.225, 0.13, 0.19]);
       for (const i of [-1, 1]) k.add("plain", box, 0x8a5f5a, [i * 0.048, 0.158, 0.137], [0.055, 0.012, 0.012], [0, 0, i * 0.3]);
-      k.add("plain", box, 0x4a1a1c, [0, 0.05, 0.115], [0.09, 0.022, 0.02]);
+      // The mouth goes from ear to ear and stands open.
+      k.add("plain", ball, 0x35090c, [0, 0.035, 0.085], [0.17, 0.105, 0.1]);
+      for (let i = -2; i < 3; i++) k.add("plain", cone, 0xe8dcc0, [i * 0.029, 0.066 - Math.abs(i) * 0.004, 0.128 - Math.abs(i) * 0.01], [0.018, 0.034, 0.016], [Math.PI, 0, 0]);
     } });
+    // Like those of a bat: wide and thin, away to the sides, with a rim in rags.
     const ears = [-1, 1].map((i) => {
-      const e = joint(r.head, i * 0.1, 0.17, -0.01);
-      new Kit().add("plain", ball, skin, [i * 0.17, 0.13, 0], [0.34, 0.42, 0.075], [0, 0, i * -0.75]).add("glow", ball, 0xf07a8a, [i * 0.165, 0.125, 0.022], [0.24, 0.31, 0.055], [0, 0, i * -0.75]).add("glow", ball, 0xb83a50, [i * 0.09, 0.05, 0.035], [0.1, 0.13, 0.05], [0, 0, i * -0.75]).mesh(e);
+      const e = joint(r.head, i * 0.1, 0.15, -0.01), k = new Kit();
+      k.add("plain", ball, skin, [i * 0.2, 0.05, 0], [0.42, 0.27, 0.06], [0, 0, i * 0.3]).add("plain", ball, 0x8a4446, [i * 0.19, 0.045, 0.02], [0.32, 0.18, 0.045], [0, 0, i * 0.3]).add("plain", ball, 0x2e1416, [i * 0.08, 0.02, 0.034], [0.11, 0.1, 0.04]);
+      for (const [x, y, a] of [[0.39, 0.13, 1.1], [0.33, 0.19, 0.75], [0.25, 0.2, 0.4], [0.17, 0.17, 0.15]]) k.add("plain", cone, skin, [i * x, y, 0], [0.075, 0.13, 0.05], [0, 0, -i * a]);
+      k.mesh(e);
       return e;
     });
     lengthen(r.arms, 1.16);
