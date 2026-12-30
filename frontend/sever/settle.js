@@ -62,6 +62,8 @@ export function createSettle(g) {
     const e = village.live(s);
     if (!e) return null;
     fresh -= 2;
+    // From the beds and the hens something lies on the shelves now, and she was not seen bringing it.
+    if (Object.keys(e.grown).length) g.changed();
     // Said once, also in a game that is older than the settlement.
     if (!s.count["once:eats"]) {
       s.count["once:eats"] = 1;
