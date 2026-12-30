@@ -227,6 +227,11 @@ const SOUNDS = {
   hit(t) { tone(150, t, 0.16, 0.5, "sine", sfx, 0.002, 0.35); hiss(t, 0.09, 850, 0.42); hiss(t, 0.16, 260, 0.35, { type: "lowpass" }); },
   chop(t) { hiss(t, 0.07, 1500, 0.5, { wet: 0.25 }); tone(230, t, 0.13, 0.4, "triangle", sfx, 0.002, 0.55); tone(118, t, 0.17, 0.3, "sine", sfx, 0.002, 0.7); },
   mine(t) { for (const f of [1730, 2590, 3840]) tone(f * rnd(0.97, 1.03), t, 0.24, 0.085, "sine", sfx, 0.001); hiss(t, 0.09, 2300, 0.42, { wet: 0.3 }); tone(170, t, 0.09, 0.3, "sine", sfx, 0.002, 0.5); },
+  // The mine at home: the wheel creaks, the cart rattles over a joint of the rails, ore falls into the box, a knock from below.
+  winch(t, v) { tone(rnd(250, 300), t, 0.34, 0.03 * v, "sawtooth", sfx, 0.1, rnd(0.8, 1.2)); hiss(t + 0.16, 0.03, 2400, 0.12 * v); },
+  wagon(t, v) { for (const d of [0, 0.1]) { tone(rnd(125, 150), t + d, 0.07, 0.17 * v, "triangle", sfx, 0.002, 0.7); hiss(t + d, 0.04, 2100, 0.13 * v); } hiss(t, 0.3, 240, 0.2 * v, { type: "lowpass", attack: 0.05 }); },
+  spill(t, v) { for (let i = 0; i < 8; i++) hiss(t + i * 0.05 + rnd(0, 0.03), 0.09, rnd(500, 1700), 0.24 * v); tone(140, t + 0.06, 0.14, 0.26 * v, "sine", sfx, 0.003, 0.6); },
+  knock(t, v) { for (let i = 0; i < 3; i++) { const a = t + i * 0.42 + rnd(0, 0.05); tone(rnd(88, 104), a, 0.16, 0.2 * v, "sine", sfx, 0.003, 0.7); hiss(a, 0.06, 520, 0.15 * v, { type: "lowpass", wet: 0.9 }); } },
   fall(t) { for (let i = 0; i < 9; i++) hiss(t + i * 0.075 + rnd(0, 0.04), 0.05, rnd(900, 2300), 0.2); hiss(t + 0.35, 0.8, 1500, 0.2, { attack: 0.4 }); tone(72, t + 1, 0.4, 0.6, "sine", sfx, 0.004, 0.5); hiss(t + 1, 0.5, 480, 0.45, { wet: 0.4 }); },
   crumble(t) { for (let i = 0; i < 8; i++) hiss(t + i * 0.045, 0.09, rnd(400, 1500), 0.24); },
   pick(t) { hiss(t, 0.1, 2600, 0.14, { q: 1.2 }); hiss(t + 0.07, 0.09, 1500, 0.14); tone(520, t + 0.05, 0.12, 0.06, "sine", sfx, 0.004, 1.4); },

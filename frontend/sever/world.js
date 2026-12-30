@@ -507,7 +507,7 @@ export function createWorld(scene, s, arrive) {
       o.g.parent.add(g);
       o.g.removeFromParent();
       o.g.traverse((m) => m.isMesh && !m.userData.shared && m.geometry.dispose());
-      o.bar = null;
+      o.bar = o.flame = null;
       o.g = g;
       if (was === undefined) return;
       const i = falling.findIndex((q) => q.o === o), from = Math.min(was, i < 0 ? 4 : falling.splice(i, 1)[0].from);

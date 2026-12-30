@@ -19,16 +19,17 @@ export const ready = () => ({ seen: null, run: 0, spill: -1, load: [], what: "" 
 const carry = (m, n, many) => { const what = n + ":" + many; if (m.what !== what) { m.what = what; m.load = nth(n, many); } };
 // One step of the cart. Returns true at the moment when its load falls into the box.
 export function drive(s, m, dt) {
-  const q = s.income.mine;
-  // A mine that has just been built has shown nothing yet, one that stood here before has nothing to catch up on.
-  m.seen ??= q ? q.n : 0;
+  const q = s.income.mine, wait = q && !s.zone ? q.wait : 0, rest = rests(s);
+  // A mine that has just been built has shown nothing yet. One that stood here before has nothing to catch up on, and its
+  // full cart stands where it stood.
+  if (m.seen === null) { m.seen = q ? q.n : 0; m.run = +!!(wait || rest); }
   if (m.spill >= 0) {
     const was = m.spill;
     m.spill += dt;
     if (m.spill >= SPILL) { m.spill = -1; m.load = []; m.what = ""; }
     return was < LANDED && (m.spill < 0 || m.spill >= LANDED);
   }
-  const left = until(s), late = q ? q.n - m.seen : 0, wait = q && !s.zone ? q.wait : 0, rest = rests(s);
+  const left = until(s), late = q ? q.n - m.seen : 0;
   if (late > 0) carry(m, m.seen, late);
   else if (wait) carry(m, q.n, wait);
   else if (rest) carry(m, q.n, FULL);
@@ -44,19 +45,20 @@ export function drive(s, m, dt) {
 }
 
 // ---------- in words ----------
-const low = (k) => ITEMS[k].name.toLowerCase(), sec = (s) => { const t = Math.max(1, Math.ceil(until(s))); return t > 60 ? "минуту" : t + " с"; };
+const low = (k) => ITEMS[k].name.toLowerCase(), sec = (s) => { const t = Math.max(1, Math.ceil(until(s))); return t > 60 ? "минуту с небольшим" : t + " с"; };
+const next = (s) => SOURCES.mine.what(s.income.mine.n);
 // Beside the button with the hand.
 export function label(s) {
   const q = s.income.mine;
   if (!q) return "Шахта";
-  if (q.wait) return "Шахта: склад полон, в вагонетке " + q.wait;
-  return rests(s) ? "Шахта: полная вагонетка ждёт вашей вылазки" : "Шахта: " + low(SOURCES.mine.what(q.n)) + " через " + sec(s);
+  return "Шахта: " + (q.wait ? "склад полон, в вагонетке " + q.wait : rests(s) ? "вагонетка ждёт вашей вылазки" : low(next(s)) + " через " + sec(s));
 }
-// All of it, when he presses the button.
-export function tale(s) {
-  const q = s.income.mine, { every, most, what } = SOURCES.mine, often = {};
+// All of it, when he presses the button. art: draws a thing. The first pictures are what comes next, or what lies in the cart.
+export function tale(s, art = () => "") {
+  const q = s.income.mine, { trip, most } = SOURCES.mine, often = {};
   for (const k of ORES) often[k] = (often[k] || 0) + 1;
   const kinds = Object.keys(often).sort((a, b) => often[b] - often[a]).map(low);
-  return "Сама поднимает руду и возит её на склад. Чаще всего идут " + kinds.slice(0, 2).join(" и ") + ", реже " + kinds.slice(2).join(", ") + ". " +
-    (!q ? "" : q.wait ? "Склад полон, поэтому вагонетка стоит гружёная: " + q.wait + " из " + most + ". Поставьте ещё полку, и она разгрузится." : rests(s) ? "Сейчас вагонетка полная. Её разгрузят, когда вы вернётесь из следующей вылазки." : "Следующий кусок: " + low(what(q.n)) + ", через " + sec(s) + "." ) + " Кусок поднимают раз в " + every + " секунд.";
+  const now = !q ? "" : q.wait ? "<b>Склад полон.</b> В вагонетке ждёт: " + q.wait + " из " + most + ". Поставьте ещё полку, и она разгрузится." : rests(s) ? "<b>Вагонетка полная.</b> Её разгрузят, когда вы вернётесь из следующей вылазки." : "<b>Сейчас поднимают:</b> " + low(next(s)) + ", будет через " + sec(s) + ".";
+  return "Сама поднимает руду и возит её на склад, до " + trip + " кусков между вылазками. Чаще всего " + kinds.slice(0, 2).join(" и ") + ", реже " + kinds.slice(2).join(", ") + "." +
+    (q ? '<span class="belt' + (q.wait || rests(s) ? "" : " on") + '">' + nth(q.n, q.wait || FULL).map(art).join("") + "</span>" : "<br>") + now;
 }

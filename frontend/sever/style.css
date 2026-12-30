@@ -712,6 +712,11 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .brought i b { font-weight: 500; }
 .brought .rest { align-content: center; color: var(--dim); }
 .brought .rest b { font-size: 1.3em; color: var(--ink); }
+/* What the mine brings next, or what lies in its cart. */
+.belt { display: flex; justify-content: center; gap: 0.3em; margin: 0.7em 0 0.5em; }
+.belt .art { width: 2.9em; height: 2.6em; background-color: #0c151380; }
+.belt.on .art:first-child { outline: 2px solid var(--teal); }
+.belt.on .art:not(:first-child) { opacity: 0.5; }
 .brought ul { list-style: none; margin: 0.5em 0 0; padding: 0; display: grid; gap: 0.15em; font-size: 0.95em; line-height: 1.25; }
 .brought ul b { margin-right: 0.5em; font-weight: 500; color: #bff5ea; }
 .brought p { max-width: 26em; margin: 0.5em auto 0; font-size: 0.95em; line-height: 1.25; }

@@ -16,6 +16,8 @@ import * as pit from "./campfire.js";
 import { TALK, heard, line, open as led, waits } from "./people.js";
 import { income, presents } from "./income.js";
 import { boxAt, haul } from "./mine.js";
+import { label as mineLine, tale, until } from "./cart.js";
+import { blow, createGlints, lie } from "./titan.js";
 import { arrange, bring, carry, fillOf, forgot, grant, isLoot, knows, lacking, pack, produce, room, stow, tally, taught, times as fold, unload, used as taken } from "./stock.js";
 import { createSpit } from "./flames.js";
 import { touched } from "./finger.js";
@@ -114,6 +116,7 @@ function icon(k) {
   if (ITEMS[k]?.slot === "gun") { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); holder.rotation.set(0.3, -0.35, 0.42); }
   if (k === "crossbow") holder.rotation.set(1.05, -0.1, 0.5);
   if (k === "nailbat") holder.rotation.set(0.3, 0.4, -0.75);
+  lie(k, holder, m);
   const bounds = new T.Box3().setFromObject(holder, true), size = bounds.getSize(new T.Vector3()), mid = bounds.getCenter(new T.Vector3()), c = document.createElement("canvas");
   shoot(holder, c, 160, 160, () => {
     studioCam.position.set(mid.x, mid.y, mid.z + size.z / 2 + (Math.max(size.x, size.y) * 0.56) / Math.tan(0.21));
@@ -231,7 +234,7 @@ for (let i = 0; i < 12; i++) {
   scene.add(f);
 }
 const spit = createSpit(YAW), puffs = createPuffs(scene, sprite([[0, "#ffffffc0"], [0.45, "#ffffff70"], [1, "#ffffff00"]]));
-const signs = createSigns(scene);
+const signs = createSigns(scene), glints = createGlints(scene);
 let blaze = 0;
 // Ground marks: ring around the target, facing arrow, enemy ring.
 const flat = (geo, color, opacity) => {
@@ -785,6 +788,7 @@ function earned() {
 function unloaded(o, list) {
   if (!list || dist(o) > 12) return;
   const at = boxAt(o);
+  burst(at.x, 0.4, at.z, [0x8b8790, 0x5a5660], 7, 0.6, 0.07);
   Object.entries(tally(list.map((k) => ({ k, n: 1 })))).forEach(([k, n], i) => float({ x: at.x, z: at.z + i * 0.5 }, "+" + n + " " + ITEMS[k].name + " на склад"));
 }
 
@@ -1043,7 +1047,7 @@ function siren() {
 }
 
 // Interacting. Boxes with loot count too, emptied ones and bare corpses do not.
-const actionable = (o) => !o.empty && (o.t === "door" || o.who || o.t === "find" || o.node || o.store || o.loot || isFort(o.built) || ((o.hole || o.ruin) && repairs(world, s, o)[0]?.o === o) || ["fire", "well", "bench", "radio", "corpse", "furnace", "saw", "gunbench", "siren", "print", "friend", "stove", "sofa", "board"].includes(o.t) || (o.t === "mate" && o.down));
+const actionable = (o) => !o.empty && (o.t === "door" || o.who || o.t === "find" || o.node || o.store || o.loot || isFort(o.built) || ((o.hole || o.ruin) && repairs(world, s, o)[0]?.o === o) || ["fire", "well", "bench", "radio", "corpse", "furnace", "saw", "gunbench", "siren", "print", "friend", "stove", "sofa", "board", "mine"].includes(o.t) || (o.t === "mate" && o.down));
 const reachOf = (o) => (o.hole || o.ruin ? 1.7 : o.t === "fire" ? 2.2 : o.node && !o.node.tool && !o.loot ? 1.35 : (o.hw ? Math.max(o.hw, o.hd) : o.r * (o.size || 1)) + 1.15);
 const gap = (o) => apart(o, s) + (o.hw ? Math.hypot(Math.max(0, Math.abs(s.x - o.x) - o.hw), Math.max(0, Math.abs(s.z - o.z) - o.hd)) + Math.max(o.hw, o.hd) : dist(o));
 const things = () => (mate ? [...world.objects, ...corpses, mate] : [...world.objects, ...corpses]);
@@ -1084,6 +1088,7 @@ function use(o = nearest()) {
   if (o.t === "friend") return s.wave ? say("Сначала отбейте атаку") : chat(o.folk);
   if (o.t === "mate") return void (job = { o, t: 0, long: 2, done: () => { s.follow.hp = 60; say(mate.name + " снова на ногах"); play("bandage"); } });
   if (o.who) return breakIn(o);
+  if (o.t === "mine") return panel.open("dialog", { title: "Шахта", text: tale(s, panel.art), actions: [["Понятно", null]] });
   if (o.t === "print") {
     s.prints.push(s.zone);
     finish(o);
@@ -2176,7 +2181,7 @@ function hud() {
   const boards = (o) => o?.t === "door" || o?.kind?.boards;
   const toil = { pry: boards(job?.o) ? "Отрываю доски" : "Вскрываю ломом", grind: "Пилю решётку", dial: "Вскрываю сейф", rummage: "Обыскиваю" }[job?.sound] || (job?.o.who && TALK[job.o.who].busy.replace("...", "")), opens = { bar: boards(near) ? "Оторвать доски ломом" : "Вскрыть ломом", saw: "Распилить решётку", safe: "Вскрыть сейф" };
   const label = job ? toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : near.hole ? "Стена сломана: собрать" : near.ruin ? titleOf(near) + ": собрать заново" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store === "chest" ? shelfLine() : near.who ? (led(s, near.who) ? TALK[near.who].enter : FOLK[near.who].tool && !FOLK[near.who].tool.some((k) => findTool(s, k)) ? TALK[near.who].need : TALK[near.who].open) : near.store ? near.name : { print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.most(s) ? ": пожарить мясо" : count(s, "meat") ? ": нужны дрова" : ""), well: "Напиться из колодца", sofa: "Отдохнуть на диване", board: "Доска с планами дома", siren: "Сирена: позвать Орду",  radio: "Радиостанция" }[near.t] || panel.station(near.t) || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built, s) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
-  $("tip").textContent = label;
+  $("tip").textContent = label || (near?.t === "mine" && !job ? mineLine(s) : "");
   $("tip").classList.toggle("busy", !!toil);
   if (toil) $("tip").style.setProperty("--p", Math.min(100, (100 * job.t) / job.long).toFixed(0) + "%");
   $("tip").classList.toggle("shut", !!bar && !job);
@@ -2289,7 +2294,7 @@ let dark = 0;
 function update(dt) {
   clock += dt;
   s.time += dt;
-  if ((incomeAt -= dt) < 0) { incomeAt = 2; earned(); }
+  if ((incomeAt -= dt) < 0) { earned(); incomeAt = Math.min(2, until(s) + 0.05); }
   cd -= dt;
   combat -= dt;
   hurt -= dt;
@@ -2420,7 +2425,7 @@ function animate(dt) {
       o.g.visible = !s.wave;
     }
     if (o.t === "camp" && s.time - s.folk[o.folk].t > SETTLE) { o.t = "hut"; world.restyle(o); play("build"); burst(o.x, 1, o.z, [0xc79a6a, 0x9c8f90], 16, 1.4); say(FOLK[o.folk].name + " достроил свой дом"); }
-    if (o.t === "mine") unloaded(o, haul(o, s, dt));
+    if (o.t === "mine") unloaded(o, haul(o, s, paused ? 0 : dt, dist(o), play));
     if (o.t === "gate") { const leaf = o.g.userData.leaf, open = dist(o) < 1.5 ? -1.45 : 0; if (leaf) leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 9); }
     if (o.t === "furnace") {
       const hot = o.hot > clock;
@@ -2429,6 +2434,7 @@ function animate(dt) {
       o.flame.position.set(0, 0.55, 0.72);
       o.flame.material.opacity = 0.9;
       o.flame.scale.setScalar(0.75 + Math.sin(clock * 11) * 0.1);
+      blow(o, hot, clock);
     }
     if (isFort(o.built)) {
       const q = o.built.hp / fortHp(o.built, s);
@@ -2462,6 +2468,7 @@ function animate(dt) {
     if (c.age > 1000) { c.sink = (c.sink || 0) + dt; c.g.position.y -= Math.max(0, c.sink - 3) * 0.3; if (c.sink > 5) { removeCorpse(c); corpses.splice(i, 1); } }
   }
   moveBits(dt);
+  glints(world.objects, clock, dist);
   puffs.move(dt);
   for (let i = live.length - 1; i >= 0; i--) {
     const l = live[i];

@@ -6,6 +6,7 @@ import { LOOKS } from "./data.js";
 import { apart, rand, reseed } from "./dice.js";
 import { SHELVES, shelf } from "./shelves.js";
 import { mine } from "./mine.js";
+import { forge, isTitan, thing, vein } from "./titan.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -497,6 +498,7 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, idle = 0, un
 
 // Items double as icons and as things in the hero's hand. Handles point up.
 export function item(k) {
+  if (isTitan(k)) return thing(k);
   // Stand-ins until these have a picture of their own.
   const like = { chainsaw: "machete", engine: "motor", titanpick: "pick", blade: "machete", titan: "lead" }[k];
   if (like) return item(like);
@@ -602,7 +604,7 @@ export function item(k) {
   if (k === "bigpack") g.add("canvas", ball, 0xb8c4a0, [0, 0.42, 0], [0.86, 1.1, 0.6]).add("canvas", box, 0x98a484, [0, 0.24, 0.3], [0.5, 0.36, 0.16]).add("plain", cyl, 0x4a5c4a, [0, 0.98, 0.02], [0.24, 0.86, 0.24], [0, 0, P / 2]).add("plain", box, 0x3b2b1d, [-0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x3b2b1d, [0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("canvas", box, 0x98a484, [0.44, 0.3, 0], [0.16, 0.4, 0.34]).add("canvas", box, 0x98a484, [-0.44, 0.3, 0], [0.16, 0.4, 0.34]);
   // Pictures of what stands at home are taken from the thing itself.
   if (["furnace", "saw", "gunbench", "loop", "gate", "siren", "bike", "sofa", "table", "chair", "stove", "cabinet", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
-  if (k === "mine") return { mesh: (at) => { const m = mine(); m.rotation.y = 0.35; at?.add(m); return m; } };
+  if (k === "mine") return { mesh: (at) => { const m = mine(); m.rotation.set(0.22, -1.12, 0, "XYZ"); at?.add(m); return m; } };
   // A shelf half full: so one sees at once what it is for.
   if (SHELVES[k]) return { mesh: (at) => { const m = scenery(k, 2, 5); at?.add(m); return m; } };
   return g;
@@ -715,6 +717,8 @@ function fort(t, grade) {
 // seed: which of the many shelves of its kind it is.
 export function scenery(t, grade = 0, seed) {
   if (t === "mine") return mine();
+  if (t === "titan") return vein();
+  if (t === "furnace" && grade > 0) return forge();
   // Stand-ins until these have a picture of their own.
   if (t === "lodge" || t === "adit" || t === "mine") return scenery("hut", grade, seed);
   if (["wall", "loop", "gate"].includes(t)) return fort(t, grade);

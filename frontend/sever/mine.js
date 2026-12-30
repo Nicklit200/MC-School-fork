@@ -82,7 +82,7 @@ function beam(k, kind, geo, hex, a, b, w, d = w) {
   return k.add(kind, geo, hex, from.add(to).multiplyScalar(0.5).toArray(), [w, l, d], [straight.x, straight.y, straight.z]);
 }
 // What a piece looks like: colours of the ore, and whether it shines.
-const LUMP = { iron: [0xd8682a, 0x8d5a44, 0xe28c43], stone: [0xd8d0d2, 0xb7adb2, 0xe6e0e0], coal: [0x202228, 0x34363e, 0x121317], copper: [0x3fae8c, 0x7a6a5c, 0x58c8a4], lead: [0x8b97a8, 0x5e6876, 0xb0bccb], sulfur: [0xe6c93a, 0xb39a34, 0xffe66a] };
+const LUMP = { iron: [0xd8682a, 0x8d5a44, 0xe28c43], stone: [0xd8d0d2, 0xb7adb2, 0xe6e0e0], coal: [0x1d1f25, 0x3a3e49, 0x0e0f13], copper: [0x3fae8c, 0x7a6a5c, 0x58c8a4], lead: [0x8b97a8, 0x5e6876, 0xb0bccb], sulfur: [0xe6c93a, 0xb39a34, 0xffe66a] };
 const lumps = {};
 function lumpOf(k) {
   if (!lumps[k]) {
@@ -95,19 +95,19 @@ function lumpOf(k) {
 const HEAP = [[0, 0, 0], [0.13, -0.02, 0.17], [-0.13, -0.03, 0.15], [0.12, -0.02, -0.18], [-0.12, -0.02, -0.17], [0.01, 0.13, 0.02]];
 
 function shaft(root) {
-  const k = new Kit(), wood = [0x9a7450, 0x86643f, 0xa67e58, 0x7c5b3c];
+  const k = new Kit(), wood = [0xa8906a, 0x94805e, 0xb59c74, 0x887454];
   // The walls are lined with boards, the floor is rock.
   for (const x of [-1, 1]) {
     for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) k.add("wood", box, wood[(i * 3 + j * 5) % 4], [x * (WIDE + 0.05 + ((i + j) % 2) * 0.012), -0.13 - i * 0.27, LIP - 0.42 - j * 0.86], [0.1, 0.255, 0.85]);
-    for (const z of [0.02, -0.72, -1.36, -2.05]) k.add("wood", box, 0xb58a5e, [x * (WIDE - 0.05), -1.2, z], [0.1, 2.4, 0.13]);
+    for (const z of [0.06, -0.72, -1.36, -2.05]) k.add("wood", box, 0xb58a5e, [x * (WIDE - 0.05), -1.22, z], [0.1, 2.4, 0.13]);
   }
-  for (const z of [-0.72, -1.36, -2.05]) k.add("wood", box, 0xa87e54, [0, -0.1 - (z < -1 ? 0.12 : 0), z], [WIDE * 2, 0.12, 0.13]);
+  for (const z of [-1.36, -2.05]) k.add("wood", box, 0xa87e54, [0, -0.09, z], [WIDE * 2, 0.14, 0.13]);
   const n = 12, from = FLAT + 0.2;
   for (let i = 0; i < n; i++) {
     const u = from + ((DEEP + 0.7 - from) * (i + 0.5)) / n, { y, z, lean } = along(u, 0.15), c = Math.cos(lean), s = Math.sin(lean);
     k.add("rock", box, i % 2 ? 0x8a7a70 : 0x7a6c64, [0, y - 0.24 * c, z - 0.24 * s], [WIDE * 2 + 0.1, 0.2, 0.34], [lean, 0, 0]);
   }
-  sink(k.mesh(root)).children.forEach((m) => (m.castShadow = false));
+  sink(k.mesh(root)).children.forEach((m) => { m.castShadow = false; flat(m); });
   // Rails and sleepers in one piece from the dark to the buffer.
   const r = new Kit(), s = new Kit();
   for (let u = -0.42; u < DEEP + 0.6; u += 0.25) {
@@ -115,9 +115,10 @@ function shaft(root) {
     for (const x of [-0.21, 0.21]) r.add("shiny", box, 0xa9b2b6, [x, y - 0.025, z], [0.05, 0.05, 0.262], [lean, 0, 0]);
     if (Math.round(u / 0.25) % 2) s.add("wood", box, 0x8a6a4a, [0, y - 0.085 * Math.cos(lean), z - 0.085 * Math.sin(lean)], [0.68, 0.07, 0.14], [lean, 0, 0]);
   }
-  sink(r.mesh(root));
-  sink(s.mesh(root));
+  for (const q of [r, s]) sink(q.mesh(root)).children.forEach(flat);
 }
+// Whoever asks how big the mine is, for a picture of it, hears nothing of its depth.
+const flat = (m) => { const { position: p } = m.geometry.attributes; m.getVertexPosition = (i, v) => { v.fromBufferAttribute(p, i); return v.y < 0 ? v.set(0, 0, 0) : v; }; };
 function frame(root) {
   const k = new Kit(), post = 0xd2bb90, brace = 0xb59d74, iron = 0x4a545a, { y, z } = WHEEL, mid = (LIP + BACK) / 2, long = LIP - BACK + 0.5;
   // Logs around the hole, two legs on each side with their braces, iron where they meet.
@@ -152,14 +153,29 @@ function frame(root) {
   // A heap of rock on one side with a forgotten pick in it.
   for (let i = 0; i < 17; i++) { const a = i * 2.4, r = 0.094 * Math.sqrt(i); k.add("rock", stones[i % 4], [0xcfc7cc, 0xb4acb4, 0xddd5d8, 0xa29aa0][i % 4], [-0.95 + Math.cos(a) * r * 0.85, 0.42 - r * 0.8, 0.95 + Math.sin(a) * r * 1.35], [0.4, 0.32, 0.38], [i, a, 0]); }
   for (let i = 0; i < 6; i++) k.add("shiny", stones[i % 4], [0xd8682a, 0x3fae8c, 0x202228, 0xe6c93a][i % 4], [-0.95 + Math.sin(i * 2.6) * 0.24, 0.38 - (i % 2) * 0.12, 0.95 + Math.cos(i * 1.9) * 0.4], [0.18, 0.15, 0.18], [i, i, 0]);
-  beam(k, "wood", cyl, 0xffe2b0, [-0.9, 0.36, 0.86], [-0.52, 1.02, 0.6], 0.06);
-  for (let i = -2; i <= 2; i++) k.add("shiny", box, 0xa9b4ba, [-0.52 + i * 0.05, 0.98 - i * i * 0.02 - i * 0.03, 0.6 + i * 0.1], [0.055, 0.06 - Math.abs(i) * 0.012, 0.12], [i * 0.22, 0.5, 0]);
+  beam(k, "wood", cyl, 0xffe2b0, [-0.98, 0.5, 0.9], [-1.2, 1.16, 0.62], 0.06);
+  for (let i = -2; i <= 2; i++) k.add("shiny", box, 0xc2ccd2, [-0.98 + i * 0.1, 0.52 - i * i * 0.03, 0.9 + i * 0.03], [0.12, 0.07 - Math.abs(i) * 0.012, 0.055], [0, -0.3, -i * 0.26]);
   // A lamp on an arm in front.
   beam(k, "wood", box, post, [1.05, 0, 0.62], [1.05, 1.5, 0.62], 0.12);
   beam(k, "shiny", cyl, iron, [1.05, 1.44, 0.62], [0.7, 1.44, 0.74], 0.05);
   beam(k, "shiny", cyl, iron, [1.05, 1.2, 0.62], [0.86, 1.43, 0.69], 0.035);
   lamp(k, 0.72, 1.1, 0.73);
   k.mesh(root);
+  shine ??= new T.SpriteMaterial({ map: halo(), color: 0xffb04a, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+  const s = new T.Sprite(shine);
+  s.position.set(0.72, 1.1, 0.73);
+  s.scale.setScalar(1.9);
+  root.add(s);
+}
+let shine = null;
+function halo() {
+  const c = document.createElement("canvas"), x = c.getContext("2d");
+  c.width = c.height = 64;
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [at, v] of [[0, "#ffffffc0"], [0.2, "#ffffff60"], [0.55, "#ffffff1c"], [1, "#ffffff00"]]) g.addColorStop(at, v);
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  return new T.CanvasTexture(c);
 }
 function lamp(k, x, y, z) {
   k.add("shiny", cyl, 0x3a3e40, [x, y + 0.17, z], [0.2, 0.05, 0.2]).add("shiny", cone, 0x3a3e40, [x, y + 0.23, z], [0.19, 0.1, 0.19]).add("shiny", cyl, 0x3a3e40, [x, y - 0.13, z], [0.18, 0.05, 0.18]).add("glow", cyl, 0xffc65a, [x, y, z], [0.13, 0.24, 0.13]).add("shiny", torus, 0x3a3e40, [x, y + 0.31, z], [0.09, 0.11, 0.09]);
@@ -185,7 +201,7 @@ function cart(root) {
   q.add("shiny", four, rust, [0, 0.2, -0.27], [0.84, 0.36, 1.06]);
   for (const x of [-1, 1]) q.add("shiny", box, iron, [x * 0.29, 0.38, -0.27], [0.055, 0.06, 0.78]);
   for (const z of [-1, 1]) q.add("shiny", box, iron, [0, 0.38, -0.27 + z * 0.37], [0.63, 0.06, 0.055]);
-  q.add("plain", box, 0x1c1613, [0, 0.378, -0.27], [0.55, 0.02, 0.72]);
+  q.add("plain", box, 0x7a5a48, [0, 0.35, -0.27], [0.55, 0.02, 0.72]);
   for (const z of [-0.45, -0.09]) for (const x of [-1, 1]) q.add("shiny", box, iron, [x * 0.262, 0.2, z], [0.03, 0.34, 0.06], [0, 0, -x * 0.17]);
   sink(q.mesh(tub));
   tub.position.set(0, 0.2, 0.27);
@@ -195,7 +211,7 @@ function cart(root) {
 }
 // The whole thing. Whoever only looks at a picture of it sees the cart at the end of the rails with a piece of ore.
 export function mine() {
-  const root = new T.Group(), p = { ...ready(), spin: 0, u: 0 };
+  const root = new T.Group(), p = { ...ready(), spin: 0, u: DEEP, creak: 0, joint: 0, knock: 2 };
   root.name = "mine";
   shaft(root);
   frame(root);
@@ -246,14 +262,32 @@ function lay(p, u) {
   p.rope.scale.y = pull.length();
   p.rope.quaternion.setFromUnitVectors(UP, pull.normalize());
 }
-// Called in every frame for the one that stands in the yard. Returns what has just fallen into the box.
-export function haul(o, s, dt) {
-  const p = o.g.userData.mine, load = p.load, done = drive(s, p, dt), u = DEEP * (1 - soft(p.run));
+// Grass grows all over the yard. Where the mine stands it is gone, or its blades would hang over the hole.
+function mow(root, { x, z, hw, hd }) {
+  const turf = root.children.find((m) => m.isInstancedMesh);
+  if (!turf) return;
+  const all = turf.instanceMatrix.array;
+  for (let i = 0; i < turf.count; i++) if (Math.abs(all[i * 16 + 12] - x) < hw && Math.abs(all[i * 16 + 14] - z) < hd) all.fill(0, i * 16, i * 16 + 11);
+  turf.instanceMatrix.needsUpdate = true;
+}
+// Called in every frame for the one that stands in the yard. far: how far away the hero is. Returns what has just fallen
+// into the box.
+export function haul(o, s, dt, far, play) {
+  const p = o.g.userData.mine, load = p.load, done = drive(s, p, dt), u = DEEP * (1 - soft(p.run)), by = p.u - u, loud = Math.max(0, 1 - far / 9) ** 1.5;
+  if (p.x !== o.x || p.z !== o.z || p.hw !== o.hw) { Object.assign(p, { x: o.x, z: o.z, hw: o.hw }); mow(o.g.parent, o); }
   // The wheel winds as much rope as the cart needs. In between it turns slowly: somebody is busy down there.
-  p.spin += (p.u - u) / WHEEL.r + dt * 0.3;
+  p.spin += by / WHEEL.r + dt * 0.3;
   p.u = u;
   p.wheel.rotation.x = p.spin;
   lay(p, u);
+  if (loud > 0.03 && dt > 0) {
+    // It is heard only close by: the wheel, the wheels of the cart on every joint of the rails, and knocks from below.
+    if (Math.abs(by) > dt * 0.05) {
+      if ((p.creak -= dt) < 0) { p.creak = 0.7; play("winch", loud); }
+      if ((p.joint -= Math.abs(by)) < 0) { p.joint = 0.34; play("wagon", loud * (u < 1.6 ? 1 : 0.5)); }
+    } else if ((p.knock -= dt) < 0) { p.knock = 5 + Math.random() * 6; play("knock", loud); }
+    if (done) play("spill", loud);
+  }
   return done ? load : null;
 }
 // Where the ore falls, in the yard.
