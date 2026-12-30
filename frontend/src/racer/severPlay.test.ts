@@ -294,12 +294,11 @@ describe('Sever blows in the game', () => {
 })
 
 describe('Sever campfire in the game', () => {
-  const window2 = () => $('.hearth'), op = (k: string) => $('[data-op="' + k + '"]') as HTMLButtonElement
   beforeEach(() => {
     s.bag.fill(null)
     s.chest.fill(null)
-    Object.assign(s.fire, { in: [null, null], out: [null, null, null], burnt: 0 })
-    delete s.fire.left
+    s.fire = { t: 'fire', heat: 0 }
+    s.count['open:chest'] = 1
     Object.assign(s, { x: 0.2, z: 2 })
     s.count.roast = 0
   })
@@ -309,51 +308,24 @@ describe('Sever campfire in the game', () => {
     expect(g.nearest()?.t).toBe('fire')
     press('KeyE')
     press('KeyE', 'keyup')
-    expect(g.panel.mode).toBe('station')
-    for (const words of [/Жареное мясо: \+36 еды, \+12 здоровья/, /От сырого плохо: −6 здоровья/, /На плите в доме из мяса готовят блюда/, /олени и волки/]) expect(window2().textContent).toMatch(words)
-    expect([op('feed').disabled, op('empty').disabled]).toEqual([true, true])
+    expect(g.panel.mode).toBe('fire')
+    for (const words of [/Жареное мясо/, /36/, /олени и волки/]) expect($('#overlay').textContent).toMatch(words)
+    expect(g.roast(1)).toBeFalsy()
+    expect(s.count.roast).toBe(0)
   })
 
-  it('takes meat and wood with one press, roasts with the window open and closed, and gives it back with another', () => {
-    s.bag[0] = { k: 'meat', n: 4 }
+  it('roasts at once, counts every piece for the story, and burns high for a moment', () => {
+    s.chest[0] = { k: 'meat', n: 4 }
     s.bag[1] = { k: 'log', n: 5 }
-    g.use(near('fire'))
-    op('feed').click()
-    expect([s.fire.in, s.bag[0], s.bag[1].n]).toEqual([[{ k: 'meat', n: 4 }, { k: 'log', n: 2 }], null, 3])
-    // The window is open: the clock in it runs.
-    const clock = () => $('.roaster .time').textContent
-    const shown = [clock()]
-    let time = performance.now() + 1000
-    for (let i = 0; i < 95; i++) (globalThis as any).frame((time += DT * 1000))
-    shown.push(clock())
-    expect(shown).toEqual(['12 с', '9 с'])
-    expect(parseFloat($('.roaster .bar i').style.width)).toBeCloseTo(26.4, 0)
-    g.panel.close()
-    // He goes away, the fire goes on, and every piece counts for the story at once.
-    run(9.2)
-    expect([s.count.roast, s.fire.out[0], s.count['craft:roast']]).toEqual([1, { k: 'roast', n: 1 }, undefined])
-    run(36)
-    expect([s.count.roast, s.fire.in[0]]).toEqual([4, null])
-    expect($('#toast').textContent).toBe('Костёр: мясо готово, можно забирать')
-    g.use(near('fire'))
-    op('empty').click()
-    expect([s.bag.find((o: any) => o?.k === 'roast'), s.fire.out[0], op('empty').disabled]).toEqual([{ k: 'roast', n: 4 }, null, true])
-  })
-
-  it('puts the chosen meat into the fire and does not let a beginner eat it raw there', () => {
-    s.bag[0] = { k: 'meat', n: 1 }
-    g.use(near('fire'))
-    const tap = () => { const c = $('[data-slot="bag:0"]'); for (const type of ['pointerdown', 'pointerup']) { const e = new MouseEvent(type, { bubbles: true }); Object.assign(e, { pointerId: 1 }); c.dispatchEvent(e) } }
-    tap()
-    expect(op('lay').textContent).toBe('В костёр')
-    op('lay').click()
-    expect([s.fire.in[0], s.bag[0], s.hp]).toEqual([{ k: 'meat', n: 1 }, null, 100])
-    // Two taps do the same.
-    s.bag[0] = { k: 'oaklog', n: 2 }
-    g.panel.refresh()
-    tap()
-    tap()
-    expect([s.fire.in[1], s.bag[0]]).toEqual([{ k: 'oaklog', n: 2 }, null])
+    const xp = s.xp
+    expect(g.roast(3)).toBe(3)
+    expect([s.count.roast, s.bag[0], s.chest[0], s.bag[1].n, s.fire.heat, s.xp - xp]).toEqual([3, { k: 'roast', n: 3 }, { k: 'meat', n: 1 }, 4, 0, 9])
+    // More than he has is as much as he has.
+    expect([g.roast(9), s.count.roast, s.fire.heat]).toEqual([1, 4, 2])
+    g.animate(DT)
+    run(3)
+    g.animate(DT)
+    expect(s.count.roast).toBe(4)
   })
 
   it('leads a beginner from the deer over the wood to the fire', () => {
@@ -364,17 +336,14 @@ describe('Sever campfire in the game', () => {
     s.bag[0] = { k: 'meat', n: 2 }
     expect(tip()).toBe('Для костра нужно бревно')
     expect(g.goal().at.t).toBe('stick')
-    // Meat and wood in the box of the house count as well.
+    // Meat and wood on the shelves count as well.
     s.chest[0] = { k: 'log', n: 1 }
-    expect(tip()).toBe('Положите мясо и бревно в костёр')
+    expect(tip()).toBe('Пожарьте мясо на костре')
     expect(g.goal().at.t).toBe('fire')
-    g.use(near('fire'))
-    op('feed').click()
-    g.panel.close()
-    // While it roasts the mark leads to the other half of the task.
+    g.roast(2)
+    // The mark leads to the other half of the task.
     expect(tip()).toBeNull()
     expect(g.goal().at?.t).not.toBe('fire')
-    run(25)
     expect(s.count.roast).toBe(2)
   })
 })
@@ -383,28 +352,6 @@ describe('Sever marks', () => {
   const at = (key: string) => { s.step = g.STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === key)); s.base = {}; s.track = 'main' }
   const clear = () => { for (const l of [s.bag, s.chest]) l.fill(null); s.gear.gun = null }
   const tip = () => { run(0.2); return $('#quest .tip')?.textContent ?? null }
-
-  it('counts what lies at home and asks for all that is needed, so nobody walks to and fro for one piece', () => {
-    at('craft:pistol')
-    clear()
-    s.built.push({ t: 'furnace', x: -12, z: 12, rot: 0, k: null, in: [], out: [null, null, null] }, { t: 'saw', x: -14, z: 12, rot: 0, k: null, in: [], out: [null, null, null] }, { t: 'gunbench', x: -16, z: 12, rot: 0 })
-    // Nearly enough for the first steel lies at home, the ore for the next bar is in the backpack. Only coal is missing.
-    s.chest[0] = { k: 'ingot', n: 2 }; s.chest[1] = { k: 'coal', n: 1 }
-    s.bag[0] = { k: 'iron', n: 2 }; s.bag[1] = { k: 'log', n: 1 }
-    const lumps = [g.world.add('coal', 6, 15), g.world.add('ore', 9, 15)], drop = (o: any) => { o.g.removeFromParent(); g.world.remove(o) }
-    s.zone = 2
-    s.bag[2] = { k: 'pick', n: 1, w: 9 }
-    // The nearest of all that is still missing, one after the other. Home only when there is nothing left to take along.
-    const first = g.goal().at
-    expect(lumps).toContain(first)
-    drop(first)
-    const second = g.goal().at
-    expect([lumps.includes(second), second !== first]).toEqual([true, true])
-    drop(second)
-    expect(g.goal().zone).toBe(0)
-    s.zone = 0
-    s.built.splice(-3)
-  })
 
   it('leads him to a home made gun before he runs against a road with empty hands', () => {
     at('clear:bor')
@@ -415,8 +362,241 @@ describe('Sever marks', () => {
     expect([g.goal().at?.t, tip()]).toEqual(['stick', 'Стрелять нечем. Для самопала нужно: сосновое бревно'])
     s.bag[2] = { k: 'log', n: 1 }; s.bag[3] = { k: 'tape', n: 1 }
     expect([g.goal().button, g.goal().k, tip()]).toEqual(['craft', 'zipgun', 'Сначала соберите самопал'])
+    // In the wood, while the parts lie on his shelves at home: that is where the mark leads, and the game goes on.
+    Object.assign(s.chest, { 0: { k: 'nails', n: 3 }, 1: { k: 'bolts', n: 1 }, 2: { k: 'log', n: 1 }, 3: { k: 'tape', n: 1 } })
+    s.bag.fill(null)
+    s.zone = 1
+    expect([g.goal().zone, g.goal().tip]).toEqual([0, 'Стрелять нечем. Детали для самопала лежат дома'])
+    run(0.3)
+    s.zone = 0
+    s.chest.fill(null)
     // With a gun in the backpack it is the road again.
     s.bag[3] = { k: 'pistol', n: 1, w: 9 }
     expect([g.goal().clear?.id, g.goal().zone, tip()]).toEqual(['bor', 1, null])
+  })
+})
+
+describe('Sever storehouse in the game', () => {
+  const step = (key: string) => g.STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === key)), of = (list: any[], k: string) => list.reduce((a, o) => a + (o?.k === k ? o.n : 0), 0)
+  const mark = () => { const m = g.goal(); return [m.zone, m.button || m.at?.t, m.k, m.tip].filter((v) => v !== undefined) }
+  const free = (...ids: string[]) => { s.roads = Object.fromEntries(ids.map((id) => [id, { been: true, dead: g.ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }])) }
+  const until = async (fine: () => boolean) => { for (let i = 0; i < 400 && !fine(); i++) await new Promise((go) => setTimeout(go, 10)); expect(fine()).toBe(true) }
+  const go = async (zone: number) => { g.travel(zone); await until(() => s.zone === zone && !g.paused); empty(); if (g.panel.mode) g.panel.close(true) }
+  const station = (...ts: string[]) => { for (const t of ts) s.built.push({ t, x: -14, z: -14 + s.built.length * 3, rot: 0 }) }
+  beforeEach(() => {
+    s.bag.fill(null)
+    s.chest.fill(null)
+    s.chest.length = 15
+    s.built.length = 0
+    delete s.took
+    Object.assign(s, { track: 'main', prints: [], folk: {} })
+    s.count['open:chest'] = 1
+    s.gear.back = { k: 'pack', n: 1 }
+    s.gear.weapon = { k: 'bat', n: 1, w: 60 }
+    g.changed()
+  })
+
+  it('becomes one with the first look at the shelf: what he carries lies there, and he is told so', () => {
+    delete s.count['open:chest']
+    Object.assign(s.bag, { 0: { k: 'log', n: 2 }, 1: { k: 'bandage', n: 3 }, 2: { k: 'nails', n: 4 } })
+    g.use(near('chest'))
+    expect([g.panel.mode, of(s.chest, 'log')]).toEqual(['stock', 0])
+    g.panel.close()
+    expect([s.count['open:chest'], of(s.chest, 'log'), of(s.chest, 'nails'), s.bag.filter(Boolean)]).toEqual([1, 2, 4, [{ k: 'bandage', n: 3 }]])
+    expect($('.brought').textContent).toMatch(/склад.*само ложится на полки/is)
+    // With an empty backpack he is told as well.
+    $('.brought').remove()
+    delete s.count['open:chest']
+    g.use(near('chest'))
+    g.panel.close()
+    expect($('.brought').textContent).toMatch(/само ложится на полки/)
+  })
+
+  it('takes what he picks up in the yard at once, says so, and shows it', () => {
+    const o = near('stick'), fill = () => near('chest').fill
+    expect(fill()).toBe(0)
+    Object.assign(s, { x: o.x + 0.5, z: o.z })
+    g.use(o)
+    run(1)
+    expect([of(s.chest, 'log'), of(s.bag, 'log'), fill()]).toEqual([1, 0, 1])
+    expect([...document.querySelectorAll('#floats span')].at(-1)?.textContent).toBe('+1 Сосновое бревно на склад')
+    // On full shelves it goes into the backpack.
+    s.chest.fill({ k: 'stone', n: 20 })
+    const next = near('stick')
+    Object.assign(s, { x: next.x + 0.5, z: next.z })
+    g.use(next)
+    run(1)
+    expect([of(s.chest, 'log'), of(s.bag, 'log')]).toEqual([0, 1])
+    expect([...document.querySelectorAll('#floats span')].at(-1)?.textContent).toBe('+1 Сосновое бревно')
+  })
+
+  it('has everything he brings home, and what he had taken along stays with him', async () => {
+    free('bor')
+    s.gear.gun = { k: 'pistol', n: 1, w: 20 }
+    s.gear.quick = { k: 'bandage', n: 5 }
+    await go(1)
+    expect(s.took).toEqual({ bat: 1, pistol: 1, bandage: 5 })
+    for (const [k, n] of [['birchlog', 6], ['hide', 2], ['bandage', 1], ['spear', 1]] as const) g.give(k, n)
+    s.gear.quick.n = 3
+    await go(0)
+    // Two bandages are used up, the one he found takes the place of one of them. The rest is loot.
+    expect(s.bag.filter(Boolean)).toEqual([{ k: 'bandage', n: 1 }])
+    expect(['birchlog', 'hide', 'bandage', 'spear'].map((k) => of(s.chest, k))).toEqual([6, 2, 0, 1])
+    expect($('.brought').textContent).toMatch(/склад/i)
+    expect(s.took).toBeUndefined()
+  }, 30000)
+
+  it('asks at the door for the tool he will need and left on the shelf, but only once', async () => {
+    free('bor', 'quarry')
+    Object.assign(s, { step: step('get:coal'), base: {} })
+    s.count['get:coal'] = 0
+    s.chest[0] = { k: 'pick', n: 1, w: 30 }
+    g.travel(2)
+    expect([g.panel.mode, $('.dialog').textContent]).toEqual(['dialog', expect.stringMatching(/Ничего не забыли\?.*кирка/)])
+    $('[data-op="choose:1"]').click()
+    await until(() => s.zone === 2 && !g.paused)
+    expect(of(s.bag, 'pick')).toBe(0)
+    await go(0)
+    // He knows it now.
+    g.travel(2)
+    expect(g.panel.mode).toBeNull()
+    await until(() => s.zone === 2 && !g.paused)
+    await go(0)
+    // Another time, another tool: one tap, and off he goes with it.
+    s.step = step('cut:tree')
+    s.count['cut:tree'] = 0
+    s.chest[1] = { k: 'axe', n: 1, w: 12 }
+    g.travel(1)
+    $('[data-op="choose:0"]').click()
+    expect(s.bag.find((o: any) => o?.k === 'axe')).toEqual({ k: 'axe', n: 1, w: 12 })
+    await until(() => s.zone === 1 && !g.paused)
+    await go(0)
+  }, 30000)
+
+  it('counts for every mark, wherever he is: one trip for everything raw, then from station to station', async () => {
+    free('bor', 'quarry')
+    station('bench', 'saw', 'furnace', 'gunbench')
+    Object.assign(s, { step: step('craft:pistol'), base: {} })
+    Object.assign(s.count, { 'craft:pistol': 0, 'craft:powder': 3, call: 1 })
+    s.bag[0] = { k: 'pick', n: 1, w: 45 }
+    s.bag[1] = { k: 'axe', n: 1, w: 45 }
+    s.bag[2] = { k: 'bandage', n: 1 }
+    s.gear.gun = { k: 'zipgun', n: 1, w: 8 }
+    const shelf = (goods: Record<string, number>) => { s.chest.fill(null); Object.entries(goods).forEach(([k, n], i) => (s.chest[i] = { k, n })) }
+    // Wood grows here, so that comes first.
+    expect(mark()).toEqual(['tree'])
+    shelf({ log: 20, birchlog: 1 })
+    expect(mark()).toEqual([2])
+    // The dead end of the version before: bars at home, one piece of coal is missing, and he stands in the quarry with a little iron.
+    shelf({ ingot: 4, log: 1, steel: 2, spring: 1, birchplank: 1, copperbar: 3, powder: 6, coal: 5 })
+    await go(2)
+    g.give('iron', 2)
+    expect(mark()).toEqual(['coal'])
+    g.give('coal', 1)
+    expect(mark()).toEqual([0])
+    await go(0)
+    station('bench', 'saw', 'furnace', 'gunbench')
+    // At home the raw things are on the shelves, and every station has its turn.
+    expect(mark()).toEqual(['furnace', 'tube'])
+    const order: string[] = []
+    for (let i = 0; i < 9 && !s.count['craft:pistol']; i++) { const { k, n } = g.goal(); order.push(k + ' ' + n); g.craft(k, n) }
+    expect(order).toEqual(['tube 1', 'steel 2', 'ingot 1', 'receiver 1', 'pistol 1'])
+    expect(of(s.bag, 'pistol')).toBe(1)
+  }, 30000)
+
+  it('leads to as many as the task asks for, in one go', () => {
+    station('bench', 'saw', 'furnace')
+    free('bor', 'quarry')
+    Object.assign(s, { step: step('craft:ingot'), base: {} })
+    Object.assign(s.count, { 'craft:ingot': 1, 'craft:plank': 0 })
+    s.bag[0] = { k: 'pick', n: 1, w: 45 }
+    s.chest[0] = { k: 'iron', n: 3 }
+    s.chest[1] = { k: 'log', n: 9 }
+    // Two bars are missing, for the second one there is no ore.
+    expect(mark()).toEqual([2])
+    s.chest[0].n = 4
+    expect([mark(), g.goal().n]).toEqual([['furnace', 'ingot'], 2])
+    g.craft('ingot', 2)
+    expect([s.count['craft:ingot'], mark(), g.goal().n]).toEqual([3, ['saw', 'plank'], 6])
+    g.craft('plank', 6)
+    expect([s.step, of(s.chest, 'ingot'), of(s.chest, 'plank'), of(s.chest, 'log')]).toEqual([step('craft:ingot') + 1, 2, 6, 1])
+  })
+
+  it('tells him which tool he needs, and where it is', () => {
+    free('bor', 'quarry')
+    Object.assign(s, { step: step('get:coal'), base: {} })
+    Object.assign(s.count, { 'get:coal': 0 })
+    s.chest[0] = { k: 'pick', n: 1, w: 45 }
+    expect(mark()).toEqual(['chest', 'Кирка: возьмите со склада'])
+    g.give('pick', 1)
+    s.chest[0] = null
+    expect(mark()).toEqual([2])
+    s.bag.fill(null)
+    // It is broken: a new one first, from what lies around here.
+    expect(mark()).toEqual(['stick', 'Сначала сделайте: кирка'])
+    s.chest[0] = { k: 'log', n: 3 }
+    s.chest[1] = { k: 'stone', n: 3 }
+    expect(mark()).toEqual(['craft', 'pick', 'Сначала сделайте: кирка'])
+  })
+
+  it('has everything on the shelves within reach at home: bandages in a fight, and the next gun when one breaks', () => {
+    s.chest[0] = { k: 'bandage', n: 2 }
+    s.chest[1] = { k: 'pistol', n: 1, w: 9 }
+    s.hp = 40
+    run(0.2)
+    expect($('#quick').textContent).toBe('2')
+    g.heal()
+    expect([Math.round(s.hp) >= 65, s.chest[0]]).toEqual([true, { k: 'bandage', n: 1 }])
+    // The last shot of the one in his hand.
+    s.gear.gun = { k: 'zipgun', n: 1, w: 1 }
+    const f = g.spawn('walker', s.x + 3, s.z, { alert: true })
+    f.hp = 500
+    run(3, () => { if (s.gear.gun?.k === 'zipgun') { g.fire(); s.hp = 100 } return s.gear.gun?.k !== 'zipgun' })
+    expect([s.gear.gun, s.chest[1]]).toEqual([{ k: 'pistol', n: 1, w: 9 }, null])
+    empty()
+    // On the way only what he has with him counts.
+    s.gear.gun = null
+    s.zone = 1
+    s.hp = 40
+    s.chest[0] = { k: 'bandage', n: 1 }
+    run(1)
+    g.heal()
+    expect([s.hp < 50, s.chest[0]]).toEqual([true, { k: 'bandage', n: 1 }])
+    s.zone = 0
+  })
+
+  it('keeps him from the road without a gun as long as one lies at home, or can be made at once', () => {
+    free()
+    Object.assign(s, { step: step('clear:bor'), base: {}, roads: {} })
+    s.count['once:zipgun'] = 1
+    // With nothing at all he begins with what lies around him.
+    expect(mark()).toEqual(['stick', 'Стрелять нечем. Для самопала нужно: сосновое бревно'])
+    Object.assign(s.chest, { 0: { k: 'nails', n: 3 }, 1: { k: 'tape', n: 1 }, 2: { k: 'bolts', n: 1 } })
+    // Only a piece of wood is missing, and branches lie everywhere.
+    expect(mark()).toEqual(['stick', 'Стрелять нечем. Для самопала нужно: сосновое бревно'])
+    s.chest[3] = { k: 'log', n: 1 }
+    expect(mark()).toEqual(['craft', 'zipgun', 'Сначала соберите самопал'])
+    s.chest[4] = { k: 'pistol', n: 1, w: 9 }
+    expect(mark()).toEqual(['chest', 'Возьмите со склада оружие'])
+    // In the wood he is sent home for it.
+    s.zone = 1
+    expect(mark()).toEqual([0, 'Стрелять нечем. Оружие лежит дома на складе'])
+    s.zone = 0
+    s.gear.gun = { k: 'zipgun', n: 1, w: 8 }
+    expect(mark()).toEqual([1])
+  })
+
+  it('makes several at once with one tap, for the experience of so many', () => {
+    station('saw')
+    s.chest[0] = { k: 'log', n: 7 }
+    s.count['craft:plank'] = 0
+    const xp = s.xp
+    expect([g.craft('plank', 5), of(s.chest, 'plank'), of(s.chest, 'log'), s.count['craft:plank'], s.xp - xp]).toEqual([5, 5, 2, 5, 15])
+
+    // Full shelves and a full backpack: nothing happens, nothing is lost.
+    s.chest.fill({ k: 'stone', n: 20 })
+    s.chest[0] = { k: 'log', n: 7 }
+    s.bag.fill({ k: 'stone', n: 20 })
+    expect([g.craft('plank', 2), of(s.chest, 'log'), $('#toast').textContent]).toEqual([undefined, 7, 'Склад и рюкзак полны. Поставьте ещё полку'])
   })
 })

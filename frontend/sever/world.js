@@ -3,10 +3,12 @@ import * as T from "three";
 import { lockOf } from "./roads.js";
 import { LOOT, NODES, REGROW, FOLK, FORT, BUILDS, LOOSE, isTree } from "./data.js";
 import { put } from "./inventory.js";
+import { fillOf, isShelf } from "./stock.js";
 import { worn } from "./guns.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
 import { mist } from "./mist.js";
+import { things, tumble } from "./shelves.js";
 import { M, soil, crackTex, tileTex, tree, scenery, human, FACES, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
 
 export const SETTLE = 240;
@@ -26,7 +28,7 @@ export const MOODS = [
   { sun: 0xffc8a8, power: 3.5, dir: [-10, 9.5, 8], sky: 0xa8c0e4, earth: 0x5c646c, fill: 3, fog: 0x1d2a34, near: 25, far: 45, grass: 0x84a08c, air: 0.6 },
 ];
 const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
-const BOXES = { cell: [1.1, 1.1], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wardrobe: [0.78, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1],
+const BOXES = { cell: [1.1, 1.1], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1],
   // What is longer than deep, so that it matters which way it is turned.
   bench: [1, 0.5], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], cabinet: [0.59, 0.32], board: [0.8, 0.12], bike: [0.3, 1] };
 // Nobody runs into these, but they need their room when he puts something down.
@@ -136,10 +138,13 @@ export function createWorld(scene, s, arrive) {
   scene.add(root);
   let next = 0, grids = {}, rooms = {};
   const plan = [], holes = [];
+  let falling = [];
   let kept = null;
   const free = (x, z, d) => !(kept && Math.hypot(kept[0] - x, kept[1] - z) < d + RADIUS.print) && !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.r || (o.hw ? Math.max(o.hw, o.hd) : 0))) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
   function add(t, x, z, rot = 0, extra = {}) {
-    const g = extra.rig ? extra.rig.g : place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.ruin || extra.fill || extra.built?.grade)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
+    // No two shelves carry the same things: which ones depends on the place.
+    if (extra.store === "chest") extra.seed = 1 + Math.round(x * 2 + 60) * 211 + Math.round(z * 2 + 60);
+    const g = extra.rig ? extra.rig.g : place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.ruin || extra.fill || extra.built?.grade, extra.seed)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
     g.scale.setScalar(size);
     g.rotation.y = rot;
     g.position.set(x, 0, z);
@@ -251,7 +256,7 @@ export function createWorld(scene, s, arrive) {
     add("chair", 9.9, -7.6, 3.4);
     add("cabinet", 10.2, -11.5, 0, { store: "closet", name: "Шкаф для одежды", fill: s.closet.filter(Boolean).map((o) => o.k) });
     add("stove", 8.3, -11.4);
-    add("chest", 3.8, -6.2, Math.PI / 2, { store: "chest", name: "Маленький ящик" });
+    add("chest", 3.8, -6.2, Math.PI / 2, { store: "chest", fill: fillOf(s) });
     add("board", 16.2, -7.4, -0.35);
     add("junk", 13, -7);
     add("tire", 15.8, -5.4);
@@ -322,7 +327,7 @@ export function createWorld(scene, s, arrive) {
   }
   plan.forEach(grow);
   const yard = zone ? [] : [...plan];
-  if (!zone) for (const b of s.built) if (BUILDS[b.t]) add(b.t, b.x, b.z, b.rot, { built: b, store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined });
+  if (!zone) for (const b of s.built) if (BUILDS[b.t]) add(b.t, b.x, b.z, b.rot, { built: b, ...(isShelf(b) ? { store: "chest", fill: fillOf(s, b) } : { store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined }) });
   if (!zone) for (const [k, h] of Object.entries(s.folk)) {
     // First a tent and a heap of boards, later a house of their own.
     add(s.time - h.t > SETTLE ? "hut" : "camp", h.x, h.z, h.rot, { folk: k });
@@ -479,11 +484,11 @@ export function createWorld(scene, s, arrive) {
       return Math.max(...sizes) - Math.max(...number(g).sizes);
     },
     changed() { grids = {}; for (const r of Object.values(routes)) r.forget(); },
-    // A new grade swaps the model, everything else stays.
-    restyle(o) {
+    // A new grade swaps the model, everything else stays. was: how full a shelf was before, what is new falls onto it.
+    restyle(o, was) {
       // The same seed grows the same tree.
       if (o.seed) reseed(o.seed);
-      const g = place?.model(o.t, o.empty) || scenery(o.t, o.fill || o.built?.grade);
+      const g = place?.model(o.t, o.empty) || scenery(o.t, o.fill || o.built?.grade, o.seed);
       g.position.copy(o.g.position);
       g.rotation.copy(o.g.rotation);
       g.scale.copy(o.g.scale);
@@ -492,7 +497,12 @@ export function createWorld(scene, s, arrive) {
       o.g.traverse((m) => m.isMesh && !m.userData.shared && m.geometry.dispose());
       o.bar = null;
       o.g = g;
+      if (was === undefined) return;
+      const i = falling.findIndex((q) => q.o === o), from = Math.min(was, i < 0 ? 4 : falling.splice(i, 1)[0].from);
+      if (from < o.fill) falling.push({ o, from, move: tumble(g, things(o.t, from)) });
     },
+    // In every frame: true when something came to lie just now.
+    settle: (dt) => falling.length > (falling = falling.filter((q) => !q.move(dt))).length,
     remove(o) {
       const i = objects.indexOf(o);
       if (i >= 0) objects.splice(i, 1);

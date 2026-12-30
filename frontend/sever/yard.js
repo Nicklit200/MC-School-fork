@@ -1,7 +1,8 @@
 // Everything that stands at home: where a thing fits, how it is built, moved, turned, taken away and put together again.
 // Rules without a screen, so that tests can cover them.
 import { BUILDS, FOLK, FORT, GRADES, LEVELS, LOOSE, MEND, NODES } from "./data.js";
-import { built, fortHp, isFort, isMachine, machine, missing, note, put, slotCount, staffed, take } from "./inventory.js";
+import { built, fortHp, isFort, missing, note, staffed } from "./inventory.js";
+import { arrange, attempt, bring, cellsOf, isShelf, pay, room as places, used } from "./stock.js";
 import { dispose } from "./models.js";
 import { doorstep, footprint } from "./world.js";
 
@@ -93,16 +94,16 @@ export function lacks(s, t) {
   if (staffed(s, BUILDS[t])) return "";
   return built(s, at) ? "Нужен " + low(BUILDS[at].name) + " " + lvl + " уровня" : "Сначала " + low(BUILDS[at].name);
 }
-const pay = (s, cost) => { for (const [k, n] of Object.entries(cost)) take(s, k, n); };
 const drop = (world, o) => { world.remove(o); o.g.removeFromParent(); dispose(o.g); };
 // Twigs, stones and grass make room at once. They would be gone after the next start anyway.
 const clear = (world, x, z) => { for (const v of [...world.objects]) if (v.node && !v.r && Math.hypot(v.x - x, v.z - z) < 1.5) drop(world, v); };
 function raise(world, s, { t, x, z, rot = 0 }) {
-  const { cells, name } = BUILDS[t], b = { t, x, z, rot, ...(cells ? { store: Array(cells).fill(null) } : {}), ...(FORT.includes(t) ? { grade: 0, hp: fortHp({}) } : {}), ...(isMachine({ t }) ? machine() : {}) };
+  const { cells, name } = BUILDS[t], b = { t, x, z, rot, ...(cells && !isShelf({ t }) ? { store: Array(cells).fill(null) } : {}), ...(FORT.includes(t) ? { grade: 0, hp: fortHp({}) } : {}) };
   if (FORT.includes(t)) sweepAt(world, s, x, z);
   clear(world, x, z);
   s.built.push(b);
-  world.add(t, x, z, rot, { built: b, store: cells ? b : null, name: cells ? name : undefined });
+  if (isShelf(b)) arrange(s);
+  world.add(t, x, z, rot, { built: b, ...(isShelf(b) ? { store: "chest" } : cells ? { store: b, name } : {}) });
   world.changed();
   return b;
 }
@@ -142,26 +143,30 @@ export function refund(b) {
   for (const { cost } of later) for (const [k, n] of Object.entries(cost)) if (n > 1) back[k] = (back[k] || 0) + Math.floor(n / 2);
   return back;
 }
-// Does something lie in the box or in the machine?
-export const holds = (b) => [b.store, b.in, b.out].some((list) => list?.some(Boolean));
-// Into the backpack, and what does not fit there into the boxes at home. All of it or nothing.
-function stash(s, goods, but) {
-  const lists = [[s.bag, slotCount(s)], ...[s.chest, ...s.built.filter((b) => b.store && b !== but).map((b) => b.store)].map((l) => [l, l.length])], old = lists.map(([l]) => l.map((v) => v && { ...v }));
-  for (let [k, n] of Object.entries(goods)) {
-    for (const [l, limit] of lists) if (n) n = put(l, limit, k, n);
-    if (n) { lists.forEach(([l], i) => l.splice(0, l.length, ...old[i])); return false; }
-  }
-  return true;
-}
+// Does something lie in it? Shelves are only places in the storehouse.
+export const holds = (b) => !!b.store?.some(Boolean);
+// So many things would have no place without this shelf.
+export const over = (s, b) => (isShelf(b) ? Math.max(0, used(s) - (places(s) - cellsOf(b))) : 0);
 // Takes something apart. Returns why not, or nothing.
 export function scrap(world, s, o) {
-  const b = o.built;
+  const b = o.built, much = over(s, b);
   if (holds(b)) return "Сначала заберите вещи";
-  if (!stash(s, refund(b), b)) return "Некуда сложить материалы";
-  s.built.splice(s.built.indexOf(b), 1);
+  if (much) return "На складе слишком много вещей: освободите мест " + much;
+  const i = s.built.indexOf(b);
+  s.built.splice(i, 1);
+  if (!attempt(s, () => Object.entries(refund(b)).every(([k, n]) => !bring(s, k, n)))) { s.built.splice(i, 0, b); return "Некуда сложить материалы"; }
+  arrange(s);
+  note(s, "scrap:" + b.t);
   drop(world, o);
   world.changed();
   return "";
+}
+// Whoever takes a wall down and puts it up again learns nothing new. Asked once for everything that is built.
+export function novel(s, t) {
+  const k = "scrap:" + t;
+  if (!(s.count[k] > 0)) return true;
+  s.count[k]--;
+  return false;
 }
 
 // What is left of a wall that was torn down stays where it fell.

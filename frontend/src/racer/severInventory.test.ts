@@ -5,6 +5,8 @@ import { ROADS } from '../../sever/roads.js'
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import { LEVELS, BUILDS, FIXES, FROM, GRADES, ITEMS, NODES, madeAt, RECIPES, SKILLS, STEPS } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
+import { produce, room } from '../../sever/stock.js'
 
 // Roads nobody waits on any more.
 const freed = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { dead: ROADS[id].groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) }]))
@@ -87,44 +89,21 @@ describe('Sever inventory', () => {
     for (const b of Object.values(BUILDS) as { cost: object }[]) for (const k of Object.keys(b.cost)) expect(have.has(k), k).toBe(true)
   })
 
-  it('works batch by batch and keeps finished things inside', () => {
-    const s = inv.fresh(), b = { t: 'furnace', ...inv.machine() }
-    s.built.push(b)
+  it('cuts the board that belongs to the log, and melts the ore at once', () => {
+    const s = inv.fresh()
+    s.count['open:chest'] = 1
+    s.built.push({ t: 'saw' } as never, { t: 'furnace' } as never)
+    for (const [log, n, board] of [['log', 1, 'plank'], ['birchlog', 1, 'birchplank'], ['oaklog', 2, 'oakplank'], ['maplelog', 2, 'mapleplank']] as const) {
+      expect(RECIPES[board]).toEqual({ cost: { [log]: n }, at: 'saw' })
+      s.bag[0] = { k: log, n: 3 * n } as never
+      expect([produce(s, board, 3), inv.count(s, log), inv.sumOf(s.chest, board)], board).toEqual([{ n: 3, hand: false }, 0, 3])
+    }
+    // Nothing works on its own and nothing has to be waited for: a recipe is only a price and a place.
+    for (const [k, r] of Object.entries(RECIPES)) expect(Object.keys(r as object).filter((v) => !['cost', 'at', 'n', 'lvl'].includes(v)), k).toEqual([])
     inv.give(s, 'iron', 4)
     inv.give(s, 'log', 2)
-    expect(inv.choose(s, b, 'ingot')).toBe(true)
-    expect([inv.fill(s, b), inv.fill(s, b), inv.count(s, 'iron')]).toEqual([2, 0, 0])
-    expect(inv.heat(s, 7.9)).toEqual([])
-    expect(inv.secondsOf(s, b)).toBe(1)
-    expect(inv.heat(s, 0.2)[0]).toMatchObject({ k: 'ingot', n: 1 })
-    // The casting waits in the furnace, the bag does not have it yet.
-    expect([b.out[0], inv.count(s, 'ingot'), inv.loaded(b)]).toEqual([{ k: 'ingot', n: 1 }, 0, 1])
-    // Taking the raw things out stops the work.
-    expect(inv.pour(b.in, 2, s.bag, 10)).toBe(true)
-    expect([inv.running(b), inv.heat(s, 99), inv.count(s, 'iron')]).toEqual([false, [], 2])
-  })
-
-  it('cuts the board that belongs to the log', () => {
-    const s = inv.fresh(), b = { t: 'saw', ...inv.machine() }
-    s.built.push(b)
-    for (const [log, n, board] of [['log', 1, 'plank'], ['birchlog', 1, 'birchplank'], ['oaklog', 2, 'oakplank']] as const) {
-      s.bag[0] = { k: log, n }
-      expect(inv.load(s, b, s.bag, 0)).toBe(true)
-      expect([b.k, s.bag[0]]).toEqual([board, null])
-      inv.heat(s, 99)
-      expect(inv.sumOf(b.out, board)).toBe(1)
-    }
-    // Three kinds of boards fill the table, a fourth thing does not belong here.
-    s.bag[0] = { k: 'stone', n: 1 }
-    expect(inv.load(s, b, s.bag, 0)).toBe(false)
-    // A new kind of log returns the old ones.
-    s.bag = s.bag.map(() => null)
-    s.bag[0] = { k: 'log', n: 20 }
-    inv.load(s, b, s.bag, 0)
-    expect([b.in[0].n, s.bag[0].n]).toEqual([10, 10])
-    s.bag[1] = { k: 'birchlog', n: 2 }
-    expect(inv.load(s, b, s.bag, 1)).toBe(true)
-    expect([inv.sumOf(s.bag, 'log'), b.in[0].k]).toEqual([20, 'birchlog'])
+    expect([produce(s, 'ingot', 5), inv.count(s, 'iron'), inv.count(s, 'log')]).toEqual([{ n: 2, hand: false }, 0, 0])
+    expect(JSON.stringify(s.built)).toBe('[{"t":"saw"},{"t":"furnace"}]')
   })
 
   it('opens station levels with a specialist and then a blueprint', () => {
@@ -161,9 +140,9 @@ describe('Sever inventory', () => {
 
   it('keeps what an older furnace was melting', () => {
     const old = { ...inv.fresh(), built: [{ t: 'furnace', x: 0, z: 0, rot: 0, line: [{ k: 'ingot', n: 1, left: 0 }, { k: 'ingot', n: 1, left: 5 }, { k: 'steel', n: 1, left: 14 }] }] }
-    const s = inv.restore(JSON.stringify(old), null), b = s.built[0]
-    expect([inv.sumOf(b.out, 'ingot'), inv.sumOf(b.out, 'steel'), b.line, s.count['craft:ingot']]).toEqual([2, 1, undefined, 2])
-    expect(inv.restore(JSON.stringify(s), null).built[0].out).toEqual(b.out)
+    const s = inv.restore(JSON.stringify(old), null)
+    expect([inv.sumOf(s.chest, 'ingot'), inv.sumOf(s.chest, 'steel'), s.built[0], s.count['craft:ingot']]).toEqual([2, 1, { t: 'furnace', x: 0, z: 0, rot: 0 }, 2])
+    expect(JSON.stringify(inv.restore(JSON.stringify(s), null))).toBe(JSON.stringify(s))
   })
 
   it('upgrades and repairs walls only for the full price', () => {
@@ -359,16 +338,23 @@ describe('Sever inventory', () => {
     for (const k of Object.keys(BUILDS)) expect(RECIPES[k], k).toBeUndefined()
   })
 
-  it('lets the hero make a small box by hand', () => {
+  it('lets the hero make a small shelf by hand: ten more places in the storehouse', () => {
     const s = inv.fresh(), b = BUILDS.smallbox
-    expect([b.hand, b.at, b.cells]).toEqual([true, undefined, 10])
+    expect([b.hand, b.at, b.cells, b.shelf]).toEqual([true, undefined, 10, true])
     expect(b.cells).toBeLessThan(BUILDS.box.cells)
-    inv.give(s, 'log', 4)
-    expect(inv.canMake(s, 'smallbox')).toBe(true)
-    // Its content counts for crafting at home.
-    s.built.push({ t: 'smallbox', x: 0, z: 0, rot: 0, store: Array(b.cells).fill(null) })
-    inv.put(s.built[0].store, b.cells, 'iron', 3)
-    expect(inv.count(s, 'iron')).toBe(3)
+    // A few logs, and at most what lies on the old shelf from the beginning.
+    inv.give(s, 'log', b.cost.log)
+    expect(inv.missing(s, b.cost)).toEqual([])
+    const before = room(s)
+    s.built.push({ t: 'smallbox', x: 0, z: 0, rot: 0 } as never)
+    expect(room(s)).toBe(before + 10)
+  })
+
+  it('speaks of shelves at home, and nowhere of loading or waiting', () => {
+    const words = [...Object.values(BUILDS).flatMap((b: any) => [b.name, b.note]), ...Object.values(ITEMS).map((i: any) => i.note), ...STEPS.flatMap((v: any) => [v.say || '', ...v.tasks.map((t: any) => t.text)])]
+    for (const t of words) expect(t).not.toMatch(/загруз|положите|подожд|дождит|станки справятся|жарится сам|[–—]/i)
+    // Boxes are what others have left behind. At home there are none.
+    for (const b of Object.values(BUILDS) as any[]) expect(b.name + b.note).not.toMatch(/ящик|шкаф/i)
   })
 
   it('moves loot from a first edition save and survives damaged data', () => {

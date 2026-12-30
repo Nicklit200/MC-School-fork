@@ -1,12 +1,12 @@
 // Games from before the guns without rounds and the six skills: what he had becomes what there is now, wherever it lies.
 // Runs at every start, so that a thing this version does not know never stops the game.
-import { BUFFS, BUILDS, ITEMS, RANKS, RECIPES, SKILLS } from "./data.js";
+import { BUFFS, BUILDS, ITEMS, RANKS, SKILLS } from "./data.js";
 
 // How often a gun could be used before it was worn, and what was in it.
 const ONCE = { __proto__: null, pistol: [220, "ammo"], shotgun: [160, "shell"], rifle: [260, "ammo"], crossbow: [140, "arrow"], smg: [900, "rounds"], minigun: [3000, "rounds"] };
 // Things that are gone: so many of them give one of each of these.
 const GONE = { __proto__: null, ammo: [6, "powder", "lead"], shell: [6, "powder", "lead"], rounds: [6, "powder", "lead"], arrow: [6, "plank", "nails"], casing: [12, "copperbar"] };
-const whole = (v) => Math.max(0, Math.floor(+v) || 0);
+const whole = (v) => Math.min(9999, Math.max(0, Math.floor(+v) || 0));
 
 // A gun keeps its share, and the rounds that were in it are shots as well. Returns those that found no room.
 function gun(o, old) {
@@ -21,7 +21,7 @@ function gun(o, old) {
 export function rearm(s, { put, slotCount, points }) {
   const old = s.arms !== 2, lists = (o) => (o && typeof o === "object" ? Object.values(o) : []);
   let swapped = false;
-  // What finds no room goes into the box at home, which grows if it has to.
+  // What finds no room goes home, where the list of what he has grows if it has to.
   const home = (k, n, w) => { while ((n = put(s.chest, s.chest.length, k, n, w)) > 0) s.chest.push(null, null, null, null, null); };
   const parts = (loose) => Object.entries(loose).flatMap(([k, n]) => GONE[k].slice(1).map((to) => [to, Math.ceil(n / GONE[k][0])])).filter(([, n]) => n > 0);
   // Takes out what is gone and counts it. Things nobody knows disappear.
@@ -29,6 +29,9 @@ export function rearm(s, { put, slotCount, points }) {
     if (!o) return null;
     if (GONE[o.k]) { loose[o.k] = (loose[o.k] || 0) + whole(o.n); swapped = true; return null; }
     if (!Object.hasOwn(ITEMS, o.k)) return null;
+    // A damaged game may say anything about how many there are.
+    o.n = o.n === undefined ? 1 : whole(o.n);
+    if (!o.n) return null;
     if (ITEMS[o.k].slot === "gun") { swapped ||= old; const rest = gun(o, old); if (rest) loose[ONCE[o.k][1]] = (loose[ONCE[o.k][1]] || 0) + rest; }
     return o;
   }
@@ -55,19 +58,11 @@ export function rearm(s, { put, slotCount, points }) {
   turn(s.bag, slotCount(s));
   for (const [k, n] of parts(hand)) { const rest = put(s.bag, slotCount(s), k, n); if (rest) home(k, rest); }
   for (let i = slotCount(s); i < s.bag.length; i++) if (s.bag[i]) { const o = s.bag[i]; s.bag[i] = null; const rest = put(s.bag, slotCount(s), o.k, o.n, o.w); if (rest) home(o.k, rest, o.w); }
-  for (const b of s.built) {
-    if (Array.isArray(b?.store)) turn(b.store);
-    // The oldest furnaces had a line of things to do.
-    for (const o of Array.isArray(b?.line) ? b.line : []) if (o && GONE[o.k]) { o.n = Math.ceil(whole(o.n) / GONE[o.k][0]); o.k = GONE[o.k][1]; }
-    if (Array.isArray(b?.line)) b.line = b.line.filter((o) => ITEMS[o?.k]);
-    if (!Array.isArray(b?.in)) continue;
-    if (!Array.isArray(b.out)) b.out = [null, null, null];
-    // A machine that made something that is gone gives everything back.
-    if (b.k && !Object.hasOwn(RECIPES, b.k)) { b.out.push(...b.in.filter(Boolean)); b.in = []; b.k = null; delete b.left; }
-    turn(b.in);
-    turn(b.out);
-  }
-  for (const b of s.built.filter((b) => !Object.hasOwn(BUILDS, b?.t))) for (const o of [...lists(b?.store), ...lists(b?.out)]) if (o) home(o.k, o.n, o.w);
+  // Boxes, and machines with what lay in them: see gather in stock.js for what becomes of it.
+  for (const b of s.built) for (const part of ["store", "in", "out"]) if (Array.isArray(b?.[part])) turn(b[part]);
+  // The oldest furnaces had a line of things to do.
+  for (const b of s.built) if (Array.isArray(b?.line)) for (const o of b.line) if (o && typeof o === "object") { o.n = whole(o.n); if (GONE[o.k]) { o.n = Math.ceil(o.n / GONE[o.k][0]); o.k = GONE[o.k][1]; } }
+  for (const b of s.built.filter((b) => !Object.hasOwn(BUILDS, b?.t))) for (const o of [...lists(b?.store), ...lists(b?.in), ...lists(b?.out)]) if (o && ITEMS[o.k]) home(o.k, o.n, o.w);
   s.built = s.built.filter((b) => Object.hasOwn(BUILDS, b?.t));
   // Boxes he has looked into, and shelves in the big places: [thing, how many, where it stands, wear, rounds].
   for (const list of lists(s.rests)) if (Array.isArray(list)) turn(list);

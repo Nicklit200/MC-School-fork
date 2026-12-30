@@ -188,6 +188,8 @@ export function createBuilder(g) {
       for (let i = 0; i < p.count; i++) { const a = sum[key(i)], l = Math.hypot(...a) || 1; for (const j of [0, 1, 2]) out[i * 3 + j] = a[j] / l; }
       const geo = new T.BufferGeometry().setAttribute("position", p).setAttribute("normal", new T.BufferAttribute(out, 3)), line = new T.Mesh(geo, rim);
       if (m.geometry.index) geo.setIndex(m.geometry.index);
+      // Around every small thing on a shelf the line would hide what it is: there only the shelf gets one.
+      if (m.geometry.userData.ends) geo.setDrawRange(0, m.geometry.userData.frame);
       line.position.copy(m.position);
       line.quaternion.copy(m.quaternion);
       line.scale.copy(m.scale);
@@ -552,7 +554,7 @@ export function createBuilder(g) {
       (next ? tool("grade", chips(next.cost), "Улучшить", short(next.cost)) : "") + (isFort(b) ? tool("mend", chips(GRADES[b.grade || 0].fix), "Починить", hurt ? short(GRADES[b.grade || 0].fix) : "dim") : "") +
       (yard.movable(o) ? tool("move", glyph("move"), "Переместить") + tool("turn", glyph("turn"), "Повернуть") : "") + "</div>";
   }
-  const picture = (o) => g.art(o.hole || o.ruin ? o.ruin?.t || "wall" : o.t === "chest" ? "box" : o.t);
+  const picture = (o) => g.art(o.hole || o.ruin ? o.ruin?.t || "wall" : o.t);
   // The line on top: why it does not fit, what to do, or what the story asks for.
   function hint() {
     const p = root.querySelector("header p");

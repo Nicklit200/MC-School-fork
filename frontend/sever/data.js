@@ -12,7 +12,7 @@ export const ITEMS = {
   plank: { name: "Сосновая доска", max: 20, keep: true, note: "Обычная доска для стройки и верстаков." },
   birchplank: { name: "Берёзовая доска", max: 20, keep: true, note: "Гладкая и лёгкая. Из неё режут рукояти оружия." },
   oakplank: { name: "Дубовая доска", max: 20, keep: true, note: "Самая прочная доска. Для ворот и приклада винтовки." },
-  mapleplank: { name: "Кленовая доска", max: 20, keep: true, note: "Ровная и твёрдая. Из неё собирают большой шкаф." },
+  mapleplank: { name: "Кленовая доска", max: 20, keep: true, note: "Ровная и твёрдая. Из неё собирают большой стеллаж." },
   stone: { name: "Известняк", max: 20, note: "Мелкие камни собирают руками. Валуны разбивают киркой." },
   iron: { name: "Железная руда", max: 20, note: "Рыжие жилы в карьере. В печи превращается в слитки." },
   copper: { name: "Медная руда", max: 20, note: "Зелёные жилы в карьере. Медь идёт на огнестрел и сирену." },
@@ -63,12 +63,12 @@ export const ITEMS = {
   kevlar: { name: "Кевларовая ткань", max: 10, keep: true, note: "Для брони, которая держит удары горожан." },
   motor: { name: "Электромотор", max: 5, keep: true, note: "Сердце дисковой пилы." },
   battery: { name: "Аккумулятор", max: 5, keep: true, note: "Без него пила не заведётся." },
-  disc: { name: "Отрезной диск", max: 10, keep: true, note: "Одного диска хватает на одну решётку." },
+  disc: { name: "Отрезной диск", max: 10, keep: true, carry: true, note: "Одного диска хватает на одну решётку." },
   wheel: { name: "Колесо", max: 4, keep: true, note: "Два колеса нужны для велосипеда с багажником." },
   crowbar: { name: "Лом", slot: "weapon", dmg: 27, rate: 0.66, reach: 1.75, wear: 60, note: "Отрывает доски с заколоченных дверей. Герой сам берёт его из рюкзака. Годится и для драки." },
-  cutter: { name: "Дисковая пила", keep: true, note: "Режет решётки и засовы. На каждую дверь уходит один отрезной диск. Очень громкая." },
+  cutter: { name: "Дисковая пила", keep: true, carry: true, note: "Режет решётки и засовы. На каждую дверь уходит один отрезной диск. Очень громкая." },
   bat: { name: "Бита", slot: "weapon", dmg: 20, rate: 0.62, reach: 1.75, wear: 60, note: "Надёжная, пока не треснет." },
-  nailbat: { name: "Бита с гвоздями", slot: "weapon", dmg: 31, rate: 0.66, reach: 1.75, wear: 70, note: "Для неё нужна целая бита в рюкзаке. Надетую сначала снимите." },
+  nailbat: { name: "Бита с гвоздями", slot: "weapon", dmg: 31, rate: 0.66, reach: 1.75, wear: 70, note: "Для неё нужна целая бита, в рюкзаке или на складе. Надетую сначала снимите." },
   // Guns need no rounds. wear: how often a new one can fire, then it breaks. aim: how many shots of a hundred hit,
   // fade: how many of those are lost at the far end of its range. she: for the grammar.
   zipgun: { name: "Самопал", slot: "gun", dmg: 36, rate: 1.1, range: 8, aim: 60, wear: 8, sound: "pop", note: "Деревяшка, болт и изолента. Бьёт куда попало и быстро разваливается, зато собирается руками где угодно." },
@@ -169,19 +169,19 @@ export const RECIPES = {
   armor: { cost: { vest: 1, kevlar: 4, steel: 4, tape: 2 }, at: "bench" },
   pads: { cost: { jeans: 1, kevlar: 2, plastic: 2 }, at: "bench" },
   berets: { cost: { boots: 1, kevlar: 1, hide: 2 }, at: "bench" },
-  // Machines work while the hero is busy elsewhere. "sec" is per batch.
-  plank: { cost: { log: 1 }, at: "saw", sec: 5 },
-  birchplank: { cost: { birchlog: 1 }, at: "saw", sec: 7 },
-  oakplank: { cost: { oaklog: 2 }, at: "saw", sec: 12 },
-  mapleplank: { cost: { maplelog: 2 }, at: "saw", sec: 15 },
-  ingot: { cost: { iron: 2, log: 1 }, at: "furnace", sec: 8 },
-  copperbar: { cost: { copper: 2, log: 1 }, at: "furnace", sec: 8 },
-  steel: { cost: { ingot: 2, coal: 2 }, at: "furnace", sec: 14 },
-  spring: { cost: { steel: 1 }, at: "furnace", sec: 8 },
-  tube: { cost: { steel: 2, coal: 1 }, at: "furnace", sec: 16 },
-  receiver: { cost: { steel: 2, ingot: 1, coal: 1 }, at: "furnace", sec: 18 },
-  plate: { cost: { ingot: 2 }, at: "furnace", sec: 8 },
-  disc: { cost: { steel: 1, stone: 2 }, at: "furnace", sec: 12, n: 2 },
+  // The saw and the furnace. Everything is ready at once.
+  plank: { cost: { log: 1 }, at: "saw" },
+  birchplank: { cost: { birchlog: 1 }, at: "saw" },
+  oakplank: { cost: { oaklog: 2 }, at: "saw" },
+  mapleplank: { cost: { maplelog: 2 }, at: "saw" },
+  ingot: { cost: { iron: 2, log: 1 }, at: "furnace" },
+  copperbar: { cost: { copper: 2, log: 1 }, at: "furnace" },
+  steel: { cost: { ingot: 2, coal: 2 }, at: "furnace" },
+  spring: { cost: { steel: 1 }, at: "furnace" },
+  tube: { cost: { steel: 2, coal: 1 }, at: "furnace" },
+  receiver: { cost: { steel: 2, ingot: 1, coal: 1 }, at: "furnace" },
+  plate: { cost: { ingot: 2 }, at: "furnace" },
+  disc: { cost: { steel: 1, stone: 2 }, at: "furnace", n: 2 },
   powder: { cost: { sulfur: 1, coal: 1 }, at: "gunbench", n: 3 },
   // What the rounds used to cost is in the gun itself.
   pistol: { cost: { tube: 1, receiver: 1, spring: 1, birchplank: 1, copperbar: 3, powder: 6 }, at: "gunbench" },
@@ -198,21 +198,22 @@ export const BUILDS = {
   loop: { name: "Стена с бойницей", cost: { log: 2, plank: 2, nails: 2 }, note: "Через щель можно стрелять и бить копьём, а враг вас не достанет." },
   gate: { name: "Ворота", cost: { oakplank: 2, log: 2, nails: 2, bolts: 1 }, note: "Пропускают только вас. Через щель в створке тоже можно стрелять." },
   bench: { name: "Верстак", cost: { log: 6, stone: 4, nails: 4 }, hand: true, note: "Делается руками и ставится на базе. На нём создают печь, оружейный верстак, мачете и бронежилет.", once: true },
-  // Knocked together by hand: listed with the things the hero makes alone.
-  smallbox: { name: "Маленький ящик", cost: { log: 4 }, cells: 10, hand: true, note: "10 ячеек для хранения. Делается руками и ставится на базе.", once: false },
-  box: { name: "Ящик", cost: { plank: 5, nails: 2 }, note: "Ещё 15 ячеек для хранения.", cells: 15, once: false },
-  wardrobe: { name: "Большой шкаф", cost: { mapleplank: 6, bolts: 4, nails: 4 }, note: "30 ячеек. Сюда поместится всё, что вы унесли из городка.", cells: 30, once: false },
-  saw: { name: "Столярный стол", cost: { log: 8, iron: 2, nails: 4 }, note: "Распиливает брёвна на доски. Какое дерево положите, такая доска и выйдет.", once: true, at: "bench" },
+  // Shelves: places in the one storehouse. The small one is knocked together by hand and listed with the things the hero
+  // makes alone.
+  smallbox: { name: "Малая полка", cost: { log: 4, nails: 2 }, cells: 10, shelf: true, hand: true, note: "Ещё 10 мест на складе. Делается руками и ставится на базе." },
+  box: { name: "Полка", cost: { plank: 4, ingot: 2 }, cells: 15, shelf: true, note: "Ещё 15 мест на складе. По вещам на полке видно, сколько занято." },
+  wardrobe: { name: "Большой стеллаж", cost: { ingot: 6, mapleplank: 4, bolts: 4 }, cells: 30, shelf: true, note: "Ещё 30 мест на складе. Сюда поместится всё, что вы унесли из городка." },
+  saw: { name: "Столярный стол", cost: { log: 8, iron: 2, nails: 4 }, note: "Распиливает брёвна на доски. Из какого дерева бревно, из такого и доска.", once: true, at: "bench" },
   furnace: { name: "Плавильная печь", cost: { stone: 12, iron: 3 }, note: "Плавит руду в слитки, варит сталь и отливает части оружия.", once: true, at: "bench" },
   gunbench: { name: "Оружейный верстак", cost: { ingot: 4, plank: 6, bolts: 4 }, note: "Здесь смешивают порох и собирают огнестрел из частей.", once: true, at: "bench" },
   siren: { name: "Сирена", cost: { ingot: 2, copperbar: 1, tape: 1 }, note: "Созывает Орду, когда вы готовы. За победу есть награда.", once: true, at: "bench" },
-  bike: { name: "Велосипед с багажником", cost: { wheel: 2, ingot: 4, bolts: 4, tape: 1 }, note: "Едет с вами на вылазку и ждёт у границы. 15 ячеек багажника возвращаются домой вместе с вами.", cells: 15, once: true, at: "bench" },
+  bike: { name: "Велосипед с багажником", cost: { wheel: 2, ingot: 4, bolts: 4, tape: 1 }, note: "Едет с вами на вылазку и ждёт у границы. В багажнике 15 ячеек, дома всё из него само ложится на склад.", cells: 15, once: true, at: "bench" },
   radio: { name: "Радиостанция", cost: { chip: 3, ingot: 4, bolts: 4, tape: 2 }, note: "Передайте координаты спасателям.", once: true, at: "bench" },
 };
 // What it takes to put a broken wall of the old house together again.
 export const MEND = { log: 4, nails: 2 };
 // What came with the house. He may put it elsewhere and turn it, but it cannot be taken apart.
-export const LOOSE = { chest: "Маленький ящик", fire: "Костёр", sofa: "Диван", stove: "Кухонная плита", cabinet: "Шкаф для одежды", table: "Стол", chair: "Стул", rug: "Ковёр", board: "Доска с планами", junk: "Куча хлама", tire: "Старые шины", barrel: "Бочка", stump: "Пенёк" };
+export const LOOSE = { chest: "Старая полка", fire: "Костёр", sofa: "Диван", stove: "Кухонная плита", cabinet: "Шкаф для одежды", table: "Стол", chair: "Стул", rug: "Ковёр", board: "Доска с планами", junk: "Куча хлама", tire: "Старые шины", barrel: "Бочка", stump: "Пенёк" };
 // Level two takes a rescued specialist, level three also a full blueprint.
 export const PRINTS = 3;
 export const LEVELS = {
@@ -222,8 +223,6 @@ export const LEVELS = {
   ],
 };
 export const FOLK = { gunsmith: { name: "Семён", job: "оружейник", place: "депо", home: ["Палатка Семёна", "Дом Семёна"] } };
-// Stations that turn what lies inside into something else, one batch at a time.
-export const MACHINES = ["saw", "furnace"];
 export const isTree = (t) => t === "tree" || t === "birch" || t === "oak" || t === "maple";
 // Where a thing is made: by hand, at a station, or with the wall button.
 export const madeAt = (k) => (RECIPES[k] ? RECIPES[k].at || "items" : BUILDS[k].hand ? "items" : BUILDS[k].at || "build");
@@ -315,7 +314,7 @@ export const CHAPTERS = [
   ] },
   { title: "Порядок дома", story: "За деревьями стоит брошенный дом. Стены ещё держатся, но две из них сломаны.", steps: [
     { tasks: [t("house", 1, "Осмотреть дом", "house"), t("kill:home", 1, "Зачистить дом", "foe")] },
-    { say: "Тут можно жить. Но сперва порядок.", tasks: [t("open:chest", 1, "Осмотреть ящик", "chest")] },
+    { say: "Тут можно жить. Но сперва порядок.", tasks: [t("open:chest", 1, "Осмотреть полку", "chest")] },
     { tasks: [t("get:stone", 3, "Собрать известняк", "pebble"), t("get:log", 3, "Собрать брёвна", "stick"), t("get:fiber", 4, "Собрать волокно", "grass")] },
   ] },
   { title: "Свои руки", story: "Голыми руками сосну не свалить. Нужны инструменты.", steps: [
@@ -331,7 +330,7 @@ export const CHAPTERS = [
   ] },
   { title: "Тихая охота", story: "Олени пугливы. Подкрадывайтесь пригнувшись. Мясо потом жарят на костре у дома.", steps: [
     { say: "Пригнусь, чтобы не спугнуть.", tasks: [t("kill:deer", 2, "Добыть оленей", "deer")] },
-    { say: "Сырым есть нельзя, скрутит. Дома брошу мясо и бревно в костёр.", tasks: [t("roast", 2, "Пожарить мясо на костре", "fire"), t("craft:pack", 1, "Сшить рюкзак", "craft:pack")] },
+    { say: "Сырым есть нельзя, скрутит. Дома пожарю мясо на костре, дров хватит любых.", tasks: [t("roast", 2, "Пожарить мясо на костре", "fire"), t("craft:pack", 1, "Сшить рюкзак", "craft:pack")] },
   ] },
   { title: "Шорох в бору", story: "Ночью из бора доносились шаги. Много шагов.", steps: [
     { tasks: [t("craft:spear", 1, "Сделать копьё", "craft:spear")] },
@@ -345,7 +344,7 @@ export const CHAPTERS = [
   ] },
   { title: "Огонь и металл", story: "Руда сама по себе бесполезна. Её нужно расплавить.", steps: [
     { tasks: [t("build:furnace", 1, "Построить плавильную печь", "build:furnace"), t("build:saw", 1, "Построить столярный стол", "build:saw")] },
-    { say: "Загружу руду и брёвна, станки справятся сами.", tasks: [t("craft:ingot", 3, "Выплавить слитки железа", "craft:ingot"), t("craft:plank", 6, "Распилить сосну на доски", "craft:plank")] },
+    { say: "Руда уже на складе. Осталось подойти к печи и к столярному столу.", tasks: [t("craft:ingot", 3, "Выплавить слитки железа", "craft:ingot"), t("craft:plank", 6, "Распилить сосну на доски", "craft:plank")] },
     { tasks: [t("craft:machete", 1, "Выковать мачете", "craft:machete")] },
   ] },
   { title: "Хозяин депо", story: "Смотритель до сих пор охраняет склад. В красных ящиках лежат платы.", steps: [
