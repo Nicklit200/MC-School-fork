@@ -11,14 +11,16 @@ import { WARES, CHROME, GOLD, dull, trolley } from "./wares.js";
 import { PLAZA } from "./plaza.js";
 import { roofplan, rooftop } from "./rooftop.js";
 import { write, span } from "./letters.js";
+import { Batch } from "./batch.js";
+import { X8, Z8, did } from "./mall.js";
 import { town } from "./town.js";
 
 const P = Math.PI, E = P / 2, { sin, cos, round, min, max } = Math, { pick, wob } = kit;
-// Where the house begins, how high its first floor is, and where everything is that somebody has to find. l: the storey.
-export const X8 = -22, Z8 = -20, HALL = 3.2;
+// How high its first floor is, and where everything is that somebody has to find. l: the storey.
+export const HALL = 3.2;
 const here = (x, z, l = 0) => ({ x: X8 + x, z: Z8 + z, l });
 export const SPOTS8 = {
-  door: here(22, 31.4), lever: here(12.72, 4.0), fuel: here(7.7, 7.9), hall: here(22, 19.4), boss: here(15.6, 8.2), safe: here(42.4, 8.3), show: here(31.2, 22), book: here(20.6, 2.2, 1), knock: here(23.7, 7.9, 1), guard: here(22.9, 4.9, 1),
+  door: here(22, 31.4), lever: here(12.72, 4.0), fuel: here(7.7, 7.9), hall: here(22, 19.4), boss: here(24.8, 10.2), safe: here(42.4, 8.3), show: here(31.2, 22), book: here(20.6, 2.2, 1), knock: here(23.7, 7.9, 1), guard: here(22.9, 4.9, 1),
   hoist: here(9, 33.3), top: here(9, 28.5, 2), roof: here(24.7, 6.6, 2), market: here(22, 22, 2),
 };
 // The two holes in the floor of the gallery, and in the roof above the first of them the dome.
@@ -67,7 +69,7 @@ const GROUND = {
     30: [shop(8.2, 1.3), shutter(10.5, 2.6), shop(12.8, 1.3), shop(17.4, 4.4), shutter(22, 3.6), shop(26.6, 4.4)], 36: [door(3.5, 1.4, { lock: "bar" })], 44: [high(3.4), high(10.4), shop(18.4, 5.4), shop(25.6, 5.4)],
   },
 };
-function ground(W, p, f) {
+function ground(W, p) {
   const b = W.batch, live = { live: true }, tube = (x, z, t, o) => p("tube", x, z, t, { y: 2.7, hex: 0xfff2dc, ...o });
   b.on({ name: "lvl:well" }, () => {
     // The hall. What can be seen from the gallery belongs to a drawing of its own.
@@ -109,6 +111,25 @@ function ground(W, p, f) {
   p("desk", 39.4, 9.6, 0, { lamp: true, on: true, hex: 0x4a2f22 }); p("office", 39.4, 10.6, P, { hex: 0x2a2224 }); p("safebox8", 42.4, 7.46, 0, {}); p("scheme8", 39.6, 7, 0); p("files", 37.4, 8, E, { n: 1 }); p("sofa", 43.4, 11.6, -E, { hex: 0x5a3428 }); p("rug", 40.4, 11.6, 0, { w: 3.6, d: 2.2, hex: 0x3a4a5a }); p("coffee", 41.6, 12, E); p("ficus", 37.6, 13.4, 0); p("trophy", 37, 11.4, E, { boar: true }); p("bulb", 41, 7, 0, { hex: 0xffd8a0, y: 2.3 }); p("floorlamp", 43.4, 13.4, 0);
 }
 
+// Those who came for the screens have never gone home. As long as nobody disturbs them they see nothing else.
+const TVS = [X8 + 18.4, Z8 + 7], FILM = [X8 + 37.2, Z8 + 22], crowd = (f, kind, at, list) => list.forEach(([x, z, k]) => f(k || kind, x, z, { gaze: [at[0] + (X8 + x - at[0]) * 0.6, at[1]] }));
+function groundfolk(f) {
+  crowd(f, "citizen", TVS, [[15.2, 9.6], [16.1, 8.8], [17.3, 9.3], [18.1, 8.5], [19, 9.2], [19.9, 8.7], [20.8, 9.4], [21.6, 8.6], [15.9, 10.6, "walker"], [18.6, 10.3], [19.9, 10.5, "walker"], [21.4, 10.6], [23.6, 9.6], [16.9, 10.4]]);
+  for (const [k, x, z] of [["citizen", 25.4, 17.6], ["citizen", 19.4, 17.4], ["citizen", 28.6, 12.6], ["citizen", 15.4, 19.4], ["sprinter", 22, 19.8], ["citizen", 21.8, 23.6], ["citizen", 28.6, 21.8], ["walker", 16.4, 23.4], ["citizen", 15.4, 27.6], ["screamer", 24.4, 26.6], ["citizen", 19.6, 28.6]]) f(k, x, z);
+  // Shop by shop. The butcher of the supermarket is still at work.
+  for (const [k, x, z] of [["bloater", 4.4, 27.1], ["citizen", 2.4, 21.6], ["citizen", 9.4, 21.5], ["citizen", 5.6, 24.2], ["brute", 9.2, 26.6], ["citizen", 12.6, 22], ["citizen", 2, 24.2], ["spitter", 10.4, 10.7], ["patient", 9.4, 14.6], ["patient", 12.8, 12.6], ["citizen", 11.2, 15.4], ["heavy", 3.4, 13.8], ["walker", 5.2, 11.6], ["walker", 3.2, 4.4], ["heavy", 5.4, 6.4], ["walker", 7.8, 5.6], ["walker", 11.4, 5.4],
+    ["citizen", 17.8, 4.6], ["citizen", 21.6, 1.8], ["leaper", 22.4, 5.4], ["citizen", 27, 4.4], ["heavy", 31.4, 5], ["citizen", 34.2, 1.8], ["walker", 28.4, 2], ["brute", 38.6, 3.6], ["heavy", 42, 5.2], ["cop", 34, 11], ["cop", 32, 8.6], ["riot", 31.6, 10.4], ["brute", 40.6, 12.4], ["citizen", 32.4, 18], ["citizen", 34.4, 24.4], ["citizen", 42, 22], ["heavy", 39.4, 17.2], ["citizen", 36, 27.6], ["sprinter", 41.4, 16.6]]) f(k, x, z);
+}
+function upperfolk(f) {
+  for (const [k, x, z] of [["citizen", 15.8, 10.6], ["citizen", 20.4, 19.2], ["sprinter", 24.6, 19.4], ["citizen", 28.6, 10.2], ["cop", 28.4, 17.8], ["citizen", 15.6, 27.2], ["citizen", 20.2, 27.6], ["sprinter", 28.2, 28.4], ["citizen", 21.6, 9.6],
+    ["leaper", 4.6, 3.6], ["leaper", 9.6, 4], ["leaper", 6, 8.6], ["leaper", 12.4, 5.4], ["citizen", 9.4, 24.4], ["citizen", 4.8, 22.8], ["bloater", 6.6, 25.8], ["citizen", 11.8, 26], ["citizen", 3.2, 26], ["citizen", 8.4, 28.8], ["citizen", 12.4, 23], ["patient", 1.8, 24.2],
+    ["citizen", 17.6, 5], ["medic", 19, 2.4], ["soldier", 29, 3.8], ["soldier", 32.4, 5.4], ["cop", 33.8, 3.4], ["soldier", 39.6, 4], ["sprinter", 34, 11.8], ["sprinter", 38, 10], ["sprinter", 41.6, 12], ["citizen", 32.4, 9.2], ["citizen", 36, 18.8], ["citizen", 39.4, 17.6], ["heavy", 42.2, 19.4], ["citizen", 33.2, 18]]) f(k, x, z);
+  // Among the dummies stand three who are none.
+  for (const [k, x, z, at] of [["citizen", 12.2, 17, [14, 17]], ["citizen", 10.8, 13.2, [12, 20]], ["citizen", 7.4, 17.6, [7.4, 12]], ["citizen", 2.4, 16, [2.4, 19]]]) f(k, x, z, { gaze: [X8 + at[0], Z8 + at[1]] });
+  // Whoever came to see the film has never left. Those who hear sit among them.
+  crowd(f, "citizen", FILM, [[33.4, 26.2], [35.2, 26.2], [38, 26.2], [41, 26.2], [34.4, 27.6], [39.2, 27.6], [32.8, 24.6, "walker"], [36.4, 29, "walker"]]); for (const [x, z] of [[36.4, 26.2], [40.4, 27.6], [33.8, 29]]) f("listener", x, z);
+}
+
 // ---------- the upper floor ----------
 const UPPER = {
   high: 2.7, plinth: 0, wells: WELLS,
@@ -126,7 +147,7 @@ const UPPER = {
     30: [arch(9.8, 3.4, { top: 2.2 }), shop(13.2, 2.4, { top: 2.2 }), arch(18.5, 3.6, { top: 2.2 }), ["door", 26.4, 2, { leaf: "wood", hex: 0x7a2028, metal: true, mat: 0 }]], 44: [high(3.4), high(11, 3), shop(18.4, 4, { top: 2.2 })],
   },
 };
-function upper(W, p, f) {
+function upper(W, p) {
   const tube = (x, z, t, o) => p("tube", x, z, t, { y: 2.35, hex: 0xfff2dc, ...o });
   // Glass along both holes, open where the escalators arrive.
   for (const [x, z, l, t] of [[22, 11, 10, 0], [22, 18, 10, 0], [17, 14.5, 7, E], [27, 14.5, 7, E], [17, 23.4, 5.6, E], [27, 23.4, 5.6, E], [22, 26.2, 10, 0], [18.22, 20.6, 2.4, 0], [22, 20.6, 2.46, 0], [25.78, 20.6, 2.4, 0]]) p("parapet", x, z, t, { l });
@@ -204,7 +225,12 @@ function ceiling(W, y, holes, bars = [], sides = []) {
 // ---------- the place ----------
 const OWN = {
   // The safe in the room behind the cars: the drawing lies in it, see works8.js.
-  safebox8: [0.95, 0.7, 1.3, (b) => b.soft("*metal", 0x2f3a40, 0, 0, 0, 0.94, 1.26, 0.66, 0.04).box("*metal", 0x46545c, 0, 0.1, 0.335, 0.78, 1.06, 0.05).cyl("*metal", GOLD, -0.1, 0.56, 0.37, 0.1, 0.05, 16, 0.08, E).rod("*metal", CHROME, 0.2, 0.52, 0.4, 0.2, 0.82, 0.4, 0.02, 6).box("*plain", 0xc8281c, 0, 1.02, 0.362, 0.5, 0.05, 0.004)],
+  safebox8: [0.95, 0.7, 1.3, (b, o, W) => {
+    // What it looks like once it is open: a hollow, and the door beside it.
+    const [X, Z] = W.world(0, 0), g = W.own(new T.Group(), X, b.Y, Z, o.turn || 0), q = new Batch(); q.at(0, 0); q.box("plain", 0x0c0e10, 0, 0.12, 0.36, 0.76, 1.02, 0.012).box("*metal", 0x6a767c, 0, 0.6, 0.37, 0.74, 0.02, 0.03).box("*metal", GOLD, 0.2, 0.62, 0.37, 0.16, 0.06, 0.03).box("*metal", GOLD, 0.16, 0.68, 0.37, 0.16, 0.06, 0.03).box("*plain", 0xe8e0c8, -0.2, 0.14, 0.37, 0.2, 0.12, 0.03).frame(-0.4, 0.1, 0.36, 0, -1.9, 0, () => q.box("*metal", 0x46545c, 0.39, 0, 0, 0.78, 1.06, 0.06).cyl("*metal", GOLD, 0.3, 0.46, 0.03, 0.1, 0.05, 16, 0.08, E));
+    W.safe8 = q.mesh(); W.safe8.visible = did(W.state, "plan"); g.add(W.safe8);
+    b.soft("*metal", 0x2f3a40, 0, 0, 0, 0.94, 1.26, 0.66, 0.04).box("*metal", 0x46545c, 0, 0.1, 0.335, 0.78, 1.06, 0.05).cyl("*metal", GOLD, -0.1, 0.56, 0.37, 0.1, 0.05, 16, 0.08, E).rod("*metal", CHROME, 0.2, 0.52, 0.4, 0.2, 0.82, 0.4, 0.02, 6).box("*plain", 0xc8281c, 0, 1.02, 0.362, 0.5, 0.05, 0.004);
+  }],
   sandbags8: [1, 0.6, 0.7, (b) => { for (let y = 0; y < 3; y++) for (let k = 0; k < 2; k++) b.soft("canvas", pick([0xcdb88c, 0xb8a47c]), -0.25 + k * 0.5 + (y % 2) * 0.08, y * 0.2, wob(0.05), 0.52, 0.22, 0.34, 0.08, 0, wob(0.2)); }],
   // A screen of cloth, and two that walk over it for ever.
   silver8: [0, 0, 0, (b, o, W) => {
@@ -254,8 +280,8 @@ export const city = {
       id: "mall", at: [X8, Z8], high: HALL, apart: true, skin: ["plaster", 0xe4ded0], trim: 0x3a464c, base: ["terrazzo", 0x8a9294], map: "#8a94a8", metal: true, plinth: 0.4, post: ["plaster", 0xd8d2c4],
       roof: { draw: (q, w, d) => front(W, q, w, d) }, ...GROUND,
       stairs: [{ from: 0, at: [20.1, 26], go: "n", run: 5.4, w: 1.3, draw: escalator }, { from: 0, at: [23.9, 26], go: "n", run: 5.4, w: 1.3, draw: escalator }, { from: 1, at: [24.76, 1.3], go: "s", run: 4.3, w: 1.2, look: "metal", hex: 0x8a9294 }],
-      inside: (p, f) => { ground(W, p, f); },
-      above: [{ ...UPPER, inside: (p, f) => upper(W, p, f) }, { ...roofplan(DOME), inside: (p) => rooftop(W, p) }],
+      inside: (p, f) => { ground(W, p); groundfolk(f); },
+      above: [{ ...UPPER, inside: (p, f) => { upper(W, p); upperfolk(f); } }, { ...roofplan(DOME), inside: (p) => rooftop(W, p) }],
     });
     skirt(W);
     // The way in: a roof of glass on white bows.
@@ -273,6 +299,12 @@ export const city = {
     for (const [x, z, t] of [[-25.4, -2, 0.2], [25.6, 2, 0.4]]) put("dumpster", x, z, E + t, { hex: 0x4a7a76 }); put("trash", -24.4, 1.4); put("pole", -28, -12, 0); put("pole", 28, -14, 0);
     for (const [t, x, z] of [["maple", -28, 10.4], ["maple", -27.4, -18.4], ["maple", 28, 6.4], ["maple", 27.8, -20.6], ["maple", -28.2, 20.6], ["stick", -26, -7.4], ["stick", 26.2, -10.6], ["pebble", -24.2, -24], ["pebble", 25.4, -26], ["bush", -28.4, 2.6], ["bush", 28.6, 16.4], ["rock", -26.6, -25.6], ["rock", 27.4, -3.6]]) W.node(t, x, z);
     for (const [x, z] of [[-28.6, 14], [-23.4, -14], [28.4, -9], [23.6, -17.6], [-28.8, 25.4]]) W.bush(x, z, { tone: pick(["gold", "olive"]) });
+
+    // ---------- who is out here ----------
+    for (const [k, x, z] of [["riot", -1.6, 11.8], ["riot", 1.9, 12.1], ["cop", 0.2, 14.4], ["citizen", -12, 20.4], ["citizen", 9.6, 20.6], ["sprinter", 17.6, 20.4], ["citizen", -19.6, 26], ["walker", 14.4, 26.2], ["citizen", 21.4, 14.6], ["walker", -7.4, 12.2], ["heavy", -23.4, 12.4], ["walker", -26.8, -8], ["walker", 26.4, -2], ["heavy", -12, -25.4], ["walker", -4.4, -26.8], ["citizen", 10.6, -24.4], ["walker", 20.4, -22.4], ["wolf", 26, -24.6]]) W.foe(k, x, z);
+
+    // Through the door to the roof he goes, and nobody else does.
+    W.solids.push({ x: SPOTS8.knock.x, z: Z8 + 7, hw: 0.66, hd: 0.14, turn: 0, l: 1, pass: true });
 
     // ---------- light and shadow under the roof ----------
     const low = ceiling(W, HALL + 0.05, WELLS), up = ceiling(W, HALL + 2.75, [DOME], [18.6, 20.3, 22, 23.7, 25.4].map((x) => [x - 0.07, DOME[1], x + 0.07, DOME[3]]).concat([12.75, 14.5, 16.25].map((z) => [DOME[0], z - 0.07, DOME[2], z + 0.07])), [[30, 29.9, 44, 29.9, HALL]]), house = W.houses.find((h) => h.id === "mall"), deck = W.houses.find((h) => h.id === "mall:2");

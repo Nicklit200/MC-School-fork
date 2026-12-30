@@ -6,6 +6,7 @@ import { rand } from "./dice.js";
 import { FLOOR } from "./houses.js";
 import { kit } from "./props.js";
 import { write, span } from "./letters.js";
+import { trolley } from "./trolley.js";
 
 const P = Math.PI, E = P / 2, { sin, cos, round } = Math, { pick, wob, legs, goods, wheel, book } = kit, both = (fn) => { fn(-1); fn(1); }, times = (n, fn) => { for (let i = 0; i < n; i++) fn(i); };
 export const CHROME = 0xb8c2c6, STEEL = 0x6a767c, DARK = 0x22282c, WHITE = 0xf0f0ea, GOLD = 0xe8b43c;
@@ -14,14 +15,6 @@ const tint = new T.Color();
 export const dull = (hex, k = 0.34) => [].concat(hex).map((h) => tint.setHex(h).multiplyScalar(k).getHex());
 // Glows only with current: grey letters, and the same ones a little before them.
 const neon = (b, W, text, o, x = 0, z = 0.5) => { write(b, text, { ...o, m: "*plain", hex: dull(o.hex) }); W.lit(...W.world(x, z), () => write(b, text, { ...o, z: (o.z || 0) + 0.02 })); };
-// A trolley: what he pushes who works here, and what flies at the hero. A few sheets of wire do for the basket.
-export function trolley(b, o = {}) {
-  const c = o.hex ?? 0xc2cace, red = o.grip ?? 0xc83a2c;
-  for (const s of [-1, 1]) b.card("mesh", c, s * 0.24, 0.44, 0.02, 0.8, 0.46, E).rod("*metal", c, s * 0.24, 0.9, -0.42, s * 0.22, 0.94, 0.4, 0.013, 4).rod("*metal", c, s * 0.24, 0.16, -0.4, s * 0.24, 1, -0.5, 0.015, 4).rod("*metal", c, s * 0.24, 0.18, -0.38, s * 0.2, 0.2, 0.42, 0.014, 4);
-  b.card("mesh", c, 0, 0.44, 0.42, 0.46, 0.46).card("mesh", c, 0, 0.44, 0, 0.48, 0.82, 0, { lean: -E }).box("*plain", red, 0, 0.985, -0.5, 0.56, 0.045, 0.045);
-  for (const s of [-1, 1]) for (const z of [-0.36, 0.38]) b.cyl("plain", 0x1c1e20, s * 0.22, 0.02, z, 0.07, 0.04, 7, 0.07, 0, 0, E);
-  if (o.full) b.box("plain", 0xc49a6a, -0.03, 0.47, 0.12, 0.32, 0.26, 0.26, 0, 0.2).box("*plain", pick([0xd86a4a, 0x4a8ab0, 0x6aa04a]), 0.06, 0.47, -0.18, 0.24, 0.2, 0.2, 0, -0.3);
-}
 // A word that lies on the floor.
 const floorword = (b, text, hex, h, z = 0, y = 0.014) => b.frame(0, y, z + h / 2, -E, 0, 0, () => write(b, text, { h, d: 0.012, t: h * 0.16, m: "plain", hex }));
 // The snow on the screens: one small picture for all of them, put somewhere else at every turn.
@@ -156,7 +149,7 @@ export const WARES = {
     const [X, Z] = W.world(0, 0), g = W.own(new T.Group(), X, W.batch.base + FLOOR + y + 0.03, Z, o.turn || 0), cars = [0xd83a2c, 0x3a7ac8, 0xf0c030, 0x3aa85a].map((c, i) => { const m = W.own((q) => { q.box("*plain", c, 0, 0.02, 0, 0.17, i ? 0.075 : 0.06, 0.09); if (!i) q.cyl("*plain", 0x26282c, 0.03, 0.055, 0, 0.032, 0.13, 8, 0.032, 0, 0, E).box("*plain", c, -0.055, 0.06, 0, 0.06, 0.08, 0.09).cyl("*metal", GOLD, 0.07, 0.09, 0, 0.012, 0.06, 6, 0.018).ball("!plain", 0xfff0b0, 0.1, 0.06, 0, 0.018, 0.018, 0.018, 5, 4); both((s) => q.cyl("plain", 0x1c1e20, s * 0.05, 0.005, 0, 0.024, 0.1, 6, 0.024, E)); }, 0, 0, 0); g.add(m); return m; });
     let run = 0; W.movers.push((t, dt) => { if (!g.visible) return; run += dt * 0.085; cars.forEach((m, i) => { const [x, z, a] = at(run - i * 0.0275); m.visible = true; m.position.set(x, 0, z); m.rotation.y = a; }); });
   }],
-  toys8: [1.9, 0.44, 1.7, (b, o) => { const w = o.w || 1.9, c = o.hex ?? 0xf0c030; b.box("*plain", c, 0, 0, -0.2, w, 1.7, 0.04); both((s) => b.box("*plain", c, s * (w / 2), 0, 0, 0.05, 1.7, 0.44)); times(4, (i) => { const y = 0.06 + i * 0.42; b.box("*plain", [0x3a8ad8, 0xe84a3a, 0x3ab05a, 0xf08a2a][i], 0, y, 0, w - 0.04, 0.04, 0.42); if (b.bare) return; for (let x = -w / 2 + 0.2; x < w / 2 - 0.1; x += 0.3) if (rand() < 0.75) { const s = 0.16 + rand() * 0.12; if (rand() < 0.5) b.box("*plain", pick([0xe84a3a, 0x3a8ad8, 0xf0c030, 0x3ab05a, 0xb05ad0, 0xf0f0ea]), x, y + 0.04, 0.02, s, s, s, 0, wob(0.6)); else b.ball("*plain", pick([0xe84a3a, 0x3a8ad8, 0xf0c030, 0xf07ab0]), x, y + 0.04 + s / 2, 0.02, s / 2, s / 2, s / 2, 7, 5); } }); }],
+  toys8: [1.9, 0.44, 1.7, (b, o) => { const w = o.w || 1.9, c = o.hex ?? 0xf0c030; b.box("*plain", c, 0, 0, -0.2, w, 1.7, 0.04); both((s) => b.box("*plain", c, s * (w / 2), 0, 0, 0.05, 1.7, 0.44)); times(4, (i) => { const y = 0.06 + i * 0.42; b.box("*plain", [0x3a8ad8, 0xe84a3a, 0x3ab05a, 0xf08a2a][i], 0, y, 0, w - 0.04, 0.04, 0.42); for (let x = -w / 2 + 0.2; x < w / 2 - 0.1; x += 0.3) if (rand() < 0.75) { const s = 0.16 + rand() * 0.12; if (rand() < 0.5) b.box("*plain", pick([0xe84a3a, 0x3a8ad8, 0xf0c030, 0x3ab05a, 0xb05ad0, 0xf0f0ea]), x, y + 0.04, 0.02, s, s, s, 0, wob(0.6)); else b.ball("*plain", pick([0xe84a3a, 0x3a8ad8, 0xf0c030, 0xf07ab0]), x, y + 0.04 + s / 2, 0.02, s / 2, s / 2, s / 2, 7, 5); } }); }],
   // A pool full of balls.
   ballpool: [2.6, 2.6, 0.55, (b) => { times(8, (i) => { const a = i * 0.785 + 0.39; b.soft("plain", [0xe84a3a, 0xf0c030, 0x3a8ad8, 0x3ab05a][i % 4], sin(a) * 1.18, 0, cos(a) * 1.18, 1.02, 0.5, 0.24, 0.08, 0, a); }); b.cyl("plain", 0x2a5a9a, 0, 0, 0, 1.1, 0.3, 16); times(58, (i) => { const a = i * 2.4, r = 1.02 * Math.sqrt((i + 0.5) / 58); b.ball("*plain", [0xe84a3a, 0x3a8ad8, 0xf0c030, 0x3ab05a, 0xf0f0ea][i % 5], sin(a) * r, 0.31 + wob(0.05), cos(a) * r, 0.11, 0.11, 0.11, 6, 4); }); }],
   // Big blocks with letters nobody has put in order.
@@ -196,4 +189,4 @@ export const WARES = {
     b.bar("*metal", DARK, 0, 0.9, 0.12, 0, 1.2, -0.12, 0.05).ring("plain", 0x15181a, 0, 1.22, -0.12, 0.15, 0.018, 0.7, 0, 0, 14, 5); both((s) => { wheel(b, s * 0.5, 0.26, 0.1, 0.26, 0.2, CHROME); wheel(b, s * 0.5, 0.22, -1.1, 0.22, 0.18, CHROME); }); if (o.load !== 0) b.box("wood", 0xc8a478, 0, 0.18, 1.02, 1.1, 0.1, 1).box("plain", 0xb58a5c, 0, 0.28, 1.02, 1, 0.62, 0.9).box("plain", 0xd8c090, 0, 0.9, 1.02, 0.1, 0.004, 0.9);
   }],
 };
-export { neon, floorword, both, times, noise };
+export { neon, floorword, both, times, noise, trolley };

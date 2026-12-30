@@ -2,6 +2,8 @@
 // tests can cover them. What moves and shines is in works8.js, the plan of the place in city.js, the trade in market.js.
 // Everything that is done once stays done: the current, the one with the trolleys, the open safe, the door of the roof.
 export const MALL = 8;
+// Where the house begins, seen from the middle of the place.
+export const X8 = -22, Z8 = -20;
 // The names under which it is written down in the counts of the game.
 export const DID8 = { call: "call:city", power: "once:power8", boss: "kill:storekeeper", plan: "once:plan8", roof: "once:roof8" };
 export const did = (s, k) => (s.count?.[DID8[k]] || 0) > 0;

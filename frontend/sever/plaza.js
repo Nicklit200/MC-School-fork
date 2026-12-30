@@ -6,6 +6,7 @@ import { FLOOR } from "./houses.js";
 import { kit, PROPS } from "./props.js";
 import { YARD } from "./outdoor.js";
 import { write, span } from "./letters.js";
+import { gnome } from "./curios.js";
 import { CHROME, DARK, GOLD, STEEL, WHITE, both, neon, times, trolley } from "./wares.js";
 
 const P = Math.PI, E = P / 2, { sin, cos, round, hypot, atan2 } = Math, { pick, wob, legs, wheel, book } = kit;
@@ -137,9 +138,4 @@ const STOCK = {
   arms(b) { for (let i = 0; i < 3; i++) b.rod("*metal", 0x2c363c, -1.1, 0.92, -0.24 + i * 0.24, -0.5, 0.92, -0.24 + i * 0.24, 0.022, 6).box("grain", 0x7a5236, -1.24, 0.88, -0.24 + i * 0.24, 0.3, 0.08, 0.05).box("*metal", 0x3c464c, -0.86, 0.88, -0.24 + i * 0.24, 0.26, 0.1, 0.05); b.ball("*plain", 0x4a5a44, -0.12, 0.88, 0.16, 0.16, 0.17, 0.18, 12, 7).ball("*plain", 0x2a3034, 0.24, 0.88, 0.16, 0.16, 0.17, 0.18, 12, 7).soft("fabric", 0x3a4640, 0.08, 0.88, -0.28, 0.5, 0.12, 0.3, 0.04); b.soft("fabric", 0x2f3a34, 1, 0.88, 0, 0.44, 0.5, 0.2, 0.07).box("fabric", 0x1f2824, 1, 1, 0.105, 0.32, 0.12, 0.02).box("fabric", 0x1f2824, 1, 1.18, 0.105, 0.32, 0.1, 0.02); for (let i = 0; i < 4; i++) b.box("*metal", 0xd0d8da, 0.5, 0.885, -0.3 + i * 0.16, 0.3, 0.012, 0.035).box("grain", 0x4a2c1c, 0.68, 0.885, -0.3 + i * 0.16, 0.12, 0.022, 0.04); b.box("wood", 0x5f6b48, -1.5, 0, 0.1, 0.5, 0.4, 0.8); },
   maps(b) { b.sign("plan", -0.8, 0.89, 0.34, 0.8, 0.58, 0, { lean: -E }).sign("travel", -0.2, 0.895, 0.36, 0.34, 0.46, 0, { lean: -E, roll: 0.2 }); for (let i = 0; i < 5; i++) b.cyl("plain", 0xe8dcb8, -1.2 + i * 0.11, 0.88, -0.34, 0.04, 0.6, 7, 0.04, E, 0, 0.1); b.ball("*plain", 0x3a7aa8, 0.28, 1.1, -0.1, 0.18, 0.18, 0.18, 12, 8).cyl("grain", 0x5a3a26, 0.28, 0.88, -0.1, 0.12, 0.05, 10); b.frame(0.72, 0.88, 0.1, 0, -0.3, 0, () => gnome(b, 0.8)); b.frame(-0.16, 0.88, -0.32, 0, 0, 0, () => PROPS.lantern[3](b, {})); for (let i = 0; i < 3; i++) b.soft("canvas", [0xe8d4a8, 0xd8c498, 0xc8b080][i], 1.12, 0.88 + i * 0.02, -0.28 + i * 0.26, 0.26, 0.2, 0.2, 0.06); b.cyl("*metal", GOLD, 0.02, 0.88, 0.2, 0.05, 0.04, 12); },
 };
-// He stands in gardens and smiles.
-export function gnome(b, k = 1, x = 0, y = 0, z = 0) {
-  b.frame(x, y, z, 0, 0, 0, () => { b.lathe("*plain", 0x3a6ab8, [[0.14, 0], [0.16, 0.1], [0.13, 0.26], [0.07, 0.34]], 0, 0.04, 0, 12).ball("*plain", 0xe8b890, 0, 0.42, 0.01, 0.085, 0.085, 0.085, 10, 7).ball("*plain", 0xf4f0e8, 0, 0.35, 0.05, 0.085, 0.1, 0.06, 9, 6).lathe("*plain", 0xd8342a, [[0.105, 0], [0.09, 0.08], [0.04, 0.22], [0, 0.32]], 0, 0.45, -0.01, 11, -0.12).ball("*plain", 0xe09a7a, 0, 0.41, 0.09, 0.02, 0.02, 0.02, 6, 4); both((s) => b.soft("*plain", 0x3a2a20, s * 0.065, 0, 0.03, 0.09, 0.06, 0.15, 0.02).rod("*plain", 0x3a6ab8, s * 0.12, 0.29, 0.02, s * 0.14, 0.17, 0.1, 0.032, 6).ball("plain", 0x181410, s * 0.032, 0.44, 0.08, 0.01, 0.012, 0.008, 5, 3)); b.rod("grain", 0x9a7048, 0.17, 0, 0.12, 0.17, 0.46, 0.12, 0.012, 5).cyl("*metal", 0x3a3e40, 0.17, 0.42, 0.12, 0.035, 0.02, 7).cyl("!plain", 0xffc860, 0.17, 0.34, 0.12, 0.028, 0.08, 7); }, k);
-  return b;
-}
 export { sag, YARD, T, FLOOR, book };
