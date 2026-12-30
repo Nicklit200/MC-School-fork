@@ -455,14 +455,14 @@ describe('Sever bunker: words and old saves', () => {
     s.chest.fill(null)
     s.chest[0] = { k: 'fuel', n: 1 }
     g.load()
-    g.travel(7)
-    await until(() => s.zone === 7 && !g.paused, 8000)
+    // Where the road is free he is there after a short ride, or at once with one tap.
+    const ride = async (to: number) => { g.travel(to); await until(() => !!g.runner || (s.zone === to && !g.paused), 8000); expect(g.runner?.run.tour ?? true).toBe(true); g.runner?.act('skip'); await until(() => s.zone === to && !g.paused, 8000) }
+    await ride(7)
     // Over a free road it costs nothing.
     expect([s.cycle.out, inv.sumOf(s.chest, 'fuel'), g.world.objects.some((o: any) => o.t === 'moto')]).toEqual(['moto', 1, true])
     expect([s.x, s.z]).toEqual(g.world.start)
     alone()
-    g.travel(0)
-    await until(() => s.zone === 0 && !g.paused, 8000)
+    await ride(0)
     expect(s.cycle.out).toBe(false)
     // Now the road is full: he has to ride through them himself.
     if (g.panel.mode) g.panel.close(true)
