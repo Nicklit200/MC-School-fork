@@ -241,7 +241,10 @@ describe('Sever beds and the settlement', () => {
   it('are eaten at the table, but a seed of everything and the corn of the hens stay where they are', () => {
     const s = yard([bed({ crop: 'potato' }), bed({ was: 'cabbage' }), coop()], { potato: 3, cabbage: 3, corn: 9, gourd: 2 }, folk(1))
     live(s)
-    expect(village.larder(s).map(({ k, kept, units }: any) => [k, kept, units])).toEqual([['corn', 5, 4], ['cabbage', 1, 4], ['potato', 1, 4], ['gourd', 1, 3]])
+    // Corn makes petrol: they take it last as long as none grows in the yard, and like all the rest once it does.
+    const order = (v: any) => village.larder(v).map(({ k, kept, units }: any) => [k, kept, units])
+    expect(order(s)).toEqual([['cabbage', 1, 4], ['potato', 1, 4], ['gourd', 1, 3], ['corn', 5, 4]])
+    expect(order({ ...s, built: [...s.built, bed({ crop: 'corn' })] })[0][0]).toBe('corn')
     // Nothing grows for three days, and they are hungry in the end.
     for (const b of beds(s)) b.crop = b.was = ''
     s.folk = { gunsmith: { x: 0, z: 0, t: 0 } }
