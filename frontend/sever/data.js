@@ -382,7 +382,7 @@ export const FOES = {
   // The one who gave the orders under the ground, see commandant.js.
   commandant: { name: "Комендант", hp: 1000, speed: 2.5, hit: 56, sight: 13, delay: 1.5, size: 1.6, xp: 420, big: true, boss: true, armor: 0.75, hue: "#b7e04a", loot: { kit: [1, 2, 1], kevlar: [3, 5, 1], chip: [2, 3, 1], titanbar: [2, 3, 1], smg: [1, 1, 1, 0.7, 0.9], berets: [1, 1, 0.6] } },
   // The one with the trolleys in the hall of the trading city, see storekeeper.js.
-  storekeeper: { name: "Кладовщик", hp: 1300, speed: 2.1, hit: 56, sight: 15, delay: 1.5, size: 1.6, xp: 520, big: true, boss: true, armor: 0.68, hue: "#ff8a1e", loot: { gold: [4, 6, 1], kit: [1, 2, 1], plate: [5, 8, 1], steel: [5, 8, 1], chip: [1, 2, 1], stew: [3, 5, 1], motor: [1, 1, 1] } },
+  storekeeper: { name: "Кладовщик", hp: 1300, speed: 2.1, hit: 60, sight: 15, delay: 1.42, size: 1.6, xp: 520, big: true, boss: true, armor: 0.68, hue: "#ff8a1e", loot: { gold: [4, 6, 1], kit: [1, 2, 1], plate: [5, 8, 1], steel: [5, 8, 1], chip: [1, 2, 1], stew: [3, 5, 1], motor: [1, 1, 1] } },
   zero: { name: "Нулевой пациент", hp: 900, speed: 2.1, hit: 42, sight: 11, delay: 1.5, size: 1.55, xp: 320, big: true, boss: true, loot: { kit: [1, 2, 1], chip: [2, 3, 1], kevlar: [2, 4, 1], smg: [1, 1, 1, 0.6, 0.8], motor: [1, 1, 0.6] } },
   // Each of these asks for another answer, see kinds.js. hue: his mark on the small map, low: he goes on all fours.
   leaper: { name: "Прыгун", hp: 75, speed: 3.3, hit: 22, sight: 9.5, delay: 1.5, size: 1, xp: 34, hue: "#ff7a22", low: true, loot: { hide: [1, 1, 0.9], rope: 0.2 } },
