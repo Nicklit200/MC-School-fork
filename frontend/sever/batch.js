@@ -437,7 +437,7 @@ const PLACE = `
     transformed.xz += off / max(d, .05) * q * .75; transformed.y -= q * .5;
     for (int i = 0; i < 7; i++) if (stir[i].w > 0.) {
       vec2 o = position.xz - stir[i].xy; float e = length(o), k = sway * stir[i].w * smoothstep(stir[i].z, .1, e);
-      transformed.xz += (o / max(e, .05) * .55 + vec2(sin(wind * 23. + position.x * 5.), cos(wind * 19. + position.z * 6.)) * .16) * k; transformed.y -= k * .3;
+      transformed.xz += (o / max(e, .05) * .24 + vec2(sin(wind * 21. + position.x * 5.), cos(wind * 17. + position.z * 6.)) * .2) * k;
     }
   }
   #endif

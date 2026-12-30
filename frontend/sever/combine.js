@@ -42,7 +42,7 @@ export const gang = (s, n) => { const { go, hunt } = CROWD[n]; return [...go.map
 export const crowd = (s, again) => (again ? [[1.2, 4.6], [-3.6, 3.4], [-4.8, -2.4]].map(([x, z], i) => ({ id: "again:" + i, kind: F, x, z })) : gang(s, 0).map((q, i) => ({ id: q.id, kind: q.kind, x: POSTS[i][0], z: POSTS[i][1] })));
 
 // How near he has to be for the man to see him, and from where he is heard calling. AWAY: farther than that nobody works.
-export const NEAR = 9.5, HAIL = 20, AWAY = 24;
+export const NEAR = 7.6, HAIL = 20, AWAY = 24;
 // How far one sees who is after the combine, how fast they all come, and how fast somebody creeps through the wheat.
 const BLIND = 1.6, HURRY = 3.1, RUSH = 1.25, CREEP = 2.9;
 // Its last way: seconds from the first stroke of the engine until it moves, how fast it gets, and how fast that comes.
@@ -317,7 +317,7 @@ export function createCombine(g) {
     const on = v.phase === "work";
     if (bar.hidden === on) bar.hidden = !on;
     if (!on) return;
-    const how = v.cough ? "" : v.way < 0 ? "back" : v.beat ? "held" : "", [x, y] = g.spot(o.x + 0.5, 3.55, o.z);
+    const how = v.cough ? "" : v.way < 0 ? "back" : v.beat ? "held" : "", [x, y] = g.spot(o.x + 0.7, 4.1, o.z);
     if (bar.className !== how) bar.className = how;
     if (v.note !== how) bar.firstChild.textContent = (v.note = how) ? w.held : w.busy;
     bar.style.setProperty("--p", (v.p * 100).toFixed(1) + "%");
@@ -401,7 +401,10 @@ export function createCombine(g) {
       return list.length ? list.reduce((a, f) => (gap(f, s) < gap(a, s) ? f : a)) : v.phase === "end" && null;
     },
     look,
-    gaze(at) { if (lean < 0.004) return at; const x = o.x + (v?.phase === "drive" ? 2.4 : 0.6), k = lean * min(1, 9 / max(1, hypot(x - at.x, o.z - at.z))); return { x: at.x + (x - at.x) * k, z: at.z + (o.z - at.z) * k }; },
+    gaze(at) {
+      if (lean < 0.004) return at;
+      // It is high: he looks at a point behind it, or its roof would be cut off.
+      const x = o.x + (v?.phase === "drive" ? 1.6 : -0.4), z = o.z - 1.5, k = lean * min(1, 9 / max(1, hypot(x - at.x, z - at.z))); return { x: at.x + (x - at.x) * k, z: at.z + (z - at.z) * k }; },
     get wide() { return wide; },
     show,
     // For the tests and the robots.

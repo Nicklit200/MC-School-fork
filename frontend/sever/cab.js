@@ -169,7 +169,8 @@ function creep(f, y, up) {
     r.head.rotation.set(-0.9 * k, 0, 0);
     r.torso.rotation.set(-0.2 * k + s * 0.05, 0, 0);
   }
-  g.position.set(f.x - Math.sin(f.dir) * 0.8 * k, y + 0.15 * k, f.z - Math.cos(f.dir) * 0.8 * k);
+  // Deep in the straw: more than his back is never seen.
+  g.position.set(f.x - Math.sin(f.dir) * 0.8 * k, y - 0.12 * k, f.z - Math.cos(f.dir) * 0.8 * k);
   g.rotation.set(1.45 * k, f.dir, 0, "YXZ");
 }
 
@@ -302,7 +303,7 @@ function createFumes(root, n = 54) {
 const { floor, half } = CAB, DOWN = 1.62, STEP = [1.9, 2.5];
 export const COMBINE = {
   sign: "once:cab", chase: 16,
-  sill: [1.5, 1.95], high: 3.9, mouth: [CAB.x, 4.35, 0.2],
+  sill: [1.5, 1.95], high: 3.9, mouth: [CAB.x + 2.4, 4.5, -2.3],
   dust: [0xc8b898, 0x8a5236, 0xe8d4a0], eaves: 1.9, blow: "tin", call: "horn",
   // Out of the door, over the platform, down the ladder.
   inside: [CAB.x + 0.1, 0.3], way: [[1.5, 0.95], [1.5, DOWN], STEP], late: 0.5, pace: 1.25, swing: 0.4,
