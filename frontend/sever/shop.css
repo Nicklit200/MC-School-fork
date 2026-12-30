@@ -1,0 +1,10 @@
+/* How long the siren will howl: over the police car, or at the edge of the picture. See patrol.js. */
+#howl { position: absolute; left: 0; top: 0; z-index: 3; display: flex; align-items: center; gap: 0.45em; padding: 0.28em 0.6em 0.3em; background: #0b1412e6; border-radius: 0.3em; color: #fff; font-weight: 700; font-size: 1.1em; line-height: 1; pointer-events: none; box-shadow: 0 0 0 2px #2a62ff99; animation: howl 0.65s steps(1) infinite; }
+#howl[hidden] { display: none; }
+#howl i { position: relative; width: 5.4em; height: 0.5em; background: #ffffff24; overflow: hidden; border-radius: 0.2em; }
+#howl i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--q, 100%); background: linear-gradient(90deg, #5aa0ff, #cfe2ff); }
+#howl b { min-width: 1.4em; text-align: right; font-variant-numeric: tabular-nums; }
+#howl.low { color: #ffd0c8; }
+#howl.low i::before { background: #ff5a3c; }
+@keyframes howl { 0% { box-shadow: 0 0 0 2px #2a62ffcc, 0 0 14px #2a62ff88; } 50% { box-shadow: 0 0 0 2px #ff3a28cc, 0 0 14px #ff3a2888; } }
+.scene #howl { display: none; }

@@ -4,10 +4,11 @@ import { lockOf } from "./roads.js";
 import { LOOT, NODES, REGROW, FORT, BUILDS, LOOSE, SPOT, isTree } from "./data.js";
 import { put } from "./inventory.js";
 import { fillOf, isShelf } from "./stock.js";
-import { calling, guest, nameOf, open, waits } from "./people.js";
+import { calling, guest, nameOf, open, shutIn, waits } from "./people.js";
 import { WRECK, lair, waiting } from "./cycle.js";
 import { lies } from "./wheels.js";
 import { crowd } from "./siege.js";
+import { DOOR, mob, rear, within } from "./lure.js";
 import { worn } from "./guns.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
@@ -29,6 +30,8 @@ export const WAITS = {
   // who have smelled him. yard: the same all around it. siege: who stands there is told by siege.js.
   // block: what stands before it and is in the way, there the water butt they have pushed over.
   lodge: { at: [11, -13, 0], glade: [11.4, -8.7, 4.6], yard: [11, -13, 4.3], block: [[8.66, -11.08, 0.36]], siege: true },
+  // It is a house of the town, only its back door belongs to the scene, see town.js. lure: who stands there is told by lure.js.
+  shop: { at: [DOOR.x, DOOR.z, 0], lure: true },
   adit: { at: [...AT, 0], glade: [2, -13.4, 3.4], block: [[4.35, -13.85, 0.62]], guard: [["heavy", 2.8, -15], ["walker", 1.2, -15], ["runner", -1.6, -12.6]] },
 };
 export const EDGE = 21.5;
@@ -264,14 +267,17 @@ export function createWorld(scene, s, arrive) {
   // Whoever has not been found yet, with those who have smelled him. The empty place stays.
   for (const [p, w] of Object.entries(WAITS)) if (SPOT[p].zone === zone) {
     const k = s.cast[p];
-    const o = add(p, ...w.at, { who: k, empty: !waits(s, k), open: open(s, k) });
+    // As long as nobody has seen her lamp there is nobody in the shop yet.
+    const o = add(p, ...w.at, { who: k, empty: !waits(s, k) || (w.lure && !open(s, k) && !calling(s, p)), open: open(s, k) });
+    if (w.lure) { Object.assign(o, { hw: 0, hd: 0 }); if (!o.empty) spawns.push(...(o.open ? rear() : mob()).map((q) => ({ ...q, guard: true }))); continue; }
     for (const [x, z, r] of w.block || []) objects.push({ t: "block", g: o.g, x, z, l: 0, rot: 0, r, size: 1 });
     if (waits(s, k) && w.siege) for (const q of crowd(s, open(s, k))) spawns.push({ ...q, x: w.at[0] + q.x, z: w.at[1] + q.z, guard: true });
     else if (waits(s, k) && !open(s, k) && calling(s, p)) for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });
   }
   if (place) {
     spots.push(place.start);
-    spawns.push(...place.spawns);
+    // Those who stood around the shop belong to the crowd before it now.
+    spawns.push(...(zone === SPOT.shop.zone && shutIn(s) ? place.spawns.filter((q) => !within(q)) : place.spawns));
     for (const q of place.nodes) node(q.t, q.x, q.z);
     // What he came on waits where he came in, with everything that lies in its box.
     const ride = waiting(s);

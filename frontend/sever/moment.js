@@ -39,7 +39,8 @@ export function along(list, far) {
 // From where he can come running at the hero: out of the fog or from behind a tree, over free ground, out of the hero's back
 // and never past the man. The last metres are straight, he jumps there. Returns the way, or the best there is.
 export function lane(world, s, m, taken = [], aspect = innerWidth / innerHeight) {
-  const l = s.l || 0, man = Math.atan2(m.x - s.x, m.z - s.z), open = (x, z) => Math.max(Math.abs(x), Math.abs(z)) < world.edge - 0.4 && !world.blocked(x, z, 0.3, null, l), at = (a, d) => ({ x: s.x + Math.sin(a) * d, z: s.z + Math.cos(a) * d });
+  // Out of a house only when they stand in it themselves.
+  const l = s.l || 0, man = Math.atan2(m.x - s.x, m.z - s.z), indoors = world.inHouse?.(s.x, s.z, l), open = (x, z) => Math.max(Math.abs(x), Math.abs(z)) < world.edge - 0.4 && !world.blocked(x, z, 0.3, null, l) && (indoors || !world.inHouse?.(x, z, l)), at = (a, d) => ({ x: s.x + Math.sin(a) * d, z: s.z + Math.cos(a) * d });
   const list = [], worth = (a, hid, far) => 2.2 * Math.min(1, Math.abs(turned(a - man)) / 2.4) + (hid ? 2 : 0) - far * 0.05;
   for (let i = 0; i < 64; i++) {
     const a = (i / 64) * 2 * P;

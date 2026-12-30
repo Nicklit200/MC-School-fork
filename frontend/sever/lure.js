@@ -79,4 +79,4 @@ export function lamp(t) {
 // ---------- the back door ----------
 // So many heaves until it is open. With the crowbar every one counts, with the shoulder only a part of it: a good five seconds,
 // or eight.
-export const HEAVES = 9, BARE = 0.61;
+export const HEAVES = 10, BARE = 0.65;

@@ -172,7 +172,7 @@ const POOL_OF = { medicine: "medicine", jars: "preserves", tins: "preserves", pa
 const SQUARE = 12;
 // Registers one thing to search. It gets its content when somebody can see it.
 export function stock(W, kind, name, x, z, turn, o, R, [w, d], lift, line) {
-  const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn)), l = W.l, id = [l, Math.round(x * 5), Math.round(z * 5)].join(":"), spots = kind.spots?.(o) || kind.cells(o);
+  const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn)), l = W.l, id = o.id || [l, Math.round(x * 5), Math.round(z * 5)].join(":"), spots = kind.spots?.(o) || kind.cells(o);
   const f = {
     t: "find", find: true, kind, id, o, x, z, y: W.batch.base + lift, l, turn, R, line, name: o.title || (o.kind === "pickup" ? "Кузов пикапа" : kind.name), pool: typeof o.loot === "string" ? o.loot : (name === "rack" || name === "shelf" || name === "wallshelf") && POOL_OF[o.goods] || kind.pool,
     hw: (w * c + d * s) / 2, hd: (w * s + d * c) / 2, r: 0, spots, list: null, at: new Map(), seen: !!kind.open || o.kind === "pickup", lock: o.lock ?? kind.lock ?? null, sure: o.sure || {}, once: o.once || null, piece: o.part || null, empty: false,

@@ -30,7 +30,8 @@ waterMat.onBeforeCompile = (sh) => {
     .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += air * (.05 + .75 * pow(1. - max(0., dot(normal, normalize(vViewPosition))), 3.));");
 };
 
-const LIGHTS = 6, TIER = { bar: 1, saw: 2 };
+// yard: stuffed up from inside, held: somebody sits behind it.
+const LIGHTS = 6, TIER = { bar: 1, saw: 2, yard: 1, held: 2 };
 // Everything pushed into such a list remembers the storey it was built in.
 const storeyed = (W) => { const list = []; list.push = (...more) => Array.prototype.push.apply(list, more.map((o) => ({ l: W.l, ...o }))); return list; };
 export function createPlace(zone, { root: scene, walls, openings, mood, state, arrive }) {
@@ -153,7 +154,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   const paint = brush(half);
   plan.build(W, paint);
   grade(W, "tier");
-  for (const d of W.doors) if (d.lock) bolt(W, d);
+  for (const d of W.doors) if (d.lock && d.lock !== "yard") bolt(W, d);
   const free = grid(W);
   W.hits = free;
   const { ground, turf } = land(W, plan, paint, mood, free);
@@ -192,7 +193,10 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   // nobody stands in the dark.
   const memory = (state.places[zone] ??= {}), charts = {};
   forget(memory, state.time);
-  for (const d of W.doors) if (memory.cut?.[d.id] || state.open?.[d.id]) W.openDoor(d, state.open?.[d.id] || 1, true);
+  // Doors somebody has shut behind herself stay shut, whatever he has broken open there before.
+  const shut = plan.shut?.(state) || [], free1 = new Map(plan.free?.(state) || []);
+  for (const d of W.doors) if (shut.includes(d.id)) Object.assign(d, { was: d.lock, lock: "held" });
+  for (const d of W.doors) if (free1.has(d.id)) W.openDoor(d, free1.get(d.id), true); else if (d.lock !== "held" && (memory.cut?.[d.id] || state.open?.[d.id])) W.openDoor(d, state.open?.[d.id] || 1, true);
   grade(W, "sealed");
   for (const f of W.finds) recall(W, f);
   const home = !arrive && state.zone === zone && W.roomAt(state.x, state.z, state.l || 0);
