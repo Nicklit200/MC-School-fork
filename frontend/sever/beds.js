@@ -7,7 +7,7 @@ import { apart, rand } from "./dice.js";
 
 const P = Math.PI, any = (a) => a[Math.floor(rand() * a.length)], wob = (v) => (rand() - 0.5) * v;
 // Few corners: a phone draws four beds full of them.
-const pea = new T.SphereGeometry(0.5, 7, 5), head = new T.SphereGeometry(0.5, 10, 7), rod = new T.CylinderGeometry(0.5, 0.5, 1, 6), clod = new T.IcosahedronGeometry(0.5, 0), petal = new T.CircleGeometry(0.5, 5).rotateX(-P / 2);
+const pea = new T.SphereGeometry(0.5, 7, 5), soft = new T.SphereGeometry(0.5, 10, 7), rod = new T.CylinderGeometry(0.5, 0.5, 1, 6), clod = new T.IcosahedronGeometry(0.5, 0), petal = new T.CircleGeometry(0.5, 5).rotateX(-P / 2);
 // A body with ribs.
 const PUMPKIN = (() => { const g = new T.SphereGeometry(0.5, 16, 7), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.84 + 0.16 * Math.abs(Math.sin(Math.atan2(z, x) * 4)); p.setXYZ(i, x * k, (y - Math.max(0, 1 - Math.hypot(x, z) * 4.4) * 0.11 * Math.sign(y)) * 0.8, z * k); } g.computeVertexNormals(); return g; })();
 // A leaf that starts at the stem, goes along +z and bends down at its end. n: from so many pieces, wide: how wide where (of
@@ -77,7 +77,7 @@ const GREEN = {
       const a = rand() * 6;
       for (let i = 0; i < n; i++) put(g, ROUND, any(tone), [x, TOP + (i > 4) * 0.05, z], l * (i > 4 ? 0.78 : 1) * (0.92 + rand() * 0.16), a + i * 1.26 + (i > 4) * 0.6, i > 4 ? 0.55 : 0.16, 1.1);
       if (step === 2) g.add("plain", pea, 0xa8d684, [x, TOP + 0.08, z], [0.17, 0.17, 0.17]);
-      if (step === 3) { g.add("plain", head, any([0xc6e59a, 0xb8dc8c, 0xd4eeac]), [x, TOP + 0.15, z], [0.37, 0.32, 0.37], [0, a, 0]); for (let i = 0; i < 3; i++) put(g, ROUND, 0x9fcf86, [x + Math.cos(a + i * 2.1) * 0.05, TOP + 0.02, z + Math.sin(a + i * 2.1) * 0.05], 0.32, P / 2 - (a + i * 2.1), 0.72, 0.9); }
+      if (step === 3) { g.add("plain", soft, any([0xc6e59a, 0xb8dc8c, 0xd4eeac]), [x, TOP + 0.15, z], [0.37, 0.32, 0.37], [0, a, 0]); for (let i = 0; i < 3; i++) put(g, ROUND, 0x9fcf86, [x + Math.cos(a + i * 2.1) * 0.05, TOP + 0.02, z + Math.sin(a + i * 2.1) * 0.05], 0.32, P / 2 - (a + i * 2.1), 0.72, 0.9); }
     }
   },
   // A small wood of its own, higher than a man, golden in the end.
@@ -185,10 +185,10 @@ export function coop(eggs = 0) {
 export const FEATHERS = [[0xc8743a, 0x7a3a1c], [0xf6efe0, 0xd8ccb4], [0x8a4a26, 0x3a2418], [0xe0a050, 0xa86a2c], [0x3c3634, 0x241f1e]];
 export function hen(i) {
   const [c, dark] = FEATHERS[i % FEATHERS.length], g = new Kit(), h = new Kit(), RED = 0xd83426, BEAK = 0xf0b030;
-  g.add("plain", ball, c, [0, 0.22, 0], [0.24, 0.23, 0.33]).add("plain", ball, c, [0, 0.28, 0.1], [0.17, 0.2, 0.17]);
-  for (const s of [-1, 1]) g.add("plain", ball, dark, [s * 0.105, 0.23, -0.02], [0.06, 0.15, 0.23], [0.15, 0, 0]).add("plain", rod, BEAK, [s * 0.05, 0.07, 0.01], [0.022, 0.15, 0.022]).add("plain", box, BEAK, [s * 0.05, 0.008, 0.04], [0.075, 0.014, 0.1]);
+  g.add("plain", soft, c, [0, 0.22, 0], [0.24, 0.23, 0.33]).add("plain", soft, c, [0, 0.28, 0.1], [0.17, 0.2, 0.17]);
+  for (const s of [-1, 1]) g.add("plain", soft, dark, [s * 0.105, 0.23, -0.02], [0.06, 0.15, 0.23], [0.15, 0, 0]).add("plain", rod, BEAK, [s * 0.05, 0.07, 0.01], [0.022, 0.15, 0.022]).add("plain", box, BEAK, [s * 0.05, 0.008, 0.04], [0.075, 0.014, 0.1]);
   for (let j = -1; j < 2; j++) g.add("plain", box, j ? dark : c, [j * 0.035, 0.35, -0.19], [0.035, 0.2, 0.11], [-0.55, 0, j * 0.18]);
-  h.add("plain", ball, c, [0, 0.05, 0.015], [0.125, 0.16, 0.125]).add("plain", cone, BEAK, [0, 0.055, 0.095], [0.045, 0.075, 0.045], [P / 2, 0, 0]).add("plain", box, RED, [0, 0.145, 0.015], [0.022, 0.06, 0.11]).add("plain", pea, RED, [0, 0.01, 0.075], [0.03, 0.06, 0.03]);
+  h.add("plain", soft, c, [0, 0.05, 0.015], [0.125, 0.16, 0.125]).add("plain", cone, BEAK, [0, 0.055, 0.095], [0.045, 0.075, 0.045], [P / 2, 0, 0]).add("plain", box, RED, [0, 0.145, 0.015], [0.022, 0.06, 0.11]).add("plain", pea, RED, [0, 0.01, 0.075], [0.03, 0.06, 0.03]);
   for (const s of [-1, 1]) h.add("plain", pea, 0x14100e, [s * 0.052, 0.07, 0.045], [0.022, 0.022, 0.022]);
   const root = g.mesh(), head = new T.Group();
   head.position.set(0, 0.34, 0.13);
@@ -210,12 +210,12 @@ export function fruit(k) {
       // One leaf over the other, the outer ones darker and a little open.
       g.add("plain", ball, 0xd2ecaa, [0, 0.33, 0], [0.54, 0.54, 0.54]);
       for (const [n, r, y, w, h, out, c] of [[5, 0.13, 0.31, 0.4, 0.5, 0.2, [0xb4dc8c, 0xc4e49c]], [6, 0.24, 0.24, 0.4, 0.44, 0.62, [0x8cc478, 0x7cb86c]], [7, 0.36, 0.13, 0.42, 0.34, 1.02, [0x5fa468, 0x529a62]]])
-        for (let i = 0; i < n; i++) { const a = (i / n) * P * 2 + r * 5; g.add("plain", ball, c[i % 2], [Math.sin(a) * r, y, Math.cos(a) * r], [w, h, 0.09], [out, a, 0]); }
+        for (let i = 0; i < n; i++) { const a = (i / n) * P * 2 + r * 5; g.add("plain", soft, c[i % 2], [Math.sin(a) * r, y, Math.cos(a) * r], [w, h, 0.09], [out, a, 0]); }
     }
     if (k === "egg") for (const [x, y, z, c, a] of [[-0.18, 0.2, 0, 0xfdf3e2, 0.2], [0.18, 0.2, 0.05, 0xe8bf96, -0.25], [0.01, 0.44, -0.06, 0xfaead2, 0.5]]) g.add("shiny", ball, c, [x, y, z], [0.32, 0.41, 0.32], [0.2, 0, a]);
     if (k === "omelet") {
       // A black pan with fried eggs and golden slices.
-      g.add("shiny", cyl, 0x2c3034, [0, 0.05, 0], [0.98, 0.09, 0.98]).add("plain", cyl, 0xd8963a, [0, 0.1, 0], [0.86, 0.02, 0.86]).add("shiny", box, 0x3a3f44, [0.68, 0.1, 0.1], [0.5, 0.05, 0.1], [0, -0.2, 0.12]);
+      g.add("shiny", cyl, 0x2c3034, [0, 0.05, 0], [0.98, 0.09, 0.98]).add("plain", cyl, 0xd8963a, [0, 0.1, 0], [0.86, 0.02, 0.86]).add("shiny", box, 0x3a3f44, [0.6, 0.1, 0.1], [0.3, 0.06, 0.12], [0, -0.2, 0.12]);
       for (let i = 0; i < 9; i++) { const a = i * 0.7; g.add("plain", cyl, any([0xe8b04a, 0xd89a38, 0xf0c060]), [Math.cos(a) * 0.32, 0.13, Math.sin(a) * 0.32], [0.17, 0.035, 0.14], [wob(0.3), a, wob(0.3)]); }
       for (const [x, z] of [[-0.12, -0.1], [0.14, -0.02], [-0.02, 0.17]]) g.add("plain", ball, 0xfffaf0, [x, 0.13, z], [0.32, 0.05, 0.28]).add("shiny", ball, 0xffb21e, [x + 0.01, 0.165, z], [0.13, 0.09, 0.13]);
       for (let i = 0; i < 6; i++) g.add("plain", box, 0x5fa040, [wob(0.6), 0.16, wob(0.6)], [0.05, 0.012, 0.02], [0, i, 0]);

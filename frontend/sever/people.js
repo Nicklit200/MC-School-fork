@@ -35,6 +35,9 @@ export const lives = (s, k) => !!s.folk[k] && !guest(s, k);
 export const met = (s, k) => !!s.count["met:" + k] || lives(s, k);
 export const nameOf = (s, k) => (met(s, k) ? FOLK[k].name : "Незнакомец");
 export const jobOf = (s, k) => (met(s, k) ? FOLK[k].job : "");
+// In what is said about somebody by name: one form for him, one for her.
+const SHE = ["farmer"];
+export const form = (k, he, she) => (SHE.includes(k) ? she : he);
 // Whom one calls, when one calls him.
 const WHOM = { gunsmith: "оружейника", carpenter: "плотника", smelter: "плавильщика", mechanic: "механика", farmer: "фермера" };
 export const whom = (s, k) => (met(s, k) && WHOM[k]) || "его";
