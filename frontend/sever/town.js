@@ -560,8 +560,8 @@ export const town = {
     for (const [x, z, t, on] of [[-5.7, 8.2, 0, 1], [1.7, 8.2, E, 1], [1.7, -0.2, P, 1], [-5.7, -0.2, -E, 1]]) put("traffic", x, z, t, { on });
     for (const [x, z] of [[-8.6, 15.6], [26.6, 9.2], [2.2, -10]]) { put("treepit", x, z); W.node("maple", x, z); }
     put("kiosk", -8.9, -1.4, 0.05); put("phone", 4.2, -1.3, 0.2); put("letterbox", 5.6, -0.6, 0); put("hydrant", -22.6, -0.5); put("hydrant", 16.6, 8.3, 0, { hex: 0xd8a030 }); put("bench", -17, 8.9, P); put("bench", 23.2, 9.1, P); put("bin", -18.4, 8.9); put("bin", 3.6, 8.4); put("planter", -11.2, -2.5, 0, { w: 1.6 }); put("planter", -17.9, -2.5, 0, { w: 1.6 }); put("bike", 6.4, -2.2, 0.4, { hex: 0x4a8a5c });
-    // Its battery still has some life in it, see patrol.js.
-    apart(814, () => put("car", CAR.x, CAR.z, E, { hex: 0xe4e8ea, bar: 0x2a5ad8, side: "copcar", leaves: 0 }));
+    // Its battery still has some life in it, see patrol.js. still: nobody can push this one away, all of them have their places around it.
+    apart(814, () => put("car", CAR.x, CAR.z, E, { hex: 0xe4e8ea, bar: 0x2a5ad8, side: "copcar", leaves: 0, still: true }));
     put("townsign", -8, 31.2, 0.42, { solid: 1 }); put("billboard", 3.4, 33.2, 0.2, { art: "travel" }); put("post", -5.8, -21.2, 0, { art: "noentry", w: 0.9 }); put("cone", -4.4, -15); put("cone", 0.4, -16.2);
     W.lamp(26.6, 2.2, -6.4, 0xffb868, 13, 8); W.lamp(6, 3.9, 6.9, 0xffd49a, 20, 11); W.lamp(-14.6, 2.4, -6.4, 0xdcecff, 9, 9, 0.5);
     for (let i = 0; i < 7; i++) pigeon(W, 12.4 + Math.cos(i * 0.9 + 0.4) * 3.4, 19 + Math.sin(i * 0.9 + 0.4) * 3.2, [0x8a949c, 0xa8b0b4, 0x6a747c, 0xd8d8d4][i % 4]);

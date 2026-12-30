@@ -13,6 +13,8 @@ const P = Math.PI, W = WORDS.shop, turned = (a) => Math.atan2(Math.sin(a), Math.
 // The middle of the crowd before the shop. From here on the hero has seen them, and from here somebody inside tells him to
 // be quiet.
 const FRONT = { x: -15.2, z: -1.2 }, SEEN = 16.5, HAIL = 25;
+// What the camera shows him then: all of them, left of the middle, so that there is room for her words beside them.
+const VIEW = { x: -12.8, z: -2.9 };
 // One blow of a fist takes so long.
 const PUNCH = 0.34;
 // The way of the one inside: from the window past the shelves and through the office to the back door.
@@ -235,7 +237,7 @@ export function createPatrol(g) {
       if (!seen && !hail && d < HAIL && d > SEEN) { hail = true; g.den.say(W.hail, null, true); }
       if (!seen && (near < 11.5 || d < SEEN) && !g.world.between(s, FRONT, true)) {
         seen = true;
-        camera(SIGHT, FRONT);
+        camera(SIGHT, VIEW);
         for (const k of ["once:shop", "once:lamp", heard("shop")]) s.count[k] ||= 1;
         s.track = "shop";
         lines = [];
@@ -247,7 +249,7 @@ export function createPatrol(g) {
       // The voice comes out of where she is.
       // At the back door it stands beside the hero. As long as the camera shows the crowd it comes from the other end of the
       // shop, or it would lie over all of them.
-      const p = at > LONG / 2 ? [-3.9, 0.2, 2.8] : look > 0 && aim === FRONT ? [-9.5 - o.x, 5, -3.4 - o.z] : [HATCH.x - o.x, look > 0 ? 5.4 : 3.4, HATCH.z - o.z + 0.3];
+      const p = at > LONG / 2 ? [-3.9, 0.2, 2.8] : look > 0 && aim === VIEW ? [-5 - o.x, 5, -6.5 - o.z] : [HATCH.x - o.x, look > 0 ? 5.4 : 3.4, HATCH.z - o.z + 0.3];
       g.den.site.mouth = p;
       if (howling(s) && !called && at >= LONG && gap(s, SILL) < 26 && since > 8) { called = true; if (gap(s, SILL) > 3) speak(W.yard); }
       if (howling(s) && !pushed && gap(s, SILL) < 3.4) { pushed = called = true; lines = []; speak(W.push); }
@@ -258,8 +260,8 @@ export function createPatrol(g) {
     gaze(p) {
       if (lean < 0.004) return p;
       // Never so far that he himself is out of it: across and down the picture there is so much room.
-      const x = aim.x - p.x, z = aim.z - p.z, u = Math.abs(x * COS - z * SIN), v = Math.abs(x * SIN + z * COS), k = lean * Math.min(1, 8.6 / Math.max(0.1, u), (aim === FRONT ? 7.4 : 5.6) / Math.max(0.1, v));
-      return { x: p.x + x * k, z: p.z + z * k };
+      const x = aim.x - p.x, z = aim.z - p.z, hold = (v, most) => Math.max(-most, Math.min(most, v)) * lean, u = hold(x * COS - z * SIN, 8.6), v = hold(x * SIN + z * COS, aim === VIEW ? 7.4 : 5.6);
+      return { x: p.x + u * COS + v * SIN, z: p.z - u * SIN + v * COS };
     },
     get wide() { return 1 + lean * zoom; },
     // The blue and red light falls on whoever stands near it. lamp: the one light the game has to spare.
