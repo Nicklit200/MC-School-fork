@@ -344,7 +344,7 @@ describe('Sever settlement: orders', () => {
     expect(calm).toBe(five)
     expect(Math.abs(time(90) - five / 1.2)).toBeLessThanOrEqual(1)
     expect(time(50, village.TIMES)).toBe(400)
-    const s = game(RAW, { built: [at('smeltery')] })
+    const s = game(RAW, { built: [at('smeltery'), at('barn')] })
     village.live(s)
     // Whoever hides from an attack does not work either, and goes on as soon as it is over.
     works.order(s, 'plate', 3)
