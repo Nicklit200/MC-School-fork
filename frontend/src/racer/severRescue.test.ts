@@ -134,6 +134,11 @@ describe('Sever rescue in the game', () => {
   it('stops when he is hurt too badly, and goes on when the hero has helped him up', async () => {
     await free(1)
     run(2)
+    // Over his head stands how he is.
+    const long = g.mate.bar.scale.x
+    s.follow.hp = 50
+    run(0.1)
+    expect([g.mate.bar.visible, g.mate.bar.scale.x < long * 0.7]).toEqual([true, true])
     s.follow.hp = 0
     run(0.5)
     const at = { x: g.mate.x, z: g.mate.z }
