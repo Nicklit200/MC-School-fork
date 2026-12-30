@@ -38,19 +38,22 @@ vi.mock('three', async (load) => {
 let g: any, s: any
 const DT = 1 / 30, D = Math.hypot
 const until = async (ok: () => unknown, most = 4000) => { const end = Date.now() + most; while (!ok() && Date.now() < end) await new Promise((r) => setTimeout(r, 20)); expect(ok()).toBeTruthy() }
-const run = (seconds: number, each?: () => unknown) => { for (let t = 0; t < seconds - 1e-9; t += DT) { g.update(DT); if (each?.()) return t + DT } return null }
+// Rooms open and lamps come on while the picture is drawn, so that is part of every step.
+const step = () => { g.update(DT); g.animate(DT) }
+const run = (seconds: number, each?: () => unknown) => { for (let t = 0; t < seconds - 1e-9; t += DT) { step(); if (each?.()) return t + DT } return null }
 const alone = () => g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
 const tip = () => { g.update(0.3); return document.getElementById('tip')!.textContent }
-const toast = () => document.getElementById('toast')!.textContent
+// The last word over his head.
+const word = () => [...document.querySelectorAll('#floats span')].at(-1)?.textContent
 // Stands him before something of the bunker, and says what the hand button would do there.
-const stand = (at: any, dx = 0, dz = 0.7) => { Object.assign(s, { x: at.x + dx, z: at.z + dz, l: at.l || 0 }); g.update(DT) }
+const stand = (at: any, dx = 0, dz = 0.7) => { Object.assign(s, { x: at.x + dx, z: at.z + dz, l: at.l || 0 }); step() }
 const door = (lock: string, l: number) => g.world.place.doors.find((d: any) => d.lock === lock && d.l === l)
 const before = (d: any) => { const a = d.turn, side = d.side7 || 1; Object.assign(s, { x: d.x + Math.sin(a) * 0.8 * side, z: d.z + Math.cos(a) * 0.8 * side, l: d.l }) }
 const has = (k: string) => inv.count(s, k)
 // A trip to the bunker with an empty memory of it, unless it says otherwise.
 function arrive(o: any = {}, keep = false) {
   if (g.panel.mode) g.panel.close(true)
-  Object.assign(s, { zone: 7, l: 0, hp: 100, food: 100, water: 100, step: 99, wave: 0, raid: null, buff: null, follow: null, dead: [], open: {}, trips: s.trips + 1, built: [{ t: 'moto', x: 3, z: 6, rot: 0, store: Array(30).fill(null) }], bag: Array(20).fill(null), track: 'bunker' }, o)
+  Object.assign(s, { zone: 7, l: 0, hp: 100, food: 100, water: 100, step: 99, wave: 0, raid: null, buff: null, follow: null, dead: [], open: {}, trips: s.trips + 1, built: [{ t: 'moto', x: 3, z: 6, rot: 0, store: Array(30).fill(null) }], bag: Array(20).fill(null), gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: null, legs: null, feet: null }, track: 'bunker' }, o)
   if (!keep) { delete s.places[7]; for (const k of Object.values(DID) as string[]) delete s.count[k]; for (const k of Object.keys(SAYS7)) delete s.count['said7:' + k]; s.count[(DID as any).call] = 1 }
   Object.assign(s.count, { 'equip:weapon': 1, 'zone:7': 1, 'once:smoke': 1, 'open:chest': 1 })
   g.load(true)
@@ -77,7 +80,7 @@ describe('Sever bunker: what works in it', () => {
     stand(SPOTS.lever)
     expect(tip()).toBe('Генератор: нужна канистра бензина')
     g.use()
-    expect([g.job, toast()]).toEqual([null, 'Генератор: нужна канистра бензина'])
+    expect([g.job, word()]).toEqual([null, 'Генератор: нужна канистра бензина'])
     // The canister stands on this floor for certain.
     const can = g.world.place.finds.find((f: any) => f.o.sure?.fuel && f.l === -1)
     expect(can).toBeTruthy()
@@ -94,6 +97,7 @@ describe('Sever bunker: what works in it', () => {
     expect(all).toBe(rooms.length)
     // It stays on when he comes again, and nobody can start it twice.
     arrive({}, true)
+    step()
     expect([g.world.place.grid.on, g.world.place.W.rooms.filter((R: any) => R.l === -1 && !R.lit).length, errand(s).id]).toEqual([true, 0, 'blue'])
     stand(SPOTS.lever)
     expect(g.nearest()?.k).not.toBe('lever')
@@ -102,6 +106,8 @@ describe('Sever bunker: what works in it', () => {
   it('wakes those who seemed dead when the current comes on', async () => {
     arrive()
     g.load(true)
+    // He has walked through all of it, so nobody waits behind a closed door.
+    for (const R of g.world.place.W.rooms) if (R.l === -1) g.world.place.W.openRoom(R, true)
     const asleep = g.foes.filter((f: any) => f.dormant)
     expect(asleep.length).toBe(4)
     Object.assign(s, { ...SPOTS.lever, hp: 1e6 })
@@ -110,9 +116,12 @@ describe('Sever bunker: what works in it', () => {
     run(3)
     expect(g.foes.every((f: any) => f.sleep && f.dormant && f.x === f.home.x)).toBe(true)
     inv.give(s, 'fuel', 1)
+    expect(g.nearest()?.k).toBe('lever')
     g.use()
     run(3.3)
+    expect(g.world.place.grid.on).toBe(true)
     await new Promise((r) => setTimeout(r, 1900))
+    expect(g.foes.map((f: any) => !!f.dormant)).toEqual([false, false, false, false])
     run(6)
     expect(g.foes.filter((f: any) => !f.sleep && !f.dormant).length).toBe(4)
     s.hp = 100
@@ -127,10 +136,10 @@ describe('Sever bunker: what works in it', () => {
     s.count[(DID as any).power] = 1
     g.load()
     alone()
-    const b = door('blue', -1)
+    const b = door('blue', -1), same = (id: string) => g.world.place.doors.find((d: any) => d.id === id)
     expect(at(b)).toBe('Нужна синяя карта')
     g.use()
-    expect([toast(), b.free]).toEqual(['Нужна синяя карта', false])
+    expect([word(), b.free]).toEqual(['Нужна синяя карта', false])
     s.count[(DID as any).blue] = 1
     expect(at(b)).toBe('Приложить синюю карту')
     g.use()
@@ -144,7 +153,7 @@ describe('Sever bunker: what works in it', () => {
       // It is open for this outing, also after the page has been loaded again.
       g.load()
       alone()
-      expect([door('blue', -1).free, door('red', -2).free]).toEqual([true, false])
+      expect([same(b.id).free, door('red', -2).free]).toEqual([true, false])
     })
   })
 
@@ -231,7 +240,7 @@ describe('Sever bunker: what works in it', () => {
     expect([s.hp, g.circuit.mines.length]).toEqual([70, MINES.length - 1])
     // One who walks into it is gone, and he gets the credit.
     const [a, b] = MINES[3], f = g.spawn('soldier', a, b, { alert: true, id: 'x' })
-    Object.assign(s, { x: a + 6, z: b })
+    Object.assign(s, { x: a - 5, z: b })
     g.update(DT)
     expect([g.foes.includes(f), g.circuit.mines.length, s.hp]).toEqual([false, MINES.length - 2, 70])
     g.load()
