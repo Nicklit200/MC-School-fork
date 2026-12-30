@@ -17,6 +17,8 @@ export const PLEA = {
   smelter: { who: "Этот остыл. Я Тимур, плавильщик.", take: "Тут холодно и скучно. Возьмёшь к себе?", off: "Прорываемся. Заодно согреемся.", stay: "Понял. Остываю дальше.", again: "Я почти остыл. Возьмёшь к себе?", lost: "План тот же. Пробуем ещё раз?" },
   mechanic: { who: "Ух, зараза! Михалыч я, механик.", take: "Ни одной гайки тут. Возьмёшь к себе?", off: "Вот это дело! Прорываемся!", stay: "Эх! Ладно, буду здесь.", again: "Ну как, возьмёшь к себе?", lost: "Заводим по новой? Идём?" },
 };
+// Stand-in until the builder of the shop has joined, who brings her own.
+PLEA.farmer ??= { who: "Не задело? Я Галина, фермер.", take: "Засиделась я тут. Возьмёшь к себе?", off: "Тогда держись за мной!", stay: "Ладно. Буду здесь.", again: "Ну что, возьмёшь к себе?", lost: "Опять за мной? Идём?" };
 const big = (t) => t[0].toUpperCase() + t.slice(1);
 // What the hero says to it is true in every game: does anybody live with him already?
 export const many = (s) => Object.keys(FOLK).some((k) => lives(s, k));

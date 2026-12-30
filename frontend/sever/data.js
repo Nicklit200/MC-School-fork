@@ -50,12 +50,17 @@ export const ITEMS = {
   apple: { name: "Яблоко", max: 20, note: "Сад на ферме всё ещё плодоносит.", food: 9, water: 7, sound: "eat" },
   corn: { name: "Кукуруза", max: 20, note: "Растёт на поле у фермы.", food: 11, water: 2, sound: "eat" },
   gourd: { name: "Тыква", max: 5, note: "Тяжёлая, но сытная.", food: 26, water: 10, sound: "eat" },
+  // From his own beds and from his own hens, see field.js.
+  potato: { name: "Картошка", max: 20, note: "Печёная на углях хороша. Одной хватит, чтобы засеять грядку.", food: 16, sound: "eat" },
+  cabbage: { name: "Капуста", max: 20, note: "Хрустит. Одного кочана хватит, чтобы засеять грядку.", food: 15, water: 6, sound: "eat" },
+  egg: { name: "Яйцо", max: 20, note: "От своих кур.", food: 17, hp: 3, sound: "eat" },
   // From the stove in the house. buff: what it does, long: for how many seconds.
   skewer: { name: "Мясо с ягодами", max: 5, note: "Горячее мясо в ягодном соусе. После него легко бежать.", food: 48, hp: 15, sound: "eat", buff: "swift", long: 480 },
   broth: { name: "Наваристый бульон", max: 5, note: "Согревает и поднимает на ноги.", food: 34, water: 25, hp: 40, sound: "eat", buff: "tough", long: 480 },
   ragout: { name: "Рагу охотника", max: 5, note: "Мясо с тыквой. После него рука тяжелее.", food: 60, hp: 20, sound: "eat", buff: "fierce", long: 600 },
   porridge: { name: "Каша с мёдом", max: 5, note: "Кукуруза и мёд. С ней легче терпеть удары.", food: 66, hp: 25, sound: "eat", buff: "hard", long: 600 },
   pie: { name: "Яблочный пирог", max: 5, note: "Пахнет домом. Всё в руки само идёт.", food: 80, hp: 15, sound: "eat", buff: "keen", long: 720 },
+  omelet: { name: "Яичница с картошкой", max: 5, note: "Завтрак, после которого и раны болят меньше.", food: 74, hp: 25, sound: "eat", buff: "mend", long: 720 },
   soup: { name: "Тыквенный суп", max: 5, note: "Густой, держит сытость до вечера.", food: 78, water: 40, hp: 15, sound: "eat", buff: "full", long: 900 },
   soda: { name: "Лимонад", max: 10, note: "Выдохся, но пить можно.", water: 32, sound: "drink" },
   water: { name: "Бутылка воды", max: 10, note: "Чистая вода. Дома пить можно из колодца.", water: 40, sound: "drink" },
@@ -115,6 +120,8 @@ export const ITEMS = {
   pack: { name: "Рюкзак", slot: "back", cells: 15, note: "Открывает ещё 15 ячеек." },
   bigpack: { name: "Большой рюкзак", slot: "back", cells: 25, note: "Открывает ещё 25 ячеек. Для полных полок." },
 };
+// Stand-in until the builder of the shop has joined, who brings the real one.
+ITEMS.fork ??= { name: "Вилы", slot: "weapon", dmg: 26, rate: 0.7, reach: 2.6, wear: 90, note: "Достают далеко." };
 // What a good dish does. Only one works at a time, the next one takes its place.
 export const BUFFS = {
   swift: { name: "Лёгкие ноги", icon: "sneak", note: "бег на 15% быстрее, в забеге уклоняетесь проворнее" },
@@ -122,6 +129,7 @@ export const BUFFS = {
   fierce: { name: "Тяжёлая рука", icon: "sword", note: "удары на четверть сильнее" },
   hard: { name: "Толстая кожа", icon: "shield", note: "раны на пятую часть меньше, и в забеге тоже" },
   keen: { name: "Зоркий глаз", icon: "search", note: "чаще попадается ещё одно бревно, ягода или кусок руды" },
+  mend: { name: "Живучесть", icon: "mend", note: "раны сами затягиваются втрое быстрее" },
   full: { name: "Сытость", icon: "food", note: "голод и жажда вдвое медленнее" },
 };
 // Clothes and armour: what the wardrobe in the house takes.
@@ -156,6 +164,8 @@ export const NODES = {
   maize: { name: "Кукуруза", gives: ["corn", 1, 0.3], xp: 2 },
   patch: { name: "Тыква", gives: ["gourd", 1], xp: 3 },
   fruit: { name: "Яблоня", gives: ["apple", 2], xp: 3 },
+  tuber: { name: "Картошка", gives: ["potato", 1, 0.4], xp: 3 },
+  kale: { name: "Капуста", gives: ["cabbage", 1], xp: 3 },
 };
 
 export const RECIPES = {
@@ -181,6 +191,7 @@ export const RECIPES = {
   porridge: { cost: { corn: 4, honey: 1, log: 1 }, at: "stove" },
   pie: { cost: { apple: 4, corn: 2, honey: 1, log: 1 }, at: "stove" },
   soup: { cost: { gourd: 2, corn: 2, log: 1 }, at: "stove" },
+  omelet: { cost: { egg: 3, potato: 1, log: 1 }, at: "stove" },
   machete: { cost: { ingot: 3, log: 2, tape: 1 }, at: "bench" },
   vest: { cost: { ingot: 5, hide: 2, tape: 2 }, at: "bench" },
   crowbar: { cost: { ingot: 3, tape: 1 }, at: "bench" },
@@ -242,6 +253,9 @@ export const BUILDS = {
   moto: { name: "Мотоцикл", cost: { frame: 1, block: 1, gastank: 1, tyre: 2, battery: 1, steel: 4, bolts: 8, tape: 2 }, note: "Быстрее велосипеда и увозит вдвое больше: 30 ячеек. На каждую поездку нужна канистра бензина.", cells: 30, once: true, at: "garage", lvl: 2, who: "mechanic" },
   // Everybody who lives here eats out of it, see village.js.
   pot: { name: "Общий котёл", cost: { ingot: 3, log: 6, stone: 6 }, note: "Горячая еда для всех, кто живёт у вас, и длинный стол со скамьями. Горячему все рады, и продуктов уходит меньше.", once: true, at: "bench" },
+  // Food of his own, see field.js. most: so many of them. What grows there he chooses at the bed itself.
+  field: { name: "Грядка", cost: { plank: 4, stone: 4 }, note: "Картошка, капуста, кукуруза или тыква: одна штука на семена. Созревает за день, с Галиной урожай вдвое больше. До четырёх грядок.", most: 4 },
+  coop: { name: "Курятник", cost: { plank: 10, nails: 8, cloth: 2, corn: 4 }, note: "Пять кур придут на кукурузу. Несут яйца, пока им есть что клевать: две кукурузы в день.", once: true },
   radio: { name: "Радиостанция", cost: { chip: 3, ingot: 4, bolts: 4, tape: 2 }, note: "Передайте координаты спасателям.", once: true, at: "bench" },
 };
 // What the garage makes of the bicycle: a bigger box on its rack. No building of its own, the bicycle carries it, see bay.js.
@@ -314,7 +328,7 @@ export const FIXES = {
 export const FROM = {
   log: "ветки на земле, сосны топором", birchlog: "берёзы в Сосновом бору, топор", oaklog: "дубы на Тихой ферме, топор", maplelog: "клёны в городке и у больницы, топор", stone: "камни на земле, валуны киркой", iron: "рыжие жилы в карьере, кирка", copper: "зелёные жилы в карьере, кирка", coal: "чёрные глыбы в карьере, кирка",
   fiber: "сухая трава", hide: "олени и волки в бору", meat: "олени и волки в бору", nails: "ящики, карманы зомби", tape: "ящики в бору, карьере и депо", bolts: "ящики, громилы", powder: "ящики карьера и депо, громилы", lead: "серые глыбы в карьере, кирка", sulfur: "жёлтые глыбы в карьере, кирка", plastic: "ящики депо и карьера",
-  jeans: "шкафы и чемоданы", boots: "шкафы и чемоданы", stew: "магазины, склады и подвалы городка", crackers: "магазины и кухни", choco: "магазины, столы, шкафчики", jam: "погреба и кухни", honey: "ульи на ферме", apple: "яблони на ферме", corn: "поле на ферме", gourd: "огород на ферме", soda: "магазины, холодильники", kit: "карантин больницы, сейфы, солдаты",
+  jeans: "шкафы и чемоданы", boots: "шкафы и чемоданы", stew: "магазины, склады и подвалы городка", crackers: "магазины и кухни", choco: "магазины, столы, шкафчики", jam: "погреба и кухни", honey: "ульи на ферме", apple: "яблони на ферме", corn: "поле на ферме, своя грядка", gourd: "огород на ферме, своя грядка", potato: "огород на ферме, своя грядка", cabbage: "огород на ферме, своя грядка", egg: "свой курятник", soda: "магазины, холодильники", kit: "карантин больницы, сейфы, солдаты",
   kevlar: "полиция, карантин больницы, полицейские и солдаты", motor: "запчасти автосервиса в городке, сарай на ферме", battery: "багажники, гаражи, автосервис", disc: "гаражи, котельная больницы, печь", wheel: "ящики и старые велосипеды в бору и карьере, очень редко", chain: "ящики и старые велосипеды в бору и карьере, очень редко", helmet: "полиция, солдаты", pads: "шкафы за закрытыми дверями", berets: "полиция, армейские грузовики",
   titan: "серебристые жилы в карьере, кирка", engine: "из старой пилы плотника", frame: "Тихая ферма, гараж для техники", gastank: "Грузовое депо, разбитый мотоцикл", tyre: "Старая больница, у скорой", block: "Пустой городок, гараж с синими воротами", fuel: "багажники, гаражи, депо",
   chip: "красные ящики в депо", berry: "ягодные кусты", roast: "сырое мясо жарят на костре у дома", can: "ящики, карманы зомби", water: "ящики и полки, дома пьют прямо из колодца", spring: "изредка ящики депо", receiver: "награда за Орду", zipgun: "ящики в бору", pistol: "полиция, карманы полицейских", shotgun: "ружейный шкаф на ферме", rifle: "оружейные за решётками", smg: "солдаты, сейфы",

@@ -6,7 +6,7 @@ import { rekindle } from "./campfire.js";
 import { line, lines, lives } from "./people.js";
 import { settled } from "./income.js";
 import { errand as ride, own, saddle } from "./cycle.js";
-import { FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STURDY } from "./data.js";
+import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STURDY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const BIGPACK = 25;
@@ -287,6 +287,8 @@ export function afterDeath(s) {
 }
 
 export const built = (s, t) => (t === "house" ? s.home : s.built.find((b) => b.t === t)) || null;
+// Of some things there is only one, of the beds there are four at most.
+export const enough = (s, t) => { const { once, most } = BUILDS[t], n = s.built.filter((b) => b.t === t).length; return n >= (once ? 1 : most || Infinity); };
 // Stations keep their level in "grade", like walls do.
 export const levelOf = (s, t) => (built(s, t)?.grade || 0) + 1;
 export const nextLevel = (b) => LEVELS[b?.t]?.[b.grade || 0] || null;

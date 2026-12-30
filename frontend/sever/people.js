@@ -11,8 +11,8 @@ import { fallen, size } from "./siege.js";
 // Whoever is at home already, or is on his way, is no longer drawn. Those the player has been told about stay where they
 // were said to be.
 export function draw(s, dice = Math.random) {
-  // The mechanic is drawn with the others as soon as there is a fourth place.
-  const cast = {}, places = Object.keys(SPOT), all = Object.keys(FOLK).filter((k) => k !== "mechanic" || places.length > 3 || s.folk?.[k]);
+  // The mechanic is drawn with the others as soon as there is a fourth place, the farmer with the fifth one.
+  const cast = {}, places = Object.keys(SPOT), all = Object.keys(FOLK).filter((k, i) => i < places.length || s.folk?.[k]);
   for (const [p, k] of Object.entries(s.cast || {})) if (SPOT[p] && FOLK[k] && !Object.values(cast).includes(k)) cast[p] = k;
   // Before there was a draw everybody had his own place.
   for (const k of all) if (!Object.values(cast).includes(k) && (s.folk[k] || s.follow?.k === k || s.count["out:" + k] || (k === "gunsmith" && s.count.call))) { const p = places.find((v) => SPOT[v].first === k); if (!cast[p]) cast[p] = k; }
@@ -36,7 +36,7 @@ export const met = (s, k) => !!s.count["met:" + k] || lives(s, k);
 export const nameOf = (s, k) => (met(s, k) ? FOLK[k].name : "Незнакомец");
 export const jobOf = (s, k) => (met(s, k) ? FOLK[k].job : "");
 // Whom one calls, when one calls him.
-const WHOM = { gunsmith: "оружейника", carpenter: "плотника", smelter: "плавильщика", mechanic: "механика" };
+const WHOM = { gunsmith: "оружейника", carpenter: "плотника", smelter: "плавильщика", mechanic: "механика", farmer: "фермера" };
 export const whom = (s, k) => (met(s, k) && WHOM[k]) || "его";
 
 const SMOKE = STEPS.findIndex((v) => v.tasks.some((t) => t.key === "craft:spear")), at = (s, p) => s.cast[p], calm = (s) => Object.keys(FOLK).every((k) => !guest(s, k)) && !s.follow;
@@ -80,6 +80,13 @@ const WAY = {
     if (levelOf(s, "garage") < 2) return { id: "up2", text: "Улучшить гараж", goal: "up:garage" };
     if (next(s)) return { id: "parts", text: "Найти части мотоцикла", p: got(s), n: WHOLE, goal: "part:" + next(s) };
     return built(s, "moto") ? null : { id: "moto", text: "Собрать мотоцикл", goal: "build:moto" };
+  },
+  farmer(s) {
+    const beds = s.built.filter((b) => b.t === "field");
+    if (!beds.length) return { id: "bench", text: "Разбить грядку", goal: "build:field" };
+    if (!beds.some((b) => b.crop || b.was)) return { id: "sow", text: "Посеять что-нибудь на грядке", goal: "field" };
+    if (!built(s, "coop")) return { id: "coop", text: "Построить курятник", goal: "build:coop" };
+    return beds.length < 3 ? { id: "fields", text: "Разбить три грядки", p: beds.length, n: 3, goal: "build:field" } : null;
   },
 };
 // What this one is after now, or nothing.
@@ -174,6 +181,15 @@ export const TALK = {
     last: "Мурлычет, слышишь? Не мотор, а кот.",
     horde: "Отбились? А я под машиной лежал, думал, гроза.",
     ask: "Что нужно для гаража", gifts: { tape: "Изоленту нашёл. На ней полмира держится.", fuel: "Слил тебе канистру. Не спрашивай откуда.", "": "Болтов тебе насыпал. Лежат на полке." },
+  },
+  farmer: {
+    tent: "Где мне палатку ставить?", who: "Галина я, фермер.", gives: "Держи вилы. С ними не пропадёшь.",
+    bench: "Дай мне грядку, и голодных тут не будет.",
+    sow: "Грядка пустая стоит. Посей что-нибудь!",
+    coop: "Теперь кур заведём. Построй им курятник.",
+    fields: "Одной грядки мало. Мне бы три.",
+    last: "Все сыты, все при деле. Красота!",
+    gifts: { potato: "Накопала тебе картошки. Лежит на полке.", cabbage: "Кочан тебе оставила. Лежит на полке.", "": "Яиц тебе отложила. Лежат на полке." },
   },
   smelter: {
     tent: "Где тут место под палатку?", who: "Тимур я, плавильщик.", gives: "Держи клинок. Себе ещё накую.",

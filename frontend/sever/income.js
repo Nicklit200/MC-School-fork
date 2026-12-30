@@ -5,6 +5,7 @@ import { built, sumOf } from "./inventory.js";
 import { guest } from "./people.js";
 import { knows, stow } from "./stock.js";
 import { giving, idle, pace, sound } from "./village.js";
+import { fit } from "./field.js";
 
 // every: seconds of play for one piece. most: so many can wait. what: which piece is the next one. full: enough of it
 // lies at home. trip: so many between two trips, then it rests, so that nobody farms by standing at home.
@@ -58,5 +59,5 @@ export function presents(s) {
 export function settled(s) {
   const fine = (v) => Number.isFinite(v) && v >= 0;
   s.income = Object.fromEntries(Object.entries(s.income && typeof s.income === "object" ? s.income : {}).filter(([id, q]) => SOURCES[id] && fine(q?.t) && fine(q.wait) && fine(q.n)).map(([id, q]) => [id, { t: Math.min(q.t, s.time), wait: Math.min(SOURCES[id].most, Math.floor(q.wait)), n: Math.floor(q.n), go: fine(q.go) ? q.go : 0, of: fine(q.of) ? q.of : 0 }]));
-  return sound(s);
+  return sound(fit(s));
 }
