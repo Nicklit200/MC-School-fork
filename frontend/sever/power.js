@@ -150,8 +150,8 @@ export function createPower(g) {
   }
   // Chips fly out of the cut and back along the bar.
   function chips(o) {
-    const d = Math.max(0.3, Math.hypot(s.x - o.x, s.z - o.z)), dx = (s.x - o.x) / d, dz = (s.z - o.z) / d, r = o.hw ? 0.3 : (o.r || 0.3) * 0.9;
-    g.burst(o.x + dx * r, 0.92, o.z + dz * r, DUST, 3, 0.8, 0.065, { x: dx * 1.7 - dz * 1.6, z: dz * 1.7 + dx * 1.6 });
+    const d = Math.max(0.3, Math.hypot(s.x - o.x, s.z - o.z)), dx = (s.x - o.x) / d, dz = (s.z - o.z) / d, r = (o.r || 0.3) * 0.9, on = (v, mid, half) => Math.max(mid - half, Math.min(mid + half, v));
+    g.burst(o.hw ? on(s.x, o.x, o.hw) : o.x + dx * r, 0.92, o.hw ? on(s.z, o.z, o.hd) : o.z + dz * r, DUST, 3, 0.8, 0.065, { x: dx * 1.7 - dz * 1.6, z: dz * 1.7 + dx * 1.6 });
     g.shake(0.03);
   }
   // As far into the wood as one blow of an axe.
@@ -213,7 +213,8 @@ export function createPower(g) {
       }
       if (held && own) { press(own); job = null; }
       if (now - jobAt > 0.12) job = null;
-      if (tool && !has(tool)) stop();
+      // It is gone, or he has put it back on his shoulders after the tree.
+      if (tool && (!has(tool) || (tool !== own && !job && now - jobAt > 0.3))) { m.stop(); tool = null; hush(true); }
       let due = tool ? m.step(dt, log ? WOOD.beat : paceOf(s, tool.k)) : 0;
       if (was === "off" && m.on === "cord") g.play("cord");
       // Every new roar is heard at once.
@@ -234,6 +235,12 @@ export function createPower(g) {
           if (list.length) slash(list); else if (log) eat(log);
         }
       } else prey = trunk = log = null;
+      // He steps up to the trunk until the bar is in it.
+      const tree = job || trunk;
+      if (tree?.node && m.on !== "off") {
+        const d = Math.hypot(tree.x - s.x, tree.z - s.z), k = Math.min(d - tree.r * (tree.size || 1) - 0.74, dt * 2) / d;
+        if (k > 0) g.shove((tree.x - s.x) * k, (tree.z - s.z) * k);
+      }
       // What can be heard and seen of it.
       const on = m.on, run = on === "run", bites = run && now - bitAt < 0.33;
       if (on === "run") throttle(1, look.load, wood); else if (on === "idle") throttle(0, 0); else if (was === "idle" && on === "off") hush(true);
@@ -247,7 +254,7 @@ export function createPower(g) {
       if (on !== "off" && (smoke -= run ? dt : dt * 0.6) < 0) {
         smoke = 0.17;
         const c = Math.cos(g.facing), q = Math.sin(g.facing);
-        g.puff(s.x + q * 0.42 - c * 0.12, 1.02, s.z + c * 0.42 + q * 0.12, run ? 0xaab4bb : 0xc3cacf, run ? 0.55 : 0.4, 0.7);
+        g.puff(s.x + q * 0.66 - c * 0.2, 0.95, s.z + c * 0.66 + q * 0.2, 0x929ca3, run ? 0.46 : 0.36, 0.7);
       }
     },
     // Comes after the usual pose of the hero. mesh: what he holds, if it has a motor.

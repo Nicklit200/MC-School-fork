@@ -107,7 +107,7 @@ export function forge() {
   M.ember ??= new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const g = new Kit(), rock = (hex, at, size, turn) => g.add("rock", stones[Math.floor(rand() * 4)], hex, at, size, [0, turn, 0]), iron = 0x4a555c, copper = 0xb8683c;
   // A thick round body with two iron bands. In front its mouth, in which it never gets dark.
-  for (let y = 0; y < 5; y++) for (let i = 0; i < 9; i++) { const a = (i * P * 2) / 9 + y * 0.35, r = 0.69 - y * 0.07; if ((y === 1 || y === 2) && Math.sin(a) > 0.84) continue; rock([0xc4babb, 0xaaa1a5, 0xd6cbca, 0x9b9296][(i + y * 3) % 4], [Math.cos(a) * r, 0.18 + y * 0.29, Math.sin(a) * r], [0.54, 0.4, 0.44], -a + P / 2); }
+  for (let y = 0; y < 5; y++) for (let i = 0; i < 9; i++) { const a = (i * P * 2) / 9 + y * 0.35, r = 0.69 - y * 0.07; if ((y === 1 || y === 2) && Math.sin(a) > 0.84) continue; rock([0xc4babb, 0xaaa1a5, 0xd6cbca, 0x9b9296][(i + y * 3) % 4], [Math.cos(a) * r, 0.18 + y * 0.275, Math.sin(a) * r], [0.54, y > 3 ? 0.26 : 0.4, 0.44], -a + P / 2); }
   g.add("plain", cyl, 0x1a1412, [0, 0.8, 0], [1.05, 1.3, 1.05]);
   for (const [y, r] of [[0.3, 1.5], [1.18, 1.26]]) g.add("shiny", new T.TorusGeometry(0.5, 0.022, 5, 26), iron, [0, y, 0], [r, r, 1.6], [P / 2, 0, 0]);
   for (const x of [-0.33, 0.33]) g.add("shiny", box, iron, [x, 0.58, 0.68], [0.1, 0.72, 0.18]);

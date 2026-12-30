@@ -25,7 +25,7 @@ export function createSmoke(root, clock, { pot, to }) {
           vec4 v = viewMatrix * vec4(pot.x + drift.x, pot.y + h, pot.z + drift.y, 1.);
           vUp = mat2(c, s, -s, c) * position.xy;
           v.xy += vUp * size;
-          vThick = smoothstep(0., .04, u) * (1. - smoothstep(.38, 1., u)) * .6;
+          vThick = smoothstep(0., .04, u) * (1. - smoothstep(.38, 1., u)) * .5;
           gl_Position = projectionMatrix * v;
         } else {
           // Flat over the ground, long in the direction of the wind.
@@ -64,4 +64,4 @@ export function createSmoke(root, clock, { pot, to }) {
   };
 }
 // Over the pin of the wood, as long as somebody makes smoke there.
-export const plume = '<em class="plume" aria-hidden="true"><b></b><b></b><b></b><b></b></em>';
+export const plume = '<em class="plume" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></em>';

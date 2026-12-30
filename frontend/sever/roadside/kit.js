@@ -1,5 +1,6 @@
 // Tools for everything that stands beside a road. m counts metres from the near end, x is positive to the right
-// for somebody who starts there. The lane is 3.6 m wide on both sides of the middle: nothing solid stands inside 4.2 m.
+// for somebody who starts there. The sides are drawn along a narrow lane of 3.6 m to both sides of the middle, on a short
+// way: wide.js moves everything apart and along the field as it is now.
 import { Batch } from "../batch.js";
 import { rand, reseed } from "../models.js";
 import { PROPS, tree, bush } from "../props.js";
@@ -7,6 +8,7 @@ import { YARD, fence } from "../outdoor.js";
 import { farm } from "../farm.js";
 import { town } from "../town.js";
 import { hospital } from "../hospital.js";
+import { oldLength, widen } from "./wide.js";
 
 export const P = Math.PI, pick = (l) => l[Math.floor(rand() * l.length)], wob = (n) => (rand() - 0.5) * n;
 // A pine for eyes at the height of a man: the branches hang down a little, and every one of them can be seen from the side.
@@ -32,13 +34,15 @@ function pine(b, x, m, k = 1.4, far = false) {
 const ALL = { ...PROPS, ...YARD, ...hospital.things, ...town.things, ...farm.things };
 
 export function kit(road, root) {
-  const b = new Batch(), W = { batch: b, solids: [], post() {} }, length = road.length;
+  const b = new Batch(), W = { batch: b, solids: [], post() {} }, length = oldLength(road);
+  widen(b, road);
   reseed(4711);
   const k = {
-    b, W, length, root,
+    b, W, length, root, road,
     // A thing from the houses and yards of the game, by its name.
     put(name, x, m, turn = 0, o = {}) { b.at(x, -m, turn, o.lift || 0, o.k || 1); if (o.shade !== 0 && ALL[name][0]) b.shade(ALL[name][0] * (o.k || 1), ALL[name][1] * (o.k || 1), 0.55); ALL[name][3](b, o, W); },
-    fence: (x0, m0, x1, m1, type = "ranch") => fence(W, x0, -m0, x1, -m1, type),
+    // A fence is drawn out with the way: its pieces have to stay together.
+    fence(x0, m0, x1, m1, type = "ranch") { b.loose = !b.raw; fence(W, x0, -m0, x1, -m1, type); b.loose = false; },
     tree: (x, m, o) => tree(b, x, -m, o),
     pine: (x, m, k, far) => pine(b, x, m, k, far),
     bush: (x, m, o) => bush(b, x, -m, o),
@@ -68,9 +72,9 @@ export function kit(road, root) {
       else b.box("wood", 0xb89878, 0, 3.9, 0, 9.9, 0.26, 0.3);
       b.box("wood", 0xe0c09a, 0, 2.86, 0, 3.1, 0.68, 0.08).sign(sign, 0, 2.92, 0.05, 2.9, 0.57).sign(sign, 0, 2.92, -0.05, 2.9, 0.57, P);
     },
-    build() {
-      const { faces } = b.build(root);
-      for (const o of root.children) if (o.geometry?.attributes.part) { o.geometry.computeBoundingSphere(); o.castShadow = o.receiveShadow = false; }
+    build(into = root) {
+      const { faces } = b.build(into);
+      for (const o of into.children) if (o.geometry?.attributes.part) { o.geometry.computeBoundingSphere(); o.castShadow = o.receiveShadow = false; }
       return faces;
     },
   };

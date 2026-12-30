@@ -3,15 +3,16 @@
 // one stands and how much it takes is told by lodge.js, adit.js and cage.js.
 import * as T from "three";
 import { WORDS } from "./people.js";
-import { FACES, figure, pose } from "./models.js";
+import { pose } from "./models.js";
+import { villager } from "./homes.js";
 import { LODGE } from "./lodge.js";
 import { ADIT } from "./adit.js";
 import { CAGE } from "./cage.js";
 
 // Every place says, in measures of its own picture:
 //   blows, force: how many it takes, and for how many a blow with this tool counts. tool: what it gives way to, see KIN.
-//   loud, chips, crack, rush, last, chase: how far a blow is heard, what flies about and how it sounds, who comes half way
-//     and who when it is open, and how many come after them on the way home.
+//   loud, chips, crack, split, rush, last, chase: how far a blow is heard, what flies about, how the tool sounds and what gives
+//     way to it, who comes half way and who when it is open, and how many come after them on the way home.
 //   sill, high, mouth: where he stands who works at it, how high the mark over it is, where the words come from.
 //   posts, fist, dust: where those stand who beat against it, and how that sounds and looks.
 //   inside, way, late, pace, tread: where he is when it opens, his way out, how long he waits for the door, how fast he is and
@@ -31,14 +32,14 @@ export const loudness = (d) => Math.max(0.16, Math.max(0, 1 - d / 46) ** 1.6);
 
 // play, burst: sounds and splinters. spot: where a point of the world is on the screen. host: where words can be shown.
 export function createDen({ play, burst, spot, host }) {
-  let o = null, site = null, s = null, air = null, guest = null, jolt = 0, still = true, wing = null, told = 0, words = 0, speaker = null, knock = 0, turn = 0, beat = 9, idle = 0;
+  let o = null, site = null, s = null, air = null, guest = null, jolt = 0, still = true, wing = null, told = 0, words = 0, quiet = 0, speaker = null, knock = 0, turn = 0, beat = 9, idle = 0;
   const bubble = document.createElement("p"), here = ([x, z]) => ({ x: o.x + x, z: o.z + z, l: 0 }), far = () => Math.hypot(s.x - o.sill.x, s.z - o.sill.z);
   bubble.className = "voice";
   bubble.hidden = true;
   host.append(bubble);
   // What a picture may use, in its own measures.
   const fx = { play, burst: (x, y, z, ...more) => burst(o.x + x, y, o.z + z, ...more), solid: null };
-  const leave = () => { if (guest) { guest.g.removeFromParent(); guest.g.traverse((m) => { if (m.isSkinnedMesh) { m.geometry.dispose(); m.skeleton.dispose(); } }); } guest = null; };
+  const leave = () => { guest?.g.removeFromParent(); guest?.g.traverse((m) => m.isSkinnedMesh && m.skeleton.dispose()); guest = null; };
   return {
     get o() { return o; },
     get site() { return site; },
@@ -47,7 +48,7 @@ export function createDen({ play, burst, spot, host }) {
       air?.gone();
       leave();
       air = wing = speaker = null;
-      jolt = words = told = turn = 0;
+      jolt = words = told = turn = quiet = 0;
       knock = 1.4;
       beat = 9;
       still = bubble.hidden = true;
@@ -66,7 +67,7 @@ export function createDen({ play, burst, spot, host }) {
       air = site.air?.(world, o, clock) || null;
       told = n >= site.blows / 2 ? 2 : n && 1;
       if (site.guest) {
-        guest = figure(FACES[o.who]);
+        guest = villager(o.who);
         guest.g.traverse((m) => { if (m.isMesh) Object.assign(m, { castShadow: false, material: lamplit }); });
         guest.g.position.set(site.guest.at[0], site.guest.at[2] || 0, site.guest.at[1]);
         o.g.add(guest.g);
@@ -104,7 +105,8 @@ export function createDen({ play, burst, spot, host }) {
     say(text, who = null) { bubble.textContent = text; bubble.hidden = false; words = 2.4 + text.length * 0.045; speaker = who; },
     // What he says at the first blow, half way, and when it is quiet again. part: 1, 2, 3.
     once(part, text) { if (told >= part) return; told = part; this.say(text); },
-    get told() { return told; },
+    // Those who came are gone and he has not taken up his tool again: a word through the door. busy: he works, or somebody is near.
+    listen(dt, busy) { if (told !== 2 || !o?.node) return; quiet = busy ? 0 : quiet + dt; if (quiet > 1.1) this.once(3, WORDS[o.t].door[2]); },
     // How far the last knock has spread, from 0 to 1, or nothing: the small map shows it.
     get wave() { return o?.node && beat < 1.5 && far() > 5 ? Math.max(0.01, beat / 1.5) : 0; },
     // The door flies open.

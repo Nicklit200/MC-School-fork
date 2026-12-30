@@ -107,15 +107,15 @@ function shaft(root) {
     const u = from + ((DEEP + 0.7 - from) * (i + 0.5)) / n, { y, z, lean } = along(u, 0.15), c = Math.cos(lean), s = Math.sin(lean);
     k.add("rock", box, i % 2 ? 0x8a7a70 : 0x7a6c64, [0, y - 0.24 * c, z - 0.24 * s], [WIDE * 2 + 0.1, 0.2, 0.34], [lean, 0, 0]);
   }
-  sink(k.mesh(root)).children.forEach((m) => { m.castShadow = false; flat(m); });
-  // Rails and sleepers in one piece from the dark to the buffer.
-  const r = new Kit(), s = new Kit();
+  // Rails and sleepers from the dark to the buffer.
+  const r = new Kit();
   for (let u = -0.42; u < DEEP + 0.6; u += 0.25) {
     const { y, z, lean } = along(u, 0.125);
     for (const x of [-0.21, 0.21]) r.add("shiny", box, 0xa9b2b6, [x, y - 0.025, z], [0.05, 0.05, 0.262], [lean, 0, 0]);
-    if (Math.round(u / 0.25) % 2) s.add("wood", box, 0x8a6a4a, [0, y - 0.085 * Math.cos(lean), z - 0.085 * Math.sin(lean)], [0.68, 0.07, 0.14], [lean, 0, 0]);
+    if (Math.round(u / 0.25) % 2) k.add("wood", box, 0x8a6a4a, [0, y - 0.085 * Math.cos(lean), z - 0.085 * Math.sin(lean)], [0.68, 0.07, 0.14], [lean, 0, 0]);
   }
-  for (const q of [r, s]) sink(q.mesh(root)).children.forEach(flat);
+  sink(k.mesh(root)).children.forEach((m) => { m.castShadow = false; flat(m); });
+  sink(r.mesh(root)).children.forEach(flat);
 }
 // Whoever asks how big the mine is, for a picture of it, hears nothing of its depth.
 const flat = (m) => { const { position: p } = m.geometry.attributes; m.getVertexPosition = (i, v) => { v.fromBufferAttribute(p, i); return v.y < 0 ? v.set(0, 0, 0) : v; }; };
@@ -201,7 +201,7 @@ function cart(root) {
   q.add("shiny", four, rust, [0, 0.2, -0.27], [0.84, 0.36, 1.06]);
   for (const x of [-1, 1]) q.add("shiny", box, iron, [x * 0.29, 0.38, -0.27], [0.055, 0.06, 0.78]);
   for (const z of [-1, 1]) q.add("shiny", box, iron, [0, 0.38, -0.27 + z * 0.37], [0.63, 0.06, 0.055]);
-  q.add("plain", box, 0x7a5a48, [0, 0.35, -0.27], [0.55, 0.02, 0.72]);
+  q.add("shiny", box, 0x6a4c3c, [0, 0.35, -0.27], [0.55, 0.02, 0.72]);
   for (const z of [-0.45, -0.09]) for (const x of [-1, 1]) q.add("shiny", box, iron, [x * 0.262, 0.2, z], [0.03, 0.34, 0.06], [0, 0, -x * 0.17]);
   sink(q.mesh(tub));
   tub.position.set(0, 0.2, 0.27);
@@ -217,7 +217,7 @@ export function mine() {
   frame(root);
   p.wheel = wheel(root);
   p.cart = cart(root);
-  p.rope = sink(new Kit().add("plain", new T.CylinderGeometry(0.5, 0.5, 1, 6, 8).translate(0, -0.5, 0), 0xc8a468, [0, 0, 0], [0.035, 1, 0.035]).mesh(root)).children[0];
+  p.rope = sink(new Kit().add("plain", new T.CylinderGeometry(0.5, 0.5, 1, 6, 8, true).translate(0, -0.5, 0), 0xc8a468, [0, 0, 0], [0.035, 1, 0.035]).mesh(root)).children[0];
   p.lumps = HEAP.map(() => {
     const m = new T.Mesh(lumpOf("iron"), deep.get(M.shiny));
     m.castShadow = m.receiveShadow = m.userData.shared = true;
