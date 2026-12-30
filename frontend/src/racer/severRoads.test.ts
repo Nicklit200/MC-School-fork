@@ -364,11 +364,22 @@ describe('Sever roads that get free', () => {
   })
 
   it('are filled again once for games from before, and places that were open stay open', () => {
-    // As the first version wrote it: three at each of four landmarks.
-    const old = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { v: 1, been: true, dead: ROADS[id].groups.flatMap((g: any) => [1, 2, 3].map((i) => g.id + i)), queue: {} }]))
-    const before = (s: any) => { s.roads = Object.fromEntries(Object.entries(s.roads).map(([k, v]: any) => [k, { ...v, dead: everybody(ROADS[k]) }])); return s }
-    const s: any = before({ roads: old('bor', 'quarry') })
-    expect([1, 2, 3, 4, 5, 6].filter((i) => !lockOf(s, i))).toEqual([1, 2, 3, 4])
+    // As the first version wrote it: three or four at each of four landmarks, and no word of how many there were in all.
+    const LIVED: Record<string, number[]> = { bor: [3, 3, 3, 3], farm: [3, 3, 3, 3], quarry: [3, 3, 3, 3], depot: [3, 3, 4, 3], hospital: [3, 4, 4, 4], town: [4, 4, 4, 4] }
+    const old = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { v: 1, been: true, dead: ROADS[id].groups.flatMap((g: any, q: number) => Array.from({ length: LIVED[id][q] }, (_, i) => g.id + (i + 1))), queue: {} }]))
+    // Whatever he had opened then is open now, on every way through the district.
+    for (const [ids, places] of [[['bor'], [1, 2, 3]], [['bor', 'depot'], [1, 2, 3]], [['bor', 'quarry'], [1, 2, 3, 4]], [['bor', 'quarry', 'farm'], [1, 2, 3, 4, 6]], [['bor', 'quarry', 'farm', 'hospital', 'depot'], [1, 2, 3, 4, 5, 6]]] as [string[], number[]][]) {
+      const q: any = { roads: old(...ids) }
+      expect(returned(q), ids.join()).toBe(true)
+      expect([1, 2, 3, 4, 5, 6].filter((i) => !lockOf(q, i)), ids.join()).toEqual(places)
+      for (const r of runs) expect(isClear(q, r), ids.join() + r.id).toBe(false)
+    }
+    // One was left on the first road: then nothing was open behind it.
+    const nearly: any = { roads: old('bor') }
+    nearly.roads.bor.dead.pop()
+    returned(nearly)
+    expect([1, 2, 3, 4, 5, 6].filter((i) => !lockOf(nearly, i))).toEqual([1])
+    const s: any = { roads: old('bor', 'quarry') }
     expect(returned(s)).toBe(true)
     expect(s.fog).toBe(2)
     for (const r of runs) expect(isClear(s, r)).toBe(false)
