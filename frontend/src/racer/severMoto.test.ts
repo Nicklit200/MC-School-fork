@@ -347,9 +347,10 @@ describe('Sever motorcycle in the world', () => {
     expect([one.at('moto').length, one.at('bike').length, one.at('moto')[0].store.t]).toEqual([1, 0, 'moto'])
     const alone = world(game({ built: [bike()] }), 3), [wreck] = alone.at('oldmoto')
     expect([wreck.piece, wreck.empty]).toEqual(['gastank', false])
-    // A strong group stands around it, and it is gone with the tank.
+    // As long as nobody has asked for the tank only two walk about there. Then a strong group, and it is gone with the tank.
     const near = (w: any) => w.spawns.filter((f: any) => f.guard && Math.hypot(f.x - wreck.x, f.z - wreck.z) < 4).map((f: any) => f.kind)
-    expect(near(alone.w).sort()).toEqual(['heavy', 'heavy', 'runner', 'runner', 'walker', 'walker'])
+    expect(near(alone.w)).toEqual(['walker', 'walker'])
+    expect(near(world(game({ built: [bike()], folk: { mechanic: { x: 0, z: 0, t: 0 } } }), 3).w).sort()).toEqual(['heavy', 'heavy', 'runner', 'runner', 'walker', 'walker'])
     const has = game({ built: [bike()] })
     has.bag[0] = { k: 'gastank', n: 1 }
     // And where the motorcycle stands already nobody has to look for anything.

@@ -59,12 +59,14 @@ describe('Sever settlement: what they eat', () => {
   })
 
   it('takes first what the hero gets the least from, and leaves alone what is his', () => {
-    const s = later(yard(['smelter'], { berry: 4, corn: 20, honey: 5, stew: 6, pie: 2, soup: 3 }))
+    const s = later(yard(['smelter'], { apple: 7, can: 20, berry: 9, corn: 5, honey: 5, stew: 6, pie: 2, soup: 3 }))
     pass(s, MEAL + 2)
-    // The berries first, then corn.
-    expect([has(s, 'berry'), has(s, 'corn'), has(s, 'stew')]).toEqual([0, 17, 6])
+    expect([has(s, 'apple'), has(s, 'can'), has(s, 'stew')]).toEqual([0, 20, 6])
+    // Corn makes petrol, so it comes after everything else. Berries make bandages: they are locked from the first day on.
     pass(s, DAY * 4)
-    expect([has(s, 'corn'), has(s, 'stew')]).toEqual([0, 0])
+    expect([has(s, 'can') + has(s, 'stew') < 26, has(s, 'corn'), has(s, 'berry'), s.village.lock]).toEqual([true, 5, 9, { berry: 1 }])
+    pass(s, DAY * 9)
+    expect([has(s, 'can'), has(s, 'stew'), has(s, 'corn'), has(s, 'berry')]).toEqual([0, 0, 0, 9])
     expect([has(s, 'honey'), has(s, 'pie'), has(s, 'soup')]).toEqual([5, 2, 3])
     // Nor do they touch what he has locked, not even hungry ones.
     lie(s, { stew: 6, can: 2 })
@@ -146,9 +148,9 @@ describe('Sever settlement: hunger', () => {
     const s = later(yard(ALL.slice(0, 3), { can: 5 }))
     pass(s, MEAL)
     expect([s.village.hungry, has(s, 'can')]).toEqual([0, 0])
-    lie(s, { berry: 3 })
+    lie(s, { apple: 3 })
     pass(s, MEAL)
-    expect([s.village.hungry, has(s, 'berry')]).toEqual([1, 0])
+    expect([s.village.hungry, has(s, 'apple')]).toEqual([1, 0])
   })
 })
 

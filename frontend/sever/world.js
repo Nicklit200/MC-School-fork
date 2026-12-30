@@ -389,8 +389,10 @@ export function createWorld(scene, s, arrive) {
     scatter("tree", 4, (x, z) => Math.abs(x) > 15, 5, 3); scatter("pebble", 7); scatter("grass", 9); scatter("stick", 6); scatter("bush", 3);
     for (const [k, x, z] of [["walker", 0, 7], ["runner", -4.6, 1], ["bloater", 5, 1.8], ["heavy", -15, 9], ["runner", 15, -2], ["walker", 10.5, 7], ["heavy", 3.4, -4.6], ["bloater", -9.5, -9], ["runner", -14, -13]]) foe(k, x, z);
     if (!s.count["kill:boss"]) foe("boss", 0, -11.5, { guard: true });
-    // Those who stand around the wreck as long as there is something to be had from it.
-    if (lies(s, "gastank")) for (const [k, x, z] of [["heavy", 9.9, 3.2], ["heavy", 6.6, 5.6], ["walker", 8.6, 6.3], ["walker", 10.2, 5.4], ["runner", 6.8, 2.8], ["runner", 9, 2.4]]) foe(k, x, z, { guard: true });
+    // Those who stand around the wreck as long as there is something to be had from it. As long as nobody has asked for it only
+    // two of them.
+    const near = [["walker", 8.6, 6.3], ["walker", 10.2, 5.4], ["heavy", 9.9, 3.2], ["heavy", 6.6, 5.6], ["runner", 6.8, 2.8], ["runner", 9, 2.4]];
+    if (lies(s, "gastank")) for (const [k, x, z] of near.slice(0, s.count["met:mechanic"] || s.folk.mechanic ? 6 : 2)) foe(k, x, z, { guard: true });
   }
   // What he changed at the house comes after the yard is laid out, so every tree stays where it was.
   if (!zone) {

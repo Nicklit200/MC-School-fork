@@ -89,7 +89,8 @@ export function createKinds(g) {
   // What goes off here reaches everybody around: the hero with n, whoever is with him with half of it. foes: what it takes from
   // zombies, walls: from what he has built. l: the storey, by: whose doing it is.
   function hurtAround(x, z, r, n, { l = 0, foes = 0, walls = 0, from = "", by = null } = {}) {
-    const at = { x, z, l }, apart = (o) => g.world.place && g.world.between(at, o);
+    // Walls hold it off, those of his old house as well.
+    const at = { x, z, l }, apart = (o) => g.world.between(at, o);
     for (const o of foes ? [...g.foes] : []) {
       const d = far(at, o);
       if (o === by || d > r + 0.2 || g.hidden(o) || o.spec.timid || !(o.hp > 0) || apart(o)) continue;
@@ -110,7 +111,7 @@ export function createKinds(g) {
     return false;
   }
   // Whoever stands in a puddle is burnt, over and over, but never by two of them at once.
-  const stands = (p, o) => p.l === flat(o) && hypot(p.x - o.x, p.z - o.z) < p.r * 0.95;
+  const within = (o) => !g.world.place && g.world.inHouse(o.x, o.z), stands = (p, o) => p.l === flat(o) && hypot(p.x - o.x, p.z - o.z) < p.r * 0.95 && within(p) === within(o);
   function burn(dt) {
     const K = OWN.spitter, m = g.mate;
     burnt -= dt;
@@ -222,8 +223,9 @@ export function createKinds(g) {
   }
 
   // ---------- Плевун ----------
-  // Inside of a house he needs to see the hero, everywhere else it flies over walls and all.
-  const sees = (f, o, dt) => { if ((f.lookAt = (f.lookAt || 0) - dt) <= 0) { f.lookAt = 0.2; f.seen = flat(f) === flat(o) && !(g.world.place && g.world.between(f, o, true)); } return f.seen; };
+  // Inside of a house he needs to see the hero, and so he does when the hero is in his own. Everywhere else it flies over
+  // walls and all.
+  const sees = (f, o, dt) => { if ((f.lookAt = (f.lookAt || 0) - dt) <= 0) { f.lookAt = 0.2; f.seen = flat(f) === flat(o) && !((g.world.place || within(o) !== within(f)) && g.world.between(f, o, true)); } return f.seen; };
   function spitter(f, dt, d, prey) {
     const K = OWN.spitter;
     if (f.do === "spit") {

@@ -373,6 +373,27 @@ describe('Плевун', () => {
     expect([Math.round(b.hp), s.hp <= 100 - K.hurt]).toEqual([94, true])
   })
 
+  it('does not get at a hero behind the wall of his old house, and neither does a burst or a puddle outside', () => {
+    stage()
+    // The big room, with its south wall between the two of them.
+    Object.assign(s, { x: 7, z: -8, l: 0, hp: 100 })
+    expect([g.world.inHouse(7, -8), g.world.inHouse(7, -1.5)]).toEqual([true, false])
+    const f = g.spawn('spitter', 7, -1.5, { alert: true })
+    run(8, () => { Object.assign(f, { x: 7, z: -1.5, alert: true, wait: 0 }); Object.assign(s, { x: 7, z: -8 }) })
+    expect(s.hp).toBe(100)
+    // Right behind the wall, nearer than the burst reaches.
+    const inside = { x: 7, z: -4.6 }, out = { x: 7, z: -3.4 }
+    expect([g.world.inHouse(inside.x, inside.z), g.world.inHouse(out.x, out.z), !!g.world.between({ ...inside, l: 0 }, { ...out, l: 0 })]).toEqual([true, false, true])
+    empty()
+    Object.assign(s, inside)
+    expect(g.kinds.hurtAround(out.x, out.z, OWN.bloater.wide, OWN.bloater.hurt)).toBe(false)
+    expect(s.hp).toBe(100)
+    // Without a wall between them it does.
+    Object.assign(s, { x: out.x + 1, z: out.z + 1 })
+    g.kinds.hurtAround(out.x, out.z, OWN.bloater.wide, OWN.bloater.hurt)
+    expect(s.hp).toBeLessThan(100)
+  })
+
   it('never spits from where the hero cannot see him', () => {
     // Below him the picture of a phone ends after four metres.
     for (const [x, z] of [[4.1, 5.6], [-4, -5.6], [2.6, 4.6]]) {
