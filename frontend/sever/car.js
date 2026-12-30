@@ -167,41 +167,46 @@ function drawPaint(c, { hex, rust }) {
 }
 // Rust, dust and mud over it, point by point in half the size, and beside it a map of how dull every point is.
 function weather(c, gloss, { rust }) {
-  const H = N / 2, [mask, m] = canvas(H), img = m.createImageData(H, H), dull = gloss.createImageData(H, H), near = (d, r) => exp(-((d / r) ** 2));
-  for (let j = 0; j < H; j++) for (let i = 0; i < H; i++) {
-    const o = (j * H + i) * 4, z = (i * 2 + 1) / K - 2.6, row = j * 2 + 1, part = row < LEFT - 4 ? "top" : row < RIGHT - 4 ? "left" : row < ENDS - 2 ? "right" : "ends", t = part === "top" ? (row - TOP) / K - 1.02 : part === "ends" ? 0.92 - (row - ENDS) / K : 1.36 - (row - (part === "left" ? LEFT : RIGHT)) / K;
-    let R = 0, dust = 0, mud = 0;
-    if (rust > 0.01) {
-      const n = cloud(z * 5.2 + 40, t * 5.2 + (part === "right" ? 90 : part === "left" ? 60 : 30));
-      let on = -0.99 + 0.36 * rust;
-      for (const [a, b, r, k] of SPOTS[part] || []) on += k * near(hypot(z - a, t - b), r);
-      if (part === "top") {
-        const x = abs(t), glass = z > -1.6 && z < 0.86;
-        on += 0.2 * near(z - 2.44, 0.12) + 0.12 * near(z + 2.42, 0.1) + (glass ? 0.2 * near(x - 0.78, 0.06) : 0) + 0.22 * near(z - 0.8, 0.06) + 0.24 * near(z + 1.56, 0.07) + 0.1 * near(x - 0.92, 0.05);
-        dust = 0.5 + 0.35 * near(z - 0.82, 0.1) + 0.2 * near(z + 1.6, 0.12) + 0.2 * near(x - 0.74, 0.08);
-      } else if (part === "ends") { on += 0.3 * near(t - 0.32, 0.08) + 0.16 * near(t - 0.62, 0.05); dust = 0.3; mud = clamp((0.5 - t) / 0.2) * (0.3 + 0.7 * noise(z * 8, t * 9)); }
-      else {
-        const away = min(hypot(z - AXLE.front, t - AXLE.y), hypot(z - AXLE.rear, t - AXLE.y)) - ARCH;
-        on += 0.42 * near(t - 0.24, 0.09) + 0.3 * near(away, 0.05) + 0.2 * near(z - D1, 0.03) * (t < 0.5) + 0.16 * near(t - 0.93, 0.03);
-        // Water has drawn it down from every spot.
-        const run = noise(z * 26, 3) * noise(z * 9, 8);
-        on += 0.1 * run * (t < 0.62);
-        dust = 0.26 + 0.2 * clamp((t - 0.7) * 3);
-        mud = clamp((0.5 - t) / 0.26) * (0.35 + 0.65 * noise(z * 7, t * 9));
+  const H = N / 2, [mask, m] = canvas(H), img = m.createImageData(H, H), dull = gloss.createImageData(H, H), px = img.data, dl = dull.data;
+  // A soft hill: how much is left of it at this distance, by the square of the distance.
+  const hill = (q, r) => { const v = q / (r * r); return v > 6 ? 0 : exp(-v); }, near = (d, r) => hill(d * d, r);
+  for (let j = 0; j < H; j++) {
+    const row = j * 2 + 1, part = row < LEFT - 4 ? "top" : row < RIGHT - 4 ? "left" : row < ENDS - 2 ? "right" : "ends", spots = SPOTS[part] || [], shift = part === "right" ? 90 : part === "left" ? 60 : 30;
+    const t = part === "top" ? (row - TOP) / K - 1.02 : part === "ends" ? 0.92 - (row - ENDS) / K : 1.36 - (row - (part === "left" ? LEFT : RIGHT)) / K;
+    // What depends on the height or the side alone is the same for the whole row.
+    const x = abs(t), low = clamp((0.5 - t) / 0.26), sky = clamp((t - 0.7) * 3), rowOn = part === "top" ? 0.1 * near(x - 0.92, 0.05) : part === "ends" ? 0.3 * near(t - 0.32, 0.08) + 0.16 * near(t - 0.62, 0.05) : 0.42 * near(t - 0.24, 0.09) + 0.16 * near(t - 0.93, 0.03), rim = near(x - 0.78, 0.06), side = near(x - 0.74, 0.08);
+    for (let i = 0; i < H; i++) {
+      const o = (j * H + i) * 4, z = (i * 2 + 1) / K - 2.6;
+      let R = 0, dust = 0, mud = 0;
+      if (rust > 0.01) {
+        let on = -0.99 + 0.36 * rust + rowOn;
+        for (const [a, b, r, k] of spots) on += k * hill((z - a) * (z - a) + (t - b) * (t - b), r);
+        if (part === "top") {
+          on += 0.2 * near(z - 2.44, 0.12) + 0.12 * near(z + 2.42, 0.1) + (z > -1.6 && z < 0.86 ? 0.2 * rim : 0) + 0.22 * near(z - 0.8, 0.06) + 0.24 * near(z + 1.56, 0.07);
+          dust = 0.5 + 0.35 * near(z - 0.82, 0.1) + 0.2 * near(z + 1.6, 0.12) + 0.2 * side;
+        } else if (part === "ends") { dust = 0.3; mud = clamp((0.5 - t) / 0.2) * (0.3 + 0.7 * noise(z * 8, t * 9)); }
+        else {
+          const u = t - AXLE.y, a = z - AXLE.front, b = z - AXLE.rear, away = sqrt(min(a * a, b * b) + u * u) - ARCH;
+          on += 0.3 * near(away, 0.05) + (t < 0.5 ? 0.2 * near(z - D1, 0.03) : 0);
+          // Water has drawn it down from every spot.
+          if (t < 0.62) on += 0.1 * noise(z * 26, 3) * noise(z * 9, 8);
+          dust = 0.26 + 0.2 * sky;
+          if (low) mud = low * (0.35 + 0.65 * noise(z * 7, t * 9));
+        }
+        // Most of it is clean: there the finer noise is not asked for.
+        const n = on > -0.86 ? cloud(z * 5.2 + 40, t * 5.2 + shift) : 0;
+        R = clamp((n + on - 0.1) / 0.17);
+        dust *= (0.55 + 0.9 * noise(z * 3.1 + 5, t * 3.1)) * (0.6 + 0.4 * noise(z * 14, t * 14));
       }
-      R = clamp((n + on - 0.1) / 0.17);
-      dust *= (0.55 + 0.9 * noise(z * 3.1 + 5, t * 3.1)) * (0.6 + 0.4 * noise(z * 14, t * 14));
+      // From the edge of a spot to its middle: blistered paint, orange, brown, nearly black.
+      const n2 = R ? noise(z * 34, t * 34) : 0.5, deep = R > 0.45 ? clamp((R - 0.45) * 1.8) * (0.5 + noise(z * 11 + 3, t * 11) * 0.7) : 0, D = clamp(dust * 0.46 * rust), M = clamp(mud * 0.7 * rust);
+      let a = clamp(R * 2.2) * 0.96, r = mix(142, 50, deep) + n2 * 34, g = mix(72, 27, deep) + n2 * 20, b = mix(38, 18, deep) + n2 * 11;
+      // Dust lies over all of it, less on the rust, and mud below.
+      const d = D * (1 - a * 0.65), e = a * (1 - d), q = 1 - (1 - a) * (1 - d) || 1, w = 1 - (1 - q) * (1 - M) || 1, f = q * (1 - M);
+      r = ((r * e + 168 * d) / q * f + 96 * M) / w; g = ((g * e + 136 * d) / q * f + 76 * M) / w; b = ((b * e + 98 * d) / q * f + 54 * M) / w; a = w;
+      px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = a * 255;
+      dl[o] = 128 + (R > 0.1 ? (n2 - 0.6) * 90 * R : 0); dl[o + 1] = 255 * clamp(mix(0.2, 0.46, rust) + R * 0.5 + D * 0.7 + M * 0.5, 0, 0.97); dl[o + 3] = 255;
     }
-    // From the edge of a spot to its middle: blistered paint, orange, brown, nearly black.
-    const n2 = noise(z * 34, t * 34), n3 = noise(z * 11 + 3, t * 11), deep = clamp((R - 0.45) * 1.8) * (0.5 + n3 * 0.7), D = clamp(dust * 0.46 * rust), M = clamp(mud * 0.7 * rust);
-    let r = mix(142, 50, deep) + n2 * 34, g = mix(72, 27, deep) + n2 * 20, b = mix(38, 18, deep) + n2 * 11, a = clamp(R * 2.2) * 0.96;
-    // Dust lies over all of it, less on the rust.
-    const d = D * (1 - a * 0.65), s = 1 - (1 - a) * (1 - d) || 1;
-    r = (r * a * (1 - d) + 168 * d) / s; g = (g * a * (1 - d) + 136 * d) / s; b = (b * a * (1 - d) + 98 * d) / s; a = s;
-    const w = 1 - (1 - a) * (1 - M) || 1;
-    r = (r * a * (1 - M) + 96 * M) / w; g = (g * a * (1 - M) + 76 * M) / w; b = (b * a * (1 - M) + 54 * M) / w; a = w;
-    img.data.set([r, g, b, a * 255], o);
-    dull.data.set([128 + (R > 0.1 ? (n2 - 0.6) * 90 * R : 0), 255 * clamp(mix(0.2, 0.46, rust) + R * 0.5 + D * 0.7 + M * 0.5, 0, 0.97), 0, 255], o);
   }
   m.putImageData(img, 0, 0);
   gloss.putImageData(dull, 0, 0);
