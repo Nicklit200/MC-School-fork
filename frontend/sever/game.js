@@ -509,8 +509,8 @@ function arrive(i) {
   event("zone:" + i);
   if (arrived) { const k = arrived; arrived = null; setTimeout(() => meet(k), 1300); }
   // The pistol broke in the fog.
-  if (s.count["once:gate"]) improvise();
   if (got) brought(got);
+  if (s.count["once:gate"]) improvise();
   save();
 }
 // What came home with him, on a card that goes away by itself. first: the shelves are new to him.
@@ -800,7 +800,8 @@ function aimAt(range) {
 function improvise() {
   if (s.count["once:zipgun"] || s.gear.gun || spareGun(s) >= 0 || built(s, "gunbench")) return;
   s.count["once:zipgun"] = 1;
-  setTimeout(() => speak("Соберу хотя бы самопал: бревно, гвозди, болт и изолента."), 1200);
+  // Not under the card that tells him what he brought home.
+  setTimeout(() => speak("Соберу хотя бы самопал: бревно, гвозди, болт и изолента."), document.querySelector(".brought") ? 7000 : 1200);
 }
 // The gun in his hand is used up. If another one is in the backpack, he takes that.
 // The gun that has just broken stays on its button for a moment: the next tap of his thumb is still meant for it, and not
@@ -945,9 +946,9 @@ function die(from) {
   s.dead = [];
   s.trips++;
   // What is left of the loot lies on the shelves as well.
-  if (s.count["open:chest"]) unload(s);
+  const home = s.count["open:chest"] ? unload(s) : null;
   save();
-  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (s.count["open:chest"] ? " Что уцелело, уже на складе." : "") + (horde ? " Орда ушла, но стены остались побитыми." : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left ? " " + left + " снова спрятался в депо и ждёт вас." : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = [6, -7]; unstick(s); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
+  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (!home ? "" : home.lack ? " Склад полон, остальное осталось в рюкзаке. Поставьте ещё полку." : " Что уцелело, уже на складе.") + (horde ? " Орда ушла, но стены остались побитыми." : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left ? " " + left + " снова спрятался в депо и ждёт вас." : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = [6, -7]; unstick(s); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
 }
 function victory() {
   if (current(s)) quests();

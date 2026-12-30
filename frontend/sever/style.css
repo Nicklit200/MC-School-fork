@@ -318,7 +318,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 
 .window .note b, .plan > p b { color: var(--gold); font-weight: 500; }
 .mats span { display: flex; flex-direction: column; line-height: 1.2; }
-.mats small { color: var(--dim); font-size: 0.82em; }
+.mats small { color: var(--dim); font-size: max(10.5px, 0.82em); }
 .hold { display: flex; align-items: center; gap: 1em; }
 .hold .line { flex: 1; height: 7px; }
 .plan.fort { width: calc(var(--u) * 56); max-width: 100%; }

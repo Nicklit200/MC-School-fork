@@ -292,8 +292,14 @@ describe('Sever station windows', () => {
     g.panel.open('craft', { tab: 'furnace', recipe: 'ingot' })
     click()
     expect([sum(s.chest, 'ingot'), sum(s.chest, 'iron')]).toEqual([0, 9])
+    // The second of two quick taps on the hand is not meant for it either.
     finger('pointerdown', op('make'))
     click()
+    expect([sum(s.chest, 'ingot'), sum(s.chest, 'iron')]).toEqual([0, 9])
+    const now = performance.now(), clock = vi.spyOn(performance, 'now').mockReturnValue(now + 400)
+    finger('pointerdown', op('make'))
+    click()
+    clock.mockRestore()
     expect([sum(s.chest, 'ingot'), sum(s.chest, 'iron')]).toEqual([1, 7])
   })
 

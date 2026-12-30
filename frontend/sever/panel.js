@@ -135,7 +135,7 @@ export function createPanel(g) {
     }
     const r = all[recipe], build = !!BUILDS[recipe], it = build ? r : ITEMS[recipe], miss = Object.fromEntries(missing(s, r.cost)), done = r.once && s.built.some((b) => b.t === recipe), locked = !staffed(s, r);
     const several = !build && many(recipe), top = several ? most(s, recipe) : 0, n = several ? Math.max(1, Math.min(times, top || 1)) : 1;
-    const stats = [r.n > 1 && r.n + " штук за раз", !build && facts(recipe), r.cells && "мест: " + r.cells].filter(Boolean).join(", "), where = build ? (r.shelf ? '<p class="have">' + shelves() + "</p>" : "") : have(recipe);
+    const stats = [r.n > 1 && num(r.n, "штука", "штуки", "штук") + " за раз", !build && facts(recipe), r.cells && "мест: " + r.cells].filter(Boolean).join(", "), where = build ? (r.shelf ? '<p class="have">' + shelves() + "</p>" : "") : have(recipe);
     return shelf +
       '<section class="plan make"><div class="blue">' + art(recipe) + "<h2>" + it.name + "</h2><small>" + (answer(recipe) || stats) + "</small>" + where + "</div><p" + (it.buff ? ' class="tale"' : "") + ">" + (build ? it.note : about(recipe, true)) + "</p>" + (it.buff ? '<p class="gain">' + glyph(BUFFS[it.buff].icon) + "<b>" + BUFFS[it.buff].name + ", " + it.long / 60 + " минут</b>" + BUFFS[it.buff].note + "</p>" : "") + mats(r.cost, n) +
       (locked ? '<p class="warn">' + (built(s, r.at) ? "Нужен верстак " + r.lvl + " уровня." : "Сначала постройте дома: " + BUILDS[r.at].name.toLowerCase() + ".") + "</p>" : build && s.zone ? '<p class="warn">Поставить можно только дома.</p>' : "") +
@@ -324,10 +324,11 @@ export function createPanel(g) {
     const figure = root.querySelector(".figure");
     if (figure) g.figure(figure, mode === "look" ? look : null);
   }
-  let fresh = false;
+  let fresh = false, since = 0;
   function open(id, o = {}) {
     g.pause();
     fresh = true;
+    since = performance.now();
     if (!mode && id !== "dialog") play(id === "store" ? "crate" : "open");
     // One window may follow another: the first one still has to finish.
     const done = onClose;
@@ -522,10 +523,10 @@ export function createPanel(g) {
     if (made && ["make", "roast"].includes(cmd)) fly();
   }
   // The finger that opened a window is still on the glass. What it leaves behind when it goes up is no tap on the button
-  // that has just appeared under it. Keys and tests have no finger: detail is 0.
+  // that has just appeared under it, and neither is the second of two quick taps. Keys and tests have no finger: detail is 0.
   root.addEventListener("pointerdown", () => (fresh = false), true);
   root.addEventListener("click", (e) => {
-    if (fresh && e.detail) return;
+    if (e.detail && (fresh || performance.now() - since < 300)) return;
     const b = e.target.closest("[data-op]");
     // The finger has counted already.
     if (hold?.ran) return release();
