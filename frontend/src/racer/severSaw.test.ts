@@ -334,6 +334,27 @@ describe('Sever saw in the game', () => {
     expect([NODES.tree.hits, NODES.oak.hits].map((n) => n * rules.WOOD.beat)).toEqual([1, 1.5])
   })
 
+  it('out of the backpack it is quiet as soon as the tree is down, and one tap on a zombie sends him there with it', () => {
+    s.gear.weapon = inv.make('machete')
+    s.bag[0] = inv.make('chainsaw')
+    run(0.2)
+    const o = tree()
+    Object.assign(s, { x: o.x, z: o.z + 1.2 })
+    delete o.left
+    g.use(o)
+    run(4, () => !g.world.objects.includes(o))
+    run(0.6)
+    const n = heard.length
+    run(1.5)
+    expect(since(n).filter((k) => /run|idle/.test(k))).toEqual([])
+    expect(s.gear.weapon.k).toBe('machete')
+    stage()
+    const f = g.spawn('walker', s.x + 3.5, s.z, { alert: true })
+    g.walkTo(f, f)
+    run(4, () => !g.foes.includes(f))
+    expect([g.foes.includes(f), s.hp]).toEqual([false, 100])
+  })
+
   it('says it once and waits when there is no room for the logs', () => {
     const o = tree()
     s.count['open:chest'] = 0
