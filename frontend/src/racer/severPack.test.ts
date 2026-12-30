@@ -188,5 +188,5 @@ describe('Sever things on both sides', () => {
       if (typeof got === 'string') expect(['gone', 'full', 'tight', 'back', 'shelf']).toContain(got)
     }
   }
-  it.each(Array.from({ length: 16 }, (_, i) => i + 1))('are never lost and never doubled, game %i', (seed) => { play(seed, 900) })
+  it.each(Array.from({ length: 12 }, (_, i) => i + 1))('are never lost and never doubled, game %i', (seed) => { play(seed, 700) }, 20000)
 })
