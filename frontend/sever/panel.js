@@ -4,7 +4,7 @@ import { POCKETS, hasOne, slotCount, shift, split, tidy, pour, equip, unequip, d
 import { glyph, mark, MARKS } from "./icons.js";
 import { play, setVolume } from "./sound.js";
 import { isGun, low, num, shots, shotsOf, sureOf } from "./guns.js";
-import { ROADS, RUN, isClear, left, lockOf, opensWith, progressOf, total } from "./roads.js";
+import { ROADS, feelOf, isClear, left, lockOf, opensWith, progressOf, total } from "./roads.js";
 import * as pit from "./campfire.js";
 import { arrange, many, most, room, stow, unload, used } from "./stock.js";
 import { lines } from "./people.js";
@@ -214,7 +214,7 @@ export function createPanel(g) {
     if (guide && place !== s.zone) return '<p class="trail free">' + glyph("check") + guide + " знает тропу в обход тумана</p>";
     if (!road) return free ? '<p class="trail free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>" : "";
     const rest = left(s, road), n = rest.reduce((a, b) => a + b, 0), been = progressOf(s, road).been;
-    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail"><b>' + road.length + " м</b>около " + Math.round(road.length / RUN.speed) + " с, опасно. " + (been || n < total(road) ? "В тумане " + (n === 1 ? "остался " : "осталось ") + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" +
+    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail"><b>' + road.length + " м</b>около " + Math.round(road.length / feelOf(road).speed) + " с, опасно. " + (been || n < total(road) ? "В тумане " + (n === 1 ? "остался " : "осталось ") + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" +
       (been || n < total(road) ? '<ul class="fields">' + road.groups.map((v, i) => '<li class="' + (rest[i] ? "" : "ok") + '">' + v.name + "<b>" + (rest[i] || glyph("check")) + "</b></li>").join("") + "</ul>" : "") + reward(road);
   }
   // Why it is worth clearing.
