@@ -5,7 +5,7 @@ import { gather } from "./stock.js";
 import { rekindle } from "./campfire.js";
 import { line, lines } from "./people.js";
 import { settled } from "./income.js";
-import { ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, FOLK, HEARTY, STURDY } from "./data.js";
+import { ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STURDY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const BIGPACK = 25;
@@ -47,7 +47,8 @@ export function fresh() {
     // The storehouse, see stock.js. It bears the name of the box that once was all of it.
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("water", 2), make("bolts", 3), ...Array(STORE - 5).fill(null)],
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
-    folk: {}, follow: null, prints: [], track: "main",
+    // cast: who sits in the lodge, in the adit, in the cage, drawn when the game begins, see people.js.
+    folk: {}, follow: null, cast: {}, prints: [], track: "main",
     // The old house has a level like a station. What the base brings by itself is counted in income.
     home: { t: "house", grade: 0 }, income: {},
     // What he had in his hand before he took the saw, see power.js.
@@ -275,8 +276,7 @@ export function afterDeath(s) {
 export const built = (s, t) => (t === "house" ? s.home : s.built.find((b) => b.t === t)) || null;
 // Stations keep their level in "grade", like walls do.
 export const levelOf = (s, t) => (built(s, t)?.grade || 0) + 1;
-// Nothing as long as the one it takes cannot be found yet.
-export const nextLevel = (b) => { const n = LEVELS[b?.t]?.[b.grade || 0]; return n && !FOLK[n.who].soon ? n : null; };
+export const nextLevel = (b) => LEVELS[b?.t]?.[b.grade || 0] || null;
 export const canRaise = (s, b) => { const n = nextLevel(b); return !!n && !!s.folk[n.who] && s.prints.length >= (n.prints || 0) && !missing(s, n.cost).length; };
 export function raise(s, b) {
   if (!canRaise(s, b)) return false;
@@ -289,8 +289,6 @@ export function raise(s, b) {
 // Is the station for this recipe there and good enough?
 // The stove belongs to the house, everything else has to be built.
 export const staffed = (s, r) => (!r.who || !!s.folk[r.who]) && (!r.at || r.at === "stove" || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1)));
-// Things of somebody who is not in the game yet are not spoken of.
-export const known = (r) => !FOLK[r.who]?.soon;
 // The side lines run beside the campaign and are read from the state, so any save can join: the people, see people.js,
 // and the closed doors.
 export const errands = (s) => { const list = [...lines(s), burglarLine(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };

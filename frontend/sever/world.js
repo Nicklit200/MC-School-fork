@@ -1,10 +1,10 @@
 // Lays out each place: ground, scenery, resources and who waits there.
 import * as T from "three";
 import { lockOf } from "./roads.js";
-import { LOOT, NODES, REGROW, FOLK, FORT, BUILDS, LOOSE, isTree } from "./data.js";
+import { LOOT, NODES, REGROW, FORT, BUILDS, LOOSE, SPOT, isTree } from "./data.js";
 import { put } from "./inventory.js";
 import { fillOf, isShelf } from "./stock.js";
-import { line, open, waits } from "./people.js";
+import { calling, guest, nameOf, open, waits } from "./people.js";
 import { worn } from "./guns.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
@@ -16,9 +16,9 @@ import { M, soil, crackTex, tileTex, tree, scenery, human, FACES, houseWall, flo
 export const SETTLE = 240;
 // Where people wait to be found: in which place, behind what, and who walks around it.
 export const WAITS = {
-  gunsmith: { zone: 3, t: "cell", at: [16, -13.5, 0], guard: [["walker", 14, -14.8], ["walker", 17, -11.2], ["runner", 14.4, -11.4]] },
-  carpenter: { zone: 1, t: "lodge", at: [14, -15, 0], guard: [["walker", 11.4, -12.2], ["walker", 16.6, -11.8], ["runner", 13.4, -10.8]] },
-  smelter: { zone: 2, t: "adit", at: [2, -17.6, 0], guard: [["heavy", 4.8, -13.8], ["walker", -1.4, -13.6], ["runner", 1.4, -12.4]] },
+  cell: { at: [16, -13.5, 0], guard: [["walker", 14, -14.8], ["walker", 17, -11.2], ["runner", 14.4, -11.4]] },
+  lodge: { at: [11, -13, 0], guard: [["walker", 8.4, -10.2], ["walker", 13.6, -9.8], ["runner", 10.4, -8.8]] },
+  adit: { at: [2, -17.6, 0], guard: [["heavy", 4.8, -13.8], ["walker", -1.4, -13.6], ["runner", 1.4, -12.4]] },
 };
 export const EDGE = 21.5;
 export const SIZE = 24;
@@ -241,9 +241,10 @@ export function createWorld(scene, s, arrive) {
     foe("heavy", x + 1.6, z + (z > 0 ? -1.4 : 1.4), { guard: true }); foe("walker", x + (x > 0 ? -2.2 : 2.6), z, { guard: true }); foe("runner", x, z + (z > 0 ? -2.6 : 2.6), { guard: true });
   }
   // Whoever has not been found yet, with those who have smelled him. The empty place stays.
-  for (const [k, w] of Object.entries(WAITS)) if (w.zone === zone && !FOLK[k].soon) {
-    add(w.t, ...w.at, { who: k, empty: !waits(s, k), open: open(s, k) });
-    if (waits(s, k) && !open(s, k) && (k === "carpenter" || line(s, k)?.id === "find")) for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });
+  for (const [p, w] of Object.entries(WAITS)) if (SPOT[p].zone === zone) {
+    const k = s.cast[p];
+    add(p, ...w.at, { who: k, empty: !waits(s, k), open: open(s, k) });
+    if (waits(s, k) && !open(s, k) && (p === "lodge" || calling(s, p))) for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });
   }
   if (place) {
     spots.push(place.start);
@@ -348,8 +349,8 @@ export function createWorld(scene, s, arrive) {
   if (!zone) for (const b of s.built) if (BUILDS[b.t]) add(b.t, b.x, b.z, b.rot, { built: b, ...(isShelf(b) ? { store: "chest", fill: fillOf(s, b) } : { store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined }) });
   if (!zone) for (const [k, h] of Object.entries(s.folk)) {
     // First a tent and a heap of boards, later a house of their own.
-    add(s.time - h.t > SETTLE ? "hut" : "camp", h.x, h.z, h.rot, { folk: k });
-    add("friend", ...doorstep(h), h.rot, { folk: k, rig: human(FACES[k]), name: FOLK[k].name });
+    add(s.time - h.t > SETTLE ? "hut" : "camp", h.x, h.z, h.rot, { folk: k, guest: guest(s, k) });
+    add("friend", ...doorstep(h), h.rot, { folk: k, rig: human(FACES[k]), name: nameOf(s, k) });
   }
   plan.length = 0;
   if (zone && !place) { const bike = s.built.find((b) => b.t === "bike"); if (bike) add("bike", spots[0][0] + 1.6, spots[0][1] + 0.4, 0.6, { built: bike, store: bike, name: BUILDS.bike.name }); }

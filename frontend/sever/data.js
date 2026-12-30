@@ -247,12 +247,19 @@ export const LEVELS = {
 export const HEARTY = 15, STURDY = 1.4;
 // What comes out of the mine, one after the other.
 export const ORES = ["coal", "iron", "lead", "coal", "sulfur", "iron", "coal", "copper", "lead", "iron", "coal", "sulfur", "stone", "iron", "coal", "lead", "copper", "sulfur", "coal", "iron"];
-// Who can be found. at: the station he makes better. lock: what he sits behind, tool: what opens it. seek and hid: where.
-// gifts: what he has ready now and then, pause: seconds until the next one, brings: what he has with him. soon: he is not in the game yet.
+// Where people sit and wait. zone: in which place, title and text: how the task is called, tool: what opens it, first: who
+// sat there before it was drawn anew in every game.
+export const SPOT = {
+  lodge: { zone: 1, title: "Дым над бором", text: "Найти, кто топит печь в бору", tool: ["axe", "crowbar"], first: "carpenter" },
+  adit: { zone: 2, title: "Стук из карьера", text: "Откопать того, кто стучит", tool: ["pick"], first: "smelter" },
+  cell: { zone: 3, title: "Голос в эфире", text: "Найти человека в депо", tool: [], first: "gunsmith" },
+};
+// Who can be found. at: the station he makes better. gifts: what he has ready now and then, pause: seconds until the next
+// one, brings: what he has with him. own: what he hands to the hero when he is free, and how much of it is left.
 export const FOLK = {
-  gunsmith: { name: "Семён", of: "Семёна", job: "оружейник", title: "Оружейник", line: "side", at: "gunbench", lock: "cell", seek: "он в Грузовом депо", hid: "в депо", home: ["Палатка Семёна", "Дом Семёна"], gifts: [["spring", 1], ["tube", 1], ["receiver", 1]], pause: 1440 },
-  carpenter: { name: "Егор", of: "Егора", job: "плотник", title: "Плотник", line: "wood", at: "saw", lock: "lodge", tool: ["axe", "crowbar"], seek: "он в Сосновом бору", hid: "в сторожке", home: ["Палатка Егора", "Дом Егора"], gifts: [["birchplank", 2], ["oakplank", 1], ["nails", 4]], pause: 720, brings: [["engine", 1]] },
-  smelter: { name: "Тимур", of: "Тимура", job: "плавильщик", title: "Плавильщик", line: "ore", at: "furnace", lock: "adit", tool: ["pick"], seek: "он в Ржавом карьере", hid: "в штольне", home: ["Палатка Тимура", "Дом Тимура"], gifts: [["ingot", 1], ["copperbar", 1], ["coal", 2]], pause: 720, soon: true },
+  gunsmith: { name: "Семён", job: "оружейник", title: "Оружейник", line: "side", at: "gunbench", home: ["Палатка Семёна", "Дом Семёна"], gifts: [["spring", 1], ["tube", 1], ["receiver", 1]], pause: 1440, own: ["smg", 45] },
+  carpenter: { name: "Егор", job: "плотник", title: "Плотник", line: "wood", at: "saw", home: ["Палатка Егора", "Дом Егора"], gifts: [["birchplank", 2], ["oakplank", 1], ["nails", 4]], pause: 720, brings: [["engine", 1]], own: ["chainsaw", 40] },
+  smelter: { name: "Тимур", job: "плавильщик", title: "Плавильщик", line: "ore", at: "furnace", home: ["Палатка Тимура", "Дом Тимура"], gifts: [["ingot", 1], ["copperbar", 1], ["coal", 2]], pause: 720, own: ["blade", 40] },
 };
 export const isTree = (t) => t === "tree" || t === "birch" || t === "oak" || t === "maple";
 // Where a thing is made: by hand, at a station, or with the wall button.

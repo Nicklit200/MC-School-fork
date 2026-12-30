@@ -51,18 +51,20 @@ export function toggle(s) {
   s.sheath = away ? null : w?.k || null;
   return s.gear.weapon.k;
 }
-// Somebody gives him his own old saw, right into the hand. What he had there goes into the backpack, or home when there is
-// no room for it. Returns what he should be told, or "" when he has a saw already and gets none.
+// Somebody gives him a thing of his own, right into the hand: an old saw, a gun with some shots left. What he had there goes
+// into the backpack, or home when there is no room for it. Returns what he should be told, or "" when he has one already
+// and gets none.
 export const OLD = 40;
+const LEFT = { gun: ["выстрел", "выстрела", "выстрелов"], weapon: ["удар", "удара", "ударов"] };
 export function handOver(s, k = "chainsaw", w = OLD) {
-  const old = s.gear.weapon;
+  const { slot, name } = ITEMS[k], old = s.gear[slot];
   if ([old, ...s.bag, ...s.chest].some((o) => o?.k === k)) return "";
-  s.gear.weapon = { ...make(k), w };
-  s.sheath = old?.k || null;
+  s.gear[slot] = { ...make(k), w };
+  if (slot === "weapon") s.sheath = old?.k || null;
   s.count["once:" + k] = 1;
   // It is his own from now on and stays with him at home, like everything he took along.
   if (s.took) s.took[k] = (s.took[k] || 0) + 1;
-  const told = ITEMS[k].name + " в руках: " + cuts(w);
+  const told = name + " в руках: " + (powered(k) ? cuts(w) : num(w, ...LEFT[slot]));
   if (!old) return told;
   grant(s, old.k, 1, old.w);
   return told + ". " + ITEMS[old.k].name + (s.bag.some((o) => o?.k === old.k) ? " в рюкзаке" : " ждёт дома на складе");
