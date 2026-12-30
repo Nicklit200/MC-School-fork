@@ -17,6 +17,7 @@ import { part, wreck } from "./wreck.js";
 import { Batch } from "./batch.js";
 import { ICONS, parked, wrecked } from "./moto.js";
 import { car } from "./car.js";
+import { carhall } from "./carhall.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -633,7 +634,7 @@ export function item(k) {
   if (["furnace", "saw", "gunbench", "loop", "gate", "siren", "bike", "moto", "sofa", "table", "chair", "stove", "cabinet", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
   if (k === "mine") return { mesh: (at) => { const m = mine(); m.rotation.set(0.22, -1.12, 0, "XYZ"); at?.add(m); return m; } };
   if (k === "trunk") return { mesh: (at) => { const m = scenery("bike", 1); at?.add(m); return m; } };
-  if (k === "garage" || k === "pickup") return { mesh: (at) => { const m = k === "garage" ? garage(0) : scenery("truck"); m.rotation.set(0.34, -1.12, 0, "XYZ"); at?.add(m); return m; } };
+  if (k === "garage" || k === "grom" || k === "carbay") return { mesh: (at) => { const m = k === "grom" ? scenery("truck") : k === "garage" ? garage(0) : carhall(true); m.rotation.set(k === "grom" ? 0.44 : 0.34, k === "grom" ? -0.72 : k === "carbay" ? -0.9 : -1.12, 0, "XYZ"); at?.add(m); return m; } };
   // A shelf half full: so one sees at once what it is for.
   if (SHELVES[k]) return { mesh: (at) => { const m = scenery(k, 2, 5); at?.add(m); return m; } };
   return g;
@@ -751,6 +752,7 @@ export function scenery(t, grade = 0, seed) {
   if (t === "mine") return mine();
   if (t === "garage") return garage(grade);
   if (t === "truck") return car();
+  if (t === "carbay") return carhall(!!grade);
   if (t === "titan") return vein();
   if (t === "furnace" && grade > 0) return forge();
   if (t === "adit") return adit(grade);

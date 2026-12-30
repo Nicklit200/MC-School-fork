@@ -12,6 +12,7 @@ import { ITEMS } from "./data.js";
 import { item, dispose } from "./models.js";
 import { more } from "./sound.js";
 import { horn } from "./parking.js";
+import { berth, catches, glide, hallOf, homed, house } from "./carbay.js";
 
 const { sin, cos, abs, min, max, hypot, atan2, sign, PI: P } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, around = (a) => atan2(sin(a), cos(a));
@@ -70,7 +71,7 @@ export function steer(c, dir, dt, lean = 0) {
 // ---------- in the game ----------
 export function createCars(g) {
   const { s } = g;
-  let list = [], at = null, sat = null, grip = null, armed = null, zoom = 1, thin = new Map(), beat = 0, bar = null, near = null;
+  let list = [], at = null, sat = null, grip = null, armed = null, dock = null, lean = 0, zoom = 1, thin = new Map(), beat = 0, bar = null, near = null;
   const idOf = (c) => [c.l, Math.round(c.x * 5), Math.round(c.z * 5)].join(":");
 
   // A new place: every car that stands in it.
@@ -84,12 +85,15 @@ export function createCars(g) {
       c.is = nature(c, s.zone);
       Object.assign(c, { v: 0, lid: 0, door: 0, spin: 0, shake: 0, lit: false, flat: !!c.o.flat || c.kind === "grom", moved: false, pace: c.m.pace * (c.o.flat ? 0.75 : c.kind === "grom" ? 0.85 : 1) });
       if (c.thing) { c.model = c.thing.g; c.thing.car = c; rest(c); }
+      if (c.kind === "grom") light(c);
       if (c.find) c.find.car = c;
       const old = s.zone && s.open["car:" + c.id];
       if (old) { wakeUp(c); place(c, ...old); world.parked(c); }
     }
   }
-  function leave() { grip = null; if (sat) { sat = null; show(false); } at = near = null; zoom = 1; }
+  // In its room it stands on concrete, and the lamps are on.
+  function light(c) { const on = !!homed(s), room = g.world.objects.find((o) => o.t === "carbay"); c.y = on ? 0.05 : 0; c.model.position.y = c.y; room?.g.userData.lights(on); }
+  function leave() { grip = dock = null; if (sat) { manned(sat.c, false); sat = null; show(false); } at = near = null; zoom = 1; }
   // Doors and lids as they stand while nobody touches them.
   function rest(c) { const u = c.model.userData; c.door = u.door ? (u.door.rest ? 1 : 0) : 0; c.half = u.door?.rest ? u.door.rest / u.door.open : 0; c.door = c.half; c.lid = c.find?.seen && c.find.kind.lid ? 1 : 0; swing(c); }
   // It leaves the big drawing of the place and gets a body of its own.
@@ -126,18 +130,21 @@ export function createCars(g) {
     if (hull(c, s) > NEAR || (c.l || 0) !== (s.l || 0)) return null;
     if (back && abs(u) < hw + 0.35 && boot(c)) return "boot";
     if (u > hw - 0.15 && abs(v - door) < 0.66 && !c.is.burnt) return "seat";
-    return "push";
+    // In its room it stays where it is.
+    return c.kind === "grom" && !s.zone && homed(s) ? null : "push";
   }
   const pickup = (c) => c.kind === "pickup";
   // The one he stands at, as a thing for the hand button.
   function hand() {
-    if (sat || grip) return null;
+    if (sat || grip || dock) return null;
     let best = null, bd = NEAR;
     for (const c of list) { if (abs(c.x - s.x) > 4.2 || abs(c.z - s.z) > 4.2) continue; const d = hull(c, s); if (d <= bd && (c.l || 0) === (s.l || 0)) { bd = d; best = c; } }
     if (best && g.world.place && !g.reaches(best)) best = null;
     near = best;
     if (!best) return (at = null);
-    const what = deed(best), { hw, hd, door } = best.m, [u, v] = seen(best, s), burnt = best.is.burnt, f = best.find;
+    const what = deed(best);
+    if (!what) return (at = null);
+    const { hw, hd, door } = best.m, [u, v] = seen(best, s), burnt = best.is.burnt, f = best.find;
     const q = what === "boot" ? spot(best, 0, burnt ? hd : -hd) : what === "seat" ? spot(best, hw, door) : spot(best, clamp(u, -hw, hw), clamp(v, -hd, hd));
     const h = (best.hand ??= { t: "car", r: 0.3, size: 1, car: best });
     Object.assign(h, q, { l: best.l, what, lock: what === "boot" ? f?.lock || null : null, name: f?.name, kind: f?.kind, seen: f?.seen });
@@ -173,16 +180,20 @@ export function createCars(g) {
     const to = side.find((q) => !g.world.blocked(q.x, q.z, 0.27, null, l)) || side[0];
     Object.assign(sat, { way: "out", t: by ? OUT * 0.55 : 0, from: { x: s.x, z: s.z }, to, by });
     c.lit = false;
+    manned(c, false);
     show(false);
     g.play(by ? "dent" : "hinge");
   }
+  // Its own sheet metal does not hide him from those who saw him get in.
+  const manned = (c, on) => { for (const o of [c.thing, c.solid]) if (o) o.manned = on; };
   // He sits, and nobody who has not seen him get in knows it.
   function settle() {
     const { c } = sat;
     Object.assign(sat, { way: "sit", t: 0 });
+    manned(c, true);
     g.play("shut");
     show(true);
-    for (const f of g.foes) if (f.alert && !f.spec.timid && !String(f.id).startsWith("wave")) { const d = hypot(f.x - s.x, f.z - s.z); if (d > 11 || (d > 3 && c.thing ? false : !!g.world.between(f, s))) { f.alert = false; f.home = { x: f.x, z: f.z }; f.calm = 0; } }
+    for (const f of g.foes) if (f.alert && !f.spec.timid && !String(f.id).startsWith("wave")) { const d = hypot(f.x - s.x, f.z - s.z); if (d > 11 || !!g.world.between(f, s)) { f.alert = false; f.home = { x: f.x, z: f.z }; f.calm = 0; } }
     if (!s.count["once:seat"]) { s.count["once:seat"] = 1; g.say("Кто не видел, как вы сели, тот вас не найдёт. Сигнал собирает толпу к машине", 5200); }
   }
   function sitting(dt) {
@@ -299,7 +310,7 @@ export function createCars(g) {
         c.moved = true;
         c.spin += (c.v * dt) / 0.34;
         place(c, to.x, to.z, to.rot);
-        g.moved?.(c);
+        if (rolls(c)) return true;
         grip.stuck = 0;
         if ((grip.sound -= dt) < 0) { grip.sound = 0.62; g.play("groan", 0.5 + min(1, abs(c.v)) * 0.5); g.noise(4.5); }
         if ((grip.path = (grip.path || 0) - dt) < 0) { grip.path = 0.5; g.world.parked(grip.from, c); Object.assign(grip.from, { x: c.x, z: c.z }); }
@@ -315,6 +326,72 @@ export function createCars(g) {
     g.facing += around(look - g.facing) * min(1, dt * 12);
     return true;
   }
+  // ---------- into its room ----------
+  // Before the gate it needs him no longer: it rolls in by itself and stands straight.
+  function rolls(c) {
+    const room = c.kind === "grom" && !s.zone && hallOf(s), way = room && !homed(s) && catches(room, c);
+    if (!way) return false;
+    release();
+    dock = { c, way, room, t: 0, long: 2.6, from: { x: c.x, z: c.z, rot: c.rot }, to: berth(s, room, way), sound: 0 };
+    g.play("groan");
+    return true;
+  }
+  function docking(dt) {
+    const { c, from, to, way, long } = dock, was = { x: c.x, z: c.z };
+    dock.t = min(1, dock.t + dt / long);
+    const q = glide(from, to, way, dock.t);
+    c.y = 0.05 * ease((dock.t - 0.3) * 2);
+    c.v = -way;
+    shove(c, q);
+    place(c, q.x, q.z, around(q.rot));
+    c.spin -= (hypot(c.x - was.x, c.z - was.z) / 0.34) * way;
+    if ((dock.sound -= dt) < 0) { dock.sound = 0.5; g.play("groan", 0.8); }
+    // He goes after it, and stands beside its nose when the lamps come on.
+    const far = c.m.hd + 0.75, by = spot(c, -1.55, way > 0 ? far : -far), [u, v] = seen(c, s), l = hypot(by.x - s.x, by.z - s.z);
+    if (abs(u) < c.m.hw + 0.3 && abs(v) < c.m.hd + 0.3) { const p = spot(c, sign(u || 1) * (c.m.hw + 0.32), v); s.x = p.x; s.z = p.z; }
+    else if (dock.t > 0.3 && l > 0.15) { const k = min(1, (dt * 2.6) / l); g.slide(s, (by.x - s.x) * k, (by.z - s.z) * k, 0.25, "hero"); dock.walk = (dock.walk || 0) + dt * 2.6; g.facing += around(atan2(by.x - s.x, by.z - s.z) - g.facing) * min(1, dt * 8); } else dock.walk = 0;
+    if (dock.t < 1) return;
+    if (!dock.done) {
+      dock.done = true;
+      c.v = 0;
+      dock.room.car = way;
+      house(s);
+      place(c, ...s.spots.truck);
+      g.unstick(s);
+      g.world.parked(c);
+      g.play("shut");
+      dock.left = 3.4;
+      dock.lamps = 0.5;
+    }
+    // A moment of silence, then the light, then he says it.
+    dock.left -= dt;
+    if (dock.lamps > 0 && (dock.lamps -= dt) <= 0) { g.play("clang", 0.7); light(c); g.home(c); }
+    if (l < 0.3) g.facing += around(atan2(c.x - s.x, c.z - s.z) - g.facing) * min(1, dt * 6);
+    if (dock.left <= 0 || (dock.left < 2.2 && g.pull() > 0.4)) dock = null;
+  }
+  // Where he has to push it: a frame on the floor of the room, and an arrow before the gate.
+  let guide = null;
+  function point() {
+    const room = grip?.c.kind === "grom" && !s.zone && !homed(s) && hallOf(s);
+    if (guide) guide.visible = !!room;
+    if (!room) return;
+    if (!guide) {
+      const q = document.createElement("canvas"), x = q.getContext("2d");
+      q.width = 128; q.height = 512;
+      x.strokeStyle = "#6ff0d8"; x.lineWidth = 7; x.lineJoin = "round";
+      x.strokeRect(12, 12, 104, 284);
+      x.fillStyle = "#6ff0d8";
+      for (let i = 0; i < 3; i++) { x.globalAlpha = 1 - i * 0.28; x.beginPath(); x.moveTo(64, 320 + i * 60); x.lineTo(104, 362 + i * 60); x.lineTo(104, 378 + i * 60); x.lineTo(64, 338 + i * 60); x.lineTo(24, 378 + i * 60); x.lineTo(24, 362 + i * 60); x.fill(); }
+      guide = new T.Mesh(new T.PlaneGeometry(2.3, 9.2).rotateX(-P / 2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(q), transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+      guide.renderOrder = 2;
+      guide.userData.shared = true;
+    }
+    if (guide.parent !== g.world.root) g.world.root.add(guide);
+    const to = berth(s, room, 1);
+    guide.position.set(to.x + sin(room.rot) * 1.95, 0.085, to.z + cos(room.rot) * 1.95);
+    guide.rotation.y = room.rot;
+    guide.material.opacity = 0.6 + 0.3 * sin(beat * 4);
+  }
   // Whoever is in its way is pushed aside, slowly.
   function shove(c, to) {
     for (const f of g.foes) {
@@ -328,10 +405,14 @@ export function createCars(g) {
   }
   // Asked before he walks: true when his feet belong to the car now.
   function hold(dt, dir, held) {
-    if (sat) return true;
+    if (sat || dock) return true;
     if (grip) return drag(dt, dir, held);
     if (!held) armed = null;
-    // Only when he laid his hand on this car: whoever walks past one with his thumb on the button goes on walking.
+    // Only when he laid his hand on this car, or leans against it with his thumb on the button: whoever walks past one goes
+    // on walking.
+    const l = at ? hypot(at.x - s.x, at.z - s.z) || 1 : 1;
+    lean = held && dir && at && ((at.x - s.x) * dir.x + (at.z - s.z) * dir.z) / l > 0.6 && hull(at.car, s) < 0.5 ? lean + dt : 0;
+    if (lean > 0.25) armed = at.car;
     if (!dir || !armed || at?.car !== armed) return false;
     grab(armed);
     armed = null;
@@ -401,6 +482,7 @@ export function createCars(g) {
   function step(dt) {
     beat += dt;
     if (sat) sitting(dt);
+    if (dock) docking(dt);
     if (near && !near.model && hull(near, s) < NEAR) wakeUp(near);
   }
   function animate(dt) {
@@ -421,10 +503,12 @@ export function createCars(g) {
       if (c.fade > 0 && (c.fade -= dt) <= 0) c.lit = false;
     }
     shine();
-    zoom += ((sat && sat.way !== "out" ? 0.74 : grip ? 1.1 : 1) - zoom) * min(1, dt * 3);
+    point();
+    zoom += ((sat && sat.way !== "out" ? 0.74 : grip ? 1.1 : dock ? 0.92 : 1) - zoom) * min(1, dt * 3);
   }
   // Called after the usual pose.
   function posture(r) {
+    if (dock?.walk) { const a = sin(dock.walk * 2.3); r.legs.forEach((leg, i) => { leg.up.rotation.x = (i ? a : -a) * 0.5; leg.low.rotation.x = 0.1 + max(0, i ? -a : a) * 0.7; }); r.arms.forEach((arm, i) => { arm.up.rotation.x = (i ? -a : a) * 0.45; arm.low.rotation.x = -0.5; }); }
     if (grip) {
       const { c, side, step: far } = grip, w = min(1, abs(c.v) / 0.5), k = min(1, grip.t * 5), a = sin(far * 4.2), to = (o, axis, v) => { o[axis] += (v - o[axis]) * k; };
       r.legs.forEach((leg, i) => { const q = (i ? -a : a) * 0.62 * w; to(leg.up.rotation, "x", -0.34 - q); to(leg.low.rotation, "x", 0.42 + max(0, i ? a : -a) * 0.5 * w); });
@@ -470,11 +554,11 @@ export function createCars(g) {
   return {
     enter, leave, hand, use, hold, step, animate, posture, bang, reach, key, release, hull, out, wakeUp, place, climb, grab,
     // Whoever pushes wants to see where the other end goes.
-    gaze: (eye) => (grip ? { x: eye.x + (grip.c.x - eye.x) * 0.8, z: eye.z + (grip.c.z - eye.z) * 0.8 } : eye),
-    get list() { return list; }, get sat() { return sat; }, get grip() { return grip; }, get zoom() { return zoom; },
+    gaze(eye) { const c = grip?.c || dock?.c, k = dock ? 0.62 : 0.8; return c ? { x: eye.x + (c.x - eye.x) * k, z: eye.z + (c.z - eye.z) * k } : eye; },
+    get list() { return list; }, get sat() { return sat; }, get grip() { return grip; }, get dock() { return dock; }, get zoom() { return zoom; },
     // Is he out of sight in it? And are his hands full?
-    get hides() { return sat?.way === "sit"; }, get busy() { return !!sat || !!grip; },
-    get line() { return !sat ? (grip ? (grip.stuck > 0.25 ? "Дальше не едет" : "Толкаю") : "") : sat.way !== "sit" ? "" : sat.hits ? "Вас сейчас вытащат!" : "Вас не видно"; },
+    get hides() { return sat?.way === "sit"; }, get busy() { return !!sat || !!grip || !!dock; },
+    get line() { return dock ? (dock.done ? "" : "Сам пошёл") : !sat ? (grip ? (grip.stuck > 0.25 ? "Дальше не едет" : "Толкаю") : "") : sat.way !== "sit" ? "" : sat.hits ? "Вас сейчас вытащат!" : "Вас не видно"; },
     // Where the light of its lamps falls, for a lamp the game has to spare.
     get lamp() { const c = sat?.c; return c?.lit && sat.way === "sit" ? { ...spot(c, 0, c.m.hd + 3), y: 1.3 } : null; },
   };

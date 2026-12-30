@@ -17,6 +17,7 @@ import { dwell, whole } from "./manor.js";
 import { AT, onTrack } from "./adit.js";
 import { villager } from "./homes.js";
 import { covers, deskOf, park, partsOf, berthOf } from "./bay.js";
+import * as hall from "./carbay.js";
 import { MEASURES, chassis } from "./chassis.js";
 import { M, soil, crackTex, tileTex, tree, scenery, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
 
@@ -49,7 +50,7 @@ export const MOODS = [
 const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, moto: 0.55, oldmoto: 0.8, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, titan: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
 const BOXES = { cell: [2.7, 1.25], lodge: [1.9, 1.45], adit: [4.6, 2.5], mine: [1.4, 1.95], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [0.98, 2.5], pickup: [0.9, 2.15], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1],
   // What is longer than deep, so that it matters which way it is turned.
-  garage: [2.3, 1.8], moto: [0.46, 1.12], bench: [1, 0.5], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], cabinet: [0.59, 0.32], board: [0.8, 0.12], bike: [0.3, 1] };
+  garage: [2.3, 1.8], carbay: hall.HALF, moto: [0.46, 1.12], bench: [1, 0.5], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], cabinet: [0.59, 0.32], board: [0.8, 0.12], bike: [0.3, 1] };
 // Nobody runs into these, but they need their room when he puts something down.
 const FLAT = { floor: [1, 1], rug: [1.15, 0.75], junk: [0.75, 0.75], stump: [0.32, 0.32], rubble: [0.95, 0.3] };
 // The cars at home and in the quarry and the depot, and what they are measured by.
@@ -66,6 +67,7 @@ function sized(o) {
   if (CARS[o.t]) o.turned = { hw: b[0], hd: b[1], c: Math.cos(o.rot), s: Math.sin(o.rot) };
   // Into a garage one can go: only what stands in it stops somebody. desk: what his hand means in there.
   if (o.t === "garage" && o.x !== undefined) Object.assign(o, { parts: partsOf(o, o.built?.grade), desk: deskOf(o), high: 3.2 });
+  if (o.t === "carbay" && o.x !== undefined) Object.assign(o, { parts: hall.partsOf(o), desk: hall.deskOf(o), high: 3.4 });
   return o;
 }
 // The room something takes: a box, or a circle when it has only a radius.
@@ -223,7 +225,7 @@ export function createWorld(scene, s, arrive) {
     // Nothing grows into a car.
     if (!zone && objects.some((o) => o.turned && leans(o, x, z, 0.6))) return;
     if (!zone && Object.values(s.folk).some((h) => Math.hypot(h.x - x, h.z - z) < 2.8)) return;
-    if (!zone && s.built.some((b) => (b.t === "mine" ? Math.hypot(b.x - x, b.z - z) < 2.6 : b.t === "garage" && covers(b, { x, z }, 0.5)))) return;
+    if (!zone && s.built.some((b) => (b.t === "mine" ? Math.hypot(b.x - x, b.z - z) < 2.6 : b.t === "garage" ? covers(b, { x, z }, 0.5) : b.t === "carbay" && hall.covers(b, { x, z }, 0.5)))) return;
     if (t === "rock" && zone === 2) t = [t, "lead", "sulfur", t][i % 4];
     reseed(1000 + i * 77);
     add(t, x, z, rot, { id, node: NODES[t], loot: s.rests[id] ? s.rests[id] : t === "crate" ? lootFor(zone > 2 ? LOOT.depot : zone > 1 ? LOOT.army : lockOf(s, 2) ? LOOT.field : LOOT.crate) : t === "cache" ? lootFor({ chip: [1, 1, 1], bolts: [1, 3, 0.8], tape: [1, 2, 0.6], bandage: [1, 2, 0.6] }) : null });
@@ -378,7 +380,8 @@ export function createWorld(scene, s, arrive) {
     const n = {};
     for (const o of objects) if (LOOSE[o.t]) o.spot = o.t + ((n[o.t] = (n[o.t] || 0) + 1) > 1 ? n[o.t] : "");
     for (const o of [...objects]) if (s.spots[o.spot]) set(o, ...s.spots[o.spot]);
-    // And where he has pushed the car to.
+    // And where he has pushed the car to, or the room where it stands now.
+    hall.house(s);
     if (s.spots.truck) set(objects.find((o) => o.t === "truck"), ...s.spots.truck);
     for (const o of holes) { objects.push(o); if (s.mended.includes(o.hole)) mend(o); }
     for (const q of s.ruins) add("rubble", q.x, q.z, q.rot, { ruin: q });
@@ -450,7 +453,7 @@ export function createWorld(scene, s, arrive) {
     return !A.size || !B.size || [...A].some((n) => B.has(n));
   }
   // First barrier on the straight line between two points. Shots pass windows and slits.
-  const TALL = ["container", "truck", "pickup", "ruin", "well", "garage"];
+  const TALL = ["container", "truck", "pickup", "ruin", "well", "garage", "carbay"];
   const AFAR = { t: "storey" };
   function between(a, b, shot) {
     const floor = a.l || 0;
@@ -533,7 +536,7 @@ export function createWorld(scene, s, arrive) {
     return { maps, work(ms) { for (const end = performance.now() + ms; ;) { if (job.next().done) return true; if (performance.now() > end) return false; } } };
   }
   // The concrete of the garage.
-  const slab = (x, z) => { const o = !zone && s.built.length && objects.find((v) => v.t === "garage"); return !!o && Math.abs(o.x - x) < o.hw && Math.abs(o.z - z) < o.hd; };
+  const slab = (x, z) => { const o = !zone && s.built.length && objects.find((v) => (v.t === "garage" || v.t === "carbay") && Math.abs(v.x - x) < v.hw && Math.abs(v.z - z) < v.hd); return !!o; };
   // Everything that has wheels, see cars.js: where it stands, what stops others at it, and what lies in its boot.
   const cars = place ? place.cars : objects.filter((o) => CARS[o.t]).map((o) => ({ name: CARS[o.t], o: {}, x: o.x, z: o.z, rot: o.rot, l: 0, y: 0, thing: o, find: null }));
   function roll(c, x, z, rot) {

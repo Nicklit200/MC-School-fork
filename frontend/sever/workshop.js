@@ -140,8 +140,9 @@ export function createWorkshop(g) {
     // In every picture, for the one in the yard. people: who works there, see life.js.
     live(o, dt, people) {
       if (o.mown !== o.x + ":" + o.z + ":" + o.rot) { o.mown = o.x + ":" + o.z + ":" + o.rot; mow(o.g.parent, o); }
-      if (rise) build(dt);
-      if (birth) born(dt);
+      if (rise?.o === o) build(dt);
+      if (birth && o.t === "garage") born(dt);
+      if (o.t !== "garage") return;
       const p = people.find((v) => v.lit && v.at?.hands === "weld" && v.w > 0.6 && !v.inside), on = !!p && arc(p.t);
       flash.forEach((m, i) => {
         m.visible = on;

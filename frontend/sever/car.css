@@ -7,3 +7,12 @@
 #carbar .horn { right: calc(var(--er) - var(--k) * 0.6); bottom: calc(var(--eb) + var(--k) * 59.8); width: calc(var(--k) * 61.3); height: calc(var(--k) * 61.3); border-color: #ffc94fb0; color: #ffe2a0; }
 #carbar .lamps { right: calc(var(--er) + var(--k) * 4); bottom: calc(var(--eb) + var(--k) * 130); }
 #carbar .pocket { right: calc(var(--er) + var(--k) * 66); bottom: calc(var(--eb) + var(--k) * 74); }
+
+/* The card of «Гром»: what is missing and where it will be found. */
+.grom .needs.parts { gap: 0; margin: 0; }
+.grom .needs.parts li { display: grid; grid-template-columns: 1.3em minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: center; gap: 0.5em; padding: 0.24em 0.2em; border-bottom: 1px solid #ffffff14; }
+.grom .needs.parts b { font-weight: 600; color: #ffe2a0; }
+.grom .needs.parts span { color: var(--dim); }
+.grom .note { margin: 0; }
+.make.grom .blue { position: relative; align-items: flex-start; justify-content: center; padding: 0.3em 0.6em 0.3em 64%; text-align: left; }
+.make.grom .blue .art { position: absolute; left: 1%; top: 3%; bottom: 3%; width: 62%; height: auto; max-width: none; min-height: 0; }

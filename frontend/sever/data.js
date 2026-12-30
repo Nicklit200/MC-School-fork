@@ -237,6 +237,8 @@ export const BUILDS = {
   siren: { name: "Сирена", cost: { ingot: 2, copperbar: 1, tape: 1 }, note: "Созывает Орду, когда вы готовы. За победу есть награда.", once: true, at: "bench" },
   bike: { name: "Велосипед с багажником", cost: { wheel: 2, chain: 1, ingot: 6, bolts: 4, tape: 2 }, note: "На нём доезжают до депо, фермы, больницы и городка. В багажнике 15 ячеек, дома всё из него само ложится на склад.", cells: 15, once: true, at: "bench" },
   garage: { name: "Гараж", cost: { plank: 16, ingot: 8, stone: 10, nails: 12, bolts: 6 }, note: "Крыша для велосипеда и место для работы. С механиком здесь соберут мотоцикл.", once: true },
+  // The room for the car. He builds it with his own hands, nobody has to live here for it, see carbay.js.
+  carbay: { name: "Автобокс", cost: { plank: 20, ingot: 10, stone: 16, nails: 16, bolts: 8 }, note: "Большой гараж для «Грома»: ворота, яма, свет. Закатите машину внутрь, руками.", once: true },
   moto: { name: "Мотоцикл", cost: { frame: 1, block: 1, gastank: 1, tyre: 2, battery: 1, steel: 4, bolts: 8, tape: 2 }, note: "Быстрее велосипеда и увозит вдвое больше: 30 ячеек. На каждую поездку нужна канистра бензина.", cells: 30, once: true, at: "garage", lvl: 2, who: "mechanic" },
   radio: { name: "Радиостанция", cost: { chip: 3, ingot: 4, bolts: 4, tape: 2 }, note: "Передайте координаты спасателям.", once: true, at: "bench" },
 };

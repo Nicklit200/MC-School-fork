@@ -13,13 +13,13 @@ const IRON = 0x47525a, DARK = 0x2b3338, SUN = 0xe9b83a, TILES = [0x98928c, 0x8b8
 const bead = new T.SphereGeometry(0.5, 6, 4), ring = new T.TorusGeometry(0.5, 0.17, 5, 12), rod8 = new T.CylinderGeometry(0.5, 0.5, 1, 8);
 const UP = new T.Vector3(0, 1, 0), way = new T.Quaternion(), lean = new T.Euler();
 // A bar from one point to another.
-function bar(k, kind, hex, a, b, r, geo = rod8) {
+export function bar(k, kind, hex, a, b, r, geo = rod8) {
   const from = new T.Vector3(...a), to = new T.Vector3(...b), l = from.distanceTo(to);
   lean.setFromQuaternion(way.setFromUnitVectors(UP, to.clone().sub(from).normalize()), "YXZ");
   return k.add(kind, geo, hex, from.add(to).multiplyScalar(0.5).toArray(), [r, l, r], [lean.x, lean.y, lean.z]);
 }
 // Corrugated iron: a sheet with its ribs. turn: around y, slope: how far its front end is lifted.
-function sheet(k, [x, y, z], w, long, hex, { turn = 0, flat = false, slope = 0 } = {}) {
+export function sheet(k, [x, y, z], w, long, hex, { turn = 0, flat = false, slope = 0 } = {}) {
   const c = Math.cos(turn), n = Math.sin(turn), at = (u, v, out) => (flat ? [x + u, y + out, z + v] : [x + u * c + out * n, y + v, z - u * n + out * c]);
   k.add("metal", box, hex, [x, y, z], flat ? [w, 0.03, long] : [w, long, 0.03], [flat ? -slope : 0, turn, 0], 0.5);
   for (let i = 0; i < 4; i++) k.add("metal", box, hex, at(-w * 0.375 + i * w * 0.25, 0, flat ? 0.022 : 0), flat ? [0.045, 0.035, long] : [0.045, long, 0.075], [flat ? -slope : 0, turn, 0], 0.3);
@@ -41,7 +41,7 @@ function board(k, X, Y, Z, back) {
 }
 
 // ---------- the pieces ----------
-const tyre = (k, x, y, z, r, tilt = [P / 2, 0, 0]) => k.add("plain", ring, 0x1f2124, [x, y, z], [r * 2, r * 2, r * 1.5], tilt);
+export const tyre = (k, x, y, z, r, tilt = [P / 2, 0, 0]) => k.add("plain", ring, 0x1f2124, [x, y, z], [r * 2, r * 2, r * 1.5], tilt);
 function spanner(k, at, l, turn, hex = 0xc3ccd0) {
   const [x, y, z] = at, u = Math.sin(turn), v = Math.cos(turn);
   // On the left wall: it hangs along z and y.
@@ -160,7 +160,7 @@ const LIGHT = [
   [[0xff9a3c, 0.95, 0.075, 0.35, 3.5, 3.3, true], [0xffc070, 0.75, 0.077, 0.5, 1.9, 1.8, true], [0xffc878, 0.5, 1.92, 1, 1.25, 1.25], ...Array.from({ length: 9 }, (_, i) => [0xffa040, -2 + i * 0.53, 2.2, -0.62, 0.36, 0.36])],
 ];
 let halo = null;
-function shine(list) {
+export function shine(list) {
   if (!halo) {
     const c = document.createElement("canvas"), x = c.getContext("2d");
     c.width = c.height = 64;

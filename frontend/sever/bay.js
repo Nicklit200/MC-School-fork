@@ -92,6 +92,7 @@ export function jobs(at, grade, moto, n = 0) {
   const all = WORK.filter((q) => (q.lvl || 1) <= grade + 1 && (q.moto === undefined || q.moto === moto));
   return all.map((_, i) => all[(i + n) % all.length]).map((q) => ({ ...inYard(at, q), look: inYard(at, { x: q.look[0], z: q.look[1] }), hands: q.hands }));
 }
-// And the old pickup: he lies under its nose, his feet stick out. at: where his feet are, he looks away from it.
-export const PIT = [[0.2, 3.95], [-0.25, 3.95]];
-export const under = (o) => PIT.map(([x, z]) => ({ ...inYard(o, { x, z }), look: inYard(o, { x, z: 9 }), hands: "under" }));
+// And the old car: he lies under its nose, his feet stick out, or under its tail when it stands in its room with the nose to
+// the wall. at: where his feet are, he looks away from it. It stands as it was pushed, not in quarters.
+export const PIT = [[0.2, 3.7], [-0.25, 3.7]];
+export const under = (o, tail) => PIT.map(([x, z]) => { const k = tail ? -1 : 1, c = Math.cos(o.rot || 0), n = Math.sin(o.rot || 0), at = (z) => ({ x: o.x + x * c + z * k * n, z: o.z + z * k * c - x * n }); return { ...at(z), look: at(9), hands: "under" }; });
