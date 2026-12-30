@@ -29,7 +29,7 @@ export const MOTO = { ...RIDE, engine: true, speed: 17, strafe: 8.5, ease: 0.8, 
 // And in the car: half as fast again, heavy and wide. It does not dodge the small ones, they fly over its bonnet, and what that
 // costs is paid by the car, see ramming.js. bump, wall, crash, hop: what a small one, a big one, something high and something low
 // take from it, out of a hundred. nose: so far its front is before the one who drives.
-export const CAR = { ...MOTO, car: true, speed: 25.5, strafe: 8.5, ease: 0.95, brake: 0.8, appear: 80, clear: 54, heard: 104, grab: 19, leap: 30, lay: 96, lane: 10.5, most: 52, spare: 4, start: 78, quiet: 86, touch: 1.2, stumble: 0.4, gear: 1.15, loud: 1.5, long: 1.1, air: 0.3, few: 1.15, big: 0.08, rows: 0.17, thin: 0.12, bump: 1.6, wall: 19, crash: 24, hop: 4, nose: 1.25 };
+export const CAR = { ...MOTO, car: true, speed: 25.5, strafe: 8.5, ease: 0.95, brake: 0.8, appear: 80, clear: 54, heard: 104, grab: 19, leap: 30, lay: 96, lane: 10.5, most: 56, spare: 4, start: 78, quiet: 86, touch: 1.2, stumble: 0.4, gear: 1.15, loud: 1.5, long: 1.1, air: 0.3, few: 1.25, big: 0.14, rows: 0.28, thin: 0.12, bump: 2.2, wall: 28, crash: 28, hop: 4, nose: 1.25 };
 // With the searchlight on its roof he sees further.
 export const BEAM = { ...CAR, appear: 100, clear: 70, lay: 116 };
 // by: what he rides: "moto", "grom", "foot" when he has had to get out, or nothing. A road for his feet is run whatever waits

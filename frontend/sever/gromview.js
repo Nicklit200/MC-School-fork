@@ -25,7 +25,7 @@ function repair(s, { art, btn, part }) {
   const n = done(s), next = PARTS.includes(part) && !isOn(s, part) ? part : PARTS.find((k) => !fitNo(s, k)) || PARTS.find((k) => ready(s, k)) || PARTS.find((k) => !isOn(s, k)), why = fitNo(s, next), away = !ready(s, next), room = barred(s);
   const tile = (k) => { const ok = isOn(s, k), here = ready(s, k); return '<button data-op="grom:see:' + k + '" class="' + (ok ? "in" : here ? "here" : "short") + (k === next ? " next" : "") + '" aria-label="' + ITEMS[k].name + (ok ? ": стоит" : here ? ": можно ставить" : ": " + have(s, k) + " из " + NEED[k]) + '">' + art(k) + "<b>" + (ok ? glyph("check") : here ? "есть" : NEED[k] > 1 ? have(s, k) + " / " + NEED[k] : glyph("search")) + "</b></button>"; };
   return '<section class="plan make grom"><div class="blue">' + art("grom") + "<h2>" + NAME + "</h2><small>" + (homed(s) ? n + " из 6 деталей на месте" : hallOf(s) ? "закатите его в автобокс" : "ржавеет во дворе") + '</small></div><div class="tiles six">' + PARTS.map(tile).join("") + "</div>" +
-    '<p class="where"><b>' + ITEMS[next].name + ":</b> " + (away ? short(why.split(": ").slice(1).join(": ") || why) : next === "v8" && /схема/.test(why) ? short(why) : "лежит дома, можно ставить") + "</p>" + (room ? '<p class="warn">' + room + ".</p>" : "") +
+    '<p class="where"><b>' + ITEMS[next].name + ":</b> " + (away ? why.split(": ").slice(1).join(": ") || why : next === "v8" && /схема/.test(why) ? short(why) : room ? "лежит дома" : "лежит дома, можно ставить") + "</p>" + (room ? '<p class="warn">' + room + ".</p>" : "") +
     "<footer>" + btn("grom:fit:" + next, "Поставить", "gold wide", !!why) + "</footer></section>";
 }
 // It runs: how whole it is and what a trip takes.

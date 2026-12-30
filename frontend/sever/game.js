@@ -10,7 +10,7 @@ import { createMoment } from "./moment.js";
 import { aside, barred, build, crumble, hindrance, novel, repairs, scrap, titleOf } from "./yard.js";
 import { glyph, MARKS, sign } from "./icons.js";
 import { ROADS, RUN, firstLock, isRun, left, lockOf, opensWith, leg, trip } from "./roads.js";
-import { BACK, NEWS, TIGHT, WHY, depart, grounded, lack, mount, oiled } from "./cycle.js";
+import { BACK, NEWS, TIGHT, WHY, depart, grounded, isFar, lack, mount, oiled } from "./cycle.js";
 import { PAINTS, ROAR, TITLE as LOUD, chore, dents, done as mounted, fit, hang, mend as steelIt, paint, runs, shape, towed } from "./grom.js";
 import { LIE, where as whereabouts } from "./wheels.js";
 import { createParts } from "./parts.js";
@@ -1440,7 +1440,8 @@ function openStore(o) {
     // The first look makes a storehouse of it: what he carries goes onto the shelves, and he is told so.
     return panel.open("stock", { onClose: () => { const first = !s.count["open:chest"]; event("open:chest"); if (first) brought(unload(s), true); changed(); } });
   }
-  panel.open("store", { ...(o.t === "bike" || o.t === "moto" ? { art: o.t } : {}), name: o.t === "bike" ? "Багажник" : o.t === "moto" ? "Багажник мотоцикла" : o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", once: o.t === "truck" || o.t === "gift", only: o.store === "closet" ? WEARS : null, onClose: () => {
+  const grom = o.t === "truck" && runs(s);
+  panel.open("store", { ...(o.t === "bike" || o.t === "moto" ? { art: o.t } : grom ? { art: "grom" } : {}), name: o.t === "bike" ? "Багажник" : o.t === "moto" ? "Багажник мотоцикла" : grom ? "Багажник «Грома»" : o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", once: (o.t === "truck" && !grom) || o.t === "gift", only: o.store === "closet" ? WEARS : null, onClose: () => {
     if ((o.loot || o.t === "corpse") && !list.some(Boolean)) finish(o);
     if (key) event(key);
     if (o.store !== "closet") onwards(had);
@@ -1661,7 +1662,7 @@ const cars = createCars({
   // His hand at the car in its room: he puts in what he has, or he sees what is still missing.
   fix() { const { k } = chore(s); if (!k) return panel.open("craft", { tab: "carbay", recipe: "grom" }); garage(k === "mend" ? k : "fit:" + k); },
   // He sits in it and wants to go.
-  drive() { if (s.wave) return say("Сначала отбейте атаку"); panel.open("map", { place: goalZone() ?? (s.zone ? 0 : 1) }); },
+  drive() { if (s.wave) return say("Сначала отбейте атаку"); const to = goalZone(); panel.open("map", { place: s.zone ? 0 : isFar(to) ? to : Math.max(1, ZONES.findIndex((z, i) => isFar(i) && !lockOf(s, i))) }); },
   // It stands in its room for the first time: the one thing he says about it.
   home() { shake = 0.1; speak("Вот теперь ты дома."); if (!s.count["once:grom"]) { s.count["once:grom"] = 1; gainXp(40); } changed(); },
   job: (j) => (job = j), busy: (c) => !!job && (job.o === c.hand || job.o === c.find), search: (f) => search(f), store: (o) => openStore(o), give: (k, n) => !give(s, k, n),
@@ -1673,9 +1674,10 @@ function garage(what) {
   const [cmd, k] = what.split(":"), was = runs(s), ok = cmd === "fit" ? fit(s, k) : cmd === "kit" ? hang(s, k) : cmd === "paint" ? paint(s, +k) : steelIt(s);
   if (!ok) return void play("full");
   repose();
-  if (cmd !== "mend") gainXp(cmd === "paint" ? 10 : 35);
   arrange(s);
   const first = !was && runs(s), n = mounted(s);
+  // Should that be a new level, its title is gone before the one of the car.
+  if (cmd !== "mend") gainXp(first ? 155 : cmd === "paint" ? 10 : 35);
   changed();
   cars.work(cmd === "paint" || cmd === "mend" ? cmd : k, () => {
     if (first) return cars.alive(() => {
@@ -1683,7 +1685,6 @@ function garage(what) {
       banner(FOLK.mechanic.name + ": «" + ROAR + "»", LOUD[0]);
       const he = resident("mechanic");
       if (he) bubble.say(he, ROAR, 2.6);
-      gainXp(120);
       later.push({ t: TITLE + 0.4, then: () => speak("Вот теперь поедем.") });
       changed();
     });

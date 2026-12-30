@@ -88,6 +88,18 @@ function maker(run, road, feel, z) {
   };
   return c;
 }
+// Only for a car, in place of a wall: two rows shoulder to shoulder right across its way. Now and then a big one stands in the first one.
+function ranks(c) {
+  for (let j = 0; j < 2; j++) {
+    let last = 1;
+    for (let x = max(-c.W, c.x - 9.5) + j * 0.8; x < min(c.W, c.x + 9.5); x += 1.62 + c.rnd() * 0.2) {
+      const big = !j && last < 1 && c.rnd() < c.feel.rows;
+      last = big ? 2 : last - 1;
+      c.put("stand", x, c.z + 2 + j * 3.4 + c.rnd() * 1.2, { look: big ? "heavy" : c.small(), deaf: true, full: true });
+    }
+  }
+  return 11;
+}
 const PATTERNS = {
   // Single ones all over the field, one of them right in his way.
   strays(c) {
@@ -198,7 +210,7 @@ const PATTERNS = {
   },
   // Only for a motorcycle: shoulder to shoulder from edge to edge. There is no gap, he has to go through the small ones.
   wall(c) {
-    if (c.feel.car) return PATTERNS.rows(c);
+    if (c.feel.car) return ranks(c);
     // From his side to the other one: should there be too many at once, the hole is where he is not.
     const way = c.run.x > 0 ? -1 : 1;
     let last = 1;
@@ -218,18 +230,6 @@ const PATTERNS = {
     for (let i = 0; i < n; i++) { const a = i * 2.4 + c.rnd() * 0.5, r = 1.15 * Math.sqrt(i + 0.4); c.put("stand", x + Math.cos(a) * r * 1.9, c.z + 6 + Math.sin(a) * r * 1.2, { look: c.small(), deaf: i % 3 > 0, wake: 9, full: true }); }
     for (let i = 0; i < big; i++) c.put("stand", x + (c.rnd() - 0.5) * 8, c.z + 4 + i * 5 + c.rnd() * 2, { look: "heavy", deaf: true, full: true });
     return 18;
-  },
-  // Only for a car: two rows shoulder to shoulder right across its way. Now and then a big one stands in the first one.
-  rows(c) {
-    for (let j = 0; j < 2; j++) {
-      let last = 1;
-      for (let x = max(-c.W, c.x - 9.5) + j * 0.8; x < min(c.W, c.x + 9.5); x += 1.62 + c.rnd() * 0.2) {
-        const big = !j && last < 1 && c.rnd() < c.feel.rows;
-        last = big ? 2 : last - 1;
-        c.put("stand", x, c.z + 2 + j * 3.4 + c.rnd() * 1.2, { look: big ? "heavy" : c.small(), deaf: true, full: true });
-      }
-    }
-    return 11;
   },
   // Only for a car: big ones left and right, one after the other, small ones run between them.
   gauntlet(c) {

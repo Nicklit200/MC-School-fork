@@ -2,6 +2,7 @@
 // hangs on it: the bonnet with the scoop before him, the wheel in his hands, three dials that tell the truth, wipers that swing
 // when there is blood on the glass, the lamps in the fog, fire from the pipes, and steam when it is over. See fog.js.
 import * as T from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { car } from "./car.js";
 import { break8 } from "./ramming.js";
 
@@ -11,6 +12,20 @@ const { sin, cos, min, max, abs, exp, random, PI: P } = Math, clamp = (v, a, b) 
 export const EYE = [0.36, 1.31, -0.36], WHEEL = [0.36, 0.875, 0.27], FRONT = 1.26;
 const GLASS = { y0: 0.945, y1: 1.56, z0: 0.79, z1: 0.2, w0: 0.76, w1: 0.68 }, LEAN = -Math.atan2(GLASS.z0 - GLASS.z1, GLASS.y1 - GLASS.y0), SLOPE = Math.hypot(GLASS.z0 - GLASS.z1, GLASS.y1 - GLASS.y0);
 const paper = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
+
+// Everything of one stuff that never moves by itself becomes one piece: forty small boxes would be forty orders to the phone.
+function fuse(g) {
+  const kinds = new Map();
+  for (const m of g.children) if (m.isMesh && m.visible) kinds.set(m.material, [...(kinds.get(m.material) || []), m]);
+  for (const [mat, list] of kinds) {
+    if (list.length < 2) continue;
+    const parts = list.map((m) => { m.updateMatrix(); const q = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix); for (const k of Object.keys(q.attributes)) if (!["position", "normal", "uv"].includes(k)) q.deleteAttribute(k); return q; }), one = new T.Mesh(mergeGeometries(parts), mat);
+    one.frustumCulled = false;
+    for (const m of list) { m.removeFromParent(); m.geometry.dispose(); }
+    parts.forEach((q) => q.dispose());
+    g.add(one);
+  }
+}
 
 // ---------- pictures ----------
 const PUMP = "M4 3h9v8h1.500a2 2 0 0 1 2 2v4.500a1 1 0 0 0 2 0V9l-2.500-2.500 1.200-1.200L20.500 8.600V17.500a2.800 2.800 0 0 1-5.600 0V13H13v8H4ZM6 5v4.500h5V5Z", WRENCH = "M15 3a5.500 5.500 0 0 1 2.300.500L14 6.800l.6 2.600 2.600.6L20.500 6.700A5.500 5.500 0 0 1 13.600 13.600L7 20.200A2.300 2.300 0 0 1 3.800 17L10.400 10.400A5.500 5.500 0 0 1 15 3Z";
@@ -56,8 +71,12 @@ export function createDash({ soft, hand, look = {}, kit = {}, steady = false }) 
   for (const s of [-1, 1]) { const a = [s * GLASS.w0, GLASS.y0 - 0.04, GLASS.z0 + 0.02], b = [s * GLASS.w1, GLASS.y1, GLASS.z1]; beam(a, b, 0.026, 0.05, cloth); beam([a[0] + s * 0.016, a[1], a[2] + 0.02], [b[0] + s * 0.016, b[1], b[2] + 0.02], 0.026, 0.05, paint); }
   add(cab, new T.BoxGeometry(1.42, 0.06, 0.09), cloth, 0, GLASS.y1 + 0.02, GLASS.z1 - 0.01, 0.4);
   add(cab, new T.BoxGeometry(1.42, 0.014, 0.02), bright, 0, GLASS.y1 - 0.012, GLASS.z1 + 0.045, 0.4);
+  // The doors from inside: worn leather, a rest for the arm, a handle.
+  const hideOf = plain(0x3a2417, { roughness: 0.75 });
+  for (const s of [-1, 1]) { add(cab, new T.BoxGeometry(0.04, 0.6, 1.7), hideOf, s * 0.815, 0.6, 0.0); add(cab, new T.BoxGeometry(0.07, 0.05, 0.62), hide, s * 0.78, 0.68, 0.05); add(cab, new T.BoxGeometry(0.02, 0.02, 0.15), bright, s * 0.785, 0.78, 0.34); }
+  add(cab, new T.BoxGeometry(1.6, 0.5, 0.04), hide, 0, 0.5, 0.66);
   // Bars before the glass, with a slot that he looks through.
-  if (kit.plates) { const iron = plain(0x565c5f, { roughness: 0.55, metalness: 0.4 }); for (const x of [-0.64, -0.48, -0.32, -0.16, 0, 0.7]) { const t = (y) => GLASS.z0 + (GLASS.z1 - GLASS.z0) * y; beam([x, GLASS.y0, t(0) + 0.05], [x * 0.94, GLASS.y1, t(1) + 0.05], 0.016, 0.012, iron); } for (const v of [0.3, 0.68]) beam([-0.72, GLASS.y0 + (GLASS.y1 - GLASS.y0) * v, GLASS.z0 + (GLASS.z1 - GLASS.z0) * v + 0.06], [0.02, GLASS.y0 + (GLASS.y1 - GLASS.y0) * v, GLASS.z0 + (GLASS.z1 - GLASS.z0) * v + 0.06], 0.012, 0.012, iron); }
+  if (kit.plates) { const iron = plain(0x565c5f, { roughness: 0.55, metalness: 0.4 }); for (const x of [-0.6, -0.36, -0.12]) { const t = (y) => GLASS.z0 + (GLASS.z1 - GLASS.z0) * y; beam([x, GLASS.y0, t(0) + 0.05], [x * 0.94, GLASS.y1, t(1) + 0.05], 0.013, 0.01, iron); } for (const v of [0.62]) beam([-0.72, GLASS.y0 + (GLASS.y1 - GLASS.y0) * v, GLASS.z0 + (GLASS.z1 - GLASS.z0) * v + 0.06], [0.02, GLASS.y0 + (GLASS.y1 - GLASS.y0) * v, GLASS.z0 + (GLASS.z1 - GLASS.z0) * v + 0.06], 0.012, 0.012, iron); }
   // The mirror under the bar, and a tooth of a zombie that swings from it.
   const my = GLASS.y1 - 0.085;
   add(cab, new T.BoxGeometry(0.02, 0.07, 0.02), hide, -0.06, my + 0.05, GLASS.z1 + 0.02);
@@ -175,6 +194,7 @@ export function createDash({ soft, hand, look = {}, kit = {}, steady = false }) 
   function fly(k, x, z, n = 14, speed = 1) { const hue = HUES[k] || HUES.crates; for (let i = 0; i < n; i++) { const c = (chips[last++ % N] = { x: x + (random() - 0.5) * 1.6, y: 0.4 + random() * 0.9, z, vx: (random() - 0.5) * 9, vy: 2 + random() * 5, vz: -(10 + random() * 14) * speed, r: random() * 6, s: k === "sparks" ? 0.035 : 0.06 + random() * 0.16, t: 0 }); c.hex = hue[i % hue.length]; bits.setColorAt((last - 1) % N, C.setHex(c.hex)); } if (bits.instanceColor) bits.instanceColor.needsUpdate = true; }
 
   // ---------- how it moves ----------
+  for (const g of [cab, wheel, panel, charm]) fuse(g);
   // Springs: how far it dives, leans and hops, each with its speed.
   const dive = [0, 0], tip = [0, 0], hop = [0, 0], spring = (q, k, c, dt) => { q[1] += (-k * q[0] - c * q[1]) * dt; q[0] += q[1] * dt; };
   let yaw = 0, roll = 0, turnBy = 0, pace = 0, revs = 0.2, shake = 0, wide = 0, tank = 1, hp = 100, clock = 0, gear = 0, dead = 0;

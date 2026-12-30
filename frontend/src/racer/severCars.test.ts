@@ -348,13 +348,13 @@ describe('«Гром» in the yard', () => {
     run(7)
     expect([s.built[0].car, g.cars.busy, near(c().x, -9.88), near(c().z, -4.64), c().rot, room.g.children.at(-1).visible]).toEqual([1, false, true, true, 0, true])
     expect(document.getElementById('speech')!.textContent!.replace(/\u00a0/g, ' ')).toBe('Вот теперь ты дома.')
-    // Nobody pushes it out again, but one can still sit in it and open the boot.
+    // Nobody pushes it out again: in here it is worked on, see severGrom.test.ts. One can still sit in it and open the boot.
     beside(0, 2.95); run(0.2)
-    expect(g.nearest()?.what).toBeUndefined()
+    expect([g.nearest()?.what, g.nearest()?.label]).toEqual(['fix', 'Чего не хватает «Грому»'])
     beside(1.4, 0.1); run(0.2)
     expect(g.nearest()?.what).toBe('seat')
     g.panel.open('craft', { tab: 'carbay', recipe: 'grom' })
-    expect([document.querySelector('.plan h2')!.textContent, document.querySelectorAll('.plan .parts li').length, /дальними местами/.test(document.querySelector('.plan')!.textContent!)]).toEqual(['«Гром»', 5, true])
+    expect([document.querySelector('.plan h2')!.textContent, document.querySelectorAll('.plan .tiles button').length, document.querySelectorAll('.recipes .card').length]).toEqual(['«Гром»', 6, 7])
   })
 })
 

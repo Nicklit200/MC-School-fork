@@ -156,7 +156,7 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     else if (e.t === "close") {
       play("whoosh", 1, undefined, pan);
       // Missed by a hand's breadth: the heart stops for a moment.
-      if (run.t - slowAt > 7 && !steady) { slow = 0.34; slowAt = run.t; }
+      if (run.t - slowAt > 7 && !steady && !seated()) { slow = 0.34; slowAt = run.t; }
     }
     else if (e.t === "coil") { play("coil", 1, undefined, pan); teach("leaper", "Прыгун: он прыгнет туда, куда ведёт линия. Уйдите с неё"); }
     else if (e.t === "pounce") play("leap", 1, undefined, pan);

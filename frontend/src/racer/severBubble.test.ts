@@ -351,9 +351,11 @@ describe('Sever talks in the game', () => {
     const heard: string[] = []
     run(9, () => { empty(); given ||= !!$('#floats').textContent?.includes('+1 ' + ITEMS.wrench.name); for (const t of plates()) if (t && !heard.includes(t)) heard.push(t) })
     expect([heard, given]).toEqual([[people.TALK.mechanic.gives, people.TALK.mechanic.bench], true])
-    // The garage, its second level, the four parts, the motorcycle.
+    // The garage, its second level, the four parts, the motorcycle, the third level.
     const man = () => g.life.list.find((v: any) => v.k === 'mechanic').o, hand = () => { Object.assign(s, { x: man().x + 1, z: man().z, track: people.line(s, 'mechanic')?.line || 'main' }); g.use(man()); run(0.1); return plates() }
-    const steps: [() => void, string][] = [[() => { s.built.push({ t: 'garage', x: -8, z: 6, rot: 0 }) }, 'up2'], [() => { s.built.at(-1).grade = 1 }, 'parts'], [() => { for (const k of ['frame', 'gastank', 'block']) s.chest[s.chest.indexOf(null)] = inv.make(k); s.chest[s.chest.indexOf(null)] = inv.make('tyre', 2) }, 'moto'], [() => { s.built.push({ t: 'moto', x: -8, z: 6, rot: 0, store: Array(30).fill(null) }) }, 'last']]
+    const steps: [() => void, string][] = [[() => { s.built.push({ t: 'garage', x: -8, z: 6, rot: 0 }) }, 'up2'], [() => { s.built.at(-1).grade = 1 }, 'parts'], [() => { for (const k of ['frame', 'gastank', 'block']) s.chest[s.chest.indexOf(null)] = inv.make(k); s.chest[s.chest.indexOf(null)] = inv.make('tyre', 2) }, 'moto'], [() => { s.built.push({ t: 'moto', x: -8, z: 6, rot: 0, store: Array(30).fill(null) }) }, 'up3'],
+      // And then the car in the yard: its room, its parts, the drawing. When it runs, he is content.
+      [() => { s.built.find((b: any) => b.t === 'garage').grade = 2 }, 'carbay'], [() => { s.built.push({ t: 'carbay', x: 10, z: -9, rot: 0 }) }, 'roll'], [() => { s.built.at(-1).car = 1 }, 'hunt'], [() => { s.grom.on = { bigwheel: 1, radiator: 1, gearbox: 1, pump: 1, battery: 1 }; s.chest[s.chest.indexOf(null)] = inv.make('v8') }, 'plan'], [() => { s.chest[s.chest.indexOf(null)] = inv.make('plan') }, 'mount'], [() => { s.grom.on.v8 = 1 }, 'last']]
     for (const [now, word] of steps) { now(); run(5, empty); expect(hand(), word).toEqual([(people.TALK.mechanic as any)[word]]); run(5, empty) }
     expect(windows).toEqual([])
   })

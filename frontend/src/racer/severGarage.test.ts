@@ -360,7 +360,7 @@ describe('Sever garage in the game', () => {
     expect([text('.plan .warn'), op('make').disabled]).toEqual(['Нужен механик. Ищите живых людей: кто-то из них это умеет.', true])
     op('recipe:grom').click()
     // The car: what it takes, and where each of it will be found.
-    expect([text('.plan h2'), document.querySelectorAll('.plan .parts li').length, /дальними местами/.test(text('.plan')!), document.querySelector('.plan footer')]).toEqual(['«Гром»', 5, true, null])
+    expect([text('.plan h2'), document.querySelectorAll('.plan .tiles button').length, text('.plan .where'), text('.plan .warn')]).toEqual(['«Гром»', 6, 'Широкое колесо: лежит дома', 'Сначала постройте автобокс.'])
     op('recipe:up').click()
     expect(text('.plan')).toMatch(/Откроется: мотоцикл, разводной ключ, канистра бензина/)
     expect(op('raise').disabled).toBe(true)
@@ -455,6 +455,6 @@ describe('Sever garage in the game', () => {
     for (let i = 0; i < 30 * 14; i++) { const hp = s.hp; s.hp = 100; g.update(1 / 30); if (f.at) hit = 9; if (s.hp < 100 && hp) hit ||= 1; if (g.panel.mode) g.panel.close(true) }
     Object.assign(s, { wave: 0, raid: null })
     g.reserve.length = 0
-    expect([hit, s.built.length, LEVELS.garage.length]).toEqual([1, 2, 1])
+    expect([hit, s.built.length, LEVELS.garage.length]).toEqual([1, 2, 2])
   })
 })
