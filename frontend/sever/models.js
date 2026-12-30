@@ -357,7 +357,8 @@ SKIN.onBeforeCompile = (sh) => {
   sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float glow; varying float vGlow;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvGlow = glow;");
   sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vGlow;").replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += vColor * vGlow * 1.4;");
 };
-const bodies = {};
+// A shadow of their own for everybody with bones: otherwise the renderer looks for another program at every second figure.
+const bodies = {}, BONES = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
 function fuse(rig) {
   const joints = [{ parent: -1, at: [0, 0, 0], o: rig.g }], pos = [], nor = [], col = [], own = [], glow = [], idx = [];
   const walk = (o, j) => {
@@ -392,11 +393,14 @@ function clone({ g, names: q, joints }) {
   m.castShadow = m.receiveShadow = true;
   m.frustumCulled = false;
   m.userData.shared = true;
+  m.customDepthMaterial = BONES;
   bones[0].add(m);
   m.bind(new T.Skeleton(bones, bones.map(() => new T.Matrix4())), new T.Matrix4());
   return { g: bones[0], hips: bones[q.hips], torso: bones[q.torso], head: bones[q.head], hold: bones[q.hold], arms: q.arms.map(([up, low, hand]) => ({ up: bones[up], low: bones[low], hand: bones[hand] })), legs: q.legs.map(([up, low]) => ({ up: bones[up], low: bones[low] })) };
 }
 export { fuse, clone };
+// From the same coarser pieces as the zombies: whoever is always seen from above needs no more.
+export const coarsely = (f) => { rough = true; try { return f(); } finally { rough = false; } };
 export function infected(kind) {
   const v = Math.floor(Math.random() * 5), key = kind + v;
   if (!bodies[key]) { rough = true; bodies[key] = apart(kind.length * 991 + kind.charCodeAt(0) * 37 + v * 4513, () => fuse(dead(kind, v))); rough = false; }

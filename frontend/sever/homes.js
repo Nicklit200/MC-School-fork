@@ -1,7 +1,7 @@
 // The homes of the people. First a tent, and around it a house of his own that grows log by log, every trade in its own way:
 // the gunsmith builds plain and dark, the carpenter the finest log house of the yard, the smelter with stone and sheet metal.
 import * as T from "three";
-import { FACES, Kit, M, ball, box, clone, cone, cyl, fuse, human, torus } from "./models.js";
+import { FACES, Kit, M, ball, box, clone, coarsely, cone, cyl, fuse, human, torus } from "./models.js";
 import { apart, rand } from "./dice.js";
 
 const P = Math.PI, any = (a) => a[Math.floor(rand() * a.length)];
@@ -16,7 +16,7 @@ export const HOMES = {
 const bodies = {}, CLOTH = [0.1, 0.09, 0.054];
 export function villager(k) {
   if (!bodies[k]) {
-    const r = human(FACES[k]);
+    const r = coarsely(() => human(FACES[k]));
     r.g.traverse((m) => { if (m.isMesh && m.material === M.atlas) { const { array } = m.geometry.attributes.color; for (let i = 0; i < array.length; i++) array[i] *= CLOTH[i % 3]; } });
     bodies[k] = fuse(r);
   }
