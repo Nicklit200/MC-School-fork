@@ -3,9 +3,11 @@
 .window .hoard { flex: 1; flex-direction: row; gap: 6px; max-width: calc(var(--u) * 66); }
 .window .self { flex: 0 0 49.500%; gap: calc(var(--u) * 0.6); }
 /* The classes stand under the left thumb. A point: there lies something for an empty place. A golden one: his tool. */
-.classes { flex: none; display: flex; flex-direction: column; gap: 5px; width: max(calc(var(--u) * 8.4), 66px); }
+.classes { flex: none; display: flex; flex-direction: column; gap: 5px; width: max(calc(var(--u) * 8.4), 68px); }
 .classes button { position: relative; flex: 1 1 44px; min-height: 44px; max-height: calc(var(--u) * 9); flex-direction: column; gap: 3px; background: #0d161475; border: 1px solid #ffffff1f; color: #cfdcd4; font-size: max(9.5px, 0.77em); letter-spacing: -0.02em; line-height: 1; }
 .classes svg { width: 2em; height: 2em; }
+/* The longest word needs a little air on both sides. */
+.classes [data-op$="tools"] span { font-size: 0.95em; letter-spacing: -0.035em; }
 .classes .on { background: #1f7268; border-color: var(--teal); color: #fff; }
 .classes i { position: absolute; right: 5px; top: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 6px var(--teal); }
 .classes .on i { background: #d5fff6; }

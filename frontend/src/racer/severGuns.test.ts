@@ -165,7 +165,7 @@ describe('Sever shots in the fog', () => {
   })
 
   // A player who has the old pistol, builds a home made gun when he has nothing better and takes what the boxes of the forest hold.
-  it('clear the first road in about five runs, with the old pistol and what the boxes of the forest hold', () => {
+  it('clear the first road in about five runs, with the old pistol and what the boxes of the forest hold', async () => {
     let dice = 7
     const luck = () => { dice = (dice * 1103515245 + 12345) & 0x7fffffff; return dice / 0x7fffffff }
     vi.spyOn(Math, 'random').mockImplementation(luck)
@@ -174,11 +174,12 @@ describe('Sever shots in the fog', () => {
       const s = {}, arms: { k: string; w: number }[] = [], parts: Record<string, number> = { nails: 6, tape: 0, bolts: 3 }
       let n = 0, there = false, blade = true
       for (; !isClear(s, ROADS.bor) && n < 40; n++) {
+        await new Promise((done) => setTimeout(done))
         const cost = RECIPES.zipgun.cost
         let gun = arms.filter((g) => g.w > 0).sort((a, b) => b.w - a.w)[0]
         if (!gun && n && Object.keys(parts).every((k) => parts[k] >= cost[k])) { for (const k of Object.keys(parts)) parts[k] -= cost[k]; arms.push((gun = { k: 'zipgun', w: ITEMS.zipgun.wear })) }
         // A knife is made by hand again after every trip.
-        const { run, shots } = go(ROADS.bor, { s, back: there, seed: game * 100 + n + 1, armor: 17, knife: blade, shots: gun?.w || 0, ...(gun ? { aim: (p: number) => guns.sureOf(hero, gun.k, p), rate: ITEMS[gun.k].rate } : {}) })
+        const { run, shots }: { run: any, shots: number } = go(ROADS.bor, { s, back: there, seed: game * 100 + n + 1, armor: 17, knife: blade, shots: gun?.w || 0, ...(gun ? { aim: (p: number) => guns.sureOf(hero, gun.k, p), rate: ITEMS[gun.k].rate } : {}) })
         if (gun) gun.w = shots
         blade = run.knife > 0 || !there
         finishRun(s, run)
