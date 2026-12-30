@@ -8,11 +8,10 @@ import { more, throttle } from "./sound.js";
 const P = Math.PI, part = (v, a, b) => { const u = Math.max(0, Math.min(1, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
 
 more(({ tone, hiss, rnd, sfx }) => ({
-  // A spanner that clicks over its teeth, an arc that spits, a boot against rubber, the board on its small wheels.
+  // A spanner that clicks over its teeth, an arc that spits, a boot against rubber.
   ratchet(t, v) { for (let i = 0; i < 5; i++) { hiss(t + i * 0.05, 0.016, rnd(3000, 3900), 0.22 * v, { q: 2.4 }); tone(rnd(1500, 1700), t + i * 0.05, 0.02, 0.03 * v, "square", sfx(), 0.001, 0.8); } },
   weld(t, v) { hiss(t, 0.42, 2300, 0.13 * v, { q: 0.8, attack: 0.03 }); tone(100, t, 0.4, 0.05 * v, "sawtooth", sfx(), 0.02, 1.02); for (let i = 0; i < 9; i++) hiss(t + rnd(0, 0.38), 0.012, rnd(3400, 6200), 0.3 * v, { q: 2 }); },
   boot(t, v) { tone(118, t, 0.15, 0.34 * v, "sine", sfx(), 0.002, 0.55); hiss(t, 0.08, 460, 0.3 * v, { type: "lowpass" }); },
-  creeper(t, v) { hiss(t, 0.5, 900, 0.12 * v, { q: 1.4, attack: 0.15, bend: 0.8 }); for (let i = 0; i < 4; i++) tone(rnd(300, 380), t + i * 0.12, 0.05, 0.03 * v, "triangle", sfx(), 0.004, 0.9); },
 }));
 
 // ---------- what he does with his hands and with himself ----------
