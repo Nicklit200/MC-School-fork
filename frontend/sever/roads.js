@@ -8,20 +8,20 @@ import { act, cells, dice, lay, scatter, widthAt } from "./crowd.js";
 // lay: how far ahead the crowd is known, most: so many at once, quiet: nobody stands in the last metres.
 export const RUN = {
   speed: 6, side: 16, strafe: 7, ease: 0.3, brake: 0.2,
-  appear: 27, clear: 16, heard: 40, grab: 5.6, leap: 8.5, lunge: 2.6, touch: 0.72, room: 1.9,
+  appear: 27, clear: 16, heard: 40, grab: 5.6, leap: 8.5, lunge: 2.1, touch: 0.72, room: 1.9,
   mercy: 1.1, range: 17, rate: 0.35, step: 1 / 60, lay: 37, most: 24, start: 25, quiet: 27,
   // How long a zombie holds the hero before it bites. Enough time to draw the knife, if there is one.
   hold: 1.4,
   // Between two bandages.
   salve: 1.2,
   // What it costs to run into something: health and seconds.
-  knock: 6, stumble: 0.5,
+  knock: 5, stumble: 0.5,
 };
 // The same on a bicycle: faster, heavier, and he sees further.
-export const RIDE = { ...RUN, speed: 11, strafe: 9, ease: 0.6, brake: 0.55, appear: 40, clear: 25, heard: 62, grab: 9, leap: 14, lunge: 3.2, range: 24, lay: 56, start: 40, quiet: 44, knock: 9, stumble: 0.6 };
+export const RIDE = { ...RUN, speed: 11, strafe: 9, ease: 0.6, brake: 0.55, appear: 40, clear: 25, heard: 62, grab: 8.5, leap: 14, lunge: 1.9, range: 24, lay: 56, start: 40, quiet: 44, knock: 9, stumble: 0.6 };
 export const feelOf = (road) => (road.by === "cycle" ? RIDE : RUN);
 // What a bite takes, before the armour. The hero has the same health here as everywhere else.
-export const BITE = { sprinter: 38, patient: 40, walker: 44, citizen: 44, farmer: 44, medic: 50, cop: 50, soldier: 56, heavy: 58 };
+export const BITE = { sprinter: 38, patient: 40, walker: 44, citizen: 44, farmer: 44, medic: 50, cop: 50, soldier: 55, heavy: 54 };
 // Four landmarks on every road: `at` counts from the near end, n of those who live on this road roam around it, look tells
 // who they are. hard: how fast and how many from the start, it grows along the way. field: what lies about, from, to, one
 // every so many metres. A road back is the same road. by: foot is run, cycle needs a bicycle.
@@ -29,7 +29,7 @@ export const BITE = { sprinter: 38, patient: 40, walker: 44, citizen: 44, farmer
 export const ROADS = {
   // The first one of the game: over the field to the edge of the pines.
   bor: {
-    id: "bor", from: 0, to: 1, by: "foot", length: 300, hard: 0, link: "Сосновый бор связан с домом.",
+    id: "bor", from: 0, to: 1, by: "foot", length: 300, hard: 0.08, link: "Сосновый бор связан с домом.",
     groups: [
       { id: "fence", name: "Изгородь", at: 62, n: 6, look: ["citizen", "walker", "farmer"] },
       { id: "hay", name: "Сено", at: 124, n: 6, look: ["farmer", "citizen", "walker"] },
@@ -49,7 +49,7 @@ export const ROADS = {
     field: [[60, 190, 15, ["rail", "stump", "bale"]], [190, 330, 13, ["bale", "bale", "log"]], [330, 450, 14, ["tree", "log", "stump"]], [450, 590, 13, ["bale", "rail", "tub", "crates"]]],
   },
   quarry: {
-    id: "quarry", from: 0, to: 2, by: "foot", after: "bor", length: 360, hard: 0.3, link: "Карьер связан с домом.",
+    id: "quarry", from: 0, to: 2, by: "foot", after: "bor", length: 360, hard: 0.16, link: "Карьер связан с домом.",
     groups: [
       { id: "rocks", name: "Валуны", at: 78, n: 7, look: ["walker", "citizen", "walker"] },
       { id: "poles", name: "Столбы", at: 152, n: 8, look: ["citizen", "walker", "farmer"] },

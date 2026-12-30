@@ -4,6 +4,7 @@ import { Batch, U, tileOf } from "./batch.js";
 import { item, rand, reseed, dispose, soil } from "./models.js";
 import { feelOf } from "./roads.js";
 import { createMob } from "./mob.js";
+import { handlebar } from "./handlebar.js";
 import { kit } from "./roadside/kit.js";
 import { ENDS, raise, shape } from "./roadside/ends.js";
 import { SIDES } from "./roadside/index.js";
@@ -132,7 +133,7 @@ function hand(gun) {
 const SAME = 41;
 export function createFog({ road, back = false, gun = null, quiet = false, mild = false, steady = false }) {
   const side = SIDES[road.id], FOG = side.air ?? AIR, feel = feelOf(road), thick = 1.27 / feel.appear, BLIND = feel.appear * 2.1;
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(65, 1, 0.06, 130), root = new T.Group(), length = road.length, fog = new T.Color(FOG), junk = [];
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(road.by === "cycle" ? 69 : 65, 1, 0.06, 150), root = new T.Group(), length = road.length, fog = new T.Color(FOG), junk = [];
   U.cuts.value.forEach((v) => v.set(99, 99, 99, 99));
   U.focus.value.forEach((v) => v.set(0, -99, 0, 0));
   U.air.value.set(FOG);
@@ -215,9 +216,12 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   blade.scale.x = -1;
   blade.visible = false;
   cam.add(left, right, flash, blade);
+  // On a bicycle both hands lie on the bar, unless one of them holds a gun.
+  const bike = road.by === "cycle" ? handlebar() : null;
+  if (bike) { bike.all.position.set(0, -0.3, -0.62); bike.all.scale.setScalar(1.12); cam.add(bike.all); }
 
   // The grass he runs through, and everybody who comes out of the fog.
-  const lawn = turf(road, { mild, back, thin: side.lawn ?? 1 });
+  const lawn = turf(road, { mild, back, deep: feel.appear * 1.4 });
   scene.add(lawn.mesh);
   let mob = null;
   // The run is known: what lies in the field is built, and the bodies wait behind the fog.
@@ -231,6 +235,7 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     mob = createMob(scene, { kinds: run.kinds, fast: run.fast, most: feel.most + 3, soft, far: feel.appear * 1.36 });
     mob.size(tall);
   }
+  const lean = road.by === "cycle" ? 0.13 : 0;
   let kick = 0, thrust = 0, step = 0, sway = 0, clock = 0, shake = 0, jolt = 0, hop = 0, roll = 0, tall = 390;
   // ahead: metres run, x: sideways, from the rules. Draws nothing, only moves things.
   function move(run, dt) {
@@ -241,8 +246,8 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     kick = Math.max(0, kick - dt * 5);
     shake = Math.max(0, shake - dt * 2.6);
     sway += (vx / feel.strafe - sway) * Math.min(1, dt * 9);
-    // He leans into it when he swerves, and his head goes down when he stumbles.
-    roll += ((steady ? 0 : -vx / feel.strafe) * 0.035 - roll) * Math.min(1, dt * 7);
+    // On wheels he leans into it when he swerves, on foot the horizon stays level. His head goes down when he stumbles.
+    roll += ((steady ? 0 : -vx / feel.strafe) * lean - roll) * Math.min(1, dt * 7);
     jolt = Math.max(0, jolt - dt * 1.9);
     const bob = Math.abs(Math.sin(step)) * 0.035 * (steady ? 0.3 : 1), trip = Math.sin(Math.min(1, (1 - jolt) * 1.25) * P) * (jolt > 0 ? 1 : 0);
     cam.position.set(x + Math.sin(clock * 53) * shake * 0.05, EYE + bob + Math.sin(clock * 47) * shake * 0.04 + trip * (hop ? 0.28 : -0.22), z);
@@ -291,6 +296,16 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     } else {
       right.position.set(0.3 * wide + 0.02 + c * 0.012 + sway * 0.02, -0.285 + Math.max(0, -a) * 0.075 * on - (1 - on) * 0.1, -0.56 + a * 0.1 * on);
       right.rotation.set(0.18 - a * 0.22 * on, 0.42 - sway * 0.08, -0.1);
+    }
+    if (bike) {
+      const w = bike.all.position, wob = jolt * (hop ? 0.5 : 1) + shake * 0.35;
+      bike.move(sway, wob, m, clock);
+      w.y = -0.3 + Math.sin(clock * 31) * 0.0025 * on - trip * 0.02;
+      // The hands follow the grips.
+      const a = bike.all.rotation.y, tilt = bike.all.rotation.z, reach = 0.36;
+      left.position.set(-reach * Math.cos(a), w.y + 0.028 - Math.sin(tilt) * reach, w.z + 0.1 + Math.sin(a) * reach);
+      left.rotation.set(-0.12, -0.3 + a, 0.16 + tilt);
+      if (!gun) { right.position.set(reach * Math.cos(a), w.y + 0.028 + Math.sin(tilt) * reach, w.z + 0.1 - Math.sin(a) * reach); right.rotation.set(-0.12, 0.3 + a, -0.16 + tilt); }
     }
     flash.material.opacity = kick > 0.72 && !quiet ? 1 : 0;
     trail = Math.max(0, trail - dt * 11);

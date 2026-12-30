@@ -12,24 +12,26 @@ import decor from "../decor.json";
 const P = Math.PI, { abs, sign, sin, cos, max, min } = Math, pick = (l) => l[Math.floor(rand() * l.length)], wob = (n) => (rand() - 0.5) * n;
 // How long each road was when its sides were drawn, and where its four landmarks stood.
 const WAS = { bor: [150, 35, 65, 95, 125], farm: [150, 35, 65, 95, 125], quarry: [170, 38, 72, 107, 142], depot: [180, 40, 77, 115, 152], hospital: [190, 42, 82, 122, 162], town: [200, 45, 87, 130, 172] };
-const LANE = 3.6;
+// Up to here the old lane stays as it is, a track in the middle of the field. From LANE on everything belongs to its sides.
+const LANE = 3.6, REST = 0.8;
 export const oldLength = (road) => WAS[road.id][0];
 export const edgeAt = (road, m) => widthAt(road, m, RUN.side);
 
 export function widen(b, road) {
   const [old, ...was] = WAS[road.id], L = road.length, pts = [[-1e4, 0], [6, 0], ...was.flatMap((m, i) => [[m - 12, road.groups[i].at - m], [m + 12, road.groups[i].at - m]]), [old - 5, L - old], [1e4, L - old]];
   const shift = (m) => { let i = 1; while (pts[i][0] < m) i++; const [a, u] = pts[i - 1], [c, v] = pts[i]; return u + ((v - u) * (m - a)) / (c - a); };
-  const out = (x, m) => { if (m < 0 || m > L) return x; const w = edgeAt(road, m), a = abs(x); return a <= LANE ? (x * w) / LANE : sign(x) * (a - LANE + w); };
+  const out = (x, m) => { const a = abs(x); if (b.still || m < 0 || m > L || a <= LANE) return x; const w = edgeAt(road, m); return sign(x) * (a < LANE + REST ? LANE + ((a - LANE) / REST) * (w - LANE + REST) : a - LANE + w); };
   const { vert, at, buffer, card, mark } = Batch.prototype;
   let ox = 0, oz = 0, one = null;
-  b.raw = b.loose = false;
+  // raw: nothing is moved, loose: a long thing follows the way with every corner, still: only along the way, not apart.
+  b.raw = b.loose = b.still = false;
   b.at = function (x, z, turn, y, k) { ox = x; oz = z; return at.call(this, x, z, turn, y, k); };
   b.vert = function (q, x, y, z, nx, ny, nz, u, v, c, code, k, size) {
     const n = vert.call(this, q, x, y, z, nx, ny, nz, u, v, c, code, k, size);
     if (b.raw) return n;
     const i = n * 3, X = q.pos[i], m0 = -q.pos[i + 2], whole = (ox || oz) && !b.loose, m = m0 + shift(one ? one[1] : whole ? -oz : m0);
     // A thing beside the way moves as a whole. What lies across it is drawn out.
-    const mid = one ? one[0] : abs(ox) >= LANE && X * ox > 0 && abs(X) > 2.4 ? ox : X;
+    const mid = one ? one[0] : abs(ox) > LANE && X * ox > 0 && abs(X) > 2.4 ? ox : X;
     q.pos[i] = X + out(mid, m) - mid;
     q.pos[i + 2] = -m;
     return n;
@@ -87,16 +89,16 @@ const DRAW = {
     if (o.dry && rand() < 0.8) k.b.at(x - s * 0.5, -(m + w * 0.5)).plant("twigs", pick([0xf0e4d8, 0xd8ccc4]), 0, 0, 1.5, 1.3, rand() * 3, 2, 0.3);
     return w * 0.72;
   },
-  slabs(k, x, m, s) {
+  slabs(k, x, m, s, o, turn) {
     const h = 1.9 + rand() * 0.5, l = 2.6;
-    k.b.at(x, -(m + l / 2), wob(0.05)).shade(0.4, l, 0.5).box("concrete", pick([0xb8b8b0, 0xa8aaa4, 0xc4c0b4]), 0, 0, 0, 0.16, h, l - 0.05, 0, 0, wob(0.05));
+    k.b.at(x - sin(turn) * l * 0.5, -(m + (l / 2) * cos(turn)), turn + wob(0.05)).shade(0.4, l, 0.5).box("concrete", pick([0xb8b8b0, 0xa8aaa4, 0xc4c0b4]), 0, 0, 0, 0.16, h, l - 0.05, 0, 0, wob(0.05));
     if (rand() < 0.3) k.put(pick(["tires", "barrel", "crates"]), x - s * 0.6, m + 1.2, rand() * 6);
     if (rand() < 0.4) k.bush(x - s * 0.3, m + 0.8, { tone: "olive", k: 0.7 + rand() * 0.4 });
     return l;
   },
-  blocks(k, x, m, s) {
-    if (rand() < 0.2) { k.put("car", x + s * 0.7, m + 2.2, wob(0.5), { burnt: rand() < 0.4, bare: rand() < 0.4, flat: true }); return 4.7; }
-    k.b.at(x, -(m + 1), wob(0.08));
+  blocks(k, x, m, s, o, turn) {
+    if (rand() < 0.2) { k.put("car", x + s * 0.7 - sin(turn) * 2.2, m + 2.2, turn + wob(0.5), { burnt: rand() < 0.4, bare: rand() < 0.4, flat: true }); return 4.7; }
+    k.b.at(x - sin(turn), -(m + cos(turn)), turn + wob(0.08));
     k.b.shade(0.5, 2, 0.5).loft("concrete", pick([0xc0c0b8, 0xb0b2ac, 0xccc8bc]), [[-0.3, 0], [0.3, 0], [0.12, 0.42], [0.09, 0.95], [-0.09, 0.95], [-0.12, 0.42]].reduce((r, [u, y]) => (r[0].push([u, y, -0.98]), r[1].push([u, y, 0.98]), r), [[], []]), { crease: 0.9 });
     if (rand() < 0.25) k.bush(x + s * 0.8, m + 1, { tone: "dark", k: 0.8 + rand() * 0.4 });
     return 2.02;
@@ -106,7 +108,11 @@ export function edges(k) {
   const { b, road } = k;
   b.raw = true;
   reseed(907);
-  for (const [from, to, kind, o = {}] of EDGES[road.id]) for (const s of [-1, 1]) for (let m = from; m < to; ) m += DRAW[kind](k, s * (edgeAt(road, m) + 1.5 + wob(0.3)), m, s, o);
+  for (const [from, to, kind, o = {}] of EDGES[road.id]) for (const s of [-1, 1]) for (let m = from; m < to; ) {
+    // Both ends of the field are narrower: the edge runs at an angle there.
+    const turn = -Math.atan2(s * (edgeAt(road, m + 2) - edgeAt(road, m)), 2);
+    m += DRAW[kind](k, s * (edgeAt(road, m) + 1.5 + wob(0.3)), m, s, o, turn) * cos(turn);
+  }
   b.raw = false;
 }
 
@@ -119,9 +125,9 @@ const LOOKS = {
   dry: { art: ["hay", "wheat", "hay", "grass"], tones: [0xe8dcb8, 0xd8c8a0, 0xf0e4bc, 0xc8b890, 0xe0d0a8, 0xd0c0a0], tall: 0.75 },
 };
 export const TURF = { bor: [LOOKS.field, LOOKS.wood, 150, 215], farm: [LOOKS.field, LOOKS.field, 1e4, 1e4], quarry: [LOOKS.dry, LOOKS.dry, 1e4, 1e4], depot: [LOOKS.wood, LOOKS.field, 180, 260], hospital: [LOOKS.field, LOOKS.wood, 200, 300], town: [LOOKS.wood, LOOKS.field, 1e4, 1e4] };
-const CELL = [40, 38];
-export function turf(road, { mild = false, back = false, thin = 1 } = {}) {
-  const N = Math.round((mild ? 620 : 1150) * thin), g = new T.InstancedBufferGeometry(), pos = [], uv = [], idx = [];
+// deep: how far ahead it reaches.
+export function turf(road, { mild = false, back = false, deep = 38 } = {}) {
+  const CELL = [40, Math.round(deep)], N = Math.round((mild ? 16 : 30) * deep), g = new T.InstancedBufferGeometry(), pos = [], uv = [], idx = [];
   for (const a of [0, P / 2]) { const i = pos.length / 3; for (const [u, v] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) { pos.push(u * cos(a), v, u * sin(a)); uv.push(u + 0.5, v); } idx.push(i, i + 1, i + 2, i, i + 2, i + 3); }
   g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
   g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));

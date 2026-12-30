@@ -46,8 +46,10 @@ const SONG = "qppPrspPrspPrsPprPsPrpPsPrsPP";
 // Everything that a figure of the crowd needs to be put somewhere.
 function maker(run, road, feel, z) {
   const { rnd } = run, hard = run.hard + 0.55 * (z / road.length), W = widthAt(road, z, feel.side) - 0.7, x = clamp(run.x, -W, W), side = rnd() < 0.5 ? -1 : 1;
+  // On wheels everything comes faster, so it is drawn out along the way.
+  const long = feel.speed > 8 ? 1.75 : 1;
   const c = {
-    run, road, feel, z, W, x, side, hard, rnd, laid: [],
+    run, road, feel, z, W, x, side, hard, rnd, long, laid: [],
     // How many of n: fewer when many of this road are gone, more on a hard one.
     many: (n) => max(1, Math.round(n * run.dense * (0.9 + 0.25 * hard) + (rnd() - 0.5) * 0.8)),
     in: (v) => clamp(v, -W, W),
@@ -55,9 +57,9 @@ function maker(run, road, feel, z) {
       if (run.alive + c.laid.length >= feel.most) return null;
       const n = run.foes.length, kinds = run.kinds, look = more?.look || kinds[(n * 7 + Math.floor(rnd() * 3)) % kinds.length], big = look === "heavy";
       const f = {
-        id: "f" + n, n, look, do: how, x: c.in(px), z: pz, side: rnd() < 0.5 ? -1 : 1, vx: 0, state: "hidden", hit: false, aim: null, t: 0, r: how === "crawl" ? feel.touch + 0.12 : feel.touch + (big ? 0.12 : 0),
+        id: "f" + n, n, look, do: how, x: c.in(px), z: z + (pz - z) * long, side: rnd() < 0.5 ? -1 : 1, vx: 0, state: "hidden", hit: false, aim: null, t: 0, r: how === "crawl" ? feel.touch + 0.12 : feel.touch + (big ? 0.12 : 0),
         // How fast he comes, how near he has to be to notice, and whether he notices at all.
-        v: (mix(1.35, 2.5, min(1, hard)) + rnd() * 0.5) * (big ? 0.72 : 1), wake: mix(9, 15, min(1, hard)) + rnd() * 3, deaf: rnd() < 0.42 - 0.24 * hard, turn: rnd() * 6.3,
+        v: (mix(1.1, 2.3, min(1, hard)) + rnd() * 0.4) * (big ? 0.72 : 1), wake: mix(8, 13, min(1, hard)) + rnd() * 3, deaf: rnd() < 0.64 - 0.3 * hard, turn: rnd() * 6.3,
         closes: false, loud: false, close: false, gone: false, least: 9, fell: 0, from: 0, wide: 0, start: 0,
       };
       if (more) for (const k in more) f[k] = more[k];
@@ -73,22 +75,21 @@ function maker(run, road, feel, z) {
 const PATTERNS = {
   // Single ones all over the field, one of them right in his way.
   strays(c) {
-    c.put("stand", c.x + (c.rnd() - 0.5) * 0.7, c.z + 2 + c.rnd() * 6);
-    for (const x of c.spread(c.many(6))) c.put(c.rnd() < 0.3 ? "drift" : "stand", x, c.z + c.rnd() * 18, { vx: c.rnd() < 0.5 ? -0.8 : 0.8 });
+    for (const x of c.spread(c.many(9))) c.put(c.rnd() < 0.25 ? "drift" : "stand", x, c.z + c.rnd() * 18, { vx: c.rnd() < 0.5 ? -0.8 : 0.8 });
     return 19;
   },
   // They wander over from one side and are there when he is.
   cross(c) {
     const n = c.many(4), at = c.run.m, v0 = 0.9 + 0.5 * c.hard;
     for (let i = 0; i < n; i++) { const z = c.z + 1 + i * 4, v = v0 + c.rnd() * 0.5, t = (z - at) / c.feel.speed; c.put("drift", c.x + c.side * v * t + (c.rnd() - 0.5) * 4, z, { vx: -c.side * v }); }
-    for (const x of c.spread(c.many(3))) c.put("stand", x, c.z + c.rnd() * 16);
+    for (const x of c.spread(c.many(6))) c.put("stand", x, c.z + c.rnd() * 16);
     return 17;
   },
   // All with their backs to him, until they hear his steps.
   turn(c) {
     const n = c.many(5);
     for (let i = 0; i < n; i++) c.put("stand", c.x + (i - (n - 1) / 2) * 3.3 + (c.rnd() - 0.5) * 1.4, c.z + c.rnd() * 5, { deaf: false, wake: 13 + c.rnd() * 4 });
-    for (const x of c.spread(c.many(3))) c.put("stand", x, c.z + 6 + c.rnd() * 8);
+    for (const x of c.spread(c.many(5))) c.put("stand", x, c.z + 6 + c.rnd() * 8);
     return 15;
   },
   // Two tight groups. The way leads between them or around them.
@@ -101,7 +102,7 @@ const PATTERNS = {
   },
   // From one edge to the other with one way through.
   line(c) {
-    const gap = mix(5.4, 4, min(1, c.hard)) / 2, step = 2.05 / min(1, c.run.dense + 0.12), far = 4 + c.rnd() * 5;
+    const gap = (mix(5.4, 4, min(1, c.hard)) / 2) * (c.long > 1 ? 1.35 : 1), step = 2.05 / min(1, c.run.dense + 0.12), far = 4 + c.rnd() * 5;
     let g = c.x + c.side * far;
     if (abs(g) > c.W - 2.5) g = c.x - c.side * far;
     for (let x = g + gap, i = 0; x < c.W + 0.6; x += step * (0.9 + c.rnd() * 0.25), i++) c.put("stand", x, c.z + 2 + c.rnd() * 2.6, { deaf: i > 1 && c.rnd() < 0.6, wake: 9, v: 1.1 + 0.5 * c.hard, closes: !i });
@@ -115,16 +116,16 @@ const PATTERNS = {
       x = c.in(x + s * (3.4 + c.rnd() * 2.4));
       if (abs(x) > c.W - 2) { s = -s; x = c.in(x + s * 6); }
       const z = c.z + 1 + i * 8.5;
-      for (const k of [-1, 1]) for (let j = 0; j < (c.hard > 0.5 || k === -s ? 3 : 2); j++) c.put("stand", x + k * (2.35 - 0.3 * min(1, c.hard) + j * 2.05), z + c.rnd() * 1.6, { deaf: j > 0, wake: 8 });
+      for (const k of [-1, 1]) for (let j = 0; j < (c.hard > 0.5 || k === -s ? 3 : 2); j++) c.put("stand", x + k * ((2.35 - 0.3 * min(1, c.hard)) * (c.long > 1 ? 1.35 : 1) + j * 2.05), z + c.rnd() * 1.6, { deaf: j > 0, wake: 8 });
       s = -s;
     }
     return 28;
   },
   // Runners. They are heard before they are seen.
   charge(c) {
-    const n = max(1, Math.round((c.hard > 0.75 ? 3 : c.hard > 0.3 ? 2 : 1.4) + (c.rnd() - 0.5) * 0.8));
+    const n = max(1, Math.round((c.hard > 0.75 ? 3 : c.hard > 0.3 ? 2.5 : 2) + (c.rnd() - 0.5) * 0.8));
     for (let i = 0; i < n; i++) c.put("charge", c.x + (i ? -c.side : c.side) * (2 + c.rnd() * 5), c.z + 12 + i * 8, { look: c.run.fast, v: 4.3 + 1.5 * min(1, c.hard) + c.rnd() * 0.5 });
-    for (const x of c.spread(c.many(4))) c.put("stand", x, c.z + c.rnd() * 16);
+    for (const x of c.spread(c.many(6))) c.put("stand", x, c.z + c.rnd() * 16);
     return 17;
   },
   // In the grass, seen late.
@@ -158,7 +159,7 @@ const PATTERNS = {
   // Only for somebody on wheels: they come from behind, draw level and cut in.
   chase(c) {
     const n = c.hard > 0.6 ? 2 : 1;
-    for (let i = 0; i < n; i++) c.put("chase", c.x + (i ? -c.side : c.side) * 5, c.z, { look: c.run.fast, side: i ? -c.side : c.side, start: c.z - 40 + i * 14 });
+    for (let i = 0; i < n; i++) c.put("chase", c.x + (i ? -c.side : c.side) * 5, c.z, { look: c.run.fast, side: i ? -c.side : c.side, start: c.z - 46 + i * 16 });
     for (const x of c.spread(c.many(5))) c.put("stand", x, c.z + c.rnd() * 26);
     return 28;
   },
@@ -183,7 +184,10 @@ export function lay(run, road, feel) {
   if (name === run.pattern && pool.length > 1) name = pool[(pool.indexOf(name) + 1) % pool.length];
   run.pattern = name;
   run.song.push(name);
-  const c = maker(run, road, feel, z), l = PATTERNS[name](c) * (ride ? 1.35 : 1);
+  const c = maker(run, road, feel, z);
+  // Right where he is now somebody waits for him each time: who only runs on, or holds one finger down, runs into his arms.
+  c.put("stand", c.x, z + 2 + run.rnd() * 5, { x: clamp(run.x + (run.rnd() - 0.5) * 0.7, -c.W - 0.4, c.W + 0.4), deaf: false, wake: 6 });
+  const l = PATTERNS[name](c) * c.long;
   settle(run, road, feel, c.laid, z + l, last);
   run.next = z + l + mix(6.5, 1.5, min(1, hard)) * (feel.speed / 6) * (0.7 + run.rnd() * 0.6);
 }
@@ -321,7 +325,7 @@ export function act(run, f, away, feel, dt, say) {
       const level = f.z - run.m, pace = feel.speed + (level < 1.2 ? 3.4 : level > 2.6 ? -2 : 0.3);
       f.z += (f.t > 5.2 ? feel.speed - 4 : pace) * dt;
       if (f.t < 5.2 && level > 0.2) {
-        if (f.state !== "grab") { f.state = "grab"; f.t = max(f.t, 2.6); say("grab", f); }
+        if (f.state !== "grab") { f.state = "grab"; f.t = max(f.t, 4); say("grab", f); }
         f.x += clamp(dx, -4.4 * dt, 4.4 * dt);
       } else if (level < 0 && f.t < 5.2) f.x += clamp(run.x + f.side * 3.2 - f.x, -3 * dt, 3 * dt);
       return;
@@ -333,7 +337,7 @@ export function act(run, f, away, feel, dt, say) {
       f.x += f.vx * dt;
       f.z -= f.v * 0.4 * dt;
       // For the last steps he has chosen his spot. That is the moment to swerve.
-      if (away < feel.grab && f.state === "seen") { f.state = "grab"; f.aim = clamp(run.x + run.vx * 0.12, f.x - 2.2, f.x + 2.2); say("grab", f); }
+      if (away < feel.grab && f.state === "seen") { f.state = "grab"; f.aim = clamp(run.x + run.vx * 0.1, f.x - feel.lunge * 0.8, f.x + feel.lunge * 0.8); say("grab", f); }
     }
   }
 }

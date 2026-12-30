@@ -434,7 +434,7 @@ export const quarry = {
   ground: { lane: ["dirt", [1, 0.76, 0.56]], stones: ["gravel", [1, 0.8, 0.62]], field: ["dirt", [1.3, 1, 0.78]], turf: [1.9, 0.98, 0.7], middle: 0.4, mix: 0.35 },
   build(k) {
     const { b, put, length } = k, far = (from, to) => from + (to - from) * sqrt(rand());
-    field(b);
+    b.still = true; field(b); b.still = false;
     // Everything in the field stands on the straw, and so does its shadow.
     b.base = STRAW;
     put("barrier", -5.4, 2, 0.5); put("cone", 4.7, 3.2); put("tires", 5.4, 4); k.fence(-5, 8, -4.8, 24); put("plough", 6.4, 17, 0.7);

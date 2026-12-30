@@ -214,7 +214,8 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
         if (wantShot && events.some((e) => e.t === "shot" || e.t === "miss")) wantShot = null;
         wantStab = wantHeal = false;
         walked += run.m - at;
-        if (walked > 2.18) { walked = 0; play("step", 0.8, 0); }
+        if (road.by === "cycle") { if (walked > 2.3) { walked = 0; play("chain", 1); } }
+        else if (walked > 2.18) { walked = 0; play("step", 0.8, 0); }
         events.forEach(event);
       }
       // A tap that came too early is not kept for later, unless the gun is ready in a moment. On a fast screen some
@@ -222,7 +223,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
       if (stepped && !(run.wait > 0 && run.wait < 0.3)) wantShot = null;
     }
     if (closed) return;
-    if (!paused && !over) heart(dt);
+    if (!paused && !over) { heart(dt); if (road.by === "cycle") rush(); }
     view.move(run, paused ? 0 : dt * (slow > 0 ? 0.42 : 1));
     R.setClearColor(view.scene.fog.color, 1);
     R.render(view.scene, view.cam);
@@ -234,6 +235,13 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
     for (const f of run.near) { const away = f.z - run.m; if ((f.state === "seen" || f.state === "grab") && away > -0.5 && away < 9 && Math.abs(f.x - run.x) < 4.5 && f.do !== "stand") n += away < 5 ? 1 : 0.5; }
     fear += (Math.min(1, n / 3 + (run.hp / run.max < 0.36 ? 0.35 : 0)) - fear) * Math.min(1, dt * 3);
     if (fear > 0.22 && run.t > beatAt) { beatAt = run.t + 0.86 - fear * 0.42; play("heart", 0.35 + fear * 0.65); }
+  }
+  // On wheels the wind blows in his ears, and somebody who runs beside him can be heard breathing.
+  let gustAt = 1.5, pantAt = 0;
+  function rush() {
+    if (run.t > gustAt) { gustAt = run.t + 1.9 + Math.random() * 1.6; play("gust", 0.7 + Math.random() * 0.4, undefined, Math.random() - 0.5); }
+    if (run.t < pantAt) return;
+    for (const f of run.near) if (f.do === "chase" && f.loud && f.state !== "down" && f.t < 5.2 && Math.abs(f.z - run.m) < 9) { pantAt = run.t + 0.36; play("pant", 1, undefined, Math.sign(f.x - run.x) * 0.8); return; }
   }
   const set = (el, k, v) => { if (el[k] !== v) el[k] = v; };
   function hud() {
