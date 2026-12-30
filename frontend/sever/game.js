@@ -439,7 +439,8 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
 }
 // Whoever he leads knows a path home around the fog, nobody has to run with him. All other trips have to wait.
 const journey = (i) => (mate && i !== s.zone ? { road: null, back: false, stop: i, free: 1, [i ? "wait" : "guide"]: mate.name } : trip(s, s.zone, i));
-// Something he will miss on the way lies on the shelves: he is asked once, and one tap takes it along.
+// A tool he needs for what he is after lies on the shelves: he is asked once, and one tap takes it along. What he fights
+// and heals with is offered in the window before.
 let refused = "";
 function remind(i) {
   const list = forgot(s, goal().tools), known = list.join();
@@ -585,7 +586,7 @@ function hordeWon() {
   s.raid = null;
   const lv = s.hordes, prize = { receiver: 1, powder: 4 + lv, steel: 1 + Math.floor(lv / 2), bandage: 3, bolts: 4 };
   for (const [k, n] of Object.entries(prize)) grant(s, k, n);
-  restock();
+  changed();
   gainXp(60 + lv * 30);
   event("horde");
   play("chapter");
@@ -1277,8 +1278,8 @@ function collect(o, { n: amount, home }) {
   // An apple tree stays where it is, only its apples are gone.
   if (o.t === "fruit") { s.taken[o.id] = s.time; o.empty = true; world.restyle(o); } else finish(o);
   event("get:" + k, amount);
-  restock();
-  save();
+  // The shelves show it.
+  changed();
 }
 function consume(list, i) {
   const o = list[i], it = ITEMS[o.k];
@@ -1902,9 +1903,12 @@ const isHere = (v) => { const [t, z] = v.split(":"), tool = NODES[t]?.tool; retu
 // Where a raw thing comes from: here before anywhere else, and a big source before the twigs as soon as he has the tool.
 const sourceOf = (k) => (SOURCE[k] || []).filter(isHere).at(-1) || SOURCE[k]?.[0] || "";
 // What had not grown again yet when he came to a place. Until it has, everything else that is missing comes first.
-const bare = {}, dry = (v) => bare[v] !== undefined && s.time - bare[v] < REGROW;
+const bare = {}, dry = (v) => s.time - bare[v] < REGROW;
 function survey() {
-  for (const v of new Set(Object.values(SOURCE).flat())) { const [t, z] = v.split(":"); if (NODES[t] && +z === s.zone) { if (world.objects.some((o) => o.t === t)) delete bare[v]; else bare[v] = s.time; } }
+  for (const v of new Set(Object.values(SOURCE).flat())) {
+    const [t, z] = v.split(":");
+    if (NODES[t] && +z === s.zone) bare[v] = world.objects.some((o) => o.t === t) ? -1e9 : s.time;
+  }
 }
 // The way to something he wants to make, so many times. First everything raw that is missing for all of it, what this
 // place has before what lies elsewhere, so that one trip is enough. Then from station to station. What lies on his
@@ -2014,7 +2018,7 @@ function goalFor(g, z, task) {
   const base = (v) => v.split(":")[0], kin = Object.values(SOURCE).find((l) => l.some((v) => base(v) === g));
   if (!kin) return { at };
   const other = pickOf(world.objects.filter((o) => kin.some((v) => base(v) === o.t) && full(o) && (!o.node?.tool || findTool(s, o.node.tool))));
-  return other ? { at: other } : { zone: s.zone ? 0 : 1, tip: g === "crate" ? "Ящики здесь пусты. К новой вылазке они снова полны" : "Здесь всё собрано, новое отрастает не сразу" };
+  return other ? { at: other } : { zone: s.zone ? 0 : 1, tip: ["crate", "cache"].includes(g) ? "Ящики здесь пусты. К новой вылазке они снова полны" : "Здесь всё собрано, новое отрастает не сразу" };
 }
 const goalZone = () => goal().zone;
 // What is still missing for the meat over the campfire: meat, wood, or only the way to it.

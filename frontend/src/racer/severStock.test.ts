@@ -278,36 +278,30 @@ describe('Sever coming home', () => {
 })
 
 describe('Sever leaving home', () => {
-  it('reminds him of what lies on the shelves and is not with him', () => {
-    const s = game({}, { bandage: 4, med: 1, pick: 1, iron: 9, disc: 2 })
-    stock.stow(s, 'pistol', 1, 12)
-    stock.stow(s, 'zipgun', 1, 8)
-    expect(stock.forgot(s, ['pick'])).toEqual(['pick', 'med', 'pistol'])
-    expect(stock.forgot(s)).toEqual(['med', 'pistol'])
-    expect(stock.forgot(s, ['cutter', 'disc'])).toEqual(['disc', 'med', 'pistol'])
-    // Whatever he has with him, in his hand or in the backpack, is enough.
+  it('reminds him of a tool that lies on the shelves and is not with him', () => {
+    const s = game({}, { bandage: 4, pick: 1, iron: 9, disc: 2 })
+    expect([stock.forgot(s, ['pick']), stock.forgot(s, ['cutter', 'disc']), stock.forgot(s)]).toEqual([['pick'], ['disc'], []])
+    // In his hand or in the backpack is with him.
     s.gear.weapon = inv.make('pick')
-    s.gear.gun = inv.make('zipgun')
-    inv.give(s, 'bandage')
-    expect(stock.forgot(s, ['pick'])).toEqual([])
+    inv.give(s, 'disc', 1)
+    expect([stock.forgot(s, ['pick']), stock.forgot(s, ['cutter', 'disc'])]).toEqual([[], []])
     // What he does not have at all he cannot forget.
     expect(stock.forgot(game(), ['pick', 'disc'])).toEqual([])
   })
 
-  it('takes it along with one tap: into his hand if that is empty, otherwise into the backpack', () => {
-    const s = game({}, { bandage: 9, pick: 1, disc: 2 })
-    stock.stow(s, 'pistol', 1, 12)
-    stock.stow(s, 'pistol', 1, 30)
+  it('takes it along with one tap, the best one of several', () => {
+    const s = game({}, { disc: 9 })
+    stock.stow(s, 'pick', 1, 7)
+    stock.stow(s, 'pick', 1, 31)
     const before = all(s)
-    expect(stock.carry(s, ['pick', 'disc', 'bandage', 'pistol', 'cutter'])).toEqual([])
-    expect([s.gear.quick, s.gear.gun, stock.tally(s.bag), of(s.chest, 'bandage'), of(s.chest, 'pistol')]).toEqual([{ k: 'bandage', n: 5 }, { k: 'pistol', n: 1, w: 30 }, { pick: 1, disc: 2 }, 4, 1])
+    expect(stock.carry(s, ['pick', 'disc', 'cutter'])).toEqual([])
+    expect([s.bag.filter(Boolean), of(s.chest, 'pick'), of(s.chest, 'disc')]).toEqual([[{ k: 'pick', n: 1, w: 31 }, { k: 'disc', n: 5 }], 1, 4])
     expect(all(s)).toEqual(before)
     // Without room it stays where it is.
-    const t = game({}, { pick: 1, bandage: 9 })
-    t.gear.quick = { k: 'med', n: 1 } as never
-    for (let i = 0; i < inv.slotCount(t); i++) t.bag[i] = (i ? { k: 'iron', n: 20 } : { k: 'bandage', n: 8 }) as never
+    const t = game({}, { pick: 1, disc: 9 })
+    for (let i = 0; i < inv.slotCount(t); i++) t.bag[i] = (i ? { k: 'iron', n: 20 } : { k: 'disc', n: 8 }) as never
     const old = all(t)
-    expect([stock.carry(t, ['pick', 'bandage']), of(t.chest, 'pick'), of(t.chest, 'bandage')]).toEqual([['pick'], 1, 7])
+    expect([stock.carry(t, ['pick', 'disc']), of(t.chest, 'pick'), of(t.chest, 'disc')]).toEqual([['pick'], 1, 7])
     expect(all(t)).toEqual(old)
   })
 })

@@ -102,26 +102,15 @@ export function unload(s, all = false) {
 }
 
 // ---------- before he leaves ----------
-const along = (s, fine) => [...Object.values(s.gear), ...s.bag.slice(0, slotCount(s))].some((o) => o && fine(o));
-const cures = (o) => !!ITEMS[o.k].quick, shoots = (o) => ITEMS[o.k].slot === "gun";
-// What lies on the shelves although he will miss it on the way: a tool for what he is after, something that heals,
-// something to shoot with. Only things of which he has nothing with him.
-export function forgot(s, tools = []) {
-  const best = (fine, worth) => s.chest.filter((o) => o && fine(o)).sort((a, b) => worth(b) - worth(a))[0]?.k, list = tools.filter((k) => s.chest.some((o) => o?.k === k) && !along(s, (o) => o.k === k));
-  if (!along(s, cures)) list.push(best(cures, (o) => ITEMS[o.k].hp));
-  if (!along(s, shoots)) list.push(best(shoots, (o) => Math.min(12, o.w) * ITEMS[o.k].aim));
-  return [...new Set(list.filter(Boolean))];
-}
-// Puts it into his hands or the backpack. Of what is used up on the way he takes a handful. Returns what found no room.
+// The tools for what he is after that lie on the shelves, and he has none of them with him.
+export const forgot = (s, tools = []) => tools.filter((k) => s.chest.some((o) => o?.k === k) && ![s.gear.weapon, ...s.bag.slice(0, slotCount(s))].some((o) => o?.k === k));
+// Puts them into the backpack: the best one of several, and a handful of what is used up. Returns what found no room.
 export function carry(s, list) {
   return list.filter((k) => {
-    // The best one of several.
-    const good = (o) => o.w || o.n, at = s.chest.reduce((a, o, i) => (o?.k === k && (a < 0 || good(o) > good(s.chest[a])) ? i : a), -1), o = s.chest[at], hand = ITEMS[k].quick ? "quick" : ITEMS[k].slot;
+    const good = (o) => o.w || o.n, o = s.chest.filter((v) => v?.k === k).sort((a, b) => good(b) - good(a))[0];
     if (!o) return false;
-    const n = Math.min(o.n, 5), free = hand && hand !== "weapon" && !s.gear[hand];
-    if (free) s.gear[hand] = { ...o, n };
-    const rest = free ? 0 : give(s, k, n, o.w);
-    if (!(o.n -= n - rest)) s.chest[at] = null;
+    const n = Math.min(o.n, 5), rest = give(s, k, n, o.w);
+    if (!(o.n -= n - rest)) s.chest[s.chest.indexOf(o)] = null;
     arrange(s);
     return rest === n;
   });

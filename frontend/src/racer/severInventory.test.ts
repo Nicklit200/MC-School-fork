@@ -342,7 +342,8 @@ describe('Sever inventory', () => {
     const s = inv.fresh(), b = BUILDS.smallbox
     expect([b.hand, b.at, b.cells, b.shelf]).toEqual([true, undefined, 10, true])
     expect(b.cells).toBeLessThan(BUILDS.box.cells)
-    inv.give(s, 'log', 4)
+    // A few logs, and at most what lies on the old shelf from the beginning.
+    inv.give(s, 'log', b.cost.log)
     expect(inv.missing(s, b.cost)).toEqual([])
     const before = room(s)
     s.built.push({ t: 'smallbox', x: 0, z: 0, rot: 0 } as never)
