@@ -130,7 +130,7 @@ export function createMoment(g) {
       return;
     }
     // He has got him: from now on he is one of the bodies, only that this one still flies.
-    if (once("hit", hit)) { g.kill(f); on.body = g.corpses.find((c) => c.g === f.g) || null; strike(); }
+    if (once("hit", hit)) { if (g.foes.includes(f)) g.kill(f); on.body = g.corpses.find((c) => c.g === f.g) || null; strike(); }
     const c = on.body, u = Math.min(1, (t - hit) / 0.4), to = at(LIES, -0.3), from = at(MEET, 0);
     if (!c || on.lies) return;
     Object.assign(c, { x: from.x + (to.x - from.x) * u, z: from.z + (to.z - from.z) * u, y: g.foot(s) + HIGH * (1 - u * u), fall: Math.max(c.fall, ease(u * 1.1)) });

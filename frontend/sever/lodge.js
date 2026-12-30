@@ -125,7 +125,8 @@ function traces(g) {
   const bx = LEFT - 0.62, bz = FRONT + 0.72, a = 0.42;
   g.add("wood", cyl, 0x9a7450, [bx, 0.3, bz], [0.56, 0.78, 0.56], [P / 2, a, 0]).add("wood", cyl, 0xae865e, [bx, 0.3, bz], [0.62, 0.4, 0.62], [P / 2, a, 0]);
   for (const i of [-0.27, 0.27]) g.add("plain", cyl, 0x2e2a28, [bx + Math.sin(a) * i, 0.3, bz + Math.cos(a) * i], [0.61, 0.05, 0.61], [P / 2, a, 0]);
-  g.add("plain", cyl, 0x17110d, [bx + Math.sin(a) * 0.392, 0.3, bz + Math.cos(a) * 0.392], [0.48, 0.012, 0.48], [P / 2, a, 0]).add("plain", cyl, 0x1d2620, [bx + 0.36, 0.014, bz + 0.82], [1.05, 0.018, 0.72], [0, 0.4, 0]);
+  g.add("plain", cyl, 0x17110d, [bx + Math.sin(a) * 0.392, 0.3, bz + Math.cos(a) * 0.392], [0.48, 0.012, 0.48], [P / 2, a, 0]);
+  spill(g, bx + 0.42, bz + 0.72, 0.62, 0x2f3420);
   // Whoever came too near in the first days.
   for (const [x, z, dir, back, v] of [[-1.72, 3.05, 2.3, true, 0], [0.98, 2.98, -1.9, false, 1], [2.72, 1.62, 0.5, true, 2]]) fallen(g, x, z, dir, back, v);
 }
@@ -235,7 +236,7 @@ function seal(halo) {
 // What den.js has to know of it.
 export const LODGE = {
   siege: true, sign: "once:smoke", chase: 12,
-  sill: SILL, high: 2.9, mouth: [DOOR.x, 2.7, FRONT],
+  sill: SILL, high: 2.9, mouth: [DOOR.x + 0.3, 3.7, FRONT],
   dust: [0xe6cfae, 0x8a7156, 0xcbb490], eaves: 2.15, call: "siege",
   inside: [DOOR.x, FRONT - 0.62], way: [[DOOR.x + 0.04, FRONT + 0.55], STEP], late: 0.2, pace: 1.8, swing: 0.55, tread: (z, high, dt) => (z < FRONT + 0.6 ? 0.13 : Math.max(0, high - dt)),
   air: (world, o, clock) => createSmoke(world.root, clock, { pot: [o.x + POT[0], POT[1], o.z + POT[2]], to: world.start }),

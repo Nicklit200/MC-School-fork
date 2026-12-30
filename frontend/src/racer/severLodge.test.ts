@@ -45,7 +45,6 @@ vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 })
 const KEY = 'mindcrafti.sever.v2', DT = 1 / 30
 let g: any, s: any, pages = 0
 const $ = (q: string) => document.querySelector(q) as HTMLElement
-const press = (code: string, type = 'keydown') => window.dispatchEvent(new KeyboardEvent(type, { code }))
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const lodge = () => g.world.objects.find((o: any) => o.t === 'lodge')
 const run = (seconds: number, each?: () => unknown) => { for (let t = 0; t < seconds - 1e-9; t += DT) { g.update(DT); if (each?.()) return t + DT } return null }
@@ -143,7 +142,7 @@ describe('Sever siege', () => {
       expect([end(w.path(start, o.sill), o.sill) < 1, end(w.path(step, start), start) < 1.2], at).toEqual([true, true])
       const list = crowd(s)
       expect([new Set(list.map((q: any) => q.id)).size, crew().length], at).toEqual([list.length, list.length])
-      for (const q of list) { const p = { x: o.x + q.x, z: o.z + q.z }; expect([w.blocked(p.x, p.z, 0.27, 'foe'), w.joined(p, o.sill)], at + ' ' + q.id).toEqual([false, true]) }
+      for (const q of [...list, ...crowd({ ...s, step: 99 })]) { const p = { x: o.x + q.x, z: o.z + q.z }; expect([w.blocked(p.x, p.z, 0.27, 'foe'), w.joined(p, o.sill)], at + ' ' + q.id).toEqual([false, true]) }
       for (const [x, z] of RING) expect([w.blocked(o.x + x, o.z + z, 0.27, 'foe'), w.joined({ x: o.x + x, z: o.z + z }, o.sill)], at + ' corner ' + x + ' ' + z).toEqual([false, true])
       for (const v of w.objects) if (/tree|birch|rock/.test(v.t)) expect(Math.hypot(v.x - 11.4, v.z + 8.7), at + ' ' + v.t).toBeGreaterThan(4)
       // Nobody but them walks about there, and no deer grazes beside them.
@@ -166,20 +165,20 @@ describe('Sever siege', () => {
     others()
     blind()
     before(9)
-    const o = lodge(), list = crew(), walls = list.filter((f: any) => f.post.ring === undefined), round = list.filter((f: any) => f.post.ring !== undefined), beats = new Map(walls.map((f: any) => [f, 0])), seen = new Map(round.map((f: any) => [f, new Set<number>()]))
+    const o = lodge(), list = crew(), walls = list.filter((f: any) => f.post.ring === undefined), round = list.filter((f: any) => f.post.ring !== undefined), beats = new Map<any, number>(walls.map((f: any) => [f, 0])), seen = new Map<any, Set<number>>(round.map((f: any) => [f, new Set<number>()]))
     expect([walls.length >= 6, round.length >= 2]).toEqual([true, true])
     heard.length = 0
     let together = 0, moved = 0
     run(30, () => {
       g.animate(DT)
       const up = walls.filter((f: any) => f.beat > 0.42)
-      for (const f of up) beats.set(f, (beats.get(f) as number) + 1)
+      for (const f of up) beats.set(f, beats.get(f)! + 1)
       together = Math.max(together, up.length)
       moved = Math.max(moved, Math.abs(o.g.position.x - o.x) + Math.abs(o.g.position.z - o.z))
       for (const f of round) seen.get(f)!.add(Math.round(Math.atan2(f.x - o.x, f.z - o.z) / 0.8))
     })
     for (const f of walls) {
-      expect([f.alert, f.busy, far(f, f.post) < 0.4, Math.cos(f.dir - f.post.look) > 0.9, (beats.get(f) as number) > 20], f.id).toEqual([false, true, true, true, true])
+      expect([f.alert, f.busy, far(f, f.post) < 0.4, Math.cos(f.dir - f.post.look) > 0.9, beats.get(f)! > 20], f.id).toEqual([false, true, true, true, true])
       // He looks at the wall.
       expect(Math.hypot(f.x + Math.sin(f.post.look) * 0.8 - o.x, f.z + Math.cos(f.post.look) * 0.8 - o.z), f.id).toBeLessThan(far(f, o))
     }
@@ -200,12 +199,43 @@ describe('Sever siege', () => {
     expect([v > 0.1 && v < 0.7, away > 0.3, pan > 0.2, heard.every(([k, w]) => !/slam|thump/.test(k) || w < v)]).toEqual([true, true, true, true])
     expect(s.count['once:siege']).toBeUndefined()
     expect(voice()).toBe('')
-    Object.assign(s, { x: 5, z: 3 })
+    Object.assign(s, { x: 7, z: 5 })
     run(0.2)
     expect([voice(), $('.voice').className]).toEqual([WORDS.lodge.hail, 'voice distant'])
     before(9)
     run(0.2)
     expect([voice(), $('.voice').className, s.count['once:siege']]).toEqual([WORDS.lodge.door[0], 'voice', 1])
+    // From now on that is what he is after, until he taps on the list himself.
+    expect(s.track).toBe('lodge')
+    s.track = 'main'
+    run(1)
+    expect(s.track).toBe('main')
+  })
+
+  it('when he sees them for the first time the picture leans over to the lodge for a moment, and he stays in it and can move all the time', () => {
+    others()
+    blind()
+    before(16)
+    run(0.5, () => { g.animate(DT) })
+    expect(g.den.wide).toBe(1)
+    for (const [dx, dz] of [[-6, 6], [4, 8], [-9, 0], [7, -3]]) {
+      g.load()
+      others()
+      blind()
+      before(16)
+      for (let i = 0; i < 60; i++) g.animate(DT)
+      const o = lodge()
+      Object.assign(s, { x: o.x + dx, z: o.z + 2.3 + dz })
+      if (g.world.blocked(s.x, s.z, 0.3, 'hero')) g.unstick(s)
+      let wide = 1
+      // He has jumped here, the picture has not.
+      run(0.7, () => { blind(); g.animate(DT) })
+      run(2.4, () => { blind(); g.animate(DT); wide = Math.max(wide, g.den.wide); const [x, y] = g.project(s.x, 1, s.z); expect([x > 200 && x < 650, y > 60 && y < 320], dx + ' ' + dz + ': ' + Math.round(x) + ' ' + Math.round(y)).toEqual([true, true]) })
+      const door = g.project(o.sill.x, 1, o.sill.z)
+      expect([wide > 1.2, door[0] > 0 && door[0] < 844, door[1] > 0 && door[1] < 390], dx + ' ' + dz).toEqual([true, true, true])
+      run(4, () => { blind(); g.animate(DT) })
+      expect(g.den.wide).toBeLessThan(1.01)
+    }
   })
 
   it('whoever beats against the wall notices the hero late and can be pulled away alone, the others go on', () => {
@@ -383,6 +413,18 @@ describe('Sever siege', () => {
     await wood({ step: 99 })
     expect([size(s) > few + 2, kinds().includes('heavy'), size({ ...s, step: 0 })]).toEqual([true, true, few])
   }, 20000)
+
+  it('who finds the lodge before anybody has told him of the smoke has his task from then on', async () => {
+    others()
+    blind()
+    s.step = 10
+    delete s.count['call:lodge']
+    before(20)
+    expect([signal(s, 'lodge'), task().includes(WORDS.lodge.win)]).toEqual([null, false])
+    before(8)
+    expect(task()).toContain(WORDS.lodge.win + '0/' + size(s))
+    expect(s.count['call:lodge']).toBe(1)
+  })
 
   it('automatic mode fights those who come and leaves the door alone', () => {
     others()
