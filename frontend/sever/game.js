@@ -2291,7 +2291,7 @@ function stoke() {
 // HUD.
 let hudAt = 0, questHtml = "", aim = {};
 const set = (el, html) => { if (el.dataset.v === html) return false; el.dataset.v = html; el.innerHTML = html; return true; };
-// On a low screen the tasks must not lie over the stick: first the tip goes, then the task he is not after now.
+// On a low screen the tasks must not lie over the stick: first the task goes that he is not after now, then the tip.
 function trim() {
   const q = $("quest"), { top, height } = $("stick").getBoundingClientRect();
   q.classList.remove("brief", "briefer");

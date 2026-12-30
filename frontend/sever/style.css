@@ -46,7 +46,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #quest .ok svg { width: 0.95em; height: 0.95em; transform: translateY(0.12em); }
 #quest .hint { color: #aee9a4; }
 /* Under the task there is room for one more line on a low screen, not for two. */
-#quest.brief .tip, #quest.briefer .off { display: none; }
+#quest.brief .off, #quest.briefer .tip { display: none; }
 
 #map { position: absolute; top: calc(var(--top) * 0.8); right: calc(var(--side) + var(--u) * 3.6); border-radius: 50%; }
 #radar { width: calc(var(--u) * 13.2); height: calc(var(--u) * 13.2); }
