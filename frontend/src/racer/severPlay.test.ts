@@ -473,7 +473,33 @@ describe('Sever new level in the game', () => {
     almost()
     for (const k of ['log', 'stone', 'fiber']) g.give(k, 10)
     g.craft('axe')
+    g.animate(1 / 30)
     expect([title(), said()]).toEqual([expect.stringContaining('Новое очко навыка'), false])
+    // As long as somebody says something the title waits, or both of them lie on each other.
+    $('#banner').className = ''
+    g.say(' ')
+    g.bubble.say(s, 'Это надо дочитать.', 2)
+    almost()
+    for (const k of ['log', 'stone', 'fiber']) g.give(k, 10)
+    g.craft('axe')
+    g.animate(1 / 30)
+    expect([g.bubble.busy, title()]).toEqual([true, ''])
+    for (let i = 0; i < 90; i++) { g.update(1 / 30); g.animate(1 / 30) }
+    expect([g.bubble.busy, title()]).toEqual([false, expect.stringContaining('Новое очко навыка')])
+  })
+  it('a press on the hand right after a blow is not lost', () => {
+    stage()
+    s.gear.weapon = g.make('machete')
+    // At the shelf: the blow is still under way when he presses.
+    const shelf = g.world.objects.find((v: any) => v.store === 'chest')
+    Object.assign(s, { x: shelf.x, z: shelf.z + 1.3 }); g.face(Math.PI)
+    run(0.2)
+    expect(g.nearest()?.store).toBe('chest')
+    g.attack(); g.use()
+    expect(g.panel.mode, 'not in the middle of the blow').toBeFalsy()
+    run(1.2)
+    expect(g.panel.mode, 'but right after it').toBeTruthy()
+    g.panel.close(true)
   })
 })
 

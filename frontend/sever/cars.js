@@ -318,7 +318,8 @@ export function createCars(g) {
     const { c, from } = grip;
     grip = null;
     c.v = 0;
-    g.unstick(s);
+    // Only if something really holds him: a narrow gap he has got into he leaves on his own feet.
+    if (g.world.blocked(s.x, s.z, 0.25, "hero", s.l || 0)) g.unstick(s);
     if (!c.moved) return;
     keep(c);
     g.world.parked(from, c);
@@ -330,10 +331,10 @@ export function createCars(g) {
     else if (s.zone) s.open["car:" + c.id] = [c.x, c.z, c.rot];
   }
   // What it is that stands in the way: he is told its name, and a red ring runs out from there.
-  function stop(q, c, skip, l) {
+  function stop(q, c, way, skip, l) {
     let at = null;
-    touches(c, q.x + sin(c.rot) * 0.1 * sign(c.way || 1), q.z + cos(c.rot) * 0.1 * sign(c.way || 1), q.rot, (x, z) => { const o = g.world.meets(x, z, 0.06, skip, l); if (o && !at) at = { o, x, z }; return false; });
-    grip.by = at || { o: null };
+    touches(c, q.x + sin(c.rot) * 0.1 * way, q.z + cos(c.rot) * 0.1 * way, q.rot, (x, z) => { const o = g.world.meets(x, z, 0.06, skip, l); if (o && !at) at = { o, x, z }; return false; });
+    grip.by = at ? { ...at, name: g.nameOf(at.o) } : {};
     if (at) g.ring(at);
   }
   // held: his thumb is on the hand button. dir: where the stick pulls in the world, or nothing.
@@ -359,7 +360,7 @@ export function createCars(g) {
         grip.by = null;
         if ((grip.sound -= dt) < 0) { grip.sound = 0.62; g.play("axle", 0.5 + min(1, abs(c.v)) * 0.5); g.noise(4.5); }
         if ((grip.path = (grip.path || 0) - dt) < 0) { grip.path = 0.5; g.world.parked(grip.from, c); Object.assign(grip.from, { x: c.x, z: c.z }); keep(c); }
-      } else { if (abs(c.v) > 0.3) { g.play("dent", 0.5); c.shake = 0.1; } c.v = 0; grip.stuck += dt; if (!grip.by && grip.stuck > 0.2) stop(plain, c, skip, l); }
+      } else { if (abs(c.v) > 0.3) { g.play("dent", 0.5); c.shake = 0.1; } const way = sign(c.v) || 1; c.v = 0; grip.stuck += dt; if (!grip.by && grip.stuck > 0.2) stop(plain, c, way, skip, l); }
     }
     if (!grip) return true;
     const q = spot(c, grip.u, grip.v);
@@ -630,6 +631,8 @@ export function createCars(g) {
   }
 
   return {
+    // Something hits the car and not him: acid, for example. Nobody pulls him out for that.
+    dent() { if (sat) { sat.c.shake = 0.3; g.play("dent", 0.7); } },
     enter, leave, hand, use, hold, step, animate, posture, bang, reach, key, release, hull, out, wakeUp, place, climb, grab,
     // Whoever pushes wants to see where the other end goes. And in his first minute, before he has looked into its boot, the
     // picture has room for him and for the whole car.
@@ -646,7 +649,7 @@ export function createCars(g) {
     alive(then) { const c = list.find((q) => q.kind === "grom"); if (c) { c.is = nature(c, s.zone, true); fitting.start(c, then); } else then?.(); },
     // It looks another way than when the yard was laid out.
     get grom() { return list.find((q) => q.kind === "grom") || null; },
-    get line() { return fitting.word ? fitting.word : dock ? (dock.done ? "" : "Сам пошёл") : !sat ? (grip ? (grip.stuck > 0.25 ? "Дальше не едет" + (grip.by?.o ? ": " + g.nameOf(grip.by.o) : "") : "Толкаю") : "") : sat.way !== "sit" ? "" : sat.hits ? "Вас сейчас вытащат!" : "Вас не видно"; },
+    get line() { return fitting.word ? fitting.word : dock ? (dock.done ? "" : "Сам пошёл") : !sat ? (grip ? (grip.stuck > 0.25 ? "Дальше не едет" + (grip.by?.name ? ": " + grip.by.name : "") : "Толкаю") : "") : sat.way !== "sit" ? "" : sat.hits ? "Вас сейчас вытащат!" : g.known() ? "Вас заметили" : "Вас не видно"; },
     // Where the light of its lamps falls, for a lamp the game has to spare.
     get lamp() { const c = sat?.c; return c?.lit && sat.way === "sit" ? { ...spot(c, 0, c.m.hd + 3), y: 1.3 } : null; },
   };
