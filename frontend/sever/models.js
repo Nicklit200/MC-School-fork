@@ -394,8 +394,12 @@ function clone({ g, names: q, joints }) {
   m.bind(new T.Skeleton(bones, bones.map(() => new T.Matrix4())), new T.Matrix4());
   return { g: bones[0], hips: bones[q.hips], torso: bones[q.torso], head: bones[q.head], hold: bones[q.hold], arms: q.arms.map(([up, low, hand]) => ({ up: bones[up], low: bones[low], hand: bones[hand] })), legs: q.legs.map(([up, low]) => ({ up: bones[up], low: bones[low] })) };
 }
-// Somebody alive in one piece, for a place where he only stands and waits.
-export const figure = (look) => clone(fuse(human(look)));
+// Somebody alive in one piece, for a place where he only stands and waits. The cloth of a vest keeps its colour, not its picture.
+export function figure(look) {
+  const r = human(look);
+  r.g.traverse((m) => { if (m.material === M.atlas) { const c = m.geometry.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * 0.112, c.getY(i) * 0.1, c.getZ(i) * 0.051); } });
+  return clone(fuse(r));
+}
 export function infected(kind) {
   const v = Math.floor(Math.random() * 5), key = kind + v;
   if (!bodies[key]) { rough = true; bodies[key] = apart(kind.length * 991 + kind.charCodeAt(0) * 37 + v * 4513, () => fuse(dead(kind, v))); rough = false; }

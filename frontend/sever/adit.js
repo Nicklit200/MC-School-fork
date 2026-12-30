@@ -19,6 +19,21 @@ let laid = null;
 const track = () => (laid ??= (() => { const c = new T.CatmullRomCurve3(LINE.map(([x, z]) => new T.Vector3(x, 0, z)), false, "centripetal"), n = 170, p = c.getSpacedPoints(n); return p.map((v, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(n, i + 1)]; return { x: v.x, z: v.z, a: Math.atan2(b.x - a.x, b.z - a.z) }; }); })());
 // Nothing big may grow on them: whoever comes out goes home along them. In measures of the world.
 export const onTrack = (x, z, far) => track().some((p) => Math.hypot(p.x + AT[0] - x, p.z + AT[1] - z) < far);
+// One piece of a rail: its top and both sides along the points, so many to the side of the line, half as wide, and as high.
+function iron(points, aside, w, h) {
+  const edge = points.map(({ x, z, a }) => [-w, w].map((u) => [x + Math.cos(a) * (aside + u), z - Math.sin(a) * (aside + u)])), pos = [], uv = [], quad = (a, b, c, d) => { pos.push(...a, ...b, ...c, ...a, ...c, ...d); uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); };
+  for (let i = 0; i + 1 < edge.length; i++) {
+    const [[l0, r0], [l1, r1]] = [edge[i], edge[i + 1]], p = ([x, z], y) => [x, y, z];
+    quad(p(l0, h), p(l1, h), p(r1, h), p(r0, h));
+    quad(p(r0, h), p(r1, h), p(r1, 0), p(r0, 0));
+    quad(p(l1, h), p(l0, h), p(l0, 0), p(l1, 0));
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
 function rails(g) {
   const all = track(), step = 4, GAUGE = 0.31;
   // Sleepers, bleached and half sunk. Some have rotted away, some lie askew.
@@ -26,18 +41,13 @@ function rails(g) {
     const { x, z, a } = all[i], gone = rand();
     if (gone < 0.1 && i > 30) continue;
     const off = gone < 0.24 ? (rand() - 0.5) * 0.7 : (rand() - 0.5) * 0.12;
-    g.add("wood", box, mix([0xb39a7c, 0x9a8468, 0xc4ac8c][i % 3], 0.85 + rand() * 0.25), [x + (rand() - 0.5) * 0.08, 0.035 + rand() * 0.012, z], [1.02 + rand() * 0.14, 0.09, 0.2], [0, a + off, 0]);
+    g.add("wood", box, mix([0xd6c0a0, 0xbfa98a, 0xe2cdac][i % 3], 0.85 + rand() * 0.25), [x + (rand() - 0.5) * 0.08, 0.035 + rand() * 0.012, z], [1.02 + rand() * 0.14, 0.09, 0.2], [0, a + off, 0]);
   }
-  // Two lines of iron in short pieces, so that they follow the bend. Here and there somebody has carried a piece away.
-  for (const side of [-1, 1]) {
-    let hole = 0;
-    for (let i = 0; i + 2 < all.length; i += 2) {
-      if (hole-- > 0) continue;
-      if (i > 34 && rand() < 0.05) { hole = 2 + Math.floor(rand() * 3); continue; }
-      const p = all[i], q = all[i + 2], ox = Math.cos(p.a) * GAUGE * side, oz = -Math.sin(p.a) * GAUGE * side, l = Math.hypot(q.x - p.x, q.z - p.z);
-      g.add("shiny", box, 0x7a5a48, [(p.x + q.x) / 2 + ox, 0.105, (p.z + q.z) / 2 + oz], [0.05, 0.075, l + 0.03], [0, p.a, 0]);
-      g.add("shiny", box, 0xc2b6ac, [(p.x + q.x) / 2 + ox, 0.147, (p.z + q.z) / 2 + oz], [0.042, 0.012, l + 0.03], [0, p.a, 0]);
-    }
+  // Two lines of iron that follow the bend. Here and there somebody has carried a piece away.
+  for (const side of [-1, 1]) for (let i = 0; i + 2 < all.length;) {
+    const long = i ? 12 + Math.floor(rand() * 26) : 40, part = all.slice(i, i + long + 1);
+    if (part.length > 2) g.add("shiny", iron(part, side * GAUGE, 0.026, 0.145), 0x93847a).add("shiny", iron(part, side * GAUGE, 0.045, 0.075), 0x63483a);
+    i += long + (rand() < 0.45 ? 3 : 0);
   }
   // Where it ends: two posts and a beam across.
   const e = all.at(-1), c = Math.cos(e.a), n = Math.sin(e.a), at = (u, y, v) => [e.x + u * c + v * n, y, e.z - u * n + v * c];
@@ -89,29 +99,37 @@ function boulders(parent) {
 }
 
 // ---------- the light in there ----------
-// Added to what is there, so black is nothing: a pool on the ground before the mouth, and a haze over the stones.
+// Added to what is there, so black is nothing: his lamp on the floor and the walls behind the stones, a pool on the ground
+// before the mouth, and a haze over the stones. What comes out grows with every boulder that is gone.
 function shine(parent) {
-  const pool = new T.PlaneGeometry(2.3, 3.3, 8, 8).rotateX(-P / 2).translate(0, 0.05, FRONT + 1.75), haze = new T.PlaneGeometry(2.5, 2.7, 8, 8).rotateX(-0.3).translate(0, 1.25, FRONT + 1.05), geo = new T.BufferGeometry(), pos = [], col = [], idx = [];
-  for (const [g, hex, k] of [[pool, 0xff9a40, 0.5], [haze, 0xffa850, 0.2]]) {
-    const p = g.attributes.position, uv = g.attributes.uv, first = pos.length / 3;
-    for (let i = 0; i < p.count; i++) {
-      const u = uv.getX(i) * 2 - 1, v = 1 - uv.getY(i), a = g === pool ? Math.max(0, 1 - u * u) * (1 - v) ** 1.3 * Math.min(1, v * 7 + 0.2) : Math.max(0, 1 - Math.hypot(u, (v - 0.5) * 2)) ** 1.2;
-      pos.push(p.getX(i), p.getY(i), p.getZ(i));
-      tone.setHex(hex).multiplyScalar(a * k);
-      col.push(tone.r, tone.g, tone.b);
-    }
+  const geo = new T.BufferGeometry(), pos = [], col = [], idx = [], out = [];
+  const lay = (w, h, tilt, at, hex, k, fall, outside) => {
+    const g = new T.PlaneGeometry(w, h, 8, 8).rotateX(tilt).translate(...at), p = g.attributes.position, uv = g.attributes.uv, first = pos.length / 3;
+    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); tone.setHex(hex).multiplyScalar(k * fall(uv.getX(i) * 2 - 1, 1 - uv.getY(i))); col.push(tone.r, tone.g, tone.b); out.push(+outside); }
     for (const i of g.index.array) idx.push(first + i);
     g.dispose();
-  }
+  };
+  const round = (cx, cy, far) => (u, v) => Math.max(0, 1 - Math.hypot(u - cx, (v - cy) * 2) / far) ** 1.3;
+  lay(HALF * 2.3, 2.4, 0, [0, 1.25, FRONT - 1.26], 0xff9a3c, 1.5, round(0.15, 0.62, 1.25), false);
+  lay(HALF * 2.2, 1.6, -P / 2, [0, 0.07, FRONT - 0.55], 0xff9a3c, 1.1, round(0.1, 0.1, 1.7), false);
+  lay(2.5, 3.4, -P / 2, [0, 0.05, FRONT + 1.75], 0xff9a40, 0.4, (u, v) => Math.max(0, 1 - u * u) * (1 - v) ** 1.3 * Math.min(1, v * 7 + 0.2), true);
+  lay(2.6, 2.8, -0.3, [0, 1.25, FRONT + 1.05], 0xffa850, 0.17, round(0, 0.5, 1), true);
   geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
   geo.setAttribute("color", new T.Float32BufferAttribute(col, 3));
   geo.setIndex(idx);
-  const m = new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }));
+  shining ??= new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
+  const m = new T.Mesh(geo, shining);
   m.renderOrder = 3;
+  m.userData.full = { col, out };
   parent.add(m);
   return m;
 }
-const bright = (m, n) => { const k = Math.max(0, Math.min(1, n / BLOWS)); m.material.color.setScalar(0.12 + 0.88 * k); };
+let shining = null;
+function bright(m, n) {
+  const k = Math.max(0, Math.min(1, n / BLOWS)), { col, out } = m.userData.full, c = m.geometry.attributes.color;
+  for (let i = 0; i < col.length; i++) c.array[i] = col[i] * (out[(i / 3) | 0] ? 0.1 + 0.9 * k : 0.8 + 0.2 * k);
+  c.needsUpdate = true;
+}
 
 // ---------- the rock and the timber ----------
 function wall(g) {
@@ -126,9 +144,9 @@ function wall(g) {
   for (const [x, y, z, w, h] of [[-3.2, 1.1, -1.9, 3.2, 3.2], [3.2, 1.1, -1.9, 3.2, 3.1], [0, 2.2, -2.6, 3.6, 3], [-2.4, 2.3, -3.1, 3.2, 2.8], [2.5, 2.2, -3.2, 3.2, 2.7], [-4.2, 0.6, -3.4, 2.8, 2], [4.2, 0.6, -3.4, 2.8, 2], [0, 1.4, -4.6, 4.4, 3], [-4.9, 0.35, -1.3, 1.5, 1.1], [4.9, 0.35, -1.2, 1.4, 1], [3.3, 0.9, -4.7, 3.4, 2.2], [-3.3, 0.9, -4.7, 3.4, 2.2]]) rock(x, y, FRONT + z, w, h, w * 0.95);
   // Right over the mouth, so that the timber carries something.
   for (const [x, y, z, w] of [[-0.75, 2.95, -0.35, 1.35], [0.6, 2.9, -0.3, 1.3], [-0.05, 3.35, -0.7, 1.4]]) rock(x, y, FRONT + z, w, w * 0.8, w);
-  // Rust runs down from the ore, and moss sits on top.
+  // Moss sits on top, and here and there ore looks out.
   for (const [x, y, z, w] of [[-2.1, 3.9, -1.3, 0.9], [1.7, 4.1, -1.9, 1.1], [3.4, 2.7, -0.9, 0.8]]) rock(x, y, FRONT + z, w, w * 0.4, w, 0x8d9a62);
-  for (const [x, y, z, w] of [[2.3, 1.95, 0.12, 0.62], [-2.5, 1.2, 0.3, 0.55], [3.1, 1.0, 0.26, 0.5], [-1.9, 2.75, -0.25, 0.6]]) rock(x, y, FRONT + z, w, w * 0.8, w * 0.7, 0xc8703a);
+  for (const [x, y, z, w] of [[2.3, 1.95, 0.02, 0.6], [2.62, 1.72, 0, 0.42], [2.2, 1.66, 0.06, 0.34], [-2.55, 1.3, 0.16, 0.5], [-1.9, 2.75, -0.35, 0.6], [-1.6, 2.5, -0.2, 0.36]]) rock(x, y, FRONT + z, w, w * 0.8, w * 0.7, 0xb0704a);
   // Rubble at its foot, and what will stay on the threshold.
   for (let i = 0; i < 26; i++) { const x = -4.7 + i * 0.376 + (rand() - 0.5) * 0.3; if (Math.abs(x) > HALF + 0.25) rock(x, 0.1, FRONT + 0.2 + rand() * 0.4, 0.3 + rand() * 0.3, 0.26 + rand() * 0.14, 0.3 + rand() * 0.24); }
   for (const [x, z, w] of [[-0.62, 0.12, 0.42], [-0.2, 0.3, 0.36], [0.28, 0.16, 0.44], [0.66, 0.34, 0.36], [0.05, 0.62, 0.26], [-0.5, 0.6, 0.24]]) rock(x, w * 0.18, FRONT + z, w, w * 0.62, w);
@@ -148,9 +166,7 @@ function timber(g) {
   // And at its sides, behind the posts.
   for (const i of [-1, 1]) for (let y = 0; y < 7; y++) g.add("wood", box, mix([0x8e7658, 0x7d684e][y % 2], 0.9 + rand() * 0.2), [i * (HALF + 0.16), 0.2 + y * 0.31, FRONT - 0.3], [0.05, 0.28, 0.95]);
   // In there: black, and somewhere behind the stones his lamp.
-  g.add("rock", box, 0x0b0807, [0, 1.2, FRONT - 1.32], [2.3, 2.5, 0.06]).add("rock", box, 0x1a120c, [0, 0.03, FRONT - 0.55], [HALF * 2, 0.05, 1.5]);
-  g.add("glow", box, 0x7a3f16, [0, 1.05, FRONT - 1.27], [1.7, 1.9, 0.03]).add("glow", box, 0xc87a30, [0.06, 0.9, FRONT - 1.24], [1.2, 1.5, 0.03]).add("glow", box, 0xf6b45c, [0.1, 0.78, FRONT - 1.21], [0.66, 1, 0.03]);
-  g.add("glow", box, 0xb06a2a, [0, 0.062, FRONT - 0.62], [1.5, 0.02, 1.1]).add("glow", box, 0xe0a050, [0.05, 0.075, FRONT - 0.72], [0.95, 0.02, 0.8]);
+  g.add("rock", box, 0x120c09, [0, 1.2, FRONT - 1.32], [2.3, 2.6, 0.06]).add("rock", box, 0x1a120c, [0, 0.03, FRONT - 0.55], [HALF * 2 + 0.2, 0.05, 1.6]).add("rock", box, 0x0b0807, [0, HIGH + 0.28, FRONT - 0.6], [2.2, 0.05, 1.4]);
   // A board over the mouth with a pick and a hammer burnt into it.
   const sy = HIGH + 0.52, sz = FRONT + 0.42, lean = -0.32;
   g.add("wood", box, 0x7c5c3c, [0, sy, sz - 0.02], [1.5, 0.52, 0.06], [lean, 0, 0.02]).add("wood", box, 0xe6c48c, [0, sy, sz + 0.012], [1.38, 0.42, 0.05], [lean, 0, 0.02]);

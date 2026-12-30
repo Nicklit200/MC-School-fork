@@ -1,6 +1,7 @@
 // What goes on at a door behind which somebody waits, the same in every place: he makes himself heard from afar, those who
 // have smelled him beat against it, every blow breaks something off, it opens, and he comes out. How the place looks, where
 // one stands and how much it takes is told by lodge.js, adit.js and cage.js.
+import * as T from "three";
 import { WORDS } from "./people.js";
 import { FACES, figure, pose } from "./models.js";
 import { LODGE } from "./lodge.js";
@@ -20,6 +21,8 @@ import { CAGE } from "./cage.js";
 //   set, hit, open, move: the picture after so many blows, one blow, the door flies open, and everything that moves.
 export const SITES = { lodge: LODGE, adit: ADIT, cell: CAGE };
 
+// Whoever waits has a lamp beside him.
+const lamplit = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, emissive: 0xff9a50, emissiveIntensity: 0.05 });
 const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), COS = Math.cos(0.62), SIN = Math.sin(0.62);
 // Three knocks take so long, then comes a short breath, and after the next three a long one.
 export const KNOCK = 0.42, BREATH = [2.5, 6.2];
@@ -64,7 +67,7 @@ export function createDen({ play, burst, spot, host }) {
       told = n >= site.blows / 2 ? 2 : n && 1;
       if (site.guest) {
         guest = figure(FACES[o.who]);
-        guest.g.traverse((m) => { if (m.isMesh) m.castShadow = !!site.guest.shade; });
+        guest.g.traverse((m) => { if (m.isMesh) Object.assign(m, { castShadow: false, material: lamplit }); });
         guest.g.position.set(site.guest.at[0], site.guest.at[2] || 0, site.guest.at[1]);
         o.g.add(guest.g);
       }
