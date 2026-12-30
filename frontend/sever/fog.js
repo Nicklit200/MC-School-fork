@@ -214,7 +214,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     trail = 1;
     if (hit) return;
     cloud = 1;
-    dust.forEach((s, i) => s.userData = { x: B.x + (i - 1.5) * 0.13, z: B.z, up: 0.5 + i * 0.22, side: (i - 1.5) * 0.35 });
+    dust.forEach((s, i) => { s.userData = { x: B.x + (i - 1.5) * 0.13, z: B.z, up: 0.5 + i * 0.22, side: (i - 1.5) * 0.35, big: 1 }; s.material.color.setHex(i % 2 ? 0xa8977a : 0xdccfb2); });
   }
   const blade = hand("knife");
   blade.scale.x = -1;
@@ -330,7 +330,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     streak.material.opacity = trail * (quiet ? 0.35 : 0.9);
     streak.visible = trail > 0;
     cloud = Math.max(0, cloud - dt * 1.7);
-    for (const s of dust) { const u = s.userData, t = 1 - cloud; s.visible = cloud > 0; if (s.visible) { s.position.set(u.x + u.side * t, 0.15 + u.up * t * (1.7 - t), u.z); s.scale.setScalar(0.65 + t * 1.5); s.material.opacity = 0.95 * cloud; } }
+    for (const s of dust) { const u = s.userData, t = 1 - cloud; s.visible = cloud > 0; if (s.visible) { s.position.set(u.x + u.side * t, 0.15 + u.up * t * (1.7 - t), u.z); s.scale.setScalar((0.65 + t * 1.5) * (u.big || 1)); s.material.opacity = 0.95 * cloud; } }
     // The knife is in his hand while he is held, and strikes once.
     thrust = Math.max(0, thrust - dt * 3.2);
     blade.visible = (!!run.held && run.knife > 0) || thrust > 0;
@@ -348,7 +348,12 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     shot(run, f, hit) { kick = 1; bullet(f, hit, run); },
     disarm() { gun = null; right.userData.gun.visible = false; },
     // Somebody bursts over there: a cloud, and a wave over the ground.
-    blast(f) { mob.burst(f); cloud = 1; dust.forEach((s, i) => (s.userData = { x: f.x + (i - 1.5) * 0.7, z: -f.z + 0.6, up: 1 + (i % 2) * 0.8, side: (i - 1.5) * 1.1 })); shake = Math.max(shake, 0.5); },
+    blast(f) {
+      mob.burst(f);
+      cloud = 1;
+      dust.forEach((s, i) => { s.userData = { x: f.x + (i - 1.5) * 0.8, z: -f.z + 0.6, up: 1.1 + (i % 2) * 1.3, side: (i - 1.5) * 1.5, big: 2 }; s.material.color.setHex(i % 2 ? 0xe0941c : 0xffc84a); });
+      shake = Math.max(shake, 0.5);
+    },
     // Where the head of a zombie is on the screen.
     spot(f, w, h) { if (!mob.head(f, A)) A.set(f.x, 1.7, -f.z); A.y += 0.3; A.project(cam); return [((A.x + 1) * w) / 2, ((1 - A.y) * h) / 2]; },
     stab() { thrust = 1; },
