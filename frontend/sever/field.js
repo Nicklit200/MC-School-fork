@@ -138,8 +138,9 @@ function cob(s) {
 }
 // The hens have nothing to eat.
 export const starving = (s) => { const b = coopOf(s); return !!b && b.feed < 1e-9 && !s.chest.some((o) => o?.k === "corn"); };
-// What nobody eats up: one of everything he wants to sow again, and the corn of the hens for two days.
-export const kept = (s, k) => +(!!CROPS[k] && beds(s).some((b) => b.crop === k || b.next === k || b.was === k)) + (k === "corn" && coopOf(s) ? FEED * 2 : 0);
+// What nobody eats up as soon as there is a bed: the last one of everything that can be sown, and the corn of the hens for two
+// days.
+export const kept = (s, k) => +(!!CROPS[k] && beds(s).length > 0) + (k === "corn" && coopOf(s) ? FEED * 2 : 0);
 
 // ---------- in numbers ----------
 // Who makes how much, in units of food a day: [{ id, name, what, units, n }]. The corn of the hens is taken off already.

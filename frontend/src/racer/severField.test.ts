@@ -241,15 +241,17 @@ describe('Sever beds and the settlement', () => {
   it('are eaten at the table, but a seed of everything and the corn of the hens stay where they are', () => {
     const s = yard([bed({ crop: 'potato' }), bed({ was: 'cabbage' }), coop()], { potato: 3, cabbage: 3, corn: 9, gourd: 2 }, folk(1))
     live(s)
-    expect(village.larder(s).map(({ k, kept, units }: any) => [k, kept, units])).toEqual([['corn', 4, 5], ['cabbage', 1, 4], ['potato', 1, 4], ['gourd', 0, 6]])
+    expect(village.larder(s).map(({ k, kept, units }: any) => [k, kept, units])).toEqual([['corn', 5, 4], ['cabbage', 1, 4], ['potato', 1, 4], ['gourd', 1, 3]])
     // Nothing grows for three days, and they are hungry in the end.
     for (const b of beds(s)) b.crop = b.was = ''
-    beds(s)[0].was = 'potato'
     s.folk = { gunsmith: { x: 0, z: 0, t: 0 } }
     s.village.t = s.time
     for (let t = 0; t < DAY * 3; t += 2) { s.time += 2; live(s) }
-    expect([has(s, 'potato'), has(s, 'cabbage'), has(s, 'gourd')]).toEqual([1, 0, 0])
+    expect(['potato', 'cabbage', 'gourd', 'corn'].map((k) => has(s, k))).toEqual([1, 1, 1, 5])
     expect(food(s)).toBe(0)
+    // Without a bed there is nothing to keep them for.
+    s.built = s.built.filter((b: any) => b.t !== 'field' && b.t !== 'coop')
+    expect(food(s)).toBe(12)
   })
 
   it('make good things for the pot: vegetables are soup, eggs are as good as meat', () => {
@@ -296,6 +298,14 @@ describe('Sever beds and the settlement', () => {
     expect(people.line(s, 'farmer')).toMatchObject({ id: 'fields', p: 1, n: 3 })
     s.built.push(bed(), bed())
     expect([id(), people.TALK.farmer.last.length > 5]).toEqual([undefined, true])
+  })
+
+  it('have short words for everything, and hers are as short', () => {
+    const { gifts, ...rest } = people.TALK.farmer, all = [...Object.values(rest), ...Object.values(gifts)] as string[]
+    for (const t of all) { expect(t.length, t).toBeLessThanOrEqual(48); expect(t, t).toMatch(/^[А-ЯЁ].*[.!?]$/); expect(t, t).not.toMatch(/[–—]/) }
+    const s = yard([bed({ crop: 'gourd', grown: 0.4 }), bed({ was: 'corn', flat: 1 }), bed(), coop({ feed: 0 })], {}, HER)
+    expect([...beds(s), coopOf(s)].map((b: any) => label(s, b))).toEqual(['Тыква: созреет через 6 мин', 'Грядку затоптали: посеять заново', 'Грядка: что посеять?', 'Курятник: курам нужна кукуруза'])
+    for (const v of [ITEMS.potato, ITEMS.cabbage, ITEMS.egg, ITEMS.omelet, BUILDS.field, BUILDS.coop, BUFFS.mend]) expect(v.name + v.note).not.toMatch(/[–—]/)
   })
 
   it('open damaged and older games', () => {

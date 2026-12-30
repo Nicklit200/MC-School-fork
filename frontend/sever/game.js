@@ -1173,7 +1173,9 @@ function nearest() {
     const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece ? 0.8 : 0) + (isFort(o.built) || o.hole || o.ruin || o.leads ? 1.1 : o.t === "corpse" ? 0.25 : 0);
     if (d < bd) { bd = d; best = o; }
   }
-  return bubble.hand(best) ? bubble.who : best || life.close();
+  // At a bed where everything only grows he can talk to the one who hoes it.
+  const plot = best && ["field", "coop"].includes(best.t) && !plots.due(best) && life.close();
+  return bubble.hand(best) ? bubble.who : plot || best || life.close();
 }
 function use(o) {
   if (paused || placing || job || swing > 0) return;
@@ -1641,7 +1643,7 @@ const life = createLife({
 const town = createSettle({ s, views, changed, puff: (...a) => puffs.add(...a), restyle: (o) => world.restyle(o), people: () => life.list, tell: life.tell, table: life.table, open: (id, o) => (id === "field" ? plots.open() : panel.open(id, o)) });
 
 // The beds and the hens, see plots.js.
-const plots = createPlots({ s, play, burst, float, say, fail, changed, event, gainXp, get world() { return world; }, get foes() { return foes; }, restyle: (o) => world.restyle(o), open: (id, o) => panel.open(id, o), close: () => panel.close() });
+const plots = createPlots({ s, play, burst, float, say, speak, fail, changed, event, gainXp, get world() { return world; }, get foes() { return foes; }, restyle: (o) => world.restyle(o), open: (id, o) => panel.open(id, o), close: () => panel.close() });
 
 const panel = createPanel({
   views, settle: town, plots,

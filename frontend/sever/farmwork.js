@@ -88,10 +88,11 @@ export function chores(world, s, n, take = () => null) {
     const got = take(o), all = world.objects.filter((v) => v.store === "chest").sort((a, b) => Math.hypot(a.x - o.x, a.z - o.z) - Math.hypot(b.x - o.x, b.z - o.z));
     return got && { carry: "basket_" + got[0], list: all.flatMap((v) => around(v, SHELF, { long: 2.2, tells: "Кладёт урожай на полку" })) };
   };
-  const list = beds.filter((o) => ripe(o.built)).flatMap((o) => spot(o, BED, "pull", 5.2, { then: home(o) }, n));
+  // With full shelves there is nowhere to go with it: she lets it stand and does something else.
+  const list = beds.filter((o) => ripe(o.built) && o.built.left === undefined).flatMap((o) => spot(o, BED, "pull", 5.2, { then: home(o) }, n));
   // What has been trampled, or has been empty for a while: she sows it again.
   list.push(...beds.filter((o) => !o.built.crop && (o.built.was || o.built.next)).flatMap((o) => spot(o, BED, "sow", 14, {}, n)));
-  if (hens && hens.built.eggs > 2) list.push(...spot(hens, FENCE, "feed", 7, { then: home(hens) }, n));
+  if (hens && hens.built.eggs > 2 && hens.built.eggs < 9) list.push(...spot(hens, FENCE, "feed", 7, { then: home(hens) }, n));
   const green = beds.filter((o) => o.built.crop && !ripe(o.built)), o = green[n % Math.max(1, green.length)], young = green.find((v) => !stepOf(v.built));
   const pot = o && well && [0, 1, 2, 3, 4, 5, 6].map((i) => { const a = n + i * 0.9; return { x: well.x + Math.cos(a) * 1.4, z: well.z + Math.sin(a) * 1.4, look: well, bench: well, hands: "draw", long: 7, tells: words.draw, then: () => ({ carry: "yoke", list: spot(o, BED, "water", 8, {}, n) }) }; });
   const turns = [() => o && spot(o, BED, "hoe", 16, {}, n), () => pot, () => o && spot(o, BED, "weed", 12, {}, n), () => hens && spot(hens, FENCE, "feed", 8, { then: hens.built.eggs ? home(hens) : undefined }, n), () => young && spot(young, BED, "sow", 9, {}, n)];
@@ -99,4 +100,4 @@ export function chores(world, s, n, take = () => null) {
   return list;
 }
 // Something waits for her that will not wait long.
-export const urgent = (s) => hers(s) && s.built.some((b) => (b.t === "field" && ripe(b) && b.left === undefined) || (b.t === "coop" && b.eggs > 4));
+export const urgent = (s) => hers(s) && s.built.some((b) => b.t === "field" && ripe(b) && b.left === undefined);
