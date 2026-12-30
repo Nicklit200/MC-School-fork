@@ -1,5 +1,5 @@
 // Full screen windows: inventory, storehouse, stations, journal, map, settings.
-import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, SKILLS, RANKS, TOP, FIXES, FOLK, WEARS, LEVELS, HEARTY, STURDY } from "./data.js";
+import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, SKILLS, RANKS, TOP, FIXES, FOLK, WEARS, LEVELS } from "./data.js";
 import { POCKETS, hasOne, slotCount, shift, split, tidy, pour, equip, unequip, dress, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, note, sumOf, built, fortHp, upgrade, repair, isFort, packSize, rank, bonus, price, points, canLearn, learn, canMend, mend, staffed, known, levelOf, nextLevel, canRaise, raise, rollCost } from "./inventory.js";
 import { glyph, mark, MARKS } from "./icons.js";
 import { play, setVolume } from "./sound.js";
@@ -8,6 +8,7 @@ import { ROADS, RUN, isClear, left, lockOf, opensWith, progressOf, total } from 
 import * as pit from "./campfire.js";
 import { arrange, many, most, room, stow, unload, used } from "./stock.js";
 import { lines } from "./people.js";
+import { plans } from "./plans.js";
 
 // What lies at home by its use: the round buttons beside the shelves.
 const KINDS = { all: ["Все вещи", "all"], raw: ["Материалы", "logs"], arms: ["Оружие и инструменты", "sword"], food: ["Еда и лекарства", "food"], wear: ["Одежда и броня", "shirt"] };
@@ -127,11 +128,8 @@ export function createPanel(g) {
     return '<ul class="needs">' + need(home, home ? who.name + ", " + who.job + ", живёт у вас" : "Нужен " + who.job + ": " + who.seek) +
       (next.prints ? need(s.prints.length >= next.prints, "Части схемы: " + s.prints.length + " из " + next.prints) : "") + "</ul>" + mats(next.cost) + "<footer>" + btn(b === s.home ? "strengthen" : "raise", "Улучшить", "gold wide", !canRaise(s, b) || !!s.zone || !!s.wave) + "</footer>";
   }
-  // The board with the plans: what the house is good for now, and what comes next.
-  function homely() {
-    const next = nextLevel(s.home), perks = ["На " + HEARTY + " больше здоровья, дома и в пути", "Ваши стены и ворота на " + Math.round((STURDY - 1) * 100) + "% крепче", "Насос: на складе всегда есть вода, и в путь вы выходите напоенным"];
-    return '<section class="plan house"><small>Доска с планами</small><h1>' + (s.home.grade ? "Крепкий дом" : "Старый дом") + "</h1><p>" + (s.home.grade ? "Стены перетянуты, крыша не течёт, вода своя." : "Стены держатся, но зимы не переживут. По чертежу его можно перестроить.") + "</p>" + (next ? "<h3>Крепкий дом даст</h3>" : "") + '<ul class="needs">' + perks.map((v) => '<li class="' + (s.home.grade ? "ok" : "") + '">' + glyph(s.home.grade ? "check" : "plus") + v + "</li>").join("") + "</ul>" + (next ? takes(next, s.home) : "") + "</section>";
-  }
+  // The board with the plans, see plans.js.
+  const homely = () => plans(s, { art, btn, mats, views: g.views });
   function crafting() {
     const all = Object.fromEntries([...Object.entries(BUILDS), ...Object.entries(RECIPES)].filter(([k, r]) => madeAt(k) === tab && known(r)));
     const bench = LEVELS[tab] ? built(s, tab) : null, next = nextLevel(bench);
@@ -493,7 +491,8 @@ export function createPanel(g) {
     else if (cmd === "dress") { if (tracked(() => dress(s))) { play("equip"); g.say("Надето лучшее из того, что есть"); } else g.say("На вас уже лучшее"); }
     else if (cmd === "recipe") { recipe = a; times = 1; made = null; }
     else if (cmd === "raise") { if (g.improve(built(s, tab), raise)) { play("level"); g.say(BUILDS[tab].name + ": уровень " + levelOf(s, tab)); } }
-    else if (cmd === "strengthen") { if (g.strengthen()) play("level"); }
+    else if (cmd === "strengthen") g.strengthen();
+    else if (cmd === "seek") { s.track = FOLK[a].line; close(); return g.changed(); }
     // Only the plan changes, the list stays where it is.
     else if (cmd === "times") { times = Math.max(1, +a); play("click"); return redraw(); }
     else if (cmd === "roast") { const was = spots("roast"), n = g.roast(Math.min(times, pit.most(s))); times = 1; if (n) finished("roast", n, was); }
