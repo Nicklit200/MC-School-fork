@@ -331,7 +331,7 @@ describe('Sever games from before the bicycle', () => {
 
   it('and damaged ones: nonsense disappears, and wheels he had already are no news', () => {
     const s = again(old({ chest: [{ k: 'wheel', n: 1 }, ...Array(14).fill(null)] }))
-    expect([s.cycle, cycle.news(s)]).toEqual([{ dry: 0, had: { wheel: 1, chain: 0, bike: false }, wreck: null, out: false }, null])
+    expect([s.cycle, cycle.news(s)]).toEqual([{ dry: 0, had: { wheel: 1, chain: 0, bike: false }, wreck: null, out: false, tank: 0, parts: { frame: 0, gastank: 0, tyre: 0, block: 0, moto: false } }, null])
     for (const v of [5, 'x', [], { dry: 'a', had: 3, wreck: 7, out: 1 }, { dry: -4, had: { wheel: NaN }, wreck: { zone: 5, seed: 1 } }, { dry: 1e9, wreck: { zone: 1, seed: 'q' } }]) {
       const q = again({ ...game(), cycle: v }).cycle
       expect(q.dry >= 0 && q.dry < 100 && q.wreck === null && q.out === false, JSON.stringify(v)).toBe(true)

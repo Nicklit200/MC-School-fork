@@ -88,6 +88,8 @@ describe('Sever fields in the fog', () => {
     expect(twice[0]).toEqual(twice[1])
     // All kinds of trouble come up somewhere.
     for (const seed of [1, 2, 3, 4, 5, 6]) go(town, { seed, hp: 1e5, max: 1e5 }).run.song.forEach((n: string) => names.add(n))
+    // Two of them come only for a motorcycle, see severMoto.test.ts.
+    for (const seed of [1, 2, 3]) go(town, { seed, by: 'moto', hp: 1e5, max: 1e5 }).run.song.forEach((n: string) => names.add(n))
     expect([...names].sort()).toEqual([...PATTERN_NAMES].sort())
   }, 60000)
 
@@ -449,6 +451,6 @@ describe('Sever roads that get free', () => {
     expect(left(s, bor)).toEqual([5, 6, 6, 6])
     // Numbers and words where lists belong.
     for (const roads of [5, 'x', [1], { bor: 7 }, { bor: 'x' }, { bor: { dead: 'fence1', of: 'many' } }, { bor: { dead: 3, of: -4 } }, { bor: null }]) expect(left({ roads }, bor)).toEqual([6, 6, 6, 6])
-    expect([ROADS.air.by, isRun(ROADS.air), ROADS.air.needs[0]]).toEqual(['bike', false, 'Мотоцикл'])
+    expect([ROADS.air.by, isRun(ROADS.air), ROADS.air.needs[0]]).toEqual(['moto', false, 'Мотоцикл'])
   })
 })

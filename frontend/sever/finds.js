@@ -5,6 +5,8 @@ import { rand, reseed, dispose } from "./models.js";
 import { kit } from "./props.js";
 import { ITEMS } from "./data.js";
 import { roll, hash, AGAIN } from "./loot.js";
+import { STANDS, small } from "./moto.js";
+import { due, lies } from "./wheels.js";
 
 const P = Math.PI, E = P / 2, { goods, bottle, wob } = kit;
 
@@ -71,6 +73,7 @@ const LOOSE = {
   spring: (b, m) => some(b, m, (x, z) => b.cyl("*metal", 0x9aa6ac, x, 0, z, 0.03, 0.12, 8)),
 };
 LOOSE.rifle = LOOSE.shotgun;
+Object.assign(LOOSE, small);
 const cardboard = (b) => { b.box("plain", 0xb58a5c, 0, 0, 0, 0.3, 0.22, 0.24).box("plain", 0xd8c090, 0, 0.221, 0, 0.05, 0.003, 0.24); };
 // `cell`: x, y, z of the front edge below, then width, height and depth. Flat cells look upwards.
 function pile(b, o, [x, y, z, w, h, d, turn = 0], loose) {
@@ -152,6 +155,10 @@ const KINDS = {
   suitcase: { name: "Чемодан", pool: "suitcase", cells: () => [[-0.15, 0.14, 0.13, 0.28, 0.2, 0.24], [0.16, 0.14, 0.13, 0.28, 0.2, 0.24]], lid(b, o) { b.box("plain", 0x1a1412, 0, 0.125, 0, 0.6, 0.1, 0.38).frame(0, 0.2, -0.22, -1.9, 0, 0, () => b.soft("fabric", o.hex ?? 0x7a4a30, 0, 0, 0.21, 0.66, 0.08, 0.44, 0.03)); } },
   dumpster: { name: "Мусорный бак", pool: "trash", cells: () => [[-0.6, 1.16, 0.2, 0.36, 0.3, 0.3], [-0.2, 1.16, 0.2, 0.36, 0.3, 0.3]], lid: () => {} },
   trash: { name: "Мусорные мешки", pool: "trash", cells: () => [[0.1, 0.36, 0.3, 0.36, 0.3, 0.3]], lid: () => {} },
+  // One of the four parts of the motorcycle, see wheels.js. It lies in the open and is there as long as he has none.
+  part: { prize: true, name: "Часть мотоцикла", open: true, cells: () => [[0, 0, 0, 0.3, 0.3, 0.3]] },
+  // A canister that somebody left behind: full again after a while, like every box.
+  jerry: { name: "Канистра", pool: "petrol", open: true, loose: true, cells: () => [[0, 0, 0.12, 0.4, 0.42, 0.24]] },
   hive: { name: "Улей", pool: "honey", cells: () => [[0, 1.0, 0.14, 0.3, 0.3, 0.26]], lid: () => {} },
 };
 // Which furniture can be searched at all. `loot: 0` switches it off, `loot: "tools"` picks another pool.
@@ -168,8 +175,9 @@ export function stock(W, kind, name, x, z, turn, o, R, [w, d], lift, line) {
   const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn)), l = W.l, id = [l, Math.round(x * 5), Math.round(z * 5)].join(":"), spots = kind.spots?.(o) || kind.cells(o);
   const f = {
     t: "find", find: true, kind, id, o, x, z, y: W.batch.base + lift, l, turn, R, line, name: o.title || (o.kind === "pickup" ? "Кузов пикапа" : kind.name), pool: typeof o.loot === "string" ? o.loot : (name === "rack" || name === "shelf" || name === "wallshelf") && POOL_OF[o.goods] || kind.pool,
-    hw: (w * c + d * s) / 2, hd: (w * s + d * c) / 2, r: 0, spots, list: null, at: new Map(), seen: !!kind.open || o.kind === "pickup", lock: o.lock ?? kind.lock ?? null, sure: o.sure || {}, once: o.once || null, empty: false,
+    hw: (w * c + d * s) / 2, hd: (w * s + d * c) / 2, r: 0, spots, list: null, at: new Map(), seen: !!kind.open || o.kind === "pickup", lock: o.lock ?? kind.lock ?? null, sure: o.sure || {}, once: o.once || null, piece: o.part || null, empty: false,
   };
+  if (f.piece) f.name = ITEMS[f.piece].name;
   // The side that looks at the camera fills first.
   const seen = ([, , , , , , t = 0]) => { const a = turn + t; return Math.cos(a) > 0.5 || Math.sin(a) > 0.5; };
   f.order = spots.map((_, i) => i).sort((a, b) => seen(spots[b]) - seen(spots[a]));
@@ -191,6 +199,7 @@ export function recall(W, f) {
 const tierOf = (f) => Math.max(f.kind.tier ?? 0, f.R?.tier || 0, f.kind.lock === "safe" ? 1 : 0);
 // Fills the list: from memory if the hero was here lately, otherwise by the dice.
 export function fill(W, f) {
+  if (f.piece) { f.list = lies(W.state, f.piece) ? [{ k: f.piece, n: due(f.piece) }] : []; f.empty = !f.list.length; return f.list; }
   if (f.list) return f.list;
   const old = W.state.places[W.zone]?.loot?.[f.id], list = Array(f.spots.length).fill(null);
   if (old) (old.s || []).forEach(([k, n, c, w], i) => { if (!ITEMS[k] || i >= list.length) return; list[i] = { k, n, ...(w ? { w } : {}) }; f.at.set(list[i], c); });
@@ -222,7 +231,8 @@ function render(W, view) {
     b.at(f.x, f.z, f.turn, f.y).on(f.line ? { part: f.line, hung: 1 } : {}, () => {
       if (f.seen && !f.kind.open) f.kind.lid?.(b, f.o);
       if (f.lock === "bar" && f.kind.boards) { const [w, z, low] = f.kind.boards; for (const [y, r] of [[low, 0.12], [low + 0.42, -0.1]]) b.box("wood", 0xdcc09a, 0, y, z, w, 0.18, 0.04, 0, 0, r); }
-      if (f.seen) for (const o of f.list) if (o && f.at.has(o)) pile(b, o, f.spots[f.at.get(o)], f.kind.loose || !f.kind.open);
+      if (f.piece) { if (f.list.length) STANDS[f.piece].part(b, f.list[0].n); }
+      else if (f.seen) for (const o of f.list) if (o && f.at.has(o)) pile(b, o, f.spots[f.at.get(o)], f.kind.loose || !f.kind.open);
     });
   }
   const g = b.mesh();
