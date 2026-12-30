@@ -151,7 +151,7 @@ describe('Прыгун', () => {
 
   it('takes 22 from the one who stands there and makes him stagger', () => {
     const f = meet('leaper', 4.5)
-    f.rest = 0
+    Object.assign(f, { rest: 0, dir: -Math.PI / 2 })
     does(f, 'coil')
     run(2, () => s.hp < 100)
     expect(s.hp).toBe(78)
@@ -200,8 +200,9 @@ describe('Прыгун', () => {
   it('has to begin again when he is hit, and a wall stops him', () => {
     armed('spear')
     const f = meet('leaper', 2.3)
-    Object.assign(f, { hp: 500, rest: 0 })
-    does(f, 'coil')
+    // He looks at the hero already, so he does not go round him first.
+    Object.assign(f, { hp: 500, rest: 0, dir: -Math.PI / 2 })
+    expect(does(f, 'coil')).toBeLessThan(0.1)
     g.face(Math.PI / 2)
     g.attack()
     run(0.45)
@@ -211,7 +212,7 @@ describe('Прыгун', () => {
     // A wall between them.
     stage()
     const w = meet('leaper', 4.6)
-    w.rest = 0
+    Object.assign(w, { rest: 0, dir: -Math.PI / 2 })
     does(w, 'coil')
     const b = { t: 'wall', x: s.x + 2.4, z: s.z, rot: Math.PI / 2, grade: 0, hp: 60 }
     s.built.push(b)

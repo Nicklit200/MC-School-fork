@@ -169,7 +169,7 @@ const PATTERNS = {
   },
   // Beside the way somebody sits on all fours. He leaps to where the hero will be, and the ground shows where that is.
   pounce(c) {
-    const n = c.hard > 0.9 ? 2 : 1;
+    const n = c.hard > 1 ? 2 : 1;
     for (let i = 0; i < n; i++) {
       let s = i ? -c.side : c.side;
       if (abs(c.x + s * WILD.wide) > c.W) s = -s;
