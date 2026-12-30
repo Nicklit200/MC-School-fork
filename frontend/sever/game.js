@@ -2748,10 +2748,10 @@ function animate(dt) {
   const fire = world.objects.find((o) => o.t === "fire");
   fireLight.intensity = fire ? 26 + Math.sin(clock * 13) * 4 + Math.sin(clock * 7.3) * 4 : dark * 24;
   if (fire) fireLight.position.set(fire.x, 1.1, fire.z);
-  else if (!dark && !placing) patrol.beam(fireLight);
-  else if (dark) fireLight.position.set(s.x + Math.sin(facing) * 0.7, floorY + 2, s.z + Math.cos(facing) * 0.7);
   // The lamps of a car light up what stands before it.
   else if (cars.lamp) { const { x, y, z } = cars.lamp; fireLight.intensity = 11; fireLight.position.set(x, y, z); }
+  else if (!dark && !placing) patrol.beam(fireLight);
+  else if (dark) fireLight.position.set(s.x + Math.sin(facing) * 0.7, floorY + 2, s.z + Math.cos(facing) * 0.7);
   if (fire) {
     // It burns low until there is something to roast.
     glow = Math.max(0, glow - dt);
