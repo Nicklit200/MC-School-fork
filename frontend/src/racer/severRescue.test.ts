@@ -216,6 +216,15 @@ describe('Sever rescue in the game', () => {
       expect(came[0]).toBeGreaterThanOrEqual(4)
       expect(came[2]).toBe(Math.max(...came))
       expect(text('#banner')).toContain('Путь свободен!')
+      // The hero is faster and stands at the border first: he is told to wait, and as soon as the man is there the map opens by
+      // itself, without one step back.
+      Object.assign(s, out)
+      run(0.2)
+      expect([!!g.panel.mode, m().there, text('#toast')]).toEqual([false, false, expect.stringContaining('Дождитесь его')])
+      for (let i = 0; i < 300 && !g.panel.mode; i++) { s.hp = 100; run(0.1) }
+      expect([g.panel.mode, far(m(), entrance()) < 6], 'he has come to the path').toEqual(['map', true])
+      g.panel.close(true)
+      Object.assign(s, { x: ex, z: ez })
       expect(together(30, () => m().there), 'he waits at the path').toBe(true)
       expect(far(m(), entrance())).toBeLessThan(2)
       Object.assign(s, { x: ex, z: ez })

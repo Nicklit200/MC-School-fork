@@ -1882,8 +1882,9 @@ function rim() {
   const out = Math.max(Math.abs(s.x), Math.abs(s.z)) > world.edge + 0.6;
   // With somebody to bring home only the path by which they came leads out.
   const path = mate && ally.gateway(), stuck = mate && (mate.down ? "Он ранен. Вернитесь и поднимите его" : Math.hypot(s.x - path.x, s.z - path.z) > 8 ? "С ним домой только той же тропой, которой вы пришли" : !ally.free ? "Тропу держат зомби. Прорвитесь вдвоём" : dist(mate) > 7 ? "Дождитесь его: он ещё идёт к тропе" : "");
-  if (out && !atEdge && stuck) { atEdge = true; say(stuck); }
-  else if (out && !atEdge && !s.wave) { atEdge = true; panel.open("map", { place: goalZone() ?? (s.zone ? 0 : 1) }); }
+  // "wait": something holds him back. As soon as nothing does the map opens by itself, he need not step back and come again.
+  if (out && stuck) { if (!atEdge) say(stuck); if (atEdge !== true) atEdge = "wait"; }
+  else if (out && atEdge !== true && !s.wave) { atEdge = true; panel.open("map", { place: goalZone() ?? (s.zone ? 0 : 1) }); }
   if (!out && Math.max(Math.abs(s.x), Math.abs(s.z)) < world.edge) atEdge = false;
 }
 function slide(o, dx, dz, r, who) {
