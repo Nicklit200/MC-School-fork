@@ -10,6 +10,7 @@ import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
 import { mist } from "./mist.js";
 import { things, tumble } from "./shelves.js";
+import { dwell, whole } from "./manor.js";
 import { M, soil, crackTex, tileTex, tree, scenery, human, FACES, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
 
 export const SETTLE = 240;
@@ -172,11 +173,12 @@ export function createWorld(scene, s, arrive) {
   const scrub = (g) => { g.removeFromParent(); g.traverse((m) => m.isMesh && !m.userData.shared && m.geometry.dispose()); };
   // A broken wall of the house becomes a whole one.
   function mend(o) {
-    const { x, z, along, part } = o, g = houseWall("wood", o.brick);
+    const { x, z, along, part } = o, g = whole(s, o.brick);
     g.position.copy(o.g.position);
     g.rotation.copy(o.g.rotation);
     root.add(g);
     scrub(o.g);
+    Object.assign(o, { g, whole: true });
     Object.assign(part, { x, z, see: false, hw: along ? 1 : 0.15, hd: along ? 0.15 : 1 });
     openings.splice(openings.findIndex((v) => v.x === x && v.z === z), 1);
     objects.splice(objects.indexOf(o), 1);
@@ -210,11 +212,14 @@ export function createWorld(scene, s, arrive) {
   const foe = (kind, x, z, extra) => spawns.push({ kind, x, z, id: [zone, kind, x, z].join(":"), ...extra });
   // The inner passage of the house has no wall piece of its own.
   const openings = zone ? [] : [{ x: 11, z: -7, along: false }];
+  // The pictures of the house, piece by piece: a strong one looks different, see manor.js.
+  const shell = [];
   const wall = (x, z, along, type, brick) => {
     const g = houseWall(type, brick);
     g.position.set(x, 0, z);
     if (!along) g.rotation.y = Math.PI / 2;
     root.add(g);
+    shell.push({ g, x, z, type });
     if (type === "door" || type === "broken") openings.push({ x, z, along });
     const put2 = (dx, len) => walls.push({ see: type === "window" || type === "broken", ...(along ? { x: x + dx, z, hw: len, hd: 0.15 } : { x, z: z - dx, hw: 0.15, hd: len }) });
     if (type === "door") { put2(-0.82, 0.18); put2(0.82, 0.18); }
@@ -255,6 +260,7 @@ export function createWorld(scene, s, arrive) {
     wood.position.set(7, 0, -8);
     tiles.position.set(14, 0, -5);
     root.add(wood, tiles);
+    shell.push({ g: wood, x: 7, z: -8 }, { g: tiles, x: 14, z: -5 });
     wall(4, -12, true, "wood"); wall(6, -12, true, "window"); wall(8, -12, true, "wood"); wall(10, -12, true, "wood");
     wall(3, -11, false, "wood"); wall(3, -9, false, "window"); wall(3, -7, false, "wood"); wall(3, -5, false, "wood");
     wall(4, -4, true, "wood"); wall(6, -4, true, "door"); wall(8, -4, true, "broken"); wall(10, -4, true, "window");
@@ -477,8 +483,10 @@ export function createWorld(scene, s, arrive) {
     const job = work();
     return { maps, work(ms) { for (const end = performance.now() + ms; ;) { if (job.next().done) return true; if (performance.now() > end) return false; } } };
   }
+  const house = zone ? null : dwell(root, shell, holes, objects);
+  if (s.home.grade) house?.wear();
   return {
-    root, objects, walls, spawns, mood, wind, blocked, between, joined, openings, outside: () => Math.max(...areas().sizes), set, mend, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, chase, ends, centre, add, free, start: spots[0], edge, place,
+    house, root, objects, walls, spawns, mood, wind, blocked, between, joined, openings, outside: () => Math.max(...areas().sizes), set, mend, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, chase, ends, centre, add, free, start: spots[0], edge, place,
     // At home things come up again while he is there, but not before his eyes.
     sprout() {
       yard.forEach((q, i) => {
