@@ -310,6 +310,10 @@ describe('«Гром» in the game', () => {
     op('grom:see:v8').click()
     expect(text('.plan .where')).toMatch(/^Двигатель «Грома»: /)
     g.panel.close(true)
+    // Through the wall of its room nobody works on it.
+    const q = g.cars.grom
+    Object.assign(s, { x: q.x, z: -5 - 3.2 - 0.3 }); run(0.1)
+    expect(g.cars.hand()?.what).toBeUndefined()
     const looks = new Set([g.cars.grom.model])
     for (const [i, k] of ['radiator', 'bigwheel', 'battery', 'gearbox', 'pump'].entries()) {
       inv.give(s, k, (grom.NEED as any)[k])

@@ -14,7 +14,7 @@ import { ITEMS } from "./data.js";
 import { item, dispose, unpack } from "./models.js";
 import { more } from "./sound.js";
 import { horn } from "./parking.js";
-import { berth, catches, glide, hallOf, homed, house } from "./carbay.js";
+import { berth, catches, covers, glide, hallOf, homed, house } from "./carbay.js";
 import { chore, runs } from "./grom.js";
 import { createFitting } from "./fitting.js";
 import { v8 } from "./roar.js";
@@ -138,12 +138,13 @@ export function createCars(g) {
     const [u, v] = seen(c, s), { hw, hd, door } = c.m, back = c.is.burnt ? v > hd - 0.3 : v < -hd + 0.3;
     const far = hull(c, s);
     if (far > WORK || (c.l || 0) !== (s.l || 0)) return null;
-    // In its room it is worked on from a few steps away: he sees all of it then.
-    if (far > NEAR) return c.kind === "grom" && !s.zone && homed(s) ? "fix" : null;
+    // In its room it is worked on from a few steps away: he sees all of it then. But never through the wall from behind.
+    const home = c.kind === "grom" && !s.zone && homed(s), work = home && covers(hallOf(s), s) ? "fix" : null;
+    if (far > NEAR) return work;
     if (back && abs(u) < hw + 0.35 && boot(c)) return "boot";
     if (u > hw - 0.15 && abs(v - door) < 0.66 && !c.is.burnt) return "seat";
-    // In its room it stays where it is, and there it is worked on.
-    return c.kind === "grom" && !s.zone && homed(s) ? "fix" : "push";
+    // In its room it stays where it is.
+    return home ? work : "push";
   }
   const pickup = (c) => c.kind === "pickup";
   // The one he stands at, as a thing for the hand button.
