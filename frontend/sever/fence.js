@@ -32,44 +32,55 @@ function gate() {
   return k.mesh();
 }
 const soft = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : 1 - (1 - u) ** 3 * Math.cos(u * 5));
-// Around everything within edge. u: how much of it stands already, from 0 to 1.
+// Around everything within edge. u: how much of it stands already, from 0 to 1. Every side comes in stretches, so that only
+// those are drawn that are in the picture: from the middle of the yard none of them.
+const STRETCH = 4;
 export function palisade(root, edge, u = 1) {
-  const R = edge + OUT, n = Math.round((R * 2) / LONG), step = (R * 2) / n, mid = n / 2, { geometry, material } = piece(), g = new T.Group(), sides = [], at = new T.Matrix4(), q = new T.Quaternion(), hue = new T.Color(), Y = new T.Vector3(0, 1, 0), size = new T.Vector3(step / LONG, 1, 1), spot = new T.Vector3();
+  const R = edge + OUT, n = Math.round((R * 2) / LONG), step = (R * 2) / n, mid = n / 2, { geometry, material } = piece(), g = new T.Group(), runs = [], doors = [], at = new T.Matrix4(), q = new T.Quaternion(), hue = new T.Color(), Y = new T.Vector3(0, 1, 0), size = new T.Vector3(), spot = new T.Vector3();
   g.name = "fence";
   // From the left end of a side to its right one, seen from inside: north, east, south, west, so that one follows the other.
   const SIDE = [[0, -1, 0], [1, 0, -P / 2], [0, 1, P], [-1, 0, P / 2]];
   apart(8400, () => SIDE.forEach(([nx, nz, turn], side) => {
-    const list = [];
-    for (let i = 0; i < n; i++) if (Math.abs(i + 0.5 - mid) > 1.01) { const a = -R + (i + 0.5) * step; list.push({ x: nx ? nx * R : side === 2 ? -a : a, z: nz ? nz * R : side === 3 ? -a : a, turn: turn + (rand() - 0.5) * 0.03, high: 0.94 + rand() * 0.14, when: (side + i / n) / 4 }); }
-    const m = new T.InstancedMesh(geometry, material, list.length);
-    m.castShadow = m.receiveShadow = true;
-    // All of it, wherever its pieces are just now.
-    m.boundingSphere = new T.Sphere(new T.Vector3(nx * R, 0.6, nz * R), R + 1.5);
-    list.forEach((_, i) => m.setColorAt(i, hue.setScalar(0.86 + rand() * 0.2)));
-    g.add(m);
+    const all = [];
+    for (let i = 0; i < n; i++) if (Math.abs(i + 0.5 - mid) > 1.01) { const a = -R + (i + 0.5) * step; all.push({ x: nx ? nx * R : side === 2 ? -a : a, z: nz ? nz * R : side === 3 ? -a : a, turn: turn + (rand() - 0.5) * 0.03, high: 0.94 + rand() * 0.14, when: (side + i / n) / 4 }); }
+    const many = Math.ceil(all.length / STRETCH);
+    for (let i = 0; i < all.length; i += many) {
+      const list = all.slice(i, i + many), a = list[0], b = list.at(-1), m = new T.InstancedMesh(geometry, material, list.length);
+      m.castShadow = m.receiveShadow = true;
+      // All of it, wherever its pieces are just now.
+      m.boundingSphere = new T.Sphere(new T.Vector3((a.x + b.x) / 2, 0, (a.z + b.z) / 2), Math.hypot(a.x - b.x, a.z - b.z) / 2 + LONG + DEEP);
+      list.forEach((_, j) => m.setColorAt(j, hue.setScalar(0.86 + rand() * 0.2)));
+      g.add(m);
+      runs.push({ m, list });
+    }
     const door = gate();
     door.position.set(nx * R, 0, nz * R);
     door.rotation.y = turn;
     g.add(door);
-    sides.push({ m, list, door, when: (side + 0.5) / 4, x: nx * R, z: nz * R, had: -1 });
+    doors.push({ door, when: (side + 0.5) / 4, x: nx * R, z: nz * R });
   }));
   root.add(g);
-  // now: which pieces have begun to come up since the last call: [{ x, z, gate }].
+  // Returns which pieces have begun to come up since the last call: [{ x, z, gate }].
   let was = 0;
   function grow(to) {
-    const now = [], WIDE = 0.1;
-    for (const o of sides) {
-      const place = (p, i) => { const v = soft((to * (1 + WIDE) - p.when) / WIDE); q.setFromAxisAngle(Y, p.turn); size.set(step / LONG, p.high, 1); o.m.setMatrixAt(i, at.compose(spot.set(p.x, -DEEP * (1 - v), p.z), q, size)); if (to * (1 + WIDE) > p.when && was * (1 + WIDE) <= p.when) now.push({ x: p.x, z: p.z }); };
-      o.list.forEach(place);
-      o.m.instanceMatrix.needsUpdate = true;
-      const v = soft((to * (1 + WIDE) - o.when) / WIDE);
+    const now = [], WIDE = 0.1, up = to * (1 + WIDE), before = was * (1 + WIDE), begins = (o) => up > o.when && before <= o.when;
+    for (const { m, list } of runs) {
+      list.forEach((p, i) => {
+        const v = soft((up - p.when) / WIDE);
+        m.setMatrixAt(i, at.compose(spot.set(p.x, -DEEP * (1 - v), p.z), q.setFromAxisAngle(Y, p.turn), size.set(step / LONG, p.high, 1)));
+        if (begins(p)) now.push({ x: p.x, z: p.z });
+      });
+      m.instanceMatrix.needsUpdate = true;
+    }
+    for (const o of doors) {
+      const v = soft((up - o.when) / WIDE);
       o.door.position.y = -3.1 * (1 - v);
       o.door.visible = v > 0;
-      if (to * (1 + WIDE) > o.when && was * (1 + WIDE) <= o.when) now.push({ x: o.x, z: o.z, gate: true });
+      if (begins(o)) now.push({ x: o.x, z: o.z, gate: true });
     }
     was = to;
     return now;
   }
   grow(u);
-  return { g, grow, dispose() { geometry.dispose(); for (const o of sides) o.m.dispose(); } };
+  return { g, grow, dispose() { geometry.dispose(); for (const { m } of runs) m.dispose(); } };
 }

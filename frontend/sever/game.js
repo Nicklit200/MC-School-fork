@@ -884,7 +884,8 @@ let incomeAt = 1;
 // What the masters of a settlement have made, wherever he is, see works.js.
 function mastered(list) {
   if (!list.length) return void orders.done(list);
-  for (const { k, n } of list) gainXp(taught(k, n) * 0.5);
+  // He learns half as much from it as from what he makes himself.
+  gainXp(Math.round(list.reduce((a, { k, n }) => a + taught(k, n), 0) / 2));
   orders.done(list);
   quests();
   changed();

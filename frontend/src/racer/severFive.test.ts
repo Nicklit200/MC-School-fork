@@ -237,6 +237,8 @@ describe('Sever settlement of five in the game', () => {
     run(2.5 * works.secOf('steel'))
     expect([b.jobs[0].done, of('steel')]).toEqual([2, had[0] + 3])
     expect(works.label(s, 'smeltery')).toMatch(/слиток стали, готово 2 из 10/)
+    // Experience is counted in whole points.
+    expect(Number.isInteger(s.xp)).toBe(true)
     // What can only be ordered has no other button.
     g.use(g.world.objects.find((v: any) => v.t === 'smithy'))
     op('recipe:titanarmor')
