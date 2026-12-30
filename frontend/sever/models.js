@@ -5,6 +5,7 @@ import tiles from "./tiles.json";
 import { LOOKS } from "./data.js";
 import { apart, rand, reseed } from "./dice.js";
 import { SHELVES, shelf } from "./shelves.js";
+import { lodge, pointer } from "./lodge.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -711,8 +712,10 @@ function fort(t, grade) {
 }
 // seed: which of the many shelves of its kind it is.
 export function scenery(t, grade = 0, seed) {
+  if (t === "lodge") return lodge(grade);
+  if (t === "arrow") return pointer();
   // Stand-ins until these have a picture of their own.
-  if (t === "lodge" || t === "adit" || t === "mine") return scenery("hut", grade, seed);
+  if (t === "adit" || t === "mine") return scenery("hut", grade, seed);
   if (["wall", "loop", "gate"].includes(t)) return fort(t, grade);
   if (SHELVES[t]) { const { b, ends } = shelf(t, grade, seed); return unpack(b, ends, seed); }
   const g = new Kit(), P = Math.PI;

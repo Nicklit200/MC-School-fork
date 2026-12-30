@@ -253,7 +253,7 @@ export const ORES = ["iron", "stone", "coal", "iron", "copper", "stone", "iron",
 // gifts: what he has ready now and then, brings: what he has with him. soon: he is not in the game yet.
 export const FOLK = {
   gunsmith: { name: "Семён", of: "Семёна", job: "оружейник", title: "Оружейник", line: "side", at: "gunbench", lock: "cell", seek: "освободите его в Грузовом депо", hid: "в депо", home: ["Палатка Семёна", "Дом Семёна"], gifts: [["spring", 1], ["tube", 1], ["receiver", 1]] },
-  carpenter: { name: "Егор", of: "Егора", job: "плотник", title: "Плотник", line: "wood", at: "saw", lock: "lodge", tool: "axe", seek: "найдите его в Сосновом бору", hid: "в сторожке", home: ["Палатка Егора", "Дом Егора"], gifts: [["plank", 4], ["birchplank", 3], ["oakplank", 1]], brings: [["motor", 1]] },
+  carpenter: { name: "Егор", of: "Егора", job: "плотник", title: "Плотник", line: "wood", at: "saw", lock: "lodge", tool: "boards", seek: "найдите его в Сосновом бору", hid: "в сторожке", home: ["Палатка Егора", "Дом Егора"], gifts: [["plank", 4], ["birchplank", 3], ["oakplank", 1]], brings: [["motor", 1]] },
   smelter: { name: "Тимур", of: "Тимура", job: "плавильщик", title: "Плавильщик", line: "ore", at: "furnace", lock: "adit", tool: "pick", seek: "найдите его в Ржавом карьере", hid: "в штольне", home: ["Палатка Тимура", "Дом Тимура"], gifts: [["ingot", 2], ["copperbar", 2], ["steel", 1]], soon: true },
 };
 export const isTree = (t) => t === "tree" || t === "birch" || t === "oak" || t === "maple";
