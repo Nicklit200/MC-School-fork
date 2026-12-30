@@ -563,6 +563,20 @@ describe('Sever siege after a new start of the page', () => {
 })
 
 describe('Sever smoke', () => {
+  it('nobody who saved his game before the boards wakes up among the besiegers: he comes along the path once more', async () => {
+    await wood()
+    const o = lodge()
+    Object.assign(s, { x: o.sill.x, z: o.sill.z, hp: 100, open: { ...s.open, lodge: 2 } })
+    delete s.count['once:siege']
+    g.changed(true)
+    const save = JSON.parse(JSON.stringify(s))
+    delete save.allied
+    await load(save)
+    expect([s.zone, Math.hypot(s.x - lodge().sill.x, s.z - lodge().sill.z) > 12]).toEqual([1, true])
+    run(8)
+    expect(s.hp).toBe(100)
+  })
+
   it('stands over the wood on the map of the district as long as somebody waits there and has been heard of', async () => {
     await wood()
     const card = () => { g.panel.open('map', { place: 1 }); const r = [!!$('.plume'), $('.afar')?.textContent || '']; g.panel.close(true); return r }
