@@ -819,6 +819,8 @@ function unbar(o) {
     shake = 0.2;
     for (const f of foes) if (!f.sleep && !isBoss(f) && dist(f) < 13) f.alert = true;
   }
+  // Whoever has held the combine for him has little left to dress his wounds with. There was something under the seat.
+  if (o.t === "cab" && give(s, "bandage", 2)) float(s, "+2 бинта из кабины", "good");
   // Out he comes, saves the hero, they talk, and then they fight their way out together.
   den.fetch(mate, () => moment.start(mate, () => converse(o.t, k)));
   changed();
@@ -2699,7 +2701,8 @@ function animate(dt) {
     if (isTree(o.t)) world.fade(o, placing || dist(o) < 15 && seen.some((v, i) => { const x = o.x - v.x, z = o.z - v.z, along = x * SIN + z * COS, side = Math.abs(x * COS - z * SIN); return along > (i ? 0.2 : -0.4) && along < 5.6 && side < (i ? 1.3 : 2.1); }));
     if (o.t === "pot") town.simmer(o, clock, dt);
     // Neither does a container the hero, nor whoever goes with him.
-    if (o.t === "container" || o.t === "garage") world.fade(o, !placing && dist(o) < 9 && [s, ...(mate ? [mate] : [])].some((v) => [0.4, 1, 1.6, 2.2].some((t) => Math.abs(v.x + SIN * t - o.x) < o.hw && Math.abs(v.z + COS * t - o.z) < o.hd)));
+    // Neither does his garage, unless he is in it: there its roof is open for him anyway.
+    if (o.t === "container" || o.t === "garage") world.fade(o, !placing && dist(o) < 9 && !(Math.abs(s.x - o.x) < o.hw && Math.abs(s.z - o.z) < o.hd) && [s, ...(mate ? [mate] : [])].some((v) => [0.4, 1, 1.6, 2.2].some((t) => Math.abs(v.x + SIN * t - o.x) < o.hw && Math.abs(v.z + COS * t - o.z) < o.hd)));
     if (o.t === "mine") unloaded(o, haul(o, s, paused ? 0 : dt, dist(o), play));
     if (o.t === "garage") workshop.live(o, paused ? 0 : dt, life.list);
     if (o.t === "gate") { const leaf = o.g.userData.leaf, open = dist(o) < 1.5 || life.near(o) ? -1.45 : 0; if (leaf) leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 9); }

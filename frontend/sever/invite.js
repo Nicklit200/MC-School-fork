@@ -22,7 +22,7 @@ const big = (t) => t[0].toUpperCase() + t.slice(1);
 export const many = (s) => Object.keys(FOLK).some((k) => lives(s, k));
 export const need = (s, k) => (many(s) ? "У нас поселение. " + big(FOLK[k].job) + " нам нужен." : "Строю поселение. " + big(FOLK[k].job) + " мне нужен.");
 // How long the first words, and those of the hero, can be read, in seconds. And what it is worth to have found him.
-export const read = (text) => Math.min(3, long(text)), AGREED = 25;
+export const read = (text) => Math.min(2.8, long(text)), AGREED = 25;
 // So near nobody may be who has noticed the hero, or they fight first. STUCK: but nobody waits longer than that for one who
 // cannot get to them. LEFT: so far away the hero has said no without a word. ANEW: so far he has to go before he is asked again.
 // CLOSE: and so near he has to come then. PEACE: so many seconds nobody disturbs them, and not longer, or he could stand there for ever.

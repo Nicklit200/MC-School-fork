@@ -21,6 +21,8 @@ export const PACKS = {
   far: [[[H, W, W], [R, R]], [[W, H, W, W], [H, R, R]], [[W, H, W, H], [R, R, W, R]]],
   // Machete, vest and a pistol full of shots: whoever has all that has to use it as well.
   late: [[[H, W, W, H], [R, R, R]], [[W, H, W, H, W], [H, R, R, R]], [[H, W, H, W, H, W], [R, R, H, R, R, H]]],
+  // On the way out of the farm, see spent().
+  tired: [[[W, W, W], [R]], [[W, H, W], [R, R]], [[W, H, W, W], [R, R]]],
   // Who has been out before finds only a few of them.
   again: [[[W, W], [R]], [[W, W, W], [R]]],
 };
@@ -33,7 +35,7 @@ export const DODGE = 0.7;
 // On the farm he has just held the combine for a minute and a half, and has little left in his hands: fewer come, and they
 // hit less hard.
 const spent = (s) => s.zone === SPOT.cab.zone;
-export const packsOf = (s, again) => PACKS[again ? "again" : seasoned(s) && !spent(s) ? "late" : s.zone > 1 ? "far" : "first"];
+export const packsOf = (s, again) => PACKS[again ? "again" : spent(s) ? "tired" : seasoned(s) ? "late" : s.zone > 1 ? "far" : "first"];
 // After which part of the way they come. The last ones stand before the path itself: they come LAST metres from it.
 export const MARKS = { 3: [0.2, 0.47, 2], 2: [0.34, 2] }, LAST = 11.5;
 // How many have come already when somebody has got so far, for a game that was saved before there were any.
