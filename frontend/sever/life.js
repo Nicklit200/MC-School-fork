@@ -394,8 +394,9 @@ export function createLife(g) {
     glance = 0.3;
     let sum = 0;
     for (const p of list) {
-      // Before the tent has its place nothing grows around it.
-      const h = p.home, age = guest(p) ? 0 : s.time - s.folk[p.k].t;
+      const h = p.home, who = guest(p) ? "guest" : p.k, age = guest(p) ? 0 : s.time - s.folk[p.k].t;
+      // Before the tent has its place nothing grows around it, and it does not tell his trade.
+      if (h.fill !== who && h.g.visible) { h.fill = who; if (guest(p)) h.t = "camp"; g.world.restyle?.(h); p.logs = undefined; }
       if (h.t === "camp") {
         const n = h.g.userData.grow?.(age / SETTLE);
         if (n !== p.logs) {
@@ -521,7 +522,7 @@ export function createLife(g) {
       for (const p of list) {
         if (alarm) { hide(p, true); continue; }
         const o = p.o, new_ = s.time - s.folk[p.k].t < 5, all = new_ ? ["door"] : Object.keys(ROUND).filter((id) => id !== "chat").sort(() => dice() - 0.5);
-        if (guest(p)) { all.splice(0, 9, "fire", "door"); if (p.home.t === "hut") { p.home.t = "camp"; g.world.restyle?.(p.home); } }
+        if (guest(p)) all.splice(0, 9, "fire", "door");
         if (g.world.blocked(o.x, o.z, 0.2)) Object.assign(o, step(p));
         const id = all.find((id) => (p.at = find(p, id, 2.2))), look = p.at?.look;
         if (p.at) { Object.assign(p.at, { id }); Object.assign(o, { x: p.at.x, z: p.at.z }); p.left = guest(p) ? 1e9 : between(5, 16); }

@@ -146,6 +146,8 @@ const LEAF = {
 };
 // The tent he sleeps in until then, and what he builds from.
 const TENT = {
+  // Of somebody who has not said yet who he is nothing gives it away: a bedroll and a bag.
+  guest(g) { g.add("canvas", cyl, 0xb8c0a0, [0.85, 0.15, -0.3], [0.3, 0.8, 0.3], [P / 2, 0.3, 0]).add("canvas", ball, 0x98a484, [0.95, 0.24, 0.42], [0.42, 0.5, 0.34]).add("plain", box, 0x3b2b1d, [0.95, 0.3, 0.59], [0.05, 0.34, 0.03]); return 0xa8a070; },
   gunsmith(g) { for (let i = 0; i < 6; i++) g.add("wood", box, i % 2 ? 0xe0c294 : 0xc9a878, [0.95, 0.06 + (i >> 1) * 0.1, (i % 2) * 0.28 - 0.14], [0.8, 0.08, 0.24], [0, 0.1 * i, 0]); return 0xa8a070; },
   carpenter(g) {
     for (let y = 0; y < 3; y++) for (let i = 0; i < 4 - y; i++) g.add("bark", cyl, 0xffc6a0, [0.92, 0.15 + y * 0.2, -0.36 + i * 0.24 + y * 0.12], [0.22, 0.95, 0.22], [0, 0, P / 2]).add("plain", cyl, 0xf6d9a4, [1.4, 0.15 + y * 0.2, -0.36 + i * 0.24 + y * 0.12], [0.18, 0.012, 0.18], [0, 0, P / 2]);
@@ -158,7 +160,7 @@ const TENT = {
   },
 };
 
-// who: whose home it is, one of FOLK. A "camp" can grow: grow(share) shows how much of the house stands already.
+// who: whose home it is, one of FOLK, or "guest". A "camp" can grow: grow(share) shows how much of the house stands already.
 export function home(t, who) {
   const k = kindOf(who);
   return apart(4200 + k.length * 77, () => {
@@ -174,7 +176,7 @@ export function home(t, who) {
       Object.assign(root.userData, { leaf, top });
       return root;
     }
-    const kinds = Object.keys(g.parts), root = g.mesh(), frame = [...root.children], tent = new Kit(), tint = TENT[k](tent);
+    const kinds = Object.keys(g.parts), root = g.mesh(), frame = [...root.children], tent = new Kit(), tint = TENT[who === "guest" ? who : k](tent);
     for (const i of [-1, 1]) tent.add("canvas", box, tint, [-0.35, 0.72, i * 0.5], [1.7, 0.05, 1.5], [i * 0.98, 0, 0]);
     tent.add("wood", cyl, 0x8a6a4c, [-0.35, 1.32, 0], [0.07, 1.9, 0.07], [0, 0, P / 2]);
     const low = tent.mesh(root);

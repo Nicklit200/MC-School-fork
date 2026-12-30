@@ -113,11 +113,11 @@ describe('Sever people at home', () => {
       v.run(1200, (t) => {
         if (!way.length) way = path({ x: v.s.x, z: v.s.z }, { x: dice() * 36 - 18, z: dice() * 36 - 18 })
         const to = way[0]
-        if (to) { const l = Math.hypot(to.x - v.s.x, to.z - v.s.z), k = Math.min(1, 0.7 / Math.max(l, 0.01)); v.s.x += (to.x - v.s.x) * k; v.s.z += (to.z - v.s.z) * k; if (l < 0.5) way.shift() }
+        if (to) { const l = Math.hypot(to.x - v.s.x, to.z - v.s.z), k = Math.min(1, 1.05 / Math.max(l, 0.01)); v.s.x += (to.x - v.s.x) * k; v.s.z += (to.z - v.s.z) * k; if (l < 0.5) way.shift() }
         if (t - grown > 5) { grown = t; v.world.sprout() }
         // Whatever has just come up under him, he is out of it at once.
-        for (const p of v.life.list) { sick[p.k] = stuckIn(v.world, p) ? (sick[p.k] || 0) + 1 : 0; if (sick[p.k] > 12) inside++ }
-      }, 0.16)
+        for (const p of v.life.list) { sick[p.k] = stuckIn(v.world, p) ? (sick[p.k] || 0) + 1 : 0; if (sick[p.k] > 8) inside++ }
+      }, 0.24)
       expect(inside, 'yard ' + n).toBe(0)
       // A new way is looked for when somebody sets out, and not in every picture.
       expect(searches / 20 / 3, 'searches for one of them in a minute').toBeLessThan(9)
@@ -251,7 +251,8 @@ describe('Sever people at home', () => {
     // The tent was put somewhere for the time being, long ago, and the game was opened again since then.
     all.smelter = { ...all.smelter, t: 0, raw: 1 }
     const v = village({ folk: all, time: 5000, x: -1.4, z: 3.6 }), p = v.of('smelter'), fire = v.world.objects.find((o: any) => o.t === 'fire')
-    expect(p.home.t).toBe('camp')
+    // Nothing about his tent tells who he is.
+    expect([p.home.t, p.home.fill, v.of('gunsmith').home.fill]).toEqual(['camp', 'guest', 'gunsmith'])
     let talks = 0
     v.run(1500, () => {
       if (v.life.talk) { talks++; expect(v.life.talk.who).not.toContain(p) }
@@ -274,7 +275,7 @@ describe('Sever people at home', () => {
     v.life.show(0.05, true, 1)
     const did = new Set<string>()
     v.run(SETTLE - 8, () => { if (p.at && !p.way) did.add(p.at.id) }, 0.1)
-    expect([did.has('build'), p.logs > 25]).toEqual([true, true])
+    expect([did.has('build'), p.logs > 25, p.home.fill]).toEqual([true, true, 'smelter'])
   })
 
   it('leave no trace in the saved game', () => {
