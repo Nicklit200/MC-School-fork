@@ -1,8 +1,7 @@
 // What the window of the garage shows besides its recipes: the bigger box of the bicycle, the motorcycle with its five parts
 // and where each of them is found, and «Гром», see gromview.js. And the page of the old airfield.
-import { BUILDS, FOLK, FROM, ITEMS, TRUNK } from "./data.js";
+import { BUILDS, FROM, ITEMS, TRUNK } from "./data.js";
 import { built, count, levelOf, missing } from "./inventory.js";
-import { lives } from "./people.js";
 import { glyph } from "./icons.js";
 import { airway, canTrunk, hasTrunk, trunkNo } from "./bay.js";
 import { ROADS } from "./roads.js";
@@ -30,12 +29,11 @@ export function plan(s, recipe, { art, btn, mats, answer, part }) {
     return '<section class="plan make"><div class="blue">' + art("trunk") + "<h2>" + TRUNK.name + "</h2><small>" + (answer || "мест: " + TRUNK.cells + " вместо " + BUILDS.bike.cells) + "</small></div><p>" + TRUNK.note + "</p>" + (done ? "" : mats(TRUNK.cost)) + (no && !done ? '<p class="warn">' + no + ".</p>" : "") + "<footer>" + btn("trunk", done ? "Уже на велосипеде" : "Собрать", "gold wide", !canTrunk(s)) + "</footer></section>";
   }
   // The motorcycle: a tile for each of its five parts, and under the one that is still missing where it lies.
-  const { cost, name, note, cells } = BUILDS.moto, done = !!built(s, "moto"), short = missing(s, cost), home = lives(s, "mechanic"), lvl = levelOf(s, "garage") > 1, next = FIVE.includes(part) ? part : FIVE.find((k) => count(s, k) < cost[k]);
+  const { cost, name, note, cells } = BUILDS.moto, done = !!built(s, "moto"), short = missing(s, cost), next = FIVE.includes(part) ? part : FIVE.find((k) => count(s, k) < cost[k]);
   const tile = (k) => { const own = count(s, k), need = cost[k], ok = done || own >= need; return '<button data-op="part:' + k + '" class="' + (ok ? "" : "short") + (k === next && !done ? " next" : "") + '" aria-label="' + ITEMS[k].name + ": " + own + " из " + need + '">' + art(k) + "<b>" + (ok ? glyph("check") : own + " / " + need) + "</b></button>"; };
-  const why = done ? "" : !home ? "Нужен " + FOLK.mechanic.job + ". Ищите живых людей: кто-то из них это умеет." : !lvl ? "Сначала улучшите гараж до 2 уровня." : "";
   const rest = Object.fromEntries(Object.entries(cost).filter(([k]) => !FIVE.includes(k)));
   return '<section class="plan make moto"><div class="blue">' + art("moto") + "<h2>" + name + "</h2><small>" + (answer || "мест: " + cells) + '</small></div><div class="tiles">' + FIVE.map(tile).join("") + "</div>" +
-    (done ? "<p>" + note + "</p>" : next ? '<p class="where"><b>' + ITEMS[next].name + ":</b> " + (count(s, next) >= cost[next] ? "уже на складе" : FROM[next]) + "</p>" : "") + (done ? "" : mats(rest)) + (why ? '<p class="warn">' + why + "</p>" : "") + "<footer>" + btn("make", done ? "Стоит в гараже" : "Собрать", "gold wide", done || !!short.length || !home || !lvl || !!s.zone || !!s.wave) + "</footer></section>";
+    (done ? "<p>" + note + "</p>" : next ? '<p class="where"><b>' + ITEMS[next].name + ":</b> " + (count(s, next) >= cost[next] ? "уже на складе" : FROM[next]) + "</p>" : "") + (done ? "" : mats(rest)) + "<footer>" + btn("make", done ? "Стоит в гараже" : "Собрать", "gold wide", done || !!short.length || !!s.zone || !!s.wave) + "</footer></section>";
 }
 
 // A place that only the motorcycle reaches, as long as it is closed: why, and what is there of what it takes.

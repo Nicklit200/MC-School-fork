@@ -1,7 +1,8 @@
 // The people of the village. Places and persons are two things: who sits in the lodge, in the adit, in the cage or in the combine is drawn
 // anew in every game, and nobody knows his name and his trade before he has said it himself.
 // Only rules and words, no picture, so that tests can cover them.
-import { FOLK, PRINTS, SPOT } from "./data.js";
+import { FOLK, ITEMS, SPOT } from "./data.js";
+import { PLANS, knows, seek } from "./prints.js";
 import { built, levelOf, replaced } from "./inventory.js";
 import { lockOf } from "./roads.js";
 import { WHOLE, got, next } from "./wheels.js";
@@ -50,7 +51,7 @@ export const jobOf = (s, k) => (met(s, k) ? FOLK[k].job : "");
 const SHE = ["farmer"];
 export const form = (k, he, she) => (SHE.includes(k) ? she : he);
 // Whom one calls, when one calls him.
-const WHOM = { gunsmith: "оружейника", carpenter: "плотника", smelter: "плавильщика", mechanic: "механика", farmer: "фермера" };
+const WHOM = { gunsmith: "оружейника", carpenter: "плотника", smelter: "шахтёра", mechanic: "механика", farmer: "фермера" };
 export const whom = (s, k) => (met(s, k) && WHOM[k]) || form(k, "его", "её");
 
 const at = (s, p) => s.cast[p], calm = (s) => Object.keys(FOLK).every((k) => !guest(s, k)) && !s.follow;
@@ -86,10 +87,14 @@ const WAY = {
   gunsmith(s) {
     if (!built(s, "gunbench")) return { id: "bench", text: "Построить оружейный верстак", goal: "build:gunbench" };
     if (levelOf(s, "gunbench") < 2) return { id: "up2", text: "Улучшить оружейный верстак", goal: "up:gunbench" };
-    if (!made(s, "crossbow") && !made(s, "smg")) return { id: "arm", text: "Собрать арбалет или автомат", goal: "craft:crossbow" };
-    if (s.prints.length < PRINTS) return { id: "prints", text: "Найти части схемы минигана", p: s.prints.length, n: PRINTS, goal: "print:" + [1, 2, 3].find((z) => !s.prints.includes(z)) };
-    if (levelOf(s, "gunbench") < 3) return { id: "up3", text: replaced(s, "gunbench") ? "Улучшить кузницу" : "Улучшить верстак до 3 уровня", goal: "up:gunbench" };
-    return made(s, "minigun") ? null : { id: "mini", text: "Собрать миниган", goal: "craft:minigun" };
+    // Then the weapons he cannot make yet, one after the other: its blueprint first, and as soon as he knows it he wants to see it done.
+    for (const k of Object.keys(PLANS)) if (!made(s, k)) {
+      const name = ITEMS[k].name.toLowerCase();
+      if (!knows(s, k)) return { id: "print", text: "Найти чертёж: " + name, goal: "print:" + k, seek: seek(k) };
+      if (k === "minigun" && levelOf(s, "gunbench") < 3) return { id: "up3", text: replaced(s, "gunbench") ? "Улучшить кузницу" : "Улучшить верстак до 3 уровня", goal: "up:gunbench" };
+      return { id: k === "minigun" ? "mini" : "arm", text: "Собрать: " + name, goal: "craft:" + k };
+    }
+    return null;
   },
   carpenter(s) {
     if (!built(s, "saw")) return { id: "bench", text: "Построить столярный стол", goal: "build:saw" };
@@ -98,11 +103,11 @@ const WAY = {
     return levelOf(s, "house") < 2 ? { id: "house", text: "Укрепить дом", goal: "up:house" } : null;
   },
   smelter(s) {
+    // Without a mine there is nothing for a miner to do.
+    if (!built(s, "mine")) return { id: "mine", text: "Построить шахту", goal: "build:mine" };
     if (!built(s, "furnace")) return { id: "bench", text: "Построить плавильную печь", goal: "build:furnace" };
     if (levelOf(s, "furnace") < 2) return { id: "up2", text: "Улучшить плавильную печь", goal: "up:furnace" };
-    if (!made(s, "titanbar")) return { id: "titan", text: "Выплавить титан", goal: "craft:titanbar" };
-    if (!made(s, "titanpick") && !made(s, "blade")) return { id: "tool", text: "Сделать титановую кирку", goal: "craft:titanpick" };
-    return built(s, "mine") ? null : { id: "mine", text: "Построить шахту", goal: "build:mine" };
+    return made(s, "titanbar") ? null : { id: "titan", text: "Выплавить титан", goal: "craft:titanbar" };
   },
   mechanic(s) {
     if (!built(s, "garage")) return { id: "bench", text: "Построить гараж", goal: "build:garage" };
@@ -162,8 +167,6 @@ export const rested = calm;
 export const WORDS = {
   lodge: {
     call: ["Дым над бором", "В бору кто-то топит печь. Там живой человек!"],
-    news: "Над Сосновым бором дым: там живой человек.",
-    soon: "В депо и на ферме есть живые люди. Их можно спасти.",
     smell: "Дымом тянет. Кто-то топит печь.", post: "Указатель: сторожка лесника", afar: "Над лесом дым. Там кто-то живой",
     win: "Отбить сторожку", won: "Подойти к двери сторожки", need: "Сначала отбейте сторожку: осталось ", wait: "Сейчас он откроет", enter: "Позвать его",
     hail: "Помогите! Кто-нибудь! Сюда!",
@@ -229,9 +232,9 @@ export const TALK = {
     tent: "Где мне палатку ставить?", who: "Семён я, оружейник.", gives: "Держи мой автомат. Береги.",
     bench: "Поставь оружейный верстак, тогда и начнём.",
     up2: "Неси сталь, дуб, пластик и болты.",
-    arm: "Верстак готов. Собери арбалет или автомат.",
-    prints: "Ищи схему минигана: три синих тубуса.",
-    up3: "Схема целая! Осталось улучшить верстак.", forge: "Схема целая! Осталось улучшить кузницу.",
+    arm: "Чертёж есть, верстак есть. Собирай!",
+    print: "Нужен чертёж. Ищи в ящиках военных и сейфах.",
+    up3: "Чертёж минигана есть! Осталось улучшить верстак.", forge: "Чертёж минигана есть! Осталось улучшить кузницу.",
     mini: "Всё готово. Собирай миниган, он зверь.",
     last: "Лучше этого я уже ничего не соберу.",
     gifts: { "": "Выточил тебе деталь. Лежит на полке." },
@@ -271,12 +274,11 @@ export const TALK = {
     gifts: { potato: "Накопала тебе картошки. Лежит на полке.", cabbage: "Кочан тебе оставила. Лежит на полке.", "": "Яиц тебе отложила. Лежат на полке." },
   },
   smelter: {
-    tent: "Где тут место под палатку?", who: "Тимур я, плавильщик.", gives: "Держи клинок. Себе ещё накую.",
+    tent: "Где тут место под палатку?", who: "Тимур я, шахтёр.", gives: "Держи кувалду. Себе ещё сделаю.",
     bench: "Поставь плавильную печь, тогда и начнём.",
     up2: "Неси сталь, известняк, медь и уголь.",
-    titan: "Ищи в карьере серебристые жилы. Это титан.",
-    tool: "Титан есть. Сначала сделай из него кирку.",
-    mine: "Под двором руда, я такое чую. Строим шахту.",
+    titan: "На глубоком руднике серебристые жилы. Это титан.",
+    mine: "Без шахты мне тут скучно. Под двором руда, копаем!",
     last: "Печь гудит, вагонетка катится. Живём.",
     gifts: { coal: "Отложил тебе угля. Лежит на полке.", "": "Отлил тебе слитков. Лежат на полке." },
   },

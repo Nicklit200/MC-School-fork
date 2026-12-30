@@ -1,7 +1,8 @@
 // The market on the roof of the trading city: what everything is worth, what each of the four gives and what she takes for it.
 // Rules and words without a screen, so that tests can cover them. Who stands there and how the window looks: stalls.js.
 // One table of values for everything, and nobody trades for less than he gives: whatever goes round in circles gets less.
-import { ITEMS, PRINTS } from "./data.js";
+import { ITEMS } from "./data.js";
+import { PLANS, knows, learn } from "./prints.js";
 import { count, give, make, put, slotCount, take } from "./inventory.js";
 import { hash, random } from "./loot.js";
 import { MALL } from "./mall.js";
@@ -13,7 +14,7 @@ export const WORTH = {
   ingot: 4, copperbar: 5, steel: 9, titanbar: 19, plate: 8, spring: 9, tube: 19, receiver: 23, disc: 5, powder: 1.2, nails: 0.8, bolts: 1.6, tape: 3, plastic: 2.5, cloth: 1.5, rope: 1.5, kevlar: 12, chip: 16, battery: 15, motor: 22, engine: 60, fuel: 9.5,
   berry: 0.8, meat: 3, can: 4, stew: 7, crackers: 2.2, choco: 3, jam: 4, honey: 6, apple: 1.6, corn: 1.6, gourd: 4, potato: 1.8, cabbage: 1.8, egg: 2.2, roast: 5, soda: 3, water: 3, skewer: 9, broth: 9.5, ragout: 13, porridge: 13, pie: 16, soup: 12, omelet: 9,
   bandage: 2.3, med: 10, kit: 26,
-  axe: 5, pick: 5, crowbar: 14, cutter: 75, bat: 6, nailbat: 10, spear: 7, machete: 16, wrench: 28, fork: 22, titanpick: 24, blade: 62, chainsaw: 130, knife: 4, zipgun: 7, pistol: 60, shotgun: 80, rifle: 110, crossbow: 45, smg: 140, minigun: 330, sabre: 105, carbine: 170,
+  axe: 5, pick: 5, crowbar: 14, cutter: 75, bat: 6, nailbat: 10, spear: 7, machete: 16, wrench: 28, fork: 22, titanpick: 24, sledge: 44, chainsaw: 130, knife: 4, zipgun: 7, pistol: 60, shotgun: 80, rifle: 110, crossbow: 45, smg: 140, minigun: 330, sabre: 105, carbine: 170,
   cap: 5, helmet: 30, visor: 95, jacket: 8, vest: 32, armor: 110, suit: 200, jeans: 5, pads: 32, boots: 5, berets: 24, pack: 14, bigpack: 42,
   gold: 20, gem: 65, gnome: 45, flamingo: 45, owl: 60,
 };
@@ -21,7 +22,7 @@ export const WORTH = {
 export const SHARE = 0.84;
 // More than that nobody counts out on a table.
 const MOST = 20;
-// A part of the drawing of the minigun has no place in a bag. It is sold only to somebody who still lacks one.
+// The blueprint of a weapon has no place in a bag. It is sold only to somebody who still lacks one, the simplest first.
 export const PRINT = "print", PRINT_WORTH = 200;
 const worth = (k) => (k === PRINT ? PRINT_WORTH : WORTH[k]);
 
@@ -53,8 +54,8 @@ export const TRADERS = {
   },
 };
 export const ROWS = 4;
-// Which parts of the drawing he has not got yet: they lie in the first three places, see world.js.
-export const lackPrints = (s) => (s.folk?.gunsmith && (s.prints || []).length < PRINTS ? [1, 2, 3].filter((z) => !s.prints.includes(z)) : []);
+// The blueprints he has not found yet.
+export const lackPrints = (s) => Object.keys(PLANS).filter((k) => !knows(s, k));
 
 // So many of a stand for m of b, or nothing when that would be too many, or when it would be a bad joke: a ruby for a pumpkin.
 const FAIR = 0.62;
@@ -105,7 +106,7 @@ export function deal(s, k, i) {
   const o = offers(s, k)[i];
   if (dealNo(s, o)) return null;
   take(s, o.take, o.n);
-  if (o.give === PRINT) s.prints.push(lackPrints(s)[0]); else give(s, o.give, o.m, make(o.give).w);
+  if (o.give === PRINT) learn(s, lackPrints(s)[0]); else give(s, o.give, o.m, make(o.give).w);
   const p = (s.places[MALL] ??= {});
   if (p.market?.of !== s.trips) p.market = { of: s.trips, sold: {} };
   const id = k + ":" + o.give;
