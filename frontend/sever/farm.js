@@ -336,11 +336,13 @@ export const farm = {
     for (let z = -28.6; z < -14; z += 0.52) for (let x = -28.7; x < -18.4; x += 0.5) if (Math.hypot(x + 21.8, z + 18.4) > 2.1 && Math.hypot(x + 20.3, z + 19) > 1.35 && !(z > -17.6 && x > -24.6 && x < -22.8)) crops.wheat(b, x + wob(0.24), z + wob(0.24));
     put("windmill", -21.8, -18.4, 0.5); put("toolbox", -20.4, -16.9, 0.4);
     for (const [x, z, t] of [[-26.2, -11.6, 0.4], [-21.4, -11.2, 1.2], [-17.2, -20.6, 0.2], [-16.8, -25.4, 1]]) put("roundbale", x, z, t);
-    // The kitchen garden.
+    // The kitchen garden. Some of its cabbages and potatoes can be pulled out: they stand in the rows like all the others,
+    // and nothing else moves because of them.
+    const kale = [[-10.4, 0], [-7.5, 0], [-4.9, 0], [-9.1, 4], [-6, 4]], tuber = [[-11, 1], [-8.6, 1], [-5.4, 1], [-10, 3], [-6.4, 3], [-9.4, 5], [-4.6, 5]], row = (r) => 12.4 + r * 1.35, unused = new Batch();
     for (let r = 0; r < 6; r++) {
       const z = 12.4 + r * 1.35;
       put("ridge", -7.8, z, 0, { l: 8.4 });
-      for (let x = -11.8; x < -3.8; x += [0.72, 0.42, 0.62, 0.5, 0.74, 0.42][r]) { const q = x + wob(0.1); [crops.cabbage, crops.tops, crops.tomato, crops.tops, crops.cabbage, crops.tops][r](b, q, z); }
+      for (let x = -11.8; x < -3.8; x += [0.72, 0.42, 0.62, 0.5, 0.74, 0.42][r]) { const q = x + wob(0.1); [crops.cabbage, crops.tops, crops.tomato, crops.tops, crops.cabbage, crops.tops][r]([...kale, ...tuber].some(([x2, r2]) => r2 === r && Math.abs(x2 - q) < 0.42) ? unused : b, q, z); }
     }
     put("scarecrow", -7.6, 15.75, 0.35); put("barrow", -2.95, 13.4, 0.5); put("can", -2.8, 15.2, 1); put("tools", -12.9, 12.6, E); put("applebox", -3.4, 19.6, 0.3, { title: "Ящик с овощами", loot: "sack" });
     for (let i = 0; i < 26; i++) { const x = -8 + wob(9.4), z = 23.8 + wob(4.2); b.at(x, z).on({ vary: 0.16 }, () => { b.tuft("vineleaf", 0xf0f4d8, wob(0.8), 0.16, wob(0.8), 0.62, 0.62, 5, 0.1); }); if (i % 3 === 1) pumpkin(b, 0.2, 0.3, 0.11, 0, 0x8a9a4e); }
@@ -379,6 +381,9 @@ export const farm = {
     for (const [x, z] of [[26.6, -27.8], [28.2, -26.6], [-27.4, 27.2], [-25.6, 28.4], [28.6, 27.6]]) W.foe("wolf", x, z);
     for (const [t, x, z] of [["oak", -17.9, -2.2], ["oak", 5.6, 2.2], ["oak", -28, 14.2], ["oak", 13.4, 10.6], ["oak", 27.8, -5], ["oak", -28.2, -7.4], ["oak", -14.8, 26.4], ["oak", 15.4, -27], ["tree", -28.6, 4], ["tree", 28.4, -14.6], ["rock", -28.4, -11.6], ["rock", 28.4, -13.4], ["rock", -10.6, 28.6], ["rock", 15.6, -21.4],
       ["stick", 9.4, 11.6], ["stick", -19.4, 9.2], ["stick", 3.4, -17.4], ["stick", -9.6, -18.4], ["pebble", 8.2, 2.7], ["pebble", -2.6, 9.4], ["pebble", 23.4, -6.4], ["pebble", -18.6, -7.4], ["bush", -26.6, 9.6], ["bush", 9.4, -20.2], ["bush", -14.6, -16.4], ["bush", 28.4, 2.6], ["bush", -6.6, 28.6]]) W.node(t, x, z);
+    // Last of all, so that everything else keeps its number.
+    for (const [x, r] of kale) W.node("kale", x, row(r));
+    for (const [x, r] of tuber) W.node("tuber", x, row(r));
     W.lamp(-7, 2.1, -3.6, 0xffc27a, 9, 7); W.lamp(12.6, 2.4, -6.2, 0xffb868, 16, 9); W.lamp(21, 2.5, 3.4, 0xffd8a0, 9, 8);
     return house;
   },

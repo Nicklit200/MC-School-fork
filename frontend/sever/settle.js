@@ -81,7 +81,7 @@ export function createSettle(g) {
   function home() {
     const e = village.live(s);
     tone = null;
-    return e && village.report(s, e);
+    return [village.harvest(e), e && village.report(s, e)];
   }
   // Something is cooking: they come at once.
   function serve(id) {

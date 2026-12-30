@@ -234,6 +234,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       else if (t === "maple") tree(b, 0, 0, { kind: "round", tone: rand() < 0.6 ? "red" : "gold", h: 2.5, k: 1.15 });
       else if (t === "maize") { b.at(0, 0).shade(0.5, 0.5); for (let i = 0; i < 3; i++) b.plant("corn", 0xffffff, (i - 1) * 0.24, (i % 2) * 0.2, 0.9, 1.7, i * 1.1, 2, 0.4); for (const [x, y, z] of [[-0.2, 0.75, 0.18], [0.16, 0.9, 0.22], [0.02, 0.6, 0.26]]) b.rod("*plain", 0xf0c03c, x, y, z, x + 0.05, y + 0.24, z + 0.05, 0.05, 7, 0.02); }
       else if (t === "patch") { b.at(0, 0).shade(0.6, 0.6); for (let i = 0; i < 4; i++) b.tuft("vineleaf", 0xf0f4d8, Math.cos(i * 1.6) * 0.36, 0.14, Math.sin(i * 1.6) * 0.36, 0.5, 0.5, 2, 0.1); pumpkin(b, 0, 0, 0.3); }
+      else if (t === "kale") { b.at(0, 0).shade(0.5, 0.5).card("cabbage", 0xffffff, 0, 0.12, 0.42, 0.9, 0.9, 0, { lean: -Math.PI / 2 + 0.1, up: 0.8 }); for (let i = 0; i < 5; i++) b.card("cabbage", 0xe8f0d8, 0, 0.1, 0, 0.62, 0.42, i * 1.26, { lean: 0.9, up: 0.7 }); b.ball("*plain", 0xc8e69c, 0, 0.3, 0, 0.21, 0.19, 0.21, 12, 8); }
+      else if (t === "tuber") { b.at(0, 0).shade(0.55, 0.55).plant("tops", 0xffffff, 0, -0.06, 0.78, 0.56, rand() * 3, 3, 0.3, 0.1); for (const [x, z, r] of [[-0.24, 0.2, 0.1], [0.05, 0.3, 0.12], [0.27, 0.16, 0.09], [0.14, 0.42, 0.08], [-0.12, 0.4, 0.09]]) b.ball("*plain", [0xf0c078, 0xe2aa60, 0xf8d090][Math.floor(rand() * 3)], x, 0.12, z, r, r * 0.74, r * 0.8, 8, 6); }
       else if (t === "fruit") {
         const hex = [0xb8342a, 0xd8a83c, 0xc84a2c][Math.floor(rand() * 3)];
         tree(b, 0, 0, { h: 1.55, r: 1.15, k: 1.05, tone: rand() < 0.5 ? "green" : "olive", fruit: bare ? 0 : hex });

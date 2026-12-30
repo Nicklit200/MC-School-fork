@@ -18,6 +18,7 @@ import { part, wreck } from "./wreck.js";
 import { Batch } from "./batch.js";
 import { ICONS, parked, wrecked } from "./moto.js";
 import { brood, known } from "./brood.js";
+import { bed, coop, fruit, isFruit } from "./beds.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -527,6 +528,7 @@ const metalwork = (draw, seed) => { const b = new Batch(); b.at(0, 0); draw(b); 
 export function item(k) {
   if (ICONS[k]) return { mesh: (at) => { const m = metalwork(ICONS[k][0]), g = new T.Group(); m.rotation.y = ICONS[k][1]; g.add(m); at?.add(g); return g; } };
   if (isTitan(k)) return thing(k);
+  if (isFruit(k)) return fruit(k);
   // Stand-ins until these have a picture of their own.
   const like = { engine: "motor", titanpick: "pick", blade: "machete", titan: "lead", fork: "spear" }[k];
   if (like) return item(like);
@@ -756,6 +758,8 @@ export function scenery(t, grade = 0, seed) {
   if (t === "mine") return mine();
   if (t === "garage") return garage(grade);
   if (t === "pot") return pot(grade);
+  if (t === "field") return bed(grade || {});
+  if (t === "coop") return coop(grade);
   if (t === "titan") return vein();
   if (t === "furnace" && grade > 0) return forge();
   if (t === "adit") return adit(grade);
