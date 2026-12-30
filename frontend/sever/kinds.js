@@ -440,6 +440,8 @@ export function createKinds(g) {
     // How much of a blow or a shot he feels, or nothing at all. k: with what, mighty: with the whole weight, by: who strikes, if
     // that is not the hero.
     takes(f, n, k, mighty = false, by = s) {
+      // Whoever hits him from the door has woken him.
+      if (f.kind === "commandant") Object.assign(f, { woken: true, sleep: false, alert: true, calm: 0 });
       if (f.do === "lie") { const q = f.kind === "commandant" ? chief.open : 2; g.float(f, "×" + q, "crit"); return n * q; }
       // Whoever is hit has to begin again.
       if (f.do === "coil" || f.do === "spit") { end(f); f.rest = f.kind === "leaper" ? 0.8 : 1.3; }

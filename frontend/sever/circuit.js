@@ -74,7 +74,7 @@ export function createCircuit(g) {
   function pick(k, name) {
     const [t] = [CARD[k]];
     mark(k);
-    if (!count(s, t)) give(s, t, 1);
+    // The card itself he does not carry about: whoever had it once can open with it for good.
     taken(k);
     g.play("bell"); g.float("+1 " + ITEMS[t].name, "good"); g.gainXp(40);
     g.later(700, () => tell(k, 20));
@@ -275,7 +275,7 @@ export function createCircuit(g) {
       if (k === "home") return { zone: 0 };
       if (k === "go") return { at: lead(SPOTS.lever) };
       if (k === "power") return fuel() ? { at: lead(SPOTS.lever), tip: "Залейте бензин в генератор" } : { at: lead(SPOTS.fuel), tip: "Найдите канистру бензина" };
-      if (k === "boss") { const f = g.foes.find((v) => v.kind === "commandant"); return { at: f && (f.l || 0) === L() && far(f) < 14 ? f : lead(SPOTS.hall) }; }
+      if (k === "boss") { const f = g.foes.find((v) => v.kind === "commandant"); return { at: f && (f.l || 0) === L() && far(f) < 14 ? f : lead(f?.woken ? { x: f.x, z: f.z, l: f.l } : SPOTS.hall) }; }
       return { at: lead(SPOTS[k]) };
     },
     step(dt) {

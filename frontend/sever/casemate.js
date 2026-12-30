@@ -15,7 +15,12 @@ const hazard = (b, x, y, z, l, w, h, turn = 0) => b.frame(x, y, z, 0, turn, 0, (
 // A row of small lights that need current.
 const leds = (b, W, list) => W.lit(...W.world(0, 0.6), () => list.forEach(([hex, x, y, z, w = 0.03, h = 0.03]) => b.box("!plain", hex, x, y, z, w, h, 0.008)));
 // Something that turns under the ground.
-const spins = (W, g, axis, pace) => W.stirs.push((t, dt) => { if (W.grid.on && g.visible) g.rotation[axis] += dt * pace; });
+const spins = (W, g, axis, pace) => {
+  const { l, level } = W;
+  let R;
+  // In a room that nobody has opened yet it does not shine through the dark.
+  W.stirs.push((t, dt) => { if (R === undefined) R = W.roomAt(g.position.x, g.position.z, l) || null; g.visible = !!level?.shown && (!R || !!R.open); if (W.grid.on && g.visible) g.rotation[axis] += dt * pace; });
+};
 
 export const CASEMATE = {
   // ---------- lamps and signs ----------

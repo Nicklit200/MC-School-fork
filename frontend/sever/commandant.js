@@ -90,12 +90,14 @@ export function createCommandant(g) {
     clouds.push({ x: b.x, z: b.z, l: b.l, y: b.y, t: 0, puff: 0, n: random() * 9 });
     g.cry("gas7", b, 1.2);
     g.burst(b.x, 0.2, b.z, [HUE, 0x6a8a2a], 8, 1.2, 0.07);
-    if (far(b, s) < G.wide * 0.8) g.reach(G.hit, "газ");
+    if (far(b, s) < G.wide * 0.8 && !g.world.between(b, s, true)) g.reach(G.hit, "газ");
   }
 
   return {
     // What he does now, or nothing: then he comes and strikes like every big one.
     act(f, dt, d, prey) {
+      // The third floor is his, he does not come up the stairs. Whoever has run away finds him down there again.
+      if ((prey.l || 0) !== (f.l || 0)) { if (f.do && f.do !== "lie") end(f); f.face = undefined; return STAY; }
       f.rest = (f.rest ?? 1.2) - dt;
       if (f.do === "lie") { f.u = min(1, (f.n += dt) / f.long); if (f.n >= f.long) { end(f, 0.9); g.cry("rouse7", f, 0.7); } return STAY; }
       if (f.do === "charge") return charge(f, dt);
@@ -152,7 +154,7 @@ export function createCommandant(g) {
         if ((c.t += dt) > G.lasts) { clouds.splice(i, 1); continue; }
         if ((c.puff -= dt) < 0 && c.t < G.lasts - 1 && c.l === (s.l || 0)) { c.puff = 0.13; const a = random() * 6.3, r = Math.sqrt(random()) * G.wide * 0.8 * min(1, c.t * 2 + 0.3); g.smoke(c.x + cos(a) * r, c.y + 0.35 + random() * 0.7, c.z + sin(a) * r, random() < 0.5 ? 0x86b030 : 0xb4d860, 3, 1.7, 0.8); }
       }
-      if (burnt > 0 || g.safe || !clouds.some((c) => c.l === (s.l || 0) && c.t > 0.3 && c.t < G.lasts - 0.6 && hypot(c.x - s.x, c.z - s.z) < G.wide * 0.94)) return;
+      if (burnt > 0 || g.safe || !clouds.some((c) => c.l === (s.l || 0) && c.t > 0.3 && c.t < G.lasts - 0.6 && hypot(c.x - s.x, c.z - s.z) < G.wide * 0.94 && !g.world.between(c, s, true))) return;
       burnt = G.beat;
       g.cry("cough7", s, 0.8);
       g.damage(G.burn, "газ Коменданта");

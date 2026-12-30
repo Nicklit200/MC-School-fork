@@ -171,7 +171,8 @@ describe('Sever bunker: what works in it', () => {
       expect(g.nearest()?.k, k).toBe(k)
       expect(tip()).toBe(word)
       work(2)
-      expect([has(item), s.count[(DID as any)[k]]]).toEqual([1, 1])
+      // It opens for good, and takes no place in his backpack.
+      expect([has(item), s.count[(DID as any)[k]]]).toEqual([0, 1])
       expect(g.nearest()?.k).not.toBe(k)
     }
     s.bag.fill(null)
@@ -208,6 +209,30 @@ describe('Sever bunker: what works in it', () => {
     s.count[(DID as any).deep] = 1
     expect(errand(s).id).toBe('boss')
     s.gear.gun = null
+  })
+
+  it('fills no shelf behind a card door again on every trip', async () => {
+    arrive()
+    for (const k of ['power', 'blue', 'red', 'boss', 'vault', 'plan', 'deep']) s.count[(DID as any)[k]] = 1
+    g.load()
+    alone()
+    const { W } = g.world.place, deep = W.finds.filter((f: any) => f.l === -3 && f.pool === 'vault7')
+    expect(deep.length).toBeGreaterThan(2)
+    // He takes everything out of them.
+    s.time = 1e5
+    const loot = ((s.places[7] ??= {}).loot ??= {})
+    for (const f of W.finds) loot[f.id] = { t: s.time, g: 3, s: [] }
+    for (const wait of [0, 1200]) {
+      s.time += wait
+      arrive({}, true)
+      const now = g.world.place.W.finds.filter((f: any) => f.l === -3)
+      expect(now.every((f: any) => f.seen), 'on the way back after ' + wait).toBe(true)
+    }
+    // And where he stands down there he still stands after a new start of the page.
+    Object.assign(s, { x: SPOTS.vault.x, z: SPOTS.vault.z - 2, l: -3 })
+    const at = [s.x, s.z, s.l]
+    g.load()
+    expect([s.x, s.z, s.l]).toEqual(at)
   })
 
   it('gives the lift and the vault free when the Commandant is dead, and the plan only once', async () => {
@@ -363,6 +388,20 @@ describe('Sever bunker: the Commandant', () => {
     expect(down).toBeGreaterThan(2.3)
     expect(down).toBeLessThan(2.7)
     expect(g.kinds.takes(f, 10)).toBe(10)
+  })
+
+  it('comes when somebody shoots at him from the door, and stays on his floor', () => {
+    const f = arena(4.6, -4.6, 4.6, -9.6, { met: 0 })
+    Object.assign(f, { den: g.world.place.roomAt(f.x, f.z, -3), woken: false, alert: false })
+    Object.assign(s, { x: SPOTS.door2.x, z: 20, l: -3 })
+    expect(g.kinds.takes(f, 10)).toBe(10)
+    expect([f.woken, f.alert]).toEqual([true, true])
+    // He runs up the stairs: he is rid of him.
+    Object.assign(s, { x: f.x, z: f.z + 3, l: -2 })
+    run(12, () => { f.alert = true; return false })
+    expect(f.l).toBe(-3)
+    // The mark leads down again.
+    expect(g.goal().at?.l ?? -2).toBe(-2)
   })
 
   it('shows himself before he strikes for the first time, and only then', () => {
