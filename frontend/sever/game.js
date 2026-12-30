@@ -1525,7 +1525,7 @@ const kinds = createKinds(Object.setPrototypeOf({
   host: $("floats"), damage, hitWall, straight, isFort, hurtMate: (m, n) => ally.hurt(m, n), puff: puffs.add, project2: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; },
   fight: (t) => (combat = Math.max(combat, t)), dodged() { float(s, "Мимо", "dodge"); note(s, "dodge"); play("swing"); },
   // safe: he is in the middle of a roll. gone: he has fainted. busy: nothing new for him to read now.
-  floor: () => floorY, get safe() { return !!roll && roll.t < ROLL.safe; }, get rolls() { return !!roll; }, get sneaking() { return sneaking; }, get gone() { return paused; }, get busy() { return placing || !!panel.mode; },
+  floor: () => floorY, get safe() { return !!roll && roll.t < ROLL.safe; }, get rolls() { return !!roll; }, get more() { return reserve.length; }, get sneaking() { return sneaking; }, get gone() { return paused; }, get busy() { return placing || !!panel.mode; },
 }, helpers));
 
 // The people at home live their own day, see life.js.
@@ -1936,7 +1936,7 @@ function moveFoe(f, dt) {
   const own = kinds.act(f, dt, d, prey);
   if (paused) return;
   let go = own?.go || null, speed = (own?.speed ?? spec.speed) * kinds.pace(f, dt);
-  if (own) f.wait = Math.max(f.wait, 0);
+  if (own) f.aim = 0;
   else if (f.stun > 0) { f.stun -= dt; f.aim = 0; }
   else if (f.act > 0) {
     f.act += dt * tempo(f);

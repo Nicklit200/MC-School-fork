@@ -44,8 +44,8 @@ const RIDE_BEATS = { q: ["strays", "cross"], p: ["clump", "cut", "herd", "strays
 const SONG = "qppPrspPrspPrsPprPsPrpPsPrsPP";
 // On some roads two special kinds are among them, see "wild" in roads.js. sign: so long the line of a leap is seen before it
 // comes, air: so long he flies, wide: how far beside the way he sits. blast: how far it goes when somebody bursts, clear: from here on
-// the hero gets nothing of it, plug: how often one of them stands in a row.
-export const WILD = { sign: 0.7, air: 0.4, wide: 5.2, blast: 3.1, clear: 5, plug: 0.6 };
+// the hero gets nothing of it, share: nearer than that so much of a bite, plug: how often one of them stands in a row.
+export const WILD = { sign: 0.7, air: 0.4, wide: 5.2, blast: 3.1, clear: 5, share: 0.3, plug: 0.6 };
 
 // Everything that a figure of the crowd needs to be put somewhere.
 function maker(run, road, feel, z) {
@@ -162,13 +162,13 @@ const PATTERNS = {
   },
   // Beside the way somebody sits on all fours. He leaps to where the hero will be, and the ground shows where that is.
   pounce(c) {
-    const n = c.hard > 0.55 ? 2 : 1;
+    const n = c.hard > 1 ? 2 : 1;
     for (let i = 0; i < n; i++) {
       let s = i ? -c.side : c.side;
       if (abs(c.x + s * WILD.wide) > c.W) s = -s;
       c.put("perch", c.x + s * (WILD.wide + c.rnd()), c.z + 7 + i * 9, { look: "leaper", side: s });
     }
-    for (const x of c.spread(c.many(6))) c.put("stand", x, c.z + c.rnd() * 17);
+    for (const x of c.spread(c.many(5))) c.put("stand", x, c.z + c.rnd() * 17);
     return 18;
   },
   // A whole herd on its way: before the first one or behind the last.

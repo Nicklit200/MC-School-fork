@@ -671,6 +671,25 @@ describe('The new kinds in the run through the fog', () => {
     expect([r.killed.length, far.state, r.hp, r.shots]).toEqual([3, 'seen', 100, 1])
     const q = alone(ROADS.quarry), b = add(q, 'stand', 3.5, 0, { look: 'bloater' })
     stepRun(q, { shoot: b.id, armed: 5 })
-    expect(q.hp).toBe(100 - BITE.bloater / 2)
+    expect(q.hp).toBe(100 - Math.round(BITE.bloater * WILD.share))
+  })
+})
+
+describe('The new kinds and the walls of the house', () => {
+  it('whoever only calls or spits comes in like the others when he is the last one of a wave', () => {
+    stage({ wave: 1, raid: 'horde', hordes: 4 })
+    g.reserve.length = 0
+    const f = meet('screamer', 7, 0, { id: 'wave11' }), q = meet('spitter', 7, 2, { id: 'wave12' }), w = meet('walker', 9, 0, { id: 'wave13' })
+    w.stun = 99
+    run(3)
+    expect([near(f) > 5, near(q) > 4]).toEqual([true, true])
+    w.hp = 0
+    g.hit(w)
+    s.hp = 1e5
+    for (const o of [f, q]) { const t = run(12, () => near(o) < 1.6); expect(t, o.kind).not.toBeNull() }
+    const hp = s.hp
+    run(4)
+    expect(s.hp).toBeLessThan(hp)
+    Object.assign(s, { wave: 0, raid: null })
   })
 })

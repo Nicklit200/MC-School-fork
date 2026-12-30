@@ -1,6 +1,7 @@
 // Six kinds of zombies that ask for another answer: one leaps along a line, one bursts and takes the others with him, one
-// spits, one calls the others, one hides behind a shield and one only hears. First the numbers, then what they do. How they look and move is in brood.js, what stands on the ground before it happens in omens.js,
-// how it sounds in cries.js. Everything a blow, a shot and a step has in common with the others stays in game.js.
+// spits, one calls the others, one hides behind a shield and one only hears. First the numbers, then what they do. How they
+// look and move is in brood.js, what stands on the ground before it happens in omens.js, how it sounds in cries.js. Everything
+// they have in common with the others stays in game.js.
 import { HUES, stance } from "./brood.js";
 import { LINE, PUDDLE, RING, WAVE, createOmens } from "./omens.js";
 import { leadOf } from "./blows.js";
@@ -19,16 +20,18 @@ export const OWN = {
   // set him off. wide: how far it goes, hurt, crowd, wall: what it takes from the hero, from every zombie and from a wall.
   bloater: { reach: 1.45, swell: 0.9, fuse: 0.7, chain: 0.3, wide: 2.4, hurt: 32, crowd: 60, wall: 40 },
   // near, far: he keeps between these and goes backwards at the pace of back. bend: so long he leans back, lock and lead as
-  // above. air, slow: how long it flies, and so much longer for every metre. stop: not nearer to himself than this. wide: the ring and the puddle, hurt: what it takes when it hits,
-  // burn, beat, lasts: what the puddle takes every so many seconds, and how long it is there. wall: what it takes from one.
+  // above. air, slow: how long it flies, and so much longer for every metre. stop: not nearer to himself than this. wide: the
+  // ring and the puddle, hurt: what it takes when it hits, burn, beat, lasts: what the puddle takes every so many seconds, and
+  // how long it is there. wall: what it takes from one.
   spitter: { near: 5.5, far: 8, back: 2.2, bend: 0.75, lock: 0.45, lead: 1, air: 0.3, slow: 0.03, wide: 1.1, hurt: 12, burn: 3, beat: 0.6, lasts: 4, wall: 6, stop: 1.7, rest: [1.5, 2.3] },
   // near, far: from here on he backs away, and from here he does it. breath: so long he takes it, reach: how far the scream is
   // heard, haste, long: how much faster everybody is afterwards, and for how long. again: until the next one, choke: the same
   // when somebody has knocked the breath out of him.
   screamer: { near: 3.6, far: 10, breath: 1.5, cry: 1.3, reach: 16, haste: 1.34, long: 7, again: 12, choke: 4 },
   // shield: how much it bears, blunt: what a blow with this counts, light: with everything else, blast: so near the shotgun
-  // breaks it at once. turn: how fast he turns around in a second, front, back: from which side the shield covers him, and from which he
-  // takes double. push: how far he throws the hero back, room: nobody walks through him from the front. bare: what becomes of him without it.
+  // breaks it at once. turn: how fast he turns around in a second, front, back: from which side the shield covers him, and
+  // from which he takes double. push: how far he throws the hero back, room: nobody walks through him from the front. bare:
+  // what becomes of him without it.
   riot: { shield: 3, light: 0.25, blunt: { bat: 1, nailbat: 1, crowbar: 1, axe: 1, pick: 1, titanpick: 1, wrench: 1.5, shotgun: 1.5, rifle: 0.5, chainsaw: 0.34, smg: 0.1, minigun: 0.08 }, blast: 4, turn: 1.7, front: 0.4, back: -0.2, push: 1.5, room: 0.85, bare: { speed: 1.85, hit: 16 } },
   // run, walk: how far he hears whom, wall: how much of that is left behind one. keen: so long he still knows where he is.
   listener: { run: 11, walk: 5, wall: 0.6, keen: 0.4, search: 0.85 },
@@ -59,13 +62,15 @@ const RIGHT = [cos(0.62), -sin(0.62)];
 export function createKinds(g) {
   const { s } = g, omens = createOmens(g.scene), waves = [], balls = [], pools = [];
   // vx, vz: where the hero is going, reel: he staggers, shove: something pushes him.
-  let px = s.x, pz = s.z, vx = 0, vz = 0, reel = 0, drag = 1, shove = null, leapt = -9, clock = 0, tip = 0, named = null, burnt = 0, scorched = 0, drops = 0, many = 0;
+  let px = s.x, pz = s.z, vx = 0, vz = 0, reel = 0, drag = 1, shove = null, leapt = -9, clock = 0, tip = 0, named = null, burnt = 0, scorched = 0, drops = 0, many = 0, lone = false;
   const flat = (o) => o.l || 0, far = (a, b) => (flat(a) === flat(b) ? hypot(a.x - b.x, a.z - b.z) : 99), loud = (o, r = 19) => max(0, 1 - far(o, s) / r);
   const side = (o) => { const [x] = g.project2(o.x, 1, o.z); return clamp((x / innerWidth) * 2 - 1, -0.9, 0.9); };
   const cry = (name, o, k = 1, more) => g.play(name, k * loud(o), more, side(o));
-  const begin = (f, what, long) => Object.assign(f, { do: what, n: 0, u: 0, long, act: 0, aim: 0 }), end = (f) => { f.do = ""; f.n = f.u = 0; };
+  const begin = (f, what, long) => Object.assign(f, { do: what, n: 0, u: 0, long, act: 0, aim: 0 }), end = (f) => { f.do = ""; f.n = f.u = f.high = 0; };
   // Turns to somebody, not faster than so much in a second.
   const face = (f, o, dt, pace = 7) => { f.face = (f.face ?? f.dir) + clamp(turned(atan2(o.x - f.x, o.z - f.z) - (f.face ?? f.dir)), -pace * dt, pace * dt); f.dir = f.face; };
+  // 1: he looks right at him, -1: he has him behind his back.
+  const before = (f, o = s) => cos(atan2(o.x - f.x, o.z - f.z) - f.dir);
   // Is there nothing between them that he would run into? Asked now and then only.
   const open = (f, o, dt) => { if ((f.askAt = (f.askAt || 0) - dt) <= 0) { f.askAt = 0.22; f.free = flat(f) === flat(o) && g.straight(f, o, 0.22); } return f.free; };
 
@@ -176,7 +181,7 @@ export function createKinds(g) {
     // Round and round him, never in his reach.
     g.fight(1.5);
     face(f, prey, dt);
-    if (f.rest <= 0 && d < K.way + 0.3 && d > 1.6 && clock - leapt > 0.5 && shown(f)) { leapt = clock; begin(f, "coil", K.coil); cry("coil", f); return STAY; }
+    if (f.rest <= 0 && d < K.way + 0.3 && d > 1.6 && clock - leapt > 0.5 && before(f, prey) > 0.8 && shown(f)) { leapt = clock; begin(f, "coil", K.coil); cry("coil", f); return STAY; }
     f.side ||= random() < 0.5 ? 1 : -1;
     if (f.still > 0.25 || (f.turnAt = (f.turnAt ?? 2) - dt) < 0) { f.side = -f.side; f.turnAt = 1.4 + random() * 2.2; f.still = 0; }
     const x = (f.x - prey.x) / max(0.1, d), z = (f.z - prey.z) / max(0.1, d), out = clamp((4.9 - d) / 1.1, -1, 1);
@@ -228,7 +233,7 @@ export function createKinds(g) {
         // Whoever runs straight at him comes to a stop before him, and there it hits him.
         const t = K.bend - f.n + K.air + K.slow * d, k = prey === s ? K.lead * t : 0;
         let x = prey.x + vx * k - f.x, z = prey.z + vz * k - f.z;
-        const X = (prey.x - f.x) / d, Z = (prey.z - f.z) / d, on = x * X + z * Z, stop = min(d, K.stop);
+        const X = (prey.x - f.x) / max(0.1, d), Z = (prey.z - f.z) / max(0.1, d), on = x * X + z * Z, stop = min(d, K.stop);
         if (on < stop) { x += X * (stop - on); z += Z * (stop - on); }
         const q = min(1, 9.5 / max(1, hypot(x, z))), at = (u) => ({ x: f.x + x * u, z: f.z + z * u, l: flat(f) });
         f.aimed = at(q);
@@ -304,7 +309,6 @@ export function createKinds(g) {
   }
 
   // ---------- Щитоносец ----------
-  const before = (f, o = s) => cos(atan2(o.x - f.x, o.z - f.z) - f.dir);
   function riot(f, dt, d, prey) {
     const K = OWN.riot;
     f.jar = max(0, (f.jar || 0) - dt * 3.5);
@@ -316,7 +320,7 @@ export function createKinds(g) {
     if (on < 0.75) f.wait = max(f.wait, leadOf(f) + 0.1);
     if (d < 2.1 && on < 0.6) return STAY;
   }
-  // Something hits the shield. Returns true when it is still whole.
+  // Something hits the shield.
   function ward(f, k, mighty) {
     const K = OWN.riot, x = f.x + sin(f.dir) * 0.5, z = f.z + cos(f.dir) * 0.5, w = k === "shotgun" && far(f, s) < K.blast ? 9 : (K.blunt[k] ?? K.light) + (mighty ? 1 : 0);
     f.jar = 1;
@@ -341,7 +345,7 @@ export function createKinds(g) {
     const K = OWN.listener;
     if (!f.alert || f.stun > 0) { f.ear = f.trail = null; f.face = undefined; return; }
     // Whom he has just heard he goes for like everybody, and a blow that has begun he finishes.
-    if (f.act > 0 || f.since < K.keen || prey !== s) return;
+    if (f.since < K.keen || prey !== s) return;
     if (d < 11) g.fight(1);
     const e = (f.ear ||= { x: s.x, z: s.z, l: flat(s) }), q = far(f, e);
     if (q > 0.8 && q < 99 && !(f.vain > 1.5)) {
@@ -373,7 +377,7 @@ export function createKinds(g) {
     tip = 6;
     g.play("open", 0.7);
   }
-  const DO = { leaper, bloater, spitter, screamer, riot, listener };
+  const DO = { leaper, bloater, spitter, screamer, riot, listener }, shy = (f) => f.kind === "spitter" || f.kind === "screamer";
   const marks = {
     leaper(f, y) {
       const K = OWN.leaper;
@@ -388,8 +392,13 @@ export function createKinds(g) {
 
   return {
     hurtAround,
-    // What he does now, or nothing: then he does what all of them do.
-    act(f, dt, d, prey) { return DO[f.kind]?.(f, dt, d, prey); },
+    // What he does now, or nothing: then he does what all of them do. A blow that has begun he finishes.
+    act(f, dt, d, prey) {
+      if (!DO[f.kind] || (f.act > 0 && !f.do && f.kind !== "riot")) return;
+      // Who only spits or calls would stay outside of his walls for ever: the last of a horde come in like the others.
+      if (lone && shy(f) && !f.do) { f.face = undefined; if (f.spec.hit < 8) f.spec = { ...f.spec, hit: 8 }; return; }
+      return DO[f.kind](f, dt, d, prey);
+    },
     // The last touch to how he stands, after the pose of everybody.
     stand(f) {
       if (!DO[f.kind]) return;
@@ -442,6 +451,7 @@ export function createKinds(g) {
     tick(dt) {
       clock += dt;
       reel -= dt;
+      lone = !!s.wave && !g.more && g.foes.length > 0 && g.foes.every(shy);
       const x = (s.x - px) / dt, z = (s.z - pz) / dt, k = min(1, dt * 12), jump = hypot(x, z) > 14;
       px = s.x; pz = s.z;
       vx += ((jump ? 0 : x) - vx) * k; vz += ((jump ? 0 : z) - vz) * k;
@@ -470,7 +480,13 @@ export function createKinds(g) {
       for (const b of balls) { const [x, y, z] = fly(b); omens.ball(HUES.spitter, x, y, z, 0.34); omens.ball(0xdcff9a, x, y + 0.05, z, 0.19); aimed(b.x, b.to, b.z, (b.wait + b.t) / (b.wait + b.long), 1); }
       for (const w of waves) omens.put(w.full ? RING : WAVE, w.hue, w.x, w.y, w.z, w.r, { fill: w.full ? 1 : w.t / w.long, light: (w.full ? 1.6 : 1.2) * (1 - w.t / w.long), own: w.own });
       omens.end();
-      if (named) { const { f, t } = named; g.project(plate, f.x, g.foot(f) + 2.3 * f.spec.size, f.z); plate.style.opacity = min(1, t * 3); if (!g.foes.includes(f)) named.t = min(t, 0.3); }
+      if (named) {
+        // Over his head, or under his feet when there is no room above him.
+        const { f, t } = named, y = g.foot(f), low = g.project2(f.x, y + 2.3 * f.spec.size, f.z)[1] < 58;
+        g.project(plate, f.x, low ? y - 0.45 : y + 2.3 * f.spec.size, f.z);
+        plate.style.opacity = min(1, t * 3);
+        if (!g.foes.includes(f)) named.t = min(t, 0.3);
+      }
       if (!line.hidden) line.style.opacity = min(1, tip * 2.5);
     },
     // Another place, or the same one again.

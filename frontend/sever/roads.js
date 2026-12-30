@@ -307,7 +307,7 @@ function blast(run, out, f) {
   say(run, out, "blast", f);
   for (const o of run.near) if (o.state !== "down" && o.state !== "past" && o !== f && Math.hypot(o.x - f.x, o.z - f.z) < WILD.blast) { drop(run, o); say(run, out, "torn", o); }
   if (f.z - run.m > WILD.clear || run.mercy > 0) return;
-  bite(run, out, f, 0.5);
+  bite(run, out, f, WILD.share);
   run.mercy = RUN.mercy;
 }
 function bite(run, out, f, part = 1) {
