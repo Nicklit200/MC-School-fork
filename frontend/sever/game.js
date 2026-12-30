@@ -348,6 +348,8 @@ function load(arrive) {
   job = way = swingAt = null;
   swing = 0;
   power.stop();
+  moment.stop();
+  ally.leave();
   getUp();
   world = createWorld(scene, s, arrive);
   tide = hunt = null;
@@ -658,7 +660,7 @@ function beside() {
 function comeOut(m, dt) {
   m.idle = (m.idle || 0) + dt;
   if (den.step(m, dt)) m.then();
-  pose(m.rig, { phase: m.phase, move: m.move, idle: m.idle, crouch: den.site.bend?.(m.z - den.o.z) || 0 });
+  ally.bear(m, dt, { crouch: den.site.bend?.(m.z - den.o.z) || 0 });
   m.g.position.set(m.x, m.high, m.z);
   m.g.rotation.y = m.dir;
 }
@@ -901,14 +903,16 @@ const sparks = Array.from({ length: 6 }, () => { const m = new T.Mesh(new T.BoxG
 const flash = new T.Sprite(new T.SpriteMaterial({ map: flameTex, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
 flash.visible = false;
 scene.add(flash);
-function tracer(x, z) {
-  const m = sparks.reduce((a, b) => (b.life < a.life ? b : a)), ox = s.x + Math.sin(facing) * 0.95, oz = s.z + Math.cos(facing) * 0.95, l = Math.hypot(x - ox, z - oz);
+// o: who shoots, and where he looks.
+function tracer(x, z, o = s, dir = facing) {
+  const m = sparks.reduce((a, b) => (b.life < a.life ? b : a)), ox = o.x + Math.sin(dir) * 0.95, oz = o.z + Math.cos(dir) * 0.95, l = Math.hypot(x - ox, z - oz);
   m.position.set((x + ox) / 2, 1.3 + floorY, (z + oz) / 2);
   m.rotation.y = Math.atan2(x - ox, z - oz);
   m.scale.z = l;
   m.life = 0.07;
   m.visible = true;
 }
+function muzzle(o, dir) { flash.position.set(o.x + Math.sin(dir), 1.32 + foot(o), o.z + Math.cos(dir)); flash.scale.setScalar(1); flash.life = 0.045; }
 function aimAt(range) {
   let best = null, bd = range;
   for (const f of foes) {
@@ -1511,6 +1515,10 @@ const helpers = {
   s, scene, play, float, burst, banner, say, speak, kill, noise, slide, unstick, foot, spawn, ambush, dist, hidden, isBoss, isBig, tracer, save, changed, gainXp, project, item, dispose, den: () => den,
   get world() { return world; }, get foes() { return foes; }, get mate() { return mate; }, get hero() { return hero; }, get cam() { return cam; }, get camAt() { return camAt; },
   get combat() { return combat; }, set combat(v) { combat = v; }, get facing() { return facing; }, set facing(a) { facing = a; }, shake: (v) => (shake = Math.max(shake, v)),
+  get corpses() { return corpses; }, get motor() { return power.motor; }, host: floats, muzzle, spot: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, puff: (x, y, z, hex, wide, long) => puffs.add(x, y + floorY, z, hex, wide, long),
+  // For a scene: the hero puts down whatever he was doing, and stands.
+  still() { rest(); getUp(); paused = false; swing = gunAt = 0; hold(inHand()); },
+  stance(more) { pose(hero, { phase, move: (hero.move = 0), idle: clock, ...more }); power.brace(hero, held?.k, held?.m, STILL); hero.g.position.set(s.x, floorY, s.z); hero.g.rotation.y = facing; },
 };
 const ally = createAlly(helpers), moment = createMoment(helpers);
 
@@ -1622,7 +1630,7 @@ $("auto").innerHTML = glyph("auto") + "<small>Авто</small>";
 window.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
   const k = e.code;
-  if (away) return;
+  if (away || moment.on) return;
   wake();
   if (["Space", "ArrowUp", "ArrowDown"].includes(k)) e.preventDefault();
   if (placing) return builder.key(e);
@@ -1724,6 +1732,12 @@ function advanceAuto() {
     if (!power.yields()) { setAuto(false); return fail("Рядом зомби: держите кнопку удара"); }
     if (dist(f) <= weapon().reach + 0.3) { way = null; return attack(); }
     return walkTo(f, f);
+  }
+  if (mate && s.follow.go) {
+    if (job || swing > 0) return;
+    if (mate.down && dist(mate) < 1.4) return use(mate);
+    if (dist(mate) > (mate.down ? 1 : 2.4) && !(way?.age < 0.5)) walkTo(mate);
+    return;
   }
   if (job || swing > 0 || way) return;
   if (s.hp < maxHp(s) * 0.35) { setAuto(false); return fail("Мало здоровья"); }
@@ -1882,7 +1896,7 @@ function rim() {
   s.z = Math.max(-limit, Math.min(limit, s.z));
   const out = Math.max(Math.abs(s.x), Math.abs(s.z)) > world.edge + 0.6;
   // With somebody to bring home only the path by which they came leads out.
-  const path = mate && ally.gateway(), stuck = mate && (mate.down ? "Он ранен. Вернитесь и поднимите его" : Math.hypot(s.x - path.x, s.z - path.z) > 8 ? "С ним домой только той же тропой, которой вы пришли" : dist(mate) > 7 ? "Дождитесь его: он ещё идёт к тропе" : "");
+  const path = mate && ally.gateway(), stuck = mate && (mate.down ? "Он ранен. Вернитесь и поднимите его" : Math.hypot(s.x - path.x, s.z - path.z) > 8 ? "С ним домой только той же тропой, которой вы пришли" : !ally.free ? "Тропу держат зомби. Прорвитесь вдвоём" : dist(mate) > 7 ? "Дождитесь его: он ещё идёт к тропе" : "");
   if (out && !atEdge && stuck) { atEdge = true; say(stuck); }
   else if (out && !atEdge && !s.wave) { atEdge = true; panel.open("map", { place: goalZone() ?? (s.zone ? 0 : 1) }); }
   if (!out && Math.max(Math.abs(s.x), Math.abs(s.z)) < world.edge) atEdge = false;
@@ -1932,7 +1946,7 @@ function spotted(f, d, range, dt) {
 function moveFoe(f, dt) {
   const place = world.place;
   if (place && !watch(f, dt)) return;
-  const { spec } = f, prey = f.alert && mate && !mate.down && !spec.timid && dist(f, mate) + 0.8 < dist(f) ? mate : s, d = dist(f, prey), rad = Math.min(0.27, 0.26 * spec.size) * (f.squeeze > 0 ? 0.3 : 1);
+  const { spec } = f, prey = mate ? ally.prey(f, mate) : s, d = dist(f, prey), rad = Math.min(0.27, 0.26 * spec.size) * (f.squeeze > 0 ? 0.3 : 1);
   f.idle += dt;
   f.wait -= dt;
   // Thin until the whole body fits again: whoever is inside a wall would just walk on through it.
@@ -1969,7 +1983,7 @@ function moveFoe(f, dt) {
     if (f.calm > (spec.timid ? 1.2 : 3)) { f.alert = false; f.home = { x: f.x, z: f.z }; f.calm = 0; }
   }
   if (Math.random() < dt * (place ? 0.03 : 0.07) && !spec.timid) play(spec.animal ? "wolf" : "groan", Math.max(0, 1 - d / 15) * 0.8);
-  let go = null, speed = spec.speed;
+  let go = null, speed = spec.speed * (f.rush || 1);
   if (f.stun > 0) { f.stun -= dt; f.aim = 0; }
   else if (f.act > 0) {
     f.act += dt * tempo(f);
@@ -2129,7 +2143,7 @@ function goal() {
   if (far) g = toBike(far);
   let lock = locked(g);
   // With somebody to bring home there is no way to any other place.
-  if (mate && s.zone) return mate.down ? { at: mate, tip: "Поднимите его" } : { at: ally.brink(), tip: mate.there ? "Выходите вместе" : "Пробивайтесь к тропе вдвоём" };
+  if (mate && s.zone) return mate.down ? { at: mate, tip: "Поднимите его" } : { at: ally.brink(), tip: ally.tip };
   // Nobody frees a road with empty hands.
   const arm = lock && !g.tip && unarmed();
   if (arm) lock = locked((g = arm));
@@ -2496,7 +2510,7 @@ function update(dt) {
   for (const f of [...foes]) { moveFoe(f, dt); if (paused) return; }
   // How he is stands over his head, or the hero would learn too late that he is in trouble.
   // The page was gone in the middle of it: they talk now, or set out.
-  if (mate && !mate.out && !s.follow.go && !panel.mode) { if (s.follow.met) ally.go(mate, true); else return converse(spotOf(s, mate.k), mate.k); }
+  if (mate && !mate.out && !s.follow.go && !panel.mode && !moment.due) { if (s.follow.met) ally.go(mate, true); else return converse(spotOf(s, mate.k), mate.k); }
   if (mate) { if (mate.out) comeOut(mate, dt); else { ally.move(mate, dt); if (mate) ally.waves(mate, dt); } if (mate) gauge(mate, s.follow.hp / 100, !mate.down && !mate.out && !!s.follow.go, 1.2); }
   den.listen(dt, !!job || hunted(12));
   life.update(dt);
@@ -2517,11 +2531,13 @@ function animate(dt) {
     for (const d of big.update(clock, dt, who)) { s.open[d.id] = d.to || 1; play("door", 0.7); wakeRooms(d); }
   }
   camAt.y += (floorY - camAt.y) * Math.min(1, dt * 7);
-  camAt.x += (s.x - camAt.x) * Math.min(1, dt * 7);
-  camAt.z += (s.z - camAt.z) * Math.min(1, dt * 7);
+  // While somebody comes to his help the picture is nearer, and looks at all of them.
+  const eye = moment.eye(dt, s);
+  camAt.x += (eye.x - camAt.x) * Math.min(1, dt * 7);
+  camAt.z += (eye.z - camAt.z) * Math.min(1, dt * 7);
   // The big places are seen from a little higher, their rooms from closer.
   lens += ((big ? (big.W.inside ? 0.95 : 1.1) : 1) - lens) * Math.min(1, dt * 2.5);
-  const far = fixed || (cam.aspect < 1.6 ? 19.5 : 17) * lens, k = shake * 0.55, H = far * 0.8, D = far * 0.6;
+  const far = (fixed || (cam.aspect < 1.6 ? 19.5 : 17) * lens) * eye.near, k = shake * 0.55, H = far * 0.8, D = far * 0.6;
   cam.position.set(camAt.x + SIN * D + (Math.random() - 0.5) * k, camAt.y + H + (Math.random() - 0.5) * k, camAt.z + COS * D);
   cam.lookAt(camAt.x, camAt.y + 0.7, camAt.z);
   // Under the ground there is no sky, only lamps and the torch of the hero.
@@ -2542,7 +2558,7 @@ function animate(dt) {
   if (world.settle(dt)) R.shadowMap.needsUpdate = true;
   den.show(dt, !!job || combat > 0);
   shadow.position.set(s.x, 0.05 + floorY, s.z);
-  const near = !placing && !job && nearest();
+  const near = !placing && !job && !moment.on && nearest();
   ring.visible = !!near && !near.empty;
   // Wide shelves are marked where the hero would reach in.
   if (ring.visible && (near.find || near.door || near.t === "mine")) { ring.position.set(Math.max(near.x - near.hw, Math.min(near.x + near.hw, s.x)), 0.09 + foot(near), Math.max(near.z - near.hd, Math.min(near.z + near.hd, s.z))); ring.scale.setScalar(0.5 + Math.sin(clock * 4) * 0.03); }
@@ -2550,9 +2566,9 @@ function animate(dt) {
   else if (ring.visible) { ring.position.set(near.x, 0.09 + (big ? foot(near) : 0), near.z); ring.scale.setScalar(Math.max(0.55, (near.hw ? Math.max(near.hw, near.hd) : near.r * (near.size || 1)) + 0.25) + Math.sin(clock * 4) * 0.03); }
   signs.show(foes, foot);
   const f = closestFoe(6.5);
-  foeRing.visible = !!f && (f.alert || dist(f) < 4);
+  foeRing.visible = !!f && (f.alert || dist(f) < 4) && !moment.on;
   if (foeRing.visible) { foeRing.position.set(f.x, 0.1 + (big ? foot(f) : 0), f.z); foeRing.rotation.z = clock * 1.4; foeRing.scale.setScalar(0.62 * f.spec.size); }
-  arrow.visible = !placing;
+  arrow.visible = !placing && !moment.on;
   arrow.position.set(s.x + Math.sin(facing) * 0.85, 0.12 + floorY, s.z + Math.cos(facing) * 0.85);
   arrow.rotation.set(-Math.PI / 2, 0, facing + Math.PI);
   const fire = world.objects.find((o) => o.t === "fire");
@@ -2636,6 +2652,7 @@ function animate(dt) {
   }
   // While a title stands in the middle, what he says waits.
   const titled = $("banner").className === "on";
+  ally.show(titled);
   $("speech").classList.toggle("wait", titled);
   if (talk > 0) { if (!titled) talk -= dt; project($("speech"), s.x, 2.6 + floorY, s.z); if (talk <= 0) $("speech").hidden = true; }
   const way2 = $("waypoint"), g = aim.at && dist(aim.at) > 1.5 && !placing ? aim.at : null;
@@ -2667,7 +2684,7 @@ function loop(now) {
   if (placing) clock += dt;
   else if (!paused) update(dt);
   if (panel.mode) return;
-  animate(dt);
+  animate(dt * moment.pace);
   R.setClearColor(scene.fog.color, 1);
   R.render(scene, cam);
   // Weak devices trade sharpness for a steady frame rate.
@@ -2709,4 +2726,4 @@ export const ready = textures.then(async () => {
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
 if (import.meta.env.DEV) window.sever = { s, scene, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, raising, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
-if (import.meta.env.DEV) Object.assign(window.sever, { life, load });
+if (import.meta.env.DEV) Object.assign(window.sever, { life, load, ally, moment, hero: () => hero, unbar });
