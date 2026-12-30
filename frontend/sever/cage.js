@@ -145,7 +145,7 @@ export const CAGE = {
   force: (k) => (k === "cutter" ? 0.82 : 1), toll: true,
   loud: 9, chips: [0xffd060, 0xff9030, 0xfff0b0, 0xa4552c], spark: [12, 1.5, 0.045], crack: (k) => k !== "cutter" && "lock", split: (k) => k !== "cutter" && "pry",
   rush: ["runner", "walker"], last: ["runner", "walker", "runner", "walker", "walker"], chase: 18,
-  sill: SILL, high: 3, mouth: [DOOR.x, 3, FRONT],
+  sill: SILL, high: 3, mouth: [DOOR.x, 3.9, FRONT],
   posts: [[DOOR.x - 0.4, FRONT + 0.55], [DOOR.x + 0.38, FRONT + 0.55]], fist: "rattle", dust: [0xa4552c, 0x8c979c],
   inside: [DOOR.x, FRONT - 0.4], way: [[DOOR.x + 0.02, FRONT + 0.6], STEP], late: 0.95, pace: 1.7, swing: 1.05, tread: (z, high, dt) => (z < FRONT + 0.1 ? FLOOR : Math.max(0, high - dt * 0.8)),
   call: "bars",

@@ -220,7 +220,7 @@ function set(g, blows, open, fx) {
 export const ADIT = {
   blows: BLOWS, tool: "pick", force: (k) => (k === "titanpick" ? 1.5 : 1), sign: "once:adit", loud: 9, chips: [0xb9aca2, 0x8d8078, 0xd8cabc], crack: () => "mine",
   rush: ["runner", "walker"], last: ["runner", "walker", "runner", "walker", "walker"], chase: 15,
-  sill: SILL, high: 3.4, mouth: [0, 3.1, FRONT + 0.4],
+  sill: SILL, high: 3.4, mouth: [0, 4.2, FRONT + 0.4],
   posts: [[-0.55, FRONT + 1.35], [0.62, FRONT + 1.3]], fist: "bang", dust: [0xb9aca2, 0x6a5e56],
   inside: [0, FRONT - 0.18], way: [[0.02, FRONT + 1.1], STEP], late: 0.55, pace: 1.35, swing: 0.6, tread: (z) => 0.3 * Math.exp(-(((z - FRONT - 0.35) / 0.4) ** 2)),
   call: "rail",
