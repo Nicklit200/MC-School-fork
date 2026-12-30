@@ -2,7 +2,7 @@
 // such a place, on the second one another bay with a lift, a jib with a lamp, a wall full of tools. Its front is open and the
 // roof covers only the back, so that from above one sees what stands and who works in it. Measures and rules: bay.js.
 import * as T from "three";
-import { Kit, box, cone, cyl, stones } from "./models.js";
+import { Kit, ball, box, cone, cyl, stones } from "./models.js";
 import { apart, rand } from "./dice.js";
 import { DESK, SLOTS } from "./bay.js";
 export { SLOTS } from "./bay.js";
@@ -206,4 +206,18 @@ export function garage(grade = 0) {
     } });
     return root;
   });
+}
+
+// What makes a mechanic of somebody: the bib and the straps of his overall over a striped shirt, brass buttons, a spanner in
+// the pocket, oil that no soap takes away, and a moustache that covers half of his mouth.
+export function overall(k, part, w = 1) {
+  const DENIM = 0x32507a, SEAM = 0x24405f, OIL = 0x1b2027;
+  if (part === "torso") {
+    k.add("plain", box, DENIM, [0, 0.25, 0.128], [0.25 * w, 0.26, 0.03], [0.05, 0, 0]).add("plain", box, SEAM, [0, 0.19, 0.147], [0.15, 0.12, 0.012], [0.05, 0, 0]);
+    for (const i of [-1, 1]) k.add("plain", box, DENIM, [i * 0.1 * w, 0.44, 0.1], [0.045, 0.2, 0.03], [-0.42, 0, i * -0.1]).add("plain", box, DENIM, [i * 0.1 * w, 0.44, -0.11], [0.045, 0.24, 0.03], [0.4, 0, 0]).add("shiny", box, 0xe0b048, [i * 0.1 * w, 0.36, 0.146], [0.034, 0.034, 0.012]);
+    k.add("shiny", box, 0xc3ccd0, [0.035, 0.28, 0.158], [0.022, 0.13, 0.012], [0, 0, -0.15]).add("shiny", box, 0xc3ccd0, [0.046, 0.35, 0.158], [0.05, 0.03, 0.012], [0, 0, -0.15]).add("canvas", box, 0xd8705a, [-0.15 * w, 0, -0.12], [0.09, 0.2, 0.03], [0.1, 0, 0.1]);
+    for (const [x, y, s] of [[-0.09, 0.1, 0.09], [0.12, 0.13, 0.07], [0.02, 0.05, 0.06]]) k.add("plain", ball, OIL, [x * w, y, 0.118], [s, s * 0.8, 0.02]);
+  }
+  if (part === "sleeve") for (const y of [-0.06, -0.13, -0.2]) k.add("plain", cyl, 0xe6e0d0, [0, y, 0], [0.142 * w, 0.03, 0.142 * w]);
+  if (part === "head") for (const i of [-1, 1]) k.add("plain", ball, 0xb4b0a6, [i * 0.036, 0.086, 0.122], [0.075, 0.034, 0.04], [0, i * 0.4, i * -0.4]).add("plain", ball, 0xa8a49a, [i * 0.047, 0.192, 0.113], [0.06, 0.022, 0.03], [0, 0, i * -0.12]);
 }

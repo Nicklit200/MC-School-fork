@@ -120,7 +120,7 @@ export function createWorkshop(g) {
     g.play("clang");
     g.done(r.bay ? "bay" : "new", o);
   }
-  // It is put together on the lift: sparks and noise first, then it drops onto its wheels and the engine catches.
+  // It is put together where it belongs: sparks and noise first, then it drops onto its wheels. A motorcycle runs a moment.
   function born(dt) {
     const b = birth, { o } = b, high = o.lift || 0;
     b.t += dt;
@@ -130,7 +130,7 @@ export function createWorkshop(g) {
     o.g.position.y = high + (1 - u) * 0.7 + (b.t > 1.02 ? Math.max(0, Math.sin((b.t - 1.02) * 14)) * 0.05 * Math.max(0, 1 - (b.t - 1.02) * 2.4) : 0);
     if (b.t < 0.95 && (knock -= dt) < 0) { knock = 0.16; g.play(b.n++ % 2 ? "ratchet" : "anvil", 0.9); g.burst(o.x + (Math.random() - 0.5) * 0.6, high + 0.5 + Math.random() * 0.4, o.z + (Math.random() - 0.5) * 0.9, [0xfff2c0, 0xffb040, 0xffd880], 7, 1, 0.045); }
     if (u === 1 && !b.down) { b.down = true; g.play("clang"); g.puff(o.x, high + 0.1, o.z, 0xd8d0c4, 2.2, 0.8); }
-    if (b.down && b.t < 3.1) throttle(b.t > 1.7 && b.t < 2.4 ? 0.55 : 0, 0.1);
+    if (b.down && o.t === "moto" && b.t < 3.1) throttle(b.t > 1.7 && b.t < 2.4 ? 0.55 : 0, 0.1);
     if (b.t < 3.2) return;
     o.g.position.y = high;
     birth = null;
