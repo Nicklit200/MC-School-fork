@@ -70,7 +70,7 @@ describe('Sever rescue in the game', () => {
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'open:truck': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, 'zone:3': 1 })
     s.gear = { weapon: inv.make('machete'), gun: null, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
     s.bag.fill(null)
-    s.bag[0] = inv.make('axe'); s.bag[1] = inv.make('pick')
+    s.bag[0] = inv.make('axe'); s.bag[1] = inv.make('pick'); s.bag[2] = inv.make('crowbar')
     s.chest.fill(null)
     s.roads = Object.fromEntries(Object.keys(g.ROADS).map((id) => [id, { v: 1, been: true, dead: g.ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }]))
     g.setAuto(false)

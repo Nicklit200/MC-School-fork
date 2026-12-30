@@ -194,7 +194,7 @@ function set(g, blows, open) {
 }
 // What den.js has to know of it.
 export const LODGE = {
-  blows: BLOWS, tool: "boards", sign: "once:smoke", loud: 9, chips: [0xffe2b0, 0xe6cfae, 0xb8946c], crack: (k) => (k === "crowbar" ? "pry" : "chop"), split: "splinter",
+  blows: BLOWS, tool: "boards", sign: "once:smoke", loud: 9, chips: [0xffe2b0, 0xe6cfae, 0xb8946c], crack: (k) => (k === "crowbar" ? "pry" : "chop"), split: () => "splinter",
   // In the middle two come, and when the door is open five.
   rush: ["runner", "runner"], last: ["runner", "walker", "runner", "walker", "heavy"], chase: 12,
   sill: SILL, high: 2.9, mouth: [DOOR.x, 2.7, FRONT],

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
-import { FOLK, SPOT } from '../../sever/data.js'
+import { FOLK, RECIPES, SPOT } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { WORDS } from '../../sever/people.js'
 // @ts-ignore: plain JS game module
@@ -47,7 +47,7 @@ const alone = () => { g.foes.splice(0).forEach((f: any) => f.g.removeFromParent(
 const run = (sec: number, fine: () => unknown = () => false, quiet = true) => { for (let t = 0; t < sec; t += DT) { if (quiet) alone(); Object.assign(s, { food: 100, water: 100 }); g.update(DT); if (!g.panel.mode) g.animate(DT); if (fine()) return true } return false }
 const place = () => g.world.objects.find((o: any) => o.who), done = () => s.open[place().t] || 0, down = () => place().g.userData.pile.parts.filter((p: any) => p.down).length
 // He stands in the place, as somebody who has got so far. trips: which layout it has.
-function enter(p: string, { trips = 4, tools = ['pick'], hand = 'machete' as string | null, keep = false } = {}) {
+function enter(p: string, { trips = 4, tools = [p === 'cell' ? 'crowbar' : 'pick'], hand = 'machete' as string | null, keep = false } = {}) {
   if (g.panel.mode) g.panel.close(true)
   if (!keep) {
     Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, follow: null, folk: {}, open: {}, dead: [], prints: [], taken: {}, l: 0, cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith' }, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }, { t: 'furnace', x: -6, z: 4, rot: 0 }, { t: 'bench', x: -9, z: 4, rot: 0 }] })
@@ -95,6 +95,17 @@ describe('Sever shaft and cage', () => {
     }
   })
 
+  it('the cage stands far inside the depot: no green border is in the picture when he stands before it, and the boss is not near', () => {
+    enter('cell')
+    before()
+    run(2.5)
+    const E = g.world.edge, seen = (x: number, z: number) => { const [u, v] = g.project(x, 0, z); return u > 0 && u < innerWidth && v > 0 && v < innerHeight }
+    for (let i = -E; i <= E; i += 0.25) for (const [x, z] of [[i, -E], [i, E], [-E, i], [E, i]]) expect(seen(x, z), x + ' ' + z).toBe(false)
+    expect([seen(place().sill.x, place().sill.z), Math.hypot(place().sill.x, place().sill.z + 11.5) > 10.5]).toEqual([true, true])
+    // What was there before still lies there.
+    expect([[0, -15], [-10.5, 12.5], [15.5, 1], [-16, -9]].every(([x, z]) => g.world.objects.some((o: any) => o.t === 'cache' && o.x === x && o.z === z))).toBe(true)
+  })
+
   it('two beat against it as long as they do not see the hero, and he walks right before it by himself', () => {
     for (const p of ['adit', 'cell']) {
       enter(p)
@@ -131,19 +142,78 @@ describe('Sever shaft and cage', () => {
     expect([g.world.blocked(place().x + p.x, place().z + p.z, 0.1, 'hero'), g.world.blocked(place().sill.x, place().sill.z, 0.3, 'hero')]).toEqual([true, false])
   })
 
-  it('the lock gives way to anything: eight blows with a blade or bare hands, four with a crowbar, and none of it wears out', () => {
-    for (const [hand, tools, blows] of [['machete', [], 8], [null, [], 8], ['machete', ['crowbar'], 4], ['chainsaw', [], 8]] as const) {
+  it('the lock is a step of its own: bare hands, blades, an axe or a pick do nothing, and he says once what he needs', () => {
+    for (const [hand, tools] of [[null, []], ['machete', []], ['axe', ['pick']], ['chainsaw', []], ['machete', ['cutter']]] as const) {
+      const name = hand + ' ' + tools
       enter('cell', { hand, tools: [...tools] })
       before()
-      run(0.2)
-      expect($('#tip').textContent, String(hand)).toBe('Сбить замок')
-      const wear = JSON.stringify([s.gear.weapon, s.bag[0]])
-      heard.length = 0
+      $('#speech').textContent = ''
+      // As soon as he is not saying anything else.
+      expect(run(8, () => $('#speech').textContent === WORDS.cell.lack), name).toBe(true)
+      expect($('#tip').textContent, name).toBe(tools[0] === 'cutter' ? 'Для пилы нужен отрезной диск' : 'Ржавый замок: нужен лом или пила')
       g.use(g.nearest())
-      expect(run(12, () => g.mate), String(hand)).toBe(true)
-      expect(heard.filter(([k]) => k === 'lock').length, String(hand)).toBe(blows)
-      expect(JSON.stringify([s.gear.weapon, s.bag[0]]), String(hand)).toBe(wear)
+      run(1.5)
+      expect([g.job, done(), g.mate], name).toEqual([null, 0, null])
+      $('#speech').textContent = ''
+      run(6)
+      expect($('#speech').textContent, name).toBe('')
     }
+  })
+
+  it('a crowbar opens it with six blows, the disc saw runs through it in two and a half seconds, and both wear as at a door', () => {
+    enter('cell')
+    before()
+    run(0.2)
+    expect($('#tip').textContent).toBe('Сбить замок')
+    const bar = s.bag[0], was = bar.w
+    heard.length = 0
+    g.use(g.nearest())
+    expect(run(12, () => g.mate)).toBe(true)
+    expect([heard.filter(([k]) => k === 'lock').length, was - bar.w]).toEqual([6, 4])
+    enter('cell', { tools: ['cutter'] })
+    s.bag[1] = { k: 'disc', n: 2 }
+    before()
+    run(0.2)
+    expect($('#tip').textContent).toBe('Спилить замок')
+    g.use(g.nearest())
+    run(0.8)
+    // What is cut stays cut when he has to let go of it.
+    const half = done()
+    expect([half > 1, $('#tip').textContent, parseFloat($('#tip').style.getPropertyValue('--p')) > 20]).toEqual([true, 'Пилю замок', true])
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyS' }))
+    run(0.2)
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyS' }))
+    expect([g.job, done()]).toEqual([null, half])
+    enter('cell', { tools: ['cutter'] })
+    s.bag[1] = { k: 'disc', n: 2 }
+    before()
+    heard.length = 0
+    g.use(g.nearest())
+    const from = s.time
+    expect(run(12, () => g.mate)).toBe(true)
+    expect([Math.abs(s.time - from - 2.5) < 0.4, heard.some(([k]) => k === 'grind'), heard.some(([k]) => k === 'lock' || k === 'pry'), s.bag[1].n, inv.sumOf(s.bag, 'cutter')]).toEqual([true, true, false, 1, 1])
+    // With both he takes the crowbar and saves the disc.
+    enter('cell', { tools: ['cutter', 'crowbar'] })
+    s.bag[2] = { k: 'disc', n: 1 }
+    before()
+    g.use(g.nearest())
+    expect(run(12, () => g.mate)).toBe(true)
+    expect([s.bag[2]?.n, s.bag[1].w]).toEqual([1, 56])
+  })
+
+  it('whoever has no tool for the lock is led to the crowbar first, and it can be made before he has ever seen the depot', () => {
+    enter('cell', { tools: [] })
+    delete s.count['zone:3']
+    const home = (chest: [string, number][]) => { s.zone = 0; s.track = 'cell'; s.chest.fill(null); chest.forEach(([k, n], i) => (s.chest[i] = { ...inv.make(k), n })); g.load(); alone(); return g.goal() }
+    expect(inv.staffed(s, RECIPES.crowbar)).toBe(true)
+    // Nothing of it comes from the depot.
+    expect([home([]), home([['ingot', 9]]), home([['tape', 9]])].map((v) => [v.tip, v.zone === undefined || v.zone < 3])).toEqual(Array(3).fill(['Сначала сделайте: лом', true]))
+    expect(home([['ingot', 3], ['tape', 1]])).toMatchObject({ tip: 'Сначала сделайте: лом', at: { t: 'bench' }, k: 'crowbar' })
+    // It lies on the shelves: the window before the outing shows it.
+    expect(home([['crowbar', 1]]).tools).toEqual(['crowbar'])
+    s.bag[0] = inv.make('crowbar')
+    expect(home([])).toMatchObject({ zone: 3 })
+    s.count['zone:3'] = 1
   })
 
   it('the shaft needs a pick, and a better one takes fewer blows', () => {
@@ -163,7 +233,7 @@ describe('Sever shaft and cage', () => {
   })
 
   it('he calls at the first blow, half way and when it is quiet again, two come half way and five at the end', () => {
-    for (const [p, half] of [['adit', 5], ['cell', 4]] as const) {
+    for (const [p, half] of [['adit', 5], ['cell', 3]] as const) {
       enter(p)
       const voice = () => ($('.voice').hidden ? '' : $('.voice').textContent), [first, middle, last] = WORDS[p].door
       expect(work(1), p).toBe(true)
@@ -186,7 +256,8 @@ describe('Sever shaft and cage', () => {
       const now = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 5000)
       ;($('[data-op="choose:0"]') as HTMLButtonElement).click()
       now.mockRestore()
-      expect([g.foes.length, s.follow.left], p).toEqual([5, g.den.site.chase])
+      // So far in the story he is well armed, and more of them come after the two.
+      expect([g.foes.length, s.follow.left], p).toEqual([5, g.den.site.chase + 6])
     }
   })
 
@@ -215,9 +286,9 @@ describe('Sever shaft and cage', () => {
     for (const [p, sound] of [['adit', 'rail'], ['cell', 'bars']] as const) {
       enter(p)
       // Volume and side of the next three knocks, heard from there.
-      const listen = (x: number, z: number) => { Object.assign(s, { x, z }); heard.length = 0; expect(run(12, () => { Object.assign(s, { x, z }); return heard.some(([k]) => k === sound) }), p).toBe(true); const [, v, far, pan] = heard.find(([k]) => k === sound)!; expect(g.den.wave > 0, p).toBe(true); return { v, far, pan } }
+      const listen = (x: number, z: number) => { Object.assign(s, { x, z }); heard.length = 0; expect(run(12, () => { Object.assign(s, { x, z }); return heard.some(([k]) => k === sound) }), p).toBe(true); const [, v, far, pan] = heard.find(([k]) => k === sound)!; return { v, far, pan, wave: g.den.wave } }
       const { x, z } = place().sill, [sx, sz] = g.world.start, off = listen(sx, sz), mid = listen((x + sx) / 2, (z + sz) / 2), near = listen(x + 1, z + 6)
-      expect([off.v > 0.1, mid.v > off.v, near.v > mid.v, near.v > 0.6, off.far > near.far], p).toEqual([true, true, true, true, true])
+      expect([off.v > 0.1, mid.v > off.v, near.v > mid.v, near.v > 0.6, off.far > near.far, off.wave > 0], p).toEqual([true, true, true, true, true, true])
       // On the screen the right side is east and a little north.
       expect([listen(x + 4, z).pan < -0.3, listen(x - 4, z).pan > 0.3], p).toEqual([true, true])
       // While somebody works at it, and once he is out, nobody knocks.

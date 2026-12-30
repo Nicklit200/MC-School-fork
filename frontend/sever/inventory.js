@@ -222,14 +222,14 @@ export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health"))) + (buffed
 export const KIN = { axe: ["axe", "chainsaw"], pick: ["titanpick", "pick"],
   // What boards give way to.
   boards: ["axe", "crowbar", "chainsaw"],
-  // And a rusty lock, best of all.
+  // And a rusty lock. A disc saw does as well, see below.
   lock: ["crowbar"] };
 export function findTool(s, k) {
   const kin = KIN[k] || [k], bag = s.bag.slice(0, slotCount(s));
   if (kin.includes(s.gear.weapon?.k)) return s.gear.weapon;
   for (const q of kin) { const o = bag.find((v) => v?.k === q); if (o) return o; }
-  // A lock takes whatever he has in his hand, or else in the backpack, and even his bare hands. Only a motor is no hammer.
-  if (k === "lock") return [s.gear.weapon, ...bag].find((o) => o && ITEMS[o.k].slot === "weapon" && !ITEMS[o.k].power) || {};
+  // The saw is no weapon and is never in his hand. Without a disc it cuts nothing.
+  if (k === "lock" && bag.some((o) => o?.k === "disc")) return bag.find((o) => o?.k === "cutter") || null;
   return null;
 }
 // The tools and blades of a smith sometimes take no wear at all.

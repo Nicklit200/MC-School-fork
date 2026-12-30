@@ -19,7 +19,8 @@ import { M, soil, crackTex, tileTex, tree, scenery, houseWall, floorPiece, rand,
 export const SETTLE = 240;
 // Where people wait to be found: in which place, behind what, and who walks around it.
 export const WAITS = {
-  cell: { at: [16, -13.5, 0], glade: [17, -10.9, 2.6], guard: [["walker", 16.7, -11.6], ["walker", 17.5, -11.6], ["runner", 15.2, -11]] },
+  // Far from every border: nobody shall think that he only has to take a step to be out.
+  cell: { at: [9.3, -9.7, 0], glade: [10.4, -6.6, 2.6], guard: [["walker", 10, -7.8], ["walker", 10.8, -7.8], ["runner", 8.2, -6.8]] },
   // glade: middle and size of the ground before the door on which nothing big grows, and where nobody walks about but those
   // who have smelled him.
   lodge: { at: [11, -13, 0], glade: [11.4, -8.7, 4.4], guard: [["walker", 10.4, -11], ["walker", 11.2, -11], ["runner", 8, -8.6]] },
@@ -333,19 +334,19 @@ export function createWorld(scene, s, arrive) {
   } else {
     spots.push([0, 18]);
     patches.push([0, 4, 19], [0, -10, 16], [13, 8, 9], [-13, 8, 9]);
-    for (const [x, z, r] of [[-8, 10, 0], [-8, 3.6, 0], [-12, 8, 0], [8, 10, 0], [12, 4.5, 0], [8, 0, Math.PI / 2], [-13, -5, 0], [13.5, -7, 0], [-6, -4.5, Math.PI / 2]]) add("container", x, z, r);
+    for (const [x, z, r] of [[-8, 10, 0], [-8, 3.6, 0], [-12, 8, 0], [8, 10, 0], [12, 4.5, 0], [8, 0, Math.PI / 2], [-13, -5, 0], [13.7, -13.6, 0], [-6, -4.5, Math.PI / 2]]) add("container", x, z, r);
     for (let i = -9; i < 10; i++) if (Math.abs(i) > 1) add("fence", i * 2, -18.5);
-    for (const [x, z, r] of [[-3, 13, 0.7], [4, 4, -0.8], [-4, -9, 2.4], [6, -12, -2.2]]) {
+    for (const [x, z, r] of [[-3, 13, 0.7], [4, 4, -0.8], [-4, -9, 2.4], [6, -12, 0.75]]) {
       const o = add("lamp", x, z, r), l = new T.PointLight(0xffc27a, 30, 12, 1.7);
       l.position.set(x + Math.sin(r) * 0.95, 4.2, z + Math.cos(r) * 0.95);
       root.add(l);
       o.light = l;
     }
     for (const [x, z] of [[0, -15], [-10.5, 12.5], [15.5, 1], [-16, -9]]) node("cache", x, z, 0);
-    for (const [x, z] of [[5.5, 12], [-15, 3], [10.5, -13], [2, -2]]) node("crate", x, z, rand());
+    for (const [x, z] of [[5.5, 12], [-15, 3], [16.8, -13.2], [2, -2]]) node("crate", x, z, rand());
     add("barrel", 5, 6.5); add("barrel", 5.8, 7); add("tire", -4.6, 7); add("junk", 3, -7); add("truck", 15, 13, -0.4, { name: "Грузовик", dead: true });
     scatter("tree", 4, (x, z) => Math.abs(x) > 15, 5, 3); scatter("pebble", 7); scatter("grass", 9); scatter("stick", 6); scatter("bush", 3);
-    for (const [k, x, z] of [["walker", 0, 7], ["runner", -4.6, 1], ["walker", 5, 1.8], ["heavy", -15, 9], ["runner", 15, -2], ["walker", 10.5, 7], ["heavy", 8, -8], ["walker", -9.5, -9], ["runner", -14, -13]]) foe(k, x, z);
+    for (const [k, x, z] of [["walker", 0, 7], ["runner", -4.6, 1], ["walker", 5, 1.8], ["heavy", -15, 9], ["runner", 15, -2], ["walker", 10.5, 7], ["heavy", 3.4, -4.6], ["walker", -9.5, -9], ["runner", -14, -13]]) foe(k, x, z);
     if (!s.count["kill:boss"]) foe("boss", 0, -11.5, { guard: true });
   }
   // What he changed at the house comes after the yard is laid out, so every tree stays where it was.

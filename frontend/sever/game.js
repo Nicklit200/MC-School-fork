@@ -772,25 +772,37 @@ function chat(k) {
 // ---------- getting somebody out ----------
 // What the places look like, how many blows they take and who comes when it gets loud: den.js and the pictures it names.
 function breakIn(o) {
-  const w = WORDS[o.t], { tool: kinds } = SPOT[o.t], tool = kinds.map((k) => findTool(s, k)).find(Boolean);
+  const tool = o.node && findTool(s, o.node.tool);
   if (foes.some((f) => !f.sleep && f.alert && !f.spec.timid && dist(f) < 9)) return fail("Сначала отбейтесь от зомби");
   // The way in is free since the last time.
   if (led(s, o.who)) return unbar(o, true);
-  if (kinds.length && !tool) return fail(w.need);
-  // First he walks right before the door.
-  job = { o, t: s.open[o.t] || 0, long: 0 };
+  if (!tool) return fail(asks(o));
+  // First he walks right before the door. A disc saw does not strike: it runs, and every bite of it counts.
+  job = { o, t: s.open[o.t] || 0, long: 0, ...(tool.k === "cutter" ? { long: 1e9, sound: "grind", bite: () => splinter(o, tool) } : {}) };
   way = { list: [], o: null, to: o.sill, age: 0 };
+}
+// What the hand button says before somebody who waits, or before a post that leads to him, if that is not the usual.
+function asks(o) {
+  const w = WORDS[o.leads || o.t], tool = o.node && findTool(s, o.node.tool);
+  return o.leads ? w.post : !o.node ? "" : tool ? (tool.k === "cutter" && w.cut) || "" : (has("cutter") && w.disc) || w.need;
+}
+// He has nothing for it: once he says what he would need.
+function lament(p) {
+  const id = "once:" + p + ":tool";
+  if (!WORDS[p].lack || s.count[id] || talk > 0 || combat > 0) return;
+  s.count[id] = 1;
+  speak(WORDS[p].lack);
 }
 // A blow at what shuts him in. Every one of them breaks something off, and what is off stays off, also after a new start.
 function splinter(o, tool) {
-  const { blows, force, crack, split, chips, spark = [9, 1, 0.075], loud, rush } = den.site, { door } = WORDS[o.t], was = s.open[o.t] || 0, n = (s.open[o.t] = Math.min(blows, was + (force?.(tool.k) || 1))), at = den.hit(was, n);
+  const { blows, force, crack, split, toll: dear, chips, spark = [9, 1, 0.075], loud, rush } = den.site, { door } = WORDS[o.t], was = s.open[o.t] || 0, n = (s.open[o.t] = Math.min(blows, was + (force?.(tool.k) || 1))), at = den.hit(was, n);
   shake = 0.09;
-  if (!powered(tool.k)) play(crack(tool.k));
-  if (split) play(split);
+  for (const sound of [!powered(tool.k) && crack(tool.k), split?.(tool.k)]) if (sound) play(sound);
   burst(at.x, at.y, at.z, chips, ...spark);
   noise(loud);
   if (n < blows) { den.once(1, door[0]); if (was < blows / 2 && n >= blows / 2) { den.once(2, door[1]); rally(rush); } return save(); }
   job = null;
+  if (dear) toll(tool.k === "cutter" ? "saw" : "bar");
   unbar(o);
 }
 // Whoever has heard it comes running.
@@ -1234,9 +1246,13 @@ function crack(o, lock, done) {
   const [sound, long, loud] = BREAK[lock];
   job = { o, t: 0, long: long / (1 + bonus(s, "lock")), sound, loud: rank(s, "lock") >= 10 ? loud * 0.35 : loud, done };
 }
-function used(lock) {
+// What a lock costs him: the crowbar wears, the saw takes a disc.
+function toll(lock) {
   if (lock === "bar") { const t = findTool(s, "crowbar"); for (let i = 0; i < 4 && t; i++) if (wearOut(s, t)) { play("break"); fail("Лом сломался"); break; } }
   if (lock === "saw") take({ ...s, zone: 9 }, "disc", 1);
+}
+function used(lock) {
+  toll(lock);
   gainXp({ bar: 15, saw: 60, safe: 45 }[lock]);
   event({ bar: "pry", saw: "saw", safe: "safe" }[lock]);
 }
@@ -1379,6 +1395,7 @@ const JUNK = { titan: [0x8fc4e0, 0x6e7a88], lead: [0x6f7884, 0x525a66], maize: [
 function work(dt) {
   const { o } = job, n = o.node;
   job.t += dt;
+  if (o.sill) facing = Math.PI;
   if (job.motor && power.work(o, job.motor)) job.t += dt;
   if (job.rest) {
     // A quiet while on the sofa. Whoever comes too close wakes him.
@@ -1388,6 +1405,8 @@ function work(dt) {
   }
   if (job.long) {
     if ((job.knock = (job.knock || 0) - dt) < 0) { job.knock = job.sound === "grind" ? 0.34 : job.sound === "dial" ? 0.8 : 0.55; if (job.sound) labour(); }
+    // The last bite was the one that opened it.
+    if (!job) return;
     if (job.t < job.long) return;
     const { done } = job;
     job = null;
@@ -1403,7 +1422,6 @@ function work(dt) {
   if (swing > 0) return;
   const tool = findTool(s, n.tool);
   if (!tool) return (job = null);
-  if (o.sill) facing = Math.PI;
   hold(tool.k);
   if (powered(tool.k)) return void power.work(o, tool);
   swing = swingLen = 0.58;
@@ -1416,6 +1434,7 @@ function labour() {
   const { o, sound, loud } = job, k = 0.45 / Math.max(0.2, dist(o));
   play(sound);
   if (loud) noise(loud);
+  if (job.bite) return void job.bite();
   if (sound === "pry") burst(o.x + (s.x - o.x) * k, 1.1, o.z + (s.z - o.z) * k, [0xe6cfae, 0xb8946c], 3, 0.7, 0.06);
   if (sound === "grind") { burst(o.x + (s.x - o.x) * k, 1.05, o.z + (s.z - o.z) * k, [0xffd060, 0xff9030, 0xfff0b0], 7, 1.5, 0.035); shake = 0.05; }
 }
@@ -2203,7 +2222,7 @@ function target() {
   return spot(g, z, task);
 }
 // What opens the place where somebody waits: any of his tools will do, so only when he has none the first one is asked for.
-const opens = (g) => { const l = SPOT[g]?.tool || []; return !l.length || led(s, s.cast[g]) || l.some(has) ? [] : [l[0]]; };
+const opens = (g) => { const l = SPOT[g]?.tool || []; return !l.length || led(s, s.cast[g]) || l.some((k) => has(k) && (k !== "cutter" || has("disc"))) ? [] : [l[0]]; };
 // Where something of this kind is: the nearest one here, or the place where it can be found.
 function spot(g, z, task = {}) {
   if (g === "deer") z = 1;
@@ -2329,10 +2348,11 @@ function hud() {
   $("build").hidden = !!s.zone;
   $("build").classList.toggle("glow", aim.button === "build");
   const boards = (o) => o?.t === "door" || o?.kind?.boards;
-  const toil = { pry: boards(job?.o) ? "Отрываю доски" : "Вскрываю ломом", grind: "Пилю решётку", dial: "Вскрываю сейф", rummage: "Обыскиваю" }[job?.sound] || (job?.o.who && WORDS[job.o.t].busy.replace("...", "")), opens = { bar: boards(near) ? "Оторвать доски ломом" : "Вскрыть ломом", saw: "Распилить решётку", safe: "Вскрыть сейф" };
+  const toil = { pry: boards(job?.o) ? "Отрываю доски" : "Вскрываю ломом", grind: "Пилю решётку", dial: "Вскрываю сейф", rummage: "Обыскиваю" }[!job?.bite && job?.sound] || (job?.o.who && WORDS[job.o.t][job.bite ? "saw" : "busy"].replace("...", "")), opens = { bar: boards(near) ? "Оторвать доски ломом" : "Вскрыть ломом", saw: "Распилить решётку", safe: "Вскрыть сейф" };
   const label = job ? toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : near.hole ? "Стена сломана: собрать" : near.ruin ? titleOf(near) + ": собрать заново" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store === "chest" ? shelfLine() : near.who ? WORDS[near.t].enter : near.store ? near.name : { print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.most(s) ? ": пожарить мясо" : count(s, "meat") ? ": нужны дрова" : ""), well: "Напиться из колодца", sofa: "Отдохнуть на диване", board: "Доска с планами дома", siren: "Сирена: позвать Орду",  radio: "Радиостанция" }[near.t] || panel.station(near.t) || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built, s) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
   $("tip").textContent = label || (job ? "" : said(s, near) || (near?.t === "mine" ? mineLine(s) : near?.t === "wreck" ? near.name + ": осмотреть" : ""));
-  if (!job && ((near?.sill && needs) || near?.leads)) $("tip").textContent = near.leads ? WORDS[near.leads].post : WORDS[near.t].need;
+  if (!job && (near?.sill || near?.leads) && asks(near)) $("tip").textContent = asks(near);
+  if (!job && near?.sill && needs) lament(near.t);
   $("tip").classList.toggle("busy", !!toil);
   if (toil) $("tip").style.setProperty("--p", Math.min(100, (100 * job.t) / job.long).toFixed(0) + "%");
   if (job?.o.sill) $("tip").style.setProperty("--p", den.share(swing > 0 && !struck) + "%");
@@ -2493,7 +2513,7 @@ function update(dt) {
     if (hunt?.work(dt * (foes.some((f) => f.alert && !hidden(f)) ? 170 : 50))) { tide = hunt.maps; hunt = null; }
   }
   crouch += ((sneaking || (job && !job.o.node?.tool) ? 1 : 0) - crouch) * Math.min(1, dt * 11);
-  const toil = job && ["pry", "grind"].includes(job.sound);
+  const toil = job && !way && ["pry", "grind"].includes(job.sound);
   if (toil) hold(job.sound === "pry" ? "crowbar" : "cutter");
   pose(hero, { phase, move: hero.move, crouch: job?.rest ? 1 : toil ? 0.12 : job && !job.o.node?.tool ? Math.max(crouch, 0.4) * 1.05 : crouch, act: swing > 0 ? 1 - swing / swingLen : toil && job.sound === "pry" ? 0.3 + Math.sin(clock * 7) * 0.16 : 0, idle: clock, aim: toil && job.sound === "grind" ? 1 + Math.random() * 0.12 : gunAt > 0 && swing <= 0 && !job ? 1 + recoil : 0, chop: !!s.gear.weapon || !!swingAt?.node });
   power.brace(hero, held?.k, held?.m, { step: phase, move: hero.move, crouch });
