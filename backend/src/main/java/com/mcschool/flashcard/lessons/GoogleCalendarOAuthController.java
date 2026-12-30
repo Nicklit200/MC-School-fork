@@ -1,6 +1,7 @@
 package com.mcschool.flashcard.lessons;
 
 import com.mcschool.flashcard.auth.AuthenticatedUser;
+import com.mcschool.flashcard.liveclasses.RecordingDriveService;
 import com.mcschool.flashcard.lessons.dto.GoogleCalendarConnectionResponse;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -17,9 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class GoogleCalendarOAuthController {
 
     private final GoogleCalendarOAuthService oauthService;
+    private final RecordingDriveService recordingDrives;
 
-    public GoogleCalendarOAuthController(GoogleCalendarOAuthService oauthService) {
+    public GoogleCalendarOAuthController(GoogleCalendarOAuthService oauthService, RecordingDriveService recordingDrives) {
         this.oauthService = oauthService;
+        this.recordingDrives = recordingDrives;
     }
 
     @GetMapping("/connection")
@@ -39,6 +42,11 @@ public class GoogleCalendarOAuthController {
                          @RequestParam(required = false) String code,
                          @RequestParam(required = false) String error,
                          HttpServletResponse response) throws IOException {
+        // The Drive for lesson recordings is connected through the same address at Google.
+        if (state != null && state.startsWith(RecordingDriveService.STATE_PREFIX)) {
+            response.sendRedirect(recordingDrives.finishConnection(state, code, error));
+            return;
+        }
         response.sendRedirect(oauthService.handleCallback(state, code, error));
     }
 }
