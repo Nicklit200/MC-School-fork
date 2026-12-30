@@ -338,6 +338,13 @@ export const FOES = {
   medic: { name: "Санитар", hp: 130, speed: 1.9, hit: 24, sight: 8, delay: 1.3, size: 1.06, xp: 48, loot: { bandage: [1, 3, 0.7], med: [1, 1, 0.3], tape: [1, 1, 0.3] } },
   soldier: { name: "Солдат", hp: 190, speed: 1.8, hit: 28, sight: 9, delay: 1.35, size: 1.08, xp: 75, armor: 0.3, loot: { smg: [1, 1, 0.25, 0.1, 0.3], powder: [1, 3, 0.5], lead: [1, 3, 0.4], kevlar: [1, 1, 0.45], kit: [1, 1, 0.08], stew: [1, 1, 0.4] } },
   zero: { name: "Нулевой пациент", hp: 900, speed: 2.1, hit: 42, sight: 11, delay: 1.5, size: 1.55, xp: 320, big: true, boss: true, loot: { kit: [1, 2, 1], chip: [2, 3, 1], kevlar: [2, 4, 1], smg: [1, 1, 1, 0.6, 0.8], motor: [1, 1, 0.6] } },
+  // Each of these asks for another answer, see kinds.js. hue: his mark on the small map, low: he goes on all fours.
+  leaper: { name: "Прыгун", hp: 75, speed: 3.3, hit: 22, sight: 9.5, delay: 1.5, size: 1, xp: 34, hue: "#ff7a22", low: true, loot: { hide: [1, 1, 0.9], rope: 0.2 } },
+  bloater: { name: "Бурдюк", hp: 90, speed: 0.9, hit: 32, sight: 7, delay: 1.6, size: 1.12, xp: 34, hue: "#ffc02e", loot: { cloth: [1, 2, 0.9], stew: [1, 1, 0.5] } },
+  spitter: { name: "Плевун", hp: 45, speed: 1.7, hit: 5, sight: 9.5, delay: 1.5, size: 1, xp: 28, hue: "#86ff3c", loot: { sulfur: [1, 1, 0.8], cloth: 0.3 } },
+  screamer: { name: "Крикун", hp: 40, speed: 1.6, hit: 0, sight: 10, delay: 1.5, size: 1.14, xp: 28, hue: "#ff3a78", loot: { tape: [1, 1, 0.75], cloth: 0.35 } },
+  riot: { name: "Щитоносец", hp: 130, speed: 1.35, hit: 10, sight: 8, delay: 1.7, size: 1.1, xp: 62, hue: "#5fb0ff", loot: { kevlar: [1, 1, 0.6], plastic: [1, 2, 0.75], bandage: [1, 1, 0.2] } },
+  listener: { name: "Слухач", hp: 125, speed: 3.6, hit: 38, sight: 11, delay: 1.3, size: 1.08, xp: 58, big: true, hue: "#f6e9e2", loot: { bandage: [1, 2, 0.8], cloth: 0.3 } },
   deer: { name: "Олень", hp: 20, speed: 5.3, hit: 0, sight: 5.2, delay: 1, size: 1, xp: 10, animal: true, timid: true, loot: { meat: [2, 3, 1], hide: 1 } },
 };
 

@@ -42,6 +42,7 @@ import { EAR, HEED } from "./siege.js";
 import { lurk } from "./lurk.js";
 import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
+import { createKinds, recruits } from "./kinds.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
 const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
@@ -376,6 +377,7 @@ function load(arrive) {
   for (const p of world.spawns) if (!s.dead.includes(p.id)) spawn(p.kind, p.x, p.z, p);
   den.enter(world, s, foes, world.wind);
   invite.enter();
+  kinds.clear();
   floorY = world.floor(s.x, s.z, s.l || 0);
   if (s.wave) spawnWave();
   life.start();
@@ -581,6 +583,7 @@ const hidden = (f) => !!f.den && !f.den.open;
 // Noise wakes everybody who can come. Those behind closed doors only bang against them. Whoever beats against the lodge hears
 // less of it.
 function noise(r, at = s) {
+  kinds.heard(r, at);
   for (const f of foes) {
     if (f.sleep || f.alert || dist(f, at) > (f.busy ? r * EAR : r)) continue;
     if (hidden(f)) { f.knock ||= 0.3 + Math.random() * 1.2; continue; }
@@ -595,6 +598,8 @@ function teamOf() {
   if (s.raid !== "horde") return [[], ["walker", "walker", "runner", "walker", "walker", "runner"], ["runner", "runner", "walker", "heavy", "walker", "walker", "heavy", "walker"], ["heavy", "runner", "walker", "runner", "heavy", "walker", "walker", "boss", "walker", "runner", "walker"]][s.wave];
   const lv = s.hordes, n = Math.min(34, 6 + lv * 3 + s.wave * 3);
   const team = Array.from({ length: n }, (_, i) => (i % 5 === 4 && (lv || s.wave > 1) ? "heavy" : i % 3 === 2 ? "runner" : "walker"));
+  // From one horde to the next somebody new is among them, in the place of an ordinary one.
+  for (const [i, k] of recruits(lv, s.wave)) if (team[i] === "walker") team[i] = k;
   if (s.wave === 3 && lv && lv % 2 === 0) team.push("boss");
   return team;
 }
@@ -866,7 +871,7 @@ const weapon = () => ITEMS[s.gear.weapon?.k] || { dmg: 8, rate: 0.5, reach: 1.45
 function closestFoe(range) {
   let best = null, bd = range;
   for (const f of foes) {
-    if (f.sleep || hidden(f)) continue;
+    if (f.sleep || hidden(f) || f.hp <= 0) continue;
     const d = dist(f) - f.spec.size * 0.25 - (f === swingAt ? 0.4 : 0) + (f.spec.timid ? 0.8 : 0);
     // In rooms the nearest one is often behind a wall while another stands right here.
     if (d < bd && !(world.place && world.between(s, f, s.gear.weapon?.k === "spear"))) { bd = d; best = f; }
@@ -895,7 +900,8 @@ function strike() {
   // A master of close combat: every fourth blow of a held button is a heavy one.
   combo++;
   const mighty = rank(s, "melee") >= 10 && combo > 0 && combo % 4 === 0;
-  const stealth = !f.alert && sneaking && !f.act, n = Math.round(w.dmg * (1 + bonus(s, "melee")) * (buffed(s, "fierce") ? 1.25 : 1) * (mighty ? 1.8 : 1) * (stealth ? 2.5 : 1 - (f.spec.armor || 0)) * (0.92 + Math.random() * 0.16));
+  const stealth = !f.alert && sneaking && !f.act, n = kinds.takes(f, Math.round(w.dmg * (1 + bonus(s, "melee")) * (buffed(s, "fierce") ? 1.25 : 1) * (mighty ? 1.8 : 1) * (stealth ? 2.5 : 1 - (f.spec.armor || 0)) * (0.92 + Math.random() * 0.16)), s.gear.weapon?.k, mighty);
+  if (!n) return;
   f.hp -= n;
   f.alert = true;
   f.calm = 0;
@@ -916,7 +922,7 @@ function strike() {
 // The chainsaw, see power.js.
 const STILL = { run: 0, load: 0, fell: 0, sway: 0, pull: 0, step: 0, move: 0, crouch: 0 };
 const power = createPower({
-  s, burst, float, noise, kill, say, changed, play, hidden, isBoss, isBig, dist, chop, fail, gap: (o) => gap(o), reachOf: (o) => reachOf(o),
+  s, burst, float, noise, kill, say, changed, play, hidden, isBoss, isBig, dist, chop, fail, takes: (...a) => kinds.takes(...a), gap: (o) => gap(o), reachOf: (o) => reachOf(o),
   get foes() { return foes; }, get world() { return world; }, get facing() { return facing; }, set facing(a) { facing = a; },
   puff: (x, y, z, hex, wide, long) => puffs.add(x, y + floorY, z, hex, wide, long), shake: (v) => (shake = Math.max(shake, v)), fight: () => (combat = 6), shove: (dx, dz) => slide(s, dx, dz, girth(), "hero"),
 });
@@ -939,7 +945,7 @@ function muzzle(o, dir) { flash.position.set(o.x + Math.sin(dir), 1.32 + foot(o)
 function aimAt(range) {
   let best = null, bd = range;
   for (const f of foes) {
-    if (f.sleep || hidden(f) || (f.spec.timid && dist(f) > range * 0.8)) continue;
+    if (f.sleep || hidden(f) || f.hp <= 0 || (f.spec.timid && dist(f) > range * 0.8)) continue;
     const turn = Math.abs(Math.atan2(Math.sin(Math.atan2(f.x - s.x, f.z - s.z) - facing), Math.cos(Math.atan2(f.x - s.x, f.z - s.z) - facing)));
     const d = dist(f), score = d + turn * 1.2 + (f.spec.animal ? 2 : 0);
     if (d <= range && score < bd + 3 && (!best || score < bd) && !world.between(s, f, true)) { bd = score; best = f; }
@@ -996,8 +1002,9 @@ function fire() {
   const hits = it.spread ? all.filter(lucky) : lucky(f) ? all : [];
   if (!hits.length) wide(f, it);
   for (const o of hits) {
-    const far = it.spread ? Math.max(0.35, 1 - dist(o) / (it.range * 1.35)) : 1, sly = it.quiet && !o.alert ? 2 : 1, n = Math.round(it.dmg * far * fresh1 * sly * (it.pierce || sly > 1 ? 1 : 1 - (o.spec.armor || 0)) * (0.92 + Math.random() * 0.16)), d = Math.max(0.2, dist(o)), k = it.auto ? 0.6 : isBoss(o) ? 0.5 : it.spread ? 5 : 1.6;
+    const far = it.spread ? Math.max(0.35, 1 - dist(o) / (it.range * 1.35)) : 1, sly = it.quiet && !o.alert ? 2 : 1, n = kinds.takes(o, Math.round(it.dmg * far * fresh1 * sly * (it.pierce || sly > 1 ? 1 : 1 - (o.spec.armor || 0)) * (0.92 + Math.random() * 0.16)), g.k), d = Math.max(0.2, dist(o)), k = it.auto ? 0.6 : isBoss(o) ? 0.5 : it.spread ? 5 : 1.6;
     tracer(o.x, o.z);
+    if (!n) continue;
     o.hp -= n;
     o.flash = 0.16;
     o.push = { x: ((o.x - s.x) / d) * k, z: ((o.z - s.z) / d) * k };
@@ -1032,6 +1039,7 @@ function gunTick(dt) {
   if (firing || keys.has("KeyQ")) fire();
 }
 function kill(f) {
+  if (kinds.last(f)) return;
   foes.splice(foes.indexOf(f), 1);
   s.dead.push(f.id);
   play(f.spec.animal ? "wolf" : "die");
@@ -1040,7 +1048,7 @@ function kill(f) {
   float(f, "+" + f.spec.xp + " опыта", "xp");
   scene.add(f.g);
   f.g.visible = true;
-  const c = { t: "corpse", g: f.g, rig: f.rig, beast: f.spec.animal, x: f.x, z: f.z, l: f.l || 0, y: foot(f), r: 0, fall: 0, name: f.spec.name, age: 0, store: { list: lootFor(f.spec.loot) }, size: f.spec.size };
+  const c = { t: "corpse", g: f.g, rig: f.rig, beast: f.spec.animal || f.spec.low, x: f.x, z: f.z, l: f.l || 0, y: foot(f), r: 0, fall: 0, name: f.spec.name, age: 0, store: { list: lootFor(f.spec.loot) }, size: f.spec.size };
   c.stain = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ map: stain, transparent: true, depthWrite: false, opacity: 0 }));
   c.stain.rotation.x = -Math.PI / 2;
   c.stain.position.set(f.x, c.y + 0.035, f.z);
@@ -1568,6 +1576,8 @@ const raising = createRaising({
 
 // Whoever has been freed fights beside the hero, see ally.js, and the moment he steps out, see moment.js.
 const helpers = {
+  // How much of a blow somebody feels: whoever strikes for the hero asks here as well, see kinds.js.
+  takes: (...a) => kinds.takes(...a),
   s, scene, bubble, play, float, burst, banner, say, speak, kill, noise, slide, unstick, foot, spawn, ambush, dist, hidden, isBoss, isBig, tracer, save, changed, gainXp, project, item, dispose, den: () => den,
   get world() { return world; }, get foes() { return foes; }, get mate() { return mate; }, get hero() { return hero; }, get cam() { return cam; }, get camAt() { return camAt; },
   get combat() { return combat; }, set combat(v) { combat = v; }, get facing() { return facing; }, set facing(a) { facing = a; }, shake: (v) => (shake = Math.max(shake, v)),
@@ -1583,6 +1593,13 @@ const invite = createInvite({
   figure(k) { const r = human(FACES[k]); scene.add(r.g); return { ...r, rig: r, t: "mate", k, name: nameOf(s, k), r: 0.3, size: 1, x: 0, z: 0, l: 0, dir: 0, phase: 0, move: 0, think: 0, still: 0 }; },
   leave(m) { scene.remove(m.g); dispose(m.g); },
 });
+// Those who ask for another answer than a blow, see kinds.js.
+const kinds = createKinds(Object.setPrototypeOf({
+  host: $("floats"), damage, hitWall, straight, isFort, hurtMate: (m, n) => ally.hurt(m, n), puff: puffs.add, project2: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; },
+  fight: (t) => (combat = Math.max(combat, t)), dodged() { float(s, "Мимо", "dodge"); note(s, "dodge"); play("swing"); },
+  // safe: he is in the middle of a roll. gone: he has fainted. busy: nothing new for him to read now.
+  floor: () => floorY, get safe() { return !!roll && roll.t < ROLL.safe; }, get rolls() { return !!roll; }, get more() { return reserve.length; }, get sneaking() { return sneaking; }, get gone() { return paused; }, get busy() { return placing || !!panel.mode; },
+}, helpers));
 
 // The people at home live their own day, see life.js.
 const life = createLife({
@@ -1893,7 +1910,7 @@ function moveHero(dt) {
       }
     }
   }
-  const moving = !!(dx || dz), speed = (sneaking ? 2.3 : 4.5) * (buffed(s, "swift") ? 1.15 : 1) * pace * (swing > 0 ? 0.42 : gunAt > 2 ? gun()?.slow || 0.6 : power.slow()) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1);
+  const moving = !!(dx || dz), speed = (sneaking ? 2.3 : 4.5) * (buffed(s, "swift") ? 1.15 : 1) * pace * (swing > 0 ? 0.42 : gunAt > 2 ? gun()?.slow || 0.6 : power.slow()) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1) * kinds.drag();
   going = [dx, dz];
   if (moving) {
     const turn = Math.atan2(dx, dz) - facing;
@@ -1989,30 +2006,35 @@ function moveFoe(f, dt) {
     if (f.stand === 1) { f.dir = 0.9; f.alert = true; }
     return;
   }
-  // Noticing the hero: crouching helps, and helps more from behind.
+  // Noticing the hero: crouching helps, and helps more from behind. Whoever has no eyes only hears him.
+  const heard = kinds.hears(f, d, dt);
   if (!f.alert) {
     // Whoever beats against a wall has eyes for nothing else, and nobody disturbs two who speak with each other.
     const behind = f.busy || Math.cos(Math.atan2(s.x - f.x, s.z - f.z) - f.dir) < -0.15, range = spec.sight * (f.busy ? HEED : 1) * (sneaking ? (behind ? 0.2 : 0.45) : behind ? 0.7 : 1);
-    if (!invite.lull && (place ? spotted(f, d, range, dt) : d < range && (!world.inHouse(f.x, f.z) || d < 4.6 || world.inHouse(s.x, s.z)))) {
+    if (!invite.lull && (heard ?? (place ? spotted(f, d, range, dt) : d < range && (!world.inHouse(f.x, f.z) || d < 4.6 || world.inHouse(s.x, s.z))))) {
       f.alert = true;
       if (!spec.timid) { play(isBoss(f) ? "roar" : spec.animal ? "wolf" : "attack", 1); float(f, "!", "spot"); }
     }
   } else if (!s.wave) {
     // They follow by ear as long as there is a short way, and give up where there is none.
-    const lost = place ? (d > 1.6 && !f.clear && !f.next) || (d > spec.sight * 1.9 && !(!spec.timid && tide?.[f.l || 0]?.cost(f) < 24)) : d > spec.sight * 1.9;
+    const lost = heard !== undefined ? !heard : place ? (d > 1.6 && !f.clear && !f.next) || (d > spec.sight * 1.9 && !(!spec.timid && tide?.[f.l || 0]?.cost(f) < 24)) : d > spec.sight * 1.9;
     f.calm = lost ? (f.calm || 0) + dt : 0;
     if (f.calm > (spec.timid ? 1.2 : 3)) { f.alert = false; f.home = { x: f.x, z: f.z }; f.calm = 0; }
   }
   if (Math.random() < dt * (place ? 0.03 : 0.07) && !spec.timid) play(spec.animal ? "wolf" : "groan", Math.max(0, 1 - d / 15) * 0.8);
-  let go = null, speed = spec.speed * (f.alert ? f.rage || 1 : 1) * (f.rush || 1);
-  if (f.stun > 0) { f.stun -= dt; f.aim = 0; }
+  // Some do what only their kind does, see kinds.js.
+  const own = kinds.act(f, dt, d, prey);
+  if (paused) return;
+  let go = own?.go || null, speed = (own?.speed ?? spec.speed) * (f.alert ? f.rage || 1 : 1) * (f.rush || 1) * kinds.pace(f, dt);
+  if (own) f.aim = 0;
+  else if (f.stun > 0) { f.stun -= dt; f.aim = 0; }
   else if (f.act > 0) {
     f.act += dt * tempo(f);
     if (!f.done && f.act > 0.5 && !f.at && prey === s && slipped(f, d)) { f.done = true; play("swing"); float(s, "Мимо", "dodge"); note(s, "dodge"); }
     if (!f.done && f.act > 0.5) {
       f.done = true;
       if (f.at) { if (s.built.includes(f.at)) hitWall(f.at, spec.hit); }
-      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { const hit = spec.hit * (f.fury || 1); if (prey === s) damage(hit, spec.name.toLowerCase()); else ally.hurt(mate, hit); if (paused) return; }
+      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { const hit = spec.hit * (f.fury || 1); if (prey === s) kinds.lands(f, damage(hit, spec.name.toLowerCase())); else ally.hurt(mate, hit); if (paused) return; }
       else play("swing");
     }
     if (f.act >= 1) f.act = 0;
@@ -2100,6 +2122,7 @@ function moveFoe(f, dt) {
   threaten(f.rig, (!f.alert && f.beat) || stage(f));
   f.g.position.set(f.x, foot(f), f.z);
   f.g.rotation.set(f.flash > 0 ? -f.flash * 1.1 : 0, f.dir, 0, "YXZ");
+  kinds.stand(f, dt);
 }
 function hitWall(b, n) {
   const o = world.objects.find((v) => v.built === b);
@@ -2446,7 +2469,7 @@ function radar() {
     else if (o.t === "container" || o.t === "truck") { c.fillStyle = "#8296a0a0"; c.fillRect(x - 11, y - 11, 22, 22); }
   }
   for (const o of world.objects) if (isFort(o.built) || o.ruin) { const q = o.ruin ? 0 : o.built.hp / fortHp(o.built, s), a = Math.abs(Math.cos(o.rot)) > 0.5 ? (o.ruin ? [0.4, 0] : [1, 0]) : o.ruin ? [0, 0.4] : [0, 1]; c.strokeStyle = q > 0.6 ? "#e8d9b0" : q > 0.3 ? "#ffb03a" : "#ff5140"; c.lineWidth = 6; c.beginPath(); c.moveTo(...spot({ x: o.x - a[0], z: o.z - a[1] })); c.lineTo(...spot({ x: o.x + a[0], z: o.z + a[1] })); c.stroke(); }
-  for (const f of foes) { if (hidden(f) || (f.l || 0) !== L) continue; const [x, y] = spot(f); stamp(x, y, f.spec.animal ? f.kind : "zombie", isBoss(f) ? 44 : big ? 30 : 34, !f.spec.animal && !f.alert ? "#e0705f" : null); }
+  for (const f of foes) { if (hidden(f) || (f.l || 0) !== L) continue; const [x, y] = spot(f); stamp(x, y, f.spec.animal ? f.kind : "zombie", isBoss(f) ? 44 : big ? 30 : 34, f.spec.hue || (!f.spec.animal && !f.alert ? "#e0705f" : null)); }
   // Whoever knocks can be seen as well: rings go out from him.
   if (den.wave) { const [x, y] = pinned(spot(den.o)); for (const u of [den.wave, den.wave - 0.28, den.wave - 0.56]) if (u > 0) { c.strokeStyle = "rgba(143,232,180," + 0.9 * (1 - u) + ")"; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 12 + u * 34, 0, 7); c.stroke(); } }
   if (mate) { const [x, y] = spot(mate); stamp(x, y, "friend", 34); }
@@ -2544,6 +2567,8 @@ function update(dt) {
   hero.g.rotation.y = facing;
   if (job?.rest) { const { x, z, rot } = job.o, c = Math.cos(rot), n = Math.sin(rot); hero.g.position.set(x - 0.36 * c + 0.1 * n, floorY - 0.02, z + 0.1 * c + 0.36 * n); hero.g.rotation.y = rot; }
   for (const f of [...foes]) { moveFoe(f, dt); if (paused) return; }
+  kinds.tick(dt);
+  if (paused) return;
   // How he is stands over his head, or the hero would learn too late that he is in trouble.
   // They have not talked yet, or the page was gone in the middle of it.
   if (mate && !mate.out && !s.follow.go && !moment.due) converse(spotOf(s, mate.k), mate.k, dt);
@@ -2604,6 +2629,7 @@ function animate(dt) {
   else if (ring.visible && near.desk) { ring.position.set(near.desk.x, 0.12, near.desk.z); ring.scale.setScalar(1.1 + Math.sin(clock * 4) * 0.03); }
   else if (ring.visible) { ring.position.set(near.x, 0.09 + (big ? foot(near) : 0), near.z); ring.scale.setScalar(Math.max(0.55, (near.hw ? Math.max(near.hw, near.hd) : near.r * (near.size || 1)) + 0.25) + Math.sin(clock * 4) * 0.03); }
   signs.show(foes, foot);
+  kinds.show(dt);
   const f = closestFoe(6.5);
   foeRing.visible = !!f && (f.alert || dist(f) < 4) && !moment.on;
   if (foeRing.visible) { foeRing.position.set(f.x, 0.1 + (big ? foot(f) : 0), f.z); foeRing.rotation.z = clock * 1.4; foeRing.scale.setScalar(0.62 * f.spec.size); }
@@ -2768,4 +2794,4 @@ export const ready = textures.then(async () => {
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
 if (import.meta.env.DEV) window.sever = { s, scene, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, raising, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
-if (import.meta.env.DEV) Object.defineProperty(Object.assign(window.sever, { life, load, ally, moment, bubble, invite, say, news, hero: () => hero, unbar, kill }), "slowed", { get: () => slowed });
+if (import.meta.env.DEV) Object.defineProperty(Object.assign(window.sever, { life, load, ally, moment, bubble, invite, say, news, hero: () => hero, unbar, kill, kinds, hit: kill }), "slowed", { get: () => slowed });

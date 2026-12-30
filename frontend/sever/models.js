@@ -17,6 +17,7 @@ import { home } from "./homes.js";
 import { part, wreck } from "./wreck.js";
 import { Batch } from "./batch.js";
 import { ICONS, parked, wrecked } from "./moto.js";
+import { brood, known } from "./brood.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -237,7 +238,7 @@ function unpack(b, ends, seed = 1) {
   }
   return root;
 }
-const joint = (parent, x = 0, y = 0, z = 0) => {
+export const joint = (parent, x = 0, y = 0, z = 0) => {
   const g = new T.Group();
   g.userData.joint = true;
   g.position.set(x, y, z);
@@ -387,7 +388,7 @@ function fuse(rig) {
   g.setAttribute("skinWeight", new T.BufferAttribute(weight, 4));
   g.setAttribute("glow", new T.Float32BufferAttribute(glow, 1));
   g.setIndex(idx);
-  const names = { hips: of(rig.hips), torso: of(rig.torso), head: of(rig.head), hold: of(rig.hold), arms: rig.arms.map((a) => [of(a.up), of(a.low), of(a.hand)]), legs: rig.legs.map((a) => [of(a.up), of(a.low)]) };
+  const names = { hips: of(rig.hips), torso: of(rig.torso), head: of(rig.head), hold: of(rig.hold), arms: rig.arms.map((a) => [of(a.up), of(a.low), of(a.hand)]), legs: rig.legs.map((a) => [of(a.up), of(a.low)]), more: Object.entries(rig.more || {}).map(([k, o]) => [k, of(o)]) };
   rig.g.traverse((m) => m.isMesh && m.geometry.dispose());
   return { g, names, joints: joints.map(({ parent, at }) => ({ parent, at })) };
 }
@@ -401,7 +402,7 @@ function clone({ g, names: q, joints }) {
   m.customDepthMaterial = BONES;
   bones[0].add(m);
   m.bind(new T.Skeleton(bones, bones.map(() => new T.Matrix4())), new T.Matrix4());
-  return { g: bones[0], hips: bones[q.hips], torso: bones[q.torso], head: bones[q.head], hold: bones[q.hold], arms: q.arms.map(([up, low, hand]) => ({ up: bones[up], low: bones[low], hand: bones[hand] })), legs: q.legs.map(([up, low]) => ({ up: bones[up], low: bones[low] })) };
+  return { g: bones[0], hips: bones[q.hips], torso: bones[q.torso], head: bones[q.head], hold: bones[q.hold], arms: q.arms.map(([up, low, hand]) => ({ up: bones[up], low: bones[low], hand: bones[hand] })), legs: q.legs.map(([up, low]) => ({ up: bones[up], low: bones[low] })), more: Object.fromEntries(q.more.map(([k, i]) => [k, bones[i]])) };
 }
 export { fuse, clone };
 // From the same coarser pieces as the zombies: whoever is always seen from above needs no more.
@@ -414,6 +415,7 @@ export function infected(kind) {
 function dead(kind, v) {
   const skin = pick([0x8b9a78, 0x7e8f7c, 0x9aa083, 0x838b80]);
   const base = { skin, torn: true, eyes: 0xffa04a, dark: 0x1c1816, boots: 0x2a2320, pants: pick([0x39404a, 0x4a4035, 0x32372f]), hair: pick([0, 1, 5, 4]), hairColor: pick([0x2a2320, 0x55504a, 0x4b3524]) };
+  if (known(kind)) return brood(kind, v, base);
   if (kind === "runner") return human({ ...base, top: 0x8a4a2a, cap: 0x70391f, eyes: 0xff6a3a, jacket: false });
   if (kind === "heavy") return human({ ...base, top: 0x46525a, wide: 1.32, hair: 1, eyes: 0xffc04a });
   // The dead of the farm, the town and the hospital.

@@ -44,6 +44,11 @@ const RIDE_BEATS = { q: ["strays", "cross"], p: ["clump", "cut", "herd", "strays
 // Nobody catches up with a motorcycle. What stands in its way are the big ones, with small ones between them.
 const MOTO_BEATS = { q: ["strays", "cross"], p: ["wall", "herd", "clump", "strays"], P: ["wall", "wall", "wall", "slalom"], s: ["brutes", "cut", "charge"], r: [] };
 const SONG = "qppPrspPrspPrsPprPsPrpPsPrsPP";
+// On some roads two special kinds are among them, see "wild" in roads.js. sign: so long the line of a leap is seen before it
+// comes, and on wheels, where everything is quicker, ride. air: so long he flies, wide: how far beside the way he sits.
+// blast: how far it goes when somebody bursts, clear: from here on the hero gets nothing of it, share: nearer than that so
+// much of a bite, plug: how often one of them stands in a row.
+export const WILD = { sign: 0.7, ride: 0.95, air: 0.4, wide: 5.2, blast: 3.1, clear: 5, share: 0.3, plug: 0.4 };
 
 // Everything that a figure of the crowd needs to be put somewhere.
 function maker(run, road, feel, z) {
@@ -61,7 +66,7 @@ function maker(run, road, feel, z) {
     put(how, px, pz, more) {
       if (run.alive + c.laid.length >= feel.most - (more?.full || !feel.spare ? 0 : feel.spare)) return null;
       // For a motorcycle some of those who are on their feet are big ones. They are the last of its kinds.
-      const n = run.foes.length, kinds = feel.engine ? run.kinds.slice(0, -1) : run.kinds, look = more?.look || (feel.engine && (how === "stand" || how === "drift") && rnd() < feel.big ? "heavy" : kinds[(n * 7 + Math.floor(rnd() * 3)) % kinds.length]), big = look === "heavy";
+      const n = run.foes.length, kinds = feel.engine ? run.kinds.slice(0, -1) : run.kinds, look = more?.look || (feel.engine && (how === "stand" || how === "drift") && rnd() < feel.big ? "heavy" : kinds[(n * 7 + Math.floor(rnd() * 3)) % kinds.length]), big = look === "heavy" || look === "bloater";
       const f = {
         id: "f" + n, n, look, do: how, x: c.in(px), z: z + (pz - z) * long, side: rnd() < 0.5 ? -1 : 1, vx: 0, state: "hidden", hit: false, aim: null, t: 0, r: how === "crawl" ? feel.touch + 0.12 : feel.touch + (big ? 0.12 : 0),
         // How fast he comes, how near he has to be to notice, and whether he notices at all.
@@ -113,6 +118,12 @@ const PATTERNS = {
     if (abs(g) > c.W - 2.5) g = c.x - c.side * far;
     for (let x = g + gap, i = 0; x < c.W + 0.6; x += step * (0.9 + c.rnd() * 0.25), i++) c.put("stand", x, c.z + 2 + c.rnd() * 2.6, { deaf: i > 1 && c.rnd() < 0.6, wake: 9, v: 1.1 + 0.5 * c.hard, closes: !i });
     for (let x = g - gap, i = 0; x > -c.W - 0.6; x -= step * (0.9 + c.rnd() * 0.25), i++) c.put("stand", x, c.z + 2 + c.rnd() * 2.6, { deaf: i > 1 && c.rnd() < 0.6, wake: 9, v: 1.1 + 0.5 * c.hard, closes: !i });
+    // Right before him one stands among them who bursts: a shot from afar opens another way.
+    if (c.run.wild.includes("bloater") && c.rnd() < WILD.plug) {
+      const f = c.laid.filter((o) => o.do === "stand" && !o.closes && abs(o.x - c.x) < 5).sort((a, b) => abs(a.x - c.x) - abs(b.x - c.x))[0];
+      // Nobody stands before him, or the shot would get the wrong one.
+      if (f) Object.assign(f, { look: "bloater", deaf: true, z: c.z + 1.3 });
+    }
     return 13;
   },
   // Three rows, the way through swings from one side to the other.
@@ -155,6 +166,17 @@ const PATTERNS = {
     for (const x of c.spread(n, max(-c.W, c.x - 9), min(c.W, c.x + 9))) c.put("lie", x, c.z + c.rnd() * 11, { wake: 12 + c.rnd() * 3 });
     for (const x of c.spread(c.many(3))) c.put("stand", x, c.z + 2 + c.rnd() * 12);
     return 16;
+  },
+  // Beside the way somebody sits on all fours. He leaps to where the hero will be, and the ground shows where that is.
+  pounce(c) {
+    const n = c.hard > 0.9 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      let s = i ? -c.side : c.side;
+      if (abs(c.x + s * WILD.wide) > c.W) s = -s;
+      c.put("perch", c.x + s * (WILD.wide + c.rnd()), c.z + 7 + i * 9, { look: "leaper", side: s });
+    }
+    for (const x of c.spread(c.many(5))) c.put("stand", x, c.z + c.rnd() * 17);
+    return 18;
   },
   // A whole herd on its way: before the first one or behind the last.
   herd(c) {
@@ -209,7 +231,7 @@ export const PATTERN_NAMES = Object.keys(PATTERNS);
 export function lay(run, road, feel) {
   const z = run.next, last = road.length - feel.quiet;
   if (z >= last) { run.next = Infinity; return; }
-  const beat = SONG[run.beat++ % SONG.length], ride = feel.speed > 8, pool = (feel.engine ? MOTO_BEATS : ride ? RIDE_BEATS : BEATS)[beat], hard = run.hard + 0.55 * (z / road.length);
+  const beat = SONG[run.beat++ % SONG.length], ride = feel.speed > 8, all = (feel.engine ? MOTO_BEATS : ride ? RIDE_BEATS : BEATS)[beat], pool = beat === "s" && run.wild.includes("leaper") ? [...all, "pounce"] : all, hard = run.hard + 0.55 * (z / road.length);
   // So much longer the breaks are than on foot. On a motorcycle they are short.
   const air = feel.air || feel.speed / 6;
   if (!pool.length) { run.next += mix(12, 5, min(1, hard)) * air; return; }
@@ -332,6 +354,29 @@ export function act(run, f, away, feel, dt, say) {
       if (abs(goal - f.x) < 0.1 || away < 5) f.do = "hunt";
       return;
     }
+    case "perch":
+      // It takes him as long to press himself down and to fly as the hero to get there.
+      f.sign = feel.speed > 8 ? WILD.ride : WILD.sign;
+      if (away > feel.speed * (f.sign + WILD.air) || away < feel.speed * 0.7) return;
+      f.do = "aim";
+      f.t = 0;
+      f.mark = clamp(run.x + run.vx * 0.3, -feel.side + 0.6, feel.side - 0.6);
+      // He goes on a little behind that spot.
+      f.line = [f.x, f.mark + sign(f.mark - f.x) * 0.5];
+      say("coil", f);
+      return;
+    case "aim":
+      if (f.t < f.sign) return;
+      f.do = "pounce";
+      f.t = 0;
+      f.state = "grab";
+      f.vx = (f.line[1] - f.x) / WILD.air;
+      say("pounce", f);
+      return;
+    case "pounce":
+      f.x += f.vx * dt;
+      if (f.t >= WILD.air) { f.do = "sprawl"; f.t = f.vx = 0; }
+      return;
     case "charge": {
       if (away > feel.heard) return;
       if (!f.loud) { f.loud = true; say("howl", f); }
