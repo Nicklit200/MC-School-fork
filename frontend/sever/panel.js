@@ -12,6 +12,7 @@ import { arrange, many, most, room, stow, unload, used, where } from "./stock.js
 import { WORDS, caller, guest, heard, lines, lives, nameOf } from "./people.js";
 import { plans } from "./plans.js";
 import { createPack, route } from "./pack.js";
+import { createTalk } from "./talk.js";
 import { NEAR, PARTS, WHY, afar, grounded, lack } from "./cycle.js";
 
 // What lies at home by its use: the round buttons beside the shelves.
@@ -290,7 +291,9 @@ export function createPanel(g) {
     const told = d.list ? '<ul class="tell">' + d.list.map(([k, t]) => "<li>" + sign(k) + "<span>" + t + "</span></li>").join("") + "</ul>" : "<p>" + d.text + "</p>";
     return '<section class="plan narrow dialog' + (d.list ? " told" : "") + '"><h1>' + d.title + "</h1>" + told + '<div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";
   }
-  const VIEWS = { home: homely, packing: () => kit.view(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, stock: () => inventory() + stock(), fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", rollCost(s).water).replace("%FOOD", rollCost(s).food) + "</dd>").join("") + "</dl></section>" };
+  // Whoever speaks to him, see talk.js.
+  const speech = createTalk({ root, art, face: g.bust, close: () => close(true) });
+  const VIEWS = { home: homely, talk: () => speech.view(), packing: () => kit.view(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, stock: () => inventory() + stock(), fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", rollCost(s).water).replace("%FOOD", rollCost(s).food) + "</dd>").join("") + "</dl></section>" };
   // Makes what the gold button says. Two quick taps are one.
   function make() {
     const now = performance.now(), was = spots(recipe), n = now - lately < 260 ? 0 : g.craft(recipe, many(recipe) ? Math.max(1, Math.min(times, most(s, recipe) || 1)) : 1);
@@ -328,7 +331,7 @@ export function createPanel(g) {
   const settle = () => root.querySelectorAll(".mats").forEach((e) => e.classList.toggle("rolls", e.scrollHeight > e.clientHeight + 10));
   function render() {
     const scroll = root.querySelector(".list,.bin")?.scrollTop;
-    const lockedOpen = mode === "look" || mode === "dialog";
+    const lockedOpen = asks();
     root.className = "view-" + mode;
     root.innerHTML = '<div class="window">' + VIEWS[mode]() + "</div>" + (lockedOpen ? "" : '<button id="close" data-op="close">' + glyph("close") + "<span>Закрыть</span></button>");
     const list = root.querySelector(".list,.bin"), mats = root.querySelector(".plan .mats");
@@ -339,12 +342,14 @@ export function createPanel(g) {
     if (figure) g.figure(figure, mode === "look" ? look : null);
     if (mode === "packing") kit.after();
   }
+  // A question has to be answered: nothing else closes these.
+  const asks = () => ["look", "dialog", "talk"].includes(mode);
   let fresh = false, since = 0;
   function open(id, o = {}) {
     g.pause();
     fresh = true;
     since = performance.now();
-    if (!mode && id !== "dialog") play(id === "store" ? "crate" : "open");
+    if (!mode && id !== "dialog" && id !== "talk") play(id === "store" ? "crate" : "open");
     // One window may follow another: the first one still has to finish.
     const done = onClose;
     onClose = null;
@@ -357,6 +362,8 @@ export function createPanel(g) {
     lately = -1e3;
     onClose = o.onClose || null;
     if (["store", "dialog", "wall", "mend"].includes(id)) store = o;
+    if (id === "talk") speech.begin(o);
+    document.body.classList.toggle("talking", id === "talk");
     // The story may ask for several at once.
     times = Math.max(1, o.times || 1);
     if (id === "craft") { if (o.tab) tab = o.tab; if (o.recipe) recipe = o.recipe; }
@@ -367,13 +374,14 @@ export function createPanel(g) {
     render();
   }
   function close(force) {
-    if (!mode || (!force && (mode === "look" || mode === "dialog"))) return;
+    if (!mode || (!force && asks())) return;
     const done = onClose, was = mode;
     mode = store = onClose = null;
     root.hidden = true;
     root.innerHTML = "";
+    document.body.classList.remove("talking");
     g.figure(null);
-    if (was !== "dialog") play("drop");
+    if (was !== "dialog" && was !== "talk") play("drop");
     done?.();
     g.resume();
   }
@@ -541,6 +549,7 @@ export function createPanel(g) {
   root.addEventListener("click", (e) => {
     if (e.detail && (fresh || performance.now() - since < 300)) return;
     const b = e.target.closest("[data-op]");
+    if (mode === "talk") return speech.run(b ? b.dataset.op.slice(5) : "all", !!e.detail);
     // The finger has counted already.
     if (hold?.ran) return release();
     if (!b || b.disabled) return;
@@ -649,5 +658,5 @@ export function createPanel(g) {
     const n = [...Object.entries(BUILDS), ...Object.entries(RECIPES)].filter(([k, v]) => madeAt(k) === t && able(k, v)).length;
     return STATION[t][1] + (n ? ": можно " + (t === "stove" ? "приготовить " + num(n, "блюдо", "блюда", "блюд") : "сделать " + num(n, "вещь", "вещи", "вещей")) : "");
   }
-  return { open, close, art, station, get mode() { return mode; }, refresh: () => mode && render(), brought, sumOf };
+  return { open, close, art, station, speech, get mode() { return mode; }, refresh: () => mode && render(), brought, sumOf };
 }

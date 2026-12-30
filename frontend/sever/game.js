@@ -31,6 +31,8 @@ import { rollCost, tire, weak } from "./inventory.js";
 import { createPuffs } from "./puffs.js";
 import { createRaising } from "./raising.js";
 import { createViews } from "./manor.js";
+import { createBust } from "./bust.js";
+import { AGREED, memories, remembers, script } from "./talk.js";
 import { said } from "./plans.js";
 import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten } from "./blows.js";
 import { createPower, powered, handOver } from "./power.js";
@@ -118,7 +120,7 @@ function shoot(object, canvas, w, h, frame) {
   studio.remove(object);
 }
 // The house, the pump and the faces, see manor.js.
-const views = createViews(shoot, studioCam);
+const views = createViews(shoot, studioCam), bust = createBust({ shoot, cam: studioCam, key, rim: rimLight, item });
 const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, crowbar: 0.7, water: 0.3, fiber: 0.15 };
 function icon(k) {
   if (iconCache[k]) return iconCache[k];
@@ -770,7 +772,7 @@ function unbar(o, again) {
   Object.assign(o, { empty: true, open: true, node: null });
   s.count["out:" + k] = 1;
   // met: they have talked, go: they are on their way.
-  s.follow = { k, hp: 100, left: again ? 5 : many + (seasoned(s) ? 6 : 0), met: again ? 1 : 0, go: 0 };
+  s.follow = { k, hp: 100, left: again ? 5 : many + (seasoned(s) ? 6 : 0), met: s.count["met:" + k] ? 1 : 0, go: 0 };
   den.open();
   escort();
   play("door");
@@ -780,13 +782,20 @@ function unbar(o, again) {
     for (const f of foes) if (!f.sleep && !isBoss(f) && dist(f) < 13) f.alert = true;
   }
   // Out he comes, saves the hero, they talk, and then they fight their way out together. Who has been out before needs only a word.
-  den.fetch(mate, () => (again ? converse(o.t, k) : moment.start(mate, () => converse(o.t, k))));
+  den.fetch(mate, () => (again ? converse(o.t, k, true) : moment.start(mate, () => converse(o.t, k))));
   changed();
 }
-// The talk after he is free: who he is, what we are, and whether he comes along. Then both set out.
-function converse(p, k) {
-  const again = !!s.follow.met;
-  panel.open("dialog", { title: "Он свободен", text: lead(p, again), actions: [["Пробиваемся вместе", () => { Object.assign(s.follow, { met: 1 }); ally.go(mate, again); changed(); }]] });
+// The talk after he is free: who he is, what we are, and whether he comes along, see talk.js. Then both set out. back: he
+// has been out before, but nobody has asked him then who he is.
+function converse(p, k, back) {
+  const known = !!s.follow.met;
+  panel.open("talk", { k, ...script(s, p, k, { known, back }), over(said) {
+    if (!known) { s.count["met:" + k] = 1; gainXp(AGREED); }
+    Object.assign(s.follow, { met: 1 }, said.length ? { said } : {});
+    mate.name = nameOf(s, k);
+    ally.go(mate, known || back);
+    changed();
+  } });
 }
 // hard: a big one comes with them now and then.
 function ambush(o, n, hard) {
@@ -1524,7 +1533,7 @@ const life = createLife({
 });
 
 const panel = createPanel({
-  views,
+  views, bust,
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
   s, icon, figure: setFigure, say, changed, consume, begin: () => current(s)?.say && speak(current(s).say), craft, roast, place, travel,
@@ -2436,7 +2445,7 @@ function radar() {
 }
 
 const camAt = new T.Vector3(s.x, 0, s.z), BLACK = new T.Color(0x040607);
-let dark = 0;
+let dark = 0, near2 = 0;
 function update(dt) {
   clock += dt;
   s.time += dt;
@@ -2517,11 +2526,14 @@ function animate(dt) {
     for (const d of big.update(clock, dt, who)) { s.open[d.id] = d.to || 1; play("door", 0.7); wakeRooms(d); }
   }
   camAt.y += (floorY - camAt.y) * Math.min(1, dt * 7);
-  camAt.x += (s.x - camAt.x) * Math.min(1, dt * 7);
-  camAt.z += (s.z - camAt.z) * Math.min(1, dt * 7);
+  // In a talk it comes closer, and both of them stand where the window leaves the picture free: to the right and above.
+  const talks = panel.mode === "talk", to = mate || s, eye = talks ? { x: (s.x + to.x) / 2 - COS * 2 + SIN * 1.5, z: (s.z + to.z) / 2 + SIN * 2 + COS * 1.5 } : s;
+  near2 += (talks - near2) * Math.min(1, dt * (talks ? 2.4 : 5));
+  camAt.x += (eye.x - camAt.x) * Math.min(1, dt * (talks ? 3 : 7));
+  camAt.z += (eye.z - camAt.z) * Math.min(1, dt * (talks ? 3 : 7));
   // The big places are seen from a little higher, their rooms from closer.
   lens += ((big ? (big.W.inside ? 0.95 : 1.1) : 1) - lens) * Math.min(1, dt * 2.5);
-  const far = fixed || (cam.aspect < 1.6 ? 19.5 : 17) * lens, k = shake * 0.55, H = far * 0.8, D = far * 0.6;
+  const far = fixed || (cam.aspect < 1.6 ? 19.5 : 17) * lens * (1 - 0.4 * near2), k = shake * 0.55, H = far * 0.8, D = far * 0.6;
   cam.position.set(camAt.x + SIN * D + (Math.random() - 0.5) * k, camAt.y + H + (Math.random() - 0.5) * k, camAt.z + COS * D);
   cam.lookAt(camAt.x, camAt.y + 0.7, camAt.z);
   // Under the ground there is no sky, only lamps and the torch of the hero.
@@ -2652,6 +2664,21 @@ function animate(dt) {
   $("shade").style.setProperty("--hurt", Math.max(0, hurt) * 2.2 + (s.hp < maxHp(s) * 0.25 ? 0.3 + Math.sin(clock * 4) * 0.12 : 0));
 }
 
+// While they talk the world behind the window goes on breathing, and the two of them look at each other.
+function attend(dt) {
+  clock += dt;
+  if (mate && !mate.down) {
+    const a = Math.atan2(mate.x - s.x, mate.z - s.z), k = Math.min(1, dt * 6), turn = (from, to) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
+    pose(hero, { idle: clock });
+    pose(mate.rig, { idle: clock });
+    hero.g.rotation.y = facing = turn(facing, a);
+    mate.g.rotation.y = mate.dir = turn(mate.dir, a + Math.PI);
+  }
+  panel.speech.step(dt);
+  animate(dt);
+  R.setClearColor(scene.fog.color, 1);
+  R.render(scene, cam);
+}
 let last = performance.now(), slow = 0, seen = 0;
 function loop(now) {
   requestAnimationFrame(loop);
@@ -2662,6 +2689,7 @@ function loop(now) {
   if (runner) return runner.frame(Math.min(0.1, real));
   if (panel.mode) {
     if (figure) drawFigure(dt);
+    if (panel.mode === "talk") attend(dt);
     return;
   }
   if (placing) clock += dt;
