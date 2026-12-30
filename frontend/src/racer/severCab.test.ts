@@ -143,7 +143,7 @@ describe('Sever combine in the game', () => {
   let g: any, s: any
   const $ = (q: string) => document.querySelector(q) as HTMLElement, sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
   const run = (sec: number, each?: () => unknown) => { let t = 0; for (; t < sec - 1e-9; t += DT) { if (g.panel.mode) return null; Object.assign(s, { food: 100, water: 100 }); g.update(DT); g.animate(DT); if (each?.()) return t + DT } return null }
-  const C = () => g.combine, crew = () => g.foes.filter((f: any) => f.cab), far = (a: any, b: any = s) => Math.hypot(a.x - b.x, a.z - b.z), voice = () => ($('.voice').hidden ? '' : $('.voice').textContent), it2 = () => g.world.objects.find((o: any) => o.t === 'cab')
+  const C = () => g.combine, crew = () => g.foes.filter((f: any) => f.cab), far = (a: any, b: any = s) => Math.hypot(a.x - b.x, a.z - b.z), voice = () => ($('.voice').hidden ? '' : $('.voice').textContent!.replace(/\u00a0/g, ' ').replace(/\u2011/g, '-')), it2 = () => g.world.objects.find((o: any) => o.t === 'cab')
   // Nobody else walks about there, and the hero feels nothing.
   const alone = (all = false) => { for (const f of [...g.foes]) if (all || !f.cab) { g.foes.splice(g.foes.indexOf(f), 1); f.g.removeFromParent() } }
   // Whoever has got up falls over after a while, by the hand of the hero.

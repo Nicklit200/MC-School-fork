@@ -15,7 +15,7 @@ export const moto = (s) => s.built?.find((b) => b.t === "moto") || null;
 // Why he cannot set out for a place now: "none", he has nothing to ride, "home", it stands in the yard and he is out on foot,
 // or "dry", all he has is a motorcycle without petrol.
 export const grounded = (s, place) => (!isFar(place) ? "" : !bike(s) && !moto(s) ? "none" : s.zone ? (!isFar(s.zone) && !s.cycle?.out ? "home" : "") : steed(s) ? "" : "dry");
-export const WHY = { none: "Пешком не дойти: зомби там слишком быстрые. Нужен велосипед", home: "Велосипед стоит дома, вернитесь за ним", dry: "Мотоциклу нужна канистра бензина. Велосипед ездит и без неё" };
+export const WHY = { none: "Пешком не дойти: зомби там слишком быстрые. Нужен велосипед", home: "Ваш транспорт стоит дома, вернитесь за ним", dry: "Мотоциклу нужна канистра бензина. Велосипед ездит и без неё" };
 
 // ---------- the motorcycle ----------
 // s.cycle.out: what he rides on this outing, true for the bicycle, "moto" for the motorcycle. pick: what he chose last.
