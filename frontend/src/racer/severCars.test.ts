@@ -221,6 +221,29 @@ describe('«Гром» in the yard', () => {
     beside(1.4, 0.1); run(0.2)
     expect(tip()).toBe('Сесть в «Гром»')
   })
+  it('behind it a short tap opens the boot, and whoever keeps his thumb on the button pushes', () => {
+    s.count['open:truck'] = 1
+    beside(0, -2.9); run(0.2)
+    expect([g.nearest()?.what, tip()]).toEqual(['boot', 'Нажать: багажник. Держать: толкать'])
+    hands(true); run(0.1)
+    expect([g.cars.grip, g.panel.mode]).toEqual([null, null])
+    g.press(false); run(1.2)
+    expect(g.panel.mode).toBe('store')
+    g.panel.close(); run(0.4)
+    // Held: he has the car in his hands and the stick moves it, away from him. No window comes.
+    const from = { x: c().x, z: c().z }, l = Math.hypot(from.x - s.x, from.z - s.z), way = { x: (from.x - s.x) / l, z: (from.z - s.z) / l }
+    hands(true); run(0.35)
+    expect(g.cars.grip?.c).toBe(c())
+    pull(way.x, way.z); run(1.5)
+    const far = (c().x - from.x) * way.x + (c().z - from.z) * way.z
+    g.press(false); g.stick(0, 0); run(1)
+    expect([far > 0.3, g.cars.grip, g.panel.mode]).toEqual([true, null, null])
+    // A thumb that comes with the stick already pulled is a tap as well, as long as it is short.
+    beside(0, -2.9); run(0.2)
+    pull(way.x, way.z); hands(true); run(0.08); g.press(false); g.stick(0, 0); run(1.2)
+    expect(g.panel.mode).toBe('store')
+    g.panel.close()
+  })
   it('opens its boot: the lid goes up, the window comes, and it counts for the first task', () => {
     beside(0, -2.9); run(0.2)
     const lid = c().model.userData.lids[0].j
@@ -443,7 +466,7 @@ describe('the cars of the big places', () => {
     g.load(true); empty()
     const q = g.cars.list.find((v: any) => v.kind === 'sedan' && !v.is.burnt && v.find && !v.find.R), { m } = q
     beside(0, -m.hd - 0.45, q); run(0.3)
-    expect([g.nearest()?.what, tip()]).toEqual(['boot', 'Открыть багажник'])
+    expect([g.nearest()?.what, tip()]).toEqual(['boot', 'Нажать: багажник. Держать: толкать'])
     hands(true); g.press(false); run(1.2)
     expect(q.find.seen).toBe(true)
     if (g.panel.mode) g.panel.close()

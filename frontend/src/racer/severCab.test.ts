@@ -101,7 +101,9 @@ describe('Sever combine: the rules', () => {
     s.count['zone:4'] = 1
     expect(on()).toBe(true)
     s.folk = {}
-    expect(on(), 'the first one is still out there').toBe(false)
+    // He may be the first one of all: nobody else has been heard yet. But one after the other.
+    expect(on()).toBe(true)
+    for (const p of ['call', 'call:lodge']) { s.count[p] = 1; expect(on(), 'the first one is still out there').toBe(false); delete s.count[p] }
     s.folk.carpenter = { x: 0, z: 0, t: 0 }
     s.built = []
     expect(on(), 'no bicycle').toBe(false)
@@ -126,7 +128,7 @@ describe('Sever combine: the rules', () => {
     expect([...seen].sort()).toEqual([...ALL].sort())
     const three = ['carpenter', 'smelter', 'gunsmith']
     for (const a of three) for (const b of three.filter((k) => k !== a)) {
-      const c = three.find((k) => k !== a && k !== b)!, old = { ...inv.fresh(), cast: { lodge: a, adit: b, cell: c } }
+      const c = three.find((k) => k !== a && k !== b)!, old = { ...inv.fresh(), count: { 'call:lodge': 1 }, cast: { lodge: a, adit: b, cell: c } }
       expect(people.draw(again(old))).toEqual({ lodge: a, adit: b, cell: c, cab: 'mechanic', shop: 'farmer' })
       // Whoever lives there already, waits at his door or is on his way stays what he is.
       for (const more of [{ folk: { [a]: { x: 0, z: 0, t: 0 } } }, { count: { ['out:' + b]: 1 } }, { follow: { k: c, hp: 50, left: 2 } }]) { const s = again({ ...old, ...more }); s.cast = people.draw(s); expect([s.cast.cab, !!s.folk[a], people.spotOf(s, b), s.follow?.k]).toEqual(['mechanic', !!(more as any).folk, 'adit', (more as any).follow?.k]) }
