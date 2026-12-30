@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+// @ts-ignore: comes without types
 import * as T from 'three'
 // @ts-ignore: plain JS game module
 import { ROADS } from '../../sever/roads.js'
