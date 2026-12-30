@@ -264,7 +264,7 @@ describe('Sever talks', () => {
   const said = (v: any) => (v.life.talk ? v.life.talk.lines.join(' / ') : '')
 
   it('come now and then, with an answer, when he is near and nothing else is going on', () => {
-    const v = village({ x: -5, z: 7.4 }), starts: number[] = [], heard: string[] = []
+    const v = village({ x: -1.4, z: 3.6 }), starts: number[] = [], heard: string[] = []
     let now = '', t0 = 0
     v.run(3600, (t) => {
       const s = said(v)
@@ -281,7 +281,7 @@ describe('Sever talks', () => {
   }, 20000)
 
   it('stop at once when something important happens, and never begin then', () => {
-    const v = village({ x: -5, z: 7.4 })
+    const v = village({ x: -1.4, z: 3.6 })
     let calm = false
     v.g.calm = () => calm
     v.run(400, () => expect(said(v)).toBe(''))
@@ -299,8 +299,27 @@ describe('Sever talks', () => {
     v.run(300, () => expect(said(v)).toBe(''))
   })
 
+  it('greet him when he comes home, and have a word about the horde he has beaten', () => {
+    const v = village({ x: 1.4, z: 3.8 }), first = () => { for (let i = 0; i < 200 && !said(v); i++) { for (const p of v.life.list) if (!p.inside && !p.at?.id?.match(/fire|chat/)) p.left = 0; v.run(0.5) } return said(v) }
+    Object.assign(v.s, { zone: 1 })
+    v.life.start()
+    expect([v.life.list.length, v.life.close()]).toEqual([0, null])
+    v.run(60)
+    Object.assign(v.s, { zone: 0 })
+    v.life.start()
+    const hello = (TALKS as any[]).filter((t) => t.when?.({ ...mood(v.s), news: 'home' }) && !t.when(mood(v.s))).map((t) => t.say.map(([, x]: string[]) => x).join(' / '))
+    expect(hello.length).toBe(3)
+    expect(hello).toContain(first())
+    v.run(10)
+    v.s.wave = 3
+    v.run(14)
+    Object.assign(v.s, { wave: 0, hordes: 1 })
+    v.life.hush = 5
+    expect(first()).toMatch(/отбились|Тишина|Шумные у тебя/)
+  })
+
   it('are shown over the head of the one who speaks, one line after the other', () => {
-    const v = village({ x: -5, z: 7.4 }), lines: string[] = [], names: string[] = []
+    const v = village({ x: -1.4, z: 3.6 }), lines: string[] = [], names: string[] = []
     v.life.hush = 0
     v.run(300, () => { const el = document.getElementById('chatter') as HTMLElement; if (v.life.talk && !el.hidden && el.textContent !== lines.at(-1)) { lines.push(el.textContent as string); names.push(el.className) } })
     expect(lines.length).toBeGreaterThan(1)

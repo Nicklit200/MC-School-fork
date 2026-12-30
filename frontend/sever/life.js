@@ -85,12 +85,11 @@ function smoke() {
       gl_Position = projectionMatrix * v;
     }`, fragmentShader: "varying vec2 vP; varying float vA; void main() { float r = dot(vP, vP), d = max(0., exp(-r * 2.6) - .075); gl_FragColor = vec4(vec3(.8, .77, .75), min(1., d * vA * 1.05)); }" }));
   m.frustumCulled = false;
-  m.visible = false;
+  g.setDrawRange(0, 0);
   return {
     mesh: m,
     // One entry for each chimney: where its top is.
     set(tops) {
-      m.visible = tops.length > 0;
       g.setDrawRange(0, tops.length * each * 6);
       tops.slice(0, most).forEach((t, i) => { for (let j = 0; j < each * 4; j++) at.set(t, (i * each * 4 + j) * 3); });
       g.attributes.at.needsUpdate = true;
@@ -461,10 +460,10 @@ export function createLife(g) {
     // Who stands together: all around the fire, or two of them.
     const groups = [];
     for (const p of here) { const near = here.filter((q) => q === p || far(q.o, p.o) < 2.7); if (near.length > 2) groups.push(near); for (const q of near) if (q !== p) groups.push([p, q]); if (near.length < 2 && !list.some((q) => q !== p && !q.inside && far(q.o, p.o) < 4)) groups.push([p]); }
-    // Two are better than one: for a while they wait whether somebody comes by before one of them talks to himself.
-    if (list.length > 1 && (hush > -18 || list.some((p) => p.way && p.at?.pal && far(p.at, s) < NEAR))) { for (let i = groups.length; i--;) if (groups[i].length < 2) groups.splice(i, 1); }
     groups.sort((a, b) => b.length - a.length + (dice() - 0.5) * 1.6);
     const q = mood(s, news && now - news.t < 240 ? news.id : "", list.filter((p) => !done(p)).map((p) => p.k));
+    // Two are better than one: for a while they wait whether somebody comes by before one of them talks to himself.
+    if (list.length > 1 && !q.news && (hush > -18 || list.some((p) => p.way && p.at?.pal && far(p.at, s) < NEAR))) { for (let i = groups.length; i--;) if (groups[i].length < 2) groups.splice(i, 1); }
     // First whoever has something new to say, then what was said long ago.
     for (const [who, old] of [...groups.map((v) => [v, -1]), ...groups.map((v) => [v, now - AGAIN])]) {
       q.fire = who.every((p) => p.at.id === "fire");
@@ -490,7 +489,9 @@ export function createLife(g) {
       stop(EVERY / 2);
       for (const p of list) dispose(p.o.g);
       list = [];
-      puff.mesh.visible = false;
+      // Ready from the beginning, so that nothing stops when the first chimney begins to smoke.
+      puff.mesh.visible = !s.zone;
+      puff.set([]);
       roofs = -1;
       glance = 0;
       if (zone && !s.zone) { news = { id: "home", t: now }; hush = Math.min(hush, Math.max(6, hush - 40)); }
