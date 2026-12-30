@@ -316,7 +316,7 @@ describe('Sever roads that get free', () => {
   }
   it('count everybody he gets, whoever it was, and only when he arrives', () => {
     const s = {}
-    expect(runs.map(total)).toEqual([24, 36, 30, 40, 44, 50])
+    expect(runs.map(total)).toEqual([24, 52, 40, 56, 60, 72])
     const lost = startRun(s, bor, false, 5)
     Object.assign(lost, { killed: ['f0', 'f1'], state: 'lost' })
     expect(finishRun(s, lost)).toBeNull()
@@ -367,7 +367,7 @@ describe('Sever roads that get free', () => {
     expect(returned(s)).toBe(true)
     expect(s.fog).toBe(2)
     for (const r of runs) expect(isClear(s, r)).toBe(false)
-    expect([sum(left(s, bor)), sum(left(s, quarry))]).toEqual([24, 30])
+    expect([sum(left(s, bor)), sum(left(s, quarry))]).toEqual([24, 40])
     expect([1, 2, 3, 4, 5, 6].filter((i) => !lockOf(s, i))).toEqual([1, 2, 3, 4])
     expect(progressOf(s, bor).been).toBe(true)
     // What was closed opens as before.

@@ -2678,7 +2678,8 @@ function animate(dt) {
 let last = performance.now(), slow = 0, seen = 0;
 function loop(now) {
   requestAnimationFrame(loop);
-  const real = (now - last) / 1000, dt = Math.min(0.05, real);
+  // The clock of the first picture after a slow start may lie before the one it is compared with.
+  const real = Math.max(0, now - last) / 1000, dt = Math.min(0.05, real);
   last = now;
   if (document.hidden || innerWidth <= innerHeight) return;
   if (runner) return runner.frame(Math.min(0.1, real));
