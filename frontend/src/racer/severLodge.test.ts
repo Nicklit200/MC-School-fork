@@ -52,8 +52,6 @@ const lodge = () => g.world.objects.find((o: any) => o.t === 'lodge')
 const run = (seconds: number, each?: () => unknown) => { for (let t = 0; t < seconds - 1e-9; t += DT) { g.update(DT); if (each?.()) return t + DT } return null }
 const alone = () => { g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()) }
 const title = () => (g.panel.mode === 'dialog' ? $('.dialog h1').textContent : null)
-// A tap on a button of the window, not the one that opened it.
-const answer = (i = 0) => { const now = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 5000); ($('[data-op="choose:' + i + '"]') as HTMLButtonElement).click(); now.mockRestore() }
 const before = (dz = 2.4, dx = -0.1) => { const o = lodge(); Object.assign(s, { x: o.x + dx, z: o.z + dz }) }
 const crew = () => g.foes.filter((f: any) => f.siege), far = (a: any, b: any = s) => Math.hypot(a.x - b.x, a.z - b.z)
 // Everybody in the wood who has nothing to do with the siege goes home.
