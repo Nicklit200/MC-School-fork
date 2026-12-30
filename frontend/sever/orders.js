@@ -54,7 +54,7 @@ export function createOrders(g) {
   }
   // One thing: what it takes at once and as an order, how many, and the two buttons.
   function plan(t, k, times, { art, btn, facts, have, answer, num, source }) {
-    const r = RECIPES[k], it = ITEMS[k], one = single(k), top = r.order ? 0 : most(s, k), most2 = Math.max(works.MOST, top), n = one ? 1 : Math.max(1, Math.min(times, most2)), p = works.plan(s, k, n), no = works.refuses(s, k, n), lack = Object.keys(p.lack).length, cheap = works.price(k, n), hand = !r.order && works.able(s, k);
+    const r = RECIPES[k], it = ITEMS[k], one = single(k), top = r.order ? 0 : most(s, k), most2 = Math.max(works.MOST, top), n = one ? 1 : Math.max(1, Math.min(times, most2)), m = Math.min(n, works.MOST), p = works.plan(s, k, m), no = works.refuses(s, k, m), lack = Object.keys(p.lack).length, cheap = works.price(k, m), hand = !r.order && works.able(s, k);
     const line = (i) => {
       // Out of the store for an order, out of everything he has for his own hands.
       const own = count({ ...s, zone: 0 }, i), once = r.cost[i] * n, less = cheap[i], lies = sumOf(s.chest, i) + sumOf(s.closet, i), self = lies < less && works.placeOf(i) === t && !lack, short = r.order ? lies < less && !self : own < once;
@@ -66,7 +66,7 @@ export function createOrders(g) {
     const dial = one ? "" : '<div class="dial five">' + btn("times:" + (n - 1), glyph("minus"), "step", n < 2) + "<b>" + pieces(k, n) + "</b>" + btn("times:" + (n + 1), glyph("plus"), "step", n >= most2) + btn("times:10", pieces(k, 10) + "", "", n === 10) + (top > 1 ? btn("times:" + top, "Всё", "", n === top) : "") + "</div>";
     const cut = Object.keys(r.cost).some((i) => cheap[i] < r.cost[i] * n), many = (v) => (pieces(k, v) > 1 ? ", " + pieces(k, v) : "");
     return '<section class="plan make hall"><div class="blue">' + art(k) + "<h2>" + it.name + "</h2><small>" + (answer(k) || [r.n > 1 && num(r.n, "штука", "штуки", "штук") + " за раз", facts(k)].filter(Boolean).join(", ")) + "</small>" + have(k) + "</div><p>" + it.note + "</p>" + mats + word + dial + "<footer>" +
-      (hand ? btn("make", "Сделать" + many(Math.min(n, Math.max(1, top))), "teal", !top) : "") + btn("order:put", "<span>Заказать" + many(n) + "<small>" + works.span(p.sec) + (cut ? ", дешевле" : "") + "</small></span>", "gold wide", !!no || !!s.wave) + "</footer></section>";
+      (hand ? btn("make", "Сделать" + many(Math.min(n, Math.max(1, top))), "teal", !top) : "") + btn("order:put", "<span>Заказать" + many(m) + "<small>" + works.span(p.sec) + (cut ? ", дешевле" : "") + "</small></span>", "gold wide", !!no || !!s.wave) + "</footer></section>";
   }
 
   // ---------- the page about the work ----------

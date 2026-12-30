@@ -13,13 +13,14 @@ import { shotsOf, isGun } from "./guns.js";
 // So many have to live here, and so far the border of the yard lies then: a third more room than before.
 export const CROWD = 5, WIDE = 24.8;
 // An order costs a fifth less, happy masters are a fifth faster. So many orders in a row, so many pieces in one of them.
-export const LESS = 0.8, SWIFT = 1.2, ROW = 3, MOST = 20;
-// Seconds of play for one piece, or for one batch of it. Ten bars of steel take less than one outing.
+export const LESS = 0.8, SWIFT = 1.2, ROW = 3, MOST = 60;
+// Seconds of play for one piece, or for one batch of it, when all it takes lies there. Ten of a kind, from the ore on, are
+// ready sooner than he could gather what they would cost him by hand: only so an order is the better way for many at a time.
 const SEC = {
-  plank: 6, birchplank: 6, oakplank: 9, mapleplank: 9, beam: 28, chainsaw: 150,
-  ingot: 13, copperbar: 13, steel: 24, titanbar: 45, spring: 26, tube: 40, receiver: 50, plate: 16, disc: 28, armorplate: 36,
-  machete: 60, crowbar: 45, vest: 90, helmet: 90, armor: 180, pads: 90, berets: 60, bigpack: 90, cutter: 120, titanpick: 90, blade: 150,
-  powder: 18, pistol: 100, shotgun: 130, rifle: 150, crossbow: 120, smg: 180, minigun: 420, section: 32, titanarmor: 300, cararmor: 300,
+  plank: 2.5, birchplank: 2.5, oakplank: 5, mapleplank: 5, beam: 18, chainsaw: 90,
+  ingot: 4, copperbar: 4, steel: 10, titanbar: 10, spring: 7, tube: 16, receiver: 20, plate: 7, disc: 12, armorplate: 18,
+  machete: 40, crowbar: 30, vest: 60, helmet: 60, armor: 120, pads: 60, berets: 40, bigpack: 60, cutter: 80, titanpick: 60, blade: 90,
+  powder: 5, pistol: 60, shotgun: 80, rifle: 90, crossbow: 80, smg: 110, minigun: 240, section: 18, titanarmor: 180, cararmor: 180,
 };
 export const secOf = (k) => SEC[k] || 60;
 
@@ -78,8 +79,8 @@ function cut(s, k, n) {
     if (!(o.n -= m)) list[i] = null;
   }
 }
-// So much of one thing for the i-th piece, the first is 0: all of them together cost a fifth less, rounded up once.
-const share = (n, i, many = 1) => Math.ceil(n * (i + many) * LESS - 1e-9) - Math.ceil(n * i * LESS - 1e-9);
+// So much of one thing for the i-th piece, the first is 0: all of them together cost a fifth less, rounded once.
+const share = (n, i, many = 1) => Math.round(n * (i + many) * LESS) - Math.round(n * i * LESS);
 // The whole price of an order.
 export const price = (k, n) => Object.fromEntries(Object.entries(RECIPES[k].cost).map(([q, c]) => [q, share(c, 0, n)]));
 // Is the building there, and good enough for it?
@@ -113,17 +114,17 @@ export function refuses(s, k, n = 1) {
   if (!b) return "Сначала " + (t ? BUILDS[t].name.toLowerCase() : "большое здание");
   if (!lives(s, masterOf(t))) return "Нужен " + FOLK[masterOf(t)].job;
   if (!able(s, k)) return r.lvl > 2 ? "Сначала улучшите кузницу" : "Этого здесь пока не делают";
-  const last = jobsOf(b).at(-1);
-  if (last?.k === k) return last.n + n > MOST ? "Больше " + MOST + " за раз не взять" : "";
-  return jobsOf(b).length >= ROW ? "Уже три заказа, больше не взять" : "";
+  return !grows(b, k, n) && jobsOf(b).length >= ROW ? "Уже три заказа, больше не взять" : "";
 }
-// The same thing twice in a row is one bigger order.
+// The same thing twice in a row is one bigger order, as long as it does not get too big.
+const grows = (b, k, n) => { const last = jobsOf(b).at(-1); return last?.k === k && last.n + n <= MOST; };
 export function order(s, k, n = 1) {
-  if (!(n >= 1) || refuses(s, k, n)) return false;
-  const b = hall(s, placeOf(k)), last = (b.jobs ||= []).at(-1);
+  if (!(n >= 1 && n <= MOST) || refuses(s, k, n)) return false;
+  const b = hall(s, placeOf(k)), more = grows(b, k, n);
+  b.jobs ||= [];
   // Whoever had nothing to do begins now, not when he had finished the last one.
   if (!b.jobs.length) b.at = s.time;
-  if (last?.k === k) last.n += n; else b.jobs.push({ k, n, done: 0 });
+  if (more) b.jobs.at(-1).n += n; else b.jobs.push({ k, n, done: 0 });
   return true;
 }
 // Taken back: what he had taken for the piece he was at lies on the shelves again.
@@ -214,6 +215,8 @@ export function stateOf(s, t) {
   const first = !at && jobs.length && !lacks.some((v) => !v) ? lacks[0] : null;
   return { b, jobs, at, lacks, stuck: b?.ready ? null : first, full: !!b?.ready, free: !!b && !jobs.length && !b.ready, off, sum: jobs.reduce((a, q) => a + rest(s, t, q), 0) };
 }
+// Somebody is at it right now. Asked for every picture, so nothing is counted here.
+export const active = (s, t) => { const b = hall(s, t); return jobsOf(b).some((q) => q.now) && speedOf(s, masterOf(t)) > 0; };
 // What the small sign on the plate says: "short": something is missing or there is no room, "free": somebody could do more.
 export function alarm(s) {
   if (!s.town) return "";

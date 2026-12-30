@@ -1,6 +1,6 @@
 import * as T from "three";
 import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FOLK, SPOT, PRINTS, HEAVY, SAFES, REGROW } from "./data.js";
-import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, bonus, points, canLearn, effort, spend, errand, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow } from "./inventory.js";
+import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, bonus, points, canLearn, effort, spend, errand, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow, replaced } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor } from "./world.js";
 import { createPanel } from "./panel.js";
@@ -775,7 +775,7 @@ function chat(k) {
   const p = FOLK[k], t = TALK[k], e = line(s, k), o = resident(k), part = s.count["part:" + k], found = part !== undefined && s.time - part < 60 && heardOf[k] !== part, [given] = p.gifts[((s.count["parts:" + k] || 1) - 1) % p.gifts.length];
   if (bringOwn(k)) changed();
   if (found) { heardOf[k] = part; return bubble.say(o, t.gifts[given] || t.gifts[""], 3); }
-  const text = t[e?.id === "saw" && !owns("engine") && owns("chainsaw") ? "old" : e?.id] || t.last;
+  const text = t[e?.id === "saw" && !owns("engine") && owns("chainsaw") ? "old" : e?.id === "up3" && replaced(s, "gunbench") ? "forge" : e?.id] || t.last;
   if (!e || (sideways() && errand(s).line === e.line)) return bubble.say(o, text, 3);
   bubble.ask(o, text, ["Показать", () => { s.track = e.line; hudAt = 0; save(); }], null, { far: 3.5, last: 6 });
 }
@@ -2313,7 +2313,7 @@ function want(k, build, times = 1) {
   return spot === "items" || spot === "build" ? { button: spot === "build" ? "build" : "craft", k } : { at: spot === "house" ? world.objects.find((o) => o.t === "board") : standing(spot), k: up ? "up" : k, n: times };
 }
 // The station where something is made, or the big building that has taken its place.
-const standing = (t) => { const b = built(s, t); return world.objects.find((o) => (b ? o.built === b : o.t === t)); };
+const standing = (t) => { const kind = built(s, t)?.t || t; return world.objects.find((o) => o.t === kind); };
 // Which of the two task lists the marker follows.
 const sideways = () => !!errand(s) && (s.track !== "main" || !!s.follow || !current(s));
 // A place that is still closed: the mark leads to the road that has to be cleared first.
@@ -2746,7 +2746,7 @@ function update(dt) {
 // the storehouse lets him look in while he stands in it.
 function halls(o, dt) {
   workshop.live(o, dt, life.list);
-  const q = works.isHall(o.t) && works.stateOf(s, o.t), on = q && q.at && !q.off ? 1 : o.hot > clock ? 0.8 : 0;
+  const on = works.isHall(o.t) && works.active(s, o.t) ? 1 : o.hot > clock ? 0.8 : 0;
   if (!stir(o, on, !placing && under(o, s, 0.5), clock, dt) || dist(o) > 13) return;
   const { spot: at, spark, sound } = o.g.userData, c = Math.cos(o.rot), n = Math.sin(o.rot), x = o.x + at[0] * c + at[2] * n, z = o.z + at[2] * c - at[0] * n;
   play(sound, Math.max(0, 1 - dist(o) / 13) * (sound === "anvil" ? 0.5 : 0.3));

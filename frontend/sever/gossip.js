@@ -21,6 +21,7 @@ export function mood(s, news = "", homes = []) {
     walls: forts.length > 0, cracked: forts.some((b) => b.hp < fortHp(b, s) * 0.6), won: s.hordes > 0, siren: !!built(s, "siren"), bare: !s.gear.gun, few: !!s.gear.gun && s.gear.gun.w < 8,
     garage: !!built(s, "garage"), lift: levelOf(s, "garage") > 1, bike: !!built(s, "bike"), moto: !!built(s, "moto"), trunk: !!built(s, "bike")?.grade,
     beds: beds(s).length, green: beds(s).some((b) => b.crop), ripe: beds(s).some(ripe), flat: beds(s).some((b) => b.flat), hens: !!coopOf(s), starving: starving(s), pot: !!built(s, "pot"), grows: (k) => beds(s).some((b) => b.crop === k),
+    town: !!s.town, barn: !!built(s, "barn"), smeltery: !!built(s, "smeltery"), smithy: !!built(s, "smithy"), sawmill: !!built(s, "sawmill"),
     furnace: !!built(s, "furnace"), builds: (k) => homes.includes(k), step, from, here: (k) => !!s.folk[k] && !s.folk[k].raw, fought: (k) => !!s.count["way:" + k], task: (k) => !!current(s)?.tasks.some((t) => t.key === k),
   };
 }
@@ -253,6 +254,18 @@ export const TALKS = [
   talk((q) => q.builds(T), [T, "Стена холодная. Зато честная."]),
   talk((q) => q.news === "home", [T, "С возвращением. Печь скучала. Я нет."]),
   talk((q) => q.news === "won", [T, "Шумные у тебя соседи."]),
+  // ---------- since it is a settlement ----------
+  talk((q) => q.town, [M, "Был двор, стал посёлок."], [T, "Скоро столица."]),
+  talk((q) => q.town, [G, "Пять домов. Осталось баню поставить."], [E, "Поставим. С петушком на крыше."]),
+  talk((q) => q.town, [G, "Посёлок теперь. Причешитесь хоть, цыплятки."]),
+  talk((q) => q.smithy, [E, "Твой молот весь двор трясёт."], [S, "Зато ты просыпаешься вовремя."]),
+  talk((q) => q.smithy, [S, "Молот сам бьёт. Мне бы такой в молодости."]),
+  talk((q) => q.smeltery, [T, "Труба высокая. Дым теперь соседям."]),
+  talk((q) => q.smeltery, [M, "Из твоей плавильни самолёт выйдет."], [T, "Выйдет слиток. Самолёт за отдельную плату."]),
+  talk((q) => q.sawmill, [S, "Егор, у меня опилки в чае."], [E, "Это не опилки. Это аромат."]),
+  talk((q) => q.sawmill, [E, "Пила сама ходит. А я пою."]),
+  talk((q) => q.barn, [M, "На таком складе и мотор потерять можно."]),
+  talk((q) => q.barn, [G, "Склад хоть куда. Кур пасти можно."]),
   // ---------- the mechanic alone ----------
   talk(null, [M, "Ну что, родимая, где у тебя болит?"]),
   talk(null, [M, "Любой мотор хочет жить. Ему только помочь надо."]),

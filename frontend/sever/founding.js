@@ -6,9 +6,9 @@ import * as T from "three";
 import { REPLY, SPOKEN, found, grown } from "./works.js";
 
 const SIN = Math.sin(0.62), COS = Math.cos(0.62);
-// Seconds: CALM: so long nothing else may be going on before it begins, WALK: so long they may need to the fire, SAY: how long
-// each of the two is heard, TURN: until the picture shows the fire. GLIDE: the way of the camera, LEAD: until the first post, LAY: until the last one, STAY: so long
-// he looks at it.
+// Seconds: CALM: so long nothing else may be going on before it begins, WALK: so long they may need to the fire, TURN: until the
+// picture shows the fire, SAY: how long each of the two is heard. GLIDE: the way of the camera, LEAD: until the first post, LAY:
+// until the last one, STAY: so long he looks at it.
 export const CALM = 1.6, WALK = 13, TURN = 0.7, SAY = 2.6, GLIDE = 0.8, LEAD = 0.55, LAY = 3.4, STAY = 1.6;
 const ease = (v) => v * v * (3 - 2 * v);
 

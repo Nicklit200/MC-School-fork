@@ -75,6 +75,6 @@ export function jobs(at, n = 0) {
 const SKY = { barn: "Склад ставят под открытым небом", smeltery: "Плавильню ставят под открытым небом", smithy: "Кузницу ставят под открытым небом", sawmill: "Лесопилку ставят под открытым небом" };
 const EXIT = { barn: "Здесь въезд на склад", smeltery: "Здесь вход в плавильню", smithy: "Здесь вход в кузницу", sawmill: "Здесь вход на лесопилку" };
 const FRONT = { barn: "Перед складом мешает: ", smeltery: "Перед плавильней мешает: ", smithy: "Перед кузницей мешает: ", sawmill: "Перед лесопилкой мешает: " };
-// own: measured with the grid of world.js, a little more than the walls and what stands between them take.
-const OWN = { barn: 100, smeltery: 70, smithy: 80, sawmill: 70 };
+// own: so many cells of the grid in world.js the walls and what stands between them take, whichever way it is turned.
+const OWN = { barn: 128, smeltery: 104, smithy: 98, sawmill: 105 };
 export const ROOMS = Object.fromEntries(Object.keys(PLAN).map((t) => [t, { partsOf: (at) => partsOf({ ...at, t }), driveOf: (at) => driveOf({ ...at, t }), covers: (at, p, more) => covers({ ...at, t }, p, more), sky: SKY[t], exit: EXIT[t], front: FRONT[t], own: OWN[t] }]));

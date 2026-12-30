@@ -4,6 +4,7 @@
 import * as T from "three";
 import { ITEMS } from "./data.js";
 import { enough } from "./inventory.js";
+import { wider } from "./stock.js";
 import { glyph } from "./icons.js";
 import { CROPS, FLOCK, NEST, RIPE, WHEN, beds, choose, collect, hers, label, made, reap, ripe, seeds, seen, starving, tread, until, yieldOf } from "./field.js";
 import { HOUSE, NESTS, RUN, TROUGH, hen, sway } from "./beds.js";
@@ -39,7 +40,7 @@ export function createPlots(g) {
   function told(o, k, n) { g.float({ x: o.x, z: o.z }, "+" + n + " " + ITEMS[k].name + " на склад"); g.gainXp(4); g.event("get:" + k, n); g.changed(); }
   function harvest(o) {
     const b = o.built, k = b.crop, n = reap(s, b, !hers(s));
-    if (!n) return g.fail("Склад полон. Поставьте ещё полку");
+    if (!n) return g.fail("Склад полон. " + wider(s));
     g.play("pluck");
     g.burst(o.x, 0.35, o.z, JUICE[k], 16, 1.1, 0.09);
     told(o, k, n);
@@ -47,7 +48,7 @@ export function createPlots(g) {
   }
   function gather(o) {
     const n = collect(s, o.built), q = turned(o, NESTS.x, NESTS.z);
-    if (!n) return g.fail("Склад полон. Поставьте ещё полку");
+    if (!n) return g.fail("Склад полон. " + wider(s));
     g.play("pick");
     g.burst(q.x, 0.6, q.z, [0xf2d890, 0xfdf3e2], 7, 0.5, 0.05);
     told(o, "egg", n);
