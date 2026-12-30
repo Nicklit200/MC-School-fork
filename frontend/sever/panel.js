@@ -55,7 +55,7 @@ export function createPanel(g) {
     return '<section data-drop="bag" class="mine' + (packSize(s) > 20 ? " huge" : packSize(s) > 15 ? " roomy" : "") + '"><header>' + glyph("pack") + "<h2>Инвентарь</h2><span>" + (it ? it.name : mode === "bag" && !s.zone ? shelves() : "") + "</span></header>" +
       '<div class="bags"><div class="shelf"><label>Карманы</label>' + grid("bag", s.bag, 0, POCKETS) + "</div>" +
       '<div class="shelf"><label>Рюкзак</label>' + grid("bag", s.bag, POCKETS, packSize(s), !s.gear.back) + "</div></div>" +
-      '<footer>' + btn("use", name, "gold", !it || !usable(it)) + (it?.wear && canMend(s, o) ? btn("mend", "Починить", "", o.w >= it.wear || !!missing(s, FIXES[o.k]).length) : btn("split", "Разделить", "", !(o?.n > 1 && sel[0] !== "gear"))) + btn("sort", glyph("sort"), "square teal") + btn("trash", trash ? "Точно?" : glyph("trash"), "square" + (trash ? " red" : ""), !o) + "</footer></section>";
+      '<footer>' + btn("use", name, "gold", !it || !usable(it)) + (it?.wear && canMend(s, o) ? btn("mend", "Починить", "", o.w >= it.wear || !!missing(s, FIXES[o.k]).length) : btn("split", "Разделить", "", !(o?.n > 1 && sel[0] !== "gear"))) + btn("sort", glyph("sort"), "square teal") + btn("trash", trash && o ? "Точно?" : glyph("trash"), "square" + (trash && o ? " red" : ""), !o) + "</footer></section>";
   }
   function hero() {
     const l = level(s), w = ITEMS[s.gear.weapon?.k], bare = (slot, g2) => cell("gear", slot, s.gear[slot], false, '<span class="ghost">' + glyph(g2) + "</span>");
@@ -76,7 +76,7 @@ export function createPanel(g) {
   const only = (where, list, kind) => '<div class="cells">' + list.map((o, i) => (o && (!kind || kindOf(o.k) === kind) ? cell(where, i, o) : "")).join("") + "</div>";
   // One thing in three lines: its name and numbers beside those of what he uses now, a word about it unless that only tells
   // the numbers again, what it is needed for.
-  const brief = (o) => { const it = ITEMS[o.k], old = ITEMS[s.gear[it.slot]?.k], what = facts(o.k, o) + (!old ? "" : it.def ? ", на вас " + old.def + "%" : it.slot === "weapon" ? ", в руках " + old.dmg : ""), to = it.dmg || it.def ? [] : uses(o.k); return "<b>" + it.name + "</b> " + what + (it.hp > 0 && /\d/.test(it.note) ? "" : "<br>" + it.note) + (to.length ? "<br><b>Для чего:</b> " + to.slice(0, 3).join(", ") + (to.length > 3 ? " и другое" : "") + "." : ""); };
+  const brief = (o) => { const it = ITEMS[o.k], old = ITEMS[s.gear[it.slot]?.k], what = facts(o.k, o) + (!old ? "" : it.def ? ", на вас " + old.def + "%" : it.slot === "weapon" ? ", в руках " + old.dmg : ""), to = it.dmg || it.def ? [] : uses(o.k); return "<b>" + it.name + (what ? "</b> " : ".</b> ") + what + (it.hp > 0 && /\d/.test(it.note) ? "" : (what ? ". " : "") + it.note) + (to.length ? "<br><b>Для чего:</b> " + to.slice(0, 2).join(", ") + (to.length > 2 ? " и другое" : "") + "." : ""); };
   function stock() {
     const { all, n, free, mark } = load(), mine = sel?.[0] === "bag", o = at(sel), it = o && ITEMS[o.k], kinds = Object.entries(KINDS).filter(([k]) => lies(k));
     if (!lies(sift)) sift = "all";
