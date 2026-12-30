@@ -5,7 +5,7 @@ export const MALL = 8;
 // Where the house begins, seen from the middle of the place.
 export const X8 = -22, Z8 = -20;
 // The names under which it is written down in the counts of the game.
-export const DID8 = { call: "call:city", power: "once:power8", boss: "kill:storekeeper", plan: "once:plan8", roof: "once:roof8" };
+export const DID8 = { call: "call:city", power: "once:power8", boss: "kill:storekeeper", plan: "once:plan8", roof: "once:roof8", home: "once:home8" };
 export const did = (s, k) => (s.count?.[DID8[k]] || 0) > 0;
 // Current is on in the whole house.
 export const lit = (s) => did(s, "power");
@@ -23,7 +23,9 @@ const STEPS8 = [
   ["power", "Включить свет в щитовой", lit],
   ["boss", "Победить Кладовщика", (s) => did(s, "boss")],
   ["plan", "Открыть сейф в автосалоне", (s) => did(s, "plan")],
+  // The lift stands beside the way out.
   ["roof", "Подняться к торговцам на крышу", (s) => did(s, "roof")],
+  ["home", "Отвезти чертёж домой", (s) => did(s, "home")],
 ];
 export const WHOLE8 = STEPS8.length;
 export const heard = (s) => did(s, "call");
@@ -40,7 +42,7 @@ export const SAYS8 = {
   shutter: "Роллета. Без тока её не поднять.",
   fuel: "Генератор цел. Нужна канистра бензина.",
   power: "Есть свет! И музыка. Зря музыка.",
-  boss: "Оранжевый жилет. И полсотни тележек.",
+  home: "Броня и таран. Теперь «Гром» не остановить.",
   won: "Ключ от сейфа был у него.",
   plan: "Чертёж брони и тарана. То, что нужно.",
   roof: "Живые. Настоящий рынок.",

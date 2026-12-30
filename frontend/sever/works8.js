@@ -19,11 +19,13 @@ const DOOR = "guard8";
 
 export function createWorks(g) {
   const { s } = g, roof = createStalls(g);
-  let W = null, place = null, deeds = [], ill = [], book = null, seen = {}, waits = null, won = false, talk = 0, tuneAt = 0, bar = 0, gate = null, greeted = 0, inside = false, clock = 0, humAt = 0;
+  let W = null, place = null, deeds = [], ill = [], want = [], book = null, seen = {}, waits = null, won = false, talk = 0, tuneAt = 0, bar = 0, gate = null, greeted = 0, inside = false, clock = 0, humAt = 0;
   const here = () => s.zone === MALL && !!W, L = () => s.l || 0, far = (o) => ((o.l || 0) === L() ? hypot(o.x - s.x, o.z - s.z) : 99);
   const mark = (k) => { s.count[DID8[k]] = max(1, s.count[DID8[k]] || 0); };
   // Said once, and only when nothing else is going on.
   const says = (k) => { if (seen[k] || s.count["said8:" + k]) return false; if (g.bubble.busy || g.combat > 0) return false; seen[k] = true; s.count["said8:" + k] = 1; g.speak(SAYS8[k]); return true; };
+  // What cannot be said now is tried again for a while: most of it falls into the middle of a fight.
+  const tell = (k, sec = 15) => { if (!says(k) && !seen[k] && !s.count["said8:" + k]) want.push({ k, until: clock + sec }); };
   const fuel = () => count(s, "fuel") > 0, roomOf = () => W.roomAt(s.x, s.z, L())?.name || "";
   // What shines outside of the rooms, on the front and on the masts.
   const signs = () => { setCut(W.on8, lit(s) ? BRIGHT : 0); setCut(W.off8, lit(s) ? 0 : BRIGHT); };
@@ -41,7 +43,7 @@ export function createWorks(g) {
     lever(true);
     for (const [y, x] of [[1.9, -1.6], [2.3, -1.2], [1.6, -1.9]]) g.smoke(SPOTS8.lever.x + x, 0.1 + y, SPOTS8.lever.z - 1.4, 0x5a5650, 2.2, 1.2, 1);
     const long = place.power(SPOTS8.lever, (R) => { const d = hypot((R.r[0] + R.r[2]) / 2 - s.x, (R.r[1] + R.r[3]) / 2 - s.z); if (R.l === L() && d < 24) g.play("relay", max(0.15, 1 - d / 26)); });
-    g.later(1500, () => { if (!here()) return; signs(); g.play("jingle8", 0.9); says("power"); });
+    g.later(1500, () => { if (!here()) return; signs(); g.play("jingle8", 0.9); tell("power"); });
     tuneAt = 3.6; bar = 0;
     g.later(2600, () => { if (here()) rouse(); });
     g.gainXp(80); g.event("power8"); g.changed();
@@ -75,7 +77,7 @@ export function createWorks(g) {
     g.play("clang", 0.7); g.play("chapter"); g.float("+1 " + ITEMS.plan2.name, "good"); g.gainXp(150);
     g.banner("Часть 2 из 3", "Чертёж тарана и брони");
     if (lost) g.later(1200, () => g.say("Золото не поместилось в рюкзак"));
-    g.later(3600, () => says("plan"));
+    g.later(3600, () => tell("plan", 25));
     if (W.safe8) W.safe8.visible = true;
     g.changed();
   }
@@ -136,8 +138,10 @@ export function createWorks(g) {
   return {
     // He has come to a place, or the page was loaded again.
     enter() {
-      deeds = []; ill = []; W = place = book = gate = null; seen = {}; greeted = 0; tuneAt = 1.2; bar = 0; inside = false;
+      deeds = []; ill = []; want = []; W = place = book = gate = null; seen = {}; greeted = 0; tuneAt = 1.2; bar = 0; inside = false;
       roof.leave();
+      // At home with the drawing: that was the last of it.
+      if (s.zone === 0 && did(s, "plan") && !did(s, "home")) { mark("home"); g.later(2600, () => { if (s.zone === 0) g.speak(SAYS8.home); }); g.gainXp(60); g.changed(); }
       if (s.zone !== MALL || !g.world.place) return;
       place = g.world.place; W = place.W;
       for (const k of Object.keys(DEED)) deed(k, SPOTS8[k], DEED[k]());
@@ -193,13 +197,15 @@ export function createWorks(g) {
     },
     call() {
       mark("call");
-      s.track = "city";
+      // Also when what he follows has nothing left to do.
+      if (["main", "wheels"].includes(s.track || "main") || g.follows() !== s.track) s.track = "city";
       g.play("bell"); g.banner(...CALL8);
       g.later(900, () => g.speak(SAYS8.call));
       g.event("call8");
     },
     // Where the mark leads for a step of the line.
     goal(k) {
+      if (k === "home") return { zone: 0 };
       if (s.zone !== MALL || !W) return { zone: MALL };
       if (k === "go") return { at: lead(SPOTS8.lever) };
       if (k === "power") return fuel() ? { at: lead(SPOTS8.lever), tip: "Залейте бензин в генератор" } : { at: lead(SPOTS8.fuel), tip: "Найдите канистру бензина" };
@@ -225,10 +231,9 @@ export function createWorks(g) {
         else if (R === "Кинотеатр") says("film");
         else if (R === "Ювелирный") says("gold");
         else if (L() === 2) says("roof");
-        const f = g.foes.find((v) => v.kind === "storekeeper");
-        if (f?.alert && f.g.visible && far(f) < 12 && !seen.boss && !s.count["said8:boss"]) { seen.boss = true; s.count["said8:boss"] = 1; g.speak(SAYS8.boss); }
+        if (want.length) want = want.filter((q) => clock < q.until && !says(q.k));
       }
-      if (!won && did(s, "boss")) { won = true; g.later(3600, () => says("won")); }
+      if (!won && did(s, "boss")) { won = true; g.later(3600, () => tell("won", 25)); }
     },
     // For every picture: whoever lives on the roof moves, his torch in dark shops.
     show(dt, dark, facing, floor) {

@@ -308,8 +308,8 @@ function grade(W, key) {
   for (let again = true; again;) {
     again = false;
     const pass = (a, b, lock) => { const t = Math.max(a ? a[key] : 0, lock); if (b && t < b[key]) { b[key] = t; again = true; } };
-    // A door that opens for a card is no new lock on every trip: what lay behind it stays taken like everywhere.
-    for (const d of W.doors) { const k = key === "sealed" && ["blue", "red", "vault", "guard"].includes(d.lock) ? 0 : TIER[d.lock] || 0; pass(d.a, d.b, k); pass(d.b, d.a, k); }
+    // A door that opens for a card or by current is no new lock on every trip: what lay behind it stays taken like everywhere.
+    for (const d of W.doors) { const k = key === "sealed" && ["blue", "red", "vault", "guard", "shutter", "guard8"].includes(d.lock) ? 0 : TIER[d.lock] || 0; pass(d.a, d.b, k); pass(d.b, d.a, k); }
     for (const R of W.rooms) for (const q of R.next) pass(R, q, 0);
     for (const f of W.stairs) { const a = W.roomAt(f.x0 + f.dx * f.run * 0.5, f.z0 + f.dz * f.run * 0.5, f.a), b = W.roomAt(f.x0 + f.dx * f.run * 0.5, f.z0 + f.dz * f.run * 0.5, f.b); if (a && b) { pass(a, b, 0); pass(b, a, 0); } else if (a || b) pass(null, a || b, 0); }
   }

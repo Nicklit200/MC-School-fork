@@ -115,16 +115,17 @@ export const ROADS = {
     ],
     field: [[70, 275, 17, ["barrier", "tyres", "drum"]], [275, 470, 16, ["wreck", "tyres", "crates"]], [470, 660, 18, ["barrier", "pallets", "rock"]], [660, 850, 17, ["drum", "crates", "barrier", "pipe"]]],
   },
-  // The old motorway to the trading city. Only the car gets that far.
+  // The old motorway to the trading city. Only the car gets that far, and the first time it has no ram: so there are longer breaks
+  // between them here, and fewer big ones.
   city: {
-    id: "city", from: 4, to: 8, by: "car", length: 1300, hard: 0, link: "Торговый город связан с фермой.",
+    id: "city", from: 4, to: 8, by: "car", length: 1100, hard: 0, mild: { air: 2.2, big: 0.03, rows: 0.05, few: 0.8 }, link: "Торговый город связан с фермой.",
     groups: [
-      { id: "jam", name: "Пробка", at: 270, n: 18, look: ["citizen", "citizen", "walker"] },
-      { id: "span", name: "Мост", at: 545, n: 18, look: ["citizen", "cop", "walker"] },
-      { id: "tanker", name: "Бензовоз", at: 815, n: 18, look: ["walker", "citizen", "heavy"] },
-      { id: "boards", name: "Щиты", at: 1085, n: 18, look: ["citizen", "cop", "citizen"] },
+      { id: "jam", name: "Пробка", at: 230, n: 18, look: ["citizen", "citizen", "walker"] },
+      { id: "span", name: "Мост", at: 460, n: 18, look: ["citizen", "cop", "walker"] },
+      { id: "tanker", name: "Бензовоз", at: 690, n: 18, look: ["walker", "citizen", "heavy"] },
+      { id: "boards", name: "Щиты", at: 920, n: 18, look: ["citizen", "cop", "citizen"] },
     ],
-    field: [[90, 405, 18, ["wreck", "wreck", "tyres"]], [405, 675, 19, ["barrier", "wreck", "drum"]], [675, 945, 18, ["wreck", "tyres", "drum"]], [945, 1240, 19, ["barrier", "wreck", "crates"]]],
+    field: [[90, 340, 18, ["wreck", "wreck", "tyres"]], [340, 570, 19, ["barrier", "wreck", "drum"]], [570, 800, 18, ["wreck", "tyres", "drum"]], [800, 1040, 19, ["barrier", "wreck", "crates"]]],
   },
   // The next one. Nobody walks that far.
   air: { id: "air", from: 4, to: null, by: "moto", length: 900, groups: [], name: "Старый аэродром", needs: ["Мотоцикл", "Его соберёт механик, когда вы его найдёте"] },
@@ -217,7 +218,9 @@ export const opensWith = (road) => Object.values(ROADS).filter((r) => isRun(r) &
 // in his way, nobody gets hold of him, no blow counts. TOUR: so many seconds.
 export const TOUR = 12;
 export function startRun(s, road, back = false, seed = 1, { by = "", knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13, smooth = 1, car = null, tour = false } = {}) {
-  const feel = feelOf(road, by, car?.kit), rnd = dice(seed * 7919 + 13), living = left(s, road).reduce((a, b) => a + b, 0), share = living / total(road);
+  // mild: what is different on this road for the car, so that it gets there without a ram as well.
+  let feel = feelOf(road, by, car?.kit); if (feel.car && road.mild) feel = { ...feel, ...road.mild };
+  const rnd = dice(seed * 7919 + 13), living = left(s, road).reduce((a, b) => a + b, 0), share = living / total(road);
   const run = {
     id: "run" + seed, road: road.id, by, back, smooth, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, slow: 0, t: 0, wait: 0, shots: 0, aim, rate: rate || RUN.rate, calm, noisy, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: knife ? 1 : 0, held: null, killed: [], state: "run", free: false,
     // living: so many are left on this road. With each of them the crowd gets a little thinner, but it stays a crowd.

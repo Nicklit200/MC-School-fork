@@ -381,7 +381,7 @@ export function createKinds(g) {
     const [name, text] = TOLD[f.kind], hue = "#" + HUES[f.kind].toString(16).padStart(6, "0");
     s.count["met:" + f.kind] = 1;
     // The one who has a bar of his own above needs no plate as well.
-    named = f.kind === "commandant" ? null : { f, t: 3.4 };
+    named = BOSS[f.kind] ? null : { f, t: 3.4 };
     plate.textContent = name;
     line.innerHTML = "<b>" + name + "</b>" + text;
     for (const el of [plate, line]) { el.style.setProperty("--hue", hue); el.hidden = el === plate && !named; }
@@ -524,7 +524,7 @@ export function createKinds(g) {
     },
     // Another place, or the same one again.
     // He is dead: his gas goes with him.
-    gone(f) { if (f.kind === "commandant") chief.clear(); if (f.kind === "storekeeper") porter.clear(); },
+    gone(f) { if (f.kind === "commandant") chief.clear(); if (f.kind === "storekeeper") porter.gone(f); },
     clear() { chief.clear(); porter.clear(); waves.length = balls.length = pools.length = 0; shove = named = null; burnt = scorched = 0; reel = tip = 0; plate.hidden = line.hidden = true; px = s.x; pz = s.z; vx = vz = 0; },
     get puddles() { return pools; },
     get clouds() { return chief.clouds; }, get porter() { return porter; },

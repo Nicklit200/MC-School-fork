@@ -32,7 +32,8 @@ describe('Sever fields in the fog', () => {
     expect(runs.map((r) => r.by)).toEqual(['foot', 'cycle', 'foot', 'cycle', 'cycle', 'cycle', 'moto', 'car'])
     for (const r of runs) {
       const sec = r.length / feelOf(r).speed
-      expect(sec, r.id).toBeGreaterThan(49)
+      // In the car everything goes by faster, and it cannot take so much of it.
+      expect(sec, r.id).toBeGreaterThan(r.by === 'car' ? 42 : 49)
       expect(sec, r.id).toBeLessThan(70)
       expect(widthAt(r, r.length / 2, RUN.side)).toBe(RUN.side)
       // He starts and arrives between the posts of a gate.

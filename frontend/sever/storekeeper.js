@@ -13,6 +13,8 @@ import { trolley } from "./trolley.js";
 
 const { hypot, sin, cos, atan2, min, max, abs, random, PI } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (t) => { const v = clamp(t); return v * v * (3 - 2 * v); }, turned = (a) => atan2(sin(a), cos(a));
 export const HUE8 = 0xff8a1e;
+// What he does himself is red like every blow, a trolley that rolls alone is yellow.
+const RUSH = 0xff4a2a;
 // row: so many he pushes, step: how much longer every one makes it, first: where the first one begins. lose: so many a pillar
 // costs him. near, far: from here to there he runs. coil: so long he leans into it, lock: from then on the line stays, lead: how
 // much of the way of the hero he counts in, pace: metres in a second, way: the longest he runs, wide: half of the line, hurt,
@@ -22,13 +24,14 @@ export const HUE8 = 0xff8a1e;
 // load: until he has the new ones in his hands.
 export const PORTER = {
   row: 9, step: 0.24, first: 0.62, lose: 3, near: 1.5, far: 14, coil: 0.95, lock: 0.35, lead: 0.6, pace: 12.5, way: 17, wide: 0.92, hurt: 70, crowd: 260, reel: 0.5, drag: 0.4, daze: 1.25, slip: 0.6,
-  turn: 1.9, front: 0.22, back: 0.8, bare: 4.2, open: 1.5, lie: 2, load: 0.9, rest: [0.55, 1.15],
+  // meet: so long he only stands there when he sees the hero for the first time.
+  meet: 2.1, turn: 1.9, front: 0.22, back: 0.8, bare: 4.2, open: 1.5, lie: 2, load: 0.9, rest: [0.55, 1.15],
   // One of them alone: from, to: how far off the hero is then, bend: he draws it back, air: how fast it rolls.
   hurl: { from: 3.6, to: 13, bend: 0.7, lock: 0.28, pace: 10.5, way: 15, wide: 0.62, hurt: 36, crowd: 110, push: 1.2 },
   // Whoever stays beside him.
   sweep: { near: 2, after: 0.9, bend: 0.8, wide: 3.1, hurt: 36, crowd: 120, push: 3 },
 };
-export const TOLD_PORTER = ["Кладовщик", "Бежит по прямой с тележками. Встаньте у колонны и отскочите: три удара, и руки у него пусты"];
+export const TOLD_PORTER = ["Кладовщик", "Заманите его в колонну и отскочите"];
 // Where a new row waits for him: beside the entrance, and at the tills.
 const STANDS = [[15.4, 28.4], [28.6, 23.4]].map(([x, z]) => ({ x: X8 + x, z: Z8 + z, l: 0 }));
 
@@ -214,6 +217,13 @@ export function createStorekeeper(g) {
       g.fight(1.5);
       // On other floors he has no business.
       if ((prey.l || 0) !== (f.l || 0)) { f.face = undefined; return STAY; }
+      // The first time he only stands there and the picture leans over to him: one has to have seen him before he runs.
+      if ((f.met8 || 0) < K.meet && f.hp >= f.spec.hp && d < 11 && !g.world.between(f, prey, true)) {
+        if (!f.met8) { g.cry("rouse7", f, 1.2); g.meet?.(f); }
+        f.met8 = (f.met8 || 0) + dt; f.wait = max(f.wait, 0.6);
+        face(f, prey, dt, 3);
+        return STAY;
+      }
       if (f.row <= 0) {
         if (!(f.bare > 0)) { begin(f, "fetch"); f.trail = null; f.think = 0; g.float(f, "За новыми!", "warn"); return STAY; }
         f.bare -= dt;
@@ -248,10 +258,10 @@ export function createStorekeeper(g) {
     },
     marks(f, y, omens) {
       const from = f.do === "hurl" ? 0.7 : nose(f);
-      if (f.do === "haul") omens.put(LINE, HUE8, f.x + (sin(f.dir) * (f.long + from)) / 2, y, f.z + (cos(f.dir) * (f.long + from)) / 2, K.wide, { fill: f.u, light: 0.5 + 0.5 * min(1, f.n / (K.coil - K.lock)), long: (f.long + from) / 2, turn: f.dir, own: f.long + from });
-      else if (f.do === "run") omens.put(LINE, HUE8, f.sx + (sin(f.dir) * (f.long + from)) / 2, y, f.sz + (cos(f.dir) * (f.long + from)) / 2, K.wide, { fill: 1, light: 0.9 - f.u * 0.6, long: (f.long + from) / 2, turn: f.dir, own: f.long + from });
+      if (f.do === "haul") omens.put(LINE, RUSH, f.x + (sin(f.dir) * (f.long + from)) / 2, y, f.z + (cos(f.dir) * (f.long + from)) / 2, K.wide, { fill: f.u, light: 0.5 + 0.5 * min(1, f.n / (K.coil - K.lock)), long: (f.long + from) / 2, turn: f.dir, own: f.long + from });
+      else if (f.do === "run") omens.put(LINE, RUSH, f.sx + (sin(f.dir) * (f.long + from)) / 2, y, f.sz + (cos(f.dir) * (f.long + from)) / 2, K.wide, { fill: 1, light: 0.9 - f.u * 0.6, long: (f.long + from) / 2, turn: f.dir, own: f.long + from });
       else if (f.do === "hurl") omens.put(LINE, 0xffd060, f.x + (sin(f.dir) * f.long) / 2, y, f.z + (cos(f.dir) * f.long) / 2, H.wide, { fill: f.u, light: 0.5 + 0.5 * min(1, f.n / (H.bend - H.lock)), long: f.long / 2, turn: f.dir, own: f.long });
-      else if (f.do === "sweep") omens.put(RING, HUE8, f.x, y, f.z, S.wide, { fill: f.u, light: min(1, f.n / 0.1) });
+      else if (f.do === "sweep") omens.put(RING, RUSH, f.x, y, f.z, S.wide, { fill: f.u, light: min(1, f.n / 0.1) });
     },
     // Once for every picture: the row before him, those that roll, and what lies about.
     show(omens, dt) {
@@ -274,6 +284,12 @@ export function createStorekeeper(g) {
     },
     open: K.open, push: 2.2,
     get carts() { return carts; }, get wrecks() { return wrecks; },
+    // The last blow: whatever he still had in his hands flies apart, and nothing rolls any more.
+    gone(f) {
+      for (const c of carts.splice(0)) { c.m.removeFromParent(); scatter(c.x, c.z, c.dir, c.l, 0.5); }
+      for (let i = 0; i < min(5, f.row || 0); i++) scatter(f.x + sin(f.dir) * (1 + i * 0.4), f.z + cos(f.dir) * (1 + i * 0.4), f.dir + (random() - 0.5) * 3, f.l || 0);
+      if (f.row > 0) g.cry("smash8", f, 1);
+    },
     clear() { for (const c of [...carts, ...wrecks]) c.m.removeFromParent(); carts.length = wrecks.length = 0; row?.removeFromParent(); },
   };
 }
