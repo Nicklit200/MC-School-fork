@@ -787,6 +787,7 @@ function earned() {
 // What the cart of the mine tips out lies on the shelves already. Who stands near reads it there.
 function unloaded(o, list) {
   if (!list || dist(o) > 12) return;
+  if (!s.count["once:mine"]) { s.count["once:mine"] = 1; speak("Первая вагонетка пошла."); }
   const at = boxAt(o);
   burst(at.x, 0.4, at.z, [0x8b8790, 0x5a5660], 7, 0.6, 0.07);
   Object.entries(tally(list.map((k) => ({ k, n: 1 })))).forEach(([k, n], i) => float({ x: at.x, z: at.z + i * 0.5 }, "+" + n + " " + ITEMS[k].name + " на склад"));

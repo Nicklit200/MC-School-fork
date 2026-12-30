@@ -217,7 +217,7 @@ export function mine() {
   frame(root);
   p.wheel = wheel(root);
   p.cart = cart(root);
-  p.rope = sink(new Kit().add("plain", new T.CylinderGeometry(0.5, 0.5, 1, 6, 8).translate(0, -0.5, 0), 0xc8a468, [0, 0, 0], [0.035, 1, 0.035]).mesh(root)).children[0];
+  p.rope = sink(new Kit().add("plain", new T.CylinderGeometry(0.5, 0.5, 1, 6, 8, true).translate(0, -0.5, 0), 0xc8a468, [0, 0, 0], [0.035, 1, 0.035]).mesh(root)).children[0];
   p.lumps = HEAP.map(() => {
     const m = new T.Mesh(lumpOf("iron"), deep.get(M.shiny));
     m.castShadow = m.receiveShadow = m.userData.shared = true;
