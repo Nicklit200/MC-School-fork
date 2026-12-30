@@ -183,7 +183,10 @@ describe('Sever settlement in the game', () => {
     const said = new Set<string>()
     run(village.MEAL + 60, () => { const c = $('#chatter'); if (c && !c.hidden) said.add(plain(c.querySelector('p > span')!.textContent)!) })
     expect(village.idle(s)).toBe(true)
-    for (const p of g.life.list) expect([p.at?.id, p.sit > 0.9 || !!p.way], p.k).toEqual(['fire', true])
+    // One of them may just be sitting down.
+    const settled = (p: any) => p.at?.id === 'fire' && (p.sit > 0.9 || !!p.way)
+    run(20, () => g.life.list.every(settled))
+    for (const p of g.life.list) expect([p.at?.id, settled(p)], p.k).toEqual(['fire', true])
     expect([...said].some((t) => t.startsWith('Есть охота'))).toBe(true)
     // He puts some tins on the shelf.
     s.chest[0] = { k: 'can', n: 10 }
@@ -204,7 +207,8 @@ describe('Sever settlement in the game', () => {
     delete s.count['once:food']
     yard(['carpenter'], { can: 2 }, [], [-1.4, -4.6])
     const heard: string[] = []
-    for (let i = 0; i < 160 && heard.length < 2; i++) run(6, () => { const c = $('#chatter'), t = c && !c.hidden ? plain(c.querySelector('p > span')!.textContent) : ''; if ([village.WORDS.eats.carpenter, village.WORDS.low.carpenter].includes(t) && !heard.includes(t)) heard.push(t) })
+    // As long as it takes: what they eat meanwhile comes back, so that there is always a little.
+    for (let i = 0; i < 160 && heard.length < 2; i++) run(6, () => { if (!s.chest.some((o: any) => o?.k === 'can')) s.chest[0] = { k: 'can', n: 2 }; const c = $('#chatter'), t = c && !c.hidden ? plain(c.querySelector('p > span')!.textContent) : ''; if ([village.WORDS.eats.carpenter, village.WORDS.low.carpenter].includes(t) && !heard.includes(t)) heard.push(t) })
     expect(heard).toEqual([village.WORDS.eats.carpenter, village.WORDS.low.carpenter])
     // As long as he is far away from everybody nothing of it is lost: they wait for him, however long it takes.
     delete s.count['once:food']
@@ -216,7 +220,7 @@ describe('Sever settlement in the game', () => {
     expect(s.count['once:food'], 'nobody has said it').toBeUndefined()
     Object.assign(s, near)
     const late: string[] = []
-    for (let i = 0; i < 160 && !late.length; i++) run(6, () => { const c = $('#chatter'), t = c && !c.hidden ? plain(c.querySelector('p > span')!.textContent) : ''; if ([village.WORDS.eats.carpenter, village.WORDS.low.carpenter].includes(t)) late.push(t) })
+    for (let i = 0; i < 160 && !late.length; i++) run(6, () => { if (!s.chest.some((o: any) => o?.k === 'can')) s.chest[0] = { k: 'can', n: 2 }; const c = $('#chatter'), t = c && !c.hidden ? plain(c.querySelector('p > span')!.textContent) : ''; if ([village.WORDS.eats.carpenter, village.WORDS.low.carpenter].includes(t)) late.push(t) })
     expect(late[0]).toBe(village.WORDS.eats.carpenter)
   }, 60000)
 

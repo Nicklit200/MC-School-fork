@@ -6,7 +6,8 @@ import { arrange, attempt, carry, forgot, stow } from "./stock.js";
 import { isGun, low, num, shots, sureOf } from "./guns.js";
 import { cuts, might, powered } from "./power.js";
 import { ROADS } from "./roads.js";
-import { bike, isFar, moto, petrol, steed } from "./cycle.js";
+import { bike, isBeyond, isFar, moto, petrol, steed } from "./cycle.js";
+import { GOOD, OBJECT, armed } from "./vault.js";
 import { glyph } from "./icons.js";
 import { play } from "./sound.js";
 
@@ -147,25 +148,27 @@ const FIT = {
   head: ["На голову", "Шапку шьют руками, каску куют на верстаке."], body: ["На тело", "Бронежилет делают на верстаке."], legs: ["На ноги", "Ищите в шкафах и чемоданах."], feet: ["Обувь", "Ищите в шкафах и чемоданах."], back: ["Рюкзаки", "Рюкзак шьют руками из шкур, верёвки и ткани."],
 };
 // What is still missing, the worst first. fog: he has to run, and somebody may get hold of him. On a motorcycle nobody does.
-export function lacks(s, fog, engine) {
+// to: where it leads, for a place that asks for more than all the others.
+export function lacks(s, fog, engine, to = 0) {
   if (engine) fog = false;
   const { knife, gun, quick, weapon } = s.gear;
   if (s.hp < maxHp(s) / 2) return "Здоровья мало, сначала подлечитесь";
   if (fog && !knife) return "Без ножа захват отнимет здоровье";
   if (fog && !gun) return "Без оружия в тумане можно только уклоняться";
+  if (to === OBJECT && !armed(s, GOOD)) return "Туда лучше с дробовиком или автоматом";
   if (!quick) return "Лечиться в пути будет нечем";
   return weapon ? "" : "В руке пусто, вблизи драться нечем";
 }
 // On foot, by bicycle or on the motorcycle, how far, and what kind of a way it is. The first one: see journey() in game.js.
 // on: what he rides, see rides() in cycle.js. goal: where all of it leads.
 export function route({ road, stop }, place, zone = 0, on = "") {
-  const to = road ? stop : place, { by } = road || Object.values(ROADS).find((r) => r.to === (place || zone)) || {}, ride = !!by && by !== "foot", engine = ride && on === "moto", how = engine ? "На мотоцикле" : ride ? "На велосипеде" : "Пешком", more = { goal: place, ...(engine ? { engine } : {}) };
+  const to = road ? stop : place, { by } = road || Object.values(ROADS).find((r) => r.to === (place || zone)) || {}, ride = !!by && by !== "foot", engine = ride && (on === "moto" || by === "moto"), how = engine ? "На мотоцикле" : ride ? "На велосипеде" : "Пешком", more = { goal: place, ...(engine ? { engine } : {}) };
   return road ? { ...more, to, how, go: ride ? "Ехать" : "Бежать", fog: true, risk: to || 3, word: to ? ZONES[to].risk : "Опасно", more: " через туман", far: road.length + " м" } : { ...more, to, how, go: "В путь", fog: false, risk: to, word: ZONES[to].risk, far: "дорога свободна" };
 }
 
 // He has both and is about to leave for a far place: then he may choose. dry: why the motorcycle has to stay at home.
 export function choice(s, goal) {
-  if (s.zone || !isFar(goal) || !bike(s) || !moto(s)) return null;
+  if (s.zone || !isFar(goal) || isBeyond(goal) || !bike(s) || !moto(s)) return null;
   const n = petrol(s), full = s.cycle.tank === 1;
   return { on: steed(s), dry: !n && !full, fuel: full ? "бак полон" + (n ? ", ещё " + n : "") : n ? num(n, "канистра", "канистры", "канистр") : "нет бензина" };
 }
@@ -231,7 +234,7 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
     return '<div class="steeds">' + one("bike", "Велосипед", way.fog ? way.far : "без бензина") + one("moto", "Мотоцикл", c.fuel, c.dry) + "</div>";
   }
   function self() {
-    const way = trip(), { to, fog } = way, lack = lacks(s, fog, way.engine), both = steeds(way), hurt = s.hp < maxHp(s), cure = hurt && remedy(), free = slotCount(s), bag = s.bag.slice(0, free), full = bag.filter(Boolean).length, more = PLACES.some((p) => offer(s, p));
+    const way = trip(), { to, fog } = way, lack = lacks(s, fog, way.engine, way.goal || to), both = steeds(way), hurt = s.hp < maxHp(s), cure = hurt && remedy(), free = slotCount(s), bag = s.bag.slice(0, free), full = bag.filter(Boolean).length, more = PLACES.some((p) => offer(s, p));
     const few = (o) => '<span class="' + (low(o) ? "few" : "") + '">' + (powered(o.k) ? cuts : shots)(o.w) + "</span>";
     const big = place("knife", "knife", () => "<b>Нож</b>спасёт от захвата в тумане", ["Нож", "спасёт от захвата"]) +
       place("gun", "gun", (o) => "<b>" + ITEMS[o.k].name + "</b>" + few(o) + "<br>точность " + sureOf(s, o.k) + "%", ["Огнестрел", "", "нет, только уклоняться"]) +

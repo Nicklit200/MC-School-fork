@@ -96,11 +96,22 @@ export const ROADS = {
     ],
     field: [[60, 230, 13, ["wreck", "wreck", "barrier"]], [230, 390, 13, ["wreck", "tyres", "crates"]], [390, 540, 12, ["wreck", "barrier", "wreck"]], [540, 700, 12, ["wreck", "barrier", "tyres", "crates"]]],
   },
+  // The old road of the army, from the quarry to the bunker. Only the motorcycle gets that far.
+  bunker: {
+    id: "bunker", from: 2, to: 7, by: "moto", length: 900, hard: 0, link: "Бункер связан с карьером.",
+    groups: [
+      { id: "post", name: "КПП", at: 185, n: 13, look: ["soldier", "walker", "citizen"] },
+      { id: "column", name: "Сгоревшая колонна", at: 375, n: 13, look: ["walker", "soldier", "citizen"] },
+      { id: "hedgehogs", name: "Ежи", at: 565, n: 13, look: ["soldier", "medic", "walker"] },
+      { id: "lights", name: "Прожекторы", at: 755, n: 13, look: ["soldier", "walker", "walker"] },
+    ],
+    field: [[70, 275, 17, ["barrier", "tyres", "drum"]], [275, 470, 16, ["wreck", "tyres", "crates"]], [470, 660, 18, ["barrier", "pallets", "rock"]], [660, 850, 17, ["drum", "crates", "barrier", "pipe"]]],
+  },
   // The next one. Nobody walks that far.
   air: { id: "air", from: 4, to: null, by: "moto", length: 900, groups: [], name: "Старый аэродром", needs: ["Мотоцикл", "Его соберёт механик, когда вы его найдёте"] },
 };
-// The roads that have to be run, whatever he runs them on.
-export const isRun = (road) => road.by === "foot" || road.by === "cycle";
+// The roads that have to be run, whatever he runs them on. One that leads nowhere yet is none of them.
+export const isRun = (road) => road.to !== null;
 export const RUNS = Object.values(ROADS).filter(isRun);
 // The names of those who live around a landmark. They only stand for a number: everybody he gets counts.
 export const foesOf = (g) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1));
@@ -185,7 +196,7 @@ export function startRun(s, road, back = false, seed = 1, { by = "", knife = fal
   };
   // Big ones wait for a motorcycle on every road, but only half as much stands in its way that nobody gets over. pace: the part of its speed it has now, off: he lies on the ground.
   // The two special kinds are meant for his feet and for the bicycle.
-  if (feel.engine) Object.assign(run, { wild: [], kinds: [...run.kinds.filter((k) => k !== "heavy"), "heavy"], pace: 1, off: null, rammed: 0, thin: rnd() * feel.thin, things: run.things.filter((o, i) => !o.high || i % 2) });
+  if (feel.engine) Object.assign(run, { wild: [], kinds: [...run.kinds.filter((k) => k !== "heavy"), "heavy"], pace: 1, off: null, rammed: 0, thin: rnd() * feel.thin, things: run.things.filter((o, i, all) => !o.high || (back ? all.length - 1 - i : i) % 2) });
   ahead(run, road, feel);
   return run;
 }

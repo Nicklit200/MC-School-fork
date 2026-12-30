@@ -2,10 +2,11 @@
 // colour of its own, so that he knows from above whom he has before him, in the dark as well. What they do is in kinds.js.
 import { Kit, ball, box, cone, cyl, human, joint, torus } from "./models.js";
 import { rand } from "./dice.js";
+import { HUE, dress, hold } from "./commandant.js";
 
 const P = Math.PI, { sin, cos, max, min, abs } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { const v = clamp(t); return v * v * (3 - 2 * v); };
 // The colour that stands for each of them: on his body, on the ground before he does something, and on the small map.
-export const HUES = { spitter: 0x86ff3c, bloater: 0xffc02e, screamer: 0xff3a78, leaper: 0xff7a22, riot: 0x5fb0ff, listener: 0xf6e9e2 };
+export const HUES = { spitter: 0x86ff3c, bloater: 0xffc02e, screamer: 0xff3a78, leaper: 0xff7a22, riot: 0x5fb0ff, listener: 0xf6e9e2, commandant: HUE };
 
 // Longer limbs: the joints move apart and what hangs between them is drawn out.
 const drawOut = (j, k) => { for (const c of j.children) if (!c.userData.joint) c.traverse((m) => m.isMesh && m.geometry.scale(1, k, 1)); };
@@ -120,6 +121,8 @@ const MAKE = {
     return r;
   },
 };
+// The one from the bunker has a file of his own.
+MAKE.commandant = dress;
 export const known = (kind) => !!MAKE[kind];
 export const brood = (kind, v, base) => MAKE[kind](base, v);
 
@@ -194,4 +197,5 @@ const STANCE = {
     left.rotation.set(0, 0.25 * hunts + tw(0), 0.12 * sin(f.idle * 2.3) + 0.2 * hunts); right.rotation.set(0, -0.25 * hunts - tw(2), -0.12 * sin(f.idle * 2.1) - 0.2 * hunts);
   },
 };
+STANCE.commandant = hold;
 export const stance = (kind, r, f) => STANCE[kind]?.(r, f);

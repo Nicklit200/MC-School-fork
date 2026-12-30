@@ -45,7 +45,7 @@ const THINGS = {
     b.box("*plain", 0x18242a, 0, 1.42, 2.278, 1.7, 0.46, 0.02).box("*plain", c, 0, 1.4, 2.285, 0.06, 0.5, 0.03).soft("*plain", 0x4a7f9a, 0, 2.08, 1.7, 0.7, 0.12, 0.2, 0.04);
     b.box("wood", 0x9a9478, 0, 0.8, -1.28, 2.2, 0.08, 3.9); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) b.box("wood", pick([0x8a8a68, 0x7e8060]), s * 1.08, 0.88 + i * 0.19, -1.28, 0.05, 0.17, 3.9); for (let i = 0; i < 3; i++) b.box("wood", 0x8a8a68, 0, 0.88 + i * 0.19, 0.64, 2.2, 0.17, 0.05);
     const arc = (z, k = 1) => [[1.12, 1.42], [1.12, 2.12], [0.84, 2.5], [0.3, 2.7], [-0.3, 2.7], [-0.84, 2.5], [-1.12, 2.12], [-1.12, 1.42]].map(([x, y]) => [x * k, 1.42 + (y - 1.42) * k, z]), rows = []; for (let i = 0; i <= 8; i++) rows.push(arc(-3.24 + i * 0.488, i % 2 ? 0.975 : 1)); b.loft("canvas", o.cover ?? 0xc8d0a4, rows, { closed: false, caps: false }).loft("canvas", o.cover ?? 0xc8d0a4, rows.map((r) => r.slice().reverse()), { closed: false, caps: false });
-    b.face("canvas", o.cover ?? 0xc8d0a4, arc(0.66), 0, 1); for (const s of [-1, 1]) b.box("*plain", 0xf0ece4, s * 1.135, 1.5, -1.3, 0.01, 0.62, 0.62).sign("redcross", s * 1.145, 1.52, -1.3, 0.58, 0.58, s * E);
+    b.face("canvas", o.cover ?? 0xc8d0a4, arc(0.66), 0, 1); for (const s of [-1, 1]) if (!o.army) b.box("*plain", 0xf0ece4, s * 1.135, 1.5, -1.3, 0.01, 0.62, 0.62).sign("redcross", s * 1.145, 1.52, -1.3, 0.58, 0.58, s * E);
     for (const [x, z] of b.bare ? [[-0.5, -1.9], [0.5, -1.8]] : [[-0.5, -2.6], [0.5, -2.7], [0, -1.7]]) b.box("grain", pick([0xc8a878, 0xb89868]), x, 0.88, z, 0.8, 0.62, 0.7, 0, wob(0.2));
     for (const s of [-1, 1]) for (const z of [2.6, -1.7, -2.85]) wheel(b, s * 0.92, 0.46, z, 0.46, 0.32, 0x5a6050);
   }],

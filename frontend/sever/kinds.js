@@ -6,6 +6,7 @@ import { HUES, stance } from "./brood.js";
 import { LINE, PUDDLE, RING, WAVE, createOmens } from "./omens.js";
 import { leadOf } from "./blows.js";
 import { whole } from "./lurk.js";
+import { TOLD_CHIEF, createCommandant } from "./commandant.js";
 import "./howls.js";
 
 const { hypot, sin, cos, atan2, min, max, abs, sign, random } = Math, clamp = (v, a, b) => max(a, min(b, v)), turned = (a) => atan2(sin(a), cos(a)), P = Math.PI;
@@ -44,6 +45,7 @@ export const TOLD = {
   screamer: ["Крикун", "Зовёт толпу. Ударьте, пока набирает воздух"],
   riot: ["Щитоносец", "Щит спереди. Перекатитесь ему за спину"],
   listener: ["Слухач", "Слепой, но слышит шаги. Пригнитесь"],
+  commandant: TOLD_CHIEF,
 };
 // Who comes with a horde, and in whose place: lv hordes have been beaten, wave: 1 to 3. The first one is as it always was, then
 // come those who burst, those who leap and spit, and at last the one who calls.
@@ -376,17 +378,20 @@ export function createKinds(g) {
   function greet(f) {
     const [name, text] = TOLD[f.kind], hue = "#" + HUES[f.kind].toString(16).padStart(6, "0");
     s.count["met:" + f.kind] = 1;
-    named = { f, t: 3.4 };
+    // The one who has a bar of his own above needs no plate as well.
+    named = f.kind === "commandant" ? null : { f, t: 3.4 };
     plate.textContent = name;
     line.innerHTML = "<b>" + name + "</b>" + text;
-    for (const el of [plate, line]) { el.style.setProperty("--hue", hue); el.hidden = false; }
+    for (const el of [plate, line]) { el.style.setProperty("--hue", hue); el.hidden = el === plate && !named; }
     // Between the tasks and the small map, under the bar of whoever he fights: nothing on the ground is hidden there.
     const side = (id, k) => document.getElementById(id)?.getBoundingClientRect()[k] || 0, from = max(side("quest", "right"), side("me", "right")) + 8, to = side("map", "left") - 8;
     if (to - from > 160) Object.assign(line.style, { left: (from + to) / 2 + "px", maxWidth: to - from + "px" });
     tip = 5;
     g.play("open", 0.7);
   }
-  const DO = { leaper, bloater, spitter, screamer, riot, listener }, shy = (f) => f.kind === "spitter" || f.kind === "screamer";
+  // The one from the bunker brings what he does with him, see commandant.js.
+  const chief = createCommandant(Object.setPrototypeOf({ cry, reach, open, pace: () => [vx, vz], stagger(long, k, way) { stagger(long, k); if (way) shove = { ...way }; } }, g));
+  const DO = { leaper, bloater, spitter, screamer, riot, listener, commandant: chief.act }, shy = (f) => f.kind === "spitter" || f.kind === "screamer";
   const marks = {
     leaper(f, y) {
       const K = OWN.leaper;
@@ -422,6 +427,7 @@ export function createKinds(g) {
     pace(f, dt) { if (!(f.haste > 0)) return 1; f.haste -= dt; return OWN.screamer.haste; },
     // Has he heard the hero now? Nothing for everybody who has eyes.
     hears(f, d, dt) {
+      if (f.kind === "commandant") return chief.hears(f, d, dt, hypot(vx, vz), g.sneaking);
       if (f.kind !== "listener") return;
       const K = OWN.listener, v = hypot(vx, vz), r = g.sneaking ? 0 : v > 3.2 ? K.run : v > 0.7 ? K.walk : 0, on = d < 0.75 || (d < r && (d < r * K.wall || !g.world.between(f, s)));
       f.since = on ? 0 : (f.since ?? 9) + dt;
@@ -430,15 +436,17 @@ export function createKinds(g) {
       return on;
     },
     // Something loud: he hears it from everywhere and knows where it was.
-    heard(r, at) { for (const f of g.foes) if (f.kind === "listener" && far(f, at) < r * 3 && !g.hidden(f)) { if (!f.alert) cry("clicks", f); f.ear = { x: at.x, z: at.z, l: flat(at) }; f.alert = true; f.calm = 0; f.vain = 0; if (far(at, s) < 1) f.since = 0; } },
+    heard(r, at) { for (const f of g.foes) if ((f.kind === "listener" || f.kind === "commandant") && far(f, at) < r * 3 && !g.hidden(f) && !(f.kind === "commandant" && chief.waits(f))) { if (!f.alert) cry("clicks", f); f.ear = { x: at.x, z: at.z, l: flat(at) }; f.alert = true; f.calm = 0; f.vain = 0; if (far(at, s) < 1) f.since = 0; } },
     // How much of a blow or a shot he feels, or nothing at all. k: with what, mighty: with the whole weight, by: who strikes, if
     // that is not the hero.
     takes(f, n, k, mighty = false, by = s) {
-      if (f.do === "lie") { g.float(f, "×2", "crit"); return n * 2; }
+      // Whoever hits him from the door has woken him.
+      if (f.kind === "commandant") Object.assign(f, { woken: true, sleep: false, alert: true, calm: 0 });
+      if (f.do === "lie") { const q = f.kind === "commandant" ? chief.open : 2; g.float(f, "×" + q, "crit"); return n * q; }
       // Whoever is hit has to begin again.
       if (f.do === "coil" || f.do === "spit") { end(f); f.rest = f.kind === "leaper" ? 0.8 : 1.3; }
       if (f.do === "breath") { end(f); f.rest = OWN.screamer.choke; f.stun = 0.9; g.float(f, "Не крикнет", "good"); cry("choke", f); }
-      if (f.kind === "listener") { f.since = by === s ? 0 : 9; f.ear = { x: by.x, z: by.z, l: flat(by) }; }
+      if (f.kind === "listener" || f.kind === "commandant") { f.since = by === s ? 0 : 9; f.ear = { x: by.x, z: by.z, l: flat(by) }; }
       if (f.kind !== "riot" || f.bare) return n;
       const on = before(f, by);
       if (on > OWN.riot.front) return void ward(f, k, mighty, by);
@@ -448,7 +456,7 @@ export function createKinds(g) {
       return n * 2;
     },
     // His blow has reached the hero.
-    lands(f) { if (f.kind === "riot" && !f.bare) { shove = { x: sin(f.dir), z: cos(f.dir), d: OWN.riot.push }; cry("shove", f); } },
+    lands(f) { if (f.kind === "commandant") { shove = { x: sin(f.dir), z: cos(f.dir), d: chief.push }; f.rest = min(f.rest, 0.35); cry("shove", f); } if (f.kind === "riot" && !f.bare) { shove = { x: sin(f.dir), z: cos(f.dir), d: OWN.riot.push }; cry("shove", f); } },
     // The last blow has fallen. True: he is not quite dead yet.
     last(f) {
       if (f.kind !== "bloater" || f.spent) return false;
@@ -475,6 +483,8 @@ export function createKinds(g) {
       if (balls.length && (drops -= dt) < 0) { drops = 0.035; for (const b of balls) { const [x, y, z] = fly(b); g.burst(x, y - g.floor(), z, [HUES.spitter, 0x5fae2a], 1, 0.25, 0.07); } }
       burn(dt);
       if (g.gone) return;
+      chief.tick(dt);
+      if (g.gone) return;
       if (tip > 0 && (tip -= dt) <= 0) line.hidden = true;
       if (named && (named.t -= dt) <= 0) { named = null; plate.hidden = true; }
       // Of the one who only hears he should know before he is heard.
@@ -487,8 +497,10 @@ export function createKinds(g) {
       for (const f of g.foes) {
         if (!f.g.visible) continue;
         if (f.do) marks[f.kind]?.(f, g.foot(f));
+        if (f.do && f.kind === "commandant") chief.marks(f, g.foot(f), omens);
         if (f.haste > 0) omens.put(WAVE, HUES.screamer, f.x, g.foot(f), f.z, 0.8, { fill: (f.haste * 1.6) % 1 ? 1 - ((f.haste * 1.6) % 1) : 0, light: 0.9 * min(1, f.haste) });
       }
+      chief.show(omens);
       for (const b of balls) { const [x, y, z] = fly(b); omens.ball(HUES.spitter, x, y, z, 0.34); omens.ball(0xdcff9a, x, y + 0.05, z, 0.19); aimed(b.x, b.to, b.z, (b.wait + b.t) / (b.wait + b.long), 1); }
       for (const w of waves) omens.put(w.full ? RING : WAVE, w.hue, w.x, w.y, w.z, w.r, { fill: w.full ? 1 : w.t / w.long, light: (w.full ? 1.6 : 1.2) * (1 - w.t / w.long), own: w.own });
       omens.end();
@@ -503,8 +515,13 @@ export function createKinds(g) {
       if (!line.hidden) line.style.opacity = min(1, tip * 2.5);
     },
     // Another place, or the same one again.
-    clear() { waves.length = balls.length = pools.length = 0; shove = named = null; burnt = scorched = 0; reel = tip = 0; plate.hidden = line.hidden = true; px = s.x; pz = s.z; vx = vz = 0; },
+    // He is dead: his gas goes with him.
+    gone(f) { if (f.kind === "commandant") chief.clear(); },
+    clear() { chief.clear(); waves.length = balls.length = pools.length = 0; shove = named = null; burnt = scorched = 0; reel = tip = 0; plate.hidden = line.hidden = true; px = s.x; pz = s.z; vx = vz = 0; },
     get puddles() { return pools; },
+    get clouds() { return chief.clouds; },
+    // Noise does not call him out of his room, see commandant.js.
+    stays: (f) => f.kind === "commandant" && chief.waits(f),
     get balls() { return balls; },
     get omens() { return omens.drawn; },
   };
