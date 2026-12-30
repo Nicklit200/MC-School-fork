@@ -45,12 +45,12 @@ server {
     #   connect-src  adds the configured LiveKit signalling origin (wss + https).
     #                Empty by default, so the policy is unchanged when the
     #                feature is off. WebRTC media itself is not governed by CSP.
+    #                www.googleapis.com takes lesson recordings: the teacher's browser
+    #                sends the video straight to an upload session of Google Drive.
     #   media-src    blob: — LiveKit attaches media through blob/object URLs.
-    #                RECORDING_CSP_ORIGINS adds the bucket that lesson recordings are
-    #                uploaded to and played from; empty while the feature is off.
     #   worker-src   blob: — the client runs audio processing in workers created
     #                from blobs.
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob: ${RECORDING_CSP_ORIGINS}; worker-src 'self' blob:; connect-src 'self' ${LIVEKIT_CSP_ORIGINS} ${RECORDING_CSP_ORIGINS}; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' ${LIVEKIT_CSP_ORIGINS} https://www.googleapis.com; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
 
     # Honoured only over HTTPS; safe to send on HTTP (browsers ignore it there).
     # Camera and microphone require a secure context: outside localhost the app

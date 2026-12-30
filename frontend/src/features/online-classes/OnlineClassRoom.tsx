@@ -790,8 +790,8 @@ function RoomBody({
 {!archiving && !exitPending && <button type="button" onClick={() => setArchiveNotice(null)}
             aria-label={language === 'DE' ? 'Speicherhinweis schließen' : language === 'UK' ? 'Закрити сповіщення про збереження' : 'Закрыть уведомление о сохранении'}>×</button>}
         </div>}
-        {service && <LessonRecordingBar classId={classId} ownerId={currentUserId} isHost={connection.host} recordingActive={recordingState === 'ACTIVE'}
-          onAvailable={setBrowserRecording} />}
+        <LessonRecordingBar classId={classId} ownerId={currentUserId} isHost={connection.host} recordingActive={recordingState === 'ACTIVE'}
+          onAvailable={setBrowserRecording} />
         {!browserRecording && <RecordingControls
           classId={classId}
           isHost={connection.host}

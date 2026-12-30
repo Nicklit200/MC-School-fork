@@ -121,6 +121,7 @@ export function Layout({ children }: { children: ReactNode }) {
             { to: '/admin/learning-time', label: language === 'DE' ? 'Lernzeit' : language === 'UK' ? 'Час навчання' : 'Время обучения' },
             { to: '/admin/kolyn-usage', label: language === 'DE' ? 'Kolyn-Statistik' : language === 'UK' ? 'Статистика Kolyn' : 'Статистика Kolyn' },
             { to: '/admin/lessons', label: language === 'DE' ? 'Unterricht' : language === 'UK' ? 'Уроки школи' : 'Уроки школы' },
+            { to: '/admin/recordings', label: language === 'DE' ? 'Aufnahmen' : language === 'UK' ? 'Запис уроків' : 'Запись уроков' },
             { to: '/admin/trial-lessons', label: language === 'DE' ? 'Probestunden' : language === 'UK' ? 'Пробні уроки' : 'Пробные уроки' },
             { to: '/admin/leads', label: language === 'DE' ? 'Anfragen' : language === 'UK' ? 'Заявки' : 'Заявки' },
             { to: '/admin/site-visits', label: language === 'DE' ? 'Besuche' : language === 'UK' ? 'Спроби відвідувачів' : 'Попытки посетителей' },

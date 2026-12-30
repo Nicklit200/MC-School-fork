@@ -9,7 +9,7 @@ import { RecordingUpload, type UploadResult } from './uploader';
  * The one recording this page can make, and the uploads that go on after it. It lives outside
  * React on purpose: leaving the lesson room must not lose the last minutes of a lesson.
  */
-export type RecordingProblem = 'unsupported' | 'teacherLimit' | 'platformLimit' | 'storage' | 'browser';
+export type RecordingProblem = 'unsupported' | 'driveFull' | 'driveMissing' | 'consent' | 'storage' | 'browser';
 export interface RecorderView {
   phase: 'idle' | 'starting' | 'recording';
   classId: string | null;
@@ -66,11 +66,11 @@ onRecorder(() => {
 
 const problemOf = (error: unknown): RecordingProblem => {
   const code = error instanceof ApiRequestError ? error.errorCode : '';
-  return code === 'RECORDING_TEACHER_LIMIT' ? 'teacherLimit'
-    : code === 'RECORDING_PLATFORM_LIMIT' ? 'platformLimit' : error instanceof ApiRequestError ? 'storage' : 'browser';
+  return code === 'RECORDING_DRIVE_FULL' ? 'driveFull' : code === 'RECORDING_DRIVE_MISSING' ? 'driveMissing'
+    : code === 'RECORDING_CONSENT_MISSING' ? 'consent' : error instanceof ApiRequestError ? 'storage' : 'browser';
 };
 
-export async function startRecording(options: { classId: string; ownerId: string; room: Room; stage: () => Element | null; fps: number; videoKbps: number; minPartBytes: number }) {
+export async function startRecording(options: { classId: string; ownerId: string; room: Room; stage: () => Element | null; fps: number; videoKbps: number; chunkBytes: number }) {
   if (running || view.phase !== 'idle') return;
   const mimeType = recordingFormat();
   if (!mimeType) { set({ problem: 'unsupported' }); return; }
@@ -83,10 +83,9 @@ export async function startRecording(options: { classId: string; ownerId: string
       videoKeyFrameIntervalDuration: 4000 } as MediaRecorderOptions);
     id = (await recordingApi.start(options.classId, mimeType.replace(/"/g, ''))).recordingId;
     const upload = await RecordingUpload.begin({ id, classId: options.classId, ownerId: options.ownerId, mimeType }, await pieceStore(), {
-      // A little over what the storage accepts: about one part a minute.
-      partBytes: Math.round(options.minPartBytes * 1.2),
+      partBytes: options.chunkBytes,
       onProgress: () => set({ offline: upload.offline }),
-      onStopped: why => { if (running?.id === upload.id) { set({ problem: why === 'limit' ? 'teacherLimit' : 'storage' }); void stopRecording(); } },
+      onStopped: why => { if (running?.id === upload.id) { set({ problem: why === 'limit' ? 'driveFull' : 'storage' }); void stopRecording(); } },
     });
     const now: Running = { classId: options.classId, id, recorder, composer, upload, release: hold(id), since: performance.now(), timer: 0, beat: 0 };
     recorder.ondataavailable = event => { if (event.data.size) void upload.add(event.data); };
