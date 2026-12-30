@@ -36,9 +36,10 @@ export const tie = (text) => { for (let i = 0; i < 2; i++) text = text.replace(/
 // A plate is as wide as its longest line: where words go on in the next one the box keeps its full width otherwise.
 export function fit(el, words = el) {
   el.style.width = "";
-  const of = document.createRange();
-  of.selectNodeContents(words);
-  const lines = [...(of.getClientRects?.() || [])].filter((b) => b.width > 0), wide = Math.max(...lines.map((b) => b.right)) - Math.min(...lines.map((b) => b.left)), css = getComputedStyle(words);
+  // Only the letters count: a block with a name in it is as wide as the whole plate.
+  const of = document.createRange(), walk = document.createTreeWalker(words, NodeFilter.SHOW_TEXT), lines = [];
+  while (of.getClientRects && walk.nextNode()) { of.selectNodeContents(walk.currentNode); lines.push(...of.getClientRects()); }
+  const wide = Math.max(...lines.map((b) => b.right)) - Math.min(...lines.map((b) => b.left)), css = getComputedStyle(words);
   if (lines.length > 1 && wide > 0) el.style.width = Math.ceil(wide + (parseFloat(css.paddingLeft) || 0) + (parseFloat(css.paddingRight) || 0) + 1) + "px";
 }
 // The free place that is nearest to where a plate of this size should be: how far it is from there. all: what it may not
