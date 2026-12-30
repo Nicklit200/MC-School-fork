@@ -109,6 +109,8 @@ export function createLife(g) {
   const loud = (p, v = 1) => Math.max(0, 1 - far(p.o, s) / 13) * v, floor = (o) => (g.world.floor ? g.world.floor(o.x, o.z) : 0);
   const free = (q, r = 0.26) => !g.world.blocked(q.x, q.z, r) && Math.max(Math.abs(q.x), Math.abs(q.z)) < g.world.edge - 1.2;
   const clear = (a, b, r = 0.27) => { const l = far(a, b), n = Math.ceil(l / 0.2); for (let i = 1; i <= n; i++) if (g.world.blocked(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n, r, "hero")) return false; return true; };
+  // The player has not said yet where this one may live: he waits at the fire, does nothing else and talks with nobody.
+  const guest = (p) => !!s.folk[p.k]?.raw;
   const done = (p) => p.home?.t !== "camp", door = (p) => HOMES[p.k]?.door || 0;
   // Before his door there is always a place to stand, unless something was put there. Then the next one will do.
   const step = (p) => [0, 0.45, -0.45, 0.9].map((x) => beside(p.home, door(p) + x, 1.66)).find((q) => free(q)) || nearby(beside(p.home, 0.9, 1.9)) || p.o;
@@ -140,7 +142,7 @@ export function createLife(g) {
     door: (p) => [{ ...beside(p.home, 0.9, 1.9), look: beside(p.home, 1.1, 6) }, { ...step(p), look: beside(p.home, 0, 6) }],
     // Whoever stands somewhere with time to spare gets a visit, the one the hero can see first.
     chat(p) {
-      const q = list.filter((v) => v !== p && v.at && !v.way && !v.pal && !v.inside && v.at.id !== "well").sort((a, b) => far(a.o, s) - far(b.o, s))[0];
+      const q = list.filter((v) => v !== p && v.at && !v.way && !v.pal && !v.inside && v.at.id !== "well" && !guest(v)).sort((a, b) => far(a.o, s) - far(b.o, s))[0];
       return q ? round(q.o, 1.25, 12).map((v) => ({ ...v, look: q.o, pal: q })) : [];
     },
   };
@@ -149,6 +151,11 @@ export function createLife(g) {
   const find = (p, id, shy = ["work", "fire", "well"].includes(id) ? SHY + 0.2 : 1.2) => PLACES[id](p).find((q) => free(q) && far(q, s) > shy && !taken(p, q) && g.world.joined(p.o, q, "hero"));
 
   function next(p) {
+    if (guest(p)) {
+      const q = find(p, "fire");
+      if (q) { go(p, { id: "fire", ...q }); p.left = 1e9; } else Object.assign(p, { at: { id: "wait", x: p.o.x, z: p.o.z }, left: 5, way: null });
+      return;
+    }
     const due = hush < 30 && far(p.o, s) < 16, order = Object.entries(ROUND).filter(([id]) => id !== p.was).map(([id, [often]]) => [id, dice() * often * (id === "chat" && due ? 4 : 1)]).sort((a, b) => b[1] - a[1]);
     // With a log on his shoulder there is only one way.
     if (p.load && !done(p)) order.unshift(["build"]);
@@ -305,6 +312,8 @@ export function createLife(g) {
   function stay(p, d, dt) {
     const { o, at } = p;
     if (!at) return next(p);
+    // His tent stands: the waiting is over.
+    if (p.left > 1e6 && !guest(p)) p.left = 0;
     // Something has grown up where he stands.
     if ((p.check = (p.check || 0) - dt) < 0) { p.check = 1; if (g.world.blocked(o.x, o.z, 0.16)) { const q = nearby(o); if (q) return go(p, { id: "wait", ...q }); } }
     p.t += dt;
@@ -385,7 +394,8 @@ export function createLife(g) {
     glance = 0.3;
     let sum = 0;
     for (const p of list) {
-      const h = p.home, age = s.time - s.folk[p.k].t;
+      // Before the tent has its place nothing grows around it.
+      const h = p.home, age = guest(p) ? 0 : s.time - s.folk[p.k].t;
       if (h.t === "camp") {
         const n = h.g.userData.grow?.(age / SETTLE);
         if (n !== p.logs) {
@@ -407,7 +417,7 @@ export function createLife(g) {
   // ---------- what they say ----------
   const bubble = { el: null, w: 0, h: 0 };
   function say(p, text, look = 2) {
-    if (!bubble.el) { bubble.el = document.createElement("div"); bubble.el.id = "chatter"; (document.getElementById("hud") || document.body).append(bubble.el); }
+    if (!bubble.el) { bubble.el = document.createElement("div"); bubble.el.id = "chatter"; document.body.append(bubble.el); }
     const { el } = bubble;
     el.hidden = !text;
     if (!text) return true;
@@ -455,15 +465,15 @@ export function createLife(g) {
     if (hush > 0 || (look -= dt) > 0) return;
     look = 0.7;
     if (alarm || !g.calm()) return;
-    const here = list.filter((p) => !p.inside && !p.way && !p.aside && !p.out && p.at && far(p.o, s) < NEAR && far(p.o, s) > 1.1);
+    const here = list.filter((p) => !guest(p) && !p.inside && !p.way && !p.aside && !p.out && p.at && far(p.o, s) < NEAR && far(p.o, s) > 1.1);
     if (!here.length) return;
     // Who stands together: all around the fire, or two of them.
     const groups = [];
     for (const p of here) { const near = here.filter((q) => q === p || far(q.o, p.o) < 2.7); if (near.length > 2) groups.push(near); for (const q of near) if (q !== p) groups.push([p, q]); if (near.length < 2 && !list.some((q) => q !== p && !q.inside && far(q.o, p.o) < 4)) groups.push([p]); }
     groups.sort((a, b) => b.length - a.length + (dice() - 0.5) * 1.6);
-    const q = mood(s, news && now - news.t < 240 ? news.id : "", list.filter((p) => !done(p)).map((p) => p.k));
+    const q = mood(s, news && now - news.t < 240 ? news.id : "", list.filter((p) => !done(p) && !guest(p)).map((p) => p.k));
     // Two are better than one: for a while they wait whether somebody comes by before one of them talks to himself.
-    if (list.length > 1 && !q.news && (hush > -18 || list.some((p) => p.way && p.at?.pal && far(p.at, s) < NEAR))) { for (let i = groups.length; i--;) if (groups[i].length < 2) groups.splice(i, 1); }
+    if (list.filter((p) => !guest(p)).length > 1 && !q.news && (hush > -18 || list.some((p) => p.way && p.at?.pal && far(p.at, s) < NEAR))) { for (let i = groups.length; i--;) if (groups[i].length < 2) groups.splice(i, 1); }
     // First whoever has something new to say, then what was said long ago.
     for (const [who, old] of [...groups.map((v) => [v, -1]), ...groups.map((v) => [v, now - AGAIN])]) {
       q.fire = who.every((p) => p.at.id === "fire");
@@ -511,9 +521,10 @@ export function createLife(g) {
       for (const p of list) {
         if (alarm) { hide(p, true); continue; }
         const o = p.o, new_ = s.time - s.folk[p.k].t < 5, all = new_ ? ["door"] : Object.keys(ROUND).filter((id) => id !== "chat").sort(() => dice() - 0.5);
+        if (guest(p)) { all.splice(0, 9, "fire", "door"); if (p.home.t === "hut") { p.home.t = "camp"; g.world.restyle?.(p.home); } }
         if (g.world.blocked(o.x, o.z, 0.2)) Object.assign(o, step(p));
         const id = all.find((id) => (p.at = find(p, id, 2.2))), look = p.at?.look;
-        if (p.at) { Object.assign(p.at, { id }); Object.assign(o, { x: p.at.x, z: p.at.z }); p.left = between(5, 16); }
+        if (p.at) { Object.assign(p.at, { id }); Object.assign(o, { x: p.at.x, z: p.at.z }); p.left = guest(p) ? 1e9 : between(5, 16); }
         if (look) p.dir = Math.atan2(look.x - o.x, look.z - o.z);
         place(p);
       }

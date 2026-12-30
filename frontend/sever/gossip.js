@@ -9,12 +9,14 @@ import { line } from "./people.js";
 const S = "gunsmith", E = "carpenter", T = "smelter";
 // What is going on, read from the state once for every talk. news: what has just happened, homes: who is still building his.
 export function mood(s, news = "", homes = []) {
+  // Where somebody was found is another place in every game.
+  const from = (k) => Object.keys(s.cast || {}).find((p) => s.cast[p] === k) || { [S]: "cell", [E]: "lodge", [T]: "adit" }[k];
   const all = room(s), n = used(s), forts = s.built.filter((b) => FORT.includes(b.t)), made = (k) => s.count["craft:" + k] > 0, step = (k) => (s.folk[k] ? line(s, k)?.id : "");
   return {
     news, full: !!s.count["open:chest"] && n >= all * 0.9, empty: !!s.count["open:chest"] && n <= Math.max(3, all * 0.2),
     hungry: s.food < 40, thirsty: s.water < 40, hurt: s.hp < maxHp(s) * 0.6, strong: s.home.grade > 0, chainsaw: made("chainsaw"), minigun: made("minigun"), mine: !!built(s, "mine"), titan: made("titanbar"),
     walls: forts.length > 0, cracked: forts.some((b) => b.hp < fortHp(b, s) * 0.6), won: s.hordes > 0, siren: !!built(s, "siren"), bare: !s.gear.gun, few: !!s.gear.gun && s.gear.gun.w < 8,
-    furnace: !!built(s, "furnace"), builds: (k) => homes.includes(k), step, task: (k) => !!current(s)?.tasks.some((t) => t.key === k),
+    furnace: !!built(s, "furnace"), builds: (k) => homes.includes(k), step, from, here: (k) => !!s.folk[k] && !s.folk[k].raw, task: (k) => !!current(s)?.tasks.some((t) => t.key === k),
   };
 }
 // Every one: who says what, one after the other, and when it fits. Without a condition it always does.
@@ -34,7 +36,7 @@ export const TALKS = [
   talk(null, [S, "Топор у тебя тупой."], [E, "Он не тупой. Он вдумчивый."]),
   talk(null, [E, "Стул тебе сделал."], [S, "Я стоя люблю. Но спасибо."]),
   talk(null, [S, "Это ты утром пел?"], [E, "Я строгал. Рубанок пел."]),
-  talk(null, [E, "Когда ты в последний раз отдыхал?"], [S, "В клетке. Два месяца."]),
+  talk((q) => q.from(S) === "cell", [E, "Когда ты в последний раз отдыхал?"], [S, "В клетке. Два месяца."]),
   talk((q) => q.builds(E), [S, "Избу строишь или дворец?"], [E, "Избу. Но с характером."]),
   talk((q) => q.builds(S), [E, "Угол у тебя гуляет."], [S, "Нагуляется и встанет."]),
   talk((q) => q.strong, [E, "Дом теперь сто лет простоит."], [S, "Мне бы до пятницы."]),
@@ -54,7 +56,7 @@ export const TALKS = [
   talk(null, [T, "Сколько раз кукушка кричала?"], [E, "Ни разу. Дятел перебил."]),
   talk(null, [E, "Сядь, передохни."], [T, "Сяду, когда металл остынет."]),
   talk(null, [E, "Песню бы спеть."], [T, "Лучше гвозди забей. Звук тот же."]),
-  talk(null, [E, "Тебе дверь на какую сторону?"], [T, "На ту, где нет Семёна."]),
+  talk((q) => q.here(S), [E, "Тебе дверь на какую сторону?"], [T, "На ту, где нет Семёна."]),
   talk(null, [T, "Сколько весит твой дом?"], [E, "Душевно весит."], [T, "Запишу: много."]),
   talk(null, [E, "Смотри, какой закат."], [T, "Градусов восемьсот."]),
   talk(null, [T, "Дерево горит при трёхстах градусах."], [E, "Вот и держись от него подальше."]),
@@ -73,7 +75,7 @@ export const TALKS = [
   talk(null, [T, "Ствол кривой."], [S, "Ствол прямой. Это ты криво стоишь."]),
   talk(null, [S, "Опять кашляешь?"], [T, "Это не я. Это печь."]),
   talk(null, [T, "Молоток нужен?"], [S, "Мне тишина нужна."], [T, "Тишину не куём."]),
-  talk(null, [S, "Когда ты мылся последний раз?"], [T, "В карьере дождь был."]),
+  talk((q) => q.from(T) === "adit", [S, "Когда ты мылся последний раз?"], [T, "В карьере дождь был."]),
   talk(null, [T, "Что чинишь?"], [S, "Характер."], [T, "Деталей не хватит."]),
   talk(null, [T, "Ты во сне командуешь."], [S, "И как, слушаются?"], [T, "Печь погасла."]),
   talk(null, [T, "У тебя сажа в бороде."], [S, "У меня хоть борода есть."]),
@@ -101,7 +103,9 @@ export const TALKS = [
   talk(null, [S, "Мертвец тоже человек. Был."]),
   talk(null, [S, "Масло, ветошь и тишина. Больше ничего не надо."]),
   talk(null, [S, "Кто рано встаёт, тот первый стреляет."]),
-  talk(null, [S, "В депо я спал сидя. Тут хоть лечь можно."]),
+  talk((q) => q.from(S) === "cell", [S, "В клетке я спал сидя. Тут хоть лечь можно."]),
+  talk((q) => q.from(S) === "lodge", [S, "В сторожке мыши по мне маршировали. Строем."]),
+  talk((q) => q.from(S) === "adit", [S, "В штольне тихо было. Как в хорошем сейфе."]),
   talk(null, [S, "Не свисти. Денег у нас и так нет."]),
   talk(null, [S, "Кашу маслом не испортишь. Затвор тоже."]),
   talk(null, [S, "Раньше я часы чинил. Потом время кончилось."]),
@@ -144,6 +148,9 @@ export const TALKS = [
   talk(null, [E, "Щепка в пальце, зато дело в руках."]),
   talk(null, [E, "Дом без кота не дом. Где бы кота взять?"]),
   talk(null, [E, "Сучок в доске как родинка. Пусть будет."]),
+  talk((q) => q.from(E) === "cell", [E, "В клетке одно железо было. Тоска без дерева."]),
+  talk((q) => q.from(E) === "lodge", [E, "Сторожка добрая была. Дверь только жалко."]),
+  talk((q) => q.from(E) === "adit", [E, "В штольне темно, как в дупле. Тут светло."]),
   talk((q) => q.hungry, [E, "Садись к огню, поешь. Силы нужны."]),
   talk((q) => q.thirsty, [E, "Водички попей. Колодец добрый."]),
   talk((q) => q.hurt, [E, "Рана не сучок, сама не зарастёт. Перевяжи."]),
@@ -168,7 +175,9 @@ export const TALKS = [
   talk(null, [T, "Дым вверх, металл вниз. Всё по плану."]),
   talk(null, [T, "Обед по расписанию. Расписания нет."]),
   talk(null, [T, "Руки чистые. Непорядок."]),
-  talk(null, [T, "Под землёй было тише. И темнее."]),
+  talk((q) => q.from(T) === "cell", [T, "Клетку варили криво. Стыдно было сидеть."]),
+  talk((q) => q.from(T) === "lodge", [T, "Сторожка вся из дерева. Боялся чихнуть."]),
+  talk((q) => q.from(T) === "adit", [T, "Под землёй было тише. И темнее."]),
   talk(null, [T, "Говорят, огонь успокаивает. Проверяю."]),
   talk(null, [T, "Я не молчу. Я остываю."]),
   talk(null, [T, "Снег тоже плавится. Но без пользы."]),
