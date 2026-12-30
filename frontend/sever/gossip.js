@@ -17,7 +17,7 @@ export function mood(s, news = "", homes = []) {
     news, full: !!s.count["open:chest"] && n >= all * 0.9, empty: !!s.count["open:chest"] && n <= Math.max(3, all * 0.2),
     hungry: s.food < 40, thirsty: s.water < 40, hurt: s.hp < maxHp(s) * 0.6, strong: s.home.grade > 0, chainsaw: made("chainsaw"), minigun: made("minigun"), mine: !!built(s, "mine"), titan: made("titanbar"),
     walls: forts.length > 0, cracked: forts.some((b) => b.hp < fortHp(b, s) * 0.6), won: s.hordes > 0, siren: !!built(s, "siren"), bare: !s.gear.gun, few: !!s.gear.gun && s.gear.gun.w < 8,
-    furnace: !!built(s, "furnace"), builds: (k) => homes.includes(k), step, from, here: (k) => !!s.folk[k] && !s.folk[k].raw, fought: (k) => !!s.count["met:" + k], task: (k) => !!current(s)?.tasks.some((t) => t.key === k),
+    furnace: !!built(s, "furnace"), builds: (k) => homes.includes(k), step, from, here: (k) => !!s.folk[k] && !s.folk[k].raw, fought: (k) => !!s.count["way:" + k], task: (k) => !!current(s)?.tasks.some((t) => t.key === k),
   };
 }
 // Every one: who says what, one after the other, and when it fits. Without a condition it always does.

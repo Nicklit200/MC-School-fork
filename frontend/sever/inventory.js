@@ -436,6 +436,8 @@ export function restore(raw, oldRaw) {
       if (!s.allied) {
         if (s.follow) Object.assign(s.follow, { met: 0, go: 1 });
         for (const k of Object.keys(FOLK)) if ((s.count?.["out:" + k] || s.folk?.[k]) && !(s.follow?.k === k && s.follow.own)) s.count["own:" + k] = 1;
+        // Who was lost on the way waits at his open door.
+        for (const k of Object.keys(FOLK)) if (s.count?.["out:" + k] && !s.folk?.[k] && s.follow?.k !== k) s.count["way:" + k] = 1;
         if (Object.keys(s.count || {}).some((k) => /^call/.test(k)) && Object.keys(FOLK).some((k) => !s.folk?.[k] && s.follow?.k !== k)) s.news = { ...s.news, allies: true };
         s.allied = 1;
       }

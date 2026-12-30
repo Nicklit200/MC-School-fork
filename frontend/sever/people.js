@@ -1,5 +1,5 @@
 // The people of the village. Places and persons are two things: who sits in the lodge, in the adit or in the cage is drawn
-// anew in every game, and nobody knows his name and his trade before he lives at the base.
+// anew in every game, and nobody knows his name and his trade before he has said it himself.
 // Only rules and words, no picture, so that tests can cover them.
 import { FOLK, PRINTS, SPOT, STEPS } from "./data.js";
 import { built, levelOf } from "./inventory.js";
@@ -28,10 +28,13 @@ export const heard = (p) => (p === "cell" ? "call" : "call:" + p);
 export const guest = (s, k) => !!s.folk[k]?.raw;
 // He has a place of his own and works for him.
 export const lives = (s, k) => !!s.folk[k] && !guest(s, k);
-// They have talked after he was free: since then his name and his trade are known.
-export const met = (s, k) => (s.follow?.k === k ? !!s.follow.met : !!s.folk[k] && (!guest(s, k) || !!s.folk[k].met));
+// He has said who he is, see invite.js: since then his name and his trade are known.
+export const met = (s, k) => !!s.count["met:" + k] || lives(s, k);
 export const nameOf = (s, k) => (met(s, k) ? FOLK[k].name : "Незнакомец");
 export const jobOf = (s, k) => (met(s, k) ? FOLK[k].job : "");
+// Whom one calls, when one calls him.
+const WHOM = { gunsmith: "оружейника", carpenter: "плотника", smelter: "плавильщика", mechanic: "механика" };
+export const whom = (s, k) => (met(s, k) && WHOM[k]) || "его";
 
 const SMOKE = STEPS.findIndex((v) => v.tasks.some((t) => t.key === "craft:spear")), at = (s, p) => s.cast[p], calm = (s) => Object.keys(FOLK).every((k) => !guest(s, k)) && !s.follow;
 // When somebody can be heard from there. One after the other: the next one only when the one before has a roof.
@@ -72,35 +75,40 @@ const WAY = {
 };
 // What this one is after now, or nothing.
 export function line(s, k) {
-  if (s.follow?.k === k) return { line: "lead", title: nameOf(s, k), who: k, id: "lead", text: "Пробиться к тропе вместе", goal: "zone:0" };
-  const p = FOLK[k], e = s.folk[k] && !guest(s, k) && WAY[k](s);
+  if (s.follow?.k === k) return { line: "lead", title: nameOf(s, k), who: k, id: "lead", text: s.follow.go ? "Пробиться к тропе вместе" : "Позвать " + whom(s, k) + " в поселение", goal: "zone:0" };
+  const p = FOLK[k];
+  // His tent lies in the yard, and he waits for a word.
+  if (guest(s, k)) return { line: p.line, title: nameOf(s, k), who: k, id: "tent", text: "Показать, где ставить палатку", goal: "folk:" + k };
+  const e = s.folk[k] && WAY[k](s);
   return e ? { line: p.line, title: p.title, who: k, ...e } : null;
 }
+// He is free, but he has not come along yet: he waits at his door.
+const freed = (s, p) => { const k = at(s, p); return open(s, k) ? { ...(met(s, k) ? { title: FOLK[k].name } : {}), text: "Позвать " + whom(s, k) + " в поселение" } : {}; };
 // Somebody out there, seen from here: nobody knows who it is.
-export const signal = (s, p) => (calling(s, p) ? { line: p, title: SPOT[p].title, spot: p, id: "find", text: SPOT[p].text, goal: p + ":" + SPOT[p].zone } : null);
+export const signal = (s, p) => (calling(s, p) ? { line: p, title: SPOT[p].title, spot: p, id: "find", text: SPOT[p].text, goal: p + ":" + SPOT[p].zone, ...freed(s, p) } : null);
 export const lines = (s) => [...Object.keys(FOLK).map((k) => line(s, k)), ...Object.keys(SPOT).map((p) => signal(s, p))].filter(Boolean);
 export const rested = calm;
 
 // ---------- what they say ----------
-// What belongs to the place, whoever sits in it. call: title, text and answer of the first sign of him. post: what the hand
+// What belongs to the place, whoever sits in it. call: the title of the first sign of him, and what the hero says to it. post: what the hand
 // says before a signpost, afar: the card of that place on the map, door: at the first blow, half way, and when it is quiet.
 export const WORDS = {
   lodge: {
-    call: ["Дым над бором", "Над Сосновым бором второй день поднимается ровный дым. Это не пожар: кто-то топит печь. Там живой человек.", "Пойду посмотрю"],
-    news: "Над Сосновым бором дым: кто-то топит печь. Там живой человек.",
-    soon: "Над Сосновым бором теперь бывает дым: там кто-то живой. Дойдите до бора.",
+    call: ["Дым над бором", "В бору кто-то топит печь. Там живой человек!"],
+    news: "Над Сосновым бором дым: там живой человек.",
+    soon: "Скоро над Сосновым бором будет дым: там кто-то живой.",
     smell: "Дымом тянет. Кто-то топит печь.", post: "Указатель: сторожка лесника", afar: "Над лесом дым. Там кто-то живой",
     open: "Сторожка: прорубить дверь", busy: "Рублю доски...", need: "Заколочено: нужен топор или лом", enter: "Позвать его",
     door: ["Кто там? Живые? Руби, я отойду!", "Слышишь? Из леса идут. Отбейся, дверь подождёт.", "Тихо. Руби дальше, немного осталось."],
   },
   adit: {
-    call: ["Стук из карьера", "Со стороны карьера ветер приносит стук: три удара, тишина, опять три. Так бьют по рельсу. В карьере есть старая штольня, и кого-то в ней завалило.", "Пойду на стук"],
+    call: ["Стук из карьера", "По рельсу стучат. Кого-то завалило в штольне!"],
     smell: "Стучат по рельсу. Где-то под скалой.", post: "Рельсы ведут к штольне", afar: "Из карьера стучат. Там кто-то живой",
     open: "Завал: разобрать киркой", busy: "Разбираю завал...", need: "Завал: нужна кирка", enter: "Позвать его",
     door: ["Слышу! Бей, я с этой стороны помогу!", "Погоди! По рельсам топот, гости к тебе.", "Давай дальше. Я уже вижу свет."],
   },
   cell: {
-    call: ["Голос в эфире", "Старый приёмник на верстаке вдруг хрипит: «...в депо... сижу в клетке... замок ржавый, голыми руками не взять... если кто слышит...» Дальше только шум.", "Пойду за ним"],
+    call: ["Голос в эфире", "Приёмник ожил: кто-то сидит в клетке в депо!"],
     smell: "Кто-то стучит по железу. Он ещё жив.", post: "", afar: "В эфире был голос. Там кто-то живой",
     open: "Сбить замок", busy: "Сбиваю замок...", need: "Ржавый замок: нужен лом или пила", enter: "Позвать его",
     // With the disc saw, without a disc for it, and what he says to himself when he has neither.
@@ -108,63 +116,40 @@ export const WORDS = {
     door: ["Живой! Бей по замку, он ржавый!", "Сзади! Они идут!", "Ещё немного. Дужка уже гнётся."],
   },
 };
-// The first words at home. Whoever came before the freed ones talked on the way has not said yet who he is.
-export const ARRIVED = ["Крыша, колодец, костёр... Я уж забыл, что так бывает. Где мне палатку поставить? А потом скажу, чем могу помочь.", "Выбрать место для палатки"];
-// What belongs to the person. arrived: his first words at home. who: what whoever has not told it on the way says when his
-// tent stands. home: what he needs for his work, bare: the same as long as his station has not been built. opens: what can
-// be made now, later: what comes when the station stands. gives: what he says when he gives the hero what he has fought
-// with. gifts: what he says to a thing he has put on the shelf, "" for all the others. The talk before that: talk.js.
+// What belongs to the person, never more than fits into a plate. tent: he asks for his place, who: whoever has not said it
+// on the way tells it when his tent stands. gives: when he gives the hero what he has fought with. Then what he needs, one
+// thing after the other, see WAY. old: the motor is still in the saw he was given. last: everything is done. gifts: what he
+// says to a thing he has put on the shelf, "" for all the others. His words on the way here: invite.js.
 export const TALK = {
   gunsmith: {
-    arrived: "Дошли. Стены, вода, огонь. Годится. Где мне палатку ставить?",
-    who: "Меня Семёном зовут. До всего этого я чинил оружие, и руки ещё помнят.",
-    home: "Жить можно. Верстак твой терпимый. Неси сталь, дубовые доски и пластик, переделаем.",
-    bare: "Жить можно. Поставь оружейный верстак, и я покажу, на что он способен.",
-    opens: "Теперь можно улучшить оружейный верстак: будут арбалет и автомат, а потом и миниган.",
-    later: "Когда верстак встанет, его можно будет улучшить: арбалет, автомат, а потом и миниган.",
-    gives: "Держи мой автомат. Долго он не протянет, береги. Себе я ещё соберу.",
-    bench: "Поставь оружейный верстак, тогда и поговорим.",
-    up2: "Для верстака нужны сталь, дубовые доски, пластик и болты. Дубы растут на ферме, пластик ищи в ящиках карьера.",
-    arm: "Верстак готов. Арбалет тихий, с ним хорошо подкрадываться. Автомат для тех, кто не прячется.",
-    prints: "Когда-то я видел схему минигана. Её разорвали на три части: одна в бору, одна в карьере, одна в депо. Ищи синий тубус, рядом всегда стоит громила.",
-    up3: "Схема целая! Неси материалы, поднимем верстак до 3 уровня.",
-    mini: "Осталось собрать миниган. Тяжёлый будет, зверь.",
-    last: "Лучше этого я уже ничего не соберу. Береги себя.",
-    horde: "Хорошо стреляли. Я слушал из палатки.",
-    ask: "Что нужно для верстака", gifts: { "": "Выточил тебе деталь. Лежит на полке." },
+    tent: "Где мне палатку ставить?", who: "Семён я, оружейник.", gives: "Держи мой автомат. Береги.",
+    bench: "Поставь оружейный верстак, тогда и начнём.",
+    up2: "Неси сталь, дуб, пластик и болты.",
+    arm: "Верстак готов. Собери арбалет или автомат.",
+    prints: "Ищи схему минигана: три синих тубуса.",
+    up3: "Схема целая! Осталось улучшить верстак.",
+    mini: "Всё готово. Собирай миниган, он зверь.",
+    last: "Лучше этого я уже ничего не соберу.",
+    gifts: { "": "Выточил тебе деталь. Лежит на полке." },
   },
   carpenter: {
-    arrived: "Ну, показывай хозяйство. Крыша есть, костёр есть... Где мне палатку поставить?",
-    who: "Егор меня зовут, я плотник. Дом у тебя крепкий, только щели в палец.",
-    home: "Место хорошее, ровное. Неси сталь, берёзовые доски, болты и изоленту, переделаем твой стол.",
-    bare: "Место хорошее, ровное. Поставь столярный стол, и соберём новую пилу: мотор у меня есть.",
-    opens: "Теперь можно улучшить столярный стол, собрать бензопилу и укрепить дом.",
-    later: "Когда стол встанет, его можно будет улучшить, а потом собрать бензопилу и укрепить дом.",
-    gives: "Держи мою пилу, мне и топора хватит. Бензина на дне. Держи кнопку, и она работает.",
-    bench: "Без стола я не плотник, а гость. Нужны брёвна, гвозди и немного руды. Руда рыжая, в карьере.",
-    up2: "Столу нужны сталь, берёзовые доски, болты и изолента. Берёза растёт в бору, сталь варят из железа и угля.",
-    saw: "Стол теперь что надо. Мотор есть, неси сталь, пружину, пластик и медь. И помни: пилу слышит весь лес.",
-    old: "Стол теперь что надо. Мотор пока сидит в старой пиле: допили её до конца. И неси сталь, пружину, пластик и медь.",
-    house: "Теперь возьмёмся за дом. Подойди к доске с планами, я там всё нарисовал.",
-    last: "Стены не скрипят, вода сама идёт. Давно я так не спал.",
-    horde: "Слышишь? Тишина. А стены стоят.",
-    ask: "Что нужно для стола", gifts: { nails: "Гвоздей тебе надёргал. Лежат на полке.", "": "Напилил тебе досок. Лежат на полке." },
+    tent: "Куда мне палатку ставить?", who: "Егор я, плотник.", gives: "Держи пилу, тебе нужнее.",
+    bench: "Мне бы столярный стол. Нужны брёвна и гвозди.",
+    up2: "Неси сталь, берёзу, болты и изоленту.",
+    saw: "Мотор есть. Неси сталь, пружину, медь, пластик.",
+    old: "Допили старой пилой, мотор возьмём из неё.",
+    house: "Теперь возьмёмся за дом. План висит на доске.",
+    last: "Стены не скрипят. Давно я так не спал.",
+    gifts: { nails: "Надёргал тебе гвоздей. Лежат на полке.", "": "Напилил тебе досок. Лежат на полке." },
   },
   smelter: {
-    arrived: "Земля тёплая, колодец не сухой. Роскошь. Где тут место под палатку?",
-    who: "Я Тимур, руду плавил всю жизнь. Шутить тоже умею, но хуже.",
-    home: "Мне нравится. Но у печки жар слабый. Неси сталь, известняк, медь и уголь, переложу её.",
-    bare: "Мне нравится. Поставь плавильную печь, а я научу её плавить титан.",
-    opens: "Теперь можно улучшить плавильную печь, добывать титан и построить шахту.",
-    later: "Когда печь встанет, её можно будет улучшить, а потом добывать титан и построить шахту.",
-    gives: "Держи клинок. Титан, сам ковал. Зазубрился, но режет. Себе ещё накую.",
+    tent: "Где тут место под палатку?", who: "Тимур я, плавильщик.", gives: "Держи клинок. Себе ещё накую.",
     bench: "Поставь плавильную печь, тогда и начнём.",
-    up2: "Печке нужны сталь, известняк, слитки меди и уголь. Камня не жалей, он держит жар.",
-    titan: "В карьере ищи серебристые жилы, их всего три. Бить долго, зато вещь из титана переживёт хозяина.",
-    tool: "Титан есть. Начни с кирки, ей работы больше. Клинок потом, когда слитки останутся.",
-    mine: "Во дворе под камнем руда, я такое чую. Неси брёвна, доски, сталь, болты и верёвку. Вагонетка сама довезёт до склада.",
+    up2: "Неси сталь, известняк, медь и уголь.",
+    titan: "Ищи в карьере серебристые жилы. Это титан.",
+    tool: "Титан есть. Сначала сделай из него кирку.",
+    mine: "Под двором руда, я такое чую. Строим шахту.",
     last: "Печь гудит, вагонетка катится. Живём.",
-    horde: "Шумные у тебя соседи.",
-    ask: "Что нужно для печи", gifts: { coal: "Угля тебе отложил. Лежит на полке.", "": "Отлил тебе слитков. Лежат на полке." },
+    gifts: { coal: "Отложил тебе угля. Лежит на полке.", "": "Отлил тебе слитков. Лежат на полке." },
   },
 };
