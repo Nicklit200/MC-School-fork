@@ -83,11 +83,12 @@ export const ITEMS = {
   minigun: { name: "Миниган", slot: "gun", dmg: 25, rate: 0.07, range: 11, aim: 64, auto: true, spin: 0.8, slow: 0.4, pierce: 2, sound: "burst", wear: 500, note: "Раскручивается почти секунду и замедляет вас, зато косит толпу." },
   axe: { name: "Топор", slot: "weapon", dmg: 16, rate: 0.7, reach: 1.7, wear: 45, note: "Рубит деревья. При добыче герой сам берёт его из рюкзака." },
   pick: { name: "Кирка", slot: "weapon", she: true, dmg: 15, rate: 0.75, reach: 1.7, wear: 45, note: "Разбивает валуны и железные жилы. При добыче герой сам берёт её из рюкзака." },
-  // Power tools run as long as the button is held. power: what they cut besides zombies. bite: how many blows of a simple
-  // tool one of theirs is worth. slow: how fast he walks while they run.
-  chainsaw: { name: "Бензопила", slot: "weapon", power: "wood", she: true, dmg: 17, rate: 0.16, reach: 1.7, wear: 240, bite: 0.6, slow: 0.7, note: "Валит дерево за секунду и режет всех, кто перед вами. Пилит, пока держите кнопку. Слышно на весь лес." },
-  titanpick: { name: "Титановая кирка", slot: "weapon", she: true, dmg: 22, rate: 0.66, reach: 1.75, wear: 135, bite: 1.5, note: "Бьёт быстрее обычной и служит втрое дольше." },
-  blade: { name: "Титановый клинок", slot: "weapon", dmg: 46, rate: 0.48, reach: 1.9, wear: 180, note: "Лёгкий и острый. Лучшее холодное оружие." },
+  // Power tools run as long as the button is held. power: what they cut besides zombies, cut: seconds for one blow into it.
+  // arc: how far to each side it reaches, many: how many it hurts at once, stop: how often a bite interrupts a blow.
+  // slow: how fast he walks while it runs, loud: how far it is heard, core: what is left when it is used up.
+  chainsaw: { name: "Бензопила", slot: "weapon", power: "wood", she: true, dmg: 14, rate: 0.2, reach: 2, arc: 0.9, many: 3, stop: 0.35, slow: 0.65, loud: 12, cut: 0.25, wear: 160, core: "engine", note: "Валит дерево за секунду и режет всех, кто перед вами. Пилит, пока держите кнопку. Слышно на весь лес." },
+  titanpick: { name: "Титановая кирка", slot: "weapon", she: true, dmg: 17, rate: 0.7, reach: 1.7, wear: 135, bite: 1.5, note: "Бьёт быстрее обычной и служит втрое дольше." },
+  blade: { name: "Титановый клинок", slot: "weapon", dmg: 44, rate: 0.5, reach: 1.9, wear: 240, note: "Лёгкий и острый. Лучшее холодное оружие." },
   // One at a time. It is no weapon: it saves the hero once from a zombie that holds him on the road.
   knife: { name: "Нож", slot: "knife", max: 1, one: true, note: "Носят на поясе. Спасает один раз, если зомби схватит вас на дороге через туман. После удара ломается, драться им нельзя." },
   spear: { name: "Копьё", slot: "weapon", dmg: 24, rate: 0.72, reach: 2.5, wear: 50, note: "Достаёт раньше, чем враг успеет ударить." },
@@ -135,8 +136,8 @@ export const NODES = {
   coal: { name: "Угольная глыба", tool: "pick", hits: 3, gives: ["coal", 2], xp: 9 },
   lead: { name: "Свинцовая глыба", tool: "pick", hits: 4, gives: ["lead", 2], xp: 10 },
   sulfur: { name: "Серная глыба", tool: "pick", hits: 3, gives: ["sulfur", 2], xp: 10 },
-  // Only somebody who has been told where to look sees it.
-  titan: { name: "Титановая жила", tool: "pick", hits: 7, gives: ["titan", 1], xp: 18 },
+  // Only somebody who has been told where to look sees it. slow: it never grows again before its time.
+  titan: { name: "Титановая жила", tool: "pick", hits: 7, gives: ["titan", 1], xp: 14, slow: true },
   stick: { name: "Ветка", gives: ["log", 1], xp: 2 },
   pebble: { name: "Известняк", gives: ["stone", 1], xp: 2 },
   grass: { name: "Сухая трава", gives: ["fiber", 1, 0.3], xp: 2 },
@@ -180,9 +181,9 @@ export const RECIPES = {
   pads: { cost: { jeans: 1, kevlar: 2, plastic: 2 }, at: "bench" },
   berets: { cost: { boots: 1, kevlar: 1, hide: 2 }, at: "bench" },
   // who: the one who has to live here for it. lvl: the level the station needs.
-  titanpick: { cost: { titanbar: 2, oakplank: 1 }, at: "bench", who: "smelter" },
-  blade: { cost: { titanbar: 2, oakplank: 1, tape: 1 }, at: "bench", who: "smelter" },
-  chainsaw: { cost: { engine: 1, steel: 4, spring: 1, plastic: 3, copperbar: 2 }, at: "saw", lvl: 2, who: "carpenter" },
+  titanpick: { cost: { titanbar: 1, birchplank: 2, tape: 1 }, at: "bench", who: "smelter" },
+  blade: { cost: { titanbar: 3, oakplank: 1, tape: 2 }, at: "bench", who: "smelter" },
+  chainsaw: { cost: { engine: 1, steel: 4, spring: 2, plastic: 4, copperbar: 2 }, at: "saw", lvl: 2, who: "carpenter" },
   titanbar: { cost: { titan: 2, coal: 2 }, at: "furnace", lvl: 2, who: "smelter" },
   // The saw and the furnace. Everything is ready at once.
   plank: { cost: { log: 1 }, at: "saw" },
@@ -237,21 +238,21 @@ export const LEVELS = {
     { who: "gunsmith", cost: { steel: 4, oakplank: 4, plastic: 4, bolts: 4 }, gives: ["crossbow", "smg"] },
     { who: "gunsmith", prints: PRINTS, cost: { steel: 8, plastic: 8, lead: 6, chip: 1 }, gives: ["minigun"] },
   ],
-  saw: [{ who: "carpenter", cost: { steel: 3, birchplank: 8, bolts: 4, tape: 2 }, gives: ["chainsaw"] }],
-  furnace: [{ who: "smelter", cost: { steel: 4, stone: 16, copperbar: 4, coal: 8 }, gives: ["titanbar"] }],
+  saw: [{ who: "carpenter", cost: { steel: 4, birchplank: 14, bolts: 6, tape: 3 }, gives: ["chainsaw"] }],
+  furnace: [{ who: "smelter", cost: { steel: 6, stone: 16, copperbar: 4, coal: 6 }, gives: ["titanbar"] }],
   // The old house itself. The plan hangs on the board in it.
-  house: [{ who: "carpenter", cost: { plank: 14, birchplank: 10, stone: 12, nails: 12, bolts: 4 }, gives: [] }],
+  house: [{ who: "carpenter", cost: { plank: 20, birchplank: 16, stone: 24, nails: 16, bolts: 8, steel: 4 }, gives: [] }],
 };
 // A strong house: so much more health, so much stronger walls and gates.
 export const HEARTY = 15, STURDY = 1.4;
 // What comes out of the mine, one after the other.
-export const ORES = ["coal", "lead", "sulfur", "coal", "iron", "lead", "coal", "sulfur", "stone", "copper"];
+export const ORES = ["coal", "iron", "lead", "coal", "sulfur", "iron", "coal", "copper", "lead", "iron", "coal", "sulfur", "stone", "iron", "coal", "lead", "copper", "sulfur", "coal", "iron"];
 // Who can be found. at: the station he makes better. lock: what he sits behind, tool: what opens it. seek and hid: where.
-// gifts: what he has ready now and then, brings: what he has with him. soon: he is not in the game yet.
+// gifts: what he has ready now and then, pause: seconds until the next one, brings: what he has with him. soon: he is not in the game yet.
 export const FOLK = {
-  gunsmith: { name: "Семён", of: "Семёна", job: "оружейник", title: "Оружейник", line: "side", at: "gunbench", lock: "cell", seek: "он в Грузовом депо", hid: "в депо", home: ["Палатка Семёна", "Дом Семёна"], gifts: [["spring", 1], ["tube", 1], ["receiver", 1]] },
-  carpenter: { name: "Егор", of: "Егора", job: "плотник", title: "Плотник", line: "wood", at: "saw", lock: "lodge", tool: ["axe", "crowbar"], seek: "он в Сосновом бору", hid: "в сторожке", home: ["Палатка Егора", "Дом Егора"], gifts: [["plank", 4], ["birchplank", 3], ["oakplank", 1]], brings: [["engine", 1]] },
-  smelter: { name: "Тимур", of: "Тимура", job: "плавильщик", title: "Плавильщик", line: "ore", at: "furnace", lock: "adit", tool: ["pick"], seek: "он в Ржавом карьере", hid: "в штольне", home: ["Палатка Тимура", "Дом Тимура"], gifts: [["ingot", 2], ["copperbar", 2], ["steel", 1]], soon: true },
+  gunsmith: { name: "Семён", of: "Семёна", job: "оружейник", title: "Оружейник", line: "side", at: "gunbench", lock: "cell", seek: "он в Грузовом депо", hid: "в депо", home: ["Палатка Семёна", "Дом Семёна"], gifts: [["spring", 1], ["tube", 1], ["receiver", 1]], pause: 1440 },
+  carpenter: { name: "Егор", of: "Егора", job: "плотник", title: "Плотник", line: "wood", at: "saw", lock: "lodge", tool: ["axe", "crowbar"], seek: "он в Сосновом бору", hid: "в сторожке", home: ["Палатка Егора", "Дом Егора"], gifts: [["birchplank", 2], ["oakplank", 1], ["nails", 4]], pause: 720, brings: [["engine", 1]] },
+  smelter: { name: "Тимур", of: "Тимура", job: "плавильщик", title: "Плавильщик", line: "ore", at: "furnace", lock: "adit", tool: ["pick"], seek: "он в Ржавом карьере", hid: "в штольне", home: ["Палатка Тимура", "Дом Тимура"], gifts: [["ingot", 1], ["copperbar", 1], ["coal", 2]], pause: 720, soon: true },
 };
 export const isTree = (t) => t === "tree" || t === "birch" || t === "oak" || t === "maple";
 // Where a thing is made: by hand, at a station, or with the wall button.

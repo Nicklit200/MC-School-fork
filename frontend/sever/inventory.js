@@ -354,8 +354,11 @@ function repace(s) {
   return s;
 }
 // What he cut and picked is away for a while. Boxes are full again on the next trip.
-export function gone(s, id, grows) {
+const lucky = (k, at) => Math.sin(at * 999 + k.slice(2) * 77) > 0;
+// slow: it takes its whole time, no luck helps.
+export function gone(s, id, grows, slow) {
   s.taken[id] = grows || !s.zone ? s.time : -1e9;
+  while (slow && lucky(id, s.taken[id])) s.taken[id] += 0.0007;
   delete s.rests[id];
 }
 // A box he looked into keeps what he leaves there: neither a run that is broken off nor a new start fills it again.
@@ -363,7 +366,6 @@ export function leaves(s, id, list) { s.rests[id] = list; }
 // On arrival enemies and boxes are back. Of what grows half is back by luck, the rest takes its time. The luck of a
 // tree is settled when it falls, so going in and out again does not help.
 export function regrow(s, zone) {
-  const lucky = (k, at) => Math.sin(at * 999 + k.slice(2) * 77) > 0;
   for (const k of Object.keys(s.rests)) if (k.startsWith(zone + ":")) delete s.rests[k];
   if (zone) for (const [k, at] of Object.entries(s.taken)) if (k.startsWith(zone + ":") && (s.time - at > REGROW || lucky(k, at))) delete s.taken[k];
 }

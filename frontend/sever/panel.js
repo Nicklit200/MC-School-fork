@@ -129,7 +129,7 @@ export function createPanel(g) {
   }
   // The board with the plans: what the house is good for now, and what comes next.
   function homely() {
-    const next = nextLevel(s.home), perks = ["На " + HEARTY + " больше здоровья, дома и в пути", "Ваши стены и ворота на " + Math.round((STURDY - 1) * 100) + "% крепче", "Насос: бутылка воды на склад каждые 8 минут"];
+    const next = nextLevel(s.home), perks = ["На " + HEARTY + " больше здоровья, дома и в пути", "Ваши стены и ворота на " + Math.round((STURDY - 1) * 100) + "% крепче", "Насос: на складе всегда есть вода, и в путь вы выходите напоенным"];
     return '<section class="plan house"><small>Доска с планами</small><h1>' + (s.home.grade ? "Крепкий дом" : "Старый дом") + "</h1><p>" + (s.home.grade ? "Стены перетянуты, крыша не течёт, вода своя." : "Стены держатся, но зимы не переживут. По чертежу его можно перестроить.") + "</p>" + (next ? "<h3>Крепкий дом даст</h3>" : "") + '<ul class="needs">' + perks.map((v) => '<li class="' + (s.home.grade ? "ok" : "") + '">' + glyph(s.home.grade ? "check" : "plus") + v + "</li>").join("") + "</ul>" + (next ? takes(next, s.home) : "") + "</section>";
   }
   function crafting() {

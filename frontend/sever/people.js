@@ -33,7 +33,7 @@ const WAY = {
     return levelOf(s, "house") < 2 ? { id: "house", text: "Укрепить дом", goal: "up:house" } : null;
   },
   smelter(s) {
-    if (waits(s, "smelter")) return built(s, "furnace") && s.folk.carpenter && !lockOf(s, 2) ? { id: "find", text: "Откопать плавильщика в карьере", goal: "adit:2" } : null;
+    if (waits(s, "smelter")) return built(s, "furnace") && s.folk.carpenter && levelOf(s, "saw") > 1 && made(s, "pistol") && !lockOf(s, 2) ? { id: "find", text: "Откопать плавильщика в карьере", goal: "adit:2" } : null;
     if (!built(s, "furnace")) return { id: "bench", text: "Построить плавильную печь", goal: "build:furnace" };
     if (levelOf(s, "furnace") < 2) return { id: "up2", text: "Улучшить плавильную печь", goal: "up:furnace" };
     if (!made(s, "titanbar")) return { id: "titan", text: "Выплавить титан", goal: "craft:titanbar" };

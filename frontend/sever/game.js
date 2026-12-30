@@ -460,6 +460,8 @@ function travel(i, packed) {
     if (!packed && remind(i)) return;
     // A new outing begins at his own door, also after a run that went wrong.
     s.risen = false;
+    // In a strong house there is always water at hand.
+    if (s.home.grade) s.water = 100;
     pack(s);
   }
   if (road) return void runRoad(stop, road, { back });
@@ -1256,7 +1258,7 @@ function openStore(o) {
 }
 function finish(o) {
   if (o.t === "corpse") { o.empty = true; o.age = 1e3; return; }
-  if (o.id) gone(s, o.id, !!o.node);
+  if (o.id) gone(s, o.id, !!o.node, o.node?.slow);
   o.gone = 0;
   world.remove(o);
   fading.push(o);
