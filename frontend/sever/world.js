@@ -4,7 +4,7 @@ import { lockOf } from "./roads.js";
 import { LOOT, NODES, REGROW, FOLK, FORT, BUILDS, LOOSE, isTree } from "./data.js";
 import { put } from "./inventory.js";
 import { fillOf, isShelf } from "./stock.js";
-import { line, waits } from "./people.js";
+import { line, open, waits } from "./people.js";
 import { worn } from "./guns.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
@@ -151,7 +151,7 @@ export function createWorld(scene, s, arrive) {
   function add(t, x, z, rot = 0, extra = {}) {
     // No two shelves carry the same things: which ones depends on the place.
     if (extra.store === "chest") extra.seed = 1 + Math.round(x * 2 + 60) * 211 + Math.round(z * 2 + 60);
-    const g = extra.rig ? extra.rig.g : place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.who ? +!!extra.empty : extra.ruin || extra.fill || extra.built?.grade, extra.seed)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
+    const g = extra.rig ? extra.rig.g : place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.who ? +!!(extra.empty || extra.open) : extra.ruin || extra.fill || extra.built?.grade, extra.seed)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
     g.scale.setScalar(size);
     g.rotation.y = rot;
     g.position.set(x, 0, z);
@@ -237,8 +237,8 @@ export function createWorld(scene, s, arrive) {
   }
   // Whoever has not been found yet, with those who have smelled him. The empty place stays.
   for (const [k, w] of Object.entries(WAITS)) if (w.zone === zone && !FOLK[k].soon) {
-    add(w.t, ...w.at, { who: k, empty: !waits(s, k) });
-    if (line(s, k)?.id === "find") for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });
+    add(w.t, ...w.at, { who: k, empty: !waits(s, k), open: open(s, k) });
+    if (waits(s, k) && !open(s, k) && (k === "carpenter" || line(s, k)?.id === "find")) for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });
   }
   if (place) {
     spots.push(place.start);
@@ -499,7 +499,7 @@ export function createWorld(scene, s, arrive) {
     restyle(o, was) {
       // The same seed grows the same tree.
       if (o.seed) reseed(o.seed);
-      const g = place?.model(o.t, o.empty) || scenery(o.t, o.who ? +!!o.empty : o.fill || o.built?.grade, o.seed);
+      const g = place?.model(o.t, o.empty) || scenery(o.t, o.who ? +!!(o.empty || o.open) : o.fill || o.built?.grade, o.seed);
       g.position.copy(o.g.position);
       g.rotation.copy(o.g.rotation);
       g.scale.copy(o.g.scale);
