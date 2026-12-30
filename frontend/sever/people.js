@@ -1,7 +1,7 @@
 // The people of the village. Places and persons are two things: who sits in the lodge, in the adit, in the cage or in the combine is drawn
 // anew in every game, and nobody knows his name and his trade before he has said it himself.
 // Only rules and words, no picture, so that tests can cover them.
-import { FOLK, PRINTS, SPOT, STEPS } from "./data.js";
+import { FOLK, PRINTS, SPOT } from "./data.js";
 import { built, levelOf } from "./inventory.js";
 import { lockOf } from "./roads.js";
 import { WHOLE, got, next } from "./wheels.js";
@@ -10,6 +10,9 @@ import { PARTS, part } from "./combine.js";
 import { howling, ready, spent } from "./lure.js";
 
 // ---------- who sits where ----------
+const EARLY = ["carpenter", "smelter"];
+// Nobody has been heard of, found or brought home yet.
+const lonely = (s) => !s.follow && !Object.keys(s.folk || {}).length && !Object.keys(s.count || {}).some((k) => k === "call" || k.startsWith("call:") || k.startsWith("out:"));
 // Whoever is at home already, or is on his way, is no longer drawn. Those the player has been told about stay where they
 // were said to be.
 export function draw(s, dice = Math.random) {
@@ -22,6 +25,9 @@ export function draw(s, dice = Math.random) {
   for (const k of all) if (!Object.values(cast).includes(k) && (s.folk[k] || s.follow?.k === k || s.count["out:" + k] || (k === "gunsmith" && s.count.call))) { const p = places.find((v) => SPOT[v].first === k); if (!cast[p]) cast[p] = k; }
   const rest = all.filter((k) => !Object.values(cast).includes(k));
   for (const p of places) if (!cast[p] && rest.length) cast[p] = rest.splice(Math.floor(dice() * rest.length), 1)[0];
+  // As long as nobody has been heard of: the first one he finds is somebody whose work he has had to do himself until then.
+  const from = places.filter((p) => EARLY.includes(cast[p]));
+  if (!EARLY.includes(cast.cell) && from.length && lonely(s)) { const p = from[Math.floor(dice() * from.length)]; [cast.cell, cast[p]] = [cast[p], cast.cell]; }
   return cast;
 }
 export const spotOf = (s, k) => Object.keys(s.cast).find((p) => s.cast[p] === k);
@@ -46,18 +52,26 @@ export const form = (k, he, she) => (SHE.includes(k) ? she : he);
 const WHOM = { gunsmith: "оружейника", carpenter: "плотника", smelter: "плавильщика", mechanic: "механика", farmer: "фермера" };
 export const whom = (s, k) => (met(s, k) && WHOM[k]) || form(k, "его", "её");
 
-const SMOKE = STEPS.findIndex((v) => v.tasks.some((t) => t.key === "craft:spear")), at = (s, p) => s.cast[p], calm = (s) => Object.keys(FOLK).every((k) => !guest(s, k)) && !s.follow;
+const at = (s, p) => s.cast[p], calm = (s) => Object.keys(FOLK).every((k) => !guest(s, k)) && !s.follow;
 // Still shut in there. Who is free and only waits for a yes keeps nobody else from being heard.
 const behind = (s, p) => waits(s, at(s, p)) && !open(s, at(s, p));
-// When somebody can be heard from there. One after the other: the next one only when the one before is out.
+// The same, and he knows of it.
+const shut = (s, p) => !!s.count[heard(p)] && behind(s, p);
+// Somebody lives at his place already.
+const peopled = (s) => Object.keys(FOLK).some((k) => lives(s, k));
+// When somebody can be heard from there. In the beginning he is alone: he cuts, digs and builds with his own hands until he
+// has a bicycle. The first one sits where only that gets him, and those who are near make themselves heard after that.
+// One after the other: the next one only when the one before is out.
 const HEARD = {
-  lodge: (s) => s.step >= SMOKE || !!built(s, "saw"),
-  adit: (s) => !!built(s, "furnace") && !lockOf(s, 2) && !behind(s, "lodge"),
-  cell: (s) => !!built(s, "bench") && !lockOf(s, 3) && (!!built(s, "bike") || !!s.count["zone:3"]) && !behind(s, "lodge"),
-  cab: (s) => !!built(s, "bike") && (!lockOf(s, 4) || !!s.count["zone:4"]) && !behind(s, "lodge"),
+  lodge: peopled,
+  adit: (s) => peopled(s) && !!built(s, "furnace") && !lockOf(s, 2) && !behind(s, "lodge"),
+  cell: (s) => !!built(s, "bench") && !lockOf(s, 3) && (!!built(s, "bike") || !!s.count["zone:3"]) && !shut(s, "lodge"),
+  cab: (s) => !!built(s, "bike") && (!lockOf(s, 4) || !!s.count["zone:4"]) && !shut(s, "lodge") && !shut(s, "cell"),
   // The road to the town is free, and somebody at home can tell him what such a light means.
-  shop: (s) => !lockOf(s, 5) && Object.keys(FOLK).some((k) => lives(s, k)),
+  shop: (s) => !lockOf(s, 5) && peopled(s),
 };
+// Is anybody there at all? Near his house nobody is before the first one lives with him, unless an older game has told him so.
+export const there = (s, p) => !["lodge", "adit"].includes(p) || peopled(s) || !!s.count[heard(p)] || open(s, at(s, p));
 // Somebody waits there and can be heard. Who has been heard once does not fall silent.
 export const calling = (s, p) => waits(s, at(s, p)) && (!!s.count[heard(p)] || HEARD[p](s));
 // Somebody has barricaded himself in the shop, and nobody has opened it yet: then the crowd stands before it.
@@ -147,7 +161,7 @@ export const WORDS = {
   lodge: {
     call: ["Дым над бором", "В бору кто-то топит печь. Там живой человек!"],
     news: "Над Сосновым бором дым: там живой человек.",
-    soon: "Скоро над Сосновым бором будет дым: там кто-то живой.",
+    soon: "В депо и на ферме есть живые люди. Их можно спасти.",
     smell: "Дымом тянет. Кто-то топит печь.", post: "Указатель: сторожка лесника", afar: "Над лесом дым. Там кто-то живой",
     win: "Отбить сторожку", won: "Подойти к двери сторожки", need: "Сначала отбейте сторожку: осталось ", wait: "Сейчас он откроет", enter: "Позвать его",
     hail: "Помогите! Кто-нибудь! Сюда!",

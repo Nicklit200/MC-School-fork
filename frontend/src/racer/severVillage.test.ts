@@ -82,7 +82,15 @@ describe('Sever people', () => {
       expect(people.draw(s)).toEqual(cast)
       expect(again(s).cast).toEqual(cast)
     }
-    for (const p of Object.keys(SPOT)) expect([...seen[p]].sort(), p).toEqual(all.sort())
+    // The first one he finds, in the depot, is somebody whose work he has had to do himself until then.
+    for (const p of Object.keys(SPOT)) expect([...seen[p]].sort(), p).toEqual(p === 'cell' ? ['carpenter', 'smelter'] : all.sort())
+    // A game whose draw is older, but who has not heard of anybody yet, begins like a new one. Whoever has been heard of stays.
+    const drawn = { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith', cab: 'mechanic', shop: 'farmer' }
+    for (let i = 0; i < 20; i++) {
+      const cast = people.draw(game({ cast: drawn }))
+      expect([['carpenter', 'smelter'].includes(cast.cell), cast.cab, cast.shop, new Set(Object.values(cast)).size]).toEqual([true, 'mechanic', 'farmer', 5])
+      for (const more of [{ count: { call: 1 } }, { count: { 'call:lodge': 1 } }, { count: { 'out:gunsmith': 1 } }, { folk: home('smelter') }, { follow: { k: 'carpenter', hp: 100 } }]) expect(people.draw(game({ cast: drawn, ...more }))).toEqual(drawn)
+    }
     // Damaged ones do not matter.
     for (const cast of [{ lodge: 'nobody', moon: 'carpenter' }, { lodge: 'carpenter', adit: 'carpenter' }, null]) expect(new Set(Object.values(people.draw(game({ cast })))).size).toBe(Object.keys(SPOT).length)
   })
@@ -98,12 +106,33 @@ describe('Sever people', () => {
     }
   })
 
+  it('leave him alone in the beginning: the first one is found where only a bicycle gets him', () => {
+    const s = game({ cast: { ...FIRST, lodge: 'gunsmith', cell: 'carpenter' }, step: 99 }), on = () => Object.keys(SPOT).filter((p) => people.calling(s, p)), near = () => ['lodge', 'adit'].map((p) => people.there(s, p))
+    s.built.push({ t: 'saw' }, { t: 'furnace' }, { t: 'bench' })
+    s.roads = freed('bor', 'quarry')
+    // He may have every station: as long as he has no bicycle nobody is heard, and in the wood and in the quarry there is nobody.
+    expect([on(), near()]).toEqual([[], [false, false]])
+    s.built.push({ t: 'bike' })
+    // Both can be reached now. The voice from the depot is told first, and the farm waits until he is out.
+    expect([on(), near()]).toEqual([['cell', 'cab'], [false, false]])
+    s.count.call = 1
+    expect(on()).toEqual(['cell'])
+    // He is on his way, he has put up his tent, he has told who he is: only then somebody makes a fire in the wood.
+    s.follow = { k: 'carpenter', hp: 100 }
+    expect(on()).toEqual(['cab'])
+    s.follow = null
+    s.folk = home('carpenter')
+    s.folk.carpenter.raw = 1
+    expect(near()).toEqual([false, false])
+    delete s.folk.carpenter.raw
+    expect([on(), near()]).toEqual([['lodge', 'cab'], [true, true]])
+    // An older game has told him of the smoke: there it stays as it was.
+    const old = game({ cast: FIRST, count: { 'call:lodge': 1 } })
+    expect([people.calling(old, 'lodge'), people.there(old, 'lodge'), people.there(old, 'adit')]).toEqual([true, true, false])
+  })
+
   it('make themselves heard one after the other: smoke, knocking, a voice on the radio', () => {
-    const s = game({ cast: FIRST }), on = () => Object.keys(SPOT).filter((p) => people.calling(s, p)), chapter = STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === 'craft:spear'))
-    s.step = chapter - 1
-    // The lodge stands there from the beginning, only nobody has told him of it.
-    expect([on(), people.waits(s, 'carpenter')]).toEqual([[], true])
-    s.step = chapter
+    const s = game({ cast: FIRST, count: { 'call:lodge': 1 } }), on = () => Object.keys(SPOT).filter((p) => people.calling(s, p))
     expect(on()).toEqual(['lodge'])
     expect(people.lines(s)).toMatchObject([{ id: 'find', line: 'lodge', spot: 'lodge', goal: 'lodge:1' }])
     s.built.push({ t: 'furnace' }, { t: 'bench' }, { t: 'bike' })
@@ -125,7 +154,7 @@ describe('Sever people', () => {
   })
 
   it('are besieged in the lodge: how many are left is read from those who have fallen on this trip, and it stands in the list of tasks', () => {
-    const early = STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === 'craft:spear')), s = game({ cast: FIRST, step: early, zone: 1 }), task = () => people.signal(s, 'lodge') as any
+    const early = STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === 'craft:spear')), s = game({ cast: FIRST, step: early, zone: 1, count: { 'call:lodge': 1 } }), task = () => people.signal(s, 'lodge') as any
     const near = siege.crowd(s), later = siege.reserve(s), names = [...near, ...later].map((q: any) => q.id)
     expect([near.length >= 8, later.length >= 4, new Set(names).size, siege.size(s), siege.fallen(s)]).toEqual([true, true, names.length, names.length, 0])
     expect([near, later].map((l: any[]) => l.some((q) => q.kind === 'heavy'))).toEqual([false, false])
@@ -147,7 +176,7 @@ describe('Sever people', () => {
     const rest = siege.crowd(s, true)
     expect([task().text, rest.length >= 3 && rest.length <= 4, rest.some((q: any) => names.includes(q.id))]).toEqual(['Позвать его в поселение', true, false])
     // Past the chapter of the bicycle there are more of them, and big ones.
-    const late = game({ cast: FIRST, step: STEPS.findIndex((v: any) => v.tasks[0].key === 'build:bike') + 1, zone: 1 })
+    const late = game({ cast: FIRST, step: STEPS.findIndex((v: any) => v.tasks[0].key === 'build:bike') + 1, zone: 1, count: { 'call:lodge': 1 } })
     expect([siege.size(late) > names.length + 2, siege.crowd(late).some((q: any) => q.kind === 'heavy'), siege.reserve(late).some((q: any) => q.kind === 'heavy')]).toEqual([true, true, true])
   })
 

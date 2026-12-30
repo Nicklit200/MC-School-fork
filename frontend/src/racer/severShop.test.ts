@@ -94,12 +94,13 @@ describe('Who sits in the shop', () => {
       expect(new Set(Object.values(cast)).size).toBe(Object.keys(SPOT).length)
       for (const [p, k] of Object.entries(cast)) seen[p].add(k as string)
     }
-    for (const p of Object.keys(SPOT)) expect(seen[p].size, p).toBe(Object.keys(SPOT).length)
+    // Only the first one he finds, in the depot, is always one of two.
+    for (const p of Object.keys(SPOT)) expect(seen[p].size, p).toBe(p === 'cell' ? 2 : Object.keys(SPOT).length)
   })
   it('in a game that has its draw already she gets the shop, and everybody else stays where he was', () => {
     const old = [['carpenter', 'smelter', 'gunsmith'], ['smelter', 'gunsmith', 'carpenter'], ['gunsmith', 'carpenter', 'smelter']]
     for (const [lodge, adit, cell] of old) for (let i = 0; i < 20; i++) {
-      expect(people.draw(game({ cast: { lodge, adit, cell } }))).toMatchObject({ lodge, adit, cell, shop: 'farmer' })
+      expect(people.draw(game({ cast: { lodge, adit, cell }, count: { 'call:lodge': 1 } }))).toMatchObject({ lodge, adit, cell, shop: 'farmer' })
       // Whoever lives at home or is on his way is not lost either.
       const s = game({ cast: { lodge, adit, cell }, folk: { [lodge]: { x: 1, z: 1, t: 0 } }, follow: { k: adit, hp: 50, left: 1 } })
       expect(people.draw(s)).toMatchObject({ lodge, adit, cell, shop: 'farmer' })
