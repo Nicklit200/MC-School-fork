@@ -49,6 +49,14 @@ export const POOLS = {
   aid: { shelf: true, full: 0.45, items: [["water", 2, 5, 4], ["crackers", 3, 8, 4], ["stew", 1, 3, 3], ["bandage", 1, 3, 4], ["med", 1, 1, 2], ["kit", 1, 1, 0.5]] },
   army: { shelf: true, full: 0.5, items: [["powder", 3, 8, 3], ["lead", 3, 8, 2], ["spring", 1, 2, 1], ["pistol", 1, 1, 0.6], ["smg", 1, 1, 0.3], ["stew", 1, 3, 4], ["water", 2, 4, 3], ["kit", 1, 1, 1], ["kevlar", 1, 2, 2], ["helmet", 1, 1, 0.7]] },
   apples: { shelf: true, full: 0.9, items: [["apple", 3, 7, 1]] },
+  // The bunker. calm: so much of the shelves is full, however well the door is locked, and the stacks are as they stand here.
+  ration: { shelf: true, calm: 0.5, items: [["can", 2, 5, 5], ["stew", 1, 3, 5], ["crackers", 3, 8, 4], ["water", 2, 5, 4], ["choco", 1, 3, 2], ["jam", 1, 2, 2]] },
+  canteen: { items: [["stew", 1, 2, 3], ["can", 1, 3, 4], ["crackers", 2, 5, 3], ["water", 1, 3, 3], ["soda", 1, 2, 2], ["choco", 1, 2, 1], ["cloth", 1, 2, 1]] },
+  barracks: { items: [["cloth", 1, 3, 3], ["bandage", 1, 3, 4], ["choco", 1, 2, 2], ["powder", 1, 4, 2], ["tape", 1, 2, 2], ["berets", 1, 1, 0.7], ["pads", 1, 1, 0.5], ["helmet", 1, 1, 0.4], ["pistol", 1, 1, 0.3]] },
+  depot7: { shelf: true, calm: 0.36, items: [["bolts", 2, 5, 5], ["nails", 3, 8, 2], ["tape", 1, 3, 4], ["plastic", 2, 5, 4], ["steel", 1, 3, 3], ["disc", 1, 2, 2], ["spring", 1, 2, 2], ["copperbar", 1, 3, 2], ["motor", 1, 1, 0.8], ["battery", 1, 1, 1], ["chip", 1, 1, 0.5]] },
+  arsenal: { shelf: true, calm: 0.42, items: [["powder", 4, 9, 5], ["lead", 4, 9, 3], ["spring", 1, 2, 2], ["tube", 1, 1, 1], ["receiver", 1, 1, 1], ["pistol", 1, 1, 1.4], ["shotgun", 1, 1, 1], ["rifle", 1, 1, 0.9], ["smg", 1, 1, 0.5], ["kevlar", 1, 3, 3], ["bandage", 1, 3, 2], ["kit", 1, 1, 0.8], ["helmet", 1, 1, 0.8], ["armor", 1, 1, 0.4], ["berets", 1, 1, 0.7]] },
+  lab7: { shelf: true, calm: 0.5, items: [["med", 1, 2, 3], ["kit", 1, 1, 1.4], ["chip", 1, 2, 1.6], ["sulfur", 2, 5, 2], ["plastic", 2, 4, 2], ["battery", 1, 1, 1], ["bandage", 2, 4, 3]] },
+  vault7: { shelf: true, calm: 0.5, items: [["titanbar", 1, 3, 3], ["steel", 2, 6, 4], ["chip", 1, 2, 3], ["kevlar", 2, 4, 3], ["kit", 1, 1, 2], ["receiver", 1, 1, 2], ["tube", 1, 1, 2], ["motor", 1, 1, 2], ["powder", 5, 12, 2], ["battery", 1, 1, 1], ["stew", 2, 5, 2]] },
   honey: { items: [["honey", 1, 2, 1]] },
   petrol: { items: [["fuel", 1, 1, 1]] },
   tires: { items: [["bolts", 1, 3, 4], ["rope", 1, 1, 2], ["tape", 1, 1, 2], ["steel", 1, 1, 1]] },
@@ -59,12 +67,13 @@ export function roll(name, tier, seed, room, sure = {}) {
   const pool = POOLS[name], r = random(seed), list = Object.entries(sure).map(([k, n]) => ({ k, n })), fits = pool.items.filter((v) => tier >= (v[4] || 0)), total = fits.reduce((a, v) => a + v[3], 0);
   const pick = () => { let v = r() * total; return fits.find((q) => (v -= q[3]) < 0) || fits[0]; };
   let want;
-  if (pool.shelf) want = Math.round(room * (tier ? FULL[tier] : pool.full ?? FULL[0]) * (tier === 2 ? 1 : 0.7 + r() * 0.6) + (tier || pool.full ? 0 : r() * 0.6));
+  if (pool.calm) want = Math.round(room * pool.calm * (0.85 + r() * 0.3));
+  else if (pool.shelf) want = Math.round(room * (tier ? FULL[tier] : pool.full ?? FULL[0]) * (tier === 2 ? 1 : 0.7 + r() * 0.6) + (tier || pool.full ? 0 : r() * 0.6));
   else want = r() < EMPTY[tier] ? 0 : [1 + (r() < 0.35 ? 1 : 0), 2 + Math.floor(r() * 2), Math.ceil(room * 0.8)][tier];
   for (let i = 0; i < want && list.length < room; i++) {
     const [k, a, b] = pick(), it = ITEMS[k], max = it.max || 1;
     // Behind a grille the stacks are full, behind boards they are fair.
-    const n = max === 1 ? 1 : Math.min(max, tier === 2 ? Math.ceil(max * (0.6 + r() * 0.4)) : Math.round((a + Math.floor(r() * (b - a + 1))) * (tier ? 1.6 : 1)));
+    const n = max === 1 ? 1 : Math.min(max, tier === 2 && !pool.calm ? Math.ceil(max * (0.6 + r() * 0.4)) : Math.round((a + Math.floor(r() * (b - a + 1))) * (tier && !pool.calm ? 1.6 : 1)));
     list.push({ k, n: Math.max(1, n) });
   }
   for (const o of list) if (ITEMS[o.k].wear) o.w = Math.ceil(ITEMS[o.k].wear * (tier ? 0.6 + r() * 0.4 : 0.35 + r() * 0.3));

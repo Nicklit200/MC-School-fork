@@ -54,12 +54,13 @@ const game = (more: object = {}) => Object.assign(inv.fresh(), more) as any, aga
 const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 
 describe('Sever far places', () => {
-  it('can only be reached on the bicycle, the wood and the quarry on foot', () => {
+  it('can only be reached on the bicycle, the wood and the quarry on foot, the bunker on the motorcycle', () => {
     const s = game()
-    expect((Object.values(ROADS) as any[]).filter(isRun).map((r) => [r.to, r.by])).toEqual([[1, 'foot'], [4, 'cycle'], [2, 'foot'], [3, 'cycle'], [6, 'cycle'], [5, 'cycle']])
+    expect((Object.values(ROADS) as any[]).filter(isRun).map((r) => [r.to, r.by])).toEqual([[1, 'foot'], [4, 'cycle'], [2, 'foot'], [3, 'cycle'], [6, 'cycle'], [5, 'cycle'], [7, 'moto']])
     expect([0, 1, 2, 3, 4, 5, 6].map((i) => cycle.grounded(s, i))).toEqual(['', '', '', 'none', 'none', 'none', 'none'])
     s.built.push(bike())
-    expect([0, 1, 2, 3, 4, 5, 6].map((i) => cycle.grounded(s, i))).toEqual(['', '', '', '', '', '', ''])
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map((i) => cycle.grounded(s, i))).toEqual(['', '', '', '', '', '', '', 'beast'])
+    expect(cycle.WHY.beast).toBe('Туда доедет только мотоцикл')
     // Which road has to be free first is a question of its own, and the answer stays what it was.
     expect([3, 4, 5, 6].map((i) => lockOf(s, i).id)).toEqual(['bor', 'quarry', 'hospital', 'farm'])
     expect(cycle.WHY.none).toBe('Пешком не дойти: зомби там слишком быстрые. Нужен велосипед')
@@ -383,9 +384,9 @@ describe('Sever bicycle in the game', () => {
     g.panel.open('map', { place: 3 })
     expect(text('.far .trail')).toBe(cycle.WHY.none)
     expect([...document.querySelectorAll('.far .tiles i[aria-label]')].map((e) => e.getAttribute('aria-label'))).toEqual(['Велосипедное колесо: 1 из 2', 'Велосипедная цепь: 0 из 1', 'Слиток железа: 0 из 6', 'Болты: 6 из 4', 'Изолента: 0 из 2'])
-    // Every pin out there is locked, those he can walk to are not, and each of the four roads has its sign.
-    expect([...document.querySelectorAll('.pin')].map((e) => e.classList.contains('shut'))).toEqual([false, false, false, true, true, true, true, true])
-    expect([...document.querySelectorAll('.atlas .ride.shut')]).toHaveLength(4)
+    // Every pin out there is locked, those he can walk to are not, and each of the five roads has its sign.
+    expect([...document.querySelectorAll('.pin')].map((e) => e.classList.contains('shut'))).toEqual([false, false, false, true, true, true, true, true, true])
+    expect([...document.querySelectorAll('.atlas .ride.shut')]).toHaveLength(5)
     expect($('[data-op=go]')).toBeNull()
     $('.far [data-op="place:1"]').click()
     expect([text('.view-map h1'), text('.legend')]).toEqual(['Сосновый бор', expect.stringMatching(/Части велосипеда/)])
@@ -502,6 +503,6 @@ describe('Sever bicycle in the game', () => {
     vi.useRealTimers()
     expect(text('.part')).toBe('Велосипед готовМожно ехать: Грузовое депо, Тихая ферма')
     g.panel.open('map', { place: 4 })
-    expect([$('.far'), !!$('[data-op=go]'), document.querySelectorAll('.atlas .ride.shut').length]).toEqual([null, true, 2])
+    expect([$('.far'), !!$('[data-op=go]'), document.querySelectorAll('.atlas .ride.shut').length]).toEqual([null, true, 3])
   })
 })

@@ -2,7 +2,7 @@
 // And the wreck in the grass it may come from. The rules are in cycle.js.
 import { ITEMS, ZONES } from "./data.js";
 import { lockOf } from "./roads.js";
-import { PARTS, SAYS, chance, isFar, loot, needs, news, own } from "./cycle.js";
+import { PARTS, SAYS, chance, isBeyond, isFar, loot, needs, news, own } from "./cycle.js";
 import { LIE, RUNS, SET, WHOLE, due, found, got as whole, says } from "./wheels.js";
 
 export function createParts(g) {
@@ -26,7 +26,7 @@ export function createParts(g) {
       slots.map(([v, have, fresh]) => '<i class="' + (have ? "have" : "") + (fresh ? " new" : "") + '">' + g.art(v) + "</i>").join("") + "</div>", 5600);
   }
   // It stands in the yard: where he can get with it from now on.
-  const ready = () => { const open = ZONES.filter((z, i) => isFar(i) && !lockOf(s, i)).map((z) => z.name); hang('<span class="shine">' + g.art("bike") + "</span><h3>Велосипед готов</h3><div><p>" + (open.length ? "Можно ехать: " + open.join(", ") : "Осталось очистить дорогу до бора") + "</p></div>", 7000); };
+  const ready = () => { const open = ZONES.filter((z, i) => isFar(i) && !isBeyond(i) && !lockOf(s, i)).map((z) => z.name); hang('<span class="shine">' + g.art("bike") + "</span><h3>Велосипед готов</h3><div><p>" + (open.length ? "Можно ехать: " + open.join(", ") : "Осталось очистить дорогу до бора") + "</p></div>", 7000); };
   // One of the four parts of the motorcycle: all five pieces in a row, and how many of them there are by now.
   function piece(k, n) {
     const slots = SET.flatMap((v) => Array.from({ length: due(v) }, (_, i) => [v, i < own(s, v), v === k]));

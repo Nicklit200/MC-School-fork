@@ -1,0 +1,242 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+// @ts-ignore: plain JS game module
+import * as inv from '../../sever/inventory.js'
+// @ts-ignore: plain JS game module
+import { SPOTS, MINES } from '../../sever/bunker.js'
+// @ts-ignore: plain JS game module
+import { DID, SAYS7, errand } from '../../sever/vault.js'
+
+// The bunker in the real game without a picture, as in severKinds.test.ts: a robot moves the clock and uses the hand button.
+vi.hoisted(() => {
+  const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
+  HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
+    get: (t, k: string) => (k === 'getImageData' || k === 'createImageData' ? blank : /Gradient|Pattern/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : k in t ? t[k] : () => undefined),
+    set: (t, k: string, v) => { t[k] = v; return true },
+  })) as never
+  HTMLCanvasElement.prototype.toDataURL = () => 'data:,'
+  Element.prototype.setPointerCapture = () => {}
+  Object.assign(globalThis, { Path2D: class {} })
+  Object.assign(window, { innerWidth: 734, innerHeight: 373 })
+  window.requestAnimationFrame = (f) => { Object.assign(globalThis, { frame: f }); return 0 }
+})
+vi.mock('three', async (load) => {
+  const real = await load<Record<string, any>>()
+  class WebGLRenderer {
+    domElement = document.createElement('canvas'); shadowMap = {}; info = { render: {}, memory: {}, programs: [] }
+    getPixelRatio() { return 1 }
+    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {}
+  }
+  class TextureLoader {
+    constructor(private manager: any) {}
+    load(url: string) { this.manager.itemStart(url); setTimeout(() => this.manager.itemEnd(url)); return new real.Texture() }
+  }
+  return { ...real, WebGLRenderer, TextureLoader }
+})
+
+let g: any, s: any
+const DT = 1 / 30, D = Math.hypot
+const until = async (ok: () => unknown, most = 4000) => { const end = Date.now() + most; while (!ok() && Date.now() < end) await new Promise((r) => setTimeout(r, 20)); expect(ok()).toBeTruthy() }
+const run = (seconds: number, each?: () => unknown) => { for (let t = 0; t < seconds - 1e-9; t += DT) { g.update(DT); if (each?.()) return t + DT } return null }
+const alone = () => g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
+const tip = () => { g.update(0.3); return document.getElementById('tip')!.textContent }
+const toast = () => document.getElementById('toast')!.textContent
+// Stands him before something of the bunker, and says what the hand button would do there.
+const stand = (at: any, dx = 0, dz = 0.7) => { Object.assign(s, { x: at.x + dx, z: at.z + dz, l: at.l || 0 }); g.update(DT) }
+const door = (lock: string, l: number) => g.world.place.doors.find((d: any) => d.lock === lock && d.l === l)
+const before = (d: any) => { const a = d.turn, side = d.side7 || 1; Object.assign(s, { x: d.x + Math.sin(a) * 0.8 * side, z: d.z + Math.cos(a) * 0.8 * side, l: d.l }) }
+const has = (k: string) => inv.count(s, k)
+// A trip to the bunker with an empty memory of it, unless it says otherwise.
+function arrive(o: any = {}, keep = false) {
+  if (g.panel.mode) g.panel.close(true)
+  Object.assign(s, { zone: 7, l: 0, hp: 100, food: 100, water: 100, step: 99, wave: 0, raid: null, buff: null, follow: null, dead: [], open: {}, trips: s.trips + 1, built: [{ t: 'moto', x: 3, z: 6, rot: 0, store: Array(30).fill(null) }], bag: Array(20).fill(null), track: 'bunker' }, o)
+  if (!keep) { delete s.places[7]; for (const k of Object.values(DID) as string[]) delete s.count[k]; for (const k of Object.keys(SAYS7)) delete s.count['said7:' + k]; s.count[(DID as any).call] = 1 }
+  Object.assign(s.count, { 'equip:weapon': 1, 'zone:7': 1, 'once:smoke': 1, 'open:chest': 1 })
+  g.load(true)
+  Object.assign(s, { x: g.world.start[0], z: g.world.start[1], hp: 100 })
+  alone()
+}
+const work = (seconds = 5) => { g.use(); return run(seconds, () => !g.job) }
+
+beforeAll(async () => {
+  document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
+  // @ts-ignore: plain JS game module
+  const game = await import('../../sever/game.js')
+  await game.ready
+  g = (window as any).sever
+  s = g.s
+  s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
+}, 60000)
+
+describe('Sever bunker: what works in it', () => {
+  it('is dark until petrol is in the generator, then the lamps come on one after the other and stay on', async () => {
+    arrive()
+    const { grid } = g.world.place
+    expect([grid.on, errand(s).id]).toEqual([false, 'power'])
+    stand(SPOTS.lever)
+    expect(tip()).toBe('Генератор: нужна канистра бензина')
+    g.use()
+    expect([g.job, toast()]).toEqual([null, 'Генератор: нужна канистра бензина'])
+    // The canister stands on this floor for certain.
+    const can = g.world.place.finds.find((f: any) => f.o.sure?.fuel && f.l === -1)
+    expect(can).toBeTruthy()
+    inv.give(s, 'fuel', 1)
+    expect(tip()).toBe('Запустить генератор')
+    const rooms = g.world.place.W.rooms.filter((R: any) => R.l === -1), t = work()
+    expect(t).toBeGreaterThan(2.8)
+    expect(t).toBeLessThan(3.4)
+    expect([has('fuel'), g.world.place.grid.on]).toEqual([0, true])
+    const some = rooms.filter((R: any) => R.lit).length
+    run(9)
+    const all = rooms.filter((R: any) => R.lit).length
+    expect(some).toBeLessThan(all)
+    expect(all).toBe(rooms.length)
+    // It stays on when he comes again, and nobody can start it twice.
+    arrive({}, true)
+    expect([g.world.place.grid.on, g.world.place.W.rooms.filter((R: any) => R.l === -1 && !R.lit).length, errand(s).id]).toEqual([true, 0, 'blue'])
+    stand(SPOTS.lever)
+    expect(g.nearest()?.k).not.toBe('lever')
+  })
+
+  it('wakes those who seemed dead when the current comes on', async () => {
+    arrive()
+    g.load(true)
+    const asleep = g.foes.filter((f: any) => f.dormant)
+    expect(asleep.length).toBe(4)
+    Object.assign(s, { ...SPOTS.lever, hp: 1e6 })
+    s.z += 0.7
+    g.foes.splice(0).forEach((f: any) => { if (f.dormant) g.foes.push(f); else f.g.removeFromParent() })
+    run(3)
+    expect(g.foes.every((f: any) => f.sleep && f.dormant && f.x === f.home.x)).toBe(true)
+    inv.give(s, 'fuel', 1)
+    g.use()
+    run(3.3)
+    await new Promise((r) => setTimeout(r, 1900))
+    run(6)
+    expect(g.foes.filter((f: any) => !f.sleep && !f.dormant).length).toBe(4)
+    s.hp = 100
+  })
+
+  it('opens the doors with a reader only with current and the right card', () => {
+    arrive()
+    const blue = door('blue', -1), red = door('red', -2), arms = door('blue', -2), lab = door('red', -3)
+    for (const d of [blue, red, arms, lab]) expect(d, 'a door').toBeTruthy()
+    const at = (d: any) => { s.x = d.x; s.z = d.z; for (const side of [1, -1]) { d.side7 = side; before(d); if (!g.world.blocked(s.x, s.z, 0.26, 'hero', s.l)) break } return tip() }
+    expect(at(blue)).toBe('Нет питания: запустите генератор')
+    s.count[(DID as any).power] = 1
+    g.load()
+    alone()
+    const b = door('blue', -1)
+    expect(at(b)).toBe('Нужна синяя карта')
+    g.use()
+    expect([toast(), b.free]).toEqual(['Нужна синяя карта', false])
+    s.count[(DID as any).blue] = 1
+    expect(at(b)).toBe('Приложить синюю карту')
+    g.use()
+    expect(run(2, () => !g.job)).toBeLessThan(1)
+    return until(() => b.free).then(() => {
+      run(1)
+      expect(g.world.blocked(b.x, b.z, 0.26, 'hero', -1)).toBe(false)
+      expect(at(door('red', -2))).toBe('Нужна красная карта')
+      s.count[(DID as any).red] = 1
+      expect(at(door('red', -2))).toBe('Приложить красную карту')
+      // It is open for this outing, also after the page has been loaded again.
+      g.load()
+      alone()
+      expect([door('blue', -1).free, door('red', -2).free]).toEqual([true, false])
+    })
+  })
+
+  it('has both cards on a body, and what he once had in his hands counts for good', async () => {
+    arrive()
+    for (const [k, item, word] of [['blue', 'bluecard', 'Взять синюю карту'], ['red', 'redcard', 'Взять красную карту']] as const) {
+      stand((SPOTS as any)[k], 0, 0)
+      expect(g.nearest()?.k, k).toBe(k)
+      expect(tip()).toBe(word)
+      work(2)
+      expect([has(item), s.count[(DID as any)[k]]]).toEqual([1, 1])
+      expect(g.nearest()?.k).not.toBe(k)
+    }
+    s.bag.fill(null)
+    s.count[(DID as any).power] = 1
+    g.load()
+    alone()
+    before(door('blue', -1))
+    expect(tip()).toBe('Приложить синюю карту')
+  })
+
+  it('leads over the stairs to what comes next, and tells the line of the story', () => {
+    arrive()
+    const goal = () => { const t = g.goal(); return t.at || t }
+    expect(errand(s)).toMatchObject({ title: 'Объект под землёй', id: 'power', text: 'Запустить генератор' })
+    // Above: the mark lies at the stairs down.
+    let t = goal()
+    expect(D(t.x - 0, t.z - (SPOTS.gate.z - 8))).toBeLessThan(6)
+    Object.assign(s, { x: SPOTS.fuel.x, z: SPOTS.fuel.z, l: -1 })
+    t = goal()
+    expect(D(t.x - SPOTS.fuel.x, t.z - SPOTS.fuel.z)).toBeLessThan(0.1)
+    inv.give(s, 'fuel', 1)
+    t = goal()
+    expect(D(t.x - SPOTS.lever.x, t.z - SPOTS.lever.z)).toBeLessThan(0.1)
+    for (const [k, next] of [['power', 'blue'], ['blue', 'red'], ['red', 'boss'], ['boss', 'vault'], ['vault', 'plan']] as const) { s.count[(DID as any)[k]] = 1; expect(errand(s).id).toBe(next) }
+    s.count[(DID as any).plan] = 1
+    expect(errand(s)).toBeNull()
+  })
+
+  it('gives the lift and the vault free when the Commandant is dead, and the plan only once', async () => {
+    arrive()
+    stand(SPOTS.hoist, 0.4, 0)
+    expect(g.nearest()?.k).toBe('hoist')
+    expect(tip()).toBe('Лифт без питания')
+    for (const k of ['power', 'blue', 'red']) s.count[(DID as any)[k]] = 1
+    expect(tip()).toBe('Лифт заблокирован Комендантом')
+    const v = door('vault', -3)
+    const front = () => { Object.assign(s, { x: v.x, z: v.z + 0.9, l: -3 }); return tip() }
+    expect(front()).toBe('Код хранилища у Коменданта')
+    s.count[(DID as any).boss] = 1
+    expect(front()).toBe('Открыть хранилище')
+    g.use()
+    const t = run(5, () => !g.job)!
+    expect(t).toBeGreaterThan(3)
+    await until(() => v.free)
+    expect([s.count[(DID as any).vault], errand(s).id]).toEqual([1, 'plan'])
+    run(3)
+    stand(SPOTS.plan, 0, 0)
+    expect(tip()).toBe('Забрать схему')
+    work(3)
+    expect([has('plan'), s.count[(DID as any).plan], errand(s)]).toEqual([1, 1, null])
+    // Up with the lift, and down again.
+    stand(SPOTS.hoist, 0.4, 0)
+    expect(tip()).toBe('Подняться на поверхность')
+    work(3)
+    await until(() => (s.l || 0) === 0)
+    expect(D(s.x - SPOTS.top.x, s.z - SPOTS.top.z)).toBeLessThan(1.6)
+    expect(g.world.blocked(s.x, s.z, 0.26, 'hero', 0)).toBe(false)
+    await until(() => !g.paused)
+    expect(tip()).toBe('Спуститься на лифте')
+    // The vault stands open on every later outing, and the plan does not lie there again.
+    arrive({}, true)
+    expect(door('vault', -3)).toBeUndefined()
+    stand(SPOTS.plan, 0, 0)
+    expect(g.nearest()?.k).not.toBe('plan')
+  })
+
+  it('has mines that hurt him, kill who follows him, and lie there again on the next outing', () => {
+    arrive()
+    const [x, z] = MINES[0]
+    expect(g.circuit.mines.length).toBe(MINES.length)
+    Object.assign(s, { x: x + 0.1, z, l: 0, hp: 100 })
+    g.update(DT)
+    expect([s.hp, g.circuit.mines.length]).toEqual([70, MINES.length - 1])
+    // One who walks into it is gone, and he gets the credit.
+    const [a, b] = MINES[3], f = g.spawn('soldier', a, b, { alert: true, id: 'x' })
+    Object.assign(s, { x: a + 6, z: b })
+    g.update(DT)
+    expect([g.foes.includes(f), g.circuit.mines.length, s.hp]).toEqual([false, MINES.length - 2, 70])
+    g.load()
+    expect(g.circuit.mines.length).toBe(MINES.length - 2)
+    arrive({}, true)
+    expect(g.circuit.mines.length).toBe(MINES.length)
+  })
+})

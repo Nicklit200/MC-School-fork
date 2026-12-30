@@ -5,6 +5,7 @@ import * as T from "three";
 import tiles from "./tiles.json";
 import decor from "./decor.json";
 import { rand } from "./dice.js";
+import { SHEET, STENCILS, letter } from "./stencils.js";
 
 const SQUARE = 16;
 // Size of one repeat in the world, roughness, and whether the grain follows the long side.
@@ -39,12 +40,15 @@ function tone(hex) {
   if (!t) { tint.setHex(hex); tones.set(hex, (t = [tint.r, tint.g, tint.b])); }
   return t;
 }
+// Stencilled words have a picture of their own: it lies two pictures further to the right.
 const rect = (name) => {
+  const w = STENCILS[name];
+  if (w) return [2 + w[0] / SHEET[0], 1 - (w[1] + w[3]) / SHEET[1], 2 + (w[0] + w[2]) / SHEET[0], 1 - w[1] / SHEET[1]];
   const r = decor.rects[name];
   if (!r) throw new Error("No picture " + name);
   return [r[0] / decor.w, 1 - (r[1] + r[3]) / decor.h, (r[0] + r[2]) / decor.w, 1 - r[1] / decor.h];
 };
-export const shape = (name) => decor.rects[name][2] / decor.rects[name][3];
+export const shape = (name) => { const r = STENCILS[name] || decor.rects[name]; return r[2] / r[3]; };
 
 class Buffer {
   v = 0;
@@ -387,7 +391,7 @@ export class Batch {
       m.matrixAutoUpdate = false;
       m.userData.type = type;
       m.userData.square = this.built + "/" + key;
-      (s.name.endsWith(":-1") ? deep : root).add(m);
+      (/:-\d+$/.test(s.name) ? deep : root).add(m);
       if (s.name) (groups.get(s.name) || groups.set(s.name, []).get(s.name)).push(m);
     }
     this.squares.clear();
@@ -404,7 +408,7 @@ export class Batch {
 }
 
 // Shared by all materials: heights of the walls, who has to stay visible, the wind.
-export const U = { tilesMap: { value: null }, decorMap: { value: null }, cuts: { value: Array.from({ length: 64 }, () => new T.Vector4(99, 99, 99, 99)) }, focus: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, wind: { value: 0 }, air: { value: new T.Color(0x9fb4c4) }, rough: { value: tiles.names.map((n) => LAYER[n][1]) } };
+export const U = { tilesMap: { value: null }, decorMap: { value: null }, wordsMap: { value: null }, cuts: { value: Array.from({ length: 64 }, () => new T.Vector4(99, 99, 99, 99)) }, focus: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, wind: { value: 0 }, air: { value: new T.Color(0x9fb4c4) }, rough: { value: tiles.names.map((n) => LAYER[n][1]) } };
 // Walls keep the height they are cut at, 99 is a whole wall. Closed rooms keep the height of the dark
 // that covers them, OPENING is added while it sinks, and BRIGHT rooms are open.
 export const setCut = (id, v) => U.cuts.value[id >> 2].setComponent(id & 3, v);
@@ -437,7 +441,7 @@ const PLACE = `
   }
   #endif
   vAt = (modelMatrix * vec4(transformed, 1.)).xyz;`;
-const FRAGMENT = `precision highp sampler2DArray; uniform sampler2DArray tilesMap; uniform sampler2D decorMap; uniform vec4 focus[4]; uniform vec3 air; uniform float rough[32]; varying vec4 vTint; varying vec2 vArt; varying vec3 vAt;`;
+const FRAGMENT = `precision highp sampler2DArray; uniform sampler2DArray tilesMap; uniform sampler2D decorMap, wordsMap; uniform vec4 focus[4]; uniform vec3 air; uniform float rough[32]; varying vec4 vTint; varying vec2 vArt; varying vec3 vAt;`;
 // Nothing tall may hide the hero: what stands between him and the camera gets a hole.
 const HOLE = `
   #ifdef HOLES
@@ -481,7 +485,7 @@ export const MAT = {
   solid: solid(),
   tall: solid({}, { HOLES: "" }),
   cut: inject(new T.MeshStandardMaterial({ roughness: 0.95, side: T.DoubleSide, alphaTest: 0.42 }), { defines: { HOLES: "", PLANTS: "" }, map: PICTURE, normal: "if (plant) normal = normalize(vNormal);", light: "if (!plant) totalEmissiveRadiance += diffuseColor.rgb * (vTint.a * 2. - 1.) * 1.7;" }),
-  decal: inject(new T.MeshStandardMaterial({ roughness: 0.95, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { map: "\nvec4 pic = texture2D(decorMap, vArt); diffuseColor = vec4(vTint.rgb * vTint.rgb * pic.rgb, pic.a * vTint.a);" }),
+  decal: inject(new T.MeshStandardMaterial({ roughness: 0.95, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { map: "\nvec4 pic = texture2D(decorMap, vArt), word = texture2D(wordsMap, vArt - vec2(2., 0.)); if (vArt.x > 1.5) pic = word; diffuseColor = vec4(vTint.rgb * vTint.rgb * pic.rgb, pic.a * vTint.a);" }),
   glass: inject(new T.MeshStandardMaterial({ roughness: 0.12, transparent: true, depthWrite: false, side: T.DoubleSide }), { map: "\ndiffuseColor = vec4(vTint.rgb * vTint.rgb, vTint.a);", light: "float rim = pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.5); totalEmissiveRadiance += air * rim * .55; diffuseColor.a = min(1., diffuseColor.a + rim * .4);" }),
 };
 // A roof on its way out gets a material of its own.
@@ -510,5 +514,9 @@ export function loadArt(sharp) {
     const d = new T.Texture(atlas);
     Object.assign(d, { colorSpace: T.SRGBColorSpace, anisotropy: 4, needsUpdate: true });
     U.decorMap.value = d;
+    const s = document.createElement("canvas");
+    [s.width, s.height] = SHEET;
+    letter(s.getContext("2d"));
+    U.wordsMap.value = Object.assign(new T.CanvasTexture(s), { colorSpace: T.SRGBColorSpace, anisotropy: 4 });
   })().catch((e) => { art = null; throw e; }));
 }

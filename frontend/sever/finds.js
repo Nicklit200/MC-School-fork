@@ -106,6 +106,8 @@ const KINDS = {
   gondola: { name: "Полка магазина", pool: "shop", open: true, cells: (o) => [0, P].flatMap((t) => rows(4, (i) => cols((o.w || 2) - 0.1, 0.13 + i * 0.36, 0.4 - i * 0.05, 0.27, 0.28 - i * 0.03, t))) },
   wallshelf: { name: "Полка магазина", pool: "shop", open: true, cells: (o) => rows(5, (i) => cols((o.w || 2) - 0.12, 0.15 + i * 0.38, 0.17, 0.28, 0.3)) },
   rack: { name: "Стеллаж", pool: "store", open: true, cells: (o) => rows(4, (i) => cols((o.w || 1.7) - 0.14, 0.21 + i * 0.56, 0.2, 0.36, 0.4)) },
+  // As high as the room, in the store of the bunker.
+  bigrack: { name: "Стеллаж до потолка", pool: "ration", open: true, cells: (o) => rows(5, (i) => cols((o.w || 2.4) - 0.14, 0.18 + i * 0.5, 0.2, 0.36, 0.4)) },
   cooler: { name: "Холодильник с напитками", pool: "drinks", open: true, cells: (o) => rows(4, (i) => cols((o.w || 1.6) - 0.2, 0.268 + i * 0.35, 0.18, 0.27, 0.34)) },
   freezer: { name: "Морозильник", pool: "frozen", open: true, loose: true, cells: () => rows(2, (j) => cols(1.4, 0.85, 0.3 - j * 0.3, 0.12, 0.28, 0, 0.28)) },
   linen: { name: "Полка с бельём", pool: "linen", open: true, cells: () => rows(3, (i) => cols(1.5, 0.15 + i * 0.52, 0.18, 0.3, 0.36, 0, 0.38)) },

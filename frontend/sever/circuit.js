@@ -1,0 +1,263 @@
+// What works in the bunker: the generator and the lamps, readers for the cards, the lift, the vault, mines in the clearing,
+// steam, the torch of the hero. And the story of the place as it goes on: what he hears of it, what is said, where the mark
+// leads. The rules of it are in vault.js, how everything looks in casemate.js.
+import * as T from "three";
+import { BRIGHT, Batch, setCut } from "./batch.js";
+import { GUARDS, MINES, SPOTS } from "./bunker.js";
+import { ITEMS } from "./data.js";
+import { count, give, take } from "./inventory.js";
+import { dispose } from "./models.js";
+import { createPuffs } from "./puffs.js";
+import { CALL7, CARD, DID, OBJECT, SAYS7, barred, calls, did, isCard, lifts, lit } from "./vault.js";
+import "./alarms.js";
+
+const { hypot, sin, cos, max, min, abs, random, PI } = Math;
+// near: so close a foot has to come to it, wide, hurt, foes: what it does to him and to them.
+export const MINE = { near: 0.5, wide: 2.4, hurt: 30, foes: 400 };
+// How long he works at each of them.
+const LONG = { lever: 3, blue: 0.9, red: 0.9, hoist: 1.3, top: 1.3, plan: 1.2, card: 0.75, vault: 3.2 };
+
+export function createCircuit(g) {
+  const { s } = g;
+  let W = null, place = null, deeds = [], cards = {}, field = null, live = [], clock = 0, humAt = 0, puffAt = 0, mood = "", talk = 0, won = false, seen = {}, glass = null;
+  // Steam and gas have puffs of their own, or they would take those of the dust away.
+  const clouds = createPuffs(g.scene, g.halo, 20), smoke = (...a) => clouds.add(...a);
+  const here = () => s.zone === OBJECT && !!W, L = () => s.l || 0, far = (o) => ((o.l || 0) === L() ? hypot(o.x - s.x, o.z - s.z) : 99);
+  const mark = (k) => { s.count[DID[k]] = max(1, s.count[DID[k]] || 0); };
+  // Said once, and only when nothing else is going on.
+  const says = (k) => { if (seen[k] || s.count["said7:" + k]) return false; if (g.bubble.busy || g.combat > 0) return false; seen[k] = true; s.count["said7:" + k] = 1; g.speak(SAYS7[k]); return true; };
+  const fuel = () => count(s, "fuel") > 0;
+  const readers = () => { for (const q of W?.readers || []) { const door = place.doors.filter((d) => d.l === q.l && isCard(d.lock || q.card) && hypot(d.x - q.x, d.z - q.z) < 2.4)[0], open = !!door?.free, on = lit(s) && place.grid.on; setCut(q.shut, on && !open && !(q.blink > 0 && q.blink % 0.2 < 0.1) ? BRIGHT : 0); setCut(q.open, on && open ? BRIGHT : 0); } };
+
+  // ---------- things to be done by hand ----------
+  function deed(k, at, o) { const q = { t: "deed", k, x: at.x, z: at.z, l: at.l || 0, rot: 0, r: 0, size: 1, high: 1.5, g: new T.Group(), deed: o }; deeds.push(q); g.world.objects.push(q); return q; }
+  // A card shines in the hand of the dead: that is seen from the other end of the room.
+  function shine(k, hex, x, y, z, l, turn) {
+    const old = [W.l, W.level]; W.l = l; W.level = W.houses.find((h) => h.l === l && h.tower === "bunker");
+    const m = W.own((b) => b.box("*plain", 0xf0f0e8, 0, 0, 0, 0.17, 0.012, 0.11).box("!plain", hex, 0, 0.012, 0, 0.15, 0.006, 0.09).box("plain", 0x14181a, 0.03, 0.019, 0.02, 0.05, 0.002, 0.03), x, y, z, turn);
+    m.visible = !!W.level.shown;
+    [W.l, W.level] = old;
+    cards[k] = m;
+    // The light it throws, without current.
+    const light = new T.Sprite(new T.SpriteMaterial({ map: g.halo, color: hex, transparent: true, opacity: 0.75, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+    light.scale.setScalar(0.95); light.position.y = 0.1; m.add(light); m.userData.light = light;
+  }
+  function taken(k) { const m = cards[k]; if (!m) return; m.removeFromParent(); dispose(m); for (const h of W.houses) { const i = h.own.indexOf(m); if (i >= 0) h.own.splice(i, 1); } delete cards[k]; }
+  // The generator runs: one lamp after the other, a howl through all floors, and what slept wakes up.
+  function start() {
+    take(s, "fuel", 1);
+    mark("power");
+    g.play("engine7"); g.shake(0.3);
+    lever(true);
+    for (const [y, x] of [[1.9, -1.6], [2.3, -1.2], [1.6, -1.9]]) smoke(SPOTS.lever.x + x, foot(-1) + y, SPOTS.lever.z - 1.4, 0x5a5650, 2.2, 1.2);
+    const long = place.power(SPOTS.lever, (R) => { const d = hypot((R.r[0] + R.r[2]) / 2 - s.x, (R.r[1] + R.r[3]) / 2 - s.z); if (R.l === L() && d < 24) g.play("relay", max(0.15, 1 - d / 26)); });
+    readers();
+    g.later(900, () => { if (!here()) return; g.play("siren7", 0.9); says("power"); });
+    g.later(1700, () => { if (here()) rouse(); });
+    g.gainXp(80); g.event("power7"); g.changed();
+    return long;
+  }
+  const foot = (l) => (W.houses.find((h) => h.l === l && h.tower === "bunker")?.y ?? 0) + 0.1;
+  function lever(up) { if (W.lever) W.lever.rotation.x = up ? 0.35 : 2.3; }
+  function rouse() {
+    for (const f of g.foes) {
+      if (f.dormant) { f.dormant = false; f.rise = -random() * 1.6; continue; }
+      // They have heard the siren: whoever is on this floor and near comes to look.
+      if ((f.l || 0) === -1 && !g.hidden(f) && far(f) < 17) Object.assign(f, { alert: true, calm: 0 });
+    }
+  }
+  function pick(k, name) {
+    const [t] = [CARD[k]];
+    mark(k);
+    if (!count(s, t)) give(s, t, 1);
+    taken(k);
+    g.play("bell"); g.float("+1 " + ITEMS[t].name, "good"); g.gainXp(40);
+    g.later(700, () => says(k));
+    g.changed();
+  }
+  function ride(to) {
+    g.play("lift7");
+    g.veil(() => { g.land(to); g.play("grant", 0.6); });
+  }
+  function fetch() {
+    if (give(s, "plan", 1)) return g.fail("Ваш инвентарь полон");
+    mark("plan"); taken("plan");
+    g.play("chapter"); g.float("+1 " + ITEMS.plan.name, "good"); g.gainXp(150);
+    g.banner("Часть 1 из 3", "Схема мотора");
+    g.later(3600, () => says("plan"));
+    g.changed();
+  }
+  // key: what the hand button says, no: why it does not work now, busy: while he is at it.
+  const DEED = {
+    lever: () => ({ on: () => !lit(s), key: "Запустить генератор", no: () => (fuel() ? "" : "Генератор: нужна канистра бензина"), busy: "Завожу генератор", sound: "crank", loud: 6, done: start }),
+    blue: () => ({ on: () => !did(s, "blue"), key: "Взять синюю карту", busy: "Забираю карту", sound: "rummage", done: () => pick("blue") }),
+    red: () => ({ on: () => !did(s, "red"), key: "Взять красную карту", busy: "Забираю карту", sound: "rummage", done: () => pick("red") }),
+    hoist: () => ({ on: () => true, key: "Подняться на поверхность", no: () => lifts(s), busy: "Вызываю лифт", sound: "beep7", done: () => ride(SPOTS.top) }),
+    top: () => ({ on: () => true, key: "Спуститься на лифте", no: () => lifts(s), busy: "Вызываю лифт", sound: "beep7", done: () => ride(SPOTS.hoist) }),
+    plan: () => ({ on: () => did(s, "vault") && !did(s, "plan"), key: "Забрать схему", busy: "Сворачиваю чертёж", sound: "rummage", done: fetch }),
+  };
+
+  // ---------- mines ----------
+  // All that are left in one drawing: a plate in the grass, and the flag somebody has put beside it.
+  function plant() {
+    if (field) { field.removeFromParent(); dispose(field); }
+    const b = new Batch();
+    for (const [x, z] of live) {
+      b.at(x, z, x * 7).cyl("*metal", 0x5a6048, 0, -0.02, 0, 0.17, 0.06, 14, 0.15).cyl("*metal", 0x2c3028, 0, 0.04, 0, 0.06, 0.025, 10).ring("*metal", 0x3c4234, 0, 0.035, 0, 0.12, 0.012, 0, 0, 0, 14, 4);
+      b.rod("*metal", 0xb8b8b0, 0.3, 0, 0.06, 0.3, 0.62, 0.06, 0.009, 4).face("*plain", 0xd8301c, [[0.3, 0.44, 0.06], [0.54, 0.52, 0.07], [0.3, 0.61, 0.06]]).face("*plain", 0xd8301c, [[0.3, 0.61, 0.06], [0.54, 0.52, 0.07], [0.3, 0.44, 0.06]]);
+    }
+    field = b.mesh();
+    (W.root).add(field);
+  }
+  function blast(i, by) {
+    const [x, z] = live.splice(i, 1)[0];
+    (s.places[OBJECT] ??= {}).mines = [...(s.places[OBJECT].mines || []), x + ":" + z];
+    plant();
+    g.play("boom", max(0.25, 1 - hypot(x - s.x, z - s.z) / 26)); g.shake(max(0.1, 0.5 - hypot(x - s.x, z - s.z) * 0.03));
+    g.burst(x, 0.3, z, [0xffb040, 0xff7020, 0x5a4a38, 0x3c3228], 26, 3.4, 0.17); g.burst(x, 0.2, z, [0x6a5a44, 0x4a3e30], 16, 2, 0.24);
+    for (let k = 0; k < 8; k++) smoke(x + cos(k) * 0.5 * (k % 3), 0.4 + (k % 4) * 0.45, z + sin(k) * 0.5 * (k % 3), k < 3 ? 0xffc46a : 0x6a6258, 2.6, 0.9 + (k % 3) * 0.3);
+    g.noise(18, { x, z, l: 0 });
+    if (by && by !== s && g.foes.includes(by)) { by.hp = 0; g.kill(by); }
+    g.hurtAround(x, z, MINE.wide, MINE.hurt, { foes: MINE.foes, from: "мина", by });
+  }
+  function mines() {
+    for (let i = live.length; i--; ) {
+      const [x, z] = live[i], step = (o) => !(o.l || 0) && abs(o.x - x) < MINE.near && abs(o.z - z) < MINE.near && hypot(o.x - x, o.z - z) < MINE.near;
+      const by = !L() && step(s) ? s : g.foes.find((f) => !f.sleep && f.spec.size && step(f) && !g.hidden(f));
+      if (by) { blast(i, by); if (g.gone) return; }
+    }
+  }
+
+  // ---------- what goes on by itself ----------
+  function steam(dt) {
+    if ((puffAt -= dt) > 0) return;
+    puffAt = 0.16;
+    for (const v of W.vents) {
+      if ((v.l || 0) !== L() || hypot(v.x - s.x, v.z - s.z) > 13 || random() > 0.34 * (v.much || 1)) continue;
+      const w = v.wide || 0, side = v.way || [0, 0];
+      smoke(v.x + (random() - 0.5) * w * 1.6 + side[0] * 0.2, v.y + random() * 0.2, v.z + (random() - 0.5) * w * 1.6 + side[1] * 0.2, v.l ? 0xd8dedc : 0xe4e8e6, v.l ? 1.5 : 2.3, v.l ? 0.8 : 1.5);
+      if (v.l && random() < 0.06) g.play("steam7", 0.5 * max(0, 1 - far(v) / 10));
+    }
+  }
+  // His torch throws a fan of light on the floor before him.
+  const beam = (() => { const pos = [], tint = [], n = 16, A = 0.52; for (let i = 0; i < n; i++) { const a = -A + (i / n) * 2 * A, c = -A + ((i + 1) / n) * 2 * A, e = (q) => (1 - (q / A) ** 2) ** 0.8; for (const [r0, r1, k0, k1] of [[0.35, 2.4, 0.9, 0.62], [2.4, 6.6, 0.62, 0]]) for (const [q, r, k] of [[a, r0, k0], [c, r0, k0], [c, r1, k1], [a, r0, k0], [c, r1, k1], [a, r1, k1]]) { pos.push(sin(q) * r, 0, cos(q) * r); const v = k * e(q); tint.push(v, v * 0.9, v * 0.72); } } const m = new T.BufferGeometry(); m.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); m.setAttribute("color", new T.Float32BufferAttribute(tint, 3)); const o = new T.Mesh(m, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.2, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide })); o.visible = false; o.renderOrder = 2; g.scene.add(o); return o; })();
+
+  // The nearest way to something that lies on another floor: the stairs.
+  function lead(p) {
+    const to = p.l || 0, l = L();
+    if (to === l) return { ...p, l };
+    const next = to < l ? l - 1 : l + 1, f = place.stairs.find((q) => (q.a === l && q.b === next) || (q.b === l && q.a === next));
+    if (!f) return { ...p, l };
+    const [near] = g.world.ends(f, l);
+    return { x: near.x, z: near.z, l };
+  }
+  const roomOf = () => W.roomAt(s.x, s.z, L())?.name || "";
+
+  return {
+    // He has come to a place, or the page was loaded again.
+    enter() {
+      deeds = []; cards = {}; field = null; W = place = null; seen = {}; mood = ""; beam.visible = false;
+      if (s.zone !== OBJECT || !g.world.place) return;
+      place = g.world.place; W = place.W;
+      for (const k of Object.keys(DEED)) deed(k, SPOTS[k], DEED[k]());
+      if (!did(s, "blue")) shine("blue", 0x3a9aff, SPOTS.blue.x + 0.66, foot(-1) + 0.12, SPOTS.blue.z + 0.32, -1, 0.7);
+      if (!did(s, "red")) shine("red", 0xff3a24, SPOTS.red.x + 0.22, foot(-2) + 0.86, SPOTS.red.z + 0.42, -2, 0.2);
+      if (!did(s, "plan")) shine("plan", 0x9ad0ff, SPOTS.plan.x, foot(-3) + 0.79, SPOTS.plan.z - 0.7, -3, 0.1);
+      if (lit(s)) { place.power(null); lever(true); }
+      // Nobody is left without petrol: as long as it is dark a canister stands on the first floor.
+      else if (!fuel()) { const f = place.finds.find((q) => q.o.sure?.fuel && q.l === -1), m = s.places[OBJECT]?.loot; if (f && m?.[f.id] && !m[f.id].k) { delete m[f.id]; f.list = null; f.at.clear(); f.empty = false; } }
+      for (const d of place.doors) if ((d.lock === "vault" && did(s, "vault")) || (d.lock === "guard" && did(s, "boss"))) place.openDoor(d, 1, true);
+      readers();
+      // On every new outing all of them lie there again.
+      const p = (s.places[OBJECT] ??= {});
+      if (p.minesOf !== s.trips) Object.assign(p, { mines: [], minesOf: s.trips });
+      live = MINES.filter(([x, z]) => !p.mines.includes(x + ":" + z));
+      plant();
+      won = did(s, "boss");
+    },
+    // ---------- the hand ----------
+    on: (o) => o.deed.on(),
+    label: (o) => o.deed.no?.() || o.deed.key,
+    no: (o) => o.deed.no?.() || "",
+    use(o) {
+      const no = o.deed.no?.();
+      if (no) { g.play("deny"); if (o.k === "lever") says("fuel"); return g.fail(no); }
+      g.job({ o, t: 0, long: LONG[o.k], sound: o.deed.sound, loud: o.deed.loud || 0, word: o.deed.busy, done: o.deed.done });
+    },
+    // ---------- doors ----------
+    // Which locks are opened here and nowhere else.
+    owns: (lock) => isCard(lock) || lock === "vault" || lock === "guard",
+    why: (lock) => barred(s, lock),
+    says: { blue: "Приложить синюю карту", red: "Приложить красную карту", vault: "Открыть хранилище", guard: "" },
+    hue: { blue: "#5fb4ff", red: "#ff5a48", vault: "#ffd060", guard: "#8a9296" },
+    open(o, wake) {
+      const d = o.door, lock = d.lock, no = barred(s, lock), q = W.readers.find((v) => v.l === d.l && hypot(d.x - v.x, d.z - v.z) < 2.4);
+      if (no) { g.play(lit(s) ? "deny" : "drop"); if (q && lit(s)) q.blink = 0.7; if (lock === "blue" && lit(s)) says("noblue"); return g.fail(no); }
+      const big = lock === "vault";
+      g.job({ o, t: 0, long: LONG[big ? "vault" : "card"], sound: big ? "wheel7" : "beep7", loud: big ? 5 : 0, word: big ? "Поворачиваю колесо" : "Прикладываю карту", done() {
+        const side = (s.x - d.x) * sin(d.turn) + (s.z - d.z) * cos(d.turn) > 0 ? 1 : -1;
+        if (!big) g.play("grant");
+        g.later(big ? 0 : 260, () => {
+          if (!here() || d.free) return;
+          place.openDoor(d, side); s.open[d.id] = side; readers();
+          g.play(big ? "vault7" : "slide7"); g.shake(big ? 0.35 : 0.05);
+          if (big) { mark("vault"); g.gainXp(120); for (let i = -2; i < 3; i++) smoke(d.x + i * 0.5, foot(d.l) + 0.3, d.z + 0.4, 0xd8dede, 2, 1); g.event("vault7"); }
+          wake(d); g.changed();
+        });
+      } });
+    },
+    // He is half beaten and calls them: both shutters go up.
+    muster() {
+      if (!here()) return;
+      for (const d of place.doors) if (d.lock === "guard") { place.openDoor(d, 1); s.open[d.id] = 1; }
+      g.play("shutter7"); g.shake(0.15);
+      GUARDS.forEach((p, i) => g.later(420 + i * 260, () => { if (here() && !did(s, "boss")) g.spawn("soldier", p.x, p.z, { l: p.l, alert: true, id: "muster" + i + ":" + s.trips }); }));
+    },
+    // ---------- the story ----------
+    // The motorcycle stands: somebody can be heard on the old frequency. Only in a quiet moment at home.
+    calling: () => calls(s),
+    call() {
+      mark("call");
+      if (s.track === "main" || !s.track || s.track === "wheels") s.track = "bunker";
+      g.play("bell"); g.banner(...CALL7);
+      g.later(900, () => g.speak(SAYS7.call));
+      g.event("call7");
+    },
+    // Where the mark leads for a step of the line.
+    goal(k) {
+      if (s.zone !== OBJECT || !W) return { zone: OBJECT };
+      if (k === "go") return { at: lead(SPOTS.lever) };
+      if (k === "power") return fuel() ? { at: lead(SPOTS.lever), tip: "Залейте бензин в генератор" } : { at: lead(SPOTS.fuel), tip: "Найдите канистру бензина" };
+      if (k === "boss") { const f = g.foes.find((v) => v.kind === "commandant"); return { at: f && (f.l || 0) === L() && far(f) < 14 ? f : lead(SPOTS.hall) }; }
+      return { at: lead(SPOTS[k]) };
+    },
+    step(dt) {
+      if (!here()) return;
+      clock += dt;
+      mines();
+      if (g.gone) return;
+      steam(dt);
+      for (const q of W.readers) if (q.blink > 0) { q.blink -= dt; readers(); }
+      if (lit(s) && L() === -1 && (humAt -= dt) < 0) { humAt = 2.2; const d = far(SPOTS.lever); if (d < 15) g.play("hum7", 0.5 * (1 - d / 16)); }
+      // What he says to it.
+      if ((talk -= dt) < 0) {
+        talk = 0.5;
+        const R = roomOf();
+        if (L() === -1 && !lit(s)) says("dark");
+        if (lit(s) && L() === -2) { if (R === "Кинозал") says("film"); if (R === "Продсклад") says("food"); }
+        if (L() === -3 && g.foes.some((f) => f.kind === "commandant" && f.g.visible && far(f) < 9)) { if (!seen.boss && !s.count["said7:boss"]) { seen.boss = true; s.count["said7:boss"] = 1; g.speak(SAYS7.boss); } }
+      }
+      if (!won && did(s, "boss")) { won = true; g.later(3600, () => says("won")); }
+    },
+    // For every picture: cards that shine, the fan of the torch.
+    show(dt, dark, facing, floor) {
+      clouds.move(dt);
+      if (!here()) return void (beam.visible = false);
+      for (const m of Object.values(cards)) m.userData.light.material.opacity = 0.5 + 0.25 * sin(clock * 3.4);
+      const k = dark * max(0, 1 - place.gloom(s));
+      beam.visible = k > 0.04;
+      if (beam.visible) { beam.material.opacity = 0.34 * k; beam.position.set(s.x, floor + 0.12, s.z); beam.rotation.y = facing; }
+    },
+    get mines() { return live; }, get deeds() { return deeds; }, get on7() { return !!W; }, power: start, rouse, smoke,
+  };
+}

@@ -12,7 +12,7 @@ import { arrange, many, most, room, stow, unload, used, where } from "./stock.js
 import { WORDS, caller, guest, heard, jobOf, lines, lives, met, nameOf, open as led } from "./people.js";
 import { plans } from "./plans.js";
 import { createPack, route } from "./pack.js";
-import { NEAR, PARTS, WHY, afar, grounded, lack, rides as mounted } from "./cycle.js";
+import { NEAR, PARTS, WHY, afar, grounded, isBeyond, lack, rides as mounted } from "./cycle.js";
 import * as bay from "./bayview.js";
 import { addTrunk, berthOf } from "./bay.js";
 import { partIn, where as lying } from "./wheels.js";
@@ -213,7 +213,7 @@ export function createPanel(g) {
   // The road to the farm: dashed with a mark for every group until it is free, then a plain line.
   // Every road that has to be run is drawn on the map: dashed and with a red point where somebody waits, green when it is free.
   // The house stands in the middle, everything else lies around it.
-  const CURVES = { bor: [80, 45.9, 70, 30, 51.2, 26.1], depot: [51.2, 26.1, 40, 10, 24, 10.8], quarry: [80, 45.9, 90, 27, 112, 23.4], farm: [80, 45.9, 68, 63, 46.4, 63.9], hospital: [80, 45.9, 88, 62, 107.2, 62.1], town: [107.2, 62.1, 124, 62, 136, 76.5] };
+  const CURVES = { bor: [80, 45.9, 70, 30, 51.2, 26.1], depot: [51.2, 26.1, 40, 10, 24, 10.8], quarry: [80, 45.9, 90, 27, 112, 23.4], farm: [80, 45.9, 68, 63, 46.4, 63.9], hospital: [80, 45.9, 88, 62, 107.2, 62.1], town: [107.2, 62.1, 124, 62, 136, 76.5], bunker: [112, 23.4, 133, 22, 144, 41.4] };
   // A place that cannot be reached yet: the road that has to be free first.
   const closed = (i) => (i > 0 && i !== s.zone ? (grounded(s, i) ? { ride: grounded(s, i) } : lockOf(s, i)) : null);
   function roads() {
@@ -243,6 +243,7 @@ export function createPanel(g) {
   }
   // Too far for somebody on foot: why, and what the bicycle still takes. What lies at home counts wherever he looks at the map.
   function tooFar(z, { ride }) {
+    if (isBeyond(place)) return bay.beyond(s, z, place, WHY[ride], ride === "stable" ? "<footer>" + btn("place:0", "Домой", "gold wide") + "</footer>" : "");
     const home = { ...s, zone: 0 }, lock = lockOf(s, place), rare = lack(s).length, ready = !missing(home, BUILDS.bike.cost).length, head = '<section class="plan far"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + '</h1><p class="info">' + z.info + '.</p><p class="trail">' + glyph("bike") + WHY[ride] + "</p>";
     if (ride === "home") return head + "<footer>" + btn("place:0", "Домой", "gold wide") + "</footer></section>";
     return head + '<div class="tiles"><p><span>Для велосипеда</span>есть / нужно</p>' + Object.entries(BUILDS.bike.cost).map(([k, n]) => { const own = count(home, k); return '<i class="' + (own < n ? "short" : "") + '" aria-label="' + ITEMS[k].name + ": " + own + " из " + n + '">' + art(k) + "<b>" + own + " / " + n + "</b></i>"; }).join("") + "</div>" +
@@ -250,8 +251,8 @@ export function createPanel(g) {
       "<footer>" + (rare ? [[1, "В бор"], [2, "В карьер"]].filter(([i]) => i !== s.zone && !lockOf(s, i)).map(([i, name]) => btn("place:" + i, name, "wide")).join("") : "") + "</footer></section>";
   }
   // A small bicycle beside every road that is ridden, or the motorcycle, if he takes that one. In per cent of the map.
-  const RIDES = { 3: [25.5, 24], 4: [37, 63.5], 6: [60.5, 62], 5: [79.5, 67.5] };
-  const rides = () => Object.entries(RIDES).map(([i, [x, y]]) => '<i class="ride' + (closed(+i) ? " shut" : "") + '" style="left:' + x + "%;top:" + y + '%">' + glyph(mounted(s) === "moto" ? "moto" : "bike") + "</i>").join("");
+  const RIDES = { 3: [25.5, 24], 4: [37, 63.5], 6: [60.5, 62], 5: [79.5, 67.5], 7: [80.5, 27.5] };
+  const rides = () => Object.entries(RIDES).map(([i, [x, y]]) => '<i class="ride' + (closed(+i) ? " shut" : "") + '" style="left:' + x + "%;top:" + y + '%">' + glyph(mounted(s) === "moto" || isBeyond(+i) ? "moto" : "bike") + "</i>").join("");
   const beyond = () => bay.airfield(s);
   // Before a run, and before every trip from home, he packs. On a safe way back nobody needs that.
   const packs = () => place !== s.zone && (!s.zone || !!g.journey(place).road);

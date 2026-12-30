@@ -84,12 +84,13 @@ function guard(W, f, walls) {
 
 // ---------- the house ----------
 export function house(W, o) {
-  const H = o.high || HIGH, deep = o.below?.deep || 2.9, yOf = (l) => (l < 0 ? -deep : l ? H + (l - 1) * STOREY : 0), flights = (o.stairs || []).map((q) => flight(o, q, yOf)), plan = { ...o, flights };
+  // Below: one cellar, or a list of them, one under the other.
+  const cellars = [o.below || []].flat(), H = o.high || HIGH, deep = cellars[0]?.deep || 2.9, yOf = (l) => (l < 0 ? deep * l : l ? H + (l - 1) * STOREY : 0), flights = (o.stairs || []).map((q) => flight(o, q, yOf)), plan = { ...o, flights };
   W.stairs.push(...flights);
-  for (const f of flights) if (f.a < 0) W.pits.push(f.box);
+  for (const f of flights) if (f.b === 0) W.pits.push(f.box);
   const main = storey(W, plan, 0, 0, H), more = (f) => ({ ...plan, roof: null, porches: null, h: {}, v: {}, inside: null, ...f });
   (o.above || []).forEach((f, i) => storey(W, more(f), i + 1, yOf(i + 1), f.high || HIGH));
-  if (o.below) storey(W, more({ skin: ["rock", 0x6a6460], base: null, plinth: 0, trim: 0x8a7a68, post: ["rock", 0xa89e92], ...o.below }), -1, -deep, o.below.high || 2.6);
+  cellars.forEach((f, i) => storey(W, more({ skin: ["rock", 0x6a6460], base: null, plinth: 0, trim: 0x8a7a68, post: ["rock", 0xa89e92], ...f }), -1 - i, yOf(-1 - i), f.high || 2.6));
   return main;
 }
 function storey(W, o, l, y, H) {
@@ -223,7 +224,7 @@ function storey(W, o, l, y, H) {
       if (f.a >= 0) return;
       // Down into the cellar: a shaft with steps, seen from above.
       steps(W, f, false, walls);
-      const w = (f.box[2] - f.box[0]) / 2, k = (f.box[3] - f.box[1]) / 2, d = f.y0;
+      const w = (f.box[2] - f.box[0]) / 2, k = (f.box[3] - f.box[1]) / 2, d = f.y0 - b.base;
       b.at(f.box[0] + w, f.box[1] + k);
       b.face("rock", 0x8a847c, [[-w, d, -k], [w, d, -k], [w, FLOOR, -k], [-w, FLOOR, -k]], 0, 1, 0.8).face("rock", 0x8a847c, [[-w, d, k], [-w, d, -k], [-w, FLOOR, -k], [-w, FLOOR, k]], 2, 1, 0.7).face("plain", 0x050505, [[-w, d, k], [w, d, k], [w, d, -k], [-w, d, -k]], 0, 2);
     });
@@ -323,6 +324,24 @@ const LEAF = {
     for (const x of [0.09, w - 0.09]) b.box("grain", trim, x, 0.03, 0, 0.18, 2.2, 0.12);
     b.bar("grain", trim, 0.12, 0.2, 0, w - 0.12, 2.05, 0, 0.11, 0.15);
   },
+  // Half of a sliding door of steel, its edge striped, and a round door as thick as a fist is long.
+  slide(b, w, hex) {
+    b.box("*metal", hex, w / 2, 0.03, 0, w, 2.06, 0.09);
+    for (const n of [-1, 1]) {
+      b.box("*metal", 0x2a2f31, w / 2, 0.5, n * 0.047, w - 0.16, 0.05, 0.01).box("*metal", 0x2a2f31, w / 2, 1.56, n * 0.047, w - 0.16, 0.05, 0.01).box("*metal", hex, w / 2 - 0.03, 0.62, n * 0.05, w - 0.24, 0.86, 0.02);
+      for (let i = 0; i < 9; i++) b.box("*plain", i % 2 ? 0x16181a : 0xe0b02c, w - 0.05, 0.05 + i * 0.226, n * 0.05, 0.09, 0.226, 0.012);
+    }
+  },
+  vault(b, w, hex) {
+    const c = [w / 2, 1.2, 0], r = w / 2 - 0.04, P = Math.PI;
+    b.cyl("*metal", hex, c[0], c[1] - 0.17, 0, r, 0.34, 34, r, P / 2).ring("*metal", 0x9aa6aa, c[0], c[1], 0.17, r - 0.06, 0.045, P / 2, 0, 0, 34, 6);
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * 2 * P; b.cyl("*metal", 0xc8d0d2, c[0] + Math.cos(a) * (r - 0.18), c[1] + Math.sin(a) * (r - 0.18) - 0.03, 0.19, 0.055, 0.06, 9, 0.05, P / 2); }
+    // The wheel, its spokes, and the bolts that go into the frame.
+    b.ring("*metal", 0xd8a838, c[0], c[1], 0.36, 0.42, 0.035, P / 2, 0, 0, 26, 7).cyl("*metal", 0x8a9294, c[0], c[1] - 0.12, 0.26, 0.1, 0.24, 12, 0.08, P / 2);
+    for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.3; b.rod("*metal", 0xd8a838, c[0], c[1], 0.36, c[0] + Math.cos(a) * 0.42, c[1] + Math.sin(a) * 0.42, 0.36, 0.022, 6); }
+    for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.52; b.rod("*metal", 0xc8d0d2, c[0] + Math.cos(a) * (r - 0.3), c[1] + Math.sin(a) * (r - 0.3), 0.21, c[0] + Math.cos(a) * (r + 0.02), c[1] + Math.sin(a) * (r + 0.02), 0.21, 0.04, 7); }
+    b.box("*metal", 0x4a5256, 0.02, 0.5, 0.02, 0.2, 0.34, 0.46).box("*metal", 0x4a5256, 0.02, 1.56, 0.02, 0.2, 0.34, 0.46);
+  },
   roll(b, w, hex) {
     for (let i = 0; i < 13; i++) b.box("metal", i % 2 ? hex : 0xc4c8ca, w / 2, 0.03 + i * 0.205, 0, w, 0.2, 0.05 + (i % 2) * 0.015);
     b.box("*metal", 0x3a3e40, w / 2, 0.1, 0.06, 0.4, 0.06, 0.05);
@@ -343,6 +362,8 @@ function hang(W, o, leaves, more = {}) {
 // What keeps a door shut, on the side people come from: boards for the crowbar, a grille with a lock
 // for the saw.
 export function bolt(W, d) {
+  // What a card opens needs no boards: a reader hangs beside it, see circuit.js.
+  if (d.lock !== "bar" && d.lock !== "saw") return;
   const b = new Batch(), w = d.w + 0.24, before = d.a?.tier || 0, after = d.b?.tier || 0, old = [W.l, W.level];
   b.at(0, 0);
   for (const s of [-1, 1]) {
@@ -378,12 +399,14 @@ function doorIn(b, o) {
     b.on({ hung: 1 }, () => b.box("metal", 0x5a5f62, 0, y, side * (o.th + 0.05), o.signW + 0.08, h + 0.08, 0.06).sign(o.sign, 0, y + 0.04, side * (o.th + 0.09), o.signW, h, side > 0 ? 0 : Math.PI));
   }
   if (o.leaf === null) return;
-  const type = o.leaf || "wood", hex = o.hex ?? 0xa9825c, both = w > 1.7, lw = both ? w / 2 - 0.01 : w - 0.02, c = Math.cos(turn), s = Math.sin(turn), leaves = [];
+  const type = o.leaf || "wood", hex = o.hex ?? 0xa9825c, both = type === "slide" || (type !== "vault" && w > 1.7), lw = both ? w / 2 - 0.01 : w - 0.02, c = Math.cos(turn), s = Math.sin(turn), leaves = [];
   for (const side of both ? [-1, 1] : [o.right ? 1 : -1]) {
     const g = hinge(W, wx + side * (w / 2 - 0.01) * c, wz - side * (w / 2 - 0.01) * s, turn + (side > 0 ? Math.PI : 0), lw, type, hex, id, y);
     leaves.push({ g, home: g.rotation.y, side });
   }
-  hang(W, o, leaves, { see: type === "glass" || type === "bars" });
+  // Leaves that slide go apart along the wall.
+  if (type === "slide") for (const l of leaves) l.way = [l.side * c * (lw - 0.06), -l.side * s * (lw - 0.06), l.g.position.x, l.g.position.z];
+  hang(W, o, leaves, { see: type === "glass" || type === "bars", ...(type === "slide" ? { slide: true } : {}), ...(type === "vault" ? { wide: 1.9, slow: 1.1, side: -(o.swing || 1) } : {}) });
 }
 function gateIn(b, o) {
   const { w, top, out, W, wx, wz, turn, id } = o;
@@ -642,16 +665,16 @@ export function swing(W, who, dt) {
   const moved = [], hero = who[0];
   for (const d of W.doors) {
     // Somebody bangs against it from inside.
-    if (d.rattle > 0) { d.rattle -= dt; for (const l of d.leaves) if (!d.roll) l.g.rotation.y = l.home + (d.free ? 0 : Math.sin(d.rattle * 70) * Math.max(0, d.rattle) * 0.07); }
+    if (d.rattle > 0) { d.rattle -= dt; for (const l of d.leaves) if (!d.roll && !d.slide) l.g.rotation.y = l.home + (d.free ? 0 : Math.sin(d.rattle * 70) * Math.max(0, d.rattle) * 0.07); }
     if (!d.free && !d.lock && (hero.l || 0) === d.l) {
       const c = Math.cos(d.turn), s = Math.sin(d.turn), x = hero.x - d.x, z = hero.z - d.z, u = Math.abs(x * c - z * s), v = x * s + z * c, push = -((hero.dx || 0) * s + (hero.dz || 0) * c) * Math.sign(v || 1);
       if (u < d.w / 2 + 0.12 && (Math.abs(v) < 0.42 || (Math.abs(v) < 0.85 && push > 0.35))) { W.openDoor(d, v > 0 ? 1 : -1); moved.push(d); }
     }
     if (d.still) continue;
-    const goal = d.roll ? 1 : d.to * (d.wide || 1.5);
-    d.now += (goal - d.now) * Math.min(1, dt * (d.roll ? 2.4 : 8));
+    const goal = d.roll || d.slide ? 1 : d.to * (d.wide || 1.5);
+    d.now += (goal - d.now) * Math.min(1, dt * (d.slow || (d.roll ? 2.4 : d.slide ? 4.5 : 8)));
     if (Math.abs(d.now - goal) < 0.004) { d.now = goal; d.still = true; }
-    for (const l of d.leaves) { if (d.roll) { l.g.position.y = d.y + d.now * 2.35; l.g.visible = d.now < 0.97; } else l.g.rotation.y = l.home + d.now * (l.side < 0 ? 1 : -1); }
+    for (const l of d.leaves) { if (d.slide) { l.g.position.x = l.way[2] + l.way[0] * d.now; l.g.position.z = l.way[3] + l.way[1] * d.now; } else if (d.roll) { l.g.position.y = d.y + d.now * 2.35; l.g.visible = d.now < 0.97; } else l.g.rotation.y = l.home + d.now * (l.side < 0 ? 1 : -1); }
   }
   return moved;
 }
