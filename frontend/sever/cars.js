@@ -46,7 +46,8 @@ export const NEAR = 0.92, BODY = 0.42, WORK = 1.7;
 // The things a glove box may hold: one of them, once.
 const POCKET = [["tape", 1], ["bandage", 1], ["choco", 1], ["bolts", 2], ["crackers", 1], ["nails", 3], ["soda", 1], ["cloth", 2], ["rope", 1]];
 // LOUD: from so far they hear the horn, and at home, where there are so few of them, from everywhere.
-export const LOUD = 20, YARD = 40, HOLD = 2.6, BLOWS = 3, PULL = 10;
+// TAP: so many seconds a tap may last, longer is holding.
+export const TAP = 0.24, LOUD = 20, YARD = 40, HOLD = 2.6, BLOWS = 3, PULL = 10;
 const RUST = [0x9c5a34, 0x6a3a24, 0x8a8f92];
 // What kind of a car it is, by its number: the same for everybody who comes back. A locked one stays locked. alive: «Гром»
 // runs again.
@@ -78,7 +79,8 @@ export function steer(c, dir, dt, lean = 0) {
 // ---------- in the game ----------
 export function createCars(g) {
   const { s } = g;
-  let list = [], at = null, sat = null, grip = null, armed = null, dock = null, lean = 0, zoom = 1, thin = new Map(), beat = 0, bar = null;
+  // wait: his thumb is on the button behind a car, and it is not said yet what he wants there.
+  let list = [], at = null, sat = null, grip = null, armed = null, wait = null, dock = null, lean = 0, zoom = 1, thin = new Map(), beat = 0, bar = null;
   const idOf = (c) => [c.l, Math.round(c.x * 5), Math.round(c.z * 5)].join(":");
 
   // A new place: every car that stands in it.
@@ -100,7 +102,7 @@ export function createCars(g) {
   }
   // In its room it stands on concrete, and the lamps are on.
   function light(c) { const on = !!homed(s), room = g.world.objects.find((o) => o.t === "carbay"); c.model.position.y = c.y = g.world.floor(c.x, c.z, 0); room?.g.userData.lights(on); }
-  function leave() { fitting.rest(); if (grip?.c.moved && g.world) keep(grip.c); grip = dock = null; if (sat) { manned(sat.c, false); sat = null; show(false); } at = null; zoom = 1; }
+  function leave() { fitting.rest(); if (grip?.c.moved && g.world) keep(grip.c); grip = dock = wait = null; if (sat) { manned(sat.c, false); sat = null; show(false); } at = null; zoom = 1; }
   // Doors and lids as they stand while nobody touches them.
   function rest(c) { const u = c.model.userData; c.door = u.door ? (u.door.rest ? 1 : 0) : 0; c.half = u.door?.rest ? u.door.rest / u.door.open : 0; c.door = c.half; c.lid = c.find?.seen && c.find.kind.lid ? 1 : 0; swing(c); }
   // It leaves the big drawing of the place and gets a body of its own.
@@ -163,6 +165,7 @@ export function createCars(g) {
     const h = (best.hand ??= { t: "car", r: 0.3, size: 1, car: best });
     Object.assign(h, q, { r: what === "fix" ? 0.6 : 0.3, l: best.l, what, lock: what === "boot" ? f?.lock || null : null, name: f?.name, kind: f?.kind, seen: f?.seen });
     h.label = what === "boot" ? (f ? (burnt ? (f.seen ? "Взять вещи" : "Сгоревшая машина") : pickup(best) ? "Осмотреть кузов" : f.seen ? "Багажник: взять вещи" : "Открыть багажник") : best.is.alive ? "Багажник: занято " + s[best.thing.store].filter(Boolean).length + " из " + s[best.thing.store].length : best.lid > 0.5 ? "Багажник" : "Открыть багажник") : what === "seat" ? (best.is.locked ? "Дверь заперта" : best.kind === "tractor" ? "Залезть на трактор" : best.kind === "grom" ? "Сесть в «Гром»" : "Сесть в машину") : what === "fix" ? chore(s).text : best.kind === "grom" ? "Толкать «Гром»: держите и ведите" : "Толкать: держите и ведите";
+    if (what === "boot" && both(best)) h.label = h.lock ? "Держать: толкать. " + (f?.name || "Багажник") : "Нажать: " + (burnt ? "осмотреть" : pickup(best) ? "кузов" : "багажник") + ". Держать: толкать";
     h.sign = what === "boot" ? (h.lock ? "lock" : "hand") : what === "seat" ? (best.is.locked ? "lock" : "wheel") : what === "fix" ? "gears" : "push";
     return (at = h);
   }
@@ -172,6 +175,14 @@ export function createCars(g) {
     armed = c;
     if (h.what === "seat") return c.is.locked ? (g.play("latch"), g.float("Заперто"), (c.shake = 0.12)) : climb(c);
     if (h.what === "push") return void g.play("latch", 0.4);
+    if (both(c)) return void (wait = { h, t: 0 });
+    lift(h);
+  }
+  // Behind a car his hand can do two things: a short tap opens the boot, whoever keeps his thumb on the button pushes. Not
+  // before he has looked into his own for the first time, and in its room «Гром» stays where it is.
+  const both = (c) => (!c.thing || s.count["open:truck"] > 0) && !(c.kind === "grom" && !s.zone && homed(s));
+  function lift(h) {
+    const c = h.car;
     if (c.find) { if (!c.find.lock) unlatch(c); return g.search(c.find); }
     unlatch(c);
     g.job({ o: h, t: 0, long: 0.7, sound: "rummage", loud: 0, word: "Открываю багажник", done: () => { c.known = true; g.store(c.thing); } });
@@ -453,6 +464,15 @@ export function createCars(g) {
   function hold(dt, dir, held) {
     if (sat || dock || fitting.on) return true;
     if (grip) return drag(dt, dir, held);
+    if (wait) {
+      const { h } = wait;
+      if (!held) { wait = armed = null; if (hull(h.car, s) <= NEAR) lift(h); return false; }
+      if ((wait.t += dt) < TAP) return true;
+      wait = armed = null;
+      g.play("latch", 0.4);
+      grab(h.car);
+      return drag(dt, dir, held);
+    }
     if (!held) armed = null;
     // Only when he laid his hand on this car, or leans against it with his thumb on the button: whoever walks past one goes
     // on walking.

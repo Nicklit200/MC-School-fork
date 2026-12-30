@@ -363,7 +363,8 @@ describe('Sever talks in the game', () => {
 
   it('a new trace, news of an older game, a beaten horde and the first gun open no window either', async () => {
     delete s.count['call:lodge']
-    Object.assign(s, { x: 0, z: 8 })
+    // Somebody lives here already: before that nobody makes a fire in the wood.
+    Object.assign(s, { x: 0, z: 8, folk: { mechanic: { x: -12, z: 12, t: 0 } } })
     quiet()
     run(4, () => { empty(); return s.count['call:lodge'] })
     expect([text('#banner'), s.track, g.goal().zone]).toEqual(['Где-то рядом живой человек' + people.WORDS.lodge.call[0], 'lodge', 1])

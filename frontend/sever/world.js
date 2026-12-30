@@ -4,7 +4,7 @@ import { lockOf } from "./roads.js";
 import { ITEMS, LOOT, NODES, REGROW, FORT, BUILDS, LOOSE, SPOT, isTree } from "./data.js";
 import { put } from "./inventory.js";
 import { fillOf, isShelf } from "./stock.js";
-import { calling, guest, nameOf, open, shutIn, waits } from "./people.js";
+import { calling, guest, nameOf, open, shutIn, there, waits } from "./people.js";
 import { WRECK, lair, waiting } from "./cycle.js";
 import { shape } from "./grom.js";
 import { car } from "./car.js";
@@ -316,9 +316,12 @@ export function createWorld(scene, s, arrive) {
   for (const [p, w] of Object.entries(WAITS)) if (SPOT[p].zone === zone) {
     const k = s.cast[p];
     // As long as nobody has seen her lamp there is nobody in the shop yet.
-    const o = add(p, ...(w.moved && (!waits(s, k) || open(s, k)) ? w.moved : w.at), { who: k, empty: !waits(s, k) || (!!w.lure && !open(s, k) && !calling(s, p)), open: open(s, k) });
+    const o = add(p, ...(w.moved && (!waits(s, k) || open(s, k)) ? w.moved : w.at), { who: k, empty: !waits(s, k) || !there(s, p) || (!!w.lure && !open(s, k) && !calling(s, p)), open: open(s, k) });
+    // Nobody has come here yet: shut and dark, see den.js.
+    if (waits(s, k) && !there(s, p)) o.still = true;
     if (w.lure) { Object.assign(o, { hw: 0, hd: 0 }); if (!o.empty) spawns.push(...(o.open ? rear() : mob()).map((q) => ({ ...q, guard: true }))); continue; }
     for (const [x, z, r] of w.block || []) objects.push({ t: "block", g: o.g, x, z, l: 0, rot: 0, r, size: 1 });
+    if (o.empty) continue;
     if (waits(s, k) && w.siege) for (const q of crowd(s, open(s, k))) spawns.push({ ...q, x: w.at[0] + q.x, z: w.at[1] + q.z, guard: true });
     else if (w.hold) { if (waits(s, k)) for (const q of gang(s, open(s, k))) spawns.push({ ...q, x: o.x + q.x, z: o.z + q.z, guard: true }); }
     else if (waits(s, k) && !open(s, k) && calling(s, p)) for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });

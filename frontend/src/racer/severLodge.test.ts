@@ -392,6 +392,21 @@ describe('Sever siege', () => {
     }
   })
 
+  it('is shut and dark with nobody in it or around it, as long as nobody lives with him yet', () => {
+    const look = () => { const { door, light, halo } = lodge().g.userData; return [door.rotation.y, light.visible, halo.visible] }
+    delete s.count['call:lodge']
+    Object.assign(s, { zone: 1, dead: [] })
+    g.load()
+    const o = lodge()
+    Object.assign(s, { x: o.sill.x, z: o.sill.z })
+    run(3)
+    expect([o.empty, o.still, look(), crew().length, !!o.node, g.nearest()?.t === 'lodge', s.count['once:siege'], s.count['call:lodge']]).toEqual([true, true, [0, false, false], 0, false, false, undefined, undefined])
+    // The first one has his tent: on the next trip somebody makes a fire there.
+    s.folk = { smelter: { x: 0, z: 0, t: 0 } }
+    g.load()
+    expect([lodge().empty, !!lodge().still, look(), crew().length > 5]).toEqual([false, false, [0, false, true], true])
+  })
+
   it('waits with it until the hero is near and nobody is after him', () => {
     others()
     blind()
