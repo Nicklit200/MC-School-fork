@@ -7,20 +7,21 @@ import { knows, stow } from "./stock.js";
 
 // every: seconds of play for one piece. most: so many can wait. what: which piece is the next one. full: enough of it
 // lies at home. trip: so many between two trips, then it rests, so that nobody farms by standing at home.
+// away: so many of them at most while he is out, the others come up before his eyes.
 export const SOURCES = {
   pump: { every: 720, most: 1, runs: (s) => s.home.grade > 0, what: () => "water", full: (s) => sumOf(s.chest, "water") >= 4 },
-  mine: { every: 90, most: 8, trip: 8, first: true, runs: (s) => !!built(s, "mine"), what: (n) => ORES[n % ORES.length] },
+  mine: { every: 90, most: 8, trip: 8, away: 5, first: true, runs: (s) => !!built(s, "mine"), what: (n) => ORES[n % ORES.length] },
 };
 // Returns what has come to the shelves now, for every source: { mine: { iron: 2 } }. Away from home it only counts.
 export function income(s) {
   const got = {};
-  for (const [id, { every, most, runs, what, full, trip = 1e9, first }] of Object.entries(SOURCES)) {
+  for (const [id, { every, most, runs, what, full, trip = 1e9, away = 1e9, first }] of Object.entries(SOURCES)) {
     if (!runs(s)) { delete s.income[id]; continue; }
     // t: up to here everything is counted, wait: ready and not fetched yet, n: how many there have been, go: the trip it was
     // last filled on, of: how many since then.
     const q = (s.income[id] ??= { t: s.time, wait: +!!first, n: 0, go: s.trips, of: +!!first }), more = Math.floor((s.time - q.t) / every);
     if (q.go !== s.trips) { q.go = s.trips; q.of = q.wait; }
-    if (more > 0) { const add = Math.max(0, Math.min(more, most - q.wait, trip - q.of)); q.wait += add; q.of += add; q.t += more * every; }
+    if (more > 0) { const add = Math.max(0, Math.min(more, most - q.wait, (s.zone ? Math.min(trip, away) : trip) - q.of)); q.wait += add; q.of += add; q.t += more * every; }
     while (q.wait > 0 && knows(s) && !full?.(s) && !stow(s, what(q.n), 1)) {
       const k = what(q.n);
       q.wait--;

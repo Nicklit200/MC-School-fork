@@ -6,8 +6,6 @@ import { kindOf } from '../../sever/panel.js'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
-import { known } from '../../sever/inventory.js'
-// @ts-ignore: plain JS game module
 import { ITEMS, RECIPES, WEARS } from '../../sever/data.js'
 
 // The windows of the storehouse, the stations and the way out, in the real game without a picture: only the renderer is
@@ -259,8 +257,8 @@ describe('Sever station windows', () => {
     fill(s.chest, { iron: 9, log: 3, ingot: 5, steel: 1, stone: 4 })
     g.panel.open('craft', { tab: 'furnace', recipe: 'ingot' })
     expect(['ingot', 'copperbar', 'steel', 'spring', 'plate', 'disc'].map(number)).toEqual(['3', null, null, '1', '2', '2'])
-    for (const k of Object.keys(RECIPES).filter((v) => RECIPES[v].at === 'furnace' && known(RECIPES[v]))) expect(card(k).classList.contains('ready'), k).toBe(stock.most(s, k) > 0)
-    expect(text('.recipes header span')).toBe('Можно сделать: 4')
+    for (const k of Object.keys(RECIPES).filter((v) => RECIPES[v].at === 'furnace')) expect(card(k).classList.contains('ready'), k).toBe(stock.most(s, k) > 0)
+    expect(text('.recipes header span')).toBe('Уровень 1. Можно сделать: 4')
     expect(g.panel.station('furnace')).toBe('Плавильная печь: можно сделать 4 вещи')
     expect([g.panel.station('saw'), g.panel.station('well')]).toEqual(['Столярный стол: можно сделать 1 вещь', ''])
     // Things he needs only one of carry a tick.
