@@ -74,7 +74,7 @@ export const POOLS = {
   fashion8: { shelf: true, full: 0.3, items: [["cloth", 2, 5, 6], ["jeans", 1, 1, 1.2], ["boots", 1, 1, 1], ["cap", 1, 1, 1.2], ["jacket", 1, 1, 1], ["hide", 1, 2, 1], ["pads", 1, 1, 0.4], ["berets", 1, 1, 0.4]] },
   sport8: { shelf: true, full: 0.26, items: [["bat", 1, 1, 2.4], ["helmet", 1, 1, 1], ["pads", 1, 1, 1], ["rope", 1, 3, 2.4], ["bandage", 1, 3, 2], ["water", 1, 2, 2], ["choco", 1, 3, 2], ["berets", 1, 1, 0.4]] },
   hunter8: { shelf: true, calm: 0.5, slow: true, items: [["powder", 3, 8, 5], ["lead", 3, 8, 3], ["rope", 1, 3, 2], ["hide", 1, 3, 1.4], ["knife", 1, 1, 1], ["kevlar", 1, 2, 1], ["stew", 1, 2, 1.4], ["spring", 1, 2, 1]] },
-  guns8: { shelf: true, calm: 0.62, slow: true, items: [["shotgun", 1, 1, 2.4], ["rifle", 1, 1, 2.4], ["pistol", 1, 1, 1.4], ["crossbow", 1, 1, 0.8]] },
+  guns8: { shelf: true, calm: 0.5, slow: true, items: [["shotgun", 1, 1, 2.4], ["rifle", 1, 1, 2.4], ["pistol", 1, 1, 1.4], ["crossbow", 1, 1, 0.8]] },
   gold8: { shelf: true, calm: 0.8, slow: true, items: [["gold", 1, 3, 4], ["gem", 1, 1, 1]] },
   safe8: { calm: 0.8, slow: true, items: [["gold", 3, 6, 3], ["gem", 1, 2, 2], ["chip", 1, 2, 1], ["kit", 1, 1, 0.6]] },
   toys8: { items: [["cloth", 1, 2, 3], ["plastic", 1, 3, 4], ["battery", 1, 1, 0.7], ["choco", 1, 2, 2]] },

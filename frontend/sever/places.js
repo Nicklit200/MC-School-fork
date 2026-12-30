@@ -233,8 +233,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     inHouse: (x, z, l = 0) => !!W.roomAt(x, z, l),
     // How bright it is under the ground where he stands, and how far his torch shines there.
     gloom: (o) => (plan.gloom ? grid2.gloom(W.roomAt(o.x, o.z, o.l || 0)) : 0.95), torch: plan.torch || null, plan,
-    // How much of the sky gets to him under a roof, and whether somebody on storey l can be seen from the storey L.
-    get dusk() { return dusk; }, seen: (l, L) => (plan.single ? l === L || !!plan.sees?.(l, L) : L < 0 ? l === L : l >= 0 && l <= L), power: (...a) => grid2.power(W, ...a), grid: grid2,
+    // How much of the sky gets to him under a roof, and whether o on storey l can be seen from the storey L.
+    get dusk() { return dusk; }, seen: (l, L, o) => (plan.single ? l === L || !!plan.sees?.(l, L, o) : L < 0 ? l === L : l >= 0 && l <= L), power: (...a) => grid2.power(W, ...a), grid: grid2,
     hard(x, z, l = 0) {
       if (W.stairs.some((f) => (l === f.a || l === f.b) && f.look === "grain" && f.along(x, z) !== null)) return 1;
       const f = W.floors.findLast((q) => q.l === l && x > q.box[0] && x < q.box[2] && z > q.box[1] && z < q.box[3]);

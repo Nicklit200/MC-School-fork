@@ -2066,7 +2066,7 @@ const onScreen = (f) => { v3.set(f.x, foot(f) + 1, f.z).project(cam); return Mat
 // In the big places a wall hides the hero, and only what is near and in sight costs time.
 function watch(f, dt) {
   const L = s.l || 0, l = f.l || 0, away = Math.hypot(f.x - s.x, f.z - s.z), den = hidden(f);
-  const show = (f.g.visible = !den && away < 24 && world.place.seen(l, L) && onScreen(f));
+  const show = (f.g.visible = !den && away < 24 && world.place.seen(l, L, f) && onScreen(f));
   // Out of sight means out of the scene: a hundred skeletons cost time even when nobody sees them.
   if (show !== !!f.g.parent) { if (show) scene.add(f.g); else scene.remove(f.g); }
   if (den) {
@@ -2857,7 +2857,7 @@ function animate(dt) {
     const e = c.fall * c.fall;
     if (c.beast) { c.g.rotation.z = e * 1.5; c.g.position.y = c.y - e * 0.12; }
     else { c.g.rotation.x = -e * 1.5; c.g.position.y = c.y + e * 0.17; }
-    if (big) c.g.visible = c.stain.visible = big.seen(c.l, s.l || 0);
+    if (big) c.g.visible = c.stain.visible = big.seen(c.l, s.l || 0, c);
     c.stain.material.opacity = e * 0.8;
     c.stain.scale.setScalar(0.4 + Math.min(1, c.age / 3) * 0.7);
     if (c.age > 1000) { c.sink = (c.sink || 0) + dt; c.g.position.y -= Math.max(0, c.sink - 3) * 0.3; if (c.sink > 5) { removeCorpse(c); corpses.splice(i, 1); } }

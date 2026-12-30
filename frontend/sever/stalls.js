@@ -34,7 +34,7 @@ for (const [k, v] of Object.entries(PEOPLE)) FACES[k + "8"] = v;
 const bodies = {}, body = (k) => clone((bodies[k] ??= apart(k.length * 811 + k.charCodeAt(0) * 53, () => fuse(coarsely(() => human(PEOPLE[k]))))));
 // Not a wolf any more: small, sandy, one ear hangs.
 function hound() {
-  const r = beast("wolf"), sand = [0.62, 0.42, 0.24], pale = [0.86, 0.76, 0.6];
+  const r = beast("wolf"), sand = [0.42, 0.22, 0.09], pale = [0.66, 0.5, 0.32];
   r.g.traverse((m) => { const c = m.isMesh && m.geometry.attributes.color; if (!c) return; for (let i = 0; i < c.count; i++) { const l = c.getX(i), t = l > 0.22 ? pale : l > 0.06 ? sand : null; if (t) c.setXYZ(i, ...t.map((v) => v * 0.8)); } });
   r.g.scale.setScalar(0.72);
   return r;
@@ -64,7 +64,7 @@ export function createStalls(g) {
     if (!t) return "";
     const thing = (i, n, own) => { const p = i === PRINT; return "<span>" + (p ? '<i class="tube8"></i>' : art(i)) + "<b>" + (n > 1 ? "×" + n : "") + "</b><small>" + (p ? "Часть схемы минигана" : ITEMS[i].name) + (own === undefined ? "" : '<em class="' + (own < n ? "few" : "") + '">у вас ' + own + "</em>") + "</small></span>"; };
     const rows = offers(s, k).map((o, i) => { const no = dealNo(s, o), own = count(s, o.take); return '<li><button data-op="trade:' + i + '" class="' + (no ? "off" : "") + (last === k + i ? " done" : "") + '" aria-label="Отдать: ' + ITEMS[o.take].name + ", " + o.n + ". Получить: " + (o.give === PRINT ? "часть схемы минигана" : ITEMS[o.give].name + ", " + o.m) + (no ? ". " + no : "") + '">' + thing(o.take, o.n, own) + '<u class="arrow8"></u>' + thing(o.give, o.m) + '<s aria-hidden="true">' + (o.left ? "<i></i>".repeat(min(4, o.left)) : "нет") + "</s></button></li>"; }).join("");
-    return '<section class="bazaar ' + k + '"><header>' + face(k) + "<h2>" + t.name + "</h2><span>" + t.trade + '</span></header><p class="heads"><b>Отдаёте</b><b>Получаете</b></p><ul>' + rows + '</ul><p class="note">' + t.note + " Завтра на столе будет другое.</p></section>";
+    return '<section class="bazaar ' + k + '"><header>' + face(k) + "<h2>" + t.name + "</h2><span>" + t.trade + '</span></header><p class="heads"><b>Отдаёте</b><b>Получаете</b></p><ul>' + rows + '</ul><p class="note">' + t.note + " К следующей вылазке всё сменится.</p></section>";
   }
   // One tap on a row.
   function run(i) {
