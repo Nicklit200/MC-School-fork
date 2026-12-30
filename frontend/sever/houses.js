@@ -45,10 +45,11 @@ function carve(rect, holes) {
 // ---------- stairs ----------
 const GO = { n: [0, -1, 0], s: [0, 1, Math.PI], e: [1, 0, -P2], w: [-1, 0, P2] };
 // `at` is the middle of the lowest step, `go` the way up, `from` the lower storey.
-function flight(o, { from = 0, at: [x, z], go, run = 3.2, w = 1.1, look = "concrete", hex = 0xc8c2b8 }, yOf) {
+// draw: it has a look of its own and brings its own rails, like an escalator.
+function flight(o, { from = 0, at: [x, z], go, run = 3.2, w = 1.1, look = "concrete", hex = 0xc8c2b8, draw = null }, yOf) {
   const [dx, dz, turn] = GO[go], x0 = o.at[0] + x, z0 = o.at[1] + z, x1 = x0 + dx * run, z1 = z0 + dz * run, sx = (Math.abs(dz) * w) / 2, sz = (Math.abs(dx) * w) / 2;
   return {
-    a: from, b: from + 1, tower: o.id, x0, z0, x1, z1, dx, dz, turn, run, w, look, hex, y0: yOf(from) + FLOOR, y1: yOf(from + 1) + FLOOR,
+    a: from, b: from + 1, tower: o.id, x0, z0, x1, z1, dx, dz, turn, run, w, look, hex, draw, y0: yOf(from) + FLOOR, y1: yOf(from + 1) + FLOOR,
     box: [Math.min(x0, x1) - sx, Math.min(z0, z1) - sz, Math.max(x0, x1) + sx, Math.max(z0, z1) + sz],
     // 0 at the foot, 1 at the top, null beside the stairs.
     along(px, pz) { const u = (px - x0) * dx + (pz - z0) * dz, v = Math.abs((px - x0) * dz - (pz - z0) * dx); return v > w / 2 + 0.03 || u < 0 || u > run ? null : u / run; },
@@ -88,16 +89,16 @@ export function house(W, o) {
   const cellars = [o.below || []].flat(), H = o.high || HIGH, deep = cellars[0]?.deep || 2.9, yOf = (l) => (l < 0 ? deep * l : l ? H + (l - 1) * STOREY : 0), flights = (o.stairs || []).map((q) => flight(o, q, yOf)), plan = { ...o, flights };
   W.stairs.push(...flights);
   for (const f of flights) if (f.b === 0) W.pits.push(f.box);
-  const main = storey(W, plan, 0, 0, H), more = (f) => ({ ...plan, roof: null, porches: null, h: {}, v: {}, inside: null, ...f });
+  const main = storey(W, plan, 0, 0, H), more = (f) => ({ ...plan, roof: null, porches: null, h: {}, v: {}, inside: null, wells: null, ...f });
   (o.above || []).forEach((f, i) => storey(W, more(f), i + 1, yOf(i + 1), f.high || HIGH));
   cellars.forEach((f, i) => storey(W, more({ skin: ["rock", 0x6a6460], base: null, plinth: 0, trim: 0x8a7a68, post: ["rock", 0xa89e92], ...f }), -1 - i, yOf(-1 - i), f.high || 2.6));
   return main;
 }
 function storey(W, o, l, y, H) {
-  const b = W.batch, [X, Z] = o.at, rooms = o.rooms, trim = o.trim ?? 0xe9e2d2, skin = o.skin, base = o.base || ["rock", 0xb9b4b0], old = [W.l, W.level, b.base, b.name];
+  const b = W.batch, [X, Z] = o.at, rooms = o.rooms, trim = o.trim ?? 0xe9e2d2, skin = o.skin, base = o.base || ["rock", 0xb9b4b0], old = [W.l, W.level, b.base, b.name, b.split];
   const x0 = Math.min(...rooms.map((r) => r.r[0])), z0 = Math.min(...rooms.map((r) => r.r[1])), x1 = Math.max(...rooms.map((r) => r.r[2])), z1 = Math.max(...rooms.map((r) => r.r[3]));
-  const h = { id: l ? o.id + ":" + l : o.id, tower: o.id, l, y, name: l ? "lvl:" + o.id + ":" + l : "", box: [X + x0, Z + z0, X + x1, Z + z1], rooms: [], high: H, lines: [], tops: [], own: [], shown: !l };
-  W.l = l; W.level = h; b.base = y; b.name = h.name;
+  const h = { id: l ? o.id + ":" + l : o.id, tower: o.id, l, y, name: l || o.apart ? "lvl:" + o.id + ":" + l : "", apart: !!o.apart, box: [X + x0, Z + z0, X + x1, Z + z1], rooms: [], high: H, lines: [], tops: [], own: [], shown: !l && !o.apart };
+  W.l = l; W.level = h; b.base = y; b.name = h.name; b.split = h.apart;
   W.houses.push(h);
   const own = new Map(rooms.map((r) => [r, { id: 0, name: r.name, l, h, y, r: [X + r.r[0], Z + r.r[1], X + r.r[2], Z + r.r[3]], open: false, bare: !!r.bare, sink: 0, q: y + H + 0.012, sides: new Set(), next: new Set(), doors: [], tier: 9 }]));
   h.rooms.push(...own.values());
@@ -121,10 +122,12 @@ function storey(W, o, l, y, H) {
     return n.id;
   };
   // Floors and the soft shadow along the walls.
-  const holes = o.flights.filter((f) => f.b === l).map(({ box: q }) => [q[0] - X, q[1] - Z, q[2] - X, q[3] - Z]);
+  // wells: where one looks down from a gallery. sheet: the floor of a room belongs to another drawing, see city.js.
+  const holes = o.flights.filter((f) => f.b === l).map(({ box: q }) => [q[0] - X, q[1] - Z, q[2] - X, q[3] - Z]).concat(o.wells || []);
   b.at(X, Z);
   for (const r of rooms) {
     const [m, hex] = r.floor || ["floor", 0xffffff], WOODEN = ["floor", "herring", "plank", "wood", "grain"];
+    b.name = r.sheet || h.name;
     for (const [a, c, d, e] of carve(r.r, holes)) {
       const w = (d - a) / 2, k = (e - c) / 2;
       b.X = X + (a + d) / 2; b.Z = Z + (c + e) / 2;
@@ -139,6 +142,7 @@ function storey(W, o, l, y, H) {
     }
     W.floors.push({ box: [X + a, Z + c, X + d, Z + e], y: y + FLOOR, inside: true, wood: WOODEN.includes(m) });
   }
+  b.name = h.name;
 
   for (const r of list) {
     const id = part(r), outer = !r.before || !r.after, th = r.th, flat = r.dir === "h";
@@ -218,6 +222,7 @@ function storey(W, o, l, y, H) {
     const beside = (r, k) => (k ? X : Z) + r.r[1 - k] < f.box[3 - k] - 0.1 && (k ? X : Z) + r.r[3 - k] > f.box[1 - k] + 0.1;
     const near = (v, k) => rooms.some((r) => beside(r, k) && (Math.abs((k ? Z : X) + r.r[k] - v) < 0.24 || Math.abs((k ? Z : X) + r.r[k + 2] - v) < 0.24)), side = f.dz ? 0 : 1, lo = near(f.box[side], side), hi = near(f.box[side + 2], side), plain = f.dz < 0 || f.dx > 0;
     const walls = { left: plain ? lo : hi, right: plain ? hi : lo, foot: f.dz ? near(f.z0, 1) : near(f.x0, 0) }, R = W.roomAt(f.x0 + f.dx * f.run * 0.5, f.z0 + f.dz * f.run * 0.5);
+    if (f.draw) { if (f.a === l) b.on({ room: R?.id || 0, tall: true }, () => f.draw(W, f)); continue; }
     if (f.a === l) b.on({ room: R?.id || 0, tall: true }, () => steps(W, f, true, walls));
     if (f.b === l) b.on({ room: R?.id || 0 }, () => {
       guard(W, f, walls);
@@ -236,7 +241,7 @@ function storey(W, o, l, y, H) {
   }
   W.chart.push({ t: "house", l, house: h, hex: o.map || "#8a6f5c" });
   o.inside?.((name, x, z, turn, q) => W.put(name, X + x, Z + z, turn, q), (kind, x, z, q) => W.foe(kind, X + x, Z + z, q));
-  [W.l, W.level, b.base, b.name] = old;
+  [W.l, W.level, b.base, b.name, b.split] = old;
   return h;
 }
 
@@ -619,16 +624,17 @@ export function reveal(W, who, dt) {
   W.root.visible = L >= 0;
   W.deep.visible = L < 0;
   for (const h of W.houses) {
-    const home = h.tower === tower, here = h === at;
-    if (h.l) {
+    // apart: so big that only the storey he is on is drawn. From its roof he sees the walls below him, see city.js.
+    const home = h.tower === tower && !(h.apart && !h.l && L > 1), here = h === at;
+    if (h.l || h.apart) {
       // Storeys above and below are there only for somebody inside.
-      const show = home && (h.l < 0 ? L === h.l : L >= h.l);
+      const show = h.apart ? L === h.l && (home || !h.l) : home && (h.l < 0 ? L === h.l : L >= h.l);
       if (h.shown !== show) { h.shown = show; for (const m of [...(W.groups.get(h.name) || []), ...h.own]) m.visible = show; }
-      if (!show) continue;
+      if (!show && !(h.apart && !h.l)) continue;
     } else if (L < 0) continue;
     const out = who.filter((p, i) => (p.l || 0) >= 0 && (!i || !within(p, h.box)));
     for (const q of h.tops) {
-      const want = home || (q.near && !L && within(hero, q.near)) || out.some((p) => hides(p, q.box, q.high)) ? 0 : 1;
+      const want = !(h.apart && L > 1) && (home || (q.near && !L && within(hero, q.near)) || out.some((p) => hides(p, q.box, q.high))) ? 0 : 1;
       if (q.shown === want) continue;
       q.shown += (want - q.shown) * ease;
       if (Math.abs(q.shown - want) < 0.02) q.shown = want;
@@ -636,6 +642,7 @@ export function reveal(W, who, dt) {
       if (q.mat) q.mat.opacity = q.shown;
       for (const o of W.groups.get(q.name) || []) { o.visible = q.shown > (o.userData.type === "solid" ? 0.02 : 0.6); if (o.userData.type === "solid") { o.material = m; o.castShadow = q.shown > 0.5; } }
     }
+    if (h.apart && !h.shown) continue;
     for (const l of h.lines) {
       const across = l.dir === "h", cut = here ? l.at > (across ? hero.z : hero.x) - 0.12 : !home && out.some((p) => { const t = across ? (l.at - p.z) / DZ : (l.at - p.x) / DX, u = across ? p.x + DX * t : p.z + DZ * t; return t > -0.2 && t < (l.high - 0.4 - (p.y || 0)) / UP && u > l.from - 0.5 && u < l.to + 0.5; });
       const goal = cut ? h.y + LOW : l.high;
