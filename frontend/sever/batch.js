@@ -95,7 +95,8 @@ export class Batch {
   part = 0; hung = 0; dark = 1; vary = 0; name = ""; tall = false; over = 0;
   // `room` hides a thing until its room is open, `veil` marks the dark that lies over closed rooms,
   // `base` is the height of the storey that is being built.
-  room = 0; veil = 0; base = 0; sinks = 0;
+  // `split`: a storey so big that the camera should skip what it cannot see: its group is cut into squares as well.
+  room = 0; veil = 0; base = 0; sinks = 0; split = false;
 
   // Where the next pieces go: position, turn, height, scale.
   at(x, z, turn = 0, y = 0, k = 1) {
@@ -124,7 +125,7 @@ export class Batch {
   buffer(type, low = 0) {
     this.over = this.veil ? 2 : this.hung || (this.part && !this.sinks && this.Y - this.base + low * this.K > LOW - 0.12) ? 1 : 0;
     if (type === "solid" && this.tall && (!this.name || this.name === "view" || this.name.startsWith("lvl:"))) type = "tall";
-    const key = this.name || Math.floor(this.X / SQUARE) + "," + Math.floor(this.Z / SQUARE);
+    const key = this.name && !(this.split && this.name.startsWith("lvl:")) ? this.name : (this.name && this.name + "@") + Math.floor(this.X / SQUARE) + "," + Math.floor(this.Z / SQUARE);
     let s = this.squares.get(key);
     if (!s) this.squares.set(key, (s = { name: this.name }));
     return (s[type] ??= new Buffer());

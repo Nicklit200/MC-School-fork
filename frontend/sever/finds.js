@@ -33,6 +33,8 @@ const LOOSE = {
   gourd: (b) => b.ball("*plain", 0xe07a22, 0, 0.13, 0, 0.17, 0.13, 0.17, 10, 7).rod("plain", 0x6a7a3a, 0, 0.24, 0, 0.03, 0.32, 0.02, 0.02, 5),
   berry: (b, m) => b.lathe("wood", 0xc8a478, [[0.08, 0], [0.14, 0.09], [0.12, 0.09], [0, 0.06]], 0, 0, 0, 10).ball("*plain", 0xb8283a, 0, 0.07, 0, 0.11, 0.04 + m * 0.008, 0.11, 9, 5),
   meat: (b) => b.soft("*plain", 0xa8302e, 0, 0, 0, 0.26, 0.07, 0.17, 0.03).box("plain", 0xe8d0b8, 0.06, 0.066, 0.02, 0.07, 0.008, 0.04),
+  gold: (b, m) => { b.soft("fabric", 0x14161e, 0, 0, 0, 0.3, 0.02, 0.24, 0.008); some(b, m, (x, z, i) => (i % 2 ? b.ring("*metal", 0xf0b83c, x, 0.03, z, 0.05, 0.011, 0.3, 0, 0, 14, 5) : b.ring("*metal", 0xf0c04a, x, 0.027, z, 0.075, 0.009, 0, 0, 0, 16, 4).ring("*metal", 0xf0c04a, x, 0.027, z, 0.055, 0.008, 0, 0, 0, 14, 4))); },
+  gem: (b, m) => { b.soft("fabric", 0x14161e, 0, 0, 0, 0.3, 0.02, 0.24, 0.008); some(b, Math.max(2, m), (x, z, i) => { const c = [0xe8283c, 0x2a7af0, 0x2ad070, 0xb050f0][i % 4]; b.cyl("*plain", c, x * 0.8, 0.02, z * 0.8, 0.012, 0.045, 7, 0.05).cyl("*plain", c, x * 0.8, 0.065, z * 0.8, 0.05, 0.02, 7, 0.034).box("!plain", 0xffffff, x * 0.8 - 0.012, 0.086, z * 0.8, 0.014, 0.002, 0.014); }); },
   bandage: (b, m) => some(b, m, (x, z) => b.cyl("fabric", 0xf4f0e6, x, 0, z, 0.05, 0.075, 10).cyl("plain", 0xc8c0b0, x, 0.075, z, 0.018, 0.004, 7)),
   med: (b) => b.soft("*plain", 0xf0f0ea, 0, 0, 0, 0.28, 0.17, 0.12, 0.02).sign("redcross", 0, 0.03, 0.064, 0.11, 0.11),
   kit: (b) => b.soft("*plain", 0xb8342a, 0, 0, 0, 0.34, 0.2, 0.2, 0.03).box("*plain", 0xf4f0ea, 0, 0.07, 0.103, 0.14, 0.04, 0.004).box("*plain", 0xf4f0ea, 0, 0.02, 0.103, 0.04, 0.14, 0.004).box("*plain", 0x2a2c2e, 0, 0.2, 0, 0.12, 0.03, 0.03),
@@ -120,6 +122,13 @@ const KINDS = {
   bigrack: { name: "Стеллаж до потолка", pool: "ration", open: true, tall: true, cells: (o) => rows(5, (i) => cols((o.w || 2.4) - 0.14, 0.18 + i * 0.5, 0.2, 0.36, 0.4, 0, i > 3 ? 0.62 : 0.56).map((c) => (i > 3 ? [c[0], c[1], 0.24, c[3], 0.38, 0.5, 0, 1] : c))) },
   pallet7: { name: "Паллета с пайками", pool: "ration", open: true, cells: () => rows(2, (i) => rows(2, (j) => [[-0.3, 0.13 + i * 0.42, 0.5 - j * 0.52, 0.58, 0.44, 0.5, 0, 1], [0.3, 0.13 + i * 0.42, 0.5 - j * 0.52, 0.58, 0.44, 0.5, 0, 1]])) },
   armsrack: { prize: true, name: "Стойка с оружием", pool: "arms7", open: true, loose: true, cells: (o) => cols((o.w || 3) - 0.2, 0.2, 0.1, 0.9, 0.2, 0, 0.3).map((c) => [...c, 2]) },
+  // The trading city: glass cases with gold, tables with folded clothes, counters where food was sold.
+  vitrine: { prize: true, name: "Витрина с золотом", pool: "gold8", open: true, loose: true, cells: (o) => cols((o.w || 1.7) - 0.16, 0.747, 0.16, 0.14, 0.32, 0, 0.4) },
+  folded: { name: "Стол с одеждой", pool: "fashion8", open: true, loose: true, cells: (o) => cols((o.w || 1.8) - 0.1, 0.77, 0.24, 0.2, 0.36, 0, 0.44).concat(cols((o.w || 1.8) - 0.1, 0.77, -0.12, 0.2, 0.36, 0, 0.44)) },
+  eatery: { name: "Прилавок с едой", pool: "canteen", cells: (o) => cols((o.w || 3) - 0.5, 1.02, 0.36, 0.3, 0.26, 0, 0.5), lid: () => {} },
+  toys8: { name: "Полка с игрушками", pool: "toys8", cells: (o) => cols((o.w || 1.9) - 0.2, 0.1, 0.42, 0.3, 0.2, 0, 0.5), lid: () => {} },
+  knives: { name: "Витрина с ножами", pool: "hunter8", open: true, loose: true, cells: () => cols(1.4, 0.815, 0.1, 0.14, 0.24, 0, 0.46) },
+  forklift: { name: "Погрузчик", pool: "store8", cells: () => [[-0.24, 0.92, 1.3, 0.4, 0.3, 0.3], [0.24, 0.92, 1.3, 0.4, 0.3, 0.3]], lid: () => {} },
   cooler: { name: "Холодильник с напитками", pool: "drinks", open: true, cells: (o) => rows(4, (i) => cols((o.w || 1.6) - 0.2, 0.268 + i * 0.35, 0.18, 0.27, 0.34)) },
   freezer: { name: "Морозильник", pool: "frozen", open: true, loose: true, cells: () => rows(2, (j) => cols(1.4, 0.85, 0.3 - j * 0.3, 0.12, 0.28, 0, 0.28)) },
   linen: { name: "Полка с бельём", pool: "linen", open: true, cells: () => rows(3, (i) => cols(1.5, 0.15 + i * 0.52, 0.18, 0.3, 0.36, 0, 0.38)) },
@@ -250,11 +259,11 @@ function render(W, view) {
     });
   }
   const g = b.mesh();
-  if (view.mesh) { view.mesh.removeFromParent(); dispose(view.mesh); if (view.l && !view.at) view.h.own.splice(view.h.own.indexOf(view.mesh), 1); }
+  if (view.mesh) { view.mesh.removeFromParent(); dispose(view.mesh); if ((view.l || view.h?.apart) && !view.at) view.h.own.splice(view.h.own.indexOf(view.mesh), 1); }
   view.mesh = g;
   (view.at || (view.l < 0 ? W.deep : W.root)).add(g);
   if (view.at) return;
-  if (view.l) { view.h.own.push(g); g.visible = view.h.shown; }
+  if (view.l || view.h?.apart) { view.h.own.push(g); g.visible = view.h.shown; }
 }
 // A room opens: its shelves appear. Without a room: everything in the yard.
 export function show(W, R) { for (const [key, v] of W.views || []) if (R ? key === R : !v.R) render(W, v); }
