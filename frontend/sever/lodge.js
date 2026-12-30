@@ -1,10 +1,10 @@
 // The forester's lodge in the pine wood: an old log cabin whose door somebody has nailed up from the inside of his fear.
-// The picture, the boards that break one after the other, the door that opens, and where those come from who have heard it.
+// The picture, the boards that break one after the other, and the door that opens. What goes on there: den.js.
 import * as T from "three";
 import { Kit, M, ball, box, cone, cyl } from "./models.js";
 import { apart, rand } from "./dice.js";
-import { isTree } from "./data.js";
 import { createSmoke } from "./smoke.js";
+export { inView, lurk } from "./lurk.js";
 
 const P = Math.PI;
 // The cabin stands a little to the left of its middle, the chimney makes up for it. Front: where the wall ends.
@@ -187,11 +187,44 @@ const WIDE = -1.95;
 // How it looks after so many blows, without any movement. open: the door as well.
 function set(g, blows, open) {
   const { door, nailed, light } = g.userData;
-  nailed.parts.forEach((p, i) => { p.down = i < blows; p.t = 9; });
+  nailed.parts.forEach((p, i) => { p.down = i < Math.floor(blows); p.t = 9; });
   nailed.draw();
   door.rotation.y = open ? WIDE : 0;
   light.visible = !!open;
 }
+// What den.js has to know of it.
+export const LODGE = {
+  blows: BLOWS, tool: "boards", sign: "once:smoke", loud: 9, chips: [0xffe2b0, 0xe6cfae, 0xb8946c], crack: (k) => (k === "crowbar" ? "pry" : "chop"),
+  // In the middle two come, and when the door is open five.
+  rush: ["runner", "walker"], last: ["runner", "walker", "runner", "walker", "walker"], chase: 12,
+  sill: SILL, high: 2.9, mouth: [DOOR.x, 2.7, FRONT],
+  posts: [[DOOR.x - 0.36, FRONT + 0.57], [DOOR.x + 0.4, FRONT + 0.57]], fist: "bang", dust: [0xe6cfae, 0x6a5040],
+  inside: [DOOR.x, FRONT - 0.62], way: [[DOOR.x + 0.04, FRONT + 0.55], STEP], late: 0.2, pace: 1.8, swing: 0.55, tread: (z, high, dt) => (z < FRONT + 0.6 ? 0.13 : Math.max(0, high - dt)),
+  air: (world, o, clock) => createSmoke(world.root, clock, { pot: [o.x + POT[0], POT[1], o.z + POT[2]], to: world.start }),
+  set,
+  // Returns the board it was.
+  hit(g, was, n) {
+    const { parts } = g.userData.nailed;
+    for (let i = Math.floor(was); i < Math.floor(n); i++) Object.assign(parts[i], { down: true, t: 0 });
+    const p = parts[Math.floor(n) - 1];
+    return [p.from.x + p.side * p.l * 0.3, p.from.y, p.from.z + 0.1];
+  },
+  open(g) { g.userData.light.visible = true; },
+  move(g, dt, push, wing, { play, burst }) {
+    const { door, nailed } = g.userData;
+    let busy = false;
+    for (const p of nailed.parts) if (p.down && p.t < FLIGHT + 0.3) {
+      const was = p.t;
+      p.t += dt;
+      busy = true;
+      if (was < FLIGHT && p.t >= FLIGHT) { play("drop"); burst(p.to.x, 0.06, p.to.z, [0x9a8a70, 0xe6cfae], 3, 0.5, 0.05); }
+    }
+    nailed.draw(push);
+    if (wing === null) door.position.z = FRONT + 0.06 - push;
+    else { const u = 1 - wing; door.rotation.y = WIDE * (1 - u * u * u) * (1 + 0.12 * Math.sin(wing * P)); }
+    return busy;
+  },
+};
 
 // ---------- the one who lives here ----------
 // What human() in models.js does not know: a checked shirt with rolled up sleeves, braces, a belt with a hammer, and a beard
@@ -218,154 +251,22 @@ export function woodsman(k, part, w) {
 }
 
 // ---------- the post that shows the way ----------
-// An arrow of wood with a small cabin burnt into it. It points along its own x and leans back: he looks at it from above.
-export function pointer() {
+// An arrow of wood with a small picture burnt into it. It points along its own x and leans back: he looks at it from above.
+// burn: what is on it.
+export function pointer(burn = house) {
   const k = new Kit(), arrow = new T.Shape([[0, 0.12], [0.62, 0.12], [0.62, 0], [1, 0.5], [0.62, 1], [0.62, 0.88], [0, 0.88], [0.07, 0.5]].map((p) => new T.Vector2(...p))), flat = (d) => new T.ExtrudeGeometry(arrow, { depth: d, bevelEnabled: false }), lean = -0.95, y = 1.28;
   k.add("wood", box, 0xab8a62, [0, 0.64, -0.03], [0.15, 1.3, 0.15]).add("wood", box, 0xab8a62, [0, 1.16, -0.02], [0.13, 0.5, 0.1], [lean, 0, 0]).add("rock", ball, 0x9a969c, [0.02, 0.04, 0.02], [0.44, 0.2, 0.42]);
   // Everything on the board: right and up along it, and how far it stands out.
   const at = (x, u, out) => [x, y + u * Math.cos(lean) - out * Math.sin(lean), 0.04 + u * Math.sin(lean) + out * Math.cos(lean)], on = (kind, geo, hex, x, u, out, size, roll = 0) => k.add(kind, geo, hex, at(x, u, out), size, [lean, 0, roll]);
   k.add("wood", flat(1), 0x8f6a42, at(-0.68, -0.4, -0.02), [1.62, 0.8, 0.07], [lean, 0, 0]).add("wood", flat(1), 0xffe0a4, at(-0.6, -0.33, 0.052), [1.46, 0.66, 0.02], [lean, 0, 0]);
-  // Nobody can read letters from up here, but everybody knows a house with smoke.
-  const dark = 0x35231a;
+  burn(on, 0x35231a);
+  return k.mesh();
+}
+// Nobody can read letters from up here, but everybody knows a house with smoke.
+function house(on, dark) {
   on("plain", box, dark, -0.22, -0.1, 0.075, [0.34, 0.2, 0.012]);
   for (const i of [-1, 1]) on("plain", box, dark, -0.22 + i * 0.11, 0.055, 0.075, [0.28, 0.065, 0.012], i * -0.66);
   for (const [x, u, w] of [[-0.07, 0.13, 0.06], [-0.02, 0.2, 0.075]]) on("plain", ball, dark, x, u, 0.075, [w, w, 0.015]);
   on("plain", box, 0xffc46a, -0.22, -0.11, 0.083, [0.1, 0.1, 0.012]);
-  return k.mesh();
 }
 
-// ---------- who comes when it gets loud ----------
-// The picture of the hero from above, see animate() in game.js: is a place on the ground in it?
-const YAW = 0.62, COS = Math.cos(YAW), SIN = Math.sin(YAW), LENS = Math.tan(P / 12);
-export function inView(dx, dz, aspect) {
-  const far = aspect < 1.6 ? 19.5 : 17, a = Math.atan2(0.8 * far - 0.7, 0.6 * far), v = 0.6 * far - (dx * SIN + dz * COS), u = dx * COS - dz * SIN;
-  return [0, 1.7].some((y) => { const h = 0.8 * far - y, deep = v * Math.cos(a) + h * Math.sin(a); return Math.abs(u) < deep * LENS * aspect * 1.06 && Math.abs(v * Math.sin(a) - h * Math.cos(a)) < deep * LENS * 1.08; });
-}
-// Places from which n of them can come running: behind trees out of his picture, then anywhere out of it, and only if
-// there is nothing else behind a tree that he can see. Never near him, never in something, and with a way to him.
-// by: whom they come for, if that is not the hero himself.
-export function lurk(world, s, n, { by = s, taken = [], aspect = innerWidth / innerHeight } = {}) {
-  const list = [], turns = Math.random() * 6.3, from = (x, z, tree) => { const d = Math.hypot(x - by.x, z - by.z), hid = !inView(x - s.x, z - s.z, aspect); if (d > 8 && d < 17 && Math.hypot(x - s.x, z - s.z) > 8.5 && (hid || tree)) list.push({ x, z, a: Math.atan2(x - by.x, z - by.z), worth: d * 0.12 + Math.random() + (hid ? 0 : 9) + (tree ? 0 : 2.2) }); };
-  for (const o of world.objects) if (isTree(o.t)) { const d = Math.hypot(o.x - s.x, o.z - s.z) || 1, k = 1 + (o.r * o.size + 0.62) / d; from(s.x + (o.x - s.x) * k, s.z + (o.z - s.z) * k, true); }
-  for (let i = 0; i < 48; i++) from(by.x + Math.sin(turns + i * 0.4) * (9.5 + (i % 4) * 1.6), by.z + Math.cos(turns + i * 0.4) * (9.5 + (i % 4) * 1.6), false);
-  const got = [], fits = (p) => Math.max(Math.abs(p.x), Math.abs(p.z)) < world.edge - 0.8 && !world.blocked(p.x, p.z, 0.4) && [...got, ...taken].every((q) => Math.hypot(p.x - q.x, p.z - q.z) > 1.2) && world.joined(p, s);
-  // Not all of them out of the same corner, if there is a choice.
-  for (const apart2 of [0.5, 0]) for (const p of list.sort((a, b) => a.worth - b.worth)) {
-    if (got.length >= n) return got;
-    if (got.every((q) => Math.abs(Math.atan2(Math.sin(p.a - q.a), Math.cos(p.a - q.a))) >= apart2) && fits(p)) got.push(p);
-  }
-  return got;
-}
-
-// ---------- what goes on at the door ----------
-// play, burst: sounds and splinters. spot: where a point of the world is on the screen. host: where words can be shown.
-export function createDen({ play, burst, spot, host }) {
-  let o = null, s = null, smoke = null, jolt = 0, still = true, wing = null, told = 0, words = 0, speaker = null;
-  const bubble = document.createElement("p"), here = ([x, z]) => ({ x: o.x + x, z: o.z + z, l: 0 });
-  bubble.className = "voice";
-  bubble.hidden = true;
-  host.append(bubble);
-  return {
-    get o() { return o; },
-    // He comes into the wood, or the page has been loaded again. talk: the words at the hand button.
-    enter(world, state, foes, clock, talk) {
-      smoke?.gone();
-      smoke = wing = speaker = null;
-      jolt = words = told = 0;
-      still = bubble.hidden = true;
-      s = state;
-      o = world.objects.find((v) => v.t === "lodge") || null;
-      if (!o) return;
-      // One works at the door and not at a wall, and never by himself.
-      o.sill = { ...here(SILL), high: 2.9 };
-      o.skip = Infinity;
-      if (o.empty) return;
-      smoke = createSmoke(world.root, clock, { pot: [o.x + POT[0], POT[1], o.z + POT[2]], to: world.start });
-      const n = Math.min(BLOWS - 1, Math.max(0, Math.floor(s.open.lodge) || 0));
-      told = n >= BLOWS / 2 ? 2 : n && 1;
-      // Once open it stays open, whatever happened on the way home.
-      set(o.g, o.open ? BLOWS : n, o.open);
-      if (o.open) return;
-      o.node = { tool: "boards", name: talk.open, hits: BLOWS };
-      // Two of those who have smelled him beat against the door.
-      const near = foes.filter((f) => f.guard && !f.spec.animal && Math.hypot(f.x - o.sill.x, f.z - o.sill.z) < 6).slice(0, 2);
-      near.forEach((f, i) => { const p = here([DOOR.x + (i ? 0.4 : -0.36), FRONT + 0.57]); Object.assign(f, { x: p.x, z: p.z, post: p, home: p, dir: P, fist: i * 1.1 + 0.4 }); });
-    },
-    // Three knocks, a breath, three knocks. Returns where he has to go, or nothing.
-    pound(f, dt) {
-      const x = f.post.x - f.x, z = f.post.z - f.z, d = Math.hypot(x, z);
-      f.beat = 0;
-      if (d > 0.3) return [x / d, z / d];
-      f.dir += Math.atan2(Math.sin(P - f.dir), Math.cos(P - f.dir)) * Math.min(1, dt * 6);
-      if ((f.fist -= dt) < -0.81) f.fist = 1.3 + Math.random() * 1.8;
-      if (f.fist > 0) return null;
-      const u = (-f.fist / 0.27) % 1, was = ((-f.fist - dt) / 0.27) % 1;
-      f.beat = u < 0.55 ? 0.3 + u * 0.22 : 0.42 + (u - 0.55) * 0.31;
-      if (-f.fist - dt <= 0) play("bang", Math.max(0, 1 - Math.hypot(s.x - f.x, s.z - f.z) / 20));
-      if (was < 0.78 && u >= 0.78) { jolt = 0.05; still = false; if (Math.random() < 0.4) burst(f.x, 1.3, o.z + FRONT + 0.2, [0xe6cfae, 0x6a5040], 2, 0.5, 0.045); }
-      return null;
-    },
-    // One blow. n: how many there have been with this one. Returns the board it was, as a place in the world.
-    hit(n) {
-      const p = o.g.userData.nailed.parts[n - 1];
-      p.down = true;
-      p.t = 0;
-      jolt = 0.09;
-      still = false;
-      return { x: o.x + p.from.x + p.side * p.l * 0.3, y: p.from.y, z: o.z + p.from.z + 0.1 };
-    },
-    // Words out of the door, or over the one who says them.
-    say(text, who = null) { bubble.textContent = text; bubble.hidden = false; words = 2.4 + text.length * 0.045; speaker = who; },
-    // What he says at the first blow, half way, and when it is quiet again. part: 1, 2, 3.
-    once(part, text) { if (told >= part) return; told = part; this.say(text); },
-    get told() { return told; },
-    // The door flies open.
-    open() { wing = 0; smoke?.fade(); o.g.userData.light.visible = true; bubble.hidden = true; },
-    // The way out for somebody who has been inside: over the threshold and one step aside.
-    fetch(m, then) { Object.assign(m, here([DOOR.x, FRONT - 0.62]), { dir: 0, move: 0, then, out: [[DOOR.x + 0.04, FRONT + 0.55], STEP].map(here) }); },
-    // True when he stands outside.
-    step(m, dt) {
-      // First the door has to be out of his way.
-      if ((m.late = (m.late || 0) + dt) < 0.2) return false;
-      const p = m.out[0], d = Math.hypot(p.x - m.x, p.z - m.z), v = Math.min(d, dt * 1.8), a = Math.atan2(p.x - m.x, p.z - m.z) - m.dir;
-      if (d > 0.01) { m.x += ((p.x - m.x) / d) * v; m.z += ((p.z - m.z) / d) * v; m.dir += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 9); m.phase += v * 2.6; }
-      m.move += (0.6 - m.move) * Math.min(1, dt * 9);
-      m.high = m.z < o.z + FRONT + 0.6 ? 0.13 : Math.max(0, m.high - dt);
-      if (d <= v + 0.01 && m.out.length > 1) m.out.shift();
-      if (m.out.length > 1 || d > 0.02) return false;
-      // Outside he turns to the hero, and takes a breath.
-      m.move = Math.max(0, m.move - dt * 8);
-      m.high = 0;
-      const b = Math.atan2(s.x - m.x, s.z - m.z) - m.dir;
-      m.dir += Math.atan2(Math.sin(b), Math.cos(b)) * Math.min(1, dt * 9);
-      if ((m.wait = (m.wait || 0) + dt) < 0.45) return false;
-      m.out = null;
-      return true;
-    },
-    // In every frame: whatever moves here.
-    show(dt) {
-      if (!o) return;
-      smoke?.move(dt);
-      const { door, nailed } = o.g.userData;
-      if (!still) {
-        still = jolt <= 0;
-        for (const p of nailed.parts) if (p.down && p.t < FLIGHT + 0.3) {
-          const was = p.t;
-          p.t += dt;
-          still = false;
-          if (was < FLIGHT && p.t >= FLIGHT) { play("drop"); burst(o.x + p.to.x, 0.06, o.z + p.to.z, [0x9a8a70, 0xe6cfae], 3, 0.5, 0.05); }
-        }
-        jolt = Math.max(0, jolt - dt * 0.6);
-        nailed.draw(jolt * Math.abs(Math.sin(jolt * 90)));
-        if (wing === null) door.position.z = FRONT + 0.06 - jolt * Math.abs(Math.sin(jolt * 90));
-      }
-      if (wing !== null && wing < 1) { wing = Math.min(1, wing + dt / 0.55); const u = 1 - wing; door.rotation.y = WIDE * (1 - u * u * u) * (1 + 0.12 * Math.sin(wing * P)); }
-      if (words > 0) {
-        words -= dt;
-        const [x, y] = speaker ? spot(speaker.x, 2.5, speaker.z) : spot(o.x + DOOR.x, 2.7, o.z + FRONT), w = innerWidth, h = innerHeight;
-        bubble.style.transform = "translate(" + Math.max(w * 0.34, Math.min(w * 0.68, x)) + "px," + Math.max(h * 0.12, Math.min(h * 0.6, y)) + "px) translate(-50%,-50%)";
-        if (words <= 0) bubble.hidden = true;
-      }
-    },
-  };
-}
