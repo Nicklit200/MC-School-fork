@@ -339,7 +339,7 @@ describe('Sever rescue in the game', () => {
     run(4)
     expect(s.follow.hp).toBeGreaterThan(53)
     Object.assign(s, { x: g.mate.x + 1, z: g.mate.z })
-    g.ally.hurt(g.mate, 200)
+    g.ally.hurt(g.mate, 900)
     run(0.5)
     const at = { x: g.mate.x, z: g.mate.z }
     // He lies there, and they leave him alone.

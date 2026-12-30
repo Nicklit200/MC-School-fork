@@ -78,9 +78,12 @@ describe('Sever companion', () => {
     const first = size(ally.packsOf({ zone: 1, step: 10 })), later = size(ally.packsOf({ zone: 1, step: wheels + 1 })), away = size(ally.packsOf({ zone: 2, step: 10 })), again = size(ally.packsOf({ zone: 3, step: 99 }, true))
     expect([first.length, later.length, again.length]).toEqual([3, 3, 2])
     // The last one is the biggest.
-    for (const l of [first, later, again]) expect(l.at(-1)).toBe(Math.max(...l))
-    expect(later).toEqual(away)
-    expect(sum(first)).toBeLessThan(sum(later))
+    for (const l of [first, away, later, again]) expect(l.at(-1)).toBe(Math.max(...l))
+    // More of them further away, and most for a hero who has all he needs.
+    expect(sum(first)).toBeLessThan(sum(away))
+    expect(sum(away)).toBeLessThan(sum(later))
+    // They have to fit into the picture and into a phone.
+    expect(Math.max(...later)).toBeLessThan(13)
     expect(sum(again)).toBeLessThan(9)
     for (const l of Object.values(ally.PACKS) as any[]) expect(ally.MARKS[l.length].length).toBe(l.length)
     // Somebody who was on his way before there were stands does not meet those that lie behind him.
