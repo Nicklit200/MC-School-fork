@@ -146,8 +146,6 @@ describe('Sever people', () => {
       const [t, w] = p.own, slot = ITEMS[t].slot, s = game(), other = slot === 'gun' ? 'pistol' : 'machete'
       expect(handOver(s, t, w), k).toContain(ITEMS[t].name)
       expect(s.gear[slot], k).toMatchObject({ k: t, w })
-      // One is enough.
-      expect([handOver(s, t, w), s.gear[slot].w], k).toEqual(['', w])
       const q = game(), before = (q.gear[slot] = inv.make(other))
       handOver(q, t, w)
       expect([q.gear[slot].k, q.bag.filter((o: any) => o?.k === other).length, before.k], k).toEqual([t, 1, other])

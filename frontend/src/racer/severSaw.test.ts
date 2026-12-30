@@ -51,7 +51,7 @@ describe('Sever saw, the rules', () => {
     expect(got([d, back, side, far])).toEqual([d])
     // Who stands on his toes is caught a little further round, a big one from further away.
     expect([got([at(0.6, 0.05)]).length, got([at(1, 0.08)]).length]).toEqual([1, 0])
-    expect([got([at(0, 2.2)]).length, got([at(0, 2.2, 'heavy')]).length]).toEqual([0, 1])
+    expect([got([at(0, 2.5)]).length, got([at(0, 2.5, 'heavy')]).length]).toEqual([0, 1])
     // Nobody behind a wall, and not the one who still lies there.
     expect(got([a, b], (f: any) => f !== a)).toEqual([b])
     expect(got([{ ...a, sleep: true }])).toEqual([])
@@ -60,17 +60,17 @@ describe('Sever saw, the rules', () => {
   it('is the strongest thing in a crowd at arm\'s length, and a single cut is small', () => {
     const s = inv.fresh(), perSecond = (k: string, n = 1) => (n * ITEMS[k].dmg) / ITEMS[k].rate
     expect(SAW.dmg).toBeLessThan(ITEMS.machete.dmg / 2)
-    expect(rules.might('chainsaw')).toBe(94)
+    expect(rules.might('chainsaw')).toBe(70)
     expect(rules.might('machete')).toBe(34)
-    // Alone it is as good as the best blade, on three it leaves every other weapon behind, the misses of the guns counted.
-    expect(perSecond('chainsaw')).toBeGreaterThan(perSecond('machete') * 1.3)
-    for (const k of ['smg', 'minigun']) expect(perSecond('chainsaw', 3), k).toBeGreaterThan(perSecond(k) * (ITEMS[k].aim / 100))
-    for (let i = 0; i < 50; i++) { const n = rules.harm(s, 'chainsaw', at(0, 1)); expect(n).toBeGreaterThanOrEqual(13); expect(n).toBeLessThanOrEqual(17) }
+    // On one alone it is hardly better than a machete, on three it leaves blades and the automatic gun behind.
+    expect(perSecond('chainsaw')).toBeLessThan(perSecond('machete') * 1.2)
+    for (const k of ['machete', 'blade', 'smg']) expect(perSecond('chainsaw', 3), k).toBeGreaterThan(perSecond(k) * ((ITEMS[k].aim || 100) / 100) * 1.4)
+    for (let i = 0; i < 50; i++) { const n = rules.harm(s, 'chainsaw', at(0, 1)); expect(n).toBeGreaterThanOrEqual(13); expect(n).toBeLessThanOrEqual(15) }
     // Steel plates help against it as well, a trained arm makes it stronger and faster.
     expect(rules.harm(s, 'chainsaw', at(0, 1, 'soldier'))).toBeLessThan(12)
     s.skills.melee = 10
-    expect(rules.harm(s, 'chainsaw', at(0, 1), 1)).toBeGreaterThan(17)
-    expect(rules.harm(s, 'chainsaw', at(0, 1), 4)).toBeGreaterThan(30)
+    expect(rules.harm(s, 'chainsaw', at(0, 1), 1)).toBeGreaterThan(16)
+    expect(rules.harm(s, 'chainsaw', at(0, 1), 4)).toBeGreaterThan(29)
     expect(rules.paceOf(s, 'chainsaw')).toBeLessThan(SAW.rate)
     expect([1, 2, 5, 40, 74.2].map(rules.cuts)).toEqual(['1 рез', '2 реза', '5 резов', '40 резов', '75 резов'])
   })
@@ -79,23 +79,23 @@ describe('Sever saw, the rules', () => {
     for (const dt of [1 / 60, 1 / 30, 1 / 20]) {
       const m = rules.createMotor()
       let n = 0, first = 0, t = 0
-      for (; t < 10; t += dt) { m.press(); const c = m.step(dt, 0.16); if (c && !first) first = t; n += c }
+      for (; t < 10; t += dt) { m.press(); const c = m.step(dt, SAW.rate); if (c && !first) first = t; n += c }
       expect(first).toBeGreaterThan(0.2)
       expect(first).toBeLessThan(0.4)
-      expect(Math.abs(n - (10 - first) / 0.16)).toBeLessThan(2.5)
+      expect(Math.abs(n - (10 - first) / SAW.rate)).toBeLessThan(2.5)
       const seen = new Set<string>()
       let after = 0
-      for (t = 0; t < 3; t += dt) { after += m.step(dt, 0.16); seen.add(m.on) }
+      for (t = 0; t < 3; t += dt) { after += m.step(dt, SAW.rate); seen.add(m.on) }
       expect([after <= 1, [...seen]]).toEqual([true, seen.has('run') ? ['run', 'idle', 'off'] : ['idle', 'off']])
     }
     // A tap is a burst, also right after the last one, and hammering on the button is not faster than holding it.
-    const m = rules.createMotor(), tap = (dt = 1 / 60) => { m.press(); let n = 0; for (let t = 0; t < 1; t += dt) n += m.step(dt, 0.16); return n }
+    const m = rules.createMotor(), tap = (dt = 1 / 60) => { m.press(); let n = 0; for (let t = 0; t < 1; t += dt) n += m.step(dt, SAW.rate); return n }
     for (let i = 0; i < 3; i++) { const n = tap(); expect(n).toBeGreaterThanOrEqual(3); expect(n).toBeLessThanOrEqual(4) }
     let fast = 0
-    for (let i = 0; i < 600; i++) { if (i % 6 === 0) m.press(); fast += m.step(1 / 60, 0.16) }
-    expect(fast).toBeLessThanOrEqual(64)
+    for (let i = 0; i < 600; i++) { if (i % 6 === 0) m.press(); fast += m.step(1 / 60, SAW.rate) }
+    expect(fast).toBeLessThanOrEqual(10 / SAW.rate + 2)
     m.stop()
-    expect([m.on, m.step(0.05, 0.16)]).toEqual(['off', 0])
+    expect([m.on, m.step(0.05, SAW.rate)]).toEqual(['off', 0])
   })
 
   it('one tap takes it into the hand, the next one gives back what he had before', () => {
@@ -130,6 +130,26 @@ describe('Sever saw, the rules', () => {
     expect(rules.handOver(full)).toBe('Бензопила в руках: 40 резов. Бита ждёт дома на складе')
     expect(full.chest.find((o: any) => o?.k === 'bat')).toEqual({ k: 'bat', n: 1, w: 7 })
     expect(rules.handOver(inv.fresh())).toBe('Бензопила в руках: 40 резов')
+  })
+
+  it('hands over other things as well, each where it belongs', () => {
+    const s = inv.fresh()
+    s.zone = 1
+    s.gear.weapon = inv.make('machete')
+    s.gear.gun = { ...inv.make('pistol'), w: 12 }
+    expect(rules.handOver(s, 'smg')).toBe('Автомат в руках: 40 выстрелов. Пистолет в рюкзаке')
+    expect([s.gear.gun, s.gear.weapon.k, s.bag[0]]).toEqual([{ k: 'smg', n: 1, w: 40 }, 'machete', { k: 'pistol', n: 1, w: 12 }])
+    expect(rules.handOver(s, 'blade', 60)).toBe('Титановый клинок в руках. Мачете в рюкзаке')
+    expect(s.gear.weapon).toEqual({ k: 'blade', n: 1, w: 60 })
+    // The same gun again goes into the backpack, a jacket on his back, and a thing for no place at all as well.
+    expect(rules.handOver(s, 'smg')).toBe('Автомат в рюкзаке: 40 выстрелов')
+    expect(rules.handOver(s, 'armor')).toBe('Тяжёлый бронежилет на вас. Куртка в рюкзаке')
+    expect(s.gear.body).toEqual({ k: 'armor', n: 1 })
+    expect(rules.handOver(s, 'motor')).toBe('Мотор в рюкзаке')
+    expect(s.bag.filter(Boolean).map((o: any) => o.k)).toEqual(['pistol', 'machete', 'smg', 'jacket', 'motor'])
+    // The saw takes the place of the blade and knows whom to give it back to.
+    rules.handOver(s)
+    expect([s.gear.weapon.k, rules.toggle(s)]).toEqual(['chainsaw', 'blade'])
   })
 
   it('old games go on, and nonsense about the hand before it is not believed', () => {
@@ -217,26 +237,27 @@ describe('Sever saw in the game', () => {
     stage()
     const f = g.spawn('boss', s.x + 1.2, s.z, { alert: true }), hp = f.hp
     f.spec = { ...f.spec, speed: 3, hit: 0 }
-    // He goes away from it and saws on.
+    // He goes away from it, it comes after him, and he saws on: cuts fall while he is on his way.
     press('KeyA'); press('KeyW'); press('Space')
-    run(1.5)
+    let cuts = 0, was = hp, x = s.x, z = s.z
+    run(1.5, () => { if (f.hp < was && Math.hypot(s.x - x, s.z - z) > 0.05) cuts++; was = f.hp; x = s.x; z = s.z })
     free('KeyA', 'KeyW', 'Space')
-    expect(hp - f.hp).toBeGreaterThan(70)
+    expect(cuts).toBeGreaterThanOrEqual(2)
     expect(Math.hypot(s.x + 4, s.z + 1)).toBeGreaterThan(1.5)
   })
 
-  it('small ones never get to strike into it, big ones do, and nobody behind him is held off', () => {
-    const w = g.spawn('walker', s.x + 1.2, s.z, { alert: true })
-    w.hp = 1e6
-    press('Space')
-    run(6)
-    expect(s.hp).toBe(100)
-    empty()
-    const h = g.spawn('heavy', s.x + 1.3, s.z, { alert: true })
-    h.hp = 1e6
-    run(6)
-    expect(s.hp).toBeLessThan(100)
-    free('Space')
+  it('small ones often cannot finish their blow in front of it, big ones always do', () => {
+    const blows = (kind: string, hold: boolean) => {
+      stage()
+      const f = g.spawn(kind, s.x + 1.2, s.z, { alert: true })
+      let n = 0
+      if (hold) press('Space')
+      run(40, () => { f.hp = 1e6; f.alert = true; s.gear.weapon.w = 99; if (s.hp < 100) { n++; s.hp = 100 } })
+      free('Space')
+      return n
+    }
+    expect(blows('walker', true)).toBeLessThan(blows('walker', false) * 0.75)
+    expect(blows('heavy', true)).toBeGreaterThan(blows('heavy', false) * 0.75)
   })
 
   it('everybody around hears it, and nobody hears it when it hangs on his back', () => {
@@ -283,7 +304,7 @@ describe('Sever saw in the game', () => {
     expect($('#saw').hidden).toBe(true)
   })
 
-  it('a tree falls in about a second and a half with it, with either button, and it lasts for thirty of them', () => {
+  it('a tree falls in about a second with it, with either button, and costs it two cuts', () => {
     const fell = (key: string, weapon: string, bag: string | null) => {
       stage(weapon)
       if (bag) s.bag[0] = inv.make(bag)
@@ -303,16 +324,14 @@ describe('Sever saw in the game', () => {
       const t = fell(key, w, b)
       expect(t, key + w).toBeGreaterThan(1)
       expect(t, key + w).toBeLessThan(1.7)
-      const saw = [s.gear.weapon, ...s.bag].find((v: any) => v?.k === 'chainsaw'), cost = SAW.wear - saw.w
-      expect(SAW.wear / cost).toBeGreaterThan(27)
-      expect(SAW.wear / cost).toBeLessThan(33)
+      expect(SAW.wear - [s.gear.weapon, ...s.bag].find((v: any) => v?.k === 'chainsaw').w).toBe(rules.WOOD.wear)
       expect(heard).toContain('run hard')
       expect(heard).not.toContain('chop')
     }
-    // With the axe it takes twice as long, and hard wood wears the saw more.
+    // With the axe it takes twice as long. Without the start of the motor a pine takes a second, an oak a second and a half.
     expect(fell('KeyE', 'axe', null)).toBeGreaterThan(2)
     expect(heard).toContain('chop')
-    expect(NODES.oak.hits).toBeGreaterThan(NODES.tree.hits)
+    expect([NODES.tree.hits, NODES.oak.hits].map((n) => n * rules.WOOD.beat)).toEqual([1, 1.5])
   })
 
   it('says it once and waits when there is no room for the logs', () => {

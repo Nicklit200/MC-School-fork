@@ -1394,9 +1394,9 @@ const nowhere = () => (knows(s) ? "Склад и рюкзак полны. Пос
 function chop(o) {
   const n = o.node, tool = findTool(s, n.tool);
   if (!tool || !world.objects.includes(o)) return;
-  o.left = (o.left ?? n.hits) - (ITEMS[tool.k].bite || 1);
-  // The saw makes its own noise and its own chips, and it wears with every cut.
+  // The saw makes its own noise and its own chips, and its cuts are counted elsewhere.
   const motor = powered(tool.k);
+  o.left = (o.left ?? n.hits) - ((!motor && ITEMS[tool.k].bite) || 1);
   if (!motor) {
     o.shake = 0.3;
     shake = 0.06;
@@ -1410,7 +1410,8 @@ function chop(o) {
   if (isTree(o.t)) { play("fall"); o.fell = Math.atan2(o.x - s.x, o.z - s.z); } else { play("crumble"); burst(o.x, 0.5, o.z, JUNK[o.t], 16, 1.3, 0.17); }
   event("cut:" + o.t);
   collect(o, got);
-  if (!motor && wearOut(s, tool)) { play("break"); fail(ITEMS[tool.k].name + (ITEMS[tool.k].she ? " сломалась" : " сломался")); changed(); }
+  if (motor) return true;
+  if (wearOut(s, tool)) { play("break"); fail(ITEMS[tool.k].name + (ITEMS[tool.k].she ? " сломалась" : " сломался")); changed(); }
 }
 function collect(o, { n: amount, home }) {
   const [k] = o.node.gives;

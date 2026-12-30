@@ -165,7 +165,7 @@ describe('Sever strong house in the game', () => {
     if (g.panel.mode) g.panel.close(true)
     g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
     Object.assign(s, { zone: 0, x: 14.6, z: -6, hp: 80, food: 60, water: 60, step: 99, wave: 0, buff: null, skills: {}, built: [{ t: 'saw', x: -6, z: 4, rot: 0 }, { t: 'wardrobe', x: 0, z: 14, rot: 0 }], folk: { [WHO]: { x: -8, z: 8, rot: 0, t: -999 } }, follow: null, income: {} })
-    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1 })
+    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'call:lodge': 1, 'call:adit': 1, call: 1 })
     paid()
   })
 
