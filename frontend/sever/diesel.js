@@ -19,7 +19,7 @@ more(({ tone, hiss, growl, rnd, sfx, echo }) => ({
   },
   // It catches: single strokes, each of them a small explosion, and then they fail it.
   cough(t, v) {
-    for (let i = 0, a = t; i < 13; i++) { const k = i < 8 ? 1 : 1 - (i - 8) * 0.13; tone(rnd(46, 54), a, 0.12, 0.7 * v * k, "sine", sfx(), 0.003, 0.6); tone(rnd(88, 104), a, 0.09, 0.3 * v * k, "sawtooth", sfx(), 0.004, 0.6); hiss(a, 0.1, 320, 0.5 * v * k, { type: "lowpass", wet: 0.2 }); a += i < 3 ? 0.13 - i * 0.02 : i < 8 ? 0.062 : 0.06 + (i - 7) * 0.026; }
+    for (let i = 0, a = t; i < 13; i++) { const k = i < 8 ? 1 : 1 - (i - 8) * 0.13; tone(rnd(46, 54), a, 0.12, 0.44 * v * k, "sine", sfx(), 0.003, 0.6); tone(rnd(88, 104), a, 0.09, 0.2 * v * k, "sawtooth", sfx(), 0.004, 0.6); hiss(a, 0.1, 320, 0.34 * v * k, { type: "lowpass", wet: 0.2 }); a += i < 3 ? 0.13 - i * 0.02 : i < 8 ? 0.062 : 0.06 + (i - 7) * 0.026; }
   },
   cough2(t, v) { for (const d of [0, 0.09]) { tone(rnd(44, 52), t + d, 0.15, 0.6 * v, "sine", sfx(), 0.003, 0.55); hiss(t + d, 0.13, 360, 0.44 * v, { type: "lowpass", wet: 0.25 }); } },
   // A bang out of the pipe.
@@ -77,6 +77,6 @@ export function diesel(turns, reel, loud, side) {
   to(m.reel.gain, reel > 0.1 ? 0.16 : 0, 0.12);
   if (m.pan) to(m.pan.pan, side, 0.1);
   m.out.gain.cancelScheduledValues(t);
-  to(m.out.gain, turns > 0 ? (0.16 + 0.16 * turns) * loud : 0, turns > 0 ? 0.06 : 0.05);
+  to(m.out.gain, turns > 0 ? (0.12 + 0.12 * turns) * loud : 0, turns > 0 ? 0.06 : 0.05);
   m.out.gain.setTargetAtTime(0, m.until, 0.07);
 }
