@@ -1897,9 +1897,12 @@ const isHere = (v) => { const [t, z] = v.split(":"), tool = NODES[t]?.tool; retu
 // Where a raw thing comes from: here before anywhere else, and a big source before the twigs as soon as he has the tool.
 const sourceOf = (k) => (SOURCE[k] || []).filter(isHere).at(-1) || SOURCE[k]?.[0] || "";
 // What had not grown again yet when he came to a place. Until it has, everything else that is missing comes first.
-const bare = {}, dry = (v) => bare[v] !== undefined && s.time - bare[v] < REGROW;
+const bare = {}, dry = (v) => s.time - bare[v] < REGROW;
 function survey() {
-  for (const v of new Set(Object.values(SOURCE).flat())) { const [t, z] = v.split(":"); if (NODES[t] && +z === s.zone) { if (world.objects.some((o) => o.t === t)) delete bare[v]; else bare[v] = s.time; } }
+  for (const v of new Set(Object.values(SOURCE).flat())) {
+    const [t, z] = v.split(":");
+    if (NODES[t] && +z === s.zone) bare[v] = world.objects.some((o) => o.t === t) ? -1e9 : s.time;
+  }
 }
 // The way to something he wants to make, so many times. First everything raw that is missing for all of it, what this
 // place has before what lies elsewhere, so that one trip is enough. Then from station to station. What lies on his
@@ -1995,7 +1998,7 @@ function goalFor(g, z, task) {
   const base = (v) => v.split(":")[0], kin = Object.values(SOURCE).find((l) => l.some((v) => base(v) === g));
   if (!kin) return { at };
   const other = pickOf(world.objects.filter((o) => kin.some((v) => base(v) === o.t) && full(o) && (!o.node?.tool || findTool(s, o.node.tool))));
-  return other ? { at: other } : { zone: s.zone ? 0 : 1, tip: g === "crate" ? "Ящики здесь пусты. К новой вылазке они снова полны" : "Здесь всё собрано, новое отрастает не сразу" };
+  return other ? { at: other } : { zone: s.zone ? 0 : 1, tip: ["crate", "cache"].includes(g) ? "Ящики здесь пусты. К новой вылазке они снова полны" : "Здесь всё собрано, новое отрастает не сразу" };
 }
 const goalZone = () => goal().zone;
 // What is still missing for the meat over the campfire: meat, wood, or only the way to it.
