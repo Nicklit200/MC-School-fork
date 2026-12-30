@@ -12,8 +12,9 @@ import { arrange, barnOf, many, most, room, stow, unload, used, where, wider } f
 import { WORDS, caller, form, guest, heard, jobOf, lines, lives, met, nameOf, open as led } from "./people.js";
 import { plans } from "./plans.js";
 import { createPack, route } from "./pack.js";
-import { NEAR, PARTS, WHY, afar, grounded, isBeyond, lack, rides as mounted } from "./cycle.js";
+import { NEAR, PARTS, WHY, afar, farOf, grounded, isBeyond, lack, rides as mounted } from "./cycle.js";
 import { WHOLE7, errand as object, heard as calledUp } from "./vault.js";
+import { WHOLE8, errand as shopping, heard as invited } from "./mall.js";
 import * as bay from "./bayview.js";
 import * as car from "./gromview.js";
 import { addTrunk, berthOf } from "./bay.js";
@@ -161,7 +162,7 @@ export function createPanel(g) {
   const known = (k) => !BUILDS[k] || ((!BUILDS[k].town || !!s.town) && !replaced(s, k));
   function crafting() {
     if (isHall(tab)) return hall();
-    const all = Object.fromEntries([...Object.entries(BUILDS), ...Object.entries(RECIPES)].filter(([k, r]) => madeAt(k) === tab && known(k)).sort(([a], [b]) => first(b) - first(a)));
+    const all = Object.fromEntries([...Object.entries(BUILDS), ...Object.entries(RECIPES)].filter(([k, r]) => madeAt(k) === tab && known(k) && !(r.decor && missing(s, r.cost).length)).sort(([a], [b]) => first(b) - first(a)));
     const bench = LEVELS[tab] ? built(s, tab) : null, next = nextLevel(bench);
     // The room of the car has only the car, and what can be done to it.
     if (tab === "carbay") { if (!car.RECIPES.includes(recipe)) recipe = "grom"; const n = car.able(s); return '<section class="recipes"><header>' + glyph("gears") + "<h2>" + STATION.carbay[1] + "</h2>" + (n ? "<span>можно: " + n + "</span>" : "") + '</header><div class="list">' + car.cards(s, recipe, art) + "</div></section>" + car.plan(s, recipe, { art, btn, mats, part }); }
@@ -225,8 +226,9 @@ export function createPanel(g) {
       const e = all.find((q) => q.spot === v);
       return s.follow?.k === s.cast[v] ? row("", "next", nameOf(s, s.cast[v]) + (jobOf(s, s.cast[v]) && ", " + jobOf(s, s.cast[v])), s.follow.go ? "Пробивается с вами к выходу" : form(s.cast[v], "Свободен", "Свободна") + ". Ждёт вашего ответа") : e && led(s, s.cast[v]) && met(s, s.cast[v]) ? row("", "next", nameOf(s, s.cast[v]) + ", " + jobOf(s, s.cast[v]), "Ждёт у своей двери, позовите " + form(s.cast[v], "его", "её") + ": " + ZONES[SPOT[v].zone].name, "", e) : e && s.count[heard(v)] ? row("", "next", SPOT[v].title, "Там кто-то живой: " + ZONES[SPOT[v].zone].name, "", e) : null;
     }), hid = out.filter((v) => v === null).length;
-    return '<section class="plan story folk"><small>Кого можно найти</small><h1>Выжившие</h1><ul>' + home.join("") + out.filter(Boolean).join("") + (hid ? row("", "lock", "Где-то ещё", "Есть и другие живые. Слушайте и смотрите по сторонам") : "") + below() + "</ul></section>";
-    // What was heard in the radio has its line here as well, see vault.js.
+    return '<section class="plan story folk"><small>Кого можно найти</small><h1>Выжившие</h1><ul>' + home.join("") + out.filter(Boolean).join("") + (hid ? row("", "lock", "Где-то ещё", "Есть и другие живые. Слушайте и смотрите по сторонам") : "") + below() + market() + "</ul></section>";
+    // What was heard in the radio has its line here as well, see vault.js and mall.js.
+    function market() { const e = shopping(s); return invited(s) ? row(e ? "" : "ok", e ? "next" : "check", "Торговый город", e ? e.text : "Рынок на крыше вам рад, часть схемы у вас", e ? "Шаг " + (e.step + 1) + " из " + WHOLE8 : "", e) : ""; }
     function below() { const e = object(s); return calledUp(s) ? row(e ? "" : "ok", e ? "next" : "check", "Объект под землёй", e ? e.text : "Бункер свободен, часть схемы у вас", e ? "Шаг " + (e.step + 1) + " из " + WHOLE7 : "", e) : ""; }
   }
   // An older game may have passed the chapter about the bicycle without having one.
@@ -242,7 +244,7 @@ export function createPanel(g) {
   // The road to the farm: dashed with a mark for every group until it is free, then a plain line.
   // Every road that has to be run is drawn on the map: dashed and with a red point where somebody waits, green when it is free.
   // The house stands in the middle, everything else lies around it.
-  const CURVES = { bor: [80, 45.9, 70, 30, 51.2, 26.1], depot: [51.2, 26.1, 40, 10, 24, 10.8], quarry: [80, 45.9, 90, 27, 112, 23.4], farm: [80, 45.9, 68, 63, 46.4, 63.9], hospital: [80, 45.9, 88, 62, 107.2, 62.1], town: [107.2, 62.1, 124, 62, 136, 76.5], bunker: [112, 23.4, 131, 22, 140.8, 41.4] };
+  const CURVES = { bor: [80, 45.9, 70, 30, 51.2, 26.1], depot: [51.2, 26.1, 40, 10, 24, 10.8], quarry: [80, 45.9, 90, 27, 112, 23.4], farm: [80, 45.9, 68, 63, 46.4, 63.9], hospital: [80, 45.9, 88, 62, 107.2, 62.1], town: [107.2, 62.1, 124, 62, 136, 76.5], bunker: [112, 23.4, 131, 22, 140.8, 41.4], city: [46.4, 63.9, 94, 92, 140, 51.7] };
   // A place that cannot be reached yet: the road that has to be free first.
   const closed = (i) => (i > 0 && i !== s.zone ? (grounded(s, i) ? { ride: grounded(s, i) } : lockOf(s, i)) : null);
   function roads() {
@@ -283,8 +285,8 @@ export function createPanel(g) {
       "<footer>" + (rare ? [[1, "В бор"], [2, "В карьер"]].filter(([i]) => i !== s.zone && !lockOf(s, i)).map(([i, name]) => btn("place:" + i, name, "wide")).join("") : "") + "</footer></section>";
   }
   // A small bicycle beside every road that is ridden, or the motorcycle, if he takes that one. In per cent of the map.
-  const RIDES = { 3: [25.5, 24], 4: [37, 63.5], 6: [60.5, 62], 5: [79.5, 67.5], 7: [80.5, 27.5] };
-  const rides = () => Object.entries(RIDES).map(([i, [x, y]]) => '<i class="ride' + (closed(+i) ? " shut" : "") + '" style="left:' + x + "%;top:" + y + '%">' + glyph({ moto: "moto", grom: "car" }[mounted(s, +i)] || (isBeyond(+i) ? "moto" : "bike")) + "</i>").join("");
+  const RIDES = { 3: [25.5, 24], 4: [37, 63.5], 6: [60.5, 62], 5: [79.5, 67.5], 7: [80.5, 27.5], 8: [64.3, 81] };
+  const rides = () => Object.entries(RIDES).map(([i, [x, y]]) => '<i class="ride' + (closed(+i) ? " shut" : "") + '" style="left:' + x + "%;top:" + y + '%">' + glyph({ moto: "moto", grom: "car" }[mounted(s, +i)] || ["bike", "bike", "moto", "car"][farOf(+i)]) + "</i>").join("");
   const beyond = () => bay.airfield(s);
   // Before a run, and before every trip from home, he packs. On a safe way back nobody needs that.
   const packs = () => place !== s.zone && (!s.zone || !!g.journey(place).road);
@@ -339,7 +341,7 @@ export function createPanel(g) {
     const told = d.list ? '<ul class="tell">' + d.list.map(([k, t]) => "<li>" + sign(k) + "<span>" + t + "</span></li>").join("") + "</ul>" : "<p>" + d.text + "</p>";
     return '<section class="plan narrow dialog' + (d.list ? " told" : "") + '"><h1>' + d.title + "</h1>" + told + '<div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";
   }
-  const VIEWS = { home: homely, packing: () => kit.view(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, village: () => g.settle.view({ art, btn }), pot: () => g.settle.pot({ art, btn }), field: () => g.plots.view({ art, btn }), stock: () => inventory() + stock(), bigger, fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", rollCost(s).water).replace("%FOOD", rollCost(s).food) + "</dd>").join("") + "</dl></section>" };
+  const VIEWS = { home: homely, packing: () => kit.view(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, village: () => g.settle.view({ art, btn }), pot: () => g.settle.pot({ art, btn }), trade: () => g.trade.view({ art, glyph }), field: () => g.plots.view({ art, btn }), stock: () => inventory() + stock(), bigger, fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", rollCost(s).water).replace("%FOOD", rollCost(s).food) + "</dd>").join("") + "</dl></section>" };
   // Makes what the gold button says. Two quick taps are one.
   function make() {
     const now = performance.now(), was = spots(recipe), n = now - lately < 260 ? 0 : g.craft(recipe, many(recipe) ? Math.max(1, Math.min(times, most(s, recipe) || 1)) : 1);
@@ -521,6 +523,7 @@ export function createPanel(g) {
     // The orders of a big building, see orders.js. What he has touched once is forgotten with the next tap elsewhere.
     if (cmd === "order") { g.orders.run(a, b, { recipe, times, tab }); g.changed(); return mode && render(); }
     g.orders.calm();
+    if (cmd === "trade" && !g.trade.run(a)) return;
     if (cmd === "use") useItem(sel);
     else if (cmd === "split") { if (split(listOf(sel[0]), sel[0] === "bag" ? slotCount(s) : listOf(sel[0]).length, +sel[1])) play("drop"); else g.say("Нет свободной ячейки"); }
     else if (cmd === "sort") { tidy(s.bag, slotCount(s)); sel = null; play("drop"); }

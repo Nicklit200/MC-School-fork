@@ -669,7 +669,7 @@ describe('The new kinds in the run through the fog', () => {
   const add = (r: any, how: string, away: number, x = 0, o = {}): any => { const n = r.foes.length, f = { id: 'f' + n, n, look: 'walker', do: how, x, z: r.m + away, side: 1, vx: 0, state: 'seen', hit: false, aim: null, t: 0, r: RUN.touch, v: 1.5, wake: 1, deaf: true, turn: 0, closes: false, loud: false, close: false, gone: false, least: 9, fell: 0, from: 0, wide: 0, start: 0, ...o }; r.foes.push(f); r.near.push(f); return f }
 
   it('are met only on roads that come later, and never the one before the other', () => {
-    expect(Object.fromEntries(RUNS.map((r: any) => [r.id, r.wild || []]))).toEqual({ bor: [], quarry: ['bloater'], depot: ['bloater'], farm: ['leaper'], hospital: ['leaper', 'bloater'], town: ['leaper', 'bloater'], bunker: [] })
+    expect(Object.fromEntries(RUNS.map((r: any) => [r.id, r.wild || []]))).toEqual({ bor: [], quarry: ['bloater'], depot: ['bloater'], farm: ['leaper'], hospital: ['leaper', 'bloater'], town: ['leaper', 'bloater'], bunker: [], city: [] })
     for (const road of RUNS) {
       const seen = new Set<string>()
       for (let seed = 1; seed < 7; seed++) { const r = startRun({}, road, false, seed, { hp: 1e7, max: 1e7 }); while (r.state === 'run') stepRun(r); for (const f of r.foes) if (OWN[f.look]) seen.add(f.look) }

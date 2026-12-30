@@ -144,6 +144,8 @@ export function createDen({ play, burst, spot, host, send, puff }) {
       fx.solid = (x, z, r) => { world.objects.push({ t: "block", g: o.g, ...here([x, z]), rot: 0, r, size: 1 }); world.changed(); };
       const n = site.siege || own ? 0 : Math.min(site.blows - 1, Math.max(0, +s.open[o.t] || 0));
       if (s.open[o.t] && !own) s.open[o.t] = n;
+      // Nobody has come here yet: it is shut, no light, no smoke, and nothing for his hands.
+      if (o.still) return void site.set(o.g, 0, false, fx, true);
       // Once open it stays open, whatever happened on the way home.
       site.set(o.g, o.empty || o.open ? site.blows : n, o.empty || o.open, fx);
       if (o.empty) return void own?.enter(this, WORDS[o.t], true);
