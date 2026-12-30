@@ -314,7 +314,7 @@ export function createPatrol(g) {
       look -= dt;
       shown += dt;
       // Somebody is after him, or he wants to go: then the picture comes back to him.
-      if (look > 0.3 && (g.hunted(6) || (shown > 1.6 && (aim === LOOK || aim === POINT) && g.pull > 0.3))) look = 0.3;
+      if (look > 0.3 && (g.hunted(8) || (shown > 1.6 && (aim === LOOK || aim === POINT) && g.pull > 0.3))) look = 0.3;
       lean += ((look > 0 ? 1 : 0) - lean) * Math.min(1, dt * (look > 0 ? 2.4 : 1.7));
       const k = howling(s) ? power() : 0;
       glow(light, flash(since), k);
