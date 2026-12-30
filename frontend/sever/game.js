@@ -2508,7 +2508,7 @@ function update(dt) {
   if (mate && !mate.out && !s.follow.go && !panel.mode) { if (s.follow.met) ally.go(mate, true); else return converse(spotOf(s, mate.k), mate.k); }
   if (mate) { if (mate.out) comeOut(mate, dt); else { ally.move(mate, dt); if (mate) ally.waves(mate, dt); } if (mate) gauge(mate, s.follow.hp / 100, !mate.down && !mate.out && !!s.follow.go, 1.2); }
   den.listen(dt, !!job || hunted(12));
-  if (den.hold(dt, !hunted(12))) unbar(den.o);
+  if (den.siege && den.hold(dt, !hunted(12))) unbar(den.o);
   life.update(dt);
   if (roll) somersault(hero, roll.t, facing);
   setDanger(combat > 0 && foes.some((f) => f.alert && !f.spec.timid));

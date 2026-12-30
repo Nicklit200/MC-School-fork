@@ -142,7 +142,7 @@ describe('Sever siege', () => {
       expect([end(w.path(start, o.sill), o.sill) < 1, end(w.path(step, start), start) < 1.2], at).toEqual([true, true])
       const list = crowd(s)
       expect([new Set(list.map((q: any) => q.id)).size, crew().length], at).toEqual([list.length, list.length])
-      for (const q of list) { const p = { x: o.x + q.x, z: o.z + q.z }; expect([w.blocked(p.x, p.z, 0.27, 'foe'), w.joined(p, o.sill)], at + ' ' + q.id).toEqual([false, true]) }
+      for (const q of [...list, ...crowd({ ...s, step: 99 })]) { const p = { x: o.x + q.x, z: o.z + q.z }; expect([w.blocked(p.x, p.z, 0.27, 'foe'), w.joined(p, o.sill)], at + ' ' + q.id).toEqual([false, true]) }
       for (const [x, z] of RING) expect([w.blocked(o.x + x, o.z + z, 0.27, 'foe'), w.joined({ x: o.x + x, z: o.z + z }, o.sill)], at + ' corner ' + x + ' ' + z).toEqual([false, true])
       for (const v of w.objects) if (/tree|birch|rock/.test(v.t)) expect(Math.hypot(v.x - 11.4, v.z + 8.7), at + ' ' + v.t).toBeGreaterThan(4)
       // Nobody but them walks about there, and no deer grazes beside them.
@@ -413,6 +413,18 @@ describe('Sever siege', () => {
     await wood({ step: 99 })
     expect([size(s) > few + 2, kinds().includes('heavy'), size({ ...s, step: 0 })]).toEqual([true, true, few])
   }, 20000)
+
+  it('who finds the lodge before anybody has told him of the smoke has his task from then on', async () => {
+    others()
+    blind()
+    s.step = 10
+    delete s.count['call:lodge']
+    before(20)
+    expect([signal(s, 'lodge'), task().includes(WORDS.lodge.win)]).toEqual([null, false])
+    before(8)
+    expect(task()).toContain(WORDS.lodge.win + '0/' + size(s))
+    expect(s.count['call:lodge']).toBe(1)
+  })
 
   it('automatic mode fights those who come and leaves the door alone', () => {
     others()

@@ -3,7 +3,7 @@
 // blow breaks something off. The lodge is besieged: he has to win it, see siege.js, and then the man opens the door himself.
 // How the place looks, where one stands and how much it takes is told by lodge.js, adit.js and cage.js.
 import * as T from "three";
-import { WORDS } from "./people.js";
+import { WORDS, heard } from "./people.js";
 import { pose } from "./models.js";
 import { villager } from "./homes.js";
 import { LODGE } from "./lodge.js";
@@ -38,8 +38,8 @@ export const loudness = (d) => Math.max(0.16, Math.max(0, 1 - d / 46) ** 1.6);
 // The siege, in metres and seconds: from where he hears a call for help, sees them and is seen from the window, and how near
 // he has to be for the man to come out. When all of them are gone: a breath, a word, the bar slides back, the door opens.
 const CALL = 19, SEEN = 11.5, NEAR = 10, WORD = 0.95, BAR = 2.6, OPEN = 3.4;
-// The camera leans over to it for so many seconds when he sees them and when the door opens: so far, and so much wider.
-const LOOK = [3.4, 4.6], LEAN = 3.6, WIDER = 0.24;
+// The camera leans over to it for a moment: so many seconds, and so much wider when he sees them, closer when the door opens.
+const SIGHT = [3.4, 0.24], EXIT = [4.6, -0.1], LEAN = 3.6;
 
 // play, burst: sounds and splinters. spot: where a point of the world is on the screen. host: where words can be shown.
 // send: lets some of them come out of the wood, and returns those for whom there was a place.
@@ -48,8 +48,8 @@ export function createDen({ play, burst, spot, host, send, puff }) {
   // siege: what has become of it. crew: everybody on the field. sway: how far the house is pushed, dim: how much the light
   // in it flickers, thumped: when the last blow was heard.
   // edge: how far to the right his words may stand, or they would lie over the small map. look: seconds for which the camera
-  // leans over to the lodge, lean: how far it has got, from 0 to 1.
-  let siege = null, crew = [], world = null, sway = [0, 0], dim = 0, thumped = 0, edge = 1e9, look = 0, lean = 0;
+  // leans over to the lodge, zoom: how much wider it shows it then, lean: how far it has got, from 0 to 1.
+  let siege = null, crew = [], world = null, sway = [0, 0], dim = 0, thumped = 0, edge = 1e9, look = 0, zoom = 0, lean = 0;
   const bubble = document.createElement("p"), here = ([x, z]) => ({ x: o.x + x, z: o.z + z, l: 0 }), far = () => Math.hypot(s.x - o.sill.x, s.z - o.sill.z), side = (x, z) => (0.9 * ((x - s.x) * COS - (z - s.z) * SIN)) / Math.max(7, Math.hypot(x - s.x, z - s.z));
   const besiegers = () => crew.filter((f) => f.siege), corner = (i) => ({ ...here(RING[i % RING.length]), ring: i % RING.length });
   bubble.className = "voice";
@@ -194,8 +194,15 @@ export function createDen({ play, burst, spot, host, send, puff }) {
       if (!siege || !o.node) return false;
       const d = far(), v = siege, list = besiegers();
       if (!told && d < CALL && d > SEEN && !v.hail) { v.hail = true; this.say(WORDS[o.t].hail, null, true); }
-      // From now on this is what he is after: the list of tasks counts them.
-      if (d < SEEN && !v.seen) { v.seen = true; look = LOOK[0]; this.once(1, WORDS[o.t].door[0]); s.count["once:siege"] ||= 1; if (list.length || v.later.length) s.track = o.t; }
+      if (d < SEEN && !v.seen) {
+        v.seen = true;
+        [look, zoom] = SIGHT;
+        this.once(1, WORDS[o.t].door[0]);
+        // Who comes here before anybody has told him of the smoke has found the man himself. From now on this is what he is after,
+        // and the list of tasks counts them.
+        for (const k of ["once:siege", heard(o.t)]) s.count[k] ||= 1;
+        if (list.length || v.later.length) s.track = o.t;
+      }
       // Half of them are gone: now the wood sends the others.
       if (!v.called && list.length <= turning(s)) {
         v.called = true;
@@ -217,7 +224,7 @@ export function createDen({ play, burst, spot, host, send, puff }) {
       if (!calm || d > NEAR) { if (quiet < WORD) quiet = 0; return false; }
       const was = quiet;
       quiet += dt;
-      if (was < WORD && quiet >= WORD) { look = LOOK[1]; this.say(WORDS[o.t].door[2]); }
+      if (was < WORD && quiet >= WORD) { [look, zoom] = EXIT; this.say(WORDS[o.t].door[2]); }
       if (was < BAR && quiet >= BAR) { play("bar"); jolt = 0.03; still = false; }
       return quiet >= OPEN;
     },
@@ -227,7 +234,7 @@ export function createDen({ play, burst, spot, host, send, puff }) {
       const x = o.sill.x - at.x, z = o.sill.z - at.z, k = lean * Math.min(0.5, LEAN / Math.max(0.1, Math.hypot(x, z)));
       return { x: at.x + x * k, z: at.z + z * k };
     },
-    get wide() { return 1 + lean * WIDER; },
+    get wide() { return 1 + lean * zoom; },
     // How far the last knock has spread, from 0 to 1, or nothing: the small map shows it.
     get wave() { return o?.node && beat < 1.5 && far() > 5 ? Math.max(0.01, beat / 1.5) : 0; },
     // The door flies open.

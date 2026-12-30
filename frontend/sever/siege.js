@@ -7,8 +7,8 @@ const P = Math.PI, WHEELS = STEPS.findIndex((v) => v.tasks[0].key === "build:bik
 export const grown = (s) => s.step > WHEELS;
 
 // Where they beat against it, right and to the front of the middle of the house, and what they turn to: two at the door, one
-// at the window, two at each side, one at the back. The wood pile, the chimney and the block stay free.
-const DOOR1 = [-0.62, 1.77, P], DOOR2 = [0.14, 1.77, P], PANE = [0.9, 1.78, P], RIGHT = [2.22, 0.72, -P / 2], RIGHT2 = [2.22, -1.02, -P / 2], LEFT = [-2.2, 0.2, P / 2], LEFT2 = [-2.2, -0.85, P / 2], REAR = [-0.5, -1.78, 0];
+// at the window, two at each side, one or two at the back. The wood pile, the chimney and the block stay free.
+const DOOR1 = [-0.62, 1.77, P], DOOR2 = [0.14, 1.77, P], PANE = [0.9, 1.78, P], RIGHT = [2.22, 0.72, -P / 2], RIGHT2 = [2.22, -1.02, -P / 2], LEFT = [-2.2, 0.2, P / 2], LEFT2 = [-2.2, -0.85, P / 2], REAR = [-0.5, -1.78, 0], REAR2 = [0.6, -1.78, 0];
 // Those who have no place at the wall stagger around it, from corner to corner. They are the ones who see him first.
 export const RING = [[2.8, 2.8], [2.95, 0], [2.7, -2.35], [0, -2.5], [-2.7, -2.35], [-2.95, 0], [-3.15, 3], [0, 3.6]];
 // near: they are there when he comes. later: they run out of the wood when half of those have fallen. Measured with robots
@@ -16,16 +16,16 @@ export const RING = [[2.8, 2.8], [2.95, 0], [2.7, -2.35], [0, -2.5], [-2.7, -2.3
 // attempt more often than not, who only runs in and strikes does not.
 const FEW = {
   near: [["walker", DOOR1], ["walker", DOOR2], ["walker", PANE], ["walker", RIGHT], ["walker", LEFT], ["walker", REAR], ["runner", null, 0], ["runner", null, 5], ["walker", RIGHT2], ["walker", LEFT2]],
-  later: ["runner", "walker", "runner", "walker", "walker"],
+  later: ["runner", "walker", "runner", "walker", "walker", "walker"],
 };
 const MANY = {
-  near: [["heavy", DOOR1], ["walker", DOOR2], ["runner", PANE], ["walker", RIGHT], ["walker", LEFT], ["walker", REAR], ["runner", null, 0], ["runner", null, 5], ["walker", RIGHT2], ["walker", LEFT2], ["walker", null, 3]],
-  later: ["runner", "walker", "heavy", "runner", "walker", "runner", "walker"],
+  near: [["heavy", DOOR1], ["walker", DOOR2], ["runner", PANE], ["walker", RIGHT], ["walker", LEFT], ["walker", REAR], ["runner", null, 0], ["runner", null, 5], ["walker", RIGHT2], ["walker", LEFT2], ["walker", REAR2], ["heavy", null, 3]],
+  later: ["runner", "walker", "heavy", "runner", "walker", "runner", "walker", "walker"],
 };
 // Days before a shut door have made them wild: whoever has noticed the hero comes faster than those who stroll through the wood,
 // and the second handful comes running. The quick ones are quick enough. heed, ear: how much of what goes on around them those
 // at the wall see and hear.
-export const RAGE = 1.7, RUSH = 2.2, HEED = 0.8, EAR = 0.9;
+export const RAGE = 1.8, RUSH = 2.2, HEED = 0.8, EAR = 0.9;
 export const wild = (spec, k = RAGE) => (spec.speed < 2 ? k : 1);
 // He has been out before, and the hero lost him: the way in is free, and only a few of them are left around it.
 const REST = [["walker", -1.7, 3.5], ["walker", 2, 4], ["runner", 3.5, 2.3]], BIG = ["heavy", 0.2, 5];
