@@ -17,7 +17,7 @@ const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), gap = (a, b) => Math
 // Every pack in two halves: those who come from ahead, and those who break out of the side when the first ones are there.
 const W = "walker", R = "runner", H = "heavy";
 export const PACKS = {
-  first: [[[W, W, W], [R, W]], [[H, W, W], [R, R, W]], [[W, H, W, W], [H, R, R]]],
+  first: [[[H, W, W], [R]], [[H, W, W], [R, R, W]], [[W, H, W, H], [R, R]]],
   hard: [[[H, W, W], [R, R]], [[W, H, W, W], [H, R, R]], [[W, H, W, H], [R, R, W, R]]],
   // Who has been out before finds only a few of them.
   again: [[[W, W], [R]], [[W, W, W], [R]]],
@@ -51,7 +51,7 @@ export function front(world, s, lead, to, n, { gate = false, side = false, taken
 // WALK: his pace on the way, RUN: when he has fallen behind or is needed. SEES: from how far he notices who comes for one of
 // both. BREATH: so long he stands still when a stand is broken. BEHIND: so far the hero may fall behind before he stops,
 // LOST: so far, or so many seconds, before he comes back.
-export const WALK = 2.8, RUN = 3.7, SEES = 6, BREATH = 2, BEHIND = 9, LOST = 15, PATIENCE = 6;
+export const WALK = 2.7, RUN = 3.7, SEES = 6, BREATH = 2.6, BEHIND = 9, LOST = 15, PATIENCE = 6;
 // So much of the work he shall do: is he ahead of that, he strikes more softly, or the hero would only have to watch.
 export const SHARE = 0.43;
 export const mightOf = (his, all) => within(1 + (SHARE - (his + 1.3) / (all + 3)) * 3.4, 0.35, 1.5);
@@ -296,7 +296,8 @@ export function createAlly(g) {
       Object.assign(m, { name: nameOf(s, m.k), breath: 0, way: null, think: 0, stay: 0, back: false, there: false, told: false });
     },
     hurt(m, hit) {
-      const f = s.follow, n = Math.max(1, Math.round(hit * arm(m).hide));
+      // On his first way out he is still weak: he has been in there for days.
+      const f = s.follow, n = Math.max(1, Math.round(hit * arm(m).hide * (hard() ? 1 : 1.5)));
       f.hp -= n;
       m.sore = 0.3;
       g.play("hurt");

@@ -15,7 +15,7 @@ const P = Math.PI, mix = (a, b, k) => a + (b - a) * k, ease = (u) => { const v =
 // save: what he shouts in the first moment.
 export const ARMS = {
   carpenter: { k: "chainsaw", way: "saw", reach: 1.95, arc: 1.15, most: 2, beat: 0.95, hits: [0.34, 0.62], harm: 12, rest: 0.55, push: 1.7, pace: 2.9, stop: 0.4, hide: 0.22, save: "Сзади!" },
-  gunsmith: { k: "smg", way: "gun", reach: 9, arc: 0, most: 1, beat: 0.45, hits: [0.06, 0.38, 0.7], harm: 9, rest: 1.35, push: 1.3, pace: 2.7, near: 2.7, stop: 0.25, hide: 0.9, save: "Не дёргайся!" },
+  gunsmith: { k: "smg", way: "gun", reach: 9, arc: 0, most: 1, beat: 0.45, hits: [0.06, 0.38, 0.7], harm: 12, rest: 1.2, push: 1.3, pace: 2.7, near: 2.7, stop: 0.25, hide: 0.9, save: "Не дёргайся!" },
   smelter: { k: "blade", way: "cleave", reach: 2.05, arc: 0.75, most: 2, beat: 1.05, hits: [0.54], harm: 34, rest: 0.8, push: 6.5, pace: 2.6, stop: 1, hide: 0.36, save: "Сзади!" },
   mechanic: { k: "spanner", way: "cleave", reach: 1.85, arc: 0.6, most: 1, beat: 0.8, hits: [0.54], harm: 22, rest: 0.55, push: 5, pace: 2.8, stop: 1, hide: 0.36, save: "Сзади гости!" },
 };
