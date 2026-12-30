@@ -587,7 +587,7 @@ const hidden = (f) => !!f.den && !f.den.open;
 function noise(r, at = s) {
   kinds.heard(r, at);
   for (const f of foes) {
-    if (f.sleep || f.alert || dist(f, at) > (f.busy ? r * EAR : r)) continue;
+    if (f.sleep || f.alert || dist(f, at) > (f.busy ? r * EAR : r) || kinds.stays(f)) continue;
     if (hidden(f)) { f.knock ||= 0.3 + Math.random() * 1.2; continue; }
     f.alert = true;
     f.calm = 0;

@@ -38,6 +38,7 @@ export function createCircuit(g) {
     const old = [W.l, W.level]; W.l = l; W.level = W.houses.find((h) => h.l === l && h.tower === "bunker");
     const m = W.own((b) => (k === "plan" ? sheet(b) : card(b, hex)), x, y, z, turn);
     m.visible = !!W.level.shown;
+    Object.assign(m.userData, { l, R: W.roomAt(x, z, l) });
     [W.l, W.level] = old;
     cards[k] = m;
     // The light it throws, without current.
@@ -262,7 +263,8 @@ export function createCircuit(g) {
     show(dt, dark, facing, floor) {
       clouds.move(dt);
       if (!here()) return void (beam.visible = false);
-      for (const m of Object.values(cards)) m.userData.light.material.opacity = 0.5 + 0.25 * sin(clock * 3.4);
+      // Behind a closed door nothing shines.
+      for (const m of Object.values(cards)) { m.visible = m.userData.l === L() && !!m.userData.R?.open; m.userData.light.material.opacity = 0.5 + 0.25 * sin(clock * 3.4); }
       const k = dark * max(0, 1 - place.gloom(s));
       beam.visible = k > 0.04;
       if (beam.visible) { beam.material.opacity = 0.34 * k; beam.position.set(s.x, floor + 0.12, s.z); beam.rotation.y = facing; }

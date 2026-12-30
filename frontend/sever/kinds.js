@@ -424,7 +424,7 @@ export function createKinds(g) {
       return on;
     },
     // Something loud: he hears it from everywhere and knows where it was.
-    heard(r, at) { for (const f of g.foes) if ((f.kind === "listener" || f.kind === "commandant") && far(f, at) < r * 3 && !g.hidden(f)) { if (!f.alert) cry("clicks", f); f.ear = { x: at.x, z: at.z, l: flat(at) }; f.alert = true; f.calm = 0; f.vain = 0; if (far(at, s) < 1) f.since = 0; } },
+    heard(r, at) { for (const f of g.foes) if ((f.kind === "listener" || f.kind === "commandant") && far(f, at) < r * 3 && !g.hidden(f) && !(f.kind === "commandant" && chief.waits(f))) { if (!f.alert) cry("clicks", f); f.ear = { x: at.x, z: at.z, l: flat(at) }; f.alert = true; f.calm = 0; f.vain = 0; if (far(at, s) < 1) f.since = 0; } },
     // How much of a blow or a shot he feels, or nothing at all. k: with what, mighty: with the whole weight, by: who strikes, if
     // that is not the hero.
     takes(f, n, k, mighty = false, by = s) {
@@ -504,6 +504,8 @@ export function createKinds(g) {
     clear() { chief.clear(); waves.length = balls.length = pools.length = 0; shove = named = null; burnt = scorched = 0; reel = tip = 0; plate.hidden = line.hidden = true; px = s.x; pz = s.z; vx = vz = 0; },
     get puddles() { return pools; },
     get clouds() { return chief.clouds; },
+    // Noise does not call him out of his room, see commandant.js.
+    stays: (f) => f.kind === "commandant" && chief.waits(f),
     get balls() { return balls; },
     get omens() { return omens.drawn; },
   };

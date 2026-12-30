@@ -16,7 +16,7 @@ export const HUE = 0xb7e04a;
 // so far his fist throws the hero: far enough to run at him. open: whoever strikes while he lies there does so many times as much.
 export const CHIEF = {
   run: 15, walk: 7, wall: 0.7, keen: 0.5, search: 0.8,
-  near: 2.3, far: 8.5, coil: 0.95, lock: 0.42, lead: 0.55, pace: 11.5, way: 13, wide: 0.95, hurt: 74, reel: 0.5, drag: 0.4, lie: 2.5, slip: 1.1,
+  near: 1.3, far: 8.5, coil: 0.95, lock: 0.42, lead: 0.55, pace: 11.5, way: 13, wide: 0.95, hurt: 74, reel: 0.5, drag: 0.4, lie: 2.5, slip: 1.1,
   gas: { from: 3.5, to: 10, bend: 0.75, air: 0.75, wide: 2.3, lasts: 6.5, burn: 16, beat: 0.7, hit: 20 },
   rest: [1.3, 2.2], call: 1.3, push: 2.8, open: 3,
 };
@@ -131,7 +131,10 @@ export function createCommandant(g) {
       f.face = undefined;
     },
     // He has no eyes for the hero, the glass of the mask is blind. What he hears is enough.
+    // As long as nobody has set foot in his hall, what goes on outside is the business of the others.
+    waits: (f) => !(f.woken ||= !f.den || g.world.place?.roomAt(s.x, s.z, s.l || 0) === f.den),
     hears(f, d, dt, v, sneaking) {
+      if (this.waits(f)) { f.since = 9; return false; }
       const r = sneaking ? 0 : v > 3.2 ? K.run : v > 0.7 ? K.walk : 0, on = d < 1.1 || (d < r && (d < r * K.wall || !g.world.between(f, s)));
       f.since = on ? 0 : (f.since ?? 9) + dt;
       if (on) f.ear = { x: s.x, z: s.z, l: s.l || 0 };
