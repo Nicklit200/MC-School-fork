@@ -15,13 +15,13 @@
 .window .goods h2 { white-space: nowrap; }
 .goods .bin { padding: 2px; }
 .goods .bin .cell { touch-action: pan-y; }
-.wares { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(calc(var(--u) * 9), 66px), 1fr)); gap: 4px; }
+.wares { --pic: max(calc(var(--u) * 5.9), 42px); display: grid; grid-template-columns: repeat(auto-fill, minmax(max(calc(var(--u) * 9), 66px), 1fr)); gap: 4px; }
 .ware { position: relative; flex-direction: column; justify-content: flex-start; gap: 3px; min-width: 0; min-height: max(calc(var(--u) * 10.4), 76px); padding: 4px 1px 5px; background: #0c1513a8; border: 1px solid #ffffff14; }
-.ware .art { flex: none; width: 88%; height: max(calc(var(--u) * 5.9), 42px); }
+.ware .art { flex: none; width: 88%; height: var(--pic); }
 .ware span { max-width: 100%; font-size: 0.85em; letter-spacing: -0.01em; line-height: 1.08; color: #d5dfd8; overflow-wrap: anywhere; hyphens: auto; }
 /* The number lies where it lies in all other windows: at the lower right of the picture. */
 .ware b, .view-packing .cell b { position: absolute; display: flex; align-items: center; gap: 1px; padding: 0 0.2em; font-weight: 500; line-height: 1.2; text-shadow: 0 1px 2px #000, 0 0 3px #000, 0 0 5px #000; }
-.ware b { right: 4%; top: calc(4px + max(calc(var(--u) * 5.9), 42px) - 1.2em); }
+.ware b { right: 4%; top: calc(4px + var(--pic) - 1.2em); }
 .ware b svg, .view-packing .cell b svg { width: 0.8em; height: 0.8em; color: #d9c88f; filter: drop-shadow(0 1px 1px #000); }
 .view-packing .cell b:has(+ em) { bottom: 9%; }
 .ware em { flex: none; width: 74%; height: 3px; background: #0009; }
@@ -116,6 +116,7 @@ button.ware:active, .self .cell:active, .place:active { background: #24504a; }
 /* While he drags something, the side where it can go lights up. */
 [data-drag="chest"] .self, [data-drag="closet"] .self, .view-packing[data-drag="gear"] .hoard, .view-packing[data-drag="bag"] .hoard:not(.far), .view-packing[data-drag="bag"] .outside { outline: 2px dashed #3fd0bb; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .self button.can, .view-packing .pop { animation: none; } }
+@media (min-height: 521px) { .wares { --pic: calc(var(--u) * 7.2); } }
 /* On a phone the golden button gets what the other one can spare. */
 @media (max-width: 1000px) { .window .leave footer .teal { flex: 0 0 min-content; min-width: 76px; white-space: normal; line-height: 1.12; } }
 @media (max-width: 800px) {

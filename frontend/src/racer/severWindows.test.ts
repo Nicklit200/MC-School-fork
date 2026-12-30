@@ -582,7 +582,7 @@ describe('Sever packing before an outing', () => {
     s.chest = Array.from({ length: 30 }, () => (random() < 0.7 ? pile(any(KINDS)) : null))
     s.closet = Array.from({ length: 12 }, () => (random() < 0.5 ? pile(any(KINDS.filter((k) => WEARS.includes(ITEMS[k].slot)))) : null))
     if (random() < 0.7) s.gear.back = g.make('pack')
-    const all = () => { const m: Record<string, number> = {}; for (const o of [...s.bag, ...s.chest, ...s.closet, ...Object.values(s.gear)] as any[]) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }
+    const all = () => { const m: Record<string, number> = {}; for (const o of [...s.bag, ...s.chest, ...s.closet, ...Object.values(s.gear)] as any[]) if (o) m[o.k] = (m[o.k] || 0) + o.n; m.marks = [...s.bag, ...s.chest, ...s.closet, ...Object.values(s.gear) as any[]].filter((o) => o?.w).map((o) => o.k + ' ' + o.w).sort().join() as never; return m }
     const log: string[] = []
     pack()
     let have = all()
