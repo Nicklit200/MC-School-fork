@@ -508,7 +508,12 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .arrow.r { right: calc(6px + var(--sr)); }
 #run .kit { position: absolute; left: 50%; bottom: calc(14px + var(--sb)); transform: translateX(-50%); display: flex; gap: 1.1em; align-items: center; font-size: 1.35em; }
 #run .kit span { display: flex; align-items: center; gap: 0.25em; }
-#run .fire { position: absolute; right: calc(var(--side) + var(--sr) + 6px); bottom: calc(var(--top) + var(--sb) + 6px); width: 88px; height: 88px; border-radius: 50%; background: #18222099; border: 2px solid #ffffff3d; display: grid; place-items: center; transition: border-color 0.12s, box-shadow 0.12s, transform 0.08s; }
+/* Where the thumbs lie. The whole half steers, these two only show it, and the button that fires is not among them. */
+#run .pad { position: absolute; bottom: calc(var(--top) + var(--sb) + 6px); width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; background: #18222059; border: 2px solid #ffffff29; color: #ffffffa8; font-size: 2.2em; }
+#run .pad.l { left: calc(var(--side) + var(--sl) + 6px); }
+#run .pad.r { right: calc(var(--side) + var(--sr) + 6px); }
+#run .pad.down { background: #ffffff2e; border-color: #ffffff8c; color: #fff; }
+#run .fire { position: absolute; right: calc(var(--side) + var(--sr) + 130px); bottom: calc(var(--top) + var(--sb) + 6px); width: 88px; height: 88px; border-radius: 50%; background: #18222099; border: 2px solid #ffffff3d; display: grid; place-items: center; transition: border-color 0.12s, box-shadow 0.12s, transform 0.08s; }
 #run .fire[hidden] { display: none; }
 #run .fire > :first-child { width: 58px; height: 58px; margin-top: -12px; }
 #run .fire b { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 1.25em; font-weight: 500; line-height: 1; }
@@ -518,7 +523,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 @keyframes missed { from { opacity: 1; } 60% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -190%); } }
 #run .fire.empty { opacity: 0.6; }
 #run .fire.empty b { color: #ff7a5e; }
-#run .balm { position: absolute; right: calc(var(--side) + var(--sr) + 19px); bottom: calc(var(--top) + var(--sb) + 108px); width: 62px; height: 62px; border-radius: 50%; background: #18222099; border: 2px solid #ffffff3d; display: grid; place-items: center; transition: border-color 0.12s, box-shadow 0.12s, transform 0.08s; }
+#run .balm { position: absolute; right: calc(var(--side) + var(--sr) + 143px); bottom: calc(var(--top) + var(--sb) + 108px); width: 62px; height: 62px; border-radius: 50%; background: #18222099; border: 2px solid #ffffff3d; display: grid; place-items: center; transition: border-color 0.12s, box-shadow 0.12s, transform 0.08s; }
 #run .balm[hidden] { display: none; }
 #run .balm > :first-child { width: 42px; height: 42px; }
 #run .balm b { position: absolute; right: 6px; bottom: 4px; font-size: 1.05em; font-weight: 500; line-height: 1; }
