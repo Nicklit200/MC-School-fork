@@ -100,10 +100,10 @@ export const ROADS = {
   bunker: {
     id: "bunker", from: 2, to: 7, by: "moto", length: 900, hard: 0, link: "Бункер связан с карьером.",
     groups: [
-      { id: "post", name: "КПП", at: 185, n: 16, look: ["soldier", "walker", "soldier"] },
-      { id: "column", name: "Сгоревшая колонна", at: 375, n: 16, look: ["soldier", "walker", "citizen"] },
-      { id: "hedgehogs", name: "Ежи", at: 565, n: 16, look: ["soldier", "medic", "soldier"] },
-      { id: "lights", name: "Прожекторы", at: 755, n: 16, look: ["soldier", "soldier", "walker"] },
+      { id: "post", name: "КПП", at: 185, n: 13, look: ["soldier", "walker", "citizen"] },
+      { id: "column", name: "Сгоревшая колонна", at: 375, n: 13, look: ["walker", "soldier", "citizen"] },
+      { id: "hedgehogs", name: "Ежи", at: 565, n: 13, look: ["soldier", "medic", "walker"] },
+      { id: "lights", name: "Прожекторы", at: 755, n: 13, look: ["soldier", "walker", "walker"] },
     ],
     field: [[70, 275, 17, ["barrier", "tyres", "drum"]], [275, 470, 16, ["wreck", "tyres", "crates"]], [470, 660, 18, ["barrier", "pallets", "rock"]], [660, 850, 17, ["drum", "crates", "barrier", "pipe"]]],
   },

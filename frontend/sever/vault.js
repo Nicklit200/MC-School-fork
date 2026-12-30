@@ -4,9 +4,13 @@
 import { ITEMS } from "./data.js";
 import { built } from "./inventory.js";
 
+// What is good enough for the one who waits at the bottom.
+export const STRONG = ["smg", "rifle", "shotgun", "minigun", "crossbow"];
+export const armed = (s) => [s.gear?.gun, ...(s.bag || [])].some((o) => o && STRONG.includes(o.k) && (o.w ?? ITEMS[o.k].wear) > ITEMS[o.k].wear * 0.35);
+
 export const OBJECT = 7;
 // The names under which it is written down in the counts of the game.
-export const DID = { call: "call:bunker", power: "once:power7", blue: "once:bluecard", red: "once:redcard", boss: "kill:commandant", vault: "once:vault7", plan: "once:plan7" };
+export const DID = { call: "call:bunker", power: "once:power7", blue: "once:bluecard", red: "once:redcard", boss: "kill:commandant", vault: "once:vault7", plan: "once:plan7", deep: "once:deep7", home: "once:home7" };
 export const did = (s, k) => (s.count?.[DID[k]] || 0) > 0;
 // Current is on in the whole bunker.
 export const lit = (s) => did(s, "power");
@@ -21,8 +25,9 @@ export function barred(s, lock) {
   if (lock === "vault") return did(s, "boss") ? "" : "Код хранилища у Коменданта";
   return holds(s, lock) ? "" : "Нужна " + ITEMS[CARD[lock]].name.toLowerCase();
 }
-// The lift goes up when there is current and nobody forbids it any more.
-export const lifts = (s) => (!lit(s) ? "Лифт без питания" : !did(s, "boss") ? "Лифт заблокирован Комендантом" : "");
+// The lift runs when there is current and he has been at the bottom once: whoever faints down there need not fight his way
+// through all the floors again.
+export const lifts = (s) => (!lit(s) ? "Лифт без питания" : !did(s, "boss") && !did(s, "deep") ? "Лифт отпирают с нижнего этажа" : "");
 
 // ---------- the line of the story ----------
 // It begins with a voice in the radio, as soon as the motorcycle stands.
@@ -32,9 +37,13 @@ const STEPS7 = [
   ["power", "Запустить генератор", lit],
   ["blue", "Найти синюю карту", (s) => did(s, "blue")],
   ["red", "Найти красную карту", (s) => did(s, "red")],
+  // Only for somebody who has nothing good enough. The way to the red door leads past the armoury.
+  ["arms", "Взять оружие в оружейной", (s) => did(s, "boss") || did(s, "deep") || armed(s)],
   ["boss", "Победить Коменданта", (s) => did(s, "boss")],
   ["vault", "Открыть хранилище", (s) => did(s, "vault")],
   ["plan", "Забрать схему", (s) => did(s, "plan")],
+  // Out of there and home: the mark leads to the lift first.
+  ["home", "Отвезти схему Михалычу", (s) => did(s, "home")],
 ];
 export const WHOLE7 = STEPS7.length;
 export const heard = (s) => did(s, "call");
@@ -54,7 +63,7 @@ export const SAYS7 = {
   red: "Красная карта. Теперь к командному пункту.",
   film: "Кино до сих пор крутится.",
   food: "Вот это запасы. Тут на годы.",
-  boss: "Противогаз, шинель. Это он тут командовал.",
+  home: "Михалыч! Гляди, что я привёз.",
   won: "Код от хранилища был у него.",
   plan: "Чертёж мотора. Покажу Михалычу.",
 };
