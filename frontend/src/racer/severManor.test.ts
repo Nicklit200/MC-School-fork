@@ -183,6 +183,10 @@ describe('Sever strong house in the game', () => {
     open('board')
     expect([op('strengthen').disabled, $('[data-op^="seek:"]')]).toEqual([true, null])
     expect(text('.who p')).toMatch(/ведёте/)
+    // At home, but he has not told yet who he is.
+    Object.assign(s, { follow: null, folk: { [WHO]: { x: -8, z: 8, rot: 0, t: 0, raw: 1 } } })
+    g.panel.refresh()
+    expect([op('strengthen').disabled, text('.who b'), text('.who').includes(FOLK[WHO].name)]).toEqual([true, 'Нужен ' + FOLK[WHO].job, false])
   })
 
   it('shows both houses, three gifts and the price, and one button that says why it waits', () => {
@@ -241,6 +245,8 @@ describe('Sever strong house in the game', () => {
     expect(inv.sumOf(s.chest, 'water')).toBe(1)
     expect(text('#floats')).toContain(ITEMS.water.name)
     s.water = 40
+    // Somebody may have called for help meanwhile.
+    if (g.panel.mode) g.panel.close(true)
     g.use(g.world.objects.find((o: any) => o.t === 'well'))
     expect([Math.round(s.water), inv.sumOf(s.chest, 'water')]).toEqual([70, 1])
   })

@@ -5,7 +5,7 @@ import { canRaise, isFort, maxHp, missing, nextLevel, sumOf } from "./inventory.
 import { SOURCES } from "./income.js";
 import { num } from "./guns.js";
 import { glyph } from "./icons.js";
-import { lines } from "./people.js";
+import { guest, lines } from "./people.js";
 
 const MORE = Math.round((STURDY - 1) * 100), MASTER = LEVELS.house[0].who, img = (url, cls = "") => '<i class="' + cls + '" style="background-image:url(' + url + ')"></i>';
 const minutes = (sec) => { const n = Math.max(1, Math.ceil(sec / 60)); return n + " " + (n % 10 === 1 && n % 100 !== 11 ? "минуту" : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? "минуты" : "минут"); };
@@ -23,7 +23,7 @@ export function water(s) {
 // What the button with the hand says about the board and the pump, or nothing.
 export const said = (s, o) => (o?.t === "board" ? "Доска с планами" + (!hindered(s) && canRaise(s, s.home) ? ": можно построить крепкий дом" : " дома") : o?.t === "well" && s.home.grade ? "Напиться у насоса" : "");
 export function plans(s, { art, btn, mats, views }) {
-  const next = nextLevel(s.home), who = next && FOLK[next.who], here = next && !!s.folk[next.who], every = SOURCES.pump.every;
+  const next = nextLevel(s.home), who = next && FOLK[next.who], here = next && !!s.folk[next.who] && !guest(s, next.who), every = SOURCES.pump.every;
   const paper = (inner, cls = "") => '<div class="sheet ' + cls + '">' + inner + "</div>", house = (grade, text) => "<figure>" + img(views.house(grade, s.mended)) + "<figcaption>" + text + "</figcaption></figure>";
   const boon = (pic, title, text) => "<li>" + pic + "<p><b>" + title + "</b>" + text + "</p></li>";
   const boons = '<ul class="boons">' + boon(art("med"), "+" + HEARTY + " здоровья", "дома и в пути") + boon(art("gate"), "+" + MORE + "% к стенам", "и к воротам") + boon(art("pump"), "Своя вода", KEEPS ? "до " + KEEPS + " бутылок" : "бутылка за " + Math.round(every / 60) + " мин") + "</ul>";
@@ -39,10 +39,10 @@ export function plans(s, { art, btn, mats, views }) {
       row(art("pump"), "Вода на складе", home, "<span>" + (enough ? "запас полон" : full ? "ждёт места: " + bottles(wait) : "следующая через " + minutes(rest)) + "</span>") + "</ul>" +
       '<i class="line drip' + (full ? " full" : "") + '"><i style="width:' + Math.round(100 * (enough || full ? 1 : part)) + '%"></i></i>' + (full ? '<p class="note bad">На складе нет места. Поставьте ещё полку, и вода придёт сама.</p>' : '<p class="note">Насос сам приносит бутылку за ' + minutes(every) + (KEEPS ? ", пока на складе их меньше " + KEEPS : "") + ". Пить у насоса можно всегда.</p>") + "</section>";
   }
-  // Nobody knows who it is that calls for help before he is at home: it may be the one he needs.
+  // Nobody knows who it is that calls for help, walks beside him or has no place to sleep yet: it may be the one he needs.
   const shut = hindered(s), short = missing(s, next.cost).length, call = !here && !s.follow && !shut && lines(s).find((e) => e.id === "find");
-  const man = '<div class="who' + (here ? " ok" : "") + '">' + img(views.face(next.who), "face") + "<p><b>" + (here ? who.name + ", " + who.job : "Нужен " + who.job) + "</b>" + (here ? "Живёт у вас и готов строить" : s.follow ? "Вы ведёте кого-то домой. Может быть, это он" : call ? "Кто-то зовёт на помощь. Может быть, это он" : "Ищите выживших: один из них умеет строить") + "</p>" + glyph(here ? "check" : "lock") + "</div>";
+  const man = '<div class="who' + (here ? " ok" : "") + '">' + img(views.face(next.who), "face") + "<p><b>" + (here ? who.name + ", " + who.job : "Нужен " + who.job) + "</b>" + (here ? "Живёт у вас и готов строить" : s.follow ? "Вы ведёте кого-то домой. Может быть, это он" : Object.keys(s.folk).some((k) => guest(s, k)) ? "У вас гость, ему негде спать. Может быть, это он" : call ? "Кто-то зовёт на помощь. Может быть, это он" : "Ищите выживших: один из них умеет строить") + "</p>" + glyph(here ? "check" : "lock") + "</div>";
   const why = shut || (!here ? "" : short ? "Не хватает материалов" : "");
   return left(twin()) + '<section class="plan house"><h1>Крепкий дом</h1>' + man + mats(next.cost) + (why ? '<p class="why">' + why + "</p>" : "") +
-    "<footer>" + (call ? btn("seek:" + call.line, "Показать дорогу", "gold wide") : btn("strengthen", "Построить", "gold wide", !!shut || !canRaise(s, s.home))) + "</footer></section>";
+    "<footer>" + (call ? btn("seek:" + call.line, "Показать дорогу", "gold wide") : btn("strengthen", "Построить", "gold wide", !!shut || !here || !canRaise(s, s.home))) + "</footer></section>";
 }
