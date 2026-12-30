@@ -223,7 +223,7 @@ describe('Sever rescue in the game', () => {
       // itself, without one step back.
       Object.assign(s, out)
       run(0.2)
-      expect([!!g.panel.mode, m().there, text('#toast')]).toEqual([false, false, expect.stringContaining('Дождитесь его')])
+      expect([!!g.panel.mode, m().there, text('#toast')]).toEqual([false, false, expect.stringMatching(/Дождитесь (его|её)/)])
       for (let i = 0; i < 300 && !g.panel.mode; i++) { s.hp = 100; run(0.1) }
       expect([g.panel.mode, far(m(), entrance()) < 6], 'he has come to the path').toEqual(['map', true])
       g.panel.close(true)
