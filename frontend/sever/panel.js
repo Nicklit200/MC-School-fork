@@ -12,6 +12,7 @@ import { arrange, many, most, room, stow, unload, used } from "./stock.js";
 import { WORDS, caller, guest, heard, lines } from "./people.js";
 import { plans } from "./plans.js";
 import { createPack, route } from "./pack.js";
+import { NEAR, PARTS, WHY, afar, grounded, lack } from "./cycle.js";
 
 // What lies at home by its use: the round buttons beside the shelves.
 const KINDS = { all: ["Все вещи", "all"], raw: ["Материалы", "logs"], arms: ["Оружие и инструменты", "sword"], food: ["Еда и лекарства", "food"], wear: ["Одежда и броня", "shirt"] };
@@ -33,7 +34,7 @@ export function createPanel(g) {
   const same = (a, b) => a && b && a[0] === b[0] && String(a[1]) === String(b[1]);
   function cell(where, i, o, locked, hint) {
     const it = o && ITEMS[o.k], chosen = same(sel, [where, i]);
-    return '<button class="cell' + (locked ? " locked" : "") + (chosen ? " chosen" : "") + '" data-slot="' + where + ":" + i + '" aria-label="' + (it ? it.name + (o.n > 1 ? ", " + o.n : isGun(o.k) ? ", " + shots(o.w) : powered(o.k) ? ", " + cuts(o.w) : "") : locked ? "Нужен рюкзак" : "Пусто") + '"' + (locked ? " disabled" : "") + ">" +
+    return '<button class="cell' + (locked ? " locked" : "") + (chosen ? " chosen" : "") + (PARTS.includes(o?.k) ? " rare" : "") + '" data-slot="' + where + ":" + i + '" aria-label="' + (it ? it.name + (o.n > 1 ? ", " + o.n : isGun(o.k) ? ", " + shots(o.w) : powered(o.k) ? ", " + cuts(o.w) : "") : locked ? "Нужен рюкзак" : "Пусто") + '"' + (locked ? " disabled" : "") + ">" +
       (o ? art(o.k) + (it.max > 1 ? "<b>" + o.n + "</b>" : isGun(o.k) || powered(o.k) ? '<b class="' + (low(o) ? "few" : "") + '">' + Math.ceil(o.w) + "</b>" : "") + (it.wear ? '<em><i style="width:' + Math.min(100, (100 * o.w) / it.wear) + '%"></i></em>' : "") : hint || "") + "</button>";
   }
   const grid = (where, list, from, n, lock) => '<div class="cells">' + Array.from({ length: n }, (_, i) => cell(where, from + i, list[from + i], lock)).join("") + "</div>";
@@ -72,7 +73,7 @@ export function createPanel(g) {
   }
   function container() {
     const n = store.list.length;
-    return '<section class="store' + (n > 15 ? " deep" : "") + '"><header>' + art(store.only ? "jacket" : "crate") + "<h2>" + store.name + "</h2><span>" + store.list.filter(Boolean).length + " / " + n + '</span></header><div class="bin">' + grid("store", store.list, 0, n) + "</div>" +
+    return '<section class="store' + (n > 15 ? " deep" : "") + '"><header>' + art(store.only ? "jacket" : store.art || "crate") + "<h2>" + store.name + "</h2><span>" + store.list.filter(Boolean).length + " / " + n + '</span></header><div class="bin">' + grid("store", store.list, 0, n) + "</div>" +
       '<p class="note">' + (at(sel) ? ready(at(sel)) + about(at(sel).k) : store.only ? "Сюда кладут одежду, броню и рюкзаки. Коснитесь вещи дважды, чтобы переложить её." : "Коснитесь вещи дважды, чтобы переложить её.") + "</p><footer>" + (store.only ? btn("dress", "Надеть лучшее", "teal wide", ![...store.list, ...s.bag].some((o) => o && ITEMS[o.k].def)) : btn("takeall", "Взять всё", "teal wide", !store.list.some(Boolean))) + btn("sortstore", glyph("sort"), "square teal") + (store.find ? "" : btn("putall", "Сложить всё", "teal wide", !s.bag.some((o) => o && (!store.only || store.only.includes(ITEMS[o.k].slot))))) + "</footer></section>";
   }
   // The storehouse: everything at home in one list, always in order, and a round button for every kind of thing. The
@@ -102,7 +103,7 @@ export function createPanel(g) {
   const answer = (k) => (made?.k === k ? '<b class="won">Готово' + (made.n > 1 ? ", " + made.n : "") + ": " + (k === "knife" && made.to[0] === "gear" ? "уже на поясе" : SPOTS[made.to[0] || "bag"][1]) + "</b>" : "");
   // What it takes: how much of it there is, and how much is needed for so many.
   // What is missing comes first, so that he sees at once why the button does nothing.
-  const mats = (cost, x = 1, where = source) => '<div class="mats"><div class="head"><span>' + (s.zone ? "Материалы из рюкзака" : "Материалы со склада") + "</span><b>есть / нужно</b></div>" + Object.entries(cost).map(([k, one]) => [k, one * x]).sort(([a, n], [b, m]) => (count(s, a) >= n) - (count(s, b) >= m)).map(([k, n]) => { const own = count(s, k), low = own < n; return '<div class="' + (low ? "short" : "") + '">' + art(k) + "<span>" + ITEMS[k].name + (low && where(k) ? "<small>" + where(k) + "</small>" : "") + "</span><b>" + own + " / " + n + "</b></div>"; }).join("") + "</div>";
+  const mats = (cost, x = 1, where = source) => '<div class="mats"><div class="head"><span>' + (s.zone ? "Материалы из рюкзака" : "Материалы со склада") + "</span><b>есть / нужно</b></div>" + Object.entries(cost).map(([k, one]) => [k, one * x]).sort(([a, n], [b, m]) => (count(s, a) >= n) - (count(s, b) >= m)).map(([k, n]) => { const own = count(s, k), low = own < n; return '<div class="' + (low ? "short" : "") + '">' + art(k) + "<span>" + ITEMS[k].name + (low && where(k) ? "<small>" + where(k) + afar(s, k) + "</small>" : "") + "</span><b>" + own + " / " + n + "</b></div>"; }).join("") + "</div>";
   // Three flames, one inside the other.
   const FLAME = "M24 120C4 88 44 78 38 38C62 50 58 72 72 68C82 44 80 24 100 0C108 30 128 38 124 66C140 62 138 48 156 32C152 72 196 88 176 120Z", BLAZE = [["#d9481c", 1], ["#ff9030", 0.74], ["#ffd766", 0.46]].map(([color, k]) => '<g transform="translate(' + (100 - 100 * k) + " " + (120 - 120 * k) + ") scale(" + k + ')"><path d="' + FLAME + '" fill="' + color + '"/></g>').join("");
   // The campfire: the spit shows what he has chosen, the wood how much of it will burn. All of it is ready at once.
@@ -205,10 +206,10 @@ export function createPanel(g) {
   // The house stands in the middle, everything else lies around it.
   const CURVES = { bor: [80, 45.9, 70, 30, 51.2, 26.1], depot: [51.2, 26.1, 40, 10, 24, 10.8], quarry: [80, 45.9, 90, 27, 112, 23.4], farm: [80, 45.9, 68, 63, 46.4, 63.9], hospital: [80, 45.9, 88, 62, 107.2, 62.1], town: [107.2, 62.1, 124, 62, 136, 76.5] };
   // A place that cannot be reached yet: the road that has to be free first.
-  const closed = (i) => (i > 0 && i !== s.zone ? lockOf(s, i) : null);
+  const closed = (i) => (i > 0 && i !== s.zone ? (grounded(s, i) ? { ride: grounded(s, i) } : lockOf(s, i)) : null);
   function roads() {
     return Object.entries(CURVES).map(([id, [x0, y0, cx, cy, x1, y1]]) => {
-      const road = ROADS[id], shut = lockOf(s, road.to), free = !shut && isClear(s, road), rest = left(s, road), at = (t) => { const u = 1 - t; return [u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1]; };
+      const road = ROADS[id], shut = closed(road.to), free = !shut && isClear(s, road), rest = left(s, road), at = (t) => { const u = 1 - t; return [u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1]; };
       const line = '<path d="M' + x0 + " " + y0 + "Q" + cx + " " + cy + " " + x1 + " " + y1 + '" fill="none" ';
       if (shut) return line + 'stroke-width=".7" stroke="#9aa39c5c" stroke-dasharray="1 2"/>';
       return line + 'stroke-width="' + (free ? 1.3 : 0.8) + '" stroke="' + (free ? "#7fe08a" : "#ffb45a") + '"' + (free ? "" : ' stroke-dasharray="2 1.600"') + "/>" +
@@ -225,12 +226,23 @@ export function createPanel(g) {
       (been || n < total(road) ? '<ul class="fields">' + road.groups.map((v, i) => '<li class="' + (rest[i] ? "" : "ok") + '">' + v.name + "<b>" + (rest[i] || glyph("check")) + "</b></li>").join("") + "</ul>" : "") + reward(road);
   }
   // Why it is worth clearing.
-  const reward = (road) => { const list = opensWith(road).filter((i) => lockOf(s, i) === road).map((i) => ZONES[i].name); return list.length ? '<p class="note">Очистите дорогу, и откроется: ' + list.join(", ") + ".</p>" : ""; };
+  const reward = (road) => { const list = opensWith(road).filter((i) => lockOf(s, i) === road).map((i) => ZONES[i].name + (grounded(s, i) ? " (нужен велосипед)" : "")); return list.length ? '<p class="note">Очистите дорогу, и откроется: ' + list.join(", ") + ".</p>" : ""; };
   function barred(z, lock) {
     const rest = left(s, lock), ready = !lockOf(s, lock.to);
     return '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + '.</p><p class="trail">' + glyph("lock") + "Пока закрыто</p><p>Сначала очистите дорогу " + ZONES[lock.to].to.toLowerCase() + (ready ? ": в тумане осталось " + rest.reduce((a, b) => a + b, 0) + " из " + total(lock) : ". Она пока тоже закрыта") + ".</p>" +
       (ready ? '<ul class="fields">' + lock.groups.map((v, i) => '<li class="' + (rest[i] ? "" : "ok") + '">' + v.name + "<b>" + (rest[i] || glyph("check")) + "</b></li>").join("") + "</ul>" : "") + "<footer>" + btn("place:" + lock.to, ZONES[lock.to].name, "wide") + "</footer></section>";
   }
+  // Too far for somebody on foot: why, and what the bicycle still takes. What lies at home counts wherever he looks at the map.
+  function tooFar(z, { ride }) {
+    const home = { ...s, zone: 0 }, lock = lockOf(s, place), rare = lack(s).length, ready = !missing(home, BUILDS.bike.cost).length, head = '<section class="plan far"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + '</h1><p class="trail">' + glyph("bike") + WHY[ride] + "</p>";
+    if (ride === "home") return head + "<footer>" + btn("place:0", "Домой", "gold wide") + "</footer></section>";
+    return head + '<div class="tiles"><p><span>Для велосипеда</span>есть / нужно</p>' + Object.entries(BUILDS.bike.cost).map(([k, n]) => { const own = count(home, k); return '<i class="' + (own < n ? "short" : "") + '" aria-label="' + ITEMS[k].name + ": " + own + " из " + n + '">' + art(k) + "<b>" + own + " / " + n + "</b></i>"; }).join("") + "</div>" +
+      '<p class="note">' + (rare ? "Колёса и цепь изредка попадаются в бору и карьере: в ящиках и в траве." : ready ? "Всё есть. Соберите его дома на верстаке." : "Всё редкое есть. Соберите его дома на верстаке.") + (lock ? " И очистите дорогу " + ZONES[lock.to].to.toLowerCase() + "." : "") + "</p>" +
+      "<footer>" + (rare ? [[1, "В бор"], [2, "В карьер"]].filter(([i]) => i !== s.zone && !lockOf(s, i)).map(([i, name]) => btn("place:" + i, name, "wide")).join("") : "") + "</footer></section>";
+  }
+  // A small bicycle beside every road that is ridden. In per cent of the map.
+  const RIDES = { 3: [25.5, 24], 4: [37, 63.5], 6: [60.5, 62], 5: [79.5, 67.5] };
+  const rides = () => Object.entries(RIDES).map(([i, [x, y]]) => '<i class="ride' + (closed(+i) ? " shut" : "") + '" style="left:' + x + "%;top:" + y + '%">' + glyph("bike") + "</i>").join("");
   const beyond = () => '<section class="plan"><small>Далеко</small><h1>' + ROADS.air.name + '</h1><p class="trail">' + glyph("lock") + 'Нужен мотоцикл</p><p>Пешком туда не дойти: дорога длинная, и бродят по ней большие стаи.</p><ul class="needs"><li>' + glyph("next") + 'Механик, который соберёт мотоцикл</li><li>' + glyph("next") + 'Гараж 2 уровня</li><li>' + glyph("next") + 'Мотор, аккумулятор и два колеса</li></ul><p class="note">Эта дорога откроется в следующих обновлениях.</p></section>';
   // Before a run, and before every trip from home, he packs. On a safe way back nobody needs that.
   const packs = () => place !== s.zone && (!s.zone || !!g.journey(place).road);
@@ -243,7 +255,7 @@ export function createPanel(g) {
     if (!s.zone) arrange(s);
     return true;
   }
-  const afar = (i) => { const t = WORDS[caller(s, i)]?.afar; return t ? '<p class="afar">' + mark("friend") + t + ".</p>" : ""; };
+  const signOf = (i) => { const t = WORDS[caller(s, i)]?.afar; return t ? '<p class="afar">' + mark("friend") + t + ".</p>" : ""; };
   // Packing before an outing, see pack.js.
   const kit = createPack({ g, s, root, art, btn, facts, tracked, render, trip: () => route(g.journey(place), place, s.zone) });
   function district() {
@@ -252,7 +264,7 @@ export function createPanel(g) {
     return '<section class="atlas"><svg viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true"><rect width="160" height="90" fill="#26352f"/><ellipse cx="80" cy="46" rx="15" ry="9" fill="#2f4538"/><path d="M160 34Q143 38 147 48T160 60Z" fill="#1d3942"/><path d="M160 36.500Q146 40 149.500 48T160 57.500" fill="none" stroke="#6d9aa055" stroke-width=".7"/><g fill="none" stroke="#c9d8b51c" stroke-width=".5">' +
       [8, 12, 17, 22].map((r) => '<ellipse cx="112" cy="22" rx="' + r * 1.4 + '" ry="' + r + '"/><ellipse cx="48" cy="68" rx="' + r * 1.5 + '" ry="' + r * 0.8 + '"/>').join("") + '</g><g fill="#3d5a43">' + wood + '</g><g fill="none" stroke-width="1.300" stroke="#d8b45a55"><path d="M29 54l13 3M28 57l13 3M27 60l13 3"/><path d="M52 70l11 2.500M51 73l11 2.500M50 76l11 2.500M49 79l11 2.500" stroke="#8fb35a55"/></g><path d="M128 63h8v5h-8ZM144 64h9v6h-9ZM147 74h8v7h-8ZM126 80h8v6h-8ZM144 84h8v4h-8Z" fill="#9a90825c"/><path d="M119 55h4v4h4v4h-4v4h-4v-4h-4v-4h4Z" fill="#d0686866"/><path d="M11 3h24v16h-24Z" fill="#5d666a55"/><path d="M8 21h30M8 22.500h30" fill="none" stroke="#9a90825c" stroke-width=".6"/>' + roads() + "</svg>" +
       ZONES.map((v, i) => '<button data-op="place:' + i + '" style="left:' + v.at[0] + "%;top:" + v.at[1] + '%" class="pin ' + (closed(i) ? "shut" : "risk" + i) + (i === place ? " on" : "") + '"><i>' + (closed(i) ? glyph("lock") : "") + "</i><span>" + v.name + "</span>" + (i === s.zone ? "<small>Вы здесь</small>" : "") + (caller(s, i) === "lodge" ? plume : "") + "</button>").join("") + '<button data-op="far" class="pin shut' + (place < 0 ? " on" : "") + '" style="left:16%;top:84%"><i>' + glyph("lock") + "</i><span>" + ROADS.air.name + "</span></button></section>" +
-      (place < 0 ? beyond() : lock ? barred(z, lock) : '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + ".</p>" + afar(place) + way(t) + (run ? "" : '<div class="legend">' + z.marks.map((k) => "<span>" + mark(k) + MARKS[k][0] + "</span>").join("") + "</div>") +
+      (place < 0 ? beyond() : lock?.ride ? tooFar(z, lock) : lock ? barred(z, lock) : '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + ".</p>" + signOf(place) + way(t) + (run ? "" : '<div class="legend">' + z.marks.map((k) => "<span>" + mark(k) + MARKS[k][0] + "</span>").join("") + (NEAR.includes(place) && lack(s).length ? "<span>" + mark("bike") + "Части велосипеда, очень редко</span>" : "") + "</div>") +
       (road ? "" : '<p class="note aside">' + (place > 3 ? "Враги возвращаются к каждой вылазке, полки наполняются через полчаса игры, за досками и решётками дольше." : "Враги и ящики с добычей возвращаются к каждой вылазке, а деревья, кусты и руда отрастают не сразу.") + "</p>") +
       "<footer>" + btn("go", place === s.zone ? "Остаться здесь" : packs() ? "Собраться" : road ? "Перейти" : "Отправиться", "gold wide", (!!s.wave || !!t.wait) && place !== s.zone) + "</footer></section>");
   }
@@ -268,6 +280,7 @@ export function createPanel(g) {
   }
   HELP.unshift(["Кувырок", "Быстро нажмите «Пригнуться» два раза (X или Ctrl): герой катится туда, куда тянет джойстик, и удар проходит мимо. Когда враг замахивается, вокруг него растёт красный круг. Успейте, пока он не заполнился. Кувырок стоит немного воды и еды: сейчас %WATER и %FOOD. Без сил не получится, поэтому ешьте и пейте"], ["Склад", "Всё, что вы приносите домой, само ложится на полки. То, что вы взяли с собой из дома, остаётся в рюкзаке. По полкам видно, сколько занято. Подойдите к любой: круглые кнопки покажут только материалы, оружие, еду или одежду. Чтобы взять вещь, коснитесь её дважды или перетащите. Нет места: поставьте ещё полку"], ["Костёр", "Подойдите и нажмите кнопку с огнём. Нужно сырое мясо и любое бревно, одного хватает на три куска. Мясо готово сразу. Жареное сытно и лечит, от сырого плохо"]);
   HELP.splice(1, 0, ["Сборы", "Перед каждой вылазкой слева лежит всё, что есть дома, по классам: лучшее первым, а число показывает выстрелы, запас прочности или сколько штук. Одно касание берёт вещь, справа касание возвращает её домой. Коснитесь пустого места, и слева останется только то, что туда подходит. Нож нужен только в тумане: он спасёт от захвата один раз"]);
+  HELP.splice(1, 0, ["Велосипед", "До депо, фермы, больницы и городка пешком не дойти, туда едут на велосипеде. Два колеса и цепь очень редко попадаются в ящиках Соснового бора и карьера, а иногда в траве ржавеет старый велосипед или тележка. Собирают его на верстаке. Он стоит дома и ждёт у границы, когда вы на нём приехали. В багажнике 15 ячеек"]);
   function dialog() {
     const d = store;
     return '<section class="plan narrow dialog"><h1>' + d.title + "</h1><p>" + d.text + '</p><div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";

@@ -5,6 +5,7 @@ import { gather } from "./stock.js";
 import { rekindle } from "./campfire.js";
 import { line, lines } from "./people.js";
 import { settled } from "./income.js";
+import { errand as ride, own, saddle } from "./cycle.js";
 import { ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STURDY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
@@ -36,7 +37,7 @@ export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : 
 
 export function fresh() {
   return {
-    v: 2, story: 3, cleared: 1, arms: 2, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    v: 2, story: 3, cleared: 1, rides: 1, arms: 2, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
     gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
@@ -49,6 +50,9 @@ export function fresh() {
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
     // cast: who sits in the lodge, in the adit, in the cage, drawn when the game begins, see people.js.
     folk: {}, follow: null, cast: {}, prints: [], track: "main",
+    // The bicycle, see cycle.js: boxes without a part of it since the last one, what he was told of, the wreck of this trip, and
+    // whether he rides it on this outing.
+    cycle: { dry: 0, had: { wheel: 0, chain: 0, bike: false }, wreck: null, out: false },
     // The old house has a level like a station. What the base brings by itself is counted in income.
     home: { t: "house", grade: 0 }, income: {},
     // What he had in his hand before he took the saw, see power.js.
@@ -243,6 +247,8 @@ export const progress = (s, task) => {
   const road = task.key.startsWith("clear:") && ROADS[task.key.slice(6)];
   // How many of those on a road are gone.
   if (road) return total(road) - left(s, road).reduce((a, b) => a + b, 0);
+  // Parts of the bicycle count wherever they lie, and as soon as it stands he has them all.
+  if (task.key.startsWith("own:")) return built(s, "bike") ? task.n : Math.min(task.n, own(s, task.key.slice(4)));
   // A mended wall of the house is as strong as it gets.
   return Math.min(task.n, (s.count[task.key] || 0) - (task.fresh ? s.base[task.key] || 0 : 0) + (task.key === "up" ? s.mended?.length || 0 : 0));
 };
@@ -293,7 +299,7 @@ export function raise(s, b) {
 export const staffed = (s, r) => (!r.who || !!s.folk[r.who]) && (!r.at || r.at === "stove" || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1)));
 // The side lines run beside the campaign and are read from the state, so any save can join: the people, see people.js,
 // and the closed doors.
-export const errands = (s) => { const list = [...lines(s), burglarLine(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };
+export const errands = (s) => { const list = [ride(s), ...lines(s), burglarLine(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };
 // The one that is followed: a tap on the list goes through all of them.
 // Whoever walks at his side comes first: until he is home, there is no way to any other place.
 export function errand(s) { const all = errands(s); return (s.follow && all.find((e) => e.who === s.follow.k)) || all.find((e) => e.line === s.track) || all[0] || null; }
@@ -302,7 +308,7 @@ function burglarLine(s) {
   // What lies at home counts wherever he is.
   const line = "town", title = "Закрытые двери", made = (k) => s.count["craft:" + k], have = (k) => count({ ...s, zone: 0 }, k);
   // As long as the town is closed, the doors of the farm have to do. Before that there are none.
-  if (!built(s, "furnace") || lockOf(s, 4)) return null;
+  if (!built(s, "furnace") || !built(s, "bike") || lockOf(s, 4)) return null;
   const near = !!lockOf(s, 5), door = near ? "door:4" : "door:5", where = near ? "на ферме" : "в городке";
   if (!made("crowbar") && !s.count.pry && !findTool(s, "crowbar") && !have("crowbar")) return { line, title, id: "crowbar", text: "Выковать лом на верстаке", goal: "craft:crowbar" };
   if (!s.count.pry) return { line, title, id: "pry", text: "Вскрыть ломом дверь " + where, goal: door };
@@ -374,15 +380,18 @@ export function regrow(s, zone) {
 }
 // Saves from before the furnace: their step numbers point into the old story.
 function retell(s) {
-  const from = s.story, clear = STEPS.findIndex((v) => v.tasks[0].key === "clear:bor");
-  if (from === 3 && s.cleared) return s;
+  const from = s.story, clear = STEPS.findIndex((v) => v.tasks[0].key === "clear:bor"), wheels = STEPS.findIndex((v) => v.tasks[0].key === "own:wheel");
+  if (from === 3 && s.cleared && s.rides) return s;
   if (from !== 2 && from !== 3) first(s);
   // The number stays what the version before knows, so that it could still open this game.
-  Object.assign(s, { story: 3, cleared: 1 });
+  s.story = 3;
   // The knife and the box behind the field came in between.
   if (from !== 3) { if (s.step >= 13) s.step += 2; else if (s.step === 12) s.step = 13; }
   // And later the task to clear the first road.
-  if (s.step >= clear) s.step++;
+  if (!s.cleared && s.step >= clear) s.step++;
+  // And the chapter about the bicycle: two steps before the one about the depot.
+  if (s.step >= wheels) s.step += 2;
+  Object.assign(s, { cleared: 1, rides: 1 });
   for (const task of STEPS[s.step]?.tasks || []) if (task.fresh && s.base[task.key] === undefined) s.base[task.key] = s.count[task.key] || 0;
   return s;
 }
@@ -418,7 +427,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return settled(gather(rekindle(yard(rearm(repace(retell({ ...base, story: 1, cleared: 0, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })), { put, slotCount, points })))));
+      return saddle(settled(gather(rekindle(yard(rearm(repace(retell({ ...base, story: 1, cleared: 0, rides: 0, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })), { put, slotCount, points }))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {
