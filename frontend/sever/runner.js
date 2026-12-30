@@ -234,7 +234,7 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
   function report() {
     const rest = result.left.reduce((a, b) => a + b, 0), cell = (name, v, k = "") => '<li class="' + k + '">' + name + "<b>" + v + "</b></li>";
     play(result.freed ? "chapter" : "task");
-    const text = result.freed ? "Дорога свободна. " + names.link + " Теперь туда и обратно можно " + (wheels ? "ездить спокойно." : "ходить без забега.") + (names.opens || "") : names.advice || (result.killed ? "С каждым убитым толпа в тумане редеет." : "");
+    const text = run.left && names.stuck ? names.stuck : result.freed ? "Дорога свободна. " + names.link + " Теперь туда и обратно можно " + (wheels ? "ездить спокойно." : "ходить без забега.") + (names.opens || "") : names.advice || (result.killed ? "С каждым убитым толпа в тумане редеет." : "");
     card("<h1>" + names.here + "</h1>" + (text ? "<p>" + text + "</p>" : "") + '<ul class="fields three">' + cell(run.left ? "Проехали" : wheels ? "Проехали" : "Пробежали", (run.left ? Math.round(run.left) : road.length) + " м", "far") + cell(run.rammed ? (by === "grom" ? "Сбито" : "Убито и сбито") : "Убито", result.killed, result.killed ? "ok" : "") + cell("Осталось", rest ? rest + "<small> из " + total(road) + "</small>" : glyph("check"), rest ? "" : "ok") + '</ul><footer><button data-run="next" class="gold">Дальше</button></footer>');
   }
   function end(done, how) {

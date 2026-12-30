@@ -389,7 +389,12 @@ describe('«Гром» in the game', () => {
   it('is chosen in the window before the outing, says what it needs, and the map tells what each vehicle can do', () => {
     s.chest[20] = { k: 'fuel', n: 1 }
     g.panel.open('map', { place: 4 })
-    expect([...document.querySelectorAll('.fleet li')].map((e) => [plain(e.textContent), e.className])).toEqual([['15 местбензин: 0', ''], ['30 местбензин: 1', ' on'], ['75 местмало бензина', 'dry']])
+    const fleet = () => [...document.querySelectorAll('.fleet li')].map((e) => [e.getAttribute('aria-label'), e.className])
+    expect(fleet()).toEqual([['Велосипед, мест: 15, бензин: 0', ''], ['Мотоцикл, мест: 30, бензин: 0', ' on'], ['«Гром», мест: 75, пустой бак', 'dry']])
+    // Through the fog it takes some.
+    s.roads.farm.dead.pop()
+    g.panel.refresh()
+    expect(fleet()[1]).toEqual(['Мотоцикл, мест: 30, бензин: 1', ' on'])
     op('go').click()
     const button = (k: string) => op('kit:steed:' + k)
     expect([plain(button('grom').textContent), button('moto').getAttribute('aria-pressed')]).toEqual(['«Гром»нужно 2 канистры', 'true'])
@@ -398,7 +403,7 @@ describe('«Гром» in the game', () => {
     s.chest[20].n = 5
     g.panel.refresh()
     button('grom').click()
-    expect([s.cycle.pick, button('grom').className, text('.goods .note')]).toEqual(['grom', 'on', expect.stringMatching(/^На «Громе»\. Багажник на 75 ячеек/)])
+    expect([s.cycle.pick, button('grom').className, text('.goods .note')]).toEqual(['grom', 'on', expect.stringMatching(/^На «Громе»\. Багажник на 75 ячеек\. На поездку уйдут две канистры\./)])
     g.panel.close(true)
   })
 

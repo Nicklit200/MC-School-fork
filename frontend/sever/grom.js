@@ -41,6 +41,8 @@ function study(s, n) {
   s.grom.plans.push(n);
   pull(s, PLANS[n][0], 1);
 }
+// It is worked on in peace, and only at home.
+const away = (s) => (s.zone ? "Сначала вернитесь домой" : s.wave ? "Сначала отбейте атаку" : "");
 // What has to be there before anything can be done to it, or nothing: the room, the car in it, the man, the garage.
 export function barred(s) {
   if (!hallOf(s)) return "Сначала постройте автобокс";
@@ -51,7 +53,7 @@ export function barred(s) {
 // Why this part cannot be mounted now, or nothing.
 export function fitNo(s, k) {
   if (isOn(s, k)) return "Уже стоит";
-  if (s.zone || s.wave) return "Сначала вернитесь домой";
+  if (away(s)) return away(s);
   if (have(s, k) < NEED[k]) return ITEMS[k].name + ": " + WHERE[k];
   return barred(s) || (k === "v8" && !drawn(s, 1) ? "Нужна схема, часть 1 из 3. " + PLANS[1][1] : "");
 }
@@ -106,7 +108,7 @@ export function kitNo(s, k) {
   if (hung(s, k)) return "Уже стоит";
   if (!drawn(s, q.plan)) return "Нужна схема, часть " + q.plan + " из 3. " + PLANS[q.plan][1];
   if (!runs(s)) return "Сначала почините «Гром»";
-  if (s.zone || s.wave) return "Сначала вернитесь домой";
+  if (away(s)) return away(s);
   return barred(s);
 }
 export const canKit = (s, k) => !kitNo(s, k) && !missing(s, KIT[k].cost).length;
@@ -120,7 +122,7 @@ export function hang(s, k) {
 }
 export const TIN = { plastic: 3, cloth: 2 };
 // The colour it has already costs nothing and changes nothing.
-export const paintNo = (s, i) => (!PAINTS[i] ? "Такой краски нет" : !runs(s) ? "Сначала почините «Гром»" : s.zone || s.wave ? "Сначала вернитесь домой" : barred(s) || (g(s).paint === i ? "Уже в этом цвете" : ""));
+export const paintNo = (s, i) => (!PAINTS[i] ? "Такой краски нет" : !runs(s) ? "Сначала почините «Гром»" : away(s) || barred(s) || (g(s).paint === i ? "Уже в этом цвете" : ""));
 export const canPaint = (s, i) => !paintNo(s, i) && !missing(s, TIN).length;
 export function paint(s, i) {
   if (!canPaint(s, i)) return false;
@@ -150,7 +152,7 @@ export const hurt = (s) => runs(s) && g(s).hp < HP;
 export const dead = (s) => runs(s) && g(s).hp <= 0;
 // So many bars of steel make it whole again. He may do as much of it as he has steel for.
 export const bars = (s) => Math.ceil((HP - g(s).hp) / PLATE - 1e-9);
-export const mendNo = (s) => (!runs(s) ? "Сначала почините «Гром»" : !hurt(s) ? "«Гром» цел" : s.zone || s.wave ? "Сначала вернитесь домой" : count(s, "steel") ? "" : "Нужна сталь");
+export const mendNo = (s) => (!runs(s) ? "Сначала почините «Гром»" : !hurt(s) ? "«Гром» цел" : away(s) || (count(s, "steel") ? "" : "Нужна сталь"));
 export function mend(s) {
   if (mendNo(s)) return 0;
   const n = Math.min(bars(s), count(s, "steel"));

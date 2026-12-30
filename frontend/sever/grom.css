@@ -1,5 +1,5 @@
 /* The ride in «Гром»: how whole it is in the corner, the fire button of the turbine, and what is shouted when many fly at once. */
-#run .life.car { width: min(24vw, 190px); }
+#run .life.car { width: min(24vw, 190px, calc(29vw - var(--sl) - var(--el) - 10px)); }
 #run .life.car b { background: #8a3a10d0; white-space: nowrap; }
 #run .life.car .line { height: 7px; }
 #run .life.car .line i { background: #ff9a3c; }
@@ -48,8 +48,9 @@
 /* On the map: what each of his vehicles can do, and which of them get there. */
 .fleet { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; flex: none; }
 .fleet li { min-width: 0; padding: 0.3em 0.4em 0.35em; background: #0c151380; border-bottom: 2px solid #ffffff20; line-height: 1.15; font-size: max(10px, 0.8em); letter-spacing: -0.01em; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fleet li b { display: flex; align-items: center; gap: 0.3em; font-weight: 500; color: var(--ink); }
+.fleet li b { display: flex; align-items: center; gap: 0.25em; font-weight: 500; color: var(--ink); }
 .fleet svg { flex: none; width: 1.7em; height: 1.7em; color: #ffc94f; }
+.fleet svg + svg, .fleet b svg:last-child { width: 1.15em; height: 1.15em; color: inherit; opacity: 0.75; }
 .fleet .on { background: #1f7268; border-bottom-color: var(--teal); color: #d5fff6; }
 .fleet .off { opacity: 0.5; }
 .fleet .off svg { color: inherit; }

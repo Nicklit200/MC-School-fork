@@ -19,7 +19,7 @@ const WAYS = {
   pump: { from: [2, 1.3, -1.2], to: [0.82, 0.92, -1.78], long: 1.5, word: "Ставлю бензонасос" },
   bigwheel: { lift: 0.3, long: 2, word: "Ставлю колёса" },
   ram: { slide: [0, 0, 1.7], long: 1.5, word: "Ставлю таран" }, plates: { slide: [0, 1.5, 0.3], long: 1.6, word: "Навешиваю броню" },
-  rack: { slide: [0, 1.7, 0], long: 1.6, word: "Ставлю багажник и прожектор" }, spikes: { slide: [0, -0.5, 0], lift: 0.22, long: 1.5, word: "Точу шипы" }, turbo: { slide: [0, 0.1, -1.6], hood: false, long: 1.7, word: "Ставлю турбину" },
+  rack: { slide: [0, 1.7, 0], long: 1.6, word: "Ставлю раму с фарами" }, spikes: { slide: [0, -0.5, 0], lift: 0.22, long: 1.5, word: "Точу шипы" }, turbo: { slide: [0, 0.1, -1.6], hood: false, long: 1.7, word: "Ставлю турбину" },
   paint: { long: 1.7, word: "Крашу" }, mend: { long: 1.5, word: "Чиню" },
 };
 const SHOWS = { rack: ["rack", "lamps"], turbo: ["pipes"] };

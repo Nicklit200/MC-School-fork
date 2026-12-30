@@ -50,12 +50,14 @@ export const plan = (s, recipe, tools) => (recipe === "paint" ? colours(s, tools
 // ---------- on the map ----------
 // What each of his vehicles can do, and which of them get to this place. The one he would take is lit.
 const NAMES = { bike: "Велосипед", moto: "Мотоцикл", grom: NAME }, RIDE = { bike: [(s) => built(s, "bike")?.store?.length || BUILDS.bike.cells, 0], moto: [() => BUILDS.moto.cells, 1], grom: [(s) => Math.max(CELLS, cells(s)), CANS] };
-export function fleet(s, place) {
+// fog: is there a ride through it on the way? Where the road is free nothing is taken from the tank.
+export function fleet(s, place, fog = true) {
   const far = farOf(place), now = s.zone ? "" : steed(s, place);
   if (!far) return "";
   return '<ul class="fleet">' + [...FLEET].reverse().map((k) => {
     const [room, need] = RIDE[k], own = owns(s, k), near = RANGE[k] < far, dry = own && !near && !s.zone && (k === "moto" ? !fuelled(s) : k === "grom" ? dead(s) || !filled(s) : false);
-    return '<li class="' + (near || !own ? "off" : dry ? "dry" : "") + (k === now ? " on" : "") + '" aria-label="' + NAMES[k] + '"><b>' + glyph(k === "grom" ? "car" : k) + room(s) + " мест</b>" + (near ? "не доедет" : !own ? "ещё нет" : k === "grom" && dead(s) ? "разбит" : dry ? "мало бензина" : "бензин: " + need) + "</li>";
+    const word = near ? "не доедет" : !own ? "ещё нет" : k === "grom" && dead(s) ? "разбит" : dry ? "пустой бак" : "бензин: " + (fog || far > 1 ? need : 0);
+    return '<li class="' + (near || !own ? "off" : dry ? "dry" : "") + (k === now ? " on" : "") + '" aria-label="' + NAMES[k] + ", мест: " + room(s) + ", " + word + '"><b>' + glyph(k === "grom" ? "car" : k) + room(s) + glyph("pack") + "</b>" + word + "</li>";
   }).join("") + "</ul>";
 }
 // The three buttons in the window before an outing: whatever he has that gets there.
