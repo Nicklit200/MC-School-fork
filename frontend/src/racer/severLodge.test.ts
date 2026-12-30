@@ -462,7 +462,7 @@ describe('Sever siege', () => {
   it('automatic mode fights those who come and leaves the door alone', () => {
     others()
     before(4)
-    s.gear.weapon = g.make('blade')
+    s.gear.weapon = g.make('sledge')
     g.setAuto(true)
     const n = g.den.left
     run(12, () => { s.hp = 100; others(); if (!g.auto) g.setAuto(true) })

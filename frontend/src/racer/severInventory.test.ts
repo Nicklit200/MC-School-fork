@@ -58,13 +58,18 @@ describe('Sever inventory', () => {
   it('can finish every campaign step', () => {
     const s = inv.fresh()
     for (const step of STEPS) {
-      expect(inv.advance(s)).toBe(false)
+      // Whoever comes home with somebody has him at home and free at once.
+      if (inv.current(s) !== step) continue
+      if (!step.tasks[0].key.startsWith('with:')) expect(inv.advance(s)).toBe(false)
       for (const task of step.tasks) {
         if (task.key === 'clear:bor') s.roads = freed('bor')
         if (task.key.startsWith('own:')) inv.give(s, task.key.slice(4), task.n)
+        // The first human being is no number: he is there, or he is not.
+        if (task.key.startsWith('with:')) s.folk = { carpenter: { x: 0, z: 0, t: 0 }, ...(task.key === 'with:mechanic' ? { mechanic: { x: 0, z: 0, t: 0 } } : {}) } as any
+        if (task.key === 'with:order') s.count['once:order'] = 1
         inv.note(s, task.key, task.n)
       }
-      expect(inv.advance(s)).toBe(true)
+      expect(inv.advance(s), step.tasks[0].key).toBe(true)
     }
     expect(inv.current(s)).toBeNull()
   })
@@ -127,19 +132,26 @@ describe('Sever inventory', () => {
     expect(inv.raise(s, b)).toBe(true)
     expect([inv.levelOf(s, 'gunbench'), inv.count(s, 'plastic'), inv.staffed(s, RECIPES.smg), inv.staffed(s, RECIPES.minigun)]).toEqual([2, 16, true, false])
     s.count['craft:smg'] = 1
-    s.prints.push(1 as never, 3 as never)
-    expect(inv.errand(s)).toMatchObject({ id: 'prints', p: 2, goal: 'print:2' })
-    expect(inv.raise(s, b)).toBe(false)
-    s.prints.push(2 as never)
+    // Then the blueprints, one after the other, and whatever he can make now he wants to see made.
+    const wish = () => [inv.errand(s)?.id, inv.errand(s)?.goal]
+    expect(wish()).toEqual(['print', 'print:shotgun'])
+    s.plans = { shotgun: 1, crossbow: 1, rifle: 1, smg: 1 } as any
+    expect(wish()).toEqual(['arm', 'craft:shotgun'])
+    Object.assign(s.count, { 'craft:shotgun': 1, 'craft:crossbow': 1, 'craft:rifle': 1 })
+    expect(wish()).toEqual(['print', 'print:minigun'])
+    s.plans = { ...s.plans, minigun: 1 } as any
+    expect(wish()).toEqual(['up3', 'up:gunbench'])
     expect([inv.raise(s, b), inv.raise(s, b), inv.levelOf(s, 'gunbench')]).toEqual([true, false, 3])
+    expect(wish()).toEqual(['mini', 'craft:minigun'])
     s.count['craft:minigun'] = 1
     expect(inv.errand(s)).toBeNull()
   })
 
   it('lets saves from before the survivors join', () => {
-    const { folk, follow, prints, track, cast, ...old } = inv.fresh()
+    const { folk, follow, plans, parts, track, cast, ...old } = inv.fresh()
     const s = inv.restore(JSON.stringify({ ...old, built: [{ t: 'gunbench', x: 1, z: 1, rot: 0 }] }), null)
-    expect([s.folk, s.follow, s.prints, inv.levelOf(s, 'gunbench')]).toEqual([{}, null, [], 1])
+    // What his bench could make until now he still can.
+    expect([s.folk, s.follow, s.plans, inv.levelOf(s, 'gunbench')]).toEqual([{}, null, { shotgun: 1, rifle: 1 }, 1])
   })
 
   it('tells an old game once what has become of the pickup in the yard, and a new one nothing', () => {
@@ -225,11 +237,11 @@ describe('Sever inventory', () => {
     s.roads = freed('bor')
     expect(inv.progress(s, task)).toBe(task.n)
     // Nobody is thrown back, nobody has to begin again, and nobody jumps over a task.
-    const at = (step: number) => { const r = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, cleared: undefined, step }), null); expect([r.story, r.cleared]).toEqual([3, 1]); return key(r.step) ?? 'end' }
-    expect([12, 18, 19, 24].map(at)).toEqual(['craft:knife', 'kill:1', 'get:iron', 'kill:boss'])
+    const at = (step: number) => { const r = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, cleared: undefined, parts: undefined, step }), null); expect([r.story, r.cleared]).toEqual([3, 1]); return key(r.step) ?? 'end' }
+    expect([12, 18, 19, 24].map(at)).toEqual(['craft:knife', 'kill:1', 'get:iron', 'craft:crowbar'])
     expect(inv.outdated(JSON.stringify({ v: 2, story: 3, step: 20 }))).toBe(false)
     // Loaded once more it stays where it is.
-    const now = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, cleared: undefined, step: 24 }), null)
+    const now = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, cleared: undefined, parts: undefined, step: 24 }), null)
     expect(inv.restore(JSON.stringify(now), null).step).toBe(now.step)
   })
 
@@ -317,11 +329,15 @@ describe('Sever inventory', () => {
     s.roads = freed('bor', 'quarry')
     expect(line()).toBeUndefined()
     s.built.push({ t: 'bike' })
+    // Doors are found on the farm, and only an engine gets that far.
+    s.roads = freed('bor', 'quarry', 'depot')
+    expect(line()).toBeUndefined()
+    s.built.push({ t: 'moto' })
     expect(line()).toBe('crowbar')
     inv.give(s, 'crowbar')
     // As long as the town is closed, a door of the farm will do.
     expect([line(), task().goal, task().text]).toEqual(['pry', 'door:4', 'Вскрыть ломом дверь на ферме'])
-    s.roads = freed('bor', 'quarry', 'farm', 'hospital')
+    s.roads = freed('bor', 'quarry', 'depot', 'farm')
     expect([line(), task().goal]).toEqual(['pry', 'door:5'])
     s.count.pry = 1
     expect(line()).toBe('cutter')
