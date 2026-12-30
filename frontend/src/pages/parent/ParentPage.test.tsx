@@ -4,12 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ParentPage } from './ParentPage';
 import { ParentNotifications } from './ParentNotifications';
 import { parentApi } from '../../api/parent';
-import { api } from '../../api/client';
+import { api, request } from '../../api/client';
 import type { ParentChildStatus, ParentHomeworkStatus } from '../../api/types';
 
 const i18n = vi.hoisted(() => ({ language: 'RU' as 'RU' | 'DE' | 'UK' }));
 vi.mock('../../api/parent', () => ({ parentApi: { children: vi.fn() } }));
 vi.mock('../../api/client', () => ({
+  request: vi.fn(async () => undefined),
   api: {
     push: { status: vi.fn(), test: vi.fn() },
     mobilePush: { status: vi.fn(), test: vi.fn() },
@@ -163,26 +164,35 @@ describe('parent homework dashboard', () => {
   });
 
   it('shows how well a checked homework was solved, with the mistakes on request', async () => {
-    const mistake = { number: '3a', topic: 'Деление дробей', task: '3/4 : 9/8', missing: false, studentAnswer: '1/2', correctAnswer: '2/3', note: 'Не перевёрнута вторая дробь.' };
+    const mistake = { index: 2, disputed: false, noteDe: 'Der zweite Bruch wurde nicht umgedreht.', number: '3a', topic: 'Деление дробей', task: '3/4 : 9/8', missing: false, studentAnswer: '1/2', correctAnswer: '2/3', note: 'Не перевёрнута вторая дробь.' };
     vi.mocked(parentApi.children).mockResolvedValue([child({ homeworks: [
-      homework({ submitted: true, submittedAt: '2026-11-26T10:00:00Z', check: { running: false, correct: 7, total: 10, byTeacher: false,
-        mistakes: [mistake, { ...mistake, number: '4', missing: true, studentAnswer: '' }] } }),
-      homework({ homeworkId: 'homework-2', filename: 'Проценты.pdf', submitted: true, submittedAt: '2026-11-26T10:00:00Z', check: { running: true, correct: null, total: null, byTeacher: false, mistakes: [] } }),
+      homework({ submitted: true, submittedAt: '2026-11-26T10:00:00Z', check: { running: false, correct: 7, total: 10,
+        mistakes: [mistake, { ...mistake, index: 4, disputed: true, number: '4', missing: true, studentAnswer: '' }] } }),
+      homework({ homeworkId: 'homework-2', filename: 'Проценты.pdf', submitted: true, submittedAt: '2026-11-26T10:00:00Z', check: { running: true, correct: null, total: null, mistakes: [] } }),
       homework({ homeworkId: 'homework-3', filename: 'Степени.pdf', check: null }),
     ] })]);
     mountPage();
     const row = (await screen.findByText('Дроби')).closest('.parent-dashboard__homework')! as HTMLElement;
     expect(within(row).getByText('70%')).toBeInTheDocument();
     expect(within(row).getByText('Правильно 7 из 10')).toBeInTheDocument();
-    expect(within(row).getByText('Проверено автоматически, возможны неточности')).toBeInTheDocument();
+    // Only "checked": never who or what checked it.
+    expect(row.textContent).not.toMatch(/ИИ|автоматич|нейросет/i);
+    expect(row).toHaveTextContent('Не перевёрнута вторая дробь.');
     expect(within(row).getByText('Показать ошибки (2)').closest('details')).not.toHaveAttribute('open');
     // Exercises and answers are typeset: real fractions, not "3/4".
-    expect(row.querySelectorAll('.parent-result__task .mfrac').length).toBeGreaterThanOrEqual(2);
+    expect(row.querySelectorAll('.homework-result__task .mfrac').length).toBeGreaterThanOrEqual(2);
     expect(row.querySelector('[data-kind="given"] .mfrac')).not.toBeNull();
     expect(row.querySelector('[data-kind="right"] .mfrac')).not.toBeNull();
     expect(row).toHaveTextContent('нет ответа');
+    // One mistake is disputed already, the other one can be.
+    expect(within(row).getAllByText(/Оспорено/)).toHaveLength(1);
+    fireEvent.click(within(row).getByRole('button', { name: 'Оспорить', hidden: true }));
+    fireEvent.change(within(row).getByRole('textbox', { hidden: true }), { target: { value: 'Ответ верный' } });
+    fireEvent.click(within(row).getByRole('button', { name: 'Отправить', hidden: true }));
+    await waitFor(() => expect(within(row).getAllByText(/Оспорено/)).toHaveLength(2));
+    expect(request).toHaveBeenCalledWith('POST', '/homeworks/homework-1/disputes', { task: 2, comment: 'Ответ верный' });
     expect(screen.getByText('Проценты').closest('.parent-dashboard__homework')).toHaveTextContent('Проверяем решение…');
-    expect(screen.getByText('Степени').closest('.parent-dashboard__homework')!.querySelector('.parent-result')).toBeNull();
+    expect(screen.getByText('Степени').closest('.parent-dashboard__homework')!.querySelector('.homework-result')).toBeNull();
   });
 
   it('counts only the displayed month and opens every assignment on a selected day', async () => {

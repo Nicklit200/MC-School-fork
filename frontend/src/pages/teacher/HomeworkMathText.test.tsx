@@ -45,7 +45,29 @@ describe('teacher homework mathematical typography', () => {
 
   it('does not remove unfamiliar input on a KaTeX parse error', () => {
     const { container } = render(<HomeworkMathText value={'\\(\\badCommand{123}\\)'} />);
-    expect(container).toHaveTextContent('\\(\\badCommand{123}\\)');
+    expect(container).toHaveTextContent('badCommand123');
+  });
+
+  it('tells a colon in a sentence from a division', () => {
+    const math = (value: string) => homeworkMathSegments(value).filter(part => part.kind === 'math').map(part => part.source);
+    expect(math('к знаменателю 35: 14/35 + 15/35')).toEqual(['14/35 + 15/35']);
+    expect(math('3/4 : 9/8')).toEqual(['3/4 : 9/8']);
+    expect(math('35:5 = 7')).toEqual(['35:5 = 7']);
+  });
+
+  it('never shows a backslash, whatever notation the check returned', () => {
+    const cases: [string, number][] = [
+      ['\\frac{3}{4} : \\frac{9}{8}', 2], ['3\\frac{1}{2} \\text{ см}', 1], ['\frac{3}{4}', 1], ['\\frac{3}{4', 0], ['50\\%', 0],
+      ['\\text{нет решений}', 0], ['3/4 \\cdot \\frac12', 2], ['(2x+1)/(x-3)', 1], ['12\\,cm²', 0], ['a) 3\\cdot 5 = 15 \\\\ b) 2', 0],
+      ['Сначала переверни \\(\\frac{9}{8}\\), затем умножь: 3/4 · 8/9 = 2/3', 4], ['C:\\ нет', 0],
+    ];
+    for (const [value, fractions] of cases) {
+      const { container, unmount } = render(<HomeworkMathText value={value} />);
+      expect(container.querySelectorAll('mfrac'), value).toHaveLength(fractions);
+      container.querySelectorAll('annotation').forEach(node => node.remove());
+      expect(container.textContent, value).not.toContain('\\');
+      unmount();
+    }
   });
 
   it('converts common raw fractional and square-root notations without calculating answers', () => {

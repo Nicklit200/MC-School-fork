@@ -3,7 +3,8 @@ import { useOptionalUser } from '../../auth/AuthContext';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
-import type { Homework } from '../../api/types';
+import type { Homework, HomeworkCheckResult } from '../../api/types';
+import { HomeworkResult } from '../../components/HomeworkResult';
 import { useI18n } from '../../i18n/I18nContext';
 import { toErrorMessage } from '../../lib/errors';
 
@@ -11,6 +12,9 @@ export function StudentHomeworksListPage() {
   const { language, t } = useI18n();
   const [items, setItems] = useState<Homework[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [results, setResults] = useState<Record<string, HomeworkCheckResult>>({});
+  // The results are an extra: without them the page works as before.
+  useEffect(() => { api.study.homeworkResults().then(value => setResults(value ?? {})).catch(() => {}); }, []);
 
   useEffect(() => {
     api.study
@@ -32,6 +36,9 @@ export function StudentHomeworksListPage() {
     [items, today],
   );
 
+  // The latest ten: what matters until the next lessons.
+  const checked = useMemo(() => (items ?? []).filter(item => item.submitted && results[item.id])
+    .sort((a, b) => b.startDate.localeCompare(a.startDate)).slice(0, 10), [items, results]);
   useEffect(() => { if (items) rememberCount('pupilHomeworks', userId, homeworks.length); }, [items, homeworks.length, userId]);
   if (error) return <div className="banner banner--error">{error}</div>;
   // While loading: the title and as many rows as there were last time; with none, the line of the empty list.
@@ -81,6 +88,13 @@ export function StudentHomeworksListPage() {
           ))}
         </div>
       )}
+      {checked.length > 0 && <section aria-labelledby="homework-results">
+        <h2 id="homework-results">{language === 'DE' ? 'Geprüfte Hausaufgaben' : language === 'UK' ? 'Перевірена домашка' : 'Проверенная домашка'}</h2>
+        <div className="panel">{checked.map(item => <div key={item.id} className="homework-results__item">
+          <div className="list-row__title">{formatDate(item.startDate, language)}</div>
+          <HomeworkResult homeworkId={item.id} check={results[item.id]} language={language} own />
+        </div>)}</div>
+      </section>}
     </div>
   );
 }

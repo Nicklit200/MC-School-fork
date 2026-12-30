@@ -5,6 +5,7 @@ import com.mcschool.flashcard.cards.CardRepository;
 import com.mcschool.flashcard.common.ResourceNotFoundException;
 import com.mcschool.flashcard.homeworks.Homework;
 import com.mcschool.flashcard.homeworks.HomeworkAutoCheckService;
+import com.mcschool.flashcard.homeworks.HomeworkCheckResult;
 import com.mcschool.flashcard.homeworks.HomeworkDeadlinePolicy;
 import com.mcschool.flashcard.homeworks.HomeworkRepository;
 import com.mcschool.flashcard.homeworks.HomeworkStats;
@@ -204,7 +205,7 @@ public class ParentService {
         Map<UUID, HomeworkStats> statsByHomework = homeworkRepository.statsByStudentId(student.getId()).stream()
                 .collect(Collectors.toMap(HomeworkStats::homeworkId, Function.identity()));
 
-        Map<UUID, HomeworkAutoCheckService.Check> checks = homeworkChecks.checksForParent(student.getId());
+        Map<UUID, HomeworkCheckResult> checks = homeworkChecks.resultsFor(student.getId());
 
         List<HomeworkSummary> todayHomeworks = allHomeworks.stream()
                 .filter(HomeworkSummary::hasWorksheet)
@@ -235,7 +236,7 @@ public class ParentService {
                             homework.hasWorksheet() && HomeworkDeadlinePolicy.wasSubmittedLate(homework),
                             stats.totalCards(),
                             stats.learned(),
-                            homework.isSubmitted() ? ParentHomeworkCheck.of(checks.get(homework.getId())) : null);
+                            homework.isSubmitted() ? checks.get(homework.getId()) : null);
                 })
                 .toList();
 

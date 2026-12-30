@@ -18,6 +18,8 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -125,7 +127,7 @@ public class HomeworkAutoCheckService {
         List<HomeworkTaskCheck> stored = null;
         if (!tasks.isEmpty()) {
             stored = tasks.stream().map(t -> new HomeworkTaskCheck(blank(t.number()), blank(t.topic()), t.status(),
-                    blank(t.studentAnswer()), blank(t.correctAnswer()), blank(t.note()), "")).toList();
+                    blank(t.studentAnswer()), blank(t.correctAnswer()), blank(t.note()), "", "")).toList();
             correct = (int) stored.stream().filter(t -> "correct".equals(t.status())).count();
             total = (int) stored.stream().filter(t -> !"unreadable".equals(t.status())).count();
         } else {
@@ -135,6 +137,7 @@ public class HomeworkAutoCheckService {
             total = request.total();
         }
         String json = stored == null ? null : mapper.writeValueAsString(stored);
+        db.update("DELETE FROM homework_check_disputes WHERE homework_id = ?", homeworkId);
         db.update("""
                 INSERT INTO homework_checks (homework_id, state, correct, total, tasks, submitted_at, checked_at, source)
                 VALUES (?, 'READY', ?, ?, CAST(? AS jsonb), ?, now(), 'MANUAL')
@@ -151,10 +154,20 @@ public class HomeworkAutoCheckService {
         return stored(studentId, teacherId);
     }
 
-    /** Stored checks by homework, for the pupil's parents. The caller has verified that the pupil is their child. */
-    public Map<UUID, Check> checksForParent(UUID studentId) {
-        Map<UUID, Check> byHomework = new LinkedHashMap<>();
-        stored(studentId, null).forEach(check -> byHomework.put(check.homeworkId(), check));
+    /** Results by homework for the pupil and the parents. The caller has verified that these are their homeworks. */
+    public Map<UUID, HomeworkCheckResult> resultsFor(UUID studentId) {
+        Map<UUID, Set<Integer>> disputed = new HashMap<>();
+        db.query("""
+                SELECT d.homework_id, d.task_index FROM homework_check_disputes d JOIN homeworks h ON h.id = d.homework_id
+                WHERE h.student_id = ?
+                """, rs -> {
+            disputed.computeIfAbsent(rs.getObject(1, UUID.class), id -> new HashSet<>()).add(rs.getInt(2));
+        }, studentId);
+        Map<UUID, HomeworkCheckResult> byHomework = new LinkedHashMap<>();
+        for (Check check : stored(studentId, null)) {
+            HomeworkCheckResult result = HomeworkCheckResult.of(check, disputed.getOrDefault(check.homeworkId(), Set.of()));
+            if (result != null) byHomework.put(check.homeworkId(), result);
+        }
         return byHomework;
     }
 
@@ -201,6 +214,7 @@ public class HomeworkAutoCheckService {
                 ON CONFLICT (homework_id) DO UPDATE SET state = 'RUNNING', correct = NULL, total = NULL, tasks = NULL,
                     submitted_at = EXCLUDED.submitted_at, checked_at = now(), source = 'AI'
                 """, homeworkId, submittedAt);
+        db.update("DELETE FROM homework_check_disputes WHERE homework_id = ?", homeworkId);
         try {
             List<HomeworkTaskCheck> tasks = ai.homeworkCheck(pages(pdf));
             if (tasks.isEmpty()) {

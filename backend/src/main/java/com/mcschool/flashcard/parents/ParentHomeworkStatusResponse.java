@@ -1,5 +1,6 @@
 package com.mcschool.flashcard.parents;
 
+import com.mcschool.flashcard.homeworks.HomeworkCheckResult;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -16,5 +17,5 @@ public record ParentHomeworkStatusResponse(
         boolean submittedLate,
         long totalCards,
         long learnedCards,
-        ParentHomeworkCheck check
+        HomeworkCheckResult check
 ) {}
