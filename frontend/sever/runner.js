@@ -167,7 +167,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
       over = true;
       play("death");
       onLost?.();
-      card("<h1>Вас повалили</h1><p>До цели оставалось " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + ". " + (retry ? "" : "Вы еле доползли назад, здоровья почти не осталось. Подлечитесь и попробуйте снова. ") + "Зомби этого забега остались в тумане.</p>" + '<footer>' + (retry ? '<button data-run="again" class="gold">Ещё раз</button><button data-run="quit">Вернуться</button>' : '<button data-run="quit" class="gold">Вернуться</button>') + "</footer>");
+      card("<h1>Вас повалили</h1><p>До цели оставалось " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + ". " + (retry ? "" : "Вы доползли назад и отдышались, половина здоровья при вас. ") + "Зомби этого забега остались в тумане.</p>" + '<footer><button data-run="again" class="gold">Ещё раз</button><button data-run="quit">Вернуться</button></footer>');
     } else if (e.t === "done") finish();
   }
   let result = null;
