@@ -187,15 +187,21 @@ describe('Sever levels', () => {
 })
 
 describe('Sever tools of one kind', () => {
-  it('take each other\'s place, the better one first, and the one in his hand before all', () => {
+  it('take each other\'s place, the one in his hand before all, and the saw only when nothing else is there', () => {
     const s = game()
     expect(inv.findTool(s, 'axe')).toBeNull()
     s.bag[3] = inv.make('axe')
     expect(inv.findTool(s, 'axe').k).toBe('axe')
     s.bag[2] = inv.make('chainsaw')
-    expect([inv.findTool(s, 'axe').k, inv.findTool(s, 'pick')]).toEqual(['chainsaw', null])
-    s.gear.weapon = inv.make('axe')
+    expect([inv.findTool(s, 'axe').k, inv.findTool(s, 'pick')]).toEqual(['axe', null])
+    s.bag[3] = null
+    expect(inv.findTool(s, 'axe').k).toBe('chainsaw')
+    s.bag[3] = inv.make('axe')
+    s.gear.weapon = inv.make('chainsaw')
     expect(inv.findTool(s, 'axe')).toBe(s.gear.weapon)
+    s.bag[1] = inv.make('pick')
+    s.bag[4] = inv.make('titanpick')
+    expect(inv.findTool(s, 'pick').k).toBe('titanpick')
     for (const kin of Object.values(inv.KIN) as string[][]) for (const k of kin) expect([ITEMS[k].slot, ITEMS[k].wear > 0], k).toEqual(['weapon', true])
   })
 })

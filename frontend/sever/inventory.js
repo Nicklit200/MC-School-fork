@@ -217,10 +217,11 @@ export const level = (s) => {
 // What a thing heals. A healthy hero gets more out of bandages.
 export const cureOf = (s, k) => Math.round((ITEMS[k].hp || 0) * (ITEMS[k].quick && rank(s, "health") >= 5 ? 1.25 : 1));
 export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health"))) + (buffed(s, "tough") ? 30 : 0) + (s.home?.grade ? HEARTY : 0);
-// Better ones do the same work: the first of them he has in his hand or in the backpack.
-export const KIN = { axe: ["chainsaw", "axe"], pick: ["titanpick", "pick"],
+// Better ones do the same work: the one in his hand, else the first of them in the backpack. The saw stands last: its cuts
+// are too good for a tree that the axe fells as well, so it goes into wood only when he holds it.
+export const KIN = { axe: ["axe", "chainsaw"], pick: ["titanpick", "pick"],
   // What boards give way to.
-  boards: ["chainsaw", "axe", "crowbar"] };
+  boards: ["axe", "crowbar", "chainsaw"] };
 export function findTool(s, k) {
   const kin = KIN[k] || [k], bag = s.bag.slice(0, slotCount(s));
   if (kin.includes(s.gear.weapon?.k)) return s.gear.weapon;
