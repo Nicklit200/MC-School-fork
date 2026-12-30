@@ -3,6 +3,7 @@
 import { ITEMS, ORES } from "./data.js";
 import { SOURCES, everyOf } from "./income.js";
 import { idle } from "./village.js";
+import { wider } from "./stock.js";
 
 // So many seconds it needs from the dark to the end of the rails, for tipping its tub there, and for the way back.
 export const RISE = 5, SPILL = 1.5, BACK = 4;
@@ -60,7 +61,7 @@ export function tale(s, art = () => "") {
   const q = s.income.mine, { trip, most } = SOURCES.mine, often = {};
   for (const k of ORES) often[k] = (often[k] || 0) + 1;
   const kinds = Object.keys(often).sort((a, b) => often[b] - often[a]).map(low);
-  const now = !q ? "" : q.wait ? "<b>Склад полон.</b> В вагонетке ждёт: " + q.wait + " из " + most + ". Поставьте ещё полку, и она разгрузится." : rests(s) ? "<b>Вагонетка полная.</b> Её разгрузят, когда вы вернётесь из следующей вылазки." : idle(s) ? "<b>Сейчас никто не работает:</b> люди голодные." : "<b>На подъёме:</b> " + low(next(s)) + ", будет через " + sec(s) + ".";
+  const now = !q ? "" : q.wait ? "<b>Склад полон.</b> В вагонетке ждёт: " + q.wait + " из " + most + ". " + wider(s) + ", и она разгрузится." : rests(s) ? "<b>Вагонетка полная.</b> Её разгрузят, когда вы вернётесь из следующей вылазки." : idle(s) ? "<b>Сейчас никто не работает:</b> люди голодные." : "<b>На подъёме:</b> " + low(next(s)) + ", будет через " + sec(s) + ".";
   return "Сама поднимает руду и возит её на склад, до " + trip + " кусков между вылазками. Чаще всего " + kinds.slice(0, 2).join(" и ") + ", реже " + kinds.slice(2).join(", ") + "." +
     (q ? '<span class="belt' + (q.wait || rests(s) ? "" : " on") + '">' + nth(q.n, q.wait || FULL).map((k) => art(k)).join("") + "</span>" : "<br>") + now;
 }

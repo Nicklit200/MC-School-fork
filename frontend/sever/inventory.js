@@ -7,7 +7,8 @@ import { line, lines, lives } from "./people.js";
 import { settled } from "./income.js";
 import { errand as ride, own, saddle } from "./cycle.js";
 import { errand as below } from "./vault.js";
-import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STURDY } from "./data.js";
+import { errand as works } from "./works.js";
+import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const BIGPACK = 25;
@@ -207,7 +208,7 @@ export function tire(s) {
 }
 // Out of a hundred, so much of a wound never arrives: clothes, armour and a good meal.
 export const guard = (s) => Math.round(100 - (100 - defence(s)) * (buffed(s, "hard") ? 0.8 : 1));
-export const defence = (s) => Math.min(70, Object.values(s.gear).reduce((a, o) => a + (ITEMS[o?.k]?.def || 0), 0));
+export const defence = (s) => { const all = Object.values(s.gear).map((o) => ITEMS[o?.k] || {}); return Math.min(Math.max(70, ...all.map((it) => it.cap || 0)), all.reduce((a, it) => a + (it.def || 0), 0)); };
 // What a level costs. Every next one costs more: 80 on the first, 300 on the fifth, 800 on the tenth, 2550 on the twentieth.
 export const needOf = (l) => 80 + 35 * (l - 1) + 5 * (l - 1) ** 2;
 export const level = (s) => {
@@ -287,11 +288,14 @@ export function afterDeath(s) {
   s.open = {};
 }
 
-export const built = (s, t) => (t === "house" ? s.home : s.built.find((b) => b.t === t)) || null;
-// Of some things there is only one, of the beds there are four at most.
-export const enough = (s, t) => { const { once, most } = BUILDS[t], n = s.built.filter((b) => b.t === t).length; return n >= (once ? 1 : most || Infinity); };
+// In a settlement one of the big buildings does the work of an old station: whoever asks for the furnace gets the smeltery.
+export const built = (s, t) => (t === "house" ? s.home : s.built.find((b) => b.t === t) || (STANDS[t] && s.built.find((b) => b.t === STANDS[t][0]))) || null;
+export const replaced = (s, t) => s.built.some((b) => BUILDS[b.t]?.instead?.includes(t));
+// Of some things there is only one, of the beds there are four at most. What a big building has taken the place of is not
+// needed again.
+export const enough = (s, t) => { const { once, most } = BUILDS[t], n = s.built.filter((b) => b.t === t).length; return n >= (once ? 1 : most || Infinity) || replaced(s, t); };
 // Stations keep their level in "grade", like walls do.
-export const levelOf = (s, t) => (built(s, t)?.grade || 0) + 1;
+export const levelOf = (s, t) => { const b = built(s, t); return (b?.grade || 0) + (b && b.t !== t && STANDS[t] ? STANDS[t][1] : 1); };
 export const nextLevel = (b) => LEVELS[b?.t]?.[b.grade || 0] || null;
 export const canRaise = (s, b) => { const n = nextLevel(b); return !!n && lives(s, n.who) && s.prints.length >= (n.prints || 0) && !missing(s, n.cost).length; };
 export function raise(s, b) {
@@ -307,7 +311,7 @@ export function raise(s, b) {
 export const staffed = (s, r) => (!r.who || lives(s, r.who)) && (!r.at || r.at === "stove" || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1)));
 // The side lines run beside the campaign and are read from the state, so any save can join: the people, see people.js,
 // and the closed doors.
-export const errands = (s) => { const list = [ride(s), ...lines(s), burglarLine(s), below(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };
+export const errands = (s) => { const list = [ride(s), works(s), ...lines(s), burglarLine(s), below(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };
 // The one that is followed: a tap on the list goes through all of them.
 // Whoever walks at his side comes first: until he is home, there is no way to any other place.
 export function errand(s) { const all = errands(s); return (s.follow && all.find((e) => e.who === s.follow.k)) || all.find((e) => e.line === s.track) || all[0] || null; }
@@ -353,7 +357,7 @@ export function spend(s) {
 // Whatever a save says about the yard, only what makes sense is used.
 function yard(s) {
   const fine = (...v) => v.every(Number.isFinite), list = (v) => (Array.isArray(v) ? v : []);
-  s.spots = Object.fromEntries(Object.entries(s.spots || {}).filter(([, v]) => list(v).length === 3 && fine(...v) && Math.max(Math.abs(v[0]), Math.abs(v[1])) < 21));
+  s.spots = Object.fromEntries(Object.entries(s.spots || {}).filter(([, v]) => list(v).length === 3 && fine(...v) && Math.max(Math.abs(v[0]), Math.abs(v[1])) < (s.town ? 24.5 : 21)));
   s.mended = list(s.mended).filter((k) => typeof k === "string");
   s.ruins = list(s.ruins).filter((q) => FORT.includes(q?.t) && fine(q.x, q.z, q.rot));
   s.sheath = ITEMS[s.sheath]?.slot === "weapon" ? s.sheath : null;

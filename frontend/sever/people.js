@@ -2,7 +2,7 @@
 // anew in every game, and nobody knows his name and his trade before he has said it himself.
 // Only rules and words, no picture, so that tests can cover them.
 import { FOLK, PRINTS, SPOT, STEPS } from "./data.js";
-import { built, levelOf } from "./inventory.js";
+import { built, levelOf, replaced } from "./inventory.js";
 import { lockOf } from "./roads.js";
 import { WHOLE, got, next } from "./wheels.js";
 import { fallen, size } from "./siege.js";
@@ -73,7 +73,7 @@ const WAY = {
     if (levelOf(s, "gunbench") < 2) return { id: "up2", text: "Улучшить оружейный верстак", goal: "up:gunbench" };
     if (!made(s, "crossbow") && !made(s, "smg")) return { id: "arm", text: "Собрать арбалет или автомат", goal: "craft:crossbow" };
     if (s.prints.length < PRINTS) return { id: "prints", text: "Найти части схемы минигана", p: s.prints.length, n: PRINTS, goal: "print:" + [1, 2, 3].find((z) => !s.prints.includes(z)) };
-    if (levelOf(s, "gunbench") < 3) return { id: "up3", text: "Улучшить верстак до 3 уровня", goal: "up:gunbench" };
+    if (levelOf(s, "gunbench") < 3) return { id: "up3", text: replaced(s, "gunbench") ? "Улучшить кузницу" : "Улучшить верстак до 3 уровня", goal: "up:gunbench" };
     return made(s, "minigun") ? null : { id: "mini", text: "Собрать миниган", goal: "craft:minigun" };
   },
   carpenter(s) {
@@ -209,12 +209,13 @@ export const WORDS = {
 // says to a thing he has put on the shelf, "" for all the others. His words on the way here: invite.js.
 export const TALK = {
   gunsmith: {
+    // forge: the same as up3, when the smithy stands in the place of his bench.
     tent: "Где мне палатку ставить?", who: "Семён я, оружейник.", gives: "Держи мой автомат. Береги.",
     bench: "Поставь оружейный верстак, тогда и начнём.",
     up2: "Неси сталь, дуб, пластик и болты.",
     arm: "Верстак готов. Собери арбалет или автомат.",
     prints: "Ищи схему минигана: три синих тубуса.",
-    up3: "Схема целая! Осталось улучшить верстак.",
+    up3: "Схема целая! Осталось улучшить верстак.", forge: "Схема целая! Осталось улучшить кузницу.",
     mini: "Всё готово. Собирай миниган, он зверь.",
     last: "Лучше этого я уже ничего не соберу.",
     gifts: { "": "Выточил тебе деталь. Лежит на полке." },

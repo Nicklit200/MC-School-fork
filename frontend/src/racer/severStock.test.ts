@@ -43,7 +43,7 @@ describe('Sever storehouse', () => {
     s.built.push(shelf('box'), shelf('bench'), shelf('wardrobe'), shelf('smallbox'))
     stock.arrange(s)
     expect([stock.room(s), s.chest.length, stock.shelves(s).map((b: any) => b?.t ?? 'old')]).toEqual([70, 70, ['old', 'box', 'wardrobe', 'smallbox']])
-    expect(Object.keys(BUILDS).filter((t) => BUILDS[t].shelf).map((t) => [t, BUILDS[t].cells])).toEqual([['smallbox', 10], ['box', 15], ['wardrobe', 30]])
+    expect(Object.keys(BUILDS).filter((t) => BUILDS[t].shelf && !BUILDS[t].town).map((t) => [t, BUILDS[t].cells])).toEqual([['smallbox', 10], ['box', 15], ['wardrobe', 30]])
     // Sixteen piles: the first shelf is full, on the second one lies one of them.
     for (let i = 0; i < 16; i++) stock.stow(s, 'stone', 20)
     expect(stock.shelves(s).map((b: any) => stock.fillOf(s, b))).toEqual([4, 1, 0, 0])
@@ -307,11 +307,13 @@ describe('Sever leaving home', () => {
 })
 
 describe('Sever stations', () => {
-  const ready = (more: object = {}) => game({}, {}, { built: Object.keys(BUILDS).filter((t) => BUILDS[t].once).map((t) => ({ t, x: 0, z: 0, rot: 0, ...(LEVELS[t] ? { grade: LEVELS[t].length } : {}) })), folk: { gunsmith: { x: 0, z: 0, t: 0 }, carpenter: { x: 0, z: 0, t: 0 }, smelter: { x: 0, z: 0, t: 0 }, mechanic: { x: 0, z: 0, t: 0 } }, ...more })
+  // The yard as it is before it becomes a settlement. The big buildings, and what is made by order only: severWorks.test.ts.
+  const HAND = Object.keys(RECIPES).filter((k) => !RECIPES[k].order)
+  const ready = (more: object = {}) => game({}, {}, { built: Object.keys(BUILDS).filter((t) => BUILDS[t].once && !BUILDS[t].town).map((t) => ({ t, x: 0, z: 0, rot: 0, ...(LEVELS[t] ? { grade: LEVELS[t].length } : {}) })), folk: { gunsmith: { x: 0, z: 0, t: 0 }, carpenter: { x: 0, z: 0, t: 0 }, smelter: { x: 0, z: 0, t: 0 }, mechanic: { x: 0, z: 0, t: 0 } }, ...more })
   const stocked = (k: string, times = 1) => { const s = ready(); s.built.push(shelf('wardrobe')); for (const [i, n] of Object.entries(stock.times(RECIPES[k].cost, times))) stock.stow(s, i, n as number); return s }
 
   it('make everything at once from what lies on the shelves, for the full price', () => {
-    for (const k of Object.keys(RECIPES)) {
+    for (const k of HAND) {
       const s = stocked(k), before = all(s)
       expect(stock.most(s, k), k).toBe(1)
       const got = stock.produce(s, k, 1, guns.isGun(k) ? guns.shotsOf(s, k) : undefined), now = all(s)
@@ -326,7 +328,7 @@ describe('Sever stations', () => {
   })
 
   it('make several of a kind in one go, but only one of what he wears or carries in his hand', () => {
-    for (const k of Object.keys(RECIPES)) {
+    for (const k of HAND) {
       const s = stocked(k, 3), several = (ITEMS[k].max || 1) > 1
       expect([stock.many(k), stock.most(s, k)], k).toEqual([several, ITEMS[k].slot || ITEMS[k].one ? 1 : 3])
       const got = stock.produce(s, k, 99)
