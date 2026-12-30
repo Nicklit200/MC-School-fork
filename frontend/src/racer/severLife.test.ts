@@ -246,6 +246,37 @@ describe('Sever people at home', () => {
     v.run(120, () => expect([Math.abs(p.o.x + 2) < 2, Math.abs(p.o.z - 14) < 2, stuckIn(v.world, p)]).toEqual([true, true, false]))
   })
 
+  it('wait at the fire as long as nobody has told them where they may live', () => {
+    const all = folk(ALL) as any
+    // The tent was put somewhere for the time being, long ago, and the game was opened again since then.
+    all.smelter = { ...all.smelter, t: 0, raw: 1 }
+    const v = village({ folk: all, time: 5000, x: -1.4, z: 3.6 }), p = v.of('smelter'), fire = v.world.objects.find((o: any) => o.t === 'fire')
+    expect(p.home.t).toBe('camp')
+    let talks = 0
+    v.run(1500, () => {
+      if (v.life.talk) { talks++; expect(v.life.talk.who).not.toContain(p) }
+      expect(v.life.list.some((q: any) => q !== p && q.at?.pal === p)).toBe(false)
+      expect([stuckIn(v.world, p), p.at?.id === 'fire' || !p.at]).toEqual([false, true])
+      expect(Math.hypot(p.o.x - fire.x, p.o.z - fire.z)).toBeLessThan(4)
+    }, 0.1)
+    expect([talks > 0, p.logs, p.home.t]).toEqual([true, 0, 'camp'])
+    // In a fight he is in his tent like everybody else.
+    v.s.wave = 1
+    v.run(16)
+    expect(p.inside).toBe(true)
+    v.s.wave = 0
+    v.run(30)
+    expect([p.inside, p.at?.id]).toEqual([false, 'fire'])
+    // Now it stands where the player wants it, and he begins to live like the others.
+    expect(yard.move(v.world, v.s, p.home, { x: 5, z: 14, rot: 0 })).toBe(true)
+    delete v.s.folk.smelter.raw
+    v.s.folk.smelter.t = v.s.time
+    v.life.show(0.05, true, 1)
+    const did = new Set<string>()
+    v.run(SETTLE - 8, () => { if (p.at && !p.way) did.add(p.at.id) }, 0.1)
+    expect([did.has('build'), p.logs > 25]).toEqual([true, true])
+  })
+
   it('leave no trace in the saved game', () => {
     const v = village({ x: 2, z: 13 }), keys = JSON.stringify(Object.keys(v.s)), people = JSON.stringify(v.s.folk)
     v.run(200)
@@ -349,6 +380,13 @@ describe('Sever talks', () => {
     s.chest = s.chest.map(() => ({ k: 'cloth', n: 20 }))
     expect(all(['gunsmith'], mood(s))).toMatch(/живот.*|Перевяжись/)
     expect(all(['gunsmith'], mood(s))).toMatch(/Склад забит/)
+    // Everybody speaks only of the place where he was found himself, and of those who are there.
+    expect(all(['gunsmith'], mood(s))).toMatch(/В клетке я спал/)
+    s.cast = { cell: 'smelter', lodge: 'gunsmith', adit: 'carpenter' }
+    expect(all(['gunsmith'], mood(s))).not.toMatch(/клетк|штольн/)
+    expect(all(['gunsmith'], mood(s))).toMatch(/В сторожке/)
+    expect(all(['carpenter', 'smelter'], mood(s))).toMatch(/на какую сторону/)
+    expect(all(['carpenter', 'smelter'], mood({ ...s, folk: folk(['carpenter', 'smelter']) }))).not.toMatch(/на какую сторону/)
     expect(all(['carpenter', 'gunsmith'], mood(s))).not.toMatch(/сто лет простоит|От твоей пилы/)
     s.home.grade = 1
     s.count['craft:chainsaw'] = 1

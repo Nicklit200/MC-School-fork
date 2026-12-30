@@ -740,10 +740,10 @@ h1, h2, p { margin: 0; font-weight: 500; }
 @media (max-height: 350px) { .view-settings .plan, .view-settings .stack { gap: 5px; } .view-settings .slide input { height: 26px; } }
 
 /* What the people at home say: a small bubble over the head, --tail is where the head is. */
-#chatter { --tail: 50%; --own: #d9a46a; position: fixed; left: 0; top: 0; width: max-content; max-width: 17em; padding: 0.3em 0.7em 0.38em; background: #101a18e0; border-bottom: 2px solid var(--own); font-size: 1em; line-height: 1.24; pointer-events: none; animation: chatter 0.16s ease-out; }
+#chatter { --tail: 50%; --own: #d9a46a; position: fixed; left: 0; top: 0; width: max-content; max-width: 17em; padding: 0.3em 0.7em 0.38em; background: #101a18e0; border-bottom: 2px solid var(--own); font-size: 1em; line-height: 1.24; pointer-events: none; text-shadow: 0 1px 2px #000b; animation: chatter 0.16s ease-out; }
 #chatter::after { content: ""; position: absolute; left: var(--tail); top: 100%; margin: 2px 0 0 -6px; border: 6px solid transparent; border-top-color: var(--own); border-bottom: 0; }
 #chatter b { display: block; font-size: 0.86em; font-weight: 500; line-height: 1.15; color: var(--own); }
 #chatter.carpenter { --own: #e8795a; }
 #chatter.smelter { --own: #86bdd2; }
 @keyframes chatter { from { opacity: 0; } }
-body:has(#overlay:not([hidden])) #chatter { display: none; }
+#overlay:not([hidden]) ~ #chatter, .building #chatter, .running #chatter { display: none; }
