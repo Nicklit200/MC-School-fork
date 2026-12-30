@@ -791,3 +791,13 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #chatter.smelter { --own: #86bdd2; }
 @keyframes chatter { from { opacity: 0; } }
 #overlay:not([hidden]) ~ #chatter, .building #chatter, .running #chatter { display: none; }
+/* The garage: the five parts of the motorcycle, a tap on one tells where it lies. */
+.moto .tiles button { display: grid; justify-items: center; gap: 0.1em; min-height: 44px; padding: 0.3em 0 0.25em; background: #0c151390; border: 0; border-bottom: 2px solid #7fe08a; }
+.moto .tiles button.short { border-bottom-color: #ff8b6e; }
+.moto .tiles .art { width: 2.7em; height: 2.4em; }
+.moto .tiles b svg { width: 1.1em; height: 1.1em; display: block; }
+.moto .tiles button.next { background: #3a2c16; border-bottom-color: #ffc94f; }
+.moto .tiles button.next b { color: #ffc94f; }
+.plan .where { margin: 0; padding: 0.35em 0.7em; background: #0c151390; border-left: 3px solid #ffc94f; font-size: 1em !important; line-height: 1.25 !important; }
+.plan .where b { color: #ffc94f; font-weight: 500; }
+.pickup .needs { margin-bottom: 0; }

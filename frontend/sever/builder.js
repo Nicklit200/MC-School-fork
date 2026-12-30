@@ -9,6 +9,7 @@ import { glyph } from "./icons.js";
 import { play } from "./sound.js";
 import { footprint } from "./world.js";
 import * as yard from "./yard.js";
+import { SLOTS } from "./bay.js";
 
 const YAW = 0.62, SIN = Math.sin(YAW), COS = Math.cos(YAW), Q = Math.PI / 2, GLIDE = 0.5, NEAR = 14, CLOSE = 23, OVER = 42;
 const GREEN = 0x5cf0a0, RED = 0xff5a48, TEAL = 0x6ff0d8, GOLD = 0xffc94f;
@@ -160,7 +161,7 @@ export function createBuilder(g) {
   function show(m, own) {
     hide();
     const extra = [];
-    m.traverse((c) => { if (c.isMesh) { c.material = glassOf(c.material); c.castShadow = false; c.renderOrder = 4; } else if (c.isSprite) extra.push(c); });
+    m.traverse((c) => { if (c.userData.light) extra.push(c); else if (c.isMesh) { c.material = glassOf(c.material); c.castShadow = false; c.renderOrder = 4; } else if (c.isSprite) extra.push(c); });
     for (const c of extra) c.removeFromParent();
     m.position.set(0, 0, 0);
     m.rotation.set(0, 0, 0);
@@ -181,7 +182,7 @@ export function createBuilder(g) {
     for (const m of shell) { m.removeFromParent(); m.geometry.dispose(); }
     shell = [];
     const all = [];
-    o?.g.traverse((m) => m.isMesh && all.push(m));
+    o?.g.traverse((m) => m.isMesh && !m.userData.light && all.push(m));
     for (const m of all) {
       // Corners have to stay closed, so every point gets one direction only.
       const p = m.geometry.attributes.position, n = m.geometry.attributes.normal, sum = {}, out = new Float32Array(p.count * 3), key = (i) => [p.getX(i), p.getY(i), p.getZ(i)].map((c) => Math.round(c * 200)).join();
@@ -241,7 +242,16 @@ export function createBuilder(g) {
     drop();
     choose(null);
     hand = { t, o, folk: o?.folk, x: o?.x, z: o?.z, rot: o ? o.rot : 0, no: "", aimed: false };
-    if (o) { g.world.remove(o); show(copy(o.g), false); o.g.visible = false; stir(); }
+    // What stands in the garage comes along.
+    hand.along = o?.t === "garage" ? g.world.objects.filter((v) => v.housed) : [];
+    if (o) {
+      const all = copy(o.g);
+      for (const v of hand.along) { const m = copy(v.g), q = SLOTS[v.t]; m.position.set(q.x, v.g.position.y, q.z); m.rotation.set(0, q.rot, 0); all.add(m); g.world.remove(v); v.g.visible = false; }
+      g.world.remove(o);
+      show(all, false);
+      o.g.visible = false;
+      stir();
+    }
     else show(scenery(t), true);
     if (at) Object.assign(hand, at);
     else if (!o) {
@@ -259,8 +269,8 @@ export function createBuilder(g) {
   // Out of the hand again. What stood somewhere goes back there.
   function drop() {
     if (!hand) return;
-    const { o } = hand;
-    if (o) { o.g.visible = true; g.world.set(o, o.x, o.z, o.rot); stir(); }
+    const { o, along } = hand;
+    if (o) { o.g.visible = true; g.world.set(o, o.x, o.z, o.rot); for (const v of along) { v.g.visible = true; g.world.set(v, v.x, v.z, v.rot); } stir(); }
     hand = grab = null;
     hide();
   }
@@ -333,7 +343,7 @@ export function createBuilder(g) {
     last = { t, x, z };
     drop();
     settle(g.world.objects.find((v) => v.built === b));
-    if (!SERIES.includes(t) || missing(s, BUILDS[t].cost).length) return close();
+    if (!SERIES.includes(t) || missing(s, BUILDS[t].cost).length) { close(); return g.raised?.(t); }
     // The next one: another gap of the house, or further on in the direction he builds.
     const [dx, dz] = yard.quarter(rot) % 2 ? [0, 2] : [2, 0], way = before?.t === t && before.x - x === dx && before.z - z === dz ? -1 : 1;
     const next = [...(gap ? yard.gaps(g.world, s).sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z)).map((q) => ({ x: q.x, z: q.z, rot: q.along ? 0 : Q })) : []), { x: x + dx * way, z: z + dz * way, rot }, { x: x - dx * way, z: z - dz * way, rot }];

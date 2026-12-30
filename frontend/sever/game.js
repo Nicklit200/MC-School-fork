@@ -7,7 +7,7 @@ import { createPanel } from "./panel.js";
 import { createBuilder } from "./builder.js";
 import { createAlly, seasoned } from "./ally.js";
 import { createMoment } from "./moment.js";
-import { aside, barred, crumble, hindrance, novel, repairs, scrap, titleOf } from "./yard.js";
+import { aside, barred, build, crumble, hindrance, novel, repairs, scrap, titleOf } from "./yard.js";
 import { glyph, MARKS } from "./icons.js";
 import { ROADS, RUN, firstLock, isRun, left, lockOf, opensWith, trip } from "./roads.js";
 import { BACK, NEWS, TIGHT, WHY, depart, grounded, lack, mount } from "./cycle.js";
@@ -35,6 +35,8 @@ import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten } from
 import { createPower, powered, handOver } from "./power.js";
 import { createDen } from "./den.js";
 import { lurk } from "./lurk.js";
+import { hasTrunk, berthOf } from "./bay.js";
+import { createWorkshop } from "./workshop.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
 const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
@@ -348,6 +350,7 @@ function load(arrive) {
   swing = 0;
   power.stop();
   getUp();
+  workshop.rest();
   world = createWorld(scene, s, arrive);
   tide = hunt = null;
   tideAt = 0;
@@ -1093,9 +1096,10 @@ function siren() {
 }
 
 // Interacting. Boxes with loot count too, emptied ones and bare corpses do not.
-const actionable = (o) => !o.empty && ((!!o.leads && !!den.o?.node) || o.t === "door" || o.who || o.t === "find" || o.node || o.store || o.loot || isFort(o.built) || ((o.hole || o.ruin) && repairs(world, s, o)[0]?.o === o) || ["fire", "well", "bench", "radio", "corpse", "furnace", "saw", "gunbench", "siren", "print", "friend", "stove", "sofa", "board", "mine", "wreck"].includes(o.t) || (o.t === "mate" && o.down));
-const reachOf = (o) => (o.hole || o.ruin ? 1.7 : o.t === "fire" ? 2.2 : o.node && !o.node.tool && !o.loot ? 1.35 : (o.hw ? Math.max(o.hw, o.hd) : o.r * (o.size || 1)) + 1.15);
-const gap = (o) => (o.sill ? dist(o.sill) + Math.max(o.hw, o.hd) + 0.15 : apart(o, s)) + (o.sill ? 0 : o.hw ? Math.hypot(Math.max(0, Math.abs(s.x - o.x) - o.hw), Math.max(0, Math.abs(s.z - o.z) - o.hd)) + Math.max(o.hw, o.hd) : dist(o));
+const actionable = (o) => !o.empty && ((!!o.leads && !!den.o?.node) || o.t === "door" || o.who || o.t === "find" || o.node || o.store || o.loot || isFort(o.built) || ((o.hole || o.ruin) && repairs(world, s, o)[0]?.o === o) || ["fire", "well", "bench", "radio", "corpse", "furnace", "saw", "gunbench", "siren", "print", "friend", "stove", "sofa", "board", "mine", "garage", "wreck"].includes(o.t) || (o.t === "mate" && o.down));
+// In the garage his hand means the workbench, or he could not get at anything that stands in there.
+const reachOf = (o) => o.desk ? reachOf(o.desk) : (o.hole || o.ruin ? 1.7 : o.t === "fire" ? 2.2 : o.node && !o.node.tool && !o.loot ? 1.35 : (o.hw ? Math.max(o.hw, o.hd) : o.r * (o.size || 1)) + 1.15);
+const gap = (o) => o.desk ? gap(o.desk) : (o.sill ? dist(o.sill) + Math.max(o.hw, o.hd) + 0.15 : apart(o, s)) + (o.sill ? 0 : o.hw ? Math.hypot(Math.max(0, Math.abs(s.x - o.x) - o.hw), Math.max(0, Math.abs(s.z - o.z) - o.hd)) + Math.max(o.hw, o.hd) : dist(o));
 const things = () => (mate ? [...world.objects, ...corpses, mate] : [...world.objects, ...corpses]);
 // Shelves and locks around the hero, but none behind a wall.
 function around(far = 4.5) {
@@ -1114,7 +1118,7 @@ function nearest() {
     if (!actionable(o) || (o.t === "corpse" && o.fall < 1)) continue;
     const g = gap(o);
     if (g > reachOf(o)) continue;
-    const ahead = Math.cos(Math.atan2(o.x - s.x, o.z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) + (isFort(o.built) || o.hole || o.ruin || o.leads ? 1.1 : o.t === "corpse" ? 0.25 : 0);
+    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) + (isFort(o.built) || o.hole || o.ruin || o.leads ? 1.1 : o.t === "corpse" ? 0.25 : 0);
     if (d < bd) { bd = d; best = o; }
   }
   return best || life.close();
@@ -1122,7 +1126,7 @@ function nearest() {
 function use(o = nearest()) {
   if (paused || placing || job || swing > 0) return;
   if (!o) return;
-  facing = Math.atan2(o.x - s.x, o.z - s.z);
+  facing = Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z);
   if (o.t === "door") return force(o);
   if (o.t === "find") return search(o);
   if (o.t === "corpse" || o.store || o.loot) return openStore(o);
@@ -1165,6 +1169,8 @@ function use(o = nearest()) {
   else if (o.t === "radio") signal();
   else if (o.t === "siren") siren();
   else if (o.t === "gunbench") panel.open("craft", { tab: "gunbench", recipe: RECIPES[aim.k]?.at === "gunbench" ? aim.k : raises(o.t) ? "up" : "pistol" });
+  // The bench in the garage. What he has not got yet comes first: the box, the second bay, the motorcycle.
+  else if (o.t === "garage") panel.open("craft", { tab: "garage", recipe: aim.k && (RECIPES[aim.k] || BUILDS[aim.k]) && madeAt(aim.k) === "garage" ? aim.k : raises(o.t) ? "up" : built(s, "bike") && !hasTrunk(s) ? "trunk" : "moto" });
   // The furnace and the saw. What the story asks for is chosen already, and as much of it.
   else if (o.t === "furnace" || o.t === "saw") panel.open("craft", { tab: o.t, ...(RECIPES[aim.k]?.at === o.t ? { recipe: aim.k, times: aim.n } : raises(o.t) ? { recipe: "up" } : { recipe: o.t === "saw" ? "plank" : "ingot" }) });
 }
@@ -1479,8 +1485,27 @@ function place(t) {
   if (s.zone) return fail("Строить можно только на базе");
   if (s.wave) return fail("Сначала отбейте атаку");
   if (hunted(10)) return fail("Сначала отбейтесь от зомби");
+  if (t && berthOf(s, t)) return assemble(t);
   builder.open({ t });
 }
+// What has its place in the garage stands there at once.
+function assemble(t) {
+  const b = build(world, s, { t }), o = b && world.objects.find((v) => v.built === b);
+  if (!o) return play("full");
+  gainXp(t === "moto" ? 120 : 8);
+  workshop.assemble(o);
+  setTimeout(() => t === "moto" ? banner(FOLK.mechanic.name + ": «" + TALK.mechanic.last.replace(/\.$/, "") + "»", "Мотоцикл собран") : say(BUILDS[t].name + ": стоит в гараже"), 1300);
+  changed();
+}
+const workshop = createWorkshop({
+  scene, play, burst, puff: puffs.add, get world() { return world; },
+  // The last piece is in its place.
+  done(what) {
+    if (what === "new") { if (!s.count["once:garage"]) { s.count["once:garage"] = 1; speak(built(s, "bike") ? "Теперь у велосипеда есть крыша. И у инструментов тоже." : "Крыша, верстак. Не хватает того, кто умеет чинить."); } return; }
+    play("chapter");
+    banner(FOLK.mechanic.name + ": «Вот это мастерская. Неси железо»", "Гараж: уровень 2");
+  },
+});
 // Whatever his hands and feet were doing stops.
 function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; job = way = null; power.stop(); }
 // The rare parts of the bicycle and the moment he finds one, see parts.js.
@@ -1492,6 +1517,8 @@ const builder = createBuilder({
   ahead: () => [s.x + Math.sin(facing) * 3, s.z + Math.cos(facing) * 3],
   // As long as he builds the world stands still.
   still(on) { setAuto(false); rest(); placing = on; paused = on || away; hudAt = 0; },
+  // Something new stands: the garage is put together before his eyes.
+  raised: (t) => { const o = t === "garage" && world.objects.find((v) => v.t === t); if (o) workshop.grow(o); },
   // He has put up the tent of his guest.
   housed: (k) => housed(k),
   // Whoever stands where something was put down steps aside, on his own side of every wall.
@@ -1531,6 +1558,9 @@ const panel = createPanel({
   // The old house gets better: whoever stands in it sees it at once.
   strengthen() { if (s.zone || s.wave || !raise(s, s.home)) return play("full"); changed(); panel.close(true); raising.start(); }, demolish(b) { const o = world.objects.find((v) => v.built === b), no = scrap(world, s, o); if (no) return fail(no); play("crumble"); burst(b.x, 0.8, b.z, [0xb98a5c, 0x8f6843], 14, 1.2, 0.14); save(); },
   graded() { event("up"); },
+  // The second bay comes to the garage, and the big box to the bicycle.
+  grown(bay) { const o = world.objects.find((v) => v.t === "garage"); if (o) workshop.grow(o, bay); },
+  fitted() { const o = world.objects.find((v) => v.t === "bike"); if (o) { world.restyle(o); burst(o.x, 1, o.z, [0xe6cfae, 0xb8946c], 10, 0.9, 0.06); } play("craft"); gainXp(15); },
   saved: () => storage,
   pause() { if (placing) builder.close(); rest(); },
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
@@ -2244,7 +2274,7 @@ function hud() {
     $("fire").classList.toggle("few", low(g));
   }
   const shut = near?.door?.lock || near?.lock, bar = shut && refusal(shut), usable = near && !(near.empty), needs = (near?.node?.tool && !findTool(s, near.node.tool)) || !!bar;
-  set($("use"), glyph(shut ? "lock" : near?.t === "find" ? (near.seen ? "hand" : "search") : near && ["fire", "furnace", "stove"].includes(near.t) ? "fire" : near && near.t === "gunbench" ? "gun" : near && (isFort(near.built) || near.hole || near.ruin) ? "wall" : near && near.store === "chest" ? "shelf" : near && ["bench", "saw", "radio", "siren", "truck", "crate", "cache", "gift"].includes(near.t) ? "gears" : near?.t === "well" ? "drop" : "hand"));
+  set($("use"), glyph(shut ? "lock" : near?.t === "find" ? (near.seen ? "hand" : "search") : near && ["fire", "furnace", "stove"].includes(near.t) ? "fire" : near && near.t === "gunbench" ? "gun" : near && (isFort(near.built) || near.hole || near.ruin) ? "wall" : near && near.store === "chest" ? "shelf" : near && ["bench", "saw", "radio", "siren", "garage", "truck", "crate", "cache", "gift"].includes(near.t) ? "gears" : near?.t === "well" ? "drop" : "hand"));
   $("use").classList.toggle("dim", !usable);
   $("use").classList.toggle("on", !!usable && !needs);
   chores();
@@ -2495,6 +2525,7 @@ function animate(dt) {
   // Wide shelves are marked where the hero would reach in.
   if (ring.visible && (near.find || near.door || near.t === "mine")) { ring.position.set(Math.max(near.x - near.hw, Math.min(near.x + near.hw, s.x)), 0.09 + foot(near), Math.max(near.z - near.hd, Math.min(near.z + near.hd, s.z))); ring.scale.setScalar(0.5 + Math.sin(clock * 4) * 0.03); }
   else if (ring.visible && near.sill) { ring.position.set(near.sill.x, 0.09, near.sill.z); ring.scale.setScalar(0.55 + Math.sin(clock * 4) * 0.03); }
+  else if (ring.visible && near.desk) { ring.position.set(near.desk.x, 0.12, near.desk.z); ring.scale.setScalar(1.1 + Math.sin(clock * 4) * 0.03); }
   else if (ring.visible) { ring.position.set(near.x, 0.09 + (big ? foot(near) : 0), near.z); ring.scale.setScalar(Math.max(0.55, (near.hw ? Math.max(near.hw, near.hd) : near.r * (near.size || 1)) + 0.25) + Math.sin(clock * 4) * 0.03); }
   signs.show(foes, foot);
   const f = closestFoe(6.5);
@@ -2531,6 +2562,7 @@ function animate(dt) {
   for (const o of world.objects) {
     if (isTree(o.t)) world.fade(o, placing || dist(o) < 15 && seen.some((v, i) => { const x = o.x - v.x, z = o.z - v.z, along = x * SIN + z * COS, side = Math.abs(x * COS - z * SIN); return along > (i ? 0.2 : -0.4) && along < 5.6 && side < (i ? 1.3 : 2.1); }));
     if (o.t === "mine") unloaded(o, haul(o, s, paused ? 0 : dt, dist(o), play));
+    if (o.t === "garage") workshop.live(o, paused ? 0 : dt, life.list);
     if (o.t === "gate") { const leaf = o.g.userData.leaf, open = dist(o) < 1.5 || life.near(o) ? -1.45 : 0; if (leaf) leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 9); }
     if (o.t === "furnace") {
       const hot = o.hot > clock;

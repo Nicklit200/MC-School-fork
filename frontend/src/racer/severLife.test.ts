@@ -45,9 +45,9 @@ import { HOMES, home as house } from '../../sever/homes.js'
 import { BUILDS, FOLK } from '../../sever/data.js'
 
 const ALL = Object.keys(FOLK), DONE = -9999
-const HOMES_AT: Record<string, [number, number]> = { gunsmith: [-8, 14], carpenter: [-13, 8], smelter: [-14, 0] }
+const HOMES_AT: Record<string, [number, number]> = { gunsmith: [-8, 14], carpenter: [-13, 8], smelter: [-14, 0], mechanic: [14, 8] }
 const folk = (who = ALL, t = DONE) => Object.fromEntries(who.map((k) => [k, { x: HOMES_AT[k][0], z: HOMES_AT[k][1], t }]))
-const STATIONS = [{ t: 'bench', x: -3, z: 5, rot: 0 }, { t: 'saw', x: -6, z: 5, rot: 0 }, { t: 'furnace', x: -8.5, z: 2, rot: 0 }, { t: 'gunbench', x: -3, z: 9, rot: 0 }]
+const STATIONS = [{ t: 'bench', x: -3, z: 5, rot: 0 }, { t: 'saw', x: -6, z: 5, rot: 0 }, { t: 'furnace', x: -8.5, z: 2, rot: 0 }, { t: 'gunbench', x: -3, z: 9, rot: 0 }, { t: 'garage', x: 7, z: 7, rot: 0 }]
 // The same luck in every run.
 const luck = (n: number) => () => ((n = (n * 16807) % 2147483647) / 2147483647)
 function village(more: object = {}, extra: Record<string, unknown> = {}) {
@@ -340,14 +340,14 @@ describe('Sever talks', () => {
     Object.assign(v.s, { zone: 0 })
     v.life.start()
     const hello = (TALKS as any[]).filter((t) => t.when?.({ ...mood(v.s), news: 'home' }) && !t.when(mood(v.s))).map((t) => t.say.map(([, x]: string[]) => x).join(' / '))
-    expect(hello.length).toBe(3)
+    expect(hello.length).toBe(4)
     expect(hello).toContain(first())
     v.run(10)
     v.s.wave = 3
     v.run(14)
     Object.assign(v.s, { wave: 0, hordes: 1 })
     v.life.hush = 5
-    expect(first()).toMatch(/отбились|Тишина|Шумные у тебя/)
+    expect(first()).toMatch(/отбились|Отбились|Тишина|Шумные у тебя/)
   })
 
   it('are shown over the head of the one who speaks, one line after the other', () => {
@@ -358,10 +358,13 @@ describe('Sever talks', () => {
     for (const [i, l] of lines.entries()) expect(l.startsWith((FOLK as any)[names[i]].name), l).toBe(true)
   })
 
-  it('have something for everybody: every pair, all three and each alone, short and in plain Russian', () => {
+  it('have something for everybody: every pair, all of them and each alone, short and in plain Russian', () => {
     const count = (...who: string[]) => TALKS.filter((t: any) => partners(t).sort().join() === who.sort().join()).length
     for (const k of ALL) expect(count(k), k).toBeGreaterThan(12)
     for (const [a, b] of [['gunsmith', 'carpenter'], ['carpenter', 'smelter'], ['gunsmith', 'smelter']]) expect(count(a, b), a + b).toBeGreaterThan(11)
+    // The mechanic has come last: a few words with each of them, and with all of them around the fire.
+    for (const k of ['gunsmith', 'carpenter', 'smelter']) expect(count('mechanic', k), k).toBeGreaterThan(3)
+    expect(count('gunsmith', 'carpenter', 'smelter')).toBeGreaterThan(1)
     expect(count(...ALL)).toBeGreaterThan(1)
     for (const t of TALKS as any[]) for (const [k, text] of t.say) {
       expect(ALL, text).toContain(k)
@@ -422,10 +425,10 @@ describe('Sever homes', () => {
   it('are built by him before the eyes of the hero, and ready in time', () => {
     const v = village({ x: 2, z: 13, folk: folk(ALL, 0) }), p = v.of('carpenter'), logs = new Set<number>()
     let hammers = 0, carries = 0
-    v.run(SETTLE - 5, () => { logs.add(p.logs); if (p.at?.id === 'build' && !p.way) hammers += 0.05; if (p.load) { carries++; expect(p.at?.id || 'build').toBe('build') } })
+    v.run(SETTLE - 5, () => { logs.add(p.logs); if (p.at?.id === 'build' && !p.way) hammers += 0.05; for (const q of v.life.list) if (q.load) { carries++; expect(q.at?.id || 'build').toBe('build') } })
     expect([p.home.t, logs.size > 25, hammers > 45, carries > 20, v.g.finished.mock.calls.length]).toEqual(['camp', true, true, true, 0])
     v.run(12)
-    expect([p.home.t, v.g.finished.mock.calls.length]).toEqual(['hut', 3])
+    expect([p.home.t, v.g.finished.mock.calls.length]).toEqual(['hut', ALL.length])
     v.run(60, () => expect(v.life.list.some((q: any) => q.load || (['build', 'fetch'].includes(q.at?.id) && !q.way))).toBe(false))
   })
 })
@@ -435,7 +438,7 @@ describe('Sever people in the game', () => {
   const near = (t: string) => g.world.objects.find((o: any) => o.t === t), run = (sec: number) => { for (let t = 0; t < sec; t += 1 / 30) { g.update(1 / 30); g.animate(1 / 30) } }
   beforeAll(async () => {
     document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
-    // Somebody comes back to a yard with all three of them.
+    // Somebody comes back to a yard with all of them.
     const old = Object.assign(inv.fresh(), { look: { sex: 0, skin: 0, tone: 0, hair: 0, beard: 0, name: 'Ник' }, step: 99, time: 9999, x: 14, z: 14, built: structuredClone(STATIONS), folk: folk() }) as any
     Object.assign(old.count, { 'open:chest': 1, 'open:truck': 1, kill: 1, 'kill:home': 1, house: 1, 'once:gate': 1, 'once:roll': 1, 'equip:weapon': 1, call: 1, 'call:carpenter': 1, 'call:smelter': 1 })
     localStorage.setItem('mindcrafti.sever.v2', JSON.stringify(old))
@@ -450,7 +453,7 @@ describe('Sever people in the game', () => {
 
   it('never take the hand button away from a thing', () => {
     const man = near('friend')
-    expect(g.life.list.length).toBe(3)
+    expect(g.life.list.length).toBe(ALL.length)
     for (const t of ['fire', 'furnace', 'saw', 'gunbench', 'bench', 'well', 'chest']) {
       const o = near(t)
       let mine = 0, all = 0

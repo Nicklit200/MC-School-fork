@@ -265,7 +265,7 @@ function lay(p, u) {
   p.rope.quaternion.setFromUnitVectors(UP, pull.normalize());
 }
 // Grass grows all over the yard. Where the mine stands it is gone, or its blades would hang over the hole.
-function mow(root, { x, z, hw, hd }) {
+export function mow(root, { x, z, hw, hd }) {
   const turf = root.children.find((m) => m.isInstancedMesh);
   if (!turf) return;
   const all = turf.instanceMatrix.array;

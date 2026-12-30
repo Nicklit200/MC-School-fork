@@ -9,6 +9,8 @@ import { Kit, box, cyl, dispose, pose } from "./models.js";
 import { HOMES } from "./homes.js";
 import { SETTLE } from "./world.js";
 import { choose, mood } from "./gossip.js";
+import { jobs, under } from "./bay.js";
+import { arms, hang, laid, posture, spotOf, strokes, tools } from "./workshop.js";
 
 const CALM = 1.35, ASIDE = 2.6, HURRY = 4.3, SHY = 2, EVERY = 90, AGAIN = 2400, NEAR = 7.5;
 // How often he does what, and for how many seconds.
@@ -41,8 +43,11 @@ const ARMS = {
   // How each of them just stands there.
   gunsmith() { hold(-0.62, 0, 0.2, -1.5, 0, 0.95, -0.62, 0, -0.2, -1.38, 0, -0.95, 0, 0); },
   carpenter() { hold(0.32, 0, -0.62, -1.25, 0, 0.9, 0.32, 0, 0.62, -1.25, 0, -0.9, 0.02, 0); },
-  mechanic() { hold(-0.5, 0, 0.12, -1.02, 0, 0.12, -0.5, 0, -0.12, -1.02, 0, -0.12, 0.02, 0.05); },
+  // His thumbs in the straps of his overall.
+  mechanic() { hold(-0.32, 0, -0.42, -1.72, 0, 0.62, -0.32, 0, 0.42, -1.72, 0, -0.62, -0.04, 0); },
   smelter() { hold(0.38, 0, -0.16, -0.6, 0, 0.75, 0.38, 0, 0.16, -0.6, 0, -0.75, 0, 0.03); },
+  // What only the mechanic does, see workshop.js.
+  ...arms(hold),
 };
 // What he holds while he works. The handle points along the forearm or up from it.
 const TOOLS = {
@@ -53,19 +58,23 @@ const TOOLS = {
   log: () => new Kit().add("wood", cyl, 0xdccb92, [0.2, 0.62, 0.05], [0.16, 1.75, 0.16], [Math.PI / 2 - 0.12, 0, 0]).add("plain", cyl, 0xf6d9a4, [0.2, 0.725, 0.925], [0.14, 0.012, 0.14], [Math.PI / 2 - 0.12, 0, 0]),
   stone: () => new Kit().add("rock", box, 0xc8bdbd, [0, 0.2, 0.4], [0.46, 0.28, 0.32], [0, 0.1, 0.05]),
   drink: () => new Kit().add("shiny", cyl, 0xb9c4c8, [0, 0.03, 0.03], [0.1, 0.12, 0.1]),
+  ...tools,
 };
-const HANG = { nail: Math.PI / 2, saw: Math.PI * 0.86, file: Math.PI * 0.9, poke: Math.PI * 0.94, drink: Math.PI / 2 };
+const HANG = { ...hang, nail: Math.PI / 2, saw: Math.PI * 0.86, file: Math.PI * 0.9, poke: Math.PI * 0.94, drink: Math.PI / 2 };
 // What he carries to the house he builds.
 const loadOf = (p) => (p.k === "smelter" ? "stone" : "log");
 // What everybody does at his station, one after the other.
-const CRAFT = { gunsmith: ["file", "nail"], carpenter: ["saw", "nail"], smelter: ["poke", "poke"], mechanic: ["nail", "file"] };
+const CRAFT = { gunsmith: ["file", "nail"], carpenter: ["saw", "nail"], smelter: ["poke", "poke"], mechanic: ["turn", "turn"] };
 // One stroke of it: seconds between two, the sound, what flies about, and how far in front of him.
 const STROKE = {
   nail: { every: 1 / 1.75, at: 0.76, pause: (n) => n % 9 > 4, sound: "nail", chips: [0xe6cfae, 0xb8946c], n: 2, size: 0.045, metal: [0xffd060, 0xffb040] },
   saw: { every: 0.873, at: 0.2, pause: (n) => (n * 0.873) % 9 > 6.4, sound: "handsaw", chips: [0xf0d8a8, 0xe2c188], n: 3, size: 0.035 },
   file: { every: 0.698, at: 0.2, pause: (n) => (n * 0.698) % 8 > 5.8, sound: "rasp", chips: [0xffd060, 0xff9030], n: 1, size: 0.022 },
   poke: { every: 2.03, at: 0.25, pause: (n) => (n * 2.03) % 7 > 4.8, sound: "poke", chips: [0xff9030, 0xffd060, 0xff5a20], n: 4, size: 0.03 },
+  ...strokes,
 };
+// The mechanic is at his work all day.
+const KEEN = { mechanic: 1.6 };
 
 // The smoke over the chimneys: one drawing for all of them, moved by the graphics chip.
 function smoke() {
@@ -135,7 +144,10 @@ export function createLife(g) {
     work(p) {
       const b = built(s, FOLK[p.k].at), o = b && g.world.objects.find((v) => v.built === b);
       if (!o) return [];
-      const deep = (o.r || 0) + 0.5, hands = CRAFT[p.k][(p.turn = (p.turn || 0) + 1) % 2];
+      p.turn = (p.turn || 0) + 1;
+      // In the garage every place has its own work. Between two of them he is drawn to the old pickup.
+      if (b.t === "garage") { const all = jobs(o, b.grade || 0, !!built(s, "moto"), p.turn), car = g.world.objects.find((v) => v.t === "truck"); return [...(car && p.turn % 4 === 1 ? under(car).map((q) => ({ ...q, bench: car })) : []), ...all.map((q) => ({ ...q, bench: o }))]; }
+      const deep = (o.r || 0) + 0.5, hands = CRAFT[p.k][p.turn % 2];
       return [[0.3, 0.98], [-0.35, 0.98], [0, 0.98], [0.75, 0.98]].map(([x, z]) => beside(o, o.r ? x * 0.5 : x, o.r ? deep + 0.02 : z)).concat([beside(o, 1.45, 0), beside(o, -1.45, 0), beside(o, 0, -1)]).map((q) => ({ ...q, look: o, hands, bench: o }));
     },
     fire: () => { const o = g.world.objects.find((v) => v.t === "fire"); return o ? round(o, 1.38).map((q) => ({ ...q, hands: "warm" })) : []; },
@@ -157,7 +169,7 @@ export function createLife(g) {
       if (q) { go(p, { id: "fire", ...q }); p.left = 1e9; } else Object.assign(p, { at: { id: "wait", x: p.o.x, z: p.o.z }, left: 5, way: null });
       return;
     }
-    const due = hush < 30 && far(p.o, s) < 16, order = Object.entries(ROUND).filter(([id]) => id !== p.was).map(([id, [often]]) => [id, dice() * often * (id === "chat" && due ? 4 : 1)]).sort((a, b) => b[1] - a[1]);
+    const due = hush < 30 && far(p.o, s) < 16, order = Object.entries(ROUND).filter(([id]) => id !== p.was).map(([id, [often]]) => [id, dice() * often * (id === "chat" && due ? 4 : id === "work" ? KEEN[p.k] || 1 : 1)]).sort((a, b) => b[1] - a[1]);
     // With a log on his shoulder there is only one way.
     if (p.load && !done(p)) order.unshift(["build"]);
     else p.load = false;
@@ -219,15 +231,17 @@ export function createLife(g) {
     // From a thing he goes only if there is a place further away, out of his way in any case.
     if (best && (bd < 5 || !thing)) p.aside = { ...best, until: now + 1.4 };
   }
-  const FIXED = ["fire", "well", "bench", "saw", "furnace", "gunbench", "stove", "sofa", "board", "radio", "siren", "bike"];
+  const FIXED = ["fire", "well", "bench", "saw", "furnace", "gunbench", "stove", "sofa", "board", "radio", "siren", "bike", "garage"];
   // The thing he stands at, if the hero could use it.
-  const blocking = (p) => g.world.objects.find((o) => o !== p.o && (FIXED.includes(o.t) || o.store) && edge(o, p.o) < 1.25 && (g.usable?.(o) ?? true));
+  const blocking = (p) => g.world.objects.find((o) => o !== p.o && (FIXED.includes(o.t) || o.store) && edge(o.desk || o, p.o) < 1.25 && (g.usable?.(o) ?? true));
 
   function live(p, dt) {
     const { o } = p, d = far(o, s);
     p.idle += dt;
     p.lit = 0;
     let v = 0;
+    // Whoever lies on his back gets up first.
+    if (p.low > 0.15 && (alarm || p.aside || p.way || !p.at)) { p.low = Math.max(0, p.low - dt * 1.5); p.v = 0; return; }
     if (p.inside) {
       if (alarm || (p.wait -= dt) > 0) return;
       // Out again: first the door, then he.
@@ -338,6 +352,7 @@ export function createLife(g) {
     const n = Math.floor(p.t / k.every - k.at);
     if (n <= p.n || k.pause(n)) return void (p.n = Math.max(p.n, n));
     p.n = n;
+    if (k.hit) return k.hit(g, { ...spotOf(p), loud: loud(p, 1), near: far(o, s) < 13 });
     if (hands === "poke" && at.bench) at.bench.hot = g.clock() + 1.6;
     if (far(o, s) > 13) return;
     const x = o.x + Math.sin(p.dir) * 0.58, z = o.z + Math.cos(p.dir) * 0.58, metal = hands === "nail" && at.bench?.t === "gunbench";
@@ -372,6 +387,7 @@ export function createLife(g) {
       rig.torso.rotation.x = mix(rig.torso.rotation.x, J[12] + 0.04, w);
       rig.head.rotation.x = mix(rig.head.rotation.x, J[13] - J[12] * 0.4, w);
     }
+    if (p.k === "mechanic") { p.dt = dt; posture(p, p.t, Math.max(0, Math.min(1, p.w))); }
     // His head follows whoever is near.
     const d = far(o, s), eye = p.lit && d > 1.8 ? 0 : d < 5 ? Math.max(-1, Math.min(1, angle(Math.atan2(s.x - o.x, s.z - o.z) - p.dir))) : 0;
     rig.head.rotation.y += ((Math.abs(eye) > 0.95 && !p.aside ? 0 : eye) - rig.head.rotation.y) * Math.min(1, dt * 5);
@@ -380,7 +396,7 @@ export function createLife(g) {
     for (const k in p.tools) p.tools[k].visible = k === loadOf(p) ? p.load : k === tool && p.w > 0.3 && p.hands === tool;
     place(p);
   }
-  function place(p) { const { o } = p; o.g.position.set(o.x, floor(o), o.z); o.g.rotation.y = p.dir; }
+  function place(p) { const { o } = p, y = floor(o); o.g.position.set(o.x, y, o.z); o.g.rotation.y = p.dir; if (p.low !== undefined) laid(p, y); }
 
   // ---------- his house ----------
   let glance = 0, roofs = -1;
@@ -476,11 +492,12 @@ export function createLife(g) {
     const q = mood(s, news && now - news.t < 240 ? news.id : "", list.filter((p) => !done(p) && !guest(p)).map((p) => p.k));
     // Two are better than one: for a while they wait whether somebody comes by before one of them talks to himself.
     if (list.filter((p) => !guest(p)).length > 1 && !q.news && (hush > -18 || list.some((p) => p.way && p.at?.pal && far(p.at, s) < NEAR))) { for (let i = groups.length; i--;) if (groups[i].length < 2) groups.splice(i, 1); }
-    // First whoever has something new to say, then what was said long ago.
-    for (const [who, old] of [...groups.map((v) => [v, -1]), ...groups.map((v) => [v, now - AGAIN])]) {
+    // First whoever has a word about what has just happened, also in company. Then something new, then what was said long ago.
+    const hot = (t) => !!t.when && !t.when({ ...q, news: "" });
+    for (const [who, old, must] of [...(q.news ? here.map((p) => [[p], -1, true]) : []), ...groups.map((v) => [v, -1]), ...groups.map((v) => [v, now - AGAIN])]) {
       q.fire = who.every((p) => p.at.id === "fire");
       const t = choose(who.map((p) => p.k), q, said, dice, old);
-      if (!t) continue;
+      if (!t || (must && !hot(t))) continue;
       const cast = t.say.map(([k]) => who.find((p) => p.k === k));
       // There has to be room for every line of it, or nobody begins.
       if (!t.say.every(([, text], i) => say(cast[i], text))) { say(null, ""); continue; }

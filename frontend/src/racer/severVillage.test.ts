@@ -64,7 +64,9 @@ describe('Sever people', () => {
   })
 
   it('sit somewhere else in every game, and stay there once it is drawn', () => {
-    const seen: Record<string, Set<string>> = { lodge: new Set(), adit: new Set(), cell: new Set() }
+    const seen: Record<string, Set<string>> = Object.fromEntries(Object.keys(SPOT).map((p) => [p, new Set<string>()]))
+    // The mechanic is drawn with the others as soon as there is a place for him.
+    const all = Object.keys(FOLK).filter((k) => k !== 'mechanic' || Object.keys(SPOT).length > 3)
     for (let i = 0; i < 200; i++) {
       const s = game(), cast = people.draw(s)
       expect(new Set(Object.values(cast)).size).toBe(Object.keys(SPOT).length)
@@ -73,9 +75,9 @@ describe('Sever people', () => {
       expect(people.draw(s)).toEqual(cast)
       expect(again(s).cast).toEqual(cast)
     }
-    for (const p of Object.keys(SPOT)) expect([...seen[p]].sort(), p).toEqual(Object.keys(FOLK).sort())
+    for (const p of Object.keys(SPOT)) expect([...seen[p]].sort(), p).toEqual(all.sort())
     // Damaged ones do not matter.
-    for (const cast of [{ lodge: 'nobody', moon: 'carpenter' }, { lodge: 'carpenter', adit: 'carpenter' }, null]) expect(new Set(Object.values(people.draw(game({ cast })))).size).toBe(3)
+    for (const cast of [{ lodge: 'nobody', moon: 'carpenter' }, { lodge: 'carpenter', adit: 'carpenter' }, null]) expect(new Set(Object.values(people.draw(game({ cast })))).size).toBe(Object.keys(SPOT).length)
   })
 
   it('of games from before the draw: whoever is known already is where he was said to be', () => {

@@ -8,6 +8,8 @@ import { hash, random } from "./loot.js";
 // ---------- how far he gets ----------
 export const isFar = (place) => Object.values(ROADS).some((r) => r.by === "cycle" && r.to === place);
 export const bike = (s) => s.built?.find((b) => b.t === "bike") || null;
+// In the garage the chain gets its oil: he rides so much faster, and steadier.
+export const oiled = (s) => (s.built?.some((b) => b.t === "garage") ? 1.08 : 1);
 // Why he cannot set out for a place now: "none", he has no bicycle, or "home", it stands in the yard and he is out on foot.
 export const grounded = (s, place) => (!isFar(place) ? "" : !bike(s) ? "none" : s.zone && !isFar(s.zone) && !s.cycle?.out ? "home" : "");
 export const WHY = { none: "Пешком не дойти: зомби там слишком быстрые. Нужен велосипед", home: "Велосипед стоит дома, вернитесь за ним" };

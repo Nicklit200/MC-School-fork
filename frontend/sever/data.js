@@ -240,6 +240,8 @@ export const BUILDS = {
   moto: { name: "Мотоцикл", cost: { frame: 1, block: 1, gastank: 1, tyre: 2, battery: 1, steel: 4, bolts: 8, tape: 2 }, note: "Быстрее велосипеда и увозит вдвое больше: 30 ячеек. На каждую поездку нужна канистра бензина.", cells: 30, once: true, at: "garage", lvl: 2, who: "mechanic" },
   radio: { name: "Радиостанция", cost: { chip: 3, ingot: 4, bolts: 4, tape: 2 }, note: "Передайте координаты спасателям.", once: true, at: "bench" },
 };
+// What the garage makes of the bicycle: a bigger box on its rack. No building of its own, the bicycle carries it, see bay.js.
+export const TRUNK = { name: "Большой короб", cost: { plank: 4, ingot: 2, bolts: 4 }, cells: 20, at: "garage", note: "Встаёт на велосипед вместо старого. В багажнике станет 20 ячеек вместо 15." };
 // What it takes to put a broken wall of the old house together again.
 export const MEND = { log: 4, nails: 2 };
 // What came with the house. He may put it elsewhere and turn it, but it cannot be taken apart.

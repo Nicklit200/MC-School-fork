@@ -10,6 +10,7 @@ import { adit, signpost } from "./adit.js";
 import { cage } from "./cage.js";
 import { chainsaw } from "./saw.js";
 import { mine } from "./mine.js";
+import { garage } from "./garage.js";
 import { forge, isTitan, thing, vein } from "./titan.js";
 import { home } from "./homes.js";
 import { part, wreck } from "./wreck.js";
@@ -623,8 +624,10 @@ export function item(k) {
   if (k === "berets") for (const i of [-1, 1]) g.add("plain", ball, 0x2c2a26, [i * 0.17, 0.08, 0.1 + i * 0.05], [0.24, 0.2, 0.56]).add("plain", cyl, 0x2c2a26, [i * 0.17, 0.32, -0.03 + i * 0.05], [0.23, 0.52, 0.26]).add("plain", box, 0x14130f, [i * 0.17, 0, 0.08 + i * 0.05], [0.21, 0.06, 0.54]).add("plain", box, 0x6a6658, [i * 0.17, 0.32, 0.1 + i * 0.05], [0.05, 0.4, 0.02]);
   if (k === "bigpack") g.add("canvas", ball, 0xb8c4a0, [0, 0.42, 0], [0.86, 1.1, 0.6]).add("canvas", box, 0x98a484, [0, 0.24, 0.3], [0.5, 0.36, 0.16]).add("plain", cyl, 0x4a5c4a, [0, 0.98, 0.02], [0.24, 0.86, 0.24], [0, 0, P / 2]).add("plain", box, 0x3b2b1d, [-0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x3b2b1d, [0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("canvas", box, 0x98a484, [0.44, 0.3, 0], [0.16, 0.4, 0.34]).add("canvas", box, 0x98a484, [-0.44, 0.3, 0], [0.16, 0.4, 0.34]);
   // Pictures of what stands at home are taken from the thing itself.
-  if (["furnace", "saw", "gunbench", "loop", "gate", "siren", "bike", "sofa", "table", "chair", "stove", "cabinet", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
+  if (["furnace", "saw", "gunbench", "loop", "gate", "siren", "bike", "moto", "sofa", "table", "chair", "stove", "cabinet", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
   if (k === "mine") return { mesh: (at) => { const m = mine(); m.rotation.set(0.22, -1.12, 0, "XYZ"); at?.add(m); return m; } };
+  if (k === "trunk") return { mesh: (at) => { const m = scenery("bike", 1); at?.add(m); return m; } };
+  if (k === "garage" || k === "pickup") return { mesh: (at) => { const m = k === "garage" ? garage(0) : scenery("truck"); m.rotation.set(0.34, -1.12, 0, "XYZ"); at?.add(m); return m; } };
   // A shelf half full: so one sees at once what it is for.
   if (SHELVES[k]) return { mesh: (at) => { const m = scenery(k, 2, 5); at?.add(m); return m; } };
   return g;
@@ -740,6 +743,7 @@ export function scenery(t, grade = 0, seed) {
   if (t === "arrow") return pointer();
   if (t === "rails") return signpost();
   if (t === "mine") return mine();
+  if (t === "garage") return garage(grade);
   if (t === "titan") return vein();
   if (t === "furnace" && grade > 0) return forge();
   if (t === "adit") return adit(grade);
@@ -839,9 +843,23 @@ export function scenery(t, grade = 0, seed) {
     for (const z of [-0.62, 0.62]) { g.add("plain", new T.TorusGeometry(0.36, 0.035, 7, 24), 0x1a1b1d, [0, 0.4, z], [1, 1, 1], [0, P / 2, 0]).add("shiny", cyl, 0x8a9498, [0, 0.4, z], [0.09, 0.1, 0.09], [0, 0, P / 2]); for (let i = 0; i < 6; i++) rod(0, 0.4, z, 0, 0.4 + Math.sin(i * 1.047) * 0.35, z + Math.cos(i * 1.047) * 0.35, 0.012, 0xb0b8ba); }
     for (const [a, b] of [[[0.4, -0.62], [0.42, -0.06]], [[0.42, -0.06], [0.86, 0.42]], [[0.42, -0.06], [0.96, -0.24]], [[0.88, -0.2], [0.9, 0.44]], [[0.4, -0.62], [0.88, -0.2]], [[0.4, 0.62], [1.08, 0.4]]]) rod(0, a[0], a[1], 0, b[0], b[1], 0.045, 0x3a7a6a);
     rod(-0.28, 1.12, 0.32, 0.28, 1.12, 0.32, 0.03, 0x3a3e40);
-    g.add("plain", ball, 0x241c18, [0, 0.99, -0.26], [0.18, 0.1, 0.32]).add("wood", box, 0xc9a878, [0, 0.98, -0.72], [0.56, 0.34, 0.5]).add("wood", box, 0xe0c294, [0, 1.17, -0.72], [0.6, 0.05, 0.54]).add("shiny", box, 0x4d565a, [0, 0.98, -0.72], [0.58, 0.06, 0.52]);
+    g.add("plain", ball, 0x241c18, [0, 0.99, -0.26], [0.18, 0.1, 0.32]);
+    if (!grade) g.add("wood", box, 0xc9a878, [0, 0.98, -0.72], [0.56, 0.34, 0.5]).add("wood", box, 0xe0c294, [0, 1.17, -0.72], [0.6, 0.05, 0.54]).add("shiny", box, 0x4d565a, [0, 0.98, -0.72], [0.58, 0.06, 0.52]);
+    else {
+      // The big box from the garage: fresh boards, iron at the corners, two straps and a rolled tarpaulin on top.
+      for (let i = 0; i < 3; i++) g.add("wood", box, i % 2 ? 0xd2a062 : 0xe6ba7c, [0, 0.93 + i * 0.17, -0.84], [0.74, 0.16, 0.72]);
+      g.add("wood", box, 0xf0cd90, [0, 1.41, -0.84], [0.8, 0.06, 0.78]);
+      for (const x of [-1, 1]) for (const z of [-1, 1]) g.add("shiny", box, 0x4d565a, [x * 0.36, 1.12, -0.84 + z * 0.35], [0.07, 0.56, 0.07]);
+      for (const x of [-0.2, 0.2]) g.add("plain", box, 0x5a3324, [x, 1.13, -0.84], [0.06, 0.62, 0.76]).add("shiny", box, 0xd8b45a, [x, 1.3, -0.45], [0.08, 0.07, 0.02]);
+      g.add("canvas", cyl, 0x98a484, [0, 1.53, -0.86], [0.2, 0.7, 0.2], [0, 0, P / 2]);
+    }
     for (const x of [-1, 1]) g.add("canvas", box, 0xa8a878, [x * 0.24, 0.58, -0.66], [0.14, 0.36, 0.42]);
     rod(0.06, 0.4, -0.1, 0.26, 0.02, -0.14, 0.025, 0x3a3e40);
+  }
+  // A stand-in until the motorcycle has its own picture.
+  if (t === "moto") {
+    for (const z of [-0.68, 0.7]) g.add("plain", new T.TorusGeometry(0.33, 0.09, 6, 16), 0x1a1b1d, [0, 0.42, z], [1, 1, 1], [0, P / 2, 0]).add("shiny", cyl, 0x8a9498, [0, 0.42, z], [0.2, 0.14, 0.2], [0, 0, P / 2]);
+    g.add("shiny", box, 0x7a868a, [0, 0.52, 0.02], [0.34, 0.36, 0.5]).add("shiny", ball, 0x9c3c2a, [0, 0.9, 0.16], [0.36, 0.3, 0.62]).add("plain", box, 0x241c18, [0, 0.86, -0.36], [0.3, 0.12, 0.6]).add("shiny", cyl, 0x3a3e40, [0, 1.14, 0.46], [0.04, 0.8, 0.04], [0, 0, P / 2]).add("glow", ball, 0xfff0c0, [0, 0.96, 0.62], [0.2, 0.2, 0.12]).add("canvas", box, 0x8a8a64, [0, 0.98, -0.8], [0.62, 0.4, 0.4]);
   }
   if (t === "wreck") wreck(g, grade || {}, { cyl, box, ball, blade }, seed);
   // What zombies leave of a wall: two stumps and a low heap, easy to step over.

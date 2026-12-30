@@ -1,21 +1,23 @@
 // What the people say to each other and to him while they go about their day. Only words and when they fit, no picture.
-// Семён is a gruff gunsmith, Егор a warm and slow carpenter, Тимур a dry smelter. They say "ты". Nothing here may depend on
+// Семён is a gruff gunsmith, Егор a warm and slow carpenter, Тимур a dry smelter, Михалыч a cheerful grumbler who talks to
+// engines as if they were people. They say "ты". Nothing here may depend on
 // whether the hero is a man or a woman.
 import { FORT } from "./data.js";
-import { built, current, fortHp, maxHp } from "./inventory.js";
+import { built, current, fortHp, levelOf, maxHp } from "./inventory.js";
 import { room, used } from "./stock.js";
 import { line } from "./people.js";
 
-const S = "gunsmith", E = "carpenter", T = "smelter";
+const S = "gunsmith", E = "carpenter", T = "smelter", M = "mechanic";
 // What is going on, read from the state once for every talk. news: what has just happened, homes: who is still building his.
 export function mood(s, news = "", homes = []) {
   // Where somebody was found is another place in every game.
-  const from = (k) => Object.keys(s.cast || {}).find((p) => s.cast[p] === k) || { [S]: "cell", [E]: "lodge", [T]: "adit" }[k];
+  const from = (k) => Object.keys(s.cast || {}).find((p) => s.cast[p] === k) || { [S]: "cell", [E]: "lodge", [T]: "adit", [M]: "cab" }[k];
   const all = room(s), n = used(s), forts = s.built.filter((b) => FORT.includes(b.t)), made = (k) => s.count["craft:" + k] > 0, step = (k) => (s.folk[k] ? line(s, k)?.id : "");
   return {
     news, full: !!s.count["open:chest"] && n >= all * 0.9, empty: !!s.count["open:chest"] && n <= Math.max(3, all * 0.2),
     hungry: s.food < 40, thirsty: s.water < 40, hurt: s.hp < maxHp(s) * 0.6, strong: s.home.grade > 0, chainsaw: made("chainsaw"), minigun: made("minigun"), mine: !!built(s, "mine"), titan: made("titanbar"),
     walls: forts.length > 0, cracked: forts.some((b) => b.hp < fortHp(b, s) * 0.6), won: s.hordes > 0, siren: !!built(s, "siren"), bare: !s.gear.gun, few: !!s.gear.gun && s.gear.gun.w < 8,
+    garage: !!built(s, "garage"), lift: levelOf(s, "garage") > 1, bike: !!built(s, "bike"), moto: !!built(s, "moto"), trunk: !!built(s, "bike")?.grade,
     furnace: !!built(s, "furnace"), builds: (k) => homes.includes(k), step, from, here: (k) => !!s.folk[k] && !s.folk[k].raw, task: (k) => !!current(s)?.tasks.some((t) => t.key === k),
   };
 }
@@ -95,6 +97,25 @@ export const TALKS = [
   talk((q) => q.fire, [E, "Хорошо у огня."], [S, "Дым в глаза."], [T, "Это не дым. Это уют."]),
   talk(null, [S, "Кто ночью дежурит?"], [T, "Печь."], [E, "И сверчок."]),
   talk(null, [E, "Хорошая у нас деревня."], [S, "Три дома и костёр."], [T, "Столица."]),
+
+  // ---------- the mechanic with each of them, and all four around the fire ----------
+  talk(null, [M, "Семён, ключ на двенадцать не брал?"], [S, "Брал. Вернул. На тринадцать."]),
+  talk(null, [S, "Ты с мотором разговариваешь?"], [M, "Он хоть отвечает по делу."]),
+  talk(null, [M, "Твой ствол стучит."], [S, "Это не ствол. Это ты под пикапом."]),
+  talk((q) => q.garage, [S, "Масло моё не видел?"], [M, "Видел. Хорошее было масло."]),
+  talk((q) => q.moto, [S, "Твой мотоцикл слышно за три версты."], [M, "Пусть знают, кто едет."]),
+  talk(null, [M, "Егор, доска скрипит. Смажь."], [E, "Доску не смазывают. С ней дружат."]),
+  talk(null, [E, "Твой дом гремит, когда ветер."], [M, "Это не гремит. Это холостой ход."]),
+  talk((q) => q.here(E) && q.garage, [E, "Гараж из железа. Холодно же."], [M, "Зато жуки не съедят."]),
+  talk((q) => q.trunk, [E, "Короб на велосипеде из моих досок."], [M, "Доски твои, болты мои. Поровну."]),
+  talk((q) => q.builds(M), [E, "Дверь у тебя от автобуса."], [M, "Зато закрывается по расписанию."]),
+  talk(null, [M, "Тимур, поршень отольёшь?"], [T, "Отолью. Нарисуй."], [M, "Он круглый."]),
+  talk(null, [T, "Что у тебя капает?"], [M, "Не капает. Метит территорию."]),
+  talk(null, [M, "Подшипник бы мне."], [T, "Шарики отлить могу. Терпение сам найдёшь."]),
+  talk((q) => q.lift, [T, "Сваркой глаза слепишь."], [M, "А ты дымом. Мы квиты."]),
+  talk((q) => q.mine, [M, "Вагонетке бы колёса смазать."], [T, "Не трогай. Она поёт."]),
+  talk((q) => q.fire, [M, "Помню, ехали мы на море."], [S, "Доехали?"], [M, "Почти."], [T, "Мотор?"], [M, "Тёща."], [E, "Бывает."]),
+  talk(null, [E, "Четыре дома. Уже улица."], [T, "Назовём?"], [M, "Гаражная."], [S, "Кто бы сомневался."]),
 
   // ---------- the gunsmith alone, with the hero in sight ----------
   talk(null, [S, "Тихо сегодня. Не нравится мне это."]),
@@ -195,6 +216,34 @@ export const TALKS = [
   talk((q) => q.builds(T), [T, "Стена холодная. Зато честная."]),
   talk((q) => q.news === "home", [T, "С возвращением. Печь скучала. Я нет."]),
   talk((q) => q.news === "won", [T, "Шумные у тебя соседи."]),
+  // ---------- the mechanic alone ----------
+  talk(null, [M, "Ну что, родимая, где у тебя болит?"]),
+  talk(null, [M, "Любой мотор хочет жить. Ему только помочь надо."]),
+  talk(null, [M, "Лишних деталей не бывает. Бывает мало ума."]),
+  talk(null, [M, "Гайка упала. Теперь она в другом мире."]),
+  talk(null, [M, "Стучит, значит, живой."]),
+  talk(null, [M, "Инструмент любит, когда его кладут на место."]),
+  talk(null, [M, "Пикап этот я ещё подниму. Дай срок."]),
+  talk(null, [M, "Руки мыть бесполезно. Это уже цвет."]),
+  talk(null, [M, "Раньше пробки ругали. А теперь скучаю."]),
+  talk(null, [M, "Синяя изолента крепче клятвы."]),
+  talk((q) => q.from(M) === "cell", [M, "Клетка скрипела. Смазать бы, да нечем было."]),
+  talk((q) => q.from(M) === "lodge", [M, "В сторожке я часы починил. Время не пошло."]),
+  talk((q) => q.from(M) === "adit", [M, "В штольне вагонетка скрипела. Не уснуть."]),
+  talk((q) => q.from(M) === "cab", [M, "Комбайн жалко. Последний рейс красивый был."]),
+  talk((q) => q.hungry, [M, "На пустом баке далеко не уедешь. Поешь."]),
+  talk((q) => q.thirsty, [M, "Радиатор сухой. Попей воды."]),
+  talk((q) => q.hurt, [M, "Кузов помят. Залатай, пока не заржавело."]),
+  talk((q) => q.full, [M, "На складе тесно, как в автобусе утром."]),
+  talk((q) => q.empty, [M, "Полки пустые. Хоть танцуй."]),
+  talk((q) => q.bike && !q.trunk && q.garage, [M, "На велосипед бы короб побольше. Доски есть?"]),
+  talk((q) => q.lift, [M, "Подъёмник есть. Спина прислала благодарность."]),
+  talk((q) => q.moto, [M, "Слышишь, как урчит? Сытый."]),
+  talk((q) => q.step(M) === "bench", [M, "Под дождём гайки крутить? Мне бы крышу."]),
+  talk((q) => q.step(M) === "up2", [M, "Нужен подъёмник. Спина не казённая."]),
+  talk((q) => q.builds(M), [M, "Стены есть, двери есть. Осталось сигналить."]),
+  talk((q) => q.news === "home", [M, "С возвращением. Транспорт цел, водитель тоже."]),
+  talk((q) => q.news === "won", [M, "Отбились? А я под машиной лежал, думал, гроза."]),
 ];
 export const partners = (t) => [...new Set(t.say.map(([k]) => k))];
 // What these people could say now. said: when each talk was heard last, a map that belongs to the caller. What has just
