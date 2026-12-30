@@ -175,9 +175,9 @@ export function stock(W, kind, name, x, z, turn, o, R, [w, d], lift, line) {
   const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn)), l = W.l, id = [l, Math.round(x * 5), Math.round(z * 5)].join(":"), spots = kind.spots?.(o) || kind.cells(o);
   const f = {
     t: "find", find: true, kind, id, o, x, z, y: W.batch.base + lift, l, turn, R, line, name: o.title || (o.kind === "pickup" ? "Кузов пикапа" : kind.name), pool: typeof o.loot === "string" ? o.loot : (name === "rack" || name === "shelf" || name === "wallshelf") && POOL_OF[o.goods] || kind.pool,
-    hw: (w * c + d * s) / 2, hd: (w * s + d * c) / 2, r: 0, spots, list: null, at: new Map(), seen: !!kind.open || o.kind === "pickup", lock: o.lock ?? kind.lock ?? null, sure: o.sure || {}, once: o.once || null, part: o.part || null, empty: false,
+    hw: (w * c + d * s) / 2, hd: (w * s + d * c) / 2, r: 0, spots, list: null, at: new Map(), seen: !!kind.open || o.kind === "pickup", lock: o.lock ?? kind.lock ?? null, sure: o.sure || {}, once: o.once || null, piece: o.part || null, empty: false,
   };
-  if (f.part) f.name = ITEMS[f.part].name;
+  if (f.piece) f.name = ITEMS[f.piece].name;
   // The side that looks at the camera fills first.
   const seen = ([, , , , , , t = 0]) => { const a = turn + t; return Math.cos(a) > 0.5 || Math.sin(a) > 0.5; };
   f.order = spots.map((_, i) => i).sort((a, b) => seen(spots[b]) - seen(spots[a]));
@@ -199,7 +199,7 @@ export function recall(W, f) {
 const tierOf = (f) => Math.max(f.kind.tier ?? 0, f.R?.tier || 0, f.kind.lock === "safe" ? 1 : 0);
 // Fills the list: from memory if the hero was here lately, otherwise by the dice.
 export function fill(W, f) {
-  if (f.part) { f.list = lies(W.state, f.part) ? [{ k: f.part, n: due(f.part) }] : []; f.empty = !f.list.length; return f.list; }
+  if (f.piece) { f.list = lies(W.state, f.piece) ? [{ k: f.piece, n: due(f.piece) }] : []; f.empty = !f.list.length; return f.list; }
   if (f.list) return f.list;
   const old = W.state.places[W.zone]?.loot?.[f.id], list = Array(f.spots.length).fill(null);
   if (old) (old.s || []).forEach(([k, n, c, w], i) => { if (!ITEMS[k] || i >= list.length) return; list[i] = { k, n, ...(w ? { w } : {}) }; f.at.set(list[i], c); });
@@ -231,7 +231,7 @@ function render(W, view) {
     b.at(f.x, f.z, f.turn, f.y).on(f.line ? { part: f.line, hung: 1 } : {}, () => {
       if (f.seen && !f.kind.open) f.kind.lid?.(b, f.o);
       if (f.lock === "bar" && f.kind.boards) { const [w, z, low] = f.kind.boards; for (const [y, r] of [[low, 0.12], [low + 0.42, -0.1]]) b.box("wood", 0xdcc09a, 0, y, z, w, 0.18, 0.04, 0, 0, r); }
-      if (f.part) { if (f.list.length) STANDS[f.part].part(b, f.list[0].n); }
+      if (f.piece) { if (f.list.length) STANDS[f.piece].part(b, f.list[0].n); }
       else if (f.seen) for (const o of f.list) if (o && f.at.has(o)) pile(b, o, f.spots[f.at.get(o)], f.kind.loose || !f.kind.open);
     });
   }

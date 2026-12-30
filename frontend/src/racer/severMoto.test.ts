@@ -294,7 +294,7 @@ describe('Sever ride on the motorcycle', () => {
     const wood = empty()
     wood.things = [{ k: 'log', x: 0.1, z: 9, w: 1.7, d: 0.32, high: 0, hit: false, bumped: false, turn: 0, n: 0 }]
     expect(steps(wood, 1).map((e) => e.t)).toEqual(['trip'])
-    expect(wood.hp).toBe(89)
+    expect(wood.hp).toBe(84)
   })
 
   it('can be lost, and nobody who only holds one finger down comes through', () => {
@@ -317,7 +317,7 @@ describe('Sever ride on the motorcycle', () => {
     const sleepy = await share('sleepy'), normal = await share('normal'), good = await share('good')
     expect(sleepy).toBeLessThan(0.45)
     expect(normal).toBeGreaterThan(0.52)
-    expect(normal).toBeLessThan(0.86)
+    expect(normal).toBeLessThan(0.92)
     expect(good).toBeGreaterThan(0.75)
   }, 120000)
 })
@@ -337,7 +337,7 @@ describe('Sever motorcycle in the world', () => {
     const s = game({ built: [bike(), moto()], cycle: { ...inv.fresh().cycle, out: 'moto', tank: 2 } }), one = world(s, 3)
     expect([one.at('moto').length, one.at('bike').length, one.at('moto')[0].store.t]).toEqual([1, 0, 'moto'])
     const alone = world(game({ built: [bike()] }), 3), [wreck] = alone.at('oldmoto')
-    expect([wreck.part, wreck.empty]).toEqual(['gastank', false])
+    expect([wreck.piece, wreck.empty]).toEqual(['gastank', false])
     // A strong group stands around it, and it is gone with the tank.
     const near = (w: any) => w.spawns.filter((f: any) => f.guard && Math.hypot(f.x - wreck.x, f.z - wreck.z) < 4).map((f: any) => f.kind)
     expect(near(alone.w).sort()).toEqual(['heavy', 'heavy', 'runner', 'runner', 'walker', 'walker'])
@@ -425,7 +425,7 @@ describe('Sever motorcycle in the game', () => {
     g.changed()
     expect([g.goal().zone, g.goal().tip]).toEqual([3, 'Бензобак: Грузовое депо, разбитый мотоцикл'])
     await travel(3)
-    const wreck = g.world.objects.find((o: any) => o.part)
+    const wreck = g.world.objects.find((o: any) => o.piece)
     expect([g.goal().at === wreck, wreck.t]).toEqual([true, 'oldmoto'])
     Object.assign(s, { x: wreck.x + 1.3, z: wreck.z + 0.3 })
     run(0.2)
@@ -440,7 +440,7 @@ describe('Sever motorcycle in the game', () => {
     // Without room for it he comes back later.
     await travel(0)
     await travel(3)
-    expect(g.world.objects.find((o: any) => o.part).empty).toBe(true)
+    expect(g.world.objects.find((o: any) => o.piece).empty).toBe(true)
   }, 60000)
 
   it('is ridden where the road is not free: lost once, ridden again, and only one canister gone', async () => {

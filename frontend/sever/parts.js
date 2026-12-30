@@ -72,8 +72,8 @@ export function createParts(g) {
     // The first time he comes near enough on this trip, he sees something in the grass.
     glimpse() {
       // A part of the motorcycle: he sees it before he can reach it.
-      const at = g.world.objects.find((v) => v.part) || g.world.place?.finds.find((v) => v.part && (!v.R || v.R.open));
-      if (at && !at.empty && !at.told && !(s.l || 0) && Math.hypot(at.x - s.x, at.z - s.z) < 7) { at.told = true; g.speak(LIE[at.part].spy); }
+      const at = g.world.objects.find((v) => v.piece) || g.world.place?.finds.find((v) => v.piece && (!v.R || v.R.open));
+      if (at && !at.empty && !at.told && !(s.l || 0) && Math.hypot(at.x - s.x, at.z - s.z) < 7) { at.told = true; g.speak(LIE[at.piece].spy); }
       const o = g.world.objects.find((v) => v.t === "wreck");
       if (!o || o.empty || o.told || Math.hypot(o.x - s.x, o.z - s.z) > 7.5) return;
       o.told = true;
@@ -81,7 +81,7 @@ export function createParts(g) {
     },
     // He takes one of the four parts of the motorcycle from where it lies. Both wheels fit into one cell.
     lift(o) {
-      const k = o.part, all = due(k) - own(s, k), n = all - g.bring(s, k, all);
+      const k = o.piece, all = due(k) - own(s, k), n = all - g.bring(s, k, all);
       if (!n) return g.fail("Ваш инвентарь полон");
       o.empty = true;
       if (o.find) g.world.place.redraw(o);

@@ -373,7 +373,7 @@ export function createWorld(scene, s, arrive) {
   // Now and then something with a part for a bicycle rusts away in the grass. It keeps clear of everything, harvested or not.
   const w = zone && s.cycle?.wreck?.zone === zone && s.cycle.wreck, at = w && lair(w, spots[0], free);
   if (at) add("wreck", at.x, at.z, at.rot, { r: 0.7, fill: w, empty: !!w.got, name: WRECK[w.cart] });
-  if (scrap) { const fill = { got: !lies(s, "gastank") }; add("oldmoto", ...scrap, 0.9, { part: "gastank", fill, empty: fill.got, name: "Разбитый мотоцикл" }); }
+  if (scrap) { const fill = { got: !lies(s, "gastank") }; add("oldmoto", ...scrap, 0.9, { piece: "gastank", fill, empty: fill.got, name: "Разбитый мотоцикл" }); }
   plan.length = 0;
   // To the wood and the quarry he walks: what he rides comes along only when he has been further out on the same outing.
   if (zone && !place) { const ride = s.cycle?.out && waiting(s); if (ride) add(ride.t, spots[0][0] + 1.6, spots[0][1] + 0.4, 0.6, { built: ride, store: ride, name: BUILDS[ride.t].name }); }

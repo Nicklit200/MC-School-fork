@@ -64,13 +64,14 @@ export function cockpit(soft) {
   fan.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
   fan.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   fan.setIndex(idx);
+  // It is added to the picture as it is, and it stays pale: nobody may be lost in it who comes towards him.
   const light = new T.ShaderMaterial({
-    transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { glow: { value: 0.1 }, hue: { value: new T.Color(0xffe0a6) } },
+    transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { glow: { value: 0.085 }, hue: { value: new T.Color(0xffe0a6) } },
     vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-    fragmentShader: "uniform float glow; uniform vec3 hue; varying vec2 vU; void main() { float k = glow * exp(-vU.x * vU.x * 3.4) * pow(1. - vU.y, 1.25) * smoothstep(0., .03, vU.y); gl_FragColor = vec4(hue * k, 1.);\n#include <colorspace_fragment>\n}",
+    fragmentShader: "uniform float glow; uniform vec3 hue; varying vec2 vU; void main() { float k = glow * exp(-vU.x * vU.x * 3.4) * pow(1. - vU.y, 1.25) * smoothstep(0., .03, vU.y); gl_FragColor = vec4(hue * k, 1.); }",
   });
   for (const lift of [-0.055, -0.03, -0.008, 0.012]) { const m = new T.Mesh(fan, light); m.rotation.x = lift; m.renderOrder = 3; m.frustumCulled = false; beam.add(m); }
-  const pool = new T.Mesh(new T.PlaneGeometry(9, 26).rotateX(-P / 2), new T.MeshBasicMaterial({ map: soft, color: 0xffcf80, transparent: true, opacity: 0.26, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
+  const pool = new T.Mesh(new T.PlaneGeometry(9, 26).rotateX(-P / 2), new T.MeshBasicMaterial({ map: soft, color: 0xffcf80, transparent: true, opacity: 0.2, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
   pool.renderOrder = 1;
   pool.frustumCulled = false;
   let turn = 0;
@@ -89,7 +90,7 @@ export function cockpit(soft) {
       turning.position.y = sin(clock * (60 + rev * 60)) * shiver;
       speed.rotation.y = 2.3 - 4.6 * min(1, pace * 0.72 + sin(clock * 7) * 0.006);
       revs.rotation.y = 2.3 - 4.6 * min(1, rev * 0.86 + sin(clock * 31) * 0.012);
-      light.uniforms.glow.value = 0.1 + sin(clock * 27) * 0.004;
+      light.uniforms.glow.value = 0.085 + sin(clock * 27) * 0.004;
       return turn;
     },
     drop() { fan.dispose(); light.dispose(); pool.geometry.dispose(); pool.material.dispose(); },

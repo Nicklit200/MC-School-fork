@@ -24,7 +24,7 @@ export const RIDE = { ...RUN, speed: 11, strafe: 9, ease: 0.6, brake: 0.55, appe
 // hear it from so much farther away. gear: how quickly it is back at full speed, up: so long nobody can throw him again.
 // The crowd: long: how far a piece of it is drawn out along the way, air: how long the breaks are, few: how many wander about,
 // thin: up to so many of the rows are missing on a good day, big: how many of the others are big, rows: the same in the rows from edge to edge, which may have spare more than all others.
-export const MOTO = { ...RIDE, engine: true, speed: 17, strafe: 8.5, ease: 0.8, brake: 0.65, appear: 62, clear: 41, heard: 86, grab: 13, leap: 21, lunge: 3, range: 32, lay: 76, most: 44, spare: 16, start: 54, quiet: 58, knock: 11, stumble: 0.6, touch: 0.84, ram: 6, fall: 25, down: 2, up: 2.2, loud: 1.8, gear: 1.7, long: 0.8, air: 0.5, few: 0.6, big: 0.02, rows: 0.07, thin: 0.4 };
+export const MOTO = { ...RIDE, engine: true, speed: 17, strafe: 8.5, ease: 0.8, brake: 0.65, appear: 62, clear: 41, heard: 86, grab: 13, leap: 21, lunge: 3, range: 32, lay: 76, most: 44, spare: 16, start: 54, quiet: 58, knock: 16, stumble: 0.6, touch: 0.84, ram: 6, fall: 25, down: 2, up: 2.2, loud: 1.8, gear: 1.7, long: 0.8, air: 0.4, few: 0.7, big: 0.02, rows: 0.07, thin: 0.1 };
 // by: what he rides, "moto" or nothing. A road for his feet is run whatever waits for him at its end.
 export const feelOf = (road, by) => (road.by === "foot" ? RUN : by === "moto" || road.by === "moto" ? MOTO : road.by === "cycle" ? RIDE : RUN);
 // What a bite takes, before the armour. The hero has the same health here as everywhere else.
@@ -182,8 +182,8 @@ export function startRun(s, road, back = false, seed = 1, { by = "", knife = fal
     living, dense: living ? 0.6 + 0.4 * share : 0, hard: road.hard || 0, rnd, foes: [], near: [], things: scatter(road, feel.side, rnd, back), beat: 0, pattern: "", song: [], next: living ? feel.start : Infinity, sure: feel.start - 4, reach: cells(), alive: 0,
     kinds: [...new Set((back ? [...road.groups].reverse() : road.groups).flatMap((g) => g.look))], fast: "sprinter",
   };
-  // Big ones wait for a motorcycle on every road. pace: the part of its speed it has now, off: he lies on the ground.
-  if (feel.engine) Object.assign(run, { kinds: [...run.kinds.filter((k) => k !== "heavy"), "heavy"], pace: 1, off: null, rammed: 0, thin: rnd() * feel.thin });
+  // Big ones wait for a motorcycle on every road, but only half as much stands in its way that nobody gets over. pace: the part of its speed it has now, off: he lies on the ground.
+  if (feel.engine) Object.assign(run, { kinds: [...run.kinds.filter((k) => k !== "heavy"), "heavy"], pace: 1, off: null, rammed: 0, thin: rnd() * feel.thin, things: run.things.filter((o, i) => !o.high || i % 2) });
   ahead(run, road, feel);
   return run;
 }
@@ -283,7 +283,8 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
     if (!o.bumped) {
       o.bumped = true;
       // At this speed nobody stops at a tree: it throws him like a big one does.
-      if (feel.engine && o.high && run.mercy <= 0) { fall(run, out, o, feel); run.m = Math.min(run.m, in0); run.x = o.x + (Math.sign(dx) || 1) * (o.w + 0.4); return out; }
+      // Whoever only catches its edge is pushed aside.
+      if (feel.engine && o.high && run.mercy <= 0 && Math.abs(dx) < o.w - 0.05) { fall(run, out, o, feel); run.m = Math.min(run.m, in0); run.x = o.x + (Math.sign(dx) || 1) * (o.w + 0.4); return out; }
       run.slow = feel.stumble;
       if (run.mercy <= 0) { run.hp = Math.max(1, run.hp - Math.max(1, Math.round(feel.knock * (1 - run.armor / 100)))); }
       say(run, out, "trip");
