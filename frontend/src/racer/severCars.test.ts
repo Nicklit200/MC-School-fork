@@ -40,6 +40,8 @@ import * as yard from '../../sever/yard.js'
 // @ts-ignore: plain JS game module
 import * as rules from '../../sever/cars.js'
 // @ts-ignore: plain JS game module
+import { horn } from '../../sever/parking.js'
+// @ts-ignore: plain JS game module
 import * as hall from '../../sever/carbay.js'
 // @ts-ignore: plain JS game module
 import { under } from '../../sever/bay.js'
@@ -274,12 +276,18 @@ describe('«Гром» in the yard', () => {
     run(0.6)
     expect(s.hp).toBe(90)
   })
-  it('draws everybody within twenty metres with its horn, and they stay at the car when he is gone', () => {
+  it('draws everybody in the yard with its horn, and they stay at the car when he is gone', () => {
     beside(1.4, 0.1); run(0.2)
     hands(true); g.press(false); run(1.4)
     const a = g.spawn('walker', c().x + 9, c().z + 5), b = g.spawn('walker', c().x + 14, c().z - 9), d = g.spawn('walker', c().x + 24, c().z)
+    document.querySelector('#floats')!.innerHTML = ''
     g.cars.key('Space'); run(0.1)
-    expect([!!a.lure, !!b.lure, !!d.lure, a.alert, b.alert]).toEqual([true, true, false, false, false])
+    expect([!!a.lure, !!b.lure, !!d.lure, a.alert, b.alert]).toEqual([true, true, true, false, false])
+    // He sees who has heard it.
+    expect([...document.querySelectorAll('#floats .spot')].filter((e) => e.textContent === '!').length).toBeGreaterThan(1)
+    // In other places it reaches twenty metres.
+    expect([rules.LOUD, horn([{ x: 0, z: 19 }, { x: 0, z: 21 }], { x: 0, z: 0 }, rules.LOUD, 0).length]).toEqual([20, 1])
+    g.foes.splice(g.foes.indexOf(d), 1)[0].g.removeFromParent()
     g.cars.out(); run(0.8)
     Object.assign(s, { x: -18, z: 18 }); g.setSneak(true)
     run(12)
@@ -321,6 +329,54 @@ describe('«Гром» in the yard', () => {
     g.load(); empty()
     expect([near(c().x, at[0]), near(c().z, at[1])]).toEqual([true, true])
   })
+  it('says what stops it, where he pulls it to, and goes on as soon as he pulls it away from there', () => {
+    for (const [thing, name] of [[{ t: 'oak' }, 'дерево'], [{ t: 'crate', name: 'Ящик с хламом' }, 'ящик с хламом'], [{ t: 'crate' }, '']] as const) {
+      beside(0.2, 3); run(0.2)
+      hands(true); pull(-Math.sin(c().rot), -Math.cos(c().rot)); run(0.8)
+      const w = rules.spot(c(), 0, -3.4), o = { ...thing, g: new Group(), x: w.x, z: w.z, l: 0, rot: 0, r: 0.5, size: 1 }
+      g.world.objects.push(o)
+      expect(run(8, () => tip().startsWith('Дальше не едет')), name).toBeTruthy()
+      run(0.3)
+      expect([tip(), g.cars.grip.by.o === o]).toEqual(['Дальше не едет' + (name && ': ' + name), true])
+      // Away from it: it rolls, and the line says so.
+      const at = { x: c().x, z: c().z }
+      pull(Math.sin(c().rot), Math.cos(c().rot)); run(2)
+      expect([tip(), Math.hypot(c().x - at.x, c().z - at.z) > 0.5]).toEqual(['Толкаю', true])
+      hands(false); g.stick(0, 0); run(0.2)
+      g.world.objects.splice(g.world.objects.indexOf(o), 1)
+    }
+  })
+  it('never sets him into a wall behind him when he takes hold of it', () => {
+    for (const gapTo of [0.5, 0.56, 0.62]) {
+      const q = c(), p = rules.spot(q, -q.m.hw - gapTo / 2, 0.6), w = rules.spot(q, -q.m.hw - gapTo - 0.4, 0.6), wall = { t: 'crate', g: new Group(), x: w.x, z: w.z, l: 0, rot: 0, r: 0.4, size: 1 }
+      g.world.objects.push(wall)
+      Object.assign(s, p); g.face(Math.atan2(q.x - s.x, q.z - s.z))
+      expect(g.world.blocked(s.x, s.z, 0.2, 'hero'), 'he fits in there').toBe(false)
+      g.cars.grab(q); run(0.4); g.cars.release(); run(0.1)
+      expect(g.world.blocked(s.x, s.z, 0.12, 'hero'), 'and stands free afterwards, ' + gapTo).toBe(false)
+      g.world.objects.splice(g.world.objects.indexOf(wall), 1)
+    }
+  })
+  it('keeps the place it has been pushed to, also when the page goes away in the middle of it', () => {
+    beside(0.2, 3); run(0.2)
+    hands(true); pull(-Math.sin(c().rot), -Math.cos(c().rot)); run(2.5)
+    const saved = [...s.spots.truck]
+    expect(Math.hypot(saved[0] - c().x, saved[1] - c().z)).toBeLessThan(0.8)
+    // Another place, or a faint: the place counts to the last step.
+    const at = [c().x, c().z]
+    g.cars.leave()
+    expect([near(s.spots.truck[0], at[0]), near(s.spots.truck[1], at[1])]).toEqual([true, true])
+    g.press(false); g.stick(0, 0); g.load(); empty()
+  })
+  it('takes acid for him, and says so when somebody knows where he is', () => {
+    beside(1.4, 0.1); run(0.2); hands(true); g.press(false); run(1.4)
+    expect(tip()).toBe('Вас не видно')
+    const f = Object.assign(g.spawn('spitter', s.x + 6, s.z + 2), { alert: true })
+    let line = ''
+    run(14, () => { if (f.alert) line = tip()!; return false })
+    expect([line, s.hp, !!g.cars.sat]).toEqual(['Вас заметили', 100, true])
+    g.cars.out(); run(1)
+  })
   it('pushes a zombie out of its way', () => {
     beside(0.2, 3); run(0.2)
     const p = rules.spot(c(), 0.3, -3), f = Object.assign(g.spawn('walker', p.x, p.z), { think: 99 })
@@ -354,7 +410,9 @@ describe('«Гром» in the yard', () => {
     beside(1.4, 0.1); run(0.2)
     expect(g.nearest()?.what).toBe('seat')
     g.panel.open('craft', { tab: 'carbay', recipe: 'grom' })
-    expect([document.querySelector('.plan h2')!.textContent, document.querySelectorAll('.plan .parts li').length, /дальними местами/.test(document.querySelector('.plan')!.textContent!)]).toEqual(['«Гром»', 5, true])
+    expect([document.querySelector('.plan h2')!.textContent, document.querySelectorAll('.plan .parts li').length, /деталей пока нигде нет/.test(document.querySelector('.plan')!.textContent!)]).toEqual(['«Гром»', 5, true])
+    // Nobody is sent to a place where there is nothing to find yet.
+    expect(/депо|ферма|городок|больница/i.test(document.querySelector('.plan')!.textContent!)).toBe(false)
   })
 })
 

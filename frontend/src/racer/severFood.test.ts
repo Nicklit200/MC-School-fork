@@ -214,16 +214,30 @@ describe('Sever settlement: the common pot', () => {
     const s = with3({ can: 40, stew: 20 })
     expect(village.recipe(s, 'soup').list).toEqual([['can', 16]])
     expect(village.recipe(s, 'dinner').list).toEqual([['stew', 5], ['can', 8]])
-    expect(village.recipe(s, 'feast')).toEqual({ list: [], lack: 'сладкого' })
+    expect(village.recipe(s, 'feast')).toEqual({ list: [], lack: 'сладкого: есть 0 из 18' })
     expect(cook(s, 'feast')).toBe(0)
     const all = village.stock(s)
     expect([cook(s, 'dinner'), all - village.stock(s), s.village.pot.length]).toEqual([49, 49, TIMES])
     expect(49).toBeLessThan(EATS * 3)
     expect(village.recipe(yard(['smelter'], { berry: 40 }), 'soup').lack).toMatch(/еды/)
-    expect([village.recipe(with3({ can: 90 }), 'dinner').lack, village.recipe(with3({ meat: 90 }), 'dinner').lack]).toEqual(['мяса, тушёнки или яиц', 'ещё одного вида еды'])
+    expect([village.recipe(with3({ can: 90 }), 'dinner').lack, village.recipe(with3({ meat: 90 }), 'dinner').lack]).toEqual(['мяса, тушёнки или яиц: есть 0 из 24', 'ещё другой еды: есть 0 из 24'])
     // What he has locked does not go in.
     s.village.lock = { stew: 1, can: 1 }
     expect(village.recipe(s, 'soup').list).toEqual([])
+  })
+
+  it('takes a little of everything when no kind of food is enough alone, and never the same one for two parts', () => {
+    // Shelves full of eight kinds, but little of each.
+    const s = later(yard(ALL.slice(0, 4), { apple: 10, corn: 12, crackers: 8, choco: 8, jam: 6, can: 17, roast: 8, stew: 12 }, { built: [{ ...POT }] })), sum = (l: any[]) => l.reduce((a, [k, n]) => a + n * village.unitOf(k), 0)
+    for (const id of ['soup', 'dinner', 'feast'] as const) {
+      const { list, lack } = village.recipe(s, id), need = village.DISHES[id].need * 4
+      expect([lack, new Set(list.map(([k]: any) => k)).size, sum(list) >= need - 4, sum(list) <= need + 14], id).toEqual(['', list.length, true, true])
+      for (const [k, n] of list as any) expect([Number.isInteger(n), n > 0, n <= has(s, k)], id + ' ' + k).toEqual([true, true, true])
+    }
+    expect(village.recipe(s, 'feast').list.filter(([k]: any) => village.SWEET.includes(k)).length).toBe(2)
+    // After a dinner there is still something to cook.
+    expect(cook(s, 'dinner')).toBeGreaterThan(0)
+    expect(village.recipe(s, 'soup').lack).toBe('')
   })
 
   it('holds two days, feeds them before the shelves do, and they come at once when something is ready', () => {

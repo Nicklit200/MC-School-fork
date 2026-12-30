@@ -12,7 +12,7 @@ export const long = (text) => Math.max(2.2, Math.min(4.5, 1.35 + text.length * 0
 // ---------- where there is room ----------
 // Nothing he needs may be covered. The title and the message below count only as long as they can be read.
 // Where there is no room at all, the numbers and the lines he can do without are covered first.
-const HUD = ["quest", "map", "gear", "build", "saw", "stick", "auto", "quick", "hit", "fire", "use", "sneak", "dock", "me", "foe", "tip", "settle", "howl"], NOW = ["banner", "toast"], SOFT = ["me", "foe", "tip", ...NOW], GAP = 4, HEAD = 9;
+const HUD = ["quest", "map", "gear", "build", "saw", "stick", "auto", "quick", "hit", "fire", "use", "sneak", "dock", "me", "foe", "tip", "settle", "howl", "kin"], NOW = ["banner", "toast"], SOFT = ["me", "foe", "tip", ...NOW], GAP = 4, HEAD = 9;
 let read = -1e9, list = [], field = [0, 0, 0, 0];
 // Reading where things are is dear, so it is done a few times in a second for all plates together.
 function boxes(fresh) {
@@ -24,8 +24,8 @@ function boxes(fresh) {
   field = [pad("--sl") + 3, pad("--st") + 3, innerWidth - pad("--sr") - 3, innerHeight - pad("--sb") * 0.6 - 3];
   // While somebody comes to his help there are black strips above and below, see ally.css, and nothing else is on the screen.
   if (document.body.classList.contains("scene")) { const strip = innerHeight * 0.115 + 3; field[1] = Math.max(field[1], strip); field[3] = Math.min(field[3], innerHeight - strip); return (list = []); }
-  // And the cards of what he has brought or found, which hang at the top for a while.
-  list = [...HUD, ...NOW].map(of).concat([...document.querySelectorAll(".brought")].map((e) => area(e, true))).filter(Boolean);
+  // And the cards of what he has brought or found, which hang at the top for a while, and the buttons he has in a car.
+  list = [...HUD, ...NOW].map(of).concat([...document.querySelectorAll(".brought")].map((e) => area(e, true)), [...document.querySelectorAll("#carbar:not([hidden]) button")].map((e) => area(e))).filter(Boolean);
   return list;
 }
 const hits = (l, t, w, h, all) => all.some((b) => b.left < l + w + GAP && b.right > l - GAP && b.top < t + h + GAP && b.bottom > t - GAP);
@@ -113,8 +113,11 @@ export function createPlate(el) {
     // Right over a button of the game, whatever stands around it.
     at(x, y) { boxes(); const [l0, t0, r0] = field, l = Math.max(l0, Math.min(r0 - w, x - w / 2)); move(l, Math.max(t0, y - h - HEAD), x - l, false); },
     // Over the head at x and y, for words he has to read: if there is no room, then as near to it as possible.
-    by(x, y, dt, more = []) {
-      const left = x - w / 2, top = y - h - HEAD, all = [...boxes(!off), ...more], [l0, t0, r0, b0] = field, stays = spot && left + spot[0] >= l0 && left + spot[0] + w <= r0 && top + spot[1] >= t0 && top + spot[1] + h <= b0 && !hits(left + spot[0], top + spot[1], w, h, all), best = seat(left, top, w, h, all, field);
+    // feet: how far down he stands, for whoever asks. There a question may stand as well, or beside him, before it goes over to
+    // somebody else.
+    by(x, y, dt, more = [], feet = 0) {
+      const left = x - w / 2, top = y - h - HEAD, all = [...boxes(!off), ...more], [l0, t0, r0, b0] = field, stays = spot && left + spot[0] >= l0 && left + spot[0] + w <= r0 && top + spot[1] >= t0 && top + spot[1] + h <= b0 && !hits(left + spot[0], top + spot[1], w, h, all), near = seat(left, top, w, h, all, field), fits = ([a, b]) => left + a >= l0 && left + a + w <= r0 && top + b >= t0 && top + b + h <= b0 && !hits(left + a, top + b, w, h, all),
+        best = (feet && Math.hypot(...near) > w * 0.55 && [[x + 20 - left, y + 12 - top], [x - w - 20 - left, y + 12 - top], [0, feet + 12 - top]].find(fits)) || near;
       // Buttons stay under the thumb as long as nothing comes to lie on them.
       if (!stays || (!el.classList.contains("asks") && Math.hypot(...best) + 26 < Math.hypot(...spot))) spot = best;
       // It glides to its new place.
@@ -204,6 +207,11 @@ export function createBubble(g) {
     speaks: (who) => said.some((v) => v.who === who && v.left > 0),
     // What the hand button does while he stands beside him. other: what else it could do there.
     hand(other) { return seen && far(q.who) < 2.1 && (!other || other.who || far(other) > far(q.who) - 0.2) ? q.hand : ""; },
+    // A small sign at x and y that may lie on nothing he reads: how far it has to move. r: half of its size.
+    aside(x, y, r, more = []) {
+      const all = [...boxes(false), ...[...said.map((v) => v.plate), word, tip].map((p) => p.box), ...more].filter(Boolean).map((b) => ({ ...b, soft: false }));
+      return hits(x - r, y - r, r * 2, r * 2, all) ? seat(x - r, y - r, r * 2, r * 2, all, field) : [0, 0];
+    },
     // Time goes on. wait: a title stands in the middle.
     step(dt, wait = false) {
       for (const v of said) if (v.left > 0 && !(wait && v.patient) && (v.left -= dt) <= 0) { if (v.rest.length) speak(v, v.who, v.rest[0], v.rest.slice(1), v.seconds); else hush(v); }
@@ -214,7 +222,7 @@ export function createBubble(g) {
     },
     // In every picture: they follow their heads. Nobody covers another one, and none of them the hero.
     show(dt, wait = false) {
-      const all = [...said.map((v) => v.plate), word, tip], others = (me) => all.filter((p) => p !== me && p.box).map((p) => p.box), over = (plate, who, high) => { const [x, y] = g.spot(who.x, g.foot(who) + high, who.z); plate.by(x, y, dt, [...others(plate), body(s), ...(who === s ? [] : [body(who)])]); };
+      const all = [...said.map((v) => v.plate), word, tip], others = (me) => all.filter((p) => p !== me && p.box).map((p) => p.box), over = (plate, who, high) => { const [x, y] = g.spot(who.x, g.foot(who) + high, who.z); plate.by(x, y, dt, [...others(plate), body(s), ...(who === s ? [] : [body(who)])], plate === word ? g.spot(who.x, g.foot(who), who.z)[1] : 0); };
       if (seen) over(word, q.who, 2.12);
       for (const v of said) if (v.left > 0) { v.plate.el.classList.toggle("wait", wait && !!v.patient); over(v.plate, v.who, v.high); }
       if (hint?.el) { const b = hint.el.getBoundingClientRect(); tip.at(b.left + b.width / 2, b.top); }

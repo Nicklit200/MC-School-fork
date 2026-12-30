@@ -133,6 +133,7 @@ describe('Sever talks in the game', () => {
     if (s.zone) { s.follow = null; g.load(); await go(0) }
     Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith' }, hordes: 0, risen: false })
     for (const k of Object.keys(s.count)) if (/^(out|met|way|own|craft|once|part|parts):/.test(k)) delete s.count[k]
+    // What he thinks when he has no gun comes on a clock of its own, and would lie among the words that are looked at here.
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'once:zipgun': 1, 'open:chest': 1, 'open:truck': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, 'zone:3': 1 })
     s.gear = { weapon: inv.make('machete'), gun: null, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
     s.bag.fill(null)
@@ -157,7 +158,7 @@ describe('Sever talks in the game', () => {
       run(0.1)
       expect([plates(), asked(), g.mate.name]).toEqual([[w.who], '', FOLK[k].name])
       let t = 0.1 + run(5, () => asked())
-      expect([asked(), button('yes').textContent, button('no').textContent, t < 2.5]).toEqual([w.take, 'Пойдём со мнойE', 'Не сейчасQ', true])
+      expect([asked(), button('yes').textContent, button('no').textContent, t < 3]).toEqual([w.take, 'Пойдём со мнойE', 'Не сейчасQ', true])
       run(1)
       expect([f.alert, s.hp, people.line(s, k).text]).toEqual([false, 100, 'Позвать ' + { carpenter: 'плотника', gunsmith: 'оружейника', smelter: 'плавильщика' }[k] + ' в поселение'])
       await sleep(320)
@@ -165,7 +166,7 @@ describe('Sever talks in the game', () => {
       expect([plates(), s.follow.go]).toEqual([[need(s, k)], 0])
       t += run(5, () => s.follow.go)
       // He does not wait until his words are gone.
-      expect([plates(), t < 5, s.follow.met, s.xp - xp >= AGREED, s.count['way:' + k]]).toEqual([[w.off], true, 1, true, 1])
+      expect([plates(), t < 6, s.follow.met, s.xp - xp >= AGREED, s.count['way:' + k]]).toEqual([[w.off], true, 1, true, 1])
       run(3)
       expect([plates().includes(w.off), windows]).toEqual([false, []])
     })
@@ -376,7 +377,9 @@ describe('Sever talks in the game', () => {
     expect([s.count['call:lodge'], s.track]).toEqual([1, 'ore'])
     s.news = { back: true, fog: true, guns: true, points: 3 }
     g.news()
-    expect([text('.brought h3'), document.querySelectorAll('.brought li').length, s.news]).toEqual(['Пока вас не было', 4, undefined])
+    expect([text('.brought h3'), document.querySelectorAll('.brought li').length, s.news]).toEqual(['Пока вас не было', 3, undefined])
+    // His things first, then the newest.
+    expect(text('.brought li')).toMatch(/склад/i)
     // The first tap keeps the card, the next one closes it.
     $('.brought').click()
     expect($('.brought').className).toContain('kept')

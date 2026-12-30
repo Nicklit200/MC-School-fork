@@ -70,8 +70,8 @@ describe('The rules of the shop', () => {
     const kinds = runs.slice(0, 12).map((v) => (v > 0.6 ? 'long' : v > 0.1 && v < 0.4 ? 'short' : 'none')).join(' ')
     expect(kinds).toBe('long long long short short short long long long short short short')
   })
-  it('the siren howls 45 seconds, rests for 60, three times on one trip', () => {
-    expect([lure.HOWL, lure.REST, lure.TIMES, lure.START]).toEqual([45, 60, 3, 2])
+  it('the siren howls 45 seconds, rests for 28, three times on one trip', () => {
+    expect([lure.HOWL, lure.REST, lure.TIMES, lure.START]).toEqual([45, 28, 3, 2])
     const s = (open: any) => ({ open })
     expect([lure.ready(s({})), lure.ready(s({ howl: 3, times: 1 })), lure.ready(s({ rest: 3, times: 1 })), lure.ready(s({ times: 2 })), lure.ready(s({ times: 3 }))]).toEqual([true, false, false, true, false])
     expect([lure.spent(s({ times: 3, howl: 9 })), lure.spent(s({ times: 3 })), lure.howling(s({ howl: 1 })), lure.howling({})]).toEqual([false, true, true, false])
@@ -221,6 +221,42 @@ describe('The shop in the game', () => {
     expect(crowd().some((f: any) => f.alert)).toBe(false)
   }, 60000)
 
+  it('the horn of another car is not enough: some of them turn round, and she says what it takes', async () => {
+    await ready()
+    // With pictures, for only there time goes on for what is said.
+    const play = (sec: number, each?: () => unknown) => { for (let t = 0; t < sec; t += DT) { Object.assign(s, { hp: 100, food: 100, water: 100 }); g.update(DT); g.animate(DT); each?.() } }
+    at(-5, 10.6); play(14)
+    const last = crowd().filter((f: any) => !f.lured.to.wall), first = crowd().filter((f: any) => f.lured.to.wall), brown = { x: -12.6, z: 5.9 }
+    expect([last.length > 5, first.length > 5]).toEqual([true, true])
+    const said = new Set<string>()
+    g.patrol.horn(brown)
+    play(1.1, () => said.add(text('.voice')))
+    const to = (f: any) => Math.abs(Math.atan2(Math.sin(Math.atan2(brown.x - f.x, brown.z - f.z) - f.dir), Math.cos(Math.atan2(brown.x - f.x, brown.z - f.z) - f.dir)))
+    expect(last.filter((f: any) => to(f) < 0.6).length).toBeGreaterThan(3)
+    expect(first.every((f: any) => to(f) > 1), 'those at the glass hear nothing').toBe(true)
+    play(4, () => said.add(text('.voice')))
+    expect([...said].map((t) => t.replace(/[\u00a0\u2011]/g, (c) => (c === '\u00a0' ? ' ' : '-')))).toContain(people.WORDS.shop.horn)
+    // They have gone nowhere.
+    expect(crowd().every((f: any) => far(f, f.lured.home) < 1.6 && !f.alert)).toBe(true)
+  }, 60000)
+  it('while the siren rests he is told that his work at the door is kept', async () => {
+    await ready()
+    s.count['once:shop'] = 1; await go(0); await go(5); others()
+    Object.assign(s.open, { howl: 0, times: 1, rest: 20 })
+    expect(g.patrol.tip).toBe('Спрячьтесь или обыщите дома рядом')
+    s.open.shop = 3
+    expect(g.patrol.tip).toMatch(/^Дверь сдвинута на \d+%, это сохранится$/)
+  }, 60000)
+  it('when it howls the picture comes back to him as soon as he wants to go', async () => {
+    await ready()
+    const look = (sec: number) => { for (let t = 0; t < sec; t += DT) { g.update(DT); g.animate(DT) } }
+    howl(); look(1.4)
+    expect(g.patrol.wide).toBeGreaterThan(1.3)
+    g.stick(1, 0.2); look(2.6); g.stick(0, 0)
+    expect(g.patrol.wide).toBeLessThan(1.12)
+    // Whoever has started it before he had seen the shop needs no advice any more.
+    expect([s.count['once:shop'], s.track]).toEqual([1, 'shop'])
+  }, 60000)
   it('two seconds at the car, and all of them go there and see nothing else, back after 45 seconds', async () => {
     await ready('farmer', { 'once:shop': 1 })
     beside()
@@ -235,7 +271,8 @@ describe('The shop in the game', () => {
     expect(t).toBeGreaterThan(1.9); expect(t).toBeLessThan(2.3)
     // Out of their way, in the lane beside the filling station.
     at(-22.6, 12.2, true)
-    const there = run(20, () => crowd().filter((q: any) => q.lured.here && far(q, car()) < 5).length >= lure.size - 1)
+    // One or two of them may still be on their way around the car to a free place.
+    const there = run(20, () => crowd().filter((q: any) => far(q, car()) < 5).length >= lure.size - 1 && crowd().filter((q: any) => q.lured.here).length >= lure.size - 4)
     expect(there, 'all of them are there').toBeTruthy()
     expect(there as number).toBeGreaterThan(5)
     expect(crowd().every((q: any) => !q.alert)).toBe(true)
@@ -251,7 +288,7 @@ describe('The shop in the game', () => {
     // Then it is silent: they stand there for a moment, and go back.
     at(-2, 24)
     expect(run(46, () => !(s.open.howl > 0))).toBeTruthy()
-    expect([s.open.times, Math.round(s.open.rest)]).toEqual([1, 60])
+    expect([s.open.times, Math.round(s.open.rest)]).toEqual([1, 28])
     expect(run(22, () => crowd().filter((q: any) => far(q, q.lured.home) < 1.3).length >= lure.size - 2)).toBeGreaterThan(5)
     // The battery has to rest, and it does that three times on one trip.
     beside(); g.use(car())

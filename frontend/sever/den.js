@@ -194,6 +194,8 @@ export function createDen({ play, burst, spot, host, send, puff }) {
     say(text, who = null, afar = false) { if (!text) return; bubble.textContent = tie(text); bubble.className = afar ? "voice distant" : "voice"; bubble.hidden = false; fit(bubble); words = 2.4 + text.length * 0.045; speaker = who; const map = document.getElementById("radar")?.getBoundingClientRect(), half = bubble.offsetWidth / 2; edge = map?.width ? map.left - 8 - half : innerWidth * 0.68; },
     // Words stand over the door now: the mark would lie on them.
     get speaks() { return words > 0 && !speaker; },
+    // Where they stand in the picture, for signs that may not lie on them.
+    get box() { return words > 0 && !bubble.hidden ? bubble.getBoundingClientRect() : null; },
     // How far down on the screen they stand.
     get talk() { return this.speaks ? high : 0; },
     // What he says at the first blow, half way, and when it is quiet again. part: 1, 2, 3.
