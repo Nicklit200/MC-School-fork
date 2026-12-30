@@ -50,6 +50,8 @@ export function fresh() {
     folk: {}, follow: null, prints: [], track: "main",
     // The old house has a level like a station. What the base brings by itself is counted in income.
     home: { t: "house", grade: 0 }, income: {},
+    // What he had in his hand before he took the saw, see power.js.
+    sheath: null,
     // The campfire in the yard, see campfire.js: so many pieces the last log is still good for.
     fire: { t: "fire", heat: 0 },
     // What was broken open and emptied in the big places, and the doors opened on this trip.
@@ -225,9 +227,9 @@ export function mend(s, o) {
   o.w = ITEMS[o.k].wear;
   return true;
 }
-// Uses the tool once and removes it when it breaks. Returns true on a break.
-export function wearOut(s, item) {
-  if (!item || spared(s) || --item.w > 0) return false;
+// Uses the tool once and removes it when it breaks. Returns true on a break. n: how much of it that takes.
+export function wearOut(s, item, n = 1) {
+  if (!item || spared(s) || (item.w -= n) > 0) return false;
   if (s.gear.weapon === item) s.gear.weapon = null;
   else s.bag[s.bag.indexOf(item)] = null;
   return true;
@@ -340,6 +342,7 @@ function yard(s) {
   s.spots = Object.fromEntries(Object.entries(s.spots || {}).filter(([, v]) => list(v).length === 3 && fine(...v) && Math.max(Math.abs(v[0]), Math.abs(v[1])) < 21));
   s.mended = list(s.mended).filter((k) => typeof k === "string");
   s.ruins = list(s.ruins).filter((q) => FORT.includes(q?.t) && fine(q.x, q.z, q.rot));
+  s.sheath = ITEMS[s.sheath]?.slot === "weapon" ? s.sheath : null;
   s.home = { t: "house", grade: Math.min(LEVELS.house.length, Math.max(0, Math.floor(+s.home?.grade) || 0)) };
   return s;
 }
