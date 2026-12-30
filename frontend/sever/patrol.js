@@ -93,11 +93,20 @@ export function createPatrol(g) {
     if (d < 15 && Math.random() < 0.35) g.burst(x, 1.2, z, tin ? [0xe4e8ea, 0x9aa4a8] : [0xeee0c4, 0xb8b0a0], 2, 0.5, 0.035);
   }
 
+  // He knows of them now, and this is what he is after.
+  function met() {
+    seen = true;
+    for (const k of ["once:shop", "once:lamp", heard("shop")]) s.count[k] ||= 1;
+    s.track = "shop";
+  }
+
   // ---------- the siren ----------
   function start() {
     Object.assign(s.open, { howl: HOWL, rest: 0, times: (s.open.times || 0) + 1 });
     since = 0;
     tired = false;
+    // He has found out by himself what to do: nobody has to tell him any more.
+    if (!seen) met();
     send("car");
     g.play("relay");
     camera(s.count["once:howl"] ? AGAIN : FIRST, LOOK);
@@ -261,10 +270,8 @@ export function createPatrol(g) {
       const d = gap(s, FRONT), near = crowd.reduce((a, f) => Math.min(a, gap(f, s)), 99);
       if (!seen && !hail && d < HAIL && d > SEEN) { hail = true; g.den.say(W.hail, null, true); }
       if (!seen && (near < 11.5 || d < SEEN) && !g.world.between(s, FRONT, true)) {
-        seen = true;
+        met();
         camera(SIGHT, VIEW);
-        for (const k of ["once:shop", "once:lamp", heard("shop")]) s.count[k] ||= 1;
-        s.track = "shop";
         lines = [];
         // First he sees them, then somebody tells him.
         speak(W.see[0], 0.9);
