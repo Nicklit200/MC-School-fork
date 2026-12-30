@@ -23,7 +23,7 @@ export function createCircuit(g) {
   let W = null, place = null, deeds = [], cards = {}, field = null, live = [], clock = 0, humAt = 0, puffAt = 0, mood = "", talk = 0, won = false, seen = {}, waits = null;
   // Steam and gas have puffs of their own, or they would take those of the dust away.
   // Below there is no sun that would make them shine.
-  const clouds = createPuffs(g.scene, g.halo, 30), tone = new T.Color(), smoke = (x, y, z, hex, wide, long, glow = 0.42) => clouds.add(x, y, z, y < 0 ? tone.setHex(hex).multiplyScalar(glow).getHex() : hex, wide, long);
+  const clouds = createPuffs(g.scene, g.halo, 30), tone = new T.Color(), smoke = (x, y, z, hex, wide, long, glow = 0.42, rise) => clouds.add(x, y, z, y < 0 ? tone.setHex(hex).multiplyScalar(glow).getHex() : hex, wide, long, rise);
   const here = () => s.zone === OBJECT && !!W, L = () => s.l || 0, far = (o) => ((o.l || 0) === L() ? hypot(o.x - s.x, o.z - s.z) : 99);
   const mark = (k) => { s.count[DID[k]] = max(1, s.count[DID[k]] || 0); };
   // Said once, and only when nothing else is going on.
@@ -107,7 +107,7 @@ export function createCircuit(g) {
     const b = new Batch();
     for (const [x, z] of live) {
       b.at(x, z, x * 7).cyl("*metal", 0x5a6048, 0, -0.02, 0, 0.17, 0.06, 14, 0.15).cyl("*metal", 0x2c3028, 0, 0.04, 0, 0.06, 0.025, 10).ring("*metal", 0x3c4234, 0, 0.035, 0, 0.12, 0.012, 0, 0, 0, 14, 4);
-      b.rod("*metal", 0xb8b8b0, 0.3, 0, 0.06, 0.3, 0.62, 0.06, 0.009, 4).face("*plain", 0xd8301c, [[0.3, 0.44, 0.06], [0.54, 0.52, 0.07], [0.3, 0.61, 0.06]]).face("*plain", 0xd8301c, [[0.3, 0.61, 0.06], [0.54, 0.52, 0.07], [0.3, 0.44, 0.06]]);
+      b.rod("*metal", 0xc8c8c0, 0.3, 0, 0.06, 0.3, 0.92, 0.06, 0.013, 5); for (const q of [[[0.3, 0.6, 0.06], [0.74, 0.75, 0.08], [0.3, 0.91, 0.06]]]) b.face("*plain", 0xe8341c, q).face("*plain", 0xe8341c, [...q].reverse());
     }
     field = b.mesh();
     (W.root).add(field);
@@ -140,7 +140,7 @@ export function createCircuit(g) {
       // Behind a closed door nothing is seen of it.
       if (v.l && !(v.R ??= W.roomAt(v.x, v.z, v.l))?.open) continue;
       const w = v.wide || 0, side = v.way || [0, 0];
-      smoke(v.x + (random() - 0.5) * w * 1.6 + side[0] * 0.2, v.y + random() * 0.2, v.z + (random() - 0.5) * w * 1.6 + side[1] * 0.2, v.l ? 0xd8dedc : 0xe4e8e6, v.l ? 1.5 : 2.3, v.l ? 0.8 : 1.5);
+      smoke(v.x + (random() - 0.5) * w * 1.6 + side[0] * 0.2, v.y + random() * 0.2, v.z + (random() - 0.5) * w * 1.6 + side[1] * 0.2, v.l ? 0xd8dedc : 0xd4dad8, v.l ? 1.5 : 2.6, v.l ? 0.9 : 2, 0.42, v.l ? 0.5 : 1.7);
       if (v.l && random() < 0.06) g.play("steam7", 0.5 * max(0, 1 - far(v) / 10));
     }
   }

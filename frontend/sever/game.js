@@ -2214,7 +2214,7 @@ function goal() {
 // It stands at home, or he still has to build it: then first to its rare parts, then to everything else, and to the bench.
 function toBike(why) {
   // Where only the motorcycle gets: it waits at home, or it has no petrol.
-  if (why === "stable") return { zone: 0, tip: WHY.stable };
+  if (why === "stable") return { zone: 0, tip: "Мотоцикл ждёт дома" };
   if (why === "tank" || why === "beast") return { ...(s.zone ? { zone: 0 } : {}), tip: why === "tank" ? "Мотоциклу нужен бензин: багажники, гаражи, депо" : WHY.beast };
   if (why === "home") return { zone: 0, tip: WHY.home };
   const [k] = lack(s), w = k ? { src: sourceOf(k), k } : want("bike", true), to = w.src === undefined ? w : spot(...w.src.split(":"));

@@ -9,10 +9,10 @@ export function createPuffs(scene, map, n = 12) {
   });
   let next = 0;
   return {
-    // wide: how big it gets, long: how many seconds it lives.
-    add(x, y, z, hex, wide = 0.9, long = 0.6) {
+    // wide: how big it gets, long: how many seconds it lives, rise: how far it goes up.
+    add(x, y, z, hex, wide = 0.9, long = 0.6, rise = 0.25) {
       const p = list[next++ % n];
-      Object.assign(p, { t: 0, long, wide, y });
+      Object.assign(p, { t: 0, long, wide, y, rise });
       p.m.material.color.setHex(hex);
       p.m.material.rotation = next * 1.7;
       p.m.position.set(x, y, z);
@@ -24,7 +24,7 @@ export function createPuffs(scene, map, n = 12) {
         const u = (p.t += dt) / p.long;
         if (u >= 1) { p.m.visible = false; continue; }
         p.m.scale.setScalar(p.wide * (0.35 + 0.65 * Math.sqrt(u)));
-        p.m.position.y = p.y + u * 0.25;
+        p.m.position.y = p.y + u * p.rise;
         p.m.material.opacity = 0.85 * (1 - u) ** 1.5;
       }
     },
