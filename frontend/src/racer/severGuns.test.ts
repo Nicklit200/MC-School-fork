@@ -155,7 +155,7 @@ describe('Sever shots in the fog', () => {
   })
 
   it('are surer near by and never miss after a pause for a master', () => {
-    const run = startRun({}, ROADS.bor, false, 4, { aim: (part: number) => { asked.push(part); return 0 }, rate: 0.5, hp: 1e5, max: 1e5 }), asked: number[] = []
+    const run: any = startRun({}, ROADS.bor, false, 4, { aim: (part: number) => { asked.push(part); return 0 }, rate: 0.5, hp: 1e5, max: 1e5 }), asked: number[] = []
     while (run.state === 'run') { const f = run.near.filter((v: any) => (v.state === 'seen' || v.state === 'grab') && v.z > run.m && v.z - run.m <= RUN.range).sort((a: any, b: any) => (run.shots % 2 ? a.z - b.z : b.z - a.z))[0]; stepRun(run, { shoot: f?.id, armed: 99 }) }
     expect(Math.max(...asked)).toBeLessThanOrEqual(1)
     expect(Math.min(...asked)).toBeLessThan(Math.max(...asked) / 2)

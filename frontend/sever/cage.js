@@ -16,7 +16,7 @@ export const BLOWS = 8;
 // Everything of iron, so that all of it is one piece.
 function shell(g) {
   // The spots of rust keep their size, however long a beam is.
-  const m = (hex, at, [w, h, d], e, k = 0.7) => g.add("metal", box, hex, at, [w, h, d], e, [Math.max(w, d) * k, Math.max(h, Math.min(w, d)) * k]), along = (hex, at, [w, h, d]) => m(hex, at, [d, h, w], [0, P / 2, 0]), wide = CUT - LEFT, mid = (LEFT + CUT) / 2, deep = FRONT - BACK, cage = RIGHT - CUT, cx = (CUT + RIGHT) / 2;
+  const m = (hex, at, [w, h, d], e, k = 1.15) => g.add("metal", box, hex, at, [w, h, d], e, [Math.max(w, d) * k, Math.max(h, Math.min(w, d)) * k]), along = (hex, at, [w, h, d]) => m(hex, at, [d, h, w], [0, P / 2, 0]), wide = CUT - LEFT, mid = (LEFT + CUT) / 2, deep = FRONT - BACK, cage = RIGHT - CUT, cx = (CUT + RIGHT) / 2;
   // What is left of the container: walls with ribs, a roof with dents, the frame around it.
   m(PAINT, [mid, TOP / 2 + 0.04, 0], [wide, TOP - 0.1, deep - 0.1]);
   for (let i = 0; i < 9; i++) m(mix(PAINT, 0.8 + rand() * 0.25), [LEFT + 0.2 + i * ((wide - 0.3) / 8), TOP / 2 + 0.04, FRONT - 0.02], [0.11, TOP - 0.42, 0.09]);

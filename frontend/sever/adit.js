@@ -110,8 +110,8 @@ function shine(parent) {
     g.dispose();
   };
   const round = (cx, cy, far) => (u, v) => Math.max(0, 1 - Math.hypot(u - cx, (v - cy) * 2) / far) ** 1.3;
-  lay(HALF * 2.3, 2.4, 0, [0, 1.25, FRONT - 1.26], 0xff9a3c, 1.5, round(0.15, 0.62, 1.25), false);
-  lay(HALF * 2.2, 1.6, -P / 2, [0, 0.07, FRONT - 0.55], 0xff9a3c, 1.1, round(0.1, 0.1, 1.7), false);
+  lay(HALF * 2.3, 2.4, 0, [0, 1.25, FRONT - 1.26], 0xff9236, 1.05, round(0.15, 0.62, 1.25), false);
+  lay(HALF * 2.2, 1.34, -P / 2, [0, 0.07, FRONT - 0.58], 0xff9236, 0.8, round(0.1, 0.1, 1.7), false);
   lay(2.5, 3.4, -P / 2, [0, 0.05, FRONT + 1.75], 0xff9a40, 0.4, (u, v) => Math.max(0, 1 - u * u) * (1 - v) ** 1.3 * Math.min(1, v * 7 + 0.2), true);
   lay(2.6, 2.8, -0.3, [0, 1.25, FRONT + 1.05], 0xffa850, 0.17, round(0, 0.5, 1), true);
   geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
@@ -192,7 +192,7 @@ function cart(g) {
     g.add(kind, geo, hex, v.toArray(), z.toArray(), [e.x, e.y, e.z]);
   };
   // Standing upright it would have its wheels at the bottom: the tub, a rim, bands, the bed and four wheels.
-  add("shiny", four, 0x8f4a2c, [0, 0.3, 0], [0.86, 0.56, 1.24]);
+  add("shiny", four, 0x744634, [0, 0.3, 0], [0.86, 0.56, 1.24]);
   for (const i of [-1, 1]) add("shiny", box, 0x54606a, [i * 0.375, 0.58, 0], [0.06, 0.07, 1.16]), add("shiny", box, 0x54606a, [0, 0.58, i * 0.545], [0.8, 0.07, 0.06]);
   add("rock", box, 0x1b1410, [0, 0.572, 0], [0.7, 0.02, 1.02]);
   for (const z of [-0.26, 0.26]) for (const i of [-1, 1]) add("shiny", box, 0x54606a, [i * 0.335, 0.3, z], [0.035, 0.54, 0.075], [0, 0, i * -0.22]);

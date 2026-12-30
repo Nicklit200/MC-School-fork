@@ -3,7 +3,7 @@
 import * as T from "three";
 import { infected } from "./models.js";
 
-const P = Math.PI, { sin, cos, abs, min, max, sign, atan2 } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (t) => t * t * (3 - 2 * t);
+const P = Math.PI, { sin, cos, abs, min, max, sign, atan2 } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t);
 // How near somebody has to be to be drawn at all: before that the fog has swallowed him.
 export function createMob(scene, { kinds, fast, most = 26, soft, far = 36, quick = null }) {
   const free = new Map(), all = [];
@@ -88,7 +88,7 @@ export function createMob(scene, { kinds, fast, most = 26, soft, far = 36, quick
     b.yaw += turn * min(1, dt * (did === "turn" || did === "rise" ? 5 : 7));
     // The arms come up when he has seen the hero, and reach out when he has chosen his spot.
     const awake = held || did === "hunt" || did === "turn" || did === "step" || runs || f.state === "grab", grabs = held || f.state === "grab";
-    b.up += ((awake && !down ? (grabs ? 1 : 0.62) : 0) - b.up) * min(1, dt * (grabs ? 9 : 4));
+    b.up += ((awake && !down ? (grabs ? 1 : 0.86) : 0) - b.up) * min(1, dt * (grabs ? 9 : 4));
     const lunge = held ? 1 : grabs && !down ? clamp((5.4 - away) / 4, 0, 1) : 0;
     if (down) b.fall = min(1, b.fall + dt * 2.7);
     const e = b.fall * b.fall, s = sin(b.phase), c = cos(b.phase), w = b.swing, breath = sin(b.idle * 1.7) * 0.02, [L, R] = r.arms, [l1, l2] = r.legs;
@@ -105,6 +105,8 @@ export function createMob(scene, { kinds, fast, most = 26, soft, far = 36, quick
     let lean = 0.2 + breath + lunge * 0.24 + (runs ? 0.34 : 0.08) * w, tilt = sin(b.idle * 1.3 + f.turn) * 0.17 + 0.08, nod = -lean * 0.5;
     if (!awake) { lean = 0.24 + breath; nod = 0.28 + sin(b.idle * 0.7 + f.turn) * 0.14; }
     if (did === "crawl") { lean = -0.24 + sin(b.phase) * 0.06; nod = -0.95; tilt *= 0.5; }
+    // Face to face: he looks right into the eyes of the hero.
+    if (held) { lean = 0.22; nod = -0.42 + sin(clock * 17) * 0.06; tilt *= 0.4; }
     b.lean += (lean - b.lean) * min(1, dt * 8);
     r.torso.rotation.set(b.lean, s * (runs ? 0.26 : 0.12) * w, sin(b.idle * 0.9 + f.turn) * 0.05);
     // Eyes and hands stay on the hero although the body goes its own way.
@@ -120,11 +122,13 @@ export function createMob(scene, { kinds, fast, most = 26, soft, far = 36, quick
       L.up.rotation.set(-0.5 + s * 1.05, 0, -0.22); L.low.rotation.set(-1.25, 0, 0);
       R.up.rotation.set(-0.5 - s * 1.05, 0, 0.22); R.low.rotation.set(-1.25, 0, 0);
     } else {
-      const hang = 1 - b.up;
-      L.up.rotation.set(-0.12 * hang - 1.42 * b.up - 0.5 * lunge - (near > 0 ? 0.18 : 0) * lunge + claw + sin(b.idle * 2.1) * 0.07, 0, -0.14 + lunge * (0.05 + look + (near > 0 ? 0.3 : 0)));
-      L.low.rotation.set(-0.3 - 0.3 * b.up + 0.5 * lunge, 0, 0);
-      R.up.rotation.set(-0.06 * hang - 1.58 * b.up - 0.42 * lunge - (near < 0 ? 0.18 : 0) * lunge - claw + cos(b.idle * 1.8) * 0.07, 0, 0.14 + lunge * (look - 0.05 - (near < 0 ? 0.3 : 0)));
-      R.low.rotation.set(-0.22 - 0.3 * b.up + 0.45 * lunge, 0, 0);
+      // Hanging arms: he has noticed nothing. Raised ones, wide apart, can be told from far away: he is coming. In the
+      // last moment both of them go straight for the hero.
+      const u = b.up, high = b.limp > 1, to = look * 0.9, g1 = sin(b.idle * 2.1) * 0.09, g2 = cos(b.idle * 1.8) * 0.09;
+      L.up.rotation.set(mix(mix(-0.12, high ? -2 : -1.45, u) + g1, -1.62 + claw, lunge), 0, mix(-0.12 - 0.42 * u, to + (near > 0 ? 0.16 : -0.02), lunge));
+      L.low.rotation.set(mix(-0.3 - 0.35 * u, -0.12, lunge), 0, 0);
+      R.up.rotation.set(mix(mix(-0.06, high ? -1.4 : -2.05, u) + g2, -1.5 - claw, lunge), 0, mix(0.12 + 0.42 * u, to + (near < 0 ? -0.16 : 0.02), lunge));
+      R.low.rotation.set(mix(-0.22 - 0.35 * u, -0.1, lunge), 0, 0);
     }
     if (down || did === "lie") { const q = down ? e : 1; for (const [a, k] of ARMS) { const o = a ? R : L; o.up.rotation.x *= 1 - q * 0.9; o.up.rotation.z += k * q * 0.8; o.low.rotation.x *= 1 - q * 0.8; } }
     // ---------- where he stands ----------

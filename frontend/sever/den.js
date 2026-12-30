@@ -23,7 +23,7 @@ import { CAGE } from "./cage.js";
 export const SITES = { lodge: LODGE, adit: ADIT, cell: CAGE };
 
 // Whoever waits has a lamp beside him.
-const lamplit = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, emissive: 0xff9a50, emissiveIntensity: 0.05 });
+const lamplit = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, emissive: 0xff9a50, emissiveIntensity: 0.02 });
 const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), COS = Math.cos(0.62), SIN = Math.sin(0.62);
 // Three knocks take so long, then comes a short breath, and after the next three a long one.
 export const KNOCK = 0.42, BREATH = [2.5, 6.2];

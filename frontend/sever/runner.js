@@ -202,6 +202,8 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
   }
   function frame(dt) {
     if (closed) return;
+    // The first picture after the road was built can bear a time from before that: nothing runs backwards here.
+    dt = Math.max(0, dt);
     if (!paused && !over) {
       acc = Math.min(acc + dt * (slow > 0 ? 0.42 : 1), 0.12);
       slow -= dt;
@@ -267,7 +269,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
     cure.hidden = !rest || over;
     if (rest) { set($(".balm b"), "textContent", rest > 1 ? String(rest) : ""); cure.classList.toggle("on", run.max - run.hp >= Math.min(balm.hp, run.max / 2) && !run.held); }
     $(".blade").hidden = !run.knife || !!run.held;
-    const tip = run.t < noteUntil ? note : run.t < tipUntil && !run.held ? (gun && n && !dry ? (mouse ? "A и D: уклониться, пробел: выстрел" : "Один палец уклоняется, второй стреляет в ближайшего") : mouse ? "A и D или стрелки, чтобы уклониться" : "Держите палец слева или справа, чтобы уклониться") : "";
+    const tip = over ? "" : run.t < noteUntil ? note : run.t < tipUntil && !run.held ? (gun && n && !dry ? (mouse ? "A и D: уклониться, пробел: выстрел" : "Один палец уклоняется, второй стреляет в ближайшего") : mouse ? "A и D или стрелки, чтобы уклониться" : "Держите палец слева или справа, чтобы уклониться") : "";
     set($(".tip"), "textContent", tip);
     // Somebody close who is out of the picture and can still reach him.
     let l = false, r = false;

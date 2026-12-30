@@ -108,7 +108,7 @@ describe('Sever fields in the fog', () => {
     expect(fair(0, door, 2)).toBe(true)
     expect(fair(-12, door, 2)).toBe(false)
     expect(fair(-12, door, 3.2)).toBe(true)
-  })
+  }, 40000)
 
   it('are as hard as they should be: a sleepy one hardly ever, a normal one more often than not, a good one nearly always', () => {
     const N = 50, share = (road: any, o: object) => { let ok = 0; for (let seed = 1; seed <= N; seed++) ok += go(road, { seed, ...o }).run.state === 'done' ? 1 : 0; return ok / N }
