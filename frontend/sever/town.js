@@ -1,5 +1,6 @@
 // The empty town: a crossing with shops, a police station, a café, a filling station, flats and a park.
 import { rand } from "./models.js";
+import { apart } from "./dice.js";
 import { FLOOR, hinge } from "./houses.js";
 import { YARD } from "./outdoor.js";
 import { kit, stone, PROPS } from "./props.js";
@@ -118,7 +119,7 @@ const onRoof = {
 const tagged = { tag: [0, 0, 0, (b, o) => b.smear(o.art, 0xffffff, 0, o.y ?? 0.75, 0.014, o.w, o.h, 0, 0.92, o.roll || 0), "wall"] };
 
 // Somebody has lived in the supermarket for weeks: whatever can be moved stands before the door to the street, and between
-// the shelves there is a bed.
+// the shelves there is a bed. It is drawn with dice of its own: the rest of the town looks the same with it and without.
 function shelter(p) {
   p("toppled", 5.4, 10.15, 0.06, { loot: 0 }); p("gondola", 7.1, 10.3, 0.05, { w: 1.7, gap: 2, loot: 0 }); p("boxes", 6.2, 9.4, 0.4, { loot: 0 });
   // Where she looks at the street, with her lamp.
@@ -183,13 +184,14 @@ export const town = {
         p("gondola", 8.4, 5.5, 0, { w: 3.2, gap: 4, goods: ["tins", "jars", "packs", "bottles"] }); p("toppled", 8.5, 7.3, 0.08);
         p("wallshelf", 2.4, 3.55, 0, { w: 3.4, hex: 0xd8dcd4, goods: ["packs", "tins", "jars", null, "packs"] }); p("wallshelf", 8.1, 3.55, 0, { w: 2.8, hex: 0xd8dcd4, goods: ["bottles", "packs", null, "tins", "jars"] });
         p("cooler", 0.5, 7.1, E, { w: 3.2 }); p("freezer", 11.85, 6.6, E); p("checkout", 4.4, 9.6, E); p("checkout", 8.1, 9.6, E); p("atm", 0.42, 4.3, E); p("vending", 0.52, 9.3, E, { hex: 0x2f6ea0 });
-        if (!shutIn(W.state)) { p("cart", 1.75, 10.25, 0.15); p("cart", 2.6, 10.3, 0.05); p("cart", 10.9, 8.8, 1.3); } p("crates", 10.6, 10.3, 0); p("mess", 6.1, 6.6, 0, { n: 12 }); p("mess", 2.8, 9.2, 0); p("mess", 11, 4.4, 0, { r: 0.6 });
+        if (!shutIn(W.state)) apart(811, () => { p("cart", 1.75, 10.25, 0.15); p("cart", 2.6, 10.3, 0.05); p("cart", 10.9, 8.8, 1.3); });
+        p("crates", 10.6, 10.3, 0); p("mess", 6.1, 6.6, 0, { n: 12 }); p("mess", 2.8, 9.2, 0); p("mess", 11, 4.4, 0, { r: 0.6 });
         p("picture", 1, 3.2, 0, { art: "arrow", w: 0.2, h: 0.5, frame: 0 }); p("picture", 12.5, 4.6, -E, { art: "travel", w: 0.6, h: 0.8, frame: 0, y: 1.1 });
         // Behind the grille nobody was before: full shelves up to the ceiling.
         p("rack", 1.98, 0.5, 0, { w: 3.5 }); p("rack", 5.62, 0.5, 0, { w: 3.5, goods: "tins" }); p("aid", 0.85, 2.3, 0); p("crates", 2.2, 2.6, 0.2); p("sacks", 3.6, 2.65, 0); p("handcart", 7.1, 2.3, -0.6);
         p("desk", 9.3, 0.7, 0, { lamp: true }); p("office", 9.2, 1.5, P + 0.4); p("files", 11.9, 0.45, 0, { loot: 0 }); p("safe", 8.1, 2.6, E); p("board", 7.6, 1.2, E, { w: 1 });
-        if (shutIn(W.state)) return shelter(p);
-        p("mess", 10.4, 2.2, 0, { n: 3 });
+        if (shutIn(W.state)) return void apart(812, () => shelter(p));
+        apart(813, () => p("mess", 10.4, 2.2, 0, { n: 3 }));
         f("citizen", 2, 9.4); f("citizen", 6.2, 8.6); f("citizen", 11.2, 7.6); f("bloater", 5.9, 4.6); f("sprinter", 10.4, 4.4); f("brute", 1.6, 5.2);
       },
     });
@@ -559,7 +561,7 @@ export const town = {
     for (const [x, z] of [[-8.6, 15.6], [26.6, 9.2], [2.2, -10]]) { put("treepit", x, z); W.node("maple", x, z); }
     put("kiosk", -8.9, -1.4, 0.05); put("phone", 4.2, -1.3, 0.2); put("letterbox", 5.6, -0.6, 0); put("hydrant", -22.6, -0.5); put("hydrant", 16.6, 8.3, 0, { hex: 0xd8a030 }); put("bench", -17, 8.9, P); put("bench", 23.2, 9.1, P); put("bin", -18.4, 8.9); put("bin", 3.6, 8.4); put("planter", -11.2, -2.5, 0, { w: 1.6 }); put("planter", -17.9, -2.5, 0, { w: 1.6 }); put("bike", 6.4, -2.2, 0.4, { hex: 0x4a8a5c });
     // Its battery still has some life in it, see patrol.js.
-    put("car", CAR.x, CAR.z, E, { hex: 0xe4e8ea, bar: 0x2a5ad8, side: "copcar", leaves: 0 });
+    apart(814, () => put("car", CAR.x, CAR.z, E, { hex: 0xe4e8ea, bar: 0x2a5ad8, side: "copcar", leaves: 0 }));
     put("townsign", -8, 31.2, 0.42, { solid: 1 }); put("billboard", 3.4, 33.2, 0.2, { art: "travel" }); put("post", -5.8, -21.2, 0, { art: "noentry", w: 0.9 }); put("cone", -4.4, -15); put("cone", 0.4, -16.2);
     W.lamp(26.6, 2.2, -6.4, 0xffb868, 13, 8); W.lamp(6, 3.9, 6.9, 0xffd49a, 20, 11); W.lamp(-14.6, 2.4, -6.4, 0xdcecff, 9, 9, 0.5);
     for (let i = 0; i < 7; i++) pigeon(W, 12.4 + Math.cos(i * 0.9 + 0.4) * 3.4, 19 + Math.sin(i * 0.9 + 0.4) * 3.2, [0x8a949c, 0xa8b0b4, 0x6a747c, 0xd8d8d4][i % 4]);

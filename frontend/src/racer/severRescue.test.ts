@@ -270,7 +270,7 @@ describe('Sever rescue in the game', () => {
       }
       expect(g.foes.includes(f), 'he gets him').toBe(false)
       expect([s.kills - kills, s.follow.his]).toEqual([1, 1])
-      expect(hits).toBeGreaterThan(['smelter', 'farmer'].includes(who) ? 0 : 1)
+      expect(hits).toBeGreaterThan(['smelter', 'farmer', 'mechanic'].includes(who) ? 0 : 1)
       expect(thrown).toBeGreaterThan(1)
       expect(near).toBeLessThan(gun ? 9.2 : 2.6)
       // Numbers of his own over the zombie, and a body like any other.

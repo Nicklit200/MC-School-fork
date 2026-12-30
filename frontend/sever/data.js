@@ -120,8 +120,6 @@ export const ITEMS = {
   pack: { name: "Рюкзак", slot: "back", cells: 15, note: "Открывает ещё 15 ячеек." },
   bigpack: { name: "Большой рюкзак", slot: "back", cells: 25, note: "Открывает ещё 25 ячеек. Для полных полок." },
 };
-// Stand-in until the builder of the shop has joined, who brings the real one.
-ITEMS.fork ??= { name: "Вилы", slot: "weapon", dmg: 26, rate: 0.7, reach: 2.6, wear: 90, note: "Достают далеко." };
 // What a good dish does. Only one works at a time, the next one takes its place.
 export const BUFFS = {
   swift: { name: "Лёгкие ноги", icon: "sneak", note: "бег на 15% быстрее, в забеге уклоняетесь проворнее" },

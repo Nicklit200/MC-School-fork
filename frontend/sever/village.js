@@ -2,7 +2,7 @@
 // that. Rules and words without a screen, so that tests can cover them. All numbers of it are here.
 import { FOLK, ITEMS, LEVELS } from "./data.js";
 import { built, missing, nextLevel } from "./inventory.js";
-import { lives } from "./people.js";
+import { form, lives } from "./people.js";
 import { arrange, stow } from "./stock.js";
 import { beds, hers, kept, made as growing, ripe, starving, tend } from "./field.js";
 
@@ -273,7 +273,7 @@ export function wish(s, k) {
   if (!v) return "";
   if (t && !eaten(s, t.kinds)) return "Хочет " + t.of;
   if (!v.pot.length && !v.auto) return built(s, "pot") ? "Хочет горячего" : "Хочет горячего, а котла нет";
-  return moodOf(s, k) >= GLAD ? "Всем доволен" : "Хочет чего-нибудь нового";
+  return moodOf(s, k) >= GLAD ? form(k, "Всем доволен", "Всем довольна") : "Хочет чего-нибудь нового";
 }
 const SOURCE = { meat: "Дичь в Сосновом бору", stew: "Погреб на ферме, магазины", jam: "Погреба, кухни, магазины", choco: "Магазины и шкафчики", apple: "Сад на Тихой ферме" };
 // Three things that would make them happier now, the most important one first: [id, what, how, where a tap leads].
@@ -289,7 +289,7 @@ export function advice(s) {
   if (!pot) add("pot", "Построить общий котёл", "Горячее любят все, и еды уходит меньше", "craft:pot");
   else if (!v.auto && v.pot.length < 2) add("cook", v.pot.length ? "Сварить ещё" : "Сварить обед", "Или включить «Готовить каждый день»", "pot");
   const raw = people.find((k) => !housed(s, k));
-  if (raw) add("house", "Дать " + (TASTE[raw]?.to || FOLK[raw].name) + " достроить дом", "Ещё пара минут, он строит сам", "");
+  if (raw) add("house", "Дать " + (TASTE[raw]?.to || FOLK[raw].name) + " достроить дом", "Ещё пара минут, " + form(raw, "он строит сам", "она строит сама"), "");
   if (!st.tone && free.length === 1) add("mix", "Привезти другую еду", "Одно и то же три раза подряд надоедает", "");
   for (const k of people) { const t = TASTE[k]; if (t && !eaten(s, t.kinds) && !open.some((o) => t.kinds.includes(o.k))) add("taste:" + k, "Привезти " + t.it, "Для " + t.whom + ". " + SOURCE[t.kinds[0]], ""); }
   if (pot && !free.some((o) => SWEET.includes(o.k))) add("sweet", "Привезти сладкое", "Шоколад или варенье: без них не бывает пира", "");

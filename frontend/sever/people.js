@@ -37,14 +37,14 @@ export const guest = (s, k) => !!s.folk[k]?.raw;
 export const lives = (s, k) => !!s.folk[k] && !guest(s, k);
 // He has said who he is, see invite.js: since then his name and his trade are known.
 export const met = (s, k) => !!s.count["met:" + k] || lives(s, k);
-export const nameOf = (s, k) => (met(s, k) ? FOLK[k].name : sex(k, "Незнакомец", "Незнакомка"));
+export const nameOf = (s, k) => (met(s, k) ? FOLK[k].name : form(k, "Незнакомец", "Незнакомка"));
 export const jobOf = (s, k) => (met(s, k) ? FOLK[k].job : "");
-// In the words about them: is it a woman? one of two endings.
-export const she = (k) => k === "farmer";
-export const sex = (k, his, hers) => (she(k) ? hers : his);
+// In what is said about somebody by name: one form for him, one for her.
+const SHE = ["farmer"];
+export const form = (k, he, she) => (SHE.includes(k) ? she : he);
 // Whom one calls, when one calls him.
 const WHOM = { gunsmith: "оружейника", carpenter: "плотника", smelter: "плавильщика", mechanic: "механика", farmer: "фермера" };
-export const whom = (s, k) => (met(s, k) && WHOM[k]) || sex(k, "его", "её");
+export const whom = (s, k) => (met(s, k) && WHOM[k]) || form(k, "его", "её");
 
 const SMOKE = STEPS.findIndex((v) => v.tasks.some((t) => t.key === "craft:spear")), at = (s, p) => s.cast[p], calm = (s) => Object.keys(FOLK).every((k) => !guest(s, k)) && !s.follow;
 // When somebody can be heard from there. One after the other: the next one only when the one before has a roof.

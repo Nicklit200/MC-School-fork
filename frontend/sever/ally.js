@@ -6,7 +6,7 @@ import { heavy, reach } from "./blows.js";
 import { inView, lurk } from "./lurk.js";
 import { BLOOD, SPARK, arm, bear, motor, shoot } from "./arms.js";
 import { createCry } from "./cries.js";
-import { nameOf, sex } from "./people.js";
+import { form, nameOf } from "./people.js";
 
 const WHEELS = STEPS.findIndex((v) => v.tasks[0].key === "build:bike");
 // Past the chapter of the bicycle the hero is well armed: then more of them come, and big ones among them.
@@ -316,7 +316,7 @@ export function createAlly(g) {
       if (f.hp > 0) return;
       f.hp = 0;
       Object.assign(m, { down: true, act: 0, prey: null, back: false, stay: 0 });
-      g.banner(sex(m.k, "Помогите ему подняться", "Помогите ей подняться"), m.name + sex(m.k, " ранен", " ранена"));
+      g.banner(form(m.k, "Помогите ему подняться", "Помогите ей подняться"), m.name + form(m.k, " ранен", " ранена"));
       cry.say(m, "down", { now: true });
     },
     // Whom this one goes for.

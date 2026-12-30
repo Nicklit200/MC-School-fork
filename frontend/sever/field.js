@@ -123,7 +123,7 @@ export function tend(s, speed = 1) {
     }
     b.egg = (b.egg || 0) + fed * EGGS * (she ? speed : HALF);
     const n = Math.floor(b.egg + 1e-9);
-    b.egg -= n;
+    b.egg = Math.max(0, b.egg - n);
     b.eggs = she ? (b.eggs || 0) + n : Math.min(NEST, (b.eggs || 0) + n);
     if (she && b.eggs && (b.wait = (b.wait || 0) + sec) > WAIT * 2) add("egg", collect(s, b));
   }
