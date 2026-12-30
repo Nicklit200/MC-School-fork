@@ -14,6 +14,9 @@ import { MOST, seat } from '../../sever/bubble.js'
 // @ts-ignore: plain JS game module
 import { AGREED, PLEA, need } from '../../sever/invite.js'
 
+// Short words are tied to the next one on a plate, and a hyphen holds both parts together, see tie() in bubble.js.
+const plain = (t: any) => String(t ?? '').replace(/\u00a0/g, ' ').replace(/\u2011/g, '-')
+
 // Nobody opens a window to talk: words stand over the heads, and where he has to decide there are two buttons. First where
 // a plate finds room and what is said, then the real game with a renderer made of paper.
 vi.hoisted(() => {
@@ -92,8 +95,10 @@ describe('Sever talks in the game', () => {
   const until = async (fine: () => boolean) => { for (let i = 0; i < 700 && !fine(); i++) await sleep(10); expect(fine()).toBe(true) }
   const run = (sec: number, each?: () => unknown) => { let t = 0; for (; t < sec - 1e-9 && !g.panel.mode; t += DT) { Object.assign(s, { food: 100, water: 100 }); g.update(DT); if (each?.()) return t + DT } return t }
   const go = async (zone: number) => { if (g.panel.mode) g.panel.close(true); g.travel(zone); await until(() => s.zone === zone && !g.paused); empty() }
+  // Titles and cards go by themselves, by the clock on the wall. Here they are gone at once.
+  const quiet = () => { $('#banner').className = ''; document.querySelectorAll('.brought').forEach((e) => e.remove()) }
   // Everything that can be read over the heads now.
-  const plates = () => [...document.querySelectorAll<HTMLElement>('.plate')].filter((e) => !e.hidden).map((e) => e.querySelector('p > span')!.textContent), asked = () => g.bubble.text
+  const plates = () => [...document.querySelectorAll<HTMLElement>('.plate')].filter((e) => !e.hidden).map((e) => plain(e.querySelector('p > span')!.textContent)), asked = () => g.bubble.text
   const button = (op: string) => $('[data-say="' + op + '"]') as HTMLButtonElement
   const press = (code: string) => { window.dispatchEvent(new KeyboardEvent('keydown', { code })); window.dispatchEvent(new KeyboardEvent('keyup', { code })) }
   const place = () => g.world.objects.find((o: any) => o.who), before = (dz = 0, dx = 0) => { const { sill } = place(); Object.assign(s, { x: sill.x + dx, z: sill.z + dz }) }
@@ -199,7 +204,10 @@ describe('Sever talks in the game', () => {
     run(0.2, empty)
     expect([s.follow, g.mate, g.invite.host?.k, plates()]).toEqual([null, null, 'carpenter', []])
     // He asks again, but not while a zombie runs at the hero.
-    Object.assign(s, { x: m.x, z: m.z + 4 })
+    Object.assign(s, { x: m.x, z: m.z + 5 })
+    run(0.3, empty)
+    expect(asked(), 'not from afar').toBe('')
+    Object.assign(s, { x: m.x, z: m.z + 3.4 })
     run(0.3, empty)
     expect(asked()).toBe(PLEA.carpenter.again)
     const f = g.spawn('walker', s.x + 5, s.z, { alert: true })
@@ -225,7 +233,7 @@ describe('Sever talks in the game', () => {
     expect([door(), asked(), g.den.o.empty]).toEqual([['carpenter', true], '', false])
     // The journal knows what is left to do, and every other way is open to the hero.
     expect(people.lines(s).find((e: any) => e.line === 'lodge')).toMatchObject({ title: 'Егор', text: 'Позвать плотника в поселение', goal: 'lodge:1' })
-    const again = async () => { before(4); run(0.4, empty); expect([asked(), door()]).toEqual([PLEA.carpenter.again, ['carpenter', true]]) }
+    const again = async () => { before(3); run(0.4, empty); expect([asked(), door()]).toEqual([PLEA.carpenter.again, ['carpenter', true]]) }
     before(13)
     run(0.3, empty)
     await again()
@@ -255,7 +263,7 @@ describe('Sever talks in the game', () => {
     $('[data-op="choose:0"]').click()
     await until(() => s.zone === 0 && !g.paused)
     await go(1)
-    before(4)
+    before(3)
     run(0.4, empty)
     expect([asked(), button('yes').textContent]).toEqual([PLEA.carpenter.lost, 'ИдёмE'])
     await sleep(320)
@@ -272,6 +280,11 @@ describe('Sever talks in the game', () => {
     await go(0)
     windows = []
     expect([s.follow, s.folk.carpenter.raw, s.track, people.line(s, 'carpenter').text]).toEqual([null, 1, 'wood', 'Показать, где ставить палатку'])
+    // Not under the title of the place, nor under what he has brought.
+    expect($('#banner').className).toBe('on')
+    run(3, empty)
+    expect(asked()).toBe('')
+    quiet()
     run(12, () => { empty(); return asked() })
     expect([asked(), button('yes').textContent, button('no')]).toEqual([people.TALK.carpenter.tent, 'Показать местоE', null])
     await sleep(320)
@@ -280,10 +293,17 @@ describe('Sever talks in the game', () => {
     const spot = [[-12, 10], [-14, 2], [-10, -8], [-15, 12], [8, 12], [-6, 14]].find(([x, z]) => { g.builder.aim(x, z); return !g.builder.hand.no })!
     expect(spot, 'a free place').toBeTruthy()
     for (let i = 0; i < 4 && g.builder.on; i++) { g.builder.put(); g.builder.look?.(1) }
-    expect([s.folk.carpenter.raw, s.gear.weapon.k, $('#floats').textContent?.includes('+1 ' + ITEMS.chainsaw.name), text('#banner')]).toEqual([undefined, 'chainsaw', true, expect.stringMatching(/Егор, плотник.*Новый житель|очко навыка/)])
+    const gift = () => !!$('#floats').textContent?.includes('+1 ' + ITEMS.chainsaw.name)
+    expect([s.folk.carpenter.raw, s.gear.weapon.k, gift(), text('#banner')]).toEqual([undefined, 'chainsaw', false, expect.stringMatching(/Егор, плотник.*Новый житель|очко навыка/)])
     const heard: string[] = []
-    run(6, () => { empty(); for (const t of plates()) if (t && !heard.includes(t)) heard.push(t) })
-    expect(heard).toEqual([people.TALK.carpenter.gives, people.TALK.carpenter.up2])
+    // As long as the title stands he waits with his words.
+    run(1, empty)
+    g.animate(DT)
+    expect($('.plate.wait')).toBeTruthy()
+    quiet()
+    let given = false
+    run(9, () => { empty(); given ||= gift(); for (const t of plates()) if (t && !heard.includes(t)) heard.push(t) })
+    expect([heard, given]).toEqual([[people.TALK.carpenter.gives, people.TALK.carpenter.up2], true])
     // Later: one plate with what he needs. Is nobody after it yet, there is one button to follow it.
     s.track = 'main'
     s.step = 5
@@ -307,15 +327,17 @@ describe('Sever talks in the game', () => {
   it('a new trace, news of an older game, a beaten horde and the first gun open no window either', async () => {
     delete s.count['call:lodge']
     Object.assign(s, { x: 0, z: 8 })
+    quiet()
     run(4, () => { empty(); return s.count['call:lodge'] })
     expect([text('#banner'), s.track, g.goal().zone]).toEqual(['Где-то рядом живой человек' + people.WORDS.lodge.call[0], 'lodge', 1])
     await sleep(700)
-    expect(text('#speech')).toBe(people.WORDS.lodge.call[1])
+    expect(plain(text('#speech'))).toBe(people.WORDS.lodge.call[1])
     // Whoever is after somebody else's wishes stays with them.
     s.folk = { smelter: { x: -12, z: 12, t: 0 } }
     s.track = 'ore'
     delete s.count['call:lodge']
     s.count.called = -1e9
+    quiet()
     run(4, () => { empty(); return s.count['call:lodge'] })
     expect([s.count['call:lodge'], s.track]).toEqual([1, 'ore'])
     s.news = { back: true, fog: true, guns: true, points: 3 }

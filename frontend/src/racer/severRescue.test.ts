@@ -382,6 +382,9 @@ describe('Sever rescue in the game', () => {
     await go(0)
     const [k] = Object.keys(s.folk), again = () => inv.restore(JSON.stringify(s), null) as any
     expect([k, s.follow, s.folk[k].raw, g.mate]).toEqual(['smelter', null, 1, null])
+    // The title of the place and the card of what he has brought go first, by the clock on the wall.
+    $('#banner').className = ''
+    document.querySelectorAll('.brought').forEach((e) => e.remove())
     expect(run(9, true, () => g.bubble.seen), 'he wants to know where he may sleep').toBe(true)
     // The page is gone before he has chosen: nothing is lost.
     expect(again().folk.smelter.raw).toBe(1)

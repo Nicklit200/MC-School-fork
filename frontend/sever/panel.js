@@ -554,6 +554,14 @@ export function createPanel(g) {
     s.sound[k] = +e.target.value;
     setVolume(s.sound);
   });
+  // While one finger is down the browser makes no click of another one, and after a walk over the border the thumb still
+  // rests on the stick. So a second finger counts at once, as on the buttons of the game, but not on what has just come up.
+  root.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest("[data-op]");
+    if (e.isPrimary || e.pointerType === "mouse" || !b || b.disabled || b.matches(".step") || e.target.closest("[data-slot]") || performance.now() - since < 400) return;
+    e.preventDefault();
+    b.click();
+  });
   // A finger that stays on minus or plus counts on, faster and faster.
   let hold = null;
   root.addEventListener("pointerdown", (e) => {

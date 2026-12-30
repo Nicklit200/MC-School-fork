@@ -186,7 +186,7 @@ describe('Sever roll in the game', () => {
     for (const [water, food, words] of [[2, 50, 'Сил нет. Надо попить.'], [50, 1, 'Сил нет. Надо поесть.'], [1, 1, 'Сил нет. Надо попить и поесть.']] as const) {
       stage({ water, food })
       crouch()
-      expect([$('#needs').className, $('#speech').textContent, $('#speech').hidden]).toEqual(['weak', words, false])
+      expect([$('#needs').className, $('#speech').textContent!.replace(/\u00a0/g, ' '), $('#speech').hidden]).toEqual(['weak', words, false])
       run(0.5)
       expect(moved()).toBe(0)
       expect(s.water).toBeGreaterThan(water - 0.2)

@@ -22,6 +22,8 @@ function boxes(fresh) {
   const area = (e, soft) => { const b = e.getBoundingClientRect(); return b.width > 0 && { left: b.left, top: b.top, right: b.right, bottom: b.bottom, soft }; };
   const of = (id) => { const e = document.getElementById(id); return e && !e.hidden && (!NOW.includes(id) || e.className === "on") && area(e, SOFT.includes(id)); }, css = getComputedStyle(document.documentElement), pad = (k) => parseFloat(css.getPropertyValue(k)) || 0;
   field = [pad("--sl") + 3, pad("--st") + 3, innerWidth - pad("--sr") - 3, innerHeight - pad("--sb") * 0.6 - 3];
+  // While somebody comes to his help there are black strips above and below, see ally.css, and nothing else is on the screen.
+  if (document.body.classList.contains("scene")) { const strip = innerHeight * 0.115 + 3; field[1] = Math.max(field[1], strip); field[3] = Math.min(field[3], innerHeight - strip); return (list = []); }
   // And the cards of what he has brought or found, which hang at the top for a while.
   list = [...HUD, ...NOW].map(of).concat([...document.querySelectorAll(".brought")].map((e) => area(e, true))).filter(Boolean);
   return list;
@@ -29,6 +31,16 @@ function boxes(fresh) {
 const hits = (l, t, w, h, all) => all.some((b) => b.left < l + w + GAP && b.right > l - GAP && b.top < t + h + GAP && b.bottom > t - GAP);
 // Over his head, or a little beside it: parts of its own width, and how much higher.
 const SPOTS = [[0, 0], [0.24, 0], [-0.24, 0], [0.4, 0], [-0.4, 0], [0, 18], [0.4, 18], [-0.4, 18]];
+// No line ends with a short word, and none with the hyphen inside of one.
+export const tie = (text) => { for (let i = 0; i < 2; i++) text = text.replace(/(^|[\s«(])([а-яё]{1,2}) /gi, "$1$2\u00a0"); return text.replace(/([а-яё])-(?=[а-яё])/gi, "$1\u2011"); };
+// A plate is as wide as its longest line: where words go on in the next one the box keeps its full width otherwise.
+export function fit(el, words = el) {
+  el.style.width = "";
+  const of = document.createRange();
+  of.selectNodeContents(words);
+  const lines = [...(of.getClientRects?.() || [])].filter((b) => b.width > 0), wide = Math.max(...lines.map((b) => b.right)) - Math.min(...lines.map((b) => b.left)), css = getComputedStyle(words);
+  if (lines.length > 1 && wide > 0) el.style.width = Math.ceil(wide + (parseFloat(css.paddingLeft) || 0) + (parseFloat(css.paddingRight) || 0) + 1) + "px";
+}
 // The free place that is nearest to where a plate of this size should be: how far it is from there. all: what it may not
 // cover, soft ones only if there is no other way. Then the edges of the screen.
 export function seat(left, top, w, h, all, [l0, t0, r0, b0]) {
@@ -68,13 +80,15 @@ export function createPlate(el) {
       html = now;
       el.dataset.k = k;
       el.classList.toggle("asks", !!more);
+      el.classList.toggle("one", more.split("<button").length === 2);
       el.innerHTML = "<p>" + (name ? "<b></b>" : "") + "<span></span></p>" + more;
       if (name) el.querySelector("b").textContent = name;
-      el.querySelector("p > span").textContent = text;
+      el.querySelector("p > span").textContent = tie(text);
       el.hidden = false;
       // It pops up anew each time.
       el.style.animation = "none";
       void el.offsetWidth;
+      if (!more) fit(el, el.firstElementChild);
       el.style.animation = "";
       w = el.offsetWidth;
       h = el.offsetHeight;
@@ -100,7 +114,8 @@ export function createPlate(el) {
     // Over the head at x and y, for words he has to read: if there is no room, then as near to it as possible.
     by(x, y, dt, more = []) {
       const left = x - w / 2, top = y - h - HEAD, all = [...boxes(!off), ...more], [l0, t0, r0, b0] = field, stays = spot && left + spot[0] >= l0 && left + spot[0] + w <= r0 && top + spot[1] >= t0 && top + spot[1] + h <= b0 && !hits(left + spot[0], top + spot[1], w, h, all), best = seat(left, top, w, h, all, field);
-      if (!stays || Math.hypot(...best) + 26 < Math.hypot(...spot)) spot = best;
+      // Buttons stay under the thumb as long as nothing comes to lie on them.
+      if (!stays || (!el.classList.contains("asks") && Math.hypot(...best) + 26 < Math.hypot(...spot))) spot = best;
       // It glides to its new place.
       const k = off ? 1 - Math.exp(-dt * 16) : 1;
       off = off ? [off[0] + (spot[0] - off[0]) * k, off[1] + (spot[1] - off[1]) * k] : [...spot];

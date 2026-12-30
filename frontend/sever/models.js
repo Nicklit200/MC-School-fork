@@ -127,6 +127,8 @@ export const leafFade = M.leaf.clone();
 export const broadFade = M.broad.clone();
 export const barkFade = M.atlas.clone();
 Object.assign(barkFade, { transparent: true, opacity: 0.22, depthWrite: false });
+export const metalFade = M.metal.clone();
+Object.assign(metalFade, { transparent: true, opacity: 0.2, depthWrite: false });
 for (const m of [leafFade, broadFade]) Object.assign(m, { transparent: true, opacity: 0.13, alphaTest: 0.05, forceSinglePass: true, depthWrite: false });
 const QUAD = { bark: [0, 1, 1.5], rock: [1, 1, 1.35], wood: [0, 0, 1.75], canvas: [1, 0, 1.9] };
 

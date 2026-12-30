@@ -11,7 +11,7 @@ const LEFT = -2.6, RIGHT = 2.6, CUT = -0.42, BACK = -1.2, FRONT = 1.2, TOP = 2.5
 const DOOR = { x: 1.08, half: 0.54, high: 2.26 };
 const SILL = [DOOR.x + 0.1, FRONT + 1.16], STEP = [DOOR.x + 1.12, FRONT + 1.02];
 const PAINT = 0xe8a63a, IRON = 0x98a4a8, DARK = 0x4e5254, RUST = 0xb05a30;
-export const BLOWS = 6;
+export const BLOWS = 9;
 
 // Everything of iron, so that all of it is one piece.
 function shell(g) {
@@ -140,9 +140,9 @@ function set(g, blows, open) {
   if (open) lies(v.lock && g); else hang(g);
 }
 export const CAGE = {
-  blows: BLOWS, tool: "lock", sign: "once:cell",
+  blows: BLOWS, tool: "lock", sees: true, sign: "once:cell",
   // The disc saw bites three times in a second and is through in two and a half. Both tools wear as they do at a door.
-  force: (k) => (k === "cutter" ? 0.82 : 1), toll: true,
+  force: (k) => (k === "cutter" ? 1.23 : 1), toll: true,
   loud: 9, chips: [0xffd060, 0xff9030, 0xfff0b0, 0xa4552c], spark: [12, 1.5, 0.045], crack: (k) => k !== "cutter" && "lock", split: (k) => k !== "cutter" && "pry",
   rush: ["runner", "walker"], last: ["runner", "walker", "runner", "walker", "walker"], chase: 18,
   sill: SILL, high: 3, mouth: [DOOR.x, 3.9, FRONT],
