@@ -74,6 +74,8 @@ export const CRIES = {
     there: ["Приехали! Сюда!", "Тропа тут! Жду!"],
   },
 };
+// Stand-in until the builder of the shop has joined, who brings her own.
+CRIES.farmer ??= CRIES.carpenter;
 const HOW = ["", "один", "двое", "трое", "четверо", "пятеро", "шестеро", "семеро", "восьмеро", "девятеро", "десятеро"];
 export const howMany = (n) => HOW[n] || String(n);
 const first = (text) => text[0].toUpperCase() + text.slice(1);

@@ -357,6 +357,8 @@ export const FACES = {
   mechanic: { skin: 0xd8a184, hairColor: 0x9a968e, hair: 1, beard: 3, top: 0x3c4650, trim: 0x26384f, pants: 0x32507a, boots: 0x2a2624, cap: 0xd8702a, capTrim: 0xb8581c, wide: 1.1, more: overall },
   smelter: { skin: 0xa8714d, hairColor: 0x1d1a18, hair: 5, beard: 3, top: 0x5a5148, trim: 0x2e2a26, vest: true, pants: 0x35383c, boots: 0x26211e },
 };
+// Stand-in until the builder of the shop has joined, who brings her real face.
+FACES.farmer ??= { female: true, skin: 0xdca286, hairColor: 0x9a6236, hair: 3, top: 0xb84a3c, trim: 0x6a5a3a, vest: false, armor: 0x5f7048, pouch: 0x55643f, pants: 0x4a5a78, boots: 0x3c5a48, cap: 0xd8a83c, capTrim: 0xe8c878, wide: 1.06 };
 // A crowd is drawn with one mesh per head instead of fifteen: every corner follows exactly one joint.
 const SKIN = std({});
 SKIN.onBeforeCompile = (sh) => {
@@ -526,7 +528,7 @@ export function item(k) {
   if (ICONS[k]) return { mesh: (at) => { const m = metalwork(ICONS[k][0]), g = new T.Group(); m.rotation.y = ICONS[k][1]; g.add(m); at?.add(g); return g; } };
   if (isTitan(k)) return thing(k);
   // Stand-ins until these have a picture of their own.
-  const like = { engine: "motor", titanpick: "pick", blade: "machete", titan: "lead" }[k];
+  const like = { engine: "motor", titanpick: "pick", blade: "machete", titan: "lead", fork: "spear" }[k];
   if (like) return item(like);
   // The home of one of the people: "hut:carpenter".
   if (k.includes(":")) return { mesh: (at) => { const m = home(...k.split(":")); at?.add(m); return m; } };

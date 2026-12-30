@@ -1,7 +1,7 @@
 // Everything that stands at home: where a thing fits, how it is built, moved, turned, taken away and put together again.
 // Rules without a screen, so that tests can cover them.
 import { BUILDS, FOLK, FORT, GRADES, LEVELS, LOOSE, MEND, NODES, ORES, TRUNK } from "./data.js";
-import { built, fortHp, isFort, missing, note, staffed } from "./inventory.js";
+import { built, enough, fortHp, isFort, missing, note, staffed } from "./inventory.js";
 import { lives } from "./people.js";
 import { arrange, attempt, bring, cellsOf, isShelf, pay, room as places, used } from "./stock.js";
 import { dispose } from "./models.js";
@@ -36,7 +36,8 @@ function meet(a, b) {
   const dx = Math.abs(a.x - b.x), dz = Math.abs(a.z - b.z), [c, q] = a.r ? [a, b] : [b, a];
   return !c.r ? dx < a.hw + b.hw && dz < a.hd + b.hd : q.r ? Math.hypot(dx, dz) < c.r + q.r : Math.hypot(Math.max(0, dx - q.hw), Math.max(0, dz - q.hd)) < c.r;
 }
-const LOW = ["junk", "stump", "rubble"], FLAT = ["floor", "rug"];
+// A bed is no hindrance to anybody, but nothing is put down on what grows there.
+const LOW = ["junk", "stump", "rubble", "field"], FLAT = ["floor", "rug"], BARE = ["mine", "field", "coop"];
 const room = (o) => (o.hw ? { x: o.x, z: o.z, hw: o.hw, hd: o.hd } : o.r ? { x: o.x, z: o.z, r: o.r * o.size } : { x: o.x, z: o.z, ...footprint(o.t, o.rot) });
 // Would this close the last way in or out? "any": as if his own walls were not there, because they can be broken and taken
 // down. Furniture and the walls of the house cannot, so behind them nobody would ever get through again.
@@ -48,7 +49,7 @@ export function hindrance(world, s, { t, x, z, rot = 0, o = null, folk }) {
   if (Math.max(Math.abs(x), Math.abs(z)) > 19) return "Слишком близко к границе";
   if (fort && fortAt(s, { x, z }, o?.built)) return "Здесь уже стоит стена";
   if (t === "floor" && [-0.9, 0.9].some((i) => [-0.9, 0.9].some((j) => world.inHouse(x + i, z + j)))) return "В доме пол уже есть";
-  if (["mine", "garage"].includes(t) && [-1, 1].some((i) => [-1, 1].some((j) => world.inHouse(x + i * size.hw, z + j * size.hd)))) return t === "mine" ? "Шахту роют под открытым небом" : "Гараж ставят под открытым небом";
+  if (["garage", ...BARE].includes(t) && [-1, 1].some((i) => [-1, 1].some((j) => world.inHouse(x + i * size.hw, z + j * size.hd)))) return { mine: "Шахту роют под открытым небом", garage: "Гараж ставят под открытым небом", field: "Грядке нужны земля и солнце", coop: "Курам нужны земля и солнце" }[t];
   const bay = t === "garage", drive = bay && driveOf({ x, z, rot });
   if (bay && Math.max(Math.abs(x) + size.hw, Math.abs(z) + size.hd, Math.abs(drive.x), Math.abs(drive.z)) > 20.6) return "Слишком близко к границе";
   // Things may touch, and walls may meet at a corner or in the middle of another one.
@@ -57,8 +58,8 @@ export function hindrance(world, s, { t, x, z, rot = 0, o = null, folk }) {
     if (v === o || v.hole || (folk && v.folk === folk)) return false;
     // What has its place in it moves in with it.
     if (bay && PARKED.includes(v.t)) return false;
-    // A shaft needs the bare ground, and nobody lays a floor over it.
-    if (t === "mine" ? FLAT.includes(v.t) : flat && v.t === "mine") return true;
+    // A shaft needs the bare ground, a bed and hens as well, and nobody lays a floor over them.
+    if (BARE.includes(t) ? FLAT.includes(v.t) : flat && BARE.includes(v.t)) return true;
     // A floor lies under everything that can be lifted, a carpet under furniture. What has fallen down makes room for a new wall.
     if (t === "floor") return v.t === "floor" || (!movable(v) && !!(v.r || v.hw));
     if (flat) return !!(v.r || v.hw) && (!movable(v) || isFort(v.built) || v.t === "fire");
@@ -94,6 +95,8 @@ export function aside(world, { x, z }, but) {
 }
 // The nearest place where it fits, looking around in rings.
 export function nearby(world, s, spot, x, z, far = 9) {
+  // A bed and the hens look through the whole yard as well, and lie the other way if there is no room for them like this.
+  if (["field", "coop"].includes(spot.t) && !spot.turned) { for (const rot of [0, Q]) { const at = nearby(world, s, { ...spot, rot, turned: true }, x, z, 30); if (!hindrance(world, s, { ...spot, ...at })) return at; } return snap(world, s, spot, x, z); }
   // A garage is big: it looks through the whole yard, and first for a place where its front is open to the eye.
   if (spot.t === "garage" && !spot.turned) { for (const rot of [0, Q, 3 * Q, 2 * Q]) { const at = nearby(world, s, { ...spot, rot, turned: true }, x, z, 30); if (!hindrance(world, s, { ...spot, ...at })) return at; } return snap(world, s, spot, x, z); }
   for (let r = 0; r <= far; r++) for (let i = 0; i < Math.max(1, r * 6); i++) {
@@ -104,7 +107,7 @@ export function nearby(world, s, spot, x, z, far = 9) {
 }
 
 // Something of which there is only one stands already.
-export const stands = (s, t) => !!BUILDS[t].once && !!built(s, t);
+export const stands = (s, t) => enough(s, t);
 // The station or the person that is missing for it, in words, or nothing.
 export function lacks(s, t) {
   const { at, who, lvl } = BUILDS[t];
@@ -115,12 +118,16 @@ export function lacks(s, t) {
 const drop = (world, o) => { world.remove(o); o.g.removeFromParent(); dispose(o.g); };
 // Twigs, stones and grass make room at once. They would be gone after the next start anyway.
 const clear = (world, x, z, far = 1.5) => { for (const v of [...world.objects]) if (v.node && !v.r && Math.hypot(v.x - x, v.z - z) < far) drop(world, v); };
+const WIDE = { mine: 2.5, field: 1.7, coop: 2.2 };
 function raise(world, s, { t, x, z, rot = 0 }) {
   const { cells, name } = BUILDS[t], b = { t, x, z, rot, ...(cells && !isShelf({ t }) ? { store: Array(cells).fill(null) } : {}), ...(FORT.includes(t) ? { grade: 0, hp: fortHp({}, s) } : {}) };
   if (FORT.includes(t)) sweepAt(world, s, x, z);
   clear(world, x, z);
-  if (t === "mine") clear(world, x, z, 2.5);
+  if (WIDE[t]) clear(world, x, z, WIDE[t]);
   if (t === "garage") sweepGround(world, b);
+  // Nothing grows there yet. The hens have what he has put into their trough.
+  if (t === "field") Object.assign(b, { crop: "", grown: 0, at: s.time });
+  if (t === "coop") Object.assign(b, { feed: 2, egg: 0, eggs: 0, at: s.time });
   s.built.push(b);
   if (isShelf(b)) arrange(s);
   world.add(t, x, z, rot, { built: b, ...world.lodge(t), ...(isShelf(b) ? { store: "chest" } : cells ? { store: b, name } : {}) });
@@ -157,7 +164,7 @@ export function move(world, s, o, { x, z, rot }) {
   world.remove(o);
   if (hindrance(world, s, { t: o.t, x, z, rot, o, folk: o.folk })) { world.set(o, ...old); return false; }
   clear(world, x, z);
-  if (o.t === "mine") clear(world, x, z, 2.5);
+  if (WIDE[o.t]) clear(world, x, z, WIDE[o.t]);
   if (o.t === "garage") sweepGround(world, { x, z, rot });
   // A wall that closes a breach stands on what is left of the old one.
   if (FORT.includes(o.t)) sweepAt(world, s, x, z);

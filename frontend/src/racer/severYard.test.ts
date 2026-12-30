@@ -53,7 +53,8 @@ describe('Sever yard', () => {
       expect(o.g.rotation.y, t).toBeCloseTo(Q)
       if (r) { expect(now.r, t).toBe(r); world.remove(o); continue }
       expect([now.hw, now.hd].map((v) => +v.toFixed(3)), t).toEqual([hd, hw])
-      if (t !== 'floor') {
+      // Over a floor and over a bed everybody walks.
+      if (t !== 'floor' && t !== 'field') {
         // The hero feels the long side where he sees it.
         const [long, short] = [Math.max(hw, hd), Math.min(hw, hd)], alongZ = hw > hd
         expect(world.blocked(alongZ ? 0 : long - 0.05, alongZ ? 14 + long - 0.05 : 14, 0.01), t).toBe(true)
