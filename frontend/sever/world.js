@@ -341,7 +341,7 @@ export function createWorld(scene, s, arrive) {
   if (!zone) for (const b of s.built) if (BUILDS[b.t]) add(b.t, b.x, b.z, b.rot, { built: b, ...(isShelf(b) ? { store: "chest", fill: fillOf(s, b) } : { store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined }) });
   if (!zone) for (const [k, h] of Object.entries(s.folk)) {
     // First a tent and a heap of boards, later a house of their own.
-    add(s.time - h.t > SETTLE ? "hut" : "camp", h.x, h.z, h.rot, { folk: k });
+    add(s.time - h.t > SETTLE ? "hut" : "camp", h.x, h.z, h.rot, { folk: k, fill: k });
     add("friend", ...doorstep(h), h.rot, { folk: k, rig: human(FACES[k]), name: FOLK[k].name });
   }
   plan.length = 0;

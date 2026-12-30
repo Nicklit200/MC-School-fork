@@ -1,0 +1,505 @@
+// The people at home. Everybody has his round: his door, his work, the campfire, the well, a word with a neighbour. While
+// his house is not finished he builds it. In a fight they are behind their doors. Where they are is never saved: it is
+// thought up anew whenever the yard is laid out. They have no body for others: nobody is ever stopped by them, and they
+// make room themselves.
+import * as T from "three";
+import { FOLK } from "./data.js";
+import { built } from "./inventory.js";
+import { Kit, ball, box, cyl, pose } from "./models.js";
+import { HOMES } from "./homes.js";
+import { SETTLE } from "./world.js";
+import { choose, mood } from "./gossip.js";
+
+const CALM = 1.35, ASIDE = 2.6, HURRY = 4.3, SHY = 2, EVERY = 90, NEAR = 7.5;
+// How often he does what, and for how many seconds.
+const ROUND = { build: [6, 14, 24], work: [3, 18, 32], fire: [2, 11, 19], door: [1.1, 8, 14], well: [0.8, 6, 8], chat: [2.6, 11, 15] };
+const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a)), far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), mix = (a, b, k) => a + (b - a) * k;
+// A point seen from a thing: x to its right, z in front of it.
+const beside = (o, x, z) => { const c = Math.cos(o.rot || 0), n = Math.sin(o.rot || 0); return { x: o.x + x * c + z * n, z: o.z + z * c - x * n }; };
+// How far somebody is from the edge of a thing.
+const edge = (o, p) => (o.hw ? Math.hypot(Math.max(0, Math.abs(p.x - o.x) - o.hw), Math.max(0, Math.abs(p.z - o.z) - o.hd)) : Math.max(0, far(o, p) - (o.r || 0) * (o.size || 1)));
+
+// ---------- what his hands do ----------
+// Every gesture sets both arms, [left, right], as shoulder and elbow, and bends the back. t: seconds since he began.
+const ARMS = {
+  // Four or five blows, then he looks at what he has done.
+  nail(r, t) { const n = t * 1.75, u = n % 1, rest = Math.floor(n) % 7 > 4, up = rest ? 0.35 : u < 0.62 ? u / 0.62 : u < 0.76 ? 1 - (u - 0.62) / 0.14 : 0; return [[-0.85, 0, -0.18, -0.8, 0, 0.2], [-0.72 - up * 1.05, 0, 0.06, -0.5 - up * 1.1, 0, 0], 0.16 - up * 0.1, rest ? -0.12 : 0.18]; },
+  saw(r, t) { const v = Math.sin(t * 7.2), rest = t % 9 > 6.6, k = rest ? 0 : v; return [[-0.85, 0, -0.1, -0.55, 0, 0.3], [-0.55 + k * 0.42, 0, 0.02, -1.05 - k * 0.5, 0, 0], 0.36, 0.1]; },
+  file(r, t) { const v = t % 8 > 6 ? 0 : Math.sin(t * 9); return [[-0.78 + v * 0.1, 0, -0.22, -0.95, 0, 0.35], [-0.72 + v * 0.17, 0, -0.16, -0.95 - v * 0.2, 0, -0.2], 0.24, 0.22]; },
+  poke(r, t) { const v = t % 7 > 5 ? -0.6 : Math.sin(t * 3.1); return [[-0.7 + v * 0.22, 0, -0.3, -0.75 - v * 0.2, 0, 0.2], [-0.62 + v * 0.26, 0, -0.1, -0.7 - v * 0.24, 0, 0], 0.3 + v * 0.07, 0.05]; },
+  warm(r, t) { const rub = t % 6.5 < 2.2, v = Math.sin(t * 9) * 0.09; return rub ? [[-0.82 + v, 0, 0.1, -1.0, 0, 0.42], [-0.82 - v, 0, -0.1, -1.0, 0, -0.42], 0.1, 0.12] : [[-1.18, 0, -0.02, -0.4 + Math.sin(t * 1.3) * 0.05, 0, 0], [-1.18, 0, 0.02, -0.4 + Math.sin(t * 1.3 + 1) * 0.05, 0, 0], 0.12, 0.1]; },
+  // First the bucket, then a long drink.
+  drink(r, t) { const v = Math.sin(t * 5) * 0.3; return t < 2.6 ? [[-0.95 + v, 0, -0.1, -0.7, 0, 0], [-0.95 - v, 0, 0.1, -0.7, 0, 0], 0.4, 0] : [[0.02, 0, -0.14, -0.3, 0, 0], [-1.28, 0, -0.1, -1.95, 0, -0.1], -0.06, -0.32]; },
+  tell(r, t) { return [[0.02, 0, -0.14, -0.45, 0, 0], [-0.5 + Math.sin(t * 3.1) * 0.16, 0, 0.12, -1.2 + Math.sin(t * 4.3) * 0.26, 0, 0], 0.05, Math.sin(t * 2.6) * 0.07]; },
+  // How each of them just stands there.
+  gunsmith: () => [[-0.62, 0, 0.2, -1.5, 0, 0.95], [-0.62, 0, -0.2, -1.38, 0, -0.95], 0, 0],
+  carpenter: () => [[0.32, 0, -0.62, -1.25, 0, 0.9], [0.32, 0, 0.62, -1.25, 0, -0.9], 0.02, 0],
+  smelter: () => [[0.38, 0, -0.16, -0.6, 0, 0.75], [0.38, 0, 0.16, -0.6, 0, -0.75], 0, 0.03],
+};
+// What he holds while he works. The handle points along the forearm or up from it.
+const TOOLS = {
+  nail: () => new Kit().add("wood", cyl, 0xd8b88c, [0, 0.12, 0], [0.035, 0.36, 0.035]).add("shiny", box, 0x59666e, [0, 0.29, 0.02], [0.06, 0.07, 0.17]),
+  saw: () => new Kit().add("shiny", box, 0xc7d0d4, [0, 0.34, 0], [0.012, 0.56, 0.11]).add("wood", box, 0xa8703c, [0, 0.02, 0], [0.04, 0.13, 0.13]),
+  file: () => new Kit().add("wood", cyl, 0xa8703c, [0, 0.02, 0], [0.045, 0.12, 0.045]).add("shiny", box, 0x7a868a, [0, 0.2, 0], [0.04, 0.26, 0.02]),
+  poke: () => new Kit().add("shiny", cyl, 0x3f4a50, [0, 0.42, 0], [0.032, 1, 0.032]).add("shiny", box, 0x3f4a50, [0, 0.92, 0.05], [0.035, 0.04, 0.13]).add("wood", cyl, 0xa8703c, [0, -0.06, 0], [0.055, 0.16, 0.055]),
+  drink: () => new Kit().add("shiny", cyl, 0xb9c4c8, [0, 0.03, 0.03], [0.1, 0.12, 0.1]),
+};
+const HANG = { nail: Math.PI / 2, saw: Math.PI * 0.86, file: Math.PI * 0.9, poke: Math.PI * 0.94, drink: Math.PI / 2 };
+// What everybody does at his station, one after the other.
+const CRAFT = { gunsmith: ["file", "nail"], carpenter: ["saw", "nail"], smelter: ["poke", "poke"] };
+// One stroke of it: seconds between two, the sound, what flies about, and how far in front of him.
+const STROKE = {
+  nail: { every: 1 / 1.75, at: 0.76, pause: (n) => n % 7 > 4, sound: "nail", chips: [0xe6cfae, 0xb8946c], n: 2, size: 0.045, metal: [0xffd060, 0xffb040] },
+  saw: { every: 0.873, at: 0.2, pause: (n) => (n * 0.873) % 9 > 6.4, sound: "handsaw", chips: [0xf0d8a8, 0xe2c188], n: 3, size: 0.035 },
+  file: { every: 0.698, at: 0.2, pause: (n) => (n * 0.698) % 8 > 5.8, sound: "rasp", chips: [0xffd060, 0xff9030], n: 1, size: 0.022 },
+  poke: { every: 2.03, at: 0.25, pause: (n) => (n * 2.03) % 7 > 4.8, sound: "poke", chips: [0xff9030, 0xffd060, 0xff5a20], n: 4, size: 0.03 },
+};
+
+// The smoke over the chimneys: one drawing for all of them, moved by the graphics chip.
+function smoke() {
+  const each = 6, most = Object.keys(FOLK).length, g = new T.BufferGeometry(), pos = new Float32Array(each * most * 12), at = new Float32Array(each * most * 12), idx = [];
+  for (let i = 0; i < each * most; i++) {
+    for (let c = 0; c < 4; c++) { pos.set([(c & 1) - 0.5, (c >> 1) - 0.5, (i % each) / each], (i * 4 + c) * 3); }
+    idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
+  }
+  g.setAttribute("position", new T.BufferAttribute(pos, 3));
+  g.setAttribute("at", new T.BufferAttribute(at, 3));
+  g.setIndex(idx);
+  const time = { value: 0 }, m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { time }, vertexShader: `attribute vec3 at; uniform float time; varying vec2 vP; varying float vA;
+    void main() {
+      float u = fract(time * .16 + position.z + at.x * .37), s = sin(position.z * 40. + at.z);
+      vec4 v = viewMatrix * vec4(at + vec3(u * u * .9 + s * .12 * u, u * 1.9, -u * .35 + s * .1 * u), 1.);
+      v.xy += position.xy * (.26 + u * .95);
+      vP = position.xy * 2.; vA = smoothstep(0., .12, u) * (1. - u) * (1. - u);
+      gl_Position = projectionMatrix * v;
+    }`, fragmentShader: "varying vec2 vP; varying float vA; void main() { float d = 1. - smoothstep(.1, 1., length(vP)); gl_FragColor = vec4(vec3(.52, .53, .55), d * vA * .62); }" }));
+  m.frustumCulled = false;
+  m.visible = false;
+  return {
+    mesh: m,
+    // One entry for each chimney: where its top is.
+    set(tops) {
+      m.visible = tops.length > 0;
+      g.setDrawRange(0, tops.length * each * 6);
+      tops.slice(0, most).forEach((t, i) => { for (let j = 0; j < each * 4; j++) at.set(t, (i * each * 4 + j) * 3); });
+      g.attributes.at.needsUpdate = true;
+    },
+    show(t) { time.value = t % 1000; },
+  };
+}
+
+// g: what the game lends them. point: where a place is on the screen, calm: nothing important is going on or to be read,
+// usable: whether he could do something with a thing, called: whom he is on his way to.
+export function createLife(g) {
+  const { s } = g, dice = g.dice || Math.random, any = (l) => l[Math.floor(dice() * l.length)], between = (a, b) => a + dice() * (b - a);
+  const puff = smoke(), said = new Map();
+  g.scene?.add(puff.mesh);
+  let list = [], now = 0, hush = 25, talk = null, last = { x: s.x, z: s.z }, pace = [0, 0], still = false, alarm = false, news = null, seen = null, zone = s.zone, look = 0;
+
+  const loud = (p, v = 1) => Math.max(0, 1 - far(p.o, s) / 13) * v, floor = (o) => (g.world.floor ? g.world.floor(o.x, o.z) : 0);
+  const free = (q, r = 0.26) => !g.world.blocked(q.x, q.z, r) && Math.max(Math.abs(q.x), Math.abs(q.z)) < g.world.edge - 1.2;
+  const clear = (a, b, r = 0.27) => { const l = far(a, b), n = Math.ceil(l / 0.2); for (let i = 1; i <= n; i++) if (g.world.blocked(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n, r, "hero")) return false; return true; };
+  const done = (p) => p.home?.t !== "camp", door = (p) => HOMES[p.k]?.door || 0;
+  // Before his door there is always a place to stand, unless something was put there. Then the next one will do.
+  const step = (p) => [0, 0.45, -0.45, 0.9].map((x) => beside(p.home, door(p) + x, 1.66)).find((q) => free(q)) || nearby(beside(p.home, 0.9, 1.9)) || p.o;
+  // The nearest free spot around a point that he can walk to.
+  function nearby(q, r = 3) {
+    for (let d = 0; d <= r; d += 0.35) for (let i = 0; i < Math.max(1, d * 9); i++) { const a = (i / Math.max(1, d * 9)) * Math.PI * 2, at = { x: q.x + Math.cos(a) * d, z: q.z + Math.sin(a) * d }; if (free(at)) return at; }
+    return null;
+  }
+
+  // ---------- where he could go ----------
+  const round = (o, r, n = 9) => { const from = dice() * 7; return Array.from({ length: n }, (_, i) => ({ x: o.x + Math.cos(from + (i * 6.283) / n) * r, z: o.z + Math.sin(from + (i * 6.283) / n) * r, look: o })); };
+  const PLACES = {
+    // At any side of the house he builds.
+    build: (p) => (done(p) ? [] : [[-0.75, 1.68], [0.8, 1.68], [1.86, 0.4], [1.86, -0.5], [-1.86, 0.3], [-1.86, -0.5], [0.5, -1.68], [-0.6, -1.68]].map(([x, z]) => ({ ...beside(p.home, x, z), look: beside(p.home, x * 0.6, z * 0.6), hands: "nail" })).sort((a, b) => b.x + b.z - a.x - a.z + (dice() - 0.5) * 3)),
+    work(p) {
+      const b = built(s, FOLK[p.k].at), o = b && g.world.objects.find((v) => v.built === b);
+      if (!o) return [];
+      const deep = (o.r || 0) + 0.5, hands = CRAFT[p.k][(p.turn = (p.turn || 0) + 1) % 2];
+      return [[0.3, 0.98], [-0.35, 0.98], [0, 0.98], [0.75, 0.98]].map(([x, z]) => beside(o, o.r ? x * 0.5 : x, o.r ? deep + 0.02 : z)).concat([beside(o, 1.45, 0), beside(o, -1.45, 0), beside(o, 0, -1)]).map((q) => ({ ...q, look: o, hands, bench: o }));
+    },
+    fire: () => { const o = g.world.objects.find((v) => v.t === "fire"); return o ? round(o, 1.38).map((q) => ({ ...q, hands: "warm" })) : []; },
+    well: () => { const o = g.world.objects.find((v) => v.t === "well"); return o ? round(o, 1.4).map((q) => ({ ...q, hands: "drink" })) : []; },
+    door: (p) => [{ ...beside(p.home, 0.9, 1.9), look: beside(p.home, 1.1, 6) }, { ...step(p), look: beside(p.home, 0, 6) }],
+    // Whoever stands somewhere with time to spare gets a visit, the one the hero can see first.
+    chat(p) {
+      const q = list.filter((v) => v !== p && v.at && !v.way && !v.pal && !v.inside && v.at.id !== "well").sort((a, b) => far(a.o, s) - far(b.o, s))[0];
+      return q ? round(q.o, 1.25, 12).map((v) => ({ ...v, look: q.o, pal: q })) : [];
+    },
+  };
+  const taken = (p, q) => list.some((v) => v !== p && !v.inside && far(v.way ? v.at || v.o : v.o, q) < 0.8);
+  // The first place of this kind that is free, that he can reach, and where nobody stands. shy: so far from the hero.
+  const find = (p, id, shy = ["work", "fire", "well"].includes(id) ? SHY + 0.2 : 1.2) => PLACES[id](p).find((q) => free(q) && far(q, s) > shy && !taken(p, q) && g.world.joined(p.o, q, "hero"));
+
+  function next(p) {
+    const due = hush < 25 && far(p.o, s) < 16, order = Object.entries(ROUND).filter(([id]) => id !== p.was).map(([id, [often]]) => [id, dice() * often * (id === "chat" && due ? 2.5 : 1)]).sort((a, b) => b[1] - a[1]);
+    for (const [id] of order) { const q = find(p, id); if (q) return go(p, { id, ...q }); }
+    // Nothing can be reached: he waits where he is.
+    Object.assign(p, { at: { id: "wait", x: p.o.x, z: p.o.z }, left: between(4, 7), way: null });
+  }
+  // Sets out for a place. The corners of the way are cut, so that he does not walk in zigzag.
+  function go(p, at, speed = CALM) {
+    const o = p.o, all = far(o, at) < 0.25 ? [] : g.world.path({ x: o.x, z: o.z }, at), way = [];
+    for (let i = 0, from = o; i < all.length; i++) {
+      let j = i;
+      while (j + 1 < all.length && j - i < 14 && clear(from, all[j + 1])) j++;
+      way.push((from = all[(i = j)]));
+    }
+    const [, a, b] = ROUND[at.id] || [0, 4, 7];
+    p.pal = null;
+    Object.assign(p, { at, way: [...way, at], speed, left: between(a, b), late: 5 + ((way.length + 1) * 2 + all.length * 0.6) / speed, stuck: 0, t: 0, n: 0 });
+    // Whoever gets a visit does not run away meanwhile.
+    if (at.pal) at.pal.left = Math.max(at.pal.left, p.late + 6);
+  }
+
+  // ---------- one step ----------
+  const turn = (p, a, k) => { p.dir += angle(a - p.dir) * Math.min(1, k); };
+  function shift(o, dx, dz) {
+    const w = g.world, inside = w.blocked(o.x, o.z, 0.18, "hero");
+    if (inside || !w.blocked(o.x + dx, o.z, 0.2, "hero")) o.x += dx;
+    if (inside || !w.blocked(o.x, o.z + dz, 0.2, "hero")) o.z += dz;
+  }
+  // Walks towards a point and says how fast he really was.
+  function walk(p, to, speed, dt, ghost) {
+    const { o } = p, l = far(o, to);
+    if (l < 0.02) return 0;
+    const a = Math.atan2(to.x - o.x, to.z - o.z), v = Math.min(l, speed * dt * Math.max(0.25, Math.cos(angle(a - p.dir)))), x = o.x, z = o.z;
+    turn(p, a, dt * 8);
+    if (ghost) { o.x += Math.sin(a) * v; o.z += Math.cos(a) * v; } else shift(o, Math.sin(a) * v, Math.cos(a) * v);
+    return Math.hypot(o.x - x, o.z - z) / dt;
+  }
+  // Is the hero about to run into him?
+  function rushed(p) {
+    const dx = p.o.x - s.x, dz = p.o.z - s.z, d = Math.hypot(dx, dz), v = Math.hypot(...pace);
+    if (d < 0.5) return true;
+    if (v < 0.6 || d > 2.2) return false;
+    const along = (dx * pace[0] + dz * pace[1]) / v, off = Math.abs(dx * pace[1] - dz * pace[0]) / v;
+    return along > 0 && along < 0.4 + v * 0.45 && off < 0.55;
+  }
+  // Makes room: to the nearest free spot that is not in the way of the hero.
+  function yield_(p, wide, thing) {
+    // Where there is no room he does not look for it in every picture again.
+    if (p.tried > now) return;
+    p.tried = now + 0.3;
+    const v = Math.hypot(...pace), hx = v > 0.6 ? pace[0] / v : 0, hz = v > 0.6 ? pace[1] / v : 0;
+    let best = null, bd = 1e9;
+    for (const d of [0.7, 1.1, 1.6, 2.2]) for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2, q = { x: p.o.x + Math.sin(a) * d, z: p.o.z + Math.cos(a) * d }, x = q.x - s.x, z = q.z - s.z, off = Math.abs(x * hz - z * hx), along = x * hx + z * hz;
+      const c = d + (Math.hypot(x, z) < wide ? 5 : 0) + (v > 0.6 && along > -0.5 && off < 0.85 ? 3 : 0) + (thing && edge(thing, q) < 0.9 ? 2 : 0) + (taken(p, q) ? 4 : 0);
+      if (c < bd && free(q) && clear(p.o, q, 0.22)) { bd = c; best = q; }
+    }
+    if (best) p.aside = { ...best, until: now + 1.4 };
+  }
+  const FIXED = ["fire", "well", "bench", "saw", "furnace", "gunbench", "stove", "sofa", "board", "radio", "siren", "bike"];
+  // The thing he stands at, if the hero could use it.
+  const blocking = (p) => g.world.objects.find((o) => o !== p.o && (FIXED.includes(o.t) || o.store) && edge(o, p.o) < 1.25 && (g.usable?.(o) ?? true));
+
+  function live(p, dt) {
+    const { o } = p, d = far(o, s);
+    p.idle += dt;
+    p.lit = 0;
+    let v = 0;
+    if (p.inside) {
+      if (alarm || (p.wait -= dt) > 0) return;
+      // Out again: first the door, then he.
+      p.inside = false;
+      o.empty = false;
+      o.g.visible = true;
+      Object.assign(o, beside(p.home, door(p), 0.75));
+      p.dir = p.home.rot || 0;
+      p.out = step(p);
+      p.open = 1.6;
+      g.play("door", loud(p, 0.6));
+    }
+    if (p.out) {
+      v = walk(p, p.out, 1.2, dt, true);
+      if (far(o, p.out) < 0.1) { p.out = null; p.at = null; }
+    } else if (alarm) {
+      // Home, as fast as he can. Whoever does not find the way in time is taken for being inside.
+      if (p.at?.id !== "hide") { p.aside = null; go(p, { id: "hide", ...step(p) }, HURRY); p.late += 3; }
+      if (p.at.enter || !p.way.length || (p.late -= dt) < 0) {
+        p.at.enter = true;
+        p.open = 0.7;
+        v = walk(p, beside(p.home, door(p), 0.6), 3, dt, true);
+        if (far(o, beside(p.home, door(p), 0.6)) < 0.15 || far(o, p.home) > 3.2) hide(p);
+      } else v = follow(p, dt);
+    } else if (g.called?.() === o) {
+      // He wants to talk: he waits for him.
+      p.aside = null;
+      turn(p, Math.atan2(s.x - o.x, s.z - o.z), dt * 6);
+      if (p.way) p.stop = now + 0.5;
+    } else {
+      const thing = d < SHY && (p.look = (p.look || 0) - dt) < 0 ? ((p.look = 0.3), (p.thing = blocking(p))) : d < SHY ? p.thing : (p.thing = null);
+      if (p.aside && now > p.aside.until + 5) Object.assign(p, { aside: null, at: null, way: null, was: p.at?.id });
+      if (p.aside && now > p.aside.until && d > (thing || p.at?.bench ? 2.6 : 1.4)) { p.aside = null; if (p.at && !p.way && far(o, p.at) > 0.2) { const { left, t } = p; go(p, p.at); Object.assign(p, { left, t }); } }
+      if ((!p.aside || (now > p.aside.until - 0.9 && far(o, p.aside) < 0.15)) && (rushed(p) || (thing && d < SHY - 0.15))) yield_(p, thing ? SHY + 0.1 : 1, thing);
+      if (p.aside) {
+        const l = far(o, p.aside);
+        if (l > 0.06) v = walk(p, p.aside, l > 0.3 ? ASIDE : 1.4, dt);
+        else turn(p, Math.atan2(s.x - o.x, s.z - o.z), dt * 5);
+      } else if (p.way) v = p.stop > now ? 0 : follow(p, dt);
+      else stay(p, d, dt);
+    }
+    // Two of them on the same path: each keeps to his right.
+    if (v > 0.3 && !p.out && !p.at?.enter) for (const q of list) if (q !== p && !q.inside && far(q.o, o) < 0.62) shift(o, -Math.cos(p.dir) * dt * 0.9, Math.sin(p.dir) * dt * 0.9);
+    p.v += (v - p.v) * Math.min(1, dt * 10);
+  }
+  // Along the way. True speed, so that his feet do not slide when something holds him up.
+  function follow(p, dt) {
+    const { o } = p;
+    while (p.way.length > 1 && far(o, p.way[0]) < 0.16) p.way.shift();
+    const v = walk(p, p.way[0], p.speed, dt);
+    p.stuck = v < p.speed * 0.12 ? p.stuck + dt : 0;
+    p.late -= dt;
+    if (far(o, p.way[0]) < 0.07 || (p.way.length < 2 && p.stuck > 0.3 && far(o, p.at) < 0.7)) {
+      p.way.shift();
+      if (!p.way.length) arrived(p);
+    } else if (p.at.id !== "hide" && (p.stuck > 1 || p.late < 0)) { p.was = p.at.id; p.at = p.way = null; }
+    return v;
+  }
+  function arrived(p) {
+    if (p.at.id === "hide") return;
+    p.way = null;
+    p.t = p.n = 0;
+    if (!p.at.pal) return;
+    // The one he came to see is still there: they stand face to face for a while.
+    const q = p.at.pal;
+    if (q.way || q.inside || far(q.o, p.o) > 2) return void (p.left = 1);
+    p.pal = q;
+    q.pal = p;
+    q.left = Math.max(q.left, p.left);
+  }
+  function stay(p, d, dt) {
+    const { o, at } = p;
+    if (!at) return next(p);
+    p.t += dt;
+    // As long as he talks or the hero stands before him he does not leave.
+    if (!(talk?.who.includes(p)) && !(d < 1.9 && !at.bench) && (p.left -= dt) < 0) {
+      if (p.pal) { p.pal.pal = null; p.pal = null; }
+      p.was = at.id;
+      return next(p);
+    }
+    if (p.pal && (p.pal.way || p.pal.inside)) p.pal = null;
+    const speaks = talk?.who.includes(p), to = speaks ? talk.who.find((q) => q !== p)?.o || s : p.pal ? p.pal.o : d < 2.6 && !at.bench && at.id !== "build" && at.id !== "well" ? s : at.look;
+    if (to) turn(p, Math.atan2(to.x - o.x, to.z - o.z), dt * 4);
+    if (at.hands && !speaks && !p.pal && (to === at.look || at.hands === "warm")) work(p, at.hands, dt);
+  }
+  // One stroke after the other: sound and chips when he is near enough to notice.
+  function work(p, hands, dt) {
+    const k = STROKE[hands], { o, at } = p;
+    p.lit = 1;
+    if (!k) return;
+    const n = Math.floor(p.t / k.every - k.at);
+    if (n <= p.n || k.pause(n)) return void (p.n = Math.max(p.n, n));
+    p.n = n;
+    if (hands === "poke" && at.bench) at.bench.hot = g.clock() + 1.6;
+    if (far(o, s) > 13) return;
+    const x = o.x + Math.sin(p.dir) * 0.58, z = o.z + Math.cos(p.dir) * 0.58, metal = hands === "nail" && at.bench?.t === "gunbench";
+    g.play(metal ? "anvil" : k.sound, loud(p, 0.5));
+    if (hands !== "file" || n % 3 === 0) g.burst(x, hands === "poke" ? 0.75 : 1.02, z, metal ? k.metal : k.chips, k.n, 0.5, metal ? 0.025 : k.size);
+  }
+  function hide(p) {
+    p.inside = true;
+    p.o.empty = true;
+    p.o.g.visible = false;
+    p.way = p.at = p.aside = p.pal = null;
+    p.wait = 1.2 + list.indexOf(p) * 1.4 + dice() * 1.5;
+    Object.assign(p.o, beside(p.home, 0.9, 1.9));
+    g.play("door", loud(p, 0.5));
+  }
+
+  // ---------- how he looks ----------
+  function draw(p, dt) {
+    const { o, rig } = p;
+    if (p.inside) return;
+    const run = p.v > 2.4, go = Math.min(1, p.v / 0.6), moves = run ? Math.min(1, p.v / 4) : go * 0.62;
+    p.move += (moves - p.move) * Math.min(1, dt * 10);
+    p.phase += dt * p.v * (run ? 2.35 : 4.2);
+    pose(rig, { phase: p.phase, move: p.move, idle: p.idle + p.k.length });
+    // What his hands do comes and goes softly.
+    const speaks = talk && talk.who[talk.i] === p && talk.text, name = speaks ? "tell" : p.lit ? p.at.hands : p.v < 0.2 && !p.aside ? p.k : null;
+    if (name && name !== p.hands) { if (p.w > 0.05) p.w -= dt * 6; else { p.hands = name; p.w = 0; } } else p.w += ((name ? 1 : 0) - p.w) * Math.min(1, dt * 7);
+    const [l, r, lean, nod] = p.hands ? ARMS[p.hands](rig, p.hands === "tell" ? now : p.lit ? p.t : now) : [];
+    if (l) {
+      const w = Math.max(0, Math.min(1, p.w));
+      [l, r].forEach(([a, b, c, e, f, h], i) => { const { up, low } = rig.arms[i]; up.rotation.set(mix(up.rotation.x, a, w), mix(0, b, w), mix(up.rotation.z, c, w)); low.rotation.set(mix(low.rotation.x, e, w), mix(0, f, w), mix(0, h, w)); });
+      rig.torso.rotation.x = mix(rig.torso.rotation.x, lean + 0.04, w);
+      rig.head.rotation.x = mix(rig.head.rotation.x, nod - lean * 0.4, w);
+    } else for (const { low } of rig.arms) low.rotation.z *= 0.8;
+    // His head follows whoever is near.
+    const d = far(o, s), eye = p.lit && d > 1.8 ? 0 : d < 5 ? Math.max(-1, Math.min(1, angle(Math.atan2(s.x - o.x, s.z - o.z) - p.dir))) : 0;
+    rig.head.rotation.y += ((Math.abs(eye) > 0.95 && !p.aside ? 0 : eye) - rig.head.rotation.y) * Math.min(1, dt * 5);
+    const tool = p.lit && TOOLS[p.at.hands] ? p.at.hands : null;
+    if (tool && !p.tools[tool]) { const m = (p.tools[tool] = TOOLS[tool]().mesh(rig.hold)); m.rotation.x = HANG[tool]; }
+    for (const [k, m] of Object.entries(p.tools)) m.visible = k === tool && p.w > 0.3 && p.hands === tool;
+    place(p);
+  }
+  function place(p) { const { o } = p; o.g.position.set(o.x, floor(o), o.z); o.g.rotation.y = p.dir; }
+
+  // ---------- his house ----------
+  let tops = "";
+  function houses(dt) {
+    let news = "";
+    const all = [];
+    for (const p of list) {
+      const h = p.home, age = s.time - s.folk[p.k].t;
+      if (h.t === "camp") {
+        const n = h.g.userData.grow?.(age / SETTLE);
+        if (n !== p.logs) {
+          if (p.logs !== undefined && far(h, s) < 16) g.burst(h.x, 0.6 + (n / h.g.userData.steps) * 1.4, h.z, [0xe6cfae, 0xb8946c], 6, 0.8, 0.07);
+          p.logs = n;
+          h.tall = null;
+        }
+        if (age > SETTLE) { h.t = "hut"; h.tall = null; p.at = p.at?.id === "build" ? null : p.at; if (!p.at) p.way = null; g.finished(h, p.k); tops = null; }
+      }
+      const { leaf, top } = h.g.userData;
+      p.open = Math.max(0, p.open - dt);
+      if (leaf) leaf.rotation.y += ((p.open > 0 ? 1.35 : 0) - leaf.rotation.y) * Math.min(1, dt * 8);
+      if (top && h.g.visible) { const q = beside(h, top[0], top[2]); all.push([q.x, top[1], q.z]); news += [h.x, h.z, h.rot].join() + ";"; }
+    }
+    if (news !== tops) { tops = news; puff.set(all); }
+  }
+
+  // ---------- what they say ----------
+  const bubble = { el: null, w: 0, h: 0 };
+  function say(p, text) {
+    if (!bubble.el) { bubble.el = document.createElement("div"); bubble.el.id = "chatter"; (document.getElementById("hud") || document.body).append(bubble.el); }
+    const { el } = bubble;
+    el.hidden = !text;
+    if (!text) return true;
+    el.innerHTML = "<b></b>";
+    el.firstChild.textContent = p.o.name;
+    el.append(text);
+    el.className = p.k;
+    Object.assign(bubble, { w: el.offsetWidth, h: el.offsetHeight });
+    return put(p);
+  }
+  // Over his head, if there is room on the screen: nothing he needs may be covered, and the hero not either.
+  const HUD = ["me", "foe", "quest", "map", "gear", "build", "stick", "auto", "quick", "hit", "fire", "use", "sneak", "dock", "tip", "speech"];
+  function put(p, check = true) {
+    const { el, w, h } = bubble, [x, y] = g.point(p.o.x, 2.12 + floor(p.o), p.o.z), side = Math.max(-w * 0.32, Math.min(w * 0.32, x < w / 2 + 8 ? w / 2 + 8 - x : x > innerWidth - w / 2 - 8 ? innerWidth - w / 2 - 8 - x : 0)), left = x + side - w / 2, top = y - h - 9;
+    el.style.transform = "translate(" + left.toFixed(1) + "px," + top.toFixed(1) + "px)";
+    el.style.setProperty("--tail", (w / 2 - side).toFixed(0) + "px");
+    if (!check) return true;
+    if (left < 2 || top < 2 || left + w > innerWidth - 2 || y > innerHeight - 8) return false;
+    const over = (a, b, c, d) => a < left + w + 4 && c > left - 4 && b < top + h + 4 && d > top - 4, [hx, foot] = g.point(s.x, 0, s.z), [, head] = g.point(s.x, 1.9, s.z);
+    if (over(hx - 14, head, hx + 14, foot)) return false;
+    return !HUD.some((id) => { const e = document.getElementById(id), q = e && !e.hidden && e.getBoundingClientRect(); return q && q.width > 0 && over(q.left, q.top, q.right, q.bottom); });
+  }
+  const long = (text) => Math.max(2.2, Math.min(3.6, 1.35 + text.length * 0.05));
+  function stop(rest) { if (talk) { talk = null; say(null, ""); hush = rest; } }
+  function speak(dt) {
+    hush -= dt;
+    if (talk) {
+      const p = talk.who[talk.i];
+      if (!g.calm() || !p || p.inside || p.v > 1 || far(p.o, s) > NEAR + 3) return stop(EVERY);
+      if ((talk.t -= dt) > 0) return;
+      if (talk.text) { talk.text = ""; talk.t = 0.3; say(null, ""); talk.i++; if (talk.i >= talk.who.length) return stop(EVERY + dice() * 45); return; }
+      const text = talk.lines[talk.i];
+      if (!say(p, text)) return stop(EVERY);
+      talk.text = text;
+      talk.t = long(text);
+      return;
+    }
+    if (hush > 0 || (look -= dt) > 0) return;
+    look = 0.7;
+    if (alarm || !g.calm()) return;
+    const here = list.filter((p) => !p.inside && !p.way && !p.aside && !p.out && p.at && far(p.o, s) < NEAR && far(p.o, s) > 1.1);
+    if (!here.length) return;
+    // Who stands together: all around the fire, or two of them.
+    const groups = [];
+    for (const p of here) { const near = here.filter((q) => q === p || far(q.o, p.o) < 2.7); if (near.length > 2) groups.push(near); for (const q of near) if (q !== p) groups.push([p, q]); if (near.length < 2 && !list.some((q) => q !== p && !q.inside && far(q.o, p.o) < 4)) groups.push([p]); }
+    groups.sort((a, b) => b.length - a.length + (dice() - 0.5) * 1.6);
+    const q = mood(s, news && now - news.t < 240 ? news.id : "", list.filter((p) => !done(p)).map((p) => p.k));
+    for (const who of groups) {
+      q.fire = who.every((p) => p.at.id === "fire");
+      const t = choose(who.map((p) => p.k), q, said, dice);
+      if (!t) continue;
+      const cast = t.say.map(([k]) => who.find((p) => p.k === k));
+      if (!say(cast[0], t.say[0][1])) { say(null, ""); continue; }
+      said.delete(t);
+      said.set(t, now);
+      if (q.news) news = null;
+      talk = { who: cast, lines: t.say.map(([, text]) => text), i: 0, t: long(t.say[0][1]), text: t.say[0][1] };
+      return;
+    }
+  }
+
+  // ---------- what the game calls ----------
+  return {
+    get list() { return list; }, get talk() { return talk; }, get hush() { return hush; }, set hush(v) { hush = v; }, said,
+    // The yard was laid out anew: everybody is somewhere on his round already.
+    start() {
+      stop(EVERY / 2);
+      list = [];
+      puff.mesh.visible = false;
+      tops = null;
+      if (zone && !s.zone) { news = { id: "home", t: now }; hush = Math.min(hush, Math.max(6, hush - 40)); }
+      zone = s.zone;
+      last = { x: s.x, z: s.z };
+      pace = [0, 0];
+      seen = s.hordes;
+      alarm = !!s.wave;
+      if (s.zone) return;
+      for (const o of g.world.objects.filter((v) => v.rig && v.folk)) {
+        const home = g.world.objects.find((v) => v.folk === o.folk && !v.rig);
+        if (!home) continue;
+        // Nobody bumps into him and no way leads around him.
+        o.r = 0;
+        list.push({ k: o.folk, o, rig: o.rig, home, dir: o.rot || 0, rot: o.rot, v: 0, move: 0, phase: dice() * 6, idle: dice() * 20, w: 0, hands: null, tools: {}, open: 0, at: null, way: null, t: 0, n: 0, left: 0, wait: 0 });
+      }
+      for (const p of list) {
+        if (alarm) { hide(p); continue; }
+        const o = p.o, new_ = s.time - s.folk[p.k].t < 5, all = new_ ? ["door"] : Object.keys(ROUND).filter((id) => id !== "chat").sort(() => dice() - 0.5);
+        if (g.world.blocked(o.x, o.z, 0.2)) Object.assign(o, step(p));
+        const id = all.find((id) => (p.at = find(p, id, 2.2))), look = p.at?.look;
+        if (p.at) { Object.assign(p.at, { id }); Object.assign(o, { x: p.at.x, z: p.at.z }); p.left = between(5, 16); }
+        if (look) p.dir = Math.atan2(look.x - o.x, look.z - o.z);
+        place(p);
+      }
+      houses(1);
+    },
+    update(dt) {
+      if (s.zone || !list.length) return;
+      now += dt;
+      if (still) {
+        // He has been building: everybody looks again where he is and what there is to do.
+        still = false;
+        for (const p of list) if (!p.inside) Object.assign(p, { at: null, way: null, aside: null, pal: null, out: null, was: null });
+      }
+      pace = [(s.x - last.x) / dt, (s.z - last.z) / dt];
+      if (Math.hypot(...pace) > 9) pace = [0, 0];
+      last.x = s.x;
+      last.z = s.z;
+      if (s.hordes > seen) news = { id: "won", t: now };
+      seen = s.hordes;
+      const danger = !!s.wave || g.foes.some((f) => f.alert && !f.sleep && !f.spec.timid);
+      if (danger !== alarm) { alarm = danger; if (danger) stop(EVERY); else for (const p of list) if (!p.inside) p.at = p.way = null; }
+      for (const p of list) { live(p, dt); draw(p, dt); }
+      houses(dt);
+      speak(dt);
+    },
+    // In every picture. on: he is building, and the world stands still.
+    show(dt, on, time) {
+      if (s.zone) return;
+      puff.show(time);
+      if (talk?.text && !on) { bubble.at = (bubble.at || 0) - dt; const p = talk.who[talk.i], check = bubble.at < 0; if (check) bubble.at = 0.3; if (!put(p, check)) stop(EVERY); }
+      if (!on) return;
+      still = true;
+      for (const p of list) {
+        if (p.inside) continue;
+        // His home was moved, and he stands at his new door already.
+        if (p.o.rot !== p.rot) p.dir = p.rot = p.o.rot;
+        if (g.world.blocked(p.o.x, p.o.z, 0.2)) Object.assign(p.o, nearby(p.o, 6) || step(p));
+        p.v = p.lit = 0;
+        draw(p, dt);
+      }
+      houses(0);
+    },
+    // Somebody comes through this gate.
+    near: (o, r = 1.3) => list.some((p) => !p.inside && far(p.o, o) < r),
+    // The one the hero could talk to, if there is nothing else for his hand.
+    close() { const p = list.filter((v) => !v.inside && !v.out && far(v.o, s) < 1.55).sort((a, b) => far(a.o, s) - far(b.o, s))[0]; return p ? p.o : null; },
+  };
+}
