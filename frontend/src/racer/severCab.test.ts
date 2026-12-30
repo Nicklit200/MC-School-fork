@@ -288,7 +288,9 @@ describe('Sever combine in the game', () => {
       expect(list.length, 'push ' + n).toBe(CROWD[n].go.length + CROWD[n].hunt.length)
       // The first and the last one out of the wheat, the second one also out of the orchard.
       expect(list.some((q) => q.low), 'push ' + n).toBe(true)
-      expect(list.some((q) => !q.low && q.x > -13), 'push ' + n).toBe(n > 1)
+      // When there is no room in the wheat one of the first push may have to come from there as well.
+      const wood = list.filter((q) => !q.low && q.x > -13).length
+      expect(n > 1 ? wood > 0 : wood < 2, 'push ' + n).toBe(true)
     }
     expect(low.size).toBeGreaterThan(6)
     for (const k of ['starter', 'cough', 'backfire', 'rustle']) expect(heard.some(([q]) => q === k), k).toBe(true)
