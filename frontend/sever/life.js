@@ -140,8 +140,9 @@ export function createLife(g) {
     },
     fire: () => { const o = g.world.objects.find((v) => v.t === "fire"); return o ? round(o, 1.38).map((q) => ({ ...q, hands: "warm" })) : []; },
     well: () => { const o = g.world.objects.find((v) => v.t === "well"); return o ? round(o, 1.4).map((q) => ({ ...q, hands: "drink" })) : []; },
-    // Who has just come home with the hero stands beside him, and asks him something.
-    side: () => round(s, 2.4, 12),
+    // Who has just come home with the hero stands beside him and asks him something: to his left or right in the picture, so
+    // that there is room over his head.
+    side: () => { const c = Math.cos(0.62), n = Math.sin(0.62), off = (q) => { const x = q.x - s.x, z = q.z - s.z, down = x * n + z * c; return Math.abs(down - 0.6) - Math.abs(x * c - z * n) * 0.3; }; return round(s, 2.4, 16).sort((a, b) => off(a) - off(b)); },
     door: (p) => [{ ...beside(p.home, 0.9, 1.9), look: beside(p.home, 1.1, 6) }, { ...step(p), look: beside(p.home, 0, 6) }],
     // Whoever stands somewhere with time to spare gets a visit, the one the hero can see first.
     chat(p) {
@@ -155,8 +156,9 @@ export function createLife(g) {
 
   function next(p) {
     if (guest(p)) {
-      const q = find(p, "fire");
-      if (q) { go(p, { id: "fire", ...q }); p.left = 1e9; } else Object.assign(p, { at: { id: "wait", x: p.o.x, z: p.o.z }, left: 5, way: null });
+      // A while beside the hero, then at the fire.
+      const by = p.was !== "side" && far(p.o, s) < 9 && find(p, "side"), q = by || find(p, "fire");
+      if (q) { go(p, { id: by ? "side" : "fire", ...q }); p.left = by ? 40 : 1e9; } else Object.assign(p, { at: { id: "wait", x: p.o.x, z: p.o.z }, left: 5, way: null });
       return;
     }
     const due = hush < 30 && far(p.o, s) < 16, order = Object.entries(ROUND).filter(([id]) => id !== p.was).map(([id, [often]]) => [id, dice() * often * (id === "chat" && due ? 4 : 1)]).sort((a, b) => b[1] - a[1]);

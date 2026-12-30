@@ -29,9 +29,7 @@ describe('Sever people', () => {
       const t = people.TALK[k]
       expect([p.name, p.job, p.title, p.line, p.home.length].every(Boolean), k).toBe(true)
       expect(BUILDS[p.at] && LEVELS[p.at][0].who, k).toBe(k)
-      expect([t.gives, t.who, t.opens, t.bare, t.last, t.horde, t.ask, t.gifts[''], t.bench].every((v) => typeof v === 'string' && v.length > 3), k).toBe(true)
-      // Whoever has no station yet is not told that it can be made better now.
-      expect(t.bare, k).not.toMatch(/Теперь|переделаем|переложу/)
+      expect([t.tent, t.who, t.gives, t.bench, t.up2, t.last, t.gifts['']].every((v) => typeof v === 'string' && v.length > 3), k).toBe(true)
       for (const [i, n] of [...p.gifts, ...(p.brings || [])]) expect([!!ITEMS[i], n > 0], k + i).toEqual([true, true])
       // What he gives away is a used one of what he can make later.
       expect([ITEMS[p.own[0]].wear > p.own[1], ['weapon', 'gun'].includes(ITEMS[p.own[0]].slot)], k).toEqual([true, true])
@@ -45,11 +43,11 @@ describe('Sever people', () => {
     const names = Object.values(FOLK).flatMap((p: any) => [p.name.toLowerCase().slice(0, 4), p.job.slice(0, -1)])
     for (const [p, v] of Object.entries(SPOT) as [string, any][]) {
       const t = people.WORDS[p]
-      expect(t.call.map((q: string) => typeof q), p).toEqual(['string', 'string', 'string'])
-      expect([t.open, t.busy, t.free, t.again, t.enter, t.smell, t.afar, ...t.door].every((q) => typeof q === 'string' && q.length > 3), p).toBe(true)
+      expect(t.call.map((q: string) => typeof q), p).toEqual(['string', 'string'])
+      expect([t.open, t.busy, t.enter, t.smell, t.afar, ...t.door].every((q) => typeof q === 'string' && q.length > 3), p).toBe(true)
       expect(t.door, p).toHaveLength(3)
       if (v.tool.length) expect(t.need, p).toMatch(/нуж/)
-      const all = JSON.stringify([v.title, v.text, t, people.lead(p), people.lead(p, true)]).toLowerCase()
+      const all = JSON.stringify([v.title, v.text, t]).toLowerCase()
       for (const n of names) expect(all.includes(n), p + ' ' + n).toBe(false)
       expect(all, p).not.toMatch(/[\u2013\u2014]/)
     }
@@ -58,7 +56,11 @@ describe('Sever people', () => {
     s.folk = { carpenter: { x: 0, z: 0, t: 0, raw: 1 } }
     s.follow = null
     // He has a tent already, but has not told who he is.
-    expect([people.nameOf(s, 'carpenter'), people.jobOf(s, 'carpenter'), people.guest(s, 'carpenter'), people.line(s, 'carpenter')]).toEqual(['Незнакомец', '', true, null])
+    expect([people.nameOf(s, 'carpenter'), people.jobOf(s, 'carpenter'), people.guest(s, 'carpenter'), people.line(s, 'carpenter').id]).toEqual(['Незнакомец', '', true, 'tent'])
+    // He has said his name on the way.
+    s.count['met:carpenter'] = 1
+    expect([people.nameOf(s, 'carpenter'), people.line(s, 'carpenter').title]).toEqual(['Егор', 'Егор'])
+    delete s.count['met:carpenter']
     delete s.folk.carpenter.raw
     expect([people.nameOf(s, 'carpenter'), people.jobOf(s, 'carpenter')]).toEqual(['Егор', 'плотник'])
   })

@@ -25,7 +25,8 @@ export const need = (s, k) => (many(s) ? "У нас поселение. " + big(
 export const FIRST = 2.2, ANSWER = 2, AGREED = 25;
 // So near nobody may be who has noticed the hero, or they fight first. STUCK: but nobody waits longer than that for one who
 // cannot get to them. LEFT: so far away the hero has said no without a word. ANEW: so far he has to go before he is asked again.
-export const UPON = 7, STUCK = 12, LEFT = 15, ANEW = 9;
+// PEACE: so many seconds nobody disturbs them, and not longer, or he could stand there for ever.
+export const UPON = 7, STUCK = 12, LEFT = 15, ANEW = 9, PEACE = 40;
 const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 // g: what the game lends it. figure: puts somebody into the world, bubble: see there, den: where he sat, mate: whoever walks
@@ -33,7 +34,7 @@ const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), gap = (a, b) => Math
 export function createInvite(g) {
   const { s, bubble } = g;
   // on: whom he speaks to for the first time. due: what comes next, and in how many seconds. host: who stays at his door.
-  let on = null, due = null, held = 0, host = null, mute = false;
+  let on = null, due = null, held = 0, host = null, mute = false, peace = 0;
   const been = (k) => !!s.count["way:" + k], then = (t, fn) => (due = { t, fn }), quiet = () => !g.hunted(UPON) || held > STUCK;
   const door = () => { const o = g.den.o, [x, z] = g.den.site.way.at(-1); return { x: o.x + x, z: o.z + z }; };
 
@@ -66,7 +67,7 @@ export function createInvite(g) {
     s.follow.yes = 1;
     g.changed();
     if (been(k)) return off(m);
-    bubble.say(s, need(s, k), ANSWER);
+    bubble.say(s, need(s, k), ANSWER - 0.1);
     then(ANSWER, () => off(m));
   }
   // They set out at once, while his words can still be read.
@@ -125,21 +126,23 @@ export function createInvite(g) {
   return {
     get host() { return host; },
     // They speak with each other for the first time, and nobody disturbs them until he has his answer.
-    get lull() { return !!on && gap(on, s) < 9; },
+    get lull() { return !!on && peace > 0 && gap(on, s) < 9; },
     // He stands outside: called again and again until they talk, see update() in game.js.
     begin(m, dt = 0.04) {
       if (on || !m || m.down || !s.follow || s.follow.go) return;
       if (!quiet()) return void (held += dt);
       on = m;
       held = 0;
+      peace = PEACE;
       g.halt();
-      // Whoever is after him from further away loses him now.
-      for (const f of g.foes) if (f.alert && !f.sleep && !f.spec.timid) Object.assign(f, { alert: false, calm: 0, aim: 0, home: { x: f.x, z: f.z } });
       start(m);
     },
     // The hand button before the open door: the hero calls him himself.
     call() { if (host && !g.hunted(UPON) && !due) { bubble.drop(host); yes(host); } },
     step(dt) {
+      peace -= dt;
+      // Whoever is after him from further away loses him now.
+      if (this.lull) for (const f of g.foes) if (f.alert && !f.sleep && !f.spec.timid && gap(f, s) > 3.5) Object.assign(f, { alert: false, calm: 0, aim: 0, act: 0, home: { x: f.x, z: f.z } });
       if (due && (due.t -= dt) <= 0) { const { fn } = due; due = null; fn(); }
       if (host) stand(host, dt);
       // He was asked, and the hero has walked away.

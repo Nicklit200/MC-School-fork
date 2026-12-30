@@ -298,7 +298,7 @@ function say(text, ms = 2300) {
 // Whatever is said over a head, and every question with its two buttons, see bubble.js. Nobody asks as long as somebody
 // attacks.
 const bubble = createBubble({ s, play, own: $("speech"), spot: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, foot: (o) => (o === s ? floorY : foot(o)), quiet: () => !s.wave && !placing && !job && !hunted(7) });
-const speak = (text) => bubble.say(s, text, Math.max(3, long(text)));
+const speak = (text) => bubble.say(s, text, Math.max(3, long(text)), true);
 let bannerTimer;
 function banner(small, big) {
   $("banner").innerHTML = "<small>" + small + "</small><b>" + big + "</b>";
@@ -706,14 +706,7 @@ function housed(k) {
   changed(true);
   if (given) { words.push(t.gives); float(s, "+1 " + ITEMS[own].name, "good"); }
   words.push(t[line(s, k)?.id] || t.last);
-  tell(k, words);
-}
-// One thing after the other, as long as he is here.
-function tell(k, [text, ...rest]) {
-  const o = !s.zone && resident(k);
-  if (!o || !text) return;
-  bubble.say(o, text, 2.4);
-  if (rest.length) setTimeout(() => tell(k, rest), 2500);
+  bubble.say(resident(k), words, 2.4);
 }
 // What only he has: without it his masterpiece could never be made again.
 const owns = (k) => count({ ...s, zone: 0 }, k) > 0 || [...Object.values(s.gear), ...s.truck, ...s.gift, ...Object.values(s.rests).flat()].some((o) => o?.k === k);
@@ -815,18 +808,17 @@ function ambush(o, n, hard) {
 }
 // What the people are after now. A step that is done is worth something, and a new voice waits for a quiet moment.
 const lately = {};
-let asked = null;
 function chores() {
   const quiet = !paused && !s.wave && combat <= 0 && !job && !placing && !s.zone && !mate;
   if (!quiet) homeAt = clock;
   // A guest wants to know where he may sleep. First the hero looks around.
   const new1 = quiet && clock - homeAt > 1.4 && Object.keys(s.folk).find((k) => guest(s, k));
-  if (new1 && asked !== new1) return void meet((asked = new1));
+  if (new1) { if (!bubble.asks(resident(new1))) meet(new1); return; }
   for (const p of Object.keys(SPOT)) if (quiet && rested(s) && calling(s, p) && !s.count[heard(p)] && s.time - (s.count.called ?? -1e9) > 300) return call(p);
   for (const k of Object.keys(FOLK)) {
     const id = line(s, k)?.id || "", was = lately[k], done = "errand:" + (k === "gunsmith" ? "" : k + ":") + was;
     if (id === was) continue;
-    if (was && was !== "lead" && id !== "lead" && !s.count[done]) { s.count[done] = 1; gainXp(25); play("task"); }
+    if (was && was !== "lead" && was !== "tent" && id !== "lead" && !s.count[done]) { s.count[done] = 1; gainXp(25); play("task"); }
     lately[k] = id;
   }
 }
@@ -945,7 +937,7 @@ function improvise() {
   if (s.count["once:zipgun"] || s.gear.gun || spareGun(s) >= 0 || built(s, "gunbench")) return;
   s.count["once:zipgun"] = 1;
   // Not under the card that tells him what he brought home.
-  setTimeout(() => speak("Соберу хотя бы самопал: бревно, гвозди, болт и изолента."), document.querySelector(".brought") ? 7000 : 1200);
+  setTimeout(() => speak("Соберу самопал: бревно, гвозди, болт, изолента."), document.querySelector(".brought") ? 7000 : 1200);
 }
 // The gun in his hand is used up. If another one is in the backpack, he takes that.
 // The gun that has just broken stays on its button for a moment: the next tap of his thumb is still meant for it, and not
@@ -2752,4 +2744,4 @@ export const ready = textures.then(async () => {
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
 if (import.meta.env.DEV) window.sever = { s, scene, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, raising, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
-if (import.meta.env.DEV) Object.assign(window.sever, { life, load, bubble, invite, say, news });
+if (import.meta.env.DEV) Object.defineProperty(Object.assign(window.sever, { life, load, bubble, invite, news }), "slowed", { get: () => slowed });

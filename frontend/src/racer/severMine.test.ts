@@ -383,16 +383,15 @@ describe('Sever mine in the game', () => {
     expect(text('#tip')).toBe(label(s))
     expect(text('#tip')).toMatch(/^Шахта: .+ через /)
     g.use(near())
-    expect([g.panel.mode, text('.dialog h1')]).toEqual(['dialog', 'Шахта'])
-    expect(text('.dialog p')).toMatch(/На подъёме: .*будет через/)
-    expect(document.querySelectorAll('.dialog .belt.on .art').length).toBe(6)
-    g.panel.close(true)
+    // On a card that goes by itself, and not in a window.
+    expect([g.panel.mode, text('.brought h3')]).toEqual([null, 'Шахта'])
+    expect(text('.brought')).toMatch(/На подъёме: .*будет через/)
+    expect(document.querySelectorAll('.brought .belt.on .art').length).toBe(6)
     s.chest.fill({ k: 'cloth', n: 20 })
     run(every * 2)
     expect(text('#tip')).toBe('Шахта: склад полон, в вагонетке 2')
     g.use(near())
-    expect([text('.dialog p').includes('Склад полон. В вагонетке ждёт: 2 из ' + most), document.querySelectorAll('.dialog .belt .art').length]).toEqual([true, 2])
-    g.panel.close(true)
+    expect([text('.brought').includes('Склад полон. В вагонетке ждёт: 2 из ' + most), document.querySelectorAll('.brought .belt .art').length, document.querySelectorAll('.brought').length]).toEqual([true, 2, 1])
   })
 
   it('leaves the fire in the furnace when that is made better, and it burns hotter than before', () => {
