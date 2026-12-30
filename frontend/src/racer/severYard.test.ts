@@ -57,7 +57,10 @@ describe('Sever yard', () => {
       if (t !== 'floor' && t !== 'field') {
         // The hero feels the long side where he sees it.
         const [long, short] = [Math.max(hw, hd), Math.min(hw, hd)], alongZ = hw > hd
-        expect(world.blocked(alongZ ? 0 : long - 0.05, alongZ ? 14 + long - 0.05 : 14, 0.01), t).toBe(true)
+        // The room of the car has its gate at this end: there one walks in, the wall is at the other one.
+        const end = t === 'carbay' ? -1 : 1
+        if (end < 0) expect(world.blocked(long - 0.05, 14, 0.01), t).toBe(false)
+        expect(world.blocked(alongZ ? 0 : end * (long - 0.05), alongZ ? 14 + end * (long - 0.05) : 14, 0.01), t).toBe(true)
         if (long - short > 0.2) expect(world.blocked(alongZ ? long - 0.05 : 0, alongZ ? 14 : 14 + long - 0.05, 0.01), t).toBe(false)
       }
       world.remove(o)
@@ -96,7 +99,7 @@ describe('Sever yard', () => {
     expect([now.world.blocked(-2, 9, 0.1), now.world.blocked(3.8, -6.2, 0.1)]).toEqual([true, false])
     // Everything can be turned where it stands, and nothing of the house can be left without a name.
     for (const o of now.world.objects.filter((v: any) => v.spot)) expect(yard.titleOf(o), o.spot).toBeTruthy()
-    // The well and the pickup stay.
+    // The well stays, and the car: that one is pushed.
     for (const t of ['well', 'truck']) expect(yard.movable(find(now.world, t)), t).toBe(false)
   })
 

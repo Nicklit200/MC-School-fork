@@ -248,6 +248,8 @@ export const BUILDS = {
   siren: { name: "Сирена", cost: { ingot: 2, copperbar: 1, tape: 1 }, note: "Созывает Орду, когда вы готовы. За победу есть награда.", once: true, at: "bench" },
   bike: { name: "Велосипед с багажником", cost: { wheel: 2, chain: 1, ingot: 6, bolts: 4, tape: 2 }, note: "На нём доезжают до депо, фермы, больницы и городка. В багажнике 15 ячеек, дома всё из него само ложится на склад.", cells: 15, once: true, at: "bench" },
   garage: { name: "Гараж", cost: { plank: 16, ingot: 8, stone: 10, nails: 12, bolts: 6 }, note: "Крыша для велосипеда и место для работы. С механиком здесь соберут мотоцикл.", once: true },
+  // The room for the car. He builds it with his own hands, nobody has to live here for it, see carbay.js.
+  carbay: { name: "Автобокс", cost: { plank: 20, ingot: 10, stone: 16, nails: 16, bolts: 8 }, note: "Большой гараж для «Грома»: ворота, яма, свет. Закатите машину внутрь, руками.", once: true },
   moto: { name: "Мотоцикл", cost: { frame: 1, block: 1, gastank: 1, tyre: 2, battery: 1, steel: 4, bolts: 8, tape: 2 }, note: "Быстрее велосипеда и увозит вдвое больше: 30 ячеек. На каждую поездку нужна канистра бензина.", cells: 30, once: true, at: "garage", lvl: 2, who: "mechanic" },
   // Everybody who lives here eats out of it, see village.js.
   pot: { name: "Общий котёл", cost: { ingot: 3, log: 6, stone: 6 }, note: "Горячая еда для всех, кто живёт у вас, и длинный стол со скамьями. Горячему все рады, и продуктов уходит меньше.", once: true, at: "bench" },
@@ -391,8 +393,8 @@ export const LOOT = {
 // Chapters. A task counts an event; "fresh" tasks start counting with the step.
 const t = (key, n, text, goal, extra) => ({ key, n, text, goal, ...extra });
 export const CHAPTERS = [
-  { title: "Заселение", story: "Вы очнулись у разбитого пикапа. Рядом кто-то шевелится.", steps: [
-    { say: "Как же болит голова... Где я?", tasks: [t("open:truck", 1, "Осмотреть пикап", "truck")] },
+  { title: "Заселение", story: "Вы очнулись у разбитой машины. Рядом кто-то шевелится.", steps: [
+    { say: "Как же болит голова... Где я?", tasks: [t("open:truck", 1, "Открыть багажник машины", "truck")] },
     { say: "Бита! Уже спокойнее.", tasks: [t("equip:weapon", 1, "Вооружиться битой", "bag")] },
     { say: "Он поднимается... Надо бить первым.", tasks: [t("kill", 1, "Убить зомби", "foe", { fresh: true })] },
     // Whatever he gathered before counts too: with the automatic mode the yard can be empty when the task comes.

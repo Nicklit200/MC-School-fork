@@ -46,28 +46,52 @@ export function fence(W, x1, z1, x2, z2, type = "ranch", o = {}) {
 }
 
 // ---------- cars ----------
+// What one sees through the glass: a dark floor, two seats, the board with the wheel, a bench.
+function inside(b, y, zb) {
+  b.box("plain", 0x0f1112, 0, y + 0.002, (0.9 + zb) / 2, 1.5, 0.006, 0.88 - zb);
+  for (const s of [-1, 1]) b.soft("fabric", 0x5a5148, s * 0.36, y - 0.06, -0.16, 0.46, 0.38, 0.13, 0.05, -0.18).soft("fabric", 0x5a5148, s * 0.36, y + 0.3, -0.24, 0.26, 0.12, 0.09, 0.04, -0.18);
+  if (zb < -1) b.soft("fabric", 0x4a423a, 0, y - 0.06, -0.98, 1.24, 0.3, 0.13, 0.05, -0.25);
+  b.soft("plain", 0x23272a, 0, y - 0.04, 0.72, 1.44, 0.1, 0.3, 0.04).ring("plain", 0x101214, 0.36, y + 0.06, 0.44, 0.17, 0.016, 1.12, 0, 0, 14, 5);
+}
 const half = (b, x, y, z, r, side) => { const pts = []; for (let i = 0; i <= 9; i++) { const a = (i / 9) * P; pts.push([x, y + Math.sin(a) * r, z + Math.cos(a) * r * side]); } b.face("plain", 0x0c0d0e, pts, 2, 1); };
 const PAINT = [0x7f9aa6, 0xb0483a, 0xd8cfba, 0x55735c, 0x8a8f92, 0xc89a48, 0x3f5a78, 0x9a6a50];
+// live: the same car once it is a thing of its own, see chassis.js: what is over the heads of those inside goes to another
+// drawing (live.roof), one looks through real glass, and wheels and doors are left out, they move by themselves. Whatever is
+// drawn by chance comes in the same order, so that it looks as it did.
 export function car(b, o = {}) {
-  const c = o.hex ?? pick(PAINT), kind = o.kind || "sedan", van = kind === "van", truck = kind === "pickup", burnt = o.burnt, skin = burnt ? "metal" : "*plain", w = van ? 0.95 : 0.86, dark = burnt ? 0x14100e : 0x1b282e, col = burnt ? 0x4a3a32 : c;
+  const live = o.live, up = live?.roof || b;
+  const c = o.hex ?? pick(PAINT), kind = o.kind || "sedan", van = kind === "van", truck = kind === "pickup", burnt = o.burnt, skin = burnt || o.old ? "metal" : "*plain", w = van ? 0.95 : 0.86, dark = burnt ? 0x14100e : 0x1b282e, col = burnt ? 0x4a3a32 : c;
   const L = van ? 2.55 : 2.12, ax = van ? 1.55 : 1.32, lift = o.flat ? -0.12 : 0;
   // Sections from the back to the front: position, height, width.
   const body = van ? [[-L, 0.9, 0.95], [-L + 0.05, 1.98, 0.97], [0.95, 2.0, 0.97], [1.2, 1.9, 0.97], [1.75, 1.05, 0.98], [L - 0.1, 0.92, 0.94], [L, 0.6, 0.9]] : [[-L, 0.6, 0.9], [-L + 0.07, 0.86, 0.96], [-1.32, 0.94, 1], [0.86, 0.93, 1], [1.72, 0.81, 0.97], [L - 0.05, 0.68, 0.92], [L, 0.5, 0.88]];
-  b.frame(0, lift, 0, o.tilt || 0, 0, o.roll || 0, () => {
-    b.loft(skin, col, body.map(([z, y, k]) => { const m = y > 1.3 ? 1.05 : y - 0.14; return [[w * k, 0.27, z], [w * k, m, z], [w * k * (y > 1.3 ? 0.9 : 0.93), y, z], [-w * k * (y > 1.3 ? 0.9 : 0.93), y, z], [-w * k, m, z], [-w * k, 0.27, z]]; }), { crease: 0.8 });
+  if (live) live.hex = col;
+  b.frame(0, live ? 0 : lift, 0, (!live && o.tilt) || 0, 0, (!live && o.roll) || 0, () => {
+    // A van that is open on top: its lower half here, the rest of it over the heads.
+    if (live && van && !burnt) {
+      const cut = 1.06, high = body.filter(([z]) => z > -L && z < L - 0.2);
+      b.loft(skin, col, body.map(([z, y, k]) => { const h = Math.min(y, cut), m = h - 0.14; return [[w * k, 0.27, z], [w * k, m, z], [w * k, h, z], [-w * k, h, z], [-w * k, m, z], [-w * k, 0.27, z]]; }), { crease: 0.8 }).box("*metal", 0x4c5254, 0, cut + 0.002, -0.9, w * 1.84, 0.006, 3.1).box("plain", 0x15171a, 0, cut + 0.002, 1.13, w * 1.84, 0.006, 1);
+      // The bare floor behind, two seats, the board with the wheel.
+      for (let i = 0; i < 7; i++) b.box("*metal", 0x3a4042, 0, cut + 0.008, -2.2 + i * 0.44, w * 1.8, 0.012, 0.04);
+      for (const s of [-1, 1]) b.soft("fabric", 0x5a5148, s * 0.42, cut - 0.1, 0.72, 0.52, 0.52, 0.14, 0.05, -0.12).soft("fabric", 0x4a423a, s * 0.42, cut - 0.1, 0.98, 0.5, 0.14, 0.44, 0.05);
+      b.box("plank", 0xb99468, -0.5, cut + 0.014, -1.7, 0.6, 0.4, 0.5).soft("canvas", 0x8a7a5c, 0.45, cut + 0.014, -1.1, 0.6, 0.3, 0.7, 0.08).soft("plain", 0x23272a, 0, cut - 0.06, 1.6, 1.6, 0.14, 0.24, 0.05).ring("plain", 0x101214, 0.42, cut + 0.12, 1.42, 0.19, 0.016, 1.0, 0, 0, 14, 5);
+      up.loft(skin, col, high.map(([z, y, k]) => { const h = Math.max(y, cut + 0.01), m = Math.min(1.3, h); return [[w * k, cut, z], [w * k, m, z], [w * k * 0.9, h, z], [-w * k * 0.9, h, z], [-w * k, m, z], [-w * k, cut, z]]; }), { crease: 0.8 });
+    } else b.loft(skin, col, body.map(([z, y, k]) => { const m = y > 1.3 ? 1.05 : y - 0.14; return [[w * k, 0.27, z], [w * k, m, z], [w * k * (y > 1.3 ? 0.9 : 0.93), y, z], [-w * k * (y > 1.3 ? 0.9 : 0.93), y, z], [-w * k, m, z], [-w * k, 0.27, z]]; }), { crease: 0.8 });
     b.box("plain", 0x101214, 0, 0.2, 0, w * 1.7, 0.1, L * 1.9);
     if (van) {
       // Windscreen and side windows.
-      b.face("*plain", dark, [[-0.78, 1.12, 1.745], [0.78, 1.12, 1.745], [0.74, 1.86, 1.275], [-0.74, 1.86, 1.275]]);
-      for (const s of [-1, 1]) { const x = s * (w * 0.975 + 0.004), pts = [[x, 1.12, 1.5], [x, 1.12, 0.75], [x - s * 0.06, 1.74, 0.75], [x - s * 0.06, 1.74, 1.2]]; b.face("*plain", dark, s > 0 ? pts : pts.reverse(), 2, 1); b.box("plain", 0x101214, s * (w * 0.98), 0.35, 0.62, 0.02, 1.4, 0.02).box("plain", 0x101214, s * (w * 0.98), 0.35, -0.6, 0.02, 1.5, 0.02); }
-      b.box("plain", 0x101214, 0, 0.45, -L - 0.004, 0.02, 1.45, 0.02);
-      for (const s of [-1, 1]) b.face("*plain", dark, [[s * 0.42 + 0.3, 1.2, -L - 0.006], [s * 0.42 - 0.3, 1.2, -L - 0.006], [s * 0.42 - 0.28, 1.72, -L + 0.03], [s * 0.42 + 0.28, 1.72, -L + 0.03]]);
+      up.face("*plain", dark, [[-0.78, 1.12, 1.745], [0.78, 1.12, 1.745], [0.74, 1.86, 1.275], [-0.74, 1.86, 1.275]]);
+      for (const s of [-1, 1]) { const x = s * (w * 0.975 + 0.004), pts = [[x, 1.12, 1.5], [x, 1.12, 0.75], [x - s * 0.06, 1.74, 0.75], [x - s * 0.06, 1.74, 1.2]]; up.face("*plain", dark, s > 0 ? pts : pts.reverse(), 2, 1); up.box("plain", 0x101214, s * (w * 0.98), 0.35, 0.62, 0.02, 1.4, 0.02).box("plain", 0x101214, s * (w * 0.98), 0.35, -0.6, 0.02, 1.5, 0.02); }
+      up.box("plain", 0x101214, 0, 0.45, -L - 0.004, 0.02, 1.45, 0.02);
+      for (const s of [-1, 1]) up.face("*plain", dark, [[s * 0.42 + 0.3, 1.2, -L - 0.006], [s * 0.42 - 0.3, 1.2, -L - 0.006], [s * 0.42 - 0.28, 1.72, -L + 0.03], [s * 0.42 + 0.28, 1.72, -L + 0.03]]);
     } else {
       const zb = truck ? -0.35 : kind === "hatch" ? -1.95 : -1.5, zt = truck ? -0.25 : kind === "hatch" ? -1.55 : -0.98, y0 = 0.9, y1 = 1.4, low = [[0.79, 0.98], [0.79, zb], [-0.79, zb], [-0.79, 0.98]], top = [[0.62, 0.32], [0.62, zt], [-0.62, zt], [-0.62, 0.32]];
-      b.loft("*plain", burnt ? 0x0e0c0b : dark, [low.map(([x, z]) => [x, y0, z]), top.map(([x, z]) => [x, y1, z])], { caps: false, crease: 0.99 });
-      b.soft(skin, col, 0, y1 - 0.03, (0.32 + zt) / 2, 1.3, 0.075, 0.36 - zt + 0.02, 0.035);
-      low.forEach(([x, z], i) => b.bar(skin, col, x, y0, z, top[i][0], y1, top[i][1], 0.07, 0.07));
-      if (!truck) for (const s of [-1, 1]) b.bar(skin, col, s * 0.8, y0, -0.28, s * 0.63, y1, -0.32, 0.075, 0.05);
+      if (live && !burnt) {
+        for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, q = [low[i], low[j]], t = [top[i], top[j]]; b.pane(dark, 0.6, [[q[1][0], y0, q[1][1]], [q[0][0], y0, q[0][1]], [t[0][0], y1, t[0][1]], [t[1][0], y1, t[1][1]]]); }
+        inside(b, y0, zb);
+      } else b.loft("*plain", burnt ? 0x0e0c0b : dark, [low.map(([x, z]) => [x, y0, z]), top.map(([x, z]) => [x, y1, z])], { caps: false, crease: 0.99 });
+      up.soft(skin, col, 0, y1 - 0.03, (0.32 + zt) / 2, 1.3, 0.075, 0.36 - zt + 0.02, 0.035);
+      low.forEach(([x, z], i) => up.bar(skin, col, x, y0, z, top[i][0], y1, top[i][1], 0.07, 0.07));
+      if (!truck) for (const s of [-1, 1]) up.bar(skin, col, s * 0.8, y0, -0.28, s * 0.63, y1, -0.32, 0.075, 0.05);
       if (truck) {
         // An open bed behind the cab.
         b.box("plain", 0x1c1e20, 0, 0.78, -1.25, 1.44, 0.17, 1.6); b.box("wood", 0x8a7a68, 0, 0.945, -1.25, 1.42, 0.012, 1.58);
@@ -87,16 +111,16 @@ export function car(b, o = {}) {
     b.soft("*metal", bump, 0, 0.3, L + 0.02, w * 1.94, 0.17, 0.16, 0.05).soft("*metal", bump, 0, 0.32, -L - 0.02, w * 1.94, 0.17, 0.16, 0.05).box("plain", 0x15181a, 0, van ? 0.62 : 0.52, L - 0.008, w * 0.95, 0.12, 0.03);
     for (let i = 0; i < 4; i++) b.box("*metal", bump, 0, (van ? 0.63 : 0.53) + i * 0.028, L + 0.012, w * 0.9, 0.008, 0.02);
     if (!burnt) b.sign("plateA", 0, 0.33, L + 0.105, 0.42).sign("plateB", 0, 0.36, -L - 0.105, 0.42, undefined, P);
-    if (o.bar) { b.box("plain", 0x1c1e20, 0, van ? 2 : 1.43, van ? 0.75 : -0.3, 0.9, 0.05, 0.22); for (const s of [-1, 1]) b.soft(o.lit ? "!plain" : "*plain", s < 0 ? 0xd02a20 : o.bar, s * 0.26, van ? 2.04 : 1.47, van ? 0.75 : -0.3, 0.36, 0.13, 0.2, 0.04); }
-    if (o.side) for (const s of [-1, 1]) b.sign(o.side, s * (w * (van ? 0.98 : 1) + 0.008), van ? 0.92 : 0.42, van ? -0.95 : 0.22, van ? 1.7 : 1.05, undefined, (s * P) / 2);
+    if (o.bar) { up.box("plain", 0x1c1e20, 0, van ? 2 : 1.43, van ? 0.75 : -0.3, 0.9, 0.05, 0.22); for (const s of [-1, 1]) up.soft(o.lit ? "!plain" : "*plain", s < 0 ? 0xd02a20 : o.bar, s * 0.26, van ? 2.04 : 1.47, van ? 0.75 : -0.3, 0.36, 0.13, 0.2, 0.04); }
+    if (o.side) for (const s of [-1, 1]) (van ? up : b).sign(o.side, s * (w * (van ? 0.98 : 1) + 0.008), van ? 0.92 : 0.42, van ? -0.95 : 0.22, van ? 1.7 : 1.05, undefined, (s * P) / 2);
     if (o.hood) b.frame(0, 0.92, 0.92, -0.85, 0, 0, () => b.box(skin, col, 0, 0, 0.55, 1.5, 0.04, 1.1).box("plain", 0x181a1c, 0, -0.02, 0.55, 1.4, 0.02, 1)).box("*metal", 0x4a4e50, 0, 0.72, 1.35, 0.7, 0.18, 0.6);
-    if (o.open) b.frame(w, 0.3, 0.74, 0, -0.95, 0, () => b.box(skin, col, 0.02, 0, -0.52, 0.06, 0.56, 1.02).box("*plain", dark, 0, 0.56, -0.5, 0.03, 0.4, 0.9));
-    if (o.roof) { for (const z of [-0.75, 0.05]) b.rod("*metal", 0x3a3e40, -0.6, 1.46, z, 0.6, 1.46, z, 0.02, 5); b.soft("canvas", 0x8a7a5c, -0.2, 1.48, -0.35, 0.7, 0.24, 0.9, 0.07).soft("plain", 0x7a3a2c, 0.38, 1.48, -0.3, 0.34, 0.26, 0.7, 0.04).rod("plain", 0x3a3226, -0.6, 1.73, -0.2, 0.6, 1.75, -0.2, 0.012, 4); }
+    if (o.open && !live) b.frame(w, 0.3, 0.74, 0, -0.95, 0, () => b.box(skin, col, 0.02, 0, -0.52, 0.06, 0.56, 1.02).box("*plain", dark, 0, 0.56, -0.5, 0.03, 0.4, 0.9));
+    if (o.roof) { for (const z of [-0.75, 0.05]) up.rod("*metal", 0x3a3e40, -0.6, 1.46, z, 0.6, 1.46, z, 0.02, 5); up.soft("canvas", 0x8a7a5c, -0.2, 1.48, -0.35, 0.7, 0.24, 0.9, 0.07).soft("plain", 0x7a3a2c, 0.38, 1.48, -0.3, 0.34, 0.26, 0.7, 0.04).rod("plain", 0x3a3226, -0.6, 1.73, -0.2, 0.6, 1.75, -0.2, 0.012, 4); }
   });
-  for (const x of [-1, 1]) for (const z of [-ax, ax]) { const gone = o.bare === true || o.bare === x * z; if (gone) b.box("brick", 0xd8c4b8, x * 0.62, 0, z, 0.24, 0.24, 0.2); else wheel(b, x * (w - 0.1), 0.33 + (o.flat ? -0.06 : 0), z, 0.33, 0.24, burnt ? 0x3a2f2a : 0xaab0b2); }
+  if (!live) for (const x of [-1, 1]) for (const z of [-ax, ax]) { const gone = o.bare === true || o.bare === x * z; if (gone) b.box("brick", 0xd8c4b8, x * 0.62, 0, z, 0.24, 0.24, 0.2); else wheel(b, x * (w - 0.1), 0.33 + (o.flat ? -0.06 : 0), z, 0.33, 0.24, burnt ? 0x3a2f2a : 0xaab0b2); }
   const top = van ? 2.01 : 1.435;
-  if (o.leaves !== 0 && !burnt) b.mark("leavesA", 0xffffff, wob(0.2), van ? -0.6 : -0.35, 1.3, 1.3, rand() * 6, 0.95, top + lift + 0.006).mark("leavesB", 0xffffff, wob(0.3), 1.4, 0.9, 0.7, rand() * 6, 0.9, (van ? 1.02 : 0.87) + lift);
-  if (burnt) b.mark("soot", 0xffffff, 0, 0, 3.6, 5.4, 0, 0.9, 0.009);
+  if (o.leaves !== 0 && !burnt) (up.mark("leavesA", 0xffffff, wob(0.2), van ? -0.6 : -0.35, 1.3, 1.3, rand() * 6, 0.95, top + (live ? 0 : lift) + 0.006), b).mark("leavesB", 0xffffff, wob(0.3), 1.4, 0.9, 0.7, rand() * 6, 0.9, (van ? 1.02 : 0.87) + (live ? 0 : lift));
+  if (burnt) (live?.ground || b).mark("soot", 0xffffff, 0, 0, 3.6, 5.4, 0, 0.9, 0.009);
 }
 
 // A round body with ribs, for pumpkins.
@@ -118,8 +142,9 @@ export const YARD = {
     b.rod("*metal", 0x3a3d3f, 0.22, 1.36, 0.95, 0.22, 2.05, 0.95, 0.045, 7).rod("*metal", 0x55504a, -0.68, 0.42, 1.05, 0.68, 0.42, 1.05, 0.05, 6);
     b.box("metal", 0x3a3d3f, 0, 0.72, -0.72, 0.9, 0.08, 1.1).soft("plain", 0x2a2620, 0, 0.94, -0.86, 0.5, 0.12, 0.44, 0.04).soft("plain", 0x2a2620, 0, 1.02, -1.08, 0.5, 0.42, 0.1, 0.04, -0.1);
     b.rod("*metal", 0x3a3d3f, 0, 1.05, -0.05, 0, 1.36, -0.34, 0.025, 5).ring("plain", 0x17181a, 0, 1.37, -0.36, 0.2, 0.02, 0.8, 0, 0, 14, 5);
-    for (const x of [-0.62, 0.62]) for (const z of [-1.2, -0.1]) b.rod("*metal", 0x2f3234, x, 1.45, z, x * 0.94, 2.3, z * 0.92 - 0.04, 0.03, 5);
-    b.soft("*plain", c, 0, 2.28, -0.65, 1.42, 0.09, 1.4, 0.04); b.mark("leavesA", 0xffffff, 0, -0.65, 1.2, 1.2, 1, 0.9, 2.375);
+    const up = o.live?.roof || b;
+    for (const x of [-0.62, 0.62]) for (const z of [-1.2, -0.1]) up.rod("*metal", 0x2f3234, x, 1.45, z, x * 0.94, 2.3, z * 0.92 - 0.04, 0.03, 5);
+    up.soft("*plain", c, 0, 2.28, -0.65, 1.42, 0.09, 1.4, 0.04); up.mark("leavesA", 0xffffff, 0, -0.65, 1.2, 1.2, 1, 0.9, 2.375);
   }],
   plough: [1.6, 1.4, 0.7, (b) => { b.bar("*metal", 0x8a4a30, 0, 0.5, -0.7, 0, 0.5, 0.7, 0.1); for (let i = 0; i < 3; i++) { const z = -0.5 + i * 0.5, x = -0.45 + i * 0.4; b.bar("*metal", 0x8a4a30, 0, 0.52, z, x, 0.52, z, 0.08).bar("*metal", 0x6a5a50, x, 0.52, z, x, 0.1, z + 0.1, 0.06).box("*metal", 0xa89c94, x + 0.05, 0.02, z + 0.12, 0.08, 0.34, 0.4, -0.5, 0.6); } wheel(b, -0.7, 0.26, 0.3, 0.26, 0.08, 0x8a4a30); }],
   wagon: [1.5, 2.8, 1.2, (b, o) => {
