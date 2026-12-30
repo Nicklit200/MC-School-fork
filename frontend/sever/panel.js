@@ -135,7 +135,7 @@ export function createPanel(g) {
     }
     const r = all[recipe], build = !!BUILDS[recipe], it = build ? r : ITEMS[recipe], miss = Object.fromEntries(missing(s, r.cost)), done = r.once && s.built.some((b) => b.t === recipe), locked = !staffed(s, r);
     const several = !build && many(recipe), top = several ? most(s, recipe) : 0, n = several ? Math.max(1, Math.min(times, top || 1)) : 1;
-    const stats = [r.n > 1 && r.n + " штук за раз", !build && facts(recipe), r.cells && "мест: " + r.cells].filter(Boolean).join(", "), where = build ? (r.shelf ? '<p class="have">' + shelves() + "</p>" : "") : have(recipe);
+    const stats = [r.n > 1 && num(r.n, "штука", "штуки", "штук") + " за раз", !build && facts(recipe), r.cells && "мест: " + r.cells].filter(Boolean).join(", "), where = build ? (r.shelf ? '<p class="have">' + shelves() + "</p>" : "") : have(recipe);
     return shelf +
       '<section class="plan make"><div class="blue">' + art(recipe) + "<h2>" + it.name + "</h2><small>" + (answer(recipe) || stats) + "</small>" + where + "</div><p" + (it.buff ? ' class="tale"' : "") + ">" + (build ? it.note : about(recipe, true)) + "</p>" + (it.buff ? '<p class="gain">' + glyph(BUFFS[it.buff].icon) + "<b>" + BUFFS[it.buff].name + ", " + it.long / 60 + " минут</b>" + BUFFS[it.buff].note + "</p>" : "") + mats(r.cost, n) +
       (locked ? '<p class="warn">' + (built(s, r.at) ? "Нужен верстак " + r.lvl + " уровня." : "Сначала постройте дома: " + BUILDS[r.at].name.toLowerCase() + ".") + "</p>" : build && s.zone ? '<p class="warn">Поставить можно только дома.</p>' : "") +
