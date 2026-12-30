@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // @ts-ignore: plain JS game module
+import { STEPS } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
 import { BITE, RIDE, ROADS, RUN, canShoot, fair, feelOf, finishRun, firstLock, foesOf, isClear, isRun, lockOf, opensWith, left, progressOf, returned, startRun, stepRun, total, trip } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
 import { NARROW, PATTERN_NAMES, THINGS, widthAt } from '../../sever/crowd.js'
@@ -318,6 +320,8 @@ describe('Sever roads that get free', () => {
   it('count everybody he gets, whoever it was, and only when he arrives', () => {
     const s = {}
     expect(runs.map(total)).toEqual([24, 52, 40, 56, 60, 72])
+    // The story asks for all of them on the first road, not for half.
+    expect(STEPS.flatMap((v: any) => v.tasks).find((v: any) => v.key === 'clear:bor').n).toBe(total(bor))
     const lost = startRun(s, bor, false, 5)
     Object.assign(lost, { killed: ['f0', 'f1'], state: 'lost' })
     expect(finishRun(s, lost)).toBeNull()
