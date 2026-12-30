@@ -426,11 +426,12 @@ describe('«Гром» in the game', () => {
     s.chest[20] = { k: 'fuel', n: 1 }
     g.panel.open('map', { place: 4 })
     const fleet = () => [...document.querySelectorAll('.fleet li')].map((e) => [e.getAttribute('aria-label'), e.className])
-    expect(fleet()).toEqual([['Велосипед, мест: 15, бензин: 0', ''], ['Мотоцикл, мест: 30, бензин: 0', ' on'], ['«Гром», мест: 75, пустой бак', 'dry']])
+    // Over a free road all of them go without petrol.
+    expect(fleet()).toEqual([['Велосипед, мест: 15, без бензина', ''], ['Мотоцикл, мест: 30, без бензина', ''], ['«Гром», мест: 75, без бензина', ' on']])
     // Through the fog it takes some.
     s.roads.farm.dead.pop()
     g.panel.refresh()
-    expect(fleet()[1]).toEqual(['Мотоцикл, мест: 30, бензин: 1', ' on'])
+    expect(fleet()).toEqual([['Велосипед, мест: 15, без бензина', ''], ['Мотоцикл, мест: 30, бензин: 1', ' on'], ['«Гром», мест: 75, пустой бак', 'dry']])
     op('go').click()
     const button = (k: string) => op('kit:steed:' + k)
     expect([plain(button('grom').textContent), button('moto').getAttribute('aria-pressed')]).toEqual(['«Гром»нужно 2 канистры', 'true'])

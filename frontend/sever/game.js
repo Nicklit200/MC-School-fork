@@ -546,7 +546,7 @@ function travel(i) {
   if (!s.zone && i) {
     // A new outing begins at his own door, also after a run that went wrong.
     s.risen = false;
-    mount(s, i, !!journey(i).road || isBeyond(i));
+    mount(s, i, !!journey(i).road);
     // In a strong house there is always water at hand.
     if (s.home.grade) s.water = 100;
     pack(s);

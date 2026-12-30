@@ -2,7 +2,7 @@
 // the boxes of the wood and the quarry, and now and then on a wreck in the grass there.
 // Rules and words without a screen, so that tests can cover them.
 import { BUILDS, ITEMS, RECIPES, STEPS, ZONES } from "./data.js";
-import { ROADS } from "./roads.js";
+import { ROADS, trip } from "./roads.js";
 import { hash, random } from "./loot.js";
 import { settle } from "./wheels.js";
 import { CANS, dead, runs, towed } from "./grom.js";
@@ -51,11 +51,13 @@ export const petrol = (s) => own(s, "fuel");
 export const fuelled = (s) => s.cycle?.tank === 1 || petrol(s) > 0;
 // The car takes two of them, and it has to be in one piece.
 export const filled = (s) => s.grom?.tank === 1 || petrol(s) >= CANS;
-const fit = (s, k) => owns(s, k) && (k === "bike" || (k === "moto" ? fuelled(s) : filled(s) && !dead(s)));
+// Where every stretch of the way is free nothing is used up, and nothing has to be in the tank for it either.
+export const smooth = (s, place) => place !== null && place !== undefined && !trip(s, s.zone, place).road;
+const fit = (s, k, free) => owns(s, k) && (k === "bike" || (k === "moto" ? free || fuelled(s) : !dead(s) && (free || filled(s))));
 // What he would take if he set out from home now: "grom", "moto", "bike", or "" when nothing of it gets there. His own choice
 // first, then the best one.
 export function steed(s, place = null) {
-  const can = FLEET.filter((k) => RANGE[k] >= farOf(place) && fit(s, k)), { pick } = s.cycle || {};
+  const free = smooth(s, place), can = FLEET.filter((k) => RANGE[k] >= farOf(place) && fit(s, k, free)), { pick } = s.cycle || {};
   return can.includes(pick) ? pick : can[0] || "";
 }
 const ENGINES = ["moto", "grom"];

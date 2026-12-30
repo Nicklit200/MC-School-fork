@@ -401,7 +401,17 @@ describe('Sever motorcycle in the game', () => {
     g.panel.open('map', { place: 4 })
     ;(document.querySelector('[data-op=go]') as HTMLElement).click()
     const button = (k: string) => document.querySelector('[data-op="kit:steed:' + k + '"]') as HTMLElement
-    expect([button('moto').className, button('bike').className, text('.steeds')]).toEqual(['on', '', 'Велосипедбез бензинаМотоцикл2 канистры'])
+    // The road is free: neither of them needs any petrol, whether there is some or not.
+    expect([button('moto').className, button('bike').className, text('.steeds')]).toEqual(['on', '', 'Велосипедбез бензинаМотоциклбез бензина'])
+    s.chest[0] = null
+    g.panel.refresh()
+    expect([button('moto').className, cycle.grounded(s, 4), cycle.steed(s, 4)]).toEqual(['on', '', 'moto'])
+    // Through the fog the tank has to be full.
+    s.chest[0] = { k: 'fuel', n: 2 }
+    const farm = s.roads.farm
+    s.roads.farm = { v: 2, dead: [], open: true }
+    g.panel.refresh()
+    expect(text('.steeds')).toMatch(/Мотоцикл2 канистры$/)
     button('bike').click()
     expect([s.cycle.pick, button('bike').className]).toEqual(['bike', 'on'])
     s.chest[0] = null
@@ -412,6 +422,7 @@ describe('Sever motorcycle in the game', () => {
     g.panel.open('map', { place: 1 })
     ;(document.querySelector('[data-op=go]') as HTMLElement).click()
     expect(document.querySelector('.steeds')).toBeNull()
+    s.roads.farm = farm
   })
 
   it('burns one canister for there and back where there is a road to ride, waits at the border, and empties its box at home', async () => {
@@ -478,7 +489,8 @@ describe('Sever motorcycle in the game', () => {
     if (s.zone) await travel(0)
     Object.assign(s, { hp: 61, roads: freed('bor', 'quarry', 'depot', 'farm', 'hospital', 'town') })
     g.changed()
-    const now = () => JSON.stringify([Object.entries(s.roads).map(([k, v]: any) => [k, v.dead.length, v.been, v.last]), s.gear.gun, s.built[1].store]), was = now()
+    // The other roads may get their entry on the way, those he knows stay as they are.
+    const known = Object.keys(s.roads), now = () => JSON.stringify([Object.entries(s.roads).filter(([k]) => known.includes(k)).map(([k, v]: any) => [k, v.dead.length, v.been, v.last]), s.gear.gun, s.built[1].store]), was = now()
     g.travel(4)
     await until(() => !!g.runner)
     const { run } = g.runner

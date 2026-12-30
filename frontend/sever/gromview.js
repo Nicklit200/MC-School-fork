@@ -55,8 +55,8 @@ export function fleet(s, place, fog = true) {
   const far = farOf(place), now = s.zone ? "" : steed(s, place);
   if (!far) return "";
   return '<ul class="fleet">' + [...FLEET].reverse().map((k) => {
-    const [room, need] = RIDE[k], own = owns(s, k), near = RANGE[k] < far, dry = own && !near && !s.zone && (k === "moto" ? !fuelled(s) : k === "grom" ? dead(s) || !filled(s) : false);
-    const word = near ? "не доедет" : !own ? "ещё нет" : k === "grom" && dead(s) ? "разбит" : dry ? "пустой бак" : "бензин: " + (fog || far > 1 ? need : 0);
+    const [room, need] = RIDE[k], own = owns(s, k), near = RANGE[k] < far, dry = own && !near && !s.zone && (k === "moto" ? fog && !fuelled(s) : k === "grom" ? dead(s) || (fog && !filled(s)) : false);
+    const word = near ? "не доедет" : !own ? "ещё нет" : k === "grom" && dead(s) ? "разбит" : dry ? "пустой бак" : fog && need ? "бензин: " + need : "без бензина";
     return '<li class="' + (near || !own ? "off" : dry ? "dry" : "") + (k === now ? " on" : "") + '" aria-label="' + NAMES[k] + ", мест: " + room(s) + ", " + word + '"><b>' + glyph(k === "grom" ? "car" : k) + room(s) + glyph("pack") + "</b>" + word + "</li>";
   }).join("") + "</ul>";
 }
@@ -66,5 +66,5 @@ export function stable(s, goal, dist, fog) {
   const list = [...FLEET].reverse().filter((k) => RANGE[k] >= farOf(goal) && owns(s, k));
   if (list.length < 2) return null;
   const n = petrol(s), cans = (v) => v + (v % 10 === 1 && v % 100 !== 11 ? " канистра" : v % 10 > 1 && v % 10 < 5 && (v % 100 < 10 || v % 100 > 20) ? " канистры" : " канистр");
-  return list.map((k) => ({ k, name: NAMES[k], on: steed(s, goal) === k, off: k === "moto" ? !fuelled(s) : k === "grom" ? dead(s) || !filled(s) : false, what: k === "bike" ? (fog ? dist : "без бензина") : k === "moto" ? (s.cycle.tank === 1 ? "бак полон" + (n ? ", ещё " + n : "") : n ? cans(n) : "нет бензина") : dead(s) ? "разбит" : s.grom.tank === 1 ? "бак полон" : n < CANS ? "нужно " + CANS + " канистры" : Math.round(s.grom.hp) + " из 100" }));
+  return list.map((k) => ({ k, name: NAMES[k], on: steed(s, goal) === k, off: k === "moto" ? fog && !fuelled(s) : k === "grom" ? dead(s) || (fog && !filled(s)) : false, what: k === "bike" ? (fog ? dist : "без бензина") : !fog && !(k === "grom" && dead(s)) ? "без бензина" : k === "moto" ? (s.cycle.tank === 1 ? "бак полон" + (n ? ", ещё " + n : "") : n ? cans(n) : "нет бензина") : dead(s) ? "разбит" : s.grom.tank === 1 ? "бак полон" : n < CANS ? "нужно " + CANS + " канистры" : Math.round(s.grom.hp) + " из 100" }));
 }

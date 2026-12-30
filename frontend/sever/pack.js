@@ -322,7 +322,7 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
       const from = root.querySelector(".forge")?.getBoundingClientRect();
       if (g.craft(a, 1)) { said = "<b>" + ITEMS[a].name + "</b> готов и уже " + WORN[slotOf(a)] + ". В тумане он спасёт вас один раз."; moved.push({ k: a, from, to: "gear:" + slotOf(a) }); }
     } else if (what === "steed") {
-      const c = stable(s, trip().goal, "", true)?.find((v) => v.k === a), dry = !c || c.off;
+      const c = stable(s, trip().goal, "", trip().fog)?.find((v) => v.k === a), dry = !c || c.off;
       if (!dry) s.cycle.pick = a;
       said = a === "grom" ? (!dry ? "<b>На «Громе».</b> Багажник на " + s.truck.length + " ячеек. " + (trip().fog ? "На поездку уйдут две канистры." : "Дорога свободна, бензин не тратится.") : s.grom.hp > 0 ? "<b>Бензина мало.</b> «Грому» нужны две канистры: они попадаются в багажниках машин, в гаражах и в депо." : "<b>«Гром» разбит.</b> Почините его сталью в автобоксе.") : dry ? "<b>Бензина нет.</b> Канистры попадаются в багажниках машин, в гаражах и в депо." : a === "moto" ? "<b>На мотоцикле.</b> Багажник на 30 ячеек. Канистры хватит туда и обратно." : "<b>На велосипеде.</b> Бензин останется дома, багажник вдвое меньше.";
       play(dry ? "full" : "click");
