@@ -238,7 +238,7 @@ export function createPanel(g) {
     return true;
   }
   // Packing before an outing, see pack.js.
-  const kit = createPack({ g, s, root, art, btn, facts, tracked, render, trip: () => route(g.journey(place), place) });
+  const kit = createPack({ g, s, root, art, btn, facts, tracked, render, trip: () => route(g.journey(place), place, s.zone) });
   function district() {
     const z = ZONES[place], t = place < 0 ? {} : g.journey(place), run = !!t.road, road = run || t.free, lock = closed(place);
     const wood = Array.from({ length: 66 }, (_, i) => { const r = Math.sqrt(i / 66), a = i * 2.4; return '<path d="M' + (49 + Math.cos(a) * r * 25).toFixed(1) + " " + (21 + Math.sin(a) * r * 16).toFixed(1) + 'l1.700 4h-3.400Z"/>'; }).join("");
@@ -260,6 +260,7 @@ export function createPanel(g) {
     return '<section class="creator"><div class="sex">' + btn("sex:0", "Мужчина", look.sex ? "" : "on") + btn("sex:1", "Женщина", look.sex ? "on" : "") + '</div><div class="side">' + row("skin", "Цвет кожи", "hand", LOOKS.skin.length) + row("tone", "Цвет волос", "brush", LOOKS.tone.length) + '</div><div class="figure"></div><div class="side">' + row("hair", "Причёска", "hair", LOOKS.hair.length) + (look.sex ? "" : row("beard", "Борода", "beard", LOOKS.beard.length)) + '</div><div class="sign"><input id="nick" maxlength="14" aria-label="Имя героя" value="' + cap(look.name) + '" />' + btn("accept", "Принять", "gold") + "</div></section>";
   }
   HELP.unshift(["Кувырок", "Быстро нажмите «Пригнуться» два раза (X или Ctrl): герой катится туда, куда тянет джойстик, и удар проходит мимо. Когда враг замахивается, вокруг него растёт красный круг. Успейте, пока он не заполнился. Кувырок стоит немного воды и еды: сейчас %WATER и %FOOD. Без сил не получится, поэтому ешьте и пейте"], ["Склад", "Всё, что вы приносите домой, само ложится на полки. То, что вы взяли с собой из дома, остаётся в рюкзаке. По полкам видно, сколько занято. Подойдите к любой: круглые кнопки покажут только материалы, оружие, еду или одежду. Чтобы взять вещь, коснитесь её дважды или перетащите. Нет места: поставьте ещё полку"], ["Костёр", "Подойдите и нажмите кнопку с огнём. Нужно сырое мясо и любое бревно, одного хватает на три куска. Мясо готово сразу. Жареное сытно и лечит, от сырого плохо"]);
+  HELP.splice(1, 0, ["Сборы", "Перед каждой вылазкой слева лежит всё, что есть дома, по классам: лучшее первым, а число показывает выстрелы, запас прочности или сколько штук. Одно касание берёт вещь, справа касание возвращает её домой. Коснитесь пустого места, и слева останется только то, что туда подходит. Нож нужен только в тумане: он спасёт от захвата один раз"]);
   function dialog() {
     const d = store;
     return '<section class="plan narrow dialog"><h1>' + d.title + "</h1><p>" + d.text + '</p><div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";
@@ -487,7 +488,7 @@ export function createPanel(g) {
     else if (cmd === "place") { place = +a; if (!closed(place)) g.warm(place); }
     else if (cmd === "far") place = -1;
     else if (cmd === "tomap") { mode = "map"; sel = null; }
-    else if (cmd === "depart") { const to = place; close(); g.travel(to, true); return; }
+    else if (cmd === "depart") { const to = place; close(); g.travel(to); return; }
     else if (cmd === "go") {
       if (packs()) { mode = "packing"; sel = null; kit.begin(); fresh = true; since = performance.now(); play("open"); }
       else { const to = place; close(); if (to !== s.zone) g.travel(to); return; }

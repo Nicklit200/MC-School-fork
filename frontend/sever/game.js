@@ -15,7 +15,7 @@ import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 import * as pit from "./campfire.js";
 import { TALK, heard, line, open as led, waits } from "./people.js";
 import { income, presents } from "./income.js";
-import { arrange, bring, carry, fillOf, forgot, grant, isLoot, knows, lacking, pack, produce, room, stow, tally, taught, times as fold, unload, used as taken } from "./stock.js";
+import { arrange, bring, fillOf, grant, isLoot, knows, lacking, pack, produce, room, stow, tally, taught, times as fold, unload, used as taken } from "./stock.js";
 import { createSpit } from "./flames.js";
 import { touched } from "./finger.js";
 import { ROLL, covered, pairs, somersault, upright } from "./roll.js";
@@ -441,23 +441,13 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
 }
 // Whoever he leads knows a path home around the fog, nobody has to run with him. All other trips have to wait.
 const journey = (i) => (mate && i !== s.zone ? { road: null, back: false, stop: i, free: 1, [i ? "wait" : "guide"]: mate.name } : trip(s, s.zone, i));
-// A tool he needs for what he is after lies on the shelves: he is asked once, and one tap takes it along. What he fights
-// and heals with is offered in the window before.
-let refused = "";
-function remind(i) {
-  const list = forgot(s, goal().tools), known = list.join();
-  if (!list.length || known === refused) return false;
-  panel.open("dialog", { title: "Ничего не забыли?", text: "На складе осталось: " + list.map((k) => ITEMS[k].name.toLowerCase()).join(", ") + ". Пригодится в пути.", actions: [["Взять с собой", () => { const rest = carry(s, list); changed(); if (rest.length) return fail("Рюкзак полон"); play("pick"); travel(i, true); }], ["Идти так", () => { refused = known; travel(i, true); }]] });
-  return true;
-}
-function travel(i, packed) {
+function travel(i) {
   if (s.wave) return say("Сначала отбейте атаку");
   if (away) return;
   const { road, back, stop, wait } = journey(i);
   if (wait) return say("Сначала отведите домой: " + wait);
   if (i && i !== s.zone && lockOf(s, i)) return say("Сначала очистите дорогу " + ZONES[lockOf(s, i).to].to.toLowerCase());
   if (!s.zone && i) {
-    if (!packed && remind(i)) return;
     // A new outing begins at his own door, also after a run that went wrong.
     s.risen = false;
     // In a strong house there is always water at hand.

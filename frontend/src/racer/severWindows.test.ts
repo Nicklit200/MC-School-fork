@@ -373,7 +373,7 @@ describe('Sever station windows', () => {
 
 describe('Sever packing before an outing', () => {
   const pack = (place = 1) => { g.panel.open('map', { place }); op('go').click() }, words = () => Object.fromEntries($$('.hands [data-slot]').map((e) => [e.dataset.slot!.slice(5), e.querySelector('p')!.textContent])), note = () => text('.hoard .note')
-  const kinds = () => $$('.classes button:not([disabled])').map((b) => b.dataset.op!.slice(10)), cls = (k: string) => op('kit:class:' + k), tiles = () => $$('.tile').map((e) => e.querySelector('span')!.textContent + '|' + (e.querySelector('b')?.textContent ?? '')), tile = (n: number) => { const e = $$('.tile')[n - 1]; tap(e.dataset.slot!) }
+  const kinds = () => $$('.classes button:not([disabled])').map((b) => b.dataset.op!.slice(10)), cls = (k: string) => op('kit:class:' + k), tiles = () => $$('.ware').map((e) => e.querySelector('span')!.textContent + '|' + (e.querySelector('b')?.textContent ?? '')), tile = (n: number) => { const e = $$('.ware')[n - 1]; tap(e.dataset.slot!) }
   // Two quick taps on the same spot are meant for one thing. Here every tap is an unhurried one.
   let now = 0
   beforeEach(() => { now = performance.now(); vi.spyOn(performance, 'now').mockImplementation(() => (now += 500)) })
@@ -426,7 +426,7 @@ describe('Sever packing before an outing', () => {
     fill(s.bag, { zipgun: 1 })
     pack()
     // It glows and shows what it could be.
-    expect([cell('gear:gun').classList.contains('can'), words()]).toEqual([true, { knife: 'Нож' + 'взять со склада', gun: 'Без оружия' + 'взять со склада', quick: 'Без аптечки' + 'взять со склада', weapon: 'Рука пуста' + 'драться нечем' }])
+    expect([cell('gear:gun').classList.contains('can'), words()]).toEqual([true, { knife: 'Нож' + 'спасёт от захвата' + 'взять со склада', gun: 'Огнестрел' + 'выбрать слева', quick: 'Лечение' + 'взять со склада', weapon: 'В руку' + 'нет, драться нечем' }])
     tap('gear:gun')
     expect([text('.goods h2'), tiles(), s.gear.gun]).toEqual(['Огнестрел', ['Арбалет|35', 'Пистолет|50', 'Самопал|8'], null])
     tile(3)
@@ -435,7 +435,7 @@ describe('Sever packing before an outing', () => {
     tap('gear:knife')
     tap('gear:quick')
     expect([s.gear.knife, s.gear.quick]).toEqual([{ k: 'knife', n: 1 }, { k: 'bandage', n: 3 }])
-    expect(words().knife).toBe('Нож' + 'спасёт, если зомби схватит')
+    expect(words().knife).toBe('Нож' + 'спасёт от захвата в тумане')
     // Nothing at all: he is told where such things come from.
     tap('gear:head')
     expect([text('.goods h2'), tiles(), text('.bare')]).toEqual(['На голову', [], 'Дома ничего такого нет.Шапку шьют руками, каску куют на верстаке.'])
@@ -444,7 +444,7 @@ describe('Sever packing before an outing', () => {
   it('makes the knife right in its place, or says what is missing for it', () => {
     fill(s.chest, { stone: 1, log: 3 })
     pack()
-    expect([words().knife, op('kit:make:knife')]).toEqual(['Нож' + 'нужно: известняк 1, ткань 1', null])
+    expect([words().knife, cell('gear:knife').getAttribute('aria-label'), op('kit:make:knife')]).toEqual(['Нож' + 'спасёт от захвата' + 'нет: 1 1', 'Нож, не хватает: известняк 1, ткань 1', null])
     expect(text('.lack')).toBe('Без ножа захват отнимет здоровье')
     fill(s.chest, { stone: 2, log: 1, cloth: 1 })
     g.panel.refresh()
@@ -468,6 +468,133 @@ describe('Sever packing before an outing', () => {
     expect([$('.self .can'), text('.lack')]).toEqual([null, 'Всё нужное с вами'])
   })
 
+  it('takes a dragged thing to the other side, into the very place or cell, and back home', () => {
+    fill(s.chest, { pistol: 1, zipgun: 1, bandage: 9, can: 5, vest: 1 })
+    s.gear.back = g.make('pack')
+    pack()
+    // The better gun first. Then the worse one straight into his hand: what he chose himself counts.
+    drag('chest:' + at(s.chest, 'pistol'), $('.leave'))
+    drag('chest:' + at(s.chest, 'zipgun'), cell('gear:gun'))
+    expect([s.gear.gun.k, names(s.bag)]).toEqual(['zipgun', ['pistol1']])
+    // Into the seventh cell, and from there onto the pistol: they change places.
+    cls('food').click()
+    drag('chest:' + at(s.chest, 'can'), cell('bag:7'))
+    drag('bag:7', cell('bag:0'))
+    expect([s.bag[0], s.bag[7].k]).toEqual([{ k: 'can', n: 3 }, 'pistol'])
+    // On a place that is not meant for it: it finds its own.
+    cls('cure').click()
+    drag('chest:' + at(s.chest, 'bandage'), cell('gear:head'))
+    expect([s.gear.quick, s.gear.head]).toEqual([{ k: 'bandage', n: 5 }, null])
+    // Out of the backpack into his hand, from his hand into the backpack.
+    drag('bag:7', cell('gear:gun'))
+    drag('gear:gun', cell('bag:4'))
+    expect([s.gear.gun, s.bag[4]?.k, names(s.bag)]).toEqual([null, 'pistol', ['can3', 'zipgun1', 'pistol1']])
+    // Home, wherever he lets go of it on the left. Beside everything nothing happens.
+    drag('bag:4', $('.classes'))
+    drag('gear:quick', $('.goods .note'))
+    drag('bag:0', null)
+    expect([s.gear.quick, names(s.bag), sum(s.chest, 'pistol'), sum(s.chest, 'bandage')]).toEqual([null, ['can3', 'zipgun1'], 1, 9])
+    expect(document.querySelectorAll('.drag').length).toBe(0)
+  })
+
+  it('takes two quick taps for one when something else has moved up under the finger', () => {
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 100))
+    fill(s.chest, { crossbow: 1, pistol: 1, bandage: 12 })
+    pack()
+    const first = () => tap($('.ware').dataset.slot!)
+    first()
+    first()
+    // The pistol lies there now, but he has not meant it.
+    expect([s.gear.gun.k, names(s.bag), sum(s.chest, 'pistol')]).toEqual(['crossbow', [], 1])
+    tap('gear:gun')
+    tap('gear:gun')
+    expect([s.gear.gun, text('.goods h2')]).toEqual([null, 'Оружие'])
+    now += 1000
+    // Of the same pile he gets twice as much.
+    cls('cure').click()
+    first()
+    first()
+    expect(s.gear.quick.n).toBe(10)
+  })
+
+  it('refuses in words what does not fit, and nothing has moved then', () => {
+    fill(s.chest, { can: 5, log: 20 })
+    for (let i = 0; i < 10; i++) s.bag[i] = g.make('stone', 20)
+    pack()
+    cls('food').click()
+    const before = JSON.stringify([s.chest, s.bag, s.gear])
+    tile(1)
+    expect([note(), JSON.stringify([s.chest, s.bag, s.gear])]).toEqual(['Места нет. Сначала уберите что-нибудь из карманов.', before])
+    // The backpack stays on his back as long as more is in it than his pockets can take.
+    s.gear.back = g.make('pack')
+    s.bag[20] = g.make('stone', 20)
+    g.panel.refresh()
+    tap('gear:back')
+    expect([s.gear.back?.k, note()]).toEqual(['pack', 'В рюкзаке вещи. Сначала уберите их, коснитесь каждой.'])
+    // Full shelves take nothing more.
+    for (let i = 0; i < 15; i++) s.chest[i] = g.make('log', 20)
+    g.panel.refresh()
+    tap('bag:20')
+    expect([s.bag[20].n, note()]).toEqual([20, 'Склад полон. Поставьте ещё полку, и места станет больше.'])
+  })
+
+  it('heals him with the weakest that lies at home, and says what is missing in one line', () => {
+    fill(s.chest, { med: 1, bandage: 1 })
+    s.hp = 30
+    pack()
+    expect([text('.lack'), op('kit:heal').getAttribute('aria-label')]).toEqual(['Здоровья мало, сначала подлечитесь', 'Здоровье 30 из 100. Подлечиться'])
+    op('kit:heal').click()
+    expect([s.hp, names(s.chest), note(), text('.lack')]).toEqual([55, ['med1'], 'Бинт: здоровье 55 из 100.', 'Без ножа захват отнимет здоровье'])
+    op('kit:heal').click()
+    expect([s.hp, names(s.chest), op('kit:heal')]).toEqual([100, [], null])
+  })
+
+  it('says where he goes, how far, how dangerous it is, and lets him go or stay', () => {
+    pack()
+    expect([text('.leave h1'), text('.leave h1 + p'), op('depart').textContent]).toEqual(['Сосновый борЛегко', expect.stringMatching(/^Пешком через туман, \d+ м$/), 'Бежать'])
+    // Back to the map, or out of the window: that is going nowhere.
+    op('tomap').click()
+    expect(g.panel.mode).toBe('map')
+    op('go').click()
+    op('close').click()
+    expect([g.panel.mode, s.zone, g.paused]).toEqual([null, 0, false])
+    s.roads = { bor: { been: true, dead: g.ROADS.bor.groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) } }
+    pack()
+    expect([text('.leave h1 + p'), op('depart').textContent]).toEqual(['Пешком, дорога свободна', 'В путь'])
+  })
+
+  it.each([1, 2, 3, 4])('loses nothing and doubles nothing, whatever he touches, game %i', (seed) => {
+    let r = seed * 7919
+    const random = () => (r = (r * 16807) % 2147483647) / 2147483647, any = <T,>(l: T[]) => l[Math.floor(random() * l.length)]
+    const pile = (k: string) => ({ ...g.make(k, 1 + Math.floor(random() * (ITEMS[k].max || 1))), ...(ITEMS[k].wear ? { w: 1 + Math.floor(random() * ITEMS[k].wear) } : {}) }), KINDS = Object.keys(ITEMS)
+    s.built = [{ t: 'box', x: -8, z: 12, rot: 0 }]
+    s.chest = Array.from({ length: 30 }, () => (random() < 0.7 ? pile(any(KINDS)) : null))
+    s.closet = Array.from({ length: 12 }, () => (random() < 0.5 ? pile(any(KINDS.filter((k) => WEARS.includes(ITEMS[k].slot)))) : null))
+    if (random() < 0.7) s.gear.back = g.make('pack')
+    const all = () => { const m: Record<string, number> = {}; for (const o of [...s.bag, ...s.chest, ...s.closet, ...Object.values(s.gear)] as any[]) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }
+    const log: string[] = []
+    pack()
+    let have = all()
+    for (let i = 0; i < 250; i++) {
+      if (g.panel.mode !== 'packing') pack()
+      const slots = $$('#overlay [data-slot]').map((e) => e.dataset.slot!), places = [...$$('#overlay [data-slot]'), $('.leave'), $('.goods .note'), $('.classes'), null], what = random()
+      if (what < 0.55) { const ref = any(slots); log.push('tap ' + ref); tap(ref) }
+      else if (what < 0.8) { const ref = any(slots), to = any(places); log.push('drag ' + ref + ' to ' + (to?.dataset.slot || to?.className)); drag(ref, to) }
+      else {
+        const b = any($$('#overlay [data-op^=kit]').filter((e) => !(e as HTMLButtonElement).disabled))
+        log.push(b.dataset.op!)
+        b.click()
+        // A knife is made of something, and what heals him is used up.
+        if (/make|heal/.test(b.dataset.op!)) have = all()
+      }
+      const now = all()
+      if (JSON.stringify(Object.entries(now).sort()) !== JSON.stringify(Object.entries(have).sort())) expect({ after: log.slice(-4), now }).toEqual({ after: log.slice(-4), now: have })
+      for (const o of [...s.bag, ...s.chest, ...s.closet, ...Object.values(s.gear)] as any[]) if (o && !(o.n > 0 && o.n <= (ITEMS[o.k].max || 1))) throw new Error(log.slice(-3).join(', ') + ': ' + JSON.stringify(o))
+      if (s.bag.slice(10 + (s.gear.back ? ITEMS[s.gear.back.k].cells : 0)).some(Boolean)) throw new Error('beyond the backpack after ' + log.slice(-3).join(', '))
+      for (const [p, o] of Object.entries(s.gear) as any[]) if (o && (ITEMS[o.k].slot || 'quick') !== p) throw new Error(o.k + ' is no ' + p + ' after ' + log.slice(-3).join(', '))
+    }
+  })
+
   it('has only the backpack on the left when he is far from home', () => {
     fill(s.chest, { pistol: 1, knife: 1 })
     fill(s.closet, { vest: 1 })
@@ -475,7 +602,7 @@ describe('Sever packing before an outing', () => {
     s.zone = 1
     pack(0)
     expect([$('.classes'), $('.load'), text('.goods h2'), $$('.hoard .cell').length]).toEqual([null, null, 'Карманы', 10])
-    expect(words()).toEqual({ knife: 'Нож' + 'нужно: известняк 2, бревно 1, ткань 1'.replace('бревно', 'сосновое бревно'), gun: 'Без оружия' + 'только уклоняться', quick: 'Без аптечки' + 'взять из карманов', weapon: 'Рука пуста' + 'драться нечем' })
+    expect(words()).toEqual({ knife: 'Нож' + 'спасёт от захвата' + 'нет: 2 1 1', gun: 'Огнестрел' + 'нет, только уклоняться', quick: 'Лечение' + 'взять из карманов', weapon: 'В руку' + 'нет, драться нечем' })
     tap('gear:gun')
     expect(s.gear.gun).toBeNull()
     // A tap takes it into his hand, another one puts it back.

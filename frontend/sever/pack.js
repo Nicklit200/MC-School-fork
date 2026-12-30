@@ -3,7 +3,8 @@
 import { BUFFS, ITEMS, RECIPES, WEARS, ZONES } from "./data.js";
 import { KIN, POCKETS, buffed, cureOf, findTool, guard, lasts, maxHp, missing, packSize, put, shift, slotCount, slotOf, sumOf } from "./inventory.js";
 import { arrange, attempt, carry, forgot, stow } from "./stock.js";
-import { isGun, low, shots, sureOf } from "./guns.js";
+import { isGun, low, num, shots, sureOf } from "./guns.js";
+import { ROADS } from "./roads.js";
 import { glyph } from "./icons.js";
 import { play } from "./sound.js";
 
@@ -135,7 +136,7 @@ export function giveBack(s, side, spot, j) {
 export const takeBest = (s) => PLACES.flatMap((slot) => { const f = offer(s, slot), got = f && grab(s, f.where, f.i, ["gear", slot]); return got?.k ? [got] : []; });
 
 // ---------- the words ----------
-const cap = (t) => t[0].toUpperCase() + t.slice(1), low1 = (k) => ITEMS[k].name.toLowerCase();
+const cap = (t) => t[0].toUpperCase() + t.slice(1), small = (k) => ITEMS[k].name.toLowerCase();
 // Where a thing is when it is in its place.
 const WORN = { knife: "на поясе", gun: "в руках", quick: "под рукой", weapon: "в руке", head: "на голове", body: "на вас", legs: "на вас", feet: "на ногах", back: "за спиной" };
 // Above the list when it shows only what fits, and what helps when there is nothing.
@@ -152,13 +153,14 @@ export function lacks(s, fog) {
   if (!quick) return "Лечиться в пути будет нечем";
   return weapon ? "" : "В руке пусто, вблизи драться нечем";
 }
-// On foot or by bicycle, how far, and what kind of a way it is. trip: see journey() in game.js.
-export function route({ road, stop, by = road?.by }, place) {
-  const to = road ? stop : place, how = by === "bike" ? "На велосипеде" : "Пешком";
+// On foot or by bicycle, how far, and what kind of a way it is. The first one: see journey() in game.js.
+export function route({ road, stop }, place, zone = 0) {
+  const to = road ? stop : place, { by } = road || Object.values(ROADS).find((r) => r.to === (place || zone)) || {}, how = by === "cycle" ? "На велосипеде" : "Пешком";
   return road ? { to, how, fog: true, risk: to || 3, word: to ? ZONES[to].risk : "Опасно", more: " через туман", far: road.length + " м" } : { to, how, fog: false, risk: to, word: ZONES[to].risk, far: "дорога свободна" };
 }
 
 // ---------- the window ----------
+const ALAS = '<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M12 2.500 22.500 21h-21ZM10.900 9v6h2.200V9Zm0 7.300v2.200h2.200v-2.200Z"/></svg>';
 // What it gets from panel.js: art and btn draw, facts tells a thing in numbers, tracked wraps whatever moves his things,
 // render draws the window anew. trip: the way he has chosen on the map.
 export function createPack({ g, s, root, art, btn, facts, tracked, render, trip }) {
@@ -173,18 +175,18 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
   const pop = (ref) => (fresh.includes(ref) ? " pop" : "");
 
   // ---------- on the left ----------
-  function tile(o, wanted) {
+  function ware(o, wanted) {
     const ref = o.where + ":" + o.i, n = number(o);
-    return '<button class="tile' + (wanted ? " " + wanted : "") + pop(ref) + '" data-slot="' + ref + '" aria-label="' + label(o) + '">' + art(o.k) + (n === "" ? "" : '<b class="' + state(o) + '">' + n + "</b>") + bar(o) + (o.where === "mine" ? "<u>" + glyph("pack") + "</u>" : "") + "<span>" + ITEMS[o.k].name + "</span></button>";
+    return '<button class="ware' + (wanted ? " " + wanted : "") + pop(ref) + '" data-slot="' + ref + '" aria-label="' + label(o) + '">' + art(o.k) + (n === "" ? "" : '<b class="' + state(o) + '">' + n + "</b>") + bar(o) + (o.where === "mine" ? "<u>" + glyph("pack") + "</u>" : "") + "<span>" + ITEMS[o.k].name + "</span></button>";
   }
   function home() {
     const tools = needs(s, g.tools?.()), has = Object.keys(CLASSES).filter((c) => goods(s, c).length), open = PLACES.map((p) => offer(s, p)).filter(Boolean), dots = new Set(open.filter((o) => o.where !== "mine").map((o) => classOf(o.k)));
     if (!fit && !has.includes(cls) && !said) cls = has[0] || cls;
     const list = goods(s, cls, fit), want = new Map(open.map((o) => [o.where + ":" + o.i, "best"]));
     const nav = Object.entries(CLASSES).map(([c, [long, icon, short]]) => '<button data-op="kit:class:' + c + '" aria-label="' + long + '" aria-pressed="' + (c === cls) + '"' + (c === cls ? ' class="on"' : "") + (has.includes(c) ? "" : " disabled") + ">" + glyph(icon) + "<span>" + (short || long) + "</span>" + (c === "tools" && tools.length ? '<i class="task"></i>' : dots.has(c) ? "<i></i>" : "") + "</button>").join("");
-    const hint = tools.length ? '<button class="hint" data-op="kit:tools">' + art(tools[0]) + "<span><b>" + cap(tools.map(low1).join(", ")) + "</b>для вашего задания</span><i>Взять</i></button>" : "";
+    const errand = tools.length ? '<button class="errand" data-op="kit:tools">' + art(tools[0]) + "<span><b>" + cap(tools.map(small).join(", ")) + "</b>для вашего задания</span><i>Взять</i></button>" : "";
     const bare = fit ? "<b>Дома ничего такого нет.</b>" + FIT[fit][1] : has.length ? "Всё отсюда уже с вами" : "Дома пока пусто. Всё, что вы принесёте, ляжет сюда";
-    return '<section class="hoard" data-drop="home"><nav class="classes">' + nav + '</nav><div class="goods"><header><h2>' + (fit ? FIT[fit][0] : CLASSES[cls][0]) + "</h2></header>" + hint + '<div class="bin">' + (list.length ? '<div class="tiles">' + list.map((o) => tile(o, tools.includes(o.k) ? "task" : want.get(o.where + ":" + o.i))).join("") + "</div>" : '<p class="bare">' + bare + "</p>") + "</div>" + word("Коснитесь вещи, и она с вами. Коснитесь её справа, и она вернётся на место.") + "</div></section>";
+    return '<section class="hoard" data-drop="home"><nav class="classes">' + nav + '</nav><div class="goods"><header><h2>' + (fit ? FIT[fit][0] : CLASSES[cls][0]) + "</h2></header>" + errand + '<div class="bin">' + (list.length ? '<div class="wares">' + list.map((o) => ware(o, tools.includes(o.k) ? "task" : want.get(o.where + ":" + o.i))).join("") + "</div>" : '<p class="bare">' + bare + "</p>") + "</div>" + word("Касание берёт вещь с собой, касание справа возвращает.") + "</div></section>";
   }
   const word = (idle) => '<p class="note' + (said ? "" : " idle") + '" role="status">' + (said || idle) + "</p>";
   // Far from home: his backpack.
@@ -197,27 +199,28 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
   const slot = (ref, o, ghost = "") => '<button class="cell' + (o ? "" : " none") + pop(ref) + '" data-slot="' + ref + '" aria-label="' + (o ? label(o) : "Пусто") + '">' + (o ? art(o.k) + (number(o) === "" ? "" : '<b class="' + state(o) + '">' + number(o) + "</b>") + bar(o) : ghost) + "</button>";
   // What it could be if he takes it now, or only the glyph of the place.
   const ghost = (p, icon, f) => (f ? '<i class="ghost can">' + art(f.k) + "</i>" + glyph("plus") : '<i class="ghost">' + glyph(icon) + "</i>");
+  // bare: its name while it is empty, why it matters, what he does without.
   function place(p, icon, full, bare) {
-    const o = s.gear[p], f = !o && offer(s, p), make = !o && !f && p === "knife", lack = make ? missing(s, RECIPES.knife.cost) : [];
-    const text = o ? full(o) : "<b>" + bare[0] + "</b>" + (f ? "<i>" + (f.where === "mine" ? "взять из " + (s.gear.back ? "рюкзака" : "карманов") : "взять со склада") + "</i>" : lack.length ? "<small>нужно: " + lack.map(([k, n]) => low1(k) + " " + n).join(", ") + "</small>" : bare[1]);
+    const o = s.gear[p], list = o ? [] : goods(s, null, p), f = list[0], make = !o && !f && p === "knife", lack = make ? missing(s, RECIPES.knife.cost) : [];
+    const text = o ? full(o) : "<b>" + bare[0] + "</b>" + (bare[1] ? bare[1] + "<br>" : "") + (f ? "<i>" + (list.length > 1 ? "выбрать слева" : f.where === "mine" ? "взять из " + (s.gear.back ? "рюкзака" : "карманов") : "взять со склада") + "</i>" : lack.length ? "<small>нет: " + lack.map(([k, n]) => art(k) + n).join(" ") + "</small>" : bare[2]);
     const pic = o ? art(o.k) + bar(o) : ghost(p, icon, f || (make && !lack.length ? { k: "knife" } : null));
     // Without a knife one can be made here, right in its place.
-    if (make && !lack.length) return '<button class="place make knife' + pop("gear:knife") + '" data-op="kit:make:knife"><span>' + pic + "</span><p><b>Сделать нож</b>спасёт, если зомби схватит</p></button>";
-    return '<button class="place ' + p + (o ? "" : f ? " can" : " none") + (fit === p ? " chosen" : "") + pop("gear:" + p) + '" data-slot="gear:' + p + '" aria-label="' + (o ? label(o) : bare[0]) + '"><span>' + pic + "</span><p>" + text + "</p></button>";
+    if (make && !lack.length) return '<button class="place forge knife' + pop("gear:knife") + '" data-op="kit:make:knife"><span>' + pic + "</span><p><b>Сделать нож</b>спасёт от захвата в тумане</p></button>";
+    return '<button class="place ' + p + (o ? "" : f ? " can" : " none") + (fit === p ? " chosen" : "") + pop("gear:" + p) + '" data-slot="gear:' + p + '" aria-label="' + (o ? label(o) : bare[0] + (lack.length ? ", не хватает: " + lack.map(([k, n]) => small(k) + " " + n).join(", ") : "")) + '"><span>' + pic + "</span><p>" + text + "</p></button>";
   }
   function self() {
     const way = trip(), { to, fog } = way, lack = lacks(s, fog), hurt = s.hp < maxHp(s), cure = hurt && remedy(), free = slotCount(s), bag = s.bag.slice(0, free), full = bag.filter(Boolean).length, more = PLACES.some((p) => offer(s, p));
     const few = (o) => '<span class="' + (low(o) ? "few" : "") + '">' + shots(o.w) + "</span>";
-    const big = place("knife", "knife", () => "<b>Нож</b>спасёт, если зомби схватит", ["Нож", "спасёт от захвата в тумане"]) +
-      place("gun", "gun", (o) => "<b>" + ITEMS[o.k].name + "</b>" + few(o) + "<br>точность " + sureOf(s, o.k) + "%", ["Без оружия", "только уклоняться"]) +
-      place("quick", "heart", (o) => "<b>" + name(o.k, o.n) + "</b>+" + cureOf(s, o.k) + " здоровья", ["Без аптечки", "лечиться нечем"]) +
-      place("weapon", "sword", (o) => "<b>" + ITEMS[o.k].name + "</b>" + ITEMS[o.k].dmg + " урона<br>цело на " + part(o) + "%", ["Рука пуста", "драться нечем"]);
+    const big = place("knife", "knife", () => "<b>Нож</b>спасёт от захвата в тумане", ["Нож", "спасёт от захвата"]) +
+      place("gun", "gun", (o) => "<b>" + ITEMS[o.k].name + "</b>" + few(o) + "<br>точность " + sureOf(s, o.k) + "%", ["Огнестрел", "", "нет, только уклоняться"]) +
+      place("quick", "heart", (o) => "<b>" + name(o.k, o.n) + "</b>+" + cureOf(s, o.k) + " здоровья", ["Лечение", "", "нет, лечиться нечем"]) +
+      place("weapon", "sword", (o) => "<b>" + ITEMS[o.k].name + "</b>" + ITEMS[o.k].dmg + " урона, " + part(o) + "%", ["В руку", "", "нет, драться нечем"]);
     const body = [["head", "hair"], ["body", "shirt"], ["legs", "craft"], ["feet", "sneak"], ["back", "pack"]].map(([p, icon]) => { const o = s.gear[p], f = !o && offer(s, p); return slot("gear:" + p, o, ghost(p, icon, f)).replace('class="cell', 'class="cell' + (f ? " can" : "") + (fit === p ? " chosen" : "")); }).join("");
     // What lies in the backpack comes first, so that he sees all of it without rolling.
     const cells = s.zone ? "" : '<div class="load"><p class="sum">' + glyph("pack") + "<b>" + (free - full) + "</b>свободно</p><div class=\"cells\">" + bag.map((o, i) => [o, i]).sort((a, b) => !a[0] - !b[0]).map(([o, i]) => slot("bag:" + i, o)).join("") + "</div></div>";
-    return '<section class="self" data-drop="' + (s.zone ? "gear" : "bag") + '"><div class="hands">' + big + '</div><div class="worn"><p class="sum">' + glyph("shield") + "<b>" + guard(s) + "%</b>защита</p>" + body + "</div>" + cells +
-      '<div class="leave"><h1>' + ZONES[to].name + '<small class="risk' + way.risk + '">' + way.word + "</small></h1><p>" + way.how + (way.more ? "<span>" + way.more + "</span>" : "") + ", " + way.far + (buffed(s) ? '<u>' + glyph(BUFFS[s.buff.k].icon) + lasts(s) + "</u>" : "") + '</p><p class="lack' + (lack ? "" : " ok") + '">' + glyph(lack ? "lock" : "check") + (lack || "Всё нужное с вами") + "</p><footer>" + btn("tomap", glyph("map"), "square") +
-      (hurt ? '<button data-op="kit:heal" class="square health' + (s.hp < maxHp(s) / 2 ? " low" : "") + '" aria-label="Здоровье ' + Math.ceil(s.hp) + " из " + maxHp(s) + (cure ? ". Подлечиться" : "") + '"' + (cure ? "" : " disabled") + ">" + glyph("heart") + "<b>" + Math.ceil(s.hp) + "</b></button>" : "") +
+    return '<section class="self' + (s.zone ? " outside" : "") + '" data-drop="' + (s.zone ? "gear" : "bag") + '"><div class="hands">' + big + '</div><div class="worn"><p class="sum">' + glyph("shield") + "<b>" + guard(s) + "%</b>защита</p>" + body + "</div>" + cells +
+      '<div class="leave"><h1>' + ZONES[to].name + '<small class="risk' + way.risk + '">' + way.word + "</small></h1><p>" + way.how + (way.more ? "<span>" + way.more + "</span>" : "") + ", " + way.far + (buffed(s) ? '<u>' + glyph(BUFFS[s.buff.k].icon) + lasts(s) + "</u>" : "") + '</p><p class="lack' + (lack ? "" : " ok") + '">' + (lack ? ALAS : glyph("check")) + (lack || "Всё нужное с вами") + "</p><footer>" + btn("tomap", glyph("map"), "square") +
+      (hurt ? '<button data-op="kit:heal" class="square health' + (s.hp < maxHp(s) / 2 ? " low" : "") + '" aria-label="Здоровье ' + Math.ceil(s.hp) + " из " + maxHp(s) + (cure ? ". Подлечиться" : "") + '"' + (cure ? "" : " disabled") + ">" + glyph("heart") + "<b>" + Math.ceil(s.hp) + "</b>" + (cure ? "<i>" + glyph("plus") + "</i>" : "") + "</button>" : "") +
       (more ? btn("kit:best", "Взять лучшее", "teal") : "") + btn("depart", fog ? "Бежать" : "В путь", "gold wide") + "</footer></div></section>";
   }
   // What he heals with before he goes: the weakest that lies at home, then what he carries.
@@ -233,12 +236,12 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
     if (typeof got === "string") { if (WHY[got]) { said = WHY[got](); play("full"); } return false; }
     const [side, at] = got.to[0], old = got.old, more = got.to.find(([v]) => v === "bag"), back = side === "home";
     said = "<b>" + name(got.k, got.n) + "</b> " + (back ? (WEARS.includes(ITEMS[got.k].slot) ? "снова в шкафу" : "снова на складе") : side === "gear" ? WORN[at] + (more ? ", часть " + bagged() : "") : bagged()) + ". " +
-      (old ? (old.home ? "На место: " : cap(bagged()) + ": ") + low1(old.k) + "." : back ? "" : cap(facts(got.k, { ...got, w: (side === "gear" ? s.gear[at] : s.bag[at])?.w }) || ITEMS[got.k].note).replace(/\.?$/, "."));
+      (old ? (old.home ? "На место: " : cap(bagged()) + ": ") + small(old.k) + "." : back ? "" : cap(facts(got.k, { ...got, w: (side === "gear" ? s.gear[at] : s.bag[at])?.w }) || ITEMS[got.k].note).replace(/\.?$/, "."));
     play(back ? "drop" : side === "gear" ? "equip" : "pick");
     for (const [v, spot] of got.to) moved.push({ k: got.k, from, to: v === "home" ? null : v + ":" + spot });
     return true;
   }
-  const box = (ref) => root.querySelector('[data-slot="' + ref + '"]')?.getBoundingClientRect();
+  const box = (ref) => root.querySelector('[data-slot="' + ref + '"]')?.getBoundingClientRect(), shelf = (k) => root.querySelector('[data-op="kit:class:' + classOf(k) + '"]')?.getBoundingClientRect();
   const act = (ref, fn) => { const from = box(ref), got = tracked(fn); tell(got, from); };
   // Back to the whole class, without what was said about something else.
   function narrow(p) { fit = p; said = ""; const f = best(s, p); cls = f ? classOf(f.k) : cls; }
@@ -274,18 +277,18 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
   function run(what, a) {
     if (what === "class") { cls = a; fit = null; said = ""; play("click"); }
     else if (what === "best") {
-      const from = Object.fromEntries(PLACES.map((p) => { const f = offer(s, p); return [p, f && box(f.where + ":" + f.i)]; })), all = tracked(() => takeBest(s));
+      const from = Object.fromEntries(PLACES.map((p) => { const f = offer(s, p); return [p, f && (box((f.where === "mine" ? "bag" : f.where) + ":" + f.i) || shelf(f.k))]; })), all = tracked(() => takeBest(s));
       for (const got of all) moved.push({ k: got.k, from: from[slotOf(got.k)], to: "gear:" + slotOf(got.k) });
-      said = all.length ? "<b>Теперь с вами:</b> " + all.map((v) => low1(v.k) + (v.n > 1 ? ", " + v.n : "")).join("; ") + "." : "";
+      said = !all.length ? "" : all.length > 3 ? "<b>Взято " + num(all.length, "вещь", "вещи", "вещей") + ".</b> Каждая на своём месте." : "<b>Теперь с вами:</b> " + all.map((v) => small(v.k)).join(", ") + ".";
       fit = null;
       play(all.length ? "equip" : "full");
     } else if (what === "tools") {
       const list = needs(s, g.tools?.()), full = tracked(() => carry(s, list));
-      said = full.length ? WHY.full() : "<b>" + cap(list.map(low1).join(", ")) + "</b> " + bagged() + ". Герой сам возьмёт, когда понадобится.";
-      if (!full.length) for (const k of list) moved.push({ k, from: root.querySelector(".hint")?.getBoundingClientRect(), to: "bag:" + s.bag.findIndex((o) => o?.k === k) });
+      said = full.length ? WHY.full() : "<b>" + cap(list.map(small).join(", ")) + "</b> " + bagged() + ". Герой сам возьмёт, когда понадобится.";
+      if (!full.length) for (const k of list) moved.push({ k, from: root.querySelector(".errand")?.getBoundingClientRect(), to: "bag:" + s.bag.findIndex((o) => o?.k === k) });
       play(full.length ? "full" : "pick");
     } else if (what === "make") {
-      const from = root.querySelector(".place.make")?.getBoundingClientRect();
+      const from = root.querySelector(".forge")?.getBoundingClientRect();
       if (g.craft(a, 1)) { said = "<b>" + ITEMS[a].name + "</b> готов и уже " + WORN[slotOf(a)] + ". В тумане он спасёт вас один раз."; moved.push({ k: a, from, to: "gear:" + slotOf(a) }); }
     } else if (what === "heal") {
       const [list, i] = remedy() || [];
@@ -295,12 +298,17 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
   }
   // After the window has been drawn: what has moved flies to its new place, which jumps when it arrives.
   function after() {
-    const list = moved;
+    const list = moved, cells = root.querySelector(".load .cells");
     moved = [];
     fresh = [];
+    // Whole rows only, unless something lies further down: then half a row tells that there is more.
+    if (cells?.offsetHeight) {
+      const one = cells.firstElementChild.offsetHeight + 4, row = Math.max(1, Math.floor((cells.offsetHeight + 4) / one)), last = Math.ceil(cells.querySelectorAll(".cell:not(.none)").length / 5);
+      if (last <= row) cells.style.maxHeight = row * one - 4 + "px";
+    }
     if (!list.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     list.forEach(({ k, from, to }, i) => {
-      const goal = to ? box(to) : (root.querySelector('.tile[data-slot][aria-label^="' + ITEMS[k].name + '"]') || root.querySelector('[data-op="kit:class:' + classOf(k) + '"]'))?.getBoundingClientRect(), el = document.createElement("div");
+      const goal = to ? box(to) : root.querySelector('.ware[aria-label^="' + ITEMS[k].name + '"]')?.getBoundingClientRect() || shelf(k), el = document.createElement("div");
       if (!from || !goal || !el.animate) return;
       const at = (r, size) => "translate(" + (r.left + r.width / 2) + "px," + (r.top + r.height / 2) + "px) translate(-50%,-50%) scale(" + size + ")";
       el.className = "drag fly";
