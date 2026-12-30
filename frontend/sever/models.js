@@ -498,7 +498,7 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, idle = 0, un
 // Items double as icons and as things in the hero's hand. Handles point up.
 export function item(k) {
   // Stand-ins until these have a picture of their own.
-  const like = { chainsaw: "machete", drill: "pick", titanaxe: "axe", titanpick: "pick", blade: "machete", titan: "lead" }[k];
+  const like = { chainsaw: "machete", engine: "motor", titanpick: "pick", blade: "machete", titan: "lead" }[k];
   if (like) return item(like);
   const g = new Kit(), P = Math.PI;
   const handle = (l, r = 0.045) => g.add("wood", cyl, 0xffffff, [0, l / 2 - 0.12, 0], [r * 1.6, l, r * 1.6]);

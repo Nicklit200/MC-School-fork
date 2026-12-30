@@ -7,6 +7,7 @@ import { isGun, low, num, shots, shotsOf, sureOf } from "./guns.js";
 import { ROADS, RUN, isClear, left, lockOf, opensWith, progressOf, total } from "./roads.js";
 import * as pit from "./campfire.js";
 import { arrange, many, most, room, stow, unload, used } from "./stock.js";
+import { lines } from "./people.js";
 
 // What lies at home by its use: the round buttons beside the shelves.
 const KINDS = { all: ["Все вещи", "all"], raw: ["Материалы", "logs"], arms: ["Оружие и инструменты", "sword"], food: ["Еда и лекарства", "food"], wear: ["Одежда и броня", "shirt"] };
@@ -128,14 +129,14 @@ export function createPanel(g) {
   }
   // The board with the plans: what the house is good for now, and what comes next.
   function homely() {
-    const next = nextLevel(s.home), perks = ["На " + HEARTY + " больше здоровья, дома и в пути", "Ваши стены и ворота на " + Math.round((STURDY - 1) * 100) + "% крепче", "Насос: бутылка воды на склад каждые 8 минут"];
+    const next = nextLevel(s.home), perks = ["На " + HEARTY + " больше здоровья, дома и в пути", "Ваши стены и ворота на " + Math.round((STURDY - 1) * 100) + "% крепче", "Насос: на складе всегда есть вода, и в путь вы выходите напоенным"];
     return '<section class="plan house"><small>Доска с планами</small><h1>' + (s.home.grade ? "Крепкий дом" : "Старый дом") + "</h1><p>" + (s.home.grade ? "Стены перетянуты, крыша не течёт, вода своя." : "Стены держатся, но зимы не переживут. По чертежу его можно перестроить.") + "</p>" + (next ? "<h3>Крепкий дом даст</h3>" : "") + '<ul class="needs">' + perks.map((v) => '<li class="' + (s.home.grade ? "ok" : "") + '">' + glyph(s.home.grade ? "check" : "plus") + v + "</li>").join("") + "</ul>" + (next ? takes(next, s.home) : "") + "</section>";
   }
   function crafting() {
     const all = Object.fromEntries([...Object.entries(BUILDS), ...Object.entries(RECIPES)].filter(([k, r]) => madeAt(k) === tab && known(r)));
     const bench = LEVELS[tab] ? built(s, tab) : null, next = nextLevel(bench);
     if (!all[recipe] && !(recipe === "up" && next)) recipe = Object.keys(all)[0];
-    const cards = (next ? '<button data-op="recipe:up" class="card up' + (recipe === "up" ? " on" : "") + (canRaise(s, bench) ? " ready" : "") + '">' + art(tab) + "<span>Улучшить до " + (levelOf(s, tab) + 1) + " уровня</span></button>" : "") +
+    const cards = (tab === "build" && nextLevel(s.home) ? '<button data-op="house" class="card up' + (canRaise(s, s.home) ? " ready" : "") + '">' + art("hut") + "<span>Крепкий дом</span></button>" : "") + (next ? '<button data-op="recipe:up" class="card up' + (recipe === "up" ? " on" : "") + (canRaise(s, bench) ? " ready" : "") + '">' + art(tab) + "<span>Улучшить до " + (levelOf(s, tab) + 1) + " уровня</span></button>" : "") +
       Object.entries(all).map(([k, v]) => { const n = able(k, v); return '<button data-op="recipe:' + k + '" class="card' + (k === recipe ? " on" : "") + (n ? " ready" : "") + '">' + art(k) + "<span>" + (BUILDS[k] || ITEMS[k]).name + "</span>" + (n ? "<em>" + (RECIPES[k] && many(k) ? n : glyph("check")) + "</em>" : "") + (!staffed(s, v) ? "<u>" + glyph("lock") + (v.lvl > 1 ? "<b>" + v.lvl + "</b>" : "") + "</u>" : "") + "</button>"; }).join("");
     const can = Object.entries(all).filter(([k, v]) => able(k, v)).length;
     const shelf = '<section class="recipes"><header>' + glyph(STATION[tab][0]) + "<h2>" + STATION[tab][1] + "</h2><span>" + (bench && (next || bench.grade) ? "Уровень " + levelOf(s, tab) : can ? "Можно сделать: " + can : "") + '</span></header><div class="list">' + cards + "</div>" + (tab === "build" ? "<footer>" + btn("arrange", glyph("move") + "Переставить вещи", "teal wide", !!(s.zone || s.wave)) + "</footer>" : "") + "</section>";
@@ -176,13 +177,21 @@ export function createPanel(g) {
     };
     return '<section class="tree"><header>' + glyph("skills") + "<h2>Навыки</h2><span>Уровень " + l.l + (l.l < TOP ? "<em>, до следующего " + (l.need - l.xp) + " опыта</em>" : "") + '</span><b class="purse' + (free ? " some" : "") + '">' + (free ? num(free, "свободное очко", "свободных очка", "свободных очков") : "Свободных очков нет") + '</b></header><div class="six">' + Object.entries(SKILLS).map(card).join("") + "</div></section>";
   }
+  // Everybody who can be found: where he is, and what he is good for.
+  function folk() {
+    const rows = Object.entries(FOLK).filter(([, p]) => !p.soon).map(([k, p]) => {
+      const e = lines(s).find((v) => v.who === k), here = !!s.folk[k], calls = e?.id === "find", good = LEVELS[p.at].flatMap((v) => v.gives).map((v) => ITEMS[v].name.toLowerCase());
+      return '<li class="' + (here ? "ok" : "") + '">' + glyph(here ? "check" : calls || s.follow?.k === k ? "next" : "lock") + "<span><b>" + p.name + ", " + p.job + "</b>" + (here ? (e ? e.text : "Живёт у вас, все его дела сделаны") : s.follow?.k === k ? "Идёт за вами" : calls ? "Ждёт помощи: " + p.seek : "О нём пока ничего не слышно") + "<small>Открывает: " + [...good, ...(p.at === "saw" ? ["крепкий дом"] : [])].join(", ") + "</small></span>" + (e ? btn("trace:" + e.line, s.track === e.line ? "Метка здесь" : "Метку сюда", s.track === e.line ? "on" : "") : "") + "</li>";
+    });
+    return '<section class="plan story folk"><small>Кого можно найти</small><h1>Выжившие</h1><ul>' + rows.join("") + "</ul></section>";
+  }
   function journal() {
-    const now = s.step >= STEPS.length ? CHAPTERS.length : STEPS[s.step].chapter, c = CHAPTERS[page];
+    const now = s.step >= STEPS.length ? CHAPTERS.length : STEPS[s.step].chapter, c = CHAPTERS[Math.max(0, page)];
     let first = STEPS.findIndex((x) => x.chapter === page);
-    return '<section class="recipes"><header>' + glyph("journal") + '<h2>Журнал</h2></header><div class="chapters">' + CHAPTERS.map((v, i) => btn("page:" + i, "<b>" + (i < now ? glyph("check") : i + 1) + "</b>" + (i > now ? "Скоро" : v.title), (i === page ? "on" : "") + (i < now ? " done" : ""), i > now)).join("") + "</div></section>" +
+    return '<section class="recipes"><header>' + glyph("journal") + '<h2>Журнал</h2></header><div class="chapters">' + btn("page:-1", "<b>" + glyph("people") + "</b>Выжившие", page < 0 ? "on" : "") + CHAPTERS.map((v, i) => btn("page:" + i, "<b>" + (i < now ? glyph("check") : i + 1) + "</b>" + (i > now ? "Скоро" : v.title), (i === page ? "on" : "") + (i < now ? " done" : ""), i > now)).join("") + "</div></section>" + (page < 0 ? folk() :
       '<section class="plan story"><small>Глава ' + (page + 1) + " из " + CHAPTERS.length + "</small><h1>" + c.title + "</h1><p>" + c.story + "</p><ul>" +
       c.steps.flatMap((step, i) => { const n = first + i; return n > s.step ? [] : step.tasks.map((t) => { const p = n < s.step ? t.n : Math.max(0, progress(s, t)); return '<li class="' + (p >= t.n ? "ok" : "") + '">' + glyph(p >= t.n ? "check" : "next") + t.text + (t.n > 1 ? "<b>" + p + " / " + t.n + "</b>" : "") + "</li>"; }); }).join("") + "</ul>" +
-      '<p class="note">Побеждено врагов: ' + s.kills + ". Опыт: " + s.xp + "." + (s.won ? " Кампания пройдена." : "") + "</p></section>";
+      '<p class="note">Побеждено врагов: ' + s.kills + ". Опыт: " + s.xp + "." + (s.won ? " Кампания пройдена." : "") + "</p></section>");
   }
   // The road to the farm: dashed with a mark for every group until it is free, then a plain line.
   // Every road that has to be run is drawn on the map: dashed and with a red point where somebody waits, green when it is free.
@@ -507,6 +516,8 @@ export function createPanel(g) {
     } else if (cmd === "demolish") { if (!trash) trash = true; else { const b = store.wall; close(); return g.demolish(b); } }
     else if (cmd === "job") { const { jobs, run: fn } = store, job = jobs.find((v) => v.k === a); close(); return fn(a, job.o); }
     else if (cmd === "page") page = +a;
+    else if (cmd === "house") return open("home");
+    else if (cmd === "trace") { s.track = a; g.say("Метка ведёт: " + (lines(s).find((v) => v.line === a)?.text.toLowerCase() || "")); }
     else if (cmd === "place") { place = +a; if (!closed(place)) g.warm(place); }
     else if (cmd === "far") place = -1;
     else if (cmd === "reach") reach(a);
@@ -624,17 +635,19 @@ export function createPanel(g) {
   // What he brought home, on a card that goes away by itself. It hangs between the tasks and the map, so it covers no button.
   // The rare things come first, what finds no room on it is only counted. lack: something had to stay in the backpack.
   let card = null;
-  function brought(moved, first, lack) {
+  // extra: what was made at home meanwhile, and by whom.
+  function brought(moved, first, lack, extra = []) {
     card?.remove();
     const mine = (card = document.createElement("div")), side = (id, k) => document.getElementById(id)?.getBoundingClientRect()[k] || 0, em = parseFloat(getComputedStyle(document.body).fontSize) || 14;
-    const from = Math.max(side("quest", "right"), side("me", "right")) + 8, room = side("map", "left") - 8 - from, row = Math.max(5, Math.min(8, Math.floor((room - 2 * em) / (3.7 * em)))), fits = row * (first || lack ? 1 : 2);
+    const from = Math.max(side("quest", "right"), side("me", "right")) + 8, room = side("map", "left") - 8 - from, row = Math.max(5, Math.min(8, Math.floor((room - 2 * em) / (3.7 * em)))), fits = row * (first || lack || extra.length ? 1 : 2);
     const list = [...moved].sort(([a], [b]) => (ITEMS[a].max || 1) - (ITEMS[b].max || 1)), shown = list.length > fits ? list.slice(0, fits - 1) : list;
     mine.className = "brought";
     if (room > 0) Object.assign(mine.style, { left: from + room / 2 + "px", maxWidth: room + "px" });
-    mine.innerHTML = "<h3>" + (first ? "Теперь это ваш склад" : moved.length ? "Принесли на склад" : "Склад полон") + '</h3><div style="--row:' + Math.min(row, list.length) + '">' + shown.map(([k, n], i) => '<i style="--i:' + i + '">' + art(k) + "<b>+" + n + "</b></i>").join("") + (shown.length < list.length ? '<i class="rest" style="--i:' + shown.length + '">ещё<b>' + (list.length - shown.length) + "</b></i>" : "") + "</div>" +
+    mine.innerHTML = "<h3>" + (first ? "Теперь это ваш склад" : moved.length ? "Принесли на склад" : lack ? "Склад полон" : "На складе прибавилось") + '</h3><div style="--row:' + Math.min(row, list.length) + '">' + shown.map(([k, n], i) => '<i style="--i:' + i + '">' + art(k) + "<b>+" + n + "</b></i>").join("") + (shown.length < list.length ? '<i class="rest" style="--i:' + shown.length + '">ещё<b>' + (list.length - shown.length) + "</b></i>" : "") + "</div>" +
       (lack ? "<p>" + (moved.length ? "Склад полон, часть вещей осталась" : "Всё осталось") + " в рюкзаке. Поставьте ещё полку.</p>" : first ? "<p>Всё, что вы приносите домой, само ложится на полки.</p>" : "");
+    if (extra.length) mine.innerHTML += "<ul>" + extra.map(([who, what]) => "<li><b>" + who + "</b>" + what + "</li>").join("") + "</ul>";
     document.body.append(mine);
-    const long = first || lack ? 6500 : 3800 + 130 * shown.length;
+    const long = first || lack || extra.length ? 6500 : 3800 + 130 * shown.length;
     setTimeout(() => mine.classList.add("gone"), long);
     setTimeout(() => mine.remove(), long + 700);
   }
