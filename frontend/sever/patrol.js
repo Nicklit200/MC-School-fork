@@ -5,7 +5,7 @@
 import { WORDS, heard } from "./people.js";
 import { pose } from "./models.js";
 import { villager } from "./homes.js";
-import { BACK, CAR, DOOR, FAINT, FEW, HATCH, HOWL, LISTEN, LOOK, LOW, NEAR, PACE, REST, SHUT, SILL, START, TIMES, TOUCH, YARD, duty, howling, lamp, left, ready, spent } from "./lure.js";
+import { BACK, CAR, CHASE, DOOR, FAINT, FEW, HATCH, HOWL, LISTEN, LOOK, LOW, NEAR, PACE, REST, SHUT, SILL, START, TIMES, TOUCH, YARD, duty, howling, lamp, left, ready, spent } from "./lure.js";
 import { beacon, flash, glow, moved, shine } from "./shop.js";
 import { wail } from "./wail.js";
 
@@ -34,7 +34,7 @@ export function createPatrol(g) {
   light.visible = false;
   // o: the back door, car: the thing his hand means, door: the leaf in the wall. crowd: all who are still on their feet. todo:
   // who waits for his way, they are looked for one after the other. her: the one inside.
-  let o = null, car = null, door = null, on = false, crowd = [], todo = [], her = null, at = 0, clock = 0, since = 0, seen = false, hail = false, lines = [], chat = 6, turn = 0, freed = false;
+  let o = null, car = null, door = null, on = false, crowd = [], todo = [], chase = [], her = null, at = 0, clock = 0, since = 0, seen = false, hail = false, lines = [], chat = 6, turn = 0, freed = false;
   // The camera leans over to a point: for so many seconds, so much wider, and how far it has got.
   let look = 0, zoom = 0, lean = 0, aim = LOOK, feet = 0, tired = false, pushed = false, called = false, lit = false, save = 0, woken = 0;
   const deaf = () => howling(s) || freed;
@@ -110,7 +110,13 @@ export function createPatrol(g) {
     g.play("dies", Math.max(0.25, 1 - gap(CAR, s) / 45));
     lines = [];
     // Half way home, and none of them follows the siren any more.
-    if (freed) { if (g.mate && s.follow?.go) g.bubble.say(g.mate, W.silent, 2.6); return void send("home", true); }
+    if (freed) {
+      if (g.mate && s.follow?.go) {
+        g.bubble.say(g.mate, W.silent, 2.6);
+        chase = crowd.filter((f) => !f.alert && f.kind !== "brute").sort((a, b) => gap(a, s) - gap(b, s)).slice(0, CHASE).map((f) => ({ f, wait: rnd(...LISTEN) }));
+      }
+      return void send("home", true);
+    }
     s.open.rest = n < TIMES ? REST : 0;
     send("home", true);
     speak(n < TIMES ? W.back : W.dead, 1.1);
@@ -151,6 +157,7 @@ export function createPatrol(g) {
     on = lit = freed = seen = hail = false;
     crowd = [];
     todo = [];
+    chase = [];
     lines = [];
     look = lean = at = clock = 0;
     bar.hidden = true;
@@ -217,6 +224,13 @@ export function createPatrol(g) {
       if (!o) return;
       crowd = crowd.filter((f) => g.foes.includes(f));
       woken = crowd.reduce((n, f) => n + !!f.alert, 0);
+      // They have listened long enough, and come after the two.
+      if (chase.length) chase = chase.filter((q) => {
+        if ((q.wait -= dt) > 0) return true;
+        crowd = crowd.filter((f) => f !== q.f);
+        if (g.foes.includes(q.f)) { Object.assign(q.f, { alert: true, calm: 0, lured: null, busy: false, beat: 0, think: 0 }); g.play("attack", 0.5, 0, side(q.f)); }
+        return false;
+      });
       // Two of them find their way in every step, so that nobody feels it.
       for (let i = 0; i < 2 && todo.length; i++) { const f = todo.shift(); if (f.lured && !f.alert && g.foes.includes(f)) f.lured.way = g.world.path(f, f.lured.to, 9000, "foe"); }
       if (howling(s)) {

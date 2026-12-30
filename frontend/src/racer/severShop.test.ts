@@ -317,8 +317,12 @@ describe('The shop in the game', () => {
     run(0.1)
     expect(s.open.howl).toBe(0)
     expect(s.z, 'half way').toBeGreaterThan(-9); expect(s.z).toBeLessThan(18)
-    // None of the crowd has come after them.
+    // None of the crowd has come after them. But now a few of them have heard where they are, and the others go back to the window.
     expect(crowd().some((f: any) => f.alert)).toBe(false)
+    const hunters = () => g.foes.filter((f: any) => String(f.id).startsWith('mob:') && !f.lured && f.alert)
+    expect(run(6, () => { s.follow.hp = 100; return hunters().length === lure.CHASE })).toBeTruthy()
+    expect(hunters().some((f: any) => f.kind === 'brute')).toBe(false)
+    expect(crowd().length).toBe(lure.size - lure.CHASE)
     expect(together(110, () => g.ally.free)).toBeTruthy()
   }, 120000)
 

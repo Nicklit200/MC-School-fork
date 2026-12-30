@@ -12,7 +12,10 @@ export const HOWL = 45, REST = 60, TIMES = 3, START = 2, FAINT = 9, LISTEN = [1.
 // As long as it howls they have eyes and ears for nothing else: so near he may come to one of them, and so near when he
 // crouches. FEW: no more of them than that turn away from it at the same time, the others only when he touches them. PACE: how
 // fast they go for it, BACK: how fast they go home.
-export const NEAR = 2, LOW = 1.15, FEW = 5, TOUCH = 0.75, PACE = [2, 2.5], BACK = 1.45;
+export const NEAR = 2, LOW = 1.15, FEW = 4, TOUCH = 0.75, PACE = [2, 2.5], BACK = 1.45;
+// When it dies for good, with both of them half way home, so many have heard where they are and come after them. The big ones
+// are too slow for that.
+export const CHASE = 3;
 // What is remembered of it as long as he stays in the town, in s.open: howl: seconds it still howls, rest: seconds until it
 // can howl again, times: how often it has, shop: how far the back door is.
 export const howling = (s) => (s.open?.howl || 0) > 0;
