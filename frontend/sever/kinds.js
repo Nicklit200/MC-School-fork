@@ -5,7 +5,7 @@
 import { HUES, stance } from "./brood.js";
 import { LINE, PUDDLE, RING, WAVE, createOmens } from "./omens.js";
 import { leadOf } from "./blows.js";
-import { inView } from "./lurk.js";
+import { whole } from "./lurk.js";
 import "./howls.js";
 
 const { hypot, sin, cos, atan2, min, max, abs, sign, random } = Math, clamp = (v, a, b) => max(a, min(b, v)), turned = (a) => atan2(sin(a), cos(a)), P = Math.PI;
@@ -38,12 +38,12 @@ export const OWN = {
 };
 // What he is told once about each of them, when he has one before him for the first time.
 export const TOLD = {
-  leaper: ["Прыгун", "Прыгает по прямой линии. Перекат вбок, и пока он лежит, бейте"],
-  bloater: ["Бурдюк", "Лопнет, когда упадёт. Стреляйте в него среди других или бейте и сразу откатывайтесь"],
-  spitter: ["Плевун", "Уходите из зелёного круга и бегите к нему: вблизи он почти безвреден"],
-  screamer: ["Крикун", "Зовёт всех вокруг. Ударьте или выстрелите, пока он набирает воздух, и крика не будет"],
-  riot: ["Щитоносец", "Спереди его закрывает щит. Перекатитесь ему за спину и бейте"],
-  listener: ["Слухач", "Слепой, но слышит шаги и выстрелы. Пригнитесь и подойдите сзади"],
+  leaper: ["Прыгун", "Прыгает по прямой. Перекат вбок, потом бейте"],
+  bloater: ["Бурдюк", "Лопнет, когда упадёт. Ударьте и сразу прочь"],
+  spitter: ["Плевун", "Выйдите из круга и бегите к нему"],
+  screamer: ["Крикун", "Зовёт толпу. Ударьте, пока набирает воздух"],
+  riot: ["Щитоносец", "Щит спереди. Перекатитесь ему за спину"],
+  listener: ["Слухач", "Слепой, но слышит шаги. Пригнитесь"],
 };
 // Who comes with a horde, and in whose place: lv hordes have been beaten, wave: 1 to 3. The first one is as it always was, then
 // come those who burst, those who leap and spit, and at last the one who calls.
@@ -76,7 +76,7 @@ export function createKinds(g) {
 
   // Is he in the picture? Nobody spits, leaps or takes his breath where the hero cannot see it. Above and below him the picture
   // ends soon, so whoever is out of it goes around him to one of its sides.
-  const shown = (f) => inView((f.x - s.x) * 1.12, (f.z - s.z) * 1.12, innerWidth / innerHeight);
+  const shown = (f) => whole((f.x - s.x) * 1.08, (f.z - s.z) * 1.08, innerWidth / innerHeight);
   const aside = (f) => { const x = f.x - s.x, z = f.z - s.z, u = x * RIGHT[0] + z * RIGHT[1]; return (-z * RIGHT[0] + x * RIGHT[1]) * (sign(u) || 1) > 0 ? 1 : -1; };
 
   // ---------- what reaches whom ----------
@@ -376,7 +376,10 @@ export function createKinds(g) {
     plate.textContent = name;
     line.innerHTML = "<b>" + name + "</b>" + text;
     for (const el of [plate, line]) { el.style.setProperty("--hue", hue); el.hidden = false; }
-    tip = 6;
+    // Between the tasks and the small map, under the bar of whoever he fights: nothing on the ground is hidden there.
+    const side = (id, k) => document.getElementById(id)?.getBoundingClientRect()[k] || 0, from = max(side("quest", "right"), side("me", "right")) + 8, to = side("map", "left") - 8;
+    if (to - from > 160) Object.assign(line.style, { left: (from + to) / 2 + "px", maxWidth: to - from + "px" });
+    tip = 5;
     g.play("open", 0.7);
   }
   const DO = { leaper, bloater, spitter, screamer, riot, listener }, shy = (f) => f.kind === "spitter" || f.kind === "screamer";
@@ -469,7 +472,7 @@ export function createKinds(g) {
       if (tip > 0 && (tip -= dt) <= 0) line.hidden = true;
       if (named && (named.t -= dt) <= 0) { named = null; plate.hidden = true; }
       // Of the one who only hears he should know before he is heard.
-      if (!named && !g.busy) for (const f of g.foes) if (TOLD[f.kind] && !s.count["met:" + f.kind] && (f.alert || f.kind === "listener") && f.g.visible && far(f, s) < 10 && (f.alert || !g.world.between(f, s, true))) { greet(f); break; }
+      if (!named && !g.busy) for (const f of g.foes) if (TOLD[f.kind] && !s.count["met:" + f.kind] && (f.alert || f.kind === "listener") && f.g.visible && far(f, s) < (f.kind === "listener" ? 14 : 10) && (f.alert || !g.world.between(f, s, true))) { greet(f); break; }
     },
     // Once for every picture.
     show(dt) {

@@ -61,10 +61,12 @@ export function chance(s, list, dice = Math.random) {
   return k;
 }
 // He leaves his yard for this place: what he rides comes along when it is a far one, also where the first road is run on foot.
-export function mount(s, place) {
+// ride: is there a road to ride through the fog? Where the road is free already a drop in the tank is enough.
+export function mount(s, place, ride = true) {
   const by = isFar(place) && steed(s);
   s.cycle.out = by === "moto" ? by : !!by;
-  if (by === "moto" && s.cycle.tank !== 1) pour(s);
+  s.cycle.drop = by === "moto" && !ride;
+  if (by === "moto" && ride && s.cycle.tank !== 1) pour(s);
 }
 // He sets out. Is there a wreck in the grass this time? What it looks like and where it lies follows from its number, so that
 // it is still there when the page is loaded again. A cart has no chain. Called while he is still where he came from.
@@ -72,7 +74,7 @@ export function depart(s, place) {
   const q = s.cycle, r = random(hash([s.trips, place, s.time, s.xp].join())), miss = lack(s);
   q.out = !!place && (q.out === "moto" ? "moto" : isFar(place) || q.out);
   // He is out there with it now, and at home again the canister has done its work.
-  if (q.out === "moto") q.tank = 2;
+  if (q.out === "moto" && !q.drop) q.tank = 2;
   else if (!place && q.tank === 2) q.tank = 0;
   q.wreck = NEAR.includes(place) && miss.length && s.count["zone:" + place] && r() < omen(q.dry) ? { zone: place, seed: Math.floor(r() * 1e9), cart: miss.includes("wheel") && r() < 0.45, got: "" } : null;
 }
