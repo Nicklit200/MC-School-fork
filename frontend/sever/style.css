@@ -488,6 +488,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .way b { font-size: 1.7em; font-weight: 500; line-height: 1.1; }
 #run .way .line { position: relative; height: 4px; margin-top: 0.35em; background: #14201c80; }
 #run .way .line i { background: var(--gold); transition: none; }
+#run .way small { display: block; margin-top: 0.7em; font-size: 1em; line-height: 1.1; color: #eef2ec; transition: color 0.4s; }
+#run .way small.hit { color: #ffc94f; transition: none; }
 #run .way u { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px; background: #e2503c; transform: rotate(45deg); }
 #run .way u.off { background: #dfe6df; opacity: 0.6; }
 #run .hold { position: absolute; right: calc(var(--side) + var(--sr)); top: calc(var(--top) + var(--st)); width: 46px; height: 46px; border-radius: 50%; background: #18222080; }
@@ -530,6 +532,9 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .slip button.gold { background: #a87a1e; }
 #run .fields { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4em; }
 #run .fields li { display: grid; justify-items: center; gap: 0.1em; padding: 0.45em 0.2em; background: #ffffff0d; color: var(--dim); font-size: 0.92em; }
+#run .fields.three { grid-template-columns: repeat(3, 1fr); }
+#run .fields.three .far b { color: #e8ece6; }
+#run .fields b small { font-size: 0.62em; color: var(--dim); }
 #run .fields b { font-size: 1.35em; font-weight: 500; color: #ff8a6a; }
 #run .fields .ok b { color: #62d86c; }
 #run .fields svg { width: 1em; height: 1em; }

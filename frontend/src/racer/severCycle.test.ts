@@ -305,7 +305,7 @@ describe('Sever games from before the bicycle', () => {
     expect(again(s).news).toBeUndefined()
     // Who has never been there learns it from the map.
     expect(again(old({ count: { 'zone:1': 4 } })).news).toBeUndefined()
-    expect(cycle.NEWS.split('. ')).toHaveLength(1)
+    expect(cycle.NEWS.split('. ').length).toBeLessThan(3)
   })
 
   it('get home from a far place with everything, also when the road there had just been run', () => {

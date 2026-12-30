@@ -434,7 +434,7 @@ export const quarry = {
   ground: { lane: ["dirt", [1, 0.76, 0.56]], stones: ["gravel", [1, 0.8, 0.62]], field: ["dirt", [1.3, 1, 0.78]], turf: [1.9, 0.98, 0.7], middle: 0.4, mix: 0.35 },
   build(k) {
     const { b, put, length } = k, far = (from, to) => from + (to - from) * sqrt(rand());
-    field(b);
+    b.still = true; field(b); b.still = false;
     // Everything in the field stands on the straw, and so does its shadow.
     b.base = STRAW;
     put("barrier", -5.4, 2, 0.5); put("cone", 4.7, 3.2); put("tires", 5.4, 4); k.fence(-5, 8, -4.8, 24); put("plough", 6.4, 17, 0.7);
@@ -484,3 +484,5 @@ export const quarry = {
     times(80, () => { const m = far(8, length + 4), w = 0.12 + rand() ** 3 * 0.6, x = side() * (4.35 + w / 2 + rand() ** 2 * 3.4); if (abs(m - 123.2) > 1.6) { b.at(0, -m); rock(b, x, 0, 0, w, w * 0.7, w * 1.1, { n: 5 }); } });
   },
 };
+// Some of it also lies in the field between the edges.
+export { cart, drum, rock, RUST };
