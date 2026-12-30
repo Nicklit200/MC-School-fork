@@ -1378,7 +1378,7 @@ function openStore(o) {
     // The first look makes a storehouse of it: what he carries goes onto the shelves, and he is told so.
     return panel.open("stock", { onClose: () => { const first = !s.count["open:chest"]; event("open:chest"); if (first) brought(unload(s), true); changed(); } });
   }
-  panel.open("store", { ...(o.t === "bike" ? { art: "bike" } : {}), name: o.t === "bike" ? "Багажник" : o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", only: o.store === "closet" ? WEARS : null, onClose: () => {
+  panel.open("store", { ...(o.t === "bike" ? { art: "bike" } : {}), name: o.t === "bike" ? "Багажник" : o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", once: o.t === "truck" || o.t === "gift", only: o.store === "closet" ? WEARS : null, onClose: () => {
     if ((o.loot || o.t === "corpse") && !list.some(Boolean)) finish(o);
     if (key) event(key);
     if (o.store !== "closet") onwards(had);
@@ -1490,7 +1490,7 @@ function consume(list, i) {
   const o = list[i], it = ITEMS[o.k];
   if (it.quick && s.hp >= maxHp(s)) return say("Здоровье полное");
   if (it.water && !it.food && s.water > 98) return say("Пить не хочется");
-  if (it.food && !it.buff && s.food > 98 && s.hp >= maxHp(s)) return say("Есть не хочется");
+  if (it.food && !it.buff && s.food > 98 && s.hp >= maxHp(s) && !current(s)?.tasks.some((t) => t.key === "eat" && progress(s, t) < t.n)) return say("Есть не хочется");
   feast(s, o.k);
   const meal = 1 + bonus(s, "stamina"), cure = cureOf(s, o.k);
   s.food = Math.min(100, s.food + (it.food || 0) * meal);
@@ -1579,7 +1579,7 @@ const panel = createPanel({
   views,
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
-  s, icon, figure: setFigure, say, changed, consume, craft, roast, place, travel,
+  s, icon, figure: setFigure, say, changed, consume, begin: () => current(s)?.say && speak(current(s).say), craft, roast, place, travel,
   improve,
   // The old house gets better: whoever stands in it sees it at once.
   strengthen() { if (s.zone || s.wave || !raise(s, s.home)) return play("full"); changed(); panel.close(true); raising.start(); }, demolish(b) { const o = world.objects.find((v) => v.built === b), no = scrap(world, s, o); if (no) return fail(no); play("crumble"); burst(b.x, 0.8, b.z, [0xb98a5c, 0x8f6843], 14, 1.2, 0.14); save(); },
@@ -2302,11 +2302,14 @@ function stoke() {
 // HUD.
 let hudAt = 0, questHtml = "", aim = {};
 const set = (el, html) => { if (el.dataset.v === html) return false; el.dataset.v = html; el.innerHTML = html; return true; };
+// What stands on the left side of the screen.
+let panes = [];
 // On a low screen the tasks must not lie over the stick: first the task goes that he is not after now, then the tip.
 function trim() {
   const q = $("quest"), { top, height } = $("stick").getBoundingClientRect();
   q.classList.remove("brief", "briefer");
   if (height) for (const c of ["brief", "briefer"]) if (q.getBoundingClientRect().bottom > top - 4) q.classList.add(c);
+  panes = ["me", "quest", "stick"].map((id) => $(id).getBoundingClientRect()).filter((b) => b.height);
 }
 window.addEventListener("resize", () => setTimeout(trim, 60));
 // The shelves he stands at: how full the storehouse is, and what to do when nothing goes in any more.
@@ -2366,7 +2369,7 @@ function hud() {
   $("build").classList.toggle("glow", aim.button === "build");
   const boards = (o) => o?.t === "door" || o?.kind?.boards;
   const toil = { pry: boards(job?.o) ? "Отрываю доски" : "Вскрываю ломом", grind: "Пилю решётку", dial: "Вскрываю сейф", rummage: "Обыскиваю" }[!job?.bite && job?.sound] || (job?.o.who && WORDS[job.o.t][job.bite ? "saw" : "busy"].replace("...", "")), opens = { bar: boards(near) ? "Оторвать доски ломом" : "Вскрыть ломом", saw: "Распилить решётку", safe: "Вскрыть сейф" };
-  const label = job ? toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : said(s, near) ? said(s, near) : near.hole ? "Стена сломана: собрать" : near.ruin ? titleOf(near) + ": собрать заново" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store === "chest" ? shelfLine() : near.who ? WORDS[near.t].enter : near.store ? near.name : { print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.most(s) ? ": пожарить мясо" : count(s, "meat") ? ": нужны дрова" : ""), well: "Напиться из колодца", sofa: "Отдохнуть на диване", board: "Доска с планами дома", siren: "Сирена: позвать Орду",  radio: "Радиостанция" }[near.t] || panel.station(near.t) || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built, s) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
+  const label = job ? toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : said(s, near) ? said(s, near) : near.hole ? "Стена сломана: собрать" : near.ruin ? titleOf(near) + ": собрать заново" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + (near.node.tool === "axe" ? ": нужен топор" : ": нужна кирка") : near.node.name) : near.store === "chest" ? shelfLine() : near.who ? WORDS[near.t].enter : near.store ? near.name : { print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.most(s) ? ": пожарить мясо" : count(s, "meat") ? ": нужны дрова" : ""), well: "Напиться из колодца", sofa: "Отдохнуть на диване", board: "Доска с планами дома", siren: "Сирена: позвать Орду",  radio: "Радиостанция" }[near.t] || panel.station(near.t) || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built, s) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
   $("tip").textContent = label || (job ? "" : said(s, near) || (near?.t === "mine" ? mineLine(s) : near?.t === "wreck" ? near.name + ": осмотреть" : ""));
   if (!job && (near?.sill || near?.leads) && asks(near)) $("tip").textContent = asks(near);
   if (!job && near?.sill && needs) lament(near.t);
@@ -2678,7 +2681,10 @@ function animate(dt) {
     project(l.el, l.at === s ? s.x : l.x, l.y + l.t * 0.75 + (l.at === s ? floorY : 0), l.at === s ? s.z : l.z);
     l.el.style.opacity = Math.min(1, (1.35 - l.t) * 2.4);
   }
-  if (talk > 0) { talk -= dt; project($("speech"), s.x, 2.6 + floorY, s.z); if (talk <= 0) $("speech").hidden = true; }
+  // While a title stands in the middle, what he says waits.
+  const titled = $("banner").className === "on";
+  $("speech").classList.toggle("wait", titled);
+  if (talk > 0) { if (!titled) talk -= dt; project($("speech"), s.x, 2.6 + floorY, s.z); if (talk <= 0) $("speech").hidden = true; }
   const way2 = $("waypoint"), g = aim.at && dist(aim.at) > 1.5 && !placing ? aim.at : null;
   way2.hidden = !g;
   if (g) {
@@ -2687,7 +2693,8 @@ function animate(dt) {
     const x = Math.max(-0.86, Math.min(0.86, v3.x)), y = Math.max(-0.62, Math.min(0.72, v3.y)), off = x !== v3.x || y !== v3.y;
     way2.className = off ? "off" : "";
     way2.innerHTML = off ? '<i style="transform:rotate(' + Math.atan2(v3.x - x, v3.y - y) + 'rad)"></i>' : "";
-    if (off) way2.style.transform = "translate(" + ((x + 1) * innerWidth) / 2 + "px," + ((1 - y) * innerHeight) / 2 + "px) translate(-50%,-50%)";
+    // Not over his numbers, the tasks and the stick.
+    if (off) { const top = ((1 - y) * innerHeight) / 2, left = panes.reduce((a, b) => (top > b.top - 14 && top < b.bottom + 14 ? Math.max(a, b.right + 16) : a), ((x + 1) * innerWidth) / 2); way2.style.transform = "translate(" + left + "px," + top + "px) translate(-50%,-50%)"; }
   }
   $("shade").style.setProperty("--hurt", Math.max(0, hurt) * 2.2 + (s.hp < maxHp(s) * 0.25 ? 0.3 + Math.sin(clock * 4) * 0.12 : 0));
 }

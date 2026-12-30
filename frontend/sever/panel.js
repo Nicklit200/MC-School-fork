@@ -481,7 +481,7 @@ export function createPanel(g) {
         play("drop");
         g.changed();
       }
-    } else if (cmd === "takeall") { const all = tracked(() => pour(store.list, store.list.length, s.bag, slotCount(s))); play("pick"); if (all && store.loot) return close(); if (!all) g.say("Ваш инвентарь полон"); }
+    } else if (cmd === "takeall") { const all = tracked(() => pour(store.list, store.list.length, s.bag, slotCount(s))); play("pick"); if (all && (store.loot || store.once)) return close(); if (!all) g.say("Ваш инвентарь полон"); }
     else if (cmd === "putall") { if (!tracked(() => pour(s.bag, slotCount(s), store.list, store.list.length, (o) => (store.only ? !store.only.includes(ITEMS[o.k].slot) : ITEMS[o.k].slot === "weapon" || isGun(o.k))))) g.say(store.only ? "Шкаф полон" : "Ящик полон"); play("drop"); }
     else if (cmd === "dress") { if (tracked(() => dress(s))) { play("equip"); g.say("Надето лучшее из того, что есть"); } else g.say("На вас уже лучшее"); }
     else if (cmd === "recipe") { recipe = a; times = 1; made = null; }
@@ -528,7 +528,7 @@ export function createPanel(g) {
     else if (cmd === "reset") { if (trash) return g.reset(); trash = true; }
     else if (cmd === "sex") { look.sex = +a; look.hair = look.sex ? 4 : 0; }
     else if (cmd === "look") look[a] = (look[a] + +b + +n) % n;
-    else if (cmd === "accept") { s.look = { ...look, name: root.querySelector("#nick").value.trim() || "Выживший" }; play("task"); g.changed(true); return close(true); }
+    else if (cmd === "accept") { const first = !s.look; s.look = { ...look, name: root.querySelector("#nick").value.trim() || "Выживший" }; play("task"); g.changed(true); close(true); return first && g.begin?.(); }
     else if (cmd === "choose") { const fn = store.actions[+a][1]; close(true); return fn?.(); }
     if (!["make", "use", "split", "sort", "trash", "learn", "mend", "raise", "roast", "unload", "fetch", "eat"].includes(cmd)) play("click");
     g.changed();

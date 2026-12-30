@@ -358,5 +358,5 @@ export function bush(b, x, z, o = {}) {
 }
 export function hedge(b, x1, z1, x2, z2, o = {}) {
   const l = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(l / 0.8)), h = o.h || 0.9, w = o.w || 0.6, turn = Math.atan2(-(z2 - z1), x2 - x1), tones = LEAVES[o.tone || "dark"];
-  for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; b.at(x1 + (x2 - x1) * t, z1 + (z2 - z1) * t, turn).on({ vary: 0.1 }, () => { b.on({ dark: 0.7 }, () => b.soft("leafage", tones[0], 0, 0, 0, l / n + 0.12, h * 0.94, w * 0.94, 0.14)); for (let j = 0; j < 9; j++) { const q = j % 3, p = wob(l / n) * 1.05; b.leaf("clump", pick(tones), p, q ? h * (0.3 + rand() * 0.62) : h * 1.02, q ? (q - 1.5) * w * 1.04 : wob(w), q ? [wob(0.6), 0.3, (q - 1.5) * 2] : [wob(0.6), 1, wob(0.6)], 0.5, [p, 0, 0], 0.08); } }); }
+  for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; b.at(x1 + (x2 - x1) * t, z1 + (z2 - z1) * t, turn).on({ vary: 0.1 }, () => { b.on({ dark: 0.7 }, () => b.soft("leafage", tones[0], 0, 0, 0, l / n + 0.12, h * 0.94, w * 0.94, 0.14)); for (let j = 0; j < 9; j++) { const q = j % 3, p = wob(l / n) * 1.05; b.leaf("clump", pick(tones), p, q ? h * (0.3 + rand() * 0.62) : Math.min(h * 1.02, h * 0.94 + 0.05), q ? (q - 1.5) * w * 1.04 : wob(w), q ? [wob(0.6), 0.3, (q - 1.5) * 2] : [wob(0.6), 1, wob(0.6)], 0.5, [p, 0, 0], 0.08); } }); }
 }

@@ -75,6 +75,9 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
   }
   const slide = (e) => { const side = sideOf(e.clientX, innerWidth), tap = taps.get(e.pointerId); if (tap && Math.abs(e.clientX - tap.x) > 14) taps.delete(e.pointerId); if (fingers.has(e.pointerId)) fingers.set(e.pointerId, side); else if (late.has(e.pointerId)) late.get(e.pointerId).side = side; };
   const up = (e) => { const tap = taps.get(e.pointerId); if (tap && e.type === "pointerup" && performance.now() - tap.at < 180) wantShot = tap.id; taps.delete(e.pointerId); fingers.delete(e.pointerId); late.delete(e.pointerId); if (trigger === e.pointerId) trigger = null; };
+  // Somebody has got hold of him: no shot from before counts any more. But the thumb that steers is still down, and it steers
+  // on as soon as he is free.
+  const seized = () => { late.clear(); taps.clear(); keys.delete("Space"); trigger = null; wantShot = null; wantStab = wantHeal = false; };
   const letGo = () => { fingers.clear(); late.clear(); taps.clear(); keys.clear(); trigger = null; wantShot = null; wantStab = wantHeal = false; };
   function key(e) {
     const on = e.type === "keydown";
@@ -160,7 +163,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
     }
     else if (e.t === "heal") { onHeal?.(run.hp); play("bandage"); }
     else if (e.t === "rise") { onHurt?.(run.hp, true); play("level"); say("Ещё не конец: вы поднялись на ноги"); }
-    else if (e.t === "held") { letGo(); view.hurt(); play("attack", 1); }
+    else if (e.t === "held") { seized(); view.hurt(); play("attack", 1); }
     else if (e.t === "stab") { view.stab(); onStab?.(); play("hit"); play("die"); flash = 1; say("Нож сломался, зато вы живы"); }
     else if (e.t === "hurt") { onHurt?.(run.hp); view.hurt(); play("hurt"); $(".life em").textContent = "−" + e.n; box.classList.remove("bite"); void box.offsetWidth; box.classList.add("bite"); }
     else if (e.t === "lost") {
