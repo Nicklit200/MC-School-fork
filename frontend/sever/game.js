@@ -1431,6 +1431,8 @@ const panel = createPanel({
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
   reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
   journey, hands,
+  // What he needs for his task: the window before an outing reminds him of it.
+  tools: () => goal().tools,
   // The road without a journey: for a quick look at it, with things that are lent.
   trial() {
     if (s.wave) return say("Сначала отбейте атаку");

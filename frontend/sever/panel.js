@@ -8,6 +8,7 @@ import { ROADS, RUN, isClear, left, lockOf, opensWith, progressOf, total } from 
 import * as pit from "./campfire.js";
 import { arrange, many, most, room, stow, unload, used } from "./stock.js";
 import { lines } from "./people.js";
+import { createPack, route } from "./pack.js";
 
 // What lies at home by its use: the round buttons beside the shelves.
 const KINDS = { all: ["Все вещи", "all"], raw: ["Материалы", "logs"], arms: ["Оружие и инструменты", "sword"], food: ["Еда и лекарства", "food"], wear: ["Одежда и броня", "shirt"] };
@@ -24,7 +25,7 @@ export function createPanel(g) {
     return n < 0 ? '<i class="art" style="background-image:url(' + g.icon(k) + ')' + extra + '"></i>'
       : '<i class="art sheet" style="background-position:' + ((n % 4) * 100) / 3 + "% " + (Math.floor(n / 4) * 100) / 3 + "%" + extra + '"></i>';
   };
-  const listOf = (where) => (where === "bag" ? s.bag : where === "closet" ? s.closet : where === "chest" || mode === "stock" ? s.chest : store?.list);
+  const listOf = (where) => (where === "bag" || where === "mine" ? s.bag : where === "closet" ? s.closet : where === "chest" || mode === "stock" ? s.chest : store?.list);
   const at = (ref) => ref && (ref[0] === "gear" ? s.gear[ref[1]] : listOf(ref[0])?.[ref[1]]);
   const same = (a, b) => a && b && a[0] === b[0] && String(a[1]) === String(b[1]);
   function cell(where, i, o, locked, hint) {
@@ -227,17 +228,6 @@ export function createPanel(g) {
   const beyond = () => '<section class="plan"><small>Далеко</small><h1>' + ROADS.air.name + '</h1><p class="trail">' + glyph("lock") + 'Нужен мотоцикл</p><p>Пешком туда не дойти: дорога длинная, и бродят по ней большие стаи.</p><ul class="needs"><li>' + glyph("next") + 'Механик, который соберёт мотоцикл</li><li>' + glyph("next") + 'Гараж 2 уровня</li><li>' + glyph("next") + 'Мотор, аккумулятор и два колеса</li></ul><p class="note">Эта дорога откроется в следующих обновлениях.</p></section>';
   // Before a run, and before every trip from home, he packs. On a safe way back nobody needs that.
   const packs = () => place !== s.zone && (!s.zone || !!g.journey(place).road);
-  // What he could take into an empty hand: the gun that is good for the most hits, the strongest medicine, the hardest
-  // blade. At home the storehouse and the wardrobe are within reach as well, the backpack comes first.
-  const worth = (slot, { k, w }) => { const it = ITEMS[k]; return (slot === "gun" ? Math.min(12, w) * sureOf(s, k) : slot === "back" ? it.cells : it.dmg || it.def || it.hp) || 0; };
-  const fitting = (slot) => {
-    let best = null;
-    for (const list of s.zone ? [s.bag] : [s.bag, s.chest, s.closet]) list.forEach((o, i) => { if (o && slotOf(o.k) === slot && (!best || worth(slot, o) > worth(slot, best.o))) best = { o, i, list }; });
-    return best;
-  };
-  // Clothes may also be better than those he has on. His hands choose for themselves.
-  const offer = (slot) => { const f = fitting(slot), old = s.gear[slot]; return f && (!old || (WEARS.includes(slot) && worth(slot, f.o) > worth(slot, old))) ? f : null; };
-  const READY = ["gun", "knife", "quick", "weapon", "head", "body", "legs", "feet", "back"];
   // Puts it on. What he had on before goes where such things lie at home.
   function don(list, i) {
     if (!equip(s, list, i)) return false;
@@ -247,28 +237,8 @@ export function createPanel(g) {
     if (!s.zone) arrange(s);
     return true;
   }
-  function reach(slot) {
-    const f = !s.gear[slot] && fitting(slot);
-    if (!f || !tracked(() => don(f.list, f.i))) return false;
-    sel = tapped = null;
-    play("equip");
-    return true;
-  }
-  // Packing: the backpack beside what he holds in his hands and wears. Only that goes with him through the fog.
-  function packing() {
-    const { road, stop } = g.journey(place), h = g.hands(), it = ITEMS[h.gun];
-    // An empty place shows what it could be filled with: one tap on it takes that out of the backpack or from the shelves.
-    const slot = (k, icon) => { const f = !s.gear[k] && fitting(k); return cell("gear", k, s.gear[k], false, f ? '<span class="ghost offer">' + art(f.o.k) + glyph("plus") + "</span>" : '<span class="ghost">' + glyph(icon) + "</span>"); };
-    const empty = (k, name, without) => { const f = fitting(k); return "<b>" + name + "</b>" + (f ? btn("reach:" + k, f.list === s.bag ? "взять из рюкзака" : "взять со склада") : without); }, more = READY.filter(offer), weary = road && h.hp < h.max * 0.5;
-    const gun = it ? "<b>" + it.name + "</b>" + (h.few ? "<em>" + shots(h.shots) + "</em>" : shots(h.shots) + "<br>") + "точность " + h.sure + "%" : empty("gun", "Без оружия", "только уклоняться");
-    const cure = h.balm ? "<b>" + ITEMS[h.balm.k].name + "</b>+" + cureOf(s, h.balm.k) + " здоровья" : empty("quick", "Без аптечки", "лечиться нечем");
-    const knife = h.knife ? "<b>Нож</b>спасёт от захвата" : empty("knife", "Без ножа", "захват отнимет здоровье");
-    return '<section class="hero packing"><header><h1>' + ZONES[road ? stop : place].name + "</h1><small>" + (road ? "Через туман, " + road.length + " м" : "Дорога свободна") + '</small></header><div class="life' + (h.hp < h.max * 0.5 ? " low" : "") + '"><span>Здоровье</span><i class="line"><i style="width:' + (100 * h.hp) / h.max + '%"></i></i><b>' + h.hp + " / " + h.max + '</b></div><h3>В руках</h3><div class="hands">' +
-      [[slot("gun", "gun"), gun], [slot("knife", "knife"), knife], [slot("quick", "heart"), cure]].map(([c, t]) => "<div>" + c + "<p>" + t + "</p></div>").join("") + '</div><h3>На себе, защита ' + h.armor + '%' + (buffed(s) ? ". " + BUFFS[s.buff.k].name + ", ещё " + lasts(s) : "") + '</h3><div class="worn">' +
-      [["weapon", "sword"], ["head", "hair"], ["body", "shield"], ["legs", "craft"], ["feet", "sneak"], ["back", "pack"]].map(([k, i]) => slot(k, i)).join("") + "</div>" +
-      (more.length && !weary ? "" : '<p class="note' + (weary ? " bad" : "") + '">' + (road ? (weary ? "Здоровья мало, сначала подлечитесь." : "На бегу есть только то, что в руках.") : "Проверьте, всё ли нужное с вами.") + "</p>") + (more.length ? btn("ready", glyph("plus") + "Взять лучшее", "teal ready") : "") +
-      "<footer>" + btn("tomap", "Карта") + btn("depart", road ? "Бежать" : "В путь", "gold wide") + "</footer></section>";
-  }
+  // Packing before an outing, see pack.js.
+  const kit = createPack({ g, s, root, art, btn, facts, tracked, render, trip: () => route(g.journey(place), place) });
   function district() {
     const z = ZONES[place], t = place < 0 ? {} : g.journey(place), run = !!t.road, road = run || t.free, lock = closed(place);
     const wood = Array.from({ length: 66 }, (_, i) => { const r = Math.sqrt(i / 66), a = i * 2.4; return '<path d="M' + (49 + Math.cos(a) * r * 25).toFixed(1) + " " + (21 + Math.sin(a) * r * 16).toFixed(1) + 'l1.700 4h-3.400Z"/>'; }).join("");
@@ -294,7 +264,7 @@ export function createPanel(g) {
     const d = store;
     return '<section class="plan narrow dialog"><h1>' + d.title + "</h1><p>" + d.text + '</p><div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";
   }
-  const VIEWS = { home: homely, packing: () => inventory() + packing(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, stock: () => inventory() + stock(), fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", rollCost(s).water).replace("%FOOD", rollCost(s).food) + "</dd>").join("") + "</dl></section>" };
+  const VIEWS = { home: homely, packing: () => kit.view(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, stock: () => inventory() + stock(), fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", rollCost(s).water).replace("%FOOD", rollCost(s).food) + "</dd>").join("") + "</dl></section>" };
   // Makes what the gold button says. Two quick taps are one.
   function make() {
     const now = performance.now(), was = spots(recipe), n = now - lately < 260 ? 0 : g.craft(recipe, many(recipe) ? Math.max(1, Math.min(times, most(s, recipe) || 1)) : 1);
@@ -341,6 +311,7 @@ export function createPanel(g) {
     settle();
     const figure = root.querySelector(".figure");
     if (figure) g.figure(figure, mode === "look" ? look : null);
+    if (mode === "packing") kit.after();
   }
   let fresh = false, since = 0;
   function open(id, o = {}) {
@@ -392,6 +363,7 @@ export function createPanel(g) {
   // The wardrobe takes clothes and armour only.
   const fitsIn = (o) => !store?.only || !o || store.only.includes(ITEMS[o.k].slot) || (g.say("Сюда кладут только одежду, броню и рюкзаки"), false);
   function transfer(a, b) {
+    if (mode === "packing") return void kit.move(a, b);
     const o = at(a);
     if (!o || same(a, b)) return false;
     // Changing places works both ways, so both things have to fit.
@@ -441,9 +413,6 @@ export function createPanel(g) {
   }
   function useItem(ref) {
     const o = at(ref), it = ITEMS[o.k];
-    // While he packs, everything that can be of use on the road goes into his hands.
-    if (mode === "packing" && ref[0] === "bag" && it.quick) { if (tracked(() => equip(s, s.bag, +ref[1]))) play("equip"); sel = null; return; }
-    if (mode === "packing" && ref[0] === "gear" && ref[1] === "quick") { if (tracked(() => unequip(s, "quick"))) play("equip"); else g.say("Ваш инвентарь полон"); sel = null; return; }
     if (ref[0] === "gear" && it.slot) {
       if (tracked(() => unequip(s, ref[1]))) play("equip");
       else g.say(ref[1] === "back" ? "Сначала освободите рюкзак" : "Ваш инвентарь полон");
@@ -470,10 +439,8 @@ export function createPanel(g) {
     word = "";
     tapped = null;
     if (cmd === "close") return close();
-    if (cmd === "use") {
-      const o = mode === "packing" && at(sel);
-      if (o && ITEMS[o.k].quick && s.hp < maxHp(s)) { g.consume(sel[0] === "gear" ? s.gear : listOf(sel[0]), sel[1]); if (!at(sel)) sel = null; } else useItem(sel);
-    }
+    if (cmd === "kit") return kit.run(a, b);
+    if (cmd === "use") useItem(sel);
     else if (cmd === "split") { if (split(listOf(sel[0]), sel[0] === "bag" ? slotCount(s) : listOf(sel[0]).length, +sel[1])) play("drop"); else g.say("Нет свободной ячейки"); }
     else if (cmd === "sort") { tidy(s.bag, slotCount(s)); sel = null; play("drop"); }
     else if (cmd === "sortstore") { tidy(store.list, store.list.length); sel = null; play("drop"); }
@@ -501,7 +468,6 @@ export function createPanel(g) {
     else if (cmd === "sift") { sift = a; if (sel && sel[0] !== "bag") sel = null; }
     else if (cmd === "fetch") { quick(sel); sel = null; }
     else if (cmd === "more") { const k = nextShelf(); play("click"); return open("craft", { tab: madeAt(k), recipe: k }); }
-    else if (cmd === "ready") { const got = READY.map((k) => [k, offer(k)]).filter(([k, f]) => f && tracked(() => { const v = offer(k); return !!v && don(v.list, v.i); })); play(got.length ? "equip" : "full"); sel = null; }
     else if (cmd === "eat") { const i = s.bag.findIndex((o) => o?.k === a); eat(i < 0 ? ["chest", s.chest.findIndex((o) => o?.k === a)] : ["bag", i]); }
     else if (cmd === "learn") { if (learn(s, a)) play(rank(s, a) % 5 ? "task" : "level"); }
     else if (cmd === "mend") play(mend(s, at(sel)) ? "craft" : "full");
@@ -520,11 +486,10 @@ export function createPanel(g) {
     else if (cmd === "trace") { s.track = a; g.say("Метка ведёт: " + (lines(s).find((v) => v.line === a)?.text.toLowerCase() || "")); }
     else if (cmd === "place") { place = +a; if (!closed(place)) g.warm(place); }
     else if (cmd === "far") place = -1;
-    else if (cmd === "reach") reach(a);
     else if (cmd === "tomap") { mode = "map"; sel = null; }
-    else if (cmd === "depart") { const to = place; close(); g.travel(to); return; }
+    else if (cmd === "depart") { const to = place; close(); g.travel(to, true); return; }
     else if (cmd === "go") {
-      if (packs()) { mode = "packing"; sel = tapped = null; play("open"); }
+      if (packs()) { mode = "packing"; sel = null; kit.begin(); fresh = true; since = performance.now(); play("open"); }
       else { const to = place; close(); if (to !== s.zone) g.travel(to); return; }
     }
     else if (cmd === "help") mode = "help";
@@ -538,7 +503,7 @@ export function createPanel(g) {
     else if (cmd === "look") look[a] = (look[a] + +b + +n) % n;
     else if (cmd === "accept") { s.look = { ...look, name: root.querySelector("#nick").value.trim() || "Выживший" }; play("task"); g.changed(true); return close(true); }
     else if (cmd === "choose") { const fn = store.actions[+a][1]; close(true); return fn?.(); }
-    if (!["make", "use", "split", "sort", "trash", "learn", "mend", "raise", "roast", "unload", "fetch", "ready", "eat"].includes(cmd)) play("click");
+    if (!["make", "use", "split", "sort", "trash", "learn", "mend", "raise", "roast", "unload", "fetch", "eat"].includes(cmd)) play("click");
     g.changed();
     if (mode) render();
     if (made && ["make", "roast"].includes(cmd)) fly();
@@ -622,11 +587,11 @@ export function createPanel(g) {
       return render();
     }
     if (e.type !== "pointerup") return;
+    if (mode === "packing") return kit.tap(ref);
     const now = performance.now();
     trash = false;
     word = "";
     if (has && tapped && same(tapped.ref, ref) && now - tapped.at < 380) { tapped = null; quick(ref); }
-    else if (mode === "packing" && !has && ref[0] === "gear" && reach(ref[1])) tapped = null;
     else { tapped = { ref, at: now }; sel = has ? ref : null; play("click"); }
     render();
   }
