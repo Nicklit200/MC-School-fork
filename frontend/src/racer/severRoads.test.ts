@@ -7,6 +7,8 @@ import { NARROW, PATTERN_NAMES, THINGS, widthAt } from '../../sever/crowd.js'
 import { go } from '../../sever/tools/robot.js'
 
 const { bor, quarry, depot, farm, hospital, town } = ROADS as any, runs = (Object.values(ROADS) as any[]).filter(isRun), sum = (l: number[]) => l.reduce((a, b) => a + b, 0)
+// Hundreds of whole runs in one go: between them the one who counts the tests wants to be heard.
+const breathe = () => new Promise((done) => setTimeout(done))
 const everybody = (road: any) => road.groups.flatMap(foesOf), cleared = (...list: any[]) => Object.fromEntries(list.map((r) => [r.id, { dead: everybody(r) }]))
 // A run without a crowd: whoever is needed is put into the field by hand.
 function empty(road = bor, hero: object = {}, back = false) {
@@ -64,9 +66,10 @@ describe('Sever fields in the fog', () => {
     expect(first.x).toBeGreaterThan(at * 1.2)
   })
 
-  it('are full: sixty and more in a run, a dozen in sight, never the same twice and always the same for one seed', () => {
+  it('are full: sixty and more in a run, a dozen in sight, never the same twice and always the same for one seed', async () => {
     const seen = new Set<string>(), names = new Set<string>()
     for (let seed = 1; seed <= 12; seed++) {
+      await breathe()
       const { run, most } = go(bor, { kind: 'good', seed, hp: 1e5, max: 1e5 })
       expect(run.foes.length).toBeGreaterThanOrEqual(60)
       expect(run.foes.length).toBeLessThanOrEqual(120)
@@ -94,10 +97,10 @@ describe('Sever fields in the fog', () => {
     }
   })
 
-  it('are fair: who sees them all in time comes through', () => {
+  it('are fair: who sees them all in time comes through', async () => {
     for (const road of [bor, quarry]) {
       let ok = 0
-      for (let seed = 1; seed <= 25; seed++) ok += go(road, { seed, react: 0.1, sees: 27, err: 0, kind: 'best' }).run.state === 'done' ? 1 : 0
+      for (let seed = 1; seed <= 25; seed++, await breathe()) ok += go(road, { seed, react: 0.1, sees: 27, err: 0, kind: 'best' }).run.state === 'done' ? 1 : 0
       expect(ok, road.id).toBeGreaterThanOrEqual(23)
     }
     // A gap has to be wide enough, and near enough for the time that is left.
@@ -110,16 +113,16 @@ describe('Sever fields in the fog', () => {
     expect(fair(-12, door, 3.2)).toBe(true)
   }, 60000)
 
-  it('are as hard as they should be: a sleepy one hardly ever, a normal one more often than not, a good one nearly always', () => {
-    const N = 40, share = (road: any, o: object) => { let ok = 0; for (let seed = 1; seed <= N; seed++) ok += go(road, { seed, ...o }).run.state === 'done' ? 1 : 0; return ok / N }
-    const [sleepy, normal, good] = ['sleepy', 'normal', 'good'].map((kind) => share(bor, { kind }))
+  it('are as hard as they should be: a sleepy one hardly ever, a normal one more often than not, a good one nearly always', async () => {
+    const N = 40, share = async (road: any, o: object) => { let ok = 0; for (let seed = 1; seed <= N; seed++, await breathe()) ok += go(road, { seed, ...o }).run.state === 'done' ? 1 : 0; return ok / N }
+    const sleepy = await share(bor, { kind: 'sleepy' }), normal = await share(bor, { kind: 'normal' }), good = await share(bor, { kind: 'good' })
     expect(sleepy).toBeLessThan(0.28)
     expect(normal).toBeGreaterThan(0.45)
     expect(normal).toBeLessThan(0.8)
     expect(good).toBeGreaterThan(0.74)
-    expect(share(quarry, { kind: 'normal' })).toBeLessThan(normal)
+    expect(await share(quarry, { kind: 'normal' })).toBeLessThan(normal)
     // With what he can carry it gets clearly better.
-    expect(share(bor, { kind: 'normal', knife: true, armor: 35, shots: 14, aim: (p: number) => 75 - 20 * p, rate: 0.5 })).toBeGreaterThan(Math.min(0.86, normal + 0.12))
+    expect(await share(bor, { kind: 'normal', knife: true, armor: 35, shots: 14, aim: (p: number) => 75 - 20 * p, rate: 0.5 })).toBeGreaterThan(Math.min(0.86, normal + 0.12))
   }, 120000)
 })
 
@@ -333,9 +336,9 @@ describe('Sever roads that get free', () => {
     expect(finishRun(near, one).left).toEqual([5, 6, 6, 6])
   })
 
-  it('get thinner with everybody who is gone, but the crowd stays a crowd to the end', () => {
-    const placed = (dead: number) => { let n = 0; for (let seed = 1; seed <= 6; seed++) n += go(bor, { kind: 'good', seed, hp: 1e5, max: 1e5, s: { roads: { bor: { dead: everybody(bor).slice(0, dead) } } } }).run.foes.length; return n / 6 }
-    const [all, half, one] = [placed(0), placed(12), placed(23)]
+  it('get thinner with everybody who is gone, but the crowd stays a crowd to the end', async () => {
+    const placed = async (dead: number) => { let n = 0; for (let seed = 1; seed <= 6; seed++, await breathe()) n += go(bor, { kind: 'good', seed, hp: 1e5, max: 1e5, s: { roads: { bor: { dead: everybody(bor).slice(0, dead) } } } }).run.foes.length; return n / 6 }
+    const all = await placed(0), half = await placed(12), one = await placed(23)
     expect(half).toBeLessThan(all)
     expect(one).toBeLessThan(half)
     expect(one).toBeGreaterThan(all * 0.45)

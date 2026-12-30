@@ -29,7 +29,7 @@ export const BITE = { sprinter: 38, patient: 40, walker: 44, citizen: 44, farmer
 export const ROADS = {
   // The first one of the game: over the field to the edge of the pines.
   bor: {
-    id: "bor", from: 0, to: 1, by: "foot", length: 300, hard: 0.17, link: "Сосновый бор связан с домом.",
+    id: "bor", from: 0, to: 1, by: "foot", length: 300, hard: 0.14, link: "Сосновый бор связан с домом.",
     groups: [
       { id: "fence", name: "Изгородь", at: 62, n: 6, look: ["citizen", "walker", "farmer"] },
       { id: "hay", name: "Сено", at: 124, n: 6, look: ["farmer", "citizen", "walker"] },
@@ -49,7 +49,7 @@ export const ROADS = {
     field: [[60, 190, 15, ["rail", "stump", "bale"]], [190, 330, 13, ["bale", "bale", "log"]], [330, 450, 14, ["tree", "log", "stump"]], [450, 590, 13, ["bale", "rail", "tub", "crates"]]],
   },
   quarry: {
-    id: "quarry", from: 0, to: 2, by: "foot", after: "bor", length: 360, hard: 0.12, link: "Карьер связан с домом.",
+    id: "quarry", from: 0, to: 2, by: "foot", after: "bor", length: 360, hard: 0.07, link: "Карьер связан с домом.",
     groups: [
       { id: "rocks", name: "Валуны", at: 78, n: 7, look: ["walker", "citizen", "walker"] },
       { id: "poles", name: "Столбы", at: 152, n: 8, look: ["citizen", "walker", "farmer"] },

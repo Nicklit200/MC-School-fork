@@ -28,7 +28,7 @@ const DRAW = {
   bale(k, o) { k.place("roundbale", rand() * 6.3, { k: 1.36 }); },
   tree(k, o) { k.pineAt(1.15 + rand() * 0.4); },
   stump(k) { k.place("stump", rand() * 6, { k: 1.25 }); },
-  rock(k, o) { k.b.shade(o.w * 2.1, o.d * 2.1, 0.55); rock(k.b, 0, 0, 0, o.w * 2.05, o.high, o.d * 2.1, { n: 16, hex: pick([0xf4d0a8, 0xecc098, 0xf0c498]) }); rock(k.b, o.w * 0.9, 0, 0.6, 0.7, 0.5, 0.7, { n: 8 }); },
+  rock(k, o) { k.b.shade(o.w * 2.1, o.d * 2.1, 0.55); rock(k.b, 0, 0, 0, o.w * 1.8, o.high, o.d * 1.8, { n: 16, hex: pick([0xf4d0a8, 0xecc098, 0xf0c498]) }); rock(k.b, o.w * 0.9, 0, 0.6, 0.7, 0.5, 0.7, { n: 8 }); },
   pole(k) { const { b } = k; b.shade(0.4, 0.4, 0.5).rod("bark", 0xe8d0b8, 0, 0, 0, wob(0.3), 6.4, wob(0.3), 0.15, 8, 0.1).box("wood", 0xd8c0a4, 0, 5.6, 0, 1.7, 0.12, 0.12); b.bar("wood", 0xd8c0a4, 0, 0, 1, 0, 2.4, 0.08, 0.1); },
   drum(k) { k.b.frame(0, 0, 0, 0, 0, 0, () => drum(k.b)); },
   tub(k) { cart(k.b, [0xf8a468, 0xe88848, 0xffb880]); },
