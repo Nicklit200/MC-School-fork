@@ -4,6 +4,7 @@ import { lockOf } from "./roads.js";
 import { LOOT, NODES, REGROW, FOLK, FORT, BUILDS, LOOSE, isTree } from "./data.js";
 import { put } from "./inventory.js";
 import { fillOf, isShelf } from "./stock.js";
+import { line, waits } from "./people.js";
 import { worn } from "./guns.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
@@ -12,6 +13,12 @@ import { things, tumble } from "./shelves.js";
 import { M, soil, crackTex, tileTex, tree, scenery, human, FACES, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
 
 export const SETTLE = 240;
+// Where people wait to be found: in which place, behind what, and who walks around it.
+export const WAITS = {
+  gunsmith: { zone: 3, t: "cell", at: [16, -13.5, 0], guard: [["walker", 14, -14.8], ["walker", 17, -11.2], ["runner", 14.4, -11.4]] },
+  carpenter: { zone: 1, t: "lodge", at: [14, -15, 0], guard: [["walker", 11.4, -12.2], ["walker", 16.6, -11.8], ["runner", 13.4, -10.8]] },
+  smelter: { zone: 2, t: "adit", at: [2, -17.6, 0], guard: [["heavy", 4.8, -13.8], ["walker", -1.4, -13.6], ["runner", 1.4, -12.4]] },
+};
 export const EDGE = 21.5;
 export const SIZE = 24;
 // The pictures of the big places come when somebody first goes there. Their code comes with the game: a
@@ -27,8 +34,8 @@ export const MOODS = [
   { sun: 0xffe0bc, power: 3.7, dir: [-10, 10, 7], sky: 0xb8cce4, earth: 0x68645e, fill: 2.7, fog: 0x2e363c, near: 26, far: 46, grass: 0x9aa680, air: 0.8 },
   { sun: 0xffc8a8, power: 3.5, dir: [-10, 9.5, 8], sky: 0xa8c0e4, earth: 0x5c646c, fill: 3, fog: 0x1d2a34, near: 25, far: 45, grass: 0x84a08c, air: 0.6 },
 ];
-const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
-const BOXES = { cell: [1.1, 1.1], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1],
+const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, titan: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
+const BOXES = { cell: [1.1, 1.1], lodge: [1.7, 1.5], adit: [2.4, 1.1], mine: [1.3, 1.2], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1],
   // What is longer than deep, so that it matters which way it is turned.
   bench: [1, 0.5], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], cabinet: [0.59, 0.32], board: [0.8, 0.12], bike: [0.3, 1] };
 // Nobody runs into these, but they need their room when he puts something down.
@@ -144,7 +151,7 @@ export function createWorld(scene, s, arrive) {
   function add(t, x, z, rot = 0, extra = {}) {
     // No two shelves carry the same things: which ones depends on the place.
     if (extra.store === "chest") extra.seed = 1 + Math.round(x * 2 + 60) * 211 + Math.round(z * 2 + 60);
-    const g = extra.rig ? extra.rig.g : place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.ruin || extra.fill || extra.built?.grade, extra.seed)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
+    const g = extra.rig ? extra.rig.g : place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.who ? +!!extra.empty : extra.ruin || extra.fill || extra.built?.grade, extra.seed)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
     g.scale.setScalar(size);
     g.rotation.y = rot;
     g.position.set(x, 0, z);
@@ -228,6 +235,11 @@ export function createWorld(scene, s, arrive) {
     add("print", x, z);
     foe("heavy", x + 1.6, z + (z > 0 ? -1.4 : 1.4), { guard: true }); foe("walker", x + (x > 0 ? -2.2 : 2.6), z, { guard: true }); foe("runner", x, z + (z > 0 ? -2.6 : 2.6), { guard: true });
   }
+  // Whoever has not been found yet, with those who have smelled him. The empty place stays.
+  for (const [k, w] of Object.entries(WAITS)) if (w.zone === zone && !FOLK[k].soon) {
+    add(w.t, ...w.at, { who: k, empty: !waits(s, k) });
+    if (line(s, k)?.id === "find") for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });
+  }
   if (place) {
     spots.push(place.start);
     spawns.push(...place.spawns);
@@ -295,6 +307,7 @@ export function createWorld(scene, s, arrive) {
     add("truck", 5, 13, 2.2, { name: "Старый грузовик", dead: true });
     add("tire", 2, 10); add("barrel", 6, -6); add("barrel", 6.8, -5.4); add("lamp", -14, 11, 0.7);
     scatter("ore", 14, null, 6, 1.5); scatter("copper", 8, null, 6, 1.5); scatter("coal", 9, null, 5, 1.5); scatter("rock", 11, null, 5, 1.4);
+    if (s.folk.smelter) scatter("titan", 3, null, 9, 1.8);
     scatter("tree", 5, (x, z) => Math.hypot(x, z) > 13, 5, 3); scatter("pebble", 14); scatter("stick", 7); scatter("grass", 8); scatter("bush", 4);
     for (const [k, x, z] of [["walker", -8, 6], ["runner", -2, -4], ["heavy", 5, 2], ["walker", 9, 6], ["runner", 13, -4], ["heavy", -10, -13], ["walker", 3, -13], ["walker", 16, 14], ["wolf", -16, -8], ["wolf", -14, -9.5]]) foe(k, x, z);
   } else {
@@ -308,8 +321,6 @@ export function createWorld(scene, s, arrive) {
       root.add(l);
       o.light = l;
     }
-    add("cell", 16, -13.5, 0, { empty: !!s.folk.gunsmith || !!s.follow });
-    if (!s.folk.gunsmith && !s.follow && s.built.some((b) => b.t === "gunbench")) { foe("walker", 14, -14.8, { guard: true }); foe("walker", 17, -11.2, { guard: true }); foe("runner", 14.4, -11.4, { guard: true }); }
     for (const [x, z] of [[0, -15], [-10.5, 12.5], [15.5, 1], [-16, -9]]) node("cache", x, z, 0);
     for (const [x, z] of [[5.5, 12], [-15, 3], [10.5, -13], [2, -2]]) node("crate", x, z, rand());
     add("barrel", 5, 6.5); add("barrel", 5.8, 7); add("tire", -4.6, 7); add("junk", 3, -7); add("truck", 15, 13, -0.4, { name: "Грузовик", dead: true });
@@ -488,7 +499,7 @@ export function createWorld(scene, s, arrive) {
     restyle(o, was) {
       // The same seed grows the same tree.
       if (o.seed) reseed(o.seed);
-      const g = place?.model(o.t, o.empty) || scenery(o.t, o.fill || o.built?.grade, o.seed);
+      const g = place?.model(o.t, o.empty) || scenery(o.t, o.who ? +!!o.empty : o.fill || o.built?.grade, o.seed);
       g.position.copy(o.g.position);
       g.rotation.copy(o.g.rotation);
       g.scale.copy(o.g.scale);

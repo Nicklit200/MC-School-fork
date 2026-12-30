@@ -407,7 +407,7 @@ export function createBuilder(g) {
   }
   function improve(b, fn) {
     const cost = fn === repair ? GRADES[b.grade || 0].fix : GRADES[(b.grade || 0) + 1].cost;
-    if (!g.improve(b, fn)) return deny(fn === repair && b.hp >= fortHp(b) ? "Стена цела" : "Не хватает: " + list(Object.fromEntries(missing(s, cost))));
+    if (!g.improve(b, fn)) return deny(fn === repair && b.hp >= fortHp(b, s) ? "Стена цела" : "Не хватает: " + list(Object.fromEntries(missing(s, cost))));
     play("build");
     if (fn === upgrade) g.graded();
     settle();
@@ -546,8 +546,8 @@ export function createBuilder(g) {
       const { t, o } = hand;
       return '<div class="tray">' + tool("back", glyph("close"), "Отмена") + what(picture(o || { t }), o ? yard.titleOf(o) : BUILDS[t].name, o ? "<small>Новое место</small>" : chips(BUILDS[t].cost, true) + '<small class="note">' + BUILDS[t].note + "</small>") + tool("put", glyph("check"), "Поставить", "gold") + tool("turn", glyph("turn"), "Повернуть") + "</div>";
     }
-    const o = picked, b = o.built, jobs = o.hole || o.ruin ? yard.repairs(g.world, s, o) : [], next = isFort(b) && GRADES[(b.grade || 0) + 1], hurt = isFort(b) && b.hp < fortHp(b), short = (cost) => (missing(s, cost).length ? "dim" : "");
-    const more = sure ? "Вернётся: " + list(yard.refund(b)) : jobs.length ? (o.hole && !o.ruin ? "Через неё в дом заходят зомби" : "Часть материала уцелела") : isFort(b) ? GRADES[b.grade || 0].name + ", " + Math.ceil(b.hp) + " из " + fortHp(b) : b?.store ? "Занято ячеек: " + b.store.filter(Boolean).length + " из " + b.store.length : b && yard.holds(b) ? "Внутри есть вещи" : b || o.folk ? "" : o.t === "fire" ? "Стоит во дворе" : "Из старого дома";
+    const o = picked, b = o.built, jobs = o.hole || o.ruin ? yard.repairs(g.world, s, o) : [], next = isFort(b) && GRADES[(b.grade || 0) + 1], hurt = isFort(b) && b.hp < fortHp(b, s), short = (cost) => (missing(s, cost).length ? "dim" : "");
+    const more = sure ? "Вернётся: " + list(yard.refund(b)) : jobs.length ? (o.hole && !o.ruin ? "Через неё в дом заходят зомби" : "Часть материала уцелела") : isFort(b) ? GRADES[b.grade || 0].name + ", " + Math.ceil(b.hp) + " из " + fortHp(b, s) : b?.store ? "Занято ячеек: " + b.store.filter(Boolean).length + " из " + b.store.length : b && yard.holds(b) ? "Внутри есть вещи" : b || o.folk ? "" : o.t === "fire" ? "Стоит во дворе" : "Из старого дома";
     // Turning stays in the same corner, whether the thing stands or is in his hand.
     return '<div class="tray">' + what(picture(o), yard.titleOf(o), more && "<small>" + more + "</small>") + (b ? tool("scrap", glyph("trash"), sure ? "Точно?" : "Убрать", sure ? "red" : "") : "") +
       jobs.map((q) => tool("fix:" + q.k, q.k === "sweep" ? glyph("trash") : chips(q.cost), jobs.length > 2 && q.k === "mend" ? "Стена дома" : REPAIR[q.k], q.k === "sweep" ? "" : "gold " + (yard.barred(g.world, s, q) ? "dim" : short(q.cost)))).join("") +

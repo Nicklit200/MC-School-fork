@@ -1,6 +1,6 @@
 // Full screen windows: inventory, storehouse, stations, journal, map, settings.
-import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, SKILLS, RANKS, TOP, FIXES, FOLK, WEARS } from "./data.js";
-import { POCKETS, hasOne, slotCount, shift, split, tidy, pour, equip, unequip, dress, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, note, sumOf, built, fortHp, upgrade, repair, isFort, packSize, rank, bonus, price, points, canLearn, learn, canMend, mend, staffed, levelOf, nextLevel, canRaise, raise, rollCost } from "./inventory.js";
+import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, SKILLS, RANKS, TOP, FIXES, FOLK, WEARS, LEVELS, HEARTY, STURDY } from "./data.js";
+import { POCKETS, hasOne, slotCount, shift, split, tidy, pour, equip, unequip, dress, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, note, sumOf, built, fortHp, upgrade, repair, isFort, packSize, rank, bonus, price, points, canLearn, learn, canMend, mend, staffed, known, levelOf, nextLevel, canRaise, raise, rollCost } from "./inventory.js";
 import { glyph, mark, MARKS } from "./icons.js";
 import { play, setVolume } from "./sound.js";
 import { isGun, low, num, shots, shotsOf, sureOf } from "./guns.js";
@@ -120,32 +120,41 @@ export function createPanel(g) {
   // The bricks of the build window, the fire of furnace and stove, and so on.
   const STATION = { items: ["craft", "Сделать руками"], bench: ["craft", "Верстак"], gunbench: ["gun", "Оружейный верстак"], build: ["wall", "Стройка"], stove: ["fire", "Кухонная плита"], saw: ["craft", "Столярный стол"], furnace: ["fire", "Плавильная печь"] };
   const DO = { gunbench: "Собрать", stove: "Приготовить", saw: "Распилить", furnace: "Выплавить" };
+  // Who and what the next level takes, with the button.
+  function takes(next, b) {
+    const who = FOLK[next.who], home = !!s.folk[next.who], need = (ok, text) => '<li class="' + (ok ? "ok" : "") + '">' + glyph(ok ? "check" : "lock") + text + "</li>";
+    return '<ul class="needs">' + need(home, home ? who.name + ", " + who.job + ", живёт у вас" : "Нужен " + who.job + ": " + who.seek) +
+      (next.prints ? need(s.prints.length >= next.prints, "Части схемы: " + s.prints.length + " из " + next.prints) : "") + "</ul>" + mats(next.cost) + "<footer>" + btn(b === s.home ? "strengthen" : "raise", "Улучшить", "gold wide", !canRaise(s, b) || !!s.zone || !!s.wave) + "</footer>";
+  }
+  // The board with the plans: what the house is good for now, and what comes next.
+  function homely() {
+    const next = nextLevel(s.home), perks = ["На " + HEARTY + " больше здоровья, дома и в пути", "Ваши стены и ворота на " + Math.round((STURDY - 1) * 100) + "% крепче", "Насос: бутылка воды на склад каждые 8 минут"];
+    return '<section class="plan house"><small>Доска с планами</small><h1>' + (s.home.grade ? "Крепкий дом" : "Старый дом") + "</h1><p>" + (s.home.grade ? "Стены перетянуты, крыша не течёт, вода своя." : "Стены держатся, но зимы не переживут. По чертежу его можно перестроить.") + "</p>" + (next ? "<h3>Крепкий дом даст</h3>" : "") + '<ul class="needs">' + perks.map((v) => '<li class="' + (s.home.grade ? "ok" : "") + '">' + glyph(s.home.grade ? "check" : "plus") + v + "</li>").join("") + "</ul>" + (next ? takes(next, s.home) : "") + "</section>";
+  }
   function crafting() {
-    const all = Object.fromEntries([...Object.entries(BUILDS), ...Object.entries(RECIPES)].filter(([k]) => madeAt(k) === tab));
-    const bench = tab === "gunbench" ? built(s, tab) : null, next = nextLevel(bench);
+    const all = Object.fromEntries([...Object.entries(BUILDS), ...Object.entries(RECIPES)].filter(([k, r]) => madeAt(k) === tab && known(r)));
+    const bench = LEVELS[tab] ? built(s, tab) : null, next = nextLevel(bench);
     if (!all[recipe] && !(recipe === "up" && next)) recipe = Object.keys(all)[0];
     const cards = (next ? '<button data-op="recipe:up" class="card up' + (recipe === "up" ? " on" : "") + (canRaise(s, bench) ? " ready" : "") + '">' + art(tab) + "<span>Улучшить до " + (levelOf(s, tab) + 1) + " уровня</span></button>" : "") +
       Object.entries(all).map(([k, v]) => { const n = able(k, v); return '<button data-op="recipe:' + k + '" class="card' + (k === recipe ? " on" : "") + (n ? " ready" : "") + '">' + art(k) + "<span>" + (BUILDS[k] || ITEMS[k]).name + "</span>" + (n ? "<em>" + (RECIPES[k] && many(k) ? n : glyph("check")) + "</em>" : "") + (!staffed(s, v) ? "<u>" + glyph("lock") + (v.lvl > 1 ? "<b>" + v.lvl + "</b>" : "") + "</u>" : "") + "</button>"; }).join("");
     const can = Object.entries(all).filter(([k, v]) => able(k, v)).length;
-    const shelf = '<section class="recipes"><header>' + glyph(STATION[tab][0]) + "<h2>" + STATION[tab][1] + "</h2><span>" + (bench ? "Уровень " + levelOf(s, tab) : can ? "Можно сделать: " + can : "") + '</span></header><div class="list">' + cards + "</div>" + (tab === "build" ? "<footer>" + btn("arrange", glyph("move") + "Переставить вещи", "teal wide", !!(s.zone || s.wave)) + "</footer>" : "") + "</section>";
+    const shelf = '<section class="recipes"><header>' + glyph(STATION[tab][0]) + "<h2>" + STATION[tab][1] + "</h2><span>" + (bench && (next || bench.grade) ? "Уровень " + levelOf(s, tab) : can ? "Можно сделать: " + can : "") + '</span></header><div class="list">' + cards + "</div>" + (tab === "build" ? "<footer>" + btn("arrange", glyph("move") + "Переставить вещи", "teal wide", !!(s.zone || s.wave)) + "</footer>" : "") + "</section>";
     if (recipe === "up") {
-      const who = FOLK[next.who], home = !!s.folk[next.who], need = (ok, text) => '<li class="' + (ok ? "ok" : "") + '">' + glyph(ok ? "check" : "lock") + text + "</li>";
-      return shelf + '<section class="plan"><h1>Уровень ' + (levelOf(s, tab) + 1) + "</h1><p>Откроется: " + next.gives.map((k) => ITEMS[k].name.toLowerCase()).join(", ") + '.</p><ul class="needs">' + need(home, home ? who.name + ", " + who.job + ", живёт у вас" : "Нужен " + who.job + ": спасите его в месте «Грузовое депо»") +
-        (next.prints ? need(s.prints.length >= next.prints, "Части схемы: " + s.prints.length + " из " + next.prints) : "") + "</ul>" + mats(next.cost) + "<footer>" + btn("raise", "Улучшить", "gold wide", !canRaise(s, bench)) + "</footer></section>";
+      return shelf + '<section class="plan"><h1>Уровень ' + (levelOf(s, tab) + 1) + "</h1><p>Откроется: " + next.gives.map((k) => ITEMS[k].name.toLowerCase()).join(", ") + ".</p>" + takes(next, bench) + "</section>";
     }
     const r = all[recipe], build = !!BUILDS[recipe], it = build ? r : ITEMS[recipe], miss = Object.fromEntries(missing(s, r.cost)), done = r.once && s.built.some((b) => b.t === recipe), locked = !staffed(s, r);
     const several = !build && many(recipe), top = several ? most(s, recipe) : 0, n = several ? Math.max(1, Math.min(times, top || 1)) : 1;
     const stats = [r.n > 1 && num(r.n, "штука", "штуки", "штук") + " за раз", !build && facts(recipe), r.cells && "мест: " + r.cells].filter(Boolean).join(", "), where = build ? (r.shelf ? '<p class="have">' + shelves() + "</p>" : "") : have(recipe);
     return shelf +
       '<section class="plan make"><div class="blue">' + art(recipe) + "<h2>" + it.name + "</h2><small>" + (answer(recipe) || stats) + "</small>" + where + "</div><p" + (it.buff ? ' class="tale"' : "") + ">" + (build ? it.note : about(recipe, true)) + "</p>" + (it.buff ? '<p class="gain">' + glyph(BUFFS[it.buff].icon) + "<b>" + BUFFS[it.buff].name + ", " + it.long / 60 + " минут</b>" + BUFFS[it.buff].note + "</p>" : "") + mats(r.cost, n) +
-      (locked ? '<p class="warn">' + (built(s, r.at) ? "Нужен верстак " + r.lvl + " уровня." : "Сначала постройте дома: " + BUILDS[r.at].name.toLowerCase() + ".") + "</p>" : build && s.zone ? '<p class="warn">Поставить можно только дома.</p>' : "") +
+      (locked ? '<p class="warn">' + (r.who && !s.folk[r.who] ? "Нужен " + FOLK[r.who].job + ": " + FOLK[r.who].seek + "." : !r.at ? "" : built(s, r.at) ? "Сначала улучшите: " + BUILDS[r.at].name.toLowerCase() + ", уровень " + r.lvl + "." : "Сначала постройте дома: " + BUILDS[r.at].name.toLowerCase() + ".") + "</p>" : build && s.zone ? '<p class="warn">Поставить можно только дома.</p>' : "") +
       (several && !locked ? dial(top) : "") + "<footer>" + btn("make", done ? "Уже построено" : hasOne(s, recipe) ? "Уже есть" : (build ? "Разместить" : DO[tab] || "Создать") + (n * (r.n || 1) > 1 ? ", " + n * (r.n || 1) : ""), "gold wide", !!Object.keys(miss).length || locked || done || hasOne(s, recipe) || (build && (s.zone || s.wave))) + "</footer></section>";
   }
   const bill = (cost) => '<div class="mats">' + Object.entries(cost).map(([k, n]) => '<div class="' + (count(s, k) < n ? "short" : "") + '">' + art(k) + "<span>" + ITEMS[k].name + "</span><b>" + count(s, k) + " / " + n + "</b></div>").join("") + "</div>";
   function fortress() {
-    const b = store.wall, g = b.grade || 0, next = GRADES[g + 1], hp = fortHp(b), { fix } = GRADES[g], hurt = b.hp < hp, all = s.built.filter(isFort);
+    const b = store.wall, g = b.grade || 0, next = GRADES[g + 1], hp = fortHp(b, s), { fix } = GRADES[g], hurt = b.hp < hp, all = s.built.filter(isFort);
     return '<section class="plan narrow fort"><small>' + GRADES[g].name + "</small><h1>" + BUILDS[b.t].name + '</h1><div class="hold"><i class="line"><i style="width:' + (100 * b.hp) / hp + '%"></i></i><b>' + Math.ceil(b.hp) + " / " + hp + "</b></div>" +
-      '<div class="pair"><div><p>' + (next ? "Улучшить: " + next.name.toLowerCase() + ", прочность " + next.hp : "Это самая прочная стена") + "</p>" + (next ? bill(next.cost) + btn("grade", "Улучшить", "gold", !!missing(s, next.cost).length) : "") + "</div><div><p>" + (hurt ? "Починить полностью" : "Стена цела") + "</p>" + bill(fix) + btn("fix", "Починить", "teal", !hurt || !!missing(s, fix).length) + '</div></div><div class="stack">' + btn("fixall", "Починить все стены", "", !all.some((v) => v.hp < fortHp(v))) + btn("demolish", trash ? "Точно разобрать?" : "Разобрать", trash ? "red" : "", !!s.wave) + "</div></section>";
+      '<div class="pair"><div><p>' + (next ? "Улучшить: " + next.name.toLowerCase() + ", прочность " + fortHp({ grade: g + 1 }, s) : "Это самая прочная стена") + "</p>" + (next ? bill(next.cost) + btn("grade", "Улучшить", "gold", !!missing(s, next.cost).length) : "") + "</div><div><p>" + (hurt ? "Починить полностью" : "Стена цела") + "</p>" + bill(fix) + btn("fix", "Починить", "teal", !hurt || !!missing(s, fix).length) + '</div></div><div class="stack">' + btn("fixall", "Починить все стены", "", !all.some((v) => v.hp < fortHp(v, s))) + btn("demolish", trash ? "Точно разобрать?" : "Разобрать", trash ? "red" : "", !!s.wave) + "</div></section>";
   }
   // A broken wall of the house, or what is left of one of his own: what it takes to have a whole one again.
   const WHOLE = { mend: ["Собрать стену", "Будет целая стена дома, зомби её не сломают"], rebuild: ["Собрать заново", "Половина материала уцелела, стена будет деревянной"] };
@@ -276,7 +285,7 @@ export function createPanel(g) {
     const d = store;
     return '<section class="plan narrow dialog"><h1>' + d.title + "</h1><p>" + d.text + '</p><div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";
   }
-  const VIEWS = { packing: () => inventory() + packing(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, stock: () => inventory() + stock(), fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", rollCost(s).water).replace("%FOOD", rollCost(s).food) + "</dd>").join("") + "</dl></section>" };
+  const VIEWS = { home: homely, packing: () => inventory() + packing(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, stock: () => inventory() + stock(), fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", rollCost(s).water).replace("%FOOD", rollCost(s).food) + "</dd>").join("") + "</dl></section>" };
   // Makes what the gold button says. Two quick taps are one.
   function make() {
     const now = performance.now(), was = spots(recipe), n = now - lately < 260 ? 0 : g.craft(recipe, many(recipe) ? Math.max(1, Math.min(times, most(s, recipe) || 1)) : 1);
@@ -475,6 +484,7 @@ export function createPanel(g) {
     else if (cmd === "dress") { if (tracked(() => dress(s))) { play("equip"); g.say("Надето лучшее из того, что есть"); } else g.say("На вас уже лучшее"); }
     else if (cmd === "recipe") { recipe = a; times = 1; made = null; }
     else if (cmd === "raise") { if (g.improve(built(s, tab), raise)) { play("level"); g.say(BUILDS[tab].name + ": уровень " + levelOf(s, tab)); } }
+    else if (cmd === "strengthen") { if (g.strengthen()) play("level"); }
     // Only the plan changes, the list stays where it is.
     else if (cmd === "times") { times = Math.max(1, +a); play("click"); return redraw(); }
     else if (cmd === "roast") { const was = spots("roast"), n = g.roast(Math.min(times, pit.most(s))); times = 1; if (n) finished("roast", n, was); }
@@ -491,7 +501,7 @@ export function createPanel(g) {
     else if (cmd === "grade") { if (g.improve(store.wall, upgrade)) { play("build"); g.graded(); } }
     else if (cmd === "fix") { if (g.improve(store.wall, repair)) play("build"); }
     else if (cmd === "fixall") {
-      const hurt = s.built.filter((v) => isFort(v) && v.hp < fortHp(v)), n = hurt.filter((v) => g.improve(v, repair)).length;
+      const hurt = s.built.filter((v) => isFort(v) && v.hp < fortHp(v, s)), n = hurt.filter((v) => g.improve(v, repair)).length;
       play(n ? "build" : "full");
       g.say(n === hurt.length ? "Все стены починены" : "Починено " + n + " из " + hurt.length + ", не хватает материалов");
     } else if (cmd === "demolish") { if (!trash) trash = true; else { const b = store.wall; close(); return g.demolish(b); } }

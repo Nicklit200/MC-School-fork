@@ -8,7 +8,7 @@ import * as fire from '../../sever/campfire.js'
 // @ts-ignore: plain JS game module
 import * as guns from '../../sever/guns.js'
 // @ts-ignore: plain JS game module
-import { BUILDS, ITEMS, NODES, RECIPES } from '../../sever/data.js'
+import { BUILDS, ITEMS, NODES, RECIPES, LEVELS } from '../../sever/data.js'
 
 type Stack = { k: string; n: number; w?: number }
 type Goods = Record<string, number>
@@ -307,7 +307,7 @@ describe('Sever leaving home', () => {
 })
 
 describe('Sever stations', () => {
-  const ready = (more: object = {}) => game({}, {}, { built: Object.keys(BUILDS).filter((t) => BUILDS[t].once).map((t) => ({ t, x: 0, z: 0, rot: 0, ...(t === 'gunbench' ? { grade: 2 } : {}) })), ...more })
+  const ready = (more: object = {}) => game({}, {}, { built: Object.keys(BUILDS).filter((t) => BUILDS[t].once).map((t) => ({ t, x: 0, z: 0, rot: 0, ...(LEVELS[t] ? { grade: LEVELS[t].length } : {}) })), folk: { gunsmith: { x: 0, z: 0, t: 0 }, carpenter: { x: 0, z: 0, t: 0 }, smelter: { x: 0, z: 0, t: 0 } }, ...more })
   const stocked = (k: string, times = 1) => { const s = ready(); s.built.push(shelf('wardrobe')); for (const [i, n] of Object.entries(stock.times(RECIPES[k].cost, times))) stock.stow(s, i, n as number); return s }
 
   it('make everything at once from what lies on the shelves, for the full price', () => {

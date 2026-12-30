@@ -334,6 +334,8 @@ export function survivor(s) {
 }
 export const FACES = {
   gunsmith: { skin: 0xd39a78, hairColor: 0x8c8a86, hair: 0, beard: 2, top: 0x7a4a34, trim: 0x4a3324, jacket: true, vest: true, pants: 0x4a5058, boots: 0x3a2a20, cap: 0x3f4a44, capTrim: 0x59665c },
+  carpenter: { skin: 0xe0ab86, hairColor: 0x9a4f24, hair: 0, beard: 2, top: 0x9c3b2e, trim: 0x3a2a24, vest: true, pants: 0x3f4a5a, boots: 0x4a3424 },
+  smelter: { skin: 0xa8714d, hairColor: 0x1d1a18, hair: 5, beard: 3, top: 0x5a5148, trim: 0x2e2a26, vest: true, pants: 0x35383c, boots: 0x26211e },
 };
 // A crowd is drawn with one mesh per head instead of fifteen: every corner follows exactly one joint.
 const SKIN = std({});
@@ -493,6 +495,9 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, idle = 0, un
 
 // Items double as icons and as things in the hero's hand. Handles point up.
 export function item(k) {
+  // Stand-ins until these have a picture of their own.
+  const like = { chainsaw: "machete", drill: "pick", titanaxe: "axe", titanpick: "pick", blade: "machete", titan: "lead" }[k];
+  if (like) return item(like);
   const g = new Kit(), P = Math.PI;
   const handle = (l, r = 0.045) => g.add("wood", cyl, 0xffffff, [0, l / 2 - 0.12, 0], [r * 1.6, l, r * 1.6]);
   if (k === "bat") g.add("wood", lathe([[0.001, -0.12], [0.05, -0.115], [0.05, -0.085], [0.028, -0.07], [0.03, 0.15], [0.058, 0.5], [0.062, 0.72], [0.04, 0.78], [0.001, 0.79]]), 0xffd9a4).add("plain", cyl, 0x40251a, [0, 0.03, 0], [0.066, 0.2, 0.066]);
@@ -672,8 +677,8 @@ export function tree(i, kind = "tree") {
 }
 
 const LOGS = { birchlog: [0xe9e4d8, 0xe3c896], oaklog: [0x9a7860, 0xc79a62], maplelog: [0xb4a698, 0xf0d6ac] }, PLANKS = { plank: [0xd9a868, 0xe6ba7c, 0xf0c88c], birchplank: [0xe0d6bc, 0xeae2cc, 0xf6f0de], oakplank: [0x6a4a34, 0x76543c, 0x866248], mapleplank: [0xb8683c, 0xc87a4a, 0xd88e5c] };
-const ROCKS = { lead: [0x6f7884, 0x525a66], sulfur: [0xe6c93a, 0xc9a52a] };
-const INGOT = { ingot: 0xaab6bd, copperbar: 0xc9703c, steel: 0x5f7f9c };
+const ROCKS = { titan: [0x6f8796, 0x8fc4e0], lead: [0x6f7884, 0x525a66], sulfur: [0xe6c93a, 0xc9a52a] };
+const INGOT = { titanbar: 0x9fc6dc, ingot: 0xaab6bd, copperbar: 0xc9703c, steel: 0x5f7f9c };
 const bar = new T.CylinderGeometry(0.5, 0.71, 1, 4).rotateY(Math.PI / 4).toNonIndexed();
 // Player built barriers: 2 units wide, three grades, solid, with a slit or a door.
 function fort(t, grade) {
@@ -706,6 +711,8 @@ function fort(t, grade) {
 }
 // seed: which of the many shelves of its kind it is.
 export function scenery(t, grade = 0, seed) {
+  // Stand-ins until these have a picture of their own.
+  if (t === "lodge" || t === "adit" || t === "mine") return scenery("hut", grade, seed);
   if (["wall", "loop", "gate"].includes(t)) return fort(t, grade);
   if (SHELVES[t]) { const { b, ends } = shelf(t, grade, seed); return unpack(b, ends, seed); }
   const g = new Kit(), P = Math.PI;
@@ -783,8 +790,8 @@ export function scenery(t, grade = 0, seed) {
     for (let i = 0; i < 3; i++) g.add("shiny", box, 0x3c464c, [-1.04, 0.9 + i * 0.28, 0], [0.05, 0.07, 0.7]);
     if (grade > 1) g.add("shiny", cyl, 0xc7d0d4, [1.12, 0.9, 0], [0.12, 1.8, 0.12]).add("shiny", box, 0xc23a28, [1.02, 1.7, 0.12], [0.3, 0.34, 0.5]).add("shiny", cone, 0xd3dade, [1.02, 1.42, 0.24], [0.08, 0.3, 0.08], [P, 0, 0]).add("metal", box, 0x6d7d86, [1.05, 1.05, 0.12], [0.44, 0.06, 0.5]);
   }
-  if (t === "lead" || t === "sulfur") {
-    const [a, b] = ROCKS[t], bright = t === "lead" ? 0xaab4c0 : 0xffe45a;
+  if (t === "lead" || t === "sulfur" || t === "titan") {
+    const [a, b] = ROCKS[t], bright = t === "lead" ? 0xaab4c0 : t === "titan" ? 0xbfe8ff : 0xffe45a;
     rock(0x77757e, [0, 0.4, 0], [1.35, 1.15, 1.2]); rock(a, [0.5, 0.35, 0.3], [0.75, 0.75, 0.7]); rock(b, [-0.5, 0.25, 0.35], [0.7, 0.6, 0.65]); rock(a, [-0.1, 0.9, -0.05], [0.7, 0.55, 0.65]);
     for (let i = 0; i < 6; i++) g.add("shiny", stones[i % stones.length], bright, [Math.sin(i * 1.9) * 0.55, 0.45 + (i % 3) * 0.28, Math.cos(i * 1.9) * 0.5], [0.2, 0.24, 0.2], [i, i, 0]);
   }

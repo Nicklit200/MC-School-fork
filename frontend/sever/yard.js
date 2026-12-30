@@ -98,7 +98,7 @@ const drop = (world, o) => { world.remove(o); o.g.removeFromParent(); dispose(o.
 // Twigs, stones and grass make room at once. They would be gone after the next start anyway.
 const clear = (world, x, z) => { for (const v of [...world.objects]) if (v.node && !v.r && Math.hypot(v.x - x, v.z - z) < 1.5) drop(world, v); };
 function raise(world, s, { t, x, z, rot = 0 }) {
-  const { cells, name } = BUILDS[t], b = { t, x, z, rot, ...(cells && !isShelf({ t }) ? { store: Array(cells).fill(null) } : {}), ...(FORT.includes(t) ? { grade: 0, hp: fortHp({}) } : {}) };
+  const { cells, name } = BUILDS[t], b = { t, x, z, rot, ...(cells && !isShelf({ t }) ? { store: Array(cells).fill(null) } : {}), ...(FORT.includes(t) ? { grade: 0, hp: fortHp({}, s) } : {}) };
   if (FORT.includes(t)) sweepAt(world, s, x, z);
   clear(world, x, z);
   s.built.push(b);
