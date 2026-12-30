@@ -163,7 +163,7 @@ describe('parent homework dashboard', () => {
   });
 
   it('shows how well a checked homework was solved, with the mistakes on request', async () => {
-    const mistake = { number: '3a', topic: 'Деление дробей', missing: false, studentAnswer: '1/2', correctAnswer: '2/3', note: 'Не перевёрнута вторая дробь.' };
+    const mistake = { number: '3a', topic: 'Деление дробей', task: '3/4 : 9/8', missing: false, studentAnswer: '1/2', correctAnswer: '2/3', note: 'Не перевёрнута вторая дробь.' };
     vi.mocked(parentApi.children).mockResolvedValue([child({ homeworks: [
       homework({ submitted: true, submittedAt: '2026-11-26T10:00:00Z', check: { running: false, correct: 7, total: 10, byTeacher: false,
         mistakes: [mistake, { ...mistake, number: '4', missing: true, studentAnswer: '' }] } }),
@@ -176,8 +176,11 @@ describe('parent homework dashboard', () => {
     expect(within(row).getByText('Правильно 7 из 10')).toBeInTheDocument();
     expect(within(row).getByText('Проверено автоматически, возможны неточности')).toBeInTheDocument();
     expect(within(row).getByText('Показать ошибки (2)').closest('details')).not.toHaveAttribute('open');
-    expect(row).toHaveTextContent('Ответ: 1/2 · Правильно: 2/3');
-    expect(row).toHaveTextContent('Нет ответа');
+    // Exercises and answers are typeset: real fractions, not "3/4".
+    expect(row.querySelectorAll('.parent-result__task .mfrac').length).toBeGreaterThanOrEqual(2);
+    expect(row.querySelector('[data-kind="given"] .mfrac')).not.toBeNull();
+    expect(row.querySelector('[data-kind="right"] .mfrac')).not.toBeNull();
+    expect(row).toHaveTextContent('нет ответа');
     expect(screen.getByText('Проценты').closest('.parent-dashboard__homework')).toHaveTextContent('Проверяем решение…');
     expect(screen.getByText('Степени').closest('.parent-dashboard__homework')!.querySelector('.parent-result')).toBeNull();
   });

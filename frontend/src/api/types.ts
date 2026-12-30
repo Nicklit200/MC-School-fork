@@ -36,7 +36,7 @@ export interface TeacherInvitation { teacher: User; invitationToken: string; inv
 export interface StudentInvitation { student: User; invitationToken: string; invitationExpiresAt: string; }
 export interface ParentInvitation { parent: User; invitationToken: string | null; invitationExpiresAt: string | null; }
 /** How well a handed-in homework was solved; absent when it was not checked. */
-export interface ParentHomeworkCheck { running: boolean; correct: number | null; total: number | null; byTeacher: boolean; mistakes: { number: string; topic: string; missing: boolean; studentAnswer: string; correctAnswer: string; note: string }[]; }
+export interface ParentHomeworkCheck { running: boolean; correct: number | null; total: number | null; byTeacher: boolean; mistakes: { number: string; topic: string; /** The exercise itself; empty for checks made before it was stored. */ task: string; missing: boolean; studentAnswer: string; correctAnswer: string; note: string }[]; }
 export interface ParentHomeworkStatus { check?: ParentHomeworkCheck | null; homeworkId: string; startDate: string; hasWorksheet: boolean; filename: string | null; submitted: boolean; submittedAt: string | null; deadlineAt: string; overdue: boolean; submittedLate: boolean; totalCards: number; learnedCards: number; }
 export interface ParentChildStatus { studentId: string; studentName: string; homeworkAssignedToday: number; homeworkCompletedToday: number; homeworkOpenToday: number; cardsDueToday: number; homeworks: ParentHomeworkStatus[]; }
 export interface ParentAccountChild { id: string; fullName: string; }

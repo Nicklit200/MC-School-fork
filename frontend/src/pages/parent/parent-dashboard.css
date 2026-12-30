@@ -449,3 +449,12 @@
 .parent-result details[open] > summary::before { transform:rotate(90deg); }
 .parent-result ul { list-style:none; margin:0; padding:0; }
 .parent-result li { padding:10px 0; border-top:1px solid var(--border); overflow-wrap:anywhere; }
+.parent-result .katex { font-size:1.55em; }
+.parent-result .muted .katex { font-size:1.3em; }
+.parent-result .morning-error-katex { display:inline-block; max-width:100%; overflow-x:auto; overflow-y:hidden; vertical-align:middle; }
+.parent-result__task { margin:8px 0; font-size:17px; }
+.parent-result dl { display:flex; flex-wrap:wrap; gap:8px 28px; margin:8px 0; }
+.parent-result dt { font-size:13px; color:var(--muted); }
+.parent-result dd { margin:2px 0 0; min-height:32px; display:flex; align-items:center; font-weight:600; }
+.parent-result [data-kind='given'] dd { color:#f5a5a5; }
+.parent-result [data-kind='right'] dd { color:#93d6bd; }

@@ -41,7 +41,9 @@ class ParentHomeworkCheckIntegrationTest extends AbstractIntegrationTest {
         assertThat(result.total()).isEqualTo(3);
         assertThat(result.byTeacher()).isFalse();
         assertThat(result.mistakes()).extracting(ParentHomeworkCheck.Mistake::number).containsExactly("2", "3");
+        assertThat(result.mistakes().get(0).task()).isEqualTo("2+3");
         assertThat(result.mistakes().get(1).missing()).isTrue();
+        assertThat(result.mistakes().get(1).task()).as("checked before the exercise was stored").isEmpty();
         assertThat(find(homeworks, resubmitted)).as("belongs to an older submission").isNull();
         assertThat(find(homeworks, unchecked)).isNull();
         assertThat(find(homeworks, running).running()).isTrue();
@@ -71,7 +73,7 @@ class ParentHomeworkCheckIntegrationTest extends AbstractIntegrationTest {
                 INSERT INTO homework_checks(homework_id, state, correct, total, tasks, submitted_at)
                 SELECT h.id, ?, ?, ?, CAST(? AS jsonb), """ + submitted + " FROM homeworks h WHERE h.id = ?", state, correct, total,
                 """
-                [{"number":"1","status":"correct"},{"number":"2","status":"wrong","studentAnswer":"4","correctAnswer":"5"},
+                [{"number":"1","status":"correct"},{"number":"2","status":"wrong","task":"2+3","studentAnswer":"4","correctAnswer":"5"},
                  {"number":"3","status":"missing","correctAnswer":"6"}]
                 """, homework);
     }

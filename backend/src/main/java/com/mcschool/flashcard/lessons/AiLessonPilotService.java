@@ -1125,7 +1125,7 @@ public class AiLessonPilotService {
 
     /** One page's prepared solution for the teacher's answers panel. */
     /** One checked task of a handed-in homework. status: correct, wrong, missing or unreadable. */
-    public record HomeworkTaskCheck(String number, String topic, String status, String studentAnswer, String correctAnswer, String note) {}
+    public record HomeworkTaskCheck(String number, String topic, String status, String studentAnswer, String correctAnswer, String note, String task) {}
     private record HomeworkTaskChecks(List<HomeworkTaskCheck> tasks) {}
     static final String HOMEWORK_CHECK_PROMPT = """
             Ты проверяешь сданную домашнюю работу ученика по математике. На страницах лист с заданиями (PDF)
@@ -1133,7 +1133,8 @@ public class AiLessonPilotService {
             Найди КАЖДОЕ пронумерованное задание листа. Подпункты a), b), c) считай отдельными заданиями
             с номером вида "3a". Для каждого задания сам пересчитай правильный ответ и сравни с ответом ученика.
             Поля: number - номер как в листе; topic - короткая тема по-русски из 2-5 слов, например
-            "Деление десятичных дробей"; status - correct, если ответ ученика верный; wrong, если неверный;
+            "Деление десятичных дробей"; task - сам пример или уравнение из листа без ответа ученика, например
+            "3/4 : 9/8" или "2x + 3 = 11", а для текстовой задачи её суть одним коротким предложением; status - correct, если ответ ученика верный; wrong, если неверный;
             missing, если ответа нет; unreadable, если запись нельзя уверенно прочитать;
             studentAnswer - ответ ученика коротко, как он написан, или пустая строка; correctAnswer - верный ответ;
             note - для wrong одно короткое предложение по-русски, в чём ошибка, иначе пустая строка.
@@ -1157,10 +1158,10 @@ public class AiLessonPilotService {
         input.add(Map.of("role","user","content",content));
         var text = Map.of("type","string","maxLength",400);
         var task = Map.of("type","object","properties",Map.of(
-                "number",text,"topic",text,
+                "number",text,"topic",text,"task",text,
                 "status",Map.of("type","string","enum",List.of("correct","wrong","missing","unreadable")),
                 "studentAnswer",text,"correctAnswer",text,"note",text),
-                "required",List.of("number","topic","status","studentAnswer","correctAnswer","note"),"additionalProperties",false);
+                "required",List.of("number","topic","task","status","studentAnswer","correctAnswer","note"),"additionalProperties",false);
         var schema = Map.of("type","object","properties",Map.of("tasks",Map.of("type","array","items",task)),
                 "required",List.of("tasks"),"additionalProperties",false);
         var payload = new LinkedHashMap<String,Object>();

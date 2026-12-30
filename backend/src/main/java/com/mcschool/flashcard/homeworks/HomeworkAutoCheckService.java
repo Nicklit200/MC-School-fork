@@ -125,7 +125,7 @@ public class HomeworkAutoCheckService {
         List<HomeworkTaskCheck> stored = null;
         if (!tasks.isEmpty()) {
             stored = tasks.stream().map(t -> new HomeworkTaskCheck(blank(t.number()), blank(t.topic()), t.status(),
-                    blank(t.studentAnswer()), blank(t.correctAnswer()), blank(t.note()))).toList();
+                    blank(t.studentAnswer()), blank(t.correctAnswer()), blank(t.note()), "")).toList();
             correct = (int) stored.stream().filter(t -> "correct".equals(t.status())).count();
             total = (int) stored.stream().filter(t -> !"unreadable".equals(t.status())).count();
         } else {

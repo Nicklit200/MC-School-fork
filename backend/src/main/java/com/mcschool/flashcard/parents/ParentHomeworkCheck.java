@@ -15,7 +15,7 @@ public record ParentHomeworkCheck(
         List<Mistake> mistakes
 ) {
     /** A wrong task, or one without an answer ({@code missing}). */
-    public record Mistake(String number, String topic, boolean missing, String studentAnswer, String correctAnswer, String note) {}
+    public record Mistake(String number, String topic, String task, boolean missing, String studentAnswer, String correctAnswer, String note) {}
 
     /** Null when there is no result to show: never checked, the check failed, or no task was found. */
     static ParentHomeworkCheck of(Check check) {
@@ -25,7 +25,7 @@ public record ParentHomeworkCheck(
         List<Mistake> mistakes = !(check.tasks() instanceof List<?> tasks) ? List.of() : tasks.stream()
                 .filter(Map.class::isInstance).map(Map.class::cast)
                 .filter(task -> "wrong".equals(task.get("status")) || "missing".equals(task.get("status")))
-                .map(task -> new Mistake(text(task, "number"), text(task, "topic"), "missing".equals(task.get("status")),
+                .map(task -> new Mistake(text(task, "number"), text(task, "topic"), text(task, "task"), "missing".equals(task.get("status")),
                         text(task, "studentAnswer"), text(task, "correctAnswer"), text(task, "note")))
                 .toList();
         return new ParentHomeworkCheck(false, check.correct(), check.total(), "MANUAL".equals(check.source()), mistakes);
