@@ -5,7 +5,7 @@ import { survivor, human, FACES, infected, beast, pose, item, dispose, textures 
 import { createWorld, prepare, lootFor } from "./world.js";
 import { createPanel } from "./panel.js";
 import { createBuilder } from "./builder.js";
-import { aside, barred, crumble, novel, repairs, scrap, titleOf } from "./yard.js";
+import { aside, barred, crumble, hindrance, novel, repairs, scrap, titleOf } from "./yard.js";
 import { glyph, MARKS } from "./icons.js";
 import { ROADS, RUN, firstLock, isRun, left, lockOf, opensWith, trip } from "./roads.js";
 import { BACK, NEWS, WHY, depart, grounded, lack } from "./cycle.js";
@@ -706,23 +706,17 @@ function chase(dt) {
   s.follow.left -= n;
   ambush(mate, n, s.zone > 1 || seasoned());
 }
-// Finds a free spot for a home, the closer to the station he works at the better.
+// Finds a free spot for a home, the closer to the station he works at the better, and one where the tent may really stand.
 function settle() {
-  const { k } = s.follow, b = built(s, FOLK[k].at) || { x: -4, z: 4 };
-  let best = null, bd = 1e9;
-  for (const room of [2.6, 1.7]) {
-    for (let x = -17; x <= 17; x++) for (let z = -17; z <= 16; z++) {
-      if ((x > 0.5 && x < 19.5 && z > -14.5 && z < -0.5) || Math.hypot(x - 4.6, z - 4.4) < 3) continue;
-      const d = Math.hypot(x - b.x, z - b.z);
-      if (d >= bd || d < 3) continue;
-      if (world.objects.some((o) => (o.r || o.hw || o.ruin) && Math.hypot(o.x - x, o.z - z - 0.5) < room + (o.ruin ? 1 : o.r || Math.max(o.hw, o.hd)) * 0.6)) continue;
-      bd = d;
-      best = { x, z };
-    }
-    if (best) break;
+  const { k } = s.follow, b = built(s, FOLK[k].at) || { x: -4, z: 4 }, list = [];
+  for (let x = -17; x <= 17; x++) for (let z = -17; z <= 16; z++) {
+    if ((x > 0.5 && x < 19.5 && z > -14.5 && z < -0.5) || Math.hypot(x - 4.6, z - 4.4) < 3) continue;
+    const d = Math.hypot(x - b.x, z - b.z), room = world.objects.reduce((m, o) => (o.r || o.hw || o.ruin ? Math.min(m, Math.hypot(o.x - x, o.z - z - 0.5) - (o.ruin ? 1 : o.r || Math.max(o.hw, o.hd)) * 0.6) : m), 9);
+    if (d >= 3 && room > 1.7) list.push({ x, z, d: d + (room < 2.6 ? 50 : 0) });
   }
+  const at = list.sort((a, c) => a.d - c.d).find(({ x, z }) => !hindrance(world, s, { t: "camp", x, z, rot: 0, folk: k })) || { x: -15, z: 14 };
   // raw: the tent stands where there was room, the player has not said yet where he wants it.
-  s.folk[k] = { ...(best || { x: -15, z: 14 }), t: s.time, raw: 1 };
+  s.folk[k] = { x: at.x, z: at.z, t: s.time, raw: 1 };
   s.follow = null;
   load();
 }

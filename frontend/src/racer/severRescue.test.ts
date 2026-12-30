@@ -164,7 +164,8 @@ describe('Sever rescue in the game', () => {
     // The page is gone before he has chosen: nothing is lost.
     expect(again().folk.smelter.raw).toBe(1)
     choose()
-    expect([g.builder.on, g.builder.hand?.t, g.builder.hand?.folk]).toEqual([true, 'camp', 'smelter'])
+    // It is green where it comes up: he may leave it there with one press.
+    expect([g.builder.on, g.builder.hand?.t, g.builder.hand?.folk, g.builder.hand?.no]).toEqual([true, 'camp', 'smelter', ''])
     const spot = [[-12, 10], [-14, 2], [-10, -8], [-15, 12], [8, 12], [-6, 14]].find(([x, z]) => { g.builder.aim(x, z); return !g.builder.hand.no })!
     expect(spot, 'a free place').toBeTruthy()
     const { x, z } = g.builder.hand
