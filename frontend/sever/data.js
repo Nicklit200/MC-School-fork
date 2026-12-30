@@ -530,7 +530,7 @@ export const CHAPTERS = [
     { say: "Ствол, затвор, пружина. Соберу как конструктор.", tasks: [t("craft:pistol", 1, "Собрать пистолет из частей", "craft:pistol"), t("craft:powder", 3, "Смешать порох из серы и угля", "craft:powder")] },
   ] },
   { title: "Мотор", story: "Дальше дубового леса на велосипеде не уехать. Мотоцикл можно собрать и самому, были бы части.", steps: [
-    { say: "Рама, бак, колёса, мотор. Где-то всё это ржавеет.", tasks: [t("own:frame", 1, "Найти раму", "part:frame"), t("own:tyre", 2, "Найти мотоколёса", "part:tyre"), t("own:gastank", 1, "Найти бензобак", "part:gastank"), t("own:block", 1, "Найти двигатель", "part:block")] },
+    { say: "Рама, бак, колёса. Где-то всё это ржавеет.", tasks: [t("own:frame", 1, "Найти раму", "part:frame"), t("own:tyre", 2, "Найти мотоколёса", "part:tyre"), t("own:gastank", 1, "Найти бензобак", "part:gastank"), t("own:block", 1, "Найти двигатель", "part:block")] },
     { tasks: [t("build:garage", 1, "Построить гараж", "build:garage"), t("build:moto", 1, "Собрать мотоцикл", "build:moto")] },
   ] },
   { title: "Золотые руки", story: "Машину в одиночку не поднять. За дубовым лесом видели человека, который чинил всё, что ездит.", steps: [
