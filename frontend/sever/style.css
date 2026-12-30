@@ -1,3 +1,4 @@
+@import "./plans.css";
 /* The page around the frame passes the safe area as --st, --sr, --sb and --sl. */
 :root { --st: 0px; --sr: 0px; --sb: 0px; --sl: 0px; --teal: #3fd0bb; --gold: #e8b23c; --ink: #e9efe9; --dim: #a9b7b0; --u: min(1vw, 1.95vh); --top: max(calc(var(--u) * 1.8), 8px); --side: max(calc(var(--u) * 3), 12px); }
 * { box-sizing: border-box; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -124,6 +125,9 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #floats .warn { color: #f0a23a; }
 #floats .miss { background: none; color: #dfe4e2; font-size: 1.15em; text-shadow: 0 1px 3px #000; }
 #speech { background: #0c1412cc; padding: 0.55em 0.9em; max-width: 24em; white-space: normal; width: max-content; }
+/* Words through the door of the lodge: warm, as the light behind it. */
+.voice { position: absolute; left: 0; top: 0; margin: 0; width: max-content; max-width: min(19em, 40vw); padding: 0.5em 0.85em; background: #1d140be0; border: 1px solid #ffb45a88; color: #ffe9c4; text-align: center; text-wrap: balance; }
+.voice:after { content: ""; position: absolute; left: 50%; bottom: -0.42em; width: 0.7em; height: 0.7em; margin-left: -0.35em; background: #1d140b; border: solid #ffb45a88; border-width: 0 1px 1px 0; transform: rotate(45deg); }
 #waypoint { width: 1em; height: 1em; }
 #waypoint:not(.off):before { content: ""; position: absolute; inset: 0; background: var(--gold); transform: rotate(45deg); box-shadow: 0 0 0 2px #2b1f0899, 0 0 12px #ffbe3c; }
 #waypoint i { position: absolute; inset: -0.4em; }
@@ -285,6 +289,12 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .story li.ok svg { color: #4bd34e; }
 .story li b { margin-left: auto; font-weight: 500; }
 .story .note { margin-top: auto; }
+.folk li { align-items: flex-start; gap: 0.8em; font-size: 1em; padding: 0.5em 0.6em; background: #0c151380; }
+.folk li > span { flex: 1; display: grid; gap: 0.15em; line-height: 1.25; }
+.folk li b { margin: 0; color: var(--ink); }
+.folk li small { color: var(--dim); }
+.folk li button { flex: none; min-width: 8em; min-height: 44px; font-size: 0.86em; background: #16211eb0; }
+.folk li button.on { color: #ffe2a0; border: 1px solid var(--gold); }
 .atlas { position: relative; flex: 1; border: 1px solid #ffffff22; overflow: hidden; }
 .atlas > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pin { position: absolute; transform: translate(-50%, -0.9em); flex-direction: column; text-shadow: 0 1px 3px #000; }
@@ -294,6 +304,14 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .pin small { color: var(--teal); }
 .pin.on i { outline: 3px solid var(--teal); outline-offset: 3px; }
 .pin:after { content: ""; position: absolute; inset: -14px; }
+/* Smoke over the wood: somebody is alive there. */
+.plume { position: absolute; left: 50%; top: 0.2em; pointer-events: none; }
+.plume b { position: absolute; left: -0.45em; bottom: 0; width: 0.9em; height: 0.9em; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #e6e2d8, #a9aba8 55%, #8a908e00 72%); opacity: 0; animation: plume 4.8s linear infinite; }
+.plume b:nth-child(2) { animation-delay: -1.2s; } .plume b:nth-child(3) { animation-delay: -2.4s; } .plume b:nth-child(4) { animation-delay: -3.6s; }
+@keyframes plume { 0% { opacity: 0; transform: translate(0, 0) scale(0.35); } 12% { opacity: 0.85; } 60% { opacity: 0.55; } 100% { opacity: 0; transform: translate(0.9em, -3.6em) scale(1.9); } }
+@media (prefers-reduced-motion: reduce) { .plume b { animation-play-state: paused; } }
+.afar { display: flex; align-items: center; gap: 0.5em; color: #9fe8b4; }
+.afar svg { flex: none; width: 1.25em; height: 1.25em; }
 .risk0 { color: #47b4dd !important; } .risk1 { color: #5fcf62 !important; } .risk2, .risk4 { color: #f0a93a !important; } .risk3 { color: #ee5540 !important; }
 .risk5, .risk6 { color: #c79bff !important; }
 .view-map .plan { width: calc(var(--u) * 27); padding-top: calc(var(--u) * 4); }
@@ -718,6 +736,13 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .brought i b { font-weight: 500; }
 .brought .rest { align-content: center; color: var(--dim); }
 .brought .rest b { font-size: 1.3em; color: var(--ink); }
+/* What the mine brings next, or what lies in its cart. */
+.belt { display: flex; justify-content: center; gap: 0.3em; margin: 0.7em 0 0.5em; }
+.belt .art { width: 2.9em; height: 2.6em; background-color: #ffffff1c; }
+.belt.on .art:first-child { outline: 2px solid var(--teal); }
+.belt.on .art:not(:first-child) { opacity: 0.5; }
+.brought ul { list-style: none; margin: 0.5em 0 0; padding: 0; display: grid; gap: 0.15em; font-size: 0.95em; line-height: 1.25; }
+.brought ul b { margin-right: 0.5em; font-weight: 500; color: #bff5ea; }
 .brought p { max-width: 26em; margin: 0.5em auto 0; font-size: 0.95em; line-height: 1.25; }
 @media (prefers-reduced-motion: reduce) { .brought, .brought i { animation: none; } }
 
@@ -750,3 +775,12 @@ h1, h2, p { margin: 0; font-weight: 500; }
   .mine footer button:not(.square), .store:not(.stock) footer button:not(.square) { flex: 1 1 0; min-width: 0; padding: 0; font-size: 0.88em; }
 }
 @media (max-height: 350px) { .view-settings .plan, .view-settings .stack { gap: 5px; } .view-settings .slide input { height: 26px; } }
+
+/* What the people at home say: a small bubble over the head, --tail is where the head is. */
+#chatter { --tail: 50%; --own: #d9a46a; position: fixed; left: 0; top: 0; width: max-content; max-width: 17em; padding: 0.3em 0.7em 0.38em; background: #101a18e0; border-bottom: 2px solid var(--own); font-size: 1em; line-height: 1.24; pointer-events: none; animation: chatter 0.16s ease-out; }
+#chatter::after { content: ""; position: absolute; left: var(--tail); top: 100%; margin: 2px 0 0 -6px; border: 6px solid transparent; border-top-color: var(--own); border-bottom: 0; }
+#chatter b { display: block; font-size: 0.86em; font-weight: 500; line-height: 1.15; color: var(--own); }
+#chatter.carpenter { --own: #e8795a; }
+#chatter.smelter { --own: #86bdd2; }
+@keyframes chatter { from { opacity: 0; } }
+body:has(#overlay:not([hidden])) #chatter { display: none; }

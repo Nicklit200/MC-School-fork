@@ -5,7 +5,7 @@ import { gather } from "./stock.js";
 import { rekindle } from "./campfire.js";
 import { line, lines } from "./people.js";
 import { settled } from "./income.js";
-import { ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, FOLK, HEARTY, STURDY } from "./data.js";
+import { ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STURDY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const BIGPACK = 25;
@@ -47,7 +47,8 @@ export function fresh() {
     // The storehouse, see stock.js. It bears the name of the box that once was all of it.
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("water", 2), make("bolts", 3), ...Array(STORE - 5).fill(null)],
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
-    folk: {}, follow: null, prints: [], track: "main",
+    // cast: who sits in the lodge, in the adit, in the cage, drawn when the game begins, see people.js.
+    folk: {}, follow: null, cast: {}, prints: [], track: "main",
     // The old house has a level like a station. What the base brings by itself is counted in income.
     home: { t: "house", grade: 0 }, income: {},
     // What he had in his hand before he took the saw, see power.js.
@@ -211,7 +212,9 @@ export const level = (s) => {
 export const cureOf = (s, k) => Math.round((ITEMS[k].hp || 0) * (ITEMS[k].quick && rank(s, "health") >= 5 ? 1.25 : 1));
 export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health"))) + (buffed(s, "tough") ? 30 : 0) + (s.home?.grade ? HEARTY : 0);
 // Better ones do the same work: the first of them he has in his hand or in the backpack.
-export const KIN = { axe: ["chainsaw", "titanaxe", "axe"], pick: ["drill", "titanpick", "pick"] };
+export const KIN = { axe: ["chainsaw", "axe"], pick: ["titanpick", "pick"],
+  // What boards give way to.
+  boards: ["chainsaw", "axe", "crowbar"] };
 export function findTool(s, k) {
   const kin = KIN[k] || [k], bag = s.bag.slice(0, slotCount(s));
   if (kin.includes(s.gear.weapon?.k)) return s.gear.weapon;
@@ -275,8 +278,7 @@ export function afterDeath(s) {
 export const built = (s, t) => (t === "house" ? s.home : s.built.find((b) => b.t === t)) || null;
 // Stations keep their level in "grade", like walls do.
 export const levelOf = (s, t) => (built(s, t)?.grade || 0) + 1;
-// Nothing as long as the one it takes cannot be found yet.
-export const nextLevel = (b) => { const n = LEVELS[b?.t]?.[b.grade || 0]; return n && !FOLK[n.who].soon ? n : null; };
+export const nextLevel = (b) => LEVELS[b?.t]?.[b.grade || 0] || null;
 export const canRaise = (s, b) => { const n = nextLevel(b); return !!n && !!s.folk[n.who] && s.prints.length >= (n.prints || 0) && !missing(s, n.cost).length; };
 export function raise(s, b) {
   if (!canRaise(s, b)) return false;
@@ -289,8 +291,6 @@ export function raise(s, b) {
 // Is the station for this recipe there and good enough?
 // The stove belongs to the house, everything else has to be built.
 export const staffed = (s, r) => (!r.who || !!s.folk[r.who]) && (!r.at || r.at === "stove" || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1)));
-// Things of somebody who is not in the game yet are not spoken of.
-export const known = (r) => !FOLK[r.who]?.soon;
 // The side lines run beside the campaign and are read from the state, so any save can join: the people, see people.js,
 // and the closed doors.
 export const errands = (s) => { const list = [...lines(s), burglarLine(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };
@@ -357,8 +357,11 @@ function repace(s) {
   return s;
 }
 // What he cut and picked is away for a while. Boxes are full again on the next trip.
-export function gone(s, id, grows) {
+const lucky = (k, at) => Math.sin(at * 999 + k.slice(2) * 77) > 0;
+// slow: it takes its whole time, no luck helps.
+export function gone(s, id, grows, slow) {
   s.taken[id] = grows || !s.zone ? s.time : -1e9;
+  while (slow && lucky(id, s.taken[id])) s.taken[id] += 0.0007;
   delete s.rests[id];
 }
 // A box he looked into keeps what he leaves there: neither a run that is broken off nor a new start fills it again.
@@ -366,7 +369,6 @@ export function leaves(s, id, list) { s.rests[id] = list; }
 // On arrival enemies and boxes are back. Of what grows half is back by luck, the rest takes its time. The luck of a
 // tree is settled when it falls, so going in and out again does not help.
 export function regrow(s, zone) {
-  const lucky = (k, at) => Math.sin(at * 999 + k.slice(2) * 77) > 0;
   for (const k of Object.keys(s.rests)) if (k.startsWith(zone + ":")) delete s.rests[k];
   if (zone) for (const [k, at] of Object.entries(s.taken)) if (k.startsWith(zone + ":") && (s.time - at > REGROW || lucky(k, at))) delete s.taken[k];
 }
@@ -411,6 +413,8 @@ export function restore(raw, oldRaw) {
     const s = JSON.parse(raw);
     if (s?.v === 2 && Array.isArray(s.bag)) {
       const base = fresh();
+      // From before there was a carpenter: he is told once that somebody can be found.
+      if (!s.home && s.count?.["open:chest"]) s.news = { ...s.news, folk: true };
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);

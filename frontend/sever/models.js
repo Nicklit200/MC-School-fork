@@ -5,7 +5,11 @@ import tiles from "./tiles.json";
 import { LOOKS } from "./data.js";
 import { apart, rand, reseed } from "./dice.js";
 import { SHELVES, shelf } from "./shelves.js";
+import { lodge, pointer, woodsman } from "./lodge.js";
 import { chainsaw } from "./saw.js";
+import { mine } from "./mine.js";
+import { forge, isTitan, thing, vein } from "./titan.js";
+import { home } from "./homes.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -147,6 +151,7 @@ function stoneGeo(n) {
   return g;
 }
 const stones = [3, 41, 95, 377].map(stoneGeo);
+export { stones };
 const caps = {};
 // Bodies of a crowd are built from coarser pieces: there may be twenty of them in the picture.
 let rough = false;
@@ -266,6 +271,7 @@ export function human(o) {
     b.add("plain", cyl, 0x5b6046, [0, 0.52, -0.2], [0.13, 0.4, 0.13], [0, 0, Math.PI / 2]);
     for (const i of [-1, 1]) b.add("plain", box, 0x3b2b1d, [i * 0.115, 0.27, 0.11], [0.04, 0.42, 0.045], [0.06, 0, 0]);
   }
+  o.more?.(b, "torso", w);
   b.mesh(torso);
   // Long coats and gowns hang from the hips.
   if (o.coat) new Kit().add("plain", lathe([[0.17, 0.06], [0.19, -0.1], [0.225, -0.42], [0.235, -0.5], [0.001, -0.48]]), o.coat, [0, 0, 0], [w * 1.02, 1, 0.8]).mesh(hips);
@@ -299,15 +305,19 @@ export function human(o) {
   if (o.beard === 1) h.add("plain", ball, color.setHex(skin).lerp(new T.Color(c), 0.45).getHex(), [0, 0.058, 0.035], [0.17, 0.13, 0.175]);
   if (o.beard === 2) h.add("plain", ball, c, [0, 0.04, 0.045], [0.18, 0.16, 0.18]);
   if (o.beard > 1) h.add("plain", box, c, [0, 0.084, 0.118], [0.082, 0.02, 0.022]);
+  o.more?.(h, "head", w);
   h.mesh(head);
   const arms = [], legs = [];
   for (const i of [-1, 1]) {
     const up = joint(torso, i * 0.212 * w, 0.435), low = joint(up, 0, -0.27), hand = joint(low, 0, -0.27, 0.01);
     const fat = o.jacket ? 1.18 : o.wide ? 1.25 : 1;
-    new Kit().add("plain", capsule(0.062, 0.2), top, [0, -0.13, 0], [fat, 1.12, fat]).add("plain", ball, top, [0, -0.005, 0], [0.135 * fat, 0.15, 0.15 * fat]).mesh(up);
+    const u = new Kit().add("plain", capsule(0.062, 0.2), top, [0, -0.13, 0], [fat, 1.12, fat]).add("plain", ball, top, [0, -0.005, 0], [0.135 * fat, 0.15, 0.15 * fat]);
+    o.more?.(u, "sleeve", w);
+    u.mesh(up);
     const bare = o.bare || (o.torn && i > 0);
     const l = new Kit().add("plain", capsule(0.05, 0.19), bare ? skin : top, [0, -0.11, 0], [bare ? 0.92 : fat, 1, bare ? 0.92 : fat]);
     if (o.jacket) l.add("plain", cyl, o.trim, [0, -0.22, 0], [0.12, 0.045, 0.12]);
+    o.more?.(l, "arm", w);
     l.mesh(low);
     new Kit().add("plain", ball, o.gloves ?? skin, [0, -0.02, 0.01], [0.075, 0.115, 0.095]).add("plain", ball, o.gloves ?? skin, [i * -0.03, -0.005, 0.045], [0.032, 0.075, 0.035]).mesh(hand);
     arms.push({ up, low, hand });
@@ -335,7 +345,7 @@ export function survivor(s) {
 }
 export const FACES = {
   gunsmith: { skin: 0xd39a78, hairColor: 0x8c8a86, hair: 0, beard: 2, top: 0x7a4a34, trim: 0x4a3324, jacket: true, vest: true, pants: 0x4a5058, boots: 0x3a2a20, cap: 0x3f4a44, capTrim: 0x59665c },
-  carpenter: { skin: 0xe0ab86, hairColor: 0x9a4f24, hair: 0, beard: 2, top: 0x9c3b2e, trim: 0x3a2a24, vest: true, pants: 0x3f4a5a, boots: 0x4a3424 },
+  carpenter: { skin: 0xe4b08c, hairColor: 0xb4541c, hair: 0, beard: 2, top: 0xb23a28, pants: 0x46536a, boots: 0x54391f, wide: 1.17, bare: true, more: woodsman },
   smelter: { skin: 0xa8714d, hairColor: 0x1d1a18, hair: 5, beard: 3, top: 0x5a5148, trim: 0x2e2a26, vest: true, pants: 0x35383c, boots: 0x26211e },
 };
 // A crowd is drawn with one mesh per head instead of fifteen: every corner follows exactly one joint.
@@ -383,6 +393,7 @@ function clone({ g, names: q, joints }) {
   m.bind(new T.Skeleton(bones, bones.map(() => new T.Matrix4())), new T.Matrix4());
   return { g: bones[0], hips: bones[q.hips], torso: bones[q.torso], head: bones[q.head], hold: bones[q.hold], arms: q.arms.map(([up, low, hand]) => ({ up: bones[up], low: bones[low], hand: bones[hand] })), legs: q.legs.map(([up, low]) => ({ up: bones[up], low: bones[low] })) };
 }
+export { fuse, clone };
 export function infected(kind) {
   const v = Math.floor(Math.random() * 5), key = kind + v;
   if (!bodies[key]) { rough = true; bodies[key] = apart(kind.length * 991 + kind.charCodeAt(0) * 37 + v * 4513, () => fuse(dead(kind, v))); rough = false; }
@@ -496,8 +507,9 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, idle = 0, un
 
 // Items double as icons and as things in the hero's hand. Handles point up.
 export function item(k) {
+  if (isTitan(k)) return thing(k);
   // Stand-ins until these have a picture of their own.
-  const like = { drill: "pick", titanaxe: "axe", titanpick: "pick", blade: "machete", titan: "lead" }[k];
+  const like = { engine: "motor", titanpick: "pick", blade: "machete", titan: "lead" }[k];
   if (like) return item(like);
   const g = new Kit(), P = Math.PI;
   if (k === "chainsaw") return chainsaw(g, { box, cyl, ball, torus, capsule });
@@ -602,6 +614,7 @@ export function item(k) {
   if (k === "bigpack") g.add("canvas", ball, 0xb8c4a0, [0, 0.42, 0], [0.86, 1.1, 0.6]).add("canvas", box, 0x98a484, [0, 0.24, 0.3], [0.5, 0.36, 0.16]).add("plain", cyl, 0x4a5c4a, [0, 0.98, 0.02], [0.24, 0.86, 0.24], [0, 0, P / 2]).add("plain", box, 0x3b2b1d, [-0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x3b2b1d, [0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("canvas", box, 0x98a484, [0.44, 0.3, 0], [0.16, 0.4, 0.34]).add("canvas", box, 0x98a484, [-0.44, 0.3, 0], [0.16, 0.4, 0.34]);
   // Pictures of what stands at home are taken from the thing itself.
   if (["furnace", "saw", "gunbench", "loop", "gate", "siren", "bike", "sofa", "table", "chair", "stove", "cabinet", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
+  if (k === "mine") return { mesh: (at) => { const m = mine(); m.rotation.set(0.22, -1.12, 0, "XYZ"); at?.add(m); return m; } };
   // A shelf half full: so one sees at once what it is for.
   if (SHELVES[k]) return { mesh: (at) => { const m = scenery(k, 2, 5); at?.add(m); return m; } };
   return g;
@@ -713,9 +726,15 @@ function fort(t, grade) {
 }
 // seed: which of the many shelves of its kind it is.
 export function scenery(t, grade = 0, seed) {
+  if (t === "lodge") return lodge(grade);
+  if (t === "arrow") return pointer();
+  if (t === "mine") return mine();
+  if (t === "titan") return vein();
+  if (t === "furnace" && grade > 0) return forge();
   // Stand-ins until these have a picture of their own.
-  if (t === "lodge" || t === "adit" || t === "mine") return scenery("hut", grade, seed);
+  if (t === "adit" || t === "mine") return scenery("hut", grade, seed);
   if (["wall", "loop", "gate"].includes(t)) return fort(t, grade);
+  if (t === "camp" || t === "hut") return home(t, grade);
   if (SHELVES[t]) { const { b, ends } = shelf(t, grade, seed); return unpack(b, ends, seed); }
   const g = new Kit(), P = Math.PI;
   const rock = (tint, at, size, r = rand() * 6) => g.add("rock", pick(stones), tint, at, size, [0, r, 0]);
@@ -805,23 +824,6 @@ export function scenery(t, grade = 0, seed) {
   }
   if (t === "print") {
     g.add("wood", box, 0x9b8767, [0, 0.3, 0], [0.8, 0.6, 0.6]).add("shiny", cyl, 0x2f6fae, [0, 0.72, 0], [0.2, 0.9, 0.2], [0, 0.4, P / 2]).add("plain", box, 0x7fc4ff, [0, 0.62, 0.2], [0.55, 0.02, 0.3], [0.1, 0.3, 0]).add("glow", ball, 0x7fd0ff, [0, 1.15, 0], [0.12, 0.12, 0.12]);
-  }
-  if (t === "camp") {
-    for (const i of [-1, 1]) g.add("canvas", box, 0xa8a070, [-0.35, 0.72, i * 0.5], [1.7, 0.05, 1.5], [i * 0.98, 0, 0]);
-    g.add("wood", cyl, 0x8a6a4c, [-0.35, 1.32, 0], [0.07, 1.9, 0.07], [0, 0, P / 2]);
-    for (let i = 0; i < 6; i++) g.add("wood", box, i % 2 ? 0xe0c294 : 0xc9a878, [0.95, 0.06 + (i >> 1) * 0.1, (i % 2) * 0.28 - 0.14], [0.8, 0.08, 0.24], [0, 0.1 * i, 0]);
-  }
-  if (t === "hut") {
-    planks(g, 2.8, 2.4, 0.08, 0x9b8767);
-    for (let y = 0; y < 8; y++) {
-      const tone2 = y % 2 ? 0xb08a5e : 0x9c784f, h = 0.24 + y * 0.24;
-      g.add("wood", box, tone2, [0, h, -1.12], [2.7, 0.22, 0.12]);
-      for (const x of [-1.32, 1.32]) g.add("wood", box, tone2, [x, h, 0], [0.12, 0.22, 2.3]);
-      for (const x of [-0.92, 0.92]) g.add("wood", box, tone2, [x, h, 1.12], [0.86, 0.22, 0.12]);
-    }
-    g.add("wood", box, 0x6a4a34, [0, 0.95, 1.1], [0.92, 1.75, 0.07]).add("shiny", ball, 0xe0b040, [0.32, 0.95, 1.16], [0.07, 0.07, 0.07]).add("glow", box, 0xffc870, [0.92, 1.2, 1.19], [0.4, 0.4, 0.03]);
-    for (const i of [-1, 1]) g.add("metal", box, 0x7a4a38, [0, 2.4, i * 0.68], [3.1, 0.08, 1.65], [i * 0.5, 0, 0]);
-    g.add("brick", box, 0xc9aeb0, [-0.9, 2.75, -0.5], [0.34, 0.9, 0.34]);
   }
   if (t === "siren") {
     g.add("wood", box, 0xa08d6c, [0, 1.3, 0], [0.16, 2.6, 0.16]).add("metal", box, 0x6d7d86, [0, 0.75, 0.13], [0.34, 0.46, 0.14]).add("glow", ball, 0xff5a3c, [0, 0.85, 0.21], [0.12, 0.12, 0.06]).add("shiny", box, 0xc23a28, [0, 2.6, 0], [0.24, 0.24, 0.24]);
