@@ -77,9 +77,9 @@ function firewood(q, out, from, to) {
   q.wood(box, 0xd8a878, [(from + to) / 2, 0.33, out * 0.25], [to - from + 0.1, 0.05, 0.22], undefined, 1.6);
 }
 function lantern(q, x, out) {
-  q.add("shiny", box, IRON, [x, 1.72, out * 0.26], [0.035, 0.035, 0.24]).add("shiny", box, IRON, [x, 1.62, out * 0.17], [0.05, 0.26, 0.03]);
-  const z = out * 0.36;
-  q.add("shiny", cone, IRON, [x, 1.68, z], [0.25, 0.11, 0.25]).add("shiny", box, IRON, [x, 1.36, z], [0.19, 0.03, 0.19]).add("glow", box, 0xffd98a, [x, 1.5, z], [0.12, 0.23, 0.12]);
+  q.add("shiny", box, IRON, [x, 1.72, out * 0.23], [0.035, 0.035, 0.18]).add("shiny", box, IRON, [x, 1.62, out * 0.17], [0.05, 0.26, 0.03]);
+  const z = out * 0.3;
+  q.add("shiny", cone, IRON, [x, 1.68, z], [0.23, 0.11, 0.23]).add("shiny", box, IRON, [x, 1.36, z], [0.19, 0.03, 0.19]).add("glow", box, 0xffd98a, [x, 1.5, z], [0.12, 0.23, 0.12]);
   for (const i of [-1, 1]) for (const j of [-1, 1]) q.add("shiny", box, IRON, [x + i * 0.075, 1.5, z + j * 0.075], [0.022, 0.26, 0.022]);
   q.shine(0xffa040, [x, 1.5, z + out * 0.09], 1.3, 1.3).shine(0xffc060, [x, 1.5, z + out * 0.1], 0.6, 0.6).shine(0xff9234, [x - 0.3, 0.12, z + out * 0.7], 3.4, 2.8, true);
 }

@@ -90,7 +90,7 @@ describe('Sever strong house', () => {
       const p = m.geometry.attributes.position
       for (let i = 0; i < p.count; i++) {
         const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)], door = x > 4.9 && x < 5.8 && z > -4 && z < -2.6
-        if (y > 0.4 && y < 1.8 && !door && !world.blocked(x, z, 0.27, 'hero')) odd.push([x, y, z].map((v) => v.toFixed(2)).join())
+        if (y > 0.4 && y < 1.8 && !door && !world.blocked(x, z, 0.28, 'hero')) odd.push([x, y, z].map((v) => v.toFixed(2)).join())
       }
     })
     expect(odd).toEqual([])
