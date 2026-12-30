@@ -83,10 +83,10 @@ export const ITEMS = {
   minigun: { name: "Миниган", slot: "gun", dmg: 25, rate: 0.07, range: 11, aim: 64, auto: true, spin: 0.8, slow: 0.4, pierce: 2, sound: "burst", wear: 500, note: "Раскручивается почти секунду и замедляет вас, зато косит толпу." },
   axe: { name: "Топор", slot: "weapon", dmg: 16, rate: 0.7, reach: 1.7, wear: 45, note: "Рубит деревья. При добыче герой сам берёт его из рюкзака." },
   pick: { name: "Кирка", slot: "weapon", she: true, dmg: 15, rate: 0.75, reach: 1.7, wear: 45, note: "Разбивает валуны и железные жилы. При добыче герой сам берёт её из рюкзака." },
-  // Power tools run as long as the button is held. power: what they cut besides zombies, cut: seconds for one blow into it.
-  // arc: how far to each side it reaches, many: how many it hurts at once, stop: how often a bite interrupts a blow.
-  // slow: how fast he walks while it runs, loud: how far it is heard, core: what is left when it is used up.
-  chainsaw: { name: "Бензопила", slot: "weapon", power: "wood", she: true, dmg: 14, rate: 0.2, reach: 2, arc: 0.9, many: 3, stop: 0.35, slow: 0.65, loud: 12, cut: 0.25, wear: 160, core: "engine", note: "Валит дерево за секунду и режет всех, кто перед вами. Пилит, пока держите кнопку. Слышно на весь лес." },
+  // Power tools run as long as the button is held. power: what they cut besides zombies. bite: how many blows of a simple
+  // tool one of theirs is worth. slow: how fast he walks while they run. wear: so many cuts, one in a tree counts only
+  // "ease" of it. loud: how far away they are heard.
+  chainsaw: { name: "Бензопила", slot: "weapon", power: "wood", she: true, dmg: 17, rate: 0.16, reach: 1.7, wear: 90, bite: 0.6, ease: 0.42, slow: 0.7, loud: 14, note: "Валит дерево за секунду и режет всех, кто перед вами. Пилит, пока держите кнопку. Слышно на весь лес." },
   titanpick: { name: "Титановая кирка", slot: "weapon", she: true, dmg: 17, rate: 0.7, reach: 1.7, wear: 135, bite: 1.5, note: "Бьёт быстрее обычной и служит втрое дольше." },
   blade: { name: "Титановый клинок", slot: "weapon", dmg: 44, rate: 0.5, reach: 1.9, wear: 240, note: "Лёгкий и острый. Лучшее холодное оружие." },
   // One at a time. It is no weapon: it saves the hero once from a zombie that holds him on the road.

@@ -22,6 +22,7 @@ import { ROLL, covered, pairs, somersault, upright } from "./roll.js";
 import { rollCost, tire, weak } from "./inventory.js";
 import { createPuffs } from "./puffs.js";
 import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten } from "./blows.js";
+import { createPower, powered } from "./power.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
 const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
@@ -110,8 +111,9 @@ function icon(k) {
   if (["hide", "jacket", "jeans"].includes(k)) holder.rotation.x = 0.1;
   if (["meat", "roast"].includes(k)) holder.rotation.x = 0.95;
   // Guns lie on their side with the muzzle to the right.
-  if (ITEMS[k]?.slot === "gun") { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); holder.rotation.set(0.3, -0.35, 0.42); }
+  if (ITEMS[k]?.slot === "gun" || powered(k)) { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); holder.rotation.set(0.3, -0.35, 0.42); }
   if (k === "crossbow") holder.rotation.set(1.05, -0.1, 0.5);
+  if (powered(k)) holder.rotation.set(0.34, -0.5, 0.72);
   if (k === "nailbat") holder.rotation.set(0.3, 0.4, -0.75);
   const bounds = new T.Box3().setFromObject(holder, true), size = bounds.getSize(new T.Vector3()), mid = bounds.getCenter(new T.Vector3()), c = document.createElement("canvas");
   shoot(holder, c, 160, 160, () => {
@@ -137,6 +139,7 @@ function drawFigure(dt) {
   f.t += dt;
   pose(f.rig, { idle: f.t });
   if (s.gear.weapon && !f.spin) { f.rig.arms[1].up.rotation.x = 0.1; f.rig.arms[1].low.rotation.x = -0.9; }
+  if (powered(s.gear.weapon?.k) && !f.spin) power.brace(f.rig, s.gear.weapon.k, f.rig.hold.children.at(-1), STILL);
   f.rig.g.rotation.y = 0.25 + Math.sin(f.t * 0.5) * (f.spin ? 0.9 : 0.35);
   shoot(f.rig.g, f.canvas, b.width * d, b.height * d, () => { studioCam.position.set(0, 1.25, 5.3); studioCam.lookAt(0, 0.93, 0); });
 }
@@ -187,11 +190,11 @@ bits.frustumCulled = false;
 bits.count = 0;
 bits.setColorAt(0, bc);
 scene.add(bits);
-function burst(x, y, z, colors, n = 8, power = 1, size = 0.09) {
+function burst(x, y, z, colors, n = 8, power = 1, size = 0.09, way = null) {
   for (let i = 0; i < n; i++) {
     if (bitData.length > 105) bitData.shift();
     const a = Math.random() * 7, v = (0.6 + Math.random() * 1.6) * power;
-    bitData.push({ x, y: y + floorY, z, g: floorY + 0.03, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 1.2 + Math.random() * 2.4 * power, r: a, c: colors[i % colors.length], s: size * (0.5 + Math.random()), t: 0.9 + Math.random() * 0.7 });
+    bitData.push({ x, y: y + floorY, z, g: floorY + 0.03, vx: Math.cos(a) * v + (way?.x || 0), vz: Math.sin(a) * v + (way?.z || 0), vy: 1.2 + Math.random() * 2.4 * power, r: a, c: colors[i % colors.length], s: size * (0.5 + Math.random()), t: 0.9 + Math.random() * 0.7 });
   }
 }
 function moveBits(dt) {
@@ -323,6 +326,7 @@ function load(arrive) {
   corpses = [];
   job = way = swingAt = null;
   swing = 0;
+  power.stop();
   getUp();
   world = createWorld(scene, s, arrive);
   tide = hunt = null;
@@ -732,6 +736,8 @@ function breakIn(o) {
   if (tool) hold(tool.k);
   // What was done before a fight stays done.
   job = { ...BREAKOUT[o.t], o, t: o.done || 0, done: () => freed(o) };
+  // A saw goes through the boards in half the time, with a sound of its own.
+  if (powered(tool?.k)) Object.assign(job, { motor: tool, sound: "" });
 }
 function ambush(o, n) {
   for (let i = 0, tries = 0; i < n && tries < 60; tries++) {
@@ -799,6 +805,8 @@ function closestFoe(range) {
 }
 function attack() {
   if (swing > 0 || paused || placing) return;
+  // A tool with a motor runs as long as this is asked for.
+  if (powered(s.gear.weapon?.k)) { job = null; gunAt = 0; hold(s.gear.weapon.k); return power.press(); }
   const w = weapon(), f = closestFoe(w.reach + 0.5);
   job = null;
   swing = swingLen = w.rate / (1 + bonus(s, "melee") / 2);
@@ -835,6 +843,13 @@ function strike() {
   for (const other of foes) if (!other.spec.animal && !hidden(other) && dist(other, f) < 5) other.alert = true;
   if (f.hp <= 0) kill(f);
 }
+// The chainsaw, see power.js.
+const STILL = { run: 0, load: 0, fell: 0, sway: 0, pull: 0, step: 0, move: 0, crouch: 0 };
+const power = createPower({
+  s, burst, float, noise, kill, say, changed, play, hidden, isBoss, isBig, dist, chop, fail, gap: (o) => gap(o), reachOf: (o) => reachOf(o),
+  get foes() { return foes; }, get world() { return world; }, get facing() { return facing; }, set facing(a) { facing = a; },
+  puff: (x, y, z, hex, wide, long) => puffs.add(x, y + floorY, z, hex, wide, long), shake: (v) => (shake = Math.max(shake, v)), fight: () => (combat = 6),
+});
 // Firearms. The gun has its own slot and button, so the melee weapon stays at hand.
 const gun = () => ITEMS[s.gear.gun?.k];
 const sparks = Array.from({ length: 6 }, () => { const m = new T.Mesh(new T.BoxGeometry(0.035, 0.035, 1), new T.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, depthWrite: false, fog: false, toneMapped: false })); m.visible = false; m.life = 0; scene.add(m); return m; });
@@ -1268,6 +1283,7 @@ const JUNK = { titan: [0x8fc4e0, 0x6e7a88], lead: [0x6f7884, 0x525a66], maize: [
 function work(dt) {
   const { o } = job, n = o.node;
   job.t += dt;
+  if (job.motor && power.work(o, job.motor)) job.t += dt;
   if (job.rest) {
     // A quiet while on the sofa. Whoever comes too close wakes him.
     if (s.hp >= maxHp(s) || foes.some((f) => f.alert && !f.spec.timid && dist(f) < 10)) return (job = null);
@@ -1296,6 +1312,7 @@ function work(dt) {
   const tool = findTool(s, n.tool);
   if (!tool) return (job = null);
   hold(tool.k);
+  if (powered(tool.k)) return void power.work(o, tool);
   swing = swingLen = 0.58;
   struck = false;
   swingAt = o;
@@ -1323,19 +1340,23 @@ const nowhere = () => (knows(s) ? "Склад и рюкзак полны. Пос
 function chop(o) {
   const n = o.node, tool = findTool(s, n.tool);
   if (!tool || !world.objects.includes(o)) return;
-  o.left = (o.left ?? n.hits) - 1;
-  o.shake = 0.3;
-  shake = 0.06;
-  play(isTree(o.t) ? "chop" : "mine");
-  burst(o.x + (s.x - o.x) * 0.3, 0.9, o.z + (s.z - o.z) * 0.3, JUNK[o.t], 7, 0.9);
+  o.left = (o.left ?? n.hits) - (ITEMS[tool.k].bite || 1);
+  // The saw makes its own noise and its own chips, and it wears with every cut.
+  const motor = powered(tool.k);
+  if (!motor) {
+    o.shake = 0.3;
+    shake = 0.06;
+    play(isTree(o.t) ? "chop" : "mine");
+    burst(o.x + (s.x - o.x) * 0.3, 0.9, o.z + (s.z - o.z) * 0.3, JUNK[o.t], 7, 0.9);
+  }
   if (o.left > 0) return;
   job = null;
   const got = reap(o);
-  if (!got) return void (o.left = 1);
+  if (!got) { o.left = 1; return false; }
   if (isTree(o.t)) { play("fall"); o.fell = Math.atan2(o.x - s.x, o.z - s.z); } else { play("crumble"); burst(o.x, 0.5, o.z, JUNK[o.t], 16, 1.3, 0.17); }
   event("cut:" + o.t);
   collect(o, got);
-  if (wearOut(s, tool)) { play("break"); fail(ITEMS[tool.k].name + (ITEMS[tool.k].she ? " сломалась" : " сломался")); changed(); }
+  if (!motor && wearOut(s, tool)) { play("break"); fail(ITEMS[tool.k].name + (ITEMS[tool.k].she ? " сломалась" : " сломался")); changed(); }
 }
 function collect(o, { n: amount, home }) {
   const [k] = o.node.gives;
@@ -1405,7 +1426,7 @@ function place(t) {
   builder.open({ t });
 }
 // Whatever his hands and feet were doing stops.
-function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; job = way = null; }
+function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; job = way = null; power.stop(); }
 const builder = createBuilder({
   s, R, cam, sun, scene, say, burst, changed, improve,
   gainXp: (n) => { if (novel(s, s.built.at(-1)?.t)) gainXp(n); }, art: (k) => panel.art(k), eye: () => camAt, graded: () => event("up"),
@@ -1483,6 +1504,7 @@ press("use", () => { using = true; use(); }, () => (using = false));
 press("sneak", (e) => duck(e.timeStamp));
 press("auto", () => { setAuto(!auto); play("click"); });
 press("quick", heal);
+press("saw", () => power.swap());
 press("fire", () => { firing = true; fire(); }, () => (firing = false));
 const openBuild = () => (s.zone ? fail("Строить можно только на базе") : panel.open("craft", { tab: "build", recipe: aim.button === "build" ? aim.k : "wall" })), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: "items", recipe: aim.k } : { tab: "items" }), journal: () => panel.open("journal"), skills: () => panel.open("skills") };
 $("dock").innerHTML = [["skills", "Навыки"], ["journal", "Журнал"], ["craft", "Крафт"], ["pack", "Рюкзак"]].map(([k, t]) => '<button data-k="' + k + '" aria-label="' + t + '">' + glyph(k) + "</button>").join("");
@@ -1526,6 +1548,7 @@ window.addEventListener("keydown", (e) => {
   if (k === "KeyH") heal();
   if (k === "KeyQ") { firing = true; fire(); firing = false; }
   if (k === "KeyB") openBuild();
+  if (k === "KeyR" && !$("saw").hidden) power.swap();
   if (k === "KeyF") setAuto(!auto);
   if (k === "KeyX" || k === "ControlLeft") duck(e.timeStamp);
 });
@@ -1609,6 +1632,8 @@ function advanceAuto() {
   const f = closestFoe(4.2);
   if (f && !f.spec.timid && (f.alert || dist(f) < 2.4)) {
     if (s.hp < maxHp(s) * 0.4) heal();
+    // With the saw he fights only himself. In automatic mode he takes what he had before.
+    if (!power.yields()) { setAuto(false); return fail("Рядом зомби: держите кнопку удара"); }
     if (dist(f) <= weapon().reach + 0.3) { way = null; return attack(); }
     return walkTo(f, f);
   }
@@ -1746,11 +1771,11 @@ function moveHero(dt) {
       }
     }
   }
-  const moving = !!(dx || dz), speed = (sneaking ? 2.3 : 4.5) * (buffed(s, "swift") ? 1.15 : 1) * pace * (swing > 0 ? 0.42 : gunAt > 2 ? gun()?.slow || 0.6 : 1) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1);
+  const moving = !!(dx || dz), speed = (sneaking ? 2.3 : 4.5) * (buffed(s, "swift") ? 1.15 : 1) * pace * (swing > 0 ? 0.42 : gunAt > 2 ? gun()?.slow || 0.6 : power.slow()) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1);
   going = [dx, dz];
   if (moving) {
     const turn = Math.atan2(dx, dz) - facing;
-    if (swing <= 0) facing += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 13);
+    if (swing <= 0 && !power.busy) facing += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 13);
     const px = s.x, pz = s.z;
     slide(s, dx * speed * dt, dz * speed * dt, girth(), "hero");
     if (world.place?.step(s)) { tideAt = 0; hunt = null; }
@@ -2133,7 +2158,8 @@ function hud() {
     box2.children[1].textContent = Math.max(0, Math.ceil(f.hp));
     box2.querySelector("i i").style.width = (100 * Math.max(0, f.hp)) / f.spec.hp + "%";
   }
-  set($("hit"), wearRing(w) + (w ? panel.art(w.k) : glyph("fist")));
+  set($("hit"), wearRing(w) + (w ? panel.art(w.k) : glyph("fist")) + power.tally(w));
+  power.hud($("hit"), $("saw"), set, panel.art, glyph("fist"));
   const at = cure(), q = at && at[0][at[1]];
   set($("quick"), q ? panel.art(q.k) + "<b>" + q.n + "</b>" : glyph("heart"));
   $("quick").classList.toggle("dim", !q);
@@ -2289,6 +2315,7 @@ function update(dt) {
   if (auto) advanceAuto();
   if (paused) return;
   gunTick(dt);
+  power.tick(dt, (hitting || keys.has("Space")) && swing <= 0 && !firing);
   reinforce(dt);
   if (job && !way) {
     if (gap(job.o) > reachOf(job.o) + 0.4) job = null;
@@ -2324,6 +2351,7 @@ function update(dt) {
   const toil = job && ["pry", "grind"].includes(job.sound);
   if (toil) hold(job.sound === "pry" ? "crowbar" : "cutter");
   pose(hero, { phase, move: hero.move, crouch: job?.rest ? 1 : toil ? 0.12 : job && !job.o.node?.tool ? Math.max(crouch, 0.4) * 1.05 : crouch, act: swing > 0 ? 1 - swing / swingLen : toil && job.sound === "pry" ? 0.3 + Math.sin(clock * 7) * 0.16 : 0, idle: clock, aim: toil && job.sound === "grind" ? 1 + Math.random() * 0.12 : gunAt > 0 && swing <= 0 && !job ? 1 + recoil : 0, chop: !!s.gear.weapon || !!swingAt?.node });
+  power.brace(hero, held?.k, held?.m, { step: phase, move: hero.move, crouch });
   floorY += (foot(s) - floorY) * Math.min(1, dt * 14);
   hero.g.position.set(s.x, floorY, s.z);
   // He rests on the sofa, not in front of it.
