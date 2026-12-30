@@ -20,9 +20,9 @@ const carry = (m, n, many) => { const what = n + ":" + many; if (m.what !== what
 // One step of the cart. Returns true at the moment when its load falls into the box.
 export function drive(s, m, dt) {
   const q = s.income.mine, wait = q && !s.zone ? q.wait : 0, rest = rests(s);
-  // A mine that has just been built has shown nothing yet. One that stood here before has nothing to catch up on, and its
-  // full cart stands where it stood.
-  if (m.seen === null) { m.seen = q ? q.n : 0; m.run = +!!(wait || rest); }
+  // A mine that has just been built has shown nothing yet, not even the piece that was booked in the same moment. One that
+  // stood here before has nothing to catch up on, and its full cart stands where it stood.
+  if (m.seen === null) { m.seen = !q || (q.n === 1 && s.time - q.t < 1) ? 0 : q.n; m.run = +!!(wait || rest); }
   if (m.spill >= 0) {
     const was = m.spill;
     m.spill += dt;
@@ -45,7 +45,7 @@ export function drive(s, m, dt) {
 }
 
 // ---------- in words ----------
-const low = (k) => ITEMS[k].name.toLowerCase(), sec = (s) => { const t = Math.max(1, Math.ceil(until(s))); return t > 60 ? "минуту с небольшим" : t + " с"; };
+const low = (k) => ITEMS[k].name.toLowerCase(), sec = (s) => { const t = Math.max(1, Math.ceil(until(s))); return t > 75 ? "полторы минуты" : t > 50 ? "минуту" : t + " с"; };
 const next = (s) => SOURCES.mine.what(s.income.mine.n);
 // Beside the button with the hand.
 export function label(s) {
@@ -60,5 +60,5 @@ export function tale(s, art = () => "") {
   const kinds = Object.keys(often).sort((a, b) => often[b] - often[a]).map(low);
   const now = !q ? "" : q.wait ? "<b>Склад полон.</b> В вагонетке ждёт: " + q.wait + " из " + most + ". Поставьте ещё полку, и она разгрузится." : rests(s) ? "<b>Вагонетка полная.</b> Её разгрузят, когда вы вернётесь из следующей вылазки." : "<b>Сейчас поднимают:</b> " + low(next(s)) + ", будет через " + sec(s) + ".";
   return "Сама поднимает руду и возит её на склад, до " + trip + " кусков между вылазками. Чаще всего " + kinds.slice(0, 2).join(" и ") + ", реже " + kinds.slice(2).join(", ") + "." +
-    (q ? '<span class="belt' + (q.wait || rests(s) ? "" : " on") + '">' + nth(q.n, q.wait || FULL).map(art).join("") + "</span>" : "<br>") + now;
+    (q ? '<span class="belt' + (q.wait || rests(s) ? "" : " on") + '">' + nth(q.n, q.wait || FULL).map((k) => art(k)).join("") + "</span>" : "<br>") + now;
 }
