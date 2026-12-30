@@ -351,8 +351,8 @@ describe('Sever combine in the game', () => {
     for (const k of ['ignite', 'mow', 'thresh', 'bump']) expect(heard.some(([q]) => q === k), k).toBe(true)
     // It is over: he says so, and as long as somebody is left he stays up there.
     const words: string[] = []
-    let out: number | null = null
-    out = run(40, () => { s.hp = 100; const v = voice()!; if (v && words.at(-1) !== v) words.push(v); if (state.t > 3 && !words.includes(people.WORDS.cab.last)) near(3.5, 4); else if (state.t > 3) { near(3.5, 4); fell(0.5) } return g.mate })
+    // Whoever only ran after the noise strolls about now. Is he upon the hero, he has to be fought like anybody else.
+    const out = run(40, () => { s.hp = 100; for (const f of [...g.foes]) if (!f.cab && f.alert) { f.hp = 0; g.kill(f) } const v = voice()!; if (v && words.at(-1) !== v) words.push(v); if (state.t > 3 && !words.includes(people.WORDS.cab.last)) near(3.5, 4); else if (state.t > 3) { near(3.5, 4); fell(0.5) } return g.mate })
     expect(out, 'he climbs down').toBeTruthy()
     expect(words).toContain(people.WORDS.cab.end)
     expect([o.empty, o.node, s.count['out:' + who], s.follow.k]).toEqual([true, null, 1, who])
