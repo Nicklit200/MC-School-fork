@@ -274,12 +274,18 @@ describe('«Гром» in the yard', () => {
     run(0.6)
     expect(s.hp).toBe(90)
   })
-  it('draws everybody within twenty metres with its horn, and they stay at the car when he is gone', () => {
+  it('draws everybody in the yard with its horn, and they stay at the car when he is gone', () => {
     beside(1.4, 0.1); run(0.2)
     hands(true); g.press(false); run(1.4)
     const a = g.spawn('walker', c().x + 9, c().z + 5), b = g.spawn('walker', c().x + 14, c().z - 9), d = g.spawn('walker', c().x + 24, c().z)
+    document.querySelector('#floats')!.innerHTML = ''
     g.cars.key('Space'); run(0.1)
-    expect([!!a.lure, !!b.lure, !!d.lure, a.alert, b.alert]).toEqual([true, true, false, false, false])
+    expect([!!a.lure, !!b.lure, !!d.lure, a.alert, b.alert]).toEqual([true, true, true, false, false])
+    // He sees who has heard it.
+    expect([...document.querySelectorAll('#floats .spot')].filter((e) => e.textContent === '!').length).toBeGreaterThan(1)
+    // In other places it reaches twenty metres.
+    expect([rules.LOUD, horn([{ x: 0, z: 19 }, { x: 0, z: 21 }], { x: 0, z: 0 }, rules.LOUD, 0).length]).toEqual([20, 1])
+    g.foes.splice(g.foes.indexOf(d), 1)[0].g.removeFromParent()
     g.cars.out(); run(0.8)
     Object.assign(s, { x: -18, z: 18 }); g.setSneak(true)
     run(12)
@@ -354,7 +360,9 @@ describe('«Гром» in the yard', () => {
     beside(1.4, 0.1); run(0.2)
     expect(g.nearest()?.what).toBe('seat')
     g.panel.open('craft', { tab: 'carbay', recipe: 'grom' })
-    expect([document.querySelector('.plan h2')!.textContent, document.querySelectorAll('.plan .parts li').length, /дальними местами/.test(document.querySelector('.plan')!.textContent!)]).toEqual(['«Гром»', 5, true])
+    expect([document.querySelector('.plan h2')!.textContent, document.querySelectorAll('.plan .parts li').length, /деталей пока нигде нет/.test(document.querySelector('.plan')!.textContent!)]).toEqual(['«Гром»', 5, true])
+    // Nobody is sent to a place where there is nothing to find yet.
+    expect(/депо|ферма|городок|больница/i.test(document.querySelector('.plan')!.textContent!)).toBe(false)
   })
 })
 

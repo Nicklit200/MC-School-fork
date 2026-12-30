@@ -59,12 +59,14 @@ describe('Sever settlement: what they eat', () => {
   })
 
   it('takes first what the hero gets the least from, and leaves alone what is his', () => {
-    const s = later(yard(['smelter'], { berry: 4, corn: 20, honey: 5, stew: 6, pie: 2, soup: 3 }))
+    const s = later(yard(['smelter'], { apple: 7, can: 20, berry: 9, corn: 5, honey: 5, stew: 6, pie: 2, soup: 3 }))
     pass(s, MEAL + 2)
-    // The berries first, then corn.
-    expect([has(s, 'berry'), has(s, 'corn'), has(s, 'stew')]).toEqual([0, 17, 6])
+    expect([has(s, 'apple'), has(s, 'can'), has(s, 'stew')]).toEqual([0, 20, 6])
+    // Corn makes petrol, so it comes after everything else. Berries make bandages: they are locked from the first day on.
     pass(s, DAY * 4)
-    expect([has(s, 'corn'), has(s, 'stew')]).toEqual([0, 0])
+    expect([has(s, 'can') + has(s, 'stew') < 26, has(s, 'corn'), has(s, 'berry'), s.village.lock]).toEqual([true, 5, 9, { berry: 1 }])
+    pass(s, DAY * 9)
+    expect([has(s, 'can'), has(s, 'stew'), has(s, 'corn'), has(s, 'berry')]).toEqual([0, 0, 0, 9])
     expect([has(s, 'honey'), has(s, 'pie'), has(s, 'soup')]).toEqual([5, 2, 3])
     // Nor do they touch what he has locked, not even hungry ones.
     lie(s, { stew: 6, can: 2 })
@@ -146,9 +148,9 @@ describe('Sever settlement: hunger', () => {
     const s = later(yard(ALL.slice(0, 3), { can: 5 }))
     pass(s, MEAL)
     expect([s.village.hungry, has(s, 'can')]).toEqual([0, 0])
-    lie(s, { berry: 3 })
+    lie(s, { apple: 3 })
     pass(s, MEAL)
-    expect([s.village.hungry, has(s, 'berry')]).toEqual([1, 0])
+    expect([s.village.hungry, has(s, 'apple')]).toEqual([1, 0])
   })
 })
 
@@ -212,16 +214,30 @@ describe('Sever settlement: the common pot', () => {
     const s = with3({ can: 40, stew: 20 })
     expect(village.recipe(s, 'soup').list).toEqual([['can', 16]])
     expect(village.recipe(s, 'dinner').list).toEqual([['stew', 5], ['can', 8]])
-    expect(village.recipe(s, 'feast')).toEqual({ list: [], lack: 'сладкого' })
+    expect(village.recipe(s, 'feast')).toEqual({ list: [], lack: 'сладкого: есть 0 из 18' })
     expect(cook(s, 'feast')).toBe(0)
     const all = village.stock(s)
     expect([cook(s, 'dinner'), all - village.stock(s), s.village.pot.length]).toEqual([49, 49, TIMES])
     expect(49).toBeLessThan(EATS * 3)
     expect(village.recipe(yard(['smelter'], { berry: 40 }), 'soup').lack).toMatch(/еды/)
-    expect([village.recipe(with3({ can: 90 }), 'dinner').lack, village.recipe(with3({ meat: 90 }), 'dinner').lack]).toEqual(['мяса, тушёнки или яиц', 'ещё одного вида еды'])
+    expect([village.recipe(with3({ can: 90 }), 'dinner').lack, village.recipe(with3({ meat: 90 }), 'dinner').lack]).toEqual(['мяса, тушёнки или яиц: есть 0 из 24', 'ещё другой еды: есть 0 из 24'])
     // What he has locked does not go in.
     s.village.lock = { stew: 1, can: 1 }
     expect(village.recipe(s, 'soup').list).toEqual([])
+  })
+
+  it('takes a little of everything when no kind of food is enough alone, and never the same one for two parts', () => {
+    // Shelves full of eight kinds, but little of each.
+    const s = later(yard(ALL.slice(0, 4), { apple: 10, corn: 12, crackers: 8, choco: 8, jam: 6, can: 17, roast: 8, stew: 12 }, { built: [{ ...POT }] })), sum = (l: any[]) => l.reduce((a, [k, n]) => a + n * village.unitOf(k), 0)
+    for (const id of ['soup', 'dinner', 'feast'] as const) {
+      const { list, lack } = village.recipe(s, id), need = village.DISHES[id].need * 4
+      expect([lack, new Set(list.map(([k]: any) => k)).size, sum(list) >= need - 4, sum(list) <= need + 14], id).toEqual(['', list.length, true, true])
+      for (const [k, n] of list as any) expect([Number.isInteger(n), n > 0, n <= has(s, k)], id + ' ' + k).toEqual([true, true, true])
+    }
+    expect(village.recipe(s, 'feast').list.filter(([k]: any) => village.SWEET.includes(k)).length).toBe(2)
+    // After a dinner there is still something to cook.
+    expect(cook(s, 'dinner')).toBeGreaterThan(0)
+    expect(village.recipe(s, 'soup').lack).toBe('')
   })
 
   it('holds two days, feeds them before the shelves do, and they come at once when something is ready', () => {

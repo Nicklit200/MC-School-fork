@@ -87,7 +87,7 @@ describe('Sever beds in the game', () => {
     expect([s.built.at(-1).t, g.panel.mode, document.querySelectorAll('.crops article').length]).toEqual(['field', 'field', 4])
     expect(text('.plots header span')).toBe('Пустая. Что посеять?')
     // There is no cabbage: then it says where it grows.
-    expect([($('[data-op="plot:sow:cabbage"]') as HTMLButtonElement).disabled, text('.crops .short p')]).toEqual([true, '4 с грядкиОгород на Тихой ферме'])
+    expect([($('[data-op="plot:sow:cabbage"]') as HTMLButtonElement).disabled, text('.crops .short p')]).toEqual([true, '+8 еды4 шт.Огород на Тихой ферме'])
     op('plot:sow:potato')
     // It was the only one, so the window goes.
     expect([g.panel.mode, s.built.at(-1).crop, has('potato'), has('plank'), has('stone')]).toEqual([null, 'potato', 2, 16, 16])

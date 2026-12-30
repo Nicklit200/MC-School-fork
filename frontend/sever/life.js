@@ -553,8 +553,10 @@ export function createLife(g) {
     for (const p of near) {
       const text = word.words(p.k);
       if (!text || !say(p, text)) continue;
+      const { done } = word;
       word = null;
       talk = { who: [p], lines: [text], i: 0, t: long(text), text };
+      done?.();
       return;
     }
     say(null, "");
@@ -690,7 +692,9 @@ export function createLife(g) {
       glance = 0;
       houses(0);
     },
-    tell(words, seconds = 60) { word = { words, until: now + seconds }; look = Math.min(look, 0.6); },
+    // done: what happens when it has been said. A word that waits longer is not taken away by a short one.
+    tell(words, seconds = 60, done = null) { if (word && word.until > now + seconds) return; word = { words, until: now + seconds, done }; look = Math.min(look, 0.6); },
+    get waits() { return !!word; },
     table: gather,
     // A station of theirs has gone, or stands somewhere else now: everybody looks again what there is to do.
     refresh() { for (const p of list) if (!p.inside && !p.seat && !p.out && !alarm && !guest(p)) p.at = p.way = null; },

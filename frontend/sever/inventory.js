@@ -50,7 +50,7 @@ export function fresh() {
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("water", 2), make("bolts", 3), ...Array(STORE - 5).fill(null)],
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
     // cast: who sits in the lodge, in the adit, in the cage, drawn when the game begins, see people.js.
-    folk: {}, follow: null, allied: 1, cast: {}, prints: [], track: "main",
+    folk: {}, follow: null, allied: 1, autos: 1, cast: {}, prints: [], track: "main",
     // The fields between the places are as wide as they are since the second version of the fog.
     fog: 2,
     // The old house has a level like a station. What the base brings by itself is counted in income.
@@ -447,6 +447,8 @@ export function restore(raw, oldRaw) {
       }
       // From before there was a combine on the farm: he is told once, as soon as somebody can be heard from there.
       if (s.cast && Object.keys(s.cast).length > 2 && !s.cast.cab) s.news = { ...s.news, horn: true };
+      // From before cars were things: once he is told what has become of the pickup in his yard.
+      if (!s.autos) { if (s.trips) s.news = { ...s.news, car: true }; s.autos = 1; }
       // From before the wide fields: once, everybody on the roads has come back.
       if (s.fog !== 2 && returned(s)) s.news = { ...s.news, fog: true };
       // A place this version does not know: start at home.

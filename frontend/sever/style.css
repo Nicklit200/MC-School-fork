@@ -296,6 +296,9 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .pin span { color: var(--ink); white-space: nowrap; }
 .view-map h1 { font-size: 2em; }
 .pin small { color: var(--teal); }
+/* Somebody waits there. */
+.pin .who { position: absolute; left: 50%; top: -0.95em; margin-left: 0.5em; box-sizing: border-box; width: 1.6em; height: 1.6em; padding: 0.2em; font-size: 0.9em; border-radius: 50%; background: #0f2a22; border: 2px solid #7be08a; color: #7be08a; box-shadow: 0 1px 4px #000a; }
+.pin .who svg { position: static; display: block; width: 100%; height: 100%; }
 .pin.on i { outline: 3px solid var(--teal); outline-offset: 3px; }
 .pin:after { content: ""; position: absolute; inset: -14px; }
 /* Smoke over the wood: somebody is alive there. */
@@ -403,6 +406,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
   #me { left: var(--el); top: calc(var(--k) * 9); }
   #quest { top: calc(var(--k) * 60); max-width: calc(250px + var(--sl)); padding-left: calc(var(--el) + var(--sl)); padding-right: 1.6em; }
   #tip { bottom: calc(var(--eb) + var(--k) * 56); }
+  /* A message stands above the line of the hand button and not on it. */
+  #toast { bottom: calc(var(--eb) + var(--k) * 84); }
   #overlay { padding: max(10px, var(--st)) max(66px, calc(var(--sr) + 30px)) max(10px, calc(var(--sb) * 0.7)) max(24px, calc(var(--sl) + 6px)); }
   .list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .list button { font-size: 0.86em; overflow-wrap: anywhere; hyphens: auto; }

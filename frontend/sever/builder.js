@@ -2,6 +2,7 @@
 // here. The same view opens for what stands already: move, turn, mend and take away. What may stand where is in yard.js.
 import * as T from "three";
 import { BUILDS, FORT, GRADES, ITEMS } from "./data.js";
+import { form } from "./people.js";
 import { count, fortHp, isFort, missing, repair, upgrade } from "./inventory.js";
 import { dispose, scenery } from "./models.js";
 import { whole } from "./manor.js";
@@ -581,7 +582,7 @@ export function createBuilder(g) {
     if (!on) return;
     // Whoever came to put one thing up is done when it stands. Only a row of walls, or going round the yard, ends here.
     const done = (!fresh && !guest) || last;
-    root.innerHTML = "<header><h2>" + glyph("wall") + (guest ? "Где ему жить?" : fresh ? "Стройка" : "Переставить вещи") + "</h2><p></p>" + (done ? tool("done", glyph("check"), "Готово", "gold") : "") + '</header><div class="lens">' + tool("near", glyph("plus"), "Ближе") + tool("far", glyph("minus"), "Дальше") + "</div>" + (hand || picked ? tray() : "");
+    root.innerHTML = "<header><h2>" + glyph("wall") + (guest ? form(guest.folk, "Где ему жить?", "Где ей жить?") : fresh ? "Стройка" : "Переставить вещи") + "</h2><p></p>" + (done ? tool("done", glyph("check"), "Готово", "gold") : "") + '</header><div class="lens">' + tool("near", glyph("plus"), "Ближе") + tool("far", glyph("minus"), "Дальше") + "</div>" + (hand || picked ? tray() : "");
     hint();
   }
   // "Отмена": what stood goes back, something new was not paid for yet.
