@@ -7,7 +7,7 @@ import { createPanel } from "./panel.js";
 import { createBuilder } from "./builder.js";
 import { aside, barred, crumble, novel, repairs, scrap, titleOf } from "./yard.js";
 import { glyph, MARKS } from "./icons.js";
-import { ROADS, firstLock, left, lockOf, opensWith, trip } from "./roads.js";
+import { ROADS, RUN, firstLock, left, lockOf, opensWith, trip } from "./roads.js";
 import { PAUSE, broke, calm, isGun, low, rateOf, salvage, shots, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
 import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
