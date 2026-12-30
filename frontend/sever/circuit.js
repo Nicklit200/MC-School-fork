@@ -144,8 +144,37 @@ export function createCircuit(g) {
       if (v.l && random() < 0.06) g.play("steam7", 0.5 * max(0, 1 - far(v) / 10));
     }
   }
-  // His torch throws a fan of light on the floor before him.
-  const beam = (() => { const pos = [], tint = [], n = 16, A = 0.52; for (let i = 0; i < n; i++) { const a = -A + (i / n) * 2 * A, c = -A + ((i + 1) / n) * 2 * A, e = (q) => (1 - (q / A) ** 2) ** 0.8; for (const [r0, r1, k0, k1] of [[0.35, 2.4, 0.9, 0.62], [2.4, 6.6, 0.62, 0]]) for (const [q, r, k] of [[a, r0, k0], [c, r0, k0], [c, r1, k1], [a, r0, k0], [c, r1, k1], [a, r1, k1]]) { pos.push(sin(q) * r, 0, cos(q) * r); const v = k * e(q); tint.push(v, v * 0.9, v * 0.72); } } const m = new T.BufferGeometry(); m.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); m.setAttribute("color", new T.Float32BufferAttribute(tint, 3)); const o = new T.Mesh(m, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.2, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide })); o.visible = false; o.renderOrder = 2; g.scene.add(o); return o; })();
+  // His torch throws a fan of light on the floor before him. It ends where a wall stands.
+  const FAN = { rays: 17, half: 0.52, near: 0.35, mid: 2.4, far: 6.6 }, glow = (r) => (r < FAN.mid ? 0.9 - 0.28 * (r / FAN.mid) : 0.62 * (1 - (r - FAN.mid) / (FAN.far - FAN.mid)));
+  const beam = (() => {
+    const n = FAN.rays, geo = new T.BufferGeometry(), idx = [];
+    for (let i = 1; i < n; i++) for (const k of [0, 1]) { const a = (i - 1) * 3 + k, c = i * 3 + k; idx.push(a, c, c + 1, a, c + 1, a + 1); }
+    for (const k of ["position", "color"]) geo.setAttribute(k, new T.Float32BufferAttribute(new Float32Array(n * 9), 3));
+    geo.setIndex(idx);
+    const o = new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide }));
+    o.visible = o.frustumCulled = false; o.renderOrder = 2;
+    g.scene.add(o);
+    return o;
+  })();
+  // How far a ray from him gets before a wall or a closed door stops it.
+  function reach(dx, dz, near) {
+    let far = FAN.far;
+    for (const w of near) {
+      const x0 = (w.x - w.hw - s.x) / (dx || 1e-6), x1 = (w.x + w.hw - s.x) / (dx || 1e-6), z0 = (w.z - w.hd - s.z) / (dz || 1e-6), z1 = (w.z + w.hd - s.z) / (dz || 1e-6), from = max(min(x0, x1), min(z0, z1)), to = min(max(x0, x1), max(z0, z1));
+      if (to > max(from, 0) && from < far) far = max(FAN.near + 0.05, from);
+    }
+    return far;
+  }
+  function spread(facing) {
+    const l = L(), close = (w) => abs(w.x - s.x) < FAN.far + w.hw && abs(w.z - s.z) < FAN.far + w.hd, near = W.walls.filter((w) => (w.l || 0) === l && close(w));
+    for (const d of place.doors) if (d.l === l && !d.free && isCard(d.lock)) { const along = abs(cos(d.turn)) > 0.5, w = { x: d.x, z: d.z, hw: along ? d.w / 2 : 0.09, hd: along ? 0.09 : d.w / 2 }; if (close(w)) near.push(w); }
+    const pos = beam.geometry.attributes.position, tint = beam.geometry.attributes.color;
+    for (let i = 0; i < FAN.rays; i++) {
+      const a = -FAN.half + (2 * FAN.half * i) / (FAN.rays - 1), end = reach(sin(facing + a), cos(facing + a), near), edge = (1 - (a / FAN.half) ** 2) ** 0.8;
+      [FAN.near, min(FAN.mid, end), end].forEach((r, k) => { const v = glow(r) * edge; pos.setXYZ(i * 3 + k, sin(a) * r, 0, cos(a) * r); tint.setXYZ(i * 3 + k, v, v * 0.9, v * 0.72); });
+    }
+    pos.needsUpdate = tint.needsUpdate = true;
+  }
 
   // The nearest way to something that lies on another floor: the stairs.
   function lead(p) {
@@ -267,7 +296,7 @@ export function createCircuit(g) {
       for (const m of Object.values(cards)) { m.visible = m.userData.l === L() && !!m.userData.R?.open; m.userData.light.material.opacity = 0.5 + 0.25 * sin(clock * 3.4); }
       const k = dark * max(0, 1 - place.gloom(s));
       beam.visible = k > 0.04;
-      if (beam.visible) { beam.material.opacity = 0.34 * k; beam.position.set(s.x, floor + 0.12, s.z); beam.rotation.y = facing; }
+      if (beam.visible) { spread(facing); beam.material.opacity = 0.34 * k; beam.position.set(s.x, floor + 0.12, s.z); beam.rotation.y = facing; }
     },
     get mines() { return live; }, get deeds() { return deeds; }, get on7() { return !!W; }, power: start, rouse, smoke,
   };

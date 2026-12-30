@@ -7,6 +7,8 @@ import * as inv from '../../sever/inventory.js'
 import { SPOTS, MINES } from '../../sever/bunker.js'
 // @ts-ignore: plain JS game module
 import { DID, SAYS7, errand } from '../../sever/vault.js'
+// @ts-ignore: plain JS game module
+import { WHY, grounded } from '../../sever/cycle.js'
 
 // The bunker in the real game without a picture, as in severKinds.test.ts: a robot moves the clock and uses the hand button.
 vi.hoisted(() => {
@@ -252,7 +254,7 @@ describe('Sever bunker: what works in it', () => {
 
 describe('Sever bunker: the Commandant', () => {
   // Both in the middle of the hall, with nobody else on the floor. He knows already that somebody is there.
-  function arena(x = 6, z = -5, X = 6, Z = -10, o = {}) {
+  function arena(x = 4.6, z = -5, X = 4.6, Z = -10, o = {}) {
     arrive({}, false)
     for (const k of ['power', 'blue', 'red']) s.count[(DID as any)[k]] = 1
     for (const k of Object.keys(SAYS7)) s.count['said7:' + k] = 1
@@ -282,7 +284,7 @@ describe('Sever bunker: the Commandant', () => {
   })
 
   it('has no eyes: he hears steps and shots, but not somebody who creeps', () => {
-    const f = arena(6, -5, 6, -10)
+    const f = arena(4.6, -5, 4.6, -10)
     const at = (v: number, sneak: boolean, d: number) => { Object.assign(f, { x: s.x, z: s.z - d, alert: false, since: 9 }); g.setSneak(sneak); let heard = false; for (let i = 0; i < 12; i++) { s.x += v * DT * (i % 2 ? 1 : -1); f.x = s.x; f.z = s.z - d; f.do = ''; g.update(DT); heard ||= f.since === 0 } g.setSneak(false); return heard }
     expect(at(0, false, 5)).toBe(false)
     expect(at(0, true, 3)).toBe(false)
@@ -293,7 +295,7 @@ describe('Sever bunker: the Commandant', () => {
   })
 
   it('charges along a line that is shown before, and lies stunned at the wall when he has missed', () => {
-    const f = arena(6, -4.6, 6, -9.6)
+    const f = arena(4.6, -4.6, 4.6, -9.6)
     hears(f)
     run(0.1)
     Object.assign(f, { rest: 0, turn7: 0, since: 0 })
@@ -305,7 +307,7 @@ describe('Sever bunker: the Commandant', () => {
     expect([f.do, dirs.size]).toEqual(['charge', 1])
     expect(locked).toBeGreaterThan(0.33)
     const hp = s.hp
-    expect(run(2, () => { s.x = 8.6; return f.do === 'lie' })).not.toBeNull()
+    expect(run(2, () => { s.x = 8.4; return f.do === 'lie' })).not.toBeNull()
     expect([s.hp, f.long]).toEqual([hp, 2.5])
     // Now whoever strikes does three times as much.
     expect(g.kinds.takes(f, 10)).toBe(30)
@@ -316,7 +318,7 @@ describe('Sever bunker: the Commandant', () => {
   })
 
   it('hits hard whoever stays on that line', () => {
-    const f = arena(6, -4.6, 6, -9.6)
+    const f = arena(4.6, -4.6, 4.6, -9.6)
     hears(f)
     run(0.1)
     Object.assign(f, { rest: 0, turn7: 0 })
@@ -350,7 +352,7 @@ describe('Sever bunker: the Commandant', () => {
   })
 
   it('calls his soldiers once, when he is half beaten, and both shutters go up', async () => {
-    const f = arena(6, -5, 6, -10)
+    const f = arena(4.6, -5, 4.6, -10)
     hears(f)
     const gates = g.world.place.doors.filter((d: any) => d.lock === 'guard')
     expect(gates.length).toBe(2)
@@ -362,6 +364,54 @@ describe('Sever bunker: the Commandant', () => {
     f.hp = 300
     run(2, () => { f.since = 0; quiet(f) })
     expect([f.do === 'call', g.foes.filter((v: any) => v.kind === 'soldier').length]).toEqual([false, 3])
+  })
+})
+
+describe('Sever bunker: there and back', () => {
+  const moto = () => ({ t: 'moto', x: 3, z: 6, rot: 0, store: Array(30).fill(null) })
+
+  it('is reached only by somebody who rides the motorcycle, with petrol in it', () => {
+    const s0 = (o: object) => Object.assign(inv.fresh(), { zone: 0, built: [] }, o) as any
+    expect(grounded(s0({}), 7)).toBe('beast')
+    expect(grounded(s0({ built: [{ t: 'bike', x: 0, z: 0, rot: 0, store: Array(15).fill(null) }] }), 7)).toBe('beast')
+    expect(grounded(s0({ built: [moto()] }), 7)).toBe('tank')
+    expect(grounded(s0({ built: [moto()], chest: [{ k: 'fuel', n: 1 }] }), 7)).toBe('')
+    // On foot in the quarry: the motorcycle stands at home.
+    expect(grounded(s0({ built: [moto()], zone: 2 }), 7)).toBe('stable')
+    for (const k of ['beast', 'stable', 'tank']) { expect(WHY[k].length, k).toBeGreaterThan(9); expect(WHY[k], k).not.toMatch(/[—–]/) }
+  })
+
+  it('keeps the current, the cards and what he has opened when he faints down there', async () => {
+    arrive()
+    for (const k of ['power', 'blue', 'red']) s.count[(DID as any)[k]] = 1
+    s.cycle.out = 'moto'
+    Object.assign(s, { x: SPOTS.blue.x, z: SPOTS.blue.z + 1, l: -1, hp: 1, skills: {} })
+    inv.give(s, 'bluecard', 1)
+    inv.give(s, 'redcard', 1)
+    inv.give(s, 'titanbar', 3)
+    const f = g.spawn('soldier', s.x + 0.6, s.z, { l: -1, alert: true, id: 'last' })
+    run(8, () => { f.alert = true; s.hp = Math.min(s.hp, 1); return g.panel.mode === 'dialog' || g.paused })
+    await until(() => g.panel.mode === 'dialog')
+    ;(document.querySelector('.dialog [data-op]') as HTMLElement).click()
+    await until(() => s.zone === 0 && !g.paused, 8000)
+    expect([has('bluecard'), has('redcard'), s.count[(DID as any).power], s.count[(DID as any).blue]]).toEqual([1, 1, 1, 1])
+    // The motorcycle stands at home again, and with petrol he can go back at once.
+    expect(s.built.some((b: any) => b.t === 'moto')).toBe(true)
+    s.chest[0] = { k: 'fuel', n: 1 }
+    expect(grounded(s, 7)).toBe('')
+  })
+
+  it('has everything for certain that is promised: petrol, two guns, armour, chips, medicine', () => {
+    arrive()
+    const sure = (l: number) => g.world.place.finds.filter((f: any) => f.l === l).reduce((a: any, f: any) => { for (const [k, n] of Object.entries(f.o.sure || {})) a[k] = (a[k] || 0) + (n as number); return a }, {})
+    expect(sure(-1).fuel).toBe(1)
+    expect(sure(-2)).toMatchObject({ smg: 1, kevlar: 3 })
+    expect(sure(-3)).toMatchObject({ smg: 1, armor: 1, helmet: 1, titanbar: 6 })
+    expect([sure(-3).chip >= 3, sure(-3).kit >= 2]).toEqual([true, true])
+    // Whatever lies on the high racks and on the pallets is food, and it is plenty.
+    const food = g.world.place.finds.filter((f: any) => f.pool === 'ration').flatMap((f: any) => g.world.place.fill(f).filter(Boolean))
+    expect(food.length).toBeGreaterThan(90)
+    expect(food.every((o: any) => ['can', 'stew', 'crackers', 'water', 'choco', 'jam'].includes(o.k))).toBe(true)
   })
 })
 
