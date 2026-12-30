@@ -354,7 +354,7 @@ describe('Sever mine in the game', () => {
   beforeEach(() => {
     if (g.panel.mode) g.panel.close(true)
     s.bag.fill(null); s.chest = Array(15).fill(null); s.built.length = 0; s.income = {}; s.wave = 0; s.step = 99
-    Object.assign(s.count, { 'open:chest': 1, 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:zipgun': 1, call: 1, 'call:carpenter': 1, 'call:smelter': 1 })
+    Object.assign(s.count, { 'open:chest': 1, 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:zipgun': 1, call: 1, 'call:lodge': 1, 'call:adit': 1 })
     s.folk = { smelter: { x: -15, z: 14, t: s.time, rot: 0 } }
     // He was given something a moment ago.
     s.count['part:smelter'] = s.time + 1e6

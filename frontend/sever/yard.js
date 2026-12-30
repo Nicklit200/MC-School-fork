@@ -8,7 +8,7 @@ import { doorstep, footprint } from "./world.js";
 
 const Q = Math.PI / 2, low = (t) => t[0].toLowerCase() + t.slice(1);
 const RUBBLE = { wall: "Обломки стены", loop: "Обломки бойницы", gate: "Обломки ворот" }, FIXED = { well: "Колодец", truck: "Разбитый пикап" };
-export const titleOf = (o) => (o.ruin ? RUBBLE[o.ruin.t] : o.hole ? "Сломанная стена" : o.built ? BUILDS[o.t].name : o.spot ? LOOSE[o.t] : o.folk ? (o.rig ? o.name : FOLK[o.folk].home[+(o.t === "hut")]) : FIXED[o.t] || NODES[o.t]?.name || "");
+export const titleOf = (o) => (o.ruin ? RUBBLE[o.ruin.t] : o.hole ? "Сломанная стена" : o.built ? BUILDS[o.t].name : o.spot ? LOOSE[o.t] : o.folk ? (o.rig ? o.name : o.guest ? "Палатка гостя" : FOLK[o.folk].home[+(o.t === "hut")]) : (o.t === "well" && o.fresh ? "Насос" : FIXED[o.t]) || NODES[o.t]?.name || "");
 // What can be put elsewhere: all he built, all that came with the house, and the homes of those who live with him.
 export const movable = (o) => !!(o.built || o.spot || (o.folk && !o.rig));
 
