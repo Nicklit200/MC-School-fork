@@ -371,7 +371,7 @@ describe('Sever station windows', () => {
 
 describe('Sever packing before an outing', () => {
   const pack = (place = 1) => { g.panel.open('map', { place }); op('go').click() }, words = () => Object.fromEntries($$('.hands [data-slot]').map((e) => [e.dataset.slot!.slice(5), e.querySelector('p')!.textContent])), note = () => text('.hoard .note')
-  const kinds = () => $$('.classes button:not([disabled])').map((b) => b.dataset.op!.slice(10)), cls = (k: string) => op('kit:class:' + k), tiles = () => $$('.ware').map((e) => e.querySelector('span')!.textContent + '|' + (e.querySelector('b')?.textContent ?? '')), tile = (n: number) => { const e = $$('.ware')[n - 1]; tap(e.dataset.slot!) }
+  const kinds = () => $$('.classes button:not([disabled])').map((b) => b.dataset.op!.slice(10)), cls = (k: string) => op('kit:class:' + k), tiles = () => $$('button.ware').map((e) => e.querySelector('span')!.textContent + '|' + (e.querySelector('b')?.textContent ?? '')), tile = (n: number) => { const e = $$('button.ware')[n - 1]; tap(e.dataset.slot!) }
   // Two quick taps on the same spot are meant for one thing. Here every tap is an unhurried one.
   let now = 0
   beforeEach(() => { now = performance.now(); vi.spyOn(performance, 'now').mockImplementation(() => (now += 500)) })
@@ -495,24 +495,35 @@ describe('Sever packing before an outing', () => {
     expect(document.querySelectorAll('.drag').length).toBe(0)
   })
 
-  it('takes two quick taps for one when something else has moved up under the finger', () => {
+  it('moves nothing under a quick finger: what has gone leaves a hole, and two quick taps are meant for one thing', () => {
     vi.spyOn(performance, 'now').mockImplementation(() => (now += 100))
-    fill(s.chest, { crossbow: 1, pistol: 1, bandage: 12 })
+    fill(s.chest, { crossbow: 1, pistol: 1, machete: 1, bandage: 12 })
     pack()
-    const first = () => tap($('.ware').dataset.slot!)
-    first()
-    first()
-    // The pistol lies there now, but he has not meant it.
-    expect([s.gear.gun.k, names(s.bag), sum(s.chest, 'pistol')]).toEqual(['crossbow', [], 1])
+    const seen = () => $$('.ware').map((e) => e.querySelector('span')?.textContent ?? '')
+    tap($$('.ware')[0].dataset.slot!)
+    expect(seen()).toEqual(['', 'Пистолет', 'Мачете'])
+    tap($$('.ware')[2].dataset.slot!)
+    expect([seen(), s.gear.gun.k, s.gear.weapon.k]).toEqual([['', 'Пистолет'], 'crossbow', 'machete'])
+    // The first tap puts it home, where it takes its old place. The second one is no wish for another gun.
     tap('gear:gun')
     tap('gear:gun')
-    expect([s.gear.gun, text('.goods h2')]).toEqual([null, 'Оружие'])
-    now += 1000
-    // Of the same pile he gets twice as much.
+    expect([s.gear.gun, text('.goods h2'), seen()]).toEqual([null, 'Оружие', ['Арбалет', 'Пистолет']])
+    // Another class and back again: the list is in order.
+    tap($$('.ware')[0].dataset.slot!)
     cls('cure').click()
-    first()
-    first()
+    cls('arms').click()
+    expect(seen()).toEqual(['Пистолет'])
+    // Of a pile he gets twice as much.
+    cls('cure').click()
+    tap($$('.ware')[0].dataset.slot!)
+    tap($$('.ware')[0].dataset.slot!)
     expect(s.gear.quick.n).toBe(10)
+    // In the backpack everything stays in its cell as well.
+    fill(s.bag, { can: 1, water: 1, pistol: 1 })
+    pack()
+    now += 1000
+    tap('bag:0')
+    expect($$('.load .cell').slice(0, 3).map((c) => c.classList.contains('none'))).toEqual([true, false, false])
   })
 
   it('refuses in words what does not fit, and nothing has moved then', () => {

@@ -61,6 +61,7 @@ describe('Sever inventory', () => {
       expect(inv.advance(s)).toBe(false)
       for (const task of step.tasks) {
         if (task.key === 'clear:bor') s.roads = freed('bor')
+        if (task.key.startsWith('own:')) inv.give(s, task.key.slice(4), task.n)
         inv.note(s, task.key, task.n)
       }
       expect(inv.advance(s)).toBe(true)
@@ -304,6 +305,8 @@ describe('Sever inventory', () => {
     // No closed door can be reached yet.
     expect(line()).toBeUndefined()
     s.roads = freed('bor', 'quarry')
+    expect(line()).toBeUndefined()
+    s.built.push({ t: 'bike' })
     expect(line()).toBe('crowbar')
     inv.give(s, 'crowbar')
     // As long as the town is closed, a door of the farm will do.

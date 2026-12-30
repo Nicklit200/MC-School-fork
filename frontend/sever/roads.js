@@ -28,7 +28,7 @@ export const ROADS = {
     ],
   },
   farm: {
-    id: "farm", from: 0, to: 4, by: "foot", after: "quarry", length: 150, link: "Ферма связана с домом.",
+    id: "farm", from: 0, to: 4, by: "cycle", after: "quarry", length: 150, link: "Ферма связана с домом.",
     groups: [
       { id: "fence", name: "Изгородь", at: 35, n: 3, from: "middle", look: ["citizen", "farmer", "walker"] },
       { id: "hay", name: "Сено", at: 65, n: 3, from: "right", look: ["farmer", "farmer", "citizen"] },
@@ -46,7 +46,7 @@ export const ROADS = {
     ],
   },
   depot: {
-    id: "depot", from: 1, to: 3, by: "foot", after: "bor", length: 180, link: "Депо связано с бором.",
+    id: "depot", from: 1, to: 3, by: "cycle", after: "bor", length: 180, link: "Депо связано с бором.",
     groups: [
       { id: "timber", name: "Лесовоз", at: 40, n: 3, from: "right", look: ["walker", "farmer", "citizen"] },
       { id: "bar", name: "Шлагбаум", at: 77, n: 3, from: "left", look: ["cop", "walker", "citizen"] },
@@ -55,7 +55,7 @@ export const ROADS = {
     ],
   },
   hospital: {
-    id: "hospital", from: 0, to: 6, by: "foot", after: "farm", length: 190, link: "Больница связана с домом.",
+    id: "hospital", from: 0, to: 6, by: "cycle", after: "farm", length: 190, link: "Больница связана с домом.",
     groups: [
       { id: "ambulance", name: "Скорая", at: 42, n: 3, from: "right", look: ["medic", "patient", "citizen"] },
       { id: "stop", name: "Остановка", at: 82, n: 4, from: "hunt", look: ["citizen", "patient", "citizen", "sprinter"] },
@@ -64,7 +64,7 @@ export const ROADS = {
     ],
   },
   town: {
-    id: "town", from: 6, to: 5, by: "foot", after: "hospital", length: 200, link: "Городок связан с больницей.",
+    id: "town", from: 6, to: 5, by: "cycle", after: "hospital", length: 200, link: "Городок связан с больницей.",
     groups: [
       { id: "crash", name: "Авария", at: 45, n: 4, from: "left", look: ["citizen", "sprinter", "citizen", "cop"] },
       { id: "board", name: "Щит", at: 87, n: 4, from: "hunt", look: ["citizen", "walker", "sprinter", "citizen"] },
@@ -75,12 +75,14 @@ export const ROADS = {
   // The next one. Nobody walks that far.
   air: { id: "air", from: 4, to: null, by: "bike", length: 900, groups: [], name: "Старый аэродром", needs: ["Мотоцикл", "Его соберёт механик, когда вы его найдёте"] },
 };
+// The roads that lead somewhere today, by: "foot" or "cycle", see cycle.js. The other one waits for a motorcycle.
+export const RUNS = Object.values(ROADS).filter((r) => r.by !== "bike");
 export const foesOf = (g) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1));
 // The way from one place to another. All places hang together in one net, and roads that are free cost nothing.
 // If a dangerous one is on the way it has to be run: `back` tells from which end, `stop` where he comes out,
 // that is as far as nothing else is in the way. `free` counts the roads he has cleared and can simply walk.
 export function trip(s, a, b) {
-  const roads = Object.values(ROADS).filter((r) => r.by === "foot"), links = roads.map((road) => ({ p: road.from, q: road.to, w: isClear(s, road) ? 0 : 1, road }));
+  const roads = RUNS, links = roads.map((road) => ({ p: road.from, q: road.to, w: isClear(s, road) ? 0 : 1, road }));
   const best = new Map([[a, { n: 0, way: [] }]]), open = [a];
   while (open.length) {
     open.sort((x, y) => best.get(x).n - best.get(y).n);
@@ -117,7 +119,7 @@ export const total = (road) => road.groups.reduce((a, g) => a + g.n, 0);
 export const isClear = (s, road) => left(s, road).every((n) => !n);
 // The road that still keeps a place closed, or null. Home is always open.
 export function lockOf(s, place) {
-  const road = Object.values(ROADS).find((r) => r.by === "foot" && r.to === place), key = road?.after && ROADS[road.after];
+  const road = RUNS.find((r) => r.to === place), key = road?.after && ROADS[road.after];
   // Who has cleared a road before this rule came keeps it.
   return key && !isClear(s, key) && !isClear(s, road) ? key : null;
 }
@@ -128,7 +130,7 @@ export function firstLock(s, place) {
   return lock;
 }
 // What opens as soon as this road is free.
-export const opensWith = (road) => Object.values(ROADS).filter((r) => r.by === "foot" && r.after === road.id).map((r) => r.to);
+export const opensWith = (road) => RUNS.filter((r) => r.after === road.id).map((r) => r.to);
 
 // How far from the middle a hunter comes out of the fog.
 const HUNT = 2.7;

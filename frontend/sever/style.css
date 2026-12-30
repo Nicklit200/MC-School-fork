@@ -707,6 +707,35 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .brought ul b { margin-right: 0.5em; font-weight: 500; color: #bff5ea; }
 .brought p { max-width: 26em; margin: 0.5em auto 0; font-size: 0.95em; line-height: 1.25; }
 @media (prefers-reduced-motion: reduce) { .brought, .brought i { animation: none; } }
+/* A rare part for the bicycle: the thing itself, how many there are, and everything that is needed in small. */
+.part { display: grid; grid-template-columns: auto auto; align-items: center; gap: 0 1em; padding: 0.4em 1.3em 0.45em 0.7em; border-top-color: var(--gold); text-align: left; }
+.part .shine { grid-row: span 2; display: grid; place-items: center; width: 5.2em; height: 4.7em; background: radial-gradient(closest-side, #ffc94f70, #ffc94f20 60%, transparent); animation: pop 0.45s 0.1s backwards ease-out; }
+.part .shine .art { width: 4.3em; height: 4.3em; }
+.part h3 { align-self: end; margin: 0; color: #ffe2a0; white-space: nowrap; }
+.part div { display: flex; align-items: center; justify-content: flex-start; gap: 0.35em; align-self: start; }
+.part strong { margin-right: 0.45em; font-size: 1.55em; line-height: 1.2; font-weight: 500; white-space: nowrap; }
+.part div > i { padding: 0.1em; background: #ffffff0d; border-bottom: 2px solid #ffffff22; }
+.part div > i .art { width: 1.9em; height: 1.7em; filter: grayscale(1) brightness(0.5); opacity: 0.55; }
+.part div > i.have { border-bottom-color: #7fe08a; }
+.part div > i.have .art { filter: none; opacity: 1; }
+.part div > i.new { background: #ffc94f38; }
+.part div p { max-width: 15em; margin: 0.1em 0 0; }
+@media (prefers-reduced-motion: reduce) { .part .shine { animation: none; } }
+.cell.rare { background-image: radial-gradient(closest-side, #ffc94f52, transparent); box-shadow: inset 0 0 0 1px #ffc94f70; }
+/* The roads that are ridden, on the map of the district. */
+.ride { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 1.85em; height: 1.85em; border-radius: 50%; background: #131e1bd8; color: #ffe2a0; pointer-events: none; }
+.ride svg { width: 1.35em; height: 1.35em; }
+.ride.shut { color: #a9b7b0; }
+/* What a bicycle takes, in one row of pictures. Of the place itself two lines are enough, on a low screen none. */
+.far .info { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-height: 360px) { .far .info { display: none; } }
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+.tiles p { grid-column: 1 / -1; display: flex; justify-content: space-between; color: var(--dim); font-size: 0.92em; }
+.tiles > i { display: grid; justify-items: center; gap: 0.1em; padding: 0.35em 0 0.25em; background: #0c151390; border-bottom: 2px solid #7fe08a; font-style: normal; }
+.tiles > i.short { border-bottom-color: #ff8b6e; }
+.tiles .art { width: 2.5em; height: 2.3em; }
+.tiles b { font-weight: 500; white-space: nowrap; color: #8fe6a0; }
+.tiles .short b { color: #ff8b6e; }
 
 /* Phones: every button is big enough for a thumb, what is left goes to the pictures. */
 @media (max-height: 520px) {

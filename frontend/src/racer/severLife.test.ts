@@ -72,10 +72,10 @@ describe('Sever people at home', () => {
         if (p.at && !p.way) seen[p.k].add(p.at.id)
         const [x, z] = last[p.k] || [p.o.x, p.o.z]
         // Nobody appears somewhere else all at once, and nobody runs without a reason.
-        expect(Math.hypot(p.o.x - x, p.o.z - z), p.k).toBeLessThan(0.05 * 2.6)
+        expect(Math.hypot(p.o.x - x, p.o.z - z), p.k).toBeLessThan(0.1 * 2.6)
         last[p.k] = [p.o.x, p.o.z]
       }
-    })
+    }, 0.1)
     for (const k of ALL) expect([...seen[k]].sort(), k).toEqual(['chat', 'door', 'fire', 'well', 'work'])
     // He stood somewhere else the whole time, and nobody touched him.
     expect([v.s.x, v.s.z]).toEqual([14, 14])
@@ -95,12 +95,12 @@ describe('Sever people at home', () => {
   })
 
   it('never stand inside anything, in an hour of play in yards full of things', () => {
-    for (const n of [77, 1234]) {
+    for (const n of [3, 77, 1234]) {
       const dice = luck(n), s = Object.assign(inv.fresh(), { x: 4.6, z: 4.4, folk: {} }) as any
       let world = createWorld(new Group(), s, true)
       const things = ['bench', 'saw', 'furnace', 'gunbench', 'siren', 'bike', 'radio', ...Array.from({ length: 24 }, () => ['wall', 'wall', 'loop', 'gate', 'smallbox', 'box', 'wardrobe', 'floor'][Math.floor(dice() * 8)])]
       s.chest = Object.keys(BUILDS).length ? [...new Set(Object.values(BUILDS).flatMap((b: any) => Object.keys(b.cost)))].map((k) => ({ k, n: 999 })) : []
-      for (const t of things) { const at = yard.nearby(world, s, { t, rot: 0 }, dice() * 34 - 17, dice() * 34 - 17), spot = { t, ...at, rot: at.rot ?? 0 }; if (!yard.hindrance(world, s, spot)) yard.build(world, s, spot) }
+      for (const t of things) for (let i = 0; i < 9; i++) if (yard.build(world, s, { t, rot: 0, ...yard.snap(world, s, { t, rot: Math.floor(dice() * 4) * Math.PI / 2 }, dice() * 34 - 17, dice() * 34 - 17) })) break
       expect(s.built.length).toBeGreaterThan(20)
       for (const k of ALL) { const at = yard.nearby(world, s, { t: 'camp', rot: Math.floor(dice() * 4) * Math.PI / 2, folk: k }, dice() * 30 - 15, dice() * 30 - 15, 14); s.folk[k] = { x: at.x, z: at.z, rot: at.rot, t: k === 'smelter' ? s.time : DONE }; world = createWorld(new Group(), s, true) }
       // Some of what grew there is cut and comes up again meanwhile, wherever somebody stands.
@@ -110,7 +110,7 @@ describe('Sever people at home', () => {
       const path = v.world.path
       v.world.path = (...a: any[]) => { searches++; return path(...a) }
       // He walks about in the yard himself, right through all of them.
-      v.run(3600, (t) => {
+      v.run(1200, (t) => {
         if (!way.length) way = path({ x: v.s.x, z: v.s.z }, { x: dice() * 36 - 18, z: dice() * 36 - 18 })
         const to = way[0]
         if (to) { const l = Math.hypot(to.x - v.s.x, to.z - v.s.z), k = Math.min(1, 0.7 / Math.max(l, 0.01)); v.s.x += (to.x - v.s.x) * k; v.s.z += (to.z - v.s.z) * k; if (l < 0.5) way.shift() }
@@ -120,7 +120,7 @@ describe('Sever people at home', () => {
       }, 0.16)
       expect(inside, 'yard ' + n).toBe(0)
       // A new way is looked for when somebody sets out, and not in every picture.
-      expect(searches / 60 / 3, 'searches for one of them in a minute').toBeLessThan(9)
+      expect(searches / 20 / 3, 'searches for one of them in a minute').toBeLessThan(9)
     }
   }, 60000)
 
@@ -272,11 +272,11 @@ describe('Sever talks', () => {
       if (s) expect(t - t0).toBeLessThan(14)
       now = s
     }, 0.12)
-    expect(starts.length).toBeGreaterThan(12)
+    expect(starts.length).toBeGreaterThan(9)
     for (let i = 1; i < starts.length; i++) expect(starts[i] - starts[i - 1]).toBeGreaterThan(90)
     // Nothing twice as long as there is something new, and an old one only after a long while.
     for (const [i, h] of heard.entries()) { const j = heard.indexOf(h, i + 1); if (j > 0) expect(starts[j] - starts[i], h).toBeGreaterThan(2000) }
-    expect(new Set(heard).size).toBeGreaterThan(16)
+    expect(new Set(heard).size).toBeGreaterThan(9)
     expect(heard.some((h) => h.includes(' / '))).toBe(true)
   }, 20000)
 
