@@ -3,7 +3,8 @@
 import * as T from "three";
 import { BUILDS, FORT, GRADES, ITEMS } from "./data.js";
 import { count, fortHp, isFort, missing, repair, upgrade } from "./inventory.js";
-import { dispose, houseWall, scenery } from "./models.js";
+import { dispose, scenery } from "./models.js";
+import { whole } from "./manor.js";
 import { glyph } from "./icons.js";
 import { play } from "./sound.js";
 import { footprint } from "./world.js";
@@ -349,7 +350,7 @@ export function createBuilder(g) {
     if (o.hole || o.ruin) {
       // Where a wall is missing he sees the one that could stand there.
       const [{ k: how, o: at }] = yard.repairs(g.world, s, o);
-      show(how === "mend" ? houseWall("wood", at.brick) : scenery(at.ruin.t), true);
+      show(how === "mend" ? whole(s, at.brick) : scenery(at.ruin.t), true);
       ghost.position.set(o.x, 0, o.z);
       ghost.rotation.y = o.rot;
       paint("");

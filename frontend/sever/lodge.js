@@ -3,8 +3,7 @@
 import * as T from "three";
 import { Kit, M, ball, box, cone, cyl } from "./models.js";
 import { apart, rand } from "./dice.js";
-import { ITEMS, isTree } from "./data.js";
-import { grant } from "./stock.js";
+import { isTree } from "./data.js";
 import { createSmoke } from "./smoke.js";
 
 const P = Math.PI;
@@ -233,17 +232,6 @@ export function lurk(world, s, n, { aspect = 2, taken = [] } = {}) {
   return got;
 }
 
-// ---------- his old saw ----------
-// Until power.js brings its own: a saw with forty cuts left, in the hero's hand at once, his weapon goes into the backpack.
-// Returns what he is told, or nothing when he has one already.
-export function handOver(s) {
-  if ([s.gear.weapon, ...s.bag, ...s.chest].some((o) => o?.k === "chainsaw")) return "";
-  const old = s.gear.weapon;
-  s.gear.weapon = { k: "chainsaw", n: 1, w: 40 };
-  if (old) grant(s, old.k, 1, old.w);
-  return "Пила Егора у вас в руках" + (old ? ". " + ITEMS[old.k].name + ": в рюкзаке" : "");
-}
-
 // ---------- what goes on at the door ----------
 // play, burst: sounds and splinters. spot: where a point of the world is on the screen. host: where words can be shown.
 export function createDen({ play, burst, spot, host }) {
@@ -268,12 +256,11 @@ export function createDen({ play, burst, spot, host }) {
       o.skip = Infinity;
       if (o.empty) return;
       smoke = createSmoke(world.root, clock, { pot: [o.x + POT[0], POT[1], o.z + POT[2]], to: world.start });
-      // Once open it stays open, whatever happened on the way home.
-      o.ajar = !!s.count["freed:" + o.who];
       const n = Math.min(BLOWS - 1, Math.max(0, Math.floor(s.open.lodge) || 0));
       told = n >= BLOWS / 2 ? 2 : n && 1;
-      set(o.g, o.ajar ? BLOWS : n, o.ajar);
-      if (o.ajar) return;
+      // Once open it stays open, whatever happened on the way home.
+      set(o.g, o.open ? BLOWS : n, o.open);
+      if (o.open) return;
       o.node = { tool: "boards", name: talk.open, hits: BLOWS };
       // Two of those who have smelled him beat against the door.
       const near = foes.filter((f) => f.guard && !f.spec.animal && Math.hypot(f.x - o.sill.x, f.z - o.sill.z) < 6).slice(0, 2);

@@ -4,12 +4,13 @@ import { lockOf } from "./roads.js";
 import { LOOT, NODES, REGROW, FOLK, FORT, BUILDS, LOOSE, isTree } from "./data.js";
 import { put } from "./inventory.js";
 import { fillOf, isShelf } from "./stock.js";
-import { line, waits } from "./people.js";
+import { line, open, waits } from "./people.js";
 import { worn } from "./guns.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
 import { mist } from "./mist.js";
 import { things, tumble } from "./shelves.js";
+import { dwell, whole } from "./manor.js";
 import { M, soil, crackTex, tileTex, tree, scenery, human, FACES, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
 
 export const SETTLE = 240;
@@ -154,7 +155,7 @@ export function createWorld(scene, s, arrive) {
   function add(t, x, z, rot = 0, extra = {}) {
     // No two shelves carry the same things: which ones depends on the place.
     if (extra.store === "chest") extra.seed = 1 + Math.round(x * 2 + 60) * 211 + Math.round(z * 2 + 60);
-    const g = extra.rig ? extra.rig.g : place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.who ? +!!extra.empty : extra.ruin || extra.fill || extra.built?.grade, extra.seed)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
+    const g = extra.rig ? extra.rig.g : place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.who ? +!!(extra.empty || extra.open) : extra.ruin || extra.fill || extra.built?.grade, extra.seed)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
     g.scale.setScalar(size);
     g.rotation.y = rot;
     g.position.set(x, 0, z);
@@ -175,11 +176,12 @@ export function createWorld(scene, s, arrive) {
   const scrub = (g) => { g.removeFromParent(); g.traverse((m) => m.isMesh && !m.userData.shared && m.geometry.dispose()); };
   // A broken wall of the house becomes a whole one.
   function mend(o) {
-    const { x, z, along, part } = o, g = houseWall("wood", o.brick);
+    const { x, z, along, part } = o, g = whole(s, o.brick);
     g.position.copy(o.g.position);
     g.rotation.copy(o.g.rotation);
     root.add(g);
     scrub(o.g);
+    Object.assign(o, { g, whole: true });
     Object.assign(part, { x, z, see: false, hw: along ? 1 : 0.15, hd: along ? 0.15 : 1 });
     openings.splice(openings.findIndex((v) => v.x === x && v.z === z), 1);
     objects.splice(objects.indexOf(o), 1);
@@ -213,11 +215,14 @@ export function createWorld(scene, s, arrive) {
   const foe = (kind, x, z, extra) => spawns.push({ kind, x, z, id: [zone, kind, x, z].join(":"), ...extra });
   // The inner passage of the house has no wall piece of its own.
   const openings = zone ? [] : [{ x: 11, z: -7, along: false }];
+  // The pictures of the house, piece by piece: a strong one looks different, see manor.js.
+  const shell = [];
   const wall = (x, z, along, type, brick) => {
     const g = houseWall(type, brick);
     g.position.set(x, 0, z);
     if (!along) g.rotation.y = Math.PI / 2;
     root.add(g);
+    shell.push({ g, x, z, type });
     if (type === "door" || type === "broken") openings.push({ x, z, along });
     const put2 = (dx, len) => walls.push({ see: type === "window" || type === "broken", ...(along ? { x: x + dx, z, hw: len, hd: 0.15 } : { x, z: z - dx, hw: 0.15, hd: len }) });
     if (type === "door") { put2(-0.82, 0.18); put2(0.82, 0.18); }
@@ -240,8 +245,8 @@ export function createWorld(scene, s, arrive) {
   }
   // Whoever has not been found yet, with those who have smelled him. The empty place stays.
   for (const [k, w] of Object.entries(WAITS)) if (w.zone === zone && !FOLK[k].soon) {
-    add(w.t, ...w.at, { who: k, empty: !waits(s, k) });
-    if (line(s, k)?.id === "find") for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });
+    add(w.t, ...w.at, { who: k, empty: !waits(s, k), open: open(s, k) });
+    if (waits(s, k) && !open(s, k) && (k === "carpenter" || line(s, k)?.id === "find")) for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });
   }
   if (place) {
     spots.push(place.start);
@@ -258,6 +263,7 @@ export function createWorld(scene, s, arrive) {
     wood.position.set(7, 0, -8);
     tiles.position.set(14, 0, -5);
     root.add(wood, tiles);
+    shell.push({ g: wood, x: 7, z: -8 }, { g: tiles, x: 14, z: -5 });
     wall(4, -12, true, "wood"); wall(6, -12, true, "window"); wall(8, -12, true, "wood"); wall(10, -12, true, "wood");
     wall(3, -11, false, "wood"); wall(3, -9, false, "window"); wall(3, -7, false, "wood"); wall(3, -5, false, "wood");
     wall(4, -4, true, "wood"); wall(6, -4, true, "door"); wall(8, -4, true, "broken"); wall(10, -4, true, "window");
@@ -302,7 +308,7 @@ export function createWorld(scene, s, arrive) {
     scatter("birch", 13, null, 5, 2.6); scatter("tree", 17, null, 5, 2.4);
     scatter("rock", 7, null, 4, 1.4); scatter("stick", 16); scatter("grass", 18); scatter("bush", 11); scatter("pebble", 7);
     for (const [x, z] of [[-6, 9], [8, 11], [13, -6], [-15, 0], [-3, -3]]) foe("deer", x, z);
-    for (const [k, x, z] of [["walker", 5, 5], ["walker", -11, -5], ["runner", 9, -2], ["walker", -4, -11], ["walker", 12, -12], ["runner", -15, -14], ["wolf", 17, 9], ["wolf", 0, -8], ["walker", -16, 7]]) if (!line(s, "carpenter") || !glade || Math.hypot(x - glade[0], z - glade[1]) > 7.8) foe(k, x, z);
+    for (const [k, x, z] of [["walker", 5, 5], ["walker", -11, -5], ["runner", 9, -2], ["walker", -4, -11], ["walker", 12, -12], ["runner", -15, -14], ["wolf", 17, 9], ["wolf", 0, -8], ["walker", -16, 7]]) if (!waits(s, "carpenter") || open(s, "carpenter") || Math.hypot(x - glade[0], z - glade[1]) > 7.8) foe(k, x, z);
   } else if (zone === 2) {
     spots.push([-17, 14]);
     patches.push([0, 0, 5], [-12, 10, 5], [10, -10, 5], [9, 9, 4], [-12, -8, 4]);
@@ -311,8 +317,9 @@ export function createWorld(scene, s, arrive) {
     add("truck", 5, 13, 2.2, { name: "Старый грузовик", dead: true });
     add("tire", 2, 10); add("barrel", 6, -6); add("barrel", 6.8, -5.4); add("lamp", -14, 11, 0.7);
     scatter("ore", 14, null, 6, 1.5); scatter("copper", 8, null, 6, 1.5); scatter("coal", 9, null, 5, 1.5); scatter("rock", 11, null, 5, 1.4);
-    if (s.folk.smelter) scatter("titan", 3, null, 9, 1.8);
     scatter("tree", 5, (x, z) => Math.hypot(x, z) > 13, 5, 3); scatter("pebble", 14); scatter("stick", 7); scatter("grass", 8); scatter("bush", 4);
+    // Last, so that everything else keeps its number.
+    if (s.folk.smelter) scatter("titan", 3, null, 9, 1.8);
     for (const [k, x, z] of [["walker", -8, 6], ["runner", -2, -4], ["heavy", 5, 2], ["walker", 9, 6], ["runner", 13, -4], ["heavy", -10, -13], ["walker", 3, -13], ["walker", 16, 14], ["wolf", -16, -8], ["wolf", -14, -9.5]]) foe(k, x, z);
   } else {
     spots.push([0, 18]);
@@ -481,8 +488,10 @@ export function createWorld(scene, s, arrive) {
     const job = work();
     return { maps, work(ms) { for (const end = performance.now() + ms; ;) { if (job.next().done) return true; if (performance.now() > end) return false; } } };
   }
+  const house = zone ? null : dwell(root, shell, holes, objects);
+  if (s.home.grade) house?.wear();
   return {
-    root, objects, walls, spawns, mood, wind, blocked, between, joined, openings, outside: () => Math.max(...areas().sizes), set, mend, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, chase, ends, centre, add, free, start: spots[0], edge, place,
+    house, root, objects, walls, spawns, mood, wind, blocked, between, joined, openings, outside: () => Math.max(...areas().sizes), set, mend, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, chase, ends, centre, add, free, start: spots[0], edge, place,
     // At home things come up again while he is there, but not before his eyes.
     sprout() {
       yard.forEach((q, i) => {
@@ -503,7 +512,7 @@ export function createWorld(scene, s, arrive) {
     restyle(o, was) {
       // The same seed grows the same tree.
       if (o.seed) reseed(o.seed);
-      const g = place?.model(o.t, o.empty) || scenery(o.t, o.who ? +!!o.empty : o.fill || o.built?.grade, o.seed);
+      const g = place?.model(o.t, o.empty) || scenery(o.t, o.who ? +!!(o.empty || o.open) : o.fill || o.built?.grade, o.seed);
       g.position.copy(o.g.position);
       g.rotation.copy(o.g.rotation);
       g.scale.copy(o.g.scale);

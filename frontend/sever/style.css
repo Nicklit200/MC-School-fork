@@ -1,3 +1,4 @@
+@import "./plans.css";
 /* The page around the frame passes the safe area as --st, --sr, --sb and --sl. */
 :root { --st: 0px; --sr: 0px; --sb: 0px; --sl: 0px; --teal: #3fd0bb; --gold: #e8b23c; --ink: #e9efe9; --dim: #a9b7b0; --u: min(1vw, 1.95vh); --top: max(calc(var(--u) * 1.8), 8px); --side: max(calc(var(--u) * 3), 12px); }
 * { box-sizing: border-box; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -70,6 +71,16 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .round .wear .v { stroke: #e3e9e6; }
 .round.down .wear .v { stroke: var(--teal); }
 #hit .art { width: 96%; height: 96%; }
+/* The saw: how many cuts are left, like a gun shows its shots. As long as it runs it trembles. */
+#hit b { position: absolute; left: 0; right: 0; bottom: -0.3em; text-align: center; font-size: 1.3em; font-weight: 600; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+#hit.few .wear .v { stroke: #ff6a4d; }
+#hit.few b, #saw.few b { color: #ff7a5e; }
+#hit.runs .art { animation: runs 0.08s linear infinite; }
+@keyframes runs { 0%, 100% { transform: translate(0.7px, -0.5px); } 50% { transform: translate(-0.7px, 0.6px) rotate(-1.5deg); } }
+/* The quick button for it: away from home where the wall button is at home, there right beside it. */
+#saw { right: calc(var(--side) + var(--u) * 9.6); bottom: calc(var(--u) * 20.2); }
+#saw .art { width: 84%; height: 84%; }
+#saw b { position: absolute; right: 6%; bottom: 2%; font-weight: 500; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 #fire { right: calc(var(--side) + var(--u) * 8.6); bottom: calc(var(--u) * 12); width: calc(var(--u) * 7.4); height: calc(var(--u) * 7.4); border-color: transparent; }
 #fire .wear .v { stroke: var(--gold); }
 #fire .art { width: 88%; height: 88%; }
@@ -278,6 +289,12 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .story li.ok svg { color: #4bd34e; }
 .story li b { margin-left: auto; font-weight: 500; }
 .story .note { margin-top: auto; }
+.folk li { align-items: flex-start; gap: 0.8em; font-size: 1em; padding: 0.5em 0.6em; background: #0c151380; }
+.folk li > span { flex: 1; display: grid; gap: 0.15em; line-height: 1.25; }
+.folk li b { margin: 0; color: var(--ink); }
+.folk li small { color: var(--dim); }
+.folk li button { flex: none; min-width: 8em; min-height: 44px; font-size: 0.86em; background: #16211eb0; }
+.folk li button.on { color: #ffe2a0; border: 1px solid var(--gold); }
 .atlas { position: relative; flex: 1; border: 1px solid #ffffff22; overflow: hidden; }
 .atlas > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pin { position: absolute; transform: translate(-50%, -0.9em); flex-direction: column; text-shadow: 0 1px 3px #000; }
@@ -387,6 +404,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
   #hit { right: 6px; bottom: calc(var(--c) * 7 + 15px); width: calc(var(--c) * 8.6); height: calc(var(--c) * 8.6); }
   #quick { right: 17px; bottom: calc(var(--c) * 15.6 + 24px); }
   #build { right: calc(var(--c) * 8.6 + 14px); top: auto; bottom: calc(var(--c) * 7.8 + 22px); }
+  #saw { right: calc(var(--c) * 8.6 + 14px); bottom: calc(var(--c) * 7.8 + 22px); }
+  #build:not([hidden]) ~ #saw { right: calc(var(--c) * 8.6 + 22px + max(calc(var(--c) * 5.4), 44px)); }
   #fire { right: calc(var(--c) * 8.2 + 26px); bottom: calc(var(--c) * 13.6 + 26px); width: calc(var(--c) * 7.8); height: calc(var(--c) * 7.8); }
   #use { right: calc(var(--c) * 7 + 22px); bottom: 8px; width: calc(var(--c) * 7.6); height: calc(var(--c) * 7.6); }
   #stick { left: 34px; bottom: calc(var(--c) * 6.6 + 12px); width: calc(var(--c) * 14.6); height: calc(var(--c) * 14.6); }
@@ -717,6 +736,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .brought i b { font-weight: 500; }
 .brought .rest { align-content: center; color: var(--dim); }
 .brought .rest b { font-size: 1.3em; color: var(--ink); }
+.brought ul { list-style: none; margin: 0.5em 0 0; padding: 0; display: grid; gap: 0.15em; font-size: 0.95em; line-height: 1.25; }
+.brought ul b { margin-right: 0.5em; font-weight: 500; color: #bff5ea; }
 .brought p { max-width: 26em; margin: 0.5em auto 0; font-size: 0.95em; line-height: 1.25; }
 @media (prefers-reduced-motion: reduce) { .brought, .brought i { animation: none; } }
 

@@ -13,16 +13,20 @@ import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 import * as pit from "./campfire.js";
-import { TALK, heard, line, waits } from "./people.js";
-import { income } from "./income.js";
+import { TALK, heard, line, open as led, waits } from "./people.js";
+import { income, presents } from "./income.js";
 import { arrange, bring, carry, fillOf, forgot, grant, isLoot, knows, lacking, pack, produce, room, stow, tally, taught, times as fold, unload, used as taken } from "./stock.js";
 import { createSpit } from "./flames.js";
 import { touched } from "./finger.js";
 import { ROLL, covered, pairs, somersault, upright } from "./roll.js";
 import { rollCost, tire, weak } from "./inventory.js";
 import { createPuffs } from "./puffs.js";
+import { createRaising } from "./raising.js";
+import { createViews } from "./manor.js";
+import { said } from "./plans.js";
 import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten } from "./blows.js";
-import { BLOWS, createDen, handOver, lurk } from "./lodge.js";
+import { createPower, handOver, powered } from "./power.js";
+import { BLOWS, createDen, lurk } from "./lodge.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
 const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
@@ -111,8 +115,9 @@ function icon(k) {
   if (["hide", "jacket", "jeans"].includes(k)) holder.rotation.x = 0.1;
   if (["meat", "roast"].includes(k)) holder.rotation.x = 0.95;
   // Guns lie on their side with the muzzle to the right.
-  if (ITEMS[k]?.slot === "gun") { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); holder.rotation.set(0.3, -0.35, 0.42); }
+  if (ITEMS[k]?.slot === "gun" || powered(k)) { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); holder.rotation.set(0.3, -0.35, 0.42); }
   if (k === "crossbow") holder.rotation.set(1.05, -0.1, 0.5);
+  if (powered(k)) holder.rotation.set(0.34, -0.5, 0.72);
   if (k === "nailbat") holder.rotation.set(0.3, 0.4, -0.75);
   const bounds = new T.Box3().setFromObject(holder, true), size = bounds.getSize(new T.Vector3()), mid = bounds.getCenter(new T.Vector3()), c = document.createElement("canvas");
   shoot(holder, c, 160, 160, () => {
@@ -138,6 +143,7 @@ function drawFigure(dt) {
   f.t += dt;
   pose(f.rig, { idle: f.t });
   if (s.gear.weapon && !f.spin) { f.rig.arms[1].up.rotation.x = 0.1; f.rig.arms[1].low.rotation.x = -0.9; }
+  if (powered(s.gear.weapon?.k) && !f.spin) power.brace(f.rig, s.gear.weapon.k, f.rig.hold.children.at(-1), STILL);
   f.rig.g.rotation.y = 0.25 + Math.sin(f.t * 0.5) * (f.spin ? 0.9 : 0.35);
   shoot(f.rig.g, f.canvas, b.width * d, b.height * d, () => { studioCam.position.set(0, 1.25, 5.3); studioCam.lookAt(0, 0.93, 0); });
 }
@@ -188,11 +194,11 @@ bits.frustumCulled = false;
 bits.count = 0;
 bits.setColorAt(0, bc);
 scene.add(bits);
-function burst(x, y, z, colors, n = 8, power = 1, size = 0.09) {
+function burst(x, y, z, colors, n = 8, power = 1, size = 0.09, way = null) {
   for (let i = 0; i < n; i++) {
     if (bitData.length > 105) bitData.shift();
     const a = Math.random() * 7, v = (0.6 + Math.random() * 1.6) * power;
-    bitData.push({ x, y: y + floorY, z, g: floorY + 0.03, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 1.2 + Math.random() * 2.4 * power, r: a, c: colors[i % colors.length], s: size * (0.5 + Math.random()), t: 0.9 + Math.random() * 0.7 });
+    bitData.push({ x, y: y + floorY, z, g: floorY + 0.03, vx: Math.cos(a) * v + (way?.x || 0), vz: Math.sin(a) * v + (way?.z || 0), vy: 1.2 + Math.random() * 2.4 * power, r: a, c: colors[i % colors.length], s: size * (0.5 + Math.random()), t: 0.9 + Math.random() * 0.7 });
   }
 }
 function moveBits(dt) {
@@ -325,6 +331,7 @@ function load(arrive) {
   corpses = [];
   job = way = swingAt = null;
   swing = 0;
+  power.stop();
   getUp();
   world = createWorld(scene, s, arrive);
   tide = hunt = null;
@@ -343,6 +350,7 @@ function load(arrive) {
   setMood(s.zone);
   for (const p of world.spawns) if (!s.dead.includes(p.id)) spawn(p.kind, p.x, p.z, p);
   den.enter(world, s, foes, world.wind, TALK.carpenter);
+  pass();
   floorY = world.floor(s.x, s.z, s.l || 0);
   if (s.wave) spawnWave();
   unstick(s);
@@ -463,6 +471,8 @@ function travel(i, packed) {
     if (!packed && remind(i)) return;
     // A new outing begins at his own door, also after a run that went wrong.
     s.risen = false;
+    // In a strong house there is always water at hand.
+    if (s.home.grade) s.water = 100;
     pack(s);
   }
   if (road) return void runRoad(stop, road, { back });
@@ -495,7 +505,7 @@ function arrive(i) {
   s.dead = [];
   // Back home the outing is over, and what he brought lies on the shelves.
   if (!i) s.risen = false;
-  const got = i || !s.count["open:chest"] ? null : unload(s);
+  const got = i || !s.count["open:chest"] ? null : { ...unload(s), from: homeMade() };
   regrow(s, i);
   load(true);
   survey();
@@ -509,19 +519,31 @@ function arrive(i) {
   $("fade").className = "";
   paused = false;
   // The card of what he brought says that he is home.
-  if (got?.moved.length || got?.lack) $("banner").className = "";
+  if (got?.moved.length || got?.lack || got?.from.length) $("banner").className = "";
   else banner(ZONES[i].risk, ZONES[i].name);
   event("zone:" + i);
   if (arrived) { const k = arrived; arrived = null; setTimeout(() => meet(k), 1300); }
   // The pistol broke in the fog.
   if (got) brought(got);
   if (s.count["once:gate"]) improvise();
-  if (den.o?.node && !s.count["once:smoke"]) { s.count["once:smoke"] = 1; setTimeout(() => speak(TALK.carpenter.smell), 3700); }
+  if (den.o?.node && !s.count["once:smoke"]) setTimeout(smell, 3700);
   save();
 }
+// Once he smells that somebody is alive here, as soon as he is not saying anything else.
+function smell() {
+  if (!den.o?.node || s.count["once:smoke"]) return;
+  if (talk > 0 || paused || combat > 0) return void setTimeout(smell, 900);
+  s.count["once:smoke"] = 1;
+  speak(TALK.carpenter.smell);
+}
+// What was made at home while he was away: [whose, things in words].
+function homeMade() {
+  const words = (list) => list.map(([k, n]) => ITEMS[k].name.toLowerCase() + (n > 1 ? ", " + n : "")).join("; "), got = income(s);
+  return [...presents(s).map(([who, k, n]) => [FOLK[who].name, words([[k, n]])]), ...[["mine", "Из шахты"], ["pump", "Насос"]].filter(([id]) => got[id]).map(([id, name]) => [name, words(Object.entries(got[id]))])];
+}
 // What came home with him, on a card that goes away by itself. first: the shelves are new to him.
-function brought({ moved, lack }, first) {
-  if (moved.length || first || lack) panel.brought(moved, first, lack);
+function brought({ moved, lack, from = [] }, first) {
+  if (moved.length || first || lack || from.length) panel.brought(moved, first, lack, from);
 }
 function spawn(kind, x, z, o = {}) {
   const spec = FOES[kind], r = spec.animal ? beast(kind) : infected(kind), at = { x, z, l: o.l || 0 };
@@ -686,9 +708,15 @@ function meet(k) {
   const p = FOLK[k];
   gainXp(60);
   play("chapter");
-  for (const [t, n] of p.brings || []) grant(s, t, n);
+  bringOwn(k);
   changed();
-  panel.open("dialog", { title: p.name + " дома", text: TALK[k].meet, actions: [["Договорились", null]] });
+  panel.open("dialog", { title: p.name + " дома", text: (!built(s, p.at) && TALK[k].guest) || TALK[k].meet, actions: [["Договорились", null]] });
+}
+// What only he has: without it his masterpiece could never be made again.
+const owns = (k) => count({ ...s, zone: 0 }, k) > 0 || Object.values(s.gear).some((o) => o?.k === k);
+function bringOwn(k) {
+  for (const [t, n] of FOLK[k].brings || []) if (!owns(t) && !Object.keys(RECIPES).some((r) => RECIPES[r].cost[t] && owns(r))) { grant(s, t, n); return true; }
+  return false;
 }
 // He makes himself heard for the first time.
 function call(k) {
@@ -699,13 +727,12 @@ function call(k) {
   panel.open("dialog", { title, text, actions: [[go, () => { s.track = FOLK[k].line; hudAt = 0; }], ["Позже", null]] });
 }
 function chat(k) {
-  const p = FOLK[k], t = TALK[k], e = line(s, k), made = s.count["parts:" + k] || 0, [part, n] = p.gifts[made % p.gifts.length], name = ITEMS[part].name.toLowerCase() + (n > 1 ? ", " + n : ""), ready = s.time - (s.count["part:" + k] ?? -REGROW) >= REGROW;
+  const p = FOLK[k], t = TALK[k], e = line(s, k), fresh1 = s.count["part:" + k] !== undefined && s.time - s.count["part:" + k] < 60;
   const actions = [["Понятно", null]];
   if (/^up/.test(e?.id)) actions.unshift([t.ask, () => panel.open("craft", { tab: p.at, recipe: "up" })]);
   if (e?.goal === "up:house") actions.unshift(["Что нужно для дома", () => panel.open("home")]);
-  // Now and then he has something ready.
-  if (ready) actions.unshift([t.take + name, () => { if (bring(s, part, n)) return fail("Нет места: ни на складе, ни в рюкзаке"); Object.assign(s.count, { ["part:" + k]: s.time, ["parts:" + k]: made + 1 }); play("craft"); say("Получено: " + name); changed(); }]);
-  panel.open("dialog", { title: p.name + ", " + p.job, text: "«" + (t[e?.id] || t.last) + "» " + (ready ? t.gift : t.later), actions });
+  if (bringOwn(k)) changed();
+  panel.open("dialog", { title: p.name + ", " + p.job, text: "«" + (fresh1 ? t.gift + " " : "") + (t[e?.id] || t.last) + "»", actions });
 }
 // ---------- getting somebody out ----------
 // How the thing he sits behind gives way. long: seconds of work, chips: what flies about, rush: at which share of the work
@@ -717,9 +744,10 @@ const BREAKOUT = {
   adit: { long: 6.4, sound: "mine", loud: 9, chips: [0xa9a3ad, 0x77757e], rush: [0.3, 0.7] },
 };
 function breakIn(o) {
-  const p = FOLK[o.who], tool = p.tool && findTool(s, p.tool);
+  const p = FOLK[o.who], tool = p.tool && p.tool.map((k) => findTool(s, k)).find(Boolean);
   if (foes.some((f) => !f.sleep && f.alert && !f.spec.timid && dist(f) < 9)) return fail("Сначала отбейтесь от зомби");
-  if (o.ajar) return unbar(o);
+  // The way in is free since the last time.
+  if (led(s, o.who)) return freed(o, true);
   if (p.tool && !tool) return fail(TALK[o.who].need);
   // First he walks right before the door.
   if (o.node) { job = { o, t: s.open.lodge || 0, long: 0 }; way = { list: [], o: null, to: o.sill, age: 0 }; return; }
@@ -727,16 +755,18 @@ function breakIn(o) {
   if (tool) hold(tool.k);
   // What was done before a fight stays done.
   job = { ...BREAKOUT[o.t], o, t: o.done || 0, done: () => freed(o) };
+  // A saw goes through the boards in half the time, with a sound of its own.
+  if (powered(tool?.k)) Object.assign(job, { motor: tool, sound: "" });
 }
 // A blow at the boards. Every one of them breaks something off, and what is off stays off, also after a new start.
 function splinter(o, tool) {
-  const n = (s.open.lodge = (s.open.lodge || 0) + 1), { loud, chips, rush } = BREAKOUT.lodge, t = TALK[o.who].door, at = den.hit(n);
+  const n = (s.open.lodge = (s.open.lodge || 0) + 1), { loud, chips, rush } = BREAKOUT.lodge, t = TALK[o.who], at = den.hit(n);
   shake = 0.09;
-  play(tool.k === "crowbar" ? "pry" : "chop");
+  if (!powered(tool.k)) play(tool.k === "crowbar" ? "pry" : "chop");
   play("snap", 0.4);
   burst(at.x, at.y, at.z, chips, 9, 1, 0.075);
   noise(loud);
-  if (n < BLOWS) { den.once(1, t[0]); if (n === BLOWS / 2) { den.once(2, t[1]); rally(rush); } return save(); }
+  if (n < BLOWS) { den.once(1, t.knock); if (n === BLOWS / 2) { den.once(2, t.rush); rally(rush); } return save(); }
   job = null;
   unbar(o);
 }
@@ -745,23 +775,29 @@ function rally(kinds) {
   play("groan", 1);
   lurk(world, s, kinds.length, { aspect: innerWidth / innerHeight, taken: foes }).forEach((p, i) => spawn(kinds[i], p.x, p.z, { id: "noise" + kinds.length + i + Math.floor(s.time), alert: true }));
 }
-// The way is free. He comes out of the door, and his old saw is in the hero's hand at once.
-function unbar(o) {
-  const k = o.who, t = TALK[k], again = o.ajar;
-  Object.assign(o, { empty: true, node: null, ajar: true });
-  s.follow = { k, hp: 100, ...(again ? {} : { saw: 1 }) };
-  s.count["freed:" + k] = 1;
-  play("break");
-  play("door");
-  shake = 0.2;
+// The way is free: the door flies open, he comes out, and his old saw is in the hero's hand at once. again: it has been open
+// since the last time.
+function unbar(o, again) {
+  const k = o.who, t = TALK[k];
+  Object.assign(o, { empty: true, open: true, node: null });
+  s.count["out:" + k] = 1;
+  s.follow = { k, hp: 100, saw: +!again };
   den.open();
   escort();
+  if (!again) {
+    play("break");
+    shake = 0.2;
+    for (const f of foes) if (!f.sleep && dist(f) < 13) f.alert = true;
+  }
+  else delete s.follow.saw;
+  play("door");
+  // He carries it out himself.
+  if (s.follow.saw && !owns("chainsaw")) { mate.gift = item("chainsaw").mesh(mate.hold); mate.gift.rotation.x = Math.PI / 2 - 0.25; }
   den.fetch(mate, () => {
-    if (again) return den.say(t.again, mate);
+    if (again) return panel.open("dialog", { title: FOLK[k].name + " ждёт вас", text: t.again, actions: [["Держись рядом", null]] });
     const told = pass();
-    panel.open("dialog", { title: FOLK[k].name + " свободен", text: told ? t.free : t.bare, actions: [["Держись рядом", () => { rally(BREAKOUT.lodge.last); if (told) say(told); }]] });
+    panel.open("dialog", { title: FOLK[k].name + " свободен", text: told ? t.armed : t.free, actions: [["Держись рядом", () => { rally(BREAKOUT.lodge.last); if (told) say(told); }]] });
   });
-  for (const f of foes) if (!f.sleep && dist(f) < 13) f.alert = true;
   changed();
 }
 // He gives his saw away once, even if the page was gone in between.
@@ -769,7 +805,8 @@ function pass() {
   if (!s.follow?.saw) return "";
   delete s.follow.saw;
   const told = handOver(s);
-  changed();
+  if (mate?.gift) { mate.gift.removeFromParent(); dispose(mate.gift); mate.gift = null; }
+  if (hero) changed();
   return told;
 }
 function ambush(o, n) {
@@ -780,14 +817,15 @@ function ambush(o, n) {
     i++;
   }
 }
-function freed(o) {
+function freed(o, again) {
+  if (o.sill) return unbar(o, again);
   const k = o.who;
   o.empty = true;
+  s.count["out:" + k] = 1;
   s.follow = { k, hp: 100 };
-  play("break");
-  burst(o.x, 1.1, o.z + 1.1, [...BREAKOUT[o.t].chips, 0x9aa6ac], 12, 1.2);
-  if (o.t !== "cell") world.restyle(o);
+  if (!again) { play("break"); burst(o.x, 1.1, o.z + 1.1, [...BREAKOUT[o.t].chips, 0x9aa6ac], 12, 1.2); if (o.t !== "cell") world.restyle(o); }
   escort();
+  if (again) { save(); return panel.open("dialog", { title: FOLK[k].name + " ждёт вас", text: TALK[k].again, actions: [["Держись рядом", null]] }); }
   // It was loud.
   for (const f of foes) if (!f.sleep && f.kind !== "boss" && dist(f) < 13) f.alert = true;
   if (o.t === "cell") ["walker", "runner", "walker", "walker"].forEach((k, i) => spawn(k, 19 - i * 5, i % 2 ? -17 : -3 - i, { id: "noise" + i, alert: true }));
@@ -801,7 +839,7 @@ function chores() {
   const quiet = !paused && !s.wave && combat <= 0 && !job && !placing && !s.zone && !mate;
   for (const k of Object.keys(FOLK)) {
     const id = line(s, k)?.id || "", was = lately[k], done = "errand:" + (k === "gunsmith" ? "" : k + ":") + was;
-    if (id === "find" && !s.count[heard(k)] && quiet && s.time - (s.count.called ?? -1e9) > 90) return call(k);
+    if (id === "find" && !s.count[heard(k)] && quiet && s.time - (s.count.called ?? -1e9) > 300) return call(k);
     if (id === was) continue;
     if (was && !["find", "lead"].includes(id) && !s.count[done]) { s.count[done] = 1; gainXp(25); play("task"); }
     lately[k] = id;
@@ -838,6 +876,8 @@ function closestFoe(range) {
 }
 function attack() {
   if (swing > 0 || paused || placing) return;
+  // A tool with a motor runs as long as this is asked for.
+  if (powered(s.gear.weapon?.k)) { job = null; gunAt = 0; hold(s.gear.weapon.k); return power.press(); }
   const w = weapon(), f = closestFoe(w.reach + 0.5);
   job = null;
   swing = swingLen = w.rate / (1 + bonus(s, "melee") / 2);
@@ -874,6 +914,13 @@ function strike() {
   for (const other of foes) if (!other.spec.animal && !hidden(other) && dist(other, f) < 5) other.alert = true;
   if (f.hp <= 0) kill(f);
 }
+// The chainsaw, see power.js.
+const STILL = { run: 0, load: 0, fell: 0, sway: 0, pull: 0, step: 0, move: 0, crouch: 0 };
+const power = createPower({
+  s, burst, float, noise, kill, say, changed, play, hidden, isBoss, isBig, dist, chop, fail, gap: (o) => gap(o), reachOf: (o) => reachOf(o),
+  get foes() { return foes; }, get world() { return world; }, get facing() { return facing; }, set facing(a) { facing = a; },
+  puff: (x, y, z, hex, wide, long) => puffs.add(x, y + floorY, z, hex, wide, long), shake: (v) => (shake = Math.max(shake, v)), fight: () => (combat = 6),
+});
 // Firearms. The gun has its own slot and button, so the melee weapon stays at hand.
 const gun = () => ITEMS[s.gear.gun?.k];
 const sparks = Array.from({ length: 6 }, () => { const m = new T.Mesh(new T.BoxGeometry(0.035, 0.035, 1), new T.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, depthWrite: false, fog: false, toneMapped: false })); m.visible = false; m.life = 0; scene.add(m); return m; });
@@ -1298,7 +1345,7 @@ function openStore(o) {
 }
 function finish(o) {
   if (o.t === "corpse") { o.empty = true; o.age = 1e3; return; }
-  if (o.id) gone(s, o.id, !!o.node);
+  if (o.id) gone(s, o.id, !!o.node, o.node?.slow);
   o.gone = 0;
   world.remove(o);
   fading.push(o);
@@ -1308,6 +1355,7 @@ const JUNK = { titan: [0x8fc4e0, 0x6e7a88], lead: [0x6f7884, 0x525a66], maize: [
 function work(dt) {
   const { o } = job, n = o.node;
   job.t += dt;
+  if (job.motor && power.work(o, job.motor)) job.t += dt;
   if (job.rest) {
     // A quiet while on the sofa. Whoever comes too close wakes him.
     if (s.hp >= maxHp(s) || foes.some((f) => f.alert && !f.spec.timid && dist(f) < 10)) return (job = null);
@@ -1337,6 +1385,7 @@ function work(dt) {
   if (!tool) return (job = null);
   if (o.sill) facing = Math.PI;
   hold(tool.k);
+  if (powered(tool.k)) return void power.work(o, tool);
   swing = swingLen = 0.58;
   struck = false;
   swingAt = o;
@@ -1365,19 +1414,23 @@ function chop(o) {
   const n = o.node, tool = findTool(s, n.tool);
   if (!tool || !world.objects.includes(o)) return;
   if (o.who) return splinter(o, tool);
-  o.left = (o.left ?? n.hits) - 1;
-  o.shake = 0.3;
-  shake = 0.06;
-  play(isTree(o.t) ? "chop" : "mine");
-  burst(o.x + (s.x - o.x) * 0.3, 0.9, o.z + (s.z - o.z) * 0.3, JUNK[o.t], 7, 0.9);
+  o.left = (o.left ?? n.hits) - (ITEMS[tool.k].bite || 1);
+  // The saw makes its own noise and its own chips, and it wears with every cut.
+  const motor = powered(tool.k);
+  if (!motor) {
+    o.shake = 0.3;
+    shake = 0.06;
+    play(isTree(o.t) ? "chop" : "mine");
+    burst(o.x + (s.x - o.x) * 0.3, 0.9, o.z + (s.z - o.z) * 0.3, JUNK[o.t], 7, 0.9);
+  }
   if (o.left > 0) return;
   job = null;
   const got = reap(o);
-  if (!got) return void (o.left = 1);
+  if (!got) { o.left = 1; return false; }
   if (isTree(o.t)) { play("fall"); o.fell = Math.atan2(o.x - s.x, o.z - s.z); } else { play("crumble"); burst(o.x, 0.5, o.z, JUNK[o.t], 16, 1.3, 0.17); }
   event("cut:" + o.t);
   collect(o, got);
-  if (wearOut(s, tool)) { play("break"); fail(ITEMS[tool.k].name + (ITEMS[tool.k].she ? " сломалась" : " сломался")); changed(); }
+  if (!motor && wearOut(s, tool)) { play("break"); fail(ITEMS[tool.k].name + (ITEMS[tool.k].she ? " сломалась" : " сломался")); changed(); }
 }
 function collect(o, { n: amount, home }) {
   const [k] = o.node.gives;
@@ -1447,7 +1500,7 @@ function place(t) {
   builder.open({ t });
 }
 // Whatever his hands and feet were doing stops.
-function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; job = way = null; }
+function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; job = way = null; power.stop(); }
 const builder = createBuilder({
   s, R, cam, sun, scene, say, burst, changed, improve,
   gainXp: (n) => { if (novel(s, s.built.at(-1)?.t)) gainXp(n); }, art: (k) => panel.art(k), eye: () => camAt, graded: () => event("up"),
@@ -1458,14 +1511,22 @@ const builder = createBuilder({
   // Whoever stands where something was put down steps aside, on his own side of every wall.
   shove(but) { for (const o of [s, ...foes]) { const to = aside(world, o, but); if (to) (o === s ? hero : o).g.position.set((o.x = to.x), foot(o), (o.z = to.z)); } },
 });
+// The old house becomes the strong one before his eyes, see raising.js.
+const raising = createRaising({
+  cam, sun, scene, burst, puff: puffs.add, el: R.domElement, eye: () => camAt,
+  get world() { return world; },
+  still(on) { setAuto(false); rest(); placing = on; paused = on || away; hudAt = 0; document.body.classList.toggle("building", on); },
+  done() { play("chapter"); banner("Егор: «Вот теперь это дом. Пусть стучатся»", "Крепкий дом построен"); },
+});
 
 const panel = createPanel({
+  views: createViews(shoot, studioCam),
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
   s, icon, figure: setFigure, say, changed, consume, craft, roast, place, travel,
   improve,
   // The old house gets better: whoever stands in it sees it at once.
-  strengthen() { if (!raise(s, s.home)) return false; say("Крепкий дом построен"); changed(); return true; }, demolish(b) { const o = world.objects.find((v) => v.built === b), no = scrap(world, s, o); if (no) return fail(no); play("crumble"); burst(b.x, 0.8, b.z, [0xb98a5c, 0x8f6843], 14, 1.2, 0.14); save(); },
+  strengthen() { if (s.zone || s.wave || !raise(s, s.home)) return play("full"); changed(); panel.close(true); raising.start(); }, demolish(b) { const o = world.objects.find((v) => v.built === b), no = scrap(world, s, o); if (no) return fail(no); play("crumble"); burst(b.x, 0.8, b.z, [0xb98a5c, 0x8f6843], 14, 1.2, 0.14); save(); },
   graded() { event("up"); },
   saved: () => storage,
   pause() { if (placing) builder.close(); rest(); },
@@ -1525,6 +1586,7 @@ press("use", () => { using = true; use(); }, () => (using = false));
 press("sneak", (e) => duck(e.timeStamp));
 press("auto", () => { setAuto(!auto); play("click"); });
 press("quick", heal);
+press("saw", () => power.swap());
 press("fire", () => { firing = true; fire(); }, () => (firing = false));
 const openBuild = () => (s.zone ? fail("Строить можно только на базе") : panel.open("craft", { tab: "build", recipe: aim.button === "build" ? aim.k : "wall" })), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: "items", recipe: aim.k } : { tab: "items" }), journal: () => panel.open("journal"), skills: () => panel.open("skills") };
 $("dock").innerHTML = [["skills", "Навыки"], ["journal", "Журнал"], ["craft", "Крафт"], ["pack", "Рюкзак"]].map(([k, t]) => '<button data-k="' + k + '" aria-label="' + t + '">' + glyph(k) + "</button>").join("");
@@ -1568,6 +1630,7 @@ window.addEventListener("keydown", (e) => {
   if (k === "KeyH") heal();
   if (k === "KeyQ") { firing = true; fire(); firing = false; }
   if (k === "KeyB") openBuild();
+  if (k === "KeyR" && !$("saw").hidden) power.swap();
   if (k === "KeyF") setAuto(!auto);
   if (k === "KeyX" || k === "ControlLeft") duck(e.timeStamp);
 });
@@ -1651,6 +1714,8 @@ function advanceAuto() {
   const f = closestFoe(4.2);
   if (f && !f.spec.timid && (f.alert || dist(f) < 2.4)) {
     if (s.hp < maxHp(s) * 0.4) heal();
+    // With the saw he fights only himself. In automatic mode he takes what he had before.
+    if (!power.yields()) { setAuto(false); return fail("Рядом зомби: держите кнопку удара"); }
     if (dist(f) <= weapon().reach + 0.3) { way = null; return attack(); }
     return walkTo(f, f);
   }
@@ -1788,11 +1853,11 @@ function moveHero(dt) {
       }
     }
   }
-  const moving = !!(dx || dz), speed = (sneaking ? 2.3 : 4.5) * (buffed(s, "swift") ? 1.15 : 1) * pace * (swing > 0 ? 0.42 : gunAt > 2 ? gun()?.slow || 0.6 : 1) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1);
+  const moving = !!(dx || dz), speed = (sneaking ? 2.3 : 4.5) * (buffed(s, "swift") ? 1.15 : 1) * pace * (swing > 0 ? 0.42 : gunAt > 2 ? gun()?.slow || 0.6 : power.slow()) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1);
   going = [dx, dz];
   if (moving) {
     const turn = Math.atan2(dx, dz) - facing;
-    if (swing <= 0) facing += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 13);
+    if (swing <= 0 && !power.busy) facing += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 13);
     const px = s.x, pz = s.z;
     slide(s, dx * speed * dt, dz * speed * dt, girth(), "hero");
     if (world.place?.step(s)) { tideAt = 0; hunt = null; }
@@ -2086,6 +2151,8 @@ function target() {
   if (g === "road") return { clear: ROADS[z] };
   return spot(g, z, task);
 }
+// What opens the place where somebody waits: any of his tools will do, so only when he has none the first one is asked for.
+const opens = (g) => { const k = Object.keys(FOLK).find((v) => FOLK[v].lock === g), l = FOLK[k]?.tool || []; return !l.length || led(s, k) || l.some(has) ? [] : [l[0]]; };
 // Where something of this kind is: the nearest one here, or the place where it can be found.
 function spot(g, z, task = {}) {
   if (g === "deer") z = 1;
@@ -2093,7 +2160,7 @@ function spot(g, z, task = {}) {
   // What he needs for it: without the pick he would stand before the vein for nothing.
   let tools = [], tip;
   for (let i = 0; i < 4; i++) {
-    tools = g === "door" ? (task.id === "saw" ? ["cutter", "disc"] : ["crowbar"]) : NODES[g]?.tool ? [NODES[g].tool] : [];
+    tools = g === "door" ? (task.id === "saw" ? ["cutter", "disc"] : ["crowbar"]) : NODES[g]?.tool ? [NODES[g].tool] : opens(g);
     const lack = tools.find((k) => !has(k)), name = lack && ITEMS[lack].name;
     if (!lack) break;
     if (count({ ...s, zone: 0 }, lack)) return { tools, tip: name + (s.zone ? ": лежит на складе" : ": возьмите со склада"), ...(s.zone ? { zone: 0 } : { at: shelves() }) };
@@ -2177,7 +2244,8 @@ function hud() {
     box2.children[1].textContent = Math.max(0, Math.ceil(f.hp));
     box2.querySelector("i i").style.width = (100 * Math.max(0, f.hp)) / f.spec.hp + "%";
   }
-  set($("hit"), wearRing(w) + (w ? panel.art(w.k) : glyph("fist")));
+  set($("hit"), wearRing(w) + (w ? panel.art(w.k) : glyph("fist")) + power.tally(w));
+  power.hud($("hit"), $("saw"), set, panel.art, glyph("fist"));
   const at = cure(), q = at && at[0][at[1]];
   set($("quick"), q ? panel.art(q.k) + "<b>" + q.n + "</b>" : glyph("heart"));
   $("quick").classList.toggle("dim", !q);
@@ -2210,8 +2278,10 @@ function hud() {
   $("build").classList.toggle("glow", aim.button === "build");
   const boards = (o) => o?.t === "door" || o?.kind?.boards;
   const toil = { pry: boards(job?.o) ? "Отрываю доски" : "Вскрываю ломом", grind: "Пилю решётку", dial: "Вскрываю сейф", rummage: "Обыскиваю" }[job?.sound] || (job?.o.who && TALK[job.o.who].busy.replace("...", "")), opens = { bar: boards(near) ? "Оторвать доски ломом" : "Вскрыть ломом", saw: "Распилить решётку", safe: "Вскрыть сейф" };
-  const label = job ? toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : near.hole ? "Стена сломана: собрать" : near.ruin ? titleOf(near) + ": собрать заново" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store === "chest" ? shelfLine() : near.who ? TALK[near.who].open : near.store ? near.name : { print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.most(s) ? ": пожарить мясо" : count(s, "meat") ? ": нужны дрова" : ""), well: "Напиться из колодца", sofa: "Отдохнуть на диване", board: "Доска с планами дома", siren: "Сирена: позвать Орду",  radio: "Радиостанция" }[near.t] || panel.station(near.t) || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built, s) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
-  $("tip").textContent = near?.sill && !job && (needs || near.ajar) ? TALK[near.who][needs ? "need" : "call2"] : label;
+  const label = job ? toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : near.hole ? "Стена сломана: собрать" : near.ruin ? titleOf(near) + ": собрать заново" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store === "chest" ? shelfLine() : near.who ? (led(s, near.who) ? TALK[near.who].enter : FOLK[near.who].tool && !FOLK[near.who].tool.some((k) => findTool(s, k)) ? TALK[near.who].need : TALK[near.who].open) : near.store ? near.name : { print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.most(s) ? ": пожарить мясо" : count(s, "meat") ? ": нужны дрова" : ""), well: "Напиться из колодца", sofa: "Отдохнуть на диване", board: "Доска с планами дома", siren: "Сирена: позвать Орду",  radio: "Радиостанция" }[near.t] || panel.station(near.t) || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built, s) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
+  $("tip").textContent = label;
+  if (!job && said(s, near)) $("tip").textContent = said(s, near);
+  if (near?.sill && needs && !job) $("tip").textContent = TALK[near.who].need;
   $("tip").classList.toggle("busy", !!toil);
   if (toil) $("tip").style.setProperty("--p", Math.min(100, (100 * job.t) / job.long).toFixed(0) + "%");
   if (job?.o.sill) $("tip").style.setProperty("--p", (100 * ((s.open.lodge || 0) + (swing > 0 && !struck ? 0.5 : 0))) / BLOWS + "%");
@@ -2336,6 +2406,7 @@ function update(dt) {
   if (auto) advanceAuto();
   if (paused) return;
   gunTick(dt);
+  power.tick(dt, (hitting || keys.has("Space")) && swing <= 0 && !firing);
   reinforce(dt);
   if (job && !way) {
     if (gap(job.o) > reachOf(job.o) + 0.4) job = null;
@@ -2371,6 +2442,7 @@ function update(dt) {
   const toil = job && ["pry", "grind"].includes(job.sound);
   if (toil) hold(job.sound === "pry" ? "crowbar" : "cutter");
   pose(hero, { phase, move: hero.move, crouch: job?.rest ? 1 : toil ? 0.12 : job && !job.o.node?.tool ? Math.max(crouch, 0.4) * 1.05 : crouch, act: swing > 0 ? 1 - swing / swingLen : toil && job.sound === "pry" ? 0.3 + Math.sin(clock * 7) * 0.16 : 0, idle: clock, aim: toil && job.sound === "grind" ? 1 + Math.random() * 0.12 : gunAt > 0 && swing <= 0 && !job ? 1 + recoil : 0, chop: !!s.gear.weapon || !!swingAt?.node });
+  power.brace(hero, held?.k, held?.m, { step: phase, move: hero.move, crouch });
   floorY += (foot(s) - floorY) * Math.min(1, dt * 14);
   hero.g.position.set(s.x, floorY, s.z);
   // He rests on the sofa, not in front of it.
@@ -2411,6 +2483,7 @@ function animate(dt) {
   sun.position.set(gx + m.dir[0] * 1.9, m.dir[1] * 1.9, gz + m.dir[2] * 1.9);
   // While he builds everything is seen from above.
   builder.look(dt);
+  raising.look(dt);
   if (world.settle(dt)) R.shadowMap.needsUpdate = true;
   den.show(dt);
   shadow.position.set(s.x, 0.05 + floorY, s.z);
@@ -2548,6 +2621,12 @@ function loop(now) {
 function news() {
   const { guns, points: n, store } = s.news;
   delete s.news;
+  // Somebody new can be found. If it is time for his call, this is the call.
+  if (!guns && !n && !store) {
+    const due = line(s, "carpenter")?.id === "find", t = TALK.carpenter;
+    if (due) Object.assign(s.count, { [heard("carpenter")]: 1, called: s.time });
+    return panel.open("dialog", { title: "Пока вас не было", text: due ? t.news : t.soon, actions: due ? [["Показать дорогу", () => { s.track = FOLK.carpenter.line; hudAt = 0; }], ["Позже", null]] : [["Понятно", null]] });
+  }
   panel.open("dialog", { title: "Пока вас не было", text: (store ? "Ящики дома стали полками, и теперь это один большой склад: всё ваше лежит на нём, а новый лут ложится туда сам. Печь, столярный стол и костёр больше не нужно загружать, вещи готовы сразу. " : "") + (guns ? "Патронов больше нет. У каждого оружия свой запас выстрелов: число видно на кнопке. Когда он кончится, оружие сломается, и нужно будет сделать новое. Ваши патроны стали выстрелами, порохом и свинцом. " : "") + (n ? "Навыков теперь шесть. Все ваши очки вернулись, их " + n + ": раздайте их заново." : ""), actions: n ? [["Раздать очки", () => panel.open("skills")], ["Позже", null]] : [["Понятно", null]] });
 }
 // Icons need the textures, so the first frame waits for them.
@@ -2568,4 +2647,4 @@ export const ready = textures.then(async () => {
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
-if (import.meta.env.DEV) window.sever = { s, scene, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
+if (import.meta.env.DEV) window.sever = { s, scene, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, raising, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };

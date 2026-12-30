@@ -127,6 +127,7 @@ const KEYS = [
 // Slow pads and a few distant piano-like notes. Never the same twice.
 function score() {
   if (!ac || ac.state !== "running") return;
+  forget();
   const now = ac.currentTime, [root, steps] = KEYS[mood] || KEYS[0];
   if (now > nextNote) {
     const base = root * [1, 1, 0.75, 1.2][Math.floor(rnd(0, 4))];
@@ -256,6 +257,9 @@ const SOUNDS = {
   pop(t) { hiss(t, 0.06, 1250, 1, { wet: 0.45, q: 0.5 }); hiss(t + 0.02, 0.24, 620, 0.6, { type: "lowpass", wet: 0.4 }); tone(230, t, 0.11, 0.6, "triangle", sfx, 0.001, 0.35); tone(1650, t + 0.1, 0.05, 0.05, "square", sfx, 0.001, 0.8); },
   miss(t) { hiss(t, 0.2, 5200, 0.2, { q: 3, bend: 0.35, attack: 0.015 }); tone(2300, t, 0.18, 0.035, "sine", sfx, 0.01, 0.45); hiss(t + 0.1, 0.12, 520, 0.34, { type: "lowpass" }); },
   snap(t) { for (const f of [880, 1470, 2350]) tone(f * rnd(0.97, 1.03), t, 0.17, 0.1, "triangle", sfx, 0.001, 0.7); hiss(t, 0.07, 2500, 0.55); for (let i = 0; i < 4; i++) tone(rnd(1200, 2500), t + 0.17 + i * 0.08 + rnd(0, 0.03), 0.06, 0.07, "triangle", sfx, 0.001, 0.8); },
+  // The chainsaw: the cord whirs out and it catches, and at the very end it chokes and the chain flies off.
+  cord(t) { hiss(t, 0.17, 700, 0.3, { bend: 3.4, attack: 0.03, q: 2.4 }); for (let i = 0; i < 7; i++) hiss(t + 0.01 + i * 0.02, 0.012, 2600, 0.12, { q: 2 }); for (let i = 0; i < 3; i++) tone(58 + i * 14, t + 0.15 + i * 0.055, 0.075, 0.2, "sawtooth", muffled(t), 0.006, 0.8); },
+  stall(t) { const to = muffled(t); for (let i = 0; i < 6; i++) tone(132 - i * 15, t + i * (0.07 + i * 0.012), 0.11, 0.3, "sawtooth", to, 0.006, 0.6); hiss(t, 0.12, 3000, 0.45, { wet: 0.2 }); for (const f of [1180, 1960, 3050]) tone(f * rnd(0.97, 1.03), t, 0.2, 0.07, "triangle", sfx, 0.001, 0.75); for (let i = 0; i < 5; i++) tone(rnd(900, 2300), t + 0.42 + i * 0.075 + rnd(0, 0.03), 0.07, 0.06, "triangle", sfx, 0.001, 0.8); hiss(t + 0.55, 0.5, 520, 0.12, { attack: 0.12, bend: 0.5 }); },
   empty(t) { tone(1300, t, 0.03, 0.14, "square", sfx, 0.001, 0.6); hiss(t, 0.02, 3600, 0.2); },
   clang(t) { for (const f of [410, 987, 1520]) tone(f * rnd(0.96, 1.04), t, 0.4, 0.09, "triangle", sfx, 0.001); hiss(t, 0.1, 900, 0.4); },
   smelt(t) { hiss(t, 1.1, 700, 0.4, { attack: 0.2, bend: 1.6 }); for (let i = 0; i < 6; i++) hiss(t + rnd(0.1, 0.9), 0.03, 3000, 0.25); },
@@ -274,6 +278,84 @@ const SOUNDS = {
   alarm(t) { for (let i = 0; i < 3; i++) tone(390, t + i * 1.15, 1.1, 0.13, "sawtooth", sfx, 0.4, 1.7).connect(echo); },
   death(t) { tone(196, t, 2.6, 0.2, "sawtooth", echo, 0.05, 0.3); tone(98, t, 2.2, 0.35, "sine", sfx, 0.02, 0.5); },
 };
+// What a motor under a cover sounds like.
+function muffled(t) {
+  const f = ac.createBiquadFilter();
+  f.type = "lowpass";
+  f.frequency.setValueAtTime(900, t);
+  f.connect(sfx);
+  return f;
+}
+// ---------- a motor that goes on running ----------
+// Its strokes as two rough waves, one an octave below, the exhaust as noise in the same beat, the chain high above it, and
+// what the chain tears at. It lives only as long as somebody keeps asking for it: every call carries it a quarter of a
+// second further, then it fades away by itself. So it stops whatever becomes of the game.
+let motor = null;
+function engine() {
+  const t = ac.currentTime, all = [], out = ac.createGain();
+  const gain = (v, to) => { const n = ac.createGain(); n.gain.value = v; n.connect(to); return n; };
+  const pass = (type, f, q, to, db = 0) => { const n = ac.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.gain.value = db; n.connect(to); return n; };
+  const wave = (type, f, to) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; if (to) o.connect(to); all.push(o); return o; };
+  const wind = (to) => { const n = ac.createBufferSource(); n.buffer = noise; n.loop = true; n.connect(to); n.start(t, Math.random() * 2); all.push(n); };
+  out.gain.value = 0;
+  out.connect(sfx);
+  const top = pass("lowpass", 700, 0.7, out), rough = ac.createWaveShaper(), body = pass("peaking", 420, 1, pass("peaking", 1250, 1.2, top, 4), 6);
+  rough.curve = Float32Array.from({ length: 257 }, (_, i) => 0.5 * Math.tanh((i / 128 - 1) * 2.6));
+  rough.connect(body);
+  const one = wave("sawtooth", 46, gain(0.5, rough)), sub = gain(0.5, rough), low = wave("sawtooth", 23, sub), twin = wave("square", 46.3, gain(0.16, rough));
+  // The exhaust: noise that opens with every stroke.
+  const puff = gain(0.02, out), beat = gain(0.4, puff), open = gain(0.5, beat.gain);
+  wind(pass("bandpass", 1500, 0.6, beat));
+  one.connect(open);
+  const whirr = gain(0, out), tear = gain(0, out), grain = pass("bandpass", 1100, 1.1, tear), chatter = gain(0, tear.gain);
+  wind(pass("bandpass", 4300, 1.1, whirr));
+  wind(grain);
+  wave("triangle", 19, chatter);
+  // No motor runs evenly.
+  const shake = [[5.3, 1], [13.7, 0.7]].map(([f, part]) => { const g = gain(0, one.frequency); for (const o of [low, twin]) g.connect(o.frequency); wave("sine", f, g); return { g, part }; });
+  for (const o of all) if (o.frequency) o.start(t);
+  return { out, all, one, low, twin, sub, top, puff, whirr, tear, grain, chatter, shake, until: 0, next: 0, speed: 46 };
+}
+// run: from 0, idling, to 1, at full speed. load: how hard it works, from 0 to 1. wood: in a trunk, else in something soft.
+export function throttle(run, load = 0, wood = true) {
+  if (!ac || ac.state !== "running") return;
+  const t = ac.currentTime;
+  motor ??= engine();
+  const m = motor;
+  m.until = t + 0.25;
+  if (t < m.next && m.run === run) return;
+  Object.assign(m, { next: t + 0.045, run });
+  // Under load it goes down and its voice becomes even.
+  const f = run ? 168 * (1 - (wood ? 0.27 : 0.2) * load) * rnd(0.985, 1.015) : 45 * rnd(0.95, 1.05), to = (p, v, soft) => p.setTargetAtTime(v, t, soft);
+  to(m.one.frequency, f, run ? 0.06 : 0.11);
+  to(m.low.frequency, f / 2, run ? 0.06 : 0.11);
+  to(m.twin.frequency, f * 1.006, run ? 0.06 : 0.11);
+  for (const { g, part } of m.shake) to(g.gain, f * part * (run ? 0.016 : 0.05), 0.05);
+  to(m.sub.gain, run ? 0.62 - 0.34 * load : 0.7, 0.05);
+  to(m.top.frequency, run ? 2300 + 500 * load : 620, 0.06);
+  to(m.puff.gain, run ? 0.085 : 0.05, 0.05);
+  to(m.whirr.gain, run ? 0.045 * (1 - 0.35 * load) : 0, 0.07);
+  to(m.grain.frequency, wood ? 1250 : 560, 0.03);
+  to(m.tear.gain, (wood ? 0.24 : 0.34) * load, 0.03);
+  to(m.chatter.gain, (wood ? 0.13 : 0.2) * load, 0.03);
+  // Loud enough to be strong, and not louder than a shot.
+  m.out.gain.cancelScheduledValues(t);
+  to(m.out.gain, run ? 0.34 : 0.26, 0.03);
+  m.out.gain.setTargetAtTime(0, m.until, 0.05);
+}
+// Quiet at once. down: it runs out by itself, the last strokes come slower.
+export function hush(down) {
+  if (!motor) return;
+  const m = motor, t = ac.currentTime, long = down ? 0.12 : 0.03;
+  motor = null;
+  if (down) for (const o of [m.one, m.low, m.twin]) o.frequency.setTargetAtTime(12, t, 0.12);
+  m.out.gain.cancelScheduledValues(t);
+  m.out.gain.setTargetAtTime(0, t, long);
+  for (const o of m.all) o.stop(t + long * 9);
+}
+// Nobody has asked for it lately: away with it.
+const forget = () => { if (motor && ac.currentTime > motor.until + 0.5) hush(); };
+document.addEventListener("visibilitychange", () => { if (document.hidden && ac) hush(); });
 // pan: from -1, on the left, to 1, on the right.
 export function play(name, v = 1, extra, pan = 0) {
   if (!ac || ac.state !== "running" || v < 0.03) return;

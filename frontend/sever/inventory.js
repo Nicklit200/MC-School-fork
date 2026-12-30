@@ -50,6 +50,8 @@ export function fresh() {
     folk: {}, follow: null, prints: [], track: "main",
     // The old house has a level like a station. What the base brings by itself is counted in income.
     home: { t: "house", grade: 0 }, income: {},
+    // What he had in his hand before he took the saw, see power.js.
+    sheath: null,
     // The campfire in the yard, see campfire.js: so many pieces the last log is still good for.
     fire: { t: "fire", heat: 0 },
     // What was broken open and emptied in the big places, and the doors opened on this trip.
@@ -209,9 +211,9 @@ export const level = (s) => {
 export const cureOf = (s, k) => Math.round((ITEMS[k].hp || 0) * (ITEMS[k].quick && rank(s, "health") >= 5 ? 1.25 : 1));
 export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health"))) + (buffed(s, "tough") ? 30 : 0) + (s.home?.grade ? HEARTY : 0);
 // Better ones do the same work: the first of them he has in his hand or in the backpack.
-export const KIN = { axe: ["chainsaw", "titanaxe", "axe"], pick: ["drill", "titanpick", "pick"],
+export const KIN = { axe: ["chainsaw", "axe"], pick: ["titanpick", "pick"],
   // What boards give way to.
-  boards: ["chainsaw", "titanaxe", "axe", "crowbar"] };
+  boards: ["chainsaw", "axe", "crowbar"] };
 export function findTool(s, k) {
   const kin = KIN[k] || [k], bag = s.bag.slice(0, slotCount(s));
   if (kin.includes(s.gear.weapon?.k)) return s.gear.weapon;
@@ -227,9 +229,9 @@ export function mend(s, o) {
   o.w = ITEMS[o.k].wear;
   return true;
 }
-// Uses the tool once and removes it when it breaks. Returns true on a break.
-export function wearOut(s, item) {
-  if (!item || spared(s) || --item.w > 0) return false;
+// Uses the tool once and removes it when it breaks. Returns true on a break. n: how much of it that takes.
+export function wearOut(s, item, n = 1) {
+  if (!item || spared(s) || (item.w -= n) > 0) return false;
   if (s.gear.weapon === item) s.gear.weapon = null;
   else s.bag[s.bag.indexOf(item)] = null;
   return true;
@@ -342,6 +344,7 @@ function yard(s) {
   s.spots = Object.fromEntries(Object.entries(s.spots || {}).filter(([, v]) => list(v).length === 3 && fine(...v) && Math.max(Math.abs(v[0]), Math.abs(v[1])) < 21));
   s.mended = list(s.mended).filter((k) => typeof k === "string");
   s.ruins = list(s.ruins).filter((q) => FORT.includes(q?.t) && fine(q.x, q.z, q.rot));
+  s.sheath = ITEMS[s.sheath]?.slot === "weapon" ? s.sheath : null;
   s.home = { t: "house", grade: Math.min(LEVELS.house.length, Math.max(0, Math.floor(+s.home?.grade) || 0)) };
   return s;
 }
@@ -356,8 +359,11 @@ function repace(s) {
   return s;
 }
 // What he cut and picked is away for a while. Boxes are full again on the next trip.
-export function gone(s, id, grows) {
+const lucky = (k, at) => Math.sin(at * 999 + k.slice(2) * 77) > 0;
+// slow: it takes its whole time, no luck helps.
+export function gone(s, id, grows, slow) {
   s.taken[id] = grows || !s.zone ? s.time : -1e9;
+  while (slow && lucky(id, s.taken[id])) s.taken[id] += 0.0007;
   delete s.rests[id];
 }
 // A box he looked into keeps what he leaves there: neither a run that is broken off nor a new start fills it again.
@@ -365,7 +371,6 @@ export function leaves(s, id, list) { s.rests[id] = list; }
 // On arrival enemies and boxes are back. Of what grows half is back by luck, the rest takes its time. The luck of a
 // tree is settled when it falls, so going in and out again does not help.
 export function regrow(s, zone) {
-  const lucky = (k, at) => Math.sin(at * 999 + k.slice(2) * 77) > 0;
   for (const k of Object.keys(s.rests)) if (k.startsWith(zone + ":")) delete s.rests[k];
   if (zone) for (const [k, at] of Object.entries(s.taken)) if (k.startsWith(zone + ":") && (s.time - at > REGROW || lucky(k, at))) delete s.taken[k];
 }
@@ -410,6 +415,8 @@ export function restore(raw, oldRaw) {
     const s = JSON.parse(raw);
     if (s?.v === 2 && Array.isArray(s.bag)) {
       const base = fresh();
+      // From before there was a carpenter: he is told once that somebody can be found.
+      if (!s.home && s.count?.["open:chest"]) s.news = { ...s.news, folk: true };
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
