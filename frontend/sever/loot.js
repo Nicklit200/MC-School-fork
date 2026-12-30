@@ -51,7 +51,7 @@ export const POOLS = {
   apples: { shelf: true, full: 0.9, items: [["apple", 3, 7, 1]] },
   // The bunker. calm: so much of the shelves is full, however well the door is locked, and the stacks are as they stand here.
   // slow: nobody brings anything new down here, so it takes much longer until there is something again.
-  ration: { shelf: true, calm: 0.64, slow: true, items: [["can", 2, 4, 5], ["stew", 1, 3, 4], ["crackers", 2, 5, 4], ["water", 1, 4, 4], ["choco", 1, 3, 2], ["jam", 1, 2, 2]] },
+  ration: { shelf: true, calm: 0.64, slow: true, items: [["can", 5, 9, 5], ["stew", 3, 7, 4], ["crackers", 6, 12, 4], ["water", 2, 6, 4], ["choco", 2, 5, 2], ["jam", 2, 4, 2]] },
   canteen: { items: [["stew", 1, 2, 3], ["can", 1, 3, 4], ["crackers", 2, 5, 3], ["water", 1, 3, 3], ["soda", 1, 2, 2], ["choco", 1, 2, 1], ["cloth", 1, 2, 1]] },
   barracks: { items: [["cloth", 1, 3, 3], ["bandage", 1, 3, 4], ["choco", 1, 2, 2], ["powder", 1, 4, 2], ["tape", 1, 2, 2], ["berets", 1, 1, 0.7], ["pads", 1, 1, 0.5], ["helmet", 1, 1, 0.4], ["pistol", 1, 1, 0.3]] },
   depot7: { shelf: true, calm: 0.36, items: [["bolts", 2, 5, 5], ["nails", 3, 8, 2], ["tape", 1, 3, 4], ["plastic", 2, 5, 4], ["steel", 1, 3, 3], ["disc", 1, 2, 2], ["spring", 1, 2, 2], ["copperbar", 1, 3, 2], ["motor", 1, 1, 0.8], ["battery", 1, 1, 1], ["chip", 1, 1, 0.5]] },

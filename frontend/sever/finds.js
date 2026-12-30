@@ -206,7 +206,8 @@ export function stock(W, kind, name, x, z, turn, o, R, [w, d], lift, line) {
 export function recall(W, f) {
   const loot = W.state.places[W.zone]?.loot, old = loot?.[f.id];
   if (!old) return;
-  if (f.R?.sealed && !old.k) return void delete loot[f.id];
+  // Not where nobody brings anything new: there it takes its time, whatever hangs before the door.
+  if (f.R?.sealed && !old.k && !POOLS[f.pool]?.slow) return void delete loot[f.id];
   f.seen = true;
   if (old.u) f.lock = null;
 }
