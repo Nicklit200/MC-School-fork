@@ -164,6 +164,24 @@ describe('Sever beds in the game', () => {
     g.panel.close()
   })
 
+  it('grow while he is out, and the card at home says what came in; without her it waits for his hand', async () => {
+    const go = async (zone: number) => { g.travel(zone); for (let i = 0; i < 900 && (s.zone !== zone || g.paused); i++) await new Promise((r) => setTimeout(r, 10)); expect(s.zone).toBe(zone) }
+    const out = async () => { await go(1); s.time += RIPE * 0.7; s.bag[0] = { k: 'iron', n: 3 }; await go(0); const said = text('.brought ul'); document.querySelector('.brought')?.remove(); return said }
+    const beds = () => [bed(4.5, 12.5, { crop: 'potato', grown: 0.5 }), bed(1, 12.5, { crop: 'corn', grown: 0.5 })]
+    home(beds(), { gourd: 20 }, HER, [12, 6])
+    s.count['part:farmer'] = 1e9
+    run(2.5)
+    // The first meal of a new settlement comes only after a day. This one has been here for a while.
+    s.village.t = s.time
+    expect(await out()).toMatch(/^Урожай: картошка, 8; кукуруза, 16Посёлок: съели \d+ еды, осталось \d+/)
+    // The seed for the next one she had kept back before. Of the corn they have eaten already.
+    expect([has('potato'), has('corn') > 0, ...s.built.slice(0, 2).map((b: any) => b.crop)]).toEqual([8, true, 'potato', 'corn'])
+    home(beds(), {}, {}, [12, 6])
+    expect(await out()).not.toContain('Урожай')
+    expect([has('potato'), has('corn'), ...s.built.slice(0, 2).map((b: any) => field.ripe(b))]).toEqual([0, 0, true, true])
+    delete s.count['part:farmer']
+  }, 60000)
+
   it('are trampled by the infected that come over them, and the hens run for their lives', () => {
     home([bed(4.5, 12.5, { crop: 'corn', grown: 0.7 }), { t: 'coop', x: 9, z: 12.5, rot: 0, feed: 2, egg: 0, eggs: 2 }], { corn: 3 }, {}, [4.5, 9.8])
     const o = things('field')[0], c = things('coop')[0]
