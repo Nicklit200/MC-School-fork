@@ -26,7 +26,7 @@ export const RIDE = { ...RUN, speed: 11, strafe: 9, ease: 0.6, brake: 0.55, appe
 // thin: up to so many of the rows are missing on a good day, big: how many of the others are big, rows: the same in the rows from edge to edge, which may have spare more than all others.
 export const MOTO = { ...RIDE, engine: true, speed: 17, strafe: 8.5, ease: 0.8, brake: 0.65, appear: 62, clear: 41, heard: 86, grab: 13, leap: 21, lunge: 3, range: 32, lay: 76, most: 44, spare: 16, start: 54, quiet: 58, knock: 16, stumble: 0.6, touch: 0.84, ram: 6, fall: 25, down: 2, up: 2.2, loud: 1.8, gear: 1.7, long: 0.8, air: 0.4, few: 0.7, big: 0.02, rows: 0.07, thin: 0.1 };
 // by: what he rides, "moto" or nothing. A road for his feet is run whatever waits for him at its end.
-export const feelOf = (road, by) => (road.by === "foot" ? RUN : by === "moto" || road.by === "moto" ? MOTO : road.by === "cycle" ? RIDE : RUN);
+export const feelOf = (road, by) => (road.by === "foot" ? RUN : by === "moto" || road.by === "moto" || road.by === "car" ? MOTO : road.by === "cycle" ? RIDE : RUN);
 // What a bite takes, before the armour. The hero has the same health here as everywhere else.
 export const BITE = { sprinter: 38, patient: 40, walker: 44, citizen: 44, farmer: 44, medic: 50, cop: 50, soldier: 55, heavy: 54, leaper: 42, bloater: 50 };
 // Four landmarks on every road: `at` counts from the near end, n of those who live on this road roam around it, look tells
@@ -106,6 +106,17 @@ export const ROADS = {
       { id: "lights", name: "Прожекторы", at: 755, n: 16, look: ["soldier", "soldier", "walker"] },
     ],
     field: [[70, 275, 17, ["barrier", "tyres", "drum"]], [275, 470, 16, ["wreck", "tyres", "crates"]], [470, 660, 18, ["barrier", "pallets", "rock"]], [660, 850, 17, ["drum", "crates", "barrier", "pipe"]]],
+  },
+  // The old motorway to the trading city. Only the car gets that far.
+  city: {
+    id: "city", from: 4, to: 8, by: "car", length: 1100, hard: 0, link: "Торговый город связан с фермой.",
+    groups: [
+      { id: "jam", name: "Пробка", at: 230, n: 18, look: ["citizen", "citizen", "walker"] },
+      { id: "span", name: "Мост", at: 460, n: 18, look: ["citizen", "cop", "walker"] },
+      { id: "tanker", name: "Бензовоз", at: 690, n: 18, look: ["walker", "citizen", "heavy"] },
+      { id: "boards", name: "Щиты", at: 920, n: 18, look: ["citizen", "cop", "citizen"] },
+    ],
+    field: [[90, 340, 18, ["wreck", "wreck", "tyres"]], [340, 570, 19, ["barrier", "wreck", "drum"]], [570, 800, 18, ["wreck", "tyres", "drum"]], [800, 1040, 19, ["barrier", "wreck", "crates"]]],
   },
   // The next one. Nobody walks that far.
   air: { id: "air", from: 4, to: null, by: "moto", length: 900, groups: [], name: "Старый аэродром", needs: ["Мотоцикл", "Его соберёт механик, когда вы его найдёте"] },

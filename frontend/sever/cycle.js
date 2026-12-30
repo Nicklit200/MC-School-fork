@@ -7,9 +7,11 @@ import { hash, random } from "./loot.js";
 import { settle } from "./wheels.js";
 
 // ---------- how far he gets ----------
-export const isFar = (place) => Object.values(ROADS).some((r) => (r.by === "cycle" || r.by === "moto") && r.to === place && place !== null);
+export const isFar = (place) => Object.values(ROADS).some((r) => ["cycle", "moto", "car"].includes(r.by) && r.to === place && place !== null);
 // So far that only the motorcycle gets there.
-export const isBeyond = (place) => Object.values(ROADS).some((r) => r.by === "moto" && r.to === place && place !== null);
+export const isBeyond = (place) => Object.values(ROADS).some((r) => (r.by === "moto" || r.by === "car") && r.to === place && place !== null);
+// Still farther: only the car gets there, and nobody can drive it yet.
+const byCar = (place) => Object.values(ROADS).some((r) => r.by === "car" && r.to === place);
 export const bike = (s) => s.built?.find((b) => b.t === "bike") || null;
 // In the garage the chain gets its oil: he rides so much faster, and steadier.
 export const oiled = (s) => (s.built?.some((b) => b.t === "garage") ? 1.08 : 1);
@@ -17,8 +19,8 @@ export const moto = (s) => s.built?.find((b) => b.t === "moto") || null;
 // Why he cannot set out for a place now: "none", he has nothing to ride, "home", it stands in the yard and he is out on foot,
 // or "dry", all he has is a motorcycle without petrol. Of the places that only the motorcycle reaches: "beast", he has none,
 // "stable", it stands at home, "tank", there is no petrol for it.
-export const grounded = (s, place) => (isBeyond(place) ? (!moto(s) ? "beast" : s.zone ? (s.cycle?.out === "moto" ? "" : "stable") : fuelled(s) ? "" : "tank") : !isFar(place) ? "" : !bike(s) && !moto(s) ? "none" : s.zone ? (!isFar(s.zone) && !s.cycle?.out ? "home" : "") : steed(s) ? "" : "dry");
-export const WHY = { none: "Пешком не дойти: зомби там слишком быстрые. Нужен велосипед", home: "Ваш транспорт стоит дома, вернитесь за ним", dry: "Мотоциклу нужна канистра бензина. Велосипед ездит и без неё", beast: "Туда доедет только мотоцикл", stable: "Туда доедет только мотоцикл. Он стоит дома, вернитесь за ним", tank: "Мотоциклу нужна канистра бензина" };
+export const grounded = (s, place) => (byCar(place) ? "car" : isBeyond(place) ? (!moto(s) ? "beast" : s.zone ? (s.cycle?.out === "moto" ? "" : "stable") : fuelled(s) ? "" : "tank") : !isFar(place) ? "" : !bike(s) && !moto(s) ? "none" : s.zone ? (!isFar(s.zone) && !s.cycle?.out ? "home" : "") : steed(s) ? "" : "dry");
+export const WHY = { car: "Туда доедет только «Гром»", none: "Пешком не дойти: зомби там слишком быстрые. Нужен велосипед", home: "Ваш транспорт стоит дома, вернитесь за ним", dry: "Мотоциклу нужна канистра бензина. Велосипед ездит и без неё", beast: "Туда доедет только мотоцикл", stable: "Туда доедет только мотоцикл. Он стоит дома, вернитесь за ним", tank: "Мотоциклу нужна канистра бензина" };
 
 // ---------- the motorcycle ----------
 // s.cycle.out: what he rides on this outing, true for the bicycle, "moto" for the motorcycle. pick: what he chose last.

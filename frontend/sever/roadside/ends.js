@@ -2,6 +2,7 @@
 // end. The same list builds the real thing and paints its shape for the time when it is only a shadow in the fog.
 import { P } from "./kit.js";
 import { end as bunker } from "./bunker.js";
+import { end as city } from "./city.js";
 import { end as depot } from "./depot.js";
 import { end as hospital } from "./hospital.js";
 import { end as quarry } from "./quarry.js";
@@ -17,7 +18,7 @@ export const ENDS = {
   // The first pines stand close to the road, behind them a hut of the forester.
   1: { wide: 62, at: 0, list: [house(11.5, 12, 5.6, 5.4, 2.8, 0x7a6248, "hut"), pine(-6.6, 1.5, 1.35), pine(-10.4, 3, 1.6), pine(-7.8, 7, 1.5), pine(-13.6, 6.4, 1.45), pine(-10, 12, 1.7), pine(-17.5, 9, 1.65), pine(-15.6, 15, 1.5), pine(-21.6, 13, 1.7), pine(-25.6, 17, 1.6), pine(-6.4, 16, 1.55), pine(6.8, 2.6, 1.4), pine(16.6, 5.6, 1.6), pine(7.6, 17, 1.6), pine(18.6, 11, 1.55), pine(22.6, 15, 1.7), pine(26, 19, 1.6), pine(14.6, 20, 1.7), pine(-1.5, 27, 1.5), pine(2.6, 29, 1.6)] },
   4: { wide: 19.5, at: 13.3, list: [house(11.2, 13.2, 11.2, 14.4, 5.4, 0x9a5a48, "barn")] },
-  2: quarry, 3: depot, 5: town, 6: hospital, 7: bunker,
+  2: quarry, 3: depot, 5: town, 6: hospital, 7: bunker, 8: city,
 };
 
 // Everything of a place at the far or at the near end of a road, facing the road.
