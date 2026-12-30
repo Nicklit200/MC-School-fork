@@ -324,10 +324,11 @@ export function createPanel(g) {
     const figure = root.querySelector(".figure");
     if (figure) g.figure(figure, mode === "look" ? look : null);
   }
-  let fresh = false;
+  let fresh = false, since = 0;
   function open(id, o = {}) {
     g.pause();
     fresh = true;
+    since = performance.now();
     if (!mode && id !== "dialog") play(id === "store" ? "crate" : "open");
     // One window may follow another: the first one still has to finish.
     const done = onClose;
@@ -522,10 +523,10 @@ export function createPanel(g) {
     if (made && ["make", "roast"].includes(cmd)) fly();
   }
   // The finger that opened a window is still on the glass. What it leaves behind when it goes up is no tap on the button
-  // that has just appeared under it. Keys and tests have no finger: detail is 0.
+  // that has just appeared under it, and neither is the second of two quick taps. Keys and tests have no finger: detail is 0.
   root.addEventListener("pointerdown", () => (fresh = false), true);
   root.addEventListener("click", (e) => {
-    if (fresh && e.detail) return;
+    if (e.detail && (fresh || performance.now() - since < 300)) return;
     const b = e.target.closest("[data-op]");
     // The finger has counted already.
     if (hold?.ran) return release();
