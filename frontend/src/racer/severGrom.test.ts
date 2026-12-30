@@ -157,6 +157,16 @@ describe('what hangs on it', () => {
     expect(grom.kitNo(s, 'ram')).toBe('')
   })
 
+  it('takes the armour from the smithy at once, without a drawing and without other iron', () => {
+    const s = whole()
+    expect([grom.kitNo(s, 'plates').startsWith('Нужна схема'), grom.priceOf(s, 'plates')]).toEqual([true, grom.KIT.plates.cost])
+    put(s, { cararmor: 1 })
+    expect([grom.kitNo(s, 'plates'), grom.priceOf(s, 'plates'), grom.canKit(s, 'plates')]).toEqual(['', { cararmor: 1 }, true])
+    // It is good for nothing else.
+    expect(grom.kitNo(s, 'ram').startsWith('Нужна схема')).toBe(true)
+    expect(grom.hang(s, 'plates')).toBe(true)
+    expect([grom.hung(s, 'plates'), inv.count(s, 'cararmor')]).toEqual([true, 0])
+  })
   it('opens older and damaged games as they make sense', () => {
     const old = inv.fresh() as any
     delete old.grom

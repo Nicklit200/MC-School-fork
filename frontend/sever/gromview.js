@@ -4,7 +4,7 @@
 import { BUILDS, ITEMS } from "./data.js";
 import { built, count } from "./inventory.js";
 import { glyph } from "./icons.js";
-import { CANS, CELLS, KIT, KITS, NEED, PAINTS, PARTS, PLATE, TIN, bars, barred, canKit, canPaint, cells, chore, dead, done, fitNo, have, hung, hurt, isOn, kitNo, mendNo, paintNo, ready, runs } from "./grom.js";
+import { CANS, CELLS, KIT, KITS, NEED, PAINTS, PARTS, PLATE, TIN, bars, barred, canKit, canPaint, cells, chore, dead, done, fitNo, have, hung, hurt, isOn, kitNo, mendNo, paintNo, priceOf, ready, runs } from "./grom.js";
 import { hallOf, homed } from "./carbay.js";
 import { FLEET, RANGE, farOf, filled, fuelled, owns, petrol, steed } from "./cycle.js";
 
@@ -38,7 +38,7 @@ function whole(s, { art, btn, mats }) {
 }
 function kit(s, k, { art, btn, mats }) {
   const q = KIT[k], on = hung(s, k), why = kitNo(s, k), plan = /^Нужна схема/.test(why);
-  return '<section class="plan make grom kit"><div class="blue">' + art("with-" + k) + "<h2>" + q.name + "</h2><small>" + q.gives + "</small></div><p>" + q.note + "</p>" + (plan ? '<p class="where">' + why.replace(/^(Нужна схема, часть \d из 3)\. /, "<b>$1:</b> ") + "</p>" : "") + mats(q.cost) + (why && !on && !plan ? '<p class="warn">' + why + ".</p>" : "") + "<footer>" + btn("grom:kit:" + k, on ? "Стоит на «Громе»" : "Поставить", "gold wide", !canKit(s, k)) + "</footer></section>";
+  return '<section class="plan make grom kit"><div class="blue">' + art("with-" + k) + "<h2>" + q.name + "</h2><small>" + q.gives + "</small></div><p>" + q.note + "</p>" + (plan ? '<p class="where">' + why.replace(/^(Нужна схема, часть \d из 3)\. /, "<b>$1:</b> ") + (k === "plates" && s.town ? ". Или закажите готовую броню в кузнице" : "") + "</p>" : "") + mats(priceOf(s, k)) + (why && !on && !plan ? '<p class="warn">' + why + ".</p>" : "") + "<footer>" + btn("grom:kit:" + k, on ? "Стоит на «Громе»" : "Поставить", "gold wide", !canKit(s, k)) + "</footer></section>";
 }
 function colours(s, { art, btn, mats, part }) {
   const now = s.grom.paint, i = PAINTS[part] ? +part : now, why = paintNo(s, i);

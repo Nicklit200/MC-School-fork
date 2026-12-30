@@ -103,19 +103,23 @@ export const KIT = {
 };
 export const KITS = Object.keys(KIT);
 export const hung = (s, k) => !!g(s).kit[k];
+// Armour that the smithy of the settlement has forged on order fits at once: no drawing and no other iron.
+export const forged = (s, k) => k === "plates" && count(s, "cararmor") > 0;
+export const priceOf = (s, k) => (forged(s, k) ? { cararmor: 1 } : KIT[k].cost);
 export function kitNo(s, k) {
   const q = KIT[k];
   if (hung(s, k)) return "Уже стоит";
-  if (!drawn(s, q.plan)) return "Нужна схема, часть " + q.plan + " из 3. " + PLANS[q.plan][1];
+  if (!drawn(s, q.plan) && !forged(s, k)) return "Нужна схема, часть " + q.plan + " из 3. " + PLANS[q.plan][1];
   if (!runs(s)) return "Сначала почините «Гром»";
   if (away(s)) return away(s);
   return barred(s);
 }
-export const canKit = (s, k) => !kitNo(s, k) && !missing(s, KIT[k].cost).length;
+export const canKit = (s, k) => !kitNo(s, k) && !missing(s, priceOf(s, k)).length;
 export function hang(s, k) {
   if (!canKit(s, k)) return false;
-  for (const [i, n] of Object.entries(KIT[k].cost)) take(s, i, n);
-  study(s, KIT[k].plan);
+  const ready = forged(s, k);
+  for (const [i, n] of Object.entries(priceOf(s, k))) take(s, i, n);
+  if (!ready) study(s, KIT[k].plan);
   s.grom.kit[k] = 1;
   roomy(s);
   return true;
