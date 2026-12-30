@@ -102,6 +102,7 @@ export function createCombine(g) {
     if (q.cheap) f.spec = { ...f.spec, ...CHEAP };
     // On its last way nobody looks at the hero any more.
     enlist(f, q.go, q.cheap ? DAZED : BLIND);
+    f.cheap = !!q.cheap;
     // Out of the wheat they come on their bellies: only the ears move where they are. The others run out from under the trees.
     if (site.wheat(p.x, p.z)) Object.assign(f, { low: 1e-3, sleep: true, crept: 0, dir: Math.atan2(o.x - f.x, o.z - f.z) });
     else if (!q.go) f.alert = true;
@@ -152,7 +153,7 @@ export function createCombine(g) {
   }
   function working(dt, d) {
     const list = crew(), beat = (v.beat = list.filter((f) => f.busy && !f.alert && !(f.stun > 0)).length), was = v.p;
-    if (v.sent < 1 && (v.t > 5.5 || list.length < 2)) { call(1); say(w.wheat); }
+    if (v.sent < 1 && (v.t > 7.5 || list.length < 2)) { call(1); say(w.wheat); }
     if (v.due && (v.due.t -= dt) < 0) { call(v.due.n); v.due = null; }
     // While it shakes itself nothing goes on, and nobody works for somebody who has run away.
     if (!v.cough) v.p = d > AWAY ? was : work(was, beat, dt);
@@ -161,7 +162,7 @@ export function createCombine(g) {
     for (const n of [1, 2]) if (was < n / PARTS - 1e-6 && v.p >= n / PARTS - 1e-6) return cough(n);
     if (v.p >= 1) return roar();
     // The starter turns as long as nobody disturbs him.
-    if (!beat && !v.cough && (v.crank -= dt) < 0) { v.crank = 1.5 + random(); v.shiver = max(v.shiver, 0.4); play("starter"); smoke(0x8a8a8a, { wide: 0.7, thick: 0.35 }); }
+    if (!beat && !v.cough && (v.crank -= dt) < 0) { v.crank = 1.5 + random(); v.shiver = max(v.shiver, 0.4); play("starter"); smoke(0x8a8a8a, { wide: 0.7, thick: 0.35 }); g.burst(o.x - 1.8, 2.4, o.z + 0.1, [0xffd060, 0xfff0b0], 5, 0.5, 0.035); }
     v.held = beat ? v.held + dt : 0;
     // He has other things to do than to talk: a word now and then, sooner when they keep him from it.
     if ((v.chat -= dt) < 0 && d < 16) { v.chat = 14 + random() * 6; say(w.amid[v.told++ % w.amid.length]); } else if (v.held > 2.6 && v.chat < 9 && d < 16) { v.chat = 16; v.held = -6; say(w.stuck[v.told++ % w.stuck.length]); }
@@ -268,8 +269,10 @@ export function createCombine(g) {
     const tree = g.world.objects.find((q) => q.t === "fruit" && abs(q.x - o.x - NOSE) < 1.2 && abs(q.z - o.z) < 1.5);
     if (tree) { tree.shake = 1.1; g.burst(tree.x, 2.2, tree.z, [0xb8342a, 0xc8842c, 0x6f8a3a], tree.empty ? 6 : 16, 0.8, 0.12); }
     g.world.changed();
-    // Whoever is left has eyes for the hero again.
-    for (const f of crew()) Object.assign(f, { spec: f.plain || f.spec, deaf: false, go: false, alert: !f.sleep, post: null });
+    for (const q of [s, ...g.foes]) if (inside(q, -3.1, NOSE, SIDE)) g.unstick(q);
+    // Whoever is left has eyes for the hero again, as soon as he has got over it. Those who only ran after the noise have
+    // forgotten what they wanted.
+    for (const f of crew()) Object.assign(f, { spec: f.plain || f.spec, deaf: false, go: false, post: null, home: { x: f.x, z: f.z }, ...(f.cheap ? { cab: false, alert: false, rush: 1, fury: 1, spec: { ...f.plain, sight: 3 } } : { alert: !f.sleep, stun: 1.8 }) });
     g.save();
   }
   function dying(dt, d, calm) {
@@ -335,7 +338,9 @@ export function createCombine(g) {
   const VIEW = { wait: [0.3, 1.08], work: [0.52, 1.16], roar: [0.7, 1.26], drive: [0.9, 1.34], end: [0.66, 1.1] };
   let lean = 0, wide = 1;
   function look(dt) {
-    const [k, z] = v && far() < 17 ? VIEW[v.phase] : [0, 1];
+    // Once he has climbed down it is about him and no longer about the combine.
+    if (v && !o.node) v.over = (v.over || 0) + dt;
+    const [k, z] = v && !(v.over > 2.6) && far() < 17 ? VIEW[v.phase] : [0, 1];
     lean += (k - lean) * min(1, dt * 2.2);
     wide += (z - wide) * min(1, dt * 1.6);
   }
@@ -394,7 +399,8 @@ export function createCombine(g) {
       if (v && ["roar", "drive"].includes(v.phase)) {
         // Before its nose, from whatever side he comes.
         const to = { x: o.x + NOSE + 0.6 + (f.phase % 1) * 1.5, z: o.z + clamp(f.z - o.z, -1.5, 1.5) }, d = gap(to, f), past = f.x < o.x + NOSE, by = abs(f.z - o.z) < SIDE + 0.3 && past ? { x: f.x, z: o.z + (f.z >= o.z ? 1 : -1) * (SIDE + 0.7) } : to, l = max(0.01, gap(by, f));
-        Object.assign(f, { rush: HURRY, busy: false, beat: 0 });
+        // All of them are equally quick now: as fast as it is going to be itself.
+        Object.assign(f, { rush: TOP / (f.spec.speed * 0.42), busy: false, beat: 0 });
         return d < 0.3 ? null : [(by.x - f.x) / l, (by.z - f.z) / l];
       }
       f.rush = gap(f, f.post) > 1.2 ? HURRY : 1;
@@ -412,7 +418,9 @@ export function createCombine(g) {
     gaze(at) {
       if (lean < 0.004) return at;
       // It is high: he looks at a point behind it, or its roof would be cut off.
-      const x = o.x + (v?.phase === "drive" ? 1.6 : -0.4), z = o.z - 1.5, k = lean * min(1, 9 / max(1, hypot(x - at.x, z - at.z))); return { x: at.x + (x - at.x) * k, z: at.z + (z - at.z) * k }; },
+      const x = o.x + (v?.phase === "drive" ? 1.6 : -0.4), z = o.z - 1.5, k = lean * min(1, 9 / max(1, hypot(x - at.x, z - at.z)));
+      return { x: at.x + (x - at.x) * k, z: at.z + (z - at.z) * k };
+    },
     get wide() { return wide; },
     show,
     // For the tests and the robots.

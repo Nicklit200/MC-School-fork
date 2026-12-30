@@ -126,7 +126,8 @@ function beams(parent) {
   beamMat ??= new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false });
   const m = new T.Mesh(g, beamMat);
   m.renderOrder = 2;
-  m.visible = false;
+  // Drawn from the beginning, dark: no phone shall have to prepare it in the middle of the scene.
+  beamMat.color.setScalar(0);
   parent.add(m);
   return m;
 }
@@ -155,8 +156,8 @@ function drive(g, t, dt, { far = 0, spin = 0, shiver = 0, light = 0, pitch = 0 }
   r.rotation.z -= spin * dt * 2 * P;
   hull.position.y = shiver * (0.5 + 0.5 * Math.sin(t * 61)) * 0.05;
   hull.rotation.set(shiver * Math.sin(t * 38 + 1) * 0.009, 0, shiver * Math.sin(t * 47) * 0.007 - pitch);
-  lit.visible = beam.visible = light > 0.04;
-  if (beam.visible) beamMat.color.setScalar(light);
+  lit.visible = light > 0.04;
+  if (beam.visible) beamMat.color.setScalar(light > 0.04 ? light : 0);
   siren.visible = light > 0.5 && (t * 1.6) % 1 < 0.5;
 }
 // Somebody on his belly in the wheat. up: from 0, he lies, to 1, he stands. phase: how far he has crept.
@@ -322,7 +323,7 @@ export const COMBINE = {
     // Three pulls at the horn, and between them he waves with the other hand.
     else { const h = knock < 1 ? Math.sin(Math.min(1, knock * 1.5) * P) : 0; b.up.rotation.set(-1.2 - h * 0.35, 0, 0.1); b.low.rotation.x = -0.5; if (near) a.up.rotation.set(-2.6 + Math.sin(idle * 7) * 0.25, 0, -0.3); }
   } },
-  set(g, _, open) { g.userData.beam.visible = g.userData.lit.visible = false; if (open) g.userData.reel.rotation.z = 1.1; },
+  set(g, _, open) { g.userData.beam.visible = !open; g.userData.lit.visible = false; if (open) g.userData.reel.rotation.z = 1.1; },
   move: () => false,
   drive, creep, engine: diesel, wheat: inWheat, stir: U.stir.value, pipe: PIPE, tail: TAIL, chaff: createChaff, fumes: createFumes,
   // What it mows, see lane().
