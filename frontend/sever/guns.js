@@ -26,12 +26,14 @@ export const worn = (k, worst = 0.15, best = 0.4) => (isGun(k) ? Math.max(1, Mat
 export const low = (o) => !!o && o.w < ITEMS[o.k].wear / 5;
 export const broke = (k) => ITEMS[k].name + (ITEMS[k].she ? " сломалась" : " сломался");
 export const wanted = (k) => broke(k) + (ITEMS[k].she ? ". Нужна новая" : ". Нужен новый");
-// The next gun in his backpack: the one that is good for the most hits, a dozen is enough for a fight.
-export function spareGun(s) {
+// The next gun in a list: the one that is good for the most hits, a dozen is enough for a fight.
+export function bestGun(s, list) {
   let at = -1, best = 0;
-  s.bag.slice(0, slotCount(s)).forEach((o, i) => { const v = isGun(o?.k) ? Math.min(12, o.w) * sureOf(s, o.k) : 0; if (v > best) { best = v; at = i; } });
+  list.forEach((o, i) => { const v = isGun(o?.k) ? Math.min(12, o.w) * sureOf(s, o.k) : 0; if (v > best) { best = v; at = i; } });
   return at;
 }
+// In his backpack.
+export const spareGun = (s) => bestGun(s, s.bag.slice(0, slotCount(s)));
 // A master smith takes one whole part out of a broken gun. Returns what, or nothing.
 export function salvage(s, k) {
   if (rank(s, "smith") < 10) return null;

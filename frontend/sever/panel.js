@@ -224,7 +224,8 @@ export function createPanel(g) {
   function don(list, i) {
     if (!equip(s, list, i)) return false;
     const old = list === s.chest && list[i];
-    if (old) { list[i] = null; stow(s, old.k, old.n, old.w); }
+    // On full shelves it lies on top: nothing is thrown away.
+    if (old) { list[i] = null; const rest = stow(s, old.k, old.n, old.w); if (rest) s.chest.push({ ...old, n: rest }); }
     if (!s.zone) arrange(s);
     return true;
   }
@@ -323,8 +324,10 @@ export function createPanel(g) {
     const figure = root.querySelector(".figure");
     if (figure) g.figure(figure, mode === "look" ? look : null);
   }
+  let fresh = false;
   function open(id, o = {}) {
     g.pause();
+    fresh = true;
     if (!mode && id !== "dialog") play(id === "store" ? "crate" : "open");
     // One window may follow another: the first one still has to finish.
     const done = onClose;
@@ -518,7 +521,11 @@ export function createPanel(g) {
     if (mode) render();
     if (made && ["make", "roast"].includes(cmd)) fly();
   }
+  // The finger that opened a window is still on the glass. What it leaves behind when it goes up is no tap on the button
+  // that has just appeared under it. Keys and tests have no finger: detail is 0.
+  root.addEventListener("pointerdown", () => (fresh = false), true);
   root.addEventListener("click", (e) => {
+    if (fresh && e.detail) return;
     const b = e.target.closest("[data-op]");
     // The finger has counted already.
     if (hold?.ran) return release();
@@ -559,12 +566,14 @@ export function createPanel(g) {
     const c = e.target.closest("[data-slot]");
     if (!c || drag || e.button) return;
     const ref = c.dataset.slot.split(":");
-    drag = { ref, id: e.pointerId, x: e.clientX, y: e.clientY, has: !!at(ref) };
+    // In a long list a finger that moves up or down scrolls, one that moves sideways carries the thing away.
+    drag = { ref, id: e.pointerId, x: e.clientX, y: e.clientY, has: !!at(ref), rolls: e.pointerType === "touch" && getComputedStyle(c).touchAction === "pan-y" };
   });
   window.addEventListener("pointermove", (e) => {
     if (!drag || drag.id !== e.pointerId || !drag.has) return;
     if (!drag.ghost) {
-      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
+      const dx = Math.abs(e.clientX - drag.x), dy = Math.abs(e.clientY - drag.y);
+      if (Math.hypot(dx, dy) < 7 || (drag.rolls && dy > dx)) return;
       drag.ghost = document.createElement("div");
       drag.ghost.className = "drag";
       drag.ghost.innerHTML = art(at(drag.ref).k);
@@ -582,6 +591,8 @@ export function createPanel(g) {
     if (ghost) {
       ghost.remove();
       delete root.dataset.drag;
+      // The browser took over to scroll. A new list under the finger would stop it at once.
+      if (e.type === "pointercancel") return void root.querySelector(".away")?.classList.remove("away");
       word = "";
       // It need not be a cell: somewhere on the other side is enough.
       const on = e.type === "pointerup" && document.elementFromPoint(e.clientX, e.clientY), to = on && (on.closest("[data-slot]:not([disabled])")?.dataset.slot || on.closest("[data-drop]")?.dataset.drop);

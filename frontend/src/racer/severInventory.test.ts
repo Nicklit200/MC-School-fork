@@ -343,7 +343,7 @@ describe('Sever inventory', () => {
     expect([b.hand, b.at, b.cells, b.shelf]).toEqual([true, undefined, 10, true])
     expect(b.cells).toBeLessThan(BUILDS.box.cells)
     inv.give(s, 'log', 4)
-    expect(inv.canMake(s, 'smallbox')).toBe(true)
+    expect(inv.missing(s, b.cost)).toEqual([])
     const before = room(s)
     s.built.push({ t: 'smallbox', x: 0, z: 0, rot: 0 } as never)
     expect(room(s)).toBe(before + 10)

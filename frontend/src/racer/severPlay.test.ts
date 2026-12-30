@@ -528,6 +528,52 @@ describe('Sever storehouse in the game', () => {
     expect(mark()).toEqual(['craft', 'pick', 'Сначала сделайте: кирка'])
   })
 
+  it('has everything on the shelves within reach at home: bandages in a fight, and the next gun when one breaks', () => {
+    s.chest[0] = { k: 'bandage', n: 2 }
+    s.chest[1] = { k: 'pistol', n: 1, w: 9 }
+    s.hp = 40
+    run(0.2)
+    expect($('#quick').textContent).toBe('2')
+    g.heal()
+    expect([Math.round(s.hp) >= 65, s.chest[0]]).toEqual([true, { k: 'bandage', n: 1 }])
+    // The last shot of the one in his hand.
+    s.gear.gun = { k: 'zipgun', n: 1, w: 1 }
+    const f = g.spawn('walker', s.x + 3, s.z, { alert: true })
+    f.hp = 500
+    run(3, () => { if (s.gear.gun?.k === 'zipgun') { g.fire(); s.hp = 100 } return s.gear.gun?.k !== 'zipgun' })
+    expect([s.gear.gun, s.chest[1]]).toEqual([{ k: 'pistol', n: 1, w: 9 }, null])
+    empty()
+    // On the way only what he has with him counts.
+    s.gear.gun = null
+    s.zone = 1
+    s.hp = 40
+    s.chest[0] = { k: 'bandage', n: 1 }
+    run(1)
+    g.heal()
+    expect([s.hp < 50, s.chest[0]]).toEqual([true, { k: 'bandage', n: 1 }])
+    s.zone = 0
+  })
+
+  it('keeps him from the road without a gun as long as one lies at home, or can be made at once', () => {
+    free()
+    Object.assign(s, { step: step('clear:bor'), base: {}, roads: {} })
+    s.count['once:zipgun'] = 1
+    expect(mark()).toEqual([1])
+    Object.assign(s.chest, { 0: { k: 'nails', n: 3 }, 1: { k: 'tape', n: 1 }, 2: { k: 'bolts', n: 1 } })
+    // Only a piece of wood is missing, and branches lie everywhere.
+    expect(mark()).toEqual(['stick', 'Стрелять нечем. Для самопала нужно: сосновое бревно'])
+    s.chest[3] = { k: 'log', n: 1 }
+    expect(mark()).toEqual(['craft', 'zipgun', 'Сначала соберите самопал'])
+    s.chest[4] = { k: 'pistol', n: 1, w: 9 }
+    expect(mark()).toEqual(['chest', 'Возьмите со склада оружие'])
+    // In the wood he is sent home for it.
+    s.zone = 1
+    expect(mark()).toEqual([0, 'Стрелять нечем. Оружие лежит дома на складе'])
+    s.zone = 0
+    s.gear.gun = { k: 'zipgun', n: 1, w: 8 }
+    expect(mark()).toEqual([1])
+  })
+
   it('makes several at once with one tap, for the experience of so many', () => {
     station('saw')
     s.chest[0] = { k: 'log', n: 7 }

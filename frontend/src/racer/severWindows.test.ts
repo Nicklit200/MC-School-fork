@@ -174,6 +174,44 @@ describe('Sever storehouse window', () => {
     expect([s.gear.weapon.k, s.chest.some(Boolean)]).toEqual(['machete', false])
   })
 
+  it('throws nothing away when he changes his weapon beside shelves that are more than full', () => {
+    // An old game: fifteen places, and what lay in the furnace on top of them.
+    s.chest = [...Array.from({ length: 14 }, () => ({ k: 'stone', n: 20 })), { k: 'spear', n: 1, w: 20 }, { k: 'log', n: 20 }]
+    s.gear.weapon = { k: 'machete', n: 1, w: 80 }
+    s.gear.gun = { k: 'rifle', n: 1, w: 45 }
+    open('chest')
+    tap('store:' + at(s.chest, 'spear'))
+    ;($('.stock [data-op=use]') as HTMLButtonElement).click()
+    expect([s.gear.weapon, s.chest.find((o: any) => o?.k === 'machete'), sum(s.chest, 'stone'), sum(s.chest, 'log')]).toEqual([{ k: 'spear', n: 1, w: 20 }, { k: 'machete', n: 1, w: 80 }, 280, 20])
+    s.chest.push({ k: 'pistol', n: 1, w: 9 })
+    g.changed()
+    g.panel.refresh()
+    tap('store:' + at(s.chest, 'pistol'))
+    ;($('.stock [data-op=use]') as HTMLButtonElement).click()
+    expect([s.gear.gun, s.chest.find((o: any) => o?.k === 'rifle')]).toEqual([{ k: 'pistol', n: 1, w: 9 }, { k: 'rifle', n: 1, w: 45 }])
+  })
+
+  it('lets a finger scroll a long list, and carries a thing away only sideways', () => {
+    fill(s.chest, { log: 20, stone: 9 })
+    open('chest')
+    const real = window.getComputedStyle.bind(window)
+    const style = vi.spyOn(window, 'getComputedStyle').mockImplementation(((e: Element) => (e.matches?.('[data-slot]') ? { touchAction: 'pan-y' } : real(e))) as never)
+    const bin = $('.bin'), c = cell('store:0'), now = () => [$$('.drag').length, c.classList.contains('away'), $('.bin') === bin, names(s.chest).length]
+    // Up: no picture under the finger, and the list is still the same one when the browser takes over.
+    finger('pointerdown', c, 10, 90)
+    finger('pointermove', window, 12, 60)
+    expect(now()).toEqual([0, false, true, 2])
+    finger('pointercancel', window, 12, 60)
+    expect(now()).toEqual([0, false, true, 2])
+    // Sideways it goes with the finger. Even if it is taken away from him then, the list stays.
+    finger('pointerdown', c, 90, 90)
+    finger('pointermove', window, 50, 88)
+    expect(now()).toEqual([1, true, true, 2])
+    finger('pointercancel', window, 50, 88)
+    expect(now()).toEqual([0, false, true, 2])
+    style.mockRestore()
+  })
+
   it('says how full it is and what helps, and offers to put things away only when there are some', () => {
     s.built = [{ t: 'box', x: -8, z: 12, rot: 0 }]
     s.chest = Array(30).fill(null)
@@ -246,6 +284,17 @@ describe('Sever station windows', () => {
     card('disc').click()
     op('times:2').click()
     expect([rows(), op('make').textContent]).toEqual([['3 / 2', '9 / 4'], 'Выплавить, 4'])
+  })
+
+  it('is not pressed by the finger that opened it: the button appears right under it', () => {
+    fill(s.chest, { iron: 9, log: 3 })
+    const click = () => op('make').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    g.panel.open('craft', { tab: 'furnace', recipe: 'ingot' })
+    click()
+    expect([sum(s.chest, 'ingot'), sum(s.chest, 'iron')]).toEqual([0, 9])
+    finger('pointerdown', op('make'))
+    click()
+    expect([sum(s.chest, 'ingot'), sum(s.chest, 'iron')]).toEqual([1, 7])
   })
 
   it('takes two quick taps on the gold button for one', () => {
