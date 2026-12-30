@@ -1,11 +1,13 @@
 // Lays out each place: ground, scenery, resources and who waits there.
 import * as T from "three";
 import { lockOf } from "./roads.js";
-import { LOOT, NODES, REGROW, FORT, BUILDS, LOOSE, SPOT, isTree } from "./data.js";
+import { ITEMS, LOOT, NODES, REGROW, FORT, BUILDS, LOOSE, SPOT, isTree } from "./data.js";
 import { put } from "./inventory.js";
 import { fillOf, isShelf } from "./stock.js";
 import { calling, guest, nameOf, open, shutIn, waits } from "./people.js";
 import { WRECK, lair, waiting } from "./cycle.js";
+import { shape } from "./grom.js";
+import { car } from "./car.js";
 import { lies } from "./wheels.js";
 import { crowd } from "./siege.js";
 import { LANE, crowd as gang } from "./combine.js";
@@ -40,6 +42,11 @@ export const WAITS = {
   // moved: where it stands once it has driven. Who comes to it is told by combine.js.
   cab: { at: [LANE.from, LANE.z, 0], moved: [LANE.from + LANE.far, LANE.z, 0], hold: true },
 };
+// Two of the things that «Гром» needs lie on the small maps, see grom.js, and who stands around them.
+export const HEAPS = [
+  { zone: 2, t: "wheelstand", piece: "bigwheel", at: [6.7, 15], rot: 0.5, guard: [["walker", 1.8, 0.6], ["heavy", 1.2, -1.6], ["walker", -0.6, 1.7]] },
+  { zone: 3, t: "v8stand", piece: "v8", at: [-9.6, -13.8], rot: 0.5, guard: [["heavy", 1.7, 0.9], ["heavy", -1.6, -0.9], ["walker", 0.4, -1.7], ["runner", 2.2, -0.7]] },
+];
 export const EDGE = 21.5;
 export const SIZE = 24;
 // The pictures of the big places come when somebody first goes there. Their code comes with the game: a
@@ -55,7 +62,7 @@ export const MOODS = [
   { sun: 0xffe0bc, power: 3.7, dir: [-10, 10, 7], sky: 0xb8cce4, earth: 0x68645e, fill: 2.7, fog: 0x2e363c, near: 26, far: 46, grass: 0x9aa680, air: 0.8 },
   { sun: 0xffc8a8, power: 3.5, dir: [-10, 9.5, 8], sky: 0xa8c0e4, earth: 0x5c646c, fill: 3, fog: 0x1d2a34, near: 25, far: 45, grass: 0x84a08c, air: 0.6 },
 ];
-const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, moto: 0.55, oldmoto: 0.8, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, titan: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
+const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, moto: 0.55, oldmoto: 0.8, v8stand: 0.7, wheelstand: 0.75, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, titan: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
 const BOXES = { cab: [3.5, 1.4], cell: [2.7, 1.25], lodge: [1.9, 1.45], adit: [4.6, 2.5], mine: [1.4, 1.95], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [0.98, 2.5], pickup: [0.9, 2.15], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1],
   // What is longer than deep, so that it matters which way it is turned.
   garage: [2.3, 1.8], carbay: hall.HALF, coop: [1.6, 1.3], moto: [0.46, 1.12], pot: [1.6, 0.9], bench: [1, 0.5], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], cabinet: [0.59, 0.32], board: [0.8, 0.12], bike: [0.3, 1] };
@@ -85,6 +92,24 @@ function sized(o) {
 export function footprint(t, rot = 0) {
   const { r, hw, hd } = sized({ t, rot, r: RADIUS[t] || 0 }), f = FLAT[t], side = Math.abs(Math.sin(rot)) > 0.5;
   return hw ? { hw, hd } : r ? { r } : { hw: f?.[side ? 1 : 0] ?? 0.5, hd: f?.[side ? 0 : 1] ?? 0.5 };
+}
+
+// Where a car fits near a point: the nearest place, its nose turned a little into the picture. bad: whether something is in
+// the way at a spot.
+export function stall([x0, z0], bad, { hw, hd } = MEASURES.grom) {
+  const fits = (x, z, rot) => {
+    const c = Math.cos(rot), n = Math.sin(rot), dx = x0 - x, dz = z0 - z, u = Math.abs(dx * c - dz * n), v = Math.abs(dx * n + dz * c);
+    if (u < hw + 0.7 && v < hd + 0.7) return false;
+    for (let a = -hw - 0.2; a <= hw + 0.21; a += (hw * 2 + 0.4) / 4) for (let b = -hd - 0.25; b <= hd + 0.26; b += (hd * 2 + 0.5) / 9) if (bad(x + a * c + b * n, z + b * c - a * n)) return false;
+    return true;
+  };
+  // It has come from the border, so it looks into the place.
+  const inward = Math.atan2(-x0, -z0);
+  for (let r = 2; r < 12; r += 0.5) for (const turn of [0.25, -0.25, 0.9, -0.9, Math.PI / 2, -Math.PI / 2]) for (let i = 0; i < 20; i++) {
+    const a = inward + Math.PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 10), x = x0 + Math.sin(a) * r, z = z0 + Math.cos(a) * r;
+    if (fits(x, z, inward + turn)) return { x, z, rot: inward + turn };
+  }
+  return { x: x0 + 2.4, z: z0, rot: inward };
 }
 
 // Whoever lives at home stands in front of his door.
@@ -181,9 +206,10 @@ export function createWorld(scene, s, arrive) {
   let falling = [];
   let kept = null;
   const { glade, yard: ring } = Object.entries(WAITS).find(([p]) => SPOT[p].zone === zone)?.[1] || {};
-  // In the depot a wrecked motorcycle lies between the containers.
-  const scrap = zone === 3 && [8.3, 4.4];
-  const free = (x, z, d) => !(scrap && Math.hypot(scrap[0] - x, scrap[1] - z) < d + 1.2) && !(zone === 2 && onTrack(x, z, 0.75 + d * 0.5)) && !(d > 1.25 && [glade, ring].some((q) => q && Math.hypot(q[0] - x, q[1] - z) < q[2] + d * 0.3)) && !(kept && Math.hypot(kept[0] - x, kept[1] - z) < d + RADIUS.print) && !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.wide || o.r || (o.hw ? Math.max(o.hw, o.hd) : 0))) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
+  // In the depot a wrecked motorcycle lies between the containers and an engine stands on its pallet, in the quarry four wheels
+  // lie beside the old pickup. So nothing grows there.
+  const scraps = [...(zone === 3 ? [[8.3, 4.4]] : []), ...HEAPS.filter((q) => q.zone === zone).map((q) => q.at)];
+  const free = (x, z, d) => !scraps.some((q) => Math.hypot(q[0] - x, q[1] - z) < d + 1.2) && !(zone === 2 && onTrack(x, z, 0.75 + d * 0.5)) && !(d > 1.25 && [glade, ring].some((q) => q && Math.hypot(q[0] - x, q[1] - z) < q[2] + d * 0.3)) && !(kept && Math.hypot(kept[0] - x, kept[1] - z) < d + RADIUS.print) && !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.wide || o.r || (o.hw ? Math.max(o.hw, o.hd) : 0))) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
   function add(t, x, z, rot = 0, extra = {}) {
     // No two shelves carry the same things: which ones depends on the place.
     if (extra.store === "chest") extra.seed = 1 + Math.round(x * 2 + 60) * 211 + Math.round(z * 2 + 60);
@@ -300,7 +326,7 @@ export function createWorld(scene, s, arrive) {
     if (zone === SPOT.cab.zone) { const [x, z] = [0.05, 21.4]; add("ear", x, z, Math.atan2(z - LANE.z, LANE.from - x), { r: 0.15, leads: "cab" }); }
     // What he came on waits where he came in, with everything that lies in its box.
     const ride = waiting(s);
-    if (ride) add(ride.t, place.start[0] + (place.bike?.[0] ?? 2), place.start[1] + (place.bike?.[1] ?? 0.6), 0.6, { built: ride, store: ride, name: BUILDS[ride.t].name });
+    if (ride && ride.t !== "truck") add(ride.t, place.start[0] + (place.bike?.[0] ?? 2), place.start[1] + (place.bike?.[1] ?? 0.6), 0.6, { built: ride, store: ride, name: BUILDS[ride.t].name });
   } else if (zone === 0) {
     spots.push([-7.2, 9.4]);
     patches.push([-9, 7, 5.5], [1.5, 0, 3.4], [14, 3, 4], [-15, -8, 3]);
@@ -329,7 +355,7 @@ export function createWorld(scene, s, arrive) {
     add("tire", 15.8, -5.4);
     add("barrel", 12, -3.1);
     // wide: so much room was kept for it when the yard was laid out for the first time. Every tree stays where it was.
-    add("truck", -11.2, 5, -0.4, { store: "truck", name: "«Гром»", wide: 2.84826 });
+    add("truck", -11.2, 5, -0.4, { store: "truck", name: "«Гром»", wide: 2.84826, body: car(shape(s)) });
     add("well", -0.8, -7.8);
     add("fire", 1.4, 0.6);
     add("junk", 8.8, -2.6);
@@ -416,12 +442,24 @@ export function createWorld(scene, s, arrive) {
   // Now and then something with a part for a bicycle rusts away in the grass. It keeps clear of everything, harvested or not.
   const w = zone && s.cycle?.wreck?.zone === zone && s.cycle.wreck, at = w && lair(w, spots[0], free);
   if (at) add("wreck", at.x, at.z, at.rot, { r: 0.7, fill: w, empty: !!w.got, name: WRECK[w.cart] });
-  if (scrap) { const fill = { got: !lies(s, "gastank") }; add("oldmoto", ...scrap, 0.9, { piece: "gastank", fill, empty: fill.got, name: "Разбитый мотоцикл" }); }
+  if (zone === 3) { const fill = { got: !lies(s, "gastank") }; add("oldmoto", ...scraps[0], 0.9, { piece: "gastank", fill, empty: fill.got, name: "Разбитый мотоцикл" }); }
+  // What the car needs lies there until he has it, and so long somebody stands around it.
+  for (const q of HEAPS) if (q.zone === zone) {
+    const fill = { got: !lies(s, q.piece) };
+    add(q.t, ...q.at, q.rot, { piece: q.piece, fill, empty: fill.got, name: ITEMS[q.piece].name });
+    if (!fill.got) for (const [k, x, z] of q.guard) foe(k, q.at[0] + x, q.at[1] + z, { guard: true });
+  }
   plan.length = 0;
   // To the wood and the quarry he walks: what he rides comes along only when he has been further out on the same outing.
-  if (zone && !place) { const ride = s.cycle?.out && waiting(s); if (ride) add(ride.t, spots[0][0] + 1.6, spots[0][1] + 0.4, 0.6, { built: ride, store: ride, name: BUILDS[ride.t].name }); }
+  if (zone && !place) { const ride = s.cycle?.out && waiting(s); if (ride && ride.t !== "truck") add(ride.t, spots[0][0] + 1.6, spots[0][1] + 0.4, 0.6, { built: ride, store: ride, name: BUILDS[ride.t].name }); }
   const wind = { value: 0 }, land = place ? null : ground(root, zone, mood, patches, wind), thin = mist(place?.root || root, edge, scene.fog?.color || new T.Color(mood.fog), wind);
   const blocked = (x, z, r, skip, l = 0) => objects.some((o) => o.l === l && o !== skip && !(skip === "hero" && o.t === "gate") && !(skip === "any" && FORT.includes(o.t)) && (o.parts ? o.parts.some((p) => Math.abs(p.x - x) < p.hw + r && Math.abs(p.z - z) < p.hd + r) : o.turned ? leans(o, x, z, r) : o.hw ? Math.abs(o.x - x) < o.hw + r && Math.abs(o.z - z) < o.hd + r : o.r && Math.hypot(o.x - x, o.z - z) < o.r * o.size + r)) || (place ? !!place.hits(x, z, r, skip, l) : walls.some((w) => Math.abs(w.x - x) < w.hw + r && Math.abs(w.z - z) < w.hd + r));
+
+  // The car needs more room than a bicycle: it stands as near to where he came in as it fits, with the way in left free.
+  if (zone && waiting(s)?.t === "truck") {
+    const q = stall(spots[0], (x, z) => blocked(x, z, 0.12) || Math.max(Math.abs(x), Math.abs(z)) > edge - 0.4);
+    add("truck", q.x, q.z, q.rot, { store: "truck", name: "«Гром»", body: car(shape(s)) });
+  }
 
   // Path grid with half-unit cells.
   const half = place ? Math.ceil(edge + 2) : SIZE, N = half * 4, cell = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + half) * 2))), pos = (i) => i / 2 - half + 0.25;
@@ -555,7 +593,7 @@ export function createWorld(scene, s, arrive) {
   // The concrete of the garage.
   const slab = (x, z) => { const o = !zone && s.built.length && objects.find((v) => (v.t === "garage" || v.t === "carbay") && Math.abs(v.x - x) < v.hw && Math.abs(v.z - z) < v.hd); return !!o; };
   // Everything that has wheels, see cars.js: where it stands, what stops others at it, and what lies in its boot.
-  const cars = place ? place.cars : objects.filter((o) => CARS[o.t]).map((o) => ({ name: CARS[o.t], o: {}, x: o.x, z: o.z, rot: o.rot, l: 0, y: 0, thing: o, find: null }));
+  const cars = [...(place ? place.cars : []), ...objects.filter((o) => CARS[o.t]).map((o) => ({ name: CARS[o.t], o: {}, x: o.x, z: o.z, rot: o.rot, l: 0, y: 0, thing: o, find: null }))];
   function roll(c, x, z, rot) {
     Object.assign(c, { x, z, rot });
     if (c.solid) place.shift(c.solid, x, z, rot);

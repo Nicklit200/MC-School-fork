@@ -1,36 +1,27 @@
 // What the window of the garage shows besides its recipes: the bigger box of the bicycle, the motorcycle with its five parts
-// and where each of them is found, and «Гром» with what it needs to run, as a promise. And the page of the old airfield.
+// and where each of them is found, and «Гром», see gromview.js. And the page of the old airfield.
 import { BUILDS, FOLK, FROM, ITEMS, TRUNK } from "./data.js";
 import { built, count, levelOf, missing } from "./inventory.js";
 import { lives } from "./people.js";
 import { glyph } from "./icons.js";
 import { airway, canTrunk, hasTrunk, trunkNo } from "./bay.js";
 import { ROADS } from "./roads.js";
-import { hallOf, homed } from "./carbay.js";
+import { able, one, plan as car } from "./gromview.js";
 
-// The cards that are neither a building nor a recipe: first the box, and at the very end the promise.
+// The cards that are neither a building nor a recipe: first the box, and at the very end the car.
 export const EXTRA = ["trunk", "grom"];
 // The five things that make a motorcycle of it. The rest is material like everywhere.
 export const FIVE = ["frame", "block", "gastank", "tyre", "battery"];
-const GROM = "«Гром»";
-// What it takes to make the car run again, and where each of it lies. Nobody can find it yet: the far places bring it.
-export const WHOLE = [["Двигатель", "Грузовое депо"], ["Радиатор", "Тихая ферма"], ["Четыре колеса", "Пустой городок, автосервис"], ["Коробка передач", "Пустой городок, гаражи"], ["Бензонасос", "Старая больница"]];
 const card = (k, name, on, { ready, done, lock }, art) => '<button data-op="recipe:' + k + '" class="card' + (on ? " on" : "") + (ready || done ? " ready" : "") + '">' + art(k) + "<span>" + name + "</span>" + (ready || done ? "<em>" + glyph("check") + "</em>" : "") + (lock ? "<u>" + glyph("lock") + "<b>" + lock + "</b></u>" : "") + "</button>";
 // before: the cards of everything else that is made here.
-export const cards = (s, recipe, art, before) => card("trunk", TRUNK.name, recipe === "trunk", { ready: canTrunk(s), done: hasTrunk(s) }, art) + before + grom(s, recipe, art);
-// The card of the car alone: all there is to see in its own room.
-export const grom = (s, recipe, art) => card("grom", GROM, recipe === "grom", { done: !!homed(s) }, art);
+export const cards = (s, recipe, art, before) => card("trunk", TRUNK.name, recipe === "trunk", { ready: canTrunk(s), done: hasTrunk(s) }, art) + before + one(s, recipe, art);
 // How many of them he can make now, for the number on top.
-export const ready = (s) => +canTrunk(s);
+export const ready = (s) => +canTrunk(s) + able(s);
 
 // tools: what panel.js lends: art, btn, mats.
 // part: the one of the five parts he wants to know more about.
 export function plan(s, recipe, { art, btn, mats, answer, part }) {
-  if (recipe === "grom") {
-    const home = homed(s), room = hallOf(s);
-    return '<section class="plan make grom"><div class="blue">' + art("grom") + "<h2>" + GROM + "</h2><small>" + (home ? "стоит в автобоксе" : room ? "закатите его в автобокс" : "ржавеет во дворе") + "</small></div>" +
-      '<ul class="needs parts">' + WHOLE.map(([name, where]) => "<li>" + glyph("lock") + "<b>" + name + "</b><span>" + where + "</span></li>").join("") + '</ul><p class="note">' + (home ? "Детали появятся вместе с дальними местами." : room ? "Толкайте его к воротам: держите кнопку руки и ведите." : "Сначала автобокс: его строят в окне «Стройка». Детали появятся вместе с дальними местами.") + "</p></section>";
-  }
+  if (recipe === "grom") return car(s, recipe, { art, btn, mats, part });
   if (recipe === "trunk") {
     const no = trunkNo(s), done = hasTrunk(s);
     return '<section class="plan make"><div class="blue">' + art("trunk") + "<h2>" + TRUNK.name + "</h2><small>" + (answer || "мест: " + TRUNK.cells + " вместо " + BUILDS.bike.cells) + "</small></div><p>" + TRUNK.note + "</p>" + mats(TRUNK.cost) + (no && !done ? '<p class="warn">' + no + ".</p>" : "") + "<footer>" + btn("trunk", done ? "Уже на велосипеде" : "Собрать", "gold wide", !canTrunk(s)) + "</footer></section>";

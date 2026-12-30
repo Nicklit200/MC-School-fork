@@ -129,6 +129,16 @@ export function paint(s, i) {
   return true;
 }
 
+// What his hand means beside the car in its room: the next part that is there, then steel, then the window. Nothing has to be
+// looked for in a list, he puts in what he has.
+const FITS = { bigwheel: "колёса", v8: "двигатель", radiator: "радиатор", gearbox: "коробку передач", pump: "бензонасос", battery: "аккумулятор" };
+export function chore(s) {
+  const k = next(s);
+  if (k) return { k, text: "Поставить " + FITS[k] };
+  if (hurt(s)) return mendNo(s) ? { k: "", text: "«Гром» побит, нужна сталь: " + bars(s) } : { k: "mend", text: "Починить «Гром», уйдёт стали: " + Math.min(bars(s), count(s, "steel")) };
+  return { k: "", text: runs(s) ? "Обвес и покраска «Грома»" : "Чего не хватает «Грому»" };
+}
+
 // ---------- its boot ----------
 export const cells = (s) => (runs(s) ? CELLS + (hung(s, "rack") ? MORE : 0) : 15);
 // Never fewer places than there are things in it.

@@ -43,6 +43,9 @@ const BEATS = { q: ["strays", "cross"], p: ["turn", "clump", "crawl", "herd", "c
 const RIDE_BEATS = { q: ["strays", "cross"], p: ["clump", "cut", "herd", "strays"], P: ["line", "slalom", "line"], s: ["chase", "cut", "charge"], r: [] };
 // Nobody catches up with a motorcycle. What stands in its way are the big ones, with small ones between them.
 const MOTO_BEATS = { q: ["strays", "cross"], p: ["wall", "herd", "clump", "strays"], P: ["wall", "wall", "wall", "slalom"], s: ["brutes", "cut", "charge"], r: [] };
+// A car goes through whole crowds. What it has to look out for are the big ones: they stand among them, side by side, or one
+// behind the other.
+const CAR_BEATS = { q: ["strays", "herd"], p: ["mob", "wall", "herd", "mob"], P: ["wall", "gauntlet", "mob", "wall"], s: ["brutes", "charge", "gauntlet"], r: [] };
 const SONG = "qppPrspPrspPrsPprPsPrpPsPrsPP";
 // On some roads two special kinds are among them, see "wild" in roads.js. sign: so long the line of a leap is seen before it
 // comes, and on wheels, where everything is quicker, ride. air: so long he flies, wide: how far beside the way he sits.
@@ -55,6 +58,8 @@ function maker(run, road, feel, z) {
   const { rnd } = run, hard = run.hard + 0.55 * (z / road.length), W = widthAt(road, z, feel.side) - 0.7, x = clamp(run.x, -W, W), side = rnd() < 0.5 ? -1 : 1;
   // On wheels everything comes faster, so it is drawn out along the way.
   const long = feel.long || (feel.speed > 8 ? 1.75 : 1);
+  // A car is there so soon that only what stands before it matters: they are all put into its way, none at the far edge.
+  const lane = feel.lane || 99, from0 = max(-W, x - lane), to0 = min(W, x + lane);
   const c = {
     run, road, feel, z, W, x, side, hard, rnd, long, laid: [],
     // How much wider the gaps are than for somebody on foot.
@@ -79,7 +84,7 @@ function maker(run, road, feel, z) {
       return f;
     },
     // n places over the whole width, none of them empty, in no order.
-    spread(n, from = -W, to = W) { const l = Array.from({ length: n }, (_, i) => from + ((i + 0.5 + (rnd() - 0.5) * 0.8) * (to - from)) / n); for (let i = n; i-- > 1; ) { const j = Math.floor(rnd() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; },
+    spread(n, from = from0, to = to0) { const l = Array.from({ length: n }, (_, i) => from + ((i + 0.5 + (rnd() - 0.5) * 0.8) * (to - from)) / n); for (let i = n; i-- > 1; ) { const j = Math.floor(rnd() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; },
   };
   return c;
 }
@@ -193,6 +198,7 @@ const PATTERNS = {
   },
   // Only for a motorcycle: shoulder to shoulder from edge to edge. There is no gap, he has to go through the small ones.
   wall(c) {
+    if (c.feel.car) return PATTERNS.rows(c);
     // From his side to the other one: should there be too many at once, the hole is where he is not.
     const way = c.run.x > 0 ? -1 : 1;
     let last = 1;
@@ -205,6 +211,31 @@ const PATTERNS = {
       c.put("stand", x * way, c.z + 2 + c.rnd() * 1.4, { look: big ? "heavy" : c.small(), deaf: true, full: true });
     }
     return 7;
+  },
+  // Only for a car: thick as at a fair, a big one or two in the middle of them.
+  mob(c) {
+    const n = c.many(18), x = c.x + (c.rnd() - 0.5) * 6, big = c.rnd() < 0.45 + 0.4 * min(1, c.hard) ? 1 + (c.rnd() < 0.5 * c.hard ? 1 : 0) : 0;
+    for (let i = 0; i < n; i++) { const a = i * 2.4 + c.rnd() * 0.5, r = 1.15 * Math.sqrt(i + 0.4); c.put("stand", x + Math.cos(a) * r * 1.9, c.z + 6 + Math.sin(a) * r * 1.2, { look: c.small(), deaf: i % 3 > 0, wake: 9, full: true }); }
+    for (let i = 0; i < big; i++) c.put("stand", x + (c.rnd() - 0.5) * 8, c.z + 4 + i * 5 + c.rnd() * 2, { look: "heavy", deaf: true, full: true });
+    return 18;
+  },
+  // Only for a car: two rows shoulder to shoulder right across its way. Now and then a big one stands in the first one.
+  rows(c) {
+    for (let j = 0; j < 2; j++) {
+      let last = 1;
+      for (let x = max(-c.W, c.x - 9.5) + j * 0.8; x < min(c.W, c.x + 9.5); x += 1.62 + c.rnd() * 0.2) {
+        const big = !j && last < 1 && c.rnd() < c.feel.rows;
+        last = big ? 2 : last - 1;
+        c.put("stand", x, c.z + 2 + j * 3.4 + c.rnd() * 1.2, { look: big ? "heavy" : c.small(), deaf: true, full: true });
+      }
+    }
+    return 11;
+  },
+  // Only for a car: big ones left and right, one after the other, small ones run between them.
+  gauntlet(c) {
+    let s = c.side;
+    for (let i = 0; i < 3; i++) { c.put("stand", c.x + s * (0.4 + c.rnd() * 1.8), c.z + 2 + i * 15, { look: "heavy", deaf: true }); c.put("stand", c.x + s * (5.4 + c.rnd() * 2), c.z + 3 + i * 15, { look: "heavy", deaf: true }); for (let j = 0; j < 3; j++) c.put(j ? "stand" : "drift", c.x - s * (1.5 + j * 2 + c.rnd()), c.z + 4 + i * 15 + c.rnd() * 6, { look: c.small(), vx: s * 0.9 }); s = -s; }
+    return 46;
   },
   // Only for a motorcycle: big ones side by side, and small ones in the gaps between them. Through there, or all the way
   // around.
@@ -231,7 +262,7 @@ export const PATTERN_NAMES = Object.keys(PATTERNS);
 export function lay(run, road, feel) {
   const z = run.next, last = road.length - feel.quiet;
   if (z >= last) { run.next = Infinity; return; }
-  const beat = SONG[run.beat++ % SONG.length], ride = feel.speed > 8, all = (feel.engine ? MOTO_BEATS : ride ? RIDE_BEATS : BEATS)[beat], pool = beat === "s" && run.wild.includes("leaper") ? [...all, "pounce"] : all, hard = run.hard + 0.55 * (z / road.length);
+  const beat = SONG[run.beat++ % SONG.length], ride = feel.speed > 8, all = (feel.car ? CAR_BEATS : feel.engine ? MOTO_BEATS : ride ? RIDE_BEATS : BEATS)[beat], pool = beat === "s" && run.wild.includes("leaper") ? [...all, "pounce"] : all, hard = run.hard + 0.55 * (z / road.length);
   // So much longer the breaks are than on foot. On a motorcycle they are short.
   const air = feel.air || feel.speed / 6;
   if (!pool.length) { run.next += mix(12, 5, min(1, hard)) * air; return; }
@@ -279,10 +310,11 @@ const spare = new Uint8Array(FULL), closed = new Uint8Array(FULL);
 // Where somebody will be when the hero gets there.
 export const meets = (f, m, speed) => (f.do === "drift" ? f.x + f.vx * max(0, (f.z - m) / speed) : f.x);
 function blocked(run, road, feel, to) {
-  const reach = run.reach.slice(), pace = Math.max(1, Math.floor((feel.strafe / feel.speed) * 0.7 / CELL));
+  // A car is so fast that it gets one stripe further to the side only every other metre.
+  const reach = run.reach.slice(), wide = Math.max(1, Math.floor((feel.strafe / feel.speed) * 0.7 / CELL)), side = feel.car ? feel.nose : 0.3;
   let at = run.sure;
   for (; at < to; at++) {
-    const W = widthAt(road, at, feel.side);
+    const W = widthAt(road, at, feel.side), pace = feel.car && Math.round(at) % 2 ? 0 : wide;
     closed.fill(0);
     let who = null;
     for (const f of run.foes) {
@@ -291,7 +323,7 @@ function blocked(run, road, feel, to) {
       for (let i = Math.ceil((x - r) / CELL); i <= (x + r) / CELL; i++) closed[clamp(i + HALF, 0, FULL - 1)] = 1;
       who ||= f;
     }
-    for (const o of run.things) if (abs(o.z - at) <= o.d + 0.5) for (let i = Math.ceil((o.x - o.w - 0.3) / CELL); i <= (o.x + o.w + 0.3) / CELL; i++) closed[clamp(i + HALF, 0, FULL - 1)] = 1;
+    for (const o of run.things) if (abs(o.z - at) <= o.d + 0.5) for (let i = Math.ceil((o.x - o.w - side) / CELL); i <= (o.x + o.w + side) / CELL; i++) closed[clamp(i + HALF, 0, FULL - 1)] = 1;
     let any = false;
     for (let i = 0; i < FULL; i++) {
       let on = 0;

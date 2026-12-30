@@ -113,7 +113,7 @@ export function depart(s, place) {
   else if (!place && q.tank === 2) q.tank = 0;
   if (s.grom) { if (q.out === "grom") s.grom.tank = 2; else if (!place && s.grom.tank === 2) s.grom.tank = 0; }
   // Wherever it had stopped: at home it stands in its room again.
-  if (!place && s.grom) s.grom.left = 0;
+  if (s.grom) s.grom.left = place && q.out === "grom" && dead(s) ? 1 : 0;
   q.wreck = NEAR.includes(place) && miss.length && s.count["zone:" + place] && r() < omen(q.dry) ? { zone: place, seed: Math.floor(r() * 1e9), cart: miss.includes("wheel") && r() < 0.45, got: "" } : null;
 }
 // Where it lies: far from where he comes in, near the edge, and with room around it.

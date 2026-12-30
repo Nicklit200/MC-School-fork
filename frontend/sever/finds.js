@@ -155,8 +155,8 @@ const KINDS = {
   suitcase: { name: "Чемодан", pool: "suitcase", cells: () => [[-0.15, 0.14, 0.13, 0.28, 0.2, 0.24], [0.16, 0.14, 0.13, 0.28, 0.2, 0.24]], lid(b, o) { b.box("plain", 0x1a1412, 0, 0.125, 0, 0.6, 0.1, 0.38).frame(0, 0.2, -0.22, -1.9, 0, 0, () => b.soft("fabric", o.hex ?? 0x7a4a30, 0, 0, 0.21, 0.66, 0.08, 0.44, 0.03)); } },
   dumpster: { name: "Мусорный бак", pool: "trash", cells: () => [[-0.6, 1.16, 0.2, 0.36, 0.3, 0.3], [-0.2, 1.16, 0.2, 0.36, 0.3, 0.3]], lid: () => {} },
   trash: { name: "Мусорные мешки", pool: "trash", cells: () => [[0.1, 0.36, 0.3, 0.36, 0.3, 0.3]], lid: () => {} },
-  // One of the four parts of the motorcycle, see wheels.js. It lies in the open and is there as long as he has none.
-  part: { prize: true, name: "Часть мотоцикла", open: true, cells: () => [[0, 0, 0, 0.3, 0.3, 0.3]] },
+  // One of the parts of the motorcycle or of the car, see wheels.js. It lies in the open and is there as long as he has none.
+  part: { prize: true, name: "Деталь", open: true, cells: () => [[0, 0, 0, 0.3, 0.3, 0.3]] },
   // A canister that somebody left behind: full again after a while, like every box.
   jerry: { name: "Канистра", pool: "petrol", open: true, loose: true, cells: () => [[0, 0, 0.12, 0.4, 0.42, 0.24]] },
   hive: { name: "Улей", pool: "honey", cells: () => [[0, 1.0, 0.14, 0.3, 0.3, 0.26]], lid: () => {} },

@@ -38,10 +38,10 @@ const DRAW = {
   box(k) { container(k.b, pick([0xc88868, 0x88a0a8, 0xb8a078, 0x90a080]), 6.06, { see: [-1, 1], step: 0.5 }); },
 };
 // All of them at once, as he meets them: list comes from the rules, in his own direction.
-export function things(k, list) {
+export function things(k, list, seed = 77) {
   const { b } = k;
   b.raw = true;
-  reseed(77);
+  reseed(seed);
   for (const o of list) {
     k.place = (name, turn, more = {}) => k.put(name, o.x, o.z, turn, more);
     k.pineAt = (size) => k.pine(o.x, o.z, size, false);

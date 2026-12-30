@@ -19,10 +19,10 @@ import { forge, isTitan, thing, vein } from "./titan.js";
 import { home } from "./homes.js";
 import { part, wreck } from "./wreck.js";
 import { Batch } from "./batch.js";
-import { ICONS, parked, wrecked } from "./moto.js";
+import { ICONS, STANDS, parked, wrecked } from "./moto.js";
 import { brood, known } from "./brood.js";
 import { bed, coop, fruit, isFruit } from "./beds.js";
-import { car } from "./car.js";
+import { car, piece } from "./car.js";
 import { carhall } from "./carhall.js";
 export { rand, reseed };
 
@@ -532,6 +532,8 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, idle = 0, un
 const metalwork = (draw, seed) => { const b = new Batch(); b.at(0, 0); draw(b); return unpack(b, [Infinity], seed); };
 // Items double as icons and as things in the hero's hand. Handles point up.
 export function item(k) {
+  // What can be hung on the car, for its window.
+  if (k.startsWith("kit-")) return { mesh: (at) => { const g = new T.Group(); for (const v of { rack: ["rack", "lamps"], turbo: ["pipes"] }[k.slice(4)] || [k.slice(4)]) g.add(piece(v)); g.rotation.set(0, k === "kit-ram" ? -0.9 : -0.7, 0); at?.add(g); return g; } };
   if (ICONS[k]) return { mesh: (at) => { const m = metalwork(ICONS[k][0]), g = new T.Group(); m.rotation.y = ICONS[k][1]; g.add(m); at?.add(g); return g; } };
   if (isTitan(k)) return thing(k);
   if (isFruit(k)) return fruit(k);
@@ -774,6 +776,8 @@ export function scenery(t, grade = 0, seed) {
   if (t === "adit") return adit(grade);
   if (t === "moto") return metalwork(parked);
   if (t === "oldmoto") return metalwork((b) => wrecked(b, grade || {}));
+  // What the car needs, on the two small maps where it lies.
+  if (t === "v8stand" || t === "wheelstand") return metalwork((b) => { const q = STANDS[t === "v8stand" ? "v8" : "bigwheel"]; q.around(b); if (!grade?.got) q.part(b); });
   if (t === "cell") return cage(grade);
   if (t === "shop") return shop(grade);
   if (t === "cab") return combine();
