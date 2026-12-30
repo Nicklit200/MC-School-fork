@@ -42,7 +42,7 @@ export function scatter(road, side, rnd, back) {
 const BEATS = { q: ["strays", "cross"], p: ["turn", "clump", "crawl", "herd", "cross"], P: ["line", "slalom", "line"], s: ["charge", "rise", "ambush"], r: [] };
 const RIDE_BEATS = { q: ["strays", "cross"], p: ["clump", "cut", "herd", "strays"], P: ["line", "slalom", "line"], s: ["chase", "cut", "charge"], r: [] };
 // Nobody catches up with a motorcycle. What stands in its way are the big ones, with small ones between them.
-const MOTO_BEATS = { q: ["strays", "wall"], p: ["wall", "herd", "wall", "clump"], P: ["wall"], s: ["brutes", "cut", "charge", "wall"], r: [] };
+const MOTO_BEATS = { q: ["strays", "cross"], p: ["wall", "herd", "clump", "strays"], P: ["wall", "wall", "wall", "slalom"], s: ["brutes", "cut", "charge"], r: [] };
 const SONG = "qppPrspPrspPrsPprPsPrpPsPrsPP";
 
 // Everything that a figure of the crowd needs to be put somewhere.
@@ -216,6 +216,8 @@ export function lay(run, road, feel) {
   let name = pool[Math.floor(run.rnd() * pool.length)];
   // Never the same twice in a row, if there is something else.
   if (name === run.pattern && pool.length > 1) name = pool[(pool.indexOf(name) + 1) % pool.length];
+  // On a motorcycle no two rides are alike: on some of them fewer rows stand in his way, see startRun().
+  if (feel.engine && name === "wall" && run.rnd() < run.thin) name = "herd";
   run.pattern = name;
   run.song.push(name);
   const c = maker(run, road, feel, z);
