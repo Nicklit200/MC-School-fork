@@ -12,7 +12,7 @@ export const shelves = (s) => [null, ...s.built.filter(isShelf)];
 export const cellsOf = (b) => (b?.t === "barn" ? (LEVELS.barn[(b.grade || 0) - 1]?.cells || BUILDS.barn.cells) - STORE : b ? BUILDS[b.t].cells : STORE);
 export const barnOf = (s) => s.built.find((b) => b.t === "barn") || null;
 // What to do when nothing goes in any more, as a word to him.
-export const wider = (s) => (!barnOf(s) ? "Поставьте ещё полку" : barnOf(s).grade ? "Уберите лишнее" : "Улучшите склад");
+export const wider = (s, how = 0) => [["Поставьте ещё полку", "Поставить ещё полку"], ["Улучшите склад", "Улучшить склад"], ["Уберите лишнее", "Убрать лишнее"]][!barnOf(s) ? 0 : barnOf(s).grade ? 2 : 1][how];
 export const room = (s) => shelves(s).reduce((a, b) => a + cellsOf(b), 0);
 export const used = (s) => s.chest.reduce((a, o) => a + (o ? 1 : 0), 0);
 // What can be seen on a shelf: 0 nothing, 1 something, 2 half, 3 three quarters, 4 full.

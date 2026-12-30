@@ -2,7 +2,7 @@
 // First the rules without a screen, so that tests can cover them, then the window.
 import { BUFFS, ITEMS, RECIPES, WEARS, ZONES } from "./data.js";
 import { KIN, POCKETS, buffed, cureOf, findTool, guard, lasts, maxHp, missing, packSize, put, shift, slotCount, slotOf, sumOf } from "./inventory.js";
-import { arrange, attempt, carry, forgot, stow } from "./stock.js";
+import { arrange, attempt, carry, forgot, stow, wider } from "./stock.js";
 import { isGun, low, num, shots, sureOf } from "./guns.js";
 import { cuts, might, powered } from "./power.js";
 import { ROADS } from "./roads.js";
@@ -253,7 +253,7 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
   }
 
   // ---------- what a finger does ----------
-  const WHY = { full: () => "<b>Места нет.</b> Сначала уберите что-нибудь из " + (s.gear.back ? "рюкзака" : "карманов") + ".", tight: () => "<b>Не поместится.</b> В этот рюкзак войдёт меньше, чем вы несёте.", back: () => "<b>В рюкзаке вещи.</b> Сначала уберите их, коснитесь каждой.", shelf: () => "<b>Склад полон.</b> Поставьте ещё полку, и места станет больше." };
+  const WHY = { full: () => "<b>Места нет.</b> Сначала уберите что-нибудь из " + (s.gear.back ? "рюкзака" : "карманов") + ".", tight: () => "<b>Не поместится.</b> В этот рюкзак войдёт меньше, чем вы несёте.", back: () => "<b>В рюкзаке вещи.</b> Сначала уберите их, коснитесь каждой.", shelf: () => "<b>Склад полон.</b> " + wider(s) + ", и места станет больше." };
   // Says what has happened, plays the sound of it and lets the thing fly to its new place.
   function tell(got, from) {
     if (typeof got === "string") { if (WHY[got]) { said = WHY[got](); play("full"); } return false; }

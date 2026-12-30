@@ -308,7 +308,10 @@ describe('Sever settlement: orders', () => {
     const s = game({ ingot: 20 }, { built: [at('smeltery')] })
     while (stock.used(s) < stock.room(s)) s.chest[s.chest.indexOf(null)] = { k: 'stone', n: 20 }
     works.order(s, 'plate', 5)
+    // He is out: what is made meanwhile stands on the card.
+    s.zone = 1
     pass(s, 200)
+    s.zone = 0
     const b = s.built[0]
     expect([b.ready, works.stateOf(s, 'smeltery').full, b.jobs[0].done, works.alarm(s)]).toEqual([[{ k: 'plate', n: 1 }], true, 1, 'short'])
     expect(works.harvest(s)[0].slice(0, 2)).toEqual(['smelter', [['plate', 1]]])
@@ -392,6 +395,10 @@ describe('Sever settlement: orders', () => {
     s.zone = 0
     expect(works.harvest(s)).toEqual([['smelter', [['steel', 1]], [['coal', 1]], false]])
     expect(works.harvest(s)[0][1]).toEqual([])
+    // What he has seen lying down on the shelves himself is no news.
+    lay(s, { coal: 9 })
+    pass(s, 200)
+    expect([of(s, 'steel'), works.harvest(s)]).toEqual([3, []])
     // Nothing to tell: no line.
     s.built[1].jobs = []
     expect(works.harvest(s)).toEqual([])
