@@ -9,7 +9,8 @@ import { arrange, stow } from "./stock.js";
 // A day of the settlement in seconds of play, the meals in it, and how much food one person needs for all of them. One unit
 // of food is ten of the points the hero gets for it. A day is about as long as one outing with the stay at home after it,
 // so "for three days" means three more outings. The numbers come from a simulation of a normal player: one person lives from
-// what he meets on the way, two before the bicycle need every fifth outing for hunting, three to five the cellars.
+// what he meets on the way, two before the bicycle need one outing in four for hunting as long as they eat cold and hardly
+// any with the pot, four without the cellars one in four to seven. A fifth one needs the cellars, or fields, see PRODUCE.
 export const DAY = 600, TIMES = 3, EATS = 20, MEAL = DAY / TIMES, PART = EATS / TIMES;
 // While he is out they eat at most so many meals more than he brings home.
 export const SPARE = 2;

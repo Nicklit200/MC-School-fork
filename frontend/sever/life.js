@@ -510,7 +510,8 @@ export function createLife(g) {
   function utter() {
     if (now > word.until) return void (word = null);
     if (alarm || !g.calm()) return;
-    const near = list.filter((p) => !guest(p) && !p.inside && !p.out && p.v < 1 && far(p.o, s) < NEAR + 1).sort((a, b) => far(a.o, s) - far(b.o, s));
+    // Nobody talks on his way to somewhere: he would be gone before it is read. At the table he sits down first.
+    const near = list.filter((p) => !guest(p) && !p.inside && !p.out && !p.way && !p.aside && (!p.seat || p.sit > 0.9) && far(p.o, s) < NEAR + 1).sort((a, b) => far(a.o, s) - far(b.o, s));
     for (const p of near) {
       const text = word.words(p.k);
       if (!text || !say(p, text)) continue;
@@ -534,7 +535,8 @@ export function createLife(g) {
       talk.t = long(text);
       return;
     }
-    if (word && (look -= dt) <= 0) { look = 0.3; utter(); if (talk) return; }
+    // Small talk waits as long as somebody has to say something.
+    if (word) { if ((look -= dt) <= 0) { look = 0.3; utter(); } return; }
     if (hush > 0 || (look -= dt) > 0) return;
     look = 0.7;
     if (alarm || !g.calm()) return;

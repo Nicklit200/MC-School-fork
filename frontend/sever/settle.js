@@ -122,7 +122,7 @@ export function createSettle(g) {
       const { list, lack } = village.recipe(s, id), auto = v.auto === id;
       return '<article class="' + (lack ? "short" : "") + (auto ? " auto" : "") + '"><h3>' + d.name + "</h3><small>" + d.note + '</small><div class="in">' + (lack ? '<p class="bad">Не хватает ' + lack + "</p>" : list.map(([k, m]) => "<i>" + art(k) + "<b>" + m + "</b></i>").join("")) + '</div><p class="gain">' + face(75).repeat(d.good - 2) + { soup: "Быстро приедается", dinner: "Долго не приедается", feast: "Праздник" }[id] + "</p><footer>" + btn("town:cook:" + id, "Сварить", "gold wide", !!lack || full || !!s.wave) + "</footer>" + btn("town:auto:" + id, "<u></u>Каждый день", "switch" + (auto ? " on" : "")) + "</article>";
     };
-    return '<section class="kettle"><header>' + glyph("fire") + '<h2>Общий котёл</h2><span class="fill">' + (v.pot.length ? what + ", ещё на " + v.pot.length + (v.pot.length > 1 && v.pot.length < 5 ? " раза" : " раз") : "В котле пусто") + "</span><i>" + bowls + '</i></header><div class="dishes">' + Object.entries(village.DISHES).map(card).join("") + '</div><p class="note">' + (s.wave ? "Сначала отбейте атаку." : full ? "Котёл полон: этого хватит на два дня." : "Варят на " + heads(n) + " на целый день, продукты берут со склада." + (v.auto ? " Завтра котёл сварит сам." : "")) + "</p></section>";
+    return '<section class="kettle"><header>' + glyph("fire") + '<h2>Общий котёл</h2><span class="fill">' + (v.pot.length ? what + ", ещё на " + v.pot.length + (v.pot.length > 1 && v.pot.length < 5 ? " раза" : " раз") : "В котле пусто") + "</span><i>" + bowls + '</i></header><div class="dishes">' + Object.entries(village.DISHES).map(card).join("") + '</div><p class="note">' + (s.wave ? "Сначала отбейте атаку." : full ? "Котёл полон: этого хватит на два дня." : "Варят на " + heads(n) + " на целый день, продукты берут со склада." + (!v.auto ? "" : village.recipe(s, v.auto).lack && v.auto !== "soup" ? " Завтра котёл сварит что-нибудь попроще." : " Завтра котёл сварит сам.")) + "</p></section>";
   }
   // A tap in one of the two windows.
   function run(op, a, b) {
@@ -139,9 +139,9 @@ export function createSettle(g) {
     if ((o.fill || 0) !== hot) { o.fill = hot; g.restyle(o); }
     lick(o.g, clock, hot);
     if (!hot || (steam -= dt) > 0 || Math.hypot(o.x - s.x, o.z - s.z) > 15) return;
-    steam = 0.42;
+    steam = 0.36;
     const c = Math.cos(o.rot || 0), n = Math.sin(o.rot || 0), [x, y, z] = LID;
-    g.puff(o.x + x * c + z * n + (Math.random() - 0.5) * 0.3, y, o.z + z * c - x * n + (Math.random() - 0.5) * 0.3, 0xe8ece6, 0.5, 1.5);
+    g.puff(o.x + x * c + z * n + (Math.random() - 0.5) * 0.3, y + 0.12, o.z + z * c - x * n + (Math.random() - 0.5) * 0.3, 0xf0f2ec, 1, 1.9);
   }
   // Beside the button with the hand.
   const said = () => (!village.status(s) ? "Общий котёл" : s.village.pot.length ? "Общий котёл: " + village.DISHES[s.village.pot[0][0]].name.toLowerCase() : "Общий котёл: сварить на всех");
