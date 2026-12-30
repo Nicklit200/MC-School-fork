@@ -9,6 +9,7 @@ import { useI18n } from './i18n/I18nContext';
 function useIsUkrainian() { try { return useI18n().language === 'UK'; } catch { return false; } }
 const AdminStoryTemplatesPage = lazy(() => loadRouteModule(() => import('./pages/admin/AdminStoryTemplatesPage')).then((m) => ({ default: m.AdminStoryTemplatesPage })));
 const LearningTimeAdminPage = lazy(() => loadRouteModule(() => import('./pages/admin/LearningTimeAdminPage')).then((m) => ({ default: m.LearningTimeAdminPage })));
+const AdminRecordingsPage = lazy(() => loadRouteModule(() => import('./pages/admin/AdminRecordingsPage')).then((m) => ({ default: m.AdminRecordingsPage })));
 const AdminKolinUsagePage = lazy(() => loadRouteModule(() => import('./pages/admin/AdminKolinUsagePage')).then((m) => ({ default: m.AdminKolinUsagePage })));
 const LearningTimeStudentPage = lazy(() => loadRouteModule(() => import('./pages/admin/LearningTimeStudentPage')).then((m) => ({ default: m.LearningTimeStudentPage })));
 const SkillsPage = lazy(() => loadRouteModule(() => import('./pages/SkillsPage')).then((m) => ({ default: m.SkillsPage })));
@@ -120,7 +121,7 @@ export function App() {
   }
 
   return (
-    <>{product === 'STUNDO' && user?.role === 'TEACHER' && <RecordingUploads ownerId={user.id} />}
+    <>{user?.role === 'TEACHER' && <RecordingUploads ownerId={user.id} />}
     <RouteErrorBoundary routeKey={location.key}><Suspense fallback={<PageLoading />}><Routes>
       <Route path="/skills" element={<ProtectedRoute><Layout><SkillsPage /></Layout></ProtectedRoute>} />
       <Route path="/skill-progress" element={<PublicSkillProgressPage />} />
@@ -135,6 +136,7 @@ export function App() {
       <Route path="/admin/help" element={<ProtectedRoute role="ADMIN"><Layout><TeacherHelpCenterPage admin /></Layout></ProtectedRoute>} />
       <Route path="/teachers" element={<ProtectedRoute role="ADMIN"><Layout><TeachersPage /></Layout></ProtectedRoute>} />
       <Route path="/admin/learning-time" element={<ProtectedRoute role="ADMIN"><Layout><LearningTimeAdminPage /></Layout></ProtectedRoute>} />
+      <Route path="/admin/recordings" element={<ProtectedRoute role="ADMIN"><Layout><AdminRecordingsPage /></Layout></ProtectedRoute>} />
       <Route path="/admin/kolyn-usage" element={<ProtectedRoute role="ADMIN"><Layout><AdminKolinUsagePage /></Layout></ProtectedRoute>} />
       <Route path="/admin/learning-time/:studentId" element={<ProtectedRoute role="ADMIN"><Layout><LearningTimeStudentPage /></Layout></ProtectedRoute>} />
       <Route path="/admin/accounts" element={<ProtectedRoute role="ADMIN"><Layout><AdminAccountsPage /></Layout></ProtectedRoute>} />

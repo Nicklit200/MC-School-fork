@@ -266,7 +266,8 @@ export const ORES = ["coal", "iron", "lead", "coal", "sulfur", "iron", "coal", "
 // Where people sit and wait. zone: in which place, title and text: how the task is called, tool: what opens it, first: who
 // sat there before it was drawn anew in every game.
 export const SPOT = {
-  lodge: { zone: 1, title: "Дым над бором", text: "Найти, кто топит печь в бору", tool: ["axe", "crowbar"], first: "carpenter" },
+  // Nothing opens the lodge but a fight: see siege.js.
+  lodge: { zone: 1, title: "Дым над бором", text: "Найти, кто топит печь в бору", tool: [], first: "carpenter" },
   adit: { zone: 2, title: "Стук из карьера", text: "Откопать того, кто стучит", tool: ["pick"], first: "smelter" },
   cell: { zone: 3, title: "Голос в эфире", text: "Найти человека в депо", tool: ["crowbar", "cutter"], first: "gunsmith" },
 };
@@ -380,7 +381,7 @@ export const CHAPTERS = [
     { say: "Острый. То, что надо.", tasks: [t("cut:tree", 2, "Срубить сосны", "tree")] },
     { tasks: [t("craft:pick", 1, "Сделать кирку", "craft:pick")] },
     { tasks: [t("cut:rock", 2, "Разбить валуны", "rock")] },
-    { say: "За двором поле, и в тумане кто-то бродит. Нож спасёт, если схватят.", tasks: [t("craft:knife", 1, "Сделать нож", "craft:knife")] },
+    { say: "В поле кто-то бродит. Нож спасёт от захвата.", tasks: [t("craft:knife", 1, "Сделать нож", "craft:knife")] },
   ] },
   { title: "Сквозь туман", story: "Сосновый бор за полем. Там дичь, но в тумане ходят заражённые. Со всеми не справиться. Остаётся бежать.", steps: [
     { say: "До бора через поле. Бежать и не останавливаться.", tasks: [t("zone:1", 1, "Пробежать поле до Соснового бора", "zone:1")] },
@@ -388,12 +389,12 @@ export const CHAPTERS = [
   ] },
   { title: "Тихая охота", story: "Олени пугливы. Подкрадывайтесь пригнувшись. Мясо потом жарят на костре у дома.", steps: [
     { say: "Пригнусь, чтобы не спугнуть.", tasks: [t("kill:deer", 2, "Добыть оленей", "deer")] },
-    { say: "Сырым есть нельзя, скрутит. Дома пожарю мясо на костре, дров хватит любых.", tasks: [t("roast", 2, "Пожарить мясо на костре", "fire"), t("craft:pack", 1, "Сшить рюкзак", "craft:pack")] },
+    { say: "Сырым есть нельзя. Дома пожарю мясо на костре.", tasks: [t("roast", 2, "Пожарить мясо на костре", "fire"), t("craft:pack", 1, "Сшить рюкзак", "craft:pack")] },
   ] },
   { title: "Шорох в бору", story: "Ночью из бора доносились шаги. Много шагов.", steps: [
     { tasks: [t("craft:spear", 1, "Сделать копьё", "craft:spear")] },
     { tasks: [t("kill:1", 6, "Убить заражённых в бору", "foe:1", { fresh: true }), t("open:crate", 2, "Обыскать ящики", "crate:1", { fresh: true })] },
-    { say: "Если перебить всех, кто бродит в тумане, откроется путь и дальше бора. Сломается пистолет, соберу самопал.", tasks: [t("clear:bor", 24, "Очистить дорогу до Соснового бора", "road:bor")] },
+    { say: "Перебью всех в тумане, и откроется путь дальше.", tasks: [t("clear:bor", 24, "Очистить дорогу до Соснового бора", "road:bor")] },
   ] },
   { title: "Ржавая жила", story: "Для брони и рации нужно железо. Его много в старом карьере.", steps: [
     // The furnace, the saw and the first three bars take eleven of them.
@@ -402,24 +403,24 @@ export const CHAPTERS = [
   ] },
   { title: "Огонь и металл", story: "Руда сама по себе бесполезна. Её нужно расплавить.", steps: [
     { tasks: [t("build:furnace", 1, "Построить плавильную печь", "build:furnace"), t("build:saw", 1, "Построить столярный стол", "build:saw")] },
-    { say: "Руда уже на складе. Осталось подойти к печи и к столярному столу.", tasks: [t("craft:ingot", 3, "Выплавить слитки железа", "craft:ingot"), t("craft:plank", 6, "Распилить сосну на доски", "craft:plank")] },
+    { say: "Руда на складе. Теперь к печи и к столу.", tasks: [t("craft:ingot", 3, "Выплавить слитки железа", "craft:ingot"), t("craft:plank", 6, "Распилить сосну на доски", "craft:plank")] },
     { tasks: [t("craft:machete", 1, "Выковать мачете", "craft:machete")] },
   ] },
   { title: "На двух колёсах", story: "До депо и фермы пешком не дойти: зомби там слишком быстрые. От велосипеда они отстанут.", steps: [
     { say: "Колёса и цепь. Где-то же они ржавеют.", tasks: [t("own:wheel", 2, "Найти колёса", "own:wheel"), t("own:chain", 1, "Найти цепь", "own:chain")] },
-    { say: "Железо, болты, изолента. Остальное сделаю на верстаке.", tasks: [t("build:bike", 1, "Собрать велосипед", "build:bike")] },
+    { say: "Железо, болты, изолента. И к верстаку.", tasks: [t("build:bike", 1, "Собрать велосипед", "build:bike")] },
   ] },
   { title: "Хозяин депо", story: "Смотритель до сих пор охраняет склад. В красных ящиках лежат платы.", steps: [
     { say: "Аптечки, вода, оружие. Проверю всё ещё раз.", tasks: [t("kill:boss", 1, "Победить Смотрителя", "boss:3"), t("get:chip", 3, "Найти платы", "cache:3")] },
   ] },
   { title: "Оружейник", story: "Огнестрел в магазине не купишь. Его придётся собрать по частям.", steps: [
-    { say: "Для стали нужен уголь, а без меди пистолет не собрать.", tasks: [t("get:coal", 6, "Добыть уголь в карьере", "coal:2"), t("get:copper", 6, "Добыть медь в карьере", "copper:2")] },
+    { say: "Для стали нужен уголь, для пистолета медь.", tasks: [t("get:coal", 6, "Добыть уголь в карьере", "coal:2"), t("get:copper", 6, "Добыть медь в карьере", "copper:2")] },
     { tasks: [t("craft:steel", 2, "Сварить сталь в печи", "craft:steel")] },
     { tasks: [t("build:gunbench", 1, "Построить оружейный верстак", "build:gunbench")] },
     { say: "Ствол, затвор, пружина. Соберу как конструктор.", tasks: [t("craft:pistol", 1, "Собрать пистолет из частей", "craft:pistol"), t("craft:powder", 3, "Смешать порох из серы и угля", "craft:powder")] },
   ] },
   { title: "Крепость", story: "Орда уже близко. Стены решат всё.", steps: [
-    { say: "В дом ведут три прохода: дверь, пролом и коридор. Пролом заделаю, остальное закрою, и будет крепость.", tasks: [t("build:fort", 3, "Закрыть проходы в дом", "build:wall"), t("build:loop", 1, "Поставить стену с бойницей", "build:loop")] },
+    { say: "Три входа: дверь, пролом, коридор. Закрою все.", tasks: [t("build:fort", 3, "Закрыть проходы в дом", "build:wall"), t("build:loop", 1, "Поставить стену с бойницей", "build:loop")] },
     { say: "Дерево долго не простоит.", tasks: [t("up", 3, "Укрепить стены кирпичом", "fort")] },
     { tasks: [t("build:siren", 1, "Построить сирену", "build:siren")] },
     { say: "Оружие, бинты, стены. Можно звать.", tasks: [t("horde", 1, "Отбить Орду", "siren")] },

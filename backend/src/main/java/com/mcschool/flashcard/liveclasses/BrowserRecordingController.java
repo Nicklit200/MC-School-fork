@@ -3,7 +3,6 @@ package com.mcschool.flashcard.liveclasses;
 import com.mcschool.flashcard.auth.AuthenticatedUser;
 import com.mcschool.flashcard.liveclasses.dto.BrowserRecordingDtos.*;
 import jakarta.validation.Valid;
-import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -14,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,10 +41,25 @@ public class BrowserRecordingController {
         return service.saveSettings(caller, request);
     }
 
-    @GetMapping("/shared-recordings")
-    @PreAuthorize("hasRole('STUDENT')")
-    public List<SharedRecording> shared(@AuthenticationPrincipal AuthenticatedUser caller) {
-        return service.shared(caller);
+    @PutMapping("/recording-settings/pupils/{studentId}")
+    @PreAuthorize("hasRole('TEACHER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void pupil(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID studentId,
+                      @Valid @RequestBody PermissionRequest request) {
+        service.setPupil(caller, studentId, request.allowed());
+    }
+
+    @PostMapping("/recording-settings/drive")
+    @PreAuthorize("hasRole('TEACHER')")
+    public ConnectLink connectDrive(@AuthenticationPrincipal AuthenticatedUser caller) {
+        return service.connectDrive(caller);
+    }
+
+    @DeleteMapping("/recording-settings/drive")
+    @PreAuthorize("hasRole('TEACHER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void disconnectDrive(@AuthenticationPrincipal AuthenticatedUser caller) {
+        service.disconnectDrive(caller);
     }
 
     @GetMapping("/{classId}/browser-recording")
@@ -56,15 +71,15 @@ public class BrowserRecordingController {
     @PostMapping("/{classId}/browser-recording")
     @PreAuthorize("hasRole('TEACHER')")
     public Started start(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID classId,
+                         @RequestHeader(value = "Origin", required = false) String origin,
                          @Valid @RequestBody StartRequest request) {
-        return service.start(caller, classId, request.mimeType());
+        return service.start(caller, classId, request.mimeType(), origin);
     }
 
-    @PostMapping("/{classId}/browser-recording/{recordingId}/parts")
+    @GetMapping("/{classId}/browser-recording/{recordingId}/target")
     @PreAuthorize("hasRole('TEACHER')")
-    public PartTarget part(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID classId,
-                           @PathVariable UUID recordingId, @Valid @RequestBody PartRequest request) {
-        return service.part(caller, classId, recordingId, request);
+    public Target target(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID classId, @PathVariable UUID recordingId) {
+        return service.target(caller, classId, recordingId);
     }
 
     @PostMapping("/{classId}/browser-recording/{recordingId}/heartbeat")
@@ -96,16 +111,8 @@ public class BrowserRecordingController {
         service.delete(caller, classId, recordingId);
     }
 
-    @PutMapping("/{classId}/browser-recording/{recordingId}/access")
-    @PreAuthorize("hasRole('TEACHER')")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void share(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID classId,
-                      @PathVariable UUID recordingId, @Valid @RequestBody AccessRequest request) {
-        service.share(caller, classId, recordingId, request.sharedWithPupils());
-    }
-
     @GetMapping("/{classId}/browser-recording/{recordingId}/links")
-    @PreAuthorize("hasAnyRole('TEACHER','STUDENT')")
+    @PreAuthorize("hasRole('TEACHER')")
     public Links links(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID classId, @PathVariable UUID recordingId) {
         return service.links(caller, classId, recordingId);
     }

@@ -19,6 +19,8 @@ let screenShares: unknown[] = [];
 const notebookFixture = vi.hoisted(() => ({ camerasByOwner: new Map(), viewerProps: new Map(), panelProps: [] as Record<string, any>[] }));
 const livekitFixture = vi.hoisted(() => ({ connectionState: 'connected' }));
 const audioFixture = vi.hoisted(() => ({ focus: null as any, busy: false, error: false, change: vi.fn() }));
+// The recorder has its own tests; here it would only ask a server that is not there.
+vi.mock('./recording/LessonRecordingBar', () => ({ LessonRecordingBar: () => null }));
 vi.mock('./useClassAudioFocus', () => ({ useClassAudioFocus: () => audioFixture }));
 
 const roomPropsLog = vi.hoisted(() => [] as Array<Record<string, unknown>>);

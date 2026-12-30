@@ -3,17 +3,17 @@ package com.mcschool.flashcard.liveclasses;
 import com.mcschool.flashcard.auth.AuthenticatedUser;
 import com.mcschool.flashcard.common.ConflictException;
 import com.mcschool.flashcard.common.ResourceNotFoundException;
+import com.mcschool.flashcard.liveclasses.RecordingDriveApi.DriveException;
 import com.mcschool.flashcard.liveclasses.dto.BrowserRecordingDtos.*;
-import com.mcschool.flashcard.liveclasses.provider.ClassArtifactStorage;
-import com.mcschool.flashcard.liveclasses.provider.ClassArtifactStorage.StoredPart;
-import com.mcschool.flashcard.liveclasses.provider.MediaProviderException;
-import com.mcschool.flashcard.product.ProductProperties;
 import com.mcschool.flashcard.users.Role;
+import com.mcschool.flashcard.users.User;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -23,126 +23,177 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Lesson recordings that the teacher's browser makes and uploads in parts straight to storage.
+ * Lesson recordings that the teacher's browser makes and sends straight to Google Drive.
  *
- * <p>The video never passes through this server: it only signs single parts, and asks the
- * storage itself what arrived before it calls a recording saved. No paid provider recording
- * and no transcoding is ever started from here, also not when the browser fails.
+ * <p>The video never passes through this server and only metadata is kept here. The browser gets
+ * the address of one upload session and nothing else; before a recording is called saved, Google
+ * is asked what it holds. Nothing is recorded unless the server's gate, the school's switch, the
+ * teacher's permission, a connected Drive and the consent of everyone in the lesson come together.
+ * No paid provider recording and no transcoding is ever started from here.
  */
 @Service
 public class BrowserRecordingService {
 
     private static final Logger log = LoggerFactory.getLogger(BrowserRecordingService.class);
-    /** S3 accepts no smaller part, except for the last one. */
-    static final int MIN_PART_BYTES = 5 * 1024 * 1024;
-    private static final Duration UPLOAD_URL_TTL = Duration.ofMinutes(15);
-    /** Long enough to watch a whole lesson without the link running out. */
-    private static final Duration PLAY_URL_TTL = Duration.ofHours(3);
+    /** Google takes pieces in multiples of 256 KiB; this is about a minute of a lesson. */
+    static final int CHUNK_BYTES = 8 * 1024 * 1024;
     /** A browser that comes back within this time can still finish its own upload. */
     static final Duration ABANDONED_AFTER = Duration.ofHours(12);
     private static final Pattern MIME = Pattern.compile("video/(mp4|webm)(;codecs=[A-Za-z0-9.,\"_ -]{1,80})?");
 
     private final OnlineClassRecordingRepository recordings;
+    private final OnlineClassParticipantRepository participants;
     private final OnlineClassAccessService accessService;
-    private final ClassArtifactStorage storage;
+    private final RecordingDriveService drives;
     private final BrowserRecordingProperties properties;
-    private final ProductProperties product;
     private final JdbcTemplate db;
     private final Clock clock;
 
     public BrowserRecordingService(OnlineClassRecordingRepository recordings,
+                                   OnlineClassParticipantRepository participants,
                                    OnlineClassAccessService accessService,
-                                   ClassArtifactStorage storage,
+                                   RecordingDriveService drives,
                                    BrowserRecordingProperties properties,
-                                   ProductProperties product,
                                    JdbcTemplate db,
                                    Clock clock) {
         this.recordings = recordings;
+        this.participants = participants;
         this.accessService = accessService;
-        this.storage = storage;
+        this.drives = drives;
         this.properties = properties;
-        this.product = product;
         this.db = db;
         this.clock = clock;
     }
 
-    public boolean available() {
-        return properties.enabled() && product.stundo() && storage.isConfigured();
+    /** The server's own gate. Without it nothing below does anything. */
+    public boolean serverEnabled() {
+        return properties.enabled();
     }
 
-    // --- Settings --------------------------------------------------
+    /** The school's general switch; with own Drives every teacher decides alone. */
+    public boolean switchedOn() {
+        return drives.ownDrives() || Boolean.TRUE.equals(
+                db.queryForObject("SELECT enabled FROM lesson_recording_policy", Boolean.class));
+    }
+
+    private boolean availableFor(UUID teacherId) {
+        return properties.enabled() && switchedOn() && settingsOf(teacherId).allowed() && drives.ownerFor(teacherId).isPresent();
+    }
+
+    // --- Settings and permissions --------------------------------------------------
 
     @Transactional(readOnly = true)
     public Settings settings(AuthenticatedUser caller) {
         accessService.requireActiveUser(caller.id());
-        TeacherSettings settings = settingsOf(caller.id());
-        return new Settings(available(), settings.autoRecord(), settings.retentionDays(),
-                usedBytes(caller.id()), settings.limitBytes());
+        TeacherSettings own = settingsOf(caller.id());
+        boolean on = switchedOn();
+        if (!properties.enabled()) {
+            return new Settings(false, drives.ownDrives(), on, own.allowed(), false, own.autoRecord(),
+                    new Drive(false, false, null, null, null, false), List.of());
+        }
+        Drive drive = drives.describe(caller.id(), drives.ownDrives());
+        return new Settings(true, drives.ownDrives(), on, own.allowed(), on && own.allowed() && drive.connected(),
+                own.autoRecord(), drive, pupilsOf(caller.id()));
     }
 
     @Transactional
     public Settings saveSettings(AuthenticatedUser caller, SettingsRequest request) {
         accessService.requireActiveUser(caller.id());
+        // On the school site an administrator allows a teacher, not the teacher.
+        Boolean allowed = drives.ownDrives() ? request.allowed() : null;
         db.update("""
-            INSERT INTO lesson_recording_settings(teacher_id, auto_record) VALUES (?, ?)
-            ON CONFLICT (teacher_id) DO UPDATE SET auto_record = EXCLUDED.auto_record, updated_at = now()
-            """, caller.id(), request.autoRecord());
+            INSERT INTO lesson_recording_settings(teacher_id, auto_record, allowed)
+            VALUES (?, COALESCE(CAST(? AS boolean), TRUE), COALESCE(CAST(? AS boolean), FALSE))
+            ON CONFLICT (teacher_id) DO UPDATE SET
+              auto_record = COALESCE(CAST(? AS boolean), lesson_recording_settings.auto_record),
+              allowed = COALESCE(CAST(? AS boolean), lesson_recording_settings.allowed), updated_at = now()
+            """, caller.id(), request.autoRecord(), allowed, request.autoRecord(), allowed);
         return settings(caller);
+    }
+
+    /** The teacher notes that a pupil of theirs (and the parents) agreed to being recorded, or takes it back. */
+    @Transactional
+    public void setPupil(AuthenticatedUser caller, UUID studentId, boolean allowed) {
+        accessService.requireActiveUser(caller.id());
+        Integer own = db.queryForObject("SELECT count(*) FROM users WHERE id = ? AND teacher_id = ? AND role = 'STUDENT'",
+                Integer.class, studentId, caller.id());
+        if (own == null || own == 0) throw new ResourceNotFoundException("Pupil not found");
+        if (allowed) {
+            db.update("INSERT INTO lesson_recording_pupils(teacher_id, student_id) VALUES (?, ?) ON CONFLICT DO NOTHING", caller.id(), studentId);
+        } else {
+            db.update("DELETE FROM lesson_recording_pupils WHERE teacher_id = ? AND student_id = ?", caller.id(), studentId);
+        }
+    }
+
+    /** Only where teachers use a Drive of their own. */
+    @Transactional
+    public ConnectLink connectDrive(AuthenticatedUser caller) {
+        accessService.requireActiveUser(caller.id());
+        if (!drives.ownDrives() || !properties.enabled()) throw notFound();
+        return new ConnectLink(drives.beginConnection(caller.id(), false));
+    }
+
+    @Transactional
+    public void disconnectDrive(AuthenticatedUser caller) {
+        accessService.requireActiveUser(caller.id());
+        if (!drives.ownDrives()) throw notFound();
+        drives.disconnect(caller.id());
     }
 
     /** What the lesson room needs to know, for the teacher and for a pupil. */
     @Transactional(readOnly = true)
     public State state(AuthenticatedUser caller, UUID classId) {
         OnlineClass onlineClass = accessService.requireAdmitted(caller, classId);
-        if (!available()) return State.unavailable();
-        return new State(true, settingsOf(onlineClass.getEffectiveInstructor().getId()).autoRecord(),
-                properties.videoKbps(), properties.fps(), MIN_PART_BYTES);
+        UUID teacherId = onlineClass.getEffectiveInstructor().getId();
+        if (!availableFor(teacherId)) return State.unavailable();
+        boolean host = caller.role() == Role.TEACHER && accessService.isHost(caller, onlineClass);
+        return new State(true, settingsOf(teacherId).autoRecord(),
+                host ? people(classId, teacherId).stream().map(Person::pupil).toList() : List.of(),
+                properties.videoKbps(), properties.fps(), CHUNK_BYTES);
     }
 
     // --- Making a recording ----------------------------------------------------
 
     @Transactional
-    public Started start(AuthenticatedUser caller, UUID classId, String mimeType) {
+    public Started start(AuthenticatedUser caller, UUID classId, String mimeType, String origin) {
         OnlineClass onlineClass = accessService.requireHostForUpdate(caller, classId);
-        requireAvailable();
+        User instructor = onlineClass.getEffectiveInstructor();
+        if (!availableFor(instructor.getId())) {
+            throw new ConflictException("RECORDING_UNAVAILABLE", "Recording is not allowed for this lesson");
+        }
         if (onlineClass.getStatus() != OnlineClassStatus.LIVE) {
             throw new ConflictException("Only a live class can be recorded");
         }
         if (!MIME.matcher(mimeType).matches()) throw new IllegalArgumentException("Unsupported video format");
-        requireRoom(caller.id(), 0);
+        if (people(classId, instructor.getId()).stream().anyMatch(person -> person.connected() && !person.pupil().allowed())) {
+            throw new ConflictException("RECORDING_CONSENT_MISSING", "Somebody in the lesson has not agreed to being recorded");
+        }
         // An older one belongs to a page that was reloaded: its upload may still be finished, it just no longer runs.
         recordings.findAllByOnlineClassIdAndStatusIn(classId, List.of(RecordingStatus.ACTIVE)).stream()
                 .filter(OnlineClassRecording::isBrowserMade).forEach(OnlineClassRecording::markProcessing);
         String container = mimeType.startsWith("video/mp4") ? "video/mp4" : "video/webm";
-        String key = storage.buildObjectKey(classId.toString(), container.endsWith("mp4") ? "lesson.mp4" : "lesson.webm");
-        String uploadId;
-        try {
-            uploadId = storage.startUpload(key, container);
-        } catch (MediaProviderException e) {
-            throw new ConflictException("RECORDING_STORAGE_FAILED", "The recording could not be started");
-        }
+        RecordingDriveService.Upload upload = drives.openUpload(instructor.getId(), instructor.getFullName(),
+                onlineClass.getTitle(), container, origin, now());
         OnlineClassRecording recording = recordings.save(OnlineClassRecording.browser(onlineClass,
-                accessService.requireActiveUser(caller.id()), key, uploadId, container, now()));
+                accessService.requireActiveUser(caller.id()), upload.ownerId(), upload.fileId(), upload.session(), container, now()));
         onlineClass.setRecordingState(ClassFeatureState.ACTIVE);
         log.info("Browser recording started: classId={} recordingId={}", classId, recording.getId());
         return new Started(recording.getId(), recording.getStartedAt());
     }
 
-    /** A URL for one part. Asked again for every retry, so an expired one never blocks an upload. */
+    /** Where to send the video and from which byte: asked at the start and again after every failure. */
     @Transactional
-    public PartTarget part(AuthenticatedUser caller, UUID classId, UUID recordingId, PartRequest request) {
+    public Target target(AuthenticatedUser caller, UUID classId, UUID recordingId) {
         accessService.requireHost(caller, classId);
         OnlineClassRecording recording = uploading(classId, recordingId);
-        requireAvailable();
         try {
-            long others = storage.uploadedParts(recording.getStorageObjectKey(), recording.getUploadId()).stream()
-                    .filter(part -> part.number() != request.partNumber()).mapToLong(StoredPart::size).sum();
-            requireRoom(caller.id(), others + request.size() - recording.getUploadedBytes());
-            recording.noteUpload(others + request.size(), now());
-            return new PartTarget(storage.signUploadPart(recording.getStorageObjectKey(), recording.getUploadId(),
-                    request.partNumber(), request.size(), UPLOAD_URL_TTL));
-        } catch (MediaProviderException e) {
-            throw new ConflictException("RECORDING_STORAGE_FAILED", "The recording storage does not answer");
+            long held = drives.uploadedBytes(recording.getUploadId());
+            if (held != RecordingDriveApi.FINISHED) recording.noteUpload(held, now());
+            return new Target(recording.getUploadId(), held);
+        } catch (DriveException e) {
+            // The session is gone for good: nothing more can be sent to it.
+            if (e.kind() == DriveException.Kind.NOT_FOUND) throw notFound();
+            throw RecordingDriveService.refused(e);
         }
     }
 
@@ -157,7 +208,7 @@ public class BrowserRecordingService {
         return new Heartbeat(true);
     }
 
-    /** The camera is off, the last parts may still be on their way. */
+    /** The camera is off, the last pieces may still be on their way. */
     @Transactional
     public void stop(AuthenticatedUser caller, UUID classId, UUID recordingId) {
         OnlineClass onlineClass = accessService.requireHost(caller, classId);
@@ -168,7 +219,7 @@ public class BrowserRecordingService {
         onlineClass.setRecordingState(ClassFeatureState.INACTIVE);
     }
 
-    /** Saved only when the storage holds exactly what the browser says it sent. Repeating the call is safe. */
+    /** Saved only when Google holds exactly what the browser says it sent. Repeating the call is safe. */
     @Transactional
     public void complete(AuthenticatedUser caller, UUID classId, UUID recordingId, CompleteRequest request) {
         OnlineClass onlineClass = accessService.requireHost(caller, classId);
@@ -176,109 +227,103 @@ public class BrowserRecordingService {
         if (recording.getStatus() == RecordingStatus.READY) return;
         if (!recording.isUploading()) throw notFound();
         try {
-            List<StoredPart> parts = storage.uploadedParts(recording.getStorageObjectKey(), recording.getUploadId());
-            if (parts.isEmpty() && storage.exists(recording.getStorageObjectKey())) {
-                // The storage finished an earlier call whose answer got lost.
-                ready(recording, request.totalBytes(), request.durationSeconds(), false);
-            } else {
-                if (contiguous(parts).size() != request.partCount() || parts.size() != request.partCount()
-                        || parts.stream().mapToLong(StoredPart::size).sum() != request.totalBytes()) {
-                    throw new ConflictException("RECORDING_PARTS_MISSING", "Some parts have not arrived yet");
-                }
-                storage.completeUpload(recording.getStorageObjectKey(), recording.getUploadId(), parts);
-                ready(recording, request.totalBytes(), request.durationSeconds(), false);
+            long held = drives.uploadedBytes(recording.getUploadId());
+            if (held != RecordingDriveApi.FINISHED
+                    && (held != request.totalBytes() || !drives.finishUpload(recording.getUploadId(), held))) {
+                throw new ConflictException("RECORDING_PARTS_MISSING", "Some of the video has not arrived yet");
             }
-        } catch (MediaProviderException e) {
-            throw new ConflictException("RECORDING_STORAGE_FAILED", "The recording storage does not answer");
+            ready(recording, request.totalBytes(), request.durationSeconds(), false);
+        } catch (DriveException e) {
+            if (e.kind() != DriveException.Kind.NOT_FOUND) throw RecordingDriveService.refused(e);
+            recording.closeUpload(true);
+            recording.markFailed("The upload to Google Drive expired", now());
         }
         if (recordings.findAllByOnlineClassIdAndStatusIn(classId, List.of(RecordingStatus.ACTIVE)).isEmpty()) {
             onlineClass.setRecordingState(ClassFeatureState.INACTIVE);
         }
     }
 
-    /** Cancels a running recording or deletes a saved one, including everything in storage. */
+    /**
+     * Cancels a running recording, or deletes a saved one together with its file. A saved recording
+     * in the school's Drive is deleted by an administrator.
+     */
     @Transactional
     public void delete(AuthenticatedUser caller, UUID classId, UUID recordingId) {
-        OnlineClass onlineClass = accessService.requireHost(caller, classId);
+        accessService.requireHost(caller, classId);
         OnlineClassRecording recording = require(classId, recordingId);
+        if (recording.getStatus() == RecordingStatus.READY && !caller.id().equals(recording.getDriveOwnerId())) {
+            throw new ConflictException("RECORDING_ADMIN_ONLY", "Saved recordings are deleted by an administrator");
+        }
+        remove(recording);
+    }
+
+    /** For an administrator of the school: any browser-made recording. */
+    @Transactional
+    public void deleteAsAdministrator(UUID recordingId) {
+        remove(recordings.findById(recordingId).filter(OnlineClassRecording::isBrowserMade).orElseThrow(BrowserRecordingService::notFound));
+    }
+
+    private void remove(OnlineClassRecording recording) {
         if (recording.getStatus() == RecordingStatus.DELETED) return;
         boolean running = recording.getStatus() == RecordingStatus.ACTIVE;
         try {
-            if (recording.getUploadId() != null) {
-                storage.abortUpload(recording.getStorageObjectKey(), recording.getUploadId());
-            }
-            if (recording.getStorageObjectKey() != null) storage.delete(recording.getStorageObjectKey());
-        } catch (RuntimeException e) {
+            if (recording.getUploadId() != null) drives.cancelUpload(recording.getUploadId());
+            // A file exists only once an upload was finished. Without a connection it stays with the owner of the Drive.
+            else if (recording.getDriveFileId() != null) drives.deleteFile(recording.getDriveOwnerId(), recording.getDriveFileId());
+        } catch (DriveException e) {
             throw new ConflictException("RECORDING_STORAGE_FAILED", "The recording could not be deleted; please try again");
         }
         recording.closeUpload(recording.isIncomplete());
         recording.markDeleted(now());
-        if (running) onlineClass.setRecordingState(ClassFeatureState.INACTIVE);
+        if (running) recording.getOnlineClass().setRecordingState(ClassFeatureState.INACTIVE);
     }
 
-    // --- Watching ----------------------------------------------------------------
-
-    @Transactional
-    public void share(AuthenticatedUser caller, UUID classId, UUID recordingId, boolean shared) {
-        accessService.requireHost(caller, classId);
-        require(classId, recordingId).shareWithPupils(shared);
-    }
-
-    /** Fresh links for the teacher, or for a pupil of this lesson when the teacher allowed it. */
+    /** The pages of Google Drive for a saved video, for the teacher whose own Drive holds it. */
     @Transactional(readOnly = true)
     public Links links(AuthenticatedUser caller, UUID classId, UUID recordingId) {
-        OnlineClass onlineClass = accessService.requireAdmitted(caller, classId);
+        accessService.requireHost(caller, classId);
         OnlineClassRecording recording = require(classId, recordingId);
-        boolean owner = caller.role() == Role.TEACHER && accessService.isHost(caller, onlineClass);
-        if (!recording.isPlayable() || !owner && !recording.isSharedWithPupils()) throw notFound();
-        String extension = "video/mp4".equals(recording.getMimeType()) ? ".mp4" : ".webm";
-        String name = "lesson-" + recording.getRequestedAt().atZone(java.time.ZoneId.of("Europe/Berlin")).toLocalDate() + extension;
-        String play = storage.createSignedDownloadUrl(recording.getStorageObjectKey(), PLAY_URL_TTL)
-                .orElseThrow(() -> new ConflictException("RECORDING_STORAGE_FAILED", "The recording cannot be opened now"));
-        return new Links(play, owner ? storage.createSignedSaveUrl(recording.getStorageObjectKey(), name, PLAY_URL_TTL)
-                .orElse(null) : null);
+        if (recording.getStatus() != RecordingStatus.READY || recording.getDriveFileId() == null
+                || !caller.id().equals(recording.getDriveOwnerId())) {
+            throw notFound();
+        }
+        return linksOf(recording.getDriveFileId());
     }
 
-    /** Only what the teacher has opened, and only from lessons this pupil was let into. */
-    @Transactional(readOnly = true)
-    public List<SharedRecording> shared(AuthenticatedUser caller) {
-        accessService.requireActiveUser(caller.id());
-        if (!available()) return List.of();
-        return db.query("""
-            SELECT r.id, r.class_id, c.title, r.started_at, r.duration_seconds
-            FROM online_class_recordings r
-            JOIN online_classes c ON c.id = r.class_id
-            JOIN online_class_participants p ON p.class_id = c.id AND p.user_id = ? AND p.admission_state = 'ADMITTED'
-            WHERE r.source = 'BROWSER' AND r.status = 'READY' AND r.shared_with_pupils AND r.deleted_at IS NULL
-            ORDER BY r.started_at DESC LIMIT 100
-            """, (row, index) -> new SharedRecording(row.getObject("id", UUID.class), row.getObject("class_id", UUID.class),
-                row.getString("title"), row.getTimestamp("started_at").toInstant(), row.getObject("duration_seconds", Long.class)),
-                caller.id());
+    static Links linksOf(String fileId) {
+        return new Links("https://drive.google.com/file/d/" + fileId + "/view",
+                "https://drive.google.com/uc?export=download&id=" + fileId);
     }
 
     // --- Uploads whose browser never came back -------------------------------------
 
-    /** Keeps what arrived: the parts from the first one up to the first gap are a playable video. */
+    /** Keeps what arrived: a video that simply ends earlier. Needs no token, only the session. */
     @Transactional
     public int finishAbandoned() {
-        if (!storage.isConfigured()) return 0;
         int done = 0;
         for (OnlineClassRecording recording : recordings.findTop50ByUploadIdIsNotNullAndLastActivityAtBefore(
                 now().minus(ABANDONED_AFTER))) {
             try {
-                List<StoredPart> parts = contiguous(storage.uploadedParts(recording.getStorageObjectKey(), recording.getUploadId()));
-                if (parts.isEmpty()) {
-                    storage.abortUpload(recording.getStorageObjectKey(), recording.getUploadId());
+                long held = drives.uploadedBytes(recording.getUploadId());
+                if (held == RecordingDriveApi.FINISHED) {
+                    ready(recording, recording.getUploadedBytes(), null, false);
+                } else if (held == 0) {
+                    drives.cancelUpload(recording.getUploadId());
                     recording.closeUpload(true);
                     recording.markFailed("The browser closed before anything was uploaded", now());
-                } else {
-                    storage.completeUpload(recording.getStorageObjectKey(), recording.getUploadId(), parts);
-                    ready(recording, parts.stream().mapToLong(StoredPart::size).sum(), null, true);
+                } else if (drives.finishUpload(recording.getUploadId(), held)) {
+                    ready(recording, held, null, true);
                 }
                 done++;
-            } catch (RuntimeException e) {
-                // Left as it is: the next run tries again.
-                log.warn("An abandoned recording could not be finished yet: recordingId={}", recording.getId());
+            } catch (DriveException e) {
+                if (e.kind() == DriveException.Kind.NOT_FOUND) {
+                    recording.closeUpload(true);
+                    recording.markFailed("The upload to Google Drive expired", now());
+                    done++;
+                } else {
+                    // Left as it is: the next run tries again.
+                    log.warn("An abandoned recording could not be finished yet: recordingId={}", recording.getId());
+                }
             }
         }
         return done;
@@ -301,54 +346,46 @@ public class BrowserRecordingService {
 
     // --- Helpers -------------------------------------------------------------------
 
+    /** The owner of the Drive decides how long a video stays: nothing is deleted by a timer. */
     private void ready(OnlineClassRecording recording, long bytes, Long durationSeconds, boolean incomplete) {
-        Instant deleteAfter = now().plus(Duration.ofDays(settingsOf(recording.getRequestedBy().getId()).retentionDays()));
         recording.noteUpload(0, now());
         recording.closeUpload(incomplete);
-        recording.markReady(recording.getStorageObjectKey(), recording.getMimeType(), bytes, durationSeconds, now(), deleteAfter);
+        recording.markReady(null, recording.getMimeType(), bytes, durationSeconds, now(), null);
         log.info("Browser recording saved: recordingId={} bytes={} incomplete={}", recording.getId(), bytes, incomplete);
     }
 
-    /** Parts 1, 2, 3 ... up to the first one that is missing. */
-    static List<StoredPart> contiguous(List<StoredPart> parts) {
-        int count = 0;
-        while (count < parts.size() && parts.get(count).number() == count + 1) count++;
-        return parts.subList(0, count);
-    }
-
-    private record TeacherSettings(boolean autoRecord, int retentionDays, long limitBytes) {
+    private record TeacherSettings(boolean autoRecord, boolean allowed) {
     }
 
     private TeacherSettings settingsOf(UUID teacherId) {
+        return db.query("SELECT auto_record, allowed FROM lesson_recording_settings WHERE teacher_id = ?",
+                (row, index) -> new TeacherSettings(row.getBoolean("auto_record"), row.getBoolean("allowed")), teacherId)
+                .stream().findFirst().orElseGet(() -> new TeacherSettings(true, false));
+    }
+
+    private List<Pupil> pupilsOf(UUID teacherId) {
         return db.query("""
-                SELECT auto_record, retention_days, quota_bytes
-                FROM lesson_recording_settings WHERE teacher_id = ?""", (row, index) -> {
-                    Integer days = row.getObject("retention_days", Integer.class);
-                    Long quota = row.getObject("quota_bytes", Long.class);
-                    return new TeacherSettings(row.getBoolean("auto_record"),
-                            days == null ? properties.retentionDays() : days, quota == null ? properties.teacherLimitBytes() : quota);
-                }, teacherId).stream().findFirst()
-                .orElseGet(() -> new TeacherSettings(true, properties.retentionDays(), properties.teacherLimitBytes()));
+            SELECT u.id, u.full_name, p.student_id IS NOT NULL AS allowed
+            FROM users u LEFT JOIN lesson_recording_pupils p ON p.student_id = u.id AND p.teacher_id = u.teacher_id
+            WHERE u.teacher_id = ? AND u.role = 'STUDENT' AND NOT u.archived ORDER BY u.full_name
+            """, (row, index) -> new Pupil(row.getObject("id", UUID.class), row.getString("full_name"), row.getBoolean("allowed")), teacherId);
     }
 
-    /** Saved videos plus the parts of open uploads. {@code teacherId} null counts the whole platform. */
-    private long usedBytes(UUID teacherId) {
-        recordings.flush();
-        Long used = db.queryForObject("""
-                SELECT COALESCE(SUM(CASE WHEN upload_id IS NOT NULL THEN uploaded_bytes ELSE byte_size END), 0)
-                FROM online_class_recordings
-                WHERE source = 'BROWSER' AND deleted_at IS NULL AND (CAST(? AS uuid) IS NULL OR requested_by = CAST(? AS uuid))""",
-                Long.class, teacherId, teacherId);
-        return used == null ? 0 : used;
+    private record Person(Pupil pupil, boolean connected) {
     }
 
-    private void requireRoom(UUID teacherId, long more) {
-        if (usedBytes(teacherId) + more >= settingsOf(teacherId).limitBytes()) {
-            throw new ConflictException("RECORDING_TEACHER_LIMIT", "The storage limit for recordings is reached");
-        }
-        if (usedBytes(null) + more >= properties.platformLimitBytes()) {
-            throw new ConflictException("RECORDING_PLATFORM_LIMIT", "The recording storage is full");
-        }
+    /** Everyone let into the lesson besides its teacher. Staff need no consent noted here; pupils do. */
+    private List<Person> people(UUID classId, UUID teacherId) {
+        Set<UUID> agreed = new HashSet<>(db.queryForList(
+                "SELECT student_id FROM lesson_recording_pupils WHERE teacher_id = ?", UUID.class, teacherId));
+        return participants.findAllByOnlineClassIdOrderByCreatedAtAsc(classId).stream()
+                .filter(OnlineClassParticipant::isAdmitted)
+                .filter(participant -> !participant.getUser().getId().equals(teacherId))
+                .map(participant -> {
+                    User user = participant.getUser();
+                    boolean allowed = user.getRole() != Role.STUDENT || agreed.contains(user.getId());
+                    return new Person(new Pupil(user.getId(), user.getFullName(), allowed), participant.isConnected());
+                }).toList();
     }
 
     private OnlineClassRecording uploading(UUID classId, UUID recordingId) {
@@ -360,10 +397,6 @@ public class BrowserRecordingService {
     private OnlineClassRecording require(UUID classId, UUID recordingId) {
         return recordings.findByIdAndOnlineClassId(recordingId, classId)
                 .filter(OnlineClassRecording::isBrowserMade).orElseThrow(BrowserRecordingService::notFound);
-    }
-
-    private void requireAvailable() {
-        if (!available()) throw new ConflictException("RECORDING_UNAVAILABLE", "Recording is not available on this server");
     }
 
     private static ResourceNotFoundException notFound() {

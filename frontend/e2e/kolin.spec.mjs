@@ -1132,15 +1132,23 @@ test('the service records the real boards of the room, without panels, and stops
   await setup(page);
   await page.route('**/api/v1/public/product', route => route.fulfill({ json: { mode: 'STUNDO' } }));
   const parts = [], asked = [];
+  // Both pupils of the room have their consent noted.
+  const pupils = [['11111111-1111-4111-8111-111111111111', 'София'], ['22222222-2222-4222-8222-222222222222', 'Мелисса']]
+    .map(([studentId, name]) => ({ studentId, name, allowed: true }));
   await page.route('**/browser-recording**', route => route.request().method() === 'GET'
-    ? route.fulfill({ json: { available: true, autoRecord: false, videoKbps: 900, fps: 12, minPartBytes: 5242880 } })
+    ? route.fulfill({ json: { available: true, autoRecord: false, pupils, videoKbps: 900, fps: 12, chunkBytes: 262144 } })
     : route.fulfill({ json: { recordingId: 'one', startedAt: new Date().toISOString() } }));
   await page.route('**/browser-recording/one/*', async route => {
     const action = route.request().url().split('/').pop();
     asked.push(action);
-    await route.fulfill(action === 'parts' ? { json: { url: '/fixture-storage' } } : action === 'heartbeat' ? { json: { running: true } } : { status: 204 });
+    const held = parts.reduce((sum, part) => sum + part.length, 0);
+    await route.fulfill(action === 'target' ? { json: { url: '/fixture-drive', uploadedBytes: held } } : action === 'heartbeat' ? { json: { running: true } } : { status: 204 });
   });
-  await page.route('**/fixture-storage', route => { parts.push(route.request().postDataBuffer()); return route.fulfill({ status: 200 }); });
+  // Google's upload session: more is expected until the total is told.
+  await page.route('**/fixture-drive', route => {
+    parts.push(route.request().postDataBuffer() ?? Buffer.alloc(0));
+    return route.fulfill({ status: route.request().headers()['content-range'].endsWith('/*') ? 308 : 200, body: '{}' });
+  });
   await page.goto('/e2e/kolin-room.html?role=TEACHER');
   await page.getByRole('button', { name: /^Все/ }).first().click();
   await page.getByRole('button', { name: 'Начать запись' }).click();
@@ -1154,6 +1162,7 @@ test('the service records the real boards of the room, without panels, and stops
     const video = document.createElement('video'); video.muted = true;
     video.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(data), letter => letter.charCodeAt(0))]));
     await new Promise((resolve, reject) => { video.onloadeddata = resolve; video.onerror = reject; });
+    if (!Number.isFinite(video.duration)) await new Promise(resolve => { video.ondurationchange = () => { if (Number.isFinite(video.duration)) resolve(); }; video.currentTime = 1e101; });
     await new Promise(resolve => { video.onseeked = resolve; video.currentTime = video.duration - 1; });
     const canvas = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }), pen = canvas.getContext('2d');
     pen.drawImage(video, 0, 0);

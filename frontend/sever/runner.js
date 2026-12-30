@@ -26,7 +26,7 @@ export function createRunner({ R, s, road, by = "", back = false, gun = null, ar
   const living = run.living, quietAt = left(s, road);
   const marks = (back ? [...road.groups].reverse() : road.groups).map((g) => ({ g, m: back ? road.length - g.at : g.at }));
   box.id = "run";
-  box.innerHTML = '<div class="haze"></div><div class="life"><b></b><i class="line"><i></i></i><em></em></div><div class="way"><b></b><div class="line"><i></i>' + marks.map((k) => '<u style="left:' + (100 * k.m) / road.length + '%"></u>').join("") + '</div><small></small></div><button class="hold" data-run="pause" aria-label="Пауза">' + glyph("pause") + '</button><div class="arrow l">' + glyph("prev") + '</div><div class="arrow r">' + glyph("next") + '</div><button class="fire" data-run="fire" aria-label="Выстрел" hidden>' + (art || glyph("bullet")) + '<b></b></button><button class="balm" data-run="heal" aria-label="Лечиться" hidden>' + (balm?.art || "") + '<b></b></button><div class="kit"><span class="blade">' + glyph("knife") + '</span></div><p class="tip" role="status"></p><div class="grip" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("knife") + '<b>Бейте ножом!</b></div><div class="slip" hidden></div>';
+  box.innerHTML = '<div class="haze"></div><div class="life"><b></b><i class="line"><i></i></i><em></em></div><div class="way"><b></b><div class="line"><i></i>' + marks.map((k) => '<u style="left:' + (100 * k.m) / road.length + '%"></u>').join("") + '</div><small></small></div><button class="hold" data-run="pause" aria-label="Пауза">' + glyph("pause") + '</button><div class="arrow l">' + glyph("prev") + '</div><div class="arrow r">' + glyph("next") + '</div><i class="pad l">' + glyph("prev") + '</i><i class="pad r">' + glyph("next") + '</i><button class="fire" data-run="fire" aria-label="Выстрел" hidden>' + (art || glyph("bullet")) + '<b></b></button><button class="balm" data-run="heal" aria-label="Лечиться" hidden>' + (balm?.art || "") + '<b></b></button><div class="kit"><span class="blade">' + glyph("knife") + '</span></div><p class="tip" role="status"></p><div class="grip" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("knife") + '<b>Бейте ножом!</b></div><div class="slip" hidden></div>';
   document.body.append(box);
   const $ = (q) => box.querySelector(q), dots = [...box.querySelectorAll(".way u")];
   const say = (t, sec = 2) => { note = t; noteUntil = run.t + sec; };
@@ -39,16 +39,15 @@ export function createRunner({ R, s, road, by = "", back = false, gun = null, ar
   // is left out. A card that has only just come up does not take a finger that was already on its way.
   let touched = -1e9, shown = -1e9;
   const press = (b) => { if (!["fire", "heal"].includes(b.dataset.run)) play("click"); act(b.dataset.run); };
-  // The nearest one who can be hit. Nobody can aim at a small figure while he runs, so everything but a tap on a zombie goes for him.
+  // The nearest one who can be hit. Nobody can aim at a small figure while he runs, so every shot goes for him.
   // Somebody beside the way is no danger: who stands in front of him comes first.
   function target() {
     let best = null, least = 1e9;
     for (const f of run.near) { if (!canShoot(run, f)) continue; const q = f.z - run.m + Math.abs(f.x - run.x) * 0.9; if (q < least && Math.abs(view.side(f)) < 0.96) { least = q; best = f; } }
     return best;
   }
-  // Second fingers that have fired. One that stays on the screen takes over the wheel. A finger that stays on the button
-  // goes on firing, whoever was missed gets the next one as soon as the gun is ready.
-  const late = new Map(), taps = new Map();
+  // Only the button fires: shots are dear, and thumbs lie everywhere. Any other finger steers to its side, and the one that
+  // came down last decides. A finger that stays on the button goes on firing as soon as the gun is ready again.
   let trigger = null;
   function down(e) {
     const b = e.target.closest("[data-run]");
@@ -63,23 +62,15 @@ export function createRunner({ R, s, road, by = "", back = false, gun = null, ar
     e.preventDefault();
     if (paused || over) return;
     if (run.held) { wantStab = true; return; }
-    const f = armed() > 0 ? view.pick(e.clientX, e.clientY, run, innerWidth, innerHeight) : null;
-    // A finger that fired does not steer. But the field is full of them, and the thumb that wants to steer lands on somebody
-    // all the time: alone it steers at once, and only a short tap on him is a shot. Low down, where thumbs lie, not even that.
-    if (f && (fingers.size || e.pointerType === "mouse")) { wantShot = f.id; return; }
-    if (f && e.clientY < innerHeight * 0.62) taps.set(e.pointerId, { id: f.id, x: e.clientX, at: performance.now() });
-    const side = sideOf(e.clientX, innerWidth), near = fingers.size && gun ? target() : null;
-    // One finger steers, the other one shoots, wherever it lands.
-    // With a broken gun as well: his thumb goes on tapping, and that must not turn the hero.
-    if (near) { if (armed() > 0) wantShot = near.id; else play("empty"); late.set(e.pointerId, { side, at: performance.now() }); return; }
-    fingers.set(e.pointerId, side);
+    fingers.delete(e.pointerId);
+    fingers.set(e.pointerId, sideOf(e.clientX, innerWidth));
   }
-  const slide = (e) => { const side = sideOf(e.clientX, innerWidth), tap = taps.get(e.pointerId); if (tap && Math.abs(e.clientX - tap.x) > 14) taps.delete(e.pointerId); if (fingers.has(e.pointerId)) fingers.set(e.pointerId, side); else if (late.has(e.pointerId)) late.get(e.pointerId).side = side; };
-  const up = (e) => { const tap = taps.get(e.pointerId); if (tap && e.type === "pointerup" && performance.now() - tap.at < 180) wantShot = tap.id; taps.delete(e.pointerId); fingers.delete(e.pointerId); late.delete(e.pointerId); if (trigger === e.pointerId) trigger = null; };
+  const slide = (e) => { if (fingers.has(e.pointerId)) fingers.set(e.pointerId, sideOf(e.clientX, innerWidth)); };
+  const up = (e) => { fingers.delete(e.pointerId); if (trigger === e.pointerId) trigger = null; };
   // Somebody has got hold of him: no shot from before counts any more. But the thumb that steers is still down, and it steers
   // on as soon as he is free.
-  const seized = () => { late.clear(); taps.clear(); keys.delete("Space"); trigger = null; wantShot = null; wantStab = wantHeal = false; };
-  const letGo = () => { fingers.clear(); late.clear(); taps.clear(); keys.clear(); trigger = null; wantShot = null; wantStab = wantHeal = false; };
+  const seized = () => { keys.delete("Space"); trigger = null; wantShot = null; wantStab = wantHeal = false; };
+  const letGo = () => { fingers.clear(); keys.clear(); trigger = null; wantShot = null; wantStab = wantHeal = false; };
   function key(e) {
     const on = e.type === "keydown";
     if (e.code === "Space") { if (on && !paused && !over) keys.add("Space"); else keys.delete("Space"); }
@@ -208,7 +199,6 @@ export function createRunner({ R, s, road, by = "", back = false, gun = null, ar
   // ---------- the clock ----------
   function steer() {
     let d = 0;
-    for (const [id, o] of late) if (performance.now() - o.at > 180) { late.delete(id); fingers.set(id, o.side); }
     for (const v of fingers.values()) d = v;
     return d || (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
   }
@@ -283,7 +273,7 @@ export function createRunner({ R, s, road, by = "", back = false, gun = null, ar
     if (rest) { set($(".balm b"), "textContent", rest > 1 ? String(rest) : ""); cure.classList.toggle("on", run.max - run.hp >= Math.min(balm.hp, run.max / 2) && !run.held); }
     // Nobody gets hold of him on a motorcycle, the knife stays on his belt.
     $(".blade").hidden = !run.knife || !!run.held || engine;
-    const tip = over ? "" : run.t < noteUntil ? note : run.t < tipUntil && !run.held ? (engine ? "Мелких мотоцикл сбивает. Громил и деревья объезжайте" : gun && n && !dry ? (mouse ? "A и D: уклониться, пробел: выстрел" : "Один палец уклоняется, второй стреляет в ближайшего") : mouse ? "A и D или стрелки, чтобы уклониться" : "Держите палец слева или справа, чтобы уклониться") : "";
+    const tip = over ? "" : run.t < noteUntil ? note : run.t < tipUntil && !run.held ? (engine ? "Мелких мотоцикл сбивает. Громил и деревья объезжайте" : gun && n && !dry ? (mouse ? "A и D: уклониться, пробел: выстрел" : "Слева и справа: уклониться. Стреляет только кнопка") : mouse ? "A и D или стрелки, чтобы уклониться" : "Держите палец слева или справа, чтобы уклониться") : "";
     set($(".tip"), "textContent", tip);
     // Somebody close who is out of the picture and can still reach him.
     let l = false, r = false;
@@ -294,6 +284,9 @@ export function createRunner({ R, s, road, by = "", back = false, gun = null, ar
       if (f.x < run.x) l = true; else r = true;
     }
     $(".arrow.l").classList.toggle("on", l);
+    const way = run.held || over ? 0 : steer();
+    $(".pad.l").classList.toggle("down", way < 0);
+    $(".pad.r").classList.toggle("down", way > 0);
     $(".arrow.r").classList.toggle("on", r);
     $(".grip").hidden = !run.held;
     if (run.held) $(".grip .v").style.strokeDashoffset = String(289 * (run.held.t / RUN.hold));

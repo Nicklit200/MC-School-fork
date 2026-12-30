@@ -1,46 +1,74 @@
-# Lesson recording in the teacher's browser
+# Lesson recording in the teacher's browser, stored in Google Drive
 
-For the service of independent teachers only (`app.product.mode=STUNDO`), behind `BROWSER_RECORDING_ENABLED`.
-The teacher's browser draws the boards and cameras into one 1280x720 picture, mixes the sound and encodes it with
-`MediaRecorder`. Parts go straight to a private S3 bucket through presigned URLs; the backend only signs them and
-checks with the storage what arrived. LiveKit Egress and server transcoding are never used.
+The teacher's browser draws boards and cameras into one 720p picture, mixes the sound, encodes it with
+MediaRecorder and sends it straight to Google Drive. Our server keeps metadata only. No LiveKit Egress, no
+transcoding, no object storage of ours.
 
-## Switching it on
+## Where the videos go
 
-1. Railway: create a private Storage Bucket `lesson-recordings` in the region of the backend.
-2. Variables of the service backend (take the values from the bucket's Credentials tab, as references):
+- **School site:** an administrator connects one Google account on "Запись уроков" (`/admin/recordings`).
+  Folders: `Mindcrafti / Recordings / <teacher> / <year> / <month>`. Teachers never get the token.
+- **Service for independent teachers:** every teacher connects their own Google Drive in the settings.
+  Folders: `Lesson recordings / <year> / <month>`. Their videos use their own space.
 
-| Variable | Value |
-| --- | --- |
-| `CLASS_ARTIFACT_STORAGE_ENDPOINT`, `_REGION`, `_BUCKET`, `_ACCESS_KEY`, `_SECRET_KEY` | from the bucket |
-| `CLASS_ARTIFACT_STORAGE_PATH_STYLE` | `true` when the bucket shows path-style addresses, else `false` |
-| `BROWSER_RECORDING_ENABLED` | `true` |
-| `BROWSER_RECORDING_ALLOWED_ORIGINS` | address of the site, e.g. `https://site.example` (comma separated) |
-| `BROWSER_RECORDING_RETENTION_DAYS` | default 7 |
-| `BROWSER_RECORDING_TEACHER_LIMIT_MB` / `_PLATFORM_LIMIT_MB` | default 10240 / 102400 |
-| `BROWSER_RECORDING_VIDEO_KBPS` / `_FPS` | default 900 / 12 |
+The site asks Google for the scope `drive.file` only: it sees nothing in a Drive but the files and folders
+it made itself. Files are private to the owner of the Drive; nothing is shared.
 
-3. Variable of the service frontend: `RECORDING_CSP_ORIGINS` = the origin the upload addresses start with
-   (path style: the endpoint; otherwise `https://<bucket>.<endpoint host>`).
-4. On start the backend adds the CORS rule (GET, HEAD, PUT for the allowed origins). If the log says that this failed,
-   add the same rule in the bucket's settings.
+## When a lesson is recorded
 
-Per teacher (tariff): `lesson_recording_settings.retention_days` and `.quota_bytes` override the defaults.
-Switching off: `BROWSER_RECORDING_ENABLED=false`. Expired videos are then still deleted by the nightly retention run.
+All of these together, and everything is off at first:
 
-## Behaviour worth knowing
+1. `BROWSER_RECORDING_ENABLED=true` on the backend (the server's gate; default false).
+2. School site: the administrator's general switch. (Not used with own Drives.)
+3. The teacher is allowed: by the administrator on the school site, by the teacher with an own Drive.
+4. A Drive is connected and has at least `BROWSER_RECORDING_MIN_FREE_MB` (1024) free.
+5. Everyone in the room has a consent noted by the teacher (settings, "Согласие учеников").
+   A person without one keeps the recording from starting, and ends a running one (it is saved up to there).
 
-- Automatic by default, from the moment the first pupil is in the lesson. A teacher can switch that off in the settings
-  and then presses "Начать запись" in the lesson.
-- The site asks neither pupils nor teachers for consent: obtaining it is the teacher's responsibility.
-  Everybody in the lesson sees "Урок записывается" while a recording runs.
-- Unsent parts and the last seconds wait in IndexedDB; after a reload the next page finishes them ("part 1, part 2").
-  If the browser never returns, the server closes the upload after 12 hours with what arrived.
-- The first part is uploaded once more at the end with duration and index, otherwise players cannot seek.
-- Recordings are for the teacher; pupils see one only after the teacher opens it.
-- Not in the picture: generated mini apps in iframes, chat and panels. In a hidden tab the picture may stand still.
+With all of that a recording starts by itself with the first pupil, unless the teacher switched
+"Начинать запись автоматически" off; then the button starts it. Everybody sees "Урок записывается".
+The teacher can stop (saved) or cancel (deleted) at any time; the lesson goes on.
 
-## Checks
+## How the upload works
+
+1. `POST .../browser-recording`: the server takes a file id (`files.generateIds`), makes the folders, and
+   opens a resumable upload session with the Drive owner's token and the browser's `Origin`.
+2. `GET .../target`: the server asks the session how many bytes Google holds and tells the browser the
+   session address. That address can write this one file and nothing else; no token leaves the server.
+3. The browser sends pieces in order (`PUT`, `Content-Range`, multiples of 256 KiB, about 8 MiB each).
+   Pieces wait in IndexedDB until Google confirmed them, so lost internet or a reload loses nothing.
+   After any failure the browser asks `target` again and goes on from Google's own count.
+4. `POST .../complete`: the server asks Google again and only then calls the recording saved.
+5. A browser that never comes back: after 12 hours the server closes the session with what arrived
+   (it needs no token for that); the video simply ends earlier and is marked incomplete.
+
+## Watching and deleting
+
+Videos open in Google Drive (its player can jump and change speed). The administrator's page lists all
+recordings of the school with links to watch and download, and deletes the file together with the entry.
+An independent teacher has the same on the lesson page for their own Drive. Nothing is deleted by a timer.
+
+## Setting up
+
+- Backend: `GOOGLE_CALENDAR_OAUTH_CLIENT_ID`, `GOOGLE_CALENDAR_OAUTH_CLIENT_SECRET`,
+  `GOOGLE_CALENDAR_OAUTH_REDIRECT_URI` (the OAuth client the calendar connection already uses; the Drive
+  is connected through the same redirect address). In the Google Cloud console the scope
+  `https://www.googleapis.com/auth/drive.file` belongs on the consent screen. A second deployment needs
+  its own redirect address registered there.
+- Backend: `BROWSER_RECORDING_ENABLED`, optional `BROWSER_RECORDING_MIN_FREE_MB`, `_VIDEO_KBPS` (900),
+  `_FPS` (12), `_ALLOWED_ORIGINS` (further site origins besides `FRONTEND_BASE_URL`).
+- Frontend: nothing. The page may talk to `https://www.googleapis.com` (CSP `connect-src`).
+- Tables: `V162__lesson_recordings_in_google_drive.sql`.
+
+## Limits known today
+
+- The file is the stream as the browser recorded it. An MP4 shows its length everywhere; a WebM
+  (Firefox) shows it only after a player has read to the end. Google Drive's own player is not affected.
+- Checked with Chromium against a local stand-in for Google. Not yet checked: a real Google account,
+  Safari on iPad and iPhone, Firefox, Edge, a lesson of 45 to 90 minutes.
+- When the Drive is disconnected, saved videos stay in it and their entries can no longer delete the file.
+
+## Tests
 
 `npx playwright test --config=playwright.lesson-recording.config.mjs` needs the local LiveKit server of
-`classroom-audio-focus.yml`. `S3DirectUploadTest` also runs against a real S3 server when `S3_TEST_ENDPOINT` is set.
+`e2e/livekit-audio.yaml`. Server rules: `BrowserRecordingIntegrationTest`, `BrowserRecordingOwnDriveIntegrationTest`.

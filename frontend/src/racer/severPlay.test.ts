@@ -88,12 +88,12 @@ describe('Sever roll in the game', () => {
     expect([sneaks(), moved() - at, water - s.water < 0.2]).toEqual([false, 0, true])
   })
 
-  it('leaves him on his feet for three seconds after it, whatever is pressed too often or too late', () => {
+  it('leaves him on his feet for a second and a half after it, whatever is pressed too often or too late', () => {
     crouch()
     run(0.5)
     expect(s.count.roll).toBeGreaterThan(0)
     // A third press, and single ones that are too slow for another roll.
-    for (const wait of [0.05, 0.6, 0.7, 0.7]) {
+    for (const wait of [0.05, 0.4, 0.45]) {
       run(wait)
       now += 600
       press('KeyX')
@@ -106,7 +106,7 @@ describe('Sever roll in the game', () => {
     run(0.5)
     expect([water - s.water > 3, sneaks()]).toEqual([true, false])
     // Then crouching is there again.
-    run(3)
+    run(1.2)
     now += 5000
     press('KeyX')
     expect(sneaks()).toBe(true)
@@ -125,7 +125,7 @@ describe('Sever roll in the game', () => {
     run(0.3)
     expect([sneaks(), moved() > 1]).toEqual([false, true])
     // One press alone: he waits a moment, then he crouches.
-    run(3.2, () => { s.hp = 100; Object.assign(f, { x: s.x + 6, z: s.z }); return false })
+    run(1.7, () => { s.hp = 100; Object.assign(f, { x: s.x + 6, z: s.z }); return false })
     now += 5000
     press('KeyX')
     expect(sneaks()).toBe(false)
@@ -336,20 +336,18 @@ describe('Sever blows in the game', () => {
     expect([g.panel.mode, s.count['once:roll']]).toEqual([null, undefined])
     empty()
     const f = g.spawn('heavy', s.x + 4, s.z, { alert: true })
-    run(8, () => g.panel.mode)
-    expect([g.panel.mode, s.count['once:roll'], f.aim || 0, s.hp]).toEqual(['dialog', 1, 0, 100])
-    expect($('.dialog').textContent).toMatch(/красный круг.*два раза.*4 воды и 2 еды/)
-    $('[data-op="choose:0"]').click()
-    // Now he has time to try it, and the button glows as long as he has not.
-    run(0.2)
-    expect($('#sneak')).toHaveClass('glow')
-    let t = 0.2
+    run(8, () => s.count['once:roll'])
+    // No window: everything slows down, a plate at the button says what to do, and the button glows.
+    expect([g.panel.mode, g.slowed, f.aim > 0, s.hp]).toEqual([null, 2.5, true, 100])
+    expect([$('#hint').hidden, $('#hint').textContent, $('#sneak').classList.contains('glow')]).toEqual([false, 'Дважды быстро: перекат', true])
+    // At a sixth of its speed there are more than three seconds for him, a part of them is enough.
+    let t = 0
     run(5, () => { t += DT; return s.hp < 100 })
-    expect(t).toBeGreaterThan(1.4)
-    expect(g.panel.mode).toBeNull()
+    expect(t * 6 > 2.5 ? 2.5 + (t - 2.5 / 6) : t * 6).toBeGreaterThan(2.9)
+    s.hp = 100
     crouch()
     run(0.2)
-    expect($('#sneak')).not.toHaveClass('glow')
+    expect([g.slowed, $('#hint').hidden, $('#sneak').classList.contains('glow')]).toEqual([0, true, false])
   })
 })
 

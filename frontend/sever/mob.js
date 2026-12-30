@@ -187,9 +187,8 @@ export function createMob(scene, { kinds, fast, most = 26, soft, far = 36, quick
     },
     show(on) { for (const b of all) if (!b.f) b.r.g.visible = on; },
     size(h) { gleam.uniforms.size.value = h; },
-    // Head and feet of somebody in the world, or null when he has no body.
+    // The head of somebody in the world, or null when he has no body.
     head(f, out) { return f.body ? out.setFromMatrixPosition(f.body.r.head.matrixWorld) : null; },
-    feet(f, out) { return f.body ? out.setFromMatrixPosition(f.body.r.g.matrixWorld) : null; },
     get drawn() { let n = 0; for (const b of all) if (b.f) n++; return n; },
     clear() { shade.dispose(); },
     V,
