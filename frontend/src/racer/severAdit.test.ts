@@ -8,6 +8,9 @@ import { WORDS } from '../../sever/people.js'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 
+// Short words are tied to the next one on a plate, and a hyphen holds both parts together, see tie() in bubble.js.
+const plain = (t: any) => String(t ?? '').replace(/\u00a0/g, ' ').replace(/\u2011/g, '-')
+
 // The blocked shaft in the quarry and the cage in the depot in the real game, only the renderer is made of paper: every blow
 // breaks something off, whoever waits can be heard from afar, and the way home is free however the place is laid out.
 const heard = vi.hoisted(() => {
@@ -149,7 +152,7 @@ describe('Sever shaft and cage', () => {
       before()
       $('#speech').textContent = ''
       // As soon as he is not saying anything else.
-      expect(run(8, () => $('#speech').textContent === WORDS.cell.lack), name).toBe(true)
+      expect(run(8, () => plain($('#speech').textContent) === WORDS.cell.lack), name).toBe(true)
       expect($('#tip').textContent, name).toBe(tools[0] === 'cutter' ? 'Для пилы нужен отрезной диск' : 'Ржавый замок: нужен лом или пила')
       g.use(g.nearest())
       run(1.5)
@@ -160,7 +163,7 @@ describe('Sever shaft and cage', () => {
     }
   })
 
-  it('a crowbar opens it with six blows, the disc saw runs through it in two and a half seconds, and both wear as at a door', () => {
+  it('a crowbar opens it with nine blows, the disc saw runs through it in two and a half seconds, and both wear as at a door', () => {
     enter('cell')
     before()
     run(0.2)
@@ -169,7 +172,7 @@ describe('Sever shaft and cage', () => {
     heard.length = 0
     g.use(g.nearest())
     expect(run(12, () => g.mate)).toBe(true)
-    expect([heard.filter(([k]) => k === 'lock').length, was - bar.w]).toEqual([6, 4])
+    expect([heard.filter(([k]) => k === 'lock').length, was - bar.w]).toEqual([9, 4])
     enter('cell', { tools: ['cutter'] })
     s.bag[1] = { k: 'disc', n: 2 }
     before()
@@ -233,9 +236,9 @@ describe('Sever shaft and cage', () => {
   })
 
   it('he calls at the first blow, half way and when it is quiet again, two come half way, and then he asks without a window', () => {
-    for (const [p, half] of [['adit', 5], ['cell', 3]] as const) {
+    for (const [p, half] of [['adit', 5], ['cell', 5]] as const) {
       enter(p)
-      const voice = () => ($('.voice').hidden ? '' : $('.voice').textContent), [first, middle, last] = WORDS[p].door
+      const voice = () => ($('.voice').hidden ? '' : plain($('.voice').textContent)), [first, middle, last] = WORDS[p].door
       expect(work(1), p).toBe(true)
       expect(voice(), p).toBe(first)
       run(9, () => done() >= half)
@@ -313,6 +316,6 @@ describe('Sever shaft and cage', () => {
     run(0.2)
     expect([g.nearest() === post, $('#tip').textContent]).toEqual([true, WORDS.adit.post])
     g.use(post)
-    expect([s.track, $('#speech').textContent]).toEqual(['adit', WORDS.adit.smell])
+    expect([s.track, plain($('#speech').textContent)]).toEqual(['adit', WORDS.adit.smell])
   })
 })

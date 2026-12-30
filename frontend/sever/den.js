@@ -9,6 +9,7 @@ import { villager } from "./homes.js";
 import { LODGE } from "./lodge.js";
 import { ADIT } from "./adit.js";
 import { CAGE } from "./cage.js";
+import { fit, tie } from "./bubble.js";
 import { RING, RUSH, duty, fallen, reserve, turning, vacant, wild } from "./siege.js";
 
 // Every place says, in measures of its own picture:
@@ -44,7 +45,7 @@ const SIGHT = [3.4, 0.24], EXIT = [4.6, -0.1], LEAN = 3.6;
 // play, burst: sounds and splinters. spot: where a point of the world is on the screen. host: where words can be shown.
 // send: lets some of them come out of the wood, and returns those for whom there was a place.
 export function createDen({ play, burst, spot, host, send, puff }) {
-  let o = null, site = null, s = null, air = null, guest = null, jolt = 0, still = true, wing = null, told = 0, words = 0, quiet = 0, speaker = null, knock = 0, turn = 0, beat = 9, idle = 0;
+  let o = null, site = null, s = null, air = null, guest = null, jolt = 0, still = true, wing = null, told = 0, words = 0, quiet = 0, speaker = null, knock = 0, turn = 0, beat = 9, idle = 0, hailed = false;
   // siege: what has become of it. crew: everybody on the field. sway: how far the house is pushed, dim: how much the light
   // in it flickers, thumped: when the last blow was heard.
   // edge: how far to the right his words may stand, or they would lie over the small map. look: seconds for which the camera
@@ -120,6 +121,7 @@ export function createDen({ play, burst, spot, host, send, puff }) {
       world = place;
       crew = foes;
       knock = 1.4;
+      hailed = false;
       beat = 9;
       still = bubble.hidden = true;
       s = state;
@@ -176,13 +178,18 @@ export function createDen({ play, burst, spot, host, send, puff }) {
     share: (half) => (100 * ((s.open[o.t] || 0) + (half ? 0.5 : 0))) / site.blows,
     // Words out of the door, or over the one who says them.
     // afar: he hears it from the other side of the wood.
-    say(text, who = null, afar = false) { bubble.textContent = text; bubble.className = afar ? "voice distant" : "voice"; bubble.hidden = false; words = 2.4 + text.length * 0.045; speaker = who; const map = document.getElementById("radar")?.getBoundingClientRect(), half = bubble.offsetWidth / 2; edge = map?.width ? map.left - 8 - half : innerWidth * 0.68; },
+    say(text, who = null, afar = false) { bubble.textContent = tie(text); bubble.className = afar ? "voice distant" : "voice"; bubble.hidden = false; fit(bubble); words = 2.4 + text.length * 0.045; speaker = who; const map = document.getElementById("radar")?.getBoundingClientRect(), half = bubble.offsetWidth / 2; edge = map?.width ? map.left - 8 - half : innerWidth * 0.68; },
     // Words stand over the door now: the mark would lie on them.
     get speaks() { return words > 0 && !speaker; },
     // What he says at the first blow, half way, and when it is quiet again. part: 1, 2, 3.
-    once(part, text) { if (told >= part) return; told = part; this.say(text); },
+    once(part, text) { if (told >= part) return; told = part; if (part > 1 || !hailed) this.say(text); },
     // Those who came are gone and he has not taken up his tool again: a word through the door. busy: he works, or somebody is near.
-    listen(dt, busy) { if (told !== 2 || !o?.node || siege) return; quiet = busy ? 0 : quiet + dt; if (quiet > 1.1) this.once(3, WORDS[o.t].door[2]); },
+    // Who sits behind bars sees the hero himself and calls him before he has struck once.
+    listen(dt, busy) {
+      if (!told && !hailed && o?.node && site.sees && !busy && far() < 5.5) { this.say(WORDS[o.t].door[0]); hailed = true; return; }
+      if (told !== 2 || !o?.node || siege) return;
+      quiet = busy ? 0 : quiet + dt; if (quiet > 1.1) this.once(3, WORDS[o.t].door[2]);
+    },
     // ---------- the siege ----------
     get siege() { return !!siege && !!o.node; },
     // How many are left of them, those who are still on their way included.
@@ -200,7 +207,7 @@ export function createDen({ play, burst, spot, host, send, puff }) {
         this.once(1, WORDS[o.t].door[0]);
         // Who comes here before anybody has told him of the smoke has found the man himself. From now on this is what he is after,
         // and the list of tasks counts them.
-        for (const k of ["once:siege", heard(o.t)]) s.count[k] ||= 1;
+        for (const k of ["once:siege", site.sign, heard(o.t)]) s.count[k] ||= 1;
         if (list.length || v.later.length) s.track = o.t;
       }
       // Half of them are gone: now the wood sends the others.
@@ -216,6 +223,8 @@ export function createDen({ play, burst, spot, host, send, puff }) {
       }
       if (list.length || v.later.length || !v.called) {
         quiet = 0;
+        // Three of them at his throat: nothing helps now but to get out of there, and he is told so.
+        if (v.seen && !v.mob && words <= 0 && list.filter((f) => f.alert && !f.sleep && Math.hypot(f.x - s.x, f.z - s.z) < 3).length > 2) { v.mob = true; v.turn ||= 1; v.chat = 8; this.say(WORDS[o.t].amid[0]); }
         // A word now and then, and one that helps when only one of them is left.
         if (d < SEEN && words <= 0 && told && (v.chat -= dt) < 0) { const w = WORDS[o.t], last = list.length === 1 && !v.later.length && v.called; v.chat = 9 + Math.random() * 6; if (last) { if (!v.last) this.say(w.last); v.last = true; } else this.say(w.amid[v.turn++ % w.amid.length]); }
         return false;

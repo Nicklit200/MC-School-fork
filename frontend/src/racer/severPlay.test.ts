@@ -186,7 +186,7 @@ describe('Sever roll in the game', () => {
     for (const [water, food, words] of [[2, 50, 'Сил нет. Надо попить.'], [50, 1, 'Сил нет. Надо поесть.'], [1, 1, 'Сил нет. Надо попить и поесть.']] as const) {
       stage({ water, food })
       crouch()
-      expect([$('#needs').className, $('#speech').textContent, $('#speech').hidden]).toEqual(['weak', words, false])
+      expect([$('#needs').className, $('#speech').textContent!.replace(/\u00a0/g, ' '), $('#speech').hidden]).toEqual(['weak', words, false])
       run(0.5)
       expect(moved()).toBe(0)
       expect(s.water).toBeGreaterThan(water - 0.2)
@@ -403,6 +403,77 @@ describe('Sever campfire in the game', () => {
     expect(tip()).toBeNull()
     expect(g.goal().at?.t).not.toBe('fire')
     expect(s.count.roast).toBe(2)
+  })
+})
+
+describe('Sever border in the game', () => {
+  const edge = () => g.world.edge, key = 'KeyD'
+  // On the screen "right" is east and a little north, so he runs over the eastern border.
+  const at = (x: number) => { stage({ x, z: 0 }); g.world.objects.forEach((o: any) => { if (o.hw && Math.hypot(o.x - x, o.z) < 6) o.skip = 1 }) }
+
+  it('opens the map at once when nobody is after him', () => {
+    at(edge() - 0.2)
+    s.x = edge() + 0.4
+    press(key)
+    expect(run(1, () => g.panel.mode)).not.toBeNull()
+    expect(g.panel.mode).toBe('map')
+    press(key, 'keyup')
+    g.panel.close(true)
+  })
+
+  it('one step back too far in a fight does not open it, but whoever goes on running gets away', () => {
+    at(edge() - 0.2)
+    const f = g.spawn('walker', edge() - 3, 0, { alert: true })
+    f.wait = 99
+    s.x = edge() + 0.9
+    // He stands beyond the line and fights.
+    expect(run(2, () => { s.hp = 100; s.x = edge() + 0.9; Object.assign(f, { x: edge() - 3, z: 0, alert: true, wait: 99 }); return g.panel.mode })).toBeNull()
+    // Now he runs.
+    press(key)
+    const t = run(2, () => { s.hp = 100; Object.assign(f, { x: edge() - 3, z: 0, alert: true, wait: 99 }); return g.panel.mode })
+    press(key, 'keyup')
+    expect([g.panel.mode, t! > 0.5, t! < 1]).toEqual(['map', true, true])
+    g.panel.close(true)
+  })
+
+  it('a second finger counts in the window as well, but not on what has just come up under it', () => {
+    stage()
+    g.panel.open('map', { place: 1 })
+    const b = [...document.querySelectorAll<HTMLElement>('#panel [data-op], .screen [data-op], [data-op]')].find((e) => /close/.test(e.dataset.op!))!
+    expect(b).toBeTruthy()
+    const tap = () => { const e = new Event('pointerdown', { bubbles: true, cancelable: true }); Object.assign(e, { isPrimary: false, pointerType: 'touch' }); b.dispatchEvent(e) }
+    tap()
+    expect(g.panel.mode).toBe('map')
+    const later = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 1000)
+    tap()
+    later.mockRestore()
+    expect(g.panel.mode).toBeFalsy()
+  })
+})
+
+describe('Sever new level in the game', () => {
+  it('is only a word over the hero as long as he fights, and a title when it is quiet', () => {
+    stage()
+    const title = () => ($('#banner').className === 'on' ? $('#banner').textContent : ''), said = () => $('#floats').textContent!.includes('+1 очко навыка')
+    const almost = () => { const { l } = g.level(s); while (g.level(s).l === l) s.xp += 1; s.xp -= 1 }
+    // The last blow in a fight brings the new level.
+    $('#banner').className = ''
+    $('#floats').innerHTML = ''
+    s.gear.weapon = g.make('machete')
+    almost()
+    const f = g.spawn('walker', s.x + 1.2, s.z, { alert: true })
+    Object.assign(f, { hp: 1, wait: 99 })
+    expect(run(4, () => { g.attack(); return !g.foes.includes(f) })).not.toBeNull()
+    expect([title(), said()]).toEqual(['', true])
+    // Something he makes at home does too, and there it has room.
+    empty()
+    run(8)
+    $('#banner').className = ''
+    $('#floats').innerHTML = ''
+    almost()
+    for (const k of ['log', 'stone', 'fiber']) g.give(k, 10)
+    g.craft('axe')
+    expect([title(), said()]).toEqual([expect.stringContaining('Новое очко навыка'), false])
   })
 })
 

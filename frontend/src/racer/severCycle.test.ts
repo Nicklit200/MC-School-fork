@@ -452,7 +452,7 @@ describe('Sever bicycle in the game', () => {
     near()
     s.bag.fill({ k: 'log', n: 20 })
     run(0.3)
-    expect([g.nearest(), $('#speech').textContent, $('#tip').textContent]).toEqual([o, cycle.SAYS.wreck, 'Старая тележка: осмотреть'])
+    expect([g.nearest(), $('#speech').textContent!.replace(/\u2011/g, '-').replace(/\u00a0/g, ' '), $('#tip').textContent]).toEqual([o, cycle.SAYS.wreck, 'Старая тележка: осмотреть'])
     g.use(o)
     run(2.2)
     expect([!!o.empty, s.cycle.wreck.got, $('.part')]).toEqual([false, '', null])

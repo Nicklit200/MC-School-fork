@@ -75,8 +75,8 @@ export function createMoment(g) {
     const { m } = on, world = g.world, l = s.l || 0, { way, a } = lane(world, s, m, g.foes), e = { x: Math.sin(a), z: Math.cos(a) }, w = arm(m), h = hero();
     // To which side of the lane the man keeps: to his own.
     const p = (m.x - h.x) * e.z - (m.z - h.z) * e.x >= 0 ? { x: e.z, z: -e.x } : { x: -e.z, z: e.x }, at = (u, v) => ({ x: h.x + e.x * u + p.x * v, z: h.z + e.z * u + p.z * v });
-    // Past the hero and into the way of that one, or, with a gun, to a place from where he can fire past the ear of the hero.
-    const spots = w.way === "gun" ? [[-0.25, 0.72], [0.1, 0.8], [-0.6, 0.6], [-0.25, -0.72], [0.1, -0.8], [0.5, 0.9]] : [[0.9, 0.62], [0.85, 0.42], [0.6, 0.62], [0.9, -0.62], [0.6, -0.6], [1.05, 0.2]];
+    // Past the hero and into the way of that one, or, with a gun, far enough beside him that one sees who fires.
+    const spots = w.way === "gun" ? [[-0.2, 1.5], [0.2, 1.6], [-0.7, 1.35], [-0.2, -1.5], [0.2, -1.6], [0.6, 1.5], [-0.25, 0.8], [0.1, -0.8]] : [[0.9, 0.62], [0.85, 0.42], [0.6, 0.62], [0.9, -0.62], [0.6, -0.6], [1.05, 0.2]];
     const spot = spots.map(([u, v]) => at(u, v)).find((q) => !world.blocked(q.x, q.z, 0.22, "hero", l)) || at(0.9, 0.5);
     // Not through the hero.
     const list = [{ x: m.x, z: m.z }], d = Math.max(0.01, gap(m, spot)), n = { x: (spot.z - m.z) / d, z: -(spot.x - m.x) / d }, t = Math.max(0, Math.min(1, ((h.x - m.x) * (spot.x - m.x) + (h.z - m.z) * (spot.z - m.z)) / (d * d))), off = (h.x - m.x) * n.x + (h.z - m.z) * n.z;

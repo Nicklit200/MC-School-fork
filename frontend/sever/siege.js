@@ -27,8 +27,9 @@ const MANY = {
 // at the wall see and hear.
 export const RAGE = 1.8, RUSH = 2.2, HEED = 0.8, EAR = 0.9;
 export const wild = (spec, k = RAGE) => (spec.speed < 2 ? k : 1);
-// He has been out before, and the hero lost him: the way in is free, and only a few of them are left around it.
-const REST = [["walker", -1.7, 3.5], ["walker", 2, 4], ["runner", 3.5, 2.3]], BIG = ["heavy", 0.2, 5];
+// He has been out before, and the hero lost him: the way in is free, and only a few of them are left around it, so far from
+// his door that he can stand there in peace.
+const REST = [["walker", -1.5, 9.5], ["walker", 4, 7], ["runner", 7, 4]], BIG = ["heavy", 0.5, 11];
 
 const troop = (s) => (grown(s) ? MANY : FEW), id = (i) => "siege:" + i;
 // Everybody has a name of his own: whoever has fallen on this trip stays away, also after a new start of the page.

@@ -17,7 +17,7 @@ import { dwell, whole } from "./manor.js";
 import { AT, onTrack } from "./adit.js";
 import { villager } from "./homes.js";
 import { covers, deskOf, park, partsOf, berthOf } from "./bay.js";
-import { M, soil, crackTex, tileTex, tree, scenery, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
+import { M, soil, crackTex, tileTex, tree, scenery, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade, metalFade } from "./models.js";
 
 export const SETTLE = 240;
 // Where people wait to be found: in which place, behind what, and who walks around it.
@@ -152,7 +152,7 @@ function ground(root, zone, mood, patches, wind) {
   return () => { [mat, grassMat, rim, maskTex].forEach((d) => d.dispose()); turf.dispose(); };
 }
 
-const fades = [[M.atlas, barkFade], [M.leaf, leafFade], [M.broad, broadFade]];
+const fades = [[M.atlas, barkFade], [M.leaf, leafFade], [M.broad, broadFade], [M.metal, metalFade]];
 export function createWorld(scene, s, arrive) {
   const zone = s.zone, mood = MOODS[zone], root = new T.Group(), objects = [], walls = [], spawns = [], spots = [];
   scene.add(root);

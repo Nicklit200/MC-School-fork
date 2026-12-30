@@ -8,6 +8,9 @@ import { WORDS, signal } from '../../sever/people.js'
 // @ts-ignore: plain JS game module
 import { FOLK } from '../../sever/data.js'
 
+// Short words are tied to the next one on a plate, and a hyphen holds both parts together, see tie() in bubble.js.
+const plain = (t: any) => String(t ?? '').replace(/\u00a0/g, ' ').replace(/\u2011/g, '-')
+
 // The siege of the lodge in the real game, only the renderer is made of paper: see severPlay.test.ts. Who stands where, how
 // they beat against it, how they are pulled away, how many are left, and that the man opens the door himself.
 const heard = vi.hoisted(() => {
@@ -79,7 +82,7 @@ function fell(n: number, stay = false, pick = () => crew()[0]) {
   s.gear.weapon = weapon
   if (!stay) Object.assign(s, { x, z })
 }
-const voice = () => { g.animate(DT); return $('.voice').hidden ? '' : $('.voice').textContent }
+const voice = () => { g.animate(DT); return $('.voice').hidden ? '' : plain($('.voice').textContent) }
 const task = () => { run(0.2); return $('#quest').textContent!.replace(/\s+/g, ' ') }
 
 // The page that is gone still has clocks running here. Only the one that is open now may write.
@@ -142,7 +145,7 @@ describe('Sever siege', () => {
       expect([end(w.path(start, o.sill), o.sill) < 1, end(w.path(step, start), start) < 1.2], at).toEqual([true, true])
       const list = crowd(s)
       expect([new Set(list.map((q: any) => q.id)).size, crew().length], at).toEqual([list.length, list.length])
-      for (const q of [...list, ...crowd({ ...s, step: 99 })]) { const p = { x: o.x + q.x, z: o.z + q.z }; expect([w.blocked(p.x, p.z, 0.27, 'foe'), w.joined(p, o.sill)], at + ' ' + q.id).toEqual([false, true]) }
+      for (const q of [...list, ...crowd({ ...s, step: 99 }), ...crowd({ ...s, step: 99 }, true)]) { const p = { x: o.x + q.x, z: o.z + q.z }; expect([w.blocked(p.x, p.z, 0.27, 'foe'), w.joined(p, o.sill)], at + ' ' + q.id).toEqual([false, true]) }
       for (const [x, z] of RING) expect([w.blocked(o.x + x, o.z + z, 0.27, 'foe'), w.joined({ x: o.x + x, z: o.z + z }, o.sill)], at + ' corner ' + x + ' ' + z).toEqual([false, true])
       for (const v of w.objects) if (/tree|birch|rock/.test(v.t)) expect(Math.hypot(v.x - 11.4, v.z + 8.7), at + ' ' + v.t).toBeGreaterThan(4)
       // Nobody but them walks about there, and no deer grazes beside them.
@@ -452,7 +455,7 @@ describe('Sever siege', () => {
     g.setAuto(false)
   })
 
-  it('on the next trip all of them are back, and if he has been out before, only a few stand around and a word is enough', async () => {
+  it('on the next trip whoever has fallen stays away, and if he has been out before, only a few stand around and a word is enough', async () => {
     others()
     blind()
     before(6)
@@ -460,12 +463,14 @@ describe('Sever siege', () => {
     await travel(0)
     if (g.panel.mode) g.panel.close(true)
     await travel(1)
-    expect([crew().length, g.den.left, fallen(s)]).toEqual([crowd(s).length, size(s), 0])
+    expect([crew().length, g.den.left, fallen(s)]).toEqual([crowd(s).length - 3, size(s) - 3, 3])
     s.count['out:carpenter'] = 1
     await travel(0)
     if (g.panel.mode) g.panel.close(true)
     await travel(1)
-    const o = lodge(), near = g.foes.filter((f: any) => far(f, o.sill) < 8)
+    // They stand so far from his door that he can wait there in peace.
+    const o = lodge(), near = g.foes.filter((f: any) => far(f, o.sill) < 11)
+    expect(Math.min(...near.map((f: any) => far(f, o.sill)))).toBeGreaterThan(5)
     expect([o.open, !!o.node, g.den.siege, near.length >= 3 && near.length <= 4, near.some((f: any) => f.post), o.g.userData.door.rotation.y < -1, o.g.userData.light.visible]).toEqual([true, false, false, true, false, true, true])
     alone()
     before()
@@ -492,7 +497,7 @@ describe('Sever siege', () => {
     expect(Math.abs(a - post.rot)).toBeLessThan(0.05)
     s.track = 'main'
     g.use(post)
-    expect([s.track, $('#speech').textContent]).toEqual(['lodge', 'Дымом тянет. Кто-то топит печь.'])
+    expect([s.track, plain($('#speech').textContent)]).toEqual(['lodge', 'Дымом тянет. Кто-то топит печь.'])
     // Once he is out, it is only a post.
     before(5)
     run(8, () => { alone(); return g.mate })
@@ -600,6 +605,6 @@ describe('Sever smoke', () => {
     await vi.advanceTimersByTimeAsync(4000)
     for (let i = 0; i < 10 && !s.count['once:smoke']; i++) { alone(); run(1); await vi.advanceTimersByTimeAsync(1000) }
     vi.useRealTimers()
-    expect([s.count['once:smoke'], $('#speech').textContent]).toEqual([1, 'Дымом тянет. Кто-то топит печь.'])
+    expect([s.count['once:smoke'], plain($('#speech').textContent)]).toEqual([1, 'Дымом тянет. Кто-то топит печь.'])
   }, 20000)
 })

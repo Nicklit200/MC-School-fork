@@ -98,12 +98,13 @@ export function createAlly(g) {
   function broken(m) {
     const f = s.follow, last = f.wave >= packsOf(s, f.again).length;
     m.breath = BREATH;
-    if (!last) { cry.say(m, "clear"); return g.save(); }
+    // Who lies on the ground calls for help, whatever else there is to say.
+    if (!last) { cry.say(m, m.down ? "down" : "clear"); return g.save(); }
     const all = Math.max(f.his || 0, s.kills - (f.from ?? s.kills));
     g.play("task");
     g.gainXp(20);
     g.banner(all ? m.name + ": " + (f.his || 0) + ", вы: " + (all - (f.his || 0)) : "Выходите вместе", "Путь свободен!");
-    cry.say(m, "free", { now: true });
+    cry.say(m, m.down ? "down" : "free", { now: true });
     g.save();
   }
   function waves(m, dt) {

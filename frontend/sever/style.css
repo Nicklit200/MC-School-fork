@@ -820,7 +820,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .asks .gold { flex-grow: 2; text-transform: none; background: #98741a; border-color: #f0c050; color: #fff3cf; font-weight: 600; }
 .asks button:active { filter: brightness(1.35); }
 /* The smallest phones: between the tasks and the map there is not more room than that. */
-@media (max-width: 800px) { .plate.asks { min-width: 0; font-size: 1.08em; } .asks button { padding: 0 0.55em; font-size: 1em; } }
+@media (max-width: 800px) { .plate.asks { min-width: 0; font-size: 1.08em; } .plate.asks.one { min-width: 14em; } .asks button { padding: 0 0.55em; font-size: 1em; } }
 .asks kbd { display: none; padding: 0 0.4em; border: 1px solid currentColor; border-radius: 3px; font: inherit; font-size: 0.8em; opacity: 0.75; }
 @media (hover: hover) and (pointer: fine) { .asks kbd { display: block; } .asks button:hover { background: #24453f; } .asks .gold:hover { background: #b08a24; } }
 @keyframes chatter { from { opacity: 0; } }
