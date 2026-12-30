@@ -24,7 +24,7 @@ import { createWorld, footprint } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
 import * as yard from '../../sever/yard.js'
 // @ts-ignore: plain JS game module
-import { BUILDS, FOLK, ITEMS, NODES, ORES, RECIPES } from '../../sever/data.js'
+import { BUILDS, FOLK, ITEMS, LEVELS, NODES, ORES, RECIPES } from '../../sever/data.js'
 
 // The mine in the yard: where its cart is, what is said about it, how it stands and moves, and all of it in the real game.
 // Only the renderer is made of paper.
@@ -393,6 +393,25 @@ describe('Sever mine in the game', () => {
     g.use(near())
     expect([text('.dialog p').includes('Склад полон. В вагонетке ждёт: 2 из ' + most), document.querySelectorAll('.dialog .belt .art').length]).toEqual([true, 2])
     g.panel.close(true)
+  })
+
+  it('leaves the fire in the furnace when that is made better, and it burns hotter than before', () => {
+    const f = { t: 'furnace', x: -6, z: 13, rot: 0 } as any, o = g.world.add('furnace', -6, 13, 0, { built: f })
+    s.built.push(f)
+    s.chest = Object.entries(LEVELS.furnace[0].cost).map(([k, n]) => ({ k, n }))
+    g.animate(DT)
+    const cold = o.flame
+    expect([cold.parent === o.g, cold.visible, o.g.userData.air]).toEqual([true, false, undefined])
+    expect([g.improve(f, inv.raise), f.grade]).toEqual([true, 1])
+    g.animate(DT)
+    // The flame of the old one is gone together with it.
+    expect([o.flame !== cold, o.flame.parent === o.g, o.flame.visible, !!o.g.userData.air]).toEqual([true, true, true, true])
+    const low = o.flame.scale.x
+    o.hot = 1e9
+    g.animate(DT)
+    expect(o.flame.scale.x).toBeGreaterThan(low)
+    g.world.remove(o)
+    o.g.removeFromParent()
   })
 
   it('stands on the card when he comes home, in a line of its own', async () => {
