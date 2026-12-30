@@ -254,6 +254,12 @@ const SOUNDS = {
   bandage(t) { hiss(t, 0.3, 3100, 0.22, { attack: 0.03, bend: 1.7, q: 0.9 }); hiss(t + 0.34, 0.16, 1500, 0.12); },
   craft(t) { for (let i = 0; i < 3; i++) { hiss(t + i * 0.16, 0.05, 2100, 0.28); tone(420 + i * 45, t + i * 0.16, 0.09, 0.17, "triangle", sfx, 0.002, 0.7); } bell(t + 0.5, [659, 988], 0.09, 0.06); },
   build(t) { for (let i = 0; i < 4; i++) { tone(170, t + i * 0.13, 0.1, 0.35, "triangle", sfx, 0.002, 0.6); hiss(t + i * 0.13, 0.04, 1700, 0.3); } },
+  // The people at their work, quietly and further away the quieter: a nail, a hand saw, a file, the anvil, a poker in the coals.
+  nail(t, v) { tone(rnd(290, 340), t, 0.07, 0.3 * v, "triangle", sfx, 0.001, 0.6); hiss(t, 0.035, 2100, 0.3 * v, { wet: 0.12 }); tone(1450, t, 0.05, 0.05 * v, "sine", sfx, 0.001, 0.9); },
+  handsaw(t, v) { hiss(t, 0.3, 1250, 0.24 * v, { q: 1.6, attack: 0.09, bend: 1.5 }); hiss(t + 0.4, 0.26, 1900, 0.15 * v, { q: 1.6, attack: 0.08, bend: 0.65 }); },
+  rasp(t, v) { hiss(t, 0.2, 3300, 0.17 * v, { q: 2.6, attack: 0.05, bend: 1.25 }); tone(rnd(1180, 1260), t, 0.18, 0.012 * v, "sawtooth", sfx, 0.05, 1.1); },
+  anvil(t, v) { for (const f of [1180, 2360, 3510]) tone(f * rnd(0.98, 1.02), t, 0.3, 0.05 * v, "sine", sfx, 0.001); hiss(t, 0.03, 2800, 0.2 * v, { wet: 0.15 }); },
+  poke(t, v) { hiss(t, 0.34, 900, 0.22 * v, { q: 0.9, attack: 0.1, bend: 0.7 }); for (let i = 0; i < 4; i++) hiss(t + rnd(0.05, 0.4), 0.02, 3400, 0.16 * v); },
   shot(t) { hiss(t, 0.07, 1900, 1.1, { wet: 0.5, q: 0.4 }); hiss(t, 0.3, 420, 0.8, { type: "lowpass", wet: 0.6 }); tone(170, t, 0.14, 0.7, "sine", sfx, 0.001, 0.3); },
   burst(t) { hiss(t, 0.05, 2100, 0.7, { wet: 0.25, q: 0.5 }); tone(190, t, 0.07, 0.45, "sine", sfx, 0.001, 0.35); },
   bow(t) { tone(210, t, 0.16, 0.35, "triangle", sfx, 0.001, 0.5); hiss(t, 0.16, 2600, 0.22, { bend: 0.4 }); tone(95, t, 0.06, 0.3, "sine", sfx, 0.001, 0.6); },
