@@ -208,7 +208,7 @@ describe('Sever wreck in the grass', () => {
         expect(w.objects.filter((v: any) => v !== o).map((v: any) => [v.t, v.x, v.z])).toEqual(plain)
         // He can walk up to it.
         expect(w.joined({ x: w.start[0], z: w.start[1] }, { x: o.x + 1.2, z: o.z }, 'hero')).toBe(true)
-        seen.add(o.x.toFixed(1) + o.z.toFixed(1))
+        seen.add([zone, o.x.toFixed(1), o.z.toFixed(1)].join())
         // It is still there after a new start, also when he has felled half of the wood meanwhile.
         const t = JSON.parse(JSON.stringify(s))
         for (let i = 4; i < 40; i++) t.taken[zone + ':' + i] = t.time
