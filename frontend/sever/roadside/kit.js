@@ -35,10 +35,10 @@ const ALL = { ...PROPS, ...YARD, ...hospital.things, ...town.things, ...farm.thi
 
 export function kit(road, root) {
   const b = new Batch(), W = { batch: b, solids: [], post() {} }, length = oldLength(road);
-  widen(b, road);
+  const moved = widen(b, road);
   reseed(4711);
   const k = {
-    b, W, length, root, road,
+    b, W, length, root, road, moved,
     // A thing from the houses and yards of the game, by its name.
     put(name, x, m, turn = 0, o = {}) { b.at(x, -m, turn, o.lift || 0, o.k || 1); if (o.shade !== 0 && ALL[name][0]) b.shade(ALL[name][0] * (o.k || 1), ALL[name][1] * (o.k || 1), 0.55); ALL[name][3](b, o, W); },
     // A fence is drawn out with the way: its pieces have to stay together.

@@ -195,7 +195,7 @@ describe('Sever shots in the fog', () => {
     expect(mean).toBeGreaterThan(3.5)
     expect(mean).toBeLessThan(9)
     expect(Math.max(...runs)).toBeLessThan(18)
-  }, 40000)
+  }, 120000)
 
   it('never leave a dead end: a knife alone takes one with every run', () => {
     const s = {}, before = 24

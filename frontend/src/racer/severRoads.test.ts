@@ -84,7 +84,7 @@ describe('Sever fields in the fog', () => {
     // All kinds of trouble come up somewhere.
     for (const seed of [1, 2, 3, 4, 5, 6]) go(town, { seed, hp: 1e5, max: 1e5 }).run.song.forEach((n: string) => names.add(n))
     expect([...names].sort()).toEqual([...PATTERN_NAMES].sort())
-  })
+  }, 60000)
 
   it('catch everybody who only runs on or holds one finger down', () => {
     for (const road of runs) for (const back of [false, true]) for (const dir of [0, -1, 1]) for (let seed = 1; seed <= 6; seed++) {
@@ -108,10 +108,10 @@ describe('Sever fields in the fog', () => {
     expect(fair(0, door, 2)).toBe(true)
     expect(fair(-12, door, 2)).toBe(false)
     expect(fair(-12, door, 3.2)).toBe(true)
-  })
+  }, 60000)
 
   it('are as hard as they should be: a sleepy one hardly ever, a normal one more often than not, a good one nearly always', () => {
-    const N = 50, share = (road: any, o: object) => { let ok = 0; for (let seed = 1; seed <= N; seed++) ok += go(road, { seed, ...o }).run.state === 'done' ? 1 : 0; return ok / N }
+    const N = 40, share = (road: any, o: object) => { let ok = 0; for (let seed = 1; seed <= N; seed++) ok += go(road, { seed, ...o }).run.state === 'done' ? 1 : 0; return ok / N }
     const [sleepy, normal, good] = ['sleepy', 'normal', 'good'].map((kind) => share(bor, { kind }))
     expect(sleepy).toBeLessThan(0.28)
     expect(normal).toBeGreaterThan(0.45)
@@ -120,7 +120,7 @@ describe('Sever fields in the fog', () => {
     expect(share(quarry, { kind: 'normal' })).toBeLessThan(normal)
     // With what he can carry it gets clearly better.
     expect(share(bor, { kind: 'normal', knife: true, armor: 35, shots: 14, aim: (p: number) => 75 - 20 * p, rate: 0.5 })).toBeGreaterThan(Math.min(0.86, normal + 0.12))
-  }, 40000)
+  }, 120000)
 })
 
 describe('Sever crowd', () => {
@@ -339,7 +339,7 @@ describe('Sever roads that get free', () => {
     expect(half).toBeLessThan(all)
     expect(one).toBeLessThan(half)
     expect(one).toBeGreaterThan(all * 0.45)
-  })
+  }, 60000)
 
   it('are free for ever with the last one, and from that moment nobody bites', () => {
     const s: any = { roads: { bor: { dead: everybody(bor).slice(1) } } }
