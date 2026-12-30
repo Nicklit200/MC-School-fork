@@ -2,6 +2,7 @@
 // Rules without a screen, so that tests can cover them.
 import { BUILDS, FOLK, FORT, GRADES, LEVELS, LOOSE, MEND, NODES, ORES } from "./data.js";
 import { built, fortHp, isFort, missing, note, staffed } from "./inventory.js";
+import { lives } from "./people.js";
 import { arrange, attempt, bring, cellsOf, isShelf, pay, room as places, used } from "./stock.js";
 import { dispose } from "./models.js";
 import { doorstep, footprint } from "./world.js";
@@ -94,7 +95,7 @@ export const stands = (s, t) => !!BUILDS[t].once && !!built(s, t);
 // The station or the person that is missing for it, in words, or nothing.
 export function lacks(s, t) {
   const { at, who, lvl } = BUILDS[t];
-  if (who && !s.folk[who]) return "Нужен " + FOLK[who].job;
+  if (who && !lives(s, who)) return "Нужен " + FOLK[who].job;
   if (staffed(s, BUILDS[t])) return "";
   return built(s, at) ? "Нужен " + low(BUILDS[at].name) + " " + lvl + " уровня" : "Сначала " + low(BUILDS[at].name);
 }

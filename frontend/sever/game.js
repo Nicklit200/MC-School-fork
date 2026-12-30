@@ -638,8 +638,12 @@ function escort() {
   if (!s.follow) return;
   const r = human(FACES[s.follow.k]);
   scene.add(r.g);
+  const { x, z } = s.follow, known = s.zone && Number.isFinite(x) && Number.isFinite(z);
   mate = { ...r, rig: r, t: "mate", k: s.follow.k, name: nameOf(s, s.follow.k), r: 0.3, size: 1, x: s.x, z: s.z, l: s.l || 0, dir: facing, phase: 0, move: 0, think: 0, still: 0 };
-  beside();
+  // After a new start he goes on from where he had got to.
+  if (!known) return beside();
+  Object.assign(mate, { x, z });
+  unstick(mate);
 }
 function beside() {
   if (!mate) return;
@@ -691,6 +695,7 @@ function moveMate(dt) {
   } else if (!m.down && !m.there) { m.there = true; float(m, "Я у тропы, сюда!", "good"); }
   if (!go && !m.down) { const turn = Math.atan2(s.x - m.x, s.z - m.z) - m.dir; m.dir += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 4); }
   m.move += ((go ? Math.min(1, speed / 3) : 0) - m.move) * Math.min(1, dt * 10);
+  Object.assign(s.follow, { x: +m.x.toFixed(2), z: +m.z.toFixed(2) });
   pose(m.rig, { phase: m.phase, move: m.move, idle: m.idle, crouch: 0 });
   m.g.position.set(m.x, m.lie * 0.17 + foot(m), m.z);
   m.g.rotation.set(-m.lie * 1.5, m.dir, 0, "YXZ");
@@ -763,7 +768,7 @@ function chat(k) {
   if (/^up/.test(e?.id)) actions.unshift([t.ask, () => panel.open("craft", { tab: p.at, recipe: "up" })]);
   if (e?.goal === "up:house") actions.unshift(["Что нужно для дома", () => panel.open("home")]);
   if (bringOwn(k)) changed();
-  panel.open("dialog", { title: p.name + ", " + p.job, text: "«" + ((fresh1 ? (t.gifts[given] || t.gifts[""]) + " " : "") + (t[e?.id] || t.last)).replace(/\.$/, "") + "».", actions });
+  panel.open("dialog", { title: p.name + ", " + p.job, text: "«" + ((fresh1 ? (t.gifts[given] || t.gifts[""]) + " " : "") + (t[e?.id === "saw" && !owns("engine") && owns("chainsaw") ? "old" : e?.id] || t.last)).replace(/\.$/, "") + "».", actions });
 }
 // ---------- getting somebody out ----------
 // What the places look like, how many blows they take and who comes when it gets loud: den.js and the pictures it names.
@@ -2138,13 +2143,16 @@ SOURCE.wheel = SOURCE.chain = ["crate:1", "crate:2"];
 // Can he get it right where he is?
 const isHere = (v) => { const [t, z] = v.split(":"), tool = NODES[t]?.tool; return (z === undefined || +z === s.zone) && (!tool || !!findTool(s, tool)) && (world.objects.some((o) => o.t === t && !o.empty && !o.seen) || foes.some((f) => f.kind === t)); };
 // Where a raw thing comes from: here before anywhere else, and a big source before the twigs as soon as he has the tool.
-const sourceOf = (k) => (SOURCE[k] || []).filter(isHere).at(-1) || SOURCE[k]?.[0] || "";
+// From elsewhere: where he can go now, else where he can go on foot one day soon.
+const placeOf = (v) => +v.split(":")[1] || 0, inReach = (v) => !grounded(s, placeOf(v));
+const sourceOf = (k) => { const all = SOURCE[k] || []; return all.filter(isHere).at(-1) || all.find((v) => inReach(v) && !firstLock(s, placeOf(v))) || all.find(inReach) || all[0] || ""; };
 // What had not grown again yet when he came to a place. Until it has, everything else that is missing comes first.
 const bare = {}, dry = (v) => s.time - bare[v] < REGROW;
 function survey() {
   for (const v of new Set(Object.values(SOURCE).flat())) {
     const [t, z] = v.split(":");
-    if (NODES[t] && +z === s.zone) bare[v] = world.objects.some((o) => o.t === t) ? -1e9 : s.time;
+    // As long as nobody can melt it, there is no titanium to be seen: that does not mean that all of it is gone.
+    if (NODES[t] && +z === s.zone && (t !== "titan" || s.folk.smelter)) bare[v] = world.objects.some((o) => o.t === t) ? -1e9 : s.time;
   }
 }
 // The way to something he wants to make, so many times. First everything raw that is missing for all of it, what this
@@ -2210,6 +2218,7 @@ function target() {
   if (g === "craft" || g === "build" || g === "up") {
     const w = want(z, g === "up" ? "up" : g === "build", task.key === "craft:" + z ? Math.ceil((task.n - progress(s, task)) / (RECIPES[z].n || 1)) : 1);
     if (w.src === undefined) return w;
+    if (w.k === "engine") return motor();
     [g, z] = w.src.split(":");
   }
   if (g === "fire") {
@@ -2220,6 +2229,8 @@ function target() {
   if (g === "own") return { tip: "Попадаются редко: в ящиках и в траве", ...spot(...sourceOf(z).split(":"), task) };
   return spot(g, z, task);
 }
+// The motor sits in the saw he was given and comes free when that one breaks. Who has neither gets it from the carpenter.
+const motor = () => (owns("chainsaw") ? { ...spot("tree"), tip: "Мотор стоит в старой пиле: допилите её" } : { ...(s.zone ? { zone: 0 } : { at: world.objects.find((o) => o.folk === "carpenter") }), tip: "Мотор даст " + nameOf(s, "carpenter") });
 // What opens the place where somebody waits: any of his tools will do, so only when he has none the first one is asked for.
 const opens = (g) => { const l = SPOT[g]?.tool || []; return !l.length || led(s, s.cast[g]) || l.some((k) => has(k) && (k !== "cutter" || has("disc"))) ? [] : [l[0]]; };
 // Where something of this kind is: the nearest one here, or the place where it can be found.
@@ -2355,7 +2366,7 @@ function hud() {
   $("build").classList.toggle("glow", aim.button === "build");
   const boards = (o) => o?.t === "door" || o?.kind?.boards;
   const toil = { pry: boards(job?.o) ? "Отрываю доски" : "Вскрываю ломом", grind: "Пилю решётку", dial: "Вскрываю сейф", rummage: "Обыскиваю" }[!job?.bite && job?.sound] || (job?.o.who && WORDS[job.o.t][job.bite ? "saw" : "busy"].replace("...", "")), opens = { bar: boards(near) ? "Оторвать доски ломом" : "Вскрыть ломом", saw: "Распилить решётку", safe: "Вскрыть сейф" };
-  const label = job ? toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : near.hole ? "Стена сломана: собрать" : near.ruin ? titleOf(near) + ": собрать заново" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store === "chest" ? shelfLine() : near.who ? WORDS[near.t].enter : near.store ? near.name : { print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.most(s) ? ": пожарить мясо" : count(s, "meat") ? ": нужны дрова" : ""), well: "Напиться из колодца", sofa: "Отдохнуть на диване", board: "Доска с планами дома", siren: "Сирена: позвать Орду",  radio: "Радиостанция" }[near.t] || panel.station(near.t) || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built, s) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
+  const label = job ? toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : said(s, near) ? said(s, near) : near.hole ? "Стена сломана: собрать" : near.ruin ? titleOf(near) + ": собрать заново" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + ": нужен" + (near.node.tool === "axe" ? " топор" : "а кирка") : near.node.name) : near.store === "chest" ? shelfLine() : near.who ? WORDS[near.t].enter : near.store ? near.name : { print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.most(s) ? ": пожарить мясо" : count(s, "meat") ? ": нужны дрова" : ""), well: "Напиться из колодца", sofa: "Отдохнуть на диване", board: "Доска с планами дома", siren: "Сирена: позвать Орду",  radio: "Радиостанция" }[near.t] || panel.station(near.t) || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built, s) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
   $("tip").textContent = label || (job ? "" : said(s, near) || (near?.t === "mine" ? mineLine(s) : near?.t === "wreck" ? near.name + ": осмотреть" : ""));
   if (!job && (near?.sill || near?.leads) && asks(near)) $("tip").textContent = asks(near);
   if (!job && near?.sill && needs) lament(near.t);

@@ -3,7 +3,7 @@ import { ROADS, left, lockOf, returned, total } from "./roads.js";
 import { rearm } from "./rearm.js";
 import { gather } from "./stock.js";
 import { rekindle } from "./campfire.js";
-import { line, lines } from "./people.js";
+import { line, lines, lives } from "./people.js";
 import { settled } from "./income.js";
 import { errand as ride, own, saddle } from "./cycle.js";
 import { ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STURDY } from "./data.js";
@@ -292,7 +292,7 @@ export const built = (s, t) => (t === "house" ? s.home : s.built.find((b) => b.t
 // Stations keep their level in "grade", like walls do.
 export const levelOf = (s, t) => (built(s, t)?.grade || 0) + 1;
 export const nextLevel = (b) => LEVELS[b?.t]?.[b.grade || 0] || null;
-export const canRaise = (s, b) => { const n = nextLevel(b); return !!n && !!s.folk[n.who] && s.prints.length >= (n.prints || 0) && !missing(s, n.cost).length; };
+export const canRaise = (s, b) => { const n = nextLevel(b); return !!n && lives(s, n.who) && s.prints.length >= (n.prints || 0) && !missing(s, n.cost).length; };
 export function raise(s, b) {
   if (!canRaise(s, b)) return false;
   for (const [k, n] of Object.entries(nextLevel(b).cost)) take(s, k, n);
@@ -303,7 +303,7 @@ export function raise(s, b) {
 }
 // Is the station for this recipe there and good enough?
 // The stove belongs to the house, everything else has to be built.
-export const staffed = (s, r) => (!r.who || !!s.folk[r.who]) && (!r.at || r.at === "stove" || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1)));
+export const staffed = (s, r) => (!r.who || lives(s, r.who)) && (!r.at || r.at === "stove" || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1)));
 // The side lines run beside the campaign and are read from the state, so any save can join: the people, see people.js,
 // and the closed doors.
 export const errands = (s) => { const list = [ride(s), ...lines(s), burglarLine(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };

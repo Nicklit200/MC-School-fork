@@ -26,6 +26,8 @@ export const open = (s, k) => !!s.count["out:" + k];
 export const heard = (p) => (p === "cell" ? "call" : "call:" + p);
 // He lives here, but he has not told yet who he is: first he wants to know where he may sleep.
 export const guest = (s, k) => !!s.folk[k]?.raw;
+// He has a place of his own and works for him.
+export const lives = (s, k) => !!s.folk[k] && !guest(s, k);
 export const nameOf = (s, k) => (s.folk[k] && !guest(s, k) ? FOLK[k].name : "Незнакомец");
 export const jobOf = (s, k) => (s.folk[k] && !guest(s, k) ? FOLK[k].job : "");
 
@@ -141,6 +143,7 @@ export const TALK = {
     bench: "Без стола я не плотник, а гость. Нужны брёвна, гвозди и немного руды. Руда рыжая, в карьере.",
     up2: "Столу нужны сталь, берёзовые доски, болты и изолента. Берёза растёт в бору, сталь варят из железа и угля.",
     saw: "Стол теперь что надо. Мотор есть, неси сталь, пружину, пластик и медь. И помни: пилу слышит весь лес.",
+    old: "Стол теперь что надо. Мотор пока сидит в старой пиле: допили её до конца. И неси сталь, пружину, пластик и медь.",
     house: "Теперь возьмёмся за дом. Подойди к доске с планами, я там всё нарисовал.",
     last: "Стены не скрипят, вода сама идёт. Давно я так не спал.",
     horde: "Слышишь? Тишина. А стены стоят.",
