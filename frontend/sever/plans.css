@@ -42,3 +42,5 @@
   .window .plan.house h1 { font-size: 1.6em; }
   .gives li { padding: 0.25em 0.5em; }
 }
+/* While it is built, what Егор says stands over the roof and not on it. */
+.raising #banner { top: calc(var(--st) + 2px); padding: 0.4em 6em; }

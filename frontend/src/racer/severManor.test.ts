@@ -165,7 +165,7 @@ describe('Sever strong house in the game', () => {
     if (g.panel.mode) g.panel.close(true)
     g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
     Object.assign(s, { zone: 0, x: 14.6, z: -6, hp: 80, food: 60, water: 60, step: 99, wave: 0, buff: null, skills: {}, built: [{ t: 'saw', x: -6, z: 4, rot: 0 }, { t: 'wardrobe', x: 0, z: 14, rot: 0 }], folk: { [WHO]: { x: -8, z: 8, rot: 0, t: -999 } }, follow: null, income: {} })
-    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1 })
+    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'call:lodge': 1, 'call:adit': 1, call: 1 })
     paid()
   })
 
@@ -173,15 +173,20 @@ describe('Sever strong house in the game', () => {
     s.folk = {}
     open('board')
     expect([g.panel.mode, text('.who b')]).toEqual(['home', 'Нужен ' + FOLK[WHO].job])
-    expect(text('.who p').toLowerCase()).toContain(FOLK[WHO].seek.toLowerCase())
-    expect(op('strengthen')).toBeNull()
-    op('seek:' + WHO).click()
-    expect([g.panel.mode, s.track]).toEqual([null, FOLK[WHO].line])
-    // He walks beside him already.
+    // Somebody calls for help, and only at home it will be known who he is: no name, no trade of him.
+    const seek = $('[data-op^="seek:"]') as HTMLButtonElement
+    expect([text('.who p').includes('зовёт на помощь'), text('.who').includes(FOLK[WHO].name), op('strengthen'), seek.textContent]).toEqual([true, false, null, 'Показать дорогу'])
+    seek.click()
+    expect([g.panel.mode, s.track]).toEqual([null, seek.dataset.op!.slice(5)])
+    // Somebody walks beside him already.
     s.follow = { k: WHO, hp: 100 }
     open('board')
-    expect([op('strengthen').disabled, op('seek:' + WHO)]).toEqual([true, null])
-    expect(text('.who p')).toMatch(/до дома/)
+    expect([op('strengthen').disabled, $('[data-op^="seek:"]')]).toEqual([true, null])
+    expect(text('.who p')).toMatch(/ведёте/)
+    // At home, but he has not told yet who he is.
+    Object.assign(s, { follow: null, folk: { [WHO]: { x: -8, z: 8, rot: 0, t: 0, raw: 1 } } })
+    g.panel.refresh()
+    expect([op('strengthen').disabled, text('.who b'), text('.who').includes(FOLK[WHO].name)]).toEqual([true, 'Нужен ' + FOLK[WHO].job, false])
   })
 
   it('shows both houses, three gifts and the price, and one button that says why it waits', () => {
@@ -240,6 +245,8 @@ describe('Sever strong house in the game', () => {
     expect(inv.sumOf(s.chest, 'water')).toBe(1)
     expect(text('#floats')).toContain(ITEMS.water.name)
     s.water = 40
+    // Somebody may have called for help meanwhile.
+    if (g.panel.mode) g.panel.close(true)
     g.use(g.world.objects.find((o: any) => o.t === 'well'))
     expect([Math.round(s.water), inv.sumOf(s.chest, 'water')]).toEqual([70, 1])
   })

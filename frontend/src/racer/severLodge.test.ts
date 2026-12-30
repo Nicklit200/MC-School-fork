@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// The rescue of the carpenter in the real game, only the renderer is made of paper: see severPlay.test.ts.
+// Getting somebody out of the lodge in the real game, only the renderer is made of paper: see severPlay.test.ts.
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
   HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
@@ -50,7 +50,7 @@ const work = (n = ALL) => { before(); g.use(lodge()); return run(20, () => { alo
 // The page that is gone still has clocks running here. Only the one that is open now may write.
 let tag = 0
 const write = Storage.prototype.setItem
-Storage.prototype.setItem = function (k: string, v: string) { if (k !== KEY || v.includes('"tag":' + tag + '}')) write.call(this, k, v) }
+Storage.prototype.setItem = function (k: string, v: string) { if (k !== KEY || new RegExp('"tag":' + tag + '[,}]').test(v)) write.call(this, k, v) }
 async function load(save?: object) {
   vi.resetModules()
   tag = -1
@@ -77,9 +77,9 @@ async function wood(o: any = {}) {
   if (s.zone) { s.follow = null; g.travel(0, true); for (let n = 0; n < 200 && s.zone; n++) await sleep(10); if (g.panel.mode) g.panel.close(true) }
   // @ts-ignore: plain JS game module
   const { ROADS } = await import('../../sever/roads.js')
-  Object.assign(s, { hp: 100, food: 100, water: 100, step: 20, wave: 0, follow: null, folk: {}, open: {}, dead: [], roads: Object.fromEntries(['bor', 'quarry', 'depot'].map((id) => [id, { v: 1, been: true, dead: ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }])) })
+  Object.assign(s, { hp: 100, food: 100, water: 100, step: 20, wave: 0, follow: null, folk: {}, cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith' }, open: {}, dead: [], roads: Object.fromEntries(['bor', 'quarry', 'depot'].map((id) => [id, { v: 1, been: true, dead: ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }])) })
   delete s.count['out:carpenter']
-  Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'open:chest': 1, 'once:gate': 1, 'once:smoke': 1, 'once:chainsaw': 1, call: 1, 'call:carpenter': 1 })
+  Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'open:chest': 1, 'once:gate': 1, 'once:smoke': 1, 'once:chainsaw': 1, call: 1, 'call:lodge': 1 })
   s.chest.fill(null)
   s.bag = s.bag.map(() => null)
   s.gear = { weapon: g.make('machete'), gun: null, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
@@ -98,11 +98,11 @@ describe('Sever lodge', () => {
 
   it('stands deep in the wood behind boards: its door can be reached, nothing big grows before it, two beat against it', () => {
     const o = lodge(), [a, b] = g.foes.filter((f: any) => f.post)
-    expect(Math.min(...[o.x, o.z].map((v) => g.world.edge - Math.abs(v)))).toBeGreaterThan(12)
+    expect(Math.hypot(o.x, o.z - 18)).toBeGreaterThan(30)
     expect([o.empty, !!o.open, o.node.tool]).toEqual([false, false, 'boards'])
     expect(g.world.blocked(o.sill.x, o.sill.z, 0.3, 'hero')).toBe(false)
     expect(g.world.path({ x: 0, z: 18 }, o.sill).at(-1)).toMatchObject({ x: expect.closeTo(o.sill.x, 0), z: expect.closeTo(o.sill.z, 0) })
-    for (const v of g.world.objects) if (/tree|birch|rock/.test(v.t)) expect(Math.hypot(v.x - 4.5, v.z + 1.7), v.t).toBeGreaterThan(4)
+    for (const v of g.world.objects) if (/tree|birch|rock/.test(v.t)) expect(Math.hypot(v.x - 11.4, v.z + 8.7), v.t).toBeGreaterThan(4)
     // They stand at the door and look at it, until they see him.
     Object.assign(s, { x: 0, z: 18 })
     let beats = 0
@@ -192,7 +192,7 @@ describe('Sever lodge', () => {
     alone()
     work()
     run(6, () => { alone(); return title() })
-    expect(title()).toBe('Егор свободен')
+    expect(title()).toBe('Он свободен')
     answer()
     fine(g.foes, 5)
   })
@@ -208,9 +208,9 @@ describe('Sever lodge', () => {
     const t = run(6, () => { alone(); far = Math.max(far, Math.hypot(m.x - x, m.z - z)); x = m.x; z = m.z; return title() })
     expect([t! > 1.2, t! < 3.5, far < 0.12]).toEqual([true, true, true])
     expect([m.z > o.z + 1.9, Math.hypot(m.x - s.x, m.z - s.z) < 1.8, Math.hypot(m.x - s.x, m.z - s.z) > 0.6]).toEqual([true, true, true])
-    expect([title(), $('.dialog p').textContent!.includes('Держи мою пилу')]).toEqual(['Егор свободен', true])
+    expect([title(), $('.dialog p').textContent!.includes('Держи мою пилу')]).toEqual(['Он свободен', true])
     // The saw is in his hand at once, what he had is in the backpack.
-    expect([weapon(), s.gear.weapon.w, inBag('machete'), s.follow]).toEqual(['chainsaw', 40, 1, { k: 'carpenter', hp: 100 }])
+    expect([weapon(), s.gear.weapon.w, inBag('machete'), s.follow]).toEqual(['chainsaw', 40, 1, { k: 'carpenter', hp: 100, left: 12 }])
     answer()
     expect(g.panel.mode).toBeNull()
   })
@@ -225,18 +225,18 @@ describe('Sever lodge', () => {
     expect([$('.dialog p').textContent!.includes('Держи мою пилу'), weapon(), inBag('chainsaw')]).toEqual([false, 'axe', 1])
   })
 
-  it('on the way home he follows, falls, is picked up and does not stay behind at the border', async () => {
+  it('he goes to the path on his own, also while the hero fights, can fall and be picked up, and is not left behind', async () => {
     alone()
     work()
     run(6, () => { alone(); return title() })
     answer()
-    alone()
-    const m = g.mate
-    Object.assign(s, { x: 4, z: 6 })
-    run(8, () => { alone() })
-    expect(Math.hypot(m.x - s.x, m.z - s.z)).toBeLessThan(2.6)
+    const m = g.mate, way = () => Math.hypot(m.x, m.z - 18), far = way()
+    // More than half a minute for the hero to keep them off him.
+    expect(far).toBeGreaterThan(28)
+    run(6, () => { alone() })
+    expect([way() < far - 5, Math.hypot(m.x - s.x, m.z - s.z) > 4]).toEqual([true, true])
     s.follow.hp = 5
-    const f = g.spawn('walker', m.x + 0.5, m.z, { alert: true })
+    const f = g.spawn('walker', m.x + 0.6, m.z, { alert: true })
     f.wait = 0
     run(5, () => m.down)
     expect([m.down, s.follow.hp]).toEqual([true, 0])
@@ -244,14 +244,31 @@ describe('Sever lodge', () => {
     // Without him there is no way out.
     Object.assign(s, { x: 0, z: g.world.edge + 0.9 })
     g.update(DT)
-    expect([g.panel.mode, $('#toast').textContent]).toEqual([null, 'Егор ранен. Вернитесь и поднимите его'])
+    expect([g.panel.mode, $('#toast').textContent]).toEqual([null, 'Он ранен. Вернитесь и поднимите его'])
     Object.assign(s, { x: m.x + 0.6, z: m.z })
-    run(0.2)
+    run(0.2, () => { alone() })
     g.use(m)
-    run(3)
+    run(3, () => { alone() })
     expect([m.down, s.follow.hp > 50]).toEqual([false, true])
+    run(60, () => { alone(); return way() < 1.4 })
+    expect(way()).toBeLessThan(1.5)
     await travel(0)
     expect([s.follow, !!s.folk.carpenter, g.mate]).toEqual([null, true, null])
+  }, 20000)
+
+  it('small packs that come after them on the way start in the wood as well, never beside the two', () => {
+    alone()
+    work()
+    run(6, () => { alone(); return title() })
+    answer()
+    alone()
+    let seen = 0
+    run(40, () => {
+      for (const f of g.foes) { seen++; expect([Math.hypot(f.x - s.x, f.z - s.z) > 8, Math.hypot(f.x - g.mate.x, f.z - g.mate.z) > 7.5, g.world.blocked(f.x, f.z, 0.25)]).toEqual([true, true, false]) }
+      alone()
+      return s.follow.left <= 0
+    })
+    expect([seen, s.follow.left]).toEqual([12, 0])
   })
 
   it('if the hero falls on the way, the door stays open and he waits inside: next time a word is enough', async () => {
@@ -274,12 +291,12 @@ describe('Sever lodge', () => {
     alone()
     before()
     run(0.2)
-    expect($('#tip').textContent).toBe('Позвать Егора')
+    expect($('#tip').textContent).toBe('Позвать его')
     const saws = [weapon(), inBag('chainsaw')]
     g.use(g.nearest())
     expect([g.mate.z < o.z + 1.2, s.follow.k]).toEqual([true, 'carpenter'])
     run(6, title)
-    expect([title(), [weapon(), inBag('chainsaw')]]).toEqual(['Егор ждёт вас', saws])
+    expect([title(), [weapon(), inBag('chainsaw')]]).toEqual(['Он свободен', saws])
     answer()
     // It was quiet: nobody comes.
     expect(g.foes.length).toBe(0)
@@ -311,7 +328,7 @@ describe('Sever lodge', () => {
     expect(Math.abs(a - post.rot)).toBeLessThan(0.05)
     s.track = 'main'
     g.use(post)
-    expect([s.track, $('#speech').textContent]).toEqual(['wood', 'Дымом тянет. Кто-то топит печь.'])
+    expect([s.track, $('#speech').textContent]).toEqual(['lodge', 'Дымом тянет. Кто-то топит печь.'])
     // Once he is out, it is only a post.
     before()
     work()
@@ -336,7 +353,7 @@ describe('Sever lodge after a new start', () => {
     work()
     expect([g.panel.mode, weapon()]).toEqual([null, 'machete'])
     await reload()
-    expect([s.follow, weapon(), s.gear.weapon.w, inBag('machete'), g.mate.k, lodge().empty, lodge().g.userData.light.visible]).toEqual([{ k: 'carpenter', hp: 100 }, 'chainsaw', 40, 1, 'carpenter', true, true])
+    expect([s.follow, weapon(), s.gear.weapon.w, inBag('machete'), g.mate.k, lodge().empty, lodge().g.userData.light.visible]).toEqual([{ k: 'carpenter', hp: 100, left: 12 }, 'chainsaw', 40, 1, 'carpenter', true, true])
     // On the way home, and at home.
     await reload()
     expect([s.follow.k, weapon(), inBag('machete'), g.mate.k]).toEqual(['carpenter', 'chainsaw', 1, 'carpenter'])
@@ -352,7 +369,7 @@ describe('Sever lodge after a new start', () => {
     await wood()
     const old = JSON.parse(JSON.stringify(s))
     for (const k of ['home', 'income']) delete old[k]
-    for (const k of Object.keys(old.count)) if (/carpenter|chainsaw|smoke/.test(k)) delete old.count[k]
+    for (const k of Object.keys(old.count)) if (/carpenter|lodge|chainsaw|smoke/.test(k)) delete old.count[k]
     Object.assign(old, { zone: 0, x: 4, z: 4, folk: { gunsmith: { x: -12, z: 8, t: 0 } }, prints: [1], step: 40 })
     await load(old)
     if (g.panel.mode) g.panel.close(true)
@@ -374,9 +391,9 @@ describe('Sever smoke', () => {
     await wood()
     const card = () => { g.panel.open('map', { place: 1 }); const r = [!!$('.plume'), $('.afar')?.textContent || '']; g.panel.close(true); return r }
     expect(card()).toEqual([true, 'Над лесом дым. Там кто-то живой.'])
-    delete s.count['call:carpenter']
+    delete s.count['call:lodge']
     expect(card()).toEqual([false, ''])
-    s.count['call:carpenter'] = 1
+    s.count['call:lodge'] = 1
     s.folk.carpenter = { x: 0, z: 0, t: 0 }
     expect(card()).toEqual([false, ''])
   }, 20000)

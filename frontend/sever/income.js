@@ -2,6 +2,7 @@
 // shelves without him. What finds no room there waits at its source, and only so much can wait.
 import { FOLK, ORES } from "./data.js";
 import { built, sumOf } from "./inventory.js";
+import { guest } from "./people.js";
 import { knows, stow } from "./stock.js";
 
 // every: seconds of play for one piece. most: so many can wait. what: which piece is the next one. full: enough of it
@@ -32,7 +33,7 @@ export function income(s) {
 // When he comes home, everybody who lives there may have made something for him: one small thing, and not every time. It lies on the shelves already. Returns [who, thing, how many].
 export function presents(s) {
   const got = [];
-  for (const k of Object.keys(s.folk)) {
+  for (const k of Object.keys(s.folk)) if (!guest(s, k)) {
     const { gifts, pause } = FOLK[k], made = s.count["parts:" + k] || 0, [part, n] = gifts[made % gifts.length];
     if (!knows(s) || s.time - (s.count["part:" + k] ?? -pause) < pause || stow(s, part, n)) continue;
     s.count["part:" + k] = s.time;

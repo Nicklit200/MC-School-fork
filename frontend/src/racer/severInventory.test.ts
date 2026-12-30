@@ -107,9 +107,11 @@ describe('Sever inventory', () => {
   })
 
   it('opens station levels with a specialist and then a blueprint', () => {
-    const s = inv.fresh(), b: any = { t: 'gunbench' }
+    const s = Object.assign(inv.fresh(), { cast: { cell: 'gunsmith' } }), b: any = { t: 'gunbench' }
     expect(inv.errand(s)).toBeNull()
-    s.built.push(b)
+    s.built.push(b, { t: 'bench' } as never)
+    s.roads = { bor: { v: 1, been: true, dead: ROADS.bor.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) } } as any
+    Object.assign(s.count, { 'zone:3': 1 })
     expect([inv.levelOf(s, 'gunbench'), inv.errand(s)?.id]).toEqual([1, 'find'])
     expect([inv.staffed(s, RECIPES.pistol), inv.staffed(s, RECIPES.smg)]).toEqual([true, false])
     s.chest = Object.keys({ ...LEVELS.gunbench[0].cost, ...LEVELS.gunbench[1].cost }).map((k) => ({ k, n: 20 }))
@@ -133,7 +135,7 @@ describe('Sever inventory', () => {
   })
 
   it('lets saves from before the survivors join', () => {
-    const { folk, follow, prints, track, ...old } = inv.fresh()
+    const { folk, follow, prints, track, cast, ...old } = inv.fresh()
     const s = inv.restore(JSON.stringify({ ...old, built: [{ t: 'gunbench', x: 1, z: 1, rot: 0 }] }), null)
     expect([s.folk, s.follow, s.prints, inv.levelOf(s, 'gunbench')]).toEqual([{}, null, [], 1])
   })

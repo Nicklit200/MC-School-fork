@@ -19,7 +19,7 @@ const low = (t) => t[0].toLowerCase() + t.slice(1), list = (cost) => Object.entr
 
 export function createBuilder(g) {
   const { s, R, cam, sun, scene } = g, el = R.domElement, root = document.getElementById("builder");
-  let on = false, k = 0, view = { x: 0, z: 0, d: 58 }, hand = null, picked = null, sure = false, last = null, fresh = false, wide = false, want = 0, trail = false;
+  let on = false, k = 0, view = { x: 0, z: 0, d: 58 }, hand = null, picked = null, sure = false, last = null, fresh = false, guest = null, wide = false, want = 0, trail = false;
 
   // ---------- the camera ----------
   // From here almost the whole base fits on the screen, on a narrow one a little further away.
@@ -320,6 +320,7 @@ export function createBuilder(g) {
       play("drop");
       g.burst(x, 0.2, z, [0x9a8a68, 0x7d6f52], 7, 0.7);
       settle(o);
+      if (guest) return close();
       choose(o);
       return draw();
     }
@@ -545,7 +546,7 @@ export function createBuilder(g) {
   function tray() {
     if (hand) {
       const { t, o } = hand;
-      return '<div class="tray">' + tool("back", glyph("close"), "Отмена") + what(picture(o || { t }), o ? yard.titleOf(o) : BUILDS[t].name, o ? "<small>Новое место</small>" : chips(BUILDS[t].cost, true) + '<small class="note">' + BUILDS[t].note + "</small>") + tool("put", glyph("check"), "Поставить", "gold") + tool("turn", glyph("turn"), "Повернуть") + "</div>";
+      return '<div class="tray">' + tool("back", glyph("close"), guest ? "Пусть здесь" : "Отмена") + what(picture(o || { t }), o ? yard.titleOf(o) : BUILDS[t].name, o ? "<small>" + (guest ? "Место можно поменять и потом" : "Новое место") + "</small>" : chips(BUILDS[t].cost, true) + '<small class="note">' + BUILDS[t].note + "</small>") + tool("put", glyph("check"), "Поставить", "gold") + tool("turn", glyph("turn"), "Повернуть") + "</div>";
     }
     const o = picked, b = o.built, jobs = o.hole || o.ruin ? yard.repairs(g.world, s, o) : [], next = isFort(b) && GRADES[(b.grade || 0) + 1], hurt = isFort(b) && b.hp < fortHp(b, s), short = (cost) => (missing(s, cost).length ? "dim" : "");
     const more = sure ? "Вернётся: " + list(yard.refund(b)) : jobs.length ? (o.hole && !o.ruin ? "Через неё в дом заходят зомби" : "Часть материала уцелела") : isFort(b) ? GRADES[b.grade || 0].name + ", " + Math.ceil(b.hp) + " из " + fortHp(b, s) : b?.store ? "Занято ячеек: " + b.store.filter(Boolean).length + " из " + b.store.length : b && yard.holds(b) ? "Внутри есть вещи" : b || o.folk ? "" : o.t === "fire" ? "Стоит во дворе" : "Из старого дома";
@@ -561,18 +562,18 @@ export function createBuilder(g) {
     const p = root.querySelector("header p");
     if (!p) return;
     p.className = hand?.no ? "bad" : "";
-    p.textContent = hand ? hand.no || (hand.o ? "Перетащите на новое место" : "Перетащите или коснитесь места") : picked ? "" : "Коснитесь вещи, чтобы передвинуть, повернуть или починить";
+    p.textContent = hand ? hand.no || (guest ? "Поставьте палатку, где вам нравится" : hand.o ? "Перетащите на новое место" : "Перетащите или коснитесь места") : picked ? "" : "Коснитесь вещи, чтобы передвинуть, повернуть или починить";
     root.querySelector('[data-b="put"]')?.classList.toggle("dim", !!hand?.no);
   }
   function draw() {
     if (!on) return;
     // Whoever came to put one thing up is done when it stands. Only a row of walls, or going round the yard, ends here.
-    const done = !fresh || last;
-    root.innerHTML = "<header><h2>" + glyph("wall") + (fresh ? "Стройка" : "Переставить вещи") + "</h2><p></p>" + (done ? tool("done", glyph("check"), "Готово", "gold") : "") + '</header><div class="lens">' + tool("near", glyph("plus"), "Ближе") + tool("far", glyph("minus"), "Дальше") + "</div>" + (hand || picked ? tray() : "");
+    const done = (!fresh && !guest) || last;
+    root.innerHTML = "<header><h2>" + glyph("wall") + (guest ? "Где ему жить?" : fresh ? "Стройка" : "Переставить вещи") + "</h2><p></p>" + (done ? tool("done", glyph("check"), "Готово", "gold") : "") + '</header><div class="lens">' + tool("near", glyph("plus"), "Ближе") + tool("far", glyph("minus"), "Дальше") + "</div>" + (hand || picked ? tray() : "");
     hint();
   }
   // "Отмена": what stood goes back, something new was not paid for yet.
-  const back = () => { const o = hand?.o; if (!o) { hand.aimed = false; return close(); } drop(); play("drop"); choose(o); draw(); };
+  const back = () => { const o = hand?.o; if (guest) { hand.aimed = false; return close(); } if (!o) { hand.aimed = false; return close(); } drop(); play("drop"); choose(o); draw(); };
   const OPS = { done: () => close(), near: () => nearer(0.72), far: () => nearer(1.4), back, turn, put, move: () => { play("click"); hold(picked.t, picked); }, grade: () => improve(picked.built, upgrade), mend: () => improve(picked.built, repair), scrap, fix };
   root.addEventListener("click", (e) => {
     const [op, a] = e.target.closest("[data-b]")?.dataset.b.split(":") || [];
@@ -582,11 +583,13 @@ export function createBuilder(g) {
   root.addEventListener("pointerdown", (e) => { const b = !e.isPrimary && e.pointerType !== "mouse" && e.target.closest("[data-b]"); if (b) { e.preventDefault(); b.click(); } });
 
   // t: the thing he chose in the window. Without one he goes round what stands already.
-  function open({ t = null } = {}) {
+  // o: the tent of somebody who has just come: it is in his hand at once, and with that he is done.
+  function open({ t = null, o = null } = {}) {
     if (on) return;
     on = true;
     hand = picked = last = null;
     fresh = !!t;
+    guest = o;
     want = 0;
     fingers.clear();
     keys.clear();
@@ -599,6 +602,7 @@ export function createBuilder(g) {
     root.hidden = false;
     play("open");
     post();
+    if (o) { hold(o.t, o); Object.assign(view, { x: o.x, z: o.z, d: Math.min(CLOSE * 1.25, far()) }); clamp(); return draw(); }
     if (!t) return draw();
     hold(t, null, FORT.includes(t) ? null : yard.nearby(g.world, s, { t, rot: 0 }, ...g.ahead()));
     // Near enough to see how it looks and how it stands, with the house in the picture. The whole base is one step away.
@@ -624,6 +628,9 @@ export function createBuilder(g) {
     play("drop");
     g.still(false);
     g.changed();
+    const who = guest?.folk;
+    guest = null;
+    if (who) g.housed(who);
   }
   return { open, close, look, key, restore, get on() { return on; }, get view() { return view; }, get hand() { return hand; }, get picked() { return picked; }, nearer, turn, put, aim, choose, hit, onScreen, redraw: draw, get grab() { return grab; }, get k() { return k; } };
 }

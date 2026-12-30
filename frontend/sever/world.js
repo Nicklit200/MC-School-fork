@@ -1,10 +1,10 @@
 // Lays out each place: ground, scenery, resources and who waits there.
 import * as T from "three";
 import { lockOf } from "./roads.js";
-import { LOOT, NODES, REGROW, FOLK, FORT, BUILDS, LOOSE, isTree } from "./data.js";
+import { LOOT, NODES, REGROW, FORT, BUILDS, LOOSE, SPOT, isTree } from "./data.js";
 import { put } from "./inventory.js";
 import { fillOf, isShelf } from "./stock.js";
-import { line, open, waits } from "./people.js";
+import { calling, guest, nameOf, open, waits } from "./people.js";
 import { worn } from "./guns.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
@@ -16,11 +16,11 @@ import { M, soil, crackTex, tileTex, tree, scenery, human, FACES, houseWall, flo
 export const SETTLE = 240;
 // Where people wait to be found: in which place, behind what, and who walks around it.
 export const WAITS = {
-  gunsmith: { zone: 3, t: "cell", at: [16, -13.5, 0], guard: [["walker", 14, -14.8], ["walker", 17, -11.2], ["runner", 14.4, -11.4]] },
-  // Deep in the wood: the way home should be a way. glade: middle and size of the ground before his door on which nothing
-  // big grows, and where nobody walks about but those who have smelled him.
-  carpenter: { zone: 1, t: "lodge", at: [4, -6, 0], glade: [4.5, -1.7, 4.4], guard: [["walker", 3.4, -4], ["walker", 4.2, -4], ["runner", 1, -1.4]] },
-  smelter: { zone: 2, t: "adit", at: [2, -17.6, 0], guard: [["heavy", 4.8, -13.8], ["walker", -1.4, -13.6], ["runner", 1.4, -12.4]] },
+  cell: { at: [16, -13.5, 0], guard: [["walker", 14, -14.8], ["walker", 17, -11.2], ["runner", 14.4, -11.4]] },
+  // glade: middle and size of the ground before the door on which nothing big grows, and where nobody walks about but those
+  // who have smelled him.
+  lodge: { at: [11, -13, 0], glade: [11.4, -8.7, 4.4], guard: [["walker", 10.4, -11], ["walker", 11.2, -11], ["runner", 8, -8.6]] },
+  adit: { at: [2, -17.6, 0], guard: [["heavy", 4.8, -13.8], ["walker", -1.4, -13.6], ["runner", 1.4, -12.4]] },
 };
 export const EDGE = 21.5;
 export const SIZE = 24;
@@ -38,7 +38,7 @@ export const MOODS = [
   { sun: 0xffc8a8, power: 3.5, dir: [-10, 9.5, 8], sky: 0xa8c0e4, earth: 0x5c646c, fill: 3, fog: 0x1d2a34, near: 25, far: 45, grass: 0x84a08c, air: 0.6 },
 ];
 const RADIUS = { tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, titan: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
-const BOXES = { cell: [1.1, 1.1], lodge: [1.9, 1.45], adit: [2.4, 1.1], mine: [1.3, 1.2], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1],
+const BOXES = { cell: [1.1, 1.1], lodge: [1.9, 1.45], adit: [2.4, 1.1], mine: [1.4, 1.95], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [1.05, 2.75], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], fence: [1, 0.1],
   // What is longer than deep, so that it matters which way it is turned.
   bench: [1, 0.5], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], cabinet: [0.59, 0.32], board: [0.8, 0.12], bike: [0.3, 1] };
 // Nobody runs into these, but they need their room when he puts something down.
@@ -150,7 +150,7 @@ export function createWorld(scene, s, arrive) {
   const plan = [], holes = [];
   let falling = [];
   let kept = null;
-  const glade = Object.values(WAITS).find((w) => w.zone === zone)?.glade;
+  const glade = Object.entries(WAITS).find(([p]) => SPOT[p].zone === zone)?.[1].glade;
   const free = (x, z, d) => !(glade && d > 1.25 && Math.hypot(glade[0] - x, glade[1] - z) < glade[2] + d * 0.3) && !(kept && Math.hypot(kept[0] - x, kept[1] - z) < d + RADIUS.print) && !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.r || (o.hw ? Math.max(o.hw, o.hd) : 0))) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
   function add(t, x, z, rot = 0, extra = {}) {
     // No two shelves carry the same things: which ones depends on the place.
@@ -200,6 +200,7 @@ export function createWorld(scene, s, arrive) {
     if (place) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77 }); }
     if (!zone && [...s.built, ...s.ruins, ...objects.filter((o) => s.spots[o.spot])].some((b) => Math.hypot(b.x - x, b.z - z) < 1.5)) return;
     if (!zone && Object.values(s.folk).some((h) => Math.hypot(h.x - x, h.z - z) < 2.8)) return;
+    if (!zone && s.built.some((b) => b.t === "mine" && Math.hypot(b.x - x, b.z - z) < 2.6)) return;
     if (t === "rock" && zone === 2) t = [t, "lead", "sulfur", t][i % 4];
     reseed(1000 + i * 77);
     add(t, x, z, rot, { id, node: NODES[t], loot: s.rests[id] ? s.rests[id] : t === "crate" ? lootFor(zone > 1 ? LOOT.army : lockOf(s, 2) ? LOOT.field : LOOT.crate) : t === "cache" ? lootFor({ chip: [1, 1, 1], bolts: [1, 3, 0.8], tape: [1, 2, 0.6], bandage: [1, 2, 0.6] }) : null });
@@ -244,9 +245,10 @@ export function createWorld(scene, s, arrive) {
     foe("heavy", x + 1.6, z + (z > 0 ? -1.4 : 1.4), { guard: true }); foe("walker", x + (x > 0 ? -2.2 : 2.6), z, { guard: true }); foe("runner", x, z + (z > 0 ? -2.6 : 2.6), { guard: true });
   }
   // Whoever has not been found yet, with those who have smelled him. The empty place stays.
-  for (const [k, w] of Object.entries(WAITS)) if (w.zone === zone && !FOLK[k].soon) {
-    add(w.t, ...w.at, { who: k, empty: !waits(s, k), open: open(s, k) });
-    if (waits(s, k) && !open(s, k) && (k === "carpenter" || line(s, k)?.id === "find")) for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });
+  for (const [p, w] of Object.entries(WAITS)) if (SPOT[p].zone === zone) {
+    const k = s.cast[p];
+    add(p, ...w.at, { who: k, empty: !waits(s, k), open: open(s, k) });
+    if (waits(s, k) && !open(s, k) && (p === "lodge" || calling(s, p))) for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });
   }
   if (place) {
     spots.push(place.start);
@@ -297,9 +299,9 @@ export function createWorld(scene, s, arrive) {
     if (!s.count["kill:home"]) foe("walker", 7.4, -9.2, { guard: true });
   } else if (zone === 1) {
     spots.push([0, 18]);
-    patches.push([0, 14, 3], [-8, -6, 3], [3.9, -3, 1.3], [3.7, -0.9, 0.8], [3.1, 0.9, 0.9], [2.9, 2.9, 0.7]);
+    patches.push([0, 14, 3], [-8, -6, 3], [10.9, -10, 1.3], [10.7, -7.9, 0.8], [10, -6.1, 0.9], [9.6, -4.1, 0.7]);
     // It points to the lodge.
-    add("arrow", 2.2, 17.4, Math.atan2(21.9, 1.7), { r: 0.15 });
+    add("arrow", 2.2, 17.4, Math.atan2(28.1, 8.7), { r: 0.15 });
     // Where he comes out of the fog for the first time. Whoever found the pistol at the farm finds nothing more.
     if (s.count["once:gate"] && !s.count["open:gift"]) s.gift.forEach((o, i) => { if (o?.k === "pistol") s.gift[i] = null; });
     add("gift", -2.1, 16.2, 0.45, { store: "gift", name: "Ящик у тропы" });
@@ -308,7 +310,7 @@ export function createWorld(scene, s, arrive) {
     scatter("birch", 13, null, 5, 2.6); scatter("tree", 17, null, 5, 2.4);
     scatter("rock", 7, null, 4, 1.4); scatter("stick", 16); scatter("grass", 18); scatter("bush", 11); scatter("pebble", 7);
     for (const [x, z] of [[-6, 9], [8, 11], [13, -6], [-15, 0], [-3, -3]]) foe("deer", x, z);
-    for (const [k, x, z] of [["walker", 5, 5], ["walker", -11, -5], ["runner", 9, -2], ["walker", -4, -11], ["walker", 12, -12], ["runner", -15, -14], ["wolf", 17, 9], ["wolf", 0, -8], ["walker", -16, 7]]) if (!waits(s, "carpenter") || open(s, "carpenter") || Math.hypot(x - glade[0], z - glade[1]) > 7.8) foe(k, x, z);
+    for (const [k, x, z] of [["walker", 5, 5], ["walker", -11, -5], ["runner", 9, -2], ["walker", -4, -11], ["walker", 12, -12], ["runner", -15, -14], ["wolf", 17, 9], ["wolf", 0, -8], ["walker", -16, 7]]) if (!waits(s, s.cast.lodge) || open(s, s.cast.lodge) || Math.hypot(x - glade[0], z - glade[1]) > 7.8) foe(k, x, z);
   } else if (zone === 2) {
     spots.push([-17, 14]);
     patches.push([0, 0, 5], [-12, 10, 5], [10, -10, 5], [9, 9, 4], [-12, -8, 4]);
@@ -352,8 +354,8 @@ export function createWorld(scene, s, arrive) {
   if (!zone) for (const b of s.built) if (BUILDS[b.t]) add(b.t, b.x, b.z, b.rot, { built: b, ...(isShelf(b) ? { store: "chest", fill: fillOf(s, b) } : { store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined }) });
   if (!zone) for (const [k, h] of Object.entries(s.folk)) {
     // First a tent and a heap of boards, later a house of their own.
-    add(s.time - h.t > SETTLE ? "hut" : "camp", h.x, h.z, h.rot, { folk: k });
-    add("friend", ...doorstep(h), h.rot, { folk: k, rig: human(FACES[k]), name: FOLK[k].name });
+    add(s.time - h.t > SETTLE ? "hut" : "camp", h.x, h.z, h.rot, { folk: k, guest: guest(s, k) });
+    add("friend", ...doorstep(h), h.rot, { folk: k, rig: human(FACES[k]), name: nameOf(s, k) });
   }
   plan.length = 0;
   if (zone && !place) { const bike = s.built.find((b) => b.t === "bike"); if (bike) add("bike", spots[0][0] + 1.6, spots[0][1] + 0.4, 0.6, { built: bike, store: bike, name: BUILDS.bike.name }); }
@@ -519,7 +521,7 @@ export function createWorld(scene, s, arrive) {
       o.g.parent.add(g);
       o.g.removeFromParent();
       o.g.traverse((m) => m.isMesh && !m.userData.shared && m.geometry.dispose());
-      o.bar = null;
+      o.bar = o.flame = null;
       o.g = g;
       if (was === undefined) return;
       const i = falling.findIndex((q) => q.o === o), from = Math.min(was, i < 0 ? 4 : falling.splice(i, 1)[0].from);
