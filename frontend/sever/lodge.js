@@ -1,7 +1,8 @@
-// The forester's lodge in the pine wood: an old log cabin whose door somebody has nailed up from the inside of his fear.
-// The picture, the boards that break one after the other, and the door that opens. What goes on there: den.js.
+// The forester's lodge in the pine wood: an old log cabin that has been besieged for days. The picture, the door that shakes
+// under their fists and opens at last, and the light that flickers behind it. What goes on there: den.js, and who besieges it:
+// siege.js.
 import * as T from "three";
-import { Kit, M, ball, box, cone, cyl } from "./models.js";
+import { Kit, ball, box, coarsely, cone, cyl, human, torus } from "./models.js";
 import { apart, rand } from "./dice.js";
 import { createSmoke } from "./smoke.js";
 export { inView, lurk } from "./lurk.js";
@@ -16,54 +17,9 @@ export const SILL = [DOOR.x + 0.12, FRONT + 1.12], STEP = [DOOR.x + 1.12, FRONT 
 // The top of the chimney, where the smoke comes from.
 export const POT = [RIGHT + 0.34, 4.02, -0.35];
 
-// ---------- the boards ----------
-// Every board breaks in the middle: the first blow takes one half, the second one the other. From the outer ones to the
-// inner ones: middle of the board, half its length, how it leans, how far it stands out.
-const BOARDS = [
-  [0.02, 1.02, 0.8, 0.04, 0.13], [0, 0.98, 0.98, -0.86, 0.1], [0, 1, 0.98, 0.84, 0.07], [0.03, 1.56, 0.76, -0.05, 0.03], [-0.02, 0.46, 0.74, 0.06, 0.03],
-];
-export const BLOWS = BOARDS.length * 2;
-// One half with its splinters, from the break at zero to the nail at one. Fresh wood, so that it is seen against the old door.
-function half() {
-  const k = new Kit();
-  k.add("wood", box, 0xf2d3a0, [0.5, 0, 0], [1, 0.2, 0.05]);
-  for (const [y, l, w] of [[0.06, 0.2, 0.075], [-0.01, 0.12, 0.07], [-0.07, 0.24, 0.06]]) k.add("wood", cone, 0xffecc4, [-l / 2 + 0.01, y, 0], [w, l, 0.04], [0, 0, P / 2]);
-  k.add("wood", box, 0x2c2622, [0.9, 0.045, 0], [0.045, 0.035, 0.075]).add("wood", box, 0x2c2622, [0.86, -0.05, 0], [0.045, 0.035, 0.075]);
-  return k.mesh().children[0].geometry;
-}
-const m4 = new T.Matrix4(), size = new T.Vector3(), at = new T.Vector3(), turn = new T.Quaternion(), spin = new T.Quaternion(), euler = new T.Euler(), tone = new T.Color();
-const UP = new T.Vector3(0, 1, 0), OUT = new T.Vector3(0, 0, 1), BACKWARDS = new T.Quaternion().setFromAxisAngle(UP, P), FLIGHT = 0.62;
-function boards(parent) {
-  const m = new T.InstancedMesh(half(), M.atlas, BLOWS), parts = [];
-  m.castShadow = m.receiveShadow = true;
-  // Halves that fly away leave the room the mesh had in the beginning.
-  m.frustumCulled = false;
-  BOARDS.forEach(([x, y, l, lean, z], i) => {
-    for (const side of i % 2 ? [1, -1] : [-1, 1]) {
-      const n = parts.length, q = new T.Quaternion().setFromAxisAngle(OUT, lean), aside = side * (0.72 + (n % 3) * 0.3) + 0.1;
-      if (side < 0) q.multiply(BACKWARDS);
-      // down: where it comes to lie, flat on the ground, most of them beside the way out.
-      parts.push({ side, l, q, from: new T.Vector3(DOOR.x + x, y, FRONT + 0.1 + z), to: new T.Vector3(DOOR.x + aside, 0.045 + (n % 3) * 0.022, FRONT + 0.8 + (n % 4) * 0.27), flat: new T.Quaternion().setFromEuler(euler.set(P / 2 + Math.sin(n * 7) * 0.05, n * 2.4 + 0.5, 0, "YXZ")), t: 0, down: false });
-      m.setColorAt(n, tone.setScalar(0.84 + ((n * 37) % 10) * 0.028));
-    }
-  });
-  parent.add(m);
-  // jolt: so far the door has just been pushed in.
-  const draw = (jolt = 0) => {
-    parts.forEach((p, i) => {
-      if (!p.down) { at.copy(p.from).z -= jolt; m.setMatrixAt(i, m4.compose(at, p.q, size.set(p.l, 1, 1))); return; }
-      const u = Math.min(1, p.t / FLIGHT), late = p.t - FLIGHT;
-      at.lerpVectors(p.from, p.to, u);
-      // It flies a little up, then falls, and hops once on the ground.
-      at.y = p.from.y + (p.to.y - p.from.y) * u * u + 0.5 * u * (1 - u) + (late > 0 && late < 0.18 ? Math.sin((late / 0.18) * P) * 0.06 : 0);
-      turn.slerpQuaternions(p.q, p.flat, u).premultiply(spin.setFromAxisAngle(OUT, p.side * -2.2 * u * (1 - u)));
-      m.setMatrixAt(i, m4.compose(at, turn, size.set(p.l, 1, 1)));
-    });
-    m.instanceMatrix.needsUpdate = true;
-  };
-  draw();
-  return { m, parts, draw };
-}
+const turn = new T.Quaternion(), euler = new T.Euler(), tone = new T.Color(), UP = new T.Vector3(0, 1, 0);
+// The window: middle and height. Where the light of it falls out.
+const PANE = { x: DOOR.x + 1.03, y: 1.24, z: FRONT + 0.15 };
 
 // ---------- the cabin ----------
 const stone = new T.IcosahedronGeometry(0.5, 0);
@@ -113,11 +69,13 @@ function cabin(g) {
     for (let j = 0; j < 6; j++) { const a = j * 1.047 + i * 0.5; rock([0xaaa4a8, 0x8f8a90, 0xbab2b2, 0x9c948e][(i + j) % 4], x0 + Math.cos(a) * w * 0.8, y, POT[2] + Math.sin(a) * w * 1.15, 0.4, 0.3, 0.36); }
   }
   g.add("plain", cyl, 0x171311, [POT[0], POT[1] - 0.02, POT[2]], [0.34, 0.02, 0.36]);
-  // The window with a cross and a sill, and a light behind it.
-  const wx = DOOR.x + 1.03, wy = 1.24, wz = FRONT + 0.15;
+  // The window behind its bars, and a light in it. One of the shutters lies on the ground, the other one: see shutter().
+  const { x: wx, y: wy, z: wz } = PANE;
   g.add("glow", box, 0xffc46a, [wx, wy, wz], [0.5, 0.5, 0.02]).add("glow", box, 0xffe6ae, [wx - 0.05, wy - 0.06, wz + 0.005], [0.26, 0.26, 0.02]);
   for (const i of [-1, 1]) g.add("wood", box, 0x6a4a34, [wx + i * 0.29, wy, wz + 0.02], [0.09, 0.68, 0.1]).add("wood", box, 0x6a4a34, [wx, wy + i * 0.29, wz + 0.02], [0.66, 0.09, 0.1]);
-  g.add("wood", box, 0x5b3f2c, [wx, wy, wz + 0.025], [0.04, 0.5, 0.04]).add("wood", box, 0x5b3f2c, [wx, wy, wz + 0.025], [0.5, 0.04, 0.04]).add("wood", box, 0x9a7c5c, [wx, wy - 0.36, wz + 0.09], [0.78, 0.05, 0.2]);
+  for (const i of [-1, 0, 1]) g.add("plain", cyl, 0x2c3032, [wx + i * 0.135 + (i > 0 ? 0.015 : 0), wy, wz + 0.05], [0.036, 0.56, 0.036], [0, 0, i > 0 ? 0.12 : 0]);
+  g.add("plain", box, 0x2c3032, [wx, wy + 0.02, wz + 0.055], [0.54, 0.036, 0.028]).add("wood", box, 0x9a7c5c, [wx, wy - 0.36, wz + 0.09], [0.78, 0.05, 0.2]);
+  for (let i = 0; i < 3; i++) g.add("wood", box, [0x7a5a40, 0x6c4e38, 0x846248][i], [wx + 0.5 + i * 0.1, 0.05 + i * 0.012, FRONT + 0.62 + i * 0.05], [0.11, 0.035, 0.56], [0, 0.5, 0.05]);
   // The frame of the door, the step before it, and what is seen inside.
   for (const i of [-1, 1]) g.add("wood", box, 0x6f4f38, [DOOR.x + i * (DOOR.half + 0.06), DOOR.high / 2 + 0.06, FRONT + 0.03], [0.13, DOOR.high + 0.12, 0.3]);
   g.add("wood", box, 0x6f4f38, [DOOR.x, DOOR.high + 0.16, FRONT + 0.03], [DOOR.half * 2 + 0.36, 0.15, 0.34]);
@@ -147,82 +105,151 @@ function cabin(g) {
   g.add("plain", box, 0x3a281b, [bx - 0.02, 0.468, bz + 0.02], [0.03, 0.012, 0.3], [0, 0.7, 0]).add("plain", box, 0x5a4230, [bx + 0.09, 0.468, bz - 0.05], [0.02, 0.012, 0.17], [0, 1.1, 0]);
   for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.36 + (i % 4) * 0.12; g.add("wood", box, 0xffdfa8, [bx + Math.cos(a) * r, 0.025, bz + Math.sin(a) * r], [0.11, 0.025, 0.05], [0, a * 1.7, 0.2]); }
   for (const [x, z, a] of [[0.42, 0.3, 0.5], [0.1, 0.52, 1.9]]) g.add("bark", cyl, 0xb98a68, [bx + x, 0.09, bz + z], [0.17, 0.42, 0.17], [P / 2, a, 0]).add("plain", cyl, 0xe0b87c, [bx + x + Math.sin(a) * 0.215, 0.09, bz + z + Math.cos(a) * 0.215], [0.14, 0.014, 0.14], [P / 2, a, 0]);
+  traces(g);
 }
-// The leaf hangs on its left side and swings out.
+// Four nails side by side have torn the wood, and hands have left what was on them. x, y: middle, z: the wall, turned: a wall
+// at the side.
+const nails = (g, x, y, z, l, lean, turned) => { for (let i = 0; i < 4; i++) { const u = (i - 1.5) * 0.045, w = l * (1 - Math.abs(i - 1.4) * 0.16); g.add("wood", box, 0xf6d6a2, turned ? [z, y - i * 0.012, x + u] : [x + u, y - i * 0.012, z], turned ? [0.014, w, 0.016] : [0.016, w, 0.014], turned ? [lean, 0, 0] : [0, 0, lean]); } };
+const smear = (g, x, y, z, w, h, lean, turned) => g.add("wood", ball, 0x5c1510, turned ? [z, y, x] : [x, y, z], turned ? [0.02, h, w] : [w, h, 0.02], turned ? [lean, 0, 0] : [0, 0, lean]);
+// What days of siege have left on the walls and before the door.
+function traces(g) {
+  const wall = FRONT + 0.135, right = RIGHT + 0.135;
+  for (const [x, y, l, lean] of [[DOOR.x - 0.78, 1.32, 0.42, 0.2], [DOOR.x - 1.02, 0.98, 0.34, -0.3], [DOOR.x + 0.62, 1.62, 0.3, 0.5], [DOOR.x + 1.5, 1.08, 0.44, 0.24], [DOOR.x + 1.34, 0.72, 0.36, -0.36]]) nails(g, x, y, wall, l, lean);
+  for (const [z, y, l, lean] of [[0.86, 1.3, 0.46, 0.2], [0.55, 1.04, 0.34, -0.34], [-1.02, 1.22, 0.4, 0.26]]) nails(g, z, y, right, l, lean, true);
+  for (const [x, y, w, h, lean] of [[DOOR.x - 0.84, 1.1, 0.13, 0.42, 0.3], [DOOR.x + 0.68, 1.28, 0.12, 0.36, -0.24], [DOOR.x + 1.42, 0.86, 0.16, 0.44, 0.4]]) smear(g, x, y, wall, w, h, lean);
+  for (const [z, y, w, h, lean] of [[0.74, 1.16, 0.15, 0.4, 0.3], [-0.98, 0.98, 0.13, 0.36, -0.3]]) smear(g, z, y, right, w, h, lean, true);
+  // Splinters lie under the door, and dark spots before it.
+  for (let i = 0; i < 12; i++) g.add("wood", box, 0xf2cf98, [DOOR.x - 0.62 + rand() * 1.3, 0.028, FRONT + 0.72 + rand() * 0.5], [0.1 + rand() * 0.12, 0.022, 0.03], [0, rand() * 6, 0]);
+  for (const [x, z, w] of [[-0.7, 2.35, 0.5], [0.35, 2.25, 0.4], [2.15, 1.4, 0.45]]) spill(g, x, z, w);
+  // The water butt from under the eave: they have pushed it over.
+  const bx = LEFT - 0.62, bz = FRONT + 0.72, a = 0.42;
+  g.add("wood", cyl, 0x9a7450, [bx, 0.3, bz], [0.56, 0.78, 0.56], [P / 2, a, 0]).add("wood", cyl, 0xae865e, [bx, 0.3, bz], [0.62, 0.4, 0.62], [P / 2, a, 0]);
+  for (const i of [-0.27, 0.27]) g.add("plain", cyl, 0x2e2a28, [bx + Math.sin(a) * i, 0.3, bz + Math.cos(a) * i], [0.61, 0.05, 0.61], [P / 2, a, 0]);
+  g.add("plain", cyl, 0x17110d, [bx + Math.sin(a) * 0.392, 0.3, bz + Math.cos(a) * 0.392], [0.48, 0.012, 0.48], [P / 2, a, 0]).add("plain", cyl, 0x1d2620, [bx + 0.36, 0.014, bz + 0.82], [1.05, 0.018, 0.72], [0, 0.4, 0]);
+  // Whoever came too near in the first days.
+  for (const [x, z, dir, back, v] of [[-1.72, 3.05, 2.3, true, 0], [0.98, 2.98, -1.9, false, 1], [2.72, 1.62, 0.5, true, 2]]) fallen(g, x, z, dir, back, v);
+}
+// A dark spot on the ground: no round one, it has run where it wanted.
+function spill(g, x, z, w, hex = 0x33170f) { for (let i = 0; i < 6; i++) { const a = i * 2.4 + x, r = w * (i ? 0.42 : 0); g.add("plain", cyl, mix(hex, 0.86 + (i % 3) * 0.12), [x + Math.cos(a) * r, 0.008 + i * 0.0007, z + Math.sin(a) * r], [w * (i ? 0.34 + (i % 3) * 0.16 : 1), 0.012, w * (i ? 0.26 + (i % 2) * 0.16 : 0.74)], [0, a, 0]); } }
+// One of the dead, for good: all of him goes into the same piece as the house. back: he lies on it, else on his face.
+function fallen(k, x, z, dir, back, v) {
+  const grey = [0x6f7a66, 0x7d8274, 0x66705f][v], r = coarsely(() => human({ skin: grey, torn: true, dark: 0x16110f, boots: 0x201a17, pants: [0x2b3038, 0x3a332a, 0x282c2a][v], hair: [0, 5, 1][v], hairColor: 0x1f1a16, top: [0x4a3630, 0x374038, 0x59503e][v] })), limb = (j, a, b, c = 0) => j.rotation.set(a, c, b);
+  // Nobody falls straight.
+  limb(r.arms[0].up, back ? -0.5 : -2.5, -1.15 - v * 0.2); limb(r.arms[0].low, -0.7, 0); limb(r.arms[1].up, back ? -0.2 : -2.1, 0.75 + v * 0.3); limb(r.arms[1].low, -1.1, 0);
+  limb(r.legs[0].up, -0.35, -0.22); limb(r.legs[0].low, 0.75, 0); limb(r.legs[1].up, 0.05, 0.3); limb(r.legs[1].low, 0.2, 0);
+  limb(r.head, back ? 0.1 : -0.35, 0.2, back ? 0.6 : -1);
+  r.g.rotation.set(back ? -1.52 : 1.5, dir, 0, "YXZ");
+  r.g.position.set(x, back ? 0.13 : 0.17, z);
+  r.g.updateMatrixWorld(true);
+  r.g.traverse((m) => {
+    if (!m.isMesh) return;
+    const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    for (let i = 0, c = geo.attributes.color.array; i < c.length; i++) c[i] *= 0.72;
+    (k.parts.plain ??= []).push(geo.applyMatrix4(m.matrixWorld));
+    m.geometry.dispose();
+  });
+  // What has run out of him is dry by now.
+  spill(k, x - Math.sin(dir) * (back ? 1 : -1), z - Math.cos(dir) * (back ? 1 : -1), 0.72);
+}
+// The leaf hangs on its left side and swings out: thick old planks with iron across them, and it needs all of that.
+const SEAMS = [0.2, 0.4, 0.6, 0.8].map((u) => u * DOOR.half * 2);
 function leaf(parent) {
   const g = new T.Group(), k = new Kit(), w = DOOR.half * 2, h = DOOR.high;
   g.position.set(DOOR.x - DOOR.half, 0.1, FRONT + 0.06);
-  for (let i = 0; i < 4; i++) k.add("wood", box, [0x5e4130, 0x523829, 0x674936, 0x573c2c][i], [(i + 0.5) * (w / 4), h / 2, 0], [w / 4 - 0.015, h, 0.07]);
-  for (const y of [0.35, h - 0.35]) for (const z of [-0.045, 0.045]) k.add("wood", box, 0x7a5a42, [w / 2, y, z], [w - 0.06, 0.13, 0.035]);
-  k.add("shiny", cyl, 0x2b3033, [w - 0.1, h / 2, 0.08], [0.035, 0.2, 0.035]);
+  for (let i = 0; i < 5; i++) k.add("wood", box, [0x6e4b34, 0x5c3d2b, 0x785239, 0x62422e, 0x6a4832][i], [(i + 0.5) * (w / 5), h / 2 + (i % 2) * 0.012, 0], [w / 5 - 0.022, h, 0.085]);
+  for (const y of [0.3, h / 2 + 0.02, h - 0.28]) {
+    k.add("shiny", box, 0x3a3f42, [w / 2, y, 0.05], [w - 0.03, 0.105, 0.03]).add("wood", box, 0x5a4030, [w / 2, y, -0.055], [w - 0.06, 0.13, 0.03]);
+    for (let i = 0; i < 5; i++) k.add("shiny", ball, 0x6a7074, [(i + 0.5) * (w / 5), y, 0.068], [0.045, 0.045, 0.03]);
+    k.add("shiny", cyl, 0x2c3032, [0.005, y, 0.05], [0.07, 0.16, 0.07]);
+  }
+  k.add("shiny", torus, 0x7a8084, [w - 0.15, h / 2 - 0.17, 0.075], [0.15, 0.17, 0.16]).add("shiny", box, 0x43494c, [w - 0.15, h / 2 - 0.09, 0.055], [0.09, 0.1, 0.02]);
+  // Fists and nails, for days.
+  const face = 0.046;
+  for (const [x, y, l, lean] of [[0.26, 1.18, 0.34, 0.22], [0.62, 1.24, 0.3, -0.28], [0.44, 0.6, 0.3, 0.12], [0.76, 0.56, 0.26, 0.4]]) nails(k, x, y, face, l, lean);
+  for (const [x, y, a, b, lean] of [[0.3, 1.02, 0.17, 0.4, 0.2], [0.66, 1.06, 0.2, 0.34, -0.3], [0.52, 1.42, 0.14, 0.12, 0], [0.2, 0.62, 0.12, 0.26, 0.3]]) smear(k, x, y, face + 0.002, a, b, lean);
   k.mesh(g);
   parent.add(g);
   return g;
 }
-// Light on the ground: added to what is there, so black is nothing.
-const shine = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false });
-function pool(parent, x, z, w, d, hex, k) {
-  const g = new T.PlaneGeometry(w, d, 6, 6).rotateX(-P / 2), p = g.attributes.position, c = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) { const u = (2 * p.getX(i)) / w, v = p.getZ(i) / d + 0.5, a = k * Math.max(0, 1 - u * u) * Math.max(0, 1 - v) ** 1.4 * Math.min(1, v * 7 + 0.25); tone.setHex(hex).multiplyScalar(a).toArray(c, i * 3); }
-  g.setAttribute("color", new T.BufferAttribute(c, 3));
-  const m = new T.Mesh(g, shine);
-  m.position.set(x, 0.045, z + d / 2);
+// The shutter that still hangs, by its lower hinge.
+function shutter(parent) {
+  const g = new T.Group(), k = new Kit();
+  g.position.set(PANE.x + 0.33, PANE.y - 0.27, PANE.z + 0.07);
+  for (let i = 0; i < 3; i++) k.add("wood", box, [0x7a5a40, 0x846248, 0x6c4e38][i], [0.055 + i * 0.105, 0.28, 0], [0.095, 0.6, 0.035]);
+  for (const y of [0.1, 0.46]) k.add("wood", box, 0x5b3f2c, [0.16, y, 0.026], [0.3, 0.06, 0.02]);
+  nails(k, 0.17, 0.3, 0.022, 0.26, 0.3);
+  k.mesh(g);
+  g.rotation.set(0, -0.5, -0.24);
+  parent.add(g);
+  return g;
+}
+// Light, added to what is there, so black is nothing. steady: what falls out of the open door. uneasy: the window, what comes
+// through the cracks of the shut door, and both on the ground before the wall: it flickers when they beat against the house.
+const steady = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }), uneasy = steady.clone();
+function light(parent, lay, how) {
+  const geo = new T.BufferGeometry(), pos = [], col = [], idx = [];
+  for (const [w, h, tilt, [x, y, z], k, fall] of lay) {
+    const g = new T.PlaneGeometry(w, h, 6, 6).rotateX(tilt).translate(x, y, z), p = g.attributes.position, uv = g.attributes.uv, first = pos.length / 3;
+    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); tone.setHex(0xff9a40).multiplyScalar(k * fall(uv.getX(i) * 2 - 1, 1 - uv.getY(i))); col.push(tone.r, tone.g, tone.b); }
+    for (const i of g.index.array) idx.push(first + i);
+    g.dispose();
+  }
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  const m = new T.Mesh(geo, how);
   m.renderOrder = 1;
   parent.add(m);
   return m;
 }
+// On the ground: strongest at the wall, and nothing at its sides.
+const pool = (u, v) => Math.max(0, 1 - u * u) * Math.max(0, 1 - v) ** 1.4 * Math.min(1, v * 7 + 0.25), flat = (x, z, w, d, k) => [w, d, -P / 2, [x, 0.045, z + d / 2], k, pool];
+// Those of the shut door come last: they go out when it opens.
+const HALO = [flat(PANE.x, FRONT + 0.2, 1.25, 1.7, 0.26), [0.9, 0.9, 0, [PANE.x, PANE.y, PANE.z + 0.03], 0.5, (u, v) => Math.max(0, 1 - Math.hypot(u, v * 2 - 1))]];
+const CRACKS = [flat(DOOR.x, FRONT + 0.12, 1.15, 1, 0.3), ...SEAMS.map((x) => [0.05, DOOR.high - 0.06, 0, [DOOR.x - DOOR.half + x, 0.1 + DOOR.high / 2, FRONT + 0.104], 2.4, (u, v) => (1 - Math.abs(u)) * (0.45 + 0.55 * Math.abs(Math.sin(v * 5 + x * 9)))]), [DOOR.half * 2, 0.07, 0, [DOOR.x, 0.115, FRONT + 0.112], 2.2, (u) => 1 - u * u * 0.5]];
 
-// grade 0: nailed up, 1: open. Dice of its own, so that it moves no tree of the wood.
+// grade 0: shut, 1: open. Dice of its own, so that it moves no tree of the wood.
 export function lodge(grade = 0) {
   const g = new T.Group(), k = new Kit();
   apart(4242, () => cabin(k));
   k.mesh(g);
-  const door = leaf(g), nailed = boards(g), light = pool(g, DOOR.x, FRONT + 0.05, 1.7, 2.8, 0xff9a40, 0.34);
-  pool(g, DOOR.x + 1.03, FRONT + 0.2, 1.1, 1.3, 0xff9a40, 0.13);
-  Object.assign(g.userData, { door, nailed, light });
-  set(g, grade ? BLOWS : 0, grade > 0);
+  Object.assign(g.userData, { door: leaf(g), shutter: shutter(g), light: light(g, [flat(DOOR.x, FRONT + 0.05, 1.7, 2.8, 0.34)], steady), halo: light(g, [...HALO, ...CRACKS], uneasy) });
+  set(g, 0, grade > 0);
   return g;
 }
-const WIDE = -1.95;
-// How it looks after so many blows, without any movement. open: the door as well.
-function set(g, blows, open) {
-  const { door, nailed, light } = g.userData;
-  nailed.parts.forEach((p, i) => { p.down = i < Math.floor(blows); p.t = 9; });
-  nailed.draw();
+const WIDE = -1.95, HANGS = -0.5;
+// How it looks without any movement.
+function set(g, _, open) {
+  const { door, light, halo } = g.userData;
   door.rotation.y = open ? WIDE : 0;
+  door.position.z = FRONT + 0.06;
   light.visible = !!open;
+  if (open) seal(halo);
+}
+// Nothing comes through the cracks of a door that is open.
+function seal(halo) {
+  const c = halo.geometry.attributes.color, one = c.count / (HALO.length + CRACKS.length);
+  c.array.fill(0, one * HALO.length * 3);
+  c.needsUpdate = true;
 }
 // What den.js has to know of it.
 export const LODGE = {
-  blows: BLOWS, tool: "boards", sign: "once:smoke", loud: 9, chips: [0xffe2b0, 0xe6cfae, 0xb8946c], crack: (k) => (k === "crowbar" ? "pry" : "chop"), split: () => "splinter",
-  // In the middle two come, and when the door is open five.
-  rush: ["runner", "runner"], last: ["runner", "walker", "runner", "walker", "heavy"], chase: 12,
+  siege: true, sign: "once:smoke", chase: 12,
   sill: SILL, high: 2.9, mouth: [DOOR.x, 2.7, FRONT],
-  posts: [[DOOR.x - 0.36, FRONT + 0.57], [DOOR.x + 0.4, FRONT + 0.57]], fist: "bang", dust: [0xe6cfae, 0x6a5040],
+  dust: [0xe6cfae, 0x8a7156, 0xcbb490], eaves: 2.15, call: "siege",
   inside: [DOOR.x, FRONT - 0.62], way: [[DOOR.x + 0.04, FRONT + 0.55], STEP], late: 0.2, pace: 1.8, swing: 0.55, tread: (z, high, dt) => (z < FRONT + 0.6 ? 0.13 : Math.max(0, high - dt)),
   air: (world, o, clock) => createSmoke(world.root, clock, { pot: [o.x + POT[0], POT[1], o.z + POT[2]], to: world.start }),
   set,
-  // Returns the board it was.
-  hit(g, was, n) {
-    const { parts } = g.userData.nailed;
-    for (let i = Math.floor(was); i < Math.floor(n); i++) Object.assign(parts[i], { down: true, t: 0 });
-    const p = parts[Math.floor(n) - 1];
-    return [p.from.x + p.side * p.l * 0.3, p.from.y, p.from.z + 0.1];
+  open(g) { g.userData.light.visible = true; seal(g.userData.halo); },
+  // The fire in there is never still, and every blow against the wall makes it duck. hit: from 0 to 1.
+  live(g, t, hit) {
+    uneasy.color.setScalar(Math.max(0.12, 0.86 + 0.13 * Math.sin(t * 6.1) + 0.09 * Math.sin(t * 14.7 + 1) - hit * (0.45 + 0.25 * Math.sin(t * 61))));
+    g.userData.shutter.rotation.set(0, HANGS + hit * 0.16 * Math.sin(t * 43), -0.24 + hit * 0.05 * Math.sin(t * 37));
   },
-  open(g) { g.userData.light.visible = true; },
-  move(g, dt, push, wing, { play, burst }) {
-    const { door, nailed } = g.userData;
-    let busy = false;
-    for (const p of nailed.parts) if (p.down && p.t < FLIGHT + 0.3) {
-      const was = p.t;
-      p.t += dt;
-      busy = true;
-      if (was < FLIGHT && p.t >= FLIGHT) { play("drop"); burst(p.to.x, 0.06, p.to.z, [0x9a8a70, 0xe6cfae], 3, 0.5, 0.05); }
-    }
-    nailed.draw(push);
-    if (wing === null) door.position.z = FRONT + 0.06 - push;
-    else { const u = 1 - wing; door.rotation.y = WIDE * (1 - u * u * u) * (1 + 0.12 * Math.sin(wing * P)); }
-    return busy;
+  move(g, dt, push, wing) {
+    const { door } = g.userData;
+    if (wing === null) { door.position.z = FRONT + 0.06 - push; door.rotation.y = push * 0.25; } else { const u = 1 - wing; door.position.z = FRONT + 0.06; door.rotation.y = WIDE * (1 - u * u * u) * (1 + 0.12 * Math.sin(wing * P)); }
+    return false;
   },
 };
 

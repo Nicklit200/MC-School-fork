@@ -128,6 +128,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 /* Words through the door of the lodge: warm, as the light behind it. */
 .voice { position: absolute; left: 0; top: 0; margin: 0; width: max-content; max-width: min(19em, 40vw); padding: 0.5em 0.85em; background: #1d140be0; border: 1px solid #ffb45a88; color: #ffe9c4; text-align: center; text-wrap: balance; }
 .voice:after { content: ""; position: absolute; left: 50%; bottom: -0.42em; width: 0.7em; height: 0.7em; margin-left: -0.35em; background: #1d140b; border: solid #ffb45a88; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+/* From the other end of the wood. */
+.voice.distant { font-size: 0.86em; opacity: 0.8; }
 #waypoint { width: 1em; height: 1em; }
 #waypoint:not(.off):before { content: ""; position: absolute; inset: 0; background: var(--gold); transform: rotate(45deg); box-shadow: 0 0 0 2px #2b1f0899, 0 0 12px #ffbe3c; }
 #waypoint i { position: absolute; inset: -0.4em; }

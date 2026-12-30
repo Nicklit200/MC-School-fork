@@ -4,6 +4,7 @@
 import { FOLK, PRINTS, SPOT, STEPS } from "./data.js";
 import { built, levelOf } from "./inventory.js";
 import { lockOf } from "./roads.js";
+import { fallen, size } from "./siege.js";
 
 // ---------- who sits where ----------
 // Whoever is at home already, or is on his way, is no longer drawn. Those the player has been told about stay where they
@@ -76,8 +77,14 @@ export function line(s, k) {
   const p = FOLK[k], e = s.folk[k] && !guest(s, k) && WAY[k](s);
   return e ? { line: p.line, title: p.title, who: k, ...e } : null;
 }
+// Once he has seen who stands around the lodge, that is what he has to do. In the wood he reads how many of them are gone.
+function fight(s) {
+  if (!s.count["once:siege"] || open(s, at(s, "lodge"))) return {};
+  const p = fallen(s), n = size(s);
+  return s.zone !== SPOT.lodge.zone ? { text: WORDS.lodge.win } : p < n ? { text: WORDS.lodge.win, p, n } : { text: WORDS.lodge.won };
+}
 // Somebody out there, seen from here: nobody knows who it is.
-export const signal = (s, p) => (calling(s, p) ? { line: p, title: SPOT[p].title, spot: p, id: "find", text: SPOT[p].text, goal: p + ":" + SPOT[p].zone } : null);
+export const signal = (s, p) => (calling(s, p) ? { line: p, title: SPOT[p].title, spot: p, id: "find", text: SPOT[p].text, goal: p + ":" + SPOT[p].zone, ...(p === "lodge" ? fight(s) : {}) } : null);
 export const lines = (s) => [...Object.keys(FOLK).map((k) => line(s, k)), ...Object.keys(SPOT).map((p) => signal(s, p))].filter(Boolean);
 export const rested = calm;
 
@@ -85,14 +92,19 @@ export const rested = calm;
 const HURT = " Он сам пойдёт к тропе, по которой вы пришли. Держите зомби подальше от него. Если он упадёт, подойдите и поднимите его.", ONE = " Зомби бросаются и на него. Если он упадёт, подойдите и поднимите его.";
 // What belongs to the place, whoever sits in it. call: title, text and answer of the first sign of him. post: what the hand
 // says before a signpost, afar: the card of that place on the map, door: at the first blow, half way, and when it is quiet.
+// The lodge is not opened, it is won. win, won: the task, need, wait: what the hand says at the door, hail: what is heard
+// from the other end of the wood, door: when he sees the hero, when the others come, and when it is quiet, amid: what he
+// calls in between, last: when one of them is left.
 export const WORDS = {
   lodge: {
     call: ["Дым над бором", "Над Сосновым бором второй день поднимается ровный дым. Это не пожар: кто-то топит печь. Там живой человек.", "Пойду посмотрю"],
     news: "Над Сосновым бором дым: кто-то топит печь. Там живой человек.",
     soon: "Над Сосновым бором теперь бывает дым: там кто-то живой. Дойдите до бора.",
     smell: "Дымом тянет. Кто-то топит печь.", post: "Указатель: сторожка лесника", afar: "Над лесом дым. Там кто-то живой",
-    open: "Сторожка: прорубить дверь", busy: "Рублю доски...", need: "Заколочено: нужен топор или лом", enter: "Позвать его",
-    door: ["Кто там? Живые? Руби, я отойду!", "Слышишь? Из леса идут. Отбейся, дверь подождёт.", "Тихо. Руби дальше, немного осталось."],
+    win: "Отбить сторожку", won: "Подойти к двери сторожки", need: "Сначала отбейте сторожку: осталось ", wait: "Сейчас он откроет", enter: "Позвать его",
+    hail: "Помогите! Кто-нибудь! Сюда!",
+    door: ["Эй! Там кто живой? Их тут полно! Разгони их, и я выйду!", "Так их! Ещё идут, со стороны леса!", "Тихо... Всё. Не стреляй, выхожу!"],
+    amid: ["Дверь трещит! Поднажми!", "Бей их! Я дверь держу!", "Стены ходят! Ещё немного!", "Не лезь в толпу! По одному их!"], last: "Ещё один остался! Я его слышу!",
     free: "«На совесть заколотил, сам потом выйти не смог. Тише... Стук весь бор слышал».",
     again: "«Думал, уже не дождусь. Дверь я больше не заколачиваю, пошли».",
   },

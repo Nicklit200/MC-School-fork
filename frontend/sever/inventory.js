@@ -220,9 +220,7 @@ export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health"))) + (buffed
 // Better ones do the same work: the one in his hand, else the first of them in the backpack. The saw stands last: its cuts
 // are too good for a tree that the axe fells as well, so it goes into wood only when he holds it.
 export const KIN = { axe: ["axe", "chainsaw"], pick: ["titanpick", "pick"],
-  // What boards give way to.
-  boards: ["axe", "crowbar", "chainsaw"],
-  // And a rusty lock. A disc saw does as well, see below.
+  // What a rusty lock gives way to. A disc saw does as well, see below.
   lock: ["crowbar"] };
 export function findTool(s, k) {
   const kin = KIN[k] || [k], bag = s.bag.slice(0, slotCount(s));
