@@ -151,7 +151,8 @@ describe('The shop in the game', () => {
   const $ = (q: string) => document.querySelector(q) as HTMLElement, text = (q: string) => $(q)?.textContent?.replace(/\s+/g, ' ').trim() || ''
   const until2 = async (fine: () => boolean) => { for (let i = 0; i < 1500 && !fine(); i++) await new Promise((go) => setTimeout(go, 10)); expect(fine()).toBe(true) }
   const crowd = () => g.foes.filter((f: any) => f.lured), place = () => g.world.objects.find((o: any) => o.t === 'shop'), car = () => g.world.objects.find((o: any) => o.t === 'patrol')
-  const others = () => { for (const f of [...g.foes]) if (!f.lured && !f.stand) { g.foes.splice(g.foes.indexOf(f), 1); f.g.removeFromParent() } }
+  // stand, pack: those who stand in their way, by their old name and by the new one.
+  const others = () => { for (const f of [...g.foes]) if (!f.lured && !f.stand && !f.pack) { g.foes.splice(g.foes.indexOf(f), 1); f.g.removeFromParent() } }
   const run = (sec: number, each?: () => unknown, dt = DT) => { for (let t = 0; t < sec && g.panel.mode !== 'dialog'; t += dt) { Object.assign(s, { food: 100, water: 100, hp: 100 }); g.update(dt); if (each?.()) return t + dt } return null }
   const go = async (zone: number) => { if (g.panel.mode) g.panel.close(true); g.travel(zone); await until2(() => s.zone === zone && !g.paused) }
   const at = (x: number, z: number, sneak = false) => { Object.assign(s, { x, z, l: 0 }); g.setSneak(sneak) }
@@ -312,7 +313,7 @@ describe('The shop in the game', () => {
     expect(agree()).toBe(true)
     expect(run(6, () => s.follow.go)).toBeTruthy()
     // It howls for as long as they need it.
-    const together = (sec: number, each: () => unknown) => run(sec, () => { const m = g.mate; others(); if (far(s, m) > 1.6) { const n = g.world.path(s, m)[0] || m, k = Math.min(1, (3.4 * DT) / Math.max(0.01, far(s, n))); s.x += (n.x - s.x) * k; s.z += (n.z - s.z) * k; g.unstick(s) } s.follow.hp = 100; for (const f of g.foes.filter((q: any) => q.stand)) if ((f.age = (f.age || 0) + DT) > 0.8) { f.hp = 0; g.kill(f) } return each() })
+    const together = (sec: number, each: () => unknown) => run(sec, () => { const m = g.mate; others(); if (far(s, m) > 1.6) { const n = g.world.path(s, m)[0] || m, k = Math.min(1, (3.4 * DT) / Math.max(0.01, far(s, n))); s.x += (n.x - s.x) * k; s.z += (n.z - s.z) * k; g.unstick(s) } s.follow.hp = 100; for (const f of g.foes.filter((q: any) => q.stand || q.pack)) if ((f.age = (f.age || 0) + DT) > 0.8) { f.hp = 0; g.kill(f) } return each() })
     expect(together(60, () => s.follow.wave === 2)).toBeTruthy()
     run(0.1)
     expect(s.open.howl).toBe(0)
