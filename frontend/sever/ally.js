@@ -23,7 +23,7 @@ export const PACKS = {
   late: [[[H, W, W, H], [R, R, R]], [[W, H, W, H, W], [H, R, R, R]], [[H, W, H, W, H, W], [R, R, H, R, R, H]]],
   // Out of the shop in the town they slip away while the siren howls: fewer of them, but the strong ones of the town. When the
   // second ones come it has fallen silent.
-  town: [[[C, O, C], [Q]], [[C, O, C], [Q, Q, C]], [[O, B, C, C], [Q, C, Q]]],
+  town: [[[C, C, C], [Q]], [[C, O, C], [Q, Q]], [[O, B, C, C], [Q, C, Q]]],
   // Who has been out before finds only a few of them.
   again: [[[W, W], [R]], [[W, W, W], [R]]],
 };
