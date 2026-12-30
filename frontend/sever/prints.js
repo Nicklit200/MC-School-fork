@@ -1,0 +1,50 @@
+// Blueprints of the weapons. In the beginning he can put together a pistol and nothing else. One whole blueprint for every other
+// weapon lies somewhere out there: whoever has found it knows how for good, and so does the gunsmith who lives with him. They are
+// rare, and the better the weapon, the farther out it is. Rules and words without a screen, so that tests can cover them.
+import { ITEMS, ZONES } from "./data.js";
+
+// from: the places where this one can be found, the likeliest first. rare: how often a good chest there holds it, when it is his
+// first one. Whoever has looked into many for nothing gets one in the end, see odds().
+export const PLANS = {
+  shotgun: { from: [3, 9, 10], rare: 0.05 },
+  crossbow: { from: [9, 10, 3], rare: 0.045 },
+  rifle: { from: [4, 5, 11], rare: 0.04 },
+  smg: { from: [5, 7, 11], rare: 0.035 },
+  minigun: { from: [8, 6], rare: 0.03 },
+};
+export const EASY = ["zipgun", "pistol"];
+export const needsPrint = (k) => !!PLANS[k];
+export const knows = (s, k) => !PLANS[k] || !!s.plans?.[k];
+export const known = (s) => Object.keys(PLANS).filter((k) => knows(s, k)).length;
+// The ones that may lie in this place and that he does not know yet.
+export const open = (s, zone) => Object.keys(PLANS).filter((k) => !knows(s, k) && PLANS[k].from.includes(zone));
+// dry: so many good chests since the last one. The first eight are only luck, then it gets likelier with every one of them, and
+// after thirty he has it for certain.
+export const odds = (k, dry) => Math.min(1, PLANS[k].rare + Math.max(0, dry - 8) ** 2 * 0.0021);
+// He has looked into a chest that may hold one: a crate of soldiers, a safe, a locked wagon, the bag of a pilot. worth: how good
+// it is, 1 is an ordinary one, 0 never holds one, 9 always does. Returns the weapon, or nothing.
+export function chance(s, zone, worth = 1, dice = Math.random) {
+  const list = open(s, zone);
+  if (!list.length || !(worth > 0)) return null;
+  const dry = (s.count["print:dry"] = (s.count["print:dry"] || 0) + 1), k = list[Math.min(list.length - 1, Math.floor(dice() * list.length))];
+  if (worth < 9 && dice() >= odds(k, dry) * worth) return null;
+  return k;
+}
+// He knows it from now on. True when it is new to him.
+export function learn(s, k) {
+  if (!PLANS[k] || knows(s, k)) return false;
+  (s.plans ??= {})[k] = 1;
+  s.count["print:dry"] = 0;
+  s.count.print = (s.count.print || 0) + 1;
+  return true;
+}
+// Where he should look for it, in words.
+export const seek = (k) => "Чертёж: " + PLANS[k].from.map((z) => ZONES[z].name.toLowerCase()).slice(0, 2).join(" или ");
+export const title = (k) => "Чертёж: " + ITEMS[k].name.toLowerCase();
+// Older games: what somebody has made himself he knows, and so he does what his bench could make already.
+export function recall(s) {
+  const v = s.plans && typeof s.plans === "object" && !Array.isArray(s.plans) ? s.plans : {}, bench = Math.max(0, ...(s.built || []).filter((b) => b.t === "gunbench").map((b) => (b.grade || 0) + 1), ...(s.built || []).filter((b) => b.t === "smithy").map((b) => (b.grade || 0) + 2));
+  const old = !s.plans;
+  s.plans = Object.fromEntries(Object.keys(PLANS).filter((k) => v[k] || s.count?.["craft:" + k] > 0 || (old && ((["crossbow", "smg"].includes(k) && bench > 1) || (["shotgun", "rifle"].includes(k) && bench > 0) || (k === "minigun" && s.prints?.length > 2)))).map((k) => [k, 1]));
+  return s;
+}

@@ -21,6 +21,7 @@ import { part, wreck } from "./wreck.js";
 import { Batch } from "./batch.js";
 import { ICONS as RIDES, STANDS, parked, wrecked } from "./moto.js";
 import { UPRIGHT } from "./papers.js";
+import { CURIOS, DECOR, clad } from "./curios.js";
 import { brood, known } from "./brood.js";
 import { bed, coop, fruit, isFruit } from "./beds.js";
 import { car, emblem } from "./car.js";
@@ -357,9 +358,9 @@ export function survivor(s) {
   const body = gear.body?.k;
   return human({
     female: !!l.sex, skin: LOOKS.skin[l.skin], hairColor: LOOKS.tone[l.tone], hair: l.hair, beard: l.sex ? 0 : l.beard,
-    top: body === "jacket" ? 0x5a6142 : body === "vest" ? 0x4a5257 : body === "armor" ? 0x4b5648 : body === "titanarmor" ? 0x252d33 : 0xb9b4a4, trim: 0x8a7656, jacket: body === "jacket", vest: body === "vest", armor: body === "armor" ? 0x2e3833 : 0, pouch: 0x4a5444, more: body === "titanarmor" ? titanium : null, bare: !body,
+    top: body === "jacket" ? 0x5a6142 : body === "vest" ? 0x4a5257 : body === "armor" ? 0x4b5648 : body === "titanarmor" ? 0x252d33 : body === "suit" ? 0x4e5c36 : 0xb9b4a4, trim: 0x8a7656, jacket: body === "jacket", vest: body === "vest", armor: body === "armor" ? 0x2e3833 : body === "suit" ? 0x56653a : 0, pouch: 0x4a5444, more: body === "titanarmor" ? titanium : null, bare: !body,
     pants: gear.legs?.k === "pads" ? 0x4a5240 : gear.legs ? 0x3d4e63 : 0x7e3b34, pads: gear.legs?.k === "pads", shorts: !gear.legs, boots: gear.feet?.k === "berets" ? 0x23221f : gear.feet ? 0x5e4028 : LOOKS.skin[l.skin],
-    cap: gear.head && gear.head.k !== "helmet" ? 0x7d4231 : 0, capTrim: 0x9c5a40, helmet: gear.head?.k === "helmet" ? 0x4d5c46 : 0, pack: gear.back?.k === "bigpack" ? 2 : gear.back ? 1 : 0,
+    cap: gear.head?.k === "cap" ? 0x7d4231 : 0, capTrim: 0x9c5a40, helmet: gear.head?.k === "helmet" ? 0x4d5c46 : gear.head?.k === "visor" ? 0x2c3a46 : 0, more: gear.head?.k === "visor" || body === "suit" ? clad(gear, { ball, box, cyl, torus }) : null, pack: gear.back?.k === "bigpack" ? 2 : gear.back ? 1 : 0,
   });
 }
 // The armour of titanium on whoever wears it: plates over the chest, one below the other, and shells on the shoulders.
@@ -424,8 +425,9 @@ function clone({ g, names: q, joints }) {
 export { fuse, clone };
 // From the same coarser pieces as the zombies: whoever is always seen from above needs no more.
 export const coarsely = (f) => { rough = true; try { return f(); } finally { rough = false; } };
-export function infected(kind) {
-  const v = Math.floor(Math.random() * 5), key = kind + v;
+// v: which of the five of his kind, so that in a crowd no two neighbours wear the same.
+export function infected(kind, v = Math.floor(Math.random() * 5)) {
+  const key = kind + v;
   if (!bodies[key]) { rough = true; bodies[key] = apart(kind.length * 991 + kind.charCodeAt(0) * 37 + v * 4513, () => fuse(dead(kind, v))); rough = false; }
   return clone(bodies[key]);
 }
@@ -539,7 +541,7 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, idle = 0, un
 // The motorcycle and what belongs to it, see moto.js.
 const metalwork = (draw, seed) => { const b = new Batch(); b.at(0, 0); draw(b); return unpack(b, [Infinity], seed); };
 // Items double as icons and as things in the hero's hand. Handles point up.
-const ICONS = { ...RIDES, ...UPRIGHT };
+const ICONS = { ...RIDES, ...UPRIGHT, ...CURIOS };
 export function item(k) {
   // What can be hung on the car, for its window.
   if (k.startsWith("kit-")) return { mesh: (at) => { const g = new T.Group(), m = emblem(k.slice(4)); m.rotation.y = { ram: -0.9, rack: -0.7, spikes: -1.15, plates: -1.2, turbo: -0.35 }[k.slice(4)]; g.add(m); at?.add(g); return g; } };
@@ -689,7 +691,7 @@ function planks(g, w, d, y, tint, n = Math.round(w / 0.4)) {
   }
 }
 // The wardrobe in the house. With something inside, one door stands open and the clothes can be seen.
-const CLOTH = { jacket: 0x6a7250, vest: 0x4a5257, armor: 0x34403a, titanarmor: 0x6fa9cc, jeans: 0x4c6382, pads: 0x3f4a44, boots: 0x744d30, berets: 0x2e2a26, cap: 0x7d4231, helmet: 0x55654c, pack: 0x6a6a44, bigpack: 0x55603c };
+const CLOTH = { jacket: 0x6a7250, vest: 0x4a5257, armor: 0x34403a, titanarmor: 0x6fa9cc, jeans: 0x4c6382, pads: 0x3f4a44, boots: 0x744d30, berets: 0x2e2a26, cap: 0x7d4231, helmet: 0x55654c, visor: 0x2c3a46, suit: 0x56653a, pack: 0x6a6a44, bigpack: 0x55603c };
 function closet(g, list) {
   const wood = 0x8a5f3e, dark = 0x3a2a1e, edge = 0x6f4a30, front = 0x9c7048, open = list.length > 0;
   for (const x of [-0.53, 0.53]) g.add("wood", box, wood, [x, 0.98, 0], [0.05, 1.96, 0.56]);
@@ -702,7 +704,7 @@ function closet(g, list) {
   door(-0.5, open ? 1.9 : 0);
   if (!open) return;
   g.add("shiny", cyl, 0xaab2b5, [0, 1.47, 0], [0.025, 1.02, 0.025], [0, 0, Math.PI / 2]);
-  const hung = list.filter((k) => ["jacket", "vest", "armor", "titanarmor"].includes(k)), low = list.filter((k) => ["jeans", "pads", "boots", "berets", "pack", "bigpack"].includes(k)), high = list.filter((k) => ["cap", "helmet"].includes(k));
+  const hung = list.filter((k) => ["jacket", "vest", "armor", "titanarmor", "suit"].includes(k)), low = list.filter((k) => ["jeans", "pads", "boots", "berets", "pack", "bigpack"].includes(k)), high = list.filter((k) => ["cap", "helmet", "visor"].includes(k));
   hung.slice(0, 4).forEach((k, i) => { const x = -0.42 + i * 0.16; g.add("plain", box, CLOTH[k], [x, 1.08, 0.02], [0.11, 0.62, 0.42]).add("plain", box, CLOTH[k], [x, 1.36, 0.02], [0.1, 0.1, 0.3]).add("shiny", torus, 0xaab2b5, [x, 1.45, 0.02], [0.06, 0.08, 0.06]); });
   low.slice(0, 4).forEach((k, i) => { const x = -0.38 + (i % 2) * 0.26, y = 0.19 + Math.floor(i / 2) * 0.16; g.add("plain", box, CLOTH[k], [x, y, 0.06], [0.22, 0.14, 0.34]); });
   high.slice(0, 2).forEach((k, i) => g.add("plain", ball, CLOTH[k], [-0.34 + i * 0.28, 1.66, 0.04], [0.24, 0.2, 0.26]));
@@ -807,6 +809,7 @@ export function scenery(t, grade = 0, seed) {
   if (t === "field") return bed(grade || {});
   if (t === "coop") return coop(grade);
   if (t === "truck") return car();
+  if (DECOR[t]) return metalwork(DECOR[t].draw);
   if (t === "carbay") return carhall(!!grade);
   if (isBig(t)) return house(t, 0, 2);
   if (t === "titan") return vein();

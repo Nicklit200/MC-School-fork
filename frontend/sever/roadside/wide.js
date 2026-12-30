@@ -11,7 +11,7 @@ import decor from "../decor.json";
 
 const P = Math.PI, { abs, sign, sin, cos, max, min } = Math, pick = (l) => l[Math.floor(rand() * l.length)], wob = (n) => (rand() - 0.5) * n;
 // How long each road was when its sides were drawn, and where its four landmarks stood.
-const WAS = { bor: [150, 35, 65, 95, 125], farm: [150, 35, 65, 95, 125], quarry: [170, 38, 72, 107, 142], depot: [180, 40, 77, 115, 152], hospital: [190, 42, 82, 122, 162], town: [200, 45, 87, 130, 172], bunker: [200, 45, 87, 130, 172] };
+const WAS = { bor: [150, 35, 65, 95, 125], farm: [150, 35, 65, 95, 125], quarry: [170, 38, 72, 107, 142], depot: [180, 40, 77, 115, 152], hospital: [190, 42, 82, 122, 162], town: [200, 45, 87, 130, 172], bunker: [200, 45, 87, 130, 172], city: [200, 45, 87, 130, 172] };
 // Up to here the old lane stays as it is, a track in the middle of the field. From LANE on everything belongs to its sides.
 const LANE = 3.6, REST = 0.8;
 export const oldLength = (road) => WAS[road.id][0];
@@ -68,6 +68,7 @@ const EDGES = {
   hospital: [[-6, 260, "hedge", { tone: "dark" }], [256, 686, "blocks"]],
   town: [[-6, 746, "blocks"]],
   bunker: [[-6, 470, "wood"], [466, 700, "slabs"], [696, 906, "wood"]],
+  city: [[-6, 1106, "rails"]],
 };
 // Where a landmark stands the edge draws back a little and leaves room for it.
 const line = (road, m) => { let far = 99; for (const g of road.groups) far = min(far, abs(g.at - m)); const t = max(0, min(1, (11 - far) / 4)); return edgeAt(road, m) + 1.5 + 4.6 * t * t * (3 - 2 * t); };
@@ -100,6 +101,18 @@ const DRAW = {
     if (rand() < 0.4) k.bush(x - s * 0.3, m + 0.8, { tone: "olive", k: 0.7 + rand() * 0.4 });
     return l;
   },
+  // The steel rail of a motorway. Now and then a car has not made it.
+  rails(k, x, m, s, o, turn) {
+    if (rand() < 0.09) { k.put("car", x + s * 0.4 - sin(turn) * 2.2, m + 2.2, turn + wob(0.9), { burnt: rand() < 0.3, flat: true, hood: rand() < 0.4, open: rand() < 0.4 }); return 4.7; }
+    const l = 3.2, low = rand() < 0.1 ? 0.24 : 0;
+    k.b.at(x - sin(turn) * l * 0.5, -(m + (l / 2) * cos(turn)), turn).shade(0.4, l, 0.4);
+    for (const z of [-1.1, 1.1]) k.b.rod("*metal", 0x9aa6aa, s * 0.1, 0, z, s * (0.1 + low), 0.8, z, 0.055, 5);
+    for (const [y, h] of [[0.44, 0.12], [0.66, 0.12]]) k.b.box("*metal", 0xb8c0c2, s * low * 0.6, y - low * 0.4, 0, 0.07, h, l + 0.04, 0, 0, wob(0.05));
+    k.b.box("*metal", 0x8a9498, s * (0.03 + low * 0.6), 0.52 - low * 0.4, 0, 0.05, 0.16, l + 0.04);
+    if (rand() < 0.22) k.bush(x + s * 0.9, m + 1.4, { tone: pick(["olive", "gold"]), k: 0.6 + rand() * 0.4 });
+    if (rand() < 0.12) k.put(pick(["tires", "cone", "barrel"]), x - s * 0.8, m + 1.2, rand() * 6);
+    return l;
+  },
   blocks(k, x, m, s, o, turn) {
     if (rand() < 0.2) { k.put("car", x + s * 0.7 - sin(turn) * 2.2, m + 2.2, turn + wob(0.5), { burnt: rand() < 0.4, bare: rand() < 0.4, flat: true }); return 4.7; }
     k.b.at(x - sin(turn), -(m + cos(turn)), turn + wob(0.08));
@@ -126,9 +139,11 @@ export function edges(k) {
 const LOOKS = {
   field: { art: ["hay", "wheat", "grass", "meadow"], tones: [0xd8b878, 0xc89a58, 0xe0c890, 0xb0a058, 0xc8a868, 0xa8a05c], tall: 1 },
   wood: { art: ["fern", "grass", "meadow", "hay"], tones: [0xa8b070, 0x8a9a58, 0xb8a868, 0x7f9458, 0xc09a58, 0x98a068], tall: 0.85 },
+  // What grows out of the cracks of a road.
+  cracks: { art: ["hay", "grass", "hay", "meadow"], tones: [0xa89878, 0x948868, 0xb8a884, 0x868060, 0x9a9070], tall: 0.44 },
   dry: { art: ["hay", "wheat", "hay", "grass"], tones: [0xe8dcb8, 0xd8c8a0, 0xf0e4bc, 0xc8b890, 0xe0d0a8, 0xd0c0a0], tall: 0.75 },
 };
-export const TURF = { bor: [LOOKS.field, LOOKS.wood, 150, 215], farm: [LOOKS.field, LOOKS.field, 1e4, 1e4], quarry: [LOOKS.dry, LOOKS.dry, 1e4, 1e4], depot: [LOOKS.wood, LOOKS.field, 180, 260], hospital: [LOOKS.field, LOOKS.wood, 200, 300], town: [LOOKS.wood, LOOKS.field, 1e4, 1e4], bunker: [LOOKS.dry, LOOKS.wood, 1e4, 1e4] };
+export const TURF = { bor: [LOOKS.field, LOOKS.wood, 150, 215], farm: [LOOKS.field, LOOKS.field, 1e4, 1e4], quarry: [LOOKS.dry, LOOKS.dry, 1e4, 1e4], depot: [LOOKS.wood, LOOKS.field, 180, 260], hospital: [LOOKS.field, LOOKS.wood, 200, 300], town: [LOOKS.wood, LOOKS.field, 1e4, 1e4], bunker: [LOOKS.dry, LOOKS.wood, 1e4, 1e4], city: [LOOKS.cracks, LOOKS.cracks, 1e4, 1e4] };
 // deep: how far ahead it reaches.
 export function turf(road, { mild = false, back = false, deep = 38 } = {}) {
   const CELL = [40, Math.round(deep)], N = Math.round((mild ? 16 : 30) * deep), g = new T.InstancedBufferGeometry(), pos = [], uv = [], idx = [];
