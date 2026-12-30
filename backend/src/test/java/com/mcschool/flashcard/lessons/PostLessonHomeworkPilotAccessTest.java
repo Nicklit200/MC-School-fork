@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PostLessonHomeworkPilotAccessTest {
     static final UUID NICK=UUID.fromString("14e3c7c1-1fc8-41bd-858a-6c20efdd957a");
-    static final UUID OTHER=UUID.fromString("956688de-5022-438d-a86e-c780ee30921d");
+    static final UUID OTHER=UUID.fromString("11111111-1111-4111-8111-111111111111");
 
     @Test void privatePilotIsClosedForOtherAccounts() {
         var access=new PostLessonHomeworkPilotAccess(NICK.toString());
@@ -24,7 +24,8 @@ class PostLessonHomeworkPilotAccessTest {
     @Test void ownersPilotCoversTheTeachersWithTheFullVersion() {
         UUID matvei=com.mcschool.flashcard.common.FullVersionTeachers.MATVEI;
         assertTrue(new PostLessonHomeworkPilotAccess(NICK.toString()).allowed(matvei));
-        assertEquals(NICK+","+matvei,new PostLessonHomeworkPilotAccess(NICK.toString()).teacherIds());
+        assertEquals(NICK+","+matvei+","+com.mcschool.flashcard.common.FullVersionTeachers.EMILI+","+com.mcschool.flashcard.common.FullVersionTeachers.JEYLA,
+                new PostLessonHomeworkPilotAccess(NICK.toString()).teacherIds());
         assertFalse(new PostLessonHomeworkPilotAccess(OTHER.toString()).allowed(matvei));
         assertEquals(OTHER.toString(),new PostLessonHomeworkPilotAccess(OTHER.toString()).teacherIds());
         assertFalse(new PostLessonHomeworkPilotAccess("").allowed(matvei));

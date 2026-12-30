@@ -7,7 +7,7 @@ type Part = { kind: 'text' | 'math'; source: string; latex?: string };
 // Teacher feedback contains a mixture of ordinary explanations and math.
 // A formula may already be delimited in LaTeX, or be written as 1/2, sqrt(9), x^2.
 const DELIMITED = /\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$\$[\s\S]*?\$\$|\$[^$\n]+\$/g;
-const MATH_RUN = /[A-Za-z0-9\\√π∞∑∫αβγδθφ≤≥≠±∓×÷·⋅−–+*=<>(){}\[\]_^%:|.,/\s²³⁴⁵⁶⁷⁸⁹⁰⁻⁺ⁿ]+/g;
+const MATH_RUN = /[A-Za-z0-9\\√π∞∑∫αβγδθφ≤≥≠±∓×÷·⋅−–\-+*=<>(){}\[\]_^%:|.,/\s²³⁴⁵⁶⁷⁸⁹⁰⁻⁺ⁿ]+/g;
 const MATH_CLUE = /[0-9]\s*\/\s*[0-9a-zA-Z(\\]|[\^√²³⁴⁵⁶⁷⁸⁹⁰⁻⁺ⁿ=<>≤≥≠×÷·⋅∑∫π∞±]|\\[A-Za-z]+|\d\s*[+\-*−:]\s*\d|[a-zA-Z]\s*[+\-*−/]\s*\d/;
 const PROSE_WORDS = new Set(['und', 'mit', 'das', 'der', 'die', 'den', 'ist', 'aus', 'von', 'bei', 'für',
   'zum', 'zur', 'als', 'nur', 'ein', 'eine', 'dem', 'des', 'sind', 'wird', 'mal', 'plus', 'minus']);
@@ -95,12 +95,37 @@ function convertExponents(source: string): string {
   return output;
 }
 
+// JSON escapes turn an unescaped "\\frac" into a control character plus "rac": restore the command.
+function restoreCommands(source: string): string {
+  return source.replace(/\f(?=rac|orall)/g, '\\f').replace(/\x08(?=eta|inom|ar)/g, '\\b')
+    .replace(/\t(?=imes|ext|frac|heta|an|o\b)/g, '\\t').replace(/\r(?=ight|ho)/g, '\\r').replace(/\n(?=eq|e\b|otin)/g, '\\n');
+}
+
+// Outside a delimited formula: words out of \\text{...}, line breaks, spaces and percent signs as plain characters.
+function unwrapText(source: string): string {
+  return source.replace(/\\(?:text|mathrm|textbf|operatorname)\s*\{([^{}]*)\}/g, ' $1 ').replace(/\\\\/g, ' ')
+    .replace(/\\([%€$#&_])/g, '$1').replace(/\\[,;:! ]|\\q?quad\b/g, ' ');
+}
+
+const READABLE: Record<string, string> = { cdot: '·', times: '×', div: ':', pm: '±', le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠',
+  approx: '≈', pi: 'π', infty: '∞', circ: '°', Rightarrow: '⇒', rightarrow: '→', to: '→', left: '', right: '', sqrt: '√' };
+
+/** Notation that cannot be typeset still reads as ordinary text: never a backslash or a command on the screen. */
+export function readableMath(source: string): string {
+  return source.replace(/\\[()[\]]|\$/g, '')
+    .replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}?/g, '$1/$2')
+    .replace(/\\([A-Za-z]+)/g, (_all, name: string) => READABLE[name] ?? name)
+    .replace(/[\\{}]/g, '');
+}
+
 export function plainMathToLatex(source: string): string {
   let s = source.replace(/−|–/g, '-').replace(/\*\*/g, '^');
   s = convertRoots(s);
   s = convertExponents(s);
 
   // Preserve existing TeX fractions; convert raw numerator/denominator notation.
+  s = s.replace(/\(([^()]+)\)\s*\/\s*\(([^()]+)\)/g,
+    (_full, numerator: string, denominator: string) => '\\frac{' + plainMathToLatex(numerator) + '}{' + plainMathToLatex(denominator) + '}');
   s = s.replace(/(\d+(?:[.,]\d+)?|[a-zA-Z])\s*\/\s*(\\sqrt\{[^{}]+\})/g,
     (_full, numerator: string, denominator: string) => '\\frac{' + numerator + '}{' + denominator + '}');
   s = s.replace(/(\d+(?:[.,]\d+)?|[a-zA-Z])\s*\/\s*\(([^()]+)\)/g,
@@ -131,7 +156,8 @@ export function plainMathToLatex(source: string): string {
   return s;
 }
 
-function splitUnmarked(source: string): Part[] {
+function splitUnmarked(marked: string): Part[] {
+  const source = unwrapText(marked);
   const output: Part[] = [];
   let cursor = 0;
   function append(value: string, kind: Part['kind']) {
@@ -145,7 +171,8 @@ function splitUnmarked(source: string): Part[] {
   for (const match of source.matchAll(MATH_RUN)) {
     const raw = match[0], index = match.index;
     append(source.slice(cursor, index), 'text');
-    for (const part of splitProse(raw)) {
+    // "denominator 35: 14/35" is punctuation, "35 : 5" and "35:5" are divisions.
+    for (const part of splitProse(raw).flatMap(piece => piece.replace(/([^\s:]):(?=\s)/g, '$1\u0000:').split('\u0000'))) {
       const leading = /^[\s,;:]+/.exec(part)?.[0] || '';
       const rest = part.slice(leading.length);
       const trailing = /[\s,;:.]+$/.exec(rest)?.[0] || '';
@@ -161,7 +188,8 @@ function splitUnmarked(source: string): Part[] {
 }
 
 /** Return text and math segments; no execution or modification of a student's solution. */
-export function homeworkMathSegments(source: string): Part[] {
+export function homeworkMathSegments(raw: string): Part[] {
+  const source = restoreCommands(raw);
   const result: Part[] = [];
   let cursor = 0;
   for (const match of source.matchAll(DELIMITED)) {
@@ -177,7 +205,7 @@ export function homeworkMathSegments(source: string): Part[] {
 }
 
 function MathPiece({ part }: { part: Part }): ReactNode {
-  if (part.kind === 'text') return part.source;
+  if (part.kind === 'text') return /[\\$]/.test(part.source) ? readableMath(part.source) : part.source;
   try {
     const html = katex.renderToString(part.latex || part.source, {
       displayMode: false, output: 'htmlAndMathml',
@@ -187,7 +215,7 @@ function MathPiece({ part }: { part: Part }): ReactNode {
     return <span className="morning-error-katex" dangerouslySetInnerHTML={{ __html: html }} />;
   } catch {
     // Never hide or replace a calculation just because the notation is unknown.
-    return part.source;
+    return readableMath(part.source);
   }
 }
 
