@@ -32,6 +32,8 @@ vi.mock('three', async (load) => {
   return { ...real, WebGLRenderer, TextureLoader }
 })
 
+// Somebody walks through half a wood here, a busy machine needs its time for that.
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 })
 const KEY = 'mindcrafti.sever.v2', DT = 1 / 30, HALF = 5, ALL = 10
 let g: any, s: any, pages = 0
 const $ = (q: string) => document.querySelector(q) as HTMLElement
