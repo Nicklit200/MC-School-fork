@@ -1694,7 +1694,7 @@ const life = createLife({
 });
 
 // What the people of the settlement eat and how they feel about it, see village.js and settle.js.
-const town = createSettle({ s, views, changed, puff: (...a) => puffs.add(...a), restyle: (o) => world.restyle(o), people: () => life.list, tell: life.tell, table: life.table, open: (id, o) => (id === "field" ? plots.open() : panel.open(id, o)) });
+const town = createSettle({ s, views, changed, puff: (...a) => puffs.add(...a), restyle: (o) => world.restyle(o), people: () => life.list, tell: life.tell, waits: () => life.waits, table: life.table, open: (id, o) => (id === "field" ? plots.open() : panel.open(id, o)) });
 
 // The beds and the hens, see plots.js.
 const plots = createPlots({ s, play, burst, float, say, speak, fail, changed, event, gainXp, get world() { return world; }, get foes() { return foes; }, restyle: (o) => world.restyle(o), open: (id, o) => panel.open(id, o), close: () => panel.close() });

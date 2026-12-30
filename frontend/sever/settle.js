@@ -41,7 +41,7 @@ export function doing(s, k, p, nameOf = (q) => FOLK[q]?.name) {
 // time to eat, open(id, o): opens a window.
 export function createSettle(g) {
   const { s } = g, plate = document.getElementById("settle");
-  let shown = "", asked = -1e9, tone = null, fresh = 0;
+  let shown = "", asked = -1e9, tone = null, fresh = 0, begun = false;
   const set = (html, cls) => { if (shown === html + cls) return; shown = html + cls; plate.innerHTML = html; plate.className = cls; };
   plate.onclick = () => g.open("village");
   // With the thumb on the joystick a second finger counts at once, like at all the other buttons.
@@ -64,13 +64,13 @@ export function createSettle(g) {
     fresh -= 2;
     // From the beds and the hens something lies on the shelves now, and she was not seen bringing it.
     if (Object.keys(e.grown).length) g.changed();
-    // Said once, also in a game that is older than the settlement.
-    if (!s.count["once:food"]) {
-      s.count["once:food"] = 1;
-      fresh = 24;
-      // That there is little left can wait until this has been read.
-      asked = s.time - 200;
-      g.tell((k) => village.word("eats", k), 600);
+    // Said once, also in a game that is older than the settlement. It counts only when somebody has really said it: he may be
+    // far away from all of them, or close the game before.
+    const first = !s.count["once:food"];
+    if (first && !g.waits()) {
+      if (!begun) fresh = 24;
+      begun = true;
+      g.tell((k) => village.word("eats", k), 600, () => (s.count["once:food"] = 1));
     }
     if (e.meals) {
       if (e.fed) g.table(e.hot);
@@ -79,9 +79,10 @@ export function createSettle(g) {
       g.changed();
     }
     const st = village.status(s);
-    const low = st.tone === "low" && tone !== "low", wait = s.time - asked, due = st.idle ? wait > 70 : low && wait > 240;
+    const low = st.tone === "low" && tone !== "low", wait = s.time - asked, due = !first && (st.idle ? wait > 70 : low && wait > 240);
     if (due) { asked = s.time; g.tell((k) => village.word(st.idle ? "hungry" : "low", k), 40); }
-    if (due || !low) tone = st.tone;
+    // That there is little left waits until this has been read.
+    if (due || (!low && !first)) tone = st.tone;
     return e;
   }
   // He has just come home, and what he brought lies on the shelves. For the card that tells what was going on meanwhile.
