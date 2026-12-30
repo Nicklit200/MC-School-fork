@@ -297,7 +297,7 @@ export function createAlly(g) {
     },
     hurt(m, hit) {
       // On his first way out he is still weak: he has been in there for days.
-      const f = s.follow, n = Math.max(1, Math.round(hit * arm(m).hide * (hard() ? 1 : 1.5)));
+      const f = s.follow, n = Math.max(1, Math.round(hit * arm(m).hide * (hard() ? 1 : 1.25)));
       f.hp -= n;
       m.sore = 0.3;
       g.play("hurt");
