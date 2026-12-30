@@ -500,6 +500,8 @@ export function item(k) {
   // Stand-ins until these have a picture of their own.
   const like = { chainsaw: "machete", drill: "pick", titanaxe: "axe", titanpick: "pick", blade: "machete", titan: "lead" }[k];
   if (like) return item(like);
+  // The home of one of the people: "hut:carpenter".
+  if (k.includes(":")) return { mesh: (at) => { const m = home(...k.split(":")); at?.add(m); return m; } };
   const g = new Kit(), P = Math.PI;
   const handle = (l, r = 0.045) => g.add("wood", cyl, 0xffffff, [0, l / 2 - 0.12, 0], [r * 1.6, l, r * 1.6]);
   if (k === "bat") g.add("wood", lathe([[0.001, -0.12], [0.05, -0.115], [0.05, -0.085], [0.028, -0.07], [0.03, 0.15], [0.058, 0.5], [0.062, 0.72], [0.04, 0.78], [0.001, 0.79]]), 0xffd9a4).add("plain", cyl, 0x40251a, [0, 0.03, 0], [0.066, 0.2, 0.066]);

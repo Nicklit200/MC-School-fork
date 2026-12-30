@@ -102,10 +102,10 @@ function smoke() {
 // g: what the game lends them. point: where a place is on the screen, calm: nothing important is going on or to be read,
 // usable: whether he could do something with a thing, called: whom he is on his way to.
 export function createLife(g) {
-  const { s } = g, dice = g.dice || Math.random, any = (l) => l[Math.floor(dice() * l.length)], between = (a, b) => a + dice() * (b - a);
+  const { s } = g, dice = g.dice || Math.random, between = (a, b) => a + dice() * (b - a);
   const puff = smoke(), said = new Map();
   g.scene?.add(puff.mesh);
-  let list = [], now = 0, hush = 25, talk = null, last = { x: s.x, z: s.z }, pace = [0, 0], still = false, alarm = false, news = null, seen = null, zone = s.zone, look = 0;
+  let list = [], now = 0, hush = 25, talk = null, last = { x: s.x, z: s.z }, pace = { x: 0, z: 0, v: 0 }, still = false, alarm = false, news = null, seen = null, zone = s.zone, look = 0;
 
   const loud = (p, v = 1) => Math.max(0, 1 - far(p.o, s) / 13) * v, floor = (o) => (g.world.floor ? g.world.floor(o.x, o.z) : 0);
   const free = (q, r = 0.26) => !g.world.blocked(q.x, q.z, r) && Math.max(Math.abs(q.x), Math.abs(q.z)) < g.world.edge - 1.2;
@@ -150,7 +150,7 @@ export function createLife(g) {
   const find = (p, id, shy = ["work", "fire", "well"].includes(id) ? SHY + 0.2 : 1.2) => PLACES[id](p).find((q) => free(q) && far(q, s) > shy && !taken(p, q) && g.world.joined(p.o, q, "hero"));
 
   function next(p) {
-    const due = hush < 25 && far(p.o, s) < 16, order = Object.entries(ROUND).filter(([id]) => id !== p.was).map(([id, [often]]) => [id, dice() * often * (id === "chat" && due ? 2.5 : 1)]).sort((a, b) => b[1] - a[1]);
+    const due = hush < 30 && far(p.o, s) < 16, order = Object.entries(ROUND).filter(([id]) => id !== p.was).map(([id, [often]]) => [id, dice() * often * (id === "chat" && due ? 4 : 1)]).sort((a, b) => b[1] - a[1]);
     // With a log on his shoulder there is only one way.
     if (p.load && !done(p)) order.unshift(["build"]);
     else p.load = false;
@@ -191,18 +191,18 @@ export function createLife(g) {
   }
   // Is the hero about to run into him?
   function rushed(p) {
-    const dx = p.o.x - s.x, dz = p.o.z - s.z, d = Math.hypot(dx, dz), v = Math.hypot(...pace);
+    const dx = p.o.x - s.x, dz = p.o.z - s.z, d = Math.hypot(dx, dz), { v } = pace;
     if (d < 0.5) return true;
     if (v < 0.6 || d > 2.2) return false;
-    const along = (dx * pace[0] + dz * pace[1]) / v, off = Math.abs(dx * pace[1] - dz * pace[0]) / v;
+    const along = (dx * pace.x + dz * pace.z) / v, off = Math.abs(dx * pace.z - dz * pace.x) / v;
     return along > 0 && along < 0.4 + v * 0.45 && off < 0.55;
   }
   // Makes room: to the nearest free spot that is not in the way of the hero.
-  function yield_(p, wide, thing) {
+  function giveWay(p, wide, thing) {
     // Where there is no room he does not look for it in every picture again.
     if (p.tried > now) return;
     p.tried = now + 0.3;
-    const v = Math.hypot(...pace), hx = v > 0.6 ? pace[0] / v : 0, hz = v > 0.6 ? pace[1] / v : 0;
+    const { v } = pace, hx = v > 0.6 ? pace.x / v : 0, hz = v > 0.6 ? pace.z / v : 0;
     let best = null, bd = 1e9;
     for (const d of [0.7, 1.1, 1.6, 2.2]) for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2, q = { x: p.o.x + Math.sin(a) * d, z: p.o.z + Math.cos(a) * d }, x = q.x - s.x, z = q.z - s.z, off = Math.abs(x * hz - z * hx), along = x * hx + z * hz;
@@ -251,10 +251,13 @@ export function createLife(g) {
       turn(p, Math.atan2(s.x - o.x, s.z - o.z), dt * 6);
       if (p.way) p.stop = now + 0.5;
     } else {
-      const thing = d < SHY && (p.look = (p.look || 0) - dt) < 0 ? ((p.look = 0.3), (p.thing = blocking(p))) : d < SHY ? p.thing : (p.thing = null);
-      if (p.aside && now > p.aside.until + 5) Object.assign(p, { aside: null, at: null, way: null, was: p.at?.id });
-      if (p.aside && now > p.aside.until && d > (thing || p.at?.bench ? 2.6 : 1.4)) { p.aside = null; if (p.at && !p.way && far(o, p.at) > 0.2) { const { left, t } = p; go(p, p.at); Object.assign(p, { left, t }); } }
-      if ((!p.aside || (now > p.aside.until - 0.9 && far(o, p.aside) < 0.15)) && (rushed(p) || (thing && d < SHY - 0.15))) yield_(p, thing ? SHY + 0.1 : 1, thing);
+      // Has the hero come to the very thing he works at, warms himself at or drinks from?
+      const { at } = p, his = !!at && ["work", "fire", "well"].includes(at.id) && far(at, s) < SHY + 0.4;
+      if ((p.look -= dt) < 0) { p.look = 0.3; p.thing = d < SHY && !p.way ? blocking(p) : null; }
+      if (p.aside ? now > p.aside.until + 4 : p.way && his && far(o, at) < 3.5) Object.assign(p, { aside: null, at: null, way: null, was: at?.id });
+      else if (p.aside && now > p.aside.until && !his && d > 1.3) back(p);
+      // For a thing he makes room once. If the hero is about to run into him, whenever that is.
+      if (p.aside ? far(o, p.aside) < 0.15 && rushed(p) : rushed(p) || (p.thing && d < SHY - 0.15)) giveWay(p, p.aside || !p.thing ? 1 : SHY + 0.1, p.thing);
       if (p.aside) {
         const l = far(o, p.aside);
         if (l > 0.06) v = walk(p, p.aside, l > 0.3 ? ASIDE : 1.4, dt);
@@ -265,6 +268,14 @@ export function createLife(g) {
     // Two of them on the same path: each keeps to his right.
     if (v > 0.3 && !p.out && !p.at?.enter) for (const q of list) if (q !== p && !q.inside && far(q.o, o) < 0.62) shift(o, -Math.cos(p.dir) * dt * 0.9, Math.sin(p.dir) * dt * 0.9);
     p.v += (v - p.v) * Math.min(1, dt * 10);
+  }
+  // To where he was before he made room, and on with what he did.
+  function back(p) {
+    p.aside = null;
+    if (!p.at || p.way || far(p.o, p.at) < 0.2) return;
+    const { left, t } = p;
+    go(p, p.at);
+    Object.assign(p, { left, t });
   }
   // Along the way. True speed, so that his feet do not slide when something holds him up.
   function follow(p, dt) {
@@ -396,7 +407,7 @@ export function createLife(g) {
 
   // ---------- what they say ----------
   const bubble = { el: null, w: 0, h: 0 };
-  function say(p, text) {
+  function say(p, text, look = 2) {
     if (!bubble.el) { bubble.el = document.createElement("div"); bubble.el.id = "chatter"; (document.getElementById("hud") || document.body).append(bubble.el); }
     const { el } = bubble;
     el.hidden = !text;
@@ -405,20 +416,27 @@ export function createLife(g) {
     el.firstChild.textContent = p.o.name;
     el.append(text);
     el.className = p.k;
-    Object.assign(bubble, { w: el.offsetWidth, h: el.offsetHeight });
-    return put(p);
+    Object.assign(bubble, { w: el.offsetWidth, h: el.offsetHeight, spot: null });
+    return put(p, look);
   }
-  // Over his head, if there is room on the screen: nothing he needs may be covered, and the hero not either.
-  const HUD = ["me", "foe", "quest", "map", "gear", "build", "stick", "auto", "quick", "hit", "fire", "use", "sneak", "dock", "tip", "speech"];
-  function put(p, check = true) {
-    const { el, w, h } = bubble, [x, y] = g.point(p.o.x, 2.12 + floor(p.o), p.o.z), side = Math.max(-w * 0.32, Math.min(w * 0.32, x < w / 2 + 8 ? w / 2 + 8 - x : x > innerWidth - w / 2 - 8 ? innerWidth - w / 2 - 8 - x : 0)), left = x + side - w / 2, top = y - h - 9;
-    el.style.transform = "translate(" + left.toFixed(1) + "px," + top.toFixed(1) + "px)";
-    el.style.setProperty("--tail", (w / 2 - side).toFixed(0) + "px");
-    if (!check) return true;
-    if (left < 2 || top < 2 || left + w > innerWidth - 2 || y > innerHeight - 8) return false;
-    const over = (a, b, c, d) => a < left + w + 4 && c > left - 4 && b < top + h + 4 && d > top - 4, [hx, foot] = g.point(s.x, 0, s.z), [, head] = g.point(s.x, 1.9, s.z);
-    if (over(hx - 14, head, hx + 14, foot)) return false;
-    return !HUD.some((id) => { const e = document.getElementById(id), q = e && !e.hidden && e.getBoundingClientRect(); return q && q.width > 0 && over(q.left, q.top, q.right, q.bottom); });
+  // Over his head, or a little beside it if there is no room: nothing he needs may be covered, and the hero not either.
+  // look: 2 before he begins, 1 while he speaks (then the hero may walk behind it), 0 only to move it along.
+  const HUD = ["me", "foe", "quest", "map", "gear", "build", "stick", "auto", "quick", "hit", "fire", "use", "sneak", "dock", "tip", "speech"], SPOTS = [[0, 0], [0.24, 0], [-0.24, 0], [0.4, 0], [-0.4, 0], [0, 18], [0.4, 18], [-0.4, 18]];
+  function put(p, look = 2) {
+    const { el, w, h } = bubble, [x, y] = g.point(p.o.x, 2.12 + floor(p.o), p.o.z), left = (q) => x + q[0] * w - w / 2, top = (q) => y - h - 9 - q[1];
+    if (look) {
+      const boxes = HUD.map((id) => { const e = document.getElementById(id); return e && !e.hidden && e.getBoundingClientRect(); }).filter((q) => q && q.width > 0);
+      if (look > 1) { const [hx, bottom] = g.point(s.x, 0, s.z), [, head] = g.point(s.x, 1.9, s.z); boxes.push({ left: hx - 14, right: hx + 14, top: head, bottom }); }
+      const fits = (q) => { const l = left(q), t = top(q); return l > 2 && t > 2 && l + w < innerWidth - 2 && y < innerHeight - 6 && !boxes.some((b) => b.left < l + w + 4 && b.right > l - 4 && b.top < t + h + 4 && b.bottom > t - 4); };
+      // While he speaks it stays where it is as long as it can.
+      const spot = look < 2 && bubble.spot && fits(bubble.spot) ? bubble.spot : SPOTS.find(fits);
+      if (!spot) return false;
+      bubble.spot = spot;
+    }
+    const q = bubble.spot || SPOTS[0];
+    el.style.transform = "translate(" + left(q).toFixed(1) + "px," + top(q).toFixed(1) + "px)";
+    el.style.setProperty("--tail", (w / 2 - q[0] * w).toFixed(0) + "px");
+    return true;
   }
   const long = (text) => Math.max(2.2, Math.min(3.6, 1.35 + text.length * 0.05));
   function stop(rest) { if (talk) { talk = null; say(null, ""); hush = rest; } }
@@ -430,7 +448,7 @@ export function createLife(g) {
       if ((talk.t -= dt) > 0) return;
       if (talk.text) { talk.text = ""; talk.t = 0.3; say(null, ""); talk.i++; if (talk.i >= talk.who.length) return stop(EVERY + dice() * 45); return; }
       const text = talk.lines[talk.i];
-      if (!say(p, text)) return stop(EVERY);
+      if (!say(p, text, 1)) return stop(EVERY);
       talk.text = text;
       talk.t = long(text);
       return;
@@ -443,6 +461,8 @@ export function createLife(g) {
     // Who stands together: all around the fire, or two of them.
     const groups = [];
     for (const p of here) { const near = here.filter((q) => q === p || far(q.o, p.o) < 2.7); if (near.length > 2) groups.push(near); for (const q of near) if (q !== p) groups.push([p, q]); if (near.length < 2 && !list.some((q) => q !== p && !q.inside && far(q.o, p.o) < 4)) groups.push([p]); }
+    // Two are better than one: for a while they wait whether somebody comes by before one of them talks to himself.
+    if (list.length > 1 && (hush > -18 || list.some((p) => p.way && p.at?.pal && far(p.at, s) < NEAR))) { for (let i = groups.length; i--;) if (groups[i].length < 2) groups.splice(i, 1); }
     groups.sort((a, b) => b.length - a.length + (dice() - 0.5) * 1.6);
     const q = mood(s, news && now - news.t < 240 ? news.id : "", list.filter((p) => !done(p)).map((p) => p.k));
     // First whoever has something new to say, then what was said long ago.
@@ -451,7 +471,9 @@ export function createLife(g) {
       const t = choose(who.map((p) => p.k), q, said, dice, old);
       if (!t) continue;
       const cast = t.say.map(([k]) => who.find((p) => p.k === k));
-      if (!say(cast[0], t.say[0][1])) { say(null, ""); continue; }
+      // There has to be room for every line of it, or nobody begins.
+      if (!t.say.every(([, text], i) => say(cast[i], text))) { say(null, ""); continue; }
+      say(cast[0], t.say[0][1]);
       said.delete(t);
       said.set(t, now);
       if (q.news) news = null;
@@ -474,7 +496,7 @@ export function createLife(g) {
       if (zone && !s.zone) { news = { id: "home", t: now }; hush = Math.min(hush, Math.max(6, hush - 40)); }
       zone = s.zone;
       last = { x: s.x, z: s.z };
-      pace = [0, 0];
+      pace.x = pace.z = pace.v = 0;
       seen = s.hordes;
       alarm = !!s.wave;
       if (s.zone) return;
@@ -483,7 +505,7 @@ export function createLife(g) {
         if (!home) continue;
         // Nobody bumps into him and no way leads around him.
         o.r = 0;
-        list.push({ k: o.folk, o, rig: o.rig, home, dir: o.rot || 0, rot: o.rot, v: 0, move: 0, phase: dice() * 6, idle: dice() * 20, w: 0, hands: null, tools: {}, open: 0, at: null, way: null, t: 0, n: 0, left: 0, wait: 0, load: false });
+        list.push({ k: o.folk, o, rig: o.rig, home, dir: o.rot || 0, rot: o.rot, v: 0, move: 0, phase: dice() * 6, idle: dice() * 20, w: 0, hands: null, tools: {}, open: 0, at: null, way: null, t: 0, n: 0, left: 0, wait: 0, look: 0, thing: null, tried: 0, load: false });
       }
       for (const p of list) {
         if (alarm) { hide(p, true); continue; }
@@ -505,8 +527,11 @@ export function createLife(g) {
         still = false;
         for (const p of list) if (!p.inside) Object.assign(p, { at: null, way: null, aside: null, pal: null, out: null, was: null });
       }
-      pace = [(s.x - last.x) / dt, (s.z - last.z) / dt];
-      if (Math.hypot(...pace) > 9) pace = [0, 0];
+      // How fast he goes, and where to. Whoever is set down somewhere else has not run there.
+      pace.x = (s.x - last.x) / dt;
+      pace.z = (s.z - last.z) / dt;
+      pace.v = Math.hypot(pace.x, pace.z);
+      if (pace.v > 9) pace.x = pace.z = pace.v = 0;
       last.x = s.x;
       last.z = s.z;
       if (s.hordes > seen) news = { id: "won", t: now };
@@ -521,7 +546,7 @@ export function createLife(g) {
     show(dt, on, time) {
       if (s.zone) return;
       puff.show(time);
-      if (talk?.text && !on) { bubble.at = (bubble.at || 0) - dt; const p = talk.who[talk.i], check = bubble.at < 0; if (check) bubble.at = 0.3; if (!put(p, check)) stop(EVERY); }
+      if (talk?.text && !on) { bubble.at = (bubble.at || 0) - dt; const check = bubble.at < 0; if (check) bubble.at = 0.3; if (!put(talk.who[talk.i], +check)) stop(EVERY); }
       if (!on) return;
       still = true;
       for (const p of list) {
