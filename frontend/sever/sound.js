@@ -257,10 +257,10 @@ const SOUNDS = {
   bang(t, v) { for (let i = 0; i < 3; i++) { const a = t + i * 0.27 + rnd(0, 0.05); tone(rnd(78, 96), a, 0.16, 0.34 * v, "sine", sfx, 0.002, 0.6); hiss(a, 0.07, 420, 0.24 * v, { wet: 0.3 }); } growl(t + 0.2, 92, 0.7, 0.13 * v); },
   // The lodge under siege: a fist against logs, two fists against the door with its iron, all of them together from the other
   // end of the wood, and the wooden bar that slides back.
-  thump(t, v) { tone(rnd(64, 84), t, 0.15, 0.32 * v, "sine", sfx, 0.002, 0.62); hiss(t, 0.06, 340, 0.3 * v, { type: "lowpass", wet: 0.2 }); },
-  slam(t, v) { tone(rnd(84, 102), t, 0.18, 0.4 * v, "sine", sfx, 0.002, 0.55); hiss(t, 0.05, 880, 0.26 * v, { wet: 0.25 }); tone(rnd(196, 236), t, 0.08, 0.13 * v, "triangle", sfx, 0.002, 0.6); for (const f of [1240, 2130]) tone(f * rnd(0.94, 1.06), t + 0.012, 0.07, 0.016 * v, "triangle", sfx, 0.001); },
+  thump(t, v) { tone(rnd(64, 84), t, 0.15, 0.52 * v, "sine", sfx, 0.002, 0.62); hiss(t, 0.06, 340, 0.5 * v, { type: "lowpass", wet: 0.2 }); },
+  slam(t, v) { tone(rnd(84, 102), t, 0.18, 0.66 * v, "sine", sfx, 0.002, 0.55); hiss(t, 0.05, 880, 0.5 * v, { wet: 0.25 }); tone(rnd(196, 236), t, 0.08, 0.22 * v, "triangle", sfx, 0.002, 0.6); for (const f of [1240, 2130]) tone(f * rnd(0.94, 1.06), t + 0.012, 0.07, 0.026 * v, "triangle", sfx, 0.001); },
   siege(t, v, far = 0) { for (let i = 0, a = t; i < 8; i++, a += rnd(0.09, 0.32)) { const k = v * rnd(0.55, 1); tone(rnd(70, 106), a, 0.17, 0.26 * k, "sine", sfx, 0.003, 0.65).connect(echo); hiss(a, 0.07, 430, 0.2 * k * (1 - far * 0.6), { type: "lowpass", wet: 0.7 }); } growl(t + rnd(0.2, 1), rnd(80, 110), 1.1, 0.12 * v); },
-  bar(t) { hiss(t, 0.46, 480, 0.42, { q: 1.5, attack: 0.07, bend: 1.8, wet: 0.2 }); for (let i = 0; i < 4; i++) tone(rnd(138, 180) + i * 15, t + 0.03 + i * 0.1, 0.11, 0.06, "sawtooth", sfx, 0.02, 1.16); tone(152, t + 0.52, 0.13, 0.42, "triangle", sfx, 0.002, 0.55); hiss(t + 0.52, 0.05, 1150, 0.34, { wet: 0.25 }); },
+  bar(t) { hiss(t, 0.46, 480, 0.3, { q: 1.5, attack: 0.07, bend: 1.8, wet: 0.2 }); for (let i = 0; i < 4; i++) tone(rnd(138, 180) + i * 15, t + 0.03 + i * 0.1, 0.11, 0.045, "sawtooth", sfx, 0.02, 1.16); tone(152, t + 0.52, 0.13, 0.3, "triangle", sfx, 0.002, 0.55); hiss(t + 0.52, 0.05, 1150, 0.22, { wet: 0.25 }); },
   rustle(t) { for (let i = 0; i < 6; i++) hiss(t + i * 0.085 + rnd(0, 0.04), 0.12, rnd(2100, 4300), 0.24, { attack: 0.035, q: 0.8 }); },
   drop(t) { tone(190, t, 0.08, 0.17, "triangle", sfx, 0.002, 0.6); hiss(t, 0.05, 1300, 0.12); },
   equip(t) { hiss(t, 0.1, 1900, 0.2, { bend: 0.5 }); tone(640, t + 0.06, 0.1, 0.1, "triangle", sfx, 0.002, 1.3); },

@@ -25,7 +25,7 @@ const MANY = {
 // Days before a shut door have made them wild: whoever has noticed the hero comes faster than those who stroll through the wood,
 // and the second handful comes running. The quick ones are quick enough. heed, ear: how much of what goes on around them those
 // at the wall see and hear.
-export const RAGE = 1.7, RUSH = 2.1, HEED = 0.8, EAR = 0.8;
+export const RAGE = 1.7, RUSH = 2.2, HEED = 0.8, EAR = 0.9;
 export const wild = (spec, k = RAGE) => (spec.speed < 2 ? k : 1);
 // He has been out before, and the hero lost him: the way in is free, and only a few of them are left around it.
 const REST = [["walker", -1.7, 3.5], ["walker", 2, 4], ["runner", 3.5, 2.3]], BIG = ["heavy", 0.2, 5];
