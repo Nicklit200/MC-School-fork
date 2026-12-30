@@ -5,6 +5,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RING, crowd, fallen, size } from '../../sever/siege.js'
 // @ts-ignore: plain JS game module
 import { WORDS, signal } from '../../sever/people.js'
+// @ts-ignore: plain JS game module
+import { FOLK } from '../../sever/data.js'
 
 // The siege of the lodge in the real game, only the renderer is made of paper: see severPlay.test.ts. Who stands where, how
 // they beat against it, how they are pulled away, how many are left, and that the man opens the door himself.
@@ -372,6 +374,21 @@ describe('Sever siege', () => {
     expect([g.mate.k, g.mate.z < o.z + 1.2, Math.abs(g.mate.x - o.x) < 1, o.g.userData.light.visible]).toEqual(['carpenter', true, true, true])
     expect(run(8, () => { others(); g.animate(DT); return title() })).not.toBeNull()
     expect([g.mate.z > o.z + 1.4, s.follow.k, o.empty]).toEqual([true, 'carpenter', true])
+  })
+
+  it('it is the same whoever sits in there', () => {
+    const all = Object.keys(FOLK)
+    for (const k of all) {
+      const rest = all.filter((v) => v !== k)
+      Object.assign(s, { zone: 1, dead: [], follow: null, cast: { lodge: k, adit: rest[0], cell: rest[1] } })
+      delete s.count['out:' + k]
+      g.load()
+      expect([crew().length, g.den.left], k).toEqual([crowd(s).length, size(s)])
+      before(5)
+      expect(run(8, () => { alone(); g.animate(DT); return g.mate }), k).not.toBeNull()
+      expect([g.mate.k, s.follow.k, s.count['out:' + k]], k).toEqual([k, k, 1])
+      delete s.count['out:' + k]
+    }
   })
 
   it('waits with it until the hero is near and nobody is after him', () => {
