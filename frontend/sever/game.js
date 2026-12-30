@@ -370,6 +370,8 @@ function load(arrive) {
   setMood(s.zone);
   for (const p of world.spawns) if (!s.dead.includes(p.id)) spawn(p.kind, p.x, p.z, p);
   den.enter(world, s, foes, world.wind);
+  // Saved before the boards of the lodge: where they were stands a crowd now, so he comes along the path once more.
+  if (!arrive && den.siege && !s.count["once:siege"] && dist(den.o.sill) < 8) [s.x, s.z] = world.start;
   invite.enter();
   floorY = world.floor(s.x, s.z, s.l || 0);
   if (s.wave) spawnWave();
@@ -1548,6 +1550,7 @@ const ally = createAlly(helpers), moment = createMoment(helpers);
 // What they say to each other when he is free, and where he waits when the hero does not want him yet, see invite.js.
 const invite = createInvite({
   s, bubble, ally, den, slide, unstick, foot, gainXp, changed, get world() { return world; }, get foes() { return foes; }, set mate(m) { mate = m; }, hunted, chase: chaseOf, halt: () => setAuto(false),
+  scene: () => moment.seen,
   figure(k) { const r = human(FACES[k]); scene.add(r.g); return { ...r, rig: r, t: "mate", k, name: nameOf(s, k), r: 0.3, size: 1, x: 0, z: 0, l: 0, dir: 0, phase: 0, move: 0, think: 0, still: 0 }; },
   leave(m) { scene.remove(m.g); dispose(m.g); },
 });
@@ -2443,7 +2446,11 @@ function update(dt) {
   s.time += dt;
   bubble.step(dt, $("banner").className === "on");
   // While somebody comes to his help nothing else moves.
-  if (moment.on) return moment.step(dt);
+  if (moment.on) {
+    shake = Math.max(0, shake - dt * moment.pace);
+    hurt -= dt;
+    return moment.step(dt);
+  }
   if ((incomeAt -= dt) < 0) { earned(); incomeAt = Math.min(2, until(s) + 0.05); }
   cd -= dt;
   combat -= dt;

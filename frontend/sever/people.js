@@ -38,11 +38,13 @@ const WHOM = { gunsmith: "оружейника", carpenter: "плотника", 
 export const whom = (s, k) => (met(s, k) && WHOM[k]) || "его";
 
 const SMOKE = STEPS.findIndex((v) => v.tasks.some((t) => t.key === "craft:spear")), at = (s, p) => s.cast[p], calm = (s) => Object.keys(FOLK).every((k) => !guest(s, k)) && !s.follow;
-// When somebody can be heard from there. One after the other: the next one only when the one before has a roof.
+// Still shut in there. Who is free and only waits for a yes keeps nobody else from being heard.
+const behind = (s, p) => waits(s, at(s, p)) && !open(s, at(s, p));
+// When somebody can be heard from there. One after the other: the next one only when the one before is out.
 const HEARD = {
   lodge: (s) => s.step >= SMOKE || !!built(s, "saw"),
-  adit: (s) => !!built(s, "furnace") && !lockOf(s, 2) && !waits(s, at(s, "lodge")),
-  cell: (s) => !!built(s, "bench") && !lockOf(s, 3) && (!!built(s, "bike") || !!s.count["zone:3"]) && !waits(s, at(s, "lodge")),
+  adit: (s) => !!built(s, "furnace") && !lockOf(s, 2) && !behind(s, "lodge"),
+  cell: (s) => !!built(s, "bench") && !lockOf(s, 3) && (!!built(s, "bike") || !!s.count["zone:3"]) && !behind(s, "lodge"),
 };
 // Somebody waits there and can be heard. Who has been heard once does not fall silent.
 export const calling = (s, p) => waits(s, at(s, p)) && (!!s.count[heard(p)] || HEARD[p](s));

@@ -80,7 +80,7 @@ export function createAlly(g) {
   // ---------- the stands ----------
   function enter(m, kinds, last, side) {
     const to = gateway(), lead = gap(m, to) <= gap(s, to) ? m : s;
-    front(g.world, s, lead, to, kinds.length, { gate: last, side, taken: g.foes }).forEach((p, i) => { const f = g.spawn(kinds[i], p.x, p.z, { id: "stand" + s.follow.wave + "." + g.foes.length + "." + Math.floor(s.time), alert: true }); Object.assign(f, { stand: true, lost: 0, wait: 0.3 + i * 0.12, rush: RUSH, fury: FURY * of("fury"), fond: (turn = (turn + 1) % 5) % 3 === 1 ? -1 : 1 }); });
+    front(g.world, s, lead, to, kinds.length, { gate: last, side, taken: g.foes }).forEach((p, i) => { const f = g.spawn(kinds[i], p.x, p.z, { id: "stand" + s.follow.wave + "." + g.foes.length + "." + Math.floor(s.time), alert: true }); Object.assign(f, { pack: true, lost: 0, wait: 0.3 + i * 0.12, rush: RUSH, fury: FURY * of("fury"), fond: (turn = (turn + 1) % 5) % 3 === 1 ? -1 : 1 }); });
     g.play("groan", 1);
     g.play("rustle");
   }
@@ -89,7 +89,7 @@ export function createAlly(g) {
     rest = later;
     soon = THEN;
     enter(m, now1, last);
-    s.follow.left = g.foes.filter((f) => f.stand).length + rest.length;
+    s.follow.left = g.foes.filter((f) => f.pack).length + rest.length;
     raised = s.follow.wave;
     if (last) { g.play("roar"); g.shake(0.16); g.banner("Они стоят у самой тропы", "Прорыв"); cry.say(m, "near", { now: true }); }
     else cry.say(m, "pack", { n: s.follow.left, now: true });
@@ -115,10 +115,10 @@ export function createAlly(g) {
     // He was on his way in a game from before there were stands: what lies behind them has been fought already.
     if (f.wave === undefined) Object.assign(f, { wave: Math.min(list.length - 1, passed(marks, part)), left: 0, from: s.kills, his: 0 });
     // Who of them is still there. One who has lost them for a while does not count any more.
-    const here = g.foes.filter((v) => v.stand && (v.lost = v.alert || gap(v, s) < 7 || gap(v, m) < 7 ? 0 : v.lost + dt) < 5);
+    const here = g.foes.filter((v) => v.pack && (v.lost = v.alert || gap(v, s) < 7 || gap(v, m) < 7 ? 0 : v.lost + dt) < 5);
     // Or if they have not found the way to them: nobody shall have to look for the last one of them behind every stone.
     idle = !here.length || here.some((v) => Math.min(gap(v, s), gap(v, m)) < 6) ? 0 : idle + dt;
-    if (idle > 14) { idle = 0; for (const v of here) v.stand = false; return; }
+    if (idle > 14) { idle = 0; for (const v of here) v.pack = false; return; }
     if (raised === f.wave) {
       if (rest.length && ((soon -= dt) < 0 || here.length < 2)) { enter(m, rest, false, true); rest = []; return; }
       if (here.length + rest.length !== f.left) { f.left = here.length + rest.length; if (!f.left && f.wave) broken(m); }
@@ -147,7 +147,7 @@ export function createAlly(g) {
     for (const v of g.foes) {
       if (!awake(v)) continue;
       const d = gap(v, m), h = gap(v, s);
-      if (!(d < SEES || (h < SEES && d < SEES + 4) || (m.bad && h < 3.5) || (v.stand && m.tool.way === "gun" && d < m.tool.reach))) continue;
+      if (!(d < SEES || (h < SEES && d < SEES + 4) || (m.bad && h < 3.5) || (v.pack && m.tool.way === "gun" && d < m.tool.reach))) continue;
       // Who is on him comes first, then who is on the hero. In need it is the other way round.
       const worth = d - (v.mark && d < 2.4 ? 1.6 : 0) - (v === m.prey ? 0.9 : 0) - (m.bad ? (h < 3 ? 5 : 0) : h < 2.6 ? 0.5 : 0) + (g.world.between(m, v) ? 4 : 0);
       if (worth < bd) { bd = worth; best = v; }
@@ -197,7 +197,7 @@ export function createAlly(g) {
     m.there = away < 1.3;
     if (m.there) { if (!m.told) { m.told = true; cry.say(m, "there"); } return [null, 0]; }
     // They come: he holds his ground and lets them, side by side with the hero. Nobody runs into them one after the other.
-    m.firm = s.follow.left > 0 && g.foes.some((v) => v.stand && gap(v, m) < 15) ? (m.firm || 0) + dt : 0;
+    m.firm = s.follow.left > 0 && g.foes.some((v) => v.pack && gap(v, m) < 15) ? (m.firm || 0) + dt : 0;
     if (m.firm > 0 && m.firm < 12) return d > 5 ? [walk(m, s, WALK, dt), WALK] : [null, 0];
     const speed = !late && away - his > 3 ? RUN : WALK;
     return [walk(m, m.goal || (m.goal = to), speed, dt), speed];
