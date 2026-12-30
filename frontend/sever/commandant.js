@@ -12,12 +12,13 @@ export const HUE = 0xb7e04a;
 // near, far: from here to there he charges. coil: so long he takes aim, lock: from then on the line stays, pace: metres in a
 // second, way: the longest he runs, wide: half of the line, hurt: what it takes, lie: so long he lies at the wall, slip: the
 // same when there was none. gas: from, to: how far he throws, bend: he draws his arm back, air: it flies, wide, lasts: the
-// cloud, burn, beat: what it takes every so many seconds. rest: between two of these, call: how long he whistles.
+// cloud, burn, beat: what it takes every so many seconds. rest: between two of these, call: how long he whistles. push:
+// so far his fist throws the hero: far enough to run at him. open: whoever strikes while he lies there does so many times as much.
 export const CHIEF = {
   run: 15, walk: 7, wall: 0.7, keen: 0.5, search: 0.8,
-  near: 3.2, far: 11, coil: 0.95, lock: 0.42, lead: 0.55, pace: 11.5, way: 13, wide: 0.95, hurt: 34, reel: 0.5, drag: 0.4, lie: 2.5, slip: 1.1,
-  gas: { from: 3.5, to: 10, bend: 0.75, air: 0.75, wide: 2.3, lasts: 6.5, burn: 6, beat: 0.7, hit: 8 },
-  rest: [2, 3], call: 1.3,
+  near: 2.3, far: 8.5, coil: 0.95, lock: 0.42, lead: 0.55, pace: 11.5, way: 13, wide: 0.95, hurt: 74, reel: 0.5, drag: 0.4, lie: 2.5, slip: 1.1,
+  gas: { from: 3.5, to: 10, bend: 0.75, air: 0.75, wide: 2.3, lasts: 6.5, burn: 16, beat: 0.7, hit: 20 },
+  rest: [1.3, 2.2], call: 1.3, push: 2.8, open: 3,
 };
 export const TOLD_CHIEF = ["Комендант", "Бежит по прямой: перекат вбок, и пока он лежит у стены, бейте. Из зелёного газа уходите сразу"];
 
@@ -142,7 +143,7 @@ export function createCommandant(g) {
       for (let i = clouds.length; i--; ) {
         const c = clouds[i];
         if ((c.t += dt) > G.lasts) { clouds.splice(i, 1); continue; }
-        if ((c.puff -= dt) < 0 && c.t < G.lasts - 1 && c.l === (s.l || 0)) { c.puff = 0.13; const a = random() * 6.3, r = Math.sqrt(random()) * G.wide * 0.8 * min(1, c.t * 2 + 0.3); g.smoke(c.x + cos(a) * r, c.y + 0.35 + random() * 0.7, c.z + sin(a) * r, random() < 0.5 ? 0x9cc83c : 0xc4e07a, 2.6, 1.5); }
+        if ((c.puff -= dt) < 0 && c.t < G.lasts - 1 && c.l === (s.l || 0)) { c.puff = 0.13; const a = random() * 6.3, r = Math.sqrt(random()) * G.wide * 0.8 * min(1, c.t * 2 + 0.3); g.smoke(c.x + cos(a) * r, c.y + 0.35 + random() * 0.7, c.z + sin(a) * r, random() < 0.5 ? 0x86b030 : 0xb4d860, 3, 1.7, 0.8); }
       }
       if (burnt > 0 || g.safe || !clouds.some((c) => c.l === (s.l || 0) && c.t > 0.3 && c.t < G.lasts - 0.6 && hypot(c.x - s.x, c.z - s.z) < G.wide * 0.94)) return;
       burnt = G.beat;
@@ -155,9 +156,10 @@ export function createCommandant(g) {
       else if (f.do === "gas") omens.put(RING, HUE, f.aimed.x, y, f.aimed.z, G.wide, { fill: (f.u * G.bend) / (G.bend + G.air), light: min(1, f.n / 0.12) });
     },
     show(omens) {
-      for (const c of clouds) omens.put(PUDDLE, HUE, c.x, c.y, c.z, G.wide * 1.08 * min(1, 0.4 + c.t * 2), { light: 0.75 * min(1, c.t * 5, (G.lasts - c.t) * 1.6), own: c.n });
+      for (const c of clouds) omens.put(PUDDLE, HUE, c.x, c.y, c.z, G.wide * 1.08 * min(1, 0.4 + c.t * 2), { light: 0.5 * min(1, c.t * 5, (G.lasts - c.t) * 1.6), own: c.n });
       for (const b of shells) { const u = min(1, b.t / G.air); omens.put(RING, HUE, b.x, b.y, b.z, G.wide, { fill: (G.bend + b.t) / (G.bend + G.air) }); omens.ball(0x5a6a2a, b.from.x + (b.x - b.from.x) * u, b.from.y + (b.y - b.from.y) * u + 6 * u * (1 - u), b.from.z + (b.z - b.from.z) * u, 0.24); }
     },
+    get clouds() { return clouds; }, push: K.push, open: K.open,
     clear() { clouds.length = shells.length = 0; },
   };
 }

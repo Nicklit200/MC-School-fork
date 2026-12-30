@@ -6,6 +6,7 @@ import { kit } from "./props.js";
 import { ITEMS } from "./data.js";
 import { AGAIN, POOLS, hash, roll } from "./loot.js";
 import { STANDS, small } from "./moto.js";
+import { PAPERS } from "./papers.js";
 import { due, lies } from "./wheels.js";
 
 const P = Math.PI, E = P / 2, { goods, bottle, wob } = kit;
@@ -73,7 +74,7 @@ const LOOSE = {
   spring: (b, m) => some(b, m, (x, z) => b.cyl("*metal", 0x9aa6ac, x, 0, z, 0.03, 0.12, 8)),
 };
 LOOSE.rifle = LOOSE.shotgun;
-Object.assign(LOOSE, small);
+Object.assign(LOOSE, small, PAPERS);
 const cardboard = (b) => { b.box("plain", 0xb58a5c, 0, 0, 0, 0.3, 0.22, 0.24).box("plain", 0xd8c090, 0, 0.221, 0, 0.05, 0.003, 0.24); };
 // `cell`: x, y, z of the front edge below, then width, height and depth. Flat cells look upwards.
 // On top of a rack and on a pallet stand closed cartons: from above nobody sees into a row of tins. The label tells what is in it.
@@ -110,13 +111,13 @@ const lid = (b, m, hex, w, y, z, d, a) => b.frame(0, y, z, a, 0, 0, () => b.box(
 
 // pool: what may lie there. cells: where piles stand. open: the piles are in plain sight, otherwise
 // `lid` shows the thing after somebody opened it. boards: width, depth and height of the boards in front
-// of a nailed up window. loose: small models instead of rows of goods.
+// of a nailed up window. loose: small models instead of rows of goods. tall: he can be seen through it when he stands behind.
 const KINDS = {
   gondola: { name: "Полка магазина", pool: "shop", open: true, cells: (o) => [0, P].flatMap((t) => rows(4, (i) => cols((o.w || 2) - 0.1, 0.13 + i * 0.36, 0.4 - i * 0.05, 0.27, 0.28 - i * 0.03, t))) },
   wallshelf: { name: "Полка магазина", pool: "shop", open: true, cells: (o) => rows(5, (i) => cols((o.w || 2) - 0.12, 0.15 + i * 0.38, 0.17, 0.28, 0.3)) },
   rack: { name: "Стеллаж", pool: "store", open: true, cells: (o) => rows(4, (i) => cols((o.w || 1.7) - 0.14, 0.21 + i * 0.56, 0.2, 0.36, 0.4)) },
   // As high as the room, in the store of the bunker.
-  bigrack: { name: "Стеллаж до потолка", pool: "ration", open: true, cells: (o) => rows(5, (i) => cols((o.w || 2.4) - 0.14, 0.18 + i * 0.5, 0.2, 0.36, 0.4, 0, i > 3 ? 0.62 : 0.56).map((c) => (i > 3 ? [c[0], c[1], 0.24, c[3], 0.38, 0.5, 0, 1] : c))) },
+  bigrack: { name: "Стеллаж до потолка", pool: "ration", open: true, tall: true, cells: (o) => rows(5, (i) => cols((o.w || 2.4) - 0.14, 0.18 + i * 0.5, 0.2, 0.36, 0.4, 0, i > 3 ? 0.62 : 0.56).map((c) => (i > 3 ? [c[0], c[1], 0.24, c[3], 0.38, 0.5, 0, 1] : c))) },
   pallet7: { name: "Паллета с пайками", pool: "ration", open: true, cells: () => rows(2, (i) => rows(2, (j) => [[-0.3, 0.13 + i * 0.42, 0.5 - j * 0.52, 0.58, 0.44, 0.5, 0, 1], [0.3, 0.13 + i * 0.42, 0.5 - j * 0.52, 0.58, 0.44, 0.5, 0, 1]])) },
   armsrack: { prize: true, name: "Стойка с оружием", pool: "arms7", open: true, loose: true, cells: (o) => cols((o.w || 3) - 0.2, 0.2, 0.1, 0.9, 0.2, 0, 0.3).map((c) => [...c, 2]) },
   cooler: { name: "Холодильник с напитками", pool: "drinks", open: true, cells: (o) => rows(4, (i) => cols((o.w || 1.6) - 0.2, 0.268 + i * 0.35, 0.18, 0.27, 0.34)) },
@@ -241,7 +242,7 @@ function render(W, view) {
   for (const f of view.finds) {
     reseed(hash(f.id) % 90000 + 7);
     if (f.seen) { fill(W, f); settle(f); }
-    b.at(f.x, f.z, f.turn, f.y).on(f.line ? { part: f.line, hung: 1 } : {}, () => {
+    b.at(f.x, f.z, f.turn, f.y).on({ ...(f.line ? { part: f.line, hung: 1 } : {}), ...(f.kind.tall ? { tall: true } : {}) }, () => {
       if (f.seen && !f.kind.open) f.kind.lid?.(b, f.o);
       if (f.lock === "bar" && f.kind.boards) { const [w, z, low] = f.kind.boards; for (const [y, r] of [[low, 0.12], [low + 0.42, -0.1]]) b.box("wood", 0xdcc09a, 0, y, z, w, 0.18, 0.04, 0, 0, r); }
       if (f.piece) { if (f.list.length) STANDS[f.piece].part(b, f.list[0].n); }

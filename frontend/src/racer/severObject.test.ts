@@ -249,3 +249,146 @@ describe('Sever bunker: what works in it', () => {
     expect(g.circuit.mines.length).toBe(MINES.length)
   })
 })
+
+describe('Sever bunker: the Commandant', () => {
+  // Both in the middle of the hall, with nobody else on the floor. He knows already that somebody is there.
+  function arena(x = 6, z = -5, X = 6, Z = -10, o = {}) {
+    arrive({}, false)
+    for (const k of ['power', 'blue', 'red']) s.count[(DID as any)[k]] = 1
+    for (const k of Object.keys(SAYS7)) s.count['said7:' + k] = 1
+    s.count['met:commandant'] = 1
+    g.load(true)
+    alone()
+    for (const R of g.world.place.W.rooms) if (R.l === -3) g.world.place.W.openRoom(R, true)
+    Object.assign(s, { x, z, l: -3, hp: 1e4 })
+    s.gear.weapon = { k: 'machete', n: 1, w: 999 }
+    const f = g.spawn('commandant', X, Z, { l: -3, id: 'boss', ...o })
+    return f
+  }
+  const hears = (f: any) => Object.assign(f, { alert: true, since: 0, rest: 9 })
+  const quiet = (f: any) => Object.assign(f, { rest: 9 })
+
+  it('waits in his hall on the third floor, and never again once he is beaten', () => {
+    arrive()
+    g.load(true)
+    const f = g.foes.filter((v: any) => v.kind === 'commandant')
+    expect([f.length, f[0].l, f[0].hp, g.world.place.roomAt(f[0].x, f[0].z, -3).name]).toEqual([1, -3, 1000, 'Зал командования'])
+    const xp = s.xp
+    g.kill(f[0])
+    expect([s.count[(DID as any).boss], s.xp > xp, document.getElementById('banner')!.textContent]).toEqual([1, true, expect.stringContaining('Комендант повержен')])
+    arrive({}, true)
+    g.load(true)
+    expect(g.foes.some((v: any) => v.kind === 'commandant')).toBe(false)
+  })
+
+  it('has no eyes: he hears steps and shots, but not somebody who creeps', () => {
+    const f = arena(6, -5, 6, -10)
+    const at = (v: number, sneak: boolean, d: number) => { Object.assign(f, { x: s.x, z: s.z - d, alert: false, since: 9 }); g.setSneak(sneak); let heard = false; for (let i = 0; i < 12; i++) { s.x += v * DT * (i % 2 ? 1 : -1); f.x = s.x; f.z = s.z - d; f.do = ''; g.update(DT); heard ||= f.since === 0 } g.setSneak(false); return heard }
+    expect(at(0, false, 5)).toBe(false)
+    expect(at(0, true, 3)).toBe(false)
+    // A shot tells everybody on the floor where he is.
+    Object.assign(f, { alert: false, since: 9 })
+    g.kinds.heard(25, { x: s.x, z: s.z, l: -3 })
+    expect([f.alert, D(f.ear.x - s.x, f.ear.z - s.z) < 0.1]).toEqual([true, true])
+  })
+
+  it('charges along a line that is shown before, and lies stunned at the wall when he has missed', () => {
+    const f = arena(6, -4.6, 6, -9.6)
+    hears(f)
+    run(0.1)
+    Object.assign(f, { rest: 0, turn7: 0, since: 0 })
+    expect(run(1.5, () => { f.since = 0; return f.do === 'brace' })).not.toBeNull()
+    // He turns with him, then the line stays where it is for as long as it takes to roll aside.
+    let locked = 0
+    const dirs = new Set<string>()
+    run(2, () => { f.since = 0; if (f.do === 'brace' && f.n > 0.95 - 0.42 + DT) { locked += DT; dirs.add(f.dir.toFixed(4)); s.x += 3.4 * DT } return f.do === 'charge' })
+    expect([f.do, dirs.size]).toEqual(['charge', 1])
+    expect(locked).toBeGreaterThan(0.33)
+    const hp = s.hp
+    expect(run(2, () => { s.x = 8.6; return f.do === 'lie' })).not.toBeNull()
+    expect([s.hp, f.long]).toEqual([hp, 2.5])
+    // Now whoever strikes does three times as much.
+    expect(g.kinds.takes(f, 10)).toBe(30)
+    const down = run(4, () => f.do !== 'lie')!
+    expect(down).toBeGreaterThan(2.3)
+    expect(down).toBeLessThan(2.7)
+    expect(g.kinds.takes(f, 10)).toBe(10)
+  })
+
+  it('hits hard whoever stays on that line', () => {
+    const f = arena(6, -4.6, 6, -9.6)
+    hears(f)
+    run(0.1)
+    Object.assign(f, { rest: 0, turn7: 0 })
+    run(1.5, () => { f.since = 0; return f.do === 'brace' })
+    const hp = s.hp
+    run(2, () => { f.since = 0; return s.hp < hp })
+    expect(hp - s.hp).toBe(74)
+  })
+
+  it('throws gas: a ring shows where, the cloud burns whoever stays in it, and is gone after a while', () => {
+    const f = arena(7, -5, 6, -11.4)
+    hears(f)
+    run(0.1)
+    Object.assign(f, { rest: 0, turn7: 1, since: 0 })
+    expect(run(2, () => { f.since = 0; return f.do === 'gas' })).not.toBeNull()
+    run(3, () => { f.since = 9; quiet(f); return g.kinds.clouds.length > 0 })
+    const c = g.kinds.clouds[0]
+    expect(D(c.x - 7, c.z + 5)).toBeLessThan(1.2)
+    f.g.removeFromParent()
+    g.foes.splice(0)
+    const out = s.hp
+    Object.assign(s, { x: c.x + 4, z: c.z })
+    run(1)
+    expect(s.hp).toBe(out)
+    Object.assign(s, { x: c.x, z: c.z })
+    run(2, () => { Object.assign(s, { x: c.x, z: c.z }) })
+    expect(out - s.hp).toBeGreaterThanOrEqual(32)
+    expect(out - s.hp).toBeLessThanOrEqual(64)
+    run(6)
+    expect(g.kinds.clouds.length).toBe(0)
+  })
+
+  it('calls his soldiers once, when he is half beaten, and both shutters go up', async () => {
+    const f = arena(6, -5, 6, -10)
+    hears(f)
+    const gates = g.world.place.doors.filter((d: any) => d.lock === 'guard')
+    expect(gates.length).toBe(2)
+    f.hp = 499
+    expect(run(1, () => { f.since = 0; return f.do === 'call' })).not.toBeNull()
+    run(1.6, () => { f.since = 0; quiet(f) })
+    expect(gates.every((d: any) => d.free)).toBe(true)
+    await until(() => g.foes.filter((v: any) => v.kind === 'soldier').length === 3)
+    f.hp = 300
+    run(2, () => { f.since = 0; quiet(f) })
+    expect([f.do === 'call', g.foes.filter((v: any) => v.kind === 'soldier').length]).toEqual([false, 3])
+  })
+})
+
+describe('Sever bunker: words and old saves', () => {
+  it('says little, never with a long dash, and never more than fits over his head', () => {
+    for (const [k, t] of Object.entries(SAYS7) as [string, string][]) { expect(t.length, k).toBeLessThanOrEqual(48); expect(t, k).not.toMatch(/[—–]/) }
+  })
+
+  it('calls him by radio once the motorcycle stands, not before, and leads him there', () => {
+    if (g.panel.mode) g.panel.close(true)
+    for (const k of [...(Object.values(DID) as string[]), 'zone:7']) delete s.count[k]
+    s.chest[0] = { k: 'fuel', n: 1 }
+    Object.assign(s, { zone: 0, l: 0, x: 4.6, z: 4.4, step: 99, wave: 0, raid: null, follow: null, folk: {}, cast: {}, track: 'main', built: [] })
+    g.load()
+    alone()
+    run(26)
+    expect(s.count[(DID as any).call]).toBeUndefined()
+    s.built.push({ t: 'moto', x: 3, z: 6, rot: 0, store: Array(30).fill(null) })
+    run(12)
+    expect(s.count[(DID as any).call]).toBeUndefined()
+    run(14)
+    expect([s.count[(DID as any).call], s.track, errand(s).id, g.goal()]).toEqual([1, 'bunker', 'go', { zone: 7 }])
+  })
+
+  it('opens saves from before the bunker as they were', () => {
+    const old = inv.restore(JSON.stringify({ ...inv.fresh(), zone: 2, trips: 40, step: 60, places: { 5: { loot: {} } } }), null)
+    expect([old.zone, errand(old)]).toEqual([2, null])
+    expect(Object.values(DID).every((k: any) => !old.count[k])).toBe(true)
+  })
+})

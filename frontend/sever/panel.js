@@ -13,6 +13,7 @@ import { WORDS, caller, guest, heard, jobOf, lines, lives, met, nameOf, open as 
 import { plans } from "./plans.js";
 import { createPack, route } from "./pack.js";
 import { NEAR, PARTS, WHY, afar, grounded, isBeyond, lack, rides as mounted } from "./cycle.js";
+import { WHOLE7, errand as object, heard as calledUp } from "./vault.js";
 import * as bay from "./bayview.js";
 import { addTrunk, berthOf } from "./bay.js";
 import { partIn, where as lying } from "./wheels.js";
@@ -198,7 +199,9 @@ export function createPanel(g) {
       const e = all.find((q) => q.spot === v);
       return s.follow?.k === s.cast[v] ? row("", "next", nameOf(s, s.cast[v]) + (jobOf(s, s.cast[v]) && ", " + jobOf(s, s.cast[v])), s.follow.go ? "Пробивается с вами к выходу" : "Свободен. Ждёт вашего ответа") : e && led(s, s.cast[v]) && met(s, s.cast[v]) ? row("", "next", nameOf(s, s.cast[v]) + ", " + jobOf(s, s.cast[v]), "Ждёт у своей двери, позовите его: " + ZONES[SPOT[v].zone].name, "", e) : e && s.count[heard(v)] ? row("", "next", SPOT[v].title, "Там кто-то живой: " + ZONES[SPOT[v].zone].name, "", e) : null;
     }), hid = out.filter((v) => v === null).length;
-    return '<section class="plan story folk"><small>Кого можно найти</small><h1>Выжившие</h1><ul>' + home.join("") + out.filter(Boolean).join("") + (hid ? row("", "lock", "Где-то ещё", "Есть и другие живые. Слушайте и смотрите по сторонам") : "") + "</ul></section>";
+    return '<section class="plan story folk"><small>Кого можно найти</small><h1>Выжившие</h1><ul>' + home.join("") + out.filter(Boolean).join("") + (hid ? row("", "lock", "Где-то ещё", "Есть и другие живые. Слушайте и смотрите по сторонам") : "") + below() + "</ul></section>";
+    // What was heard in the radio has its line here as well, see vault.js.
+    function below() { const e = object(s); return calledUp(s) ? row(e ? "" : "ok", e ? "next" : "check", "Объект под землёй", e ? e.text : "Бункер свободен, часть схемы у вас", e ? "Шаг " + (e.step + 1) + " из " + WHOLE7 : "", e) : ""; }
   }
   // An older game may have passed the chapter about the bicycle without having one.
   const skipped = (key) => /^own:|:bike$/.test(key), over = (i, now) => i < now && CHAPTERS[i].steps.every((v) => v.tasks.every((t) => !skipped(t.key) || progress(s, t) >= t.n));
@@ -213,7 +216,7 @@ export function createPanel(g) {
   // The road to the farm: dashed with a mark for every group until it is free, then a plain line.
   // Every road that has to be run is drawn on the map: dashed and with a red point where somebody waits, green when it is free.
   // The house stands in the middle, everything else lies around it.
-  const CURVES = { bor: [80, 45.9, 70, 30, 51.2, 26.1], depot: [51.2, 26.1, 40, 10, 24, 10.8], quarry: [80, 45.9, 90, 27, 112, 23.4], farm: [80, 45.9, 68, 63, 46.4, 63.9], hospital: [80, 45.9, 88, 62, 107.2, 62.1], town: [107.2, 62.1, 124, 62, 136, 76.5], bunker: [112, 23.4, 133, 22, 144, 41.4] };
+  const CURVES = { bor: [80, 45.9, 70, 30, 51.2, 26.1], depot: [51.2, 26.1, 40, 10, 24, 10.8], quarry: [80, 45.9, 90, 27, 112, 23.4], farm: [80, 45.9, 68, 63, 46.4, 63.9], hospital: [80, 45.9, 88, 62, 107.2, 62.1], town: [107.2, 62.1, 124, 62, 136, 76.5], bunker: [112, 23.4, 131, 22, 140.8, 41.4] };
   // A place that cannot be reached yet: the road that has to be free first.
   const closed = (i) => (i > 0 && i !== s.zone ? (grounded(s, i) ? { ride: grounded(s, i) } : lockOf(s, i)) : null);
   function roads() {

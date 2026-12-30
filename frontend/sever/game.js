@@ -833,7 +833,7 @@ function chores() {
   const new1 = quiet && clock - homeAt > 1.4 && Object.keys(s.folk).find((k) => guest(s, k));
   if (new1) { if (!bubble.asks(resident(new1))) meet(new1); return; }
   // Another voice, from under the ground: see circuit.js.
-  if (quiet && clock - homeAt > 5 && circuit.calling() && !bubble.busy) return circuit.call();
+  if (quiet && circuit.calling(clock - homeAt) && !bubble.busy) return circuit.call();
   for (const p of Object.keys(SPOT)) if (quiet && rested(s) && calling(s, p) && !s.count[heard(p)] && s.time - (s.count.called ?? -1e9) > 300) return call(p);
   for (const k of Object.keys(FOLK)) {
     const id = line(s, k)?.id || "", was = lately[k], done = "errand:" + (k === "gunsmith" ? "" : k + ":") + was;

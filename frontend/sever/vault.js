@@ -37,6 +37,7 @@ const STEPS7 = [
   ["plan", "Забрать схему", (s) => did(s, "plan")],
 ];
 export const WHOLE7 = STEPS7.length;
+export const heard = (s) => did(s, "call");
 export function errand(s) {
   if (!did(s, "call")) return null;
   const i = STEPS7.findIndex(([, , done]) => !done(s));
@@ -44,7 +45,7 @@ export function errand(s) {
 }
 // What the hero says, short and only once each.
 export const SAYS7 = {
-  call: "Слышно плохо. Бункер за карьером, и там кто-то есть.",
+  call: "Бункер за карьером. И там кто-то есть.",
   dark: "Темно, хоть глаз выколи. Где-то тут генератор.",
   fuel: "Генератор цел. Нужна канистра бензина.",
   power: "Есть свет! И нас услышали.",

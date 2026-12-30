@@ -428,7 +428,7 @@ export function createKinds(g) {
     // How much of a blow or a shot he feels, or nothing at all. k: with what, mighty: with the whole weight, by: who strikes, if
     // that is not the hero.
     takes(f, n, k, mighty = false, by = s) {
-      if (f.do === "lie") { g.float(f, "×2", "crit"); return n * 2; }
+      if (f.do === "lie") { const q = f.kind === "commandant" ? chief.open : 2; g.float(f, "×" + q, "crit"); return n * q; }
       // Whoever is hit has to begin again.
       if (f.do === "coil" || f.do === "spit") { end(f); f.rest = f.kind === "leaper" ? 0.8 : 1.3; }
       if (f.do === "breath") { end(f); f.rest = OWN.screamer.choke; f.stun = 0.9; g.float(f, "Не крикнет", "good"); cry("choke", f); }
@@ -442,7 +442,7 @@ export function createKinds(g) {
       return n * 2;
     },
     // His blow has reached the hero.
-    lands(f) { if (f.kind === "riot" && !f.bare) { shove = { x: sin(f.dir), z: cos(f.dir), d: OWN.riot.push }; cry("shove", f); } },
+    lands(f) { if (f.kind === "commandant") { shove = { x: sin(f.dir), z: cos(f.dir), d: chief.push }; f.rest = min(f.rest, 0.35); cry("shove", f); } if (f.kind === "riot" && !f.bare) { shove = { x: sin(f.dir), z: cos(f.dir), d: OWN.riot.push }; cry("shove", f); } },
     // The last blow has fallen. True: he is not quite dead yet.
     last(f) {
       if (f.kind !== "bloater" || f.spent) return false;
@@ -503,6 +503,7 @@ export function createKinds(g) {
     // Another place, or the same one again.
     clear() { chief.clear(); waves.length = balls.length = pools.length = 0; shove = named = null; burnt = scorched = 0; reel = tip = 0; plate.hidden = line.hidden = true; px = s.x; pz = s.z; vx = vz = 0; },
     get puddles() { return pools; },
+    get clouds() { return chief.clouds; },
     get balls() { return balls; },
     get omens() { return omens.drawn; },
   };
