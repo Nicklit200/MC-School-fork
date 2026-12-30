@@ -12,10 +12,10 @@ import { lives, open, waits } from "./people.js";
 // stay: the hero has said no. again: the hero is back after that, lost: they had been on their way before.
 // Nothing in them may depend on whether the hero is a man or a woman.
 export const PLEA = {
-  gunsmith: { who: "Чисто. Я Семён, оружейник.", take: "Один тут долго не протяну. Возьмёшь к себе?", off: "Договорились. Прорываемся.", stay: "Понял. Буду здесь.", again: "Я ещё здесь. Возьмёшь к себе?", lost: "Второй раз будем умнее. Идём?" },
-  carpenter: { who: "Не задело? Я Егор, плотник.", take: "Один я тут пропаду. Возьмёшь к себе?", off: "Тогда прорываемся!", stay: "Понял. Буду здесь.", again: "Ну что, возьмёшь к себе?", lost: "Опять за мной? Ну что, идём?" },
-  smelter: { who: "Этот остыл. Я Тимур, плавильщик.", take: "Тут холодно и скучно. Возьмёшь к себе?", off: "Прорываемся. Заодно согреемся.", stay: "Понял. Остываю дальше.", again: "Я почти остыл. Возьмёшь к себе?", lost: "План тот же. Пробуем ещё раз?" },
-  mechanic: { who: "Ух, зараза! Михалыч я, механик.", take: "Ни одной гайки тут. Возьмёшь к себе?", off: "Вот это дело! Прорываемся!", stay: "Эх! Ладно, буду здесь.", again: "Ну как, возьмёшь к себе?", lost: "Заводим по новой? Идём?" },
+  gunsmith: { who: "Чисто. Я Семён, оружейник.", take: "Один тут долго не протяну. Возьмёшь к себе?", off: "Договорились. Прорываемся.", stay: "Понял. Буду здесь.", again: "Я ещё здесь. Возьмёшь к себе?", lost: "Второй раз будем умнее. Идём?" },
+  carpenter: { who: "Не задело? Я Егор, плотник.", take: "Один я тут пропаду. Возьмёшь к себе?", off: "Тогда прорываемся!", stay: "Понял. Буду здесь.", again: "Ну что, возьмёшь к себе?", lost: "Опять за мной? Ну что, идём?" },
+  smelter: { who: "Этот остыл. Я Тимур, плавильщик.", take: "Тут холодно и скучно. Возьмёшь к себе?", off: "Прорываемся. Заодно согреемся.", stay: "Понял. Остываю дальше.", again: "Я почти остыл. Возьмёшь к себе?", lost: "План тот же. Пробуем ещё раз?" },
+  mechanic: { who: "Ух, зараза! Михалыч я, механик.", take: "Ни одной гайки тут. Возьмёшь к себе?", off: "Вот это дело! Прорываемся!", stay: "Эх! Ладно, буду здесь.", again: "Ну как, возьмёшь к себе?", lost: "Заводим по новой? Идём?" },
 };
 const big = (t) => t[0].toUpperCase() + t.slice(1);
 // What the hero says to it is true in every game: does anybody live with him already?
@@ -25,8 +25,8 @@ export const need = (s, k) => (many(s) ? "У нас поселение. " + big(
 export const FIRST = 2.2, ANSWER = 2, AGREED = 25;
 // So near nobody may be who has noticed the hero, or they fight first. STUCK: but nobody waits longer than that for one who
 // cannot get to them. LEFT: so far away the hero has said no without a word. ANEW: so far he has to go before he is asked again.
-// PEACE: so many seconds nobody disturbs them, and not longer, or he could stand there for ever.
-export const UPON = 7, STUCK = 12, LEFT = 15, ANEW = 9, PEACE = 40;
+// CLOSE: and so near he has to come then. PEACE: so many seconds nobody disturbs them, and not longer, or he could stand there for ever.
+export const UPON = 7, STUCK = 12, LEFT = 15, ANEW = 9, CLOSE = 4, PEACE = 40;
 const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 // g: what the game lends it. figure: puts somebody into the world, bubble: see there, den: where he sat, mate: whoever walks
@@ -122,7 +122,7 @@ export function createInvite(g) {
     m.g.position.set(m.x, g.foot(m), m.z);
     m.g.rotation.set(0, m.dir, 0, "YXZ");
     if (d > ANEW) mute = false;
-    if (!mute && !due && d < NEAR - 0.5 && !bubble.asks() && !g.hunted(UPON)) start(m);
+    if (!mute && !due && d < CLOSE && !bubble.asks() && !g.hunted(UPON)) start(m);
   }
   return {
     get host() { return host; },

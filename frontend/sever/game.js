@@ -17,7 +17,7 @@ import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 import * as pit from "./campfire.js";
-import { TALK, WORDS, calling, draw, guest, heard, line, met, nameOf, open as led, rested, spotOf } from "./people.js";
+import { TALK, WORDS, calling, draw, guest, heard, line, met, nameOf, open as led, rested, spotOf, waits } from "./people.js";
 import { income, presents } from "./income.js";
 import { boxAt, haul } from "./mine.js";
 import { label as mineLine, tale, until } from "./cart.js";
@@ -300,11 +300,13 @@ function say(text, ms = 2300) {
 const bubble = createBubble({ s, play, own: $("speech"), spot: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, foot: (o) => (o === s ? floorY : foot(o)), quiet: () => !s.wave && !placing && !job && !hunted(7) });
 const speak = (text) => bubble.say(s, text, Math.max(3, long(text)), true);
 let bannerTimer;
+// So long a title stands, in seconds, and what comes a moment later: { t: in how many seconds, then: what }.
+const TITLE = 3.4, later = [];
 function banner(small, big) {
   $("banner").innerHTML = "<small>" + small + "</small><b>" + big + "</b>";
   $("banner").className = "on";
   clearTimeout(bannerTimer);
-  bannerTimer = setTimeout(() => ($("banner").className = ""), 3400);
+  bannerTimer = setTimeout(() => ($("banner").className = ""), TITLE * 1000);
 }
 const fail = (text) => { float(s, text, "warn"); play("full"); };
 
@@ -314,7 +316,8 @@ function gainXp(n) {
   if (level(s).l > before) {
     s.hp = maxHp(s);
     play("level");
-    banner("Новое очко навыка", "Уровень " + level(s).l);
+    // In a fight a title would stand right over the hero and whoever strikes at him.
+    if (combat > 0) float(s, "+1 очко навыка", "good"); else banner("Новое очко навыка", "Уровень " + level(s).l);
   }
 }
 let doneAt = -9, doneCount = 0, lastProgress = {};
@@ -519,7 +522,7 @@ function arrive(i) {
   s.l = 0;
   s.open = {};
   s.trips++;
-  s.dead = [];
+  s.dead = fell();
   // Back home the outing is over, and what he brought lies on the shelves.
   if (!i) s.risen = false;
   const got = i || !s.count["open:chest"] ? null : { ...unload(s), from: homeMade() };
@@ -549,6 +552,8 @@ function arrive(i) {
 // Once he notices that somebody is alive here, as soon as he is not saying anything else.
 function smell() {
   if (!den.o?.node || s.count[den.site.sign]) return;
+  // Who stands before it already need not be told any more.
+  if (dist(den.o.sill) < 15 || job) return void (s.count[den.site.sign] = 1);
   if (bubble.busy || paused || combat > 0) return void setTimeout(smell, 900);
   s.count[den.site.sign] = 1;
   speak(WORDS[den.o.t].smell);
@@ -709,9 +714,10 @@ function housed(k) {
   s.count["own:" + k] = 1;
   bringOwn(k);
   changed(true);
-  if (given) { words.push(t.gives); float(s, "+1 " + ITEMS[own].name, "good"); }
+  // First the title, then he speaks, and what he gives away goes over together with his words for it.
+  if (given) { later.push({ t: TITLE + 0.2 + words.reduce((t, v) => t + long(v), 0), then: () => float(s, "+1 " + ITEMS[own].name, "good") }); words.push(t.gives); }
   words.push(t[line(s, k)?.id] || t.last);
-  bubble.say(resident(k), words, 2.4);
+  bubble.say(resident(k), words, 0, true);
 }
 // What only he has: without it his masterpiece could never be made again.
 const owns = (k) => count({ ...s, zone: 0 }, k) > 0 || [...Object.values(s.gear), ...s.truck, ...s.gift, ...Object.values(s.rests).flat()].some((o) => o?.k === k);
@@ -820,9 +826,10 @@ function chores() {
   const quiet = !paused && !s.wave && combat <= 0 && !job && !placing && !s.zone && !mate;
   if (!quiet) homeAt = clock;
   // A guest wants to know where he may sleep. First the hero looks around.
-  const new1 = quiet && clock - homeAt > 1.4 && Object.keys(s.folk).find((k) => guest(s, k));
+  // Nobody asks him anything under a card or a title, or the plate with the buttons would lie below it or run away from his thumb.
+  const read = quiet && $("banner").className !== "on" && !document.querySelector(".brought"), new1 = read && clock - homeAt > 1.4 && Object.keys(s.folk).find((k) => guest(s, k));
   if (new1) { if (!bubble.asks(resident(new1))) meet(new1); return; }
-  for (const p of Object.keys(SPOT)) if (quiet && rested(s) && calling(s, p) && !s.count[heard(p)] && s.time - (s.count.called ?? -1e9) > 300) return call(p);
+  for (const p of Object.keys(SPOT)) if (read && clock - homeAt > 0.5 && rested(s) && calling(s, p) && !s.count[heard(p)] && s.time - (s.count.called ?? -1e9) > 300) return call(p);
   for (const k of Object.keys(FOLK)) {
     const id = line(s, k)?.id || "", was = lately[k], done = "errand:" + (k === "gunsmith" ? "" : k + ":") + was;
     if (id === was) continue;
@@ -1091,7 +1098,7 @@ function die(from) {
   afterDeath(s);
   s.zone = 0;
   s.risen = false;
-  s.dead = [];
+  s.dead = fell();
   s.trips++;
   // What is left of the loot lies on the shelves as well.
   const home = s.count["open:chest"] ? unload(s) : null;
@@ -1875,6 +1882,10 @@ function moveHero(dt) {
   rim();
 }
 // The border of a place: behind it begins the map.
+// Whoever has fallen before the lodge does not come back as long as somebody is shut in there. All the others do.
+const fell = () => (waits(s, s.cast.lodge) && !led(s, s.cast.lodge) ? s.dead.filter((v) => String(v).startsWith("siege:")) : []);
+const FLEE = 0.7;
+let fleeAt = 0;
 function rim() {
   const limit = world.edge + 1.2;
   s.x = Math.max(-limit, Math.min(limit, s.x));
@@ -1884,7 +1895,10 @@ function rim() {
   const path = mate && ally.gateway(), stuck = mate && (mate.down ? "Он ранен. Вернитесь и поднимите его" : Math.hypot(s.x - path.x, s.z - path.z) > 8 ? "С ним домой только той же тропой, которой вы пришли" : !ally.free ? "Тропу держат зомби. Прорвитесь вдвоём" : dist(mate) > 7 ? "Дождитесь его: он ещё идёт к тропе" : "");
   // "wait": something holds him back. As soon as nothing does the map opens by itself, he need not step back and come again.
   if (out && stuck) { if (!atEdge) say(stuck); if (atEdge !== true) atEdge = "wait"; }
-  else if (out && atEdge !== true && !s.wave) { atEdge = true; panel.open("map", { place: goalZone() ?? (s.zone ? 0 : 1) }); }
+  // One step back too far in a fight does not lay the map over it. Who goes on running over the border wants to get away.
+  const pushes = (Math.abs(s.x) > world.edge + 0.6 ? going[0] * Math.sign(s.x) : 0) + (Math.abs(s.z) > world.edge + 0.6 ? going[1] * Math.sign(s.z) : 0) > 0.5;
+  if (!out || !pushes) fleeAt = clock;
+  if (out && !stuck && atEdge !== true && !s.wave && (!hunted(7) || clock - fleeAt > FLEE)) { atEdge = true; panel.open("map", { place: goalZone() ?? (s.zone ? 0 : 1) }); }
   if (!out && Math.max(Math.abs(s.x), Math.abs(s.z)) < world.edge) atEdge = false;
 }
 function slide(o, dx, dz, r, who) {
@@ -2453,6 +2467,7 @@ function update(dt) {
     return moment.step(dt);
   }
   if ((incomeAt -= dt) < 0) { earned(); incomeAt = Math.min(2, until(s) + 0.05); }
+  for (const q of later.splice(0)) if ((q.t -= dt) > 0) later.push(q); else q.then();
   cd -= dt;
   combat -= dt;
   hurt -= dt;
@@ -2599,6 +2614,8 @@ function animate(dt) {
   for (const { o } of life.list) if (!o.empty && dist(o) < 8) seen.push(o);
   for (const o of world.objects) {
     if (isTree(o.t)) world.fade(o, placing || dist(o) < 15 && seen.some((v, i) => { const x = o.x - v.x, z = o.z - v.z, along = x * SIN + z * COS, side = Math.abs(x * COS - z * SIN); return along > (i ? 0.2 : -0.4) && along < 5.6 && side < (i ? 1.3 : 2.1); }));
+    // Neither does a container the hero, nor whoever goes with him.
+    if (o.t === "container") world.fade(o, dist(o) < 9 && [s, ...(mate ? [mate] : [])].some((v) => [0.4, 1, 1.6, 2.2].some((t) => Math.abs(v.x + SIN * t - o.x) < o.hw && Math.abs(v.z + COS * t - o.z) < o.hd)));
     if (o.t === "mine") unloaded(o, haul(o, s, paused ? 0 : dt, dist(o), play));
     if (o.t === "gate") { const leaf = o.g.userData.leaf, open = dist(o) < 1.5 || life.near(o) ? -1.45 : 0; if (leaf) leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 9); }
     if (o.t === "furnace") {
@@ -2727,5 +2744,5 @@ export const ready = textures.then(async () => {
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
-if (import.meta.env.DEV) window.sever = { s, scene, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, raising, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
+if (import.meta.env.DEV) window.sever = { s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, raising, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
 if (import.meta.env.DEV) Object.defineProperty(Object.assign(window.sever, { life, load, ally, moment, bubble, invite, say, news, hero: () => hero, unbar, kill }), "slowed", { get: () => slowed });
