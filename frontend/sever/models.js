@@ -418,8 +418,9 @@ function clone({ g, names: q, joints }) {
 export { fuse, clone };
 // From the same coarser pieces as the zombies: whoever is always seen from above needs no more.
 export const coarsely = (f) => { rough = true; try { return f(); } finally { rough = false; } };
-export function infected(kind) {
-  const v = Math.floor(Math.random() * 5), key = kind + v;
+// v: which of the five of his kind, so that in a crowd no two neighbours wear the same.
+export function infected(kind, v = Math.floor(Math.random() * 5)) {
+  const key = kind + v;
   if (!bodies[key]) { rough = true; bodies[key] = apart(kind.length * 991 + kind.charCodeAt(0) * 37 + v * 4513, () => fuse(dead(kind, v))); rough = false; }
   return clone(bodies[key]);
 }

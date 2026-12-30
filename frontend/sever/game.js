@@ -587,7 +587,7 @@ function brought({ moved, lack, from = [] }, first) {
   if (moved.length || first || lack.length || from.length) panel.brought(moved, first, lack, from);
 }
 function spawn(kind, x, z, o = {}) {
-  const spec = FOES[kind], r = spec.animal ? beast(kind) : infected(kind), at = { x, z, l: o.l || 0 };
+  const spec = FOES[kind], r = spec.animal ? beast(kind) : infected(kind, o.v), at = { x, z, l: o.l || 0 };
   unstick(at);
   scene.add(r.g);
   r.g.scale.setScalar(spec.size);

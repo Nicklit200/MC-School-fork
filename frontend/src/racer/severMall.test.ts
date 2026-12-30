@@ -11,6 +11,8 @@ import { DID8, SAYS8, errand } from '../../sever/mall.js'
 import { TRADERS, offers } from '../../sever/market.js'
 // @ts-ignore: plain JS game module
 import { PORTER } from '../../sever/storekeeper.js'
+// @ts-ignore: plain JS game module
+import { ROADS, foesOf } from '../../sever/roads.js'
 
 // The trading city in the real game without a picture, as in severObject.test.ts: a robot moves the clock and uses the hand button.
 vi.hoisted(() => {
@@ -55,6 +57,7 @@ const plates = () => [...document.querySelectorAll('.plate')].filter((e) => !(e 
 const stand = (at: any, dx = 0, dz = 0) => { Object.assign(s, { x: at.x + dx, z: at.z + dz, l: at.l || 0 }); step() }
 const door = (lock: string, name: string) => g.world.place.doors.find((d: any) => (d.lock === lock || d.was === lock) && [d.a?.name, d.b?.name].includes(name))
 const has = (k: string) => inv.count(s, k)
+const whole = (road: any) => road.groups.flatMap(foesOf)
 // A trip there with an empty memory of it, unless it says otherwise.
 function arrive(o: any = {}, keep = false) {
   if (g.panel.mode) g.panel.close(true)
@@ -369,6 +372,37 @@ describe('Sever trading city: how he gets there', () => {
     await until(() => s.zone === 8 && !g.paused, 9000)
     expect([s.trips, s.l || 0, D(s.x - g.world.start[0], s.z - g.world.start[1]) < 0.5]).toEqual([trips + 1, 0, true])
   }, 30000)
+
+  it('lets him go at any time by the way he came, and the lamps are still burning when he has fainted', async () => {
+    arrive({ count: { [(DID8 as any).power]: 1, [(DID8 as any).roof]: 1 } })
+    // Nothing is shut behind him: the doors of the hall are open or give way (all other ways are in severCity.test.ts).
+    for (const d of g.world.place.doors.filter((q: any) => !q.l && [q.a?.name, q.b?.name].includes('Атриум') && Math.abs(q.z - 10) < 0.5)) expect(d.free || !d.lock).toBe(true)
+    // Over the green border the map opens, and home is one tap away.
+    s.roads = Object.fromEntries(Object.values(ROADS).filter((r: any) => r.groups.length).map((r: any) => [r.id, { v: 2, of: whole(r).length, been: true, open: true, dead: whole(r) }]))
+    Object.assign(s, { x: g.world.start[0], z: g.world.edge + 1 })
+    g.panel.open('map', { place: 0 })
+    const go = document.querySelector('[data-op=go]') as HTMLButtonElement
+    expect(go).toBeTruthy()
+    go.click()
+    await until(() => s.zone === 0 && !g.paused, 9000)
+    // And if he does not get out alive, everything that he has switched on stays on.
+    arrive({}, true)
+    Object.assign(s, { risen: true, hp: 1 })
+    g.spawn('storekeeper', s.x + 1, s.z, { l: 0, id: 'x', alert: true })
+    expect(run(12, () => s.zone === 0)).toBeTruthy()
+    expect(plain(document.querySelector('.panel, #panel, .window')?.textContent || document.body.textContent!)).toContain('Вы потеряли сознание')
+    g.panel.close(true)
+    expect([s.count[(DID8 as any).power], s.count[(DID8 as any).roof], errand(s).id]).toEqual([1, 1, 'boss'])
+  }, 30000)
+
+  it('brings things for the yard, and the list of buildings shows them only as long as he has one', () => {
+    arrive()
+    Object.assign(s, { zone: 0, x: 6, z: -7, l: 0, chest: Array(60).fill(null) }); g.load(true); alone()
+    const cards = () => { g.panel.open('craft', { tab: 'build', recipe: 'wall' }); const l = [...document.querySelectorAll('.recipes .card')].map((e) => plain(e.textContent!)); g.panel.close(true); return l }
+    expect(cards().filter((t) => /гном|фламинго|сова/i.test(t))).toEqual([])
+    s.chest[0] = { k: 'gnome', n: 1 }; s.bag[0] = { k: 'owl', n: 1 }
+    expect(cards().filter((t) => /гном|фламинго|сова/i.test(t)).length).toBe(2)
+  })
 
   it('hears a voice at home as soon as the car runs, and only then', async () => {
     arrive()

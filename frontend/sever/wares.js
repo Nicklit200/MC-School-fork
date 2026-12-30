@@ -14,7 +14,12 @@ export const CHROME = 0xb8c2c6, STEEL = 0x6a767c, DARK = 0x22282c, WHITE = 0xf0f
 const tint = new T.Color();
 export const dull = (hex, k = 0.34) => [].concat(hex).map((h) => tint.setHex(h).multiplyScalar(k).getHex());
 // Glows only with current: grey letters, and the same ones a little before them.
-const neon = (b, W, text, o, x = 0, z = 0.5) => { write(b, text, { ...o, m: "*plain", hex: dull(o.hex) }); W.lit(...W.world(x, z), () => write(b, text, { ...o, z: (o.z || 0) + 0.02 })); };
+// sick: [which of the three, letters that cannot make up their mind], see tremble() in works8.js.
+const neon = (b, W, text, o, x = 0, z = 0.5) => {
+  const [n, ...bad] = o.sick || [], some = (ill) => ({ ...o, z: (o.z || 0) + 0.02, each: (i) => { const q = o.each?.(i) || {}; return { ...q, off: q.off || bad.includes(i) !== ill }; } });
+  write(b, text, { ...o, m: "*plain", hex: dull(o.hex) }); W.lit(...W.world(x, z), () => write(b, text, some(false)));
+  if (bad.length) b.on({ room: W.sick8[n] }, () => write(b, text, some(true)));
+};
 // A word that lies on the floor.
 const floorword = (b, text, hex, h, z = 0, y = 0.014) => b.frame(0, y, z + h / 2, -E, 0, 0, () => write(b, text, { h, d: 0.012, t: h * 0.16, m: "plain", hex }));
 // The snow on the screens: one small picture for all of them, put somewhere else at every turn.
@@ -34,7 +39,7 @@ export const WARES = {
   front: [0, 0, 0, (b, o, W) => {
     const h = o.h ?? 0.52, w = o.w ?? span(o.text) * h + 0.8, y = o.y ?? 2.5;
     b.box("*plain", o.board ?? 0x1a1e22, 0, y, 0.08, w, h + 0.26, 0.16).box("*metal", o.trim ?? CHROME, 0, y - 0.03, 0.09, w + 0.06, 0.04, 0.2).box("*metal", o.trim ?? CHROME, 0, y + h + 0.25, 0.09, w + 0.06, 0.04, 0.2);
-    neon(b, W, o.text, { x: o.dx || 0, y: y + 0.13, z: 0.17, h, hex: o.hex, each: o.each });
+    neon(b, W, o.text, { x: o.dx || 0, y: y + 0.13, z: 0.17, h, hex: o.hex, each: o.each, sick: o.sick });
   }, "wall"],
   // The same on two chains, over the head of whoever comes: for shops whose front one does not see from here.
   hang: [0, 0, 0, (b, o, W) => b.on({ tall: true }, () => {

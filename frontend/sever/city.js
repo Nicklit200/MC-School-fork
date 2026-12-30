@@ -87,7 +87,7 @@ function ground(W, p) {
   });
   for (const [x, z, hex, t, y] of [[19.2, 17.4, 0xc8303a, "-50%", 1.7], [22, 17.7, 0xe8a020, "ВЕСНА", 1.5], [24.8, 17.4, 0x2a7ac0, "-70%", 1.7]]) p("banner8", x, z, 0, { hex, text: t === "-70%" ? "-50%" : t, y });
   p("tvwall", 18.4, 7, 0, { w: 8.1 }); p("exit8", 14, 8, E, { y: 2.3 });
-  p("front", 14, 20.7, E, { text: "ПРОДУКТЫ", hex: 0x6af070, board: 0x1c3a22, h: 0.56 }); p("front", 14, 13.4, E, { text: "АПТЕКА", hex: 0x4af0b0, board: 0x123a2c, h: 0.5, w: 5.4 }); p("front", 27.6, 7, 0, { text: "ИНСТРУМЕНТЫ", hex: 0xffa030, board: 0x33261a, h: 0.42, w: 4.6 }); p("front", 23.5, 7, 0, { text: "ТЕХНО", hex: 0x4ad8ff, board: 0x101a28, h: 0.44, w: 2.6 });
+  p("front", 14, 20.7, E, { text: "ПРОДУКТЫ", hex: 0x6af070, board: 0x1c3a22, h: 0.56 }); p("front", 14, 13.4, E, { text: "АПТЕКА", hex: 0x4af0b0, board: 0x123a2c, h: 0.5, w: 5.4 }); p("front", 27.6, 7, 0, { text: "ИНСТРУМЕНТЫ", hex: 0xffa030, board: 0x33261a, h: 0.42, w: 4.6 }); p("knob8", 25.2, 7, 0, {}); p("knob8", 30, 11.97, -E, {}); p("knob8", 30, 24.1, -E, {}); p("front", 23.5, 7, 0, { text: "ТЕХНО", sick: [0, 3], hex: 0x4ad8ff, board: 0x101a28, h: 0.44, w: 2.6 });
   p("hang", 29.1, 10.5, 0.62, { text: "ЗОЛОТО", hex: 0xffc848, board: 0x3a0e16, trim: GOLD }); p("hang", 28.9, 21.2, 0.62, { text: "АВТОСАЛОН", hex: 0xff5a48, board: 0x1a1c20, h: 0.36 });
   tube(16, 20, E, { power: 20 }); tube(28, 20.4, E, { power: 20 }); tube(17.6, 28, 0); tube(26.4, 28.6, 0); tube(28.4, 13.4, E); tube(15.6, 11, E);
   // The supermarket. Whoever came here in the last days came running.
@@ -116,7 +116,7 @@ function ground(W, p) {
 }
 
 // Those who came for the screens have never gone home. As long as nobody disturbs them they see nothing else.
-const TVS = [X8 + 18.4, Z8 + 7], FILM = [X8 + 37.2, Z8 + 22], crowd = (f, kind, at, list) => list.forEach(([x, z, k]) => f(k || kind, x, z, { gaze: [at[0] + (X8 + x - at[0]) * 0.6, at[1]] }));
+const TVS = [X8 + 18.4, Z8 + 7], FILM = [X8 + 37.2, Z8 + 22], crowd = (f, kind, at, list) => list.forEach(([x, z, k], i) => f(k || kind, x, z, { v: (i * 3 + 1) % 5, gaze: [at[0] + (X8 + x - at[0]) * 0.6, at[1]] }));
 function groundfolk(f) {
   crowd(f, "citizen", TVS, [[15.2, 9.6], [16.1, 8.8], [17.3, 9.3], [18.1, 8.5], [19, 9.2], [19.9, 8.7], [20.8, 9.4], [21.6, 8.6], [15.9, 10.6, "walker"], [18.6, 10.3], [19.9, 10.5, "walker"], [21.4, 10.6], [23.6, 9.6], [16.9, 10.4]]);
   for (const [k, x, z] of [["citizen", 25.4, 17.6], ["citizen", 19.4, 17.4], ["citizen", 28.6, 12.6], ["citizen", 15.4, 19.4], ["sprinter", 22, 19.8], ["citizen", 21.8, 23.6], ["citizen", 28.6, 21.8], ["walker", 16.4, 23.4], ["citizen", 15.4, 27.6], ["screamer", 24.4, 26.6], ["citizen", 19.6, 28.6]]) f(k, x, z);
@@ -157,7 +157,7 @@ function upper(W, p) {
   for (const [x, z, l, t] of [[22, 11, 10, 0], [22, 18, 10, 0], [17, 14.5, 7, E], [27, 14.5, 7, E], [17, 23.4, 5.6, E], [27, 23.4, 5.6, E], [22, 26.2, 10, 0], [18.22, 20.6, 2.4, 0], [22, 20.6, 2.46, 0], [25.78, 20.6, 2.4, 0]]) p("parapet", x, z, t, { l });
   W.solids.push(...[[17, 11, 27, 18], [17, 20.6, 19.4, 26.2], [20.8, 20.6, 23.2, 26.2], [24.6, 20.6, 27, 26.2]].map(([a, c, d, e]) => ({ x: X8 + (a + d) / 2, z: Z8 + (c + e) / 2, hw: (d - a) / 2, hd: (e - c) / 2, turn: 0 })));
   for (const [x, z, t, q] of [[14.95, 9.3, E, { w: 3.4, hex: 0xe84a3a, edge: 0xf0c030, text: "ИГРУШКИ" }], [14.95, 13.6, E, { w: 3, hex: 0xf0b8c0, ink: 0x7a2a3a, text: "ОДЕЖДА" }], [14.95, 25, E, { w: 5, hex: 0xc8402c, text: "ФУДКОРТ" }], [19.9, 7.95, 0, { w: 2.8, hex: 0x3a5a40, ink: 0xf0dca0, text: "КНИГИ" }], [27.8, 7.95, 0, { w: 2.9, hex: 0x4a5a2c, edge: 0x2a2418, ink: 0xf0a040, text: "ОХОТНИК" }], [29.05, 9.8, E, { w: 3.4, hex: 0x2a5ab0, ink: 0xf0c030, text: "СПОРТ" }], [29.05, 18.5, E, { w: 3.6, hex: 0x2a8a86, text: "МЕБЕЛЬ" }], [29.05, 26.4, E, { w: 2.6, hex: 0x7a1c24, edge: GOLD, ink: 0xffd860, text: "КИНО" }]]) p("welcome", x, z, t, q);
-  p("front", 14, 9.3, E, { text: "ИГРУШКИ", hex: [0xff5a48, 0xffc838, 0x5ae070, 0x4aa8ff, 0xff8a30, 0xe070ff, 0xff5a48], board: 0x2a2440, y: 2.12, h: 0.5 }); p("front", 14, 15.6, E, { text: "ОДЕЖДА", hex: 0xffc0d0, board: 0x4a2430, y: 2.12, h: 0.48, w: 5.6 }); p("front", 14, 25, E, { text: "ФУДКОРТ", hex: 0xffb040, board: 0x4a1a14, y: 2.12, h: 0.54, w: 6 }); p("front", 18.4, 7, 0, { text: "КНИГИ", hex: 0xffe0a0, board: 0x20382a, y: 2.12, h: 0.48, w: 5 }); p("front", 27.8, 7, 0, { text: "ОХОТНИК", hex: 0xff9a38, board: 0x2c3420, y: 2.12, h: 0.42 });
+  p("knob8", 29.55, 7, 0, {}); p("front", 14, 9.3, E, { text: "ИГРУШКИ", sick: [1, 2, 5], hex: [0xff5a48, 0xffc838, 0x5ae070, 0x4aa8ff, 0xff8a30, 0xe070ff, 0xff5a48], board: 0x2a2440, y: 2.12, h: 0.5 }); p("front", 14, 15.6, E, { text: "ОДЕЖДА", hex: 0xffc0d0, board: 0x4a2430, y: 2.12, h: 0.48, w: 5.6 }); p("front", 14, 25, E, { text: "ФУДКОРТ", hex: 0xffb040, board: 0x4a1a14, y: 2.12, h: 0.54, w: 6 }); p("front", 18.4, 7, 0, { text: "КНИГИ", hex: 0xffe0a0, board: 0x20382a, y: 2.12, h: 0.48, w: 5 }); p("front", 27.8, 7, 0, { text: "ОХОТНИК", sick: [2, 0, 1], hex: 0xff9a38, board: 0x2c3420, y: 2.12, h: 0.42 });
   p("hang", 29, 10.6, 0.62, { text: "СПОРТ", hex: 0x6ab8ff, board: 0x142a50, y: 2 }); p("hang", 29, 18.8, 0.62, { text: "МЕБЕЛЬ", hex: 0x6af0e0, board: 0x123a38, y: 2 }); p("hang", 28.9, 27, 0.62, { text: "КИНО", hex: 0xffd860, board: 0x5a141c, trim: GOLD, y: 2 }); p("exit8", 22.6, 7, 0, { y: 2.2, light: 0 });
   p("bench", 15.6, 28.9, P); p("bench", 28.2, 23, E, {}); p("ringseat", 22, 28.4, 0, { h: 2.5 }); p("ficus", 14.6, 20.9, 0); p("ficus", 29.4, 21.4, 0); p("ficus", 29.4, 15.6, 0); p("vending", 14.6, 29.3, P, { hex: 0x2f6ea0 }); p("photo8", 25.6, 29.4, P); p("trash", 29.3, 29.2, 0); p("bin", 16.4, 18.9, 0); p("stander8", 24.4, 9.2, 0.3); p("overturned", 18.6, 9.4, 0.4); p("suitcase", 26, 19.4, 0.5); p("trolley8", 15.4, 22.4, 0.4); p("mess", 20, 19.4, 0, { n: 5, r: 1.1 }); p("mess", 28.4, 12.6, 0, { n: 5 }); p("mess", 15.6, 17.4, 0, { n: 4 }); p("blood", 25, 9.2, 1.2, { art: "smear", w: 0.8, d: 3 }); p("blood", 15.4, 11.6, 0, { w: 1.4 }); p("thief8", 13.4, 7.7, 0); p("closed", 25.4, 8.6, 0.2, {});
   for (const [x, z, t] of [[15.6, 11.6, E], [15.6, 19, E], [28.4, 13.4, E], [28.4, 20.4, E], [19, 9, 0], [25, 9, 0], [19, 28.4, 0], [25.6, 27.6, 0]]) tube(x, z, t, { power: 16 });
@@ -253,7 +253,7 @@ export const city = {
   // From up there he sees those below him only through the two holes in the floor.
   single: true, sees: (l, L, o) => (!L && l === 2) || (L === 1 && !l && (!o || below(o))), lazy: true,
   // Under a roof the sky does not reach: a little of it before the lamps burn, more of it afterwards.
-  dusk: (R) => (!R || R.l === 2 ? 1 : R.lit ? 0.92 : R.bare ? 0.56 : 0.42),
+  dusk: (R) => (!R || R.l === 2 ? 1 : R.lit ? 0.92 : R.bare ? (R.l ? 0.66 : 0.56) : 0.42),
   things: { ...CASEMATE, ...LENT, ...WARES, ...PLAZA, ...OWN },
   start: [0, 27.6], bike: [4.05, -1.6],
   hard: [0, 1, 2],
@@ -264,7 +264,7 @@ export const city = {
     const { batch: b, put, fence } = W;
     W.house8 = [X8, Z8];
     // What shines outside of every room only when there is current: works8.js switches between the two.
-    W.on8 = W.part(); W.off8 = W.part(); W.sparks8 = (q, on, off) => { q.on({ room: W.on8 }, on); if (off) q.on({ room: W.off8 }, off); };
+    W.on8 = W.part(); W.off8 = W.part(); W.sick8 = [W.part(), W.part(), W.part()]; W.sparks8 = (q, on, off) => { q.on({ room: W.on8 }, on); if (off) q.on({ room: W.off8 }, off); };
     // ---------- the car park ----------
     paint.area(0, -46, 13.2, 46, 46); paint.area(0, -46, -46, -22.4, 46); paint.area(0, 22.4, -46, 46, 46); paint.area(1, -22.4, 10, 22.4, 13.2); paint.area(2, -22.4, -46, 22.4, -20); paint.area(1, -6, 13.2, 6, 15.4);
     for (const [z, d] of [[17.4, 4.8], [22.6, 4.8]]) { put("bay8", -13.4, z, 0, { n: 6, d }); if (z < 20) put("bay8", 13.4, z, 0, { n: 6, d }); else put("bay8", 14.75, z, 0, { n: 5, d }); }

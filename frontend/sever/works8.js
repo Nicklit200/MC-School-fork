@@ -19,7 +19,7 @@ const DOOR = "guard8";
 
 export function createWorks(g) {
   const { s } = g, roof = createStalls(g);
-  let W = null, place = null, deeds = [], book = null, seen = {}, waits = null, won = false, talk = 0, tuneAt = 0, bar = 0, gate = null, greeted = 0, inside = false, clock = 0, humAt = 0;
+  let W = null, place = null, deeds = [], ill = [], book = null, seen = {}, waits = null, won = false, talk = 0, tuneAt = 0, bar = 0, gate = null, greeted = 0, inside = false, clock = 0, humAt = 0;
   const here = () => s.zone === MALL && !!W, L = () => s.l || 0, far = (o) => ((o.l || 0) === L() ? hypot(o.x - s.x, o.z - s.z) : 99);
   const mark = (k) => { s.count[DID8[k]] = max(1, s.count[DID8[k]] || 0); };
   // Said once, and only when nothing else is going on.
@@ -27,6 +27,8 @@ export function createWorks(g) {
   const fuel = () => count(s, "fuel") > 0, roomOf = () => W.roomAt(s.x, s.z, L())?.name || "";
   // What shines outside of the rooms, on the front and on the masts.
   const signs = () => { setCut(W.on8, lit(s) ? BRIGHT : 0); setCut(W.off8, lit(s) ? 0 : BRIGHT); };
+  // Some letters burn, go out, stutter and burn again, each of the three groups at its own time.
+  const tremble = () => W.sick8.forEach((part, i) => { const t = (clock * (1 + i * 0.13) + i * 1.9) % (3.4 + i), on = lit(s) && place.grid.on && (t > 1.3 || (t > 0.55 && sin(t * 61) + sin(t * 37 + i) > -0.2)); if (on !== ill[i]) setCut(part, (ill[i] = on) ? BRIGHT : 0); });
 
   // ---------- things to be done by hand ----------
   function deed(k, at, o) { const q = { t: "deed", k, x: at.x, z: at.z, l: at.l || 0, rot: 0, r: 0, size: 1, high: 1.5, g: new T.Group(), deed: o, ...(at.hw ? { hw: at.hw, hd: at.hd } : {}) }; deeds.push(q); g.world.objects.push(q); return q; }
@@ -134,7 +136,7 @@ export function createWorks(g) {
   return {
     // He has come to a place, or the page was loaded again.
     enter() {
-      deeds = []; W = place = book = gate = null; seen = {}; greeted = 0; tuneAt = 1.2; bar = 0; inside = false;
+      deeds = []; ill = []; W = place = book = gate = null; seen = {}; greeted = 0; tuneAt = 1.2; bar = 0; inside = false;
       roof.leave();
       if (s.zone !== MALL || !g.world.place) return;
       place = g.world.place; W = place.W;
@@ -230,6 +232,7 @@ export function createWorks(g) {
     show(dt, dark, facing, floor) {
       if (!here()) return;
       roof.show(dt);
+      tremble();
       if (book) { const own = L() === 1 && W.inside; book.visible = !!own; book.userData.light.material.opacity = 0.42 + 0.24 * sin(clock * 3); }
       const R = W.roomAt(s.x, s.z, L()), k = R && L() < 2 && !R.lit && !R.bare0 ? max(0, 1 - (place.dusk - 0.3) * 1.6) : 0;
       if (k > 0.02) { const t = g.torch; t.color.setHex(0xffe2b0); t.distance = 9; t.intensity = 15 * k; t.position.set(s.x + sin(facing) * 1.7 + 0.35, floor + 1.7, s.z + cos(facing) * 1.7 + 0.6); }

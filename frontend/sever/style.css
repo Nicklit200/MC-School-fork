@@ -298,6 +298,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .pin small { color: var(--teal); }
 .pin.on i { outline: 3px solid var(--teal); outline-offset: 3px; }
 .pin:after { content: ""; position: absolute; inset: -14px; }
+/* The name of the bunker is right above it: a finger there means the bunker. */
+.pin[data-op="place:8"]:after { top: 4px; }
 /* Smoke over the wood: somebody is alive there. */
 .plume { position: absolute; left: 50%; top: 0.2em; pointer-events: none; }
 .plume b { position: absolute; left: -0.6em; bottom: 0; width: 1.2em; height: 1.2em; border-radius: 50%; background: radial-gradient(circle at 42% 38%, #ebe7ddd9, #b9bab6a8 38%, #8f949200 70%); opacity: 0; animation: plume 5s linear infinite; }

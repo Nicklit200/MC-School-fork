@@ -79,6 +79,12 @@ export const PLAZA = {
   }],
   // The gate of the lorries, seen from inside: one of them stands right behind it.
   rollgate8: [0, 0, 0, (b) => { for (let i = 0; i < 13; i++) b.box("*metal", i % 2 ? 0x8a969a : 0x98a4a8, 0, i * 0.2, 0.04 + (i % 2) * 0.012, 3.7, 0.2, 0.05); both((s) => b.box("*metal", 0xe0b030, s * 1.94, 0, 0.07, 0.18, 2.72, 0.14).box("plain", 0x1c1e20, s * 1.5, 0, 0.14, 0.24, 0.7, 0.16)); b.box("*metal", 0x59656a, 0, 2.6, 0.12, 4.1, 0.3, 0.26).box("*plain", 0xe0b030, 0, 1.1, 0.075, 3.6, 0.1, 0.01); }, "wall"],
+  // Beside every shutter: the box that lifts it. Red without current, green with it.
+  knob8: [0, 0, 0, (b, o, W) => {
+    b.box("*metal", 0xe8b428, 0, 1.05, 0.05, 0.34, 0.5, 0.1).box("*plain", 0x1c1e20, 0, 1.09, 0.105, 0.26, 0.42, 0.012).cyl("*metal", CHROME, 0, 1.38, 0.12, 0.1, 0.04, 14, 0.1, E).rod("*metal", 0x4a5256, 0, 1.55, 0.04, 0, 2.3, 0.04, 0.022, 5);
+    for (const i of [0, 1, 2]) b.box("*plain", 0xf0c030, -0.08 + i * 0.08, 1.12, 0.113, 0.04, 0.1, 0.004);
+    W.sparks8(b, () => b.ball("!plain", 0x18d84a, 0, 1.4, 0.15, 0.078, 0.078, 0.05, 12, 7), () => b.ball("!plain", 0xff3a20, 0, 1.4, 0.15, 0.078, 0.078, 0.05, 12, 7));
+  }, "wall"],
   bollard: [0.24, 0.24, 0.9, (b) => b.cyl("*plain", 0xf0c030, 0, 0, 0, 0.1, 0.9, 10).cyl("*plain", 0x1c1e20, 0, 0.36, 0, 0.103, 0.18, 10)],
 
   // ---------- on the roof ----------
