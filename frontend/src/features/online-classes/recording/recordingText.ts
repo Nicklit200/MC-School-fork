@@ -17,15 +17,16 @@ export const clock = (seconds: number) => {
 export function problemText(problem: RecordingProblem, t: Say): string {
   switch (problem) {
     case 'unsupported': return t('Этот браузер не умеет записывать видео. Откройте урок в новом Chrome, Edge, Firefox или Safari.', 'Dieser Browser kann kein Video aufnehmen. Öffnen Sie den Unterricht in einem aktuellen Chrome, Edge, Firefox oder Safari.', 'Цей браузер не вміє записувати відео. Відкрийте урок у новому Chrome, Edge, Firefox або Safari.');
-    case 'teacherLimit': return t('Место для записей закончилось. Удалите старые записи, чтобы записывать дальше.', 'Der Speicher für Aufnahmen ist voll. Löschen Sie alte Aufnahmen, um weiter aufzunehmen.', 'Місце для записів закінчилося. Видаліть старі записи, щоб записувати далі.');
-    case 'platformLimit': return t('Хранилище записей сейчас заполнено. Попробуйте позже.', 'Der Aufnahme-Speicher ist gerade voll. Versuchen Sie es später.', 'Сховище записів зараз заповнене. Спробуйте пізніше.');
-    case 'storage': return t('Хранилище записей не отвечает. Урок продолжается, попробуйте начать запись ещё раз.', 'Der Aufnahme-Speicher antwortet nicht. Der Unterricht läuft weiter, starten Sie die Aufnahme noch einmal.', 'Сховище записів не відповідає. Урок триває, спробуйте почати запис ще раз.');
+    case 'driveFull': return t('В Google Drive закончилось место. Освободите его, чтобы записывать дальше.', 'Der Speicher in Google Drive ist voll. Schaffen Sie Platz, um weiter aufzunehmen.', 'У Google Drive закінчилося місце. Звільніть його, щоб записувати далі.');
+    case 'driveMissing': return t('Google Drive для записей не подключён. Подключите его заново в настройках.', 'Google Drive für Aufnahmen ist nicht verbunden. Verbinden Sie es in den Einstellungen neu.', 'Google Drive для записів не підключено. Підключіть його знову в налаштуваннях.');
+    case 'consent': return t('Запись не началась: в уроке есть ученик без согласия на запись.', 'Keine Aufnahme: Im Unterricht ist ein Schüler ohne Einwilligung.', 'Запис не почався: на уроці є учень без згоди на запис.');
+    case 'storage': return t('Google Drive не отвечает. Урок продолжается, попробуйте начать запись ещё раз.', 'Google Drive antwortet nicht. Der Unterricht läuft weiter, starten Sie die Aufnahme noch einmal.', 'Google Drive не відповідає. Урок триває, спробуйте почати запис ще раз.');
     case 'browser': return t('Браузер остановил запись. Урок продолжается, запись можно начать снова.', 'Der Browser hat die Aufnahme beendet. Der Unterricht läuft weiter, Sie können neu starten.', 'Браузер зупинив запис. Урок триває, запис можна почати знову.');
   }
 }
 
 export function resultText(result: UploadResult, t: Say): string {
-  return result === 'saved' ? t('Запись сохранена. Она на странице урока.', 'Aufnahme gespeichert. Sie liegt auf der Seite der Stunde.', 'Запис збережено. Він на сторінці уроку.')
-    : result === 'partial' ? t('Сохранена только часть записи. Она появится на странице урока.', 'Nur ein Teil der Aufnahme ist gespeichert. Er erscheint auf der Seite der Stunde.', 'Збережено лише частину запису. Вона з\'явиться на сторінці уроку.')
+  return result === 'saved' ? t('Запись сохранена в Google Drive.', 'Aufnahme in Google Drive gespeichert.', 'Запис збережено в Google Drive.')
+    : result === 'partial' ? t('В Google Drive сохранена только часть записи.', 'Nur ein Teil der Aufnahme ist in Google Drive gespeichert.', 'У Google Drive збережено лише частину запису.')
       : t('Запись не сохранилась.', 'Die Aufnahme wurde nicht gespeichert.', 'Запис не зберігся.');
 }

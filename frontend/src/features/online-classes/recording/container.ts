@@ -1,8 +1,7 @@
 /**
- * MediaRecorder writes a live stream: no total length and no index, so a player can neither show
- * the duration nor jump. While the stream passes by, this module notes where each piece starts.
- * At the end it builds a new beginning (with duration and index) and, for WebM, a short ending.
- * Nothing is re-encoded, and the original parts stay valid if the ending never happens.
+ * MediaRecorder writes a live stream. While it passes by, this module reads how long the video is
+ * and where its pictures start, without changing a byte: the length is told to the server, and a
+ * stream that holds only a header is known to be no recording at all.
  */
 export interface Entry { offset: number; time: number; key: boolean; size: number; duration: number }
 
@@ -75,15 +74,9 @@ export function seconds(state: ContainerState): number {
   return state.kind === 'webm' ? state.end / 1000 : state.timescale ? state.end / state.timescale : 0;
 }
 
-/** The new beginning (replacing `mediaStart` bytes) and what comes after the last byte. */
-export function finish(state: ContainerState): { head: Uint8Array; replaces: number; tail: Uint8Array } | null {
-  if (state.broken || !state.mediaStart || !state.entries.length || !state.end) return null;
-  return state.kind === 'webm' ? finishWebm(state) : finishMp4(state);
-}
-
 // --- WebM ------------------------------------------------------------------
 
-const EBML = 0x1a45dfa3, SEGMENT = 0x18538067, INFO = 0x1549a966, CLUSTER = 0x1f43b675,
+const SEGMENT = 0x18538067, CLUSTER = 0x1f43b675,
   TIMECODE = 0xe7, SIMPLE = 0xa3, GROUP = 0xa0, BLOCK = 0xa1;
 
 /** An EBML number: its value and byte length. `unknown` marks a live element without a size. */
@@ -172,63 +165,6 @@ function webmVideoTrack(head: Uint8Array): number {
   return 0;
 }
 
-const idBytes = (id: number) => {
-  const bytes = [];
-  for (let value = id; value > 0; value = Math.floor(value / 256)) bytes.unshift(value % 256);
-  return Uint8Array.from(bytes);
-};
-const fixed = (value: number, bytes: number) => {
-  const result = new Uint8Array(bytes);
-  for (let index = bytes - 1, rest = value; index >= 0; index--, rest = Math.floor(rest / 256)) result[index] = rest % 256;
-  return result;
-};
-/** Sizes always take eight bytes, so building an element never changes where the next one starts. */
-const element = (id: number, payload: Uint8Array) => {
-  const size = fixed(payload.length, 8);
-  size[0] = 1;
-  return join(idBytes(id), size, payload);
-};
-
-function finishWebm(state: ContainerState) {
-  const { head } = state;
-  let ebml: Uint8Array | undefined, info: Uint8Array | undefined, scale = 1_000_000;
-  const rest: Uint8Array[] = [];
-  for (const top of children(head, 0, head.length)) {
-    if (top.id === EBML) ebml = head.slice(top.at, top.end);
-    if (top.id !== SEGMENT) continue;
-    for (const part of children(head, top.start, head.length)) {
-      if (part.id === INFO) {
-        const fields = [];
-        for (const field of children(head, part.start, part.end)) {
-          if (field.id === 0x4489) continue;
-          if (field.id === 0x2ad7b1) scale = uint(head, field.start, field.end - field.start);
-          fields.push(head.slice(field.at, field.end));
-        }
-        const duration = new Uint8Array(8);
-        new DataView(duration.buffer).setFloat64(0, state.end);
-        info = element(INFO, join(...fields, element(0x4489, duration)));
-      } else if (part.id !== 0x114d9b74 && part.id !== 0xec) rest.push(head.slice(part.at, part.end));
-    }
-  }
-  if (!ebml || !info || scale !== 1_000_000 || !state.videoTrack) return null;
-  const seek = (id: number, position: number) => element(0x4dbb, join(element(0x53ab, idBytes(id)), element(0x53ac, fixed(position, 8))));
-  const seekHead = (tracks: number, cues: number) => element(0x114d9b74, join(seek(INFO, seekLength), seek(0x1654ae6b, tracks), seek(0x1c53bb6b, cues)));
-  let seekLength = 0;
-  seekLength = seekHead(0, 0).length;
-  const before = join(ebml, idBytes(SEGMENT), new Uint8Array(8));
-  const body = join(info, ...rest);
-  // Media moves by this much inside the Segment.
-  const shift = seekLength + body.length - (state.mediaStart - state.segmentStart);
-  const cues = element(0x1c53bb6b, join(...state.entries.filter(entry => entry.key && entry.time >= 0).map(entry =>
-    element(0xbb, join(element(0xb3, fixed(entry.time, 8)), element(0xb7, join(element(0xf7, fixed(state.videoTrack, 1)),
-      element(0xf1, fixed(entry.offset - state.segmentStart + shift, 8)))))))));
-  const cuesAt = state.length - state.segmentStart + shift;
-  const total = fixed(cuesAt + cues.length, 8);
-  total[0] = 1;
-  before.set(total, before.length - 8);
-  return { head: join(before, seekHead(seekLength + info.length, cuesAt), body), replaces: state.mediaStart, tail: cues };
-}
-
 // --- MP4 (fragmented) --------------------------------------------------------
 
 const type = (data: Uint8Array, at: number) => String.fromCharCode(data[at], data[at + 1], data[at + 2], data[at + 3]);
@@ -315,33 +251,4 @@ function readFragment(state: ContainerState, data: Uint8Array, fragment: Box, po
     }
   }
   if (entry.time >= 0) state.end = Math.max(state.end, entry.time + entry.duration);
-}
-
-const mp4Box = (name: string, payload: Uint8Array) => join(fixed(payload.length + 8, 4), Uint8Array.from([...name].map(letter => letter.charCodeAt(0))), payload);
-
-function finishMp4(state: ContainerState) {
-  const { head } = state;
-  const parts: Uint8Array[] = [];
-  for (const box of boxes(head, 0, head.length)) {
-    if (box.type !== 'moov') { parts.push(head.slice(box.at, box.end)); continue; }
-    const scale = child(head, box, 'mvhd');
-    if (!scale) return null;
-    const movieScale = uint(head, scale.start + (head[scale.start] ? 20 : 12), 4);
-    const length = mp4Box('mehd', join(fixed(0x01000000, 4), fixed(Math.round(state.end / state.timescale * movieScale), 8)));
-    parts.push(mp4Box('moov', join(...[...boxes(head, box.start, box.end)].map(item => item.type !== 'mvex' ? head.slice(item.at, item.end)
-      : mp4Box('mvex', join(length, ...[...boxes(head, item.start, item.end)].filter(inner => inner.type !== 'mehd').map(inner => head.slice(inner.at, inner.end))))))));
-  }
-  // One reference per place a player can start from.
-  const references: { size: number; duration: number; key: boolean }[] = [];
-  for (const entry of state.entries) {
-    const last = references[references.length - 1];
-    if (last && !entry.key) { last.size += entry.size; last.duration += entry.duration; }
-    else references.push({ size: entry.size, duration: entry.duration, key: entry.key });
-  }
-  if (references.length > 65535 || references.some(reference => reference.size >= 2 ** 31)) return null;
-  const start = Math.max(0, state.entries.find(entry => entry.time >= 0)?.time ?? 0);
-  parts.push(mp4Box('sidx', join(fixed(0x01000000, 4), fixed(state.videoTrack, 4), fixed(state.timescale, 4), fixed(start, 8), fixed(0, 8),
-    fixed(0, 2), fixed(references.length, 2), ...references.map(reference => join(fixed(reference.size, 4), fixed(reference.duration, 4),
-      fixed(reference.key ? 0x90000000 : 0, 4))))));
-  return { head: join(...parts), replaces: state.mediaStart, tail: new Uint8Array(0) };
 }

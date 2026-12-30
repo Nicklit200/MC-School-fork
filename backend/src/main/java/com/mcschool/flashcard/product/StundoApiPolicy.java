@@ -29,6 +29,8 @@ final class StundoApiPolicy {
             "/api/v1/student/lessons",
             "/api/v1/student/lessons/**",
             "/api/v1/online-classes/**",
+            // Google sends a teacher back here after connecting a Drive for lesson recordings.
+            "/api/v1/google-calendar/oauth/callback",
             "/api/v1/lesson-board/**",
             "/api/v1/lesson-preparations/**",
             "/api/v1/teacher/students/*/lesson-history/**",
