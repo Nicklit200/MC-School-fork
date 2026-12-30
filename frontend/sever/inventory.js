@@ -8,6 +8,7 @@ import { settled } from "./income.js";
 import { errand as ride, own, saddle } from "./cycle.js";
 import { blank, revive, runs } from "./grom.js";
 import { errand as below } from "./vault.js";
+import { errand as shopping } from "./mall.js";
 import { errand as works } from "./works.js";
 import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY } from "./data.js";
 export const POCKETS = 10;
@@ -23,7 +24,8 @@ export const bonus = (s, k) => rank(s, k) * (SKILLS[k]?.step || 0);
 // What the next rank costs, and what he has spent so far. The upper five cost twice as much.
 export const price = (s, k) => (rank(s, k) < RANKS / 2 ? 1 : 2);
 export const spent = (s) => Object.keys(SKILLS).reduce((a, k) => a + rank(s, k) + Math.max(0, rank(s, k) - RANKS / 2), 0);
-export const points = (s) => Math.max(0, level(s).l - spent(s));
+// One more for the book from the trading city.
+export const points = (s) => Math.max(0, level(s).l + (s.count?.["once:book8"] ? 1 : 0) - spent(s));
 export const canLearn = (s, k) => !!SKILLS[k] && rank(s, k) < RANKS && points(s) >= price(s, k);
 export function learn(s, k) {
   if (!canLearn(s, k)) return false;
@@ -314,7 +316,7 @@ export function raise(s, b) {
 export const staffed = (s, r) => (!r.who || lives(s, r.who)) && (!r.at || r.at === "stove" || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1)));
 // The side lines run beside the campaign and are read from the state, so any save can join: the people, see people.js,
 // and the closed doors.
-export const errands = (s) => { const list = [ride(s), works(s), ...lines(s), burglarLine(s), below(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };
+export const errands = (s) => { const list = [ride(s), works(s), ...lines(s), burglarLine(s), below(s), shopping(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };
 // The one that is followed: a tap on the list goes through all of them.
 // Whoever walks at his side comes first: until he is home, there is no way to any other place.
 export function errand(s) { const all = errands(s); return (s.follow && all.find((e) => e.who === s.follow.k)) || all.find((e) => e.line === s.track) || all[0] || null; }

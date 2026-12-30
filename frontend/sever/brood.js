@@ -3,10 +3,11 @@
 import { Kit, ball, box, cone, cyl, human, joint, torus } from "./models.js";
 import { rand } from "./dice.js";
 import { HUE, dress, hold } from "./commandant.js";
+import { HUE8, dress8, hold8 } from "./storekeeper.js";
 
 const P = Math.PI, { sin, cos, max, min, abs } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { const v = clamp(t); return v * v * (3 - 2 * v); };
 // The colour that stands for each of them: on his body, on the ground before he does something, and on the small map.
-export const HUES = { spitter: 0x86ff3c, bloater: 0xffc02e, screamer: 0xff3a78, leaper: 0xff7a22, riot: 0x5fb0ff, listener: 0xf6e9e2, commandant: HUE };
+export const HUES = { spitter: 0x86ff3c, bloater: 0xffc02e, screamer: 0xff3a78, leaper: 0xff7a22, riot: 0x5fb0ff, listener: 0xf6e9e2, commandant: HUE, storekeeper: HUE8 };
 
 // Longer limbs: the joints move apart and what hangs between them is drawn out.
 const drawOut = (j, k) => { for (const c of j.children) if (!c.userData.joint) c.traverse((m) => m.isMesh && m.geometry.scale(1, k, 1)); };
@@ -121,8 +122,9 @@ const MAKE = {
     return r;
   },
 };
-// The one from the bunker has a file of his own.
+// The one from the bunker and the one from the trading city have files of their own.
 MAKE.commandant = dress;
+MAKE.storekeeper = dress8;
 export const known = (kind) => !!MAKE[kind];
 export const brood = (kind, v, base) => MAKE[kind](base, v);
 
@@ -198,4 +200,5 @@ const STANCE = {
   },
 };
 STANCE.commandant = hold;
+STANCE.storekeeper = hold8;
 export const stance = (kind, r, f) => STANCE[kind]?.(r, f);
