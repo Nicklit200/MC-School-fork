@@ -250,7 +250,7 @@ const OPEN = {
   shop: { sill: 0.35, top: 2.3, draw: windowIn },
   high: { sill: 1.5, top: 2.1, draw: windowIn },
   door: { sill: 0, top: 2.12, draw: doorIn },
-  arch: { sill: 0, top: 2.2, draw(b, o) { frame(b, o, 0, o.top); b.box("grain", 0x7c6a58, 0, 0, 0, o.w, FLOOR + 0.012, o.th * 2 + 0.06); } },
+  arch: { sill: 0, top: 2.2, draw(b, o) { frame(b, o, 0, o.top); b.box(o.metal ? "*metal" : "grain", o.metal ? 0x4e585b : 0x7c6a58, 0, 0, 0, o.w, FLOOR + 0.012, o.th * 2 + 0.06); } },
   gate: { sill: 0, top: 2.42, draw: gateIn },
 };
 function windowIn(b, o) {

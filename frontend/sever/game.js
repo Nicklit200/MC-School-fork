@@ -2668,7 +2668,8 @@ function animate(dt) {
   fireLight.distance = torch ? torch.far : 9;
   fireLight.intensity = fire ? 26 + Math.sin(clock * 13) * 4 + Math.sin(clock * 7.3) * 4 : dark * (torch ? torch.power * (1.25 - big.gloom(s) * 0.7) : 24);
   if (fire) fireLight.position.set(fire.x, 1.1, fire.z);
-  else if (dark) { const k = torch ? torch.ahead : 0.7; fireLight.position.set(s.x + Math.sin(facing) * k, floorY + (torch ? 1.7 : 2), s.z + Math.cos(facing) * k); }
+  // It hangs a little on the side of the camera, or he would be a black shape against his own light.
+  else if (dark) { const k = torch ? torch.ahead : 0.7, q = torch ? 0.8 : 0; fireLight.position.set(s.x + Math.sin(facing) * k + q * 0.45, floorY + (torch?.high ?? 2), s.z + Math.cos(facing) * k + q); }
   circuit.show(dt, dark, facing, floorY);
   if (fire) {
     // It burns low until there is something to roast.

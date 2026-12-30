@@ -4,7 +4,7 @@ import { Batch } from "./batch.js";
 import { rand, reseed, dispose } from "./models.js";
 import { kit } from "./props.js";
 import { ITEMS } from "./data.js";
-import { roll, hash, AGAIN } from "./loot.js";
+import { AGAIN, POOLS, hash, roll } from "./loot.js";
 import { STANDS, small } from "./moto.js";
 import { due, lies } from "./wheels.js";
 
@@ -76,7 +76,16 @@ LOOSE.rifle = LOOSE.shotgun;
 Object.assign(LOOSE, small);
 const cardboard = (b) => { b.box("plain", 0xb58a5c, 0, 0, 0, 0.3, 0.22, 0.24).box("plain", 0xd8c090, 0, 0.221, 0, 0.05, 0.003, 0.24); };
 // `cell`: x, y, z of the front edge below, then width, height and depth. Flat cells look upwards.
-function pile(b, o, [x, y, z, w, h, d, turn = 0], loose) {
+// On top of a rack and on a pallet stand closed cartons: from above nobody sees into a row of tins. The label tells what is in it.
+const LABEL = { can: 0xb8342a, stew: 0x4a6a3f, crackers: 0xd8952a, water: 0x3f86b0, choco: 0x6a2f22, jam: 0xa83a5a };
+function carton(b, o, x, y, z, w, h, d) {
+  const n = o.n > 3 ? 2 : 1;
+  for (let i = 0; i < n; i++) b.frame(x + (i - (n - 1) / 2) * w * 0.5, y, z - d / 2, 0, wob(0.07), 0, () => { const q = n > 1 ? w * 0.47 : w * 0.82, t = h * (n > 1 && i ? 0.78 : 0.9); b.box("plain", [0xb58a5c, 0xa67e50, 0xc09868][(o.n + i) % 3], 0, 0, 0, q, t, d * 0.9).box("plain", 0xdcc896, 0, t, 0, 0.055, 0.004, d * 0.9).box("*plain", LABEL[o.k] ?? 0x8a8a80, 0, t * 0.3, d * 0.45, q * 0.62, t * 0.36, 0.008).box("*plain", LABEL[o.k] ?? 0x8a8a80, q * 0.24, t, d * 0.16, q * 0.26, 0.005, d * 0.3); });
+}
+// how: 1 a carton, 2 a gun that stands upright in its rack.
+function pile(b, o, [x, y, z, w, h, d, turn = 0, how = 0], loose) {
+  if (how === 1) return carton(b, o, x, y, z, w, h, d);
+  if (how === 2) return void b.frame(x, y + 0.44, z, 0, 0, E, () => (LOOSE[o.k] || cardboard)(b, 1), 1.55);
   const max = ITEMS[o.k].max || 1, q = max === 1 ? 1 : Math.min(1, 0.3 + (o.n / max) * 0.9), strip = !loose && STRIP[o.k];
   b.frame(turn ? 0 : x, turn ? 0 : y, turn ? 0 : z, 0, turn, 0, () => {
     const at = turn ? [x, y, z] : [0, 0, 0];
@@ -107,7 +116,9 @@ const KINDS = {
   wallshelf: { name: "Полка магазина", pool: "shop", open: true, cells: (o) => rows(5, (i) => cols((o.w || 2) - 0.12, 0.15 + i * 0.38, 0.17, 0.28, 0.3)) },
   rack: { name: "Стеллаж", pool: "store", open: true, cells: (o) => rows(4, (i) => cols((o.w || 1.7) - 0.14, 0.21 + i * 0.56, 0.2, 0.36, 0.4)) },
   // As high as the room, in the store of the bunker.
-  bigrack: { name: "Стеллаж до потолка", pool: "ration", open: true, cells: (o) => rows(5, (i) => cols((o.w || 2.4) - 0.14, 0.18 + i * 0.5, 0.2, 0.36, 0.4)) },
+  bigrack: { name: "Стеллаж до потолка", pool: "ration", open: true, cells: (o) => rows(5, (i) => cols((o.w || 2.4) - 0.14, 0.18 + i * 0.5, 0.2, 0.36, 0.4, 0, i > 3 ? 0.62 : 0.56).map((c) => (i > 3 ? [c[0], c[1], 0.24, c[3], 0.38, 0.5, 0, 1] : c))) },
+  pallet7: { name: "Паллета с пайками", pool: "ration", open: true, cells: () => rows(2, (i) => rows(2, (j) => [[-0.3, 0.13 + i * 0.42, 0.5 - j * 0.52, 0.58, 0.44, 0.5, 0, 1], [0.3, 0.13 + i * 0.42, 0.5 - j * 0.52, 0.58, 0.44, 0.5, 0, 1]])) },
+  armsrack: { prize: true, name: "Стойка с оружием", pool: "arms7", open: true, loose: true, cells: (o) => cols((o.w || 3) - 0.2, 0.2, 0.1, 0.9, 0.2, 0, 0.3).map((c) => [...c, 2]) },
   cooler: { name: "Холодильник с напитками", pool: "drinks", open: true, cells: (o) => rows(4, (i) => cols((o.w || 1.6) - 0.2, 0.268 + i * 0.35, 0.18, 0.27, 0.34)) },
   freezer: { name: "Морозильник", pool: "frozen", open: true, loose: true, cells: () => rows(2, (j) => cols(1.4, 0.85, 0.3 - j * 0.3, 0.12, 0.28, 0, 0.28)) },
   linen: { name: "Полка с бельём", pool: "linen", open: true, cells: () => rows(3, (i) => cols(1.5, 0.15 + i * 0.52, 0.18, 0.3, 0.36, 0, 0.38)) },
@@ -250,7 +261,7 @@ export const redraw = (W, f) => render(W, f.view);
 export function remember(W, f, mine) {
   if (f.list) settle(f);
   const place = (W.state.places[W.zone] ??= {}), old = (place.loot ??= {})[f.id], left = (f.list || []).filter(Boolean);
-  place.loot[f.id] = { t: old?.t ?? W.state.time, g: tierOf(f), ...(left.length ? { s: left.map((o) => [o.k, o.n, f.at.get(o) ?? 0, ...(o.w ? [o.w] : [])]) } : {}), ...(f.kind.lock || f.o.lock ? { u: 1 } : {}), ...((mine ?? old?.k) && left.length ? { k: 1 } : {}) };
+  place.loot[f.id] = { t: old?.t ?? W.state.time, g: POOLS[f.pool]?.slow ? 3 : tierOf(f), ...(left.length ? { s: left.map((o) => [o.k, o.n, f.at.get(o) ?? 0, ...(o.w ? [o.w] : [])]) } : {}), ...(f.kind.lock || f.o.lock ? { u: 1 } : {}), ...((mine ?? old?.k) && left.length ? { k: 1 } : {}) };
   f.empty = !left.length;
   // A gift is given once. It counts as given when its first thing is no longer there.
   if (f.once && !left.some((o) => o.k === Object.keys(f.sure)[0])) W.state.count["once:" + f.once] = 1;

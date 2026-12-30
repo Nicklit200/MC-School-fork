@@ -1,5 +1,6 @@
 // Things of the bunker: machines, lamps in cages, steel doors, and those who stayed. Every one is drawn around the origin with
 // its front to the south, like everything in props.js.
+import * as T from "three";
 import { rand } from "./dice.js";
 import { Batch } from "./batch.js";
 import { FLOOR } from "./houses.js";
@@ -33,18 +34,23 @@ export const CASEMATE = {
     const l = o.l || 1.5, hex = o.hex ?? 0xe8f2ff, [X, Z] = W.world(0, 0), y = o.y ?? 2.5;
     b.box("*metal", 0x8a9496, 0, y, 0, l, 0.06, 0.2); both((s) => b.rod("*metal", 0x3a4245, s * l * 0.4, y + 0.06, 0, s * l * 0.4, y + 0.4, 0, 0.008, 3)); b.box("*plain", 0x6a7472, 0, y - 0.035, 0, l - 0.1, 0.035, 0.1);
     W.lit(X, Z, () => b.box("!plain", hex, 0, y - 0.04, 0, l - 0.09, 0.042, 0.105));
-    if (!o.dead) W.lamp(X, y - 0.3, Z, hex, o.power ?? 18, o.far ?? 9, o.flicker || 0, true);
+    // Its light comes from a little higher, or the tops of high shelves would stay black.
+    if (!o.dead) W.lamp(X, y + 0.55, Z, hex, (o.power ?? 18) * 1.15, o.far ?? 9.5, o.flicker || 0, true);
   })],
   // Paint on the lower half of a wall, a dark line on top of it.
   band: [0, 0, 0, (b, o) => b.box("plaster", o.hex, 0, FLOOR, 0.006, o.w, o.h ?? 1.12, 0.012).box("plain", o.line ?? DARK, 0, FLOOR + (o.h ?? 1.12), 0.007, o.w, 0.035, 0.014), "wall"],
   // A word through a sheet of tin.
   word: [0, 0, 0, (b, o) => { const w = o.w || 1.5, h = o.h || w * 0.27; if (o.plate !== undefined) b.box("*metal", o.plate, 0, (o.y ?? 1.45) - 0.05, 0.012, w + 0.16, h + 0.1, 0.02); b.smear(o.art, o.hex ?? 0xf0ece0, 0, o.y ?? 1.45, 0.026, w, h, 0, o.alpha ?? 0.92, o.roll || 0); }, "wall"],
   // A line of paint on the floor that leads somewhere, with an arrow now and then. It glows a little by itself.
-  lead: [0, 0, 0, (b, o) => { const l = o.l, dim = { [YELLOW]: 0x7a5e10, [RED]: 0x7a1c12, [BLUE]: 0x123f6e }[o.hex]; b.box("!plain", dim, 0, 0.003, 0, 0.09, 0.006, l); for (let i = 0.9; i < l; i += 3.4) b.mark("arrow2", o.hex, 0, -l / 2 + i, 0.36, 0.46, 0, 0.95, 0.014); }],
+  lead: [0, 0, 0, (b, o) => { const l = o.l, dim = { [YELLOW]: 0x7a5e10, [RED]: 0x7a1c12, [BLUE]: 0x123f6e }[o.hex]; b.box("!plain", dim, 0, 0.003, 0, 0.09, 0.006, l); for (let i = 0.9; i < l; i += 3.4) b.mark("arrow2", o.hex, 0, -l / 2 + i, 0.4, 0.5, P, 0.95, 0.014); }],
   floorword: [0, 0, 0, (b, o) => b.mark(o.art, o.hex ?? 0xe8e4d8, 0, 0, o.w || 1.6, (o.w || 1.6) * 0.28, 0, o.alpha ?? 0.75, 0.013)],
   hatch: [0, 0, 0, (b, o) => { const w = o.w || 2, d = o.d || 2; hazard(b, 0, 0.002, -d / 2, w, 0.12, 0.006); hazard(b, 0, 0.002, d / 2, w, 0.12, 0.006); hazard(b, -w / 2, 0.002, 0, d, 0.12, 0.006, E); hazard(b, w / 2, 0.002, 0, d, 0.12, 0.006, E); }],
   // Water that has nowhere to go. It mirrors every lamp.
-  wet: [0, 0, 0, (b, o) => { const r = o.r || 0.8; for (const [x, z, k] of [[0, 0, 1], [r * 0.62, r * 0.35, 0.55], [-r * 0.5, -r * 0.4, 0.62], [r * 0.2, -r * 0.62, 0.42]]) b.geo("*plain", o.hex ?? 0x222c2e, disc(), x, 0.004 + k * 0.001, z, [r * k, 1, r * k * 0.8], 0, x * 3); }],
+  wet: [0, 0, 0, (b, o) => {
+    const r = (o.r || 0.8) * 1.2, i = rand() * 9, hex = o.hex ?? 0x31403f, dark = o.hex ? 0.82 : 0.5;
+    b.mark("puddle", o.hex ? 0x14100c : 0x2a3432, 0, 0, r * 2.8, r * 2.4, i, o.hex ? 0.6 : 0.34, 0.006);
+    for (const [x, z, k, a] of [[0, 0, 1, i], [wob(r * 1.7), wob(r * 1.7), 0.17, i + 2], [wob(r * 1.7), wob(r * 1.7), 0.11, i + 4]]) b.pane(hex, dark, Array.from({ length: 36 }, (_, n) => { const t = (-n / 36) * 2 * P, q = r * k * (0.78 + 0.2 * sin(t * 2 + a * 1.7) + 0.13 * sin(t * 3 + a * 2.9) + 0.07 * sin(t * 5 + a)); return [x + cos(t) * q, 0.011, z + sin(t) * q * 0.84]; }));
+  }],
   // Where steam comes out of a pipe, see circuit.js.
   leak: [0, 0, 0, (b, o, W) => { b.rod("*metal", 0x8a4a34, -0.5, 1.5, 0.1, 0.5, 1.5, 0.1, 0.07, 8).ring("*metal", DARK, 0, 1.5, 0.1, 0.085, 0.03, 0, 0, E, 10, 5); const [X, Z] = W.world(0, 0.2); W.vents.push({ x: X, y: W.batch.base + 1.5, z: Z, l: W.l, way: [sin(o.turn || 0), cos(o.turn || 0)] }); }, "wall"],
   cables: [0, 0, 0, (b, o) => { const l = o.l || 4, y = o.y || 2.3; b.box("*metal", 0x6a7476, 0, y, 0.1, l, 0.03, 0.16); for (const [z, c] of [[0.05, 0x1c1e20], [0.09, 0x7a2a20], [0.13, 0x26343c]]) b.box("plain", c, 0, y + 0.03, z, l, 0.03, 0.03); times(Math.round(l / 1.1), (i) => b.box("*metal", 0x4a5256, -l / 2 + 0.4 + i * 1.1, y - 0.12, 0.05, 0.04, 0.2, 0.09)); }, "wall"],
@@ -111,8 +117,18 @@ export const CASEMATE = {
     const w = o.w || 2.4, n = 5; for (const x of [-1, 0, 1]) for (const z of [-1, 1]) b.box("*metal", 0x4a6470, x * (w / 2), 0, z * 0.28, 0.05, 2.5, 0.05); both((s) => b.bar("*metal", 0x4a6470, s * (w / 2), 0.2, -0.28, s * (w / 2), 2.3, 0.28, 0.02));
     for (let i = 0; i < n; i++) { const y = 0.1 + i * 0.5; b.box("*metal", 0xc8742c, 0, y, 0.28, w, 0.07, 0.03).box("*metal", 0xc8742c, 0, y, -0.28, w, 0.07, 0.03).box("*metal", 0x8a9496, 0, y + 0.055, 0, w - 0.04, 0.02, 0.54); }
   }],
-  // Water in canisters, tins in foil: as it came from the factory.
-  pallet7: [1.3, 1.1, 1.2, (b, o) => { for (let i = 0; i < 5; i++) b.box("wood", 0xd0ac80, -0.5 + i * 0.25, 0.1, 0, 0.19, 0.03, 1.05); for (const x of [-0.5, 0, 0.5]) b.box("wood", 0xb08c64, x, 0, 0, 0.09, 0.1, 1.05); if (b.bare) return; }],
+  // Cartons on it, as they came from the factory: every one of them can be taken.
+  pallet7: [1.3, 1.1, 1.2, (b) => { for (let i = 0; i < 5; i++) b.box("wood", 0xd0ac80, -0.5 + i * 0.25, 0.1, 0, 0.19, 0.03, 1.05); for (const x of [-0.5, 0, 0.5]) b.box("wood", 0xb08c64, x, 0, 0, 0.09, 0.1, 1.05); }],
+  // Guns stand in it side by side, the empty places can be seen.
+  armsrack: [3, 0.36, 1.3, (b, o) => {
+    const w = o.w || 3, n = Math.round((w - 0.2) / 0.3); b.box("grain", 0x6a4c34, 0, 0, 0, w, 0.16, 0.34).box("grain", 0x7a5a3c, 0, 0.16, -0.14, w, 1.16, 0.05).box("grain", 0x5a4030, 0, 0.92, 0.0, w, 0.07, 0.24).box("grain", 0x5a4030, 0, 1.3, -0.08, w + 0.04, 0.06, 0.18); both((s) => b.box("grain", 0x5a4030, s * (w / 2), 0, 0, 0.06, 1.36, 0.34));
+    for (let i = 0; i <= n; i++) b.box("*metal", 0x8a8f8a, -(w - 0.2) / 2 + (i * (w - 0.2)) / n, 0.93, 0.12, 0.025, 0.08, 0.06); b.box("*metal", 0xb89a3c, 0, 1.18, -0.1, 0.5, 0.09, 0.02);
+  }],
+  // A line across the room, uniforms and sheets on it since the last washing day.
+  wash7: [3.4, 0.2, 1.9, (b, o) => {
+    const w = o.w || 3.4; both((s) => b.rod("*metal", 0x8a9496, s * w * 0.5, 0, 0, s * w * 0.5, 1.95, 0, 0.03, 6).box("*metal", 0x59656a, s * w * 0.5, 0, 0, 0.5, 0.05, 0.4)); b.rod("plain", 0xd8d4c8, -w / 2, 1.9, 0, w / 2, 1.9, 0, 0.008, 4);
+    let x = -w / 2 + 0.3; for (let i = 0; x < w / 2 - 0.5; i++) { const q = [0.92, 0.5, 0.62][i % 3], h = [1.35, 0.8, 1.05][i % 3], c = [0xe4e2d8, 0x5f6b48, 0xb8c8cc, 0x6a7454][(i + (o.k || 0)) % 4]; b.soft("fabric", c, x + q / 2, 1.9 - h, 0.01 + wob(0.03), q, h, 0.06, 0.02, wob(0.05)).soft("fabric", c, x + q / 2, 1.9 - h * 0.7, -0.04, q, h * 0.7, 0.04, 0.02, 0.06); x += q + 0.12; }
+  }],
   screen7: [0, 0, 0, (b, o, W) => { const w = o.w || 5; b.box("*metal", DARK, 0, 0.62, 0.03, w + 0.16, 1.66, 0.04).box("plain", 0x9aa09a, 0, 0.7, 0.056, w, 1.5, 0.006); const [X, Z] = W.world(0, 0.8); W.lit(X, Z, () => { b.box("!plain", 0x46505a, 0, 0.7, 0.061, w, 1.5, 0.004); b.box("!plain", 0x8a8c80, -w * 0.12, 0.9, 0.066, w * 0.5, 1.1, 0.003).box("!plain", 0x23282c, -w * 0.2, 0.9, 0.07, w * 0.12, 0.76, 0.003).box("!plain", 0x23282c, w * 0.02, 0.9, 0.07, w * 0.16, 0.62, 0.003).ball("!plain", 0x23282c, -w * 0.2, 1.76, 0.07, 0.14, 0.17, 0.004, 12, 7).ball("!plain", 0x23282c, w * 0.02, 1.62, 0.07, 0.15, 0.17, 0.004, 12, 7).box("!plain", 0x5a5c54, w * 0.32, 0.9, 0.066, w * 0.2, 0.5, 0.003); }); W.screens.push({ x: X, z: Z, l: W.l }); }, "wall"],
   projector: [0.7, 0.8, 1.3, (b, o, W) => { legs(b, "*metal", 0x4a5256, 0.6, 0.6, 0.86, 0.05).box("*metal", 0x6a7476, 0, 0.86, 0, 0.7, 0.04, 0.7).soft("*plain", 0x3c4a44, 0, 0.9, 0.05, 0.36, 0.34, 0.56, 0.04).cyl("*metal", 0x9aa4a6, 0, 1, -0.3, 0.075, 0.2, 12, 0.09, E); W.lit(...W.world(0, 0), () => b.cyl("!plain", 0xfff6d8, 0, 1.02, -0.405, 0.066, 0.02, 12, 0.066, E)); for (const [z, y] of [[-0.12, 1.42], [0.24, 1.36]]) { const [X, Z] = W.world(0, z), g = W.own((q) => { q.ring("*metal", 0xa8b2b4, 0, 0, 0, 0.19, 0.012, 0, 0, E, 18, 4).ring("plain", 0x1a1612, 0, 0, 0, 0.12, 0.05, 0, 0, E, 16, 5); times(3, (i) => q.bar("*metal", 0xa8b2b4, 0, 0, 0, 0, cos(i * 2.094) * 0.19, sin(i * 2.094) * 0.19, 0.02)); }, X, W.batch.base + FLOOR + y, Z, o.turn || 0); g.rotation.order = "YXZ"; spins(W, g, "x", 2.6); } }],
   chairs7: [2.4, 0.6, 0.85, (b, o) => { const n = o.n || 4, w = n * 0.56; times(n, (i) => { const x = (i - (n - 1) / 2) * 0.56, up = (i * 7 + (o.k || 0)) % 3 === 0; b.soft("fabric", 0x8a2f2a, x, 0.44, -0.2, 0.48, 0.5, 0.1, 0.04, -0.14); if (up) b.soft("fabric", 0x7a2824, x, 0.34, -0.06, 0.46, 0.44, 0.08, 0.03, -0.1); else b.soft("fabric", 0x9a3a32, x, 0.36, 0.06, 0.46, 0.1, 0.42, 0.04); }); for (let i = 0; i <= n; i++) b.box("grain", 0x5a3c28, (i - n / 2) * 0.56, 0.1, 0, 0.05, 0.5, 0.46).box("*metal", DARK, (i - n / 2) * 0.56, 0, 0, 0.04, 0.12, 0.3); }],
@@ -177,6 +193,5 @@ const LENT = ["blood", "mains", "pipes", "poster", "tag", "mess", "overturned", 
 for (const k of LENT) if (hospital.things[k]) CASEMATE[k] = hospital.things[k];
 export const THINGS = CASEMATE;
 let flat = null;
-import * as T from "three";
 const disc = () => (flat ??= new T.CircleGeometry(1, 22).rotateX(-E));
 export { hazard, Batch, PROPS, YARD, goods };

@@ -21,7 +21,8 @@ export function createCircuit(g) {
   const { s } = g;
   let W = null, place = null, deeds = [], cards = {}, field = null, live = [], clock = 0, humAt = 0, puffAt = 0, mood = "", talk = 0, won = false, seen = {}, glass = null;
   // Steam and gas have puffs of their own, or they would take those of the dust away.
-  const clouds = createPuffs(g.scene, g.halo, 20), smoke = (...a) => clouds.add(...a);
+  // Below there is no sun that would make them shine.
+  const clouds = createPuffs(g.scene, g.halo, 24), smoke = (x, y, z, hex, ...a) => clouds.add(x, y, z, y < 0 ? tone.setHex(hex).multiplyScalar(0.42).getHex() : hex, ...a), tone = new T.Color();
   const here = () => s.zone === OBJECT && !!W, L = () => s.l || 0, far = (o) => ((o.l || 0) === L() ? hypot(o.x - s.x, o.z - s.z) : 99);
   const mark = (k) => { s.count[DID[k]] = max(1, s.count[DID[k]] || 0); };
   // Said once, and only when nothing else is going on.
@@ -32,15 +33,23 @@ export function createCircuit(g) {
   // ---------- things to be done by hand ----------
   function deed(k, at, o) { const q = { t: "deed", k, x: at.x, z: at.z, l: at.l || 0, rot: 0, r: 0, size: 1, high: 1.5, g: new T.Group(), deed: o }; deeds.push(q); g.world.objects.push(q); return q; }
   // A card shines in the hand of the dead: that is seen from the other end of the room.
-  function shine(k, hex, x, y, z, l, turn) {
+  function shine(k, hex, x, y, z, l, turn, wide = 0.95) {
     const old = [W.l, W.level]; W.l = l; W.level = W.houses.find((h) => h.l === l && h.tower === "bunker");
-    const m = W.own((b) => b.box("*plain", 0xf0f0e8, 0, 0, 0, 0.17, 0.012, 0.11).box("!plain", hex, 0, 0.012, 0, 0.15, 0.006, 0.09).box("plain", 0x14181a, 0.03, 0.019, 0.02, 0.05, 0.002, 0.03), x, y, z, turn);
+    const m = W.own((b) => (k === "plan" ? sheet(b) : b.box("*plain", 0xf0f0e8, 0, 0, 0, 0.22, 0.014, 0.14).box("!plain", hex, 0, 0.014, 0, 0.2, 0.006, 0.12).box("plain", 0x14181a, 0.05, 0.021, 0.02, 0.06, 0.002, 0.04)), x, y, z, turn);
     m.visible = !!W.level.shown;
     [W.l, W.level] = old;
     cards[k] = m;
     // The light it throws, without current.
     const light = new T.Sprite(new T.SpriteMaterial({ map: g.halo, color: hex, transparent: true, opacity: 0.75, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
-    light.scale.setScalar(0.95); light.position.y = 0.1; m.add(light); m.userData.light = light;
+    light.scale.setScalar(wide); light.position.y = 0.1; m.add(light); m.userData.light = light;
+  }
+  // The plan is a big blue sheet with white lines, its ends still rolled up.
+  function sheet(b) {
+    b.box("*plain", 0x2a5fa4, 0, 0, 0, 0.94, 0.008, 0.6);
+    for (const s of [-1, 1]) b.cyl("*plain", 0x3a72ba, s * 0.48, 0.03, 0, 0.032, 0.6, 9, 0.032, Math.PI / 2, 0, 0);
+    const line = (x, z, w, d) => b.box("!plain", 0xa8d0f4, x, 0.008, z, w, 0.003, d);
+    for (const [x, z, w, d] of [[0, -0.26, 0.84, 0.008], [0, 0.26, 0.84, 0.008], [-0.42, 0, 0.008, 0.52], [0.42, 0, 0.008, 0.52], [-0.1, -0.12, 0.44, 0.012], [-0.1, 0.1, 0.44, 0.012], [-0.32, -0.01, 0.012, 0.22], [0.12, -0.01, 0.012, 0.22], [0.3, 0.18, 0.2, 0.01], [0.3, 0.14, 0.2, 0.006], [0.3, 0.22, 0.14, 0.006]]) line(x, z, w, d);
+    for (let i = 0; i < 4; i++) b.ring("!plain", 0xa8d0f4, -0.25 + i * 0.1, 0.01, -0.01, 0.038, 0.004, 0, 0, 0, 14, 3);
   }
   function taken(k) { const m = cards[k]; if (!m) return; m.removeFromParent(); dispose(m); for (const h of W.houses) { const i = h.own.indexOf(m); if (i >= 0) h.own.splice(i, 1); } delete cards[k]; }
   // The generator runs: one lamp after the other, a howl through all floors, and what slept wakes up.
@@ -134,6 +143,8 @@ export function createCircuit(g) {
     puffAt = 0.16;
     for (const v of W.vents) {
       if ((v.l || 0) !== L() || hypot(v.x - s.x, v.z - s.z) > 13 || random() > 0.34 * (v.much || 1)) continue;
+      // Behind a closed door nothing is seen of it.
+      if (v.l && !(v.R ??= W.roomAt(v.x, v.z, v.l))?.open) continue;
       const w = v.wide || 0, side = v.way || [0, 0];
       smoke(v.x + (random() - 0.5) * w * 1.6 + side[0] * 0.2, v.y + random() * 0.2, v.z + (random() - 0.5) * w * 1.6 + side[1] * 0.2, v.l ? 0xd8dedc : 0xe4e8e6, v.l ? 1.5 : 2.3, v.l ? 0.8 : 1.5);
       if (v.l && random() < 0.06) g.play("steam7", 0.5 * max(0, 1 - far(v) / 10));
@@ -160,9 +171,9 @@ export function createCircuit(g) {
       if (s.zone !== OBJECT || !g.world.place) return;
       place = g.world.place; W = place.W;
       for (const k of Object.keys(DEED)) deed(k, SPOTS[k], DEED[k]());
-      if (!did(s, "blue")) shine("blue", 0x3a9aff, SPOTS.blue.x + 0.66, foot(-1) + 0.12, SPOTS.blue.z + 0.32, -1, 0.7);
-      if (!did(s, "red")) shine("red", 0xff3a24, SPOTS.red.x + 0.22, foot(-2) + 0.86, SPOTS.red.z + 0.42, -2, 0.2);
-      if (!did(s, "plan")) shine("plan", 0x9ad0ff, SPOTS.plan.x, foot(-3) + 0.79, SPOTS.plan.z - 0.7, -3, 0.1);
+      if (!did(s, "blue")) shine("blue", 0x3a9aff, SPOTS.blue.x, foot(-1) + 0.03, SPOTS.blue.z, -1, 0.7);
+      if (!did(s, "red")) shine("red", 0xff3a24, SPOTS.red.x, foot(-2) + 0.7, SPOTS.red.z, -2, 0.2);
+      if (!did(s, "plan")) shine("plan", 0x6ab4ff, SPOTS.plan.x, foot(-3) + 0.79, SPOTS.plan.z - 0.75, -3, 0.12, 1.5);
       if (lit(s)) { place.power(null); lever(true); }
       // Nobody is left without petrol: as long as it is dark a canister stands on the first floor.
       else if (!fuel()) { const f = place.finds.find((q) => q.o.sure?.fuel && q.l === -1), m = s.places[OBJECT]?.loot; if (f && m?.[f.id] && !m[f.id].k) { delete m[f.id]; f.list = null; f.at.clear(); f.empty = false; } }

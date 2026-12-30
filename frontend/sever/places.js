@@ -53,7 +53,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     return y ?? W.houses.find((h) => h.l === l)?.y ?? 0;
   };
   const W = {
-    zone, edge: E, half, batch, root, deep, walls, openings, movers, stirs, grid: grid2, state, houses: [], rooms: [], doors: [], stairs: [], pits: [], chart: [], finds: [], spawns: [], nodes: [], parts: 1, l: 0, level: null, inside: null, floorAt,
+    zone, edge: E, half, batch, root, deep, walls, openings, movers, stirs, junk, grid: grid2, state, houses: [], rooms: [], doors: [], stairs: [], pits: [], chart: [], finds: [], spawns: [], nodes: [], parts: 1, l: 0, level: null, inside: null, floorAt,
     part() { if (W.parts > PARTS) throw new Error("Too many walls and rooms"); return W.parts++; },
     roomAt: (x, z, l = W.l) => W.rooms.find((R) => R.l === l && x > R.r[0] && x < R.r[2] && z > R.r[1] && z < R.r[3]) || null,
     // Places a thing: turn 0 looks south, a quarter turn looks east.
@@ -335,9 +335,10 @@ function brush(half) {
 }
 
 function land(W, plan, paint, mood, hits) {
-  const H = W.half, tex = (paint.tex = new T.CanvasTexture(paint.canvas)), mat = new T.MeshStandardMaterial({ map: soil, roughness: 1 }), P3 = plan.paint.map(([n, hex, k]) => ({ ...tileOf(n), hex: new T.Color(hex), k }));
+  const H = W.half, tex = (paint.tex = new T.CanvasTexture(paint.canvas)), P3 = plan.paint.map(([n, hex, k]) => ({ ...tileOf(n), hex: new T.Color(hex), k }));
   tex.flipY = false;
   tex.anisotropy = 4;
+  const earth = (o) => { const mat = new T.MeshStandardMaterial({ map: soil, roughness: 1, ...o });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { pits: { value: Array.from({ length: 4 }, (_, i) => new T.Vector4(...(W.pits[i] || [0, 0, 0, 0]))) }, tilesMap: U.tilesMap, air: U.air, maskMap: { value: tex }, grass: { value: new T.Color(mood.grass) }, wet: { value: plan.wet || 0 }, tones: { value: P3.map((p) => p.hex) }, sizes: { value: P3.map((p) => new T.Vector3(p.layer, p.size * (p.k || 1), 0)) } });
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vGround;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvGround = position.xy * vec2(1., -1.);");
@@ -363,10 +364,22 @@ function land(W, plan, paint, mood, hits) {
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += air * pud * .11;");
   };
   mat.customProgramCacheKey = () => "land" + H;
-  const ground = new T.Mesh(new T.PlaneGeometry(H * 2, H * 2), mat);
+  return mat; };
+  const mat = earth(), ground = new T.Mesh(new T.PlaneGeometry(H * 2, H * 2), mat);
   ground.rotation.x = -P / 2;
   ground.receiveShadow = true;
   W.root.add(ground);
+  // A hill is made of the same soil, and grass grows on it as well. It vanishes together with the roof below it.
+  const lift = plan.mound?.high || (() => 0);
+  if (plan.mound) {
+    const hill = new T.Mesh(plan.mound.shape(), mat), roof = W.houses.find((h) => h.id === plan.mound.over)?.tops[0];
+    let soft = null;
+    hill.rotation.x = -P / 2;
+    hill.receiveShadow = hill.castShadow = true;
+    W.root.add(hill);
+    W.movers.push(() => { const v = roof?.shown ?? 1; hill.visible = v > 0.02; hill.castShadow = v > 0.5; hill.material = v < 1 ? (soft ??= earth({ transparent: true })) : mat; hill.material.opacity = v; if (W.lawn) W.lawn.visible = v > 0.6; });
+    W.junk.push({ material: { dispose() { hill.geometry.dispose(); soft?.dispose(); } } });
+  }
 
   // Blades of grass in one draw call, tufts and flowers between them.
   const open = (x, z, r = 0.1) => paint.at(x, z, 0) < 70 && paint.at(x, z, 1) < 70 && paint.at(x, z, 2) < 95 && !hits(x, z, r) && !W.pits.some((q) => x > q[0] - 0.05 && x < q[2] + 0.05 && z > q[1] - 0.05 && z < q[3] + 0.05) && !W.floors.some((f) => x > f.box[0] - 0.1 && x < f.box[2] + 0.1 && z > f.box[1] - 0.1 && z < f.box[3] + 0.1) && !plan.bare?.(x, z);
@@ -377,20 +390,31 @@ function land(W, plan, paint, mood, hits) {
     sh.uniforms.wind = U.wind;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float wind;").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.x += position.y * position.y * .22 * sin(wind * 1.6 + instanceMatrix[3].x * .5 + instanceMatrix[3].z * .3);");
   };
-  const total = plan.turf, turf = new T.InstancedMesh(blade, grassMat, total), m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), col = new T.Color(), R = W.edge + 5;
+  const total = plan.turf, turf = new T.InstancedMesh(blade, grassMat, total), high = [], m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), col = new T.Color(), R = W.edge + 5;
   let used = 0;
   for (let i = 0, cx = 0, cz = 0; i < total * 1.6 && used < total; i++) {
     if (i % 7 === 0) { cx = rand() * R * 2 - R; cz = rand() * R * 2 - R; }
     const x = cx + rand() * 0.5 - 0.25, z = cz + rand() * 0.5 - 0.25;
-    if (!open(x, z, 0)) continue;
-    m4.compose(new T.Vector3(x, 0, z), q.setFromEuler(e.set(-rand() * 0.3, rand() * 6.3, 0, "YXZ")), new T.Vector3(1, 0.16 + rand() * 0.3, 1));
+    const up = lift(x, z);
+    if (up > 0.02 ? up < 0 : !open(x, z, 0)) continue;
+    m4.compose(new T.Vector3(x, Math.max(0, up), z), q.setFromEuler(e.set(-rand() * 0.3, rand() * 6.3, 0, "YXZ")), new T.Vector3(1, 0.16 + rand() * 0.3, 1));
+    col.setHex(mood.grass).multiply(new T.Color((plan.blades || [0x8a9452, 0x6f7f42, 0xa89a58, 0x5d7340])[i % 4])).multiplyScalar(1.15);
+    if (up > 0.02) { high.push([m4.clone(), col.clone()]); continue; }
     turf.setMatrixAt(used, m4);
-    turf.setColorAt(used++, col.setHex(mood.grass).multiply(new T.Color((plan.blades || [0x8a9452, 0x6f7f42, 0xa89a58, 0x5d7340])[i % 4])).multiplyScalar(1.15));
+    turf.setColorAt(used++, col);
   }
   turf.count = used;
   turf.receiveShadow = true;
   turf.frustumCulled = false;
   W.root.add(turf);
+  if (high.length) {
+    const lawn = (W.lawn = new T.InstancedMesh(blade, grassMat, high.length));
+    high.forEach(([m, c], i) => { lawn.setMatrixAt(i, m); lawn.setColorAt(i, c); });
+    lawn.receiveShadow = true;
+    lawn.frustumCulled = false;
+    W.root.add(lawn);
+    W.junk.push(lawn);
+  }
   const b = W.batch;
   for (let i = 0; i < plan.tufts; i++) {
     const x = rand() * R * 2 - R, z = rand() * R * 2 - R, [name, hex, w, h] = plan.herbs[Math.floor(rand() ** 1.5 * plan.herbs.length)];
