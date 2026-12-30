@@ -5,7 +5,7 @@ import { canRaise, isFort, maxHp, missing, nextLevel, sumOf } from "./inventory.
 import { SOURCES } from "./income.js";
 import { num } from "./guns.js";
 import { glyph } from "./icons.js";
-import { guest, lines } from "./people.js";
+import { guest, lines, met } from "./people.js";
 
 const MORE = Math.round((STURDY - 1) * 100), MASTER = LEVELS.house[0].who, img = (url, cls = "") => '<i class="' + cls + '" style="background-image:url(' + url + ')"></i>';
 const minutes = (sec) => { const n = Math.max(1, Math.ceil(sec / 60)); return n + " " + (n % 10 === 1 && n % 100 !== 11 ? "минуту" : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? "минуты" : "минут"); };
@@ -39,9 +39,10 @@ export function plans(s, { art, btn, mats, views }) {
       row(art("pump"), "Вода на складе", home, "<span>" + (enough ? "запас полон" : full ? "ждёт места: " + bottles(wait) : "следующая через " + minutes(rest)) + "</span>") + "</ul>" +
       '<i class="line drip' + (full ? " full" : "") + '"><i style="width:' + Math.round(100 * (enough || full ? 1 : part)) + '%"></i></i>' + (full ? '<p class="note bad">На складе нет места. Поставьте ещё полку, и вода придёт сама.</p>' : '<p class="note">Насос сам приносит бутылку за ' + minutes(every) + (KEEPS ? ", пока на складе их меньше " + KEEPS : "") + ". Пить у насоса можно всегда.</p>") + "</section>";
   }
-  // Nobody knows who it is that calls for help, walks beside him or has no place to sleep yet: it may be the one he needs.
-  const shut = hindered(s), short = missing(s, next.cost).length, unknown = Object.keys(s.folk).some((k) => guest(s, k)), call = !here && !unknown && !s.follow && !shut && lines(s).find((e) => e.id === "find");
-  const man = '<div class="who' + (here ? " ok" : "") + '">' + img(views.face(next.who), "face") + "<p><b>" + (here ? who.name + ", " + who.job : "Нужен " + who.job) + "</b>" + (here ? "Живёт у вас и готов строить" : s.follow ? "С вами идёт кто-то живой. Может быть, это он" : unknown ? "У вас гость, ему негде спать. Может быть, это он" : call ? "Кто-то зовёт на помощь. Может быть, это он" : "Ищите выживших: один из них умеет строить") + "</p>" + glyph(here ? "check" : "lock") + "</div>";
+  // Nobody knows who it is that calls for help: it may be the one he needs. Whoever has talked to him is known, and so is his
+  // trade; only guests of an older game and somebody who was led out by them have not said it yet.
+  const shut = hindered(s), short = missing(s, next.cost).length, known = !here && met(s, next.who), unknown = Object.keys(s.folk).some((k) => guest(s, k) && !met(s, k)), dark = s.follow && !s.follow.met, call = !here && !known && !unknown && !s.follow && !shut && lines(s).find((e) => e.id === "find");
+  const man = '<div class="who' + (here ? " ok" : known ? " seen" : "") + '">' + img(views.face(next.who), "face") + "<p><b>" + (here || known ? who.name + ", " + who.job : "Нужен " + who.job) + "</b>" + (here ? "Живёт у вас и готов строить" : known ? (s.follow ? "Идёт с вами домой. Осталось пробиться" : "Уже у вас. Поставьте ему палатку") : dark ? "С вами идёт кто-то живой. Может быть, это он" : unknown ? "У вас гость, ему негде спать. Может быть, это он" : call ? "Кто-то зовёт на помощь. Может быть, это он" : "Ищите выживших: один из них умеет строить") + "</p>" + glyph(here ? "check" : "lock") + "</div>";
   const why = shut || (!here ? "" : short ? "Не хватает материалов" : "");
   return left(twin()) + '<section class="plan house"><h1>Крепкий дом</h1>' + man + mats(next.cost) + (why ? '<p class="why">' + why + "</p>" : "") +
     "<footer>" + (call ? btn("seek:" + call.line, "Показать дорогу", "gold wide") : btn("strengthen", "Построить", "gold wide", !!shut || !here || !canRaise(s, s.home))) + "</footer></section>";

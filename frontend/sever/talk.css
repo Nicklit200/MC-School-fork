@@ -6,14 +6,14 @@
 #hud { transition: opacity 0.3s; }
 .ready.talking #hud { opacity: 0; }
 .view-talk .window { display: block; position: relative; max-height: none; }
-.talk { position: absolute; inset: 0; --from: calc(max(var(--sl), 0px) + min(37vw, 88vh)); --line: clamp(18px, calc(var(--u) * 2.75), 36px); cursor: pointer; }
+.talk { position: absolute; inset: 0; --from: calc(var(--sl) * 0.6 + min(37vw, 78vh)); --line: clamp(18px, calc(var(--u) * 2.75), 36px); cursor: pointer; }
 .window section.talk { display: block; }
-.bust { position: absolute; left: calc(var(--sl) * 0.55 - 2vh); bottom: 0; width: 100vh; height: 97vh; animation: enter 0.5s cubic-bezier(0.2, 0.8, 0.3, 1); -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); }
+.bust { position: absolute; left: calc(var(--sl) * 0.55 - 30vh); bottom: 0; width: 126vh; height: 97vh; animation: enter 0.5s cubic-bezier(0.2, 0.8, 0.3, 1); -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent); mask-image: linear-gradient(90deg, #000 86%, transparent); }
 @keyframes enter { from { opacity: 0; transform: translateX(-9%); } }
 .said { position: absolute; left: var(--from); right: calc(max(var(--sr), 0px) + max(calc(var(--u) * 2.4), 14px)); bottom: calc(max(var(--sb) * 0.75, 0px) + max(calc(var(--u) * 1.8), 12px)); display: flex; flex-direction: column; text-shadow: 0 1px 3px #000c; }
 .talk h1 { display: flex; align-items: baseline; gap: 0.5em; margin: 0 0 0.2em; font-size: calc(var(--line) * 0.86); line-height: 1.1; font-weight: 600; color: var(--gold); }
 .talk h1 small { font-size: 0.72em; font-weight: 500; color: var(--dim); }
-.talk .you { font-size: 0.94em; line-height: 1.2; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.talk .you { margin-bottom: 0.25em; font-size: 0.94em; line-height: 1.2; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .talk .you:before { content: ""; display: inline-block; width: 0.5em; height: 0.5em; margin-right: 0.5em; border: solid var(--teal); border-width: 0 0 2px 2px; transform: translateY(-0.2em); }
 .talk .he { min-height: 2.44em; font-size: var(--line); line-height: 1.22; color: #fbf6ea; text-wrap: pretty; }
 .he span { white-space: nowrap; }
@@ -21,7 +21,7 @@
 @keyframes letter { to { opacity: 1; } }
 .told .he i { animation: none; opacity: 1; }
 .gift { display: flex; align-items: center; gap: 0.6em; margin: 0.35em 0 0; color: #ffe39a; line-height: 1.2; }
-.gift .art { flex: none; width: 3em; height: 3em; margin: -0.6em 0; }
+.gift .art { flex: none; width: 3.6em; height: 3.6em; margin: -0.8em 0; }
 /* What the hero can say. It comes when he has listened. */
 .answers { display: grid; gap: max(calc(var(--u) * 0.7), 6px); margin-top: max(calc(var(--u) * 1), 8px); }
 .answers button { justify-content: flex-start; min-height: max(calc(var(--u) * 4.6), 44px); padding: 0.3em 1em; text-align: left; line-height: 1.16; font-size: 1.12em; background: #14211dd9; border: 1px solid #ffffff2e; border-left: 3px solid var(--teal); color: #eef5ef; text-shadow: none; opacity: 0; pointer-events: none; }

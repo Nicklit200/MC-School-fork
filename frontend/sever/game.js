@@ -17,7 +17,7 @@ import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 import * as pit from "./campfire.js";
-import { ARRIVED, TALK, WORDS, calling, draw, guest, heard, jobOf, lead, line, nameOf, open as led, rested, spotOf } from "./people.js";
+import { ARRIVED, TALK, WORDS, calling, draw, guest, heard, line, met, nameOf, open as led, rested, spotOf } from "./people.js";
 import { income, presents } from "./income.js";
 import { boxAt, haul } from "./mine.js";
 import { label as mineLine, tale, until } from "./cart.js";
@@ -474,7 +474,7 @@ function travel(i) {
   if (s.wave) return say("Сначала отбейте атаку");
   if (away) return;
   const { road, back, stop, wait } = journey(i);
-  if (wait) return say("Сначала проводите незнакомца домой");
+  if (wait) return say("Сначала вернитесь домой вдвоём");
   if (i !== s.zone && grounded(s, i)) return say(WHY[grounded(s, i)]);
   if (i && i !== s.zone && lockOf(s, i)) return say("Сначала очистите дорогу " + ZONES[lockOf(s, i).to].to.toLowerCase());
   if (!s.zone && i) {
@@ -673,22 +673,25 @@ function settle() {
     if (d >= 3 && room > 1.7) list.push({ x, z, d: d + (room < 2.6 ? 50 : 0) });
   }
   const at = list.sort((a, c) => a.d - c.d).find(({ x, z }) => !hindrance(world, s, { t: "camp", x, z, rot: 0, folk: k })) || { x: -15, z: 14 };
-  // raw: the tent stands where there was room, the player has not said yet where he wants it.
-  s.folk[k] = { x: at.x, z: at.z, t: s.time, raw: 1, met: 1 };
+  // raw: the tent stands where there was room, the player has not said yet where he wants it. met: he has told who he is,
+  // said: what he will come back to one day.
+  s.folk[k] = { x: at.x, z: at.z, t: s.time, raw: 1, ...(s.follow.met ? { met: 1, said: memories(s.follow.said) } : {}) };
   s.follow = null;
   load();
 }
 // A guest stands in the yard. First he asks where he may sleep, and the player puts up his tent like everything else.
 function meet(k) {
-  const [title, text, go] = ARRIVED, o = world.objects.find((v) => v.folk === k && !v.rig);
+  const [stranger, go] = ARRIVED, known = met(s, k), o = world.objects.find((v) => v.folk === k && !v.rig);
   play("open");
-  panel.open("dialog", { title, text, actions: [[go, () => (o ? builder.open({ o }) : housed(k))]] });
+  panel.open("talk", { k, known, pages: [{ he: known ? TALK[k].arrived : stranger, mood: "warm" }], actions: [[go, () => (o ? builder.open({ o }) : housed(k))]] });
 }
-// The tent stands: now he tells who he is.
+// The tent stands: he tells what can be done now, and gives away what he has fought with. Who has not said yet who he is
+// says it first.
 function housed(k) {
-  const h = s.folk[k], t = TALK[k];
+  const h = s.folk[k], t = TALK[k], stands = built(s, FOLK[k].at), known = met(s, k);
   if (!guest(s, k)) return;
   delete h.raw;
+  delete h.met;
   h.t = s.time;
   if (!s.track || s.track === spotOf(s, k)) s.track = FOLK[k].line;
   for (const o of world.objects) if (o.folk === k) { if (o.rig) o.name = nameOf(s, k); else o.guest = false; }
@@ -699,7 +702,7 @@ function housed(k) {
   s.count["own:" + k] = 1;
   bringOwn(k);
   changed(true);
-  panel.open("dialog", { title: FOLK[k].name + ", " + FOLK[k].job, text: (built(s, FOLK[k].at) ? t.who + " " + t.opens : t.bare) + (given ? " " + t.gives : ""), actions: [["Договорились", () => given && say(given)]] });
+  panel.open("talk", { k, pages: [...(known ? [] : [{ he: t.who, mood: "warm", next: "Будем знакомы." }]), { he: stands ? t.home : t.bare, note: stands ? t.opens : t.later, next: "Сделаем." }, ...(given ? [{ he: t.gives, mood: "grin", art: FOLK[k].own[0], note: given }] : [])], actions: [[given ? "Спасибо, пригодится." : "Договорились.", null]] });
 }
 // What only he has: without it his masterpiece could never be made again.
 const owns = (k) => count({ ...s, zone: 0 }, k) > 0 || [...Object.values(s.gear), ...s.truck, ...s.gift, ...Object.values(s.rests).flat()].some((o) => o?.k === k);
@@ -717,12 +720,14 @@ function call(p) {
 }
 function chat(k) {
   if (guest(s, k)) return meet(k);
+  // What he still thinks of from the way here, he says once, before everything else.
+  const h = s.folk[k], thought = Array.isArray(h.said) && h.said.length ? remembers(s, k, h.said.shift()) : "";
   const p = FOLK[k], t = TALK[k], e = line(s, k), fresh1 = s.count["part:" + k] !== undefined && s.time - s.count["part:" + k] < 60, [given] = p.gifts[((s.count["parts:" + k] || 1) - 1) % p.gifts.length];
   const actions = [["Понятно", null]];
   if (/^up/.test(e?.id)) actions.unshift([t.ask, () => panel.open("craft", { tab: p.at, recipe: "up" })]);
   if (e?.goal === "up:house") actions.unshift(["Что нужно для дома", () => panel.open("home")]);
   if (bringOwn(k)) changed();
-  panel.open("dialog", { title: p.name + ", " + p.job, text: "«" + ((fresh1 ? (t.gifts[given] || t.gifts[""]) + " " : "") + (t[e?.id === "saw" && !owns("engine") && owns("chainsaw") ? "old" : e?.id] || t.last)).replace(/\.$/, "") + "».", actions });
+  panel.open("talk", { k, pages: [...(thought ? [{ he: thought, mood: "grin" }] : []), { he: (fresh1 ? (t.gifts[given] || t.gifts[""]) + " " : "") + (t[e?.id === "saw" && !owns("engine") && owns("chainsaw") ? "old" : e?.id] || t.last), mood: fresh1 ? "warm" : "calm" }], actions });
 }
 // ---------- getting somebody out ----------
 // What the places look like, how many blows they take and who comes when it gets loud: den.js and the pictures it names.
@@ -771,8 +776,8 @@ function unbar(o, again) {
   const k = o.who, { chase: many } = den.site;
   Object.assign(o, { empty: true, open: true, node: null });
   s.count["out:" + k] = 1;
-  // met: they have talked, go: they are on their way.
-  s.follow = { k, hp: 100, left: again ? 5 : many + (seasoned(s) ? 6 : 0), met: s.count["met:" + k] ? 1 : 0, go: 0 };
+  // met: they have talked, go: they are on their way, back: he has been out before, but nobody has asked him then who he is.
+  s.follow = { k, hp: 100, left: again ? 5 : many + (seasoned(s) ? 6 : 0), met: s.count["met:" + k] ? 1 : 0, go: 0, ...(again && !s.count["met:" + k] ? { back: 1 } : {}) };
   den.open();
   escort();
   play("door");
@@ -782,13 +787,15 @@ function unbar(o, again) {
     for (const f of foes) if (!f.sleep && !isBoss(f) && dist(f) < 13) f.alert = true;
   }
   // Out he comes, saves the hero, they talk, and then they fight their way out together. Who has been out before needs only a word.
-  den.fetch(mate, () => (again ? converse(o.t, k, true) : moment.start(mate, () => converse(o.t, k))));
+  den.fetch(mate, () => (again ? converse(o.t, k) : moment.start(mate, () => converse(o.t, k))));
   changed();
 }
-// The talk after he is free: who he is, what we are, and whether he comes along, see talk.js. Then both set out. back: he
-// has been out before, but nobody has asked him then who he is.
-function converse(p, k, back) {
-  const known = !!s.follow.met;
+// The talk after he is free: who he is, what we are, and whether he comes along, see talk.js. Then both set out. Nobody
+// talks while one of them is upon them: first that is settled, see update().
+const upon = () => hunted(7) && (mate.held || 0) < 15;
+function converse(p, k) {
+  const known = !!s.follow.met, back = !!s.follow.back;
+  if (upon()) return;
   panel.open("talk", { k, ...script(s, p, k, { known, back }), over(said) {
     if (!known) { s.count["met:" + k] = 1; gainXp(AGREED); }
     Object.assign(s.follow, { met: 1 }, said.length ? { said } : {});
@@ -1080,7 +1087,7 @@ function die(from) {
   // What is left of the loot lies on the shelves as well.
   const home = s.count["open:chest"] ? unload(s) : null;
   save();
-  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (!home ? "" : home.lack.length ? " Склад полон, остальное осталось " + stayed(home.lack) + ". Поставьте ещё полку." : " Что уцелело, уже на складе.") + (horde ? " Орда ушла, но стены остались побитыми." : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left ? " " + left + " успел спрятаться там, где вы его нашли, и ждёт вас." : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = [6, -7]; unstick(s); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
+  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (!home ? "" : home.lack.length ? " Склад полон, остальное осталось " + stayed(home.lack) + ". Поставьте ещё полку." : " Что уцелело, уже на складе.") + (horde ? " Орда ушла, но стены остались побитыми." : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left ? " " + left + " отбился и ждёт вас там, где вы его нашли." : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = [6, -7]; unstick(s); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
 }
 function victory() {
   if (current(s)) quests();
@@ -2138,7 +2145,7 @@ function goal() {
   if (far) g = toBike(far);
   let lock = locked(g);
   // With somebody to bring home there is no way to any other place.
-  if (mate && s.zone) return mate.down ? { at: mate, tip: "Поднимите его" } : { at: ally.brink(), tip: mate.there ? "Выходите вместе" : "Пробивайтесь к тропе вдвоём" };
+  if (mate && s.zone) return mate.down ? { at: mate, tip: "Поднимите его" } : !s.follow.go ? { at: mate, tip: hunted(7) ? "Сначала отбейтесь" : "Поговорите с ним" } : { at: ally.brink(), tip: mate.there ? "Выходите вместе" : "Пробивайтесь к тропе вдвоём" };
   // Nobody frees a road with empty hands.
   const arm = lock && !g.tip && unarmed();
   if (arm) lock = locked((g = arm));
@@ -2504,8 +2511,8 @@ function update(dt) {
   if (job?.rest) { const { x, z, rot } = job.o, c = Math.cos(rot), n = Math.sin(rot); hero.g.position.set(x - 0.36 * c + 0.1 * n, floorY - 0.02, z + 0.1 * c + 0.36 * n); hero.g.rotation.y = rot; }
   for (const f of [...foes]) { moveFoe(f, dt); if (paused) return; }
   // How he is stands over his head, or the hero would learn too late that he is in trouble.
-  // The page was gone in the middle of it: they talk now, or set out.
-  if (mate && !mate.out && !s.follow.go && !panel.mode) { if (s.follow.met) ally.go(mate, true); else return converse(spotOf(s, mate.k), mate.k); }
+  // They have not talked yet: somebody was upon them, or the page was gone in the middle of it. Then they do it now.
+  if (mate && !mate.out && !s.follow.go && !panel.mode) { if (upon()) mate.held = (mate.held || 0) + dt; else if (!mate.down && dist(mate) < 5) return converse(spotOf(s, mate.k), mate.k); }
   if (mate) { if (mate.out) comeOut(mate, dt); else { ally.move(mate, dt); if (mate) ally.waves(mate, dt); } if (mate) gauge(mate, s.follow.hp / 100, !mate.down && !mate.out && !!s.follow.go, 1.2); }
   den.listen(dt, !!job || hunted(12));
   life.update(dt);
@@ -2527,7 +2534,8 @@ function animate(dt) {
   }
   camAt.y += (floorY - camAt.y) * Math.min(1, dt * 7);
   // In a talk it comes closer, and both of them stand where the window leaves the picture free: to the right and above.
-  const talks = panel.mode === "talk", to = mate || s, eye = talks ? { x: (s.x + to.x) / 2 - COS * 2 + SIN * 1.5, z: (s.z + to.z) / 2 + SIN * 2 + COS * 1.5 } : s;
+  // At home he may be somewhere else in the yard: then he alone is to be seen.
+  const talks = panel.mode === "talk", he = talks && (mate || life.list.find((v) => v.k === panel.speech.k)?.o), a = he && dist(he) > 6 ? he : s, b = he || s, eye = talks ? { x: (a.x + b.x) / 2 - COS * 2 + SIN * 1.5, z: (a.z + b.z) / 2 + SIN * 2 + COS * 1.5 } : s;
   near2 += (talks - near2) * Math.min(1, dt * (talks ? 2.4 : 5));
   camAt.x += (eye.x - camAt.x) * Math.min(1, dt * (talks ? 3 : 7));
   camAt.z += (eye.z - camAt.z) * Math.min(1, dt * (talks ? 3 : 7));
@@ -2554,7 +2562,7 @@ function animate(dt) {
   if (world.settle(dt)) R.shadowMap.needsUpdate = true;
   den.show(dt, !!job || combat > 0);
   shadow.position.set(s.x, 0.05 + floorY, s.z);
-  const near = !placing && !job && nearest();
+  const near = !placing && !job && !talks && nearest();
   ring.visible = !!near && !near.empty;
   // Wide shelves are marked where the hero would reach in.
   if (ring.visible && (near.find || near.door || near.t === "mine")) { ring.position.set(Math.max(near.x - near.hw, Math.min(near.x + near.hw, s.x)), 0.09 + foot(near), Math.max(near.z - near.hd, Math.min(near.z + near.hd, s.z))); ring.scale.setScalar(0.5 + Math.sin(clock * 4) * 0.03); }
@@ -2562,9 +2570,9 @@ function animate(dt) {
   else if (ring.visible) { ring.position.set(near.x, 0.09 + (big ? foot(near) : 0), near.z); ring.scale.setScalar(Math.max(0.55, (near.hw ? Math.max(near.hw, near.hd) : near.r * (near.size || 1)) + 0.25) + Math.sin(clock * 4) * 0.03); }
   signs.show(foes, foot);
   const f = closestFoe(6.5);
-  foeRing.visible = !!f && (f.alert || dist(f) < 4);
+  foeRing.visible = !!f && !talks && (f.alert || dist(f) < 4);
   if (foeRing.visible) { foeRing.position.set(f.x, 0.1 + (big ? foot(f) : 0), f.z); foeRing.rotation.z = clock * 1.4; foeRing.scale.setScalar(0.62 * f.spec.size); }
-  arrow.visible = !placing;
+  arrow.visible = !placing && !talks;
   arrow.position.set(s.x + Math.sin(facing) * 0.85, 0.12 + floorY, s.z + Math.cos(facing) * 0.85);
   arrow.rotation.set(-Math.PI / 2, 0, facing + Math.PI);
   const fire = world.objects.find((o) => o.t === "fire");
@@ -2704,7 +2712,7 @@ function loop(now) {
 }
 // Said once to somebody who played before the guns without rounds and the six skills.
 function news() {
-  const { guns, points: n, store, folk, ride, back, full, fog } = s.news, due = folk && calling(s, "lodge"), list = [];
+  const { guns, points: n, store, folk, ride, back, full, fog, allies } = s.news, due = folk && calling(s, "lodge"), list = [];
   delete s.news;
   if (back) list.push(["home", full ? TIGHT : BACK]);
   if (fog) list.push(["zombie", "На дорогах снова зомби, и теперь их толпы. Открытые места остались открыты."]);
@@ -2712,6 +2720,7 @@ function news() {
   if (store) list.push(["shelf", "Ящики дома стали полками: теперь это один большой склад, и новый лут ложится туда сам. Печь, столярный стол и костёр делают вещи сразу."]);
   if (guns) list.push(["gun", "Патронов больше нет: у каждого оружия свой запас выстрелов, потом оно ломается. Ваши патроны стали выстрелами, порохом и свинцом."]);
   if (n) list.push(["skills", "Навыков теперь шесть. Все ваши очки вернулись, их " + n + ": раздайте их заново."]);
+  if (allies) list.push(["friend", "Спасённые больше не идут молча. Освободите человека, поговорите с ним, и к тропе вы прорвётесь вдвоём: он сражается рядом с вами."]);
   // Somebody new can be found. If it is time for his call, this is the call.
   if (folk) list.push(["friend", WORDS.lodge[due ? "news" : "soon"]]);
   if (due) Object.assign(s.count, { [heard("lodge")]: 1, called: s.time });

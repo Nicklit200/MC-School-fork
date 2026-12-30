@@ -431,8 +431,14 @@ export function restore(raw, oldRaw) {
       const base = fresh();
       // From before there was a carpenter: he is told once that somebody can be found.
       if (!s.home && s.count?.["open:chest"]) s.news = { ...s.news, folk: true };
-      // From before the freed ones fought: who is on his way already goes on, and what was his has been given away.
-      if (!s.allied) { if (s.follow) Object.assign(s.follow, { met: 1, go: 1 }); for (const k of Object.keys(FOLK)) if ((s.count?.["out:" + k] || s.folk?.[k]) && !(s.follow?.k === k && s.follow.own)) s.count["own:" + k] = 1; s.allied = 1; }
+      // From before the freed ones talked and fought: who is on his way goes on, and tells who he is at home, as it was then.
+      // What was his has been given away. Whoever has heard of somebody and has not got everybody home is told what is new.
+      if (!s.allied) {
+        if (s.follow) Object.assign(s.follow, { met: 0, go: 1 });
+        for (const k of Object.keys(FOLK)) if ((s.count?.["out:" + k] || s.folk?.[k]) && !(s.follow?.k === k && s.follow.own)) s.count["own:" + k] = 1;
+        if (Object.keys(s.count || {}).some((k) => /^call/.test(k)) && Object.keys(FOLK).some((k) => !s.folk?.[k] && s.follow?.k !== k)) s.news = { ...s.news, allies: true };
+        s.allied = 1;
+      }
       // From before the wide fields: once, everybody on the roads has come back.
       if (s.fog !== 2 && returned(s)) s.news = { ...s.news, fog: true };
       // A place this version does not know: start at home.

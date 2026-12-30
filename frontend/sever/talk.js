@@ -187,11 +187,13 @@ export function script(s, p, k, { known = false, back = false } = {}) {
 }
 // What he thinks of when somebody speaks to him at home later: one thing at a time, the last thing the hero has said first.
 export const memories = (said = []) => [...new Set([...said].reverse())].slice(0, 1).concat("way");
-export const remembers = (k, what) => MEN[k]?.recall[what] || "";
+export const remembers = (s, k, what) => (what === "need" && k === "carpenter" && s.home.grade ? "" : MEN[k]?.recall[what] || "");
 
 // ---------- the window ----------
 // How long a letter takes, in thousandths of a second, and how long he waits after the end of a sentence.
 const LETTER = 21, REST = { ".": 230, "!": 230, "?": 230, ",": 110, ":": 150 }, VOWEL = /[аеёиоуыэюя]/i;
+// Short words stay with their neighbours, or they would stand alone at the end of a line. (\u00a0: a blank that does not break.)
+export const bind = (t) => t.replace(/(^|[\s«(])([А-Яа-яЁё]{1,2}) (?=\S)/g, "$1$2\u00a0").replace(/ (?=[А-Яа-яЁё]{1,2}[.,!?:]+(?:\s|$))/g, "\u00a0");
 // Every letter with the time at which it comes. open: how far his mouth is open then.
 export function spell(text) {
   const all = [...text];
@@ -219,7 +221,7 @@ export function createTalk({ root, art, face, close }) {
   // Either a whole script, or some pages one after the other and what can be done after the last one.
   function begin(way) {
     const { pages, actions } = way;
-    o = pages ? { ...way, first: 0, steps: pages.map((v, i) => ({ known: true, mood: "calm", ...v, you: i < pages.length - 1 ? [{ text: v.next || "Дальше", to: i + 1 }] : actions.map(([text, run]) => ({ text, run })) })) } : way;
+    o = pages ? { ...way, first: 0, steps: pages.map((v, i) => ({ known: way.known !== false, mood: "calm", ...v, you: i < pages.length - 1 ? [{ text: v.next || "Дальше", to: i + 1, mute: !v.next }] : actions.map(([text, run]) => ({ text, run })) })) } : way;
     said = [];
     you = "";
     face?.show(o.k);
@@ -228,7 +230,7 @@ export function createTalk({ root, art, face, close }) {
   function go(to, first) {
     id = to;
     now = o.steps[to];
-    voice = spell(now.he);
+    voice = spell(bind(now.he));
     began = performance.now();
     shown = false;
     next = 0;
@@ -247,9 +249,9 @@ export function createTalk({ root, art, face, close }) {
   }
   const plate = () => (now.known ? "<h1>" + nameOf(o.k) + "<small>" + jobOf(o.k) + "</small></h1>" : "<h1>Незнакомец</h1>");
   // Letters keep together in words, so that no line breaks inside of one.
-  const letters = () => { let i = 0; return now.he.split(" ").map((w) => { const s = "<span>" + [...w].map(() => { const { c, t } = voice.list[i++]; return '<i style="--t:' + Math.round(t) + 'ms">' + c + "</i>"; }).join("") + "</span>"; i++; return s; }).join(" "); };
+  const letters = () => { let i = 0; return bind(now.he).split(" ").map((w) => { const s = "<span>" + [...w].map(() => { const { c, t } = voice.list[i++]; return '<i style="--t:' + Math.round(t) + 'ms">' + c + "</i>"; }).join("") + "</span>"; i++; return s; }).join(" "); };
   const words = () => plate() + (you ? '<p class="you">' + you + "</p>" : "") + '<p class="he" aria-label="' + now.he + '">' + letters() + "</p>" + (now.note ? '<p class="gift">' + (now.art ? art(now.art) : "") + "<span>" + now.note + "</span></p>" : "") +
-    '<div class="answers' + (o.pages ? " row" : "") + '">' + now.you.map((v, i) => '<button data-op="talk:' + i + '" style="--i:' + i + '" class="' + (v.to === undefined || !o.steps[v.to] ? "gold" : "") + '">' + v.text + "</button>").join("") + "</div>";
+    '<div class="answers' + (o.pages ? " row" : "") + '">' + now.you.map((v, i) => '<button data-op="talk:' + i + '" style="--i:' + i + '" class="' + (v.to === undefined || !o.steps[v.to] ? "gold" : "") + '">' + bind(v.text) + "</button>").join("") + "</div>";
   const seal = () => (now.seal ? '<div class="seal"><small>Теперь с вами</small><b>' + nameOf(o.k) + ", " + jobOf(o.k) + "</b><em>+" + AGREED + " опыта</em></div>" : "");
   function fill() {
     const box = q(".talk");
@@ -267,7 +269,7 @@ export function createTalk({ root, art, face, close }) {
     clearTimeout(timer);
     if (v.tone) said.push(v.tone);
     play("click");
-    if (o.steps[v.to]) { you = v.text; return go(v.to); }
+    if (o.steps[v.to]) { you = v.mute ? "" : v.text; return go(v.to); }
     const { over } = o, done = v.run || (over && (() => over(said)));
     close();
     done?.();

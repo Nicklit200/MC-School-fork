@@ -20,7 +20,7 @@ div.sheet { position: relative; flex: 1; min-height: 0; display: flex; backgroun
 .who.ok svg { color: #5fd077; }
 .who .face { flex: none; align-self: stretch; width: 3.3em; min-height: 3.3em; margin: -0.4em 0 -0.4em -0.6em; background: #26443c center / cover no-repeat; }
 /* Nobody knows yet what he looks like. */
-.who:not(.ok) .face { background-color: #1a2522; filter: grayscale(1) brightness(0.42); }
+.who:not(.ok, .seen) .face { background-color: #1a2522; filter: grayscale(1) brightness(0.42); }
 .window .house .why { margin-top: auto; color: #ffb27a; text-align: center; }
 .window .house .why + footer { margin-top: 0; }
 .house .mats { flex: 0 1 auto; min-height: calc(var(--u) * 6.4); overflow-y: auto; }

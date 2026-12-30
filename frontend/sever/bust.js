@@ -158,7 +158,7 @@ function build(k) {
     const a = (u * 2 - 1) * P, [r, y] = bell(v), x = Math.sin(a) * r * w, z = Math.cos(a) * r * (0.6 - 0.06 * soft(-0.7, -1, y)) * (o.wide ? 1.08 : 1) - 0.05, vest = Math.cos(a) > -0.2 ? cover(x, y) : 0, k2 = 1 + 0.055 * vest;
     let c = plaid(x / w, y);
     if (o.jacket && !vest) c = mix(c, 0x1a0e08, 0.7 * hill(x, 0, 0, 0, 0.022, 9) * soft(0, 0.1, z));
-    if (vest) c = mix(c, mix(0x7d7a52, 0x3c3c26, 0.35 * (Math.sin(x * 70) * Math.sin(y * 70) > 0 ? 1 : 0) + 0.3 * soft(0.5, 0.1, vest)), vest > 0.3 ? 1 : 0);
+    if (vest) c = mix(c, mix(0x68663f, 0x33331f, 0.35 * (Math.sin(x * 70) * Math.sin(y * 70) > 0 ? 1 : 0) + 0.3 * soft(0.5, 0.1, vest)), vest > 0.3 ? 1 : 0);
     c = mix(c, 0x120c0a, 0.55 * soft(-0.86, -0.66, y) * soft(0.6, 0.2, Math.abs(x)) + 0.35 * soft(0.55, 0.9, Math.abs(x) / w / 0.95) * soft(-0.95, -1.2, y) + 0.4 * soft(-1.5, -2.1, y) + 0.1 * Math.sin(x * 9 + y * 13));
     return [x * k2, y, z * k2 + fold(x, y) * soft(-0.8, -1, y), c];
   }, true)], "cloth", chest, [0, 1.2, 0]);
@@ -242,12 +242,14 @@ export function createBust({ shoot, cam, key, rim, item }) {
       const was = [key, rim].map((l) => [l, l.position.clone(), l.color.getHex(), l.intensity]), fire = 1 + 0.05 * wave(9.1, 0) + 0.04 * wave(14.3, 2);
       key.position.set(4.2, 2.6, 4.6);
       key.color.setHex(0xffd9ae);
-      key.intensity = 3.5 * fire;
+      key.intensity = 3.1 * fire;
       rim.position.set(-4.4, 2.8, -3.6);
       rim.color.setHex(0x8fd0dc);
       rim.intensity = 3.4;
       man.g.rotation.y = 0.36;
-      shoot(man.g, canvas, w * d, h * d, () => { cam.position.set(0.3, -0.1, 6.1); cam.lookAt(0.3, -0.45, 0); });
+      // However wide the picture is, he stands as far from its right edge.
+      const x = 1.6 - (Math.tan((cam.fov * P) / 360) * 6.1 * w) / h;
+      shoot(man.g, canvas, w * d, h * d, () => { cam.position.set(x, -0.1, 6.1); cam.lookAt(x, -0.45, 0); });
       for (const [l, at, hex, much] of was) { l.position.copy(at); l.color.setHex(hex); l.intensity = much; }
     },
     get man() { return man; },
