@@ -1138,6 +1138,8 @@ function roast(times) {
   spitted = n;
   gainXp(3 * n);
   play("fire");
+  // An open window tells it by itself.
+  if (!panel.mode) say("Пожарено мяса: " + n);
   event("roast", n);
   save();
   return n;
@@ -1315,6 +1317,7 @@ function craft(k, times = 1) {
   const o = ["saw", "furnace"].includes(r.at) && world.objects.find((v) => v.t === r.at);
   if (o) { o.hot = clock + 2.5; if (r.at === "saw") burst(o.x, 1, o.z, [0xe6cfae, 0xb8946c], 12, 0.9, 0.06); }
   play(r.at === "stove" ? "fire" : r.at === "furnace" ? "smelt" : "craft");
+  if (!panel.mode) say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name + (got.n > 1 ? ", " + got.n : "") + (got.hand && isGun(k) ? ", уже в руках" : ""));
   gainXp(taught(k, got.n));
   event("craft:" + k, got.n);
   save();
