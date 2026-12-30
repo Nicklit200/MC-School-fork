@@ -97,6 +97,8 @@ export const ITEMS = {
   blade: { name: "Титановый клинок", slot: "weapon", dmg: 44, rate: 0.5, reach: 1.9, wear: 240, note: "Лёгкий и острый. Лучшее холодное оружие." },
   // stun: every so many blows the one who is hit stands dazed.
   wrench: { name: "Разводной ключ", slot: "weapon", dmg: 30, rate: 0.66, reach: 1.7, wear: 110, stun: 4, note: "Тяжёлый. Каждый четвёртый удар оглушает." },
+  // through: whoever stands behind the one he strikes at gets the same.
+  fork: { name: "Вилы", slot: "weapon", dmg: 26, rate: 0.7, reach: 2.6, wear: 90, through: 2, note: "Длинные. Достают двоих, если они стоят друг за другом." },
   // One at a time. It is no weapon: it saves the hero once from a zombie that holds him on the road.
   knife: { name: "Нож", slot: "knife", max: 1, one: true, note: "Спасает один раз, если зомби схватит вас в тумане. После удара ломается, драться им нельзя." },
   spear: { name: "Копьё", slot: "weapon", dmg: 24, rate: 0.72, reach: 2.5, wear: 50, note: "Достаёт раньше, чем враг успеет ударить." },
@@ -272,6 +274,8 @@ export const SPOT = {
   lodge: { zone: 1, title: "Дым над бором", text: "Найти, кто топит печь в бору", tool: [], first: "carpenter" },
   adit: { zone: 2, title: "Стук из карьера", text: "Откопать того, кто стучит", tool: ["pick"], first: "smelter" },
   cell: { zone: 3, title: "Голос в эфире", text: "Найти человека в депо", tool: ["crowbar", "cutter"], first: "gunsmith" },
+  // More of them than anybody can beat: they have to be led away, see lure.js.
+  shop: { zone: 5, title: "Свет в магазине", text: "Найти, кто заперся в магазине", tool: [], first: "farmer" },
 };
 // Who can be found. at: the station he makes better. gifts: what he has ready now and then, pause: seconds until the next
 // one, brings: what he has with him. own: what he hands to the hero when he is free, and how much of it is left.
@@ -280,6 +284,7 @@ export const FOLK = {
   carpenter: { name: "Егор", job: "плотник", title: "Егор", line: "wood", at: "saw", home: ["Палатка Егора", "Дом Егора"], gifts: [["birchplank", 2], ["oakplank", 1], ["nails", 4]], pause: 720, brings: [["engine", 1]], own: ["chainsaw", 40] },
   smelter: { name: "Тимур", job: "плавильщик", title: "Тимур", line: "ore", at: "furnace", home: ["Палатка Тимура", "Дом Тимура"], gifts: [["ingot", 1], ["copperbar", 1], ["coal", 2]], pause: 720, own: ["blade", 40] },
   mechanic: { name: "Михалыч", job: "механик", title: "Михалыч", line: "wheels", at: "garage", home: ["Палатка Михалыча", "Дом Михалыча"], gifts: [["bolts", 3], ["tape", 1], ["fuel", 1]], pause: 720, own: ["wrench", 60] },
+  farmer: { name: "Галина", job: "фермер", title: "Галина", line: "land", at: "field", home: ["Палатка Галины", "Дом Галины"], gifts: [["potato", 2], ["cabbage", 1], ["egg", 2]], pause: 600, own: ["fork", 60] },
 };
 export const isTree = (t) => t === "tree" || t === "birch" || t === "oak" || t === "maple";
 // Where a thing is made: by hand, at a station, or with the wall button.
@@ -303,7 +308,7 @@ export const SKILLS = {
 // What a worn thing needs to be as good as new. Guns are not repaired: a used up one breaks.
 export const FIXES = {
   axe: { log: 1, stone: 1 }, pick: { log: 1, stone: 1 }, spear: { log: 1, stone: 1 }, bat: { log: 1 }, nailbat: { log: 1, nails: 2 }, machete: { ingot: 1 },
-  crowbar: { ingot: 1 }, wrench: { ingot: 1 }, titanpick: { titanbar: 1 }, blade: { titanbar: 1 },
+  crowbar: { ingot: 1 }, wrench: { ingot: 1 }, fork: { log: 1, ingot: 1 }, titanpick: { titanbar: 1 }, blade: { titanbar: 1 },
 };
 // Where raw things come from. Recipes add their own workplace.
 export const FROM = {
