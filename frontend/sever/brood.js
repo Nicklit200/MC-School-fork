@@ -15,17 +15,17 @@ const claws = (h, n, long, hex = 0x2a211c) => { for (let i = 0; i < n; i++) h.ad
 const MAKE = {
   // Thin, a neck like that of a bird, and under it a sack that shines.
   spitter(base) {
-    const skin = 0xb3bd84, r = human({ ...base, skin, female: true, hair: 5, top: 0x4b4a3a, pants: 0x34382e, bare: true, eyes: 0xe4ff7a, more(k, part) {
+    const skin = 0xc3cf8e, r = human({ ...base, skin, female: true, hair: 5, top: 0x66704a, pants: 0x3a4034, bare: true, eyes: 0xe4ff7a, more(k, part) {
       // Boils on the back: from behind he is known by them.
-      if (part === "torso") for (const [x, y, z, s] of [[-0.1, 0.42, -0.12, 0.13], [0.11, 0.36, -0.13, 0.16], [-0.03, 0.27, -0.15, 0.18], [0.12, 0.17, -0.12, 0.11], [-0.13, 0.15, -0.12, 0.12], [0.17, 0.46, -0.02, 0.1]]) k.add("glow", ball, 0x5fc02c, [x, y, z], [s, s, s * 0.8]).add("plain", torus, 0x6d7a44, [x, y, z - s * 0.12], [s, s, s * 0.7]);
+      if (part === "torso") for (const [x, y, z, s] of [[-0.1, 0.42, -0.12, 0.15], [0.11, 0.36, -0.13, 0.18], [-0.03, 0.25, -0.15, 0.2], [0.17, 0.46, -0.02, 0.12]]) k.add("glow", ball, 0x46b012, [x, y, z], [s, s, s * 0.8]);
       if (part === "torso") for (const x of [-0.05, 0.03, 0.08]) k.add("plain", box, 0x69b83a, [x, 0.3 - abs(x), 0.125], [0.03, 0.3, 0.02]);
     } });
-    const neck = joint(r.torso, 0, 0.5, 0.03), sac = joint(neck, 0, 0.19, 0.12), k = new Kit();
+    const neck = joint(r.torso, 0, 0.5, 0.03), sac = joint(neck, 0, 0.2, 0.05), k = new Kit();
     for (let i = 0; i < 5; i++) k.add("plain", ball, i % 2 ? 0x9aa56c : skin, [0, 0.03 + i * 0.105, 0.008 * i], [0.15 - i * 0.008, 0.16, 0.15 - i * 0.008]);
     k.mesh(neck);
     neck.add(r.head);
     r.head.position.set(0, 0.5, 0.05);
-    new Kit().add("glow", ball, HUES.spitter, [0, 0, 0.03], [0.37, 0.36, 0.33]).add("glow", ball, 0xd6ff8a, [0.05, 0.07, 0.13], [0.16, 0.13, 0.12]).add("plain", torus, 0x7d8a4e, [0, 0.15, -0.02], [0.24, 0.22, 0.2], [P / 2, 0, 0]).mesh(sac);
+    new Kit().add("glow", ball, 0x3fb80e, [0, 0, 0.03], [0.5, 0.38, 0.44]).add("glow", ball, 0x8fe83a, [0.1, 0.09, 0.1], [0.2, 0.16, 0.18]).add("glow", ball, 0x2f8a12, [-0.12, 0.04, -0.06], [0.24, 0.2, 0.22]).add("plain", ball, 0x7d8a4e, [0, 0.13, -0.06], [0.22, 0.2, 0.2]).mesh(sac);
     r.more = { neck, sac };
     return r;
   },
@@ -39,7 +39,7 @@ const MAKE = {
       k.add("glow", ball, i % 3 ? 0xe8791c : 0xff9a2a, [sin(a) * q * 0.49, u * 0.41, cos(a) * q * 0.46 + 0.02], [s, s * 0.75, s]).add("plain", ball, 0x8a3a24, [sin(a) * q * 0.47, u * 0.39, cos(a) * q * 0.44 + 0.02], [s * 1.5, s * 1.1, s * 1.5]);
     }
     // What is left of his shirt hangs on his shoulders.
-    for (const i of [-1, 1]) k.add("plain", box, [0x6b5236, 0x5a4a52, 0x4d5a44, 0x6a4038, 0x57503c][v], [i * 0.36, 0.2, -0.1], [0.16, 0.4, 0.5], [0, 0, i * 0.55]);
+    for (const i of [-1, 1]) k.add("plain", ball, [0x6b5236, 0x5a4a52, 0x4d5a44, 0x6a4038, 0x57503c][v], [i * 0.27, 0.24, -0.13], [0.36, 0.44, 0.6], [0, 0, i * 0.5]);
     k.mesh(belly);
     r.more = { belly };
     return r;
@@ -124,8 +124,8 @@ const limb = (o, x, y = 0, z = 0) => o.rotation.set(x, y, z);
 const STANCE = {
   spitter(r, f) {
     const { neck, sac } = r.more, spits = f.do === "spit", out = f.do === "spew", back = spits ? ease(f.u / 0.55) : 0, throws = out ? 1 - ease(f.u) : 0;
-    neck.rotation.set(mix(0.95 + sin(f.idle * 1.6) * 0.08, -0.75, back) + throws * 0.5, sin(f.idle * 0.9) * 0.18 * (1 - back), 0);
-    r.head.rotation.x = mix(-0.55, 0.35, back) - throws * 0.45;
+    neck.rotation.set(mix(0.72 + sin(f.idle * 1.6) * 0.08, -0.75, back) + throws * 0.5, sin(f.idle * 0.9) * 0.18 * (1 - back), 0);
+    r.head.rotation.x = mix(-0.4, 0.35, back) - throws * 0.45;
     r.torso.rotation.x += -0.42 * back + 0.3 * throws;
     // It fills up again between two of them.
     const full = spits ? mix(1, 1.62, back) + sin(f.idle * 40) * 0.03 * back : out ? 0.55 : mix(0.62, 1, clamp(1 - (f.rest || 0) / 2));

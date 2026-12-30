@@ -571,6 +571,7 @@ const isBoss = (f) => f.kind === "boss" || !!f.spec.boss, isBig = (f) => f.kind 
 const hidden = (f) => !!f.den && !f.den.open;
 // Noise wakes everybody who can come. Those behind closed doors only bang against them.
 function noise(r, at = s) {
+  kinds.heard(r, at);
   for (const f of foes) {
     if (f.sleep || f.alert || dist(f, at) > r) continue;
     if (hidden(f)) { f.knock ||= 0.3 + Math.random() * 1.2; continue; }
@@ -1522,7 +1523,7 @@ const kinds = createKinds(Object.setPrototypeOf({
   host: $("floats"), damage, hitWall, straight, isFort, hurtMate: (m, n) => ally.hurt(m, n), puff: puffs.add, project2: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; },
   fight: (t) => (combat = Math.max(combat, t)), dodged() { float(s, "Мимо", "dodge"); note(s, "dodge"); play("swing"); },
   // safe: he is in the middle of a roll. gone: he has fainted. busy: nothing new for him to read now.
-  get safe() { return !!roll && roll.t < ROLL.safe; }, get gone() { return paused; }, get busy() { return placing || !!panel.mode; },
+  floor: () => floorY, get safe() { return !!roll && roll.t < ROLL.safe; }, get rolls() { return !!roll; }, get sneaking() { return sneaking; }, get gone() { return paused; }, get busy() { return placing || !!panel.mode; },
 }, helpers));
 
 // The people at home live their own day, see life.js.
@@ -1914,16 +1915,17 @@ function moveFoe(f, dt) {
     if (f.stand === 1) { f.dir = 0.9; f.alert = true; }
     return;
   }
-  // Noticing the hero: crouching helps, and helps more from behind.
+  // Noticing the hero: crouching helps, and helps more from behind. Whoever has no eyes only hears him.
+  const heard = kinds.hears(f, d, dt);
   if (!f.alert) {
     const behind = Math.cos(Math.atan2(s.x - f.x, s.z - f.z) - f.dir) < -0.15, range = spec.sight * (sneaking ? (behind ? 0.2 : 0.45) : behind ? 0.7 : 1);
-    if (place ? spotted(f, d, range, dt) : d < range && (!world.inHouse(f.x, f.z) || d < 4.6 || world.inHouse(s.x, s.z))) {
+    if (heard ?? (place ? spotted(f, d, range, dt) : d < range && (!world.inHouse(f.x, f.z) || d < 4.6 || world.inHouse(s.x, s.z)))) {
       f.alert = true;
       if (!spec.timid) { play(isBoss(f) ? "roar" : spec.animal ? "wolf" : "attack", 1); float(f, "!", "spot"); }
     }
   } else if (!s.wave) {
     // They follow by ear as long as there is a short way, and give up where there is none.
-    const lost = place ? (d > 1.6 && !f.clear && !f.next) || (d > spec.sight * 1.9 && !(!spec.timid && tide?.[f.l || 0]?.cost(f) < 24)) : d > spec.sight * 1.9;
+    const lost = heard !== undefined ? !heard : place ? (d > 1.6 && !f.clear && !f.next) || (d > spec.sight * 1.9 && !(!spec.timid && tide?.[f.l || 0]?.cost(f) < 24)) : d > spec.sight * 1.9;
     f.calm = lost ? (f.calm || 0) + dt : 0;
     if (f.calm > (spec.timid ? 1.2 : 3)) { f.alert = false; f.home = { x: f.x, z: f.z }; f.calm = 0; }
   }
@@ -1931,7 +1933,7 @@ function moveFoe(f, dt) {
   // Some do what only their kind does, see kinds.js.
   const own = kinds.act(f, dt, d, prey);
   if (paused) return;
-  let go = own?.go || null, speed = own?.speed ?? spec.speed;
+  let go = own?.go || null, speed = (own?.speed ?? spec.speed) * kinds.pace(f, dt);
   if (own) f.wait = Math.max(f.wait, 0);
   else if (f.stun > 0) { f.stun -= dt; f.aim = 0; }
   else if (f.act > 0) {
@@ -1940,7 +1942,7 @@ function moveFoe(f, dt) {
     if (!f.done && f.act > 0.5) {
       f.done = true;
       if (f.at) { if (s.built.includes(f.at)) hitWall(f.at, spec.hit); }
-      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { if (prey === s) damage(spec.hit, spec.name.toLowerCase()); else ally.hurt(mate, spec.hit); if (paused) return; }
+      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { if (prey === s) kinds.lands(f, damage(spec.hit, spec.name.toLowerCase())); else ally.hurt(mate, spec.hit); if (paused) return; }
       else play("swing");
     }
     if (f.act >= 1) f.act = 0;

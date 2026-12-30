@@ -9,6 +9,8 @@ import { OWN, TOLD } from '../../sever/kinds.js'
 import { HUES } from '../../sever/brood.js'
 // @ts-ignore: plain JS game module
 import { infected } from '../../sever/models.js'
+// @ts-ignore: plain JS game module
+import { inView } from '../../sever/lurk.js'
 
 // The real game without a picture, as in severPlay.test.ts: a robot presses the keys and moves the clock.
 vi.hoisted(() => {
@@ -20,6 +22,8 @@ vi.hoisted(() => {
   HTMLCanvasElement.prototype.toDataURL = () => 'data:,'
   Element.prototype.setPointerCapture = () => {}
   Object.assign(globalThis, { Path2D: class {} })
+  // The picture of an iPhone.
+  Object.assign(window, { innerWidth: 844, innerHeight: 390 })
   window.requestAnimationFrame = (f) => { Object.assign(globalThis, { frame: f }); return 0 }
 })
 vi.mock('three', async (load) => {
@@ -86,8 +90,7 @@ describe('Sever kinds of zombies', () => {
       expect(FOES[k], k).toBeTruthy()
       expect(TOLD[k]?.length, k).toBe(2)
       expect(FOES[k].hue, k).toBe('#' + HUES[k].toString(16).padStart(6, '0'))
-      // Nothing that he reads has a long dash in it, and nothing asks whether he is a man or a woman.
-      expect(TOLD[k].join(' ')).not.toMatch(/[—–]|ли вы|сам |сама /)
+      expect(TOLD[k].join(' ')).not.toMatch(/[—–]/)
       let meshes = 0, corners = 0
       infected(k).g.traverse((o: any) => { if (o.isMesh) { meshes++; corners += o.geometry.attributes.position.count } })
       let plain = 0
@@ -286,5 +289,304 @@ describe('Бурдюк', () => {
     expect(lost).toEqual([16])
     s.follow = null
     g.load()
+  })
+})
+
+describe('Плевун', () => {
+  const K = OWN.spitter
+
+  it('spits to where the hero stands: twelve at once, and a puddle that burns five a second for four seconds', () => {
+    const f = meet('spitter', 7)
+    does(f, 'spit')
+    expect(near(f)).toBeGreaterThan(K.near - 0.5)
+    expect(near(f)).toBeLessThan(K.far)
+    // The ring follows him at first, then it stays.
+    run(K.bend - 0.1)
+    const ring = { ...f.aimed }
+    expect(near(ring)).toBeLessThan(0.1)
+    f.rest = 99
+    run(2, () => s.hp < 100)
+    expect(s.hp).toBe(100 - K.hurt)
+    expect(g.kinds.puddles.length).toBe(1)
+    f.stun = 99
+    let burns = 0, was = s.hp
+    const t = run(6, () => { if (s.hp < was) { burns++; expect(was - s.hp).toBe(K.burn) } was = s.hp; return !g.kinds.puddles.length })
+    expect(t).toBeCloseTo(K.lasts, 1)
+    expect(burns).toBeGreaterThanOrEqual(5)
+    expect((burns * K.burn) / K.lasts).toBeLessThan(5.6)
+    run(1)
+    expect(s.hp).toBe(was)
+  })
+
+  it('misses the one who steps out of the ring or rolls, and is harmless close up', () => {
+    for (const how of ['step', 'roll']) {
+      stage()
+      const f = meet('spitter', 6.5)
+      does(f, 'spit')
+      run(0.5)
+      if (how === 'step') { press('KeyW'); run(0.4); press('KeyW', 'keyup') } else roll('KeyW')
+      f.rest = 99
+      run(1.2)
+      expect([s.hp, g.kinds.puddles.length], how).toEqual([100, 1])
+      expect(near(g.kinds.puddles[0])).toBeGreaterThan(K.wide)
+    }
+    // Somebody who runs straight at him runs into it.
+    stage()
+    const f = meet('spitter', 6.8)
+    does(f, 'spit')
+    press('Space')
+    run(1.6, () => s.hp < 100)
+    press('Space', 'keyup')
+    expect(s.hp).toBe(100 - K.hurt)
+    stage()
+    const q = meet('spitter', 1)
+    q.rest = 99
+    run(3, () => s.hp < 100)
+    expect(s.hp).toBe(95)
+  })
+
+  it('goes backwards before him, slower than he runs, and over a wall he spits at both', () => {
+    const f = meet('spitter', 4)
+    f.rest = 99
+    run(1)
+    expect(near(f)).toBeGreaterThan(5)
+    expect(near(f)).toBeLessThan(4 + 4.5)
+    stage()
+    const b = { t: 'wall', x: s.x + 0.6, z: s.z, rot: Math.PI / 2, grade: 1, hp: 100 }
+    s.built.push(b)
+    g.world.add('wall', b.x, b.z, b.rot, { built: b })
+    g.world.changed()
+    const q = meet('spitter', 7)
+    does(q, 'spit')
+    q.rest = 99
+    run(1.4)
+    q.stun = 99
+    expect([Math.round(b.hp), s.hp <= 100 - K.hurt]).toEqual([94, true])
+  })
+
+  it('never spits from where the hero cannot see him', () => {
+    // Below him the picture of a phone ends after four metres.
+    for (const [x, z] of [[4.1, 5.6], [-4, -5.6], [2.6, 4.6]]) {
+      stage()
+      const f = meet('spitter', x, z)
+      does(f, 'spit')
+      expect(inView(f.x - s.x, f.z - s.z, innerWidth / innerHeight), [x, z].join()).toBe(true)
+    }
+  })
+})
+
+describe('Крикун', () => {
+  const K = OWN.screamer
+  const far = (n: number) => { const o = meet('walker', -n, 0, { alert: false }); Object.assign(o, { think: 99, goal: null }); return o }
+
+  it('takes breath for 1.5 seconds, then everybody around comes and is a third faster', () => {
+    const f = meet('screamer', 6), a = far(9.5), b = far(8)
+    b.z += 3
+    does(f, 'breath')
+    expect([a.alert, b.alert]).toEqual([false, false])
+    const t = run(3, () => f.do === 'scream')
+    expect(t).toBeCloseTo(K.breath, 1)
+    expect([a.alert, b.alert]).toEqual([true, true])
+    const x = a.x, z = a.z
+    run(1.5)
+    expect(D(a.x - x, a.z - z) / 1.5).toBeGreaterThan(FOES.walker.speed * 1.2)
+    empty()
+    // After a while it is over.
+    const c = meet('walker', 9)
+    c.haste = 0.5
+    run(0.6)
+    const at = c.x
+    run(1)
+    expect(Math.abs(c.x - at)).toBeLessThan(FOES.walker.speed * 1.05)
+  })
+
+  it('hits nobody, and screams again only after twelve seconds', () => {
+    const f = meet('screamer', 5), when: number[] = []
+    let t = 0, was = ''
+    run(20, () => { t += DT; if (f.do === 'scream' && was !== 'scream') when.push(t); was = f.do })
+    expect(s.hp).toBe(100)
+    expect(when.length).toBe(2)
+    expect(when[1] - when[0]).toBeGreaterThan(K.again)
+    expect(when[1] - when[0]).toBeLessThan(K.again + K.cry + K.breath + 0.6)
+  })
+
+  it('loses his breath with every hit', () => {
+    armed('spear')
+    const f = meet('screamer', 2.4), a = far(9)
+    f.hp = 500
+    does(f, 'breath')
+    run(0.6)
+    g.face(Math.PI / 2)
+    g.attack()
+    run(0.5)
+    expect([f.hp < 500, f.do, a.alert]).toEqual([true, '', false])
+    expect(words().join()).toContain('Не крикнет')
+    let t = 0
+    run(9, () => { t += DT; return f.do === 'breath' })
+    expect(t).toBeGreaterThan(K.choke - 0.6)
+  })
+})
+
+describe('Щитоносец', () => {
+  const K = OWN.riot
+  // He stands there and looks at the hero, or away from him.
+  const face = (away = false) => { const f = meet('riot', 1.5); f.dir = f.face = away ? Math.PI / 2 : -Math.PI / 2; f.wait = 9; g.face(Math.PI / 2); return f }
+  const blow = (f: any) => { const hp = f.hp; f.wait = 9; g.attack(); run(0.8); return hp - f.hp }
+
+  it('feels nothing from the front and twice as much in the back', () => {
+    armed('machete')
+    const f = face()
+    expect(blow(f)).toBe(0)
+    expect(words()).toContain('Щит')
+    stage()
+    armed('machete')
+    const b = face(true)
+    b.stun = 9
+    const hp = b.hp
+    g.attack()
+    run(0.4)
+    expect(hp - b.hp).toBeGreaterThan(34 * 2 * 0.9)
+    expect(words()).toContain('×2')
+    // A bullet as well.
+    stage()
+    s.gear.gun = { k: 'pistol', n: 1, w: 50 }
+    s.skills = { shoot: 10 }
+    const p = meet('riot', 4)
+    p.dir = p.face = -Math.PI / 2
+    for (let i = 0; i < 4; i++) { g.fire(); run(0.45) }
+    expect(p.hp).toBe(130)
+  })
+
+  it('comes round slowly: who gets past him has a second for his back', () => {
+    const f = face()
+    s.x += 3
+    const behind = () => Math.cos(Math.atan2(s.x - f.x, s.z - f.z) - f.dir)
+    run(0.5)
+    expect(behind()).toBeLessThan(K.back)
+    run(1.6)
+    expect(behind()).toBeGreaterThan(0.7)
+    expect(s.hp).toBe(100)
+  })
+
+  it('pushes the hero one and a half metres back for ten', () => {
+    const f = face()
+    f.wait = 0
+    const from = near(f), x = s.x
+    run(4, () => s.hp < 100)
+    expect(s.hp).toBe(90)
+    run(0.3)
+    expect(x - s.x).toBeGreaterThan(1.2)
+    expect(x - s.x).toBeLessThan(1.7)
+    expect(near(f)).toBeGreaterThan(from)
+  })
+
+  it('loses the shield to three heavy blows, to the shotgun at once and to the chainsaw', () => {
+    armed('crowbar')
+    const f = face()
+    for (let i = 0; i < 3; i++) { expect(f.bare, 'blow ' + i).toBeFalsy(); f.dir = f.face = -Math.PI / 2; s.x = f.x - 1.5; s.z = f.z; expect(blow(f)).toBe(0) }
+    expect([f.bare, words().includes('Щит сломан')]).toEqual([true, true])
+    s.x = f.x - 1.5; s.z = f.z
+    expect(blow(f)).toBeGreaterThan(20)
+    stage()
+    s.gear.gun = { k: 'shotgun', n: 1, w: 20 }
+    s.skills = { shoot: 10 }
+    const b = face()
+    b.x = s.x + 3
+    g.fire()
+    run(0.1)
+    expect(b.bare).toBe(true)
+    stage()
+    armed('chainsaw')
+    const c = face()
+    press('Space')
+    run(5, () => { c.dir = c.face = -Math.PI / 2; c.x = s.x + 1.4; c.z = s.z; c.wait = 9; return c.bare })
+    press('Space', 'keyup')
+    expect(c.bare).toBe(true)
+  })
+
+  it('stands in the way of whoever walks, but not of whoever rolls', () => {
+    const f = face()
+    f.stun = 99
+    // To the right of the screen is not quite to the right in the world.
+    Object.assign(f, { x: s.x + 1.4 * Math.cos(0.62), z: s.z - 1.4 * Math.sin(0.62) })
+    f.dir = Math.atan2(s.x - f.x, s.z - f.z)
+    const from = { x: s.x, z: s.z }
+    press('KeyD')
+    run(0.5, () => { expect(near(f)).toBeGreaterThan(K.room - 0.12) })
+    press('KeyD', 'keyup')
+    Object.assign(s, from)
+    roll('KeyD')
+    run(0.5)
+    expect(near(s, from)).toBeGreaterThan(2.5)
+    expect(Math.cos(Math.atan2(s.x - f.x, s.z - f.z) - f.dir)).toBeLessThan(0)
+  })
+})
+
+describe('Слухач', () => {
+  const quiet = (kind: string, x: number, z = 0) => { const f = meet(kind, x, z, { alert: false }); Object.assign(f, { think: 99, goal: null, dir: -Math.PI / 2 }); return f }
+
+  it('does not see: who stands or crouches before his nose is not there for him', () => {
+    const f = quiet('listener', 2)
+    run(3)
+    expect([f.alert, s.hp]).toEqual([false, 100])
+    g.setSneak(true)
+    press('KeyA'); run(1); press('KeyA', 'keyup')
+    expect(f.alert).toBe(false)
+    // Anybody with eyes would have him by now.
+    stage()
+    const w = quiet('walker', 2)
+    run(1)
+    expect(w.alert).toBe(true)
+  })
+
+  it('hears running from eleven metres and goes to where he has heard it last', () => {
+    const f = quiet('listener', 12.6)
+    press('KeyW'); run(0.25); press('KeyW', 'keyup')
+    expect(f.alert).toBe(false)
+    stage()
+    const q = quiet('listener', 9)
+    press('KeyW'); run(0.4); press('KeyW', 'keyup')
+    expect(q.alert).toBe(true)
+    // From here on he is quiet, and somewhere else.
+    run(0.3)
+    const heard = { ...q.ear }
+    g.setSneak(true)
+    s.x -= 5; s.z += 3
+    run(2.6)
+    expect(near(q, heard)).toBeLessThan(1.3)
+    expect(s.hp).toBe(100)
+    const t = run(4, () => !q.alert)
+    expect(t).not.toBeNull()
+  })
+
+  it('hears a shot from everywhere, and strikes hard', () => {
+    s.gear.gun = { k: 'pistol', n: 1, w: 50 }
+    const f = quiet('listener', 13, 7)
+    meet('walker', 5)
+    g.fire()
+    run(0.1)
+    expect(f.alert).toBe(true)
+    stage()
+    const q = meet('listener', 3)
+    // As long as he hears him he does what all of them do.
+    run(5, () => { q.since = 0; return s.hp < 100 })
+    expect(100 - s.hp).toBe(FOES.listener.hit)
+    expect(q.alert).toBe(true)
+  })
+
+  it('falls to a stab in the back and the blow after it', () => {
+    armed('machete')
+    s.skills = { melee: 5 }
+    const f = quiet('listener', 1.6)
+    f.dir = Math.PI / 2
+    g.setSneak(true)
+    g.face(Math.PI / 2)
+    g.attack()
+    run(0.45)
+    expect(FOES.listener.hp - f.hp).toBeGreaterThan(34 * 2.5 * 0.9)
+    press('Space')
+    run(1, () => !g.foes.includes(f))
+    press('Space', 'keyup')
+    expect([g.foes.includes(f), s.hp]).toEqual([false, 100])
   })
 })

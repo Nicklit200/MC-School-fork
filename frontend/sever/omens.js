@@ -35,7 +35,7 @@ export function createOmens(scene) {
           a = in1 * (.5 + .3 * rim + .35 * bubble);
           c = mix(c * .42, mix(c, vec3(1.), .35), clamp(bubble + rim * .55, 0., 1.));
         } else {
-          float w = max(.05, .16 * (1. - fill)); a = smoothstep(fill - w, fill, r) * (1. - smoothstep(fill, fill + e, r)) * (1. - smoothstep(.97, 1., r));
+          float w = max(.02, (.16 - vState.w) * (1. - fill)); a = smoothstep(fill - w, fill, r) * (1. - smoothstep(fill, fill + e, r)) * (1. - smoothstep(.97, 1., r));
           c = mix(c, vec3(1.), .25);
         }
         gl_FragColor = vec4(c, a * vState.z);
