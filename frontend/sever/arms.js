@@ -10,13 +10,14 @@ const P = Math.PI, mix = (a, b, k) => a + (b - a) * k, ease = (u) => { const v =
 // way: saw, gun or cleave (everything heavy that is swung with both hands). reach: how far it goes, arc: how far to each
 // side, most: so many at once. beat: seconds one blow or burst takes, hits: at which parts of it it bites, harm: what one
 // bite takes from a zombie, rest: his breath after it, push: how hard it throws them. pace: how fast he goes for somebody.
-// near: whoever comes closer makes him step back. stop: how often a bite spoils the blow of a small one.
+// near: whoever comes closer makes him step back. stop: how often a bite spoils the blow of a small one. hide: so much of a
+// blow he feels, less for those who stand in the middle of them.
 // save: what he shouts in the first moment.
 export const ARMS = {
-  carpenter: { k: "chainsaw", way: "saw", reach: 1.95, arc: 1.15, most: 2, beat: 0.95, hits: [0.34, 0.62], harm: 12, rest: 0.55, push: 1.7, pace: 2.9, stop: 0.4, save: "Сзади!" },
-  gunsmith: { k: "smg", way: "gun", reach: 9, arc: 0, most: 1, beat: 0.45, hits: [0.06, 0.38, 0.7], harm: 9, rest: 1.35, push: 1.3, pace: 2.7, near: 2.7, stop: 0.25, save: "Не дёргайся!" },
-  smelter: { k: "blade", way: "cleave", reach: 2.05, arc: 0.75, most: 2, beat: 1.05, hits: [0.54], harm: 34, rest: 0.8, push: 6.5, pace: 2.6, stop: 1, save: "Сзади!" },
-  mechanic: { k: "spanner", way: "cleave", reach: 1.85, arc: 0.6, most: 1, beat: 0.8, hits: [0.54], harm: 22, rest: 0.55, push: 5, pace: 2.8, stop: 1, save: "Сзади гости!" },
+  carpenter: { k: "chainsaw", way: "saw", reach: 1.95, arc: 1.15, most: 2, beat: 0.95, hits: [0.34, 0.62], harm: 12, rest: 0.55, push: 1.7, pace: 2.9, stop: 0.4, hide: 0.22, save: "Сзади!" },
+  gunsmith: { k: "smg", way: "gun", reach: 9, arc: 0, most: 1, beat: 0.45, hits: [0.06, 0.38, 0.7], harm: 9, rest: 1.35, push: 1.3, pace: 2.7, near: 2.7, stop: 0.25, hide: 0.9, save: "Не дёргайся!" },
+  smelter: { k: "blade", way: "cleave", reach: 2.05, arc: 0.75, most: 2, beat: 1.05, hits: [0.54], harm: 34, rest: 0.8, push: 6.5, pace: 2.6, stop: 1, hide: 0.36, save: "Сзади!" },
+  mechanic: { k: "spanner", way: "cleave", reach: 1.85, arc: 0.6, most: 1, beat: 0.8, hits: [0.54], harm: 22, rest: 0.55, push: 5, pace: 2.8, stop: 1, hide: 0.36, save: "Сзади гости!" },
 };
 // Somebody without a line of his own swings what he has brought.
 export const armsOf = (k) => ARMS[k] || { ...ARMS.mechanic, k: FOLK[k]?.own?.[0] || "crowbar" };

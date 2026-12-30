@@ -6,6 +6,7 @@ import { heavy, reach } from "./blows.js";
 import { inView, lurk } from "./lurk.js";
 import { BLOOD, SPARK, arm, bear, motor, shoot } from "./arms.js";
 import { createCry } from "./cries.js";
+import { nameOf } from "./people.js";
 
 const WHEELS = STEPS.findIndex((v) => v.tasks[0].key === "build:bike");
 // Past the chapter of the bicycle the hero is well armed: then more of them come, and big ones among them.
@@ -16,16 +17,17 @@ const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), gap = (a, b) => Math
 // Every pack in two halves: those who come from ahead, and those who break out of the side when the first ones are there.
 const W = "walker", R = "runner", H = "heavy";
 export const PACKS = {
-  first: [[[W, W, W], [R]], [[W, W, W], [R, W]], [[W, W, W, W], [R, R]]],
-  hard: [[[W, W, W], [R, W]], [[W, W, W, W], [R, W, R]], [[W, H, W, W, W], [R, W, R]]],
+  first: [[[W, W, W], [R, W]], [[H, W, W], [R, R, W]], [[W, H, W, W], [H, R, R]]],
+  hard: [[[H, W, W], [R, R]], [[W, H, W, W], [H, R, R]], [[W, H, W, H], [R, R, W, R]]],
   // Who has been out before finds only a few of them.
   again: [[[W, W], [R]], [[W, W, W], [R]]],
 };
-// The second half comes so many seconds after the first one, or as soon as only one of those is left. RUSH: nobody shuffles
-// here, they are so much faster than those who stroll about in the wood.
-export const THEN = 5, RUSH = 1.35;
-// So much of a blow he feels: he has fought for his life before.
-export const HIDE = 0.8, DODGE = 0.7;
+// The second half comes so many seconds after the first one, or as soon as only one of those is left. RUSH, FURY: nobody
+// shuffles here. They are so much faster than those who stroll about in the wood, with their feet and with their arms, and
+// hit so much harder.
+export const THEN = 3.5, RUSH = 1.6, FURY = 1.6;
+// How often he steps out of the red circle of a heavy one: he has fought for his life before.
+export const DODGE = 0.7;
 export const packsOf = (s, again) => PACKS[again ? "again" : s.zone > 1 || seasoned(s) ? "hard" : "first"];
 // After which part of the way they come. The last ones stand before the path itself: they come LAST metres from it.
 export const MARKS = { 3: [0.2, 0.47, 2], 2: [0.34, 2] }, LAST = 11.5;
@@ -47,8 +49,9 @@ export function front(world, s, lead, to, n, { gate = false, side = false, taken
 
 // ---------- how he behaves ----------
 // WALK: his pace on the way, RUN: when he has fallen behind or is needed. SEES: from how far he notices who comes for one of
-// both. BEHIND: so far the hero may fall behind before he stops, LOST: so far, or so many seconds, before he comes back.
-export const WALK = 2.8, RUN = 3.7, SEES = 6, BEHIND = 9, LOST = 15, PATIENCE = 6;
+// both. BREATH: so long he stands still when a stand is broken. BEHIND: so far the hero may fall behind before he stops,
+// LOST: so far, or so many seconds, before he comes back.
+export const WALK = 2.8, RUN = 3.7, SEES = 6, BREATH = 2, BEHIND = 9, LOST = 15, PATIENCE = 6;
 // So much of the work he shall do: is he ahead of that, he strikes more softly, or the hero would only have to watch.
 export const SHARE = 0.43;
 export const mightOf = (his, all) => within(1 + (SHARE - (his + 1.3) / (all + 3)) * 3.4, 0.35, 1.5);
@@ -72,7 +75,7 @@ export function createAlly(g) {
   // ---------- the stands ----------
   function enter(m, kinds, last, side) {
     const to = gateway(), lead = gap(m, to) <= gap(s, to) ? m : s;
-    front(g.world, s, lead, to, kinds.length, { gate: last, side, taken: g.foes }).forEach((p, i) => { const f = g.spawn(kinds[i], p.x, p.z, { id: "stand" + s.follow.wave + "." + g.foes.length + "." + Math.floor(s.time), alert: true }); Object.assign(f, { stand: true, lost: 0, wait: 0.3 + i * 0.12, rush: RUSH, fond: (turn = (turn + 1) % 5) % 3 === 1 ? -1 : 1 }); });
+    front(g.world, s, lead, to, kinds.length, { gate: last, side, taken: g.foes }).forEach((p, i) => { const f = g.spawn(kinds[i], p.x, p.z, { id: "stand" + s.follow.wave + "." + g.foes.length + "." + Math.floor(s.time), alert: true }); Object.assign(f, { stand: true, lost: 0, wait: 0.3 + i * 0.12, rush: RUSH, fury: FURY, fond: (turn = (turn + 1) % 5) % 3 === 1 ? -1 : 1 }); });
     g.play("groan", 1);
     g.play("rustle");
   }
@@ -89,6 +92,7 @@ export function createAlly(g) {
   }
   function broken(m) {
     const f = s.follow, last = f.wave >= packsOf(s, f.again).length;
+    m.breath = BREATH;
     if (!last) { cry.say(m, "clear"); return g.save(); }
     const all = Math.max(f.his || 0, s.kills - (f.from ?? s.kills));
     g.play("task");
@@ -170,6 +174,8 @@ export function createAlly(g) {
   // On the way to the path. He does not wait for anybody to take the first step, but he does not leave anybody behind either.
   function march(m, dt) {
     const to = gateway(), away = gap(m, to), his = gap(s, to), d = gap(m, s), late = his > away;
+    // The last one of them has just fallen: a moment to look round and to bind up what has to be.
+    if (m.breath > 0) { m.breath -= dt; return [null, 0]; }
     if (m.back) { if (d < 2.6) { m.back = false; m.stay = 0; } else return [walk(m, s, RUN, dt), RUN]; }
     if (m.bad && d > 3.5) { m.back = true; return [null, 0]; }
     if (m.stay > 0) {
@@ -256,10 +262,15 @@ export function createAlly(g) {
   function talk(m, dt) {
     if ((spoken -= dt) > 0) return;
     spoken = 0.3;
-    const near = g.foes.filter((v) => awake(v) && gap(v, s) < 3.4), behind = near.some((v) => !v.mark && gap(v, s) > 1 && Math.cos(Math.atan2(v.x - s.x, v.z - s.z) - g.facing) < -0.35), mine = g.foes.filter((v) => awake(v) && v.mark && gap(v, m) < 2.6).length;
+    const near = g.foes.filter((v) => awake(v) && gap(v, s) < 3.4), behind = near.some((v) => !v.mark && gap(v, s) > 1 && Math.cos(Math.atan2(v.x - s.x, v.z - s.z) - g.facing) < -0.35);
+    // One that was on him is gone, and he has not done it.
+    const helped = m.held?.some((v) => !g.foes.includes(v)) && m.did === s.follow.his;
+    m.held = g.foes.filter((v) => awake(v) && v.mark && gap(v, m) < 2.6);
+    m.did = s.follow.his;
+    if (helped && Math.random() < 0.5) return cry.say(m, "thanks");
     if (s.hp < maxHp(s) * 0.35 && near.length) return cry.say(m, "hurt");
     if (behind) return cry.say(m, "back");
-    if (mine > 1) return cry.say(m, "two");
+    if (m.held.length > 1) return cry.say(m, "two");
   }
 
   return {
@@ -270,17 +281,18 @@ export function createAlly(g) {
     // For the list on the left: how many still stand in the way, or how often they will still have to break through.
     get tip() {
       const f = s.follow, n = packsOf(s, f.again).length, more = n - (f.wave || 0);
-      return f.left > 0 ? "Отбейтесь вдвоём: осталось " + f.left : free() ? "Путь свободен, выходите вместе" : more === 1 ? "Впереди последние, у самой тропы" : "Держитесь рядом, к тропе";
+      return f.left > 0 ? "Отбейтесь вдвоём: осталось " + f.left : free() ? "Путь свободен, выходите вместе" : more === 1 ? "Впереди последние, у самой тропы" : "Держитесь рядом с ним";
     },
     // They have agreed: from now on he goes, and those who have heard them come.
     go(m, again) {
       Object.assign(s.follow, { go: 1, again: again ? 1 : 0, wave: 0, left: 0, his: 0, from: s.kills });
       raised = far = soon = 0;
       rest = [];
-      Object.assign(m, { way: null, think: 0, stay: 0, back: false, there: false, told: false });
+      // They have talked: from now on he has a name.
+      Object.assign(m, { name: nameOf(s, m.k), breath: 0, way: null, think: 0, stay: 0, back: false, there: false, told: false });
     },
     hurt(m, hit) {
-      const f = s.follow, n = Math.max(1, Math.round(hit * HIDE));
+      const f = s.follow, n = Math.max(1, Math.round(hit * arm(m).hide));
       f.hp -= n;
       m.sore = 0.3;
       g.play("hurt");

@@ -1948,7 +1948,7 @@ function moveFoe(f, dt) {
   if (place && !watch(f, dt)) return;
   const { spec } = f, prey = mate ? ally.prey(f, mate) : s, d = dist(f, prey), rad = Math.min(0.27, 0.26 * spec.size) * (f.squeeze > 0 ? 0.3 : 1);
   f.idle += dt;
-  f.wait -= dt;
+  f.wait -= dt * (f.rush || 1);
   // Thin until the whole body fits again: whoever is inside a wall would just walk on through it.
   if (f.squeeze > 0 && (f.squeeze -= dt) <= 0 && world.blocked(f.x, f.z, Math.min(0.27, 0.26 * spec.size) * 0.9, "foe", f.l || 0)) f.squeeze = 0.2;
   if (f.flash > 0) f.flash -= dt;
@@ -1991,7 +1991,7 @@ function moveFoe(f, dt) {
     if (!f.done && f.act > 0.5) {
       f.done = true;
       if (f.at) { if (s.built.includes(f.at)) hitWall(f.at, spec.hit); }
-      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { if (prey === s) damage(spec.hit, spec.name.toLowerCase()); else ally.hurt(mate, spec.hit); if (paused) return; }
+      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { const hit = spec.hit * (f.fury || 1); if (prey === s) damage(hit, spec.name.toLowerCase()); else ally.hurt(mate, hit); if (paused) return; }
       else play("swing");
     }
     if (f.act >= 1) f.act = 0;
@@ -2726,4 +2726,4 @@ export const ready = textures.then(async () => {
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
 if (import.meta.env.DEV) window.sever = { s, scene, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel, spawn, update, animate, raising, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => R.render(scene, cam), info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
-if (import.meta.env.DEV) Object.assign(window.sever, { life, load, ally, moment, hero: () => hero, unbar });
+if (import.meta.env.DEV) Object.assign(window.sever, { life, load, ally, moment, hero: () => hero, unbar, kill });
