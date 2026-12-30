@@ -457,10 +457,10 @@ describe('Sever bunker: words and old saves', () => {
     g.load()
     g.travel(7)
     await until(() => s.zone === 7 && !g.paused, 8000)
-    expect([s.cycle.out, inv.sumOf(s.chest, 'fuel'), g.world.objects.some((o: any) => o.t === 'moto')]).toEqual(['moto', 0, true])
+    // Over a free road it costs nothing.
+    expect([s.cycle.out, inv.sumOf(s.chest, 'fuel'), g.world.objects.some((o: any) => o.t === 'moto')]).toEqual(['moto', 1, true])
     expect([s.x, s.z]).toEqual(g.world.start)
     alone()
-    // One canister lasts there and back.
     g.travel(0)
     await until(() => s.zone === 0 && !g.paused, 8000)
     expect(s.cycle.out).toBe(false)
