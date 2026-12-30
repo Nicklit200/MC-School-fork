@@ -149,6 +149,7 @@ function meal(s, v, out) {
   if (v.same[1] >= 3 * (dish ? kinds.length : 1)) good = Math.max(0, good - 1);
   // Less than half of what they need is no meal.
   v.hungry = share < 0.5 ? v.hungry + 1 : 0;
+  if (!v.hungry) out.fed++;
   v.log = [...v.log, [share < 0.5 ? -1 : +(good * share).toFixed(2), ...kinds]].slice(-RECENT);
   out.meals++;
 }
@@ -184,12 +185,12 @@ export const pace = (s) => (s.village && !idle(s) && spirit(s) >= GLAD ? SWIFT :
 
 // ---------- time passes ----------
 // Called again and again at home, and once when he comes home, after everything he brought lies on the shelves. Away from
-// home it only counts. Returns what has happened since: how much they ate, how many meals, what was hot, whether this is
-// the very first time.
+// home it only counts. Returns what has happened since: how much they ate, how many meals there were and how many of them
+// deserve the name, what was hot, whether this is the very first time.
 export function live(s, list = PRODUCE) {
   if (s.zone) return null;
   if (!souls(s).length) { delete s.village; return null; }
-  const first = !s.village, v = s.village || begin(s), out = { ate: 0, meals: 0, hot: "", first }, was = v.hungry, back = v.go !== s.trips;
+  const first = !s.village, v = s.village || begin(s), out = { ate: 0, meals: 0, fed: 0, hot: "", first }, was = v.hungry, back = v.go !== s.trips;
   let due = Math.max(0, Math.floor((s.time - v.t) / MEAL));
   v.t += due * MEAL;
   if (due) grow(s, v, due, list);
@@ -205,7 +206,7 @@ export function live(s, list = PRODUCE) {
 }
 // Something hot is ready: they do not wait for the hour. The meal that would have been next is eaten now.
 export function dine(s) {
-  const v = s.village, out = { ate: 0, meals: 0, hot: "" };
+  const v = s.village, out = { ate: 0, meals: 0, fed: 0, hot: "" };
   if (!v || !v.pot.length || s.zone) return null;
   v.t = Math.max(v.t, s.time - MEAL) + MEAL;
   meal(s, v, out);
@@ -255,7 +256,7 @@ export function advice(s) {
   if (!st) return list;
   if (st.tone && shut.length) add("unlock", "Снять замок с еды", "Закрыто: " + shut.map((o) => ITEMS[o.k].name.toLowerCase()).slice(0, 2).join(", "), "");
   if (st.tone) add("food", "Привезти еды", s.count["zone:4"] ? "Больше всего её на Тихой ферме и в городке" : "Дичь в Сосновом бору, консервы в ящиках", "");
-  if (!pot) add("pot", "Построить общий котёл", "Горячее всем нравится больше, и еды уходит меньше", "craft:pot");
+  if (!pot) add("pot", "Построить общий котёл", "Горячее любят все, и еды уходит меньше", "craft:pot");
   else if (!v.auto && v.pot.length < 2) add("cook", v.pot.length ? "Сварить ещё" : "Сварить обед", "Или включить «Готовить каждый день»", "pot");
   const raw = people.find((k) => !housed(s, k));
   if (raw) add("house", "Дать " + (TASTE[raw]?.to || FOLK[raw].name) + " достроить дом", "Ещё пара минут, он строит сам", "");

@@ -10,6 +10,7 @@ import { adit, signpost } from "./adit.js";
 import { cage } from "./cage.js";
 import { chainsaw } from "./saw.js";
 import { mine } from "./mine.js";
+import { pot } from "./pot.js";
 import { forge, isTitan, thing, vein } from "./titan.js";
 import { home } from "./homes.js";
 import { part, wreck } from "./wreck.js";
@@ -740,6 +741,7 @@ export function scenery(t, grade = 0, seed) {
   if (t === "arrow") return pointer();
   if (t === "rails") return signpost();
   if (t === "mine") return mine();
+  if (t === "pot") return pot(grade);
   if (t === "titan") return vein();
   if (t === "furnace" && grade > 0) return forge();
   if (t === "adit") return adit(grade);
