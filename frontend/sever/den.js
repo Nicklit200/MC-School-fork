@@ -15,8 +15,8 @@ import { CAGE } from "./cage.js";
 //     way to it, who comes half way and who when it is open, and how many come after them on the way home.
 //   sill, high, mouth: where he stands who works at it, how high the mark over it is, where the words come from.
 //   posts, fist, dust: where those stand who beat against it, and how that sounds and looks.
-//   inside, way, late, pace, tread: where he is when it opens, his way out, how long he waits for the door, how fast he is and
-//     how high he steps.
+//   inside, way, late, pace, tread, bend: where he is when it opens, his way out, how long he waits for the door, how fast he
+//     is, how high he steps and how low he has to bend.
 //   sign: under what name it is written down that the hero has noticed him. air: what hangs over the place.
 //   call: how he can be heard from afar. guest: where he stands as long as he is in there, and what he does.
 //   set, hit, open, move: the picture after so many blows, one blow, the door flies open, and everything that moves.
@@ -61,6 +61,7 @@ export function createDen({ play, burst, spot, host }) {
       o.skip = Infinity;
       fx.solid = (x, z, r) => { world.objects.push({ t: "block", g: o.g, ...here([x, z]), rot: 0, r, size: 1 }); world.changed(); };
       const n = Math.min(site.blows - 1, Math.max(0, +s.open[o.t] || 0));
+      if (s.open[o.t]) s.open[o.t] = n;
       // Once open it stays open, whatever happened on the way home.
       site.set(o.g, o.empty || o.open ? site.blows : n, o.empty || o.open, fx);
       if (o.empty) return;

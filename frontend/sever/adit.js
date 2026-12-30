@@ -220,9 +220,9 @@ function set(g, blows, open, fx) {
 export const ADIT = {
   blows: BLOWS, tool: "pick", force: (k) => (k === "titanpick" ? 1.5 : 1), sign: "once:adit", loud: 9, chips: [0xb9aca2, 0x8d8078, 0xd8cabc], crack: () => "mine",
   rush: ["runner", "walker"], last: ["runner", "walker", "runner", "walker", "walker"], chase: 15,
-  sill: SILL, high: 3.4, mouth: [0, 3.1, FRONT + 0.4],
+  sill: SILL, high: 3.4, mouth: [0, 4.2, FRONT + 0.4],
   posts: [[-0.55, FRONT + 1.35], [0.62, FRONT + 1.3]], fist: "bang", dust: [0xb9aca2, 0x6a5e56],
-  inside: [0, FRONT - 0.18], way: [[0.02, FRONT + 1.1], STEP], late: 0.55, pace: 1.35, swing: 0.6, tread: (z) => 0.3 * Math.exp(-(((z - FRONT - 0.35) / 0.4) ** 2)),
+  inside: [0, FRONT - 0.18], way: [[0.02, FRONT + 1.1], STEP], late: 0.55, pace: 1.35, swing: 0.6, tread: (z) => 0.3 * Math.exp(-(((z - FRONT - 0.35) / 0.4) ** 2)), bend: (z) => 0.6 * Math.exp(-(((z - FRONT - 0.25) / 0.45) ** 2)),
   call: "rail",
   // He stands right behind the stones: once the upper ones are gone, his head and shoulders can be seen.
   guest: { at: [0, FRONT - 0.18, 0.04], act(r, { idle, look }) { r.torso.rotation.y = look * 0.3; r.head.rotation.y = look * 0.6; r.arms.forEach((a, i) => { a.up.rotation.set(-1.15 + Math.sin(idle * 2.2 + i * 2) * 0.12, 0, i ? 0.2 : -0.2); a.low.rotation.x = -0.7; }); } },
