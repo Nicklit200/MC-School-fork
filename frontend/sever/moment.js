@@ -145,7 +145,7 @@ export function createMoment(g) {
     g.shake(0.34);
     g.burst(x.x, 1.35, x.z, BLOOD, 40, 1.3, 0.062, w.way === "gun" ? { x: e.x * 2.6, z: e.z * 2.6 } : { x: to.z * 2.2, z: -to.x * 2.2 });
     if (w.way !== "gun") g.burst(x.x, 1.3, x.z, SPARK, 12, 1.7, 0.045);
-    g.play(w.way === "saw" ? "rip" : w.way === "gun" ? "hit" : "hew");
+    g.play(w.way === "saw" ? "rip" : w.way === "gun" ? "hit" : w.way === "thrust" ? "stab" : "hew");
   }
   // The one who has been freed: he sees him first, and is past the hero before anybody can turn round.
   function saviour(dt) {
@@ -165,7 +165,7 @@ export function createMoment(g) {
     // His weapon: the motor catches at once and dies away afterwards, the gun fires while that one is in the air.
     const long2 = w.way === "saw" ? 0.62 : 0.95, act = w.way === "gun" ? 0 : Math.max(0, Math.min(1, 0.5 + (t - hit) / long2));
     if (w.way === "saw") { motor(m, g, dt, t < seen + 0.05 || t > hit + 0.95 ? 0 : t > hit + 0.3 ? 1 : 2); if (t > hit - 0.1 && t < hit + 0.2) w.bit = 0.12; }
-    if (w.way === "cleave" && once("heave", hit - 0.4)) g.play("heave");
+    if ((w.way === "cleave" || w.way === "thrust") && once("heave", hit - 0.4)) g.play("heave");
     if (w.way === "gun") {
       while (on.shots < 6 && t >= hit - 0.1 + on.shots * 0.045) {
         const q = on.shots++, c = f.g.position;

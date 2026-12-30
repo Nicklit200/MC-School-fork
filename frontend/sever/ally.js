@@ -238,7 +238,7 @@ export function createAlly(g) {
     if (w.way === "saw") w.bit = list.length ? 0.3 : 0;
     if (!list.length) return;
     if (gap(m, s) < 9) g.shake(w.way === "saw" ? 0.04 : 0.09);
-    g.play(w.way === "saw" ? "hit" : "hew", 0.8);
+    g.play(w.way === "saw" ? "hit" : w.way === "thrust" ? "stab" : "hew", 0.8);
     if (w.way === "cleave") g.burst(list[0].x, 1.2, list[0].z, SPARK, 4, 1.2, 0.035);
     for (const o of list) { const d = Math.max(0.2, gap(o, m)); wound(m, o, n, (o.x - m.x) / d, (o.z - m.z) / d); }
   }
@@ -263,7 +263,7 @@ export function createAlly(g) {
     }
     const fits = gun ? d < w.reach && clean(m, v) : d < w.reach * 0.88 && !g.world.between(m, v);
     if (fits) {
-      if (m.rest <= 0 && (!gun || w.up > 0.8)) { m.act = 1e-4; if (w.way === "cleave") g.play("heave", 0.8); }
+      if (m.rest <= 0 && (!gun || w.up > 0.8)) { m.act = 1e-4; if (w.way === "cleave" || w.way === "thrust") g.play("heave", 0.8); }
       return [go, speed];
     }
     if (go) return [go, speed];

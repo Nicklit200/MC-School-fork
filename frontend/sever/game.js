@@ -127,7 +127,7 @@ function shoot(object, canvas, w, h, frame) {
 }
 // The house, the pump and the faces, see manor.js.
 const views = createViews(shoot, studioCam);
-const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, crowbar: 0.7, water: 0.3, fiber: 0.15 };
+const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, crowbar: 0.7, fork: 0.72, water: 0.3, fiber: 0.15 };
 function icon(k) {
   if (iconCache[k]) return iconCache[k];
   if (views[k]) return views[k]();
@@ -920,8 +920,18 @@ function strike() {
   combat = 6;
   burst(f.x, 1.15 * f.spec.size, f.z, [0x6b1010, 0x861a14, 0x450a0a], 6, 0.8, 0.075);
   float(f, stealth ? n + " скрытно" : mighty ? n + " мощно" : String(n), stealth || mighty ? "crit" : "hit");
+  // A long one goes on into whoever stands behind him.
+  const way1 = Math.atan2(f.x - s.x, f.z - s.z), next1 = w.through && foes.find((o) => o !== f && !o.sleep && !hidden(o) && !o.spec.timid && dist(o) > dist(f) && dist(o) < w.reach + 0.9 && Math.cos(Math.atan2(o.x - s.x, o.z - s.z) - way1) > 0.95 && !world.between(s, o));
+  const n1 = next1 && kinds.takes(next1, Math.round(n * 0.85 * (1 - (next1.spec.armor || 0))), s.gear.weapon?.k, mighty);
+  if (n1) {
+    next1.hp -= n1;
+    Object.assign(next1, { alert: true, calm: 0, flash: 0.16, push: { x: f.push.x * 0.8, z: f.push.z * 0.8 } });
+    burst(next1.x, 1.15 * next1.spec.size, next1.z, [0x6b1010, 0x861a14, 0x450a0a], 5, 0.8, 0.07);
+    float(next1, String(n1), "hit");
+  }
   if (wearOut(s, s.gear.weapon)) { play("break"); fail("Оружие сломалось"); changed(); }
   for (const other of foes) if (!other.spec.animal && !hidden(other) && dist(other, f) < (other.busy ? 2.2 : 5)) other.alert = true;
+  if (n1 && next1.hp <= 0) kill(next1);
   if (f.hp <= 0) kill(f);
 }
 // The chainsaw, see power.js.
