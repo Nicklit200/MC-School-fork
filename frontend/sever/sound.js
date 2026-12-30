@@ -265,6 +265,8 @@ const SOUNDS = {
   // The chainsaw: the cord whirs out and it catches, and at the very end it chokes and the chain flies off.
   cord(t) { hiss(t, 0.18, 650, 0.55, { bend: 3.6, attack: 0.03, q: 2.2 }); for (let i = 0; i < 7; i++) hiss(t + 0.01 + i * 0.022, 0.014, 2600, 0.24, { q: 2 }); for (let i = 0; i < 3; i++) tone(62 + i * 16, t + 0.14 + i * 0.055, 0.08, 0.34, "sawtooth", muffled(t), 0.006, 0.8); },
   stall(t) { const to = muffled(t); for (let i = 0; i < 6; i++) tone(132 - i * 15, t + i * (0.07 + i * 0.012), 0.11, 0.3, "sawtooth", to, 0.006, 0.6); hiss(t, 0.12, 3000, 0.45, { wet: 0.2 }); for (const f of [1180, 1960, 3050]) tone(f * rnd(0.97, 1.03), t, 0.2, 0.07, "triangle", sfx, 0.001, 0.75); for (let i = 0; i < 5; i++) tone(rnd(900, 2300), t + 0.42 + i * 0.075 + rnd(0, 0.03), 0.07, 0.06, "triangle", sfx, 0.001, 0.8); hiss(t + 0.55, 0.5, 520, 0.12, { attack: 0.12, bend: 0.5 }); },
+  // A board gives way: a dry crack, and splinters that fly.
+  splinter(t, v) { hiss(t, 0.045, 2600, 0.5 * v, { wet: 0.2 }); for (let i = 0; i < 4; i++) hiss(t + 0.035 + i * 0.035 + rnd(0, 0.015), 0.03, rnd(1000, 3000), 0.26 * v); tone(rnd(230, 300), t, 0.09, 0.2 * v, "triangle", sfx, 0.002, 0.45); tone(92, t, 0.15, 0.32 * v, "sine", sfx, 0.002, 0.6); },
   empty(t) { tone(1300, t, 0.03, 0.14, "square", sfx, 0.001, 0.6); hiss(t, 0.02, 3600, 0.2); },
   clang(t) { for (const f of [410, 987, 1520]) tone(f * rnd(0.96, 1.04), t, 0.4, 0.09, "triangle", sfx, 0.001); hiss(t, 0.1, 900, 0.4); },
   smelt(t) { hiss(t, 1.1, 700, 0.4, { attack: 0.2, bend: 1.6 }); for (let i = 0; i < 6; i++) hiss(t + rnd(0.1, 0.9), 0.03, 3000, 0.25); },
