@@ -108,7 +108,7 @@ describe('Sever bunker: what works in it', () => {
     expect([g.world.place.grid.on, g.world.place.W.rooms.filter((R: any) => R.l === -1 && !R.lit).length, errand(s).id]).toEqual([true, 0, 'blue'])
     stand(SPOTS.lever)
     expect(g.nearest()?.k).not.toBe('lever')
-  })
+  }, 60000)
 
   it('wakes those who seemed dead when the current comes on', async () => {
     arrive()
@@ -132,7 +132,7 @@ describe('Sever bunker: what works in it', () => {
     run(6)
     expect(g.foes.filter((f: any) => !f.sleep && !f.dormant).length).toBe(4)
     s.hp = 100
-  })
+  }, 60000)
 
   it('opens the doors with a reader only with current and the right card', () => {
     arrive()

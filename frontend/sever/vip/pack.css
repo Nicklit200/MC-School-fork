@@ -1,0 +1,149 @@
+/* Packing before an outing, see pack.js: on the left what lies at home, on the right he himself and the way. */
+.view-packing .window { gap: calc(var(--u) * 1.8); }
+.window .hoard { flex: 1; flex-direction: row; gap: 6px; max-width: calc(var(--u) * 66); }
+.window .self { flex: 0 0 49.500%; gap: calc(var(--u) * 0.6); }
+/* The classes stand under the left thumb. A point: there lies something for an empty place. A golden one: his tool. */
+.classes { flex: none; display: flex; flex-direction: column; gap: 5px; width: max(calc(var(--u) * 8.4), 72px); }
+.classes button { position: relative; flex: 1 1 44px; min-height: 44px; max-height: calc(var(--u) * 9); flex-direction: column; gap: 3px; background: #0d161475; border: 1px solid #ffffff1f; color: #cfdcd4; font-size: max(11px, 0.77em); letter-spacing: -0.02em; line-height: 1; }
+.classes svg { width: 2em; height: 2em; }
+/* The longest word needs a little air on both sides. */
+.classes [data-op$="tools"] span { letter-spacing: -0.035em; }
+.classes .on { background: #1f7268; border-color: var(--teal); color: #fff; }
+.classes i { position: absolute; right: 5px; top: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 6px var(--teal); }
+.classes .on i { background: #d5fff6; }
+.classes i.task { background: #ffc94f; box-shadow: 0 0 6px #ffc94f; }
+.goods { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.window .goods header { height: calc(var(--u) * 3.4); }
+.window .goods h2 { white-space: nowrap; }
+.goods .bin { padding: 2px; }
+.goods .bin .cell { touch-action: pan-y; }
+.wares { --pic: max(calc(var(--u) * 5.9), 42px); display: grid; grid-template-columns: repeat(auto-fill, minmax(max(calc(var(--u) * 9), 66px), 1fr)); gap: 4px; }
+.ware { position: relative; flex-direction: column; justify-content: flex-start; gap: 3px; min-width: 0; min-height: max(calc(var(--u) * 10.4), 76px); padding: 4px 1px 5px; background: #0c1513a8; border: 1px solid #ffffff14; }
+.ware .art { flex: none; width: 88%; height: var(--pic); }
+.ware span { max-width: 100%; font-size: max(11px, 0.85em); letter-spacing: -0.01em; line-height: 1.08; color: #d5dfd8; overflow-wrap: anywhere; hyphens: auto; }
+/* The number lies where it lies in all other windows: at the lower right of the picture. */
+.ware b, .view-packing .cell b { position: absolute; display: flex; align-items: center; gap: 1px; padding: 0 0.2em; font-weight: 500; line-height: 1.2; text-shadow: 0 1px 2px #000, 0 0 3px #000, 0 0 5px #000; }
+.ware b { right: 4%; top: calc(4px + var(--pic) - 1.2em); }
+.ware b svg, .view-packing .cell b svg { width: 0.8em; height: 0.8em; color: #d9c88f; filter: drop-shadow(0 1px 1px #000); }
+.view-packing .cell b:has(+ em) { bottom: 9%; }
+.ware em { flex: none; width: 74%; height: 3px; background: #0009; }
+.ware em i, .place em i, .view-packing .cell em i { display: block; height: 100%; background: #62d37a; }
+.view-packing em.some i { background: #f0c14a; }
+.view-packing em.few i { background: #ff6a4c; }
+.view-packing .few { color: #ff9a6a; }
+/* It is in the backpack already. */
+.ware u { position: absolute; left: 4px; top: 4px; color: #9fe6da; }
+.ware u svg { width: 1.2em; height: 1.2em; }
+/* From here something was taken. */
+i.ware { background: #0c15134d; border-color: #ffffff0a; }
+.ware.best { border-color: #3fd0bb80; background: #14332fb0; }
+.ware.task { border-color: var(--gold); background: #33301ab0; }
+button.ware:active, .self .cell:active, .place:active { background: #24504a; }
+.bare { display: grid; gap: 0.3em; place-content: center; height: 100%; padding: 0 1.4em; text-align: center; color: var(--dim); }
+.bare b { font-weight: 500; color: var(--ink); }
+.window .goods .note { flex: none; min-height: 2.7em; margin-top: 5px; line-height: 1.3; }
+.window .goods .note.idle { color: #8f9e96; }
+/* The tool for his task: one tap takes it along. */
+.errand { flex: none; min-height: 46px; margin-bottom: 5px; padding: 0 0.8em 0 0.4em; justify-content: flex-start; gap: 0.6em; text-align: left; line-height: 1.15; background: #33301ab0; border: 1px solid #e8b23c90; }
+.errand .art { flex: none; width: 38px; height: 38px; }
+.errand span { flex: 1; font-size: 0.92em; color: #d9d3bb; }
+.errand b { display: block; font-weight: 500; font-size: 1.1em; color: #ffe39a; }
+.errand i:last-child { font-style: normal; text-transform: uppercase; color: #ffe39a; }
+
+/* He himself: four big places. */
+.self .hands { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; flex: none; }
+.place { position: relative; min-width: 0; height: max(calc(var(--u) * 6.8), 46px); justify-content: flex-start; gap: 0.5em; padding: 0 0.4em 0 0; text-align: left; background: #0c1513a8; border: 1px solid #ffffff14; border-left: 2px solid #3fd0bb70; }
+.place > span { position: relative; flex: none; align-self: stretch; width: max(calc(var(--u) * 7.4), 48px); display: grid; place-items: center; background: #ffffff08; }
+.place .art { width: 88%; height: 88%; grid-area: 1 / 1; }
+.place em { position: absolute; left: 10%; right: 10%; bottom: 3px; height: 3px; background: #0009; }
+.place p { min-width: 0; font-size: 0.9em; line-height: 1.17; color: #b9c6bf; }
+.place p b { display: block; font-weight: 500; font-size: 1.12em; color: var(--ink); }
+.place p i { font-style: normal; color: #7fe6d6; }
+.place p small { display: flex; align-items: center; gap: 0.25em; font-size: 1em; color: #ffb27a; }
+.place p small .art { flex: none; width: 1.5em; height: 1.25em; }
+.self .ghost { display: grid; place-items: center; width: 100%; height: 100%; color: #ffffff2e; }
+.self .ghost svg { width: 2em; height: 2em; }
+.self .ghost.can .art { opacity: 0.42; }
+.self .can > svg, .place > span > svg { position: absolute; right: 4%; bottom: 6%; width: 1.35em; height: 1.35em; padding: 0.2em; border-radius: 50%; background: #1f7268; color: #fff; }
+/* An empty place that could be filled glows faintly. The knife is what this window is about: its place is golden. */
+.self button.can { border-color: #3fd0bb70; animation: glows 2.2s ease-in-out infinite; }
+@keyframes glows { 0%, 100% { box-shadow: inset 0 0 0 #3fd0bb00; } 50% { box-shadow: inset 0 0 14px #3fd0bb59; } }
+.self .chosen { border-color: var(--teal); background: #14403ab0; }
+.place.knife.can, .place.knife.none { border-left-color: var(--gold); }
+.place.forge { background: #846412; border-color: #e8b23c90; }
+.place.forge p, .place.forge p b { color: #ffe39a; }
+.place.forge p b { text-transform: uppercase; }
+/* What he wears, and the cells of his backpack: the same six columns. */
+.self .worn, .self .load { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; flex: none; }
+.self .cell { aspect-ratio: auto; height: max(calc(var(--u) * 5.8), 44px); }
+.self .cell .art { width: 78%; height: 88%; }
+.self .sum { display: grid; place-content: center; justify-items: center; text-align: center; font-size: max(11px, 0.78em); line-height: 1.1; color: var(--dim); }
+.self .sum b { font-weight: 500; font-size: 1.5em; line-height: 1.05; color: var(--ink); }
+.self .sum svg { width: 1.3em; height: 1.3em; }
+.self .load { flex: 1 1 44px; min-height: max(calc(var(--u) * 5.8), 44px); overflow: hidden; }
+.self .load .sum { align-self: start; height: max(calc(var(--u) * 5.8), 44px); }
+.self .load .cells { grid-column: 2 / -1; gap: 4px; align-content: start; min-height: 0; max-height: 100%; overflow: hidden auto; }
+.self .load .cells, .self .load .cells * { touch-action: pan-y; }
+/* Far from home the backpack is on the other side, and there is room for more. */
+.outside .place { height: max(calc(var(--u) * 9), 50px); }
+.outside .worn .cell { height: max(calc(var(--u) * 7.6), 46px); }
+
+/* Where he goes, what is still missing, and off. */
+.leave { flex: none; display: grid; gap: 1px; margin-top: auto; padding-top: calc(var(--u) * 0.5); border-top: 1px solid #ffffff1c; }
+.leave h1 { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6em; font-size: 1.36em; line-height: 1.1; font-weight: 400; white-space: nowrap; }
+.leave h1 small { font-size: 0.72em; }
+/* Bicycle or motorcycle. Without petrol the motorcycle is grey, and a tap tells why. */
+.steeds { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 2px 0; }
+.window .steeds button { min-width: 0; min-height: 44px; justify-content: flex-start; gap: 0.45em; padding: 0 0.5em; text-align: left; line-height: 1.12; background: #0d161475; border: 1px solid #ffffff1f; color: #b9c6bf; font-size: max(11px, 0.86em); }
+.steeds svg { flex: none; width: 2.3em; height: 2.3em; }
+.steeds b { display: block; font-weight: 500; font-size: 1.1em; color: var(--ink); }
+.window .steeds .on { background: #1f7268; border-color: var(--teal); color: #d5fff6; }
+.window .steeds .dry { color: #ffb27a; }
+.steeds .dry svg, .steeds .dry b { opacity: 0.45; }
+/* On the lowest screens the row for it is taken from the line below the name: what is missing stands beside the name then. */
+@media (max-height: 360px) {
+  .leave:has(.steeds) { grid-template-columns: auto minmax(0, 1fr); gap: 0 0.8em; padding-top: 1px; }
+  .leave:has(.steeds) h1 { font-size: 1.2em; }
+  .leave:has(.steeds) h1 small { display: none; }
+  .leave:has(.steeds) .lack { grid-area: 1 / 2; justify-self: end; font-size: max(11px, 0.86em); }
+  .leave .steeds { grid-area: 2 / 1 / 3 / -1; margin: 0; }
+  .window .leave:has(.steeds) footer { grid-area: 3 / 1 / 4 / -1; margin-top: 4px; }
+}
+.leave p { display: flex; align-items: center; line-height: 1.25; color: var(--dim); white-space: nowrap; }
+.leave p > span { white-space: pre; }
+.leave p u { display: flex; align-items: center; gap: 0.25em; margin-left: auto; text-decoration: none; color: var(--teal); }
+.leave p u svg { width: 1.1em; height: 1.1em; }
+.leave .lack { gap: 0.35em; color: #ffb27a; }
+.leave .lack.ok { color: #7fe08a; }
+.leave .lack svg { width: 1em; height: 1em; }
+.window .leave footer { margin-top: 5px; gap: 6px; }
+.window .leave footer .square:nth-child(n) { flex: none; width: 48px; }
+.window .leave footer .teal { flex: 1 1 0; padding: 0 0.3em; }
+.window .leave footer .gold { flex: 1.5 1 0; padding: 0 0.3em; font-size: 1.16em; }
+/* His health: a tap uses what lies at home. */
+.leave .health { position: relative; flex-direction: column; line-height: 1; color: #7fe08a; }
+.leave .health b { font-weight: 500; }
+.window .leave .health svg { width: 1.25em; height: 1.25em; }
+.leave .health.low { color: #ff8a78; border-color: #ff6a4c; }
+.leave .health i { position: absolute; right: -4px; top: -4px; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #1f7268; color: #fff; }
+.window .leave .health i svg { width: 9px; height: 9px; }
+
+.ware.away .art, .place.away .art { opacity: 0.25; }
+.view-packing .pop { animation: arrive 0.3s 0.2s ease-out; }
+@keyframes arrive { 40% { transform: scale(1.09); border-color: #bff5ea; } }
+.drag.fly { z-index: 45; }
+/* While he drags something, the side where it can go lights up. */
+[data-drag="chest"] .self, [data-drag="closet"] .self, .view-packing[data-drag="gear"] .hoard, .view-packing[data-drag="bag"] .hoard:not(.far), .view-packing[data-drag="bag"] .outside { outline: 2px dashed #3fd0bb; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .self button.can, .view-packing .pop { animation: none; } }
+@media (min-height: 521px) { .wares { --pic: calc(var(--u) * 7.2); } }
+/* On a phone the golden button gets what the other one can spare. */
+@media (max-width: 1000px) { .window .leave footer .teal { flex: 0 0 min-content; min-width: 76px; white-space: normal; line-height: 1.12; } }
+@media (max-width: 800px) {
+  .classes { width: 66px; }
+  .classes button { letter-spacing: -0.035em; }
+  .self .hands { grid-template-columns: 1.12fr 1fr; }
+  .place { gap: 5px; padding-right: 2px; }
+  .place > span { width: 40px; }
+  .place p { font-size: 0.85em; }
+  .self .worn, .self .load { gap: 3px; }
+}

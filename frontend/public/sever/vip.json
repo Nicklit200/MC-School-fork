@@ -1,0 +1,25 @@
+{
+  "id": "/sever/vip/",
+  "name": "Северный рубеж",
+  "short_name": "Рубеж",
+  "description": "Выживание против зомби прямо в браузере.",
+  "lang": "ru",
+  "start_url": "/sever/vip/",
+  "scope": "/sever/vip/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#131c1a",
+  "theme_color": "#131c1a",
+  "icons": [
+    {
+      "src": "/sever/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/sever/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

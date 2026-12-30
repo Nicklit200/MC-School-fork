@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1,user-scalable=no,viewport-fit=cover" />
+    <title>Северный рубеж</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#131c1a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Рубеж" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Северный рубеж" />
+    <meta property="og:description" content="Выживание против зомби. Открывается сразу в браузере, без регистрации." />
+    <meta property="og:image" content="https://mc-school-production.up.railway.app/sever/cover.jpg" />
+    <link rel="manifest" href="/sever/vip.json" />
+    <link rel="icon" href="/sever/icon-192.png" />
+    <link rel="apple-touch-icon" href="/sever/icon-180.png" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./pack.css" />
+    <link rel="stylesheet" href="./settle.css" />
+    <link rel="stylesheet" href="./kinds.css" />
+    <link rel="stylesheet" href="./shop.css" />
+    <link rel="stylesheet" href="./plots.css" />
+  </head>
+  <body>
+    <div id="boot">
+      <b>Северный рубеж</b><span role="status">Загрузка игры…</span
+      ><button id="cancel" hidden>Вернуться к играм</button>
+    </div>
+    <div id="rotate">
+      <h2>Поверните устройство</h2>
+      <p>Игра на паузе. Для продолжения нужен горизонтальный экран.</p>
+    </div>
+    <div id="hud">
+      <div id="shade"></div>
+      <div id="me"><span id="name"></span><b id="hp"></b><i class="line"><i id="hpbar"></i></i><small id="needs"></small></div>
+      <div id="foe" hidden><span></span><b></b><i class="line"><i></i></i></div>
+      <button id="quest" aria-label="Журнал заданий"></button>
+      <button id="map" aria-label="Карта района"><canvas id="radar" width="300" height="300"></canvas></button>
+      <button id="gear" aria-label="Настройки"></button>
+      <button id="settle" aria-label="Посёлок" hidden></button>
+      <button id="build" class="round small" aria-label="Стройка"></button>
+      <button id="saw" class="round small" aria-label="Взять пилу" hidden></button>
+      <div id="stick"><i></i><i></i><i></i><i></i><div id="nub"></div></div>
+      <button id="auto" class="round" aria-pressed="false"></button>
+      <button id="quick" class="round small" aria-label="Лечиться"></button>
+      <button id="hit" class="round" aria-label="Удар"></button>
+      <button id="fire" class="round" aria-label="Выстрел" hidden></button>
+      <button id="use" class="round" aria-label="Действие"></button>
+      <button id="sneak" class="round" aria-label="Пригнуться" aria-pressed="false"></button>
+      <div id="dock"></div>
+      <div id="xp"><span></span><i class="line"><i></i></i></div>
+      <div id="floats"></div>
+      <div id="waypoint" hidden></div>
+      <div id="speech" hidden></div>
+      <div id="tip"></div>
+      <div id="banner"></div>
+    </div>
+    <div id="builder" hidden></div>
+    <div id="overlay" hidden></div>
+    <div id="toast" role="status"></div>
+    <div id="fade" role="status"><p></p></div>
+    <script type="module" src="./start.js"></script>
+  </body>
+</html>
