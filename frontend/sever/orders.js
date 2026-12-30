@@ -24,8 +24,10 @@ export const LOGO = { barn: "shelf", smeltery: "fire", smithy: "craft", sawmill:
 export function createOrders(g) {
   const { s } = g;
   // sure: the order he has touched once, the second touch takes it back.
-  let sure = -1, count2 = 0;
+  let sure = -1, count2 = 0, mark = "", markAt = -1;
   const was = {};
+  // For the plate, that asks many times a second: looked up once a second, and at once after something was ordered.
+  const sign = () => { if (markAt < 0 || Math.abs(s.time - markAt) > 1) { markAt = s.time; mark = works.alarm(s); } return mark; };
 
   // ---------- the row of orders ----------
   const share = (job) => (100 * (job.done + (job.now ? job.now.t / job.now.all : 0))) / job.n;
@@ -102,6 +104,7 @@ export function createOrders(g) {
   // ---------- giving orders ----------
   // Returns what has happened, for the sound: nothing when it was refused.
   function run(op, a, { recipe, times, tab }) {
+    markAt = -1;
     if (op === "put") {
       sure = -1;
       if (!works.order(s, recipe, single(recipe) ? 1 : Math.max(1, Math.min(times, works.MOST)))) return g.play("full"), false;
@@ -144,5 +147,5 @@ export function createOrders(g) {
   function told() {
     return works.harvest(s).map(([k, made, stuck, full]) => [FOLK[k].name, [made.length && made.map(([i, n]) => low(ITEMS[i].name) + (n > 1 ? ", " + n : "")).join("; "), full ? "склад полон, готовое ждёт" : stuck.length && (made.length ? "дальше не хватает: " : "не хватает: ") + stuck.map(([i, n]) => low(ITEMS[i].name) + ", " + n).join("; ")].filter(Boolean).join(". ")]);
   }
-  return { view, page, go, run, done, told, calm() { sure = -1; }, sign: () => works.alarm(s), label: (t) => works.label(s, t), lives: (k) => lives(s, k) };
+  return { view, page, go, run, done, told, calm() { sure = -1; }, sign, label: (t) => works.label(s, t), lives: (k) => lives(s, k) };
 }

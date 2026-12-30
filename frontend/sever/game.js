@@ -1632,12 +1632,20 @@ const builder = createBuilder({
     const o = (t === "garage" || t === "carbay" || isHouse(t)) && world.objects.find((v) => v.t === t);
     if (o) workshop.grow(o, isHouse(t));
     // What the old stations had cost is his again: he sees all of it.
-    if (isHouse(t)) { const back = Object.entries(cameBack(o.built)); if (back.length) panel.brought(back, false, [], [], "Старое разобрали, вернулось"); life.refresh(); } if (t === "field") plots.open(s.built.at(-1)); },
+    if (isHouse(t)) { const back = Object.entries(cameBack(o.built)); if (back.length) panel.brought(back, false, [], [], "Старое разобрали, вернулось"); life.refresh(); rising = { o, until: clock + 4.2 }; }
+    if (t === "field") plots.open(s.built.at(-1));
+  },
   // He has put up the tent of his guest.
   housed: (k) => housed(k),
   // Whoever stands where something was put down steps aside, on his own side of every wall.
   shove(but) { for (const o of [s, ...foes]) { const to = aside(world, o, but); if (to) (o === s ? hero : o).g.position.set((o.x = to.x), foot(o), (o.z = to.z)); } },
 });
+// While a big building goes up the picture shows it, as long as he does not walk away.
+let rising = null;
+function watched(at) {
+  if (rising && (clock > rising.until || Math.hypot(...pull()) > 0.1)) rising = null;
+  return rising ? { x: rising.o.x + (at.x - rising.o.x) * 0.25, z: rising.o.z + (at.z - rising.o.z) * 0.25 } : at;
+}
 // The old house becomes the strong one before his eyes, see raising.js.
 const raising = createRaising({
   cam, sun, scene, burst, puff: puffs.add, el: R.domElement, eye: () => camAt,
@@ -2766,7 +2774,7 @@ function animate(dt) {
   }
   camAt.y += (floorY - camAt.y) * Math.min(1, dt * 7);
   // While somebody comes to his help the picture is nearer, and looks at all of them.
-  const eye = moment.eye(dt, founding.gaze(cars.gaze(patrol.gaze(den.gaze(s)))));
+  const eye = moment.eye(dt, founding.gaze(watched(cars.gaze(patrol.gaze(den.gaze(s))))));
   camAt.x += (eye.x - camAt.x) * Math.min(1, dt * 7);
   camAt.z += (eye.z - camAt.z) * Math.min(1, dt * 7);
   // The big places are seen from a little higher, their rooms from closer.

@@ -409,6 +409,6 @@ describe('Sever settlement: orders', () => {
     for (const k of ALL) expect(works.REPLY[k], k).toBeTruthy()
     for (const t of BIG) expect(JSON.stringify(BUILDS[t])).not.toMatch(/[\u2013\u2014]/)
     for (const k of Object.keys(RECIPES).filter((q) => works.placeOf(q))) expect(works.doing(works.placeOf(k), k), k).toMatch(/^[А-Я][а-яё]+: [а-яё«]/)
-    expect([works.span(8), works.span(44), works.span(70), works.span(400)]).toEqual(['10 с', '50 с', '1 мин', '7 мин'])
+    expect([works.span(8), works.span(44), works.span(70), works.span(400)].map(plain)).toEqual(['10 с', '50 с', '1 мин', '7 мин'])
   })
 })

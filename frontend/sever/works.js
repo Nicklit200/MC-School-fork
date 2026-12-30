@@ -236,13 +236,15 @@ export function errand(s) {
 }
 
 // ---------- in words ----------
-export const span = (sec) => { const m = Math.max(1, Math.round(sec / 60)); return sec < 50 ? Math.max(5, Math.ceil(sec / 10) * 10) + " с" : m + " мин"; };
+export const span = (sec) => { const m = Math.max(1, Math.round(sec / 60)); return sec < 50 ? Math.max(5, Math.ceil(sec / 10) * 10) + "\u00a0с" : m + "\u00a0мин"; };
 const low = (k) => { const { name } = ITEMS[k]; return name[0].toLowerCase() + name.slice(1); };
 export const list = (o) => Object.entries(o).map(([k, n]) => low(k) + (n > 1 ? ", " + n : "")).join("; ");
 // What a master does with his hands, in one word before the thing.
 export const DOES = { smeltery: "Плавит", smithy: "Куёт", sawmill: "Пилит" };
 const WOOD = ["beam", "chainsaw"], SEWN = ["bigpack", "pads", "berets"], MIXED = ["powder"], PUT = ["pistol", "shotgun", "rifle", "crossbow", "smg", "minigun", "cutter", "chainsaw"];
 export const doing = (t, k) => (PUT.includes(k) ? "Собирает" : SEWN.includes(k) ? "Шьёт" : MIXED.includes(k) ? "Смешивает" : WOOD.includes(k) ? "Делает" : DOES[t]) + ": " + low(k);
+// What he does there when nothing is ordered, or while something is missing.
+export const TIDY = { smeltery: "Чистит печь", smithy: "Точит инструмент", sawmill: "Сметает опилки" };
 // Beside the button with the hand.
 export function label(s, t) {
   const { name } = BUILDS[t], q = stateOf(s, t);

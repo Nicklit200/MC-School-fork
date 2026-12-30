@@ -7,6 +7,7 @@ import { glyph } from "./icons.js";
 import { LID, lick } from "./pot.js";
 import { play } from "./sound.js";
 import * as village from "./village.js";
+import * as works from "./works.js";
 
 // Signs of its own: a bowl, three faces, two small arrows, an open lock.
 const ROUND = "M12 1.500a10.500 10.500 0 1 1 0 21 10.500 10.500 0 0 1 0-21ZM8.300 7.300a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400ZM15.700 7.300a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400Z";
@@ -34,7 +35,9 @@ export function doing(s, k, p, nameOf = (q) => FOLK[q]?.name) {
   if (at.id === "table") return "Ест за общим столом";
   if (at.id === "meal") return "Ест у костра";
   if (at.id === "chat") { const who = p.pal?.k || at.pal?.k; return who ? "Болтает: " + nameOf(who) : "Болтает с соседом"; }
-  return { build: "Строит себе дом", fetch: "Носит материал для дома", work: "Работает: " + low({ bench: "Верстак", saw: "столярный стол", furnace: "плавильная печь", gunbench: "оружейный верстак", garage: "гараж", field: "грядки", smeltery: "плавильня", smithy: "кузница", sawmill: "лесопилка" }[built(s, FOLK[k].at)?.t || FOLK[k].at] || "у станка"), fire: "Греется у костра", well: "Пьёт у колодца", door: "Стоит у своей двери", hide: "Прячется" }[at.id] || "Гуляет по двору";
+  // In a big building he has an order, or he has nothing to do yet and tidies up.
+  const t = built(s, FOLK[k].at)?.t || FOLK[k].at;
+  return { build: "Строит себе дом", fetch: "Носит материал для дома", work: works.isHall(t) && !works.active(s, t) ? works.TIDY[t] : "Работает: " + low({ bench: "Верстак", saw: "столярный стол", furnace: "плавильная печь", gunbench: "оружейный верстак", garage: "гараж", field: "грядки", smeltery: "плавильня", smithy: "кузница", sawmill: "лесопилка" }[t] || "у станка"), fire: "Греется у костра", well: "Пьёт у колодца", door: "Стоит у своей двери", hide: "Прячется" }[at.id] || "Гуляет по двору";
 }
 
 // g: what the game lends it. people(): how life.js has them, tell(words): somebody near says it over his head, table(hot): it is

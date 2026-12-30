@@ -40,6 +40,7 @@
 .window .hall footer button small { font-size: 0.74em; text-transform: none; opacity: 0.85; }
 
 /* ---------- the two pages of the window ---------- */
+.window section > header:has(.tabs) { min-height: 38px; margin: 0 0 4px; flex: none; }
 .tabs { display: flex; gap: 4px; }
 .window .tabs button { position: relative; gap: 0.45em; height: 36px; padding: 0 0.95em; font-size: 1.12em; color: var(--dim); background: #0c151380; border-bottom: 2px solid transparent; }
 .window .tabs .on { color: var(--ink); border-color: var(--gold); background: #2b2f1fb0; }
