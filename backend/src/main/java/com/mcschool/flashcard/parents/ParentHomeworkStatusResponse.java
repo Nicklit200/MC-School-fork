@@ -15,5 +15,6 @@ public record ParentHomeworkStatusResponse(
         boolean overdue,
         boolean submittedLate,
         long totalCards,
-        long learnedCards
+        long learnedCards,
+        ParentHomeworkCheck check
 ) {}

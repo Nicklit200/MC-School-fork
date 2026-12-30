@@ -162,6 +162,26 @@ describe('parent homework dashboard', () => {
     expect(screen.queryByText('Задание на сегодня')).not.toBeInTheDocument();
   });
 
+  it('shows how well a checked homework was solved, with the mistakes on request', async () => {
+    const mistake = { number: '3a', topic: 'Деление дробей', missing: false, studentAnswer: '1/2', correctAnswer: '2/3', note: 'Не перевёрнута вторая дробь.' };
+    vi.mocked(parentApi.children).mockResolvedValue([child({ homeworks: [
+      homework({ submitted: true, submittedAt: '2026-11-26T10:00:00Z', check: { running: false, correct: 7, total: 10, byTeacher: false,
+        mistakes: [mistake, { ...mistake, number: '4', missing: true, studentAnswer: '' }] } }),
+      homework({ homeworkId: 'homework-2', filename: 'Проценты.pdf', submitted: true, submittedAt: '2026-11-26T10:00:00Z', check: { running: true, correct: null, total: null, byTeacher: false, mistakes: [] } }),
+      homework({ homeworkId: 'homework-3', filename: 'Степени.pdf', check: null }),
+    ] })]);
+    mountPage();
+    const row = (await screen.findByText('Дроби')).closest('.parent-dashboard__homework')! as HTMLElement;
+    expect(within(row).getByText('70%')).toBeInTheDocument();
+    expect(within(row).getByText('Правильно 7 из 10')).toBeInTheDocument();
+    expect(within(row).getByText('Проверено автоматически, возможны неточности')).toBeInTheDocument();
+    expect(within(row).getByText('Показать ошибки (2)').closest('details')).not.toHaveAttribute('open');
+    expect(row).toHaveTextContent('Ответ: 1/2 · Правильно: 2/3');
+    expect(row).toHaveTextContent('Нет ответа');
+    expect(screen.getByText('Проценты').closest('.parent-dashboard__homework')).toHaveTextContent('Проверяем решение…');
+    expect(screen.getByText('Степени').closest('.parent-dashboard__homework')!.querySelector('.parent-result')).toBeNull();
+  });
+
   it('counts only the displayed month and opens every assignment on a selected day', async () => {
     vi.mocked(parentApi.children).mockResolvedValue([child({ homeworks: [
       homework(),

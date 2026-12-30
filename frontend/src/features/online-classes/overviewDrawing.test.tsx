@@ -33,12 +33,12 @@ function workspaces(props: { drawInOverview?: boolean; overview?: boolean; undo?
 }
 
 describe('the light look and drawing in "All students" are for full version teachers only', () => {
-  it('is on for the owner and Matvei and off for every other account', () => {
-    for (const full of [OWNER, '9c263c24-fbfe-44bf-bb22-950609070b5e']) {
+  it('is on for the owner and every school teacher and off for every other account', () => {
+    for (const full of [OWNER, '9c263c24-fbfe-44bf-bb22-950609070b5e', 'b3609402-2c3b-499f-8adf-064a71e31e34', '956688de-5022-438d-a86e-c780ee30921d']) {
       expect(lightBoardTheme(full)).toBe(true);
       expect(overviewDrawingEnabled(full)).toBe(true);
     }
-    for (const other of ['956688de-5022-438d-a86e-c780ee30921d', '', null, undefined]) {
+    for (const other of ['11111111-1111-4111-8111-111111111111', '', null, undefined]) {
       expect(lightBoardTheme(other)).toBe(false);
       expect(overviewDrawingEnabled(other)).toBe(false);
     }

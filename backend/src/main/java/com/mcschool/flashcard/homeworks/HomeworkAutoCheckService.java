@@ -38,9 +38,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Teachers with the HOMEWORK_AUTO_CHECK feature (for now the school owner only): when a pupil hands in a
+ * Teachers with the HOMEWORK_AUTO_CHECK feature: when a pupil hands in a
  * homework, the AI reads the handed-in pages, recomputes every task and stores how many are right and which
- * ones are wrong. The teacher sees the share of right answers per homework and the pupil's mistakes.
+ * ones are wrong. The teacher and the pupil's parents see the share of right answers per homework and the mistakes.
  * Nothing runs for other teachers.
  */
 @Service
@@ -148,10 +148,21 @@ public class HomeworkAutoCheckService {
 
     /** Stored checks of one pupil's homeworks; only for the pupil's own teacher. */
     public List<Check> checksFor(UUID teacherId, UUID studentId) {
+        return stored(studentId, teacherId);
+    }
+
+    /** Stored checks by homework, for the pupil's parents. The caller has verified that the pupil is their child. */
+    public Map<UUID, Check> checksForParent(UUID studentId) {
+        Map<UUID, Check> byHomework = new LinkedHashMap<>();
+        stored(studentId, null).forEach(check -> byHomework.put(check.homeworkId(), check));
+        return byHomework;
+    }
+
+    private List<Check> stored(UUID studentId, UUID teacherId) {
         return db.query("""
                 SELECT c.homework_id, c.state, c.correct, c.total, c.tasks::text AS tasks, c.checked_at, c.source
                 FROM homework_checks c JOIN homeworks h ON h.id = c.homework_id JOIN users u ON u.id = h.student_id
-                WHERE h.student_id = ? AND u.teacher_id = ? AND (c.submitted_at IS NULL OR c.submitted_at = h.submitted_at)
+                WHERE h.student_id = ? AND (CAST(? AS uuid) IS NULL OR u.teacher_id = ?) AND (c.submitted_at IS NULL OR c.submitted_at = h.submitted_at)
                 ORDER BY h.start_date
                 """, (rs, i) -> {
             String state = rs.getString("state");
@@ -164,7 +175,7 @@ public class HomeworkAutoCheckService {
             }
             return new Check(rs.getObject("homework_id", UUID.class), state, (Integer) rs.getObject("correct"),
                     (Integer) rs.getObject("total"), tasks, at == null ? null : at.toInstant(), rs.getString("source"));
-        }, studentId, teacherId);
+        }, studentId, teacherId, teacherId);
     }
 
     private void start(UUID homeworkId) {

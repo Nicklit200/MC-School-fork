@@ -434,3 +434,18 @@
 .parent-progress__observation:first-of-type { border-top:0; }
 .parent-progress__observation p { margin:8px 0 0; line-height:1.6; color:var(--muted); }
 @media(max-width:600px) { .parent-progress__observations { padding:16px; } }
+
+/* Checked homework: share of right answers and the mistakes, under the row of its homework. */
+.parent-result { --tone:#93d6bd; grid-column:2 / -1; min-width:0; }
+.parent-result[data-tone='mid'] { --tone:#f2d878; }
+.parent-result[data-tone='low'] { --tone:#f5a5a5; }
+.parent-result p { margin:0; }
+.parent-result__score { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; }
+.parent-result__score strong { font-size:22px; color:var(--tone); }
+.parent-result__track { height:6px; margin:8px 0; border-radius:3px; background:var(--border); overflow:hidden; }
+.parent-result__track > div { height:100%; border-radius:3px; background:var(--tone); }
+.parent-result summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600; }
+.parent-result summary::before { content:'›'; margin-right:8px; }
+.parent-result details[open] > summary::before { transform:rotate(90deg); }
+.parent-result ul { list-style:none; margin:0; padding:0; }
+.parent-result li { padding:10px 0; border-top:1px solid var(--border); overflow-wrap:anywhere; }

@@ -11,6 +11,8 @@ const SCHOOL_OWNER_ID = '14e3c7c1-1fc8-41bd-858a-6c20efdd957a'; // Nick
 export const BOARD_PREVIEW_OWNER_IDS: readonly string[] = [
   SCHOOL_OWNER_ID,
   '9c263c24-fbfe-44bf-bb22-950609070b5e', // Matvei
+  'b3609402-2c3b-499f-8adf-064a71e31e34', // Emili
+  '956688de-5022-438d-a86e-c780ee30921d', // Jeyla
 ];
 const LESSON_PREVIEW_KEY = 'mc.board.previewInLessons';
 

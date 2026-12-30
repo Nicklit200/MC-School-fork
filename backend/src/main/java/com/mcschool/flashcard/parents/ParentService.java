@@ -4,6 +4,7 @@ import com.mcschool.flashcard.auth.AuthenticatedUser;
 import com.mcschool.flashcard.cards.CardRepository;
 import com.mcschool.flashcard.common.ResourceNotFoundException;
 import com.mcschool.flashcard.homeworks.Homework;
+import com.mcschool.flashcard.homeworks.HomeworkAutoCheckService;
 import com.mcschool.flashcard.homeworks.HomeworkDeadlinePolicy;
 import com.mcschool.flashcard.homeworks.HomeworkRepository;
 import com.mcschool.flashcard.homeworks.HomeworkStats;
@@ -36,17 +37,20 @@ public class ParentService {
     private final HomeworkRepository homeworkRepository;
     private final CardRepository cardRepository;
     private final PasswordEncoder passwordEncoder;
+    private final HomeworkAutoCheckService homeworkChecks;
     private final ZoneId zone;
 
     public ParentService(UserRepository userRepository,
                          HomeworkRepository homeworkRepository,
                          CardRepository cardRepository,
                          PasswordEncoder passwordEncoder,
+                         HomeworkAutoCheckService homeworkChecks,
                          @Value("${app.parent-homework-reminders.zone:Europe/Berlin}") String zone) {
         this.userRepository = userRepository;
         this.homeworkRepository = homeworkRepository;
         this.cardRepository = cardRepository;
         this.passwordEncoder = passwordEncoder;
+        this.homeworkChecks = homeworkChecks;
         this.zone = ZoneId.of(zone);
     }
 
@@ -200,6 +204,8 @@ public class ParentService {
         Map<UUID, HomeworkStats> statsByHomework = homeworkRepository.statsByStudentId(student.getId()).stream()
                 .collect(Collectors.toMap(HomeworkStats::homeworkId, Function.identity()));
 
+        Map<UUID, HomeworkAutoCheckService.Check> checks = homeworkChecks.checksForParent(student.getId());
+
         List<HomeworkSummary> todayHomeworks = allHomeworks.stream()
                 .filter(HomeworkSummary::hasWorksheet)
                 .filter(homework -> homework.getStartDate().equals(today))
@@ -228,7 +234,8 @@ public class ParentService {
                             homework.hasWorksheet() && HomeworkDeadlinePolicy.isOverdue(homework),
                             homework.hasWorksheet() && HomeworkDeadlinePolicy.wasSubmittedLate(homework),
                             stats.totalCards(),
-                            stats.learned());
+                            stats.learned(),
+                            homework.isSubmitted() ? ParentHomeworkCheck.of(checks.get(homework.getId())) : null);
                 })
                 .toList();
 
