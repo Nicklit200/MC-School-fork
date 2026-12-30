@@ -7,14 +7,17 @@ import { lockOf } from "./roads.js";
 import { WHOLE, got, next } from "./wheels.js";
 import { fallen, size } from "./siege.js";
 import { PARTS, part } from "./combine.js";
+import { howling, ready, spent } from "./lure.js";
 
 // ---------- who sits where ----------
 // Whoever is at home already, or is on his way, is no longer drawn. Those the player has been told about stay where they
 // were said to be.
 export function draw(s, dice = Math.random) {
-  // The mechanic is drawn with the others as soon as there is a fourth place.
-  const cast = {}, places = Object.keys(SPOT), all = Object.keys(FOLK).filter((k) => k !== "mechanic" || places.length > 3 || s.folk?.[k]);
+  // Everybody is drawn who has a place of his own in this version of the game.
+  const cast = {}, places = Object.keys(SPOT), all = Object.keys(FOLK).filter((k) => places.some((p) => SPOT[p].first === k) || s.folk?.[k]);
   for (const [p, k] of Object.entries(s.cast || {})) if (SPOT[p] && FOLK[k] && !Object.values(cast).includes(k)) cast[p] = k;
+  // A game that has had its draw already: whoever is new in it sits in his own place.
+  if (Object.keys(cast).length) for (const p of places) if (!cast[p] && !Object.values(cast).includes(SPOT[p].first)) cast[p] = SPOT[p].first;
   // Before there was a draw everybody had his own place.
   for (const k of all) if (!Object.values(cast).includes(k) && (s.folk[k] || s.follow?.k === k || s.count["out:" + k] || (k === "gunsmith" && s.count.call))) { const p = places.find((v) => SPOT[v].first === k); if (!cast[p]) cast[p] = k; }
   const rest = all.filter((k) => !Object.values(cast).includes(k));
@@ -34,11 +37,14 @@ export const guest = (s, k) => !!s.folk[k]?.raw;
 export const lives = (s, k) => !!s.folk[k] && !guest(s, k);
 // He has said who he is, see invite.js: since then his name and his trade are known.
 export const met = (s, k) => !!s.count["met:" + k] || lives(s, k);
-export const nameOf = (s, k) => (met(s, k) ? FOLK[k].name : "Незнакомец");
+export const nameOf = (s, k) => (met(s, k) ? FOLK[k].name : form(k, "Незнакомец", "Незнакомка"));
 export const jobOf = (s, k) => (met(s, k) ? FOLK[k].job : "");
+// In what is said about somebody by name: one form for him, one for her.
+const SHE = ["farmer"];
+export const form = (k, he, she) => (SHE.includes(k) ? she : he);
 // Whom one calls, when one calls him.
-const WHOM = { gunsmith: "оружейника", carpenter: "плотника", smelter: "плавильщика", mechanic: "механика" };
-export const whom = (s, k) => (met(s, k) && WHOM[k]) || "его";
+const WHOM = { gunsmith: "оружейника", carpenter: "плотника", smelter: "плавильщика", mechanic: "механика", farmer: "фермера" };
+export const whom = (s, k) => (met(s, k) && WHOM[k]) || form(k, "его", "её");
 
 const SMOKE = STEPS.findIndex((v) => v.tasks.some((t) => t.key === "craft:spear")), at = (s, p) => s.cast[p], calm = (s) => Object.keys(FOLK).every((k) => !guest(s, k)) && !s.follow;
 // Still shut in there. Who is free and only waits for a yes keeps nobody else from being heard.
@@ -49,9 +55,13 @@ const HEARD = {
   adit: (s) => !!built(s, "furnace") && !lockOf(s, 2) && !behind(s, "lodge"),
   cell: (s) => !!built(s, "bench") && !lockOf(s, 3) && (!!built(s, "bike") || !!s.count["zone:3"]) && !behind(s, "lodge"),
   cab: (s) => !!built(s, "bike") && (!lockOf(s, 4) || !!s.count["zone:4"]) && !behind(s, "lodge"),
+  // The road to the town is free, and somebody at home can tell him what such a light means.
+  shop: (s) => !lockOf(s, 5) && Object.keys(FOLK).some((k) => lives(s, k)),
 };
 // Somebody waits there and can be heard. Who has been heard once does not fall silent.
 export const calling = (s, p) => waits(s, at(s, p)) && (!!s.count[heard(p)] || HEARD[p](s));
+// Somebody has barricaded himself in the shop, and nobody has opened it yet: then the crowd stands before it.
+export const shutIn = (s) => calling(s, "shop") && !open(s, at(s, "shop"));
 // Who makes himself heard from this place of the map.
 export const caller = (s, zone) => Object.keys(SPOT).find((p) => SPOT[p].zone === zone && s.count[heard(p)] && calling(s, p)) || null;
 
@@ -85,10 +95,17 @@ const WAY = {
     if (next(s)) return { id: "parts", text: "Найти части мотоцикла", p: got(s), n: WHOLE, goal: "part:" + next(s) };
     return built(s, "moto") ? null : { id: "moto", text: "Собрать мотоцикл", goal: "build:moto" };
   },
+  farmer(s) {
+    const beds = s.built.filter((b) => b.t === "field");
+    if (!beds.length) return { id: "bench", text: "Разбить грядку", goal: "build:field" };
+    if (!beds.some((b) => b.crop || b.was)) return { id: "sow", text: "Посеять что-нибудь на грядке", goal: "field" };
+    if (!built(s, "coop")) return { id: "coop", text: "Построить курятник", goal: "build:coop" };
+    return beds.length < 3 ? { id: "fields", text: "Разбить три грядки", p: beds.length, n: 3, goal: "build:field" } : null;
+  },
 };
 // What this one is after now, or nothing.
 export function line(s, k) {
-  if (s.follow?.k === k) return { line: "lead", title: nameOf(s, k), who: k, id: "lead", text: s.follow.go ? "Пробиться к тропе вместе" : "Позвать " + whom(s, k) + " в поселение", goal: "zone:0" };
+  if (s.follow?.k === k) return { line: "lead", title: nameOf(s, k), who: k, id: "lead", text: s.follow.go ? (s.zone > 3 ? "Выбраться отсюда вместе" : "Пробиться к тропе вместе") : "Позвать " + whom(s, k) + " в поселение", goal: "zone:0" };
   const p = FOLK[k];
   // His tent lies in the yard, and he waits for a word.
   if (guest(s, k)) return { line: p.line, title: nameOf(s, k), who: k, id: "tent", text: "Показать, где ставить палатку", goal: "folk:" + k };
@@ -107,10 +124,16 @@ function guard(s) {
   const p = part(s);
   return s.zone !== SPOT.cab.zone ? { text: WORDS.cab.again } : p < 1 ? { text: WORDS.cab.win, p: Math.floor(p * PARTS + 1e-6), n: PARTS } : { text: WORDS.cab.won };
 }
+// What he has to do about the crowd before the shop, as soon as he has seen it.
+function lead(s) {
+  if (!s.count["once:shop"] || !shutIn(s)) return {};
+  const w = WORDS.shop.task;
+  return s.zone !== SPOT.shop.zone ? { text: w.far } : howling(s) ? { text: w.go } : spent(s) ? { text: w.dead } : ready(s) ? { text: w.start } : { text: w.rest + Math.ceil(s.open.rest) + " с" };
+}
 // He is free, but he has not come along yet: he waits at his door.
 const freed = (s, p) => { const k = at(s, p); return open(s, k) ? { ...(met(s, k) ? { title: FOLK[k].name } : {}), text: "Позвать " + whom(s, k) + " в поселение" } : {}; };
 // Somebody out there, seen from here: nobody knows who it is.
-export const signal = (s, p) => (calling(s, p) ? { line: p, title: SPOT[p].title, spot: p, id: "find", text: SPOT[p].text, goal: p + ":" + SPOT[p].zone, ...(p === "lodge" ? fight(s) : p === "cab" ? guard(s) : {}), ...freed(s, p) } : null);
+export const signal = (s, p) => (calling(s, p) ? { line: p, title: SPOT[p].title, spot: p, id: "find", text: SPOT[p].text, goal: p + ":" + SPOT[p].zone, ...(p === "lodge" ? fight(s) : p === "cab" ? guard(s) : p === "shop" ? lead(s) : {}), ...freed(s, p) } : null);
 export const lines = (s) => [...Object.keys(FOLK).map((k) => line(s, k)), ...Object.keys(SPOT).map((p) => signal(s, p))].filter(Boolean);
 export const rested = calm;
 
@@ -161,6 +184,24 @@ export const WORDS = {
     go: "Есть! Уйди с дороги!", end: "Всё. Отработала, старушка.", last: "Добей последних, и я спущусь!",
     busy: "Заводит мотор", held: "Мешают!",
   },
+  // The crowd before the shop has to be led away. hail: from afar, see: through the hatch, when the hero has seen them. gone:
+  // they follow the siren, yard: at the back door, push: when he stands before it, door: at the first heave, half way, and when it is open, back: they come back before it is
+  // open, dead: the battery is empty, silent: when both are half way home. task: what stands in the list. early: what the hand says at the back door as long as
+  // they stand before the shop, open, bare: at the work, with the crowbar and without.
+  shop: {
+    call: ["Свет в магазине", "В городке мигает лампа. Там живой человек!"],
+    smell: "Где-то мигает лампа. Зовут на помощь.", post: "", afar: "В городке мигает лампа. Там кто-то живой",
+    enter: "Позвать", hail: "Эй! Тихо! Не подходи!",
+    see: ["Их тут два десятка! Уведи их шумом!", "Вон милицейская машина! Сирена!"],
+    gone: "Пошли! Все пошли! Давай с чёрного хода!", yard: "Сюда! Я у задней двери!", push: "Дверь завалена, без тебя не сдвинуть. Толкай!",
+    back: "Стихло. Возвращаются! Прячься!", dead: "Всё, села. Приходи в другой раз!",
+    amid: ["Не стой на виду!", "Стекло трещит! Быстрее!", "Сирена! Там, в машине!"],
+    door: ["Толкай! Я тяну!", "Пошло! Ещё немного!", "Открыто! Выхожу!"],
+    task: { far: "Увести толпу от магазина", start: "Включить сирену в машине", go: "К чёрному ходу, пока воет", rest: "Сирена отдыхает: ", dead: "Сирена села до следующей вылазки" },
+    early: "Услышат. Сначала уведите их сиреной", open: "Отжать дверь ломом", bare: "Навалиться на дверь", busy: "Отжимаю дверь...", saw: "Сдвигаю завал...",
+    need: "", start: "Включить сирену", starting: "Включаю сирену", hunted: "Сначала отбейтесь от зомби", rest: "Аккумулятор отдыхает: ", spent: "Аккумулятор сел до следующей вылазки", howls: "Они идут сюда. В сторону и пригнуться",
+    silent: "Сирена сдохла! Сейчас пойдут за нами!", last: "Садится!",
+  },
 };
 // What belongs to the person, never more than fits into a plate. tent: he asks for his place, who: whoever has not said it
 // on the way tells it when his tent stands. gives: when he gives the hero what he has fought with. Then what he needs, one
@@ -196,6 +237,15 @@ export const TALK = {
     moto: "Части на месте. Неси сталь, болты и аккумулятор.",
     last: "Мурлычет, слышишь? Не мотор, а кот.",
     gifts: { tape: "Изоленту нашёл. На ней полмира держится.", fuel: "Слил тебе канистру. Не спрашивай откуда.", "": "Болтов тебе насыпал. Лежат на полке." },
+  },
+  farmer: {
+    tent: "Где мне палатку ставить?", who: "Галина я, фермер.", gives: "Держи вилы. С ними не пропадёшь.",
+    bench: "Дай мне грядку, и голодных тут не будет.",
+    sow: "Грядка пустая стоит. Посей что-нибудь!",
+    coop: "Теперь кур заведём. Построй им курятник.",
+    fields: "Одной грядки мало. Мне бы три.",
+    last: "Все сыты, все при деле. Красота!",
+    gifts: { potato: "Накопала тебе картошки. Лежит на полке.", cabbage: "Кочан тебе оставила. Лежит на полке.", "": "Яиц тебе отложила. Лежат на полке." },
   },
   smelter: {
     tent: "Где тут место под палатку?", who: "Тимур я, плавильщик.", gives: "Держи клинок. Себе ещё накую.",

@@ -68,7 +68,7 @@ describe('Sever rescue in the game', () => {
     empty()
     // Whoever was on his way in the test before is brought home, so that nobody holds the hero up.
     if (s.zone) { if (g.mate) s.follow ??= { k: g.mate.k, hp: 100, left: 0 }; await go(0) }
-    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { lodge: 'smelter', adit: 'gunsmith', cell: 'carpenter', cab: 'mechanic' } })
+    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { lodge: 'smelter', adit: 'gunsmith', cell: 'carpenter', cab: 'mechanic', shop: 'farmer' } })
     for (const k of Object.keys(s.count)) if (/^(out|freed|craft|once|own|met|way):/.test(k)) delete s.count[k]
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'once:zipgun': 1, 'open:chest': 1, 'open:truck': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, 'zone:3': 1 })
     s.gear = { weapon: inv.make('machete'), gun: null, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
@@ -108,8 +108,9 @@ describe('Sever rescue in the game', () => {
   const stands = () => g.foes.filter((f: any) => f.pack)
   // Both walk on together, nobody can do anything to the hero, and whoever stands in the way falls over after a while.
   const together = (sec: number, each?: () => unknown, hard = 0.7) => run(sec, false, () => {
-    const m = g.mate, d = far(s, m), k = Math.min(1, (3.2 * DT) / Math.max(0.01, d))
-    if (!m.down && d > 1.6) { s.x += (m.x - s.x) * k; s.z += (m.z - s.z) * k; g.unstick(s) }
+    // Between houses he goes around the corners.
+    const m = g.mate, d = far(s, m), n = (g.world.place && d > 1.6 && g.world.path(s, m)[0]) || m, k = Math.min(1, (3.2 * DT) / Math.max(0.01, far(s, n)))
+    if (!m.down && d > 1.6) { s.x += (n.x - s.x) * k; s.z += (n.z - s.z) * k; g.unstick(s) }
     s.follow.hp = Math.max(60, s.follow.hp)
     for (const f of stands()) if ((f.age = (f.age || 0) + DT) > hard) { f.hp = 0; g.kill(f) }
     return each?.()
@@ -279,7 +280,7 @@ describe('Sever rescue in the game', () => {
       expect(g.foes.includes(f), 'he gets him').toBe(false)
       expect([s.kills - kills, s.follow.his]).toEqual([1, 1])
       // A sword, and a wrench of two kilos, may be enough at the first blow.
-      expect(hits).toBeGreaterThan(['smelter', 'mechanic'].includes(who) ? 0 : 1)
+      expect(hits).toBeGreaterThan(['smelter', 'farmer', 'mechanic'].includes(who) ? 0 : 1)
       expect(thrown).toBeGreaterThan(1)
       expect(near).toBeLessThan(gun ? 9.2 : 2.6)
       // Numbers of his own over the zombie, and a body like any other.

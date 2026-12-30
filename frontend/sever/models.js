@@ -8,10 +8,12 @@ import { SHELVES, shelf } from "./shelves.js";
 import { lodge, pointer, woodsman } from "./lodge.js";
 import { adit, signpost } from "./adit.js";
 import { cage } from "./cage.js";
+import { shop } from "./shop.js";
 import { combine, signpost as ear } from "./cab.js";
 import { chainsaw } from "./saw.js";
 import { mine } from "./mine.js";
 import { garage, overall } from "./garage.js";
+import { FACE, fork } from "./galina.js";
 import { pot } from "./pot.js";
 import { forge, isTitan, thing, vein } from "./titan.js";
 import { home } from "./homes.js";
@@ -19,6 +21,7 @@ import { part, wreck } from "./wreck.js";
 import { Batch } from "./batch.js";
 import { ICONS, parked, wrecked } from "./moto.js";
 import { brood, known } from "./brood.js";
+import { bed, coop, fruit, isFruit } from "./beds.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -359,6 +362,7 @@ export const FACES = {
   carpenter: { skin: 0xe4b08c, hairColor: 0xb4541c, hair: 0, beard: 2, top: 0xb23a28, pants: 0x46536a, boots: 0x54391f, wide: 1.17, bare: true, more: woodsman },
   mechanic: { skin: 0xd8a184, hairColor: 0x9a968e, hair: 1, beard: 3, top: 0x3c4650, trim: 0x26384f, pants: 0x32507a, boots: 0x2a2624, cap: 0xd8702a, capTrim: 0xb8581c, wide: 1.1, more: overall },
   smelter: { skin: 0xa8714d, hairColor: 0x1d1a18, hair: 5, beard: 3, top: 0x5a5148, trim: 0x2e2a26, vest: true, pants: 0x35383c, boots: 0x26211e },
+  farmer: FACE,
 };
 // A crowd is drawn with one mesh per head instead of fifteen: every corner follows exactly one joint.
 const SKIN = std({});
@@ -528,6 +532,7 @@ const metalwork = (draw, seed) => { const b = new Batch(); b.at(0, 0); draw(b); 
 export function item(k) {
   if (ICONS[k]) return { mesh: (at) => { const m = metalwork(ICONS[k][0]), g = new T.Group(); m.rotation.y = ICONS[k][1]; g.add(m); at?.add(g); return g; } };
   if (isTitan(k)) return thing(k);
+  if (isFruit(k)) return fruit(k);
   // Stand-ins until these have a picture of their own.
   const like = { engine: "motor", titanpick: "pick", blade: "machete", titan: "lead" }[k];
   if (like) return item(like);
@@ -541,6 +546,7 @@ export function item(k) {
   if (k === "pick") { handle(0.9); for (let i = -3; i <= 3; i++) g.add("shiny", box, 0x7f8a90, [0, 0.72 - i * i * 0.016, i * 0.1], [0.06 - Math.abs(i) * 0.008, 0.08 - Math.abs(i) * 0.012, 0.115], [i * 0.2, 0, 0]); }
   if (k === "knife") g.add("wood", box, 0xd8b48a, [0, 0.02, 0], [0.055, 0.24, 0.075]).add("plain", torus, 0xb39a68, [0, 0.12, 0], [0.075, 0.095, 0.12], [P / 2, 0, 0]).add("shiny", box, 0x9aa6aa, [0, 0.32, 0.005], [0.024, 0.36, 0.09]).add("shiny", box, 0xd4dcde, [0, 0.31, 0.052], [0.012, 0.34, 0.03]).add("shiny", box, 0x9aa6aa, [0, 0.51, 0.02], [0.022, 0.1, 0.07], [0.55, 0, 0]);
   if (k === "spear") { handle(1.7, 0.03); g.add("shiny", cone, 0xc4cbca, [0, 1.68, 0], [0.11, 0.3, 0.05]).add("plain", cyl, 0xb39a68, [0, 1.5, 0], [0.075, 0.12, 0.075]); }
+  if (k === "fork") fork(g);
   if (k === "machete") g.add("plain", box, 0x33241b, [0, 0, 0], [0.045, 0.2, 0.06]).add("shiny", box, 0xc2ccd0, [0, 0.36, 0.015], [0.018, 0.54, 0.1]).add("shiny", box, 0xc2ccd0, [0, 0.63, 0.03], [0.018, 0.13, 0.1], [0.5, 0, 0]);
   if (k === "fiber") for (let i = 0; i < 16; i++) g.add("plain", blade, [0xb79a4e, 0x9d8a3f, 0xcdb465][i % 3], [Math.sin(i * 2) * 0.03, 0, Math.cos(i * 2) * 0.03], [0.05, 0.7 + (i % 4) * 0.09, 0.55], [-0.08, i * 2.4, 0]).add("plain", torus, 0x7a6330, [0, 0.12, 0], [0.13, 0.13, 0.18], [P / 2, 0, 0]);
   if (k === "rope") { for (let i = 0; i < 5; i++) g.add("plain", torus, i % 2 ? 0xcaa768 : 0xb08c50, [Math.sin(i * 2) * 0.03, i * 0.06, Math.cos(i * 2) * 0.03], [0.62, 0.62, 0.5], [P / 2, 0, 0]); g.add("plain", cyl, 0xcaa768, [0.32, 0.03, 0.15], [0.07, 0.4, 0.07], [P / 2, 0.6, 0]); }
@@ -757,12 +763,15 @@ export function scenery(t, grade = 0, seed) {
   if (t === "mine") return mine();
   if (t === "garage") return garage(grade);
   if (t === "pot") return pot(grade);
+  if (t === "field") return bed(grade || {});
+  if (t === "coop") return coop(grade);
   if (t === "titan") return vein();
   if (t === "furnace" && grade > 0) return forge();
   if (t === "adit") return adit(grade);
   if (t === "moto") return metalwork(parked);
   if (t === "oldmoto") return metalwork((b) => wrecked(b, grade || {}));
   if (t === "cell") return cage(grade);
+  if (t === "shop") return shop(grade);
   if (t === "cab") return combine();
   if (t === "ear") return ear();
   if (["wall", "loop", "gate"].includes(t)) return fort(t, grade);

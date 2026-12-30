@@ -1,12 +1,12 @@
 // Whoever has been freed: he goes to the path by which they came in and fights beside the hero, with what is his own. Three
 // times somebody stands in their way, and they have to break through together. First the rules, then his life in the game.
-import { STEPS } from "./data.js";
+import { SPOT, STEPS } from "./data.js";
 import { maxHp } from "./inventory.js";
 import { heavy, reach } from "./blows.js";
 import { inView, lurk } from "./lurk.js";
 import { BLOOD, SPARK, arm, bear, motor, shoot } from "./arms.js";
 import { createCry } from "./cries.js";
-import { nameOf } from "./people.js";
+import { form, nameOf } from "./people.js";
 
 const WHEELS = STEPS.findIndex((v) => v.tasks[0].key === "build:bike");
 // Past the chapter of the bicycle the hero is well armed: then more of them come, and big ones among them.
@@ -15,12 +15,15 @@ const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), gap = (a, b) => Math
 
 // ---------- who stands in their way ----------
 // Every pack in two halves: those who come from ahead, and those who break out of the side when the first ones are there.
-const W = "walker", R = "runner", H = "heavy";
+const W = "walker", R = "runner", H = "heavy", C = "citizen", Q = "sprinter", O = "cop", B = "brute";
 export const PACKS = {
   first: [[[H, W, W], [R]], [[H, W, W], [R, R, W]], [[W, H, W, H], [R, R]]],
   far: [[[H, W, W], [R, R]], [[W, H, W, W], [H, R, R]], [[W, H, W, H], [R, R, W, R]]],
   // Machete, vest and a pistol full of shots: whoever has all that has to use it as well.
   late: [[[H, W, W, H], [R, R, R]], [[W, H, W, H, W], [H, R, R, R]], [[H, W, H, W, H, W], [R, R, H, R, R, H]]],
+  // Out of the shop in the town they slip away while the siren howls: fewer of them, but the strong ones of the town. When the
+  // second ones come it has fallen silent.
+  town: [[[C, C, C], [Q]], [[C, O, C], [Q, Q]], [[O, B, C], [Q, C, Q]]],
   // Who has been out before finds only a few of them.
   again: [[[W, W], [R]], [[W, W, W], [R]]],
 };
@@ -30,7 +33,7 @@ export const PACKS = {
 export const THEN = 3.5, RUSH = 1.6, FURY = 1.75;
 // How often he steps out of the red circle of a heavy one: he has fought for his life before.
 export const DODGE = 0.7;
-export const packsOf = (s, again) => PACKS[again ? "again" : seasoned(s) ? "late" : s.zone > 1 ? "far" : "first"];
+export const packsOf = (s, again) => PACKS[again ? "again" : s.zone === SPOT.shop.zone ? "town" : seasoned(s) ? "late" : s.zone > 1 ? "far" : "first"];
 // After which part of the way they come. The last ones stand before the path itself: they come LAST metres from it.
 export const MARKS = { 3: [0.2, 0.47, 2], 2: [0.34, 2] }, LAST = 11.5;
 // How many have come already when somebody has got so far, for a game that was saved before there were any.
@@ -91,7 +94,7 @@ export function createAlly(g) {
     enter(m, now1, last);
     s.follow.left = g.foes.filter((f) => f.pack).length + rest.length;
     raised = s.follow.wave;
-    if (last) { g.play("roar"); g.shake(0.16); g.banner("Они стоят у самой тропы", "Прорыв"); cry.say(m, "near", { now: true }); }
+    if (last) { g.play("roar"); g.shake(0.16); g.banner(s.zone > 3 ? "Они стоят у самого выхода" : "Они стоят у самой тропы", "Прорыв"); cry.say(m, "near", { now: true }); }
     else cry.say(m, "pack", { n: s.follow.left, now: true });
     g.save();
   }
@@ -236,7 +239,7 @@ export function createAlly(g) {
     if (w.way === "saw") w.bit = list.length ? 0.3 : 0;
     if (!list.length) return;
     if (gap(m, s) < 9) g.shake(w.way === "saw" ? 0.04 : 0.09);
-    g.play(w.way === "saw" ? "hit" : "hew", 0.8);
+    g.play(w.way === "saw" ? "hit" : w.way === "thrust" ? "stab" : "hew", 0.8);
     if (w.way === "cleave") g.burst(list[0].x, 1.2, list[0].z, SPARK, 4, 1.2, 0.035);
     for (const o of list) { const d = Math.max(0.2, gap(o, m)); wound(m, o, n, (o.x - m.x) / d, (o.z - m.z) / d); }
   }
@@ -261,7 +264,7 @@ export function createAlly(g) {
     }
     const fits = gun ? d < w.reach && clean(m, v) : d < w.reach * 0.88 && !g.world.between(m, v);
     if (fits) {
-      if (m.rest <= 0 && (!gun || w.up > 0.8)) { m.act = 1e-4; if (w.way === "cleave") g.play("heave", 0.8); }
+      if (m.rest <= 0 && (!gun || w.up > 0.8)) { m.act = 1e-4; if (w.way === "cleave" || w.way === "thrust") g.play("heave", 0.8); }
       return [go, speed];
     }
     if (go) return [go, speed];
@@ -294,7 +297,7 @@ export function createAlly(g) {
     // For the list on the left: how many still stand in the way, or how often they will still have to break through.
     get tip() {
       const f = s.follow, n = packsOf(s, f.again).length, more = n - (f.wave || 0);
-      return f.left > 0 ? "Отбейтесь вдвоём: осталось " + f.left : free() ? "Путь свободен, выходите вместе" : more === 1 ? "Впереди последние, у самой тропы" : "Держитесь рядом с ним";
+      return f.left > 0 ? "Отбейтесь вдвоём: осталось " + f.left : free() ? "Путь свободен, выходите вместе" : more === 1 ? (s.zone > 3 ? "Впереди последние, у самого выхода" : "Впереди последние, у самой тропы") : "Держитесь рядом";
     },
     // They have agreed: from now on he goes, and those who have heard them come.
     go(m, again) {
@@ -314,7 +317,7 @@ export function createAlly(g) {
       if (f.hp > 0) return;
       f.hp = 0;
       Object.assign(m, { down: true, act: 0, prey: null, back: false, stay: 0 });
-      g.banner("Помогите ему подняться", m.name + " ранен");
+      g.banner(form(m.k, "Помогите ему подняться", "Помогите ей подняться"), m.name + form(m.k, " ранен", " ранена"));
       cry.say(m, "down", { now: true });
     },
     // Whom this one goes for.
