@@ -512,6 +512,8 @@ export function item(k) {
   // Stand-ins until these have a picture of their own.
   const like = { engine: "motor", titanpick: "pick", blade: "machete", titan: "lead" }[k];
   if (like) return item(like);
+  // The home of one of the people: "hut:carpenter".
+  if (k.includes(":")) return { mesh: (at) => { const m = home(...k.split(":")); at?.add(m); return m; } };
   const g = new Kit(), P = Math.PI;
   if (k === "chainsaw") return chainsaw(g, { box, cyl, ball, torus, capsule });
   const handle = (l, r = 0.045) => g.add("wood", cyl, 0xffffff, [0, l / 2 - 0.12, 0], [r * 1.6, l, r * 1.6]);
