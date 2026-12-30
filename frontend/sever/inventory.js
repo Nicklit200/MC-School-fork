@@ -212,7 +212,9 @@ export const level = (s) => {
 export const cureOf = (s, k) => Math.round((ITEMS[k].hp || 0) * (ITEMS[k].quick && rank(s, "health") >= 5 ? 1.25 : 1));
 export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health"))) + (buffed(s, "tough") ? 30 : 0) + (s.home?.grade ? HEARTY : 0);
 // Better ones do the same work: the first of them he has in his hand or in the backpack.
-export const KIN = { axe: ["chainsaw", "axe"], pick: ["titanpick", "pick"] };
+export const KIN = { axe: ["chainsaw", "axe"], pick: ["titanpick", "pick"],
+  // What boards give way to.
+  boards: ["chainsaw", "axe", "crowbar"] };
 export function findTool(s, k) {
   const kin = KIN[k] || [k], bag = s.bag.slice(0, slotCount(s));
   if (kin.includes(s.gear.weapon?.k)) return s.gear.weapon;

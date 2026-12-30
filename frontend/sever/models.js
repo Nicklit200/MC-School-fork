@@ -5,6 +5,7 @@ import tiles from "./tiles.json";
 import { LOOKS } from "./data.js";
 import { apart, rand, reseed } from "./dice.js";
 import { SHELVES, shelf } from "./shelves.js";
+import { lodge, pointer, woodsman } from "./lodge.js";
 import { chainsaw } from "./saw.js";
 import { mine } from "./mine.js";
 import { forge, isTitan, thing, vein } from "./titan.js";
@@ -269,6 +270,7 @@ export function human(o) {
     b.add("plain", cyl, 0x5b6046, [0, 0.52, -0.2], [0.13, 0.4, 0.13], [0, 0, Math.PI / 2]);
     for (const i of [-1, 1]) b.add("plain", box, 0x3b2b1d, [i * 0.115, 0.27, 0.11], [0.04, 0.42, 0.045], [0.06, 0, 0]);
   }
+  o.more?.(b, "torso", w);
   b.mesh(torso);
   // Long coats and gowns hang from the hips.
   if (o.coat) new Kit().add("plain", lathe([[0.17, 0.06], [0.19, -0.1], [0.225, -0.42], [0.235, -0.5], [0.001, -0.48]]), o.coat, [0, 0, 0], [w * 1.02, 1, 0.8]).mesh(hips);
@@ -302,15 +304,19 @@ export function human(o) {
   if (o.beard === 1) h.add("plain", ball, color.setHex(skin).lerp(new T.Color(c), 0.45).getHex(), [0, 0.058, 0.035], [0.17, 0.13, 0.175]);
   if (o.beard === 2) h.add("plain", ball, c, [0, 0.04, 0.045], [0.18, 0.16, 0.18]);
   if (o.beard > 1) h.add("plain", box, c, [0, 0.084, 0.118], [0.082, 0.02, 0.022]);
+  o.more?.(h, "head", w);
   h.mesh(head);
   const arms = [], legs = [];
   for (const i of [-1, 1]) {
     const up = joint(torso, i * 0.212 * w, 0.435), low = joint(up, 0, -0.27), hand = joint(low, 0, -0.27, 0.01);
     const fat = o.jacket ? 1.18 : o.wide ? 1.25 : 1;
-    new Kit().add("plain", capsule(0.062, 0.2), top, [0, -0.13, 0], [fat, 1.12, fat]).add("plain", ball, top, [0, -0.005, 0], [0.135 * fat, 0.15, 0.15 * fat]).mesh(up);
+    const u = new Kit().add("plain", capsule(0.062, 0.2), top, [0, -0.13, 0], [fat, 1.12, fat]).add("plain", ball, top, [0, -0.005, 0], [0.135 * fat, 0.15, 0.15 * fat]);
+    o.more?.(u, "sleeve", w);
+    u.mesh(up);
     const bare = o.bare || (o.torn && i > 0);
     const l = new Kit().add("plain", capsule(0.05, 0.19), bare ? skin : top, [0, -0.11, 0], [bare ? 0.92 : fat, 1, bare ? 0.92 : fat]);
     if (o.jacket) l.add("plain", cyl, o.trim, [0, -0.22, 0], [0.12, 0.045, 0.12]);
+    o.more?.(l, "arm", w);
     l.mesh(low);
     new Kit().add("plain", ball, o.gloves ?? skin, [0, -0.02, 0.01], [0.075, 0.115, 0.095]).add("plain", ball, o.gloves ?? skin, [i * -0.03, -0.005, 0.045], [0.032, 0.075, 0.035]).mesh(hand);
     arms.push({ up, low, hand });
@@ -338,7 +344,7 @@ export function survivor(s) {
 }
 export const FACES = {
   gunsmith: { skin: 0xd39a78, hairColor: 0x8c8a86, hair: 0, beard: 2, top: 0x7a4a34, trim: 0x4a3324, jacket: true, vest: true, pants: 0x4a5058, boots: 0x3a2a20, cap: 0x3f4a44, capTrim: 0x59665c },
-  carpenter: { skin: 0xe0ab86, hairColor: 0x9a4f24, hair: 0, beard: 2, top: 0x9c3b2e, trim: 0x3a2a24, vest: true, pants: 0x3f4a5a, boots: 0x4a3424 },
+  carpenter: { skin: 0xe4b08c, hairColor: 0xb4541c, hair: 0, beard: 2, top: 0xb23a28, pants: 0x46536a, boots: 0x54391f, wide: 1.17, bare: true, more: woodsman },
   smelter: { skin: 0xa8714d, hairColor: 0x1d1a18, hair: 5, beard: 3, top: 0x5a5148, trim: 0x2e2a26, vest: true, pants: 0x35383c, boots: 0x26211e },
 };
 // A crowd is drawn with one mesh per head instead of fifteen: every corner follows exactly one joint.
@@ -718,11 +724,13 @@ function fort(t, grade) {
 }
 // seed: which of the many shelves of its kind it is.
 export function scenery(t, grade = 0, seed) {
+  if (t === "lodge") return lodge(grade);
+  if (t === "arrow") return pointer();
   if (t === "mine") return mine();
   if (t === "titan") return vein();
   if (t === "furnace" && grade > 0) return forge();
   // Stand-ins until these have a picture of their own.
-  if (t === "lodge" || t === "adit" || t === "mine") return scenery("hut", grade, seed);
+  if (t === "adit" || t === "mine") return scenery("hut", grade, seed);
   if (["wall", "loop", "gate"].includes(t)) return fort(t, grade);
   if (SHELVES[t]) { const { b, ends } = shelf(t, grade, seed); return unpack(b, ends, seed); }
   const g = new Kit(), P = Math.PI;
