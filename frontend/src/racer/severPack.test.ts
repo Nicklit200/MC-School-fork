@@ -25,6 +25,8 @@ const game = (home: Goods = {}, bag: Goods = {}, gear: Record<string, string> = 
 }
 const lists = (s: any): (Stack | null)[] => [...s.bag, ...s.chest, ...s.closet, ...Object.values(s.gear)] as never
 const all = (s: any): Goods => stock.tally(lists(s))
+// Every gun with its shots and every blade with what is left of it: moving them about changes nothing of that.
+const marks = (s: any) => lists(s).filter((o) => o?.w).map((o) => o!.k + ' ' + o!.w).sort().join()
 // Where the first one of a kind lies at home.
 const at = (s: any, k: string) => { for (const where of ['chest', 'closet']) { const i = s[where].findIndex((o: Stack) => o?.k === k); if (i >= 0) return [where, i] as const } return ['chest', -1] as const }
 const take = (s: any, k: string, to?: unknown[]) => pack.grab(s, ...at(s, k), to)
@@ -74,6 +76,72 @@ describe('Sever taking along and putting back', () => {
   })
 })
 
+describe('Sever words before an outing', () => {
+  it('takes a sensible part of a pile: five bandages, three meals, one of what is rare', () => {
+    expect(['bandage', 'med', 'kit', 'roast', 'can', 'water', 'berry', 'log', 'nails', 'pistol', 'vest', 'knife'].map(pack.lot)).toEqual([5, 2, 1, 3, 3, 3, 5, 5, 5, 1, 1, 1])
+    // Not more than there is, and of a small backpack not more than it holds.
+    const s = game({ can: 2 })
+    expect(take(s, 'can')).toMatchObject({ n: 2 })
+    const t = game({ can: 9 }, {}, {})
+    t.gear.back = null
+    for (let i = 0; i < 9; i++) t.bag[i] = { k: 'stone', n: 20 } as never
+    t.bag[9] = { k: 'can', n: 9 } as never
+    expect([take(t, 'can'), t.bag[9], inv.sumOf(t.chest, 'can'), take(t, 'can')]).toEqual([{ k: 'can', n: 1, to: [['bag', 9]] }, { k: 'can', n: 10 }, 8, 'full'])
+  })
+
+  it('names what is missing, the worst first, and nothing when he has it all', () => {
+    const s = game()
+    const said = (fog = true) => pack.lacks(s, fog)
+    s.hp = 40
+    expect(said()).toMatch(/^Здоровья мало/)
+    s.hp = 100
+    expect(said()).toBe('Без ножа захват отнимет здоровье')
+    // Where nobody waits in the fog the knife is of no use.
+    expect(said(false)).toBe('Лечиться в пути будет нечем')
+    s.gear.knife = inv.make('knife')
+    expect(said()).toMatch(/^Без оружия/)
+    s.gear.gun = inv.make('pistol')
+    s.gear.quick = inv.make('bandage', 5)
+    expect(said()).toMatch(/^В руке пусто/)
+    s.gear.weapon = inv.make('bat')
+    expect([said(), said(false)]).toEqual(['', ''])
+  })
+
+  it('tells the way: how far, how dangerous, on foot or by bicycle', () => {
+    const bor = ROADS.bor, way = (j: object, place: number, zone = 0) => { const v = pack.route(j, place, zone); return [v.to, v.fog, v.how, v.far, v.word] }
+    expect(way({ road: bor, stop: 1 }, 1)).toEqual([1, true, 'Пешком', bor.length + ' м', ZONES[1].risk])
+    // Another place is on the way: he gets as far as that one.
+    expect(way({ road: bor, stop: 1 }, 3)[0]).toBe(1)
+    expect(way({ road: null, stop: 1 }, 1)).toEqual([1, false, 'Пешком', 'дорога свободна', ZONES[1].risk])
+    // Home through the fog is no walk in the garden.
+    expect(way({ road: bor, stop: 0, back: true }, 0, 1)).toEqual([0, true, 'Пешком', bor.length + ' м', 'Опасно'])
+    const ride = { ...ROADS.depot, by: 'cycle' }
+    expect(way({ road: ride, stop: 3 }, 3)).toEqual([3, true, 'На велосипеде', ride.length + ' м', ZONES[3].risk])
+  })
+
+  it('reminds him of the tool for his task only as long as he has none that does the same work', () => {
+    const s = game({ axe: 1, disc: 3 })
+    expect([pack.needs(s, ['axe']), pack.needs(s, ['pick']), pack.needs(s, ['cutter', 'disc']), pack.needs(s)]).toEqual([['axe'], [], ['disc'], []])
+    // The chainsaw fells trees as well.
+    s.gear.weapon = inv.make('chainsaw')
+    expect(pack.needs(s, ['axe'])).toEqual([])
+    s.gear.weapon = null
+    take(s, 'axe')
+    expect(pack.needs(s, ['axe'])).toEqual([])
+    s.zone = 1
+    expect(pack.needs(s, ['disc'])).toEqual([])
+  })
+
+  it('offers for a place the best there is, for his body also something better than he wears', () => {
+    const s = game({ pistol: 1, crossbow: 1, vest: 1, cap: 1, bandage: 3, med: 1, bigpack: 1 }, {}, { body: 'jacket', head: 'helmet', gun: 'zipgun' })
+    const offers = () => Object.fromEntries(pack.PLACES.map((p: string) => [p, pack.offer(s, p)?.k ?? null]))
+    expect(offers()).toEqual({ knife: null, gun: null, quick: 'med', weapon: null, head: null, body: 'vest', legs: null, feet: null, back: 'bigpack' })
+    expect(pack.takeBest(s).map((v: Stack) => v.k)).toEqual(['med', 'vest', 'bigpack'])
+    expect([worn(s), Object.values(offers()).filter(Boolean)]).toEqual([{ gun: 'zipgun', quick: 'med', head: 'helmet', body: 'vest', back: 'bigpack' }, []])
+    expect(stock.tally(s.closet)).toEqual({ cap: 1, jacket: 1, pack: 1 })
+  })
+})
+
 describe('Sever things on both sides', () => {
   const KINDS = Object.keys(ITEMS)
   // Everything he can do in the window, in any order, and outings in between.
@@ -84,7 +152,8 @@ describe('Sever things on both sides', () => {
     const sum = all(s), add = (k: string, n: number) => { sum[k] = (sum[k] || 0) + n; if (!sum[k]) delete sum[k] }
     for (let i = 0; i < steps; i++) {
       const act = pick(['take', 'take', 'take', 'take', 'to', 'to', 'back', 'back', 'back', 'cell', 'mine', 'best', 'tools', 'shift', 'find', 'find', 'heal', 'trip'])
-      let got: any = null
+      const was = marks(s)
+      let got: any = null, news = act === 'find'
       if (act === 'find') { const k = pick(KINDS), n = 1 + Math.floor(r() * (ITEMS[k].max || 1)), w = ITEMS[k].wear ? 1 + Math.floor(r() * ITEMS[k].wear) : undefined; add(k, n - stock.stow(s, k, n, w)) }
       else if (act === 'take' || act === 'to') {
         const where = r() < 0.8 ? 'chest' : 'closet', full = s[where].map((o: Stack, j: number) => (o ? j : -1)).filter((j: number) => j >= 0), j = full.length ? pick(full) as number : 0, k = s[where][j]?.k
@@ -105,7 +174,7 @@ describe('Sever things on both sides', () => {
         if (r() < 0.6) { const j = s.bag.findIndex((o: Stack) => o && inv.slotOf(o.k)); if (j >= 0) pack.grab(s, 'mine', j) }
         if (r() < 0.3) pack.takeBest(s)
         if (r() < 0.3) pack.giveBack(s, 'gear', pick(Object.keys(s.gear)))
-        if (r() < 0.5) add(f, 1 - inv.give(s, f, 1))
+        if (r() < 0.5) { add(f, 1 - inv.give(s, f, 1)); news = !!ITEMS[f].wear }
         s.zone = 0
         const { lack } = stock.unload(s), now = stock.tally([...s.bag, ...Object.values(s.gear)]) as Goods
         // Clothes he changed on the way count as worn before and as taken along afterwards.
@@ -114,6 +183,7 @@ describe('Sever things on both sides', () => {
       log.push(act + ' ' + JSON.stringify(got))
       if (JSON.stringify(Object.entries(all(s)).sort()) !== JSON.stringify(Object.entries(sum).sort())) expect({ after: log.slice(-4), have: all(s) }).toEqual({ after: log.slice(-4), have: sum })
       try { sound(s) } catch (e) { throw new Error((e as Error).message + ' after ' + log.slice(-4).join(' | ')) }
+      if (!news && marks(s) !== was) expect({ after: log.slice(-4), have: marks(s) }).toEqual({ after: log.slice(-4), have: was })
       // What is refused leaves no trace, what is done says where it went.
       if (typeof got === 'string') expect(['gone', 'full', 'tight', 'back', 'shelf']).toContain(got)
     }
