@@ -801,7 +801,12 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .plate[data-k="smelter"] { --own: #86bdd2; }
 .plate[data-k="mechanic"] { --own: #b9c46a; }
 .plate.wait, .plate.loose::after { visibility: hidden; }
-#hint { max-width: 12em; text-align: center; font-weight: 600; }
+.plate[data-k="gold"] { --own: var(--gold); }
+/* The first heavy blow: only the button that helps is to be seen. */
+#hint { max-width: none; white-space: nowrap; font-size: 1.3em; font-weight: 600; }
+.hinting .round:not(.glow) { opacity: 0.16; }
+.hinting .round.glow { background: #98741a; border-color: #ffd76a; animation: press 0.32s ease-in-out infinite alternate; }
+@keyframes press { from { transform: scale(1); } to { transform: scale(1.14); box-shadow: 0 0 22px #ffd76a; } }
 /* Something has to be decided: two buttons right under his words. */
 .plate.asks { max-width: none; min-width: 14.5em; }
 .asks p { max-width: 19em; width: 0; min-width: 100%; }
@@ -809,6 +814,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .asks button { flex: 1 1 auto; min-height: 46px; height: auto; padding: 0 0.7em; gap: 0.5em; white-space: nowrap; font-size: 1.02em; pointer-events: auto; background: #101a18f2; border: 1px solid #ffffff3a; text-shadow: inherit; }
 .asks .gold { flex-grow: 2; text-transform: none; background: #98741a; border-color: #f0c050; color: #fff3cf; font-weight: 600; }
 .asks button:active { filter: brightness(1.35); }
+/* The smallest phones: between the tasks and the map there is not more room than that. */
+@media (max-width: 800px) { .plate.asks { min-width: 0; font-size: 1.08em; } .asks button { padding: 0 0.55em; font-size: 1em; } }
 .asks kbd { display: none; padding: 0 0.4em; border: 1px solid currentColor; border-radius: 3px; font: inherit; font-size: 0.8em; opacity: 0.75; }
 @media (hover: hover) and (pointer: fine) { .asks kbd { display: block; } .asks button:hover { background: #24453f; } .asks .gold:hover { background: #b08a24; } }
 @keyframes chatter { from { opacity: 0; } }

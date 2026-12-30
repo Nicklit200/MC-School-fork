@@ -246,7 +246,7 @@ describe('Sever people at home', () => {
     v.run(120, () => expect([Math.abs(p.o.x + 2) < 2, Math.abs(p.o.z - 14) < 2, stuckIn(v.world, p)]).toEqual([true, true, false]))
   })
 
-  it('wait at the fire as long as nobody has told them where they may live', () => {
+  it('wait beside the hero and then at the fire as long as nobody has told them where they may live', () => {
     const all = folk(ALL) as any
     // The tent was put somewhere for the time being, long ago, and the game was opened again since then.
     all.smelter = { ...all.smelter, t: 0, raw: 1 }
@@ -254,6 +254,10 @@ describe('Sever people at home', () => {
     // Nothing about his tent tells who he is.
     expect([p.home.t, p.home.fill, v.of('gunsmith').home.fill]).toEqual(['camp', 'guest', 'gunsmith'])
     let talks = 0
+    // He has come home with the hero and stands beside him, with room over his head.
+    expect([p.at.id, Math.abs(Math.hypot(p.o.x - v.s.x, p.o.z - v.s.z) - 2.4) < 0.1]).toEqual(['side', true])
+    expect((p.o.x - v.s.x) * Math.sin(0.62) + (p.o.z - v.s.z) * Math.cos(0.62)).toBeGreaterThan(-0.6)
+    v.run(60)
     v.run(1500, () => {
       if (v.life.talk) { talks++; expect(v.life.talk.who).not.toContain(p) }
       expect(v.life.list.some((q: any) => q !== p && q.at?.pal === p)).toBe(false)
@@ -353,7 +357,7 @@ describe('Sever talks', () => {
   it('are shown over the head of the one who speaks, one line after the other', () => {
     const v = village({ x: -1.4, z: 3.6 }), lines: string[] = [], names: string[] = []
     v.life.hush = 0
-    v.run(300, () => { const el = document.getElementById('chatter') as HTMLElement; if (v.life.talk && !el.hidden && el.textContent !== lines.at(-1)) { lines.push(el.textContent as string); names.push(el.className) } })
+    v.run(300, () => { const el = document.getElementById('chatter') as HTMLElement; if (v.life.talk && !el.hidden && el.textContent !== lines.at(-1)) { lines.push(el.textContent as string); names.push(el.dataset.k as string) } })
     expect(lines.length).toBeGreaterThan(1)
     for (const [i, l] of lines.entries()) expect(l.startsWith((FOLK as any)[names[i]].name), l).toBe(true)
   })
@@ -469,6 +473,7 @@ describe('Sever people in the game', () => {
   })
 
   it('can be talked to wherever they are: with the hand and by a tap on them', () => {
+    const plate = () => [...document.querySelectorAll<HTMLElement>('.plate')].filter((e) => !e.hidden).map((e) => e.textContent).join()
     const p = g.life.list[1]
     Object.assign(p.o, { x: 0, z: 13.4 })
     Object.assign(p, { at: null, way: null, aside: null })
@@ -476,14 +481,17 @@ describe('Sever people in the game', () => {
     g.face(-Math.PI / 2)
     expect(g.nearest()).toBe(p.o)
     g.use()
-    expect([g.panel.mode, document.querySelector('.dialog')?.textContent?.includes('Егор, плотник')]).toEqual(['dialog', true])
-    g.panel.close(true)
+    run(0.1)
+    // No window: one plate over his head with what he needs.
+    expect([g.panel.mode, plate().includes('Егор'), plate().length > 12]).toEqual([null, true, true])
+    g.bubble.hush()
     Object.assign(s, { x: 9, z: 13.4 })
     run(0.5)
     g.walkTo(p.o, p.o)
     run(4)
-    expect([g.panel.mode, document.querySelector('.dialog')?.textContent?.includes('Егор, плотник')]).toEqual(['dialog', true])
-    g.panel.close(true)
+    // No window: one plate over his head with what he needs.
+    expect([g.panel.mode, plate().includes('Егор'), plate().length > 12]).toEqual([null, true, true])
+    g.bubble.hush()
   })
 
   it('open the gate for themselves, are gone in a fight and stand still while he builds', () => {

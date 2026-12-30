@@ -370,7 +370,7 @@ describe('Sever siege', () => {
     expect([t > 2.2, t < 4.2, heard.filter(([k]) => k === 'bar').length, heard.some(([k]) => k === 'break')]).toEqual([true, true, 1, false])
     // He comes out of the house and does not stand beside the hero out of nothing.
     expect([g.mate.k, g.mate.z < o.z + 1.2, Math.abs(g.mate.x - o.x) < 1, o.g.userData.light.visible]).toEqual(['carpenter', true, true, true])
-    expect(run(8, () => { others(); g.animate(DT); return title() })).not.toBeNull()
+    expect(run(8, () => { others(); g.animate(DT); return g.moment.on })).not.toBeNull()
     expect([g.mate.z > o.z + 1.4, s.follow.k, o.empty]).toEqual([true, 'carpenter', true])
   })
 
@@ -455,14 +455,15 @@ describe('Sever siege', () => {
     alone()
     before()
     run(0.2)
-    expect($('#tip').textContent).toBe('Позвать его')
+    // He stands before his open door and asks, see severBubble.test.ts. One word is enough.
+    run(6, () => g.bubble.seen)
+    run(0.3)
+    expect($('#tip').textContent).toBe('Позвать')
     expect((signal(s, 'lodge') as any).text).not.toBe(WORDS.lodge.win)
-    g.use(g.nearest())
-    expect([g.mate.z < o.z + 1.2, s.follow.k]).toEqual([true, 'carpenter'])
-    run(6, title)
-    expect(title()).toBe('Он свободен')
-    answer()
-    expect(g.foes.length).toBe(0)
+    g.invite.call()
+    expect(s.follow.k).toBe('carpenter')
+    run(6, () => s.follow.go)
+    expect([s.follow.go, g.foes.length, title()]).toEqual([1, 0, null])
   }, 40000)
 
   it('the post at the path points to him, his words stand at the button, and it takes the hand from nothing else', () => {
