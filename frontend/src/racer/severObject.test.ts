@@ -9,6 +9,8 @@ import { SPOTS, MINES } from '../../sever/bunker.js'
 import { DID, SAYS7, errand } from '../../sever/vault.js'
 // @ts-ignore: plain JS game module
 import { WHY, grounded } from '../../sever/cycle.js'
+// @ts-ignore: plain JS game module
+import { ROADS, foesOf } from '../../sever/roads.js'
 
 // The bunker in the real game without a picture, as in severKinds.test.ts: a robot moves the clock and uses the hand button.
 vi.hoisted(() => {
@@ -28,7 +30,7 @@ vi.mock('three', async (load) => {
   class WebGLRenderer {
     domElement = document.createElement('canvas'); shadowMap = {}; info = { render: {}, memory: {}, programs: [] }
     getPixelRatio() { return 1 }
-    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {}
+    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {} compile() {} initTexture() {}
   }
   class TextureLoader {
     constructor(private manager: any) {}
@@ -36,6 +38,9 @@ vi.mock('three', async (load) => {
   }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+
+// The pictures of the big places cannot be loaded here, so a trip would never end.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 let g: any, s: any
 const DT = 1 / 30, D = Math.hypot
@@ -416,6 +421,7 @@ describe('Sever bunker: there and back', () => {
 })
 
 describe('Sever bunker: words and old saves', () => {
+  const motor = () => ({ t: 'moto', x: 3, z: 6, rot: 0, store: Array(30).fill(null) })
   it('says little, never with a long dash, and never more than fits over his head', () => {
     for (const [k, t] of Object.entries(SAYS7) as [string, string][]) { expect(t.length, k).toBeLessThanOrEqual(48); expect(t, k).not.toMatch(/[—–]/) }
   })
@@ -441,4 +447,32 @@ describe('Sever bunker: words and old saves', () => {
     expect([old.zone, errand(old)]).toEqual([2, null])
     expect(Object.values(DID).every((k: any) => !old.count[k])).toBe(true)
   })
+
+  it('takes him there and home again on the motorcycle, and over the army road as long as somebody waits on it', async () => {
+    const free = (...ids: string[]) => Object.fromEntries((Object.values(ROADS) as any[]).filter((r) => r.groups.length && !ids.includes(r.id)).map((r) => { const dead = r.groups.flatMap(foesOf); return [r.id, { v: 2, of: dead.length, been: true, open: true, dead }] }))
+    if (g.panel.mode) g.panel.close(true)
+    Object.assign(s, { zone: 0, l: 0, x: 4.6, z: 4.4, hp: 100, food: 100, water: 100, step: 99, wave: 0, raid: null, follow: null, folk: {}, built: [motor()], bag: Array(20).fill(null), roads: free(), cycle: { ...s.cycle, out: false, tank: 0, pick: 'moto' } })
+    s.chest.fill(null)
+    s.chest[0] = { k: 'fuel', n: 1 }
+    g.load()
+    g.travel(7)
+    await until(() => s.zone === 7 && !g.paused, 8000)
+    expect([s.cycle.out, inv.sumOf(s.chest, 'fuel'), g.world.objects.some((o: any) => o.t === 'moto')]).toEqual(['moto', 0, true])
+    expect([s.x, s.z]).toEqual(g.world.start)
+    alone()
+    // One canister lasts there and back.
+    g.travel(0)
+    await until(() => s.zone === 0 && !g.paused, 8000)
+    expect(s.cycle.out).toBe(false)
+    // Now the road is full: he has to ride through them himself.
+    if (g.panel.mode) g.panel.close(true)
+    alone()
+    Object.assign(s, { roads: free('bunker') })
+    s.chest[0] = { k: 'fuel', n: 1 }
+    g.travel(7)
+    await until(() => g.runner || s.zone === 2, 8000)
+    if (!g.runner) { await until(() => s.zone === 2 && !g.paused, 8000); alone(); expect(s.cycle.out).toBe('moto'); g.travel(7) }
+    await until(() => g.runner, 8000)
+    expect([g.runner.run.road, g.runner.run.by]).toEqual(['bunker', 'moto'])
+  }, 60000)
 })
