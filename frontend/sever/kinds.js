@@ -378,10 +378,11 @@ export function createKinds(g) {
   function greet(f) {
     const [name, text] = TOLD[f.kind], hue = "#" + HUES[f.kind].toString(16).padStart(6, "0");
     s.count["met:" + f.kind] = 1;
-    named = { f, t: 3.4 };
+    // The one who has a bar of his own above needs no plate as well.
+    named = f.kind === "commandant" ? null : { f, t: 3.4 };
     plate.textContent = name;
     line.innerHTML = "<b>" + name + "</b>" + text;
-    for (const el of [plate, line]) { el.style.setProperty("--hue", hue); el.hidden = false; }
+    for (const el of [plate, line]) { el.style.setProperty("--hue", hue); el.hidden = el === plate && !named; }
     // Between the tasks and the small map, under the bar of whoever he fights: nothing on the ground is hidden there.
     const side = (id, k) => document.getElementById(id)?.getBoundingClientRect()[k] || 0, from = max(side("quest", "right"), side("me", "right")) + 8, to = side("map", "left") - 8;
     if (to - from > 160) Object.assign(line.style, { left: (from + to) / 2 + "px", maxWidth: to - from + "px" });
@@ -512,6 +513,8 @@ export function createKinds(g) {
       if (!line.hidden) line.style.opacity = min(1, tip * 2.5);
     },
     // Another place, or the same one again.
+    // He is dead: his gas goes with him.
+    gone(f) { if (f.kind === "commandant") chief.clear(); },
     clear() { chief.clear(); waves.length = balls.length = pools.length = 0; shove = named = null; burnt = scorched = 0; reel = tip = 0; plate.hidden = line.hidden = true; px = s.x; pz = s.z; vx = vz = 0; },
     get puddles() { return pools; },
     get clouds() { return chief.clouds; },
