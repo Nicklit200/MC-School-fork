@@ -1,7 +1,7 @@
 // The window of the board with the plans: the house as it stands and as it could be, what that is good for, who has to be
 // there for it, and what it takes. When it is built: what it gives now.
 import { FOLK, HEARTY, STURDY } from "./data.js";
-import { canRaise, count, isFort, maxHp, missing, nextLevel } from "./inventory.js";
+import { canRaise, isFort, maxHp, missing, nextLevel, sumOf } from "./inventory.js";
 import { SOURCES } from "./income.js";
 import { num } from "./guns.js";
 import { glyph } from "./icons.js";
@@ -13,10 +13,12 @@ const bottles = (n) => num(n, "бутылка", "бутылки", "бутыло�
 
 // Why nothing can be built just now, or nothing.
 export const hindered = (s) => (s.wave ? "Сначала отбейте атаку" : s.zone ? "Вернитесь домой: строить можно только там" : "");
-// What the pump has done: how much lies on the shelves, how much waits for a place there, and when the next one comes.
+// So many bottles the pump keeps ready at home: the rule itself knows only when it is enough.
+export const KEEPS = Array.from({ length: 50 }, (_, i) => i + 1).find((n) => SOURCES.pump.full?.({ chest: [{ k: "water", n }] })) || 0;
+// How much water lies on the shelves, whether that is enough, how much waits for a place there, and when the next one comes.
 export function water(s) {
-  const { every } = SOURCES.pump, q = s.income.pump || { t: s.time, wait: 0 }, home = count({ ...s, zone: 0 }, "water"), wait = q.wait + Math.floor((s.time - q.t) / every), part = ((s.time - q.t) % every) / every;
-  return { home, wait: Math.min(SOURCES.pump.most, wait), part, next: every * (1 - part) };
+  const { every, most, full } = SOURCES.pump, q = s.income.pump || { t: s.time, wait: 0 }, past = s.time - q.t, part = (past % every) / every;
+  return { home: sumOf(s.chest, "water"), enough: !!full?.(s), wait: Math.min(most, q.wait + Math.floor(past / every)), part, next: every * (1 - part) };
 }
 // What the button with the hand says about the board and the pump, or nothing.
 export const said = (s, o) => (o?.t === "board" ? "Доска с планами" + (!hindered(s) && canRaise(s, s.home) ? ": можно построить крепкий дом" : " дома") : o?.t === "well" && s.home.grade ? "Напиться у насоса" : "");
@@ -24,20 +26,22 @@ export function plans(s, { art, btn, mats, views }) {
   const next = nextLevel(s.home), who = next && FOLK[next.who], here = next && !!s.folk[next.who], every = SOURCES.pump.every;
   const paper = (inner, cls = "") => '<div class="sheet ' + cls + '">' + inner + "</div>", house = (grade, text) => "<figure>" + img(views.house(grade, s.mended)) + "<figcaption>" + text + "</figcaption></figure>";
   const boon = (pic, title, text) => "<li>" + pic + "<p><b>" + title + "</b>" + text + "</p></li>";
-  const boons = '<ul class="boons">' + boon(art("med"), "+" + HEARTY + " здоровья", "дома и в пути") + boon(art("gate"), "+" + MORE + "% к стенам", "и к воротам тоже") + boon(img(views.pump(), "art"), "Своя вода", "бутылка за " + Math.round(every / 60) + " мин") + "</ul>";
+  const boons = '<ul class="boons">' + boon(art("med"), "+" + HEARTY + " здоровья", "дома и в пути") + boon(art("gate"), "+" + MORE + "% к стенам", "и к воротам тоже") + boon(art("pump"), "Своя вода", KEEPS ? "до " + KEEPS + " бутылок" : "бутылка за " + Math.round(every / 60) + " мин") + "</ul>";
   const left = (pictures) => '<section class="draft"><header>' + glyph("home") + "<h2>Доска с планами</h2></header>" + pictures + boons + "</section>";
+  const twin = () => paper(house(0, "Сейчас") + '<svg class="turns" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9h10V4l8 8-8 8v-5H3Z"/></svg>' + house(1, "После"));
+  if (!next && !s.home.grade) return left(twin()) + '<section class="plan house"><h1>Крепкий дом</h1><p>Чертёж готов, а строить пока некому.</p></section>';
   if (!next) {
-    const { home, wait, part, next: rest } = water(s), forts = s.built.filter(isFort).length, full = wait > 0;
+    const { home, enough, wait, part, next: rest } = water(s), forts = s.built.filter(isFort).length, full = !enough && wait > 0;
     const row = (pic, name, value, more = "") => '<li>' + pic + "<p><b>" + name + "</b>" + more + "</p><em>" + value + "</em></li>";
     return left(paper(house(1, "Ваш дом"), "one")) + '<section class="plan house done"><h1>Крепкий дом</h1><div class="who ok">' + img(views.face("carpenter"), "face") + "<p><b>" + FOLK.carpenter.name + "</b>«Стены не скрипят, вода сама идёт. Давно я так не спал»</p></div><h3>Что дом даёт сейчас</h3><ul class=\"gives\">" +
       row(art("med"), "Ваше здоровье", maxHp(s), "<span>дом добавил " + HEARTY + "</span>") +
       row(art("gate"), "Стены и ворота", "+" + MORE + "%", "<span>" + (forts ? "стоят на базе: " + forts : "пока не построены") + "</span>") +
-      row(img(views.pump(), "art"), "Вода на складе", home, "<span>" + (full ? "ждёт места: " + bottles(wait) : "следующая через " + minutes(rest)) + "</span>") + "</ul>" +
-      '<i class="line drip' + (full ? " full" : "") + '"><i style="width:' + Math.round(100 * (full ? 1 : part)) + '%"></i></i>' + (full ? '<p class="note bad">На складе нет места. Поставьте ещё полку, и вода придёт сама.</p>' : '<p class="note">Бутылка воды приходит на склад каждые ' + minutes(every) + " игры. Пить у насоса можно всегда.</p>") + "</section>";
+      row(art("pump"), "Вода на складе", home, "<span>" + (enough ? "запас полон" : full ? "ждёт места: " + bottles(wait) : "следующая через " + minutes(rest)) + "</span>") + "</ul>" +
+      '<i class="line drip' + (full ? " full" : "") + '"><i style="width:' + Math.round(100 * (enough || full ? 1 : part)) + '%"></i></i>' + (full ? '<p class="note bad">На складе нет места. Поставьте ещё полку, и вода придёт сама.</p>' : '<p class="note">Насос сам приносит бутылку за ' + minutes(every) + (KEEPS ? ", пока на складе их меньше " + KEEPS : "") + ". Пить у насоса можно всегда.</p>") + "</section>";
   }
   const leads = s.follow?.k === next.who, shut = hindered(s), short = missing(s, next.cost).length, seek = !here && !leads && line(s, next.who)?.id === "find";
   const man = '<div class="who' + (here ? " ok" : "") + '">' + img(views.face(next.who), "face") + "<p><b>" + (here ? who.name + ", " + who.job : "Нужен " + who.job) + "</b>" + (here ? "Живёт у вас и готов строить" : leads ? "Он идёт с вами. Доведите его до дома" : big(who.seek)) + "</p>" + glyph(here ? "check" : "lock") + "</div>";
-  const why = shut || (!here ? "" : short ? "Не хватает материалов" : "");
-  return left(paper(house(0, "Сейчас") + '<svg class="turns" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9h10V4l8 8-8 8v-5H3Z"/></svg>' + house(1, "После"))) + '<section class="plan house"><h1>Крепкий дом</h1>' + man + mats(next.cost) + (why ? '<p class="why">' + why + "</p>" : "") +
+  const why = shut || (!here ? "" : short ? "Не хватает материалов" : "") || (here || leads || seek ? "" : "Сначала найдите: " + who.job);
+  return left(twin()) + '<section class="plan house"><h1>Крепкий дом</h1>' + man + mats(next.cost) + (why ? '<p class="why">' + why + "</p>" : "") +
     "<footer>" + (seek && !shut ? btn("seek:" + next.who, "Показать дорогу", "gold wide") : btn("strengthen", "Построить", "gold wide", !!shut || !canRaise(s, s.home))) + "</footer></section>";
 }

@@ -320,6 +320,7 @@ export function createViews(shoot, cam) {
   const from = (x, y, z, far) => () => { cam.position.set(x + 0.349 * far, y + 0.8 * far, z + 0.488 * far); cam.lookAt(x, y, z); };
   return {
     house(grade, mended) { const id = "house" + grade + mended; return seen[id] || take(id, model(grade, mended), 640, 640, from(10, 0.15, -6.5, 37.4)); },
+    manor() { return seen.manor || take("manor", model(1), 200, 200, from(10, 0.15, -6.5, 38)); },
     pump() { return seen.pump || take("pump", drawn([{ x: 0, z: 0, draw: (q) => pump(q, true) }]), 200, 200, () => { cam.position.set(3.2, 4.3, 5.6); cam.lookAt(0, 0.78, 0); }); },
     face(k) { return seen["face" + k] || take("face" + k, human(FACES[k]).g, 200, 200, () => { cam.position.set(0.5, 1.72, 2.1); cam.lookAt(0, 1.52, 0); }); },
   };

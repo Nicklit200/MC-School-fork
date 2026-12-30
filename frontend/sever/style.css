@@ -276,6 +276,12 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .story li.ok svg { color: #4bd34e; }
 .story li b { margin-left: auto; font-weight: 500; }
 .story .note { margin-top: auto; }
+.folk li { align-items: flex-start; gap: 0.8em; font-size: 1em; padding: 0.5em 0.6em; background: #0c151380; }
+.folk li > span { flex: 1; display: grid; gap: 0.15em; line-height: 1.25; }
+.folk li b { margin: 0; color: var(--ink); }
+.folk li small { color: var(--dim); }
+.folk li button { flex: none; min-width: 8em; min-height: 44px; font-size: 0.86em; background: #16211eb0; }
+.folk li button.on { color: #ffe2a0; border: 1px solid var(--gold); }
 .atlas { position: relative; flex: 1; border: 1px solid #ffffff22; overflow: hidden; }
 .atlas > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pin { position: absolute; transform: translate(-50%, -0.9em); flex-direction: column; text-shadow: 0 1px 3px #000; }
@@ -707,6 +713,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .brought i b { font-weight: 500; }
 .brought .rest { align-content: center; color: var(--dim); }
 .brought .rest b { font-size: 1.3em; color: var(--ink); }
+.brought ul { list-style: none; margin: 0.5em 0 0; padding: 0; display: grid; gap: 0.15em; font-size: 0.95em; line-height: 1.25; }
+.brought ul b { margin-right: 0.5em; font-weight: 500; color: #bff5ea; }
 .brought p { max-width: 26em; margin: 0.5em auto 0; font-size: 0.95em; line-height: 1.25; }
 @media (prefers-reduced-motion: reduce) { .brought, .brought i { animation: none; } }
 

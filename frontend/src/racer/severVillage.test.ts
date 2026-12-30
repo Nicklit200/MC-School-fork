@@ -4,11 +4,11 @@ import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as people from '../../sever/people.js'
 // @ts-ignore: plain JS game module
-import { SOURCES, income } from '../../sever/income.js'
+import { SOURCES, income, presents } from '../../sever/income.js'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
-import { BUILDS, FOLK, HEARTY, ITEMS, LEVELS, ORES, RECIPES, STURDY } from '../../sever/data.js'
+import { BUILDS, FOLK, HEARTY, ITEMS, LEVELS, ORES, RECIPES, STEPS, STURDY } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { ROADS } from '../../sever/roads.js'
 
@@ -28,7 +28,7 @@ describe('Sever people', () => {
       expect([p.name, p.of, p.job, p.title, p.line, p.seek, p.hid, p.home.length].every(Boolean), k).toBe(true)
       expect(BUILDS[p.at] && LEVELS[p.at][0].who, k).toBe(k)
       expect(t.call.map((v: string) => typeof v), k).toEqual(['string', 'string', 'string'])
-      expect([t.open, t.busy, t.free, t.meet, t.last, t.ask, t.take, t.gift, t.later].every((v) => typeof v === 'string' && v.length > 3), k).toBe(true)
+      expect([t.open, t.busy, t.free, t.again, t.enter, t.meet, t.last, t.horde, t.ask, t.gift].every((v) => typeof v === 'string' && v.length > 3), k).toBe(true)
       if (p.tool) expect(t.need, k).toMatch(/нужн?а?е?н? /)
       for (const [i, n] of [...p.gifts, ...(p.brings || [])]) expect([!!ITEMS[i], n > 0], k + i).toEqual([true, true])
       // Nobody speaks with a long dash.
@@ -37,9 +37,19 @@ describe('Sever people', () => {
     expect(new Set(Object.values(FOLK).map((p: any) => p.line)).size).toBe(Object.keys(FOLK).length)
   })
 
-  it('the carpenter: smoke over the wood once the saw stands, then step by step to the strong house', () => all(() => {
-    const s = game(), id = () => people.line(s, 'carpenter')?.id
-    expect(id()).toBeUndefined()
+  it('the carpenter: smoke over the wood from the sixth chapter on, then step by step to the strong house', () => all(() => {
+    const s = game(), id = () => people.line(s, 'carpenter')?.id, chapter = STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === 'craft:spear'))
+    s.step = chapter - 1
+    // The lodge stands there from the beginning, only nobody has told him of it.
+    expect([id(), people.waits(s, 'carpenter')]).toEqual([undefined, true])
+    s.built.push({ t: 'saw' })
+    expect(id()).toBe('find')
+    s.built = []
+    s.step = chapter
+    expect(id()).toBe('find')
+    s.folk = home('carpenter')
+    expect(people.line(s, 'carpenter')).toMatchObject({ id: 'bench', goal: 'build:saw' })
+    s.folk = {}
     s.built.push({ t: 'saw' })
     expect(people.line(s, 'carpenter')).toMatchObject({ id: 'find', goal: 'lodge:1', line: 'wood', title: 'Плотник', who: 'carpenter' })
     s.follow = { k: 'carpenter', hp: 100 }
@@ -68,19 +78,25 @@ describe('Sever people', () => {
     s.folk = home('carpenter')
     expect(id()).toBeUndefined()
     s.roads = freed('bor')
+    expect(id()).toBeUndefined()
+    // First things first: the carpenter's table and the first pistol want the same coal.
+    s.built.push({ t: 'saw', grade: 1 })
+    s.count['craft:pistol'] = 1
     expect(id()).toBe('find')
     Object.assign(s.folk, home('smelter'))
     expect(id()).toBe('up2')
     s.built[0].grade = 1
-    expect(id()).toBe('mine')
-    s.built.push({ t: 'mine' })
     expect(id()).toBe('titan')
     s.count['craft:titanbar'] = 1
+    expect(id()).toBe('tool')
+    s.count['craft:blade'] = 1
+    expect(id()).toBe('mine')
+    s.built.push({ t: 'mine' })
     expect(id()).toBeUndefined()
   }))
 
   it('are not spoken of before they are in the game', () => {
-    const s = game({ built: [{ t: 'furnace' }], folk: home('carpenter'), roads: freed('bor') }), soon = Object.keys(FOLK).filter((k) => FOLK[k].soon)
+    const s = game({ built: [{ t: 'furnace' }], folk: home('carpenter'), roads: freed('bor'), count: { 'craft:pistol': 1 } }), soon = Object.keys(FOLK).filter((k) => FOLK[k].soon)
     for (const k of soon) {
       expect([people.line(s, k), people.waits(s, k)], k).toEqual([null, false])
       expect([...Object.values(RECIPES), ...Object.values(BUILDS)].filter((r: any) => r.who === k).some((r) => inv.known(r)), k).toBe(false)
@@ -128,8 +144,6 @@ describe('Sever tools of one kind', () => {
     expect(inv.findTool(s, 'axe')).toBeNull()
     s.bag[3] = inv.make('axe')
     expect(inv.findTool(s, 'axe').k).toBe('axe')
-    s.bag[1] = inv.make('titanaxe')
-    expect(inv.findTool(s, 'axe').k).toBe('titanaxe')
     s.bag[2] = inv.make('chainsaw')
     expect([inv.findTool(s, 'axe').k, inv.findTool(s, 'pick')]).toEqual(['chainsaw', null])
     s.gear.weapon = inv.make('axe')
@@ -143,18 +157,24 @@ describe('Sever income', () => {
 
   it('the mine brings a piece now and then right onto the shelves, and only so many wait while he is away', () => {
     const s = s0({ built: [{ t: 'mine', x: 0, z: 0, rot: 0 }] }), { every, most } = SOURCES.mine
-    expect(income(s)).toEqual({})
-    s.time += every * 2.5
-    expect(income(s)).toEqual({ mine: { [ORES[0]]: 1, [ORES[1]]: 1 } })
-    expect([inv.sumOf(s.chest, ORES[0]), inv.sumOf(s.chest, ORES[1]), income(s)]).toEqual([1, 1, {}])
+    const all = () => Object.values((income(s).mine || {}) as Record<string, number>).reduce((a, n) => a + n, 0)
+    // The first one comes out at once, so that he sees what he has built.
+    expect(income(s)).toEqual({ mine: { [ORES[0]]: 1 } })
+    s.time += every * 1.5
+    expect([income(s), inv.sumOf(s.chest, ORES[1]), income(s)]).toEqual([{ mine: { [ORES[1]]: 1 } }, ORES[1] === ORES[0] ? 2 : 1, {}])
     // Nothing of the half piece is lost.
     s.time += every * 0.5
     expect(Object.keys(income(s))).toEqual(['mine'])
+    // Standing at home is no way to get rich: after so many it waits until he has been out.
+    let n = 3
+    for (let i = 0; i < 60; i++) { s.time += every; n += all() }
+    expect(n).toBe(SOURCES.mine.trip)
+    s.trips++
     s.zone = 2
     s.time += every * 50
     expect(income(s)).toEqual({})
     s.zone = 0
-    expect(Object.values(income(s).mine as Record<string, number>).reduce((a, n) => a + n, 0)).toBe(most)
+    expect(all()).toBe(most)
   })
 
   it('waits when the shelves are full, and goes on where it stopped after a new start', () => {
@@ -178,5 +198,57 @@ describe('Sever income', () => {
     income(s)
     s.time += SOURCES.pump.every
     expect([income(s), inv.sumOf(s.chest, 'water')]).toEqual([{ pump: { water: 1 } }, 1])
+    // A few bottles are enough, then it rests until he has drunk some.
+    for (let i = 0; i < 20; i++) { s.time += SOURCES.pump.every; income(s) }
+    expect([inv.sumOf(s.chest, 'water'), s.income.pump.wait]).toEqual([4, SOURCES.pump.most])
+    inv.take(s, 'water', 2)
+    expect(income(s)).toEqual({ pump: { water: 1 } })
+  })
+
+  it('everybody at home makes one small thing now and then, right onto the shelves', () => {
+    const s = s0({ folk: { ...home('gunsmith'), ...home('carpenter') } }), [a, b] = [FOLK.gunsmith.gifts, FOLK.carpenter.gifts]
+    expect(presents(s)).toEqual([['gunsmith', ...a[0]], ['carpenter', ...b[0]]])
+    expect([inv.sumOf(s.chest, a[0][0]), inv.sumOf(s.chest, b[0][0]), presents(s)]).toEqual([a[0][1], b[0][1], []])
+    s.time += FOLK.carpenter.pause
+    expect(presents(s)).toEqual([['carpenter', ...b[1]]])
+    s.time += FOLK.gunsmith.pause
+    expect(presents(s)).toEqual([['gunsmith', ...a[1]], ['carpenter', ...b[2]]])
+    s.zone = 1
+    s.time += FOLK.gunsmith.pause
+    expect(presents(s)).toEqual([])
+    s.zone = 0
+    // Nothing is lost where there is no room for it.
+    s.chest = Array(15).fill(null).map(() => ({ k: 'cloth', n: 20 }))
+    expect(presents(s)).toEqual([])
+    s.chest.fill(null)
+    expect(presents(s)).toHaveLength(2)
+  })
+})
+
+describe('Sever games from before the village', () => {
+  it('are told once that somebody can be found', () => {
+    const s = game({ count: { 'open:chest': 1 } }) as any
+    delete s.home
+    delete s.income
+    const now = again(s)
+    expect([now.news, now.home, now.income]).toEqual([{ folk: true }, { t: 'house', grade: 0 }, {}])
+    delete now.news
+    expect(again(now).news).toBeUndefined()
+    // Who has not even seen his house learns of it in the course of the story.
+    expect(again({ ...s, count: {} }).news).toBeUndefined()
+  })
+})
+
+describe('Sever titanium', () => {
+  it('takes its whole time to grow again, while of other veins some are back by luck', () => {
+    const s = game({ zone: 2 }) as any
+    for (let i = 0; i < 60; i++) { s.time += 1.37; inv.gone(s, '2:' + i, true, i < 30) }
+    inv.regrow(s, 2)
+    const left = Object.keys(s.taken).map((k) => +k.slice(2))
+    expect(left.filter((i) => i < 30)).toHaveLength(30)
+    expect(left.filter((i) => i >= 30).length).toBeLessThan(27)
+    s.time += 800
+    inv.regrow(s, 2)
+    expect(s.taken).toEqual({})
   })
 })
