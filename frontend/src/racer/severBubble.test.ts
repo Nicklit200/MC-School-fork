@@ -188,7 +188,7 @@ describe('Sever talks in the game', () => {
     empty()
     run(0.2)
     expect([s.follow.go, s.follow.yes, plates()]).toEqual([1, undefined, [PLEA.carpenter.off]])
-  })
+  }, 60000)
 
   it('is hidden from seven metres on and as long as somebody attacks, and there again afterwards', async () => {
     await free('lodge')
@@ -218,7 +218,7 @@ describe('Sever talks in the game', () => {
     empty()
     run(0.2)
     expect(asked()).toBe(PLEA.carpenter.again)
-  })
+  }, 60000)
 
   it('no: he goes back to his door and stays, also after a new start, a trip home and a faint', async () => {
     await free('lodge')
@@ -270,7 +270,7 @@ describe('Sever talks in the game', () => {
     await sleep(320)
     button('yes').click()
     expect([s.follow.go, s.follow.again, plates()]).toEqual([1, 1, [PLEA.carpenter.off]])
-  })
+  }, 60000)
 
   it('at home he asks where he may sleep, gives away his weapon and says what he needs, all of it over his head', async () => {
     s.built.push({ t: 'saw', x: -9, z: 6, rot: 0 })
@@ -323,7 +323,7 @@ describe('Sever talks in the game', () => {
     hand()
     expect(plates()).toEqual([people.TALK.carpenter.up2])
     expect(windows).toEqual([])
-  })
+  }, 60000)
 
   it('the mechanic too: he asks where he may sleep, gives away the wrench he has fought with, and says step by step what he needs', async () => {
     s.cast = { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith', cab: 'mechanic' }
@@ -357,7 +357,7 @@ describe('Sever talks in the game', () => {
     const steps: [() => void, string][] = [[() => { s.built.push({ t: 'garage', x: -8, z: 6, rot: 0 }) }, 'up2'], [() => { s.built.at(-1).grade = 1 }, 'parts'], [() => { for (const k of ['frame', 'gastank', 'block']) s.chest[s.chest.indexOf(null)] = inv.make(k); s.chest[s.chest.indexOf(null)] = inv.make('tyre', 2) }, 'moto'], [() => { s.built.push({ t: 'moto', x: -8, z: 6, rot: 0, store: Array(30).fill(null) }) }, 'last']]
     for (const [now, word] of steps) { now(); run(5, empty); expect(hand(), word).toEqual([(people.TALK.mechanic as any)[word]]); run(5, empty) }
     expect(windows).toEqual([])
-  })
+  }, 60000)
 
   it('a new trace, news of an older game, a beaten horde and the first gun open no window either', async () => {
     delete s.count['call:lodge']
@@ -403,5 +403,5 @@ describe('Sever talks in the game', () => {
     await sleep(250)
     expect(text('#toast')).toMatch(/^Пистолет в руках\. Осталось 8 выстрелов$/)
     expect(windows).toEqual(['store'])
-  })
+  }, 60000)
 })

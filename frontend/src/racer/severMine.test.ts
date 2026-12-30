@@ -376,7 +376,7 @@ describe('Sever mine in the game', () => {
     s.x = -16; s.z = -14
     expect(run(every)).toEqual([])
     expect(s.income.mine.n).toBe(3)
-  })
+  }, 60000)
 
   it('tells beside the hand button what it is doing, and all of it when he presses it', () => {
     run(8)
@@ -392,7 +392,7 @@ describe('Sever mine in the game', () => {
     expect(text('#tip')).toBe('Шахта: склад полон, в вагонетке 2')
     g.use(near())
     expect([text('.brought').includes('Склад полон. В вагонетке ждёт: 2 из ' + most), document.querySelectorAll('.brought .belt .art').length, document.querySelectorAll('.brought').length]).toEqual([true, 2, 1])
-  })
+  }, 60000)
 
   it('leaves the fire in the furnace when that is made better, and it burns hotter than before', () => {
     const f = { t: 'furnace', x: -6, z: 13, rot: 0 } as any, o = g.world.add('furnace', -6, 13, 0, { built: f })

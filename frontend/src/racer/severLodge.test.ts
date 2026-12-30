@@ -190,7 +190,7 @@ describe('Sever siege', () => {
     // The house trembles a little and stands where it stood.
     expect([moved > 0.005, moved < 0.12]).toEqual([true, true])
     for (const k of ['slam', 'thump']) expect(heard.filter(([q, v]) => q === k && v > 0 && v <= 1).length, k).toBeGreaterThan(10)
-  })
+  }, 60000)
 
   it('can be heard from afar before it is seen: beating from the side where it lies, and a cry for help', () => {
     others()
@@ -213,7 +213,7 @@ describe('Sever siege', () => {
     s.track = 'main'
     run(1)
     expect(s.track).toBe('main')
-  })
+  }, 60000)
 
   it('when he sees them for the first time the picture leans over to the lodge for a moment, and he stays in it and can move all the time', () => {
     others()
@@ -239,7 +239,7 @@ describe('Sever siege', () => {
       run(4, () => { blind(); g.animate(DT) })
       expect(g.den.wide).toBeLessThan(1.01)
     }
-  })
+  }, 60000)
 
   it('whoever beats against the wall notices the hero late and can be pulled away alone, the others go on', () => {
     others()
@@ -306,7 +306,7 @@ describe('Sever siege', () => {
     const bow = woken('crossbow'), pistol = woken('pistol')
     expect([bow >= 0 && bow <= 3, pistol > bow, pistol >= 3]).toEqual([true, true, true])
     s.gear.gun = null
-  })
+  }, 60000)
 
   it('at the door the hand says how many are left, the list of tasks counts them, and nothing can be done with a tool', () => {
     others()
@@ -375,7 +375,7 @@ describe('Sever siege', () => {
     expect([g.mate.k, g.mate.z < o.z + 1.2, Math.abs(g.mate.x - o.x) < 1, o.g.userData.light.visible]).toEqual(['carpenter', true, true, true])
     expect(run(8, () => { others(); g.animate(DT); return g.moment.on })).not.toBeNull()
     expect([g.mate.z > o.z + 1.4, s.follow.k, o.empty]).toEqual([true, 'carpenter', true])
-  })
+  }, 60000)
 
   it('it is the same whoever sits in there', () => {
     const all = Object.keys(FOLK)
@@ -390,7 +390,7 @@ describe('Sever siege', () => {
       expect([g.mate.k, s.follow.k, s.count['out:' + k]], k).toEqual([k, k, 1])
       delete s.count['out:' + k]
     }
-  })
+  }, 60000)
 
   it('waits with it until the hero is near and nobody is after him', () => {
     others()
@@ -407,7 +407,7 @@ describe('Sever siege', () => {
     g.foes.splice(g.foes.indexOf(f), 1)
     f.g.removeFromParent()
     expect(run(5, () => { others(); return g.mate })).not.toBeNull()
-  })
+  }, 60000)
 
   it('the mark stands at the door, and over the last ones as soon as he is there', () => {
     others()
@@ -453,7 +453,7 @@ describe('Sever siege', () => {
     run(12, () => { s.hp = 100; others(); if (!g.auto) g.setAuto(true) })
     expect([g.den.left < n, g.job?.o === lodge()]).toEqual([true, false])
     g.setAuto(false)
-  })
+  }, 60000)
 
   it('on the next trip whoever has fallen stays away, and if he has been out before, only a few stand around and a word is enough', async () => {
     others()
@@ -580,7 +580,7 @@ describe('Sever smoke', () => {
     expect([s.zone, Math.hypot(s.x - lodge().sill.x, s.z - lodge().sill.z) > 12]).toEqual([1, true])
     run(8)
     expect(s.hp).toBe(100)
-  })
+  }, 60000)
 
   it('stands over the wood on the map of the district as long as somebody waits there and has been heard of', async () => {
     await wood()

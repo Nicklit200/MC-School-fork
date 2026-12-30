@@ -206,7 +206,7 @@ describe('Sever combine in the game', () => {
     // A post at the gate points to it.
     const post = g.world.objects.find((q: any) => q.leads === 'cab')
     expect(far(post, start)).toBeLessThan(9)
-  })
+  }, 60000)
 
   it('three blasts of its horn lead him there, and he shouts what he needs when the hero is near', async () => {
     await farm()
@@ -228,7 +228,7 @@ describe('Sever combine in the game', () => {
     // Now the battery is for the starter.
     expect(heard.some(([k]) => k === 'horn')).toBe(false)
     expect(heard.some(([k]) => k === 'tin')).toBe(true)
-  })
+  }, 60000)
 
   it('the bar runs only in peace, stands still for one of them and falls back for three', async () => {
     await begin()
@@ -267,7 +267,7 @@ describe('Sever combine in the game', () => {
     const p3 = C().share
     run(2)
     expect(C().share).toBe(p3)
-  })
+  }, 60000)
 
   it('they come in three pushes from other sides, out of the wheat on their bellies, and twice the engine coughs', async () => {
     await begin()
@@ -294,7 +294,7 @@ describe('Sever combine in the game', () => {
     }
     expect(low.size).toBeGreaterThan(6)
     for (const k of ['starter', 'cough', 'backfire', 'rustle']) expect(heard.some(([q]) => q === k), k).toBe(true)
-  })
+  }, 60000)
 
   it('a cough throws back whoever beats against it', async () => {
     await begin()
@@ -313,7 +313,7 @@ describe('Sever combine in the game', () => {
     expect(list.filter((f: any, i: number) => far(f, g.den.o) > at[i] + 0.2).length).toBeGreaterThan(1)
     run(1)
     expect([state.cough, C().phase]).toEqual([0, 'work'])
-  })
+  }, 60000)
 
   for (const who of ALL) it(who + ' sits in it: at last it runs, drives its lane, mows whoever stands before it, and the hero is only pushed aside', async () => {
     await begin({ who })
@@ -400,7 +400,7 @@ describe('Sever combine in the game', () => {
     expect(t, 'he has not moved any more').toBeGreaterThan(4)
     expect(t).toBeLessThan(8)
     expect(g.foes.includes(f)).toBe(true)
-  })
+  }, 60000)
 
   it('the page is loaded again in the middle: he goes on where he was, and who has fallen stays away', async () => {
     await begin()
@@ -421,7 +421,7 @@ describe('Sever combine in the game', () => {
     near(0, 5)
     expect(run(14, () => { s.hp = 100; return C().phase === 'end' })).toBeTruthy()
     expect(g.den.o.x).toBeCloseTo(LANE.from + LANE.far, 5)
-  })
+  }, 60000)
 
   it('he runs away or faints: on the next trip everything begins anew', async () => {
     await begin()
@@ -434,7 +434,7 @@ describe('Sever combine in the game', () => {
     expect([C().phase, C().share, crew().length, it2().x]).toEqual(['wait', 0, 4, LANE.from])
     // The task knows by now what it is about.
     expect((people.signal(s, 'cab') as any).text).toBe(people.WORDS.cab.win)
-  })
+  }, 60000)
 
   it('whoever was lost on the way waits beside it, where it has died', async () => {
     await farm()

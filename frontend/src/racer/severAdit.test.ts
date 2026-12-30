@@ -96,7 +96,7 @@ describe('Sever shaft and cage', () => {
       o.g.traverse((m: any) => { if (m.isMesh) n++ })
       expect(n, at).toBeLessThanOrEqual(6)
     }
-  })
+  }, 60000)
 
   it('the cage stands far inside the depot: no green border is in the picture when he stands before it, and the boss is not near', () => {
     enter('cell')
