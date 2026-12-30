@@ -16,6 +16,7 @@ import { home } from "./homes.js";
 import { part, wreck } from "./wreck.js";
 import { Batch } from "./batch.js";
 import { ICONS, parked, wrecked } from "./moto.js";
+import { car } from "./car.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -749,6 +750,7 @@ export function scenery(t, grade = 0, seed) {
   if (t === "rails") return signpost();
   if (t === "mine") return mine();
   if (t === "garage") return garage(grade);
+  if (t === "truck") return car();
   if (t === "titan") return vein();
   if (t === "furnace" && grade > 0) return forge();
   if (t === "adit") return adit(grade);
@@ -898,7 +900,7 @@ export function scenery(t, grade = 0, seed) {
   if (t === "fence") { for (const x of [-1, 1]) g.add("metal", cyl, 0x76838a, [x, 0.9, 0], [0.08, 1.8, 0.08]); for (let i = 0; i < 7; i++) g.add("metal", box, 0x8b979c, [0, 0.25 + i * 0.24, 0], [2, 0.022, 0.022]); for (let i = 0; i < 9; i++) g.add("metal", box, 0x8b979c, [-0.9 + i * 0.225, 0.9, 0], [0.02, 1.7, 0.02]); }
   if (t === "sign") g.add("wood", box, 0xab8a62, [0, 0.8, 0], [0.12, 1.6, 0.12]).add("wood", box, 0xe2bc84, [0.12, 1.35, 0.07], [1.2, 0.36, 0.06], [0, 0, 0.06]);
   if (t === "stump") g.add("bark", cyl, 0xe0a080, [0, 0.14, 0], [0.62, 0.3, 0.62]).add("wood", cyl, 0xffdca8, [0, 0.3, 0], [0.56, 0.02, 0.56]);
-  if (t === "truck") truck(g);
+  if (t === "pickup") truck(g);
   return g.mesh();
 }
 // Wall along x, 2 units wide, centred.

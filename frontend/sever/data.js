@@ -363,8 +363,8 @@ export const LOOT = {
 // Chapters. A task counts an event; "fresh" tasks start counting with the step.
 const t = (key, n, text, goal, extra) => ({ key, n, text, goal, ...extra });
 export const CHAPTERS = [
-  { title: "Заселение", story: "Вы очнулись у разбитого пикапа. Рядом кто-то шевелится.", steps: [
-    { say: "Как же болит голова... Где я?", tasks: [t("open:truck", 1, "Осмотреть пикап", "truck")] },
+  { title: "Заселение", story: "Вы очнулись у разбитой машины. Рядом кто-то шевелится.", steps: [
+    { say: "Как же болит голова... Где я?", tasks: [t("open:truck", 1, "Открыть багажник машины", "truck")] },
     { say: "Бита! Уже спокойнее.", tasks: [t("equip:weapon", 1, "Вооружиться битой", "bag")] },
     { say: "Он поднимается... Надо бить первым.", tasks: [t("kill", 1, "Убить зомби", "foe", { fresh: true })] },
     // Whatever he gathered before counts too: with the automatic mode the yard can be empty when the task comes.
