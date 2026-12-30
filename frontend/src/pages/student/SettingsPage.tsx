@@ -262,7 +262,7 @@ export function SettingsPage() {
   return (
     <div className="stack">
       <h1>{t('settings.title')}</h1>
-      {user?.role === 'TEACHER' && stundoLook && <RecordingSettingsPanel />}
+      {user?.role === 'TEACHER' && <RecordingSettingsPanel />}
       {user?.role === 'TEACHER' && !canPreviewBoard(user.id) && !stundoLook && <section className="panel teacher-theme-settings"><h2>{language === 'DE' ? 'Darstellung' : language === 'UK' ? 'Оформлення' : 'Оформление'}</h2><div className="row">{(['light','dark'] as const).map(value => <button type="button" className="btn btn--secondary" key={value} aria-pressed={teacherTheme === value} onClick={() => { localStorage.setItem('mindcrafti.teacherTheme', value); setTeacherTheme(value); window.dispatchEvent(new Event('teacher-theme-change')); }}>{value === 'light' ? (language === 'DE' ? 'Hell' : language === 'UK' ? 'Світла' : 'Светлая') : (language === 'DE' ? 'Dunkel' : language === 'UK' ? 'Темна' : 'Тёмная')}</button>)}</div></section>}
       {user?.role === 'TEACHER' && canPreviewBoard(user.id) && <section className="panel teacher-help-settings">
         <h2>{language === 'DE' ? 'Hilfe' : language === 'UK' ? 'Довідка' : 'Справка'}</h2>

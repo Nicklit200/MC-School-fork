@@ -1,5 +1,3 @@
-import { SharedRecordings } from '../../features/online-classes/recording/SharedRecordings';
-import { useProductMode } from '../../product/productMode';
 import { SkeletonText, rememberedCount, rememberCount } from '../../components/Skeleton';
 import { useOptionalUser } from '../../auth/AuthContext';
 import { useEffect, useMemo, useState } from 'react';
@@ -215,7 +213,6 @@ export function StudentLessonsCalendarPage() {
 
   const selectedWeekDay = scheduleDays.find(day => day.key === selectedWeekDayKey) ?? scheduleDays[0];
   const pupilId = useOptionalUser()?.id;
-  const stundo = useProductMode() === 'STUNDO';
   const expectedToday = rememberedCount('pupilLessonsToday', pupilId);
   const todayLessonCount = scheduleDays.find(day => day.key === todayKey)?.lessons.length ?? 0;
   useEffect(() => { if (!loading) rememberCount('pupilLessonsToday', pupilId, todayLessonCount); }, [loading, todayLessonCount, pupilId]);
@@ -250,7 +247,6 @@ export function StudentLessonsCalendarPage() {
         {language === 'DE' ? 'Mindcrafti Online: Sobald deine Lehrkraft den Unterricht betritt, erscheint hier automatisch die Schaltfläche zum Beitreten.' : language === 'UK' ? 'Mindcrafti Online: коли вчитель увійде в урок, кнопка підключення з’явиться тут автоматично.' : 'Mindcrafti Online: когда преподаватель войдёт в урок, кнопка подключения появится здесь автоматически.'}
       </p>}
 
-    {stundo && <SharedRecordings />}
     {viewMode === 'week' ? <>
       <div className="student-calendar__week-title">{formatMonthTitle(scheduleDays[0].date, language)} <span className="muted" style={{ display: 'block', fontSize: 11, marginTop: 5 }}>{formatDayDate(scheduleDays[0].date, language)} — {formatDayDate(scheduleDays[6].date, language)}</span></div>
       <div className="student-calendar__week" role="group" aria-label={language === 'DE' ? 'Wochentag wählen' : language === 'UK' ? 'Обери день тижня' : 'Выбери день недели'}>

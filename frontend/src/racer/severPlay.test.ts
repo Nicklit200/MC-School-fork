@@ -88,12 +88,12 @@ describe('Sever roll in the game', () => {
     expect([sneaks(), moved() - at, water - s.water < 0.2]).toEqual([false, 0, true])
   })
 
-  it('leaves him on his feet for three seconds after it, whatever is pressed too often or too late', () => {
+  it('leaves him on his feet for a second and a half after it, whatever is pressed too often or too late', () => {
     crouch()
     run(0.5)
     expect(s.count.roll).toBeGreaterThan(0)
     // A third press, and single ones that are too slow for another roll.
-    for (const wait of [0.05, 0.6, 0.7, 0.7]) {
+    for (const wait of [0.05, 0.4, 0.45]) {
       run(wait)
       now += 600
       press('KeyX')
@@ -106,7 +106,7 @@ describe('Sever roll in the game', () => {
     run(0.5)
     expect([water - s.water > 3, sneaks()]).toEqual([true, false])
     // Then crouching is there again.
-    run(3)
+    run(1.2)
     now += 5000
     press('KeyX')
     expect(sneaks()).toBe(true)
@@ -125,7 +125,7 @@ describe('Sever roll in the game', () => {
     run(0.3)
     expect([sneaks(), moved() > 1]).toEqual([false, true])
     // One press alone: he waits a moment, then he crouches.
-    run(3.2, () => { s.hp = 100; Object.assign(f, { x: s.x + 6, z: s.z }); return false })
+    run(1.7, () => { s.hp = 100; Object.assign(f, { x: s.x + 6, z: s.z }); return false })
     now += 5000
     press('KeyX')
     expect(sneaks()).toBe(false)

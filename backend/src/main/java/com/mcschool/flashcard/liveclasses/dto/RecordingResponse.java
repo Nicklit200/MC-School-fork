@@ -24,7 +24,6 @@ public record RecordingResponse(
         Instant deleteAfter,
         String downloadUrl,
         String source,
-        boolean sharedWithPupils,
         boolean incomplete
 ) {
 
@@ -41,7 +40,6 @@ public record RecordingResponse(
                 source.getDeleteAfter(),
                 downloadUrl,
                 source.getSource(),
-                source.isSharedWithPupils(),
                 source.isIncomplete());
     }
 }

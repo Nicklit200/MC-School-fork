@@ -1,18 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import type { RecordingRoomState } from '../../../api/lessonRecording';
 import { contain, nextFps, overlap } from './composer';
-import { startsByItself } from './LessonRecordingBar';
+import { recordingBlockers, startsByItself } from './LessonRecordingBar';
 import { recordingFormat } from './recorder';
 import { clock } from './recordingText';
 
 describe('automatic recording', () => {
-  const state = (autoRecord: boolean): RecordingRoomState => ({ available: true, autoRecord, videoKbps: 900, fps: 12, minPartBytes: 1 });
+  const state = (autoRecord: boolean, pupils: [string, boolean][] = [['a', true]]): RecordingRoomState => ({ available: true, autoRecord,
+    pupils: pupils.map(([studentId, allowed]) => ({ studentId, name: 'Pupil ' + studentId, allowed })), videoKbps: 900, fps: 12, chunkBytes: 1 });
   it('starts with the first pupil unless it is switched off or was stopped', () => {
-    expect(startsByItself(state(true), 1, 'idle', false)).toBe(true);
-    expect(startsByItself(state(true), 0, 'idle', false)).toBe(false);
-    expect(startsByItself(state(false), 1, 'idle', false)).toBe(false);
-    expect(startsByItself(state(true), 1, 'idle', true)).toBe(false);
-    expect(startsByItself(state(true), 1, 'recording', false)).toBe(false);
+    expect(startsByItself(state(true), ['a'], 'idle', false)).toBe(true);
+    expect(startsByItself(state(true), [], 'idle', false)).toBe(false);
+    expect(startsByItself(state(false), ['a'], 'idle', false)).toBe(false);
+    expect(startsByItself(state(true), ['a'], 'idle', true)).toBe(false);
+    expect(startsByItself(state(true), ['a'], 'recording', false)).toBe(false);
+  });
+  it('never with somebody in the room whose consent is not noted', () => {
+    const lesson = state(true, [['a', true], ['b', false]]);
+    expect(startsByItself(lesson, ['a'], 'idle', false)).toBe(true);
+    expect(startsByItself(lesson, ['a', 'b'], 'idle', false)).toBe(false);
+    expect(recordingBlockers(lesson, ['a', 'b', 'b'])).toEqual(['Pupil b']);
+    // Somebody the lesson does not know, for example a guest.
+    expect(recordingBlockers(lesson, ['a', 'guest'])).toEqual(['']);
+    expect(recordingBlockers(lesson, ['a'])).toEqual([]);
   });
 });
 

@@ -2,7 +2,7 @@
 // In seconds and metres. twice: so close together are the two presses. time, way: how long and how far he rolls.
 // safe: so long nothing reaches him. rest: the pause before the next one. wait: a press that comes too early still counts.
 // stand: so long after a roll he does not crouch, whatever is pressed.
-export const ROLL = { twice: 0.42, time: 0.42, way: 2.8, safe: 0.32, rest: 0.25, wait: 0.45, stand: 3 };
+export const ROLL = { twice: 0.42, time: 0.42, way: 2.8, safe: 0.32, rest: 0.25, wait: 0.45, stand: 1.5 };
 // Tells the second of two presses, which come with their time in milliseconds. A third one begins anew.
 export function pairs() {
   let last = -Infinity;

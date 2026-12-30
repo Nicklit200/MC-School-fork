@@ -84,8 +84,16 @@ public class OnlineClassRecording {
     @Column(nullable = false, length = 10)
     private String source = "EGRESS";
 
-    @Column(name = "upload_id", length = 1024)
+    @Column(name = "upload_id", length = 2048)
     private String uploadId;
+
+    /** The file in Google Drive; known from the start, it exists there once the upload is finished. */
+    @Column(name = "drive_file_id", length = 128)
+    private String driveFileId;
+
+    /** Whose Google Drive holds it: the school's connected account or the teacher's own. */
+    @Column(name = "drive_owner_id")
+    private UUID driveOwnerId;
 
     @Column(name = "uploaded_bytes", nullable = false)
     private long uploadedBytes;
@@ -124,11 +132,12 @@ public class OnlineClassRecording {
     }
 
     /** A recording that is being made in the teacher's browser right now. */
-    public static OnlineClassRecording browser(OnlineClass onlineClass, User requestedBy, String objectKey,
-                                               String uploadId, String mimeType, Instant now) {
+    public static OnlineClassRecording browser(OnlineClass onlineClass, User requestedBy, UUID driveOwnerId,
+                                               String driveFileId, String uploadId, String mimeType, Instant now) {
         OnlineClassRecording recording = new OnlineClassRecording(onlineClass, requestedBy, now);
         recording.source = "BROWSER";
-        recording.storageObjectKey = objectKey;
+        recording.driveOwnerId = driveOwnerId;
+        recording.driveFileId = driveFileId;
         recording.uploadId = uploadId;
         recording.mimeType = mimeType;
         recording.status = RecordingStatus.ACTIVE;
@@ -157,10 +166,6 @@ public class OnlineClassRecording {
     public void closeUpload(boolean incomplete) {
         this.uploadId = null;
         this.incomplete = incomplete;
-    }
-
-    public void shareWithPupils(boolean shared) {
-        this.sharedWithPupils = shared;
     }
 
     /** True once the provider can no longer change this recording's outcome. */

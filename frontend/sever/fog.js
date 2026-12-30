@@ -322,25 +322,9 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     blade.rotation.set(0.5 - hit * 0.35, 0.35 + hit * 0.2, 0);
     mob?.move(run, dt, clock);
   }
-  // The zombie under a finger: a box around his body, never narrower than a fingertip.
   const A = new T.Vector3(), B = new T.Vector3();
-  function pickAt(px, py, run, w, h) {
-    let best = null, bz = 1e9;
-    for (const f of run.near) {
-      if (f.state !== "seen" && f.state !== "grab") continue;
-      const away = f.z - run.m;
-      if (away <= 0.3 || away > feel.range) continue;
-      // The box follows the body that is drawn, whatever it does.
-      if (!mob.head(f, A) || !mob.feet(f, B)) continue;
-      A.y += 0.35;
-      A.project(cam); B.project(cam);
-      const top = ((1 - A.y) * h) / 2, foot = ((1 - B.y) * h) / 2, ax = ((A.x + 1) * w) / 2, bx = ((B.x + 1) * w) / 2, half = Math.max(32, (foot - top) * 0.24), tall = Math.max(26, (foot - top) / 2), cy = (top + foot) / 2;
-      if (px >= Math.min(ax, bx) - half && px <= Math.max(ax, bx) + half && Math.abs(py - cy) <= tall + 6 && away < bz) { best = f; bz = away; }
-    }
-    return best;
-  }
   return {
-    scene, cam, faces, meet, move, pick: pickAt,
+    scene, cam, faces, meet, move,
     // run and f: the one he aimed at. The last shot of a gun is the end of it.
     shot(run, f, hit) { kick = 1; bullet(f, hit, run); },
     disarm() { gun = null; right.userData.gun.visible = false; },

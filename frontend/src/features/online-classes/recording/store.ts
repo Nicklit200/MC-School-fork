@@ -7,12 +7,12 @@ export interface StoredUpload {
   /** Another account on this computer must not touch it. */
   ownerId: string;
   mimeType: string;
-  parts: number;
-  bytes: number;
-  /** Size of every part the storage has confirmed. */
-  sizes: Record<number, number>;
-  /** Where the first part with duration and index is: nowhere yet, beside the original as part 0, or part 1 itself. */
-  patched: 'no' | 'copy' | 'inside';
+  /** Bytes of every part cut so far, in order. */
+  lengths: number[];
+  /** How many of them Google has confirmed. */
+  sent: number;
+  /** Google holds the finished file. */
+  closed: boolean;
   /** State of the stream at the last finished part. */
   container: ContainerState;
   /** The recording has ended; only the upload is left. */
@@ -82,7 +82,7 @@ export function memoryStore(): PieceStore {
 let shared: Promise<PieceStore> | undefined;
 export function pieceStore(): Promise<PieceStore> {
   return shared ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('mc-lesson-recordings', 1);
+    const request = indexedDB.open('mc-lesson-recordings-drive', 1);
     request.onupgradeneeded = () => {
       request.result.createObjectStore('uploads', { keyPath: 'id' });
       request.result.createObjectStore('pieces');
