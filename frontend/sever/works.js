@@ -175,7 +175,8 @@ export function work(s) {
     b.at = s.time;
     if (!b.jobs?.length && !b.ready) continue;
     b.jobs ||= [];
-    const speed = speedOf(s, masterOf(b.t));
+    // As long as the yard is attacked they hide behind their doors.
+    const speed = s.wave ? 0 : speedOf(s, masterOf(b.t));
     for (let i = 0; i < 999 && clear(s, b) && speed; i++) {
       const job = b.jobs.find((q) => q.now) || (sec > 0 && begin(s, b));
       if (!job) break;

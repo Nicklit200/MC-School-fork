@@ -178,10 +178,9 @@ describe('Sever settlement: the big buildings', () => {
     expect(inv.raise(s, s.built[0])).toBe(true)
     stock.arrange(s)
     expect([stock.room(s), s.chest.length]).toEqual([400, 400])
-    // A quarter, half, three quarters, all of it can be seen.
-    const seen = [100, 200, 300, 399].map((n) => { s.chest = Array.from({ length: n }, () => ({ k: 'stone', n: 20 })); stock.arrange(s); return stock.fillOf(s, s.built[0]) })
-    expect(seen).toEqual([1, 1, 2, 3].map((v, i) => [seen[0], seen[1], seen[2], seen[3]][i] && seen[i]))
-    expect(new Set(seen).size).toBeGreaterThan(2)
+    // Nothing, something, half, three quarters, all of it can be seen. The first fifteen lie on the old shelf in the house.
+    const seen = [15, 16, 208, 304, 400].map((n) => { s.chest = Array.from({ length: n }, () => ({ k: 'stone', n: 20 })); stock.arrange(s); return stock.fillOf(s, s.built[0]) })
+    expect(seen).toEqual([0, 1, 2, 3, 4])
     // And it can be seen in the house itself: with every stage there is more in it, and the second level has more of it.
     const faces = (grade: number, fill: number) => { let n = 0; drawn('barn', grade, fill).traverse((m: any) => { if (m.geometry && m.visible) n += Math.min(m.geometry.drawRange.count, m.geometry.index?.count || m.geometry.attributes.position.count) / 3 }); return n }
     for (const grade of [0, 1]) for (const fill of [1, 2, 3, 4]) expect(faces(grade, fill), grade + ':' + fill).toBeGreaterThan(faces(grade, fill - 1))
@@ -347,6 +346,14 @@ describe('Sever settlement: orders', () => {
     expect(time(50, village.TIMES)).toBe(400)
     const s = game(RAW, { built: [at('smeltery')] })
     village.live(s)
+    // Whoever hides from an attack does not work either, and goes on as soon as it is over.
+    works.order(s, 'plate', 3)
+    s.wave = 1
+    pass(s, 60)
+    expect(s.built[0].jobs[0]).toEqual({ k: 'plate', n: 3, done: 0 })
+    s.wave = 0
+    pass(s, 60)
+    expect(of(s, 'plate')).toBe(3)
     s.village.hungry = village.TIMES
     works.order(s, 'steel', 2)
     expect(works.label(s, 'smeltery')).toBe('Плавильня: никто не работает')
