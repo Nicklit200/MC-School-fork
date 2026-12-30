@@ -4,6 +4,7 @@ import { BUFFS, ITEMS, RECIPES, WEARS, ZONES } from "./data.js";
 import { KIN, POCKETS, buffed, cureOf, findTool, guard, lasts, maxHp, missing, packSize, put, shift, slotCount, slotOf, sumOf } from "./inventory.js";
 import { arrange, attempt, carry, forgot, stow } from "./stock.js";
 import { isGun, low, num, shots, sureOf } from "./guns.js";
+import { cuts, might, powered } from "./power.js";
 import { ROADS } from "./roads.js";
 import { glyph } from "./icons.js";
 import { play } from "./sound.js";
@@ -12,7 +13,7 @@ import { play } from "./sound.js";
 // The big buttons, in the order in which he needs them: the name, its glyph, a short name. He seldom takes materials.
 export const CLASSES = { arms: ["Оружие", "gun"], cure: ["Лечение", "heart"], tools: ["Инструменты", "craft"], wear: ["Броня и рюкзаки", "shirt", "Броня"], food: ["Еда и вода", "food", "Еда"], raw: ["Материалы", "logs"] };
 // What cuts, digs or breaks something open. He takes it for a task, not for a fight.
-export const TOOLS = [...Object.values(KIN).flat(), "crowbar"];
+export const TOOLS = [...new Set([...Object.values(KIN).flat(), "crowbar"])];
 export const classOf = (k) => { const it = ITEMS[k]; return WEARS.includes(it.slot) ? "wear" : TOOLS.includes(k) || it.carry ? "tools" : it.slot ? "arms" : it.quick ? "cure" : it.food || it.water ? "food" : "raw"; };
 // The places on him, the four big ones first. The knife leads: it is only for the way.
 export const PLACES = ["knife", "gun", "quick", "weapon", "head", "body", "legs", "feet", "back"];
@@ -155,8 +156,8 @@ export function lacks(s, fog) {
 }
 // On foot or by bicycle, how far, and what kind of a way it is. The first one: see journey() in game.js.
 export function route({ road, stop }, place, zone = 0) {
-  const to = road ? stop : place, { by } = road || Object.values(ROADS).find((r) => r.to === (place || zone)) || {}, how = by === "cycle" ? "На велосипеде" : "Пешком";
-  return road ? { to, how, fog: true, risk: to || 3, word: to ? ZONES[to].risk : "Опасно", more: " через туман", far: road.length + " м" } : { to, how, fog: false, risk: to, word: ZONES[to].risk, far: "дорога свободна" };
+  const to = road ? stop : place, { by } = road || Object.values(ROADS).find((r) => r.to === (place || zone)) || {}, ride = by === "cycle", how = ride ? "На велосипеде" : "Пешком";
+  return road ? { to, how, go: ride ? "Ехать" : "Бежать", fog: true, risk: to || 3, word: to ? ZONES[to].risk : "Опасно", more: " через туман", far: road.length + " м" } : { to, how, go: "В путь", fog: false, risk: to, word: ZONES[to].risk, far: "дорога свободна" };
 }
 
 // ---------- the window ----------
@@ -170,10 +171,10 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
   let cls = "arms", fit = null, said = "", moved = [], fresh = [], last = null, seen = [], order = [], rolled = 0;
   const name = (k, n = 1) => ITEMS[k].name + (n > 1 ? ", " + n : ""), bagged = () => (s.gear.back ? "в рюкзаке" : "в карманах");
   // How much of it is left: shots, or the part of its life. Then the colour of the number.
-  const part = (o) => Math.min(100, Math.ceil((100 * o.w) / ITEMS[o.k].wear)), state = (o) => (!ITEMS[o.k].wear ? "" : isGun(o.k) ? (low(o) ? "few" : "") : part(o) < 20 ? "few" : part(o) < 50 ? "some" : "");
+  const part = (o) => Math.min(100, Math.ceil((100 * o.w) / ITEMS[o.k].wear)), state = (o) => (!ITEMS[o.k].wear ? "" : isGun(o.k) || powered(o.k) ? (low(o) ? "few" : "") : part(o) < 20 ? "few" : part(o) < 50 ? "some" : "");
   const bar = (o) => (ITEMS[o.k].wear ? '<em class="' + state(o) + '"><i style="width:' + part(o) + '%"></i></em>' : "");
-  const number = (o) => { const it = ITEMS[o.k]; return high(o.k) > 1 || o.n > 1 ? o.n : isGun(o.k) ? glyph("bullet") + o.w : it.wear ? part(o) + "%" : it.def ? glyph("shield") + it.def : it.cells ? "+" + it.cells : ""; };
-  const label = (o) => name(o.k, o.n) + (isGun(o.k) ? ", " + shots(o.w) : ITEMS[o.k].wear ? ", цело на " + part(o) + "%" : "");
+  const number = (o) => { const it = ITEMS[o.k]; return high(o.k) > 1 || o.n > 1 ? o.n : isGun(o.k) ? glyph("bullet") + o.w : powered(o.k) ? Math.ceil(o.w) : it.wear ? part(o) + "%" : it.def ? glyph("shield") + it.def : it.cells ? "+" + it.cells : ""; };
+  const label = (o) => name(o.k, o.n) + (isGun(o.k) ? ", " + shots(o.w) : powered(o.k) ? ", " + cuts(o.w) : ITEMS[o.k].wear ? ", цело на " + part(o) + "%" : "");
   const pop = (ref) => (fresh.includes(ref) ? " pop" : "");
 
   // ---------- on the left ----------
@@ -214,11 +215,11 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
   }
   function self() {
     const way = trip(), { to, fog } = way, lack = lacks(s, fog), hurt = s.hp < maxHp(s), cure = hurt && remedy(), free = slotCount(s), bag = s.bag.slice(0, free), full = bag.filter(Boolean).length, more = PLACES.some((p) => offer(s, p));
-    const few = (o) => '<span class="' + (low(o) ? "few" : "") + '">' + shots(o.w) + "</span>";
+    const few = (o) => '<span class="' + (low(o) ? "few" : "") + '">' + (powered(o.k) ? cuts : shots)(o.w) + "</span>";
     const big = place("knife", "knife", () => "<b>Нож</b>спасёт от захвата в тумане", ["Нож", "спасёт от захвата"]) +
       place("gun", "gun", (o) => "<b>" + ITEMS[o.k].name + "</b>" + few(o) + "<br>точность " + sureOf(s, o.k) + "%", ["Огнестрел", "", "нет, только уклоняться"]) +
       place("quick", "heart", (o) => "<b>" + name(o.k, o.n) + "</b>+" + cureOf(s, o.k) + " здоровья", ["Лечение", "", "нет, лечиться нечем"]) +
-      place("weapon", "sword", (o) => "<b>" + ITEMS[o.k].name + "</b>" + ITEMS[o.k].dmg + " урона, " + part(o) + "%", ["В руку", "", "нет, драться нечем"]);
+      place("weapon", "sword", (o) => "<b>" + ITEMS[o.k].name + "</b>" + (powered(o.k) ? few(o) + "<br>" + might(o.k) + " урона/с" : might(o.k) + " урона, " + part(o) + "%"), ["В руку", "", "нет, драться нечем"]);
     const body = [["head", "hair"], ["body", "shirt"], ["legs", "craft"], ["feet", "sneak"], ["back", "pack"]].map(([p, icon]) => { const o = s.gear[p], f = !o && offer(s, p); return slot("gear:" + p, o, ghost(p, icon, f)).replace('class="cell', 'class="cell' + (f ? " can" : "") + (fit === p ? " chosen" : "")); }).join("");
     // What lies in the backpack when the window opens comes first, so that he sees all of it without rolling.
     if (order.length !== free) order = [...bag.keys()].sort((a, b) => !bag[a] - !bag[b]);
@@ -226,7 +227,7 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
     return '<section class="self' + (s.zone ? " outside" : "") + '" data-drop="' + (s.zone ? "gear" : "bag") + '"><div class="hands">' + big + '</div><div class="worn"><p class="sum">' + glyph("shield") + "<b>" + guard(s) + "%</b>защита</p>" + body + "</div>" + cells +
       '<div class="leave"><h1>' + ZONES[to].name + '<small class="risk' + way.risk + '">' + way.word + "</small></h1><p>" + way.how + (way.more ? "<span>" + way.more + "</span>" : "") + ", " + way.far + (buffed(s) ? '<u>' + glyph(BUFFS[s.buff.k].icon) + lasts(s) + "</u>" : "") + '</p><p class="lack' + (lack ? "" : " ok") + '">' + (lack ? ALAS : glyph("check")) + (lack || "Всё нужное с вами") + "</p><footer>" + btn("tomap", glyph("map"), "square") +
       (hurt ? '<button data-op="kit:heal" class="square health' + (s.hp < maxHp(s) / 2 ? " low" : "") + '" aria-label="Здоровье ' + Math.ceil(s.hp) + " из " + maxHp(s) + (cure ? ". Подлечиться" : "") + '"' + (cure ? "" : " disabled") + ">" + glyph("heart") + "<b>" + Math.ceil(s.hp) + "</b>" + (cure ? "<i>" + glyph("plus") + "</i>" : "") + "</button>" : "") +
-      (more ? btn("kit:best", "Взять лучшее", "teal") : "") + btn("depart", fog ? "Бежать" : "В путь", "gold wide") + "</footer></div></section>";
+      (more ? btn("kit:best", "Взять лучшее", "teal") : "") + btn("depart", way.go, "gold wide") + "</footer></div></section>";
   }
   // What he heals with before he goes: the weakest that lies at home, then what he carries.
   function remedy() {
