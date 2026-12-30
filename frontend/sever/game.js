@@ -2383,7 +2383,8 @@ function hud() {
   if (e) html = '<div class="' + (side ? "off" : "") + '">' + (step || !side ? html : "") + '</div><div class="' + (side ? "" : "off") + '"><b>' + e.title + "</b><span><i></i>" + e.text + (e.n ? "<em>" + e.p + "/" + e.n + "</em>" : "") + "</span></div>";
   $("quest").classList.toggle("two", !!e && !!step);
   if (clock - doneAt < 3) html += '<span class="ok">' + glyph("check") + "Задание выполнено</span>";
-  if (aim.clear && !s.wave) html += '<span class="hint">' + "Сначала очистить дорогу " + ZONES[aim.clear.to].to.toLowerCase() + ": осталось " + left(s, aim.clear).reduce((a, b) => a + b, 0) + "</span>";
+  // The task to clear this very road says it already.
+  if (aim.clear && !s.wave && !(!side && step?.tasks.some((t) => t.goal === "road:" + aim.clear.id))) html += '<span class="hint">' + "Сначала очистить дорогу " + ZONES[aim.clear.to].to.toLowerCase() + ": осталось " + left(s, aim.clear).reduce((a, b) => a + b, 0) + "</span>";
   if (aim.empty && !s.wave) html += '<span class="hint">Здесь больше никого. Они вернутся к следующей вылазке</span>';
   if (aim.tip && !s.wave) html += '<span class="hint tip">' + aim.tip + "</span>";
   if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? "К зелёной границе: " : "Домой через зелёную границу: ") + ZONES[aim.zone].name + "</span>";

@@ -293,7 +293,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .stack { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 0.8); }
 .dialog { text-align: center; }
 .dialog .stack { grid-template-columns: 1fr; width: 70%; align-self: center; }
-#speech.wait { visibility: hidden; }
+#speech.wait, .building #speech { visibility: hidden; }
 /* A long message scrolls, its buttons stay in sight. */
 .dialog > h1, .dialog > .stack { flex: none; }
 .dialog > p, .tell { flex: 0 1 auto; min-height: 0; overflow-y: auto; touch-action: pan-y; }
