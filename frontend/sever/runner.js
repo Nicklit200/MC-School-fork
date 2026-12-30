@@ -14,8 +14,8 @@ export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.
 // the number turns red, aim, rate and calm: see startRun, sound: how it fires. onShot and onStab take a shot and the
 // knife away, keep() writes the progress down and tells whether that worked, onEnd(done, how, result) is called once.
 // by: "moto" when he rides the motorcycle.
-export function createRunner({ R, s, road, by = "", back = false, gun = null, art = "", sound = "shot", quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = false, balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, onShot, onStab, onHeal, onHurt, onLost, onEnd }) {
-  const feel = feelOf(road, by), wheels = road.by !== "foot", engine = !!feel.engine, view = createFog({ road, by, back, gun, quiet, mild, steady }), run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, aim, rate, calm, noisy: quiet ? 5 : 13 }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
+export function createRunner({ R, s, road, by = "", back = false, gun = null, art = "", sound = "shot", quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = false, balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, onShot, onStab, onHeal, onHurt, onLost, onEnd }) {
+  const feel = feelOf(road, by), wheels = road.by !== "foot", engine = !!feel.engine, view = createFog({ road, by, back, gun, quiet, mild, steady }), run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, calm, noisy: quiet ? 5 : 13 }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
   view.meet(run);
   // Everything is prepared before the first step, so nothing jerks when somebody comes out of the fog.
   R.compile(view.scene, view.cam);

@@ -172,12 +172,12 @@ export const opensWith = (road) => Object.values(ROADS).filter((r) => isRun(r) &
 // A new attempt. The crowd comes piece by piece behind the fog, the same one for the same seed and the same way of running.
 // Bare hands do nothing. A knife is good for one grip, then it is gone.
 // hp, max, armor: the hero as he is. rise: he gets up once after a deadly bite. quick: how fast he steps aside.
-// aim: tells how sure a shot is, out of a hundred, for a distance as a part of what he can see. Without it every shot hits. rate: seconds
+// smooth: how well what he rides runs, see oiled() in cycle.js. aim: tells how sure a shot is, out of a hundred, for a distance as a part of what he can see. Without it every shot hits. rate: seconds
 // between two shots. calm: after so many seconds without a shot the next one always hits. noisy: how far a shot is heard.
-export function startRun(s, road, back = false, seed = 1, { by = "", knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13 } = {}) {
+export function startRun(s, road, back = false, seed = 1, { by = "", knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13, smooth = 1 } = {}) {
   const feel = feelOf(road, by), rnd = dice(seed * 7919 + 13), living = left(s, road).reduce((a, b) => a + b, 0), share = living / total(road);
   const run = {
-    id: "run" + seed, road: road.id, by, back, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, slow: 0, t: 0, wait: 0, shots: 0, aim, rate: rate || RUN.rate, calm, noisy, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: knife ? 1 : 0, held: null, killed: [], state: "run", free: false,
+    id: "run" + seed, road: road.id, by, back, smooth, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, slow: 0, t: 0, wait: 0, shots: 0, aim, rate: rate || RUN.rate, calm, noisy, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: knife ? 1 : 0, held: null, killed: [], state: "run", free: false,
     // living: so many are left on this road. With each of them the crowd gets a little thinner, but it stays a crowd.
     living, dense: living ? 0.6 + 0.4 * share : 0, hard: road.hard || 0, rnd, foes: [], near: [], things: scatter(road, feel.side, rnd, back), beat: 0, pattern: "", song: [], next: living ? feel.start : Infinity, sure: feel.start - 4, reach: cells(), alive: 0,
     kinds: [...new Set((back ? [...road.groups].reverse() : road.groups).flatMap((g) => g.look))], fast: "sprinter",
@@ -265,11 +265,11 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
     }
   }
   // Sideways he has a weight: a moment until he is at full speed, a moment until he stands again.
-  const most = feel.strafe * run.quick, want = dir * most * (run.slow > 0 ? 0.55 : 1), stop = !dir || dir * run.vx < 0, push = (most / (stop ? feel.brake : feel.ease)) * dt, x0 = run.x, m0 = run.m, W = widthAt(road, m0, feel.side);
+  const most = feel.strafe * run.quick * run.smooth, want = dir * most * (run.slow > 0 ? 0.55 : 1), stop = !dir || dir * run.vx < 0, push = (most / (stop ? feel.brake : feel.ease)) * dt, x0 = run.x, m0 = run.m, W = widthAt(road, m0, feel.side);
   run.vx += Math.max(-push, Math.min(push, want - run.vx));
   run.x += run.vx * dt;
   if (feel.engine) run.pace += ((run.slow > 0 ? 0.55 : 1) - run.pace) * Math.min(1, dt * (run.slow > 0 ? 6 : feel.gear));
-  run.m += feel.speed * (feel.engine ? run.pace : run.slow > 0 ? 0.42 : 1) * dt;
+  run.m += feel.speed * run.smooth * (feel.engine ? run.pace : run.slow > 0 ? 0.42 : 1) * dt;
   // At the edge something grows or lies that lets nobody through.
   if (Math.abs(run.x) > W) { const s = Math.sign(run.x); run.x = s * W; if (run.vx * s > 0) { if (run.vx * s > 2) say(run, out, "edge"); run.vx = 0; } }
   for (const o of run.things) {

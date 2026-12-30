@@ -9,6 +9,8 @@ import { settle } from "./wheels.js";
 // ---------- how far he gets ----------
 export const isFar = (place) => Object.values(ROADS).some((r) => r.by === "cycle" && r.to === place);
 export const bike = (s) => s.built?.find((b) => b.t === "bike") || null;
+// In the garage the chain gets its oil: he rides so much faster, and steadier.
+export const oiled = (s) => (s.built?.some((b) => b.t === "garage") ? 1.08 : 1);
 export const moto = (s) => s.built?.find((b) => b.t === "moto") || null;
 // Why he cannot set out for a place now: "none", he has nothing to ride, "home", it stands in the yard and he is out on foot,
 // or "dry", all he has is a motorcycle without petrol.

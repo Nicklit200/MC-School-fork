@@ -297,6 +297,15 @@ describe('Sever ride on the motorcycle', () => {
     expect(wood.hp).toBe(84)
   })
 
+  it('leaves the bicycle as it is, only an oiled chain makes it a little quicker', () => {
+    expect([cycle.oiled(game({ built: [bike()] })), cycle.oiled(game({ built: [bike(), { t: 'garage', x: 0, z: 0, rot: 0 }] }))]).toEqual([1, 1.08])
+    const far = (smooth?: number) => { const run = Object.assign(startRun({}, farm, false, 7, smooth ? { smooth } : {}) as any, { next: Infinity, foes: [], near: [], things: [] }); steps(run, 2, { dir: 1 }); return [run.m, run.x] }
+    expect(far(1)).toEqual(far())
+    expect(far()[0]).toBeCloseTo(RIDE.speed * 2, 0)
+    expect(far(1.08)[0] / far()[0]).toBeCloseTo(1.08, 5)
+    expect(far(1.08)[1]).toBeGreaterThan(far()[1])
+  })
+
   it('can be lost, and nobody who only holds one finger down comes through', () => {
     const run = empty({ hp: 20 })
     add(run, 0, 12, 'heavy')
