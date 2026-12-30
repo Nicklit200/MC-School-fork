@@ -46,7 +46,7 @@ const SONG = "qppPrspPrspPrsPprPsPrpPsPrsPP";
 // comes, and on wheels, where everything is quicker, ride. air: so long he flies, wide: how far beside the way he sits.
 // blast: how far it goes when somebody bursts, clear: from here on the hero gets nothing of it, share: nearer than that so
 // much of a bite, plug: how often one of them stands in a row.
-export const WILD = { sign: 0.7, ride: 0.95, air: 0.4, wide: 5.2, blast: 3.1, clear: 5, share: 0.3, plug: 0.6 };
+export const WILD = { sign: 0.7, ride: 0.95, air: 0.4, wide: 5.2, blast: 3.1, clear: 5, share: 0.3, plug: 0.4 };
 
 // Everything that a figure of the crowd needs to be put somewhere.
 function maker(run, road, feel, z) {
@@ -163,7 +163,7 @@ const PATTERNS = {
   },
   // Beside the way somebody sits on all fours. He leaps to where the hero will be, and the ground shows where that is.
   pounce(c) {
-    const n = c.hard > 1 ? 2 : 1;
+    const n = c.hard > 0.9 ? 2 : 1;
     for (let i = 0; i < n; i++) {
       let s = i ? -c.side : c.side;
       if (abs(c.x + s * WILD.wide) > c.W) s = -s;

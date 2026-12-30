@@ -482,9 +482,10 @@ export function createKinds(g) {
       for (const w of waves) omens.put(w.full ? RING : WAVE, w.hue, w.x, w.y, w.z, w.r, { fill: w.full ? 1 : w.t / w.long, light: (w.full ? 1.6 : 1.2) * (1 - w.t / w.long), own: w.own });
       omens.end();
       if (named) {
-        // Over his head, or under his feet when there is no room above him.
-        const { f, t } = named, y = g.foot(f), low = g.project2(f.x, y + 2.3 * f.spec.size, f.z)[1] < 58;
-        g.project(plate, f.x, low ? y - 0.45 : y + 2.3 * f.spec.size, f.z);
+        // Over his head, or beside him when there is no room above.
+        const { f, t } = named, y = g.foot(f), high = (f.spec.low ? 1.5 : 2.3 * f.spec.size) + (f.high || 0), low = g.project2(f.x, y + high, f.z)[1] < 54;
+        g.project(plate, f.x, y + (low ? high * 0.4 : high), f.z);
+        plate.style.marginLeft = low ? "5.4em" : "";
         plate.style.opacity = min(1, t * 3);
         if (!g.foes.includes(f)) named.t = min(t, 0.3);
       }

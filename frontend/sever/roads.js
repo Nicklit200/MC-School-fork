@@ -308,7 +308,8 @@ function blast(run, out, f) {
   for (const o of run.near) if (o.state !== "down" && o.state !== "past" && o !== f && Math.hypot(o.x - f.x, o.z - f.z) < WILD.blast) { drop(run, o); say(run, out, "torn", o); }
   if (f.z - run.m > WILD.clear || run.mercy > 0) return;
   bite(run, out, f, WILD.share);
-  run.mercy = RUN.mercy;
+  // It is no shelter: the next one may bite soon.
+  run.mercy = 0.35;
 }
 function bite(run, out, f, part = 1) {
   // Who lies in the grass only gets his leg.
