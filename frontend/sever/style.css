@@ -70,6 +70,16 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .round .wear .v { stroke: #e3e9e6; }
 .round.down .wear .v { stroke: var(--teal); }
 #hit .art { width: 96%; height: 96%; }
+/* The saw: how many cuts are left, like a gun shows its shots. As long as it runs it trembles. */
+#hit b { position: absolute; left: 0; right: 0; bottom: -0.3em; text-align: center; font-size: 1.3em; font-weight: 600; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+#hit.few .wear .v { stroke: #ff6a4d; }
+#hit.few b, #saw.few b { color: #ff7a5e; }
+#hit.runs .art { animation: runs 0.08s linear infinite; }
+@keyframes runs { 0%, 100% { transform: translate(0.7px, -0.5px); } 50% { transform: translate(-0.7px, 0.6px) rotate(-1.5deg); } }
+/* The quick button for it: away from home where the wall button is at home, there right beside it. */
+#saw { right: calc(var(--side) + var(--u) * 9.6); bottom: calc(var(--u) * 20.2); }
+#saw .art { width: 84%; height: 84%; }
+#saw b { position: absolute; right: 6%; bottom: 2%; font-weight: 500; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 #fire { right: calc(var(--side) + var(--u) * 8.6); bottom: calc(var(--u) * 12); width: calc(var(--u) * 7.4); height: calc(var(--u) * 7.4); border-color: transparent; }
 #fire .wear .v { stroke: var(--gold); }
 #fire .art { width: 88%; height: 88%; }
@@ -376,6 +386,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
   #hit { right: 6px; bottom: calc(var(--c) * 7 + 15px); width: calc(var(--c) * 8.6); height: calc(var(--c) * 8.6); }
   #quick { right: 17px; bottom: calc(var(--c) * 15.6 + 24px); }
   #build { right: calc(var(--c) * 8.6 + 14px); top: auto; bottom: calc(var(--c) * 7.8 + 22px); }
+  #saw { right: calc(var(--c) * 8.6 + 14px); bottom: calc(var(--c) * 7.8 + 22px); }
+  #build:not([hidden]) ~ #saw { right: calc(var(--c) * 8.6 + 22px + max(calc(var(--c) * 5.4), 44px)); }
   #fire { right: calc(var(--c) * 8.2 + 26px); bottom: calc(var(--c) * 13.6 + 26px); width: calc(var(--c) * 7.8); height: calc(var(--c) * 7.8); }
   #use { right: calc(var(--c) * 7 + 22px); bottom: 8px; width: calc(var(--c) * 7.6); height: calc(var(--c) * 7.6); }
   #stick { left: 34px; bottom: calc(var(--c) * 6.6 + 12px); width: calc(var(--c) * 14.6); height: calc(var(--c) * 14.6); }
