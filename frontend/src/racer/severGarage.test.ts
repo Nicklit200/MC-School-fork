@@ -398,7 +398,7 @@ describe('Sever garage in the game', () => {
     g.panel.close(true)
     g.panel.open('map')
     op('far').click()
-    expect([document.querySelectorAll('.plan .needs .ok').length, text('.plan .note')]).toEqual([3, 'Дорога откроется в следующем обновлении.'])
+    expect([document.querySelectorAll('.plan .needs .ok').length, text('.plan .note')]).toEqual([3, 'Эта дорога откроется позже.'])
   })
 
   it('is lifted and put down with everything that stands in it', () => {

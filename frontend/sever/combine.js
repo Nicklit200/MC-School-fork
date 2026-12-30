@@ -45,7 +45,7 @@ export const crowd = (s, again) => (again ? [[1.2, 4.6], [-3.6, 3.4], [-4.8, -2.
 export const NEAR = 7.6, HAIL = 20, AWAY = 24;
 // How far one sees who is after the combine, how fast they all come, how fast somebody creeps through the wheat, and how
 // much harder they strike than somebody who strolls about on a farm: the noise has made them wild.
-const BLIND = 1.6, DAZED = 0, HURRY = 3.1, RUSH = 1.25, CREEP = 2.9, FURY = 1.3;
+const BLIND = 1.6, DAZED = 0, HURRY = 3.1, RUSH = 1.25, CREEP = 2.9, FURY = 1.18;
 // Its last way: seconds from the first stroke of the engine until it moves, how fast it gets, and how fast that comes.
 const ROAR = 2.5, TOP = 3.7, PULL = 2.5;
 
@@ -275,6 +275,13 @@ export function createCombine(g) {
     for (const f of crew()) Object.assign(f, { spec: f.plain || f.spec, deaf: false, go: false, post: null, home: { x: f.x, z: f.z }, ...(f.cheap ? { cab: false, alert: false, rush: 1, fury: 1, spec: { ...f.plain, sight: 3 } } : { alert: !f.sleep, stun: 1.8 }) });
     g.save();
   }
+  // He has neither moved nor struck for a while, although he is awake.
+  function caught(f) {
+    if (!f.alert) return false;
+    const m = f.stay;
+    if (!m || f.act > 0 || f.stun > 0 || gap(f, m) > 0.4) f.stay = { x: f.x, z: f.z, t: v.t };
+    return v.t - f.stay.t > 6;
+  }
   function dying(dt, d, calm) {
     const t = v.t, u = clamp(t / 1.5, 0, 1);
     v.turns = t < 1.5 ? (sin(t * 26) > -0.2 ? 0.5 * (1 - u) + 0.12 : 0) : 0;
@@ -287,8 +294,8 @@ export function createCombine(g) {
     if (t > 2.1 && !v.bye) { v.bye = true; say(w.end); }
     if (t < 4.4) return false;
     // Nobody of them is left, and whoever else has noticed the hero somewhere on the farm does not come any nearer: then he
-    // does not wait for ever.
-    const list = crew(), upon = !calm && (list.length > 0 || t < 9 || g.foes.some((f) => f.alert && !f.sleep && !f.spec.timid && gap(f, s) < 6));
+    // does not wait for ever. Nor for one who is caught between two crates.
+    const list = crew(), upon = !calm && (t < 9 || g.foes.some((f) => (f.cab || (f.alert && !f.sleep && !f.spec.timid && gap(f, s) < 6)) && !caught(f)));
     if (upon) { if (!v.last && list.length && d < 14) { v.last = true; say(w.last); } return false; }
     return d < 8;
   }

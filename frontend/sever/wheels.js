@@ -33,7 +33,7 @@ export const where = (k) => ITEMS[k].name + ": " + FROM[k];
 const SAYS = { frame: "Рама тяжёлая, но ровная.", gastank: "Бак помят, но не течёт.", tyre: "Оба колеса держат воздух.", block: "Поршни ходят. Живой.", all: "Все части есть." };
 const known = (s) => !!s.folk?.mechanic && !s.folk.mechanic.raw;
 export const says = (s, k, all) => SAYS[all ? "all" : k] + (known(s) ? (all ? " Михалыч соберёт." : " Отвезу Михалычу.") : " Нужен механик.");
-export const RUNS = "Слышите, как рычит? С ним и до аэродрома недалеко.";
+export const RUNS = "Слышите, как рычит? С ним и туман не страшен.";
 
 // Did he get one since he was told last? { k, n } or nothing. n: so many of the five there are now, "moto": it stands.
 export function found(s) {

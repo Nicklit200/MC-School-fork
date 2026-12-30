@@ -40,5 +40,5 @@ export function plan(s, recipe, { art, btn, mats, answer, part }) {
 export function airfield(s) {
   const list = airway(s), all = list.every(([ok]) => ok);
   return '<section class="plan"><small>Далеко</small><h1>' + ROADS.air.name + '</h1><p class="trail">' + glyph(all ? "check" : "lock") + (all ? "Всё для дороги есть" : "Нужен мотоцикл") + "</p><p>Пешком туда не дойти: дорога длинная, и бродят по ней большие стаи.</p>" +
-    '<ul class="needs">' + list.map(([ok, text]) => '<li class="' + (ok ? "ok" : "") + '">' + glyph(ok ? "check" : "next") + text + "</li>").join("") + '</ul><p class="note">Дорога откроется в следующем обновлении.</p></section>';
+    '<ul class="needs">' + list.map(([ok, text]) => '<li class="' + (ok ? "ok" : "") + '">' + glyph(ok ? "check" : "next") + text + "</li>").join("") + '</ul><p class="note">Эта дорога откроется позже.</p></section>';
 }
