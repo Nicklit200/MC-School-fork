@@ -25,7 +25,7 @@ export const PACKS = {
 // The second half comes so many seconds after the first one, or as soon as only one of those is left. RUSH, FURY: nobody
 // shuffles here. They are so much faster than those who stroll about in the wood, with their feet and with their arms, and
 // hit so much harder.
-export const THEN = 3.5, RUSH = 1.6, FURY = 1.6;
+export const THEN = 3.5, RUSH = 1.6, FURY = 1.75;
 // How often he steps out of the red circle of a heavy one: he has fought for his life before.
 export const DODGE = 0.7;
 export const packsOf = (s, again) => PACKS[again ? "again" : s.zone > 1 || seasoned(s) ? "hard" : "first"];
@@ -63,9 +63,9 @@ export function choose(f, a, b) { const fond = (f.fond || 0) * 2.4; return (f.ma
 // g: what it needs of the game, see game.js. m: the companion himself, as escort() has made him.
 export function createAlly(g) {
   const { s } = g, cry = (g.cry = createCry(g));
-  // raised: the stand whose people are here. far: how long the whole way is.
-  // rest: who is still to come, and in how many seconds.
-  let raised = 0, far = 0, now = 0, crowd = 0, spoken = 0, rest = [], soon = 0, turn = 0;
+  // raised: the stand whose people are here. rest, soon: who is still to come, and in how many seconds. idle: for how long
+  // none of them has been near. far: how long the whole way is.
+  let raised = 0, rest = [], soon = 0, idle = 0, far = 0, now = 0, spoken = 0, turn = 0;
   // The path that leads out, and the point of the border behind it.
   const gateway = () => ({ x: g.world.start[0], z: g.world.start[1] });
   const brink = () => { const { x, z } = gateway(), out = g.world.edge + 0.9; return Math.abs(x) > Math.abs(z) ? { x: Math.sign(x) * out, z } : { x, z: Math.sign(z || 1) * out }; };
@@ -111,6 +111,9 @@ export function createAlly(g) {
     if (f.wave === undefined) Object.assign(f, { wave: Math.min(list.length - 1, passed(marks, part)), left: 0, from: s.kills, his: 0 });
     // Who of them is still there. One who has lost them for a while does not count any more.
     const here = g.foes.filter((v) => v.stand && (v.lost = v.alert || gap(v, s) < 7 || gap(v, m) < 7 ? 0 : v.lost + dt) < 5);
+    // Or if they have not found the way to them: nobody shall have to look for the last one of them behind every stone.
+    idle = !here.length || here.some((v) => Math.min(gap(v, s), gap(v, m)) < 6) ? 0 : idle + dt;
+    if (idle > 14) { idle = 0; for (const v of here) v.stand = false; return; }
     if (raised === f.wave) {
       if (rest.length && ((soon -= dt) < 0 || here.length < 2)) { enter(m, rest, false, true); rest = []; return; }
       if (here.length + rest.length !== f.left) { f.left = here.length + rest.length; if (!f.left && f.wave) broken(m); }
@@ -119,8 +122,7 @@ export function createAlly(g) {
     else raised = f.wave;
     if (f.wave >= list.length || part < marks[f.wave]) return;
     // Whoever only runs has them all behind him, but never more than he could ever fight.
-    crowd = g.foes.filter((v) => awake(v) && Math.min(gap(v, s), gap(v, m)) < 13).length;
-    if (crowd > 3) return;
+    if (g.foes.filter((v) => awake(v) && Math.min(gap(v, s), gap(v, m)) < 13).length > 3) return;
     f.wave++;
     raise(m, list[f.wave - 1], f.wave === list.length);
   }
@@ -155,9 +157,11 @@ export function createAlly(g) {
 
   // ---------- his feet ----------
   function open(m, to) { const d = gap(m, to); if (d > 9) return false; for (let i = 0.4; i < d - 0.4; i += 0.35) if (g.world.blocked(m.x + ((to.x - m.x) / d) * i, m.z + ((to.z - m.z) / d) * i, 0.26, "hero", m.l || 0)) return false; return true; }
-  // One step towards a point, around everything, and around the hero as well. Returns his direction.
-  function walk(m, to, speed, dt) {
-    if ((m.think = (m.think || 0) - dt) < 0 || m.to !== to) { m.think = m.to === to ? 0.6 : 0.35; m.to = to; m.way = open(m, to) ? [] : g.world.path(m, to); }
+  // One step towards a point, around everything, and around the hero as well. Returns his direction. aside: only out of the
+  // way of something, straight on and without looking for a path.
+  function walk(m, to, speed, dt, aside) {
+    if (aside) { m.way = []; m.think = 0; m.to = null; }
+    else if ((m.think = (m.think || 0) - dt) < 0 || m.to !== to) { m.think = m.to === to ? 0.6 : 0.35; m.to = to; m.way = open(m, to) ? [] : g.world.path(m, to); }
     while (m.way?.length && gap(m.way[0], m) < 0.35) m.way.shift();
     const n = m.way?.[0] || to, l = Math.max(0.01, gap(n, m)), x = m.x, z = m.z, v = Math.min(l, speed * dt);
     let dx = (n.x - m.x) / l, dz = (n.z - m.z) / l;
@@ -234,9 +238,9 @@ export function createAlly(g) {
     let go = null, speed = 0;
     // The red circle of a big one: he has seen what comes of it, and mostly he is out of it in time.
     if (!m.act && !(m.slip > 0)) { const big = g.foes.find((o) => o.mark && heavy(o) && o.aim > 0.18 && !(now - o.warned < 1.4) && gap(o, m) < reach(o.spec) + 0.3); if (big) { big.warned = now; if (Math.random() < DODGE) { m.slip = 0.55; m.from = big; } } }
-    if (m.slip > 0) { m.slip -= dt; const o = m.from, l = Math.max(0.01, gap(m, o)), to = { x: m.x + ((m.x - o.x) / l) * 2 + ((m.z - o.z) / l) * 0.8, z: m.z + ((m.z - o.z) / l) * 2 - ((m.x - o.x) / l) * 0.8 }; return [walk(m, to, RUN, dt), RUN]; }
+    if (m.slip > 0) { m.slip -= dt; const o = m.from, l = Math.max(0.01, gap(m, o)), to = { x: m.x + ((m.x - o.x) / l) * 2 + ((m.z - o.z) / l) * 0.8, z: m.z + ((m.z - o.z) / l) * 2 - ((m.x - o.x) / l) * 0.8 }; return [walk(m, to, RUN, dt, true), RUN]; }
     // With a gun he keeps them off his skin, and he fires while he goes back.
-    if (gun && d < w.near) { const to = back(); if (!g.world.blocked(to.x, to.z, 0.3, "hero", m.l || 0) && gap(m, s) < 9) { go = walk(m, to, (speed = 2.2), dt); } }
+    if (gun && d < w.near) { const to = back(); if (!g.world.blocked(to.x, to.z, 0.3, "hero", m.l || 0) && gap(m, s) < 9) go = walk(m, to, (speed = 2.2), dt, true); }
     if (m.act > 0) {
       const was = m.act;
       m.act += dt / w.beat;
@@ -246,7 +250,7 @@ export function createAlly(g) {
       if (m.act >= 1) { m.act = 0; m.rest = w.rest * (0.8 + Math.random() * 0.4); }
       return [go, speed];
     }
-    const fits = gun ? d < w.reach && clean(m, v) : d < w.reach * 0.88;
+    const fits = gun ? d < w.reach && clean(m, v) : d < w.reach * 0.88 && !g.world.between(m, v);
     if (fits) {
       if (m.rest <= 0 && (!gun || w.up > 0.8)) { m.act = 1e-4; if (w.way === "cleave") g.play("heave", 0.8); }
       return [go, speed];
@@ -286,7 +290,7 @@ export function createAlly(g) {
     // They have agreed: from now on he goes, and those who have heard them come.
     go(m, again) {
       Object.assign(s.follow, { go: 1, again: again ? 1 : 0, wave: 0, left: 0, his: 0, from: s.kills });
-      raised = far = soon = 0;
+      raised = far = soon = idle = 0;
       rest = [];
       // They have talked: from now on he has a name.
       Object.assign(m, { name: nameOf(s, m.k), breath: 0, way: null, think: 0, stay: 0, back: false, there: false, told: false });
@@ -299,13 +303,17 @@ export function createAlly(g) {
       g.float(m, "−" + n, "hurt");
       g.burst(m.x, 1.2, m.z, [0x7a1512], 4, 0.6, 0.06);
       if (f.hp > 0) return;
-      Object.assign(f, { hp: 0, fell: (f.fell || 0) + 1 });
+      f.hp = 0;
       Object.assign(m, { down: true, act: 0, prey: null, back: false, stay: 0 });
       g.banner("Помогите ему подняться", m.name + " ранен");
       cry.say(m, "down", { now: true });
     },
     // Whom this one goes for.
-    prey(v, m) { return v.alert && !m.down && !m.out && !v.spec.timid && choose(v, gap(v, s), gap(v, m)) ? m : ((v.mark = false), s); },
+    prey(v, m) {
+      // In the middle of a blow it stays with whom it has aimed at: he has seen the sign, and nobody else.
+      if (v.act > 0 && v.prey && (v.prey === s || (v.prey === m && !m.down))) return v.prey;
+      return v.alert && !m.down && !m.out && !v.spec.timid && choose(v, gap(v, s), gap(v, m)) ? m : ((v.mark = false), s);
+    },
     move(m, dt) {
       const f = s.follow, w = arm(m);
       now += dt;
@@ -340,6 +348,6 @@ export function createAlly(g) {
     // In every picture: his words over his head.
     show(titled) { cry.place(2.35, titled); },
     // Another place, or he is not there any more.
-    leave() { raised = far = 0; rest = []; cry.hush(); },
+    leave() { raised = far = idle = 0; rest = []; cry.hush(); },
   };
 }

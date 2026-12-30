@@ -9,7 +9,7 @@ body::after { bottom: 0; transform: translateY(101%); }
 .scene .brought { display: none; }
 
 /* What he shouts while they fight: small, over his head, --tail is where the head is. */
-#cry { --tail: 50%; --own: #d9a46a; position: absolute; left: 0; top: 0; margin: 0; width: max-content; max-width: min(26em, 44vw); padding: 0.26em 0.7em 0.32em; background: #101a18e8; border-bottom: 2px solid var(--own); color: #fff; font-size: 1.06em; line-height: 1.2; text-shadow: 0 1px 2px #000b; animation: cry 0.17s ease-out; }
+#cry { --tail: 50%; --own: #d9a46a; position: absolute; left: 0; top: 0; margin: 0; width: max-content; max-width: 26em; padding: 0.26em 0.7em 0.32em; background: #101a18e8; border-bottom: 2px solid var(--own); color: #fff; font-size: 1.06em; line-height: 1.2; text-shadow: 0 1px 2px #000b; animation: cry 0.17s ease-out; }
 #cry::after { content: ""; position: absolute; left: var(--tail); top: 100%; margin: 2px 0 0 -6px; border: 6px solid transparent; border-top-color: var(--own); border-bottom: 0; }
 #cry.far::after { display: none; }
 #cry.carpenter { --own: #e8795a; }

@@ -87,7 +87,12 @@ export function words(k, what, nth, n = 0) {
 // spot: where a point of the world is on the screen.
 export function createCry({ host, spot }) {
   const el = document.createElement("p"), nth = {};
-  let who = null, left = 0, quiet = 0, due = null, html = "";
+  let who = null, left = 0, quiet = 0, due = null, html = "", measured = 0, room = [0, 1];
+  // From where to where there is room for him between the tasks on the left and the buttons on the right.
+  const free = (w) => {
+    const all = (ids) => ids.map((id) => document.getElementById(id)?.getBoundingClientRect()).filter((b) => b?.width), a = Math.max(w * 0.2, ...all(["quest", "stick"]).map((b) => b.right - 8)), b = Math.min(w * 0.8, ...all(["fire", "hit", "map"]).map((v) => v.left - 6));
+    return b - a > 160 ? [a, b] : [w * 0.25, w * 0.75];
+  };
   el.id = "cry";
   el.hidden = true;
   host.append(el);
@@ -124,11 +129,16 @@ export function createCry({ host, spot }) {
       if ((due.t -= dt) < 0) return void (due = null);
       if (quiet <= (due.now ? GAP - 2.2 : 0)) { const { m, what, n, now } = due; due = null; this.say(m, what, { n, now }); }
     },
-    // Follows his head, and stays off the stick, the buttons, the tasks and a title in the middle. titled: one stands there.
+    // Follows his head, and stays off the tasks, the stick, the buttons, a title in the middle and what the hero says himself.
+    // titled: a title stands there.
     place(high = 2.3, titled = false) {
       if (el.hidden || !who) return;
-      const [x, y] = spot(who.x, high + (who.high || 0) + (el.classList.contains("loud") ? 0.75 : 0), who.z), w = innerWidth, h = innerHeight, half = (el.offsetWidth || 120) / 2, tall = el.offsetHeight || 24;
-      const cx = Math.max(w * 0.3 + half * 0.4, Math.min(w * 0.7 - half * 0.4, x)), cy = Math.max(titled ? h * 0.44 : h * 0.13 + tall, Math.min(h * 0.62, y));
+      const now = performance.now(), w = innerWidth, h = innerHeight;
+      if (now > measured) { measured = now + 400; room = free(w); el.style.maxWidth = Math.round(room[1] - room[0]) + "px"; }
+      const [x, y] = spot(who.x, high + (who.high || 0) + (el.classList.contains("loud") ? 0.75 : 0), who.z), half = (el.offsetWidth || 120) / 2, tall = el.offsetHeight || 24;
+      const cx = Math.max(room[0] + half, Math.min(room[1] - half, x)), own = document.getElementById("speech"), said = own && !own.hidden && own.getBoundingClientRect();
+      let cy = Math.max(titled ? h * 0.44 : h * 0.13 + tall, Math.min(h * 0.62, y));
+      if (said?.width && Math.abs(cx - (said.left + said.right) / 2) < half + said.width / 2 && cy > said.top - 4 && cy - tall < said.bottom + 4) cy = said.top - 5 > h * 0.13 + tall && !titled ? said.top - 5 : said.bottom + tall + 5;
       el.style.transform = "translate(" + (cx - half).toFixed(1) + "px," + (cy - tall).toFixed(1) + "px)";
       el.style.setProperty("--tail", Math.max(12, Math.min(half * 2 - 12, x - cx + half)).toFixed(0) + "px");
       // He is not where the bubble is: then it points to nobody.
