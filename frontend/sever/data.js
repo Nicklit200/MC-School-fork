@@ -250,7 +250,8 @@ export const ORES = ["coal", "iron", "lead", "coal", "sulfur", "iron", "coal", "
 // Where people sit and wait. zone: in which place, title and text: how the task is called, tool: what opens it, first: who
 // sat there before it was drawn anew in every game.
 export const SPOT = {
-  lodge: { zone: 1, title: "Дым над бором", text: "Найти, кто топит печь в бору", tool: ["axe", "crowbar"], first: "carpenter" },
+  // Nothing opens the lodge but a fight: see siege.js.
+  lodge: { zone: 1, title: "Дым над бором", text: "Найти, кто топит печь в бору", tool: [], first: "carpenter" },
   adit: { zone: 2, title: "Стук из карьера", text: "Откопать того, кто стучит", tool: ["pick"], first: "smelter" },
   cell: { zone: 3, title: "Голос в эфире", text: "Найти человека в депо", tool: ["crowbar", "cutter"], first: "gunsmith" },
 };

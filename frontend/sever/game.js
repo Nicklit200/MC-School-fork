@@ -34,6 +34,7 @@ import { said } from "./plans.js";
 import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten } from "./blows.js";
 import { createPower, powered, handOver } from "./power.js";
 import { createDen } from "./den.js";
+import { EAR, HEED } from "./siege.js";
 import { lurk } from "./lurk.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
@@ -253,7 +254,7 @@ for (let i = 0; i < 12; i++) {
 }
 const spit = createSpit(YAW), puffs = createPuffs(scene, sprite([[0, "#ffffffc0"], [0.45, "#ffffff70"], [1, "#ffffff00"]]));
 const signs = createSigns(scene), glints = createGlints(scene);
-const den = createDen({ play, burst, host: $("floats"), spot: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; } });
+const den = createDen({ play, burst, puff: puffs.add, host: $("floats"), send: (list) => lurk(world, s, list.length, { taken: foes }).map((p, i) => spawn(list[i].kind, p.x, p.z, { id: list[i].id, alert: true })), spot: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; } });
 let blaze = 0;
 // Ground marks: ring around the target, facing arrow, enemy ring.
 const flat = (geo, color, opacity) => {
@@ -567,10 +568,11 @@ function spawn(kind, x, z, o = {}) {
 const isBoss = (f) => f.kind === "boss" || !!f.spec.boss, isBig = (f) => f.kind === "heavy" || !!f.spec.big;
 // Whoever sits behind a closed door is neither seen nor aimed at.
 const hidden = (f) => !!f.den && !f.den.open;
-// Noise wakes everybody who can come. Those behind closed doors only bang against them.
+// Noise wakes everybody who can come. Those behind closed doors only bang against them. Whoever beats against the lodge hears
+// less of it.
 function noise(r, at = s) {
   for (const f of foes) {
-    if (f.sleep || f.alert || dist(f, at) > r) continue;
+    if (f.sleep || f.alert || dist(f, at) > (f.busy ? r * EAR : r)) continue;
     if (hidden(f)) { f.knock ||= 0.3 + Math.random() * 1.2; continue; }
     f.alert = true;
     f.calm = 0;
@@ -725,6 +727,8 @@ function chat(k) {
 // What the places look like, how many blows they take and who comes when it gets loud: den.js and the pictures it names.
 function breakIn(o) {
   const tool = o.node && findTool(s, o.node.tool);
+  // The lodge has to be won, then he opens it himself.
+  if (den.siege) return fail(asks(o));
   if (foes.some((f) => !f.sleep && f.alert && !f.spec.timid && dist(f) < 9)) return fail("Сначала отбейтесь от зомби");
   // The way in is free since the last time.
   if (led(s, o.who)) return unbar(o, true);
@@ -736,6 +740,7 @@ function breakIn(o) {
 // What the hand button says before somebody who waits, or before a post that leads to him, if that is not the usual.
 function asks(o) {
   const w = WORDS[o.leads || o.t], tool = o.node && findTool(s, o.node.tool);
+  if (o.sill && den.siege) return den.left ? w.need + den.left : w.wait;
   return o.leads ? w.post : !o.node ? "" : tool ? (tool.k === "cutter" && w.cut) || "" : (has("cutter") && w.disc) || w.need;
 }
 // He has nothing for it: once he says what he would need.
@@ -773,7 +778,7 @@ function unbar(o, again) {
   den.open();
   escort();
   play("door");
-  if (!again) {
+  if (!again && den.site.blows) {
     play("break");
     shake = 0.2;
     for (const f of foes) if (!f.sleep && !isBoss(f) && dist(f) < 13) f.alert = true;
@@ -884,7 +889,7 @@ function strike() {
   burst(f.x, 1.15 * f.spec.size, f.z, [0x6b1010, 0x861a14, 0x450a0a], 6, 0.8, 0.075);
   float(f, stealth ? n + " скрытно" : mighty ? n + " мощно" : String(n), stealth || mighty ? "crit" : "hit");
   if (wearOut(s, s.gear.weapon)) { play("break"); fail("Оружие сломалось"); changed(); }
-  for (const other of foes) if (!other.spec.animal && !hidden(other) && dist(other, f) < 5) other.alert = true;
+  for (const other of foes) if (!other.spec.animal && !hidden(other) && dist(other, f) < (other.busy ? 2.2 : 5)) other.alert = true;
   if (f.hp <= 0) kill(f);
 }
 // The chainsaw, see power.js.
@@ -975,9 +980,11 @@ function fire() {
     o.push = { x: ((o.x - s.x) / d) * k, z: ((o.z - s.z) / d) * k };
     burst(o.x, 1.2 * o.spec.size, o.z, [0x6b1010, 0x861a14, 0x450a0a], 6, 0.9, 0.07);
     float(o, sly > 1 ? n + " скрытно" : String(n), fresh1 > 1 || sly > 1 ? "crit" : "hit");
-    if (it.quiet) { o.alert = true; o.calm = 0; }
+    if (it.quiet || o.busy) { o.alert = true; o.calm = 0; }
     if (o.hp <= 0) kill(o);
   }
+  // Whoever is busy at the wall hears a shot from afar only when it is meant for him or for the one beside him.
+  if (!it.quiet) for (const o of foes) if (o.busy && dist(o, f) < 2.2) { o.alert = true; o.calm = 0; }
   combat = 6;
   // The shot is heard far away.
   if (it.quiet) { for (const o of foes) if (!o.sleep && !hidden(o) && dist(o, f) < 2) { o.alert = true; o.calm = 0; } } else noise(14);
@@ -1094,7 +1101,7 @@ function siren() {
 
 // Interacting. Boxes with loot count too, emptied ones and bare corpses do not.
 const actionable = (o) => !o.empty && ((!!o.leads && !!den.o?.node) || o.t === "door" || o.who || o.t === "find" || o.node || o.store || o.loot || isFort(o.built) || ((o.hole || o.ruin) && repairs(world, s, o)[0]?.o === o) || ["fire", "well", "bench", "radio", "corpse", "furnace", "saw", "gunbench", "siren", "print", "friend", "stove", "sofa", "board", "mine", "wreck"].includes(o.t) || (o.t === "mate" && o.down));
-const reachOf = (o) => (o.hole || o.ruin ? 1.7 : o.t === "fire" ? 2.2 : o.node && !o.node.tool && !o.loot ? 1.35 : (o.hw ? Math.max(o.hw, o.hd) : o.r * (o.size || 1)) + 1.15);
+const reachOf = (o) => (o.hole || o.ruin ? 1.7 : o.t === "fire" ? 2.2 : o.node && !o.node.tool && !o.loot && !o.sill ? 1.35 : (o.hw ? Math.max(o.hw, o.hd) : o.r * (o.size || 1)) + 1.15);
 const gap = (o) => (o.sill ? dist(o.sill) + Math.max(o.hw, o.hd) + 0.15 : apart(o, s)) + (o.sill ? 0 : o.hw ? Math.hypot(Math.max(0, Math.abs(s.x - o.x) - o.hw), Math.max(0, Math.abs(s.z - o.z) - o.hd)) + Math.max(o.hw, o.hd) : dist(o));
 const things = () => (mate ? [...world.objects, ...corpses, mate] : [...world.objects, ...corpses]);
 // Shelves and locks around the hero, but none behind a wall.
@@ -1904,7 +1911,8 @@ function moveFoe(f, dt) {
   }
   // Noticing the hero: crouching helps, and helps more from behind.
   if (!f.alert) {
-    const behind = Math.cos(Math.atan2(s.x - f.x, s.z - f.z) - f.dir) < -0.15, range = spec.sight * (sneaking ? (behind ? 0.2 : 0.45) : behind ? 0.7 : 1);
+    // Whoever beats against a wall has eyes for nothing else.
+    const behind = f.busy || Math.cos(Math.atan2(s.x - f.x, s.z - f.z) - f.dir) < -0.15, range = spec.sight * (f.busy ? HEED : 1) * (sneaking ? (behind ? 0.2 : 0.45) : behind ? 0.7 : 1);
     if (place ? spotted(f, d, range, dt) : d < range && (!world.inHouse(f.x, f.z) || d < 4.6 || world.inHouse(s.x, s.z))) {
       f.alert = true;
       if (!spec.timid) { play(isBoss(f) ? "roar" : spec.animal ? "wolf" : "attack", 1); float(f, "!", "spot"); }
@@ -1916,7 +1924,7 @@ function moveFoe(f, dt) {
     if (f.calm > (spec.timid ? 1.2 : 3)) { f.alert = false; f.home = { x: f.x, z: f.z }; f.calm = 0; }
   }
   if (Math.random() < dt * (place ? 0.03 : 0.07) && !spec.timid) play(spec.animal ? "wolf" : "groan", Math.max(0, 1 - d / 15) * 0.8);
-  let go = null, speed = spec.speed;
+  let go = null, speed = spec.speed * (f.alert ? f.rage || 1 : 1);
   if (f.stun > 0) { f.stun -= dt; f.aim = 0; }
   else if (f.act > 0) {
     f.act += dt * tempo(f);
@@ -1936,6 +1944,7 @@ function moveFoe(f, dt) {
     go = [Math.sin(f.flee), Math.cos(f.flee)];
     if (d > 12) go = null;
   } else if (f.alert) {
+    f.busy = false;
     combat = Math.max(combat, d < 11 ? 1.5 : 0);
     const lead = leadOf(f), near = d < 1.12 * spec.size + 0.2, close = d < 1.12 * spec.size + 0.2 + spec.speed * lead, cut = close && !!world.between(f, prey);
     // The first sign of a blow: it takes aim on its last steps. The heavy ones growl already now.
@@ -2169,7 +2178,7 @@ function goalFor(g, z, task) {
   }
   // A box he has looked into has nothing more for him.
   const full = (o) => !o.empty && !(o.t === "crate" && o.seen), at = pickOf(world.objects.filter((o) => o.t === g && full(o)));
-  if (at) return { at: at.sill || at };
+  if (at) return { at: den.mark(at) || at.sill || at };
   if (world.place) return { zone: 0 };
   // Everything of this kind is gone here: a smaller source will do, and if there is none, another place.
   const base = (v) => v.split(":")[0], kin = Object.values(SOURCE).find((l) => l.some((v) => base(v) === g));
@@ -2243,7 +2252,7 @@ function hud() {
     set($("fire"), wearRing(g) + panel.art(g.k) + "<b>" + g.w + "</b>");
     $("fire").classList.toggle("few", low(g));
   }
-  const shut = near?.door?.lock || near?.lock, bar = shut && refusal(shut), usable = near && !(near.empty), needs = (near?.node?.tool && !findTool(s, near.node.tool)) || !!bar;
+  const shut = near?.door?.lock || near?.lock, bar = shut && refusal(shut), usable = near && !(near.empty), needs = (near?.node?.tool && !findTool(s, near.node.tool)) || !!bar || !!near?.node?.siege;
   set($("use"), glyph(shut ? "lock" : near?.t === "find" ? (near.seen ? "hand" : "search") : near && ["fire", "furnace", "stove"].includes(near.t) ? "fire" : near && near.t === "gunbench" ? "gun" : near && (isFort(near.built) || near.hole || near.ruin) ? "wall" : near && near.store === "chest" ? "shelf" : near && ["bench", "saw", "radio", "siren", "truck", "crate", "cache", "gift"].includes(near.t) ? "gears" : near?.t === "well" ? "drop" : "hand"));
   $("use").classList.toggle("dim", !usable);
   $("use").classList.toggle("on", !!usable && !needs);
@@ -2447,6 +2456,7 @@ function update(dt) {
   if (mate && !mate.out && !s.follow.go && !panel.mode) { if (s.follow.met) ally.go(mate, true); else return converse(spotOf(s, mate.k), mate.k); }
   if (mate) { if (mate.out) comeOut(mate, dt); else { ally.move(mate, dt); if (mate) ally.waves(mate, dt); } if (mate) gauge(mate, s.follow.hp / 100, !mate.down && !mate.out && !!s.follow.go, 1.2); }
   den.listen(dt, !!job || hunted(12));
+  if (den.hold(dt, !hunted(12))) unbar(den.o);
   life.update(dt);
   if (roll) somersault(hero, roll.t, facing);
   setDanger(combat > 0 && foes.some((f) => f.alert && !f.spec.timid));
