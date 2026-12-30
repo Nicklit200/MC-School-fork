@@ -204,7 +204,7 @@ describe('Sever income', () => {
   const s0 = (more: object = {}) => { const s = game(more); s.count['open:chest'] = 1; s.chest.fill(null); return s }
 
   it('the mine brings a piece now and then right onto the shelves, and only so many wait while he is away', () => {
-    const s = s0({ built: [{ t: 'mine', x: 0, z: 0, rot: 0 }] }), { every, most } = SOURCES.mine
+    const s = s0({ built: [{ t: 'mine', x: 0, z: 0, rot: 0 }] }), { every, most, away } = SOURCES.mine
     const all = () => Object.values((income(s).mine || {}) as Record<string, number>).reduce((a, n) => a + n, 0)
     // The first one comes out at once, so that he sees what he has built.
     expect(income(s)).toEqual({ mine: { [ORES[0]]: 1 } })
@@ -222,7 +222,11 @@ describe('Sever income', () => {
     s.time += every * 50
     expect(income(s)).toEqual({})
     s.zone = 0
-    expect(all()).toBe(most)
+    // Some of them come up before his eyes.
+    expect(all()).toBe(away)
+    for (n = 0; s.time < 1e6 && n < most - away; ) { s.time += every; n += all() }
+    s.time += every * 9
+    expect([n, all()]).toEqual([most - away, 0])
   })
 
   it('waits when the shelves are full, and goes on where it stopped after a new start', () => {
