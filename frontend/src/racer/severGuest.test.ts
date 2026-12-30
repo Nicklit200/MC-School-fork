@@ -6,11 +6,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BEFORE, bring, KEY, OLD } from '../../sever/kent/saves.js'
 // @ts-ignore: plain JS game module
 import { watchZoom } from '../../sever/kent/zoom.js'
+// @ts-ignore: plain JS game module
+import * as vip from '../../sever/vip/saves.js'
 
 const { me, onLeave } = vi.hoisted(() => ({ me: vi.fn(), onLeave: vi.fn() }))
 vi.mock('../api/client', () => ({ api: { auth: { me } } }))
 vi.mock('../../sever/game.js', () => ({ ready: Promise.resolve(), onLeave: () => { throw new Error('the version of the owner') } }))
 vi.mock('../../sever/kent/game.js', () => ({ ready: Promise.resolve(), onLeave }))
+vi.mock('../../sever/vip/game.js', () => ({ ready: Promise.resolve(), onLeave }))
 
 const file = (path: string) => readFileSync(resolve(process.cwd(), path))
 const page = () => {
@@ -111,5 +114,49 @@ describe('Sever for friends', () => {
     const files = (readdirSync(folder, { recursive: true }) as string[]).map((f) => f.replace(/\\/g, '/')).filter((f) => /\.\w+$/.test(f) && f !== 'README.md').sort()
     for (const f of files) sum.update(f).update(readFileSync(join(folder, f)))
     expect([files.length, sum.digest('hex').slice(0, 16)]).toEqual([41, '5a9c8cf6d72a412d'])
+  })
+})
+
+describe('Sever by the second link', () => {
+  beforeEach(() => {
+    me.mockReset()
+    onLeave.mockReset()
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  })
+
+  it('opens without an account and starts with a tap', async () => {
+    page()
+    // @ts-ignore: plain JS game module
+    await import('../../sever/vip/start.js')
+    expect(document.documentElement).toHaveClass('guest')
+    expect([button().textContent, button().hidden]).toEqual(['Играть', false])
+    button().click()
+    await vi.waitFor(() => expect(document.getElementById('boot')).toBeNull())
+    expect(onLeave).toHaveBeenCalledOnce()
+    expect(me).not.toHaveBeenCalled()
+  })
+
+  it('keeps a game of its own beside the owner and his friends', () => {
+    expect(new Set([vip.KEY, vip.OLD, vip.BEFORE, KEY, OLD, BEFORE, MAIN, 'mindcrafti.sever.v1', 'mindcrafti.sever.before']).size).toBe(9)
+    const game = file('sever/vip/game.js').toString()
+    expect(game).toContain('from "./saves.js"')
+    expect(game).not.toMatch(/"mindcrafti\.sever/)
+  })
+
+  it('has a page and a place on the home screen of its own', () => {
+    const html = file('sever/vip/index.html').toString(), app = JSON.parse(file('public/sever/vip.json').toString())
+    expect(html).toContain('href="/sever/vip.json"')
+    expect(html).not.toContain('/sever/go.js')
+    expect([app.start_url, app.scope]).toEqual(['/sever/vip/', '/sever/vip/'])
+    expect(file('vite.config.ts').toString()).toContain("'sever/vip/index.html'")
+    expect(file('nginx.conf.template').toString()).toContain('location = /sever/vip/index.html {')
+  })
+
+  // The owner gave this version away as well, see sever/vip/README.md before you change the sum.
+  it('stays the version that was given away', () => {
+    const folder = resolve(process.cwd(), 'sever/vip'), sum = createHash('sha256')
+    const files = (readdirSync(folder, { recursive: true }) as string[]).map((f) => f.replace(/\\/g, '/')).filter((f) => /\.\w+$/.test(f) && f !== 'README.md').sort()
+    for (const f of files) sum.update(f).update(readFileSync(join(folder, f)))
+    expect([files.length, sum.digest('hex').slice(0, 16)]).toEqual([144, '8500f7ff41c11d32'])
   })
 })

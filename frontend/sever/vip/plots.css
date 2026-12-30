@@ -1,0 +1,35 @@
+/* The window of the beds, see plots.js: on the left the beds he has, beside them four things that can grow there. */
+.window .plots { flex: 1; max-width: calc(var(--u) * 116); }
+.plots header > span { white-space: nowrap; }
+.patch { flex: 1; min-height: 0; display: flex; gap: calc(var(--u) * 1); margin-top: calc(var(--u) * 0.6); }
+.patch nav { flex: none; display: grid; align-content: start; grid-auto-rows: minmax(44px, calc((100% - 15px) / 4)); gap: 5px; width: max(calc(var(--u) * 9), 58px); }
+.patch nav button { position: relative; display: grid; place-items: center; min-height: 0; height: auto; padding: 2px 4px 8px; background: #0c1513a8; border: 1px solid #ffffff14; color: #ffffff40; }
+.patch nav .art { width: min(calc(var(--u) * 6), 46px); height: min(calc(var(--u) * 5.4), 40px); }
+.patch nav svg { width: 1.8em; height: 1.8em; }
+.patch nav .line { position: absolute; left: 6px; right: 6px; bottom: 5px; height: 4px; }
+.patch nav .line i { background: #7fc055; }
+.patch nav .ripe .line i { background: #ffcf3a; }
+.patch nav .ripe { border-color: #ffcf3a80; }
+.patch nav .on { border-color: #3fd0bb; background: #1f7268a0; }
+.patch nav .more { color: #cfe0d8; }
+.crops { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(var(--u) * 0.9); }
+.crops article { position: relative; display: flex; flex-direction: column; gap: 0.35em; min-width: 0; min-height: 0; padding: 0.6em 0.65em 0.55em; background: #0c1513a8; border: 1px solid #ffffff14; line-height: 1.2; }
+.crops .here { border-color: #7fc055a0; }
+.crops .next { border-color: #3fd0bb90; }
+.crops h3 { margin: 0; font-size: 1.3em; font-weight: 400; line-height: 1.1; }
+.crops .in { position: relative; flex: 1; min-height: 46px; display: grid; place-items: center; background: #ffffff08; }
+.crops .in .art { width: min(calc(var(--u) * 12), 92px); height: min(calc(var(--u) * 10), 78px); }
+.crops .in b { position: absolute; right: 6px; bottom: 3px; font-weight: 500; font-size: 0.92em; color: #dfe8e3; text-shadow: 0 1px 2px #000; }
+.crops p { margin: 0; color: var(--dim); font-size: 0.92em; min-height: 3.5em; }
+.crops p b { display: block; font-size: 1.12em; font-weight: 500; color: var(--ink); }
+.crops p b small { display: block; font-size: 0.86em; font-weight: 400; color: var(--dim); white-space: nowrap; }
+.crops .short h3, .crops .short .art { opacity: 0.55; }
+.crops .short .in b { color: #ff9a80; }
+.window .crops button { flex: none; height: 44px; padding: 0 0.3em; font-size: 0.98em; white-space: nowrap; }
+.crops button.on { background: #1f8a7c; color: #eafffa; }
+.window .plots > .note { flex: none; margin-top: 6px; min-height: 0; }
+@media (max-height: 520px) {
+  .crops h3 { font-size: 1.15em; }
+  .crops article { gap: 0.22em; padding: 0.42em 0.5em 0.42em; }
+  .crops p { min-height: 3.45em; line-height: 1.15; }
+}
