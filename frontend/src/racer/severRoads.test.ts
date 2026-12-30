@@ -94,10 +94,12 @@ describe('Sever fields in the fog', () => {
     }
   })
 
-  it('are fair: who sees them all in time comes through', () => {
+  // Long sums take a breath now and then, or the one who runs the tests believes that nobody is there any more.
+  const breath = () => new Promise((go2) => setTimeout(go2))
+  it('are fair: who sees them all in time comes through', async () => {
     for (const road of [bor, quarry]) {
       let ok = 0
-      for (let seed = 1; seed <= 25; seed++) ok += go(road, { seed, react: 0.1, sees: 27, err: 0, kind: 'best' }).run.state === 'done' ? 1 : 0
+      for (let seed = 1; seed <= 25; seed++) { ok += go(road, { seed, react: 0.1, sees: 27, err: 0, kind: 'best' }).run.state === 'done' ? 1 : 0; await breath() }
       expect(ok, road.id).toBeGreaterThanOrEqual(23)
     }
     // A gap has to be wide enough, and near enough for the time that is left.
@@ -108,19 +110,19 @@ describe('Sever fields in the fog', () => {
     expect(fair(0, door, 2)).toBe(true)
     expect(fair(-12, door, 2)).toBe(false)
     expect(fair(-12, door, 3.2)).toBe(true)
-  }, 40000)
+  }, 60000)
 
-  it('are as hard as they should be: a sleepy one hardly ever, a normal one more often than not, a good one nearly always', () => {
-    const N = 50, share = (road: any, o: object) => { let ok = 0; for (let seed = 1; seed <= N; seed++) ok += go(road, { seed, ...o }).run.state === 'done' ? 1 : 0; return ok / N }
-    const [sleepy, normal, good] = ['sleepy', 'normal', 'good'].map((kind) => share(bor, { kind }))
+  it('are as hard as they should be: a sleepy one hardly ever, a normal one more often than not, a good one nearly always', async () => {
+    const N = 50, share = async (road: any, o: object) => { let ok = 0; for (let seed = 1; seed <= N; seed++) { ok += go(road, { seed, ...o }).run.state === 'done' ? 1 : 0; await breath() } return ok / N }
+    const sleepy = await share(bor, { kind: 'sleepy' }), normal = await share(bor, { kind: 'normal' }), good = await share(bor, { kind: 'good' })
     expect(sleepy).toBeLessThan(0.28)
     expect(normal).toBeGreaterThan(0.45)
     expect(normal).toBeLessThan(0.8)
     expect(good).toBeGreaterThan(0.74)
-    expect(share(quarry, { kind: 'normal' })).toBeLessThan(normal)
+    expect(await share(quarry, { kind: 'normal' })).toBeLessThan(normal)
     // With what he can carry it gets clearly better.
-    expect(share(bor, { kind: 'normal', knife: true, armor: 35, shots: 14, aim: (p: number) => 75 - 20 * p, rate: 0.5 })).toBeGreaterThan(Math.min(0.86, normal + 0.12))
-  }, 40000)
+    expect(await share(bor, { kind: 'normal', knife: true, armor: 35, shots: 14, aim: (p: number) => 75 - 20 * p, rate: 0.5 })).toBeGreaterThan(Math.min(0.86, normal + 0.12))
+  }, 120000)
 })
 
 describe('Sever crowd', () => {
