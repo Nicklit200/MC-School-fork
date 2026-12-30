@@ -7,9 +7,9 @@ import { play } from "./sound.js";
 const SIN = Math.sin(0.62), COS = Math.cos(0.62);
 // GLIDE: the way of the camera. LEAD: until the first piece, LAY: from the first to the last one, FALL: how long one of them
 // comes down, STAY: so long he looks at it. FAR: from here the whole house can be seen.
-export const GLIDE = 0.55, LEAD = 0.4, LAY = 2, FALL = 0.32, STAY = 1.7, FAR = 33;
+export const GLIDE = 0.55, LEAD = 0.4, LAY = 2, FALL = 0.32, STAY = 1.7, FAR = 35;
 // A little below the middle: over the roof there is room for what is said.
-const HOUSE = new T.Vector3(9, 0, -7.6), ease = (k) => k * k * (3 - 2 * k);
+const HOUSE = new T.Vector3(8.75, 0, -7.95), ease = (k) => k * k * (3 - 2 * k);
 
 export function createRaising(g) {
   const { cam, sun, scene, el } = g, eye = new T.Vector3(), at = new T.Vector3();

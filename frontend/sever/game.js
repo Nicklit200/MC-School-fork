@@ -107,9 +107,12 @@ function shoot(object, canvas, w, h, frame) {
   R.setViewport(0, 0, innerWidth, innerHeight);
   studio.remove(object);
 }
+// The house, the pump and the faces, see manor.js.
+const views = createViews(shoot, studioCam);
 const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, crowbar: 0.7, water: 0.3, fiber: 0.15 };
 function icon(k) {
   if (iconCache[k]) return iconCache[k];
+  if (views[k]) return views[k]();
   const holder = new T.Group(), m = item(k).mesh(holder);
   if (k === "bat" || k === "machete") m.rotation.set(0, 0.9, 0);
   holder.rotation.set(0.42, ["box", "smallbox", "chest", "crate", "plank", "birchplank", "oakplank", "mapleplank", "wardrobe", "cloth", "furnace", "saw", "gunbench", "loop", "gate", "siren"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
@@ -1480,12 +1483,12 @@ const builder = createBuilder({
 const raising = createRaising({
   cam, sun, scene, burst, puff: puffs.add, el: R.domElement, eye: () => camAt,
   get world() { return world; },
-  still(on) { setAuto(false); rest(); placing = on; paused = on || away; hudAt = 0; document.body.classList.toggle("building", on); },
-  done() { play("chapter"); banner("Егор: «Вот теперь это дом. Пусть стучатся»", "Крепкий дом построен"); },
+  still(on) { setAuto(false); rest(); placing = on; paused = on || away; hudAt = 0; document.body.classList.toggle("building", on); if (on) document.body.classList.add("raising"); },
+  done() { play("chapter"); setTimeout(() => document.body.classList.remove("raising"), 4200); banner(FOLK.carpenter.name + ": «Вот теперь это дом. Пусть стучатся»", "Крепкий дом построен"); },
 });
 
 const panel = createPanel({
-  views: createViews(shoot, studioCam),
+  views,
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
   s, icon, figure: setFigure, say, changed, consume, craft, roast, place, travel,
